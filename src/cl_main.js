@@ -10,6 +10,7 @@ import {
   SZ_Clear,
 } from "./common.js";
 import {
+  NET_AbortConnect,
   NET_CanSendMessage,
   NET_Close,
   NET_Connect,
@@ -23,6 +24,7 @@ import {
   CLR_Connected,
   CLR_ConnectionLost,
   CLR_Init,
+  CLR_Phase,
 } from "./cl_reconnect.js";
 import {
   Cvar_RegisterVariable,
@@ -260,11 +262,21 @@ export function CL_ClearState() {
   cl_efrags[MAX_EFRAGS - 1].entnext = null;
 }
 
+// Web-only: generation of the latest CL_EstablishConnection or disconnect. A
+// connect from an older one is dropped when it settles.
+let cl_connect_id = 0;
+
 /**
  * Sends a disconnect message to the server
  * This is also called on Host_Error, so it shouldn't cause any errors
+ * retry (web-only) is a reconnect's own disconnect before it connects again.
  */
-export function CL_Disconnect() {
+export function CL_Disconnect(retry = false) {
+  // Web-only: a connect still in flight is no longer wanted
+  cl_connect_id++;
+  NET_SetQuietConnect(false);
+  NET_AbortConnect();
+
   R_WarmupCancel(); // web-only: no held plaque callback outlives the connection
   Cvar_RestoreServerChanges(); // web-only: a remote server's cvars don't stay
 
@@ -314,7 +326,12 @@ export function CL_Disconnect() {
     // loading plaque
     SCR_EndLoadingPlaque();
     CLR_ConnectionLost();
-  } else if (wasConnected === true) {
+  } else if (
+    wasConnected === true ||
+    (retry === false && CLR_Phase() === "connecting")
+  ) {
+    // The second case: playdemo, map and the like disconnect while a retry
+    // connects
     CLR_Cancel();
   }
 
@@ -346,8 +363,6 @@ export function CL_Disconnect_f() {
 //
 // Host should be either "local" or a net address to be passed on
 // For remote connections, this handles async WebTransport connections.
-let cl_connect_id = 0; // web-only: generation of the latest CL_EstablishConnection
-
 export async function CL_EstablishConnection(host, quiet = false) {
   if (cls.state === ca_dedicated) {
     return false;
@@ -357,7 +372,7 @@ export async function CL_EstablishConnection(host, quiet = false) {
     return false;
   }
 
-  CL_Disconnect();
+  CL_Disconnect(quiet);
 
   // Web-only: a connect the player asked for replaces any reconnect in
   // progress. quiet is the reconnect's own retry (cl_reconnect.js): the
@@ -416,6 +431,9 @@ export async function CL_EstablishConnection(host, quiet = false) {
       connected_sock = result;
     }
   } catch (error) {
+    // Web-only: a newer connect or a disconnect gave this one up
+    if (connect_id !== cl_connect_id) return false;
+
     NET_SetQuietConnect(false);
 
     // Connection failed with error
@@ -434,7 +452,8 @@ export async function CL_EstablishConnection(host, quiet = false) {
     return false;
   }
 
-  // Web-only: a newer connect started while this one waited; drop this one
+  // Web-only: a newer connect or a disconnect came while this one waited;
+  // drop this one
   if (connect_id !== cl_connect_id) {
     if (connected_sock != null) NET_Close(connected_sock);
     return false;
