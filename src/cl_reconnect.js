@@ -15,6 +15,10 @@
 // (its host left), the driver calls CLR_GiveUp, which ends the retries at once
 // with that reason instead of running through the remaining attempts.
 //
+// The same retries bring a client back after it left on purpose to download
+// the server's map (CLR_PrepareRejoin, cl_parse.js): one failed connect there,
+// such as a WebRTC channel that never opens, would otherwise leave it dropped.
+//
 // While connected, it also tells the player when the server goes quiet
 // (CLR_StallCheck): a browser-hosted room stops when its host's tab is hidden
 // or the host's phone locks, and the joiner would otherwise see a frozen game
@@ -65,7 +69,13 @@ export const CLR_STALL_POLL_MS = 1000;
 //   setTimer( fn, ms ) / clearTimer( id )
 let deps = null;
 
-let session = null; // { host } while a remote connection is worth restoring
+// { host, failure } while a remote connection is worth restoring; failure is
+// what giveUp says once the attempts run out
+let session = null;
+const CLR_LOST_FAILURE =
+  "Lost connection to the server and could not reconnect";
+const CLR_REJOIN_FAILURE =
+  "Downloaded the map, but could not rejoin the server";
 let phase = "idle"; // 'idle', 'waiting' (a retry is scheduled), 'connecting'
 let attempts = 0;
 let timer = null;
@@ -191,7 +201,7 @@ export function CLR_Connected(host) {
     return;
   }
 
-  session = { host };
+  session = { host, failure: CLR_LOST_FAILURE };
   connectedAt = deps !== null ? deps.now() : 0;
 
   if (deps !== null && typeof deps.messageAge === "function") {
@@ -238,7 +248,7 @@ export function CLR_ConnectionLost() {
   if (attempts >= CLR_MAX_ATTEMPTS) {
     // A server that keeps accepting and dropping us: stop
     CLR_Cancel();
-    deps.giveUp("Lost connection to the server and could not reconnect");
+    deps.giveUp(CLR_LOST_FAILURE);
     return false;
   }
 
@@ -292,13 +302,36 @@ async function _attempt() {
   }
 
   if (attempts >= CLR_MAX_ATTEMPTS) {
+    const failure = session.failure;
     CLR_Cancel();
     deps.notify("");
-    deps.giveUp("Lost connection to the server and could not reconnect");
+    deps.giveUp(failure);
     return;
   }
 
   _schedule(CLR_BackoffMs(attempts));
+}
+
+/**
+ * The client has just disconnected from host to download its map. Returns the
+ * function to call once the map is here: it connects again at once (or when the
+ * page is next shown), with the same bounded retries as a lost connection. It
+ * does nothing if the player has disconnected, connected elsewhere or started a
+ * game meanwhile, so call this after the disconnect, which cancels. Returns
+ * null for an address with nothing to retry ("local").
+ */
+export function CLR_PrepareRejoin(host) {
+  if (deps === null || CLR_IsReconnectable(host) === false) return null;
+
+  const myEpoch = epoch;
+  return () => {
+    if (
+      myEpoch !== epoch || phase !== "idle" || deps.canReconnect() === false
+    ) return;
+    session = { host, failure: CLR_REJOIN_FAILURE };
+    attempts = 0;
+    _schedule(0);
+  };
 }
 
 /**
