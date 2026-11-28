@@ -90,6 +90,7 @@ assert(
 const TIMEOUTS = {
   connectMs: 1500,
   handshakeMs: 5000,
+  hostHelloMs: 5000,
   pendingAcceptMs: 5000,
   closeFlushMs: 300,
 };
@@ -585,7 +586,7 @@ Deno.test("RTC: candidates before the remote description are queued, malformed o
 Deno.test("RTC: a joiner that never says hello is dropped at the handshake timeout", async () => {
   const teardown = setup();
   try {
-    rtc.RTC_SetTimeouts({ handshakeMs: SHORT_HANDSHAKE_MS });
+    rtc.RTC_SetTimeouts({ hostHelloMs: SHORT_HANDSHAKE_MS });
 
     const lobby = makeLobby({ relay: false });
     rtc.RTC_SetSignaller(lobby);
@@ -604,6 +605,28 @@ Deno.test("RTC: a joiner that never says hello is dropped at the handshake timeo
       );
     });
     assert(output.includes("handshake timed out"), "timeout logged: " + output);
+  } finally {
+    await teardown();
+  }
+});
+
+// The joiner is still within its connect deadline long after the wait it
+// allows for the handshake reply, so the host's wait for the hello is its own
+Deno.test("RTC: the host keeps a slow joiner past the reply timeout", async () => {
+  const teardown = setup();
+  try {
+    rtc.RTC_SetTimeouts({ handshakeMs: SHORT_HANDSHAKE_MS });
+
+    const lobby = makeLobby({ relay: false });
+    rtc.RTC_SetSignaller(lobby);
+
+    const slow = await rawJoiner("slow", lobby);
+    await delay(SHORT_HANDSHAKE_MS * 2);
+    slow.reliable.send(helloBytes());
+    await waitFor(() => slow.received.length === 1, 1000, "reply");
+    const reply = net.WT_ParseHandshakeReply(slow.received[0]);
+    assertEqual(reply.status, net.WT_HANDSHAKE_ACCEPT, "accepted");
+    assertEqual(svCheckForNewClients().length, 1, "host took the joiner");
   } finally {
     await teardown();
   }
@@ -1184,7 +1207,7 @@ Deno.test("RTC: a guest whose map download is slow, and whose first rejoin fails
   };
 
   try {
-    rtc.RTC_SetTimeouts({ handshakeMs: HANDSHAKE_MS });
+    rtc.RTC_SetTimeouts({ hostHelloMs: HANDSHAKE_MS });
     const { sock, serverSock } = await connect();
 
     const results = [];

@@ -241,7 +241,8 @@ behind a `typeof RTCPeerConnection` guard [code: `src/net_main.js` `NET_Init`].
   - Cap each message at `NET_MAXMESSAGE` (8,192 bytes when this was written;
     64,000 since #262).
   - Cap the queued reliable bytes per peer.
-  - Drop a peer whose hello doesn't arrive within the handshake timeout.
+  - Drop a peer whose hello doesn't arrive within 25 s of its offer, the
+    joiner's own connect deadline, so a joiner still trying isn't dropped.
   - The server drivers do the same at the byte level; the engine has no per-peer
     limits of its own [code].
 - **Shared code:** the hello, handshake and sequence helpers in `src/net.js` are

@@ -79,9 +79,16 @@ export const RTC_CHANNEL_RELIABLE = "reliable";
 export const RTC_CHANNEL_UNRELIABLE = "unreliable";
 
 // Timeouts, as in the WebSocket drivers. The connect deadline is shorter than
-// CL_Connect's 30 s so a connect never completes after its caller gave up.
+// CL_EstablishConnection's 60 s so a connect never completes after its caller
+// gave up.
 let RTC_CONNECT_TIMEOUT_MS = 25000;
+// Joiner: the wait for the reply to its hello, within the connect deadline
 let RTC_HANDSHAKE_TIMEOUT_MS = 10000;
+// Host: from a joiner's offer to its hello. It matches the joiner's connect
+// deadline, so the host never drops a joiner that is still trying: that
+// deadline started before the offer was sent, so it ends first. ICE through a
+// TURN relay on a poor network can take most of it.
+let RTC_HOST_HELLO_TIMEOUT_MS = RTC_CONNECT_TIMEOUT_MS;
 let RTC_PENDING_ACCEPT_TIMEOUT_MS = 30000;
 let RTC_CLOSE_FLUSH_MS = 1000;
 const RTC_CLOSE_POLL_MS = 20;
@@ -199,10 +206,11 @@ function _isNewerSequence(sequence, current) {
 
 // Configuration
 export function RTC_SetTimeouts(
-  { connectMs, handshakeMs, pendingAcceptMs, closeFlushMs } = {},
+  { connectMs, handshakeMs, hostHelloMs, pendingAcceptMs, closeFlushMs } = {},
 ) {
   if (connectMs > 0) RTC_CONNECT_TIMEOUT_MS = connectMs;
   if (handshakeMs > 0) RTC_HANDSHAKE_TIMEOUT_MS = handshakeMs;
+  if (hostHelloMs > 0) RTC_HOST_HELLO_TIMEOUT_MS = hostHelloMs;
   if (pendingAcceptMs > 0) RTC_PENDING_ACCEPT_TIMEOUT_MS = pendingAcceptMs;
   if (closeFlushMs > 0) RTC_CLOSE_FLUSH_MS = closeFlushMs;
 }
@@ -488,8 +496,8 @@ function _RTC_AttachChannel(conn, channel) {
 }
 
 /**
- * Host: a joiner offers a peer connection. It gets RTC_HANDSHAKE_TIMEOUT_MS from
- * now to open the reliable channel and send a valid hello.
+ * Host: a joiner offers a peer connection. It gets RTC_HOST_HELLO_TIMEOUT_MS
+ * from now to open the reliable channel and send a valid hello.
  */
 function _RTC_OnOffer(from, data) {
   if (rtc_listening !== true) return;
@@ -525,7 +533,7 @@ function _RTC_OnOffer(from, data) {
     if (conn.accepted === true || conn.closing === true) return;
     Con_Printf("WebRTC %s: handshake timed out\n", conn.address);
     _RTC_FinishClose(conn);
-  }, RTC_HANDSHAKE_TIMEOUT_MS);
+  }, RTC_HOST_HELLO_TIMEOUT_MS);
 
   _RTC_AnswerOffer(conn, data).catch((error) => {
     if (conn.closing === true) return;
