@@ -85,6 +85,29 @@ Parts of phases 2 and 3 are built too (status checked against the code at `dev`
   the SDK's `createMcpHandler` is the way to add HTTP. `tests/agent_mcp_test.js`
   replays a seeded action log (moving, firing, a console command) against the
   process's first game and gets the same hash.
+- MCP content: with no arguments the server mounts the repository's LibreQuake
+  (`server/game_data.js`). Arguments choose other local data under `static/`.
+  They belong to the process, not to `start`, because content mounts before
+  `Host_Init`, which runs once; to change content, restart the server.
+  - `-base id1|rerelease|librequake`: as the browser's `?base=`. `id1` mounts
+    `static/pak*.pak`, or `static/id1/` when there is no `static/pak0.pak`, with
+    game directories in `static/`. The other two keep them in `static/<base>/`.
+  - `-rogue`, `-hipnotic`, `-quoth` and `-game <name>` (repeatable): common.c's
+    game directories under the base, with their mission-pack flags. The mission
+    packs are id's, so they need `-base id1` or `rerelease`.
+  - `-gamedir <name>` (repeatable): also mounts `static/<name>`, over the
+    others, whatever the base. It sets no mission-pack flags.
+
+  A name must pass `COM_GameDirIsValid`, so no argument can name a path. An
+  unknown argument or bad name exits with status 2; a missing pak is the first
+  tool call's error. With anything but LibreQuake alone, `start`'s default map
+  is `start`, and the instructions and tool descriptions name that content.
+  Examples, from the repository root:
+
+  ```
+  deno task agent-mcp -base id1 -hipnotic
+  claude mcp add icaro-mg1 -- deno run --no-prompt --allow-read=static server/agent_mcp.ts -base rerelease -game mg1
+  ```
 - Determinism: `Sys_SetRandomSeed` and `Sys_SetClockOverride` in `src/sys.js`
   seed the gameplay randomness and override the clock, both opt-in.
   `tests/determinism_test.js` checks them (#190).

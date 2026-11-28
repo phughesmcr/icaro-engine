@@ -8,7 +8,10 @@
 //   claude mcp add icaro -- deno run --no-prompt --allow-read=static server/agent_mcp.ts
 //
 // Both run from the repository root: --allow-read=static is relative to the
-// working directory. Only the repository's data (game_data.js) is mounted. The SDK
+// working directory. With no arguments the repository's data (game_data.js) is
+// mounted. Arguments after the command choose other content under static/ (see
+// agent_mcp_parse_args). They are arguments of the process, not of the start
+// tool, because content mounts before Host_Init, which runs once. The SDK
 // and zod are npm packages mapped in deno.json and server/deno.json (keep
 // the two in step) and pinned in the root deno.lock.
 //
@@ -42,7 +45,7 @@ import {
 import type { StdioServerHandle } from "@modelcontextprotocol/server/stdio";
 import type { Readable, Writable } from "node:stream";
 import * as z from "zod";
-import { GD_MAPS, GD_TITLE } from "./game_data.js";
+import { GD_BASE_DIR, GD_MAPS, GD_ROOT, GD_TITLE } from "./game_data.js";
 
 // deno-lint-ignore no-explicit-any
 type Engine = { agent: any; sys: any; cmd: any; pak: any };
@@ -68,9 +71,155 @@ const ATTACK_DEFAULT_TICS = 72 * 10;
 // checks that the two agree)
 const MAP_MAX_SIZE = 41;
 
-const INSTRUCTIONS =
-  `Plays Quake (${GD_TITLE}) headless. The game is frozen between calls and advances only in start, step, goto and attack (72 tics = 1 s of game time).
-Start with start {map: "${GD_MAPS.level}", skill: 1}. Each result is an observation:
+// CONTENT
+
+const MISSION_PACK_FLAGS = ["-rogue", "-hipnotic", "-quoth"];
+
+// -base names: main.js's ?base= (URLCFG_BASE_DIRS in src/url_config.js, plus
+// id1; tests/agent_mcp_content_test.js checks that they agree)
+export const AGENT_MCP_BASES = ["id1", "rerelease", "librequake"] as const;
+type Base = typeof AGENT_MCP_BASES[number];
+
+/** The content the process's arguments chose */
+export type AgentMcpContent = {
+  base: Base | null; // null: the repository's data (game_data.js)
+  argv: string[]; // the engine's game flags: -hipnotic, -game <dir>...
+  gamedirs: string[]; // -gamedir names: static/<name>
+};
+
+const DEFAULT_CONTENT: AgentMcpContent = { base: null, argv: [], gamedirs: [] };
+
+export const AGENT_MCP_USAGE = `arguments: [-base ${
+  AGENT_MCP_BASES.join("|")
+}] [-rogue] [-hipnotic] [-quoth] [-game <name>]... [-gamedir <name>]...`;
+
+/**
+ * Parses the server's command line. Throws on anything it doesn't know.
+ *
+ * -base <name>: the data, as the browser's ?base=. id1 is id's own data
+ *   (static/pak0.pak, or static/id1/pak0.pak when static/ has no pak0.pak),
+ *   with game directories in static/. rerelease and librequake are
+ *   static/<name>, holding id1/ and the game directories. Without -base, the
+ *   repository's data (game_data.js).
+ * -rogue, -hipnotic, -quoth, -game <name>: common.c COM_InitFilesystem's game
+ *   directories, <basedir>/<name>, with their mission-pack flags.
+ * -gamedir <name>: mounts static/<name> over those, whatever the base
+ *   (headless_init's game_dirs). It sets no mission-pack flags.
+ *
+ * A <name> must pass common.js COM_GameDirIsValid, so no argument can name a
+ * path.
+ */
+export async function agent_mcp_parse_args(
+  args: string[],
+): Promise<AgentMcpContent> {
+  const { COM_GameDirIsValid } = await import("../src/common.js");
+  const content: AgentMcpContent = { base: null, argv: [], gamedirs: [] };
+
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    if (MISSION_PACK_FLAGS.includes(arg)) {
+      content.argv.push(arg);
+    } else if (arg === "-base") {
+      const name = args[++i];
+      const base = AGENT_MCP_BASES.find((b) => b === name);
+      if (base === undefined) {
+        throw new Error(
+          "-base takes " + AGENT_MCP_BASES.join(", ") + ", not " +
+            JSON.stringify(name ?? ""),
+        );
+      }
+      if (content.base !== null) throw new Error("-base is given twice");
+      content.base = base;
+    } else if (arg === "-game" || arg === "-gamedir") {
+      const name = args[++i];
+      if (name === undefined || COM_GameDirIsValid(name) === false) {
+        throw new Error(
+          arg + " takes a game directory name, not " +
+            JSON.stringify(name ?? ""),
+        );
+      }
+      if (arg === "-game") content.argv.push(arg, name);
+      else content.gamedirs.push(name);
+    } else {
+      throw new Error("unknown argument " + JSON.stringify(arg));
+    }
+  }
+
+  return content;
+}
+
+/**
+ * headless_init's options for content. root_pak says whether static/pak0.pak
+ * exists: -base id1 mounts it (the browser's layout), else static/id1/ (C's).
+ */
+export function agent_mcp_headless_options(
+  content: AgentMcpContent,
+  root_pak = false,
+) {
+  const static_dir = GD_ROOT + "static";
+  const opts: {
+    base?: string;
+    pak?: string;
+    pak_sequence?: boolean;
+    argv: string[];
+    game_dirs: string[];
+  } = {
+    argv: content.argv.slice(),
+    game_dirs: content.gamedirs.map((name) => static_dir + "/" + name),
+  };
+
+  if (content.base === "librequake") {
+    opts.base = GD_BASE_DIR;
+  } else if (content.base === "rerelease") {
+    opts.base = static_dir + "/rerelease";
+  } else if (content.base === "id1") {
+    if (root_pak === true) {
+      opts.pak = static_dir + "/pak0.pak";
+      opts.pak_sequence = true;
+    } else {
+      opts.base = static_dir;
+    }
+  }
+
+  return opts;
+}
+
+// Whether content is the repository's data alone, whose maps GD_MAPS names
+function is_repository_data(content: AgentMcpContent): boolean {
+  return (content.base === null || content.base === "librequake") &&
+    content.argv.length === 0 && content.gamedirs.length === 0;
+}
+
+// What the tool texts call the content, and the maps they name. Other data
+// has its own maps: every id game and most mods have a start map.
+function content_names(content: AgentMcpContent) {
+  if (is_repository_data(content)) {
+    return { title: GD_TITLE, level: GD_MAPS.level, next: GD_MAPS.next };
+  }
+  const words = [
+    "-base " + (content.base ?? "librequake"),
+    ...content.argv,
+    ...content.gamedirs.map((name) => "-gamedir " + name),
+  ];
+  return { title: words.join(" "), level: "start", next: "start" };
+}
+
+let content: AgentMcpContent = DEFAULT_CONTENT;
+
+/**
+ * Chooses what the engine mounts. The process has one host, so it throws once
+ * the engine has started to load.
+ */
+export function agent_mcp_set_content(chosen: AgentMcpContent): void {
+  if (engine !== null) {
+    throw new Error("agent_mcp_set_content: the engine is already loaded");
+  }
+  content = chosen;
+}
+
+const instructions = (names: ReturnType<typeof content_names>) =>
+  `Plays Quake (${names.title}) headless. The game is frozen between calls and advances only in start, step, goto and attack (72 tics = 1 s of game time).
+Start with start {map: "${names.level}", skill: 1}. Each result is an observation:
 - a status line (map, time, hp, armor, weapon, ammo, keys, kills, secrets, pos, yaw, pitch);
 - entity lines "#id kind distance yawN [pitchN] [hidden] [hpN]": step with {yaw: N} to face one;
 - events since the last call (pickups, damage, messages, level changes);
@@ -81,7 +230,7 @@ Quake has no use key: walk into buttons and doors; shoot some buttons. "exit" en
 goto {id} or goto {pos: [x, y, z]} walks there along the level's walk graph (doors, lifts, teleporters, drops and jumps included) and stops early when hurt; when blocked it names what blocks the way and how it opens (a key, a button #id, shoot it).
 turn_to {id} faces an entity (or {yaw} an absolute yaw) without advancing the game. attack {id} aims at it every tic and fires while it is in sight, until it is killed, gone, out of sight, you are out of ammo (or have only the axe and are out of reach), hurt to death, or max_tics; it doesn't move.
 goto and attack also stop when a monster comes into sight ("new enemy #id kind ..."): attack it, or call again with stop_on_enemy: false. Each monster stops only one call.
-cmd runs console commands (god, give, map ${GD_MAPS.next}, ...). key and menu drive the menus.
+cmd runs console commands (god, give, map ${names.next}, ...). key and menu drive the menus.
 rl_spec and rl_step are for RL programs, not for reading: a fixed-size numeric observation (JSON), a MultiDiscrete action and a reward.
 screenshot has no pixels here (no renderer headless): it says so. Read the observation's text instead.`;
 
@@ -108,10 +257,14 @@ const SCREENSHOT_HEADLESS =
 const SCREENSHOT_ARGS = z.strictObject({
   width: int(32, 1920).optional().describe("Image width in pixels"),
 });
+const MAP_NAME = z.string().regex(/^[A-Za-z0-9_]+$/).optional();
+const start_map = (level: string) =>
+  MAP_NAME.describe(
+    "Map name, e.g. " + level + " (default)" +
+      (level !== GD_MAPS.hub ? " or " + GD_MAPS.hub : ""),
+  );
 const START_ARGS = z.strictObject({
-  map: z.string().regex(/^[A-Za-z0-9_]+$/).optional().describe(
-    "Map name, e.g. " + GD_MAPS.level + " (default) or " + GD_MAPS.hub,
-  ),
+  map: start_map(GD_MAPS.level),
   skill: int(0, 3).optional().describe(
     "0 easy, 1 normal (default), 2 hard, 3 nightmare",
   ),
@@ -246,9 +399,17 @@ let game_origin = 0; // Agent_Tics() when the current game started
 // Loads the engine and starts the headless host in lockstep (once)
 export function agent_mcp_engine(): Promise<Engine> {
   if (engine !== null) return engine;
+  const chosen = content;
   engine = (async () => {
     const headless = await import("./headless_host.js");
-    await headless.headless_init();
+    const root_pak = chosen.base === "id1" &&
+      await Deno.stat(GD_ROOT + "static/pak0.pak").then(
+        () => true,
+        () => false,
+      );
+    await headless.headless_init(
+      agent_mcp_headless_options(chosen, root_pak),
+    );
     const e: Engine = {
       agent: await import("../src/agent.js"),
       pak: await import("../src/pak.js"),
@@ -282,7 +443,7 @@ async function agent_mcp_start(
   e: Engine,
   args: z.infer<typeof START_ARGS>,
 ): Promise<string> {
-  const map = args.map ?? GD_MAPS.level;
+  const map = args.map ?? content_names(content).level;
   // Check the map before ending the running game
   if (await e.pak.COM_EnsureFile("maps/" + map + ".bsp") !== true) {
     throw new Error('no map "' + map + '"');
@@ -350,12 +511,15 @@ const LOCAL = { destructiveHint: false, openWorldHint: false };
  * Builds the server with the tools. serveStdio calls it once per connection.
  */
 export function agent_mcp_server(): McpServer {
-  const server = new McpServer(SERVER_INFO, { instructions: INSTRUCTIONS });
+  const names = content_names(content);
+  const server = new McpServer(SERVER_INFO, {
+    instructions: instructions(names),
+  });
 
   server.registerTool("start", {
     description:
       "Starts a new single-player game and returns the first observation. A seed makes the run reproducible.",
-    inputSchema: START_ARGS,
+    inputSchema: START_ARGS.extend({ map: start_map(names.level) }),
     annotations: { ...LOCAL, idempotentHint: false },
   }, tool(agent_mcp_start));
 
@@ -506,7 +670,7 @@ export function agent_mcp_server(): McpServer {
     "cmd",
     {
       description:
-        `Runs Quake console text (e.g. "god", "give s 50", "map ${GD_MAPS.next}") and returns what it printed. In a game it runs one or two tics (two when the server runs it and replies).`,
+        `Runs Quake console text (e.g. "god", "give s 50", "map ${names.next}") and returns what it printed. In a game it runs one or two tics (two when the server runs it and replies).`,
       inputSchema: CMD_ARGS,
       annotations: LOCAL,
     },
@@ -582,6 +746,15 @@ if (import.meta.main) {
   console.log = console.error;
   console.info = console.error;
   console.debug = console.error;
+  try {
+    agent_mcp_set_content(await agent_mcp_parse_args(Deno.args));
+  } catch (err) {
+    console.error(
+      "agent_mcp: " + (err instanceof Error ? err.message : String(err)),
+    );
+    console.error(AGENT_MCP_USAGE);
+    Deno.exit(2);
+  }
   const process = (await import("node:process")).default;
   const { PassThrough } = await import("node:stream");
   // At end of input the SDK closes the connection and drops replies still
