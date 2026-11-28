@@ -130,6 +130,47 @@ Deno.test("Host_EndGame formats its arguments, and only then", () => {
   }
 });
 
+Deno.test("Sys_Error shows markup in its message as text", () => {
+  const children = ["canvas"];
+  const document = {
+    createElement: (tag) => ({ tag, style: {}, textContent: "" }),
+    body: {
+      replaceChildren: (...nodes) => {
+        children.splice(0, children.length, ...nodes);
+      },
+      set innerHTML(html) {
+        throw new Error("parsed as HTML: " + html);
+      },
+    },
+  };
+  const saved = Object.getOwnPropertyDescriptor(globalThis, "document");
+  try {
+    Object.defineProperty(globalThis, "document", {
+      configurable: true,
+      value: document,
+    });
+    const name = '<b>&amp;</b><img src=x onerror="alert(1)">';
+    const { error } = capture(() => Sys_Error("%s not found", name));
+    assertEqual(Sys_IsFatalError(error), true, "fatal");
+    assertEqual(error.message, name + " not found", "thrown");
+    assertEqual(children.length, 1, "body children");
+    assertEqual(children[0].tag, "pre", "element");
+    assertEqual(
+      children[0].textContent,
+      "Sys_Error: " + name + " not found",
+      "text",
+    );
+    assertEqual(
+      children[0].style.cssText,
+      "color:red;padding:20px;font-size:16px;",
+      "style",
+    );
+  } finally {
+    if (saved === undefined) delete globalThis.document;
+    else Object.defineProperty(globalThis, "document", saved);
+  }
+});
+
 Deno.test("Sys_Error formats its arguments, and only then", () => {
   for (
     const [args, expected] of [

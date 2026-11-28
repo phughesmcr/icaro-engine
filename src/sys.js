@@ -11,11 +11,13 @@ export function Sys_Error(format, ...args) {
   const error = _formatPrintf(format, args);
   console.error("Sys_Error: " + error);
 
-  // Display error on screen (browser only)
+  // Display error on screen (browser only). As text: the message can hold
+  // names from a server or from content, which must not be read as HTML
   if (typeof document !== "undefined") {
-    document.body.innerHTML =
-      '<pre style="color:red;padding:20px;font-size:16px;">Sys_Error: ' +
-      error + "</pre>";
+    const pre = document.createElement("pre");
+    pre.style.cssText = "color:red;padding:20px;font-size:16px;";
+    pre.textContent = "Sys_Error: " + error;
+    document.body.replaceChildren(pre);
   }
 
   // Web addition: marked, so a catch that keeps the engine going
