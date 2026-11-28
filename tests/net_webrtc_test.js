@@ -1095,6 +1095,54 @@ Deno.test("RTC: the connect deadline gives up when no answer comes", async () =>
   }
 });
 
+Deno.test("RTC: an aborted connect ends at once, with no error", async () => {
+  const teardown = setup();
+  try {
+    const lobby = makeLobby({ relay: false }); // no answer ever comes
+    rtc.RTC_SetSignaller(lobby);
+    const freeBefore = freeSocketCount();
+
+    // Once while the attempt waits for an answer, once before it exists
+    for (const offered of [true, false]) {
+      lobby.log.length = 0;
+      const { result, output } = await captureOutput(async () => {
+        let settled = null;
+        const connecting = rtc.RTC_Connect("rtc:" + ROOM).then((sock) => {
+          settled = { sock };
+        });
+        if (offered) {
+          await waitFor(
+            () => lobby.log.some((m) => m.kind === "offer"),
+            1000,
+            "offer",
+          );
+        }
+        netMain.NET_AbortConnect();
+        await waitFor(() => settled !== null, 500, "connect settles");
+        await connecting;
+        return settled.sock;
+      });
+      assertEqual(result, null, "no socket");
+      assert(output.includes("failed") === false, "no failure: " + output);
+      assert(output.includes("timed out") === false, "no timeout: " + output);
+      assertEqual(
+        lobby.log.some((m) => m.kind === "offer"),
+        offered,
+        "offer sent",
+      );
+    }
+
+    assertEqual(freeSocketCount(), freeBefore, "no socket allocated");
+    assertEqual(
+      rtc.RTC_GetStatsForTest().client,
+      false,
+      "no client connection left",
+    );
+  } finally {
+    await teardown();
+  }
+});
+
 Deno.test("RTC: bad addresses, no lobby, and NET_Connect routing", async () => {
   const teardown = setup();
   try {

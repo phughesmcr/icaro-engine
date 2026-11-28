@@ -134,6 +134,8 @@ const rtc_connections = new Map(); // qsocket_t -> RTCConnection
 // Client: the connection being made or in use (one at a time)
 let rtc_client = null;
 let rtc_attempt = null;
+// Counts RTC_AbortConnect, for a connect that has no attempt yet
+let rtc_aborts = 0;
 
 // Closed client connections whose close has not finished, and the
 // RTC_Connect calls waiting for them (see _RTC_WaitForClosingConnections)
@@ -835,7 +837,9 @@ export async function RTC_Connect(host) {
   }
 
   // CL_EstablishConnection has just closed the previous connection.
+  const aborts = rtc_aborts;
   await _RTC_WaitForClosingConnections();
+  if (aborts !== rtc_aborts) return null;
 
   if (rtc_attempt !== null) {
     rtc_attempt.abort(new Error("superseded by a new connect"));
@@ -853,6 +857,19 @@ export async function RTC_Connect(host) {
     if (rtc_attempt === attempt) rtc_attempt = null;
     _RTC_LobbyLeave(attempt);
   }
+}
+
+/**
+ * Client: give up on the connect in flight, if any (NET_AbortConnect). It
+ * resolves null and reports no error.
+ */
+export function RTC_AbortConnect() {
+  rtc_aborts++;
+
+  const attempt = rtc_attempt;
+  if (attempt === null) return;
+  rtc_attempt = null;
+  attempt.abort(new Error("cancelled"));
 }
 
 // The signaller's optional join( code ): find the room through the lobby
@@ -980,9 +997,8 @@ async function _RTC_ConnectAttempt(attempt, code, host) {
   } catch (error) {
     _RTC_FinishClose(conn);
 
-    // A newer RTC_Connect took over: skip this driver's own error message.
-    // CL_EstablishConnection may still show its generic one for this
-    // caller; the newer connect's result replaces it.
+    // A newer RTC_Connect or RTC_AbortConnect took over: skip this driver's
+    // own error message.
     if (rtc_attempt !== attempt && attempt.aborted === true) {
       Con_DPrintf("WebRTC connect to " + code + " superseded\n");
       return null;

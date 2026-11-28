@@ -115,6 +115,7 @@ import {
   RTCLOBBY_ROOM_CODE,
 } from "./net_rtclobby.js";
 import {
+  RTC_AbortConnect,
   RTC_CanSendMessage,
   RTC_CanSendUnreliableMessage,
   RTC_CheckNewConnections,
@@ -156,6 +157,15 @@ export function NET_SetQuietConnect(quiet) {
 }
 export function NET_QuietConnect() {
   return net_quietconnect;
+}
+
+// Web-only. CL_Disconnect gives up on any connect in flight. A WebRTC connect
+// is aborted here. WebTransport and WebSocket connects run on to their own
+// deadline, and CL_EstablishConnection closes a socket that still arrives.
+let net_connectgeneration = 0;
+export function NET_AbortConnect() {
+  net_connectgeneration++;
+  RTC_AbortConnect();
 }
 
 // Web-only. The WebTransport driver sets this when it couldn't open its
@@ -457,12 +467,14 @@ export function NET_WebSocketFallbackAvailable() {
  * front, so this is the only place a failed WebTransport falls back.
  */
 function NET_WebSocketFallback(promise, host) {
+  const generation = net_connectgeneration;
   return promise.then((sock) => {
     if (sock || net_wt_unreachable === false) {
       return sock;
     }
 
     net_wt_unreachable = false;
+    if (generation !== net_connectgeneration) return null; // given up
     Con_Printf("WebTransport is unreachable, trying WebSocket...\n");
     set_net_driverlevel(net_wsdriverlevel);
     return net_drivers[net_wsdriverlevel].Connect(WS_ToWebSocketURL(host));
