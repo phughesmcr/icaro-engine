@@ -64,8 +64,12 @@ unchanged: it serves the modules as they are in the repository.
   bundle loads a file that isn't there, or uses `import.meta` any other way, so
   a new Worker must be added to `CLIENT_WORKERS`.
 - **Integrity.** The built `index.html` has the bundle's SHA-384 on the script
-  tag that loads it. `sw.js` won't answer a slow request with a cached bundle
-  that doesn't match.
+  tag that loads it, so the page runs no other bytes.
+- **Versioned URL.** That tag, and the precache list in `dist/sw.js`, name
+  `main.js?v=<part of the hash>`. `sw.js` caches by URL, so a page never gets
+  the bundle cached for another build, which the integrity would block. It can't
+  check that itself: in Chromium, the request a worker sees for the script has
+  no integrity.
 - **Source map.** `dist/main.js.map` holds the sources, named by repository
   path. Only developer tools ask for it, so it adds nothing to a player's
   download. `dist/src/` isn't shipped.
@@ -83,8 +87,9 @@ cd cloudflare/client && npx wrangler deploy
 Each deploy uploads only files that changed. Players get the new version on
 their next load: `sw.js` fetches the page and code network-first, and keeps its
 precache until its `CACHE_NAME` changes. No pak is deployed: LibreQuake and a
-player's own data live in the player's browser storage. A player who had the
-unbundled client keeps its `src/` files in `sw.js`'s cache, unused.
+player's own data live in the player's browser storage. Until `CACHE_NAME`
+changes, `sw.js`'s cache also keeps files that are no longer used: each earlier
+build's bundle, and the `src/` files of the unbundled client.
 
 LibreQuake's release zips are too big for static assets (25 MiB a file) and
 aren't deployed here: `../librequake/` serves `static/librequake/v0.09-beta/`

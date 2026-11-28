@@ -1,6 +1,7 @@
 // Builds dist/ for the icaro-client Worker (README.md): the browser client's
 // files from an allowlist, never the working tree as a whole. main.js and
-// src/ are not copied: `deno bundle` turns them into one minified main.js.
+// src/ are not copied: `deno bundle` turns them into one minified main.js,
+// which index.html and sw.js are rewritten to load by a versioned URL.
 //
 //   deno task client-build [--allow-dirty]
 //
@@ -203,14 +204,51 @@ export async function Client_Integrity(bytes) {
   return "sha384-" + btoa(String.fromCharCode(...digest));
 }
 
-/** index.html with the bundle's integrity on the script tag that loads it. */
+/**
+ * The URL a built page loads the bundle from, with part of its hash. sw.js
+ * caches by URL, so a page never gets the copy cached for another build, which
+ * its integrity would block. (A worker isn't given a script tag's integrity to
+ * check: Chromium's FetchEvent.request.integrity is empty.)
+ */
+export function Client_BundleURL(integrity) {
+  const version = integrity.slice("sha384-".length, "sha384-".length + 16)
+    .replaceAll("+", "-").replaceAll("/", "_");
+  return CLIENT_BUNDLE + "?v=" + version;
+}
+
+/** text with its one occurrence of find replaced. */
+function replaceOnce(text, find, replacement, what) {
+  const parts = text.split(find);
+  if (parts.length !== 2) throw new Error(what);
+  return parts.join(replacement);
+}
+
+/**
+ * index.html with the script tag that loads the bundle naming its versioned
+ * URL and its integrity.
+ */
 export function Client_IndexHtml(indexHtml, integrity) {
-  const tag = '<script type="module" src="' + CLIENT_BUNDLE + '"';
-  const parts = indexHtml.split(tag + ">");
-  if (parts.length !== 2) {
-    throw new Error("index.html doesn't load " + CLIENT_BUNDLE + " once");
-  }
-  return parts.join(tag + ' integrity="' + integrity + '">');
+  const tag = (src) => '<script type="module" src="' + src + '"';
+  return replaceOnce(
+    indexHtml,
+    tag(CLIENT_BUNDLE) + ">",
+    tag(Client_BundleURL(integrity)) + ' integrity="' + integrity + '">',
+    "index.html doesn't load " + CLIENT_BUNDLE + " once",
+  );
+}
+
+/**
+ * sw.js precaching the URL the built page loads, so an install doesn't also
+ * download the bundle under its plain name.
+ */
+export function Client_ServiceWorker(sw, integrity) {
+  const entry = (url) => '\n  "' + url + '",\n';
+  return replaceOnce(
+    sw,
+    entry(CLIENT_BUNDLE),
+    entry(Client_BundleURL(integrity)),
+    "sw.js doesn't precache " + CLIENT_BUNDLE + " once",
+  );
 }
 
 /** Hex SHA-256 of bytes. */
@@ -432,11 +470,14 @@ async function main() {
       fail("the bundle loads " + name + ": add its source to CLIENT_WORKERS");
     }
   }
-  const page = Client_IndexHtml(
-    indexHtml,
-    await Client_Integrity(new TextEncoder().encode(code)),
-  );
+  const integrity = await Client_Integrity(new TextEncoder().encode(code));
+  const page = Client_IndexHtml(indexHtml, integrity);
   await Deno.writeTextFile(indexURL, page);
+  const swURL = new URL("sw.js", dist);
+  await Deno.writeTextFile(
+    swURL,
+    Client_ServiceWorker(await Deno.readTextFile(swURL), integrity),
+  );
   await Deno.writeTextFile(
     new URL(CLIENT_HEADERS_FILE, dist),
     await Client_Headers(page),

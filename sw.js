@@ -18,12 +18,11 @@
 //   less than MUSIC_RESERVE_BYTES of the storage quota free; it still streams.
 //   A rip replaced under the same name stays cached until the site's data is
 //   cleared or MUSIC_CACHE_NAME is bumped.
-// - Everything else on this origin (index.html, main.js, src/ where the page
-//   isn't a bundled build, the libraries in static/vendor/, icons, loose
-//   maps): network first, so a deploy reaches players on their next online
-//   launch and every module of one load comes from the same version. A
-//   successful response is copied into the cache; offline, the cached copy is
-//   served. These fetches (and the install and cache-urls copies) use
+// - Everything else on this origin (index.html, main.js, src/, the libraries
+//   in static/vendor/, icons, loose maps): network first, so a deploy reaches
+//   players on their next online launch and every module of one load comes
+//   from the same version. A successful response is copied into the cache;
+//   offline, the cached copy is served. These fetches (and the install and cache-urls copies) use
 //   cache: "no-cache", so the browser's HTTP cache is revalidated, not
 //   trusted: a server that sends no Cache-Control (deno task serve, before it
 //   sent one) lets Chromium keep a module heuristically fresh, and every local
@@ -44,8 +43,8 @@
 // runs this too, and nothing pak-related is fetched before a person acts
 // (src/intro.js). The first page load runs before
 // this worker controls it, so once the page has loaded it posts the URLs it
-// fetched (main.js, src/*.js unbundled, three's files) and the worker caches
-// those too, music last. No file list is kept here, so new modules need no change to
+// fetched (main.js, src/*.js, three's files) and the worker caches those
+// too, music last. No file list is kept here, so new modules need no change to
 // this file.
 //
 // Bump CACHE_NAME to drop everything cached by an older worker. Version 2
@@ -60,6 +59,8 @@ const MUSIC_MAX_BYTES = 64 * 1024 * 1024;
 // Quota left for the game: a full origin couldn't cache a new deploy
 const MUSIC_RESERVE_BYTES = 50 * 1024 * 1024;
 
+// A built client (cloudflare/client/build.js) lists its bundle here as
+// main.js?v=<part of its hash>, the URL its index.html loads
 const SHELL = [
   "./",
   "index.html",
@@ -162,28 +163,11 @@ function revalidating(request) {
 }
 
 // Slow (not failed) network: after this long, a cached copy is served and
-// the fetch finishes in the background to refresh the cache. A copy that fails
-// the request's integrity isn't served, so the network is awaited. On a link
-// that hangs rather than fails, waiting for the browser's own timeout would
-// hold up every module. A load that crosses a deploy at that moment can mix
+// the fetch finishes in the background to refresh the cache. On a link that
+// hangs rather than fails, waiting for the browser's own timeout would hold
+// up every module. A load that crosses a deploy at that moment can mix
 // versions; the next launch is consistent again.
 let networkTimeoutMs = 5000;
-
-// Whether a response has the bytes a request asks for by integrity. A built
-// index.html (cloudflare/client/build.js) names a SHA-384 for main.js, and the
-// page runs no other bytes, such as those from before a deploy.
-async function SW_MatchesIntegrity(response, integrity) {
-  if (typeof integrity !== "string" || !integrity.startsWith("sha384-")) {
-    return true;
-  }
-  const digest = await crypto.subtle.digest(
-    "SHA-384",
-    await response.clone().arrayBuffer(),
-  );
-  const hash = "sha384-" +
-    btoa(String.fromCharCode(...new Uint8Array(digest)));
-  return integrity.split(/\s+/).includes(hash);
-}
 
 async function SW_Network(request) {
   const cache = await caches.open(CACHE_NAME);
@@ -206,10 +190,7 @@ async function SW_Network(request) {
     if (first !== null) return first;
 
     const cached = await cache.match(key);
-    if (
-      cached !== undefined &&
-      await SW_MatchesIntegrity(cached, request.integrity)
-    ) {
+    if (cached !== undefined) {
       network.catch(() => {});
       return cached;
     }

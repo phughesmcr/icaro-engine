@@ -7,6 +7,7 @@ import {
   Client_Allowed,
   Client_BundleArgs,
   Client_BundleFileURLs,
+  Client_BundleURL,
   Client_CheckDist,
   Client_DenyReason,
   CLIENT_FILES,
@@ -17,6 +18,7 @@ import {
   Client_IsBundleInput,
   Client_ScriptHash,
   Client_SelectFiles,
+  Client_ServiceWorker,
   Client_SourceMap,
   CLIENT_WORKERS,
 } from "../cloudflare/client/build.js";
@@ -297,12 +299,19 @@ Deno.test("client build: index.html names the bundle's integrity, and the CSP ma
       "sha384-ywB1P0WjXou1oD1pmsZQBycsMqsO3tFjGotgWkP/W+2AhgcroefMI1i67KE0yCWn",
     integrity,
   );
+  const url = Client_BundleURL(integrity);
+  assert(url === "main.js?v=ywB1P0WjXou1oD1p", url);
+  assert(
+    Client_BundleURL("sha384-a+b/cdefghijklmnopq") ===
+      "main.js?v=a-b_cdefghijklmn",
+    "the version isn't URL safe",
+  );
   const built = Client_IndexHtml(html, integrity);
   assert(
     built.includes(
-      '<script type="module" src="main.js" integrity="' + integrity + '">',
+      '<script type="module" src="' + url + '" integrity="' + integrity + '">',
     ),
-    "no integrity on the script tag",
+    "no versioned URL and integrity on the script tag",
   );
   // the attribute is on no inline script, so their hashes stay
   assert(
@@ -310,4 +319,13 @@ Deno.test("client build: index.html names the bundle's integrity, and the CSP ma
     "the CSP changed",
   );
   throws(() => Client_IndexHtml("<html></html>", integrity), "no tag passed");
+
+  // sw.js precaches the same URL, not the plain name as well
+  const sw = await Deno.readTextFile(new URL("sw.js", root));
+  const shell = /const SHELL = \[([\s\S]*?)\];/.exec(
+    Client_ServiceWorker(sw, integrity),
+  )[1];
+  assert(shell.includes('"' + url + '"'), "the bundle isn't precached");
+  assert(shell.includes('"main.js"') === false, "the plain name is precached");
+  throws(() => Client_ServiceWorker("", integrity), "no entry passed");
 });
