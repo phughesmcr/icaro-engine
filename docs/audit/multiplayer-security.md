@@ -10,9 +10,9 @@ Run: `tools/bench/net_bench.js -clients 4` and
 ## Status
 
 Checked at `dev` `eac77a1` (2026-11-28), with the reconnect and S4 notes updated
-at `2e5ee79`, the S2 note at `8123741`, the S4 and threat model notes at
-`a2e4708`, and the connect, hello deadline and S8 notes at `409254d`. The rest
-of this file is the older snapshot.
+at `2e5ee79`, the S2 note at `8123741`, and the S4, threat model, connect (hello
+deadline included) and S8 notes at `409254d`. The rest of this file is the older
+snapshot.
 
 - S1 is fixed (#258): a remote host's `stuffcmd` runs only the commands in
   `cmd_server_allowed` (`src/cmd.js`), which differs from the list recommended
