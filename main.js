@@ -4,11 +4,11 @@
 import { Sys_Error, Sys_Init, Sys_Printf } from "./src/sys.js";
 import { COM_GameDirArgs, COM_InitArgv } from "./src/common.js";
 import {
-  Host_Frame,
   Host_Init,
   host_maxfps,
   Host_SetConfigDoneCallback,
 } from "./src/host.js";
+import { HostGuard_Create } from "./src/host_guard.js";
 import { Cvar_SetTransient } from "./src/cvar.js";
 import { Con_Printf } from "./src/console.js";
 import {
@@ -258,13 +258,15 @@ async function main() {
 
     let oldtime = performance.now() / 1000;
 
-    // The one place that runs Host_Frame in the browser. VID_StartFrameLoop
+    // The browser's frame loop (agent lockstep runs its own tics, and its
+    // callers get their errors). VID_StartFrameLoop
     // drives it from renderer.setAnimationLoop (requestAnimationFrame, which
     // Three.js swaps for the XR session's during WebXR) or, with vid_vsync 0,
     // from an uncapped loop (src/vid_vsync.js). While a room's host tab is
     // hidden, src/host_hidden.js runs the same function from a Worker's ticks,
     // so all of them share one clock. timestamp is in ms; returns false when
-    // it ran no frame.
+    // it ran no frame. host_guard.js keeps a throw from ending any of them.
+    const guardedHostFrame = HostGuard_Create();
     const frame = function (timestamp) {
       const newtime = timestamp / 1000;
       const time = newtime - oldtime;
@@ -277,8 +279,7 @@ async function main() {
       // In lockstep the agent runs the frames (src/agent.js Agent_Step)
       if (Agent_Lockstep()) return false;
 
-      Host_Frame(time);
-      return true;
+      return guardedHostFrame(time);
     };
     HostHidden_Init(frame);
     VID_StartFrameLoop(

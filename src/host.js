@@ -1018,19 +1018,24 @@ export function Host_Error(error) {
 
   host_error_reentrancy = true;
 
-  SCR_EndLoadingPlaque(); // reenable screen updates
+  // Web deviation: finally, because a JavaScript exception in the shutdown
+  // doesn't end the program (host_guard.js carries on), and a flag left set
+  // would make the next Host_Error fatal
+  try {
+    SCR_EndLoadingPlaque(); // reenable screen updates
 
-  Con_Printf("Host_Error: " + error + "\n");
+    Con_Printf("Host_Error: " + error + "\n");
 
-  if (sv.active) {
-    Host_ShutdownServer(false);
+    if (sv.active) {
+      Host_ShutdownServer(false);
+    }
+
+    CL_Disconnect();
+    cls.demonum = -1;
+    cl.intermission = 0; // johnfitz (QuakeSpasm/Ironwail) -- for errors during intermissions (changelevel with no map found, etc.)
+  } finally {
+    host_error_reentrancy = false;
   }
-
-  CL_Disconnect();
-  cls.demonum = -1;
-  cl.intermission = 0; // johnfitz (QuakeSpasm/Ironwail) -- for errors during intermissions (changelevel with no map found, etc.)
-
-  host_error_reentrancy = false;
 
   // Throw to unwind the call stack back to Host_Frame (like C's longjmp)
   throw new Error("Host_Error: " + error);
