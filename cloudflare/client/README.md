@@ -14,7 +14,8 @@ per file and 20,000 files per version.
 
 ## Files
 
-- `build.js`: fills `dist/` from an allowlist (`deno task client-build`).
+- `build.js`: fills `dist/` from an allowlist and bundles the engine
+  (`deno task client-build`).
 - `wrangler.jsonc`: the Worker, its assets folder (`dist/`) and the Custom
   Domain.
 - `src/worker.js` and `src/nonce.js`: the script that adds a nonce to the page's
@@ -34,10 +35,40 @@ client file has uncommitted changes, so a deploy is what `HEAD` holds;
 covers the rules and checks that every file `sw.js` precaches and `index.html`
 links is on the allowlist.
 
+`main.js` and `src/` aren't copied. The build bundles them (see "The bundle"
+below), and the bundle may be made only from files the allowlist selected.
+
 Registered data never reaches the Worker: `.gitignore` keeps it out of git, the
 build copies only tracked files, and the deny check runs twice. Never point
 `assets.directory` anywhere but `dist/`, and never run wrangler from the
 repository root.
+
+## The bundle
+
+`deno bundle --minify` (experimental in Deno 2.9.8) turns `main.js` and what it
+imports from `src/` into one `dist/main.js`. The first run on a machine may need
+the network, for Deno to fetch the esbuild it uses. `deno task serve` is
+unchanged: it serves the modules as they are in the repository.
+
+- **Libraries stay outside.** Every specifier in `index.html`'s import map is
+  `--external`, so the page loads the files in `static/vendor/` as before. With
+  Deno 2.9.8, putting `three` inside saved nothing on a first load (396 KB
+  brotli in one file against 400 KB in three, compressed locally). Outside, a
+  deploy that changes the engine leaves `three`'s 153 KB in players' caches, and
+  the import map's integrity hashes still cover it.
+- **No config file.** The build passes `--no-config`, because `deno.json` maps
+  `three` to the server's shim. A bare import that `index.html` doesn't map
+  fails the build, and so does a bundler warning.
+- **Workers.** The bundler doesn't emit `src/host_tick_worker.js`. The build
+  copies it to `dist/`'s root, where the bundle looks for it. It fails if the
+  bundle loads a file that isn't there, or uses `import.meta` any other way, so
+  a new Worker must be added to `CLIENT_WORKERS`.
+- **Integrity.** The built `index.html` has the bundle's SHA-384 on the script
+  tag that loads it. `sw.js` won't answer a slow request with a cached bundle
+  that doesn't match.
+- **Source map.** `dist/main.js.map` holds the sources, named by repository
+  path. Only developer tools ask for it, so it adds nothing to a player's
+  download. `dist/src/` isn't shipped.
 
 ## Deploy
 
@@ -52,7 +83,8 @@ cd cloudflare/client && npx wrangler deploy
 Each deploy uploads only files that changed. Players get the new version on
 their next load: `sw.js` fetches the page and code network-first, and keeps its
 precache until its `CACHE_NAME` changes. No pak is deployed: LibreQuake and a
-player's own data live in the player's browser storage.
+player's own data live in the player's browser storage. A player who had the
+unbundled client keeps its `src/` files in `sw.js`'s cache, unused.
 
 LibreQuake's release zips are too big for static assets (25 MiB a file) and
 aren't deployed here: `../librequake/` serves `static/librequake/v0.09-beta/`

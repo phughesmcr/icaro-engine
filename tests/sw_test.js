@@ -459,6 +459,42 @@ Deno.test("sw: a hanging network falls back to the cached copy after the timeout
   }
 });
 
+Deno.test("sw: a slow network's cached fallback must pass the request's integrity", async () => {
+  const w = loadWorker(FILES);
+  await w.fetch(new Request(SCOPE + "main.js")); // the old bundle, cached
+  w.self.SW_SetNetworkTimeout(20);
+  const integrity = async (text) =>
+    "sha384-" + btoa(String.fromCharCode(
+      ...new Uint8Array(
+        await crypto.subtle.digest("SHA-384", new TextEncoder().encode(text)),
+      ),
+    ));
+
+  // the page that wants the cached bytes gets them
+  w.net.hang = true;
+  const same = await w.fetch(
+    new Request(SCOPE + "main.js", { integrity: await integrity("main") }),
+  );
+  if (await same.text() !== "main") fail("matching copy not served");
+  w.net.release();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+
+  // a new deploy's index.html wants other bytes: wait for the network
+  w.net.files["/game/main.js"] = "main v2";
+  w.net.hang = true;
+  let settled = false;
+  const pending = w.fetch(
+    new Request(SCOPE + "main.js", { integrity: await integrity("main v2") }),
+  ).then((response) => {
+    settled = true;
+    return response;
+  });
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  if (settled) fail("served a copy the page would refuse");
+  w.net.release();
+  if (await (await pending).text() !== "main v2") fail("not the new bundle");
+});
+
 const TRACK_PATH = "/game/static/music/track02.ogg";
 const TRACK_URL = ORIGIN + TRACK_PATH;
 const TRACK = "0123456789";

@@ -1,16 +1,24 @@
 // The client Worker's build (cloudflare/client/build.js): what the allowlist
 // takes, what the deny check refuses, and that everything the page loads by
-// name is on the allowlist, and that no pak is ever deployed.
+// name is on the allowlist, and that no pak is ever deployed. The bundler isn't
+// run here (that needs --allow-run=deno); what the build does around it is.
 
 import {
   Client_Allowed,
+  Client_BundleArgs,
+  Client_BundleFileURLs,
   Client_CheckDist,
   Client_DenyReason,
   CLIENT_FILES,
   Client_Headers,
+  Client_IndexHtml,
   Client_InlineScripts,
+  Client_Integrity,
+  Client_IsBundleInput,
   Client_ScriptHash,
   Client_SelectFiles,
+  Client_SourceMap,
+  CLIENT_WORKERS,
 } from "../cloudflare/client/build.js";
 
 const root = new URL("../", import.meta.url);
@@ -203,4 +211,103 @@ Deno.test("client build: an external script is not hashed", () => {
     '<script type="module" src="main.js"></script><script>a()</script>',
   );
   assert(scripts.length === 1 && scripts[0] === "a()", `${scripts}`);
+});
+
+function throws(fn, message) {
+  try {
+    fn();
+  } catch {
+    return;
+  }
+  throw new Error(message);
+}
+
+Deno.test("client build: main.js and src/ are bundled, the rest copied", () => {
+  for (const path of ["main.js", "src/host.js"]) {
+    assert(Client_IsBundleInput(path), path + " should be bundled");
+  }
+  for (const path of ["sw.js", "index.html", "static/vendor/a.js"]) {
+    assert(Client_IsBundleInput(path) === false, path + " should be copied");
+  }
+});
+
+Deno.test("client build: the page's import map stays external to the bundle", async () => {
+  const html = await Deno.readTextFile(new URL("index.html", root));
+  const args = Client_BundleArgs(html, "out/main.js");
+  const external = args.filter((_, i) => args[i - 1] === "--external");
+  const map = JSON.parse(
+    /<script type="importmap">([\s\S]*?)<\/script>/.exec(html)[1],
+  );
+  assert(
+    external.join() === Object.keys(map.imports).join(),
+    "external: " + external.join(),
+  );
+  // deno.json maps three to the server's shim
+  assert(args.includes("--no-config"), "deno.json would be read");
+  assert(args.includes("--import-map") === false, "an import map is passed");
+  assert(args.at(-1) === "main.js", "entry: " + args.at(-1));
+});
+
+Deno.test("client build: every Worker the engine loads beside itself is placed", async () => {
+  const placed = CLIENT_WORKERS.map((path) => path.split("/").at(-1));
+  const names = [];
+  for await (const entry of Deno.readDir(new URL("src/", root))) {
+    const source = await Deno.readTextFile(new URL("src/" + entry.name, root));
+    names.push(...Client_BundleFileURLs(source));
+  }
+  assert(names.length > 0, "no Worker URL found in src/");
+  for (const name of names) assert(placed.includes(name), name + " not placed");
+  for (const path of CLIENT_WORKERS) {
+    // a classic Worker, copied as it is: nothing in it to resolve
+    const source = await Deno.readTextFile(new URL(path, root));
+    assert(/^\s*(import|export)\b/m.test(source) === false, path);
+  }
+  throws(
+    () => Client_BundleFileURLs("console.log(import.meta.url)"),
+    "another use of import.meta passed",
+  );
+  throws(
+    () => Client_BundleFileURLs('new URL("../a.js",import.meta.url)'),
+    "a file outside the bundle's folder passed",
+  );
+});
+
+Deno.test("client build: source map names repository paths, selected ones only", () => {
+  const repo = new URL("file:///home/someone/engine/");
+  const mapURL = new URL("file:///home/someone/engine/c/dist/main.js.map");
+  const inputs = ["main.js", "src/host.js"];
+  const map = { version: 3, sources: ["../../src/host.js", "../../main.js"] };
+  const out = Client_SourceMap(map, mapURL, repo, inputs);
+  assert(out.sources.join() === "src/host.js,main.js", out.sources.join());
+  assert(out.version === 3, "fields lost");
+  for (const source of ["../../server/x.js", "../../../other/y.js"]) {
+    throws(
+      () => Client_SourceMap({ sources: [source] }, mapURL, repo, inputs),
+      source + " passed",
+    );
+  }
+});
+
+Deno.test("client build: index.html names the bundle's integrity, and the CSP matches", async () => {
+  const html = await Deno.readTextFile(new URL("index.html", root));
+  const integrity = await Client_Integrity(new TextEncoder().encode("abc"));
+  // openssl dgst -sha384 -binary | base64
+  assert(
+    integrity ===
+      "sha384-ywB1P0WjXou1oD1pmsZQBycsMqsO3tFjGotgWkP/W+2AhgcroefMI1i67KE0yCWn",
+    integrity,
+  );
+  const built = Client_IndexHtml(html, integrity);
+  assert(
+    built.includes(
+      '<script type="module" src="main.js" integrity="' + integrity + '">',
+    ),
+    "no integrity on the script tag",
+  );
+  // the attribute is on no inline script, so their hashes stay
+  assert(
+    await Client_Headers(built) === await Client_Headers(html),
+    "the CSP changed",
+  );
+  throws(() => Client_IndexHtml("<html></html>", integrity), "no tag passed");
 });

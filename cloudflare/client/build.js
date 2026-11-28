@@ -1,5 +1,6 @@
 // Builds dist/ for the icaro-client Worker (README.md): the browser client's
-// files from an allowlist, never the working tree as a whole.
+// files from an allowlist, never the working tree as a whole. main.js and
+// src/ are not copied: `deno bundle` turns them into one minified main.js.
 //
 //   deno task client-build [--allow-dirty]
 //
@@ -20,6 +21,17 @@ export const CLIENT_FILES = [
 
 /** Folders whose tracked files are copied whole. */
 export const CLIENT_DIRS = ["src/", "static/"];
+
+/** The engine's entry point, and the bundle's name in dist/. */
+export const CLIENT_BUNDLE = "main.js";
+export const CLIENT_BUNDLE_MAP = CLIENT_BUNDLE + ".map";
+
+/**
+ * Classic Workers the bundle loads from beside itself, by their path in the
+ * repository. The bundler doesn't emit them, so each is copied to the root of
+ * dist/, where the bundle's `new URL("./x.js", import.meta.url)` looks.
+ */
+export const CLIENT_WORKERS = ["src/host_tick_worker.js"];
 
 /** Workers static assets refuse a file over 25 MiB. */
 export const CLIENT_MAX_FILE_BYTES = 25 * 1024 * 1024;
@@ -106,6 +118,99 @@ export function Client_CheckDist(landed, files) {
   return landed.filter((path) =>
     Client_DenyReason(path) !== null || selected.has(path) === false
   );
+}
+
+/** Whether a selected file goes into the bundle instead of being copied. */
+export function Client_IsBundleInput(path) {
+  return path === CLIENT_BUNDLE || path.startsWith("src/");
+}
+
+/**
+ * `deno bundle`'s arguments, writing to out. Every specifier in the page's
+ * import map stays external: the page loads the vendored file at run time, so
+ * three keeps its own URL in the browser's cache across engine deploys.
+ * --no-config keeps deno.json's imports out (they map three to the server's
+ * shim); with them gone, a bare import the page doesn't map fails the build.
+ */
+export function Client_BundleArgs(indexHtml, out) {
+  const json = /<script type="importmap">([\s\S]*?)<\/script>/.exec(indexHtml);
+  if (json === null) throw new Error("index.html has no import map");
+  const external = [];
+  for (const specifier of Object.keys(JSON.parse(json[1]).imports)) {
+    external.push("--external", specifier);
+  }
+  return [
+    "bundle",
+    "--no-config",
+    "--no-lock",
+    "--platform",
+    "browser",
+    "--minify",
+    "--sourcemap=linked",
+    ...external,
+    "-o",
+    out,
+    CLIENT_BUNDLE,
+  ];
+}
+
+/**
+ * The names of the files the bundle loads from beside itself. Throws on any
+ * other use of import.meta: in one file, it no longer means the module it was
+ * written in.
+ */
+export function Client_BundleFileURLs(bundle) {
+  const names = [
+    ...bundle.matchAll(
+      /\bnew URL\(\s*["']\.\/([^"'/]+)["']\s*,\s*import\.meta\.url\s*\)/g,
+    ),
+  ].map((m) => m[1]);
+  const uses = bundle.split("import.meta").length - 1;
+  if (uses !== names.length) {
+    throw new Error(
+      "the bundle uses import.meta other than to load a file beside itself",
+    );
+  }
+  return names;
+}
+
+/**
+ * map with each source named by its repository path: the bundler writes paths
+ * relative to mapURL, which name the build machine's folders when that is
+ * outside the repository. Throws if a source isn't one of inputs, so nothing
+ * git doesn't track gets into the bundle.
+ */
+export function Client_SourceMap(map, mapURL, rootURL, inputs) {
+  const paths = new Map(
+    inputs.map((path) => [new URL(path, rootURL).href, path]),
+  );
+  const sources = map.sources.map((source) => {
+    const path = paths.get(new URL(source, mapURL).href);
+    if (path === undefined) {
+      throw new Error(
+        "the bundle holds a file the build didn't select: " +
+          source,
+      );
+    }
+    return path;
+  });
+  return { ...map, sources };
+}
+
+/** Subresource integrity of bytes: sha384-<base64>. */
+export async function Client_Integrity(bytes) {
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-384", bytes));
+  return "sha384-" + btoa(String.fromCharCode(...digest));
+}
+
+/** index.html with the bundle's integrity on the script tag that loads it. */
+export function Client_IndexHtml(indexHtml, integrity) {
+  const tag = '<script type="module" src="' + CLIENT_BUNDLE + '"';
+  const parts = indexHtml.split(tag + ">");
+  if (parts.length !== 2) {
+    throw new Error("index.html doesn't load " + CLIENT_BUNDLE + " once");
+  }
+  return parts.join(tag + ' integrity="' + integrity + '">');
 }
 
 /** Hex SHA-256 of bytes. */
@@ -213,6 +318,47 @@ async function listDist(dist, prefix, out) {
   return out;
 }
 
+/** Throws if dist/ has a file over the asset limit; returns its size. */
+async function checkSize(url, path) {
+  const size = (await Deno.stat(url)).size;
+  if (size > CLIENT_MAX_FILE_BYTES) {
+    fail(path + " is " + size + " bytes, over the 25 MiB asset limit");
+  }
+  return size;
+}
+
+/**
+ * Writes the minified bundle and its source map to dist/, and checks them.
+ * inputs lists the selected files the bundle may be made from. Returns the
+ * bundle's text.
+ */
+async function bundle(root, dist, indexHtml, inputs) {
+  const out = await new Deno.Command("deno", {
+    args: Client_BundleArgs(
+      indexHtml,
+      "cloudflare/client/dist/" + CLIENT_BUNDLE,
+    ),
+    cwd: root,
+    env: { NO_COLOR: "1" },
+    stderr: "piped",
+  }).output();
+  const log = new TextDecoder().decode(out.stderr);
+  // A warning leaves a bundle that is wrong at run time, with exit code 0
+  if (out.success === false || /^bundler warning:/m.test(log)) {
+    fail("deno bundle failed:\n" + log);
+  }
+
+  const mapURL = new URL(CLIENT_BUNDLE_MAP, dist);
+  const map = Client_SourceMap(
+    JSON.parse(await Deno.readTextFile(mapURL)),
+    mapURL,
+    root,
+    inputs,
+  );
+  await Deno.writeTextFile(mapURL, JSON.stringify(map));
+  return await Deno.readTextFile(new URL(CLIENT_BUNDLE, dist));
+}
+
 async function main() {
   const root = new URL("../../", import.meta.url);
   const dist = new URL("./dist/", import.meta.url);
@@ -252,43 +398,71 @@ async function main() {
     if ((e instanceof Deno.errors.NotFound) === false) throw e;
   }
 
-  let bytes = 0;
-  for (const path of files) {
-    const from = new URL(path, root);
-    let size;
-    try {
-      size = (await Deno.stat(from)).size;
-    } catch (e) {
-      if (e instanceof Deno.errors.NotFound) fail(path + " is missing");
-      throw e;
-    }
-    if (size > CLIENT_MAX_FILE_BYTES) {
-      fail(path + " is " + size + " bytes, over the 25 MiB asset limit");
-    }
-    const to = new URL(path, dist);
-    await Deno.mkdir(new URL(".", to), { recursive: true });
-    await Deno.copyFile(from, to);
-    bytes += size;
+  // [path in the repository, path in dist/]
+  const copies = files.filter((path) => Client_IsBundleInput(path) === false)
+    .map((path) => [path, path]);
+  for (const path of CLIENT_WORKERS) {
+    if (files.includes(path) === false) fail("not tracked by git: " + path);
+    copies.push([path, path.slice(path.lastIndexOf("/") + 1)]);
   }
 
+  await Deno.mkdir(dist, { recursive: true });
+  for (const [source, path] of copies) {
+    const from = new URL(source, root);
+    const to = new URL(path, dist);
+    await Deno.mkdir(new URL(".", to), { recursive: true });
+    try {
+      await Deno.copyFile(from, to);
+    } catch (e) {
+      if (e instanceof Deno.errors.NotFound) fail(source + " is missing");
+      throw e;
+    }
+  }
+
+  const indexURL = new URL("index.html", dist);
+  const indexHtml = await Deno.readTextFile(indexURL);
+  const code = await bundle(
+    root,
+    dist,
+    indexHtml,
+    files.filter(Client_IsBundleInput),
+  );
+  for (const name of Client_BundleFileURLs(code)) {
+    if (copies.some(([, path]) => path === name) === false) {
+      fail("the bundle loads " + name + ": add its source to CLIENT_WORKERS");
+    }
+  }
+  const page = Client_IndexHtml(
+    indexHtml,
+    await Client_Integrity(new TextEncoder().encode(code)),
+  );
+  await Deno.writeTextFile(indexURL, page);
   await Deno.writeTextFile(
     new URL(CLIENT_HEADERS_FILE, dist),
-    await Client_Headers(
-      await Deno.readTextFile(new URL("index.html", dist)),
-    ),
+    await Client_Headers(page),
   );
 
   // Check what actually landed in dist/, not just what was meant to
-  const expected = [...files, CLIENT_HEADERS_FILE];
+  const expected = [
+    ...copies.map(([, path]) => path),
+    CLIENT_BUNDLE,
+    CLIENT_BUNDLE_MAP,
+    CLIENT_HEADERS_FILE,
+  ];
   const landed = (await listDist(dist, "", [])).sort();
   const strays = Client_CheckDist(landed, expected);
   if (strays.length > 0 || landed.length !== expected.length) {
     fail("dist/ doesn't match the allowlist: " + strays.join(", "));
   }
 
+  let bytes = 0;
+  for (const path of landed) {
+    bytes += await checkSize(new URL(path, dist), path);
+  }
   console.log(
-    "client-build: " + files.length + " files, " +
-      (bytes / (1024 * 1024)).toFixed(1) + " MiB in cloudflare/client/dist/",
+    "client-build: " + landed.length + " files, " +
+      (bytes / (1024 * 1024)).toFixed(1) + " MiB in cloudflare/client/dist/ (" +
+      CLIENT_BUNDLE + " " + code.length + " characters)",
   );
 }
 
