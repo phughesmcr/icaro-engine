@@ -18,17 +18,29 @@ Neither was checked between two browsers. At `dev` `eac77a1` (2026-11-28): a
 room keeps running while its host's tab is hidden (#304; measured in desktop
 Chrome only, see "Hidden host"); guests can't `kick` or `pause`, their cheats
 need the host's `sv_guestcheats 1`, and their chat and name changes are limited
-(#294; not tried in a live room); TURN credentials last 3 hours, and a live host
-gets fresh ones for new connections (#302; tested with fakes); the Cloudflare
-lobby refuses an upgrade with no `Origin`, and the client checks a join link's
-`?server=` and the world model's path the host sends (#297); and a host no
-longer reads a null `usercmd` as a guest joins (#307; it froze a room once in a
-live two-player test, and wasn't reproduced or rerun in a browser). The lobby
+(#294; not tried in a live room at that revision); TURN credentials last 3
+hours, and a live host gets fresh ones for new connections (#302; tested with
+fakes); the Cloudflare lobby refuses an upgrade with no `Origin`, and the client
+checks a join link's `?server=` and the world model's path the host sends
+(#297); and a host no longer reads a null `usercmd` as a guest joins (#307; it
+froze a room once in a live two-player test, and wasn't reproduced). The lobby
 changes in #297 and #302 need a redeploy (for #302, the client first or with
-it), and weren't checked on the deployed lobby. The goal is free multiplayer
-that doesn't depend on the maintainer's Mac or a paid server, on desktop and
-mobile. One player's browser tab hosts the room, the way a NetQuake listen
-server does, and the other players join it directly over WebRTC.
+it), and weren't checked on the deployed lobby. At `dev` `2e5ee79` (2026-11-28):
+`src/host_guard.js` keeps the browser's frame loop running after an unexpected
+throw, and ends the room with `Host_Error` if frames keep failing (#314; not
+tried with a hosted room and a guest); and a joiner that leaves to download the
+server's map rejoins with the reconnect's bounded retries, 6 attempts in all,
+instead of one `connect` (#317). [A browser check](browser-check-2026-11-28.md)
+of `3c2e5e0` (#315), between two tabs of one pane over a local lobby, passed the
+join and the guest limits, and checked the hidden host mostly with a faked
+hidden state. It had a guest stay dropped after 2 of 5 `changelevel`s that
+needed a download; #317 didn't reproduce that natural failure, and why the data
+channel didn't open is unknown. It also saw a host tab that still reported
+`visible` run in slow motion while its `requestAnimationFrame` was throttled
+(open at `2e5ee79`). The goal is free multiplayer that doesn't depend on the
+maintainer's Mac or a paid server, on desktop and mobile. One player's browser
+tab hosts the room, the way a NetQuake listen server does, and the other players
+join it directly over WebRTC.
 
 Tags, as in [always-on-hosting.md](always-on-hosting.md):
 

@@ -20,8 +20,9 @@ not inspected (#235 and #238 were not in the list I was given and `gh` shows
 
 ## Status
 
-Checked at `dev` `eac77a1` (2026-11-28). The rest of this file is the older
-snapshot.
+Checked at `dev` `eac77a1` (2026-11-28), with the browser notes on findings 6, 7
+and 9 updated at `2e5ee79` from `../browser-check-2026-11-28.md` (#315, run at
+`3c2e5e0`). The rest of this file is the older snapshot.
 
 - Finding 3: Ironwail's builtin set and its `checkextension` answer are ported
   (#255), with `pr_checkextension` (default 1). The Quakespasm-Spiked tier
@@ -30,8 +31,9 @@ snapshot.
 - Finding 6: fence textures are alpha-tested (#253), tried in a browser on
   rerelease maps but no Quoth or AD map. MF_HOLEY skins and sprites don't get
   the edge fix. Lit water is ported (`r_litwater`, #303), checked in a browser
-  on one LibreQuake lite map only. This changes the matrix's lit water row to
-  yes.
+  by its PR on one LibreQuake lite map. #315's check compared 0 and 1 on
+  `lq_e0m1`. It found `lq_e1m1`'s unlit water near black with 1, and didn't
+  compare that with Ironwail. This changes the matrix's lit water row to yes.
 - Finding 4: `headless_host` mounts game directories (#252). `?game=` takes any
   safe directory name and `-quoth` exists (#277). The headless host mounts
   several `-game` directories; a URL names one and the servers take one.
@@ -49,15 +51,19 @@ snapshot.
   models.
 - Finding 7: 2PSB loads, and `.lit` colour can come from BSPX's `RGBLIGHTING`
   (#293). Other BSPX lumps are ignored, and Q64 BSP, MD3 and IQM aren't loaded.
-  Tested with synthetic maps, with no real map in a browser. This changes the
+  Tested with synthetic maps; #315's check drew a generated `RGBLIGHTING`
+  fixture in a browser, but no real `RGBLIGHTING` or 2PSB map. This changes the
   matrix's 2PSB row to yes and its BSPX row to `RGBLIGHTING` only (Q64 no).
 - Finding 9: FLAC, Opus, WAV and tracker music play (#300, #301); nobody
   listened in the browser check, stored and offline tracks are still `.ogg` and
   `.mp3` only, music inside paks isn't played, and the tracker player wasn't
   tried under the client build's CSP. External world textures and alias skins
-  load from paks only (#305); no real texture pack was tried, and `gl_load24bit`
-  isn't ported. This changes the matrix's flac/opus/tracker row to yes and its
-  external textures row to paks only. Sound effects weren't rechecked.
+  load from paks only (#305). #315's check used a fixture pak, model skin
+  included, and Arcane Dimensions' real pack for five world textures on one map
+  (upload data compared, no screenshot); no real model skin was tried.
+  `gl_load24bit` isn't ported. This changes the matrix's flac/opus/tracker row
+  to yes and its external textures row to paks only. Sound effects weren't
+  rechecked.
 - Finding 2: Icaro's svcs moved to 96 to 99 behind a versioned hello (#288), and
   each protocol has its own handler table (#274). The 666 and 999 readers handle
   37 and 40 to 44. The 15 reader and Icaro's revision 1 reader don't; revision
