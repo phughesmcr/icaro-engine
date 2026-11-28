@@ -1,12 +1,15 @@
 // Server-side system interface for Deno
 // Replaces browser sys.js for the dedicated server
 
+import { Sys_FormatPrintf } from "../src/sys.js";
+
 export function Sys_Init(): void {
   console.log("Icaro Engine Dedicated Server initializing...");
 }
 
-export function Sys_Error(error: string): never {
-  console.error("Sys_Error:", error);
+export function Sys_Error(format: string, ...args: unknown[]): never {
+  // A lone message is left as it is: a % in it isn't a conversion
+  console.error("Sys_Error:", Sys_FormatPrintf(format, args));
   Deno.exit(1);
 }
 

@@ -47,6 +47,7 @@ import {
 } from "./common.js";
 import { Key_Init, Key_WriteBindings } from "./keys.js";
 import {
+  _sprintf,
   Con_DPrintf as RealConDPrintf,
   Con_Init,
   Con_Printf as RealConPrintf,
@@ -1006,14 +1007,23 @@ function _Host_SendCmd(lookframetime) {
   }
 }
 
+// The vsprintf of Host_Error and Host_EndGame. Deviation from C: a message
+// with no arguments is left as it is, because callers join map, model and
+// player names into it, and a % in one isn't a conversion.
+function _Host_FormatMessage(format, args) {
+  return args.length === 0 ? String(format) : _sprintf(format, ...args);
+}
+
 // Host_Error
 //
 // This shuts down both the client and server
 let host_error_reentrancy = false;
 
-export function Host_Error(error) {
+export function Host_Error(error, ...args) {
+  const message = _Host_FormatMessage(error, args);
+
   if (host_error_reentrancy) {
-    Sys_Error("Host_Error: recursively entered - " + error);
+    Sys_Error("Host_Error: recursively entered - " + message);
   }
 
   host_error_reentrancy = true;
@@ -1024,7 +1034,7 @@ export function Host_Error(error) {
   try {
     SCR_EndLoadingPlaque(); // reenable screen updates
 
-    Con_Printf("Host_Error: " + error + "\n");
+    Con_Printf("Host_Error: " + message + "\n");
 
     if (sv.active) {
       Host_ShutdownServer(false);
@@ -1038,7 +1048,7 @@ export function Host_Error(error) {
   }
 
   // Throw to unwind the call stack back to Host_Frame (like C's longjmp)
-  throw new Error("Host_Error: " + error);
+  throw new Error("Host_Error: " + message);
 }
 
 // common.js can't import this module, so SZ_GetSpace reaches Host_Error
@@ -1047,7 +1057,9 @@ export function Host_Error(error) {
 COM_SetHostError(Host_Error);
 
 /** End the current game */
-export function Host_EndGame(message) {
+export function Host_EndGame(format, ...args) {
+  const message = _Host_FormatMessage(format, args);
+
   Con_DPrintf("Host_EndGame: %s\n", message);
 
   if (sv.active) {
