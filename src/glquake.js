@@ -112,7 +112,12 @@ export const gl_overbright_models = {
 export const r_shadows = { name: "r_shadows", string: "0", value: 0 };
 export const r_mirroralpha = { name: "r_mirroralpha", string: "1", value: 1 };
 export const r_wateralpha = { name: "r_wateralpha", string: "1", value: 1 };
-export const r_dynamic = { name: "r_dynamic", string: "1", value: 1 };
+export const r_dynamic = {
+  name: "r_dynamic",
+  string: "1",
+  value: 1,
+  archive: true, // QuakeSpasm gl_rmain.c (CVAR_ARCHIVE)
+};
 export const r_novis = { name: "r_novis", string: "0", value: 0 };
 
 export const gl_clear = { name: "gl_clear", string: "0", value: 0 };

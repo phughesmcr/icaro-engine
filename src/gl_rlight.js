@@ -595,36 +595,6 @@ export function R_LightPoint(p, cl, ofs = 0) {
   return r;
 }
 
-/**
- * Add contribution of dynamic lights to a surface's lightmap.
- * In Three.js, this can be used to compute per-vertex lighting contributions
- * from dynamic lights for surfaces near them.
- */
-export function R_AddDynamicLights(surf, cl) {
-  if (!cl || !cl.dlights) {
-    return;
-  }
-
-  for (let lnum = 0; lnum < MAX_DLIGHTS; lnum++) {
-    if (!(surf.dlightbits[lnum >> 5] & (1 << (lnum & 31)))) {
-      continue; // not lit by this light
-    }
-
-    const dl = cl.dlights[lnum];
-    if (!dl) continue;
-
-    const dist = DotProduct(dl.origin, surf.plane.normal) - surf.plane.dist;
-    const rad = dl.radius - Math.abs(dist);
-    if (rad < 0) {
-      continue;
-    }
-
-    // This light affects this surface
-    // In a full Three.js implementation, you'd update the surface's
-    // lightmap texture data here based on the light contribution
-  }
-}
-
 // dlight_t class
 export class dlight_t {
   constructor() {
