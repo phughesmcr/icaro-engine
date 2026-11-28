@@ -369,8 +369,8 @@ function createQuakeLightmapMaterial(
 ) {
   lightmapTex.channel = 1; // Use uv1 for lightmap coordinates
 
-  // Use MeshLambertMaterial so surfaces respond to Three.js PointLights
-  // for dynamic lighting effects (explosions, muzzle flashes, etc.)
+  // Use MeshLambertMaterial so surfaces respond to the Three.js PointLights
+  // of gl_flashblend 1 (explosions, muzzle flashes, etc.)
   const matOptions = {
     map: diffuseMap,
     lightMap: lightmapTex,

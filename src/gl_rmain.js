@@ -2014,7 +2014,7 @@ function R_RenderDlights() {
 
 // R_PadDlights
 //
-// Not in C. gl_flashblend draws dlights as PointLights (gl_rlight.js), and
+// Not in C. gl_flashblend 1 draws dlights as PointLights (gl_rlight.js), and
 // Three.js compiles a new shader program for every lit material each time the
 // number of lights in the scene changes. Measured in Chrome on the start map:
 // each light count seen for the first time added about 7 programs and a
@@ -2054,8 +2054,8 @@ export function R_DlightBucket(count) {
 }
 
 // Web-only: gl_dlightcap (no Quake counterpart; a vid_quality preset sets
-// it) caps how many dlights are drawn and so the largest bucket above: the
-// value rounded up to 4, 8, 16, 32 or 64. Fewer buckets mean fewer shader
+// it) caps how many dlights gl_flashblend 1 draws and so the largest bucket
+// above: the value rounded up to 4, 8, 16, 32 or 64. Fewer buckets mean fewer shader
 // program sets and a shorter per-pixel light loop. R_DlightBucketCap is
 // exported for a shader warm-up to use.
 export const gl_dlightcap = {

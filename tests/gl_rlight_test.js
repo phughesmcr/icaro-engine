@@ -23,6 +23,23 @@ function assertNear(actual, expected, message, epsilon = 1e-6) {
   }
 }
 
+// A 256x256 surface on the node plane x = planeDist, centred on the x axis, with
+// s along y and t along z: the fields R_MarkLights reads.
+function nodeSurface(planeDist, fields) {
+  return {
+    plane: { normal: new Float32Array([1, 0, 0]), dist: planeDist },
+    texinfo: {
+      vecs: [
+        new Float32Array([0, 1, 0, 0]),
+        new Float32Array([0, 0, 1, 0]),
+      ],
+    },
+    texturemins: new Int32Array([-128, -128]),
+    extents: new Int16Array([256, 256]),
+    ...fields,
+  };
+}
+
 Deno.test("dynamic lights add their proximity blend to the displayed overlay", () => {
   const oldBlend = new Float32Array(glquake.v_blend);
   const oldFlashblend = glquake.gl_flashblend.value;
@@ -103,10 +120,10 @@ Deno.test("dynamic light marks use the renderer frame counter", () => {
   }));
 
   try {
-    const surface = {
+    const surface = nodeSurface(0, {
       dlightframe: -1,
       dlightbits: new Uint32Array([0x80, 0x80]),
-    };
+    });
     const leaf0 = { contents: -1 };
     const leaf1 = { contents: -1 };
     const root = {
@@ -181,7 +198,10 @@ Deno.test("inline brush models receive dynamic light marks", () => {
       normal: new Float32Array([1, 0, 0]),
       dist: 0,
     };
-    const worldSurface = { dlightframe: -1, dlightbits: new Uint32Array(2) };
+    const worldSurface = nodeSurface(0, {
+      dlightframe: -1,
+      dlightbits: new Uint32Array(2),
+    });
     const worldRoot = {
       contents: 0,
       plane: plane,
@@ -189,11 +209,11 @@ Deno.test("inline brush models receive dynamic light marks", () => {
       numsurfaces: 1,
       children: [leaf0, leaf1],
     };
-    const brushSurface = {
+    const brushSurface = nodeSurface(0, {
       flags: gl_rmain.SURF_DRAWSKY,
       dlightframe: -7,
       dlightbits: new Uint32Array([0x80, 0]),
-    };
+    });
     const brushRoot = {
       contents: 0,
       plane: plane,
@@ -290,8 +310,14 @@ Deno.test("light 40 marks only its own surfaces and bit", () => {
 
     // root (plane x = 0) holds surface A; its front child (plane
     // x = 1000) holds surface B.
-    const surfaceA = { dlightframe: -1, dlightbits: new Uint32Array(2) };
-    const surfaceB = { dlightframe: -1, dlightbits: new Uint32Array(2) };
+    const surfaceA = nodeSurface(0, {
+      dlightframe: -1,
+      dlightbits: new Uint32Array(2),
+    });
+    const surfaceB = nodeSurface(1000, {
+      dlightframe: -1,
+      dlightbits: new Uint32Array(2),
+    });
     const leaf = { contents: -1 };
     const front = {
       contents: 0,
@@ -399,6 +425,156 @@ Deno.test("lightmap dynamic lighting reads light 40, not light 8", () => {
     assertEqual(dest[0] < 255, true, "light 40 adds light");
   } finally {
     gl_rmain.set_r_framecount(oldFrame);
+    cl.worldmodel = oldWorldmodel;
+    restoreLights(oldLights);
+  }
+});
+
+// QuakeSpasm R_MarkLights (LordHavoc's speedup)
+Deno.test("R_PushDlights marks only the node surfaces a light can reach", () => {
+  const oldFrame = gl_rmain.r_framecount;
+  const oldFlashblend = glquake.gl_flashblend.value;
+  const oldTime = cl.time;
+  const oldWorldmodel = cl.worldmodel;
+  const oldLights = saveLights();
+
+  try {
+    // four 64x64 surfaces on the plane x = 0; the light is 30 in front of it
+    // at y = 0, z = 0, radius 50, so it reaches 40 across the plane
+    const at = (s, t) =>
+      nodeSurface(0, {
+        texturemins: new Int32Array([s, t]),
+        extents: new Int16Array([64, 64]),
+        dlightframe: -1,
+        dlightbits: new Uint32Array(2),
+      });
+    const under = at(-32, -32);
+    const near = at(39, -32); // nearest edge 39 away along s
+    const far = at(40, -32); // 40 along s: 30^2 + 40^2 is not under 50^2
+    const corner = at(32, 32); // 32 along s and t: past 40 diagonally
+    const surfaces = [under, near, far, corner];
+    const leaf = { contents: -1 };
+    const root = {
+      contents: 0,
+      plane: { normal: new Float32Array([1, 0, 0]), dist: 0 },
+      firstsurface: 0,
+      numsurfaces: surfaces.length,
+      children: [leaf, leaf],
+    };
+
+    cl.time = 10;
+    cl.worldmodel = { nodes: [root], surfaces: surfaces };
+    glquake.gl_flashblend.value = 0;
+    for (const light of cl_dlights) {
+      light.die = 0;
+      light.radius = 0;
+    }
+    cl_dlights[0].die = 11;
+    cl_dlights[0].radius = 50;
+    cl_dlights[0].origin.set([30, 0, 0]);
+
+    gl_rmain.set_r_framecount(20);
+    gl_rlight.R_PushDlights(cl);
+
+    assertEqual(under.dlightframe, 21, "surface under the light");
+    assertEqual(near.dlightframe, 21, "surface inside the radius");
+    assertEqual(far.dlightframe, -1, "surface at the radius");
+    assertEqual(corner.dlightframe, -1, "surface past the corner distance");
+  } finally {
+    gl_rmain.set_r_framecount(oldFrame);
+    glquake.gl_flashblend.value = oldFlashblend;
+    cl.time = oldTime;
+    cl.worldmodel = oldWorldmodel;
+    restoreLights(oldLights);
+  }
+});
+
+Deno.test("surfaces R_PushDlights skips would not have been lit", () => {
+  const oldFrame = gl_rmain.r_framecount;
+  const oldFlashblend = glquake.gl_flashblend.value;
+  const oldTime = cl.time;
+  const oldWorldmodel = cl.worldmodel;
+  const oldLights = saveLights();
+
+  try {
+    let seed = 12345;
+    const random = (min, max) => {
+      seed = (seed * 1103515245 + 12345) % 2147483648;
+      return min + (seed / 2147483648) * (max - min);
+    };
+    cl.time = 10;
+    glquake.gl_flashblend.value = 0;
+    for (const light of cl_dlights) {
+      light.die = 0;
+      light.radius = 0;
+      light.minlight = 0;
+    }
+    const light = cl_dlights[0];
+    const leaf = { contents: -1 };
+    let marked = 0;
+    let skipped = 0;
+
+    for (let n = 0; n < 2000; n++) {
+      const surface = nodeSurface(0, {
+        texturemins: new Int32Array([
+          16 * Math.floor(random(-20, 20)),
+          16 * Math.floor(random(-20, 20)),
+        ]),
+        extents: new Int16Array([
+          16 * Math.floor(random(1, 17)),
+          16 * Math.floor(random(1, 17)),
+        ]),
+        styles: new Uint8Array([255, 255, 255, 255]),
+        cached_light: new Int32Array(4),
+        cached_dlight: false,
+        samples: null,
+        dlightframe: -1,
+        dlightbits: new Uint32Array(2),
+      });
+      const root = {
+        contents: 0,
+        plane: surface.plane,
+        firstsurface: 0,
+        numsurfaces: 1,
+        children: [leaf, leaf],
+      };
+      light.die = 11;
+      light.radius = random(20, 350);
+      light.origin.set([
+        random(-1, 1) * light.radius,
+        random(-500, 500),
+        random(-500, 500),
+      ]);
+
+      cl.worldmodel = { nodes: [root], surfaces: [surface] };
+      gl_rmain.set_r_framecount(30);
+      gl_rlight.R_PushDlights(cl);
+      if (surface.dlightframe === 31) {
+        marked++;
+        continue;
+      }
+      skipped++;
+
+      // build it as if it had been marked: no luxel changes by more than the
+      // one step that R_AddDynamicLights' integer distances allow at the rim
+      const smax = (surface.extents[0] >> 4) + 1;
+      const tmax = (surface.extents[1] >> 4) + 1;
+      const dest = new Uint8Array(smax * tmax);
+      cl.worldmodel = null;
+      surface.dlightframe = 30;
+      surface.dlightbits[0] = 1;
+      gl_rsurf.R_BuildLightMap(surface, dest, 0, smax);
+      for (const value of dest) {
+        assertEqual(value >= 254, true, `case ${n}: skipped surface lit`);
+      }
+    }
+
+    assertEqual(marked > 100, true, "cases that are marked");
+    assertEqual(skipped > 100, true, "cases that are skipped");
+  } finally {
+    gl_rmain.set_r_framecount(oldFrame);
+    glquake.gl_flashblend.value = oldFlashblend;
+    cl.time = oldTime;
     cl.worldmodel = oldWorldmodel;
     restoreLights(oldLights);
   }

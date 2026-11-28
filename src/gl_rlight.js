@@ -272,7 +272,10 @@ export function R_RemoveDlights() {
 /**
  * Deliberate deviation, from QuakeSpasm: takes the light's index rather than
  * its bit, and sets that bit in the surface's dlightbits word array, so more
- * than 32 lights (MAX_DLIGHTS) can be told apart.
+ * than 32 lights (MAX_DLIGHTS) can be told apart. Also QuakeSpasm's
+ * ("johnfitz -- rewritten to use LordHavoc's lighting speedup"): of a node's
+ * surfaces, only those whose nearest point is within the light's radius are
+ * marked, so R_BuildLightMap doesn't rebuild the rest. id marks them all.
  */
 export function R_MarkLights(light, num, node, surfaces) {
   if (node.contents < 0) {
@@ -292,6 +295,7 @@ export function R_MarkLights(light, num, node, surfaces) {
     return;
   }
 
+  const maxdist = light.radius * light.radius;
   // mark the polygons
   const word = num >> 5;
   const bit = 1 << (num & 31);
@@ -299,6 +303,28 @@ export function R_MarkLights(light, num, node, surfaces) {
   for (let i = 0; i < node.numsurfaces; i++) {
     const surf = surfaces[surfStart + i];
     if (!surf) continue;
+
+    // clamp center of light to corner and check brightness
+    const normal = surf.plane.normal;
+    const ix = light.origin[0] - normal[0] * dist;
+    const iy = light.origin[1] - normal[1] * dist;
+    const iz = light.origin[2] - normal[2] * dist;
+    const sv = surf.texinfo.vecs[0];
+    const tv = surf.texinfo.vecs[1];
+    // C's s and t are ints, so both assignments truncate (`| 0`)
+    let l = ix * sv[0] + iy * sv[1] + iz * sv[2] + sv[3] -
+      surf.texturemins[0];
+    let s = (l + 0.5) | 0;
+    if (s < 0) s = 0;
+    else if (s > surf.extents[0]) s = surf.extents[0];
+    s = (l - s) | 0;
+    l = ix * tv[0] + iy * tv[1] + iz * tv[2] + tv[3] - surf.texturemins[1];
+    let t = (l + 0.5) | 0;
+    if (t < 0) t = 0;
+    else if (t > surf.extents[1]) t = surf.extents[1];
+    t = (l - t) | 0;
+    // compare to minimum light
+    if (s * s + t * t + dist * dist >= maxdist) continue;
 
     if (surf.dlightframe !== r_dlightframecount) {
       // QuakeSpasm only sets the light's own word here, which leaves

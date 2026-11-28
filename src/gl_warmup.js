@@ -4,7 +4,7 @@
 // Three.js builds a program the first time a material is drawn with a given
 // set of parameters, and one of those parameters is the number of lights in
 // the scene (WebGLPrograms.getProgramCacheKey adds numPointLights for every
-// material, lit or not). gl_flashblend dlights are PointLights, so every
+// material, lit or not). gl_flashblend 1 dlights are PointLights, so every
 // light count the scene reaches (R_PadDlights in gl_rmain.js pads to 4, 8,
 // 16, 32 or 64) compiles a fresh set of programs for the world, water, sky,
 // sprites and particles. Measured in Chrome: 20-250 ms for the frame that

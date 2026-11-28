@@ -13,6 +13,7 @@ const {
   R_WARMUP_MAX_WAIT_MS,
 } = await import("../src/gl_warmup.js");
 const THREE = await import("three");
+const { gl_flashblend } = await import("../src/glquake.js");
 
 function check(cond, msg) {
   if (cond !== true) throw new Error(msg);
@@ -66,12 +67,15 @@ const level = { worldmodel: {} };
 
 async function withFake(fn) {
   const r = fakeRenderer();
+  const oldFlashblend = gl_flashblend.value;
+  gl_flashblend.value = 1; // more than one bucket to warm
   R_WarmupSetTest({ renderer: r, scene: new THREE.Scene() });
   try {
     await fn(r);
   } finally {
     R_WarmupCancel(); // stop timers and drop state
     R_WarmupSetTest(null);
+    gl_flashblend.value = oldFlashblend;
   }
 }
 
