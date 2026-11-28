@@ -19,7 +19,7 @@ reading code only) or **browser** (needs a browser or device to confirm).
 
 ## Status
 
-Checked at `dev` `8123741` (2026-11-28). The rest of this file is the older
+Checked at `dev` `a2e4708` (2026-11-28). The rest of this file is the older
 snapshot.
 
 The body is the snapshot, with a **Done** note after each item that has merged
@@ -29,8 +29,8 @@ of the PRs and of `../browser-check-2026-11-27.md`,
 `../browser-check-content-2026-11-27.md` and `../browser-check-2026-11-28.md`
 (#315), and weren't rerun. The last ran at `3c2e5e0`: it covers parts of
 #293–#312, some only with injected, generated or faked inputs, and its Not
-verified section lists gaps. It predates #314, #316–#319 and #321; its status
-lines say what became of its follow-ups.
+verified section lists gaps. It predates #314, #316–#319, #321, #322 and
+#324–#327; its status lines say what became of its follow-ups.
 
 Fixes outside the roadmap:
 
@@ -225,7 +225,13 @@ days, L a week or more.
   (`opts.game_dirs`), so mission packs and mods can be scripted and tested
   through MCP. Today it mounts one pak. S, **run**. Overlaps #237, #243, #244,
   #246. **Done (#252)** in `headless_host` (`opts.base`, the game flags,
-  `opts.game_dirs`); the MCP server doesn't expose them.
+  `opts.game_dirs`). **Done (#325)** for the MCP server: its process takes
+  `-base`, `-rogue`, `-hipnotic`, `-quoth`, `-game` and `-gamedir`, and refuses
+  anything else (`../agent-interface.md`). The PR reports starting LibreQuake
+  and local id1, rerelease, mission-pack, Quoth and Arcane Dimensions content by
+  hand over stdio, and playing none past the first second; not tried:
+  `-base id1` on real data laid out as `static/pak0.pak` (a path test only). The
+  exit on a bad argument has no automated test.
 - Raise `MAX_MSGLEN` to 64000 and `NET_MAXMESSAGE` to 65536, as QuakeSpasm does,
   through every net driver and the signon buffers. Unblocks every AD map and
   LibreQuake's `demo2`. S–M, **run**. **Done (#262)**, with `NET_MAXMESSAGE` at
@@ -319,6 +325,23 @@ days, L a week or more.
 - Small items: `ctfscores` unknown on ctf maps; `ctf4` exits to a missing
   `idctf1`; dopa can't start four id1 boss maps without mg1's rune model; an
   `ogre_rocket.md5anim` bone warning; headless `stop` throws. S each, **run**.
+  **Done (#324)** for `stop`, the one port bug: `headless_host`'s fake elements
+  have a `click`, so `stop` after `record` no longer throws (a Deno test; no
+  browser check, as nothing the browser runs changed). The headless host still
+  keeps no recorded bytes (`UD_KeepDemo` returns without storage), so a
+  following `playdemo` can't find the demo. The other four needed no code
+  change. #324 reproduced them headless and compared with Ironwail `3fa96fe`;
+  its Ironwail readings weren't rechecked here, and Ironwail wasn't run.
+  Ironwail has no `ctfscores` either; KEX appears to handle it itself, so a
+  silent no-op or a CTF scoreboard would be a product decision. `ctf4` exits to
+  `idctf1`, which is in none of the seven local rerelease paks (data). Unlike
+  Ironwail, which stops with a `Host_Error`, the port prints `Couldn't find map`
+  and leaves the server running; what that does to a match in intermission
+  wasn't tested. Dopa's progs name `mg1_rune1.mdl` to `mg1_rune6.mdl`, which
+  only the mg1 and mg3 paks hold, and Ironwail would fail the same way (only
+  `e1m7` was rerun). mg3's `ogre_rocket` mesh has 55 joints and its animation
+  39, and Ironwail has the same check and warning. This update rechecked the pak
+  facts.
 
 ### 2. Multiplayer
 
@@ -337,9 +360,14 @@ days, L a week or more.
   tried the limits in a room between two tabs of one pane over a local lobby,
   with the host tab's hidden state faked: they held, and in deathmatch a guest's
   `kick` and cheats are refused with no message, by id's gate. The alias bypass,
-  `floodprot`, `floodprotmsg`, `say_team` and `tell` weren't tried. `color`
-  isn't rate limited, and a guest's `status` still prints every player's address
-  (with the port, in lobby rooms).
+  `floodprot`, `floodprotmsg`, `say_team` and `tell` weren't tried. That left
+  `color` without a rate limit, and a guest's `status` printing every player's
+  address (with the port, in lobby rooms). **Done (#322):** a guest's `color`
+  commands get the name changes' limit (six in a 5 s window, counted apart,
+  repeats included, none while paused), and in a guest's `status` the other
+  players' address lines read `hidden`. Deno tests only: no live room or browser
+  check. Mods that force team colours back with `stuffcmd color` weren't tried;
+  by the code a guest's forced revert counts toward the limit too.
 - A phone host dies when its tab is hidden; nothing takes a wake lock. Add one,
   warn the host, and pair it with #239's reconnect. M, **read**, **browser**.
   **Partly done (#304):** while a room's host tab is hidden (outside WebXR), a
@@ -391,6 +419,26 @@ days, L a week or more.
 - Dynamic lights are pooled Three.js `PointLight`s by default
   (`gl_flashblend 1`), which adds up to 64 lights to every lit fragment. Make
   the lightmap path the default or cap it. M, **read**, **browser** to measure.
+  **Done (#326):** `gl_flashblend` defaults to 0, as in QuakeSpasm, and is now
+  archived, so a 1 from a config or the console is kept. `R_MarkLights` marks
+  only the surfaces a light reaches (QuakeSpasm's test). Players see lights
+  change: with `gl_overbright` (on by default) they can be brighter, white
+  dlights are white rather than orange, and being inside one no longer tints the
+  screen. `gl_dlightcap` only matters with 1, and the shader warm-up has one
+  light-count bucket instead of six. The client needs a redeploy for this. The
+  PR measured on one machine (M4 Pro, ANGLE Metal, `lq_e1m1` at 3840×2160, the
+  app's pane hidden and frames stepped by hand). **A scripted rocket firefight
+  (3 dlights at most) wasn't faster:** a mean frame of 2.96 ms with 0 against
+  2.64 ms with 1, four runs each, a gap the PR puts at about run-to-run noise.
+  With pinned lights, 0 had the slower median frame at 4 to 16 lights and the
+  faster one at 32 and 64 (64 lights: 5.1 against 8.3 ms), and used more CPU at
+  4 and up (1.1 to 3.3 ms, against 0.4 to 0.5). Its GPU-only timing stayed near
+  0.5 ms with 0 and reached 6.05 ms at 64 lights with 1. The PR also checked the
+  look at 0 in the app's browser. Not tried: weak or mobile GPUs, a moving door
+  or plat, popping at screen edges while turning with a live light, a
+  side-by-side with QuakeSpasm or Ironwail, and load or warm-up time. The PR
+  also noted that `demo3`'s map failed to load in its `timedemo` attempt; the
+  cause wasn't reported, and #315 had played `demo3` at `3c2e5e0`.
 - Load Three.js minified and vendored instead of unminified from jsDelivr; this
   also unblocks the desktop and offline builds. S–M, **read**.
 - CPU cost per frame is well under 1 ms in the headless benchmarks, so frame
@@ -399,6 +447,7 @@ days, L a week or more.
 ### 4. Agent access
 
 - `headless_host` game directories (section 0). The MCP screenshot is in #246.
+  **Done (#252, #325):** the MCP server can mount other content too (section 0).
 
 ### 5. Mobile
 
@@ -446,7 +495,12 @@ days, L a week or more.
 - TypeScript: no `@ts-check` today. Convert leaf modules first, after the cycle
   is cut. L.
 - CI has no build or browser step. M.
-- `src/sys.js:14` writes error text into `innerHTML`. S, **read**.
+- `src/sys.js:14` writes error text into `innerHTML`. S, **read**. **Done
+  (#327):** `Sys_Error` sets a `<pre>`'s `textContent`, and `src/`, `main.js`,
+  `index.html`, `sw.js` and `static/` now have no `innerHTML`. A Deno test, and
+  the PR called it directly with markup in the desktop app's browser pane. Not
+  tried on the deployed client or under its CSP, or with a `Sys_Error` raised by
+  real game or server data. The client needs a redeploy for this.
 - LibreQuake on first run (decision 3): an introductory page that gates every
   pak fetch, the pinned download, and an established zip library. M. **Done
   (#264, #265, #266, #268, #270, #271):** see `../librequake-content.md`. The

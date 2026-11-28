@@ -6,11 +6,15 @@ under Deno. Findings from reading the code are marked as such.
 
 ## Status
 
-Checked at `dev` `eac77a1` (2026-11-28). The rest of this file is the older
-snapshot.
+Checked at `dev` `eac77a1` (2026-11-28), with findings 1 and 4 to 8 updated at
+`a2e4708`. The rest of this file is the older snapshot.
 
-- Finding 1 is fixed in `headless_host` (#252). The MCP server doesn't expose
-  the new options.
+- Finding 1 is fixed in `headless_host` (#252), and the MCP server takes content
+  arguments (#325).
+- Findings 4 to 7: #324 changed no code for them, and put 4, 6 and 7 down to the
+  data and 5 to parity with Ironwail. Finding 8: `stop` after `record` no longer
+  throws (#324), but the headless host keeps no demo, and the `sound_num` lines
+  are unchanged. `README.md`'s section 1 has the details and limits.
 - Finding 9: the signon buffer is now `SIGNON_SIZE` 31500 (#262). The
   `developer 1` warning at 7998 bytes remains.
 - The messages that stopped AD and LibreQuake's `demo2` fit since #262

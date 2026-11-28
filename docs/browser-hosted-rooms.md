@@ -39,10 +39,13 @@ channel didn't open is unknown. It also saw a host tab that still reported
 `visible` run in slow motion while its `requestAnimationFrame` was throttled. At
 `dev` `8123741` (2026-11-28): #321 addresses that, with Worker ticks for a shown
 host whose animation loop stalls (tried with synthetic throttling only; see
-"Hidden host"). The goal is free multiplayer that doesn't depend on the
-maintainer's Mac or a paid server, on desktop and mobile. One player's browser
-tab hosts the room, the way a NetQuake listen server does, and the other players
-join it directly over WebRTC.
+"Hidden host"). At `dev` `a2e4708` (2026-11-28): a guest's `color` changes are
+limited like its name changes, and its `status` shows other players' addresses
+as `hidden` (#322; Deno tests only, no live room or browser). A browser host
+runs that code, so it applies once the client is redeployed. The goal is free
+multiplayer that doesn't depend on the maintainer's Mac or a paid server, on
+desktop and mobile. One player's browser tab hosts the room, the way a NetQuake
+listen server does, and the other players join it directly over WebRTC.
 
 Tags, as in [always-on-hosting.md](always-on-hosting.md):
 

@@ -10,8 +10,12 @@ under a day, M is days, L is weeks.
 
 ## Status
 
-Checked at `dev` `eac77a1` (2026-11-28), with A1 and A2 rechecked at `da4ea21`.
-The rest of this file is the older snapshot.
+Checked at `dev` `eac77a1` (2026-11-28), with A1 and A2 rechecked at `da4ea21`
+and the `innerHTML` note added at `a2e4708`. The rest of this file is the older
+snapshot.
+
+- A4 and H5: the `innerHTML` write is gone; `Sys_Error` uses `textContent`
+  (#327). The rest of both wasn't rechecked.
 
 - A1 is open; `../architecture-plan.md` (#260) plans the layering. The
   `gl_model.js` split A1 asks for first is done (#280), as is the plan's step 1,
