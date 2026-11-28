@@ -22,8 +22,8 @@ not inspected (#235 and #238 were not in the list I was given and `gh` shows
 
 Checked at `dev` `eac77a1` (2026-11-28), with the browser notes on findings 7
 and 9 updated at `2e5ee79`, and finding 6's at `8123741`, from
-`../browser-check-2026-11-28.md` (#315, run at `3c2e5e0`), and finding 4's note
-at `a2e4708`. The rest of this file is the older snapshot.
+`../browser-check-2026-11-28.md` (#315, run at `3c2e5e0`), and the notes on
+findings 4 and 9 at `409254d`. The rest of this file is the older snapshot.
 
 - Finding 3: Ironwail's builtin set and its `checkextension` answer are ported
   (#255), with `pr_checkextension` (default 1). The Quakespasm-Spiked tier
@@ -63,13 +63,15 @@ at `a2e4708`. The rest of this file is the older snapshot.
 - Finding 9: FLAC, Opus, WAV and tracker music play (#300, #301); nobody
   listened in the browser check, stored and offline tracks are still `.ogg` and
   `.mp3` only, music inside paks isn't played, and the tracker player wasn't
-  tried under the client build's CSP. External world textures and alias skins
-  load from paks only (#305). #315's check used a fixture pak, model skin
-  included, and Arcane Dimensions' real pack for five world textures on one map
-  (upload data compared, no screenshot); no real model skin was tried.
-  `gl_load24bit` isn't ported. This changes the matrix's flac/opus/tracker row
-  to yes and its external textures row to paks only. Sound effects weren't
-  rechecked.
+  tried under the client build's CSP. Since #334 that player is served from
+  `static/vendor/`, not jsDelivr; #334 played a test MOD from it on
+  `deno task serve` (no CSP; audio not listened to, no UMX). External world
+  textures and alias skins load from paks only (#305). #315's check used a
+  fixture pak, model skin included, and Arcane Dimensions' real pack for five
+  world textures on one map (upload data compared, no screenshot); no real model
+  skin was tried. `gl_load24bit` isn't ported. This changes the matrix's
+  flac/opus/tracker row to yes and its external textures row to paks only. Sound
+  effects weren't rechecked.
 - Finding 2: Icaro's svcs moved to 96 to 99 behind a versioned hello (#288), and
   each protocol has its own handler table (#274). The 666 and 999 readers handle
   37 and 40 to 44. The 15 reader and Icaro's revision 1 reader don't; revision

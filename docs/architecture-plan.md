@@ -406,6 +406,13 @@ The script found 170 names exported by more than one `src/` file. By kind:
 
 ## TypeScript and a bundle step
 
+Status, checked at `dev` `409254d` (2026-11-28): **the vendoring item is done**
+(#332, #334): the import map's libraries are in `static/vendor/`, and neither
+the page nor the service worker uses a CDN for them (under Deno, zip.js still
+comes from jsDelivr). `deno bundle` isn't in `deno task client-build` yet. The
+bullet below is the plan as written; "[what #332 found](#deno-bundle-332)"
+follows.
+
 - **Bundle first, on its own track.** Vendor `three` and `nipplejs` (today
   loaded from jsDelivr by `index.html`'s import map) so the page, the service
   worker and the desktop build don't depend on a CDN; then add `deno bundle` to
@@ -422,6 +429,50 @@ The script found 170 names exported by more than one `src/` file. By kind:
   entries, so this is a matter of adding files, not tooling. Renaming files to
   `.ts` waits for the bundle step; Deno-only platform code can be `.ts` today
   (the server drivers already are).
+
+### `deno bundle` (#332)
+
+#332 tried it and added nothing. The runs and sizes are #332's, with Deno 2.9.8
+(which marks `deno bundle` experimental), on its branch, before #329–#331 and
+#333–#335 merged; they weren't rerun. With the minified bundle copied over
+`dist/main.js`, the page loaded that one JS file and ran E1M1. Menu, demos,
+rooms and touch weren't tried.
+
+The command, with a temporary import map that points `three` at the absolute URL
+of `static/vendor/three-0.183.0/three.module.min.js`:
+
+`deno bundle --no-config --no-lock --import-map <map> --platform browser --minify -o <out> main.js`
+
+| Build (gzip and brotli computed locally)   | Files | Raw bytes | gzip    | brotli  |
+| ------------------------------------------ | ----- | --------- | ------- | ------- |
+| Unbundled, vendored (compressed per file)  | 115   | 3,490,808 | 983,249 | 841,339 |
+| Bundle, `--minify`                         | 1     | 1,575,196 | 479,515 | 395,955 |
+| Engine only (`--external three`, minified) | 1     | 853,864   | 294,375 | 246,954 |
+
+Bundling the unminified Three.js gave 1,579,404 raw bytes, so tree-shaking gains
+little. `--code-splitting` gave a 74 KB entry, a 1.42 MB chunk and two tiny
+chunks.
+
+Blockers and traps for the build step (the code each one names was checked at
+`409254d`; the bundler's behaviour is as #332 reports it):
+
+- **`three` can resolve to the server shim.** The root `deno.json` maps it to
+  `server/browser_shim.js`. A plain bundle, also with `--config <other>`,
+  bundled the shim and only warned `import-is-undefined`, giving a small, wrong
+  bundle. It needs `--no-config` and its own import map.
+- **The tick Worker isn't emitted.** `src/host_hidden.js` loads it with
+  `new URL("./host_tick_worker.js", import.meta.url)`, and from a root `main.js`
+  that URL gave 404. The build must place or bundle the Worker, or the
+  hidden-tab ticker breaks.
+- **The import map is still needed.** `nipplejs`, `libopenmpt` and zip.js are
+  loaded with `import()` through variables, which stay in the output and resolve
+  at run time. Their entries and vendored files must stay in `dist/`; the
+  `three` entry and its hashes would be unused.
+- **Evaluation order.** Without splitting, the dynamic imports of `chase.js` and
+  `world.js` are inlined, and the output uses lazy module wrappers. It needs a
+  full browser check (TDZ risk).
+- **Still to decide:** what `dist/src/` still ships, and whether to add source
+  maps and an integrity hash for the bundle.
 
 ## Steps
 

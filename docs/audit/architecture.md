@@ -10,9 +10,19 @@ under a day, M is days, L is weeks.
 
 ## Status
 
-Checked at `dev` `eac77a1` (2026-11-28), with A1 and A2 rechecked at `da4ea21`
-and the `innerHTML` note added at `a2e4708`. The rest of this file is the older
-snapshot.
+Checked at `dev` `eac77a1` (2026-11-28), with A1 and A2 rechecked at `da4ea21`,
+and the `innerHTML` and B2 notes at `409254d`. The rest of this file is the
+older snapshot.
+
+- B2: its first step is done (#332, #334). three (minified), nipplejs, zip.js
+  and libopenmpt are in `static/vendor/`, the import map points there with
+  integrity hashes, the unused `three/addons/` mapping is gone, and the page,
+  the service worker and the client CSP name no jsDelivr. Under Deno, zip.js
+  still comes from jsDelivr. There is no bundle (step 2); #332's `deno bundle`
+  trial is in
+  [`../architecture-plan.md`](../architecture-plan.md#deno-bundle-332). This
+  bears on O2's note about the CDN modules, but its CSP wasn't rechecked. The
+  deployed site wasn't checked, and needs a client redeploy.
 
 - A4 and H5: the `innerHTML` write is gone; `Sys_Error` uses `textContent`
   (#327). The rest of both wasn't rechecked.

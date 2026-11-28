@@ -42,10 +42,19 @@ host whose animation loop stalls (tried with synthetic throttling only; see
 "Hidden host"). At `dev` `a2e4708` (2026-11-28): a guest's `color` changes are
 limited like its name changes, and its `status` shows other players' addresses
 as `hidden` (#322; Deno tests only, no live room or browser). A browser host
-runs that code, so it applies once the client is redeployed. The goal is free
-multiplayer that doesn't depend on the maintainer's Mac or a paid server, on
-desktop and mobile. One player's browser tab hosts the room, the way a NetQuake
-listen server does, and the other players join it directly over WebRTC.
+runs that code, so it applies once the client is redeployed. At `dev` `409254d`
+(2026-11-28): a host waits 25 s, not 10, for a joiner's hello, so a joiner that
+never sends one holds one of the 8 handshaking slots that much longer (#329); a
+disconnect cancels a connect in flight, WebRTC at once (#330); a `changelevel`
+to a missing map raises `Host_Error`, which by the code ends the hosted game and
+so drops its guests (#331); and the page's libraries are served from its own
+origin (#332, #334). #329–#331 have Deno tests with fakes or stubs only, and
+none of these was tried in a live room. They need a client redeploy, #329 in the
+host's browser; none was done or checked here. The lobby's code didn't change.
+The goal is free multiplayer that doesn't depend on the maintainer's Mac or a
+paid server, on desktop and mobile. One player's browser tab hosts the room, the
+way a NetQuake listen server does, and the other players join it directly over
+WebRTC.
 
 Tags, as in [always-on-hosting.md](always-on-hosting.md):
 

@@ -88,7 +88,11 @@ DevTools, not a finger:
 What tier 2 leaves out:
 
 - three and nipplejs are not vendored (item 9). The service worker caches the
-  pinned CDN URLs instead.
+  pinned CDN URLs instead. **Since (checked at `dev` `409254d`):** vendored in
+  `static/vendor/` (#332), and the service worker's CDN route is gone (#334).
+  These notes didn't recheck offline play; #332 loaded E1M1 and the menu with
+  the server stopped, in the desktop app's pane, and didn't try nipplejs
+  offline.
 - The service worker caches no pak and no music outside `static/music/`, and
   passes other Range requests through uncached. A track never played isn't
   cached. Game data comes from the browser's storage instead: LibreQuake,
