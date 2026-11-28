@@ -31,7 +31,7 @@ committed.
 | Console output (#310)               | PASS                                                                         |
 | Demos, save and load, play          | PASS                                                                         |
 | Browser-hosted room: join           | PASS, two tabs in one pane over a local lobby                                |
-| Browser-hosted room: hidden host    | PASS, synthetic only; the pane never reported the host tab hidden            |
+| Browser-hosted room: hidden host    | PASS, mostly synthetic; the pane hid the host once, for about 2.4 s          |
 | Browser-hosted room: guest limits   | PASS                                                                         |
 | Browser-hosted room: `changelevel`  | **FAIL** in 2 of 5 changes to a map needing a download: guest stayed dropped |
 | Arcane Dimensions `ad_tears` (side) | **FAIL**: `Host_Error`, a model in a lazily read pak                         |
@@ -262,14 +262,24 @@ then a new one. That is expected.
 
 ### Hidden host (#304)
 
-Only one tab shows at a time, but bringing the guest forward did **not** make
-the host hidden: its `visibilityState` stayed `visible`, no `visibilitychange`
-fired, and the hidden-host driver stayed on `requestAnimationFrame`. That fell
-to about 2 callbacks a second, and `sv.time` ran at about a tenth of wall-clock
-speed (28.13 to 29.13 over 10 s).
+Only one tab shows at a time, but bringing the guest forward did not at first
+make the host hidden. For about 40 s its `visibilityState` stayed `visible` and
+no `visibilitychange` fired, so the frame loop stayed on
+`requestAnimationFrame`. That fell to about 2 callbacks a second, and `sv.time`
+ran at about a tenth of wall-clock speed (28.13 to 29.13 over 10 s).
 
-So the rest is **synthetic**: `document.visibilityState` and `document.hidden`
-were overridden in the host tab, and `visibilitychange` was dispatched.
+**The pane then reported the host hidden once, for about 2.4 s**, before
+anything was faked. During it, `requestAnimationFrame` stopped (its count held
+at 548) and `sv.time` kept wall-clock speed (33.10 to 34.10 between two samples
+1 s apart), which is the Worker driver's job. The page then reported `visible`
+again, and the guest got `The host's game is back`. That is little evidence: two
+samples, an unidentified trigger, `isTrusted` not recorded, the driver's name
+not read during the window, and the guest's log cleared before it could show the
+first notice.
+
+The longer results are **synthetic**: `document.visibilityState` and
+`document.hidden` were overridden in the host tab, starting as that window
+ended, and `visibilitychange` was dispatched.
 
 - The driver changed to the Worker and `host_tick_worker.js` was fetched.
   `sv.time` advanced 19.02 s in 19.0 s, and the guest's server time also ran at
@@ -277,14 +287,12 @@ were overridden in the host tab, and `visibilitychange` was dispatched.
 - In a clean repeat, undoing the override printed
   `This tab was in the background for 48 s` on the host and
   `The host's game is back` for the guest. Applying it again sent the guest the
-  background notice. Each arrived once.
-- In the first attempt, two more `visibilitychange` events (visible, then hidden
-  3 ms later) came 2.4 s in, and the guest's log showed the "back" notice and
-  one background notice, in that order, not an earlier one. The cause wasn't
-  determined, and it didn't recur in the repeat.
+  background notice. Each arrived once. (The 48 s counts from the first faked
+  hide.)
 
-A really hidden tab, the wake lock, the timer fallback, the dynamic resolution
-restore and the joiner's "Waiting for the host" notice weren't checked.
+A host hidden for more than a few seconds or hidden on purpose, the wake lock,
+the timer fallback, the dynamic resolution restore and the joiner's "Waiting for
+the host" notice weren't checked.
 
 **The host stayed in this overridden state, driven by the Worker, for the guest
 limit and `changelevel` results below.**
@@ -350,13 +358,15 @@ Nothing here was fixed. The files are where to start looking, not a diagnosis.
 | 3 | `Host_Error` takes no format arguments, so two callers print literal `%i`: `Received signon %i when at %i` (seen) and `CL_ParseStartSoundPacket: ent = %i` (from the code). Old.                                                                                                                                                                     | `src/host.js`, `src/cl_parse.js`                                                                      |
 | 4 | A room whose host tab still reports `visible` while its `requestAnimationFrame` is throttled runs in slow motion, and the hidden-host driver doesn't start. Seen only in this pane; whether a normal browser does this wasn't checked.                                                                                                               | `src/host_hidden.js`, `main.js`                                                                       |
 | 5 | Compare `lq_e1m1`'s near-black unlit water under `r_litwater 1` with Ironwail.                                                                                                                                                                                                                                                                       | `src/gl_rsurf.js`                                                                                     |
+| 6 | A `connect` to a room prints `Connecting to ...` twice. Cosmetic.                                                                                                                                                                                                                                                                                    | `src/host_cmd.js`, `src/cl_main.js`                                                                   |
 
 ## Not verified
 
 - Safari, Firefox, mobile browsers and WebXR.
 - Real networks: NAT traversal, TURN, the deployed lobby, two machines or two
   real browser windows.
-- A really hidden or occluded host tab.
+- A host tab really hidden for longer than about 2 s, hidden on purpose, or
+  occluded.
 - Audible output, and music and tracker playback under the deployed CSP.
 - A real 2D context discard, and menu pictures after a loss.
 - A real `RGBLIGHTING` or 2PSB map.
