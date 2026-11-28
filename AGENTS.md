@@ -13,9 +13,9 @@ client prediction.
   web/modern additions; Ironwail/QuakeSpasm ports cite their reference in file
   headers).
 - `main.js`, `index.html`, `sw.js`, `manifest.webmanifest`, `static/`: browser
-  entry, import map with SRI hashes (`three`, `nipplejs` and `zip.js` vendored
-  in `static/vendor/`, `libopenmpt` from a CDN), service worker, and assets.
-  Keep `deno.json` and `server/deno.json` import maps in step.
+  entry, import map with SRI hashes (its libraries vendored in
+  `static/vendor/`), service worker, and assets. Keep `deno.json` and
+  `server/deno.json` import maps in step.
 - `server/`: `lobby_server.js`, `game_server.js`, WebTransport/WebSocket
   drivers, `headless_host.js`, `agent_mcp.ts`, `game_data.js` (canonical
   test/server content config), and `Dockerfile` (allowlist + `.dockerignore`:

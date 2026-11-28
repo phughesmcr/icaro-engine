@@ -3,11 +3,6 @@
 // equivalent. index.html registers it.
 //
 // What it caches, and how:
-// - Version-pinned CDN modules (libopenmpt from
-//   cdn.jsdelivr.net/npm/<name>@<version>/): cache first. Their contents
-//   never change under the same URL. Each is cached when the page first asks
-//   for it. The vendored libraries (static/vendor/: three, nipplejs, zip.js)
-//   are this origin's files, handled like the rest below.
 // - Music in static/music/ (a player's own static/music/trackNN.ogg or .mp3):
 //   cache first, in a cache of its own. Media elements read with Range and
 //   cache.put rejects a 206, so a track that isn't cached streams from the
@@ -23,11 +18,11 @@
 //   less than MUSIC_RESERVE_BYTES of the storage quota free; it still streams.
 //   A rip replaced under the same name stays cached until the site's data is
 //   cleared or MUSIC_CACHE_NAME is bumped.
-// - Everything else on this origin (index.html, main.js, src/, icons,
-//   loose maps): network first, so a deploy reaches players on their next
-//   online launch and every module of one load comes from the same version.
-//   A successful response is copied into the cache; offline, the cached copy
-//   is served. These fetches (and the install and cache-urls copies) use
+// - Everything else on this origin (index.html, main.js, src/, the libraries
+//   in static/vendor/, icons, loose maps): network first, so a deploy reaches
+//   players on their next online launch and every module of one load comes
+//   from the same version. A successful response is copied into the cache;
+//   offline, the cached copy is served. These fetches (and the install and cache-urls copies) use
 //   cache: "no-cache", so the browser's HTTP cache is revalidated, not
 //   trusted: a server that sends no Cache-Control (deno task serve, before it
 //   sent one) lets Chromium keep a module heuristically fresh, and every local
@@ -83,9 +78,6 @@ const OFFLINE_MUSIC_DIR = "static/music/";
 // The LibreQuake download and a developer's unpacked copy (src/librequake.js)
 const LIBREQUAKE_DIR = "static/librequake/";
 const MEDIA_EXT = /\.(ogg|mp3|wav|flac|opus|m4a)$/i;
-const CDN_HOST = "cdn.jsdelivr.net";
-// npm package with an exact version: /npm/chiptune3@0.8.10/...
-const CDN_PINNED = /^\/npm\/(@[^/]+\/)?[^/@]+@\d+\.\d+\.\d+\//;
 
 function scopeURL() {
   return new URL(
@@ -99,7 +91,7 @@ function sameOrigin(url) {
   return url.origin === self.location.origin;
 }
 
-// How to answer a GET: 'music', 'immutable', 'network', 'passthrough'
+// How to answer a GET: 'music', 'network', 'passthrough'
 // or null (let the browser handle it). Exported for tests through self.
 function SW_Route(request) {
   if (request.method !== "GET") return null;
@@ -107,32 +99,23 @@ function SW_Route(request) {
   const url = new URL(request.url);
   if (url.protocol !== "http:" && url.protocol !== "https:") return null;
 
-  if (sameOrigin(url)) {
-    const scope = scopeURL();
-    if (/\.pak$/i.test(url.pathname)) return "passthrough";
-    if (url.pathname.startsWith(new URL(LIBREQUAKE_DIR, scope).pathname)) {
-      return "passthrough";
-    }
-    if (TRACK_FILE.test(url.pathname)) {
-      const dir = new URL(OFFLINE_MUSIC_DIR, scope).pathname;
-      const cached = url.pathname.startsWith(dir) &&
-        url.pathname.lastIndexOf("/") === dir.length - 1;
-      return cached ? "music" : "passthrough";
-    }
+  if (!sameOrigin(url)) return null;
 
-    if (request.headers.has("range")) return "passthrough";
-    if (!url.pathname.startsWith(scope.pathname)) return null;
-    return "network";
+  const scope = scopeURL();
+  if (/\.pak$/i.test(url.pathname)) return "passthrough";
+  if (url.pathname.startsWith(new URL(LIBREQUAKE_DIR, scope).pathname)) {
+    return "passthrough";
+  }
+  if (TRACK_FILE.test(url.pathname)) {
+    const dir = new URL(OFFLINE_MUSIC_DIR, scope).pathname;
+    const cached = url.pathname.startsWith(dir) &&
+      url.pathname.lastIndexOf("/") === dir.length - 1;
+    return cached ? "music" : "passthrough";
   }
 
-  if (
-    url.hostname === CDN_HOST && CDN_PINNED.test(url.pathname) &&
-    !request.headers.has("range")
-  ) {
-    return "immutable";
-  }
-
-  return null;
+  if (request.headers.has("range")) return "passthrough";
+  if (!url.pathname.startsWith(scope.pathname)) return null;
+  return "network";
 }
 
 // The answer for something we can't fetch and don't have. The engine's
@@ -152,7 +135,7 @@ function cacheKey(request) {
 }
 
 async function putIfOk(cache, key, response) {
-  // basic (same origin) or cors (CDN): never cache opaque or partial responses
+  // never cache opaque or partial responses
   if (
     response.status !== 200 ||
     (response.type !== "basic" && response.type !== "cors" &&
@@ -175,16 +158,6 @@ function revalidating(request) {
   return request.cache === "reload" || request.cache === "no-store" ?
     undefined :
     REVALIDATE;
-}
-
-async function SW_Immutable(request) {
-  const cache = await caches.open(CACHE_NAME);
-  const cached = await cache.match(request.url);
-  if (cached !== undefined) return cached;
-
-  const response = await fetch(request);
-  await putIfOk(cache, request.url, response.clone());
-  return response;
 }
 
 // Slow (not failed) network: after this long, a cached copy is served and
@@ -454,7 +427,6 @@ async function SW_Music(request, event) {
 
 const handlers = {
   music: SW_Music,
-  immutable: SW_Immutable,
   network: SW_Network,
   passthrough: SW_Passthrough,
 };
@@ -479,15 +451,14 @@ async function SW_CacheURLs(urls) {
       continue;
     }
 
-    if (route !== "network" && route !== "immutable") continue;
+    if (route !== "network") continue;
     // other media the page streamed
     if (MEDIA_EXT.test(new URL(request.url).pathname)) continue;
     if (await cache.match(request.url) !== undefined) continue;
 
     try {
       // the page's own copy may have come from a stale HTTP cache entry
-      const init = route === "network" ? REVALIDATE : undefined;
-      await putIfOk(cache, request.url, await fetch(request, init));
+      await putIfOk(cache, request.url, await fetch(request, REVALIDATE));
     } catch {
       // offline or blocked: it will be cached when next fetched
     }

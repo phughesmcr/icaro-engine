@@ -175,7 +175,6 @@ Deno.test("client build: _headers hashes every inline script in index.html", asy
   }
   for (
     const needed of [
-      "https://cdn.jsdelivr.net",
       "frame-src https://challenges.cloudflare.com",
       "frame-ancestors 'none'",
       "object-src 'none'",

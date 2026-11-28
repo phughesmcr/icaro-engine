@@ -93,15 +93,15 @@ browsers.
 `build.js` writes `dist/_headers`, which Workers static assets apply to every
 response (`Client_Headers`):
 
-- `Content-Security-Policy`: scripts from this origin, jsDelivr (the import
-  map's libopenmpt) and Turnstile only, plus a SHA-256 hash of each inline
-  script in `index.html` (the import map and the service worker's registration).
-  The build computes those hashes, so editing either script needs no other
-  change. No framing (`frame-ancestors 'none'`), no plugins, no `<base>`.
-  `connect-src` allows any `https:` or `wss:` host, since `?server=` may name
-  any lobby. Inline styles are allowed (the `<style>` block, touch controls, the
-  intro page). LibreQuake's download needed no change: `connect-src` covers it
-  and zip.js comes through the import map (`docs/librequake-content.md`).
+- `Content-Security-Policy`: scripts from this origin and Turnstile only, plus a
+  SHA-256 hash of each inline script in `index.html` (the import map and the
+  service worker's registration). The build computes those hashes, so editing
+  either script needs no other change. No framing (`frame-ancestors 'none'`), no
+  plugins, no `<base>`. `connect-src` allows any `https:` or `wss:` host, since
+  `?server=` may name any lobby. Inline styles are allowed (the `<style>` block,
+  touch controls, the intro page). LibreQuake's download needed no change:
+  `connect-src` covers it and zip.js comes through the import map
+  (`docs/librequake-content.md`).
 - A nonce, on the page alone. Cloudflare's JavaScript Detections (on with Bot
   Fight Mode) injects an inline script into HTML that changes with every
   request, so no hash can cover it. When the policy's `script-src` holds a
@@ -130,8 +130,7 @@ multiplayer work.
 Caching is Cloudflare's default: no long-lived caching (`max-age=0`,
 `must-revalidate`) and an `ETag`, so a repeat load costs a 304 per file. No
 cross-origin isolation headers are set or needed (the engine doesn't use
-`SharedArrayBuffer`), and adding `Cross-Origin-Embedder-Policy` would put the
-import map's jsDelivr module at risk.
+`SharedArrayBuffer`).
 
 Static assets ignore `Range` and answer with the whole file. No pak is deployed
 here, so that matters only for whatever serves LibreQuake's zips (see above):
