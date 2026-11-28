@@ -19,19 +19,47 @@ reading code only) or **browser** (needs a browser or device to confirm).
 
 ## Status
 
-Checked at `dev` `da4ea21` (2026-11-28). The rest of this file is the older
+Checked at `dev` `2e5ee79` (2026-11-28). The rest of this file is the older
 snapshot.
 
 The body is the snapshot, with a **Done** note after each item that has merged
 since. An item without one is open or wasn't rechecked. Each PR's limits are in
 its body. This status was checked by reading the code; browser results are those
-of the PRs, of `../browser-check-2026-11-27.md` and of
-`../browser-check-content-2026-11-27.md`, and weren't rerun. The last one ran at
-`3603119`, so it checked nothing from #293–#305, #307 or #309–#312. #307, a fix
-outside the roadmap, zeroes each client's `usercmd`: a browser-hosted room froze
-once, in a live two-player test, when the host threw on a null one as the guest
-joined. It wasn't reproduced or rerun in a browser, and `main.js` still has no
-`try` around `Host_Frame`, so any throw there ends the host's loop.
+of the PRs and of `../browser-check-2026-11-27.md`,
+`../browser-check-content-2026-11-27.md` and `../browser-check-2026-11-28.md`
+(#315), and weren't rerun. The last ran at `3c2e5e0`: it covers parts of
+#293–#312, some only with injected, generated or faked inputs, and its Not
+verified section lists gaps. It predates #314, #316 and #317.
+
+Fixes outside the roadmap:
+
+- #307 zeroes each client's `usercmd`: a browser-hosted room froze once, in a
+  live two-player test, when the host threw on a null one as the guest joined.
+  That failure wasn't reproduced.
+- #314 guards the browser's frame loop, which had no `try` around `Host_Frame`.
+  `main.js` now runs it through `src/host_guard.js`. A throw that `Host_Frame`
+  doesn't catch itself is logged to the browser's console and the game's (a
+  repeat of the last logged message only after 10 s), and the next frame runs;
+  the frame that threw is left half run. After 30 failed frames, with no run of
+  72 completed ones to reset the count, the guard calls `Host_Error` once, which
+  shuts down the server and disconnects, so a persistent throw still ends a
+  hosted room, even one only in rendering. Its limits: a `Sys_Error` still stops
+  the frames, on purpose; if the `Host_Error` itself fails, the shutdown may be
+  incomplete; a fault that always has 72 completed frames between failures never
+  trips the cut-off; and only `main.js`'s loop is guarded (`headless_host` and
+  agent lockstep call `Host_Frame` directly, so their callers get the error, and
+  the room server's `Room_RunFrame` has its own catch, which shuts the room
+  down). The PR injected throws in the desktop app's browser pane, with
+  `vid_vsync` 1 and 0 (the cut-off with 1 and a local server only). The
+  hidden-tab drivers, WebXR, a hosted room with a guest and the `Sys_Error` path
+  weren't tried in a browser.
+- #316 fetches the `.bsp` files in subdirectories of `maps/` (but not
+  `maps/test/` or `maps/vault/`) when a lazy pak opens, so QuakeC can precache
+  brush models there; Arcane Dimensions' `ad_tears` had stopped on one. A brush
+  model over 32 KiB directly in `maps/` and not named `b_*.bsp` still fails from
+  a pak read by HTTP Range or from a Blob.
+- #317 retries a client's rejoin after it leaves to download a map (section 2,
+  and follow-up 1 in `../browser-check-2026-11-28.md`).
 
 Decisions so far: 2 (`stuffcmd` trust), 3 (LibreQuake on first run) and 5
 (`THIRD_PARTY.md`) are done. Decision 1 is designed in `../protocol-design.md`
@@ -176,7 +204,10 @@ days, L a week or more.
   in the app's pane with an injected disposal). #311 addresses the blank 2D
   canvases (5) by redrawing them on `contextrestored`, but only a simulated loss
   was tested: a real one was never reproduced in Chrome. Agent pathing (8) is
-  open. The report wasn't rerun.
+  open. The report wasn't rerun. `../browser-check-2026-11-28.md` (#315) later
+  checked parts of #293–#312 at `3c2e5e0`, mostly on LibreQuake, with its demos,
+  save and load, and a short stretch of play; it didn't load retail id1 or the
+  mission packs.
 - Let `headless_host` mount game directories before `Host_Init`
   (`opts.game_dirs`), so mission packs and mods can be scripted and tested
   through MCP. Today it mounts one pak. S, **run**. Overlaps #237, #243, #244,
@@ -246,10 +277,13 @@ days, L a week or more.
     and no multiplayer over a real network, was tried.
   - **Done (#303):** lit water (`r_litwater`, default 1). Checked in a browser
     on one LibreQuake lite map; not on retail maps, with a light changing on a
-    liquid, or with `gl_texsort 0`.
+    liquid, or with `gl_texsort 0`. #315's check later compared 0 and 1 on
+    `lq_e0m1`. It found `lq_e1m1`'s unlit water near black with 1, and didn't
+    compare that with Ironwail.
   - **Done (#293):** 2PSB, and BSPX's `RGBLIGHTING` lump only; other BSPX lumps
-    are ignored. Tested with synthetic maps; no real 2PSB or BSPX map was loaded
-    in a browser.
+    are ignored. Tested with synthetic maps. #315's check drew a generated
+    `RGBLIGHTING` fixture in a browser; no real `RGBLIGHTING` or 2PSB map was
+    loaded there.
   - **Done (#300, #301):** FLAC, Opus, WAV and tracker music, and the client
     build's CSP allows the WebAssembly the tracker player needs. A browser check
     used generated files and nobody listened; Safari, Firefox, mobile and the
@@ -257,9 +291,11 @@ days, L a week or more.
     rebuild and redeploy. Stored and offline tracks are still only `.ogg` and
     `.mp3`, and music inside paks isn't played.
   - **Done (#305):** external world textures and alias skins, from paks only (no
-    loose files); sky isn't replaced. The browser check used virtual files, not
-    a real texture pack, and alias skins' load-time hook was checked only in a
-    Deno test.
+    loose files); sky isn't replaced. The PR's browser check used virtual files,
+    not a real texture pack, and checked alias skins' load-time hook only in a
+    Deno test. #315's check later used a fixture pak, model skin included, and
+    Arcane Dimensions' real pack for five world textures on one map (upload data
+    compared, no screenshot); no real model skin was tried.
   - **Done (#298):** `vid_vsync`, default 1 (QuakeSpasm and Ironwail default to
     0). 0 helps benchmarking more than play. Checked at 120 Hz only; not in
     Safari, Firefox or WebXR.
@@ -280,9 +316,13 @@ days, L a week or more.
   `notarget`, `fly`, `noclip` or `give` unless the host sets `sv_guestcheats 1`
   (never in deathmatch). Chat has QuakeWorld's flood protection and name changes
   its limit. The PR reports a test in which, at `3603119`, a coop guest could
-  kick the host. Not tried in a live room or a browser. `color` isn't rate
-  limited, and a guest's `status` still prints every player's address (with the
-  port, in lobby rooms).
+  kick the host. The PR didn't try a live room or a browser. #315's check later
+  tried the limits in a room between two tabs of one pane over a local lobby,
+  with the host tab's hidden state faked: they held, and in deathmatch a guest's
+  `kick` and cheats are refused with no message, by id's gate. The alias bypass,
+  `floodprot`, `floodprotmsg`, `say_team` and `tell` weren't tried. `color`
+  isn't rate limited, and a guest's `status` still prints every player's address
+  (with the port, in lobby rooms).
 - A phone host dies when its tab is hidden; nothing takes a wake lock. Add one,
   warn the host, and pair it with #239's reconnect. M, **read**, **browser**.
   **Partly done (#304):** while a room's host tab is hidden (outside WebXR), a
@@ -291,7 +331,14 @@ days, L a week or more.
   the host is hidden and back, and a joiner who hears nothing for 3 s sees
   "Waiting for the host…". Measured in desktop Chrome on macOS only. No phone
   was tried: one is expected to freeze the page and its Workers, so a phone host
-  may still stop.
+  may still stop. #315's check, mostly with a faked hidden state, also saw a
+  host tab that still reported `visible`, with its `requestAnimationFrame`
+  throttled, run in slow motion (its follow-up 4, open at `2e5ee79`; seen only
+  in that pane).
+- **Done (#317), outside the audit:** after a client leaves a remote server to
+  download its map, it rejoins with up to 6 attempts instead of one. #315's
+  check had a room guest stay dropped; that natural failure wasn't reproduced,
+  and its cause is unknown. See follow-up 1 in `../browser-check-2026-11-28.md`.
 - TURN credentials last 6 hours, and non-browser clients skip the Origin check.
   S, **read**. **Partly done (#297, #302):** they last 3 hours (finding S5 in
   `multiplayer-security.md` asked for 1 or less), and a live host gets fresh
@@ -358,7 +405,7 @@ days, L a week or more.
   cache, loader and upload modules, and of those only `gl_model_upload.js`
   imports `three`. **Layer checker done (#295):** the plan's step 1
   (`tools/layer_graph.js`), with a test that fails on a new import against the
-  layers. At `da4ea21`, `deno task layers` counts 132 upward imports, 49 imports
+  layers. At `2e5ee79`, `deno task layers` counts 132 upward imports, 49 imports
   of browser-only modules by core or game code, and static import cycles of 61
   and 4 modules, by its own method rather than the audit's. The cycle isn't cut,
   and the server still reaches `three`.
@@ -367,7 +414,8 @@ days, L a week or more.
   the empty stubs in `render.js`, are deleted. `glquake.js` still isn't
   constants only: it holds some render state, the cvar objects, the texture
   registry and GL helpers, and `VERTEXSIZE` and `MAXLIGHTMAPS` are still defined
-  in both it and `gl_rmain.js`. No gameplay was checked in a browser.
+  in both it and `gl_rmain.js`. #312 checked no gameplay in a browser; #315's
+  check later played a short stretch and the demos at a revision with it.
 - Deno Desktop exists from Deno 2.9.0 (the repo pins 2.9.8); CEF is opt-in. A
   one-day spike: how command-line flags reach the app, and whether WebTransport
   works. **read** (docs).

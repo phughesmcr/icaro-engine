@@ -24,7 +24,8 @@ AGENTS.md, Git workflow).
   #293–#312: rendering, the HUD, the shader warm-up, music formats, a
   browser-hosted room between two tabs of one pane, save and load, and demos. A
   snapshot; several results rest on injected, generated or faked inputs, which
-  it marks.
+  it marks. Its status line says which of its follow-ups have been fixed or
+  addressed since.
 - `port-review.md`: a fidelity review of the port against the C source. A
   snapshot.
 - `port-inventory.md`: every C function, cvar and command in the GLQuake build's

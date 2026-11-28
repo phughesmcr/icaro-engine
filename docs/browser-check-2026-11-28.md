@@ -10,6 +10,45 @@ Nothing was fixed. The [candidate follow-ups](#candidate-follow-ups) are at the
 end. The screenshots show LibreQuake only, some with generated test textures or
 lighting.
 
+Status since (checked at `dev` `2e5ee79` by reading the code; this check wasn't
+rerun): of the [candidate follow-ups](#candidate-follow-ups) at the end,
+
+- **1** (the dropped guest) is addressed in #317, not confirmed fixed. After the
+  download, a client of a remote server now rejoins with `src/cl_reconnect.js`'s
+  retries: 6 attempts in all, the first at once and the rest with backoff, then
+  `Downloaded the map, but could not rejoin the server`. The natural failure
+  wasn't reproduced, and was barely tried (a few connects with no injected
+  fault, none of them a delayed `changelevel`), so why the reliable channel
+  didn't open is still unknown. #317 ran two tabs on one machine over a local
+  lobby, with the guest's pak fetches delayed, and injected a failure by giving
+  the guest's copy of the answer a wrong `ice-pwd`: with the fix the next
+  attempt got in, and with the old `src/cl_parse.js` the guest stayed
+  disconnected. The injected failure isn't shown to be the one seen here. Real
+  networks, TURN, the Cloudflare lobby, phones and other browsers weren't tried.
+  Still true in the code, and listed by #317 as unfixed: the host's 10 s
+  offer-to-hello deadline is shorter than the guest's 25 s connect deadline
+  (nothing shows that this causes the failure); `disconnect` during a retry's
+  connect doesn't abort that connect; and `Host_Connect_f` calls
+  `Host_Reconnect_f` even when `CL_EstablishConnection` returns false.
+- **2** (`ad_tears`) is fixed in #316 for models like this one: when a lazy pak
+  opens, the `.bsp` files in subdirectories of `maps/`, other than `maps/test/`
+  and `maps/vault/`, are now fetched too, whatever their size. #316 reports that
+  a headless host reading AD over HTTP stopped at `rock25.bsp` before the fix
+  and signed on after it, and that after it `?game=ad&map=ad_tears` loaded and
+  rendered in the desktop app's browser pane. The bug wasn't reproduced in a
+  browser before the fix. Paks mounted mid-session, as in this check, weren't
+  rerun, nor was the Blob reader (by the code it follows the same rule), and no
+  guest joined a room on `ad_tears`. **Still failing:** a brush model over 32
+  KiB directly in `maps/` and not named `b_*.bsp` is still deferred, so a QuakeC
+  precache of it fails from a lazy pak read by HTTP Range or from a Blob. A scan
+  for this update found an `info_player` string in the entities of every such
+  file in the local paks over 64 MB (LibreQuake, AD, Quoth and the rerelease),
+  so, as #316 says, none there looks like a brush model. Maps to play in other
+  subdirectories of `maps/` are now fetched at open too, which uses more memory.
+- **3** to **6** are open at `2e5ee79`.
+
+The rest is the snapshot.
+
 Several results rest on stand-ins. They are marked **injected** (engine state
 changed from the page's console), **fixture** (data generated for this check) or
 **synthetic** (a browser event or state faked from script). None of them was

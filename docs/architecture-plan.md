@@ -18,18 +18,20 @@ re-exports count. The audit's numbers (`docs/audit/architecture.md`, measured at
 are the current ones. These numbers are a snapshot: re-run the script, now in
 the repository (`deno task layers`), before relying on one.
 
-Status, checked at `dev` `da4ea21` (2026-11-28): steps 1 (#295) and 2 (#312) are
+Status, checked at `dev` `2e5ee79` (2026-11-28): steps 1 (#295) and 2 (#312) are
 done; the later steps' layer moves aren't built. The `gl_model.js` split was
 done separately (#280). The checker reproduced this doc's 107 and 40 at 694b2cc,
-as #295 reports. At `da4ea21` it reads 129 files and 817 import pairs (one more
-of each than at `eac77a1`: #311's `src/canvas2d.js`, a core file that the
-assignment below doesn't list) and counts 132 upward imports (up from 107) and
-49 target ones (browser-only modules imported by core or game, up from 40), with
-static import cycles of 61 and 4 modules. Step 2 changed none of these. The
-checker's test is stricter than step 1 asks: a baseline edge that has gone fails
-it too, until the baseline is rewritten. It also fails on a file with no row, or
-a row with no file. Cycles are reported, not ratcheted. #295 asks the maintainer
-to confirm some placements: `url_config.js`, `intro.js` and `librequake.js` as
+as #295 reports. At `2e5ee79` it reads 130 files and 822 import pairs and counts
+132 upward imports (up from 107) and 49 target ones (browser-only modules
+imported by core or game, up from 40), with static import cycles of 61 and 4
+modules. Neither step 2 nor anything since `eac77a1` changed those four. Since
+`eac77a1` the files are up by two, which the assignment below doesn't list:
+#311's `src/canvas2d.js` (core) and #314's `src/host_guard.js` (app). The pairs
+are up by six: one from #311, four from #314 and one from #317. The checker's
+test is stricter than step 1 asks: a baseline edge that has gone fails it too,
+until the baseline is rewritten. It also fails on a file with no row, or a row
+with no file. Cycles are reported, not ratcheted. #295 asks the maintainer to
+confirm some placements: `url_config.js`, `intro.js` and `librequake.js` as
 browser, `server/game_data.js` as app, and the files from #280, `gl_softemu.js`
 and `gl_rdebug.js` as core.
 

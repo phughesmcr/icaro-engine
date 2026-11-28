@@ -9,25 +9,41 @@ Run: `tools/bench/net_bench.js -clients 4` and
 
 ## Status
 
-Checked at `dev` `eac77a1` (2026-11-28). The rest of this file is the older
-snapshot.
+Checked at `dev` `eac77a1` (2026-11-28), with the reconnect, S2 and S4 notes
+updated at `2e5ee79`. The rest of this file is the older snapshot.
 
 - S1 is fixed (#258): a remote host's `stuffcmd` runs only the commands in
   `cmd_server_allowed` (`src/cmd.js`), which differs from the list recommended
   below, and the cvars it changes are not saved and are restored on disconnect.
   Only the player's own local server is trusted, and demos aren't. Not tried in
   a live room. The threat model's "Malicious host" row is now gated by this.
-- Netcode, reconnect: browser-hosted rooms are retried too (#239).
+- Netcode, reconnect: browser-hosted rooms are retried too (#239). Since #317 a
+  client that leaves a remote server to download its map rejoins with the same
+  bounded retries, not one `connect`. #315's check
+  (`../browser-check-2026-11-28.md`) had a room guest stay dropped after 2 of 5
+  `changelevel`s that needed a download, between two tabs of one pane over a
+  local lobby. #317 didn't reproduce that natural failure and its cause is
+  unknown; it showed a retry getting in after an injected one. No real network
+  was tried.
 - S2: partly done (#304). Hosting takes the screen wake lock that touch play
   takes (`src/wake_lock.js`), a Worker's ticks run a hidden host tab's room
   (outside WebXR), and joiners are told. Measured in desktop Chrome on macOS; no
   phone was tried, and one is expected to freeze the page and its Workers. #307
   separately fixed a null `usercmd` that froze a host once as a guest joined.
+  Since #314, `src/host_guard.js` keeps the browser's frame loop running after
+  an unexpected throw, and calls `Host_Error`, which ends the room, if frames
+  keep failing (limits in `README.md`'s status; a hosted room with a guest
+  wasn't tried with it). #315's check, mostly with a faked hidden state, also
+  saw a host tab that still reported `visible`, with its `requestAnimationFrame`
+  throttled, run in slow motion (open at `2e5ee79`; seen only in that pane).
 - S4: done (#294). Guests can't `kick` or `pause`, cheats need
   `sv_guestcheats 1` (never in deathmatch), and chat and name changes are
   limited as in QuakeWorld, not by the token bucket suggested below. `color`
   isn't rate limited, and `status` still shows a guest every player's address.
-  Not tried in a live room.
+  #315's check tried the limits in a room between two tabs of one pane over a
+  local lobby, with the host tab's hidden state faked, and they held; in
+  deathmatch a guest's `kick` and cheats are refused with no message. The alias
+  bypass, `floodprot`, `floodprotmsg`, `say_team` and `tell` weren't tried.
 - S5: partly done (#302, #297). TURN credentials last 3 hours, not the 1 or less
   recommended, and a live host gets fresh ones for new connections. In-band ICE
   restart and the other recommendations aren't done. An allowlisting lobby
