@@ -1,0 +1,145 @@
+// Host_Error, Host_EndGame and Sys_Error take printf-style arguments, as in
+// C. A lone message is left as it is, whatever % it holds.
+
+// Bootstrap the client renderer graph in its established safe import order.
+await import("../src/gl_rsurf.js");
+
+const { CL_ParseServerMessage } = await import("../src/cl_parse.js");
+const { Host_EndGame, Host_Error } = await import("../src/host.js");
+const { Sys_Error, Sys_IsFatalError } = await import("../src/sys.js");
+const { cls } = await import("../src/client.js");
+const net = await import("../src/net.js");
+const common = await import("../src/common.js");
+const { SND_LARGEENTITY, svc_signonnum, svc_sound } = await import(
+  "../src/protocol.js"
+);
+
+function assertEqual(actual, expected, message) {
+  if (actual !== expected) {
+    throw new Error(`${message}: expected ${expected}, got ${actual}`);
+  }
+}
+
+/** Runs fn, which must throw: what it threw and what it logged */
+function capture(fn) {
+  const saved = {
+    log: console.log,
+    error: console.error,
+    debug: console.debug,
+  };
+  let printed = "";
+  console.log = console.error = console.debug = (text) => {
+    printed += String(text);
+  };
+  try {
+    fn();
+  } catch (error) {
+    return { error, printed };
+  } finally {
+    console.log = saved.log;
+    console.error = saved.error;
+    console.debug = saved.debug;
+  }
+  throw new Error("expected a throw");
+}
+
+/** Parses a server message holding the bytes write() puts there */
+function parseServerMessage(write) {
+  const saved = {
+    data: net.net_message.data,
+    maxsize: net.net_message.maxsize,
+    cursize: net.net_message.cursize,
+    common: common.net_message,
+    state: cls.state,
+    signon: cls.signon,
+  };
+  try {
+    common.COM_SetNetMessage(net.net_message); // Host_Init does this
+    net.net_message.data = new Uint8Array(64);
+    net.net_message.maxsize = 64;
+    common.SZ_Clear(net.net_message);
+    write(net.net_message);
+    cls.signon = 4;
+    return capture(() => CL_ParseServerMessage());
+  } finally {
+    net.net_message.data = saved.data;
+    net.net_message.maxsize = saved.maxsize;
+    net.net_message.cursize = saved.cursize;
+    common.COM_SetNetMessage(saved.common);
+    cls.state = saved.state;
+    cls.signon = saved.signon;
+  }
+}
+
+function assertHostError(result, text) {
+  assertEqual(result.error.message, "Host_Error: " + text, "thrown");
+  assertEqual(
+    result.printed.includes("Host_Error: " + text + "\n"),
+    true,
+    "printed (got " + result.printed + ")",
+  );
+}
+
+Deno.test("a repeated svc_signonnum names both signon numbers", () => {
+  const result = parseServerMessage((m) => {
+    common.MSG_WriteByte(m, svc_signonnum);
+    common.MSG_WriteByte(m, 1);
+  });
+  assertHostError(result, "Received signon 1 when at 4");
+});
+
+Deno.test("a sound from an entity past MAX_EDICTS names the entity", () => {
+  const result = parseServerMessage((m) => {
+    common.MSG_WriteByte(m, svc_sound);
+    common.MSG_WriteByte(m, SND_LARGEENTITY);
+    common.MSG_WriteShort(m, 0xFFFF); // entity
+    common.MSG_WriteByte(m, 0); // channel
+    common.MSG_WriteByte(m, 0); // sound
+  });
+  assertHostError(result, "CL_ParseStartSoundPacket: ent = 65535");
+});
+
+Deno.test("a lone Host_Error message keeps a % from a name", () => {
+  const text = "Model maps/100%sure_%d%i%f%%.bsp not found";
+  // twice: the reentrancy flag is clear again after the first
+  assertHostError(capture(() => Host_Error(text)), text);
+  assertHostError(capture(() => Host_Error(text)), text);
+});
+
+Deno.test("a % in a Host_Error argument isn't formatted again", () => {
+  const result = capture(() => Host_Error("%s not found: %i", "a%d%s", 7));
+  assertHostError(result, "a%d%s not found: 7");
+});
+
+Deno.test("Host_EndGame formats its arguments, and only then", () => {
+  const savedDemonum = cls.demonum;
+  try {
+    cls.demonum = -1;
+    assertEqual(
+      capture(() => Host_EndGame("kicked by %s\n", "50%d")).error.message,
+      "Host_EndGame: kicked by 50%d\n",
+      "with arguments",
+    );
+    assertEqual(
+      capture(() => Host_EndGame("fetching maps/%s.bsp\n")).error.message,
+      "Host_EndGame: fetching maps/%s.bsp\n",
+      "lone message",
+    );
+  } finally {
+    cls.demonum = savedDemonum;
+  }
+});
+
+Deno.test("Sys_Error formats its arguments, and only then", () => {
+  for (
+    const [args, expected] of [
+      [["%s has %i frames", "a%d.mdl", 3], "a%d.mdl has 3 frames"],
+      [["100%s.pak is not a packfile"], "100%s.pak is not a packfile"],
+    ]
+  ) {
+    const { error, printed } = capture(() => Sys_Error(...args));
+    assertEqual(error.message, expected, "thrown");
+    assertEqual(printed, "Sys_Error: " + expected, "printed");
+    assertEqual(Sys_IsFatalError(error), true, "fatal");
+  }
+});

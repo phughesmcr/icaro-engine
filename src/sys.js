@@ -6,7 +6,9 @@ export function Sys_Init() {
   console.log("Icaro Engine initializing...");
 }
 
-export function Sys_Error(error) {
+export function Sys_Error(format, ...args) {
+  // As C's vsprintf, except that a lone message is left as it is
+  const error = _formatPrintf(format, args);
   console.error("Sys_Error: " + error);
 
   // Display error on screen (browser only)
