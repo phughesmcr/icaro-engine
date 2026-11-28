@@ -263,9 +263,10 @@ async function main() {
     // drives it from renderer.setAnimationLoop (requestAnimationFrame, which
     // Three.js swaps for the XR session's during WebXR) or, with vid_vsync 0,
     // from an uncapped loop (src/vid_vsync.js). While a room's host tab is
-    // hidden, src/host_hidden.js runs the same function from a Worker's ticks,
-    // so all of them share one clock. timestamp is in ms; returns false when
-    // it ran no frame. host_guard.js keeps a throw from ending any of them.
+    // hidden, or its animation frames stall, src/host_hidden.js runs the same
+    // function from a Worker's ticks, so all of them share one clock.
+    // timestamp is in ms; returns false when it ran no frame. host_guard.js
+    // keeps a throw from ending any of them.
     const guardedHostFrame = HostGuard_Create();
     const frame = function (timestamp) {
       const newtime = timestamp / 1000;
@@ -281,10 +282,10 @@ async function main() {
 
       return guardedHostFrame(time);
     };
-    HostHidden_Init(frame);
+    const loopFrame = HostHidden_Init(frame);
     VID_StartFrameLoop(
       renderer,
-      frame,
+      loopFrame,
       () => VID_UncappedInterval(host_maxfps.value, cls.timedemo === true),
     );
   } catch (e) {
