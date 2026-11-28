@@ -1,0 +1,134 @@
+// QuakeC's precache_model loads a brush model synchronously, so a lazily
+// opened pak must have fetched it at load (pak.js COM_PakEntryIsDeferred):
+// Arcane Dimensions' maps/ad_brk/rock25.bsp on ad_tears.
+
+// Bootstrap the renderer's existing circular module graph in its safe order.
+await import("../src/gl_rsurf.js");
+const { com_modified, COM_SetModified } = await import("../src/common.js");
+const {
+  COM_AddPakSequence,
+  COM_FindFile,
+  COM_LAZY_PAK_SIZE,
+  COM_SetLazyPakSize,
+} = await import("../src/pak.js");
+const { PR_InitBuiltins } = await import("../src/pr_cmds.js");
+const { OFS_PARM0 } = await import("../src/pr_comp.js");
+const progs = await import("../src/progs.js");
+const { sv, ss_loading } = await import("../src/server.js");
+const { TD_Mount } = await import("./test_data.js");
+
+const PF_PRECACHE_MODEL = 20;
+const PAK_URL = "http://pak.test/precache/pak0.pak";
+const SUB_MODEL = "maps/lazy_brk/rock.bsp";
+const WORLD = "maps/lazyworld.bsp";
+
+function assert(cond, message) {
+  if (!cond) {
+    throw new Error(message);
+  }
+}
+
+// A pack of entries [ name, Uint8Array ]: header, bodies, then the directory
+function makePak(entries) {
+  let dirofs = 12;
+  for (const [, body] of entries) dirofs += body.length;
+  const bytes = new Uint8Array(dirofs + 64 * entries.length);
+  const view = new DataView(bytes.buffer);
+  bytes.set(new TextEncoder().encode("PACK"), 0);
+  view.setInt32(4, dirofs, true);
+  view.setInt32(8, 64 * entries.length, true);
+  let pos = 12;
+  entries.forEach(([name, body], i) => {
+    bytes.set(body, pos);
+    const e = dirofs + i * 64;
+    bytes.set(new TextEncoder().encode(name), e);
+    view.setInt32(e + 56, pos, true);
+    view.setInt32(e + 60, body.length, true);
+    pos += body.length;
+  });
+  return bytes;
+}
+
+// A server that honours Range requests for PAK_URL and has nothing else
+function stubFetch(pak) {
+  return (url, init) => {
+    if (url !== PAK_URL) {
+      return Promise.resolve(new Response(null, { status: 404 }));
+    }
+    const m = /^bytes=(\d+)-(\d+)$/.exec(init.headers.Range);
+    const start = parseInt(m[1], 10);
+    const end = Math.min(parseInt(m[2], 10), pak.length - 1);
+    return Promise.resolve(
+      new Response(pak.slice(start, end + 1), {
+        status: 206,
+        headers: { "content-range": `bytes ${start}-${end}/${pak.length}` },
+      }),
+    );
+  };
+}
+
+// Calls the precache_model builtin on name, as a spawn function does
+function precacheModel(name) {
+  const old = {
+    builtins: progs.pr_builtins,
+    numbuiltins: progs.pr_numbuiltins,
+    globalsFloat: progs.pr_globals_float,
+    globalsInt: progs.pr_globals_int,
+    strings: progs.pr_strings_data,
+    sv: progs.sv,
+    state: sv.state,
+    precache: sv.model_precache,
+    models: sv.models,
+  };
+  try {
+    const globals = new ArrayBuffer(64 * 4);
+    progs.PR_SetGlobalsFloat(new Float32Array(globals));
+    progs.PR_SetGlobalsInt(new Int32Array(globals));
+    progs.PR_SetStringsData(new TextEncoder().encode("\0" + name + "\0"));
+    PR_InitBuiltins();
+    progs.PR_SetSV(sv);
+    sv.state = ss_loading;
+    sv.model_precache = [""];
+    sv.models = [null];
+    progs.pr_globals_int[OFS_PARM0] = 1;
+    progs.pr_builtins[PF_PRECACHE_MODEL]();
+    return sv.models[1];
+  } finally {
+    progs.PR_SetBuiltins(old.builtins, old.numbuiltins);
+    progs.PR_SetGlobalsFloat(old.globalsFloat);
+    progs.PR_SetGlobalsInt(old.globalsInt);
+    progs.PR_SetStringsData(old.strings);
+    progs.PR_SetSV(old.sv);
+    sv.state = old.state;
+    sv.model_precache = old.precache;
+    sv.models = old.models;
+  }
+}
+
+Deno.test("precache_model loads a brush model over 32k in a subdirectory of maps/ from a pak read with Range requests", async () => {
+  await TD_Mount();
+  // LibreQuake's b_bh100.bsp: a real brush model over the 32k limit
+  const brush = COM_FindFile("maps/b_bh100.bsp");
+  assert(brush !== null && brush.size > 32 * 1024, "b_bh100.bsp over 32k");
+
+  const pak = makePak([
+    [SUB_MODEL, brush.data.slice()],
+    [WORLD, new Uint8Array(40000)],
+  ]);
+  const wasModified = com_modified;
+  const realFetch = globalThis.fetch;
+  COM_SetLazyPakSize(0);
+  globalThis.fetch = stubFetch(pak);
+  try {
+    assert(await COM_AddPakSequence(PAK_URL) === 1, "pak added");
+    assert(COM_FindFile(WORLD) === null, "the world map stays unfetched");
+
+    const mod = precacheModel(SUB_MODEL);
+    assert(mod !== null && mod.name === SUB_MODEL, "model loaded");
+    assert(mod.numsurfaces > 0, "brush model has surfaces");
+  } finally {
+    COM_SetLazyPakSize(COM_LAZY_PAK_SIZE);
+    globalThis.fetch = realFetch;
+    COM_SetModified(wasModified); // test paks are not the original pak0
+  }
+});
