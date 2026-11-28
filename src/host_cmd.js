@@ -635,8 +635,6 @@ function Host_Connect_f() {
     return;
   }
 
-  Con_Printf("Connecting to %s...\n", name);
-
   // CL_EstablishConnection is async (WebTransport handshake)
   // Use .then() to call Host_Reconnect_f when connection succeeds
   CL_EstablishConnection(name).then(() => {

@@ -1,0 +1,80 @@
+// One connect prints "Connecting to ..." once. WinQuake prints no such line;
+// CL_EstablishConnection (cl_main.js) is its only source here.
+
+// Bootstrap the renderer's existing circular module graph in its safe order.
+await import("../src/gl_rsurf.js");
+
+const common = await import("../src/common.js");
+const cmd = await import("../src/cmd.js");
+const zone = await import("../src/zone.js");
+const host_cmd = await import("../src/host_cmd.js");
+const netMain = await import("../src/net_main.js");
+const consolejs = await import("../src/console.js");
+const { cls, ca_disconnected } = await import("../src/client.js");
+const { CL_Disconnect, CL_EstablishConnection } = await import(
+  "../src/cl_main.js"
+);
+
+const printed = [];
+const capture = (fmt, ...args) =>
+  printed.push(
+    args.length === 0 ? String(fmt) : consolejs._sprintf(fmt, ...args),
+  );
+common.Con_SetPrintFunctions(capture, () => {});
+
+zone.Memory_Init();
+cmd.Cbuf_Init();
+cmd.Cmd_Init();
+host_cmd.Host_InitCommands();
+netMain.NET_Init();
+cls.state = ca_disconnected;
+
+// An unparseable ws:// address: the WebSocket driver's connect is async, like
+// every remote transport's, and fails before it opens a socket.
+const REMOTE = "ws://[";
+
+/** The "Connecting to" lines printed while run() and what it starts run. */
+async function connectingLines(run) {
+  printed.length = 0;
+  try {
+    await run();
+    // `connect` doesn't return its promise; let it settle
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  } finally {
+    CL_Disconnect();
+  }
+  // Case-sensitive: the drivers' own "WebSocket connecting to" doesn't count
+  return printed.join("").split("\n").filter((line) =>
+    line.startsWith("Connecting to ")
+  );
+}
+
+function assertOneLine(lines, host) {
+  const expected = JSON.stringify([`Connecting to ${host}...`]);
+  if (JSON.stringify(lines) !== expected) {
+    throw new Error(`expected ${expected}, got ${JSON.stringify(lines)}`);
+  }
+}
+
+Deno.test("connect: a remote server prints Connecting to once", async () => {
+  const lines = await connectingLines(() =>
+    cmd.Cmd_ExecuteString(`connect "${REMOTE}"`, cmd.src_command)
+  );
+  assertOneLine(lines, REMOTE);
+});
+
+// A lost connection's retries and the rejoin after a map download both call
+// CL_EstablishConnection quietly (cl_reconnect.js)
+Deno.test("connect: a quiet retry prints Connecting to once", async () => {
+  const lines = await connectingLines(() =>
+    CL_EstablishConnection(REMOTE, true)
+  );
+  assertOneLine(lines, REMOTE);
+});
+
+Deno.test("connect: a local server prints Connecting to once", async () => {
+  const lines = await connectingLines(() =>
+    cmd.Cmd_ExecuteString("connect local", cmd.src_command)
+  );
+  assertOneLine(lines, "local");
+});

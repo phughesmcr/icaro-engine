@@ -378,13 +378,15 @@ export async function CL_EstablishConnection(host, quiet = false) {
 
   let connected_sock = null;
 
+  // Web-only: WinQuake prints nothing here. Every connect passes through, so
+  // this is the one place that prints it.
+  Con_Printf("Connecting to %s...\n", host);
+
   try {
     // NET_Connect may return a Promise for async connections (WebTransport)
     const result = NET_Connect(host);
     if (result instanceof Promise) {
       // Async connection (WebTransport) with timeout
-      Con_Printf("Connecting to %s...\n", host);
-
       // 60-second timeout for connection attempts: the drivers' own timeouts
       // are 25 s each, and a WebTransport that can't open is retried over
       // WebSocket (NET_WebSocketFallback), so both must fit.
