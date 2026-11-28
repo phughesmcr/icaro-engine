@@ -3,7 +3,8 @@
 // sv_guestcheats is 1, whatever deathmatch is. The player on the loopback
 // connection keeps id's powers. Guests' chat and name changes are flood
 // protected as QuakeWorld's server does (QW/server/sv_user.c SV_Say,
-// sv_main.c SV_ExtractFromUserinfo).
+// sv_main.c SV_ExtractFromUserinfo), and their color changes like their names.
+// A guest's status shows no one else's address.
 
 import { TD_Mount } from "./test_data.js";
 
@@ -136,6 +137,8 @@ function reset() {
     c.whensaidhead = 0;
     c.lastnametime = 0;
     c.lastnamecount = 0;
+    c.lastcolortime = 0;
+    c.lastcolorcount = 0;
     common.SZ_Clear(c.message);
   }
   server.sv.paused = false;
@@ -399,6 +402,115 @@ Deno.test("a guest's name changes are rate limited (QuakeWorld's name spam check
     net.set_net_time(oldTime);
     hostClient.name = "Host";
     guestClient.name = "Guest";
+    reset();
+  }
+});
+
+/** Runs color as client c; returns the bytes it queued for every client. */
+function colorAs(c, args) {
+  common.SZ_Clear(server.sv.reliable_datagram);
+  runAs(c, "color " + args);
+  return server.sv.reliable_datagram.cursize;
+}
+
+Deno.test("a guest's color changes are rate limited like its name changes", async () => {
+  await setup();
+  const oldTime = net.net_time;
+  const colors = server.svs.clients.map((c) => c.colors);
+  const teams = server.svs.clients.map((c) => c.edict.v.team);
+  try {
+    reset();
+    hostClient.colors = 0;
+    guestClient.colors = 0;
+    net.set_net_time(400);
+    for (let i = 1; i <= 6; i++) colorAs(guestClient, String(i));
+    assertEqual(guestClient.colors, 6 * 17, "six changes in 5 seconds pass");
+    assertEqual(colorAs(guestClient, "7"), 0, "no broadcast when refused");
+    assertEqual(guestClient.colors, 6 * 17, "the seventh is refused");
+    assertEqual(guestClient.edict.v.team, 7, "team unchanged");
+    assertEqual(guestClient.active, true, "not kicked");
+    assertEqual(
+      queued(guestClient).includes("You can't change your color that often."),
+      true,
+      "guest told",
+    );
+
+    // color has its own count: a signon sends name and color together
+    runAs(guestClient, "name Painter");
+    assertEqual(guestClient.name, "Painter", "name still allowed");
+
+    net.set_net_time(405.5);
+    assertEqual(colorAs(guestClient, "7") > 0, true, "broadcast");
+    assertEqual(guestClient.colors, 7 * 17, "allowed after 5 seconds");
+
+    // repeating the same colors, as every signon does, doesn't count, and
+    // isn't broadcast; the team is still set, as in C
+    net.set_net_time(500);
+    reset();
+    for (let i = 0; i < 10; i++) {
+      guestClient.edict.v.team = 0;
+      assertEqual(colorAs(guestClient, "7"), 0, "repeat not broadcast");
+      assertEqual(guestClient.edict.v.team, 8, "repeat sets the team");
+    }
+    for (let i = 1; i <= 6; i++) colorAs(guestClient, String(i));
+    assertEqual(guestClient.colors, 6 * 17, "repeats used none of the limit");
+
+    for (let i = 1; i <= 10; i++) colorAs(hostClient, String(i));
+    assertEqual(hostClient.colors, 10 * 17, "host unlimited");
+    assertEqual(colorAs(hostClient, "10") > 0, true, "host repeat as in C");
+
+    reset();
+    guestClient.privileged = true;
+    for (let i = 1; i <= 10; i++) colorAs(guestClient, String(i));
+    assertEqual(guestClient.colors, 10 * 17, "privileged unlimited");
+  } finally {
+    common.SZ_Clear(server.sv.reliable_datagram);
+    net.set_net_time(oldTime);
+    server.svs.clients.forEach((c, i) => {
+      c.colors = colors[i];
+      c.edict.v.team = teams[i];
+    });
+    guestClient.name = "Guest";
+    reset();
+  }
+});
+
+Deno.test("a guest's status shows only its own address", async () => {
+  await setup();
+  reset();
+  try {
+    // addresses as status prints them, one line under each player
+    const shows = (text, address) => text.includes("   " + address + "\n");
+
+    runAs(guestClient, "status");
+    let out = queued(guestClient);
+    assertEqual(out.includes("#1  Host"), true, "host listed");
+    assertEqual(out.includes("#2  Guest"), true, "guest listed");
+    assertEqual(shows(out, "LOCAL"), false, "host's address hidden");
+    assertEqual(shows(out, "hidden"), true, "placeholder");
+    assertEqual(shows(out, "rtc:GUEST"), true, "own address");
+
+    reset();
+    runAs(hostClient, "status");
+    out = queued(hostClient);
+    assertEqual(shows(out, "LOCAL"), true, "host sees its own");
+    assertEqual(shows(out, "rtc:GUEST"), true, "host sees the guest's");
+
+    reset();
+    guestClient.privileged = true;
+    runAs(guestClient, "status");
+    out = queued(guestClient);
+    assertEqual(shows(out, "LOCAL"), true, "privileged sees all");
+
+    // the host's console, with host_client left on a guest
+    reset();
+    server.set_host_client(guestClient);
+    printed.length = 0;
+    cmd.Cmd_ExecuteString("status", cmd.src_command);
+    out = printed.join("");
+    assertEqual(shows(out, "LOCAL"), true, "console: host");
+    assertEqual(shows(out, "rtc:GUEST"), true, "console: guest");
+  } finally {
     reset();
   }
 });

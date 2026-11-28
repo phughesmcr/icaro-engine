@@ -337,6 +337,24 @@ export function Host_NameFlooded(client) {
   return false;
 }
 
+/**
+ * Host_NameFlooded's limit for color changes, which QW doesn't limit. Counted
+ * apart from names: a client sends both at every signon.
+ */
+export function Host_ColorFlooded(client) {
+  if (Host_ServerPaused() || Host_ClientIsGuest(client) === false) return false;
+
+  if (client.lastcolortime === 0 || net_time - client.lastcolortime > 5) {
+    client.lastcolorcount = 0;
+    client.lastcolortime = net_time;
+  } else if (client.lastcolorcount++ > 4) {
+    SV_ClientPrintf("You can't change your color that often.\n");
+    return true;
+  }
+
+  return false;
+}
+
 export function Host_InitCommands() {
   if (Cvar_FindVar(web_autosave.name) === null) {
     Cvar_RegisterVariable(web_autosave);
@@ -404,6 +422,13 @@ function Host_Status_f() {
     print = Host_Status_ClientPrint;
   }
 
+  // Deliberate deviation from host_cmd.c, which shows every client everyone's
+  // address: a guest (see sv_guestcheats above) sees only its own, which says
+  // nothing about anyone else. The console's status doesn't consult
+  // host_client, which is whoever last sent a command.
+  const hideOthers = cmd_source !== src_command &&
+    Host_ClientIsGuest(host_client);
+
   print("host:    " + Cvar_VariableString("hostname") + "\n");
   print("version: " + VERSION.toFixed(2) + "\n");
   // C prints the tcp/ip and ipx addresses here; this port has neither
@@ -441,7 +466,11 @@ function Host_Status_f() {
         ":" + String(minutes).padStart(2, "0") +
         ":" + String(seconds).padStart(2, "0") + "\n",
     );
-    print("   " + client.netconnection.address + "\n");
+    // the line stays, so each player is still two lines
+    const address = hideOthers && client !== host_client ?
+      "hidden" :
+      client.netconnection.address;
+    print("   " + address + "\n");
   }
 }
 
@@ -914,8 +943,17 @@ function Host_Color_f() {
     return;
   }
 
+  // Icaro: a guest's changes are rate limited like its name changes. Only a
+  // change counts, as every signon sends color again.
+  const changed = host_client.colors !== playercolor;
+  if (changed && Host_ColorFlooded(host_client)) return;
+
   host_client.colors = playercolor;
   host_client.edict.v.team = bottom + 1;
+
+  // Icaro: everyone already has a guest's unchanged colors, so repeating them
+  // can't flood the other clients. The team is still set, as in C.
+  if (changed === false && Host_ClientIsGuest(host_client)) return;
 
   // send notification to all clients
   MSG_WriteByte(sv.reliable_datagram, svc_updatecolors);
