@@ -13,9 +13,9 @@ client prediction.
   web/modern additions; Ironwail/QuakeSpasm ports cite their reference in file
   headers).
 - `main.js`, `index.html`, `sw.js`, `manifest.webmanifest`, `static/`: browser
-  entry, CDN import map (`three`, `nipplejs`, `zip.js` with SRI hashes), service
-  worker, and assets. Keep `deno.json` and `server/deno.json` import maps in
-  step.
+  entry, import map with SRI hashes (`three`, `nipplejs` and `zip.js` vendored
+  in `static/vendor/`, `libopenmpt` from a CDN), service worker, and assets.
+  Keep `deno.json` and `server/deno.json` import maps in step.
 - `server/`: `lobby_server.js`, `game_server.js`, WebTransport/WebSocket
   drivers, `headless_host.js`, `agent_mcp.ts`, `game_data.js` (canonical
   test/server content config), and `Dockerfile` (allowlist + `.dockerignore`:
@@ -95,9 +95,9 @@ client prediction.
 - **Golden Rule #4**: no allocations in per-frame/per-call hot paths;
   pre-allocate module-level scratch buffers.
 - Prefer established GPL-2.0-compatible libraries (pinned in `deno.lock` or
-  versioned CDN URL with SRI, listed in `THIRD_PARTY.md`). Relative imports with
-  `.js`/`.ts`. Tests use `Deno.test`, throw `Error` directly, and restore cvars
-  in `finally`.
+  versioned CDN URL or `static/vendor/` copy with SRI, listed in
+  `THIRD_PARTY.md`). Relative imports with `.js`/`.ts`. Tests use `Deno.test`,
+  throw `Error` directly, and restore cvars in `finally`.
 - **Module-export globals**: write via owning `set_*` setters; check for
   duplicated copies across files (e.g. `host_frametime` in `host.js` and
   `sv_phys.js`) and duplicated state (`glquake.js` vs `gl_rmain.js`).

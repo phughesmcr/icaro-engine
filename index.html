@@ -129,23 +129,24 @@
 	<div id="loading">
 		<div id="loading-bar"><div id="loading-progress"></div></div>
 	</div>
-	<!-- The integrity hashes cover every CDN module the page loads
-	(three.module.js imports three.core.js). A version bump must update them:
-	curl -s <url> | openssl dgst -sha384 -binary | base64 -->
+	<!-- three, nipplejs and zip.js are vendored (static/vendor/README.md);
+	libopenmpt comes from jsDelivr. The integrity hashes cover every library
+	module in this map (three.module.min.js imports three.core.min.js). A
+	version bump must update them:
+	openssl dgst -sha384 -binary <file> | base64 -->
 	<script type="importmap">
 	{
 		"imports": {
-			"three": "https://cdn.jsdelivr.net/npm/three@0.183.0/build/three.module.js",
-			"three/addons/": "https://cdn.jsdelivr.net/npm/three@0.183.0/examples/jsm/",
-			"nipplejs": "https://cdn.jsdelivr.net/npm/nipplejs@1.0.4/dist/index.mjs",
-			"@zip.js/zip.js": "https://cdn.jsdelivr.net/npm/@zip.js/zip.js@2.25.0/dist/zip-core-external.min.js",
+			"three": "./static/vendor/three-0.183.0/three.module.min.js",
+			"nipplejs": "./static/vendor/nipplejs-1.0.4/index.mjs",
+			"@zip.js/zip.js": "./static/vendor/zip.js-2.25.0/zip-core-external.min.js",
 			"libopenmpt": "https://cdn.jsdelivr.net/npm/chiptune3@0.8.10/libopenmpt.worklet.js"
 		},
 		"integrity": {
-			"https://cdn.jsdelivr.net/npm/three@0.183.0/build/three.module.js": "sha384-tDnOBR4yGB9V87jI7t3/bA2vGgtDUaOU+poekPUUnV7O3yEhLb4f+gRAXEd6eoCN",
-			"https://cdn.jsdelivr.net/npm/three@0.183.0/build/three.core.js": "sha384-bO4ODxwQgwSn05egB/vbceihrp4tn6jmJzx7oZDy/EVWd0imIgGkvccDH3k6HXdL",
-			"https://cdn.jsdelivr.net/npm/nipplejs@1.0.4/dist/index.mjs": "sha384-sP4d3WUC5/Oxigc4oCfGQM7mexU2cPqIkKIHEQmtgwScM0pBDsiaD34E2XbTvnC8",
-			"https://cdn.jsdelivr.net/npm/@zip.js/zip.js@2.25.0/dist/zip-core-external.min.js": "sha384-pQylHD9EPBzBoXB+BBsJZm4VFH8tGQFbNeA3iEOGWcDQff7f1m2vJDp4ufJTHQEq",
+			"./static/vendor/three-0.183.0/three.module.min.js": "sha384-xx7U2Df19vd0eqxnTot8UntBw1hHvcdAP32ryEm4CrbJcfC+T4Ac6rnQ4B1/ShuA",
+			"./static/vendor/three-0.183.0/three.core.min.js": "sha384-ChCf5TL+aBqHzs7BqxYBv9Ud/+LNbSByqABiLdL+ca5wF48mx/+DEwRxSqPAhw33",
+			"./static/vendor/nipplejs-1.0.4/index.mjs": "sha384-sP4d3WUC5/Oxigc4oCfGQM7mexU2cPqIkKIHEQmtgwScM0pBDsiaD34E2XbTvnC8",
+			"./static/vendor/zip.js-2.25.0/zip-core-external.min.js": "sha384-pQylHD9EPBzBoXB+BBsJZm4VFH8tGQFbNeA3iEOGWcDQff7f1m2vJDp4ufJTHQEq",
 			"https://cdn.jsdelivr.net/npm/chiptune3@0.8.10/libopenmpt.worklet.js": "sha384-ABk0/BpnSdoSJxKzSgA4T9tpHPfQNve2gK9tcSwSdLOSZo/2iMav3/Vn+ojzO8tg"
 		}
 	}

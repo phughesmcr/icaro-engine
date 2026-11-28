@@ -73,8 +73,8 @@ demos.
 On phones and tablets the game shows touch controls. Play in landscape.
 
 - **Left side:** a floating move stick
-  ([nipplejs](https://github.com/yoannmoinet/nipplejs), loaded from jsDelivr).
-  Push it to the edge to run.
+  ([nipplejs](https://github.com/yoannmoinet/nipplejs), vendored in
+  `static/vendor/`). Push it to the edge to run.
 - **Right side:** drag to look. You can also drag on FIRE or JUMP to aim while
   holding them.
 - **Buttons:** FIRE, JUMP, DOWN (swim down), next and previous weapon, and pause

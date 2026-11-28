@@ -3,10 +3,11 @@
 // equivalent. index.html registers it.
 //
 // What it caches, and how:
-// - Version-pinned CDN modules (three, nipplejs and zip.js from
+// - Version-pinned CDN modules (libopenmpt from
 //   cdn.jsdelivr.net/npm/<name>@<version>/): cache first. Their contents
 //   never change under the same URL. Each is cached when the page first asks
-//   for it.
+//   for it. The vendored libraries (static/vendor/: three, nipplejs, zip.js)
+//   are this origin's files, handled like the rest below.
 // - Music in static/music/ (a player's own static/music/trackNN.ogg or .mp3):
 //   cache first, in a cache of its own. Media elements read with Range and
 //   cache.put rejects a 206, so a track that isn't cached streams from the
@@ -83,7 +84,7 @@ const OFFLINE_MUSIC_DIR = "static/music/";
 const LIBREQUAKE_DIR = "static/librequake/";
 const MEDIA_EXT = /\.(ogg|mp3|wav|flac|opus|m4a)$/i;
 const CDN_HOST = "cdn.jsdelivr.net";
-// npm package with an exact version: /npm/three@0.183.0/...
+// npm package with an exact version: /npm/chiptune3@0.8.10/...
 const CDN_PINNED = /^\/npm\/(@[^/]+\/)?[^/@]+@\d+\.\d+\.\d+\//;
 
 function scopeURL() {
