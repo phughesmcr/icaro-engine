@@ -50,15 +50,19 @@ Deno.test("vendored files match the SHA-256 record in their README", async () =>
   }
 });
 
-Deno.test("index.html's vendored modules match their integrity and are deployed", async () => {
+async function importMap() {
   const html = await Deno.readTextFile(new URL("index.html", root));
-  const map = JSON.parse(
+  return JSON.parse(
     /<script type="importmap">([\s\S]*?)<\/script>/.exec(html)[1],
   );
+}
+
+Deno.test("index.html's vendored modules match their integrity and are deployed", async () => {
+  const map = await importMap();
   const local = Object.values(map.imports).filter((url) =>
     url.startsWith("./")
   );
-  assert(local.length === 3, "vendored imports: " + local.join(", "));
+  assert(local.length === 4, "vendored imports: " + local.join(", "));
   const hashed = Object.keys(map.integrity).filter((url) =>
     url.startsWith("./")
   );
@@ -86,5 +90,17 @@ Deno.test("index.html's vendored modules match their integrity and are deployed"
     const path = url.slice(2);
     assert(Client_Allowed(path), "client build skips " + path);
     assert(Client_DenyReason(path) === null, "client build denies " + path);
+  }
+});
+
+// The image's fetch stage has no static/, which is fine while nothing under Deno
+// imports libopenmpt; zip.js, which it does, stays on a URL (intro_test.js)
+Deno.test("both deno.json files map libopenmpt to the file index.html loads", async () => {
+  const page = new URL((await importMap()).imports.libopenmpt, root).href;
+  for (const path of ["deno.json", "server/deno.json"]) {
+    const url = new URL(path, root);
+    const json = JSON.parse(await Deno.readTextFile(url));
+    const mapped = new URL(json.imports.libopenmpt, url).href;
+    assert(mapped === page, path + " maps libopenmpt to " + mapped);
   }
 });

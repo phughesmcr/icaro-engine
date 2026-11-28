@@ -216,6 +216,11 @@ Deno.test("sw: routes each kind of request", () => {
       "network",
     ],
     [
+      SCOPE + "static/vendor/chiptune3-0.8.10/libopenmpt.worklet.js",
+      undefined,
+      "network",
+    ],
+    [
       SCOPE + "static/music/track02.ogg",
       { headers: { Range: "bytes=0-" } },
       "music",
@@ -233,23 +238,9 @@ Deno.test("sw: routes each kind of request", () => {
     [SCOPE + "?room=abc", undefined, "network"],
     [ORIGIN + "/elsewhere/x.js", undefined, null],
     [SCOPE + "src/host.js", { method: "POST", body: "x" }, null],
+    // other origins are left to the browser
     [
       "https://cdn.jsdelivr.net/npm/chiptune3@0.8.10/libopenmpt.worklet.js",
-      undefined,
-      "immutable",
-    ],
-    [
-      "https://cdn.jsdelivr.net/npm/@scope/name@1.2.3/dist/index.js",
-      undefined,
-      "immutable",
-    ],
-    [
-      "https://cdn.jsdelivr.net/npm/chiptune3/libopenmpt.worklet.js",
-      undefined,
-      null,
-    ],
-    [
-      "https://cdn.jsdelivr.net/npm/chiptune3@latest/libopenmpt.worklet.js",
       undefined,
       null,
     ],
@@ -379,7 +370,6 @@ Deno.test("sw: cache-urls caches what the page loaded, skipping foreign URLs and
 Deno.test("sw: this origin's code revalidates the HTTP cache; other fetches keep their mode", async () => {
   const w = loadWorker({
     ...FILES,
-    "/npm/chiptune3@0.8.10/libopenmpt.worklet.js": "openmpt",
     "/game/static/music/track02.ogg": "0123456789",
   });
   const modes = () => {
@@ -405,19 +395,11 @@ Deno.test("sw: this origin's code revalidates the HTTP cache; other fetches keep
   await w.lifecycle("message", {
     data: {
       type: "cache-urls",
-      urls: [
-        SCOPE + "src/late.js",
-        "https://cdn.jsdelivr.net/npm/chiptune3@0.8.10/libopenmpt.worklet.js",
-      ],
+      urls: [SCOPE + "src/late.js"],
     },
   });
   seen = modes();
   expect(seen, SCOPE + "src/late.js", "no-cache");
-  expect(
-    seen,
-    "https://cdn.jsdelivr.net/npm/chiptune3@0.8.10/libopenmpt.worklet.js",
-    "default",
-  );
 
   await w.fetch(new Request(SCOPE + "src/host.js"));
   await w.fetch(navigation(SCOPE + "?room=abc"));
@@ -450,26 +432,6 @@ Deno.test("sw: activate drops older icaro caches only", async () => {
   const names = await w.caches.keys();
   if (names.includes("icaro-v0")) fail("old cache kept");
   if (!names.includes("someone-else")) fail("foreign cache deleted");
-});
-
-Deno.test("sw: pinned CDN modules are cache first; errors are not cached", async () => {
-  const w = loadWorker(FILES);
-  const openmpt =
-    "https://cdn.jsdelivr.net/npm/chiptune3@0.8.10/libopenmpt.worklet.js";
-  w.net.files["/npm/chiptune3@0.8.10/libopenmpt.worklet.js"] = "openmpt";
-
-  let r = await w.fetch(new Request(openmpt));
-  if (await r.text() !== "openmpt") fail("first CDN fetch");
-  w.net.online = false;
-  r = await w.fetch(new Request(openmpt));
-  if (await r.text() !== "openmpt") fail("offline CDN fetch from cache");
-
-  w.net.online = true;
-  const missing = "https://cdn.jsdelivr.net/npm/chiptune3@0.8.10/nope.js";
-  r = await w.fetch(new Request(missing));
-  if (r.status !== 404) fail("missing CDN file status");
-  const cache = await w.caches.open(w.self.SW_CACHE_NAME);
-  if (cache.entries.has(missing)) fail("CDN 404 was cached");
 });
 
 Deno.test("sw: a hanging network falls back to the cached copy after the timeout", async () => {

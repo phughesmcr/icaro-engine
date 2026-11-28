@@ -155,11 +155,10 @@ rg -il 'ironwail|quakespasm|fitzquake|johnfitz' src server main.js
 ## Libraries the page loads
 
 `index.html`'s import map loads these with integrity hashes, and [sw.js](sw.js)
-caches them in the player's browser. three, nipplejs and zip.js are published
-builds copied into [static/vendor/](static/vendor/README.md), each beside its
-licence text, so this repository and the client redistribute them. libopenmpt
-comes from jsDelivr. Under Deno, `three` is Icaro's own `server/browser_shim.js`
-instead, and zip.js comes from jsDelivr.
+caches them in the player's browser. They are published builds copied into
+[static/vendor/](static/vendor/README.md), each beside its licence texts, so
+this repository and the client redistribute them. Under Deno, `three` is Icaro's
+own `server/browser_shim.js` instead, and zip.js comes from jsDelivr.
 
 - **Three.js 0.183.0** (`three.module.min.js` and `three.core.min.js`). The
   renderer. Licence: [MIT](static/vendor/three-0.183.0/LICENSE). Source:
@@ -181,13 +180,30 @@ instead, and zip.js comes from jsDelivr.
   Emscripten build with the WebAssembly inlined). Plays tracker music (`.mod`,
   `.s3m`, `.xm`, `.it`, and the module in a `.umx`) through
   [src/bgm_tracker.js](src/bgm_tracker.js); imported only when such a file is
-  found. Licence: libopenmpt is
-  [BSD 3-clause](https://raw.githubusercontent.com/OpenMPT/openmpt/master/LICENSE);
-  chiptune3's own code is
-  [MIT](https://cdn.jsdelivr.net/npm/chiptune3@0.8.10/LICENSE), which says the
-  compiled libopenmpt keeps the OpenMPT BSD licence. Icaro loads only the
-  compiled libopenmpt file, not chiptune3's player. Source:
-  [OpenMPT](https://lib.openmpt.org/libopenmpt/) and
+  found. Icaro loads only this file, not chiptune3's player. Licences:
+  libopenmpt is
+  [BSD 3-clause](static/vendor/chiptune3-0.8.10/LICENSE-libopenmpt); chiptune3's
+  own code, which includes the polyfills at the top of the file, is
+  [MIT](static/vendor/chiptune3-0.8.10/LICENSE) and says the compiled libopenmpt
+  keeps the OpenMPT BSD licence. Compiled in with it:
+  - from libopenmpt's source: [miniz](https://github.com/richgel999/miniz)
+    ([MIT](static/vendor/chiptune3-0.8.10/LICENSE-miniz)), an adaptation of
+    [TinyFFT](https://github.com/ryuhei-mori/tinyfft)
+    ([BSD 2-clause](static/vendor/chiptune3-0.8.10/LICENSE-tinyfft)),
+    [minimp3](https://github.com/lieff/minimp3)
+    ([CC0](https://github.com/lieff/minimp3/blob/master/LICENSE)),
+    [stb_vorbis](https://github.com/nothings/stb) (public domain, or MIT) and
+    the Opal OPL3 emulator (public domain, by Shayde/Reality). The build reports
+    no mpg123, libvorbis or zlib, so no LGPL code.
+  - from Emscripten: its runtime and JavaScript glue
+    ([MIT or NCSA](static/vendor/chiptune3-0.8.10/LICENSE-emscripten)), the
+    [musl](static/vendor/chiptune3-0.8.10/LICENSE-musl) C library (MIT), the
+    dlmalloc allocator (public domain; Emscripten's default) and LLVM's libc++
+    and other runtime libraries
+    ([Apache 2.0 with the LLVM exception](static/vendor/chiptune3-0.8.10/LICENSE-llvm)).
+    **Not confirmed:** which Emscripten release built the file.
+
+  Source: [OpenMPT](https://lib.openmpt.org/libopenmpt/) and
   [DrSnuggles/chiptune](https://github.com/DrSnuggles/chiptune).
 
 ## Hosted services
