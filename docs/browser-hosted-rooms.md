@@ -36,8 +36,10 @@ join and the guest limits, and checked the hidden host mostly with a faked
 hidden state. It had a guest stay dropped after 2 of 5 `changelevel`s that
 needed a download; #317 didn't reproduce that natural failure, and why the data
 channel didn't open is unknown. It also saw a host tab that still reported
-`visible` run in slow motion while its `requestAnimationFrame` was throttled
-(open at `2e5ee79`). The goal is free multiplayer that doesn't depend on the
+`visible` run in slow motion while its `requestAnimationFrame` was throttled. At
+`dev` `8123741` (2026-11-28): #321 addresses that, with Worker ticks for a shown
+host whose animation loop stalls (tried with synthetic throttling only; see
+"Hidden host"). The goal is free multiplayer that doesn't depend on the
 maintainer's Mac or a paid server, on desktop and mobile. One player's browser
 tab hosts the room, the way a NetQuake listen server does, and the other players
 join it directly over WebRTC.
@@ -108,10 +110,11 @@ through loopback, and it skips prediction and lerp under `sv.active` [code:
   ([Chrome 88 throttling](https://developer.chrome.com/blog/timer-throttling-in-chrome-88)).
 - A Worker's timer does rescue it in desktop Chrome [measured; see "Hidden host"
   below]: `src/host_hidden.js` runs the frame loop from a Worker's 20 Hz ticks
-  while the host's tab is hidden. It also holds a Screen Wake Lock while
-  hosting, warns the host, and tells joiners when the host's tab is hidden.
-  Phones freeze a hidden page, Workers included, so there the host still keeps
-  the tab in front.
+  while the host's tab is hidden, and since #321 also while it is shown but its
+  animation loop has stalled (outside WebXR). It also holds a Screen Wake Lock
+  while hosting, warns the host, and tells joiners when the host's tab is
+  hidden. Phones freeze a hidden page, Workers included, so there the host still
+  keeps the tab in front.
 
 **B. A Worker running the dedicated-room loop (later, if the spike allows it).**
 A second copy of the engine runs in a dedicated Worker, ticking at 20 Hz as
@@ -458,6 +461,29 @@ the browser goes to the background [unverified]; the wake lock keeps the screen
 from locking by itself, and joiners say "Waiting for the host" after 3 s without
 a message (`src/cl_reconnect.js`).
 
+**A shown host short of animation frames** (#321; the table above predates it).
+A [browser check](browser-check-2026-11-28.md#hidden-host-304) saw the desktop
+app's pane run about 2 `requestAnimationFrame` callbacks a second for about 40 s
+while the host's page still said `visible`. A frame adds at most 0.1 s of game
+time, as in C (`_Host_FilterTime`), so the room ran at about a tenth of real
+time. The Worker now ticks for as long as the tab hosts a room. While the page
+is shown, its ticks run frames only once the animation loop has left the page
+idle for 40 ms, and then until 5 animation frames in a row come on time, no more
+than 100 ms apart. A tick that queued behind a long frame is dropped, and the
+Worker is asked for one more. #321 ran a host and a guest in that pane over a
+local lobby. It didn't throttle by itself, so the throttling was **synthetic**
+(`requestAnimationFrame` wrapped in `setTimeout`). With a 500 ms or 1000 ms
+delay, the final build's server time kept wall time (10.00 s in 10 s, and 40.00
+s in 40 s during a guest's cold load at 500 ms); without the fix, 500 ms gave
+2.00 s in 10 s. No tick frames ran unthrottled. Not tried: real occlusion in a
+normal browser, the timer fallback while visible, WebXR, and the pacing around
+45–95 ms frames, which only tests cover (the final build's runs had frames of at
+most 11 ms). Two slow windows on an earlier build during guest loads (0.37× over
+10 s, and about 12 s at roughly 0.65–0.9×) didn't recur in the final build's
+cold-load run and are unexplained. A loop whose frames start more than 100 ms
+apart but leave the page idle for under 40 ms is never treated as stalled, and
+the timer fallback can lose time to long frames.
+
 **Still to run, on the maintainer's devices:**
 
 - test 3 in desktop Chrome, Firefox and Safari;
@@ -557,6 +583,8 @@ Decided by the maintainer on 2026-11-25:
 - Timer cadence in a hidden tab for the main thread and for Workers, and
   data-channel delivery while hidden, outside desktop Chrome (see "Hidden
   host"); a hidden host on a phone.
+- #321's handling of a shown, stalled host under real browser throttling or
+  occlusion (see "Hidden host").
 - Data-channel transfer to Workers in Safari and Firefox, and import maps in
   module Workers outside Chromium.
 - Whether TURN needs a billing method on file.

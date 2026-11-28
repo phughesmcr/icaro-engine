@@ -9,8 +9,9 @@ Run: `tools/bench/net_bench.js -clients 4` and
 
 ## Status
 
-Checked at `dev` `eac77a1` (2026-11-28), with the reconnect, S2 and S4 notes
-updated at `2e5ee79`. The rest of this file is the older snapshot.
+Checked at `dev` `eac77a1` (2026-11-28), with the reconnect and S4 notes updated
+at `2e5ee79` and the S2 note at `8123741`. The rest of this file is the older
+snapshot.
 
 - S1 is fixed (#258): a remote host's `stuffcmd` runs only the commands in
   `cmd_server_allowed` (`src/cmd.js`), which differs from the list recommended
@@ -35,7 +36,11 @@ updated at `2e5ee79`. The rest of this file is the older snapshot.
   keep failing (limits in `README.md`'s status; a hosted room with a guest
   wasn't tried with it). #315's check, mostly with a faked hidden state, also
   saw a host tab that still reported `visible`, with its `requestAnimationFrame`
-  throttled, run in slow motion (open at `2e5ee79`; seen only in that pane).
+  throttled, run in slow motion (seen only in that pane). #321 addresses it: the
+  Worker ticks a shown host too, and runs frames while its animation loop is
+  stalled (outside WebXR). Tried in the app's pane with synthetic throttling
+  only, not with real occlusion in a normal browser; its other limits are in
+  `../browser-check-2026-11-28.md`, follow-up 4.
 - S4: done (#294). Guests can't `kick` or `pause`, cheats need
   `sv_guestcheats 1` (never in deathmatch), and chat and name changes are
   limited as in QuakeWorld, not by the token bucket suggested below. `color`
