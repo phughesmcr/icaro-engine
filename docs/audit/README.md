@@ -19,7 +19,7 @@ reading code only) or **browser** (needs a browser or device to confirm).
 
 ## Status
 
-Checked at `dev` `a2e4708` (2026-11-28). The rest of this file is the older
+Checked at `dev` `409254d` (2026-11-28). The rest of this file is the older
 snapshot.
 
 The body is the snapshot, with a **Done** note after each item that has merged
@@ -29,8 +29,13 @@ of the PRs and of `../browser-check-2026-11-27.md`,
 `../browser-check-content-2026-11-27.md` and `../browser-check-2026-11-28.md`
 (#315), and weren't rerun. The last ran at `3c2e5e0`: it covers parts of
 #293–#312, some only with injected, generated or faked inputs, and its Not
-verified section lists gaps. It predates #314, #316–#319, #321, #322 and
-#324–#327; its status lines say what became of its follow-ups.
+verified section lists gaps. It predates #314, #316–#319, #321, #322, #324–#327
+and #329–#335; its status lines say what became of its follow-ups.
+
+#329–#335 reach the deployed client only with a client redeploy, which wasn't
+done or checked for this status, and nothing in them was tried in a live room.
+The lobby didn't change. #331's dedicated-server part and #333's headless part
+run under Deno from the checkout (or a rebuilt room image).
 
 Fixes outside the roadmap:
 
@@ -327,21 +332,39 @@ days, L a week or more.
   `ogre_rocket.md5anim` bone warning; headless `stop` throws. S each, **run**.
   **Done (#324)** for `stop`, the one port bug: `headless_host`'s fake elements
   have a `click`, so `stop` after `record` no longer throws (a Deno test; no
-  browser check, as nothing the browser runs changed). The headless host still
-  keeps no recorded bytes (`UD_KeepDemo` returns without storage), so a
-  following `playdemo` can't find the demo. The other four needed no code
-  change. #324 reproduced them headless and compared with Ironwail `3fa96fe`;
-  its Ironwail readings weren't rechecked here, and Ironwail wasn't run.
-  Ironwail has no `ctfscores` either; KEX appears to handle it itself, so a
+  browser check, as nothing the browser runs changed). At #324 the headless host
+  still kept no recorded bytes (`UD_KeepDemo` returned without storage), so a
+  following `playdemo` couldn't find the demo. **Since (#333):** `UD_KeepDemo`
+  always keeps the recording in memory, so `playdemo` finds it, in the headless
+  host and in a browser with no OPFS or IndexedDB; only the stored copy needs
+  storage. A pak demo of the same name still shadows it. A Deno test records,
+  plays and checks the map loads; no browser check. The other four needed no
+  code change. #324 reproduced them headless and compared with Ironwail
+  `3fa96fe`; its Ironwail readings weren't rechecked here, and Ironwail wasn't
+  run. Ironwail has no `ctfscores` either; KEX appears to handle it itself, so a
   silent no-op or a CTF scoreboard would be a product decision. `ctf4` exits to
-  `idctf1`, which is in none of the seven local rerelease paks (data). Unlike
-  Ironwail, which stops with a `Host_Error`, the port prints `Couldn't find map`
-  and leaves the server running; what that does to a match in intermission
-  wasn't tested. Dopa's progs name `mg1_rune1.mdl` to `mg1_rune6.mdl`, which
-  only the mg1 and mg3 paks hold, and Ironwail would fail the same way (only
-  `e1m7` was rerun). mg3's `ogre_rocket` mesh has 55 joints and its animation
-  39, and Ironwail has the same check and warning. This update rechecked the pak
-  facts.
+  `idctf1`, which is in none of the seven local rerelease paks (data). At #324,
+  unlike Ironwail, which stops with a `Host_Error`, the port printed
+  `Couldn't find map` and left the server running. **Changed (#331):** a
+  `changelevel` to a missing map now raises
+  `Host_Error: cannot find map
+  maps/<name>.bsp`, as in QuakeSpasm and Ironwail
+  (their source as #331 cites it, not rechecked or run here). A deviation: only
+  a failed fetch shows the map is missing, so the server runs on until the fetch
+  ends, and the command it queues again raises the error. If the game has ended
+  or changed level meanwhile, the old line is printed instead; `map` and `load`
+  still print it. In single player and a browser-hosted room the server shuts
+  down, so guests are disconnected. A dedicated room server exits
+  (`Room_RunFrame`, then `Deno.exit(1)`) on a QuakeC exit to a missing map, with
+  `ctf4`→`idctf1` the example. In a deathmatch room, `noexit 1` and
+  `samelevel 2` (`src/room_rules.js`) keep id1's QuakeC on its map; whether the
+  CTF progs honour them wasn't checked, so whether `ctf4` gets there in such a
+  room is unknown. A headless Deno test covers the error; no browser, live room
+  or dedicated server run. Dopa's progs name `mg1_rune1.mdl` to `mg1_rune6.mdl`,
+  which only the mg1 and mg3 paks hold, and Ironwail would fail the same way
+  (only `e1m7` was rerun). mg3's `ogre_rocket` mesh has 55 joints and its
+  animation 39, and Ironwail has the same check and warning. This update
+  rechecked the pak facts.
 
 ### 2. Multiplayer
 
@@ -389,6 +412,19 @@ days, L a week or more.
   download its map, it rejoins with up to 6 attempts instead of one. #315's
   check had a room guest stay dropped; that natural failure wasn't reproduced,
   and its cause is unknown. See follow-up 1 in `../browser-check-2026-11-28.md`.
+  Two things #317 listed as unfixed are since fixed, neither shown to be the
+  cause. **Done (#329):** a room host gives a joiner 25 s from its offer to send
+  its hello, not 10 s, the same as the joiner's connect deadline, which starts
+  first. The joiner's 10 s wait for the reply is unchanged. The cost: a joiner
+  that gives up or never says hello holds one of the room's 8 handshaking slots
+  for up to 25 s. The host's browser must run the new client. **Done (#330):** a
+  disconnect cancels a connect in flight, and one that comes while a retry is
+  connecting also ends the retries (`playdemo`, `map` and `load` disconnect
+  too). WebRTC is aborted at once. WebTransport and WebSocket attempts run to
+  their own deadline and a late socket is closed, so a server may briefly give
+  it a slot. Both were checked with Deno tests and fakes only: no browser or
+  live room. Still open: `Host_Connect_f` calls `Host_Reconnect_f` even when
+  `CL_EstablishConnection` returns false.
 - TURN credentials last 6 hours, and non-browser clients skip the Origin check.
   S, **read**. **Partly done (#297, #302):** they last 3 hours (finding S5 in
   `multiplayer-security.md` asked for 1 or less), and a live host gets fresh
@@ -438,9 +474,29 @@ days, L a week or more.
   or plat, popping at screen edges while turning with a live light, a
   side-by-side with QuakeSpasm or Ironwail, and load or warm-up time. The PR
   also noted that `demo3`'s map failed to load in its `timedemo` attempt; the
-  cause wasn't reported, and #315 had played `demo3` at `3c2e5e0`.
+  cause wasn't reported, and #315 had played `demo3` at `3c2e5e0`. That is still
+  open. **Since (#335):** `r_dynamic` is archived, as in QuakeSpasm and Ironwail
+  (not in id's WinQuake; the references as #335 cites them), so turning Dynamic
+  lights off now lasts across sessions. #335 also removed the unused
+  `R_AddDynamicLights` stub in `src/gl_rlight.js`; the real one, in
+  `src/gl_rsurf.js`, is unchanged. Deno tests, no browser check.
 - Load Three.js minified and vendored instead of unminified from jsDelivr; this
-  also unblocks the desktop and offline builds. S–M, **read**.
+  also unblocks the desktop and offline builds. S–M, **read**. **Done (#332,
+  #334):** `static/vendor/` holds the published builds of Three.js 0.183.0
+  (minified), nipplejs 1.0.4, zip.js 2.25.0 and libopenmpt (from chiptune3
+  0.8.10), with licence texts and a SHA-256 record, and `index.html`'s import
+  map loads them with integrity hashes. The page, the service worker and the
+  client build's CSP no longer use jsDelivr; under Deno, zip.js still comes from
+  it. `CACHE_NAME` wasn't bumped, so what an older worker cached from jsDelivr
+  stays in the browser, unused. JS at the menu fell from 4.8 MB to 3.5 MB
+  decoded (#332's figures), but bytes on the wire from the uncompressed dev
+  server rose, as jsDelivr had compressed Three.js; the deployed Worker's
+  compression wasn't measured. The PRs ran the desktop app's browser pane on
+  `deno task serve`, which sends no CSP (details and gaps in their bodies). The
+  deployed CSP and `.mjs` and `.wasm` content types, a real touch device and
+  audible tracker music weren't checked. No bundle yet; #332's `deno bundle`
+  findings are in `../architecture-plan.md`. The desktop and offline builds
+  weren't tried.
 - CPU cost per frame is well under 1 ms in the headless benchmarks, so frame
   time is bound by the GPU, the driver or pacing. **run**
 
@@ -491,7 +547,9 @@ days, L a week or more.
   one-day spike: how command-line flags reach the app, and whether WebTransport
   works. **read** (docs).
 - A bundle step: vendor `three` and `nipplejs`, then `deno bundle`; Vite isn't
-  needed yet. Align with #238's CSP nonce. M.
+  needed yet. Align with #238's CSP nonce. M. **Partly done (#332, #334):** the
+  libraries are vendored (section 3). The `deno bundle` step isn't built; see
+  `../architecture-plan.md`, "TypeScript and a bundle step".
 - TypeScript: no `@ts-check` today. Convert leaf modules first, after the cycle
   is cut. L.
 - CI has no build or browser step. M.

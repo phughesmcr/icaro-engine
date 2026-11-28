@@ -10,8 +10,12 @@ Nothing was fixed. The [candidate follow-ups](#candidate-follow-ups) are at the
 end. The screenshots show LibreQuake only, some with generated test textures or
 lighting.
 
-Status since (checked at `dev` `a2e4708` by reading the code; this check wasn't
-rerun). Two later changes affect what it checked. #322 added a guest limit on
+Status since (checked at `dev` `409254d` by reading the code; this check wasn't
+rerun). #329–#335 need a client redeploy to reach players (none was done or
+checked here), and nothing in them was tried in a live room. Since #332 and #334
+the page loads Three.js (minified), nipplejs, zip.js and libopenmpt from
+`static/vendor/`, not jsDelivr; the [music check](#music) predates this. Of the
+other later changes, two affect what this checked. #322 added a guest limit on
 `color` and hid other players' addresses in a guest's `status`, neither tried
 here or in any browser. #326 made `gl_flashblend 0` the default, with which the
 shader warm-up has one light-count bucket; the [warm-up check](#shader-warm-up)
@@ -30,11 +34,17 @@ ran with 1, and #326's own browser checks don't cover the warm-up. Of the
   attempt got in, and with the old `src/cl_parse.js` the guest stayed
   disconnected. The injected failure isn't shown to be the one seen here. Real
   networks, TURN, the Cloudflare lobby, phones and other browsers weren't tried.
-  Still true in the code, and listed by #317 as unfixed: the host's 10 s
-  offer-to-hello deadline is shorter than the guest's 25 s connect deadline
-  (nothing shows that this causes the failure); `disconnect` during a retry's
-  connect doesn't abort that connect; and `Host_Connect_f` calls
-  `Host_Reconnect_f` even when `CL_EstablishConnection` returns false.
+  #317 listed three things as unfixed. Two are fixed since, with Deno tests and
+  fakes only, and neither is shown to have caused this failure. **#329:** the
+  host's offer-to-hello deadline is 25 s, as the guest's connect deadline is,
+  not 10 s (the 10 s in the [run below](#changelevel-with-a-guest) was the old
+  one). **#330:** a disconnect during a retry's connect cancels it and ends the
+  retries. WebRTC is aborted at once; WebTransport and WebSocket run to their
+  own deadline, and a late socket is closed. **Still true:** `Host_Connect_f`
+  calls `Host_Reconnect_f` even when `CL_EstablishConnection` returns false. By
+  the code, that zeroes `cls.signon` whenever such a `connect` settles, a
+  cancelled one included; what that does to a game started meanwhile wasn't
+  tried.
 - **2** (`ad_tears`) is fixed in #316 for models like this one: when a lazy pak
   opens, the `.bsp` files in subdirectories of `maps/`, other than `maps/test/`
   and `maps/vault/`, are now fetched too, whatever their size. #316 reports that
@@ -78,7 +88,7 @@ ran with 1, and #326's own browser checks don't cover the warm-up. Of the
   can lose time to long frames.
 - **5** (`lq_e1m1`'s water) is closed with no code change: by a comparison of
   the code and the map's data, the port does what Ironwail does (Ironwail
-  `3fa96fe3`, port `2e5ee79`; at `a2e4708` `src/mod_brush.js` is unchanged and
+  `3fa96fe3`, port `2e5ee79`; at `409254d` `src/mod_brush.js` is unchanged and
   `src/gl_rsurf.js` differs only in a comment, from #326). Besides the 210
   liquid faces with no lightmap quoted under [Lit water](#lit-water), the map
   has 135 with one, none `TEX_SPECIAL`. So it is a lit-water map in both engines

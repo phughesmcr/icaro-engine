@@ -10,8 +10,9 @@ Run: `tools/bench/net_bench.js -clients 4` and
 ## Status
 
 Checked at `dev` `eac77a1` (2026-11-28), with the reconnect and S4 notes updated
-at `2e5ee79`, the S2 note at `8123741`, and the S4 and threat model notes at
-`a2e4708`. The rest of this file is the older snapshot.
+at `2e5ee79`, the S2 note at `8123741`, the S4 and threat model notes at
+`a2e4708`, and the connect, hello deadline and S8 notes at `409254d`. The rest
+of this file is the older snapshot.
 
 - S1 is fixed (#258): a remote host's `stuffcmd` runs only the commands in
   `cmd_server_allowed` (`src/cmd.js`), which differs from the list recommended
@@ -26,6 +27,14 @@ at `2e5ee79`, the S2 note at `8123741`, and the S4 and threat model notes at
   local lobby. #317 didn't reproduce that natural failure and its cause is
   unknown; it showed a retry getting in after an injected one. No real network
   was tried.
+- Netcode, connect: since #330 a disconnect cancels a connect in flight and ends
+  the retries. WebRTC is aborted at once; WebTransport and WebSocket run to
+  their own deadline, and a late socket is closed. Since #329 a room host waits
+  25 s, not 10, for a joiner's hello, as long as the joiner's connect deadline.
+  By #329's account, a joiner that gives up or never says hello now holds one of
+  the 8 handshaking slots that much longer, so a flood blocks new joiners
+  longer; the lobby's per-IP join limits still apply. Both have Deno tests with
+  fakes only: no browser, live room or real network.
 - S2: partly done (#304). Hosting takes the screen wake lock that touch play
   takes (`src/wake_lock.js`), a Worker's ticks run a hidden host tab's room
   (outside WebXR), and joiners are told. Measured in desktop Chrome on macOS; no
@@ -63,7 +72,12 @@ at `2e5ee79`, the S2 note at `8123741`, and the S4 and threat model notes at
   checked before it's fetched. There is no confirm for a non-default `?server=`,
   and sky and MD5 mesh fetches aren't checked this way.
 - S8: the client build's CSP gained `'wasm-unsafe-eval'` in `script-src`, for
-  tracker music (#301).
+  tracker music (#301). Since #332 and #334, three, nipplejs, zip.js and
+  libopenmpt are served from `static/vendor/`; the built CSP's `script-src` no
+  longer allows jsDelivr (Turnstile stays), and `sw.js` has no CDN route. The
+  import map has integrity hashes. `CACHE_NAME` wasn't bumped, so CDN entries
+  that older workers cached stay, unused. The deployed CSP wasn't checked, and
+  needs a client redeploy.
 - In the threat model, #294 and #322 narrow the "Joiner (guest)" row, and #297
   changes the Origin check that the "Anonymous web client" row relies on.
 - #297, #301 and #302 need the Workers redeployed (for #302, the client first or

@@ -151,6 +151,15 @@ its pin, and unpacks it into `static/librequake/id1/` for the tests and servers
 
 ## Content Security Policy
 
+Since (checked at `dev` `409254d`, 2026-11-28): zip.js is vendored in
+`static/vendor/` (#332), with its `zip-module.wasm`, which it fetches when the
+browser can't inflate natively, and #334 removed jsDelivr from `script-src`.
+Both load from this origin. #332 read CRC-checked entries from a local
+`lite.zip`, natively and through the wasm, in the desktop app's browser pane on
+`deno task serve`, which sends no CSP; it didn't rerun the full download and
+install, and neither load was tried under the built CSP or on the deployed site,
+which needs a client redeploy. The next paragraph is as first written.
+
 No change was needed (`cloudflare/client/build.js`, `Client_Headers`).
 `connect-src 'self' https: wss:` covers the download from this origin or any
 `https:` host. zip.js comes from jsDelivr through the import map with an

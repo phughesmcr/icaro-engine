@@ -12,13 +12,15 @@ below that overlap them say so and do not duplicate them.
 
 ## Status
 
-Checked at `dev` `eac77a1` (2026-11-28), with finding 2's note added at
-`a2e4708`. The rest of this file is the older snapshot.
+Checked at `dev` `eac77a1` (2026-11-28), with the notes on findings 2 and 7 at
+`409254d`. The rest of this file is the older snapshot.
 
 - Finding 2: the lightmap path is the default (`gl_flashblend 0`, #326).
   PointLights, and so `gl_dlightcap`, are used only with 1. `README.md`'s
   section 3 has the measurements, which don't show an ordinary firefight getting
-  faster, and what wasn't tried.
+  faster, and what wasn't tried. Since #335 `r_dynamic` is saved in the config,
+  as in QuakeSpasm and Ironwail by that PR's account (Deno tests only; no
+  browser), which needs a client redeploy.
 
 - Finding 3: the patches go through `GL_PatchShader`, which throws when its
   anchor is missing, and tests run against the pinned Three.js chunks
@@ -47,6 +49,11 @@ Checked at `dev` `eac77a1` (2026-11-28), with finding 2's note added at
   weren't rechecked.
 - Finding 9: `?game=` takes any safe directory name (#277). Whether the rest of
   the finding still holds wasn't rechecked.
+- Finding 7: no CDN since #332 and #334. Three.js (the minified build) and
+  nipplejs are served from `static/vendor/`. The whole library is still loaded:
+  there is no bundle or tree-shaking. Load timing wasn't measured, locally or on
+  the deployed site, which needs a client redeploy. This covers the CDN half of
+  item 5 under the "elite" list below.
 - The others weren't rechecked.
 
 ## Verdict

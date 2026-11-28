@@ -81,7 +81,9 @@ AGENTS.md, Git workflow).
   Measured on `dev` at 694b2cc; a snapshot. Since then the `gl_model.js` split
   it raises (open question 10) has been done (PR #280), and so have step 1, the
   layer checker and its ratchet (PR #295), and step 2, deleting unused
-  duplicates (PR #312); the layers aren't built.
+  duplicates (PR #312); the layers aren't built. The libraries are vendored (PRs
+  #332 and #334), and it records what a `deno bundle` trial found; there is no
+  bundle step yet.
 - `protocol-design.md`: design for a versioned Icaro network protocol: the hello
   with a revision, a game profile and capability words, a reserved svc range for
   Icaro's own messages, room for games that aren't Quake (Hexen II as the worked
