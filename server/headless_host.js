@@ -149,6 +149,8 @@ function fakeElement(tag) {
     getAttribute: () => null,
     getBoundingClientRect: () => _fakeRect,
     getContext: () => _fake2D,
+    // a download link (stop, screenshot) is clicked: nothing is saved
+    click: noop,
     focus: noop,
     blur: noop,
   };
