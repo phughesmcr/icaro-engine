@@ -1,0 +1,54 @@
+// changelevel to a map that isn't there raises Host_Error before anything
+// else, as QuakeSpasm and Ironwail's Host_Changelevel_f do (host_cmd.js).
+
+import {
+  headless_frame,
+  headless_init,
+  headless_map,
+} from "../server/headless_host.js";
+import { ca_disconnected, cls } from "../src/client.js";
+import { Con_SetPrintFunctions } from "../src/common.js";
+import { Cbuf_AddText } from "../src/cmd.js";
+import { sv } from "../src/server.js";
+import { GD_MAPS } from "../server/game_data.js";
+import { _sprintf } from "../src/console.js";
+
+function assert(cond, message) {
+  if (cond !== true) {
+    throw new Error(message);
+  }
+}
+
+Deno.test("changelevel: a missing map ends the game with Host_Error", async () => {
+  await headless_init();
+  await headless_map(GD_MAPS.level);
+
+  let output = "";
+  Con_SetPrintFunctions(
+    (fmt, ...args) => output += _sprintf(fmt, ...args),
+    () => {},
+  );
+  try {
+    Cbuf_AddText("changelevel nosuchmap\n");
+    // The browser build looks for the file first, so the error takes frames
+    for (let i = 0; i < 500 && sv.active; i++) {
+      headless_frame();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+    for (let i = 0; i < 10; i++) headless_frame();
+  } finally {
+    Con_SetPrintFunctions(null, null);
+  }
+
+  assert(sv.active === false, "server still running");
+  assert(cls.state === ca_disconnected, "client still connected");
+  assert(
+    output.includes("Host_Error: cannot find map maps/nosuchmap.bsp"),
+    "output: " + output,
+  );
+  assert(output.split("Fetching ").length === 2, "fetched once: " + output);
+
+  // A new game starts normally afterwards
+  await headless_map(GD_MAPS.level);
+  assert(sv.active === true, "no new game");
+});
