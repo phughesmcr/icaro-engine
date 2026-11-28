@@ -117,9 +117,9 @@ export async function Client_Sha256(bytes) {
 /** The headers file Workers static assets read from the assets folder. */
 export const CLIENT_HEADERS_FILE = "_headers";
 
-// Sources the page needs beyond its own origin: three and nipplejs from
-// jsDelivr (index.html's import map), and the Turnstile widget's script and
-// iframe (src/turnstile.js). connect-src stays open to any https: or wss:
+// Sources the page needs beyond its own origin: libopenmpt from jsDelivr
+// (index.html's import map; the other libraries are in static/vendor/), and
+// the Turnstile widget's script and iframe (src/turnstile.js). connect-src stays open to any https: or wss:
 // host because ?server= may name any lobby, and WebTransport connects over
 // https:. Styles allow inline: index.html has a <style> block, and touch
 // controls style their elements. 'wasm-unsafe-eval' lets the page compile

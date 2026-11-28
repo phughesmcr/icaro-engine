@@ -1,4 +1,6 @@
 * text=auto eol=lf
+# Published library builds, hash-checked (static/vendor/README.md)
+static/vendor/** -text
 *.pak binary
 *.bsp binary
 *.png binary

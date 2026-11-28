@@ -154,23 +154,29 @@ rg -il 'ironwail|quakespasm|fitzquake|johnfitz' src server main.js
 
 ## Libraries the page loads
 
-`index.html`'s import map loads these from jsDelivr, with integrity hashes, and
-[sw.js](sw.js) caches them in the player's browser. The map also names
-`three/addons/`, which nothing imports. Under Deno, `three` is Icaro's own
-`server/browser_shim.js` instead.
+`index.html`'s import map loads these with integrity hashes, and [sw.js](sw.js)
+caches them in the player's browser. three, nipplejs and zip.js are published
+builds copied into [static/vendor/](static/vendor/README.md), each beside its
+licence text, so this repository and the client redistribute them. libopenmpt
+comes from jsDelivr. Under Deno, `three` is Icaro's own `server/browser_shim.js`
+instead, and zip.js comes from jsDelivr.
 
-- **Three.js 0.183.0** (`three.module.js` and `three.core.js`). The renderer.
-  Licence: [MIT](https://github.com/mrdoob/three.js/blob/r183/LICENSE). Source:
+- **Three.js 0.183.0** (`three.module.min.js` and `three.core.min.js`). The
+  renderer. Licence: [MIT](static/vendor/three-0.183.0/LICENSE). Source:
   [mrdoob/three.js](https://github.com/mrdoob/three.js/tree/r183).
   `tests/three_r183_shaders.js` copies two of its fragment shaders for the
   shader-patch tests.
 - **nipplejs 1.0.4.** The touch move stick. Licence:
-  [MIT](https://github.com/yoannmoinet/nipplejs/blob/v1.0.4/LICENSE). Source:
+  [MIT](static/vendor/nipplejs-1.0.4/LICENSE). Source:
   [yoannmoinet/nipplejs](https://github.com/yoannmoinet/nipplejs/tree/v1.0.4).
-- **zip.js 2.25.0** (`dist/zip-core-external.min.js`). Unpacks LibreQuake's
-  download; imported only when a download is unpacked. Licence:
-  [BSD 3-clause](https://cdn.jsdelivr.net/npm/@zip.js/zip.js@2.25.0/LICENSE).
-  Source: [gildas-lormeau/zip.js](https://github.com/gildas-lormeau/zip.js).
+- **zip.js 2.25.0** (`zip-core-external.min.js`, and `zip-module.wasm` for
+  browsers that can't inflate natively). Unpacks LibreQuake's download; imported
+  only when a download is unpacked. Licence:
+  [BSD 3-clause](static/vendor/zip.js-2.25.0/LICENSE). The wasm is built from
+  [zlib-streams](https://github.com/gildas-lormeau/zlib-streams):
+  [BSD 3-clause, zlib and Chromium's BSD licence](static/vendor/zip.js-2.25.0/LICENSE-zlib-streams).
+  **Not confirmed:** which commit zip.js built it from. Source:
+  [gildas-lormeau/zip.js](https://github.com/gildas-lormeau/zip.js).
 - **libopenmpt 0.8.10, from chiptune3 0.8.10** (`libopenmpt.worklet.js`, an
   Emscripten build with the WebAssembly inlined). Plays tracker music (`.mod`,
   `.s3m`, `.xm`, `.it`, and the module in a `.umx`) through

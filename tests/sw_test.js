@@ -204,10 +204,16 @@ Deno.test("sw: routes each kind of request", () => {
     // LibreQuake's download and a developer's unpacked copy: never cached
     [SCOPE + "static/librequake/v0.09-beta/full.zip", undefined, "passthrough"],
     [SCOPE + "static/librequake/id1/maps/lqdm1.bsp", undefined, "passthrough"],
+    // the vendored libraries are this origin's files
     [
-      "https://cdn.jsdelivr.net/npm/@zip.js/zip.js@2.25.0/dist/zip-core-external.min.js",
+      SCOPE + "static/vendor/three-0.183.0/three.core.min.js",
       undefined,
-      "immutable",
+      "network",
+    ],
+    [
+      SCOPE + "static/vendor/zip.js-2.25.0/zip-module.wasm",
+      undefined,
+      "network",
     ],
     [
       SCOPE + "static/music/track02.ogg",
@@ -228,22 +234,22 @@ Deno.test("sw: routes each kind of request", () => {
     [ORIGIN + "/elsewhere/x.js", undefined, null],
     [SCOPE + "src/host.js", { method: "POST", body: "x" }, null],
     [
-      "https://cdn.jsdelivr.net/npm/three@0.183.0/build/three.module.js",
+      "https://cdn.jsdelivr.net/npm/chiptune3@0.8.10/libopenmpt.worklet.js",
       undefined,
       "immutable",
     ],
     [
-      "https://cdn.jsdelivr.net/npm/nipplejs@1.0.4/dist/index.mjs",
+      "https://cdn.jsdelivr.net/npm/@scope/name@1.2.3/dist/index.js",
       undefined,
       "immutable",
     ],
     [
-      "https://cdn.jsdelivr.net/npm/three/build/three.module.js",
+      "https://cdn.jsdelivr.net/npm/chiptune3/libopenmpt.worklet.js",
       undefined,
       null,
     ],
     [
-      "https://cdn.jsdelivr.net/npm/three@latest/build/three.module.js",
+      "https://cdn.jsdelivr.net/npm/chiptune3@latest/libopenmpt.worklet.js",
       undefined,
       null,
     ],
@@ -373,7 +379,7 @@ Deno.test("sw: cache-urls caches what the page loaded, skipping foreign URLs and
 Deno.test("sw: this origin's code revalidates the HTTP cache; other fetches keep their mode", async () => {
   const w = loadWorker({
     ...FILES,
-    "/npm/three@0.183.0/build/three.module.js": "three",
+    "/npm/chiptune3@0.8.10/libopenmpt.worklet.js": "openmpt",
     "/game/static/music/track02.ogg": "0123456789",
   });
   const modes = () => {
@@ -401,7 +407,7 @@ Deno.test("sw: this origin's code revalidates the HTTP cache; other fetches keep
       type: "cache-urls",
       urls: [
         SCOPE + "src/late.js",
-        "https://cdn.jsdelivr.net/npm/three@0.183.0/build/three.module.js",
+        "https://cdn.jsdelivr.net/npm/chiptune3@0.8.10/libopenmpt.worklet.js",
       ],
     },
   });
@@ -409,7 +415,7 @@ Deno.test("sw: this origin's code revalidates the HTTP cache; other fetches keep
   expect(seen, SCOPE + "src/late.js", "no-cache");
   expect(
     seen,
-    "https://cdn.jsdelivr.net/npm/three@0.183.0/build/three.module.js",
+    "https://cdn.jsdelivr.net/npm/chiptune3@0.8.10/libopenmpt.worklet.js",
     "default",
   );
 
@@ -448,18 +454,18 @@ Deno.test("sw: activate drops older icaro caches only", async () => {
 
 Deno.test("sw: pinned CDN modules are cache first; errors are not cached", async () => {
   const w = loadWorker(FILES);
-  const three =
-    "https://cdn.jsdelivr.net/npm/three@0.183.0/build/three.module.js";
-  w.net.files["/npm/three@0.183.0/build/three.module.js"] = "three";
+  const openmpt =
+    "https://cdn.jsdelivr.net/npm/chiptune3@0.8.10/libopenmpt.worklet.js";
+  w.net.files["/npm/chiptune3@0.8.10/libopenmpt.worklet.js"] = "openmpt";
 
-  let r = await w.fetch(new Request(three));
-  if (await r.text() !== "three") fail("first CDN fetch");
+  let r = await w.fetch(new Request(openmpt));
+  if (await r.text() !== "openmpt") fail("first CDN fetch");
   w.net.online = false;
-  r = await w.fetch(new Request(three));
-  if (await r.text() !== "three") fail("offline CDN fetch from cache");
+  r = await w.fetch(new Request(openmpt));
+  if (await r.text() !== "openmpt") fail("offline CDN fetch from cache");
 
   w.net.online = true;
-  const missing = "https://cdn.jsdelivr.net/npm/three@0.183.0/build/nope.js";
+  const missing = "https://cdn.jsdelivr.net/npm/chiptune3@0.8.10/nope.js";
   r = await w.fetch(new Request(missing));
   if (r.status !== 404) fail("missing CDN file status");
   const cache = await w.caches.open(w.self.SW_CACHE_NAME);

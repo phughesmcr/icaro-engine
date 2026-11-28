@@ -593,6 +593,8 @@ Deno.test("main.js waits on the intro page before it loads any game data", async
   }
 });
 
+// The page loads the vendored copy, Deno (tests, tools/fetch_data.js) the CDN
+// URL that deno.lock pins: both must be the same bytes
 Deno.test("index.html and deno.json load the same pinned zip.js", async () => {
   const html = await Deno.readTextFile(
     new URL("../index.html", import.meta.url),
@@ -600,9 +602,29 @@ Deno.test("index.html and deno.json load the same pinned zip.js", async () => {
   const map = JSON.parse(
     /<script type="importmap">([\s\S]*?)<\/script>/.exec(html)[1],
   );
-  const url = map.imports["@zip.js/zip.js"];
-  assert(/@zip\.js\/zip\.js@\d+\.\d+\.\d+\//.test(url), "pinned: " + url);
-  assert(/^sha384-/.test(map.integrity[url]), "integrity for " + url);
+  const local = map.imports["@zip.js/zip.js"];
+  const vendored = /^\.\/static\/vendor\/zip\.js-(\d+\.\d+\.\d+)\/([^/]+\.js)$/
+    .exec(
+      local,
+    );
+  assert(vendored !== null, "vendored: " + local);
+  assert(/^sha384-/.test(map.integrity[local]), "integrity for " + local);
+
+  const url = "https://cdn.jsdelivr.net/npm/@zip.js/zip.js@" + vendored[1] +
+    "/dist/" + vendored[2];
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    await Deno.readFile(new URL("../" + local, import.meta.url)),
+  );
+  const sha256 = Array.from(
+    new Uint8Array(digest),
+    (b) => b.toString(16).padStart(2, "0"),
+  ).join("");
+  const lock = JSON.parse(
+    await Deno.readTextFile(new URL("../deno.lock", import.meta.url)),
+  );
+  assert(lock.remote[url] === sha256, "deno.lock's bytes for " + url);
+
   for (const path of ["../deno.json", "../server/deno.json"]) {
     const json = JSON.parse(
       await Deno.readTextFile(new URL(path, import.meta.url)),
