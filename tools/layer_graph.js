@@ -193,6 +193,8 @@ export const LAYERS = {
   "src/nav.js": "game",
   // entry points, and the lobby's helpers that import nothing from src/
   "main.js": "app",
+  // Not in the plan: guards main.js's Host_Frame call against stray throws.
+  "src/host_guard.js": "app",
   "server/agent_mcp.ts": "app",
   // Not in the plan: the default game data config for servers and tests.
   "server/game_data.js": "app",

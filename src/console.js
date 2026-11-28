@@ -369,8 +369,12 @@ export function Con_Printf(...args) {
     // protect against infinite loop if something in SCR_UpdateScreen calls Con_Printf
     if (!inupdate) {
       inupdate = true;
-      if (_SCR_UpdateScreen) _SCR_UpdateScreen();
-      inupdate = false;
+      try {
+        if (_SCR_UpdateScreen) _SCR_UpdateScreen();
+      } finally {
+        // web: a throw here doesn't end the program (host_guard.js)
+        inupdate = false;
+      }
     }
   }
 }

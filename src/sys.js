@@ -16,7 +16,16 @@ export function Sys_Error(error) {
       error + "</pre>";
   }
 
-  throw new Error(error);
+  // Web addition: marked, so a catch that keeps the engine going
+  // (host_guard.js) can let this one through
+  const fatal = new Error(error);
+  fatal.sysError = true;
+  throw fatal;
+}
+
+/** True for what Sys_Error throws (the browser's; the server's exits). */
+export function Sys_IsFatalError(error) {
+  return typeof error === "object" && error !== null && error.sysError === true;
 }
 
 // LOBBY ADDRESS (web only, no C counterpart)
