@@ -685,10 +685,13 @@ function Host_Connect_f() {
     return;
   }
 
-  // CL_EstablishConnection is async (WebTransport handshake)
-  // Use .then() to call Host_Reconnect_f when connection succeeds
-  CL_EstablishConnection(name).then(() => {
-    Host_Reconnect_f();
+  // CL_EstablishConnection is async (WebTransport handshake), so
+  // Host_Reconnect_f runs when it settles, and only if it connected: in C a
+  // failed connect is a Host_Error, which never returns here. A connect that
+  // failed, or that a disconnect or newer connect gave up, may settle while
+  // another game runs, whose signon it must not reset.
+  CL_EstablishConnection(name).then((connected) => {
+    if (connected === true) Host_Reconnect_f();
   }).catch((e) => {
     Con_Printf("connect: %s\n", e.message);
   });
