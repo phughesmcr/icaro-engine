@@ -20,6 +20,11 @@ AGENTS.md, Git workflow).
   mg1, LibreQuake): play, save and load, bundled demos, a map sweep with a
   console audit, and the HUD styles. A snapshot; its status line says which of
   its follow-ups have been fixed or addressed since.
+- `browser-check-2026-11-28.md`: a browser check of `dev` at `3c2e5e0` after
+  #293–#312: rendering, the HUD, the shader warm-up, music formats, a
+  browser-hosted room between two tabs of one pane, save and load, and demos. A
+  snapshot; several results rest on injected, generated or faked inputs, which
+  it marks.
 - `port-review.md`: a fidelity review of the port against the C source. A
   snapshot.
 - `port-inventory.md`: every C function, cvar and command in the GLQuake build's
