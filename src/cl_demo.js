@@ -299,8 +299,8 @@ export function CL_Stop_f() {
   // download the demo file
   if (demo_buffer != null && demo_buffer_pos > 0) {
     const data = demo_buffer.slice(0, demo_buffer_pos);
-    // web-only: also keep it in the browser's storage, so playdemo and the
-    // Game data panel find it (src/userdata.js)
+    // web-only: also keep it in memory, so playdemo finds it, and in the
+    // browser's storage for the Game data panel (src/userdata.js)
     UD_KeepDemo(demo_name, data);
     const blob = new Blob([data], {
       type: "application/octet-stream",
