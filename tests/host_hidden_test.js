@@ -20,6 +20,8 @@ import {
   HOSTSTALL_MIN_IDLE_MS,
   HostStall_New,
   HOSTSTALL_RECOVER_FRAMES,
+  HOSTSTALL_RETRY_GAP_MS,
+  HostStall_RetryDelay,
   HostStall_TickDue,
   HostStall_TickFrame,
 } from "../src/host_hidden.js";
@@ -43,16 +45,19 @@ Deno.test("HostHidden_ChooseDriver: only a host needs a ticker", () => {
 });
 
 // A host on a fake clock: animation frames every rafMs (0: none), ticks every
-// HOSTHIDDEN_TICK_MS, each frame taking frameMs. Returns what ran and the game
-// time Host_Frame would have counted, which clamps a frame to 100 ms. A tick
-// or animation frame that falls due during a frame waits for it to end.
+// HOSTHIDDEN_TICK_MS plus the extra ones asked for, each frame taking
+// frameMs. A tick or animation frame that falls due during a frame waits for
+// it to end. Returns what ran, the game time Host_Frame would have counted
+// (it clamps a frame to 100 ms) and the shortest idle time before a tick
+// frame.
 function simulate(st, { rafMs, frameMs = 5, from = 0, ms = 10000 }) {
   const end = from + ms;
   let raf = rafMs > 0 ? from + 1 : Infinity;
   let tick = from + HOSTHIDDEN_TICK_MS;
+  const extra = []; // when the extra ticks are due, soonest first
   let free = from;
   let last = from;
-  const out = { loop: 0, ticks: 0, game: 0, real: 0, end };
+  const out = { loop: 0, ticks: 0, game: 0, real: 0, idle: Infinity, end };
   const run = (start) => {
     const gap = start - last;
     out.game += Math.min(gap, 100);
@@ -61,20 +66,28 @@ function simulate(st, { rafMs, frameMs = 5, from = 0, ms = 10000 }) {
     free = start + frameMs;
     return free;
   };
-  while (Math.min(raf, tick) < end) {
-    if (raf <= tick) {
+  const nextExtra = () => extra[0] ?? Infinity;
+  while (Math.min(raf, tick, nextExtra()) < end) {
+    if (raf <= Math.min(tick, nextExtra())) {
       const start = Math.max(raf, free);
       HostStall_LoopFrame(st, start, run(start));
       out.loop++;
       // the next one is asked for once this one has run
       while (raf < free) raf += rafMs;
     } else {
-      const start = Math.max(tick, free);
+      const start = Math.max(Math.min(tick, nextExtra()), free);
+      if (nextExtra() < tick) extra.shift();
+      else tick += HOSTHIDDEN_TICK_MS;
+      const idle = start - st.frameEnd;
       if (HostStall_TickDue(st, start, false, false)) {
+        out.idle = Math.min(out.idle, idle);
         HostStall_TickFrame(st, start, run(start));
         out.ticks++;
+      } else {
+        const delay = HostStall_RetryDelay(st, start);
+        if (delay > 0) extra.push(start + delay);
+        extra.sort((a, b) => a - b);
       }
-      tick += HOSTHIDDEN_TICK_MS;
     }
   }
   return out;
@@ -83,15 +96,25 @@ function simulate(st, { rafMs, frameMs = 5, from = 0, ms = 10000 }) {
 Deno.test("HostStall: a shown host with few animation frames keeps real time", () => {
   // none, 1, 2 (as measured), 4 and 9 a second, with some phase drift
   for (const rafMs of [0, 1003, 497, 251, 113]) {
-    for (const frameMs of [1, 5, 9]) {
-      const out = simulate(HostStall_New(0), { rafMs, frameMs });
+    for (const frameMs of [1, 5, 9, 45, 60, 95]) {
+      // not covered: a loop that is over 100 ms apart yet leaves the page idle
+      // too briefly to be seen as stalled
+      if (rafMs === 113 && frameMs > rafMs - 40) continue;
+      const st = HostStall_New(0);
+      // long frames can lose time once, as the stall is first seen
+      const warm = simulate(st, { rafMs, frameMs, ms: 2000 });
+      const out = simulate(st, { rafMs, frameMs, from: warm.end });
       const ratio = out.game / out.real;
       if (ratio < 0.999) {
         throw new Error(`rAF every ${rafMs} ms, ${frameMs} ms: ${ratio}`);
       }
-      // about the tick's 20 a second, not a spin
+      // about the tick's 20 a second, or as many as long frames allow,
+      // never back to back
       const frames = out.loop + out.ticks;
       if (frames > 300) throw new Error("too many frames: " + frames);
+      if (out.idle < HOSTSTALL_MIN_IDLE_MS) {
+        throw new Error("tick frame after " + out.idle + " ms idle");
+      }
     }
   }
 });
@@ -162,6 +185,21 @@ Deno.test("HostStall: queued ticks, hidden pages and WebXR", () => {
     "the next one",
   );
   assertEqual(HostStall_TickDue(st, 200, true, false), true, "hidden: all");
+  // one more tick is asked for after a dropped one, once for each frame
+  st.asked = false;
+  assertEqual(
+    HostStall_RetryDelay(st, 201),
+    HOSTSTALL_MIN_IDLE_MS,
+    "overdue",
+  );
+  assertEqual(HostStall_RetryDelay(st, 201), 0, "already asked");
+  HostStall_TickFrame(st, 300, 345);
+  assertEqual(
+    HostStall_RetryDelay(st, 346),
+    HOSTSTALL_RETRY_GAP_MS - 46,
+    "timed from the frame's start",
+  );
+  assertEqual(HostStall_RetryDelay(HostStall_New(0), 1), 0, "not stalled");
   assertEqual(HostStall_TickDue(st, 5000, false, true), false, "WebXR");
   assertEqual(HostStall_TickDue(st, 5000, true, true), false, "hidden, XR");
 });
@@ -186,7 +224,10 @@ Deno.test("HostHidden_ReturnMessage: seconds away, and the slow fallback", () =>
 Deno.test("HostHidden: hosting holds the wake lock and drives hidden frames", async () => {
   WakeLock_SetPlatform(null, null);
   const frames = [];
-  const loopFrame = HostHidden_Init((t) => frames.push(t));
+  const loopFrame = HostHidden_Init((t) => {
+    frames.push(t);
+    dynres_state.last = t / 1000; // as a rendered frame samples
+  });
   // an animation loop that keeps up, for ms
   const animate = async (ms) => {
     const until = performance.now() + ms;

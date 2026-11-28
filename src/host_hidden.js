@@ -62,10 +62,23 @@ export const HOSTSTALL_IDLE_MS = 40;
 export const HOSTSTALL_RECOVER_FRAMES = 5;
 
 /**
+ * ...each starting within this long of the one before: a loop that is back
+ * keeps real time on its own.
+ */
+export const HOSTSTALL_RECOVER_GAP_MS = 100;
+
+/**
  * While stalled, a tick this soon after a frame ended runs none: ticks that
  * queued up behind a long frame mustn't run back to back.
  */
-export const HOSTSTALL_MIN_IDLE_MS = 10;
+export const HOSTSTALL_MIN_IDLE_MS = 4;
+
+/**
+ * When such a tick is dropped, the Worker is asked for another this long
+ * after the last frame began (or HOSTSTALL_MIN_IDLE_MS from now, if that is
+ * later): the next regular one could leave more than 100 ms between frames.
+ */
+export const HOSTSTALL_RETRY_GAP_MS = 90;
 
 /** The wake lock reason held while hosting (wake_lock.js). */
 export const HOSTHIDDEN_WAKE_REASON = "host";
@@ -97,8 +110,11 @@ export function HostHidden_ChooseDriver(hosting, workerUsable) {
 /** The watch on a shown host's animation loop. Times are in ms. */
 export function HostStall_New(now) {
   return {
-    loopEnd: now, // when the animation loop's last frame ended
-    frameEnd: now, // when the last frame of either kind ended
+    loopStart: now, // when the animation loop's last frame began
+    loopEnd: now, // and ended
+    frameStart: now, // when the last frame of either kind began
+    frameEnd: now, // and ended
+    asked: false, // a tick has been asked for since that frame
     ticked: 0, // time spent in tick frames since loopEnd
     stalled: false,
     onTime: 0, // animation frames in a row that came on time
@@ -109,20 +125,48 @@ export function HostStall_New(now) {
 export function HostStall_LoopFrame(st, start, end) {
   if (st.stalled === true) {
     // Tick frames aren't the loop's lateness: on a slow machine they would
-    // keep a loop that is back from ever counting as on time
-    if (start - st.loopEnd - st.ticked < HOSTSTALL_IDLE_MS) st.onTime++;
-    else st.onTime = 0;
+    // keep a loop that is back from ever counting as on time. Long ones can
+    // fill almost all of a slow loop's wait, hence the first limit.
+    if (
+      start - st.loopStart <= HOSTSTALL_RECOVER_GAP_MS &&
+      start - st.loopEnd - st.ticked < HOSTSTALL_IDLE_MS
+    ) {
+      st.onTime++;
+    } else {
+      st.onTime = 0;
+    }
     if (st.onTime >= HOSTSTALL_RECOVER_FRAMES) st.stalled = false;
   }
+  st.loopStart = start;
   st.loopEnd = end;
-  st.frameEnd = end;
   st.ticked = 0;
+  _HostStall_Frame(st, start, end);
 }
 
 /** A tick ran a frame from start to end. */
 export function HostStall_TickFrame(st, start, end) {
   st.ticked += end - start;
+  _HostStall_Frame(st, start, end);
+}
+
+function _HostStall_Frame(st, start, end) {
+  st.frameStart = start;
   st.frameEnd = end;
+  st.asked = false;
+}
+
+/**
+ * After HostStall_TickDue said no at now: how soon to ask the Worker for one
+ * more tick (ms), or 0 for none. At most one for each frame.
+ */
+export function HostStall_RetryDelay(st, now) {
+  if (st.stalled !== true || st.asked === true) return 0;
+  if (now - st.frameEnd >= HOSTSTALL_MIN_IDLE_MS) return 0;
+  st.asked = true;
+  return Math.max(
+    HOSTSTALL_MIN_IDLE_MS,
+    st.frameStart + HOSTSTALL_RETRY_GAP_MS - now,
+  );
 }
 
 /**
@@ -301,6 +345,7 @@ function _HostHidden_Tick() {
       isXRActive(),
     ) === false
   ) {
+    _HostHidden_AskAgain(HostStall_RetryDelay(hosthidden_stall, start));
     return;
   }
   if (hosthidden_hidden === true) {
@@ -314,6 +359,15 @@ function _HostHidden_Tick() {
     DynRes_ResetTiming(dynres_state);
   }
   HostStall_TickFrame(hosthidden_stall, start, performance.now());
+}
+
+// The page's own timer isn't asked: it ticks again from the end of a frame,
+// and a throttled page may be holding its timers back too
+function _HostHidden_AskAgain(delay) {
+  if (delay <= 0 || hosthidden_driver !== "worker") return;
+  if (hosthidden_worker !== null) {
+    hosthidden_worker.postMessage({ once: delay });
+  }
 }
 
 function _HostHidden_Update() {
