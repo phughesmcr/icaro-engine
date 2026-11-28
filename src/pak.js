@@ -605,6 +605,11 @@ const DEFERRED_EXTENSIONS = [
 ];
 const DEFERRED_DIRS = ["tactile/", "vault/", "archive/"];
 
+// The subdirectories of maps/ that hold maps to play (the 2021 rerelease's
+// id1 pak, 23 MB of test and old maps), so their .bsp files are deferred as
+// maps/*.bsp are
+const DEFERRED_MAP_DIRS = ["maps/test/", "maps/vault/"];
+
 /** Sets the size above which COM_FetchPak opens a pak lazily (tests use it). */
 export function COM_SetLazyPakSize(size) {
   com_lazypaksize = size;
@@ -613,13 +618,25 @@ export function COM_SetLazyPakSize(size) {
 /**
  * True when a lazily opened pak's entry is fetched only on demand through
  * COM_EnsureFile rather than at load: maps bigger than 32k (as in
- * COM_ListFiles) but never the b_*.bsp item models, which QuakeC precaches
- * synchronously and LibreQuake's are up to 42k; the mapper texture wads in
- * gfx/, .lit files (fetched with their map), and file types and directories
- * the engine never reads.
+ * COM_ListFiles); the mapper texture wads in gfx/, .lit files (fetched with
+ * their map), and file types and directories the engine never reads.
+ *
+ * QuakeC's precache_model loads a brush model synchronously, and only running
+ * QuakeC tells which it will ask for, so no .bsp that may be a model is
+ * deferred, whatever its size: the b_*.bsp item models (LibreQuake's are up to
+ * 42k), and any in a subdirectory of maps/ (Arcane Dimensions'
+ * maps/ad_brk/rock25.bsp is 87k) other than DEFERRED_MAP_DIRS. By its name, a
+ * brush model over 32k directly in maps/ that isn't a b_*.bsp is taken for a
+ * map, and precaching it from a lazily opened pak fails without readSync.
  */
 export function COM_PakEntryIsDeferred(name, filelen) {
   if (name.startsWith("maps/") && name.endsWith(".bsp")) {
+    if (
+      name.indexOf("/", "maps/".length) !== -1 &&
+      !DEFERRED_MAP_DIRS.some((dir) => name.startsWith(dir))
+    ) {
+      return false;
+    }
     return filelen > 32 * 1024 && name.startsWith("maps/b_") === false;
   }
   if (name.startsWith("gfx/") && name.endsWith(".wad")) {

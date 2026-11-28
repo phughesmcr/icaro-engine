@@ -124,6 +124,21 @@ Deno.test("COM_PakEntryIsDeferred: maps and unread rerelease files are deferred,
     true,
     "map over 32k that isn't an item model",
   );
+  assertEqual(
+    COM_PakEntryIsDeferred("maps/ad_brk/rock25.bsp", 89516),
+    false,
+    "brush model in a subdirectory",
+  );
+  assertEqual(
+    COM_PakEntryIsDeferred("maps/test/test_door.bsp", 99580),
+    true,
+    "rerelease test map",
+  );
+  assertEqual(
+    COM_PakEntryIsDeferred("maps/vault/tim14.bsp", 5364724),
+    true,
+    "rerelease vault map",
+  );
   assertEqual(COM_PakEntryIsDeferred("maps/e1m1.lit", 100), true, ".lit");
   assertEqual(
     COM_PakEntryIsDeferred("gfx/medieval.wad", 100),
