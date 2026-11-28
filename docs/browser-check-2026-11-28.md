@@ -10,8 +10,13 @@ Nothing was fixed. The [candidate follow-ups](#candidate-follow-ups) are at the
 end. The screenshots show LibreQuake only, some with generated test textures or
 lighting.
 
-Status since (checked at `dev` `8123741` by reading the code; this check wasn't
-rerun): of the [candidate follow-ups](#candidate-follow-ups) at the end,
+Status since (checked at `dev` `a2e4708` by reading the code; this check wasn't
+rerun). Two later changes affect what it checked. #322 added a guest limit on
+`color` and hid other players' addresses in a guest's `status`, neither tried
+here or in any browser. #326 made `gl_flashblend 0` the default, with which the
+shader warm-up has one light-count bucket; the [warm-up check](#shader-warm-up)
+ran with 1, and #326's own browser checks don't cover the warm-up. Of the
+[candidate follow-ups](#candidate-follow-ups) at the end,
 
 - **1** (the dropped guest) is addressed in #317, not confirmed fixed. After the
   download, a client of a remote server now rejoins with `src/cl_reconnect.js`'s
@@ -73,17 +78,18 @@ rerun): of the [candidate follow-ups](#candidate-follow-ups) at the end,
   can lose time to long frames.
 - **5** (`lq_e1m1`'s water) is closed with no code change: by a comparison of
   the code and the map's data, the port does what Ironwail does (Ironwail
-  `3fa96fe3`, port `2e5ee79`; `src/mod_brush.js` and `src/gl_rsurf.js` are
-  unchanged at `8123741`). Besides the 210 liquid faces with no lightmap quoted
-  under [Lit water](#lit-water), the map has 135 with one, none `TEX_SPECIAL`.
-  So it is a lit-water map in both engines (`haslitwater` in `Mod_LoadFaces`),
-  and with `r_litwater 1` the other 210 get no lightmap light, so both draw them
-  black, before dynamic lights and fog. The investigation found that the pool
-  viewed here is 35 lit faces with dim samples (mean 34 of 255, on a flickering
-  light style) and 3 without. A temporary headless script there found the port
-  building all 210 black and the pool's lit faces matching the map's `.lit`
-  samples. Ironwail wasn't run, nothing was compared on screen, and GPU upload
-  and texture coordinates were only read in the code.
+  `3fa96fe3`, port `2e5ee79`; at `a2e4708` `src/mod_brush.js` is unchanged and
+  `src/gl_rsurf.js` differs only in a comment, from #326). Besides the 210
+  liquid faces with no lightmap quoted under [Lit water](#lit-water), the map
+  has 135 with one, none `TEX_SPECIAL`. So it is a lit-water map in both engines
+  (`haslitwater` in `Mod_LoadFaces`), and with `r_litwater 1` the other 210 get
+  no lightmap light, so both draw them black, before dynamic lights and fog. The
+  investigation found that the pool viewed here is 35 lit faces with dim samples
+  (mean 34 of 255, on a flickering light style) and 3 without. A temporary
+  headless script there found the port building all 210 black and the pool's lit
+  faces matching the map's `.lit` samples. Ironwail wasn't run, nothing was
+  compared on screen, and GPU upload and texture coordinates were only read in
+  the code.
 - **6** (`Connecting to` twice) is fixed in #319: only `CL_EstablishConnection`
   prints it, before `NET_Connect`. Reconnect retries and the rejoin after a map
   download print it too, and loading a save now prints `Connecting to local...`.

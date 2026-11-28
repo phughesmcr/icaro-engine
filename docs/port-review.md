@@ -909,8 +909,9 @@ in section 7.
     `EF_QEX_CANDLELIGHT` (64, no light) only for a progs that defines them, so
     other progs see id's effects byte. Dlights carry QuakeSpasm's `color`,
     applied to `.lit` lightmaps and the alias shade. With `gl_flashblend 1` (the
-    default) the port's PointLights light in that colour; white dlights keep
-    their `0xffaa44`, which stands in for GLQuake's orange flashblend corona.
+    default until #326, now 0) the port's PointLights light in that colour;
+    white dlights keep their `0xffaa44`, which stands in for GLQuake's orange
+    flashblend corona.
   - A no-op `vibrate` command (#142), which neither id's Quake nor Ironwail has.
     The rerelease's published QuakeC stuffs `vibrate tactile/<name>.bnvib` at
     sites that are all commented out, so it only keeps a mod that turns them

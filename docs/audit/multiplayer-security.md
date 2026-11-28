@@ -10,8 +10,8 @@ Run: `tools/bench/net_bench.js -clients 4` and
 ## Status
 
 Checked at `dev` `eac77a1` (2026-11-28), with the reconnect and S4 notes updated
-at `2e5ee79` and the S2 note at `8123741`. The rest of this file is the older
-snapshot.
+at `2e5ee79`, the S2 note at `8123741`, and the S4 and threat model notes at
+`a2e4708`. The rest of this file is the older snapshot.
 
 - S1 is fixed (#258): a remote host's `stuffcmd` runs only the commands in
   `cmd_server_allowed` (`src/cmd.js`), which differs from the list recommended
@@ -43,12 +43,16 @@ snapshot.
   `../browser-check-2026-11-28.md`, follow-up 4.
 - S4: done (#294). Guests can't `kick` or `pause`, cheats need
   `sv_guestcheats 1` (never in deathmatch), and chat and name changes are
-  limited as in QuakeWorld, not by the token bucket suggested below. `color`
-  isn't rate limited, and `status` still shows a guest every player's address.
-  #315's check tried the limits in a room between two tabs of one pane over a
-  local lobby, with the host tab's hidden state faked, and they held; in
-  deathmatch a guest's `kick` and cheats are refused with no message. The alias
-  bypass, `floodprot`, `floodprotmsg`, `say_team` and `tell` weren't tried.
+  limited as in QuakeWorld, not by the token bucket suggested below. #315's
+  check tried those limits in a room between two tabs of one pane over a local
+  lobby, with the host tab's hidden state faked, and they held; in deathmatch a
+  guest's `kick` and cheats are refused with no message. The alias bypass,
+  `floodprot`, `floodprotmsg`, `say_team` and `tell` weren't tried. Since #322 a
+  guest's `color` commands get the name changes' limit, counted apart (repeats
+  included, none while paused), and a guest's `status` shows other players'
+  addresses as `hidden`. Neither is NetQuake's behaviour. Deno tests only: no
+  live room or browser check, and no mod that forces team colours back with
+  `stuffcmd color` was tried.
 - S5: partly done (#302, #297). TURN credentials last 3 hours, not the 1 or less
   recommended, and a live host gets fresh ones for new connections. In-band ICE
   restart and the other recommendations aren't done. An allowlisting lobby
@@ -60,8 +64,8 @@ snapshot.
   and sky and MD5 mesh fetches aren't checked this way.
 - S8: the client build's CSP gained `'wasm-unsafe-eval'` in `script-src`, for
   tracker music (#301).
-- In the threat model, #294 narrows the "Joiner (guest)" row, and #297 changes
-  the Origin check that the "Anonymous web client" row relies on.
+- In the threat model, #294 and #322 narrow the "Joiner (guest)" row, and #297
+  changes the Origin check that the "Anonymous web client" row relies on.
 - #297, #301 and #302 need the Workers redeployed (for #302, the client first or
   with the lobby) and weren't checked on a deployed site.
 - S8 and S9: the service worker caches no pak, and the client build denies every

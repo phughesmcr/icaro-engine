@@ -12,8 +12,13 @@ below that overlap them say so and do not duplicate them.
 
 ## Status
 
-Checked at `dev` `eac77a1` (2026-11-28). The rest of this file is the older
-snapshot.
+Checked at `dev` `eac77a1` (2026-11-28), with finding 2's note added at
+`a2e4708`. The rest of this file is the older snapshot.
+
+- Finding 2: the lightmap path is the default (`gl_flashblend 0`, #326).
+  PointLights, and so `gl_dlightcap`, are used only with 1. `README.md`'s
+  section 3 has the measurements, which don't show an ordinary firefight getting
+  faster, and what wasn't tried.
 
 - Finding 3: the patches go through `GL_PatchShader`, which throws when its
   anchor is missing, and tests run against the pinned Three.js chunks
