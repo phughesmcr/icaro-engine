@@ -10,7 +10,7 @@ Nothing was fixed. The [candidate follow-ups](#candidate-follow-ups) are at the
 end. The screenshots show LibreQuake only, some with generated test textures or
 lighting.
 
-Status since (checked at `dev` `2e5ee79` by reading the code; this check wasn't
+Status since (checked at `dev` `8123741` by reading the code; this check wasn't
 rerun): of the [candidate follow-ups](#candidate-follow-ups) at the end,
 
 - **1** (the dropped guest) is addressed in #317, not confirmed fixed. After the
@@ -45,7 +45,51 @@ rerun): of the [candidate follow-ups](#candidate-follow-ups) at the end,
   file in the local paks over 64 MB (LibreQuake, AD, Quoth and the rerelease),
   so, as #316 says, none there looks like a brush model. Maps to play in other
   subdirectories of `maps/` are now fetched at open too, which uses more memory.
-- **3** to **6** are open at `2e5ee79`.
+- **3** (literal `%i`) is fixed in #318: `Host_Error`, `Host_EndGame` and
+  `Sys_Error` take C-style format arguments, so the two messages quoted below
+  print their numbers, as does a third caller that passed arguments,
+  `SV_SpawnServer`'s too-many-submodels error (no test of its own). A message
+  with no arguments isn't formatted, on purpose (C would format it), so a `%` in
+  a name or in a caught error's text survives. `Host_Error` and `Host_EndGame`
+  format as `Con_Printf` does; `Sys_Error` handles only `%s`, `%d`, `%i` and
+  `%f`, without widths or `%%`. #318 added Deno tests, including both messages
+  quoted below, and ran no browser check.
+- **4** (the throttled host that reports `visible`) is addressed in #321, not
+  shown fixed against real browser throttling. While a tab hosts a room, its
+  Worker ticks whether the page is shown or hidden. When it is shown, ticks run
+  frames only after the animation loop has left the page idle for 40 ms, until 5
+  animation frames in a row come on time, no more than 100 ms apart. WebXR gets
+  no tick frames, and single player and joiners have no ticker. C's 0.1 s frame
+  clamp is unchanged. #321's browser run, with a host and a guest in the desktop
+  app's pane, was **synthetic**: the pane didn't throttle by itself, so
+  `requestAnimationFrame` was wrapped in `setTimeout`. With a 500 ms delay the
+  final build gave 10.00 s of server time in 10 s, against 2.00 s without the
+  fix. #321 lists as not verified: real occlusion in a normal browser, the timer
+  fallback while visible, WebXR, and its pacing around long frames (45–95 ms) in
+  a browser (the final build's runs had frames of at most 11 ms; tests only).
+  Two slow windows seen on an earlier build during guest loads are unexplained.
+  By its design, a loop whose frames start more than 100 ms apart but leave the
+  page idle for under 40 ms still gets no tick frames, and the timer fallback
+  can lose time to long frames.
+- **5** (`lq_e1m1`'s water) is closed with no code change: by a comparison of
+  the code and the map's data, the port does what Ironwail does (Ironwail
+  `3fa96fe3`, port `2e5ee79`; `src/mod_brush.js` and `src/gl_rsurf.js` are
+  unchanged at `8123741`). Besides the 210 liquid faces with no lightmap quoted
+  under [Lit water](#lit-water), the map has 135 with one, none `TEX_SPECIAL`.
+  So it is a lit-water map in both engines (`haslitwater` in `Mod_LoadFaces`),
+  and with `r_litwater 1` the other 210 get no lightmap light, so both draw them
+  black, before dynamic lights and fog. The investigation found that the pool
+  viewed here is 35 lit faces with dim samples (mean 34 of 255, on a flickering
+  light style) and 3 without. A temporary headless script there found the port
+  building all 210 black and the pool's lit faces matching the map's `.lit`
+  samples. Ironwail wasn't run, nothing was compared on screen, and GPU upload
+  and texture coordinates were only read in the code.
+- **6** (`Connecting to` twice) is fixed in #319: only `CL_EstablishConnection`
+  prints it, before `NET_Connect`. Reconnect retries and the rejoin after a map
+  download print it too, and loading a save now prints `Connecting to local...`.
+  #319 checked `map`, `load` and a `connect` to a closed WebSocket port in
+  Chrome; no successful remote join, no WebRTC or WebTransport connect, and no
+  retry or rejoin was run there.
 
 The rest is the snapshot.
 

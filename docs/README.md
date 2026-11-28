@@ -49,7 +49,9 @@ AGENTS.md, Git workflow).
   and joined over WebRTC, with a Durable Object lobby for signalling. Built
   through PR 5 (the menus), with reconnect to a browser-hosted room since, and a
   hidden host tab that keeps its room running (measured in desktop Chrome; no
-  phone tried); its status line says what has been checked in a browser.
+  phone tried), and the same for a shown tab short of animation frames (tried
+  with synthetic throttling only); its status line says what has been checked in
+  a browser.
 - `mobile-roadmap.md`: mobile-friendliness review (controls, rendering, offline,
   lifecycle, networking, competitive landscape) with confirmed bugs and a ranked
   roadmap; its status section lists the items built since (all three tiers but

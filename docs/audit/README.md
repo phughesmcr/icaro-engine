@@ -19,7 +19,7 @@ reading code only) or **browser** (needs a browser or device to confirm).
 
 ## Status
 
-Checked at `dev` `2e5ee79` (2026-11-28). The rest of this file is the older
+Checked at `dev` `8123741` (2026-11-28). The rest of this file is the older
 snapshot.
 
 The body is the snapshot, with a **Done** note after each item that has merged
@@ -29,7 +29,8 @@ of the PRs and of `../browser-check-2026-11-27.md`,
 `../browser-check-content-2026-11-27.md` and `../browser-check-2026-11-28.md`
 (#315), and weren't rerun. The last ran at `3c2e5e0`: it covers parts of
 #293–#312, some only with injected, generated or faked inputs, and its Not
-verified section lists gaps. It predates #314, #316 and #317.
+verified section lists gaps. It predates #314, #316–#319 and #321; its status
+lines say what became of its follow-ups.
 
 Fixes outside the roadmap:
 
@@ -60,6 +61,18 @@ Fixes outside the roadmap:
   a pak read by HTTP Range or from a Blob.
 - #317 retries a client's rejoin after it leaves to download a map (section 2,
   and follow-up 1 in `../browser-check-2026-11-28.md`).
+- #318 gives `Host_Error`, `Host_EndGame` and `Sys_Error` C-style format
+  arguments, so two messages no longer print a literal `%i` and
+  `SV_SpawnServer`'s too-many-submodels error gets its numbers; a message with
+  no arguments isn't formatted, unlike C, and `Sys_Error` handles only `%s`,
+  `%d`, `%i` and `%f` (follow-up 3 there; tests only, no browser check).
+- #319 prints `Connecting to` once per connection attempt, from
+  `CL_EstablishConnection`, so loading a save now prints it too (follow-up 6;
+  its Chrome check made no successful remote join).
+- #321 keeps a shown but frame-starved room host at real time (section 2, and
+  follow-up 4).
+- No PR: follow-up 5, `lq_e1m1`'s water, matches Ironwail by the code and map
+  data (section 1; Ironwail wasn't run).
 
 Decisions so far: 2 (`stuffcmd` trust), 3 (LibreQuake on first run) and 5
 (`THIRD_PARTY.md`) are done. Decision 1 is designed in `../protocol-design.md`
@@ -278,8 +291,12 @@ days, L a week or more.
   - **Done (#303):** lit water (`r_litwater`, default 1). Checked in a browser
     on one LibreQuake lite map; not on retail maps, with a light changing on a
     liquid, or with `gl_texsort 0`. #315's check later compared 0 and 1 on
-    `lq_e0m1`. It found `lq_e1m1`'s unlit water near black with 1, and didn't
-    compare that with Ironwail.
+    `lq_e0m1`, and saw a `lq_e1m1` pool near black with 1. A later comparison of
+    the code and map data, with no PR, found that the port matches Ironwail: the
+    map has 135 lightmapped liquid faces, so it has lit water, and both engines
+    draw its other 210, which have no lightmap, black (before dynamic lights and
+    fog). The pool is mostly dimly lit faces. Ironwail wasn't run, and nothing
+    was compared on screen (follow-up 5 in `../browser-check-2026-11-28.md`).
   - **Done (#293):** 2PSB, and BSPX's `RGBLIGHTING` lump only; other BSPX lumps
     are ignored. Tested with synthetic maps. #315's check drew a generated
     `RGBLIGHTING` fixture in a browser; no real `RGBLIGHTING` or 2PSB map was
@@ -333,8 +350,13 @@ days, L a week or more.
   was tried: one is expected to freeze the page and its Workers, so a phone host
   may still stop. #315's check, mostly with a faked hidden state, also saw a
   host tab that still reported `visible`, with its `requestAnimationFrame`
-  throttled, run in slow motion (its follow-up 4, open at `2e5ee79`; seen only
-  in that pane).
+  throttled, run in slow motion (its follow-up 4; seen only in that pane).
+  **Addressed (#321):** a hosting tab's ticker now also runs while the page is
+  shown, and runs frames when the animation loop stalls. Its browser run used
+  synthetic throttling in the app's pane; real occlusion in a normal browser,
+  the timer fallback while visible, WebXR and, in a browser, its pacing around
+  long frames weren't tried, and two slow windows on an earlier build are
+  unexplained.
 - **Done (#317), outside the audit:** after a client leaves a remote server to
   download its map, it rejoins with up to 6 attempts instead of one. #315's
   check had a room guest stay dropped; that natural failure wasn't reproduced,
