@@ -443,21 +443,18 @@ Deno.test("a guest's color changes are rate limited like its name changes", asyn
     assertEqual(colorAs(guestClient, "7") > 0, true, "broadcast");
     assertEqual(guestClient.colors, 7 * 17, "allowed after 5 seconds");
 
-    // repeating the same colors, as every signon does, doesn't count, and
-    // isn't broadcast; the team is still set, as in C
+    // a new client's color 0 is broadcast: others may have been sent the
+    // empty slot's old colors
     net.set_net_time(500);
     reset();
-    for (let i = 0; i < 10; i++) {
-      guestClient.edict.v.team = 0;
-      assertEqual(colorAs(guestClient, "7"), 0, "repeat not broadcast");
-      assertEqual(guestClient.edict.v.team, 8, "repeat sets the team");
-    }
-    for (let i = 1; i <= 6; i++) colorAs(guestClient, String(i));
-    assertEqual(guestClient.colors, 6 * 17, "repeats used none of the limit");
+    guestClient.colors = 0;
+    assertEqual(colorAs(guestClient, "0") > 0, true, "unchanged broadcast");
+    // each repeat is a broadcast, so it counts
+    for (let i = 0; i < 5; i++) colorAs(guestClient, "0");
+    assertEqual(colorAs(guestClient, "0"), 0, "seventh repeat refused");
 
     for (let i = 1; i <= 10; i++) colorAs(hostClient, String(i));
     assertEqual(hostClient.colors, 10 * 17, "host unlimited");
-    assertEqual(colorAs(hostClient, "10") > 0, true, "host repeat as in C");
 
     reset();
     guestClient.privileged = true;

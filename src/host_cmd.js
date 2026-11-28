@@ -338,7 +338,7 @@ export function Host_NameFlooded(client) {
 }
 
 /**
- * Host_NameFlooded's limit for color changes, which QW doesn't limit. Counted
+ * Host_NameFlooded's limit for color commands, which QW doesn't limit. Counted
  * apart from names: a client sends both at every signon.
  */
 export function Host_ColorFlooded(client) {
@@ -943,17 +943,14 @@ function Host_Color_f() {
     return;
   }
 
-  // Icaro: a guest's changes are rate limited like its name changes. Only a
-  // change counts, as every signon sends color again.
-  const changed = host_client.colors !== playercolor;
-  if (changed && Host_ColorFlooded(host_client)) return;
+  // Icaro: a guest's color commands are rate limited like its name changes.
+  // Repeats count too, as each is broadcast. They can't be skipped: an empty
+  // slot keeps its last player's colors, which Host_Spawn_f sends, so even a
+  // new client's color 0 may be news to others.
+  if (Host_ColorFlooded(host_client)) return;
 
   host_client.colors = playercolor;
   host_client.edict.v.team = bottom + 1;
-
-  // Icaro: everyone already has a guest's unchanged colors, so repeating them
-  // can't flood the other clients. The team is still set, as in C.
-  if (changed === false && Host_ClientIsGuest(host_client)) return;
 
   // send notification to all clients
   MSG_WriteByte(sv.reliable_datagram, svc_updatecolors);
