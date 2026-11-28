@@ -588,6 +588,10 @@ function Host_Map_f() {
   }
 }
 
+// Web-only: the level whose map the last changelevel failed to fetch, for the
+// command it queues to raise the error
+let changelevel_missing = null;
+
 function Host_Changelevel_f() {
   if (Cmd_Argc() !== 2) {
     Con_Printf("changelevel <levelname> : continue game on a new level\n");
@@ -601,17 +605,34 @@ function Host_Changelevel_f() {
 
   const level = Cmd_Argv(1);
   const filename = "maps/" + level + ".bsp";
+  const missing = changelevel_missing === level;
+  changelevel_missing = null;
 
   // If the map file isn't loaded yet, fetch it on demand
   if (COM_FindFile(filename) === null) {
+    // QuakeSpasm/Ironwail (host_cmd.c Host_Changelevel_f): a map that isn't
+    // there is a Host_Error, raised before anything else; WinQuake has no
+    // check. Deviation: only a failed fetch shows it's missing, so the server
+    // runs on until then, and the fetch queues the command again. Host_Error
+    // must come from a command, where the frame catches what it throws.
+    if (missing === true) Host_Error("cannot find map %s", filename);
+
+    const from = sv.name;
     Con_Printf("Fetching %s...\n", filename);
-    COM_EnsureFile(filename).then((success) => {
-      if (success) {
-        Cbuf_AddText("changelevel " + level + "\n");
-      } else {
-        Con_Printf("Couldn't find map: %s\n", level);
+    const done = (success) => {
+      if (success === false) {
+        // A game that has ended or moved on meanwhile is left alone
+        if (sv.active === false || sv.name !== from) {
+          Con_Printf("Couldn't find map: %s\n", level);
+          return;
+        }
+
+        changelevel_missing = level;
       }
-    });
+
+      Cbuf_AddText("changelevel " + level + "\n");
+    };
+    COM_EnsureFile(filename).then(done, () => done(false));
     return;
   }
 
