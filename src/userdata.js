@@ -398,16 +398,17 @@ export async function UD_MountPaks(store = undefined) {
 }
 
 /**
- * Keeps a recorded demo (CL_Stop_f): in the store, for the next start, and as
- * a loose file, so playdemo finds it now. Does nothing without storage.
+ * Keeps a recorded demo (CL_Stop_f): as a loose file in memory, so playdemo
+ * finds it while the game runs, and in the store, if there is one, for the
+ * next start. The headless host has no store.
  */
 export function UD_KeepDemo(name, data) {
-  if (ud_store === null) return;
   // stored under a name safe to quote (which the panel's Play uses), and
   // found now under the recorded one too
   const demo = UD_DemoName(name);
   COM_AddVirtualFile(name, data);
   COM_AddVirtualFile(demo, data);
+  if (ud_store === null) return;
   ud_store.put(DEMO_PREFIX + demo, new Blob([data])).catch((e) =>
     Con_Printf("Couldn't keep %s: %s\n", demo, e.message)
   );
