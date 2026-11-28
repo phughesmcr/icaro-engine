@@ -269,7 +269,13 @@ import { NET_SendMessage } from "./net_main.js";
 import { Loop_IsClientSocket } from "./net_loop.js";
 import { CL_DemoFetchFile, CL_GetMessage } from "./cl_demo.js";
 import { set_noclip_anglehack } from "./host_cmd.js";
-import { CL_ClearState, cl_shownet, CL_SignonReply } from "./cl_main.js";
+import {
+  CL_ClearState,
+  CL_Disconnect,
+  cl_shownet,
+  CL_SignonReply,
+} from "./cl_main.js";
+import { CLR_PrepareRejoin } from "./cl_reconnect.js";
 import { CL_ParseTEnt } from "./cl_tent.js";
 import { Fog_ParseServerMessage } from "./gl_fog.js";
 import { Sky_LoadSkyBox } from "./gl_sky.js";
@@ -674,8 +680,8 @@ export function CL_ParseServerInfo() {
 
   // now we try to load everything else until a cache allocation fails
 
-  // Lazy-load (web-only): if the world BSP isn't cached yet, fetch it on
-  // demand and reconnect
+  // Lazy-load (web-only): if the world BSP isn't cached yet, leave the
+  // server, fetch it on demand and rejoin
   if (nummodels > 1 && COM_FindFile(model_precache[1]) === null) {
     // The server names the file: fetch only a plain maps/*.bsp path
     if (!URLCfg_MapPathIsSafe(model_precache[1])) Host_Error("Bad map name");
@@ -691,18 +697,26 @@ export function CL_ParseServerInfo() {
     }
 
     const addr = cls.netcon != null ? cls.netcon.address : null;
+
+    // Disconnect for the download. Staying connected let the rest of this
+    // message (svc_signonnum) sign on a player with no map, holding a server
+    // slot until the reconnect. CL_Disconnect sends clc_disconnect; it comes
+    // first because disconnecting cancels a rejoin prepared before it.
+    CL_Disconnect();
+
+    // Retried (cl_reconnect.js): one failed connect must not leave us out
+    const rejoin = addr !== null ? CLR_PrepareRejoin(addr) : null;
     COM_EnsureFile(model_precache[1]).then((success) => {
       if (success !== true) {
         Con_Printf("Couldn't fetch %s\n", model_precache[1]);
-      } else if (addr != null) {
+      } else if (rejoin !== null) {
+        rejoin();
+      } else if (addr !== null) {
         Cbuf_AddText('connect "' + addr + '"\n');
       }
     });
 
-    // Disconnect for the download. Staying connected let the rest of this
-    // message (svc_signonnum) sign on a player with no map, holding a server
-    // slot until the reconnect. Host_EndGame sends clc_disconnect and
-    // discards the rest of the message, as C's longjmp does.
+    // Discards the rest of the message, as C's longjmp does
     Host_EndGame("fetching " + model_precache[1] + "\n");
   }
 

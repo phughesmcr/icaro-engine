@@ -1132,6 +1132,178 @@ Deno.test("RTC: bad addresses, no lobby, and NET_Connect routing", async () => {
   }
 });
 
+// A changelevel to a map the guest must download (cl_parse.js): it leaves the
+// room, fetches, and joins again. The fetch outlasts the host's handshake
+// timeout, which hasn't started: no connection exists while it runs. The first
+// rejoin's data channel never opens (the 2026-11-28 browser check's failure),
+// and a retry gets the guest back in.
+Deno.test("RTC: a guest whose map download is slow, and whose first rejoin fails, still gets in", async () => {
+  const { CL_ParseServerMessage } = await import("../src/cl_parse.js");
+  const { cls, ca_connected, ca_disconnected } = await import(
+    "../src/client.js"
+  );
+  const common = await import("../src/common.js");
+  const { COM_SetLooseFileBasePath, COM_FindFile } = await import(
+    "../src/pak.js"
+  );
+  const clr = await import("../src/cl_reconnect.js");
+  const { PROTOCOL_VERSION, svc_serverinfo } = await import(
+    "../src/protocol.js"
+  );
+
+  const MAP = "maps/__slow_rejoin.bsp";
+  const HANDSHAKE_MS = 500;
+  const FETCH_MS = HANDSHAKE_MS + 300;
+
+  const teardown = setup();
+  Object.assign(net.net_drivers[RTC_LEVEL], {
+    SendUnreliableMessage: rtc.RTC_SendUnreliableMessage,
+    Close: rtc.RTC_Close,
+  });
+  const saved = {
+    state: cls.state,
+    netcon: cls.netcon,
+    signon: cls.signon,
+    demonum: cls.demonum,
+    data: cls.message.data,
+    maxsize: cls.message.maxsize,
+    commonMessage: common.net_message,
+    readFile: Deno.readFile,
+  };
+
+  let fetchStarted = false;
+  let fetchDone = false;
+  Deno.readFile = async (path, ...args) => {
+    if (String(path).endsWith(MAP) === false) {
+      return await saved.readFile(path, ...args);
+    }
+    fetchStarted = true;
+    await delay(FETCH_MS);
+    fetchDone = true;
+    return new Uint8Array([1]);
+  };
+
+  try {
+    rtc.RTC_SetTimeouts({ handshakeMs: HANDSHAKE_MS });
+    const { sock, serverSock } = await connect();
+
+    const results = [];
+    const giveUps = [];
+    clr.CLR_Init({
+      // What CL_EstablishConnection does for a quiet retry
+      connect: async (host) => {
+        const next = await rtc.RTC_Connect(host);
+        results.push(next !== null);
+        if (next === null) return false;
+        cls.netcon = next;
+        cls.state = ca_connected;
+        return true;
+      },
+      canReconnect: () => true,
+      isHidden: () => false,
+      print: () => {},
+      notify: () => {},
+      giveUp: (reason) => giveUps.push(reason),
+      now: () => Date.now(),
+      // The backoff, shortened
+      setTimer: (fn, ms) => setTimeout(fn, Math.min(ms, 20)),
+      clearTimer: (id) => clearTimeout(id),
+    });
+
+    cls.state = ca_connected;
+    cls.netcon = sock;
+    cls.signon = 0;
+    cls.demonum = -1;
+    common.SZ_Alloc(cls.message, 1024);
+    COM_SetLooseFileBasePath("__slow_rejoin_base/");
+    common.COM_SetNetMessage(net_message);
+    common.SZ_Clear(net_message);
+    common.MSG_WriteByte(net_message, svc_serverinfo);
+    common.MSG_WriteLong(net_message, PROTOCOL_VERSION);
+    common.MSG_WriteByte(net_message, 4);
+    common.MSG_WriteByte(net_message, 1);
+    common.MSG_WriteString(net_message, "Slow map");
+    common.MSG_WriteString(net_message, MAP);
+    common.MSG_WriteByte(net_message, 0);
+    common.MSG_WriteByte(net_message, 0);
+
+    FakeRTCPeerConnection.neverLink = 1;
+    FakeRTCPeerConnection.instances.length = 0;
+
+    const { output } = await captureOutput(async () => {
+      let thrown = null;
+      try {
+        CL_ParseServerMessage();
+      } catch (error) {
+        thrown = error;
+      }
+      assert(
+        thrown !== null && thrown.message.startsWith("Host_EndGame:"),
+        "left for the download: " + thrown,
+      );
+      assertEqual(cls.state, ca_disconnected, "disconnected");
+      assert(fetchStarted, "fetch started");
+
+      // The host drops the old player, as SV_DropClient would
+      await waitFor(
+        () => serverSock.driverdata.dead === true,
+        1000,
+        "host sees the guest leave",
+      );
+      rtc.RTC_Close(serverSock);
+      netMain.NET_FreeQSocket(serverSock);
+      svs.clients[0].active = false;
+      net.set_net_activeconnections(0);
+
+      await delay(HANDSHAKE_MS + 50);
+      assertEqual(fetchDone, false, "still fetching past the timeout");
+      assertEqual(
+        FakeRTCPeerConnection.instances.length,
+        0,
+        "no connection while fetching",
+      );
+
+      // The first rejoin: the host times it out, then the guest's ICE fails
+      await waitFor(
+        () => FakeRTCPeerConnection.instances.length === 2,
+        2000,
+        "first rejoin",
+      );
+      const guestPc = FakeRTCPeerConnection.instances[0];
+      await waitFor(
+        () => rtc.RTC_GetStatsForTest().peers === 0,
+        2000,
+        "host drops the silent peer",
+      );
+      assertEqual(results.length, 0, "guest still waiting");
+      guestPc.fail();
+
+      await waitFor(() => results.length === 2, 3000, "second rejoin");
+    });
+
+    assert(COM_FindFile(MAP) !== null, "map fetched");
+    assert(output.includes("handshake timed out"), "host: " + output);
+    assert(output.includes("data channel closed"), "guest: " + output);
+    assertEqual(results.join(), "false,true", "failed, then got in");
+    assertEqual(svCheckForNewClients().length, 1, "host accepted the guest");
+    assertEqual(giveUps.length, 0, "no give up");
+  } finally {
+    clr.CLR_Cancel();
+    FakeRTCPeerConnection.neverLink = 0;
+    Deno.readFile = saved.readFile;
+    COM_SetLooseFileBasePath("static/");
+    common.COM_SetNetMessage(saved.commonMessage);
+    cls.state = saved.state;
+    cls.netcon = saved.netcon;
+    cls.signon = saved.signon;
+    cls.demonum = saved.demonum;
+    cls.message.data = saved.data;
+    cls.message.maxsize = saved.maxsize;
+    cls.message.cursize = 0;
+    await teardown();
+  }
+});
+
 Deno.test("RTC: RTC_Init fails without RTCPeerConnection", async () => {
   const saved = globalThis.RTCPeerConnection;
   delete globalThis.RTCPeerConnection;
