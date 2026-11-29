@@ -52,6 +52,8 @@ static/librequake
 .dev.vars
 # The client Worker's build output (deno task client-build)
 cloudflare/client/dist/
+# The desktop build's output (deno task desktop)
+desktop/build/
 
 *.dem
 *.zip

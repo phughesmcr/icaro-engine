@@ -94,3 +94,7 @@ AGENTS.md, Git workflow).
   example), readers for 15/666/999 demos, and a migration plan. Compares FTEQW,
   Quakespasm-Spiked, DarkPlaces and Ironwail. Migration steps 1 to 3 are built;
   steps 4 to 6 are design only.
+- `desktop-spike.md`: whether the browser client can ship as a desktop app with
+  Deno Desktop 2.9.8, tried on macOS with the prototype in `desktop/`: both
+  backends, command-line flags, game data from disk, networking, packaging and
+  licensing, a verdict (don't ship on 2.9.8) and next steps. A snapshot.
