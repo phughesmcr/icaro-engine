@@ -32,10 +32,13 @@ of the PRs and of `../browser-check-2026-11-27.md`,
 verified section lists gaps. It predates #314, #316–#319, #321, #322, #324–#327
 and #329–#335; its status lines say what became of its follow-ups.
 
-#329–#335 reach the deployed client only with a client redeploy, which wasn't
-done or checked for this status, and nothing in them was tried in a live room.
-The lobby didn't change. #331's dedicated-server part and #333's headless part
-run under Deno from the checkout (or a rebuilt room image).
+#329–#335 reach the deployed client only with a client redeploy. On 2026-11-29
+the maintainer redeployed both Workers from `dev` `62e731c` (#329–#338) and
+[tested the live site](../live-test-2026-11-29.md): offline start, and a room
+between a desktop and a phone on mobile data, with the hidden host, guest
+limits, rejoin and `disconnect` during a rejoin working. TURN use wasn't
+checked. #331's dedicated-server part and #333's headless part run under Deno
+from the checkout (or a rebuilt room image).
 
 Fixes outside the roadmap:
 
