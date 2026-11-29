@@ -26,6 +26,10 @@ AGENTS.md, Git workflow).
   snapshot; several results rest on injected, generated or faked inputs, which
   it marks. Its status line says which of its follow-ups have been fixed or
   addressed since.
+- `live-test-2026-11-29.md`: the maintainer's hand test of the live site after
+  redeploying both Workers from `dev` at `62e731c`: the bundled client, offline
+  start, and a room between a desktop and a phone on mobile data through the
+  Cloudflare lobby. A snapshot; whether TURN was used is unknown.
 - `port-review.md`: a fidelity review of the port against the C source. A
   snapshot.
 - `port-inventory.md`: every C function, cvar and command in the GLQuake build's

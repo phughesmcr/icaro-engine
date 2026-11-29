@@ -51,10 +51,14 @@ so drops its guests (#331); and the page's libraries are served from its own
 origin (#332, #334). #329–#331 have Deno tests with fakes or stubs only, and
 none of these was tried in a live room. They need a client redeploy, #329 in the
 host's browser; none was done or checked here. The lobby's code didn't change.
-The goal is free multiplayer that doesn't depend on the maintainer's Mac or a
-paid server, on desktop and mobile. One player's browser tab hosts the room, the
-way a NetQuake listen server does, and the other players join it directly over
-WebRTC.
+On 2026-11-29 the maintainer redeployed both Workers from `dev` `62e731c` and
+[tested the live site](live-test-2026-11-29.md): a desktop hosted, a phone on
+mobile data joined through the Cloudflare lobby, and the hidden host, the guest
+limits, a rejoin after airplane mode and a `disconnect` during it all worked.
+Whether that room went through TURN wasn't checked. The goal is free multiplayer
+that doesn't depend on the maintainer's Mac or a paid server, on desktop and
+mobile. One player's browser tab hosts the room, the way a NetQuake listen
+server does, and the other players join it directly over WebRTC.
 
 Tags, as in [always-on-hosting.md](always-on-hosting.md):
 
