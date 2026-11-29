@@ -264,6 +264,20 @@ npm package.
   package its own (`/usr/share/doc/*/copyright` in the image). **Not
   confirmed:** the licences of the components built into the Deno binary.
   Source: [denoland/deno_docker](https://github.com/denoland/deno_docker).
+- **Deno Desktop 2.9.8 and the laufey 0.7.0 launcher.** Only `deno task desktop`
+  uses them (a [spike](docs/desktop-spike.md); nothing built from it is
+  published). The app it builds holds the Deno runtime and laufey, which opens
+  the window; with the CEF backend it also holds the Chromium Embedded
+  Framework. The built app carries no licence notices, so settle those, and
+  Apache-2.0 with GPL version 2 (noted above at the MCP SDK, and in the spike's
+  licensing section), before distributing one. Licences: Deno
+  [MIT](https://github.com/denoland/deno/blob/v2.9.8/LICENSE.md), laufey
+  [Apache-2.0](https://github.com/littledivy/laufey/blob/v0.7.0/LICENSE), CEF
+  [BSD](https://github.com/chromiumembedded/cef/blob/master/LICENSE.txt) plus
+  Chromium's third-party licences. **Not confirmed:** that the downloaded
+  launcher is built from that tag, and the licences of the components built into
+  the runtime, laufey and CEF. Source:
+  [littledivy/laufey](https://github.com/littledivy/laufey).
 - **Gymnasium and NumPy, versions not pinned.** Python packages that only
   [tools/gym/icaro_env.py](tools/gym/icaro_env.py) imports. Installing them
   brings their own dependencies, which aren't listed here. Licences: Gymnasium
