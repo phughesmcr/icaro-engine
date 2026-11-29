@@ -69,6 +69,6 @@
     "fetch-data": "deno run --no-prompt --allow-net=github.com,release-assets.githubusercontent.com --allow-read=static/librequake --allow-write=static/librequake tools/fetch_data.js",
     "layers": "deno run --allow-read=. --allow-write=tools/layer_baseline.txt tools/layer_graph.js",
     "image-check": "sh tools/check_container_image.sh",
-    "client-build": "deno run --allow-read=. --allow-write=cloudflare/client/dist --allow-run=git cloudflare/client/build.js"
+    "client-build": "deno run --allow-read=. --allow-write=cloudflare/client/dist --allow-run=git,deno cloudflare/client/build.js"
   }
 }

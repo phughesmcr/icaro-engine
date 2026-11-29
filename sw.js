@@ -59,6 +59,8 @@ const MUSIC_MAX_BYTES = 64 * 1024 * 1024;
 // Quota left for the game: a full origin couldn't cache a new deploy
 const MUSIC_RESERVE_BYTES = 50 * 1024 * 1024;
 
+// A built client (cloudflare/client/build.js) lists its bundle here as
+// main.js?v=<part of its hash>, the URL its index.html loads
 const SHELL = [
   "./",
   "index.html",
