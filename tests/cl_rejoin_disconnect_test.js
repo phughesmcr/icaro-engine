@@ -179,3 +179,39 @@ Deno.test("rejoin: a retry that is not interrupted still connects", async () => 
     assertEqual(clr.CLR_HasSession(), true, "session");
   });
 });
+
+// host_cmd.js Host_Connect_f: Host_Reconnect_f (cls.signon = 0) only follows a
+// connect that connected. A given-up connect can settle while a new game runs.
+Deno.test("connect: a connect given up leaves the next game's signon", async () => {
+  await withPendingDriver(async (env) => {
+    cmd.Cmd_ExecuteString("connect " + HOST, cmd.src_command);
+    assertEqual(env.connects.length, 1, "connecting");
+    CL_Disconnect(); // map, playdemo and the like
+    cls.signon = 4; // the game started meanwhile
+    env.connects[0].resolve(env.socket());
+    await settle();
+    assertEqual(cls.signon, 4, "signon kept");
+  });
+});
+
+Deno.test("connect: a failed connect leaves signon alone", async () => {
+  await withPendingDriver(async (env) => {
+    cmd.Cmd_ExecuteString("connect " + HOST, cmd.src_command);
+    cls.signon = 4; // stands in for any state Host_Reconnect_f would reset
+    env.connects[0].reject(new Error("refused"));
+    await settle();
+    assertEqual(cls.signon, 4, "signon kept");
+  });
+});
+
+Deno.test("connect: a connect that connects resets signon", async () => {
+  await withPendingDriver(async (env) => {
+    cmd.Cmd_ExecuteString("connect " + HOST, cmd.src_command);
+    const sock = env.socket();
+    env.connects[0].resolve(sock);
+    cls.signon = 4;
+    await settle();
+    assertEqual(cls.netcon, sock, "connected");
+    assertEqual(cls.signon, 0, "Host_Reconnect_f ran");
+  });
+});
