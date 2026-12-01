@@ -15,6 +15,7 @@ import {
   LOBBY_ROOMS,
   LOBBY_SIGNAL,
   LOBBY_SIGNAL_RELAY,
+  LOBBY_TIMED_OUT,
   LOBBY_VERIFY,
   Lobby_WantsRtcRooms,
   RTC_DEFAULT_ICE_SERVERS,
@@ -85,14 +86,14 @@ Deno.test("lobby frames: encode, decode, and reject malformed ones", () => {
   assertEqual(decoder.decode(decoded.data), "hi", "payload");
   assertEqual(Lobby_DecodeFrame(new Uint8Array([1, 5, 0])), null, "short");
   assertEqual(Lobby_DecodeFrame(new Uint8Array([1])), null, "no header");
-  let threw = false;
+  let thrown = null;
   try {
     Lobby_EncodeFrame(1, new Uint8Array(0x10000));
-  } catch {
-    threw = true;
+  } catch (error) {
+    thrown = error;
   }
 
-  assert(threw, "oversized payload throws");
+  assert(thrown instanceof RangeError, "oversized payload throws");
 });
 
 Deno.test("LOBBY_HOST registers a private room by default and replies with its record and ICE servers", async () => {
@@ -710,6 +711,110 @@ Deno.test("LOBBY_HOST with Turnstile: a socket that closes while Siteverify answ
   release(null);
   assertEqual((await pending).length, 0, "no frames");
   assertEqual(lobby.rooms.size, 0, "no room");
+});
+
+Deno.test("LOBBY_HOST with Turnstile: a session another request drops while Siteverify answers gets an error and no room", async () => {
+  let release = null;
+  const lobby = makeLobby({
+    turnstile: () =>
+      new Promise((resolve) => {
+        release = resolve;
+      }),
+  });
+  const late = RTC_LOBBY_LIMITS.requestTimeoutMs + 1;
+
+  lobby.open("h1", "10.0.0.3", 0);
+  const pending = lobby.handle(
+    "h1",
+    LOBBY_HOST,
+    json({ turnstile: "good" }),
+    0,
+  );
+  lobby.listRooms(late);
+  release(null);
+  const frames = await pending;
+  assertEqual(frames.length, 1, "one frame");
+  assertEqual(frames[0].to, "h1", "to the dropped session");
+  assertEqual(body(frames[0]), LOBBY_TIMED_OUT, "told it timed out");
+  assert(
+    LOBBY_TIMED_OUT.startsWith("Room not found") === false,
+    "a client doesn't read it as the room having ended",
+  );
+  assertEqual(lobby.rooms.size, 0, "no room");
+  assertEqual(lobby.prune(late).join(), "h1", "its socket is still reported");
+});
+
+Deno.test("a request never drops its own session; prune() returns the ones requests dropped", async () => {
+  const lobby = makeLobby();
+  const { heartbeatTimeoutMs, requestTimeoutMs } = RTC_LOBBY_LIMITS;
+  const silent = (await host(lobby, "silent", "10.0.0.1")).room;
+
+  const later = heartbeatTimeoutMs + 1;
+  lobby.open("lister", "10.0.0.2", later - requestTimeoutMs - 1);
+  lobby.listRooms(later, "lister");
+  assert(lobby.sessions.has("lister"), "the LIST keeps its own session");
+  assertEqual(lobby.hasRoom(silent.id), false, "the silent room is gone");
+  lobby.close("lister"); // the caller, once it has replied
+  assertEqual(lobby.prune(later).join(), "silent", "its socket to close");
+  assertEqual(lobby.prune(later).length, 0, "reported once");
+
+  // A first frame after requestTimeoutMs, with nobody else's prune first
+  lobby.open("h2", "10.0.0.3", later);
+  const lateAt = later + requestTimeoutMs + 1;
+  const hosted = await lobby.handle("h2", LOBBY_HOST, json({}), lateAt);
+  assertEqual(hosted[0].type, LOBBY_ROOMS, "a late HOST still hosts");
+  assert(lobby.isLongLived("h2"), "its session stays");
+  const room = body(hosted[0]);
+
+  lobby.open("j1", "10.0.0.4", lateAt);
+  const joined = await lobby.handle(
+    "j1",
+    LOBBY_JOIN,
+    encoder.encode(room.id),
+    lateAt + requestTimeoutMs + 1,
+  );
+  assertEqual(joined[0].type, LOBBY_ROOMS, "a late JOIN still joins");
+  assert(lobby.isLongLived("j1"), "its session stays");
+  assertEqual(lobby.peers.size, 1, "one peer, with a session");
+});
+
+Deno.test("a late LOBBY_HOST leaves no room behind its socket, without a Turnstile hook", async () => {
+  const lobby = makeLobby();
+  const late = RTC_LOBBY_LIMITS.requestTimeoutMs + 1;
+  lobby.open("h1", "10.0.0.1", 0);
+  await lobby.handle("h1", LOBBY_HOST, json({}), late);
+  lobby.close("h1");
+  assertEqual(lobby.rooms.size, 0, "no room outlives the session");
+});
+
+Deno.test("handleLongLived refuses what only a new socket may ask; refuseJoin shares the missed-join limit", async () => {
+  const lobby = makeLobby({ limits: { joinMissesPerIpPerWindow: 2 } });
+  const { room } = await host(lobby, "h1", "10.0.0.1");
+
+  for (const type of [LOBBY_LIST, 0x7f]) {
+    const frames = await lobby.handleLongLived("h1", type, json({}), 0);
+    assertEqual(frames[0].to, "h1", "to the asking socket");
+    assertEqual(body(frames[0]), "Not available on this connection", "refused");
+  }
+  assertEqual(
+    (await lobby.handleLongLived("h1", LOBBY_HEARTBEAT, json({}), 0)).length,
+    0,
+    "handle()'s replies pass through",
+  );
+
+  const hosted = "This room is hosted in a browser. Join it over WebSocket.";
+  const missed = "Room not found. The game may have ended.";
+  const limited = "Too many attempts. Wait a minute and try again.";
+  assertEqual(lobby.refuseJoin(room.id, "10.0.0.2", 0), hosted, "a room");
+  assertEqual(lobby.refuseJoin("ZZZZZZZZ", "10.0.0.2", 0), missed, "miss 1");
+  assertEqual(lobby.refuseJoin("YYYYYYYY", "10.0.0.2", 0), missed, "miss 2");
+  assertEqual(lobby.refuseJoin(room.id, "10.0.0.2", 0), limited, "no probing");
+  assertEqual(
+    body((await join(lobby, "j1", "10.0.0.2", room.id))[0]),
+    limited,
+    "a socket JOIN shares the limit",
+  );
+  assertEqual(lobby.refuseJoin(room.id, "10.0.0.3", 0), hosted, "other IPs");
 });
 
 Deno.test("a host's heartbeat brings fresh ICE servers before its credentials expire", async () => {

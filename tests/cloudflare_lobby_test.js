@@ -21,6 +21,7 @@ import {
   LOBBY_ROOMS,
   LOBBY_SIGNAL,
   LOBBY_SIGNAL_RELAY,
+  LOBBY_TIMED_OUT,
   RTC_DEFAULT_ICE_SERVERS,
   RTC_LOBBY_LIMITS,
 } from "../server/lobby_rtc.js";
@@ -450,4 +451,127 @@ Deno.test("Cloudflare lobby: LIST and CREATE on a host's socket are refused and 
     "replies stop at the limit",
   );
   assertEqual(hostWs.closed, null, "the host stays");
+});
+
+Deno.test("Cloudflare lobby: the alarm closes a silent host that another client's LIST dropped", async () => {
+  const clock = { t: 0 };
+  const core = new LobbyCore(fakeCtx(), {}, { now: () => clock.t });
+  const silent = await connect(core, "10.0.0.1");
+  await core.message(silent, frame(LOBBY_HOST, { public: true }));
+
+  clock.t = RTC_LOBBY_LIMITS.heartbeatTimeoutMs + 1;
+  const lister = await connect(core, "10.0.0.2");
+  await core.message(lister, frame(LOBBY_LIST, { rtc: true }));
+  assertEqual(lister.sent[0].body.length, 0, "not listed");
+  await core.alarm();
+  assertEqual(silent.closed?.code, 1000, "its socket is closed");
+  assertEqual(core.sockets.size, 0, "no socket kept");
+});
+
+Deno.test("Cloudflare lobby: a late first frame that nothing else dropped is served in full", async () => {
+  const ctx = fakeCtx();
+  const clock = { t: 0 };
+  const core = new LobbyCore(ctx, {}, { now: () => clock.t });
+  const late = RTC_LOBBY_LIMITS.requestTimeoutMs + 1;
+
+  const hostWs = await connect(core, "10.0.0.1");
+  clock.t += late;
+  await core.message(hostWs, frame(LOBBY_HOST, {}));
+  assertEqual(hostWs.sent[0]?.type, LOBBY_ROOMS, "hosted");
+  assertEqual(hostWs.closed, null, "the host stays");
+  assertEqual(hostWs.deserializeAttachment().record.role, "host", "saved");
+  const room = hostWs.sent[0].body;
+
+  const joinWs = await connect(core, "10.0.0.2");
+  clock.t += late;
+  await core.message(joinWs, frame(LOBBY_JOIN, room.id));
+  assertEqual(joinWs.sent[0]?.type, LOBBY_ROOMS, "joined");
+  assertEqual(joinWs.closed, null, "the joiner stays");
+  assertEqual(joinWs.deserializeAttachment().record.role, "joiner", "saved");
+  assertEqual(core.lobby.rooms.size, 1, "one room");
+  assertEqual(core.lobby.peers.size, 1, "one peer");
+  assertEqual(core.lobby.sessions.size, 2, "each with a session");
+
+  const lister = await connect(core, "10.0.0.3");
+  clock.t += late;
+  await core.message(lister, frame(LOBBY_LIST, { rtc: true }));
+  assertEqual(lister.sent[0]?.type, LOBBY_ROOMS, "listed");
+  assertEqual(lister.closed?.code, 1000, "closed after the reply");
+});
+
+Deno.test("Cloudflare lobby: a HOST or JOIN on a dropped session gets an error and a close", async () => {
+  const clock = { t: 0 };
+  const core = new LobbyCore(fakeCtx(), {}, { now: () => clock.t });
+  const hostWs = await connect(core, "10.0.0.1");
+  await core.message(hostWs, frame(LOBBY_HOST, {}));
+  const room = hostWs.sent[0].body;
+
+  const lateHost = await connect(core, "10.0.0.2");
+  const lateJoin = await connect(core, "10.0.0.3");
+  const lateBeat = await connect(core, "10.0.0.4");
+  clock.t = RTC_LOBBY_LIMITS.requestTimeoutMs + 1;
+  const lister = await connect(core, "10.0.0.5");
+  await core.message(lister, frame(LOBBY_LIST, { rtc: true }));
+
+  await core.message(lateHost, frame(LOBBY_HOST, {}));
+  await core.message(lateJoin, frame(LOBBY_JOIN, room.id));
+  for (const ws of [lateHost, lateJoin]) {
+    assertEqual(ws.sent.length, 1, "one reply");
+    assertEqual(ws.sent[0].type, LOBBY_ERROR, "an error");
+    assertEqual(ws.sent[0].body, LOBBY_TIMED_OUT, "timed out");
+    assertEqual(ws.closed?.code, 1000, "closed");
+  }
+  await core.message(lateBeat, frame(LOBBY_HEARTBEAT, {}));
+  assertEqual(lateBeat.sent.length, 0, "no reply to anything else");
+  assertEqual(lateBeat.closed?.code, 1011, "unknown session");
+  assertEqual(core.lobby.rooms.size, 1, "no new room");
+  assertEqual(core.lobby.peers.size, 0, "no peer");
+  assertEqual(core.sockets.size, 1, "only the host's socket kept");
+});
+
+Deno.test("Cloudflare lobby: a HOST dropped while Siteverify answers gets an error and a close", async () => {
+  const env = {
+    TURNSTILE_SITEKEY: "sitekey",
+    TURNSTILE_SECRET: "secret",
+    TURNSTILE_HOSTNAMES: "anglezarke.games",
+  };
+  let answer = null;
+  const fetch = () =>
+    new Promise((resolve) => {
+      answer = resolve;
+    });
+  const clock = { t: 0 };
+  const core = new LobbyCore(fakeCtx(), env, { fetch, now: () => clock.t });
+
+  const hostWs = await connect(core, "10.0.0.1");
+  const pending = core.message(
+    hostWs,
+    frame(LOBBY_HOST, { turnstile: "good" }),
+  );
+  clock.t = RTC_LOBBY_LIMITS.requestTimeoutMs + 1;
+  const lister = await connect(core, "10.0.0.2");
+  await core.message(lister, frame(LOBBY_LIST, { rtc: true }));
+  answer(
+    new Response(JSON.stringify({
+      success: true,
+      action: "create_room",
+      hostname: "anglezarke.games",
+    })),
+  );
+  await pending;
+  assertEqual(hostWs.sent.length, 1, "one reply");
+  assertEqual(hostWs.sent[0].body, LOBBY_TIMED_OUT, "timed out");
+  assertEqual(hostWs.closed?.code, 1000, "closed");
+  assertEqual(core.lobby.rooms.size, 0, "no room");
+});
+
+Deno.test("Cloudflare lobby: LIST and CREATE payloads are capped", async () => {
+  const core = new LobbyCore(fakeCtx(), {}, { now: () => 0 });
+  const big = "x".repeat(RTC_LOBBY_LIMITS.maxRequestBytes + 1);
+  for (const type of [LOBBY_LIST, LOBBY_CREATE]) {
+    const ws = await connect(core, "10.0.0.1");
+    await core.message(ws, frame(type, big));
+    assertEqual(ws.sent[0].body, "Request too large", "refused");
+    assertEqual(ws.closed?.code, 1000, "closed");
+  }
 });
