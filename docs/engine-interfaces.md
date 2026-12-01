@@ -42,8 +42,8 @@ Where this design departs from the brief it answers:
   themselves (1.7).
 - Particles go through a `ParticleSink` on the port, not the frame, because the
   client spawns them while parsing, before the frame is filled.
-- The headless host passing no renderer is offered as open question 4, not
-  assumed.
+- The headless host passes no renderer. This was offered as an open question and
+  is now decided (section 6, decision 4).
 
 ## 1. Measurement
 
@@ -255,7 +255,7 @@ Two of these cross more than their names suggest:
   `v_roll.js`, which `sv_main.js:260` imports directly. The one host-level
   signal is `get_key_dest`: `SV_RunClients` (`sv_user.js:726`) runs only if
   `svs.maxclients > 1 || key_dest === key_game`, so a local game pauses while a
-  menu is up. See section 3.3 and open question 2.
+  menu is up. See section 3.3 and decision 2.
 - **`Host_SetClientHooks` has three setters across three files** that merge into
   one object. It is the host's whole view of the client.
 - **`SV_SetState`, `NET_SetServerState` and `PR_SetHostError`** hand server
@@ -391,7 +391,8 @@ How it is bound and filled:
   starts and skin translation read it outside `renderView` too (the 22 spawner
   lines and the 4 event lines in 1.1), so the renderer keeps the reference
   rather than receiving the frame only as an argument. `renderView(frame)` still
-  takes it, so a test can pass its own.
+  takes it, so a test can pass its own. Binding by reference means the frame
+  can't cross to a worker; that is accepted for Phase 2 (decision 1).
 - **Client state is read through accessors, not copied.** The client's frame is
   a plain object with getters over the canonical state:
 
@@ -468,7 +469,8 @@ What the frame deliberately leaves out:
 - **Entity state** stays on the entities. The renderer reads `entity_t` fields
   and keeps writing its lerp and efrag fields (1.4); those are C-parity and keep
   their names. Its three.js objects on underscore fields are private to the
-  renderer; open question 5 asks whether to move them to one opaque slot.
+  renderer and stay as they are in Phase 2; Phase 3 moves them to one opaque
+  `rdata` slot (decision 5).
 
 ### 2.2 `RenderSession`
 
@@ -607,22 +609,36 @@ Notes:
   and is registered once by `Renderer.init`, so `Mod_SetRendererHooks` goes away
   as a public setter but keeps its test seam (`net_bench.js:348`) as
   `Mod_RegisterUploader(null)`.
-- **`isDedicated` splits in two (proposal, 2D decides).** Its 11 uses (1.8) ask
-  two different questions:
-  - the 5 client-asset uses (external skins and textures, MD5 replacements,
-    `.lit`) become **`loadClientAssets`**, a host setting set by the composition
-    root (2.5). The headless host has a client but no screen and keeps loading
-    them, so agents see the same lightmaps;
+- **`isDedicated` splits in two.** Its 11 uses (1.8) ask two different
+  questions, and with the headless host passing `null` (decision 4) both answers
+  follow from whether the host draws:
   - the 6 draw-data uses (skin flood-fill and texel copies, alias display lists,
-    texture resampling, warp subdivision) become **"an uploader is
-    registered"**, which `Mod_HasRendererHooks()` already answers and
-    `mod_alias.js:490` already checks.
+    texture resampling, warp subdivision) ask **`Mod_HasUploader()`**: true once
+    `Renderer.init` has registered the uploader. It is today's
+    `Mod_HasRendererHooks()` renamed with `Mod_RegisterUploader`;
+    `mod_alias.js:490` already checks it. The registration at import
+    (`gl_model_upload.js:527`) goes, so only a host with a renderer has one;
+  - the 5 client-asset uses (external skins and textures, MD5 replacements,
+    `.lit`) ask **`Mod_LoadClientAssets()`**, a flag in `model.js` set with
+    `Mod_SetLoadClientAssets(boolean)`. It defaults to true, which is today's
+    answer whenever `cls.state` isn't `ca_dedicated`, so tests that load `.lit`
+    or MD5 files without a host keep working.
 
-  On the dedicated server both are false, as today. A headless host with a null
-  renderer would stop the draw-data work, which today runs against the stub;
-  open question 4 covers that. `isDedicated()` itself is read live, but its
-  value is fixed before any model loads (1.8), so neither replacement changes
-  when the answer is known.
+  | host      | `Mod_HasUploader()` | `Mod_LoadClientAssets()` | today                                 |
+  | --------- | ------------------- | ------------------------ | ------------------------------------- |
+  | browser   | true                | true (default)           | same                                  |
+  | dedicated | false               | false                    | same                                  |
+  | headless  | false               | false                    | true, true (against the stub)         |
+  | tests     | only if registered  | true (default)           | same, but the uploader came at import |
+
+  The client assets are separate from the uploader only for the tests: in every
+  host the two agree. Headless sets both false because with no renderer nothing
+  reads what they load: `.lit` colour, replacement skins and textures and MD5
+  meshes feed only drawing (`R_LightPoint` is called only from `gl_rmain.js` and
+  `gl_rlight.js`), and collision uses the BSP hulls. That is a behaviour change
+  (4.5): faster map loads, nothing agents observe. `isDedicated()` itself is
+  read live, but its value is fixed before any model loads (1.8), and both
+  replacements are set before `Host_Init` loads one.
 - **Warm-up takes the frame** (#346): see 4.3.
 - **`translatePlayerSkin`** reads `cl.scores[n].colors` today. It takes the
   colours as an argument instead, so the renderer needs no scoreboard. The
@@ -630,11 +646,11 @@ Notes:
   `Uint8Array(MAX_SCOREBOARD)`), which the frame-time retranslate at
   `gl_mesh.js:1049` uses when a model's header changes.
 - **`setDebugServer`** is where `R_SetDebugServerHooks` ends up. The composition
-  root (open question 2) registers a `DebugServerView` when a local server
-  starts, and null when it stops. `fatPVS` fixes the two-argument type. The cut
-  is staged so 2D never edits `sv_main.js` (3.2): 2D keeps
-  `R_SetDebugServerHooks` in `engine_defs.ts` as the entry point and adapts what
-  it stores into the `DebugServerView` the renderer reads.
+  root registers a `DebugServerView` when a local server starts, and null when
+  it stops. `fatPVS` fixes the two-argument type. The cut is staged so 2D never
+  edits `sv_main.js` (3.2): 2D keeps `R_SetDebugServerHooks` in `engine_defs.ts`
+  as the entry point and adapts what it stores into the `DebugServerView` the
+  renderer reads.
 - **Console commands** (`fog`, `pointfile`, `timerefresh`, `sky`) keep
   registering themselves; they need no session method. `pointfile` and
   `timerefresh` read the frame's clock and the session's world.
@@ -808,15 +824,17 @@ export function R_CreateBrowserRenderer(vid) {
 
 // main.js (browser)
 const { renderer, camera, scene } = R_CreateBrowserRenderer(vid);
-CL_Host_Register(platform, { renderer, loadClientAssets: true });
+CL_Host_Register(platform, { renderer }); // Renderer.init registers the uploader
 await Host_Init(params);
 XR_Init(camera, scene);
 
-// server/game_server.js (dedicated)
-Host_Init(params); // no CL_Host_Register, no renderer, loadClientAssets false
+// server/game_server.js (dedicated): where it sets cls.state = ca_dedicated
+Mod_SetLoadClientAssets(false); // no CL_Host_Register, no renderer
+Host_Init(params);
 
 // server/headless_host.js
-CL_Host_Register(platform, { renderer: null, loadClientAssets: true });
+Mod_SetLoadClientAssets(false);
+CL_Host_Register(platform, { renderer: null });
 ```
 
 - **Only `src/app/render_browser.js` imports the three.js implementation**, and
@@ -836,13 +854,13 @@ CL_Host_Register(platform, { renderer: null, loadClientAssets: true });
     it headless would change what agents send.
   - **Sound is unchanged**: the listener vectors stay zero, as above (2.4).
   - **What does change**: code that today runs against the stub (`R_Init`,
-    `R_NewMap`, the warm-up, and the draw-data model work in 2.2) would no
-    longer run. Agents observe game state, not pixels, except the browser-only
-    `screen` tier, so nothing they see should change, but 2D must check
-    `agent_mcp` and the headless tests. Open question 4 asks whether to keep the
-    stub instead.
-- **`loadClientAssets`** replaces `isDedicated()` for client assets; draw-data
-  work keys on whether an uploader is registered (2.2).
+    `R_NewMap`, the warm-up, and the draw-data and client-asset model work in
+    2.2) no longer runs. Agents observe game state, not pixels, except the
+    browser-only `screen` tier, so nothing they see should change, but 2D must
+    check `agent_mcp` and the headless tests. Decision 4 chose this over keeping
+    a stub renderer.
+- **`Mod_SetLoadClientAssets(false)`** is called by the dedicated and headless
+  hosts; draw-data work keys on `Mod_HasUploader()` (2.2).
 
 ### 2.6 Fog state
 
@@ -869,10 +887,10 @@ is client state that reads `cl.time` and the net message.
   `session.warmup(frame)` on the signon path (`cl_parse.js:748–749`), so the
   warm-up sees the first frame's fog (4.3).
 
-Proposal for 2D: steps 3 and 4 move into the renderer (`gl_rmain.js`, used by
-the warm-up too), so `gl_fog.js` becomes three-free client-side fog state that
-fills `frame.fog`. No file is renamed; 2F can later move `gl_fog.js` to `games/`
-or `core/` as it sees fit. Open question 3.
+Decided (decision 3): steps 3 and 4 move into the renderer (`gl_rmain.js`, used
+by the warm-up too), and the fog state stays in `gl_fog.js`, which becomes
+three-free client-side fog state that fills `frame.fog`. No file is renamed in
+Phase 2; moving the fog state into `view.js` is a Phase 3 job.
 
 ### 2.7 `GameModule`
 
@@ -1091,7 +1109,7 @@ Where every measured read goes. Nothing in section 1 is left without a home.
 | `entities`, `static_entities`, `temp_entities`     | `RenderWorld`                                                                      |
 | `visedicts`, `getNumVisEdicts`, `setNumVisEdicts`  | `frame.visedicts`, `frame.numvisedicts` (get/set over `cl_numvisedicts`)           |
 | `dlights`, `lightstyle`                            | `frame.dlights`, `frame.lightstyles`                                               |
-| `isDedicated`                                      | `loadClientAssets` (5 uses); "an uploader is registered" (6 uses) (2.2, 2.5)       |
+| `isDedicated`                                      | `Mod_LoadClientAssets()` (5 uses); `Mod_HasUploader()` (6 uses) (2.2, 2.5)         |
 | `isConnectedAndSignedOn`, `getRealtime`            | `frame.signon`, `frame.realtime`                                                   |
 | `chase_active`                                     | `frame.drawviewmodel`                                                              |
 | `v_gamma`, `v_contrast`                            | `frame.v_gamma`, `frame.v_contrast`                                                |
@@ -1128,10 +1146,11 @@ Neither 2D nor 2E renames or moves a file; that is 2F.
 - The client fills the frame and the sound listener; the renderer and sound read
   only the port types.
 - Removes every `r_scene` read, `R_SetScene`, `R_SetViewHooks`,
-  `R_Misc_SetCallbacks` (dead), `R_SetParticleExternals`, and the `cl` arguments
-  (efrags excepted, 2.8) in 1.3. `R_SetDebugServerHooks` stays as the entry
-  point into a `DebugServerView` until the final cut after 2E (3.2); the
-  renderer calls `fatPVS` through that view, not `SV_FatPVS` through `r_scene`.
+  `R_Misc_SetCallbacks` (dead; deleted, decision 8), `R_SetParticleExternals`,
+  and the `cl` arguments (efrags excepted, 2.8) in 1.3. `R_SetDebugServerHooks`
+  stays as the entry point into a `DebugServerView` until the final cut after 2E
+  (3.2); the renderer calls `fatPVS` through that view, not `SV_FatPVS` through
+  `r_scene`.
 - Replaces the game-side renderer imports in 1.5 with calls through the port.
   `vid_dynres.js` doesn't reach three, but its call moves into
   `renderer.beginFrame`. What stays as a plain import, because it doesn't reach
@@ -1145,15 +1164,17 @@ Neither 2D nor 2E renames or moves a file; that is 2F.
     from `renderer.feedback`;
   - `gl_fog.js` (`Fog_ParseServerMessage`), once `Fog_SetupFrame` leaves it
     (2.6);
-  - `gl_draw.js` (open question 6).
+    - `gl_draw.js`: the `Draw2D` port comes in Phase 3 with the client (decision
+      6).
 - Moves the texture filter state (`gl_filter_min`, `gl_filter_max`, the `GL_*`
   filter constants) out of `glquake.js` into a new three-free module, and
   `GL_UpdateTextureFiltering` behind `Renderer.textureModeChanged()`. That cuts
   the three edge from `gl_draw.js` and `menu.js`.
 - Makes `Mod_SetRendererHooks` the typed `ModelUploader`, registered by
   `Renderer.init`.
-- Splits `isDedicated` into `loadClientAssets` and "an uploader is registered"
-  (2.2). The names and the split are a proposal; 2D settles them.
+- Replaces `isDedicated` with `Mod_HasUploader()` and `Mod_LoadClientAssets()`
+  (2.2), removes the uploader's registration at import, and makes the dedicated
+  and headless hosts call `Mod_SetLoadClientAssets(false)`.
 
 **2E: untangle the server.**
 
@@ -1186,7 +1207,8 @@ either list. Proposed ownership, by line at `791098b`:
 | `cl_tent.js`                                                                                   | renderer imports and their call sites | 2D    | particles                                                                            |
 | `gl_screen.js`                                                                                 | `SCR_UpdateScreen`, renderer imports  | 2D    | `beginFrame`, `endFrame`, `r_framecount`                                             |
 | `main.js`                                                                                      | renderer imports, `CL_Host_Register`  | 2D    | browser composition root                                                             |
-| `server/headless_host.js`                                                                      | 357–381                               | 2D    | null renderer or stub (open question 4)                                              |
+| `server/headless_host.js`                                                                      | 357–381                               | 2D    | null renderer (decision 4), `Mod_SetLoadClientAssets(false)`                         |
+| `server/game_server.js`                                                                        | next to 394 (`ca_dedicated`)          | 2D    | one added line, `Mod_SetLoadClientAssets(false)`                                     |
 | `sv_phys.js`, `sv_user.js`, `sv_move.js`, `pr_cmds.js`, `world.js`, `server.js`, `host_cmd.js` | all                                   | 2E    |                                                                                      |
 
 **`sv_main.js` has one owner, 2E.** 2D needs nothing in it: the call at 339–343
@@ -1249,6 +1271,11 @@ Also these, which reach state the port replaces:
   keep working unchanged; if 2D copies instead, they need `session.newMap`, and
   their checksums must not change either way.
 
+- `tests/external_textures_test.js:11` and `gl_draw_palette255_test.js:8` import
+  `gl_model_upload.js`, whose import today registers the uploader
+  (`gl_model_upload.js:527`). When 2D removes that (2.2), a test that needs draw
+  data registers the uploader itself with `Mod_RegisterUploader`.
+
 A replacement must give each test a way to inject the same thing, or the PR
 updates the test in the same commit.
 
@@ -1265,12 +1292,13 @@ Per member:
 | `PR_ExecuteProgram`, `EDICT_TO_PROG`, `PROG_TO_EDICT`, `NEXT_EDICT`, `GetEdictFieldValue`                   | the progs module (core)                                 |
 | `PF_changeyaw`, `G_FLOAT`, `G_FLOAT_SET` (`SV_Move_SetCallbacks`)                                           | the progs profile's builtins: game (`GameModule.progs`) |
 | `V_CalcRoll` (`SV_User_SetCallbacks`)                                                                       | direct import of `v_roll.js`, as `sv_main.js:260` does  |
-| `SV_DropClient`, `NET_GetMessage`, `Cbuf_InsertText`, `Cmd_ExecuteString`, `host_client`, `set_host_client` | direct imports, or a `ServerContext` object 2E owns     |
+| `SV_DropClient`, `NET_GetMessage`, `Cbuf_InsertText`, `Cmd_ExecuteString`, `host_client`, `set_host_client` | direct imports, or the `ServerContext` 2E owns          |
 | `get_key_dest`                                                                                              | a host-level "local game paused" flag the client sets   |
 
-Recommendation: 2E turns these into direct imports or a `ServerContext` it owns,
-and only `SV_Move_SetCallbacks`' QuakeC members move toward `GameModule.progs`.
-Open question 2.
+Decided (decision 2): 2E turns these into direct imports plus a `ServerContext`
+it owns, and only `SV_Move_SetCallbacks`' QuakeC members move toward
+`GameModule.progs`. `SV_SetState`, `NET_SetServerState` and `PR_SetHostError`
+(1.6) go the same way.
 
 ## 4. Risks
 
@@ -1334,16 +1362,16 @@ match the first frame. The interfaces must keep both:
 
 ### 4.5 Behaviour changes
 
-- The headless host without a renderer (2.5): no `R_Init`, `R_NewMap`, warm-up
-  or draw-data model work. View computation (`V_CalcRefdef`) and the sound
-  listener stay exactly as today, because `V_RenderView` is still skipped and
-  the listener vectors stay zero.
+- The headless host without a renderer (2.5, decision 4): no `R_Init`,
+  `R_NewMap`, warm-up, draw-data model work or client assets (2.2). View
+  computation (`V_CalcRefdef`) and the sound listener stay exactly as today,
+  because `V_RenderView` is still skipped and the listener vectors stay zero.
 - `V_SetContentsColor` and `V_CalcBlend` moving from inside `R_SetupFrame` to
   `V_RenderView` (2.3, step 3). The `r_norefresh` and no-world gating is kept,
   and `R_PushDlights` still runs on refused frames; their order against
   `R_AnimateLight` and the frame counter changes, and `timerefresh` no longer
   calls them.
-- `drawviewmodel` computed by the client.
+- `drawviewmodel` computed by the client (decision 7).
 
 Each must be noted in the 2D PR body and checked: render bench checksums,
 headless tests, and a browser check of the viewmodel under invisibility and
@@ -1366,29 +1394,26 @@ death, underwater tint, and chase cam.
   no output (2.3), and what the stub game needs to load a map (2.7).
 - **Not done:** no engine code was written or run against these interfaces.
 
-## 6. Open questions for the user
+## 6. Decisions (2026-12-01)
 
-1. **Will a frame ever cross a worker boundary?** The design binds one object by
-   reference, which can't cross to a render worker. If a worker renderer is a
-   goal, the frame needs a flat, transferable layout (typed arrays only) now,
-   which is a bigger change to entity state.
-2. **The `SV_*` setters: direct imports or a `ServerContext`, rather than
-   `GameModule`?** What they carry is engine machinery (3.3). Recommended:
-   direct imports and a 2E-owned `ServerContext`; only the QuakeC members go to
-   the progs profile.
-3. **Fog state:** keep it in a three-free `gl_fog.js` (2.6), or move it into
-   `view.js` with the other client view state?
-4. **Headless host:** pass `null` (a behaviour change, cleaner: no `R_Init`,
-   `R_NewMap`, warm-up or draw-data model work), or keep a stub renderer that
-   implements the port with no-ops (no behaviour change)? Either way
-   `V_RenderView` stays skipped headless (2.5).
-5. **Renderer-private entity fields:** leave the ~20 underscore fields, move
-   them to one opaque `rdata` slot on `entity_t`, or a `WeakMap` in the
-   renderer? A `WeakMap` lookup per entity per frame costs more than a field.
-6. **`gl_draw.js` and the HUD:** it draws with Canvas2D and, once the filter
-   state moves (3.1), doesn't reach three, so this design leaves it out. Should
-   a `Draw2D` port come in Phase 2 or with the client in Phase 3?
-7. **`drawviewmodel`:** computing it client-side moves a game rule
-   (`IT_INVISIBILITY`, `STAT_HEALTH`) out of the renderer, where Hexen II would
-   need different rules anyway. Acceptable?
-8. **`R_Misc_SetCallbacks`** has no caller. Delete it in 2D?
+The user answered the open questions of the first draft on 2026-12-01, agreeing
+with each recommendation below. The sections above are written to match.
+
+1. **Worker boundary: not in Phase 2.** The frame stays bound by reference
+   (2.1). A flat, transferable layout is revisited in Phase 5, and only if
+   profiling shows the main thread is the bottleneck on low-end devices.
+2. **`SV_*` setters: direct imports plus a 2E-owned `ServerContext`** (3.3).
+   Only the QuakeC members go to the progs profile (`GameModule.progs`).
+3. **Fog state stays in a three-free `gl_fog.js`** (2.6). Moving it into
+   `view.js` is a Phase 3 job.
+4. **The headless host passes `null`** (2.5). `V_RenderView` stays skipped, the
+   sound listener stays zero, and with no renderer the host loads neither draw
+   data nor client assets (2.2), which settles the `isDedicated` split.
+5. **Renderer-private entity fields stay in Phase 2.** Phase 3 moves them to one
+   opaque `rdata` slot on `entity_t`. No `WeakMap`.
+6. **The `Draw2D` port comes in Phase 3**, with the client. `gl_draw.js` stays a
+   plain import in Phase 2 (3.1).
+7. **`drawviewmodel` is computed client-side.** 2D's browser check covers the
+   viewmodel under invisibility and death, the underwater tint and chase cam
+   (4.5).
+8. **2D deletes `R_Misc_SetCallbacks`**, which has no caller (1.6).
