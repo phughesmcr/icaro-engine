@@ -1227,6 +1227,8 @@ Deno.test("RTC: a guest whose map download is slow, and whose first rejoin fails
   const { COM_SetLooseFileBasePath, COM_FindFile } = await import(
     "../src/core/pak.js"
   );
+  // cl_state's cl_main.c calls, as CL_Init sets them
+  await (await import("./client_bind.js")).TC_InitClMain();
   const clr = await import("../src/games/quake/cl_reconnect.js");
   const { PROTOCOL_VERSION, svc_serverinfo } = await import(
     "../src/games/quake/protocol.js"

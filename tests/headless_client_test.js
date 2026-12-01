@@ -25,6 +25,12 @@ import { Cvar_FindVar } from "../src/core/cvar.js";
 import { game_client_state } from "../src/core/game_client.ts";
 import { createQuakeClient } from "../src/games/quake/cl_game.js";
 import { quakeTempEntities } from "../src/games/quake/cl_tent.js";
+import { cl_state } from "../src/games/quake/cl_state.ts";
+import {
+  CL_ClearState,
+  CL_Disconnect,
+  CL_SignonReply,
+} from "../src/games/quake/cl_main.js";
 
 function assert(cond, message) {
   if (cond !== true) {
@@ -61,6 +67,10 @@ Deno.test("headless: CL_Host_Register installs Quake's GameClient", () => {
     game_client_state.tempEntities === quakeTempEntities,
     "game_client_state.tempEntities is not cl_tent.js's",
   );
+  // CL_Init gave cl_state the cl_main.c calls the client's lower modules make
+  assert(cl_state.CL_Disconnect === CL_Disconnect, "CL_Disconnect");
+  assert(cl_state.CL_ClearState === CL_ClearState, "CL_ClearState");
+  assert(cl_state.CL_SignonReply === CL_SignonReply, "CL_SignonReply");
   // initMenus, initScreen and initHud ran in Host_Init
   for (const name of ["menu_main", "menu_quit", "+showscores"]) {
     assert(Cmd_Exists(name), name + " not registered");

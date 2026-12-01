@@ -40,7 +40,7 @@ import {
   CSHIFT_POWERUP,
   NUM_CSHIFTS,
 } from "./client.js";
-import { cl_forwardspeed } from "./cl_input.js";
+import { cl_forwardspeed } from "./cl_shared.js";
 import { Fog_FillFrame } from "../../core/gl_fog.js";
 import { con_state } from "../../core/con_state.ts";
 import { scr_viewsize } from "./scr_state.ts";

@@ -12,6 +12,10 @@ const { CL_ParseServerMessage, cl_icaro } = await import(
 const { cl, cls, ca_connected, ca_disconnected } = await import(
   "../src/games/quake/client.js"
 );
+// The client's lower modules no longer import cl_main.js (CL_Host_Register
+// does); load it and give cl_state its calls as CL_Init would
+const { TC_InitClMain } = await import("./client_bind.js");
+await TC_InitClMain();
 const { SV_SendServerinfo } = await import("../src/games/quake/sv_main.js");
 const { client_t, sv, svs } = await import("../src/games/quake/server.ts");
 const net = await import("../src/core/net.js");

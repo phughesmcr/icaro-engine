@@ -17,13 +17,13 @@ import {
 import { svc_disconnect, svc_nop } from "./protocol.js";
 import { VectorCopy } from "../../core/mathlib.ts";
 import { ca_connected, ca_disconnected, cl, cls, SIGNONS } from "./client.js";
-import { CL_Disconnect } from "./cl_main.js";
 import { Host_Error } from "./host.js";
 import { Host_Cmd_SetClientHooks } from "./host_cmd.js";
 import { NET_GetMessage } from "../../core/net_main.js";
 import { COM_EnsureFile, COM_FindFile } from "../../core/pak.js";
 import { UD_KeepDemo } from "../../platform/storage_port.ts";
 import { host_timing } from "./host_state.ts";
+import { cl_state } from "./cl_state.ts";
 import { cmd_state } from "../../core/cmd_state.ts";
 import { msg_state } from "../../core/msg_state.ts";
 
@@ -283,7 +283,7 @@ export function CL_DemoFetchFile(filename) {
     demo_holding = false;
     if (success !== true) {
       cls.demonum = -1;
-      CL_Disconnect();
+      cl_state.CL_Disconnect();
     } else if (cls.timedemo) {
       // the hold doesn't count: start timing again from here
       cls.td_startframe = host_timing.host_framecount;
@@ -399,7 +399,7 @@ export function CL_PlayDemo_f() {
   }
 
   // disconnect from server
-  CL_Disconnect();
+  cl_state.CL_Disconnect();
 
   // open the demo file
   let name = Cmd_Argv(1);
@@ -422,7 +422,7 @@ export function CL_PlayDemo_f() {
 
 /** Play a demo from an ArrayBuffer (browser-specific entry point) */
 export function CL_PlayDemoFromData(data) {
-  CL_Disconnect();
+  cl_state.CL_Disconnect();
   demo_holding = false;
   demo_holdid++;
 

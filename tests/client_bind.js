@@ -13,6 +13,7 @@ import { qc_services } from "../src/games/quake/qc_services.ts";
 import { cl, cls } from "../src/games/quake/client.js";
 import { sv } from "../src/games/quake/server.ts";
 import { host_timing } from "../src/games/quake/host_state.ts";
+import { cl_state } from "../src/games/quake/cl_state.ts";
 
 const defaults = { ...qc_services };
 const engine = { cl, cls, sv, host_timing };
@@ -78,4 +79,15 @@ export function TC_RestoreState() {
     obj[key] = value;
   }
   saved.length = 0;
+}
+
+/**
+ * Loads cl_main.js (it registers the input port) and gives cl_state the
+ * cl_main.c calls CL_Init would, for tests that run no Host_Init.
+ */
+export async function TC_InitClMain() {
+  const m = await import("../src/games/quake/cl_main.js");
+  cl_state.CL_Disconnect = m.CL_Disconnect;
+  cl_state.CL_ClearState = m.CL_ClearState;
+  cl_state.CL_SignonReply = m.CL_SignonReply;
 }

@@ -96,6 +96,7 @@ import {
 import { cl_particles } from "./cl_frame.js";
 import { cl_state } from "./cl_state.ts";
 import { game_client_state } from "../../core/game_client.ts";
+import { cl_shownet, lookspring, lookstrafe } from "./cl_shared.js";
 import {
   Host_ClearMemory,
   Host_Error,
@@ -138,11 +139,8 @@ export { cl_nopred, cl_simangles, cl_simorg, cl_simvel };
 export const cl_name = new cvar_t("_cl_name", "player", true);
 export const cl_color = new cvar_t("_cl_color", "0", true);
 
-export const cl_shownet = new cvar_t("cl_shownet", "0"); // can be 0, 1, or 2
 export const cl_nolerp = new cvar_t("cl_nolerp", "0");
 
-export const lookspring = new cvar_t("lookspring", "0", true, false, URL_SAFE);
-export const lookstrafe = new cvar_t("lookstrafe", "0", true, false, URL_SAFE);
 export const sensitivity = new cvar_t(
   "sensitivity",
   "3",
@@ -1499,6 +1497,11 @@ export function CL_SendCmd() {
 export function CL_Init() {
   SZ_Alloc(cls.message, 1024);
 
+  // for cl_input.js, cl_demo.js and cl_parse.js, which don't import this one
+  cl_state.CL_Disconnect = CL_Disconnect;
+  cl_state.CL_ClearState = CL_ClearState;
+  cl_state.CL_SignonReply = CL_SignonReply;
+
   // Web-only: reconnect after a lost connection (cl_reconnect.js)
   CLR_Init({
     connect: async (host) => {
@@ -1637,6 +1640,10 @@ Host_SetClientHooks({
   sendCmd: CL_SendCmd,
   readFromServer: CL_ReadFromServer,
 });
+
+// cl_main.c's cvars, defined in cl_shared.js so the client's lower modules
+// needn't import this one
+export { cl_shownet, lookspring, lookstrafe };
 
 INPUT_RegisterPort({
   lookstrafe,
