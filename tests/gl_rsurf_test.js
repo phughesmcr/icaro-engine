@@ -694,6 +694,40 @@ Deno.test("DrawGLWaterPoly keeps DrawGLPoly's geometry for the shader warp", () 
   assertEqual(gl_rsurf.DrawGLWaterPoly(null, normal), undefined, "no poly");
 });
 
+// R_BuildWorldMeshes feeds BatchedMesh a reused scratch geometry per
+// triangle count instead of a DrawGLPoly geometry per surface; the vertices
+// must stay the same, with SURF_PLANEBACK flipping the normal.
+Deno.test("R_WorldSurfaceGeometry matches DrawGLPoly", () => {
+  const verts = new Float32Array(5 * 7);
+  for (let i = 0; i < verts.length; i++) verts[i] = i * 0.25 - 3;
+  const p = { numverts: 5, verts: verts };
+  const pn = new Float32Array([0.6, -0.8, 0]);
+  const plane = { normal: pn };
+  for (const flags of [0, gl_rmain.SURF_PLANEBACK]) {
+    const surf = { flags: flags, polys: p, plane: plane };
+    const flipped = flags !== 0 ? [-pn[0], -pn[1], -pn[2]] : pn;
+    const want = gl_rsurf.DrawGLPoly(p, flipped);
+    const got = gl_rsurf.R_WorldSurfaceGeometry({ surf: surf });
+    for (const name of ["position", "normal", "uv", "uv1"]) {
+      const a = got.getAttribute(name).array;
+      const b = want.getAttribute(name).array;
+      assertEqual(a.length, b.length, `${name} length (flags ${flags})`);
+      for (let i = 0; i < a.length; i++) {
+        assertEqual(a[i], b[i], `${name}[${i}] (flags ${flags})`);
+      }
+    }
+  }
+
+  const noPlane = gl_rsurf.R_WorldSurfaceGeometry({
+    surf: { flags: 0, polys: p, plane: null },
+  });
+  assertEqual(noPlane.getAttribute("normal").array[2], 1, "default normal z");
+  const again = gl_rsurf.R_WorldSurfaceGeometry({
+    surf: { flags: 0, polys: p, plane: plane },
+  });
+  assertEqual(again, noPlane, "one scratch geometry per triangle count");
+});
+
 // gl_rsurf.c DrawGLWaterPoly reads realtime each frame; R_DrawWorld feeds it
 // to the TSL uniform.
 Deno.test("R_DrawWorld advances the underwater warp time from realtime", async () => {
