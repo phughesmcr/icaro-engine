@@ -7,6 +7,7 @@
 // mod_brush.js, mod_alias.js and mod_sprite.js; texture and GPU work in
 // gl_model_upload.js.
 
+import { URL_SAFE } from "../platform/trust.ts";
 import {
   IDPOLYHEADER,
   IDSPRITEHEADER,
@@ -115,6 +116,7 @@ export const gl_texture_anisotropy = {
   string: "1",
   value: 1,
   archive: true,
+  flags: URL_SAFE,
 };
 
 /** Delegates to the registered renderer's GL_LoadTexture, or null on CPU-only. */

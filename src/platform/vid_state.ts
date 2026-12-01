@@ -4,12 +4,15 @@
 // register into this module so core and game modules never import browser-only
 // files directly.
 
+import { URL_SAFE } from "./trust.ts";
+
 export interface CvarDesc {
   name: string;
   string: string;
   value: number;
   archive?: boolean;
   server?: boolean;
+  flags?: number; // trust.ts: SERVER_OK, URL_SAFE
 }
 
 export interface VidDriver {
@@ -197,6 +200,7 @@ export const vid_dprcap: CvarDesc = {
   string: "0",
   value: 0,
   archive: true,
+  flags: URL_SAFE,
 };
 
 export const vid_vsync: CvarDesc = {

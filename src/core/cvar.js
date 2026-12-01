@@ -23,6 +23,7 @@ import {
 // Cvar_RegisterVariable(host_framerate);
 
 import { Q_atof } from "./sz.ts";
+import { URL_SAFE } from "../platform/trust.ts";
 import { Con_Printf } from "./com_args.ts";
 import {
   Cmd_AddCommand,
@@ -63,11 +64,12 @@ function Cvar_LoadFromStorage(name) {
 }
 
 export class cvar_t {
-  constructor(name, string, archive, server) {
+  constructor(name, string, archive, server, flags) {
     this.name = name;
     this.string = string || "";
     this.archive = archive || false; // set to true to cause it to be saved to vars.rc
     this.server = server || false; // notifies players when changed
+    this.flags = flags === undefined ? 0 : flags; // platform/trust.ts
     this.value = Q_atof(this.string);
     this.default_string = null; // johnfitz: the value "reset" restores, set by Cvar_RegisterVariable
     // Quakespasm-Spiked's CVAR_USERDEFINED: made by set or seta (Cvar_Create)
@@ -199,13 +201,20 @@ export function Cvar_Set(var_name, value) {
 
 /**
  * Web-only: sets a cvar for this page load without saving it (a URL
- * parameter's value; see cvar_url_saved). The saved config keeps the value
+ * parameter's value; see cvar_url_saved). Only a cvar with the URL_SAFE
+ * flag; any other is refused. The saved config keeps the value
  * the cvar had before, until the player changes the cvar themselves.
  */
 export function Cvar_SetTransient(var_name, value) {
   const _var = Cvar_FindVar(var_name);
   if (_var === null) {
     Con_Printf("Cvar_SetTransient: variable " + var_name + " not found\n");
+    return;
+  }
+  // only a URL_SAFE cvar (platform/trust.ts): a cvar without the flag is
+  // refused even if url_config.js passed its value
+  if ((_var.flags & URL_SAFE) === 0) {
+    Con_Printf("Cvar_SetTransient: " + var_name + " is not URL_SAFE\n");
     return;
   }
 
@@ -232,6 +241,10 @@ export function Cvar_SetValue(var_name, value) {
 
 /** Adds a freestanding variable to the variable list. */
 export function Cvar_RegisterVariable(variable) {
+  // web-only: a cvar defined as an object literal may leave out its trust
+  // flags, which means untrusted (platform/trust.ts)
+  if (variable.flags === undefined) variable.flags = 0;
+
   // first check to see if it has already been defined
   const existing = Cvar_FindVar(variable.name);
   if (existing !== null && existing.userdefined === true) {

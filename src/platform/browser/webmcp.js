@@ -6,9 +6,10 @@
 // Opt-in: nothing is registered until the player sets the archived `webmcp`
 // cvar to 1 (console or saved config). main.js registers the cvar and calls
 // WebMCP_Sync every frame, so changing it registers or removes the tools
-// live. A URL can't set it (it isn't in url_config.js's ?cfg. allowlist) and
-// nor can a remote server (it isn't in cmd.js cmd_server_allowed): icaro_cmd
-// runs any console command, so only the player may turn this on.
+// live. A URL can't set it (it has no URL_SAFE flag and no url_config.js
+// value check) and nor can a remote server (it has no SERVER_OK flag; see
+// platform/trust.ts): icaro_cmd runs any console command, so only the player
+// may turn this on.
 
 /**
  * The `webmcp` cvar: 1 registers the agent tools with the browser's WebMCP

@@ -1,5 +1,6 @@
 // Ported from: WinQuake/r_part.c -- particle system
 
+import { URL_SAFE } from "../platform/trust.ts";
 import * as THREE from "three";
 import { VectorCopy, VectorNormalize, VectorSubtract } from "./mathlib.ts";
 import { r_avertexnormals } from "./anorm_dots.ts";
@@ -115,6 +116,7 @@ export const r_particles = {
   string: "1",
   value: 1,
   archive: true,
+  flags: URL_SAFE,
 };
 
 /**

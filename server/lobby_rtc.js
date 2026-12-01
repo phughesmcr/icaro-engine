@@ -13,7 +13,9 @@
 //
 // Nothing here uses Deno, Worker or socket APIs, and nothing keeps a timer:
 // the caller passes `now`, sends the frames each call returns, and calls
-// prune() now and then. A Durable Object loses its memory when it
+// prune() now and then to learn which sockets to close. A request also drops
+// stale sessions, never its own; the next prune() returns those too. A
+// Durable Object loses its memory when it
 // hibernates, so each session's state is a plain record (record()) that the
 // caller can store with its socket and hand back to restore().
 //
@@ -100,6 +102,15 @@ export const RTC_LOBBY_LIMITS = {
 // After a failed refresh, a host's next try for fresh ICE servers
 const ICE_RETRY_MS = 60 * 1000;
 
+/**
+ * LOBBY_ERROR for a LOBBY_HOST or LOBBY_JOIN on a socket the lobby gave up
+ * on before it could answer. It must not start with "Room not found", which
+ * a client reads as the room having ended.
+ */
+export const LOBBY_TIMED_OUT = "The lobby timed out. Try again.";
+
+const ROOM_NOT_FOUND = "Room not found. The game may have ended.";
+
 const SIGNAL_KINDS = new Set(["offer", "answer", "candidate"]);
 const PEER_ID_PATTERN = /^p[A-HJ-NP-Z2-9]{12}$/;
 
@@ -107,10 +118,16 @@ const _encoder = new TextEncoder();
 const _decoder = new TextDecoder();
 
 /**
- * [type u8][len u16le][payload]. Throws if the payload is too large.
+ * [type u8][len u16le][payload]. Throws a RangeError if the payload does not
+ * fit the 16-bit length.
  */
 export function Lobby_EncodeFrame(type, data) {
-  if (data.length > MAX_FRAME_PAYLOAD) throw new Error("Lobby frame too large");
+  if (data.length > MAX_FRAME_PAYLOAD) {
+    throw new RangeError(
+      "Lobby frame payload too large (" + data.length + " > " +
+        MAX_FRAME_PAYLOAD + " bytes)",
+    );
+  }
   const frame = new Uint8Array(3 + data.length);
   frame[0] = type;
   frame[1] = data.length & 0xff;
@@ -284,6 +301,7 @@ export class RtcLobby {
     this.sessions = new Map(); // session id -> session
     this.rooms = new Map(); // room code -> host session
     this.peers = new Map(); // peer id -> joiner session
+    this.expired = []; // ids of dropped sessions, until prune() returns them
     this.hostLimiter = createRateLimiter(
       limits.hostsPerIpPerWindow,
       limits.hostWindowMs,
@@ -319,6 +337,7 @@ export class RtcLobby {
       joined: null,
       peerId: null,
       alias: null,
+      expired: false, // true once dropped as stale
     });
   }
 
@@ -342,6 +361,7 @@ export class RtcLobby {
       joined: null,
       peerId: null,
       alias: null,
+      expired: false,
     };
     if (
       session.role === "host" && record.room !== null &&
@@ -417,28 +437,23 @@ export class RtcLobby {
   /**
    * Drop hosts whose heartbeat is too old, joiners that have had their
    * time, and sockets that never hosted or joined. Returns their session
-   * ids: the caller closes those sockets.
+   * ids, with those requests have dropped since the last call: the caller
+   * closes those sockets.
    */
   prune(now) {
-    const gone = [];
-    for (const s of this.sessions.values()) {
-      const stale = s.role === "host" ?
-        now - s.room.lastHeartbeat > this.limits.heartbeatTimeoutMs :
-        s.role === "joiner" ?
-        now - s.openedAt > this.limits.joinerLifetimeMs :
-        now - s.openedAt > this.limits.requestTimeoutMs;
-      if (stale) gone.push(s.sid);
-    }
-    for (const sid of gone) this.close(sid);
+    this._expire(now, null);
+    const gone = this.expired;
+    this.expired = [];
     return gone;
   }
 
   /**
    * Public rooms hosted in browsers, as LOBBY_LIST shows them: at most
-   * maxListedRooms, so the reply fits in one frame.
+   * maxListedRooms, so the reply fits in one frame. `sid` is the session
+   * asking, if it is one of this lobby's.
    */
-  listRooms(now) {
-    this.prune(now);
+  listRooms(now, sid = null) {
+    this._expire(now, sid);
     const rooms = [];
     for (const host of this.rooms.values()) {
       if (rooms.length >= this.limits.maxListedRooms) break;
@@ -476,6 +491,60 @@ export class RtcLobby {
       default:
         return null;
     }
+  }
+
+  /**
+   * handle() for a host's or joiner's socket, which stays open: a request
+   * handle() leaves to the caller isn't available on it.
+   */
+  async handleLongLived(sid, type, data, now) {
+    return await this.handle(sid, type, data, now) ??
+      [_error(sid, "Not available on this connection")];
+  }
+
+  /**
+   * The LOBBY_ERROR text for a LOBBY_JOIN of browser-room code `code` over a
+   * transport that can't keep a socket open to signal. It says whether the
+   * room exists, so it shares the limit on misses.
+   */
+  refuseJoin(code, ip, now) {
+    const found = this._findRoom(code, ip, now, null);
+    return typeof found === "string" ?
+      found :
+      "This room is hosted in a browser. Join it over WebSocket.";
+  }
+
+  // Drop stale sessions and queue their ids for prune(). `keep` is the
+  // session whose request this is: its reply is still to come.
+  _expire(now, keep) {
+    const stale = [];
+    for (const s of this.sessions.values()) {
+      if (s.sid === keep) continue;
+      const old = s.role === "host" ?
+        now - s.room.lastHeartbeat > this.limits.heartbeatTimeoutMs :
+        s.role === "joiner" ?
+        now - s.openedAt > this.limits.joinerLifetimeMs :
+        now - s.openedAt > this.limits.requestTimeoutMs;
+      if (old) stale.push(s);
+    }
+    for (const s of stale) {
+      s.expired = true;
+      this.close(s.sid);
+      this.expired.push(s.sid);
+    }
+  }
+
+  // The host session of room `code` for client `ip`, or the LOBBY_ERROR
+  // text to send instead
+  _findRoom(code, ip, now, keep) {
+    if (this.joinMissLimiter.canTake(ip, now) === false) {
+      return "Too many attempts. Wait a minute and try again.";
+    }
+    this._expire(now, keep);
+    const host = this.rooms.get(code);
+    if (host !== undefined) return host;
+    this.joinMissLimiter.tryTake(ip, now);
+    return ROOM_NOT_FOUND;
   }
 
   _count(predicate) {
@@ -534,7 +603,7 @@ export class RtcLobby {
     if (s.role !== null) {
       return [_error(s.sid, "This connection already has a room")];
     }
-    this.prune(now);
+    this._expire(now, s.sid);
     const config = _parseJson(data);
     if (config === null) return [_error(s.sid, "Invalid room config")];
 
@@ -573,12 +642,14 @@ export class RtcLobby {
             _error(s.sid, gate.error),
         ];
       }
-      // The socket closed, or another LOBBY_HOST on it won, while
-      // Siteverify answered
-      if (this.sessions.get(s.sid) !== s) return [];
-      if (s.role !== null) {
-        return [_error(s.sid, "This connection already has a room")];
-      }
+    }
+    // While Siteverify answered, another request may have dropped this
+    // session, its socket may have closed, or another LOBBY_HOST on it may
+    // have won
+    if (s.expired === true) return [_error(s.sid, LOBBY_TIMED_OUT)];
+    if (this.sessions.get(s.sid) !== s) return [];
+    if (s.role !== null) {
+      return [_error(s.sid, "This connection already has a room")];
     }
 
     if (this.rooms.size >= this.limits.maxRooms) {
@@ -643,15 +714,8 @@ export class RtcLobby {
     const code = text.toUpperCase();
     if (RTC_ROOM_CODE_PATTERN.test(code) === false) return null;
 
-    if (this.joinMissLimiter.canTake(s.ip, now) === false) {
-      return [_error(s.sid, "Too many attempts. Wait a minute and try again.")];
-    }
-    this.prune(now);
-    const host = this.rooms.get(code);
-    if (host === undefined) {
-      this.joinMissLimiter.tryTake(s.ip, now);
-      return [_error(s.sid, "Room not found. The game may have ended.")];
-    }
+    const host = this._findRoom(code, s.ip, now, s.sid);
+    if (typeof host === "string") return [_error(s.sid, host)];
     if (s.role !== null) {
       return [_error(s.sid, "This connection already has a room")];
     }
@@ -706,7 +770,7 @@ export class RtcLobby {
       if (signal.to.toUpperCase() !== s.joined) return [];
       const host = this.rooms.get(s.joined);
       if (host === undefined) {
-        return [_error(s.sid, "Room not found. The game may have ended.")];
+        return [_error(s.sid, ROOM_NOT_FOUND)];
       }
       // The joiner's driver matches replies against the code it used
       s.alias = signal.to;

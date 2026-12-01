@@ -1,5 +1,6 @@
 // Ported from: WinQuake/cl_input.c -- builds an intended movement command to send to the server
 
+import { SERVER_OK, URL_SAFE } from "../../platform/trust.ts";
 import { PITCH, ROLL, YAW } from "./quakedef.js";
 import {
   Con_Printf,
@@ -314,26 +315,92 @@ export function CL_KeyState(key) {
   return val;
 }
 
-export const cl_upspeed = new cvar_t("cl_upspeed", "200");
-export const cl_forwardspeed = new cvar_t("cl_forwardspeed", "200", true);
-export const cl_backspeed = new cvar_t("cl_backspeed", "200", true);
-export const cl_sidespeed = new cvar_t("cl_sidespeed", "350");
+export const cl_upspeed = new cvar_t(
+  "cl_upspeed",
+  "200",
+  false,
+  false,
+  URL_SAFE,
+);
+export const cl_forwardspeed = new cvar_t(
+  "cl_forwardspeed",
+  "200",
+  true,
+  false,
+  URL_SAFE,
+);
+export const cl_backspeed = new cvar_t(
+  "cl_backspeed",
+  "200",
+  true,
+  false,
+  URL_SAFE,
+);
+export const cl_sidespeed = new cvar_t(
+  "cl_sidespeed",
+  "350",
+  false,
+  false,
+  URL_SAFE,
+);
 
-export const cl_movespeedkey = new cvar_t("cl_movespeedkey", "2.0");
+export const cl_movespeedkey = new cvar_t(
+  "cl_movespeedkey",
+  "2.0",
+  false,
+  false,
+  URL_SAFE,
+);
 // johnfitz -- variable pitch clamping (FitzQuake/QuakeSpasm/Ironwail cl_main.c).
 // Defaults are id's hard-coded 80 / -70; FitzQuake's are 90 / -90.
-export const cl_maxpitch = new cvar_t("cl_maxpitch", "80", true);
-export const cl_minpitch = new cvar_t("cl_minpitch", "-70", true);
+export const cl_maxpitch = new cvar_t(
+  "cl_maxpitch",
+  "80",
+  true,
+  false,
+  URL_SAFE,
+);
+export const cl_minpitch = new cvar_t(
+  "cl_minpitch",
+  "-70",
+  true,
+  false,
+  URL_SAFE,
+);
 
-export const cl_yawspeed = new cvar_t("cl_yawspeed", "140");
-export const cl_pitchspeed = new cvar_t("cl_pitchspeed", "150");
+export const cl_yawspeed = new cvar_t(
+  "cl_yawspeed",
+  "140",
+  false,
+  false,
+  URL_SAFE,
+);
+export const cl_pitchspeed = new cvar_t(
+  "cl_pitchspeed",
+  "150",
+  false,
+  false,
+  URL_SAFE,
+);
 
-export const cl_anglespeedkey = new cvar_t("cl_anglespeedkey", "1.5");
+export const cl_anglespeedkey = new cvar_t(
+  "cl_anglespeedkey",
+  "1.5",
+  false,
+  false,
+  URL_SAFE,
+);
 
 // QuakeSpasm cl_input.c: 1 runs without holding the speed key, which then
 // walks. Deviation: Ironwail defaults it to 1; QuakeSpasm's 0 keeps id's
 // behaviour (the menu's Always Run sets cl_forwardspeed 400 instead).
-export const cl_alwaysrun = new cvar_t("cl_alwaysrun", "0", true);
+export const cl_alwaysrun = new cvar_t(
+  "cl_alwaysrun",
+  "0",
+  true,
+  false,
+  URL_SAFE,
+);
 
 /** Moves the local angle positions */
 export function CL_AdjustAngles() {
@@ -603,7 +670,8 @@ export function CL_InitInput() {
   Cmd_AddCommand("+right", IN_RightDown);
   Cmd_AddCommand("-right", IN_RightUp);
   Cmd_AddCommand("+forward", IN_ForwardDown);
-  Cmd_AddCommand("-forward", IN_ForwardUp);
+  // SERVER_OK: progs_dump cutscene.qc
+  Cmd_AddCommand("-forward", IN_ForwardUp, SERVER_OK);
   Cmd_AddCommand("+back", IN_BackDown);
   Cmd_AddCommand("-back", IN_BackUp);
   Cmd_AddCommand("+lookup", IN_LookupDown);
@@ -611,7 +679,8 @@ export function CL_InitInput() {
   Cmd_AddCommand("+lookdown", IN_LookdownDown);
   Cmd_AddCommand("-lookdown", IN_LookdownUp);
   Cmd_AddCommand("+strafe", IN_StrafeDown);
-  Cmd_AddCommand("-strafe", IN_StrafeUp);
+  // SERVER_OK: progs_dump cutscene.qc
+  Cmd_AddCommand("-strafe", IN_StrafeUp, SERVER_OK);
   Cmd_AddCommand("+moveleft", IN_MoveleftDown);
   Cmd_AddCommand("-moveleft", IN_MoveleftUp);
   Cmd_AddCommand("+moveright", IN_MoverightDown);
@@ -619,7 +688,8 @@ export function CL_InitInput() {
   Cmd_AddCommand("+speed", IN_SpeedDown);
   Cmd_AddCommand("-speed", IN_SpeedUp);
   Cmd_AddCommand("+attack", IN_AttackDown);
-  Cmd_AddCommand("-attack", IN_AttackUp);
+  // SERVER_OK: quakec client.qc PutClientInServer: no firing on respawn
+  Cmd_AddCommand("-attack", IN_AttackUp, SERVER_OK);
   Cmd_AddCommand("+use", IN_UseDown);
   Cmd_AddCommand("-use", IN_UseUp);
   Cmd_AddCommand("+jump", IN_JumpDown);

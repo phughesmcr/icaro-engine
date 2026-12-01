@@ -1,5 +1,6 @@
 // Ported from: WinQuake/render.h -- public interface to refresh functions
 
+import { URL_SAFE } from "../platform/trust.ts";
 import {
   dlight_t,
   efrag_t,
@@ -65,12 +66,14 @@ export const r_lerpmodels = {
   string: "0",
   value: 0,
   archive: true,
+  flags: URL_SAFE,
 };
 export const r_lerpmove = {
   name: "r_lerpmove",
   string: "0",
   value: 0,
   archive: true,
+  flags: URL_SAFE,
 };
 export const r_nolerp_list = {
   name: "r_nolerp_list",

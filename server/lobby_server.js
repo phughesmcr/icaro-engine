@@ -16,6 +16,8 @@ import {
 import {
   createRateLimiter,
   LOBBY_CREATE,
+  Lobby_DecodeFrame,
+  Lobby_EncodeFrame as encodeFrame,
   LOBBY_ERROR,
   LOBBY_HEARTBEAT,
   LOBBY_HOST,
@@ -25,6 +27,7 @@ import {
   LOBBY_SIGNAL,
   LOBBY_VERIFY,
   Lobby_WantsRtcRooms,
+  MAX_FRAME_PAYLOAD,
   RTC_LOBBY_LIMITS,
   RTC_ROOM_CODE_PATTERN,
   RtcLobby,
@@ -85,7 +88,7 @@ export const LIMITS = {
   maxProxiesPerIp: 16, // WebSocket room connections proxied per client IP
 };
 
-export const MAX_FRAME_PAYLOAD = 0xffff;
+export { encodeFrame, MAX_FRAME_PAYLOAD };
 
 // Parse command line arguments
 function parseArgs() {
@@ -332,25 +335,6 @@ async function readFramedMessage(reader) {
 }
 
 /**
- * Build a [type:1][length:2][data:N] frame. Throws if the payload does not
- * fit the 16-bit length field.
- */
-export function encodeFrame(type, data) {
-  if (data.length > MAX_FRAME_PAYLOAD) {
-    throw new RangeError(
-      "Lobby frame payload too large (" + data.length + " > " +
-        MAX_FRAME_PAYLOAD + " bytes)",
-    );
-  }
-  const frame = new Uint8Array(3 + data.length);
-  frame[0] = type;
-  frame[1] = data.length & 0xff;
-  frame[2] = (data.length >> 8) & 0xff;
-  frame.set(data, 3);
-  return frame;
-}
-
-/**
  * Send a framed message
  */
 async function sendFramedMessage(writer, type, data) {
@@ -508,11 +492,7 @@ export async function handleLobbyRequest(msg, ip, address) {
           roomId,
           address,
         );
-        return errorReply(
-          rtcLobby.hasRoom(roomId) ?
-            "This room is hosted in a browser. Join it over WebSocket." :
-            "Room not found. The game may have ended.",
-        );
+        return errorReply(rtcLobby.refuseJoin(roomId, ip, Date.now()));
       }
       let room = ROOM_ID_PATTERN.test(roomId) ?
         RoomManager_GetRoom(roomId) :
@@ -825,13 +805,11 @@ function isRtcRequest(type, data) {
     );
 }
 
+// A text message (not an ArrayBuffer) is malformed too
 function decodeLobbyFrame(raw) {
-  const bytes = raw instanceof ArrayBuffer ? new Uint8Array(raw) : null;
-  const length = bytes !== null && bytes.length >= 3 ?
-    bytes[1] | (bytes[2] << 8) :
-    -1;
-  if (bytes === null || length < 0 || bytes.length !== 3 + length) return null;
-  return { type: bytes[0], data: bytes.subarray(3) };
+  return Lobby_DecodeFrame(
+    raw instanceof ArrayBuffer ? new Uint8Array(raw) : null,
+  );
 }
 
 function sendRtcFrames(frames) {
@@ -906,16 +884,9 @@ export function serveLobbySocket(socket, ip, address, release) {
       return;
     }
     if (sid === null) return;
-    const frames = await rtcLobby.handle(sid, msg.type, msg.data, Date.now());
-    if (frames === null) {
-      sendRtcFrames([{
-        to: sid,
-        type: LOBBY_ERROR,
-        data: new TextEncoder().encode("Not available on this connection"),
-      }]);
-    } else {
-      sendRtcFrames(frames);
-    }
+    sendRtcFrames(
+      await rtcLobby.handleLongLived(sid, msg.type, msg.data, Date.now()),
+    );
   };
 
   socket.onmessage = async (event) => {

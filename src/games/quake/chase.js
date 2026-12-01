@@ -1,5 +1,6 @@
 // Ported from: WinQuake/chase.c -- chase camera code
 
+import { URL_SAFE } from "../../platform/trust.ts";
 import { PITCH } from "./quakedef.js";
 import { Cvar_RegisterVariable, cvar_t } from "../../core/cvar.js";
 import {
@@ -13,10 +14,28 @@ import {
 import { cl } from "./client.js";
 import { r_refdef, R_SetViewHooks } from "../../core/render.js";
 
-export const chase_back = new cvar_t("chase_back", "100");
-export const chase_up = new cvar_t("chase_up", "16");
-export const chase_right = new cvar_t("chase_right", "0");
-export const chase_active = new cvar_t("chase_active", "0");
+export const chase_back = new cvar_t(
+  "chase_back",
+  "100",
+  false,
+  false,
+  URL_SAFE,
+);
+export const chase_up = new cvar_t("chase_up", "16", false, false, URL_SAFE);
+export const chase_right = new cvar_t(
+  "chase_right",
+  "0",
+  false,
+  false,
+  URL_SAFE,
+);
+export const chase_active = new cvar_t(
+  "chase_active",
+  "0",
+  false,
+  false,
+  URL_SAFE,
+);
 
 R_SetViewHooks({ chase_active });
 

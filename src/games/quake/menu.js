@@ -1,5 +1,6 @@
 // Ported from: WinQuake/menu.c, WinQuake/menu.h -- menu system
 
+import { URL_SAFE } from "../../platform/trust.ts";
 import { Cbuf_AddText } from "../../core/cmd.js";
 import { Storage_GetSetting } from "../../platform/storage_port.ts";
 import { Cmd_AddCommand } from "../../core/cmd.js";
@@ -662,6 +663,7 @@ export const scr_menuscale = {
   string: "0",
   value: 0,
   archive: true,
+  flags: URL_SAFE,
 };
 
 /**

@@ -1,5 +1,6 @@
 // Ported from: WinQuake/console.c, WinQuake/console.h -- developer console
 
+import { URL_SAFE } from "../platform/trust.ts";
 import { INPUT_RegisterPort } from "../platform/input_port.ts";
 import {
   HOSTHIDDEN_RegisterPort,
@@ -56,7 +57,12 @@ let con_current = 0; // where next message will be printed
 let con_x = 0; // offset in current line for next print
 let con_text = null;
 
-const con_notifytime = { name: "con_notifytime", string: "3", value: 3 }; // seconds
+const con_notifytime = {
+  name: "con_notifytime",
+  string: "3",
+  value: 3,
+  flags: URL_SAFE,
+}; // seconds
 
 const con_times = new Float32Array(NUM_CON_TIMES); // realtime time the line was generated
 
