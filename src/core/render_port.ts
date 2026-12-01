@@ -210,8 +210,6 @@ export interface RenderFeedback {
 export interface Renderer {
   /**
    * CL_Host_Register: binds the client's frame and world once (2.1, 2.2).
-   * Not in the design doc's port: the doc has the client hand the frame over
-   * "at registration" without naming the call.
    */
   bind(frame: RenderFrame, world: RenderWorld): void;
   /** Host_Init, client only (R_Init, GL_ModelUpload_Init). */
@@ -229,7 +227,7 @@ export interface Renderer {
   beginView(vieworg: Float32Array): number;
   /**
    * SCR_UpdateScreen: R_CheckQuality and VID_DynResFrame. `timedemo` is
-   * cls.timedemo, which DynRes_Held needs (not in the design doc's port).
+   * cls.timedemo, which DynRes_Held needs.
    */
   beginFrame(maxfps: number, timedemo: boolean): void;
   /** V_RenderView: R_PushDlights then R_RenderView. */
