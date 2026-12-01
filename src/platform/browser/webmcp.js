@@ -315,6 +315,10 @@ let webmcp_names = [];
 // Whether the tools were last asked for (WebMCP_Sync acts on a change only)
 let webmcp_applied = false;
 
+function WebMCP_IgnoreRejection() {
+  // a tool the host refused (e.g. a name another script registered)
+}
+
 /**
  * Registers Icaro's agent tools with `doc.modelContext.registerTool` when
  * supported by the browser (Chrome 152+ WebMCP), first removing any this
@@ -338,7 +342,17 @@ export function WebMCP_Init(api, doc = globalThis.document) {
   const names = [];
   for (const tool of tools) {
     try {
-      modelContext.registerTool(tool, { signal: controller.signal });
+      // The draft's registerTool returns a promise: a host that refuses the
+      // tool rejects it, so catch that rather than leave it unhandled
+      const pending = modelContext.registerTool(tool, {
+        signal: controller.signal,
+      });
+      if (
+        pending !== null && typeof pending === "object" &&
+        typeof pending.then === "function"
+      ) {
+        pending.then(undefined, WebMCP_IgnoreRejection);
+      }
       names.push(tool.name);
     } catch {
       // Skip tools rejected by the host (e.g. already registered)

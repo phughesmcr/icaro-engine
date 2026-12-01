@@ -301,6 +301,24 @@ Deno.test("WebMCP_Shutdown also calls unregisterTool where the host has it", () 
   }
 });
 
+Deno.test("WebMCP_Init catches a host's promise rejections (the draft's registerTool is async)", async () => {
+  const host = {
+    modelContext: {
+      registerTool() {
+        return Promise.reject(new Error("already registered"));
+      },
+    },
+  };
+  try {
+    WebMCP_Sync({}, true, host);
+    // an unhandled rejection would fail this test once the microtasks run
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assertEqual(WebMCP_Registered(), true, "still opted in");
+  } finally {
+    WebMCP_Shutdown();
+  }
+});
+
 Deno.test("WebMCP_Sync reports an unsupported browser once, without retrying", () => {
   try {
     const on = WebMCP_Sync({}, true, {});
