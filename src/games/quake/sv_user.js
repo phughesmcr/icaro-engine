@@ -9,7 +9,7 @@ import {
   src_client,
 } from "../../core/cmd.js";
 import { key_dest, key_game } from "../../core/keys.js";
-import { NET_GetMessage as _NET_GetMessage } from "../../core/net_main.js";
+import { NET_GetMessage } from "../../core/net_main.js";
 import { server_context } from "../../core/server_context.ts";
 import { host_client, set_host_client } from "./server.js";
 import { V_CalcRoll as _V_CalcRoll } from "./v_roll.js";
@@ -109,24 +109,20 @@ export { host_client } from "./server.js";
 export { key_game } from "../../core/keys.js";
 export { src_client } from "../../core/cmd.js";
 
-// Call targets tests replace (SV_User_TestHooks): the roll a client's view
-// gets, and the net read, so a test can run a client over a fake connection.
+// The roll a client's view gets (v_roll.js), a call target tests stub
+// (SV_User_TestHooks). In C it is a plain call; production binds it once, here.
 let V_CalcRoll = _V_CalcRoll;
-let NET_GetMessage = _NET_GetMessage;
 
 /**
- * Tests only: replaces the named call targets above and returns the ones it
- * replaced, for the test to pass back in its finally.
+ * Test-only: replaces V_CalcRoll and returns the one it replaced, for the test
+ * to pass back in its finally. Production code never calls it.
+ * @param {{ V_CalcRoll?: Function }} hooks
  */
 export function SV_User_TestHooks(hooks) {
   const prev = {};
   if (hooks.V_CalcRoll !== undefined) {
     prev.V_CalcRoll = V_CalcRoll;
     V_CalcRoll = hooks.V_CalcRoll;
-  }
-  if (hooks.NET_GetMessage !== undefined) {
-    prev.NET_GetMessage = NET_GetMessage;
-    NET_GetMessage = hooks.NET_GetMessage;
   }
   return prev;
 }

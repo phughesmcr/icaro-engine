@@ -33,11 +33,15 @@ Deno.test("server_context: every slot is its owner's", () => {
 });
 
 Deno.test("SV_RunClients drops a client whose connection fails through server_context", () => {
-  const client = { active: true, netconnection: {}, edict: {} };
+  // NET_GetMessage returns -1 on a disconnected socket
+  const client = {
+    active: true,
+    netconnection: { disconnected: true },
+    edict: {},
+  };
   const dropped = [];
   const restore = SV_TestState({
     svs: { maxclients: 1, clients: [client] },
-    user: { NET_GetMessage: () => -1 },
   });
   const oldDrop = server_context.SV_DropClient;
   server_context.SV_DropClient = (crash) => dropped.push(crash);

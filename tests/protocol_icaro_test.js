@@ -20,6 +20,7 @@ await import("../src/core/gl_rsurf.js");
 
 const common = await import("../src/core/common.js");
 const net = await import("../src/core/net.js");
+const net_loop = await import("../src/core/net_loop.js");
 const pak = await import("../src/core/pak.js");
 const {
   MIN_EDICTS,
@@ -555,7 +556,8 @@ Deno.test("svc_icaro_ext is skipped by its length, mid-message", () => {
 
 /**
  * Runs SV_ReadClientMessage over one client message holding what `write`
- * puts in. Returns [its result, the client].
+ * puts in, queued on a loopback socket (net_loop.js) as a local client's
+ * would be. Returns [its result, the client].
  */
 function serverRead(write) {
   const saved = {
@@ -563,21 +565,36 @@ function serverRead(write) {
     maxsize: net.net_message.maxsize,
     cursize: net.net_message.cursize,
     common: common.net_message,
+    QGetMessage: net.net_drivers[0].QGetMessage,
   };
-  const client = { active: true, netconnection: {}, delta_sequence: 0 };
-  let pending = 1;
-  const restoreServer = SV_TestState({
-    client,
-    user: { NET_GetMessage: () => pending-- },
-  });
+  const sock = {
+    driver: 0,
+    disconnected: false,
+    driverdata: null,
+    receiveMessage: new Uint8Array(net_loop.LOOP_QUEUE_BYTES),
+    receiveMessageLength: 0,
+  };
+  const outgoing = {
+    data: new Uint8Array(net.NET_MAXMESSAGE),
+    maxsize: net.NET_MAXMESSAGE,
+    cursize: 0,
+    allowoverflow: false,
+    overflowed: false,
+  };
+  write(outgoing);
+  net_loop.Loop_SendMessage({ driverdata: sock }, outgoing);
+  const client = { active: true, netconnection: sock, delta_sequence: 0 };
+  const restoreServer = SV_TestState({ client });
   try {
+    // NET_Init sets this; these tests don't run it
+    net.net_drivers[0].QGetMessage = net_loop.Loop_GetMessage;
     common.COM_SetNetMessage(net.net_message);
     net.net_message.data = new Uint8Array(net.NET_MAXMESSAGE);
     net.net_message.maxsize = net.NET_MAXMESSAGE;
     common.SZ_Clear(net.net_message);
-    write(net.net_message);
     return [SV_ReadClientMessage(), client];
   } finally {
+    net.net_drivers[0].QGetMessage = saved.QGetMessage;
     net.net_message.data = saved.data;
     net.net_message.maxsize = saved.maxsize;
     net.net_message.cursize = saved.cursize;
