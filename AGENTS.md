@@ -1,11 +1,13 @@
 # AGENTS.md
 
-Icaro Engine is a multi-platform web game engine that runs Quake
-(`docs/vision.md`). It began as a JS ES module port of id Software's
+Icaro Engine is a web-native, general-purpose indie game engine based on modern
+Quake engines; Quake, its mods and the rerelease are its first game and its test
+suite (`docs/vision.md`). It began as a JS ES module port of id Software's
 WinQuake/GLQuake (forked from mrdoob's `three-quake`) and is becoming a modern
-source port. Browser rendering uses Three.js r183; multiplayer uses
-WebTransport, WebSocket, or WebRTC (browser-hosted rooms) with QuakeWorld-style
-client prediction.
+source port. It targets V8 and Three.js 0.187 (npm; `WebGPURenderer` with a
+WebGL2 fallback) and must run well on low-end devices as well as high-end ones.
+Multiplayer uses WebTransport, WebSocket, or WebRTC (browser-hosted rooms) with
+QuakeWorld-style client prediction.
 
 ## Layout
 
@@ -13,18 +15,25 @@ client prediction.
   neutral ports, `src/platform/browser/` browser drivers, `src/core/` engine
   core, `src/games/quake/` Quake game modules, `src/app/` composition helpers;
   names mirror C files plus web/modern additions, and Ironwail/QuakeSpasm ports
-  cite their reference in file headers).
+  cite their reference in file headers). The layers are being reshaped toward
+  `platform/`, `core/` (no `three`), `render/` (three.js behind a `Renderer`
+  port), `games/quake/` (Quake's game module) and `app/`: see "Target, 2026-12"
+  in `docs/architecture-plan.md`.
 - `main.js`, `index.html`, `sw.js`, `manifest.webmanifest`, `static/`: browser
-  entry, import map with SRI hashes (its libraries vendored in
-  `static/vendor/`), service worker, and assets. Keep `deno.json` and
-  `server/deno.json` import maps in step.
+  entry, service worker, and assets. Vite bundles the client; `three` comes from
+  npm (`package.json`, pinned in `package-lock.json`). `index.html` keeps a dev
+  import map with SRI hashes for the libraries vendored in `static/vendor/`
+  (nipplejs, zip.js, chiptune3), which `vite.config.ts` strips and aliases. Keep
+  `deno.json` and `server/deno.json` import maps in step (both map `three` to
+  `npm:three`).
+- `desktop/`: the Electron desktop host (`docs/desktop-spike.md` explains why
+  not Deno Desktop).
 - `server/`: `lobby_server.js`, `game_server.js`, WebTransport/WebSocket
   drivers, `headless_host.js`, `agent_mcp.ts`, `game_data.js` (canonical
   test/server content config), and `Dockerfile` (allowlist + `.dockerignore`:
   never widen to `.pak` or registered data). `game_server.js` and
-  `lobby_server.js` do not import `three`; under Deno, `three` maps to the
-  vendored Three.js build in `static/vendor/` for renderer tests and headless
-  client runs.
+  `lobby_server.js` do not import `three`; under Deno, `three` maps to
+  `npm:three` for renderer tests and headless client runs.
 - `cloudflare/{client,lobby,librequake}/`: Cloudflare Workers (each has its own
   README). Run `wrangler` only from inside the target Worker folder — from repo
   root it offers to publish the whole repo.
@@ -111,6 +120,9 @@ client prediction.
   must not touch `window`/`document` at import time.
 - **Mission-pack flags** (`rogue`, `hipnotic`, `standard_quake`) are owned by
   `common.js` (`COM_InitArgv`).
+- **State objects**: when module globals (`export let` + `set_*`) move into an
+  owned state object, keep the C reference names as its fields (`cl.time`,
+  `sv.paused`), so the code still reads against the reference.
 
 ## Game data
 
@@ -138,4 +150,8 @@ client prediction.
 - PR body states why, findings fixed/skipped, verification (test count, lint),
   and what was not verified. Respect disjoint file ownership across parallel
   agents.
-- Do not add unsolicited guardrails, hooks, CI checks, or agent tooling.
+- File renames (`.js` to `.ts`) and directory moves rewrite every importer, so
+  they go in their own mechanical PR, opened only while no other agent's PR
+  touches `src/`.
+- Do not add unsolicited guardrails, hooks, CI checks, or agent tooling. The one
+  approved exception is a browser smoke job in CI (2026-12-01).
