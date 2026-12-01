@@ -95,7 +95,7 @@ import {
 } from "../../core/render.js";
 import { cl_particles } from "./cl_frame.js";
 import { cl_state } from "./cl_state.ts";
-import { CL_InitTEnts, CL_UpdateTEnts } from "./cl_tent.js";
+import { game_client_state } from "../../core/game_client.ts";
 import {
   Host_ClearMemory,
   Host_Error,
@@ -110,7 +110,6 @@ import {
   SCR_EndLoadingPlaque,
 } from "./gl_screen.js";
 import { S_StopAllSounds } from "../../core/snd_dma.js";
-import { M_ConnectionError, M_ShouldReturnOnError } from "./menu.js";
 import { key_menu } from "../../core/keys.js";
 import { V_ResetEffects, V_ResetPunchAngles, V_UsePrediction } from "./view.js";
 import { Sys_FloatTime, Sys_PageURL } from "../../platform/sys.ts";
@@ -1575,7 +1574,32 @@ function CL_InitInput() {
   CL_InitInput_impl();
 }
 
-// CL_InitTEnts: imported from cl_tent.js
+// The game's temp entities (protocol.tempEntities; Quake: cl_tent.js) and
+// menus (its GameClient; Quake: menu.js). None before CL_Host_Register.
+
+/** cl_tent.c CL_InitTEnts */
+function CL_InitTEnts() {
+  const te = game_client_state.tempEntities;
+  if (te !== null) te.init();
+}
+
+/** cl_tent.c CL_UpdateTEnts */
+function CL_UpdateTEnts() {
+  const te = game_client_state.tempEntities;
+  if (te !== null) te.update();
+}
+
+/** Web-only menu.js M_ShouldReturnOnError */
+function M_ShouldReturnOnError() {
+  const client = game_client_state.client;
+  return client !== null && client.shouldReturnOnError();
+}
+
+/** Web-only menu.js M_ConnectionError */
+function M_ConnectionError(reason) {
+  const client = game_client_state.client;
+  if (client !== null) client.connectionError(reason);
+}
 
 // CL_StopPlayback and CL_Stop_f: imported from cl_demo.js
 

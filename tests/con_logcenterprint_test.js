@@ -12,6 +12,7 @@ const { CL_ParseServerMessage } = await import(
   "../src/games/quake/cl_parse.js"
 );
 const { cl: client_cl } = await import("../src/games/quake/client.js");
+import { TC_SetState } from "./client_bind.js";
 const net = await import("../src/core/net.js");
 const common = await import("../src/core/common.js");
 
@@ -45,14 +46,17 @@ function count(haystack, needle) {
   return haystack.split(needle).length - 1;
 }
 
-const cl = {
-  intermission: 0,
-  paused: false,
-  worldmodel: null,
-  time: 0,
-  gametype: 0,
-};
-scr.SCR_SetExternals({ cl });
+// gl_screen.js reads client.js's cl
+TC_SetState({
+  cl: {
+    intermission: 0,
+    paused: false,
+    worldmodel: null,
+    time: 0,
+    gametype: 0,
+  },
+});
+const cl = client_cl;
 
 // Bars and centring use min( 40, con_linewidth ); the test console is 38 wide
 const W = Math.min(40, con_state.con_linewidth);

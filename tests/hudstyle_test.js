@@ -12,6 +12,13 @@ const common = await import("../src/core/common.js");
 const cmd = await import("../src/core/cmd.js");
 const consolejs = await import("../src/core/console.js");
 const { Cvar_FindVar, Cvar_Set } = await import("../src/core/cvar.js");
+const { cl } = await import("../src/games/quake/client.js");
+const { r_refdef } = await import("../src/core/render.js");
+const { vid } = await import("../src/platform/vid_state.ts");
+import { TC_BindClient, TC_Set } from "./client_bind.js";
+
+// SCR_Init registers the HUD cvars through the GameClient (initScreen)
+TC_BindClient();
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {
@@ -24,16 +31,13 @@ Deno.test("the status bar defaults to Ironwail's translucent overlay", () => {
   const cvar = Cvar_FindVar("scr_sbaralpha");
   if (cvar === null) throw new Error("scr_sbaralpha not registered");
   assertEqual(cvar.default_string, "0.75", "scr_sbaralpha default");
-  const r_refdef = {
-    vrect: { x: 0, y: 0, width: 0, height: 0 },
-    vrectScale: 1,
-    fov_x: 0,
-    fov_y: 0,
-  };
-  scr.SCR_SetExternals({
-    r_refdef,
-    cl: { intermission: 0, paused: false, worldmodel: null, time: 0 },
+  const restoreCl = TC_Set(cl, {
+    intermission: 0,
+    paused: false,
+    worldmodel: null,
+    time: 0,
   });
+  const restoreRefdef = TC_Set(r_refdef, { vrectScale: 1 });
   const old = cvar.string;
   try {
     Cvar_Set("scr_sbaralpha", "0.75");
@@ -44,6 +48,8 @@ Deno.test("the status bar defaults to Ironwail's translucent overlay", () => {
     assertEqual(r_refdef.vrect.height, 240 - 48, "scr_sbaralpha 1");
   } finally {
     Cvar_Set("scr_sbaralpha", old);
+    restoreRefdef();
+    restoreCl();
   }
 });
 
@@ -51,7 +57,7 @@ Deno.test("SCR_Init registers hudstyle, archived, defaulting to classic", () => 
   scr.SCR_Init();
   const cvar = Cvar_FindVar("hudstyle");
   if (cvar === null) throw new Error("hudstyle not registered");
-  assertEqual(cvar, scr.scr_hudstyle, "the gl_screen.js cvar");
+  assertEqual(cvar, sbar.scr_hudstyle, "the sbar.js cvar");
   // Deviation: Ironwail defaults to 2 (modern, side ammo); Icaro keeps the
   // classic status bar unless a config asks for another
   assertEqual(cvar.default_string, "0", "default");
@@ -59,23 +65,23 @@ Deno.test("SCR_Init registers hudstyle, archived, defaulting to classic", () => 
 });
 
 Deno.test("hudstyle values clamp like Ironwail's 0..3", () => {
-  const old = scr.scr_hudstyle.string;
+  const old = sbar.scr_hudstyle.string;
   try {
     for (
       const [value, style, modern] of [
-        ["0", scr.HUD_CLASSIC, false],
-        ["1", scr.HUD_MODERN_CENTERAMMO, true],
-        ["2", scr.HUD_MODERN_SIDEAMMO, true],
-        ["3", scr.HUD_QUAKEWORLD, false],
-        ["2.7", scr.HUD_MODERN_SIDEAMMO, true],
-        ["9", scr.HUD_QUAKEWORLD, false],
-        ["-1", scr.HUD_CLASSIC, false],
-        ["junk", scr.HUD_CLASSIC, false],
+        ["0", sbar.HUD_CLASSIC, false],
+        ["1", sbar.HUD_MODERN_CENTERAMMO, true],
+        ["2", sbar.HUD_MODERN_SIDEAMMO, true],
+        ["3", sbar.HUD_QUAKEWORLD, false],
+        ["2.7", sbar.HUD_MODERN_SIDEAMMO, true],
+        ["9", sbar.HUD_QUAKEWORLD, false],
+        ["-1", sbar.HUD_CLASSIC, false],
+        ["junk", sbar.HUD_CLASSIC, false],
       ]
     ) {
       Cvar_Set("hudstyle", value);
-      assertEqual(scr.SCR_HudStyle(), style, "hudstyle " + value);
-      assertEqual(scr.SCR_ModernHud(), modern, "modern at " + value);
+      assertEqual(sbar.SCR_HudStyle(), style, "hudstyle " + value);
+      assertEqual(sbar.SCR_ModernHud(), modern, "modern at " + value);
     }
   } finally {
     Cvar_Set("hudstyle", old);
@@ -94,35 +100,32 @@ Deno.test("LibreQuake's hudstyle line is a known command", () => {
       ),
     () => {},
   );
-  const old = scr.scr_hudstyle.string;
+  const old = sbar.scr_hudstyle.string;
   try {
     cmd.Cbuf_AddText("hudstyle 2\n");
     cmd.Cbuf_Execute();
     const out = printed.join("");
     if (out.includes("Unknown command")) throw new Error(out);
-    assertEqual(scr.scr_hudstyle.value, 2, "hudstyle set");
+    assertEqual(sbar.scr_hudstyle.value, 2, "hudstyle set");
   } finally {
     Cvar_Set("hudstyle", old);
   }
 });
 
 Deno.test("the modern HUD takes no lines from the view", () => {
-  const r_refdef = {
-    vrect: { x: 0, y: 0, width: 0, height: 0 },
-    vrectScale: 1,
-    fov_x: 0,
-    fov_y: 0,
-  };
-  scr.SCR_SetExternals({
-    r_refdef,
-    cl: { intermission: 0, paused: false, worldmodel: null, time: 0 },
+  const restoreCl = TC_Set(cl, {
+    intermission: 0,
+    paused: false,
+    worldmodel: null,
+    time: 0,
   });
-  const old = scr.scr_hudstyle.string;
-  const oldScale = scr.scr_sbarscale.value;
-  const oldAlpha = scr.scr_sbaralpha.value;
+  const restoreRefdef = TC_Set(r_refdef, { vrectScale: 1 });
+  const old = sbar.scr_hudstyle.string;
+  const oldScale = sbar.scr_sbarscale.value;
+  const oldAlpha = sbar.scr_sbaralpha.value;
   try {
-    scr.scr_sbarscale.value = 0;
-    scr.scr_sbaralpha.value = 1; // an opaque classic bar
+    sbar.scr_sbarscale.value = 0;
+    sbar.scr_sbaralpha.value = 1; // an opaque classic bar
     // 640x480 at the automatic 2x UI scale: a 320x240 virtual screen, the
     // classic bar 48 lines of it at viewsize 100
     for (
@@ -139,8 +142,10 @@ Deno.test("the modern HUD takes no lines from the view", () => {
     }
   } finally {
     Cvar_Set("hudstyle", old);
-    scr.scr_sbarscale.value = oldScale;
-    scr.scr_sbaralpha.value = oldAlpha;
+    sbar.scr_sbarscale.value = oldScale;
+    sbar.scr_sbaralpha.value = oldAlpha;
+    restoreRefdef();
+    restoreCl();
   }
 });
 
@@ -167,20 +172,20 @@ Deno.test("Sbar2_CanvasScale: CLAMP (1, scr_sbarscale, min (w / 400, h / 225))",
 });
 
 Deno.test("Sbar_GetFootprint gives the HUD's area in CSS pixels", () => {
-  const cl = {
+  const restoreCl = TC_Set(cl, {
     intermission: 0,
     gametype: 0,
     items: 0,
     stats: new Array(32).fill(0),
-  };
+  });
   cl.stats[0] = 100; // STAT_HEALTH
-  sbar.Sbar_SetExternals({ cl, vid: { width: 640, height: 480 } });
-  const old = scr.scr_hudstyle.string;
-  const oldScale = scr.scr_sbarscale.value;
+  const restoreVid = TC_Set(vid, { width: 640, height: 480 });
+  const old = sbar.scr_hudstyle.string;
+  const oldScale = sbar.scr_sbarscale.value;
   const oldLines = sbar_state.sb_lines;
   const used = (rects) => rects.filter((r) => r.w > 0 && r.h > 0);
   try {
-    scr.scr_sbarscale.value = 0;
+    sbar.scr_sbarscale.value = 0;
 
     // classic at the automatic 2x scale: 320 x 48 centred at the bottom
     Cvar_Set("hudstyle", "0");
@@ -224,7 +229,9 @@ Deno.test("Sbar_GetFootprint gives the HUD's area in CSS pixels", () => {
     assertEqual(used(sbar.Sbar_GetFootprint()).length, 4, "the ammo strip");
   } finally {
     Cvar_Set("hudstyle", old);
-    scr.scr_sbarscale.value = oldScale;
+    sbar.scr_sbarscale.value = oldScale;
     sbar_state.sb_lines = oldLines;
+    restoreVid();
+    restoreCl();
   }
 });

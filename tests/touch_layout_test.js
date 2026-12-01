@@ -14,7 +14,9 @@ const touch = await import("../src/platform/browser/touch.js");
 const editor = await import("../src/platform/browser/touch_editor.js");
 import { sbar_state } from "../src/games/quake/sbar_state.ts";
 const sbar = await import("../src/games/quake/sbar.js");
-const scr = await import("../src/games/quake/gl_screen.js");
+const { cl } = await import("../src/games/quake/client.js");
+const { vid } = await import("../src/platform/vid_state.ts");
+import { TC_Set } from "./client_bind.js";
 const draw = await import("../src/core/gl_draw.js");
 
 // Keep the tests off Deno's own localStorage, which persists on disk
@@ -675,8 +677,12 @@ Deno.test("HUD: the least lift that clears every rectangle", () => {
 });
 
 // The fake screen at w x h, pixel ratio 2 (a touch screen's cap), for the
-// HUD sweep: sbar.js and gl_draw.js size the HUD from vid
-const hudVid = { width: 640, height: 480, numpages: 1 };
+// HUD sweep: sbar.js and gl_draw.js size the HUD from vid (sbar.js reads
+// vid_state's), 640x480 for the other HUD tests
+const hudVid = vid;
+hudVid.width = 640;
+hudVid.height = 480;
+hudVid.numpages = 1;
 function hudScreen(w, h) {
   hudVid.width = w;
   hudVid.height = h;
@@ -720,15 +726,18 @@ Deno.test("HUD: no default button covers it, on phones and tablets", () => {
     setup();
     tl.TL_SetStore(tl.TL_Parse(null));
     if (cvar.Cvar_FindVar("hudstyle") === null) {
-      cvar.Cvar_RegisterVariable(scr.scr_hudstyle);
+      cvar.Cvar_RegisterVariable(sbar.scr_hudstyle);
     }
-    const sbcl = { intermission: 0, gametype: 0, items: 0, stats: [] };
-    sbcl.stats = new Array(32).fill(0);
-    sbcl.stats[0] = 100; // STAT_HEALTH, so no scoreboard
-    sbar.Sbar_SetExternals({ cl: sbcl, vid: hudVid });
+    const restoreCl = TC_Set(cl, {
+      intermission: 0,
+      gametype: 0,
+      items: 0,
+      stats: new Array(32).fill(0),
+    });
+    cl.stats[0] = 100; // STAT_HEALTH, so no scoreboard
     draw.Draw_SetExternals({ vid: hudVid });
-    const oldStyle = scr.scr_hudstyle.string;
-    const oldScale = scr.scr_sbarscale.value;
+    const oldStyle = sbar.scr_hudstyle.string;
+    const oldScale = sbar.scr_sbarscale.value;
     const oldLines = sbar_state.sb_lines;
     const oldMirror = touch.touch_lefthanded.string;
     let inset = INSETS[0];
@@ -751,7 +760,7 @@ Deno.test("HUD: no default button covers it, on phones and tablets", () => {
                   (mirror === "1" ? " mirrored" : "");
                 hudScreen(vw, vh);
                 cvar.Cvar_Set("hudstyle", style);
-                scr.scr_sbarscale.value = sbarscale;
+                sbar.scr_sbarscale.value = sbarscale;
                 cvar.Cvar_Set("touch_lefthanded", mirror);
                 touch.Touch_Frame();
                 const side = mirror === "1" ? "left" : "right";
@@ -802,8 +811,9 @@ Deno.test("HUD: no default button covers it, on phones and tablets", () => {
       delete globalThis.getComputedStyle;
       cvar.Cvar_Set("hudstyle", oldStyle);
       cvar.Cvar_Set("touch_lefthanded", oldMirror);
-      scr.scr_sbarscale.value = oldScale;
+      sbar.scr_sbarscale.value = oldScale;
       sbar_state.sb_lines = oldLines;
+      restoreCl();
       hudScreen(640, 480);
       windowTarget.devicePixelRatio = undefined;
       tl.TL_SetStore(tl.TL_Parse(null));

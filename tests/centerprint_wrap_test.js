@@ -6,10 +6,11 @@
 const common = await import("../src/core/common.js");
 const draw = await import("../src/core/gl_draw.js");
 const scr = await import("../src/games/quake/gl_screen.js");
+import { TC_SetState } from "./client_bind.js";
 
 globalThis.window ??= { devicePixelRatio: 1 }; // gl_draw.js sizes the UI from it
 
-scr.SCR_SetExternals({
+TC_SetState({
   cl: { intermission: 0, paused: false, worldmodel: null, time: 0 },
 });
 

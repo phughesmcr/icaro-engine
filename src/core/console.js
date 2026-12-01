@@ -27,6 +27,7 @@ import {
 import { COM_ListFiles } from "./pak.js";
 import { con_state } from "./con_state.ts";
 import { key_state } from "./key_state.ts";
+import { game_client_state } from "./game_client.ts";
 import { cvar_state } from "./cvar_state.ts";
 import { cmd_state } from "./cmd_state.ts";
 
@@ -74,9 +75,6 @@ let _developer = { value: 0 };
 let _Draw_Character = null;
 let _Draw_String = null;
 let _Draw_ConsoleBackground = null;
-let _SCR_UpdateScreen = null;
-let _SCR_EndLoadingPlaque = null;
-let _M_Menu_Main_f = null;
 let _S_LocalSound = null;
 
 // Static variable for Con_Print
@@ -98,13 +96,6 @@ export function Con_SetExternals(externals) {
   if (externals.Draw_ConsoleBackground) {
     _Draw_ConsoleBackground = externals.Draw_ConsoleBackground;
   }
-  if (externals.SCR_UpdateScreen) {
-    _SCR_UpdateScreen = externals.SCR_UpdateScreen;
-  }
-  if (externals.SCR_EndLoadingPlaque) {
-    _SCR_EndLoadingPlaque = externals.SCR_EndLoadingPlaque;
-  }
-  if (externals.M_Menu_Main_f) _M_Menu_Main_f = externals.M_Menu_Main_f;
   if (externals.S_LocalSound) _S_LocalSound = externals.S_LocalSound;
   if (externals.scr_disabled_for_loading !== undefined) {
     _scr_disabled_for_loading = externals.scr_disabled_for_loading;
@@ -112,6 +103,7 @@ export function Con_SetExternals(externals) {
 }
 
 export function Con_ToggleConsole_f() {
+  const client = game_client_state.client;
   if (key_state.key_dest === key_console) {
     if (_cls.state === 2) { // ca_connected
       key_state.key_dest = key_game;
@@ -120,14 +112,14 @@ export function Con_ToggleConsole_f() {
       key_state.key_linepos = 1;
       key_state.history_line = key_state.edit_line; // johnfitz -- it should also return you to the bottom of the command history
       Con_ResetTabComplete();
-    } else {
-      if (_M_Menu_Main_f) _M_Menu_Main_f();
+    } else if (client !== null) {
+      client.menuMain();
     }
   } else {
     key_state.key_dest = key_console;
   }
 
-  if (_SCR_EndLoadingPlaque) _SCR_EndLoadingPlaque();
+  if (client !== null) client.endLoadingPlaque();
   con_times.fill(0);
 }
 
@@ -373,7 +365,8 @@ export function Con_Printf(...args) {
     if (!inupdate) {
       inupdate = true;
       try {
-        if (_SCR_UpdateScreen) _SCR_UpdateScreen();
+        const client = game_client_state.client;
+        if (client !== null) client.updateScreen();
       } finally {
         // web: a throw here doesn't end the program (host_guard.js)
         inupdate = false;

@@ -268,7 +268,7 @@ import {
   CL_SignonReply,
 } from "./cl_main.js";
 import { CLR_PrepareRejoin } from "./cl_reconnect.js";
-import { CL_ParseTEnt } from "./cl_tent.js";
+import { game_client_state } from "../../core/game_client.ts";
 import {
   Fog_FillFrame,
   Fog_NewMap,
@@ -2175,7 +2175,10 @@ function CL_Parse_svc_spawnstatic_icaro(_cmd) {
 }
 
 function CL_Parse_svc_temp_entity(_cmd) {
-  CL_ParseTEnt();
+  // cl_tent.c CL_ParseTEnt: the game's temp entities (protocol.tempEntities)
+  const te = game_client_state.tempEntities;
+  if (te === null) Host_Error("CL_ParseTEnt: no temp entities");
+  te.parse();
 }
 
 function CL_Parse_svc_setpause(_cmd) {

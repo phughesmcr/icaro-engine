@@ -7,6 +7,8 @@ const common = await import("../src/core/common.js");
 const keys = await import("../src/core/keys.js");
 import { menu_state } from "../src/games/quake/menu_state.ts";
 const menu = await import("../src/games/quake/menu.js");
+const { cl_name } = await import("../src/games/quake/cl_main.js");
+import { TC_BindClient, TC_SetState } from "./client_bind.js";
 const sys = await import("../src/platform/sys.ts");
 
 function assertEqual(actual, expected, message) {
@@ -66,8 +68,6 @@ function fakeQueryRooms(serverUrl) {
   return d.promise;
 }
 
-const cl_name = { name: "_cl_name", string: "player" };
-
 cmd.Cbuf_Init();
 cmd.Cmd_Init();
 for (const name of Object.keys(executed)) {
@@ -82,23 +82,17 @@ common.COM_Init();
 keys.Key_Init();
 menu.M_Init();
 // The lobby helpers net_main.js injects, as they behave over WebTransport
-menu.M_SetExternals({
+TC_BindClient({
   NET_QueryRooms: fakeQueryRooms,
   NET_MultiplayerAvailable: () => true,
   NET_LobbyServer: () => sys.Sys_LobbyURL(),
   NET_LobbyJoinURL: (lobby, roomId) => sys.Sys_ConnectURL(lobby, roomId, null),
-  cl_name: cl_name,
-  key_dest_set: (v) => {
-    key_state.key_dest = v;
-  },
-  key_dest_get: () => key_state.key_dest,
   Draw_CachePic: () => ({ width: 0, height: 0 }),
   Draw_Character: (_x, _y, num) => {
     drawn += String.fromCharCode(num & 127);
   },
-  realtime_get: () => 0,
-  host_time_get: () => 0,
 });
+TC_SetState({ host_timing: { realtime: 0, host_time: 0 } });
 
 function reset() {
   cmd.Cbuf_Init();

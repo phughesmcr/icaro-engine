@@ -2,7 +2,9 @@
 // Registers client init, frame, shutdown, and command hooks with host.js and
 // host_cmd.js so dedicated servers (server/game_server.js) do not pull in the
 // client, renderer, or Three.js. Browser-only platform modules are passed in by
-// the entry point (main.js) via CL_Host_Register().
+// the entry point (main.js) via CL_Host_Register(), with the game's client
+// half (platform.game: its GameClient and temp entities), which this module
+// never imports.
 
 import { COM_CheckParm, Con_Printf, Q_atof } from "../../core/common.js";
 import { Cmd_SetClientCallbacks } from "../../core/cmd.js";
@@ -24,7 +26,6 @@ import {
   NET_QueryRooms,
   NET_RoomURL,
 } from "../../core/net_main.js";
-import { sv, svs } from "./server.ts";
 import { ca_connected, cl, cls, SIGNONS } from "./client.js";
 import {
   cl_color,
@@ -39,23 +40,13 @@ import {
 } from "./cl_main.js";
 import { CL_AccumulateCmd } from "./cl_input.js";
 import { CL_StopPlayback } from "./cl_demo.js";
-import { V_Init, V_RenderView, V_UpdatePalette } from "./view.js";
+import { V_Init } from "./view.js";
 import { Chase_Init } from "./chase.js";
-import {
-  M_Init,
-  M_Keydown,
-  M_KeyRepeats,
-  M_Menu_Main_f,
-  M_SetExternals,
-  M_ToggleMenu_f,
-} from "./menu.js";
-import { Sbar_Changed, Sbar_Init, Sbar_SetExternals } from "./sbar.js";
 import {
   S_Init,
   S_LocalSound,
   S_SetListener,
   S_Shutdown,
-  S_StopAllSounds,
   S_Update,
 } from "../../core/snd_dma.js";
 import {
@@ -77,13 +68,9 @@ import {
   Draw_TransPicTranslate,
 } from "../../core/gl_draw.js";
 import {
-  SCR_BeginLoadingPlaque,
-  SCR_CenterPrint,
   scr_conscale,
   SCR_EndLoadingPlaque,
   SCR_Init,
-  SCR_ModalMessage,
-  SCR_SetExternals,
   SCR_UpdateScreen,
 } from "./gl_screen.js";
 import { R_Efrag_SetExternals } from "../../core/gl_refrag.js";
@@ -93,8 +80,8 @@ import { cl_frame, cl_listener, cl_world } from "./cl_frame.js";
 import { cl_state } from "./cl_state.ts";
 import { Host_SetClientHooks } from "./host.js";
 import { Host_Cmd_SetClientHooks } from "./host_cmd.js";
-import { key_state } from "../../core/key_state.ts";
 import { com_args_state } from "../../core/com_args_state.ts";
+import { game_client_state } from "../../core/game_client.ts";
 
 function noop() {}
 
@@ -103,11 +90,14 @@ function noop() {}
  * `platform` carries the browser-only modules supplied by main.js (or defaults
  * to no-ops when omitted). `platform.renderer` is the Renderer port
  * (docs/engine-interfaces.md 2.5), or null for a host that draws nothing
- * (the headless host, decision 4).
+ * (the headless host, decision 4). `platform.game` is the game's client half
+ * (a ClientGame, game_client.ts): its createClient makes the GameClient the
+ * engine calls for menus and the HUD, and protocol.tempEntities parses the
+ * game's temp entities. Without one there are no menus, HUD or temp
+ * entities.
  */
 export function CL_Host_Register(platform = {}) {
   const vid = platform.vid ?? { width: 640, height: 480, fullbright: 0 };
-  const getRenderer = platform.getRenderer ?? (() => null);
   const getPaletteTable = platform.getPaletteTable ?? (() => null);
   const VID_Init = platform.VID_Init ?? noop;
   const VID_Shutdown = platform.VID_Shutdown ?? noop;
@@ -123,6 +113,7 @@ export function CL_Host_Register(platform = {}) {
   const RTCLobby_ServerShutdown = platform.RTCLobby_ServerShutdown ?? noop;
   const autosave = platform.autosave ?? null;
   const renderer = platform.renderer ?? null;
+  const game = platform.game ?? null;
 
   // The client's frame and world, bound once; the renderer reads them every
   // frame (2.1, 2.2). Sound reads the listener (2.4).
@@ -130,18 +121,38 @@ export function CL_Host_Register(platform = {}) {
   if (renderer !== null) renderer.bind(cl_frame, cl_world);
   S_SetListener(cl_listener);
 
-  // GL_BeginRendering / GL_EndRendering (WinQuake/gl_vidnt.c). Clears colour
-  // buffer so no earlier frame shows through; Three.js presents automatically.
-  function _GL_BeginRendering() {
-    const renderer = getRenderer();
-    if (renderer) {
-      renderer.clear(true, false, false);
-    }
-  }
-
-  function _GL_EndRendering() {
-    // Three.js presents automatically at end of rAF callback
-  }
+  // The game's client half, made once with the engine's services; core's
+  // keys.js and console.js, the client and the screen call it from here.
+  game_client_state.tempEntities = game !== null ?
+    game.protocol.tempEntities :
+    null;
+  game_client_state.client = game !== null && game.createClient !== null ?
+    game.createClient({
+      renderer,
+      Draw_CachePic,
+      Draw_PicFromWad,
+      Draw_Pic,
+      Draw_TransPic,
+      Draw_TransPicTranslate,
+      Draw_SubPic,
+      Draw_Character,
+      Draw_String,
+      Draw_Fill,
+      Draw_FadeScreen,
+      Draw_ConsoleBackground,
+      S_LocalSound,
+      IN_RequestPointerLock,
+      NET_MultiplayerAvailable,
+      NET_LobbyServer,
+      NET_QueryRooms,
+      NET_CreateRoom,
+      NET_LobbyJoinURL,
+      NET_RoomURL,
+      NET_CanHostInBrowser,
+      NET_DefaultHostInBrowser,
+      NET_HostRoom,
+    }) :
+    null;
 
   Host_Cmd_SetClientHooks({
     cl_color,
@@ -150,8 +161,6 @@ export function CL_Host_Register(platform = {}) {
     CL_EstablishConnection,
     CL_NextDemo,
     CL_StopPlayback,
-    SCR_BeginLoadingPlaque,
-    SCR_ModalMessage,
     ...(autosave !== null ?
       {
         Autosave_Consume: autosave.Autosave_Consume,
@@ -184,12 +193,12 @@ export function CL_Host_Register(platform = {}) {
     },
 
     initMenus: () => {
-      M_Init();
+      const client = game_client_state.client;
+      if (client !== null) client.initMenus();
     },
 
     initClient: async ({
       host_basepal,
-      getHostTime,
       getRealtime,
       developer,
     }) => {
@@ -209,52 +218,15 @@ export function CL_Host_Register(platform = {}) {
         vid: vid,
         host_basepal: host_basepal,
         d_8to24table: getPaletteTable(),
-        Sbar_Changed: Sbar_Changed,
+        Sbar_Changed: game_client_state.client !== null ?
+          game_client_state.client.hudChanged :
+          null,
         textureModeChanged: renderer !== null ?
           renderer.textureModeChanged :
           null,
       });
 
       Draw_Init();
-
-      M_SetExternals({
-        key_dest_set: (v) => {
-          key_state.key_dest = v;
-        },
-        key_dest_get: () => key_state.key_dest,
-        cls: cls,
-        sv: sv,
-        svs: svs,
-        cl: cl,
-        vid: vid,
-        Draw_CachePic: Draw_CachePic,
-        Draw_TransPic: Draw_TransPic,
-        Draw_Pic: Draw_Pic,
-        Draw_Character: Draw_Character,
-        Draw_Fill: Draw_Fill,
-        Draw_FadeScreen: Draw_FadeScreen,
-        Draw_ConsoleBackground: Draw_ConsoleBackground,
-        Draw_String: Draw_String,
-        S_LocalSound: S_LocalSound,
-        SCR_BeginLoadingPlaque: SCR_BeginLoadingPlaque,
-        IN_RequestPointerLock: IN_RequestPointerLock,
-        host_time_get: getHostTime,
-        realtime_get: getRealtime,
-        CL_NextDemo: CL_NextDemo,
-        NET_QueryRooms: NET_QueryRooms,
-        NET_CreateRoom: NET_CreateRoom,
-        NET_LobbyServer: NET_LobbyServer,
-        NET_LobbyJoinURL: NET_LobbyJoinURL,
-        NET_RoomURL: NET_RoomURL,
-        NET_MultiplayerAvailable: NET_MultiplayerAvailable,
-        NET_CanHostInBrowser: NET_CanHostInBrowser,
-        NET_DefaultHostInBrowser: NET_DefaultHostInBrowser,
-        NET_HostRoom: NET_HostRoom,
-        SCR_CenterPrint: SCR_CenterPrint,
-        cl_name: cl_name,
-        Draw_TransPicTranslate: Draw_TransPicTranslate,
-        Draw_SubPic: Draw_SubPic,
-      });
 
       SCR_Init();
       // Fog_Init was in R_Init (Ironwail gl_rmisc.c); fog is client state
@@ -264,20 +236,9 @@ export function CL_Host_Register(platform = {}) {
       if (renderer !== null) await renderer.init();
       S_Init();
       CDAudio_Init();
-      Sbar_SetExternals({
-        cl: cl,
-        vid: vid,
-        Draw_Pic: Draw_Pic,
-        Draw_TransPic: Draw_TransPic,
-        Draw_Character: Draw_Character,
-        Draw_String: Draw_String,
-        Draw_Fill: Draw_Fill,
-        Draw_PicFromWad: Draw_PicFromWad,
-        Draw_CachePic: Draw_CachePic,
-        hipnotic: com_args_state.hipnotic,
-        rogue: com_args_state.rogue,
-      });
-      Sbar_Init();
+      // Sbar_Init
+      const client = game_client_state.client;
+      if (client !== null) client.initHud();
       CL_Init();
       IN_Init();
 
@@ -296,23 +257,9 @@ export function CL_Host_Register(platform = {}) {
         Draw_ConsoleBackground: Draw_ConsoleBackground,
         Draw_GetVirtualWidth: Draw_GetVirtualWidth,
         Draw_GetVirtualHeight: Draw_GetVirtualHeight,
-        SCR_UpdateScreen: SCR_UpdateScreen,
-        SCR_EndLoadingPlaque: SCR_EndLoadingPlaque,
-        M_Menu_Main_f: M_Menu_Main_f,
         S_LocalSound: S_LocalSound,
         getRealtime: getRealtime,
         developer: developer,
-      });
-
-      SCR_SetExternals({
-        vid: vid,
-        cls: cls,
-        cl: cl,
-        V_RenderView: V_RenderView,
-        V_UpdatePalette: V_UpdatePalette,
-        GL_BeginRendering: _GL_BeginRendering,
-        GL_EndRendering: _GL_EndRendering,
-        S_StopAllSounds: S_StopAllSounds,
       });
 
       Key_SetExternals({
@@ -322,10 +269,6 @@ export function CL_Host_Register(platform = {}) {
         Draw_GetVirtualHeight: Draw_GetVirtualHeight,
         Draw_SetCanvasScale: Draw_SetCanvasScale,
         scr_conscale: scr_conscale,
-        SCR_UpdateScreen: SCR_UpdateScreen,
-        M_Keydown: M_Keydown,
-        M_KeyRepeats: M_KeyRepeats,
-        M_ToggleMenu_f: M_ToggleMenu_f,
       });
 
       R_Efrag_SetExternals({

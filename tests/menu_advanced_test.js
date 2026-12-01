@@ -2,6 +2,7 @@
 // the pages driven by keys and taps.
 
 import { menu_state } from "../src/games/quake/menu_state.ts";
+import { TC_RestoreState, TC_SetState } from "./client_bind.js";
 import {
   ADV_WHEN,
   advancedPages,
@@ -441,7 +442,7 @@ Deno.test("advanced menu: Options row, page list, slider taps, wrapping, scrolli
 
     // Connected to an online multiplayer server: the Local game page
     // and a 'local' row are left out
-    menu.M_SetExternals({
+    TC_SetState({
       cls: { state: 2, demonum: -1, demoplayback: false },
       sv: { active: false },
       cl: { maxclients: 4 },
@@ -494,14 +495,14 @@ Deno.test("advanced menu: Options row, page list, slider taps, wrapping, scrolli
 
     // A cursor on Local game when it is hidden moves to the page before
     // it, so one Down reaches the test page
-    menu.M_SetExternals({
+    TC_SetState({
       cls: { state: 0, demonum: -1, demoplayback: false },
     });
     menu.M_Keydown(keys.K_ESCAPE);
     tap(100, 32 + 15 * 8 + 4);
     menu.M_Keydown(keys.K_UPARROW);
     menu.M_Keydown(keys.K_ESCAPE);
-    menu.M_SetExternals({
+    TC_SetState({
       cls: { state: 2, demonum: -1, demoplayback: false },
     });
     tap(100, 32 + 15 * 8 + 4);
@@ -516,7 +517,7 @@ Deno.test("advanced menu: Options row, page list, slider taps, wrapping, scrolli
     menu.M_Keydown(keys.K_ESCAPE);
 
     // A demo playing isn't online: the title screen lists every page
-    menu.M_SetExternals({ cls: { state: 2, demonum: 0, demoplayback: true } });
+    TC_SetState({ cls: { state: 2, demonum: 0, demoplayback: true } });
     menu.M_Keydown(keys.K_ESCAPE);
     tap(100, 32 + 15 * 8 + 4);
     assertEqual(
@@ -525,11 +526,7 @@ Deno.test("advanced menu: Options row, page list, slider taps, wrapping, scrolli
       "during a demo, every page is listed",
     );
   } finally {
-    menu.M_SetExternals({
-      cls: { state: 0, demonum: -1, demoplayback: false },
-      sv: { active: false },
-      cl: { intermission: 0, gametype: 0 },
-    });
+    TC_RestoreState();
     advancedPages[last] = realLast;
     if (!hadWindow) delete globalThis.window;
   }

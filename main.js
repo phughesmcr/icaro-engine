@@ -15,6 +15,8 @@ import {
 } from "./src/games/quake/host.js";
 import { CL_Host_Register } from "./src/games/quake/cl_host.js";
 import { quakeGame } from "./src/games/quake/game.js";
+import { createQuakeClient } from "./src/games/quake/cl_game.js";
+import { quakeTempEntities } from "./src/games/quake/cl_tent.js";
 import { HostGuard_Create } from "./src/app/host_guard.js";
 import { Cvar_RegisterVariable, Cvar_SetTransient } from "./src/core/cvar.js";
 import { Con_Printf } from "./src/core/console.js";
@@ -335,7 +337,11 @@ async function main() {
     CL_Host_Register({
       vid,
       renderer: browserRenderer.renderer,
-      getRenderer: () => vid_state.renderer,
+      // Quake's client half: its menus, HUD and temp entities
+      game: {
+        createClient: createQuakeClient,
+        protocol: { tempEntities: quakeTempEntities },
+      },
       getPaletteTable: () => d_8to24table,
       VID_Init,
       VID_Shutdown,

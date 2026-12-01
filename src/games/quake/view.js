@@ -3,9 +3,6 @@
 import { SERVER_OK, URL_SAFE } from "../../platform/trust.ts";
 import {
   IT_INVISIBILITY,
-  IT_INVULNERABILITY,
-  IT_QUAD,
-  IT_SUIT,
   PITCH,
   ROLL,
   STAT_HEALTH,
@@ -46,7 +43,8 @@ import {
 import { cl_forwardspeed } from "./cl_input.js";
 import { Fog_FillFrame } from "../../core/gl_fog.js";
 import { con_state } from "../../core/con_state.ts";
-import { scr_viewsize } from "./gl_screen.js";
+import { scr_viewsize } from "./scr_state.ts";
+import { game_client_state } from "../../core/game_client.ts";
 import {
   CL_GetPredictedPlayer,
   CL_GetValidSequence,
@@ -572,27 +570,14 @@ export function V_SetContentsColor(contents) {
   }
 }
 
+/**
+ * view.c V_CalcPowerupCshift. The item bits' tints are the game's
+ * (GameClient.powerupCshift; Quake: cl_game.js).
+ */
 function V_CalcPowerupCshift() {
-  if (cl.items & IT_QUAD) {
-    cl.cshifts[CSHIFT_POWERUP].destcolor[0] = 0;
-    cl.cshifts[CSHIFT_POWERUP].destcolor[1] = 0;
-    cl.cshifts[CSHIFT_POWERUP].destcolor[2] = 255;
-    cl.cshifts[CSHIFT_POWERUP].percent = 30;
-  } else if (cl.items & IT_SUIT) {
-    cl.cshifts[CSHIFT_POWERUP].destcolor[0] = 0;
-    cl.cshifts[CSHIFT_POWERUP].destcolor[1] = 255;
-    cl.cshifts[CSHIFT_POWERUP].destcolor[2] = 0;
-    cl.cshifts[CSHIFT_POWERUP].percent = 20;
-  } else if (cl.items & IT_INVISIBILITY) {
-    cl.cshifts[CSHIFT_POWERUP].destcolor[0] = 100;
-    cl.cshifts[CSHIFT_POWERUP].destcolor[1] = 100;
-    cl.cshifts[CSHIFT_POWERUP].destcolor[2] = 100;
-    cl.cshifts[CSHIFT_POWERUP].percent = 100;
-  } else if (cl.items & IT_INVULNERABILITY) {
-    cl.cshifts[CSHIFT_POWERUP].destcolor[0] = 255;
-    cl.cshifts[CSHIFT_POWERUP].destcolor[1] = 255;
-    cl.cshifts[CSHIFT_POWERUP].destcolor[2] = 0;
-    cl.cshifts[CSHIFT_POWERUP].percent = 30;
+  const client = game_client_state.client;
+  if (client !== null) {
+    client.powerupCshift(cl.items, cl.cshifts[CSHIFT_POWERUP]);
   } else {
     cl.cshifts[CSHIFT_POWERUP].percent = 0;
   }

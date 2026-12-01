@@ -19,6 +19,7 @@ const { CL_TEntSRand, CL_TEntRand, CL_UpdateTEnts } = await import(
 const { V_SetContentsColor } = await import("../src/games/quake/view.js");
 import { sbar_state } from "../src/games/quake/sbar_state.ts";
 const sbar = await import("../src/games/quake/sbar.js");
+import { TC_BindClient, TC_Set } from "./client_bind.js";
 const { Draw_GetVirtualWidth, Draw_GetVirtualHeight } = await import(
   "../src/core/gl_draw.js"
 );
@@ -336,9 +337,10 @@ Deno.test("intermission screen is centred and the status bar is hidden", () => {
   };
   const hadWindow = "window" in globalThis; // gl_draw's virtual size reads it
   if (!hadWindow) globalThis.window = { devicePixelRatio: 1 };
+  let restoreCl = () => {};
   try {
-    sbar.Sbar_SetExternals({
-      cl: fakeCl,
+    restoreCl = TC_Set(cl, fakeCl);
+    TC_BindClient({
       Draw_Pic: record,
       Draw_TransPic: record,
       Draw_Character: () => pics.push({ name: "char" }),
@@ -365,7 +367,8 @@ Deno.test("intermission screen is centred and the status bar is hidden", () => {
     assertEqual(pics.length, 0, "Sbar_Draw draws nothing during intermission");
   } finally {
     sbar_state.sb_lines = 0;
-    sbar.Sbar_SetExternals({ cl });
+    restoreCl();
+    TC_BindClient();
     if (!hadWindow) delete globalThis.window;
   }
 });

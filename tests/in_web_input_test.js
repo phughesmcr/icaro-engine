@@ -2769,14 +2769,11 @@ Deno.test("IN: hiding the page opens the menu in single player only", async () =
   const oldActive = sv.active;
   const oldMax = svs.maxclients;
 
-  // The menu reaches key_dest through these hooks. They match the wiring in
-  // Host_Init (src/host.js), so leaving them in place is the real app state.
-  const { M_SetExternals } = await import("../src/games/quake/menu.js");
+  // keys.js opens the menu through the GameClient, as CL_Host_Register
+  // installs it, so leaving it in place is the real app state
+  const { TC_BindClient } = await import("./client_bind.js");
   const agent = await import("../src/games/quake/agent.js");
-  M_SetExternals({
-    key_dest_get: () => key_state.key_dest,
-    key_dest_set: (v) => (key_state.key_dest = v),
-  });
+  TC_BindClient();
 
   // Hides the page and returns the resulting key_dest
   const hide = (dom, setup) => {

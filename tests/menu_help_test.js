@@ -6,6 +6,7 @@ const cvar = await import("../src/core/cvar.js");
 const keys = await import("../src/core/keys.js");
 import { menu_state } from "../src/games/quake/menu_state.ts";
 const menu = await import("../src/games/quake/menu.js");
+import { TC_BindClient, TC_SetState } from "./client_bind.js";
 const host = await import("../src/games/quake/host.js");
 
 function assertEqual(actual, expected, message) {
@@ -30,14 +31,12 @@ const gl_draw = await import("../src/core/gl_draw.js");
 const mx = (x) => x - ((gl_draw.Draw_GetVirtualWidth() - 320) >> 1);
 const my = (y) => y - ((gl_draw.Draw_GetVirtualHeight() - 200) >> 1);
 const record = (x, y, p) => drawn.push(p.name + "@" + mx(x) + "," + my(y));
-menu.M_SetExternals({
-  key_dest_set: (v) => {
-    key_state.key_dest = v;
-  },
-  key_dest_get: () => key_state.key_dest,
+TC_SetState({
   cls: { state: 0, demoplayback: false, demonum: -1 },
   sv: { active: false },
-  vid: { width: 320, height: 200 },
+  host_timing: { host_time: 0, realtime: 0 },
+});
+TC_BindClient({
   Draw_CachePic: pic,
   Draw_Pic: record,
   Draw_TransPic: record,
@@ -47,8 +46,6 @@ menu.M_SetExternals({
     ),
   Draw_Character: () => {},
   Draw_FadeScreen: () => {},
-  host_time_get: () => 0,
-  realtime_get: () => 0,
 });
 
 function draw() {
@@ -115,7 +112,7 @@ Deno.test("G2: the main menu fourth item and the help command open the Help page
 
     // In a game the port adds Continue above the C rows: only that row
     // comes from the custom image
-    menu.M_SetExternals({ sv: { active: true } });
+    TC_SetState({ sv: { active: true } });
     cmd.Cmd_ExecuteString("menu_main");
     const inGame = draw();
     for (
@@ -137,7 +134,7 @@ Deno.test("G2: the main menu fourth item and the help command open the Help page
       menu.m_help,
       "in game, Help is the fifth row",
     );
-    menu.M_SetExternals({ sv: { active: false } });
+    TC_SetState({ sv: { active: false } });
 
     cmd.Cmd_ExecuteString("menu_credits");
     assertEqual(
@@ -163,7 +160,7 @@ Deno.test("G2: the main menu fourth item and the help command open the Help page
       "Escape returns to Options",
     );
   } finally {
-    menu.M_SetExternals({ sv: { active: false } });
+    TC_SetState({ sv: { active: false } });
     key_state.key_dest = keys.key_game;
     if (!hadWindow) delete globalThis.window;
   }

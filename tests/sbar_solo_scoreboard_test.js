@@ -7,6 +7,8 @@ await import("../src/render/gl_rsurf.js");
 globalThis.window = { devicePixelRatio: 1 }; // gl_draw.js sizes the virtual screen from it
 
 const sbar = await import("../src/games/quake/sbar.js");
+const { cl } = await import("../src/games/quake/client.js");
+import { TC_BindClient, TC_SetState } from "./client_bind.js";
 const host = await import("../src/games/quake/host.js");
 const { Draw_GetVirtualWidth, Draw_GetVirtualHeight } = await import(
   "../src/core/gl_draw.js"
@@ -16,21 +18,22 @@ const { STAT_MONSTERS, STAT_TOTALMONSTERS, STAT_SECRETS, STAT_TOTALSECRETS } =
 
 // Characters drawn, keyed by screen y then x
 const drawn = [];
-const cl = {
-  stats: new Int32Array(32),
-  items: 0,
-  gametype: 0,
-  scores: [],
-  time: 0,
-  faceanimtime: 0,
-  maxclients: 1,
-  levelname: "",
-  item_gettime: new Float32Array(32),
-  viewentity: 0,
-  worldmodel: null,
-};
-sbar.Sbar_SetExternals({
-  cl,
+TC_SetState({
+  cl: {
+    stats: new Int32Array(32),
+    items: 0,
+    gametype: 0,
+    scores: [],
+    time: 0,
+    faceanimtime: 0,
+    maxclients: 1,
+    levelname: "",
+    item_gettime: new Float32Array(32),
+    viewentity: 0,
+    worldmodel: null,
+  },
+});
+TC_BindClient({
   Draw_Character: (x, y, c) => drawn.push({ x, y, c }),
 });
 
