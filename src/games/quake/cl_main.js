@@ -91,12 +91,11 @@ import {
   LERP_RESETANIM,
   LERP_RESETANIM2,
   LERP_RESETMOVE,
-  R_EntityParticles,
   r_lerpmodels,
   r_lerpmove,
   R_RemoveEfrags,
-  R_RocketTrail,
 } from "../../core/render.js";
+import { cl_particles, cl_renderer } from "./cl_frame.js";
 import { CL_InitTEnts, CL_UpdateTEnts } from "./cl_tent.js";
 import {
   Host_ClearMemory,
@@ -114,7 +113,6 @@ import {
   SCR_CenterPrint,
   SCR_EndLoadingPlaque,
 } from "./gl_screen.js";
-import { R_WarmupCancel, R_WarmupWhenReady } from "../../core/gl_warmup.js";
 import { S_StopAllSounds } from "../../core/snd_dma.js";
 import { M_ConnectionError, M_ShouldReturnOnError } from "./menu.js";
 import { key_menu, set_key_dest } from "../../core/keys.js";
@@ -291,7 +289,8 @@ export function CL_Disconnect(retry = false) {
   NET_SetQuietConnect(false);
   NET_AbortConnect();
 
-  R_WarmupCancel(); // web-only: no held plaque callback outlives the connection
+  // web-only: no held plaque callback outlives the connection
+  if (cl_renderer !== null) cl_renderer.session.cancelWarmup();
   Cvar_RestoreServerChanges(); // web-only: a remote server's cvars don't stay
 
   // Deviation (web-only, no C equivalent; see cl_reconnect.js): tell a lost
@@ -549,8 +548,13 @@ export function CL_SignonReply() {
       break;
 
     case 4:
-      // web-only: wait (briefly) for the level's shaders to compile
-      R_WarmupWhenReady(SCR_EndLoadingPlaque); // allow normal screen updates
+      // web-only: wait (briefly) for the level's shaders to compile; with
+      // no renderer there is nothing to compile
+      if (cl_renderer !== null) {
+        cl_renderer.session.whenWarm(SCR_EndLoadingPlaque); // allow normal screen updates
+      } else {
+        SCR_EndLoadingPlaque();
+      }
       break;
   }
 }
@@ -792,7 +796,7 @@ function CL_LinkPacketEntities(frac) {
     if (s1.effects & 0x0001) { // EF_BRIGHTFIELD
       // Need entity origin — use cl_entities entry which has previous frame's origin
       const bfEnt = cl_entities[s1.number];
-      R_EntityParticles(bfEnt);
+      cl_particles.entityParticles(bfEnt);
     }
 
     if (s1.effects & 0x0004) { // EF_BRIGHTLIGHT
@@ -983,23 +987,23 @@ function CL_LinkPacketEntities(frac) {
 
       if (!skipTrail) {
         if (model.flags & 0x01) { // EF_ROCKET
-          R_RocketTrail(_peOldorg, ent.origin, 0);
+          cl_particles.rocketTrail(_peOldorg, ent.origin, 0);
           const dl = CL_AllocDlight(s1.number);
           VectorCopy(ent.origin, dl.origin);
           dl.radius = 200;
           dl.die = cl.time + 0.01;
         } else if (model.flags & 0x02) { // EF_GRENADE
-          R_RocketTrail(_peOldorg, ent.origin, 1);
+          cl_particles.rocketTrail(_peOldorg, ent.origin, 1);
         } else if (model.flags & 0x04) { // EF_GIB
-          R_RocketTrail(_peOldorg, ent.origin, 2);
+          cl_particles.rocketTrail(_peOldorg, ent.origin, 2);
         } else if (model.flags & 0x10) { // EF_TRACER
-          R_RocketTrail(_peOldorg, ent.origin, 3);
+          cl_particles.rocketTrail(_peOldorg, ent.origin, 3);
         } else if (model.flags & 0x20) { // EF_ZOMGIB
-          R_RocketTrail(_peOldorg, ent.origin, 4);
+          cl_particles.rocketTrail(_peOldorg, ent.origin, 4);
         } else if (model.flags & 0x40) { // EF_TRACER2
-          R_RocketTrail(_peOldorg, ent.origin, 5);
+          cl_particles.rocketTrail(_peOldorg, ent.origin, 5);
         } else if (model.flags & 0x80) { // EF_TRACER3
-          R_RocketTrail(_peOldorg, ent.origin, 6);
+          cl_particles.rocketTrail(_peOldorg, ent.origin, 6);
         }
       }
     }
@@ -1314,7 +1318,7 @@ export function CL_RelinkEntities() {
     }
 
     if (ent.effects & 0x0001) { // EF_BRIGHTFIELD
-      R_EntityParticles(ent);
+      cl_particles.entityParticles(ent);
     }
 
     if (ent.effects & 0x0002) { // EF_MUZZLEFLASH
@@ -1363,23 +1367,23 @@ export function CL_RelinkEntities() {
     // Ported from WinQuake/cl_main.c:587-606
     if (ent.model != null) {
       if (ent.model.flags & 0x04) { // EF_GIB
-        R_RocketTrail(_relinkOldorg, ent.origin, 2);
+        cl_particles.rocketTrail(_relinkOldorg, ent.origin, 2);
       } else if (ent.model.flags & 0x20) { // EF_ZOMGIB
-        R_RocketTrail(_relinkOldorg, ent.origin, 4);
+        cl_particles.rocketTrail(_relinkOldorg, ent.origin, 4);
       } else if (ent.model.flags & 0x10) { // EF_TRACER
-        R_RocketTrail(_relinkOldorg, ent.origin, 3);
+        cl_particles.rocketTrail(_relinkOldorg, ent.origin, 3);
       } else if (ent.model.flags & 0x40) { // EF_TRACER2
-        R_RocketTrail(_relinkOldorg, ent.origin, 5);
+        cl_particles.rocketTrail(_relinkOldorg, ent.origin, 5);
       } else if (ent.model.flags & 0x01) { // EF_ROCKET
-        R_RocketTrail(_relinkOldorg, ent.origin, 0);
+        cl_particles.rocketTrail(_relinkOldorg, ent.origin, 0);
         const dl = CL_AllocDlight(i);
         VectorCopy(ent.origin, dl.origin);
         dl.radius = 200;
         dl.die = cl.time + 0.01;
       } else if (ent.model.flags & 0x02) { // EF_GRENADE
-        R_RocketTrail(_relinkOldorg, ent.origin, 1);
+        cl_particles.rocketTrail(_relinkOldorg, ent.origin, 1);
       } else if (ent.model.flags & 0x80) { // EF_TRACER3
-        R_RocketTrail(_relinkOldorg, ent.origin, 6);
+        cl_particles.rocketTrail(_relinkOldorg, ent.origin, 6);
       }
     }
 

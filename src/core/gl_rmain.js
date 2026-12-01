@@ -25,6 +25,9 @@ import {
 import {
   GL_CreatePolyBlendMaterial,
   GL_CreateSpriteMaterial,
+  GL_GetSceneFogNode,
+  GL_SetSceneFog,
+  GL_SetSkyFog,
 } from "./gl_materials.ts";
 import { R_PostprocessOwnsBlend, R_PostprocessWanted } from "./gl_gamma.js";
 import {
@@ -78,15 +81,20 @@ import {
   R_EntAlpha_ApplyMesh,
   R_EntAlpha_IsClone,
 } from "./gl_entalpha.js";
-import { Fog_SetupFrame } from "./gl_fog.js";
-import { PLANE_ANYZ, PLANE_X, PLANE_Y, PLANE_Z } from "./bspfile.ts";
+import {
+  CONTENTS_EMPTY,
+  PLANE_ANYZ,
+  PLANE_X,
+  PLANE_Y,
+  PLANE_Z,
+} from "./bspfile.ts";
 import {
   ENTALPHA_ZERO,
   ENTSCALE_DECODE,
   MAX_DLIGHTS,
   MAX_VISEDICTS,
-  r_scene,
 } from "./engine_defs.ts";
+import { r_frame, r_world } from "./r_bind.ts";
 import { mplane_t } from "./mod_types.ts";
 import {
   Mod_EnhancedAliasHeader,
@@ -118,8 +126,8 @@ import {
   R_DrawParticles as R_DrawParticles_impl,
   R_InitParticles,
   r_particles,
-  R_SetParticleExternals,
   R_SetParticleLimit,
+  R_SetParticleScene,
 } from "./r_part.js";
 import {
   d_lightstylevalue,
@@ -158,7 +166,6 @@ import {
   r_waterwarp,
   set_mirrortexturenum,
   set_r_framecount,
-  v_blend,
 } from "./glquake.js";
 export { GL_BuildLightmaps_rsurf as GL_BuildLightmaps };
 export {
@@ -190,7 +197,6 @@ export {
   r_wateralpha,
   r_waterwarp,
   set_mirrortexturenum,
-  v_blend,
 };
 
 // glquake.h constants
@@ -487,10 +493,61 @@ export function R_SetFrustum() {
 
 // R_SetupFrame
 
+/**
+ * Renderer.beginView (docs/engine-interfaces.md 2.3): the head of C's
+ * R_SetupFrame that the client needs back before it draws. Returns 0 when
+ * R_RenderView would draw nothing (r_norefresh, or no world yet), so
+ * V_RenderView skips V_SetContentsColor and V_CalcBlend as R_SetupFrame did.
+ * Otherwise sets r_origin and the view leaf and returns the leaf's contents,
+ * which V_RenderView hands to V_SetContentsColor before V_CalcBlend.
+ *
+ * Behaviour change (§4.5): the view leaf and r_origin are set before
+ * R_PushDlights, R_AnimateLight and the r_framecount increment rather than
+ * after; none of those reads them.
+ */
+export function R_BeginView(vieworg) {
+  if (r_norefresh.value) {
+    return 0;
+  }
+  if (!r_worldentity.model || (r_world !== null && !r_world.worldmodel)) {
+    return 0; // worldmodel not loaded yet
+  }
+
+  // Deviation (web-only): C's camera is r_refdef.vieworg. In an XR session
+  // the camera is the head, which leans away from the body, so r_origin,
+  // the view leaf (PVS) and the contents colour use the previous frame's
+  // head position (the pose is only known inside render()).
+  if (isXRActive()) {
+    // A teleport or other jump of the view origin makes last frame's head
+    // stale: fall back to the body for this frame.
+    const dx = vieworg[0] - _xr_lastvieworg[0];
+    const dy = vieworg[1] - _xr_lastvieworg[1];
+    const dz = vieworg[2] - _xr_lastvieworg[2];
+    VectorCopy(vieworg, _xr_lastvieworg);
+    if (dx * dx + dy * dy + dz * dz > XR_ORIGIN_JUMP * XR_ORIGIN_JUMP) {
+      XR_ResetHeadOrigin();
+    }
+  }
+
+  if (isXRActive() === false || XR_GetHeadOrigin(r_origin) === false) {
+    VectorCopy(vieworg, r_origin);
+  }
+
+  // current viewleaf
+  r_oldviewleaf = r_viewleaf;
+  if (r_world !== null && r_world.worldmodel) {
+    r_viewleaf = Mod_PointInLeaf(r_origin, r_world.worldmodel);
+  }
+
+  // R_SetupFrame passed 0 with no leaf, which V_SetContentsColor treats as
+  // empty; CONTENTS_EMPTY keeps 0 free to mean "won't draw".
+  return r_viewleaf ? r_viewleaf.contents : CONTENTS_EMPTY;
+}
+
 export function R_SetupFrame() {
-  const cl = r_scene.cl;
+  const cl = r_frame;
   // don't allow cheats in multiplayer
-  if (cl && cl.maxclients > 1) {
+  if (cl !== null && cl.maxclients > 1) {
     r_fullbright.value = 0;
     r_fullbright.string = "0";
   }
@@ -499,37 +556,9 @@ export function R_SetupFrame() {
 
   inc_r_framecount();
 
-  // build the transformation matrix for the given view angles
-  // Deviation (web-only): C's camera is r_refdef.vieworg. In an XR session
-  // the camera is the head, which leans away from the body, so r_origin,
-  // the view leaf (PVS) and the contents colour use the previous frame's
-  // head position (the pose is only known inside render()).
-  if (isXRActive()) {
-    // A teleport or other jump of the view origin makes last frame's head
-    // stale: fall back to the body for this frame.
-    const dx = r_refdef.vieworg[0] - _xr_lastvieworg[0];
-    const dy = r_refdef.vieworg[1] - _xr_lastvieworg[1];
-    const dz = r_refdef.vieworg[2] - _xr_lastvieworg[2];
-    VectorCopy(r_refdef.vieworg, _xr_lastvieworg);
-    if (dx * dx + dy * dy + dz * dz > XR_ORIGIN_JUMP * XR_ORIGIN_JUMP) {
-      XR_ResetHeadOrigin();
-    }
-  }
-
-  if (isXRActive() === false || XR_GetHeadOrigin(r_origin) === false) {
-    VectorCopy(r_refdef.vieworg, r_origin);
-  }
-
+  // build the transformation matrix for the given view angles; r_origin
+  // and the view leaf were set by R_BeginView
   AngleVectors(r_refdef.viewangles, vpn, vright, vup);
-
-  // current viewleaf
-  r_oldviewleaf = r_viewleaf;
-  if (cl && cl.worldmodel) {
-    r_viewleaf = Mod_PointInLeaf(r_origin, cl.worldmodel);
-  }
-
-  V_SetContentsColor(r_viewleaf ? r_viewleaf.contents : 0);
-  V_CalcBlend();
 
   r_cache_thrash = false;
 
@@ -792,9 +821,9 @@ export function R_DrawEntitiesOnList() {
     return;
   }
 
-  const cl_visedicts = r_scene.visedicts;
-  const cl_numvisedicts = r_scene.getNumVisEdicts();
-  if (cl_visedicts === null) return;
+  if (r_frame === null) return;
+  const cl_visedicts = r_frame.visedicts;
+  const cl_numvisedicts = r_frame.numvisedicts;
 
   // first pass: draw alias and brush models
   for (let i = 0; i < cl_numvisedicts; i++) {
@@ -881,28 +910,17 @@ export function R_DrawViewModel() {
     return;
   }
 
-  if (r_scene.chase_active.value !== 0) {
-    return;
-  }
-
   if (r_drawentities.value === 0) {
     return;
   }
 
-  const cl = r_scene.cl;
-  if (cl == null) {
+  // Decision 7: the client decides (V_RenderView: !chase_active, no
+  // IT_INVISIBILITY, STAT_HEALTH > 0), as C reads cl.items and cl.stats here.
+  if (r_frame === null || r_frame.drawviewmodel === false) {
     return;
   }
 
-  if (cl.items & 524288) { // IT_INVISIBILITY
-    return;
-  }
-
-  if (cl.stats != null && cl.stats[0] <= 0) { // STAT_HEALTH
-    return;
-  }
-
-  currententity = cl.viewent;
+  currententity = r_frame.viewent;
   if (currententity == null || currententity.model == null) {
     return;
   }
@@ -1146,7 +1164,7 @@ export function R_VrectToViewport(
  * bounds (Mod_LoadAliasModel), so the retry starts 8 units up.
  */
 export function R_AliasLightPoint(e) {
-  const cl = r_scene.cl;
+  const cl = r_world;
   const light = R_LightPoint(e.origin, cl);
   if (light !== 0) return light;
   return R_LightPoint(e.origin, cl, e.model.maxs[2] * 0.5);
@@ -1186,10 +1204,10 @@ function R_ShadeColorFloor(shadelight, floor) {
  * and Ironwail r_alias.c R_SetupAliasLighting and the alias shader).
  */
 export function R_SetupAliasLighting(e) {
-  const cl = r_scene.cl;
-  const cl_dlights = r_scene.dlights;
-  const cl_entities = r_scene.entities;
-  if (!cl || !e.origin) return null;
+  const cl = r_frame;
+  if (cl === null || r_world === null || !e.origin) return null;
+  const cl_dlights = cl.dlights;
+  const cl_entities = r_world.entities;
 
   let ambientlight, shadelight;
   ambientlight = shadelight = R_AliasLightPoint(e);
@@ -1334,7 +1352,7 @@ function R_DrawAliasModel(e) {
   // Draw shadow (Ported from WinQuake/gl_rmain.c:579-591)
   if (
     r_shadows.value !== 0 &&
-    (r_scene.cl === null || e !== r_scene.cl.viewent) &&
+    (r_frame === null || e !== r_frame.viewent) &&
     mesh != null && scene != null
   ) {
     const shadowMesh = GL_DrawAliasShadow(
@@ -1388,7 +1406,7 @@ function R_GetSpriteFrame(e) {
     const numframes = pspritegroup.numframes;
     const fullinterval = pintervals[numframes - 1];
 
-    const time = (r_scene.cl !== null ? r_scene.cl.time : 0) + e.syncbase;
+    const time = (r_frame !== null ? r_frame.time : 0) + e.syncbase;
 
     // when loading in Mod_LoadSpriteGroup, we guaranteed all interval values
     // are positive, so we don't have to worry about division by 0
@@ -1619,6 +1637,10 @@ export function R_PolyBlend() {
     return;
   }
 
+  if (r_frame === null) {
+    return;
+  }
+  const v_blend = r_frame.v_blend;
   if (v_blend[3] === 0) {
     return;
   }
@@ -1657,6 +1679,60 @@ export function R_PolyBlend() {
   renderer.render(polyBlendScene, polyBlendCamera);
 }
 
+// R_SetupFog
+//
+// Ironwail Fog_SetupFrame, step 3: applies the frame's resolved fog
+// (gl_fog.js Fog_FillFrame fills it client-side).
+//
+// Ironwail's shaders compute exp2( -Fog.w * dist * dist ) with
+// Fog.w = ( density * DensityScale )^2, DensityScale = sqrt( log2( e ) ) * 0.85 / 64,
+// which is exp( -( density * 0.85 / 64 )^2 * dist^2 ) over the radial distance.
+// The 0.85 compensates for that distance being radial. Three.js's FogExp2 is
+// exp( -( fog.density * depth )^2 ) over the planar view depth. Deliberate
+// deviation from Ironwail: the fog density here is density / 64, FitzQuake's
+// GL_EXP2 fog (GL_FOG_DENSITY = density / 64) over the planar depth, so the
+// centre of the view is about 1 / 0.85 denser than Ironwail's and the edges
+// of a wide view a little thinner. In WebXR the scene is scaled to metres
+// (scene.scale is 1 / XR_SCALE), so the density is divided by that scale.
+// scene.fog holds the colour and density; three draws scene.fogNode instead
+// (GL_GetSceneFogNode), which blends in display space as Ironwail does.
+// Sky materials opt out of the scene fog (fog: false) and blend toward
+// GL_SetSkyFog in display space (gl_materials.ts), matching Ironwail's
+// r_skyfog.
+let _threeFog = null;
+
+export function R_SetupFog(scene, fog) {
+  const density = fog.density;
+  const c = fog.color;
+
+  GL_SetSkyFog(
+    c[0],
+    c[1],
+    c[2],
+    density > 0 ? Math.min(Math.max(fog.skyfog, 0), 1) : 0,
+  );
+
+  if (scene === null) {
+    return;
+  }
+
+  // The scene keeps its fog node with density 0 while the fog is off. A fog
+  // node coming or going changes every render object's cache key, so three
+  // rebuilds them, a shader compile each, and three r187 can do that in the
+  // middle of a render: it frees a shared uniform buffer that draws already
+  // queued still use (WebGPU "used in submit while destroyed").
+  if (_threeFog === null) {
+    _threeFog = new THREE.FogExp2(0x000000, 0);
+  }
+  _threeFog.color.setRGB(c[0], c[1], c[2], THREE.SRGBColorSpace);
+  _threeFog.density = density > 0 ? density / 64 / scene.scale.x : 0;
+  GL_SetSceneFog(c[0], c[1], c[2], _threeFog.density);
+  if (scene.fog !== _threeFog) {
+    scene.fog = _threeFog;
+    scene.fogNode = GL_GetSceneFogNode();
+  }
+}
+
 // R_RenderScene
 //
 // r_refdef must be set before the first call
@@ -1676,7 +1752,9 @@ export function R_RenderScene() {
 
   R_SetupXRFrustum(); // WebXR: cull with the headset's eyes, not frustum[]
 
-  Fog_SetupFrame(scene); // johnfitz (Ironwail R_SetupView)
+  if (r_frame !== null) {
+    R_SetupFog(scene, r_frame.fog); // johnfitz (Ironwail R_SetupView)
+  }
 
   R_MarkLeaves(); // done here so we know if we're in water
 
@@ -1710,7 +1788,7 @@ export function R_RenderView() {
     return;
   }
 
-  if (!r_worldentity.model || (r_scene.cl && !r_scene.cl.worldmodel)) {
+  if (!r_worldentity.model || (r_world !== null && !r_world.worldmodel)) {
     return; // worldmodel not loaded yet
   }
 
@@ -1823,8 +1901,8 @@ function R_Mirror() {
     return;
   }
 
-  const cl = r_scene.cl;
-  const cl_entities = r_scene.entities;
+  const cl = r_frame;
+  const cl_entities = r_world !== null ? r_world.entities : null;
   const alpha = Math.max(0, r_mirroralpha.value);
   _mirrorHide[0] = cl && cl.viewent ? cl.viewent._aliasMesh : null;
 
@@ -1914,7 +1992,7 @@ export function R_Init() {
   }
 
   R_InitParticles();
-  R_SetParticleExternals({ scene: scene });
+  R_SetParticleScene(scene);
 
   Con_Printf("R_Init: Three.js renderer ready\n");
 }
@@ -1939,11 +2017,11 @@ export function R_NewMap() {
     }
     Object.assign(r_worldentity, resetWorldEntity);
   }
-  const cl = r_scene.cl;
-  const cl_entities = r_scene.entities;
-  const cl_static_entities = r_scene.static_entities;
-  const cl_temp_entities = r_scene.temp_entities;
-  r_worldentity.model = cl != null ? cl.worldmodel : null;
+  const cl = r_world;
+  const cl_entities = cl !== null ? cl.entities : null;
+  const cl_static_entities = cl !== null ? cl.static_entities : null;
+  const cl_temp_entities = cl !== null ? cl.temp_entities : null;
+  r_worldentity.model = cl !== null ? cl.worldmodel : null;
 
   // reset framecount
   set_r_framecount(1);
@@ -1976,7 +2054,9 @@ export function R_NewMap() {
       _clearEntityMeshCache(cl_temp_entities[i], geometries, materials);
     }
   }
-  if (cl != null) _clearEntityMeshCache(cl.viewent, geometries, materials);
+  if (r_frame !== null) {
+    _clearEntityMeshCache(r_frame.viewent, geometries, materials);
+  }
 
   for (const mesh of _entityMeshesInScene) {
     if (mesh.parent != null) mesh.parent.remove(mesh);
@@ -2007,20 +2087,12 @@ export function R_NewMap() {
 // These will be connected to real implementations later
 
 function R_AnimateLight() {
-  if (r_scene.cl && r_scene.lightstyle) {
-    R_AnimateLight_impl(r_scene.cl, r_scene.lightstyle);
+  if (r_frame !== null) {
+    R_AnimateLight_impl(r_frame, r_frame.lightstyles);
   }
 }
 
 // Mod_PointInLeaf: imported from gl_model.js
-
-function V_SetContentsColor(contents) {
-  r_scene.V_SetContentsColor(contents);
-}
-
-function V_CalcBlend() {
-  r_scene.V_CalcBlend();
-}
 
 function R_MarkLeaves() {
   R_MarkLeaves_impl();
@@ -2039,18 +2111,18 @@ function S_ExtraUpdate() {
 }
 
 function R_RenderDlights() {
-  if (r_scene.cl != null) {
+  if (r_frame !== null) {
     R_SetDlightLimit(R_DlightCap());
-    R_RenderDlights_impl(r_scene.cl, scene);
+    R_RenderDlights_impl(r_frame, scene);
   }
 }
 
 export function R_CountRenderedDlights() {
-  const cl = r_scene.cl;
-  const cl_dlights = r_scene.dlights;
-  if (gl_flashblend.value === 0 || cl == null || cl_dlights == null) {
+  const cl = r_frame;
+  if (gl_flashblend.value === 0 || cl === null) {
     return 0;
   }
+  const cl_dlights = cl.dlights;
 
   let count = 0;
   for (let i = 0; i < MAX_DLIGHTS; i++) {

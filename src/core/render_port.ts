@@ -1,0 +1,253 @@
+// The Renderer port (docs/engine-interfaces.md, sections 2.1 to 2.4). Types
+// only: core/ defines the port and the client fills it; the three.js
+// implementation (three_renderer.js, 2F moves it to src/render/) reads only
+// these types. The types are structural, so the client's own objects satisfy
+// them without core importing game code.
+
+import type { dlight_t, entity_t } from "./engine_defs.ts";
+import type {
+  aliashdr_t,
+  model_t,
+  msurface_t,
+  texture_t,
+} from "./mod_types.ts";
+
+/** Structural view of `refdef_t` (render.js); `r_refdef` satisfies it. */
+export interface RefDef {
+  readonly vrect: { x: number; y: number; width: number; height: number };
+  vrectScale: number;
+  readonly vieworg: Float32Array; // [3]
+  readonly viewangles: Float32Array; // [3]
+  fov_x: number;
+  fov_y: number;
+}
+
+/** Structural view of the client's `lightstyle_t` (client.js). */
+export interface LightStyle {
+  length: number;
+  map: string;
+}
+
+/** Resolved fog for this frame (Ironwail gl_fog.c Fog_GetColor/GetDensity). */
+export interface RenderFog {
+  density: number; // 0 = off; the node stays, only the value changes (#346)
+  readonly color: Float32Array; // [4] r, g, b, 1: Fog_GetColor's own array
+  skyfog: number; // r_skyfog, or the worldspawn "skyfog" key
+}
+
+/**
+ * One rendered frame. The client owns the object, allocates it once and
+ * keeps it for the session (Golden Rule #4). Fields marked "accessor" are
+ * getters over the client's canonical state, so they can never go stale;
+ * the rest are written by V_RenderView. Arrays are the client's own
+ * preallocated arrays, passed by reference: the frame is a view, not a copy.
+ */
+export interface RenderFrame {
+  // Clock (accessors).
+  readonly time: number; // cl.time
+  readonly oldtime: number; // cl.oldtime
+  readonly realtime: number; // host.js realtime (water warp)
+  readonly frametime: number; // host_frametime (sound mixing, dlight decay)
+
+  // View.
+  readonly refdef: RefDef; // r_refdef itself
+  readonly viewentity: number; // accessor: cl.viewentity
+  readonly maxclients: number; // accessor: cl.maxclients (cheat locks, skins)
+  readonly viewent: entity_t; // accessor: cl.viewent (replaced by CL_ClearState)
+  // Accessor: cls.state === ca_connected && cls.signon === SIGNONS. Read by
+  // R_SoftEmuLookupTable in endFrame, which also runs when V_RenderView doesn't.
+  readonly signon: boolean;
+  readonly sv_gravity: number; // accessor: sv_gravity.value (particle fall)
+  // Written by V_RenderView before renderView():
+  drawviewmodel: boolean; // !chase_active && !IT_INVISIBILITY && health > 0
+  readonly v_blend: Float32Array; // [4] RGBA from V_CalcBlend
+  v_gamma: number; // gamma cvar (view.js)
+  v_contrast: number; // contrast cvar (view.js)
+
+  // Scene: references to client arrays.
+  readonly visedicts: (entity_t | null)[]; // capacity MAX_VISEDICTS
+  numvisedicts: number; // get/set accessor over client.js cl_numvisedicts
+  readonly dlights: readonly dlight_t[]; // MAX_DLIGHTS
+  readonly lightstyles: readonly LightStyle[]; // MAX_LIGHTSTYLES
+  readonly fog: RenderFog;
+}
+
+/** What a map hands the renderer at signon (R_NewMap, R_WarmupStart). */
+export interface RenderWorld {
+  readonly worldmodel: model_t | null; // accessor: cl.worldmodel
+  readonly model_precache: readonly (model_t | null)[]; // accessor
+  readonly entities: readonly entity_t[]; // cl_entities (grows in place)
+  readonly static_entities: readonly entity_t[]; // cl_static_entities
+  readonly temp_entities: readonly entity_t[]; // cl_temp_entities
+}
+
+/** Structural view of a local server edict, for r_showbboxes. */
+export interface DebugEdict {
+  readonly free: boolean;
+  readonly num_leafs: number;
+  readonly leafnums: Int32Array;
+  readonly v: {
+    readonly origin: Float32Array;
+    readonly mins: Float32Array;
+    readonly maxs: Float32Array;
+    readonly view_ofs: Float32Array;
+    readonly health: number;
+    readonly modelindex: number;
+  };
+}
+
+/**
+ * The local server as the debug views see it (replaces getSv, getSvPlayer
+ * and SV_FatPVS on r_scene). Null on a client with no local server.
+ */
+export interface DebugServerView {
+  active(): boolean; // sv.active
+  numEdicts(): number; // sv.num_edicts
+  edict(n: number): DebugEdict; // sv.edicts[n]
+  player(): DebugEdict | null; // sv_player
+  model(index: number): model_t | null; // sv.models[index]
+  /** sv_main.js SV_FatPVS(org): bytes valid until the next call. */
+  fatPVS(org: Float32Array): Uint8Array;
+}
+
+/** Brand for GPU objects core stores but never looks inside. */
+declare const gpuTexture: unique symbol;
+export type GpuTexture = { readonly [gpuTexture]: true };
+
+/**
+ * Model GPU upload (replaces Mod_SetRendererHooks's 14 hooks). Model loading
+ * is core; with no uploader, models load CPU-only.
+ */
+export interface ModelUploader {
+  initCvars(): void;
+  loadTexture(
+    name: string,
+    width: number,
+    height: number,
+    data: Uint8Array,
+    mipmap: boolean,
+    alpha: boolean,
+    splitFullbright: boolean,
+    keepBase: boolean,
+    fence: boolean,
+  ): GpuTexture | null;
+  unregisterTexture(texture: GpuTexture): void;
+  createFallbackTexture(tx: texture_t): void;
+  loadExternalTexture(
+    texture: GpuTexture,
+    base: string,
+    glow: string | null,
+    mask: boolean,
+  ): void;
+  loadExternalSkin(texture: GpuTexture, name: string): void;
+  subdivideSurface(s: msurface_t): void;
+  makeAliasModelDisplayLists(mod: model_t, hdr: aliashdr_t): void;
+  loadMD5MeshModel(
+    mod: model_t,
+    meshText: string,
+    animText: string | null,
+  ): aliashdr_t | null;
+  initSky(tx: texture_t): void;
+  checkAnisotropy(maxAnisotropy: number): void;
+  // renderer cvars the loader reads
+  novis(): number; // r_novis
+  fullbright(): boolean; // vid.fullbright
+  nolerpList(): string; // r_nolerp_list
+}
+
+/** Map-lifetime and on-demand calls. */
+export interface RenderSession {
+  /** CL_ParseServerInfo, after the models are precached (R_NewMap). */
+  newMap(world: RenderWorld): void;
+  /** Leaving a map or Host_ClearMemory (D_FlushCaches). */
+  clearMemory(): void;
+  /**
+   * Compile the first frame's pipelines (R_WarmupStart). `frame` holds the
+   * state the first real frame will have, fog included (#346).
+   */
+  warmup(frame: RenderFrame): void;
+  whenWarm(callback: () => void): void; // R_WarmupWhenReady
+  cancelWarmup(): void; // R_WarmupCancel
+  /** svc_updatecolors and friends (R_TranslatePlayerSkin). */
+  translatePlayerSkin(playernum: number, colors: number): void;
+  loadSkyBox(name: string): void; // Sky_LoadSkyBox ("sky" command, worldspawn)
+  /** The local server for r_showbboxes, or null. */
+  setDebugServer(view: DebugServerView | null): void;
+}
+
+/** Effects the client spawns while parsing and relinking (r_part.c). */
+export interface ParticleSink {
+  runParticleEffect(
+    org: Float32Array,
+    dir: Float32Array,
+    color: number,
+    count: number,
+  ): void;
+  rocketTrail(start: Float32Array, end: Float32Array, type: number): void;
+  entityParticles(ent: entity_t): void;
+  particleExplosion(org: Float32Array): void;
+  particleExplosion2(
+    org: Float32Array,
+    colorStart: number,
+    colorLength: number,
+  ): void;
+  blobExplosion(org: Float32Array): void;
+  lavaSplash(org: Float32Array): void;
+  teleportSplash(org: Float32Array): void;
+  clear(): void; // R_ClearParticles
+}
+
+/** What the renderer computed this frame that the client reads back. */
+export interface RenderFeedback {
+  readonly r_origin: Float32Array; // [3] view origin used (XR: the head)
+  readonly vpn: Float32Array; // [3]
+  readonly vright: Float32Array; // [3]
+  readonly vup: Float32Array; // [3]
+  readonly r_framecount: number; // 3D frames drawn (scr_showfps)
+}
+
+/** The port the host and client call. core/ defines it; render/ implements it. */
+export interface Renderer {
+  /**
+   * CL_Host_Register: binds the client's frame and world once (2.1, 2.2).
+   * Not in the design doc's port: the doc has the client hand the frame over
+   * "at registration" without naming the call.
+   */
+  bind(frame: RenderFrame, world: RenderWorld): void;
+  /** Host_Init, client only (R_Init, GL_ModelUpload_Init). */
+  init(): Promise<void> | void;
+  readonly models: ModelUploader;
+  readonly session: RenderSession;
+  readonly particles: ParticleSink;
+  readonly feedback: RenderFeedback;
+  /**
+   * Once per frame, after V_CalcRefdef. Returns 0 if this frame won't draw
+   * (r_norefresh, or no world yet: R_RenderView's early returns). Otherwise
+   * sets r_origin (r_refdef.vieworg, or last frame's XR head) and the view
+   * leaf, and returns the leaf's contents (CONTENTS_*, always negative).
+   */
+  beginView(vieworg: Float32Array): number;
+  /**
+   * SCR_UpdateScreen: R_CheckQuality and VID_DynResFrame. `timedemo` is
+   * cls.timedemo, which DynRes_Held needs (not in the design doc's port).
+   */
+  beginFrame(maxfps: number, timedemo: boolean): void;
+  /** V_RenderView: R_PushDlights then R_RenderView. */
+  renderView(frame: RenderFrame): void;
+  /** SCR_UpdateScreen tail: R_WarpScreen then R_GammaCorrect. */
+  endFrame(frame: RenderFrame): void;
+  /** gl_texturemode changed the filter state (GL_UpdateTextureFiltering). */
+  textureModeChanged(): void;
+  shutdown(): void;
+}
+
+/** Filled by the client before S_Update (cl_host.js updateAudio). */
+export interface SoundListener {
+  readonly origin: Float32Array; // [3]
+  readonly forward: Float32Array; // [3]
+  readonly right: Float32Array; // [3]
+  readonly up: Float32Array; // [3]
+  readonly viewentity: number; // cl.viewentity: its sounds aren't spatialized
+  readonly worldmodel: model_t | null; // ambient sounds from the listener's leaf
+  readonly frametime: number; // host_frametime (ambient fade)
+}

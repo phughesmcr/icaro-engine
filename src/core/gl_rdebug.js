@@ -21,7 +21,7 @@
 
 import * as THREE from "three";
 import { LineBasicNodeMaterial } from "three/webgpu";
-import { r_scene } from "./engine_defs.ts";
+import { r_debugserver, r_frame } from "./r_bind.ts";
 import { r_drawentities } from "./glquake.js";
 import { R_CullBox } from "./gl_rmain.js";
 import { renderer } from "../platform/vid_state.ts";
@@ -90,7 +90,7 @@ function R_TrisCreate() {
  * the scene again in white lines.
  */
 export function R_ShowTris(scene, camera) {
-  const cl = r_scene.cl;
+  const cl = r_frame;
   const mode = R_ShowTrisMode(
     r_showtris.value,
     cl !== null ? cl.maxclients : 0,
@@ -263,14 +263,14 @@ function R_EdictInPVS(ed, pvs) {
  * drawn: the local server's entity boxes, over everything.
  */
 export function R_ShowBoundingBoxes(camera) {
-  const cl = r_scene.cl;
-  const sv = r_scene.getSv();
-  const sv_player = r_scene.getSvPlayer();
+  const cl = r_frame;
+  // the local server, through the DebugServerView sv_main.js registers
+  const sv = r_debugserver;
   const mode = Math.abs(Math.trunc(r_showbboxes.value));
   if (
     mode === 0 || (cl !== null && cl.maxclients > 1) ||
     r_drawentities.value === 0 ||
-    sv === null || sv.active !== true || sv.edicts === null ||
+    sv === null || sv.active() !== true ||
     renderer === null || camera === null
   ) {
     return;
@@ -278,16 +278,18 @@ export function R_ShowBoundingBoxes(camera) {
   if (_bboxLines === null) R_BBoxAlloc(256);
 
   let pvs = null;
-  if (mode >= 2 && sv_player !== null && r_scene.SV_FatPVS !== null) {
+  const sv_player = sv.player();
+  if (mode >= 2 && sv_player !== null) {
     for (let i = 0; i < 3; i++) {
       _bboxOrg[i] = sv_player.v.origin[i] + sv_player.v.view_ofs[i];
     }
-    pvs = r_scene.SV_FatPVS(_bboxOrg);
+    pvs = sv.fatPVS(_bboxOrg);
   }
 
   _bboxVerts = 0;
-  for (let e = 1; e < sv.num_edicts; e++) {
-    const ed = sv.edicts[e];
+  const num_edicts = sv.numEdicts();
+  for (let e = 1; e < num_edicts; e++) {
+    const ed = sv.edict(e);
     if (ed === sv_player || ed.free === true) continue;
 
     const v = ed.v;
@@ -312,9 +314,7 @@ export function R_ShowBoundingBoxes(camera) {
     }
 
     const modelindex = v.modelindex | 0;
-    const model = modelindex >= 0 && modelindex < sv.models.length ?
-      sv.models[modelindex] :
-      null;
+    const model = sv.model(modelindex);
     const color = R_BBoxColor(
       r_showbboxes.value,
       model !== null && model !== undefined ? model.type : -1,

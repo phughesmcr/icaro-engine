@@ -13,6 +13,8 @@ const { Image_FindExternal } = await import("../src/core/image.js");
 const { COM_AddPack } = await import("../src/core/pak.js");
 const { vid } = await import("../src/platform/browser/vid.js");
 const { writeMap, smallMap } = await import("./synthetic_bsp.js");
+const { TR_BindClient } = await import("./render_bind.js");
+TR_BindClient();
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

@@ -67,7 +67,7 @@ import {
   SCR_YesNoHit,
 } from "./gl_screen.js";
 import { v_gamma } from "./view.js";
-import { gl_filter_max, GL_LINEAR } from "../../core/glquake.js";
+import { gl_filter_max, GL_LINEAR } from "../../core/gl_texfilter.js";
 import { coop, skill, svs, teamplay } from "./server.js";
 import {
   INPUT_RegisterPort,

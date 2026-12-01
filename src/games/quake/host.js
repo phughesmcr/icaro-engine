@@ -2,7 +2,6 @@
 
 import { SERVER_OK, URL_SAFE } from "../../platform/trust.ts";
 import { Sys_Error, Sys_FloatTime, Sys_Printf } from "../../platform/sys.ts";
-import { R_SetScene } from "../../core/engine_defs.ts";
 import { INPUT_RegisterPort } from "../../platform/input_port.ts";
 import {
   Storage_GetSetting,
@@ -1076,6 +1075,5 @@ export function SV_BroadcastPrintf(fmt, ...args) {
   }
 }
 
-R_SetScene({ getRealtime: () => realtime });
 Cmd_SetDefaultCfg(default_cfg);
 INPUT_RegisterPort({ getHostFrametime: () => host_frametime });

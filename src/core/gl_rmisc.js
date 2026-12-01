@@ -2,13 +2,10 @@
 
 import * as THREE from "three";
 import { Con_Printf } from "./common.js";
-import { Cmd_AddCommand as Cmd_AddCommand_impl } from "./cmd.js";
+import { Cmd_AddCommand } from "./cmd.js";
 import { Sys_FloatTime } from "../platform/sys.ts";
 import { r_refdef } from "./render.js";
-import {
-  Cvar_RegisterVariable as Cvar_RegisterVariable_impl,
-  Cvar_SetValue as Cvar_SetValue_impl,
-} from "./cvar.js";
+import { Cvar_RegisterVariable, Cvar_SetValue } from "./cvar.js";
 import {
   d_lightstylevalue,
   gl_affinemodels,
@@ -57,25 +54,10 @@ import {
 import { Mod_EnhancedAliasHeader } from "./gl_model.js";
 import { GL_ModelUpload_Init } from "./gl_model_upload.js";
 import { R_ReadPointFile_f } from "./r_part.js";
-import { Fog_Init, Fog_NewMap } from "./gl_fog.js";
 import { Sky_Init, Sky_NewMap } from "./gl_sky.js";
-import { r_scene } from "./engine_defs.ts";
+import { R_ClearLeafEfrags } from "./gl_refrag.js";
+import { r_world } from "./r_bind.ts";
 import { d_8to24table, renderer } from "../platform/vid_state.ts";
-
-// External function stubs (set by engine)
-let Cmd_AddCommand = null;
-let Cvar_RegisterVariable = null;
-let Cvar_SetValue = null;
-let R_InitParticles = null;
-
-export function R_Misc_SetCallbacks(callbacks) {
-  if (callbacks.Cmd_AddCommand) Cmd_AddCommand = callbacks.Cmd_AddCommand;
-  if (callbacks.Cvar_RegisterVariable) {
-    Cvar_RegisterVariable = callbacks.Cvar_RegisterVariable;
-  }
-  if (callbacks.Cvar_SetValue) Cvar_SetValue = callbacks.Cvar_SetValue;
-  if (callbacks.R_InitParticles) R_InitParticles = callbacks.R_InitParticles;
-}
 
 // R_InitParticleTexture
 //
@@ -120,10 +102,10 @@ export function R_InitParticleTexture() {
  * 360 degrees and reports the time taken.
  */
 export function R_TimeRefresh_f() {
-  const cl = r_scene.cl;
+  const cl = r_world;
   // R_RenderView draws nothing without a world or with r_norefresh set, so
   // the timing would be meaningless (gl_rmisc.c prints it anyway).
-  if (!cl || !cl.worldmodel || r_norefresh.value) {
+  if (cl === null || !cl.worldmodel || r_norefresh.value) {
     Con_Printf("timerefresh: no map loaded or r_norefresh is set\n");
     return;
   }
@@ -161,76 +143,68 @@ export function R_TimeRefresh_f() {
 export function R_Init() {
   GL_ModelUpload_Init();
   // Register commands
-  const _Cmd_AddCommand = Cmd_AddCommand || Cmd_AddCommand_impl;
-  _Cmd_AddCommand("timerefresh", R_TimeRefresh_f);
-  _Cmd_AddCommand("pointfile", R_ReadPointFile_f);
+  Cmd_AddCommand("timerefresh", R_TimeRefresh_f);
+  Cmd_AddCommand("pointfile", R_ReadPointFile_f);
   // envmap (R_Envmap_f) is not ported: it renders six 256x256 views and
   // writes them to env0.rgb ... env5.rgb with COM_WriteFile, a developer
   // tool with nowhere to write in the browser.
 
   // Register cvars
-  const _Cvar_RegisterVariable = Cvar_RegisterVariable ||
-    Cvar_RegisterVariable_impl;
-  const _Cvar_SetValue = Cvar_SetValue || Cvar_SetValue_impl;
-  if (_Cvar_RegisterVariable) {
-    _Cvar_RegisterVariable(r_norefresh);
-    _Cvar_RegisterVariable(r_lightmap);
-    _Cvar_RegisterVariable(r_fullbright);
-    // johnfitz (QuakeSpasm gl_rmisc.c R_Init); gl_rsurf.js polls
-    // gl_overbright for R_RebuildAllLightmaps instead of a cvar callback
-    _Cvar_RegisterVariable(gl_overbright);
-    _Cvar_RegisterVariable(gl_overbright_models);
-    _Cvar_RegisterVariable(r_drawentities);
-    _Cvar_RegisterVariable(r_drawviewmodel);
-    _Cvar_RegisterVariable(r_shadows);
-    _Cvar_RegisterVariable(r_mirroralpha);
-    _Cvar_RegisterVariable(r_wateralpha);
-    _Cvar_RegisterVariable(r_litwater); // QuakeSpasm/Ironwail gl_rmisc.c
-    _Cvar_RegisterVariable(r_dynamic);
-    _Cvar_RegisterVariable(r_novis);
-    _Cvar_RegisterVariable(r_speeds);
+  Cvar_RegisterVariable(r_norefresh);
+  Cvar_RegisterVariable(r_lightmap);
+  Cvar_RegisterVariable(r_fullbright);
+  // johnfitz (QuakeSpasm gl_rmisc.c R_Init); gl_rsurf.js polls
+  // gl_overbright for R_RebuildAllLightmaps instead of a cvar callback
+  Cvar_RegisterVariable(gl_overbright);
+  Cvar_RegisterVariable(gl_overbright_models);
+  Cvar_RegisterVariable(r_drawentities);
+  Cvar_RegisterVariable(r_drawviewmodel);
+  Cvar_RegisterVariable(r_shadows);
+  Cvar_RegisterVariable(r_mirroralpha);
+  Cvar_RegisterVariable(r_wateralpha);
+  Cvar_RegisterVariable(r_litwater); // QuakeSpasm/Ironwail gl_rmisc.c
+  Cvar_RegisterVariable(r_dynamic);
+  Cvar_RegisterVariable(r_novis);
+  Cvar_RegisterVariable(r_speeds);
 
-    _Cvar_RegisterVariable(gl_clear);
-    _Cvar_RegisterVariable(gl_texsort);
+  Cvar_RegisterVariable(gl_clear);
+  Cvar_RegisterVariable(gl_texsort);
 
-    if (gl_mtexable) {
-      _Cvar_SetValue("gl_texsort", 0.0);
-    }
-
-    _Cvar_RegisterVariable(gl_finish);
-    _Cvar_RegisterVariable(gl_cull);
-    // gl_smoothmodels picked glShadeModel(GL_SMOOTH) and gl_affinemodels
-    // set GL_PERSPECTIVE_CORRECTION_HINT for alias models. Both are
-    // obsolete under WebGL/Three.js (shaders always interpolate smoothly
-    // and perspective-correct); kept registered for config compatibility.
-    _Cvar_RegisterVariable(gl_smoothmodels);
-    _Cvar_RegisterVariable(gl_affinemodels);
-    _Cvar_RegisterVariable(gl_polyblend);
-    _Cvar_RegisterVariable(gl_flashblend);
-    _Cvar_RegisterVariable(gl_playermip);
-    _Cvar_RegisterVariable(gl_nocolors);
-
-    _Cvar_RegisterVariable(gl_keeptjunctions);
-    // Never read in id's C either; kept registered for config compatibility.
-    _Cvar_RegisterVariable(gl_reporttjunctions);
-
-    _Cvar_RegisterVariable(gl_doubleeyes);
-
-    // C registers these two in Draw_Init (gl_draw.c) and gl_ztrick in
-    // VID_Init (gl_vidnt.c); the port's 2D drawing and video setup don't
-    // own GL cvars, so they are registered with the rest here.
-    _Cvar_RegisterVariable(gl_max_size);
-    _Cvar_RegisterVariable(gl_picmip);
-    _Cvar_RegisterVariable(gl_ztrick);
+  if (gl_mtexable) {
+    Cvar_SetValue("gl_texsort", 0.0);
   }
 
-  if (R_InitParticles) {
-    R_InitParticles();
-  }
+  Cvar_RegisterVariable(gl_finish);
+  Cvar_RegisterVariable(gl_cull);
+  // gl_smoothmodels picked glShadeModel(GL_SMOOTH) and gl_affinemodels
+  // set GL_PERSPECTIVE_CORRECTION_HINT for alias models. Both are
+  // obsolete under WebGL/Three.js (shaders always interpolate smoothly
+  // and perspective-correct); kept registered for config compatibility.
+  Cvar_RegisterVariable(gl_smoothmodels);
+  Cvar_RegisterVariable(gl_affinemodels);
+  Cvar_RegisterVariable(gl_polyblend);
+  Cvar_RegisterVariable(gl_flashblend);
+  Cvar_RegisterVariable(gl_playermip);
+  Cvar_RegisterVariable(gl_nocolors);
+
+  Cvar_RegisterVariable(gl_keeptjunctions);
+  // Never read in id's C either; kept registered for config compatibility.
+  Cvar_RegisterVariable(gl_reporttjunctions);
+
+  Cvar_RegisterVariable(gl_doubleeyes);
+
+  // C registers these two in Draw_Init (gl_draw.c) and gl_ztrick in
+  // VID_Init (gl_vidnt.c); the port's 2D drawing and video setup don't
+  // own GL cvars, so they are registered with the rest here.
+  Cvar_RegisterVariable(gl_max_size);
+  Cvar_RegisterVariable(gl_picmip);
+  Cvar_RegisterVariable(gl_ztrick);
 
   const particleTex = R_InitParticleTexture();
 
-  Fog_Init(); // johnfitz (Ironwail gl_rmisc.c R_Init)
+  // Fog_Init (Ironwail gl_rmisc.c R_Init) moved to the client (cl_host.js
+  // initClient): fog is client state the frame carries, and the headless
+  // host, which has no renderer, still parses svc_fog and the fog command.
   Sky_Init(); // johnfitz
 
   // Initialize gl_rmain scene/camera
@@ -252,18 +226,28 @@ export function R_GetPlayerSkinTexture(playernum) {
   return _playerSkinTextures[playernum];
 }
 
-export function R_TranslatePlayerSkin(playernum) {
-  const cl = r_scene.cl;
-  const cl_entities = r_scene.entities;
-  if (
-    cl == null || cl.scores == null || cl.scores[playernum] == null ||
-    cl_entities == null
-  ) {
+// The colours each slot was last translated with, so gl_mesh.js can
+// translate again for a new model header without reading the scoreboard.
+const _playerSkinColors = new Uint8Array(MAX_SCOREBOARD);
+
+/** gl_mesh.js: translate again with the slot's last colours (new header). */
+export function R_RetranslatePlayerSkin(playernum) {
+  R_TranslatePlayerSkin(playernum, _playerSkinColors[playernum]);
+}
+
+/**
+ * RenderSession.translatePlayerSkin. `colors` is cl.scores[playernum].colors,
+ * which the client passes in (the renderer no longer reads the scoreboard).
+ */
+export function R_TranslatePlayerSkin(playernum, colors) {
+  const cl_entities = r_world !== null ? r_world.entities : null;
+  if (cl_entities === null) {
     return;
   }
+  _playerSkinColors[playernum] = colors;
 
-  const top = cl.scores[playernum].colors & 0xf0;
-  const bottom = (cl.scores[playernum].colors & 15) << 4;
+  const top = colors & 0xf0;
+  const bottom = (colors & 15) << 4;
 
   const translate = new Uint8Array(256);
   for (let i = 0; i < 256; i++) {
@@ -377,6 +361,7 @@ export function R_TranslatePlayerSkin(playernum) {
   _playerSkinTextures[playernum] = texture;
 }
 
+/** RenderSession.newMap: `cl` is the client's RenderWorld. */
 export function R_NewMap(cl) {
   // Initialize light style values
   for (let i = 0; i < 256; i++) {
@@ -384,11 +369,7 @@ export function R_NewMap(cl) {
   }
 
   // clear out efrags in case the level hasn't been reloaded
-  if (cl.worldmodel && cl.worldmodel.leafs) {
-    for (let i = 0; i < cl.worldmodel.numleafs; i++) {
-      cl.worldmodel.leafs[i].efrags = null;
-    }
-  }
+  R_ClearLeafEfrags(cl.worldmodel);
 
   R_NewMap_rmain();
 
@@ -414,7 +395,8 @@ export function R_NewMap(cl) {
   set_skytexturenum_rsurf(skyTexNum);
   set_mirrortexturenum(mirrorTexNum);
 
-  Fog_NewMap(cl.worldmodel); // johnfitz -- global fog in worldspawn (Ironwail gl_rmisc.c R_NewMap)
+  // Fog_NewMap (Ironwail gl_rmisc.c R_NewMap) runs client-side, before
+  // newMap, so the warm-up frame already carries the map's fog (#346).
   Sky_NewMap(
     cl.worldmodel !== null && cl.worldmodel !== undefined ?
       cl.worldmodel.entities :

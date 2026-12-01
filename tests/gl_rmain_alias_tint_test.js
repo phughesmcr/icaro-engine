@@ -13,6 +13,8 @@ const { cl, cl_dlights, MAX_DLIGHTS } = await import(
 );
 const { r_avertexnormal_dots } = await import("../src/core/anorm_dots.ts");
 const { VectorSubtract, Length } = await import("../src/core/mathlib.ts");
+const { TR_BindClient } = await import("./render_bind.js");
+TR_BindClient();
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

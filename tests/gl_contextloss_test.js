@@ -7,6 +7,8 @@ const postprocess = await import("../src/core/gl_postprocess.js");
 const gl_screen = await import("../src/games/quake/gl_screen.js");
 const console_ = await import("../src/core/console.js");
 const cmd = await import("../src/core/cmd.js");
+const { TR_BindClient } = await import("./render_bind.js");
+TR_BindClient();
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

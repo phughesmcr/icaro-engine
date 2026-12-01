@@ -31,7 +31,6 @@ import {
   NET_QueryRooms,
   NET_RoomURL,
 } from "../../core/net_main.js";
-import { sv_gravity } from "./sv_phys.js";
 import { sv, svs } from "./server.js";
 import { ca_connected, cl, cls, SIGNONS } from "./client.js";
 import {
@@ -61,7 +60,7 @@ import { Sbar_Changed, Sbar_Init, Sbar_SetExternals } from "./sbar.js";
 import {
   S_Init,
   S_LocalSound,
-  S_SetCallbacks,
+  S_SetListener,
   S_Shutdown,
   S_StopAllSounds,
   S_Update,
@@ -94,13 +93,15 @@ import {
   SCR_SetExternals,
   SCR_UpdateScreen,
 } from "./gl_screen.js";
-import { D_FlushCaches, R_Init } from "../../core/gl_rmisc.js";
-import { R_CheckQuality } from "../../core/gl_rmain.js";
 import { R_Efrag_SetExternals } from "../../core/gl_refrag.js";
-import { R_SetParticleExternals } from "../../core/r_part.js";
-import { r_origin, vpn, vright, vup } from "../../core/render.js";
-import { DynRes_Held, VID_DynResFrame } from "../../core/vid_dynres.js";
-import { vec3_origin } from "../../core/mathlib.ts";
+import { Fog_Init } from "../../core/gl_fog.js";
+import { vec3_origin, VectorCopy } from "../../core/mathlib.ts";
+import {
+  cl_frame,
+  cl_listener,
+  cl_world,
+  set_cl_renderer,
+} from "./cl_frame.js";
 import { Host_SetClientHooks } from "./host.js";
 import { Host_Cmd_SetClientHooks } from "./host_cmd.js";
 
@@ -109,7 +110,9 @@ function noop() {}
 /**
  * Registers the client host hooks with host.js and host_cmd.js.
  * `platform` carries the browser-only modules supplied by main.js (or defaults
- * to no-ops when omitted).
+ * to no-ops when omitted). `platform.renderer` is the Renderer port
+ * (docs/engine-interfaces.md 2.5), or null for a host that draws nothing
+ * (the headless host, decision 4).
  */
 export function CL_Host_Register(platform = {}) {
   const vid = platform.vid ?? { width: 640, height: 480, fullbright: 0 };
@@ -117,7 +120,6 @@ export function CL_Host_Register(platform = {}) {
   const getPaletteTable = platform.getPaletteTable ?? (() => null);
   const VID_Init = platform.VID_Init ?? noop;
   const VID_Shutdown = platform.VID_Shutdown ?? noop;
-  const vsyncCvar = platform.vid_vsync ?? vid_vsync;
   const IN_Init = platform.IN_Init ?? noop;
   const IN_Commands = platform.IN_Commands ?? noop;
   const IN_UpdateTouch = platform.IN_UpdateTouch ?? noop;
@@ -129,6 +131,13 @@ export function CL_Host_Register(platform = {}) {
   const isXRActive = platform.isXRActive ?? (() => false);
   const RTCLobby_ServerShutdown = platform.RTCLobby_ServerShutdown ?? noop;
   const autosave = platform.autosave ?? null;
+  const renderer = platform.renderer ?? null;
+
+  // The client's frame and world, bound once; the renderer reads them every
+  // frame (2.1, 2.2). Sound reads the listener (2.4).
+  set_cl_renderer(renderer);
+  if (renderer !== null) renderer.bind(cl_frame, cl_world);
+  S_SetListener(cl_listener);
 
   // GL_BeginRendering / GL_EndRendering (WinQuake/gl_vidnt.c). Clears colour
   // buffer so no earlier frame shows through; Three.js presents automatically.
@@ -165,7 +174,7 @@ export function CL_Host_Register(platform = {}) {
 
   Host_SetClientHooks({
     clearMemory: () => {
-      D_FlushCaches();
+      if (renderer !== null) renderer.session.clearMemory(); // D_FlushCaches
     },
 
     initPreLocal: () => {
@@ -187,15 +196,10 @@ export function CL_Host_Register(platform = {}) {
       M_Init();
     },
 
-    initParticles: () => {
-      R_SetParticleExternals({ sv_gravity: sv_gravity });
-    },
-
     initClient: async ({
       host_basepal,
       getHostTime,
       getRealtime,
-      getHostFrametime,
       developer,
     }) => {
       // gl_vidnt.c Check_Gamma reads -gamma itself; vid.js takes it as an
@@ -215,6 +219,9 @@ export function CL_Host_Register(platform = {}) {
         host_basepal: host_basepal,
         d_8to24table: getPaletteTable(),
         Sbar_Changed: Sbar_Changed,
+        textureModeChanged: renderer !== null ?
+          renderer.textureModeChanged :
+          null,
       });
 
       Draw_Init();
@@ -257,11 +264,12 @@ export function CL_Host_Register(platform = {}) {
       });
 
       SCR_Init();
-      R_Init();
+      // Fog_Init was in R_Init (Ironwail gl_rmisc.c); fog is client state
+      // since the Renderer port, kept by hosts with no renderer too.
+      Fog_Init(cl_frame);
+      // R_Init, which also registers the model uploader (ModelUploader)
+      if (renderer !== null) await renderer.init();
       S_Init();
-      S_SetCallbacks({
-        getHostFrametime: getHostFrametime,
-      });
       CDAudio_Init();
       Sbar_SetExternals({
         cl: cl,
@@ -350,17 +358,31 @@ export function CL_Host_Register(platform = {}) {
     isXRActive: () => isXRActive(),
 
     renderFrame: (maxfpsValue) => {
-      R_CheckQuality();
-      VID_DynResFrame(
-        maxfpsValue,
-        DynRes_Held(cls.timedemo === true, isXRActive(), vsyncCvar.value),
-      );
+      // R_CheckQuality and VID_DynResFrame
+      if (renderer !== null) {
+        renderer.beginFrame(maxfpsValue, cls.timedemo === true);
+      }
       SCR_UpdateScreen();
     },
 
     updateAudio: () => {
       if (cls.signon === SIGNONS) {
-        S_Update(r_origin, vpn, vright, vup);
+        // The listener is where the renderer last drew from (XR: the head).
+        // With no renderer its vectors stay zero, as the headless stub
+        // renderer left r_origin, vpn, vright and vup (2.4).
+        if (renderer !== null) {
+          const fb = renderer.feedback;
+          VectorCopy(fb.r_origin, cl_listener.origin);
+          VectorCopy(fb.vpn, cl_listener.forward);
+          VectorCopy(fb.vright, cl_listener.right);
+          VectorCopy(fb.vup, cl_listener.up);
+        }
+        S_Update(
+          cl_listener.origin,
+          cl_listener.forward,
+          cl_listener.right,
+          cl_listener.up,
+        );
         CL_DecayLights();
       } else {
         S_Update(vec3_origin, vec3_origin, vec3_origin, vec3_origin);
@@ -388,6 +410,7 @@ export function CL_Host_Register(platform = {}) {
       CDAudio_Shutdown();
       S_Shutdown();
       IN_Shutdown();
+      if (renderer !== null) renderer.shutdown();
       VID_Shutdown();
     },
   });

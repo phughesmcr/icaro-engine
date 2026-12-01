@@ -4,6 +4,8 @@ await import("../src/core/gl_rsurf.js");
 const gl_rmisc = await import("../src/core/gl_rmisc.js");
 const { mod_alias, mod_sprite } = await import("../src/core/gl_rmain.js");
 const { cl, cl_entities } = await import("../src/games/quake/client.js");
+const { TR_BindClient } = await import("./render_bind.js");
+TR_BindClient();
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {
@@ -40,7 +42,7 @@ Deno.test("player skin translation accepts numeric alias model types", () => {
       cache: { data: { numskins: 1, texels: aliasTexels } },
     };
 
-    gl_rmisc.R_TranslatePlayerSkin(0);
+    gl_rmisc.R_TranslatePlayerSkin(0, cl.scores[0].colors);
     assertEqual(aliasReads, 1, "alias skin texel access");
 
     cl_entities[1].model = {
@@ -48,7 +50,7 @@ Deno.test("player skin translation accepts numeric alias model types", () => {
       cache: { data: { numskins: 1, texels: spriteTexels } },
     };
 
-    gl_rmisc.R_TranslatePlayerSkin(0);
+    gl_rmisc.R_TranslatePlayerSkin(0, cl.scores[0].colors);
     assertEqual(spriteReads, 0, "non-alias skin texel access");
   } finally {
     cl.scores = oldScores;

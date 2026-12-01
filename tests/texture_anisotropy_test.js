@@ -6,6 +6,8 @@ const glquake = await import("../src/core/glquake.js");
 const { Cvar_FindVar, Cvar_RegisterVariable, Cvar_Set } = await import(
   "../src/core/cvar.js"
 );
+const { TR_BindClient } = await import("./render_bind.js");
+TR_BindClient();
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

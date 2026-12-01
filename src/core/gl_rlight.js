@@ -2,19 +2,14 @@
 
 import * as THREE from "three";
 import { DotProduct, Length, VectorCopy, VectorSubtract } from "./mathlib.ts";
-import {
-  dlight_t,
-  MAX_DLIGHTS,
-  MAX_LIGHTSTYLES,
-  r_scene,
-} from "./engine_defs.ts";
+import { dlight_t, MAX_DLIGHTS, MAX_LIGHTSTYLES } from "./engine_defs.ts";
 import {
   d_lightstylevalue,
   gl_flashblend,
   MAXLIGHTMAPS,
   r_framecount,
-  v_blend,
 } from "./glquake.js";
+import { r_frame } from "./r_bind.ts";
 import { GL_CreateDlightCoronaMaterial } from "./gl_materials.ts";
 import { r_origin } from "./render.js";
 
@@ -68,7 +63,11 @@ export function R_AnimateLight(cl, cl_lightstyle) {
 
 // DYNAMIC LIGHTS BLEND RENDERING
 
+// Blends into the frame's v_blend (the client's one array, V_CalcBlend's
+// output), as C's AddLightBlend writes view.c's v_blend.
 export function AddLightBlend(r, g, b, a2) {
+  if (r_frame === null) return;
+  const v_blend = r_frame.v_blend;
   let a;
 
   v_blend[3] = a = v_blend[3] + a2 * (1 - v_blend[3]);
@@ -167,7 +166,8 @@ export function R_SetDlightLimit(n) {
   _dlightLimit = n;
 }
 
-export function R_RenderDlights(cl, scene) {
+/** `frame` is the RenderFrame: its clock and dlights. */
+export function R_RenderDlights(frame, scene) {
   if (gl_flashblend.value === 0) {
     R_RemoveDlights();
     return;
@@ -177,14 +177,13 @@ export function R_RenderDlights(cl, scene) {
 
   let rendered = 0;
 
-  const cl_dlights = r_scene.dlights;
-  if (cl_dlights === null) return;
+  const cl_dlights = frame.dlights;
 
   for (let i = 0; i < MAX_DLIGHTS; i++) {
     const l = cl_dlights[i];
     const pooled = _dlightCoronaPool[i];
 
-    const isActive = l != null && l.die >= cl.time && l.radius > 0 &&
+    const isActive = l != null && l.die >= frame.time && l.radius > 0 &&
       R_DlightDistance(l) > 0 && rendered < _dlightLimit;
 
     if (isActive) {
@@ -283,7 +282,8 @@ export function R_MarkLights(light, num, node, surfaces) {
   R_MarkLights(light, num, node.children[1], surfaces);
 }
 
-export function R_PushDlights(cl) {
+/** `frame` gives the clock and dlights, `world` the worldmodel. */
+export function R_PushDlights(frame, world) {
   if (gl_flashblend.value) {
     return;
   }
@@ -291,20 +291,20 @@ export function R_PushDlights(cl) {
   r_dlightframecount = r_framecount + 1; // because the count hasn't
   //  advanced yet for this frame
 
-  if (!cl.worldmodel || !cl.worldmodel.nodes) {
+  const worldmodel = world.worldmodel;
+  if (!worldmodel || !worldmodel.nodes) {
     return;
   }
 
-  const cl_dlights = r_scene.dlights;
-  if (cl_dlights === null) return;
+  const cl_dlights = frame.dlights;
 
   for (let i = 0; i < MAX_DLIGHTS; i++) {
     const l = cl_dlights[i];
     if (!l) continue;
-    if (l.die < cl.time || !l.radius) {
+    if (l.die < frame.time || !l.radius) {
       continue;
     }
-    R_MarkLights(l, i, cl.worldmodel.nodes[0], cl.worldmodel.surfaces);
+    R_MarkLights(l, i, worldmodel.nodes[0], worldmodel.surfaces);
   }
 }
 
@@ -505,6 +505,7 @@ function RecursiveLightPoint(node, start, end, surfaces, depth = 0) {
 // ofs (Ironwail): start the trace this far above p. R_SetupAliasLighting
 // retries with ofs = model maxs[2] * 0.5 when the first trace is black, for
 // models whose origin is just below the floor.
+// `cl` is anything with the worldmodel (the RenderWorld, or client.js cl).
 export function R_LightPoint(p, cl, ofs = 0) {
   if (!cl.worldmodel || !cl.worldmodel.lightdata) {
     lightcolor[0] = lightcolor[1] = lightcolor[2] = 255;

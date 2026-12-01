@@ -31,7 +31,7 @@ import {
  * have it.
  */
 function R_WarpTime() {
-  return r_scene.cl !== null ? r_scene.cl.time : 0;
+  return r_frame !== null ? r_frame.time : 0;
 }
 
 export function R_WaterWarpTime(time) {
@@ -59,7 +59,7 @@ export function R_IsLitTurb(s) {
 
 /** QuakeSpasm/Ironwail R_DrawBrushModels_Water's choice of program */
 function R_LitWaterActive() {
-  const cl = r_scene.cl;
+  const cl = r_world;
   return cl !== null && cl.worldmodel != null &&
     cl.worldmodel.haslitwater === true && r_litwater.value !== 0;
 }
@@ -108,12 +108,8 @@ function createQuakeLightmapMaterial(
   });
   return GL_RegisterCullMaterial(material);
 }
-import {
-  MAX_DLIGHTS,
-  MAX_MODELS,
-  MAX_VISEDICTS,
-  r_scene,
-} from "./engine_defs.ts";
+import { MAX_DLIGHTS, MAX_MODELS, MAX_VISEDICTS } from "./engine_defs.ts";
+import { r_frame, r_world } from "./r_bind.ts";
 import { R_StoreEfrags } from "./gl_refrag.js";
 import { R_MarkLights } from "./gl_rlight.js";
 import { r_origin, r_refdef } from "./render.js";
@@ -477,7 +473,7 @@ function R_ParseWorldspawn(worldmodel) {
 }
 
 function R_UpdateLiquidAlpha() {
-  const worldmodel = r_scene.cl != null ? r_scene.cl.worldmodel : null;
+  const worldmodel = r_world !== null ? r_world.worldmodel : null;
   if (worldmodel !== _liquidAlphaWorld) {
     _liquidAlphaWorld = worldmodel;
     R_ParseWorldspawn(worldmodel);
@@ -652,7 +648,7 @@ export function R_TextureAnimation(
   }
 
   // cl.time needs to be connected
-  const time = r_scene.cl != null ? r_scene.cl.time : 0;
+  const time = r_frame !== null ? r_frame.time : 0;
   const reletive = ((time * 10) | 0) % base.anim_total;
 
   count = 0;
@@ -1377,7 +1373,7 @@ function R_UpdateSurfaceLightmap(fa) {
 // R_AddDynamicLights
 
 export function R_AddDynamicLights(surf) {
-  const cl_dlights = r_scene.dlights;
+  const cl_dlights = r_frame !== null ? r_frame.dlights : null;
   if (!cl_dlights) return;
 
   const smax = (surf.extents[0] >> 4) + 1;
@@ -1469,8 +1465,8 @@ export function R_BuildLightMap(surf, dest, destOffset, stride) {
   // Surfaces with no samples but in a lit world should be dark, not fullbright.
   if (
     r_fullbright.value ||
-    (r_scene.cl != null && r_scene.cl.worldmodel != null &&
-      r_scene.cl.worldmodel.lightdata == null)
+    (r_world !== null && r_world.worldmodel != null &&
+      r_world.worldmodel.lightdata == null)
   ) {
     const full = R_FullLight(lightmap_overbright);
     for (let i = 0; i < size; i++) {
@@ -1537,8 +1533,8 @@ function R_BuildLightMapRGBA(surf, dest, destOffset, stride) {
 
   if (
     r_fullbright.value ||
-    (r_scene.cl != null && r_scene.cl.worldmodel != null &&
-      r_scene.cl.worldmodel.lightdata == null)
+    (r_world !== null && r_world.worldmodel != null &&
+      r_world.worldmodel.lightdata == null)
   ) {
     const full = R_FullLight(lightmap_overbright);
     for (let i = 0; i < size3; i++) {
@@ -1629,8 +1625,8 @@ export function R_DrawBrushModel(e) {
   }
 
   // Calculate dynamic lighting for non-instanced brush models.
-  const cl = r_scene.cl;
-  const cl_dlights = r_scene.dlights;
+  const cl = r_frame;
+  const cl_dlights = cl !== null ? cl.dlights : null;
   if (
     clmodel.firstmodelsurface !== 0 && gl_flashblend.value === 0 &&
     cl !== null && cl_dlights !== null
@@ -1878,15 +1874,13 @@ export function R_RecursiveWorldNode(node) {
     }
 
     // deal with model fragments in this leaf
-    if (pleaf.efrags && r_scene.visedicts !== null) {
-      r_scene.setNumVisEdicts(
-        R_StoreEfrags(
-          pleaf.efrags,
-          r_scene.visedicts,
-          r_scene.getNumVisEdicts(),
-          MAX_VISEDICTS,
-          r_framecount,
-        ),
+    if (pleaf.efrags && r_frame !== null) {
+      r_frame.numvisedicts = R_StoreEfrags(
+        pleaf.efrags,
+        r_frame.visedicts,
+        r_frame.numvisedicts,
+        MAX_VISEDICTS,
+        r_framecount,
       );
     }
 
@@ -1923,7 +1917,7 @@ export function R_RecursiveWorldNode(node) {
   const c = node.numsurfaces;
 
   if (c) {
-    const cl_ref = r_scene.cl;
+    const cl_ref = r_world;
     const worldmodel = cl_ref ? cl_ref.worldmodel : null;
 
     if (worldmodel && worldmodel.surfaces) {
@@ -1983,7 +1977,7 @@ export function R_RecursiveWorldNode(node) {
 // R_DrawWorld
 
 export function R_DrawWorld() {
-  const cl_ref = r_scene.cl;
+  const cl_ref = r_world;
   if (!cl_ref || !cl_ref.worldmodel) return;
   r_worldentity.model = cl_ref.worldmodel;
   r_worldentity.frame = 0;
@@ -1992,7 +1986,9 @@ export function R_DrawWorld() {
   VectorCopy(r_refdef.vieworg, modelorg);
   GL_CheckAnisotropy();
   R_UpdateWorldTextureAnimations();
-  GL_SetWaterWarpTime(R_WaterWarpTime(r_scene.getRealtime()));
+  GL_SetWaterWarpTime(
+    R_WaterWarpTime(r_frame !== null ? r_frame.realtime : 0),
+  );
 
   set_currenttexture(-1);
 
@@ -2048,7 +2044,7 @@ export function R_CleanupWaterMeshes() {
 // DrawTextureChains
 
 export function DrawTextureChains() {
-  const cl_ref = r_scene.cl;
+  const cl_ref = r_world;
   if (!cl_ref || !cl_ref.worldmodel) return;
 
   if (!gl_texsort.value) {
@@ -2121,7 +2117,7 @@ function R_CheckLightmapCvars() {
 
   // Same models as GL_BuildLightmaps; inline submodels ('*n') share the
   // world's surface array.
-  const cl = r_scene.cl;
+  const cl = r_world;
   if (cl === null) return;
   for (let j = 1; j < MAX_MODELS; j++) {
     const m = cl.model_precache[j];
@@ -2314,7 +2310,7 @@ export function R_BlendLightmaps() {
 // R_DrawWaterSurfaces
 
 export function R_DrawWaterSurfaces() {
-  const cl_ref = r_scene.cl;
+  const cl_ref = r_world;
 
   if (!R_AnyLiquidTranslucent() && gl_texsort.value) {
     return;
@@ -2369,7 +2365,7 @@ export function R_DrawWaterSurfaces() {
 let _markleaves_solid = new Uint8Array(4096);
 
 export function R_MarkLeaves() {
-  const cl_ref = r_scene.cl;
+  const cl_ref = r_world;
   if (!cl_ref || !cl_ref.worldmodel) return;
 
   if (r_oldviewleaf === r_viewleaf && !r_novis.value) {
@@ -2891,7 +2887,7 @@ export const lightmapTextures = []; // THREE.DataTexture array
 let _batchBuildId = 0;
 
 function R_BuildWorldMeshes() {
-  const cl_ref = r_scene.cl;
+  const cl_ref = r_world;
   if (!cl_ref || !cl_ref.worldmodel) return;
 
   if (!worldGroup) {
@@ -3259,7 +3255,7 @@ export function GL_BuildLightmaps() {
   // a new map: reparse its worldspawn's liquid alpha (QS R_NewMap)
   _liquidAlphaWorld = null;
 
-  const cl_ref = r_scene.cl;
+  const cl_ref = r_world;
   if (!cl_ref) return;
 
   // Dispose old BatchedMesh objects

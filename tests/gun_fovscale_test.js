@@ -11,6 +11,8 @@ const { cl_gun_fovscale, R_GunFovScale } = await import(
 const { r_refdef } = await import("../src/core/render.js");
 const { Mod_Init } = await import("../src/core/gl_model.js");
 const { Cvar_FindVar } = await import("../src/core/cvar.js");
+const { TR_BindClient } = await import("./render_bind.js");
+TR_BindClient();
 
 function assertClose(actual, expected, message, epsilon = 1e-6) {
   if (Math.abs(actual - expected) > epsilon) {

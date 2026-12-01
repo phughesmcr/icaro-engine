@@ -38,7 +38,6 @@ import {
   volume,
 } from "./sound.js";
 import { S_LoadSound } from "./snd_mem.js";
-import { r_scene } from "./engine_defs.ts";
 import { Mod_PointInLeaf } from "./gl_model.js";
 
 // WEB AUDIO STATE
@@ -66,8 +65,11 @@ let s_updateframe = 0; // counts S_Update calls, stands in for C's unmixed ch->p
 let sound_started = false;
 const snd_ambient = true; // whether ambient sounds are enabled
 
-// Callback for host_frametime (to avoid circular dependency)
-let _getHostFrametime = () => 0;
+// The client's SoundListener (docs/engine-interfaces.md 2.4), bound once by
+// S_SetListener: the view entity, the world for ambient sounds and
+// host_frametime. Null until bound, as r_scene.cl was null until set.
+/** @type {import("./render_port.ts").SoundListener | null} */
+let _listener = null;
 // Callback run by S_UnlockAudio inside a user gesture (cd_audio's autoplay retry)
 let _onUnlockAudio = () => {};
 // Callbacks run when sound is blocked or unblocked (cd_audio pauses an element
@@ -200,12 +202,13 @@ export function S_Startup() {
   sound_started = true;
 }
 
-/** Set callbacks for host_frametime access (to avoid circular dependency) */
-export function S_SetCallbacks(callbacks) {
-  if (callbacks.getHostFrametime) {
-    _getHostFrametime = callbacks.getHostFrametime;
-  }
+/** Binds the client's SoundListener (2.4), or null to unbind (tests). */
+export function S_SetListener(listener) {
+  _listener = listener;
+}
 
+/** The platform audio port's callbacks (audio unlock, block, unblock). */
+export function S_SetCallbacks(callbacks) {
   if (callbacks.onUnlockAudio) {
     _onUnlockAudio = callbacks.onUnlockAudio;
   }
@@ -442,7 +445,7 @@ export function SND_PickChannel(entnum, entchannel) {
     const playing = ch.sfx != null && ch._audioSource != null;
 
     // don't let monster sounds override player sounds
-    const viewent = r_scene.cl !== null ? r_scene.cl.viewentity : 0;
+    const viewent = _listener !== null ? _listener.viewentity : 0;
     if (ch.entnum === viewent && entnum !== viewent && playing) {
       continue;
     }
@@ -474,7 +477,7 @@ export function SND_PickChannel(entnum, entchannel) {
 
 export function SND_Spatialize(ch) {
   // anything coming from the view entity will always be full volume
-  if (r_scene.cl !== null && ch.entnum === r_scene.cl.viewentity) {
+  if (_listener !== null && ch.entnum === _listener.viewentity) {
     ch.leftvol = ch.master_vol;
     ch.rightvol = ch.master_vol;
     return;
@@ -679,11 +682,11 @@ function S_UpdateAmbientSounds() {
   }
 
   // calc ambient sound levels
-  if (r_scene.cl === null || r_scene.cl.worldmodel == null) {
+  if (_listener === null || _listener.worldmodel == null) {
     return;
   }
 
-  const leaf = Mod_PointInLeaf(listener_origin, r_scene.cl.worldmodel);
+  const leaf = Mod_PointInLeaf(listener_origin, _listener.worldmodel);
   if (leaf == null || ambient_level.value === 0) {
     // Clear all ambient channels. The C mixer skips a channel without sfx;
     // here the looping Web Audio source has to be stopped as well, or it
@@ -701,7 +704,7 @@ function S_UpdateAmbientSounds() {
     return;
   }
 
-  const host_frametime = _getHostFrametime();
+  const host_frametime = _listener.frametime;
 
   for (
     let ambient_channel = 0;
@@ -936,7 +939,7 @@ export function S_LocalSound(name) {
   }
 
   S_StartSound(
-    r_scene.cl !== null ? r_scene.cl.viewentity : 0,
+    _listener !== null ? _listener.viewentity : 0,
     -1,
     sfx,
     _vec3_origin,

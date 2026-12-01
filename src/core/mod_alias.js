@@ -27,7 +27,8 @@ import {
   loadmodel,
   Mod_GetFullbright,
   Mod_GetNoLerpList,
-  Mod_HasRendererHooks,
+  Mod_HasUploader,
+  Mod_LoadClientAssets,
   Mod_LoadExternalSkinHook,
   Mod_LoadMD5MeshModelHook,
   Mod_MakeAliasModelDisplayListsHook,
@@ -37,7 +38,6 @@ import {
 import { Sys_Error } from "../platform/sys.ts";
 import { COM_StripExtension, Con_DPrintf, Con_Printf } from "./common.js";
 import { COM_EnsureFile, COM_FileExists, COM_FindFile } from "./pak.js";
-import { r_scene } from "./engine_defs.ts";
 
 // Alias model globals
 export let pheader = null;
@@ -247,8 +247,8 @@ function Mod_LoadAllSkins(buf, numskins, offset) {
       const skinDataOfs = pos + SIZEOF_DALIASSKINTYPE;
       const skin = new Uint8Array(buf, skinDataOfs, s);
 
-      // a dedicated server never draws or remaps a skin
-      if (r_scene.isDedicated() === false) {
+      // with no renderer (dedicated, headless) nothing draws or remaps a skin
+      if (Mod_HasUploader() === true) {
         Mod_FloodFillSkin(skin, pheader.skinwidth, pheader.skinheight);
 
         // Save 8 bit texels for player model remapping
@@ -271,7 +271,7 @@ function Mod_LoadAllSkins(buf, numskins, offset) {
             splitFullbright,
             true,
           );
-      if (r_scene.isDedicated() === false) { // QSS external skins
+      if (Mod_LoadClientAssets() === true) { // QSS external skins
         Mod_LoadExternalSkinHook(pheader.gl_texturenum[i][0], name);
       }
 
@@ -288,11 +288,11 @@ function Mod_LoadAllSkins(buf, numskins, offset) {
 
       for (let j = 0; j < groupskins; j++) {
         const skin = new Uint8Array(buf, pos, s);
-        if (r_scene.isDedicated() === false) {
+        if (Mod_HasUploader() === true) {
           Mod_FloodFillSkin(skin, pheader.skinwidth, pheader.skinheight);
         }
 
-        if (j === 0 && r_scene.isDedicated() === false) {
+        if (j === 0 && Mod_HasUploader() === true) {
           pheader.texels[i] = new Uint8Array(s);
           pheader.texels[i].set(skin);
         }
@@ -484,10 +484,10 @@ export function Mod_LoadAliasModel(mod, buffer) {
   mod.mins[0] = mod.mins[1] = mod.mins[2] = -16;
   mod.maxs[0] = mod.maxs[1] = mod.maxs[2] = 16;
 
-  // Not in the C: a dedicated server never draws, and nothing else reads
+  // Not in the C: a host with no renderer never draws, and nothing else reads
   // the decoded vertices or the display lists (posedata, commands and the
   // cull sphere are renderer data), so it skips building them
-  if (r_scene.isDedicated() === false && Mod_HasRendererHooks() === true) {
+  if (Mod_HasUploader() === true) {
     // Decode poseverts from raw {buffer, offset} into arrays of trivertx_t objects
     // so that GL_MakeAliasModelDisplayLists can index them
     const decodedPoseverts = [];
@@ -559,8 +559,8 @@ const md5decoder = new TextDecoder("latin1");
  * Ironwail, which loads the MD5 instead of the .mdl, the .mdl is loaded as
  * before and stays the model's cache data: the server (setmodel, the bounds),
  * the frame names and the flags read it, and the renderer draws md5hdr in
- * its place (Mod_EnhancedAliasHeader). A dedicated server never draws, so it
- * does not look.
+ * its place (Mod_EnhancedAliasHeader). A host that loads no client assets
+ * (dedicated, headless) never draws, so it does not look.
  *
  * A lazily opened pak (pak.js) defers .md5mesh and .md5anim entries; they
  * are fetched here with COM_EnsureFile, and the .mdl is drawn until they
@@ -572,7 +572,7 @@ export function Mod_LoadMD5Replacement(mod) {
   }
   mod.md5state = MD5_DONE;
   mod.md5hdr = null;
-  if (r_scene.isDedicated() === true) {
+  if (Mod_LoadClientAssets() === false) {
     return;
   }
 

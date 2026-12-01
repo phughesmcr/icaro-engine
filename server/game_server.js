@@ -47,7 +47,11 @@ import {
 import { SV_Physics, SV_SetFrametime } from "../src/games/quake/sv_phys.js";
 import { SV_RunClients } from "../src/games/quake/sv_user.js";
 import { client_t, sv, svs } from "../src/games/quake/server.js";
-import { Mod_Init, R_InitTextures } from "../src/core/model.js";
+import {
+  Mod_Init,
+  Mod_SetLoadClientAssets,
+  R_InitTextures,
+} from "../src/core/model.js";
 import { NET_Init, set_listening } from "../src/core/net_main.js";
 import {
   net_drivers,
@@ -392,6 +396,9 @@ async function Host_Init_Server() {
 
   // Set dedicated server mode - this prevents Host_Map_f from connecting a local client
   cls.state = ca_dedicated;
+  // No renderer and no client: models load without client assets
+  // (docs/engine-interfaces.md 2.2; was r_scene.isDedicated)
+  Mod_SetLoadClientAssets(false);
 
   // Set max clients BEFORE NET_Init so socket pool is properly sized
   svs.maxclients = CONFIG.maxClients;

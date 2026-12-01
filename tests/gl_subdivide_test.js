@@ -8,6 +8,8 @@ const { Cmd_ExecuteString, src_command } = await import("../src/core/cmd.js");
 const { Cvar_FindVar, Cvar_Set, Cvar_WriteVariables } = await import(
   "../src/core/cvar.js"
 );
+const { TR_BindClient } = await import("./render_bind.js");
+TR_BindClient();
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

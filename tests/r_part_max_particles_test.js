@@ -6,9 +6,11 @@ const { cl } = await import("../src/games/quake/client.js");
 const glquake = await import("../src/core/glquake.js");
 const common = await import("../src/core/common.js");
 const r_part = await import("../src/core/r_part.js");
+const { TR_BindClient } = await import("./render_bind.js");
+TR_BindClient();
 const {
   R_InitParticles,
-  R_SetParticleExternals,
+  R_SetParticleScene,
   R_ClearParticles,
   R_ParticleExplosion,
   R_DrawParticles,
@@ -29,7 +31,7 @@ Deno.test("the particle pool holds Ironwail's 16384 particles", () => {
 
   try {
     R_InitParticles();
-    R_SetParticleExternals({ scene: scene });
+    R_SetParticleScene(scene);
     cl.time = 10;
     cl.oldtime = 10;
 
@@ -85,7 +87,7 @@ Deno.test("R_MarkParticleUpload uploads only the live particles", () => {
 // Fills the pool with explosions (1024 particles each), draws once and
 // returns the points mesh, or null if nothing was drawn
 function fillAndDraw(scene) {
-  R_SetParticleExternals({ scene: scene });
+  R_SetParticleScene(scene);
   cl.time = 10;
   cl.oldtime = 10;
   const org = new Float32Array(3);

@@ -10,6 +10,8 @@ const webxr = await import("../src/platform/browser/webxr.js");
 const render = await import("../src/core/render.js");
 const { AngleVectors } = await import("../src/core/mathlib.ts");
 const glquake = await import("../src/core/glquake.js");
+const { TR_BindClient, cl_frame } = await import("./render_bind.js");
+TR_BindClient();
 
 const S = webxr.XR_SCALE;
 
@@ -448,7 +450,7 @@ Deno.test("XR-2: R_PolyBlend draws v_blend in XR, under the HUD, with its C gate
     renders.push({ scene, camera, blendVisible: three.meshes[1].visible });
   webxr.XR_SetTestOverrides({ renderer: fake, THREE: three.THREE });
 
-  const savedBlend = Float32Array.from(glquake.v_blend);
+  const savedBlend = Float32Array.from(cl_frame.v_blend);
   const savedPolyblend = glquake.gl_polyblend.value;
   const camera = {};
 
@@ -456,8 +458,8 @@ Deno.test("XR-2: R_PolyBlend draws v_blend in XR, under the HUD, with its C gate
     webxr.XR_Init(new three.THREE.Group());
 
     // Outside a session nothing is drawn
-    glquake.v_blend.set([1, 0, 0, 0.5]);
-    webxr.XR_PolyBlend(glquake.v_blend);
+    cl_frame.v_blend.set([1, 0, 0, 0.5]);
+    webxr.XR_PolyBlend(cl_frame.v_blend);
     webxr.XR_RenderHUD(camera);
     assert(renders.length === 0, "no draw outside a session");
 
@@ -477,13 +479,13 @@ Deno.test("XR-2: R_PolyBlend draws v_blend in XR, under the HUD, with its C gate
     assert(blend.frustumCulled === false, "blend quad never culled");
 
     // No blend and no HUD upload yet: nothing to draw
-    glquake.v_blend[3] = 0;
+    cl_frame.v_blend[3] = 0;
     gl_rmain.R_PolyBlend();
     webxr.XR_RenderHUD(camera);
     assert(renders.length === 0, "no draw with v_blend[ 3 ] 0 and no HUD");
 
     // gl_polyblend 0 draws no blend
-    glquake.v_blend.set([1, 0.5, 0.25, 0.5]);
+    cl_frame.v_blend.set([1, 0.5, 0.25, 0.5]);
     glquake.gl_polyblend.value = 0;
     gl_rmain.R_PolyBlend();
     webxr.XR_RenderHUD(camera);
@@ -525,7 +527,7 @@ Deno.test("XR-2: R_PolyBlend draws v_blend in XR, under the HUD, with its C gate
     assert(blend.visible === false, "blend hidden at session start");
   } finally {
     if (webxr.isXRActive()) fake.fire("sessionend");
-    glquake.v_blend.set(savedBlend);
+    cl_frame.v_blend.set(savedBlend);
     glquake.gl_polyblend.value = savedPolyblend;
     webxr.XR_SetTestOverrides();
   }

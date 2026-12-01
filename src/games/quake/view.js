@@ -33,7 +33,7 @@ import {
 } from "../../core/mathlib.ts";
 import { host_frametime, sv } from "./host.js";
 import { noclip_anglehack } from "./host_cmd.js";
-import { r_refdef, R_SetViewHooks } from "../../core/render.js";
+import { r_refdef } from "../../core/render.js";
 import {
   cl,
   cl_entities,
@@ -45,8 +45,7 @@ import {
   NUM_CSHIFTS,
 } from "./client.js";
 import { cl_forwardspeed } from "./cl_input.js";
-import { R_RenderView } from "../../core/gl_rmain.js";
-import { R_PushDlights } from "../../core/gl_rlight.js";
+import { Fog_FillFrame } from "../../core/gl_fog.js";
 import { con_forcedup } from "../../core/console.js";
 import { scr_viewsize } from "./gl_screen.js";
 import {
@@ -62,7 +61,7 @@ import {
 import { PF_NOCLIP } from "./protocol.js";
 import { isXRActive } from "../../platform/vid_state.ts";
 import { INPUT_RegisterPort } from "../../platform/input_port.ts";
-import { v_blend } from "../../core/glquake.js";
+import { cl_frame, cl_renderer, v_blend } from "./cl_frame.js";
 
 export { v_blend };
 
@@ -988,6 +987,17 @@ export function V_CalcRefdef() {
 }
 
 /**
+ * gl_rmain.c R_DrawViewModel's client-side gates (decision 7): no viewmodel
+ * in chase view, while invisible, or once dead. The renderer reads the
+ * answer from RenderFrame.drawviewmodel.
+ */
+export function V_DrawViewModel() {
+  return Cvar_VariableValue("chase_active") === 0 &&
+    (cl.items & IT_INVISIBILITY) === 0 &&
+    cl.stats[STAT_HEALTH] > 0;
+}
+
+/**
  * The player's clipping box goes from (-16 -16 -24) to (16 16 32) from
  * the entity origin, so any view position inside that will be valid
  */
@@ -1012,8 +1022,29 @@ export function V_RenderView() {
     }
   }
 
-  R_PushDlights(cl);
-  R_RenderView();
+  if (cl_renderer === null) return;
+
+  // The renderer reads these from the frame, not from client state
+  // (docs/engine-interfaces.md 2.1)
+  cl_frame.drawviewmodel = V_DrawViewModel();
+  cl_frame.v_gamma = v_gamma.value;
+  cl_frame.v_contrast = v_contrast.value;
+  Fog_FillFrame();
+
+  // gl_rmain.c R_SetupFrame finds the view leaf and calls V_SetContentsColor
+  // and V_CalcBlend; through the port the renderer returns the leaf's
+  // contents and the client runs them. 0 means R_RenderView will return
+  // early (r_norefresh, no world), which left the blend alone before too.
+  // Deviation (engine-interfaces 4.5): the two calls now run before
+  // R_AnimateLight and the r_framecount increment, not after.
+  const contents = cl_renderer.beginView(r_refdef.vieworg);
+  if (contents !== 0) {
+    V_SetContentsColor(contents);
+    V_CalcBlend();
+  }
+
+  // R_PushDlights then R_RenderView, which returns early on refused frames
+  cl_renderer.renderView(cl_frame);
 }
 
 export function V_Init() {
@@ -1071,12 +1102,5 @@ export function V_Init() {
     _Chase_Update = mod.Chase_Update;
   });
 }
-
-R_SetViewHooks({
-  v_gamma,
-  v_contrast,
-  V_CalcBlend,
-  V_SetContentsColor,
-});
 
 INPUT_RegisterPort({ vStopPitchDrift: V_StopPitchDrift });

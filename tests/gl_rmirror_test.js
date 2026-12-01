@@ -7,6 +7,8 @@ const gl_rsurf = await import("../src/core/gl_rsurf.js");
 const gl_rmain = await import("../src/core/gl_rmain.js");
 const gl_rmirror = await import("../src/core/gl_rmirror.js");
 const { cl } = await import("../src/games/quake/client.js");
+const { TR_BindClient } = await import("./render_bind.js");
+TR_BindClient();
 
 function assertNear(actual, expected, message, epsilon = 1e-5) {
   if (

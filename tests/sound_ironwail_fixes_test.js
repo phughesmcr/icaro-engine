@@ -234,15 +234,22 @@ Deno.test("channel limits: 8 dynamic channels as in WinQuake, 1024 in all as in 
 // AMBIENTS
 
 Deno.test("ambient_level 0 stops the ambient loops, and they come back at their old level", () => {
-  const oldWorld = cl.worldmodel;
   const oldLevel = cvar.Cvar_VariableString("ambient_level");
   const leaf = {
     contents: -1,
     ambient_sound_level: new Uint8Array([255, 0, 0, 0]),
   };
-  cl.worldmodel = { nodes: [leaf] };
-  snd_dma.S_SetCallbacks({ getHostFrametime: () => 1 });
   const v = new Float32Array(3);
+  // the client's SoundListener (cl_frame.js), with a one-leaf world
+  snd_dma.S_SetListener({
+    origin: v,
+    forward: v,
+    right: v,
+    up: v,
+    viewentity: 0,
+    worldmodel: { nodes: [leaf] },
+    frametime: 1,
+  });
 
   try {
     withSound(() => {
@@ -283,8 +290,7 @@ Deno.test("ambient_level 0 stops the ambient loops, and they come back at their 
     });
   } finally {
     cvar.Cvar_Set("ambient_level", oldLevel);
-    cl.worldmodel = oldWorld;
-    snd_dma.S_SetCallbacks({ getHostFrametime: () => 0 });
+    snd_dma.S_SetListener(null);
   }
 });
 

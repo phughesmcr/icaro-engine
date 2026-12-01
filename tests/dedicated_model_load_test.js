@@ -1,12 +1,14 @@
-// gl_model.js skips drawing data when cls.state is ca_dedicated (the Deno
-// game server): alias display lists, texels, RGBA textures and warp polygons.
+// gl_model.js skips drawing data when there is no model uploader and client
+// assets are off (the Deno game server): alias display lists, texels, RGBA
+// textures and warp polygons.
 // A dedicated load must still give everything the server reads; a client
 // load must still give the drawing data.
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../src/core/gl_rsurf.js");
 const gl_model = await import("../src/core/gl_model.js");
-const { cls, ca_dedicated } = await import("../src/games/quake/client.js");
+const { TR_AsDedicated, TR_BindClient } = await import("./render_bind.js");
+TR_BindClient();
 const { COM_AddPack, COM_EnsureFile, COM_FindFile } = await import(
   "../src/core/pak.js"
 );
@@ -58,9 +60,7 @@ function buildMdl() {
 let serial = 0;
 
 function loadAlias(dedicated) {
-  const old = cls.state;
-  cls.state = dedicated ? ca_dedicated : 1;
-  try {
+  const load = () => {
     const bytes = buildMdl();
     const name = "progs/__ded_" + (serial++) + ".mdl";
     COM_AddPack({
@@ -69,9 +69,8 @@ function loadAlias(dedicated) {
     });
     const mod = gl_model.Mod_ForName(name, true);
     return { mod, hdr: gl_model.Mod_Extradata(mod) };
-  } finally {
-    cls.state = old;
-  }
+  };
+  return dedicated ? TR_AsDedicated(load) : load();
 }
 
 Deno.test("an alias model loads what the server reads in both modes, and drawing data only for a client", () => {
@@ -89,17 +88,13 @@ Deno.test("an alias model loads what the server reads in both modes, and drawing
     assertEqual(hdr.numtris, 1, "numtris");
     assertEqual(hdr.numposes, 1, "numposes");
     assertEqual(hdr.frames[0].name, "stand1", "frame name");
-    assertEqual(hdr.gl_texturenum[0][0] != null, true, "skin texture object");
   }
 
   assertEqual(ded.hdr.posedata, null, "dedicated: no posedata");
   assertEqual(ded.hdr.commands, null, "dedicated: no commands");
   assertEqual(ded.hdr.texels[0], 0, "dedicated: no texels");
-  assertEqual(
-    ded.hdr.gl_texturenum[0][0].image.data,
-    null,
-    "dedicated: no RGBA pixels",
-  );
+  // no uploader, so no texture object (docs/engine-interfaces.md 2.2)
+  assertEqual(ded.hdr.gl_texturenum[0][0], null, "dedicated: no skin texture");
 
   assertEqual(cl.hdr.posedata.length, 1, "client: posedata");
   assertEqual(cl.hdr.commands.length > 0, true, "client: commands");
@@ -118,11 +113,9 @@ Deno.test("a brush model keeps its hulls and extents in both modes, and warp pol
   if (await COM_EnsureFile(name) !== true) throw new Error(name + " missing");
   const found = COM_FindFile(name);
   const bytes = found.data.slice();
-  const old = cls.state;
   const results = [];
-  try {
-    for (const dedicated of [true, false]) {
-      cls.state = dedicated ? ca_dedicated : 1;
+  for (const dedicated of [true, false]) {
+    const load = () => {
       const name = "maps/__ded_" + (serial++) + ".bsp";
       COM_AddPack({
         files: [{ name: name, filepos: 0, filelen: bytes.length }],
@@ -136,9 +129,9 @@ Deno.test("a brush model keeps its hulls and extents in both modes, and warp pol
       }
 
       results.push({ mod, polys, extents });
-    }
-  } finally {
-    cls.state = old;
+    };
+    if (dedicated) TR_AsDedicated(load);
+    else load();
   }
 
   const [ded, cl] = results;

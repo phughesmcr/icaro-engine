@@ -32,6 +32,8 @@ const {
 const { MOD_NOLERP, nameInList, mod_alias } = await import(
   "../src/core/gl_model.js"
 );
+const { TR_BindClient } = await import("./render_bind.js");
+TR_BindClient();
 
 function assertNear(actual, expected, message) {
   if (Math.abs(actual - expected) > 1e-4) {

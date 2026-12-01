@@ -7,6 +7,8 @@ await import("../src/core/gl_rsurf.js");
 const gl_model = await import("../src/core/gl_model.js");
 const bspfile = await import("../src/core/bspfile.ts");
 const { COM_AddPack } = await import("../src/core/pak.js");
+const { TR_BindClient } = await import("./render_bind.js");
+TR_BindClient();
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

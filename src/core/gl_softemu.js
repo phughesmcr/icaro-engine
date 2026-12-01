@@ -11,7 +11,7 @@
 
 import * as THREE from "three";
 import { RenderTarget } from "three/webgpu";
-import { r_scene } from "./engine_defs.ts";
+import { r_frame, r_world } from "./r_bind.ts";
 import { d_8to24table } from "../platform/vid_state.ts";
 import { GL_CreateSoftEmuLutMaterial } from "./gl_materials.ts";
 
@@ -176,8 +176,8 @@ export function R_SoftEmuActive() {
  * palette and metric, rebuilt when either changes. Returns its texture.
  */
 export function R_SoftEmuLookupTable(renderer, softemu) {
-  const cl = r_scene.cl;
-  const inMapWithoutLit = r_scene.isConnectedAndSignedOn() === true &&
+  const cl = r_world;
+  const inMapWithoutLit = r_frame !== null && r_frame.signon === true &&
     cl !== null && cl.worldmodel !== null &&
     cl.worldmodel.litfile !== true;
   const metric = R_SoftEmuMetric(

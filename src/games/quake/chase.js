@@ -12,7 +12,7 @@ import {
   VectorSubtract,
 } from "../../core/mathlib.ts";
 import { cl } from "./client.js";
-import { r_refdef, R_SetViewHooks } from "../../core/render.js";
+import { r_refdef } from "../../core/render.js";
 
 export const chase_back = new cvar_t(
   "chase_back",
@@ -36,8 +36,6 @@ export const chase_active = new cvar_t(
   false,
   URL_SAFE,
 );
-
-R_SetViewHooks({ chase_active });
 
 const chase_dest = new Float32Array(3);
 

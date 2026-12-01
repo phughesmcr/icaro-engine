@@ -10,23 +10,9 @@ import {
   LERP_RESETANIM,
   LERP_RESETANIM2,
   LERP_RESETMOVE,
-  r_scene,
   R_SetDebugServerHooks,
-  R_SetScene,
-  R_SetViewHooks,
 } from "./engine_defs.ts";
 import { vrect_t } from "../platform/vid_state.ts";
-import { MSG_ReadByte, MSG_ReadChar, MSG_ReadCoord } from "./common.js";
-import {
-  R_BlobExplosion as _R_BlobExplosion,
-  R_EntityParticles as _R_EntityParticles,
-  R_LavaSplash as _R_LavaSplash,
-  R_ParticleExplosion as _R_ParticleExplosion,
-  R_ParticleExplosion2 as _R_ParticleExplosion2,
-  R_RocketTrail as _R_RocketTrail,
-  R_RunParticleEffect as _R_RunParticleEffect,
-  R_TeleportSplash as _R_TeleportSplash,
-} from "./r_part.js";
 
 export {
   dlight_t,
@@ -37,10 +23,7 @@ export {
   LERP_RESETANIM,
   LERP_RESETANIM2,
   LERP_RESETMOVE,
-  r_scene,
   R_SetDebugServerHooks,
-  R_SetScene,
-  R_SetViewHooks,
 };
 
 // Constants
@@ -133,61 +116,3 @@ export const vup = new Float32Array(3); // view up vector
 
 // R_AddEfrags and R_RemoveEfrags implemented in gl_refrag.js
 export { R_AddEfrags, R_RemoveEfrags, R_StoreEfrags } from "./gl_refrag.js";
-
-// Particle effects, implemented in r_part.js
-
-export function R_ParseParticleEffect() {
-  const org = new Float32Array(3);
-  const dir = new Float32Array(3);
-
-  for (let i = 0; i < 3; i++) {
-    org[i] = MSG_ReadCoord();
-  }
-  for (let i = 0; i < 3; i++) {
-    dir[i] = MSG_ReadChar() * (1.0 / 16);
-  }
-
-  const msgcount = MSG_ReadByte();
-  const color = MSG_ReadByte();
-
-  let count;
-  if (msgcount === 255) {
-    count = 1024;
-  } else {
-    count = msgcount;
-  }
-
-  _R_RunParticleEffect(org, dir, color, count);
-}
-
-export function R_RunParticleEffect(org, dir, color, count) {
-  _R_RunParticleEffect(org, dir, color, count);
-}
-
-export function R_RocketTrail(start, end, type) {
-  _R_RocketTrail(start, end, type);
-}
-
-export function R_EntityParticles(ent) {
-  _R_EntityParticles(ent);
-}
-
-export function R_BlobExplosion(org) {
-  _R_BlobExplosion(org);
-}
-
-export function R_ParticleExplosion(org) {
-  _R_ParticleExplosion(org);
-}
-
-export function R_ParticleExplosion2(org, colorStart, colorLength) {
-  _R_ParticleExplosion2(org, colorStart, colorLength);
-}
-
-export function R_LavaSplash(org) {
-  _R_LavaSplash(org);
-}
-
-export function R_TeleportSplash(org) {
-  _R_TeleportSplash(org);
-}

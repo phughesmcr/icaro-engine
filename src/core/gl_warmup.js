@@ -13,8 +13,7 @@
 
 import * as THREE from "three";
 import { GL_ContextLost, isXRActive, renderer } from "../platform/vid_state.ts";
-import { camera, R_SpriteMaterial, scene } from "./gl_rmain.js";
-import { Fog_SetupFrame } from "./gl_fog.js";
+import { camera, R_SetupFog, R_SpriteMaterial, scene } from "./gl_rmain.js";
 import { R_WarmupMeshes } from "./gl_rsurf.js";
 import { R_GetParticleMaterial } from "./r_part.js";
 import { Con_DPrintf } from "./common.js";
@@ -129,10 +128,13 @@ async function R_WarmupRun(r, s, view, extras, generation) {
 }
 
 /**
- * Called by CL_ParseServerInfo after R_NewMap. Starts compiling the pipelines
- * the level's first frames will need via renderer.compileAsync().
+ * Called by CL_ParseServerInfo after R_NewMap (RenderSession.warmup). Starts
+ * compiling the pipelines the level's first frames will need via
+ * renderer.compileAsync(). `cl` is the RenderWorld (anything with the
+ * worldmodel); `fog` is the first frame's fog, which the client has already
+ * resolved (gl_fog.js Fog_FillFrame), or null to leave the scene's as is.
  */
-export function R_WarmupStart(cl) {
+export function R_WarmupStart(cl, fog = null) {
   // a new map drops the previous one's pending plaque callback: the new
   // signon ends the new plaque
   _generation++;
@@ -157,11 +159,11 @@ export function R_WarmupStart(cl) {
   let extras = null;
 
   try {
-    if (_test === null) {
-      // The scene's fog as its first frame will have it (R_NewMap has read
+    if (_test === null && fog !== null) {
+      // The scene's fog as its first frame will have it (Fog_NewMap has read
       // the map's): render objects compiled with other fog state are rebuilt
       // on that frame, which is what compiling them here is meant to avoid.
-      Fog_SetupFrame(s);
+      R_SetupFog(s, fog);
     }
     extras = _test !== null ?
       new THREE.Scene() :
