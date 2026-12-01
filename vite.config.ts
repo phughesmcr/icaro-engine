@@ -10,7 +10,8 @@ const fromRoot = (rel: string) => fileURLToPath(new URL(rel, import.meta.url));
  * Adapts `index.html` for Vite:
  * - Strips the dev-only `<script type="importmap">` (and its comment) so Vite
  *   resolves bare specifiers directly and the production page has zero inline
- *   `<script>` tags. Source `index.html` keeps it for `deno task serve`.
+ *   `<script>` tags. Source `index.html` keeps it as the list of vendored
+ *   libraries and their integrity hashes.
  * - During builds, preserves `static/*` and `manifest.webmanifest` `<link>`
  *   hrefs at their canonical paths; `cloudflare/client/build.js` copies those
  *   git-tracked allowlisted files directly into `dist/`.
@@ -68,7 +69,7 @@ function icaroHtmlRestorePlugin(): Plugin {
  * Bundles `src/platform/browser/bgm_tracker_worklet.js` as a standalone
  * content-hashed AudioWorklet chunk with sourcemaps and rewrites the URL in
  * `bgm_tracker.js` during production builds, while keeping unbundled ESM
- * working under `deno task serve` and Deno tests.
+ * working under the dev server and Deno tests.
  */
 function icaroAudioWorkletPlugin(): Plugin {
   let isBuild = false;
@@ -112,10 +113,10 @@ function icaroAudioWorkletPlugin(): Plugin {
 
 export default defineConfig({
   base: "./",
-  // No SPA fallback: a missing file must be a 404, as from `deno task serve`
-  // and the client Worker (not_found_handling "none"). The engine probes for
-  // loose game files before its paks, and index.html served for a missing
-  // maps/*.bsp would be read as the map.
+  // No SPA fallback: a missing file must be a 404, as from the client Worker
+  // (not_found_handling "none"). The engine probes for loose game files
+  // before its paks, and index.html served for a missing maps/*.bsp would be
+  // read as the map.
   appType: "mpa",
   publicDir: false,
   plugins: [

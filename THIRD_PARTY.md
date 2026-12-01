@@ -250,12 +250,6 @@ npm package.
   `tools/collapse_banners.js`. Licence:
   [MIT](https://github.com/babel/babel/blob/v8.1.3/LICENSE). Source:
   [babel/babel](https://github.com/babel/babel).
-- **Deno standard library: `@std/http` 1.1.4** and the `@std` packages it
-  depends on. Loaded by `deno task serve`. Licence:
-  [MIT](https://github.com/denoland/std/blob/main/LICENSE); `@std/media-types`
-  also carries a
-  [vendored MIT licence](https://jsr.io/@std/media-types/1.1.0/vendor/LICENSE).
-  Source: [denoland/std](https://github.com/denoland/std).
 - **Deno 2.9.8 and the room image's base.** The image built from
   [server/Dockerfile](server/Dockerfile) starts from
   `denoland/deno:debian-2.9.8`, so whoever publishes that image also ships Deno,

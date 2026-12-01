@@ -54,9 +54,10 @@ client prediction.
   `deno task layers --update` rewrites the baseline (rerun it after a rebase).
 - `deno task fetch-data`: downloads pinned LibreQuake release (SHA-256 checked)
   into gitignored `static/librequake/`.
-- `deno task serve`: local dev server on `http://127.0.0.1:8137/` (supports HTTP
-  Range). `.claude/launch.json` defines `static`, `client-worker` (`8788`), and
-  `lobby` (`4433`, needs gitignored `server/{cert,key}.pem`).
+- `deno task serve`: Vite dev server on `http://127.0.0.1:8137/` (supports HTTP
+  Range; run `npm ci` once first). `deno task dev` is the same on Vite's own
+  port, `5173`. `.claude/launch.json` defines `static`, `client-worker`
+  (`8788`), and `lobby` (`4433`, needs gitignored `server/{cert,key}.pem`).
 - `deno task client-build`: builds gitignored `cloudflare/client/dist/`.
 - `deno task agent-mcp`: stdio MCP server over `server/headless_host.js`.
 - `deno task image-check`: Docker image allowlist/smoke check (CI job 2). Keep

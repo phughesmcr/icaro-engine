@@ -138,10 +138,9 @@ export const gl_reporttjunctions = {
 };
 /**
  * 0 (the default, as in QuakeSpasm; Ironwail has no such cvar) adds dynamic
- * lights to the lightmaps. Deviation (web-only): 1 lights the world with a
- * Three.js PointLight per dlight (gl_rlight.js R_RenderDlights), where
- * GLQuake, whose default is 1, draws an orange corona and leaves the world
- * unlit. Archived as in QuakeSpasm.
+ * lights to the lightmaps. 1 draws GLQuake's additive coronas instead
+ * (gl_rlight.js R_RenderDlights) and leaves the world unlit, as GLQuake, whose
+ * default is 1, does. Archived as in QuakeSpasm.
  */
 export const gl_flashblend = {
   name: "gl_flashblend",
