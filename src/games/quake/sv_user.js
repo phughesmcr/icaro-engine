@@ -8,7 +8,7 @@ import {
   Cmd_ExecuteString,
   src_client,
 } from "../../core/cmd.js";
-import { key_dest, key_game } from "../../core/keys.js";
+import { key_game } from "../../core/keys.js";
 import { NET_GetMessage } from "../../core/net_main.js";
 import { server_context } from "../../core/server_context.ts";
 import { V_CalcRoll as _V_CalcRoll } from "./v_roll.js";
@@ -62,6 +62,7 @@ import {
   svs,
 } from "./sv_phys.js";
 import { host_state, host_timing } from "./host_state.ts";
+import { key_state } from "../../core/key_state.ts";
 
 const MAX_FORWARD = 6;
 
@@ -100,8 +101,7 @@ let onground = false;
 
 let cmd = { forwardmove: 0, sidemove: 0, upmove: 0 };
 
-// host_client is server.ts's, key_dest keys.js's; re-exported under their
-// old names here
+// key_game is keys.js's and src_client cmd.js's; re-exported here
 
 export { key_game } from "../../core/keys.js";
 export { src_client } from "../../core/cmd.js";
@@ -754,7 +754,7 @@ export function SV_RunClients() {
     // always pause in single player if in console or menus
     if (
       !sv.paused &&
-      (svs.maxclients > 1 || key_dest === key_game)
+      (svs.maxclients > 1 || key_state.key_dest === key_game)
     ) {
       SV_ClientThink();
     }

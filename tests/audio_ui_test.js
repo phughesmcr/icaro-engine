@@ -1,4 +1,4 @@
-// Tests for the sound, console, menu and status-bar fixes
+import { key_state } from "../src/core/key_state.ts"; // Tests for the sound, console, menu and status-bar fixes
 // (port review SP-7, MP-3, C-8 .. C-14, C-20 .. C-22).
 
 const cmd = await import("../src/core/cmd.js");
@@ -154,27 +154,27 @@ Deno.test("C-22: _sprintf truncates %i/%d and supports %x", () => {
 
 Deno.test("MP-3: messagemode2 sets team_message, messagemode clears it", () => {
   console_.Con_MessageMode2_f();
-  assertEqual(keys.key_dest, keys.key_message, "messagemode2 key_dest");
-  assertEqual(keys.team_message, true, "messagemode2 team_message");
+  assertEqual(key_state.key_dest, keys.key_message, "messagemode2 key_dest");
+  assertEqual(key_state.team_message, true, "messagemode2 team_message");
 
   console_.Con_MessageMode_f();
-  assertEqual(keys.team_message, false, "messagemode team_message");
+  assertEqual(key_state.team_message, false, "messagemode team_message");
 
-  keys.set_key_dest(keys.key_game);
+  key_state.key_dest = keys.key_game;
 });
 
 Deno.test("C-14: Con_ToggleConsole_f resets key_linepos", () => {
   console_.Con_SetExternals({ cls: { state: 2, signon: 0 } }); // ca_connected
-  keys.set_key_dest(keys.key_console);
-  keys.key_lines[keys.edit_line][1] = 104;
-  keys.key_lines[keys.edit_line][2] = 105;
-  keys.set_key_linepos(3);
+  key_state.key_dest = keys.key_console;
+  keys.key_lines[key_state.edit_line][1] = 104;
+  keys.key_lines[key_state.edit_line][2] = 105;
+  key_state.key_linepos = 3;
 
   console_.Con_ToggleConsole_f();
 
-  assertEqual(keys.key_dest, keys.key_game, "key_dest");
-  assertEqual(keys.key_lines[keys.edit_line][1], 0, "line cleared");
-  assertEqual(keys.key_linepos, 1, "key_linepos");
+  assertEqual(key_state.key_dest, keys.key_game, "key_dest");
+  assertEqual(keys.key_lines[key_state.edit_line][1], 0, "line cleared");
+  assertEqual(key_state.key_linepos, 1, "key_linepos");
 });
 
 Deno.test("C-13: chat input draws a blinking cursor", () => {
@@ -184,11 +184,11 @@ Deno.test("C-13: chat input draws a blinking cursor", () => {
     Draw_Character: (x, _y, num) => drawn.push([x, num]),
     Draw_String: () => {},
   });
-  keys.set_key_dest(keys.key_message);
+  key_state.key_dest = keys.key_message;
 
   console_.Con_DrawNotify();
 
-  keys.set_key_dest(keys.key_game);
+  key_state.key_dest = keys.key_game;
   // empty chat buffer: cursor right after "say:" at column 5
   const cursor = drawn.find(([x]) => x === 5 << 3);
   if (!cursor) throw new Error("no cursor drawn");
@@ -265,8 +265,10 @@ Deno.test("C-11: New Game asks for confirmation while a server is active", () =>
   });
   menu.M_SetExternals({
     sv: { active: true },
-    key_dest_set: keys.set_key_dest,
-    key_dest_get: () => keys.key_dest,
+    key_dest_set: (v) => {
+      key_state.key_dest = v;
+    },
+    key_dest_get: () => key_state.key_dest,
   });
 
   // answer no: nothing happens, menu stays up
@@ -281,7 +283,7 @@ Deno.test("C-11: New Game asks for confirmation while a server is active", () =>
   assertEqual(keys.Key_ModalActive(), false, "dialog closed");
   cmd.Cbuf_Execute();
   assertEqual(issued.length, 0, "no new game on n");
-  assertEqual(keys.key_dest, keys.key_menu, "menu still up");
+  assertEqual(key_state.key_dest, keys.key_menu, "menu still up");
 
   // answer yes: the new game starts
   menu.M_Keydown(keys.K_ENTER);
@@ -289,7 +291,7 @@ Deno.test("C-11: New Game asks for confirmation while a server is active", () =>
   keys.Key_Event(121, false);
   cmd.Cbuf_Execute();
   assertEqual(issued.join(","), "disconnect,maxplayers,map", "new game on y");
-  assertEqual(keys.key_dest, keys.key_game, "back in game");
+  assertEqual(key_state.key_dest, keys.key_game, "back in game");
 
   menu.M_SetExternals({ sv: { active: false } });
 });
@@ -303,8 +305,10 @@ Deno.test("C-11: Escape cancels the New Game confirmation", () => {
   });
   menu.M_SetExternals({
     sv: { active: true },
-    key_dest_set: keys.set_key_dest,
-    key_dest_get: () => keys.key_dest,
+    key_dest_set: (v) => {
+      key_state.key_dest = v;
+    },
+    key_dest_get: () => key_state.key_dest,
   });
 
   cmd.Cmd_ExecuteString("menu_singleplayer");
@@ -314,7 +318,7 @@ Deno.test("C-11: Escape cancels the New Game confirmation", () => {
   cmd.Cbuf_Execute();
   assertEqual(keys.Key_ModalActive(), false, "dialog closed");
   assertEqual(issued.length, 0, "no new game on escape");
-  assertEqual(keys.key_dest, keys.key_menu, "menu still up");
+  assertEqual(key_state.key_dest, keys.key_menu, "menu still up");
 
   menu.M_SetExternals({ sv: { active: false } });
 });
@@ -347,8 +351,10 @@ function withNewGameMenu(fn) {
   });
   menu.M_SetExternals({
     sv: { active: true },
-    key_dest_set: keys.set_key_dest,
-    key_dest_get: () => keys.key_dest,
+    key_dest_set: (v) => {
+      key_state.key_dest = v;
+    },
+    key_dest_get: () => key_state.key_dest,
     realtime_get: () => clock.now,
   });
 
@@ -424,7 +430,7 @@ Deno.test("C-11: arrows and Enter (gamepad d-pad and A) answer the dialog", () =
     cmd.Cbuf_Execute();
     assertEqual(keys.Key_ModalActive(), false, "Enter answers");
     assertEqual(issued.length, 0, "NO by default");
-    assertEqual(keys.key_dest, keys.key_menu, "menu still up");
+    assertEqual(key_state.key_dest, keys.key_menu, "menu still up");
 
     // An arrow moves the choice to YES, Enter takes it
     keys.Key_Event(keys.K_ENTER, true);
@@ -464,7 +470,7 @@ Deno.test("quit menu: NO by default, arrows and Enter, y disconnects, touch on Y
     cmd.Cbuf_Execute();
     assertEqual(issued.join(","), "disconnect", "YES disconnects");
     assertEqual(menu.m_state, menu.m_main, "YES: main menu");
-    assertEqual(keys.key_dest, keys.key_menu, "menu still up");
+    assertEqual(key_state.key_dest, keys.key_menu, "menu still up");
 
     // 'y' answers yes and 'n' no, as in C
     issued.length = 0;

@@ -1,4 +1,4 @@
-// Mission-pack support (-rogue / -hipnotic): the flags, the game directory
+import { key_state } from "../src/core/key_state.ts"; // Mission-pack support (-rogue / -hipnotic): the flags, the game directory
 // search order, the status bar branches and the game options menu lists.
 
 const common = await import("../src/core/common.js");
@@ -436,7 +436,7 @@ Deno.test("game options menu: hipnotic and rogue episode and level lists, rogue 
   } finally {
     common.COM_InitArgv([]);
     cvar.Cvar_SetValue("teamplay", oldTeamplay);
-    keys.set_key_dest(keys.key_game);
+    key_state.key_dest = keys.key_game;
   }
 });
 

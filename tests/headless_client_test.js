@@ -17,9 +17,10 @@ import {
 } from "../src/games/quake/client.js";
 import { sv, svs } from "../src/games/quake/server.ts";
 import { Cbuf_AddText } from "../src/core/cmd.js";
-import { key_dest, key_game } from "../src/core/keys.js";
+import { key_game } from "../src/core/keys.js";
 import { STAT_HEALTH } from "../src/games/quake/quakedef.js";
 import { GD_MAPS } from "../server/game_data.js";
+import { key_state } from "../src/core/key_state.ts";
 
 function assert(cond, message) {
   if (cond !== true) {
@@ -67,8 +68,8 @@ Deno.test("headless: map e1m1 signs a loopback client on", async () => {
     "client world model",
   );
   assert(
-    key_dest === key_game,
-    "key_dest " + key_dest + ": the server would not run physics",
+    key_state.key_dest === key_game,
+    "key_dest " + key_state.key_dest + ": the server would not run physics",
   );
 });
 

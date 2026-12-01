@@ -1,4 +1,4 @@
-// Port-inventory gaps G2 (Help screen) and G4 (Game Options frag and time
+import { key_state } from "../src/core/key_state.ts"; // Port-inventory gaps G2 (Help screen) and G4 (Game Options frag and time
 // limit rows) against WinQuake/menu.c.
 
 const cmd = await import("../src/core/cmd.js");
@@ -30,8 +30,10 @@ const mx = (x) => x - ((gl_draw.Draw_GetVirtualWidth() - 320) >> 1);
 const my = (y) => y - ((gl_draw.Draw_GetVirtualHeight() - 200) >> 1);
 const record = (x, y, p) => drawn.push(p.name + "@" + mx(x) + "," + my(y));
 menu.M_SetExternals({
-  key_dest_set: keys.set_key_dest,
-  key_dest_get: () => keys.key_dest,
+  key_dest_set: (v) => {
+    key_state.key_dest = v;
+  },
+  key_dest_get: () => key_state.key_dest,
   cls: { state: 0, demoplayback: false, demonum: -1 },
   sv: { active: false },
   vid: { width: 320, height: 200 },
@@ -141,7 +143,7 @@ Deno.test("G2: the main menu fourth item and the help command open the Help page
     assertEqual(menu.m_state, menu.m_options, "Escape returns to Options");
   } finally {
     menu.M_SetExternals({ sv: { active: false } });
-    keys.set_key_dest(keys.key_game);
+    key_state.key_dest = keys.key_game;
     if (!hadWindow) delete globalThis.window;
   }
 });
@@ -183,6 +185,6 @@ Deno.test("G4: Game Options has frag limit and time limit rows that step and wra
   } finally {
     cvar.Cvar_Set("fraglimit", oldFrag);
     cvar.Cvar_Set("timelimit", oldTime);
-    keys.set_key_dest(keys.key_game);
+    key_state.key_dest = keys.key_game;
   }
 });

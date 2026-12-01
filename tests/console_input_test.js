@@ -1,4 +1,5 @@
-// Tests for the QuakeSpasm/Ironwail console input: line editing, history,
+import { key_state } from "../src/core/key_state.ts";
+import { con_state } from "../src/core/con_state.ts"; // Tests for the QuakeSpasm/Ironwail console input: line editing, history,
 // clipboard paste and tab completion (keys.js, console.js).
 
 const cmd = await import("../src/core/cmd.js");
@@ -80,22 +81,22 @@ function type(text) {
 
 // the edit line without the prompt
 function line() {
-  return keys.Key_LineString(keys.key_lines[keys.edit_line], 1);
+  return keys.Key_LineString(keys.key_lines[key_state.edit_line], 1);
 }
 
 // the edit line with '|' at the cursor
 function lineWithCursor() {
   const s = line();
-  const pos = keys.key_linepos - 1;
+  const pos = key_state.key_linepos - 1;
   return s.substring(0, pos) + "|" + s.substring(pos);
 }
 
 function reset() {
   keys.Key_SetHistoryStorage(null);
   keys.History_Init();
-  keys.set_key_dest(keys.key_console);
+  key_state.key_dest = keys.key_console;
   cmd.Cbuf_Init();
-  if (keys.key_insert === 0) press(K_INS);
+  if (key_state.key_insert === 0) press(K_INS);
 }
 
 function submit(text) {
@@ -166,13 +167,13 @@ Deno.test("console: Insert toggles overwrite mode", () => {
   press(K_LEFTARROW);
   press(K_LEFTARROW);
   press(K_INS);
-  assertEqual(keys.key_insert, 0, "overwrite mode");
+  assertEqual(key_state.key_insert, 0, "overwrite mode");
   type("11");
   assertEqual(lineWithCursor(), "fov 11|", "overwritten");
   type("0");
   assertEqual(lineWithCursor(), "fov 110|", "appends at the end");
   press(K_INS);
-  assertEqual(keys.key_insert, 1, "insert mode");
+  assertEqual(key_state.key_insert, 1, "insert mode");
 });
 
 Deno.test("console: Ctrl chords type nothing, Ctrl+C clears the line", () => {
@@ -194,7 +195,7 @@ Deno.test("console: held editing keys autorepeat, other keys do not", () => {
   assertEqual(lineWithCursor(), "a|bcd", "left repeated");
 
   // in the game, repeats are still dropped
-  keys.set_key_dest(keys.key_game);
+  key_state.key_dest = keys.key_game;
   let runs = 0;
   cmd.Cmd_AddCommand("repeat_probe", () => runs++);
   keys.Key_SetBinding(113, "repeat_probe"); // 'q'
@@ -208,15 +209,15 @@ Deno.test("console: held editing keys autorepeat, other keys do not", () => {
   // a forced-up console (no map loaded) still edits with key_game
   reset();
   type("abcd");
-  keys.set_key_dest(keys.key_game);
-  con.Con_SetForcedup(true);
+  key_state.key_dest = keys.key_game;
+  con_state.con_forcedup = true;
   try {
     keys.Key_Event(K_LEFTARROW, true);
     keys.Key_Event(K_LEFTARROW, true);
     keys.Key_Event(K_LEFTARROW, false);
     assertEqual(lineWithCursor(), "ab|cd", "left repeated with con_forcedup");
   } finally {
-    con.Con_SetForcedup(false);
+    con_state.con_forcedup = false;
   }
 });
 
@@ -417,7 +418,7 @@ Deno.test("console: Ctrl+V reads the clipboard when no paste event comes", async
     keys.Key_Event(K_SHIFT, false);
     await tick();
     assertEqual(reads, 2, "shift+ins read the clipboard");
-    assertEqual(keys.key_insert, 1, "shift+ins did not toggle insert");
+    assertEqual(key_state.key_insert, 1, "shift+ins did not toggle insert");
   });
 });
 
@@ -504,9 +505,9 @@ Deno.test("console: the browser paste event pastes, and Ctrl+V then skips readTe
 
     // text fields and other key destinations are left alone
     assertEqual(pasteEvent("c", { tagName: "INPUT" }), false, "input field");
-    keys.set_key_dest(keys.key_menu);
+    key_state.key_dest = keys.key_menu;
     assertEqual(pasteEvent("c", { tagName: "BODY" }), false, "menu");
-    keys.set_key_dest(keys.key_console);
+    key_state.key_dest = keys.key_console;
     assertEqual(line(), "connect ab", "unchanged");
   } finally {
     if (hadDocument) globalThis.document = oldDocument;
@@ -655,13 +656,13 @@ Deno.test("console: drawing the input line leaves the line intact", () => {
   type("abcdef");
   press(K_LEFTARROW);
   press(K_LEFTARROW);
-  const copy = keys.key_lines[keys.edit_line].slice();
+  const copy = keys.key_lines[key_state.edit_line].slice();
   drawn.clear();
   con.Con_DrawConsole(8 * 10, true);
   const inputRow = drawn.get(8 * 10 - 16);
   assertEqual(String.fromCharCode(...inputRow.slice(0, 7)), "]abcdef", "drawn");
   for (let i = 0; i < copy.length; i++) {
-    if (keys.key_lines[keys.edit_line][i] !== copy[i]) {
+    if (keys.key_lines[key_state.edit_line][i] !== copy[i]) {
       throw new Error("line changed at " + i);
     }
   }

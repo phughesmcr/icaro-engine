@@ -1,4 +1,4 @@
-// touch_aimassist (web-only): the Touch Controls slider that sets the local
+import { key_state } from "../src/core/key_state.ts"; // touch_aimassist (web-only): the Touch Controls slider that sets the local
 // server's sv_aim
 const cvar = await import("../src/core/cvar.js");
 const touch = await import("../src/platform/browser/touch.js");
@@ -116,7 +116,7 @@ Deno.test("the Touch Controls page's last row is the Aim Assist slider", async (
     assertEqual(touch.touch_aimassist.value, 0, "stops at off");
   } finally {
     cvar.Cvar_Set("touch_aimassist", oldLevel);
-    keys.set_key_dest(keys.key_game);
+    key_state.key_dest = keys.key_game;
     if (!hadWindow) delete globalThis.window;
   }
 });

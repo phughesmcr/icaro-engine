@@ -32,6 +32,7 @@ import {
   Cmd_Exists,
   Cmd_FromServer,
 } from "./cmd.js";
+import { cvar_state } from "./cvar_state.ts";
 
 // Callback for broadcasting server cvar changes (injected to avoid circular deps)
 let _serverBroadcast = null;
@@ -80,7 +81,7 @@ export class cvar_t {
   }
 }
 
-export let cvar_vars = null; // read by the console's tab completion
+// cvar_vars is cvar_state's (cvar_state.ts)
 
 // Name lookup for Cvar_FindVar, which runs for every console command and
 // QuakeC cvar() call. C walks the cvar_vars list; this map holds the same
@@ -116,7 +117,7 @@ export function Cvar_CompleteVariable(partial) {
   }
 
   // check functions
-  let _var = cvar_vars;
+  let _var = cvar_state.cvar_vars;
   while (_var) {
     if (_var.name.substring(0, len) === partial) {
       return _var.name;
@@ -298,16 +299,16 @@ export function Cvar_RegisterVariable(variable) {
 
 // link the variable in
 function Cvar_Link(variable) {
-  variable.next = cvar_vars;
-  cvar_vars = variable;
+  variable.next = cvar_state.cvar_vars;
+  cvar_state.cvar_vars = variable;
   cvar_map.set(variable.name, variable);
 }
 
 function Cvar_Unlink(variable) {
-  if (cvar_vars === variable) {
-    cvar_vars = variable.next;
+  if (cvar_state.cvar_vars === variable) {
+    cvar_state.cvar_vars = variable.next;
   } else {
-    let prev = cvar_vars;
+    let prev = cvar_state.cvar_vars;
     while (prev !== null && prev.next !== variable) {
       prev = prev.next;
     }
@@ -410,7 +411,7 @@ export function Cvar_Command() {
  */
 export function Cvar_WriteVariables() {
   const lines = [];
-  let _var = cvar_vars;
+  let _var = cvar_state.cvar_vars;
   while (_var) {
     if (_var.archive) {
       // Quakespasm-Spiked: a cvar made by set or seta exists only once seta
@@ -445,7 +446,7 @@ export function Cvar_Reset(name) {
 // cvar_vars sorted by name: Ironwail keeps its list in that order
 function Cvar_SortedList() {
   const list = [];
-  for (let _var = cvar_vars; _var !== null; _var = _var.next) {
+  for (let _var = cvar_state.cvar_vars; _var !== null; _var = _var.next) {
     list.push(_var);
   }
   return list.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));

@@ -13,7 +13,6 @@ import {
   Cmd_Argc,
   Cmd_Argv,
   Cmd_ClientNames,
-  cmd_functions,
   Cmd_ServerMayRun,
   Cmd_TokenizeString,
 } from "../src/core/cmd.js";
@@ -22,7 +21,6 @@ import {
   Cvar_RegisterVariable,
   Cvar_SetTransient,
   cvar_t,
-  cvar_vars,
 } from "../src/core/cvar.js";
 import { CLIENT_OK, SERVER_OK, URL_SAFE } from "../src/platform/trust.ts";
 import { SV_ClientCommandAllowed } from "../src/games/quake/sv_user.js";
@@ -31,6 +29,8 @@ import {
   URLCfg_Parse,
   URLCfg_ParseCvarValue,
 } from "../src/platform/browser/url_config.js";
+import { cmd_state } from "../src/core/cmd_state.ts";
+import { cvar_state } from "../src/core/cvar_state.ts";
 
 function assertEqual(actual, expected, message) {
   const a = JSON.stringify(actual);
@@ -146,10 +146,10 @@ function oldClientCommandAllowed(s) {
 /** The registered commands and cvars that carry flag, sorted */
 function flagged(flag) {
   const names = [];
-  for (let cmd = cmd_functions; cmd !== null; cmd = cmd.next) {
+  for (let cmd = cmd_state.cmd_functions; cmd !== null; cmd = cmd.next) {
     if ((cmd.flags & flag) !== 0) names.push(cmd.name);
   }
-  for (let v = cvar_vars; v !== null; v = v.next) {
+  for (let v = cvar_state.cvar_vars; v !== null; v = v.next) {
     if ((v.flags & flag) !== 0) names.push(v.name);
   }
   return names.sort();
@@ -173,7 +173,7 @@ Deno.test("CLIENT_OK is on exactly id's client list, but ban", () => {
   assertEqual(flagged(CLIENT_OK), expected, "flagged");
   assertEqual([...Cmd_ClientNames()].sort(), expected, "Cmd_ClientNames");
   // ban is no registered command: SV_ClientCommandAllowed names it itself
-  for (let cmd = cmd_functions; cmd !== null; cmd = cmd.next) {
+  for (let cmd = cmd_state.cmd_functions; cmd !== null; cmd = cmd.next) {
     assertEqual(cmd.name.toLowerCase() === "ban", false, "ban registered");
   }
 });
@@ -379,7 +379,7 @@ Deno.test("Cvar_SetTransient refuses a cvar without URL_SAFE", () => {
 });
 
 Deno.test("URL_SAFE is on no command", () => {
-  for (let cmd = cmd_functions; cmd !== null; cmd = cmd.next) {
+  for (let cmd = cmd_state.cmd_functions; cmd !== null; cmd = cmd.next) {
     assertEqual((cmd.flags & URL_SAFE) !== 0, false, cmd.name);
   }
 });

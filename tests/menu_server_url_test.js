@@ -1,4 +1,4 @@
-// The web multiplayer menus and the page's ?server= link: the lobby address
+import { key_state } from "../src/core/key_state.ts"; // The web multiplayer menus and the page's ?server= link: the lobby address
 // is checked before it reaches the command buffer, it is kept in the page
 // URL, and Start Game sends one room request at a time.
 
@@ -292,8 +292,10 @@ function initMenu() {
         room.port != null ?
           sys.Sys_ConnectURL(lobby, null, Number(room.port)) :
           sys.Sys_ConnectURL(lobby, room.id, null),
-      key_dest_set: keys.set_key_dest,
-      key_dest_get: () => keys.key_dest,
+      key_dest_set: (v) => {
+        key_state.key_dest = v;
+      },
+      key_dest_get: () => key_state.key_dest,
     });
     menuReady = true;
   }
@@ -334,14 +336,14 @@ Deno.test("Start Game ignores a second Enter while the room request is in flight
         "connect to the room server",
       );
       assertEqual(menu.m_state, menu.m_none, "menu closed");
-      assertEqual(keys.key_dest, keys.key_game, "in game");
+      assertEqual(key_state.key_dest, keys.key_game, "in game");
       assertEqual(
         pageUrls[0],
         "https://example.test/play/?room=AB12CD&server=wts%3A%2F%2Flobby.example%3A4433",
         "share link keeps server",
       );
     } finally {
-      keys.set_key_dest(keys.key_game);
+      key_state.key_dest = keys.key_game;
     }
   });
 });
@@ -369,14 +371,14 @@ Deno.test("Start Game drops a room reply that arrives after Escape", async () =>
         menu.m_multiplayer,
         "still on the multiplayer menu",
       );
-      assertEqual(keys.key_dest, keys.key_menu, "still in the menu");
+      assertEqual(key_state.key_dest, keys.key_menu, "still in the menu");
 
       // Back on Start Game, Enter sends a new request.
       cmd.Cmd_ExecuteString("menu_gameoptions");
       menu.M_Keydown(keys.K_ENTER);
       assertEqual(createCalls.length, 2, "new request after returning");
     } finally {
-      keys.set_key_dest(keys.key_game);
+      key_state.key_dest = keys.key_game;
     }
   });
 });
@@ -392,12 +394,12 @@ Deno.test("a failed Start Game stays on the menu and lets Enter try again", asyn
 
       assertEqual(executed.connect.length, 0, "no connect");
       assertEqual(menu.m_state, menu.m_gameoptions, "still on Start Game");
-      assertEqual(keys.key_dest, keys.key_menu, "still in the menu");
+      assertEqual(key_state.key_dest, keys.key_menu, "still in the menu");
 
       menu.M_Keydown(keys.K_ENTER);
       assertEqual(createCalls.length, 2, "Enter works again");
     } finally {
-      keys.set_key_dest(keys.key_game);
+      key_state.key_dest = keys.key_game;
     }
   });
 });
@@ -435,7 +437,7 @@ Deno.test("Start Game sends the Game Options rows in the room request", async ()
       );
     } finally {
       for (const [n, v] of saved) cvar.Cvar_Set(n, v);
-      keys.set_key_dest(keys.key_game);
+      key_state.key_dest = keys.key_game;
     }
   });
 });
@@ -458,7 +460,7 @@ Deno.test("Start Game refuses an invalid ?server= without sending a request", as
       );
       assertEqual(menu.m_state, menu.m_gameoptions, "still on Start Game");
     } finally {
-      keys.set_key_dest(keys.key_game);
+      key_state.key_dest = keys.key_game;
     }
   });
 });

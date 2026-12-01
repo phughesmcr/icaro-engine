@@ -86,7 +86,6 @@ import {
   K_TAB,
   K_UPARROW,
   key_console,
-  key_dest,
   Key_Event,
   key_menu,
   key_message,
@@ -120,6 +119,7 @@ import {
 } from "./nav.js";
 import { host_timing } from "./host_state.ts";
 import { qcvm } from "../../core/progs_state.ts";
+import { key_state } from "../../core/key_state.ts";
 
 export const AGENT_TIC = 1 / 72; // one step tic: one 72 Hz game tick
 
@@ -1825,7 +1825,7 @@ export function Agent_MenuSelect(label) {
 // OBSERVATIONS
 
 function Agent_MenuItems() {
-  if (key_dest !== key_menu) return null;
+  if (key_state.key_dest !== key_menu) return null;
   const ms = M_AgentState();
   if (ms.state === m_main) {
     return ms.in_game ? ["Continue", ...MAIN_ITEMS] : MAIN_ITEMS;
@@ -1835,7 +1835,7 @@ function Agent_MenuItems() {
 
 // One line describing what has keyboard focus
 export function Agent_UIText() {
-  if (key_dest === key_menu) {
+  if (key_state.key_dest === key_menu) {
     const ms = M_AgentState();
     const items = Agent_MenuItems();
     let s = "ui=menu:" + (MENU_NAMES[ms.state] ?? ms.state);
@@ -1847,10 +1847,10 @@ export function Agent_UIText() {
     return s + " (keys: up/down/enter/escape)";
   }
 
-  if (key_dest === key_console) {
+  if (key_state.key_dest === key_console) {
     return "ui=console (escape closes; or use icaro.cmd)";
   }
-  if (key_dest === key_message) return "ui=chat";
+  if (key_state.key_dest === key_message) return "ui=chat";
   return "ui=game";
 }
 

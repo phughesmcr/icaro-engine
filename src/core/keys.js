@@ -3,14 +3,10 @@
 import { Cbuf_AddText } from "./cmd.js";
 import { Cmd_AddCommand, Cmd_Argc, Cmd_Argv } from "./cmd.js";
 import {
-  con_forcedup,
   Con_Printf,
   Con_ResetTabComplete,
   Con_Scroll,
-  Con_SetBackscroll,
   Con_TabComplete,
-  con_totallines,
-  con_vislines,
 } from "./console.js";
 import { Sys_Error } from "../platform/sys.ts";
 import { NET_RegisterPort } from "../platform/net_framing.ts";
@@ -112,6 +108,8 @@ import {
   key_menu,
   key_message,
 } from "../platform/input_port.ts";
+import { key_state } from "./key_state.ts";
+import { con_state } from "./con_state.ts";
 
 export {
   K_ABUTTON,
@@ -216,26 +214,8 @@ for (let i = 0; i < CMDLINES; i++) {
   key_lines[i] = new Array(MAXCMDLINE).fill(0);
 }
 
-export let key_linepos = 1;
-export let shift_down = false;
-export let key_lastpress = 0;
-export let key_insert = 1; // johnfitz -- insert key toggle (for editing)
-
-export let edit_line = 0;
-export let history_line = 0;
-
-export let key_dest = key_game;
-export function set_key_dest(v) {
-  key_dest = v;
-}
-export function set_key_linepos(v) {
-  key_linepos = v;
-}
-export function set_history_line(v) {
-  history_line = v;
-}
-
-export let key_count = 0; // incremented every key event
+// key_linepos, shift_down, key_lastpress, key_insert, edit_line,
+// history_line, key_dest and key_count are key_state's (key_state.ts)
 
 // SCR_ModalMessage spins on Sys_SendKeyEvents with key_count = -1 until
 // key_lastpress is 'y', 'n' or escape. A browser can't block, so the dialog
@@ -252,7 +232,7 @@ let key_modal_yes = false;
 export function Key_BeginModal(callback) {
   key_modal_callback = callback;
   key_modal_yes = false;
-  key_count = -1; // wait for a key down and up
+  key_state.key_count = -1; // wait for a key down and up
 }
 
 export function Key_ModalActive() {
@@ -428,12 +408,7 @@ export function Key_SetExternals(externals) {
   if (externals.M_ToggleMenu_f) _M_ToggleMenu_f = externals.M_ToggleMenu_f;
 }
 
-// Chat buffer
-export let chat_buffer = "";
-export let team_message = false;
-export function set_team_message(v) {
-  team_message = v;
-}
+// The chat buffer (chat_buffer, team_message) is key_state's (key_state.ts)
 
 // CONSOLE LINE EDITING
 //
@@ -491,9 +466,9 @@ function Key_IsWordSeparator(c) {
 }
 
 function Key_FindWordBoundary(dir) {
-  const workline = key_lines[edit_line];
+  const workline = key_lines[key_state.edit_line];
   const len = Key_LineLength(workline);
-  let pos = key_linepos;
+  let pos = key_state.key_linepos;
 
   if (dir < 0) {
     while (pos > 1 && Key_IsWordSeparator(workline[pos - 1])) {
@@ -572,9 +547,9 @@ export function History_Init() {
     key_lines[i][1] = 0;
   }
 
-  key_linepos = 1;
-  edit_line = 0;
-  history_line = 0;
+  key_state.key_linepos = 1;
+  key_state.edit_line = 0;
+  key_state.history_line = 0;
   key_current[0] = 93;
   key_current[1] = 0;
 
@@ -585,9 +560,9 @@ export function History_Init() {
 
   // one command per line; the last slot is left for the edit line
   const lines = text.split(/[\r\n]+/);
-  for (let l = 0; l < lines.length && edit_line < CMDLINES - 1; l++) {
+  for (let l = 0; l < lines.length && key_state.edit_line < CMDLINES - 1; l++) {
     const src = lines[l];
-    const line = key_lines[edit_line];
+    const line = key_lines[key_state.edit_line];
     let i = 1;
     for (let j = 0; j < src.length && i < MAXCMDLINE - 1; j++) {
       const c = src.charCodeAt(j);
@@ -598,13 +573,13 @@ export function History_Init() {
 
     line[i] = 0;
     if (i > 1) {
-      edit_line++;
+      key_state.edit_line++;
     }
   }
 
-  history_line = edit_line;
-  key_lines[edit_line][0] = 93; // ']'
-  key_lines[edit_line][1] = 0;
+  key_state.history_line = key_state.edit_line;
+  key_lines[key_state.edit_line][0] = 93; // ']'
+  key_lines[key_state.edit_line][1] = 0;
 }
 
 // QuakeSpasm History_Shutdown. QS stops at the first empty line, which drops
@@ -612,8 +587,8 @@ export function History_Init() {
 function History_Save() {
   let text = "";
   for (
-    let i = (edit_line + 1) & (CMDLINES - 1);
-    i !== edit_line;
+    let i = (key_state.edit_line + 1) & (CMDLINES - 1);
+    i !== key_state.edit_line;
     i = (i + 1) & (CMDLINES - 1)
   ) {
     if (key_lines[i][1] !== 0) {
@@ -631,7 +606,7 @@ function History_Save() {
  * the clipboard bytes as they are.
  */
 export function PasteToConsole(text) {
-  if (key_linepos === MAXCMDLINE - 1) {
+  if (key_state.key_linepos === MAXCMDLINE - 1) {
     return;
   }
 
@@ -653,29 +628,33 @@ export function PasteToConsole(text) {
   }
 
   let inslen = cbd.length;
-  if (inslen + key_linepos > MAXCMDLINE - 1) {
-    inslen = MAXCMDLINE - 1 - key_linepos;
+  if (inslen + key_state.key_linepos > MAXCMDLINE - 1) {
+    inslen = MAXCMDLINE - 1 - key_state.key_linepos;
   }
   if (inslen <= 0) {
     return;
   }
 
-  const workline = key_lines[edit_line];
-  let mvlen = Key_LineLength(workline) - key_linepos;
-  if (mvlen + inslen + key_linepos > MAXCMDLINE - 1) {
-    mvlen = MAXCMDLINE - 1 - key_linepos - inslen;
+  const workline = key_lines[key_state.edit_line];
+  let mvlen = Key_LineLength(workline) - key_state.key_linepos;
+  if (mvlen + inslen + key_state.key_linepos > MAXCMDLINE - 1) {
+    mvlen = MAXCMDLINE - 1 - key_state.key_linepos - inslen;
     if (mvlen < 0) mvlen = 0;
   }
 
   // insert the string
   if (mvlen !== 0) {
-    workline.copyWithin(key_linepos + inslen, key_linepos, key_linepos + mvlen);
+    workline.copyWithin(
+      key_state.key_linepos + inslen,
+      key_state.key_linepos,
+      key_state.key_linepos + mvlen,
+    );
   }
   for (let i = 0; i < inslen; i++) {
-    workline[key_linepos + i] = cbd.charCodeAt(i);
+    workline[key_state.key_linepos + i] = cbd.charCodeAt(i);
   }
-  workline[key_linepos + inslen + mvlen] = 0;
-  key_linepos += inslen;
+  workline[key_state.key_linepos + inslen + mvlen] = 0;
+  key_state.key_linepos += inslen;
 
   Con_ResetTabComplete();
 }
@@ -699,7 +678,8 @@ let key_paste_events = 0;
 let key_paste_document = null;
 
 function Key_ConsoleActive() {
-  return key_dest === key_console || (key_dest === key_game && con_forcedup);
+  return key_state.key_dest === key_console ||
+    (key_state.key_dest === key_game && con_state.con_forcedup);
 }
 
 function Key_PasteEvent(event) {
@@ -787,7 +767,10 @@ function Key_ScrollConsole(lines, top) {
   if (_Draw_SetCanvasScale !== null) _Draw_SetCanvasScale(_scr_conscale.value);
   try {
     if (top) {
-      Con_SetBackscroll(Math.max(0, con_totallines - (_vid.height >> 3) - 1));
+      con_state.con_backscroll = Math.max(
+        0,
+        con_state.con_totallines - (_vid.height >> 3) - 1,
+      );
     } else {
       Con_Scroll(lines);
     }
@@ -802,7 +785,7 @@ function Key_ScrollConsole(lines, top) {
 // moved Home/End to the cursor: Ctrl+Home/End now scroll the console to the
 // top and bottom, where vanilla used plain Home/End.
 function Key_Console(key) {
-  const workline = key_lines[edit_line];
+  const workline = key_lines[key_state.edit_line];
   const ctrl = keydown[K_CTRL];
 
   switch (key) {
@@ -815,15 +798,18 @@ function Key_Console(key) {
       // If the last two lines are identical, skip storing this line in history
       // by not incrementing edit_line
       if (
-        !Key_LinesEqual(workline, key_lines[(edit_line - 1) & (CMDLINES - 1)])
+        !Key_LinesEqual(
+          workline,
+          key_lines[(key_state.edit_line - 1) & (CMDLINES - 1)],
+        )
       ) {
-        edit_line = (edit_line + 1) & (CMDLINES - 1);
+        key_state.edit_line = (key_state.edit_line + 1) & (CMDLINES - 1);
       }
 
-      history_line = edit_line;
-      key_lines[edit_line][0] = 93; // ']'
-      key_lines[edit_line][1] = 0; // johnfitz -- otherwise old history items show up in the new edit line
-      key_linepos = 1;
+      key_state.history_line = key_state.edit_line;
+      key_lines[key_state.edit_line][0] = 93; // ']'
+      key_lines[key_state.edit_line][1] = 0; // johnfitz -- otherwise old history items show up in the new edit line
+      key_state.key_linepos = 1;
       History_Save();
 
       // force an update, because the command may take some time
@@ -839,21 +825,33 @@ function Key_Console(key) {
 
     case K_BACKSPACE:
       Con_ResetTabComplete();
-      if (key_linepos > 1) {
-        const numchars = ctrl ? key_linepos - Key_FindWordBoundary(-1) : 1;
+      if (key_state.key_linepos > 1) {
+        const numchars = ctrl ?
+          key_state.key_linepos - Key_FindWordBoundary(-1) :
+          1;
         const len = Key_LineLength(workline);
-        workline.copyWithin(key_linepos - numchars, key_linepos, len + 1);
-        key_linepos -= numchars;
+        workline.copyWithin(
+          key_state.key_linepos - numchars,
+          key_state.key_linepos,
+          len + 1,
+        );
+        key_state.key_linepos -= numchars;
       }
 
       return;
 
     case K_DEL:
       Con_ResetTabComplete();
-      if (workline[key_linepos] !== 0) {
-        const numchars = ctrl ? Key_FindWordBoundary(1) - key_linepos : 1;
+      if (workline[key_state.key_linepos] !== 0) {
+        const numchars = ctrl ?
+          Key_FindWordBoundary(1) - key_state.key_linepos :
+          1;
         const len = Key_LineLength(workline);
-        workline.copyWithin(key_linepos, key_linepos + numchars, len + 1);
+        workline.copyWithin(
+          key_state.key_linepos,
+          key_state.key_linepos + numchars,
+          len + 1,
+        );
       }
 
       return;
@@ -862,36 +860,39 @@ function Key_Console(key) {
       if (ctrl) {
         Key_ScrollConsole(0, true);
       } else {
-        key_linepos = 1;
+        key_state.key_linepos = 1;
       }
       Con_ResetTabComplete();
       return;
 
     case K_END:
       if (ctrl) {
-        Con_SetBackscroll(0);
+        con_state.con_backscroll = 0;
       } else {
-        key_linepos = Key_LineLength(workline);
+        key_state.key_linepos = Key_LineLength(workline);
       }
       Con_ResetTabComplete();
       return;
 
     case K_PGUP:
     case K_MWHEELUP:
-      Key_ScrollConsole(ctrl ? (con_vislines >> 3) - 4 : 2, false);
+      Key_ScrollConsole(ctrl ? (con_state.con_vislines >> 3) - 4 : 2, false);
       return;
 
     case K_PGDN:
     case K_MWHEELDOWN:
-      Key_ScrollConsole(ctrl ? -((con_vislines >> 3) - 4) : -2, false);
+      Key_ScrollConsole(
+        ctrl ? -((con_state.con_vislines >> 3) - 4) : -2,
+        false,
+      );
       return;
 
     case K_LEFTARROW:
-      if (key_linepos > 1) {
+      if (key_state.key_linepos > 1) {
         if (ctrl) {
-          key_linepos = Key_FindWordBoundary(-1);
+          key_state.key_linepos = Key_FindWordBoundary(-1);
         } else {
-          key_linepos--;
+          key_state.key_linepos--;
         }
         Con_ResetTabComplete();
       }
@@ -900,20 +901,21 @@ function Key_Console(key) {
 
     case K_RIGHTARROW: {
       const len = Key_LineLength(workline);
-      if (len === key_linepos) {
+      if (len === key_state.key_linepos) {
         // at the end, take the next character of the previous command
-        const prev = key_lines[(edit_line + (CMDLINES - 1)) & (CMDLINES - 1)];
-        if (Key_LineLength(prev) <= key_linepos) {
+        const prev =
+          key_lines[(key_state.edit_line + (CMDLINES - 1)) & (CMDLINES - 1)];
+        if (Key_LineLength(prev) <= key_state.key_linepos) {
           return; // no character to get
         }
-        workline[key_linepos] = prev[key_linepos];
-        workline[key_linepos + 1] = 0;
-        key_linepos++;
+        workline[key_state.key_linepos] = prev[key_state.key_linepos];
+        workline[key_state.key_linepos + 1] = 0;
+        key_state.key_linepos++;
       } else {
         if (ctrl) {
-          key_linepos = Key_FindWordBoundary(1);
+          key_state.key_linepos = Key_FindWordBoundary(1);
         } else {
-          key_linepos++;
+          key_state.key_linepos++;
         }
       }
 
@@ -922,42 +924,54 @@ function Key_Console(key) {
     }
 
     case K_UPARROW: {
-      if (history_line === edit_line) {
+      if (key_state.history_line === key_state.edit_line) {
         Key_CopyLine(key_current, workline);
       }
 
-      const history_line_last = history_line;
+      const history_line_last = key_state.history_line;
       do {
-        history_line = (history_line - 1) & (CMDLINES - 1);
-      } while (history_line !== edit_line && key_lines[history_line][1] === 0);
+        key_state.history_line = (key_state.history_line - 1) & (CMDLINES - 1);
+      } while (
+        key_state.history_line !== key_state.edit_line &&
+        key_lines[key_state.history_line][1] === 0
+      );
 
-      if (history_line === edit_line) {
-        history_line = history_line_last;
+      if (key_state.history_line === key_state.edit_line) {
+        key_state.history_line = history_line_last;
         return;
       }
 
       Con_ResetTabComplete();
-      key_linepos = Key_CopyLine(workline, key_lines[history_line]);
+      key_state.key_linepos = Key_CopyLine(
+        workline,
+        key_lines[key_state.history_line],
+      );
       return;
     }
 
     case K_DOWNARROW:
-      if (history_line === edit_line) {
+      if (key_state.history_line === key_state.edit_line) {
         return;
       }
 
       Con_ResetTabComplete();
 
       do {
-        history_line = (history_line + 1) & (CMDLINES - 1);
-      } while (history_line !== edit_line && key_lines[history_line][1] === 0);
+        key_state.history_line = (key_state.history_line + 1) & (CMDLINES - 1);
+      } while (
+        key_state.history_line !== key_state.edit_line &&
+        key_lines[key_state.history_line][1] === 0
+      );
 
       // vanilla only reset the prompt here and left the recalled
       // command in the buffer; QS brings back what was being typed
-      if (history_line === edit_line) {
-        key_linepos = Key_CopyLine(workline, key_current);
+      if (key_state.history_line === key_state.edit_line) {
+        key_state.key_linepos = Key_CopyLine(workline, key_current);
       } else {
-        key_linepos = Key_CopyLine(workline, key_lines[history_line]);
+        key_state.key_linepos = Key_CopyLine(
+          workline,
+          key_lines[key_state.history_line],
+        );
       }
       return;
 
@@ -965,7 +979,7 @@ function Key_Console(key) {
       if (keydown[K_SHIFT]) { // Shift+Ins paste
         Key_PasteFromClipboard();
       } else if (!ctrl) { // Ctrl+Ins copies a mouse selection in Ironwail; there is none here
-        key_insert ^= 1;
+        key_state.key_insert ^= 1;
       }
       Con_ResetTabComplete();
       return;
@@ -985,8 +999,8 @@ function Key_Console(key) {
         Con_Printf(Key_LineString(workline, 0) + "\n");
         workline[0] = 93; // ']'
         workline[1] = 0;
-        key_linepos = 1;
-        history_line = edit_line;
+        key_state.key_linepos = 1;
+        key_state.history_line = key_state.edit_line;
         Con_ResetTabComplete();
         return;
       }
@@ -1011,51 +1025,55 @@ function Key_Console(key) {
  * right in insert mode or replacing the character under the cursor otherwise
  */
 function Char_Console(key) {
-  if (key_linepos >= MAXCMDLINE - 1) {
+  if (key_state.key_linepos >= MAXCMDLINE - 1) {
     return;
   }
 
-  const workline = key_lines[edit_line];
-  const endpos = workline[key_linepos] === 0;
+  const workline = key_lines[key_state.edit_line];
+  const endpos = workline[key_state.key_linepos] === 0;
 
   Con_ResetTabComplete(); // johnfitz
 
-  if (key_insert && !endpos) {
+  if (key_state.key_insert && !endpos) {
     // if inserting, move the text to the right
     workline[MAXCMDLINE - 2] = 0;
     const len = Key_LineLength(workline);
-    workline.copyWithin(key_linepos + 1, key_linepos, len + 1);
-    workline[key_linepos] = key;
+    workline.copyWithin(
+      key_state.key_linepos + 1,
+      key_state.key_linepos,
+      len + 1,
+    );
+    workline[key_state.key_linepos] = key;
   } else {
-    workline[key_linepos] = key;
+    workline[key_state.key_linepos] = key;
     // null terminate if at the end
     if (endpos) {
-      workline[key_linepos + 1] = 0;
+      workline[key_state.key_linepos + 1] = 0;
     }
   }
 
-  key_linepos++;
+  key_state.key_linepos++;
 }
 
 function Key_Message(key) {
   if (key === K_ENTER) {
-    if (team_message) {
+    if (key_state.team_message) {
       Cbuf_AddText('say_team "');
     } else {
       Cbuf_AddText('say "');
     }
 
-    Cbuf_AddText(chat_buffer);
+    Cbuf_AddText(key_state.chat_buffer);
     Cbuf_AddText('"\n');
 
-    key_dest = key_game;
-    chat_buffer = "";
+    key_state.key_dest = key_game;
+    key_state.chat_buffer = "";
     return;
   }
 
   if (key === K_ESCAPE) {
-    key_dest = key_game;
-    chat_buffer = "";
+    key_state.key_dest = key_game;
+    key_state.chat_buffer = "";
     return;
   }
 
@@ -1064,18 +1082,21 @@ function Key_Message(key) {
   }
 
   if (key === K_BACKSPACE) {
-    if (chat_buffer.length) {
-      chat_buffer = chat_buffer.substring(0, chat_buffer.length - 1);
+    if (key_state.chat_buffer.length) {
+      key_state.chat_buffer = key_state.chat_buffer.substring(
+        0,
+        key_state.chat_buffer.length - 1,
+      );
     }
 
     return;
   }
 
-  if (chat_buffer.length === 31) {
+  if (key_state.chat_buffer.length === 31) {
     return; // all full
   }
 
-  chat_buffer += String.fromCharCode(key);
+  key_state.chat_buffer += String.fromCharCode(key);
 }
 
 /**
@@ -1293,10 +1314,10 @@ export function Key_Event(key, down) {
     key_repeats[key] = 0;
   }
 
-  key_lastpress = key;
-  key_count++;
+  key_state.key_lastpress = key;
+  key_state.key_count++;
 
-  if (key_count <= 0) {
+  if (key_state.key_count <= 0) {
     // SCR_ModalMessage's wait loop
     if (key_modal_callback !== null) {
       // Only a fresh press moves or takes the choice: not a key-up,
@@ -1304,10 +1325,10 @@ export function Key_Event(key, down) {
       const press = down && wasdown === false;
 
       if (
-        key_lastpress === 121 || key_lastpress === 110 ||
-        key_lastpress === K_ESCAPE
+        key_state.key_lastpress === 121 || key_state.key_lastpress === 110 ||
+        key_state.key_lastpress === K_ESCAPE
       ) { // 'y', 'n'
-        Key_EndModal(key_lastpress === 121);
+        Key_EndModal(key_state.key_lastpress === 121);
       } else if (press && key === K_ENTER) {
         Key_EndModal(key_modal_yes);
       } else if (
@@ -1315,9 +1336,9 @@ export function Key_Event(key, down) {
           key === K_UPARROW || key === K_DOWNARROW)
       ) {
         key_modal_yes = !key_modal_yes;
-        key_count = -1;
+        key_state.key_count = -1;
       } else {
-        key_count = -1;
+        key_state.key_count = -1;
       }
     }
 
@@ -1334,7 +1355,7 @@ export function Key_Event(key, down) {
       // (Ironwail M_Keydown; id ignored all repeats in menus)
       if (
         !(consolekeys[key] && Key_ConsoleActive()) &&
-        !(key_dest === key_menu && _M_KeyRepeats(key))
+        !(key_state.key_dest === key_menu && _M_KeyRepeats(key))
       ) {
         return; // ignore most autorepeats
       }
@@ -1346,7 +1367,7 @@ export function Key_Event(key, down) {
   }
 
   if (key === K_SHIFT) {
-    shift_down = down;
+    key_state.shift_down = down;
   }
 
   // handle escape specially, so the user can never unbind it
@@ -1355,7 +1376,7 @@ export function Key_Event(key, down) {
       return;
     }
 
-    switch (key_dest) {
+    switch (key_state.key_dest) {
       case key_message:
         Key_Message(key);
         break;
@@ -1395,16 +1416,20 @@ export function Key_Event(key, down) {
   }
 
   // during demo playback, most keys bring up the main menu
-  if (_cls.demoplayback && down && consolekeys[key] && key_dest === key_game) {
+  if (
+    _cls.demoplayback && down && consolekeys[key] &&
+    key_state.key_dest === key_game
+  ) {
     if (_M_ToggleMenu_f !== null) _M_ToggleMenu_f();
     return;
   }
 
   // if not a consolekey, send to the interpreter no matter what mode is
   if (
-    (key_dest === key_menu && menubound[key]) ||
-    (key_dest === key_console && !consolekeys[key]) ||
-    (key_dest === key_game && (!con_forcedup || !consolekeys[key]))
+    (key_state.key_dest === key_menu && menubound[key]) ||
+    (key_state.key_dest === key_console && !consolekeys[key]) ||
+    (key_state.key_dest === key_game &&
+      (!con_state.con_forcedup || !consolekeys[key]))
   ) {
     const kb = keybindings[key];
     if (kb) {
@@ -1424,11 +1449,11 @@ export function Key_Event(key, down) {
     return; // other systems only care about key down events
   }
 
-  if (shift_down) {
+  if (key_state.shift_down) {
     key = keyshift[key];
   }
 
-  switch (key_dest) {
+  switch (key_state.key_dest) {
     case key_message:
       Key_Message(key);
       break;
@@ -1452,18 +1477,20 @@ export function Key_ClearStates() {
 }
 
 NET_RegisterPort({
-  setKeyDestMenu: () => set_key_dest(key_menu),
+  setKeyDestMenu: () => {
+    key_state.key_dest = key_menu;
+  },
 });
 
 INPUT_RegisterPort({
   keyEvent: Key_Event,
   keyClearStates: Key_ClearStates,
   keyModalActive: Key_ModalActive,
-  getKeyDest: () => key_dest,
+  getKeyDest: () => key_state.key_dest,
   getKeybindings: () => keybindings,
 });
 
 STORAGE_RegisterPort({
-  getKeyDest: () => key_dest,
+  getKeyDest: () => key_state.key_dest,
   keyWriteBindings: Key_WriteBindings,
 });

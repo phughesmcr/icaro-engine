@@ -1,4 +1,4 @@
-// QuakeSpasm-family config compatibility, for configs written for those
+import { con_state } from "../src/core/con_state.ts"; // QuakeSpasm-family config compatibility, for configs written for those
 // engines (LibreQuake's default.cfg and default_$generic.cfg): the
 // QuakeSpasm/Ironwail key names, Quakespasm-Spiked's set and seta, and the
 // cvars cl_alwaysrun, scr_conalpha and r_particles.
@@ -288,15 +288,15 @@ Deno.test("scr_conalpha: id's fade by default, Ironwail's alpha when set", () =>
     assertEqual(bg(h), 0.5, "Ironwail alpha, full console");
     assertEqual(bg(y / 2), 0.5, "Ironwail alpha, half console");
 
-    consolejs.Con_SetForcedup(true);
+    con_state.con_forcedup = true;
     assertEqual(bg(h), 1, "forced up is opaque");
-    consolejs.Con_SetForcedup(false);
+    con_state.con_forcedup = false;
 
     cvar.Cvar_Set("scr_conalpha", "0");
     assertEqual(bg(h), null, "0 draws no background");
     assertEqual(ctx.globalAlpha, 1, "alpha left alone");
   } finally {
-    consolejs.Con_SetForcedup(false);
+    con_state.con_forcedup = false;
     cvar.Cvar_Set("scr_conalpha", "-1");
   }
 });

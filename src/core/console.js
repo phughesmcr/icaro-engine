@@ -9,34 +9,26 @@ import {
 
 import {
   Cmd_AddCommand,
-  cmd_alias,
   Cmd_Argc,
   Cmd_Argv,
-  cmd_functions,
   Cmd_TokenizeString,
 } from "./cmd.js";
-import { Cvar_FindVar, Cvar_RegisterVariable, cvar_vars } from "./cvar.js";
+import { Cvar_FindVar, Cvar_RegisterVariable } from "./cvar.js";
 import {
-  chat_buffer,
-  edit_line,
   key_console,
-  key_dest,
   key_game,
-  key_insert,
   Key_KeynumToString,
-  key_linepos,
   key_lines,
   Key_LineString,
   key_message,
   keybindings,
   MAXCMDLINE,
-  set_history_line,
-  set_key_dest,
-  set_key_linepos,
-  set_team_message,
-  shift_down,
 } from "./keys.js";
 import { COM_ListFiles } from "./pak.js";
+import { con_state } from "./con_state.ts";
+import { key_state } from "./key_state.ts";
+import { cvar_state } from "./cvar_state.ts";
+import { cmd_state } from "./cmd_state.ts";
 
 // CONSOLE CONSTANTS
 
@@ -45,14 +37,11 @@ const NUM_CON_TIMES = 4;
 
 // CONSOLE STATE
 
-export let con_linewidth = 0;
+// con_linewidth, con_forcedup, con_totallines, con_backscroll, con_vislines,
+// con_initialized and con_notifylines are con_state's (con_state.ts)
 
 const con_cursorspeed = 4;
 
-export let con_forcedup = false; // because no entities to refresh
-
-export let con_totallines = 0; // total lines in console scrollback
-export let con_backscroll = 0; // lines up from bottom to display
 let con_current = 0; // where next message will be printed
 let con_x = 0; // offset in current line for next print
 let con_text = null;
@@ -65,12 +54,6 @@ const con_notifytime = {
 }; // seconds
 
 const con_times = new Float32Array(NUM_CON_TIMES); // realtime time the line was generated
-
-export let con_vislines = 0;
-
-export let con_initialized = false;
-
-export let con_notifylines = 0; // scan lines to clear for notify lines
 
 // Cross-reference to other systems (set via Con_SetExternals to avoid circular imports)
 let _cls = { state: 0, signon: 0 };
@@ -128,31 +111,20 @@ export function Con_SetExternals(externals) {
   }
 }
 
-// Accessor functions for mutable exports
-export function Con_SetBackscroll(val) {
-  con_backscroll = val;
-}
-export function Con_GetBackscroll() {
-  return con_backscroll;
-}
-export function Con_SetForcedup(val) {
-  con_forcedup = val;
-}
-
 export function Con_ToggleConsole_f() {
-  if (key_dest === key_console) {
+  if (key_state.key_dest === key_console) {
     if (_cls.state === 2) { // ca_connected
-      set_key_dest(key_game);
+      key_state.key_dest = key_game;
 
-      key_lines[edit_line][1] = 0; // clear any typing
-      set_key_linepos(1);
-      set_history_line(edit_line); // johnfitz -- it should also return you to the bottom of the command history
+      key_lines[key_state.edit_line][1] = 0; // clear any typing
+      key_state.key_linepos = 1;
+      key_state.history_line = key_state.edit_line; // johnfitz -- it should also return you to the bottom of the command history
       Con_ResetTabComplete();
     } else {
       if (_M_Menu_Main_f) _M_Menu_Main_f();
     }
   } else {
-    set_key_dest(key_console);
+    key_state.key_dest = key_console;
   }
 
   if (_SCR_EndLoadingPlaque) _SCR_EndLoadingPlaque();
@@ -174,28 +146,30 @@ export function Con_ClearNotify() {
 }
 
 export function Con_MessageMode_f() {
-  set_key_dest(key_message);
-  set_team_message(false);
+  key_state.key_dest = key_message;
+  key_state.team_message = false;
 }
 
 export function Con_MessageMode2_f() {
-  set_key_dest(key_message);
-  set_team_message(true);
+  key_state.key_dest = key_message;
+  key_state.team_message = true;
 }
 
 /** If the line width has changed, reformat the buffer. */
 export function Con_CheckResize() {
   let width = (_vid.width >> 3) - 2;
 
-  if (width === con_linewidth) {
+  if (width === con_state.con_linewidth) {
     return;
   }
 
   if (width < 1) {
     // video hasn't been initialized yet
     width = 38;
-    con_linewidth = width;
-    con_totallines = Math.floor(CON_TEXTSIZE / con_linewidth);
+    con_state.con_linewidth = width;
+    con_state.con_totallines = Math.floor(
+      CON_TEXTSIZE / con_state.con_linewidth,
+    );
 
     if (con_text) {
       for (let i = 0; i < CON_TEXTSIZE; i++) {
@@ -203,20 +177,22 @@ export function Con_CheckResize() {
       }
     }
   } else {
-    const oldwidth = con_linewidth;
-    con_linewidth = width;
-    const oldtotallines = con_totallines;
-    con_totallines = Math.floor(CON_TEXTSIZE / con_linewidth);
+    const oldwidth = con_state.con_linewidth;
+    con_state.con_linewidth = width;
+    const oldtotallines = con_state.con_totallines;
+    con_state.con_totallines = Math.floor(
+      CON_TEXTSIZE / con_state.con_linewidth,
+    );
     let numlines = oldtotallines;
 
-    if (con_totallines < numlines) {
-      numlines = con_totallines;
+    if (con_state.con_totallines < numlines) {
+      numlines = con_state.con_totallines;
     }
 
     let numchars = oldwidth;
 
-    if (con_linewidth < numchars) {
-      numchars = con_linewidth;
+    if (con_state.con_linewidth < numchars) {
+      numchars = con_state.con_linewidth;
     }
 
     const tbuf = new Array(CON_TEXTSIZE);
@@ -230,7 +206,9 @@ export function Con_CheckResize() {
 
     for (let i = 0; i < numlines; i++) {
       for (let j = 0; j < numchars; j++) {
-        con_text[(con_totallines - 1 - i) * con_linewidth + j] = tbuf[
+        con_text[
+          (con_state.con_totallines - 1 - i) * con_state.con_linewidth + j
+        ] = tbuf[
           ((con_current - i + oldtotallines) %
               oldtotallines) * oldwidth + j
         ];
@@ -240,8 +218,8 @@ export function Con_CheckResize() {
     Con_ClearNotify();
   }
 
-  con_backscroll = 0;
-  con_current = con_totallines - 1;
+  con_state.con_backscroll = 0;
+  con_current = con_state.con_totallines - 1;
 }
 
 export function Con_Init() {
@@ -250,7 +228,7 @@ export function Con_Init() {
     con_text[i] = 32; // ' '
   }
 
-  con_linewidth = -1;
+  con_state.con_linewidth = -1;
   Con_CheckResize();
 
   Con_Printf("Console initialized.\n");
@@ -262,15 +240,16 @@ export function Con_Init() {
   Cmd_AddCommand("messagemode", Con_MessageMode_f);
   Cmd_AddCommand("messagemode2", Con_MessageMode2_f);
   Cmd_AddCommand("clear", Con_Clear_f);
-  con_initialized = true;
+  con_state.con_initialized = true;
 }
 
 function Con_Linefeed() {
   con_x = 0;
   con_current++;
 
-  const start = (con_current % con_totallines) * con_linewidth;
-  for (let i = 0; i < con_linewidth; i++) {
+  const linewidth = con_state.con_linewidth;
+  const start = (con_current % con_state.con_totallines) * linewidth;
+  for (let i = 0; i < linewidth; i++) {
     con_text[start + i] = 32; // ' '
   }
 }
@@ -290,8 +269,11 @@ export function Con_SetAgentHook(fn) {
 export function Con_Print(txt) {
   if (con_agent_hook !== null) con_agent_hook(txt);
 
-  con_backscroll = 0;
+  con_state.con_backscroll = 0;
 
+  // Nothing this loop calls (Con_Linefeed, _getRealtime) resizes the console
+  const linewidth = con_state.con_linewidth;
+  const totallines = con_state.con_totallines;
   let pos = 0;
   let mask = 0;
 
@@ -310,14 +292,16 @@ export function Con_Print(txt) {
 
     // count word length
     let l;
-    for (l = 0; l < con_linewidth; l++) {
+    for (l = 0; l < linewidth; l++) {
       if (pos + l >= txt.length || txt.charCodeAt(pos + l) <= 32) {
         break;
       }
     }
 
     // word wrap
-    if (l !== con_linewidth && (con_x + l > con_linewidth)) {
+    if (
+      l !== linewidth && (con_x + l > linewidth)
+    ) {
       con_x = 0;
     }
 
@@ -351,10 +335,10 @@ export function Con_Print(txt) {
       cr = true;
     } else {
       // display character and advance
-      const y = con_current % con_totallines;
-      con_text[y * con_linewidth + con_x] = c | mask;
+      const y = con_current % totallines;
+      con_text[y * linewidth + con_x] = c | mask;
       con_x++;
-      if (con_x >= con_linewidth) {
+      if (con_x >= linewidth) {
         con_x = 0;
       }
     }
@@ -376,7 +360,7 @@ export function Con_Printf(...args) {
     msg = _sprintf(args[0], ...args.slice(1));
   }
 
-  if (!con_initialized) {
+  if (!con_state.con_initialized) {
     return;
   }
 
@@ -485,9 +469,9 @@ export function Con_AddToTabList(name, partial, type) {
 // Tokenizes the command the cursor is in, from the last ';' or quote, so the
 // argument completions below know which command and argument they are in
 function ParseCommand() {
-  const str = Key_LineString(key_lines[edit_line], 1).substring(
+  const str = Key_LineString(key_lines[key_state.edit_line], 1).substring(
     0,
-    key_linepos - 1,
+    key_state.key_linepos - 1,
   );
   let ret = 0;
   let quote = -1;
@@ -627,15 +611,15 @@ function BuildTabList(partial) {
     return;
   }
 
-  for (let cvar = cvar_vars; cvar !== null; cvar = cvar.next) {
+  for (let cvar = cvar_state.cvar_vars; cvar !== null; cvar = cvar.next) {
     Con_AddToTabList(cvar.name, partial, "cvar");
   }
 
-  for (let cmd = cmd_functions; cmd !== null; cmd = cmd.next) {
+  for (let cmd = cmd_state.cmd_functions; cmd !== null; cmd = cmd.next) {
     Con_AddToTabList(cmd.name, partial, "command");
   }
 
-  for (let alias = cmd_alias; alias !== null; alias = alias.next) {
+  for (let alias = cmd_state.cmd_alias; alias !== null; alias = alias.next) {
     Con_AddToTabList(alias.name, partial, "alias");
   }
 }
@@ -657,7 +641,7 @@ function Con_PrintTabList() {
 // The first Tab lists every match and extends the word to their longest common
 // prefix; further Tabs cycle through the matches (Shift+Tab backwards).
 export function Con_TabComplete() {
-  const line = key_lines[edit_line];
+  const line = key_lines[key_state.edit_line];
 
   // if editline is empty, return
   if (line[1] === 0) {
@@ -665,10 +649,10 @@ export function Con_TabComplete() {
   }
 
   // get partial string (space -> cursor)
-  if (key_tabpartial.length === 0 || tab_start > key_linepos) {
+  if (key_tabpartial.length === 0 || tab_start > key_state.key_linepos) {
     // first time through, find new insert point. (Otherwise, use previous.)
     // work back from cursor until you find a space, quote, semicolon, or prompt
-    let c = key_linepos - 1;
+    let c = key_state.key_linepos - 1;
     while (c > 0 && line[c] !== 32 && line[c] !== 34 && line[c] !== 59) {
       c--;
     }
@@ -676,7 +660,7 @@ export function Con_TabComplete() {
   }
 
   let partial = "";
-  for (let i = tab_start; i < key_linepos; i++) {
+  for (let i = tab_start; i < key_state.key_linepos; i++) {
     partial += String.fromCharCode(line[i]);
   }
 
@@ -712,10 +696,10 @@ export function Con_TabComplete() {
 
     // find current match -- can't save a pointer because the list will be rebuilt each time
     const n = tablist.length;
-    match = shift_down ? tablist[n - 1].name : tablist[0].name;
+    match = key_state.shift_down ? tablist[n - 1].name : tablist[0].name;
     for (let i = 0; i < n; i++) {
       if (tablist[i].name.toLowerCase() === partial.toLowerCase()) {
-        match = shift_down ?
+        match = key_state.shift_down ?
           tablist[(i + n - 1) % n].name :
           tablist[(i + 1) % n].name;
         break;
@@ -724,7 +708,7 @@ export function Con_TabComplete() {
   }
 
   // insert new match into edit line, then the chars after the cursor
-  const rest = match + Key_LineString(line, key_linepos);
+  const rest = match + Key_LineString(line, key_state.key_linepos);
   let end = tab_start;
   for (let i = 0; i < rest.length && end < MAXCMDLINE - 1; i++) {
     line[end++] = rest.charCodeAt(i);
@@ -742,7 +726,7 @@ export function Con_TabComplete() {
     tab_start = linepos;
   }
 
-  set_key_linepos(linepos);
+  key_state.key_linepos = linepos;
 }
 
 // DRAWING
@@ -756,25 +740,25 @@ export function Con_TabComplete() {
  * underscore in overwrite mode (QS has pictures for these).
  */
 function Con_DrawInput() {
-  if (key_dest !== key_console && !con_forcedup) {
+  if (key_state.key_dest !== key_console && !con_state.con_forcedup) {
     return; // don't draw anything
   }
 
   if (!_Draw_Character) return;
 
-  const text = key_lines[edit_line];
-  const y = con_vislines - 16;
+  const text = key_lines[key_state.edit_line];
+  const y = con_state.con_vislines - 16;
 
   // prestep if horizontally scrolling
   let ofs = 0;
-  if (key_linepos >= con_linewidth) {
-    ofs = 1 + key_linepos - con_linewidth;
+  if (key_state.key_linepos >= con_state.con_linewidth) {
+    ofs = 1 + key_state.key_linepos - con_state.con_linewidth;
   }
 
   // draw input string
   for (
     let i = 0;
-    i < con_linewidth && ofs + i < MAXCMDLINE && text[ofs + i] !== 0;
+    i < con_state.con_linewidth && ofs + i < MAXCMDLINE && text[ofs + i] !== 0;
     i++
   ) {
     _Draw_Character((i + 1) << 3, y, text[ofs + i]);
@@ -782,25 +766,25 @@ function Con_DrawInput() {
 
   // draw the cursor
   const blink = Math.floor(_getRealtime() * con_cursorspeed) & 1;
-  const x = (key_linepos - ofs + 1) << 3;
-  if (key_insert && text[key_linepos] === 0) {
+  const x = (key_state.key_linepos - ofs + 1) << 3;
+  if (key_state.key_insert && text[key_state.key_linepos] === 0) {
     _Draw_Character(x, y, 10 + blink);
   } else if (blink !== 0) {
-    _Draw_Character(x, y, key_insert ? 11 : 95); // '_'
+    _Draw_Character(x, y, key_state.key_insert ? 11 : 95); // '_'
   }
 }
 
 /** QuakeSpasm: scrolls the console back (lines > 0) or forward */
 export function Con_Scroll(lines) {
-  let bs = con_backscroll + lines;
-  const maxscroll = con_totallines - (_vid.height >> 3) - 1;
+  let bs = con_state.con_backscroll + lines;
+  const maxscroll = con_state.con_totallines - (_vid.height >> 3) - 1;
   if (bs > maxscroll) {
     bs = maxscroll;
   }
   if (bs < 0) {
     bs = 0;
   }
-  con_backscroll = bs;
+  con_state.con_backscroll = bs;
 }
 
 /** CSS pixels at the window top covered by the touch controls; set by touch.js */
@@ -827,6 +811,8 @@ export function Con_DrawNotify() {
     );
   }
   const realtime = _getRealtime();
+  const linewidth = con_state.con_linewidth;
+  const totallines = con_state.con_totallines;
 
   for (let i = con_current - NUM_CON_TIMES + 1; i <= con_current; i++) {
     if (i < 0) {
@@ -843,22 +829,22 @@ export function Con_DrawNotify() {
       continue;
     }
 
-    const textStart = (i % con_totallines) * con_linewidth;
+    const textStart = (i % totallines) * linewidth;
 
-    for (let x = 0; x < con_linewidth; x++) {
+    for (let x = 0; x < linewidth; x++) {
       _Draw_Character((x + 1) << 3, v, con_text[textStart + x]);
     }
 
     v += 8;
   }
 
-  if (key_dest === key_message) {
+  if (key_state.key_dest === key_message) {
     if (_Draw_String) _Draw_String(8, v, "say:");
 
     if (_Draw_Character) {
       let x = 0;
-      for (; x < chat_buffer.length; x++) {
-        _Draw_Character((x + 5) << 3, v, chat_buffer.charCodeAt(x));
+      for (; x < key_state.chat_buffer.length; x++) {
+        _Draw_Character((x + 5) << 3, v, key_state.chat_buffer.charCodeAt(x));
       }
 
       _Draw_Character(
@@ -871,8 +857,8 @@ export function Con_DrawNotify() {
     v += 8;
   }
 
-  if (v > con_notifylines) {
-    con_notifylines = v;
+  if (v > con_state.con_notifylines) {
+    con_state.con_notifylines = v;
   }
 }
 
@@ -889,21 +875,24 @@ export function Con_DrawConsole(lines, drawinput) {
   if (_Draw_ConsoleBackground) _Draw_ConsoleBackground(lines);
 
   // draw the text
-  con_vislines = lines;
+  con_state.con_vislines = lines;
 
   const rows = (lines - 16) >> 3; // rows of text to draw
   let y = lines - 16 - (rows << 3); // may start slightly negative
+  const linewidth = con_state.con_linewidth;
+  const totallines = con_state.con_totallines;
+  const backscroll = con_state.con_backscroll;
 
   for (let i = con_current - rows + 1; i <= con_current; i++, y += 8) {
-    let j = i - con_backscroll;
+    let j = i - backscroll;
     if (j < 0) {
       j = 0;
     }
 
-    const textStart = (j % con_totallines) * con_linewidth;
+    const textStart = (j % totallines) * linewidth;
 
     if (_Draw_Character) {
-      for (let x = 0; x < con_linewidth; x++) {
+      for (let x = 0; x < linewidth; x++) {
         _Draw_Character((x + 1) << 3, y, con_text[textStart + x]);
       }
     }
