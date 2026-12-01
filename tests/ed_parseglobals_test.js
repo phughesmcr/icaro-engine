@@ -2,8 +2,9 @@
 // Host_Loadgame_f can go on to parse the edicts from there.
 
 import * as common from "../src/core/common.js";
+import { server_context } from "../src/core/server_context.ts";
 import { ED_ParseGlobals } from "../src/core/pr_edict.js";
-import { PR_SetHostError, PR_SetProgs, progs } from "../src/core/progs.js";
+import { PR_SetProgs, progs } from "../src/core/progs.js";
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {
@@ -41,10 +42,11 @@ Deno.test("ED_ParseGlobals returns the text after the closing brace", () => {
 Deno.test("ED_ParseGlobals raises a Host_Error on EOF or a } in the value position", () => {
   const oldProgs = progs;
   const errors = [];
-  const oldHostError = PR_SetHostError((message) => {
+  const oldHostError = server_context.Host_Error;
+  server_context.Host_Error = (message) => {
     errors.push(message);
     throw new Error("host error");
-  });
+  };
   common.Con_SetPrintFunctions(() => {}, () => {});
   try {
     PR_SetProgs({ numglobaldefs: 0 });
@@ -65,7 +67,7 @@ Deno.test("ED_ParseGlobals raises a Host_Error on EOF or a } in the value positi
       "errors",
     );
   } finally {
-    PR_SetHostError(oldHostError);
+    server_context.Host_Error = oldHostError;
     PR_SetProgs(oldProgs);
     common.Con_SetPrintFunctions(null, null);
   }

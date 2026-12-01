@@ -3,7 +3,7 @@ import {
   host_frametime,
   SV_AddGravity,
   sv_gravity,
-  SV_SetCallbacks,
+  SV_Phys_TestHooks,
   SV_SetFrametime,
 } from "../src/games/quake/sv_phys.js";
 
@@ -23,7 +23,7 @@ Deno.test("SV_AddGravity reads a custom gravity field", () => {
   let fieldExists = true;
   let requestedField = null;
 
-  SV_SetCallbacks({
+  const oldHooks = SV_Phys_TestHooks({
     GetEdictFieldValue: (ent, field) => {
       requestedField = field;
       if (fieldExists !== true) {
@@ -66,6 +66,7 @@ Deno.test("SV_AddGravity reads a custom gravity field", () => {
       throw new Error(`expected gravity lookup, got ${requestedField}`);
     }
   } finally {
+    SV_Phys_TestHooks(oldHooks);
     SV_SetFrametime(oldFrametime);
     sv_gravity.value = oldGravityValue;
   }

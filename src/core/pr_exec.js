@@ -14,7 +14,6 @@ import {
   pr_numbuiltins,
   pr_profile,
   PR_SetArgc,
-  PR_SetHostError,
   PR_SetTrace,
   PR_SetXFunction,
   PR_SetXStatement,
@@ -54,9 +53,9 @@ let pr_depth = 0;
 const localstack = new Int32Array(LOCALSTACK_SIZE);
 let localstack_used = 0;
 
-// PR_HostError and PR_SetHostError live in progs.js; re-exported for callers
+// PR_HostError lives in progs.js; re-exported for callers
 // that import them from here.
-export { PR_HostError, PR_SetHostError };
+export { PR_HostError };
 
 const pr_opnames = [
   "DONE",

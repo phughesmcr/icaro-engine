@@ -4,6 +4,7 @@ import { link_t } from "./common.js";
 import { Sys_Error } from "../platform/sys.ts";
 import { entity_state_t } from "./engine_defs.ts";
 import { OFS_RETURN } from "./pr_comp.js";
+import { server_context } from "./server_context.ts";
 
 /**
  * Game-layer QuakeC VM profile (docs/architecture-plan.md step 9, G3).
@@ -23,6 +24,8 @@ export const pr_profile = {
   },
   unlinkEdict: null,
   reserveSignonSpace: null,
+  // pr_cmds.c PF_changeyaw, which sv_move.c SV_StepDirection calls directly
+  changeyaw: null,
   ss_active: 1,
   qexQuadLight: 16,
   qexPentaLight: 32,
@@ -54,6 +57,7 @@ export function PR_RegisterProfile(hooks) {
   if (hooks.reserveSignonSpace !== undefined) {
     pr_profile.reserveSignonSpace = hooks.reserveSignonSpace;
   }
+  if (hooks.changeyaw !== undefined) pr_profile.changeyaw = hooks.changeyaw;
   if (hooks.ss_active !== undefined) pr_profile.ss_active = hooks.ss_active;
   if (hooks.qexQuadLight !== undefined) {
     pr_profile.qexQuadLight = hooks.qexQuadLight;
@@ -286,23 +290,11 @@ export function PR_SetStringTempOfs(o) {
   pr_string_temp_ofs = o;
 }
 
-// Host_Error lives in host.js, which imports the server and client; the
-// server installs it here (SV_Init) so the QuakeC VM can raise it without an
-// import cycle. Kept in progs.js so EDICT_NUM and NUM_FOR_EDICT can use it.
-let Host_Error = null;
-
-export function PR_SetHostError(callback) {
-  const previous = Host_Error;
-  Host_Error = callback;
-  return previous;
-}
-
+// Host_Error lives in host.js, above core; the VM raises it through
+// server_context (server_context.ts), which host.js fills. Kept in progs.js so
+// EDICT_NUM and NUM_FOR_EDICT can use it.
 export function PR_HostError(error) {
-  if (Host_Error === null) {
-    Sys_Error("PR_HostError: Host_Error callback not set");
-  }
-
-  Host_Error(error);
+  server_context.Host_Error(error);
   Sys_Error("PR_HostError: Host_Error returned");
 }
 

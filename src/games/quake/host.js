@@ -1,6 +1,6 @@
 // Ported from: WinQuake/host.c -- coordinates spawning and killing of local servers
 
-import { SERVER_OK, URL_SAFE } from "../../platform/trust.ts";
+import { URL_SAFE } from "../../platform/trust.ts";
 import { Sys_Error, Sys_FloatTime, Sys_Printf } from "../../platform/sys.ts";
 import { R_SetScene } from "../../core/engine_defs.ts";
 import { INPUT_RegisterPort } from "../../platform/input_port.ts";
@@ -20,11 +20,10 @@ import {
   LOC_Init,
   LOC_Shutdown,
   MSG_WriteByte,
-  MSG_WriteString,
   Q_atoi,
   SZ_Clear,
 } from "../../core/common.js";
-import { svc_disconnect, svc_print } from "./protocol.js";
+import { svc_disconnect } from "./protocol.js";
 import { MAX_SCOREBOARD } from "./quakedef.js";
 import {
   Cvar_RegisterVariable,
@@ -76,8 +75,31 @@ import {
   SV_SendClientMessages,
 } from "./sv_main.js";
 import { SV_RunClients } from "./sv_user.js";
-import { SV_Physics, SV_SetFrametime } from "./sv_phys.js";
-import { client_t, host_client, set_host_client, sv, svs } from "./server.js";
+import { SV_Physics } from "./sv_phys.js";
+import {
+  client_t,
+  coop,
+  deathmatch,
+  fraglimit,
+  host_client,
+  host_frametime,
+  host_netaccum,
+  host_netframetime,
+  host_netinterval,
+  host_time,
+  host_timing,
+  realtime,
+  set_host_client,
+  skill,
+  sv,
+  svs,
+  teamplay,
+  timelimit,
+} from "./server.js";
+import { server_context } from "../../core/server_context.ts";
+import { SV_BroadcastPrintf } from "./sv_send.js";
+// The QuakeC builtins (PR_RegisterProfile's initBuiltins)
+import "./pr_cmds.js";
 import { ca_connected, cl, cls } from "./client.js";
 import { pr_global_struct } from "../../core/progs.js";
 import { Host_InitCommands, Host_MaybeOfferContinue } from "./host_cmd.js";
@@ -124,11 +146,7 @@ export let host_parms = null;
 
 export let host_initialized = false;
 
-export let host_frametime = 0;
-let host_time = 0;
-export let realtime = 0;
 let oldrealtime = 0;
-export let host_framecount = 0;
 
 // host_client is imported from server.js (canonical copy)
 
@@ -156,19 +174,10 @@ export const host_speeds = new cvar_t("host_speeds", "0"); // set for running ti
 export const sys_ticrate = new cvar_t("sys_ticrate", "0.05");
 export const serverprofile = new cvar_t("serverprofile", "0");
 
-export const fraglimit = new cvar_t("fraglimit", "0", false, true);
-export const timelimit = new cvar_t("timelimit", "0", false, true);
-// SERVER_OK: quakec_rogue motd.qc
-export const teamplay = new cvar_t("teamplay", "0", false, true, SERVER_OK);
-
 export const samelevel = new cvar_t("samelevel", "0");
 export const noexit = new cvar_t("noexit", "0", false, true);
 
 const developer = new cvar_t("developer", "0");
-
-export const skill = new cvar_t("skill", "1"); // 0 - 3
-export const deathmatch = new cvar_t("deathmatch", "0"); // 0, 1, or 2
-export const coop = new cvar_t("coop", "0"); // 0 or 1
 
 const pausable = new cvar_t("pausable", "1");
 
@@ -180,11 +189,9 @@ export const campaign = new cvar_t("campaign", "0");
 export const horde = new cvar_t("horde", "0");
 export const sv_cheats = new cvar_t("sv_cheats", "0");
 
-// In C host_frametime is one global shared with sv_phys.c; sv_phys.js keeps
-// its own copy, so keep both in step (SV_SpawnServer's settle frames need 0.1).
+// For tests and Host_Frame; the one copy is server.js's host_timing
 export function set_host_frametime(v) {
-  host_frametime = v;
-  SV_SetFrametime(v);
+  host_timing.host_frametime = v;
 }
 
 /**
@@ -199,9 +206,6 @@ export function set_host_frametime(v) {
  * 	command of this length so the view moves between ticks.
  */
 export const HOST_NETINTERVAL = 1.0 / 72.0;
-export let host_netinterval = 0;
-export let host_netframetime = 0;
-export let host_netaccum = 0;
 let host_renderaccum = 0;
 let host_rawframetime = 0;
 // render time since the view last turned (CL_AccumulateCmd)
@@ -209,17 +213,35 @@ let host_lookframetime = 0;
 
 // For tests: the isolation state cl_pred.js reads
 export function set_host_netinterval(v) {
-  host_netinterval = v;
+  host_timing.host_netinterval = v;
 }
 
 export function set_host_netaccum(v) {
-  host_netaccum = v;
+  host_timing.host_netaccum = v;
 }
 
-// set_host_client is imported and re-exported from server.js
-export { set_host_client } from "./server.js";
-// sv is the server state, re-exported for client-side prediction
-export { sv } from "./server.js";
+// Re-exported from server.js under the names the client modules import from
+// here: set_host_client, sv (client-side prediction), the game cvars, and the
+// host timing, whose one copy is server.js's (host_timing writes it). Phase 3
+// moves the importers.
+export {
+  coop,
+  deathmatch,
+  fraglimit,
+  host_framecount,
+  host_frametime,
+  host_netaccum,
+  host_netframetime,
+  host_netinterval,
+  realtime,
+  set_host_client,
+  skill,
+  sv,
+  teamplay,
+  timelimit,
+} from "./server.js";
+// Host.c's, moved to sv_send.js so the server needn't import this module
+export { SV_BroadcastPrintf, SV_ClientPrintf } from "./sv_send.js";
 
 /**
  * This clears all the memory used by both the client and server, but does
@@ -272,7 +294,7 @@ function Host_InitLocal() {
 
   Host_FindMaxClients();
 
-  host_time = 1.0; // so a think at time 0 won't get called
+  host_timing.host_time = 1.0; // so a think at time 0 won't get called
 }
 
 /**
@@ -426,9 +448,6 @@ export async function Host_Init(parms) {
 
 /** Runs server simulation for the current frame */
 export function Host_ServerFrame() {
-  // sync frametime to physics module
-  SV_SetFrametime(host_frametime);
-
   // run the world state
   if (pr_global_struct) {
     pr_global_struct.frametime = host_frametime;
@@ -562,7 +581,7 @@ function _Host_Frame_Internal(time) {
   NET_Poll();
 
   if (host_netinterval === 0) {
-    host_netframetime = host_frametime;
+    host_timing.host_netframetime = host_frametime;
 
     // if running the server locally, make intentions now
     if (sv.active && _clientHooks.sendCmd !== null) {
@@ -586,7 +605,7 @@ function _Host_Frame_Internal(time) {
     _Host_NetFrame();
   }
 
-  host_time += host_frametime;
+  host_timing.host_time += host_frametime;
 
   // fetch results from server
   if (cls.state === ca_connected && _clientHooks.readFromServer !== null) {
@@ -625,7 +644,7 @@ function _Host_Frame_Internal(time) {
     );
   }
 
-  host_framecount++;
+  host_timing.host_framecount++;
 }
 
 // Host_NetTickTime
@@ -683,8 +702,8 @@ function Host_UpdateNetInterval() {
     Con_Printf("Disabling renderer/network isolation.\n");
   }
 
-  host_netinterval = interval;
-  host_netaccum = 0;
+  host_timing.host_netinterval = interval;
+  host_timing.host_netaccum = 0;
   host_renderaccum = 0;
   host_lookframetime = 0;
 }
@@ -694,7 +713,7 @@ function Host_UpdateNetInterval() {
  * (exported for tests)
  */
 export function _Host_FilterTime(time) {
-  realtime += time;
+  host_timing.realtime += time;
 
   Host_UpdateNetInterval();
 
@@ -725,22 +744,23 @@ export function _Host_FilterTime(time) {
     }
   }
 
-  host_frametime = host_rawframetime = realtime - oldrealtime;
+  host_rawframetime = realtime - oldrealtime;
+  host_timing.host_frametime = host_rawframetime;
   oldrealtime = realtime;
 
   // johnfitz -- host_timescale is more intuitive than host_framerate.
   // As in Ironwail, a scaled frame skips the long/short frame clamp.
   if (host_timescale.value > 0) {
-    host_frametime *= host_timescale.value;
+    host_timing.host_frametime *= host_timescale.value;
   } else if (host_framerate.value > 0) {
-    host_frametime = host_framerate.value;
+    host_timing.host_frametime = host_framerate.value;
   } else {
     // don't allow really long or short frames
     if (host_frametime > 0.1) {
-      host_frametime = 0.1;
+      host_timing.host_frametime = 0.1;
     }
     if (host_frametime < 0.001) {
-      host_frametime = 0.001;
+      host_timing.host_frametime = 0.001;
     }
   }
 
@@ -764,7 +784,7 @@ export function _Host_NetFrame() {
   let dt = host_rawframetime;
   if (dt < 0) dt = 0;
   if (dt > 0.2) dt = 0.2; // Ironwail's CLAMP( 0.0, time, 0.2 )
-  host_netaccum += dt;
+  host_timing.host_netaccum += dt;
 
   const tick = Host_NetTickTime(host_netaccum, host_netinterval);
   if (tick === 0) {
@@ -778,18 +798,18 @@ export function _Host_NetFrame() {
     return;
   }
 
-  host_netaccum -= tick;
+  host_timing.host_netaccum -= tick;
 
   // Ironwail scales the tick, so ticks keep their real-time rate and
   // each one covers more or less game time
   if (host_timescale.value > 0) {
-    host_netframetime = tick * host_timescale.value;
+    host_timing.host_netframetime = tick * host_timescale.value;
   } else if (host_framerate.value > 0) {
-    host_netframetime = host_framerate.value;
+    host_timing.host_netframetime = host_framerate.value;
   } else {
     // don't allow really long ticks, as WinQuake's _Host_FilterTime
     // (Ironwail allows up to 0.2)
-    host_netframetime = tick > 0.1 ? 0.1 : tick;
+    host_timing.host_netframetime = tick > 0.1 ? 0.1 : tick;
   }
 
   let lookframetime = host_lookframetime + host_frametime;
@@ -824,11 +844,11 @@ export function _Host_NetFrame() {
 function _Host_SendCmd(lookframetime) {
   if (_clientHooks.sendCmd === null) return;
   const renderframetime = host_frametime;
-  host_frametime = lookframetime;
+  host_timing.host_frametime = lookframetime;
   try {
     _clientHooks.sendCmd();
   } finally {
-    host_frametime = renderframetime;
+    host_timing.host_frametime = renderframetime;
   }
 }
 
@@ -882,6 +902,12 @@ export function Host_Error(error, ...args) {
 // through this hook. Installed at load so the room server, which doesn't run
 // Host_Init, has it too.
 COM_SetHostError(Host_Error);
+
+// The host services the server modules call up into (core/server_context.ts)
+server_context.Host_Error = Host_Error;
+server_context.Host_ClearMemory = Host_ClearMemory;
+server_context.Host_Shutdown = Host_Shutdown;
+server_context.Host_ShutdownServer = Host_ShutdownServer;
 
 /** End the current game */
 export function Host_EndGame(format, ...args) {
@@ -1040,40 +1066,6 @@ export function Host_Shutdown() {
   LOC_Shutdown(); // Ironwail host.c
 
   Con_Printf("Host_Shutdown complete\n");
-}
-
-/** Sends text across to be displayed */
-export function SV_ClientPrintf(fmt, ...args) {
-  // Format the string
-  let msg = fmt;
-  if (args.length > 0) {
-    msg = fmt.replace(/%s/g, () => args.shift() || "");
-  }
-
-  // Write to host_client's message buffer
-  if (host_client && host_client.message) {
-    MSG_WriteByte(host_client.message, svc_print);
-    MSG_WriteString(host_client.message, msg);
-  }
-}
-
-/** Sends text to all active clients */
-export function SV_BroadcastPrintf(fmt, ...args) {
-  // Format the string
-  let msg = fmt;
-  if (args.length > 0) {
-    msg = fmt.replace(/%s/g, () => args.shift() || "");
-  }
-
-  // C writes only to spawned clients; a listen server's own player gets the
-  // line through its client connection, so there is no local echo here.
-  // Write to all active clients
-  for (let i = 0; i < svs.maxclients; i++) {
-    const client = svs.clients[i];
-    if (client == null || !client.active || !client.spawned) continue;
-    MSG_WriteByte(client.message, svc_print);
-    MSG_WriteString(client.message, msg);
-  }
 }
 
 R_SetScene({ getRealtime: () => realtime });

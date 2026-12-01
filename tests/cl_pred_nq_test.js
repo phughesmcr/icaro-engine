@@ -27,16 +27,13 @@ import {
   SV_CheckVelocity,
   SV_CheckWater,
   sv_edgefriction,
-  SV_SetCallbacks,
   SV_SetFrametime,
   SV_SetPlayer,
-  SV_SetState,
   SV_WalkMove,
 } from "../src/games/quake/sv_phys.js";
-import {
-  SV_ClientThink,
-  SV_User_SetCallbacks,
-} from "../src/games/quake/sv_user.js";
+import { SV_ClientThink } from "../src/games/quake/sv_user.js";
+import { sv } from "../src/games/quake/server.js";
+import { SV_TestState } from "./sv_test_state.js";
 import { movevars, pmove } from "../src/games/quake/pmove.js";
 import {
   cl_nqpmove,
@@ -200,18 +197,23 @@ function testV_CalcRoll(angles, velocity) {
   return side * sign;
 }
 
-const svState = { time: 0, edicts: [worldEdict], num_edicts: 1 };
 const hostClient = { cmd: { forwardmove: 0, sidemove: 0, upmove: 0 } };
 
-SV_SetState(svState, {}, { self: 0, other: 0, time: 0 });
-SV_SetCallbacks({
-  SV_Move: testSV_Move,
-  SV_PointContents: testSV_PointContents,
-  SV_LinkEdict: () => {},
-  GetEdictFieldValue: () => null,
-  EDICT_TO_PROG: () => 0,
+// The server state and the hand-built hulls every test in this file runs
+// over, set once for the whole file.
+SV_TestState({
+  sv: { time: 0, edicts: [worldEdict], num_edicts: 1 },
+  globals: { self: 0, other: 0, time: 0 },
+  phys: {
+    SV_Move: testSV_Move,
+    SV_PointContents: testSV_PointContents,
+    SV_LinkEdict: () => {},
+    GetEdictFieldValue: () => null,
+    EDICT_TO_PROG: () => 0,
+  },
+  user: { V_CalcRoll: testV_CalcRoll },
+  client: hostClient,
 });
-SV_User_SetCallbacks({ V_CalcRoll: testV_CalcRoll, host_client: hostClient });
 
 // Read an angle back the way SV_ReadClientMove does
 const _anglebuf = {
@@ -308,8 +310,8 @@ function runDifferential(name, opts) {
     opts.onground,
   );
   SV_CheckWater(ent); // last frame's waterlevel
-  svState.time = 10;
-  if (opts.teleport) ent.v.teleport_time = svState.time + opts.teleport; // QC: time + 0.7
+  sv.time = 10;
+  if (opts.teleport) ent.v.teleport_time = sv.time + opts.teleport; // QC: time + 0.7
   if (opts.punch) ent.v.punchangle.set(opts.punch);
 
   let from = new player_state_t();
@@ -340,7 +342,7 @@ function runDifferential(name, opts) {
     cmd.buttons = buttons;
 
     serverFrame(ent, opts.viewangles, opts.move, buttons, dt);
-    svState.time += dt; // sv.time advances after SV_Physics
+    sv.time += dt; // sv.time advances after SV_Physics
     CL_PredictUsercmd(from, to, cmd, false, false);
 
     for (let i = 0; i < 3; i++) {

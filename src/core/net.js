@@ -2,6 +2,7 @@
 
 import { MAX_DATAGRAM } from "./engine_defs.ts";
 import { SZ_Clear, SZ_Write } from "./common.js";
+import { server_context } from "./server_context.ts";
 import {
   NET_MAXMESSAGE,
   net_message,
@@ -288,17 +289,10 @@ export function set_slistLocal(v) {
   slistLocal = v;
 }
 
-export const net_server = { sv: null, svs: null };
-
-/** Registers the game layer's server state for net_main and net_loop (G6). */
-export function NET_SetServerState(sv, svs) {
-  net_server.sv = sv;
-  net_server.svs = svs;
-}
-
 NET_RegisterPort({
   getDriverLevel: () => net_driverlevel,
-  getServer: () => net_server,
+  // server.js fills server_context's sv and svs
+  getServer: () => server_context,
   szClear: SZ_Clear,
   szWrite: SZ_Write,
 });

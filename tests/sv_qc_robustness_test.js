@@ -4,6 +4,7 @@
 // to Con_DPrintf, and SV_Move keeps C's by-value trace semantics.
 
 import * as common from "../src/core/common.js";
+import { server_context } from "../src/core/server_context.ts";
 import { CONTENTS_EMPTY } from "../src/core/bspfile.ts";
 import { PR_InitBuiltins } from "../src/games/quake/pr_cmds.js";
 import {
@@ -24,7 +25,7 @@ import {
   ED_ParseEpair,
   PR_AllocEdicts,
 } from "../src/core/pr_edict.js";
-import { PR_ExecuteProgram, PR_SetHostError } from "../src/core/pr_exec.js";
+import { PR_ExecuteProgram } from "../src/core/pr_exec.js";
 import {
   pr_builtins,
   pr_fielddefs,
@@ -153,10 +154,11 @@ function setupGlobals() {
 function hostErrorOf(action) {
   const sentinel = new Error("Host_Error sentinel");
   let message = null;
-  const old = PR_SetHostError((m) => {
+  const old = server_context.Host_Error;
+  server_context.Host_Error = (m) => {
     message = m;
     throw sentinel;
-  });
+  };
 
   try {
     action();
@@ -165,7 +167,7 @@ function hostErrorOf(action) {
       throw e;
     }
   } finally {
-    PR_SetHostError(old);
+    server_context.Host_Error = old;
   }
 
   return message;

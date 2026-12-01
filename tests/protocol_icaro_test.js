@@ -13,12 +13,14 @@
 // FitzQuake 666 and RMQ 999 (Ironwail's demos), which the client only reads.
 
 import { TD_Mount } from "./test_data.js";
+import { server_context } from "../src/core/server_context.ts";
 
 // Bootstrap the client renderer graph in its established safe import order.
 await import("../src/core/gl_rsurf.js");
 
 const common = await import("../src/core/common.js");
 const net = await import("../src/core/net.js");
+const net_loop = await import("../src/core/net_loop.js");
 const pak = await import("../src/core/pak.js");
 const {
   MIN_EDICTS,
@@ -133,7 +135,6 @@ const { cl_shownet } = await import("../src/games/quake/cl_main.js");
 const {
   PR_SetSV,
   PR_SetSVS,
-  PR_SetHostError,
   sv: progs_sv,
   svs: progs_svs,
   edict_t,
@@ -159,9 +160,10 @@ const {
 } = await import("../src/games/quake/sv_main.js");
 const sv_phys = await import("../src/games/quake/sv_phys.js");
 const { sv_player, SV_SetPlayer } = sv_phys;
-const { SV_ReadClientMessage, SV_User_SetCallbacks } = await import(
+const { SV_ReadClientMessage } = await import(
   "../src/games/quake/sv_user.js"
 );
+const { SV_TestState } = await import("./sv_test_state.js");
 const consolejs = await import("../src/core/console.js");
 
 function assertEqual(actual, expected, message) {
@@ -554,7 +556,8 @@ Deno.test("svc_icaro_ext is skipped by its length, mid-message", () => {
 
 /**
  * Runs SV_ReadClientMessage over one client message holding what `write`
- * puts in. Returns [its result, the client].
+ * puts in, queued on a loopback socket (net_loop.js) as a local client's
+ * would be. Returns [its result, the client].
  */
 function serverRead(write) {
   const saved = {
@@ -562,29 +565,41 @@ function serverRead(write) {
     maxsize: net.net_message.maxsize,
     cursize: net.net_message.cursize,
     common: common.net_message,
+    QGetMessage: net.net_drivers[0].QGetMessage,
   };
-  const savedState = [sv_phys.sv, sv_phys.svs, sv_phys.pr_global_struct];
-  const client = { active: true, netconnection: {}, delta_sequence: 0 };
-  let pending = 1;
+  const sock = {
+    driver: 0,
+    disconnected: false,
+    driverdata: null,
+    receiveMessage: new Uint8Array(net_loop.LOOP_QUEUE_BYTES),
+    receiveMessageLength: 0,
+  };
+  const outgoing = {
+    data: new Uint8Array(net.NET_MAXMESSAGE),
+    maxsize: net.NET_MAXMESSAGE,
+    cursize: 0,
+    allowoverflow: false,
+    overflowed: false,
+  };
+  write(outgoing);
+  net_loop.Loop_SendMessage({ driverdata: sock }, outgoing);
+  const client = { active: true, netconnection: sock, delta_sequence: 0 };
+  const restoreServer = SV_TestState({ client });
   try {
-    sv_phys.SV_SetState(sv, svs, savedState[2]); // for sv.time
+    // NET_Init sets this; these tests don't run it
+    net.net_drivers[0].QGetMessage = net_loop.Loop_GetMessage;
     common.COM_SetNetMessage(net.net_message);
     net.net_message.data = new Uint8Array(net.NET_MAXMESSAGE);
     net.net_message.maxsize = net.NET_MAXMESSAGE;
     common.SZ_Clear(net.net_message);
-    write(net.net_message);
-    SV_User_SetCallbacks({
-      host_client: client,
-      NET_GetMessage: () => pending--,
-    });
     return [SV_ReadClientMessage(), client];
   } finally {
+    net.net_drivers[0].QGetMessage = saved.QGetMessage;
     net.net_message.data = saved.data;
     net.net_message.maxsize = saved.maxsize;
     net.net_message.cursize = saved.cursize;
     common.COM_SetNetMessage(saved.common);
-    SV_User_SetCallbacks({ host_client: null });
-    sv_phys.SV_SetState(...savedState);
+    restoreServer();
   }
 }
 
@@ -1264,15 +1279,16 @@ Deno.test("ED_Alloc grows sv.edicts past its initial size and ED_Free resets alp
     s.max_edicts = s.num_edicts;
     assertEqual(ED_Alloc(), last, "the freed edict is reused first");
     let error = null;
-    const oldHostError = PR_SetHostError((m) => {
+    const oldHostError = server_context.Host_Error;
+    server_context.Host_Error = (m) => {
       throw new Error(m);
-    });
+    };
     try {
       ED_Alloc();
     } catch (e) {
       error = e;
     } finally {
-      PR_SetHostError(oldHostError);
+      server_context.Host_Error = oldHostError;
     }
 
     if (

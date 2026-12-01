@@ -3,6 +3,7 @@
 // reuses a freed edict, and a missing progs.dat.
 
 import * as common from "../src/core/common.js";
+import { server_context } from "../src/core/server_context.ts";
 import {
   ev_field,
   ev_float,
@@ -31,7 +32,6 @@ import {
   PR_SetGlobalDefs,
   PR_SetGlobals,
   PR_SetGlobalsInt,
-  PR_SetHostError,
   PR_SetProgs,
   PR_SetStringsData,
   PR_SetSV,
@@ -172,10 +172,11 @@ Deno.test("ED_ParseGlobals raises a Host_Error when a known global fails to pars
   withVM(() => {
     PR_SetGlobalDefs([{ type: ev_function, ofs: 0, s_name: S_G }]);
     const errors = [];
-    const oldHostError = PR_SetHostError((message) => {
+    const oldHostError = server_context.Host_Error;
+    server_context.Host_Error = (message) => {
       errors.push(message);
       throw new Error("host error");
-    });
+    };
     try {
       try {
         ED_ParseGlobals('"g" "nope" }');
@@ -184,7 +185,7 @@ Deno.test("ED_ParseGlobals raises a Host_Error when a known global fails to pars
       }
       assertEqual(errors.join("|"), "ED_ParseGlobals: parse error", "error");
     } finally {
-      PR_SetHostError(oldHostError);
+      server_context.Host_Error = oldHostError;
     }
   });
 });

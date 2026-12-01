@@ -35,7 +35,6 @@ import {
   net_message,
   net_numdrivers,
   net_numsockets,
-  net_server,
   net_time,
   PollProcedure,
   qsocket_t,
@@ -55,6 +54,7 @@ import {
   slistLocal,
   slistSilent,
 } from "./net.js";
+import { server_context } from "./server_context.ts";
 import {
   Loop_CanSendMessage,
   Loop_CanSendUnreliableMessage,
@@ -170,7 +170,7 @@ export function NET_NewQSocket(pendingConnections = 0) {
     return null;
   }
 
-  const svs = net_server.svs;
+  const svs = server_context.svs;
   if (
     svs !== null && net_activeconnections + pendingConnections >= svs.maxclients
   ) {
@@ -252,7 +252,7 @@ function NET_Listen_f() {
 }
 
 function MaxPlayers_f() {
-  const { sv, svs } = net_server;
+  const { sv, svs } = server_context;
   if (sv === null || svs === null) return;
   if (Cmd_Argc() !== 2) {
     Con_Printf('"maxplayers" is "' + svs.maxclients + '"\n');
@@ -901,7 +901,7 @@ export function NET_CheckNewConnections() {
 }
 
 function NET_HasFreeClientSlot() {
-  const svs = net_server.svs;
+  const svs = server_context.svs;
   if (svs === null || svs.clients == null) {
     return true;
   }
@@ -1080,7 +1080,7 @@ export function NET_SendToAll(data, blocktime) {
   // needs.
   const state1 = new Array(MAX_SCOREBOARD).fill(true);
   const state2 = new Array(MAX_SCOREBOARD).fill(true);
-  const svs = net_server.svs;
+  const svs = server_context.svs;
   if (svs === null) return 0;
 
   for (let i = 0; i < svs.maxclients; i++) {
@@ -1167,7 +1167,7 @@ export function NET_Init() {
   }
 
   set_net_numsockets(
-    net_server.svs !== null ? net_server.svs.maxclientslimit : 1,
+    server_context.svs !== null ? server_context.svs.maxclientslimit : 1,
   );
   // non-dedicated, add one more for client
   set_net_numsockets(net_numsockets + 1);

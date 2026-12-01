@@ -6,17 +6,9 @@
 
 import { client_t } from "../src/games/quake/server.js";
 import { edict_t } from "../src/core/progs.js";
-import {
-  MOVETYPE_WALK,
-  SV_SetCallbacks,
-  SV_SetFrametime,
-  SV_SetPlayer,
-  SV_SetState,
-} from "../src/games/quake/sv_phys.js";
-import {
-  SV_ClientThink,
-  SV_User_SetCallbacks,
-} from "../src/games/quake/sv_user.js";
+import { MOVETYPE_WALK } from "../src/games/quake/sv_phys.js";
+import { SV_ClientThink } from "../src/games/quake/sv_user.js";
+import { SV_TestState } from "./sv_test_state.js";
 
 function assert(cond, message) {
   if (!cond) {
@@ -36,17 +28,21 @@ function makeAirbornePlayer() {
 }
 
 function think(client) {
-  SV_SetState({ time: 10, edicts: [], num_edicts: 1 }, {}, {
-    self: 0,
-    other: 0,
-    time: 0,
-  });
-  SV_SetCallbacks({ SV_LinkEdict: () => {}, EDICT_TO_PROG: () => 0 });
-  SV_User_SetCallbacks({ V_CalcRoll: () => 0, host_client: client });
-  SV_SetFrametime(1 / 72);
   const ent = makeAirbornePlayer();
-  SV_SetPlayer(ent);
-  SV_ClientThink();
+  const restore = SV_TestState({
+    sv: { time: 10, edicts: [], num_edicts: 1 },
+    globals: { self: 0, other: 0, time: 0 },
+    phys: { SV_LinkEdict: () => {}, EDICT_TO_PROG: () => 0 },
+    user: { V_CalcRoll: () => 0 },
+    client,
+    player: ent,
+    frametime: 1 / 72,
+  });
+  try {
+    SV_ClientThink();
+  } finally {
+    restore();
+  }
   return ent;
 }
 
