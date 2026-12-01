@@ -3,12 +3,13 @@
 // to them, and the defaults keep id's 80 / -70.
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
+import { host_timing } from "../src/games/quake/host_state.ts";
 await import("../src/render/gl_rsurf.js");
 
 const cmd = await import("../src/core/cmd.js");
 const cvar = await import("../src/core/cvar.js");
 const keys = await import("../src/core/keys.js");
-const host = await import("../src/games/quake/host.js");
+await import("../src/games/quake/host.js");
 const cl_input = await import("../src/games/quake/cl_input.js");
 const input = await import("../src/platform/browser/in_web.js");
 const { cl } = await import("../src/games/quake/client.js");
@@ -92,12 +93,12 @@ Deno.test("gamepad look clamps pitch to cl_maxpitch", () => {
     value: () => [pad],
     configurable: true,
   });
-  const oldFrametime = host.host_frametime;
+  const oldFrametime = host_timing.host_frametime;
   const oldDest = keys.key_dest;
 
   try {
     keys.set_key_dest(keys.key_game);
-    host.set_host_frametime(1);
+    host_timing.host_frametime = 1;
 
     withPitchLimits("85", "-70", () => {
       cl.viewangles[PITCH] = 0;
@@ -105,7 +106,7 @@ Deno.test("gamepad look clamps pitch to cl_maxpitch", () => {
       assertEqual(cl.viewangles[PITCH], 85, "stick look stops at cl_maxpitch");
     });
   } finally {
-    host.set_host_frametime(oldFrametime);
+    host_timing.host_frametime = oldFrametime;
     keys.set_key_dest(oldDest);
     if (hadGetGamepads) {
       Object.defineProperty(navigator, "getGamepads", hadGetGamepads);

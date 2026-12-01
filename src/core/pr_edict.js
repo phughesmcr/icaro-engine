@@ -41,36 +41,18 @@ import {
   EdictFieldAccessor,
   NUM_FOR_EDICT,
   PR_AppendString,
-  pr_fielddefs,
-  pr_functions,
   PR_GetString,
-  pr_global_struct,
-  pr_globaldefs,
-  pr_globals,
-  pr_globals_int,
   PR_HostError,
   pr_profile,
-  PR_SetCRC,
-  PR_SetEdictSize,
-  PR_SetFieldDefs,
-  PR_SetFunctions,
-  PR_SetGlobalDefs,
-  PR_SetGlobals,
-  PR_SetGlobalsFloat,
-  PR_SetGlobalsInt,
-  PR_SetGlobalStruct,
-  PR_SetProgs,
   PR_SetStatements,
   PR_SetStringsData,
-  PR_SetStringTempOfs,
-  progs,
   STRINGTEMP_BUFFERS,
   STRINGTEMP_LENGTH,
-  sv,
-  svs,
   type_size,
 } from "./progs.js";
 import { PR_ExecuteProgram } from "./pr_exec.js";
+import { qcvm } from "./progs_state.ts";
+import { server_context } from "./server_context.ts";
 
 // Module state
 
@@ -107,13 +89,9 @@ const MOVETYPE_STEP = 4;
 
 // deathmatch cvar reference (stub)
 let deathmatch = { value: 0 };
-let current_skill = 0;
 
 export function PR_SetDeathmatch(dm) {
   deathmatch = dm;
-}
-export function PR_SetCurrentSkill(s) {
-  current_skill = s;
 }
 
 /** Sets everything to NULL */
@@ -126,14 +104,6 @@ export function ED_ClearEdict(e) {
 // engine reads (set by PR_LoadProgs; -1 if the progs lacks the field)
 export const pr_extfields = { alpha: -1, scale: -1 };
 
-// Ironwail's qcvm->effects_mask (set by PR_LoadProgs): the effects bits the
-// server sends. The 2021 rerelease light bits are on only for a progs that
-// defines them (PR_FindSupportedEffects).
-export let pr_effects_mask = -1;
-export function PR_SetEffectsMask(mask) {
-  pr_effects_mask = mask;
-}
-
 /**
  * Either finds a free edict, or allocates a new one.
  * Try to avoid reusing an entity that was recently freed, because it
@@ -145,25 +115,32 @@ export function ED_Alloc() {
   let i;
 
   // skip clients + world entity
-  for (i = svs.maxclients + 1; i < sv.num_edicts; i++) {
+  for (
+    i = server_context.svs.maxclients + 1;
+    i < server_context.sv.num_edicts;
+    i++
+  ) {
     const e = EDICT_NUM(i);
     // the first couple seconds of server time can involve a lot of
     // freeing and allocating, so relax the replacement policy
-    if (e.free && (e.freetime < 2 || sv.time - e.freetime > 0.5)) {
+    if (
+      e.free && (e.freetime < 2 || server_context.sv.time - e.freetime > 0.5)
+    ) {
       ED_ClearEdict(e);
       return e;
     }
   }
 
   // id compares with MAX_EDICTS; Ironwail with qcvm->max_edicts
-  if (i === sv.max_edicts) {
+  if (i === server_context.sv.max_edicts) {
     PR_HostError(
-      "ED_Alloc: no free edicts (max_edicts is " + sv.max_edicts + ")",
+      "ED_Alloc: no free edicts (max_edicts is " +
+        server_context.sv.max_edicts + ")",
     ); // id: Sys_Error; Ironwail's Host_Error (deliberate deviation)
   }
 
-  sv.num_edicts++;
-  ED_GrowEdicts(sv.num_edicts + 1); // keep NEXT_EDICT of the last one valid
+  server_context.sv.num_edicts++;
+  ED_GrowEdicts(server_context.sv.num_edicts + 1); // keep NEXT_EDICT of the last one valid
   const e = EDICT_NUM(i);
   ED_ClearEdict(e);
 
@@ -195,12 +172,12 @@ export function ED_Free(ed) {
   ed.v.solid = 0;
   ed.alpha = ENTALPHA_DEFAULT; //johnfitz -- reset alpha for next entity
 
-  ed.freetime = sv.time;
+  ed.freetime = server_context.sv.time;
 }
 
 export function ED_GlobalAtOfs(ofs) {
-  for (let i = 0; i < progs.numglobaldefs; i++) {
-    const def = pr_globaldefs[i];
+  for (let i = 0; i < qcvm.progs.numglobaldefs; i++) {
+    const def = qcvm.pr_globaldefs[i];
     if (def.ofs === ofs) {
       return def;
     }
@@ -213,8 +190,8 @@ export function ED_FieldAtOfs(ofs) {
   // Deviation from id's C, which started at 0: fielddef 0 is the null def
   // with ofs 0, so .modelindex (also ofs 0) was never found. Ironwail
   // commit fe459b4 starts at 1.
-  for (let i = 1; i < progs.numfielddefs; i++) {
-    const def = pr_fielddefs[i];
+  for (let i = 1; i < qcvm.progs.numfielddefs; i++) {
+    const def = qcvm.pr_fielddefs[i];
     if (def.ofs === ofs) {
       return def;
     }
@@ -246,41 +223,41 @@ function ED_BuildIndex(defs, count) {
 
 export function ED_FindField(name) {
   if (
-    fieldIndex === null || fieldIndexDefs !== pr_fielddefs ||
-    fieldIndexCount !== progs.numfielddefs
+    fieldIndex === null || fieldIndexDefs !== qcvm.pr_fielddefs ||
+    fieldIndexCount !== qcvm.progs.numfielddefs
   ) {
-    fieldIndex = ED_BuildIndex(pr_fielddefs, progs.numfielddefs);
-    fieldIndexDefs = pr_fielddefs;
-    fieldIndexCount = progs.numfielddefs;
+    fieldIndex = ED_BuildIndex(qcvm.pr_fielddefs, qcvm.progs.numfielddefs);
+    fieldIndexDefs = qcvm.pr_fielddefs;
+    fieldIndexCount = qcvm.progs.numfielddefs;
   }
 
   const i = fieldIndex.get(name);
-  return i !== undefined ? pr_fielddefs[i] : null;
+  return i !== undefined ? qcvm.pr_fielddefs[i] : null;
 }
 
 export function ED_FindGlobal(name) {
   if (
-    globalIndex === null || globalIndexDefs !== pr_globaldefs ||
-    globalIndexCount !== progs.numglobaldefs
+    globalIndex === null || globalIndexDefs !== qcvm.pr_globaldefs ||
+    globalIndexCount !== qcvm.progs.numglobaldefs
   ) {
-    globalIndex = ED_BuildIndex(pr_globaldefs, progs.numglobaldefs);
-    globalIndexDefs = pr_globaldefs;
-    globalIndexCount = progs.numglobaldefs;
+    globalIndex = ED_BuildIndex(qcvm.pr_globaldefs, qcvm.progs.numglobaldefs);
+    globalIndexDefs = qcvm.pr_globaldefs;
+    globalIndexCount = qcvm.progs.numglobaldefs;
   }
 
   const i = globalIndex.get(name);
-  return i !== undefined ? pr_globaldefs[i] : null;
+  return i !== undefined ? qcvm.pr_globaldefs[i] : null;
 }
 
 /** Not in the C: the index of the function in pr_functions, or -1. */
 function ED_FindFunctionIndex(name) {
   if (
-    functionIndex === null || functionIndexDefs !== pr_functions ||
-    functionIndexCount !== progs.numfunctions
+    functionIndex === null || functionIndexDefs !== qcvm.pr_functions ||
+    functionIndexCount !== qcvm.progs.numfunctions
   ) {
-    functionIndex = ED_BuildIndex(pr_functions, progs.numfunctions);
-    functionIndexDefs = pr_functions;
-    functionIndexCount = progs.numfunctions;
+    functionIndex = ED_BuildIndex(qcvm.pr_functions, qcvm.progs.numfunctions);
+    functionIndexDefs = qcvm.pr_functions;
+    functionIndexCount = qcvm.progs.numfunctions;
   }
 
   const i = functionIndex.get(name);
@@ -289,7 +266,7 @@ function ED_FindFunctionIndex(name) {
 
 export function ED_FindFunction(name) {
   const i = ED_FindFunctionIndex(name);
-  return i >= 0 ? pr_functions[i] : null;
+  return i >= 0 ? qcvm.pr_functions[i] : null;
 }
 
 // GetEdictFieldValue
@@ -333,7 +310,7 @@ export function PR_ValueString(type, accessor, ofs) {
     case ev_entity:
       return "entity " + accessor.getInt32(ofs);
     case ev_function: {
-      const f = pr_functions[accessor.getInt32(ofs)];
+      const f = qcvm.pr_functions[accessor.getInt32(ofs)];
       return PR_GetString(f.s_name) + "()";
     }
 
@@ -374,7 +351,7 @@ export function PR_UglyValueString(type, accessor, ofs) {
     case ev_entity:
       return "" + accessor.getInt32(ofs);
     case ev_function: {
-      const f = pr_functions[accessor.getInt32(ofs)];
+      const f = qcvm.pr_functions[accessor.getInt32(ofs)];
       return PR_GetString(f.s_name);
     }
 
@@ -408,7 +385,7 @@ export function PR_GlobalString(ofs) {
   if (def === null) {
     line = ofs + "(???)";
   } else {
-    const s = PR_ValueString(def.type, pr_globals, ofs);
+    const s = PR_ValueString(def.type, qcvm.pr_globals, ofs);
     line = ofs + "(" + PR_GetString(def.s_name) + ")" + s;
   }
 
@@ -447,8 +424,8 @@ export function ED_Print(ed) {
 
   Con_Printf("\nEDICT %i:\n", NUM_FOR_EDICT(ed));
 
-  for (let i = 1; i < progs.numfielddefs; i++) {
-    const d = pr_fielddefs[i];
+  for (let i = 1; i < qcvm.progs.numfielddefs; i++) {
+    const d = qcvm.pr_fielddefs[i];
     const name = PR_GetString(d.s_name);
     if (name.length >= 2 && name[name.length - 2] === "_") {
       continue; // skip _x, _y, _z vars
@@ -489,8 +466,8 @@ export function ED_Write(lines, ed) {
     return;
   }
 
-  for (let i = 1; i < progs.numfielddefs; i++) {
-    const d = pr_fielddefs[i];
+  for (let i = 1; i < qcvm.progs.numfielddefs; i++) {
+    const d = qcvm.pr_fielddefs[i];
     const name = PR_GetString(d.s_name);
     if (name.length >= 2 && name[name.length - 2] === "_") {
       continue; // skip _x, _y, _z vars
@@ -532,7 +509,7 @@ export function ED_PrintNum(ent) {
 /** For debugging, prints a single edict */
 function ED_PrintEdict_f() {
   const i = parseInt(Cmd_Argv(1)) || 0;
-  if (i >= sv.num_edicts) {
+  if (i >= server_context.sv.num_edicts) {
     Con_Printf("Bad edict number\n");
     return;
   }
@@ -542,8 +519,8 @@ function ED_PrintEdict_f() {
 
 /** For debugging, prints all the entities in the current server */
 export function ED_PrintEdicts() {
-  Con_Printf("%i entities\n", sv.num_edicts);
-  for (let i = 0; i < sv.num_edicts; i++) {
+  Con_Printf("%i entities\n", server_context.sv.num_edicts);
+  for (let i = 0; i < server_context.sv.num_edicts; i++) {
     ED_PrintNum(i);
   }
 }
@@ -552,7 +529,7 @@ export function ED_PrintEdicts() {
 export function ED_Count() {
   let active = 0, models = 0, solid = 0, step = 0;
 
-  for (let i = 0; i < sv.num_edicts; i++) {
+  for (let i = 0; i < server_context.sv.num_edicts; i++) {
     const ent = EDICT_NUM(i);
     if (ent.free) {
       continue;
@@ -569,7 +546,7 @@ export function ED_Count() {
     }
   }
 
-  Con_Printf("num_edicts:%3i\n", sv.num_edicts);
+  Con_Printf("num_edicts:%3i\n", server_context.sv.num_edicts);
   Con_Printf("active    :%3i\n", active);
   Con_Printf("view      :%3i\n", models);
   Con_Printf("touch     :%3i\n", solid);
@@ -583,8 +560,8 @@ export function ED_Count() {
 export function ED_WriteGlobals(lines) {
   lines.push("{");
 
-  for (let i = 0; i < progs.numglobaldefs; i++) {
-    const def = pr_globaldefs[i];
+  for (let i = 0; i < qcvm.progs.numglobaldefs; i++) {
+    const def = qcvm.pr_globaldefs[i];
     let type = def.type;
 
     if (!(def.type & DEF_SAVEGLOBAL)) {
@@ -598,7 +575,8 @@ export function ED_WriteGlobals(lines) {
 
     const name = PR_GetString(def.s_name);
     lines.push(
-      '"' + name + '" "' + PR_UglyValueString(type, pr_globals, def.ofs) + '"',
+      '"' + name + '" "' + PR_UglyValueString(type, qcvm.pr_globals, def.ofs) +
+        '"',
     );
   }
 
@@ -638,7 +616,7 @@ export function ED_ParseGlobals(data) {
       continue;
     }
 
-    if (!ED_ParseEpair(pr_globals, key, com_token)) {
+    if (!ED_ParseEpair(qcvm.pr_globals, key, com_token)) {
       PR_HostError("ED_ParseGlobals: parse error"); // Host_Error as in id
     }
   }
@@ -706,7 +684,7 @@ export function ED_ParseEpair(accessor, key, s) {
         return false;
       }
 
-      accessor.setInt32(ofs, pr_globals_int[def.ofs]);
+      accessor.setInt32(ofs, qcvm.pr_globals_int[def.ofs]);
       break;
     }
 
@@ -737,7 +715,7 @@ export function ED_ParseEdict(data, ent) {
   let init = false;
 
   // clear it
-  if (ent !== sv.edicts[0]) { // hack
+  if (ent !== server_context.sv.edicts[0]) { // hack
     ent.clearFields();
   }
 
@@ -833,7 +811,8 @@ export function ED_ParseEdict(data, ent) {
 export function ED_LoadFromFile(data) {
   let ent = null;
   let inhibit = 0;
-  pr_global_struct.time = sv.time;
+  const current_skill = server_context.current_skill;
+  qcvm.pr_global_struct.time = server_context.sv.time;
 
   // parse ents
   while (true) {
@@ -885,7 +864,7 @@ export function ED_LoadFromFile(data) {
 
     // remove monsters if nomonsters is set (Ironwail; id registers the
     // cvar but never reads it)
-    if (sv.nomonsters && classname.startsWith("monster_")) {
+    if (server_context.sv.nomonsters && classname.startsWith("monster_")) {
       ED_Free(ent);
       inhibit++;
       continue;
@@ -907,7 +886,7 @@ export function ED_LoadFromFile(data) {
       pr_profile.reserveSignonSpace(512);
     }
 
-    pr_global_struct.self = EDICT_TO_PROG(ent);
+    qcvm.pr_global_struct.self = EDICT_TO_PROG(ent);
     PR_ExecuteProgram(ED_FindFunctionIndex(classname));
   }
 
@@ -937,7 +916,7 @@ export function PR_LoadProgs(fileData) {
     crc = CRC_ProcessByte(crc, byteView[i]);
   }
 
-  PR_SetCRC(CRC_Value(crc));
+  qcvm.pr_crc = CRC_Value(crc);
 
   // Parse header (dprograms_t) - all fields are int32 little-endian
   const header = new dprograms_t();
@@ -986,7 +965,7 @@ export function PR_LoadProgs(fileData) {
     ); // id: Sys_Error; Ironwail's Host_Error (deliberate deviation)
   }
 
-  PR_SetProgs(header);
+  qcvm.progs = header;
 
   // Parse strings, with room after them for the pr_string_temp buffers
   const stringsDataWithTemp = new Uint8Array(
@@ -997,7 +976,7 @@ export function PR_LoadProgs(fileData) {
   );
   // Zero-fill the temp area (already done by Uint8Array constructor)
   PR_SetStringsData(stringsDataWithTemp);
-  PR_SetStringTempOfs(header.numstrings);
+  qcvm.pr_string_temp_ofs = header.numstrings;
 
   // Parse statements
   const statements = [];
@@ -1044,7 +1023,7 @@ export function PR_LoadProgs(fileData) {
     functions.push(f);
   }
 
-  PR_SetFunctions(functions);
+  qcvm.pr_functions = functions;
 
   // bind "= #0" builtins by name, and reset per-progs builtin state
   if (pr_profile.initProgsBuiltins !== null) {
@@ -1065,7 +1044,7 @@ export function PR_LoadProgs(fileData) {
     globaldefs.push(def);
   }
 
-  PR_SetGlobalDefs(globaldefs);
+  qcvm.pr_globaldefs = globaldefs;
 
   // Parse fielddefs
   const fielddefs = [];
@@ -1084,7 +1063,7 @@ export function PR_LoadProgs(fileData) {
     fielddefs.push(def);
   }
 
-  PR_SetFieldDefs(fielddefs);
+  qcvm.pr_fielddefs = fielddefs;
 
   // Parse globals
   // Globals are stored as raw 32-bit values (can be read as int or float)
@@ -1105,19 +1084,19 @@ export function PR_LoadProgs(fileData) {
     header.numglobals,
   );
 
-  PR_SetGlobalsFloat(globalsFloat);
-  PR_SetGlobalsInt(globalsInt);
-  PR_SetGlobals(globalsAccessor);
+  qcvm.pr_globals_float = globalsFloat;
+  qcvm.pr_globals_int = globalsInt;
+  qcvm.pr_globals = globalsAccessor;
 
   // Set up pr_global_struct as a globalvars_t proxy over the globals
   if (pr_profile.createGlobalvars !== null) {
-    PR_SetGlobalStruct(pr_profile.createGlobalvars(globalsAccessor));
+    qcvm.pr_global_struct = pr_profile.createGlobalvars(globalsAccessor);
   }
 
   // Calculate edict size
   // In C: pr_edict_size = progs->entityfields * 4 + sizeof(edict_t) - sizeof(entvars_t);
   // In JS we just store entityfields count - the edict_t class handles the rest
-  PR_SetEdictSize(header.entityfields);
+  qcvm.pr_edict_size = header.entityfields;
 
   // Ironwail PR_LoadProgs (QCEXTFIELD): the field offsets of the
   // extensions the engine reads, -1 when the progs doesn't declare them
@@ -1127,14 +1106,14 @@ export function PR_LoadProgs(fileData) {
   const scaledef = ED_FindField("scale");
   pr_extfields.scale = scaledef !== null ? scaledef.ofs : -1;
 
-  pr_effects_mask = PR_FindSupportedEffects();
+  qcvm.pr_effects_mask = PR_FindSupportedEffects();
 }
 
 /** Ironwail pr_edict.c */
 function PR_HasGlobal(name, value) {
   const g = ED_FindGlobal(name);
   return g !== null && (g.type & ~DEF_SAVEGLOBAL) === ev_float &&
-    pr_globals.getFloat(g.ofs) === value;
+    qcvm.pr_globals.getFloat(g.ofs) === value;
 }
 
 /**
@@ -1160,8 +1139,8 @@ function PR_Profile_f() {
     let max = 0;
     let best = null;
 
-    for (let i = 0; i < progs.numfunctions; i++) {
-      const f = pr_functions[i];
+    for (let i = 0; i < qcvm.progs.numfunctions; i++) {
+      const f = qcvm.pr_functions[i];
       if (f.profile > max) {
         max = f.profile;
         best = f;

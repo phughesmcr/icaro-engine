@@ -100,11 +100,8 @@ import { CL_InitTEnts, CL_UpdateTEnts } from "./cl_tent.js";
 import {
   Host_ClearMemory,
   Host_Error,
-  host_frametime,
-  host_netinterval,
   Host_SetClientHooks,
   Host_ShutdownServer,
-  realtime,
   sv,
 } from "./host.js";
 import { Host_Cmd_SetClientHooks } from "./host_cmd.js";
@@ -702,7 +699,7 @@ export function CL_LerpPoint() {
   // renderer/network isolation draws frames between its ticks
   if (
     f === 0 || cl_nolerp.value !== 0 || cls.timedemo ||
-    (sv.active && host_netinterval === 0)
+    (sv.active && host_timing.host_netinterval === 0)
   ) {
     cl.time = cl.mtime[0];
     return 1;
@@ -1408,7 +1405,7 @@ export function CL_RelinkEntities() {
 /** Read all incoming data from the server */
 export function CL_ReadFromServer() {
   cl.oldtime = cl.time;
-  cl.time += host_frametime;
+  cl.time += host_timing.host_frametime;
 
   let ret;
   do {
@@ -1433,7 +1430,7 @@ export function CL_ReadFromServer() {
       break;
     }
 
-    cl.last_received_message = realtime;
+    cl.last_received_message = host_timing.realtime;
     CL_ParseServerMessage();
   } while (ret && cls.state === ca_connected);
 
@@ -1598,6 +1595,7 @@ import {
   cl_yawspeed,
 } from "./cl_input.js";
 import { IN_Move, INPUT_RegisterPort } from "../../platform/input_port.ts";
+import { host_timing } from "./host_state.ts";
 
 // Wire cl_main hooks into host.js and host_cmd.js so tests that load cl_main
 // without CL_Host_Register() still resolve client commands and disconnects.

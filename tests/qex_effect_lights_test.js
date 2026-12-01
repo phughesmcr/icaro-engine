@@ -12,23 +12,9 @@ import {
 } from "../src/core/pr_comp.js";
 import {
   PR_AllocEdicts,
-  pr_effects_mask,
   PR_FindSupportedEffects,
-  PR_SetEffectsMask,
 } from "../src/core/pr_edict.js";
-import {
-  EdictFieldAccessor,
-  pr_globaldefs,
-  pr_globals,
-  PR_SetGlobalDefs,
-  PR_SetGlobals,
-  PR_SetProgs,
-  PR_SetStringsData,
-  PR_SetSV,
-  pr_strings_data,
-  progs,
-  sv as progs_sv,
-} from "../src/core/progs.js";
+import { EdictFieldAccessor, PR_SetStringsData } from "../src/core/progs.js";
 import {
   client_t,
   EF_DIMLIGHT,
@@ -43,6 +29,8 @@ import {
   SV_WriteEntitiesToClient,
   SV_WritePlayersToClient,
 } from "../src/games/quake/sv_main.js";
+import { qcvm } from "../src/core/progs_state.ts";
+import { server_context } from "../src/core/server_context.ts";
 
 // Bootstrap the client renderer graph in its established safe import order.
 await import("../src/render/gl_rsurf.js");
@@ -75,10 +63,10 @@ function makeMsg(size) {
 // Fake a progs whose globals are `defs`: [ name, type, value ] each
 function withGlobals(defs, fn) {
   const old = {
-    progs,
-    defs: pr_globaldefs,
-    globals: pr_globals,
-    strings: pr_strings_data,
+    progs: qcvm.progs,
+    defs: qcvm.pr_globaldefs,
+    globals: qcvm.pr_globals,
+    strings: qcvm.pr_strings_data,
   };
   try {
     const bytes = [0];
@@ -98,15 +86,15 @@ function withGlobals(defs, fn) {
       globaldefs.push(def);
     });
 
-    PR_SetProgs({ numglobaldefs: globaldefs.length });
-    PR_SetGlobalDefs(globaldefs);
-    PR_SetGlobals(accessor);
+    qcvm.progs = { numglobaldefs: globaldefs.length };
+    qcvm.pr_globaldefs = globaldefs;
+    qcvm.pr_globals = accessor;
     PR_SetStringsData(new Uint8Array(bytes));
     return fn();
   } finally {
-    PR_SetProgs(old.progs);
-    PR_SetGlobalDefs(old.defs);
-    PR_SetGlobals(old.globals);
+    qcvm.progs = old.progs;
+    qcvm.pr_globaldefs = old.defs;
+    qcvm.pr_globals = old.globals;
     PR_SetStringsData(old.strings);
   }
 }
@@ -144,23 +132,23 @@ Deno.test("PR_FindSupportedEffects enables the 2021 light bits only for a progs 
 function withServer(mask, fn) {
   const saved = Object.assign({}, sv);
   const old = {
-    progsSV: progs_sv,
+    progsSV: server_context.sv,
     clients: svs.clients,
     maxclients: svs.maxclients,
-    mask: pr_effects_mask,
-    strings: pr_strings_data,
+    mask: qcvm.pr_effects_mask,
+    strings: qcvm.pr_strings_data,
   };
   try {
-    PR_SetEffectsMask(mask);
+    qcvm.pr_effects_mask = mask;
     // v.model = 0 must name a model: give offset 0 a one-letter string
     PR_SetStringsData(new Uint8Array([0x61, 0]));
     return fn();
   } finally {
     Object.assign(sv, saved);
-    PR_SetSV(old.progsSV);
+    server_context.sv = old.progsSV;
     svs.clients = old.clients;
     svs.maxclients = old.maxclients;
-    PR_SetEffectsMask(old.mask);
+    qcvm.pr_effects_mask = old.mask;
     PR_SetStringsData(old.strings);
   }
 }
@@ -174,7 +162,7 @@ Deno.test("SV_WriteEntitiesToClient masks the effects with PR_FindSupportedEffec
   ) {
     withServer(mask, () => {
       const edicts = PR_AllocEdicts(8, 105);
-      PR_SetSV({ max_edicts: 8, num_edicts: 8, edicts });
+      server_context.sv = { max_edicts: 8, num_edicts: 8, edicts };
       sv.num_edicts = 4;
       sv.model_precache = ["", "maps/x.bsp", "progs/a.mdl"];
       svs.maxclients = 1;

@@ -21,10 +21,10 @@ import {
   set_cl_numvisedicts,
   SIGNONS,
 } from "./client.js";
-import { host_frametime, realtime } from "./host.js";
 import { sv_gravity } from "./sv_phys.js";
 import { r_refdef } from "../../core/render.js";
 import { cl_fog } from "../../core/gl_fog.js";
+import { host_timing } from "./host_state.ts";
 
 /** RGBA screen blend (view.c v_blend): V_CalcBlend writes it. */
 export const v_blend = new Float32Array(4);
@@ -38,10 +38,10 @@ export const cl_frame = {
     return cl.oldtime;
   },
   get realtime() {
-    return realtime;
+    return host_timing.realtime;
   },
   get frametime() {
-    return host_frametime;
+    return host_timing.host_frametime;
   },
   get refdef() {
     return r_refdef;
@@ -122,7 +122,7 @@ export const cl_listener = {
     return cl.worldmodel;
   },
   get frametime() {
-    return host_frametime;
+    return host_timing.host_frametime;
   },
 };
 

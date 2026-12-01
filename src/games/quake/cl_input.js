@@ -15,7 +15,6 @@ import { Cvar_RegisterVariable, cvar_t } from "../../core/cvar.js";
 import { clc_delta, clc_move, PE_UPDATE_BACKUP } from "./protocol.js";
 import { ca_connected, cl, cls, kbutton_t, SIGNONS } from "./client.js";
 import { anglemod } from "../../core/mathlib.ts";
-import { host_frametime, host_netframetime, realtime } from "./host.js";
 import { V_StartPitchDrift, V_StopPitchDrift } from "./view.js";
 import { CL_Disconnect, lookspring, lookstrafe } from "./cl_main.js";
 import { IN_Move, INPUT_RegisterPort } from "../../platform/input_port.ts";
@@ -26,6 +25,7 @@ import {
   CL_StoreCommand,
 } from "./cl_pred.js";
 import { isXRActive, XR_GetAimAngles } from "../../platform/vid_state.ts";
+import { host_timing } from "./host_state.ts";
 
 // Pre-allocated array for XR aim angles (Golden Rule #4)
 const _xrAimAngles = new Float32Array(3);
@@ -408,9 +408,9 @@ export function CL_AdjustAngles() {
 
   // QuakeSpasm: cl_alwaysrun flips the speed key
   if ((in_speed.state & 1) ^ (cl_alwaysrun.value !== 0 ? 1 : 0)) {
-    speed = host_frametime * cl_anglespeedkey.value;
+    speed = host_timing.host_frametime * cl_anglespeedkey.value;
   } else {
-    speed = host_frametime;
+    speed = host_timing.host_frametime;
   }
 
   if (!(in_strafe.state & 1)) {
@@ -606,13 +606,13 @@ export function CL_SendMove(cmd) {
   // the wire, and host_timescale (or host_framerate) can make the tick
   // the server runs longer than 255 ms, e.g. a 0.2 s hitch at
   // host_timescale 4. CL_PredictUsercmd splits long moves.
-  _sendmove_predCmd.msec = host_netframetime * 1000;
+  _sendmove_predCmd.msec = host_timing.host_netframetime * 1000;
   _sendmove_predCmd.forwardmove = cmd.forwardmove;
   _sendmove_predCmd.sidemove = cmd.sidemove;
   _sendmove_predCmd.upmove = cmd.upmove;
   _sendmove_predCmd.buttons = bits;
   const netSequence = cls.netcon != null ? (cls.netcon.sendSequence | 0) : -1;
-  CL_StoreCommand(_sendmove_predCmd, realtime, netSequence);
+  CL_StoreCommand(_sendmove_predCmd, host_timing.realtime, netSequence);
 
   if (USE_QW_COMMAND_EXTENSIONS === true) {
     // Request delta compression of entities (QW-style).

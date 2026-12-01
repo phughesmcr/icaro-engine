@@ -25,6 +25,12 @@ export interface ServerContext {
   sv: ServerState;
   /** server_static_t, persistent server info (server.ts) */
   svs: ServerState;
+  /**
+   * host.c: the skill the current level was spawned at, which can differ from
+   * the skill cvar the user changes meanwhile (SV_SpawnServer sets it,
+   * ED_LoadFromFile reads it)
+   */
+  current_skill: number;
   /** host.c: shuts down the server and client and unwinds to Host_Frame */
   Host_Error(error: string, ...args: unknown[]): never;
   /** host.c: frees the map's memory before a new one loads */
@@ -44,6 +50,7 @@ function _notRegistered(name: string): never {
 export const server_context: ServerContext = {
   sv: null,
   svs: null,
+  current_skill: 0,
   // COM_HostError calls host.js's Host_Error once it has loaded, and
   // otherwise throws a Host_Error-shaped Error (unit tests)
   Host_Error(error: string, ...args: unknown[]): never {

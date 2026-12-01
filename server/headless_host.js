@@ -59,11 +59,7 @@ import {
   COM_FetchPak,
   COM_SetLooseFileBasePaths,
 } from "../src/core/pak.js";
-import {
-  Host_Frame,
-  host_framecount,
-  Host_Init,
-} from "../src/games/quake/host.js";
+import { Host_Frame, Host_Init } from "../src/games/quake/host.js";
 import { CL_Host_Register } from "../src/games/quake/cl_host.js";
 import { Cbuf_AddText } from "../src/core/cmd.js";
 import { Mod_SetLoadClientAssets } from "../src/core/model.js";
@@ -90,6 +86,7 @@ import {
   Autosave_WriteMeta,
 } from "../src/platform/browser/autosave.js";
 import { GD_PAK_PATH, GD_PAK_SEQUENCE } from "./game_data.js";
+import { host_timing } from "../src/games/quake/host_state.ts";
 
 // One host frame per 72 Hz game tick. The margin keeps a frame whose summed
 // realtime came out a rounding error short of 1/72 from being skipped (with
@@ -391,9 +388,9 @@ export async function headless_init(opts = {}) {
  * 1/host_maxfps); the time still counts toward the next frame.
  */
 export function headless_frame(dt = HEADLESS_FRAMETIME) {
-  const before = host_framecount;
+  const before = host_timing.host_framecount;
   Host_Frame(dt);
-  return host_framecount !== before;
+  return host_timing.host_framecount !== before;
 }
 
 const _nextTask = () => new Promise((resolve) => setTimeout(resolve, 0));

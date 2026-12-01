@@ -38,11 +38,8 @@ import {
 } from "../../core/bspfile.ts";
 import { MAX_EDICTS } from "./quakedef.js";
 import { PR_ExecuteProgram } from "../../core/pr_exec.js";
-import {
-  EDICT_TO_PROG,
-  pr_global_struct,
-  PROG_TO_EDICT,
-} from "../../core/progs.js";
+import { EDICT_TO_PROG, PROG_TO_EDICT } from "../../core/progs.js";
+import { qcvm } from "../../core/progs_state.ts";
 
 // Pre-allocated scratch vectors for SV_RecursiveHullCheck (indexed by recursion depth).
 // Grow this pool on demand because valid BSP hulls can be deeper than the common case.
@@ -441,14 +438,14 @@ export function SV_TouchLinks(ent) {
         continue;
       }
 
-      const old_self = pr_global_struct.self;
-      const old_other = pr_global_struct.other;
-      pr_global_struct.self = EDICT_TO_PROG(touch);
-      pr_global_struct.other = EDICT_TO_PROG(ent);
-      pr_global_struct.time = sv.time;
+      const old_self = qcvm.pr_global_struct.self;
+      const old_other = qcvm.pr_global_struct.other;
+      qcvm.pr_global_struct.self = EDICT_TO_PROG(touch);
+      qcvm.pr_global_struct.other = EDICT_TO_PROG(ent);
+      qcvm.pr_global_struct.time = sv.time;
       PR_ExecuteProgram(touch.v.touch);
-      pr_global_struct.self = old_self;
-      pr_global_struct.other = old_other;
+      qcvm.pr_global_struct.self = old_self;
+      qcvm.pr_global_struct.other = old_other;
     }
   } finally {
     // free this call's slots (Hunk_FreeToLowMark)

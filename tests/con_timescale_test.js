@@ -1,6 +1,7 @@
 // Tests for the console slide under host_timescale (johnfitz, Ironwail
 // SCR_SetUpToDrawConsole) and the declared cls.demopaused field.
 
+import { host_timing } from "../src/games/quake/host_state.ts";
 await import("../src/render/gl_rsurf.js");
 globalThis.window = { devicePixelRatio: 1 }; // gl_draw.js sizes the virtual screen from it
 
@@ -26,7 +27,7 @@ Deno.test("the console slides at the same speed at any host_timescale", () => {
   scr.SCR_SetExternals({ cl, cls });
 
   const savedScale = host.host_timescale.value;
-  const savedFrametime = host.host_frametime;
+  const savedFrametime = host_timing.host_frametime;
   try {
     // host_frametime is real time * host_timescale (host.js _Host_FilterTime)
     for (const timescale of [0, 0.5, 2]) {
@@ -39,7 +40,7 @@ Deno.test("the console slides at the same speed at any host_timescale", () => {
       // for 0.1 s of real time, whatever the timescale
       cl.worldmodel = {};
       host.host_timescale.value = timescale;
-      host.set_host_frametime(0.1 * (timescale > 0 ? timescale : 1));
+      host_timing.host_frametime = 0.1 * (timescale > 0 ? timescale : 1);
       scr.SCR_SetUpToDrawConsole();
       assertEqual(
         Math.round((full - scr.scr_con_current) * 1000) / 1000,
@@ -49,7 +50,7 @@ Deno.test("the console slides at the same speed at any host_timescale", () => {
     }
   } finally {
     host.host_timescale.value = savedScale;
-    host.set_host_frametime(savedFrametime);
+    host_timing.host_frametime = savedFrametime;
   }
 });
 

@@ -1,6 +1,7 @@
 // Input handling tests for in_web.js / touch.js (port-review IN-1, IN-2, IN-4, IN-5)
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
+import { host_timing } from "../src/games/quake/host_state.ts";
 await import("../src/render/gl_rsurf.js");
 
 const cmd = await import("../src/core/cmd.js");
@@ -1484,7 +1485,7 @@ Deno.test("IN-5: every numpad code maps as WinQuake scantokey does", () => {
 
 // Residual coverage: XR, touch menu, fullscreen race, touch run speed
 
-const host = await import("../src/games/quake/host.js");
+await import("../src/games/quake/host.js");
 const cvarModule = await import("../src/core/cvar.js");
 const client = await import("../src/games/quake/client.js");
 
@@ -2040,7 +2041,7 @@ Deno.test("IN-3: XR snap turn needs the stick back near centre; smooth turn foll
         input.IN_Move({ forwardmove: 0, sidemove: 0, upmove: 0 });
       const yaw = () => client.cl.viewangles[1];
       const savedYaw = yaw();
-      const savedFrametime = host.host_frametime;
+      const savedFrametime = host_timing.host_frametime;
       client.cl.viewangles[1] = 0;
 
       try {
@@ -2068,7 +2069,7 @@ Deno.test("IN-3: XR snap turn needs the stick back near centre; smooth turn foll
 
         // Smooth turn: 280 deg/s by default
         cvarModule.Cvar_Set("xr_snapturn", "0");
-        host.set_host_frametime(0.01);
+        host_timing.host_frametime = 0.01;
         xr.lookX = 1;
         client.cl.viewangles[1] = 0;
         move();
@@ -2090,7 +2091,7 @@ Deno.test("IN-3: XR snap turn needs the stick back near centre; smooth turn foll
       } finally {
         cvarModule.Cvar_Set("xr_snapturn", "0");
         cvarModule.Cvar_Set("xr_turnspeed", "280");
-        host.set_host_frametime(savedFrametime);
+        host_timing.host_frametime = savedFrametime;
         client.cl.viewangles[1] = savedYaw;
         xr.lookX = 0;
       }

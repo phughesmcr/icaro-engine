@@ -12,8 +12,6 @@ import {
   MOVETYPE_NOCLIP,
   sv_maxspeed,
   SV_Physics_Noclip,
-  SV_SetFrametime,
-  SV_SetPlayer,
 } from "../src/games/quake/sv_phys.js";
 import { sv_altnoclip, SV_ClientThink } from "../src/games/quake/sv_user.js";
 import { SV_TestState } from "./sv_test_state.js";
@@ -28,6 +26,7 @@ import {
   pmove,
 } from "../src/games/quake/pmove.js";
 import { CL_InitPrediction } from "../src/games/quake/cl_pred.js";
+import { host_state, host_timing } from "../src/games/quake/host_state.ts";
 
 function assert(cond, message) {
   if (!cond) {
@@ -70,8 +69,8 @@ function makeNoclipPlayer(origin) {
 // The view angles used below are multiples of 360 / 65536 degrees, so the
 // MSG_WriteAngle16 round trip and CL_QuantizeAngle leave them unchanged.
 function serverFrame(ent, viewangles, move, dt) {
-  SV_SetFrametime(dt);
-  SV_SetPlayer(ent);
+  host_timing.host_frametime = dt;
+  host_state.sv_player = ent;
   ent.v.v_angle.set(viewangles);
   hostClient.cmd.forwardmove = move[0];
   hostClient.cmd.sidemove = move[1];

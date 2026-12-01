@@ -1,3 +1,5 @@
+import { host_timing } from "../src/games/quake/host_state.ts";
+
 // Bootstrap the renderer's existing circular module graph in its safe order.
 const gl_rsurf = await import("../src/render/gl_rsurf.js");
 
@@ -741,10 +743,10 @@ Deno.test("R_DrawWorld advances the underwater warp time from realtime", async (
   try {
     gl_rmain.set_r_worldentity({ model: null, frame: 0 }); // R_Init's entity_t
 
-    // realtime += 7.25. host.js has no realtime setter, so this stays for the
-    // rest of the file; no other test here reads the clock.
+    // realtime += 7.25, which stays for the rest of the file; no other test
+    // here reads the clock.
     host._Host_FilterTime(7.25);
-    const expected = gl_rsurf.R_WaterWarpTime(host.realtime);
+    const expected = gl_rsurf.R_WaterWarpTime(host_timing.realtime);
     if (expected === oldValue) {
       throw new Error(
         "realtime did not move the warp time; the test proves nothing",

@@ -10,27 +10,15 @@ import { PR_InitBuiltins } from "../src/games/quake/pr_cmds.js";
 import { OFS_PARM0 } from "../src/core/pr_comp.js";
 import {
   PR_AppendString,
-  pr_argc,
-  pr_builtins,
   PR_ClearZoneStrings,
-  pr_globals_float,
-  pr_globals_int,
-  pr_numbuiltins,
-  PR_SetArgc,
-  PR_SetBuiltins,
-  PR_SetGlobalsFloat,
-  PR_SetGlobalsInt,
   PR_SetStringsData,
-  PR_SetStringTempOfs,
-  PR_SetSV,
-  pr_string_temp_ofs,
-  pr_strings_data,
   STRINGTEMP_BUFFERS,
   STRINGTEMP_LENGTH,
-  sv,
 } from "../src/core/progs.js";
 import { svs } from "../src/games/quake/server.ts";
 import { svc_centerprint, svc_print } from "../src/games/quake/protocol.js";
+import { qcvm } from "../src/core/progs_state.ts";
+import { server_context } from "../src/core/server_context.ts";
 
 // %s and %d are the only conversions these messages use
 const format = (fmt, args) =>
@@ -147,50 +135,51 @@ function useLanguage(lang) {
 // Fresh globals, string table and builtins; returns a restore function
 function setupProgs() {
   const saved = {
-    pr_builtins,
-    pr_numbuiltins,
-    pr_globals_float,
-    pr_globals_int,
-    pr_strings_data,
-    pr_string_temp_ofs,
-    pr_argc,
-    sv,
+    pr_builtins: qcvm.pr_builtins,
+    pr_numbuiltins: qcvm.pr_numbuiltins,
+    pr_globals_float: qcvm.pr_globals_float,
+    pr_globals_int: qcvm.pr_globals_int,
+    pr_strings_data: qcvm.pr_strings_data,
+    pr_string_temp_ofs: qcvm.pr_string_temp_ofs,
+    pr_argc: qcvm.pr_argc,
+    sv: server_context.sv,
   };
 
   const buffer = new ArrayBuffer(64 * 4);
-  PR_SetGlobalsFloat(new Float32Array(buffer));
-  PR_SetGlobalsInt(new Int32Array(buffer));
+  qcvm.pr_globals_float = new Float32Array(buffer);
+  qcvm.pr_globals_int = new Int32Array(buffer);
   PR_SetStringsData(new Uint8Array(1 + STRINGTEMP_BUFFERS * STRINGTEMP_LENGTH));
-  PR_SetStringTempOfs(1);
+  qcvm.pr_string_temp_ofs = 1;
   PR_ClearZoneStrings();
   PR_InitBuiltins();
 
   return () => {
-    PR_SetBuiltins(saved.pr_builtins, saved.pr_numbuiltins);
-    PR_SetGlobalsFloat(saved.pr_globals_float);
-    PR_SetGlobalsInt(saved.pr_globals_int);
+    qcvm.pr_builtins = saved.pr_builtins;
+    qcvm.pr_numbuiltins = saved.pr_numbuiltins;
+    qcvm.pr_globals_float = saved.pr_globals_float;
+    qcvm.pr_globals_int = saved.pr_globals_int;
     PR_SetStringsData(saved.pr_strings_data);
-    PR_SetStringTempOfs(saved.pr_string_temp_ofs);
-    PR_SetArgc(saved.pr_argc);
-    PR_SetSV(saved.sv);
+    qcvm.pr_string_temp_ofs = saved.pr_string_temp_ofs;
+    qcvm.pr_argc = saved.pr_argc;
+    server_context.sv = saved.sv;
     PR_ClearZoneStrings();
   };
 }
 
 // Calls builtin n with numbers (floats), strings or { ent } as parameters
 function call(n, ...parms) {
-  PR_SetArgc(parms.length);
+  qcvm.pr_argc = parms.length;
   parms.forEach((p, i) => {
     const o = OFS_PARM0 + i * 3;
     if (typeof p === "string") {
-      pr_globals_int[o] = PR_AppendString(p);
+      qcvm.pr_globals_int[o] = PR_AppendString(p);
     } else if (typeof p === "object") {
-      pr_globals_int[o] = p.ent;
+      qcvm.pr_globals_int[o] = p.ent;
     } else {
-      pr_globals_float[o] = p;
+      qcvm.pr_globals_float[o] = p;
     }
   });
-  pr_builtins[n]();
+  qcvm.pr_builtins[n]();
 }
 
 // dprint (#25) runs PF_VarString( 0 ) and hands the result to Con_DPrintf
@@ -351,11 +340,11 @@ Deno.test("sprint, centerprint and WriteString send the resolved text", () => {
     common.SZ_Alloc(datagram, 256);
     svs.maxclients = 1;
     svs.clients = [{ message }];
-    PR_SetSV({
+    server_context.sv = {
       edicts: [0, 1].map((index) => ({ index })),
       num_edicts: 2,
       datagram,
-    });
+    };
 
     // sprint(client, s, ...): PF_VarString( 1 ) takes its arguments after the format
     call(24, { ent: 1 }, "$qc_item_health", "15");

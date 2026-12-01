@@ -3,6 +3,8 @@
 // updates currentammo so the status bar shows the new count.
 
 import { TD_Mount } from "./test_data.js";
+import { host_state } from "../src/games/quake/host_state.ts";
+import { qcvm } from "../src/core/progs_state.ts";
 
 await import("../src/render/gl_rsurf.js");
 const common = await import("../src/core/common.js");
@@ -74,8 +76,8 @@ Deno.test("god, notarget and give follow Ironwail on shareware start", async () 
     c.edict = progs.EDICT_NUM(1);
     // not a guest (Host_ClientIsGuest): guests get no cheats
     c.privileged = true;
-    server.set_host_client(c);
-    sv_phys.SV_SetPlayer(c.edict);
+    host_state.host_client = c;
+    host_state.sv_player = c.edict;
     const v = c.edict.v;
     const run = (text) =>
       output(() => cmd.Cmd_ExecuteString(text, cmd.src_client));
@@ -101,7 +103,7 @@ Deno.test("god, notarget and give follow Ironwail on shareware start", async () 
     assertEqual(has(sv_phys.FL_GODMODE), false, "god abc is off");
 
     // id's deathmatch gate stays: an unprivileged player can't cheat
-    const pr_global_struct = progs.pr_global_struct;
+    const pr_global_struct = qcvm.pr_global_struct;
     const oldDeathmatch = pr_global_struct.deathmatch;
     try {
       pr_global_struct.deathmatch = 1;
@@ -155,7 +157,7 @@ Deno.test("god, notarget and give follow Ironwail on shareware start", async () 
     run("give n 11");
     assertEqual(v.currentammo, 9, "other ammo leaves currentammo");
   } finally {
-    server.set_host_client(null);
+    host_state.host_client = null;
     host.Host_ShutdownServer(false);
     client.cls.state = oldState;
   }

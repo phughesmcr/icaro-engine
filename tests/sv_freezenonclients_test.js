@@ -3,25 +3,7 @@
 
 import { OFS_RETURN, OP_CALL0, OP_DONE } from "../src/core/pr_comp.js";
 import { PR_AllocEdicts } from "../src/core/pr_edict.js";
-import {
-  pr_builtins,
-  pr_functions,
-  pr_globals_float,
-  pr_globals_int,
-  pr_numbuiltins,
-  PR_SetBuiltins,
-  PR_SetFunctions,
-  PR_SetGlobalsFloat,
-  PR_SetGlobalsInt,
-  PR_SetProgs,
-  PR_SetStatements,
-  PR_SetSV,
-  PR_SetSVS,
-  pr_statements,
-  progs,
-  sv as progs_sv,
-  svs as progs_svs,
-} from "../src/core/progs.js";
+import { PR_SetStatements } from "../src/core/progs.js";
 import {
   MOVETYPE_NONE,
   sv as server_sv,
@@ -29,6 +11,8 @@ import {
 } from "../src/games/quake/server.ts";
 import { sv_freezenonclients, SV_Physics } from "../src/games/quake/sv_phys.js";
 import { SV_TestState } from "./sv_test_state.js";
+import { qcvm } from "../src/core/progs_state.ts";
+import { server_context } from "../src/core/server_context.ts";
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {
@@ -46,15 +30,15 @@ const G_RECORD = 30; // global holding the recorder builtin's function number
 // Returns what each frame ran and the server time after it.
 function runFrames() {
   const saved = {
-    progs,
-    pr_builtins,
-    pr_numbuiltins,
-    pr_functions,
-    pr_globals_float,
-    pr_globals_int,
-    pr_statements,
-    progs_sv,
-    progs_svs,
+    progs: qcvm.progs,
+    pr_builtins: qcvm.pr_builtins,
+    pr_numbuiltins: qcvm.pr_numbuiltins,
+    pr_functions: qcvm.pr_functions,
+    pr_globals_float: qcvm.pr_globals_float,
+    pr_globals_int: qcvm.pr_globals_int,
+    pr_statements: qcvm.pr_statements,
+    progs_sv: server_context.sv,
+    progs_svs: server_context.svs,
     cvar: [sv_freezenonclients.string, sv_freezenonclients.value],
   };
 
@@ -81,10 +65,11 @@ function runFrames() {
 
   try {
     const buffer = new ArrayBuffer(64 * 4);
-    PR_SetGlobalsFloat(new Float32Array(buffer));
-    PR_SetGlobalsInt(new Int32Array(buffer));
-    pr_globals_int[G_RECORD] = 2;
-    PR_SetBuiltins([null, () => ran.push(gs.self)], 2);
+    qcvm.pr_globals_float = new Float32Array(buffer);
+    qcvm.pr_globals_int = new Int32Array(buffer);
+    qcvm.pr_globals_int[G_RECORD] = 2;
+    qcvm.pr_builtins = [null, () => ran.push(gs.self)];
+    qcvm.pr_numbuiltins = 2;
 
     // function 1 calls builtin #1 (function 2), which records self
     const fn = (first_statement) => ({
@@ -96,15 +81,15 @@ function runFrames() {
       numparms: 0,
       parm_size: [],
     });
-    PR_SetFunctions([null, fn(0), fn(-1)]);
+    qcvm.pr_functions = [null, fn(0), fn(-1)];
     PR_SetStatements([
       { op: OP_CALL0, a: G_RECORD, b: 0, c: 0 },
       { op: OP_DONE, a: OFS_RETURN, b: 0, c: 0 },
     ]);
-    PR_SetProgs({ numfunctions: 3 });
+    qcvm.progs = { numfunctions: 3 };
 
-    PR_SetSV(sv);
-    PR_SetSVS(server_svs);
+    server_context.sv = sv;
+    server_context.svs = server_svs;
 
     // world (0) and a non-client (2) both think this frame; 1 is a live
     // client, whose PlayerPreThink and PlayerPostThink record it
@@ -131,14 +116,15 @@ function runFrames() {
 
     return frames;
   } finally {
-    PR_SetProgs(saved.progs);
-    PR_SetBuiltins(saved.pr_builtins, saved.pr_numbuiltins);
-    PR_SetFunctions(saved.pr_functions);
-    PR_SetGlobalsFloat(saved.pr_globals_float);
-    PR_SetGlobalsInt(saved.pr_globals_int);
+    qcvm.progs = saved.progs;
+    qcvm.pr_builtins = saved.pr_builtins;
+    qcvm.pr_numbuiltins = saved.pr_numbuiltins;
+    qcvm.pr_functions = saved.pr_functions;
+    qcvm.pr_globals_float = saved.pr_globals_float;
+    qcvm.pr_globals_int = saved.pr_globals_int;
     PR_SetStatements(saved.pr_statements);
-    PR_SetSV(saved.progs_sv);
-    PR_SetSVS(saved.progs_svs);
+    server_context.sv = saved.progs_sv;
+    server_context.svs = saved.progs_svs;
     restore();
     sv_freezenonclients.string = saved.cvar[0];
     sv_freezenonclients.value = saved.cvar[1];

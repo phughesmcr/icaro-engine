@@ -80,15 +80,6 @@ import {
   coop,
   deathmatch,
   fraglimit,
-  host_client,
-  host_frametime,
-  host_netaccum,
-  host_netframetime,
-  host_netinterval,
-  host_time,
-  host_timing,
-  realtime,
-  set_host_client,
   skill,
   sv,
   svs,
@@ -100,8 +91,9 @@ import { SV_BroadcastPrintf } from "./sv_send.ts";
 // The QuakeC builtins (PR_RegisterProfile's initBuiltins)
 import "./pr_cmds.js";
 import { ca_connected, cl, cls } from "./client.js";
-import { pr_global_struct } from "../../core/progs.js";
 import { Host_InitCommands, Host_MaybeOfferContinue } from "./host_cmd.js";
+import { host_state, host_timing } from "./host_state.ts";
+import { qcvm } from "../../core/progs_state.ts";
 
 // Client host hooks registered by cl_host.js (browser/headless client) so the
 // dedicated server never imports client, renderer, or Three.js modules.
@@ -141,16 +133,11 @@ export function Host_SetClientHooks(hooks) {
 //
 // Memory is cleared / released when a server or client begins, not when they end.
 
-export let host_parms = null;
-
-export let host_initialized = false;
+// host_parms, host_initialized, host_basepal, host_colormap and host_client
+// are host_state's fields, and the timing globals host_timing's
+// (host_state.ts).
 
 let oldrealtime = 0;
-
-// host_client is imported from server.ts (canonical copy)
-
-export let host_basepal = null;
-export let host_colormap = null;
 
 const host_framerate = new cvar_t("host_framerate", "0"); // set for slow motion
 // johnfitz: scales game time (0.5 = half speed); 0 is off
@@ -188,11 +175,6 @@ export const campaign = new cvar_t("campaign", "0");
 export const horde = new cvar_t("horde", "0");
 export const sv_cheats = new cvar_t("sv_cheats", "0");
 
-// For tests and Host_Frame; the one copy is server.ts's host_timing
-export function set_host_frametime(v) {
-  host_timing.host_frametime = v;
-}
-
 /**
  * Renderer/network isolation (QuakeSpasm/Ironwail host_netinterval, Max_Fps_f).
  * When it is on, render frames run at up to host_maxfps while CL_SendCmd and
@@ -210,30 +192,12 @@ let host_rawframetime = 0;
 // render time since the view last turned (CL_AccumulateCmd)
 let host_lookframetime = 0;
 
-// For tests: the isolation state cl_pred.js reads
-export function set_host_netinterval(v) {
-  host_timing.host_netinterval = v;
-}
-
-export function set_host_netaccum(v) {
-  host_timing.host_netaccum = v;
-}
-
 // Re-exported from server.ts under the names the client modules import from
-// here: set_host_client, sv (client-side prediction), the game cvars, and the
-// host timing, whose one copy is server.ts's (host_timing writes it). Phase 3
-// moves the importers.
+// here: sv (client-side prediction) and the game cvars.
 export {
   coop,
   deathmatch,
   fraglimit,
-  host_framecount,
-  host_frametime,
-  host_netaccum,
-  host_netframetime,
-  host_netinterval,
-  realtime,
-  set_host_client,
   skill,
   sv,
   teamplay,
@@ -342,7 +306,7 @@ export function Host_FindMaxClients() {
 // Host_Init
 
 export async function Host_Init(parms) {
-  host_parms = parms;
+  host_state.host_parms = parms;
 
   Memory_Init();
   Cbuf_Init();
@@ -381,25 +345,25 @@ export async function Host_Init(parms) {
   // Load palette and colormap from pak
   const paletteData = COM_LoadFile("gfx/palette.lmp");
   if (paletteData) {
-    host_basepal = new Uint8Array(paletteData);
+    host_state.host_basepal = new Uint8Array(paletteData);
   } else {
     Con_Printf("Warning: gfx/palette.lmp not found\n");
   }
 
   const colormapData = COM_LoadFile("gfx/colormap.lmp");
   if (colormapData) {
-    host_colormap = new Uint8Array(colormapData);
+    host_state.host_colormap = new Uint8Array(colormapData);
   } else {
     Con_Printf("Warning: gfx/colormap.lmp not found\n");
   }
 
   if (_clientHooks.initClient !== null) {
     await _clientHooks.initClient({
-      host_basepal,
-      host_colormap,
-      getHostTime: () => host_time,
-      getRealtime: () => realtime,
-      getHostFrametime: () => host_frametime,
+      host_basepal: host_state.host_basepal,
+      host_colormap: host_state.host_colormap,
+      getHostTime: () => host_timing.host_time,
+      getRealtime: () => host_timing.realtime,
+      getHostFrametime: () => host_timing.host_frametime,
       developer,
     });
   }
@@ -440,7 +404,7 @@ export async function Host_Init(parms) {
 
   LOC_Init(); // for 2021 rerelease support (Ironwail host.c)
 
-  host_initialized = true;
+  host_state.host_initialized = true;
 
   Sys_Printf("Host_Init complete\n");
 }
@@ -448,8 +412,8 @@ export async function Host_Init(parms) {
 /** Runs server simulation for the current frame */
 export function Host_ServerFrame() {
   // run the world state
-  if (pr_global_struct) {
-    pr_global_struct.frametime = host_frametime;
+  if (qcvm.pr_global_struct) {
+    qcvm.pr_global_struct.frametime = host_timing.host_frametime;
   }
 
   // set the time and clear the general datagram
@@ -579,8 +543,8 @@ function _Host_Frame_Internal(time) {
 
   NET_Poll();
 
-  if (host_netinterval === 0) {
-    host_timing.host_netframetime = host_frametime;
+  if (host_timing.host_netinterval === 0) {
+    host_timing.host_netframetime = host_timing.host_frametime;
 
     // if running the server locally, make intentions now
     if (sv.active && _clientHooks.sendCmd !== null) {
@@ -604,7 +568,7 @@ function _Host_Frame_Internal(time) {
     _Host_NetFrame();
   }
 
-  host_timing.host_time += host_frametime;
+  host_timing.host_time += host_timing.host_frametime;
 
   // fetch results from server
   if (cls.state === ca_connected && _clientHooks.readFromServer !== null) {
@@ -691,7 +655,7 @@ function Host_UpdateNetInterval() {
     interval = HOST_NETINTERVAL;
   }
 
-  if (interval === host_netinterval) {
+  if (interval === host_timing.host_netinterval) {
     return;
   }
 
@@ -716,13 +680,13 @@ export function _Host_FilterTime(time) {
 
   Host_UpdateNetInterval();
 
-  if (host_netinterval === 0) {
+  if (host_timing.host_netinterval === 0) {
     // Don't run too fast - cap at 72 FPS (host_maxfps, 72 or below;
     // QuakeSpasm clamps it to 10 or more)
     // This prevents packets from flooding out and keeps physics consistent
     if (
       cls.timedemo !== true &&
-      realtime - oldrealtime < 1.0 / Math.max(10, host_maxfps.value)
+      host_timing.realtime - oldrealtime < 1.0 / Math.max(10, host_maxfps.value)
     ) {
       return false; // framerate is too high
     }
@@ -743,9 +707,9 @@ export function _Host_FilterTime(time) {
     }
   }
 
-  host_rawframetime = realtime - oldrealtime;
+  host_rawframetime = host_timing.realtime - oldrealtime;
   host_timing.host_frametime = host_rawframetime;
-  oldrealtime = realtime;
+  oldrealtime = host_timing.realtime;
 
   // johnfitz -- host_timescale is more intuitive than host_framerate.
   // As in Ironwail, a scaled frame skips the long/short frame clamp.
@@ -755,10 +719,10 @@ export function _Host_FilterTime(time) {
     host_timing.host_frametime = host_framerate.value;
   } else {
     // don't allow really long or short frames
-    if (host_frametime > 0.1) {
+    if (host_timing.host_frametime > 0.1) {
       host_timing.host_frametime = 0.1;
     }
-    if (host_frametime < 0.001) {
+    if (host_timing.host_frametime < 0.001) {
       host_timing.host_frametime = 0.001;
     }
   }
@@ -785,14 +749,17 @@ export function _Host_NetFrame() {
   if (dt > 0.2) dt = 0.2; // Ironwail's CLAMP( 0.0, time, 0.2 )
   host_timing.host_netaccum += dt;
 
-  const tick = Host_NetTickTime(host_netaccum, host_netinterval);
+  const tick = Host_NetTickTime(
+    host_timing.host_netaccum,
+    host_timing.host_netinterval,
+  );
   if (tick === 0) {
     if (
       _clientHooks.accumulateCmd !== null && _clientHooks.accumulateCmd()
     ) {
       host_lookframetime = 0;
     } else {
-      host_lookframetime += host_frametime;
+      host_lookframetime += host_timing.host_frametime;
     }
     return;
   }
@@ -811,7 +778,7 @@ export function _Host_NetFrame() {
     host_timing.host_netframetime = tick > 0.1 ? 0.1 : tick;
   }
 
-  let lookframetime = host_lookframetime + host_frametime;
+  let lookframetime = host_lookframetime + host_timing.host_frametime;
   if (lookframetime > 0.1) {
     lookframetime = 0.1;
   }
@@ -823,12 +790,12 @@ export function _Host_NetFrame() {
   }
 
   if (sv.active) {
-    const renderframetime = host_frametime;
-    set_host_frametime(host_netframetime);
+    const renderframetime = host_timing.host_frametime;
+    host_timing.host_frametime = host_timing.host_netframetime;
     try {
       Host_ServerFrame();
     } finally {
-      set_host_frametime(renderframetime);
+      host_timing.host_frametime = renderframetime;
     }
   }
 
@@ -842,7 +809,7 @@ export function _Host_NetFrame() {
 // CL_SendCmd with host_frametime set to lookframetime
 function _Host_SendCmd(lookframetime) {
   if (_clientHooks.sendCmd === null) return;
-  const renderframetime = host_frametime;
+  const renderframetime = host_timing.host_frametime;
   host_timing.host_frametime = lookframetime;
   try {
     _clientHooks.sendCmd();
@@ -965,13 +932,19 @@ export function Host_ShutdownServer(crash) {
   do {
     count = 0;
     for (let i = 0; i < svs.maxclients; i++) {
-      set_host_client(svs.clients[i]);
-      if (host_client.active && host_client.message.cursize > 0) {
-        if (NET_CanSendMessage(host_client.netconnection)) {
-          NET_SendMessage(host_client.netconnection, host_client.message);
-          SZ_Clear(host_client.message);
+      host_state.host_client = svs.clients[i];
+      if (
+        host_state.host_client.active &&
+        host_state.host_client.message.cursize > 0
+      ) {
+        if (NET_CanSendMessage(host_state.host_client.netconnection)) {
+          NET_SendMessage(
+            host_state.host_client.netconnection,
+            host_state.host_client.message,
+          );
+          SZ_Clear(host_state.host_client.message);
         } else {
-          NET_GetMessage(host_client.netconnection);
+          NET_GetMessage(host_state.host_client.netconnection);
           count++;
         }
       }
@@ -995,7 +968,7 @@ export function Host_ShutdownServer(crash) {
   // drop all active clients
   for (let i = 0; i < svs.maxclients; i++) {
     if (svs.clients[i] != null && svs.clients[i].active) {
-      set_host_client(svs.clients[i]);
+      host_state.host_client = svs.clients[i];
       SV_DropClient(crash);
     }
   }
@@ -1036,7 +1009,7 @@ export function Host_PageHide() {
 const CONFIG_STORAGE_KEY = "quake_config";
 
 export function Host_WriteConfiguration() {
-  if (host_initialized !== true) {
+  if (host_state.host_initialized !== true) {
     return;
   }
 
@@ -1049,13 +1022,13 @@ export function Host_WriteConfiguration() {
 
 /** Cleanly shut down everything */
 export function Host_Shutdown() {
-  if (!host_initialized) {
+  if (!host_state.host_initialized) {
     return;
   }
 
   Host_WriteConfiguration();
 
-  host_initialized = false;
+  host_state.host_initialized = false;
 
   // Shutdown subsystems in reverse order
   if (_clientHooks.shutdownClient !== null) {
@@ -1068,4 +1041,4 @@ export function Host_Shutdown() {
 }
 
 Cmd_SetDefaultCfg(default_cfg);
-INPUT_RegisterPort({ getHostFrametime: () => host_frametime });
+INPUT_RegisterPort({ getHostFrametime: () => host_timing.host_frametime });

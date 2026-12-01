@@ -318,75 +318,9 @@ export const coop = new cvar_t("coop", "0"); // 0 or 1
 export const svs = new server_static_t(); // persistant server info
 export const sv = new server_t(); // local server
 
-export let host_client: client_t | null = null; // current client being processed
-export function set_host_client(v: client_t | null) {
-  host_client = v;
-}
-
-// sv_user.c: the edict of host_client, set by SV_RunClients
-export let sv_player: edict_t | null = null;
-export function set_sv_player(v: edict_t | null) {
-  sv_player = v;
-}
-
-// Host timing: the globals host.c defines and quakedef.h extern's. One copy,
-// written through host_timing; host.js re-exports the names for the client
-// modules that import them from there. Not a C struct: in C these are plain
-// globals, and the fields keep their names.
-export let realtime = 0; // without any filtering or bounding
-export let host_frametime = 0;
-export let host_time = 0;
-export let host_framecount = 0; // incremented every frame, never reset
-// Renderer/network isolation (QuakeSpasm/Ironwail; see host.js)
-export let host_netinterval = 0;
-export let host_netframetime = 0;
-export let host_netaccum = 0;
-
-/** The owner of the host timing above: every write goes through it. */
-export const host_timing = {
-  get realtime() {
-    return realtime;
-  },
-  set realtime(v) {
-    realtime = v;
-  },
-  get host_frametime() {
-    return host_frametime;
-  },
-  set host_frametime(v) {
-    host_frametime = v;
-  },
-  get host_time() {
-    return host_time;
-  },
-  set host_time(v) {
-    host_time = v;
-  },
-  get host_framecount() {
-    return host_framecount;
-  },
-  set host_framecount(v) {
-    host_framecount = v;
-  },
-  get host_netinterval() {
-    return host_netinterval;
-  },
-  set host_netinterval(v) {
-    host_netinterval = v;
-  },
-  get host_netframetime() {
-    return host_netframetime;
-  },
-  set host_netframetime(v) {
-    host_netframetime = v;
-  },
-  get host_netaccum() {
-    return host_netaccum;
-  },
-  set host_netaccum(v) {
-    host_netaccum = v;
-  },
-};
+// host_client and sv_player are host_state's, and the host timing
+// host_timing's (host_state.ts): those import nothing, so every module can
+// read them.
 
 PR_RegisterProfile({
   ss_active,

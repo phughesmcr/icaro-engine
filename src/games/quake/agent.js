@@ -48,7 +48,7 @@ import {
 } from "../../core/cmd.js";
 import { Cvar_FindVar } from "../../core/cvar.js";
 import { IN_SetAgentDriven } from "../../platform/input_port.ts";
-import { deathmatch, Host_Frame, host_framecount, skill } from "./host.js";
+import { deathmatch, Host_Frame, skill } from "./host.js";
 import { NET_CanSendMessage } from "../../core/net_main.js";
 import { Con_SetAgentHook } from "../../core/console.js";
 import { SCR_SetAgentHook, SCR_UpdateScreen } from "./gl_screen.js";
@@ -92,7 +92,7 @@ import {
   key_message,
 } from "../../core/keys.js";
 import { sv } from "./server.ts";
-import { PR_GetString, pr_globals_int } from "../../core/progs.js";
+import { PR_GetString } from "../../core/progs.js";
 import {
   SV_HullPointContents,
   SV_RecursiveHullCheck,
@@ -118,6 +118,8 @@ import {
   NAV_NODE_SLIME,
   NAV_NODE_WATER,
 } from "./nav.js";
+import { host_timing } from "./host_state.ts";
+import { qcvm } from "../../core/progs_state.ts";
 
 export const AGENT_TIC = 1 / 72; // one step tic: one 72 Hz game tick
 
@@ -1689,8 +1691,8 @@ async function Agent_CommandNow(text) {
     // One frame lets it take effect (an impulse rides on the next move)
     if (agent_mode === "lockstep") Agent_Tic();
     else {
-      const frame = host_framecount;
-      await Agent_WaitFor(() => host_framecount !== frame, 1000);
+      const frame = host_timing.host_framecount;
+      await Agent_WaitFor(() => host_timing.host_framecount !== frame, 1000);
     }
     await Agent_WaitReply();
   }
@@ -1730,8 +1732,8 @@ async function Agent_WaitReply() {
   if (Agent_Forwarding() === false) return;
   await Agent_WaitFor(() => Agent_Forwarding() === false, 1000);
   if (sv.active === true) return;
-  const frame = host_framecount;
-  await Agent_WaitFor(() => host_framecount - frame >= 2, 1000);
+  const frame = host_timing.host_framecount;
+  await Agent_WaitFor(() => host_timing.host_framecount - frame >= 2, 1000);
 }
 
 /**
@@ -2499,8 +2501,8 @@ export function Agent_StateHash() {
   if (sv.active !== true) return "";
   hash_time[0] = sv.time;
   let h = fnv(fnv(0x811c9dc5, hash_time_bits[0]), hash_time_bits[1]);
-  for (let i = 0; i < pr_globals_int.length; i++) {
-    h = fnv(h, pr_globals_int[i]);
+  for (let i = 0; i < qcvm.pr_globals_int.length; i++) {
+    h = fnv(h, qcvm.pr_globals_int[i]);
   }
   for (let e = 0; e < sv.num_edicts; e++) {
     const ent = sv.edicts[e];

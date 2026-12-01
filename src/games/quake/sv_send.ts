@@ -31,8 +31,9 @@ import {
   svc_print,
   svc_sound,
 } from "./protocol.js";
-import { host_client, sv, svs } from "./server.ts";
+import { sv, svs } from "./server.ts";
 import type { client_t } from "./server.ts";
+import { host_state } from "./host_state.ts";
 
 // EVENT MESSAGES
 
@@ -305,9 +306,9 @@ export function SV_ClientPrintf(fmt: string, ...args: unknown[]) {
   }
 
   // Write to host_client's message buffer
-  if (host_client && host_client.message) {
-    MSG_WriteByte(host_client.message, svc_print);
-    MSG_WriteString(host_client.message, msg);
+  if (host_state.host_client && host_state.host_client.message) {
+    MSG_WriteByte(host_state.host_client.message, svc_print);
+    MSG_WriteString(host_state.host_client.message, msg);
   }
 }
 

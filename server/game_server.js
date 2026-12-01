@@ -44,7 +44,7 @@ import {
   SV_SendClientMessages,
   SV_SpawnServer,
 } from "../src/games/quake/sv_main.js";
-import { SV_Physics, SV_SetFrametime } from "../src/games/quake/sv_phys.js";
+import { SV_Physics } from "../src/games/quake/sv_phys.js";
 import { SV_RunClients } from "../src/games/quake/sv_user.js";
 import { client_t, sv, svs } from "../src/games/quake/server.ts";
 import {
@@ -107,6 +107,7 @@ import {
   MAX_PLAYERS_LIMIT,
 } from "./room_process_manager.ts";
 import { GD_MAPS, GD_PAK } from "./game_data.js";
+import { host_timing } from "../src/games/quake/host_state.ts";
 
 // Server configuration
 export function createConfig() {
@@ -632,7 +633,7 @@ function Host_ServerFrame() {
   realtime += host_frametime;
 
   // Set frametime for physics modules
-  SV_SetFrametime(host_frametime);
+  host_timing.host_frametime = host_frametime;
 
   // Heartbeat logging — runs before sv.active check so we can detect
   // whether the game loop is alive even when the server is inactive

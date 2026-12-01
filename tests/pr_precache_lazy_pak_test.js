@@ -3,6 +3,8 @@
 // Arcane Dimensions' maps/ad_brk/rock25.bsp on ad_tears.
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
+import { qcvm } from "../src/core/progs_state.ts";
+import { server_context } from "../src/core/server_context.ts";
 await import("../src/render/gl_rsurf.js");
 const { com_modified, COM_SetModified } = await import("../src/core/common.js");
 const {
@@ -70,35 +72,36 @@ function stubFetch(pak) {
 // Calls the precache_model builtin on name, as a spawn function does
 function precacheModel(name) {
   const old = {
-    builtins: progs.pr_builtins,
-    numbuiltins: progs.pr_numbuiltins,
-    globalsFloat: progs.pr_globals_float,
-    globalsInt: progs.pr_globals_int,
-    strings: progs.pr_strings_data,
-    sv: progs.sv,
+    builtins: qcvm.pr_builtins,
+    numbuiltins: qcvm.pr_numbuiltins,
+    globalsFloat: qcvm.pr_globals_float,
+    globalsInt: qcvm.pr_globals_int,
+    strings: qcvm.pr_strings_data,
+    sv: server_context.sv,
     state: sv.state,
     precache: sv.model_precache,
     models: sv.models,
   };
   try {
     const globals = new ArrayBuffer(64 * 4);
-    progs.PR_SetGlobalsFloat(new Float32Array(globals));
-    progs.PR_SetGlobalsInt(new Int32Array(globals));
+    qcvm.pr_globals_float = new Float32Array(globals);
+    qcvm.pr_globals_int = new Int32Array(globals);
     progs.PR_SetStringsData(new TextEncoder().encode("\0" + name + "\0"));
     PR_InitBuiltins();
-    progs.PR_SetSV(sv);
+    server_context.sv = sv;
     sv.state = ss_loading;
     sv.model_precache = [""];
     sv.models = [null];
-    progs.pr_globals_int[OFS_PARM0] = 1;
-    progs.pr_builtins[PF_PRECACHE_MODEL]();
+    qcvm.pr_globals_int[OFS_PARM0] = 1;
+    qcvm.pr_builtins[PF_PRECACHE_MODEL]();
     return sv.models[1];
   } finally {
-    progs.PR_SetBuiltins(old.builtins, old.numbuiltins);
-    progs.PR_SetGlobalsFloat(old.globalsFloat);
-    progs.PR_SetGlobalsInt(old.globalsInt);
+    qcvm.pr_builtins = old.builtins;
+    qcvm.pr_numbuiltins = old.numbuiltins;
+    qcvm.pr_globals_float = old.globalsFloat;
+    qcvm.pr_globals_int = old.globalsInt;
     progs.PR_SetStringsData(old.strings);
-    progs.PR_SetSV(old.sv);
+    server_context.sv = old.sv;
     sv.state = old.state;
     sv.model_precache = old.precache;
     sv.models = old.models;

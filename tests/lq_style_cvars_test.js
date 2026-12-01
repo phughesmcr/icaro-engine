@@ -3,6 +3,7 @@
 // gl_rdebug.js and vid.js VID_SetScaleDivisor).
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
+import { host_state } from "../src/games/quake/host_state.ts";
 await import("../src/render/gl_rsurf.js");
 
 const gl_rmisc = await import("../src/render/gl_rmisc.js");
@@ -29,7 +30,7 @@ const { mod_alias, mod_brush, mod_sprite } = await import(
 );
 const r_bind = await import("../src/core/r_bind.ts");
 await import("../src/games/quake/sv_main.js");
-const { sv_player, SV_SetPlayer } = await import(
+await import(
   "../src/games/quake/sv_phys.js"
 );
 // The renderer reads the blend, gamma and contrast from the bound frame
@@ -340,19 +341,19 @@ Deno.test("r_softemu: the pass palettizes and takes over the view blend", () => 
 });
 
 Deno.test("sv_main registers a DebugServerView backed by sv_phys.sv_player", () => {
-  const prev = sv_player;
+  const prev = host_state.sv_player;
   const fakePlayer = {
     free: false,
     v: { origin: [0, 0, 0], view_ofs: [0, 0, 22] },
   };
   try {
-    SV_SetPlayer(fakePlayer);
+    host_state.sv_player = fakePlayer;
     assertEqual(
       r_bind.r_debugserver.player(),
       fakePlayer,
       "the DebugServerView returns the active sv_player",
     );
   } finally {
-    SV_SetPlayer(prev);
+    host_state.sv_player = prev;
   }
 });

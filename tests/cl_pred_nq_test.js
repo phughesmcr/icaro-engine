@@ -27,8 +27,6 @@ import {
   SV_CheckVelocity,
   SV_CheckWater,
   sv_edgefriction,
-  SV_SetFrametime,
-  SV_SetPlayer,
   SV_WalkMove,
 } from "../src/games/quake/sv_phys.js";
 import { SV_ClientThink } from "../src/games/quake/sv_user.js";
@@ -41,6 +39,7 @@ import {
   player_state_t,
 } from "../src/games/quake/cl_pred.js";
 import { CL_QuantizeAngle } from "../src/games/quake/cl_input.js";
+import { host_state, host_timing } from "../src/games/quake/host_state.ts";
 
 function assertNear(actual, expected, epsilon, message) {
   if (
@@ -255,8 +254,8 @@ function makePlayer(origin, velocity, viewangles, onground) {
 // One server frame for a client: SV_RunClients, then SV_Physics_Client
 // with id1's PlayerPreThink reduced to the jump (no water in this map).
 function serverFrame(ent, viewangles, move, buttons, dt) {
-  SV_SetFrametime(dt);
-  SV_SetPlayer(ent);
+  host_timing.host_frametime = dt;
+  host_state.sv_player = ent;
 
   for (let i = 0; i < 3; i++) {
     ent.v.v_angle[i] = netAngle(viewangles[i]);
