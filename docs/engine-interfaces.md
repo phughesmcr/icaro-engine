@@ -822,7 +822,7 @@ is imported only by `main.js`. Today's three hosts become:
 
 ```js
 // src/app/render_browser.js (new): the only importer of the implementation
-import { createThreeRenderer } from "../core/three_renderer.js"; // 2F: src/render/
+import { createThreeRenderer } from "../render/three_renderer.js";
 export function R_CreateBrowserRenderer(vid) {
   return createThreeRenderer(vid); // { renderer, camera, scene }
 }
@@ -843,9 +843,9 @@ CL_Host_Register(platform, { renderer: null });
 ```
 
 - **Only `src/app/render_browser.js` imports the three.js implementation**, and
-  only `main.js` imports it. `core/` defines the port and, once 2F moves the
-  implementation to `src/render/`, never imports three; `games/` reaches the
-  renderer only through the port it is handed.
+  only `main.js` imports it. `core/` defines the port and never imports three;
+  the implementation lives in `src/render/` (moved there by 2F); `games/`
+  reaches the renderer only through the port it is handed.
 - **The headless host passes `null`**, which replaces its
   `VID_Init({ headless: true })` stub and
   `SCR_SetExternals({ V_RenderView: noop })` (`headless_host.js:381`).
@@ -1189,6 +1189,17 @@ Neither 2D nor 2E renames or moves a file; that is 2F.
 - Moves `Cmd_SetDefaultCfg` to a host-side registration that Phase 4 later fills
   from `GameModule.defaultCfg`. _Proposed_: it can stay as is in Phase 2.
 
+**2F: the moves (done).**
+
+- Moves the 20 three-importing renderer modules, `three_renderer.js` and
+  `anorm_dots.ts` from `src/core/` to `src/render/`. `tools/layer_graph.js`
+  gives `src/render/` its own layer: it may import `core/` and target-neutral
+  `platform/`; `core/`, `platform/` and `games/` may not import it, it may not
+  import `games/`, and no `server/` file may import it. Only
+  `src/app/render_browser.js` does.
+- Renames `server.js`, `sv_move.js` and `sv_send.js` in `src/games/quake/` to
+  `.ts`. The other server files 2E touched stay `.js` until Phase 3 types them.
+
 ### 3.2 Block ownership
 
 The plan gives 2D "the renderer files", `engine_defs.ts`, `mod_brush.js`,
@@ -1363,7 +1374,7 @@ match the first frame. The interfaces must keep both:
   `gl_fog.js` and `render.js` remain (3.1 says why each no longer reaches
   three), plus `src/app/render_browser.js`. No new CI check.
 - **Can't:** three still lives in `src/core/` until 2F creates `src/render/`.
-  The layer checker sees no change from 2D.
+  The layer checker sees no change from 2D. (2F has since moved it.)
 
 ### 4.5 Behaviour changes
 
