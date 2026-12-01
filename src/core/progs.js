@@ -8,9 +8,10 @@ import { server_context } from "./server_context.ts";
 import { qcvm } from "./progs_state.ts";
 
 /**
- * Game-layer QuakeC VM profile (docs/architecture-plan.md step 9, G3).
- * Registered by the game layer (progdefs.js, pr_cmds.js, server.ts,
- * sv_main.js, world.js) before loading progs.dat.
+ * The QuakeC VM profile (docs/architecture-plan.md step 9, G3). PR_Init fills
+ * the game's part from GameModule.progs (game_module.ts). progdefs.js sets
+ * the engine's field layout (createEntvars, createGlobalvars) when it loads,
+ * until it moves to core; the rest are the engine's defaults.
  */
 export const pr_profile = {
   headerCrc: 0,
@@ -19,58 +20,16 @@ export const pr_profile = {
   initBuiltins: null,
   initProgsBuiltins: null,
   checkextensionCvar: null,
+  // "%5.1f", as pr_cmds.js PF_Format5_1f
   format5_1f: (v) => {
     const s = v.toFixed(1);
     return s.length < 5 ? " ".repeat(5 - s.length) + s : s;
   },
-  unlinkEdict: null,
-  reserveSignonSpace: null,
-  // pr_cmds.c PF_changeyaw, which sv_move.c SV_StepDirection calls directly
-  /** @type {(() => void) | null} */
-  changeyaw: null,
-  ss_active: 1,
-  qexQuadLight: 16,
-  qexPentaLight: 32,
-  qexCandleLight: 64,
+  ss_active: 1, // server.h ss_active
+  qexQuadLight: 16, // EF_QEX_QUADLIGHT (server.ts)
+  qexPentaLight: 32, // EF_QEX_PENTALIGHT
+  qexCandleLight: 64, // EF_QEX_CANDLELIGHT
 };
-
-/** Registers game-specific QuakeC VM hooks and struct factories. */
-export function PR_RegisterProfile(hooks) {
-  if (hooks.headerCrc !== undefined) pr_profile.headerCrc = hooks.headerCrc;
-  if (hooks.createEntvars !== undefined) {
-    pr_profile.createEntvars = hooks.createEntvars;
-  }
-  if (hooks.createGlobalvars !== undefined) {
-    pr_profile.createGlobalvars = hooks.createGlobalvars;
-  }
-  if (hooks.initBuiltins !== undefined) {
-    pr_profile.initBuiltins = hooks.initBuiltins;
-  }
-  if (hooks.initProgsBuiltins !== undefined) {
-    pr_profile.initProgsBuiltins = hooks.initProgsBuiltins;
-  }
-  if (hooks.checkextensionCvar !== undefined) {
-    pr_profile.checkextensionCvar = hooks.checkextensionCvar;
-  }
-  if (hooks.format5_1f !== undefined) pr_profile.format5_1f = hooks.format5_1f;
-  if (hooks.unlinkEdict !== undefined) {
-    pr_profile.unlinkEdict = hooks.unlinkEdict;
-  }
-  if (hooks.reserveSignonSpace !== undefined) {
-    pr_profile.reserveSignonSpace = hooks.reserveSignonSpace;
-  }
-  if (hooks.changeyaw !== undefined) pr_profile.changeyaw = hooks.changeyaw;
-  if (hooks.ss_active !== undefined) pr_profile.ss_active = hooks.ss_active;
-  if (hooks.qexQuadLight !== undefined) {
-    pr_profile.qexQuadLight = hooks.qexQuadLight;
-  }
-  if (hooks.qexPentaLight !== undefined) {
-    pr_profile.qexPentaLight = hooks.qexPentaLight;
-  }
-  if (hooks.qexCandleLight !== undefined) {
-    pr_profile.qexCandleLight = hooks.qexCandleLight;
-  }
-}
 
 export const MAX_ENT_LEAFS = 16;
 

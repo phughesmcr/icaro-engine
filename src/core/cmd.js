@@ -92,12 +92,8 @@ export function Cmd_ClientNames() {
 // Callback injection for client state (to avoid circular dependency with client.js)
 let _getClientState = null;
 let _clcStringCmd = 4; // clc_stringcmd, overridden by game layer via Cmd_SetClientCallbacks
+// The game's fallback default.cfg (GameModule.defaultCfg), from Cmd_Init
 let _defaultCfg = null;
-
-/** Registers fallback default.cfg text from the game layer (G6). */
-export function Cmd_SetDefaultCfg(text) {
-  _defaultCfg = text;
-}
 
 /**
  * Called from cl_host.js after client.js is loaded to wire up client state access
@@ -263,7 +259,15 @@ export function Cbuf_Execute() {
 
 // COMMAND EXECUTION
 
-export function Cmd_Init() {
+/**
+ * Registers the command system's commands. defaultCfg is the game's fallback
+ * default.cfg (GameModule.defaultCfg, G6), run by "exec default.cfg" when no
+ * pak has one; Icaro's addition to the C signature.
+ * @param {string | null} [defaultCfg]
+ */
+export function Cmd_Init(defaultCfg = null) {
+  _defaultCfg = defaultCfg;
+
   // register our commands
   Cmd_AddCommand("stuffcmds", Cmd_StuffCmds_f);
   Cmd_AddCommand("exec", Cmd_Exec_f);

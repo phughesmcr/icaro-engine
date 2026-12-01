@@ -5,7 +5,6 @@
 // line of sight checks trace->crosscontent, but bullets don't
 
 import { Sys_Error } from "../../platform/sys.ts";
-import { PR_RegisterProfile } from "../../core/progs.js";
 import { server_context } from "../../core/server_context.ts";
 import {
   ClearLink,
@@ -1330,4 +1329,5 @@ export function SV_MoveInto(start, mins, maxs, end, type, passedict, trace) {
   return clip.trace;
 }
 
-PR_RegisterProfile({ unlinkEdict: SV_UnlinkEdict });
+// pr_edict.js ED_Free unlinks through server_context
+server_context.SV_UnlinkEdict = SV_UnlinkEdict;

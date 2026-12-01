@@ -9,9 +9,11 @@
 // (net_main.js, net_loop.js, progs.js), which can't import the game layer.
 //
 // Each owner fills its members when its module loads: server.ts sets sv and
-// svs, host.js the Host_ functions, sv_main.js SV_DropClient. Until then the
-// defaults below raise an error. Tests swap a member and restore it in
-// finally.
+// svs, host.js the Host_ functions, sv_main.js SV_DropClient and
+// SV_ReserveSignonSpace, world.js SV_UnlinkEdict, pr_cmds.js PF_changeyaw.
+// Until then the defaults below raise an error, except the two pr_edict.js
+// calls, which do nothing until the server loads. Tests swap a member and
+// restore it in finally.
 
 import { COM_HostError } from "./sz.ts";
 import { Sys_Error } from "../platform/sys.ts";
@@ -41,6 +43,16 @@ export interface ServerContext {
   Host_ShutdownServer(crash: boolean): void;
   /** host.c in C, sv_main.js here: drops host_client */
   SV_DropClient(crash: boolean): void;
+  /** world.c: unlinks an edict from the areanodes (pr_edict.js ED_Free) */
+  // deno-lint-ignore no-explicit-any
+  SV_UnlinkEdict(ed: any): void;
+  /**
+   * Ironwail sv_main.c: room in the signon buffer for a spawn function's
+   * writes (pr_edict.js ED_LoadFromFile)
+   */
+  SV_ReserveSignonSpace(numbytes: number): void;
+  /** pr_cmds.c: the changeyaw builtin, which sv_move.c calls directly */
+  PF_changeyaw(): void;
 }
 
 function _notRegistered(name: string): never {
@@ -62,4 +74,7 @@ export const server_context: ServerContext = {
   Host_Shutdown: () => _notRegistered("Host_Shutdown"),
   Host_ShutdownServer: () => _notRegistered("Host_ShutdownServer"),
   SV_DropClient: () => _notRegistered("SV_DropClient"),
+  SV_UnlinkEdict: () => {},
+  SV_ReserveSignonSpace: () => {},
+  PF_changeyaw: () => _notRegistered("PF_changeyaw"),
 };

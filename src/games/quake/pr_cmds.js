@@ -58,7 +58,6 @@ import {
   NUM_FOR_EDICT,
   PR_ClearZoneStrings,
   PR_GetString,
-  PR_RegisterProfile,
   PR_SetTempString,
   PR_strcmp_ofs,
   PR_UnzoneString,
@@ -2368,10 +2367,5 @@ export function PR_InitBuiltins() {
   qcvm.pr_numbuiltins = MAX_BUILTINS;
 }
 
-PR_RegisterProfile({
-  format5_1f: PF_Format5_1f,
-  checkextensionCvar: pr_checkextension,
-  initBuiltins: PR_InitBuiltins,
-  initProgsBuiltins: PR_InitProgsBuiltins,
-  changeyaw: PF_changeyaw,
-});
+// sv_move.ts SV_StepDirection calls the changeyaw builtin, as sv_move.c does
+server_context.PF_changeyaw = PF_changeyaw;

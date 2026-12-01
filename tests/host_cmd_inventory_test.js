@@ -17,6 +17,7 @@ const sv_phys = await import("../src/games/quake/sv_phys.js");
 const gl_model = await import("../src/core/gl_model.js");
 const host = await import("../src/games/quake/host.js");
 const host_cmd = await import("../src/games/quake/host_cmd.js");
+const { quakeGame } = await import("../src/games/quake/game.js");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {
@@ -48,7 +49,7 @@ function output(fn) {
 cmd.Cbuf_Init();
 cmd.Cmd_Init();
 zone.Memory_Init();
-host_cmd.Host_InitCommands();
+host_cmd.Host_InitCommands(quakeGame);
 
 Deno.test("G5: crosshair defaults to 0 and is archived (view.c)", () => {
   assertEqual(view.crosshair.string, "0", "default");

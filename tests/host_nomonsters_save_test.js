@@ -8,6 +8,7 @@ const cmd = await import("../src/core/cmd.js");
 const cvar = await import("../src/core/cvar.js");
 const zone = await import("../src/core/zone.ts");
 const host_cmd = await import("../src/games/quake/host_cmd.js");
+const { quakeGame } = await import("../src/games/quake/game.js");
 const pr_edict = await import("../src/core/pr_edict.js");
 const server = await import("../src/games/quake/server.ts");
 const client = await import("../src/games/quake/client.js");
@@ -34,7 +35,7 @@ function output(fn) {
 zone.Memory_Init();
 cmd.Cbuf_Init();
 cmd.Cmd_Init();
-host_cmd.Host_InitCommands();
+host_cmd.Host_InitCommands(quakeGame);
 common.Con_SetPrintFunctions(() => {}, () => {});
 if (cvar.Cvar_FindVar("nomonsters") === null) {
   cvar.Cvar_RegisterVariable(pr_edict.nomonsters);

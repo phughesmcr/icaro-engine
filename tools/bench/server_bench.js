@@ -21,6 +21,7 @@ import {
 import { COM_InitArgv, LOC_Init } from "../../src/core/common.js";
 import { Cbuf_Init, Cmd_Init } from "../../src/core/cmd.js";
 import { Host_InitCommands } from "../../src/games/quake/host_cmd.js";
+import { quakeGame } from "../../src/games/quake/game.js";
 import {
   campaign,
   coop,
@@ -98,9 +99,9 @@ console.log = () => {};
 COM_InitArgv(["bench", ...gameFlags]);
 Memory_Init();
 Cbuf_Init();
-Cmd_Init();
-Host_InitCommands();
-PR_Init();
+Cmd_Init(quakeGame.defaultCfg);
+Host_InitCommands(quakeGame);
+PR_Init(quakeGame.progs);
 Mod_Init();
 R_InitTextures();
 SV_Init();

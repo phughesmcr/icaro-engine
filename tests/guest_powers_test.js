@@ -18,6 +18,7 @@ const cvar = await import("../src/core/cvar.js");
 const zone = await import("../src/core/zone.ts");
 await import("../src/games/quake/host.js");
 const host_cmd = await import("../src/games/quake/host_cmd.js");
+const { quakeGame } = await import("../src/games/quake/game.js");
 const pr_edict = await import("../src/core/pr_edict.js");
 const progs = await import("../src/core/progs.js");
 const sv_main = await import("../src/games/quake/sv_main.js");
@@ -64,7 +65,7 @@ async function quietly(fn) {
 zone.Memory_Init();
 cmd.Cbuf_Init();
 cmd.Cmd_Init();
-host_cmd.Host_InitCommands();
+host_cmd.Host_InitCommands(quakeGame);
 
 let ready = null;
 let hostClient = null;
@@ -97,7 +98,7 @@ async function setupOnce() {
   }
 
   printed.length = 0;
-  pr_edict.PR_Init();
+  pr_edict.PR_Init(quakeGame.progs);
   gl_model.Mod_Init();
   sv_main.SV_Init();
   cmd.Cmd_ExecuteString("map start", cmd.src_command);

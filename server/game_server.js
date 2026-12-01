@@ -29,10 +29,7 @@ import {
   sys_ticrate,
 } from "../src/games/quake/host.js";
 import { Cvar_RegisterVariable } from "../src/core/cvar.js";
-import {
-  Room_ApplyExitRules,
-  Room_ApplyGameOptions,
-} from "../src/games/quake/room_rules.js";
+import { quakeGame } from "../src/games/quake/game.js";
 import { ca_dedicated, cls } from "../src/games/quake/client.js";
 import { Memory_Init } from "../src/core/zone.ts";
 import { PR_Init } from "../src/core/pr_edict.js";
@@ -389,8 +386,8 @@ async function Host_Init_Server() {
   // Initialize subsystems in order (from host.js)
   Memory_Init();
   Cbuf_Init();
-  Cmd_Init();
-  Host_InitCommands(); // Register prespawn, spawn, begin commands
+  Cmd_Init(quakeGame.defaultCfg);
+  Host_InitCommands(quakeGame); // Register prespawn, spawn, begin commands
 
   // Set dedicated server mode - this prevents Host_Map_f from connecting a local client
   cls.state = ca_dedicated;
@@ -510,7 +507,7 @@ async function Host_Init_Server() {
   }
 
   // Initialize server systems
-  PR_Init();
+  PR_Init(quakeGame.progs);
   Mod_Init();
   R_InitTextures();
   SV_Init();
@@ -585,8 +582,11 @@ async function Host_Init_Server() {
   if (await COM_EnsureFile("maps/" + CONFIG.defaultMap + ".bsp") !== true) {
     throw new Error("Map not found: maps/" + CONFIG.defaultMap + ".bsp");
   }
-  Room_ApplyGameOptions(CONFIG.gameOptions);
-  Room_ApplyExitRules(CONFIG.gameOptions);
+  const roomRules = quakeGame.roomRules;
+  if (roomRules !== null) {
+    roomRules.applyGameOptions(CONFIG.gameOptions);
+    roomRules.applyExitRules(CONFIG.gameOptions);
+  }
   SV_SpawnServer(CONFIG.defaultMap);
   if (sv.active !== true) {
     throw new Error("Could not spawn map " + CONFIG.defaultMap);

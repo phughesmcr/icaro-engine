@@ -7,6 +7,7 @@ import { COM_SetLooseFileBasePaths } from "../src/core/pak.js";
 import { COM_InitArgv, LOC_Init } from "../src/core/common.js";
 import { Cbuf_Init, Cmd_Init } from "../src/core/cmd.js";
 import { Host_InitCommands } from "../src/games/quake/host_cmd.js";
+import { quakeGame } from "../src/games/quake/game.js";
 import {
   campaign,
   coop,
@@ -71,8 +72,8 @@ function initEngine() {
       Memory_Init();
       Cbuf_Init();
       Cmd_Init();
-      Host_InitCommands();
-      PR_Init();
+      Host_InitCommands(quakeGame);
+      PR_Init(quakeGame.progs);
       Mod_Init();
       R_InitTextures();
       SV_Init();

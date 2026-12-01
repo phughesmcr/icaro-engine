@@ -14,6 +14,7 @@ const { CL_InitInput, in_mlook } = await import(
   "../src/games/quake/cl_input.js"
 );
 const { COM_AddPack, COM_FindFile } = await import("../src/core/pak.js");
+const { quakeGame } = await import("../src/games/quake/game.js");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {
@@ -35,7 +36,7 @@ common.Con_SetPrintFunctions(
 );
 
 cmd.Cbuf_Init();
-cmd.Cmd_Init();
+cmd.Cmd_Init(quakeGame.defaultCfg); // as Host_Init does
 keys.Key_Init();
 CL_InitInput();
 

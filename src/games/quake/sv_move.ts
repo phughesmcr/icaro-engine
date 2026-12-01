@@ -23,7 +23,8 @@ import {
   SV_PointContents,
 } from "./sv_phys.js";
 import { SV_MoveInto, trace_t } from "./world.js";
-import { G_FLOAT, G_FLOAT_SET, pr_profile } from "../../core/progs.js";
+import { G_FLOAT, G_FLOAT_SET } from "../../core/progs.js";
+import { server_context } from "../../core/server_context.ts";
 import type { edict_t } from "../../core/progs.js";
 import type { globalvars_t } from "./progdefs.js";
 import { qcvm } from "../../core/progs_state.ts";
@@ -313,7 +314,7 @@ export function SV_StepDirection(ent: edict_t, yaw: number, dist: number) {
   const oldorigin = _stepdir_oldorigin;
 
   ent.v.ideal_yaw = yaw;
-  pr_profile.changeyaw!(); // PF_changeyaw (pr_cmds.js)
+  server_context.PF_changeyaw(); // pr_cmds.js
 
   const yawRad = yaw * M_PI * 2 / 360;
   move[0] = Math.cos(yawRad) * dist;

@@ -6,6 +6,7 @@ const cmd = await import("../src/core/cmd.js");
 const consolejs = await import("../src/core/console.js");
 const zone = await import("../src/core/zone.ts");
 const host_cmd = await import("../src/games/quake/host_cmd.js");
+const { quakeGame } = await import("../src/games/quake/game.js");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {
@@ -29,7 +30,7 @@ common.Con_SetPrintFunctions(
 cmd.Cbuf_Init();
 cmd.Cmd_Init();
 zone.Memory_Init();
-host_cmd.Host_InitCommands();
+host_cmd.Host_InitCommands(quakeGame);
 
 function exec(text) {
   printed.length = 0;
