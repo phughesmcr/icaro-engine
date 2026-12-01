@@ -8,15 +8,11 @@ import {
   VectorSubtract,
 } from "../core/mathlib.ts";
 import { dlight_t, MAX_DLIGHTS, MAX_LIGHTSTYLES } from "../core/engine_defs.ts";
-import {
-  d_lightstylevalue,
-  gl_flashblend,
-  MAXLIGHTMAPS,
-  r_framecount,
-} from "./glquake.js";
-import { r_frame } from "../core/r_bind.ts";
+import { d_lightstylevalue, gl_flashblend, MAXLIGHTMAPS } from "./glquake.js";
 import { GL_CreateDlightCoronaMaterial } from "./gl_materials.ts";
 import { r_origin } from "../core/render.js";
+import { r_state } from "./r_state.ts";
+import { r_bound } from "../core/r_bind.ts";
 
 // canonical definitions in engine_defs.js
 export { dlight_t, MAX_DLIGHTS };
@@ -47,8 +43,6 @@ function _getLightMid(depth) {
   return mid;
 }
 
-export let r_dlightframecount = 0;
-
 export function R_AnimateLight(cl, cl_lightstyle) {
   // light animations
   // 'm' is normal light, 'a' is no light, 'z' is double bright
@@ -71,8 +65,8 @@ export function R_AnimateLight(cl, cl_lightstyle) {
 // Blends into the frame's v_blend (the client's one array, V_CalcBlend's
 // output), as C's AddLightBlend writes view.c's v_blend.
 export function AddLightBlend(r, g, b, a2) {
-  if (r_frame === null) return;
-  const v_blend = r_frame.v_blend;
+  if (r_bound.r_frame === null) return;
+  const v_blend = r_bound.r_frame.v_blend;
   let a;
 
   v_blend[3] = a = v_blend[3] + a2 * (1 - v_blend[3]);
@@ -178,7 +172,7 @@ export function R_RenderDlights(frame, scene) {
     return;
   }
 
-  r_dlightframecount = r_framecount + 1;
+  r_state.r_dlightframecount = r_state.r_framecount + 1;
 
   let rendered = 0;
 
@@ -247,6 +241,7 @@ export function R_MarkLights(light, num, node, surfaces) {
   const word = num >> 5;
   const bit = 1 << (num & 31);
   const surfStart = node.firstsurface;
+  const dlightframecount = r_state.r_dlightframecount;
   for (let i = 0; i < node.numsurfaces; i++) {
     const surf = surfaces[surfStart + i];
     if (!surf) continue;
@@ -273,11 +268,11 @@ export function R_MarkLights(light, num, node, surfaces) {
     // compare to minimum light
     if (s * s + t * t + dist * dist >= maxdist) continue;
 
-    if (surf.dlightframe !== r_dlightframecount) {
+    if (surf.dlightframe !== dlightframecount) {
       // QuakeSpasm only sets the light's own word here, which leaves
       // last frame's bits in the other words; clear them all.
       surf.dlightbits.fill(0);
-      surf.dlightframe = r_dlightframecount;
+      surf.dlightframe = dlightframecount;
     }
 
     surf.dlightbits[word] |= bit;
@@ -293,7 +288,7 @@ export function R_PushDlights(frame, world) {
     return;
   }
 
-  r_dlightframecount = r_framecount + 1; // because the count hasn't
+  r_state.r_dlightframecount = r_state.r_framecount + 1; // because the count hasn't
   //  advanced yet for this frame
 
   const worldmodel = world.worldmodel;
@@ -315,7 +310,6 @@ export function R_PushDlights(frame, world) {
 
 // LIGHT SAMPLING
 
-export let lightplane = null;
 export const lightspot = new Float32Array(3);
 
 // RecursiveLightPoint
@@ -388,7 +382,7 @@ function RecursiveLightPoint(node, start, end, surfaces, depth = 0) {
 
   // check for impact on this node
   VectorCopy(mid, lightspot);
-  lightplane = plane;
+  r_state.lightplane = plane;
 
   const surfStart = node.firstsurface;
   for (let i = 0; i < node.numsurfaces; i++) {

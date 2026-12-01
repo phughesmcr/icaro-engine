@@ -1,3 +1,4 @@
+import { r_state } from "../src/render/r_state.ts";
 // .lit coloured lighting (Ironwail Mod_LoadLighting, QuakeSpasm's "lit
 // support via lordhavoc" in R_BuildLightMap, R_AddDynamicLights and
 // R_LightPoint). Every map and .lit here is synthetic: commercial data must
@@ -6,7 +7,7 @@
 // Bootstrap the renderer's existing circular module graph in its safe order.
 const gl_rsurf = await import("../src/render/gl_rsurf.js");
 
-const gl_rmain = await import("../src/render/gl_rmain.js");
+await import("../src/render/gl_rmain.js");
 const gl_model = await import("../src/core/gl_model.js");
 const gl_rlight = await import("../src/render/gl_rlight.js");
 const glquake = await import("../src/render/glquake.js");
@@ -316,7 +317,7 @@ function texel(surf, s, t) {
 // Runs fn after GL_BuildLightmaps on a world of the given surfaces, then
 // restores the client's models and the renderer.
 function withLightmaps(litfile, surfaces, fn) {
-  const oldFrame = gl_rmain.r_framecount;
+  const oldFrame = r_state.r_framecount;
   const oldModel = cl.model_precache[1];
   const oldNext = cl.model_precache[2];
   const oldWorldmodel = cl.worldmodel;
@@ -349,7 +350,7 @@ function withLightmaps(litfile, surfaces, fn) {
     cl.worldmodel = oldWorldmodel;
     gl_rsurf.GL_BuildLightmaps();
     glquake.gl_overbright.value = oldOverbright;
-    gl_rmain.set_r_framecount(oldFrame);
+    r_state.r_framecount = oldFrame;
   }
 }
 
@@ -415,7 +416,7 @@ Deno.test("dynamic lights add their colour to RGB lightmaps", () => {
         light.minlight = 0;
       }
 
-      gl_rmain.set_r_framecount(9);
+      r_state.r_framecount = 9;
       rgb.dlightframe = 9;
       rgb.dlightbits[0] = 1;
       cl_dlights[0].radius = 100;

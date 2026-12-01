@@ -24,12 +24,12 @@ import { URL_SAFE } from "../platform/trust.ts";
 import { Cvar_RegisterVariable } from "./cvar.js";
 import { Sys_FloatTime } from "../platform/sys.ts";
 import {
-  renderer,
   vid,
   VID_MaxScale,
   VID_PhysicalHeight,
   VID_SetDynamicScale,
   VID_SetScaleDivisor,
+  vid_state,
 } from "../platform/vid_state.ts";
 import { HOSTHIDDEN_RegisterPort } from "../platform/storage_port.ts";
 
@@ -213,7 +213,7 @@ export function DynRes_Held(timedemo, xr, vsync) {
  * the headless host); hold (DynRes_Held) puts the full scale back.
  */
 export function VID_DynResFrame(maxfps, hold) {
-  if (renderer === null) return;
+  if (vid_state.renderer === null) return;
 
   VID_SetScaleDivisor(
     R_ScaleDivisor(r_scale.value, VID_MaxScale(VID_PhysicalHeight())),

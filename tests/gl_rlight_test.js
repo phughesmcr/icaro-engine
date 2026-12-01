@@ -1,3 +1,4 @@
+import { r_state } from "../src/render/r_state.ts";
 // Bootstrap the renderer's existing circular module graph in its safe order.
 const gl_rsurf = await import("../src/render/gl_rsurf.js");
 
@@ -110,7 +111,7 @@ Deno.test("dynamic lights add their proximity blend to the displayed overlay", (
 });
 
 Deno.test("dynamic light marks use the renderer frame counter", () => {
-  const oldFrame = gl_rmain.r_framecount;
+  const oldFrame = r_state.r_framecount;
   const oldFlashblend = glquake.gl_flashblend.value;
   const oldTime = cl.time;
   const oldWorldmodel = cl.worldmodel;
@@ -150,25 +151,25 @@ Deno.test("dynamic light marks use the renderer frame counter", () => {
     cl_dlights[0].radius = 64;
     cl_dlights[0].origin.fill(0);
 
-    gl_rmain.set_r_framecount(41);
+    r_state.r_framecount = 41;
     gl_rlight.R_PushDlights(cl_frame, cl_world);
 
-    assertEqual(glquake.r_framecount, 41, "shared pre-frame count");
-    assertEqual(gl_rlight.r_dlightframecount, 42, "dynamic-light frame");
+    assertEqual(r_state.r_framecount, 41, "shared pre-frame count");
+    assertEqual(r_state.r_dlightframecount, 42, "dynamic-light frame");
     assertEqual(surface.dlightframe, 42, "marked surface frame");
     assertEqual(surface.dlightbits[0], 1, "marked surface bits");
     assertEqual(surface.dlightbits[1], 0, "stale high word cleared");
 
-    assertEqual(gl_rmain.inc_r_framecount(), 42, "advanced renderer frame");
-    assertEqual(gl_rmain.r_framecount, 42, "renderer frame binding");
-    assertEqual(glquake.r_framecount, 42, "shared frame binding");
+    assertEqual(++r_state.r_framecount, 42, "advanced renderer frame");
+    assertEqual(r_state.r_framecount, 42, "renderer frame binding");
+    assertEqual(r_state.r_framecount, 42, "shared frame binding");
     assertEqual(
       surface.dlightframe,
-      gl_rmain.r_framecount,
+      r_state.r_framecount,
       "mark consumed by the rendered frame",
     );
   } finally {
-    gl_rmain.set_r_framecount(oldFrame);
+    r_state.r_framecount = oldFrame;
     glquake.gl_flashblend.value = oldFlashblend;
     cl.time = oldTime;
     cl.worldmodel = oldWorldmodel;
@@ -181,8 +182,8 @@ Deno.test("dynamic light marks use the renderer frame counter", () => {
 });
 
 Deno.test("inline brush models receive dynamic light marks", () => {
-  const oldFrame = gl_rmain.r_framecount;
-  const oldBrushPolys = gl_rmain.c_brush_polys;
+  const oldFrame = r_state.r_framecount;
+  const oldBrushPolys = r_state.c_brush_polys;
   const oldFlashblend = glquake.gl_flashblend.value;
   const oldTime = cl.time;
   const oldWorldmodel = cl.worldmodel;
@@ -260,16 +261,16 @@ Deno.test("inline brush models receive dynamic light marks", () => {
     cl_dlights[0].radius = 64;
     cl_dlights[0].origin.fill(0);
 
-    gl_rmain.set_r_framecount(41);
+    r_state.r_framecount = 41;
     gl_rlight.R_PushDlights(cl_frame, cl_world);
-    gl_rmain.inc_r_framecount();
+    ++r_state.r_framecount;
     gl_rsurf.R_DrawBrushModel(entity);
 
     assertEqual(brushSurface.dlightframe, 42, "brush surface frame");
     assertEqual(brushSurface.dlightbits[0], 1, "brush surface bits");
   } finally {
-    gl_rmain.set_r_framecount(oldFrame);
-    gl_rmain.set_c_brush_polys(oldBrushPolys);
+    r_state.r_framecount = oldFrame;
+    r_state.c_brush_polys = oldBrushPolys;
     glquake.gl_flashblend.value = oldFlashblend;
     cl.time = oldTime;
     cl.worldmodel = oldWorldmodel;
@@ -300,7 +301,7 @@ function restoreLights(saved) {
 }
 
 Deno.test("light 40 marks only its own surfaces and bit", () => {
-  const oldFrame = gl_rmain.r_framecount;
+  const oldFrame = r_state.r_framecount;
   const oldFlashblend = glquake.gl_flashblend.value;
   const oldTime = cl.time;
   const oldWorldmodel = cl.worldmodel;
@@ -351,7 +352,7 @@ Deno.test("light 40 marks only its own surfaces and bit", () => {
     cl_dlights[3].radius = 64;
     cl_dlights[3].origin.set([1000, 0, 0]);
 
-    gl_rmain.set_r_framecount(10);
+    r_state.r_framecount = 10;
     gl_rlight.R_PushDlights(cl_frame, cl_world);
 
     assertEqual(surfaceA.dlightbits[0], 0, "A: no alias onto light 8");
@@ -363,7 +364,7 @@ Deno.test("light 40 marks only its own surfaces and bit", () => {
     // light 3 bit must not survive.
     cl_dlights[3].radius = 0;
     cl_dlights[40].origin.set([1000, 0, 0]);
-    gl_rmain.set_r_framecount(11);
+    r_state.r_framecount = 11;
     gl_rlight.R_PushDlights(cl_frame, cl_world);
 
     assertEqual(surfaceB.dlightframe, 12, "B marked this frame");
@@ -371,7 +372,7 @@ Deno.test("light 40 marks only its own surfaces and bit", () => {
     assertEqual(surfaceB.dlightbits[1], 1 << 8, "B: light 40 bit");
     assertEqual(surfaceA.dlightframe, 11, "A not marked this frame");
   } finally {
-    gl_rmain.set_r_framecount(oldFrame);
+    r_state.r_framecount = oldFrame;
     glquake.gl_flashblend.value = oldFlashblend;
     cl.time = oldTime;
     cl.worldmodel = oldWorldmodel;
@@ -380,7 +381,7 @@ Deno.test("light 40 marks only its own surfaces and bit", () => {
 });
 
 Deno.test("lightmap dynamic lighting reads light 40, not light 8", () => {
-  const oldFrame = gl_rmain.r_framecount;
+  const oldFrame = r_state.r_framecount;
   const oldWorldmodel = cl.worldmodel;
   const oldLights = saveLights();
 
@@ -410,7 +411,7 @@ Deno.test("lightmap dynamic lighting reads light 40, not light 8", () => {
       light.minlight = 0;
     }
 
-    gl_rmain.set_r_framecount(5);
+    r_state.r_framecount = 5;
 
     // Only light 40's bit is set. A bright light 8 must not be read.
     surface.dlightbits[1] = 1 << 8;
@@ -425,7 +426,7 @@ Deno.test("lightmap dynamic lighting reads light 40, not light 8", () => {
     gl_rsurf.R_BuildLightMap(surface, dest, 0, 1);
     assertEqual(dest[0] < 255, true, "light 40 adds light");
   } finally {
-    gl_rmain.set_r_framecount(oldFrame);
+    r_state.r_framecount = oldFrame;
     cl.worldmodel = oldWorldmodel;
     restoreLights(oldLights);
   }
@@ -433,7 +434,7 @@ Deno.test("lightmap dynamic lighting reads light 40, not light 8", () => {
 
 // QuakeSpasm R_MarkLights (LordHavoc's speedup)
 Deno.test("R_PushDlights marks only the node surfaces a light can reach", () => {
-  const oldFrame = gl_rmain.r_framecount;
+  const oldFrame = r_state.r_framecount;
   const oldFlashblend = glquake.gl_flashblend.value;
   const oldTime = cl.time;
   const oldWorldmodel = cl.worldmodel;
@@ -474,7 +475,7 @@ Deno.test("R_PushDlights marks only the node surfaces a light can reach", () => 
     cl_dlights[0].radius = 50;
     cl_dlights[0].origin.set([30, 0, 0]);
 
-    gl_rmain.set_r_framecount(20);
+    r_state.r_framecount = 20;
     gl_rlight.R_PushDlights(cl_frame, cl_world);
 
     assertEqual(under.dlightframe, 21, "surface under the light");
@@ -482,7 +483,7 @@ Deno.test("R_PushDlights marks only the node surfaces a light can reach", () => 
     assertEqual(far.dlightframe, -1, "surface at the radius");
     assertEqual(corner.dlightframe, -1, "surface past the corner distance");
   } finally {
-    gl_rmain.set_r_framecount(oldFrame);
+    r_state.r_framecount = oldFrame;
     glquake.gl_flashblend.value = oldFlashblend;
     cl.time = oldTime;
     cl.worldmodel = oldWorldmodel;
@@ -491,7 +492,7 @@ Deno.test("R_PushDlights marks only the node surfaces a light can reach", () => 
 });
 
 Deno.test("surfaces R_PushDlights skips would not have been lit", () => {
-  const oldFrame = gl_rmain.r_framecount;
+  const oldFrame = r_state.r_framecount;
   const oldFlashblend = glquake.gl_flashblend.value;
   const oldTime = cl.time;
   const oldWorldmodel = cl.worldmodel;
@@ -548,7 +549,7 @@ Deno.test("surfaces R_PushDlights skips would not have been lit", () => {
       ]);
 
       cl.worldmodel = { nodes: [root], surfaces: [surface] };
-      gl_rmain.set_r_framecount(30);
+      r_state.r_framecount = 30;
       gl_rlight.R_PushDlights(cl_frame, cl_world);
       if (surface.dlightframe === 31) {
         marked++;
@@ -573,7 +574,7 @@ Deno.test("surfaces R_PushDlights skips would not have been lit", () => {
     assertEqual(marked > 100, true, "cases that are marked");
     assertEqual(skipped > 100, true, "cases that are skipped");
   } finally {
-    gl_rmain.set_r_framecount(oldFrame);
+    r_state.r_framecount = oldFrame;
     glquake.gl_flashblend.value = oldFlashblend;
     cl.time = oldTime;
     cl.worldmodel = oldWorldmodel;

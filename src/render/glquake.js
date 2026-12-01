@@ -3,8 +3,6 @@
 import { URL_SAFE } from "../platform/trust.ts";
 import * as THREE from "three";
 import {
-  gl_filter_max,
-  gl_filter_min,
   GL_LINEAR,
   GL_LINEAR_MIPMAP_LINEAR,
   GL_LINEAR_MIPMAP_NEAREST,
@@ -12,6 +10,7 @@ import {
   GL_NEAREST_MIPMAP_LINEAR,
   GL_NEAREST_MIPMAP_NEAREST,
 } from "../core/gl_texfilter.js";
+import { gl_texfilter } from "../core/gl_texfilter_state.ts";
 
 // GL DEFINITIONS AND STATE
 
@@ -51,22 +50,11 @@ export const glv = new glvert_t();
 
 // RENDER STATE VARIABLES
 
-// The rest of glquake.h's render state lives with the code that writes it,
-// mostly gl_rmain.js and render.js (r_refdef, r_origin, vpn, vright, vup).
+// glquake.h's render state is r_state (r_state.ts), apart from what lives
+// with the code that writes it, mostly gl_rmain.js and render.js (r_refdef,
+// r_origin, vpn, vright, vup).
 
-export let r_framecount = 0;
-export function set_r_framecount(value) {
-  r_framecount = value;
-}
-export function inc_r_framecount() {
-  return ++r_framecount;
-}
 export const d_lightstylevalue = new Int32Array(256);
-
-export let mirrortexturenum = -1;
-export function set_mirrortexturenum(value) {
-  mirrortexturenum = value;
-}
 
 export const gl_mtexable = false;
 
@@ -224,15 +212,12 @@ export const gl_subdivide_size = {
 // gl_texfilter.js (docs/engine-interfaces.md 3.1, 2D); re-exported here for
 // the renderer modules and tests that read them through glquake.js.
 export {
-  gl_filter_max,
-  gl_filter_min,
   GL_LINEAR,
   GL_LINEAR_MIPMAP_LINEAR,
   GL_LINEAR_MIPMAP_NEAREST,
   GL_NEAREST,
   GL_NEAREST_MIPMAP_LINEAR,
   GL_NEAREST_MIPMAP_NEAREST,
-  set_gl_filter,
 } from "../core/gl_texfilter.js";
 
 // The GL filter enum as the matching Three.js filter constant. Only the
@@ -263,8 +248,10 @@ export function GL_ThreeFilter(filter) {
  * any other texture gets gl_filter_max both ways.
  */
 export function GL_SetTextureFilter(texture, mipmap) {
-  texture.minFilter = GL_ThreeFilter(mipmap ? gl_filter_min : gl_filter_max);
-  texture.magFilter = GL_ThreeFilter(gl_filter_max);
+  texture.minFilter = GL_ThreeFilter(
+    mipmap ? gl_texfilter.gl_filter_min : gl_texfilter.gl_filter_max,
+  );
+  texture.magFilter = GL_ThreeFilter(gl_texfilter.gl_filter_max);
 }
 
 // Track all game textures for filter updates

@@ -1,3 +1,4 @@
+import { r_state } from "../src/render/r_state.ts";
 // Water turbulence and the sky scroll run in TSL NodeMaterials
 // (gl_materials.ts). These check that the TSL materials wire the shared
 // uniforms, that the turbulence expression matches gl_warp.c turbsin, and that
@@ -89,7 +90,7 @@ Deno.test("drawing a water surface sets the wrapped turbulence clock", () => {
   const oldTime = cl.time;
   const oldWorldmodel = cl.worldmodel;
   const oldModels = cl.model_precache.slice();
-  const oldFrame = gl_rmain.r_framecount;
+  const oldFrame = r_state.r_framecount;
   const geometry = {
     attributes: { uv: { needsUpdate: false } },
     morphAttributes: {},
@@ -148,6 +149,6 @@ Deno.test("drawing a water surface sets the wrapped turbulence clock", () => {
     cl.time = oldTime;
     cl.worldmodel = oldWorldmodel;
     cl.model_precache.splice(0, cl.model_precache.length, ...oldModels);
-    gl_rmain.set_r_framecount(oldFrame);
+    r_state.r_framecount = oldFrame;
   }
 });

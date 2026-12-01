@@ -1,3 +1,4 @@
+import { r_state } from "../src/render/r_state.ts";
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../src/render/gl_rsurf.js");
 
@@ -31,7 +32,7 @@ Deno.test("viewmodel uses the registered chase camera cvar", () => {
   const oldItems = cl.items;
   const oldHealth = cl.stats[0];
   const oldViewent = cl.viewent;
-  const oldCurrententity = gl_rmain.currententity;
+  const oldCurrententity = r_state.currententity;
   let modelReads = 0;
 
   try {
@@ -73,6 +74,6 @@ Deno.test("viewmodel uses the registered chase camera cvar", () => {
     cl.items = oldItems;
     cl.stats[0] = oldHealth;
     cl.viewent = oldViewent;
-    gl_rmain.set_currententity(oldCurrententity);
+    r_state.currententity = oldCurrententity;
   }
 });

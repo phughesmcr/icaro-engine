@@ -9,7 +9,6 @@ import {
 } from "../core/mathlib.ts";
 import { r_avertexnormals } from "./anorm_dots.ts";
 import { d_8to24table, isXRActive, XR_SCALE } from "../platform/vid_state.ts";
-import { r_frame, r_world } from "../core/r_bind.ts";
 import { GL_RegisterTexture } from "./glquake.js";
 import {
   GL_CreateParticleMaterial,
@@ -26,20 +25,17 @@ import {
   Q_atoi,
 } from "../core/common.js";
 import { COM_EnsureFile, COM_LoadFileAsString } from "../core/pak.js";
+import { r_bound } from "../core/r_bind.ts";
+import { MAX_PARTICLES, r_state } from "./r_state.ts";
 
-// Deliberate deviation, from Ironwail (r_part.c): id's limit is 2048, and
-// one R_ParticleExplosion takes 1024 of them, so two explosions at once used
-// up the pool and later effects were dropped. Only the live particles are
-// uploaded each frame (see R_DrawParticles), so the bigger pool costs memory
-// (about 3 MB) but no per-frame upload.
-const MAX_PARTICLES = 16384; // default max # of particles at one time
+// MAX_PARTICLES (16384, Ironwail's limit, not id's 2048) is defined in
+// r_state.ts, which sizes r_state.r_numparticles from it.
 const ABSOLUTE_MIN_PARTICLES = 512; // no fewer than this no matter what's on the command line
 
-// r_part.c: the pool's size, MAX_PARTICLES unless -particles sets it
-export let r_numparticles = MAX_PARTICLES;
+// r_part.c r_numparticles, the pool's size, is r_state.r_numparticles.
 
 // Web-only, no C equivalent: a runtime limit on live particles, at most the
-// pool's size (r_numparticles). R_SetParticleLimit sets it from the
+// pool's size (r_state.r_numparticles). R_SetParticleLimit sets it from the
 // r_particlecap cvar (gl_rmain.js, vid_quality presets). It only stops new
 // particles from being allocated; the pool is not resized.
 let particleLimit = Infinity;
@@ -50,7 +46,7 @@ export function R_SetParticleLimit(n) {
 }
 
 export function R_GetParticleLimit() {
-  return Math.min(particleLimit, r_numparticles);
+  return Math.min(particleLimit, r_state.r_numparticles);
 }
 
 // Precomputed sRGB -> linear lookup table (256 entries)
@@ -83,13 +79,13 @@ const pt_blob2 = 7;
 // tools/bench/render_bench.js). Sized by R_InitParticles (C's Hunk_AllocName),
 // never per frame. A particle's list link is particleNext, so the free and
 // active lists need no allocation.
-let pOrg = new Float32Array(r_numparticles * 3);
-let pVel = new Float32Array(r_numparticles * 3);
-let pColor = new Int32Array(r_numparticles);
-let pRamp = new Float64Array(r_numparticles);
-let pDie = new Float64Array(r_numparticles);
-let pType = new Uint8Array(r_numparticles);
-let particleNext = new Int32Array(r_numparticles); // -1 = end of list
+let pOrg = new Float32Array(r_state.r_numparticles * 3);
+let pVel = new Float32Array(r_state.r_numparticles * 3);
+let pColor = new Int32Array(r_state.r_numparticles);
+let pRamp = new Float64Array(r_state.r_numparticles);
+let pDie = new Float64Array(r_state.r_numparticles);
+let pType = new Uint8Array(r_state.r_numparticles);
+let particleNext = new Int32Array(r_state.r_numparticles); // -1 = end of list
 
 let activeList = -1; // head index of active list
 let freeList = -1; // head index of free list
@@ -135,8 +131,8 @@ export const r_particles = {
  */
 const PARTICLE_SIZE = 1.5;
 
-let positionArray = new Float32Array(r_numparticles * 3);
-let colorArray = new Float32Array(r_numparticles * 3);
+let positionArray = new Float32Array(r_state.r_numparticles * 3);
+let colorArray = new Float32Array(r_state.r_numparticles * 3);
 
 let tracercount = 0;
 
@@ -214,27 +210,27 @@ export function R_InitParticles() {
   const i = COM_CheckParm("-particles");
 
   if (i !== 0 && i < com_argc - 1) {
-    r_numparticles = Q_atoi(com_argv[i + 1]);
-    if (r_numparticles < ABSOLUTE_MIN_PARTICLES) {
-      r_numparticles = ABSOLUTE_MIN_PARTICLES;
+    r_state.r_numparticles = Q_atoi(com_argv[i + 1]);
+    if (r_state.r_numparticles < ABSOLUTE_MIN_PARTICLES) {
+      r_state.r_numparticles = ABSOLUTE_MIN_PARTICLES;
     }
   } else {
-    r_numparticles = MAX_PARTICLES;
+    r_state.r_numparticles = MAX_PARTICLES;
   }
 
   // Hunk_AllocName. The pool and its upload buffers are reallocated only
   // when the size changes; the points geometry wraps the old buffers, so
   // it is dropped and R_DrawParticles builds a new one.
-  if (particleNext.length !== r_numparticles) {
-    pOrg = new Float32Array(r_numparticles * 3);
-    pVel = new Float32Array(r_numparticles * 3);
-    pColor = new Int32Array(r_numparticles);
-    pRamp = new Float64Array(r_numparticles);
-    pDie = new Float64Array(r_numparticles);
-    pType = new Uint8Array(r_numparticles);
-    particleNext = new Int32Array(r_numparticles);
-    positionArray = new Float32Array(r_numparticles * 3);
-    colorArray = new Float32Array(r_numparticles * 3);
+  if (particleNext.length !== r_state.r_numparticles) {
+    pOrg = new Float32Array(r_state.r_numparticles * 3);
+    pVel = new Float32Array(r_state.r_numparticles * 3);
+    pColor = new Int32Array(r_state.r_numparticles);
+    pRamp = new Float64Array(r_state.r_numparticles);
+    pDie = new Float64Array(r_state.r_numparticles);
+    pType = new Uint8Array(r_state.r_numparticles);
+    particleNext = new Int32Array(r_state.r_numparticles);
+    positionArray = new Float32Array(r_state.r_numparticles * 3);
+    colorArray = new Float32Array(r_state.r_numparticles * 3);
 
     if (pointsMesh !== null) {
       if (pointsMesh.parent) pointsMesh.parent.remove(pointsMesh);
@@ -271,11 +267,11 @@ export function R_ClearParticles() {
   particleLive = 0;
 
   freeList = 0;
-  for (let i = 0; i < r_numparticles - 1; i++) {
+  for (let i = 0; i < r_state.r_numparticles - 1; i++) {
     particleNext[i] = i + 1;
   }
 
-  particleNext[r_numparticles - 1] = -1;
+  particleNext[r_state.r_numparticles - 1] = -1;
 }
 
 function allocParticle() {
@@ -359,19 +355,21 @@ export function R_LoadPointFile(coords) {
  */
 export function R_ReadPointFile_f() {
   if (
-    r_world === null || r_world.worldmodel === null ||
-    r_world.worldmodel === undefined
+    r_bound.r_world === null || r_bound.r_world.worldmodel === null ||
+    r_bound.r_world.worldmodel === undefined
   ) {
     Con_Printf("pointfile: no map loaded\n");
     return;
   }
 
-  const name = COM_StripExtension(r_world.worldmodel.name) + ".pts";
-  const worldmodel = r_world.worldmodel;
+  const name = COM_StripExtension(r_bound.r_world.worldmodel.name) + ".pts";
+  const worldmodel = r_bound.r_world.worldmodel;
 
   COM_EnsureFile(name).then((found) => {
     // the map changed while the file was loading
-    if (r_world === null || r_world.worldmodel !== worldmodel) return;
+    if (r_bound.r_world === null || r_bound.r_world.worldmodel !== worldmodel) {
+      return;
+    }
 
     const text = found === true ? COM_LoadFileAsString(name) : null;
     if (text === null) {
@@ -386,13 +384,15 @@ export function R_ReadPointFile_f() {
 }
 
 export function R_ParticleExplosion(org) {
-  if (r_frame === null) return;
+  const cl = r_bound.r_frame;
+  if (cl === null) return;
+  const time = cl.time;
 
   for (let i = 0; i < 1024; i++) {
     const p = allocParticle();
     if (p === -1) return;
 
-    pDie[p] = r_frame.time + 5;
+    pDie[p] = time + 5;
     pColor[p] = ramp1[0];
     pRamp[p] = Math.random() * 4 | 0;
 
@@ -413,14 +413,16 @@ export function R_ParticleExplosion(org) {
 }
 
 export function R_ParticleExplosion2(org, colorStart, colorLength) {
-  if (r_frame === null) return;
+  const cl = r_bound.r_frame;
+  if (cl === null) return;
+  const time = cl.time;
   let colorMod = 0;
 
   for (let i = 0; i < 512; i++) {
     const p = allocParticle();
     if (p === -1) return;
 
-    pDie[p] = r_frame.time + 0.3;
+    pDie[p] = time + 0.3;
     pColor[p] = colorStart + (colorMod % colorLength);
     colorMod++;
     pType[p] = pt_blob;
@@ -433,13 +435,15 @@ export function R_ParticleExplosion2(org, colorStart, colorLength) {
 }
 
 export function R_BlobExplosion(org) {
-  if (r_frame === null) return;
+  const cl = r_bound.r_frame;
+  if (cl === null) return;
+  const time = cl.time;
 
   for (let i = 0; i < 1024; i++) {
     const p = allocParticle();
     if (p === -1) return;
 
-    pDie[p] = r_frame.time + 1 + (Math.random() * 8 | 0) * 0.05;
+    pDie[p] = time + 1 + (Math.random() * 8 | 0) * 0.05;
 
     if (i & 1) {
       pType[p] = pt_blob;
@@ -457,7 +461,9 @@ export function R_BlobExplosion(org) {
 }
 
 export function R_RunParticleEffect(org, dir, color, count) {
-  if (r_frame === null) return;
+  const cl = r_bound.r_frame;
+  if (cl === null) return;
+  const time = cl.time;
 
   for (let i = 0; i < count; i++) {
     const p = allocParticle();
@@ -465,7 +471,7 @@ export function R_RunParticleEffect(org, dir, color, count) {
 
     if (count === 1024) {
       // rocket explosion
-      pDie[p] = r_frame.time + 5;
+      pDie[p] = time + 5;
       pColor[p] = ramp1[0];
       pRamp[p] = Math.random() * 4 | 0;
 
@@ -483,7 +489,7 @@ export function R_RunParticleEffect(org, dir, color, count) {
         }
       }
     } else {
-      pDie[p] = r_frame.time + 0.1 * (Math.random() * 5 | 0);
+      pDie[p] = time + 0.1 * (Math.random() * 5 | 0);
       pColor[p] = (color & ~7) + (Math.random() * 8 | 0);
       pType[p] = pt_slowgrav;
 
@@ -499,7 +505,9 @@ export function R_RunParticleEffect(org, dir, color, count) {
 const _lavasplash_dir = new Float32Array(3);
 
 export function R_LavaSplash(org) {
-  if (r_frame === null) return;
+  const cl = r_bound.r_frame;
+  if (cl === null) return;
+  const time = cl.time;
   const dir = _lavasplash_dir;
 
   for (let i = -16; i < 16; i++) {
@@ -507,7 +515,7 @@ export function R_LavaSplash(org) {
       const p = allocParticle();
       if (p === -1) return;
 
-      pDie[p] = r_frame.time + 2 + (Math.random() * 32 | 0) * 0.02;
+      pDie[p] = time + 2 + (Math.random() * 32 | 0) * 0.02;
       pColor[p] = 224 + (Math.random() * 8 | 0);
       pType[p] = pt_slowgrav;
 
@@ -532,7 +540,9 @@ export function R_LavaSplash(org) {
 const _teleportsplash_dir = new Float32Array(3);
 
 export function R_TeleportSplash(org) {
-  if (r_frame === null) return;
+  const cl = r_bound.r_frame;
+  if (cl === null) return;
+  const time = cl.time;
   const dir = _teleportsplash_dir;
 
   for (let i = -16; i < 16; i += 4) {
@@ -541,7 +551,7 @@ export function R_TeleportSplash(org) {
         const p = allocParticle();
         if (p === -1) return;
 
-        pDie[p] = r_frame.time + 0.2 + (Math.random() * 8 | 0) * 0.02;
+        pDie[p] = time + 0.2 + (Math.random() * 8 | 0) * 0.02;
         pColor[p] = 7 + (Math.random() * 8 | 0);
         pType[p] = pt_slowgrav;
 
@@ -570,7 +580,9 @@ const _rockettrail_vec = new Float32Array(3);
 const _rockettrail_s = new Float32Array(3);
 
 export function R_RocketTrail(start, end, type) {
-  if (r_frame === null) return;
+  const cl = r_bound.r_frame;
+  if (cl === null) return;
+  const time = cl.time;
 
   const vec = _rockettrail_vec;
   const s = _rockettrail_s;
@@ -595,7 +607,7 @@ export function R_RocketTrail(start, end, type) {
     pVel[p * 3] = 0;
     pVel[p * 3 + 1] = 0;
     pVel[p * 3 + 2] = 0;
-    pDie[p] = r_frame.time + 2;
+    pDie[p] = time + 2;
 
     switch (type) {
       case 0: // rocket trail
@@ -626,7 +638,7 @@ export function R_RocketTrail(start, end, type) {
 
       case 3: // tracer
       case 5:
-        pDie[p] = r_frame.time + 0.5;
+        pDie[p] = time + 0.5;
         pType[p] = pt_static;
         if (type === 3) {
           pColor[p] = 52 + ((tracercount & 4) << 1);
@@ -659,7 +671,7 @@ export function R_RocketTrail(start, end, type) {
       case 6: // voor trail
         pColor[p] = 9 * 16 + 8 + (Math.random() * 4 | 0);
         pType[p] = pt_static;
-        pDie[p] = r_frame.time + 0.3;
+        pDie[p] = time + 0.3;
         for (let j = 0; j < 3; j++) {
           pOrg[p * 3 + j] = s[j] + ((Math.random() * 16 | 0) - 8);
         }
@@ -683,7 +695,9 @@ const _epForward = new Float32Array(3);
 const beamlength = 16;
 
 export function R_EntityParticles(ent) {
-  if (r_frame === null) return;
+  const cl = r_bound.r_frame;
+  if (cl === null) return;
+  const time = cl.time;
 
   const dist = 64;
 
@@ -699,13 +713,13 @@ export function R_EntityParticles(ent) {
   }
 
   for (let i = 0; i < NUMVERTEXNORMALS; i++) {
-    let angle = r_frame.time * avelocities[i][0];
+    let angle = time * avelocities[i][0];
     const sy = Math.sin(angle);
     const cy = Math.cos(angle);
-    angle = r_frame.time * avelocities[i][1];
+    angle = time * avelocities[i][1];
     const sp = Math.sin(angle);
     const cp = Math.cos(angle);
-    angle = r_frame.time * avelocities[i][2];
+    angle = time * avelocities[i][2];
 
     _epForward[0] = cp * cy;
     _epForward[1] = cp * sy;
@@ -714,7 +728,7 @@ export function R_EntityParticles(ent) {
     const p = allocParticle();
     if (p === -1) return;
 
-    pDie[p] = r_frame.time + 0.01;
+    pDie[p] = time + 0.01;
     pColor[p] = 0x6f;
     pType[p] = pt_explode;
 
@@ -776,11 +790,12 @@ export function R_GetParticleMaterial() {
 }
 
 export function R_DrawParticles() {
-  if (r_frame === null || _scene === null) return;
+  const cl = r_bound.r_frame;
+  if (cl === null || _scene === null) return;
 
   // cl.time can be modified by CL_LerpPoint, but an exact zero delta means
   // the client is paused and particle physics must remain frozen.
-  let frametime = r_frame.time - r_frame.oldtime;
+  let frametime = cl.time - cl.oldtime;
   if (frametime < 0 || frametime > 0.5) {
     // Fallback to a reasonable frametime for particle physics
     // but still process dead particle removal
@@ -790,10 +805,10 @@ export function R_DrawParticles() {
   const time3 = frametime * 15;
   const time2 = frametime * 10;
   const time1 = frametime * 5;
-  const grav = frametime * r_frame.sv_gravity * 0.05;
+  const grav = frametime * cl.sv_gravity * 0.05;
   const dvel = 4 * frametime;
 
-  const time = r_frame.time;
+  const time = cl.time;
 
   // Remove dead particles from front of active list
   while (activeList !== -1 && pDie[activeList] < time) {

@@ -4,6 +4,8 @@
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
 import { host_state } from "../src/games/quake/host_state.ts";
+import { r_bound } from "../src/core/r_bind.ts";
+import { vid_state } from "../src/platform/vid_state.ts";
 await import("../src/render/gl_rsurf.js");
 
 const gl_rmisc = await import("../src/render/gl_rmisc.js");
@@ -28,7 +30,6 @@ const { gl_polyblend } = await import("../src/render/glquake.js");
 const { mod_alias, mod_brush, mod_sprite } = await import(
   "../src/core/mod_types.ts"
 );
-const r_bind = await import("../src/core/r_bind.ts");
 await import("../src/games/quake/sv_main.js");
 await import(
   "../src/games/quake/sv_phys.js"
@@ -147,19 +148,21 @@ Deno.test("r_scale divides the drawing buffer with ?scale= and vid_dynres", () =
     r_scale.value = 4;
     VID_DynResFrame(72, false);
     assertEqual(calls.length, 1, "resized once");
-    if (!near(vid.vid_renderscale, 0.125)) throw new Error("0.5 / 4");
+    if (!near(vid_state.vid_renderscale, 0.125)) throw new Error("0.5 / 4");
     if (!near(calls[0], 2 * 0.125)) throw new Error(`pixel ratio ${calls}`);
     VID_DynResFrame(72, false);
     assertEqual(calls.length, 1, "no resize while unchanged");
 
     vid.VID_SetDynamicScale(0.5);
-    if (!near(vid.vid_renderscale, 0.0625)) throw new Error("times dynres");
+    if (!near(vid_state.vid_renderscale, 0.0625)) {
+      throw new Error("times dynres");
+    }
 
     vid.VID_SetDynamicScale(1);
     r_scale.value = 16; // clamped to maxscale
     VID_DynResFrame(72, true);
-    if (!near(vid.vid_renderscale, 0.125)) {
-      throw new Error(`clamped: ${vid.vid_renderscale}`);
+    if (!near(vid_state.vid_renderscale, 0.125)) {
+      throw new Error(`clamped: ${vid_state.vid_renderscale}`);
     }
   } finally {
     vid.VID_SetTestRenderer(null, 1);
@@ -349,7 +352,7 @@ Deno.test("sv_main registers a DebugServerView backed by sv_phys.sv_player", () 
   try {
     host_state.sv_player = fakePlayer;
     assertEqual(
-      r_bind.r_debugserver.player(),
+      r_bound.r_debugserver.player(),
       fakePlayer,
       "the DebugServerView returns the active sv_player",
     );

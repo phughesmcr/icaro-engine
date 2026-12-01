@@ -1,3 +1,4 @@
+import { r_state } from "../src/render/r_state.ts";
 // QuakeSpasm/Ironwail fixes in the GL model loader and renderer: model load
 // errors that drop to the console instead of killing the page or room,
 // R_LightPoint's trace (deep BSPs, sample-less surfaces, 8192 units, the
@@ -338,7 +339,7 @@ Deno.test("water turbulence follows cl.time, so it stops while paused", async ()
   const oldWorldmodel = cl.worldmodel;
   const oldModels = cl.model_precache.slice();
   const oldTime = cl.time;
-  const oldFrame = gl_rmain.r_framecount;
+  const oldFrame = r_state.r_framecount;
   const geometry = {
     attributes: { uv: { needsUpdate: false } },
     morphAttributes: {},
@@ -397,6 +398,6 @@ Deno.test("water turbulence follows cl.time, so it stops while paused", async ()
     cl.worldmodel = oldWorldmodel;
     cl.model_precache.splice(0, cl.model_precache.length, ...oldModels);
     cl.time = oldTime;
-    gl_rmain.set_r_framecount(oldFrame);
+    r_state.r_framecount = oldFrame;
   }
 });

@@ -18,11 +18,10 @@
 import * as THREE from "three";
 import {
   isXRActive,
-  renderer,
   VID_RegisterContextRestoredHook,
+  vid_state,
 } from "../platform/vid_state.ts";
 import { gl_polyblend, r_waterwarp } from "./glquake.js";
-import { r_frame } from "../core/r_bind.ts";
 import {
   GL_CreateGammaMaterial,
   GL_CreateGammaUniforms,
@@ -39,6 +38,7 @@ import {
   R_PostprocessPresented,
   R_PostprocessSource,
 } from "./gl_postprocess.js";
+import { r_bound } from "../core/r_bind.ts";
 
 // Created on first use
 let gammaScene = null;
@@ -99,8 +99,8 @@ export function R_GammaContextRestored() {
  */
 export function R_PostprocessWanted() {
   if (isXRActive()) return false;
-  if (r_frame === null) return false;
-  return R_GammaActive(r_frame.v_gamma, r_frame.v_contrast) ||
+  if (r_bound.r_frame === null) return false;
+  return R_GammaActive(r_bound.r_frame.v_gamma, r_bound.r_frame.v_contrast) ||
     R_SoftEmuActive() !== 0 ||
     (r_waterwarp.value !== 0 && r_waterwarp.value <= 1);
 }
@@ -124,7 +124,8 @@ export function R_PostprocessOwnsBlend() {
  */
 export function R_GammaCorrect() {
   if (
-    renderer === null || r_frame === null || R_PostprocessPending() === false
+    vid_state.renderer === null || r_bound.r_frame === null ||
+    R_PostprocessPending() === false
   ) {
     return;
   }
@@ -134,8 +135,10 @@ export function R_GammaCorrect() {
   }
 
   gammaUniforms.gammaTexNode.value = R_PostprocessSource();
-  gammaUniforms.uGammaValue.value = R_GammaValue(r_frame.v_gamma);
-  gammaUniforms.uContrastValue.value = R_ContrastValue(r_frame.v_contrast);
+  gammaUniforms.uGammaValue.value = R_GammaValue(r_bound.r_frame.v_gamma);
+  gammaUniforms.uContrastValue.value = R_ContrastValue(
+    r_bound.r_frame.v_contrast,
+  );
 
   // Ironwail R_Postprocess: variant q_min (softemu, 2)
   const softemu = R_SoftEmuActive();
@@ -143,13 +146,13 @@ export function R_GammaCorrect() {
   gammaMesh.material = gammaMaterial;
   if (softemu !== 0) {
     gammaUniforms.paletteLutTexNode.value = R_SoftEmuLookupTable(
-      renderer,
+      vid_state.renderer,
       softemu,
     );
     gammaUniforms.uDither.value = softemu === SOFTEMU_FINE ?
       SOFTEMU_NOISESCALE :
       0;
-    const v_blend = r_frame.v_blend;
+    const v_blend = r_bound.r_frame.v_blend;
     if (v_blend[3] !== 0 && gl_polyblend.value !== 0) {
       gammaUniforms.uBlendColor.value.set(
         v_blend[0],
@@ -162,9 +165,9 @@ export function R_GammaCorrect() {
     }
   }
 
-  const autoClear = renderer.autoClear;
-  renderer.autoClear = false;
-  renderer.render(gammaScene, gammaCamera);
-  renderer.autoClear = autoClear;
+  const autoClear = vid_state.renderer.autoClear;
+  vid_state.renderer.autoClear = false;
+  vid_state.renderer.render(gammaScene, gammaCamera);
+  vid_state.renderer.autoClear = autoClear;
   R_PostprocessPresented();
 }

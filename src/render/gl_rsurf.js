@@ -31,7 +31,7 @@ import {
  * have it.
  */
 function R_WarpTime() {
-  return r_frame !== null ? r_frame.time : 0;
+  return r_bound.r_frame !== null ? r_bound.r_frame.time : 0;
 }
 
 export function R_WaterWarpTime(time) {
@@ -59,7 +59,7 @@ export function R_IsLitTurb(s) {
 
 /** QuakeSpasm/Ironwail R_DrawBrushModels_Water's choice of program */
 function R_LitWaterActive() {
-  const cl = r_world;
+  const cl = r_bound.r_world;
   return cl !== null && cl.worldmodel != null &&
     cl.worldmodel.haslitwater === true && r_litwater.value !== 0;
 }
@@ -109,45 +109,26 @@ function createQuakeLightmapMaterial(
   return GL_RegisterCullMaterial(material);
 }
 import { MAX_DLIGHTS, MAX_MODELS, MAX_VISEDICTS } from "../core/engine_defs.ts";
-import { r_frame, r_world } from "../core/r_bind.ts";
 import { R_StoreEfrags } from "../core/gl_refrag.js";
 import { R_MarkLights } from "./gl_rlight.js";
 import { r_origin, r_refdef } from "../core/render.js";
 import {
-  currententity,
   d_lightstylevalue,
   gl_flashblend,
   gl_keeptjunctions,
   gl_texsort,
-  inc_c_brush_polys,
-  inc_r_visframecount,
   MAXLIGHTMAPS,
-  mirror,
-  mirror_plane,
-  mirrortexturenum,
   modelorg,
   PLANE_X,
   PLANE_Y,
   PLANE_Z,
   R_CullBox,
   r_dynamic,
-  r_framecount,
   r_fullbright,
   r_lightmap,
   r_mirroralpha,
   r_novis,
-  r_oldviewleaf,
-  r_viewleaf,
-  r_visframecount,
   r_wateralpha,
-  r_worldentity,
-  scene,
-  set_currententity,
-  set_currenttexture,
-  set_mirror,
-  set_mirror_plane,
-  set_r_framecount,
-  set_r_oldviewleaf,
   SURF_DRAWSKY,
   SURF_DRAWTILED,
   SURF_DRAWTURB,
@@ -179,9 +160,11 @@ import { gl_overbright } from "./glquake.js";
 import { R_MirrorGate } from "./gl_rmirror.js";
 import {
   isXRActive,
-  renderer,
   VID_RegisterContextRestoredHook,
+  vid_state,
 } from "../platform/vid_state.ts";
+import { r_state } from "./r_state.ts";
+import { r_bound } from "../core/r_bind.ts";
 
 // Constants
 
@@ -198,12 +181,8 @@ const MAX_SANITY_LIGHTMAPS = 1 << 20;
 const GL_LUMINANCE = 0x1909;
 const GL_RGBA = 0x1908;
 
-// Module-level state
-
-export let skytexturenum = -1; // index in cl.loadmodel, not gl texture object
-export function set_skytexturenum(v) {
-  skytexturenum = v;
-}
+// Module-level state (skytexturenum, mirrortexturenum, lightmap_count and
+// gl_lightmap_format are in r_state.ts)
 
 // 1 (GL_LUMINANCE), or 4 (GL_RGBA) when a model has .lit coloured lighting
 let lightmap_bytes = 1;
@@ -278,9 +257,6 @@ const lightmap_rectchange = [];
 // lightmaps[i].data, so adding a block never moves the others.
 const lightmaps = [];
 
-// Blocks in use by the current map (QuakeSpasm lightmap_count).
-export let lightmap_count = 0;
-
 // QuakeSpasm: AllocBlock only fills the newest block, so one column-height
 // array is enough (allocated[column] = height used so far).
 const allocated = new Int32Array(BLOCK_WIDTH);
@@ -308,7 +284,6 @@ let waterchain = null; // msurface_t
 
 // The turbsin table (gl_warp.c) is computed in R_PatchTurbVertexShader.
 
-export let gl_lightmap_format = GL_LUMINANCE;
 export const gl_solid_format = 3;
 export const gl_alpha_format = 4;
 
@@ -473,7 +448,9 @@ function R_ParseWorldspawn(worldmodel) {
 }
 
 function R_UpdateLiquidAlpha() {
-  const worldmodel = r_world !== null ? r_world.worldmodel : null;
+  const worldmodel = r_bound.r_world !== null ?
+    r_bound.r_world.worldmodel :
+    null;
   if (worldmodel !== _liquidAlphaWorld) {
     _liquidAlphaWorld = worldmodel;
     R_ParseWorldspawn(worldmodel);
@@ -633,7 +610,7 @@ function _getWaterMesh(s, geometry, material, renderGroup) {
 
 export function R_TextureAnimation(
   base,
-  entityFrame = currententity != null ? currententity.frame : 0,
+  entityFrame = r_state.currententity != null ? r_state.currententity.frame : 0,
 ) {
   let count;
 
@@ -648,7 +625,7 @@ export function R_TextureAnimation(
   }
 
   // cl.time needs to be connected
-  const time = r_frame !== null ? r_frame.time : 0;
+  const time = r_bound.r_frame !== null ? r_bound.r_frame.time : 0;
   const reletive = ((time * 10) | 0) % base.anim_total;
 
   count = 0;
@@ -1150,7 +1127,7 @@ export function R_DrawSequentialPoly(s) {
 export function R_RenderBrushPoly(fa) {
   let maps;
 
-  inc_c_brush_polys();
+  ++r_state.c_brush_polys;
 
   if (fa.flags & SURF_DRAWSKY) {
     // Sky surfaces are rendered via skychain in R_DrawSkyChain, not here
@@ -1223,7 +1200,7 @@ export function R_RenderBrushPoly(fa) {
   }
 
   // Also check if dynamic this frame or dynamic previously
-  if (fa.dlightframe === r_framecount || fa.cached_dlight) {
+  if (fa.dlightframe === r_state.r_framecount || fa.cached_dlight) {
     if (r_dynamic.value) {
       lightmap_modified[fa.lightmaptexturenum] = true;
       const theRect = lightmap_rectchange[fa.lightmaptexturenum];
@@ -1265,7 +1242,7 @@ export function R_RenderBrushPoly(fa) {
 // R_RenderDynamicLightmaps (multitexture path)
 
 export function R_RenderDynamicLightmaps(fa) {
-  inc_c_brush_polys();
+  ++r_state.c_brush_polys;
 
   if (fa.flags & (SURF_DRAWSKY | SURF_DRAWTURB)) {
     return;
@@ -1331,7 +1308,7 @@ function R_UpdateSurfaceLightmap(fa) {
     }
   }
 
-  if (fa.dlightframe === r_framecount || fa.cached_dlight) {
+  if (fa.dlightframe === r_state.r_framecount || fa.cached_dlight) {
     if (r_dynamic.value) {
       lightmap_modified[fa.lightmaptexturenum] = true;
       const theRect = lightmap_rectchange[fa.lightmaptexturenum];
@@ -1373,7 +1350,7 @@ function R_UpdateSurfaceLightmap(fa) {
 // R_AddDynamicLights
 
 export function R_AddDynamicLights(surf) {
-  const cl_dlights = r_frame !== null ? r_frame.dlights : null;
+  const cl_dlights = r_bound.r_frame !== null ? r_bound.r_frame.dlights : null;
   if (!cl_dlights) return;
 
   const smax = (surf.extents[0] >> 4) + 1;
@@ -1452,7 +1429,7 @@ export function R_BuildLightMap(surf, dest, destOffset, stride) {
   const lightmap = surf.samples;
   let lightmapOffset = surf.sampleOffset || 0;
 
-  surf.cached_dlight = surf.dlightframe === r_framecount;
+  surf.cached_dlight = surf.dlightframe === r_state.r_framecount;
 
   if (lightmap_bytes === 4) {
     R_BuildLightMapRGBA(surf, dest, destOffset, stride);
@@ -1465,8 +1442,8 @@ export function R_BuildLightMap(surf, dest, destOffset, stride) {
   // Surfaces with no samples but in a lit world should be dark, not fullbright.
   if (
     r_fullbright.value ||
-    (r_world !== null && r_world.worldmodel != null &&
-      r_world.worldmodel.lightdata == null)
+    (r_bound.r_world !== null && r_bound.r_world.worldmodel != null &&
+      r_bound.r_world.worldmodel.lightdata == null)
   ) {
     const full = R_FullLight(lightmap_overbright);
     for (let i = 0; i < size; i++) {
@@ -1495,7 +1472,7 @@ export function R_BuildLightMap(surf, dest, destOffset, stride) {
     }
 
     // add all the dynamic lights
-    if (surf.dlightframe === r_framecount) {
+    if (surf.dlightframe === r_state.r_framecount) {
       R_AddDynamicLights(surf);
     }
   }
@@ -1533,8 +1510,8 @@ function R_BuildLightMapRGBA(surf, dest, destOffset, stride) {
 
   if (
     r_fullbright.value ||
-    (r_world !== null && r_world.worldmodel != null &&
-      r_world.worldmodel.lightdata == null)
+    (r_bound.r_world !== null && r_bound.r_world.worldmodel != null &&
+      r_bound.r_world.worldmodel.lightdata == null)
   ) {
     const full = R_FullLight(lightmap_overbright);
     for (let i = 0; i < size3; i++) {
@@ -1574,7 +1551,7 @@ function R_BuildLightMapRGBA(surf, dest, destOffset, stride) {
     }
 
     // add all the dynamic lights
-    if (surf.dlightframe === r_framecount) {
+    if (surf.dlightframe === r_state.r_framecount) {
       R_AddDynamicLights(surf);
     }
   }
@@ -1625,7 +1602,7 @@ export function R_DrawBrushModel(e) {
   }
 
   // Calculate dynamic lighting for non-instanced brush models.
-  const cl = r_frame;
+  const cl = r_bound.r_frame;
   const cl_dlights = cl !== null ? cl.dlights : null;
   if (
     clmodel.firstmodelsurface !== 0 && gl_flashblend.value === 0 &&
@@ -1834,7 +1811,7 @@ export function R_DrawBrushModel(e) {
   }
 
   // Add to scene (will be removed next frame by R_DrawWorld cleanup)
-  if (scene && !brushGroup.parent) scene.add(brushGroup);
+  if (r_state.scene && !brushGroup.parent) r_state.scene.add(brushGroup);
   brushEntityGroups.push(brushGroup);
 
   // Upload any modified lightmaps (matches original C: R_BlendLightmaps called
@@ -1851,7 +1828,7 @@ export function R_RecursiveWorldNode(node) {
     return;
   }
 
-  if (node.visframe !== r_visframecount) {
+  if (node.visframe !== r_state.r_visframecount) {
     return;
   }
 
@@ -1867,20 +1844,22 @@ export function R_RecursiveWorldNode(node) {
   if (node.contents < 0) {
     const pleaf = node; // mleaf_t is a subtype of mnode_t
 
+    const framecount = r_state.r_framecount;
     if (pleaf.firstmarksurface && pleaf.nummarksurfaces) {
       for (let c = 0; c < pleaf.nummarksurfaces; c++) {
-        pleaf.firstmarksurface[c].visframe = r_framecount;
+        pleaf.firstmarksurface[c].visframe = framecount;
       }
     }
 
     // deal with model fragments in this leaf
-    if (pleaf.efrags && r_frame !== null) {
-      r_frame.numvisedicts = R_StoreEfrags(
+    const cl = r_bound.r_frame;
+    if (pleaf.efrags && cl !== null) {
+      cl.numvisedicts = R_StoreEfrags(
         pleaf.efrags,
-        r_frame.visedicts,
-        r_frame.numvisedicts,
+        cl.visedicts,
+        cl.numvisedicts,
         MAX_VISEDICTS,
-        r_framecount,
+        framecount,
       );
     }
 
@@ -1917,7 +1896,7 @@ export function R_RecursiveWorldNode(node) {
   const c = node.numsurfaces;
 
   if (c) {
-    const cl_ref = r_world;
+    const cl_ref = r_bound.r_world;
     const worldmodel = cl_ref ? cl_ref.worldmodel : null;
 
     if (worldmodel && worldmodel.surfaces) {
@@ -1926,6 +1905,10 @@ export function R_RecursiveWorldNode(node) {
       // surfaces array but must not be drawn during world traversal.
       const worldSurfEnd = worldmodel.firstmodelsurface +
         worldmodel.nummodelsurfaces;
+      // nothing in the loop writes these
+      const framecount = r_state.r_framecount;
+      const mirror = r_state.mirror;
+      const mirrortexturenum = r_state.mirrortexturenum;
 
       for (let ci = 0; ci < c; ci++) {
         const surfIdx = node.firstsurface + ci;
@@ -1936,7 +1919,7 @@ export function R_RecursiveWorldNode(node) {
         const surf = worldmodel.surfaces[surfIdx];
         if (!surf) continue;
 
-        if (surf.visframe !== r_framecount) {
+        if (surf.visframe !== framecount) {
           continue;
         }
 
@@ -1977,23 +1960,23 @@ export function R_RecursiveWorldNode(node) {
 // R_DrawWorld
 
 export function R_DrawWorld() {
-  const cl_ref = r_world;
+  const cl_ref = r_bound.r_world;
   if (!cl_ref || !cl_ref.worldmodel) return;
-  r_worldentity.model = cl_ref.worldmodel;
-  r_worldentity.frame = 0;
-  set_currententity(r_worldentity);
+  r_state.r_worldentity.model = cl_ref.worldmodel;
+  r_state.r_worldentity.frame = 0;
+  r_state.currententity = r_state.r_worldentity;
 
   VectorCopy(r_refdef.vieworg, modelorg);
   GL_CheckAnisotropy();
   R_UpdateWorldTextureAnimations();
   GL_SetWaterWarpTime(
-    R_WaterWarpTime(r_frame !== null ? r_frame.realtime : 0),
+    R_WaterWarpTime(r_bound.r_frame !== null ? r_bound.r_frame.realtime : 0),
   );
 
-  set_currenttexture(-1);
+  r_state.currenttexture = -1;
 
   // clear lightmap polys
-  for (let i = 0; i < lightmap_count; i++) {
+  for (let i = 0; i < r_state.lightmap_count; i++) {
     lightmap_polys[i] = null;
   }
 
@@ -2001,7 +1984,7 @@ export function R_DrawWorld() {
   if (!worldGroup) {
     worldGroup = new THREE.Group();
     worldGroup.name = "quake_world";
-    if (scene) scene.add(worldGroup);
+    if (r_state.scene) r_state.scene.add(worldGroup);
   }
 
   // Begin new water/sky frame: clear "this frame" set
@@ -2044,7 +2027,7 @@ export function R_CleanupWaterMeshes() {
 // DrawTextureChains
 
 export function DrawTextureChains() {
-  const cl_ref = r_world;
+  const cl_ref = r_bound.r_world;
   if (!cl_ref || !cl_ref.worldmodel) return;
 
   if (!gl_texsort.value) {
@@ -2057,6 +2040,8 @@ export function DrawTextureChains() {
   }
 
   const worldmodel = cl_ref.worldmodel;
+  const skytexturenum = r_state.skytexturenum;
+  const mirrortexturenum = r_state.mirrortexturenum;
   for (let i = 0; i < worldmodel.numtextures; i++) {
     const t = worldmodel.textures[i];
     if (!t) continue;
@@ -2067,7 +2052,8 @@ export function DrawTextureChains() {
     if (i === skytexturenum) {
       R_DrawSkyChain(s);
     } else if (
-      i === mirrortexturenum && R_MirrorGate(r_mirroralpha.value, isXRActive())
+      i === mirrortexturenum &&
+      R_MirrorGate(r_mirroralpha.value, isXRActive())
     ) {
       R_MirrorChain(s);
     } else {
@@ -2117,7 +2103,7 @@ function R_CheckLightmapCvars() {
 
   // Same models as GL_BuildLightmaps; inline submodels ('*n') share the
   // world's surface array.
-  const cl = r_world;
+  const cl = r_bound.r_world;
   if (cl === null) return;
   for (let j = 1; j < MAX_MODELS; j++) {
     const m = cl.model_precache[j];
@@ -2255,7 +2241,7 @@ export function R_UploadLightmapRect(i, theRect, r) {
  * version so the whole image is sent as a fresh texture.
  */
 export function R_LightmapsContextRestored() {
-  for (let i = 0; i < lightmap_count; i++) {
+  for (let i = 0; i < r_state.lightmap_count; i++) {
     lightmap_modified[i] = true;
     const theRect = lightmap_rectchange[i];
     theRect.l = 0;
@@ -2287,7 +2273,7 @@ export function R_BlendLightmaps() {
   // rather than blended separately. This function handles the
   // lightmap texture updates.
 
-  for (let i = 0; i < lightmap_count; i++) {
+  for (let i = 0; i < r_state.lightmap_count; i++) {
     // Check if this lightmap was modified (by world or brush entity surfaces)
     // Don't require lightmap_polys[i] to be set - brush entities may use
     // lightmap atlases that have no visible world surfaces this frame.
@@ -2295,7 +2281,7 @@ export function R_BlendLightmaps() {
       lightmap_modified[i] = false;
       const theRect = lightmap_rectchange[i];
 
-      R_UploadLightmapRect(i, theRect, renderer);
+      R_UploadLightmapRect(i, theRect, vid_state.renderer);
       theRect.l = BLOCK_WIDTH;
       theRect.t = BLOCK_HEIGHT;
       theRect.h = 0;
@@ -2310,7 +2296,7 @@ export function R_BlendLightmaps() {
 // R_DrawWaterSurfaces
 
 export function R_DrawWaterSurfaces() {
-  const cl_ref = r_world;
+  const cl_ref = r_bound.r_world;
 
   if (!R_AnyLiquidTranslucent() && gl_texsort.value) {
     return;
@@ -2369,26 +2355,28 @@ let _markleaves_solid = new Uint8Array(4096);
 export function R_MarkLeaves() {
   // r_world.worldmodel is a getter (cl_frame.js cl_world): read it once, not
   // twice per leaf in the loop below.
-  const worldmodel = r_world !== null ? r_world.worldmodel : null;
+  const worldmodel = r_bound.r_world !== null ?
+    r_bound.r_world.worldmodel :
+    null;
   if (worldmodel === null || worldmodel === undefined) return;
 
-  if (r_oldviewleaf === r_viewleaf && !r_novis.value) {
+  if (r_state.r_oldviewleaf === r_state.r_viewleaf && !r_novis.value) {
     _visibilityNeedsUpdate = false;
     return;
   }
 
-  if (mirror) {
+  if (r_state.mirror) {
     // Mirror rendering - keep visibility from main view, don't update
     _visibilityNeedsUpdate = false;
     return;
   }
 
   _visibilityNeedsUpdate = true;
-  inc_r_visframecount();
-  set_r_oldviewleaf(r_viewleaf);
+  const visframecount = ++r_state.r_visframecount;
+  r_state.r_oldviewleaf = r_state.r_viewleaf;
 
   let vis;
-  if (r_novis.value || r_viewleaf == null) {
+  if (r_novis.value || r_state.r_viewleaf == null) {
     // mark everything visible (also when r_viewleaf is null - player outside map)
     const numBytes = (worldmodel.numleafs + 7) >> 3;
     if (_markleaves_solid.length < numBytes) {
@@ -2398,7 +2386,7 @@ export function R_MarkLeaves() {
     _markleaves_solid.fill(0xff, 0, numBytes);
     vis = _markleaves_solid;
   } else {
-    vis = Mod_LeafPVS(r_viewleaf, worldmodel);
+    vis = Mod_LeafPVS(r_state.r_viewleaf, worldmodel);
   }
 
   if (!vis) return;
@@ -2409,10 +2397,10 @@ export function R_MarkLeaves() {
       if (!node) continue;
 
       while (node) {
-        if (node.visframe === r_visframecount) {
+        if (node.visframe === visframecount) {
           break;
         }
-        node.visframe = r_visframecount;
+        node.visframe = visframecount;
         node = node.parent;
       }
     }
@@ -2428,19 +2416,20 @@ export function R_IsMirrorTexture(t) {
 }
 
 export function R_MirrorChain(s) {
-  if (mirror) {
+  if (r_state.mirror) {
     return;
   }
 
-  set_mirror(true);
-  set_mirror_plane(s.plane);
+  const plane = s.plane;
+  r_state.mirror = true;
+  r_state.mirror_plane = plane;
 
   // GLQuake draws every surface in the chain with the first one's plane.
   // Only the coplanar ones are mirrored here; any others stay as ordinary
   // world surfaces.
   mirrorItems.length = 0;
   for (; s; s = s.texturechain) {
-    if (s.plane !== mirror_plane) {
+    if (s.plane !== plane) {
       continue;
     }
 
@@ -2686,9 +2675,9 @@ export function AllocBlock(w, h, outX, outY) {
     texnum < MAX_SANITY_LIGHTMAPS;
     texnum++
   ) {
-    if (texnum === lightmap_count) {
-      lightmap_count++;
-      GL_GrowLightmaps(lightmap_count);
+    if (texnum === r_state.lightmap_count) {
+      r_state.lightmap_count++;
+      GL_GrowLightmaps(r_state.lightmap_count);
       // QuakeSpasm callocs each new block; blocks here are reused
       // across maps, so clear the old map's state instead.
       lightmaps[texnum].fill(0);
@@ -2891,13 +2880,13 @@ export const lightmapTextures = []; // THREE.DataTexture array
 let _batchBuildId = 0;
 
 function R_BuildWorldMeshes() {
-  const cl_ref = r_world;
+  const cl_ref = r_bound.r_world;
   if (!cl_ref || !cl_ref.worldmodel) return;
 
   if (!worldGroup) {
     worldGroup = new THREE.Group();
     worldGroup.name = "quake_world";
-    if (scene) scene.add(worldGroup);
+    if (r_state.scene) r_state.scene.add(worldGroup);
   }
 
   const worldmodel = cl_ref.worldmodel;
@@ -3211,7 +3200,7 @@ function R_UpdateWorldVisibility() {
     instanceVisInfo,
     worldBatchedMeshes,
     _worldBatchVisibleCount,
-    r_visframecount,
+    r_state.r_visframecount,
   );
 }
 
@@ -3259,7 +3248,7 @@ export function GL_BuildLightmaps() {
   // a new map: reparse its worldspawn's liquid alpha (QS R_NewMap)
   _liquidAlphaWorld = null;
 
-  const cl_ref = r_world;
+  const cl_ref = r_bound.r_world;
   if (!cl_ref) return;
 
   // Dispose old BatchedMesh objects
@@ -3344,9 +3333,9 @@ export function GL_BuildLightmaps() {
 
   // clear allocation (QuakeSpasm: blocks are added again by AllocBlock)
   last_lightmap_allocated = 0;
-  lightmap_count = 0;
+  r_state.lightmap_count = 0;
 
-  set_r_framecount(1); // no dlightcache
+  r_state.r_framecount = 1; // no dlightcache
 
   // set lightmap format -- use luminance (1 byte per texel), or RGBA for
   // .lit coloured lighting (QuakeSpasm keeps every map RGBA; this port only
@@ -3364,13 +3353,13 @@ export function GL_BuildLightmaps() {
   R_LatchOverbright();
 
   if (litfile) {
-    gl_lightmap_format = GL_RGBA;
+    r_state.gl_lightmap_format = GL_RGBA;
     lightmap_bytes = 4;
     if (blocklights.length < BLOCK_WIDTH * BLOCK_HEIGHT * 3) {
       blocklights = new Uint32Array(BLOCK_WIDTH * BLOCK_HEIGHT * 3);
     }
   } else {
-    gl_lightmap_format = GL_LUMINANCE;
+    r_state.gl_lightmap_format = GL_LUMINANCE;
     lightmap_bytes = 1;
   }
 
@@ -3406,7 +3395,7 @@ export function GL_BuildLightmaps() {
   }
 
   // upload all lightmaps that were filled as Three.js DataTextures
-  for (let i = 0; i < lightmap_count; i++) {
+  for (let i = 0; i < r_state.lightmap_count; i++) {
     lightmap_modified[i] = false;
     lightmap_rectchange[i].l = BLOCK_WIDTH;
     lightmap_rectchange[i].t = BLOCK_HEIGHT;

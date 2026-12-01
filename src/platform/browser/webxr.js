@@ -3,10 +3,10 @@
 
 import * as THREE from "three";
 import { MeshBasicNodeMaterial } from "three/webgpu";
-import { renderer } from "./vid.js";
 import {
   VID_GetOverlayCanvas,
   VID_RegisterXR,
+  vid_state,
   XR_SCALE,
 } from "../vid_state.ts";
 
@@ -46,7 +46,7 @@ let _overlayCanvasOverride = null;
 let _nowOverride = null; // test clock, in seconds
 let T = THREE; // THREE, or a test stub
 function R() {
-  return _rendererOverride != null ? _rendererOverride : renderer;
+  return _rendererOverride != null ? _rendererOverride : vid_state.renderer;
 }
 
 let xrSessionActive = false;

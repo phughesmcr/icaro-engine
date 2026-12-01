@@ -29,6 +29,7 @@ import {
   GD_ID1_DIR,
   GD_PAK_PATH,
 } from "../../server/game_data.js";
+import { r_state } from "../../src/render/r_state.ts";
 
 const args = Deno.args;
 function arg(name, def) {
@@ -147,11 +148,11 @@ for (const map of MAPS) {
       angles[1] = yaw;
       AngleVectors(angles, vpn, vright, vup);
       gl_rmain.R_SetFrustum();
-      gl_rmain.set_r_viewleaf(leaf);
-      gl_rmain.set_r_oldviewleaf(null);
+      r_state.r_viewleaf = leaf;
+      r_state.r_oldviewleaf = null;
       gl_rsurf.R_MarkLeaves();
       gl_rmain.modelorg.set(r_origin);
-      gl_rmain.inc_r_framecount();
+      ++r_state.r_framecount;
       gl_rsurf.R_RecursiveWorldNode(world.nodes[0]);
       views++;
       for (let i = 0; i < world.numtextures; i++) {
@@ -177,12 +178,12 @@ for (const map of MAPS) {
   const mark = [], walk = [], vis = [];
   for (let run = 0; run < RUNS; run++) {
     mark.push(time((i) => {
-      gl_rmain.set_r_viewleaf(spots[i % spots.length]);
-      gl_rmain.set_r_oldviewleaf(null);
+      r_state.r_viewleaf = spots[i % spots.length];
+      r_state.r_oldviewleaf = null;
       gl_rsurf.R_MarkLeaves();
     }));
-    gl_rmain.set_r_viewleaf(spots[0]);
-    gl_rmain.set_r_oldviewleaf(null);
+    r_state.r_viewleaf = spots[0];
+    r_state.r_oldviewleaf = null;
     gl_rsurf.R_MarkLeaves();
     vis.push(
       time(() =>
@@ -190,13 +191,13 @@ for (const map of MAPS) {
           visInfo,
           batches,
           counts,
-          gl_rmain.r_visframecount,
+          r_state.r_visframecount,
         )
       ),
     );
 
     walk.push(time(() => {
-      gl_rmain.inc_r_framecount();
+      ++r_state.r_framecount;
       gl_rsurf.R_RecursiveWorldNode(world.nodes[0]);
     }));
   }

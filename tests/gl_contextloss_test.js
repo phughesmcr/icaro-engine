@@ -1,6 +1,7 @@
+import { r_state } from "../src/render/r_state.ts";
 // Bootstrap the renderer's existing circular module graph in its safe order.
 const gl_rsurf = await import("../src/render/gl_rsurf.js");
-const gl_rmain = await import("../src/render/gl_rmain.js");
+await import("../src/render/gl_rmain.js");
 const { cl } = await import("../src/games/quake/client.js");
 const loss = await import("../src/platform/browser/gl_contextloss.js");
 const postprocess = await import("../src/render/gl_postprocess.js");
@@ -63,7 +64,7 @@ function makeSurface() {
 
 Deno.test("context loss pauses drawing; restore re-sends the lightmaps", () => {
   const warn = console.warn;
-  const oldFrame = gl_rmain.r_framecount;
+  const oldFrame = r_state.r_framecount;
   const oldModel = cl.model_precache[1];
   const oldNext = cl.model_precache[2];
   const oldWorldmodel = cl.worldmodel;
@@ -138,7 +139,7 @@ Deno.test("context loss pauses drawing; restore re-sends the lightmaps", () => {
     cl.model_precache[2] = oldNext;
     cl.worldmodel = oldWorldmodel;
     gl_rsurf.GL_BuildLightmaps();
-    gl_rmain.set_r_framecount(oldFrame);
+    r_state.r_framecount = oldFrame;
   }
 });
 

@@ -1,3 +1,4 @@
+import { r_state } from "../src/render/r_state.ts";
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../src/render/gl_rsurf.js");
 
@@ -107,7 +108,7 @@ Deno.test("-particles sizes the pool like r_part.c R_InitParticles", () => {
     common.COM_InitArgv(["quake"]);
     R_InitParticles();
     const small = fillAndDraw(new THREE.Scene());
-    assertEqual(r_part.r_numparticles, 16384, "default size");
+    assertEqual(r_state.r_numparticles, 16384, "default size");
     assertEqual(
       small.count,
       16384,
@@ -117,7 +118,7 @@ Deno.test("-particles sizes the pool like r_part.c R_InitParticles", () => {
     // Below ABSOLUTE_MIN_PARTICLES: raised to 512
     common.COM_InitArgv(["quake", "-particles", "100"]);
     R_InitParticles();
-    assertEqual(r_part.r_numparticles, 512, "clamped to the minimum");
+    assertEqual(r_state.r_numparticles, 512, "clamped to the minimum");
     assertEqual(small.parent, null, "the old mesh left the scene");
     const scene512 = new THREE.Scene();
     const mesh512 = fillAndDraw(scene512);
@@ -133,7 +134,7 @@ Deno.test("-particles sizes the pool like r_part.c R_InitParticles", () => {
     common.COM_InitArgv(["quake", "-particles", "20000"]);
     R_InitParticles();
     const big = fillAndDraw(new THREE.Scene());
-    assertEqual(r_part.r_numparticles, 20000, "no maximum");
+    assertEqual(r_state.r_numparticles, 20000, "no maximum");
     assertEqual(big.count, 20000, "pool fills at 20000");
     assertEqual(
       big.userData.positionAttribute.array.length,
@@ -158,7 +159,7 @@ Deno.test("-particles sizes the pool like r_part.c R_InitParticles", () => {
     // Ironwail: no number after -particles keeps the default
     common.COM_InitArgv(["quake", "-particles"]);
     R_InitParticles();
-    assertEqual(r_part.r_numparticles, 16384, "trailing -particles");
+    assertEqual(r_state.r_numparticles, 16384, "trailing -particles");
   } finally {
     common.COM_InitArgv(oldArgv);
     R_InitParticles();

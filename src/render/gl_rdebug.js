@@ -21,13 +21,13 @@
 
 import * as THREE from "three";
 import { LineBasicNodeMaterial } from "three/webgpu";
-import { r_debugserver, r_frame } from "../core/r_bind.ts";
 import { r_drawentities } from "./glquake.js";
 import { R_CullBox } from "./gl_rmain.js";
-import { renderer } from "../platform/vid_state.ts";
 import { MAX_ENT_LEAFS } from "../core/progs.js";
 import { mod_alias, mod_brush, mod_sprite } from "../core/mod_types.ts";
 import { GL_CreateShowTrisMaterial } from "./gl_materials.ts";
+import { vid_state } from "../platform/vid_state.ts";
+import { r_bound } from "../core/r_bind.ts";
 
 /** Ironwail r_showtris (gl_rmain.c): 0 off, 1 through walls, 2 visible only */
 export const r_showtris = { name: "r_showtris", string: "0", value: 0 };
@@ -90,12 +90,15 @@ function R_TrisCreate() {
  * the scene again in white lines.
  */
 export function R_ShowTris(scene, camera) {
-  const cl = r_frame;
+  const cl = r_bound.r_frame;
   const mode = R_ShowTrisMode(
     r_showtris.value,
     cl !== null ? cl.maxclients : 0,
   );
-  if (mode === 0 || renderer === null || scene === null || camera === null) {
+  if (
+    mode === 0 || vid_state.renderer === null || scene === null ||
+    camera === null
+  ) {
     return;
   }
   if (_trisMaterial === null) R_TrisCreate();
@@ -103,7 +106,7 @@ export function R_ShowTris(scene, camera) {
   const background = scene.background;
   scene.background = null;
   scene.overrideMaterial = _trisMaterial[mode - 1];
-  renderer.render(scene, camera);
+  vid_state.renderer.render(scene, camera);
   scene.overrideMaterial = null;
   scene.background = background;
 }
@@ -263,15 +266,15 @@ function R_EdictInPVS(ed, pvs) {
  * drawn: the local server's entity boxes, over everything.
  */
 export function R_ShowBoundingBoxes(camera) {
-  const cl = r_frame;
+  const cl = r_bound.r_frame;
   // the local server, through the DebugServerView sv_main.js registers
-  const sv = r_debugserver;
+  const sv = r_bound.r_debugserver;
   const mode = Math.abs(Math.trunc(r_showbboxes.value));
   if (
     mode === 0 || (cl !== null && cl.maxclients > 1) ||
     r_drawentities.value === 0 ||
     sv === null || sv.active() !== true ||
-    renderer === null || camera === null
+    vid_state.renderer === null || camera === null
   ) {
     return;
   }
@@ -337,5 +340,5 @@ export function R_ShowBoundingBoxes(camera) {
   geometry.setDrawRange(0, _bboxVerts);
   geometry.attributes.position.needsUpdate = true;
   geometry.attributes.color.needsUpdate = true;
-  renderer.render(_bboxScene, camera);
+  vid_state.renderer.render(_bboxScene, camera);
 }

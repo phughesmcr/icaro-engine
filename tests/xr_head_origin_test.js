@@ -1,3 +1,4 @@
+import { r_state } from "../src/render/r_state.ts";
 // XR-3: while an XR session is presenting, R_BeginView (C's R_SetupFrame
 // view-leaf half) takes r_origin, the view leaf and the contents colour from
 // the previous frame's head, as C takes them from the camera. Outside a
@@ -74,7 +75,7 @@ Deno.test("XR-3: R_BeginView uses the head for r_origin and the view leaf only w
   };
 
   const savedModel = cl.worldmodel;
-  const savedWorldEntity = gl_rmain.r_worldentity;
+  const savedWorldEntity = r_state.r_worldentity;
   const savedOrg = Float32Array.from(render.r_refdef.vieworg);
   const savedAngles = Float32Array.from(render.r_refdef.viewangles);
 
@@ -94,7 +95,7 @@ Deno.test("XR-3: R_BeginView uses the head for r_origin and the view leaf only w
       "desktop r_origin is vieworg",
     );
     assert(
-      gl_rmain.r_viewleaf === emptyLeaf,
+      r_state.r_viewleaf === emptyLeaf,
       "desktop view leaf is the body's",
     );
 
@@ -132,7 +133,7 @@ Deno.test("XR-3: R_BeginView uses the head for r_origin and the view leaf only w
     // Presenting but no pose yet: still the body
     gl_rmain.R_BeginView(render.r_refdef.vieworg);
     assert(render.r_origin[0] === 64, "no pose yet: r_origin is vieworg");
-    assert(gl_rmain.r_viewleaf === emptyLeaf, "no pose yet: body leaf");
+    assert(r_state.r_viewleaf === emptyLeaf, "no pose yet: body leaf");
 
     // R_SetupGL has posed the rig and the eyes are known
     gl_rmain.R_SetupXRFrustum();
@@ -148,7 +149,7 @@ Deno.test("XR-3: R_BeginView uses the head for r_origin and the view leaf only w
         Math.abs(render.r_origin[2]) < 1e-3,
       "head y and z",
     );
-    assert(gl_rmain.r_viewleaf === waterLeaf, "view leaf is the head's");
+    assert(r_state.r_viewleaf === waterLeaf, "view leaf is the head's");
 
     // A teleport (view origin jump) drops the stale head for that frame
     render.r_refdef.vieworg.set([64 + 1000, 32, 0]);
@@ -175,7 +176,7 @@ Deno.test("XR-3: R_BeginView uses the head for r_origin and the view leaf only w
     gl_rmain.R_BeginView(render.r_refdef.vieworg);
     assert(render.r_origin[0] === 64, "after the session r_origin is vieworg");
     assert(
-      gl_rmain.r_viewleaf === emptyLeaf,
+      r_state.r_viewleaf === emptyLeaf,
       "after the session the body leaf",
     );
     fire("sessionstart");
@@ -187,7 +188,7 @@ Deno.test("XR-3: R_BeginView uses the head for r_origin and the view leaf only w
   } finally {
     if (webxr.isXRActive()) fire("sessionend");
     cl.worldmodel = savedModel;
-    gl_rmain.set_r_worldentity(savedWorldEntity);
+    r_state.r_worldentity = savedWorldEntity;
     render.r_refdef.vieworg.set(savedOrg);
     render.r_refdef.viewangles.set(savedAngles);
     webxr.XR_SetTestOverrides();
