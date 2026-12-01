@@ -1,5 +1,6 @@
 // Ported from: WinQuake/host.c -- coordinates spawning and killing of local servers
 
+import { SERVER_OK, URL_SAFE } from "../../platform/trust.ts";
 import { Sys_Error, Sys_FloatTime, Sys_Printf } from "../../platform/sys.ts";
 import { R_SetScene } from "../../core/engine_defs.ts";
 import { INPUT_RegisterPort } from "../../platform/input_port.ts";
@@ -143,7 +144,13 @@ export const host_timescale = new cvar_t("host_timescale", "0");
 // The default is Ironwail's 250 (QuakeSpasm's is 72), so 90/120/165 Hz
 // displays don't skip frames; 72 or below keeps WinQuake's single loop, and
 // 0 removes the cap for displays above 250 Hz.
-export const host_maxfps = new cvar_t("host_maxfps", "250", true);
+export const host_maxfps = new cvar_t(
+  "host_maxfps",
+  "250",
+  true,
+  false,
+  URL_SAFE,
+);
 export const host_speeds = new cvar_t("host_speeds", "0"); // set for running times
 
 export const sys_ticrate = new cvar_t("sys_ticrate", "0.05");
@@ -151,7 +158,8 @@ export const serverprofile = new cvar_t("serverprofile", "0");
 
 export const fraglimit = new cvar_t("fraglimit", "0", false, true);
 export const timelimit = new cvar_t("timelimit", "0", false, true);
-export const teamplay = new cvar_t("teamplay", "0", false, true);
+// SERVER_OK: quakec_rogue motd.qc
+export const teamplay = new cvar_t("teamplay", "0", false, true, SERVER_OK);
 
 export const samelevel = new cvar_t("samelevel", "0");
 export const noexit = new cvar_t("noexit", "0", false, true);

@@ -18,9 +18,10 @@
 //   ?map=<name>          start this map, with ?skill=<0-3>
 //   ?dpr=<n|native>      the renderer's pixel ratio (vid.js)
 //   ?scale=<n>           the 3D view's render scale (vid.js)
-//   ?cfg.<cvar>=<value>  a client setting from URLCFG_CVARS, for this page
-//                        load only: main.js sets it with Cvar_SetTransient,
-//                        so it is never written to the saved config
+//   ?cfg.<cvar>=<value>  a URL_SAFE client setting (platform/trust.ts) with a
+//                        check in URLCFG_CVARS, for this page load only:
+//                        main.js sets it with Cvar_SetTransient, so it is
+//                        never written to the saved config
 //
 // Not read here: ?room=, ?server= and ?transport= (connection plumbing in
 // sys.js, net_main.js and the net drivers). URLCfg_LobbyServer below is the
@@ -96,6 +97,14 @@ const DECIMAL = /^-?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)$/;
 export const URLCFG_MAX_CVARS = 64;
 /** A ?cfg. value longer than this is ignored without being parsed */
 export const URLCFG_MAX_VALUE_LENGTH = 64;
+
+// Which cvars a link may set is the URL_SAFE flag on each cvar
+// (platform/trust.ts), and Cvar_SetTransient refuses any cvar without it.
+// A link is read here before any cvar is registered, so these tables give
+// each URL_SAFE cvar its value check by name, and a name with no check is
+// refused. tests/trust_flags_test.js keeps the two declarations in step: a
+// cvar in MENU_CVARS or OWN_CVARS must be URL_SAFE, and a URL_SAFE cvar must
+// be in one of them.
 
 /**
  * The cvars ?cfg. may set whose range comes from their row on the Options
@@ -204,6 +213,7 @@ const MENU_CVARS = [
 // Ranges follow the C's own clamps or menu sliders where it has them
 // (viewsize 30-120, volume 0-1, sensitivity's slider 1-11 widened for
 // high-resolution mice), otherwise a range that covers every sensible value.
+// Kept in step with the URL_SAFE flag by tests/trust_flags_test.js.
 // A table kept in rows: deno fmt would split each entry
 // deno-fmt-ignore
 const OWN_CVARS = {

@@ -17,6 +17,7 @@
 // 666 and RMQ 999 demos.
 // Volumetric fog (r_vfog) is a stub in Ironwail and is left out.
 
+import { SERVER_OK } from "../platform/trust.ts";
 import * as THREE from "three";
 import {
   COM_Parse,
@@ -56,7 +57,8 @@ let fade_time = 0; // duration of fade
 let fade_done = 0; // time when fade will be done
 
 // gl_sky.c
-export const r_skyfog = new cvar_t("r_skyfog", "0.5");
+// SERVER_OK: Copper, Alkaline, progs_dump fog.qc; AD globalfog.qc
+export const r_skyfog = new cvar_t("r_skyfog", "0.5", false, false, SERVER_OK);
 let skyfog = 0.5; // ericw
 // r_skyfog's value when it last applied. Ironwail's cvar callback
 // (R_SetSkyfog_f) overrides the worldspawn's skyfog when the cvar is set;
@@ -432,7 +434,8 @@ export function Fog_NewMap(worldmodel) {
 
 /** called when quake initializes */
 export function Fog_Init() {
-  Cmd_AddCommand("fog", Fog_FogCommand_f);
+  // SERVER_OK: quakec_mg1/mg3 fog.qc, Copper, Alkaline, progs_dump, AD
+  Cmd_AddCommand("fog", Fog_FogCommand_f, SERVER_OK);
   Cvar_RegisterVariable(r_skyfog); // gl_sky.c Sky_Init
 
   // set up global fog

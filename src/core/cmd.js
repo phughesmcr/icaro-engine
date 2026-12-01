@@ -1,5 +1,6 @@
 // Ported from: WinQuake/cmd.c -- Quake script command processing module
 
+import { CLIENT_OK, SERVER_OK } from "../platform/trust.ts";
 import {
   COM_Parse,
   com_token,
@@ -12,6 +13,7 @@ import { MSG_WriteByte } from "./msg.ts";
 import { com_argc, com_argv, Con_DPrintf, Con_Printf } from "./com_args.ts";
 import {
   Cvar_Command,
+  Cvar_FindVar,
   Cvar_Init,
   Cvar_VariableString,
   cvar_vars,
@@ -51,39 +53,22 @@ export let cmd_source = src_command;
 // Cbuf_AddText and could run anything: bind keys, write the config, connect
 // elsewhere. Cbuf_AddServerText marks each of its commands with this byte,
 // Cbuf_Execute carries the mark to every ';'-separated command of the line,
-// and Cmd_ExecuteString runs a marked command only if its name is in
-// cmd_server_allowed. Text from the player's own local server is not marked
-// and runs as in C (cl_parse.js CL_ParseStuffText decides). The byte is
-// whitespace to COM_Parse, so a stray one changes no tokens.
+// and Cmd_ExecuteString runs a marked command only if Cmd_ServerMayRun
+// allows it (the SERVER_OK flag). Text from the player's own local server is
+// not marked and runs as in C (cl_parse.js CL_ParseStuffText decides). The
+// byte is whitespace to COM_Parse, so a stray one changes no tokens.
 const CMD_SERVER_MARK = 0x01;
 
-// What a remote server may run, built from the stuffcmd calls in id's
-// rerelease QuakeC (quake-rerelease-qc: quakec, quakec_hipnotic,
-// quakec_rogue, quakec_ctf, quakec_mg1, quakec_mg3) and the main mods'
-// sources (Arcane Dimensions, Copper, Alkaline, progs_dump, LibreQuake), and
-// the text the engine's own server stuffs. No bind, alias, exec, connect or
-// file-writing command is here, nor any that changes state a disconnect
-// can't undo (Arcane Dimensions' gl_texturemode toggle). Any cvar a server
-// changes is neither saved nor kept after disconnect (cvar.js
-// Cvar_RestoreServerChanges).
-// deno-fmt-ignore
-const cmd_server_allowed = new Set([
-  "_movevars", // sv_main.js SV_WriteMovevars, every signon (prediction)
-  "reconnect", // sv_main.c SV_SendReconnect, every level change
-  "bf", // quakec items.qc and every mod: bonus flash on pickup
-  "-attack", // quakec client.qc PutClientInServer: no firing on respawn
-  "fog", // quakec_mg1/mg3 fog.qc, Copper, Alkaline, progs_dump, AD
-  "r_skyfog", // Copper, Alkaline, progs_dump fog.qc; AD globalfog.qc
-  "color", // quakec_rogue and quakec_ctf teamplay.qc: team colours
-  "disconnect", // quakec_rogue and quakec_ctf teamplay.qc: team-change kick
-  "teamplay", // quakec_rogue motd.qc
-  "v_cshift", // AD, Copper t_void.qc, Alkaline and progs_dump cshift.qc
-  "sky", // AD targets.qc, Alkaline misc.qc: skybox changes
-  "sizeup", // progs_dump cutscene.qc
-  "sizedown", // progs_dump cutscene.qc
-  "-forward", // progs_dump cutscene.qc
-  "-strafe", // progs_dump cutscene.qc
-]);
+// What a remote server may run is the SERVER_OK flag (platform/trust.ts),
+// declared where each command or cvar is defined with the stuffcmd that needs
+// it. The flagged names come from the stuffcmd calls in id's rerelease QuakeC
+// (quake-rerelease-qc: quakec, quakec_hipnotic, quakec_rogue, quakec_ctf,
+// quakec_mg1, quakec_mg3) and the main mods' sources (Arcane Dimensions,
+// Copper, Alkaline, progs_dump, LibreQuake), and the text the engine's own
+// server stuffs. No bind, alias, exec, connect or file-writing command has
+// it, nor any that changes state a disconnect can't undo (Arcane
+// Dimensions' gl_texturemode toggle). Any cvar a server changes is neither
+// saved nor kept after disconnect (cvar.js Cvar_RestoreServerChanges).
 
 // Set while a command from Cbuf_AddServerText runs; cvar.js reads it
 let cmd_server_text = false;
@@ -94,6 +79,23 @@ export function Cmd_FromServer() {
 }
 
 export let cmd_functions = null; // linked list of registered commands
+
+// Web-only: the names of the CLIENT_OK commands, in registration order, so
+// SV_ClientCommandAllowed doesn't walk every command for each stringcmd
+const cmd_client_names = [];
+
+// Web-only: each command by its lowercased name, for Cmd_ServerMayRun's one
+// lookup per stuffcmd. A later command whose lowercased name is the same
+// replaces the earlier, as the newest is found first walking cmd_functions.
+const cmd_by_lower = new Map();
+
+/**
+ * Web-only: the names of the commands registered with CLIENT_OK (read-only;
+ * sv_user.js SV_ClientCommandAllowed matches them as prefixes)
+ */
+export function Cmd_ClientNames() {
+  return cmd_client_names;
+}
 
 // Callback injection for client state (to avoid circular dependency with client.js)
 let _getClientState = null;
@@ -140,7 +142,7 @@ export function Cbuf_AddText(text) {
 
 /**
  * Web-only: adds whole lines of text from a remote server (svc_stufftext),
- * each marked so that only allowed commands run (see cmd_server_allowed).
+ * each marked so that only SERVER_OK commands and cvars run (Cmd_ServerMayRun).
  */
 export function Cbuf_AddServerText(text) {
   let marked = "";
@@ -344,7 +346,12 @@ export function Cmd_TokenizeString(text) {
   }
 }
 
-export function Cmd_AddCommand(cmd_name, fn) {
+/**
+ * Registers a console command. flags (web-only, default 0: untrusted) says
+ * who other than the player may run it: SERVER_OK and CLIENT_OK, from
+ * platform/trust.ts, where the trust model is described.
+ */
+export function Cmd_AddCommand(cmd_name, fn, flags = 0) {
   // fail if the command is a variable name
   if (Cvar_VariableString(cmd_name)) {
     // Only warn if the variable string is non-empty
@@ -369,9 +376,28 @@ export function Cmd_AddCommand(cmd_name, fn) {
   cmd = {
     name: cmd_name,
     fn: fn,
+    flags: flags,
     next: cmd_functions,
   };
   cmd_functions = cmd;
+  cmd_by_lower.set(cmd_name.toLowerCase(), cmd);
+  if ((flags & CLIENT_OK) !== 0) cmd_client_names.push(cmd_name);
+}
+
+/**
+ * Web-only: whether a remote server's stuffcmd may run name, a command or a
+ * cvar (SERVER_OK). The name is lowercased, as the old allowlist compared
+ * it: commands then match in any case, as Cmd_ExecuteString runs them, and
+ * a cvar only by its lowercase name. A cvar name in another case passes here
+ * and then finds no cvar (Cvar_Command matches case), as it did before.
+ */
+export function Cmd_ServerMayRun(name) {
+  const lower = name.toLowerCase();
+  const cmd = cmd_by_lower.get(lower);
+  if (cmd !== undefined) return (cmd.flags & SERVER_OK) !== 0;
+
+  const v = Cvar_FindVar(lower);
+  return v !== null && (v.flags & SERVER_OK) !== 0;
 }
 
 export function Cmd_Exists(cmd_name) {
@@ -450,8 +476,7 @@ export function Cmd_ExecuteString(text, src) {
 
   // web-only: a remote server runs only the allowed commands, never an alias
   if (
-    cmd_server_text === true &&
-    cmd_server_allowed.has(cmd_argv[0].toLowerCase()) === false
+    cmd_server_text === true && Cmd_ServerMayRun(cmd_argv[0]) === false
   ) {
     Con_DPrintf("Server tried to %s\n", text);
     return;

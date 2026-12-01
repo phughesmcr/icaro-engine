@@ -25,6 +25,7 @@ import {
   OP_DONE,
 } from "../src/core/pr_comp.js";
 import { PR_ExecuteProgram, PR_SetHostError } from "../src/core/pr_exec.js";
+import { CLIENT_OK } from "../src/platform/trust.ts";
 import {
   PR_AppendString,
   pr_argc,
@@ -888,6 +889,8 @@ Deno.test("clientstat registers numeric stats, replacing one by index, and progs
 });
 
 cmd.Cmd_Init();
+// the client command list is the CLIENT_OK commands (platform/trust.ts)
+cmd.Cmd_AddCommand("say", () => {}, CLIENT_OK);
 const ran = [];
 cmd.Cmd_AddCommand("zz_qc_command", () => {});
 // starts with "say", so a client may send it

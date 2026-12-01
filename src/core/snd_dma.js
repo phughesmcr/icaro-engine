@@ -1,5 +1,6 @@
 // Ported from: WinQuake/snd_dma.c -- main sound system using Web Audio API
 
+import { URL_SAFE } from "../platform/trust.ts";
 import { Cvar_FindVar, Cvar_RegisterVariable, Cvar_SetValue } from "./cvar.js";
 import { Cmd_AddCommand, Cmd_Argc, Cmd_Argv, Cmd_Exists } from "./cmd.js";
 import { Con_DPrintf, Con_Printf } from "./console.js";
@@ -85,8 +86,18 @@ const SND_SPEED = 11025;
 // nosound cvar
 const nosound = { name: "nosound", string: "0", value: 0 };
 const precache = { name: "precache", string: "1", value: 1 };
-const ambient_level = { name: "ambient_level", string: "0.3", value: 0.3 };
-const ambient_fade = { name: "ambient_fade", string: "100", value: 100 };
+const ambient_level = {
+  name: "ambient_level",
+  string: "0.3",
+  value: 0.3,
+  flags: URL_SAFE,
+};
+const ambient_fade = {
+  name: "ambient_fade",
+  string: "100",
+  value: 100,
+  flags: URL_SAFE,
+};
 const snd_noextraupdate = { name: "snd_noextraupdate", string: "0", value: 0 };
 const snd_show = { name: "snd_show", string: "0", value: 0 };
 

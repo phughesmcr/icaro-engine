@@ -2,6 +2,7 @@
 // + WinQuake/glquake.h -- GL definitions
 // gl_overbright_models: Ironwail Quake/r_alias.c (R_SetupAliasLighting)
 
+import { URL_SAFE } from "../platform/trust.ts";
 import * as THREE from "three";
 import { Sys_FloatTime } from "../platform/sys.ts";
 import { Con_Printf } from "./common.js";
@@ -211,6 +212,7 @@ export const gl_farclip = {
   string: "4096",
   value: 4096,
   archive: true,
+  flags: URL_SAFE,
 };
 export const SKYSHIFT = 7;
 export const SKYSIZE = 1 << SKYSHIFT;

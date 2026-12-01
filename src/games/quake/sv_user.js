@@ -2,6 +2,7 @@
 
 import { Sys_Printf } from "../../platform/sys.ts";
 import { cvar_t } from "../../core/cvar.js";
+import { Cmd_ClientNames } from "../../core/cmd.js";
 import {
   clc_delta,
   clc_disconnect,
@@ -134,28 +135,24 @@ function Q_strncasecmp(s1, s2, n) {
 /**
  * The commands a client may send (id's list in SV_ReadClientMessage, matched
  * as prefixes). Also checked by PF_clientcommand, which runs a command as if a
- * client had sent it.
+ * client had sent it. Web-only: the list is the commands registered with the
+ * CLIENT_OK flag (platform/trust.ts), each matched as id matched its name:
+ * any text that starts with it in any case, so "sayfoo" passes on say's
+ * flag. Host_Init and game_server.js register them before NET_Init, so
+ * before any client message.
  */
 export function SV_ClientCommandAllowed(s) {
-  return Q_strncasecmp(s, "status", 6) ||
-    Q_strncasecmp(s, "god", 3) ||
-    Q_strncasecmp(s, "notarget", 8) ||
-    Q_strncasecmp(s, "fly", 3) ||
-    Q_strncasecmp(s, "name", 4) ||
-    Q_strncasecmp(s, "noclip", 6) ||
-    Q_strncasecmp(s, "say", 3) ||
-    Q_strncasecmp(s, "say_team", 8) ||
-    Q_strncasecmp(s, "tell", 4) ||
-    Q_strncasecmp(s, "color", 5) ||
-    Q_strncasecmp(s, "kill", 4) ||
-    Q_strncasecmp(s, "pause", 5) ||
-    Q_strncasecmp(s, "spawn", 5) ||
-    Q_strncasecmp(s, "begin", 5) ||
-    Q_strncasecmp(s, "prespawn", 8) ||
-    Q_strncasecmp(s, "kick", 4) ||
-    Q_strncasecmp(s, "ping", 4) ||
-    Q_strncasecmp(s, "give", 4) ||
-    Q_strncasecmp(s, "ban", 3);
+  const names = Cmd_ClientNames();
+  for (let i = 0; i < names.length; i++) {
+    if (Q_strncasecmp(s, names[i], names[i].length)) return true;
+  }
+
+  // id's list also names ban (net_dgrm.c NET_Ban_f, built with BAN_TEST),
+  // which this port doesn't register, so no command carries its flag. Kept
+  // as id had it: a client's "ban..." line passes here, and Cmd_ExecuteString
+  // then finds no command and, for src_client, runs no alias or cvar
+  // (QuakeSpasm).
+  return Q_strncasecmp(s, "ban", 3);
 }
 
 export function SV_SetIdealPitch() {
