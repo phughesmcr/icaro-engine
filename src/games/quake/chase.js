@@ -1,7 +1,7 @@
 // Ported from: WinQuake/chase.c -- chase camera code
 
 import { URL_SAFE } from "../../platform/trust.ts";
-import { PITCH } from "./quakedef.js";
+import { PITCH } from "../../core/engine_defs.ts";
 import { Cvar_RegisterVariable, cvar_t } from "../../core/cvar.js";
 import {
   AngleVectors,

@@ -44,6 +44,46 @@ export const MAX_SOUNDS = 2048; // johnfitz -- was 256
 export const MAX_SCOREBOARD = 16;
 export const MAX_SCOREBOARDNAME = 32;
 
+export const SAVEGAME_COMMENT_LENGTH = 39;
+
+export const MAX_STYLESTRING = 64;
+
+// stats are integers communicated to the client by the server
+// (quakedef.h in id's C and QuakeSpasm: the engine's stats layout, read by
+// svc_updatestat and svc_clientdata)
+export const MAX_CL_STATS = 32;
+export const STAT_HEALTH = 0;
+export const STAT_FRAGS = 1;
+export const STAT_WEAPON = 2;
+export const STAT_AMMO = 3;
+export const STAT_ARMOR = 4;
+export const STAT_WEAPONFRAME = 5;
+export const STAT_SHELLS = 6;
+export const STAT_NAILS = 7;
+export const STAT_ROCKETS = 8;
+export const STAT_CELLS = 9;
+export const STAT_ACTIVEWEAPON = 10;
+export const STAT_TOTALSECRETS = 11;
+export const STAT_TOTALMONSTERS = 12;
+export const STAT_SECRETS = 13; // bumped on client side by svc_foundsecret
+export const STAT_MONSTERS = 14; // bumped by svc_killedmonster
+export const STAT_PING = 15; // client round-trip time in milliseconds
+
+export const SOUND_CHANNELS = 8;
+
+/**
+ * quakedef.h quakeparms_t: the host system specifies the base of the
+ * directory tree, the command line parms passed to the program, and the
+ * amount of memory available for the program to use. host_state.ts types the
+ * parms Host_Init's caller fills.
+ */
+export class quakeparms_t {
+  basedir = "";
+  cachedir = "";
+  argc = 0;
+  argv: string[] = [];
+}
+
 // Deliberate deviation: 64 as in QuakeSpasm/Ironwail (id: 32). msurface_t
 // dlightbits is a word array sized from this (mod_types.ts), so lights 32 and
 // up get their own bits (gl_rlight.js R_MarkLights).

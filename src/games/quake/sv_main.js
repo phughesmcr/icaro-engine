@@ -24,10 +24,13 @@ import {
   Cvar_SetValue,
   cvar_t,
 } from "../../core/cvar.js";
-import { R_SetDebugServerHooks } from "../../core/engine_defs.ts";
-import "./progdefs.js";
 import {
   DATAGRAM_MTU,
+  ENTALPHA_DEFAULT,
+  ENTALPHA_ENCODE,
+  ENTALPHA_ZERO,
+  ENTSCALE_DEFAULT,
+  ENTSCALE_ENCODE,
   MAX_DATAGRAM,
   MAX_DATAGRAM_ID,
   MAX_EDICTS,
@@ -35,8 +38,10 @@ import {
   MAX_MSGLEN,
   MAX_SOUNDS,
   MIN_EDICTS,
+  R_SetDebugServerHooks,
   STAT_PING,
-} from "./quakedef.js";
+} from "../../core/engine_defs.ts";
+import "./progdefs.js";
 import {
   CM_ANGLE1,
   CM_ANGLE2,
@@ -47,18 +52,12 @@ import {
   CM_SIDE,
   CM_UP,
   DEFAULT_VIEWHEIGHT,
-  ENTALPHA_DEFAULT,
-  ENTALPHA_ENCODE,
-  ENTALPHA_ZERO,
-  ENTSCALE_DEFAULT,
-  ENTSCALE_ENCODE,
   GAME_COOP,
   GAME_DEATHMATCH,
   ICAP_OPT_ENTSCALE,
   ICARO_EXT_ENTSCALE,
   ICARO_EXT_HEADER_BYTES,
   ICARO_EXT_STATICSCALE,
-  ICARO_GAME_QUAKE,
   ICARO_HELLO_MARKER,
   ICARO_REVISION,
   MAX_PACKET_ENTITIES,
@@ -134,7 +133,8 @@ import {
   svc_updatefrags,
   svc_updatename,
   svc_updatestat,
-} from "./protocol.js";
+} from "../../core/protocol_defs.ts";
+import { ICARO_GAME_QUAKE } from "./protocol.js";
 import {
   client_t,
   coop,

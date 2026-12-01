@@ -20,8 +20,8 @@ import {
   Q_atoi,
   SZ_Clear,
 } from "../../core/common.js";
-import { svc_disconnect } from "./protocol.js";
-import { MAX_SCOREBOARD } from "./quakedef.js";
+import { svc_disconnect } from "../../core/protocol_defs.ts";
+import { MAX_SCOREBOARD } from "../../core/engine_defs.ts";
 import {
   Cvar_RegisterVariable,
   Cvar_SetServerBroadcast,

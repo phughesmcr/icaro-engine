@@ -7,7 +7,7 @@ import {
   VectorAdd,
   VectorCopy,
 } from "../../core/mathlib.ts";
-import { YAW } from "./quakedef.js";
+import { YAW } from "../../core/engine_defs.ts";
 import { Sys_Random } from "../../platform/sys.ts";
 import {
   CONTENTS_EMPTY,

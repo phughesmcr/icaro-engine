@@ -2,14 +2,14 @@
 
 import { SERVER_OK, URL_SAFE } from "../../platform/trust.ts";
 import {
-  IT_INVISIBILITY,
   PITCH,
   ROLL,
   STAT_HEALTH,
   STAT_WEAPON,
   STAT_WEAPONFRAME,
   YAW,
-} from "./quakedef.js";
+} from "../../core/engine_defs.ts";
+import { IT_INVISIBILITY } from "./quakedef.js";
 import { MSG_ReadByte, MSG_ReadCoord } from "../../core/common.js";
 import { Cmd_AddCommand, Cmd_Argv } from "../../core/cmd.js";
 import {
@@ -53,7 +53,7 @@ import {
   cl_simorg,
   cl_simvel,
 } from "./cl_pred.js";
-import { PF_NOCLIP } from "./protocol.js";
+import { PF_NOCLIP } from "../../core/protocol_defs.ts";
 import { isXRActive } from "../../platform/vid_state.ts";
 import { INPUT_RegisterPort } from "../../platform/input_port.ts";
 import { cl_frame, v_blend } from "./cl_frame.js";

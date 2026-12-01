@@ -1,6 +1,6 @@
 // Ported from: WinQuake/cl_demo.c -- demo recording and playback
 
-import { MAX_MSGLEN } from "./quakedef.js";
+import { MAX_MSGLEN } from "../../core/engine_defs.ts";
 import {
   COM_DefaultExtension,
   Con_Printf,
@@ -14,7 +14,7 @@ import {
   Cmd_ExecuteString,
   src_command,
 } from "../../core/cmd.js";
-import { svc_disconnect, svc_nop } from "./protocol.js";
+import { svc_disconnect, svc_nop } from "../../core/protocol_defs.ts";
 import { VectorCopy } from "../../core/mathlib.ts";
 import { ca_connected, ca_disconnected, cl, cls, SIGNONS } from "./client.js";
 import { Host_Error } from "./host.js";

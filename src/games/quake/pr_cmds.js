@@ -31,7 +31,12 @@ import {
   VectorScale,
   VectorSubtract,
 } from "../../core/mathlib.ts";
-import { MAX_LIGHTSTYLES, MAX_MODELS, MAX_SOUNDS } from "./quakedef.js";
+import {
+  ENTALPHA_ZERO,
+  MAX_LIGHTSTYLES,
+  MAX_MODELS,
+  MAX_SOUNDS,
+} from "../../core/engine_defs.ts";
 import {
   ev_entity,
   ev_float,
@@ -122,14 +127,13 @@ import {
 } from "./server.ts";
 import { Mod_ForName, Mod_LeafPVS, Mod_PointInLeaf } from "../../core/model.js";
 import {
-  ENTALPHA_ZERO,
   svc_centerprint,
   svc_lightstyle,
   svc_print,
   svc_spawnstatic,
   svc_spawnstaticsound,
   svc_stufftext,
-} from "./protocol.js";
+} from "../../core/protocol_defs.ts";
 import { qcvm } from "../../core/progs_state.ts";
 import { server_context } from "../../core/server_context.ts";
 import { host_state } from "./host_state.ts";

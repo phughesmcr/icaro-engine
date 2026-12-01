@@ -1,7 +1,7 @@
 // Ported from: WinQuake/cl_main.c -- client main loop
 
 import { SERVER_OK, URL_SAFE } from "../../platform/trust.ts";
-import { MAX_LIGHTSTYLES } from "./quakedef.js";
+import { MAX_LIGHTSTYLES } from "../../core/engine_defs.ts";
 import {
   Con_DPrintf,
   Con_Printf,
@@ -35,7 +35,11 @@ import {
 } from "../../core/cvar.js";
 import { Cmd_AddCommand } from "../../core/cmd.js";
 import { Cbuf_InsertText } from "../../core/cmd.js";
-import { clc_disconnect, clc_stringcmd, PS_NOLERP } from "./protocol.js";
+import {
+  clc_disconnect,
+  clc_stringcmd,
+  PS_NOLERP,
+} from "../../core/protocol_defs.ts";
 import {
   CL_GetMessage,
   CL_PlayDemo_f,
