@@ -6,7 +6,7 @@ await import("../src/render/gl_rsurf.js");
 
 const { CL_RelinkEntities } = await import("../src/games/quake/cl_main.js");
 const { cl, cls, cl_entities } = await import("../src/games/quake/client.js");
-const { sv } = await import("../src/games/quake/server.js");
+const { sv } = await import("../src/games/quake/server.ts");
 const { PS_NOLERP, PS_BOX } = await import("../src/games/quake/protocol.js");
 const {
   CL_ResetPrediction,

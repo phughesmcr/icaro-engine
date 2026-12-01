@@ -29,7 +29,7 @@ import {
   STRINGTEMP_LENGTH,
   sv,
 } from "../src/core/progs.js";
-import { svs } from "../src/games/quake/server.js";
+import { svs } from "../src/games/quake/server.ts";
 import { svc_centerprint, svc_print } from "../src/games/quake/protocol.js";
 
 // %s and %d are the only conversions these messages use

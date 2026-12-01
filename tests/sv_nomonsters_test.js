@@ -30,7 +30,7 @@ import {
   sv as progs_sv,
   svs as progs_svs,
 } from "../src/core/progs.js";
-import { sv, svs } from "../src/games/quake/server.js";
+import { sv, svs } from "../src/games/quake/server.ts";
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

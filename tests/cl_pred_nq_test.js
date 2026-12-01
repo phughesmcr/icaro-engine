@@ -32,7 +32,7 @@ import {
   SV_WalkMove,
 } from "../src/games/quake/sv_phys.js";
 import { SV_ClientThink } from "../src/games/quake/sv_user.js";
-import { sv } from "../src/games/quake/server.js";
+import { sv } from "../src/games/quake/server.ts";
 import { SV_TestState } from "./sv_test_state.js";
 import { movevars, pmove } from "../src/games/quake/pmove.js";
 import {

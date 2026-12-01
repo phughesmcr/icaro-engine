@@ -32,14 +32,14 @@ import {
   sv,
   sv_player,
   svs,
-} from "./server.js";
+} from "./server.ts";
 import {
   SV_LinkEdict as _SV_LinkEdict,
   SV_Move as _SV_Move,
   SV_PointContents as _SV_PointContents,
   SV_TestEntityPosition,
 } from "./world.js";
-import { SV_StartSound } from "./sv_send.js";
+import { SV_StartSound } from "./sv_send.ts";
 
 // pushmove objects do not obey gravity, and do not interact with each other or
 // trigger fields, but block normal movement and push normal objects when they move.
@@ -219,18 +219,18 @@ export const sv_idealpitchscale = new cvar_t("sv_idealpitchscale", "0.8");
 // stands still, freezing monsters, doors and projectiles. Default 0 (id)
 export const sv_freezenonclients = new cvar_t("sv_freezenonclients", "0");
 
-// sv, svs and host_frametime belong to server.js, sv_player too (sv_user.c's
+// sv, svs and host_frametime belong to server.ts, sv_player too (sv_user.c's
 // in C); re-exported here for the modules that import them from this one.
-export { host_frametime, sv, sv_player, svs } from "./server.js";
+export { host_frametime, sv, sv_player, svs } from "./server.ts";
 export { pr_global_struct } from "../../core/progs.js";
 export const pr_strings = "";
 
-/** Sets host_frametime, through its owner (server.js host_timing). */
+/** Sets host_frametime, through its owner (server.ts host_timing). */
 export function SV_SetFrametime(dt) {
   host_timing.host_frametime = dt;
 }
 
-/** Sets sv_player, through its owner (server.js). */
+/** Sets sv_player, through its owner (server.ts). */
 export function SV_SetPlayer(ent) {
   set_sv_player(ent);
 }
@@ -239,11 +239,11 @@ export function SV_SetPlayer(ent) {
 export { NEXT_EDICT, PROG_TO_EDICT } from "../../core/progs.js";
 export { PR_ExecuteProgram } from "../../core/pr_exec.js";
 export { SV_TestEntityPosition } from "./world.js";
-export { SV_StartSound } from "./sv_send.js";
+export { SV_StartSound } from "./sv_send.ts";
 
 // Call targets tests stub to run the physics over hand-built edicts and hulls
 // (SV_Phys_TestHooks). In C they are plain calls; production binds them once,
-// to world.js and the progs module, here. sv_move.js and sv_user.js call the
+// to world.js and the progs module, here. sv_move.ts and sv_user.js call the
 // world through the same bindings.
 export let SV_Move = _SV_Move;
 export let SV_LinkEdict = _SV_LinkEdict;

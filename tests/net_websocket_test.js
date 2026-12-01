@@ -13,7 +13,7 @@ const { NET_RegisterBrowserTransports } = await import(
 );
 NET_RegisterBrowserTransports();
 const net = await import("../src/core/net.js");
-const { svs } = await import("../src/games/quake/server.js");
+const { svs } = await import("../src/games/quake/server.ts");
 const keys = await import("../src/core/keys.js");
 const { svc_disconnect, clc_disconnect, clc_nop } = await import(
   "../src/games/quake/protocol.js"

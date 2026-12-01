@@ -15,7 +15,7 @@ import {
   PR_InitProgsBuiltins,
   sv_customstats,
 } from "../src/games/quake/pr_cmds.js";
-import * as server from "../src/games/quake/server.js";
+import * as server from "../src/games/quake/server.ts";
 import {
   OFS_PARM0,
   OFS_PARM1,

@@ -152,7 +152,7 @@ const {
 const { PR_AllocEdicts, ED_Alloc, ED_Free } = await import(
   "../src/core/pr_edict.js"
 );
-const { sv, svs } = await import("../src/games/quake/server.js");
+const { sv, svs } = await import("../src/games/quake/server.ts");
 const {
   SV_EmitPacketEntities,
   SV_WritePlayersToClient,

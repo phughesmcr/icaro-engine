@@ -9,7 +9,7 @@ const cvar = await import("../src/core/cvar.js");
 const zone = await import("../src/core/zone.ts");
 const host_cmd = await import("../src/games/quake/host_cmd.js");
 const pr_edict = await import("../src/core/pr_edict.js");
-const server = await import("../src/games/quake/server.js");
+const server = await import("../src/games/quake/server.ts");
 const client = await import("../src/games/quake/client.js");
 const consolejs = await import("../src/core/console.js");
 

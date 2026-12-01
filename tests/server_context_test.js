@@ -11,7 +11,7 @@ import {
   Host_ShutdownServer,
 } from "../src/games/quake/host.js";
 import { SV_DropClient } from "../src/games/quake/sv_main.js";
-import { sv, svs } from "../src/games/quake/server.js";
+import { sv, svs } from "../src/games/quake/server.ts";
 import { SV_RunClients } from "../src/games/quake/sv_user.js";
 import { SV_TestState } from "./sv_test_state.js";
 

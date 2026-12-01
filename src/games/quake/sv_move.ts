@@ -25,6 +25,8 @@ import {
 } from "./sv_phys.js";
 import { SV_MoveInto, trace_t } from "./world.js";
 import { G_FLOAT, G_FLOAT_SET, pr_profile } from "../../core/progs.js";
+import type { edict_t } from "../../core/progs.js";
+import type { globalvars_t } from "./progdefs.js";
 
 const STEPSIZE = 18;
 
@@ -41,8 +43,8 @@ const _checkbottom_stop = new Float32Array(3);
 // finishes with its trace before its next SV_Move and before anything that
 // can run QuakeC ( SV_LinkEdict, a touch function ), so one trace_t each is
 // enough. SV_movestep reads its trace after calling SV_CheckBottom, hence two.
-let _checkbottom_trace = null;
-let _movestep_trace = null;
+let _checkbottom_trace: trace_t | null = null;
+let _movestep_trace: trace_t | null = null;
 
 // Cached buffers for SV_movestep (Golden Rule #4)
 const _movestep_oldorg = new Float32Array(3);
@@ -64,7 +66,7 @@ let c_no = 0;
  * Returns false if any part of the bottom of the entity is off an edge that
  * is not a staircase.
  */
-export function SV_CheckBottom(ent) {
+export function SV_CheckBottom(ent: edict_t) {
   const mins = _checkbottom_mins;
   const maxs = _checkbottom_maxs;
   const start = _checkbottom_start;
@@ -158,7 +160,11 @@ export function SV_CheckBottom(ent) {
  * possible, no move is done, false is returned, and
  * pr_global_struct.trace_normal is set to the normal of the blocking wall
  */
-export function SV_movestep(ent, move, relink) {
+export function SV_movestep(
+  ent: edict_t,
+  move: Float32Array,
+  relink: boolean,
+) {
   const oldorg = _movestep_oldorg;
   const neworg = _movestep_neworg;
   const end = _movestep_end;
@@ -176,7 +182,7 @@ export function SV_movestep(ent, move, relink) {
     for (let i = 0; i < 2; i++) {
       VectorAdd(ent.v.origin, move, neworg);
       const enemy = PROG_TO_EDICT(ent.v.enemy);
-      if (i === 0 && enemy !== sv.edicts[0]) {
+      if (i === 0 && enemy !== sv.edicts![0]) {
         const dz = ent.v.origin[2] - PROG_TO_EDICT(ent.v.enemy).v.origin[2];
         if (dz > 40) {
           neworg[2] -= 8;
@@ -211,7 +217,7 @@ export function SV_movestep(ent, move, relink) {
         return true;
       }
 
-      if (enemy === sv.edicts[0]) {
+      if (enemy === sv.edicts![0]) {
         break;
       }
     }
@@ -302,12 +308,12 @@ export function SV_movestep(ent, move, relink) {
  * Turns to the movement direction, and walks the current distance if
  * facing it.
  */
-export function SV_StepDirection(ent, yaw, dist) {
+export function SV_StepDirection(ent: edict_t, yaw: number, dist: number) {
   const move = _stepdir_move;
   const oldorigin = _stepdir_oldorigin;
 
   ent.v.ideal_yaw = yaw;
-  pr_profile.changeyaw(); // PF_changeyaw (pr_cmds.js)
+  pr_profile.changeyaw!(); // PF_changeyaw (pr_cmds.js)
 
   const yawRad = yaw * M_PI * 2 / 360;
   move[0] = Math.cos(yawRad) * dist;
@@ -331,11 +337,11 @@ export function SV_StepDirection(ent, yaw, dist) {
   return false;
 }
 
-export function SV_FixCheckBottom(ent) {
+export function SV_FixCheckBottom(ent: edict_t) {
   ent.v.flags = (ent.v.flags | 0) | FL_PARTIALGROUND;
 }
 
-export function SV_NewChaseDir(actor, enemy, dist) {
+export function SV_NewChaseDir(actor: edict_t, enemy: edict_t, dist: number) {
   const d = _chasedir_d;
 
   const olddir = anglemod(((actor.v.ideal_yaw / 45) | 0) * 45);
@@ -428,7 +434,7 @@ export function SV_NewChaseDir(actor, enemy, dist) {
   }
 }
 
-export function SV_CloseEnough(ent, goal, dist) {
+export function SV_CloseEnough(ent: edict_t, goal: edict_t, dist: number) {
   for (let i = 0; i < 3; i++) {
     if (goal.v.absmin[i] > ent.v.absmax[i] + dist) {
       return false;
@@ -442,7 +448,10 @@ export function SV_CloseEnough(ent, goal, dist) {
 }
 
 export function SV_MoveToGoal() {
-  const ent = PROG_TO_EDICT(pr_global_struct.self);
+  // progs.js leaves pr_global_struct untyped (null until PR_LoadProgs); the
+  // game's profile fills it with a globalvars_t.
+  const globals = pr_global_struct as unknown as globalvars_t;
+  const ent = PROG_TO_EDICT(globals.self);
   const goal = PROG_TO_EDICT(ent.v.goalentity);
   const dist = G_FLOAT(4); // OFS_PARM0
 
@@ -453,7 +462,7 @@ export function SV_MoveToGoal() {
 
   // if the next step hits the enemy, return immediately
   if (
-    PROG_TO_EDICT(ent.v.enemy) !== sv.edicts[0] &&
+    PROG_TO_EDICT(ent.v.enemy) !== sv.edicts![0] &&
     SV_CloseEnough(ent, goal, dist)
   ) {
     return;

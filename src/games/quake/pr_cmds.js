@@ -1,6 +1,6 @@
 // Ported from: WinQuake/pr_cmds.c -- QuakeC built-in functions
 
-import { SV_BroadcastPrintf } from "./sv_send.js";
+import { SV_BroadcastPrintf } from "./sv_send.ts";
 import {
   COM_Parse,
   com_token,
@@ -98,7 +98,7 @@ import {
   SV_CheckBottom,
   SV_movestep,
   SV_MoveToGoal as SV_MoveToGoal_Real,
-} from "./sv_move.js";
+} from "./sv_move.ts";
 import {
   sv_aim,
   SV_LocalSound,
@@ -131,7 +131,7 @@ import {
   ss_loading,
   svs,
   teamplay,
-} from "./server.js";
+} from "./server.ts";
 import { Mod_ForName, Mod_LeafPVS, Mod_PointInLeaf } from "../../core/model.js";
 import {
   ENTALPHA_ZERO,

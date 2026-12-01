@@ -8,7 +8,7 @@ const r_part = await import("../src/render/r_part.js");
 const view = await import("../src/games/quake/view.js");
 const THREE = await import("three");
 const { cl, cls, cl_dlights } = await import("../src/games/quake/client.js");
-const { sv } = await import("../src/games/quake/server.js");
+const { sv } = await import("../src/games/quake/server.ts");
 const { r_origin } = await import("../src/core/render.js");
 const { TR_BindClient, cl_frame } = await import("./render_bind.js");
 TR_BindClient();

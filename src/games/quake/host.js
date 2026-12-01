@@ -94,9 +94,9 @@ import {
   svs,
   teamplay,
   timelimit,
-} from "./server.js";
+} from "./server.ts";
 import { server_context } from "../../core/server_context.ts";
-import { SV_BroadcastPrintf } from "./sv_send.js";
+import { SV_BroadcastPrintf } from "./sv_send.ts";
 // The QuakeC builtins (PR_RegisterProfile's initBuiltins)
 import "./pr_cmds.js";
 import { ca_connected, cl, cls } from "./client.js";
@@ -147,7 +147,7 @@ export let host_initialized = false;
 
 let oldrealtime = 0;
 
-// host_client is imported from server.js (canonical copy)
+// host_client is imported from server.ts (canonical copy)
 
 export let host_basepal = null;
 export let host_colormap = null;
@@ -188,7 +188,7 @@ export const campaign = new cvar_t("campaign", "0");
 export const horde = new cvar_t("horde", "0");
 export const sv_cheats = new cvar_t("sv_cheats", "0");
 
-// For tests and Host_Frame; the one copy is server.js's host_timing
+// For tests and Host_Frame; the one copy is server.ts's host_timing
 export function set_host_frametime(v) {
   host_timing.host_frametime = v;
 }
@@ -219,9 +219,9 @@ export function set_host_netaccum(v) {
   host_timing.host_netaccum = v;
 }
 
-// Re-exported from server.js under the names the client modules import from
+// Re-exported from server.ts under the names the client modules import from
 // here: set_host_client, sv (client-side prediction), the game cvars, and the
-// host timing, whose one copy is server.js's (host_timing writes it). Phase 3
+// host timing, whose one copy is server.ts's (host_timing writes it). Phase 3
 // moves the importers.
 export {
   coop,
@@ -238,9 +238,9 @@ export {
   sv,
   teamplay,
   timelimit,
-} from "./server.js";
-// Host.c's, moved to sv_send.js so the server needn't import this module
-export { SV_BroadcastPrintf, SV_ClientPrintf } from "./sv_send.js";
+} from "./server.ts";
+// Host.c's, moved to sv_send.ts so the server needn't import this module
+export { SV_BroadcastPrintf, SV_ClientPrintf } from "./sv_send.ts";
 
 /**
  * This clears all the memory used by both the client and server, but does

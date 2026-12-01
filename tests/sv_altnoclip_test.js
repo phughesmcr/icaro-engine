@@ -6,7 +6,7 @@
 import { sizebuf_t, SZ_Clear } from "../src/core/common.js";
 import { Cmd_ExecuteString, src_command } from "../src/core/cmd.js";
 import { svc_stufftext } from "../src/games/quake/protocol.js";
-import { sv } from "../src/games/quake/server.js";
+import { sv } from "../src/games/quake/server.ts";
 import { edict_t } from "../src/core/progs.js";
 import {
   MOVETYPE_NOCLIP,

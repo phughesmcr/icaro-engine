@@ -5,7 +5,7 @@ const { CL_ClearState } = await import("../src/games/quake/cl_main.js");
 const { Mod_FindName, mod_brush, mod_alias } = await import(
   "../src/core/gl_model.js"
 );
-const { sv } = await import("../src/games/quake/server.js");
+const { sv } = await import("../src/games/quake/server.ts");
 const { cls } = await import("../src/games/quake/client.js");
 
 function assertEqual(actual, expected, message) {

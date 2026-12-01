@@ -44,7 +44,7 @@ import {
   ss_active,
   sv,
   svs,
-} from "../src/games/quake/server.js";
+} from "../src/games/quake/server.ts";
 import { SV_ClearWorld } from "../src/games/quake/world.js";
 
 const PF_SOUND = 8;

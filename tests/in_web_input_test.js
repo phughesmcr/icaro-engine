@@ -2752,7 +2752,7 @@ Deno.test("IN-2: gamepad stick input hides the touch overlay until the next touc
 
 Deno.test("IN: hiding the page opens the menu in single player only", async () => {
   const { cls, ca_connected } = await import("../src/games/quake/client.js");
-  const { sv, svs } = await import("../src/games/quake/server.js");
+  const { sv, svs } = await import("../src/games/quake/server.ts");
   const oldDest = keys.key_dest;
   const oldState = cls.state;
   const oldDemo = cls.demoplayback;

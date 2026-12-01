@@ -14,7 +14,7 @@ const {
 const { PR_InitBuiltins } = await import("../src/games/quake/pr_cmds.js");
 const { OFS_PARM0 } = await import("../src/core/pr_comp.js");
 const progs = await import("../src/core/progs.js");
-const { sv, ss_loading } = await import("../src/games/quake/server.js");
+const { sv, ss_loading } = await import("../src/games/quake/server.ts");
 const { TD_Mount } = await import("./test_data.js");
 
 const PF_PRECACHE_MODEL = 20;

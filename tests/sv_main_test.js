@@ -29,7 +29,7 @@ import {
   set_host_client,
   sv,
   svs,
-} from "../src/games/quake/server.js";
+} from "../src/games/quake/server.ts";
 import {
   net_activeconnections,
   set_net_activeconnections,

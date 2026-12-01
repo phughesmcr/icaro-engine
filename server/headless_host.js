@@ -18,8 +18,8 @@
 //   await headless_init({ game_dirs: ['/path/to/quoth'] });
 //
 // Client state is then in src/client.js (cl.time, cl.stats, cl_entities) and
-// server state in src/server.js (sv, svs). Commands go in with Cbuf_AddText
-// (src/cmd.js) and run on the next frame.
+// server state in src/games/quake/server.ts (sv, svs). Commands go in with
+// Cbuf_AddText (src/cmd.js) and run on the next frame.
 //
 // What is turned off, and how:
 // - Video: VID_Init runs in headless mode (no WebGLRenderer), and the client

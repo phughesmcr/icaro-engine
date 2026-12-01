@@ -46,7 +46,7 @@ const _chase_right = new Float32Array(3);
 const _chase_dest = new Float32Array(3);
 const _chase_stop = new Float32Array(3);
 
-// Lazy-loaded collision imports (avoids circular dependency through world.js -> server.js -> menu.js -> keys.js)
+// Lazy-loaded collision imports (avoids circular dependency through world.js -> server.ts -> menu.js -> keys.js)
 let _SV_RecursiveHullCheck = null;
 let _trace_t = null;
 let _chase_trace = null;

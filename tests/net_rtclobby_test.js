@@ -13,7 +13,7 @@ const { NET_RegisterBrowserTransports } = await import(
 );
 NET_RegisterBrowserTransports();
 const net = await import("../src/core/net.js");
-const { sv, svs } = await import("../src/games/quake/server.js");
+const { sv, svs } = await import("../src/games/quake/server.ts");
 const { cvar_t, Cvar_FindVar, Cvar_RegisterVariable, Cvar_Set } = await import(
   "../src/core/cvar.js"
 );

@@ -39,7 +39,7 @@ const { PR_AllocEdicts, pr_extfields } = await import(
 );
 const { PR_SetSV, PR_SetStringsData, pr_strings_data, sv: progs_sv } =
   await import("../src/core/progs.js");
-const { client_t, sv, svs } = await import("../src/games/quake/server.js");
+const { client_t, sv, svs } = await import("../src/games/quake/server.ts");
 const {
   SV_EntScale,
   SV_SendServerinfo,

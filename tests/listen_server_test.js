@@ -6,7 +6,7 @@ const common = await import("../src/core/common.js");
 const host = await import("../src/games/quake/host.js");
 const cvar = await import("../src/core/cvar.js");
 const net = await import("../src/core/net.js");
-const { svs, sv, client_t } = await import("../src/games/quake/server.js");
+const { svs, sv, client_t } = await import("../src/games/quake/server.ts");
 const { svc_disconnect } = await import("../src/games/quake/protocol.js");
 
 function assertEqual(actual, expected, message) {

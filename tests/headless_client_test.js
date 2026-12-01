@@ -15,7 +15,7 @@ import {
   cls,
   SIGNONS,
 } from "../src/games/quake/client.js";
-import { sv, svs } from "../src/games/quake/server.js";
+import { sv, svs } from "../src/games/quake/server.ts";
 import { Cbuf_AddText } from "../src/core/cmd.js";
 import { key_dest, key_game } from "../src/core/keys.js";
 import { STAT_HEALTH } from "../src/games/quake/quakedef.js";

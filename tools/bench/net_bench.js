@@ -57,7 +57,7 @@ import {
   set_host_client,
   sv,
   svs,
-} from "../../src/games/quake/server.js";
+} from "../../src/games/quake/server.ts";
 import { MAX_NET_DRIVERS, net_drivers } from "../../src/core/net.js";
 import {
   Mod_Init,

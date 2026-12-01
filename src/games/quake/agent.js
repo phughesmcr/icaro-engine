@@ -91,7 +91,7 @@ import {
   key_menu,
   key_message,
 } from "../../core/keys.js";
-import { sv } from "./server.js";
+import { sv } from "./server.ts";
 import { PR_GetString, pr_globals_int } from "../../core/progs.js";
 import {
   SV_HullPointContents,

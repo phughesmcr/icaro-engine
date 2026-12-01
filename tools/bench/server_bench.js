@@ -39,7 +39,7 @@ import {
 } from "../../src/games/quake/sv_main.js";
 import { SV_Physics, SV_SetFrametime } from "../../src/games/quake/sv_phys.js";
 import { SV_Move } from "../../src/games/quake/world.js";
-import { sv } from "../../src/games/quake/server.js";
+import { sv } from "../../src/games/quake/server.ts";
 import { Mod_Init, R_InitTextures } from "../../src/core/gl_model.js";
 import { ca_dedicated, cls } from "../../src/games/quake/client.js";
 import {

@@ -37,7 +37,7 @@ import {
   EF_QEX_QUADLIGHT,
   sv,
   svs,
-} from "../src/games/quake/server.js";
+} from "../src/games/quake/server.ts";
 import { ENTALPHA_ZERO } from "../src/games/quake/protocol.js";
 import {
   SV_WriteEntitiesToClient,

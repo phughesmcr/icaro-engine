@@ -18,7 +18,7 @@ const { NET_RegisterBrowserTransports } = await import(
 NET_RegisterBrowserTransports();
 const clr = await import("../src/games/quake/cl_reconnect.js");
 const { WS_Connect } = await import("../src/platform/browser/net_websocket.js");
-const { svs } = await import("../src/games/quake/server.js");
+const { svs } = await import("../src/games/quake/server.ts");
 const { cls, ca_connected, ca_disconnected } = await import(
   "../src/games/quake/client.js"
 );

@@ -15,7 +15,7 @@ const net = await import("../src/core/net.js");
 const { clc_delta, svc_serversequence } = await import(
   "../src/games/quake/protocol.js"
 );
-const { svs } = await import("../src/games/quake/server.js");
+const { svs } = await import("../src/games/quake/server.ts");
 const { GD_MAPS, GD_PAK } = await import("../server/game_data.js");
 
 const opts = {

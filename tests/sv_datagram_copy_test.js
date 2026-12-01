@@ -8,7 +8,7 @@ import { MSG_WriteByte, sizebuf_t, SZ_Alloc } from "../src/core/common.js";
 import { edict_t, PR_SetSV, sv as progs_sv } from "../src/core/progs.js";
 import { svc_particle, svc_sound } from "../src/games/quake/protocol.js";
 import { MAX_DATAGRAM } from "../src/games/quake/quakedef.js";
-import { sv } from "../src/games/quake/server.js";
+import { sv } from "../src/games/quake/server.ts";
 import {
   SV_ClearDatagram,
   SV_CopyServerDatagram,

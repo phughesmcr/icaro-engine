@@ -31,7 +31,7 @@ import { Cbuf_AddText } from "./src/core/cmd.js";
 import { NET_LobbyJoinURL, NET_LobbyServer } from "./src/core/net_main.js";
 import { NET_RegisterBrowserTransports } from "./src/app/net_browser.js";
 import { ca_connected, cl, cls } from "./src/games/quake/client.js";
-import { sv } from "./src/games/quake/server.js";
+import { sv } from "./src/games/quake/server.ts";
 import { R_CreateBrowserRenderer } from "./src/app/render_browser.js";
 import {
   d_8to24table,
