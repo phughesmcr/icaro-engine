@@ -1,3 +1,4 @@
+import { menu_state } from "../src/games/quake/menu_state.ts";
 import { key_state } from "../src/core/key_state.ts"; // touch_aimassist (web-only): the Touch Controls slider that sets the local
 // server's sv_aim
 const cvar = await import("../src/core/cvar.js");
@@ -99,7 +100,7 @@ Deno.test("the Touch Controls page's last row is the Aim Assist slider", async (
       menu.M_Keydown(keys.K_DOWNARROW);
     }
     menu.M_Keydown(keys.K_ENTER);
-    assertEqual(menu.m_state, menu.m_touch, "Touch Controls open");
+    assertEqual(menu_state.m_state, menu.m_touch, "Touch Controls open");
 
     // Wrap to row 0, then up once to the last row (whatever rows come before)
     for (let i = 0; i < 64 && menu.M_AgentState().cursor !== 0; i++) {

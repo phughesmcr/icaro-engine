@@ -4,6 +4,7 @@ import { key_state } from "../src/core/key_state.ts"; // Tests for the input and
 
 const cmd = await import("../src/core/cmd.js");
 const keys = await import("../src/core/keys.js");
+import { menu_state } from "../src/games/quake/menu_state.ts";
 const menu = await import("../src/games/quake/menu.js");
 const sound = await import("../src/core/sound.js");
 const snd_dma = await import("../src/core/snd_dma.js");
@@ -135,7 +136,11 @@ Deno.test("menus let held arrow keys repeat but not Enter", () => {
     keys.Key_Event(K_ENTER, true);
     keys.Key_Event(K_ENTER, true); // repeat, ignored
     keys.Key_Event(K_ENTER, false);
-    assertEqual(menu.m_state, menu.m_singleplayer, "Enter did not repeat");
+    assertEqual(
+      menu_state.m_state,
+      menu.m_singleplayer,
+      "Enter did not repeat",
+    );
   } finally {
     keys.Key_ClearStates();
     key_state.key_dest = keys.key_game;
@@ -146,7 +151,7 @@ Deno.test("a held arrow just bound in the keys menu does not repeat into the lis
   const oldBindings = keys.keybindings.slice();
   keys.Key_ClearStates();
   cmd.Cmd_ExecuteString("menu_keys");
-  assertEqual(menu.m_state, menu.m_keys, "keys menu open");
+  assertEqual(menu_state.m_state, menu.m_keys, "keys menu open");
 
   try {
     keys.Key_Event(K_ENTER, true); // start the grab

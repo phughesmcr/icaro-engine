@@ -4,6 +4,7 @@ import { key_state } from "../src/core/key_state.ts"; // Port-inventory gaps G2 
 const cmd = await import("../src/core/cmd.js");
 const cvar = await import("../src/core/cvar.js");
 const keys = await import("../src/core/keys.js");
+import { menu_state } from "../src/games/quake/menu_state.ts";
 const menu = await import("../src/games/quake/menu.js");
 const host = await import("../src/games/quake/host.js");
 
@@ -77,7 +78,11 @@ Deno.test("G2: the main menu fourth item and the help command open the Help page
 
     while (mainCursor() !== 3) menu.M_Keydown(keys.K_DOWNARROW);
     menu.M_Keydown(keys.K_ENTER);
-    assertEqual(menu.m_state, menu.m_help, "Help item opens M_Menu_Help_f");
+    assertEqual(
+      menu_state.m_state,
+      menu.m_help,
+      "Help item opens M_Menu_Help_f",
+    );
     assertEqual(draw().join(" "), "gfx/help0.lmp@0,0", "page 0 at the origin");
 
     // menu.c M_Help_Key: up/right go forward, down/left back, both wrap
@@ -96,10 +101,14 @@ Deno.test("G2: the main menu fourth item and the help command open the Help page
     );
 
     menu.M_Keydown(keys.K_ESCAPE);
-    assertEqual(menu.m_state, menu.m_main, "Escape returns to the main menu");
+    assertEqual(
+      menu_state.m_state,
+      menu.m_main,
+      "Escape returns to the main menu",
+    );
 
     cmd.Cmd_ExecuteString("help");
-    assertEqual(menu.m_state, menu.m_help, "help command");
+    assertEqual(menu_state.m_state, menu.m_help, "help command");
     menu.M_Keydown(keys.K_RIGHTARROW);
     cmd.Cmd_ExecuteString("help");
     assertEqual(draw()[0], "gfx/help0.lmp@0,0", "reopening starts at page 0");
@@ -123,12 +132,16 @@ Deno.test("G2: the main menu fourth item and the help command open the Help page
     }
     while (mainCursor() !== 4) menu.M_Keydown(keys.K_DOWNARROW);
     menu.M_Keydown(keys.K_ENTER);
-    assertEqual(menu.m_state, menu.m_help, "in game, Help is the fifth row");
+    assertEqual(
+      menu_state.m_state,
+      menu.m_help,
+      "in game, Help is the fifth row",
+    );
     menu.M_SetExternals({ sv: { active: false } });
 
     cmd.Cmd_ExecuteString("menu_credits");
     assertEqual(
-      menu.m_state,
+      menu_state.m_state,
       menu.m_credits,
       "the credits screen stays on menu_credits",
     );
@@ -138,9 +151,17 @@ Deno.test("G2: the main menu fourth item and the help command open the Help page
     cmd.Cmd_ExecuteString("menu_options");
     menu.M_Keydown(keys.K_UPARROW); // the cursor starts on row 0, so this wraps to the last row
     menu.M_Keydown(keys.K_ENTER);
-    assertEqual(menu.m_state, menu.m_credits, "Options last row opens Credits");
+    assertEqual(
+      menu_state.m_state,
+      menu.m_credits,
+      "Options last row opens Credits",
+    );
     menu.M_Keydown(keys.K_ESCAPE);
-    assertEqual(menu.m_state, menu.m_options, "Escape returns to Options");
+    assertEqual(
+      menu_state.m_state,
+      menu.m_options,
+      "Escape returns to Options",
+    );
   } finally {
     menu.M_SetExternals({ sv: { active: false } });
     key_state.key_dest = keys.key_game;

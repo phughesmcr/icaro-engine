@@ -1,6 +1,7 @@
 // Options > Advanced (web-only): the cvar table's stepping and clamping, and
 // the pages driven by keys and taps.
 
+import { menu_state } from "../src/games/quake/menu_state.ts";
 import {
   ADV_WHEN,
   advancedPages,
@@ -369,12 +370,16 @@ Deno.test("advanced menu: Options row, page list, slider taps, wrapping, scrolli
     cmd.Cmd_ExecuteString("menu_options");
     tap(100, 32 + 15 * 8 + 4);
     assertEqual(
-      menu.m_state,
+      menu_state.m_state,
       menu.m_advanced,
       "Advanced row opens the page list",
     );
     tap(100, row(advancedPages.length - 1));
-    assertEqual(menu.m_state, menu.m_advpage, "a page list row opens the page");
+    assertEqual(
+      menu_state.m_state,
+      menu.m_advpage,
+      "a page list row opens the page",
+    );
 
     // Slider: the track's ends and middle, then a label tap steps up
     tap(300, row(0));
@@ -430,9 +435,9 @@ Deno.test("advanced menu: Options row, page list, slider taps, wrapping, scrolli
 
     // Escape goes back to the page list, then to Options
     menu.M_Keydown(keys.K_ESCAPE);
-    assertEqual(menu.m_state, menu.m_advanced, "back to the page list");
+    assertEqual(menu_state.m_state, menu.m_advanced, "back to the page list");
     menu.M_Keydown(keys.K_ESCAPE);
-    assertEqual(menu.m_state, menu.m_options, "back to Options");
+    assertEqual(menu_state.m_state, menu.m_options, "back to Options");
 
     // Connected to an online multiplayer server: the Local game page
     // and a 'local' row are left out
@@ -449,7 +454,7 @@ Deno.test("advanced menu: Options row, page list, slider taps, wrapping, scrolli
     });
     tap(100, 32 + 15 * 8 + 4);
     assertEqual(
-      menu.m_state,
+      menu_state.m_state,
       menu.m_advanced,
       "Advanced row opens the page list online",
     );
@@ -461,7 +466,7 @@ Deno.test("advanced menu: Options row, page list, slider taps, wrapping, scrolli
     // The cursor was on the test page, and stays on it as it moves up
     menu.M_Keydown(keys.K_ENTER);
     assertEqual(
-      menu.m_state,
+      menu_state.m_state,
       menu.m_advpage,
       "the cursor followed the test page up a row",
     );

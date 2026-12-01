@@ -3,6 +3,7 @@
 
 import { CONTENTS_EMPTY, CONTENTS_SOLID } from "../src/core/bspfile.ts";
 import { ca_connected, cl, cls, SIGNONS } from "../src/games/quake/client.js";
+import { cl_state } from "../src/games/quake/cl_state.ts";
 import {
   _Host_FilterTime,
   _Host_NetFrame,
@@ -21,7 +22,6 @@ import {
 import {
   CL_AcknowledgeCommand,
   CL_InitPrediction,
-  cl_prediction_active,
   CL_PredictMove,
   CL_ResetPrediction,
   CL_SetServerState,
@@ -543,9 +543,9 @@ Deno.test("isolated prediction leaves the view alone before any command is store
       true,
     );
     predictAt(I / 2);
-    if (cl_prediction_active !== false || cl_simorg[0] !== 0) {
+    if (cl_state.cl_prediction_active !== false || cl_simorg[0] !== 0) {
       throw new Error(
-        `predicted from an unused frame: active ${cl_prediction_active}, x ${
+        `predicted from an unused frame: active ${cl_state.cl_prediction_active}, x ${
           cl_simorg[0]
         }`,
       );

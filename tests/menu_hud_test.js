@@ -3,6 +3,7 @@
 
 const cmd = await import("../src/core/cmd.js");
 const keys = await import("../src/core/keys.js");
+import { menu_state } from "../src/games/quake/menu_state.ts";
 const menu = await import("../src/games/quake/menu.js");
 const draw = await import("../src/core/gl_draw.js");
 const screen = await import("../src/games/quake/gl_screen.js");
@@ -92,47 +93,55 @@ Deno.test("hovering moves the cursor and MOUSE1 selects the hovered row", () => 
     move(100, 32 + 1 * 20 + 10); // Multiplayer
     menu.M_Keydown(keys.K_ENTER);
     assertEqual(
-      menu.m_state,
+      menu_state.m_state,
       menu.m_multiplayer,
       "Enter after hovering Multiplayer",
     );
 
     menu.M_Keydown(keys.K_MOUSE2);
-    assertEqual(menu.m_state, menu.m_main, "MOUSE2 goes back");
+    assertEqual(menu_state.m_state, menu.m_main, "MOUSE2 goes back");
 
     // Ironwail: the mouse back button (MOUSE4) goes back too; MOUSE5 does
     // nothing
     cmd.Cmd_ExecuteString("menu_multiplayer");
     menu.M_Keydown(keys.K_MOUSE5);
-    assertEqual(menu.m_state, menu.m_multiplayer, "MOUSE5 does nothing");
+    assertEqual(menu_state.m_state, menu.m_multiplayer, "MOUSE5 does nothing");
     menu.M_Keydown(keys.K_MOUSE4);
-    assertEqual(menu.m_state, menu.m_main, "MOUSE4 goes back");
+    assertEqual(menu_state.m_state, menu.m_main, "MOUSE4 goes back");
 
     // A MOUSE1 without a mouse click (the gamepad's right trigger) doesn't
     // click where the mouse last was
     move(100, 32 + 2 * 20 + 10); // Options
     menu.M_Keydown(keys.K_MOUSE1);
-    assertEqual(menu.m_state, menu.m_main, "MOUSE1 with no click position");
+    assertEqual(
+      menu_state.m_state,
+      menu.m_main,
+      "MOUSE1 with no click position",
+    );
 
     press(100, 32 + 2 * 20 + 10, keys.K_MOUSE1); // Options
     assertEqual(
-      menu.m_state,
+      menu_state.m_state,
       menu.m_options,
       "MOUSE1 selects the row under the mouse",
     );
 
     // A click away from any row does nothing; outside the menu goes back
     press(100, 196, keys.K_MOUSE1);
-    assertEqual(menu.m_state, menu.m_options, "click between rows");
+    assertEqual(menu_state.m_state, menu.m_options, "click between rows");
     press(330, 100, keys.K_MOUSE1);
-    assertEqual(menu.m_state, menu.m_main, "click outside the menu goes back");
+    assertEqual(
+      menu_state.m_state,
+      menu.m_main,
+      "click outside the menu goes back",
+    );
 
     // The wheel moves the cursor in menus without a list to scroll
     move(100, 32 + 2 * 20 + 10); // Options
     menu.M_Keydown(keys.K_MWHEELUP);
     menu.M_Keydown(keys.K_ENTER);
     assertEqual(
-      menu.m_state,
+      menu_state.m_state,
       menu.m_multiplayer,
       "wheel up moves the cursor up",
     );
@@ -147,10 +156,10 @@ Deno.test("ui_mouse 0 ignores the mouse in menus", () => {
     press(100, 32 + 2 * 20 + 10, keys.K_MOUSE1); // Options
     menu.M_Keydown(keys.K_MOUSE2);
     menu.M_Keydown(keys.K_MWHEELDOWN);
-    assertEqual(menu.m_state, menu.m_main, "mouse keys do nothing");
+    assertEqual(menu_state.m_state, menu.m_main, "mouse keys do nothing");
     menu.M_Keydown(keys.K_ENTER);
     assertEqual(
-      menu.m_state,
+      menu_state.m_state,
       menu.m_singleplayer,
       "hover did not move the cursor",
     );
@@ -175,7 +184,7 @@ Deno.test("the mouse does not move the cursor behind a modal dialog", () => {
     assertEqual(answer, false, "dialog answered no");
     menu.M_Keydown(keys.K_ENTER);
     assertEqual(
-      menu.m_state,
+      menu_state.m_state,
       menu.m_singleplayer,
       "hover during the dialog was ignored",
     );

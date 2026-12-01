@@ -5,6 +5,7 @@ import { key_state } from "../src/core/key_state.ts"; // MENU-4 (docs/port-revie
 const cmd = await import("../src/core/cmd.js");
 const common = await import("../src/core/common.js");
 const keys = await import("../src/core/keys.js");
+import { menu_state } from "../src/games/quake/menu_state.ts";
 const menu = await import("../src/games/quake/menu.js");
 const sys = await import("../src/platform/sys.ts");
 
@@ -286,7 +287,7 @@ Deno.test("Join sets the error return, and M_ClearReturnOnError clears it as a c
 
       // A later failed console connect falls back to Multiplayer, not the room list.
       menu.M_ConnectionError("Connection refused");
-      assertEqual(menu.m_state, menu.m_multiplayer, "multiplayer menu");
+      assertEqual(menu_state.m_state, menu.m_multiplayer, "multiplayer menu");
     } finally {
       key_state.key_dest = keys.key_game;
     }
@@ -305,7 +306,7 @@ Deno.test("Setup Accept sends name only when it changed", () => {
     cmd.Cbuf_Execute();
     assertEqual(executed.name.length, 0, "unchanged name not sent");
     assertEqual(executed.color.length, 0, "unchanged colours not sent");
-    assertEqual(menu.m_state, menu.m_multiplayer, "back to multiplayer");
+    assertEqual(menu_state.m_state, menu.m_multiplayer, "back to multiplayer");
 
     cmd.Cmd_ExecuteString("menu_setup");
     menu.M_Keydown(keys.K_UPARROW);

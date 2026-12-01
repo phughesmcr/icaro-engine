@@ -1,4 +1,6 @@
+import { menu_state } from "../src/games/quake/menu_state.ts";
 import { cmd_state } from "../src/core/cmd_state.ts";
+import { tl_state } from "../src/platform/browser/touch_layout_state.ts";
 import { key_state } from "../src/core/key_state.ts"; // Touch HUD layout profiles (touch_layout.js), the touch controls placing
 // buttons from them (touch.js), and the layout editor (touch_editor.js)
 
@@ -10,6 +12,7 @@ const cvar = await import("../src/core/cvar.js");
 const tl = await import("../src/platform/browser/touch_layout.js");
 const touch = await import("../src/platform/browser/touch.js");
 const editor = await import("../src/platform/browser/touch_editor.js");
+import { sbar_state } from "../src/games/quake/sbar_state.ts";
 const sbar = await import("../src/games/quake/sbar.js");
 const scr = await import("../src/games/quake/gl_screen.js");
 const draw = await import("../src/core/gl_draw.js");
@@ -99,9 +102,9 @@ Deno.test("layouts: buttons, custom buttons and profiles", () => {
 
   tl.TL_Button("touch-jump", b);
   assertEqual(b.cx + "," + b.cy + "," + b.size, "48,48,64", "JUMP default");
-  const v = tl.tl_version;
+  const v = tl_state.tl_version;
   tl.TL_SetButton("touch-jump", 70, undefined, 80, undefined, false);
-  assertEqual(tl.tl_version > v, true, "a change bumps the version");
+  assertEqual(tl_state.tl_version > v, true, "a change bumps the version");
   tl.TL_Button("touch-jump", b);
   assertEqual(b.cx + "," + b.cy + "," + b.size, "70,48,80", "JUMP moved");
   tl.TL_SetButton("touch-console", 1, 2, 3, true);
@@ -521,7 +524,7 @@ Deno.test("Touch Controls menu: Enter on Edit Layout opens the editor", async ()
       menu.M_Keydown(keys.K_DOWNARROW);
     }
     menu.M_Keydown(keys.K_ENTER);
-    assertEqual(menu.m_state, menu.m_touch, "Touch Controls open");
+    assertEqual(menu_state.m_state, menu.m_touch, "Touch Controls open");
 
     // The row's index, from the table's source (other rows may come and go)
     const text = await Deno.readTextFile(
@@ -726,7 +729,7 @@ Deno.test("HUD: no default button covers it, on phones and tablets", () => {
     draw.Draw_SetExternals({ vid: hudVid });
     const oldStyle = scr.scr_hudstyle.string;
     const oldScale = scr.scr_sbarscale.value;
-    const oldLines = sbar.sb_lines;
+    const oldLines = sbar_state.sb_lines;
     const oldMirror = touch.touch_lefthanded.string;
     let inset = INSETS[0];
     globalThis.getComputedStyle = () => ({
@@ -737,7 +740,7 @@ Deno.test("HUD: no default button covers it, on phones and tablets", () => {
     const lifts = [];
     try {
       touch.Touch_Enable();
-      sbar.set_sb_lines(48);
+      sbar_state.sb_lines = 48;
       for (const [vw, vh] of [...PHONES, ...TABLETS]) {
         for (const style of ["0", "1", "2"]) {
           for (const sbarscale of [0, 3]) { // automatic, LibreQuake's
@@ -800,7 +803,7 @@ Deno.test("HUD: no default button covers it, on phones and tablets", () => {
       cvar.Cvar_Set("hudstyle", oldStyle);
       cvar.Cvar_Set("touch_lefthanded", oldMirror);
       scr.scr_sbarscale.value = oldScale;
-      sbar.set_sb_lines(oldLines);
+      sbar_state.sb_lines = oldLines;
       hudScreen(640, 480);
       windowTarget.devicePixelRatio = undefined;
       tl.TL_SetStore(tl.TL_Parse(null));
@@ -814,12 +817,12 @@ Deno.test("HUD: Touch_Layout lifts default buttons, not moved ones", () => {
   withFakeDom(() => {
     setup();
     tl.TL_SetStore(tl.TL_Parse(null));
-    const oldLines = sbar.sb_lines;
+    const oldLines = sbar_state.sb_lines;
     try {
       touch.Touch_Enable();
       // The fake screen is 640x480 at ratio 1: UI scale 2, so the bar fills
       // the bottom edge, 96 px tall
-      sbar.set_sb_lines(48);
+      sbar_state.sb_lines = 48;
       tl.TL_MoveButton("touch-fire", 100, 30); // the player put FIRE low
       tl.TL_SetButton("touch-weapon-prev", undefined, undefined, 50); // resized
       tl.TL_Save();
@@ -859,7 +862,7 @@ Deno.test("HUD: Touch_Layout lifts default buttons, not moved ones", () => {
       // No bar (viewsize 120): back down
       editor.TE_Close();
       tl.TL_ResetButtons();
-      sbar.set_sb_lines(0);
+      sbar_state.sb_lines = 0;
       touch.Touch_Frame();
       assertEqual(
         byId("touch-jump").style.bottom,
@@ -868,7 +871,7 @@ Deno.test("HUD: Touch_Layout lifts default buttons, not moved ones", () => {
       );
     } finally {
       editor.TE_Close();
-      sbar.set_sb_lines(oldLines);
+      sbar_state.sb_lines = oldLines;
       tl.TL_SetStore(tl.TL_Parse(null));
       touch.Touch_Frame();
       touch.Touch_Disable();

@@ -5,6 +5,7 @@ import { host_timing } from "../src/games/quake/host_state.ts";
 await import("../src/render/gl_rsurf.js");
 globalThis.window = { devicePixelRatio: 1 }; // gl_draw.js sizes the virtual screen from it
 
+import { scr_state } from "../src/games/quake/scr_state.ts";
 const scr = await import("../src/games/quake/gl_screen.js");
 const host = await import("../src/games/quake/host.js");
 const { client_static_t } = await import("../src/games/quake/client.js");
@@ -34,7 +35,7 @@ Deno.test("the console slides at the same speed at any host_timescale", () => {
       // No world: the console is forced fully down
       cl.worldmodel = null;
       scr.SCR_SetUpToDrawConsole();
-      const full = scr.scr_con_current;
+      const full = scr_state.scr_con_current;
 
       // In game with the console closed it slides up 300 * 0.1 = 30 lines
       // for 0.1 s of real time, whatever the timescale
@@ -43,7 +44,7 @@ Deno.test("the console slides at the same speed at any host_timescale", () => {
       host_timing.host_frametime = 0.1 * (timescale > 0 ? timescale : 1);
       scr.SCR_SetUpToDrawConsole();
       assertEqual(
-        Math.round((full - scr.scr_con_current) * 1000) / 1000,
+        Math.round((full - scr_state.scr_con_current) * 1000) / 1000,
         30,
         "slide at host_timescale " + timescale,
       );

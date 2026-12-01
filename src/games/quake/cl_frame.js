@@ -13,18 +13,17 @@ import {
   cl_dlights,
   cl_entities,
   cl_lightstyle,
-  cl_numvisedicts,
   cl_static_entities,
   cl_temp_entities,
   cl_visedicts,
   cls,
-  set_cl_numvisedicts,
   SIGNONS,
 } from "./client.js";
 import { sv_gravity } from "./sv_phys.js";
 import { r_refdef } from "../../core/render.js";
 import { cl_fog } from "../../core/gl_fog.js";
 import { host_timing } from "./host_state.ts";
+import { cl_state } from "./cl_state.ts";
 
 /** RGBA screen blend (view.c v_blend): V_CalcBlend writes it. */
 export const v_blend = new Float32Array(4);
@@ -69,10 +68,10 @@ export const cl_frame = {
     return cl_visedicts;
   },
   get numvisedicts() {
-    return cl_numvisedicts;
+    return cl_state.cl_numvisedicts;
   },
   set numvisedicts(n) {
-    set_cl_numvisedicts(n);
+    cl_state.cl_numvisedicts = n;
   },
   get dlights() {
     return cl_dlights;
@@ -127,17 +126,6 @@ export const cl_listener = {
 };
 
 /**
- * The renderer the client was registered with (CL_Host_Register), or null
- * for a host that draws nothing (the headless host, decision 4).
- * @type {import("../../core/render_port.ts").Renderer | null}
- */
-export let cl_renderer = null;
-
-export function set_cl_renderer(renderer) {
-  cl_renderer = renderer;
-}
-
-/**
  * The client's particle calls (ParticleSink), forwarded to the renderer's
  * sink. With no renderer (headless) they do nothing, as particles with no
  * frame bound did before the port.
@@ -145,36 +133,45 @@ export function set_cl_renderer(renderer) {
  */
 export const cl_particles = {
   runParticleEffect(org, dir, color, count) {
-    if (cl_renderer !== null) {
-      cl_renderer.particles.runParticleEffect(org, dir, color, count);
+    const r = cl_state.cl_renderer;
+    if (r !== null) {
+      r.particles.runParticleEffect(org, dir, color, count);
     }
   },
   rocketTrail(start, end, type) {
-    if (cl_renderer !== null) {
-      cl_renderer.particles.rocketTrail(start, end, type);
+    const r = cl_state.cl_renderer;
+    if (r !== null) {
+      r.particles.rocketTrail(start, end, type);
     }
   },
   entityParticles(ent) {
-    if (cl_renderer !== null) cl_renderer.particles.entityParticles(ent);
+    const r = cl_state.cl_renderer;
+    if (r !== null) r.particles.entityParticles(ent);
   },
   particleExplosion(org) {
-    if (cl_renderer !== null) cl_renderer.particles.particleExplosion(org);
+    const r = cl_state.cl_renderer;
+    if (r !== null) r.particles.particleExplosion(org);
   },
   particleExplosion2(org, colorStart, colorLength) {
-    if (cl_renderer !== null) {
-      cl_renderer.particles.particleExplosion2(org, colorStart, colorLength);
+    const r = cl_state.cl_renderer;
+    if (r !== null) {
+      r.particles.particleExplosion2(org, colorStart, colorLength);
     }
   },
   blobExplosion(org) {
-    if (cl_renderer !== null) cl_renderer.particles.blobExplosion(org);
+    const r = cl_state.cl_renderer;
+    if (r !== null) r.particles.blobExplosion(org);
   },
   lavaSplash(org) {
-    if (cl_renderer !== null) cl_renderer.particles.lavaSplash(org);
+    const r = cl_state.cl_renderer;
+    if (r !== null) r.particles.lavaSplash(org);
   },
   teleportSplash(org) {
-    if (cl_renderer !== null) cl_renderer.particles.teleportSplash(org);
+    const r = cl_state.cl_renderer;
+    if (r !== null) r.particles.teleportSplash(org);
   },
   clear() {
-    if (cl_renderer !== null) cl_renderer.particles.clear();
+    const r = cl_state.cl_renderer;
+    if (r !== null) r.particles.clear();
   },
 };

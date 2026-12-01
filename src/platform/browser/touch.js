@@ -33,9 +33,9 @@ import {
   TL_HudEdges,
   TL_HudLift,
   TL_MOVABLE,
-  tl_version,
 } from "./touch_layout.js";
 import { WakeLock_Hold, WakeLock_Release } from "./wake_lock.js";
+import { tl_state } from "./touch_layout_state.ts";
 
 const Key_Event = (key, down) => input_port.keyEvent(key, down);
 const S_UnlockAudio = () => input_port.sUnlockAudio();
@@ -608,7 +608,7 @@ function Touch_Layout() {
   }
 
   // The built-in buttons, from the active layout profile (touch_layout.js)
-  layoutVersion = tl_version;
+  layoutVersion = tl_state.tl_version;
   for (const d of TL_MOVABLE) {
     const b = Touch_ButtonById(d.id);
     if (b === null) continue;
@@ -1873,7 +1873,8 @@ export function Touch_Frame() {
   const key = touch_size.string + "|" + touch_opacity.string + "|" +
     touch_lefthanded.string;
   if (
-    Touch_MeasureHud() || key !== layoutKey || tl_version !== layoutVersion
+    Touch_MeasureHud() || key !== layoutKey ||
+    tl_state.tl_version !== layoutVersion
   ) {
     Touch_Layout();
   }

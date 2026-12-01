@@ -62,7 +62,6 @@ import {
   cl_entities,
   CL_INITIAL_ENTITIES,
   cl_lightstyle,
-  cl_numvisedicts,
   cl_temp_entities,
   cl_visedicts,
   cls,
@@ -76,7 +75,6 @@ import {
   MAX_TEMP_ENTITIES,
   MAX_VISEDICTS,
   NUM_CSHIFTS,
-  set_cl_numvisedicts,
   SIGNONS,
   usercmd_t,
 } from "./client.js";
@@ -95,7 +93,8 @@ import {
   r_lerpmove,
   R_RemoveEfrags,
 } from "../../core/render.js";
-import { cl_particles, cl_renderer } from "./cl_frame.js";
+import { cl_particles } from "./cl_frame.js";
+import { cl_state } from "./cl_state.ts";
 import { CL_InitTEnts, CL_UpdateTEnts } from "./cl_tent.js";
 import {
   Host_ClearMemory,
@@ -128,7 +127,6 @@ import {
   cl_simangles,
   cl_simorg,
   cl_simvel,
-  set_cl_simonground,
 } from "./cl_pred.js";
 
 // Re-export prediction state for view.js to use
@@ -287,7 +285,9 @@ export function CL_Disconnect(retry = false) {
   NET_AbortConnect();
 
   // web-only: no held plaque callback outlives the connection
-  if (cl_renderer !== null) cl_renderer.session.cancelWarmup();
+  if (cl_state.cl_renderer !== null) {
+    cl_state.cl_renderer.session.cancelWarmup();
+  }
   Cvar_RestoreServerChanges(); // web-only: a remote server's cvars don't stay
 
   // Deviation (web-only, no C equivalent; see cl_reconnect.js): tell a lost
@@ -547,8 +547,8 @@ export function CL_SignonReply() {
     case 4:
       // web-only: wait (briefly) for the level's shaders to compile; with
       // no renderer there is nothing to compile
-      if (cl_renderer !== null) {
-        cl_renderer.session.whenWarm(SCR_EndLoadingPlaque); // allow normal screen updates
+      if (cl_state.cl_renderer !== null) {
+        cl_state.cl_renderer.session.whenWarm(SCR_EndLoadingPlaque); // allow normal screen updates
       } else {
         SCR_EndLoadingPlaque();
       }
@@ -835,7 +835,7 @@ function CL_LinkPacketEntities(frac) {
     CL_QexEffectLights(s1.effects, s1.number, s1.origin);
 
     // create a new entity
-    if (cl_numvisedicts >= MAX_VISEDICTS) {
+    if (cl_state.cl_numvisedicts >= MAX_VISEDICTS) {
       break; // object list is full
     }
 
@@ -1007,8 +1007,8 @@ function CL_LinkPacketEntities(frac) {
 
     ent.forcelink = false;
 
-    cl_visedicts[cl_numvisedicts] = ent;
-    set_cl_numvisedicts(cl_numvisedicts + 1);
+    cl_visedicts[cl_state.cl_numvisedicts] = ent;
+    cl_state.cl_numvisedicts++;
   }
 }
 
@@ -1182,12 +1182,12 @@ function CL_LinkPlayers(frac) {
 
     // object list is full. QW breaks here; continue so a view entity in
     // a later slot is still filled in for R_Mirror.
-    if (cl_numvisedicts >= MAX_VISEDICTS) {
+    if (cl_state.cl_numvisedicts >= MAX_VISEDICTS) {
       continue;
     }
 
-    cl_visedicts[cl_numvisedicts] = ent;
-    set_cl_numvisedicts(cl_numvisedicts + 1);
+    cl_visedicts[cl_state.cl_numvisedicts] = ent;
+    cl_state.cl_numvisedicts++;
   }
 }
 
@@ -1202,7 +1202,7 @@ export function CL_RelinkEntities() {
   // determine partial update time
   const frac = CL_LerpPoint();
 
-  set_cl_numvisedicts(0);
+  cl_state.cl_numvisedicts = 0;
 
   // interpolate player info
   for (let i = 0; i < 3; i++) {
@@ -1390,9 +1390,9 @@ export function CL_RelinkEntities() {
       continue;
     }
 
-    if (cl_numvisedicts < MAX_VISEDICTS) {
-      cl_visedicts[cl_numvisedicts] = ent;
-      set_cl_numvisedicts(cl_numvisedicts + 1);
+    if (cl_state.cl_numvisedicts < MAX_VISEDICTS) {
+      cl_visedicts[cl_state.cl_numvisedicts] = ent;
+      cl_state.cl_numvisedicts++;
     }
   }
 
@@ -1452,7 +1452,7 @@ export function CL_ReadFromServer() {
     // When prediction is not running, copy NQ velocity to cl_simvel
     // so V_CalcBob and V_CalcRoll still work for weapon view bobbing
     VectorCopy(cl.velocity, cl_simvel);
-    set_cl_simonground(cl.onground ? 0 : -1);
+    cl_state.cl_simonground = cl.onground ? 0 : -1;
   }
 
   return 0;

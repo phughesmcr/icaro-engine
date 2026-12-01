@@ -6,6 +6,7 @@ const pak = await import("../src/core/pak.js");
 const cmd = await import("../src/core/cmd.js");
 const cvar = await import("../src/core/cvar.js");
 const keys = await import("../src/core/keys.js");
+import { sbar_state } from "../src/games/quake/sbar_state.ts";
 const sbar = await import("../src/games/quake/sbar.js");
 const scr = await import("../src/games/quake/gl_screen.js");
 const menu = await import("../src/games/quake/menu.js");
@@ -219,7 +220,7 @@ function drawSbar(game, clState) {
       Draw_Fill: (x, y, w, h, c) => fills.push([x, y - base, w, h, c]),
     });
     sbar.Sbar_Init();
-    sbar.set_sb_lines(48); // status bar and inventory
+    sbar_state.sb_lines = 48; // status bar and inventory
 
     // Sbar_DrawPic adds vid.height - SBAR_HEIGHT; measure it once
     sbar.Sbar_SetExternals({
@@ -237,7 +238,7 @@ function drawSbar(game, clState) {
     if (!hadWindow) delete globalThis.window;
     scr.scr_sbaralpha.value = oldAlpha;
     sbar.Sbar_SetExternals({ hipnotic: false, rogue: false });
-    sbar.set_sb_lines(0);
+    sbar_state.sb_lines = 0;
   }
 
   return { pics, chars, fills };

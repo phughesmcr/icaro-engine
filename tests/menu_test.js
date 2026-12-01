@@ -1,6 +1,7 @@
 import { key_state } from "../src/core/key_state.ts";
 const cmd = await import("../src/core/cmd.js");
 const keys = await import("../src/core/keys.js");
+import { menu_state } from "../src/games/quake/menu_state.ts";
 const menu = await import("../src/games/quake/menu.js");
 
 function assertEqual(actual, expected, message) {
@@ -105,7 +106,7 @@ Deno.test("touch menus: Touch Controls page, slider taps and Setup rows", async 
     cmd.Cmd_ExecuteString("menu_options");
     tap(100, 32 + 14 * 8 + 4);
     assertEqual(
-      menu.m_state,
+      menu_state.m_state,
       menu.m_touch,
       "Touch controls row opens the page",
     );
@@ -161,7 +162,7 @@ Deno.test("touch menus: Touch Controls page, slider taps and Setup rows", async 
 
     // Escape goes back to Options; a tap on the Sound Volume slider (row 8) sets it
     menu.M_Keydown(keys.K_ESCAPE);
-    assertEqual(menu.m_state, menu.m_options, "back to Options");
+    assertEqual(menu_state.m_state, menu.m_options, "back to Options");
     tap(220, 32 + 8 * 8 + 4);
     near(sound.volume.value, 0, "volume at the left end");
     tap(256, 32 + 8 * 8 + 4);
@@ -189,12 +190,12 @@ Deno.test("touch menus: Touch Controls page, slider taps and Setup rows", async 
 
     // Setup: the name row only takes the cursor, Accept Changes leaves the menu
     cmd.Cmd_ExecuteString("menu_setup");
-    assertEqual(menu.m_state, menu.m_setup, "setup menu open");
+    assertEqual(menu_state.m_state, menu.m_setup, "setup menu open");
     tap(100, 42);
-    assertEqual(menu.m_state, menu.m_setup, "name row stays in setup");
+    assertEqual(menu_state.m_state, menu.m_setup, "name row stays in setup");
     tap(100, 126);
     assertEqual(
-      menu.m_state === menu.m_setup,
+      menu_state.m_state === menu.m_setup,
       false,
       "Accept Changes leaves setup",
     );
@@ -236,11 +237,15 @@ Deno.test("touch taps on dense menus select first, then act; taps just outside a
     // Options (8-unit rows): a finger on row 14 moves the cursor only
     cmd.Cmd_ExecuteString("menu_options");
     finger(100, 32 + 14 * 8 + 4);
-    assertEqual(menu.m_state, menu.m_options, "first tap stays in Options");
+    assertEqual(
+      menu_state.m_state,
+      menu.m_options,
+      "first tap stays in Options",
+    );
     assertEqual(cursor(), 14, "first tap moves the cursor");
     finger(100, 32 + 14 * 8 + 4);
     assertEqual(
-      menu.m_state,
+      menu_state.m_state,
       menu.m_touch,
       "second tap on the cursor row opens Touch Controls",
     );
@@ -257,7 +262,7 @@ Deno.test("touch taps on dense menus select first, then act; taps just outside a
     // Mouse clicks still act at once (the hover has already moved the cursor)
     mouse(100, 32 + 14 * 8 + 4);
     assertEqual(
-      menu.m_state,
+      menu_state.m_state,
       menu.m_touch,
       "mouse click acts on the first click",
     );
@@ -292,10 +297,10 @@ Deno.test("touch taps on dense menus select first, then act; taps just outside a
     // The 20-unit main menu acts on the first tap
     cmd.Cmd_ExecuteString("menu_main");
     finger(100, 31);
-    assertEqual(menu.m_state, menu.m_main, "no snap on the main menu");
+    assertEqual(menu_state.m_state, menu.m_main, "no snap on the main menu");
     finger(100, 32 + 1 * 20 + 10);
     assertEqual(
-      menu.m_state,
+      menu_state.m_state,
       menu.m_multiplayer,
       "main menu row 1 opens at once",
     );

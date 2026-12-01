@@ -1,3 +1,4 @@
+import { cl_state } from "../src/games/quake/cl_state.ts";
 import { r_state } from "../src/render/r_state.ts";
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../src/render/gl_rsurf.js");
@@ -9,8 +10,6 @@ const {
   cl,
   cl_static_entities,
   cl_visedicts,
-  cl_numvisedicts,
-  set_cl_numvisedicts,
 } = await import("../src/games/quake/client.js");
 const { SPR_SINGLE } = await import("../src/core/gl_model.js");
 const { TR_BindClient, cl_world } = await import("./render_bind.js");
@@ -262,7 +261,7 @@ Deno.test("map teardown clears persistent entity mesh caches", () => {
 Deno.test("map teardown retains owners after entities leave the PVS", () => {
   const rendererState = captureRendererState();
   const oldVisedicts = cl_visedicts.slice();
-  const oldNumVisedicts = cl_numvisedicts;
+  const oldNumVisedicts = cl_state.cl_numvisedicts;
   const oldWorldmodel = cl.worldmodel;
   const oldModels = cl.model_precache.slice();
   const texture = {};
@@ -302,7 +301,7 @@ Deno.test("map teardown retains owners after entities leave the PVS", () => {
   try {
     cl_visedicts.fill(null);
     cl_visedicts[0] = entity;
-    set_cl_numvisedicts(1);
+    cl_state.cl_numvisedicts = 1;
     gl_rmain.R_DrawEntitiesOnList();
     const mesh = entity._spriteMesh;
     if (mesh == null) throw new Error("sprite owner fixture was not rendered");
@@ -312,7 +311,7 @@ Deno.test("map teardown retains owners after entities leave the PVS", () => {
 
     // Simulate CL_ClearState replacing the entity after it left the PVS.
     cl_visedicts[0] = null;
-    set_cl_numvisedicts(0);
+    cl_state.cl_numvisedicts = 0;
     entity._spriteMesh._quakeOwner = null;
     cl.worldmodel = worldmodel;
     cl.model_precache.fill(null);
@@ -326,7 +325,7 @@ Deno.test("map teardown retains owners after entities leave the PVS", () => {
     for (let i = 0; i < oldVisedicts.length; i++) {
       cl_visedicts[i] = oldVisedicts[i];
     }
-    set_cl_numvisedicts(oldNumVisedicts);
+    cl_state.cl_numvisedicts = oldNumVisedicts;
     cl.worldmodel = oldWorldmodel;
     for (let i = 0; i < oldModels.length; i++) {
       cl.model_precache[i] = oldModels[i];

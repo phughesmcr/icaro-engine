@@ -17,7 +17,6 @@ import {
   Sbar_Draw,
   Sbar_FinaleOverlay,
   Sbar_IntermissionOverlay,
-  set_sb_lines as Sbar_set_sb_lines,
 } from "./sbar.js";
 import { M_Draw } from "./menu.js";
 import {
@@ -63,13 +62,15 @@ import {
   r_refdef as _r_refdef_canonical,
   r_waterwarp,
 } from "../../core/render.js";
-import { cl_frame, cl_renderer } from "./cl_frame.js";
+import { cl_frame } from "./cl_frame.js";
+import { cl_state } from "./cl_state.ts";
+import { scr_state } from "./scr_state.ts";
+import { sbar_state } from "./sbar_state.ts";
 import { host_timing } from "./host_state.ts";
 import { con_state } from "../../core/con_state.ts";
 import { key_state } from "../../core/key_state.ts";
 // GL SCREEN STATE
 
-export let scr_con_current = 0;
 let scr_conlines = 0; // lines of console to display
 
 let oldfov = 0;
@@ -214,8 +215,6 @@ export const con_logcenterprint = {
 // Ironwail it word-wraps centerprints (SCR_CenterPrint).
 export const scr_usekfont = { name: "scr_usekfont", string: "0", value: 0 };
 
-export let scr_initialized = false;
-
 let scr_net = null;
 let scr_turtle = null;
 
@@ -226,8 +225,6 @@ let sb_lines = 0;
 
 const scr_vrect = { x: 0, y: 0, width: 0, height: 0 };
 
-export let scr_disabled_for_loading = false;
-export let scr_drawloading = false;
 let scr_disabled_time = 0;
 
 const block_drawing = false;
@@ -567,7 +564,7 @@ export function SCR_CalcRefdef() {
   } else {
     sb_lines = 24 + 16 + 8;
   }
-  Sbar_set_sb_lines(sb_lines);
+  sbar_state.sb_lines = sb_lines;
 
   // QS SCR_CalcRefdef: a translucent status bar takes no lines from the
   // view, which extends under it. The status bar keeps its own lines
@@ -599,7 +596,7 @@ export function SCR_CalcRefdef() {
     full = true;
     size = 100;
     sb_lines = 0;
-    Sbar_set_sb_lines(sb_lines);
+    sbar_state.sb_lines = sb_lines;
   }
 
   size /= 100.0;
@@ -699,7 +696,7 @@ export function SCR_Init() {
   scr_net = Draw_PicFromWad("net");
   scr_turtle = Draw_PicFromWad("turtle");
 
-  scr_initialized = true;
+  scr_state.scr_initialized = true;
 }
 
 function SCR_DrawRam() {
@@ -802,7 +799,7 @@ function SCR_DrawPause() {
 }
 
 export function SCR_DrawLoading() {
-  if (!scr_drawloading) {
+  if (!scr_state.scr_drawloading) {
     return;
   }
 
@@ -820,7 +817,7 @@ export function SCR_DrawLoading() {
 export function SCR_SetUpToDrawConsole() {
   Con_CheckResize();
 
-  if (scr_drawloading) {
+  if (scr_state.scr_drawloading) {
     return; // never a console with loading plaque
   }
 
@@ -830,7 +827,7 @@ export function SCR_SetUpToDrawConsole() {
 
   if (forcedup) {
     scr_conlines = _vid.height; // full screen
-    scr_con_current = scr_conlines;
+    scr_state.scr_con_current = scr_conlines;
   } else if (key_state.key_dest === key_console) {
     scr_conlines = _vid.height / 2; // half screen
   } else {
@@ -841,17 +838,19 @@ export function SCR_SetUpToDrawConsole() {
   // console slides at the same speed at any timescale
   const timescale = host_timescale.value > 0 ? host_timescale.value : 1;
 
-  if (scr_conlines < scr_con_current) {
-    scr_con_current -= scr_conspeed.value * host_timing.host_frametime /
+  if (scr_conlines < scr_state.scr_con_current) {
+    scr_state.scr_con_current -= scr_conspeed.value *
+      host_timing.host_frametime /
       timescale; //johnfitz -- timescale
-    if (scr_conlines > scr_con_current) {
-      scr_con_current = scr_conlines;
+    if (scr_conlines > scr_state.scr_con_current) {
+      scr_state.scr_con_current = scr_conlines;
     }
-  } else if (scr_conlines > scr_con_current) {
-    scr_con_current += scr_conspeed.value * host_timing.host_frametime /
+  } else if (scr_conlines > scr_state.scr_con_current) {
+    scr_state.scr_con_current += scr_conspeed.value *
+      host_timing.host_frametime /
       timescale; //johnfitz -- timescale
-    if (scr_conlines < scr_con_current) {
-      scr_con_current = scr_conlines;
+    if (scr_conlines < scr_state.scr_con_current) {
+      scr_state.scr_con_current = scr_conlines;
     }
   }
 
@@ -875,8 +874,8 @@ function SCR_DrawSbar() {
 }
 
 function SCR_DrawConsole() {
-  if (scr_con_current) {
-    Con_DrawConsole(scr_con_current, true);
+  if (scr_state.scr_con_current) {
+    Con_DrawConsole(scr_state.scr_con_current, true);
     clearconsole = 0;
   } else {
     if (key_state.key_dest === key_game || key_state.key_dest === key_message) {
@@ -1043,8 +1042,8 @@ let fps_string = "";
 let fps_string_value = -1;
 
 function SCR_DrawFPS() {
-  const r_framecount = cl_renderer !== null ?
-    cl_renderer.feedback.r_framecount :
+  const r_framecount = cl_state.cl_renderer !== null ?
+    cl_state.cl_renderer.feedback.r_framecount :
     0;
   const elapsed_time = host_timing.realtime - fps_oldtime;
   const frames = r_framecount - fps_oldframecount;
@@ -1169,19 +1168,19 @@ export function SCR_BeginLoadingPlaque() {
   // redraw with no console and the loading plaque
   Con_ClearNotify();
   scr_centertime_off = 0;
-  scr_con_current = 0;
+  scr_state.scr_con_current = 0;
 
-  scr_drawloading = true;
+  scr_state.scr_drawloading = true;
   Sbar_Changed();
   SCR_UpdateScreen();
-  scr_drawloading = false;
+  scr_state.scr_drawloading = false;
 
-  scr_disabled_for_loading = true;
+  scr_state.scr_disabled_for_loading = true;
   scr_disabled_time = host_timing.realtime;
 }
 
 export function SCR_EndLoadingPlaque() {
-  scr_disabled_for_loading = false;
+  scr_state.scr_disabled_for_loading = false;
   Con_ClearNotify();
 }
 
@@ -1199,16 +1198,16 @@ export function SCR_UpdateScreen() {
 
   _vid.numpages = 2 + gl_triplebuffer.value;
 
-  if (scr_disabled_for_loading) {
+  if (scr_state.scr_disabled_for_loading) {
     if (host_timing.realtime - scr_disabled_time > 60) {
-      scr_disabled_for_loading = false;
+      scr_state.scr_disabled_for_loading = false;
       Con_Printf("load failed.\n");
     } else {
       return;
     }
   }
 
-  if (!scr_initialized || !con_state.con_initialized) {
+  if (!scr_state.scr_initialized || !con_state.con_initialized) {
     return; // not initialized yet
   }
 
@@ -1261,7 +1260,8 @@ export function SCR_UpdateScreen() {
   // is kept in its units, so rescale it when that scale changes.
   const conscale = Draw_GetCanvasScale(scr_conscale.value);
   if (oldconscale > 0 && conscale !== oldconscale) {
-    scr_con_current = scr_con_current * oldconscale / conscale;
+    scr_state.scr_con_current = scr_state.scr_con_current * oldconscale /
+      conscale;
   }
   oldconscale = conscale;
 
@@ -1275,12 +1275,12 @@ export function SCR_UpdateScreen() {
   // With no renderer (the headless host, decision 4) the view is not
   // computed at all: V_CalcRefdef writes client state (cl.viewent, the pitch
   // drift) that would change what agents send.
-  if (cl_renderer !== null) {
+  if (cl_state.cl_renderer !== null) {
     if (_V_RenderView) _V_RenderView();
 
     // R_WarpScreen (Fitz/QS r_waterwarp 1), then R_GammaCorrect (QuakeSpasm
     // GLSLGamma_GammaCorrect) on the finished view
-    cl_renderer.endFrame(cl_frame);
+    cl_state.cl_renderer.endFrame(cl_frame);
   }
 
   GL_Set2D();
@@ -1292,7 +1292,7 @@ export function SCR_UpdateScreen() {
     SCR_DrawSbar();
     Draw_FadeScreen();
     SCR_DrawNotifyString();
-  } else if (scr_drawloading) {
+  } else if (scr_state.scr_drawloading) {
     SCR_DrawLoading();
     SCR_DrawSbar();
   } else if (_cl.intermission === 1 && key_state.key_dest === key_game) {
