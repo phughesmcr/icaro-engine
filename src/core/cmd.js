@@ -59,9 +59,9 @@ export let cmd_source = src_command;
 // whitespace to COM_Parse, so a stray one changes no tokens.
 const CMD_SERVER_MARK = 0x01;
 
-// What a remote server may run is the SERVER_OK flag (cvar.js), declared
-// where each command or cvar is defined with the stuffcmd that needs it. The
-// flagged names come from the stuffcmd calls in id's rerelease QuakeC
+// What a remote server may run is the SERVER_OK flag (platform/trust.ts),
+// declared where each command or cvar is defined with the stuffcmd that needs
+// it. The flagged names come from the stuffcmd calls in id's rerelease QuakeC
 // (quake-rerelease-qc: quakec, quakec_hipnotic, quakec_rogue, quakec_ctf,
 // quakec_mg1, quakec_mg3) and the main mods' sources (Arcane Dimensions,
 // Copper, Alkaline, progs_dump, LibreQuake), and the text the engine's own
@@ -344,7 +344,7 @@ export function Cmd_TokenizeString(text) {
 /**
  * Registers a console command. flags (web-only, default 0: untrusted) says
  * who other than the player may run it: SERVER_OK and CLIENT_OK, from
- * cvar.js, where the trust model is described.
+ * platform/trust.ts, where the trust model is described.
  */
 export function Cmd_AddCommand(cmd_name, fn, flags = 0) {
   // fail if the command is a variable name

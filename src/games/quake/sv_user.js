@@ -136,8 +136,10 @@ function Q_strncasecmp(s1, s2, n) {
  * The commands a client may send (id's list in SV_ReadClientMessage, matched
  * as prefixes). Also checked by PF_clientcommand, which runs a command as if a
  * client had sent it. Web-only: the list is the commands registered with the
- * CLIENT_OK flag (cvar.js), each matched as id matched its name: any text
- * that starts with it in any case, so "sayfoo" passes on say's flag.
+ * CLIENT_OK flag (platform/trust.ts), each matched as id matched its name:
+ * any text that starts with it in any case, so "sayfoo" passes on say's
+ * flag. Host_Init and game_server.js register them before NET_Init, so
+ * before any client message.
  */
 export function SV_ClientCommandAllowed(s) {
   const names = Cmd_ClientNames();
