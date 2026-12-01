@@ -1,8 +1,5 @@
-import {
-  PR_ExecuteProgram,
-  PR_RunError,
-  PR_SetHostError,
-} from "../src/core/pr_exec.js";
+import { PR_ExecuteProgram, PR_RunError } from "../src/core/pr_exec.js";
+import { server_context } from "../src/core/server_context.ts";
 import {
   pr_global_struct,
   PR_SetGlobalStruct,
@@ -19,17 +16,18 @@ function expectHostError(action, expectedMessage) {
   let actualMessage = null;
   let caught = null;
 
-  const oldHostError = PR_SetHostError((message) => {
+  const oldHostError = server_context.Host_Error;
+  server_context.Host_Error = (message) => {
     actualMessage = message;
     throw sentinel;
-  });
+  };
 
   try {
     action();
   } catch (error) {
     caught = error;
   } finally {
-    PR_SetHostError(oldHostError);
+    server_context.Host_Error = oldHostError;
   }
 
   if (caught !== sentinel) {

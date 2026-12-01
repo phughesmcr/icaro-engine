@@ -8,9 +8,7 @@ import { CONTENTS_EMPTY } from "../src/core/bspfile.ts";
 import { OP_CALL0, OP_DONE } from "../src/core/pr_comp.js";
 import { ED_Free, PR_AllocEdicts } from "../src/core/pr_edict.js";
 import {
-  EDICT_TO_PROG,
   MAX_ENT_LEAFS,
-  NEXT_EDICT,
   pr_builtins,
   pr_functions,
   pr_global_struct,
@@ -28,7 +26,6 @@ import {
   PR_SetSV,
   pr_statements,
   pr_strings_data,
-  PROG_TO_EDICT,
   progs,
   sv as progs_sv,
 } from "../src/core/progs.js";
@@ -56,15 +53,9 @@ import {
   SV_ClearWorld,
   SV_HullForEntity,
   SV_LinkEdict,
-  SV_Move,
-  SV_TestEntityPosition,
 } from "../src/games/quake/world.js";
-import {
-  SV_PushMove,
-  SV_PushRotate,
-  SV_SetCallbacks,
-  SV_SetState,
-} from "../src/games/quake/sv_phys.js";
+import { SV_PushMove, SV_PushRotate } from "../src/games/quake/sv_phys.js";
+import { SV_TestState } from "./sv_test_state.js";
 import { MAX_EDICTS } from "../src/games/quake/quakedef.js";
 import {
   MAX_PACKET_ENTITIES,
@@ -449,68 +440,64 @@ Deno.test("SV_TouchLinks keeps its list across a nested SV_TouchLinks", () => {
 Deno.test("SV_PushMove and SV_PushRotate leave a pusher with its own solid", () => {
   withSavedServer(() => {
     const edicts = setupWorld(8);
-    // wire sv_phys.js to the world as SV_SpawnServer does
-    SV_SetState(sv, svs, { self: 0, other: 0, time: 0 });
-    SV_SetCallbacks({
-      SV_Move,
-      SV_TestEntityPosition,
-      SV_LinkEdict,
-      EDICT_TO_PROG,
-      PROG_TO_EDICT,
-      NEXT_EDICT,
-    });
-    const pusher = edicts[1];
-    const rider = edicts[2];
+    // the physics calls the real world; only the globals are a stub
+    const restore = SV_TestState({ globals: { self: 0, other: 0, time: 0 } });
+    try {
+      const pusher = edicts[1];
+      const rider = edicts[2];
 
-    for (
-      const [name, push] of [["SV_PushMove", SV_PushMove], [
-        "SV_PushRotate",
-        SV_PushRotate,
-      ]]
-    ) {
       for (
-        const [solid, expectPushed] of [[SOLID_TRIGGER, false], [
-          SOLID_NOT,
-          false,
-        ], [SOLID_BBOX, true]]
+        const [name, push] of [["SV_PushMove", SV_PushMove], [
+          "SV_PushRotate",
+          SV_PushRotate,
+        ]]
       ) {
-        setBox(pusher, [0, 0, 0], 8);
-        pusher.v.angles.fill(0);
-        pusher.v.solid = solid;
-        pusher.v.movetype = MOVETYPE_NONE; // not skipped as a pusher is
-        pusher.v.velocity.fill(0);
-        pusher.v.avelocity.fill(0);
-        if (push === SV_PushMove) {
-          pusher.v.velocity[0] = 100; // 10 units in x
-        } else {
-          pusher.v.avelocity[1] = 900; // 90 degrees of yaw
+        for (
+          const [solid, expectPushed] of [[SOLID_TRIGGER, false], [
+            SOLID_NOT,
+            false,
+          ], [SOLID_BBOX, true]]
+        ) {
+          setBox(pusher, [0, 0, 0], 8);
+          pusher.v.angles.fill(0);
+          pusher.v.solid = solid;
+          pusher.v.movetype = MOVETYPE_NONE; // not skipped as a pusher is
+          pusher.v.velocity.fill(0);
+          pusher.v.avelocity.fill(0);
+          if (push === SV_PushMove) {
+            pusher.v.velocity[0] = 100; // 10 units in x
+          } else {
+            pusher.v.avelocity[1] = 900; // 90 degrees of yaw
+          }
+          pusher.v.ltime = 0;
+          SV_LinkEdict(pusher, false);
+
+          // off the rotation axis, so a rotation moves it too
+          setBox(rider, [20, 0, 40], 8);
+          rider.v.solid = SOLID_SLIDEBOX;
+          rider.v.movetype = MOVETYPE_WALK;
+          rider.v.flags = FL_ONGROUND;
+          rider.v.groundentity = pusher.index;
+          SV_LinkEdict(rider, false);
+
+          push(pusher, 0.1);
+
+          const moved = Math.abs(rider.v.origin[0] - 20) > 1 ||
+            Math.abs(rider.v.origin[1]) > 1;
+          assert(
+            pusher.v.solid === solid,
+            `${name}: pusher solid ${solid} became ${pusher.v.solid}`,
+          );
+          assert(
+            moved === expectPushed,
+            `${name} solid ${solid}: rider at ${rider.v.origin[0]} ${
+              rider.v.origin[1]
+            }`,
+          );
         }
-        pusher.v.ltime = 0;
-        SV_LinkEdict(pusher, false);
-
-        // off the rotation axis, so a rotation moves it too
-        setBox(rider, [20, 0, 40], 8);
-        rider.v.solid = SOLID_SLIDEBOX;
-        rider.v.movetype = MOVETYPE_WALK;
-        rider.v.flags = FL_ONGROUND;
-        rider.v.groundentity = pusher.index;
-        SV_LinkEdict(rider, false);
-
-        push(pusher, 0.1);
-
-        const moved = Math.abs(rider.v.origin[0] - 20) > 1 ||
-          Math.abs(rider.v.origin[1]) > 1;
-        assert(
-          pusher.v.solid === solid,
-          `${name}: pusher solid ${solid} became ${pusher.v.solid}`,
-        );
-        assert(
-          moved === expectPushed,
-          `${name} solid ${solid}: rider at ${rider.v.origin[0]} ${
-            rider.v.origin[1]
-          }`,
-        );
       }
+    } finally {
+      restore();
     }
   });
 });

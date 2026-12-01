@@ -4,6 +4,7 @@
 // id's #78.
 
 import * as cmd from "../src/core/cmd.js";
+import { server_context } from "../src/core/server_context.ts";
 import * as common from "../src/core/common.js";
 import { Cvar_RegisterVariable, cvar_t } from "../src/core/cvar.js";
 import {
@@ -24,7 +25,7 @@ import {
   OP_CALL3,
   OP_DONE,
 } from "../src/core/pr_comp.js";
-import { PR_ExecuteProgram, PR_SetHostError } from "../src/core/pr_exec.js";
+import { PR_ExecuteProgram } from "../src/core/pr_exec.js";
 import { CLIENT_OK } from "../src/platform/trust.ts";
 import {
   PR_AppendString,
@@ -534,10 +535,11 @@ Deno.test("Builtins are reached through OP_CALL with its argument count, and unp
       pr_globals_int[fn] = target;
       let message = null;
       const sentinel = new Error("sentinel");
-      const old = PR_SetHostError((m) => {
+      const old = server_context.Host_Error;
+      server_context.Host_Error = (m) => {
         message = m;
         throw sentinel;
-      });
+      };
       printed.length = 0;
       try {
         PR_ExecuteProgram(1);
@@ -546,7 +548,7 @@ Deno.test("Builtins are reached through OP_CALL with its argument count, and unp
           throw e;
         }
       } finally {
-        PR_SetHostError(old);
+        server_context.Host_Error = old;
       }
 
       assertEqual(message, "Program error", "function " + target + " errors");

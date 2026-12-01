@@ -1,0 +1,58 @@
+// Not in C. The running server's state and the host services it calls up
+// into (docs/engine-interfaces.md 3.3, decision 2).
+//
+// In C these are globals of host.c and sv_main.c that every server file
+// reaches by extern. Here the server modules import downward only (server.js,
+// world.js, sv_phys.js, sv_user.js, sv_move.js, sv_main.js, pr_cmds.js,
+// host_cmd.js, host.js), so a call that goes the other way, to host.js or
+// sv_main.js, goes through this object. Core reads the server state here too
+// (net_main.js, net_loop.js, progs.js), which can't import the game layer.
+//
+// Each owner fills its members when its module loads: server.js sets sv and
+// svs, host.js the Host_ functions, sv_main.js SV_DropClient. Until then the
+// defaults below raise an error. Tests swap a member and restore it in
+// finally.
+
+import { COM_HostError } from "./sz.ts";
+import { Sys_Error } from "../platform/sys.ts";
+
+/** The server state core reads: server_t and server_static_t (server.js). */
+// deno-lint-ignore no-explicit-any
+type ServerState = any;
+
+export interface ServerContext {
+  /** server_t, the local server (server.js) */
+  sv: ServerState;
+  /** server_static_t, persistent server info (server.js) */
+  svs: ServerState;
+  /** host.c: shuts down the server and client and unwinds to Host_Frame */
+  Host_Error(error: string, ...args: unknown[]): never;
+  /** host.c: frees the map's memory before a new one loads */
+  Host_ClearMemory(): void;
+  /** host.c: the quit command's shutdown */
+  Host_Shutdown(): void;
+  /** host.c: ends the local server, telling its clients */
+  Host_ShutdownServer(crash: boolean): void;
+  /** host.c in C, sv_main.js here: drops host_client */
+  SV_DropClient(crash: boolean): void;
+}
+
+function _notRegistered(name: string): never {
+  Sys_Error(name + ": not registered");
+}
+
+export const server_context: ServerContext = {
+  sv: null,
+  svs: null,
+  // COM_HostError calls host.js's Host_Error once it has loaded, and
+  // otherwise throws a Host_Error-shaped Error (unit tests)
+  Host_Error(error: string, ...args: unknown[]): never {
+    return COM_HostError(
+      args.length === 0 ? String(error) : [error, ...args].join(" "),
+    );
+  },
+  Host_ClearMemory: () => _notRegistered("Host_ClearMemory"),
+  Host_Shutdown: () => _notRegistered("Host_Shutdown"),
+  Host_ShutdownServer: () => _notRegistered("Host_ShutdownServer"),
+  SV_DropClient: () => _notRegistered("SV_DropClient"),
+};

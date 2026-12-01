@@ -1,6 +1,6 @@
 // Ported from: WinQuake/pr_cmds.c -- QuakeC built-in functions
 
-import { SV_BroadcastPrintf } from "./host.js";
+import { SV_BroadcastPrintf } from "./sv_send.js";
 import {
   COM_Parse,
   com_token,
@@ -96,7 +96,6 @@ import {
 } from "./world.js";
 import {
   SV_CheckBottom,
-  SV_Move_SetCallbacks,
   SV_movestep,
   SV_MoveToGoal as SV_MoveToGoal_Real,
 } from "./sv_move.js";
@@ -2363,13 +2362,6 @@ export function PR_InitProgsBuiltins() {
 /** Registers the builtin function table. Called during PR_Init. */
 export function PR_InitBuiltins() {
   PR_SetBuiltins(pr_builtin_table, MAX_BUILTINS);
-
-  // Wire up sv_move.js callbacks
-  SV_Move_SetCallbacks({
-    PF_changeyaw: PF_changeyaw,
-    G_FLOAT: G_FLOAT,
-    G_FLOAT_SET: G_FLOAT_SET,
-  });
 }
 
 PR_RegisterProfile({
@@ -2377,4 +2369,5 @@ PR_RegisterProfile({
   checkextensionCvar: pr_checkextension,
   initBuiltins: PR_InitBuiltins,
   initProgsBuiltins: PR_InitProgsBuiltins,
+  changeyaw: PF_changeyaw,
 });

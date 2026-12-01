@@ -1,4 +1,5 @@
-import { PR_ExecuteProgram, PR_SetHostError } from "../src/core/pr_exec.js";
+import { PR_ExecuteProgram } from "../src/core/pr_exec.js";
+import { server_context } from "../src/core/server_context.ts";
 import { OP_ADDRESS, OP_DONE } from "../src/core/pr_comp.js";
 import { ss_active, ss_loading } from "../src/games/quake/server.js";
 import {
@@ -89,17 +90,18 @@ Deno.test("OP_ADDRESS rejects assignments to the active world entity", () => {
     const sentinel = new Error("Host_Error sentinel");
     let hostMessage = null;
     let caught = null;
-    const oldHostError = PR_SetHostError((message) => {
+    const oldHostError = server_context.Host_Error;
+    server_context.Host_Error = (message) => {
       hostMessage = message;
       throw sentinel;
-    });
+    };
 
     try {
       PR_ExecuteProgram(1);
     } catch (error) {
       caught = error;
     } finally {
-      PR_SetHostError(oldHostError);
+      server_context.Host_Error = oldHostError;
     }
 
     if (caught !== sentinel) {

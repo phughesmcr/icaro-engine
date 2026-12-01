@@ -3,6 +3,7 @@
 // edict errors
 
 import { CONTENTS_EMPTY } from "../src/core/bspfile.ts";
+import { server_context } from "../src/core/server_context.ts";
 import { sizebuf_t, SZ_Alloc } from "../src/core/common.js";
 import { PR_InitBuiltins } from "../src/games/quake/pr_cmds.js";
 import {
@@ -36,7 +37,6 @@ import {
   STRINGTEMP_LENGTH,
   sv as progs_sv,
 } from "../src/core/progs.js";
-import { PR_SetHostError } from "../src/core/pr_exec.js";
 import { MAX_LIGHTSTYLES } from "../src/games/quake/quakedef.js";
 import {
   MOVETYPE_PUSH,
@@ -290,10 +290,11 @@ Deno.test("ftos and vtos results survive later temp strings until the ring wraps
 Deno.test("EDICT_NUM and NUM_FOR_EDICT raise Host_Error", () => {
   const oldProgsSV = progs_sv;
   const errors = [];
-  const oldHostError = PR_SetHostError((message) => {
+  const oldHostError = server_context.Host_Error;
+  server_context.Host_Error = (message) => {
     errors.push(message);
     throw new Error("Host_Error: " + message);
-  });
+  };
 
   try {
     const edicts = PR_AllocEdicts(2, 105);
@@ -323,7 +324,7 @@ Deno.test("EDICT_NUM and NUM_FOR_EDICT raise Host_Error", () => {
       "NUM_FOR_EDICT message",
     );
   } finally {
-    PR_SetHostError(oldHostError);
+    server_context.Host_Error = oldHostError;
     PR_SetSV(oldProgsSV);
   }
 });
@@ -331,10 +332,11 @@ Deno.test("EDICT_NUM and NUM_FOR_EDICT raise Host_Error", () => {
 Deno.test("PF_sound raises Host_Error for a bad volume, attenuation or channel", () => {
   const restore = setupGlobals({});
   const errors = [];
-  const oldHostError = PR_SetHostError((message) => {
+  const oldHostError = server_context.Host_Error;
+  server_context.Host_Error = (message) => {
     errors.push(message);
     throw new Error("Host_Error: " + message);
-  });
+  };
 
   try {
     PR_SetSV({ num_edicts: 1, max_edicts: 1, edicts: PR_AllocEdicts(1, 105) });
@@ -363,7 +365,7 @@ Deno.test("PF_sound raises Host_Error for a bad volume, attenuation or channel",
       assertEqual(errors.at(-1), expected, "message");
     }
   } finally {
-    PR_SetHostError(oldHostError);
+    server_context.Host_Error = oldHostError;
     restore();
   }
 });

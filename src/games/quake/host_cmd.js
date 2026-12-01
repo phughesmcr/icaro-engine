@@ -141,13 +141,8 @@ import {
 } from "../../core/keys.js";
 import { hostname } from "../../core/net_main.js";
 import { SV_LinkEdict } from "./world.js";
-import {
-  Host_Error,
-  Host_Shutdown,
-  Host_ShutdownServer,
-  SV_BroadcastPrintf,
-  SV_ClientPrintf,
-} from "./host.js";
+import { SV_BroadcastPrintf, SV_ClientPrintf } from "./sv_send.js";
+import { server_context } from "../../core/server_context.ts";
 import { Loop_IsServerSocket } from "../../core/net_loop.js";
 import { COM_EnsureFile, COM_FindFile } from "../../core/pak.js";
 import { mod_alias } from "../../core/mod_types.ts";
@@ -501,7 +496,7 @@ function Host_Status_ClientPrint(s) {
 }
 
 function Host_Quit_f() {
-  Host_Shutdown();
+  server_context.Host_Shutdown();
 }
 
 /**
@@ -575,7 +570,7 @@ function Host_Map_f() {
   if (_clHooks.Autosave_Consume !== null) _clHooks.Autosave_Consume(); // web-only: a new game replaces the autosave's game (autosave.js)
 
   if (_clHooks.CL_Disconnect !== null) _clHooks.CL_Disconnect();
-  Host_ShutdownServer(false);
+  server_context.Host_ShutdownServer(false);
 
   set_key_dest(key_game); // remove console or menu
   if (_clHooks.SCR_BeginLoadingPlaque !== null) {
@@ -635,7 +630,9 @@ function Host_Changelevel_f() {
     // check. Deviation: only a failed fetch shows it's missing, so the server
     // runs on until then, and the fetch queues the command again. Host_Error
     // must come from a command, where the frame catches what it throws.
-    if (missing === true) Host_Error("cannot find map %s", filename);
+    if (missing === true) {
+      server_context.Host_Error("cannot find map %s", filename);
+    }
 
     const from = sv.name;
     Con_Printf("Fetching %s...\n", filename);
@@ -1841,7 +1838,7 @@ function Host_Loadgame_f() {
     data = COM_Parse(data);
     if (com_token.length === 0) break; // end of file
     if (com_token !== "{") {
-      Host_Error("First token isn't a brace"); // id: Sys_Error; Ironwail's Host_Error
+      server_context.Host_Error("First token isn't a brace"); // id: Sys_Error; Ironwail's Host_Error
     }
 
     if (entnum === -1) {

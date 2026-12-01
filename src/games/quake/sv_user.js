@@ -2,7 +2,17 @@
 
 import { Sys_Printf } from "../../platform/sys.ts";
 import { cvar_t } from "../../core/cvar.js";
-import { Cmd_ClientNames } from "../../core/cmd.js";
+import {
+  Cbuf_InsertText,
+  Cmd_ClientNames,
+  Cmd_ExecuteString,
+  src_client,
+} from "../../core/cmd.js";
+import { key_dest, key_game } from "../../core/keys.js";
+import { NET_GetMessage } from "../../core/net_main.js";
+import { server_context } from "../../core/server_context.ts";
+import { host_client, set_host_client } from "./server.js";
+import { V_CalcRoll as _V_CalcRoll } from "./v_roll.js";
 import {
   clc_delta,
   clc_disconnect,
@@ -93,31 +103,28 @@ let onground = false;
 
 let cmd = { forwardmove: 0, sidemove: 0, upmove: 0 };
 
-// External references (set by engine)
-export let host_client = null;
-export const key_game = 0;
-let _get_key_dest = null; // getter injected via callbacks to avoid circular deps
+// host_client is server.js's, key_dest keys.js's; re-exported under their
+// old names here
+export { host_client } from "./server.js";
+export { key_game } from "../../core/keys.js";
+export { src_client } from "../../core/cmd.js";
 
-// Stubs for external functions
-export let V_CalcRoll = null;
-export let SV_DropClient = null;
-export let NET_GetMessage = null;
-export let Cbuf_InsertText = null;
-let _set_host_client = null;
-export let Cmd_ExecuteString = null;
-export const src_client = 0;
+// The roll a client's view gets (v_roll.js), a call target tests stub
+// (SV_User_TestHooks). In C it is a plain call; production binds it once, here.
+let V_CalcRoll = _V_CalcRoll;
 
-export function SV_User_SetCallbacks(callbacks) {
-  if (callbacks.V_CalcRoll) V_CalcRoll = callbacks.V_CalcRoll;
-  if (callbacks.SV_DropClient) SV_DropClient = callbacks.SV_DropClient;
-  if (callbacks.NET_GetMessage) NET_GetMessage = callbacks.NET_GetMessage;
-  if (callbacks.Cbuf_InsertText) Cbuf_InsertText = callbacks.Cbuf_InsertText;
-  if (callbacks.Cmd_ExecuteString) {
-    Cmd_ExecuteString = callbacks.Cmd_ExecuteString;
+/**
+ * Test-only: replaces V_CalcRoll and returns the one it replaced, for the test
+ * to pass back in its finally. Production code never calls it.
+ * @param {{ V_CalcRoll?: Function }} hooks
+ */
+export function SV_User_TestHooks(hooks) {
+  const prev = {};
+  if (hooks.V_CalcRoll !== undefined) {
+    prev.V_CalcRoll = V_CalcRoll;
+    V_CalcRoll = hooks.V_CalcRoll;
   }
-  if (callbacks.host_client !== undefined) host_client = callbacks.host_client;
-  if (callbacks.set_host_client) _set_host_client = callbacks.set_host_client;
-  if (callbacks.get_key_dest) _get_key_dest = callbacks.get_key_dest;
+  return prev;
 }
 
 function SV_EnsureClientCmd(client) {
@@ -694,8 +701,7 @@ export function SV_ReadClientMessage() {
 
 export function SV_RunClients() {
   for (let i = 0; i < svs.maxclients; i++) {
-    host_client = svs.clients[i];
-    if (_set_host_client) _set_host_client(host_client);
+    set_host_client(svs.clients[i]);
 
     if (!host_client.active) {
       continue;
@@ -704,7 +710,7 @@ export function SV_RunClients() {
     SV_SetPlayer(host_client.edict);
 
     if (!SV_ReadClientMessage()) {
-      SV_DropClient(false); // client misbehaved...
+      server_context.SV_DropClient(false); // client misbehaved...
       continue;
     }
 
@@ -720,7 +726,7 @@ export function SV_RunClients() {
     // always pause in single player if in console or menus
     if (
       !sv.paused &&
-      (svs.maxclients > 1 || (_get_key_dest ? _get_key_dest() : 0) === key_game)
+      (svs.maxclients > 1 || key_dest === key_game)
     ) {
       SV_ClientThink();
     }
