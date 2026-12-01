@@ -15,6 +15,17 @@ import type { PerspectiveCamera, Scene } from "three";
 import type { entity_t } from "../core/engine_defs.ts";
 import type { mleaf_t, mplane_t } from "../core/mod_types.ts";
 
+/**
+ * r_part.c MAX_PARTICLES: the default particle pool size. R_InitParticles
+ * (r_part.js) resets r_state.r_numparticles to it unless -particles is given.
+ */
+// Deliberate deviation, from Ironwail (r_part.c): id's limit is 2048, and
+// one R_ParticleExplosion takes 1024 of them, so two explosions at once used
+// up the pool and later effects were dropped. Only the live particles are
+// uploaded each frame (see R_DrawParticles), so the bigger pool costs memory
+// (about 3 MB) but no per-frame upload.
+export const MAX_PARTICLES = 16384;
+
 export interface r_state_t {
   // gl_rmain.c
 
@@ -99,6 +110,5 @@ export const r_state: r_state_t = {
   gl_lightmap_format: 0x1909,
   r_dlightframecount: 0,
   lightplane: null,
-  // r_part.js MAX_PARTICLES
-  r_numparticles: 16384,
+  r_numparticles: MAX_PARTICLES,
 };

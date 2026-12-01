@@ -397,7 +397,6 @@ export function VID_Shutdown() {
   if (vid_state.renderer) {
     vid_state.renderer.dispose();
     vid_state.renderer = null;
-    vid_state.renderer = null;
   }
 
   if (canvas && canvas.parentNode) {

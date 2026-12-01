@@ -26,14 +26,10 @@ import {
 } from "../core/common.js";
 import { COM_EnsureFile, COM_LoadFileAsString } from "../core/pak.js";
 import { r_bound } from "../core/r_bind.ts";
-import { r_state } from "./r_state.ts";
+import { MAX_PARTICLES, r_state } from "./r_state.ts";
 
-// Deliberate deviation, from Ironwail (r_part.c): id's limit is 2048, and
-// one R_ParticleExplosion takes 1024 of them, so two explosions at once used
-// up the pool and later effects were dropped. Only the live particles are
-// uploaded each frame (see R_DrawParticles), so the bigger pool costs memory
-// (about 3 MB) but no per-frame upload.
-const MAX_PARTICLES = 16384; // default max # of particles at one time
+// MAX_PARTICLES (16384, Ironwail's limit, not id's 2048) is defined in
+// r_state.ts, which sizes r_state.r_numparticles from it.
 const ABSOLUTE_MIN_PARTICLES = 512; // no fewer than this no matter what's on the command line
 
 // r_part.c r_numparticles, the pool's size, is r_state.r_numparticles.
