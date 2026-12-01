@@ -26,7 +26,6 @@ import { ED_Free, ED_NewString, PR_AllocEdicts } from "../src/core/pr_edict.js";
 import { PR_strcmp } from "../src/core/pr_exec.js";
 import "../src/games/quake/sv_phys.js";
 import "../src/games/quake/host.js";
-import { host_timing } from "../src/games/quake/host_state.ts";
 import { server_context } from "../src/core/server_context.ts";
 import { qcvm } from "../src/core/progs_state.ts";
 
