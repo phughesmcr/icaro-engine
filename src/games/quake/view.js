@@ -19,6 +19,7 @@ import {
   Cvar_Set,
   cvar_t,
   Cvar_VariableValue,
+  SERVER_OK,
 } from "../../core/cvar.js";
 import {
   anglemod,
@@ -990,8 +991,10 @@ export function V_RenderView() {
 }
 
 export function V_Init() {
-  Cmd_AddCommand("v_cshift", V_cshift_f);
-  Cmd_AddCommand("bf", V_BonusFlash_f);
+  // SERVER_OK: AD, Copper t_void.qc, Alkaline and progs_dump cshift.qc
+  Cmd_AddCommand("v_cshift", V_cshift_f, SERVER_OK);
+  // SERVER_OK: quakec items.qc and every mod: bonus flash on pickup
+  Cmd_AddCommand("bf", V_BonusFlash_f, SERVER_OK);
   Cmd_AddCommand("centerview", V_StartPitchDrift);
 
   Cvar_RegisterVariable(lcd_x);

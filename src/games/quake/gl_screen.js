@@ -43,6 +43,7 @@ import {
   Cvar_Set,
   Cvar_SetValue,
   Cvar_VariableValue,
+  SERVER_OK,
 } from "../../core/cvar.js";
 import { Cmd_AddCommand } from "../../core/cmd.js";
 import {
@@ -653,8 +654,9 @@ export function SCR_Init() {
 
   // register our commands
   Cmd_AddCommand("screenshot", SCR_ScreenShot_f);
-  Cmd_AddCommand("sizeup", SCR_SizeUp_f);
-  Cmd_AddCommand("sizedown", SCR_SizeDown_f);
+  // SERVER_OK: progs_dump cutscene.qc
+  Cmd_AddCommand("sizeup", SCR_SizeUp_f, SERVER_OK);
+  Cmd_AddCommand("sizedown", SCR_SizeDown_f, SERVER_OK);
 
   scr_net = Draw_PicFromWad("net");
   scr_turtle = Draw_PicFromWad("turtle");

@@ -10,7 +10,7 @@ import {
   Q_atoi,
 } from "../../core/common.js";
 import { Cmd_AddCommand, Cmd_Argv } from "../../core/cmd.js";
-import { Cvar_RegisterVariable, cvar_t } from "../../core/cvar.js";
+import { Cvar_RegisterVariable, cvar_t, SERVER_OK } from "../../core/cvar.js";
 import { clc_delta, clc_move, PE_UPDATE_BACKUP } from "./protocol.js";
 import { ca_connected, cl, cls, kbutton_t, SIGNONS } from "./client.js";
 import { anglemod } from "../../core/mathlib.ts";
@@ -603,7 +603,8 @@ export function CL_InitInput() {
   Cmd_AddCommand("+right", IN_RightDown);
   Cmd_AddCommand("-right", IN_RightUp);
   Cmd_AddCommand("+forward", IN_ForwardDown);
-  Cmd_AddCommand("-forward", IN_ForwardUp);
+  // SERVER_OK: progs_dump cutscene.qc
+  Cmd_AddCommand("-forward", IN_ForwardUp, SERVER_OK);
   Cmd_AddCommand("+back", IN_BackDown);
   Cmd_AddCommand("-back", IN_BackUp);
   Cmd_AddCommand("+lookup", IN_LookupDown);
@@ -611,7 +612,8 @@ export function CL_InitInput() {
   Cmd_AddCommand("+lookdown", IN_LookdownDown);
   Cmd_AddCommand("-lookdown", IN_LookdownUp);
   Cmd_AddCommand("+strafe", IN_StrafeDown);
-  Cmd_AddCommand("-strafe", IN_StrafeUp);
+  // SERVER_OK: progs_dump cutscene.qc
+  Cmd_AddCommand("-strafe", IN_StrafeUp, SERVER_OK);
   Cmd_AddCommand("+moveleft", IN_MoveleftDown);
   Cmd_AddCommand("-moveleft", IN_MoveleftUp);
   Cmd_AddCommand("+moveright", IN_MoverightDown);
@@ -619,7 +621,8 @@ export function CL_InitInput() {
   Cmd_AddCommand("+speed", IN_SpeedDown);
   Cmd_AddCommand("-speed", IN_SpeedUp);
   Cmd_AddCommand("+attack", IN_AttackDown);
-  Cmd_AddCommand("-attack", IN_AttackUp);
+  // SERVER_OK: quakec client.qc PutClientInServer: no firing on respawn
+  Cmd_AddCommand("-attack", IN_AttackUp, SERVER_OK);
   Cmd_AddCommand("+use", IN_UseDown);
   Cmd_AddCommand("-use", IN_UseUp);
   Cmd_AddCommand("+jump", IN_JumpDown);

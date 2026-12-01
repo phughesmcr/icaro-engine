@@ -31,6 +31,7 @@ import {
   Cvar_RestoreServerChanges,
   cvar_t,
   Cvar_VariableValue,
+  SERVER_OK,
 } from "../../core/cvar.js";
 import { Cmd_AddCommand } from "../../core/cmd.js";
 import { Cbuf_InsertText } from "../../core/cmd.js";
@@ -1549,7 +1550,8 @@ export function CL_Init() {
   Cvar_RegisterVariable(m_side);
 
   Cmd_AddCommand("entities", CL_PrintEntities_f);
-  Cmd_AddCommand("disconnect", CL_Disconnect_f);
+  // SERVER_OK: quakec_rogue and quakec_ctf teamplay.qc: team-change kick
+  Cmd_AddCommand("disconnect", CL_Disconnect_f, SERVER_OK);
   Cmd_AddCommand("record", CL_Record_f);
   Cmd_AddCommand("stop", CL_Stop_f);
   Cmd_AddCommand("playdemo", CL_PlayDemo_f);

@@ -31,6 +31,7 @@ import {
   Cvar_SetValue,
   cvar_t,
   Cvar_WriteVariables,
+  SERVER_OK,
 } from "../../core/cvar.js";
 import {
   Cbuf_AddText,
@@ -151,7 +152,8 @@ export const serverprofile = new cvar_t("serverprofile", "0");
 
 export const fraglimit = new cvar_t("fraglimit", "0", false, true);
 export const timelimit = new cvar_t("timelimit", "0", false, true);
-export const teamplay = new cvar_t("teamplay", "0", false, true);
+// SERVER_OK: quakec_rogue motd.qc
+export const teamplay = new cvar_t("teamplay", "0", false, true, SERVER_OK);
 
 export const samelevel = new cvar_t("samelevel", "0");
 export const noexit = new cvar_t("noexit", "0", false, true);

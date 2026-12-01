@@ -87,6 +87,7 @@ import {
   MOVETYPE_WALK,
 } from "./sv_phys.js";
 import {
+  CLIENT_OK,
   Cvar_FindVar,
   Cvar_RegisterVariable,
   Cvar_Set,
@@ -94,6 +95,7 @@ import {
   cvar_t,
   Cvar_VariableString,
   Cvar_VariableValue,
+  SERVER_OK,
 } from "../../core/cvar.js";
 import { net_activeconnections, net_time } from "../../core/net.js";
 import {
@@ -375,31 +377,35 @@ export function Host_InitCommands() {
   if (Cvar_FindVar(sv_guestcheats.name) === null) {
     Cvar_RegisterVariable(sv_guestcheats);
   }
+  // CLIENT_OK below: id's list of what a client may send (sv_user.c
+  // SV_ReadClientMessage; its ban is in SV_ClientCommandAllowed)
   Cmd_AddCommand("floodprot", Host_Floodprot_f);
   Cmd_AddCommand("floodprotmsg", Host_Floodprotmsg_f);
 
-  Cmd_AddCommand("status", Host_Status_f);
+  Cmd_AddCommand("status", Host_Status_f, CLIENT_OK);
   Cmd_AddCommand("quit", Host_Quit_f);
   Cmd_AddCommand("map", Host_Map_f);
   Cmd_AddCommand("changelevel", Host_Changelevel_f);
   Cmd_AddCommand("restart", Host_Restart_f);
-  Cmd_AddCommand("reconnect", Host_Reconnect_f);
+  // SERVER_OK: sv_main.c SV_SendReconnect, every level change
+  Cmd_AddCommand("reconnect", Host_Reconnect_f, SERVER_OK);
   Cmd_AddCommand("connect", Host_Connect_f);
-  Cmd_AddCommand("name", Host_Name_f);
-  Cmd_AddCommand("pause", Host_Pause_f);
-  Cmd_AddCommand("say", Host_Say_f);
-  Cmd_AddCommand("say_team", Host_Say_Team_f);
-  Cmd_AddCommand("tell", Host_Tell_f);
-  Cmd_AddCommand("color", Host_Color_f);
-  Cmd_AddCommand("kill", Host_Kill_f);
-  Cmd_AddCommand("god", Host_God_f);
-  Cmd_AddCommand("notarget", Host_Notarget_f);
-  Cmd_AddCommand("fly", Host_Fly_f);
-  Cmd_AddCommand("noclip", Host_Noclip_f);
+  Cmd_AddCommand("name", Host_Name_f, CLIENT_OK);
+  Cmd_AddCommand("pause", Host_Pause_f, CLIENT_OK);
+  Cmd_AddCommand("say", Host_Say_f, CLIENT_OK);
+  Cmd_AddCommand("say_team", Host_Say_Team_f, CLIENT_OK);
+  Cmd_AddCommand("tell", Host_Tell_f, CLIENT_OK);
+  // SERVER_OK: quakec_rogue and quakec_ctf teamplay.qc: team colours
+  Cmd_AddCommand("color", Host_Color_f, CLIENT_OK | SERVER_OK);
+  Cmd_AddCommand("kill", Host_Kill_f, CLIENT_OK);
+  Cmd_AddCommand("god", Host_God_f, CLIENT_OK);
+  Cmd_AddCommand("notarget", Host_Notarget_f, CLIENT_OK);
+  Cmd_AddCommand("fly", Host_Fly_f, CLIENT_OK);
+  Cmd_AddCommand("noclip", Host_Noclip_f, CLIENT_OK);
   Cmd_AddCommand("version", Host_Version_f);
-  Cmd_AddCommand("give", Host_Give_f);
-  Cmd_AddCommand("ping", Host_Ping_f);
-  Cmd_AddCommand("kick", Host_Kick_f);
+  Cmd_AddCommand("give", Host_Give_f, CLIENT_OK);
+  Cmd_AddCommand("ping", Host_Ping_f, CLIENT_OK);
+  Cmd_AddCommand("kick", Host_Kick_f, CLIENT_OK);
   Cmd_AddCommand("save", Host_Savegame_f);
   Cmd_AddCommand("load", Host_Loadgame_f);
   Cmd_AddCommand("savegame", Host_Savegame_f);
@@ -414,9 +420,9 @@ export function Host_InitCommands() {
   Cmd_AddCommand("viewprev", Host_Viewprev_f);
 
   Cmd_AddCommand("mcache", Mod_Print);
-  Cmd_AddCommand("spawn", Host_Spawn_f);
-  Cmd_AddCommand("begin", Host_Begin_f);
-  Cmd_AddCommand("prespawn", Host_PreSpawn_f);
+  Cmd_AddCommand("spawn", Host_Spawn_f, CLIENT_OK);
+  Cmd_AddCommand("begin", Host_Begin_f, CLIENT_OK);
+  Cmd_AddCommand("prespawn", Host_PreSpawn_f, CLIENT_OK);
 
   Cmd_AddCommand("vibrate", Host_Vibrate_f); // 2021 re-release
 }

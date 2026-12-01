@@ -62,12 +62,41 @@ function Cvar_LoadFromStorage(name) {
   return Storage_GetSetting(CVAR_STORAGE_PREFIX + name);
 }
 
+/**
+ * Web-only trust flags, no C equivalent: who other than the player may run a
+ * command or set a cvar. A command takes them as Cmd_AddCommand's third
+ * argument; a cvar as cvar_t's fifth argument, or a `flags` property on a
+ * cvar defined as an object literal. A command or cvar without a flag is
+ * untrusted: only the player, their configs and their own local server may
+ * use it. Each flag is declared where the command or cvar is defined, with a
+ * comment saying who needs it.
+ *
+ * - SERVER_OK: a remote server's svc_stufftext may run the command or set
+ *   the cvar (cmd.js Cmd_ExecuteString, Cmd_ServerMayRun). Names are
+ *   compared lowercased. A cvar a server sets is never saved and is put back
+ *   on disconnect (Cvar_RestoreServerChanges).
+ * - CLIENT_OK: a remote client's clc_stringcmd may start with the command's
+ *   name (sv_user.js SV_ClientCommandAllowed, also used by
+ *   PF_clientcommand). id's check matches text prefixes, so "sayfoo" passes
+ *   on say's flag; see Cmd_ClientMaySend. Commands only, never cvars.
+ * - URL_SAFE: a shared link's ?cfg.<name>= may set the cvar for this page
+ *   load (Cvar_SetTransient; url_config.js checks the value). Cvars only.
+ *
+ * WebMCP has its own gate (the webmcp cvar) and reads none of these.
+ */
+export const SERVER_OK = 1;
+/** See SERVER_OK */
+export const CLIENT_OK = 2;
+/** See SERVER_OK */
+export const URL_SAFE = 4;
+
 export class cvar_t {
-  constructor(name, string, archive, server) {
+  constructor(name, string, archive, server, flags) {
     this.name = name;
     this.string = string || "";
     this.archive = archive || false; // set to true to cause it to be saved to vars.rc
     this.server = server || false; // notifies players when changed
+    this.flags = flags === undefined ? 0 : flags; // SERVER_OK, URL_SAFE
     this.value = Q_atof(this.string);
     this.default_string = null; // johnfitz: the value "reset" restores, set by Cvar_RegisterVariable
     // Quakespasm-Spiked's CVAR_USERDEFINED: made by set or seta (Cvar_Create)
@@ -232,6 +261,10 @@ export function Cvar_SetValue(var_name, value) {
 
 /** Adds a freestanding variable to the variable list. */
 export function Cvar_RegisterVariable(variable) {
+  // web-only: a cvar defined as an object literal may leave out its trust
+  // flags, which means untrusted (see SERVER_OK)
+  if (variable.flags === undefined) variable.flags = 0;
+
   // first check to see if it has already been defined
   const existing = Cvar_FindVar(variable.name);
   if (existing !== null && existing.userdefined === true) {

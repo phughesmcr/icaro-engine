@@ -3,7 +3,7 @@
 
 import { VectorCopy } from "../../core/mathlib.ts";
 import { Q_atof } from "../../core/common.js";
-import { Cvar_RegisterVariable, cvar_t } from "../../core/cvar.js";
+import { Cvar_RegisterVariable, cvar_t, SERVER_OK } from "../../core/cvar.js";
 import { Cmd_AddCommand, Cmd_Argc, Cmd_Argv } from "../../core/cmd.js";
 import {
   movevars,
@@ -1227,7 +1227,8 @@ export function CL_InitPrediction() {
   Cvar_RegisterVariable(cl_solid_players);
   Cvar_RegisterVariable(cl_predict_players);
   Cvar_RegisterVariable(cl_nqpmove);
-  Cmd_AddCommand("_movevars", CL_Movevars_f);
+  // SERVER_OK: sv_main.js SV_WriteMovevars, every signon (prediction)
+  Cmd_AddCommand("_movevars", CL_Movevars_f, SERVER_OK);
   Pmove_Init();
 }
 
