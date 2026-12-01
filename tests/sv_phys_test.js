@@ -1,11 +1,10 @@
 import { edict_t } from "../src/core/progs.js";
 import {
-  host_frametime,
   SV_AddGravity,
   sv_gravity,
   SV_Phys_TestHooks,
-  SV_SetFrametime,
 } from "../src/games/quake/sv_phys.js";
+import { host_timing } from "../src/games/quake/host_state.ts";
 
 function assertNear(actual, expected, epsilon, message) {
   if (
@@ -18,7 +17,7 @@ function assertNear(actual, expected, epsilon, message) {
 Deno.test("SV_AddGravity reads a custom gravity field", () => {
   const gravityFieldOffset = 105;
   const entity = new edict_t(1, gravityFieldOffset + 1);
-  const oldFrametime = host_frametime;
+  const oldFrametime = host_timing.host_frametime;
   const oldGravityValue = sv_gravity.value;
   let fieldExists = true;
   let requestedField = null;
@@ -35,7 +34,7 @@ Deno.test("SV_AddGravity reads a custom gravity field", () => {
 
   try {
     sv_gravity.value = 800;
-    SV_SetFrametime(0.01);
+    host_timing.host_frametime = 0.01;
 
     entity._fieldAccessor.setFloat(gravityFieldOffset, 0.5);
     entity.v.velocity[2] = 0;
@@ -67,7 +66,7 @@ Deno.test("SV_AddGravity reads a custom gravity field", () => {
     }
   } finally {
     SV_Phys_TestHooks(oldHooks);
-    SV_SetFrametime(oldFrametime);
+    host_timing.host_frametime = oldFrametime;
     sv_gravity.value = oldGravityValue;
   }
 });

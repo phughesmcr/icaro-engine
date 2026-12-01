@@ -142,7 +142,6 @@ import {
   deathmatch,
   EF_MUZZLEFLASH,
   FL_ONGROUND,
-  host_client,
   MAX_SIGNON_BUFFERS,
   MOVETYPE_FLY,
   MOVETYPE_NOCLIP,
@@ -154,7 +153,6 @@ import {
   PRESPAWN_FLUSH,
   PRESPAWN_SIGNONBUFS,
   PRESPAWN_SIGNONMSG,
-  set_host_client,
   skill,
   SOLID_BBOX,
   SOLID_BSP,
@@ -164,7 +162,6 @@ import {
   sv,
   svs,
 } from "./server.ts";
-import { host_timing, realtime, sv_player } from "./server.ts";
 import { hostname } from "../../core/net_main.js";
 import {
   NET_CanSendMessage,
@@ -191,10 +188,8 @@ import {
   GetEdictFieldValue,
   nomonsters,
   PR_AllocEdicts,
-  pr_effects_mask,
   pr_extfields,
   PR_LoadProgs,
-  PR_SetCurrentSkill,
   PR_SetDeathmatch,
 } from "../../core/pr_edict.js";
 import {
@@ -202,16 +197,9 @@ import {
   EDICT_TO_PROG,
   MAX_ENT_LEAFS,
   NEXT_EDICT,
-  pr_crc,
   PR_GetString,
-  pr_global_struct,
   PR_RegisterProfile,
-  PR_SetSV,
-  PR_SetSVS,
-  pr_strings_data,
-  pr_strings_size,
   PROG_TO_EDICT,
-  progs,
 } from "../../core/progs.js";
 import { SV_ClearWorld } from "./world.js";
 import {
@@ -229,6 +217,8 @@ import {
 } from "./sv_phys.js";
 import { PR_ExecuteProgram } from "../../core/pr_exec.js";
 import { sv_altnoclip, SV_SetIdealPitch } from "./sv_user.js";
+import { host_state, host_timing } from "./host_state.ts";
+import { qcvm } from "../../core/progs_state.ts";
 
 // Moved to sv_send.ts; re-exported under their old home
 export {
@@ -279,8 +269,6 @@ export const sv_aim = new cvar_t("sv_aim", "0.93");
 // effect until the next time a map is loaded."), as cvar.js has no callbacks.
 export const max_edicts = new cvar_t("max_edicts", "16384"); //johnfitz //ericw -- changed from 2048 to 8192, removed CVAR_ARCHIVE
 
-export let current_skill = 0;
-
 export function SV_Init() {
   Cvar_RegisterVariable(sv_maxvelocity);
   Cvar_RegisterVariable(sv_gravity);
@@ -304,7 +292,7 @@ export function SV_Init() {
 
 R_SetDebugServerHooks({
   getSv: () => sv,
-  getSvPlayer: () => sv_player,
+  getSvPlayer: () => host_state.sv_player,
   SV_FatPVS,
 });
 
@@ -323,7 +311,7 @@ server_context.SV_DropClient = SV_DropClient;
  */
 export function SV_SendServerinfo(client) {
   MSG_WriteByte(client.message, svc_print);
-  const message = "\x02\nVERSION 1.09 SERVER (" + pr_crc + " CRC)";
+  const message = "\x02\nVERSION 1.09 SERVER (" + qcvm.pr_crc + " CRC)";
   MSG_WriteString(client.message, message);
 
   MSG_WriteByte(client.message, svc_serverinfo);
@@ -494,9 +482,9 @@ export function SV_ConnectClient(clientnum) {
     }
   } else {
     // call the progs to get default spawn parms for the new client
-    PR_ExecuteProgram(pr_global_struct.SetNewParms);
+    PR_ExecuteProgram(qcvm.pr_global_struct.SetNewParms);
     for (let i = 0; i < NUM_SPAWN_PARMS; i++) {
-      client.spawn_parms[i] = pr_global_struct["parm" + (i + 1)];
+      client.spawn_parms[i] = qcvm.pr_global_struct["parm" + (i + 1)];
     }
   }
 
@@ -547,7 +535,7 @@ export function SV_SendClientMessages() {
   // build individual updates
   for (let i = 0; i < svs.maxclients; i++) {
     const client = svs.clients[i];
-    set_host_client(client);
+    host_state.host_client = client;
 
     if (!client.active) {
       continue;
@@ -564,7 +552,7 @@ export function SV_SendClientMessages() {
       // some other message data (name changes, etc) may accumulate
       // between signon stages
       if (!client.sendsignon) {
-        if (realtime - client.last_message > 5) {
+        if (host_timing.realtime - client.last_message > 5) {
           SV_SendNop(client);
         }
         continue; // don't send out non-signon messages
@@ -617,7 +605,7 @@ export function SV_SendClientMessages() {
           SV_DropClient(true);
         }
         SZ_Clear(client.message);
-        client.last_message = realtime;
+        client.last_message = host_timing.realtime;
         if (client.sendsignon === PRESPAWN_FLUSH) {
           client.sendsignon = PRESPAWN_DONE;
         }
@@ -1080,7 +1068,8 @@ export function SV_EmitPacketEntities(client, to, msg) {
  * offset is outside the strings in use, or the first byte is the terminator.
  */
 function SV_StringIsEmpty(ofs) {
-  return ofs < 0 || ofs >= pr_strings_size || pr_strings_data[ofs] === 0;
+  return ofs < 0 || ofs >= qcvm.pr_strings_size ||
+    qcvm.pr_strings_data[ofs] === 0;
 }
 
 // SV_BuildEntityCandidates
@@ -1132,6 +1121,7 @@ export function SV_WriteEntitiesToClient(client, clent, pvs, msg) {
     SV_BuildEntityCandidates();
   }
 
+  const effects_mask = qcvm.pr_effects_mask;
   for (let c = 0; c < sv_ec_count; c++) {
     const e = sv_ec_nums[c];
     const ent = sv_ec_ents[c];
@@ -1158,7 +1148,7 @@ export function SV_WriteEntitiesToClient(client, clent, pvs, msg) {
 
     // Ironwail: qcvm->effects_mask drops the 2021 rerelease light bits
     // for a progs that doesn't define them
-    const effects = (ent.v.effects | 0) & pr_effects_mask;
+    const effects = (ent.v.effects | 0) & effects_mask;
 
     //don't send invisible entities unless they have effects
     if (ent.alpha === ENTALPHA_ZERO && effects === 0) {
@@ -1348,7 +1338,8 @@ export function SV_WriteClientdataToMessage(ent, msg) {
     items = (ent.v.items | 0) | (value << 23);
   } else {
     const serverflags =
-      (pr_global_struct !== null ? pr_global_struct.serverflags : 0) | 0;
+      (qcvm.pr_global_struct !== null ? qcvm.pr_global_struct.serverflags : 0) |
+      0;
     items = (ent.v.items | 0) | (serverflags << 28);
   }
 
@@ -1625,7 +1616,7 @@ export function SV_WritePlayersToClient(_client, clent, pvs, msg) {
     }
 
     // Ironwail's qcvm->effects_mask, as for the packet entities
-    const effects = (ent.v.effects | 0) & pr_effects_mask;
+    const effects = (ent.v.effects | 0) & qcvm.pr_effects_mask;
     if (effects !== 0) {
       pflags |= PF_EFFECTS;
     }
@@ -1884,7 +1875,7 @@ function SV_SendNop(client) {
   if (NET_SendUnreliableMessage(client.netconnection, _sendNopMsg) === -1) {
     SV_DropClient(true);
   }
-  client.last_message = realtime;
+  client.last_message = host_timing.realtime;
 }
 
 function SV_CleanupEnts() {
@@ -1904,7 +1895,7 @@ function SV_CleanupEnts() {
  * if (crash = true), don't bother sending signoffs
  */
 export function SV_DropClient(crash) {
-  const client = host_client;
+  const client = host_state.host_client;
   if (client == null) {
     return;
   }
@@ -1925,10 +1916,10 @@ export function SV_DropClient(crash) {
   if (client.edict != null && client.spawned) {
     // call the prog function for removing a client
     // this will set the body to a dead frame, among other things
-    const saveSelf = pr_global_struct.self;
-    pr_global_struct.self = EDICT_TO_PROG(client.edict);
-    PR_ExecuteProgram(pr_global_struct.ClientDisconnect);
-    pr_global_struct.self = saveSelf;
+    const saveSelf = qcvm.pr_global_struct.self;
+    qcvm.pr_global_struct.self = EDICT_TO_PROG(client.edict);
+    PR_ExecuteProgram(qcvm.pr_global_struct.ClientDisconnect);
+    qcvm.pr_global_struct.self = saveSelf;
     sv_ec_valid = false; // QuakeC may have changed any entity; rebuilt per client until the frame ends
   }
 
@@ -2004,7 +1995,7 @@ function SV_SendReconnect() {
  * transition to another level
  */
 export function SV_SaveSpawnparms() {
-  svs.serverflags = pr_global_struct.serverflags;
+  svs.serverflags = qcvm.pr_global_struct.serverflags;
 
   for (let i = 0; i < svs.maxclients; i++) {
     const client = svs.clients[i];
@@ -2013,10 +2004,10 @@ export function SV_SaveSpawnparms() {
     }
 
     // call the progs to get default spawn parms for the new client
-    pr_global_struct.self = EDICT_TO_PROG(client.edict);
-    PR_ExecuteProgram(pr_global_struct.SetChangeParms);
+    qcvm.pr_global_struct.self = EDICT_TO_PROG(client.edict);
+    PR_ExecuteProgram(qcvm.pr_global_struct.SetChangeParms);
     for (let j = 0; j < NUM_SPAWN_PARMS; j++) {
-      client.spawn_parms[j] = pr_global_struct["parm" + (j + 1)];
+      client.spawn_parms[j] = qcvm.pr_global_struct["parm" + (j + 1)];
     }
   }
 }
@@ -2126,16 +2117,15 @@ export function SV_SpawnServer(server) {
   if (coop.value) {
     Cvar_SetValue("deathmatch", 0);
   }
-  current_skill = (skill.value + 0.5) | 0;
-  if (current_skill < 0) {
-    current_skill = 0;
+  server_context.current_skill = (skill.value + 0.5) | 0;
+  if (server_context.current_skill < 0) {
+    server_context.current_skill = 0;
   }
-  if (current_skill > 3) {
-    current_skill = 3;
+  if (server_context.current_skill > 3) {
+    server_context.current_skill = 3;
   }
 
-  Cvar_SetValue("skill", current_skill);
-  PR_SetCurrentSkill(current_skill);
+  Cvar_SetValue("skill", server_context.current_skill);
 
   // set up the new server
   server_context.Host_ClearMemory();
@@ -2144,8 +2134,8 @@ export function SV_SpawnServer(server) {
   Object.assign(sv, new (sv.constructor)());
 
   // Ensure progs.js has references to the canonical server objects
-  PR_SetSV(sv);
-  PR_SetSVS(svs);
+  server_context.sv = sv;
+  server_context.svs = svs;
 
   sv.name = server;
   sv.modelname = "maps/" + server + ".bsp";
@@ -2163,7 +2153,7 @@ export function SV_SpawnServer(server) {
   // Allocate edicts array using entityfields from loaded progs. Unlike C,
   // only the first SV_INITIAL_EDICTS: EDICT_NUM and ED_Alloc grow the
   // array up to sv.max_edicts (progs.js ED_GrowEdicts).
-  const entityfields = progs ? progs.entityfields : 105; // 105 is default for standard Quake
+  const entityfields = qcvm.progs ? qcvm.progs.entityfields : 105; // 105 is default for standard Quake
   sv.edicts = PR_AllocEdicts(
     Math.min(SV_INITIAL_EDICTS, sv.max_edicts),
     entityfields,
@@ -2243,17 +2233,17 @@ export function SV_SpawnServer(server) {
     ent.v.movetype = MOVETYPE_PUSH;
 
     if (coop.value) {
-      pr_global_struct.coop = coop.value;
+      qcvm.pr_global_struct.coop = coop.value;
     } else {
-      pr_global_struct.deathmatch = deathmatch.value;
+      qcvm.pr_global_struct.deathmatch = deathmatch.value;
     }
 
-    pr_global_struct.mapname = ED_NewString(sv.name);
+    qcvm.pr_global_struct.mapname = ED_NewString(sv.name);
   }
 
   // serverflags are for cross level information (sigils)
-  if (pr_global_struct) {
-    pr_global_struct.serverflags = svs.serverflags;
+  if (qcvm.pr_global_struct) {
+    qcvm.pr_global_struct.serverflags = svs.serverflags;
   }
 
   if (sv.worldmodel && sv.worldmodel.entities) {
@@ -2301,9 +2291,9 @@ export function SV_SpawnServer(server) {
 
   // send serverinfo to all connected clients
   for (let i = 0; i < svs.maxclients; i++) {
-    set_host_client(svs.clients[i]);
-    if (host_client.active) {
-      SV_SendServerinfo(host_client);
+    host_state.host_client = svs.clients[i];
+    if (host_state.host_client.active) {
+      SV_SendServerinfo(host_state.host_client);
     }
   }
 

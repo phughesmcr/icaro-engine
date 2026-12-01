@@ -57,24 +57,16 @@ import {
   G_STRING,
   G_VECTOR,
   NUM_FOR_EDICT,
-  pr_argc,
   PR_ClearZoneStrings,
-  pr_functions,
   PR_GetString,
-  pr_global_struct,
   PR_RegisterProfile,
-  PR_SetBuiltins,
   PR_SetTempString,
-  PR_SetTrace,
-  PR_SetXFunction,
   PR_strcmp_ofs,
   PR_UnzoneString,
-  pr_xfunction,
   PR_ZoneString,
   PROG_TO_EDICT,
   RETURN_EDICT,
   STRINGTEMP_LENGTH,
-  sv,
 } from "../../core/progs.js";
 import { PF_sprintf_internal, Q_FloatToInt } from "../../core/pr_sprintf.js";
 import { Sys_Random } from "../../platform/sys.ts";
@@ -125,8 +117,6 @@ import {
   FL_FLY,
   FL_ONGROUND,
   FL_SWIM,
-  host_client,
-  set_host_client,
   ss_active,
   ss_loading,
   svs,
@@ -142,6 +132,9 @@ import {
   svc_spawnstaticsound,
   svc_stufftext,
 } from "./protocol.js";
+import { qcvm } from "../../core/progs_state.ts";
+import { server_context } from "../../core/server_context.ts";
+import { host_state } from "./host_state.ts";
 
 // BUILT-IN FUNCTIONS
 
@@ -149,7 +142,7 @@ import {
 // localized
 function PF_GetStringArg(idx, offset) {
   idx += offset;
-  if (idx < 0 || idx >= pr_argc) {
+  if (idx < 0 || idx >= qcvm.pr_argc) {
     return "";
   }
   return LOC_GetString(G_STRING(OFS_PARM0 + idx * 3));
@@ -159,7 +152,7 @@ function PF_GetStringArg(idx, offset) {
 // "{}"/"{N}" placeholders in a localized format string with the arguments that
 // follow it. With no localization loaded it only concatenates, as WinQuake.
 function PF_VarString(first) {
-  if (first >= pr_argc) {
+  if (first >= qcvm.pr_argc) {
     return "";
   }
 
@@ -170,7 +163,7 @@ function PF_VarString(first) {
 
   // Use array.join() instead of string concatenation to avoid O(n²) allocations
   const parts = [format];
-  for (let i = first + 1; i < pr_argc; i++) {
+  for (let i = first + 1; i < qcvm.pr_argc; i++) {
     parts.push(LOC_GetString(G_STRING(OFS_PARM0 + i * 3)));
   }
 
@@ -187,10 +180,10 @@ function PF_error() {
   const s = PF_VarString(0);
   Con_Printf(
     "======SERVER ERROR in %s:\n%s\n",
-    PR_GetString(pr_xfunction.s_name),
+    PR_GetString(qcvm.pr_xfunction.s_name),
     s,
   );
-  const ed = PROG_TO_EDICT(pr_global_struct.self);
+  const ed = PROG_TO_EDICT(qcvm.pr_global_struct.self);
   ED_Print(ed);
 
   PR_HostError("Program error");
@@ -206,10 +199,10 @@ function PF_objerror() {
   const s = PF_VarString(0);
   Con_Printf(
     "======OBJECT ERROR in %s:\n%s\n",
-    PR_GetString(pr_xfunction.s_name),
+    PR_GetString(qcvm.pr_xfunction.s_name),
     s,
   );
-  const ed = PROG_TO_EDICT(pr_global_struct.self);
+  const ed = PROG_TO_EDICT(qcvm.pr_global_struct.self);
   ED_Print(ed);
   ED_Free(ed);
 
@@ -224,9 +217,9 @@ function PF_objerror() {
  */
 function PF_makevectors() {
   const ang = G_VECTOR(OFS_PARM0);
-  const forward = pr_global_struct.v_forward;
-  const right = pr_global_struct.v_right;
-  const up = pr_global_struct.v_up;
+  const forward = qcvm.pr_global_struct.v_forward;
+  const right = qcvm.pr_global_struct.v_right;
+  const up = qcvm.pr_global_struct.v_up;
   AngleVectors(ang, forward, right, up);
 }
 
@@ -268,13 +261,16 @@ function PF_setmodel() {
 
   // check to see if model was properly precached
   let i = 0;
-  if (sv.model_precache) {
-    for (i = 0; i < sv.model_precache.length; i++) {
-      if (sv.model_precache[i] == null) break;
-      if (sv.model_precache[i] === m) break;
+  if (server_context.sv.model_precache) {
+    for (i = 0; i < server_context.sv.model_precache.length; i++) {
+      if (server_context.sv.model_precache[i] == null) break;
+      if (server_context.sv.model_precache[i] === m) break;
     }
 
-    if (i >= sv.model_precache.length || sv.model_precache[i] == null) {
+    if (
+      i >= server_context.sv.model_precache.length ||
+      server_context.sv.model_precache[i] == null
+    ) {
       PR_RunError("no precache: %s\n", m);
     }
   }
@@ -283,8 +279,8 @@ function PF_setmodel() {
   e.v.modelindex = i;
 
   // Set mins/maxs from model if available
-  if (sv.models && sv.models[i]) {
-    const mod = sv.models[i];
+  if (server_context.sv.models && server_context.sv.models[i]) {
+    const mod = server_context.sv.models[i];
     VectorCopy(mod.mins, e.v.mins);
     VectorCopy(mod.maxs, e.v.maxs);
     VectorSubtract(mod.maxs, mod.mins, e.v.size);
@@ -455,11 +451,13 @@ function PF_ambientsound() {
   // find the sound in the precache list
   let soundnum;
   for (soundnum = 0; soundnum < MAX_SOUNDS; soundnum++) {
-    if (sv.sound_precache[soundnum] == null) break;
-    if (samp === sv.sound_precache[soundnum]) break;
+    if (server_context.sv.sound_precache[soundnum] == null) break;
+    if (samp === server_context.sv.sound_precache[soundnum]) break;
   }
 
-  if (soundnum >= MAX_SOUNDS || sv.sound_precache[soundnum] == null) {
+  if (
+    soundnum >= MAX_SOUNDS || server_context.sv.sound_precache[soundnum] == null
+  ) {
     Con_Printf("no precache: %s\n", samp);
     return;
   }
@@ -468,14 +466,14 @@ function PF_ambientsound() {
   SV_ReserveSignonSpace(1 + 3 * 4 + 2 + 1 + 1);
 
   // write it to the signon buffer
-  MSG_WriteByte(sv.signon, svc_spawnstaticsound);
+  MSG_WriteByte(server_context.sv.signon, svc_spawnstaticsound);
   for (let i = 0; i < 3; i++) {
-    MSG_WriteCoord(sv.signon, pos[i]);
+    MSG_WriteCoord(server_context.sv.signon, pos[i]);
   }
 
-  MSG_WriteShort(sv.signon, soundnum); // C: a byte
-  MSG_WriteByte(sv.signon, (vol * 255) | 0);
-  MSG_WriteByte(sv.signon, (attenuation * 64) | 0);
+  MSG_WriteShort(server_context.sv.signon, soundnum); // C: a byte
+  MSG_WriteByte(server_context.sv.signon, (vol * 255) | 0);
+  MSG_WriteByte(server_context.sv.signon, (attenuation * 64) | 0);
 }
 
 /**
@@ -563,19 +561,21 @@ function PF_traceline() {
     traceline_trace,
   );
 
-  pr_global_struct.trace_allsolid = trace.allsolid ? 1 : 0;
-  pr_global_struct.trace_startsolid = trace.startsolid ? 1 : 0;
-  pr_global_struct.trace_fraction = trace.fraction;
-  VectorCopy(trace.endpos, pr_global_struct.trace_endpos);
-  VectorCopy(trace.plane.normal, pr_global_struct.trace_plane_normal);
-  pr_global_struct.trace_plane_dist = trace.plane.dist;
+  qcvm.pr_global_struct.trace_allsolid = trace.allsolid ? 1 : 0;
+  qcvm.pr_global_struct.trace_startsolid = trace.startsolid ? 1 : 0;
+  qcvm.pr_global_struct.trace_fraction = trace.fraction;
+  VectorCopy(trace.endpos, qcvm.pr_global_struct.trace_endpos);
+  VectorCopy(trace.plane.normal, qcvm.pr_global_struct.trace_plane_normal);
+  qcvm.pr_global_struct.trace_plane_dist = trace.plane.dist;
   if (trace.ent != null) {
-    pr_global_struct.trace_ent = EDICT_TO_PROG(trace.ent);
+    qcvm.pr_global_struct.trace_ent = EDICT_TO_PROG(trace.ent);
   } else {
-    pr_global_struct.trace_ent = EDICT_TO_PROG(sv.edicts[0]);
+    qcvm.pr_global_struct.trace_ent = EDICT_TO_PROG(
+      server_context.sv.edicts[0],
+    );
   }
-  pr_global_struct.trace_inopen = trace.inopen ? 1 : 0;
-  pr_global_struct.trace_inwater = trace.inwater ? 1 : 0;
+  qcvm.pr_global_struct.trace_inopen = trace.inopen ? 1 : 0;
+  qcvm.pr_global_struct.trace_inwater = trace.inwater ? 1 : 0;
 }
 
 // PF_checkclient
@@ -696,12 +696,12 @@ function PF_newcheckclient(check) {
   }
 
   // get the PVS for the entity
-  if (sv.worldmodel) {
+  if (server_context.sv.worldmodel) {
     const org = newcheck_org;
     VectorAdd(ent.v.origin, ent.v.view_ofs, org);
-    const leaf = Mod_PointInLeaf(org, sv.worldmodel);
-    const pvs = Mod_LeafPVS(leaf, sv.worldmodel);
-    const numBytes = (sv.worldmodel.numleafs + 7) >> 3;
+    const leaf = Mod_PointInLeaf(org, server_context.sv.worldmodel);
+    const pvs = Mod_LeafPVS(leaf, server_context.sv.worldmodel);
+    const numBytes = (server_context.sv.worldmodel.numleafs + 7) >> 3;
     if (!checkpvs || checkpvs.length < numBytes) {
       checkpvs = new Uint8Array(numBytes);
     }
@@ -713,27 +713,30 @@ function PF_newcheckclient(check) {
 
 function PF_checkclient() {
   // find a new check if on a new frame
-  if (sv.time - sv.lastchecktime >= 0.1) {
-    sv.lastcheck = PF_newcheckclient(sv.lastcheck);
-    sv.lastchecktime = sv.time;
+  if (server_context.sv.time - server_context.sv.lastchecktime >= 0.1) {
+    server_context.sv.lastcheck = PF_newcheckclient(
+      server_context.sv.lastcheck,
+    );
+    server_context.sv.lastchecktime = server_context.sv.time;
   }
 
   // return check if it might be visible
-  const ent = EDICT_NUM(sv.lastcheck);
+  const ent = EDICT_NUM(server_context.sv.lastcheck);
   if (ent.free || ent.v.health <= 0) {
-    RETURN_EDICT(sv.edicts[0]);
+    RETURN_EDICT(server_context.sv.edicts[0]);
     return;
   }
 
   // if current entity can't possibly see the check entity, return 0
-  if (sv.worldmodel && checkpvs) {
-    const self = PROG_TO_EDICT(pr_global_struct.self);
+  if (server_context.sv.worldmodel && checkpvs) {
+    const self = PROG_TO_EDICT(qcvm.pr_global_struct.self);
     const view = checkclient_view;
     VectorAdd(self.v.origin, self.v.view_ofs, view);
     // get leaf index: leaf._leafIndex is set during BSP load
-    const l = PF_LeafIndexForPoint(view, sv.worldmodel, self.index) - 1;
+    const l =
+      PF_LeafIndexForPoint(view, server_context.sv.worldmodel, self.index) - 1;
     if (l < 0 || !(checkpvs[l >> 3] & (1 << (l & 7)))) {
-      RETURN_EDICT(sv.edicts[0]);
+      RETURN_EDICT(server_context.sv.edicts[0]);
       return;
     }
   }
@@ -790,14 +793,14 @@ function PF_cvar_set() {
  * findradius (origin, radius)
  */
 function PF_findradius() {
-  let chain = sv.edicts[0];
+  let chain = server_context.sv.edicts[0];
 
   const org = G_VECTOR(OFS_PARM0);
   const rad = G_FLOAT(OFS_PARM1);
 
   const eorg = findradius_eorg;
 
-  for (let i = 1; i < sv.num_edicts; i++) {
+  for (let i = 1; i < server_context.sv.num_edicts; i++) {
     const ent = EDICT_NUM(i);
     if (ent.free) {
       continue;
@@ -882,7 +885,7 @@ function PF_Find() {
   // empty or unset ( C tests char pointers here, which are never NULL ).
   const s = G_INT(OFS_PARM2);
 
-  for (e++; e < sv.num_edicts; e++) {
+  for (e++; e < server_context.sv.num_edicts; e++) {
     const ed = EDICT_NUM(e);
     if (ed.free) {
       continue;
@@ -893,7 +896,7 @@ function PF_Find() {
     }
   }
 
-  RETURN_EDICT(sv.edicts[0]);
+  RETURN_EDICT(server_context.sv.edicts[0]);
 }
 
 function PR_CheckEmptyString(s) {
@@ -912,18 +915,18 @@ function PF_precache_sound() {
   G_INT_SET(OFS_RETURN, G_INT(OFS_PARM0));
   PR_CheckEmptyString(s);
 
-  if (sv.state !== ss_loading) {
+  if (server_context.sv.state !== ss_loading) {
     PR_RunError("PF_Precache_*: Precache can only be done in spawn functions");
   }
 
-  if (sv.sound_precache) {
+  if (server_context.sv.sound_precache) {
     for (let i = 0; i < MAX_SOUNDS; i++) {
-      if (sv.sound_precache[i] == null) {
-        sv.sound_precache[i] = s;
+      if (server_context.sv.sound_precache[i] == null) {
+        server_context.sv.sound_precache[i] = s;
         return;
       }
 
-      if (sv.sound_precache[i] === s) {
+      if (server_context.sv.sound_precache[i] === s) {
         return;
       }
     }
@@ -937,19 +940,19 @@ function PF_precache_model() {
   G_INT_SET(OFS_RETURN, G_INT(OFS_PARM0));
   PR_CheckEmptyString(s);
 
-  if (sv.state !== ss_loading) {
+  if (server_context.sv.state !== ss_loading) {
     PR_RunError("PF_Precache_*: Precache can only be done in spawn functions");
   }
 
-  if (sv.model_precache) {
+  if (server_context.sv.model_precache) {
     for (let i = 0; i < MAX_MODELS; i++) {
-      if (sv.model_precache[i] == null) {
-        sv.model_precache[i] = s;
-        sv.models[i] = Mod_ForName(s, true);
+      if (server_context.sv.model_precache[i] == null) {
+        server_context.sv.model_precache[i] = s;
+        server_context.sv.models[i] = Mod_ForName(s, true);
         return;
       }
 
-      if (sv.model_precache[i] === s) {
+      if (server_context.sv.model_precache[i] === s) {
         return;
       }
     }
@@ -963,11 +966,11 @@ function PF_coredump() {
 }
 
 function PF_traceon() {
-  PR_SetTrace(true);
+  qcvm.pr_trace = true;
 }
 
 function PF_traceoff() {
-  PR_SetTrace(false);
+  qcvm.pr_trace = false;
 }
 
 function PF_eprint() {
@@ -976,7 +979,7 @@ function PF_eprint() {
 
 /** float(float yaw, float dist) walkmove */
 function PF_walkmove() {
-  const ent = PROG_TO_EDICT(pr_global_struct.self);
+  const ent = PROG_TO_EDICT(qcvm.pr_global_struct.self);
   const yaw = G_FLOAT(OFS_PARM0);
   const dist = G_FLOAT(OFS_PARM1);
 
@@ -992,19 +995,19 @@ function PF_walkmove() {
   move[2] = 0;
 
   // save program state, because SV_movestep may call other progs
-  const oldf = pr_xfunction;
-  const oldself = pr_global_struct.self;
+  const oldf = qcvm.pr_xfunction;
+  const oldself = qcvm.pr_global_struct.self;
 
   G_FLOAT_SET(OFS_RETURN, SV_movestep(ent, move, true) ? 1 : 0);
 
   // restore program state
-  PR_SetXFunction(oldf);
-  pr_global_struct.self = oldself;
+  qcvm.pr_xfunction = oldf;
+  qcvm.pr_global_struct.self = oldself;
 }
 
 /** void() droptofloor */
 function PF_droptofloor() {
-  const ent = PROG_TO_EDICT(pr_global_struct.self);
+  const ent = PROG_TO_EDICT(qcvm.pr_global_struct.self);
 
   const end = droptofloor_end;
   VectorCopy(ent.v.origin, end);
@@ -1037,12 +1040,12 @@ function PF_lightstyle() {
   }
 
   // change the string in sv
-  if (sv.lightstyles) {
-    sv.lightstyles[style] = val;
+  if (server_context.sv.lightstyles) {
+    server_context.sv.lightstyles[style] = val;
   }
 
   // send message to all clients on this server
-  if (sv.state !== ss_active) {
+  if (server_context.sv.state !== ss_active) {
     return;
   }
 
@@ -1090,8 +1093,8 @@ function PF_nextent() {
 
   while (true) {
     i++;
-    if (i === sv.num_edicts) {
-      RETURN_EDICT(sv.edicts[0]);
+    if (i === server_context.sv.num_edicts) {
+      RETURN_EDICT(server_context.sv.edicts[0]);
       return;
     }
 
@@ -1123,7 +1126,7 @@ function PF_aim() {
   start[2] += 20;
 
   // try sending a trace straight
-  VectorCopy(pr_global_struct.v_forward, dir);
+  VectorCopy(qcvm.pr_global_struct.v_forward, dir);
   VectorMA(start, 2048, dir, end);
   const tr = SV_Move(start, vec3_origin, vec3_origin, end, false, ent);
   if (
@@ -1131,7 +1134,7 @@ function PF_aim() {
     (teamplayValue === 0 || ent.v.team <= 0 || ent.v.team !== tr.ent.v.team)
   ) {
     const ret = G_VECTOR(OFS_RETURN);
-    VectorCopy(pr_global_struct.v_forward, ret);
+    VectorCopy(qcvm.pr_global_struct.v_forward, ret);
     return;
   }
 
@@ -1140,7 +1143,7 @@ function PF_aim() {
   let bestdist = sv_aim.value;
   let bestent = null;
 
-  for (let i = 1; i < sv.num_edicts; i++) {
+  for (let i = 1; i < server_context.sv.num_edicts; i++) {
     const check = EDICT_NUM(i);
     if (check.v.takedamage !== DAMAGE_AIM) {
       continue;
@@ -1157,7 +1160,7 @@ function PF_aim() {
     }
     VectorSubtract(end, start, dir);
     VectorNormalize(dir);
-    const dist = DotProduct(dir, pr_global_struct.v_forward);
+    const dist = DotProduct(dir, qcvm.pr_global_struct.v_forward);
     if (dist < bestdist) {
       continue; // too far to turn
     }
@@ -1172,8 +1175,8 @@ function PF_aim() {
   const ret = G_VECTOR(OFS_RETURN);
   if (bestent != null) {
     VectorSubtract(bestent.v.origin, ent.v.origin, dir);
-    const dist = DotProduct(dir, pr_global_struct.v_forward);
-    VectorScale(pr_global_struct.v_forward, dist, end);
+    const dist = DotProduct(dir, qcvm.pr_global_struct.v_forward);
+    VectorScale(qcvm.pr_global_struct.v_forward, dist, end);
     end[2] = dir[2];
     VectorNormalize(end);
     VectorCopy(end, ret);
@@ -1184,7 +1187,7 @@ function PF_aim() {
 
 /** This was a major timewaster in progs, so it was converted to C */
 function PF_changeyaw() {
-  const ent = PROG_TO_EDICT(pr_global_struct.self);
+  const ent = PROG_TO_EDICT(qcvm.pr_global_struct.self);
   const current = anglemod(ent.v.angles[1]);
   const ideal = ent.v.ideal_yaw;
   const speed = ent.v.yaw_speed;
@@ -1229,9 +1232,9 @@ function WriteDest() {
 
   switch (dest) {
     case MSG_BROADCAST:
-      return sv.datagram;
+      return server_context.sv.datagram;
     case MSG_ONE: {
-      const ent = PROG_TO_EDICT(pr_global_struct.msg_entity);
+      const ent = PROG_TO_EDICT(qcvm.pr_global_struct.msg_entity);
       const entnum = NUM_FOR_EDICT(ent);
       if (entnum < 1 || entnum > (svs.maxclients || 1)) {
         PR_RunError("WriteDest: not a client");
@@ -1243,9 +1246,9 @@ function WriteDest() {
     }
 
     case MSG_ALL:
-      return sv.reliable_datagram;
+      return server_context.sv.reliable_datagram;
     case MSG_INIT:
-      return sv.signon;
+      return server_context.sv.signon;
     default:
       PR_RunError("WriteDest: bad destination");
       return null;
@@ -1308,16 +1311,16 @@ function PF_makestatic() {
   // them with B_LARGEMODEL, B_LARGEFRAME and B_ALPHA)
   SV_ReserveSignonSpace(1 + 2 + 2 + 2 + 3 * (4 + 1) + 1);
 
-  MSG_WriteByte(sv.signon, svc_spawnstatic);
-  MSG_WriteShort(sv.signon, ent.v.modelindex | 0);
-  MSG_WriteShort(sv.signon, ent.v.frame | 0);
-  MSG_WriteByte(sv.signon, ent.v.colormap | 0);
-  MSG_WriteByte(sv.signon, ent.v.skin | 0);
+  MSG_WriteByte(server_context.sv.signon, svc_spawnstatic);
+  MSG_WriteShort(server_context.sv.signon, ent.v.modelindex | 0);
+  MSG_WriteShort(server_context.sv.signon, ent.v.frame | 0);
+  MSG_WriteByte(server_context.sv.signon, ent.v.colormap | 0);
+  MSG_WriteByte(server_context.sv.signon, ent.v.skin | 0);
   for (let i = 0; i < 3; i++) {
-    MSG_WriteCoord(sv.signon, ent.v.origin[i]);
-    MSG_WriteAngle(sv.signon, ent.v.angles[i]);
+    MSG_WriteCoord(server_context.sv.signon, ent.v.origin[i]);
+    MSG_WriteAngle(server_context.sv.signon, ent.v.angles[i]);
   }
-  MSG_WriteByte(sv.signon, ent.alpha); //johnfitz -- alpha
+  MSG_WriteByte(server_context.sv.signon, ent.alpha); //johnfitz -- alpha
   SV_WriteStaticScale(ent); // QuakeSpasm B_SCALE, as an Icaro extension
 
   // throw the entity away now
@@ -1334,7 +1337,7 @@ function PF_setspawnparms() {
   // copy spawn parms out of the client_t
   const client = svs.clients[i - 1];
   for (let j = 0; j < 16; j++) { // NUM_SPAWN_PARMS = 16
-    pr_global_struct["parm" + (j + 1)] = client.spawn_parms[j];
+    qcvm.pr_global_struct["parm" + (j + 1)] = client.spawn_parms[j];
   }
 }
 
@@ -1528,7 +1531,7 @@ function PF_mod() {
 
 function PF_min() {
   let r = G_FLOAT(OFS_PARM0);
-  for (let i = 1; i < pr_argc; i++) {
+  for (let i = 1; i < qcvm.pr_argc; i++) {
     if (r > G_FLOAT(OFS_PARM0 + i * 3)) {
       r = G_FLOAT(OFS_PARM0 + i * 3);
     }
@@ -1539,7 +1542,7 @@ function PF_min() {
 
 function PF_max() {
   let r = G_FLOAT(OFS_PARM0);
-  for (let i = 1; i < pr_argc; i++) {
+  for (let i = 1; i < qcvm.pr_argc; i++) {
     if (r < G_FLOAT(OFS_PARM0 + i * 3)) {
       r = G_FLOAT(OFS_PARM0 + i * 3);
     }
@@ -1562,8 +1565,8 @@ function PF_bound() {
 }
 
 function PF_vectorvectors() {
-  const forward = pr_global_struct.v_forward;
-  const right = pr_global_struct.v_right;
+  const forward = qcvm.pr_global_struct.v_forward;
+  const right = qcvm.pr_global_struct.v_right;
   VectorCopy(G_VECTOR(OFS_PARM0), forward);
   VectorNormalize(forward);
   // C's !x: zero is false, NaN is not
@@ -1580,7 +1583,7 @@ function PF_vectorvectors() {
     right[2] = 0;
     VectorNormalize(right);
   }
-  CrossProduct(right, forward, pr_global_struct.v_up);
+  CrossProduct(right, forward, qcvm.pr_global_struct.v_up);
 }
 
 // string stuff
@@ -1591,7 +1594,7 @@ function PF_strlen() {
 
 function PF_strcat() {
   let out = "";
-  for (let i = 0; i < pr_argc; i++) {
+  for (let i = 0; i < qcvm.pr_argc; i++) {
     out += G_STRING(OFS_PARM0 + i * 3);
     if (out.length >= STRINGTEMP_LENGTH) {
       PF_Warning("PF_strcat: overflow (string truncated)\n");
@@ -1645,7 +1648,7 @@ function PF_substring() {
  */
 function PF_strzone() {
   let s = "";
-  for (let i = 0; i < pr_argc; i++) {
+  for (let i = 0; i < qcvm.pr_argc; i++) {
     s += G_STRING(OFS_PARM0 + i * 3);
   }
 
@@ -1671,7 +1674,7 @@ function qc_isascii(u) {
 
 function PF_str2chr() {
   const instr = G_STRING(OFS_PARM0);
-  let ofs = pr_argc > 1 ? Q_FloatToInt(G_FLOAT(OFS_PARM1)) : 0;
+  let ofs = qcvm.pr_argc > 1 ? Q_FloatToInt(G_FLOAT(OFS_PARM1)) : 0;
 
   if (ofs < 0) {
     ofs = instr.length + ofs;
@@ -1688,7 +1691,7 @@ function PF_str2chr() {
 
 function PF_chr2str() {
   let out = "";
-  for (let i = 0; out.length < STRINGTEMP_LENGTH - 6 && i < pr_argc; i++) {
+  for (let i = 0; out.length < STRINGTEMP_LENGTH - 6 && i < qcvm.pr_argc; i++) {
     // C converts the float to an unsigned int
     const u = Q_FloatToInt(G_FLOAT(OFS_PARM0 + i * 3)) >>> 0;
     if (u >= 0xe000 && u < 0xe100) {
@@ -2025,14 +2028,14 @@ function PF_clientcommand() {
   const str = G_STRING(OFS_PARM1);
   const i = NUM_FOR_EDICT(ed) - 1;
   if (i >= 0 && i < svs.maxclients && svs.clients[i].active) {
-    const ohc = host_client;
-    set_host_client(svs.clients[i]);
+    const ohc = host_state.host_client;
+    host_state.host_client = svs.clients[i];
     if (SV_ClientCommandAllowed(str)) {
       Cmd_ExecuteString(str, src_client);
     } else {
-      Con_DPrintf("%s tried to %s\n", host_client.name, str);
+      Con_DPrintf("%s tried to %s\n", host_state.host_client.name, str);
     }
-    set_host_client(ohc);
+    host_state.host_client = ohc;
   } else {
     Con_Printf("PF_clientcommand: not a client\n");
   }
@@ -2340,8 +2343,8 @@ const pr_builtin_table = (function () {
  * clientstat registrations.
  */
 export function PR_InitProgsBuiltins() {
-  for (let i = 0; i < pr_functions.length; i++) {
-    const func = pr_functions[i];
+  for (let i = 0; i < qcvm.pr_functions.length; i++) {
+    const func = qcvm.pr_functions[i];
     if (
       func.first_statement !== 0 || func.parm_start !== 0 || func.locals !== 0
     ) {
@@ -2361,7 +2364,8 @@ export function PR_InitProgsBuiltins() {
 
 /** Registers the builtin function table. Called during PR_Init. */
 export function PR_InitBuiltins() {
-  PR_SetBuiltins(pr_builtin_table, MAX_BUILTINS);
+  qcvm.pr_builtins = pr_builtin_table;
+  qcvm.pr_numbuiltins = MAX_BUILTINS;
 }
 
 PR_RegisterProfile({

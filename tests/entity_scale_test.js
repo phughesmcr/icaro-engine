@@ -5,6 +5,8 @@
 // parser. The 666/999 U_SCALE and B_SCALE reads are in protocol_icaro_test.js.
 
 // Bootstrap the client renderer graph in its established safe import order.
+import { server_context } from "../src/core/server_context.ts";
+import { qcvm } from "../src/core/progs_state.ts";
 await import("../src/render/gl_rsurf.js");
 
 const common = await import("../src/core/common.js");
@@ -37,8 +39,7 @@ const { CL_GetEntityFrame, CL_ResetPrediction } = await import(
 const { PR_AllocEdicts, pr_extfields } = await import(
   "../src/core/pr_edict.js"
 );
-const { PR_SetSV, PR_SetStringsData, pr_strings_data, sv: progs_sv } =
-  await import("../src/core/progs.js");
+const { PR_SetStringsData } = await import("../src/core/progs.js");
 const { client_t, sv, svs } = await import("../src/games/quake/server.ts");
 const {
   SV_EntScale,
@@ -239,17 +240,17 @@ Deno.test("the hello sets ICAP_OPT_ENTSCALE only for a progs with scale", () => 
 // Save and restore the server state SV_Write*ToClient reads
 function withServer(fn) {
   const saved = Object.assign({}, sv);
-  const oldProgsSV = progs_sv;
+  const oldProgsSV = server_context.sv;
   const oldClients = svs.clients;
   const oldMaxclients = svs.maxclients;
-  const oldStrings = pr_strings_data;
+  const oldStrings = qcvm.pr_strings_data;
   try {
     // offset 0 is a one-letter string, so v.model = 0 names a model
     PR_SetStringsData(new Uint8Array([0x61, 0]));
     return fn();
   } finally {
     Object.assign(sv, saved);
-    PR_SetSV(oldProgsSV);
+    server_context.sv = oldProgsSV;
     svs.clients = oldClients;
     svs.maxclients = oldMaxclients;
     PR_SetStringsData(oldStrings);
@@ -260,7 +261,7 @@ function withServer(fn) {
 // the given scale field values, all visible
 function writeEntities(scales, playerScale) {
   const edicts = PR_AllocEdicts(8, 105);
-  PR_SetSV({ max_edicts: 8, num_edicts: 8, edicts });
+  server_context.sv = { max_edicts: 8, num_edicts: 8, edicts };
   sv.num_edicts = 8;
   sv.time = 1;
   sv.model_precache = ["", "maps/x.bsp", "progs/a.mdl", "progs/player.mdl"];

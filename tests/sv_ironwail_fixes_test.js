@@ -9,25 +9,8 @@ import { OP_CALL0, OP_DONE } from "../src/core/pr_comp.js";
 import { ED_Free, PR_AllocEdicts } from "../src/core/pr_edict.js";
 import {
   MAX_ENT_LEAFS,
-  pr_builtins,
-  pr_functions,
-  pr_global_struct,
-  pr_globals_float,
-  pr_globals_int,
-  pr_numbuiltins,
-  PR_SetBuiltins,
-  PR_SetFunctions,
-  PR_SetGlobalsFloat,
-  PR_SetGlobalsInt,
-  PR_SetGlobalStruct,
-  PR_SetProgs,
   PR_SetStatements,
   PR_SetStringsData,
-  PR_SetSV,
-  pr_statements,
-  pr_strings_data,
-  progs,
-  sv as progs_sv,
 } from "../src/core/progs.js";
 import {
   client_t,
@@ -61,6 +44,8 @@ import {
   MAX_PACKET_ENTITIES,
   PE_ENT_MASK,
 } from "../src/games/quake/protocol.js";
+import { server_context } from "../src/core/server_context.ts";
+import { qcvm } from "../src/core/progs_state.ts";
 
 const { Room_RunFrame } = await import("../server/game_server.js");
 
@@ -81,7 +66,7 @@ function makeMsg(size) {
 // replaces them all).
 function withSavedServer(fn) {
   const saved = Object.assign({}, sv);
-  const oldProgsSV = progs_sv;
+  const oldProgsSV = server_context.sv;
   const oldClients = svs.clients;
   const oldMaxclients = svs.maxclients;
 
@@ -89,7 +74,7 @@ function withSavedServer(fn) {
     return fn();
   } finally {
     Object.assign(sv, saved);
-    PR_SetSV(oldProgsSV);
+    server_context.sv = oldProgsSV;
     svs.clients = oldClients;
     svs.maxclients = oldMaxclients;
   }
@@ -118,7 +103,7 @@ function setupWorld(numEdicts) {
   sv.models[1] = worldmodel;
   sv.worldmodel = worldmodel;
   sv.time = 1;
-  PR_SetSV(sv);
+  server_context.sv = sv;
   SV_ClearWorld();
   return sv.edicts;
 }
@@ -134,14 +119,14 @@ function setBox(ent, origin, size) {
 // QuakeC functions 1..n that each call JS callback i, through a builtin:
 // function i is "builtin_i(); done", function n + i is builtin #i.
 function withTouchFunctions(callbacks, fn) {
-  const oldProgs = progs;
-  const oldFunctions = pr_functions;
-  const oldStatements = pr_statements;
-  const oldGlobalStruct = pr_global_struct;
-  const oldGlobalsFloat = pr_globals_float;
-  const oldGlobalsInt = pr_globals_int;
-  const oldBuiltins = pr_builtins;
-  const oldNumBuiltins = pr_numbuiltins;
+  const oldProgs = qcvm.progs;
+  const oldFunctions = qcvm.pr_functions;
+  const oldStatements = qcvm.pr_statements;
+  const oldGlobalStruct = qcvm.pr_global_struct;
+  const oldGlobalsFloat = qcvm.pr_globals_float;
+  const oldGlobalsInt = qcvm.pr_globals_int;
+  const oldBuiltins = qcvm.pr_builtins;
+  const oldNumBuiltins = qcvm.pr_numbuiltins;
 
   const n = callbacks.length;
   const buffer = new ArrayBuffer(128 * 4);
@@ -182,22 +167,24 @@ function withTouchFunctions(callbacks, fn) {
   }
 
   try {
-    PR_SetProgs({ numfunctions: functions.length });
-    PR_SetFunctions(functions);
+    qcvm.progs = { numfunctions: functions.length };
+    qcvm.pr_functions = functions;
     PR_SetStatements(statements);
-    PR_SetGlobalStruct({ self: 0, other: 0, time: 0 });
-    PR_SetGlobalsFloat(new Float32Array(buffer));
-    PR_SetGlobalsInt(globalsInt);
-    PR_SetBuiltins(builtins, builtins.length);
+    qcvm.pr_global_struct = { self: 0, other: 0, time: 0 };
+    qcvm.pr_globals_float = new Float32Array(buffer);
+    qcvm.pr_globals_int = globalsInt;
+    qcvm.pr_builtins = builtins;
+    qcvm.pr_numbuiltins = builtins.length;
     fn();
   } finally {
-    PR_SetProgs(oldProgs);
-    PR_SetFunctions(oldFunctions);
+    qcvm.progs = oldProgs;
+    qcvm.pr_functions = oldFunctions;
     PR_SetStatements(oldStatements);
-    PR_SetGlobalStruct(oldGlobalStruct);
-    PR_SetGlobalsFloat(oldGlobalsFloat);
-    PR_SetGlobalsInt(oldGlobalsInt);
-    PR_SetBuiltins(oldBuiltins, oldNumBuiltins);
+    qcvm.pr_global_struct = oldGlobalStruct;
+    qcvm.pr_globals_float = oldGlobalsFloat;
+    qcvm.pr_globals_int = oldGlobalsInt;
+    qcvm.pr_builtins = oldBuiltins;
+    qcvm.pr_numbuiltins = oldNumBuiltins;
   }
 }
 
@@ -211,7 +198,7 @@ function makeTrigger(ent, origin, size, touchFunction) {
 Deno.test("SV_WriteEntitiesToClient sends an entity in MAX_ENT_LEAFS leafs even if none is visible", () => {
   withSavedServer(() => {
     const edicts = PR_AllocEdicts(8, 105);
-    PR_SetSV({ max_edicts: 8, num_edicts: 8, edicts });
+    server_context.sv = { max_edicts: 8, num_edicts: 8, edicts };
     sv.num_edicts = 8;
     sv.model_precache = ["", "maps/x.bsp", "progs/a.mdl"];
     svs.maxclients = 1;
@@ -248,7 +235,7 @@ Deno.test("SV_WriteEntitiesToClient sends an entity in MAX_ENT_LEAFS leafs even 
 // PR_GetString reads pr_strings_data: give offset 0 a one-letter string, so
 // v.model = 0 is a non-empty model name
 function withStrings(fn) {
-  const oldData = pr_strings_data;
+  const oldData = qcvm.pr_strings_data;
   try {
     PR_SetStringsData(new Uint8Array([0x61, 0]));
     return fn();
@@ -411,7 +398,7 @@ Deno.test("SV_TouchLinks keeps its list across a nested SV_TouchLinks", () => {
       // a's or b's touch relinks a monster onto the far trigger, which
       // runs a nested SV_TouchLinks with its own list
       () => {
-        touched.push("near:" + pr_global_struct.self);
+        touched.push("near:" + qcvm.pr_global_struct.self);
         if (touched.length === 1) {
           SV_LinkEdict(monster, true);
         }

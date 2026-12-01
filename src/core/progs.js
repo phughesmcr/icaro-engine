@@ -5,6 +5,7 @@ import { Sys_Error } from "../platform/sys.ts";
 import { entity_state_t } from "./engine_defs.ts";
 import { OFS_RETURN } from "./pr_comp.js";
 import { server_context } from "./server_context.ts";
+import { qcvm } from "./progs_state.ts";
 
 /**
  * Game-layer QuakeC VM profile (docs/architecture-plan.md step 9, G3).
@@ -191,28 +192,9 @@ export class edict_t {
   }
 }
 
-// Progs module state
-
-export let progs = null; // dprograms_t
-export let pr_functions = null; // dfunction_t[]
-export let pr_strings = ""; // string table (raw string data)
-export let pr_strings_data = null; // Uint8Array of raw string bytes
-export let pr_strings_size = 0; // bytes in use; pr_strings_data may have zeroed spare capacity past this
-export let pr_globaldefs = null; // ddef_t[]
-export let pr_fielddefs = null; // ddef_t[]
-export let pr_statements = null; // dstatement_t[]
-// pr_statements flattened to four int32 per statement ( op, a, b, c ) for the
-// interpreter loop, which reads it instead of the dstatement_t objects. Set
-// only by PR_SetStatements, so it always matches pr_statements.
-export let pr_code = null;
-export let pr_global_struct = null; // globalvars_t
-export let pr_globals = null; // EdictFieldAccessor (same memory as pr_global_struct)
-export let pr_globals_float = null; // Float32Array view on globals
-export let pr_globals_int = null; // Int32Array view on globals
-
-export let pr_edict_size = 0; // in bytes (C: sizeof edict_t fields portion)
-
-export let pr_crc = 0;
+// Progs module state: the VM's globals are the fields of qcvm
+// (progs_state.ts). PR_SetStatements and PR_SetStringsData write the two that
+// carry derived state; everything else writes qcvm's fields directly.
 
 // Temp string buffers for PF_ftos/PF_vtos, at the end of pr_strings_data.
 // Deliberate deviation from id (pr_cmds.c pr_string_temp[128], one shared
@@ -221,40 +203,29 @@ export let pr_crc = 0;
 // than b twice. Ironwail declares 1024 buffers but indexes them with a byte,
 // so only 256 are ever used; we reserve those 256. Each is Ironwail's 1024
 // bytes, which the string extension builtins (strcat, substring, sprintf,
-// argv) need; id's 128 was only ever filled by ftos and vtos.
+// argv) need; id's 128 was only ever filled by ftos and vtos. The ring starts
+// at qcvm.pr_string_temp_ofs.
 export const STRINGTEMP_BUFFERS = 256;
 export const STRINGTEMP_LENGTH = 1024;
-export let pr_string_temp_ofs = -1;
 let pr_string_tempindex = 0; // C: static byte pr_string_tempindex
 
 // type_size[etype] - number of int/float slots per type
 export const type_size = [1, 1, 1, 3, 1, 1, 1, 1];
 
-// Setter functions for module state (since we use export let)
-
-export function PR_SetProgs(p) {
-  progs = p;
-}
-export function PR_SetFunctions(f) {
-  pr_functions = f;
-}
-export function PR_SetStrings(s) {
-  pr_strings = s;
-}
+/** Sets the string table and the count of its bytes in use. */
 export function PR_SetStringsData(d) {
-  pr_strings_data = d;
-  pr_strings_size = d != null ? d.length : 0;
+  qcvm.pr_strings_data = d;
+  qcvm.pr_strings_size = d != null ? d.length : 0;
 }
-export function PR_SetGlobalDefs(g) {
-  pr_globaldefs = g;
-}
-export function PR_SetFieldDefs(f) {
-  pr_fielddefs = f;
-}
+
+/**
+ * Sets pr_statements and builds pr_code, the flat copy of it the interpreter
+ * reads, so the two always match.
+ */
 export function PR_SetStatements(s) {
-  pr_statements = s;
+  qcvm.pr_statements = s;
   if (s === null || s === undefined) {
-    pr_code = null;
+    qcvm.pr_code = null;
     return;
   }
 
@@ -267,28 +238,7 @@ export function PR_SetStatements(s) {
     code[i * 4 + 3] = st.c;
   }
 
-  pr_code = code;
-}
-export function PR_SetGlobalStruct(g) {
-  pr_global_struct = g;
-}
-export function PR_SetGlobals(g) {
-  pr_globals = g;
-}
-export function PR_SetGlobalsFloat(f) {
-  pr_globals_float = f;
-}
-export function PR_SetGlobalsInt(i) {
-  pr_globals_int = i;
-}
-export function PR_SetEdictSize(s) {
-  pr_edict_size = s;
-}
-export function PR_SetCRC(c) {
-  pr_crc = c;
-}
-export function PR_SetStringTempOfs(o) {
-  pr_string_temp_ofs = o;
+  qcvm.pr_code = code;
 }
 
 // Host_Error lives in host.js, above core; the VM raises it through
@@ -304,15 +254,16 @@ export function PR_HostError(error) {
 // PR_GetTempString: pre-increment a byte index, so the first buffer used is 1.
 export function PR_SetTempString(str) {
   pr_string_tempindex = (pr_string_tempindex + 1) & 0xff;
-  const ofs = pr_string_temp_ofs +
+  const ofs = qcvm.pr_string_temp_ofs +
     ((STRINGTEMP_BUFFERS - 1) & pr_string_tempindex) * STRINGTEMP_LENGTH;
 
+  const data = qcvm.pr_strings_data;
   const len = Math.min(str.length, STRINGTEMP_LENGTH - 1); // leave room for the NUL
   for (let i = 0; i < len; i++) {
-    pr_strings_data[ofs + i] = str.charCodeAt(i);
+    data[ofs + i] = str.charCodeAt(i);
   }
 
-  pr_strings_data[ofs + len] = 0; // null terminator
+  data[ofs + len] = 0; // null terminator
   return ofs;
 }
 
@@ -345,10 +296,11 @@ export function PR_ZoneString(str) {
 
   const block = pr_zone_free[best];
   pr_zone_free.splice(best, 1);
+  const data = qcvm.pr_strings_data;
   for (let i = 0; i < str.length; i++) {
-    pr_strings_data[block.ofs + i] = str.charCodeAt(i) & 0xff;
+    data[block.ofs + i] = str.charCodeAt(i) & 0xff;
   }
-  pr_strings_data[block.ofs + str.length] = 0;
+  data[block.ofs + str.length] = 0;
   pr_zone_live.set(block.ofs, block.size);
   return block.ofs;
 }
@@ -362,7 +314,7 @@ export function PR_UnzoneString(ofs) {
 
   pr_zone_live.delete(ofs);
   pr_zone_free.push({ ofs, size });
-  pr_strings_data[ofs] = 0; // a stale reference now reads as ""
+  qcvm.pr_strings_data[ofs] = 0; // a stale reference now reads as ""
   return true;
 }
 
@@ -376,21 +328,22 @@ export function PR_ClearZoneStrings() {
 // Hunk_Alloc in ED_NewString. Capacity doubles, so spawning a map's entities
 // reallocates the table a few times rather than once per string.
 export function PR_AppendString(str) {
-  const ofs = pr_strings_size;
+  const ofs = qcvm.pr_strings_size;
   const end = ofs + str.length + 1;
 
-  if (end > pr_strings_data.length) {
-    const grown = new Uint8Array(Math.max(end, pr_strings_data.length * 2));
-    grown.set(pr_strings_data.subarray(0, pr_strings_size));
-    pr_strings_data = grown;
+  let data = qcvm.pr_strings_data;
+  if (end > data.length) {
+    const grown = new Uint8Array(Math.max(end, data.length * 2));
+    grown.set(data.subarray(0, ofs));
+    data = qcvm.pr_strings_data = grown;
   }
 
   for (let i = 0; i < str.length; i++) {
-    pr_strings_data[ofs + i] = str.charCodeAt(i) & 0xff;
+    data[ofs + i] = str.charCodeAt(i) & 0xff;
   }
-  pr_strings_data[end - 1] = 0;
+  data[end - 1] = 0;
 
-  pr_strings_size = end;
+  qcvm.pr_strings_size = end;
   return ofs;
 }
 
@@ -398,19 +351,19 @@ export function PR_AppendString(str) {
 // These match the C macros: G_FLOAT, G_INT, G_VECTOR, G_STRING, etc.
 
 export function G_FLOAT(o) {
-  return pr_globals_float[o];
+  return qcvm.pr_globals_float[o];
 }
 
 export function G_FLOAT_SET(o, v) {
-  pr_globals_float[o] = v;
+  qcvm.pr_globals_float[o] = v;
 }
 
 export function G_INT(o) {
-  return pr_globals_int[o];
+  return qcvm.pr_globals_int[o];
 }
 
 export function G_INT_SET(o, v) {
-  pr_globals_int[o] = v;
+  qcvm.pr_globals_int[o] = v;
 }
 
 // The views G_VECTOR has made, by slot, for the pr_globals_float they were made
@@ -421,7 +374,7 @@ let g_vector_views = null;
 let g_vector_floats = null;
 
 export function G_VECTOR(o) {
-  const floats = pr_globals_float;
+  const floats = qcvm.pr_globals_float;
   if (g_vector_floats !== floats) {
     g_vector_floats = floats;
     g_vector_views = new Array(floats.length).fill(null);
@@ -437,11 +390,11 @@ export function G_VECTOR(o) {
 }
 
 export function G_STRING(o) {
-  return PR_GetString(pr_globals_int[o]);
+  return PR_GetString(qcvm.pr_globals_int[o]);
 }
 
 export function G_FUNCTION(o) {
-  return pr_globals_int[o];
+  return qcvm.pr_globals_int[o];
 }
 
 // String table helpers
@@ -449,12 +402,14 @@ export function G_FUNCTION(o) {
 export function PR_GetString(ofs) {
   // Bound by the bytes in use, not the buffer: PR_AppendString leaves zeroed
   // spare capacity past pr_strings_size.
-  if (ofs < 0 || ofs >= pr_strings_size) return "";
+  const data = qcvm.pr_strings_data;
+  const size = qcvm.pr_strings_size;
+  if (ofs < 0 || ofs >= size) return "";
 
   let s = "";
-  for (let i = ofs; i < pr_strings_size; i++) {
-    if (pr_strings_data[i] === 0) break;
-    s += String.fromCharCode(pr_strings_data[i]);
+  for (let i = ofs; i < size; i++) {
+    if (data[i] === 0) break;
+    s += String.fromCharCode(data[i]);
   }
 
   return s;
@@ -471,8 +426,8 @@ export function PR_strcmp_ofs(a, b) {
     return 0;
   }
 
-  const data = pr_strings_data;
-  const size = pr_strings_size;
+  const data = qcvm.pr_strings_data;
+  const size = qcvm.pr_strings_size;
   if (!(a >= 0 && a < size)) a = size;
   if (!(b >= 0 && b < size)) b = size;
 
@@ -492,18 +447,10 @@ export function PR_strcmp_ofs(a, b) {
 // In C these use byte pointer arithmetic on sv.edicts.
 // In JS we use an array of edict_t objects.
 
-// These are set by the server module
-export let sv = null; // will reference the server state
-export let svs = null; // will reference the persistent server state
-
-export function PR_SetSV(s) {
-  sv = s;
-}
-export function PR_SetSVS(s) {
-  svs = s;
-}
+// sv is server.ts's server_t, which core reaches through server_context.
 
 export function EDICT_NUM(n) {
+  const sv = server_context.sv;
   // id has Sys_Error; Host_Error is Ironwail's (deliberate deviation)
   if (n < 0 || n >= sv.max_edicts) {
     PR_HostError("EDICT_NUM: bad number " + n);
@@ -524,6 +471,7 @@ export function EDICT_NUM(n) {
  * of the last edict is a free one, as with C's fixed array.
  */
 export function ED_GrowEdicts(count) {
+  const sv = server_context.sv;
   const edicts = sv.edicts;
   if (count > sv.max_edicts) {
     count = sv.max_edicts;
@@ -538,7 +486,7 @@ export function NUM_FOR_EDICT(e) {
   const n = e.index;
 
   // id has Sys_Error; Host_Error is Ironwail's (deliberate deviation)
-  if (n < 0 || n >= sv.num_edicts) {
+  if (n < 0 || n >= server_context.sv.num_edicts) {
     PR_HostError("NUM_FOR_EDICT: bad pointer");
   }
 
@@ -546,7 +494,7 @@ export function NUM_FOR_EDICT(e) {
 }
 
 export function NEXT_EDICT(e) {
-  return sv.edicts[e.index + 1];
+  return server_context.sv.edicts[e.index + 1];
 }
 
 export function EDICT_TO_PROG(e) {
@@ -562,13 +510,17 @@ export function EDICT_TO_PROG(e) {
  * array there, and PR_ExecuteProgram turns the TypeError into a PR_RunError.
  */
 export function PROG_TO_EDICT(e) {
-  const ed = sv.edicts[e];
-  if (ed !== undefined || e < sv.edicts.length || e >= sv.max_edicts) {
+  const edicts = server_context.sv.edicts;
+  const ed = edicts[e];
+  if (
+    ed !== undefined || e < edicts.length ||
+    e >= server_context.sv.max_edicts
+  ) {
     return ed;
   }
 
   ED_GrowEdicts(e + 1);
-  return sv.edicts[e];
+  return edicts[e];
 }
 
 // Edict field access helpers (match C macros)
@@ -601,7 +553,7 @@ export function E_STRING(e, o) {
 // G_EDICT, G_EDICTNUM - read edict from globals
 
 export function G_EDICT(o) {
-  return PROG_TO_EDICT(pr_globals_int[o]);
+  return PROG_TO_EDICT(qcvm.pr_globals_int[o]);
 }
 
 export function G_EDICTNUM(o) {
@@ -609,35 +561,5 @@ export function G_EDICTNUM(o) {
 }
 
 export function RETURN_EDICT(e) {
-  pr_globals_int[OFS_RETURN] = EDICT_TO_PROG(e);
-}
-
-// Builtin function types
-
-export let pr_builtins = null; // Function[]
-export let pr_numbuiltins = 0;
-
-export function PR_SetBuiltins(b, n) {
-  pr_builtins = b;
-  pr_numbuiltins = n;
-}
-
-export let pr_argc = 0;
-
-export function PR_SetArgc(n) {
-  pr_argc = n;
-}
-
-export let pr_trace = false;
-export let pr_xfunction = null; // dfunction_t
-export let pr_xstatement = 0;
-
-export function PR_SetTrace(t) {
-  pr_trace = t;
-}
-export function PR_SetXFunction(f) {
-  pr_xfunction = f;
-}
-export function PR_SetXStatement(s) {
-  pr_xstatement = s;
+  qcvm.pr_globals_int[OFS_RETURN] = EDICT_TO_PROG(e);
 }

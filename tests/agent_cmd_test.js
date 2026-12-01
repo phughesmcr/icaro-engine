@@ -9,8 +9,9 @@ import {
   Agent_Tics,
 } from "../src/games/quake/agent.js";
 import { headless_frame } from "../server/headless_host.js";
-import { host_framecount } from "../src/games/quake/host.js";
+import "../src/games/quake/host.js";
 import { GD_MAPS } from "../server/game_data.js";
+import { host_timing } from "../src/games/quake/host_state.ts";
 
 function assert(cond, message) {
   if (cond !== true) {
@@ -63,11 +64,14 @@ Deno.test({
     Agent_Attach("realtime");
     const driver = setInterval(() => headless_frame(), 60);
     try {
-      const frame = host_framecount;
+      const frame = host_timing.host_framecount;
       const echo = await Agent_Command("echo realtime-echo");
       assert(echo.includes("realtime-echo"), "echo:\n" + echo);
       // In a game it waits for a frame, so the command has taken effect
-      assert(host_framecount !== frame, "echo returned before a frame ran");
+      assert(
+        host_timing.host_framecount !== frame,
+        "echo returned before a frame ran",
+      );
 
       // god runs on the server: its reply comes back over the connection
       const on = await Agent_Command("god");

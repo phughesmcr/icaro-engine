@@ -37,7 +37,7 @@ import {
   SV_Init,
   SV_SpawnServer,
 } from "../../src/games/quake/sv_main.js";
-import { SV_Physics, SV_SetFrametime } from "../../src/games/quake/sv_phys.js";
+import { SV_Physics } from "../../src/games/quake/sv_phys.js";
 import { SV_Move } from "../../src/games/quake/world.js";
 import { sv } from "../../src/games/quake/server.ts";
 import { Mod_Init, R_InitTextures } from "../../src/core/gl_model.js";
@@ -48,6 +48,7 @@ import {
   GD_ID1_DIR,
   GD_PAK_PATH,
 } from "../../server/game_data.js";
+import { host_timing } from "../../src/games/quake/host_state.ts";
 
 const args = Deno.args;
 function arg(name, def) {
@@ -170,7 +171,7 @@ for (const map of MAPS) {
       throw new Error("could not spawn " + map);
     }
 
-    SV_SetFrametime(0.1);
+    host_timing.host_frametime = 0.1;
     t = performance.now();
     for (let f = 0; f < FRAMES; f++) {
       SV_ClearDatagram();

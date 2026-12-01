@@ -4,6 +4,7 @@
 // loop they still snap to the newest message.
 
 // Bootstrap the client renderer graph in its established safe import order.
+import { host_timing } from "../src/games/quake/host_state.ts";
 await import("../src/render/gl_rsurf.js");
 
 const { CL_LerpPoint, CL_RelinkEntities } = await import(
@@ -11,8 +12,7 @@ const { CL_LerpPoint, CL_RelinkEntities } = await import(
 );
 const { cl, cls, cl_entities } = await import("../src/games/quake/client.js");
 const { sv } = await import("../src/games/quake/server.ts");
-const { HOST_NETINTERVAL, host_netinterval, set_host_netinterval } =
-  await import("../src/games/quake/host.js");
+const { HOST_NETINTERVAL } = await import("../src/games/quake/host.js");
 const {
   CL_GetEntityFrame,
   CL_ResetPrediction,
@@ -33,7 +33,7 @@ function assertNear(actual, expected, message) {
 function withClientState(fn) {
   const old = {
     active: sv.active,
-    interval: host_netinterval,
+    interval: host_timing.host_netinterval,
     time: cl.time,
     m0: cl.mtime[0],
     m1: cl.mtime[1],
@@ -46,7 +46,7 @@ function withClientState(fn) {
     fn();
   } finally {
     sv.active = old.active;
-    set_host_netinterval(old.interval);
+    host_timing.host_netinterval = old.interval;
     cl.time = old.time;
     cl.mtime[0] = old.m0;
     cl.mtime[1] = old.m1;
@@ -61,12 +61,12 @@ Deno.test("CL_LerpPoint lerps a local server only under isolation", () => {
     cl.mtime[1] = 1.0;
     cl.mtime[0] = 1.0 + HOST_NETINTERVAL;
 
-    set_host_netinterval(0);
+    host_timing.host_netinterval = 0;
     cl.time = 1.0 + HOST_NETINTERVAL / 2;
     assertNear(CL_LerpPoint(), 1, "single loop frac");
     assertNear(cl.time, cl.mtime[0], "single loop snaps cl.time");
 
-    set_host_netinterval(HOST_NETINTERVAL);
+    host_timing.host_netinterval = HOST_NETINTERVAL;
     cl.time = 1.0 + HOST_NETINTERVAL / 4;
     assertNear(CL_LerpPoint(), 0.25, "isolated frac");
     assertNear(cl.time, 1.0 + HOST_NETINTERVAL / 4, "cl.time kept");
@@ -109,7 +109,7 @@ Deno.test("the camera lerps between a local server's ticks under isolation", () 
       cl.model_precache[1] = { name: "progs/player.mdl", flags: 0 };
       cl.mtime[0] = 1.0;
 
-      set_host_netinterval(HOST_NETINTERVAL);
+      host_timing.host_netinterval = HOST_NETINTERVAL;
       message(100);
       message(110);
       cl.time = cl.mtime[1] + HOST_NETINTERVAL / 2;
@@ -127,7 +127,7 @@ Deno.test("the camera lerps between a local server's ticks under isolation", () 
       assertNear(ent.origin[0], 400, "teleport");
 
       // WinQuake's single loop: the newest server origin, as before
-      set_host_netinterval(0);
+      host_timing.host_netinterval = 0;
       message(410);
       cl.time = cl.mtime[1] + HOST_NETINTERVAL / 2;
       CL_RelinkEntities();

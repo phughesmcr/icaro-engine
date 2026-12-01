@@ -2,7 +2,7 @@
 // The modern HUD (hudstyle 1 and 2) is ported from Ironwail Quake/sbar.c.
 
 import { Cmd_AddCommand } from "../../core/cmd.js";
-import { realtime, skill, teamplay } from "./host.js";
+import { skill, teamplay } from "./host.js";
 import { Con_Printf } from "../../core/console.js";
 import {
   Draw_GetCanvasScale,
@@ -67,6 +67,7 @@ import {
   STAT_TOTALMONSTERS,
   STAT_TOTALSECRETS,
 } from "./quakedef.js";
+import { host_timing } from "./host_state.ts";
 
 // STATUS BAR CONSTANTS
 
@@ -729,7 +730,7 @@ function Sbar_DrawScrollString(x, y, width, str) {
   Draw_SetClipRect(x + xofs, 0, width, _vid.height);
 
   const len = str.length * 8 + 40;
-  const ofs = Math.floor(realtime * 30) % len;
+  const ofs = Math.floor(host_timing.realtime * 30) % len;
   Sbar_DrawString(x - ofs, y, str);
   // Ironwail draws three '/' with Sbar_DrawCharacter, which has no +4 there;
   // the port's keeps id's +4, so draw them as a string to line up
@@ -1624,7 +1625,7 @@ export function Sbar_Draw() {
 function Sbar_DrawPing() {
   if (_Draw_Character == null) return;
 
-  let pingMs = CL_GetDisplayPing(realtime);
+  let pingMs = CL_GetDisplayPing(host_timing.realtime);
   if (pingMs === -1) {
     pingMs = _cl.stats[STAT_PING];
   }

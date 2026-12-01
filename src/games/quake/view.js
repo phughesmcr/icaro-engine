@@ -31,8 +31,7 @@ import {
   VectorNormalize,
   VectorSubtract,
 } from "../../core/mathlib.ts";
-import { host_frametime, sv } from "./host.js";
-import { noclip_anglehack } from "./host_cmd.js";
+import { sv } from "./host.js";
 import { r_refdef } from "../../core/render.js";
 import {
   cl,
@@ -81,6 +80,7 @@ const scr_ofsy = new cvar_t("scr_ofsy", "0", false);
 const scr_ofsz = new cvar_t("scr_ofsz", "0", false);
 
 import { cl_rollangle, cl_rollspeed, V_CalcRoll } from "./v_roll.js";
+import { host_state, host_timing } from "./host_state.ts";
 export { cl_rollangle, cl_rollspeed, V_CalcRoll };
 
 const cl_bob = new cvar_t("cl_bob", "0.02", false, false, URL_SAFE);
@@ -246,7 +246,7 @@ export function V_CalcBob() {
     return _bob;
   }
 
-  _bobtime += host_frametime;
+  _bobtime += host_timing.host_frametime;
   let cycle = _bobtime -
     ((_bobtime / cl_bobcycle.value) | 0) * cl_bobcycle.value;
   cycle /= cl_bobcycle.value;
@@ -359,7 +359,7 @@ export function V_StopPitchDrift() {
  * lookspring is non 0, or when
  */
 function V_DriftPitch() {
-  if (noclip_anglehack || !cl.onground || cls.demoplayback) {
+  if (host_state.noclip_anglehack || !cl.onground || cls.demoplayback) {
     cl.driftmove = 0;
     cl.pitchvel = 0;
     return;
@@ -370,7 +370,7 @@ function V_DriftPitch() {
     if (Math.abs(cl.cmd.forwardmove) < cl_forwardspeed.value) {
       cl.driftmove = 0;
     } else {
-      cl.driftmove += host_frametime;
+      cl.driftmove += host_timing.host_frametime;
     }
 
     if (cl.driftmove > v_centermove.value) {
@@ -387,8 +387,8 @@ function V_DriftPitch() {
     return;
   }
 
-  let move = host_frametime * cl.pitchvel;
-  cl.pitchvel += host_frametime * v_centerspeed.value;
+  let move = host_timing.host_frametime * cl.pitchvel;
+  cl.pitchvel += host_timing.host_frametime * v_centerspeed.value;
 
   if (delta > 0) {
     if (move > delta) {
@@ -656,13 +656,13 @@ export function V_UpdatePalette() {
   }
 
   // drop the damage value
-  cl.cshifts[CSHIFT_DAMAGE].percent -= host_frametime * 150;
+  cl.cshifts[CSHIFT_DAMAGE].percent -= host_timing.host_frametime * 150;
   if (cl.cshifts[CSHIFT_DAMAGE].percent <= 0) {
     cl.cshifts[CSHIFT_DAMAGE].percent = 0;
   }
 
   // drop the bonus value
-  cl.cshifts[CSHIFT_BONUS].percent -= host_frametime * 100;
+  cl.cshifts[CSHIFT_BONUS].percent -= host_timing.host_frametime * 100;
   if (cl.cshifts[CSHIFT_BONUS].percent <= 0) {
     cl.cshifts[CSHIFT_BONUS].percent = 0;
   }
@@ -707,7 +707,7 @@ function CalcGunAngle() {
   if (pitch < -10) {
     pitch = -10;
   }
-  const move = host_frametime * 20;
+  const move = host_timing.host_frametime * 20;
   if (yaw > _gun_oldyaw) {
     if (_gun_oldyaw + move < yaw) {
       yaw = _gun_oldyaw + move;
@@ -795,7 +795,7 @@ export function V_CalcViewRoll() {
       r_refdef.viewangles[PITCH] += v_dmg_time / v_kicktime.value * v_dmg_pitch;
     }
 
-    v_dmg_time -= host_frametime;
+    v_dmg_time -= host_timing.host_frametime;
   }
 
   if (xr === false && cl.stats[STAT_HEALTH] <= 0) {
@@ -843,7 +843,7 @@ let _oldz = 0;
  * process runs the server, else PF_NOCLIP from its last svc_playerinfo.
  */
 function V_InNoclip() {
-  if (noclip_anglehack) {
+  if (host_state.noclip_anglehack) {
     return true;
   }
 

@@ -25,18 +25,13 @@ import {
   OFS_PARM2,
   OFS_PARM3,
 } from "../src/core/pr_comp.js";
-import {
-  EDICT_TO_PROG,
-  pr_functions,
-  pr_globals_float,
-  pr_globals_int,
-} from "../src/core/progs.js";
+import { EDICT_TO_PROG } from "../src/core/progs.js";
 import {
   SV_ClearDatagram,
   SV_Init,
   SV_SpawnServer,
 } from "../src/games/quake/sv_main.js";
-import { SV_Physics, SV_SetFrametime } from "../src/games/quake/sv_phys.js";
+import { SV_Physics } from "../src/games/quake/sv_phys.js";
 import { FL_MONSTER, sv, svs } from "../src/games/quake/server.ts";
 import { Mod_Init, R_InitTextures } from "../src/core/gl_model.js";
 import {
@@ -48,6 +43,8 @@ import {
 } from "../src/platform/sys.ts";
 import { GD_ID1_DIR, GD_MAPS } from "../server/game_data.js";
 import { TD_Mount } from "./test_data.js";
+import { qcvm } from "../src/core/progs_state.ts";
+import { host_timing } from "../src/games/quake/host_state.ts";
 
 const FRAMES = 300; // 30 seconds of game time at 0.1 s per frame
 
@@ -108,13 +105,13 @@ function callQC(name, ...args) {
   const parms = [OFS_PARM0, OFS_PARM1, OFS_PARM2, OFS_PARM3];
   for (let i = 0; i < args.length; i++) {
     if (typeof args[i] === "number") {
-      pr_globals_float[parms[i]] = args[i];
+      qcvm.pr_globals_float[parms[i]] = args[i];
     } else {
-      pr_globals_int[parms[i]] = EDICT_TO_PROG(args[i]);
+      qcvm.pr_globals_int[parms[i]] = EDICT_TO_PROG(args[i]);
     }
   }
 
-  PR_ExecuteProgram(pr_functions.indexOf(f));
+  PR_ExecuteProgram(qcvm.pr_functions.indexOf(f));
 }
 
 const fnv = (h, x) => Math.imul(h ^ x, 16777619) >>> 0;
@@ -126,8 +123,8 @@ const timeBits = new Int32Array(timeFloat.buffer);
 function stateHash() {
   timeFloat[0] = sv.time;
   let h = fnv(fnv(0x811c9dc5, timeBits[0]), timeBits[1]);
-  for (let i = 0; i < pr_globals_int.length; i++) {
-    h = fnv(h, pr_globals_int[i]);
+  for (let i = 0; i < qcvm.pr_globals_int.length; i++) {
+    h = fnv(h, qcvm.pr_globals_int[i]);
   }
   const monsters = [];
   for (let e = 0; e < sv.num_edicts; e++) {
@@ -180,7 +177,7 @@ async function runSeeded(seed) {
     // net_rtclobby.js tells a spawn by it
     assert(svs.spawncount === spawns + 1, "spawncount counts the spawn");
 
-    SV_SetFrametime(0.1);
+    host_timing.host_frametime = 0.1;
     // let monsters drop to the floor and start their idle think
     for (let f = 0; f < 10; f++) {
       SV_ClearDatagram();

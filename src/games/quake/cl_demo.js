@@ -20,11 +20,12 @@ import { svc_disconnect, svc_nop } from "./protocol.js";
 import { VectorCopy } from "../../core/mathlib.ts";
 import { ca_connected, ca_disconnected, cl, cls, SIGNONS } from "./client.js";
 import { CL_Disconnect } from "./cl_main.js";
-import { Host_Error, host_framecount, realtime } from "./host.js";
+import { Host_Error } from "./host.js";
 import { Host_Cmd_SetClientHooks } from "./host_cmd.js";
 import { NET_GetMessage } from "../../core/net_main.js";
 import { COM_EnsureFile, COM_FindFile } from "../../core/pak.js";
 import { UD_KeepDemo } from "../../platform/storage_port.ts";
+import { host_timing } from "./host_state.ts";
 
 // DEMO CODE
 //
@@ -148,14 +149,14 @@ export function CL_GetMessage() {
     // decide if it is time to grab the next message
     if (cls.signon === SIGNONS) { // allways grab until fully connected
       if (cls.timedemo) {
-        if (host_framecount === cls.td_lastframe) {
+        if (host_timing.host_framecount === cls.td_lastframe) {
           return 0; // allready read this frame's message
         }
-        cls.td_lastframe = host_framecount;
+        cls.td_lastframe = host_timing.host_framecount;
         // if this is the second frame, grab the real td_starttime
         // so the bogus time on the first frame doesn't count
-        if (host_framecount === cls.td_startframe + 1) {
-          cls.td_starttime = realtime;
+        if (host_timing.host_framecount === cls.td_startframe + 1) {
+          cls.td_starttime = host_timing.realtime;
         }
       } else if (/* cl.time > 0 && */ cl.time <= cl.mtime[0]) {
         return 0; // don't need another message yet
@@ -275,7 +276,7 @@ export function CL_DemoFetchFile(filename) {
       CL_Disconnect();
     } else if (cls.timedemo) {
       // the hold doesn't count: start timing again from here
-      cls.td_startframe = host_framecount;
+      cls.td_startframe = host_timing.host_framecount;
       cls.td_lastframe = -1;
     }
   });
@@ -446,8 +447,8 @@ function CL_FinishTimeDemo() {
   cls.timedemo = false;
 
   // the first frame didn't count
-  const frames = (host_framecount - cls.td_startframe) - 1;
-  let time = realtime - cls.td_starttime;
+  const frames = (host_timing.host_framecount - cls.td_startframe) - 1;
+  let time = host_timing.realtime - cls.td_starttime;
   if (time === 0) {
     time = 1;
   }
@@ -476,7 +477,7 @@ export function CL_TimeDemo_f() {
   // all the loading time doesn't get counted
 
   cls.timedemo = true;
-  cls.td_startframe = host_framecount;
+  cls.td_startframe = host_timing.host_framecount;
   cls.td_lastframe = -1; // get a new message this frame
 }
 

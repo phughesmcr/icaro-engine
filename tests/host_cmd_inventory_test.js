@@ -3,6 +3,8 @@
 // against WinQuake's view.c, sv_phys.c, sv_user.c, host_cmd.c, zone.c and
 // host.c.
 
+import { server_context } from "../src/core/server_context.ts";
+import { qcvm } from "../src/core/progs_state.ts";
 const common = await import("../src/core/common.js");
 const cmd = await import("../src/core/cmd.js");
 const cvar = await import("../src/core/cvar.js");
@@ -108,8 +110,8 @@ Deno.test("G9: version, flush and mcache are registered as in C", () => {
 });
 
 Deno.test("G9: the view* commands step a viewthing through its model frames", () => {
-  const oldProgsSV = progs.sv;
-  const oldStrings = progs.pr_strings_data;
+  const oldProgsSV = server_context.sv;
+  const oldStrings = qcvm.pr_strings_data;
   const oldNumEdicts = server.sv.num_edicts;
   const oldPrecache = client.cl.model_precache[3];
   try {
@@ -125,7 +127,7 @@ Deno.test("G9: the view* commands step a viewthing through its model frames", ()
     const edicts = [{ v: { classname: 1 } }, {
       v: { classname: 8, modelindex: 3, frame: 0 },
     }];
-    progs.PR_SetSV({ edicts: edicts, max_edicts: 2 });
+    server_context.sv = { edicts: edicts, max_edicts: 2 };
     server.sv.num_edicts = 2;
     const frames = ["stand1", "stand2", "run1"].map((name) => ({ name: name }));
     client.cl.model_precache[3] = {
@@ -198,7 +200,7 @@ Deno.test("G9: the view* commands step a viewthing through its model frames", ()
     );
     assertEqual(thing.v.frame, 1, "frame still steps");
   } finally {
-    progs.PR_SetSV(oldProgsSV);
+    server_context.sv = oldProgsSV;
     progs.PR_SetStringsData(oldStrings);
     server.sv.num_edicts = oldNumEdicts;
     client.cl.model_precache[3] = oldPrecache;

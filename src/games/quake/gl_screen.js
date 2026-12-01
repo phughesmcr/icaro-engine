@@ -55,12 +55,7 @@ import {
   Key_ModalYes,
   Key_SetExternals,
 } from "../../core/keys.js";
-import {
-  host_frametime,
-  Host_SetClientHooks,
-  host_timescale,
-  realtime,
-} from "./host.js";
+import { Host_SetClientHooks, host_timescale } from "./host.js";
 import { Host_Cmd_SetClientHooks } from "./host_cmd.js";
 import {
   GL_ContextLoss_Init,
@@ -73,6 +68,7 @@ import {
   r_waterwarp,
 } from "../../core/render.js";
 import { cl_frame, cl_renderer } from "./cl_frame.js";
+import { host_timing } from "./host_state.ts";
 // GL SCREEN STATE
 
 export let scr_con_current = 0;
@@ -491,7 +487,7 @@ function SCR_CheckDrawCenterString() {
     scr_erase_lines = scr_center_lines;
   }
 
-  scr_centertime_off -= host_frametime;
+  scr_centertime_off -= host_timing.host_frametime;
 
   if (scr_centertime_off <= 0 && !_cl.intermission) {
     return;
@@ -724,7 +720,7 @@ function SCR_DrawTurtle() {
     return;
   }
 
-  if (host_frametime < 0.1) {
+  if (host_timing.host_frametime < 0.1) {
     turtle_count = 0;
     return;
   }
@@ -738,7 +734,7 @@ function SCR_DrawTurtle() {
 }
 
 function SCR_DrawNet() {
-  if (realtime - _cl.last_received_message < 0.3) {
+  if (host_timing.realtime - _cl.last_received_message < 0.3) {
     return;
   }
   if (_cls.demoplayback) {
@@ -848,12 +844,14 @@ export function SCR_SetUpToDrawConsole() {
   const timescale = host_timescale.value > 0 ? host_timescale.value : 1;
 
   if (scr_conlines < scr_con_current) {
-    scr_con_current -= scr_conspeed.value * host_frametime / timescale; //johnfitz -- timescale
+    scr_con_current -= scr_conspeed.value * host_timing.host_frametime /
+      timescale; //johnfitz -- timescale
     if (scr_conlines > scr_con_current) {
       scr_con_current = scr_conlines;
     }
   } else if (scr_conlines > scr_con_current) {
-    scr_con_current += scr_conspeed.value * host_frametime / timescale; //johnfitz -- timescale
+    scr_con_current += scr_conspeed.value * host_timing.host_frametime /
+      timescale; //johnfitz -- timescale
     if (scr_conlines < scr_con_current) {
       scr_con_current = scr_conlines;
     }
@@ -975,7 +973,7 @@ const YESNO_HIT_WIDTH = 64; // each choice's tap box, either side of x
 
 function SCR_DrawYesNoLabel(x, y, label, selected) {
   if (selected) {
-    Draw_Character(x - 12, y, 12 + (Math.floor(realtime * 4) & 1));
+    Draw_Character(x - 12, y, 12 + (Math.floor(host_timing.realtime * 4) & 1));
   }
 
   for (let i = 0; i < label.length; i++) {
@@ -1050,11 +1048,11 @@ function SCR_DrawFPS() {
   const r_framecount = cl_renderer !== null ?
     cl_renderer.feedback.r_framecount :
     0;
-  const elapsed_time = realtime - fps_oldtime;
+  const elapsed_time = host_timing.realtime - fps_oldtime;
   const frames = r_framecount - fps_oldframecount;
 
   if (elapsed_time < 0 || frames < 0) {
-    fps_oldtime = realtime;
+    fps_oldtime = host_timing.realtime;
     fps_oldframecount = r_framecount;
     return;
   }
@@ -1062,7 +1060,7 @@ function SCR_DrawFPS() {
   // update value every 3/4 second
   if (elapsed_time > 0.75) {
     fps_lastfps = frames / elapsed_time;
-    fps_oldtime = realtime;
+    fps_oldtime = host_timing.realtime;
     fps_oldframecount = r_framecount;
   }
 
@@ -1181,7 +1179,7 @@ export function SCR_BeginLoadingPlaque() {
   scr_drawloading = false;
 
   scr_disabled_for_loading = true;
-  scr_disabled_time = realtime;
+  scr_disabled_time = host_timing.realtime;
 }
 
 export function SCR_EndLoadingPlaque() {
@@ -1204,7 +1202,7 @@ export function SCR_UpdateScreen() {
   _vid.numpages = 2 + gl_triplebuffer.value;
 
   if (scr_disabled_for_loading) {
-    if (realtime - scr_disabled_time > 60) {
+    if (host_timing.realtime - scr_disabled_time > 60) {
       scr_disabled_for_loading = false;
       Con_Printf("load failed.\n");
     } else {

@@ -8,29 +8,10 @@ import {
   nomonsters,
   PR_AllocEdicts,
 } from "../src/core/pr_edict.js";
-import {
-  pr_fielddefs,
-  pr_functions,
-  pr_global_struct,
-  pr_globals_float,
-  pr_globals_int,
-  PR_SetFieldDefs,
-  PR_SetFunctions,
-  PR_SetGlobalsFloat,
-  PR_SetGlobalsInt,
-  PR_SetGlobalStruct,
-  PR_SetProgs,
-  PR_SetStatements,
-  PR_SetStringsData,
-  PR_SetSV,
-  PR_SetSVS,
-  pr_statements,
-  pr_strings_data,
-  progs,
-  sv as progs_sv,
-  svs as progs_svs,
-} from "../src/core/progs.js";
+import { PR_SetStatements, PR_SetStringsData } from "../src/core/progs.js";
 import { sv, svs } from "../src/games/quake/server.ts";
+import { qcvm } from "../src/core/progs_state.ts";
+import { server_context } from "../src/core/server_context.ts";
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {
@@ -59,16 +40,16 @@ const ENTITIES = `
 // returns the classnames of the edicts that survived
 function loadEntities(nomonstersSet) {
   const saved = {
-    progs,
-    pr_fielddefs,
-    pr_functions,
-    pr_global_struct,
-    pr_globals_float,
-    pr_globals_int,
-    pr_statements,
-    pr_strings_data,
-    progs_sv,
-    progs_svs,
+    progs: qcvm.progs,
+    pr_fielddefs: qcvm.pr_fielddefs,
+    pr_functions: qcvm.pr_functions,
+    pr_global_struct: qcvm.pr_global_struct,
+    pr_globals_float: qcvm.pr_globals_float,
+    pr_globals_int: qcvm.pr_globals_int,
+    pr_statements: qcvm.pr_statements,
+    pr_strings_data: qcvm.pr_strings_data,
+    progs_sv: server_context.sv,
+    progs_svs: server_context.svs,
     svFields: Object.assign({}, sv),
     maxclients: svs.maxclients,
   };
@@ -91,18 +72,18 @@ function loadEntities(nomonstersSet) {
   try {
     PR_SetStringsData(new TextEncoder().encode(text));
     const buffer = new ArrayBuffer(64 * 4);
-    PR_SetGlobalsFloat(new Float32Array(buffer));
-    PR_SetGlobalsInt(new Int32Array(buffer));
-    PR_SetGlobalStruct({ self: 0, other: 0, time: 0 });
-    PR_SetFieldDefs([{ type: ev_string, ofs: 28, s_name: ofs.classname }]);
+    qcvm.pr_globals_float = new Float32Array(buffer);
+    qcvm.pr_globals_int = new Int32Array(buffer);
+    qcvm.pr_global_struct = { self: 0, other: 0, time: 0 };
+    qcvm.pr_fielddefs = [{ type: ev_string, ofs: 28, s_name: ofs.classname }];
     const spawnFunctions = [
       "worldspawn",
       "monster_army",
       "info_player_start",
       "monster_dog",
     ];
-    PR_SetFunctions(
-      [{ first_statement: 0, s_name: 0 }].concat(spawnFunctions.map((name) => ({
+    qcvm.pr_functions = [{ first_statement: 0, s_name: 0 }].concat(
+      spawnFunctions.map((name) => ({
         first_statement: 0,
         parm_start: 0,
         locals: 0,
@@ -110,10 +91,10 @@ function loadEntities(nomonstersSet) {
         s_name: ofs[name],
         numparms: 0,
         parm_size: [],
-      }))),
+      })),
     );
     PR_SetStatements([{ op: OP_DONE, a: OFS_RETURN, b: 0, c: 0 }]);
-    PR_SetProgs({ numfielddefs: 1, numfunctions: 1 + spawnFunctions.length });
+    qcvm.progs = { numfielddefs: 1, numfunctions: 1 + spawnFunctions.length };
 
     svs.maxclients = 1;
     sv.edicts = PR_AllocEdicts(16, 105);
@@ -127,8 +108,8 @@ function loadEntities(nomonstersSet) {
     sv.signon = signon;
     sv.signon_buffers = [signon];
     sv.num_signon_buffers = 1;
-    PR_SetSV(sv);
-    PR_SetSVS(svs);
+    server_context.sv = sv;
+    server_context.svs = svs;
 
     dprinted.length = 0;
     ED_LoadFromFile(ENTITIES);
@@ -140,24 +121,24 @@ function loadEntities(nomonstersSet) {
       }
       alive.push(
         new TextDecoder().decode(
-          pr_strings_data.subarray(sv.edicts[i].v.classname),
+          qcvm.pr_strings_data.subarray(sv.edicts[i].v.classname),
         ).split("\0")[0],
       );
     }
 
     return alive.join(" ");
   } finally {
-    PR_SetProgs(saved.progs);
-    PR_SetFieldDefs(saved.pr_fielddefs);
-    PR_SetFunctions(saved.pr_functions);
-    PR_SetGlobalStruct(saved.pr_global_struct);
-    PR_SetGlobalsFloat(saved.pr_globals_float);
-    PR_SetGlobalsInt(saved.pr_globals_int);
+    qcvm.progs = saved.progs;
+    qcvm.pr_fielddefs = saved.pr_fielddefs;
+    qcvm.pr_functions = saved.pr_functions;
+    qcvm.pr_global_struct = saved.pr_global_struct;
+    qcvm.pr_globals_float = saved.pr_globals_float;
+    qcvm.pr_globals_int = saved.pr_globals_int;
     PR_SetStatements(saved.pr_statements);
     PR_SetStringsData(saved.pr_strings_data);
     Object.assign(sv, saved.svFields);
-    PR_SetSV(saved.progs_sv);
-    PR_SetSVS(saved.progs_svs);
+    server_context.sv = saved.progs_sv;
+    server_context.svs = saved.progs_svs;
     svs.maxclients = saved.maxclients;
   }
 }

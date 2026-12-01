@@ -2,6 +2,7 @@
 // kills and secrets either side, the skill between them, and the level title
 // centred above, scrolling when it is wider than the bar.
 
+import { host_timing } from "../src/games/quake/host_state.ts";
 await import("../src/render/gl_rsurf.js");
 globalThis.window = { devicePixelRatio: 1 }; // gl_draw.js sizes the virtual screen from it
 
@@ -115,14 +116,14 @@ Deno.test("Sbar_SoloScoreboard falls back to the map name and scrolls long title
 
   // Over 40 characters: drawn twice with '///' between, offset by realtime.
   // Advance realtime so the offset isn't 0 (stays below len, so one wrap at most)
-  host._Host_FilterTime(3.4 - host.realtime);
+  host._Host_FilterTime(3.4 - host_timing.realtime);
   const name = "An extremely long level name for scrolling";
   cl.levelname = name;
   drawn.length = 0;
   sbar.Sbar_SoloScoreboard();
   const str = name + " (start)";
   const len = str.length * 8 + 40;
-  const ofs = Math.floor(host.realtime * 30) % len;
+  const ofs = Math.floor(host_timing.realtime * 30) % len;
   const top = row(4);
   if (ofs === 0) throw new Error("test setup: realtime gave no scroll offset");
   assertEqual(top.x, -ofs, "scroll start");

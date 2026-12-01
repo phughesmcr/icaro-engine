@@ -7,6 +7,8 @@
 // A guest's status shows no one else's address.
 
 import { TD_Mount } from "./test_data.js";
+import { host_state } from "../src/games/quake/host_state.ts";
+import { qcvm } from "../src/core/progs_state.ts";
 
 await import("../src/render/gl_rsurf.js");
 const common = await import("../src/core/common.js");
@@ -147,8 +149,8 @@ function reset() {
 /** Runs text as client c's clc_stringcmd does once it is allowed. */
 function runAs(c, text) {
   assertEqual(sv_user.SV_ClientCommandAllowed(text), true, "allowed " + text);
-  server.set_host_client(c);
-  sv_phys.SV_SetPlayer(c.edict);
+  host_state.host_client = c;
+  host_state.sv_player = c.edict;
   printed.length = 0;
   const log = console.log; // Host_Say echoes chat with Sys_Printf
   console.log = () => {};
@@ -176,7 +178,7 @@ Deno.test("Host_ClientIsGuest: the loopback player isn't a guest, a network clie
 
 Deno.test("a guest can't kick the host (or anyone) in co-op", async () => {
   await setup();
-  const pr = progs.pr_global_struct;
+  const pr = qcvm.pr_global_struct;
   const oldDeathmatch = pr.deathmatch;
   try {
     for (const deathmatch of [0, 1]) {
@@ -211,7 +213,7 @@ Deno.test("the host can still kick a guest from the console", async () => {
   reset();
   try {
     // host_cmd.c's "can't kick yourself" compares with host_client
-    server.set_host_client(hostClient);
+    host_state.host_client = hostClient;
     printed.length = 0;
     cmd.Cmd_ExecuteString("kick Guest", cmd.src_command);
     assertEqual(guestClient.active, false, "guest dropped");
@@ -249,7 +251,7 @@ Deno.test("a guest can't pause; the loopback player can", async () => {
 
 Deno.test("guests get no cheats in co-op unless sv_guestcheats is 1", async () => {
   await setup();
-  const pr = progs.pr_global_struct;
+  const pr = qcvm.pr_global_struct;
   const oldDeathmatch = pr.deathmatch;
   const oldGuestCheats = cvar.Cvar_VariableString("sv_guestcheats");
   try {
@@ -501,7 +503,7 @@ Deno.test("a guest's status shows only its own address", async () => {
 
     // the host's console, with host_client left on a guest
     reset();
-    server.set_host_client(guestClient);
+    host_state.host_client = guestClient;
     printed.length = 0;
     cmd.Cmd_ExecuteString("status", cmd.src_command);
     out = printed.join("");

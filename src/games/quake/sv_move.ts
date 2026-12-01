@@ -17,7 +17,6 @@ import {
   FL_ONGROUND,
   FL_PARTIALGROUND,
   FL_SWIM,
-  pr_global_struct,
   PROG_TO_EDICT,
   sv,
   SV_LinkEdict,
@@ -27,6 +26,7 @@ import { SV_MoveInto, trace_t } from "./world.js";
 import { G_FLOAT, G_FLOAT_SET, pr_profile } from "../../core/progs.js";
 import type { edict_t } from "../../core/progs.js";
 import type { globalvars_t } from "./progdefs.js";
+import { qcvm } from "../../core/progs_state.ts";
 
 const STEPSIZE = 18;
 
@@ -450,7 +450,7 @@ export function SV_CloseEnough(ent: edict_t, goal: edict_t, dist: number) {
 export function SV_MoveToGoal() {
   // progs.js leaves pr_global_struct untyped (null until PR_LoadProgs); the
   // game's profile fills it with a globalvars_t.
-  const globals = pr_global_struct as unknown as globalvars_t;
+  const globals = qcvm.pr_global_struct as unknown as globalvars_t;
   const ent = PROG_TO_EDICT(globals.self);
   const goal = PROG_TO_EDICT(ent.v.goalentity);
   const dist = G_FLOAT(4); // OFS_PARM0

@@ -37,7 +37,6 @@ import {
   EDICT_NUM,
   EDICT_TO_PROG,
   PR_GetString,
-  pr_global_struct,
 } from "../../src/core/progs.js";
 import {
   SV_ClearDatagram,
@@ -46,18 +45,13 @@ import {
   SV_SendClientMessages,
   SV_SpawnServer,
 } from "../../src/games/quake/sv_main.js";
-import { SV_Physics, SV_SetFrametime } from "../../src/games/quake/sv_phys.js";
+import { SV_Physics } from "../../src/games/quake/sv_phys.js";
 import { SV_RunClients } from "../../src/games/quake/sv_user.js";
 import {
   SV_LinkEdict,
   SV_TestEntityPosition,
 } from "../../src/games/quake/world.js";
-import {
-  client_t,
-  set_host_client,
-  sv,
-  svs,
-} from "../../src/games/quake/server.ts";
+import { client_t, sv, svs } from "../../src/games/quake/server.ts";
 import { MAX_NET_DRIVERS, net_drivers } from "../../src/core/net.js";
 import {
   Mod_Init,
@@ -70,6 +64,8 @@ import {
   GD_ID1_DIR,
   GD_PAK_PATH,
 } from "../../server/game_data.js";
+import { host_state, host_timing } from "../../src/games/quake/host_state.ts";
+import { qcvm } from "../../src/core/progs_state.ts";
 
 const args = Deno.args;
 const CLIENT = !args.includes("-noclient");
@@ -295,15 +291,15 @@ function connectClients() {
       impulse: 0,
       msec: 0,
     };
-    set_host_client(client);
+    host_state.host_client = client;
     const ent = client.edict;
     ent.clearFields();
     ent.v.colormap = i + 1;
     ent.v.team = (i & 3) + 1;
-    pr_global_struct.time = sv.time;
-    pr_global_struct.self = EDICT_TO_PROG(ent);
-    PR_ExecuteProgram(pr_global_struct.ClientConnect);
-    PR_ExecuteProgram(pr_global_struct.PutClientInServer);
+    qcvm.pr_global_struct.time = sv.time;
+    qcvm.pr_global_struct.self = EDICT_TO_PROG(ent);
+    PR_ExecuteProgram(qcvm.pr_global_struct.ClientConnect);
+    PR_ExecuteProgram(qcvm.pr_global_struct.PutClientInServer);
   }
 }
 
@@ -499,7 +495,7 @@ for (const spec of MAPS) {
     if (sv.active !== true) {
       throw new Error("could not spawn " + map);
     }
-    SV_SetFrametime(0.1);
+    host_timing.host_frametime = 0.1;
 
     connectClients();
     placeClients();

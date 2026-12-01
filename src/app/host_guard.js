@@ -27,12 +27,9 @@
 //   so it is rethrown and no more frames run.
 
 import { Con_SafePrintf } from "../core/console.js";
-import {
-  Host_Error,
-  Host_Frame,
-  host_framecount,
-} from "../games/quake/host.js";
+import { Host_Error, Host_Frame } from "../games/quake/host.js";
 import { Sys_IsFatalError } from "../platform/sys.ts";
+import { host_timing } from "../games/quake/host_state.ts";
 
 /** Failed frames, with no clean run between them, before Host_Error. */
 export const HOSTGUARD_MAX_FAILURES = 30;
@@ -44,7 +41,7 @@ export const HOSTGUARD_CLEAN_FRAMES = 72;
 export const HOSTGUARD_LOG_REPEAT_MS = 10000;
 
 function HostGuard_FrameCount() {
-  return host_framecount;
+  return host_timing.host_framecount;
 }
 
 function HostGuard_Now() {

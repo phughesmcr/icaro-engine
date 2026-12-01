@@ -14,6 +14,8 @@
 
 import { TD_Mount } from "./test_data.js";
 import { server_context } from "../src/core/server_context.ts";
+import { qcvm } from "../src/core/progs_state.ts";
+import { host_state } from "../src/games/quake/host_state.ts";
 
 // Bootstrap the client renderer graph in its established safe import order.
 await import("../src/render/gl_rsurf.js");
@@ -135,18 +137,7 @@ const {
 } = await import("../src/games/quake/cl_pred.js");
 const { cl_shownet } = await import("../src/games/quake/cl_main.js");
 const {
-  PR_SetSV,
-  PR_SetSVS,
-  sv: progs_sv,
-  svs: progs_svs,
   edict_t,
-  progs,
-  pr_fielddefs,
-  pr_global_struct,
-  pr_strings_data,
-  PR_SetProgs,
-  PR_SetFieldDefs,
-  PR_SetGlobalStruct,
   PR_SetStringsData,
 } = await import("../src/core/progs.js");
 const { PR_AllocEdicts, ED_Alloc, ED_Free } = await import(
@@ -160,8 +151,7 @@ const {
   SV_WriteClientdataToMessage,
   max_edicts,
 } = await import("../src/games/quake/sv_main.js");
-const sv_phys = await import("../src/games/quake/sv_phys.js");
-const { sv_player, SV_SetPlayer } = sv_phys;
+await import("../src/games/quake/sv_phys.js");
 const { SV_ReadClientMessage } = await import(
   "../src/games/quake/sv_user.js"
 );
@@ -1113,16 +1103,16 @@ function fillPacket(p, alpha) {
 }
 
 function withServerEdicts(fn) {
-  const oldSV = progs_sv;
+  const oldSV = server_context.sv;
   try {
-    PR_SetSV({
+    server_context.sv = {
       max_edicts: MAX_EDICTS,
       num_edicts: MAX_EDICTS,
       edicts: PR_AllocEdicts(64, 105),
-    });
+    };
     fn();
   } finally {
-    PR_SetSV(oldSV);
+    server_context.sv = oldSV;
   }
 }
 
@@ -1250,8 +1240,8 @@ Deno.test("packet entities send frames above 255 with PE_FRAME2", () => {
 });
 
 Deno.test("ED_Alloc grows sv.edicts past its initial size and ED_Free resets alpha", () => {
-  const oldSV = progs_sv;
-  const oldSVS = progs_svs;
+  const oldSV = server_context.sv;
+  const oldSVS = server_context.svs;
   try {
     const s = {
       max_edicts: 2000,
@@ -1259,8 +1249,8 @@ Deno.test("ED_Alloc grows sv.edicts past its initial size and ED_Free resets alp
       time: 0,
       edicts: PR_AllocEdicts(8, 105),
     };
-    PR_SetSV(s);
-    PR_SetSVS({ maxclients: 1 });
+    server_context.sv = s;
+    server_context.svs = { maxclients: 1 };
     let last = null;
     for (let i = 0; i < 1030; i++) last = ED_Alloc();
     assertEqual(s.num_edicts, 1032, "num_edicts after 1030 allocations");
@@ -1301,8 +1291,8 @@ Deno.test("ED_Alloc grows sv.edicts past its initial size and ED_Free resets alp
       );
     }
   } finally {
-    PR_SetSV(oldSV);
-    PR_SetSVS(oldSVS);
+    server_context.sv = oldSV;
+    server_context.svs = oldSVS;
   }
 });
 
@@ -1317,7 +1307,7 @@ Deno.test("max_edicts is Ironwail's cvar, with its default and bounds", () => {
 // sounds, clientdata and playerinfo
 
 Deno.test("svc_sound uses SND_LARGEENTITY and SND_LARGESOUND past 8191 and 255", () => {
-  const oldProgsSV = progs_sv;
+  const oldProgsSV = server_context.sv;
   const oldPrecache = sv.sound_precache;
   const oldNum = sv.num_edicts;
   const oldMax = sv.max_edicts;
@@ -1330,7 +1320,7 @@ Deno.test("svc_sound uses SND_LARGEENTITY and SND_LARGESOUND past 8191 and 255",
   const savedClPrecache = cl.sound_precache[1300];
 
   try {
-    PR_SetSV(sv);
+    server_context.sv = sv;
     sv.num_edicts = 9001;
     sv.max_edicts = MAX_EDICTS;
     // SV_StartSound's lookup stops at the first empty slot
@@ -1362,7 +1352,7 @@ Deno.test("svc_sound uses SND_LARGEENTITY and SND_LARGESOUND past 8191 and 255",
       "parsed sound",
     );
   } finally {
-    PR_SetSV(oldProgsSV);
+    server_context.sv = oldProgsSV;
     sv.sound_precache = oldPrecache;
     sv.num_edicts = oldNum;
     sv.max_edicts = oldMax;
@@ -1444,28 +1434,28 @@ Deno.test("svc_playerinfo carries a short model index and wide coords", () => {
 // table, serverflags 0 (as sv_main_test.js sets up)
 function withClientdataProgs(ent, fn) {
   const saved = {
-    progs,
-    fielddefs: pr_fielddefs,
-    globals: pr_global_struct,
-    strings: pr_strings_data,
-    player: sv_player,
+    progs: qcvm.progs,
+    fielddefs: qcvm.pr_fielddefs,
+    globals: qcvm.pr_global_struct,
+    strings: qcvm.pr_strings_data,
+    player: host_state.sv_player,
     precache: sv.model_precache,
   };
   try {
-    PR_SetProgs({ numfielddefs: 0 });
-    PR_SetFieldDefs([]);
+    qcvm.progs = { numfielddefs: 0 };
+    qcvm.pr_fielddefs = [];
     PR_SetStringsData(new TextEncoder().encode("\0"));
-    PR_SetGlobalStruct({ serverflags: 0 });
+    qcvm.pr_global_struct = { serverflags: 0 };
     sv.model_precache = [""];
-    SV_SetPlayer(ent);
+    host_state.sv_player = ent;
     fn();
   } finally {
-    PR_SetProgs(saved.progs);
-    PR_SetFieldDefs(saved.fielddefs);
-    PR_SetGlobalStruct(saved.globals);
+    qcvm.progs = saved.progs;
+    qcvm.pr_fielddefs = saved.fielddefs;
+    qcvm.pr_global_struct = saved.globals;
     PR_SetStringsData(saved.strings);
     sv.model_precache = saved.precache;
-    SV_SetPlayer(saved.player);
+    host_state.sv_player = saved.player;
   }
 }
 

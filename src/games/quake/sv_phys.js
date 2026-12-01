@@ -20,19 +20,11 @@ import {
   EDICT_TO_PROG as _EDICT_TO_PROG,
   NEXT_EDICT,
   PR_GetString,
-  pr_global_struct,
   PROG_TO_EDICT,
 } from "../../core/progs.js";
 import { PR_ExecuteProgram } from "../../core/pr_exec.js";
 import { GetEdictFieldValue as _GetEdictFieldValue } from "../../core/pr_edict.js";
-import {
-  host_frametime,
-  host_timing,
-  set_sv_player,
-  sv,
-  sv_player,
-  svs,
-} from "./server.ts";
+import { sv, svs } from "./server.ts";
 import {
   SV_LinkEdict as _SV_LinkEdict,
   SV_Move as _SV_Move,
@@ -40,6 +32,8 @@ import {
   SV_TestEntityPosition,
 } from "./world.js";
 import { SV_StartSound } from "./sv_send.ts";
+import { host_state, host_timing } from "./host_state.ts";
+import { qcvm } from "../../core/progs_state.ts";
 
 // pushmove objects do not obey gravity, and do not interact with each other or
 // trigger fields, but block normal movement and push normal objects when they move.
@@ -219,21 +213,10 @@ export const sv_idealpitchscale = new cvar_t("sv_idealpitchscale", "0.8");
 // stands still, freezing monsters, doors and projectiles. Default 0 (id)
 export const sv_freezenonclients = new cvar_t("sv_freezenonclients", "0");
 
-// sv, svs and host_frametime belong to server.ts, sv_player too (sv_user.c's
-// in C); re-exported here for the modules that import them from this one.
-export { host_frametime, sv, sv_player, svs } from "./server.ts";
-export { pr_global_struct } from "../../core/progs.js";
-export const pr_strings = "";
-
-/** Sets host_frametime, through its owner (server.ts host_timing). */
-export function SV_SetFrametime(dt) {
-  host_timing.host_frametime = dt;
-}
-
-/** Sets sv_player, through its owner (server.ts). */
-export function SV_SetPlayer(ent) {
-  set_sv_player(ent);
-}
+// sv and svs belong to server.ts; re-exported here for the modules that import
+// them from this one. host_frametime and sv_player are host_timing's and
+// host_state's (host_state.ts).
+export { sv, svs } from "./server.ts";
 
 // Re-exported for the modules that import them from this one.
 export { NEXT_EDICT, PROG_TO_EDICT } from "../../core/progs.js";
@@ -243,13 +226,39 @@ export { SV_StartSound } from "./sv_send.ts";
 
 // Call targets tests stub to run the physics over hand-built edicts and hulls
 // (SV_Phys_TestHooks). In C they are plain calls; production binds them once,
-// to world.js and the progs module, here. sv_move.ts and sv_user.js call the
-// world through the same bindings.
-export let SV_Move = _SV_Move;
-export let SV_LinkEdict = _SV_LinkEdict;
-export let SV_PointContents = _SV_PointContents;
-export let EDICT_TO_PROG = _EDICT_TO_PROG;
-export let GetEdictFieldValue = _GetEdictFieldValue;
+// to world.js and the progs module, here. They are private, so only
+// SV_Phys_TestHooks can rebind them; sv_phys.js, sv_move.ts and sv_user.js call
+// them through the functions below, which keep the C names and arity.
+let sv_move_fn = _SV_Move;
+let sv_linkedict_fn = _SV_LinkEdict;
+let sv_pointcontents_fn = _SV_PointContents;
+let edict_to_prog_fn = _EDICT_TO_PROG;
+let getedictfieldvalue_fn = _GetEdictFieldValue;
+
+/** world.c SV_Move, through the test seam */
+export function SV_Move(start, mins, maxs, end, type, passedict) {
+  return sv_move_fn(start, mins, maxs, end, type, passedict);
+}
+
+/** world.c SV_LinkEdict, through the test seam */
+export function SV_LinkEdict(ent, touch_triggers) {
+  return sv_linkedict_fn(ent, touch_triggers);
+}
+
+/** world.c SV_PointContents, through the test seam */
+export function SV_PointContents(p) {
+  return sv_pointcontents_fn(p);
+}
+
+/** progs.h EDICT_TO_PROG, through the test seam */
+export function EDICT_TO_PROG(e) {
+  return edict_to_prog_fn(e);
+}
+
+/** pr_edict.c GetEdictFieldValue, through the test seam */
+export function GetEdictFieldValue(ed, field) {
+  return getedictfieldvalue_fn(ed, field);
+}
 
 /**
  * Test-only: replaces the named call targets above (the ones tests stub) and
@@ -263,24 +272,24 @@ export let GetEdictFieldValue = _GetEdictFieldValue;
 export function SV_Phys_TestHooks(hooks) {
   const prev = {};
   if (hooks.SV_Move !== undefined) {
-    prev.SV_Move = SV_Move;
-    SV_Move = hooks.SV_Move;
+    prev.SV_Move = sv_move_fn;
+    sv_move_fn = hooks.SV_Move;
   }
   if (hooks.SV_LinkEdict !== undefined) {
-    prev.SV_LinkEdict = SV_LinkEdict;
-    SV_LinkEdict = hooks.SV_LinkEdict;
+    prev.SV_LinkEdict = sv_linkedict_fn;
+    sv_linkedict_fn = hooks.SV_LinkEdict;
   }
   if (hooks.SV_PointContents !== undefined) {
-    prev.SV_PointContents = SV_PointContents;
-    SV_PointContents = hooks.SV_PointContents;
+    prev.SV_PointContents = sv_pointcontents_fn;
+    sv_pointcontents_fn = hooks.SV_PointContents;
   }
   if (hooks.EDICT_TO_PROG !== undefined) {
-    prev.EDICT_TO_PROG = EDICT_TO_PROG;
-    EDICT_TO_PROG = hooks.EDICT_TO_PROG;
+    prev.EDICT_TO_PROG = edict_to_prog_fn;
+    edict_to_prog_fn = hooks.EDICT_TO_PROG;
   }
   if (hooks.GetEdictFieldValue !== undefined) {
-    prev.GetEdictFieldValue = GetEdictFieldValue;
-    GetEdictFieldValue = hooks.GetEdictFieldValue;
+    prev.GetEdictFieldValue = getedictfieldvalue_fn;
+    getedictfieldvalue_fn = hooks.GetEdictFieldValue;
   }
   return prev;
 }
@@ -344,7 +353,7 @@ export function SV_RunThink(ent) {
   let thinktime;
 
   thinktime = ent.v.nextthink;
-  if (thinktime <= 0 || thinktime > sv.time + host_frametime) {
+  if (thinktime <= 0 || thinktime > sv.time + host_timing.host_frametime) {
     return true;
   }
 
@@ -354,33 +363,33 @@ export function SV_RunThink(ent) {
   // it is possible to start that way
   // by a trigger with a local time.
   ent.v.nextthink = 0;
-  pr_global_struct.time = thinktime;
-  pr_global_struct.self = EDICT_TO_PROG(ent);
-  pr_global_struct.other = EDICT_TO_PROG(sv.edicts[0]);
+  qcvm.pr_global_struct.time = thinktime;
+  qcvm.pr_global_struct.self = EDICT_TO_PROG(ent);
+  qcvm.pr_global_struct.other = EDICT_TO_PROG(sv.edicts[0]);
   PR_ExecuteProgram(ent.v.think);
   return !ent.free;
 }
 
 /** Two entities have touched, so run their touch functions */
 export function SV_Impact(e1, e2) {
-  const old_self = pr_global_struct.self;
-  const old_other = pr_global_struct.other;
+  const old_self = qcvm.pr_global_struct.self;
+  const old_other = qcvm.pr_global_struct.other;
 
-  pr_global_struct.time = sv.time;
+  qcvm.pr_global_struct.time = sv.time;
   if (e1.v.touch && e1.v.solid !== SOLID_NOT) {
-    pr_global_struct.self = EDICT_TO_PROG(e1);
-    pr_global_struct.other = EDICT_TO_PROG(e2);
+    qcvm.pr_global_struct.self = EDICT_TO_PROG(e1);
+    qcvm.pr_global_struct.other = EDICT_TO_PROG(e2);
     PR_ExecuteProgram(e1.v.touch);
   }
 
   if (e2.v.touch && e2.v.solid !== SOLID_NOT) {
-    pr_global_struct.self = EDICT_TO_PROG(e2);
-    pr_global_struct.other = EDICT_TO_PROG(e1);
+    qcvm.pr_global_struct.self = EDICT_TO_PROG(e2);
+    qcvm.pr_global_struct.other = EDICT_TO_PROG(e1);
     PR_ExecuteProgram(e2.v.touch);
   }
 
-  pr_global_struct.self = old_self;
-  pr_global_struct.other = old_other;
+  qcvm.pr_global_struct.self = old_self;
+  qcvm.pr_global_struct.other = old_other;
 }
 
 /**
@@ -576,7 +585,8 @@ export function SV_AddGravity(ent) {
     ent_gravity = 1.0;
   }
 
-  ent.v.velocity[2] -= ent_gravity * sv_gravity.value * host_frametime;
+  ent.v.velocity[2] -= ent_gravity * sv_gravity.value *
+    host_timing.host_frametime;
 }
 
 // PUSHMOVE
@@ -769,8 +779,8 @@ export function SV_PushRotate(pusher, movetime) {
 
       // If the pusher has a "blocked" function, call it
       if (pusher.v.blocked) {
-        pr_global_struct.self = EDICT_TO_PROG(pusher);
-        pr_global_struct.other = EDICT_TO_PROG(check);
+        qcvm.pr_global_struct.self = EDICT_TO_PROG(pusher);
+        qcvm.pr_global_struct.other = EDICT_TO_PROG(check);
         PR_ExecuteProgram(pusher.v.blocked);
       }
 
@@ -907,8 +917,8 @@ export function SV_PushMove(pusher, movetime) {
       // if the pusher has a "blocked" function, call it
       // otherwise, just stay in place until the obstacle is gone
       if (pusher.v.blocked) {
-        pr_global_struct.self = EDICT_TO_PROG(pusher);
-        pr_global_struct.other = EDICT_TO_PROG(check);
+        qcvm.pr_global_struct.self = EDICT_TO_PROG(pusher);
+        qcvm.pr_global_struct.other = EDICT_TO_PROG(check);
         PR_ExecuteProgram(pusher.v.blocked);
       }
 
@@ -928,13 +938,13 @@ export function SV_Physics_Pusher(ent) {
 
   const thinktime = ent.v.nextthink;
   let movetime;
-  if (thinktime < ent.v.ltime + host_frametime) {
+  if (thinktime < ent.v.ltime + host_timing.host_frametime) {
     movetime = thinktime - ent.v.ltime;
     if (movetime < 0) {
       movetime = 0;
     }
   } else {
-    movetime = host_frametime;
+    movetime = host_timing.host_frametime;
   }
 
   if (movetime) {
@@ -951,9 +961,9 @@ export function SV_Physics_Pusher(ent) {
 
   if (thinktime > oldltime && thinktime <= ent.v.ltime) {
     ent.v.nextthink = 0;
-    pr_global_struct.time = sv.time;
-    pr_global_struct.self = EDICT_TO_PROG(ent);
-    pr_global_struct.other = EDICT_TO_PROG(sv.edicts[0]);
+    qcvm.pr_global_struct.time = sv.time;
+    qcvm.pr_global_struct.self = EDICT_TO_PROG(ent);
+    qcvm.pr_global_struct.other = EDICT_TO_PROG(sv.edicts[0]);
     PR_ExecuteProgram(ent.v.think);
     if (ent.free) {
       return;
@@ -1153,7 +1163,7 @@ export function SV_WalkMove(ent) {
   VectorCopy(ent.v.origin, oldorg);
   VectorCopy(ent.v.velocity, oldvel);
 
-  let clip = SV_FlyMove(ent, host_frametime, steptrace);
+  let clip = SV_FlyMove(ent, host_timing.host_frametime, steptrace);
 
   if (!(clip & 2)) {
     return; // move didn't block on a step
@@ -1171,7 +1181,7 @@ export function SV_WalkMove(ent) {
     return;
   }
 
-  if ((sv_player.v.flags | 0) & FL_WATERJUMP) {
+  if ((host_state.sv_player.v.flags | 0) & FL_WATERJUMP) {
     return;
   }
 
@@ -1184,7 +1194,7 @@ export function SV_WalkMove(ent) {
   VectorCopy(vec3_origin, upmove);
   VectorCopy(vec3_origin, downmove);
   upmove[2] = STEPSIZE;
-  downmove[2] = -STEPSIZE + oldvel[2] * host_frametime;
+  downmove[2] = -STEPSIZE + oldvel[2] * host_timing.host_frametime;
 
   // move up
   SV_PushEntity(ent, upmove); // FIXME: don't link?
@@ -1193,7 +1203,7 @@ export function SV_WalkMove(ent) {
   ent.v.velocity[0] = oldvel[0];
   ent.v.velocity[1] = oldvel[1];
   ent.v.velocity[2] = 0;
-  clip = SV_FlyMove(ent, host_frametime, steptrace);
+  clip = SV_FlyMove(ent, host_timing.host_frametime, steptrace);
 
   // check for stuckness, possibly due to the limited precision of floats
   // in the clipping hulls
@@ -1236,9 +1246,9 @@ export function SV_Physics_Client(ent, num) {
   }
 
   // call standard client pre-think
-  pr_global_struct.time = sv.time;
-  pr_global_struct.self = EDICT_TO_PROG(ent);
-  PR_ExecuteProgram(pr_global_struct.PlayerPreThink);
+  qcvm.pr_global_struct.time = sv.time;
+  qcvm.pr_global_struct.self = EDICT_TO_PROG(ent);
+  PR_ExecuteProgram(qcvm.pr_global_struct.PlayerPreThink);
 
   // do a move
   SV_CheckVelocity(ent);
@@ -1271,14 +1281,19 @@ export function SV_Physics_Client(ent, num) {
       if (!SV_RunThink(ent)) {
         return;
       }
-      SV_FlyMove(ent, host_frametime, null);
+      SV_FlyMove(ent, host_timing.host_frametime, null);
       break;
 
     case MOVETYPE_NOCLIP:
       if (!SV_RunThink(ent)) {
         return;
       }
-      VectorMA(ent.v.origin, host_frametime, ent.v.velocity, ent.v.origin);
+      VectorMA(
+        ent.v.origin,
+        host_timing.host_frametime,
+        ent.v.velocity,
+        ent.v.origin,
+      );
       break;
 
     default:
@@ -1288,9 +1303,9 @@ export function SV_Physics_Client(ent, num) {
   // call standard player post-think
   SV_LinkEdict(ent, true);
 
-  pr_global_struct.time = sv.time;
-  pr_global_struct.self = EDICT_TO_PROG(ent);
-  PR_ExecuteProgram(pr_global_struct.PlayerPostThink);
+  qcvm.pr_global_struct.time = sv.time;
+  qcvm.pr_global_struct.self = EDICT_TO_PROG(ent);
+  PR_ExecuteProgram(qcvm.pr_global_struct.PlayerPostThink);
 }
 
 /** Non moving objects can only think */
@@ -1320,8 +1335,18 @@ export function SV_Physics_Noclip(ent) {
     return;
   }
 
-  VectorMA(ent.v.angles, host_frametime, ent.v.avelocity, ent.v.angles);
-  VectorMA(ent.v.origin, host_frametime, ent.v.velocity, ent.v.origin);
+  VectorMA(
+    ent.v.angles,
+    host_timing.host_frametime,
+    ent.v.avelocity,
+    ent.v.angles,
+  );
+  VectorMA(
+    ent.v.origin,
+    host_timing.host_frametime,
+    ent.v.velocity,
+    ent.v.origin,
+  );
 
   SV_LinkEdict(ent, false);
 }
@@ -1382,10 +1407,15 @@ export function SV_Physics_Toss(ent) {
   }
 
   // move angles
-  VectorMA(ent.v.angles, host_frametime, ent.v.avelocity, ent.v.angles);
+  VectorMA(
+    ent.v.angles,
+    host_timing.host_frametime,
+    ent.v.avelocity,
+    ent.v.angles,
+  );
 
   // move origin
-  VectorScale(ent.v.velocity, host_frametime, move);
+  VectorScale(ent.v.velocity, host_timing.host_frametime, move);
   const trace = SV_PushEntity(ent, move);
   if (trace.fraction === 1) {
     return;
@@ -1439,7 +1469,7 @@ export function SV_Physics_Step(ent) {
 
     SV_AddGravity(ent);
     SV_CheckVelocity(ent);
-    SV_FlyMove(ent, host_frametime, null);
+    SV_FlyMove(ent, host_timing.host_frametime, null);
     SV_LinkEdict(ent, true);
 
     if ((ent.v.flags | 0) & FL_ONGROUND) {
@@ -1458,10 +1488,10 @@ export function SV_Physics_Step(ent) {
 
 export function SV_Physics() {
   // let the progs know that a new frame has started
-  pr_global_struct.self = EDICT_TO_PROG(sv.edicts[0]);
-  pr_global_struct.other = EDICT_TO_PROG(sv.edicts[0]);
-  pr_global_struct.time = sv.time;
-  PR_ExecuteProgram(pr_global_struct.StartFrame);
+  qcvm.pr_global_struct.self = EDICT_TO_PROG(sv.edicts[0]);
+  qcvm.pr_global_struct.other = EDICT_TO_PROG(sv.edicts[0]);
+  qcvm.pr_global_struct.time = sv.time;
+  PR_ExecuteProgram(qcvm.pr_global_struct.StartFrame);
 
   // treat each object in turn
   //
@@ -1476,7 +1506,7 @@ export function SV_Physics() {
       continue;
     }
 
-    if (pr_global_struct.force_retouch) {
+    if (qcvm.pr_global_struct.force_retouch) {
       SV_LinkEdict(ent, true); // force retouch even for stationary
     }
 
@@ -1505,11 +1535,11 @@ export function SV_Physics() {
     }
   }
 
-  if (pr_global_struct.force_retouch) {
-    pr_global_struct.force_retouch--;
+  if (qcvm.pr_global_struct.force_retouch) {
+    qcvm.pr_global_struct.force_retouch--;
   }
 
   if (sv_freezenonclients.value === 0) {
-    sv.time += host_frametime;
+    sv.time += host_timing.host_frametime;
   }
 }

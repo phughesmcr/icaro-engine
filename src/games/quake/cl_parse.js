@@ -262,11 +262,10 @@ import {
   R_RemoveEfrags,
 } from "../../core/render.js";
 import { R_ClearLeafEfrags } from "../../core/gl_refrag.js";
-import { Host_EndGame, Host_Error, realtime, sv } from "./host.js";
+import { Host_EndGame, Host_Error, sv } from "./host.js";
 import { NET_SendMessage } from "../../core/net_main.js";
 import { Loop_IsClientSocket } from "../../core/net_loop.js";
 import { CL_DemoFetchFile, CL_GetMessage } from "./cl_demo.js";
-import { set_noclip_anglehack } from "./host_cmd.js";
 import {
   CL_ClearState,
   CL_Disconnect,
@@ -297,6 +296,7 @@ import {
   Con_LogCenterPrint,
   SCR_CenterPrint,
 } from "./gl_screen.js";
+import { host_state, host_timing } from "./host_state.ts";
 
 export const svc_strings = [
   "svc_bad",
@@ -762,7 +762,7 @@ export function CL_ParseServerInfo() {
 
   // Hunk_Check();
 
-  set_noclip_anglehack(false);
+  host_state.noclip_anglehack = false;
 
   Con_ClearLastCenterString(); //johnfitz
 }
@@ -1719,7 +1719,9 @@ export function CL_ParseClientdata(bits, version = VERSION_NETQUAKE) {
       if (cls.netcon.hasAck === true) {
         CL_AcknowledgeTransportSequence(cls.netcon.ackSequence | 0);
       } else {
-        const fallbackAckSeq = CL_FindAcknowledgedSequence(realtime);
+        const fallbackAckSeq = CL_FindAcknowledgedSequence(
+          host_timing.realtime,
+        );
         if (fallbackAckSeq >= 0) {
           CL_AcknowledgeCommand(fallbackAckSeq);
         }

@@ -24,8 +24,9 @@ import { CONTENTS_EMPTY } from "../../core/bspfile.ts";
 import { cl, cl_entities, packet_entities_t } from "./client.js";
 import { STAT_HEALTH } from "./quakedef.js";
 import { PF_FLY, PF_NOCLIP, PF_TELEPORT, PS_BOX, PS_BSP } from "./protocol.js";
-import { host_netaccum, host_netinterval, realtime, sv } from "./host.js";
+import { sv } from "./host.js";
 import { CL_MoveAngles, CL_QuantizeAngle } from "./cl_input.js";
+import { host_timing } from "./host_state.ts";
 
 // CVars
 export const cl_nopred = new cvar_t("cl_nopred", "0");
@@ -286,7 +287,7 @@ export function CL_AcknowledgeCommand(sequence) {
   incoming_sequence = sequence;
 
   if (frame.senttime > 0) {
-    const observedRTT = realtime - frame.senttime;
+    const observedRTT = host_timing.realtime - frame.senttime;
     if (observedRTT >= 0 && observedRTT < 2.0) {
       if (cls_latency <= 0) {
         cls_latency = observedRTT;
@@ -366,7 +367,7 @@ function _CL_SequenceGTE(sequence, baseline) {
  */
 export function CL_AcknowledgeTransportSequence(
   transportAckSequence,
-  now = realtime,
+  now = host_timing.realtime,
 ) {
   const newestSent = outgoing_sequence - 1;
   if (newestSent < 0) {
@@ -530,9 +531,9 @@ const _splitTemp = [new player_state_t(), new player_state_t()];
  */
 export function CL_SetUpPlayerPrediction(dopred) {
   // Calculate player time - slightly ahead to compensate for latency
-  let playertime = realtime - cls_latency + 0.02;
-  if (playertime > realtime) {
-    playertime = realtime;
+  let playertime = host_timing.realtime - cls_latency + 0.02;
+  if (playertime > host_timing.realtime) {
+    playertime = host_timing.realtime;
   }
 
   let physentsReady = false;
@@ -817,7 +818,7 @@ export function CL_SetPlayerInfo(
 
   const pplayer = predicted_players[playernum];
   pplayer.active = true;
-  pplayer.msgtime = realtime - msec * 0.001;
+  pplayer.msgtime = host_timing.realtime - msec * 0.001;
   pplayer.serverSequence = server_sequence;
 
   if (playernum + 1 === cl.viewentity) {
@@ -1037,7 +1038,7 @@ const _partialstate = new player_state_t();
  * With no time to predict, the state is the newest command's.
  */
 function CL_PredictPartialMove(last) {
-  const msec = host_netaccum * 1000;
+  const msec = host_timing.host_netaccum * 1000;
   if (msec <= 0) {
     _partialstate.copyFrom(last.playerstate);
     return;
@@ -1071,9 +1072,10 @@ export function CL_PredictMove() {
 
   // Calculate the time we want to be at. QW writes this to cl.time; the
   // port keeps it separate so cl.time stays in server time (PRED-1).
-  cl_predtime = realtime - cls_latency - cl_pushlatency.value * 0.001;
-  if (cl_predtime > realtime) {
-    cl_predtime = realtime;
+  cl_predtime = host_timing.realtime - cls_latency -
+    cl_pushlatency.value * 0.001;
+  if (cl_predtime > host_timing.realtime) {
+    cl_predtime = host_timing.realtime;
   }
 
   if (cl.intermission !== 0) {
@@ -1143,7 +1145,7 @@ export function CL_PredictMove() {
   // has acknowledged it already (no command to predict), from the
   // acknowledged state, whose command is the newest.
   let partial = false;
-  if (host_netinterval > 0 && i !== UPDATE_BACKUP - 1) {
+  if (host_timing.host_netinterval > 0 && i !== UPDATE_BACKUP - 1) {
     const last = to !== null ? to : from;
     // sequence is -1 in a slot no command has used (after a reset)
     if (last.sequence >= 0 && last.sequence === outgoing_sequence - 1) {

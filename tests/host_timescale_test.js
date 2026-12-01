@@ -4,14 +4,11 @@
 import {
   _Host_FilterTime,
   _Host_NetFrame,
-  host_frametime,
   host_maxfps,
-  host_netaccum,
-  host_netframetime,
   HOST_NETINTERVAL,
-  host_netinterval,
   host_timescale,
 } from "../src/games/quake/host.js";
+import { host_timing } from "../src/games/quake/host_state.ts";
 
 function assertNear(actual, expected, epsilon, message) {
   if (
@@ -54,7 +51,7 @@ Deno.test("host_timescale defaults to 0, which leaves frame times alone", () => 
   withCvars(72, 0, () => {
     _Host_FilterTime(1);
     _Host_FilterTime(0.02);
-    assertNear(host_frametime, 0.02, 1e-12, "unscaled");
+    assertNear(host_timing.host_frametime, 0.02, 1e-12, "unscaled");
   });
 });
 
@@ -62,14 +59,14 @@ Deno.test("host_timescale scales the frame time and skips the clamp", () => {
   withCvars(72, 0.5, () => {
     _Host_FilterTime(1);
     _Host_FilterTime(0.02);
-    assertNear(host_frametime, 0.01, 1e-12, "half speed");
+    assertNear(host_timing.host_frametime, 0.01, 1e-12, "half speed");
   });
 
   withCvars(72, 10, () => {
     _Host_FilterTime(1);
     _Host_FilterTime(0.02);
     assertNear(
-      host_frametime,
+      host_timing.host_frametime,
       0.2,
       1e-12,
       "ten times, past the 0.1 clamp as in Ironwail",
@@ -80,19 +77,19 @@ Deno.test("host_timescale scales the frame time and skips the clamp", () => {
 Deno.test("host_timescale scales each tick in the isolated loop, not the tick rate", () => {
   withCvars(0, 2, () => {
     _Host_FilterTime(1);
-    if (host_netinterval !== HOST_NETINTERVAL) {
+    if (host_timing.host_netinterval !== HOST_NETINTERVAL) {
       throw new Error("host_maxfps 0 did not isolate");
     }
     _Host_NetFrame(); // drain the 1 s frame
     let ticks = 0;
     for (let i = 0; i < 144; i++) {
       _Host_FilterTime(1 / 144);
-      const before = host_netaccum;
+      const before = host_timing.host_netaccum;
       _Host_NetFrame();
-      if (host_netaccum < before) {
+      if (host_timing.host_netaccum < before) {
         ticks++;
         assertNear(
-          host_netframetime,
+          host_timing.host_netframetime,
           HOST_NETINTERVAL * 2,
           1e-9,
           "tick length",
