@@ -1,7 +1,12 @@
 // Ported from: WinQuake/console.c, WinQuake/console.h -- developer console
 
 import { URL_SAFE } from "../platform/trust.ts";
-import { INPUT_RegisterPort } from "../platform/input_port.ts";
+import {
+  INPUT_RegisterPort,
+  key_console,
+  key_game,
+  key_message,
+} from "../platform/input_port.ts";
 import {
   HOSTHIDDEN_RegisterPort,
   STORAGE_RegisterPort,
@@ -15,15 +20,12 @@ import {
 } from "./cmd.js";
 import { Cvar_FindVar, Cvar_RegisterVariable } from "./cvar.js";
 import {
-  key_console,
-  key_game,
   Key_KeynumToString,
   key_lines,
   Key_LineString,
-  key_message,
   keybindings,
   MAXCMDLINE,
-} from "./keys.js";
+} from "./key_tables.js";
 import { COM_ListFiles } from "./pak.js";
 import { con_state } from "./con_state.ts";
 import { key_state } from "./key_state.ts";
