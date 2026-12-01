@@ -17,7 +17,7 @@ import {
   loadDemo,
   loadMap,
   openPage,
-  pipelineCount,
+  pipelineLabels,
   requireLibreQuake,
   ROOT,
   startServer,
@@ -65,8 +65,10 @@ async function consoleCommand(page, text, { closes = false } = {}) {
 /** The fog density the `fog` command reports (gl_fog.js Fog_FogCommand). */
 async function fogDensity(page) {
   const text = await page.evaluate(() => globalThis.icaro.cmd("fog"));
-  const match = /"density" is "([^"]*)"/.exec(text);
-  if (match === null) throw new Error(`no fog density in:\n${text}`);
+  // The last one: the output can also hold an earlier `fog` typed into the
+  // console
+  const match = [...text.matchAll(/"density" is "([^"]*)"/g)].at(-1);
+  if (match === undefined) throw new Error(`no fog density in:\n${text}`);
   return Number(match[1]);
 }
 
@@ -125,14 +127,42 @@ async function runRenderer(context, renderer) {
     // scene keeps one fog node, so only its uniforms change. A fog node
     // coming and going changes every render object's cache key, and three.js
     // rebuilding them mid-render is what freed a buffer still in use.
-    let pipelines = await pipelineCount(page);
-    const noNewPipelines = async (what) => {
-      const now = await pipelineCount(page);
-      if (now !== pipelines) {
-        problems.push(`${what} created ${now - pipelines} render pipelines`);
-      }
-      pipelines = now;
+    let pipelines = (await pipelineLabels(page)).length;
+    const newPipelines = async () => {
+      const labels = await pipelineLabels(page);
+      const added = labels.slice(pipelines);
+      pipelines = labels.length;
+      return added;
     };
+    const noNewPipelines = async (what) => {
+      const added = await newPipelines();
+      if (added.length > 0) {
+        problems.push(
+          `${what} created ${added.length} render pipelines: ` +
+            added.join(", "),
+        );
+      }
+    };
+
+    // The same console round trip with no fog change (`fog` alone prints the
+    // fog), so pipelines that the console or anything else first drawn now
+    // creates are not counted as the fog's. Logged, not failed.
+    await step(
+      `${renderer}: console, no fog change`,
+      problems,
+      page,
+      async () => {
+        await consoleCommand(page, "fog");
+        await waitFrames(page, 30);
+        const added = await newPipelines();
+        if (added.length > 0) {
+          console.log(
+            `     note: ${added.length} render pipelines with no fog change: ` +
+              added.join(", "),
+          );
+        }
+      },
+    );
 
     await step(`${renderer}: fog on`, problems, page, async () => {
       await consoleCommand(page, "fog 0.05 0.3 0.3 0.3");

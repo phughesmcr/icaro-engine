@@ -160,12 +160,12 @@ export async function launchBrowser({ headless = true, extraArgs = [] } = {}) {
 // sees three.js rebuild the scene's pipelines.
 function gpuErrorProbe() {
   globalThis.__smokeGpuErrors = [];
-  globalThis.__smokePipelines = 0;
+  globalThis.__smokePipelines = [];
   if (typeof GPUAdapter === "undefined") return;
   for (const name of ["createRenderPipeline", "createRenderPipelineAsync"]) {
     const create = GPUDevice.prototype[name];
     GPUDevice.prototype[name] = function (...args) {
-      globalThis.__smokePipelines++;
+      globalThis.__smokePipelines.push(args[0]?.label ?? "(no label)");
       return create.apply(this, args);
     };
   }
@@ -270,8 +270,12 @@ function isGpuWarning(text) {
     .test(text);
 }
 
-/** How many WebGPU render pipelines the page has created (0 on WebGL2). */
-export function pipelineCount(page) {
+/**
+ * The labels of the WebGPU render pipelines the page has created, in order
+ * (none on WebGL2). Three.js labels each with its material
+ * (`renderPipeline_<material name or type>_<material id>`).
+ */
+export function pipelineLabels(page) {
   return page.evaluate(() => globalThis.__smokePipelines);
 }
 
