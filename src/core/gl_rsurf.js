@@ -733,11 +733,7 @@ export function R_UpdateAnimatedMaterial(
 export function DrawGLPoly(p, planeNormal) {
   if (!p || p.numverts < 3) return;
 
-  // Build triangle fan from polygon vertices
-  // glpoly_t stores verts as flat array: [x,y,z,s,t,ls,lt] per vertex
-  const numverts = p.numverts;
-  const verts = p.verts;
-  const numTriangles = numverts - 2;
+  const numTriangles = p.numverts - 2;
 
   // One buffer for the four attribute arrays: a big map builds tens of
   // thousands of these, and one allocation costs less than four.
@@ -748,9 +744,35 @@ export function DrawGLPoly(p, planeNormal) {
   const lmUvs = new Float32Array(slab, numTriangles * 96, numTriangles * 6);
 
   // Use plane normal for flat shading (BSP surfaces are planar)
-  const nx = planeNormal ? planeNormal[0] : 0;
-  const ny = planeNormal ? planeNormal[1] : 0;
-  const nz = planeNormal ? planeNormal[2] : 1;
+  R_FillPolyArrays(
+    p,
+    planeNormal ? planeNormal[0] : 0,
+    planeNormal ? planeNormal[1] : 0,
+    planeNormal ? planeNormal[2] : 1,
+    positions,
+    normals,
+    uvs,
+    lmUvs,
+  );
+
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+  geometry.setAttribute("normal", new THREE.BufferAttribute(normals, 3));
+  geometry.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
+  geometry.setAttribute("uv1", new THREE.BufferAttribute(lmUvs, 2));
+
+  return geometry;
+}
+
+/**
+ * Writes DrawGLPoly's non-indexed triangle list for p (numverts >= 3) into
+ * the four attribute arrays, which hold at least (numverts - 2) * 3 vertices.
+ * (nx, ny, nz) is the flat-shading normal.
+ */
+function R_FillPolyArrays(p, nx, ny, nz, positions, normals, uvs, lmUvs) {
+  // glpoly_t stores verts as flat array: [x,y,z,s,t,ls,lt] per vertex
+  const verts = p.verts;
+  const numTriangles = p.numverts - 2;
 
   for (let i = 0; i < numTriangles; i++) {
     // triangle fan: vertex 0, i+2, i+1 (reversed winding for Three.js CCW front faces)
@@ -804,14 +826,6 @@ export function DrawGLPoly(p, planeNormal) {
     lmUvs[i * 6 + 4] = verts[i2 * VERTEXSIZE + 5];
     lmUvs[i * 6 + 5] = verts[i2 * VERTEXSIZE + 6];
   }
-
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
-  geometry.setAttribute("normal", new THREE.BufferAttribute(normals, 3));
-  geometry.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
-  geometry.setAttribute("uv1", new THREE.BufferAttribute(lmUvs, 2));
-
-  return geometry;
 }
 
 // _mergeGLPolys
@@ -2947,8 +2961,9 @@ function R_BuildWorldMeshes() {
 
     // Add each surface's geometry to the batch
     for (const surfData of group.surfaceData) {
-      // Add geometry, then create an instance of it
-      const geoId = batchedMesh.addGeometry(surfData.geom);
+      // Add geometry, then create an instance of it. addGeometry copies the
+      // vertices, so a scratch geometry carries them.
+      const geoId = batchedMesh.addGeometry(R_WorldSurfaceGeometry(surfData));
       const instanceId = batchedMesh.addInstance(geoId);
       batchedMesh.setMatrixAt(instanceId, identityMatrix);
 
@@ -2970,9 +2985,6 @@ function R_BuildWorldMeshes() {
           instanceId: instanceId,
         });
       }
-
-      // Dispose the temporary geometry (data copied to batch)
-      surfData.geom.dispose();
     }
 
     worldGroup.add(batchedMesh);
@@ -3015,24 +3027,15 @@ export function R_CollectWorldBatchGroups(worldmodel, surfaceToLeaves) {
     const leaves = surfaceToLeaves.get(surf);
     if (!leaves || leaves.length === 0) continue;
 
-    // Get plane normal, flip if SURF_PLANEBACK (surface faces opposite of plane)
-    let planeNormal = null;
-    if (surf.plane) {
-      const pn = surf.plane.normal;
-      if (surf.flags & SURF_PLANEBACK) {
-        planeNormal = new Float32Array([-pn[0], -pn[1], -pn[2]]);
-      } else {
-        planeNormal = pn;
-      }
-    }
+    // DrawGLPoly draws nothing for fewer than 3 vertices
+    if (surf.polys.numverts < 3) continue;
 
     // gl_rsurf.c R_RenderBrushPoly: SURF_UNDERWATER surfaces take
-    // DrawGLWaterPoly, and their batch gets the warping material
+    // DrawGLWaterPoly (the same static geometry as DrawGLPoly), and their
+    // batch gets the warping material. R_BuildWorldMeshes writes the
+    // vertices into the batch (R_WorldSurfaceGeometry), so no per-surface
+    // BufferGeometry is built here.
     const underwater = (surf.flags & SURF_UNDERWATER) !== 0;
-    const geom = underwater ?
-      DrawGLWaterPoly(surf.polys, planeNormal) :
-      DrawGLPoly(surf.polys, planeNormal);
-    if (!geom) continue;
 
     // by name: mirrortexturenum is only set after the world meshes are built
     const isMirrorTexture = R_IsMirrorTexture(t);
@@ -3057,19 +3060,91 @@ export function R_CollectWorldBatchGroups(worldmodel, surfaceToLeaves) {
       batchGroups.set(texKey, group);
     }
 
-    const vertCount = geom.getAttribute("position").count;
+    const vertCount = (surf.polys.numverts - 2) * 3;
 
     group.totalVerts += vertCount;
     group.totalGeoms++;
     group.surfaceData.push({
-      geom: geom,
       leaves: leaves,
       surf: surf,
-      mirrorGeom: isMirrorTexture ? geom.clone() : null,
+      mirrorGeom: isMirrorTexture ?
+        DrawGLPoly(surf.polys, R_SurfacePlaneNormal(surf, _surfNormal)) :
+        null,
     });
   }
 
   return batchGroups;
+}
+
+// R_SurfacePlaneNormal scratch (read before the next call)
+const _surfNormal = new Float32Array(3);
+
+/**
+ * The flat-shading normal DrawGLPoly takes for surf: its plane's normal,
+ * flipped into out for SURF_PLANEBACK (the surface faces away from the
+ * plane), or null without a plane.
+ */
+function R_SurfacePlaneNormal(surf, out) {
+  if (!surf.plane) return null;
+  const pn = surf.plane.normal;
+  if ((surf.flags & SURF_PLANEBACK) === 0) return pn;
+  out[0] = -pn[0];
+  out[1] = -pn[1];
+  out[2] = -pn[2];
+  return out;
+}
+
+// Scratch BufferGeometry per triangle count for R_WorldSurfaceGeometry; kept
+// across map loads (world polygons have few distinct vertex counts)
+const _worldScratchGeoms = new Map();
+
+/**
+ * Fills and returns a scratch geometry holding DrawGLPoly's vertices for a
+ * collected world surface. Building a BufferGeometry and four BufferAttributes
+ * per surface (each with an id property and a UUID) cost more than the rest of
+ * the world mesh build; BatchedMesh.addGeometry copies the arrays, so one
+ * geometry per triangle count serves every surface.
+ */
+export function R_WorldSurfaceGeometry(surfData) {
+  const surf = surfData.surf;
+  const p = surf.polys;
+  const numTriangles = p.numverts - 2;
+  let geometry = _worldScratchGeoms.get(numTriangles);
+  if (geometry === undefined) {
+    const n = numTriangles * 3;
+    geometry = new THREE.BufferGeometry();
+    geometry.setAttribute(
+      "position",
+      new THREE.BufferAttribute(new Float32Array(n * 3), 3),
+    );
+    geometry.setAttribute(
+      "normal",
+      new THREE.BufferAttribute(new Float32Array(n * 3), 3),
+    );
+    geometry.setAttribute(
+      "uv",
+      new THREE.BufferAttribute(new Float32Array(n * 2), 2),
+    );
+    geometry.setAttribute(
+      "uv1",
+      new THREE.BufferAttribute(new Float32Array(n * 2), 2),
+    );
+    _worldScratchGeoms.set(numTriangles, geometry);
+  }
+
+  const n = R_SurfacePlaneNormal(surf, _surfNormal);
+  const attrs = geometry.attributes;
+  R_FillPolyArrays(
+    p,
+    n !== null ? n[0] : 0,
+    n !== null ? n[1] : 0,
+    n !== null ? n[2] : 1,
+    attrs.position.array,
+    attrs.normal.array,
+    attrs.uv.array,
+    attrs.uv1.array,
+  );
+  return geometry;
 }
 
 /**
