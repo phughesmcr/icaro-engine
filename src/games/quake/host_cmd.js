@@ -94,7 +94,7 @@ import {
   Cvar_VariableString,
   Cvar_VariableValue,
 } from "../../core/cvar.js";
-import { net_activeconnections, net_time } from "../../core/net.js";
+import { net_state } from "../../core/net_state.ts";
 import {
   Cbuf_AddText,
   Cmd_AddCommand,
@@ -291,9 +291,9 @@ export function Host_ChatFlooded(client) {
     return false;
   }
 
-  if (Host_ServerPaused() === false && net_time < client.lockedtill) {
+  if (Host_ServerPaused() === false && net_state.net_time < client.lockedtill) {
     // host.js SV_ClientPrintf formats only %s
-    const left = (client.lockedtill - net_time) | 0;
+    const left = (client.lockedtill - net_state.net_time) | 0;
     SV_ClientPrintf("You can't talk for %s more seconds\n", String(left));
     return true;
   }
@@ -302,9 +302,9 @@ export function Host_ChatFlooded(client) {
   if (tmp < 0) tmp = 10 + tmp;
   if (
     Host_ServerPaused() === false && client.whensaid[tmp] !== 0 &&
-    net_time - client.whensaid[tmp] < fp_persecond
+    net_state.net_time - client.whensaid[tmp] < fp_persecond
   ) {
-    client.lockedtill = net_time + fp_secondsdead;
+    client.lockedtill = net_state.net_time + fp_secondsdead;
     if (fp_msg !== "") {
       SV_ClientPrintf("FloodProt: %s\n", fp_msg);
     } else {
@@ -318,7 +318,7 @@ export function Host_ChatFlooded(client) {
 
   client.whensaidhead++;
   if (client.whensaidhead > 9) client.whensaidhead = 0;
-  client.whensaid[client.whensaidhead] = net_time;
+  client.whensaid[client.whensaidhead] = net_state.net_time;
   return false;
 }
 
@@ -331,9 +331,11 @@ export function Host_ChatFlooded(client) {
 export function Host_NameFlooded(client) {
   if (Host_ServerPaused() || Host_ClientIsGuest(client) === false) return false;
 
-  if (client.lastnametime === 0 || net_time - client.lastnametime > 5) {
+  if (
+    client.lastnametime === 0 || net_state.net_time - client.lastnametime > 5
+  ) {
     client.lastnamecount = 0;
-    client.lastnametime = net_time;
+    client.lastnametime = net_state.net_time;
   } else if (client.lastnamecount++ > 4) {
     SV_ClientPrintf("You can't change your name that often.\n");
     return true;
@@ -349,9 +351,11 @@ export function Host_NameFlooded(client) {
 export function Host_ColorFlooded(client) {
   if (Host_ServerPaused() || Host_ClientIsGuest(client) === false) return false;
 
-  if (client.lastcolortime === 0 || net_time - client.lastcolortime > 5) {
+  if (
+    client.lastcolortime === 0 || net_state.net_time - client.lastcolortime > 5
+  ) {
     client.lastcolorcount = 0;
-    client.lastcolortime = net_time;
+    client.lastcolortime = net_state.net_time;
   } else if (client.lastcolorcount++ > 4) {
     SV_ClientPrintf("You can't change your color that often.\n");
     return true;
@@ -443,7 +447,8 @@ function Host_Status_f() {
   // C prints the tcp/ip and ipx addresses here; this port has neither
   print("map:     " + sv.name + "\n");
   print(
-    "players: " + net_activeconnections + " active (" + svs.maxclients +
+    "players: " + net_state.net_activeconnections + " active (" +
+      svs.maxclients +
       " max)\n\n",
   );
 
@@ -453,7 +458,7 @@ function Host_Status_f() {
       continue;
     }
 
-    let seconds = (net_time - client.netconnection.connecttime) | 0;
+    let seconds = (net_state.net_time - client.netconnection.connecttime) | 0;
     let minutes = (seconds / 60) | 0;
     let hours;
     if (minutes) {

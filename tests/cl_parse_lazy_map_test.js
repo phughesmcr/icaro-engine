@@ -14,6 +14,7 @@ const { cl, cls, ca_connected, ca_disconnected } = await import(
 const { SV_SendServerinfo } = await import("../src/games/quake/sv_main.js");
 const { client_t, sv, svs } = await import("../src/games/quake/server.ts");
 const net = await import("../src/core/net.js");
+const { net_state } = await import("../src/core/net_state.ts");
 const {
   MSG_WriteByte,
   MSG_WriteLong,
@@ -47,8 +48,8 @@ function assertEqual(actual, expected, message) {
 async function lazyMapCase(write, check) {
   const FAKE_DRIVER = net.MAX_NET_DRIVERS - 1;
   const savedDriver = net.net_drivers[FAKE_DRIVER];
-  const savedActive = net.net_activeSockets;
-  const savedFree = net.net_freeSockets;
+  const savedActive = net_state.net_activeSockets;
+  const savedFree = net_state.net_freeSockets;
   const saved = {
     state: cls.state,
     netcon: cls.netcon,
@@ -87,7 +88,7 @@ async function lazyMapCase(write, check) {
     sock.driver = FAKE_DRIVER;
     sock.address = "wts://127.0.0.1:4434";
     sock.next = null;
-    net.set_net_activeSockets(sock);
+    net_state.net_activeSockets = sock;
 
     // Connected to a remote server, as Host_Connect_f leaves it.
     cls.state = ca_connected;
@@ -131,8 +132,8 @@ async function lazyMapCase(write, check) {
     await new Promise((resolve) => setTimeout(resolve, 50));
   } finally {
     net.net_drivers[FAKE_DRIVER] = savedDriver;
-    net.set_net_activeSockets(savedActive);
-    net.set_net_freeSockets(savedFree);
+    net_state.net_activeSockets = savedActive;
+    net_state.net_freeSockets = savedFree;
     cls.state = saved.state;
     cls.netcon = saved.netcon;
     cls.signon = saved.signon;

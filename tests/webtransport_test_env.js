@@ -7,6 +7,7 @@ await import("../src/render/gl_rsurf.js");
 export const server = await import("../server/net_webtransport_server.ts");
 export const netMain = await import("../src/core/net_main.js");
 export const net = await import("../src/core/net.js");
+export const { net_state } = await import("../src/core/net_state.ts");
 export const { svs } = await import("../src/games/quake/server.ts");
 const { createFakeWebTransportPair, delay, waitFor } = await import(
   "./fake_webtransport.js"
@@ -132,7 +133,7 @@ export function svCheckForNewClients() {
 
     svs.clients[i].active = true;
     svs.clients[i].netconnection = ret;
-    net.set_net_activeconnections(net.net_activeconnections + 1);
+    net_state.net_activeconnections++;
     accepted.push(ret);
   }
 
@@ -154,12 +155,12 @@ export function setupServer({ maxclients = 2, sockets = 8, config = {} } = {}) {
     data: net_message.data,
     maxsize: net_message.maxsize,
     cursize: net_message.cursize,
-    numdrivers: net.net_numdrivers,
+    numdrivers: net_state.net_numdrivers,
     drivers: net.net_drivers.slice(0, 2),
-    activeconnections: net.net_activeconnections,
+    activeconnections: net_state.net_activeconnections,
   };
 
-  net.set_net_activeSockets(null);
+  net_state.net_activeSockets = null;
   let free = null;
   for (let i = 0; i < sockets; i++) {
     const s = new net.qsocket_t();
@@ -168,8 +169,8 @@ export function setupServer({ maxclients = 2, sockets = 8, config = {} } = {}) {
     free = s;
   }
 
-  net.set_net_freeSockets(free);
-  net.set_net_activeconnections(0);
+  net_state.net_freeSockets = free;
+  net_state.net_activeconnections = 0;
 
   svs.maxclients = maxclients;
   svs.clients = [];
@@ -181,13 +182,13 @@ export function setupServer({ maxclients = 2, sockets = 8, config = {} } = {}) {
   net_message.maxsize = net.NET_MAXMESSAGE;
   net_message.cursize = 0;
 
-  net.set_net_numdrivers(2);
+  net_state.net_numdrivers = 2;
   net.net_drivers[0] = { initialized: false };
   net.net_drivers[1] = {
     initialized: true,
     CheckNewConnections: server.WT_CheckNewConnections,
   };
-  netMain.set_listening(true);
+  net_state.listening = true;
 
   server.WT_SetSocketAllocator(netMain.NET_NewQSocket);
   server.WT_SetSocketFreer(netMain.NET_FreeQSocket);
@@ -216,13 +217,13 @@ export function setupServer({ maxclients = 2, sockets = 8, config = {} } = {}) {
     server.WT_SetConfig(DEFAULT_CONFIG);
     server.WT_SetSocketAllocator(null);
     server.WT_SetSocketFreer(null);
-    netMain.set_listening(false);
-    net.set_net_numdrivers(saved.numdrivers);
+    net_state.listening = false;
+    net_state.net_numdrivers = saved.numdrivers;
     net.net_drivers[0] = saved.drivers[0];
     net.net_drivers[1] = saved.drivers[1];
-    net.set_net_activeconnections(saved.activeconnections);
-    net.set_net_activeSockets(null);
-    net.set_net_freeSockets(null);
+    net_state.net_activeconnections = saved.activeconnections;
+    net_state.net_activeSockets = null;
+    net_state.net_freeSockets = null;
     svs.maxclients = saved.maxclients;
     svs.clients = saved.clients;
     net_message.data = saved.data;

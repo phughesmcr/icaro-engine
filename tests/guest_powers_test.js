@@ -27,6 +27,7 @@ const gl_model = await import("../src/core/gl_model.js");
 const server = await import("../src/games/quake/server.ts");
 const client = await import("../src/games/quake/client.js");
 const net = await import("../src/core/net.js");
+const { net_state } = await import("../src/core/net_state.ts");
 const net_main = await import("../src/core/net_main.js");
 const net_loop = await import("../src/core/net_loop.js");
 const consolejs = await import("../src/core/console.js");
@@ -320,10 +321,10 @@ function chatLines() {
 
 Deno.test("a guest's chat is flood protected as QuakeWorld's SV_Say", async () => {
   await setup();
-  const oldTime = net.net_time;
+  const oldTime = net_state.net_time;
   try {
     reset();
-    net.set_net_time(100);
+    net_state.net_time = 100;
     for (let i = 0; i < 4; i++) runAs(guestClient, "say hi " + i);
     assertEqual(chatLines(), 4, "four lines pass");
     runAs(guestClient, "say_team five");
@@ -336,7 +337,7 @@ Deno.test("a guest's chat is flood protected as QuakeWorld's SV_Say", async () =
       "guest told",
     );
 
-    net.set_net_time(105);
+    net_state.net_time = 105;
     runAs(guestClient, "say still locked");
     assertEqual(chatLines(), 4, "locked for 10 seconds");
     assertEqual(
@@ -347,7 +348,7 @@ Deno.test("a guest's chat is flood protected as QuakeWorld's SV_Say", async () =
     runAs(guestClient, "tell Host psst");
     assertEqual(queued(hostClient).includes("psst"), false, "tell too");
 
-    net.set_net_time(110.5);
+    net_state.net_time = 110.5;
     runAs(guestClient, "say back");
     assertEqual(chatLines(), 5, "talks again after the lock");
 
@@ -365,24 +366,24 @@ Deno.test("a guest's chat is flood protected as QuakeWorld's SV_Say", async () =
     );
     cmd.Cmd_ExecuteString("floodprot 2 4 10", cmd.src_command);
     reset();
-    net.set_net_time(200);
+    net_state.net_time = 200;
     runAs(guestClient, "say one");
     runAs(guestClient, "say two");
     runAs(guestClient, "say three");
     assertEqual(chatLines(), 2, "floodprot 2 4 10");
   } finally {
     cmd.Cmd_ExecuteString("floodprot 4 4 10", cmd.src_command);
-    net.set_net_time(oldTime);
+    net_state.net_time = oldTime;
     reset();
   }
 });
 
 Deno.test("a guest's name changes are rate limited (QuakeWorld's name spam check)", async () => {
   await setup();
-  const oldTime = net.net_time;
+  const oldTime = net_state.net_time;
   try {
     reset();
-    net.set_net_time(300);
+    net_state.net_time = 300;
     for (let i = 1; i <= 6; i++) runAs(guestClient, "name Guest" + i);
     assertEqual(guestClient.name, "Guest6", "six changes in 5 seconds pass");
     runAs(guestClient, "name Spammer");
@@ -394,14 +395,14 @@ Deno.test("a guest's name changes are rate limited (QuakeWorld's name spam check
       "guest told",
     );
 
-    net.set_net_time(305.5);
+    net_state.net_time = 305.5;
     runAs(guestClient, "name Calm");
     assertEqual(guestClient.name, "Calm", "allowed after 5 seconds");
 
     for (let i = 1; i <= 10; i++) runAs(hostClient, "name Host" + i);
     assertEqual(hostClient.name, "Host10", "host unlimited");
   } finally {
-    net.set_net_time(oldTime);
+    net_state.net_time = oldTime;
     hostClient.name = "Host";
     guestClient.name = "Guest";
     reset();
@@ -417,14 +418,14 @@ function colorAs(c, args) {
 
 Deno.test("a guest's color changes are rate limited like its name changes", async () => {
   await setup();
-  const oldTime = net.net_time;
+  const oldTime = net_state.net_time;
   const colors = server.svs.clients.map((c) => c.colors);
   const teams = server.svs.clients.map((c) => c.edict.v.team);
   try {
     reset();
     hostClient.colors = 0;
     guestClient.colors = 0;
-    net.set_net_time(400);
+    net_state.net_time = 400;
     for (let i = 1; i <= 6; i++) colorAs(guestClient, String(i));
     assertEqual(guestClient.colors, 6 * 17, "six changes in 5 seconds pass");
     assertEqual(colorAs(guestClient, "7"), 0, "no broadcast when refused");
@@ -441,13 +442,13 @@ Deno.test("a guest's color changes are rate limited like its name changes", asyn
     runAs(guestClient, "name Painter");
     assertEqual(guestClient.name, "Painter", "name still allowed");
 
-    net.set_net_time(405.5);
+    net_state.net_time = 405.5;
     assertEqual(colorAs(guestClient, "7") > 0, true, "broadcast");
     assertEqual(guestClient.colors, 7 * 17, "allowed after 5 seconds");
 
     // a new client's color 0 is broadcast: others may have been sent the
     // empty slot's old colors
-    net.set_net_time(500);
+    net_state.net_time = 500;
     reset();
     guestClient.colors = 0;
     assertEqual(colorAs(guestClient, "0") > 0, true, "unchanged broadcast");
@@ -464,7 +465,7 @@ Deno.test("a guest's color changes are rate limited like its name changes", asyn
     assertEqual(guestClient.colors, 10 * 17, "privileged unlimited");
   } finally {
     common.SZ_Clear(server.sv.reliable_datagram);
-    net.set_net_time(oldTime);
+    net_state.net_time = oldTime;
     server.svs.clients.forEach((c, i) => {
       c.colors = colors[i];
       c.edict.v.team = teams[i];

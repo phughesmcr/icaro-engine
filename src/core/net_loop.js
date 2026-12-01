@@ -2,14 +2,8 @@
 
 import { Con_Printf, SZ_Clear, SZ_Write } from "./common.js";
 import { Sys_Error } from "../platform/sys.ts";
-import {
-  hostcache,
-  net_activeconnections,
-  net_driverlevel,
-  NET_MAXMESSAGE,
-  net_message,
-  set_hostCacheCount,
-} from "./net.js";
+import { hostcache, NET_MAXMESSAGE, net_message } from "./net.js";
+import { net_state } from "./net_state.ts";
 import { server_context } from "./server_context.ts";
 import { hostname, NET_NewQSocket } from "./net_main.js";
 
@@ -52,16 +46,16 @@ export function Loop_SearchForHosts(_xmit) {
     return;
   }
 
-  set_hostCacheCount(1);
+  net_state.hostCacheCount = 1;
   if (hostname.string === "UNNAMED") {
     hostcache[0].name = "local";
   } else {
     hostcache[0].name = hostname.string;
   }
   hostcache[0].map = sv.name;
-  hostcache[0].users = net_activeconnections;
+  hostcache[0].users = net_state.net_activeconnections;
   hostcache[0].maxusers = svs !== null ? svs.maxclients : 0;
-  hostcache[0].driver = net_driverlevel;
+  hostcache[0].driver = net_state.net_driverlevel;
   hostcache[0].cname = "local";
 }
 

@@ -23,6 +23,7 @@ const { CONTENTS_EMPTY, CONTENTS_SOLID } = await import(
 const gl_rmain = await import("../src/render/gl_rmain.js");
 const gl_rlight = await import("../src/render/gl_rlight.js");
 const net = await import("../src/core/net.js");
+const { net_state } = await import("../src/core/net_state.ts");
 const { SZ_Alloc, SZ_Clear, SZ_Write, COM_SetNetMessage } = await import(
   "../src/core/common.js"
 );
@@ -212,8 +213,8 @@ Deno.test("Chase_Update stops the camera at a wall", async () => {
 function withFakeServer(queue, fn) {
   const FAKE_DRIVER = net.MAX_NET_DRIVERS - 1;
   const savedDriver = net.net_drivers[FAKE_DRIVER];
-  const savedActive = net.net_activeSockets;
-  const savedFree = net.net_freeSockets;
+  const savedActive = net_state.net_activeSockets;
+  const savedFree = net_state.net_freeSockets;
   const saved = {
     state: cls.state,
     netcon: cls.netcon,
@@ -264,7 +265,7 @@ function withFakeServer(queue, fn) {
     sock.driver = FAKE_DRIVER;
     sock.lastMessageTime = 1e9;
     sock.next = null;
-    net.set_net_activeSockets(sock);
+    net_state.net_activeSockets = sock;
 
     cls.state = ca_connected;
     cls.netcon = sock;
@@ -282,8 +283,8 @@ function withFakeServer(queue, fn) {
   } finally {
     performance.now = savedNow;
     net.net_drivers[FAKE_DRIVER] = savedDriver;
-    net.set_net_activeSockets(savedActive);
-    net.set_net_freeSockets(savedFree);
+    net_state.net_activeSockets = savedActive;
+    net_state.net_freeSockets = savedFree;
     cls.state = saved.state;
     cls.netcon = saved.netcon;
     cls.demoplayback = saved.demoplayback;

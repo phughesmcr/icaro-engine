@@ -6,6 +6,7 @@ const common = await import("../src/core/common.js");
 const host = await import("../src/games/quake/host.js");
 const cvar = await import("../src/core/cvar.js");
 const net = await import("../src/core/net.js");
+const { net_state } = await import("../src/core/net_state.ts");
 const { svs, sv, client_t } = await import("../src/games/quake/server.ts");
 const { svc_disconnect } = await import("../src/games/quake/protocol.js");
 
@@ -89,7 +90,7 @@ Deno.test("Host_PageHide: a listen server sends svc_disconnect to its players; s
     maxclients: svs.maxclients,
     clients: svs.clients,
     drivers: net.net_drivers.slice(0, 2),
-    numdrivers: net.net_numdrivers,
+    numdrivers: net_state.net_numdrivers,
     active: sv.active,
   };
 
@@ -97,7 +98,7 @@ Deno.test("Host_PageHide: a listen server sends svc_disconnect to its players; s
     const sock = new net.qsocket_t();
     sock.driver = 1;
     sock.disconnected = false;
-    net.set_net_activeSockets(sock);
+    net_state.net_activeSockets = sock;
     const c = new client_t();
     c.active = true;
     c.spawned = false; // no QuakeC to run
@@ -109,7 +110,7 @@ Deno.test("Host_PageHide: a listen server sends svc_disconnect to its players; s
   }
 
   try {
-    net.set_net_numdrivers(2);
+    net_state.net_numdrivers = 2;
     net.net_drivers[1] = driver;
 
     // Single player: the server keeps running
@@ -177,8 +178,8 @@ Deno.test("Host_PageHide: a listen server sends svc_disconnect to its players; s
     assertEqual(closed, 1, "connection closed");
     assertEqual(stuck.active, false, "player dropped");
   } finally {
-    net.set_net_activeSockets(null);
-    net.set_net_numdrivers(saved.numdrivers);
+    net_state.net_activeSockets = null;
+    net_state.net_numdrivers = saved.numdrivers;
     net.net_drivers[0] = saved.drivers[0];
     net.net_drivers[1] = saved.drivers[1];
     svs.maxclients = saved.maxclients;
