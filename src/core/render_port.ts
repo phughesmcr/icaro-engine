@@ -66,7 +66,7 @@ export interface RenderFrame {
 
   // Scene: references to client arrays.
   readonly visedicts: (entity_t | null)[]; // capacity MAX_VISEDICTS
-  numvisedicts: number; // get/set accessor over client.js cl_numvisedicts
+  numvisedicts: number; // get/set accessor over cl_state.cl_numvisedicts
   readonly dlights: readonly dlight_t[]; // MAX_DLIGHTS
   readonly lightstyles: readonly LightStyle[]; // MAX_LIGHTSTYLES
   readonly fog: RenderFog;

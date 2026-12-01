@@ -286,12 +286,7 @@ for (let i = 0; i < MAX_TEMP_ENTITIES; i++) {
 export const cl_beams = [];
 for (let i = 0; i < MAX_BEAMS; i++) cl_beams.push(new beam_t());
 
-export let cl_numvisedicts = 0;
 export const cl_visedicts = new Array(MAX_VISEDICTS).fill(null);
-
-export function set_cl_numvisedicts(val) {
-  cl_numvisedicts = val;
-}
 
 INPUT_RegisterPort({
   cl,

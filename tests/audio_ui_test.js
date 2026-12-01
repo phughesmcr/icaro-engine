@@ -9,6 +9,7 @@ const snd_dma = await import("../src/core/snd_dma.js");
 const console_ = await import("../src/core/console.js");
 const sbar = await import("../src/games/quake/sbar.js");
 const gl_screen = await import("../src/games/quake/gl_screen.js");
+import { menu_state } from "../src/games/quake/menu_state.ts";
 const menu = await import("../src/games/quake/menu.js");
 const draw = await import("../src/core/gl_draw.js");
 const { cl } = await import("../src/games/quake/client.js");
@@ -457,10 +458,10 @@ Deno.test("quit menu: NO by default, arrows and Enter, y disconnects, touch on Y
   withNewGameMenu((clock) => {
     // Enter on the default NO: back to the main menu, nothing issued
     cmd.Cmd_ExecuteString("menu_quit");
-    assertEqual(menu.m_state, menu.m_quit, "quit menu up");
+    assertEqual(menu_state.m_state, menu.m_quit, "quit menu up");
     menu.M_Keydown(keys.K_ENTER);
     cmd.Cbuf_Execute();
-    assertEqual(menu.m_state, menu.m_main, "NO: main menu");
+    assertEqual(menu_state.m_state, menu.m_main, "NO: main menu");
     assertEqual(issued.length, 0, "NO: no disconnect");
 
     // An arrow selects YES: Enter disconnects and shows the main menu
@@ -469,7 +470,7 @@ Deno.test("quit menu: NO by default, arrows and Enter, y disconnects, touch on Y
     menu.M_Keydown(keys.K_ENTER);
     cmd.Cbuf_Execute();
     assertEqual(issued.join(","), "disconnect", "YES disconnects");
-    assertEqual(menu.m_state, menu.m_main, "YES: main menu");
+    assertEqual(menu_state.m_state, menu.m_main, "YES: main menu");
     assertEqual(key_state.key_dest, keys.key_menu, "menu still up");
 
     // 'y' answers yes and 'n' no, as in C
@@ -488,18 +489,18 @@ Deno.test("quit menu: NO by default, arrows and Enter, y disconnects, touch on Y
     cmd.Cmd_ExecuteString("menu_quit");
     clock.now += 0.1;
     tapQuit(130, 112); // YES, too soon
-    assertEqual(menu.m_state, menu.m_quit, "early tap ignored");
+    assertEqual(menu_state.m_state, menu.m_quit, "early tap ignored");
     clock.now += 1;
     tapQuit(160, 20); // top half
     tapQuit(160, 180); // bottom half
     assertEqual(
-      menu.m_state,
+      menu_state.m_state,
       menu.m_quit,
       "taps away from the choices ignored",
     );
     tapQuit(180, 112); // NO
     cmd.Cbuf_Execute();
-    assertEqual(menu.m_state, menu.m_main, "NO tap: main menu");
+    assertEqual(menu_state.m_state, menu.m_main, "NO tap: main menu");
     assertEqual(issued.length, 0, "NO tap: no disconnect");
 
     cmd.Cmd_ExecuteString("menu_quit");
@@ -564,7 +565,7 @@ Deno.test("quit YES on the title screen leaves the demo loop alone", () => {
       menu.M_Keydown(121); // 'y'
       cmd.Cbuf_Execute();
       assertEqual(issued.length, 0, "no disconnect during the demo");
-      assertEqual(menu.m_state, menu.m_main, "main menu");
+      assertEqual(menu_state.m_state, menu.m_main, "main menu");
 
       cls.demoplayback = false; // a client in a remote game
       cmd.Cmd_ExecuteString("menu_quit");

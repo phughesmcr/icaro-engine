@@ -27,13 +27,11 @@ import {
   cl,
   cl_beams,
   cl_entities,
-  cl_numvisedicts,
   cl_temp_entities,
   cl_visedicts,
   MAX_BEAMS,
   MAX_TEMP_ENTITIES,
   MAX_VISEDICTS,
-  set_cl_numvisedicts,
 } from "./client.js";
 import { CL_AllocDlight } from "./cl_main.js";
 import {
@@ -45,6 +43,7 @@ import {
 } from "../../core/mathlib.ts";
 import { S_PrecacheSound, S_StartSound } from "../../core/snd_dma.js";
 import { cl_particles } from "./cl_frame.js";
+import { cl_state } from "./cl_state.ts";
 import { Mod_ForName } from "../../core/gl_model.js";
 
 let num_temp_entities = 0;
@@ -260,7 +259,7 @@ export function CL_ParseTEnt() {
 }
 
 function CL_NewTempEntity() {
-  if (cl_numvisedicts === MAX_VISEDICTS) {
+  if (cl_state.cl_numvisedicts === MAX_VISEDICTS) {
     return null;
   }
   if (num_temp_entities === MAX_TEMP_ENTITIES) {
@@ -280,8 +279,8 @@ function CL_NewTempEntity() {
   ent.angles.fill(0);
 
   num_temp_entities++;
-  cl_visedicts[cl_numvisedicts] = ent;
-  set_cl_numvisedicts(cl_numvisedicts + 1);
+  cl_visedicts[cl_state.cl_numvisedicts] = ent;
+  cl_state.cl_numvisedicts++;
 
   ent.colormap = null; // vid.colormap
   return ent;

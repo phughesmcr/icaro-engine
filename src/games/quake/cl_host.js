@@ -96,12 +96,8 @@ import {
 import { R_Efrag_SetExternals } from "../../core/gl_refrag.js";
 import { Fog_Init } from "../../core/gl_fog.js";
 import { vec3_origin, VectorCopy } from "../../core/mathlib.ts";
-import {
-  cl_frame,
-  cl_listener,
-  cl_world,
-  set_cl_renderer,
-} from "./cl_frame.js";
+import { cl_frame, cl_listener, cl_world } from "./cl_frame.js";
+import { cl_state } from "./cl_state.ts";
 import { Host_SetClientHooks } from "./host.js";
 import { Host_Cmd_SetClientHooks } from "./host_cmd.js";
 import { key_state } from "../../core/key_state.ts";
@@ -136,7 +132,7 @@ export function CL_Host_Register(platform = {}) {
 
   // The client's frame and world, bound once; the renderer reads them every
   // frame (2.1, 2.2). Sound reads the listener (2.4).
-  set_cl_renderer(renderer);
+  cl_state.cl_renderer = renderer;
   if (renderer !== null) renderer.bind(cl_frame, cl_world);
   S_SetListener(cl_listener);
 

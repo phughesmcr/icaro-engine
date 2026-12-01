@@ -51,16 +51,15 @@ import {
   CL_GetPredictedPlayer,
   CL_GetValidSequence,
   cl_nopred,
-  cl_prediction_active,
   cl_simangles,
-  cl_simonground,
   cl_simorg,
   cl_simvel,
 } from "./cl_pred.js";
 import { PF_NOCLIP } from "./protocol.js";
 import { isXRActive } from "../../platform/vid_state.ts";
 import { INPUT_RegisterPort } from "../../platform/input_port.ts";
-import { cl_frame, cl_renderer, v_blend } from "./cl_frame.js";
+import { cl_frame, v_blend } from "./cl_frame.js";
+import { cl_state } from "./cl_state.ts";
 
 export { v_blend };
 
@@ -196,7 +195,7 @@ const _calcrefdef_angles = new Float32Array(3);
  */
 export function V_UsePrediction() {
   return (sv.active === false) && (cls.demoplayback === false) &&
-    (cl_nopred.value === 0) && cl_prediction_active;
+    (cl_nopred.value === 0) && cl_state.cl_prediction_active;
 }
 
 // V_CalcBob
@@ -242,7 +241,7 @@ export function V_CalcBob() {
   }
 
   // QuakeWorld: when in air, keep returning old bob value
-  if (cl_simonground === -1) {
+  if (cl_state.cl_simonground === -1) {
     return _bob;
   }
 
@@ -961,7 +960,9 @@ export function V_CalcRefdef() {
   // no smoothing in noclip, where FL_ONGROUND stays set and flying up
   // lagged the view. Ironwail tests noclip_anglehack, which is only set
   // where the server runs, so also check the view player's PF_NOCLIP.
-  const onGround = usePrediction ? (cl_simonground !== -1) : cl.onground;
+  const onGround = usePrediction ?
+    (cl_state.cl_simonground !== -1) :
+    cl.onground;
   if (V_InNoclip() === false && onGround && playerorg[2] - _oldz > 0) {
     let steptime = cl.time - cl.oldtime;
     if (steptime < 0) {
@@ -1022,7 +1023,7 @@ export function V_RenderView() {
     }
   }
 
-  if (cl_renderer === null) return;
+  if (cl_state.cl_renderer === null) return;
 
   // The renderer reads these from the frame, not from client state
   // (docs/engine-interfaces.md 2.1)
@@ -1037,14 +1038,14 @@ export function V_RenderView() {
   // early (r_norefresh, no world), which left the blend alone before too.
   // Deviation (engine-interfaces 4.5): the two calls now run before
   // R_AnimateLight and the r_framecount increment, not after.
-  const contents = cl_renderer.beginView(r_refdef.vieworg);
+  const contents = cl_state.cl_renderer.beginView(r_refdef.vieworg);
   if (contents !== 0) {
     V_SetContentsColor(contents);
     V_CalcBlend();
   }
 
   // R_PushDlights then R_RenderView, which returns early on refused frames
-  cl_renderer.renderView(cl_frame);
+  cl_state.cl_renderer.renderView(cl_frame);
 }
 
 export function V_Init() {

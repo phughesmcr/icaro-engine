@@ -17,10 +17,12 @@ const { CL_TEntSRand, CL_TEntRand, CL_UpdateTEnts } = await import(
   "../src/games/quake/cl_tent.js"
 );
 const { V_SetContentsColor } = await import("../src/games/quake/view.js");
+import { sbar_state } from "../src/games/quake/sbar_state.ts";
 const sbar = await import("../src/games/quake/sbar.js");
 const { Draw_GetVirtualWidth, Draw_GetVirtualHeight } = await import(
   "../src/core/gl_draw.js"
 );
+import { cl_state } from "../src/games/quake/cl_state.ts";
 const client = await import("../src/games/quake/client.js");
 const { cl, cls, CSHIFT_CONTENTS } = client;
 const net = await import("../src/core/net.js");
@@ -289,7 +291,7 @@ Deno.test("CL_UpdateTEnts rolls a beam the same way while cl.time stands still",
     b.end.set([0, 0, 100]);
 
     const rolls = () => {
-      client.set_cl_numvisedicts(0);
+      cl_state.cl_numvisedicts = 0;
       CL_UpdateTEnts();
       return [0, 1, 2, 3].map((i) => client.cl_temp_entities[i].angles[2]).join(
         ",",
@@ -306,7 +308,7 @@ Deno.test("CL_UpdateTEnts rolls a beam the same way while cl.time stands still",
     b.endtime = saved.endtime;
     cl.time = saved.time;
     cl.viewentity = saved.viewentity;
-    client.set_cl_numvisedicts(0);
+    cl_state.cl_numvisedicts = 0;
   }
 });
 
@@ -353,11 +355,11 @@ Deno.test("intermission screen is centred and the status bar is hidden", () => {
     );
 
     pics.length = 0;
-    sbar.set_sb_lines(48);
+    sbar_state.sb_lines = 48;
     sbar.Sbar_Draw();
     assertEqual(pics.length, 0, "Sbar_Draw draws nothing during intermission");
   } finally {
-    sbar.set_sb_lines(0);
+    sbar_state.sb_lines = 0;
     sbar.Sbar_SetExternals({ cl });
     if (!hadWindow) delete globalThis.window;
   }

@@ -68,6 +68,7 @@ import {
   STAT_TOTALSECRETS,
 } from "./quakedef.js";
 import { host_timing } from "./host_state.ts";
+import { sbar_state } from "./sbar_state.ts";
 
 // STATUS BAR CONSTANTS
 
@@ -110,10 +111,6 @@ let sb_face_invuln = null;
 let sb_face_invis_invuln = null;
 
 let sb_showscores = false;
-export let sb_lines = 0; // scan lines to draw
-export function set_sb_lines(v) {
-  sb_lines = v;
-}
 
 // Rogue mission pack
 const rsb_invbar = new Array(2).fill(null);
@@ -1412,7 +1409,7 @@ export function Sbar_GetFootprint() {
 
   if (
     _cl.intermission || scr_viewsize.value >= 120 ||
-    (!modern && sb_lines === 0)
+    (!modern && sbar_state.sb_lines === 0)
   ) {
     return Sbar_FootprintEnd(0);
   }
@@ -1422,7 +1419,7 @@ export function Sbar_GetFootprint() {
     const scale = Draw_GetCanvasScale(scr_sbarscale.value);
     const w = Math.ceil(physW / scale);
     const h = Math.ceil(physH / scale);
-    const lines = modern || sb_showscores ? SBAR_HEIGHT : sb_lines;
+    const lines = modern || sb_showscores ? SBAR_HEIGHT : sbar_state.sb_lines;
     const x = _cl.gametype === GAME_DEATHMATCH ? 0 : (w - 320) >> 1;
     n = Sbar_FootprintRect(n, scale / dpr, x, h - lines, 320, lines);
   } else {
@@ -1535,7 +1532,7 @@ export function Sbar_Draw() {
     return;
   }
 
-  if (sb_lines > 24) {
+  if (sbar_state.sb_lines > 24) {
     Sbar_DrawInventory();
     if (_cl.maxclients !== 1) {
       Sbar_DrawFrags();
@@ -1546,7 +1543,7 @@ export function Sbar_Draw() {
     Sbar_DrawPicAlpha(0, 0, sb_scorebar, scr_sbaralpha.value); //johnfitz -- scr_sbaralpha
     Sbar_DrawScoreboard();
     sb_updates = 0;
-  } else if (sb_lines > 0) {
+  } else if (sbar_state.sb_lines > 0) {
     Sbar_DrawPicAlpha(0, 0, sb_sbar, scr_sbaralpha.value); //johnfitz -- scr_sbaralpha
 
     // keys (hipnotic only)
@@ -1699,7 +1696,7 @@ function Sbar_DeathmatchOverlay() {
 }
 
 export function Sbar_MiniDeathmatchOverlay() {
-  if (_vid.width < 512 || sb_lines === 0) {
+  if (_vid.width < 512 || sbar_state.sb_lines === 0) {
     return;
   }
 
@@ -1709,8 +1706,8 @@ export function Sbar_MiniDeathmatchOverlay() {
   Sbar_SortFrags();
 
   // draw the text
-  let y = _vid.height - sb_lines;
-  const numlines = Math.floor(sb_lines / 8);
+  let y = _vid.height - sbar_state.sb_lines;
+  const numlines = Math.floor(sbar_state.sb_lines / 8);
   if (numlines < 3) {
     return;
   }

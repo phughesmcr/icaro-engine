@@ -250,9 +250,9 @@ import {
 } from "./cl_pred.js";
 
 // QuakeWorld model precache indices (set during CL_ParseServerInfo)
-export let cl_playerindex = -1;
 import { vid } from "../../platform/vid_state.ts";
-import { cl_frame, cl_particles, cl_renderer, cl_world } from "./cl_frame.js";
+import { cl_frame, cl_particles, cl_world } from "./cl_frame.js";
+import { cl_state } from "./cl_state.ts";
 import {
   LERP_FINISH,
   LERP_MOVESTEP,
@@ -647,7 +647,7 @@ export function CL_ParseServerInfo() {
   cl.model_precache.fill(null);
   const model_precache = [];
   model_precache[0] = "";
-  cl_playerindex = -1;
+  cl_state.cl_playerindex = -1;
   let nummodels;
   for (nummodels = 1;; nummodels++) {
     const s = MSG_ReadString();
@@ -661,7 +661,7 @@ export function CL_ParseServerInfo() {
     model_precache[nummodels] = s;
 
     if (s === "progs/player.mdl") {
-      cl_playerindex = nummodels;
+      cl_state.cl_playerindex = nummodels;
     }
   }
 
@@ -750,11 +750,11 @@ export function CL_ParseServerInfo() {
   // Client state since the Renderer port: filled before the warm-up so its
   // frame carries the map's fog (#346).
   Fog_NewMap(cl.worldmodel);
-  if (cl_renderer !== null) {
-    cl_renderer.session.newMap(cl_world);
+  if (cl_state.cl_renderer !== null) {
+    cl_state.cl_renderer.session.newMap(cl_world);
     // web-only: compile the level's shaders behind the plaque
     Fog_FillFrame();
-    cl_renderer.session.warmup(cl_frame);
+    cl_state.cl_renderer.session.warmup(cl_frame);
   } else {
     // R_NewMap's efrag clear, which a client with no renderer still needs
     R_ClearLeafEfrags(cl.worldmodel);
@@ -1812,7 +1812,7 @@ function CL_ParsePlayerInfo() {
   }
 
   // Read optional model (default to player model if not specified)
-  let modelindex = cl_playerindex;
+  let modelindex = cl_state.cl_playerindex;
   if (flags & PF_MODEL) { // a short (MAX_MODELS 4096); only Icaro servers send playerinfo
     modelindex = MSG_ReadShort() & 0xFFFF;
   }
@@ -1871,8 +1871,11 @@ function CL_ParsePlayerInfo() {
  * from cl.scores itself.
  */
 function CL_TranslatePlayerSkin(slot) {
-  if (cl_renderer !== null) {
-    cl_renderer.session.translatePlayerSkin(slot, cl.scores[slot].colors);
+  if (cl_state.cl_renderer !== null) {
+    cl_state.cl_renderer.session.translatePlayerSkin(
+      slot,
+      cl.scores[slot].colors,
+    );
   }
 }
 
@@ -2223,7 +2226,9 @@ function CL_Parse_svc_spawnstaticsound_icaro(_cmd) {
 
 function CL_Parse_svc_skybox(_cmd) {
   const name = MSG_ReadString();
-  if (cl_renderer !== null) cl_renderer.session.loadSkyBox(name);
+  if (cl_state.cl_renderer !== null) {
+    cl_state.cl_renderer.session.loadSkyBox(name);
+  }
 }
 
 function CL_Parse_svc_bf(_cmd) {

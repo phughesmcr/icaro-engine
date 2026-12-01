@@ -6,6 +6,7 @@ await import("../src/render/gl_rsurf.js");
 globalThis.window = { devicePixelRatio: 1 }; // gl_draw.js sizes the virtual screen from it
 
 const scr = await import("../src/games/quake/gl_screen.js");
+import { sbar_state } from "../src/games/quake/sbar_state.ts";
 const sbar = await import("../src/games/quake/sbar.js");
 const common = await import("../src/core/common.js");
 const cmd = await import("../src/core/cmd.js");
@@ -176,14 +177,14 @@ Deno.test("Sbar_GetFootprint gives the HUD's area in CSS pixels", () => {
   sbar.Sbar_SetExternals({ cl, vid: { width: 640, height: 480 } });
   const old = scr.scr_hudstyle.string;
   const oldScale = scr.scr_sbarscale.value;
-  const oldLines = sbar.sb_lines;
+  const oldLines = sbar_state.sb_lines;
   const used = (rects) => rects.filter((r) => r.w > 0 && r.h > 0);
   try {
     scr.scr_sbarscale.value = 0;
 
     // classic at the automatic 2x scale: 320 x 48 centred at the bottom
     Cvar_Set("hudstyle", "0");
-    sbar.set_sb_lines(48);
+    sbar_state.sb_lines = 48;
     let rects = sbar.Sbar_GetFootprint();
     assertEqual(rects.length, 4, "a fixed array");
     let r = used(rects);
@@ -193,12 +194,12 @@ Deno.test("Sbar_GetFootprint gives the HUD's area in CSS pixels", () => {
       "0,384,640,96",
       "classic bar",
     );
-    sbar.set_sb_lines(0);
+    sbar_state.sb_lines = 0;
     assertEqual(used(sbar.Sbar_GetFootprint()).length, 0, "viewsize 120");
 
     // hudstyle 2 on CANVAS_SBAR2 at 640 / 400 = 1.6: the bottom corners and
     // the weapon column
-    sbar.set_sb_lines(48);
+    sbar_state.sb_lines = 48;
     Cvar_Set("hudstyle", "2");
     rects = sbar.Sbar_GetFootprint();
     r = used(rects);
@@ -224,6 +225,6 @@ Deno.test("Sbar_GetFootprint gives the HUD's area in CSS pixels", () => {
   } finally {
     Cvar_Set("hudstyle", old);
     scr.scr_sbarscale.value = oldScale;
-    sbar.set_sb_lines(oldLines);
+    sbar_state.sb_lines = oldLines;
   }
 });

@@ -3,6 +3,7 @@ await import("../src/render/gl_rsurf.js");
 
 const cmd = await import("../src/core/cmd.js");
 const keys = await import("../src/core/keys.js");
+import { menu_state } from "../src/games/quake/menu_state.ts";
 const menu = await import("../src/games/quake/menu.js");
 
 function assertEqual(actual, expected, message) {
@@ -64,7 +65,7 @@ Deno.test("load menu discovers and opens browser save slots", () => {
     });
 
     cmd.Cmd_ExecuteString("menu_load");
-    assertEqual(menu.m_state, menu.m_load, "load menu state");
+    assertEqual(menu_state.m_state, menu.m_load, "load menu state");
     assertEqual(keyDestination, keys.key_menu, "load menu key destination");
     menu.M_Draw();
     const drawnComment = String.fromCharCode(...glyphs.slice(0, 39));
@@ -73,7 +74,7 @@ Deno.test("load menu discovers and opens browser save slots", () => {
     menu.M_Keydown(keys.K_ENTER);
     cmd.Cbuf_Execute();
     assertEqual(loadedSlot, "s0", "selected save slot");
-    assertEqual(menu.m_state, menu.m_none, "closed load menu state");
+    assertEqual(menu_state.m_state, menu.m_none, "closed load menu state");
     assertEqual(keyDestination, keys.key_game, "game key destination");
   } finally {
     if (oldStorageDescriptor === undefined) {

@@ -27,6 +27,7 @@ import { PF_FLY, PF_NOCLIP, PF_TELEPORT, PS_BOX, PS_BSP } from "./protocol.js";
 import { sv } from "./host.js";
 import { CL_MoveAngles, CL_QuantizeAngle } from "./cl_input.js";
 import { host_timing } from "./host_state.ts";
+import { cl_state } from "./cl_state.ts";
 
 // CVars
 export const cl_nopred = new cvar_t("cl_nopred", "0");
@@ -190,11 +191,6 @@ let has_server_state = false; // Have authoritative local player state for predi
 export const cl_simorg = new Float32Array(3); // Simulated/predicted origin
 export const cl_simvel = new Float32Array(3); // Simulated/predicted velocity
 export const cl_simangles = new Float32Array(3); // Simulated angles
-export let cl_simonground = -1; // Predicted onground state: -1 = in air, >= 0 = on ground
-export function set_cl_simonground(v) {
-  cl_simonground = v;
-}
-export let cl_prediction_active = false; // true once CL_PredictMove has produced valid output
 
 // Estimated latency for timing
 let cls_latency = 0;
@@ -562,7 +558,7 @@ export function CL_SetUpPlayerPrediction(dopred) {
 
     // For the local player, use our predicted position
     if (j + 1 === cl.viewentity) {
-      if (cl_prediction_active) {
+      if (cl_state.cl_prediction_active) {
         VectorCopy(cl_simorg, pplayer.origin);
         VectorCopy(cl_simvel, pplayer.velocity);
       } else {
@@ -1107,8 +1103,8 @@ export function CL_PredictMove() {
   ) {
     VectorCopy(from.playerstate.velocity, cl_simvel);
     VectorCopy(from.playerstate.origin, cl_simorg);
-    cl_simonground = from.playerstate.onground ? 0 : -1;
-    cl_prediction_active = true;
+    cl_state.cl_simonground = from.playerstate.onground ? 0 : -1;
+    cl_state.cl_prediction_active = true;
     return;
   }
 
@@ -1160,8 +1156,8 @@ export function CL_PredictMove() {
   if (partial) {
     VectorCopy(_partialstate.velocity, cl_simvel);
     VectorCopy(_partialstate.origin, cl_simorg);
-    cl_simonground = _partialstate.onground ? 0 : -1;
-    cl_prediction_active = true;
+    cl_state.cl_simonground = _partialstate.onground ? 0 : -1;
+    cl_state.cl_prediction_active = true;
     return;
   }
 
@@ -1188,8 +1184,8 @@ export function CL_PredictMove() {
       // Teleported, so don't lerp
       VectorCopy(to.playerstate.velocity, cl_simvel);
       VectorCopy(to.playerstate.origin, cl_simorg);
-      cl_simonground = to.playerstate.onground ? 0 : -1;
-      cl_prediction_active = true;
+      cl_state.cl_simonground = to.playerstate.onground ? 0 : -1;
+      cl_state.cl_prediction_active = true;
       return;
     }
   }
@@ -1203,8 +1199,8 @@ export function CL_PredictMove() {
   }
 
   // Set predicted onground state (use the latest predicted frame)
-  cl_simonground = to.playerstate.onground ? 0 : -1;
-  cl_prediction_active = true;
+  cl_state.cl_simonground = to.playerstate.onground ? 0 : -1;
+  cl_state.cl_prediction_active = true;
 }
 
 /**
@@ -1253,8 +1249,8 @@ export function CL_ResetPrediction() {
   cl_simorg.fill(0);
   cl_simvel.fill(0);
   cl_simangles.fill(0);
-  cl_simonground = -1;
-  cl_prediction_active = false;
+  cl_state.cl_simonground = -1;
+  cl_state.cl_prediction_active = false;
 
   for (let i = 0; i < UPDATE_BACKUP; i++) {
     frames[i].sequence = -1;

@@ -8,6 +8,7 @@ globalThis.window = { devicePixelRatio: 1 }; // gl_draw.js sizes the virtual scr
 const cmd = await import("../src/core/cmd.js");
 const cvar = await import("../src/core/cvar.js");
 const keys = await import("../src/core/keys.js");
+import { menu_state } from "../src/games/quake/menu_state.ts";
 const menu = await import("../src/games/quake/menu.js");
 const draw = await import("../src/core/gl_draw.js");
 const screen = await import("../src/games/quake/gl_screen.js");
@@ -51,7 +52,7 @@ function clickMain(x, y) {
   cmd.Cmd_ExecuteString("menu_main");
   menu.M_MouseButton(x, y, W, H);
   menu.M_Keydown(keys.K_MOUSE1);
-  return menu.m_state;
+  return menu_state.m_state;
 }
 
 Deno.test("scr_menuscale is registered, archived and automatic by default", () => {

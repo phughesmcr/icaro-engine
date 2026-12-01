@@ -58,7 +58,6 @@ import {
   M_CvarWhen_Applies,
 } from "./menu_cvars.js";
 import {
-  scr_con_current,
   SCR_DrawYesNo,
   SCR_ModalMessage,
   SCR_ModalYesNoAt,
@@ -92,6 +91,8 @@ import { NET_RegisterPort } from "../../platform/net_framing.ts";
 import { Room_ExitRuleValues } from "./room_rules.js";
 import { gl_texfilter } from "../../core/gl_texfilter_state.ts";
 import { key_state } from "../../core/key_state.ts";
+import { menu_state } from "./menu_state.ts";
+import { scr_state } from "./scr_state.ts";
 
 // MENU STATES
 
@@ -119,8 +120,6 @@ export const m_touch = 20;
 export const m_advanced = 21; // web-only: the Advanced page list
 export const m_advpage = 22; // web-only: one Advanced page
 
-export let m_state = m_none;
-export let m_entersound = false;
 let m_recursiveDraw = false;
 
 let m_return_state = 0;
@@ -600,11 +599,11 @@ export function M_ConnectionError(reason) {
 
   if (m_return_onerror) {
     // Return to the menu we came from
-    m_state = m_return_state;
+    menu_state.m_state = m_return_state;
     m_return_onerror = false;
   } else {
     // Fall back to Multiplayer menu (for URL-based joins that bypass menu)
-    m_state = m_multiplayer;
+    menu_state.m_state = m_multiplayer;
   }
 }
 
@@ -939,16 +938,16 @@ function M_BuildTranslationTable(top, bottom) {
 }
 
 export function M_ToggleMenu_f() {
-  m_entersound = true;
+  menu_state.m_entersound = true;
 
   if (getKeyDest() === key_menu) {
-    if (m_state !== m_main) {
+    if (menu_state.m_state !== m_main) {
       M_Menu_Main_f();
       return;
     }
 
     setKeyDest(key_game);
-    m_state = m_none;
+    menu_state.m_state = m_none;
     return;
   }
 
@@ -982,8 +981,8 @@ export function M_Menu_Main_f() {
   }
 
   setKeyDest(key_menu);
-  m_state = m_main;
-  m_entersound = true;
+  menu_state.m_state = m_main;
+  menu_state.m_entersound = true;
 }
 
 function M_Main_Draw() {
@@ -1030,7 +1029,7 @@ function M_Main_Key(key) {
   switch (key) {
     case K_ESCAPE:
       setKeyDest(key_game);
-      m_state = m_none;
+      menu_state.m_state = m_none;
       _cls.demonum = m_save_demonum;
       if (_cls.demonum !== -1 && !_cls.demoplayback && _cls.state !== 2) { // ca_connected
         if (_CL_NextDemo) _CL_NextDemo();
@@ -1052,7 +1051,7 @@ function M_Main_Key(key) {
       break;
 
     case K_ENTER: {
-      m_entersound = true;
+      menu_state.m_entersound = true;
 
       // Adjust cursor for menu action - if in-game, cursor 0 is Continue
       const actionCursor = inGame ? m_main_cursor - 1 : m_main_cursor;
@@ -1060,7 +1059,7 @@ function M_Main_Key(key) {
       if (inGame && m_main_cursor === 0) {
         // Continue - return to game
         setKeyDest(key_game);
-        m_state = m_none;
+        menu_state.m_state = m_none;
         break;
       }
 
@@ -1096,8 +1095,8 @@ const SINGLEPLAYER_ITEMS = 3;
 
 function M_Menu_SinglePlayer_f() {
   setKeyDest(key_menu);
-  m_state = m_singleplayer;
-  m_entersound = true;
+  menu_state.m_state = m_singleplayer;
+  menu_state.m_entersound = true;
 }
 
 function M_SinglePlayer_Draw() {
@@ -1152,7 +1151,7 @@ function M_SinglePlayer_Key(key) {
       break;
 
     case K_ENTER:
-      m_entersound = true;
+      menu_state.m_entersound = true;
 
       switch (m_singleplayer_cursor) {
         case 0:
@@ -1218,8 +1217,8 @@ function M_ScanSaves() {
 }
 
 function M_Menu_Load_f() {
-  m_entersound = true;
-  m_state = m_load;
+  menu_state.m_entersound = true;
+  menu_state.m_state = m_load;
   setKeyDest(key_menu);
   M_ScanSaves();
 }
@@ -1235,8 +1234,8 @@ function M_Menu_Save_f() {
     return;
   }
 
-  m_entersound = true;
-  m_state = m_save;
+  menu_state.m_entersound = true;
+  menu_state.m_state = m_save;
   setKeyDest(key_menu);
   M_ScanSaves();
 }
@@ -1286,7 +1285,7 @@ function M_Load_Key(k) {
       if (!loadable[load_cursor]) {
         return;
       }
-      m_state = m_none;
+      menu_state.m_state = m_none;
       setKeyDest(key_game);
       if (_IN_RequestPointerLock) _IN_RequestPointerLock();
       if (_SCR_BeginLoadingPlaque) _SCR_BeginLoadingPlaque();
@@ -1317,7 +1316,7 @@ function M_Save_Key(k) {
       M_Menu_SinglePlayer_f();
       break;
     case K_ENTER:
-      m_state = m_none;
+      menu_state.m_state = m_none;
       setKeyDest(key_game);
       Cbuf_AddText("save s" + load_cursor + "\n");
       return;
@@ -1347,8 +1346,8 @@ const MULTIPLAYER_ITEMS = 3;
 
 function M_Menu_MultiPlayer_f() {
   setKeyDest(key_menu);
-  m_state = m_multiplayer;
-  m_entersound = true;
+  menu_state.m_state = m_multiplayer;
+  menu_state.m_entersound = true;
   m_return_reason = "";
 }
 
@@ -1391,7 +1390,7 @@ function M_MultiPlayer_Key(key) {
       }
       break;
     case K_ENTER:
-      m_entersound = true;
+      menu_state.m_entersound = true;
       switch (m_multiplayer_cursor) {
         case 0:
           // Join Game -> LAN Config (room list)
@@ -1414,8 +1413,8 @@ function M_MultiPlayer_Key(key) {
 
 function M_Menu_LanConfig_f() {
   setKeyDest(key_menu);
-  m_state = m_lanconfig;
-  m_entersound = true;
+  menu_state.m_state = m_lanconfig;
+  menu_state.m_entersound = true;
 
   slist_cursor = 0;
   slist_code = "";
@@ -1595,18 +1594,18 @@ function M_LanConfig_Join(roomId) {
   }
 
   // Join selected room
-  m_entersound = true;
+  menu_state.m_entersound = true;
 
   // Update browser URL so user can share it
   history.replaceState(null, "", Sys_PageURL(roomId));
 
   // Set up error return
-  m_return_state = m_state;
+  m_return_state = menu_state.m_state;
   m_return_onerror = true;
 
   // Close menu and connect
   setKeyDest(key_game);
-  m_state = m_none;
+  menu_state.m_state = m_none;
   Cbuf_AddText('connect "' + connectUrl + '"\n');
 }
 
@@ -1625,8 +1624,8 @@ function M_Menu_GameOptions_f() {
   }
   m_return_reason = "";
   setKeyDest(key_menu);
-  m_state = m_gameoptions;
-  m_entersound = true;
+  menu_state.m_state = m_gameoptions;
+  menu_state.m_entersound = true;
 
   if (maxplayers === 0) {
     maxplayers = svs.maxclients;
@@ -1928,7 +1927,7 @@ function M_HostInBrowser(mapName) {
   Cbuf_AddText("map " + mapName + "\n");
 
   setKeyDest(key_game);
-  m_state = m_none;
+  menu_state.m_state = m_none;
 
   _NET_HostRoom(
     {
@@ -1977,7 +1976,7 @@ function M_CancelCreateRoom() {
 // True when the reply for token should still be acted on.
 function M_CreateRoomCurrent(token) {
   return m_createroom_pending === true && token === m_createroom_token &&
-    m_state === m_gameoptions && getKeyDest() !== key_game;
+    menu_state.m_state === m_gameoptions && getKeyDest() !== key_game;
 }
 
 // A reply that came after the player left the menu by a path that didn't
@@ -2125,7 +2124,7 @@ function M_GameOptions_Key(key) {
 
             // Dismiss the menu before connecting (like original Quake)
             setKeyDest(key_game);
-            m_state = m_none;
+            menu_state.m_state = m_none;
 
             // Connect to the remote server as a client (not local game)
             // The remote server is the authoritative game server
@@ -2292,8 +2291,8 @@ let m_options_cursor = 0;
 
 function M_Menu_Options_f() {
   setKeyDest(key_menu);
-  m_state = m_options;
-  m_entersound = true;
+  menu_state.m_state = m_options;
+  menu_state.m_entersound = true;
 }
 
 function M_Options_Draw() {
@@ -2378,13 +2377,13 @@ function M_Options_Key(key) {
       M_Menu_Main_f();
       break;
     case K_ENTER:
-      m_entersound = true;
+      menu_state.m_entersound = true;
       switch (m_options_cursor) {
         case 0:
           M_Menu_Keys_f();
           break;
         case 1:
-          m_state = m_none;
+          menu_state.m_state = m_none;
           Con_ToggleConsole_f();
           break;
         case 14:
@@ -2535,8 +2534,8 @@ let m_touch_cursor = 0;
 
 function M_Menu_Touch_f() {
   setKeyDest(key_menu);
-  m_state = m_touch;
-  m_entersound = true;
+  menu_state.m_state = m_touch;
+  menu_state.m_entersound = true;
 }
 
 function M_TouchItem_IsSlider(item) {
@@ -2615,7 +2614,7 @@ function M_Touch_Key(key) {
       M_Menu_Options_f();
       break;
     case K_ENTER:
-      m_entersound = true;
+      menu_state.m_entersound = true;
       M_TouchItem_Adjust(touchItems[m_touch_cursor], 1);
       break;
     case K_UPARROW:
@@ -2710,8 +2709,8 @@ function M_Advanced_ListPages() {
 function M_Menu_Advanced_f() {
   M_Advanced_ListPages();
   setKeyDest(key_menu);
-  m_state = m_advanced;
-  m_entersound = true;
+  menu_state.m_state = m_advanced;
+  menu_state.m_entersound = true;
 }
 
 // The pages leave out the Quake plaque, as the Keys menu does: their
@@ -2794,8 +2793,8 @@ function M_AdvPage_Open(i) {
   adv_scroll = 0;
 
   setKeyDest(key_menu);
-  m_state = m_advpage;
-  m_entersound = true;
+  menu_state.m_state = m_advpage;
+  menu_state.m_entersound = true;
 }
 
 // Keep the cursor row on screen (as M_Keys_AutoScroll)
@@ -3041,8 +3040,8 @@ function M_UnbindCommand(command) {
 
 function M_Menu_Keys_f() {
   setKeyDest(key_menu);
-  m_state = m_keys;
-  m_entersound = true;
+  menu_state.m_state = m_keys;
+  menu_state.m_entersound = true;
 }
 
 // Ironwail M_List_AutoScroll: keep the cursor row on screen
@@ -3213,8 +3212,8 @@ const NUM_SETUP_CMDS = 4;
 
 function M_Menu_Setup_f() {
   setKeyDest(key_menu);
-  m_state = m_setup;
-  m_entersound = true;
+  menu_state.m_state = m_setup;
+  menu_state.m_entersound = true;
 
   // Initialize from current values
   setup_myname = _cl_name ? _cl_name.string : "player";
@@ -3330,7 +3329,7 @@ function M_Setup_Key(key) {
       if (setup_top !== setup_oldtop || setup_bottom !== setup_oldbottom) {
         Cbuf_AddText("color " + setup_top + " " + setup_bottom + "\n");
       }
-      m_entersound = true;
+      menu_state.m_entersound = true;
       M_Menu_MultiPlayer_f();
 
       break;
@@ -3383,8 +3382,8 @@ const NUM_HELP_PAGES = 6;
 
 function M_Menu_Help_f() {
   setKeyDest(key_menu);
-  m_state = m_help;
-  m_entersound = true;
+  menu_state.m_state = m_help;
+  menu_state.m_entersound = true;
   help_page = 0;
 }
 
@@ -3401,7 +3400,7 @@ function M_Help_Key(key) {
 
     case K_UPARROW:
     case K_RIGHTARROW:
-      m_entersound = true;
+      menu_state.m_entersound = true;
       if (++help_page >= NUM_HELP_PAGES) {
         help_page = 0;
       }
@@ -3409,7 +3408,7 @@ function M_Help_Key(key) {
 
     case K_DOWNARROW:
     case K_LEFTARROW:
-      m_entersound = true;
+      menu_state.m_entersound = true;
       if (--help_page < 0) {
         help_page = NUM_HELP_PAGES - 1;
       }
@@ -3429,8 +3428,8 @@ function M_OpenCreditsSource() {
 
 function M_Menu_Credits_f() {
   setKeyDest(key_menu);
-  m_state = m_credits;
-  m_entersound = true;
+  menu_state.m_state = m_credits;
+  menu_state.m_entersound = true;
 }
 
 function M_Credits_Draw() {
@@ -3485,8 +3484,8 @@ const QUIT_YESNO_Y = 108; // the text box's last line
 
 function M_Menu_Quit_f() {
   setKeyDest(key_menu);
-  m_state = m_quit;
-  m_entersound = true;
+  menu_state.m_state = m_quit;
+  menu_state.m_entersound = true;
   m_quit_yes = false;
   m_modal_time = _realtime_get();
 }
@@ -3551,8 +3550,8 @@ function M_Quit_Key(key) {
 
 function M_Menu_Video_f() {
   setKeyDest(key_menu);
-  m_state = m_video;
-  m_entersound = true;
+  menu_state.m_state = m_video;
+  menu_state.m_entersound = true;
 }
 
 function M_Video_Draw() {
@@ -3643,12 +3642,12 @@ export function M_Keydown(key) {
         key = K_ESCAPE;
         break;
       case K_MWHEELUP:
-        if (ui_mouse.value === 0 || m_state === m_quit) return; // don't scroll onto YES
-        if (m_state !== m_keys) key = K_UPARROW;
+        if (ui_mouse.value === 0 || menu_state.m_state === m_quit) return; // don't scroll onto YES
+        if (menu_state.m_state !== m_keys) key = K_UPARROW;
         break;
       case K_MWHEELDOWN:
-        if (ui_mouse.value === 0 || m_state === m_quit) return;
-        if (m_state !== m_keys) key = K_DOWNARROW;
+        if (ui_mouse.value === 0 || menu_state.m_state === m_quit) return;
+        if (menu_state.m_state !== m_keys) key = K_DOWNARROW;
         break;
       default:
         if ((key >= K_MOUSE1 && key <= K_MOUSE3) || key === K_MOUSE5) return;
@@ -3656,7 +3655,7 @@ export function M_Keydown(key) {
     }
   }
 
-  switch (m_state) {
+  switch (menu_state.m_state) {
     case m_none:
       return;
     case m_main:
@@ -3716,12 +3715,12 @@ export function M_Keydown(key) {
 }
 
 export function M_Draw() {
-  if (m_state === m_none || getKeyDest() !== key_menu) {
+  if (menu_state.m_state === m_none || getKeyDest() !== key_menu) {
     return;
   }
 
   if (!m_recursiveDraw) {
-    if (scr_con_current) {
+    if (scr_state.scr_con_current) {
       if (_Draw_ConsoleBackground) _Draw_ConsoleBackground(_vid.height);
     } else {
       if (_Draw_FadeScreen) _Draw_FadeScreen();
@@ -3737,15 +3736,15 @@ export function M_Draw() {
     Draw_SetCanvasScale(0);
   }
 
-  if (m_entersound) {
+  if (menu_state.m_entersound) {
     if (_S_LocalSound) _S_LocalSound("misc/menu2.wav");
-    m_entersound = false;
+    menu_state.m_entersound = false;
   }
 }
 
 // M_Draw's switch, drawn on the menu canvas
 function M_DrawState() {
-  switch (m_state) {
+  switch (menu_state.m_state) {
     case m_main:
       M_Main_Draw();
       break;
@@ -3891,7 +3890,7 @@ export function M_MenuRowAt(vx, vy, slack = 0) {
     return -1;
   }
 
-  switch (m_state) {
+  switch (menu_state.m_state) {
     case m_main:
       return M_RowAt(
         vy,
@@ -3960,7 +3959,7 @@ function M_UpdateHover() {
     return;
   }
 
-  if (m_state === m_quit) {
+  if (menu_state.m_state === m_quit) {
     const choice = SCR_YesNoHit(m_mousex, m_mousey, QUIT_YESNO_X, QUIT_YESNO_Y);
     if (choice >= 0) m_quit_yes = choice === 1;
     return;
@@ -3971,7 +3970,7 @@ function M_UpdateHover() {
     return;
   }
 
-  switch (m_state) {
+  switch (menu_state.m_state) {
     case m_main:
       m_main_cursor = row;
       break;
@@ -4061,7 +4060,7 @@ export function M_TouchInput(
   fromTouch = false,
 ) {
   // If no menu is shown (e.g. during demo playback), show the menu
-  if (m_state === m_none) {
+  if (menu_state.m_state === m_none) {
     M_ToggleMenu_f();
     return;
   }
@@ -4096,7 +4095,7 @@ export function M_TouchInput(
 function M_MenuClick(vx, vy, touch = false) {
   // Keys menu: the "more" rows above and below the list scroll it a page
   // (touch has no wheel)
-  if (m_state === m_keys && vx >= 0 && vx <= 320) {
+  if (menu_state.m_state === m_keys && vx >= 0 && vx <= 320) {
     if (vy >= KEYS_TOP - 8 && vy < KEYS_TOP && m_keys_scroll > 0) {
       M_Keys_Scroll(-KEYS_VIEWSIZE);
       return;
@@ -4113,7 +4112,7 @@ function M_MenuClick(vx, vy, touch = false) {
   }
 
   // Advanced pages: the same "more" rows page the list
-  if (m_state === m_advpage && vx >= 0 && vx <= 320) {
+  if (menu_state.m_state === m_advpage && vx >= 0 && vx <= 320) {
     if (vy >= ADV_TOP - 8 && vy < ADV_TOP && adv_scroll > 0) {
       M_AdvPage_Scroll(-ADV_VIEWSIZE);
       return;
@@ -4150,7 +4149,7 @@ function M_MenuClick(vx, vy, touch = false) {
   }
 
   // Handle based on current menu state
-  switch (m_state) {
+  switch (menu_state.m_state) {
     case m_main:
       if (row >= 0) {
         m_main_cursor = row;
@@ -4171,7 +4170,7 @@ function M_MenuClick(vx, vy, touch = false) {
     case m_save:
       if (row >= 0) {
         load_cursor = row;
-        if (m_state === m_load) {
+        if (menu_state.m_state === m_load) {
           M_Load_Key(K_ENTER);
         } else {
           M_Save_Key(K_ENTER);
@@ -4277,7 +4276,7 @@ const TOUCH_ROW_SLACK = 4;
 
 // Menus whose rows are under 20 units apart
 function M_IsDenseList() {
-  switch (m_state) {
+  switch (menu_state.m_state) {
     case m_load:
     case m_save:
     case m_options:
@@ -4302,7 +4301,7 @@ function M_TouchSelectFirst(row) {
     return false;
   }
 
-  switch (m_state) {
+  switch (menu_state.m_state) {
     case m_load:
     case m_save:
       if (row === load_cursor) return false;
@@ -4405,7 +4404,7 @@ function M_Quit_Touch(vx, vy) {
  */
 export function M_AgentState() {
   let cursor = -1;
-  switch (m_state) {
+  switch (menu_state.m_state) {
     case m_main:
       cursor = m_main_cursor;
       break;
@@ -4445,7 +4444,7 @@ export function M_AgentState() {
       break;
   }
 
-  return { state: m_state, cursor: cursor, in_game: M_InGame() };
+  return { state: menu_state.m_state, cursor: cursor, in_game: M_InGame() };
 }
 
 Key_SetExternals({ M_Keydown, M_KeyRepeats, M_ToggleMenu_f });
