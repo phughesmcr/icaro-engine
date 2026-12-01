@@ -98,3 +98,9 @@ AGENTS.md, Git workflow).
   Deno Desktop 2.9.8, tried on macOS with the prototype in `desktop/`: both
   backends, command-line flags, game data from disk, networking, packaging and
   licensing, a verdict (don't ship on 2.9.8) and next steps. A snapshot.
+- `engine-interfaces.md`: the interfaces Phase 2 of the architecture work
+  implements: `RenderFrame`, `RenderSession`, the `Renderer` port, the sound
+  listener and `GameModule`, in TypeScript. Starts from a count of what the
+  renderer reads from client state (`r_scene`) and of every hook setter, and
+  ends with block ownership for the two Phase 2 steps, risks and open questions.
+  Measured on `dev` at `791098b`; a snapshot. Design only: none of it is built.
