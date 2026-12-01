@@ -312,6 +312,9 @@ PR_RegisterProfile({
   reserveSignonSpace: SV_ReserveSignonSpace,
 });
 
+// sv_user.js SV_RunClients drops a client through server_context
+server_context.SV_DropClient = SV_DropClient;
+
 // CLIENT SPAWNING
 
 /**
