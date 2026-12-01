@@ -105,6 +105,10 @@ Method:
   adapter string, the viewport, the actual drawing-buffer size and pixel ratio,
   and the average draw calls and triangles per frame.
 
+Numbers vary between runs on the same machine: on an M4 Pro the high-end medians
+moved by up to 1 ms between two runs. To compare two commits, run each more than
+once and compare like with like (same machine, same power state).
+
 Options: `PERF_MAPS`, `PERF_RENDERERS`, `PERF_PROFILES` (comma-separated),
 `PERF_DPR`, `PERF_FRAMES`, `PERF_OUT`.
 
