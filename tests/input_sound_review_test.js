@@ -5,6 +5,7 @@ import { key_state } from "../src/core/key_state.ts"; // Tests for the input and
 const cmd = await import("../src/core/cmd.js");
 const keys = await import("../src/core/keys.js");
 const menu = await import("../src/games/quake/menu.js");
+import { sound_state } from "../src/core/sound_state.ts";
 const sound = await import("../src/core/sound.js");
 const snd_dma = await import("../src/core/snd_dma.js");
 const snd_mem = await import("../src/core/snd_mem.js");
@@ -387,14 +388,14 @@ Deno.test("an identical sound started twice in one frame starts the second one o
       assertEqual(started[0].offset, 0, "the first starts at 0");
 
       // skip = rand() % (0.1 * 11025) = 551 samples at 11025 Hz
-      const skip = Math.floor(0.5 * Math.floor(0.1 * sound.shm.speed));
+      const skip = Math.floor(0.5 * Math.floor(0.1 * sound_state.shm.speed));
       assertEqual(started[1].offset, skip / 11025, "the second is offset");
 
       const ch = sound.channels.find((c) => c.entnum === 2 && c.sfx === sfx);
       assertEqual(ch.pos, skip, "pos holds the skip");
       assertEqual(
         ch.end,
-        sound.paintedtime + 2000 - skip,
+        sound_state.paintedtime + 2000 - skip,
         "end moves in by the skip",
       );
 

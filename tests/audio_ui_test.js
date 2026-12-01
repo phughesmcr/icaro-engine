@@ -4,6 +4,7 @@ import { key_state } from "../src/core/key_state.ts"; // Tests for the sound, co
 const cmd = await import("../src/core/cmd.js");
 const cvar = await import("../src/core/cvar.js");
 const keys = await import("../src/core/keys.js");
+import { sound_state } from "../src/core/sound_state.ts";
 const sound = await import("../src/core/sound.js");
 const snd_dma = await import("../src/core/snd_dma.js");
 const console_ = await import("../src/core/console.js");
@@ -52,7 +53,7 @@ function resetChannels() {
 // every dynamic channel busy with a playing sound on its own entity
 function fillChannels(paintedtime) {
   resetChannels();
-  sound.Sound_SetPaintedtime(paintedtime);
+  sound_state.paintedtime = paintedtime;
   for (let i = FIRST; i < LAST; i++) {
     channels[i].sfx = fakeSfx;
     channels[i]._audioSource = fakeSource;

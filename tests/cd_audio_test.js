@@ -4,6 +4,7 @@
 const cmd = await import("../src/core/cmd.js");
 const cd_audio = await import("../src/platform/browser/cd_audio.js");
 const snd_dma = await import("../src/core/snd_dma.js");
+import { sound_state } from "../src/core/sound_state.ts";
 const sound = await import("../src/core/sound.js");
 
 function assertEqual(actual, expected, message) {
@@ -246,7 +247,7 @@ async function withSound(mode, fn) {
     await withCD(() => fn(gains));
   } finally {
     snd_dma.S_Shutdown();
-    sound.Sound_SetBlocked(0);
+    sound_state.snd_blocked = 0;
     sound.bgmvolume.value = oldVolume;
     if (hadWindow) globalThis.window = oldWindow;
     else delete globalThis.window;

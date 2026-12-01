@@ -22,21 +22,12 @@ import {
   MAX_CHANNELS,
   MAX_DYNAMIC_CHANNELS,
   NUM_AMBIENTS,
-  paintedtime,
   sfx_t,
-  shm,
   sn,
-  snd_blocked,
-  snd_initialized,
   sound_nominal_clip_dist,
-  Sound_SetBlocked,
-  Sound_SetInitialized,
-  Sound_SetPaintedtime,
-  Sound_SetShm,
-  Sound_SetTotalChannels,
-  total_channels,
   volume,
 } from "./sound.js";
+import { sound_state } from "./sound_state.ts";
 import { S_LoadSound } from "./snd_mem.js";
 import { Mod_PointInLeaf } from "./gl_model.js";
 
@@ -140,10 +131,10 @@ export function S_Init() {
     masterGain.gain.value = volume.value;
 
     // started while the page is hidden: stay blocked (S_BlockSound)
-    if (snd_blocked > 0) audioContext.suspend();
+    if (sound_state.snd_blocked > 0) audioContext.suspend();
 
     sound_started = true;
-    Sound_SetInitialized(true);
+    sound_state.snd_initialized = true;
 
     Con_Printf("Web Audio API initialized (%d Hz)\n", audioContext.sampleRate);
   } catch (e) {
@@ -161,9 +152,9 @@ export function S_Init() {
   sn.gamealive = true;
   sn.submission_chunk = 1;
   sn.buffer = new Uint8Array(sn.samples * (sn.samplebits / 8));
-  Sound_SetShm(sn);
+  sound_state.shm = sn;
 
-  Sound_SetTotalChannels(MAX_DYNAMIC_CHANNELS + NUM_AMBIENTS);
+  sound_state.total_channels = MAX_DYNAMIC_CHANNELS + NUM_AMBIENTS;
 
   Con_Printf("Sound sampling rate: %d\n", sn.speed);
 
@@ -179,7 +170,7 @@ export function S_Shutdown() {
   }
 
   sound_started = false;
-  Sound_SetInitialized(false);
+  sound_state.snd_initialized = false;
 
   if (audioContext) {
     audioContext.close();
@@ -193,7 +184,7 @@ export function S_Shutdown() {
 }
 
 export function S_Startup() {
-  if (!snd_initialized) {
+  if (!sound_state.snd_initialized) {
     return;
   }
 
@@ -229,7 +220,7 @@ export function S_SetCallbacks(callbacks) {
  * gesture's S_UnlockAudio retries.
  */
 function S_ResumeContext() {
-  if (audioContext === null || snd_blocked > 0) return;
+  if (audioContext === null || sound_state.snd_blocked > 0) return;
   if (audioContext.state === "running" || audioContext.state === "closed") {
     return;
   }
@@ -250,7 +241,7 @@ export function S_UnlockAudio() {
   // A blocked (hidden) page stays silent until S_UnblockSound.
   S_ResumeContext();
 
-  if (snd_blocked <= 0) {
+  if (sound_state.snd_blocked <= 0) {
     _onUnlockAudio();
   }
 }
@@ -262,33 +253,34 @@ export function S_UnlockAudio() {
  * loop runs on requestAnimationFrame, which the browser pauses.
  */
 export function S_BlockSound() {
-  Sound_SetBlocked(snd_blocked + 1);
+  sound_state.snd_blocked++;
 
   if (
-    snd_blocked === 1 && audioContext !== null &&
+    sound_state.snd_blocked === 1 && audioContext !== null &&
     audioContext.state !== "closed"
   ) {
     audioContext.suspend().catch(() => {});
   }
 
-  if (snd_blocked === 1) {
+  if (sound_state.snd_blocked === 1) {
     _onBlockSound();
   }
 }
 
 export function S_UnblockSound() {
-  Sound_SetBlocked(snd_blocked - 1);
+  sound_state.snd_blocked--;
 
   // Resume whatever the reported state: suspend() is async, so a page hidden
   // and shown again quickly can still read 'running' here and then go
   // suspended, and iOS reports 'interrupted' after a call or backgrounding.
   if (
-    snd_blocked <= 0 && audioContext !== null && audioContext.state !== "closed"
+    sound_state.snd_blocked <= 0 && audioContext !== null &&
+    audioContext.state !== "closed"
   ) {
     audioContext.resume().catch(() => {});
   }
 
-  if (snd_blocked <= 0) {
+  if (sound_state.snd_blocked <= 0) {
     _onUnblockSound();
   }
 }
@@ -420,6 +412,7 @@ export function SND_PickChannel(entnum, entchannel) {
   // Check for replacement sound, or find the best one to replace
   let first_to_die = -1;
   let life_left = 0x7fffffff;
+  const paintedtime = sound_state.paintedtime;
 
   for (
     let ch_idx = NUM_AMBIENTS;
@@ -573,7 +566,7 @@ export function S_StartSound(
 
   target_chan.sfx = sfx;
   target_chan.pos = 0;
-  target_chan.end = paintedtime + sc.length;
+  target_chan.end = sound_state.paintedtime + sc.length;
   target_chan.startframe = s_updateframe;
 
   // if an identical sound has also been started this frame, offset the pos
@@ -593,7 +586,7 @@ export function S_StartSound(
     if (check.sfx === sfx && check.startframe === s_updateframe) {
       // QuakeSpasm/Ironwail (LordHavoc) skip: id's clamp against
       // target_chan->end let the skip run past the end of short sounds
-      let skip = Math.floor(0.1 * shm.speed);
+      let skip = Math.floor(0.1 * sound_state.shm.speed);
       if (skip > sc.length) {
         skip = sc.length;
       }
@@ -630,7 +623,7 @@ export function S_StopAllSounds(clear) {
     return;
   }
 
-  Sound_SetTotalChannels(MAX_DYNAMIC_CHANNELS + NUM_AMBIENTS);
+  sound_state.total_channels = MAX_DYNAMIC_CHANNELS + NUM_AMBIENTS;
 
   for (let i = 0; i < MAX_CHANNELS; i++) {
     // Stop any playing Web Audio source before zeroing
@@ -663,12 +656,12 @@ function S_StopAllSoundsC() {
 }
 
 export function S_ClearBuffer() {
-  if (!sound_started || !shm) {
+  if (!sound_started || !sound_state.shm) {
     return;
   }
 
-  if (shm.buffer) {
-    shm.buffer.fill(0);
+  if (sound_state.shm.buffer) {
+    sound_state.shm.buffer.fill(0);
   }
 }
 
@@ -798,6 +791,8 @@ export function S_Update(origin, forward, right, up) {
   }
 
   let combine = null;
+  // nothing below adds or clears channels (S_StaticSound, S_StopAllSounds)
+  const total_channels = sound_state.total_channels;
 
   // update spatialization for static and dynamic sounds
   // (ambients are handled by S_UpdateAmbientSounds)
@@ -894,11 +889,14 @@ export function S_Update(origin, forward, right, up) {
  * it wraps a sound back to loopstart.
  */
 function S_UpdatePaintedtime() {
-  if (!audioContext || !shm) {
+  if (!audioContext || !sound_state.shm) {
     return;
   }
 
-  Sound_SetPaintedtime(Math.floor(audioContext.currentTime * shm.speed));
+  const paintedtime = Math.floor(
+    audioContext.currentTime * sound_state.shm.speed,
+  );
+  sound_state.paintedtime = paintedtime;
 
   for (let i = NUM_AMBIENTS; i < NUM_AMBIENTS + MAX_DYNAMIC_CHANNELS; i++) {
     const ch = channels[i];
@@ -953,13 +951,13 @@ export function S_StaticSound(sfx, origin, vol, attenuation) {
     return;
   }
 
-  if (total_channels >= MAX_CHANNELS) {
+  if (sound_state.total_channels >= MAX_CHANNELS) {
     Con_Printf("total_channels == MAX_CHANNELS\n");
     return;
   }
 
-  const ss = channels[total_channels];
-  Sound_SetTotalChannels(total_channels + 1);
+  const ss = channels[sound_state.total_channels];
+  sound_state.total_channels++;
 
   const sc = S_LoadSound(sfx);
   if (sc == null) {
@@ -980,7 +978,7 @@ export function S_StaticSound(sfx, origin, vol, attenuation) {
   ss.entnum = -1; // -1 = static world sound, not from any entity
   ss.entchannel = 0;
 
-  ss.end = paintedtime + sc.length;
+  ss.end = sound_state.paintedtime + sc.length;
 
   SND_Spatialize(ss);
 
@@ -1061,16 +1059,16 @@ function S_SoundList() {
 }
 
 function S_SoundInfo_f() {
-  if (!sound_started || !shm) {
+  if (!sound_started || !sound_state.shm) {
     Con_Printf("sound system not started\n");
     return;
   }
 
   Con_Printf(
     "%d bit, %s, %d Hz\n",
-    shm.samplebits,
-    (shm.channels === 2) ? "stereo" : "mono",
-    shm.speed,
+    sound_state.shm.samplebits,
+    (sound_state.shm.channels === 2) ? "stereo" : "mono",
+    sound_state.shm.speed,
   );
 }
 
