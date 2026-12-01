@@ -9,7 +9,7 @@
 // Needs a certificate for the room's WebTransport listener (any self-signed
 // one): -cert/-key, default server/cert.pem and server/key.pem.
 
-await import("../src/core/gl_rsurf.js"); // the renderer's module graph, in its safe order (as the tests do)
+await import("../src/render/gl_rsurf.js"); // the renderer's module graph, in its safe order (as the tests do)
 const client = await import("../src/platform/browser/net_websocket.js");
 const net = await import("../src/core/net.js");
 const { clc_delta, svc_serversequence } = await import(

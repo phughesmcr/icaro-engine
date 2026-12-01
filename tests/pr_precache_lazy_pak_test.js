@@ -3,7 +3,7 @@
 // Arcane Dimensions' maps/ad_brk/rock25.bsp on ad_tears.
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/core/gl_rsurf.js");
+await import("../src/render/gl_rsurf.js");
 const { com_modified, COM_SetModified } = await import("../src/core/common.js");
 const {
   COM_AddPakSequence,

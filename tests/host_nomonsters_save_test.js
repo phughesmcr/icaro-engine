@@ -2,7 +2,7 @@
 // current map was spawned with nomonsters, and load turns the cvar off so the
 // loaded game keeps its monsters.
 
-await import("../src/core/gl_rsurf.js");
+await import("../src/render/gl_rsurf.js");
 const common = await import("../src/core/common.js");
 const cmd = await import("../src/core/cmd.js");
 const cvar = await import("../src/core/cvar.js");

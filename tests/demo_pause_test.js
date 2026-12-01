@@ -1,7 +1,7 @@
 // Demo pause (QuakeSpasm Host_Pause_f / CL_GetDemoMessage, ericw): "pause"
 // during demo playback freezes the demo instead of going to the server
 
-await import("../src/core/gl_rsurf.js");
+await import("../src/render/gl_rsurf.js");
 const common = await import("../src/core/common.js");
 const cmd = await import("../src/core/cmd.js");
 const zone = await import("../src/core/zone.ts");

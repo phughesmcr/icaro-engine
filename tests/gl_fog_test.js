@@ -18,11 +18,11 @@ import {
   r_skyfog,
   Sky_ParseSkyfog,
 } from "../src/core/gl_fog.js";
-import { GL_GetSkyFog } from "../src/core/gl_materials.ts";
+import { GL_GetSkyFog } from "../src/render/gl_materials.ts";
 
 // Bootstrap the renderer's circular module graph in its safe order.
-await import("../src/core/gl_rsurf.js");
-const { R_SetupFog } = await import("../src/core/gl_rmain.js");
+await import("../src/render/gl_rsurf.js");
+const { R_SetupFog } = await import("../src/render/gl_rmain.js");
 
 // Fog_Init binds the client's clock; the fades here run against cl.time.
 Fog_SetClock(cl);

@@ -14,9 +14,9 @@ import {
   Mod_RegisterUploader,
   set_skytextures,
   TexMgr_AlphaEdgeFix,
-} from "./model.js";
+} from "../core/model.js";
 import { d_8to24table, renderer, vid } from "../platform/vid_state.ts";
-import { Cvar_RegisterVariable, Cvar_SetValue } from "./cvar.js";
+import { Cvar_RegisterVariable, Cvar_SetValue } from "../core/cvar.js";
 import {
   GL_SubdivideSurface as GL_SubdivideSurface_warp,
   GL_Warp_SetLoadmodel,
@@ -26,9 +26,9 @@ import {
   GL_MakeAliasModelDisplayLists as GL_MakeAliasModelDisplayLists_mesh,
 } from "./gl_mesh.js";
 import { Mod_LoadMD5MeshModel as Mod_LoadMD5MeshModel_md5 } from "./gl_md5.js";
-import { r_nolerp_list } from "./render.js";
-import { Con_Printf } from "./common.js";
-import { Image_FindExternal, Image_LoadExternal } from "./image.js";
+import { r_nolerp_list } from "../core/render.js";
+import { Con_Printf } from "../core/common.js";
+import { Image_FindExternal, Image_LoadExternal } from "../core/image.js";
 import {
   _allGameTextures,
   GL_RegisterTexture,
@@ -476,7 +476,7 @@ function GL_CreateFallbackTexture(fallback) {
 /**
  * The three.js renderer's ModelUploader (docs/engine-interfaces.md 2.2): the
  * GPU texture and mesh calls model loading makes. Renderer.models.
- * @type {import("./render_port.ts").ModelUploader}
+ * @type {import("../core/render_port.ts").ModelUploader}
  */
 export const GL_ModelUploader = {
   initCvars: () => {

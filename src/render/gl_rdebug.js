@@ -21,12 +21,12 @@
 
 import * as THREE from "three";
 import { LineBasicNodeMaterial } from "three/webgpu";
-import { r_debugserver, r_frame } from "./r_bind.ts";
+import { r_debugserver, r_frame } from "../core/r_bind.ts";
 import { r_drawentities } from "./glquake.js";
 import { R_CullBox } from "./gl_rmain.js";
 import { renderer } from "../platform/vid_state.ts";
-import { MAX_ENT_LEAFS } from "./progs.js";
-import { mod_alias, mod_brush, mod_sprite } from "./mod_types.ts";
+import { MAX_ENT_LEAFS } from "../core/progs.js";
+import { mod_alias, mod_brush, mod_sprite } from "../core/mod_types.ts";
 import { GL_CreateShowTrisMaterial } from "./gl_materials.ts";
 
 /** Ironwail r_showtris (gl_rmain.c): 0 off, 1 through walls, 2 visible only */

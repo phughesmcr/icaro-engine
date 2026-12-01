@@ -11,7 +11,7 @@
 
 import * as THREE from "three";
 import { RenderTarget } from "three/webgpu";
-import { r_frame, r_world } from "./r_bind.ts";
+import { r_frame, r_world } from "../core/r_bind.ts";
 import { d_8to24table } from "../platform/vid_state.ts";
 import { GL_CreateSoftEmuLutMaterial } from "./gl_materials.ts";
 

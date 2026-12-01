@@ -4,12 +4,12 @@
 // raised retry start), and water turbulence that stops with cl.time.
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-const gl_rsurf = await import("../src/core/gl_rsurf.js");
+const gl_rsurf = await import("../src/render/gl_rsurf.js");
 
-const gl_rmain = await import("../src/core/gl_rmain.js");
+const gl_rmain = await import("../src/render/gl_rmain.js");
 const gl_model = await import("../src/core/gl_model.js");
-const gl_rlight = await import("../src/core/gl_rlight.js");
-const glquake = await import("../src/core/glquake.js");
+const gl_rlight = await import("../src/render/gl_rlight.js");
+const glquake = await import("../src/render/glquake.js");
 const bspfile = await import("../src/core/bspfile.ts");
 const { cl } = await import("../src/games/quake/client.js");
 const { COM_AddPack } = await import("../src/core/pak.js");
@@ -333,7 +333,7 @@ Deno.test("R_LightPoint ofs starts the trace above the point", () => {
 // Water turbulence clock
 
 Deno.test("water turbulence follows cl.time, so it stops while paused", async () => {
-  const { GL_GetTurbTime } = await import("../src/core/gl_materials.ts");
+  const { GL_GetTurbTime } = await import("../src/render/gl_materials.ts");
   const THREE = await import("three");
   const oldWorldmodel = cl.worldmodel;
   const oldModels = cl.model_precache.slice();

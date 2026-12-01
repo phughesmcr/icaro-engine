@@ -4,7 +4,7 @@
 // cvars cl_alwaysrun, scr_conalpha and r_particles.
 
 // Bootstrap the client graph in its established safe import order.
-await import("../src/core/gl_rsurf.js");
+await import("../src/render/gl_rsurf.js");
 globalThis.window = { devicePixelRatio: 1 }; // gl_draw.js sizes the virtual screen from it
 
 const THREE = await import("three");
@@ -16,8 +16,8 @@ const keys = await import("../src/core/keys.js");
 const cl_input = await import("../src/games/quake/cl_input.js");
 const client = await import("../src/games/quake/client.js");
 const draw = await import("../src/core/gl_draw.js");
-const glquake = await import("../src/core/glquake.js");
-const part = await import("../src/core/r_part.js");
+const glquake = await import("../src/render/glquake.js");
+const part = await import("../src/render/r_part.js");
 const { TR_BindClient } = await import("./render_bind.js");
 TR_BindClient();
 

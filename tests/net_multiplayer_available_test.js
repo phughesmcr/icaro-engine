@@ -5,7 +5,7 @@
 // tests/net_webrtc_test.js relies on it not having run.
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/core/gl_rsurf.js");
+await import("../src/render/gl_rsurf.js");
 
 const netMain = await import("../src/core/net_main.js");
 const { NET_RegisterBrowserTransports } = await import(

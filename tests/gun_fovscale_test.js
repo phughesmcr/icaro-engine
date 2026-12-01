@@ -3,14 +3,14 @@
 // 1 + ( tan( fov / 2 ) - 1 ) * cl_gun_fovscale.
 
 // Bootstrap the renderer's circular module graph in its safe order.
-await import("../src/core/gl_rsurf.js");
+await import("../src/render/gl_rsurf.js");
 
 const { cl_gun_fovscale, R_GunFovScale } = await import(
-  "../src/core/gl_mesh.js"
+  "../src/render/gl_mesh.js"
 );
 const { r_refdef } = await import("../src/core/render.js");
 const { SCR_Init } = await import("../src/games/quake/gl_screen.js");
-const { r_waterwarp } = await import("../src/core/glquake.js");
+const { r_waterwarp } = await import("../src/render/glquake.js");
 const { Cvar_FindVar } = await import("../src/core/cvar.js");
 const { TR_BindClient } = await import("./render_bind.js");
 TR_BindClient();

@@ -3,7 +3,7 @@
 // in-memory WebSocket pairs (tests/fake_websocket.js).
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/core/gl_rsurf.js");
+await import("../src/render/gl_rsurf.js");
 
 const server = await import("../server/net_websocket_server.ts");
 const client = await import("../src/platform/browser/net_websocket.js");

@@ -1,9 +1,9 @@
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/core/gl_rsurf.js");
+await import("../src/render/gl_rsurf.js");
 
-const gl_rmain = await import("../src/core/gl_rmain.js");
-const gl_rmisc = await import("../src/core/gl_rmisc.js");
-const gl_rsurf = await import("../src/core/gl_rsurf.js");
+const gl_rmain = await import("../src/render/gl_rmain.js");
+const gl_rmisc = await import("../src/render/gl_rmisc.js");
+const gl_rsurf = await import("../src/render/gl_rsurf.js");
 const {
   cl,
   cl_static_entities,

@@ -9,7 +9,11 @@ import * as THREE from "three";
 import { renderer } from "../platform/vid_state.ts";
 import { r_waterwarp } from "./glquake.js";
 import { r_viewleaf } from "./gl_rmain.js";
-import { CONTENTS_LAVA, CONTENTS_SLIME, CONTENTS_WATER } from "./bspfile.ts";
+import {
+  CONTENTS_LAVA,
+  CONTENTS_SLIME,
+  CONTENTS_WATER,
+} from "../core/bspfile.ts";
 import { GL_CreateScreenWarpMaterial } from "./gl_materials.ts";
 import {
   R_PostprocessBeginWarp,

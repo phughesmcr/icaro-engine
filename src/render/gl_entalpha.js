@@ -29,7 +29,7 @@ import {
   ENTALPHA_DECODE,
   ENTALPHA_DEFAULT,
   ENTALPHA_ONE,
-} from "./engine_defs.ts";
+} from "../core/engine_defs.ts";
 import { GL_RegisterCullMaterial } from "./glquake.js";
 
 // base material -> Map( alpha byte -> transparent clone )

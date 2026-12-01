@@ -45,7 +45,7 @@ import {
 } from "../src/games/quake/sv_main.js";
 
 // Bootstrap the client renderer graph in its established safe import order.
-await import("../src/core/gl_rsurf.js");
+await import("../src/render/gl_rsurf.js");
 const { CL_AllocDlight, CL_QexEffectLights, CL_RelinkEntities } = await import(
   "../src/games/quake/cl_main.js"
 );

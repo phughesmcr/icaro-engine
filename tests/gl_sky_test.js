@@ -12,7 +12,7 @@ import {
   Sky_LoadSkyBoxFaces,
   Sky_NewMap,
   Sky_SkyCommand_f,
-} from "../src/core/gl_sky.js";
+} from "../src/render/gl_sky.js";
 import { COM_AddPack } from "../src/core/pak.js";
 import { Con_SetPrintFunctions } from "../src/core/common.js";
 import { Cmd_TokenizeString } from "../src/core/cmd.js";

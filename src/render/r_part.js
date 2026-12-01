@@ -2,10 +2,14 @@
 
 import { URL_SAFE } from "../platform/trust.ts";
 import * as THREE from "three";
-import { VectorCopy, VectorNormalize, VectorSubtract } from "./mathlib.ts";
+import {
+  VectorCopy,
+  VectorNormalize,
+  VectorSubtract,
+} from "../core/mathlib.ts";
 import { r_avertexnormals } from "./anorm_dots.ts";
 import { d_8to24table, isXRActive, XR_SCALE } from "../platform/vid_state.ts";
-import { r_frame, r_world } from "./r_bind.ts";
+import { r_frame, r_world } from "../core/r_bind.ts";
 import { GL_RegisterTexture } from "./glquake.js";
 import {
   GL_CreateParticleMaterial,
@@ -20,8 +24,8 @@ import {
   COM_StripExtension,
   Con_Printf,
   Q_atoi,
-} from "./common.js";
-import { COM_EnsureFile, COM_LoadFileAsString } from "./pak.js";
+} from "../core/common.js";
+import { COM_EnsureFile, COM_LoadFileAsString } from "../core/pak.js";
 
 // Deliberate deviation, from Ironwail (r_part.c): id's limit is 2048, and
 // one R_ParticleExplosion takes 1024 of them, so two explosions at once used

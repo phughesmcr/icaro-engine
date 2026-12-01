@@ -2,7 +2,7 @@
 // colour shift on top of gl_cshiftpercent.
 
 // Bootstrap the client renderer graph in its established safe import order.
-await import("../src/core/gl_rsurf.js");
+await import("../src/render/gl_rsurf.js");
 
 const { V_CalcBlend, V_Init, v_blend } = await import(
   "../src/games/quake/view.js"

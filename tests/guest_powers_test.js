@@ -8,7 +8,7 @@
 
 import { TD_Mount } from "./test_data.js";
 
-await import("../src/core/gl_rsurf.js");
+await import("../src/render/gl_rsurf.js");
 const common = await import("../src/core/common.js");
 await import("../src/core/pak.js");
 const cmd = await import("../src/core/cmd.js");

@@ -1,7 +1,7 @@
 // Input handling tests for in_web.js / touch.js (port-review IN-1, IN-2, IN-4, IN-5)
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/core/gl_rsurf.js");
+await import("../src/render/gl_rsurf.js");
 
 const cmd = await import("../src/core/cmd.js");
 const keys = await import("../src/core/keys.js");

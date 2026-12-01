@@ -325,7 +325,7 @@ function driveClients(frame) {
 // Client half: parse the datagrams client 0 was sent, then replay commands
 let C = null;
 async function initClient() {
-  await import("../../src/core/gl_rsurf.js"); // the client graph's safe import order
+  await import("../../src/render/gl_rsurf.js"); // the client graph's safe import order
   C = {
     parse: await import("../../src/games/quake/cl_parse.js"),
     client: await import("../../src/games/quake/client.js"),

@@ -2,9 +2,9 @@
 // gl_overbright_models: Ironwail Quake/gl_shaders.h (the alias shaders)
 
 import * as THREE from "three";
-import { Con_DPrintf, Con_Printf } from "./common.js";
-import { ENTSCALE_DECODE } from "./engine_defs.ts";
-import { r_frame } from "./r_bind.ts";
+import { Con_DPrintf, Con_Printf } from "../core/common.js";
+import { ENTSCALE_DECODE } from "../core/engine_defs.ts";
+import { r_frame } from "../core/r_bind.ts";
 import { R_GetPlayerSkinTexture, R_RetranslatePlayerSkin } from "./gl_rmisc.js";
 import { GL_DrawMD5Frame } from "./gl_md5.js";
 import {
@@ -21,7 +21,7 @@ import {
 } from "./gl_materials.ts";
 export { AliasMaterial };
 import { r_avertexnormals } from "./anorm_dots.ts";
-import { VectorCompare, VectorCopy } from "./mathlib.ts";
+import { VectorCompare, VectorCopy } from "../core/mathlib.ts";
 import {
   LERP_FINISH,
   LERP_MOVESTEP,
@@ -32,8 +32,8 @@ import {
   r_lerpmove,
   r_nolerp_list,
   r_refdef,
-} from "./render.js";
-import { MF_HOLEY, MOD_NOLERP, Mod_SetExtraFlags } from "./gl_model.js";
+} from "../core/render.js";
+import { MF_HOLEY, MOD_NOLERP, Mod_SetExtraFlags } from "../core/gl_model.js";
 // ALIAS MODEL DISPLAY LIST GENERATION
 
 let paliashdr = null; // aliashdr_t *

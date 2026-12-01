@@ -2,10 +2,10 @@
 // palette index 255 transparent in an mdl's skins, alpha-tested at 0.666.
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/core/gl_rsurf.js");
+await import("../src/render/gl_rsurf.js");
 
 const gl_model = await import("../src/core/gl_model.js");
-const gl_mesh = await import("../src/core/gl_mesh.js");
+const gl_mesh = await import("../src/render/gl_mesh.js");
 const { entity_t } = await import("../src/games/quake/client.js");
 const { COM_AddPack } = await import("../src/core/pak.js");
 const { TR_BindClient } = await import("./render_bind.js");

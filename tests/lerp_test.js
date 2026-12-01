@@ -3,10 +3,10 @@
 // (R_SetupEntityTransform), and the lerpflags the client sets for them.
 
 // Bootstrap the client renderer graph in its established safe import order.
-await import("../src/core/gl_rsurf.js");
+await import("../src/render/gl_rsurf.js");
 
 const { R_SetupAliasFrame, R_SetupEntityTransform, lerpdata_t } = await import(
-  "../src/core/gl_mesh.js"
+  "../src/render/gl_mesh.js"
 );
 const { CL_RelinkEntities } = await import("../src/games/quake/cl_main.js");
 const { cl, cls, cl_entities, entity_t } = await import(

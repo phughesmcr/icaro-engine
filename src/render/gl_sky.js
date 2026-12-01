@@ -19,11 +19,11 @@
 
 import { SERVER_OK } from "../platform/trust.ts";
 import * as THREE from "three";
-import { COM_Parse, com_token, Con_Printf } from "./common.js";
-import { Cmd_AddCommand, Cmd_Argc, Cmd_Argv } from "./cmd.js";
-import {} from "./cvar.js";
-import { COM_EnsureFile } from "./pak.js";
-import { Image_LoadImage } from "./image.js";
+import { COM_Parse, com_token, Con_Printf } from "../core/common.js";
+import { Cmd_AddCommand, Cmd_Argc, Cmd_Argv } from "../core/cmd.js";
+import {} from "../core/cvar.js";
+import { COM_EnsureFile } from "../core/pak.js";
+import { Image_LoadImage } from "../core/image.js";
 
 const suf = ["rt", "bk", "lf", "ft", "up", "dn"];
 

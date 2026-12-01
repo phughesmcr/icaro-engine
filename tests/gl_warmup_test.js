@@ -1,14 +1,14 @@
-// Tests for src/core/gl_warmup.js: the logic that needs no GPU.
+// Tests for src/render/gl_warmup.js: the logic that needs no GPU.
 
 // gl_rsurf.js first: the engine's import cycles resolve cleanly from there
-await import("../src/core/gl_rsurf.js");
+await import("../src/render/gl_rsurf.js");
 const {
   R_WarmupStart,
   R_WarmupWhenReady,
   R_WarmupPending,
   R_WarmupCamera,
   R_WarmupCancel,
-} = await import("../src/core/gl_warmup.js");
+} = await import("../src/render/gl_warmup.js");
 
 function check(cond, msg) {
   if (cond !== true) throw new Error(msg);

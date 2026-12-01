@@ -3,9 +3,9 @@
 // as cl.time advances; an animated skin still cycles.
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/core/gl_rsurf.js");
+await import("../src/render/gl_rsurf.js");
 
-const gl_mesh = await import("../src/core/gl_mesh.js");
+const gl_mesh = await import("../src/render/gl_mesh.js");
 const { cl, entity_t } = await import("../src/games/quake/client.js");
 const { TR_BindClient } = await import("./render_bind.js");
 TR_BindClient();

@@ -2,7 +2,7 @@
 // is drawn at the centre of scr_vrect, ignores cl_crossx/cl_crossy and shows
 // during demo playback.
 
-await import("../src/core/gl_rsurf.js");
+await import("../src/render/gl_rsurf.js");
 globalThis.window = { devicePixelRatio: 1 }; // gl_draw.js sizes the virtual screen from it
 
 const draw = await import("../src/core/gl_draw.js");

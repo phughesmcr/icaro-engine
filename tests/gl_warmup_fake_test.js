@@ -1,8 +1,8 @@
-// Tests for src/core/gl_warmup.js with a fake WebGPURenderer (compileAsync):
+// Tests for src/render/gl_warmup.js with a fake WebGPURenderer (compileAsync):
 // plaque holding, wait cap, cancelling, superseding, error handling, and
 // context/device loss.
 
-await import("../src/core/gl_rsurf.js");
+await import("../src/render/gl_rsurf.js");
 const {
   R_WarmupStart,
   R_WarmupWhenReady,
@@ -10,7 +10,7 @@ const {
   R_WarmupCancel,
   R_WarmupSetTest,
   R_WARMUP_MAX_WAIT_MS,
-} = await import("../src/core/gl_warmup.js");
+} = await import("../src/render/gl_warmup.js");
 const { GL_DeviceLost, GL_ContextLoss_Reset } = await import(
   "../src/platform/browser/gl_contextloss.js"
 );

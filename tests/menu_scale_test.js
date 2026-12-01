@@ -2,7 +2,7 @@
 // and the mouse maps through the same scale. SCR_ModalMessage's YES/NO stays
 // on the automatic UI scale.
 
-await import("../src/core/gl_rsurf.js");
+await import("../src/render/gl_rsurf.js");
 globalThis.window = { devicePixelRatio: 1 }; // gl_draw.js sizes the virtual screen from it
 
 const cmd = await import("../src/core/cmd.js");

@@ -16,7 +16,7 @@ import { GL_ContextLost, isXRActive, renderer } from "../platform/vid_state.ts";
 import { camera, R_SetupFog, R_SpriteMaterial, scene } from "./gl_rmain.js";
 import { R_WarmupMeshes } from "./gl_rsurf.js";
 import { R_GetParticleMaterial } from "./r_part.js";
-import { Con_DPrintf } from "./common.js";
+import { Con_DPrintf } from "../core/common.js";
 
 export const R_WARMUP_MAX_WAIT_MS = 1500;
 

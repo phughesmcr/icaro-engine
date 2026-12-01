@@ -1,8 +1,8 @@
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/core/gl_rsurf.js");
+await import("../src/render/gl_rsurf.js");
 
-const gl_rmisc = await import("../src/core/gl_rmisc.js");
-const gl_rmain = await import("../src/core/gl_rmain.js");
+const gl_rmisc = await import("../src/render/gl_rmisc.js");
+const gl_rmain = await import("../src/render/gl_rmain.js");
 const { r_refdef } = await import("../src/core/render.js");
 const { Cvar_FindVar, Cvar_Set } = await import("../src/core/cvar.js");
 

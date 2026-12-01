@@ -6,7 +6,7 @@ const keys = await import("../src/core/keys.js");
 const menu = await import("../src/games/quake/menu.js");
 const draw = await import("../src/core/gl_draw.js");
 const screen = await import("../src/games/quake/gl_screen.js");
-const screenwarp = await import("../src/core/gl_screenwarp.js");
+const screenwarp = await import("../src/render/gl_screenwarp.js");
 const bspfile = await import("../src/core/bspfile.ts");
 
 function assertEqual(actual, expected, message) {

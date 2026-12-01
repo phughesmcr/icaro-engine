@@ -4,9 +4,9 @@
 // the multiply on encoded values.
 
 // Bootstrap the renderer's circular module graph in its safe order.
-await import("../src/core/gl_rsurf.js");
+await import("../src/render/gl_rsurf.js");
 
-const { GL_AliasLight } = await import("../src/core/gl_mesh.js");
+const { GL_AliasLight } = await import("../src/render/gl_mesh.js");
 
 function assertClose(actual, expected, message, epsilon = 1e-9) {
   if (Math.abs(actual - expected) > epsilon) {

@@ -2,7 +2,7 @@
 // frame times: no renderer, no browser.
 
 // vid.js alone hits a pre-existing import cycle (render.js vrect_t TDZ)
-await import("../src/core/gl_rsurf.js");
+await import("../src/render/gl_rsurf.js");
 const {
   DynRes_Expected,
   DynRes_NewState,

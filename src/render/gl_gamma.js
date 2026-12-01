@@ -22,7 +22,7 @@ import {
   VID_RegisterContextRestoredHook,
 } from "../platform/vid_state.ts";
 import { gl_polyblend, r_waterwarp } from "./glquake.js";
-import { r_frame } from "./r_bind.ts";
+import { r_frame } from "../core/r_bind.ts";
 import {
   GL_CreateGammaMaterial,
   GL_CreateGammaUniforms,

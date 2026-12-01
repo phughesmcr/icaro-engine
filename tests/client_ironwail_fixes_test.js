@@ -3,7 +3,7 @@
 // the single definition of MAX_DLIGHTS / MAX_VISEDICTS.
 
 // Bootstrap the client renderer graph in its established safe import order.
-await import("../src/core/gl_rsurf.js");
+await import("../src/render/gl_rsurf.js");
 
 const view = await import("../src/games/quake/view.js");
 const { scr_viewsize } = await import("../src/games/quake/gl_screen.js");
@@ -20,8 +20,8 @@ const { Cvar_FindVar, Cvar_Set } = await import("../src/core/cvar.js");
 const { CONTENTS_EMPTY, CONTENTS_SOLID } = await import(
   "../src/core/bspfile.ts"
 );
-const gl_rmain = await import("../src/core/gl_rmain.js");
-const gl_rlight = await import("../src/core/gl_rlight.js");
+const gl_rmain = await import("../src/render/gl_rmain.js");
+const gl_rlight = await import("../src/render/gl_rlight.js");
 const net = await import("../src/core/net.js");
 const { SZ_Alloc, SZ_Clear, SZ_Write, COM_SetNetMessage } = await import(
   "../src/core/common.js"

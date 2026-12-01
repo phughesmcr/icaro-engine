@@ -2,7 +2,7 @@
 // gl_draw.js canvas scales and the status bar lines SCR_CalcRefdef leaves
 // for the status bar.
 
-await import("../src/core/gl_rsurf.js");
+await import("../src/render/gl_rsurf.js");
 globalThis.window = { devicePixelRatio: 1 }; // gl_draw.js sizes the virtual screen from it
 
 const draw = await import("../src/core/gl_draw.js");

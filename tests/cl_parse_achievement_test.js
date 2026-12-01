@@ -3,7 +3,7 @@
 // of stopping with "Illegible server message".
 
 // Bootstrap the client renderer graph in its established safe import order.
-await import("../src/core/gl_rsurf.js");
+await import("../src/render/gl_rsurf.js");
 
 const { CL_ParseServerMessage } = await import(
   "../src/games/quake/cl_parse.js"

@@ -3,9 +3,9 @@
 // the previous frame's head, as C takes them from the camera. Outside a
 // session it is unchanged.
 
-await import("../src/core/gl_rsurf.js");
+await import("../src/render/gl_rsurf.js");
 
-const gl_rmain = await import("../src/core/gl_rmain.js");
+const gl_rmain = await import("../src/render/gl_rmain.js");
 const webxr = await import("../src/platform/browser/webxr.js");
 const render = await import("../src/core/render.js");
 const { cl } = await import("../src/games/quake/client.js");

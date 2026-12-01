@@ -1,7 +1,7 @@
 // Ctrl+Home and PgUp limit the console backscroll by the console's height
 // on its own canvas (scr_conscale), not the automatic UI scale's screen.
 
-await import("../src/core/gl_rsurf.js");
+await import("../src/render/gl_rsurf.js");
 globalThis.window = { devicePixelRatio: 1 }; // gl_draw.js sizes the virtual screen from it
 
 const cmd = await import("../src/core/cmd.js");

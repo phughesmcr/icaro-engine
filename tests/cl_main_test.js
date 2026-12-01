@@ -1,5 +1,5 @@
 // Bootstrap the client renderer graph in its established safe import order.
-await import("../src/core/gl_rsurf.js");
+await import("../src/render/gl_rsurf.js");
 
 const { CL_ClearState } = await import("../src/games/quake/cl_main.js");
 const { Mod_FindName, mod_brush, mod_alias } = await import(

@@ -1,11 +1,11 @@
 // Ported from: WinQuake/gl_rmisc.c -- GL misc rendering functions
 
 import * as THREE from "three";
-import { Con_Printf } from "./common.js";
-import { Cmd_AddCommand } from "./cmd.js";
+import { Con_Printf } from "../core/common.js";
+import { Cmd_AddCommand } from "../core/cmd.js";
 import { Sys_FloatTime } from "../platform/sys.ts";
-import { r_refdef } from "./render.js";
-import { Cvar_RegisterVariable, Cvar_SetValue } from "./cvar.js";
+import { r_refdef } from "../core/render.js";
+import { Cvar_RegisterVariable, Cvar_SetValue } from "../core/cvar.js";
 import {
   d_lightstylevalue,
   gl_affinemodels,
@@ -52,12 +52,12 @@ import {
   r_litwater,
   set_skytexturenum as set_skytexturenum_rsurf,
 } from "./gl_rsurf.js";
-import { Mod_EnhancedAliasHeader } from "./gl_model.js";
+import { Mod_EnhancedAliasHeader } from "../core/gl_model.js";
 import { GL_ModelUpload_Init } from "./gl_model_upload.js";
 import { R_ReadPointFile_f } from "./r_part.js";
 import { Sky_Init, Sky_NewMap } from "./gl_sky.js";
-import { R_ClearLeafEfrags } from "./gl_refrag.js";
-import { r_world } from "./r_bind.ts";
+import { R_ClearLeafEfrags } from "../core/gl_refrag.js";
+import { r_world } from "../core/r_bind.ts";
 import { d_8to24table, renderer } from "../platform/vid_state.ts";
 
 // R_InitParticleTexture
