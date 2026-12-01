@@ -384,12 +384,19 @@ export function WT_GetTrustedCertHashes(): WTCertHash[] {
   }));
 }
 
-/** Registers core/game callbacks for platform network drivers. */
+/**
+ * Registers core/game callbacks for platform network drivers. Throws on a key
+ * net_port doesn't have, so a misspelt hook fails at import instead of never
+ * being called.
+ */
 export function NET_RegisterPort(hooks: Partial<NetPort>): void {
   const target = net_port as unknown as Record<string, unknown>;
   for (const key of Object.keys(hooks)) {
+    if (Object.hasOwn(net_port, key) === false) {
+      throw new Error("NET_RegisterPort: unknown hook " + key);
+    }
     const val = (hooks as Record<string, unknown>)[key];
-    if (Object.hasOwn(net_port, key) && val !== undefined) {
+    if (val !== undefined) {
       target[key] = val;
     }
   }

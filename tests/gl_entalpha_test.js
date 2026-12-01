@@ -51,6 +51,8 @@ Deno.test("R_EntAlpha_ApplyMesh blends alias models and follows in-place skin ch
     fullbright = { name: "fb" };
   const base = new FakeAliasMaterial();
   base.map = skinA;
+  const texNode = { value: skinA };
+  base.userData = { quakeKind: "alias", texNode };
   const mesh = { material: base };
   const e = { alpha: ENTALPHA_DEFAULT };
 
@@ -71,6 +73,11 @@ Deno.test("R_EntAlpha_ApplyMesh blends alias models and follows in-place skin ch
   assertEqual(clone.depthWrite, false, "GLS_NO_ZWRITE");
   assertEqual(clone.side, THREE.DoubleSide, "no back face culling");
   assertEqual(base.transparent, false, "the shared base is left alone");
+  // three's Material.copy JSON-clones userData; the clone shares the nodes
+  assertEqual(clone.userData.texNode, texNode, "clone shares userData nodes");
+  if (clone.userData === base.userData) {
+    throw new Error("clone's userData should be its own object");
+  }
 
   // gl_mesh.js sets the base again next frame: the same clone comes back
   mesh.material = base;

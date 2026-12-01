@@ -28,6 +28,7 @@ import {
   clamp,
   color,
   cubeTexture,
+  densityFogFactor,
   Discard,
   dot,
   float,
@@ -48,6 +49,7 @@ import {
   modelViewMatrix,
   modelViewProjection,
   normalLocal,
+  output,
   PI,
   positionLocal,
   positionView,
@@ -206,6 +208,36 @@ export function GL_SetSkyFog(
 
 export function GL_GetSkyFog(): THREE.Vector4 {
   return _uSkyFog.value;
+}
+
+// Scene fog (gl_fog.js Fog_SetupFrame sets scene.fogNode to this). three's own
+// FogExp2 node mixes in the linear working space, before the output
+// conversion. Ironwail and GLQuake mix in display space, as dev's
+// WebGLRenderer did (fog_fragment after colorspace_fragment), so the mix is
+// done on sRGB-encoded values here, as the sky's r_skyfog is.
+const _uSceneFogColor: Vec3Uniform = uniform(new THREE.Vector3(0, 0, 0));
+const _uSceneFogDensity: FloatUniform = uniform(0.0);
+let _sceneFogNode: Vec4Node | null = null;
+
+/** Fog colour in sRGB [0, 1] and the FogExp2 density (per unit of depth) */
+export function GL_SetSceneFog(
+  r: number,
+  g: number,
+  b: number,
+  density: number,
+): void {
+  _uSceneFogColor.value.set(r, g, b);
+  _uSceneFogDensity.value = density;
+}
+
+/** The fog node for scene.fogNode, made once */
+export function GL_GetSceneFogNode(): Vec4Node {
+  if (_sceneFogNode === null) {
+    const factor = densityFogFactor(_uSceneFogDensity);
+    const mixed = mix(_toSRGB(output.rgb), _uSceneFogColor, factor);
+    _sceneFogNode = vec4(_fromSRGB(mixed), output.a) as unknown as Vec4Node;
+  }
+  return _sceneFogNode;
 }
 
 export function GL_SetParticleUnits(value: number): void {
@@ -552,9 +584,12 @@ export function GL_CreateSkyBoxMaterial(
   }) as SkyBoxNodeMaterial;
   material.lights = false;
 
+  // Ironwail's direction is (-y, z, x). cubeTexture negates x for a
+  // CubeTexture (three's left-handed cube map convention; CubeTextureNode
+  // setupUV), so x is passed un-negated to sample the face Ironwail does.
   const delta = positionLocal.sub(_uSkyOrigin);
   const skyDir = varying(
-    vec3(delta.y.negate(), delta.z, delta.x),
+    vec3(delta.y, delta.z, delta.x),
     "vSkyBoxDir",
   );
   const cubeTexNode = cubeTexture(cubemap, skyDir);
@@ -1026,7 +1061,9 @@ export interface GammaUniforms {
 
 export function GL_CreateGammaUniforms(): GammaUniforms {
   return {
-    gammaTexNode: texture(_getBlackTexture(), uv()),
+    // three samples render targets top row first (its QuadMesh flips uv);
+    // this pass draws a PlaneGeometry, whose uv is bottom-up
+    gammaTexNode: texture(_getBlackTexture(), uv().flipY()),
     paletteLutTexNode: texture(_getBlackTexture(), uv()),
     uGammaValue: uniform(1.0),
     uContrastValue: uniform(1.0),
@@ -1088,8 +1125,11 @@ export function GL_CreateGammaMaterial(
 
   material.vertexNode = vec4(positionLocal.xy, 0.0, 1.0);
 
+  // The view target (gl_postprocess.js) holds linear colour, and the canvas
+  // output encodes to sRGB. QuakeSpasm and Ironwail work on the back buffer's
+  // display values, so encode first and decode the result.
   const fragFn = Fn(() => {
-    const rgb = uniforms.gammaTexNode.rgb.toVar();
+    const rgb = _toSRGB(clamp(uniforms.gammaTexNode.rgb, 0.0, 1.0)).toVar();
 
     if (palettize === 1) {
       const noiseCoord = ivec2(floor(viewportCoordinate.xy));
@@ -1110,7 +1150,7 @@ export function GL_CreateGammaMaterial(
 
     const contrasted = max(rgb.mul(uniforms.uContrastValue), vec3(0.0));
     const corrected = pow(contrasted, vec3(uniforms.uGammaValue));
-    return vec4(corrected, 1.0);
+    return vec4(_fromSRGB(corrected), 1.0);
   });
 
   material.fragmentNode = fragFn();
@@ -1298,7 +1338,9 @@ export function GL_CreateScreenWarpMaterial(
     .mul(Math.PI * 8.0)
     .add(uTime);
   const warpedUv = safeUv.add(amp.mul(sin(phase)));
-  const texNode: TexNode = texture(_getBlackTexture(), warpedUv);
+  // Ironwail's bottom-up texture coordinates; three samples render targets
+  // top row first (as gammaTexNode)
+  const texNode: TexNode = texture(_getBlackTexture(), warpedUv.flipY());
 
   material.vertexNode = vec4(positionLocal.xy, 0.0, 1.0);
   material.fragmentNode = texNode;
@@ -1343,8 +1385,13 @@ export function GL_CreateMirrorMaterial(
     uTextureMatrix.mul(vec4(positionLocal, 1.0)),
     "vMirrorReflUv",
   );
+  // The reflection is a render target, which three samples top row first
+  // on both backends, so the GL-style projective uv is flipped.
   const reflUv = vReflUv.xy.div(vReflUv.w);
-  const reflectionTexNode: TexNode = texture(_getBlackTexture(), reflUv);
+  const reflectionTexNode: TexNode = texture(
+    _getBlackTexture(),
+    reflUv.flipY(),
+  );
   const diffuseTexNode: TexNode = texture(_getWhiteTexture(), uv());
 
   const reflEncoded = _toSRGB(reflectionTexNode.rgb);

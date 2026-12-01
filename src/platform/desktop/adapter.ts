@@ -2,7 +2,8 @@
 // Detects globalThis.__icaroDesktop exposed by desktop/preload.cjs via
 // Electron contextBridge, hydrates a synchronous SettingsStore mirror backed
 // by async disk IPC, registers a disk-backed StorageStore ("desktop"), applies
-// trusted WebTransport cert hashes, and exposes native CLI argv to main.js.
+// trusted WebTransport cert hashes, and returns the host's boot config
+// (native CLI argv, startup commands, renderer) to main.js.
 
 import {
   type SettingsStore,
@@ -46,12 +47,12 @@ export interface IcaroDesktopBridge {
   storeGet(key: string): Promise<Uint8Array | ArrayBuffer | null>;
   storePut(key: string, data: Uint8Array): Promise<void>;
   storeRemove(key: string): Promise<void>;
-  toggleFullscreen(): Promise<boolean>;
 }
 
 let _activeBridge: IcaroDesktopBridge | null = null;
 let _bootConfig: DesktopSessionConfig | null = null;
-let _pendingSettingsFlush: Promise<void> = Promise.resolve();
+// The latest settings IPC call (IPC is ordered, so it settles last)
+let _lastSettingsWrite: Promise<void> = Promise.resolve();
 
 function _isValidBridge(value: unknown): value is IcaroDesktopBridge {
   if (value === null || typeof value !== "object") return false;
@@ -62,8 +63,7 @@ function _isValidBridge(value: unknown): value is IcaroDesktopBridge {
     typeof candidate.storeList === "function" &&
     typeof candidate.storeGet === "function" &&
     typeof candidate.storePut === "function" &&
-    typeof candidate.storeRemove === "function" &&
-    typeof candidate.toggleFullscreen === "function";
+    typeof candidate.storeRemove === "function";
 }
 
 function _getGlobalBridge(): IcaroDesktopBridge | null {
@@ -86,8 +86,11 @@ function _normalizeRenderer(value: unknown): DesktopRendererOverride {
   return null;
 }
 
-function _queueSettingsWrite(op: () => Promise<void>): void {
-  _pendingSettingsFlush = _pendingSettingsFlush.then(op).catch((e) => {
+// Sent at once: IPC messages arrive in order, and the host keeps settings in
+// memory and writes settings.json itself (desktop/store.js), so nothing waits
+// on the renderer when the window closes.
+function _sendSettingsWrite(write: Promise<void>): void {
+  _lastSettingsWrite = write.catch((e) => {
     const msg = e instanceof Error ? e.message : String(e);
     Sys_Printf("Desktop settings write failed: %s\n", msg);
   });
@@ -116,11 +119,11 @@ function _createDesktopSettingsStore(
     set(key: string, value: string): void {
       const str = String(value);
       mirror.set(key, str);
-      _queueSettingsWrite(() => bridge.settingsSet(key, str));
+      _sendSettingsWrite(bridge.settingsSet(key, str));
     },
     remove(key: string): void {
       mirror.delete(key);
-      _queueSettingsWrite(() => bridge.settingsRemove(key));
+      _sendSettingsWrite(bridge.settingsRemove(key));
     },
     keys(): string[] {
       return Array.from(mirror.keys());
@@ -238,38 +241,16 @@ export function Desktop_GetBootConfig(): DesktopSessionConfig | null {
   return _bootConfig;
 }
 
-/** Returns native CLI argv supplied by the desktop host, or null. */
-export function Desktop_GetArgv(): readonly string[] | null {
-  if (_bootConfig === null || _bootConfig.argv.length === 0) return null;
-  return _bootConfig.argv;
-}
-
-/** Returns trusted CLI startup commands (+map, +cvar, etc.) from desktop host. */
-export function Desktop_GetStartupCommands(): readonly string[] {
-  return _bootConfig !== null ? _bootConfig.startupCommands : [];
-}
-
-/** Returns the desktop CLI renderer override, or null for auto. */
-export function Desktop_GetRenderer(): DesktopRendererOverride {
-  return _bootConfig !== null ? _bootConfig.renderer : null;
-}
-
-/** Requests a fullscreen toggle from the desktop window host. */
-export async function Desktop_ToggleFullscreen(): Promise<boolean> {
-  if (_activeBridge === null) return false;
-  return await _activeBridge.toggleFullscreen();
-}
-
-/** Awaits completion of queued async settings IPC writes. */
+/** Resolves once the host has every settings change sent so far (tests). */
 export function Desktop_FlushSettings(): Promise<void> {
-  return _pendingSettingsFlush;
+  return _lastSettingsWrite;
 }
 
 /** Resets desktop adapter registrations (for tests). */
 export function Desktop_Reset(): void {
   _activeBridge = null;
   _bootConfig = null;
-  _pendingSettingsFlush = Promise.resolve();
+  _lastSettingsWrite = Promise.resolve();
   Storage_RegisterSettings(null);
   Storage_RegisterStoreOpener(null);
   WT_SetTrustedCertHashes(null);

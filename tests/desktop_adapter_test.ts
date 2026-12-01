@@ -5,14 +5,10 @@
 
 import {
   Desktop_FlushSettings,
-  Desktop_GetArgv,
   Desktop_GetBootConfig,
-  Desktop_GetRenderer,
-  Desktop_GetStartupCommands,
   Desktop_Init,
   Desktop_IsPresent,
   Desktop_Reset,
-  Desktop_ToggleFullscreen,
   type IcaroDesktopBridge,
 } from "../src/platform/desktop/adapter.ts";
 import {
@@ -56,7 +52,6 @@ function createMockBridge() {
     ["static/pak0.pak", new Uint8Array([0x50, 0x41, 0x43, 0x4b])],
   ]);
   const calls: string[] = [];
-  let fullscreen = false;
 
   const bridge: IcaroDesktopBridge = {
     getBootConfig() {
@@ -106,11 +101,6 @@ function createMockBridge() {
       diskFiles.delete(key);
       return Promise.resolve();
     },
-    toggleFullscreen() {
-      calls.push("toggleFullscreen");
-      fullscreen = !fullscreen;
-      return Promise.resolve(fullscreen);
-    },
   };
 
   return { bridge, diskSettings, diskFiles, calls };
@@ -122,10 +112,6 @@ Deno.test("desktop adapter: returns null cleanly when no desktop bridge exists",
   const cfg = await Desktop_Init(null);
   assertEqual(cfg, null, "init returns null");
   assertEqual(Desktop_GetBootConfig(), null, "boot config null");
-  assertEqual(Desktop_GetArgv(), null, "argv null");
-  assertEqual(Desktop_GetStartupCommands(), [], "startup commands empty");
-  assertEqual(Desktop_GetRenderer(), null, "renderer null");
-  assertEqual(await Desktop_ToggleFullscreen(), false, "fullscreen false");
 });
 
 Deno.test("desktop adapter: captures 100% of settings without touching globalThis.localStorage", async () => {
@@ -207,28 +193,24 @@ Deno.test("desktop adapter: registers desktop StorageStore, native argv, rendere
     const cfg = await Desktop_Init();
     assert(cfg !== null, "boot config returned");
     assertEqual(
-      Desktop_GetArgv(),
+      cfg.argv,
       ["icaro", "-hipnotic", "-particles", "4096"],
       "native argv",
     );
     assertEqual(
-      Desktop_GetStartupCommands(),
+      cfg.startupCommands,
       ["map hip1m1", "skill 2"],
       "startup commands",
     );
     assertEqual(cfg.base, "id1", "base");
     assertEqual(cfg.basedir, "/games/quake", "basedir");
-    assertEqual(Desktop_GetRenderer(), "webgl", "renderer override");
+    assertEqual(cfg.renderer, "webgl", "renderer override");
 
     // Trusted WT cert hashes registered
     const hashes = WT_GetTrustedCertHashes();
     assertEqual(hashes.length, 1, "cert hash registered");
     assertEqual(hashes[0].algorithm, "sha-256", "cert hash algorithm");
     assertEqual(hashes[0].value[0], 0x01, "cert hash first byte");
-
-    // Fullscreen IPC
-    assertEqual(await Desktop_ToggleFullscreen(), true, "fullscreen on");
-    assertEqual(await Desktop_ToggleFullscreen(), false, "fullscreen off");
 
     // userdata.js UD_OpenStore honors Storage_RegisterStoreOpener
     const store = await UD_OpenStore();

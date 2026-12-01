@@ -363,24 +363,7 @@ function makeWav(rate, samples, loopstart = -1) {
   return bytes;
 }
 
-Deno.test("snd_dma uses latencyHint interactive, 3-node StereoPannerNode graph, and setTargetAtTime ramping", () => {
-  // Check SND_SpatialGainPan math directly
-  const centered = snd_dma.SND_SpatialGainPan(255, 255, { gain: 0, pan: 0 });
-  assertEqual(centered.gain, 1, "centered gain");
-  assertEqual(centered.pan, 0, "centered pan");
-
-  const hardRight = snd_dma.SND_SpatialGainPan(0, 255, { gain: 0, pan: 0 });
-  assertEqual(hardRight.gain, 1, "hard right gain");
-  assertEqual(hardRight.pan, 1, "hard right pan");
-
-  const hardLeft = snd_dma.SND_SpatialGainPan(255, 0, { gain: 0, pan: 0 });
-  assertEqual(hardLeft.gain, 1, "hard left gain");
-  assertEqual(hardLeft.pan, -1, "hard left pan");
-
-  const silent = snd_dma.SND_SpatialGainPan(0, 0, { gain: 0, pan: 0 });
-  assertEqual(silent.gain, 0, "silent gain");
-  assertEqual(silent.pan, 0, "silent pan");
-
+Deno.test("snd_dma uses latencyHint interactive, a gain per ear, and setTargetAtTime ramping", () => {
   const wav = makeWav(11025, 400, 0);
   pak.COM_AddPack({
     filename: "modern_audio.pak",
@@ -393,9 +376,8 @@ Deno.test("snd_dma uses latencyHint interactive, 3-node StereoPannerNode graph, 
 
   let ctorOpts = null;
   let mergerCalls = 0;
-  let pannerCalls = 0;
+  let gainCount = 0;
   const gainTargets = [];
-  const panTargets = [];
   const connections = [];
 
   class ModernAudioContext {
@@ -407,40 +389,30 @@ Deno.test("snd_dma uses latencyHint interactive, 3-node StereoPannerNode graph, 
       this.destination = { id: "dest" };
     }
     createGain() {
+      const id = "gain" + gainCount++;
       const node = {
-        id: "gain",
+        id,
         gain: {
           value: 1,
           setTargetAtTime(val, start, tc) {
             this.value = val;
-            gainTargets.push({ val, start, tc });
+            gainTargets.push({ id, val, start, tc });
           },
         },
-        connect(target) {
-          connections.push(["gain", target.id]);
+        connect(target, _output, input) {
+          connections.push([id, target.id + ":" + (input ?? 0)]);
         },
       };
       return node;
     }
-    createStereoPanner() {
-      pannerCalls++;
-      return {
-        id: "panner",
-        pan: {
-          value: 0,
-          setTargetAtTime(val, start, tc) {
-            this.value = val;
-            panTargets.push({ val, start, tc });
-          },
-        },
-        connect(target) {
-          connections.push(["panner", target.id]);
-        },
-      };
-    }
     createChannelMerger() {
       mergerCalls++;
-      return { id: "merger", connect() {} };
+      return {
+        id: "merger",
+        connect(target) {
+          connections.push(["merger", target.id + ":0"]);
+        },
+      };
     }
     createBuffer(channels, length, rate) {
       const data = new Float32Array(length);
@@ -459,7 +431,7 @@ Deno.test("snd_dma uses latencyHint interactive, 3-node StereoPannerNode graph, 
         loopStart: 0,
         loopEnd: 0,
         connect(target) {
-          connections.push(["source", target.id]);
+          connections.push(["source", target.id + ":0"]);
         },
         start() {},
         stop() {},
@@ -494,35 +466,32 @@ Deno.test("snd_dma uses latencyHint interactive, 3-node StereoPannerNode graph, 
     const sfx = snd_dma.S_PrecacheSound("modern/hum.wav");
     // Place sound to the listener's right (+Y with right = [0, 1, 0])
     snd_dma.S_StartSound(2, 1, sfx, new Float32Array([0, 100, 0]), 1.0, 1.0);
-    assertEqual(pannerCalls, 1, "created StereoPannerNode");
-    assertEqual(mergerCalls, 0, "did not create legacy ChannelMerger");
+    assertEqual(mergerCalls, 1, "created a ChannelMerger");
 
-    // Verify 3-node voice wiring: source -> gain -> panner -> masterGain
-    const voiceEdges = connections.slice(-3).map((e) => e.join("->")).join(",");
+    // source -> left gain -> merger input 0, source -> right gain -> merger
+    // input 1, merger -> masterGain (gain0, made by S_Init)
+    const voiceEdges = connections.slice(-5).map((e) => e.join("->")).join(",");
     assertEqual(
       voiceEdges,
-      "source->gain,gain->panner,panner->gain",
-      "3-node graph: source -> gain -> StereoPannerNode -> masterGain",
+      "source->gain1:0,source->gain2:0,gain1->merger:0,gain2->merger:1," +
+        "merger->gain0:0",
+      "voice graph: a gain per ear into a ChannelMerger",
     );
 
-    // Live spatialization update ramps gain and pan via setTargetAtTime(val, now, 0.01)
+    // Live spatialization update ramps each ear via setTargetAtTime(val, now, 0.01)
     gainTargets.length = 0;
-    panTargets.length = 0;
     snd_dma.S_Update(
       new Float32Array([0, 0, 0]),
       new Float32Array([1, 0, 0]),
       new Float32Array([0, 1, 0]),
       new Float32Array([0, 0, 1]),
     );
-    assert(gainTargets.length >= 2, "masterGain + voice gain ramped");
-    assert(panTargets.length >= 1, "voice pan ramped");
-    assertEqual(
-      panTargets[0].start,
-      1.25,
-      "ramped at audioContext.currentTime",
-    );
-    assertEqual(panTargets[0].tc, 0.01, "timeConstant is 0.01s");
-    assert(panTargets[0].val > 0.5, "sound to the right panned positive");
+    const left = gainTargets.find((t) => t.id === "gain1");
+    const right = gainTargets.find((t) => t.id === "gain2");
+    assert(left !== undefined && right !== undefined, "both ears ramped");
+    assertEqual(right.start, 1.25, "ramped at audioContext.currentTime");
+    assertEqual(right.tc, 0.01, "timeConstant is 0.01s");
+    assert(right.val > left.val, "sound to the right is louder on the right");
   } finally {
     cl.viewentity = oldView;
     snd_dma.S_StopAllSounds(true);

@@ -1,5 +1,5 @@
 // Narrow typed IPC bridge exposed by the Electron sandboxed preload script.
-// Exposes ONLY the 8 explicitly allowed methods on window.__icaroDesktop —
+// Exposes ONLY the 7 explicitly allowed methods on window.__icaroDesktop —
 // never ipcRenderer, require, fs, or process.
 
 /** Canonical IPC channel names shared by desktop/preload.* and desktop/host.js. */
@@ -11,7 +11,6 @@ export const DESKTOP_IPC_CHANNELS = Object.freeze({
   storeGet: "icaro:store-get",
   storePut: "icaro:store-put",
   storeRemove: "icaro:store-remove",
-  toggleFullscreen: "icaro:toggle-fullscreen",
 });
 
 /** Expected public method names on globalThis.__icaroDesktop. */
@@ -23,7 +22,6 @@ export const DESKTOP_BRIDGE_METHODS = Object.freeze([
   "storeGet",
   "storePut",
   "storeRemove",
-  "toggleFullscreen",
 ]);
 
 /**
@@ -68,8 +66,6 @@ export function Desktop_CreateBridge(ipcRenderer) {
     },
     storeRemove: (key) =>
       ipcRenderer.invoke(DESKTOP_IPC_CHANNELS.storeRemove, String(key)),
-    toggleFullscreen: () =>
-      ipcRenderer.invoke(DESKTOP_IPC_CHANNELS.toggleFullscreen),
   });
 }
 

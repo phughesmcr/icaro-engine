@@ -1,7 +1,12 @@
 // Disk-backed settings.json and userdata/ StorageStore for the Electron
 // desktop host. Uses atomic temp+rename writes and strict key/path
 // sanitization to prevent corruption and directory traversal.
+//
+// Settings change in memory at once and reach settings.json a moment later,
+// so writing a config (one setting per cvar) rewrites the file once, not once
+// per key. desktop/main.js calls flushSettingsSync when the app quits.
 
+import { renameSync, unlinkSync, writeFileSync } from "node:fs";
 import {
   mkdir,
   readdir,
@@ -25,6 +30,8 @@ const FORBIDDEN_SETTING_KEYS = new Set([
   "prototype",
 ]);
 const TEMP_FILE_PREFIX = ".tmp-";
+/** How long settings changes wait to be written together (ms). */
+export const DESKTOP_SETTINGS_WRITE_DELAY = 250;
 
 /** Default platform app-data directory when not supplied by Electron app.getPath. */
 export function Desktop_DefaultDataDir(appName = "icaro-engine") {
@@ -95,6 +102,22 @@ async function atomicWriteFile(targetPath, dir, data) {
   }
 }
 
+function atomicWriteFileSync(targetPath, dir, data) {
+  const tempPath = join(
+    dir,
+    TEMP_FILE_PREFIX + randomBytes(12).toString("hex"),
+  );
+  try {
+    writeFileSync(tempPath, data);
+    renameSync(tempPath, targetPath);
+  } catch (e) {
+    try {
+      unlinkSync(tempPath);
+    } catch { /* already gone */ }
+    throw e;
+  }
+}
+
 function isWithinDir(realFile, realDir) {
   const prefix = realDir.endsWith(sep) ? realDir : realDir + sep;
   return realFile.startsWith(prefix);
@@ -105,7 +128,10 @@ function isWithinDir(realFile, realDir) {
  * - settings.json: atomic JSON key/value map
  * - userdata/: disk-backed StorageStore ("desktop") for paks, loose files, demos
  */
-export function Desktop_CreateStore(dataDir) {
+export function Desktop_CreateStore(
+  dataDir,
+  writeDelay = DESKTOP_SETTINGS_WRITE_DELAY,
+) {
   if (typeof dataDir !== "string" || dataDir.length === 0) {
     throw new Error("Desktop_CreateStore: dataDir is required");
   }
@@ -116,13 +142,50 @@ export function Desktop_CreateStore(dataDir) {
   const settings = Object.create(null);
   let settingsLoaded = false;
   let writeChain = Promise.resolve();
+  // settings differ from settings.json
+  let dirty = false;
+  let writeTimer = null;
 
-  const persistSettings = () => {
-    const snapshot = JSON.stringify(settings, null, 2) + "\n";
-    writeChain = writeChain.then(() =>
-      atomicWriteFile(settingsPath, dataDir, snapshot)
-    );
+  const serializeSettings = () => JSON.stringify(settings, null, 2) + "\n";
+
+  /** Writes settings.json now if anything changed; resolves once written. */
+  function flushSettings() {
+    if (writeTimer !== null) {
+      clearTimeout(writeTimer);
+      writeTimer = null;
+    }
+    if (dirty === true) {
+      dirty = false;
+      const snapshot = serializeSettings();
+      writeChain = writeChain.catch(() => {}).then(() =>
+        atomicWriteFile(settingsPath, dataDir, snapshot)
+      );
+    }
     return writeChain;
+  }
+
+  /** Writes settings.json before returning, for the app's quit event. */
+  function flushSettingsSync() {
+    if (writeTimer !== null) {
+      clearTimeout(writeTimer);
+      writeTimer = null;
+    }
+    if (dirty === true) {
+      dirty = false;
+      atomicWriteFileSync(settingsPath, dataDir, serializeSettings());
+    }
+  }
+
+  const scheduleSettingsWrite = () => {
+    dirty = true;
+    if (writeTimer === null) {
+      writeTimer = setTimeout(() => {
+        writeTimer = null;
+        flushSettings().catch((e) => {
+          console.warn("Desktop settings write failed: " + e.message);
+        });
+      }, writeDelay);
+    }
   };
 
   async function loadSettings() {
@@ -166,18 +229,23 @@ export function Desktop_CreateStore(dataDir) {
     return out;
   }
 
-  async function setSetting(key, value) {
+  // Desktop_StartHost loads the settings before any IPC can arrive.
+  function setSetting(key, value) {
     Desktop_SafeSettingKey(key);
-    if (settingsLoaded === false) await loadSettings();
+    if (settingsLoaded === false) {
+      throw new Error("Desktop store: settings not loaded");
+    }
     settings[key] = String(value);
-    await persistSettings();
+    scheduleSettingsWrite();
   }
 
-  async function removeSetting(key) {
+  function removeSetting(key) {
     Desktop_SafeSettingKey(key);
-    if (settingsLoaded === false) await loadSettings();
+    if (settingsLoaded === false) {
+      throw new Error("Desktop store: settings not loaded");
+    }
     delete settings[key];
-    await persistSettings();
+    scheduleSettingsWrite();
   }
 
   function encodedPath(key) {
@@ -268,6 +336,8 @@ export function Desktop_CreateStore(dataDir) {
     getSettingsSnapshot,
     setSetting,
     removeSetting,
+    flushSettings,
+    flushSettingsSync,
     list,
     get,
     put,

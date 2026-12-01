@@ -180,7 +180,7 @@ Deno.test("timed fog commands fade on cl.time, and a new fade starts from the cu
 });
 
 Deno.test("Fog_SetupFrame sets scene.fog only while the fog is on", () => {
-  const scene = { fog: null, scale: { x: 1 } };
+  const scene = { fog: null, fogNode: null, scale: { x: 1 } };
   const savedSky = r_skyfog.value;
   try {
     withTime(0, () => {
@@ -201,6 +201,10 @@ Deno.test("Fog_SetupFrame sets scene.fog only while the fog is on", () => {
         );
       }
       const fogObject = scene.fog;
+      // three draws scene.fogNode, the display-space mix, not scene.fog
+      if (scene.fogNode === null || scene.fogNode === undefined) {
+        throw new Error("fogged map has no scene.fogNode");
+      }
       near(Fog_GetSkyFog().w, 0.5, "r_skyfog default");
       near(Fog_GetSkyFog().x, 1, "sky fog colour");
 
@@ -212,6 +216,9 @@ Deno.test("Fog_SetupFrame sets scene.fog only while the fog is on", () => {
       runFog("0");
       Fog_SetupFrame(scene);
       if (scene.fog !== null) throw new Error("fog 0 should clear scene.fog");
+      if (scene.fogNode !== null) {
+        throw new Error("fog 0 should clear scene.fogNode");
+      }
     });
   } finally {
     r_skyfog.value = savedSky;

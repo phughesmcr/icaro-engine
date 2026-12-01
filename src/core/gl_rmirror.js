@@ -141,20 +141,29 @@ export function R_PlaneToCameraSpace(out, normal, dist, view) {
 // Lengyel's oblique near-plane clipping: replaces the near plane of a
 // perspective projection (column-major, in place) with clipPlane (camera
 // space, kept side positive, camera on the clipped side). Same as
-// THREE.Reflector.
-export function R_ObliqueProjection(proj, clipPlane, bias = 0) {
+// THREE.Reflector. zeroToOne is for a projection with a 0..1 depth range
+// (THREE.WebGPUCoordinateSystem); the default is GL's -1..1.
+export function R_ObliqueProjection(
+  proj,
+  clipPlane,
+  bias = 0,
+  zeroToOne = false,
+) {
+  // the far corner of the view volume opposite the clip plane, in camera
+  // space; the same for both depth ranges
   const qx = (Math.sign(clipPlane[0]) + proj[8]) / proj[0];
   const qy = (Math.sign(clipPlane[1]) + proj[9]) / proj[5];
   const qz = -1.0;
   const qw = (1.0 + proj[10]) / proj[14];
 
-  const k = 2.0 /
-    (clipPlane[0] * qx + clipPlane[1] * qy + clipPlane[2] * qz +
-      clipPlane[3] * qw);
+  const cq = clipPlane[0] * qx + clipPlane[1] * qy + clipPlane[2] * qz +
+    clipPlane[3] * qw;
 
+  // GL: row3 = (2 / C.q) C - row4; 0..1 depth: row3 = (1 / C.q) C
+  const k = (zeroToOne ? 1.0 : 2.0) / cq;
   proj[2] = clipPlane[0] * k;
   proj[6] = clipPlane[1] * k;
-  proj[10] = clipPlane[2] * k + 1.0 - bias;
+  proj[10] = clipPlane[2] * k + (zeroToOne ? 0.0 : 1.0) - bias;
   proj[14] = clipPlane[3] * k;
   return proj;
 }
@@ -269,6 +278,13 @@ export function R_MirrorPass(
   vc.aspect = camera.aspect;
   vc.near = camera.near;
   vc.far = camera.far;
+  // Renderer.render rebuilds the projection when the camera's coordinate
+  // system isn't the backend's, which would drop the oblique near plane, so
+  // build it in the backend's system (WebGPU's 0..1 depth) to begin with.
+  const zeroToOne = renderer.coordinateSystem === THREE.WebGPUCoordinateSystem;
+  vc.coordinateSystem = zeroToOne ?
+    THREE.WebGPUCoordinateSystem :
+    THREE.WebGLCoordinateSystem;
   vc.updateProjectionMatrix();
 
   vc.matrixAutoUpdate = false;
@@ -306,7 +322,7 @@ export function R_MirrorPass(
     keepDist,
     vc.matrixWorldInverse.elements,
   );
-  R_ObliqueProjection(vc.projectionMatrix.elements, _clipPlane);
+  R_ObliqueProjection(vc.projectionMatrix.elements, _clipPlane, 0, zeroToOne);
   vc.projectionMatrixInverse.copy(vc.projectionMatrix).invert();
 
   // render target at the size of the main viewport

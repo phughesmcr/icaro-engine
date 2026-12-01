@@ -15,6 +15,7 @@ const { R_ScaleDivisor, r_scale, VID_DynResFrame, vid_dynres } = await import(
   "../src/core/vid_dynres.js"
 );
 const softemu = await import("../src/core/gl_softemu.js");
+const pp = await import("../src/core/gl_postprocess.js");
 const { R_BBoxColor, R_ShowTrisMode } = await import(
   "../src/core/gl_rdebug.js"
 );
@@ -22,7 +23,7 @@ const { R_GammaCorrect, R_PostprocessOwnsBlend } = await import(
   "../src/core/gl_gamma.js"
 );
 const { v_contrast, v_gamma } = await import("../src/games/quake/view.js");
-const { gl_polyblend, r_framecount, set_r_framecount, v_blend } = await import(
+const { gl_polyblend, v_blend } = await import(
   "../src/core/glquake.js"
 );
 const { mod_alias, mod_brush, mod_sprite } = await import(
@@ -270,16 +271,12 @@ Deno.test("r_softemu: the pass palettizes and takes over the view blend", () => 
   const oldSoftemu = softemu.r_softemu.value;
   const oldGamma = v_gamma.value;
   const oldContrast = v_contrast.value;
-  const oldFrame = r_framecount;
   const oldBlend = Array.from(v_blend);
   const oldPolyblend = gl_polyblend.value;
   const renders = [];
   let target = null;
   const r = {
     autoClear: true,
-    getCurrentViewport: (t) => t.set(0, 0, 64, 48),
-    getDrawingBufferSize: (t) => t.set(64, 48),
-    copyFramebufferToTexture() {},
     getRenderTarget: () => target,
     setRenderTarget(t) {
       target = t;
@@ -304,7 +301,8 @@ Deno.test("r_softemu: the pass palettizes and takes over the view blend", () => 
     assertEqual(R_PostprocessOwnsBlend(), true, "on: the pass blends");
     v_blend.set([1, 0.5, 0, 0.25]);
     gl_polyblend.value = 1;
-    set_r_framecount(5000);
+    pp.R_PostprocessBeginView(r, true, 64, 48);
+    pp.R_PostprocessEndView(r);
     R_GammaCorrect();
     // the lookup table is drawn into its target first, then the view
     assertEqual(renders.length, 2, "table then pass");
@@ -322,17 +320,18 @@ Deno.test("r_softemu: the pass palettizes and takes over the view blend", () => 
 
     // same palette: the table is kept
     softemu.r_softemu.value = 1;
-    set_r_framecount(5001);
+    pp.R_PostprocessBeginView(r, true, 64, 48);
+    pp.R_PostprocessEndView(r);
     R_GammaCorrect();
     assertEqual(renders.length, 3, "no rebuild");
     assertEqual(renders[2].palettize, 1, "dithered variant");
     assertEqual(u.uDither.value, softemu.SOFTEMU_NOISESCALE, "dither amount");
   } finally {
     vid.VID_SetTestRenderer(null, 1);
+    pp.R_PostprocessContextRestored();
     softemu.r_softemu.value = oldSoftemu;
     v_gamma.value = oldGamma;
     v_contrast.value = oldContrast;
-    set_r_framecount(oldFrame);
     v_blend.set(oldBlend);
     gl_polyblend.value = oldPolyblend;
   }

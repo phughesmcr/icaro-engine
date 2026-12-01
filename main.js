@@ -3,7 +3,10 @@
 
 import { Sys_Error, Sys_Init, Sys_Printf } from "./src/platform/sys.ts";
 import "./src/platform/browser/sys_browser.js";
-import { Desktop_Init } from "./src/platform/desktop/adapter.ts";
+import {
+  Desktop_Init,
+  Desktop_IsPresent,
+} from "./src/platform/desktop/adapter.ts";
 import { COM_GameDirArgs, COM_InitArgv } from "./src/core/common.js";
 import {
   Host_Init,
@@ -107,11 +110,14 @@ PWA_InitLaunchQueue(
 // Web-only: sw.js caches the game for offline play and instant repeat
 // launches. Once the page has loaded, it is told which files the page
 // fetched before the worker was in control. ?sw=off unregisters it.
+// Not on desktop: the host serves the files from disk on a new loopback port
+// each launch, so a worker's cache would only fill the profile.
 function SW_Register() {
   if (
     typeof navigator === "undefined" ||
     !("serviceWorker" in navigator) ||
-    !window.isSecureContext
+    !window.isSecureContext ||
+    Desktop_IsPresent()
   ) {
     return;
   }

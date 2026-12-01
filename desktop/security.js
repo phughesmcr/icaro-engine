@@ -1,7 +1,8 @@
 // Security policy helpers for the sandboxed Electron desktop host.
 // Pure web/JS module: builds and validates hardened BrowserWindow
-// webPreferences, strips dangerous Chromium switches, constructs the strict
-// desktop CSP, and validates loopback Host/Origin + per-launch bearer tokens.
+// webPreferences, finds dangerous Chromium switches on the command line,
+// constructs the strict desktop CSP, and validates loopback Host/Origin +
+// per-launch bearer tokens.
 
 /** Chromium switches that weaken sandboxing or expose remote debugging. */
 export const DESKTOP_DANGEROUS_SWITCHES = Object.freeze([
@@ -24,7 +25,10 @@ const VALUE_TAKING_DANGEROUS_SWITCHES = new Set([
 
 /**
  * Removes dangerous Chromium/Node debugging and sandbox-disabling switches
- * from a raw CLI argv array. Returns { safeArgv, stripped }.
+ * from a raw CLI argv array before the Quake argument parser sees it. Returns
+ * { safeArgv, stripped }. This does not undo them: Chromium and Node read
+ * the process command line at startup, before any of this code runs, so a
+ * stripped switch is already in effect and the host can only warn about it.
  */
 export function Desktop_StripDangerousSwitches(argv) {
   const safeArgv = [];
@@ -135,16 +139,22 @@ export function Desktop_ValidateWebPreferences(prefs) {
   return true;
 }
 
+// The Turnstile widget's script and iframe (src/turnstile.js), as in the
+// client Worker's CSP (cloudflare/client/build.js CSP_SCRIPT_HOSTS and
+// CSP_FRAME_HOSTS); tests/desktop_test.js checks the two agree.
+const CSP_TURNSTILE_HOST = "https://challenges.cloudflare.com";
+
 /** Builds the strict Content-Security-Policy for the desktop loopback origin. */
 export function Desktop_BuildCSP() {
   return [
     "default-src 'self'",
-    "script-src 'self' 'wasm-unsafe-eval'",
+    "script-src 'self' 'wasm-unsafe-eval' " + CSP_TURNSTILE_HOST,
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
     "media-src 'self' blob:",
     "worker-src 'self'",
     "connect-src 'self' https: wss: ws://127.0.0.1:* ws://localhost:*",
+    "frame-src " + CSP_TURNSTILE_HOST,
     "manifest-src 'self'",
     "object-src 'none'",
     "base-uri 'none'",

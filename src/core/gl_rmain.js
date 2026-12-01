@@ -25,7 +25,11 @@ import {
   GL_CreatePolyBlendMaterial,
   GL_CreateSpriteMaterial,
 } from "./gl_materials.ts";
-import { R_PostprocessOwnsBlend } from "./gl_gamma.js";
+import { R_PostprocessOwnsBlend, R_PostprocessWanted } from "./gl_gamma.js";
+import {
+  R_PostprocessBeginView,
+  R_PostprocessEndView,
+} from "./gl_postprocess.js";
 import { r_softemu, r_softemu_metric } from "./gl_softemu.js";
 import {
   r_showbboxes,
@@ -1073,6 +1077,28 @@ const _setupgl_up = new Float32Array(3);
 const _setupgl_matrix = new THREE.Matrix4();
 const _setupgl_drawingBufferSize = new THREE.Vector2();
 const _setupgl_viewport = new Float64Array(4);
+const _post_viewsize = new Int32Array(2);
+
+/**
+ * Web-only: the size in drawing-buffer pixels of the viewport R_SetupGL will
+ * set, into _post_viewsize, for gl_postprocess.js's view target. Three.js
+ * floors the viewport's width and height times the pixel ratio.
+ */
+function R_ViewBufferSize() {
+  renderer.getDrawingBufferSize(_setupgl_drawingBufferSize);
+  const pixelRatio = renderer.getPixelRatio();
+  R_VrectToViewport(
+    _setupgl_viewport,
+    r_refdef.vrect,
+    r_refdef.vrectScale,
+    vid_renderscale,
+    _setupgl_drawingBufferSize.x,
+    _setupgl_drawingBufferSize.y,
+    pixelRatio,
+  );
+  _post_viewsize[0] = Math.floor(_setupgl_viewport[2] * pixelRatio);
+  _post_viewsize[1] = Math.floor(_setupgl_viewport[3] * pixelRatio);
+}
 
 /**
  * Port-only helper for R_SetupGL's glViewport. Writes the Three.js viewport
@@ -1704,6 +1730,20 @@ export function R_RenderView() {
     }
   }
 
+  // Web-only: with a full-screen pass to run, draw the view off-screen
+  // (gl_postprocess.js); R_GammaCorrect draws it to the canvas
+  if (renderer !== null && R_PostprocessWanted()) {
+    R_ViewBufferSize();
+    R_PostprocessBeginView(
+      renderer,
+      true,
+      _post_viewsize[0],
+      _post_viewsize[1],
+    );
+  } else {
+    R_PostprocessBeginView(renderer, false, 0, 0);
+  }
+
   R_Clear();
 
   // render normal view
@@ -1736,6 +1776,8 @@ export function R_RenderView() {
   // Draw screen blend overlay AFTER main scene (damage flash, powerups, underwater tint).
   // In XR this only hands v_blend to XR_RenderHUD, which draws it.
   R_PolyBlend();
+
+  R_PostprocessEndView(renderer);
 
   if (isXRActive() && camera) {
     // The blend, then the 2D overlay quad, on top of the world and particles

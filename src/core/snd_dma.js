@@ -851,7 +851,7 @@ export function S_Update(origin, forward, right, up) {
 
     if (isStatic) {
       // Static/ambient sounds: keep audio nodes alive, just mute/unmute via gain.
-      // This avoids creating new AudioBufferSourceNode + GainNode + StereoPannerNode
+      // This avoids creating new AudioBufferSourceNode + GainNodes + merger
       // every time a sound crosses the audibility boundary (which causes memory leaks
       // and event listener accumulation).
       if (!ch._audioSource) {
@@ -1063,36 +1063,12 @@ function S_SoundInfo_f() {
 // Smooth ramp time constant (10 ms) to eliminate zipper noise on live updates
 const SND_PARAM_TIME_CONSTANT = 0.01;
 
-// Scratch object for SND_SpatialGainPan to avoid per-frame allocations
-const _spatialGainPan = { gain: 0, pan: 0 };
-
 function _setAudioParam(param, value, now) {
   if (typeof param.setTargetAtTime === "function") {
     param.setTargetAtTime(value, now, SND_PARAM_TIME_CONSTANT);
   } else {
     param.value = value;
   }
-}
-
-/**
- * Converts Quake's per-ear integer volumes (0..255+) into a single gain [0..1]
- * and stereo pan [-1..1] for the 3-node (source -> gain -> StereoPannerNode)
- * voice graph.
- */
-export function SND_SpatialGainPan(leftvol, rightvol, out = _spatialGainPan) {
-  const left = SND_ChannelGain(leftvol);
-  const right = SND_ChannelGain(rightvol);
-  const sum = left + right;
-  out.gain = left > right ? left : right;
-  if (sum > 0) {
-    let pan = (right - left) / sum;
-    if (pan < -1) pan = -1;
-    else if (pan > 1) pan = 1;
-    out.pan = pan;
-  } else {
-    out.pan = 0;
-  }
-  return out;
 }
 
 // WEB AUDIO PLAYBACK HELPER
@@ -1152,44 +1128,24 @@ function _playWebAudio(sc, chan) {
     }
 
     // Volume & spatialization (masterGain already applies volume.value).
-    // Lean 3-node graph: source -> gain -> StereoPannerNode -> masterGain,
-    // with a dual-gain + ChannelMerger fallback when createStereoPanner is
-    // absent in minimal mocks.
-    if (typeof audioContext.createStereoPanner === "function") {
-      const gainNode = audioContext.createGain();
-      const pannerNode = audioContext.createStereoPanner();
-      const sp = SND_SpatialGainPan(chan.leftvol, chan.rightvol);
-      gainNode.gain.value = sp.gain;
-      pannerNode.pan.value = sp.pan;
+    // One gain per ear into a ChannelMerger, as the C mixer scales each side
+    // by leftvol and rightvol. (A StereoPannerNode is equal-power, which would
+    // play a centred sound 3 dB quieter than Quake does.)
+    const leftGain = audioContext.createGain();
+    const rightGain = audioContext.createGain();
+    const merger = audioContext.createChannelMerger(2);
+    leftGain.gain.value = SND_ChannelGain(chan.leftvol);
+    rightGain.gain.value = SND_ChannelGain(chan.rightvol);
 
-      source.connect(gainNode);
-      gainNode.connect(pannerNode);
-      pannerNode.connect(masterGain);
+    source.connect(leftGain);
+    source.connect(rightGain);
+    leftGain.connect(merger, 0, 0);
+    rightGain.connect(merger, 0, 1);
+    merger.connect(masterGain);
 
-      chan._audioSource = source;
-      chan._gainNode = gainNode;
-      chan._pannerNode = pannerNode;
-      chan._leftGain = null;
-      chan._rightGain = null;
-    } else {
-      const leftGain = audioContext.createGain();
-      const rightGain = audioContext.createGain();
-      const merger = audioContext.createChannelMerger(2);
-      leftGain.gain.value = SND_ChannelGain(chan.leftvol);
-      rightGain.gain.value = SND_ChannelGain(chan.rightvol);
-
-      source.connect(leftGain);
-      source.connect(rightGain);
-      leftGain.connect(merger, 0, 0);
-      rightGain.connect(merger, 0, 1);
-      merger.connect(masterGain);
-
-      chan._audioSource = source;
-      chan._gainNode = null;
-      chan._pannerNode = null;
-      chan._leftGain = leftGain;
-      chan._rightGain = rightGain;
-    }
+    chan._audioSource = source;
+    chan._leftGain = leftGain;
+    chan._rightGain = rightGain;
 
     // Handle sound completion for non-looping sounds
     if (!source.loop) {
@@ -1197,8 +1153,6 @@ function _playWebAudio(sc, chan) {
         // Mark channel as finished
         if (chan._audioSource === source) {
           chan._audioSource = null;
-          chan._gainNode = null;
-          chan._pannerNode = null;
           chan._leftGain = null;
           chan._rightGain = null;
           chan.sfx = null;
@@ -1234,22 +1188,16 @@ export function SND_ChannelGain(vol) {
 }
 
 /**
- * Updates the volume and pan of a playing sound from its current spatialization
- * using smooth setTargetAtTime transitions to avoid zipper noise.
+ * Updates the per-ear volumes of a playing sound from its current
+ * spatialization using smooth setTargetAtTime transitions to avoid zipper
+ * noise.
  */
 function _updateWebAudioSpatial(chan) {
+  if (chan._leftGain === null || chan._leftGain === undefined) {
+    return;
+  }
+
   const now = audioContext !== null ? audioContext.currentTime : 0;
-
-  if (chan._gainNode && chan._pannerNode) {
-    const sp = SND_SpatialGainPan(chan.leftvol, chan.rightvol);
-    _setAudioParam(chan._gainNode.gain, sp.gain, now);
-    _setAudioParam(chan._pannerNode.pan, sp.pan, now);
-    return;
-  }
-
-  if (!chan._leftGain) {
-    return;
-  }
 
   _setAudioParam(chan._leftGain.gain, SND_ChannelGain(chan.leftvol), now);
   _setAudioParam(chan._rightGain.gain, SND_ChannelGain(chan.rightvol), now);
@@ -1264,8 +1212,6 @@ function _stopWebAudio(chan) {
   }
 
   chan._audioSource = null;
-  chan._gainNode = null;
-  chan._pannerNode = null;
   chan._leftGain = null;
   chan._rightGain = null;
 }

@@ -1,6 +1,6 @@
 // Icaro Engine service worker: offline play and instant repeat launches
 // (docs/mobile-roadmap.md, item 9). Web-only addition with no Quake
-// equivalent. index.html registers it.
+// equivalent. main.js registers it.
 //
 // What it caches, and how:
 // - Music in static/music/ (a player's own static/music/trackNN.ogg or .mp3):
@@ -538,10 +538,28 @@ self.addEventListener("activate", (event) => {
   })());
 });
 
+// ?sw=off on a navigation turns the worker off here as well as in main.js:
+// a broken cached shell or main.js could otherwise keep the way out from
+// running. The worker unregisters and leaves the requests it sees after that
+// to the network (until the browser stops it: a restarted worker has
+// forgotten, but is gone once the page closes); its caches stay, for a later
+// registration.
+let swOff = false;
+
 self.addEventListener("fetch", (event) => {
-  const route = SW_Route(event.request);
+  if (swOff === true) return;
+  const request = event.request;
+  if (
+    request.mode === "navigate" &&
+    new URL(request.url).searchParams.get("sw") === "off"
+  ) {
+    swOff = true;
+    event.waitUntil(self.registration.unregister());
+    return;
+  }
+  const route = SW_Route(request);
   if (route === null) return;
-  event.respondWith(handlers[route](event.request, event));
+  event.respondWith(handlers[route](request, event));
 });
 
 self.addEventListener("message", (event) => {

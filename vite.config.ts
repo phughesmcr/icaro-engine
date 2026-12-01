@@ -112,6 +112,11 @@ function icaroAudioWorkletPlugin(): Plugin {
 
 export default defineConfig({
   base: "./",
+  // No SPA fallback: a missing file must be a 404, as from `deno task serve`
+  // and the client Worker (not_found_handling "none"). The engine probes for
+  // loose game files before its paks, and index.html served for a missing
+  // maps/*.bsp would be read as the map.
+  appType: "mpa",
   publicDir: false,
   plugins: [
     icaroHtmlPlugin(),

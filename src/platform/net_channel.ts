@@ -186,6 +186,11 @@ export class NetChannel_Sequencer {
   unreliableSequenceValid = false;
   hasReceivedSequence = false;
   highestReceivedSequence = -1;
+  // nextPacket's result, reused for every packet (Golden Rule #4)
+  private readonly next: NextSequencedPacket = {
+    reliable: false,
+    payload: new Uint8Array(0),
+  };
 
   constructor(options: SequencerOptions = {}) {
     this.maxPendingMessages = options.maxPendingMessages ?? 0;
@@ -317,16 +322,20 @@ export class NetChannel_Sequencer {
 
   /**
    * Drains the queue until a non-stale packet is parsed, or null when empty.
-   * onAfterShift runs after each coalesced shift (for stream flow-control resume).
+   * The result is the same object every call: read it before calling again.
+   * onAfterShift(ctx) runs after each coalesced shift (for stream
+   * flow-control resume); pass a module-level function and its context
+   * rather than a new closure each call.
    */
-  nextPacket(
+  nextPacket<T>(
     sock: SequencedSocket,
     setHasAck = false,
-    onAfterShift?: () => void,
+    onAfterShift?: (ctx: T) => void,
+    ctx?: T,
   ): NextSequencedPacket | null {
     while (this.pendingMessages.length > 0) {
       const msg = this.shift()!;
-      if (onAfterShift !== undefined) onAfterShift();
+      if (onAfterShift !== undefined) onAfterShift(ctx as T);
       const payload = this.parseIncoming(
         sock,
         msg.data,
@@ -334,7 +343,10 @@ export class NetChannel_Sequencer {
         setHasAck,
       );
       if (payload === null) continue;
-      return { reliable: msg.reliable, payload };
+      const next = this.next;
+      next.reliable = msg.reliable;
+      next.payload = payload;
+      return next;
     }
     return null;
   }

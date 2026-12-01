@@ -16,6 +16,7 @@ import {
   type SequencedSocket,
 } from "../src/platform/net_channel.ts";
 import {
+  NET_RegisterPort,
   WT_HANDSHAKE_ACCEPT,
   WT_HANDSHAKE_REJECT,
   WT_PACKET_HEADER_BYTES,
@@ -274,4 +275,38 @@ Deno.test("NetChannel_Sequencer enforces maxPendingMessages cap and wraps plain 
   };
   channel.sendReliable(framed);
   assertEqual(sent.length, 1, "PacketChannel sendReliable works");
+});
+
+Deno.test("NET_RegisterPort rejects a hook net_port doesn't have", () => {
+  let threw = false;
+  try {
+    NET_RegisterPort(
+      { noSuchHook: () => {} } as unknown as Parameters<
+        typeof NET_RegisterPort
+      >[0],
+    );
+  } catch {
+    threw = true;
+  }
+  assert(threw, "unknown hook throws");
+});
+
+Deno.test("NetChannel_Sequencer.nextPacket reuses its result object", () => {
+  const sock = {
+    sendSequence: 0,
+    receiveSequence: 0,
+    unreliableReceiveSequence: 0,
+    ackSequence: 0,
+    hasAck: false,
+  };
+  const tx = new NetChannel_Sequencer();
+  const rx = new NetChannel_Sequencer();
+  const txSock = { ...sock };
+  rx.push(true, tx.buildPacket(txSock, new Uint8Array([1]), 1));
+  rx.push(true, tx.buildPacket(txSock, new Uint8Array([2]), 1));
+  const a = rx.nextPacket(sock, false);
+  assert(a !== null && a.payload[0] === 1, "first payload");
+  const b = rx.nextPacket(sock, false);
+  assert(b !== null && b.payload[0] === 2, "second payload");
+  assert(a === b, "same result object");
 });

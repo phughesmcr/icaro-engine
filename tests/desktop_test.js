@@ -189,12 +189,37 @@ Deno.test("desktop security: strips dangerous Chromium switches", () => {
   );
 });
 
+Deno.test("desktop CSP allows the same script and frame hosts as the client Worker", async () => {
+  const { Client_Headers } = await import("../cloudflare/client/build.js");
+  const headers = await Client_Headers("<html></html>");
+  const clientCsp = headers.split("\n").find((l) =>
+    l.trim().startsWith("Content-Security-Policy:")
+  ).trim().slice("Content-Security-Policy:".length).trim();
+  const hosts = (csp, name) => {
+    const d = csp.split(";").map((x) => x.trim()).find((x) =>
+      x.startsWith(name + " ")
+    );
+    return (d === undefined ? [] : d.split(/\s+/).slice(1))
+      .filter((x) => x.startsWith("https:"));
+  };
+  const desktopCsp = Desktop_BuildCSP();
+  for (const name of ["script-src", "frame-src"]) {
+    const want = hosts(clientCsp, name);
+    assert(want.length > 0, `client ${name} names a host`);
+    const got = hosts(desktopCsp, name);
+    for (const host of want) {
+      assert(got.includes(host), `desktop ${name} allows ${host}`);
+    }
+  }
+});
+
 Deno.test("desktop security: CSP, launch token, host/origin/token validation, and navigation guard", () => {
   const csp = Desktop_BuildCSP();
   for (
     const directive of [
       "default-src 'self'",
-      "script-src 'self' 'wasm-unsafe-eval'",
+      "script-src 'self' 'wasm-unsafe-eval' https://challenges.cloudflare.com",
+      "frame-src https://challenges.cloudflare.com",
       "worker-src 'self'",
       "connect-src 'self' https: wss: ws://127.0.0.1:* ws://localhost:*",
       "object-src 'none'",
@@ -438,13 +463,21 @@ Deno.test("desktop store: atomic settings.json & userdata persistence and traver
     assertEquals(store.kind, "desktop", "kind");
     assertEquals(await store.loadSettings(), {}, "empty initial settings");
 
-    await store.setSetting("quake_cvar_fov", "110");
-    await store.setSetting("icaro_played", "1");
+    store.setSetting("quake_cvar_fov", "110");
+    store.setSetting("icaro_played", "1");
     assertEquals(
       store.getSettingsSnapshot(),
       { quake_cvar_fov: "110", icaro_played: "1" },
       "settings snapshot",
     );
+    let fileThere = true;
+    try {
+      await Deno.stat(store.settingsPath);
+    } catch {
+      fileThere = false;
+    }
+    assertEquals(fileThere, false, "settings.json waits for the write timer");
+    await store.flushSettings();
 
     const pakBytes = new Uint8Array([0x50, 0x41, 0x43, 0x4b, 1, 2, 3, 4]);
     await store.put("static/pak0.pak", pakBytes);
@@ -479,11 +512,18 @@ Deno.test("desktop store: atomic settings.json & userdata persistence and traver
       { quake_cvar_fov: "110", icaro_played: "1" },
       "reloaded settings",
     );
-    await reloaded.removeSetting("icaro_played");
+    reloaded.removeSetting("icaro_played");
     assertEquals(
       reloaded.getSettingsSnapshot(),
       { quake_cvar_fov: "110" },
       "setting removed",
+    );
+    // the quit path writes synchronously
+    reloaded.flushSettingsSync();
+    assertEquals(
+      JSON.parse(await Deno.readTextFile(reloaded.settingsPath)),
+      { quake_cvar_fov: "110" },
+      "removal written by flushSettingsSync",
     );
     await reloaded.remove("demos/run1.dem");
     assertEquals(await reloaded.get("demos/run1.dem"), null, "demo removed");
@@ -528,7 +568,7 @@ Deno.test("desktop store: atomic settings.json & userdata persistence and traver
 
 // desktop/preload.js & desktop/preload.cjs
 
-Deno.test("desktop preload: exposes only the 8 frozen IPC methods and preload.cjs matches", async () => {
+Deno.test("desktop preload: exposes only the 7 frozen IPC methods and preload.cjs matches", async () => {
   const invoked = [];
   const fakeIpcRenderer = {
     invoke(channel, ...args) {
@@ -554,7 +594,7 @@ Deno.test("desktop preload: exposes only the 8 frozen IPC methods and preload.cj
   assertEquals(
     Object.keys(exposedApi).sort(),
     [...DESKTOP_BRIDGE_METHODS].sort(),
-    "exact 8 methods",
+    "exact 7 methods",
   );
   assert(Object.isFrozen(bridge), "bridge is frozen");
 
@@ -565,7 +605,6 @@ Deno.test("desktop preload: exposes only the 8 frozen IPC methods and preload.cj
   await bridge.storeGet("static/pak0.pak");
   await bridge.storePut("static/pak0.pak", new Uint8Array([1, 2]));
   await bridge.storeRemove("static/pak0.pak");
-  await bridge.toggleFullscreen();
   await assertRejects(
     () => bridge.storePut("static/pak0.pak", "not-bytes"),
     "storePut rejects strings",
@@ -581,7 +620,6 @@ Deno.test("desktop preload: exposes only the 8 frozen IPC methods and preload.cj
       DESKTOP_IPC_CHANNELS.storeGet,
       DESKTOP_IPC_CHANNELS.storePut,
       DESKTOP_IPC_CHANNELS.storeRemove,
-      DESKTOP_IPC_CHANNELS.toggleFullscreen,
     ],
     "channels match",
   );
@@ -637,7 +675,6 @@ Deno.test("desktop host: boots loopback server, validates webPreferences, and en
   let beforeSendHook = null;
   let willNavigateHook = null;
   let windowOpenHandler = null;
-  let fullScreen = false;
 
   const fakeElectron = {
     ipcMain: {
@@ -666,12 +703,6 @@ Deno.test("desktop host: boots loopback server, validates webPreferences, and en
             windowOpenHandler = fn;
           },
         };
-      }
-      isFullScreen() {
-        return fullScreen;
-      }
-      setFullScreen(v) {
-        fullScreen = v;
       }
       on() {}
       loadURL(url) {
@@ -743,11 +774,12 @@ Deno.test("desktop host: boots loopback server, validates webPreferences, and en
       "setting persisted",
     );
 
-    assertEquals(
-      handlers.get(DESKTOP_IPC_CHANNELS.toggleFullscreen)(trustedEvent),
-      true,
-      "toggle fullscreen on",
+    // settings.json is written on a timer, or by shutdown / quit
+    await host.store.flushSettings();
+    const onDisk = JSON.parse(
+      await Deno.readTextFile(dataDir + "/settings.json"),
     );
+    assertEquals(onDisk.quake_cvar_fov, "100", "setting written to disk");
 
     // Verify request token validation via the wired handler
     const noTok = await handleReq(

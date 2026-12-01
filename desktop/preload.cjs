@@ -14,7 +14,6 @@ const CHANNELS = Object.freeze({
   storeGet: "icaro:store-get",
   storePut: "icaro:store-put",
   storeRemove: "icaro:store-remove",
-  toggleFullscreen: "icaro:toggle-fullscreen",
 });
 
 contextBridge.exposeInMainWorld(
@@ -37,6 +36,5 @@ contextBridge.exposeInMainWorld(
       return ipcRenderer.invoke(CHANNELS.storePut, String(key), bytes);
     },
     storeRemove: (key) => ipcRenderer.invoke(CHANNELS.storeRemove, String(key)),
-    toggleFullscreen: () => ipcRenderer.invoke(CHANNELS.toggleFullscreen),
   }),
 );

@@ -3,7 +3,7 @@ const gl_rsurf = await import("../src/core/gl_rsurf.js");
 const gl_rmain = await import("../src/core/gl_rmain.js");
 const { cl } = await import("../src/games/quake/client.js");
 const loss = await import("../src/platform/browser/gl_contextloss.js");
-const screenwarp = await import("../src/core/gl_screenwarp.js");
+const postprocess = await import("../src/core/gl_postprocess.js");
 const gl_screen = await import("../src/games/quake/gl_screen.js");
 const console_ = await import("../src/core/console.js");
 const cmd = await import("../src/core/cmd.js");
@@ -148,8 +148,10 @@ Deno.test("GL_ContextLoss_Init ignores a missing renderer and a canvas without l
   assertEqual(loss.GL_ContextLost(), false, "still not lost");
 });
 
-Deno.test("R_WarpContextRestored is safe before the warp exists", () => {
-  screenwarp.R_WarpContextRestored();
+Deno.test("R_PostprocessContextRestored is safe before a target exists", () => {
+  postprocess.R_PostprocessContextRestored();
+  assertEqual(postprocess.R_PostprocessPending(), false, "nothing pending");
+  assertEqual(postprocess.R_PostprocessSource(), null, "no source");
 });
 
 Deno.test("SCR_UpdateScreen draws nothing while the context is lost", () => {

@@ -36,12 +36,12 @@ function assertTrustedSender(event, allowedOrigin) {
 }
 
 /**
- * Registers the 8 narrow IPC handlers on Electron's ipcMain, enforcing sender
+ * Registers the 7 narrow IPC handlers on Electron's ipcMain, enforcing sender
  * origin checks and routing storage/settings operations to desktop/store.js.
  */
 export function Desktop_RegisterIpc(
   ipcMain,
-  { allowedOrigin, bootConfig, store, getWindow },
+  { allowedOrigin, bootConfig, store },
 ) {
   const handle = (channel, fn) => {
     ipcMain.handle(channel, (event, ...args) => {
@@ -55,12 +55,14 @@ export function Desktop_RegisterIpc(
     initialSettings: store.getSettingsSnapshot(),
   }));
 
-  handle(DESKTOP_IPC_CHANNELS.settingsSet, async (key, value) => {
-    await store.setSetting(key, value);
+  // In memory at once (IPC arrives in order); the store writes settings.json
+  // shortly after, and on quit.
+  handle(DESKTOP_IPC_CHANNELS.settingsSet, (key, value) => {
+    store.setSetting(key, value);
   });
 
-  handle(DESKTOP_IPC_CHANNELS.settingsRemove, async (key) => {
-    await store.removeSetting(key);
+  handle(DESKTOP_IPC_CHANNELS.settingsRemove, (key) => {
+    store.removeSetting(key);
   });
 
   handle(DESKTOP_IPC_CHANNELS.storeList, () => store.list());
@@ -75,14 +77,6 @@ export function Desktop_RegisterIpc(
     await store.remove(key);
   });
 
-  handle(DESKTOP_IPC_CHANNELS.toggleFullscreen, () => {
-    const win = getWindow();
-    if (win === null || win === undefined) return false;
-    const next = !win.isFullScreen();
-    win.setFullScreen(next);
-    return next;
-  });
-
   return () => {
     if (typeof ipcMain.removeHandler !== "function") return;
     for (const channel of Object.values(DESKTOP_IPC_CHANNELS)) {
@@ -93,7 +87,7 @@ export function Desktop_RegisterIpc(
 
 /**
  * Starts the hardened Electron desktop host:
- * 1. Strips dangerous Chromium switches and parses native Quake CLI args.
+ * 1. Warns of dangerous Chromium switches and parses native Quake CLI args.
  * 2. Hydrates disk-backed settings.json and userdata/ store.
  * 3. Starts the loopback HTTP file server with per-launch random token + CSP.
  * 4. Opens a sandboxed BrowserWindow with contextIsolation and preload bridge.
@@ -108,8 +102,14 @@ export async function Desktop_StartHost({
   createServer = Desktop_CreateNodeServer,
 }) {
   const { safeArgv, stripped } = Desktop_StripDangerousSwitches(argv);
+  // Chromium and Node applied these at startup; removing them here only
+  // keeps them out of the game's arguments (see the function's comment).
   for (const flag of stripped) {
-    console.warn("Desktop security: stripped switch " + flag);
+    if (flag.startsWith("-") === false) continue; // a switch's value
+    console.warn(
+      "Desktop security: " + flag +
+        " is in effect (Chromium/Node applied it at startup); the game ignores it",
+    );
   }
 
   const parsed = Desktop_ParseArgs(safeArgv);
@@ -145,15 +145,13 @@ export async function Desktop_StartHost({
     trustedCertHashes: parsed.trustedCertHashes,
   };
 
-  let win = null;
   const unregisterIpc = Desktop_RegisterIpc(electron.ipcMain, {
     allowedOrigin,
     bootConfig,
     store,
-    getWindow: () => win,
   });
 
-  win = new electron.BrowserWindow({
+  let win = new electron.BrowserWindow({
     title: "Icaro Engine",
     width: 1280,
     height: 800,
@@ -193,6 +191,7 @@ export async function Desktop_StartHost({
 
   const shutdown = async () => {
     unregisterIpc();
+    await store.flushSettings();
     await server.close();
   };
 

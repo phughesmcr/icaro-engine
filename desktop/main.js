@@ -39,6 +39,11 @@ export async function Desktop_Main() {
     electron,
   });
   activeWin = host.win;
+  // Settings changes wait a moment before reaching settings.json; write any
+  // still waiting before the process exits.
+  app.on("will-quit", () => {
+    host.store.flushSettingsSync();
+  });
   return host;
 }
 

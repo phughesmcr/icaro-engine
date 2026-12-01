@@ -1115,6 +1115,16 @@ async function _WT_ReadHandshakeReply(reader) {
   return reply;
 }
 
+/** nextPacket's onAfterShift: resumes a paused reader once the queue drains */
+function _WT_ResumeAfterShift(conn) {
+  if (
+    conn.readResume != null &&
+    conn.sequencer.pendingCount <= WT_RESUME_PENDING_MESSAGES
+  ) {
+    _WT_WakeReader(conn);
+  }
+}
+
 function _WT_WakeReader(conn) {
   const resume = conn.readResume;
   if (resume != null) {
@@ -1363,14 +1373,7 @@ export function WT_QGetMessage(sock) {
   }
 
   for (;;) {
-    const next = seq.nextPacket(sock, true, () => {
-      if (
-        conn.readResume != null &&
-        seq.pendingCount <= WT_RESUME_PENDING_MESSAGES
-      ) {
-        _WT_WakeReader(conn);
-      }
-    });
+    const next = seq.nextPacket(sock, true, _WT_ResumeAfterShift, conn);
     if (next === null) break;
 
     // Never let a server-sized payload overflow net_message (SZ_Write

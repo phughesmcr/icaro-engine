@@ -61,8 +61,12 @@ function _alphaClone(base, alpha, double) {
   let clone = clones.get(alpha);
   if (clone === undefined) {
     // TSL NodeMaterial.clone() preserves the entire node graph and shared
-    // uniform/texture nodes natively.
+    // uniform/texture nodes natively. Material.copy JSON-clones userData,
+    // which turns the texture and uniform nodes the setters reach through it
+    // (e.g. userData.texNode) into plain objects, so the clone gets a shallow
+    // copy that shares them with the base, as AliasMaterial.copy does.
     clone = base.clone();
+    clone.userData = { ...base.userData };
     clone.transparent = true;
     clone.opacity = ENTALPHA_DECODE(alpha);
     clone.alphaTest = _cloneAlphaTest(base, clone);

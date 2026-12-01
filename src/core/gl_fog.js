@@ -29,7 +29,12 @@ import {
 import { Cmd_AddCommand, Cmd_Argc, Cmd_Argv } from "./cmd.js";
 import { Cvar_RegisterVariable, cvar_t } from "./cvar.js";
 import { r_scene } from "./engine_defs.ts";
-import { GL_GetSkyFog, GL_SetSkyFog } from "./gl_materials.ts";
+import {
+  GL_GetSceneFogNode,
+  GL_GetSkyFog,
+  GL_SetSceneFog,
+  GL_SetSkyFog,
+} from "./gl_materials.ts";
 import { Q_FormatFloat } from "./pr_sprintf.js";
 
 //  GLOBAL FOG
@@ -366,8 +371,11 @@ export function Fog_GetDensity() {
 // centre of the view is about 1 / 0.85 denser than Ironwail's and the edges
 // of a wide view a little thinner. In WebXR the scene is scaled to metres
 // (scene.scale is 1 / XR_SCALE), so the density is divided by that scale.
-// Sky materials opt out of scene.fog (fog: false) and blend toward GL_SetSkyFog
-// in display space (gl_materials.ts), matching Ironwail's r_skyfog.
+// scene.fog holds the colour and density; three draws scene.fogNode instead
+// (GL_GetSceneFogNode), which blends in display space as Ironwail does.
+// Sky materials opt out of the scene fog (fog: false) and blend toward
+// GL_SetSkyFog in display space (gl_materials.ts), matching Ironwail's
+// r_skyfog.
 let _threeFog = null;
 
 export function Fog_SetupFrame(scene) {
@@ -396,11 +404,14 @@ export function Fog_SetupFrame(scene) {
     }
     _threeFog.color.setRGB(c[0], c[1], c[2], THREE.SRGBColorSpace);
     _threeFog.density = density / 64 / scene.scale.x;
+    GL_SetSceneFog(c[0], c[1], c[2], _threeFog.density);
     if (scene.fog !== _threeFog) {
       scene.fog = _threeFog;
+      scene.fogNode = GL_GetSceneFogNode();
     }
   } else if (scene.fog !== null) {
     scene.fog = null;
+    scene.fogNode = null;
   }
 }
 

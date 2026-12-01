@@ -48,6 +48,14 @@ function perspective(fovY, aspect, near, far) {
   return m;
 }
 
+// the same with a 0..1 depth range, as three builds for WebGPU
+function perspectiveZeroToOne(fovY, aspect, near, far) {
+  const m = perspective(fovY, aspect, near, far);
+  m[10] = far / (near - far);
+  m[14] = far * near / (near - far);
+  return m;
+}
+
 // camera world matrix like R_SetupGL builds: x = right, y = up, z = -forward
 function cameraWorld(pos, fwd, up) {
   const r = [
@@ -190,6 +198,44 @@ Deno.test("R_ObliqueProjection puts the near plane on the mirror plane", () => {
 
   const behind = clipOf([n[0] * 10, n[1] * 10, 20]);
   if (behind[3] > 0 && behind[2] / behind[3] > -1) {
+    throw new Error("point behind the mirror was not clipped");
+  }
+});
+
+Deno.test("R_ObliqueProjection with 0..1 depth puts the near plane on the mirror plane", () => {
+  const n = norm([1, 1, 0]);
+  const dist = 50;
+  const eye = [120, 90, 30];
+  const cam = cameraWorld(eye, norm([-1, -0.7, 0]), [0, 0, 1]);
+  const world = gl_rmirror.R_MirrorCameraWorld(new Array(16), cam, n, dist);
+  const view = gl_rmirror.R_RigidInverse(new Array(16), world);
+  const proj = perspectiveZeroToOne(1.5, 4 / 3, 4, 4096);
+
+  const clip = gl_rmirror.R_PlaneToCameraSpace([0, 0, 0, 0], n, dist, view);
+  gl_rmirror.R_ObliqueProjection(proj, clip, 0, true);
+
+  function clipOf(p) {
+    return mul(proj, mul(view, [p[0], p[1], p[2], 1]));
+  }
+
+  // points on the plane land on the near plane (ndc z = 0)
+  const tangent = norm([1, -1, 0]);
+  for (const s of [0, 20, -35]) {
+    const c = clipOf([
+      n[0] * dist + tangent[0] * s,
+      n[1] * dist + tangent[1] * s,
+      15 + s / 2,
+    ]);
+    assertNear(c[2] / c[3], 0, "plane point on near plane", 1e-4);
+  }
+
+  const kept = clipOf([n[0] * 300, n[1] * 300, 20]);
+  if (kept[3] <= 0 || kept[2] / kept[3] <= 0 || kept[2] / kept[3] >= 1) {
+    throw new Error("point on the kept side was clipped");
+  }
+
+  const behind = clipOf([n[0] * 10, n[1] * 10, 20]);
+  if (behind[3] > 0 && behind[2] / behind[3] > 0) {
     throw new Error("point behind the mirror was not clipped");
   }
 });

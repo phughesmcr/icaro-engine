@@ -932,15 +932,11 @@ export function R_DrawParticles() {
     particleTexture;
   GL_SetParticleMaterialTexture(pointsMaterial, tex);
 
-  // In XR mode, scene.scale = 1/XR_SCALE so divide size to match meter-space
-  // distances and tell the TSL sizeNode how to get depth back in Quake units.
-  if (isXRActive()) {
-    GL_SetParticleMaterialSize(pointsMaterial, PARTICLE_SIZE / XR_SCALE);
-    GL_SetParticleUnits(XR_SCALE);
-  } else {
-    GL_SetParticleMaterialSize(pointsMaterial, PARTICLE_SIZE);
-    GL_SetParticleUnits(1);
-  }
+  // The sprite's size is in Quake units: SpriteNodeMaterial multiplies it by
+  // the world scale, so XR's scene.scale = 1/XR_SCALE already shrinks it to
+  // metres. Only the depth for qscale needs turning back into Quake units.
+  GL_SetParticleMaterialSize(pointsMaterial, PARTICLE_SIZE);
+  GL_SetParticleUnits(isXRActive() ? XR_SCALE : 1);
 
   R_MarkParticleUpload(positionAttribute, count);
   R_MarkParticleUpload(colorAttribute, count);

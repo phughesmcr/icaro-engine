@@ -703,6 +703,16 @@ function _rejectConnection(conn: ClientConnection, reason: string): void {
   _closeConnection(conn);
 }
 
+/** nextPacket's onAfterShift: resumes a paused reader once the queue drains */
+function _resumeAfterShift(conn: ClientConnection): void {
+  if (
+    conn.readResume != null &&
+    conn.sequencer.pendingCount <= RESUME_PENDING_MESSAGES
+  ) {
+    _wakeReader(conn);
+  }
+}
+
 function _wakeReader(conn: ClientConnection): void {
   const resume = conn.readResume;
   if (resume != null) {
@@ -1260,14 +1270,7 @@ export function WT_QGetMessage(sock: QSocket): number {
   }
 
   for (;;) {
-    const next = seq.nextPacket(sock, false, () => {
-      if (
-        conn.readResume != null &&
-        seq.pendingCount <= RESUME_PENDING_MESSAGES
-      ) {
-        _wakeReader(conn);
-      }
-    });
+    const next = seq.nextPacket(sock, false, _resumeAfterShift, conn);
     if (next === null) break;
 
     if (next.payload.length > net_message.maxsize) {

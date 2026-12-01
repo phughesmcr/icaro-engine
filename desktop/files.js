@@ -7,6 +7,8 @@
 import { open, realpath } from "node:fs/promises";
 import { createServer } from "node:http";
 import { sep } from "node:path";
+import { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
 import { Desktop_ValidateRequest } from "./security.js";
 
 /** A Quake folder serves only these extensions, whatever folder -basedir names. */
@@ -318,18 +320,11 @@ export async function Desktop_CreateNodeServer({
         res.end();
         return;
       }
-      const reader = webRes.body.getReader();
-      try {
-        for (;;) {
-          const { value, done } = await reader.read();
-          if (done) break;
-          res.write(value);
-        }
-      } finally {
-        reader.releaseLock();
-      }
-      res.end();
+      // pipeline waits for drain, and if the client goes away it destroys
+      // the source, which cancels the body and closes its file handle.
+      await pipeline(Readable.fromWeb(webRes.body), res);
     } catch {
+      if (res.destroyed === true || res.writableEnded === true) return;
       if (res.headersSent === false) {
         res.writeHead(500, { "content-type": "text/plain; charset=utf-8" });
       }

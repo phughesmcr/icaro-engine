@@ -122,7 +122,14 @@ function loadWorker(files, caches = new FakeCaches()) {
   const windows = { open: [], controlled: [] }; // client ids
   const self = {
     location: new URL(SCOPE + "sw.js"),
-    registration: { scope: SCOPE },
+    registration: {
+      scope: SCOPE,
+      unregistered: false,
+      unregister() {
+        this.unregistered = true;
+        return Promise.resolve(true);
+      },
+    },
     clients: {
       claim: () => {
         windows.controlled = [...windows.open];
@@ -623,6 +630,32 @@ Deno.test("sw: a page claimed mid-load is network first until reloaded", async (
   // offline, the cache is all there is
   again.net.online = false;
   await expectResponse(await again.fetch(range(), "first-visit"), 206, "0123");
+});
+
+Deno.test("sw: ?sw=off unregisters and leaves requests to the network", async () => {
+  const w = loadWorker(FILES);
+  await w.lifecycle("install");
+  await w.lifecycle("activate");
+
+  // other queries still load the cached shell
+  if (await w.fetch(navigation(SCOPE + "?room=abc")) === null) {
+    fail("?room= not answered");
+  }
+  if (w.self.registration.unregistered) fail("unregistered too soon");
+
+  if (await w.fetch(navigation(SCOPE + "?sw=off")) !== null) {
+    fail("?sw=off answered by the worker");
+  }
+  await w.settle();
+  if (!w.self.registration.unregistered) fail("not unregistered");
+  // the page it opens is still controlled until it closes: its scripts and
+  // later navigations come from the network, not a cache that may be broken
+  if (await w.fetch(new Request(SCOPE + "main.js")) !== null) {
+    fail("main.js answered after ?sw=off");
+  }
+  if (await w.fetch(navigation(SCOPE)) !== null) {
+    fail("navigation answered after ?sw=off");
+  }
 });
 
 Deno.test("sw: with a saved list, an uncontrolled page is noted before claim", async () => {
