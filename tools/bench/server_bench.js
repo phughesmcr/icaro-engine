@@ -99,7 +99,7 @@ console.log = () => {};
 COM_InitArgv(["bench", ...gameFlags]);
 Memory_Init();
 Cbuf_Init();
-Cmd_Init();
+Cmd_Init(quakeGame.defaultCfg);
 Host_InitCommands(quakeGame);
 PR_Init(quakeGame.progs);
 Mod_Init();

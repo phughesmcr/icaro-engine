@@ -64,7 +64,7 @@ console.log = () => {};
 COM_InitArgv(["game_server"]);
 Memory_Init();
 Cbuf_Init();
-Cmd_Init();
+Cmd_Init(quakeGame.defaultCfg);
 Host_InitCommands(quakeGame);
 cls.state = ca_dedicated;
 svs.maxclients = 16;
