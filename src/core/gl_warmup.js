@@ -14,7 +14,7 @@
 import * as THREE from "three";
 import { GL_ContextLost, isXRActive, renderer } from "../platform/vid_state.ts";
 import { camera, R_SpriteMaterial, scene } from "./gl_rmain.js";
-import { Fog_GetDensity } from "./gl_fog.js";
+import { Fog_SetupFrame } from "./gl_fog.js";
 import { R_WarmupMeshes } from "./gl_rsurf.js";
 import { R_GetParticleMaterial } from "./r_part.js";
 import { Con_DPrintf } from "./common.js";
@@ -24,7 +24,6 @@ export const R_WARMUP_MAX_WAIT_MS = 1500;
 let _sprite = null; // { texture, geometry }
 let _points = null;
 let _extrasScene = null; // stand-in meshes for water/sky/sprites/particles
-let _fog = null;
 let _camera = null;
 let _test = null;
 
@@ -41,10 +40,12 @@ export function R_WarmupCamera() {
 }
 
 // The sprite, particle, water and sky stand-ins in one Scene so compileAsync
-// compiles them with the map's fog state without modifying the live scene.
-function R_WarmupExtras(worldmodel, fog) {
+// compiles them with the live scene's fog node without modifying the live
+// scene.
+function R_WarmupExtras(worldmodel, live) {
   if (_extrasScene === null) _extrasScene = new THREE.Scene();
-  _extrasScene.fog = fog;
+  _extrasScene.fog = live.fog;
+  _extrasScene.fogNode = live.fogNode;
 
   for (let i = _extrasScene.children.length - 1; i >= 0; i--) {
     _extrasScene.remove(_extrasScene.children[i]);
@@ -156,15 +157,15 @@ export function R_WarmupStart(cl) {
   let extras = null;
 
   try {
-    let fog = null;
-    if (Fog_GetDensity() > 0) {
-      if (_fog === null) _fog = new THREE.FogExp2(0x000000, 0);
-      fog = _fog;
+    if (_test === null) {
+      // The scene's fog as its first frame will have it (R_NewMap has read
+      // the map's): render objects compiled with other fog state are rebuilt
+      // on that frame, which is what compiling them here is meant to avoid.
+      Fog_SetupFrame(s);
     }
-
     extras = _test !== null ?
       new THREE.Scene() :
-      R_WarmupExtras(cl.worldmodel, fog);
+      R_WarmupExtras(cl.worldmodel, s);
   } catch (e) {
     Con_DPrintf(
       "R_WarmupStart: %s\n",

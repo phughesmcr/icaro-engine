@@ -230,12 +230,20 @@ export function GL_SetSceneFog(
   _uSceneFogDensity.value = density;
 }
 
-/** The fog node for scene.fogNode, made once */
+/**
+ * The fog node for scene.fogNode, made once. While the density is 0 (the fog
+ * is off) it passes the colour through untouched, not round-tripped through
+ * sRGB.
+ */
 export function GL_GetSceneFogNode(): Vec4Node {
   if (_sceneFogNode === null) {
     const factor = densityFogFactor(_uSceneFogDensity);
     const mixed = mix(_toSRGB(output.rgb), _uSceneFogColor, factor);
-    _sceneFogNode = vec4(_fromSRGB(mixed), output.a) as unknown as Vec4Node;
+    _sceneFogNode = select(
+      _uSceneFogDensity.greaterThan(0),
+      vec4(_fromSRGB(mixed), output.a),
+      output,
+    ) as unknown as Vec4Node;
   }
   return _sceneFogNode;
 }

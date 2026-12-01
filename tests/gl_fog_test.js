@@ -179,15 +179,21 @@ Deno.test("timed fog commands fade on cl.time, and a new fade starts from the cu
   withTime(105, () => near(Fog_GetDensity(), 0, "fade done"));
 });
 
-Deno.test("Fog_SetupFrame sets scene.fog only while the fog is on", () => {
+Deno.test("Fog_SetupFrame keeps one scene fog, density 0 while it is off", () => {
   const scene = { fog: null, fogNode: null, scale: { x: 1 } };
   const savedSky = r_skyfog.value;
   try {
     withTime(0, () => {
       Fog_NewMap({ entities: worldspawn("") });
       Fog_SetupFrame(scene);
-      if (scene.fog !== null) throw new Error("no-fog map got scene.fog");
+      // the node is there from the first frame, so turning the fog on or off
+      // never changes three's render object cache keys
+      if (scene.fog === null || scene.fogNode === null) {
+        throw new Error("no-fog map should still have the scene fog node");
+      }
+      near(scene.fog.density, 0, "no-fog map density");
       near(Fog_GetSkyFog().w, 0, "no sky fog without fog");
+      const fogNode = scene.fogNode;
 
       Fog_NewMap({ entities: worldspawn('"fog" "0.032 1 0.5 0"') });
       Fog_SetupFrame(scene);
@@ -213,12 +219,16 @@ Deno.test("Fog_SetupFrame sets scene.fog only while the fog is on", () => {
         throw new Error("fog object should be reused");
       }
 
+      if (scene.fogNode !== fogNode) {
+        throw new Error("fog node should not change when the fog turns on");
+      }
+
       runFog("0");
       Fog_SetupFrame(scene);
-      if (scene.fog !== null) throw new Error("fog 0 should clear scene.fog");
-      if (scene.fogNode !== null) {
-        throw new Error("fog 0 should clear scene.fogNode");
+      if (scene.fog !== fogObject || scene.fogNode !== fogNode) {
+        throw new Error("fog 0 should keep the scene fog and its node");
       }
+      near(scene.fog.density, 0, "fog 0 density");
     });
   } finally {
     r_skyfog.value = savedSky;
