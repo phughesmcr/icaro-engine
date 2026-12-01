@@ -12,6 +12,7 @@
 await import("../src/render/gl_rsurf.js"); // the renderer's module graph, in its safe order (as the tests do)
 const client = await import("../src/platform/browser/net_websocket.js");
 const net = await import("../src/core/net.js");
+const { net_state } = await import("../src/core/net_state.ts");
 const { clc_delta, svc_serversequence } = await import(
   "../src/games/quake/protocol.js"
 );
@@ -67,8 +68,8 @@ for (let i = 0; i < opts.bots + 2; i++) {
   s.disconnected = true;
   free = s;
 }
-net.set_net_freeSockets(free);
-net.set_net_activeconnections(0);
+net_state.net_freeSockets = free;
+net_state.net_activeconnections = 0;
 svs.maxclients = opts.bots + 2;
 net.net_message.data = new Uint8Array(net.NET_MAXMESSAGE);
 net.net_message.maxsize = net.NET_MAXMESSAGE;

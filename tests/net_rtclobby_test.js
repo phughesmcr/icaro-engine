@@ -13,6 +13,7 @@ const { NET_RegisterBrowserTransports } = await import(
 );
 NET_RegisterBrowserTransports();
 const net = await import("../src/core/net.js");
+const { net_state } = await import("../src/core/net_state.ts");
 const { sv, svs } = await import("../src/games/quake/server.ts");
 const { cvar_t, Cvar_FindVar, Cvar_RegisterVariable, Cvar_Set } = await import(
   "../src/core/cvar.js"
@@ -160,12 +161,12 @@ function setup({ maxclients = 2, turnstile = null, iceServers = null } = {}) {
     data: net_message.data,
     maxsize: net_message.maxsize,
     cursize: net_message.cursize,
-    numdrivers: net.net_numdrivers,
+    numdrivers: net_state.net_numdrivers,
     drivers: net.net_drivers.slice(0, 2),
-    activeconnections: net.net_activeconnections,
+    activeconnections: net_state.net_activeconnections,
   };
 
-  net.set_net_activeSockets(null);
+  net_state.net_activeSockets = null;
   let free = null;
   for (let i = 0; i < 8; i++) {
     const s = new net.qsocket_t();
@@ -174,8 +175,8 @@ function setup({ maxclients = 2, turnstile = null, iceServers = null } = {}) {
     free = s;
   }
 
-  net.set_net_freeSockets(free);
-  net.set_net_activeconnections(0);
+  net_state.net_freeSockets = free;
+  net_state.net_activeconnections = 0;
 
   svs.maxclients = maxclients;
   svs.clients = [];
@@ -188,14 +189,14 @@ function setup({ maxclients = 2, turnstile = null, iceServers = null } = {}) {
   net_message.maxsize = net.NET_MAXMESSAGE;
   net_message.cursize = 0;
 
-  net.set_net_numdrivers(2);
+  net_state.net_numdrivers = 2;
   net.net_drivers[0] = { initialized: false };
   net.net_drivers[1] = {
     initialized: true,
     CheckNewConnections: rtc.RTC_CheckNewConnections,
   };
   rtc.RTC_SetDriverLevel(1);
-  netMain.set_listening(true);
+  net_state.listening = true;
   rtc.RTC_Listen(true);
   FakeRTCPeerConnection.instances.length = 0;
 
@@ -214,14 +215,14 @@ function setup({ maxclients = 2, turnstile = null, iceServers = null } = {}) {
     Cvar_Set("noexit", "0");
     Cvar_Set("samelevel", "0");
 
-    netMain.set_listening(false);
-    net.set_net_driverlevel(0);
-    net.set_net_numdrivers(saved.numdrivers);
+    net_state.listening = false;
+    net_state.net_driverlevel = 0;
+    net_state.net_numdrivers = saved.numdrivers;
     net.net_drivers[0] = saved.drivers[0];
     net.net_drivers[1] = saved.drivers[1];
-    net.set_net_activeconnections(saved.activeconnections);
-    net.set_net_activeSockets(null);
-    net.set_net_freeSockets(null);
+    net_state.net_activeconnections = saved.activeconnections;
+    net_state.net_activeSockets = null;
+    net_state.net_freeSockets = null;
     svs.maxclients = saved.maxclients;
     svs.clients = saved.clients;
     svs.spawncount = saved.spawncount;
@@ -252,7 +253,7 @@ function svCheckForNewClients() {
     if (i < 0) throw new Error("no free clients");
     svs.clients[i].active = true;
     svs.clients[i].netconnection = ret;
-    net.set_net_activeconnections(net.net_activeconnections + 1);
+    net_state.net_activeconnections++;
     accepted.push(ret);
   }
 
@@ -337,7 +338,7 @@ function hostDropsClient(serverSock) {
   const client = svs.clients.find((c) => c.netconnection === serverSock);
   client.active = false;
   client.netconnection = null;
-  net.set_net_activeconnections(net.net_activeconnections - 1);
+  net_state.net_activeconnections--;
 }
 
 // Tests

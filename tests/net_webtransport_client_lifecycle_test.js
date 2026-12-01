@@ -4,6 +4,7 @@
 const {
   server,
   net,
+  net_state,
   net_message,
   assert,
   assertEqual,
@@ -59,7 +60,7 @@ client.WT_SetTimeouts({
 
 function freeSocketCount() {
   let n = 0;
-  for (let s = net.net_freeSockets; s != null; s = s.next) n++;
+  for (let s = net_state.net_freeSockets; s != null; s = s.next) n++;
   return n;
 }
 

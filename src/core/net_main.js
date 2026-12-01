@@ -22,38 +22,14 @@ import { NET_RegisterPort } from "../platform/net_framing.ts";
 import { Cbuf_AddText, Cmd_AddCommand, Cmd_Argc, Cmd_Argv } from "./cmd.js";
 import { Cvar_RegisterVariable, Cvar_Set, cvar_t } from "./cvar.js";
 import {
-  DEFAULTnet_hostport,
   hostcache,
-  hostCacheCount,
-  net_activeconnections,
-  net_activeSockets,
-  net_driverlevel,
   net_drivers,
-  net_freeSockets,
-  net_hostport,
   NET_MAXMESSAGE,
   net_message,
-  net_numdrivers,
-  net_numsockets,
-  net_time,
   PollProcedure,
   qsocket_t,
-  set_DEFAULTnet_hostport,
-  set_hostCacheCount,
-  set_net_activeSockets,
-  set_net_driverlevel,
-  set_net_freeSockets,
-  set_net_hostport,
-  set_net_numdrivers,
-  set_net_numsockets,
-  set_net_time,
-  set_slistInProgress,
-  set_slistLocal,
-  set_slistSilent,
-  slistInProgress,
-  slistLocal,
-  slistSilent,
 } from "./net.js";
+import { net_state } from "./net_state.ts";
 import { server_context } from "./server_context.ts";
 import {
   Loop_CanSendMessage,
@@ -74,10 +50,7 @@ import { MAX_SCOREBOARD } from "./engine_defs.ts";
 
 // Module-level state
 
-let listening = false;
-export function set_listening(state) {
-  listening = state;
-}
+// net_main.c's static `listening` is net_state.listening (net_state.ts).
 
 // Browser remote transports and lobby helpers registered by the browser entry
 // (src/net_browser.js). Dedicated servers and headless runs leave this empty
@@ -151,8 +124,8 @@ let pollProcedureList = null;
 // macros from C: sfunc = net_drivers[sock.driver], dfunc = net_drivers[net_driverlevel]
 
 export function SetNetTime() {
-  set_net_time(Sys_FloatTime());
-  return net_time;
+  net_state.net_time = Sys_FloatTime();
+  return net_state.net_time;
 }
 
 /**
@@ -166,35 +139,36 @@ export function SetNetTime() {
  * only rises once a socket is accepted). Outgoing and loopback callers pass 0.
  */
 export function NET_NewQSocket(pendingConnections = 0) {
-  if (net_freeSockets === null) {
+  if (net_state.net_freeSockets === null) {
     return null;
   }
 
   const svs = server_context.svs;
   if (
-    svs !== null && net_activeconnections + pendingConnections >= svs.maxclients
+    svs !== null &&
+    net_state.net_activeconnections + pendingConnections >= svs.maxclients
   ) {
     return null;
   }
 
   // get one from free list
-  const sock = net_freeSockets;
-  set_net_freeSockets(sock.next);
+  const sock = net_state.net_freeSockets;
+  net_state.net_freeSockets = sock.next;
 
   // add it to active list
-  sock.next = net_activeSockets;
-  set_net_activeSockets(sock);
+  sock.next = net_state.net_activeSockets;
+  net_state.net_activeSockets = sock;
 
   sock.disconnected = false;
   sock.lost = false; // web-only: NET_GetMessage/NET_Send* saw the connection die
-  sock.connecttime = net_time;
+  sock.connecttime = net_state.net_time;
   sock.address = "UNSET ADDRESS";
-  sock.driver = net_driverlevel;
+  sock.driver = net_state.net_driverlevel;
   sock.socket = 0;
   sock.driverdata = null;
   sock.canSend = true;
   sock.sendNext = false;
-  sock.lastMessageTime = net_time;
+  sock.lastMessageTime = net_state.net_time;
   sock.ackSequence = 0;
   sock.hasAck = false;
   sock.sendSequence = 0;
@@ -210,10 +184,10 @@ export function NET_NewQSocket(pendingConnections = 0) {
 
 export function NET_FreeQSocket(sock) {
   // remove it from active list
-  if (sock === net_activeSockets) {
-    set_net_activeSockets(net_activeSockets.next);
+  if (sock === net_state.net_activeSockets) {
+    net_state.net_activeSockets = net_state.net_activeSockets.next;
   } else {
-    let s = net_activeSockets;
+    let s = net_state.net_activeSockets;
     while (s) {
       if (s.next === sock) {
         s.next = sock.next;
@@ -229,25 +203,26 @@ export function NET_FreeQSocket(sock) {
   }
 
   // add it to free list
-  sock.next = net_freeSockets;
-  set_net_freeSockets(sock);
+  sock.next = net_state.net_freeSockets;
+  net_state.net_freeSockets = sock;
   sock.disconnected = true;
 }
 
 function NET_Listen_f() {
   if (Cmd_Argc() !== 2) {
-    Con_Printf('"listen" is "' + (listening ? 1 : 0) + '"\n');
+    Con_Printf('"listen" is "' + (net_state.listening ? 1 : 0) + '"\n');
     return;
   }
 
-  listening = Q_atoi(Cmd_Argv(1)) ? true : false;
+  net_state.listening = Q_atoi(Cmd_Argv(1)) ? true : false;
 
-  for (let i = 0; i < net_numdrivers; i++) {
-    set_net_driverlevel(i);
-    if (net_drivers[net_driverlevel].initialized === false) {
+  const numdrivers = net_state.net_numdrivers;
+  for (let i = 0; i < numdrivers; i++) {
+    net_state.net_driverlevel = i;
+    if (net_drivers[net_state.net_driverlevel].initialized === false) {
       continue;
     }
-    net_drivers[net_driverlevel].Listen(listening);
+    net_drivers[net_state.net_driverlevel].Listen(net_state.listening);
   }
 }
 
@@ -273,11 +248,11 @@ function MaxPlayers_f() {
     Con_Printf('"maxplayers" set to "' + n + '"\n');
   }
 
-  if ((n === 1) && listening) {
+  if ((n === 1) && net_state.listening) {
     Cbuf_AddText("listen 0\n");
   }
 
-  if ((n > 1) && (!listening)) {
+  if ((n > 1) && (!net_state.listening)) {
     Cbuf_AddText("listen 1\n");
   }
 
@@ -291,7 +266,7 @@ function MaxPlayers_f() {
 
 function NET_Port_f() {
   if (Cmd_Argc() !== 2) {
-    Con_Printf('"port" is "' + net_hostport + '"\n');
+    Con_Printf('"port" is "' + net_state.net_hostport + '"\n');
     return;
   }
 
@@ -301,10 +276,10 @@ function NET_Port_f() {
     return;
   }
 
-  set_DEFAULTnet_hostport(n);
-  set_net_hostport(n);
+  net_state.DEFAULTnet_hostport = n;
+  net_state.net_hostport = n;
 
-  if (listening) {
+  if (net_state.listening) {
     // force a change to the new port
     Cbuf_AddText("listen 0\n");
     Cbuf_AddText("listen 1\n");
@@ -318,7 +293,8 @@ function PrintSlistHeader() {
 }
 
 function PrintSlist() {
-  for (let n = slistLastShown; n < hostCacheCount; n++) {
+  const count = net_state.hostCacheCount;
+  for (let n = slistLastShown; n < count; n++) {
     if (hostcache[n].maxusers) {
       Con_Printf(
         hostcache[n].name + " " + hostcache[n].map + " " + hostcache[n].users +
@@ -329,11 +305,11 @@ function PrintSlist() {
     }
   }
 
-  slistLastShown = hostCacheCount;
+  slistLastShown = net_state.hostCacheCount;
 }
 
 function PrintSlistTrailer() {
-  if (hostCacheCount) {
+  if (net_state.hostCacheCount) {
     Con_Printf("== end list ==\n\n");
   } else {
     Con_Printf("No Quake servers found.\n\n");
@@ -341,34 +317,35 @@ function PrintSlistTrailer() {
 }
 
 export function NET_Slist_f() {
-  if (slistInProgress) {
+  if (net_state.slistInProgress) {
     return;
   }
 
-  if (!slistSilent) {
+  if (!net_state.slistSilent) {
     Con_Printf("Looking for Quake servers...\n");
     PrintSlistHeader();
   }
 
-  set_slistInProgress(true);
+  net_state.slistInProgress = true;
   slistStartTime = Sys_FloatTime();
 
   SchedulePollProcedure(slistSendProcedure, 0.0);
   SchedulePollProcedure(slistPollProcedure, 0.1);
 
-  set_hostCacheCount(0);
+  net_state.hostCacheCount = 0;
 }
 
 function Slist_Send() {
-  for (let i = 0; i < net_numdrivers; i++) {
-    set_net_driverlevel(i);
-    if (!slistLocal && net_driverlevel === 0) {
+  const numdrivers = net_state.net_numdrivers;
+  for (let i = 0; i < numdrivers; i++) {
+    net_state.net_driverlevel = i;
+    if (!net_state.slistLocal && net_state.net_driverlevel === 0) {
       continue;
     }
-    if (net_drivers[net_driverlevel].initialized === false) {
+    if (net_drivers[net_state.net_driverlevel].initialized === false) {
       continue;
     }
-    net_drivers[net_driverlevel].SearchForHosts(true);
+    net_drivers[net_state.net_driverlevel].SearchForHosts(true);
   }
 
   if ((Sys_FloatTime() - slistStartTime) < 0.5) {
@@ -377,18 +354,19 @@ function Slist_Send() {
 }
 
 function Slist_Poll() {
-  for (let i = 0; i < net_numdrivers; i++) {
-    set_net_driverlevel(i);
-    if (!slistLocal && net_driverlevel === 0) {
+  const numdrivers = net_state.net_numdrivers;
+  for (let i = 0; i < numdrivers; i++) {
+    net_state.net_driverlevel = i;
+    if (!net_state.slistLocal && net_state.net_driverlevel === 0) {
       continue;
     }
-    if (net_drivers[net_driverlevel].initialized === false) {
+    if (net_drivers[net_state.net_driverlevel].initialized === false) {
       continue;
     }
-    net_drivers[net_driverlevel].SearchForHosts(false);
+    net_drivers[net_state.net_driverlevel].SearchForHosts(false);
   }
 
-  if (!slistSilent) {
+  if (!net_state.slistSilent) {
     PrintSlist();
   }
 
@@ -397,12 +375,12 @@ function Slist_Poll() {
     return;
   }
 
-  if (!slistSilent) {
+  if (!net_state.slistSilent) {
     PrintSlistTrailer();
   }
-  set_slistInProgress(false);
-  set_slistSilent(false);
-  set_slistLocal(true);
+  net_state.slistInProgress = false;
+  net_state.slistSilent = false;
+  net_state.slistLocal = true;
 }
 
 const slistSendProcedure = new PollProcedure(null, 0.0, Slist_Send);
@@ -452,7 +430,7 @@ function NET_WebSocketFallback(promise, host) {
     net_wt_unreachable = false;
     if (generation !== net_connectgeneration) return null; // given up
     Con_Printf("WebTransport is unreachable, trying WebSocket...\n");
-    set_net_driverlevel(net_wsdriverlevel);
+    net_state.net_driverlevel = net_wsdriverlevel;
     const wsUrl = _browser.ws !== null ?
       _browser.ws.toWebSocketURL(host) :
       host;
@@ -474,7 +452,7 @@ export function NET_Connect(host) {
   if (host) {
     if (host.toLowerCase() === "local") {
       // only use loopback driver
-      set_net_driverlevel(0);
+      net_state.net_driverlevel = 0;
       if (net_drivers[0].initialized === false) {
         return null;
       }
@@ -482,8 +460,9 @@ export function NET_Connect(host) {
       return ret;
     }
 
-    if (hostCacheCount) {
-      for (let n = 0; n < hostCacheCount; n++) {
+    if (net_state.hostCacheCount) {
+      const count = net_state.hostCacheCount;
+      for (let n = 0; n < count; n++) {
         if (host.toLowerCase() === hostcache[n].name.toLowerCase()) {
           host = hostcache[n].cname;
           break;
@@ -502,7 +481,7 @@ export function NET_Connect(host) {
       return null;
     }
 
-    set_net_driverlevel(net_rtcdriverlevel);
+    net_state.net_driverlevel = net_rtcdriverlevel;
     return net_drivers[net_rtcdriverlevel].Connect(host);
   }
 
@@ -514,7 +493,8 @@ export function NET_Connect(host) {
     const useWebSocket = _NET_IsWebSocketURL(host) || NET_UseWebSocket();
     const level = useWebSocket ? net_wsdriverlevel : net_wtdriverlevel;
     if (
-      level < 0 || level >= net_numdrivers || !net_drivers[level].initialized
+      level < 0 || level >= net_state.net_numdrivers ||
+      !net_drivers[level].initialized
     ) {
       Con_Printf(
         "NET_Connect: %s not available for remote connection\n",
@@ -523,7 +503,7 @@ export function NET_Connect(host) {
       return null;
     }
 
-    set_net_driverlevel(level);
+    net_state.net_driverlevel = level;
 
     // Remote Connect is async, return the promise
     // If it fails, the error will propagate - do NOT fallback to loopback
@@ -544,12 +524,13 @@ export function NET_Connect(host) {
   }
 
   // Local connection - use loopback driver
-  for (let i = 0; i < net_numdrivers; i++) {
-    set_net_driverlevel(i);
-    if (net_drivers[net_driverlevel].initialized === false) {
+  const numdrivers = net_state.net_numdrivers;
+  for (let i = 0; i < numdrivers; i++) {
+    net_state.net_driverlevel = i;
+    if (net_drivers[net_state.net_driverlevel].initialized === false) {
       continue;
     }
-    const ret = net_drivers[net_driverlevel].Connect(host);
+    const ret = net_drivers[net_state.net_driverlevel].Connect(host);
     if (ret) {
       return ret;
     }
@@ -580,7 +561,7 @@ function _NET_PageParam(name) {
 }
 
 function _NET_DriverReady(level) {
-  return level >= 0 && level < net_numdrivers &&
+  return level >= 0 && level < net_state.net_numdrivers &&
     net_drivers[level].initialized === true;
 }
 
@@ -883,15 +864,16 @@ export function NET_CheckNewConnections() {
     return null;
   }
 
-  for (let i = 0; i < net_numdrivers; i++) {
-    set_net_driverlevel(i);
-    if (net_drivers[net_driverlevel].initialized === false) {
+  const numdrivers = net_state.net_numdrivers;
+  for (let i = 0; i < numdrivers; i++) {
+    net_state.net_driverlevel = i;
+    if (net_drivers[net_state.net_driverlevel].initialized === false) {
       continue;
     }
-    if (net_driverlevel !== 0 && listening === false) {
+    if (net_state.net_driverlevel !== 0 && net_state.listening === false) {
       continue;
     }
-    const ret = net_drivers[net_driverlevel].CheckNewConnections();
+    const ret = net_drivers[net_state.net_driverlevel].CheckNewConnections();
     if (ret != null) {
       return ret;
     }
@@ -963,7 +945,7 @@ export function NET_GetMessage(sock) {
 
   // see if this connection has timed out
   if (ret === 0 && sock.driver) {
-    if (net_time - sock.lastMessageTime > net_messagetimeout.value) {
+    if (net_state.net_time - sock.lastMessageTime > net_messagetimeout.value) {
       sock.lost = true;
       NET_Close(sock);
       return -1;
@@ -972,7 +954,7 @@ export function NET_GetMessage(sock) {
 
   if (ret > 0) {
     if (sock.driver) {
-      sock.lastMessageTime = net_time;
+      sock.lastMessageTime = net_state.net_time;
       if (ret === 1) {
         // messagesReceived ++ handled in net.js
         // For now just track locally
@@ -1154,31 +1136,32 @@ export function NET_Init() {
 
   if (i !== 0) {
     if (i < com_argc - 1) {
-      set_DEFAULTnet_hostport(Q_atoi(com_argv[i + 1]));
+      net_state.DEFAULTnet_hostport = Q_atoi(com_argv[i + 1]);
     } else {
       Sys_Error("NET_Init: you must specify a number after -port");
     }
   }
 
-  set_net_hostport(DEFAULTnet_hostport);
+  net_state.net_hostport = net_state.DEFAULTnet_hostport;
 
   if (COM_CheckParm("-listen")) {
-    listening = true;
+    net_state.listening = true;
   }
 
-  set_net_numsockets(
-    server_context.svs !== null ? server_context.svs.maxclientslimit : 1,
-  );
+  net_state.net_numsockets = server_context.svs !== null ?
+    server_context.svs.maxclientslimit :
+    1;
   // non-dedicated, add one more for client
-  set_net_numsockets(net_numsockets + 1);
+  net_state.net_numsockets++;
 
   SetNetTime();
 
   // allocate qsockets into the free list
-  for (let j = 0; j < net_numsockets; j++) {
+  const numsockets = net_state.net_numsockets;
+  for (let j = 0; j < numsockets; j++) {
     const s = new qsocket_t();
-    s.next = net_freeSockets;
-    set_net_freeSockets(s);
+    s.next = net_state.net_freeSockets;
+    net_state.net_freeSockets = s;
     s.disconnected = true;
   }
 
@@ -1200,7 +1183,7 @@ export function NET_Init() {
   net_wtdriverlevel = -1;
   net_wsdriverlevel = -1;
   net_rtcdriverlevel = -1;
-  set_net_numdrivers(1);
+  net_state.net_numdrivers = 1;
   net_drivers[0].name = "Loopback";
   net_drivers[0].Init = Loop_Init;
   net_drivers[0].Listen = Loop_Listen;
@@ -1217,39 +1200,40 @@ export function NET_Init() {
 
   // Browser remote transports (registered by main.js via net_browser.js)
   if (_browser.wt !== null && _browser.wt.available() === true) {
-    const d = net_numdrivers;
-    set_net_numdrivers(d + 1);
+    const d = net_state.net_numdrivers;
+    net_state.net_numdrivers = d + 1;
     Object.assign(net_drivers[d], _browser.wt.driver);
     net_wtdriverlevel = d;
   }
 
   if (_browser.ws !== null && _browser.ws.available() === true) {
-    const d = net_numdrivers;
-    set_net_numdrivers(d + 1);
+    const d = net_state.net_numdrivers;
+    net_state.net_numdrivers = d + 1;
     Object.assign(net_drivers[d], _browser.ws.driver);
     net_wsdriverlevel = d;
   }
 
   if (_browser.rtc !== null && _browser.rtc.available() === true) {
-    const d = net_numdrivers;
-    set_net_numdrivers(d + 1);
+    const d = net_state.net_numdrivers;
+    net_state.net_numdrivers = d + 1;
     Object.assign(net_drivers[d], _browser.rtc.driver);
     net_rtcdriverlevel = d;
     _browser.rtc.setDriverLevel(d);
-    _browser.rtc.initLobby(NET_RtcLobbyURL, () => listening);
+    _browser.rtc.initLobby(NET_RtcLobbyURL, () => net_state.listening);
   }
 
   // initialize all the drivers
-  for (let d = 0; d < net_numdrivers; d++) {
-    set_net_driverlevel(d);
-    const controlSocket = net_drivers[net_driverlevel].Init();
+  const numdrivers = net_state.net_numdrivers;
+  for (let d = 0; d < numdrivers; d++) {
+    net_state.net_driverlevel = d;
+    const controlSocket = net_drivers[net_state.net_driverlevel].Init();
     if (controlSocket === -1) {
       continue;
     }
-    net_drivers[net_driverlevel].initialized = true;
-    net_drivers[net_driverlevel].controlSock = controlSocket;
-    if (listening) {
-      net_drivers[net_driverlevel].Listen(true);
+    net_drivers[net_state.net_driverlevel].initialized = true;
+    net_drivers[net_state.net_driverlevel].controlSock = controlSocket;
+    if (net_state.listening) {
+      net_drivers[net_state.net_driverlevel].Listen(true);
     }
   }
 
@@ -1259,7 +1243,7 @@ export function NET_Init() {
 export function NET_Shutdown() {
   SetNetTime();
 
-  let sock = net_activeSockets;
+  let sock = net_state.net_activeSockets;
   while (sock) {
     const next = sock.next;
     NET_Close(sock);
@@ -1267,11 +1251,12 @@ export function NET_Shutdown() {
   }
 
   // shutdown the drivers
-  for (let i = 0; i < net_numdrivers; i++) {
-    set_net_driverlevel(i);
-    if (net_drivers[net_driverlevel].initialized === true) {
-      net_drivers[net_driverlevel].Shutdown();
-      net_drivers[net_driverlevel].initialized = false;
+  const numdrivers = net_state.net_numdrivers;
+  for (let i = 0; i < numdrivers; i++) {
+    net_state.net_driverlevel = i;
+    if (net_drivers[net_state.net_driverlevel].initialized === true) {
+      net_drivers[net_state.net_driverlevel].Shutdown();
+      net_drivers[net_state.net_driverlevel].initialized = false;
     }
   }
 }
@@ -1281,7 +1266,7 @@ export function NET_Poll() {
 
   let pp = pollProcedureList;
   while (pp) {
-    if (pp.nextTime > net_time) {
+    if (pp.nextTime > net_state.net_time) {
       break;
     }
     pollProcedureList = pp.next;

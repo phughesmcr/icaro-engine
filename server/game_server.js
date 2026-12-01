@@ -52,12 +52,9 @@ import {
   Mod_SetLoadClientAssets,
   R_InitTextures,
 } from "../src/core/model.js";
-import { NET_Init, set_listening } from "../src/core/net_main.js";
-import {
-  net_drivers,
-  set_net_driverlevel,
-  set_net_numdrivers,
-} from "../src/core/net.js";
+import { NET_Init } from "../src/core/net_main.js";
+import { net_drivers } from "../src/core/net.js";
+import { net_state } from "../src/core/net_state.ts";
 
 // Import WebTransport server driver
 import {
@@ -431,12 +428,12 @@ async function Host_Init_Server() {
   NET_Init();
 
   // Enable listening mode (dedicated server accepts connections)
-  set_listening(true);
+  net_state.listening = true;
 
   // Register server WebTransport driver (driver 1). With -nowt it is never
   // initialized, so the net loops skip it; it still replaces the client
   // driver NET_Init put in this slot.
-  set_net_numdrivers(2);
+  net_state.net_numdrivers = 2;
   net_drivers[1] = {
     name: "WebTransport Server",
     initialized: false,
@@ -463,7 +460,7 @@ async function Host_Init_Server() {
   }
 
   // Set driver level to 1 (WebTransport) for server operations
-  set_net_driverlevel(1);
+  net_state.net_driverlevel = 1;
   WT_SetDriverLevel(1);
 
   // Pass the socket allocator and freer to the WebTransport driver so it uses
@@ -484,7 +481,7 @@ async function Host_Init_Server() {
       keyFile: CONFIG.keyFile,
       ...wsTrustConfig(CONFIG),
     });
-    set_net_numdrivers(3);
+    net_state.net_numdrivers = 3;
     net_drivers[2] = {
       name: "WebSocket Server",
       initialized: false,

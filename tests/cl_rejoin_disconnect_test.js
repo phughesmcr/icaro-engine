@@ -11,6 +11,7 @@ const cmd = await import("../src/core/cmd.js");
 const zone = await import("../src/core/zone.ts");
 const host_cmd = await import("../src/games/quake/host_cmd.js");
 const net = await import("../src/core/net.js");
+const { net_state } = await import("../src/core/net_state.ts");
 const netMain = await import("../src/core/net_main.js");
 const { NET_RegisterBrowserTransports } = await import(
   "../src/app/net_browser.js"
@@ -37,9 +38,9 @@ netMain.NET_Init();
 svs.maxclients = 4; // room for the sockets the tests hand out
 for (let i = 0; i < 8; i++) {
   const sock = new net.qsocket_t();
-  sock.next = net.net_freeSockets;
+  sock.next = net_state.net_freeSockets;
   sock.disconnected = true;
-  net.set_net_freeSockets(sock);
+  net_state.net_freeSockets = sock;
 }
 cls.state = ca_disconnected;
 common.SZ_Alloc(cls.message, 1024); // CL_Init

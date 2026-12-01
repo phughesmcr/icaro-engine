@@ -13,6 +13,7 @@ const { NET_RegisterBrowserTransports } = await import(
 );
 NET_RegisterBrowserTransports();
 const net = await import("../src/core/net.js");
+const { net_state } = await import("../src/core/net_state.ts");
 const { svs } = await import("../src/games/quake/server.ts");
 const keys = await import("../src/core/keys.js");
 const { svc_disconnect, clc_disconnect, clc_nop } = await import(
@@ -118,12 +119,12 @@ function setupServer({ maxclients = 2, sockets = 8, config = {} } = {}) {
     data: net_message.data,
     maxsize: net_message.maxsize,
     cursize: net_message.cursize,
-    numdrivers: net.net_numdrivers,
+    numdrivers: net_state.net_numdrivers,
     drivers: net.net_drivers.slice(0, 2),
-    activeconnections: net.net_activeconnections,
+    activeconnections: net_state.net_activeconnections,
   };
 
-  net.set_net_activeSockets(null);
+  net_state.net_activeSockets = null;
   let free = null;
   for (let i = 0; i < sockets; i++) {
     const s = new net.qsocket_t();
@@ -132,8 +133,8 @@ function setupServer({ maxclients = 2, sockets = 8, config = {} } = {}) {
     free = s;
   }
 
-  net.set_net_freeSockets(free);
-  net.set_net_activeconnections(0);
+  net_state.net_freeSockets = free;
+  net_state.net_activeconnections = 0;
 
   svs.maxclients = maxclients;
   svs.clients = [];
@@ -145,14 +146,14 @@ function setupServer({ maxclients = 2, sockets = 8, config = {} } = {}) {
   net_message.maxsize = net.NET_MAXMESSAGE;
   net_message.cursize = 0;
 
-  net.set_net_numdrivers(2);
+  net_state.net_numdrivers = 2;
   net.net_drivers[0] = { initialized: false };
   net.net_drivers[1] = {
     initialized: true,
     CheckNewConnections: server.WS_CheckNewConnections,
   };
   server.WS_SetDriverLevel(1);
-  netMain.set_listening(true);
+  net_state.listening = true;
 
   server.WS_SetSocketAllocator(netMain.NET_NewQSocket);
   server.WS_SetSocketFreer(netMain.NET_FreeQSocket);
@@ -181,13 +182,13 @@ function setupServer({ maxclients = 2, sockets = 8, config = {} } = {}) {
     server.WS_SetSocketAllocator(null);
     server.WS_SetSocketFreer(null);
     server.WS_SetDriverLevel(0);
-    netMain.set_listening(false);
-    net.set_net_numdrivers(saved.numdrivers);
+    net_state.listening = false;
+    net_state.net_numdrivers = saved.numdrivers;
     net.net_drivers[0] = saved.drivers[0];
     net.net_drivers[1] = saved.drivers[1];
-    net.set_net_activeconnections(saved.activeconnections);
-    net.set_net_activeSockets(null);
-    net.set_net_freeSockets(null);
+    net_state.net_activeconnections = saved.activeconnections;
+    net_state.net_activeSockets = null;
+    net_state.net_freeSockets = null;
     svs.maxclients = saved.maxclients;
     svs.clients = saved.clients;
     net_message.data = saved.data;
@@ -214,7 +215,7 @@ function svCheckForNewClients() {
 
     svs.clients[i].active = true;
     svs.clients[i].netconnection = ret;
-    net.set_net_activeconnections(net.net_activeconnections + 1);
+    net_state.net_activeconnections++;
     accepted.push(ret);
   }
 
@@ -223,7 +224,7 @@ function svCheckForNewClients() {
 
 function freeSocketCount() {
   let n = 0;
-  for (let s = net.net_freeSockets; s != null; s = s.next) n++;
+  for (let s = net_state.net_freeSockets; s != null; s = s.next) n++;
   return n;
 }
 

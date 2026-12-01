@@ -12,10 +12,7 @@ import {
   svc_sound,
 } from "../src/games/quake/protocol.js";
 import { client_t, sv, svs } from "../src/games/quake/server.ts";
-import {
-  net_activeconnections,
-  set_net_activeconnections,
-} from "../src/core/net.js";
+import { net_state } from "../src/core/net_state.ts";
 import { GetEdictFieldValue } from "../src/core/pr_edict.js";
 import "../src/games/quake/sv_phys.js";
 import {
@@ -145,7 +142,7 @@ Deno.test("SV_DropClient logs the removal with Sys_Printf, as WinQuake's host.c 
   const oldHostClient = host_state.host_client;
   const oldClients = svs.clients;
   const oldMaxclients = svs.maxclients;
-  const oldConnections = net_activeconnections;
+  const oldConnections = net_state.net_activeconnections;
   const oldLog = console.log;
   const logged = [];
   const printed = [];
@@ -157,7 +154,7 @@ Deno.test("SV_DropClient logs the removal with Sys_Printf, as WinQuake's host.c 
     svs.clients = [client];
     svs.maxclients = 1;
     host_state.host_client = client;
-    set_net_activeconnections(1);
+    net_state.net_activeconnections = 1;
     Con_SetPrintFunctions((fmt) => printed.push(String(fmt)), () => {});
     console.log = (line) => logged.push(line);
 
@@ -168,7 +165,7 @@ Deno.test("SV_DropClient logs the removal with Sys_Printf, as WinQuake's host.c 
     svs.clients = oldClients;
     svs.maxclients = oldMaxclients;
     host_state.host_client = oldHostClient;
-    set_net_activeconnections(oldConnections);
+    net_state.net_activeconnections = oldConnections;
   }
 
   assertEqual(logged.join("|"), "Client 100%s removed\n", "system log");

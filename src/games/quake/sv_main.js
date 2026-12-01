@@ -172,10 +172,7 @@ import {
   NET_SendToAll,
   NET_SendUnreliableMessage,
 } from "../../core/net_main.js";
-import {
-  net_activeconnections,
-  set_net_activeconnections,
-} from "../../core/net.js";
+import { net_state } from "../../core/net_state.ts";
 import { server_context } from "../../core/server_context.ts";
 import { SV_ClearDatagramMarks, SV_CopyServerDatagram } from "./sv_send.ts";
 import { COM_LoadFile } from "../../core/pak.js";
@@ -513,7 +510,7 @@ export function SV_CheckForNewClients() {
     svs.clients[i].netconnection = ret;
     SV_ConnectClient(i);
 
-    set_net_activeconnections(net_activeconnections + 1);
+    net_state.net_activeconnections++;
   }
 }
 
@@ -1940,7 +1937,7 @@ export function SV_DropClient(crash) {
   client.old_frags = -999999;
   client.spawned = false;
 
-  set_net_activeconnections(net_activeconnections - 1);
+  net_state.net_activeconnections--;
 
   // send notification to all clients
   for (let i = 0; i < svs.maxclients; i++) {
