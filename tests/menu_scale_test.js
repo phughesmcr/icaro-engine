@@ -1,4 +1,4 @@
-// scr_menuscale: the menu is drawn on its own canvas (Ironwail CANVAS_MENU)
+import { key_state } from "../src/core/key_state.ts"; // scr_menuscale: the menu is drawn on its own canvas (Ironwail CANVAS_MENU)
 // and the mouse maps through the same scale. SCR_ModalMessage's YES/NO stays
 // on the automatic UI scale.
 
@@ -23,8 +23,10 @@ cmd.Cmd_Init();
 keys.Key_Init();
 menu.M_Init();
 menu.M_SetExternals({
-  key_dest_set: keys.set_key_dest,
-  key_dest_get: () => keys.key_dest,
+  key_dest_set: (v) => {
+    key_state.key_dest = v;
+  },
+  key_dest_get: () => key_state.key_dest,
 });
 
 // gl_draw's default video is 640x480 at devicePixelRatio 1, and the element
@@ -40,7 +42,7 @@ function withScale(value, fn) {
     fn();
   } finally {
     cvar.Cvar_Set("scr_menuscale", old);
-    keys.set_key_dest(keys.key_game);
+    key_state.key_dest = keys.key_game;
   }
 }
 

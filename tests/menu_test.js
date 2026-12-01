@@ -1,3 +1,4 @@
+import { key_state } from "../src/core/key_state.ts";
 const cmd = await import("../src/core/cmd.js");
 const keys = await import("../src/core/keys.js");
 const menu = await import("../src/games/quake/menu.js");
@@ -299,7 +300,7 @@ Deno.test("touch taps on dense menus select first, then act; taps just outside a
       "main menu row 1 opens at once",
     );
   } finally {
-    keys.set_key_dest(keys.key_game);
+    key_state.key_dest = keys.key_game;
     if (!hadWindow) delete globalThis.window;
   }
 });

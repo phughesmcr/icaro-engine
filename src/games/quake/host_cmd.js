@@ -103,7 +103,6 @@ import {
   Cmd_Argv,
   Cmd_ExecuteString,
   Cmd_ForwardToServer,
-  cmd_source,
   src_command,
 } from "../../core/cmd.js";
 import {
@@ -128,12 +127,7 @@ import {
   MAX_DEMOS,
   SIGNONS,
 } from "./client.js";
-import {
-  key_game,
-  Key_ModalActive,
-  MAXCMDLINE,
-  set_key_dest,
-} from "../../core/keys.js";
+import { key_game, Key_ModalActive, MAXCMDLINE } from "../../core/keys.js";
 import { hostname } from "../../core/net_main.js";
 import { SV_LinkEdict } from "./world.js";
 import { SV_BroadcastPrintf, SV_ClientPrintf } from "./sv_send.ts";
@@ -144,6 +138,8 @@ import { mod_alias } from "../../core/mod_types.ts";
 import { Mod_Extradata, Mod_ForName, Mod_Print } from "../../core/model.js";
 import { host_state } from "./host_state.ts";
 import { qcvm } from "../../core/progs_state.ts";
+import { cmd_state } from "../../core/cmd_state.ts";
+import { key_state } from "../../core/key_state.ts";
 
 // Client and autosave hooks registered by cl_host.js (and client modules) so
 // dedicated servers never import cl_main, cl_demo, gl_screen, or autosave.
@@ -424,7 +420,7 @@ export function Host_InitCommands() {
 function Host_Status_f() {
   let print;
 
-  if (cmd_source === src_command) {
+  if (cmd_state.cmd_source === src_command) {
     if (!sv.active) {
       Cmd_ForwardToServer();
       return;
@@ -439,7 +435,7 @@ function Host_Status_f() {
   // address: a guest (see sv_guestcheats above) sees only its own, which says
   // nothing about anyone else. The console's status doesn't consult
   // host_client, which is whoever last sent a command.
-  const hideOthers = cmd_source !== src_command &&
+  const hideOthers = cmd_state.cmd_source !== src_command &&
     Host_ClientIsGuest(host_state.host_client);
 
   print("host:    " + Cvar_VariableString("hostname") + "\n");
@@ -539,7 +535,7 @@ function Host_Map_f() {
     return;
   }
 
-  if (cmd_source !== src_command) {
+  if (cmd_state.cmd_source !== src_command) {
     return;
   }
 
@@ -573,7 +569,7 @@ function Host_Map_f() {
   if (_clHooks.CL_Disconnect !== null) _clHooks.CL_Disconnect();
   server_context.Host_ShutdownServer(false);
 
-  set_key_dest(key_game); // remove console or menu
+  key_state.key_dest = key_game; // remove console or menu
   if (_clHooks.SCR_BeginLoadingPlaque !== null) {
     _clHooks.SCR_BeginLoadingPlaque();
   }
@@ -667,7 +663,7 @@ function Host_Restart_f() {
     return;
   }
 
-  if (cmd_source !== src_command) {
+  if (cmd_state.cmd_source !== src_command) {
     return;
   }
 
@@ -745,7 +741,7 @@ function Host_Name_f() {
     newName = "player"; // Fallback for empty names
   }
 
-  if (cmd_source === src_command) {
+  if (cmd_state.cmd_source === src_command) {
     // Client-side: update cvar and forward to server
     if (_clHooks.cl_name.string === newName) {
       return;
@@ -798,7 +794,7 @@ function Host_Pause_f() {
     return;
   }
 
-  if (cmd_source === src_command) {
+  if (cmd_state.cmd_source === src_command) {
     Cmd_ForwardToServer();
     return;
   }
@@ -862,7 +858,7 @@ export function Host_ChatLine(text, quoted) {
 function Host_Say(teamonly) {
   let fromServer = false;
 
-  if (cmd_source === src_command) {
+  if (cmd_state.cmd_source === src_command) {
     if (cls.state === ca_dedicated) {
       fromServer = true;
       teamonly = false;
@@ -926,7 +922,7 @@ function Host_Say_Team_f() {
 }
 
 function Host_Tell_f() {
-  if (cmd_source === src_command) {
+  if (cmd_state.cmd_source === src_command) {
     Cmd_ForwardToServer();
     return;
   }
@@ -989,7 +985,7 @@ function Host_Color_f() {
 
   const playercolor = top * 16 + bottom;
 
-  if (cmd_source === src_command) {
+  if (cmd_state.cmd_source === src_command) {
     Cvar_SetValue("_cl_color", playercolor);
     if (cls.state === ca_connected) {
       Cmd_ForwardToServer();
@@ -1017,7 +1013,7 @@ function Host_Color_f() {
 }
 
 function Host_Kill_f() {
-  if (cmd_source === src_command) {
+  if (cmd_state.cmd_source === src_command) {
     // always forward, even to a local server, so the server runs it with
     // host_client / sv_player set to the client that typed it
     Cmd_ForwardToServer();
@@ -1035,7 +1031,7 @@ function Host_Kill_f() {
 }
 
 function Host_God_f() {
-  if (cmd_source === src_command) {
+  if (cmd_state.cmd_source === src_command) {
     Cmd_ForwardToServer();
     return;
   }
@@ -1074,7 +1070,7 @@ function Host_God_f() {
 }
 
 function Host_Notarget_f() {
-  if (cmd_source === src_command) {
+  if (cmd_state.cmd_source === src_command) {
     Cmd_ForwardToServer();
     return;
   }
@@ -1115,7 +1111,7 @@ function Host_Notarget_f() {
 }
 
 function Host_Fly_f() {
-  if (cmd_source === src_command) {
+  if (cmd_state.cmd_source === src_command) {
     Cmd_ForwardToServer();
     return;
   }
@@ -1134,7 +1130,7 @@ function Host_Fly_f() {
 }
 
 function Host_Noclip_f() {
-  if (cmd_source === src_command) {
+  if (cmd_state.cmd_source === src_command) {
     Cmd_ForwardToServer();
     return;
   }
@@ -1155,7 +1151,7 @@ function Host_Noclip_f() {
 }
 
 function Host_Give_f() {
-  if (cmd_source === src_command) {
+  if (cmd_state.cmd_source === src_command) {
     Cmd_ForwardToServer();
     return;
   }
@@ -1370,7 +1366,7 @@ function Host_GiveArmor(armortype, value, item) {
 }
 
 function Host_Ping_f() {
-  if (cmd_source === src_command) {
+  if (cmd_state.cmd_source === src_command) {
     Cmd_ForwardToServer();
     return;
   }
@@ -1392,7 +1388,7 @@ function Host_Ping_f() {
 }
 
 function Host_Kick_f() {
-  if (cmd_source === src_command) {
+  if (cmd_state.cmd_source === src_command) {
     if (sv.active === false) {
       Cmd_ForwardToServer();
       return;
@@ -1434,7 +1430,7 @@ function Host_Kick_f() {
 
   if (i < svs.maxclients) {
     let who;
-    if (cmd_source === src_command) {
+    if (cmd_state.cmd_source === src_command) {
       if (cls.state === ca_dedicated) {
         who = "Console";
       } else {
@@ -1549,7 +1545,7 @@ function Host_SavegameComment() {
 }
 
 function Host_Savegame_f() {
-  if (cmd_source !== src_command) return;
+  if (cmd_state.cmd_source !== src_command) return;
 
   const refusal = Host_SaveRefusal();
   if (refusal !== null) {
@@ -1757,7 +1753,7 @@ export function Host_MaybeOfferContinue() {
     if (_clHooks.Autosave_Consume !== null) _clHooks.Autosave_Consume();
     if (yes !== true) return;
 
-    set_key_dest(key_game);
+    key_state.key_dest = key_game;
     if (_clHooks.SCR_BeginLoadingPlaque !== null) {
       _clHooks.SCR_BeginLoadingPlaque();
     }
@@ -1767,7 +1763,7 @@ export function Host_MaybeOfferContinue() {
 }
 
 function Host_Loadgame_f() {
-  if (cmd_source !== src_command) return;
+  if (cmd_state.cmd_source !== src_command) return;
 
   if (Cmd_Argc() !== 2) {
     Con_Printf("load <savename> : load a game\n");
@@ -2067,7 +2063,7 @@ function Host_Vibrate_f() {
 }
 
 function Host_PreSpawn_f() {
-  if (cmd_source === src_command) {
+  if (cmd_state.cmd_source === src_command) {
     Con_Printf("prespawn is not valid from the console\n");
     return;
   }
@@ -2084,7 +2080,7 @@ function Host_PreSpawn_f() {
 }
 
 function Host_Spawn_f() {
-  if (cmd_source === src_command) {
+  if (cmd_state.cmd_source === src_command) {
     Con_Printf("spawn is not valid from the console\n");
     return;
   }
@@ -2221,7 +2217,7 @@ function Host_Spawn_f() {
 }
 
 function Host_Begin_f() {
-  if (cmd_source === src_command) {
+  if (cmd_state.cmd_source === src_command) {
     Con_Printf("begin is not valid from the console\n");
     return;
   }

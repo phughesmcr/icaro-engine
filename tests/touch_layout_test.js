@@ -1,4 +1,5 @@
-// Touch HUD layout profiles (touch_layout.js), the touch controls placing
+import { cmd_state } from "../src/core/cmd_state.ts";
+import { key_state } from "../src/core/key_state.ts"; // Touch HUD layout profiles (touch_layout.js), the touch controls placing
 // buttons from them (touch.js), and the layout editor (touch_editor.js)
 
 // Bootstrap the renderer's circular module graph in its safe order
@@ -510,7 +511,7 @@ Deno.test("Touch Controls menu: Enter on Edit Layout opens the editor", async ()
     // Stands in for TE_Init's command, so the test sees what the row runs
     let opened = 0;
     cmd.Cmd_AddCommand("touch_editlayout", () => {});
-    let node = cmd.cmd_functions;
+    let node = cmd_state.cmd_functions;
     while (node.name !== "touch_editlayout") node = node.next;
     node.fn = () => opened++;
 
@@ -542,7 +543,7 @@ Deno.test("Touch Controls menu: Enter on Edit Layout opens the editor", async ()
     cmd.Cbuf_Execute();
     assertEqual(opened, 1, "Enter opens it");
   } finally {
-    keys.set_key_dest(keys.key_game);
+    key_state.key_dest = keys.key_game;
     if (!hadWindow) delete globalThis.window;
   }
 });

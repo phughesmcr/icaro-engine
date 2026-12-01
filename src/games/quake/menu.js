@@ -22,7 +22,6 @@ import {
   K_RIGHTARROW,
   K_UPARROW,
   key_console,
-  key_dest,
   Key_Event,
   key_game,
   Key_KeynumToString,
@@ -92,6 +91,7 @@ import { Sys_PageURL } from "../../platform/sys.ts";
 import { NET_RegisterPort } from "../../platform/net_framing.ts";
 import { Room_ExitRuleValues } from "./room_rules.js";
 import { gl_texfilter } from "../../core/gl_texfilter_state.ts";
+import { key_state } from "../../core/key_state.ts";
 
 // MENU STATES
 
@@ -768,7 +768,7 @@ export function M_SetExternals(externals) {
 }
 
 function getKeyDest() {
-  return _key_dest_get ? _key_dest_get() : key_dest;
+  return _key_dest_get ? _key_dest_get() : key_state.key_dest;
 }
 
 function setKeyDest(val) {

@@ -43,12 +43,7 @@ import {
 import { default_cfg } from "./default_cfg.js";
 import { Memory_Init } from "../../core/zone.ts";
 import { COM_LoadFile, COM_PreloadLooseConfigs } from "../../core/pak.js";
-import {
-  key_dest,
-  key_game,
-  Key_Init,
-  Key_WriteBindings,
-} from "../../core/keys.js";
+import { key_game, Key_Init, Key_WriteBindings } from "../../core/keys.js";
 import {
   _sprintf,
   Con_DPrintf as RealConDPrintf,
@@ -94,6 +89,7 @@ import { ca_connected, cl, cls } from "./client.js";
 import { Host_InitCommands, Host_MaybeOfferContinue } from "./host_cmd.js";
 import { host_state, host_timing } from "./host_state.ts";
 import { qcvm } from "../../core/progs_state.ts";
+import { key_state } from "../../core/key_state.ts";
 
 // Client host hooks registered by cl_host.js (browser/headless client) so the
 // dedicated server never imports client, renderer, or Three.js modules.
@@ -427,7 +423,7 @@ export function Host_ServerFrame() {
 
   // move things around and think
   // always pause in single player if in console or menus
-  if (!sv.paused && (svs.maxclients > 1 || key_dest === key_game)) {
+  if (!sv.paused && (svs.maxclients > 1 || key_state.key_dest === key_game)) {
     SV_Physics();
   }
 

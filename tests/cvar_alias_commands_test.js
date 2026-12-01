@@ -1,4 +1,4 @@
-// Ironwail's (johnfitz's) cvar and alias commands: toggle, cycle, cycleback,
+import { cmd_state } from "../src/core/cmd_state.ts"; // Ironwail's (johnfitz's) cvar and alias commands: toggle, cycle, cycleback,
 // inc, reset, resetall, resetcfg, cvarlist, cmdlist, apropos/find, unalias,
 // unaliasall, "alias name", and the default in a cvar query.
 
@@ -253,7 +253,7 @@ Deno.test("alias with one argument prints it; unalias and unaliasall remove alia
     assertEqual(run("unalias"), "unalias <name> : delete alias\n", "usage");
 
     run("unaliasall");
-    assertEqual(cmd.cmd_alias, null, "all removed");
+    assertEqual(cmd_state.cmd_alias, null, "all removed");
   } finally {
     run("unaliasall");
   }

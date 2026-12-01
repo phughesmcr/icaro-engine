@@ -1,7 +1,7 @@
 // Ported from: WinQuake/gl_draw.c -- GL 2D drawing functions
 // In browser port: uses a canvas 2D overlay context for HUD/menu/console drawing
 
-import { con_forcedup, Con_Printf } from "./console.js";
+import { Con_Printf } from "./console.js";
 import { W_GetLumpName } from "./wad.ts";
 import {
   d_8to24table as vid_d_8to24table,
@@ -21,6 +21,7 @@ import {
   GL_NEAREST_MIPMAP_NEAREST,
 } from "./gl_texfilter.js";
 import { gl_texfilter } from "./gl_texfilter_state.ts";
+import { con_state } from "./con_state.ts";
 
 // Cached pics
 const cachepics = {}; // name -> { width, height, data, canvas, texnum }
@@ -751,7 +752,7 @@ export function Draw_ConsoleBackground(lines) {
     alpha = lines > y ? 1 : Math.min(1, (1.2 * lines) / y);
   } else {
     // Ironwail Draw_ConsoleBackground
-    alpha = con_forcedup ? 1 : Math.min(1, scr_conalpha.value);
+    alpha = con_state.con_forcedup ? 1 : Math.min(1, scr_conalpha.value);
     if (!(alpha > 0)) return;
   }
 

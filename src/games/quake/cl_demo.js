@@ -13,7 +13,6 @@ import {
   Cmd_Argc,
   Cmd_Argv,
   Cmd_ExecuteString,
-  cmd_source,
   src_command,
 } from "../../core/cmd.js";
 import { svc_disconnect, svc_nop } from "./protocol.js";
@@ -26,6 +25,7 @@ import { NET_GetMessage } from "../../core/net_main.js";
 import { COM_EnsureFile, COM_FindFile } from "../../core/pak.js";
 import { UD_KeepDemo } from "../../platform/storage_port.ts";
 import { host_timing } from "./host_state.ts";
+import { cmd_state } from "../../core/cmd_state.ts";
 
 // DEMO CODE
 //
@@ -284,7 +284,7 @@ export function CL_DemoFetchFile(filename) {
 
 /** stop recording a demo */
 export function CL_Stop_f() {
-  if (cmd_source !== src_command) {
+  if (cmd_state.cmd_source !== src_command) {
     return;
   }
 
@@ -325,7 +325,7 @@ export function CL_Stop_f() {
 
 /** record <demoname> <map> [cd track] */
 export function CL_Record_f() {
-  if (cmd_source !== src_command) {
+  if (cmd_state.cmd_source !== src_command) {
     return;
   }
 
@@ -379,7 +379,7 @@ export function CL_Record_f() {
 
 /** play [demoname] */
 export function CL_PlayDemo_f() {
-  if (cmd_source !== src_command) {
+  if (cmd_state.cmd_source !== src_command) {
     return;
   }
 
@@ -462,7 +462,7 @@ function CL_FinishTimeDemo() {
 
 /** timedemo [demoname] */
 export function CL_TimeDemo_f() {
-  if (cmd_source !== src_command) {
+  if (cmd_state.cmd_source !== src_command) {
     return;
   }
 

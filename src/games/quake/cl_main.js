@@ -112,7 +112,7 @@ import {
 } from "./gl_screen.js";
 import { S_StopAllSounds } from "../../core/snd_dma.js";
 import { M_ConnectionError, M_ShouldReturnOnError } from "./menu.js";
-import { key_menu, set_key_dest } from "../../core/keys.js";
+import { key_menu } from "../../core/keys.js";
 import { V_ResetEffects, V_ResetPunchAngles, V_UsePrediction } from "./view.js";
 import { Sys_FloatTime, Sys_PageURL } from "../../platform/sys.ts";
 import {
@@ -456,7 +456,7 @@ export async function CL_EstablishConnection(host, quiet = false) {
     // Return to menu if we should
     if (M_ShouldReturnOnError()) {
       M_ConnectionError(error.message || "Connection failed");
-      set_key_dest(key_menu);
+      key_state.key_dest = key_menu;
     }
 
     return false;
@@ -483,7 +483,7 @@ export async function CL_EstablishConnection(host, quiet = false) {
     // Return to menu if we should
     if (M_ShouldReturnOnError()) {
       M_ConnectionError("Connection refused");
-      set_key_dest(key_menu);
+      key_state.key_dest = key_menu;
     }
 
     return false;
@@ -1522,7 +1522,7 @@ export function CL_Init() {
     giveUp: (reason) => {
       Con_Printf("%s\n", reason);
       M_ConnectionError(reason);
-      set_key_dest(key_menu);
+      key_state.key_dest = key_menu;
     },
     now: () => Date.now(),
     setTimer: (fn, ms) => setTimeout(fn, ms),
@@ -1596,6 +1596,7 @@ import {
 } from "./cl_input.js";
 import { IN_Move, INPUT_RegisterPort } from "../../platform/input_port.ts";
 import { host_timing } from "./host_state.ts";
+import { key_state } from "../../core/key_state.ts";
 
 // Wire cl_main hooks into host.js and host_cmd.js so tests that load cl_main
 // without CL_Host_Register() still resolve client commands and disconnects.

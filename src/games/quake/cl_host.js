@@ -18,7 +18,7 @@ import { vid_dprcap, vid_vsync } from "../../platform/vid_state.ts";
 import { clc_stringcmd } from "./protocol.js";
 import { COM_LoadFile } from "../../core/pak.js";
 import { W_LoadWadFile } from "../../core/wad.ts";
-import { key_dest, Key_SetExternals, set_key_dest } from "../../core/keys.js";
+import { Key_SetExternals } from "../../core/keys.js";
 import { Con_SetExternals } from "../../core/console.js";
 import {
   NET_CanHostInBrowser,
@@ -104,6 +104,7 @@ import {
 } from "./cl_frame.js";
 import { Host_SetClientHooks } from "./host.js";
 import { Host_Cmd_SetClientHooks } from "./host_cmd.js";
+import { key_state } from "../../core/key_state.ts";
 
 function noop() {}
 
@@ -227,8 +228,10 @@ export function CL_Host_Register(platform = {}) {
       Draw_Init();
 
       M_SetExternals({
-        key_dest_set: set_key_dest,
-        key_dest_get: () => key_dest,
+        key_dest_set: (v) => {
+          key_state.key_dest = v;
+        },
+        key_dest_get: () => key_state.key_dest,
         cls: cls,
         sv: sv,
         svs: svs,

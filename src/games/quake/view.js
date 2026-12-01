@@ -45,7 +45,7 @@ import {
 } from "./client.js";
 import { cl_forwardspeed } from "./cl_input.js";
 import { Fog_FillFrame } from "../../core/gl_fog.js";
-import { con_forcedup } from "../../core/console.js";
+import { con_state } from "../../core/con_state.ts";
 import { scr_viewsize } from "./gl_screen.js";
 import {
   CL_GetPredictedPlayer,
@@ -1002,7 +1002,7 @@ export function V_DrawViewModel() {
  * the entity origin, so any view position inside that will be valid
  */
 export function V_RenderView() {
-  if (con_forcedup) {
+  if (con_state.con_forcedup) {
     return;
   }
 

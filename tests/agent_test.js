@@ -1,4 +1,4 @@
-// Tests for src/agent.js, the web-only agent API (docs/agent-interface.md):
+import { key_state } from "../src/core/key_state.ts"; // Tests for src/agent.js, the web-only agent API (docs/agent-interface.md):
 // console and centerprint events, held buttons, lockstep cvars, call
 // ordering, menu text and the egocentric entity list.
 
@@ -225,7 +225,7 @@ Deno.test("agent: menus are described as text", () => {
     key_dest_get: () => dest,
     key_dest_set: (v) => {
       dest = v;
-      keys.set_key_dest(v);
+      key_state.key_dest = v;
     },
     cls: client.cls,
     sv: { active: false },
@@ -252,7 +252,7 @@ Deno.test("agent: menus are described as text", () => {
       agent.Agent_UIText(),
     );
   } finally {
-    keys.set_key_dest(keys.key_game);
+    key_state.key_dest = keys.key_game;
   }
 
   assert(agent.Agent_UIText() === "ui=game", "back in game");

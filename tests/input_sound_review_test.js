@@ -1,4 +1,4 @@
-// Tests for the input and sound fixes from the second Ironwail review:
+import { key_state } from "../src/core/key_state.ts"; // Tests for the input and sound fixes from the second Ironwail review:
 // stray key-ups, menu key repeat, GetWavinfo checks and the offset for an
 // identical sound started twice in one frame.
 
@@ -32,8 +32,10 @@ keys.Key_SetExternals({ cls: fakeCls });
 
 let localSounds = 0;
 menu.M_SetExternals({
-  key_dest_set: keys.set_key_dest,
-  key_dest_get: () => keys.key_dest,
+  key_dest_set: (v) => {
+    key_state.key_dest = v;
+  },
+  key_dest_get: () => key_state.key_dest,
   cls: fakeCls,
   S_LocalSound: () => {
     localSounds++;
@@ -62,14 +64,14 @@ Deno.test("Key_Event drops key-ups for keys that were never down", () => {
 
   try {
     keys.Key_ClearStates();
-    keys.set_key_dest(keys.key_game);
+    key_state.key_dest = keys.key_game;
     keys.Key_SetBinding(119, "+trace"); // 'w'
     runBuffer();
 
-    const count = keys.key_count;
+    const count = key_state.key_count;
     keys.Key_Event(119, false); // stray: e.g. released after alt-tabbing back
     assertEqual(runBuffer(), "", "a stray key-up sends no -command");
-    assertEqual(keys.key_count, count, "a stray key-up is not a keypress");
+    assertEqual(key_state.key_count, count, "a stray key-up is not a keypress");
 
     keys.Key_Event(119, true);
     keys.Key_Event(119, false);
@@ -113,7 +115,7 @@ Deno.test("a stray key-up does not answer a modal prompt", () => {
 Deno.test("menus let held arrow keys repeat but not Enter", () => {
   keys.Key_ClearStates();
   menu.M_Menu_Main_f();
-  assertEqual(keys.key_dest, keys.key_menu, "main menu open");
+  assertEqual(key_state.key_dest, keys.key_menu, "main menu open");
 
   try {
     localSounds = 0;
@@ -136,7 +138,7 @@ Deno.test("menus let held arrow keys repeat but not Enter", () => {
     assertEqual(menu.m_state, menu.m_singleplayer, "Enter did not repeat");
   } finally {
     keys.Key_ClearStates();
-    keys.set_key_dest(keys.key_game);
+    key_state.key_dest = keys.key_game;
   }
 });
 
@@ -172,7 +174,7 @@ Deno.test("a held arrow just bound in the keys menu does not repeat into the lis
   } finally {
     keys.keybindings.splice(0, keys.keybindings.length, ...oldBindings);
     keys.Key_ClearStates();
-    keys.set_key_dest(keys.key_game);
+    key_state.key_dest = keys.key_game;
   }
 });
 

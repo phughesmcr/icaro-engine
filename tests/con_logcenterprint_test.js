@@ -1,4 +1,4 @@
-// Tests for con_logcenterprint (johnfitz/Ironwail Con_LogCenterPrint):
+import { con_state } from "../src/core/con_state.ts"; // Tests for con_logcenterprint (johnfitz/Ironwail Con_LogCenterPrint):
 // centerprints echoed to the console between Quake bars.
 
 await import("../src/render/gl_rsurf.js");
@@ -54,7 +54,7 @@ const cl = {
 scr.SCR_SetExternals({ cl });
 
 // Bars and centring use min( 40, con_linewidth ); the test console is 38 wide
-const W = Math.min(40, con.con_linewidth);
+const W = Math.min(40, con_state.con_linewidth);
 const BAR = "\x1d" + "\x1e".repeat(W - 2) + "\x1f";
 
 Deno.test("con_logcenterprint 0 keeps id behaviour: nothing is logged", () => {
@@ -130,7 +130,7 @@ Deno.test("con_logcenterprint skips deathmatch unless set to 2", () => {
 Deno.test("Con_Quakebar caps the bar at 40 columns and the console width", () => {
   // no newline when the bar fills the console line
   const bar = scr.Con_Quakebar(60);
-  if (bar !== BAR + (W < con.con_linewidth ? "\n" : "")) {
+  if (bar !== BAR + (W < con_state.con_linewidth ? "\n" : "")) {
     throw new Error(`unexpected bar ${JSON.stringify(bar)}`);
   }
   const short = scr.Con_Quakebar(5);

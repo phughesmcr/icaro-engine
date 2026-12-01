@@ -16,11 +16,12 @@ import {
   Cvar_FindVar,
   Cvar_Init,
   Cvar_VariableString,
-  cvar_vars,
 } from "./cvar.js";
 import { COM_LoadFileAsString } from "./pak.js";
 import { INPUT_RegisterPort } from "../platform/input_port.ts";
 import { STORAGE_RegisterPort } from "../platform/storage_port.ts";
+import { cmd_state } from "./cmd_state.ts";
+import { cvar_state } from "./cvar_state.ts";
 
 // COMMAND BUFFER
 
@@ -39,14 +40,12 @@ const cmd_text = {
   cursize: 0,
 };
 
-export let cmd_alias = null; // read by the console's tab completion
+// cmd_alias, cmd_source and cmd_functions are cmd_state's (cmd_state.ts)
 let cmd_wait = false;
 
 let cmd_argc = 0;
 const cmd_argv = new Array(MAX_ARGS).fill("");
 let cmd_args = null;
-
-export let cmd_source = src_command;
 
 // Deviation (web-only, no C equivalent): text a remote server stuffs into the
 // client (svc_stufftext) is untrusted. In id's C it went straight to
@@ -77,8 +76,6 @@ let cmd_server_text = false;
 export function Cmd_FromServer() {
   return cmd_server_text;
 }
-
-export let cmd_functions = null; // linked list of registered commands
 
 // Web-only: the names of the CLIENT_OK commands, in registration order, so
 // SV_ClientCommandAllowed doesn't walk every command for each stringcmd
@@ -363,7 +360,7 @@ export function Cmd_AddCommand(cmd_name, fn, flags = 0) {
   }
 
   // fail if the command already exists
-  let cmd = cmd_functions;
+  let cmd = cmd_state.cmd_functions;
   while (cmd) {
     if (cmd.name === cmd_name) {
       Con_Printf("Cmd_AddCommand: " + cmd_name + " already defined\n");
@@ -377,9 +374,9 @@ export function Cmd_AddCommand(cmd_name, fn, flags = 0) {
     name: cmd_name,
     fn: fn,
     flags: flags,
-    next: cmd_functions,
+    next: cmd_state.cmd_functions,
   };
-  cmd_functions = cmd;
+  cmd_state.cmd_functions = cmd;
   cmd_by_lower.set(cmd_name.toLowerCase(), cmd);
   if ((flags & CLIENT_OK) !== 0) cmd_client_names.push(cmd_name);
 }
@@ -401,7 +398,7 @@ export function Cmd_ServerMayRun(name) {
 }
 
 export function Cmd_Exists(cmd_name) {
-  let cmd = cmd_functions;
+  let cmd = cmd_state.cmd_functions;
   while (cmd) {
     if (cmd.name === cmd_name) {
       return true;
@@ -418,7 +415,7 @@ export function Cmd_Exists(cmd_name) {
  */
 export function Cmd_FindCommand(cmd_name) {
   const name = cmd_name.toLowerCase();
-  for (let cmd = cmd_functions; cmd !== null; cmd = cmd.next) {
+  for (let cmd = cmd_state.cmd_functions; cmd !== null; cmd = cmd.next) {
     if (cmd.name.toLowerCase() === name) {
       return cmd;
     }
@@ -433,7 +430,7 @@ export function Cmd_FindCommand(cmd_name) {
  */
 export function Cmd_AliasExists(aliasname) {
   const name = aliasname.toLowerCase();
-  for (let a = cmd_alias; a !== null; a = a.next) {
+  for (let a = cmd_state.cmd_alias; a !== null; a = a.next) {
     if (a.name.toLowerCase() === name) {
       return true;
     }
@@ -450,7 +447,7 @@ export function Cmd_CompleteCommand(partial) {
   }
 
   // check functions
-  let cmd = cmd_functions;
+  let cmd = cmd_state.cmd_functions;
   while (cmd) {
     if (cmd.name.substring(0, len) === partial) {
       return cmd.name;
@@ -466,7 +463,7 @@ export function Cmd_CompleteCommand(partial) {
  * FIXME: lookupnoadd the token to speed search?
  */
 export function Cmd_ExecuteString(text, src) {
-  cmd_source = src;
+  cmd_state.cmd_source = src;
   Cmd_TokenizeString(text);
 
   // execute the command line
@@ -483,7 +480,7 @@ export function Cmd_ExecuteString(text, src) {
   }
 
   // check functions
-  let cmd = cmd_functions;
+  let cmd = cmd_state.cmd_functions;
   while (cmd) {
     if (cmd_argv[0].toLowerCase() === cmd.name.toLowerCase()) {
       cmd.fn();
@@ -503,7 +500,7 @@ export function Cmd_ExecuteString(text, src) {
   }
 
   // check alias
-  let a = cmd_server_text === true ? null : cmd_alias;
+  let a = cmd_server_text === true ? null : cmd_state.cmd_alias;
   while (a) {
     if (cmd_argv[0].toLowerCase() === a.name.toLowerCase()) {
       Cbuf_InsertText(a.value);
@@ -564,7 +561,7 @@ function Cmd_Echo_f() {
 function Cmd_Alias_f() {
   if (Cmd_Argc() === 1) {
     Con_Printf("Current alias commands:\n");
-    let a = cmd_alias;
+    let a = cmd_state.cmd_alias;
     while (a) {
       Con_Printf(a.name + " : " + a.value + "\n");
       a = a.next;
@@ -576,7 +573,7 @@ function Cmd_Alias_f() {
   // johnfitz: "alias name" prints that alias, in Ironwail's format. id's
   // C would set it to an empty string.
   if (Cmd_Argc() === 2) {
-    for (let a = cmd_alias; a !== null; a = a.next) {
+    for (let a = cmd_state.cmd_alias; a !== null; a = a.next) {
       if (Cmd_Argv(1) === a.name) {
         Con_Printf("   " + a.name + ": " + a.value);
       }
@@ -591,7 +588,7 @@ function Cmd_Alias_f() {
   }
 
   // if the alias already exists, reuse it
-  let a = cmd_alias;
+  let a = cmd_state.cmd_alias;
   while (a) {
     if (s === a.name) {
       break;
@@ -600,8 +597,8 @@ function Cmd_Alias_f() {
   }
 
   if (!a) {
-    a = { name: "", value: "", next: cmd_alias };
-    cmd_alias = a;
+    a = { name: "", value: "", next: cmd_state.cmd_alias };
+    cmd_state.cmd_alias = a;
   }
 
   a.name = s;
@@ -630,12 +627,12 @@ function Cmd_Unalias_f() {
       break;
     case 2: {
       let prev = null;
-      for (let a = cmd_alias; a !== null; a = a.next) {
+      for (let a = cmd_state.cmd_alias; a !== null; a = a.next) {
         if (Cmd_Argv(1) === a.name) {
           if (prev !== null) {
             prev.next = a.next;
           } else {
-            cmd_alias = a.next;
+            cmd_state.cmd_alias = a.next;
           }
           return;
         }
@@ -651,7 +648,7 @@ function Cmd_Unalias_f() {
 
 // Cmd_Unaliasall_f -- johnfitz
 function Cmd_Unaliasall_f() {
-  cmd_alias = null;
+  cmd_state.cmd_alias = null;
 }
 
 // Cmd_List_f -- johnfitz
@@ -662,7 +659,7 @@ function Cmd_List_f() {
   const partial = Cmd_Argc() > 1 ? Cmd_Argv(1) : null;
 
   const names = [];
-  for (let cmd = cmd_functions; cmd !== null; cmd = cmd.next) {
+  for (let cmd = cmd_state.cmd_functions; cmd !== null; cmd = cmd.next) {
     if (partial === null || cmd.name.startsWith(partial)) {
       names.push(cmd.name);
     }
@@ -687,7 +684,7 @@ function Cmd_ListAllContaining(substr) {
   let hits = 0;
 
   const names = [];
-  for (let cmd = cmd_functions; cmd !== null; cmd = cmd.next) {
+  for (let cmd = cmd_state.cmd_functions; cmd !== null; cmd = cmd.next) {
     if (cmd.name.toLowerCase().includes(needle)) {
       names.push(cmd.name);
     }
@@ -699,7 +696,7 @@ function Cmd_ListAllContaining(substr) {
   }
 
   const vars = [];
-  for (let v = cvar_vars; v !== null; v = v.next) {
+  for (let v = cvar_state.cvar_vars; v !== null; v = v.next) {
     if (v.name.toLowerCase().includes(needle)) {
       vars.push(v);
     }

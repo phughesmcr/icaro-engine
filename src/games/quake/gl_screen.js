@@ -7,11 +7,8 @@ import {
   Con_ClearNotify,
   Con_DrawConsole,
   Con_DrawNotify,
-  con_initialized,
-  con_linewidth,
   Con_Printf,
   Con_SetExternals,
-  Con_SetForcedup,
 } from "../../core/console.js";
 import { GAME_DEATHMATCH } from "./protocol.js";
 import { COM_WordWrap } from "../../core/common.js";
@@ -49,7 +46,6 @@ import { Cmd_AddCommand } from "../../core/cmd.js";
 import {
   Key_BeginModal,
   key_console,
-  key_dest,
   key_game,
   key_message,
   Key_ModalYes,
@@ -69,6 +65,8 @@ import {
 } from "../../core/render.js";
 import { cl_frame, cl_renderer } from "./cl_frame.js";
 import { host_timing } from "./host_state.ts";
+import { con_state } from "../../core/con_state.ts";
+import { key_state } from "../../core/key_state.ts";
 // GL SCREEN STATE
 
 export let scr_con_current = 0;
@@ -365,7 +363,7 @@ let con_lastcenterstring = ""; //johnfitz
 // wider than the console. Includes a newline, unless len >= con_linewidth.
 export function Con_Quakebar(len) {
   len = Math.min(len, 40);
-  len = Math.min(len, con_linewidth);
+  len = Math.min(len, con_state.con_linewidth);
 
   let bar = "\x1d";
   for (let i = 1; i < len - 1; i++) {
@@ -373,7 +371,7 @@ export function Con_Quakebar(len) {
   }
   bar += "\x1f";
 
-  if (len < con_linewidth) {
+  if (len < con_state.con_linewidth) {
     bar += "\n";
   }
 
@@ -382,7 +380,7 @@ export function Con_Quakebar(len) {
 
 // Con_CenterPrintf -- pad each line with spaces to make it appear centered
 function Con_CenterPrintf(linewidth, msg) {
-  linewidth = Math.min(linewidth, con_linewidth);
+  linewidth = Math.min(linewidth, con_state.con_linewidth);
   for (let src = 0; src < msg.length;) {
     let end = msg.indexOf("\n", src);
     if (end === -1) end = msg.length;
@@ -492,7 +490,7 @@ function SCR_CheckDrawCenterString() {
   if (scr_centertime_off <= 0 && !_cl.intermission) {
     return;
   }
-  if (key_dest !== key_game) {
+  if (key_state.key_dest !== key_game) {
     return;
   }
   // Deviation (FitzQuake/Ironwail): not in id's C. The timer above keeps
@@ -828,12 +826,12 @@ export function SCR_SetUpToDrawConsole() {
 
   // decide on the height of the console
   const forcedup = !_cl.worldmodel || _cls.signon !== SIGNONS;
-  Con_SetForcedup(forcedup);
+  con_state.con_forcedup = forcedup;
 
   if (forcedup) {
     scr_conlines = _vid.height; // full screen
     scr_con_current = scr_conlines;
-  } else if (key_dest === key_console) {
+  } else if (key_state.key_dest === key_console) {
     scr_conlines = _vid.height / 2; // half screen
   } else {
     scr_conlines = 0; // none visible
@@ -881,7 +879,7 @@ function SCR_DrawConsole() {
     Con_DrawConsole(scr_con_current, true);
     clearconsole = 0;
   } else {
-    if (key_dest === key_game || key_dest === key_message) {
+    if (key_state.key_dest === key_game || key_state.key_dest === key_message) {
       Con_DrawNotify(); // only draw notify in game
     }
   }
@@ -1210,7 +1208,7 @@ export function SCR_UpdateScreen() {
     }
   }
 
-  if (!scr_initialized || !con_initialized) {
+  if (!scr_initialized || !con_state.con_initialized) {
     return; // not initialized yet
   }
 
@@ -1297,9 +1295,9 @@ export function SCR_UpdateScreen() {
   } else if (scr_drawloading) {
     SCR_DrawLoading();
     SCR_DrawSbar();
-  } else if (_cl.intermission === 1 && key_dest === key_game) {
+  } else if (_cl.intermission === 1 && key_state.key_dest === key_game) {
     Sbar_IntermissionOverlay();
-  } else if (_cl.intermission === 2 && key_dest === key_game) {
+  } else if (_cl.intermission === 2 && key_state.key_dest === key_game) {
     Sbar_FinaleOverlay();
     SCR_CheckDrawCenterString();
   } else {

@@ -4,6 +4,7 @@
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
 import { host_timing } from "../src/games/quake/host_state.ts";
+import { key_state } from "../src/core/key_state.ts";
 await import("../src/render/gl_rsurf.js");
 
 const cmd = await import("../src/core/cmd.js");
@@ -63,12 +64,12 @@ function withPad(settings, fn) {
     configurable: true,
   });
   const oldFrametime = host_timing.host_frametime;
-  const oldDest = keys.key_dest;
+  const oldDest = key_state.key_dest;
   const oldYaw = cl.viewangles[YAW];
   const saved = {};
 
   try {
-    keys.set_key_dest(keys.key_game);
+    key_state.key_dest = keys.key_game;
     host_timing.host_frametime = 1;
     for (const name of Object.keys(JOY_CVARS)) {
       saved[name] = cvar.Cvar_FindVar(name).string;
@@ -79,7 +80,7 @@ function withPad(settings, fn) {
   } finally {
     for (const name of Object.keys(saved)) cvar.Cvar_Set(name, saved[name]);
     host_timing.host_frametime = oldFrametime;
-    keys.set_key_dest(oldDest);
+    key_state.key_dest = oldDest;
     cl.viewangles[YAW] = oldYaw;
     if (hadGetGamepads) {
       Object.defineProperty(navigator, "getGamepads", hadGetGamepads);

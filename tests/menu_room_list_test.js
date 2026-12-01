@@ -1,4 +1,4 @@
-// MENU-4 (docs/port-review.md section 14): the Join Game room list keeps
+import { key_state } from "../src/core/key_state.ts"; // MENU-4 (docs/port-review.md section 14): the Join Game room list keeps
 // only the latest reply, survives bad entries, and the Setup menu sends
 // `name` only when it changed (menu.c M_Setup_Key).
 
@@ -87,8 +87,10 @@ menu.M_SetExternals({
   NET_LobbyServer: () => sys.Sys_LobbyURL(),
   NET_LobbyJoinURL: (lobby, roomId) => sys.Sys_ConnectURL(lobby, roomId, null),
   cl_name: cl_name,
-  key_dest_set: keys.set_key_dest,
-  key_dest_get: () => keys.key_dest,
+  key_dest_set: (v) => {
+    key_state.key_dest = v;
+  },
+  key_dest_get: () => key_state.key_dest,
   Draw_CachePic: () => ({ width: 0, height: 0 }),
   Draw_Character: (_x, _y, num) => {
     drawn += String.fromCharCode(num & 127);
@@ -164,7 +166,7 @@ Deno.test("an older room list reply that finishes last is dropped", async () => 
       await settle();
       assertEqual(joinSelected(), "NEW1", "joined the newest list");
     } finally {
-      keys.set_key_dest(keys.key_game);
+      key_state.key_dest = keys.key_game;
     }
   });
 });
@@ -195,7 +197,7 @@ Deno.test("Searching stays up until the latest reply, and an older error is drop
       );
       assertEqual(joinSelected(), "ROOM1", "latest list live");
     } finally {
-      keys.set_key_dest(keys.key_game);
+      key_state.key_dest = keys.key_game;
     }
   });
 });
@@ -218,7 +220,7 @@ Deno.test("a refresh that returns a shorter list clamps the cursor", async () =>
       drawMenu();
       assertEqual(joinSelected(), "B1", "Enter joins the one room left");
     } finally {
-      keys.set_key_dest(keys.key_game);
+      key_state.key_dest = keys.key_game;
     }
   });
 });
@@ -243,7 +245,7 @@ Deno.test("null and malformed room entries are skipped", async () => {
       assertEqual(text.includes("NOMAP"), false, "room with no map skipped");
       assertEqual(joinSelected(), "GOOD", "cursor on the valid room");
     } finally {
-      keys.set_key_dest(keys.key_game);
+      key_state.key_dest = keys.key_game;
     }
   });
 });
@@ -258,7 +260,7 @@ Deno.test("a reply that is not an array is an empty list", async () => {
       assertEqual(drawMenu().includes("No games found"), true, "no games");
       assertEqual(joinSelected(), null, "nothing to join");
     } finally {
-      keys.set_key_dest(keys.key_game);
+      key_state.key_dest = keys.key_game;
     }
   });
 });
@@ -286,7 +288,7 @@ Deno.test("Join sets the error return, and M_ClearReturnOnError clears it as a c
       menu.M_ConnectionError("Connection refused");
       assertEqual(menu.m_state, menu.m_multiplayer, "multiplayer menu");
     } finally {
-      keys.set_key_dest(keys.key_game);
+      key_state.key_dest = keys.key_game;
     }
   });
 });
@@ -319,6 +321,6 @@ Deno.test("Setup Accept sends name only when it changed", () => {
     assertEqual(executed.name[0][0], "rangers", "new name");
   } finally {
     cl_name.string = saved;
-    keys.set_key_dest(keys.key_game);
+    key_state.key_dest = keys.key_game;
   }
 });
