@@ -15,7 +15,7 @@ import {
   set_skytextures,
   TexMgr_AlphaEdgeFix,
 } from "../core/model.js";
-import { d_8to24table, renderer, vid } from "../platform/vid_state.ts";
+import { d_8to24table, vid, vid_state } from "../platform/vid_state.ts";
 import { Cvar_RegisterVariable, Cvar_SetValue } from "../core/cvar.js";
 import {
   GL_SubdivideSurface as GL_SubdivideSurface_warp,
@@ -251,15 +251,15 @@ export function R_InitSky(tx) {
 let _appliedAnisotropy = 1;
 
 function GL_MaxAnisotropy() {
-  if (renderer === null) return 1;
-  if (typeof renderer.getMaxAnisotropy === "function") {
-    return Math.max(renderer.getMaxAnisotropy(), 1);
+  if (vid_state.renderer === null) return 1;
+  if (typeof vid_state.renderer.getMaxAnisotropy === "function") {
+    return Math.max(vid_state.renderer.getMaxAnisotropy(), 1);
   }
   if (
-    renderer.capabilities != null &&
-    typeof renderer.capabilities.getMaxAnisotropy === "function"
+    vid_state.renderer.capabilities != null &&
+    typeof vid_state.renderer.capabilities.getMaxAnisotropy === "function"
   ) {
-    return Math.max(renderer.capabilities.getMaxAnisotropy(), 1);
+    return Math.max(vid_state.renderer.capabilities.getMaxAnisotropy(), 1);
   }
   return 1;
 }

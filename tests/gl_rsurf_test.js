@@ -1,4 +1,5 @@
 import { host_timing } from "../src/games/quake/host_state.ts";
+import { r_state } from "../src/render/r_state.ts";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
 const gl_rsurf = await import("../src/render/gl_rsurf.js");
@@ -31,7 +32,7 @@ function makeFrame(name, animMin, animMax, diffuse) {
 
 Deno.test("cached world materials advance animated textures", () => {
   const oldTime = cl.time;
-  const oldCurrentEntity = gl_rmain.currententity;
+  const oldCurrentEntity = r_state.currententity;
   const fullbright = { name: "fullbright" };
   const diffuse0 = { name: "primary 0", _fullbright: null };
   const diffuse1 = { name: "primary 1", _fullbright: fullbright };
@@ -78,7 +79,7 @@ Deno.test("cached world materials advance animated textures", () => {
       "alternate animation frame",
     );
 
-    gl_rmain.set_currententity({ frame: 1 });
+    r_state.currententity = { frame: 1 };
     assertEqual(
       gl_rsurf.R_TextureAnimation(primary0),
       alternate1,
@@ -124,12 +125,12 @@ Deno.test("cached world materials advance animated textures", () => {
     assertEqual(material.needsUpdate, true, "cleared fullbright shader update");
   } finally {
     cl.time = oldTime;
-    gl_rmain.set_currententity(oldCurrentEntity);
+    r_state.currententity = oldCurrentEntity;
   }
 });
 
 Deno.test("rebuilding lightmaps disposes old Three textures", () => {
-  const oldFrame = gl_rmain.r_framecount;
+  const oldFrame = r_state.r_framecount;
   const textures = gl_rsurf.lightmapTextures;
   let firstDisposals = 0;
   let secondDisposals = 0;
@@ -161,7 +162,7 @@ Deno.test("rebuilding lightmaps disposes old Three textures", () => {
     assertEqual(secondDisposals, 1, "idempotent second texture disposal");
   } finally {
     textures.length = 0;
-    gl_rmain.set_r_framecount(oldFrame);
+    r_state.r_framecount = oldFrame;
   }
 });
 
@@ -169,7 +170,7 @@ Deno.test("cached water materials track fractional opacity changes", () => {
   const oldWorldmodel = cl.worldmodel;
   const oldModels = cl.model_precache.slice();
   const oldWaterAlpha = gl_rmain.r_wateralpha.value;
-  const oldFrame = gl_rmain.r_framecount;
+  const oldFrame = r_state.r_framecount;
   const geometry = {
     attributes: { uv: { needsUpdate: false } },
     morphAttributes: {},
@@ -220,7 +221,7 @@ Deno.test("cached water materials track fractional opacity changes", () => {
     cl.worldmodel = oldWorldmodel;
     cl.model_precache.splice(0, cl.model_precache.length, ...oldModels);
     gl_rmain.r_wateralpha.value = oldWaterAlpha;
-    gl_rmain.set_r_framecount(oldFrame);
+    r_state.r_framecount = oldFrame;
   }
 });
 
@@ -381,7 +382,7 @@ function makeBlockSizedSurface() {
 Deno.test("gl_texsort 0 still uploads changed lightmaps", async () => {
   const { gl_texsort } = await import("../src/render/glquake.js");
   const oldTexsort = gl_texsort.value;
-  const oldFrame = gl_rmain.r_framecount;
+  const oldFrame = r_state.r_framecount;
   const oldModel = cl.model_precache[1];
   const oldNext = cl.model_precache[2];
   const oldWorldmodel = cl.worldmodel;
@@ -428,12 +429,12 @@ Deno.test("gl_texsort 0 still uploads changed lightmaps", async () => {
     cl.model_precache[2] = oldNext;
     cl.worldmodel = oldWorldmodel;
     gl_rsurf.GL_BuildLightmaps();
-    gl_rmain.set_r_framecount(oldFrame);
+    r_state.r_framecount = oldFrame;
   }
 });
 
 Deno.test("lightmap blocks grow past MAX_LIGHTMAPS at map load", () => {
-  const oldFrame = gl_rmain.r_framecount;
+  const oldFrame = r_state.r_framecount;
   const oldModel = cl.model_precache[1];
   const oldNext = cl.model_precache[2];
   const oldWorldmodel = cl.worldmodel;
@@ -455,7 +456,7 @@ Deno.test("lightmap blocks grow past MAX_LIGHTMAPS at map load", () => {
 
     gl_rsurf.GL_BuildLightmaps();
 
-    assertEqual(gl_rsurf.lightmap_count, count, "blocks in use");
+    assertEqual(r_state.lightmap_count, count, "blocks in use");
     assertEqual(
       gl_rsurf.lightmapTextures.length,
       count,
@@ -479,7 +480,7 @@ Deno.test("lightmap blocks grow past MAX_LIGHTMAPS at map load", () => {
     cl.model_precache[1].numsurfaces = 1;
     cl.model_precache[1].surfaces = [makeBlockSizedSurface()];
     gl_rsurf.GL_BuildLightmaps();
-    assertEqual(gl_rsurf.lightmap_count, 1, "blocks in use on the next map");
+    assertEqual(r_state.lightmap_count, 1, "blocks in use on the next map");
     assertEqual(
       gl_rsurf.lightmapTextures.length,
       1,
@@ -490,13 +491,13 @@ Deno.test("lightmap blocks grow past MAX_LIGHTMAPS at map load", () => {
     cl.model_precache[2] = oldNext;
     cl.worldmodel = oldWorldmodel;
     gl_rsurf.GL_BuildLightmaps();
-    gl_rmain.set_r_framecount(oldFrame);
+    r_state.r_framecount = oldFrame;
   }
 });
 
 Deno.test("grown lightmap blocks upload changed rows and r_fullbright rebuilds", async () => {
   const { r_fullbright } = await import("../src/render/glquake.js");
-  const oldFrame = gl_rmain.r_framecount;
+  const oldFrame = r_state.r_framecount;
   const oldModel = cl.model_precache[1];
   const oldNext = cl.model_precache[2];
   const oldWorldmodel = cl.worldmodel;
@@ -532,7 +533,7 @@ Deno.test("grown lightmap blocks upload changed rows and r_fullbright rebuilds",
     cl.model_precache[2] = null;
 
     gl_rsurf.GL_BuildLightmaps();
-    assertEqual(gl_rsurf.lightmap_count, count, "blocks in use");
+    assertEqual(r_state.lightmap_count, count, "blocks in use");
     const tex = gl_rsurf.lightmapTextures[last];
 
     // Row upload from a block added after start-up reads that block's own
@@ -581,7 +582,7 @@ Deno.test("grown lightmap blocks upload changed rows and r_fullbright rebuilds",
     cl.model_precache[2] = oldNext;
     cl.worldmodel = oldWorldmodel;
     gl_rsurf.GL_BuildLightmaps();
-    gl_rmain.set_r_framecount(oldFrame);
+    r_state.r_framecount = oldFrame;
   }
 });
 
@@ -737,11 +738,11 @@ Deno.test("R_WorldSurfaceGeometry matches DrawGLPoly", () => {
 Deno.test("R_DrawWorld advances the underwater warp time from realtime", async () => {
   const host = await import("../src/games/quake/host.js");
   const oldWorldmodel = cl.worldmodel;
-  const oldWorldentity = gl_rmain.r_worldentity;
+  const oldWorldentity = r_state.r_worldentity;
   const oldValue = gl_materials.GL_GetWaterWarpTime();
 
   try {
-    gl_rmain.set_r_worldentity({ model: null, frame: 0 }); // R_Init's entity_t
+    r_state.r_worldentity = { model: null, frame: 0 }; // R_Init's entity_t
 
     // realtime += 7.25, which stays for the rest of the file; no other test
     // here reads the clock.
@@ -773,7 +774,7 @@ Deno.test("R_DrawWorld advances the underwater warp time from realtime", async (
   } finally {
     gl_materials.GL_SetWaterWarpTime(oldValue);
     cl.worldmodel = oldWorldmodel;
-    gl_rmain.set_r_worldentity(oldWorldentity);
+    r_state.r_worldentity = oldWorldentity;
   }
 });
 
@@ -930,7 +931,7 @@ Deno.test("world batches with no instance in the PVS are hidden", () => {
 Deno.test("rebuilding lightmaps disposes water geometry no longer in the scene", () => {
   const oldWorldmodel = cl.worldmodel;
   const oldModels = cl.model_precache.slice();
-  const oldFrame = gl_rmain.r_framecount;
+  const oldFrame = r_state.r_framecount;
   const surface = {
     flags: gl_rmain.SURF_DRAWTURB | gl_rmain.SURF_DRAWTILED, // unlit (TEX_SPECIAL)
     polys: {
@@ -974,6 +975,6 @@ Deno.test("rebuilding lightmaps disposes water geometry no longer in the scene",
     gl_rsurf.GL_BuildLightmaps();
     cl.worldmodel = oldWorldmodel;
     cl.model_precache.splice(0, cl.model_precache.length, ...oldModels);
-    gl_rmain.set_r_framecount(oldFrame);
+    r_state.r_framecount = oldFrame;
   }
 });

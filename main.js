@@ -35,7 +35,6 @@ import { sv } from "./src/games/quake/server.ts";
 import { R_CreateBrowserRenderer } from "./src/app/render_browser.js";
 import {
   d_8to24table,
-  renderer,
   vid,
   VID_Init,
   VID_SetRendererOverride,
@@ -99,6 +98,7 @@ import {
   Agent_Step,
   Agent_TurnTo,
 } from "./src/games/quake/agent.js";
+import { vid_state } from "./src/platform/vid_state.ts";
 
 // web-only: set up before the game can rewrite the page's URL
 PWA_InitLaunchQueue(
@@ -186,10 +186,14 @@ function Agent_ExposeAPI() {
     key: (name, count = 1) => Agent_Key(name, count),
     menu: (label) => Agent_MenuSelect(label),
     screenshot: (width = 320) =>
-      Agent_Screenshot(renderer.domElement, Draw_GetOverlayCanvas(), width),
+      Agent_Screenshot(
+        vid_state.renderer.domElement,
+        Draw_GetOverlayCanvas(),
+        width,
+      ),
     screen_rgba: (width = 84, height = 0, overlay = true) =>
       Agent_ScreenRGBA(
-        renderer.domElement,
+        vid_state.renderer.domElement,
         overlay === true ? Draw_GetOverlayCanvas() : null,
         width,
         height,
@@ -330,7 +334,7 @@ async function main() {
     CL_Host_Register({
       vid,
       renderer: browserRenderer.renderer,
-      getRenderer: () => renderer,
+      getRenderer: () => vid_state.renderer,
       getPaletteTable: () => d_8to24table,
       VID_Init,
       VID_Shutdown,
@@ -411,7 +415,9 @@ async function main() {
     Object.defineProperty(window, "camera", {
       get: () => browserRenderer.camera,
     });
-    Object.defineProperty(window, "renderer", { get: () => renderer });
+    Object.defineProperty(window, "renderer", {
+      get: () => vid_state.renderer,
+    });
 
     let oldtime = performance.now() / 1000;
 
@@ -444,7 +450,7 @@ async function main() {
     };
     const loopFrame = HostHidden_Init(frame);
     VID_StartFrameLoop(
-      renderer,
+      vid_state.renderer,
       loopFrame,
       () => VID_UncappedInterval(host_maxfps.value, cls.timedemo === true),
     );

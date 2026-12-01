@@ -1,3 +1,4 @@
+import { r_state } from "../src/render/r_state.ts";
 // Mirror surfaces (port review C-5). These cover the maths, the cvar gate and
 // the chain bookkeeping only; the render pass needs a GPU. The mirror texture
 // (window02_1) is in start and e1m5 (shareware) and e4m3 (registered).
@@ -266,14 +267,14 @@ function mirrorWorld() {
 function withWorld(alpha, fn) {
   const w = mirrorWorld();
   const oldWorld = cl.worldmodel;
-  const oldNum = gl_rmain.mirrortexturenum;
+  const oldNum = r_state.mirrortexturenum;
   const oldAlpha = gl_rmain.r_mirroralpha.value;
   const oldTexsort = gl_rmain.gl_texsort.value;
 
   cl.worldmodel = { numtextures: 1, textures: [w.tex] };
-  gl_rmain.set_mirrortexturenum(0);
-  gl_rmain.set_mirror(false);
-  gl_rmain.set_mirror_plane(null);
+  r_state.mirrortexturenum = 0;
+  r_state.mirror = false;
+  r_state.mirror_plane = null;
   gl_rmain.r_mirroralpha.value = alpha;
   gl_rmain.gl_texsort.value = 1;
 
@@ -281,9 +282,9 @@ function withWorld(alpha, fn) {
     fn(w);
   } finally {
     cl.worldmodel = oldWorld;
-    gl_rmain.set_mirrortexturenum(oldNum);
-    gl_rmain.set_mirror(false);
-    gl_rmain.set_mirror_plane(null);
+    r_state.mirrortexturenum = oldNum;
+    r_state.mirror = false;
+    r_state.mirror_plane = null;
     gl_rmain.r_mirroralpha.value = oldAlpha;
     gl_rmain.gl_texsort.value = oldTexsort;
   }
@@ -293,8 +294,8 @@ Deno.test("default r_mirroralpha 1 never starts a mirror pass", () => {
   withWorld(1, (w) => {
     gl_rsurf.DrawTextureChains();
 
-    assertEqual(gl_rmain.mirror, false, "mirror flag stays clear");
-    assertEqual(gl_rmain.mirror_plane, null, "no mirror plane");
+    assertEqual(r_state.mirror, false, "mirror flag stays clear");
+    assertEqual(r_state.mirror_plane, null, "no mirror plane");
     assertEqual(gl_rsurf.R_GetMirrorItems().length, 0, "no mirror items");
     assertEqual(
       w.tex.texturechain,
@@ -308,9 +309,9 @@ Deno.test("r_mirroralpha below 1 flags the mirror and clears the chain", () => {
   withWorld(0.5, (w) => {
     gl_rsurf.DrawTextureChains();
 
-    assertEqual(gl_rmain.mirror, true, "mirror flag set");
+    assertEqual(r_state.mirror, true, "mirror flag set");
     assertEqual(
-      gl_rmain.mirror_plane,
+      r_state.mirror_plane,
       w.plane,
       "plane of the first chain surface",
     );

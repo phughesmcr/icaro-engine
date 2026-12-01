@@ -1,3 +1,4 @@
+import { r_state } from "../src/render/r_state.ts";
 // Lit water (QuakeSpasm/Ironwail Mod_LoadFaces haslitwater, r_litwater): a
 // liquid face without TEX_SPECIAL keeps its extents and gets a lightmap, and
 // is drawn with it while r_litwater is on. Every map here is synthetic:
@@ -108,7 +109,7 @@ Deno.test("r_litwater draws lit water with its lightmap, else fullbright", () =>
   const oldWorldmodel = cl.worldmodel;
   const oldModels = cl.model_precache.slice();
   const oldLitWater = gl_rsurf.r_litwater.value;
-  const oldFrame = gl_rmain.r_framecount;
+  const oldFrame = r_state.r_framecount;
   const mod = loadMap(liquidMap());
   const water = mod.surfaces[0];
   const slime = mod.surfaces[1];
@@ -185,6 +186,6 @@ Deno.test("r_litwater draws lit water with its lightmap, else fullbright", () =>
     cl.worldmodel = oldWorldmodel;
     cl.model_precache.splice(0, cl.model_precache.length, ...oldModels);
     gl_rsurf.GL_BuildLightmaps();
-    gl_rmain.set_r_framecount(oldFrame);
+    r_state.r_framecount = oldFrame;
   }
 });

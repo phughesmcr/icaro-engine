@@ -6,9 +6,7 @@
 // NodeMaterial (gl_materials.ts) so it runs on both WebGPU and WebGL2.
 
 import * as THREE from "three";
-import { renderer } from "../platform/vid_state.ts";
 import { r_waterwarp } from "./glquake.js";
-import { r_viewleaf } from "./gl_rmain.js";
 import {
   CONTENTS_LAVA,
   CONTENTS_SLIME,
@@ -22,6 +20,8 @@ import {
   R_PostprocessWarpDone,
   R_PostprocessWarped,
 } from "./gl_postprocess.js";
+import { r_state } from "./r_state.ts";
+import { vid_state } from "../platform/vid_state.ts";
 
 // Ironwail draws the warp with amplitude 1/256 of the view
 const WARP_AMP = 1 / 256;
@@ -71,7 +71,7 @@ function R_WarpCreate() {
  * in WebXR, whose stereo view has no single viewport to warp).
  */
 export function R_WarpScreen(time) {
-  if (renderer === null || r_viewleaf === null) {
+  if (vid_state.renderer === null || r_state.r_viewleaf === null) {
     return;
   }
 
@@ -79,7 +79,9 @@ export function R_WarpScreen(time) {
     return;
   }
 
-  if (R_WaterWarpActive(r_waterwarp.value, r_viewleaf.contents) === false) {
+  if (
+    R_WaterWarpActive(r_waterwarp.value, r_state.r_viewleaf.contents) === false
+  ) {
     return;
   }
 
@@ -87,14 +89,14 @@ export function R_WarpScreen(time) {
     R_WarpCreate();
   }
 
-  const target = R_PostprocessBeginWarp(renderer);
+  const target = R_PostprocessBeginWarp(vid_state.renderer);
   warpMaterial.userData.texNode.value = R_PostprocessSource();
   warpMaterial.userData.uTime.value = time;
   warpMaterial.userData.uAspect.value = target.width / target.height;
 
-  const autoClear = renderer.autoClear;
-  renderer.autoClear = false;
-  renderer.render(warpScene, warpCamera);
-  renderer.autoClear = autoClear;
-  R_PostprocessWarpDone(renderer);
+  const autoClear = vid_state.renderer.autoClear;
+  vid_state.renderer.autoClear = false;
+  vid_state.renderer.render(warpScene, warpCamera);
+  vid_state.renderer.autoClear = autoClear;
+  R_PostprocessWarpDone(vid_state.renderer);
 }

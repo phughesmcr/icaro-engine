@@ -67,7 +67,7 @@ import {
   SCR_YesNoHit,
 } from "./gl_screen.js";
 import { v_gamma } from "./view.js";
-import { gl_filter_max, GL_LINEAR } from "../../core/gl_texfilter.js";
+import { GL_LINEAR } from "../../core/gl_texfilter.js";
 import { coop, skill, svs, teamplay } from "./server.ts";
 import {
   INPUT_RegisterPort,
@@ -91,6 +91,7 @@ import { COM_FileExists } from "../../core/pak.js";
 import { Sys_PageURL } from "../../platform/sys.ts";
 import { NET_RegisterPort } from "../../platform/net_framing.ts";
 import { Room_ExitRuleValues } from "./room_rules.js";
+import { gl_texfilter } from "../../core/gl_texfilter_state.ts";
 
 // MENU STATES
 
@@ -2197,7 +2198,7 @@ function M_AdjustSliders(dir) {
     case 3: // texture filtering (port addition): flips the gl_texturemode
       // command between GLQuake's default and a nearest-texel mode
       Cbuf_AddText(
-        gl_filter_max === GL_LINEAR ?
+        gl_texfilter.gl_filter_max === GL_LINEAR ?
           "gl_texturemode GL_NEAREST_MIPMAP_LINEAR\n" :
           "gl_texturemode GL_LINEAR_MIPMAP_NEAREST\n",
       );
@@ -2307,7 +2308,7 @@ function M_Options_Draw() {
   M_Print(16, 48, "     Reset to defaults");
 
   M_Print(16, 56, "     Texture Filtering");
-  M_DrawCheckbox(220, 56, gl_filter_max === GL_LINEAR);
+  M_DrawCheckbox(220, 56, gl_texfilter.gl_filter_max === GL_LINEAR);
 
   M_Print(16, 64, "           Screen size");
   let r = (scr_viewsize.value - 30) / (120 - 30);

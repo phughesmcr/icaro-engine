@@ -13,15 +13,14 @@ import { Canvas2D_DrawRestorable } from "./canvas2d.js";
 import { Cmd_AddCommand, Cmd_Argc, Cmd_Argv } from "./cmd.js";
 import { GLQUAKE_VERSION, VERSION } from "./engine_defs.ts";
 import {
-  gl_filter_min,
   GL_LINEAR,
   GL_LINEAR_MIPMAP_LINEAR,
   GL_LINEAR_MIPMAP_NEAREST,
   GL_NEAREST,
   GL_NEAREST_MIPMAP_LINEAR,
   GL_NEAREST_MIPMAP_NEAREST,
-  set_gl_filter,
 } from "./gl_texfilter.js";
+import { gl_texfilter } from "./gl_texfilter_state.ts";
 
 // Cached pics
 const cachepics = {}; // name -> { width, height, data, canvas, texnum }
@@ -278,7 +277,7 @@ export function Draw_TextureMode_f() {
 
   if (Cmd_Argc() === 1) {
     for (i = 0; i < 6; i++) {
-      if (gl_filter_min === modes[i].minimize) {
+      if (gl_texfilter.gl_filter_min === modes[i].minimize) {
         Con_Printf("%s\n", modes[i].name);
         return;
       }
@@ -300,7 +299,8 @@ export function Draw_TextureMode_f() {
     return;
   }
 
-  set_gl_filter(modes[i].minimize, modes[i].maximize);
+  gl_texfilter.gl_filter_min = modes[i].minimize;
+  gl_texfilter.gl_filter_max = modes[i].maximize;
 
   // change all the existing mipmap texture objects (Renderer
   // .textureModeChanged, set by the client through Draw_SetExternals)

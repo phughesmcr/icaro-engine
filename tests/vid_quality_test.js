@@ -1,3 +1,4 @@
+import { r_state } from "../src/render/r_state.ts";
 // vid_quality presets (web-only), the vid_dprcap pixel-ratio cap, the
 // dlight bucket cap and the particle limit.
 
@@ -15,7 +16,7 @@ const { r_origin } = await import("../src/core/render.js");
 const { Cvar_RegisterVariable, Cvar_FindVar, Cvar_Set } = await import(
   "../src/core/cvar.js"
 );
-const { R_SetParticleLimit, R_GetParticleLimit, r_numparticles } = await import(
+const { R_SetParticleLimit, R_GetParticleLimit } = await import(
   "../src/render/r_part.js"
 );
 const { advancedPages } = await import("../src/games/quake/menu_cvars.js");
@@ -227,13 +228,21 @@ Deno.test("gl_dlightcap caps the dlight limit", () => {
 Deno.test("R_SetParticleLimit bounds the limit by the pool", () => {
   try {
     R_SetParticleLimit(0);
-    assertEqual(R_GetParticleLimit(), r_numparticles, "zero = whole pool");
+    assertEqual(
+      R_GetParticleLimit(),
+      r_state.r_numparticles,
+      "zero = whole pool",
+    );
     R_SetParticleLimit(2048);
     assertEqual(R_GetParticleLimit(), 2048, "set");
     R_SetParticleLimit(10);
     assertEqual(R_GetParticleLimit(), 512, "floor is the C minimum");
     R_SetParticleLimit(1e9);
-    assertEqual(R_GetParticleLimit(), r_numparticles, "capped at the pool");
+    assertEqual(
+      R_GetParticleLimit(),
+      r_state.r_numparticles,
+      "capped at the pool",
+    );
   } finally {
     R_SetParticleLimit(0);
   }

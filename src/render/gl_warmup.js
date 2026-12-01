@@ -12,11 +12,16 @@
 // host, tests) nothing is started and R_WarmupWhenReady calls back at once.
 
 import * as THREE from "three";
-import { GL_ContextLost, isXRActive, renderer } from "../platform/vid_state.ts";
-import { camera, R_SetupFog, R_SpriteMaterial, scene } from "./gl_rmain.js";
+import {
+  GL_ContextLost,
+  isXRActive,
+  vid_state,
+} from "../platform/vid_state.ts";
+import { R_SetupFog, R_SpriteMaterial } from "./gl_rmain.js";
 import { R_WarmupMeshes } from "./gl_rsurf.js";
 import { R_GetParticleMaterial } from "./r_part.js";
 import { Con_DPrintf } from "../core/common.js";
+import { r_state } from "./r_state.ts";
 
 export const R_WARMUP_MAX_WAIT_MS = 1500;
 
@@ -33,7 +38,7 @@ let _timer = null; // the plaque wait cap
 
 // the real camera once R_SetupGL has made it, else a stand-in
 export function R_WarmupCamera() {
-  if (camera !== null) return camera;
+  if (r_state.camera !== null) return r_state.camera;
   if (_camera === null) _camera = new THREE.PerspectiveCamera();
   return _camera;
 }
@@ -145,8 +150,8 @@ export function R_WarmupStart(cl, fog = null) {
     _timer = null;
   }
 
-  const r = _test !== null ? _test.renderer : renderer;
-  const s = _test !== null ? _test.scene : scene;
+  const r = _test !== null ? _test.renderer : vid_state.renderer;
+  const s = _test !== null ? _test.scene : r_state.scene;
   if (
     r === null || typeof r.compileAsync !== "function" ||
     s === null || cl === null || cl.worldmodel === null ||

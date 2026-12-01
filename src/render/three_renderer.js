@@ -3,14 +3,8 @@
 // renderer modules, which the client reaches only through the port. Only
 // src/app/render_browser.js imports this module.
 
-import { R_BindScene, R_SetDebugServer, r_world } from "../core/r_bind.ts";
-import {
-  camera,
-  R_BeginView,
-  R_CheckQuality,
-  R_RenderView,
-  scene,
-} from "./gl_rmain.js";
+import { R_BindScene, r_bound, R_SetDebugServer } from "../core/r_bind.ts";
+import { R_BeginView, R_CheckQuality, R_RenderView } from "./gl_rmain.js";
 import {
   D_FlushCaches,
   R_Init,
@@ -36,18 +30,19 @@ import {
   R_TeleportSplash,
 } from "./r_part.js";
 import { r_origin, vpn, vright, vup } from "../core/render.js";
-import { GL_UpdateTextureFiltering, r_framecount } from "./glquake.js";
+import { GL_UpdateTextureFiltering } from "./glquake.js";
 import { GL_ModelUploader } from "./gl_model_upload.js";
 import { R_WarpScreen } from "./gl_screenwarp.js";
 import { R_GammaCorrect } from "./gl_gamma.js";
 import { DynRes_Held, VID_DynResFrame } from "../core/vid_dynres.js";
 import { isXRActive, vid_vsync } from "../platform/vid_state.ts";
+import { r_state } from "./r_state.ts";
 
 /** @type {import("../core/render_port.ts").RenderSession} */
 const session = {
   newMap: R_NewMap,
   clearMemory: D_FlushCaches,
-  warmup: (frame) => R_WarmupStart(r_world, frame.fog),
+  warmup: (frame) => R_WarmupStart(r_bound.r_world, frame.fog),
   whenWarm: R_WarmupWhenReady,
   cancelWarmup: R_WarmupCancel,
   translatePlayerSkin: R_TranslatePlayerSkin,
@@ -75,7 +70,7 @@ const feedback = {
   vright,
   vup,
   get r_framecount() {
-    return r_framecount;
+    return r_state.r_framecount;
   },
 };
 
@@ -100,7 +95,7 @@ const renderer = {
     );
   },
   renderView(frame) {
-    R_PushDlights(frame, r_world);
+    R_PushDlights(frame, r_bound.r_world);
     R_RenderView();
   },
   endFrame(frame) {
@@ -126,10 +121,10 @@ export function createThreeRenderer() {
   return {
     renderer,
     get camera() {
-      return camera;
+      return r_state.camera;
     },
     get scene() {
-      return scene;
+      return r_state.scene;
     },
   };
 }

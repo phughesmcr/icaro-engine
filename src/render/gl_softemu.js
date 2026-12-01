@@ -11,9 +11,9 @@
 
 import * as THREE from "three";
 import { RenderTarget } from "three/webgpu";
-import { r_frame, r_world } from "../core/r_bind.ts";
 import { d_8to24table } from "../platform/vid_state.ts";
 import { GL_CreateSoftEmuLutMaterial } from "./gl_materials.ts";
+import { r_bound } from "../core/r_bind.ts";
 
 /** Ironwail r_softemu (gl_texmgr.c): 0 to 3, see above. Archived. */
 export const r_softemu = {
@@ -176,8 +176,9 @@ export function R_SoftEmuActive() {
  * palette and metric, rebuilt when either changes. Returns its texture.
  */
 export function R_SoftEmuLookupTable(renderer, softemu) {
-  const cl = r_world;
-  const inMapWithoutLit = r_frame !== null && r_frame.signon === true &&
+  const cl = r_bound.r_world;
+  const inMapWithoutLit = r_bound.r_frame !== null &&
+    r_bound.r_frame.signon === true &&
     cl !== null && cl.worldmodel !== null &&
     cl.worldmodel.litfile !== true;
   const metric = R_SoftEmuMetric(

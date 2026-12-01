@@ -4,7 +4,6 @@
 import * as THREE from "three";
 import { Con_DPrintf, Con_Printf } from "../core/common.js";
 import { ENTSCALE_DECODE } from "../core/engine_defs.ts";
-import { r_frame } from "../core/r_bind.ts";
 import { R_GetPlayerSkinTexture, R_RetranslatePlayerSkin } from "./gl_rmisc.js";
 import { GL_DrawMD5Frame } from "./gl_md5.js";
 import {
@@ -34,6 +33,7 @@ import {
   r_refdef,
 } from "../core/render.js";
 import { MF_HOLEY, MOD_NOLERP, Mod_SetExtraFlags } from "../core/gl_model.js";
+import { r_bound } from "../core/r_bind.ts";
 // ALIAS MODEL DISPLAY LIST GENERATION
 
 let paliashdr = null; // aliashdr_t *
@@ -573,7 +573,7 @@ function CLAMP(min, x, max) {
 // single-pose frame. With r_lerpmodels 0, pose1 = pose2 = id's pose.
 // QS takes currententity; this takes the entity as its first argument.
 export function R_SetupAliasFrame(e, paliashdr, frame, lerpdata) {
-  const cl = r_frame;
+  const cl = r_bound.r_frame;
   const time = cl != null ? cl.time : 0;
 
   if (frame >= paliashdr.numframes || frame < 0) {
@@ -689,7 +689,7 @@ export function R_SetupEntityTransform(e, lerpdata) {
     !VectorCompare(e.origin, e.currentorigin) ||
     !VectorCompare(e.angles, e.currentangles)
   ) {
-    const cl = r_frame;
+    const cl = r_bound.r_frame;
     // origin/angles changed, start new lerp
     e.movelerpstart = cl != null ? cl.time : 0;
     VectorCopy(e.currentorigin, e.previousorigin);
@@ -698,7 +698,7 @@ export function R_SetupEntityTransform(e, lerpdata) {
     VectorCopy(e.angles, e.currentangles);
   }
 
-  const cl = r_frame;
+  const cl = r_bound.r_frame;
   //set up values
   if (
     r_lerpmove.value !== 0 && (cl == null || e !== cl.viewent) &&
@@ -812,7 +812,7 @@ export function R_GetAliasMaterial(
 
   // Animated skins cycle through frames 0-3 every 0.1 seconds
   // Original: anim = (int)(cl.time*10) & 3
-  const cl = r_frame;
+  const cl = r_bound.r_frame;
   const anim = cl && cl.time ? (Math.floor(cl.time * 10) & 3) : 0;
 
   // Cache by the skin texture, not by anim: Mod_LoadAllSkins fills all
@@ -1027,7 +1027,7 @@ export function R_DrawAliasModel(
   }
 
   // Check if this is a player entity with custom colors
-  const cl = r_frame;
+  const cl = r_bound.r_frame;
   let playerSkinTexture = null;
   if (entity != null && entity.colormap != null && gl_nocolors.value === 0) {
     // Use stored entity index (equivalent to C pointer arithmetic: i = currententity - cl_entities)

@@ -210,19 +210,18 @@ export const vid_vsync: CvarDesc = {
   archive: true,
 };
 
-// Live renderer handle and render scale updated by vid.js
-export let renderer: RendererLike | null = null;
-export let vid_renderscale = 1;
-
-/** Updates the shared renderer handle (called by vid.js). */
-export function VID_SetRendererHandle(r: RendererLike | null): void {
-  renderer = r;
+export interface vid_state_t {
+  /** the live renderer (vid.js creates it), or null before VID_Init */
+  renderer: RendererLike | null;
+  /** the canvas's render scale (vid.js VID_UpdateRenderScale) */
+  vid_renderscale: number;
 }
 
-/** Updates the shared render scale value (called by vid.js). */
-export function VID_SetRenderScaleValue(scale: number): void {
-  vid_renderscale = scale;
-}
+/** The video driver's live state; vid.js writes it, the rest read it. */
+export const vid_state: vid_state_t = {
+  renderer: null,
+  vid_renderscale: 1,
+};
 
 /**
  * Called at startup and after any gamma correction.

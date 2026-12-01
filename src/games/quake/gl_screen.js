@@ -60,7 +60,7 @@ import { Host_Cmd_SetClientHooks } from "./host_cmd.js";
 import {
   GL_ContextLoss_Init,
   GL_ContextLost,
-  renderer,
+  vid_state,
 } from "../../platform/vid_state.ts";
 import {
   cl_gun_fovscale,
@@ -668,7 +668,7 @@ export function SCR_Init() {
   });
   Con_SetExternals({ Draw_GetVirtualWidth, Draw_GetVirtualHeight });
 
-  GL_ContextLoss_Init(renderer); // web-only: context loss and restore
+  GL_ContextLoss_Init(vid_state.renderer); // web-only: context loss and restore
 
   Cvar_RegisterVariable(scr_fov);
   Cvar_RegisterVariable(scr_viewsize);
@@ -1136,12 +1136,12 @@ function SCR_ScreenShot_f() {
 }
 
 function SCR_DoScreenShot() {
-  if (renderer == null) {
+  if (vid_state.renderer == null) {
     Con_Printf("Screenshot: renderer not initialized\n");
     return;
   }
 
-  const canvas = renderer.domElement;
+  const canvas = vid_state.renderer.domElement;
 
   try {
     // toDataURL is synchronous — reads the buffer before it's cleared

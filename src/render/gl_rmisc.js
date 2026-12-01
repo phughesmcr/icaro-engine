@@ -38,7 +38,6 @@ import {
   r_shadows,
   r_speeds,
   r_wateralpha,
-  set_mirrortexturenum,
 } from "./glquake.js";
 import {
   mod_alias,
@@ -46,19 +45,16 @@ import {
   R_Init as R_Init_rmain,
   R_NewMap as R_NewMap_rmain,
   R_RenderView,
-  r_worldentity,
 } from "./gl_rmain.js";
-import {
-  r_litwater,
-  set_skytexturenum as set_skytexturenum_rsurf,
-} from "./gl_rsurf.js";
+import { r_litwater } from "./gl_rsurf.js";
 import { Mod_EnhancedAliasHeader } from "../core/gl_model.js";
 import { GL_ModelUpload_Init } from "./gl_model_upload.js";
 import { R_ReadPointFile_f } from "./r_part.js";
 import { Sky_Init, Sky_NewMap } from "./gl_sky.js";
 import { R_ClearLeafEfrags } from "../core/gl_refrag.js";
-import { r_world } from "../core/r_bind.ts";
-import { d_8to24table, renderer } from "../platform/vid_state.ts";
+import { d_8to24table, vid_state } from "../platform/vid_state.ts";
+import { r_state } from "./r_state.ts";
+import { r_bound } from "../core/r_bind.ts";
 
 // R_InitParticleTexture
 //
@@ -103,7 +99,7 @@ export function R_InitParticleTexture() {
  * 360 degrees and reports the time taken.
  */
 export function R_TimeRefresh_f() {
-  const cl = r_world;
+  const cl = r_bound.r_world;
   // R_RenderView draws nothing without a world or with r_norefresh set, so
   // the timing would be meaningless (gl_rmisc.c prints it anyway).
   if (cl === null || !cl.worldmodel || r_norefresh.value) {
@@ -113,9 +109,10 @@ export function R_TimeRefresh_f() {
 
   // WebGL is asynchronous; finish() plus a 1-pixel readback stands in for
   // glFinish() when running on a WebGL backend.
-  const gl = renderer && typeof renderer.getContext === "function" ?
-    renderer.getContext() :
-    null;
+  const gl =
+    vid_state.renderer && typeof vid_state.renderer.getContext === "function" ?
+      vid_state.renderer.getContext() :
+      null;
   const pixel = new Uint8Array(4);
   const finish = () => {
     if (gl === null) return;
@@ -245,7 +242,9 @@ export function R_RetranslatePlayerSkin(playernum) {
  * which the client passes in (the renderer no longer reads the scoreboard).
  */
 export function R_TranslatePlayerSkin(playernum, colors) {
-  const cl_entities = r_world !== null ? r_world.entities : null;
+  const cl_entities = r_bound.r_world !== null ?
+    r_bound.r_world.entities :
+    null;
   if (cl_entities === null) {
     return;
   }
@@ -397,8 +396,8 @@ export function R_NewMap(cl) {
   }
 
   // Set sky texture number in gl_rsurf.js for DrawTextureChains
-  set_skytexturenum_rsurf(skyTexNum);
-  set_mirrortexturenum(mirrorTexNum);
+  r_state.skytexturenum = skyTexNum;
+  r_state.mirrortexturenum = mirrorTexNum;
 
   // Fog_NewMap (Ironwail gl_rmisc.c R_NewMap) runs client-side, before
   // newMap, so the warm-up frame already carries the map's fog (#346).
@@ -409,7 +408,7 @@ export function R_NewMap(cl) {
   ); // johnfitz -- skybox in worldspawn
 
   return {
-    worldEntity: r_worldentity,
+    worldEntity: r_state.r_worldentity,
     skytexturenum: skyTexNum,
     mirrortexturenum: mirrorTexNum,
   };

@@ -29,6 +29,7 @@ import {
   GD_ID1_DIR,
   GD_PAK_PATH,
 } from "../../server/game_data.js";
+import { r_state } from "../../src/render/r_state.ts";
 
 const args = Deno.args;
 function arg(name, def) {
@@ -129,7 +130,7 @@ function hashBuild() {
   for (const t of gl_rsurf.lightmapTextures) h = hashArray(h, t.image.data);
   let verts = 0;
   for (
-    const b of gl_rmain.scene.children.find((c) => c.name === "quake_world")
+    const b of r_state.scene.children.find((c) => c.name === "quake_world")
       .children
   ) {
     h = hashBytes(h, enc.encode(b.name));
