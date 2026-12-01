@@ -54,9 +54,9 @@ export let cmd_source = src_command;
 // elsewhere. Cbuf_AddServerText marks each of its commands with this byte,
 // Cbuf_Execute carries the mark to every ';'-separated command of the line,
 // and Cmd_ExecuteString runs a marked command only if Cmd_ServerMayRun
-// allows it (the SERVER_OK flag). Text from the player's own local server is not marked
-// and runs as in C (cl_parse.js CL_ParseStuffText decides). The byte is
-// whitespace to COM_Parse, so a stray one changes no tokens.
+// allows it (the SERVER_OK flag). Text from the player's own local server is
+// not marked and runs as in C (cl_parse.js CL_ParseStuffText decides). The
+// byte is whitespace to COM_Parse, so a stray one changes no tokens.
 const CMD_SERVER_MARK = 0x01;
 
 // What a remote server may run is the SERVER_OK flag (platform/trust.ts),
@@ -83,6 +83,11 @@ export let cmd_functions = null; // linked list of registered commands
 // Web-only: the names of the CLIENT_OK commands, in registration order, so
 // SV_ClientCommandAllowed doesn't walk every command for each stringcmd
 const cmd_client_names = [];
+
+// Web-only: each command by its lowercased name, for Cmd_ServerMayRun's one
+// lookup per stuffcmd. A later command whose lowercased name is the same
+// replaces the earlier, as the newest is found first walking cmd_functions.
+const cmd_by_lower = new Map();
 
 /**
  * Web-only: the names of the commands registered with CLIENT_OK (read-only;
@@ -375,6 +380,7 @@ export function Cmd_AddCommand(cmd_name, fn, flags = 0) {
     next: cmd_functions,
   };
   cmd_functions = cmd;
+  cmd_by_lower.set(cmd_name.toLowerCase(), cmd);
   if ((flags & CLIENT_OK) !== 0) cmd_client_names.push(cmd_name);
 }
 
@@ -387,11 +393,8 @@ export function Cmd_AddCommand(cmd_name, fn, flags = 0) {
  */
 export function Cmd_ServerMayRun(name) {
   const lower = name.toLowerCase();
-  for (let cmd = cmd_functions; cmd !== null; cmd = cmd.next) {
-    if (cmd.name.toLowerCase() === lower) {
-      return (cmd.flags & SERVER_OK) !== 0;
-    }
-  }
+  const cmd = cmd_by_lower.get(lower);
+  if (cmd !== undefined) return (cmd.flags & SERVER_OK) !== 0;
 
   const v = Cvar_FindVar(lower);
   return v !== null && (v.flags & SERVER_OK) !== 0;

@@ -149,9 +149,9 @@ export function SV_ClientCommandAllowed(s) {
 
   // id's list also names ban (net_dgrm.c NET_Ban_f, built with BAN_TEST),
   // which this port doesn't register, so no command carries its flag. Kept
-  // as id had it: a
-  // client's "ban..." line passes here, and Cmd_ExecuteString then finds no
-  // command and, for src_client, runs no alias or cvar (QuakeSpasm).
+  // as id had it: a client's "ban..." line passes here, and Cmd_ExecuteString
+  // then finds no command and, for src_client, runs no alias or cvar
+  // (QuakeSpasm).
   return Q_strncasecmp(s, "ban", 3);
 }
 
