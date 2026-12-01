@@ -2,10 +2,10 @@
 
 import { Con_Printf, SZ_Clear, SZ_Write } from "./common.js";
 import { Sys_Error } from "../platform/sys.ts";
-import { hostcache, NET_MAXMESSAGE, net_message } from "./net.js";
+import { hostcache, hostname, NET_MAXMESSAGE, net_message } from "./net.js";
 import { net_state } from "./net_state.ts";
 import { server_context } from "./server_context.ts";
-import { hostname, NET_NewQSocket } from "./net_main.js";
+import { NET_NewQSocket } from "./net_qsocket.js";
 
 let localconnectpending = false;
 let loop_client = null;

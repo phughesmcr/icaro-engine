@@ -20,14 +20,18 @@ import { Cbuf_AddText, Cmd_AddCommand, Cmd_Argc, Cmd_Argv } from "./cmd.js";
 import { Cvar_RegisterVariable, Cvar_Set, cvar_t } from "./cvar.js";
 import {
   hostcache,
+  hostname,
   net_drivers,
   NET_MAXMESSAGE,
   net_message,
   PollProcedure,
   qsocket_t,
 } from "./net.js";
+import { NET_FreeQSocket, NET_NewQSocket } from "./net_qsocket.js";
 import { net_state } from "./net_state.ts";
 import { server_context } from "./server_context.ts";
+
+export { hostname, NET_FreeQSocket, NET_NewQSocket };
 import {
   Loop_CanSendMessage,
   Loop_CanSendUnreliableMessage,
@@ -116,7 +120,7 @@ let slistStartTime = 0;
 let slistLastShown = 0;
 
 const net_messagetimeout = new cvar_t("net_messagetimeout", "300");
-export const hostname = new cvar_t("hostname", "UNNAMED");
+// hostname is net.js's (net.h extern's it), with net_message
 
 let pollProcedureList = null;
 
@@ -125,86 +129,6 @@ let pollProcedureList = null;
 export function SetNetTime() {
   net_state.net_time = Sys_FloatTime();
   return net_state.net_time;
-}
-
-/**
- * Called by drivers when a new communications endpoint is required
- * The sequence and buffer fields will be filled in properly
- *
- * pendingConnections: sockets the calling driver has already handed out for
- * incoming sessions that SV_CheckForNewClients has not accepted yet. A server
- * driver passes its queue length so that connections opened in the same frame
- * cannot claim more sockets than there are free client slots (net_activeconnections
- * only rises once a socket is accepted). Outgoing and loopback callers pass 0.
- */
-export function NET_NewQSocket(pendingConnections = 0) {
-  if (net_state.net_freeSockets === null) {
-    return null;
-  }
-
-  const svs = server_context.svs;
-  if (
-    svs !== null &&
-    net_state.net_activeconnections + pendingConnections >= svs.maxclients
-  ) {
-    return null;
-  }
-
-  // get one from free list
-  const sock = net_state.net_freeSockets;
-  net_state.net_freeSockets = sock.next;
-
-  // add it to active list
-  sock.next = net_state.net_activeSockets;
-  net_state.net_activeSockets = sock;
-
-  sock.disconnected = false;
-  sock.lost = false; // web-only: NET_GetMessage/NET_Send* saw the connection die
-  sock.connecttime = net_state.net_time;
-  sock.address = "UNSET ADDRESS";
-  sock.driver = net_state.net_driverlevel;
-  sock.socket = 0;
-  sock.driverdata = null;
-  sock.canSend = true;
-  sock.sendNext = false;
-  sock.lastMessageTime = net_state.net_time;
-  sock.ackSequence = 0;
-  sock.hasAck = false;
-  sock.sendSequence = 0;
-  sock.unreliableSendSequence = 0;
-  sock.sendMessageLength = 0;
-  sock.receiveSequence = 0;
-  sock.unreliableReceiveSequence = 0;
-  sock.receiveMessageLength = 0;
-  sock.maxdatagram = 0; // the driver sets it (SV_ClientDatagramSize)
-
-  return sock;
-}
-
-export function NET_FreeQSocket(sock) {
-  // remove it from active list
-  if (sock === net_state.net_activeSockets) {
-    net_state.net_activeSockets = net_state.net_activeSockets.next;
-  } else {
-    let s = net_state.net_activeSockets;
-    while (s) {
-      if (s.next === sock) {
-        s.next = sock.next;
-        break;
-      }
-
-      s = s.next;
-    }
-
-    if (!s) {
-      Sys_Error("NET_FreeQSocket: not active\n");
-    }
-  }
-
-  // add it to free list
-  sock.next = net_state.net_freeSockets;
-  net_state.net_freeSockets = sock;
-  sock.disconnected = true;
 }
 
 function NET_Listen_f() {

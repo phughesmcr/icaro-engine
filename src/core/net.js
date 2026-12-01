@@ -4,6 +4,7 @@ import { MAX_DATAGRAM } from "./engine_defs.ts";
 import { SZ_Clear, SZ_Write } from "./common.js";
 import { server_context } from "./server_context.ts";
 import { net_state } from "./net_state.ts";
+import { cvar_t } from "./cvar.js";
 import {
   NET_MAXMESSAGE,
   net_message,
@@ -199,6 +200,9 @@ export class PollProcedure {
 
 // Network globals. The mutable ones (net_activeSockets, net_time,
 // net_driverlevel and the rest) are fields of net_state (net_state.ts).
+
+// net_main.c defines it and net.h extern's it; registered by NET_Init
+export const hostname = new cvar_t("hostname", "UNNAMED");
 
 export const net_drivers = new Array(MAX_NET_DRIVERS);
 for (let i = 0; i < MAX_NET_DRIVERS; i++) {
