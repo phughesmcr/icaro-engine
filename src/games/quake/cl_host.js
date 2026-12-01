@@ -4,14 +4,7 @@
 // client, renderer, or Three.js. Browser-only platform modules are passed in by
 // the entry point (main.js) via CL_Host_Register().
 
-import {
-  com_argv,
-  COM_CheckParm,
-  Con_Printf,
-  hipnotic,
-  Q_atof,
-  rogue,
-} from "../../core/common.js";
+import { COM_CheckParm, Con_Printf, Q_atof } from "../../core/common.js";
 import { Cmd_SetClientCallbacks } from "../../core/cmd.js";
 import { Cvar_RegisterVariable } from "../../core/cvar.js";
 import { vid_dprcap, vid_vsync } from "../../platform/vid_state.ts";
@@ -101,6 +94,7 @@ import { cl_state } from "./cl_state.ts";
 import { Host_SetClientHooks } from "./host.js";
 import { Host_Cmd_SetClientHooks } from "./host_cmd.js";
 import { key_state } from "../../core/key_state.ts";
+import { com_args_state } from "../../core/com_args_state.ts";
 
 function noop() {}
 
@@ -204,7 +198,7 @@ export function CL_Host_Register(platform = {}) {
       // (pow(x, 0) is 1; C has the same flaw), so fall back to the default.
       const gammaparm = COM_CheckParm("-gamma");
       const gammaval = gammaparm !== 0 ?
-        Q_atof(com_argv[gammaparm + 1] || "") :
+        Q_atof(com_args_state.com_argv[gammaparm + 1] || "") :
         0;
       Cvar_RegisterVariable(vid_dprcap);
       Cvar_RegisterVariable(vid_vsync);
@@ -280,8 +274,8 @@ export function CL_Host_Register(platform = {}) {
         Draw_Fill: Draw_Fill,
         Draw_PicFromWad: Draw_PicFromWad,
         Draw_CachePic: Draw_CachePic,
-        hipnotic: hipnotic,
-        rogue: rogue,
+        hipnotic: com_args_state.hipnotic,
+        rogue: com_args_state.rogue,
       });
       Sbar_Init();
       CL_Init();

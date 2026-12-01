@@ -2,6 +2,7 @@
 
 import { TD_Mount } from "./test_data.js";
 import { gl_texfilter } from "../src/core/gl_texfilter_state.ts";
+import { com_args_state } from "../src/core/com_args_state.ts";
 
 // Bootstrap the renderer's circular module graph in its safe order.
 await import("../src/render/gl_rsurf.js");
@@ -157,12 +158,12 @@ Deno.test("gl_texturemode ignores a bad filter name and the old 0/1 values", () 
 // included (Mod_LoadAllSkins uploads them with mipmap true).
 Deno.test("gl_texturemode re-filters a loaded alias model skin", async () => {
   await import("../src/core/pak.js");
-  const common = await import("../src/core/common.js");
+  await import("../src/core/common.js");
   const gl_model = await import("../src/core/gl_model.js");
   const oldRegistry = glquake._allGameTextures.slice();
   const oldMin = gl_texfilter.gl_filter_min;
   const oldMax = gl_texfilter.gl_filter_max;
-  const wasModified = common.com_modified;
+  const wasModified = com_args_state.com_modified;
 
   try {
     glquake._allGameTextures.length = 0;
@@ -201,7 +202,7 @@ Deno.test("gl_texturemode re-filters a loaded alias model skin", async () => {
     );
     gl_texfilter.gl_filter_min = oldMin;
     gl_texfilter.gl_filter_max = oldMax;
-    common.COM_SetModified(wasModified);
+    com_args_state.com_modified = wasModified;
   }
 });
 

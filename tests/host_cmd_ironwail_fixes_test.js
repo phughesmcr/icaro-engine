@@ -4,6 +4,8 @@
 
 import { TD_Mount } from "./test_data.js";
 import { host_state } from "../src/games/quake/host_state.ts";
+import { msg_state } from "../src/core/msg_state.ts";
+import { parse_state } from "../src/core/parse_state.ts";
 
 await import("../src/render/gl_rsurf.js");
 const common = await import("../src/core/common.js");
@@ -130,7 +132,7 @@ Deno.test("COM_Parse: a colon splits only at the start of a token, and /* */ is 
   while (true) {
     data = common.COM_Parse(data);
     if (data === null) break;
-    tokens.push(common.com_token);
+    tokens.push(parse_state.com_token);
   }
 
   assertEqual(
@@ -242,11 +244,11 @@ Deno.test("map with no argument prints usage instead of starting a server (Ironw
 });
 
 Deno.test("a demo message with a negative or oversized length is a Host_Error, not a Sys_Error", () => {
-  const oldMessage = common.net_message;
+  const oldMessage = msg_state.net_message;
   const message = new common.sizebuf_t();
   message.data = new Uint8Array(16);
   message.maxsize = 16;
-  common.COM_SetNetMessage(message);
+  msg_state.net_message = message;
   try {
     for (const size of [-1, 0x7fffffff]) {
       const data = new Uint8Array(32);
@@ -266,7 +268,7 @@ Deno.test("a demo message with a negative or oversized length is a Host_Error, n
       assertEqual(client.cls.demoplayback, false, "playback stopped");
     }
   } finally {
-    common.COM_SetNetMessage(oldMessage);
+    msg_state.net_message = oldMessage;
     client.cls.demoplayback = false;
     client.cls.demodata = null;
     client.cls.state = client.ca_disconnected;

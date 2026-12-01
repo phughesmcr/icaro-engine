@@ -17,8 +17,6 @@ import {
   GL_SetParticleUnits,
 } from "./gl_materials.ts";
 import {
-  com_argc,
-  com_argv,
   COM_CheckParm,
   COM_StripExtension,
   Con_Printf,
@@ -27,6 +25,7 @@ import {
 import { COM_EnsureFile, COM_LoadFileAsString } from "../core/pak.js";
 import { r_bound } from "../core/r_bind.ts";
 import { MAX_PARTICLES, r_state } from "./r_state.ts";
+import { com_args_state } from "../core/com_args_state.ts";
 
 // MAX_PARTICLES (16384, Ironwail's limit, not id's 2048) is defined in
 // r_state.ts, which sizes r_state.r_numparticles from it.
@@ -209,8 +208,8 @@ function R_InitParticleTexture() {
 export function R_InitParticles() {
   const i = COM_CheckParm("-particles");
 
-  if (i !== 0 && i < com_argc - 1) {
-    r_state.r_numparticles = Q_atoi(com_argv[i + 1]);
+  if (i !== 0 && i < com_args_state.com_argc - 1) {
+    r_state.r_numparticles = Q_atoi(com_args_state.com_argv[i + 1]);
     if (r_state.r_numparticles < ABSOLUTE_MIN_PARTICLES) {
       r_state.r_numparticles = ABSOLUTE_MIN_PARTICLES;
     }

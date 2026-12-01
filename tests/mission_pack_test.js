@@ -7,6 +7,7 @@ const cmd = await import("../src/core/cmd.js");
 const cvar = await import("../src/core/cvar.js");
 const keys = await import("../src/core/keys.js");
 import { sbar_state } from "../src/games/quake/sbar_state.ts";
+import { com_args_state } from "../src/core/com_args_state.ts";
 const sbar = await import("../src/games/quake/sbar.js");
 const scr = await import("../src/games/quake/gl_screen.js");
 const menu = await import("../src/games/quake/menu.js");
@@ -28,24 +29,40 @@ Deno.test("COM_InitArgv sets rogue, hipnotic and standard_quake from -rogue and 
   try {
     common.COM_InitArgv(["quake", "-rogue"]);
     assertEqual(
-      [common.rogue, common.hipnotic, common.standard_quake].join(),
+      [
+        com_args_state.rogue,
+        com_args_state.hipnotic,
+        com_args_state.standard_quake,
+      ].join(),
       "true,false,false",
       "-rogue",
     );
 
     common.COM_InitArgv(["quake", "-hipnotic"]);
     assertEqual(
-      [common.rogue, common.hipnotic, common.standard_quake].join(),
+      [
+        com_args_state.rogue,
+        com_args_state.hipnotic,
+        com_args_state.standard_quake,
+      ].join(),
       "false,true,false",
       "-hipnotic",
     );
 
     common.COM_InitArgv(["-rogue"]); // argv[0] is the program name, as in C
-    assertEqual(common.standard_quake, true, "argv[0] is not a parameter");
+    assertEqual(
+      com_args_state.standard_quake,
+      true,
+      "argv[0] is not a parameter",
+    );
 
     common.COM_InitArgv([]);
     assertEqual(
-      [common.rogue, common.hipnotic, common.standard_quake].join(),
+      [
+        com_args_state.rogue,
+        com_args_state.hipnotic,
+        com_args_state.standard_quake,
+      ].join(),
       "false,false,true",
       "reset",
     );
@@ -57,7 +74,11 @@ Deno.test("COM_InitArgv sets rogue, hipnotic and standard_quake from -rogue and 
 Deno.test("-quoth and -game <mission pack> set the flags as in QuakeSpasm", () => {
   const flags = (...args) => {
     common.COM_InitArgv(["quake", ...args]);
-    return [common.rogue, common.hipnotic, common.standard_quake].join();
+    return [
+      com_args_state.rogue,
+      com_args_state.hipnotic,
+      com_args_state.standard_quake,
+    ].join();
   };
   try {
     assertEqual(flags("-quoth"), "false,true,false", "-quoth is hipnotic");
@@ -142,7 +163,7 @@ function makePak(name, text) {
 
 Deno.test("COM_AddGameDirectory: the game directory's paks are searched before id1's", async () => {
   const dir = await Deno.makeTempDir();
-  const wasModified = common.com_modified;
+  const wasModified = com_args_state.com_modified;
   try {
     await Deno.mkdir(dir + "/rogue");
     await Deno.writeFile(dir + "/pak0.pak", makePak("mptest/progs.dat", "id1"));
@@ -172,7 +193,7 @@ Deno.test("COM_AddGameDirectory: the game directory's paks are searched before i
       "id1 files still found",
     );
   } finally {
-    common.COM_SetModified(wasModified); // test paks are not the original pak0
+    com_args_state.com_modified = wasModified; // test paks are not the original pak0
     await Deno.remove(dir, { recursive: true });
   }
 });

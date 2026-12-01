@@ -3,7 +3,6 @@
 import { SV_BroadcastPrintf } from "./sv_send.ts";
 import {
   COM_Parse,
-  com_token,
   Con_DPrintf,
   Con_Printf,
   LOC_Format,
@@ -135,6 +134,7 @@ import {
 import { qcvm } from "../../core/progs_state.ts";
 import { server_context } from "../../core/server_context.ts";
 import { host_state } from "./host_state.ts";
+import { parse_state } from "../../core/parse_state.ts";
 
 // BUILT-IN FUNCTIONS
 
@@ -1865,7 +1865,7 @@ function tokenizeqc(str) {
       break;
     }
 
-    qctoken.push(com_token);
+    qctoken.push(parse_state.com_token);
     pos = str.length - rest.length;
   }
 
@@ -1915,7 +1915,7 @@ function PF_stov() {
   const v = G_VECTOR(OFS_RETURN);
   for (let i = 0; i < 3; i++) {
     s = COM_Parse(s);
-    v[i] = PF_atof(com_token);
+    v[i] = PF_atof(parse_state.com_token);
   }
 }
 

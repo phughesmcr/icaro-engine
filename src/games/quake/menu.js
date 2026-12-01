@@ -79,12 +79,6 @@ import {
   Draw_SetCanvasScale,
 } from "../../core/gl_draw.js";
 import { SAVEGAME_COMMENT_LENGTH } from "./quakedef.js";
-import {
-  hipnotic,
-  registered,
-  rogue,
-  standard_quake,
-} from "../../core/common.js";
 import { COM_FileExists } from "../../core/pak.js";
 import { Sys_PageURL } from "../../platform/sys.ts";
 import { NET_RegisterPort } from "../../platform/net_framing.ts";
@@ -93,6 +87,7 @@ import { gl_texfilter } from "../../core/gl_texfilter_state.ts";
 import { key_state } from "../../core/key_state.ts";
 import { menu_state } from "./menu_state.ts";
 import { scr_state } from "./scr_state.ts";
+import { com_args_state } from "../../core/com_args_state.ts";
 
 // MENU STATES
 
@@ -556,18 +551,20 @@ function M_LibreQuake() {
 // then id1 at each use; Icaro adds LibreQuake before id1), and the level the
 // game options menu points at.
 function M_GameEpisodes() {
-  if (hipnotic) return hipnoticepisodes;
-  if (rogue) return rogueepisodes;
+  if (com_args_state.hipnotic) return hipnoticepisodes;
+  if (com_args_state.rogue) return rogueepisodes;
   const lq = M_LibreQuake();
   if (lq !== null) return lq.episodes;
   return episodes;
 }
 
 export function M_StartLevel() {
-  const lq = hipnotic || rogue ? null : M_LibreQuake();
-  const list = hipnotic ?
+  const lq = com_args_state.hipnotic || com_args_state.rogue ?
+    null :
+    M_LibreQuake();
+  const list = com_args_state.hipnotic ?
     hipnoticlevels :
-    rogue ?
+    com_args_state.rogue ?
     roguelevels :
     lq !== null ?
     lq.levels :
@@ -580,9 +577,12 @@ export function M_StartLevel() {
  * and 2 for shareware.
  */
 export function M_NumEpisodes() {
-  if (hipnotic || rogue) return M_GameEpisodes().length;
+  if (com_args_state.hipnotic || com_args_state.rogue) {
+    return M_GameEpisodes().length;
+  }
   if (M_LibreQuake() !== null) return M_GameEpisodes().length;
-  return registered !== null && registered.value !== 0 ?
+  return com_args_state.registered !== null &&
+      com_args_state.registered.value !== 0 ?
     episodes.length :
     SHAREWARE_EPISODES;
 }
@@ -1682,7 +1682,7 @@ function M_GameOptions_Draw() {
       break;
   }
 
-  if (rogue) {
+  if (com_args_state.rogue) {
     switch (Math.floor(teamplay.value)) {
       case 3:
         teamplayMsg = "Tag";
@@ -1793,7 +1793,7 @@ function M_NetStart_Change(dir) {
       break;
 
     case 3: { // Teamplay
-      const count = rogue ? 6 : 2;
+      const count = com_args_state.rogue ? 6 : 2;
 
       Cvar_SetValue("teamplay", teamplay.value + dir);
       if (teamplay.value > count) {
@@ -3571,7 +3571,7 @@ export function M_Init() {
 
   // menu.c starts at the first episode. A host that ran M_Init before (the
   // tests do) may have left the selection past a mission pack's lists
-  if (standard_quake === false) {
+  if (com_args_state.standard_quake === false) {
     startepisode = 0;
     startlevel = 0;
   }

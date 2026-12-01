@@ -10,17 +10,14 @@ import {
 import {
   COM_Parse,
   COM_StripExtension,
-  com_token,
   Con_DPrintf,
   Con_Printf,
-  hipnotic,
   MSG_WriteAngle,
   MSG_WriteByte,
   MSG_WriteFloat,
   MSG_WriteLong,
   MSG_WriteShort,
   MSG_WriteString,
-  rogue,
   SZ_Clear,
 } from "../../core/common.js";
 import {
@@ -140,6 +137,8 @@ import { host_state } from "./host_state.ts";
 import { qcvm } from "../../core/progs_state.ts";
 import { cmd_state } from "../../core/cmd_state.ts";
 import { key_state } from "../../core/key_state.ts";
+import { com_args_state } from "../../core/com_args_state.ts";
+import { parse_state } from "../../core/parse_state.ts";
 
 // Client and autosave hooks registered by cl_host.js (and client modules) so
 // dedicated servers never import cl_main, cl_demo, gl_screen, or autosave.
@@ -1177,7 +1176,7 @@ function Host_Give_f() {
     case "8":
     case "9":
       // MED 01/04/97 added hipnotic give stuff
-      if (hipnotic) {
+      if (com_args_state.hipnotic) {
         if (c0 === "6") {
           if (t.charAt(1) === "a") {
             host_state.sv_player.v.items = (host_state.sv_player.v.items | 0) |
@@ -1206,7 +1205,7 @@ function Host_Give_f() {
       break;
 
     case "s":
-      if (rogue) {
+      if (com_args_state.rogue) {
         val = GetEdictFieldValue(host_state.sv_player, "ammo_shells1");
         if (val) {
           val.accessor.setFloat(val.ofs, v);
@@ -1217,7 +1216,7 @@ function Host_Give_f() {
       break;
 
     case "n":
-      if (rogue) {
+      if (com_args_state.rogue) {
         val = GetEdictFieldValue(host_state.sv_player, "ammo_nails1");
         if (val) {
           val.accessor.setFloat(val.ofs, v);
@@ -1232,7 +1231,7 @@ function Host_Give_f() {
       break;
 
     case "l":
-      if (rogue) {
+      if (com_args_state.rogue) {
         val = GetEdictFieldValue(host_state.sv_player, "ammo_lava_nails");
         if (val) {
           val.accessor.setFloat(val.ofs, v);
@@ -1245,7 +1244,7 @@ function Host_Give_f() {
       break;
 
     case "r":
-      if (rogue) {
+      if (com_args_state.rogue) {
         val = GetEdictFieldValue(host_state.sv_player, "ammo_rockets1");
         if (val) {
           val.accessor.setFloat(val.ofs, v);
@@ -1260,7 +1259,7 @@ function Host_Give_f() {
       break;
 
     case "m":
-      if (rogue) {
+      if (com_args_state.rogue) {
         val = GetEdictFieldValue(host_state.sv_player, "ammo_multi_rockets");
         if (val) {
           val.accessor.setFloat(val.ofs, v);
@@ -1277,7 +1276,7 @@ function Host_Give_f() {
       break;
 
     case "c":
-      if (rogue) {
+      if (com_args_state.rogue) {
         val = GetEdictFieldValue(host_state.sv_player, "ammo_cells1");
         if (val) {
           val.accessor.setFloat(val.ofs, v);
@@ -1292,7 +1291,7 @@ function Host_Give_f() {
       break;
 
     case "p":
-      if (rogue) {
+      if (com_args_state.rogue) {
         val = GetEdictFieldValue(host_state.sv_player, "ammo_plasma");
         if (val) {
           val.accessor.setFloat(val.ofs, v);
@@ -1339,15 +1338,15 @@ function Host_Give_f() {
       host_state.sv_player.v.currentammo = host_state.sv_player.v.ammo_cells;
       break;
     case RIT_LAVA_NAILGUN: // same as IT_AXE
-      if (rogue) {
+      if (com_args_state.rogue) {
         host_state.sv_player.v.currentammo = host_state.sv_player.v.ammo_nails;
       }
       break;
     case RIT_PLASMA_GUN: // same as HIT_PROXIMITY_GUN
-      if (rogue) {
+      if (com_args_state.rogue) {
         host_state.sv_player.v.currentammo = host_state.sv_player.v.ammo_cells;
       }
-      if (hipnotic) {
+      if (com_args_state.hipnotic) {
         host_state.sv_player.v.currentammo =
           host_state.sv_player.v.ammo_rockets;
       }
@@ -1860,8 +1859,8 @@ function Host_Loadgame_f() {
 
   while (data !== null && data.length > 0) {
     data = COM_Parse(data);
-    if (com_token.length === 0) break; // end of file
-    if (com_token !== "{") {
+    if (parse_state.com_token.length === 0) break; // end of file
+    if (parse_state.com_token !== "{") {
       server_context.Host_Error("First token isn't a brace"); // id: Sys_Error; Ironwail's Host_Error
     }
 

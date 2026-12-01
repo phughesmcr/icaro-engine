@@ -14,7 +14,6 @@ import {
   MSG_WriteShort,
   MSG_WriteString,
   sizebuf_t,
-  standard_quake,
   SZ_Clear,
   SZ_Write,
 } from "../../core/common.js";
@@ -216,6 +215,7 @@ import { PR_ExecuteProgram } from "../../core/pr_exec.js";
 import { sv_altnoclip, SV_SetIdealPitch } from "./sv_user.js";
 import { host_state, host_timing } from "./host_state.ts";
 import { qcvm } from "../../core/progs_state.ts";
+import { com_args_state } from "../../core/com_args_state.ts";
 
 // Moved to sv_send.ts; re-exported under their old home
 export {
@@ -1439,7 +1439,7 @@ export function SV_WriteClientdataToMessage(ent, msg) {
   MSG_WriteByte(msg, ent.v.ammo_rockets);
   MSG_WriteByte(msg, ent.v.ammo_cells);
 
-  if (standard_quake) {
+  if (com_args_state.standard_quake) {
     MSG_WriteByte(msg, ent.v.weapon);
   } else {
     // Mission pack (Rogue/Hipnotic): send weapon as bit index

@@ -1,4 +1,5 @@
 import { r_state } from "../src/render/r_state.ts";
+import { com_args_state } from "../src/core/com_args_state.ts";
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../src/render/gl_rsurf.js");
 
@@ -98,7 +99,7 @@ function fillAndDraw(scene) {
 }
 
 Deno.test("-particles sizes the pool like r_part.c R_InitParticles", () => {
-  const oldArgv = common.com_argv;
+  const oldArgv = com_args_state.com_argv;
   const oldTime = cl.time;
   const oldOldtime = cl.oldtime;
   const oldTextures = glquake._allGameTextures.slice();

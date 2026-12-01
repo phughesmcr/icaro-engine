@@ -66,6 +66,7 @@ import {
 } from "../../server/game_data.js";
 import { host_state, host_timing } from "../../src/games/quake/host_state.ts";
 import { qcvm } from "../../src/core/progs_state.ts";
+import { msg_state } from "../../src/core/msg_state.ts";
 
 const args = Deno.args;
 const CLIENT = !args.includes("-noclient");
@@ -333,7 +334,7 @@ async function initClient() {
   msg.data = new Uint8Array(65536);
   msg.maxsize = 65536;
   C.msg = msg;
-  C.common.COM_SetNetMessage(msg);
+  msg_state.net_message = msg;
   C.pred.CL_InitPrediction(); // cvars and the pmove box hull
 }
 

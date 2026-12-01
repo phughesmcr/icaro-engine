@@ -1,3 +1,4 @@
+import { com_args_state } from "../src/core/com_args_state.ts";
 // Listen-server rules: -listen in Host_FindMaxClients (WinQuake/host.c), and
 // a host tab going away telling its players (Host_PageHide, a web addition).
 
@@ -27,7 +28,7 @@ function quiet(fn) {
 }
 
 Deno.test("Host_FindMaxClients: -listen sets the slots and deathmatch as in the C", () => {
-  const savedArgv = common.com_argv.slice();
+  const savedArgv = com_args_state.com_argv.slice();
   const saved = {
     maxclients: svs.maxclients,
     limit: svs.maxclientslimit,

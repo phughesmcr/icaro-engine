@@ -2,6 +2,7 @@ import { key_state } from "../src/core/key_state.ts";
 const cmd = await import("../src/core/cmd.js");
 const keys = await import("../src/core/keys.js");
 import { menu_state } from "../src/games/quake/menu_state.ts";
+import { com_args_state } from "../src/core/com_args_state.ts";
 const menu = await import("../src/games/quake/menu.js");
 
 function assertEqual(actual, expected, message) {
@@ -42,22 +43,22 @@ Deno.test("customize controls binds printable and named keys", () => {
 Deno.test("the game options menu offers the registered episodes only when registered", async () => {
   const common = await import("../src/core/common.js");
   common.COM_Init(); // creates the registered cvar
-  const old = common.registered.value;
+  const old = com_args_state.registered.value;
   try {
-    common.registered.value = 0;
+    com_args_state.registered.value = 0;
     assertEqual(
       menu.M_NumEpisodes(),
       2,
       "shareware: Welcome, Doomed Dimension",
     );
-    common.registered.value = 1;
+    com_args_state.registered.value = 1;
     assertEqual(
       menu.M_NumEpisodes(),
       7,
       "registered adds E2-E4, the end and the id1 DM maps",
     );
   } finally {
-    common.registered.value = old;
+    com_args_state.registered.value = old;
   }
 });
 
@@ -314,7 +315,7 @@ Deno.test("the game options menu offers LibreQuake's levels once it is mounted, 
   const pak = await import("../src/core/pak.js");
   const common = await import("../src/core/common.js");
   common.COM_Init();
-  common.registered.value = 1;
+  com_args_state.registered.value = 1;
   menu.M_Init();
   // id1's list first, with id1's sixth episode (the end) selected
   cmd.Cmd_ExecuteString("menu_gameoptions");

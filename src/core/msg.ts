@@ -3,10 +3,8 @@
 
 import { SZ_GetSpace, SZ_Write } from "./sz.ts";
 import { HOSTHIDDEN_RegisterPort } from "../platform/storage_port.ts";
-import {
-  net_message as default_net_message,
-  type SizeBufLike,
-} from "../platform/net_framing.ts";
+import type { SizeBufLike } from "../platform/net_framing.ts";
+import { msg_state } from "./msg_state.ts";
 
 // Cached buffers for float conversion to avoid per-call allocations (Golden Rule #4)
 const _floatWriteBuf = new ArrayBuffer(4);
@@ -81,88 +79,96 @@ export function MSG_WriteAngle16(sb: SizeBufLike, f: number): void {
 
 // reading functions
 
-export let msg_readcount = 0;
-export let msg_badread = false;
-
-// net_message: canonical instance lives in net_framing.ts; set via COM_SetNetMessage
-export let net_message: SizeBufLike = default_net_message;
-export function COM_SetNetMessage(msg: SizeBufLike): void {
-  net_message = msg;
-}
+// msg_readcount, msg_badread and the net_message these read are msg_state's
+// fields (msg_state.ts); NET_Init points net_message at its buffer. Each
+// MSG_Read* takes the buffer and the count into locals, as nothing it calls
+// can write them, and stores the count back before returning.
 
 export function MSG_BeginReading(): void {
-  msg_readcount = 0;
-  msg_badread = false;
+  msg_state.msg_readcount = 0;
+  msg_state.msg_badread = false;
 }
 
 export function MSG_ReadChar(): number {
-  if (msg_readcount + 1 > net_message.cursize) {
-    msg_badread = true;
+  const msg = msg_state.net_message;
+  const rc = msg_state.msg_readcount;
+  if (rc + 1 > msg.cursize) {
+    msg_state.msg_badread = true;
     return -1;
   }
 
-  let c = net_message.data[msg_readcount];
+  let c = msg.data[rc];
   if (c > 127) c -= 256;
-  msg_readcount++;
+  msg_state.msg_readcount = rc + 1;
 
   return c;
 }
 
 export function MSG_ReadByte(): number {
-  if (msg_readcount + 1 > net_message.cursize) {
-    msg_badread = true;
+  const msg = msg_state.net_message;
+  const rc = msg_state.msg_readcount;
+  if (rc + 1 > msg.cursize) {
+    msg_state.msg_badread = true;
     return -1;
   }
 
-  const c = net_message.data[msg_readcount];
-  msg_readcount++;
+  const c = msg.data[rc];
+  msg_state.msg_readcount = rc + 1;
 
   return c;
 }
 
 export function MSG_ReadShort(): number {
-  if (msg_readcount + 2 > net_message.cursize) {
-    msg_badread = true;
+  const msg = msg_state.net_message;
+  const rc = msg_state.msg_readcount;
+  if (rc + 2 > msg.cursize) {
+    msg_state.msg_badread = true;
     return -1;
   }
 
-  let c = net_message.data[msg_readcount] +
-    (net_message.data[msg_readcount + 1] << 8);
+  const data = msg.data;
+  let c = data[rc] + (data[rc + 1] << 8);
 
   if (c > 32767) c -= 65536;
 
-  msg_readcount += 2;
+  msg_state.msg_readcount = rc + 2;
 
   return c;
 }
 
 export function MSG_ReadLong(): number {
-  if (msg_readcount + 4 > net_message.cursize) {
-    msg_badread = true;
+  const msg = msg_state.net_message;
+  const rc = msg_state.msg_readcount;
+  if (rc + 4 > msg.cursize) {
+    msg_state.msg_badread = true;
     return -1;
   }
 
-  const c = net_message.data[msg_readcount] +
-    (net_message.data[msg_readcount + 1] << 8) +
-    (net_message.data[msg_readcount + 2] << 16) +
-    (net_message.data[msg_readcount + 3] << 24);
+  const data = msg.data;
+  const c = data[rc] +
+    (data[rc + 1] << 8) +
+    (data[rc + 2] << 16) +
+    (data[rc + 3] << 24);
 
-  msg_readcount += 4;
+  msg_state.msg_readcount = rc + 4;
 
   return c;
 }
 
 export function MSG_ReadFloat(): number {
-  if (msg_readcount + 4 > net_message.cursize) {
-    msg_badread = true;
+  const msg = msg_state.net_message;
+  const rc = msg_state.msg_readcount;
+  if (rc + 4 > msg.cursize) {
+    msg_state.msg_badread = true;
     return -1;
   }
 
-  _floatReadView.setUint8(0, net_message.data[msg_readcount]);
-  _floatReadView.setUint8(1, net_message.data[msg_readcount + 1]);
-  _floatReadView.setUint8(2, net_message.data[msg_readcount + 2]);
-  _floatReadView.setUint8(3, net_message.data[msg_readcount + 3]);
-  msg_readcount += 4;
+  const data = msg.data;
+  _floatReadView.setUint8(0, data[rc]);
+  _floatReadView.setUint8(1, data[rc + 1]);
+  _floatReadView.setUint8(2, data[rc + 2]);
+  _floatReadView.setUint8(3, data[rc + 3]);
+  msg_state.msg_readcount = rc + 4;
 
   return _floatReadView.getFloat32(0, true);
 }
@@ -198,16 +204,11 @@ export const MSG_ANGLE_16 = 1;
 /** RMQ's PRFL_FLOATANGLE: a float in degrees */
 export const MSG_ANGLE_FLOAT = 2;
 
-export let msg_coordmode: number = MSG_COORD_INT32_8;
-export let msg_anglemode: number = MSG_ANGLE_8;
-
-export function MSG_SetCoordModes(coordmode: number, anglemode: number): void {
-  msg_coordmode = coordmode;
-  msg_anglemode = anglemode;
-}
+// The coord and angle modes are msg_state's msg_coordmode and msg_anglemode
+// (msg_state.ts); CL_ParseServerData sets them from the protocol.
 
 export function MSG_ReadCoord(): number {
-  switch (msg_coordmode) {
+  switch (msg_state.msg_coordmode) {
     case MSG_COORD_INT32_8:
       return MSG_ReadLong() * (1.0 / 8);
     case MSG_COORD_24:
@@ -222,7 +223,7 @@ export function MSG_ReadCoord(): number {
 }
 
 export function MSG_ReadAngle(): number {
-  switch (msg_anglemode) {
+  switch (msg_state.msg_anglemode) {
     case MSG_ANGLE_16:
       return MSG_ReadShort() * (360.0 / 65536);
     case MSG_ANGLE_FLOAT:

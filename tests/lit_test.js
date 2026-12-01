@@ -1,4 +1,5 @@
 import { r_state } from "../src/render/r_state.ts";
+import { com_args_state } from "../src/core/com_args_state.ts";
 // .lit coloured lighting (Ironwail Mod_LoadLighting, QuakeSpasm's "lit
 // support via lordhavoc" in R_BuildLightMap, R_AddDynamicLights and
 // R_LightPoint). Every map and .lit here is synthetic: commercial data must
@@ -14,7 +15,6 @@ const glquake = await import("../src/render/glquake.js");
 const { cl, cl_dlights } = await import(
   "../src/games/quake/client.js"
 );
-const { COM_SetModified, com_modified } = await import("../src/core/common.js");
 const {
   COM_AddPack,
   COM_AddPakSequence,
@@ -176,7 +176,7 @@ function stubFetch(files, log) {
 }
 
 async function withStubFetch(files, fn) {
-  const wasModified = com_modified;
+  const wasModified = com_args_state.com_modified;
   const realFetch = globalThis.fetch;
   const log = [];
   COM_SetLazyPakSize(0);
@@ -187,7 +187,7 @@ async function withStubFetch(files, fn) {
     COM_SetLazyPakSize(COM_LAZY_PAK_SIZE);
     COM_SetLooseFileBasePaths(["static/"]);
     globalThis.fetch = realFetch;
-    COM_SetModified(wasModified); // test paks are not the original pak0
+    com_args_state.com_modified = wasModified; // test paks are not the original pak0
   }
 }
 

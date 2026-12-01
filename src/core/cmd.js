@@ -1,16 +1,9 @@
 // Ported from: WinQuake/cmd.c -- Quake script command processing module
 
 import { CLIENT_OK, SERVER_OK } from "../platform/trust.ts";
-import {
-  COM_Parse,
-  com_token,
-  SZ_Alloc,
-  SZ_Clear,
-  SZ_Print,
-  SZ_Write,
-} from "./sz.ts";
+import { COM_Parse, SZ_Alloc, SZ_Clear, SZ_Print, SZ_Write } from "./sz.ts";
 import { MSG_WriteByte } from "./msg.ts";
-import { com_argc, com_argv, Con_DPrintf, Con_Printf } from "./com_args.ts";
+import { Con_DPrintf, Con_Printf } from "./com_args.ts";
 import {
   Cvar_Command,
   Cvar_FindVar,
@@ -22,6 +15,8 @@ import { INPUT_RegisterPort } from "../platform/input_port.ts";
 import { STORAGE_RegisterPort } from "../platform/storage_port.ts";
 import { cmd_state } from "./cmd_state.ts";
 import { cvar_state } from "./cvar_state.ts";
+import { com_args_state } from "./com_args_state.ts";
+import { parse_state } from "./parse_state.ts";
 
 // COMMAND BUFFER
 
@@ -337,7 +332,7 @@ export function Cmd_TokenizeString(text) {
     pos = text.length - (remaining ? remaining.length : 0);
 
     if (cmd_argc < MAX_ARGS) {
-      cmd_argv[cmd_argc] = com_token;
+      cmd_argv[cmd_argc] = parse_state.com_token;
       cmd_argc++;
     }
   }
@@ -746,11 +741,11 @@ function Cmd_StuffCmds_f() {
 
   // build the combined string to parse from
   let s = 0;
-  for (let i = 1; i < com_argc; i++) {
-    if (com_argv[i] == null) {
+  for (let i = 1; i < com_args_state.com_argc; i++) {
+    if (com_args_state.com_argv[i] == null) {
       continue; // NEXTSTEP nulls out -NXHost
     }
-    s += com_argv[i].length + 1;
+    s += com_args_state.com_argv[i].length + 1;
   }
 
   if (s === 0) {
@@ -758,12 +753,12 @@ function Cmd_StuffCmds_f() {
   }
 
   let text = "";
-  for (let i = 1; i < com_argc; i++) {
-    if (com_argv[i] == null) {
+  for (let i = 1; i < com_args_state.com_argc; i++) {
+    if (com_args_state.com_argv[i] == null) {
       continue; // NEXTSTEP nulls out -NXHost
     }
-    text += com_argv[i];
-    if (i !== com_argc - 1) {
+    text += com_args_state.com_argv[i];
+    if (i !== com_args_state.com_argc - 1) {
       text += " ";
     }
   }

@@ -2,14 +2,10 @@
 
 import {
   ClearLink,
-  cmdline,
   COM_Init,
   COM_InitArgv,
-  com_modified,
-  COM_SetModified,
   InsertLinkBefore,
   link_t,
-  registered,
 } from "../src/core/common.js";
 import { COM_AddPack, COM_LoadPackFile } from "../src/core/pak.js";
 import { GD_PAK_PATH } from "../server/game_data.js";
@@ -28,6 +24,7 @@ import "../src/games/quake/sv_phys.js";
 import "../src/games/quake/host.js";
 import { server_context } from "../src/core/server_context.ts";
 import { qcvm } from "../src/core/progs_state.ts";
+import { com_args_state } from "../src/core/com_args_state.ts";
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {
@@ -188,14 +185,18 @@ Deno.test("MOD-2: COM_CheckRegistered sets registered from gfx/pop.lmp", () => {
 
   try {
     COM_Init(); // shareware: no pop.lmp
-    assertEqual(registered.value, 0, "shareware");
+    assertEqual(com_args_state.registered.value, 0, "shareware");
 
     COM_AddPack(pack);
     pack.files = [{ name: "gfx/pop.lmp", filepos: 0, filelen: 256 }];
     COM_InitArgv(["quake", "-game", "x"]);
     COM_Init();
-    assertEqual(registered.value, 1, "registered");
-    assertEqual(cmdline.string, "quake -game x ", "cmdline cvar");
+    assertEqual(com_args_state.registered.value, 1, "registered");
+    assertEqual(
+      com_args_state.cmdline.string,
+      "quake -game x ",
+      "cmdline cvar",
+    );
 
     data[21] ^= 1;
     let threw = false;
@@ -214,7 +215,7 @@ Deno.test("MOD-2: COM_CheckRegistered sets registered from gfx/pop.lmp", () => {
 
 Deno.test("MOD-2: a modified pak is a Sys_Error on shareware (common.c com_modified)", () => {
   try {
-    COM_SetModified(false);
+    com_args_state.com_modified = false;
     COM_Init(); // shareware (no gfx/pop.lmp), unmodified: fine
 
     // any pak that isn't the id1 pak0.pak sets com_modified
@@ -224,7 +225,7 @@ Deno.test("MOD-2: a modified pak is a Sys_Error on shareware (common.c com_modif
     view.setInt32(4, 12, true);
     view.setInt32(8, 64, true);
     COM_LoadPackFile("mod.pak", buf);
-    assertEqual(com_modified, true, "mod pak sets com_modified");
+    assertEqual(com_args_state.com_modified, true, "mod pak sets com_modified");
 
     let threw = false;
     try {
@@ -235,7 +236,7 @@ Deno.test("MOD-2: a modified pak is a Sys_Error on shareware (common.c com_modif
 
     assertEqual(threw, true, "shareware + modified is a Sys_Error");
   } finally {
-    COM_SetModified(false);
+    com_args_state.com_modified = false;
   }
 });
 
@@ -268,12 +269,16 @@ Deno.test("MOD-2: a pak with id1 pak0's directory is not modified", () => {
     }
   }
   assertEqual(found, true, "a directory with the CRC exists");
-  COM_SetModified(false);
+  com_args_state.com_modified = false;
   try {
     COM_LoadPackFile("pak0.pak", buf.buffer);
-    assertEqual(com_modified, false, "pak0.pak count and directory CRC");
+    assertEqual(
+      com_args_state.com_modified,
+      false,
+      "pak0.pak count and directory CRC",
+    );
   } finally {
-    COM_SetModified(false);
+    com_args_state.com_modified = false;
   }
 });
 
@@ -281,11 +286,15 @@ Deno.test("MOD-2: a pak with id1 pak0's directory is not modified", () => {
 // is shown from the other side: the data's pak0.pak (LibreQuake) has its
 // own directory, so it counts as modified, as in Quake.
 Deno.test("MOD-2: LibreQuake's pak0.pak is not id1's (com_modified)", () => {
-  COM_SetModified(false);
+  com_args_state.com_modified = false;
   try {
     COM_LoadPackFile("pak0.pak", Deno.readFileSync(GD_PAK_PATH).buffer);
-    assertEqual(com_modified, true, "pak0.pak count and directory CRC");
+    assertEqual(
+      com_args_state.com_modified,
+      true,
+      "pak0.pak count and directory CRC",
+    );
   } finally {
-    COM_SetModified(false);
+    com_args_state.com_modified = false;
   }
 });

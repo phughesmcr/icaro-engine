@@ -1,3 +1,4 @@
+import { msg_state } from "../src/core/msg_state.ts";
 // The lazy map fetch in CL_ParseServerInfo (web-only): a client that joins a
 // server whose map it doesn't have must drop the connection while it fetches
 // the map, not sign on as a player with no world.
@@ -21,7 +22,6 @@ const {
   MSG_WriteString,
   SZ_Clear,
   SZ_Alloc,
-  COM_SetNetMessage,
 } = await import("../src/core/common.js");
 const common = await import("../src/core/common.js");
 const { COM_SetLooseFileBasePath } = await import("../src/core/pak.js");
@@ -62,7 +62,7 @@ async function lazyMapCase(write, check) {
     maxsize: net.net_message.maxsize,
     cursize: net.net_message.cursize,
   };
-  const savedCommonMessage = common.net_message;
+  const savedCommonMessage = msg_state.net_message;
   const savedClientMessage = {
     data: cls.message.data,
     maxsize: cls.message.maxsize,
@@ -99,7 +99,7 @@ async function lazyMapCase(write, check) {
     SZ_Alloc(cls.message, 1024); // CL_Init allocates it
     COM_SetLooseFileBasePath(tempDir + "/");
 
-    COM_SetNetMessage(net.net_message); // Host_Init does this
+    msg_state.net_message = net.net_message; // Host_Init does this
     net.net_message.data = new Uint8Array(1024);
     net.net_message.maxsize = 1024;
     SZ_Clear(net.net_message);
@@ -145,7 +145,7 @@ async function lazyMapCase(write, check) {
     net.net_message.data = savedMessage.data;
     net.net_message.maxsize = savedMessage.maxsize;
     net.net_message.cursize = savedMessage.cursize;
-    COM_SetNetMessage(savedCommonMessage);
+    msg_state.net_message = savedCommonMessage;
     COM_SetLooseFileBasePath("static/");
     await Deno.remove(tempDir, { recursive: true });
   }

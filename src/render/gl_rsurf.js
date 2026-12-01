@@ -153,7 +153,7 @@ import {
   SURF_DRAWWATER,
 } from "../core/gl_model.js";
 import { GL_CheckAnisotropy } from "./gl_model_upload.js";
-import { COM_Parse, com_token } from "../core/common.js";
+import { COM_Parse } from "../core/common.js";
 import { gl_overbright } from "./glquake.js";
 import { R_MirrorGate } from "./gl_rmirror.js";
 import {
@@ -164,6 +164,7 @@ import {
 import { r_state } from "./r_state.ts";
 import { r_bound } from "../core/r_bind.ts";
 import { model_state } from "../core/model_state.ts";
+import { parse_state } from "../core/parse_state.ts";
 
 // Constants
 
@@ -411,7 +412,7 @@ function R_ParseWorldspawn(worldmodel) {
   }
 
   let data = COM_Parse(worldmodel.entities);
-  if (data === null || com_token !== "{") {
+  if (data === null || parse_state.com_token !== "{") {
     return; // error
   }
 
@@ -420,18 +421,21 @@ function R_ParseWorldspawn(worldmodel) {
     if (data === null) {
       return; // error
     }
-    if (com_token === "}") {
+    if (parse_state.com_token === "}") {
       break; // end of worldspawn
     }
-    const key =
-      (com_token.charAt(0) === "_" ? com_token.substring(1) : com_token)
-        .replace(/ +$/, "");
+    const key = (parse_state.com_token.charAt(0) === "_" ?
+      parse_state.com_token.substring(1) :
+      parse_state.com_token)
+      .replace(/ +$/, "");
     data = COM_Parse(data);
     if (data === null) {
       return; // error
     }
-    let value = parseFloat(com_token);
-    if (Number.isNaN(value)) value = 0; // atof
+    let value = parseFloat(parse_state.com_token);
+    if (Number.isNaN(value)) {
+      value = 0; // atof
+    }
 
     // whatever the vis (see above)
     if (key === "wateralpha") {

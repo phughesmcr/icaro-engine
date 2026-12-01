@@ -19,11 +19,12 @@
 
 import { SERVER_OK } from "../platform/trust.ts";
 import * as THREE from "three";
-import { COM_Parse, com_token, Con_Printf } from "../core/common.js";
+import { COM_Parse, Con_Printf } from "../core/common.js";
 import { Cmd_AddCommand, Cmd_Argc, Cmd_Argv } from "../core/cmd.js";
 import {} from "../core/cvar.js";
 import { COM_EnsureFile } from "../core/pak.js";
 import { Image_LoadImage } from "../core/image.js";
+import { parse_state } from "../core/parse_state.ts";
 
 const suf = ["rt", "bk", "lf", "ft", "up", "dn"];
 
@@ -224,7 +225,7 @@ function Sky_ParseWorldspawn(entities, fn) {
   if (data === null) { // should never happen
     return; // error
   }
-  if (com_token.charAt(0) !== "{") { // should never happen
+  if (parse_state.com_token.charAt(0) !== "{") { // should never happen
     return; // error
   }
   while (true) {
@@ -232,17 +233,18 @@ function Sky_ParseWorldspawn(entities, fn) {
     if (data === null) {
       return; // error
     }
-    if (com_token.charAt(0) === "}") {
+    if (parse_state.com_token.charAt(0) === "}") {
       break; // end of worldspawn
     }
-    const key =
-      (com_token.charAt(0) === "_" ? com_token.substring(1) : com_token)
-        .replace(/ +$/, "");
+    const key = (parse_state.com_token.charAt(0) === "_" ?
+      parse_state.com_token.substring(1) :
+      parse_state.com_token)
+      .replace(/ +$/, "");
     data = COM_Parse(data);
     if (data === null) {
       return; // error
     }
-    fn(key, com_token);
+    fn(key, parse_state.com_token);
   }
 }
 

@@ -6,7 +6,6 @@ import {
   Con_Printf,
   LittleLong,
   MSG_WriteByte,
-  net_message,
   SZ_Clear,
 } from "../../core/common.js";
 import {
@@ -26,6 +25,7 @@ import { COM_EnsureFile, COM_FindFile } from "../../core/pak.js";
 import { UD_KeepDemo } from "../../platform/storage_port.ts";
 import { host_timing } from "./host_state.ts";
 import { cmd_state } from "../../core/cmd_state.ts";
+import { msg_state } from "../../core/msg_state.ts";
 
 // DEMO CODE
 //
@@ -116,7 +116,7 @@ export function CL_WriteDemoMessage() {
   }
 
   // Write message length (4 bytes, little-endian)
-  _demoWriteView.setInt32(0, net_message.cursize, true);
+  _demoWriteView.setInt32(0, msg_state.net_message.cursize, true);
 
   // Write view angles (3x4 bytes, little-endian float)
   for (let i = 0; i < 3; i++) {
@@ -126,7 +126,11 @@ export function CL_WriteDemoMessage() {
   DemoBuffer_WriteBytes(_demoWriteBytes, 0, 16);
 
   // Write message data
-  DemoBuffer_WriteBytes(net_message.data, 0, net_message.cursize);
+  DemoBuffer_WriteBytes(
+    msg_state.net_message.data,
+    0,
+    msg_state.net_message.cursize,
+  );
 }
 
 /** Handles recording and playback of demos, on top of NET_ code */
@@ -210,23 +214,26 @@ export function CL_GetMessage() {
     if (msgsize < 0) {
       Host_Error("Demo message size " + msgsize + " is negative");
     }
-    net_message.cursize = msgsize;
+    // Nothing below repoints net_message before the copy (CL_StopPlayback
+    // returns straight away)
+    const msg = msg_state.net_message;
+    msg.cursize = msgsize;
 
     // read message data
-    if (cls.demopos + net_message.cursize > cls.demodata.length) {
+    if (cls.demopos + msg.cursize > cls.demodata.length) {
       CL_StopPlayback();
       return 0;
     }
 
     // Ensure net_message.data is large enough
-    if (!net_message.data || net_message.data.length < net_message.cursize) {
-      net_message.data = new Uint8Array(MAX_MSGLEN);
+    if (!msg.data || msg.data.length < msg.cursize) {
+      msg.data = new Uint8Array(MAX_MSGLEN);
     }
 
-    for (let i = 0; i < net_message.cursize; i++) {
-      net_message.data[i] = cls.demodata[cls.demopos + i];
+    for (let i = 0; i < msg.cursize; i++) {
+      msg.data[i] = cls.demodata[cls.demopos + i];
     }
-    cls.demopos += net_message.cursize;
+    cls.demopos += msg.cursize;
 
     return 1;
   }
@@ -239,7 +246,10 @@ export function CL_GetMessage() {
       return r;
     }
     // discard nop keepalive message
-    if (net_message.cursize === 1 && net_message.data[0] === svc_nop) {
+    if (
+      msg_state.net_message.cursize === 1 &&
+      msg_state.net_message.data[0] === svc_nop
+    ) {
       Con_Printf("<-- server to client keepalive\n");
     } else {
       break;
@@ -294,8 +304,8 @@ export function CL_Stop_f() {
   }
 
   // write a disconnect message to the demo file
-  SZ_Clear(net_message);
-  MSG_WriteByte(net_message, svc_disconnect);
+  SZ_Clear(msg_state.net_message);
+  MSG_WriteByte(msg_state.net_message, svc_disconnect);
   CL_WriteDemoMessage();
 
   // download the demo file

@@ -1,4 +1,5 @@
-import { con_state } from "../src/core/con_state.ts"; // Tests for con_logcenterprint (johnfitz/Ironwail Con_LogCenterPrint):
+import { con_state } from "../src/core/con_state.ts";
+import { msg_state } from "../src/core/msg_state.ts"; // Tests for con_logcenterprint (johnfitz/Ironwail Con_LogCenterPrint):
 // centerprints echoed to the console between Quake bars.
 
 await import("../src/render/gl_rsurf.js");
@@ -218,7 +219,7 @@ Deno.test("svc_centerprint, svc_finale and svc_cutscene are logged", () => {
     maxsize: net.net_message.maxsize,
     cursize: net.net_message.cursize,
   };
-  const savedCommon = common.net_message;
+  const savedCommon = msg_state.net_message;
   const savedIntermission = client_cl.intermission;
   try {
     scr.con_logcenterprint.value = 1;
@@ -226,7 +227,7 @@ Deno.test("svc_centerprint, svc_finale and svc_cutscene are logged", () => {
     scr.Con_ClearLastCenterString();
     con.Con_Clear_f();
 
-    common.COM_SetNetMessage(net.net_message); // Host_Init does this
+    msg_state.net_message = net.net_message; // Host_Init does this
     net.net_message.data = new Uint8Array(1024);
     net.net_message.maxsize = 1024;
     common.SZ_Clear(net.net_message);
@@ -250,6 +251,6 @@ Deno.test("svc_centerprint, svc_finale and svc_cutscene are logged", () => {
     net.net_message.data = saved.data;
     net.net_message.maxsize = saved.maxsize;
     net.net_message.cursize = saved.cursize;
-    common.COM_SetNetMessage(savedCommon);
+    msg_state.net_message = savedCommon;
   }
 });

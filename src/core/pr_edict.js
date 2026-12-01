@@ -1,13 +1,7 @@
 // Ported from: WinQuake/pr_edict.c -- entity dictionary
 
 import { Sys_Error } from "../platform/sys.ts";
-import {
-  COM_Parse,
-  com_token,
-  Con_DPrintf,
-  Con_Printf,
-  Q_atof,
-} from "./common.js";
+import { COM_Parse, Con_DPrintf, Con_Printf, Q_atof } from "./common.js";
 import { Cmd_AddCommand, Cmd_Argv } from "./cmd.js";
 import { Cvar_RegisterVariable, cvar_t } from "./cvar.js";
 import { CRC_Init, CRC_ProcessByte, CRC_Value } from "./crc.ts";
@@ -53,6 +47,7 @@ import {
 import { PR_ExecuteProgram } from "./pr_exec.js";
 import { qcvm } from "./progs_state.ts";
 import { server_context } from "./server_context.ts";
+import { parse_state } from "./parse_state.ts";
 
 // Module state
 
@@ -591,14 +586,14 @@ export function ED_ParseGlobals(data) {
   while (true) {
     // parse key
     data = COM_Parse(data);
-    if (com_token === "}") {
+    if (parse_state.com_token === "}") {
       break;
     }
     if (data === null) {
       PR_HostError("ED_ParseEntity: EOF without closing brace"); // id: Sys_Error; Ironwail's Host_Error (deliberate deviation)
     }
 
-    const keyname = com_token;
+    const keyname = parse_state.com_token;
 
     // parse value
     data = COM_Parse(data);
@@ -606,7 +601,7 @@ export function ED_ParseGlobals(data) {
       PR_HostError("ED_ParseEntity: EOF without closing brace"); // id: Sys_Error; Ironwail's Host_Error (deliberate deviation)
     }
 
-    if (com_token === "}") {
+    if (parse_state.com_token === "}") {
       PR_HostError("ED_ParseEntity: closing brace without data"); // id: Sys_Error; Ironwail's Host_Error (deliberate deviation)
     }
 
@@ -616,7 +611,7 @@ export function ED_ParseGlobals(data) {
       continue;
     }
 
-    if (!ED_ParseEpair(qcvm.pr_globals, key, com_token)) {
+    if (!ED_ParseEpair(qcvm.pr_globals, key, parse_state.com_token)) {
       PR_HostError("ED_ParseGlobals: parse error"); // Host_Error as in id
     }
   }
@@ -723,7 +718,7 @@ export function ED_ParseEdict(data, ent) {
   while (true) {
     // parse key
     data = COM_Parse(data);
-    if (com_token === "}") {
+    if (parse_state.com_token === "}") {
       break;
     }
     if (data === null) {
@@ -732,8 +727,8 @@ export function ED_ParseEdict(data, ent) {
 
     // anglehack is to allow QuakeEd to write single scalar angles
     // and allow them to be turned into vectors. (FIXME...)
-    const anglehack = com_token === "angle";
-    let keyname = anglehack ? "angles" : com_token;
+    const anglehack = parse_state.com_token === "angle";
+    let keyname = anglehack ? "angles" : parse_state.com_token;
 
     // FIXME: change light to _light to get rid of this hack
     if (keyname === "light") {
@@ -749,7 +744,7 @@ export function ED_ParseEdict(data, ent) {
       PR_HostError("ED_ParseEntity: EOF without closing brace"); // id: Sys_Error; Ironwail's Host_Error (deliberate deviation)
     }
 
-    if (com_token === "}") {
+    if (parse_state.com_token === "}") {
       PR_HostError("ED_ParseEntity: closing brace without data"); // id: Sys_Error; Ironwail's Host_Error (deliberate deviation)
     }
 
@@ -763,7 +758,7 @@ export function ED_ParseEdict(data, ent) {
 
     //johnfitz -- hack to support .alpha even when progs.dat doesn't know about it
     if (keyname === "alpha") {
-      ent.alpha = ENTALPHA_ENCODE(Q_atof(com_token));
+      ent.alpha = ENTALPHA_ENCODE(Q_atof(parse_state.com_token));
     }
     //johnfitz
 
@@ -780,9 +775,9 @@ export function ED_ParseEdict(data, ent) {
       continue;
     }
 
-    let value = com_token;
+    let value = parse_state.com_token;
     if (anglehack) {
-      value = "0 " + com_token + " 0";
+      value = "0 " + parse_state.com_token + " 0";
     }
 
     if (!ED_ParseEpair(ent._fieldAccessor, key, value)) {
@@ -821,8 +816,10 @@ export function ED_LoadFromFile(data) {
     if (data === null) {
       break;
     }
-    if (com_token !== "{") {
-      PR_HostError("ED_LoadFromFile: found " + com_token + " when expecting {"); // id: Sys_Error; Ironwail's Host_Error (deliberate deviation)
+    if (parse_state.com_token !== "{") {
+      PR_HostError(
+        "ED_LoadFromFile: found " + parse_state.com_token + " when expecting {",
+      ); // id: Sys_Error; Ironwail's Host_Error (deliberate deviation)
     }
 
     if (ent === null) {

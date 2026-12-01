@@ -9,24 +9,11 @@ import {
   Sys_ConPrintf,
   Sys_SetConPrintFunctions,
 } from "../platform/sys.ts";
+import { com_args_state } from "./com_args_state.ts";
 
 export { COM_GameDirIsValid, COM_RESERVED_GAMEDIRS };
 
-export let com_argc = 0;
-export let com_argv: readonly string[] = [];
-
-// Set by COM_InitArgv from -rogue, -hipnotic and -quoth, and from -game
-export let standard_quake = true;
-export let rogue = false;
-export let hipnotic = false;
-
-export let com_modified = false;
-export function COM_SetModified(modified: boolean): void {
-  com_modified = modified;
-}
-
 const CMDLINE_LENGTH = 256;
-export let com_cmdline = "";
 
 const COM_MISSION_PACK_ARGS: readonly (readonly [string, string])[] = [
   ["-rogue", "rogue"],
@@ -55,8 +42,8 @@ export function COM_GameDirArgs(argv: readonly string[]): string[] {
 }
 
 export function COM_InitArgv(argv: readonly string[]): void {
-  com_argc = argv.length;
-  com_argv = argv;
+  com_args_state.com_argc = argv.length;
+  com_args_state.com_argv = argv;
 
   let n = "";
   for (let j = 0; j < argv.length; j++) {
@@ -69,15 +56,19 @@ export function COM_InitArgv(argv: readonly string[]): void {
     n += " ";
   }
 
-  com_cmdline = n;
+  com_args_state.com_cmdline = n;
 
   const dirs = COM_GameDirArgs(argv).map((dir) => dir.toLowerCase());
-  rogue = dirs.includes("rogue");
-  hipnotic = dirs.includes("hipnotic") || dirs.includes("quoth");
-  standard_quake = rogue === false && hipnotic === false;
+  // Set from -rogue, -hipnotic and -quoth, and from -game
+  const rogue = dirs.includes("rogue");
+  const hipnotic = dirs.includes("hipnotic") || dirs.includes("quoth");
+  com_args_state.rogue = rogue;
+  com_args_state.hipnotic = hipnotic;
+  com_args_state.standard_quake = rogue === false && hipnotic === false;
 }
 
 export function COM_CheckParm(parm: string): number {
+  const { com_argc, com_argv } = com_args_state;
   for (let i = 1; i < com_argc; i++) {
     if (!com_argv[i]) continue;
     if (com_argv[i] === parm) return i;

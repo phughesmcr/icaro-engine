@@ -19,7 +19,6 @@
 import { SERVER_OK } from "../platform/trust.ts";
 import {
   COM_Parse,
-  com_token,
   Con_Printf,
   MSG_ReadByte,
   MSG_ReadShort,
@@ -28,6 +27,7 @@ import {
 import { Cmd_AddCommand, Cmd_Argc, Cmd_Argv } from "./cmd.js";
 import { Cvar_RegisterVariable, cvar_t } from "./cvar.js";
 import { Q_FormatFloat } from "./pr_sprintf.js";
+import { parse_state } from "./parse_state.ts";
 
 //  GLOBAL FOG
 
@@ -243,7 +243,7 @@ export function Fog_ParseWorldspawn(entities) {
   if (data === null) {
     return; // error
   }
-  if (com_token.charAt(0) !== "{") {
+  if (parse_state.com_token.charAt(0) !== "{") {
     return; // error
   }
   while (true) {
@@ -251,10 +251,10 @@ export function Fog_ParseWorldspawn(entities) {
     if (data === null) {
       return; // error
     }
-    if (com_token.charAt(0) === "}") {
+    if (parse_state.com_token.charAt(0) === "}") {
       break; // end of worldspawn
     }
-    const key = _worldspawnKey(com_token);
+    const key = _worldspawnKey(parse_state.com_token);
     data = COM_Parse(data);
     if (data === null) {
       return; // error
@@ -265,7 +265,7 @@ export function Fog_ParseWorldspawn(entities) {
       _fogScan[1] = fog_red;
       _fogScan[2] = fog_green;
       _fogScan[3] = fog_blue;
-      Fog_ScanFloats(com_token, _fogScan);
+      Fog_ScanFloats(parse_state.com_token, _fogScan);
       fog_density = _fogScan[0];
       fog_red = _fogScan[1];
       fog_green = _fogScan[2];
@@ -290,7 +290,7 @@ export function Sky_ParseSkyfog(entities) {
   if (data === null) {
     return; // error
   }
-  if (com_token.charAt(0) !== "{") {
+  if (parse_state.com_token.charAt(0) !== "{") {
     return; // error
   }
   while (true) {
@@ -298,17 +298,17 @@ export function Sky_ParseSkyfog(entities) {
     if (data === null) {
       return; // error
     }
-    if (com_token.charAt(0) === "}") {
+    if (parse_state.com_token.charAt(0) === "}") {
       break; // end of worldspawn
     }
-    const key = _worldspawnKey(com_token);
+    const key = _worldspawnKey(parse_state.com_token);
     data = COM_Parse(data);
     if (data === null) {
       return; // error
     }
 
     if (key === "skyfog") {
-      const v = parseFloat(com_token); // atof
+      const v = parseFloat(parse_state.com_token); // atof
       skyfog = Number.isNaN(v) ? 0 : v;
     }
   }

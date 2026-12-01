@@ -3,6 +3,7 @@
 
 import { qcvm } from "../src/core/progs_state.ts";
 import { server_context } from "../src/core/server_context.ts";
+import { msg_state } from "../src/core/msg_state.ts";
 await import("../src/render/gl_rsurf.js");
 const common = await import("../src/core/common.js");
 const net = await import("../src/core/net.js");
@@ -157,10 +158,10 @@ Deno.test("the client parses svc_localsound and goes on to the next message", ()
     maxsize: net.net_message.maxsize,
     cursize: net.net_message.cursize,
   };
-  const savedCommon = common.net_message;
+  const savedCommon = msg_state.net_message;
   const savedPrecache = cl.sound_precache[2];
   try {
-    common.COM_SetNetMessage(net.net_message);
+    msg_state.net_message = net.net_message;
     net.net_message.data = new Uint8Array(64);
     net.net_message.maxsize = 64;
 
@@ -175,7 +176,7 @@ Deno.test("the client parses svc_localsound and goes on to the next message", ()
     common.MSG_WriteByte(net.net_message, 3);
     printed.length = 0;
     CL_ParseServerMessage();
-    assertEqual(common.msg_readcount, 6, "read both messages");
+    assertEqual(msg_state.msg_readcount, 6, "read both messages");
     assertEqual(
       printed.join(""),
       "CL_ParseLocalSound: sound_num 3 not precached\n",
@@ -186,6 +187,6 @@ Deno.test("the client parses svc_localsound and goes on to the next message", ()
     net.net_message.data = saved.data;
     net.net_message.maxsize = saved.maxsize;
     net.net_message.cursize = saved.cursize;
-    common.COM_SetNetMessage(savedCommon);
+    msg_state.net_message = savedCommon;
   }
 });

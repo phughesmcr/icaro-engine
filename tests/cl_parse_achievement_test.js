@@ -1,3 +1,4 @@
+import { msg_state } from "../src/core/msg_state.ts";
 // svc_achievement (52), which the 2021 re-release QuakeC writes on every
 // secret: the client reads and ignores its string, as Ironwail does, instead
 // of stopping with "Illegible server message".
@@ -16,7 +17,6 @@ const {
   MSG_WriteLong,
   MSG_WriteString,
   SZ_Clear,
-  COM_SetNetMessage,
 } = common;
 const { svc_achievement, svc_updatestat } = await import(
   "../src/games/quake/protocol.js"
@@ -35,11 +35,11 @@ Deno.test("svc_achievement is read and ignored, and the next message still parse
     maxsize: net.net_message.maxsize,
     cursize: net.net_message.cursize,
   };
-  const savedCommonMessage = common.net_message;
+  const savedCommonMessage = msg_state.net_message;
   const savedStat = cl.stats[STAT_TOTALSECRETS];
 
   try {
-    COM_SetNetMessage(net.net_message); // Host_Init does this
+    msg_state.net_message = net.net_message; // Host_Init does this
     net.net_message.data = new Uint8Array(256);
     net.net_message.maxsize = 256;
     SZ_Clear(net.net_message);
@@ -61,6 +61,6 @@ Deno.test("svc_achievement is read and ignored, and the next message still parse
     net.net_message.data = savedMessage.data;
     net.net_message.maxsize = savedMessage.maxsize;
     net.net_message.cursize = savedMessage.cursize;
-    COM_SetNetMessage(savedCommonMessage);
+    msg_state.net_message = savedCommonMessage;
   }
 });

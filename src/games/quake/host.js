@@ -8,8 +8,6 @@ import {
   Storage_SetSetting,
 } from "../../platform/storage_port.ts";
 import {
-  com_argc,
-  com_argv,
   COM_CheckParm,
   COM_Init,
   COM_SetHostError,
@@ -90,6 +88,7 @@ import { Host_InitCommands, Host_MaybeOfferContinue } from "./host_cmd.js";
 import { host_state, host_timing } from "./host_state.ts";
 import { qcvm } from "../../core/progs_state.ts";
 import { key_state } from "../../core/key_state.ts";
+import { com_args_state } from "../../core/com_args_state.ts";
 
 // Client host hooks registered by cl_host.js (browser/headless client) so the
 // dedicated server never imports client, renderer, or Three.js modules.
@@ -266,8 +265,8 @@ export function Host_FindMaxClients() {
 
   const i = COM_CheckParm("-listen");
   if (i !== 0) {
-    if (i !== com_argc - 1) {
-      svs.maxclients = Q_atoi(com_argv[i + 1]);
+    if (i !== com_args_state.com_argc - 1) {
+      svs.maxclients = Q_atoi(com_args_state.com_argv[i + 1]);
     } else {
       svs.maxclients = 8;
     }
