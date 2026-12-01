@@ -104,8 +104,9 @@ are separate mechanical PRs, opened while no other PR touches `src/`.
    Quake imports.
 5. **Low-end performance**, driven by the harness's numbers.
 
-Phase 2 is done: #352, #353 and #355. Phases 4 and 5 are an outline, to be
-re-planned after phase 3.
+Phase 2 is done: #352, #353 and #355. Phase 3 is done apart from its cycles
+(#357–#363; see "Phase 3, decided" for which step takes each one). Phase 4 is
+decided below. Phase 5 is an outline, to be re-planned after phase 4.
 
 ### Phase 3, decided 2026-12-01
 
@@ -163,8 +164,9 @@ Rules for every phase 3 PR:
   PR, and the state-object fields keep the C reference names.
 - **Left for phase 4:** the remaining hook setters (`Host_SetClientHooks`,
   `Host_Cmd_SetClientHooks`, `Cmd_SetClientCallbacks`, `Cmd_SetDefaultCfg`,
-  `S_SetCallbacks`) become `GameModule` pieces. `R_SetDebugServerHooks` stays,
-  as `docs/engine-interfaces.md` 3.2 records.
+  `S_SetCallbacks`). `R_SetDebugServerHooks` stays, as
+  `docs/engine-interfaces.md` 3.2 records. Phase 4 below sorts each one: only
+  some become `GameModule` pieces.
 
 Phase 3 is done when:
 
@@ -172,6 +174,117 @@ Phase 3 is done when:
 - `set_*` setters are at 0;
 - no cycle is left inside the subsystems it touched;
 - the bench timings are within 5% of `dev`.
+
+Where it ended, at `dev` `d15bc53` (#357–#363): `export let` and `set_*` setters
+are at 0 in `src/`, and every step met the timing gate. The cycles are not done.
+Seven remain inside layers, and phase 4 assigns them:
+
+- the 10-module client cycle: phase 4B;
+- `cmd`–`cvar`, `console`–`keys`, `net_loop`–`net_main`, `pr_edict`–`pr_exec`
+  and the 4-module model cycle: phase 4F;
+- the 6-module renderer cycle: phase 5.
+
+### Phase 4, decided 2026-12-01
+
+Measured at `dev` `d15bc53`:
+
+- **What moves.** 26 engine files in `games/quake/` hold about 25,000 lines: the
+  host, server, client, `pr_cmds`, `pmove` and `protocol`. 179 files import
+  them, 140 of them tests.
+- **Engine files that import the game.**
+  - Engine files use 39 game constants from `quakedef.js`: `STAT_*`, `IT_*`,
+    `RIT_*` and `HIT_*`. Nearly all of them are in three places: `cl_parse` (the
+    stats layout), `view` (powerup colour shifts) and `host_cmd` (`give`).
+  - The rest of what `quakedef.js` supplies is `engine_defs.ts` limits, which it
+    re-exports.
+  - `cl_host`, `cl_main`, `cl_parse` and `view` import `menu`, `sbar` or
+    `gl_screen`.
+  - `cl_main` and `cl_parse` import `cl_tent`, `host` imports `default_cfg`, and
+    `sv_move` imports `progdefs`.
+- **The client cycle.** It mixes engine modules (`cl_*`, `view`) with game ones
+  (`menu`, `sbar`, `gl_screen`, `cl_tent`). Moving files before cutting those
+  edges would add core-to-game imports, which the layer ratchet rejects.
+- **QuakeC fields.** The server and client code read 66 entity fields and about
+  28 globals directly. So a game can't bring an empty field set, as the stub in
+  `docs/engine-interfaces.md` 2.7 assumes.
+
+Decisions:
+
+- **Game constants.**
+  - The stats layout (`STAT_*`, `MAX_CL_STATS`) becomes core protocol, as in
+    QuakeSpasm.
+  - Item bits (`IT_*`, `RIT_*`, `HIT_*`) stay in the game:
+    - `give` becomes a command the game registers;
+    - the powerup colour shifts become a `GameClient` hook.
+  - Moving the whole clientdata format into the game's protocol profile waits
+    for step 4 of the protocol migration (`docs/protocol-design.md`).
+- **The QuakeC field layout moves to core.** It is the engine's QuakeC ABI
+  (`progdefs.h` in id's tree), and every Quake mod shares it. The game's `progs`
+  profile keeps the header CRC, builtins and extensions. This corrects the stub
+  in `docs/engine-interfaces.md` 2.7, whose empty `createEntvars` couldn't load
+  a map.
+- **Where the unplaced files go.**
+  - To core: `pmove`, `v_roll`, and the engine half of `protocol.js` (the svc
+    and clc numbers and the protocol versions).
+  - To the game: the temp-entity table.
+  - `gl_screen.js` splits. The console, centre print, loading plaque and modal
+    prompts go to core; the HUD and intermission stay in the game.
+  - `agent.js` and `nav.js` stay in `games/quake/`, because what they observe is
+    Quake's.
+- **Stub acceptance.**
+  - A test boots the engine headless with a stub game module and no `src/games/`
+    modules loaded.
+  - It loads a LibreQuake map with a minimal `progs.dat` that the test builds:
+    the core field layout and no game code.
+  - It runs a few frames. Reaching the console alone would prove little.
+- **Layout.**
+  - The client goes to `src/core/client/` and the server to `src/core/server/`;
+    the host files go into `src/core/`.
+  - Files stay `.js`: renaming them would surface the type errors counted above.
+  - "No Quake imports" is enforced by the layer ratchet: core importing a game
+    is an upward edge. The stub test also checks that no `src/games/` module was
+    loaded.
+
+The remaining hook setters:
+
+| Becomes                                                                     | Setters                                                                                                                                                                                                                                                                                                                                                     |
+| --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A `GameModule` or `GameClient` member                                       | `Cmd_SetDefaultCfg`, `PR_RegisterProfile` (the game's part), `M_SetExternals`, `SCR_SetExternals`, `Sbar_SetExternals`; the menu and screen members of `Key_SetExternals`, `Con_SetExternals` and `Host_Cmd_SetClientHooks`                                                                                                                                 |
+| One typed `ClientHost` port, so the dedicated server never loads the client | `Host_SetClientHooks`, the engine members of `Host_Cmd_SetClientHooks`, `Cmd_SetClientCallbacks`                                                                                                                                                                                                                                                            |
+| Still injected, with a type                                                 | `S_SetCallbacks`, `S_SetListener` (becomes `SoundListener`), `Mod_SetLoadClientAssets`, `Mod_SetExtraFlags`, `Draw_SetExternals`, `Cvar_SetServerBroadcast`, `COM_SetHostError`, `Con_SetPrintFunctions`, `Sys_SetConPrintFunctions`, `Con_SetAgentHook`, `SCR_SetAgentHook`, `Host_SetConfigDoneCallback`, `R_Efrag_SetExternals`, `R_SetDebugServerHooks` |
+
+This follows `docs/engine-interfaces.md` 2.7, where the phase 3 note above was
+wrong: `Host_SetClientHooks` is engine client machinery, not a `GameModule`
+piece.
+
+The order is to cut the edges in place first, then move the files in one PR,
+then add the stub. Sessions, one PR each:
+
+| Step | Work                                                                                                                                                                                                                                                                                                      | Runs                     |
+| ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
+| 4A   | The game module's server side, with no moves. `core/game_module.ts` types and `games/quake/game.js` (`quakeGame`); the host takes the module from the entry points; replaces `Cmd_SetDefaultCfg`, the five `PR_RegisterProfile` calls and the direct `room_rules` imports; `give` becomes a game command. | With 4B                  |
+| 4B   | The game module's client side, with no moves. `createQuakeClient(services)` returns the `GameClient`; the engine client calls only it and `protocol.tempEntities`; `gl_screen.js` splits; the powerup hook; breaks the 10-module client cycle. Browser check.                                             | With 4A                  |
+| 4C   | `quakedef.js` and `protocol.js` split into engine and game halves. Engine files import limits and the stats layout from core.                                                                                                                                                                             | After 4A and 4B; with 4F |
+| 4D   | The move: 26 files into `core/`, `core/client/` and `core/server/`, with every importer, `tools/layer_graph.js`, `tools/` paths and `AGENTS.md`. Mechanical. Browser check.                                                                                                                               | Alone                    |
+| 4E   | The `ClientHost` port, `SoundListener`, the stub game test, and the corrections to `docs/engine-interfaces.md` 2.7. Browser check.                                                                                                                                                                        | After 4D                 |
+| 4F   | The core cycles: `cmd`–`cvar`, `console`–`keys`, `net_loop`–`net_main`, `pr_edict`–`pr_exec`, and the model cycle.                                                                                                                                                                                        | With 4C (disjoint files) |
+
+- 4A and 4B share only `main.js` and `host_cmd.js`. Each brief names the blocks
+  it owns in those files.
+- Every phase 3 rule still applies, including the timing gate, the unchanged
+  checksums and the C reference names.
+- Browser checks run on WebGPU and WebGL2, with LibreQuake, `rogue`, `hipnotic`
+  and the rerelease.
+
+Phase 4 is done when:
+
+- no `core/` module imports a `games/` module, and none is in the stub test's
+  import graph;
+- the dedicated server's import graph has no client module;
+- the stub test boots, loads a map and runs frames;
+- Quake, the mission packs, Quoth, the rerelease and LibreQuake behave as
+  before;
+- the cycles assigned to 4B and 4F are gone.
 
 ## Target (2026-11, superseded)
 
