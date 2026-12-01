@@ -10,7 +10,7 @@ const {
   configError,
   wsTrustConfig,
 } = await import("../server/game_server.js");
-const common = await import("../src/common.js");
+const common = await import("../src/core/common.js");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {
@@ -289,10 +289,10 @@ Deno.test("-trustproxy trusts the forwarded client address from any peer; -room 
 
 Deno.test("room options are parsed as clamped integers and applied as cvars before the map spawns (MENU-4)", async () => {
   const { Room_ApplyGameOptions: applyGameOptions } = await import(
-    "../src/room_rules.js"
+    "../src/games/quake/room_rules.js"
   );
-  const host = await import("../src/host.js");
-  const cvar = await import("../src/cvar.js");
+  const host = await import("../src/games/quake/host.js");
+  const cvar = await import("../src/core/cvar.js");
   const names = ["coop", "teamplay", "skill", "fraglimit", "timelimit"];
 
   const none = parseArgs(["-port", "4500"], createConfig());
@@ -363,9 +363,9 @@ Deno.test("room options are parsed as clamped integers and applied as cvars befo
 
 Deno.test("room exit rules reach QuakeC through the cvar list: noexit/samelevel on in deathmatch, off in co-op", async () => {
   const { Room_ApplyExitRules: applyExitRules } = await import(
-    "../src/room_rules.js"
+    "../src/games/quake/room_rules.js"
   );
-  const cvar = await import("../src/cvar.js");
+  const cvar = await import("../src/core/cvar.js");
   const names = ["noexit", "samelevel"];
 
   const saved = names.map((

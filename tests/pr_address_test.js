@@ -1,6 +1,6 @@
-import { PR_ExecuteProgram, PR_SetHostError } from "../src/pr_exec.js";
-import { OP_ADDRESS, OP_DONE } from "../src/pr_comp.js";
-import { ss_active, ss_loading } from "../src/server.js";
+import { PR_ExecuteProgram, PR_SetHostError } from "../src/core/pr_exec.js";
+import { OP_ADDRESS, OP_DONE } from "../src/core/pr_comp.js";
+import { ss_active, ss_loading } from "../src/games/quake/server.js";
 import {
   pr_functions,
   pr_globals_float,
@@ -22,7 +22,7 @@ import {
   pr_xstatement,
   progs,
   sv,
-} from "../src/progs.js";
+} from "../src/core/progs.js";
 
 Deno.test("OP_ADDRESS rejects assignments to the active world entity", () => {
   const oldProgs = progs;

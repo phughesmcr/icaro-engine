@@ -1,9 +1,9 @@
 // sv_freezenonclients (Ironwail): SV_Physics runs only the world and the
 // client slots, and sv.time stands still. Default 0 keeps id's behaviour.
 
-import { OFS_RETURN, OP_CALL0, OP_DONE } from "../src/pr_comp.js";
-import { PR_AllocEdicts } from "../src/pr_edict.js";
-import { PR_ExecuteProgram } from "../src/pr_exec.js";
+import { OFS_RETURN, OP_CALL0, OP_DONE } from "../src/core/pr_comp.js";
+import { PR_AllocEdicts } from "../src/core/pr_edict.js";
+import { PR_ExecuteProgram } from "../src/core/pr_exec.js";
 import {
   EDICT_TO_PROG,
   NEXT_EDICT,
@@ -26,8 +26,8 @@ import {
   progs,
   sv as progs_sv,
   svs as progs_svs,
-} from "../src/progs.js";
-import { MOVETYPE_NONE } from "../src/server.js";
+} from "../src/core/progs.js";
+import { MOVETYPE_NONE } from "../src/games/quake/server.js";
 import {
   host_frametime,
   sv_freezenonclients,
@@ -35,7 +35,7 @@ import {
   SV_SetCallbacks,
   SV_SetFrametime,
   SV_SetState,
-} from "../src/sv_phys.js";
+} from "../src/games/quake/sv_phys.js";
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

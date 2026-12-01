@@ -8,7 +8,7 @@ import {
   Agent_Screenshot,
   SCREEN_MAX,
   SCREEN_MIN,
-} from "../src/agent.js";
+} from "../src/games/quake/agent.js";
 import { GD_MAPS } from "../server/game_data.js";
 
 function assert(cond, message) {

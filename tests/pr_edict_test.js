@@ -1,10 +1,10 @@
-import { ED_Alloc, PR_AllocEdicts } from "../src/pr_edict.js";
+import { ED_Alloc, PR_AllocEdicts } from "../src/core/pr_edict.js";
 import {
   PR_SetSV,
   PR_SetSVS,
   sv as progs_sv,
   svs as progs_svs,
-} from "../src/progs.js";
+} from "../src/core/progs.js";
 
 Deno.test("ED_Alloc never reuses reserved client edicts", () => {
   const oldSV = progs_sv;

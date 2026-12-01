@@ -15,8 +15,12 @@ import {
   LQ_Parts,
   LQ_RELEASES,
   LQ_Sha256,
-} from "../src/librequake.js";
-import { UD_LQ_MANIFEST, UD_LQ_PARTS, UD_LQ_PREFIX } from "../src/userdata.js";
+} from "../src/platform/browser/librequake.js";
+import {
+  UD_LQ_MANIFEST,
+  UD_LQ_PARTS,
+  UD_LQ_PREFIX,
+} from "../src/platform/browser/userdata.js";
 
 function assert(cond, message) {
   if (!cond) throw new Error(message);

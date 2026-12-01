@@ -11,9 +11,12 @@ import {
   Intro_LocalPaks,
   INTRO_PLAYED_KEY,
   Intro_Want,
-} from "../src/intro.js";
-import { LQ_Error, LQ_RELEASES } from "../src/librequake.js";
-import { UD_CHOICE_KEY, UD_LQ_MANIFEST } from "../src/userdata.js";
+} from "../src/platform/browser/intro.js";
+import { LQ_Error, LQ_RELEASES } from "../src/platform/browser/librequake.js";
+import {
+  UD_CHOICE_KEY,
+  UD_LQ_MANIFEST,
+} from "../src/platform/browser/userdata.js";
 
 function assert(cond, message) {
   if (!cond) throw new Error(message);

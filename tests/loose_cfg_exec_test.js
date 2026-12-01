@@ -5,17 +5,17 @@
 // of the command buffer, as in cmd.c.
 
 // Bootstrap the client graph in its established safe import order.
-await import("../src/gl_rsurf.js");
+await import("../src/core/gl_rsurf.js");
 
-const common = await import("../src/common.js");
-const cmd = await import("../src/cmd.js");
-const consolejs = await import("../src/console.js");
+const common = await import("../src/core/common.js");
+const cmd = await import("../src/core/cmd.js");
+const consolejs = await import("../src/core/console.js");
 const {
   COM_FindFile,
   COM_PreloadLooseConfigs,
   COM_SetLooseFileBasePaths,
   COM_SetUserFiles,
-} = await import("../src/pak.js");
+} = await import("../src/core/pak.js");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

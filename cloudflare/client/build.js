@@ -1,15 +1,17 @@
 // Builds dist/ for the icaro-client Worker (README.md): the browser client's
-// files from an allowlist, never the working tree as a whole. main.js and
-// src/ are not copied: `deno bundle` turns them into one minified main.js,
-// which index.html and sw.js are rewritten to load by a versioned URL.
+// files from an allowlist, never the working tree as a whole. Vite 8
+// (Rolldown) bundles main.js, src/ (including Workers), and static/vendor/
+// into content-hashed assets under dist/assets/ and strips the dev-only import
+// map from dist/index.html.
 //
 //   deno task client-build [--allow-dirty]
 //
-// Only files git tracks are copied, so gitignored data (paks, CD
-// rips, certs) can't get in, and every copied path then goes through a deny
-// check as a second guard, as tools/check_container_image.sh does for the
-// room image. The build refuses to run while a client file has uncommitted
-// changes, so dist/ is what HEAD holds; --allow-dirty overrides that.
+// Only files git tracks are copied or allowed into the bundle's source maps,
+// so gitignored data (paks, CD rips, certs) can't get in, and every file that
+// lands in dist/ goes through a deny check as a second guard, as
+// tools/check_container_image.sh does for the room image. The build refuses to
+// run while a client file has uncommitted changes, so dist/ is what HEAD holds;
+// --allow-dirty overrides that.
 
 /** Files at the repository root that the page loads. */
 export const CLIENT_FILES = [
@@ -20,19 +22,11 @@ export const CLIENT_FILES = [
   "LICENSE",
 ];
 
-/** Folders whose tracked files are copied whole. */
+/** Folders whose tracked files are copied whole or consumed by Vite. */
 export const CLIENT_DIRS = ["src/", "static/"];
 
-/** The engine's entry point, and the bundle's name in dist/. */
+/** The engine's entry point. */
 export const CLIENT_BUNDLE = "main.js";
-export const CLIENT_BUNDLE_MAP = CLIENT_BUNDLE + ".map";
-
-/**
- * Classic Workers the bundle loads from beside itself, by their path in the
- * repository. The bundler doesn't emit them, so each is copied to the root of
- * dist/, where the bundle's `new URL("./x.js", import.meta.url)` looks.
- */
-export const CLIENT_WORKERS = ["src/host_tick_worker.js"];
 
 /** Workers static assets refuse a file over 25 MiB. */
 export const CLIENT_MAX_FILE_BYTES = 25 * 1024 * 1024;
@@ -56,6 +50,8 @@ const DENIED_DIRS = new Set([
 
 const SECRET_FILE = /\.(pem|key|crt)$/i;
 const ENV_FILE = /^(\.env(\..*)?|\.dev\.vars)$/;
+const VITE_ASSET = /^assets\/[^/]+\.(js|js\.map|css|css\.map|wasm)$/;
+const CACHE_NAME_RE = /(const CACHE_NAME = "icaro-v\d+)(";)/;
 
 /** Whether a repository path is on the allowlist (before the deny check). */
 export function Client_Allowed(path) {
@@ -121,99 +117,90 @@ export function Client_CheckDist(landed, files) {
   );
 }
 
-/** Whether a selected file goes into the bundle instead of being copied. */
+/**
+ * Whether a selected file is consumed by Vite (or replaced by its output)
+ * rather than copied raw into dist/.
+ */
 export function Client_IsBundleInput(path) {
-  return path === CLIENT_BUNDLE || path.startsWith("src/");
+  return path === CLIENT_BUNDLE || path === "index.html" ||
+    path.startsWith("src/") || path.startsWith("static/vendor/");
 }
 
-/**
- * `deno bundle`'s arguments, writing to out. Every specifier in the page's
- * import map stays external: the page loads the vendored file at run time, so
- * three keeps its own URL in the browser's cache across engine deploys.
- * --no-config keeps deno.json's imports out (they map three to the server's
- * shim); with them gone, a bare import the page doesn't map fails the build.
- */
-export function Client_BundleArgs(indexHtml, out) {
-  const json = /<script type="importmap">([\s\S]*?)<\/script>/.exec(indexHtml);
-  if (json === null) throw new Error("index.html has no import map");
-  const external = [];
-  for (const specifier of Object.keys(JSON.parse(json[1]).imports)) {
-    external.push("--external", specifier);
-  }
+/** Whether a path emitted by Vite is allowed in dist/. */
+export function Client_IsViteAsset(path) {
+  if (Client_DenyReason(path) !== null) return false;
+  return path === "index.html" || VITE_ASSET.test(path);
+}
+
+/** Node arguments to run the local Vite 8 production build. */
+export function Client_ViteArgs() {
   return [
-    "bundle",
-    "--no-config",
-    "--no-lock",
-    "--platform",
-    "browser",
-    "--minify",
-    "--sourcemap=linked",
-    ...external,
-    "-o",
-    out,
-    CLIENT_BUNDLE,
+    "node_modules/vite/bin/vite.js",
+    "build",
+    "--config",
+    "vite.config.ts",
   ];
-}
-
-/**
- * The names of the files the bundle loads from beside itself. Throws on any
- * other use of import.meta: in one file, it no longer means the module it was
- * written in.
- */
-export function Client_BundleFileURLs(bundle) {
-  const names = [
-    ...bundle.matchAll(
-      /\bnew URL\(\s*["']\.\/([^"'/]+)["']\s*,\s*import\.meta\.url\s*\)/g,
-    ),
-  ].map((m) => m[1]);
-  const uses = bundle.split("import.meta").length - 1;
-  if (uses !== names.length) {
-    throw new Error(
-      "the bundle uses import.meta other than to load a file beside itself",
-    );
-  }
-  return names;
 }
 
 /**
  * map with each source named by its repository path: the bundler writes paths
  * relative to mapURL, which name the build machine's folders when that is
- * outside the repository. Throws if a source isn't one of inputs, so nothing
- * git doesn't track gets into the bundle.
+ * outside the repository. Throws if a source isn't one of inputs (or Vite's
+ * empty browser external stub), so nothing git doesn't track gets into the
+ * bundle.
  */
 export function Client_SourceMap(map, mapURL, rootURL, inputs) {
   const paths = new Map(
     inputs.map((path) => [new URL(path, rootURL).href, path]),
   );
+  const threePrefix = new URL("node_modules/three/", rootURL).href;
   const sources = map.sources.map((source) => {
-    const path = paths.get(new URL(source, mapURL).href);
-    if (path === undefined) {
-      throw new Error(
-        "the bundle holds a file the build didn't select: " +
-          source,
-      );
+    if (
+      source === "__vite-browser-external" ||
+      source.endsWith("/__vite-browser-external")
+    ) {
+      return "__vite-browser-external";
     }
-    return path;
+    const resolved = new URL(source, mapURL).href;
+    const path = paths.get(resolved);
+    if (path !== undefined) {
+      return path;
+    }
+    if (resolved.startsWith(threePrefix)) {
+      const rel = "node_modules/three/" + resolved.slice(threePrefix.length);
+      if (Client_DenyReason(rel) === null) return rel;
+    }
+    throw new Error(
+      "the bundle holds a file the build didn't select: " +
+        source,
+    );
   });
   return { ...map, sources };
 }
 
-/** Subresource integrity of bytes: sha384-<base64>. */
-export async function Client_Integrity(bytes) {
-  const digest = new Uint8Array(await crypto.subtle.digest("SHA-384", bytes));
-  return "sha384-" + btoa(String.fromCharCode(...digest));
-}
-
 /**
- * The URL a built page loads the bundle from, with part of its hash. sw.js
- * caches by URL, so a page never gets the copy cached for another build, which
- * its integrity would block. (A worker isn't given a script tag's integrity to
- * check: Chromium's FetchEvent.request.integrity is empty.)
+ * Paths under assets/ that a built index.html loads on startup (module scripts
+ * and modulepreload links). Throws if none are found.
  */
-export function Client_BundleURL(integrity) {
-  const version = integrity.slice("sha384-".length, "sha384-".length + 16)
-    .replaceAll("+", "-").replaceAll("/", "_");
-  return CLIENT_BUNDLE + "?v=" + version;
+export function Client_IndexAssets(indexHtml) {
+  const assets = [];
+  for (const m of indexHtml.matchAll(/<(script|link)\b([^>]*)>/gi)) {
+    const tag = m[1].toLowerCase();
+    const attrs = m[2];
+    let match = null;
+    if (tag === "script") {
+      match = /\bsrc="(?:\.\/)?(assets\/[^"]+)"/i.exec(attrs);
+    } else if (/\brel="modulepreload"/i.test(attrs)) {
+      match = /\bhref="(?:\.\/)?(assets\/[^"]+)"/i.exec(attrs);
+    }
+    if (match !== null && assets.includes(match[1]) === false) {
+      assets.push(match[1]);
+    }
+  }
+  if (assets.length === 0) {
+    throw new Error("built index.html loads no assets/ scripts");
+  }
+  return assets;
 }
 
 /** text with its one occurrence of find replaced. */
@@ -224,31 +211,30 @@ function replaceOnce(text, find, replacement, what) {
 }
 
 /**
- * index.html with the script tag that loads the bundle naming its versioned
- * URL and its integrity.
+ * sw.js updated for a production build: replaces "main.js" in SHELL with the
+ * content-hashed entry/preload assets, and appends buildId to CACHE_NAME so
+ * stale deploy caches are purged automatically on activate.
  */
-export function Client_IndexHtml(indexHtml, integrity) {
-  const tag = (src) => '<script type="module" src="' + src + '"';
-  return replaceOnce(
-    indexHtml,
-    tag(CLIENT_BUNDLE) + ">",
-    tag(Client_BundleURL(integrity)) + ' integrity="' + integrity + '">',
-    "index.html doesn't load " + CLIENT_BUNDLE + " once",
-  );
-}
-
-/**
- * sw.js precaching the URL the built page loads, so an install doesn't also
- * download the bundle under its plain name.
- */
-export function Client_ServiceWorker(sw, integrity) {
-  const entry = (url) => '\n  "' + url + '",\n';
-  return replaceOnce(
+export function Client_ServiceWorker(sw, assets, buildId) {
+  if (Array.isArray(assets) === false || assets.length === 0) {
+    throw new Error("sw.js needs at least one built asset to precache");
+  }
+  if (typeof buildId !== "string" || /^[a-z0-9_-]+$/i.test(buildId) === false) {
+    throw new Error("invalid buildId: " + String(buildId));
+  }
+  const replacement = "\n" +
+    assets.map((url) => '  "' + url + '",').join("\n") +
+    "\n";
+  const withShell = replaceOnce(
     sw,
-    entry(CLIENT_BUNDLE),
-    entry(Client_BundleURL(integrity)),
+    '\n  "' + CLIENT_BUNDLE + '",\n',
+    replacement,
     "sw.js doesn't precache " + CLIENT_BUNDLE + " once",
   );
+  if (CACHE_NAME_RE.test(withShell) === false) {
+    throw new Error("sw.js has no CACHE_NAME declaration");
+  }
+  return withShell.replace(CACHE_NAME_RE, "$1-" + buildId + "$2");
 }
 
 /** Hex SHA-256 of bytes. */
@@ -261,12 +247,12 @@ export async function Client_Sha256(bytes) {
 export const CLIENT_HEADERS_FILE = "_headers";
 
 // Sources the page needs beyond its own origin: the Turnstile widget's script
-// and iframe (src/turnstile.js); the libraries are in static/vendor/.
-// connect-src stays open to any https: or wss: host because ?server= may name
-// any lobby, and WebTransport connects over https:. Styles allow inline: index.html has a <style> block, and touch
+// and iframe (src/turnstile.js). connect-src stays open to any https: or wss:
+// host because ?server= may name any lobby, and WebTransport connects over
+// https:. Styles allow inline: index.html has a <style> block, and touch
 // controls style their elements. 'wasm-unsafe-eval' lets the page compile
-// WebAssembly (libopenmpt, which plays tracker music); it doesn't allow
-// eval() or new Function() for JavaScript.
+// WebAssembly (libopenmpt and zip.js); it doesn't allow eval() or new
+// Function() for JavaScript.
 const CSP_SCRIPT_HOSTS = ["https://challenges.cloudflare.com"];
 const CSP_FRAME_HOSTS = ["https://challenges.cloudflare.com"];
 
@@ -289,10 +275,10 @@ export async function Client_ScriptHash(text) {
 }
 
 /**
- * The _headers file for dist/: security headers on every response, with a
- * Content-Security-Policy whose script-src lists a hash of each inline
- * script in index.html (the import map and the service worker's
- * registration), so editing either updates the policy at the next build.
+ * The _headers file for dist/: security headers on every response (with a
+ * Content-Security-Policy whose script-src hashes any inline script in
+ * indexHtml — none in the Vite production output), plus immutable caching for
+ * content-hashed Vite bundles under /assets/*.
  */
 export async function Client_Headers(indexHtml) {
   const hashes = [];
@@ -325,6 +311,9 @@ export async function Client_Headers(indexHtml) {
     "  Cross-Origin-Opener-Policy: same-origin",
     "  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()",
     "  Strict-Transport-Security: max-age=31536000",
+    "",
+    "/assets/*",
+    "  Cache-Control: public, max-age=31536000, immutable",
     "",
   ].join("\n");
 }
@@ -366,35 +355,45 @@ async function checkSize(url, path) {
 }
 
 /**
- * Writes the minified bundle and its source map to dist/, and checks them.
- * inputs lists the selected files the bundle may be made from. Returns the
- * bundle's text.
+ * Runs Vite 8 into dist/, verifies every emitted file is allowed, and checks
+ * and normalizes every source map against inputs. Returns the sorted list of
+ * Vite-emitted paths relative to dist/.
  */
-async function bundle(root, dist, indexHtml, inputs) {
-  const out = await new Deno.Command("deno", {
-    args: Client_BundleArgs(
-      indexHtml,
-      "cloudflare/client/dist/" + CLIENT_BUNDLE,
-    ),
+async function bundle(root, dist, inputs) {
+  const out = await new Deno.Command("node", {
+    args: Client_ViteArgs(),
     cwd: root,
     env: { NO_COLOR: "1" },
+    stdout: "piped",
     stderr: "piped",
   }).output();
-  const log = new TextDecoder().decode(out.stderr);
-  // A warning leaves a bundle that is wrong at run time, with exit code 0
-  if (out.success === false || /^bundler warning:/m.test(log)) {
-    fail("deno bundle failed:\n" + log);
+  const stdout = new TextDecoder().decode(out.stdout);
+  const stderr = new TextDecoder().decode(out.stderr);
+  if (out.success === false) {
+    fail("vite build failed:\n" + stdout + stderr);
   }
 
-  const mapURL = new URL(CLIENT_BUNDLE_MAP, dist);
-  const map = Client_SourceMap(
-    JSON.parse(await Deno.readTextFile(mapURL)),
-    mapURL,
-    root,
-    inputs,
-  );
-  await Deno.writeTextFile(mapURL, JSON.stringify(map));
-  return await Deno.readTextFile(new URL(CLIENT_BUNDLE, dist));
+  const emitted = (await listDist(dist, "", [])).sort();
+  const invalid = emitted.filter((path) => Client_IsViteAsset(path) === false);
+  if (invalid.length > 0) {
+    fail("vite emitted disallowed files: " + invalid.join(", "));
+  }
+  if (emitted.includes("index.html") === false) {
+    fail("vite did not emit index.html");
+  }
+
+  for (const path of emitted) {
+    if (path.endsWith(".map") === false) continue;
+    const mapURL = new URL(path, dist);
+    const map = Client_SourceMap(
+      JSON.parse(await Deno.readTextFile(mapURL)),
+      mapURL,
+      root,
+      inputs,
+    );
+    await Deno.writeTextFile(mapURL, JSON.stringify(map));
+  }
+  return emitted;
 }
 
 async function main() {
@@ -436,47 +435,62 @@ async function main() {
     if ((e instanceof Deno.errors.NotFound) === false) throw e;
   }
 
-  // [path in the repository, path in dist/]
-  const copies = files.filter((path) => Client_IsBundleInput(path) === false)
-    .map((path) => [path, path]);
-  for (const path of CLIENT_WORKERS) {
-    if (files.includes(path) === false) fail("not tracked by git: " + path);
-    copies.push([path, path.slice(path.lastIndexOf("/") + 1)]);
-  }
+  // Run Vite first (emptyOutDir: true), then copy non-bundled static assets
+  const bundleInputs = files.filter(Client_IsBundleInput);
+  const viteFiles = await bundle(root, dist, bundleInputs);
 
-  await Deno.mkdir(dist, { recursive: true });
-  for (const [source, path] of copies) {
-    const from = new URL(source, root);
+  const copies = files.filter((path) => Client_IsBundleInput(path) === false);
+  for (const path of copies) {
+    const from = new URL(path, root);
     const to = new URL(path, dist);
     await Deno.mkdir(new URL(".", to), { recursive: true });
     try {
       await Deno.copyFile(from, to);
     } catch (e) {
-      if (e instanceof Deno.errors.NotFound) fail(source + " is missing");
+      if (e instanceof Deno.errors.NotFound) fail(path + " is missing");
       throw e;
     }
   }
 
-  const indexURL = new URL("index.html", dist);
-  const indexHtml = await Deno.readTextFile(indexURL);
-  const code = await bundle(
-    root,
-    dist,
-    indexHtml,
-    files.filter(Client_IsBundleInput),
-  );
-  for (const name of Client_BundleFileURLs(code)) {
-    if (copies.some(([, path]) => path === name) === false) {
-      fail("the bundle loads " + name + ": add its source to CLIENT_WORKERS");
+  const page = await Deno.readTextFile(new URL("index.html", dist));
+  if (/<script\s+type="importmap"/i.test(page)) {
+    fail("built index.html still contains an import map");
+  }
+  const indexAssets = Client_IndexAssets(page);
+  for (const asset of indexAssets) {
+    if (viteFiles.includes(asset) === false) {
+      fail("built index.html references missing asset: " + asset);
     }
   }
-  const integrity = await Client_Integrity(new TextEncoder().encode(code));
-  const page = Client_IndexHtml(indexHtml, integrity);
-  await Deno.writeTextFile(indexURL, page);
+  const hostTickAssets = viteFiles.filter((path) =>
+    /^assets\/host_tick_worker-.*\.js$/.test(path)
+  );
+  if (hostTickAssets.length === 0) {
+    fail("vite did not emit host_tick_worker asset");
+  }
+  const trackerWorkletAssets = viteFiles.filter((path) =>
+    /^assets\/bgm_tracker_worklet-.*\.js$/.test(path)
+  );
+  if (trackerWorkletAssets.length === 0) {
+    fail("vite did not emit bgm_tracker_worklet asset");
+  }
+  const precacheAssets = [
+    ...indexAssets,
+    ...hostTickAssets,
+    ...trackerWorkletAssets,
+  ];
+  const buildId = (await Client_Sha256(
+    new TextEncoder().encode(page + "\n" + viteFiles.join("\n")),
+  )).slice(0, 12);
+
   const swURL = new URL("sw.js", dist);
   await Deno.writeTextFile(
     swURL,
-    Client_ServiceWorker(await Deno.readTextFile(swURL), integrity),
+    Client_ServiceWorker(
+      await Deno.readTextFile(swURL),
+      precacheAssets,
+      buildId,
+    ),
   );
   await Deno.writeTextFile(
     new URL(CLIENT_HEADERS_FILE, dist),
@@ -485,9 +499,8 @@ async function main() {
 
   // Check what actually landed in dist/, not just what was meant to
   const expected = [
-    ...copies.map(([, path]) => path),
-    CLIENT_BUNDLE,
-    CLIENT_BUNDLE_MAP,
+    ...copies,
+    ...viteFiles,
     CLIENT_HEADERS_FILE,
   ];
   const landed = (await listDist(dist, "", [])).sort();
@@ -502,8 +515,8 @@ async function main() {
   }
   console.log(
     "client-build: " + landed.length + " files, " +
-      (bytes / (1024 * 1024)).toFixed(1) + " MiB in cloudflare/client/dist/ (" +
-      CLIENT_BUNDLE + " " + code.length + " characters)",
+      (bytes / (1024 * 1024)).toFixed(1) +
+      " MiB in cloudflare/client/dist/ (build " + buildId + ")",
   );
 }
 

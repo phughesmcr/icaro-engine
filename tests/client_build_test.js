@@ -1,26 +1,23 @@
 // The client Worker's build (cloudflare/client/build.js): what the allowlist
 // takes, what the deny check refuses, and that everything the page loads by
-// name is on the allowlist, and that no pak is ever deployed. The bundler isn't
-// run here (that needs --allow-run=deno); what the build does around it is.
+// name is on the allowlist, and that no pak is ever deployed. Vite itself isn't
+// run here (that needs --allow-run=node); what the build does around it is.
 
 import {
   Client_Allowed,
-  Client_BundleArgs,
-  Client_BundleFileURLs,
-  Client_BundleURL,
   Client_CheckDist,
   Client_DenyReason,
   CLIENT_FILES,
   Client_Headers,
-  Client_IndexHtml,
+  Client_IndexAssets,
   Client_InlineScripts,
-  Client_Integrity,
   Client_IsBundleInput,
+  Client_IsViteAsset,
   Client_ScriptHash,
   Client_SelectFiles,
   Client_ServiceWorker,
   Client_SourceMap,
-  CLIENT_WORKERS,
+  Client_ViteArgs,
 } from "../cloudflare/client/build.js";
 
 const root = new URL("../", import.meta.url);
@@ -53,6 +50,8 @@ Deno.test("client build: allowlist takes the client and nothing else", () => {
       "tools/make_splash.py",
       "cloudflare/lobby/wrangler.jsonc",
       "deno.json",
+      "package.json",
+      "vite.config.ts",
       ".gitignore",
       "AGENTS.md",
     ]
@@ -101,6 +100,8 @@ Deno.test("client build: deny check refuses registered data and secrets", () => 
       "src/librequake.js",
       "static/maps/mymap.txt",
       "static/screenshots/e1m1.jpg",
+      "assets/index-D-h1HY7r.js",
+      "assets/zip-module-CIooyN6H.wasm",
     ]
   ) {
     const reason = Client_DenyReason(path);
@@ -152,7 +153,7 @@ Deno.test("client build: sw.js precache list and index.html links are deployable
 });
 
 Deno.test("client build: the dist/ check catches strays and denied files", () => {
-  const files = ["index.html", "src/host.js"];
+  const files = ["index.html", "assets/index-AbCd1234.js"];
   const clean = Client_CheckDist([...files].reverse(), files);
   assert(clean.length === 0, `strays in a clean dist: ${clean}`);
   const strays = Client_CheckDist(
@@ -166,17 +167,19 @@ Deno.test("client build: the dist/ check catches strays and denied files", () =>
   );
 });
 
-Deno.test("client build: _headers hashes every inline script in index.html", async () => {
+Deno.test("client build: _headers hashes inline scripts and sets immutable caching for /assets/*", async () => {
+  // Source index.html keeps the dev-only import map (one inline script; SW
+  // registration lives in main.js)
   const html = await Deno.readTextFile(new URL("index.html", root));
   const scripts = Client_InlineScripts(html);
-  assert(scripts.length >= 2, `inline scripts: ${scripts.length}`);
+  assert(scripts.length === 1, `inline scripts: ${scripts.length}`);
   assert(
-    scripts.some((s) => s.includes('"imports"')),
-    "the import map is an inline script",
+    scripts[0].includes('"imports"'),
+    "the import map is the only inline script in source index.html",
   );
   const headers = await Client_Headers(html);
   const lines = headers.split("\n");
-  assert(lines[1] === "/*", "one rule for every path");
+  assert(lines[1] === "/*", "global rule first");
   const csp = lines.find((l) => l.startsWith("  Content-Security-Policy: "));
   assert(csp !== undefined, "no CSP");
   for (const script of scripts) {
@@ -193,7 +196,7 @@ Deno.test("client build: _headers hashes every inline script in index.html", asy
     assert(csp.includes(needed), `CSP lacks ${needed}`);
   }
   assert(csp.includes("'unsafe-inline'; img-src"), "inline styles only");
-  // WebAssembly compiles (tracker music); JavaScript eval and inline
+  // WebAssembly compiles (libopenmpt & zip.js); JavaScript eval and inline
   // scripts stay blocked
   const scriptSrc = csp.split("; ").find((d) => d.startsWith("script-src "));
   assert(scriptSrc !== undefined, "no script-src");
@@ -202,6 +205,25 @@ Deno.test("client build: _headers hashes every inline script in index.html", asy
     /'unsafe-(eval|inline|hashes)'/.test(scriptSrc) === false,
     "no unsafe scripts",
   );
+
+  // Vite production index.html has zero inline scripts, so script-src needs no
+  // script hashes
+  const builtHeaders = await Client_Headers(
+    '<!DOCTYPE html><html><head><script type="module" src="./assets/index-AbCd1234.js"></script></head></html>',
+  );
+  assert(
+    builtHeaders.includes(
+      "script-src 'self' 'wasm-unsafe-eval' https://challenges.cloudflare.com;",
+    ),
+    "built CSP should have no script hashes",
+  );
+  assert(
+    builtHeaders.includes(
+      "/assets/*\n  Cache-Control: public, max-age=31536000, immutable",
+    ),
+    "immutable Cache-Control for /assets/*",
+  );
+
   // Workers static assets: 100 rules, 2,000 characters a line
   for (const line of lines) {
     assert(line.length <= 2000, `line of ${line.length} characters`);
@@ -224,65 +246,106 @@ function throws(fn, message) {
   throw new Error(message);
 }
 
-Deno.test("client build: main.js and src/ are bundled, the rest copied", () => {
-  for (const path of ["main.js", "src/host.js"]) {
-    assert(Client_IsBundleInput(path), path + " should be bundled");
+Deno.test("client build: Vite consumes main.js, index.html, src/ and static/vendor/", () => {
+  for (
+    const path of [
+      "main.js",
+      "index.html",
+      "src/games/quake/host.js",
+      "src/platform/sys.ts",
+      "src/core/mathlib.ts",
+      "src/platform/browser/host_tick_worker.js",
+      "static/vendor/nipplejs-1.0.4/index.mjs",
+    ]
+  ) {
+    assert(Client_IsBundleInput(path), path + " should be a Vite input");
   }
-  for (const path of ["sw.js", "index.html", "static/vendor/a.js"]) {
-    assert(Client_IsBundleInput(path) === false, path + " should be copied");
+  for (
+    const path of [
+      "sw.js",
+      "manifest.webmanifest",
+      "LICENSE",
+      "static/icon.svg",
+      "static/mainmenu.png",
+      "static/splash/750x1334.png",
+    ]
+  ) {
+    assert(
+      Client_IsBundleInput(path) === false,
+      path + " should be copied as-is",
+    );
   }
 });
 
-Deno.test("client build: the page's import map stays external to the bundle", async () => {
-  const html = await Deno.readTextFile(new URL("index.html", root));
-  const args = Client_BundleArgs(html, "out/main.js");
-  const external = args.filter((_, i) => args[i - 1] === "--external");
-  const map = JSON.parse(
-    /<script type="importmap">([\s\S]*?)<\/script>/.exec(html)[1],
-  );
-  assert(
-    external.join() === Object.keys(map.imports).join(),
-    "external: " + external.join(),
-  );
-  // deno.json maps three to the server's shim
-  assert(args.includes("--no-config"), "deno.json would be read");
-  assert(args.includes("--import-map") === false, "an import map is passed");
-  assert(args.at(-1) === "main.js", "entry: " + args.at(-1));
-});
+Deno.test("client build: Vite output allowlist accepts index.html and hashed assets only", () => {
+  const args = Client_ViteArgs();
+  assert(args[0].endsWith("vite/bin/vite.js"), "vite bin: " + args[0]);
+  assert(args.includes("build"), "missing build subcommand");
+  assert(args.includes("vite.config.ts"), "missing vite.config.ts");
 
-Deno.test("client build: every Worker the engine loads beside itself is placed", async () => {
-  const placed = CLIENT_WORKERS.map((path) => path.split("/").at(-1));
-  const names = [];
-  for await (const entry of Deno.readDir(new URL("src/", root))) {
-    const source = await Deno.readTextFile(new URL("src/" + entry.name, root));
-    names.push(...Client_BundleFileURLs(source));
+  for (
+    const path of [
+      "index.html",
+      "assets/index-D-h1HY7r.js",
+      "assets/index-D-h1HY7r.js.map",
+      "assets/three-PpZa2nll.js",
+      "assets/host_tick_worker-B4ZfpLN3.js",
+      "assets/zip-module-CIooyN6H.wasm",
+      "assets/style-AbCd1234.css",
+      "assets/style-AbCd1234.css.map",
+    ]
+  ) {
+    assert(Client_IsViteAsset(path), path + " should be allowed Vite output");
   }
-  assert(names.length > 0, "no Worker URL found in src/");
-  for (const name of names) assert(placed.includes(name), name + " not placed");
-  for (const path of CLIENT_WORKERS) {
-    // a classic Worker, copied as it is: nothing in it to resolve
-    const source = await Deno.readTextFile(new URL(path, root));
-    assert(/^\s*(import|export)\b/m.test(source) === false, path);
+  for (
+    const path of [
+      "assets/static/pak0.pak",
+      "assets/nested/file.js",
+      "assets/.hidden.js",
+      "src/host.js",
+      "main.js",
+      "static/pak0.pak",
+    ]
+  ) {
+    assert(
+      Client_IsViteAsset(path) === false,
+      path + " should be rejected as Vite output",
+    );
   }
-  throws(
-    () => Client_BundleFileURLs("console.log(import.meta.url)"),
-    "another use of import.meta passed",
-  );
-  throws(
-    () => Client_BundleFileURLs('new URL("../a.js",import.meta.url)'),
-    "a file outside the bundle's folder passed",
-  );
 });
 
 Deno.test("client build: source map names repository paths, selected ones only", () => {
   const repo = new URL("file:///home/someone/engine/");
-  const mapURL = new URL("file:///home/someone/engine/c/dist/main.js.map");
-  const inputs = ["main.js", "src/host.js"];
-  const map = { version: 3, sources: ["../../src/host.js", "../../main.js"] };
+  const mapURL = new URL(
+    "file:///home/someone/engine/cloudflare/client/dist/assets/index-abc.js.map",
+  );
+  const inputs = [
+    "main.js",
+    "src/games/quake/host.js",
+    "src/platform/sys.ts",
+    "static/vendor/nipplejs-1.0.4/index.mjs",
+  ];
+  const map = {
+    version: 3,
+    sources: [
+      "../../../../src/games/quake/host.js",
+      "../../../../src/platform/sys.ts",
+      "../../../../main.js",
+      "../../../../static/vendor/nipplejs-1.0.4/index.mjs",
+      "../../../../node_modules/three/build/three.module.js",
+      "../../../../__vite-browser-external",
+    ],
+  };
   const out = Client_SourceMap(map, mapURL, repo, inputs);
-  assert(out.sources.join() === "src/host.js,main.js", out.sources.join());
+  assert(
+    out.sources.join() ===
+      "src/games/quake/host.js,src/platform/sys.ts,main.js,static/vendor/nipplejs-1.0.4/index.mjs,node_modules/three/build/three.module.js,__vite-browser-external",
+    out.sources.join(),
+  );
   assert(out.version === 3, "fields lost");
-  for (const source of ["../../server/x.js", "../../../other/y.js"]) {
+  for (
+    const source of ["../../../../server/x.js", "../../../../../other/y.js"]
+  ) {
     throws(
       () => Client_SourceMap({ sources: [source] }, mapURL, repo, inputs),
       source + " passed",
@@ -290,42 +353,50 @@ Deno.test("client build: source map names repository paths, selected ones only",
   }
 });
 
-Deno.test("client build: index.html names the bundle's integrity, and the CSP matches", async () => {
-  const html = await Deno.readTextFile(new URL("index.html", root));
-  const integrity = await Client_Integrity(new TextEncoder().encode("abc"));
-  // openssl dgst -sha384 -binary | base64
+Deno.test("client build: Client_IndexAssets and Client_ServiceWorker wire hashed bundles and build id", async () => {
+  const builtHtml = [
+    "<!DOCTYPE html><html><head>",
+    '<script type="module" crossorigin src="./assets/index-D-h1HY7r.js"></script>',
+    '<link rel="modulepreload" crossorigin href="./assets/rolldown-runtime-BLXQ4ufn.js">',
+    '<link rel="modulepreload" crossorigin href="./assets/three-PpZa2nll.js">',
+    "</head><body></body></html>",
+  ].join("\n");
+  const assets = Client_IndexAssets(builtHtml);
   assert(
-    integrity ===
-      "sha384-ywB1P0WjXou1oD1pmsZQBycsMqsO3tFjGotgWkP/W+2AhgcroefMI1i67KE0yCWn",
-    integrity,
+    assets.join() ===
+      "assets/index-D-h1HY7r.js,assets/rolldown-runtime-BLXQ4ufn.js,assets/three-PpZa2nll.js",
+    "assets: " + assets.join(),
   );
-  const url = Client_BundleURL(integrity);
-  assert(url === "main.js?v=ywB1P0WjXou1oD1p", url);
-  assert(
-    Client_BundleURL("sha384-a+b/cdefghijklmnopq") ===
-      "main.js?v=a-b_cdefghijklmn",
-    "the version isn't URL safe",
-  );
-  const built = Client_IndexHtml(html, integrity);
-  assert(
-    built.includes(
-      '<script type="module" src="' + url + '" integrity="' + integrity + '">',
-    ),
-    "no versioned URL and integrity on the script tag",
-  );
-  // the attribute is on no inline script, so their hashes stay
-  assert(
-    await Client_Headers(built) === await Client_Headers(html),
-    "the CSP changed",
-  );
-  throws(() => Client_IndexHtml("<html></html>", integrity), "no tag passed");
+  throws(() => Client_IndexAssets("<html></html>"), "no assets passed");
 
-  // sw.js precaches the same URL, not the plain name as well
   const sw = await Deno.readTextFile(new URL("sw.js", root));
-  const shell = /const SHELL = \[([\s\S]*?)\];/.exec(
-    Client_ServiceWorker(sw, integrity),
-  )[1];
-  assert(shell.includes('"' + url + '"'), "the bundle isn't precached");
-  assert(shell.includes('"main.js"') === false, "the plain name is precached");
-  throws(() => Client_ServiceWorker("", integrity), "no entry passed");
+  const rewritten = Client_ServiceWorker(
+    sw,
+    [...assets, "assets/host_tick_worker-B4ZfpLN3.js"],
+    "deadbeef1234",
+  );
+  const shell = /const SHELL = \[([\s\S]*?)\];/.exec(rewritten)[1];
+  for (const asset of [...assets, "assets/host_tick_worker-B4ZfpLN3.js"]) {
+    assert(shell.includes('"' + asset + '"'), asset + " isn't precached");
+  }
+  assert(
+    shell.includes('"main.js"') === false,
+    "plain main.js still precached",
+  );
+  assert(
+    rewritten.includes('const CACHE_NAME = "icaro-v2-deadbeef1234";'),
+    "CACHE_NAME missing buildId",
+  );
+  throws(
+    () => Client_ServiceWorker(sw, [], "deadbeef1234"),
+    "empty assets passed",
+  );
+  throws(
+    () => Client_ServiceWorker(sw, assets, "bad id!"),
+    "invalid buildId passed",
+  );
+  throws(
+    () => Client_ServiceWorker("", assets, "deadbeef1234"),
+    "missing SHELL passed",
+  );
 });

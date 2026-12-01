@@ -10,11 +10,16 @@ import {
   InsertLinkBefore,
   link_t,
   registered,
-} from "../src/common.js";
-import { COM_AddPack, COM_LoadPackFile } from "../src/pak.js";
+} from "../src/core/common.js";
+import { COM_AddPack, COM_LoadPackFile } from "../src/core/pak.js";
 import { GD_PAK_PATH } from "../server/game_data.js";
-import { CRC_Init, CRC_ProcessByte } from "../src/crc.js";
-import { OFS_PARM0, OFS_PARM1, OFS_PARM2, OFS_RETURN } from "../src/pr_comp.js";
+import { CRC_Init, CRC_ProcessByte } from "../src/core/crc.ts";
+import {
+  OFS_PARM0,
+  OFS_PARM1,
+  OFS_PARM2,
+  OFS_RETURN,
+} from "../src/core/pr_comp.js";
 import {
   pr_builtins,
   PR_GetString,
@@ -25,12 +30,12 @@ import {
   pr_strings_data,
   pr_strings_size,
   sv as progs_sv,
-} from "../src/progs.js";
-import { PF_Format5_1f, PR_InitBuiltins } from "../src/pr_cmds.js";
-import { ED_Free, ED_NewString, PR_AllocEdicts } from "../src/pr_edict.js";
-import { PR_strcmp } from "../src/pr_exec.js";
-import { host_frametime as sv_phys_frametime } from "../src/sv_phys.js";
-import { set_host_frametime } from "../src/host.js";
+} from "../src/core/progs.js";
+import { PF_Format5_1f, PR_InitBuiltins } from "../src/games/quake/pr_cmds.js";
+import { ED_Free, ED_NewString, PR_AllocEdicts } from "../src/core/pr_edict.js";
+import { PR_strcmp } from "../src/core/pr_exec.js";
+import { host_frametime as sv_phys_frametime } from "../src/games/quake/sv_phys.js";
+import { set_host_frametime } from "../src/games/quake/host.js";
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

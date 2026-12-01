@@ -2,7 +2,7 @@
 // frame times: no renderer, no browser.
 
 // vid.js alone hits a pre-existing import cycle (render.js vrect_t TDZ)
-await import("../src/gl_rsurf.js");
+await import("../src/core/gl_rsurf.js");
 const {
   DynRes_Expected,
   DynRes_NewState,
@@ -11,7 +11,7 @@ const {
   DYNRES_STEPS,
   DYNRES_UP_DELAY,
   DYNRES_UP_DELAY_MAX,
-} = await import("../src/vid_dynres.js");
+} = await import("../src/core/vid_dynres.js");
 
 /**
  * Feeds frames for `seconds`. `interval` is a number or a function of the
@@ -172,9 +172,9 @@ Deno.test("a reset keeps the level, the back-off and the refresh interval", () =
   if (DynRes_Sample(st, clock.t + 5, 72) !== -1) throw new Error("sampled");
 });
 
-const { VID_SetTestRenderer } = await import("../src/vid.js");
+const { VID_SetTestRenderer } = await import("../src/platform/browser/vid.js");
 const { VID_DynResFrame, dynres_state, vid_dynres } = await import(
-  "../src/vid_dynres.js"
+  "../src/core/vid_dynres.js"
 );
 
 /** A renderer stub that records setPixelRatio, with a DPR 2 window. */
@@ -201,7 +201,7 @@ function withRenderer(basescale, fn) {
 }
 
 Deno.test("VID_SetDynamicScale multiplies ?scale= and skips XR", async () => {
-  const vid = await import("../src/vid.js");
+  const vid = await import("../src/platform/browser/vid.js");
   withRenderer(0.5, (r, calls) => {
     vid.VID_SetDynamicScale(0.7);
     if (!near(vid.vid_renderscale, 0.35)) throw new Error("product");
@@ -216,7 +216,7 @@ Deno.test("VID_SetDynamicScale multiplies ?scale= and skips XR", async () => {
 });
 
 Deno.test("VID_DynResFrame puts the full scale back when off or held", async () => {
-  const vid = await import("../src/vid.js");
+  const vid = await import("../src/platform/browser/vid.js");
   withRenderer(1, (_r, calls) => {
     vid_dynres.value = 0;
     VID_DynResFrame(72, false);

@@ -2,13 +2,13 @@
 // order, the music command and its music_* companions, snd_umx.c's container
 // parsing, and the tracker player (with a stand-in for libopenmpt).
 
-const cmd = await import("../src/cmd.js");
-const cd_audio = await import("../src/cd_audio.js");
-const bgm_tracker = await import("../src/bgm_tracker.js");
-const snd_dma = await import("../src/snd_dma.js");
-const sound = await import("../src/sound.js");
-const pak = await import("../src/pak.js");
-const { UMX_FindMusic, UMX_GetFCI } = await import("../src/snd_umx.js");
+const cmd = await import("../src/core/cmd.js");
+const cd_audio = await import("../src/platform/browser/cd_audio.js");
+const bgm_tracker = await import("../src/platform/browser/bgm_tracker.js");
+const snd_dma = await import("../src/core/snd_dma.js");
+const sound = await import("../src/core/sound.js");
+const pak = await import("../src/core/pak.js");
+const { UMX_FindMusic, UMX_GetFCI } = await import("../src/core/snd_umx.js");
 const { fci, makeMOD, makeUMX, makeWAV } = await import("./music_fixtures.js");
 
 function assertEqual(actual, expected, message) {

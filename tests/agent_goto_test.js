@@ -10,8 +10,8 @@ import {
   Agent_NavGraph,
   GOTO_DEFAULT_TICS,
   GOTO_MAX_TICS,
-} from "../src/agent.js";
-import { NAV_NODE_EXIT } from "../src/nav.js";
+} from "../src/games/quake/agent.js";
+import { NAV_NODE_EXIT } from "../src/games/quake/nav.js";
 import { GD_MAPS } from "../server/game_data.js";
 
 function assert(cond, message) {

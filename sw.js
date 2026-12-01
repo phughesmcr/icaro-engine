@@ -1,6 +1,6 @@
 // Icaro Engine service worker: offline play and instant repeat launches
 // (docs/mobile-roadmap.md, item 9). Web-only addition with no Quake
-// equivalent. index.html registers it.
+// equivalent. main.js registers it.
 //
 // What it caches, and how:
 // - Music in static/music/ (a player's own static/music/trackNN.ogg or .mp3):
@@ -18,11 +18,16 @@
 //   less than MUSIC_RESERVE_BYTES of the storage quota free; it still streams.
 //   A rip replaced under the same name stays cached until the site's data is
 //   cleared or MUSIC_CACHE_NAME is bumped.
-// - Everything else on this origin (index.html, main.js, src/, the libraries
-//   in static/vendor/, icons, loose maps): network first, so a deploy reaches
-//   players on their next online launch and every module of one load comes
-//   from the same version. A successful response is copied into the cache;
-//   offline, the cached copy is served. These fetches (and the install and cache-urls copies) use
+// - Content-hashed Vite build assets in assets/ (matching
+//   -<hash>.(js|css|wasm)): cache first (immutable). Each deploy writes a new
+//   build id into CACHE_NAME, so stale hashed chunks from older deploys are
+//   purged automatically on activate while repeat visits load instantly with
+//   zero network round-trips.
+// - Everything else on this origin (index.html, main.js, src/, icons, loose
+//   maps): network first, so a deploy reaches players on their next online
+//   launch and every module of one load comes from the same version. A
+//   successful response is copied into the cache; offline, the cached copy is
+//   served. These fetches (and the install and cache-urls copies) use
 //   cache: "no-cache", so the browser's HTTP cache is revalidated, not
 //   trusted: a server that sends no Cache-Control (deno task serve, before it
 //   sent one) lets Chromium keep a module heuristically fresh, and every local
@@ -59,8 +64,9 @@ const MUSIC_MAX_BYTES = 64 * 1024 * 1024;
 // Quota left for the game: a full origin couldn't cache a new deploy
 const MUSIC_RESERVE_BYTES = 50 * 1024 * 1024;
 
-// A built client (cloudflare/client/build.js) lists its bundle here as
-// main.js?v=<part of its hash>, the URL its index.html loads
+// A built client (cloudflare/client/build.js) replaces "main.js" here with
+// Vite's content-hashed entry and preloaded assets from dist/index.html, and
+// appends a build id to CACHE_NAME so older deploy caches purge on activate.
 const SHELL = [
   "./",
   "index.html",
@@ -80,6 +86,8 @@ const OFFLINE_MUSIC_DIR = "static/music/";
 // The LibreQuake download and a developer's unpacked copy (src/librequake.js)
 const LIBREQUAKE_DIR = "static/librequake/";
 const MEDIA_EXT = /\.(ogg|mp3|wav|flac|opus|m4a)$/i;
+// Vite content-hashed immutable bundles under <scope>assets/
+const IMMUTABLE_ASSET = /^assets\/[^/]+-[A-Za-z0-9_-]{8,}\.(js|css|wasm)$/;
 
 function scopeURL() {
   return new URL(
@@ -93,7 +101,7 @@ function sameOrigin(url) {
   return url.origin === self.location.origin;
 }
 
-// How to answer a GET: 'music', 'network', 'passthrough'
+// How to answer a GET: 'immutable', 'music', 'network', 'passthrough'
 // or null (let the browser handle it). Exported for tests through self.
 function SW_Route(request) {
   if (request.method !== "GET") return null;
@@ -117,6 +125,9 @@ function SW_Route(request) {
 
   if (request.headers.has("range")) return "passthrough";
   if (!url.pathname.startsWith(scope.pathname)) return null;
+  if (IMMUTABLE_ASSET.test(url.pathname.slice(scope.pathname.length))) {
+    return "immutable";
+  }
   return "network";
 }
 
@@ -427,7 +438,24 @@ async function SW_Music(request, event) {
   });
 }
 
+// Content-hashed build assets (assets/*-<hash>.{js,css,wasm}) are immutable:
+// serve cache-first without hitting the network, and populate on first fetch.
+async function SW_Immutable(request) {
+  const cache = await caches.open(CACHE_NAME);
+  const cached = await cache.match(request.url);
+  if (cached !== undefined) return cached;
+
+  try {
+    const response = await fetch(request);
+    await putIfOk(cache, request.url, response.clone());
+    return response;
+  } catch {
+    return offlineResponse();
+  }
+}
+
 const handlers = {
+  immutable: SW_Immutable,
   music: SW_Music,
   network: SW_Network,
   passthrough: SW_Passthrough,
@@ -453,14 +481,16 @@ async function SW_CacheURLs(urls) {
       continue;
     }
 
-    if (route !== "network") continue;
+    if (route !== "network" && route !== "immutable") continue;
     // other media the page streamed
     if (MEDIA_EXT.test(new URL(request.url).pathname)) continue;
     if (await cache.match(request.url) !== undefined) continue;
 
     try {
-      // the page's own copy may have come from a stale HTTP cache entry
-      await putIfOk(cache, request.url, await fetch(request, REVALIDATE));
+      // Non-immutable files revalidate to avoid stale HTTP cache entries;
+      // content-hashed assets are immutable and may reuse the HTTP cache.
+      const init = route === "immutable" ? undefined : REVALIDATE;
+      await putIfOk(cache, request.url, await fetch(request, init));
     } catch {
       // offline or blocked: it will be cached when next fetched
     }
@@ -508,10 +538,28 @@ self.addEventListener("activate", (event) => {
   })());
 });
 
+// ?sw=off on a navigation turns the worker off here as well as in main.js:
+// a broken cached shell or main.js could otherwise keep the way out from
+// running. The worker unregisters and leaves the requests it sees after that
+// to the network (until the browser stops it: a restarted worker has
+// forgotten, but is gone once the page closes); its caches stay, for a later
+// registration.
+let swOff = false;
+
 self.addEventListener("fetch", (event) => {
-  const route = SW_Route(event.request);
+  if (swOff === true) return;
+  const request = event.request;
+  if (
+    request.mode === "navigate" &&
+    new URL(request.url).searchParams.get("sw") === "off"
+  ) {
+    swOff = true;
+    event.waitUntil(self.registration.unregister());
+    return;
+  }
+  const route = SW_Route(request);
   if (route === null) return;
-  event.respondWith(handlers[route](event.request, event));
+  event.respondWith(handlers[route](request, event));
 });
 
 self.addEventListener("message", (event) => {

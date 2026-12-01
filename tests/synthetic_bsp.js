@@ -1,7 +1,7 @@
 // Synthetic BSP29, BSP2 and 2PSB maps for tests. Commercial map data must never be
 // committed, so tests build what they need from a description.
 
-import * as bspfile from "../src/bspfile.js";
+import * as bspfile from "../src/core/bspfile.ts";
 
 // Synthetic BSP builder: one description, written as BSP29, BSP2 or 2PSB.
 // bspx, if given, is [ [ name, Uint8Array ] ]: a BSPX lump table and its

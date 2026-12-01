@@ -3,9 +3,9 @@
 // with scr_usekfont). The expected strings were worked out by hand from
 // Ironwail's C, not taken from the port's output.
 
-const common = await import("../src/common.js");
-const draw = await import("../src/gl_draw.js");
-const scr = await import("../src/gl_screen.js");
+const common = await import("../src/core/common.js");
+const draw = await import("../src/core/gl_draw.js");
+const scr = await import("../src/games/quake/gl_screen.js");
 
 globalThis.window ??= { devicePixelRatio: 1 }; // gl_draw.js sizes the UI from it
 

@@ -1,0 +1,424 @@
+// Narrow transport channel interface, shared ICARO handshake framing/validation,
+// and shared sequencing + bounded receive queue for WebRTC, WebSocket,
+// and WebTransport network drivers (platform layer, target-neutral).
+
+import {
+  WT_BuildHandshakeReplyFrame,
+  WT_BuildHelloFrame,
+  WT_HANDSHAKE_ACCEPT,
+  WT_HANDSHAKE_REJECT,
+  WT_PACKET_HEADER_BYTES,
+  WT_PACKET_MAGIC,
+  WT_ParseHandshakeReply,
+  WT_ParseHello,
+  WT_PROTOCOL_VERSION,
+} from "./net_framing.ts";
+
+/** Narrow byte-packet channel implemented by browser/server/worker transports. */
+export interface PacketChannel {
+  sendReliable(data: Uint8Array): void;
+  sendUnreliable(data: Uint8Array): void;
+  close(): void;
+  bufferedAmount(): number;
+  maxDatagram: number;
+}
+
+/** Queued inbound packet awaiting delivery to QGetMessage. */
+export interface PendingPacket {
+  reliable: boolean;
+  data: Uint8Array;
+}
+
+/** Minimal socket fields updated by transport sequencing. */
+export interface SequencedSocket {
+  sendSequence: number;
+  receiveSequence: number;
+  unreliableReceiveSequence: number;
+  ackSequence: number;
+  hasAck?: boolean;
+}
+
+/** Server-side validation result for a client ICARO hello payload. */
+export type HelloValidation =
+  | { ok: true; version: number }
+  | { ok: false; version: number; logReason: string; rejectReason: string };
+
+/** Client-side parsed result for a server ICARO handshake reply payload. */
+export type HandshakeReplyCheck =
+  | {
+    ok: true;
+    accepted: boolean;
+    version: number;
+    versionMismatch: boolean;
+    reason: string;
+  }
+  | { ok: false; error: string };
+
+/** Default inbound queue caps (reliable messages; consecutive unreliables coalesce). */
+export const MAX_PENDING_MESSAGES_CLIENT = 4096;
+export const MAX_PENDING_MESSAGES_SERVER = 1024;
+export const MAX_PENDING_MESSAGES_WT_SERVER = 256;
+
+/** Signed 32-bit wrap-safe sequence comparison (sequence > current). */
+export function NetChannel_IsNewerSequence(
+  sequence: number,
+  current: number,
+): boolean {
+  return ((sequence - current) | 0) > 0;
+}
+
+/** Initializes sequence counters on a newly accepted/connected qsocket. */
+export function NetChannel_InitSocketSequence(
+  sock: SequencedSocket,
+  setHasAck = false,
+): void {
+  sock.sendSequence = 0;
+  sock.receiveSequence = -1;
+  sock.unreliableReceiveSequence = -1;
+  sock.ackSequence = -1;
+  if (setHasAck) {
+    sock.hasAck = false;
+  }
+}
+
+/** Builds a client hello, length-prefixed for streams or bare for message transports. */
+export function NetChannel_BuildHello(framed = false): Uint8Array {
+  const frame = WT_BuildHelloFrame();
+  return framed ? frame : frame.subarray(2);
+}
+
+/** Builds a server handshake reply, length-prefixed or bare. */
+export function NetChannel_BuildHandshakeReply(
+  status: number,
+  reason = "",
+  framed = false,
+): Uint8Array {
+  const frame = WT_BuildHandshakeReplyFrame(status, reason);
+  return framed ? frame : frame.subarray(2);
+}
+
+/** Builds an accept reply frame or bare payload. */
+export function NetChannel_BuildAcceptReply(framed = false): Uint8Array {
+  return NetChannel_BuildHandshakeReply(WT_HANDSHAKE_ACCEPT, "", framed);
+}
+
+/** Builds a reject reply frame or bare payload. */
+export function NetChannel_BuildRejectReply(
+  reason: string,
+  framed = false,
+): Uint8Array {
+  return NetChannel_BuildHandshakeReply(WT_HANDSHAKE_REJECT, reason, framed);
+}
+
+/** Validates an incoming client hello (Uint8Array, ArrayBuffer, or invalid input). */
+export function NetChannel_ValidateClientHello(raw: unknown): HelloValidation {
+  let bytes: Uint8Array | null = null;
+  if (raw instanceof Uint8Array) {
+    bytes = raw;
+  } else if (raw instanceof ArrayBuffer) {
+    bytes = new Uint8Array(raw);
+  }
+  const version = bytes !== null ? WT_ParseHello(bytes) : -1;
+  if (version === WT_PROTOCOL_VERSION) {
+    return { ok: true, version };
+  }
+  return {
+    ok: false,
+    version,
+    logReason: version < 0 ? "no handshake" : "protocol version " + version,
+    rejectReason: version < 0 ?
+      "Protocol mismatch: update your client" :
+      "Protocol version " + version + " not supported (server uses " +
+      WT_PROTOCOL_VERSION + ")",
+  };
+}
+
+/** Parses and validates a server handshake reply payload on the client. */
+export function NetChannel_ParseHandshakeReply(
+  payload: Uint8Array | null | undefined,
+  invalidMessage = "invalid handshake reply",
+): HandshakeReplyCheck {
+  const reply = WT_ParseHandshakeReply(payload);
+  if (reply === null) {
+    return { ok: false, error: invalidMessage };
+  }
+  const accepted = reply.status !== WT_HANDSHAKE_REJECT;
+  const reason = reply.reason.length > 0 ? reply.reason : "Connection refused";
+  return {
+    ok: true,
+    accepted,
+    version: reply.version,
+    versionMismatch: reply.version !== WT_PROTOCOL_VERSION,
+    reason,
+  };
+}
+
+/** Prefixes a packet with a 16-bit little-endian length for stream transports. */
+export function NetChannel_FramePacket(packet: Uint8Array): Uint8Array {
+  const frame = new Uint8Array(2 + packet.length);
+  frame[0] = packet.length & 0xff;
+  frame[1] = (packet.length >> 8) & 0xff;
+  frame.set(packet, 2);
+  return frame;
+}
+
+export interface SequencerOptions {
+  /** Cap on queued messages (0 disables hard overflow rejection; streams pause instead). */
+  maxPendingMessages?: number;
+  /** Existing pending queue array to wrap (preserves external references in tests). */
+  queue?: PendingPacket[];
+}
+
+export interface NextSequencedPacket {
+  reliable: boolean;
+  payload: Uint8Array;
+}
+
+/**
+ * Shared sequencing, ack tracking, and bounded receive queue for a single
+ * connection across reliable and unreliable lanes.
+ */
+export class NetChannel_Sequencer {
+  readonly pendingMessages: PendingPacket[];
+  readonly maxPendingMessages: number;
+  peerSequenced = false;
+  reliableSequenceValid = false;
+  unreliableSequenceValid = false;
+  hasReceivedSequence = false;
+  highestReceivedSequence = -1;
+  // nextPacket's result, reused for every packet (Golden Rule #4)
+  private readonly next: NextSequencedPacket = {
+    reliable: false,
+    payload: new Uint8Array(0),
+  };
+
+  constructor(options: SequencerOptions = {}) {
+    this.maxPendingMessages = options.maxPendingMessages ?? 0;
+    this.pendingMessages = options.queue ?? [];
+  }
+
+  get pendingCount(): number {
+    return this.pendingMessages.length;
+  }
+
+  /**
+   * Queues an inbound packet. Consecutive unreliable packets coalesce in place
+   * so stale updates never grow the queue. Returns false if maxPendingMessages
+   * is positive and the queue is at capacity.
+   */
+  push(reliable: boolean, data: Uint8Array): boolean {
+    const queue = this.pendingMessages;
+    if (!reliable && queue.length > 0 && !queue[queue.length - 1].reliable) {
+      queue[queue.length - 1].data = data;
+      return true;
+    }
+    if (
+      this.maxPendingMessages > 0 && queue.length >= this.maxPendingMessages
+    ) {
+      return false;
+    }
+    queue.push({ reliable, data });
+    return true;
+  }
+
+  /**
+   * Dequeues the next packet. For unreliable packets, advances past any
+   * immediately following unreliable packets to deliver only the newest one
+   * before the next reliable packet.
+   */
+  shift(): PendingPacket | null {
+    const queue = this.pendingMessages;
+    if (queue.length === 0) return null;
+    let msg = queue.shift()!;
+    if (!msg.reliable) {
+      while (queue.length > 0 && !queue[0].reliable) {
+        msg = queue.shift()!;
+      }
+    }
+    return msg;
+  }
+
+  /** Drops all queued inbound packets. */
+  clear(): void {
+    this.pendingMessages.length = 0;
+  }
+
+  /** Highest sequence received on either lane (shared ack across lanes). */
+  ackSequence(sock: SequencedSocket): number {
+    if (this.hasReceivedSequence) {
+      return this.highestReceivedSequence | 0;
+    }
+    return sock.receiveSequence | 0;
+  }
+
+  /**
+   * Strips the 9-byte sequencing header, updates socket sequence/ack state,
+   * and drops stale or reordered packets. Returns the Quake payload or null.
+   */
+  parseIncoming(
+    sock: SequencedSocket,
+    packet: Uint8Array,
+    reliable: boolean,
+    setHasAck = false,
+  ): Uint8Array | null {
+    if (
+      packet.length < WT_PACKET_HEADER_BYTES || packet[0] !== WT_PACKET_MAGIC
+    ) {
+      return packet;
+    }
+
+    const view = new DataView(
+      packet.buffer,
+      packet.byteOffset,
+      packet.byteLength,
+    );
+    const sequence = view.getUint32(1, true) | 0;
+    const acknowledged = view.getUint32(5, true) | 0;
+
+    if (
+      !this.peerSequenced ||
+      NetChannel_IsNewerSequence(acknowledged, sock.ackSequence | 0)
+    ) {
+      sock.ackSequence = acknowledged;
+    }
+    if (setHasAck) {
+      sock.hasAck = true;
+    }
+    this.peerSequenced = true;
+
+    if (reliable) {
+      if (
+        this.reliableSequenceValid &&
+        !NetChannel_IsNewerSequence(sequence, sock.receiveSequence | 0)
+      ) {
+        return null;
+      }
+      sock.receiveSequence = sequence;
+      this.reliableSequenceValid = true;
+    } else {
+      if (
+        this.unreliableSequenceValid &&
+        !NetChannel_IsNewerSequence(
+          sequence,
+          sock.unreliableReceiveSequence | 0,
+        )
+      ) {
+        return null;
+      }
+      sock.unreliableReceiveSequence = sequence;
+      this.unreliableSequenceValid = true;
+    }
+
+    if (
+      !this.hasReceivedSequence ||
+      NetChannel_IsNewerSequence(sequence, this.highestReceivedSequence | 0)
+    ) {
+      this.highestReceivedSequence = sequence;
+    }
+    this.hasReceivedSequence = true;
+
+    return packet.subarray(WT_PACKET_HEADER_BYTES);
+  }
+
+  /**
+   * Drains the queue until a non-stale packet is parsed, or null when empty.
+   * The result is the same object every call: read it before calling again.
+   * onAfterShift(ctx) runs after each coalesced shift (for stream
+   * flow-control resume); pass a module-level function and its context
+   * rather than a new closure each call.
+   */
+  nextPacket<T>(
+    sock: SequencedSocket,
+    setHasAck = false,
+    onAfterShift?: (ctx: T) => void,
+    ctx?: T,
+  ): NextSequencedPacket | null {
+    while (this.pendingMessages.length > 0) {
+      const msg = this.shift()!;
+      if (onAfterShift !== undefined) onAfterShift(ctx as T);
+      const payload = this.parseIncoming(
+        sock,
+        msg.data,
+        msg.reliable,
+        setHasAck,
+      );
+      if (payload === null) continue;
+      const next = this.next;
+      next.reliable = msg.reliable;
+      next.payload = payload;
+      return next;
+    }
+    return null;
+  }
+
+  /**
+   * Writes [magic:1][seq:4][ack:4][payload] into a pre-allocated scratch buffer
+   * at `offset` (zero allocations in hot paths) and advances sock.sendSequence.
+   * Returns the sequence number written.
+   */
+  writePacketInto(
+    sock: SequencedSocket,
+    target: Uint8Array,
+    targetView: DataView,
+    offset: number,
+    payload: Uint8Array,
+    length: number,
+  ): number {
+    const sequence = sock.sendSequence | 0;
+    const acknowledged = this.ackSequence(sock);
+
+    target[offset] = WT_PACKET_MAGIC;
+    targetView.setUint32(offset + 1, sequence >>> 0, true);
+    targetView.setUint32(offset + 5, acknowledged >>> 0, true);
+    target.set(payload.subarray(0, length), offset + WT_PACKET_HEADER_BYTES);
+
+    sock.sendSequence = (sequence + 1) | 0;
+    return sequence;
+  }
+
+  /**
+   * Allocates an owned sequenced packet (used by async stream/datagram writers).
+   * When forceHeader is false and the peer has never sent a sequenced header,
+   * returns a legacy headerless copy.
+   */
+  buildPacket(
+    sock: SequencedSocket,
+    payload: Uint8Array,
+    length: number,
+    forceHeader = false,
+  ): Uint8Array {
+    if (!forceHeader && !this.peerSequenced) {
+      const legacy = new Uint8Array(length);
+      legacy.set(payload.subarray(0, length), 0);
+      return legacy;
+    }
+    const packet = new Uint8Array(WT_PACKET_HEADER_BYTES + length);
+    const view = new DataView(
+      packet.buffer,
+      packet.byteOffset,
+      packet.byteLength,
+    );
+    this.writePacketInto(sock, packet, view, 0, payload, length);
+    return packet;
+  }
+}
+
+/**
+ * Returns conn.sequencer, lazily creating one backed by conn.pendingMessages
+ * for minimal synthetic test fixtures that construct plain driverdata objects.
+ */
+export function NetChannel_EnsureSequencer(
+  conn: {
+    sequencer?: NetChannel_Sequencer;
+    pendingMessages?: PendingPacket[];
+  },
+  maxPendingMessages = 0,
+): NetChannel_Sequencer {
+  if (conn.sequencer === undefined) {
+    conn.sequencer = new NetChannel_Sequencer({
+      maxPendingMessages,
+      queue: conn.pendingMessages,
+    });
+  }
+  return conn.sequencer;
+}

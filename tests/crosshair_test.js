@@ -2,13 +2,13 @@
 // is drawn at the centre of scr_vrect, ignores cl_crossx/cl_crossy and shows
 // during demo playback.
 
-await import("../src/gl_rsurf.js");
+await import("../src/core/gl_rsurf.js");
 globalThis.window = { devicePixelRatio: 1 }; // gl_draw.js sizes the virtual screen from it
 
-const draw = await import("../src/gl_draw.js");
-const scr = await import("../src/gl_screen.js");
-const view = await import("../src/view.js");
-const cvar = await import("../src/cvar.js");
+const draw = await import("../src/core/gl_draw.js");
+const scr = await import("../src/games/quake/gl_screen.js");
+const view = await import("../src/games/quake/view.js");
+const cvar = await import("../src/core/cvar.js");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

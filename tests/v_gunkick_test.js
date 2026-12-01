@@ -2,16 +2,18 @@
 // lerped over 0.1 s from the previous server punchangle.
 
 // Bootstrap the client renderer graph in its established safe import order.
-await import("../src/gl_rsurf.js");
+await import("../src/core/gl_rsurf.js");
 
 const { V_AddPunchAngles, V_UpdatePunchAngles, V_ResetPunchAngles, v_gunkick } =
-  await import("../src/view.js");
-const { cl } = await import("../src/client.js");
-const { Cvar_RegisterVariable, Cvar_SetValue } = await import("../src/cvar.js");
-const { CL_ParseClientdata } = await import("../src/cl_parse.js");
-const net = await import("../src/net.js");
-const common = await import("../src/common.js");
-const { SU_PUNCH1 } = await import("../src/protocol.js");
+  await import("../src/games/quake/view.js");
+const { cl } = await import("../src/games/quake/client.js");
+const { Cvar_RegisterVariable, Cvar_SetValue } = await import(
+  "../src/core/cvar.js"
+);
+const { CL_ParseClientdata } = await import("../src/games/quake/cl_parse.js");
+const net = await import("../src/core/net.js");
+const common = await import("../src/core/common.js");
+const { SU_PUNCH1 } = await import("../src/games/quake/protocol.js");
 
 function assertNear(actual, expected, message) {
   if (Math.abs(actual - expected) > 1e-4) {

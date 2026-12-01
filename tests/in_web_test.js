@@ -1,9 +1,9 @@
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/gl_rsurf.js");
+await import("../src/core/gl_rsurf.js");
 
-const { sensitivity } = await import("../src/cl_main.js");
-const cvar = await import("../src/cvar.js");
-const input = await import("../src/in_web.js");
+const { sensitivity } = await import("../src/games/quake/cl_main.js");
+const cvar = await import("../src/core/cvar.js");
+const input = await import("../src/platform/browser/in_web.js");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

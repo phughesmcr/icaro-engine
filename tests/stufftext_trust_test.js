@@ -10,9 +10,9 @@ import {
   CL_ParseServerMessage,
   CL_ParseStuffText,
   CL_StuffTextIsLocal,
-} from "../src/cl_parse.js";
-import { CL_Disconnect } from "../src/cl_main.js";
-import { cl, cls, CSHIFT_BONUS } from "../src/client.js";
+} from "../src/games/quake/cl_parse.js";
+import { CL_Disconnect } from "../src/games/quake/cl_main.js";
+import { cl, cls, CSHIFT_BONUS } from "../src/games/quake/client.js";
 import {
   Cbuf_AddText,
   Cbuf_Execute,
@@ -21,17 +21,21 @@ import {
   Cmd_Argv,
   Cmd_ExecuteString,
   src_command,
-} from "../src/cmd.js";
-import { MSG_WriteByte, MSG_WriteString, SZ_Clear } from "../src/common.js";
-import { net_message } from "../src/net.js";
-import { svc_stufftext } from "../src/protocol.js";
-import { Cvar_FindVar, Cvar_WriteVariables } from "../src/cvar.js";
-import { Con_SetAgentHook } from "../src/console.js";
-import { Host_WriteConfiguration } from "../src/host.js";
-import { K_F11, K_F12, keybindings } from "../src/keys.js";
-import { in_attack } from "../src/cl_input.js";
-import { Fog_GetState } from "../src/gl_fog.js";
-import { sv } from "../src/server.js";
+} from "../src/core/cmd.js";
+import {
+  MSG_WriteByte,
+  MSG_WriteString,
+  SZ_Clear,
+} from "../src/core/common.js";
+import { net_message } from "../src/core/net.js";
+import { svc_stufftext } from "../src/games/quake/protocol.js";
+import { Cvar_FindVar, Cvar_WriteVariables } from "../src/core/cvar.js";
+import { Con_SetAgentHook } from "../src/core/console.js";
+import { Host_WriteConfiguration } from "../src/games/quake/host.js";
+import { K_F11, K_F12, keybindings } from "../src/core/keys.js";
+import { in_attack } from "../src/games/quake/cl_input.js";
+import { Fog_GetState } from "../src/core/gl_fog.js";
+import { sv } from "../src/games/quake/server.js";
 import { GD_MAPS } from "../server/game_data.js";
 
 function assert(cond, message) {

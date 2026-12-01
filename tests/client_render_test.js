@@ -1,15 +1,15 @@
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/gl_rsurf.js");
+await import("../src/core/gl_rsurf.js");
 
-const glquake = await import("../src/glquake.js");
-const { R183_MESHLAMBERT_FRAGMENT } = await import("./three_r183_shaders.js");
-const gl_rlight = await import("../src/gl_rlight.js");
-const r_part = await import("../src/r_part.js");
-const view = await import("../src/view.js");
+const glquake = await import("../src/core/glquake.js");
+const gl_rlight = await import("../src/core/gl_rlight.js");
+const gl_materials = await import("../src/core/gl_materials.ts");
+const r_part = await import("../src/core/r_part.js");
+const view = await import("../src/games/quake/view.js");
 const THREE = await import("three");
-const { cl, cls, cl_dlights } = await import("../src/client.js");
-const { sv } = await import("../src/server.js");
-const { r_origin } = await import("../src/render.js");
+const { cl, cls, cl_dlights } = await import("../src/games/quake/client.js");
+const { sv } = await import("../src/games/quake/server.js");
+const { r_origin } = await import("../src/core/render.js");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {
@@ -25,7 +25,7 @@ function assertNear(actual, expected, message, epsilon = 1e-6) {
   }
 }
 
-Deno.test("dynamic light brightness comes from the radius, not the time left", () => {
+Deno.test("dynamic light corona scale comes from radius, not time left, with zero PointLights", () => {
   const oldFlashblend = glquake.gl_flashblend.value;
   const oldTime = cl.time;
   const oldOrigin = new Float32Array(r_origin);
@@ -53,39 +53,30 @@ Deno.test("dynamic light brightness comes from the radius, not the time left", (
 
     light.die = 10.1;
     gl_rlight.R_RenderDlights(cl, scene);
-    assertEqual(scene.children.length, 1, "light attached");
-    const pointLight = scene.children[0];
-    const shortLived = pointLight.intensity;
+    assertEqual(scene.children.length, 1, "corona attached");
+    const corona = scene.children[0];
+    assertEqual(corona instanceof THREE.Sprite, true, "additive corona sprite");
+    const shortLivedScale = corona.scale.x;
+    assertNear(
+      shortLivedScale,
+      200 * 0.35 * 2,
+      "corona diameter matches radius",
+    );
 
     light.die = 10.5;
     gl_rlight.R_RenderDlights(cl, scene);
-    assertNear(
-      pointLight.intensity,
-      shortLived,
-      "intensity independent of die",
-    );
-    assertNear(
-      pointLight.intensity,
-      200 * (2 * Math.PI / 255) * 0.625,
-      "intensity matches the lightmap scale",
-    );
-    assertNear(pointLight.distance, 200 - 32, "reach stops at minlight");
-    assertEqual(pointLight.decay, 0, "no inverse-square falloff");
+    assertNear(corona.scale.x, shortLivedScale, "scale independent of die");
 
     light.radius = 100;
     gl_rlight.R_RenderDlights(cl, scene);
-    assertNear(
-      pointLight.intensity,
-      shortLived / 2,
-      "intensity scales with radius",
-    );
+    assertNear(corona.scale.x, shortLivedScale / 2, "scale halves with radius");
 
     light.radius = 30;
     gl_rlight.R_RenderDlights(cl, scene);
     assertEqual(
       scene.children.length,
       0,
-      "radius inside minlight adds no light",
+      "radius inside minlight adds no corona",
     );
   } finally {
     glquake.gl_flashblend.value = oldFlashblend;
@@ -117,54 +108,16 @@ Deno.test("cshift percent truncates like a C int", () => {
   }
 });
 
-Deno.test("particle shader patch applies the GLQuake size curve", () => {
-  const shader = {
-    uniforms: {},
-    vertexShader: [
-      "uniform float size;",
-      "uniform float scale;",
-      "void main() {",
-      "\tgl_PointSize = size;",
-      "\t#ifdef USE_SIZEATTENUATION",
-      "\t\tbool isPerspective = isPerspectiveMatrix( projectionMatrix );",
-      "\t\tif ( isPerspective ) gl_PointSize *= ( scale / - mvPosition.z );",
-      "\t#endif",
-      "}",
-    ].join("\n"),
-  };
-
-  r_part.R_PatchParticleShader(shader);
-
-  assertEqual(
-    shader.uniforms.quakeUnits != null,
-    true,
-    "quakeUnits uniform bound",
-  );
-  assertEqual(
-    shader.vertexShader.includes("uniform float quakeUnits;"),
-    true,
-    "uniform declared",
-  );
-  assertEqual(
-    shader.vertexShader.includes("1.0 + qdepth * 0.004"),
-    true,
-    "distance growth",
-  );
-  assertEqual(
-    shader.vertexShader.includes("qdepth < 20.0"),
-    true,
-    "near clamp",
-  );
-  assertEqual(
-    shader.vertexShader.includes("projectionMatrix[ 1 ][ 1 ]"),
-    true,
-    "world-size projection",
-  );
-  assertEqual(
-    shader.vertexShader.includes("( scale / - mvPosition.z );"),
-    false,
-    "stock attenuation replaced",
-  );
+Deno.test("particle TSL material configures instanced SpriteNodeMaterial with scaleNode", () => {
+  r_part.R_InitParticles();
+  const mat = r_part.R_GetParticleMaterial();
+  assertEqual(mat.isSpriteNodeMaterial, true, "SpriteNodeMaterial");
+  assertEqual(mat.positionNode !== null, true, "TSL positionNode bound");
+  assertEqual(mat.scaleNode !== null, true, "TSL scaleNode bound");
+  assertEqual(mat.colorNode !== null, true, "TSL colorNode bound");
+  assertEqual(mat.opacityNode !== null, true, "TSL opacityNode bound");
+  assertEqual(mat.transparent, true, "transparent");
+  assertEqual(mat.depthWrite, false, "depthWrite off");
 });
 
 Deno.test("view effects use entity state when prediction is not running", () => {
@@ -185,85 +138,52 @@ Deno.test("view effects use entity state when prediction is not running", () => 
   }
 });
 
-Deno.test("lightmap shader patch modulates on encoded values, as GLQuake", async () => {
-  const { R_PatchLightmapShader } = await import("../src/gl_rsurf.js");
-  const shader = { uniforms: {}, fragmentShader: R183_MESHLAMBERT_FRAGMENT };
+Deno.test("world lightmap TSL material configures encoded lightmap combine and cvars", () => {
+  const diffuse = new THREE.DataTexture(
+    new Uint8Array(4),
+    1,
+    1,
+    THREE.RGBAFormat,
+  );
+  const lmTex = new THREE.DataTexture(
+    new Uint8Array(4),
+    1,
+    1,
+    THREE.RGBAFormat,
+  );
+  const fbTex = new THREE.DataTexture(
+    new Uint8Array(4),
+    1,
+    1,
+    THREE.RGBAFormat,
+  );
 
-  R_PatchLightmapShader(shader);
+  const mat = gl_materials.GL_CreateWorldMaterial({
+    diffuseMap: diffuse,
+    lightmapTex: lmTex,
+    fullbrightMap: fbTex,
+  });
 
-  const fs = shader.fragmentShader;
-  const at = (text) => {
-    const i = fs.indexOf(text);
-    if (i === -1) throw new Error(`missing: ${text}`);
-    return i;
-  };
-  assertEqual(shader.uniforms.quakeLightmapScale != null, true, "uniform");
-  at("uniform float quakeLightmapScale;");
-  // Three's lightmap irradiance is gone: the raw texel is read instead
-  assertEqual(fs.includes("#include <lights_fragment_maps>"), false, "maps");
-  assertEqual(fs.includes("lightMapIrradiance"), false, "no irradiance");
-  at("vec3 quakeLightmap = texture2D( lightMap, vLightMapUv ).rgb;");
-  // Three lights a white surface, so its sums are the dlights alone
+  assertEqual(mat.isMeshBasicNodeMaterial, true, "MeshBasicNodeMaterial");
+  assertEqual(mat.lights, false, "scene lights disabled");
+  assertEqual(mat.fog, true, "fog enabled");
+  assertEqual(mat.colorNode !== null, true, "TSL colorNode wired");
+  assertEqual(lmTex.channel, 1, "lightmap uses uv1");
   assertEqual(
-    at("material.diffuseColor = vec3( 1.0 );") >
-      at("#include <lights_lambert_fragment>"),
-    true,
-    "white after the Lambert material",
+    mat.userData.quakeWorld.fullbrightMap,
+    fbTex,
+    "fullbright tracked",
   );
-  // the encoded texel times the clamped (and doubled) light, then decoded
-  const texel = at("sRGBTransferOETF( vec4( diffuseColor.rgb, 1.0 ) ).rgb");
-  assertEqual(texel > at("#include <map_fragment>"), true, "texel after map");
-  const light = at(
-    "min( quakeLightmap + ( reflectedLight.directDiffuse + reflectedLight.indirectDiffuse ) / quakeLightmapScale, vec3( 1.0 ) ) * quakeLightmapScale",
-  );
-  const product = at("quakeTexel * quakeLight + sRGBTransferOETF");
-  const out = at(
-    "outgoingLight = sRGBTransferEOTF( vec4( min( quakeColor, vec3( 1.0 ) ), 1.0 ) ).rgb;",
-  );
-  const sum = at("vec3 outgoingLight = reflectedLight.directDiffuse");
-  const opaque = at("#include <opaque_fragment>");
-  assertEqual(
-    sum < light && light < product && product < out && out < opaque,
-    true,
-    "order",
-  );
-});
 
-Deno.test("lightmap shader patch throws on a shader without its anchors", async () => {
-  const { R_PatchLightmapShader } = await import("../src/gl_rsurf.js");
-  let threw = false;
+  const oldScale = gl_materials.GL_GetLightmapScale();
+  const oldOnly = gl_materials.GL_GetLightmapOnly();
   try {
-    R_PatchLightmapShader({ uniforms: {}, fragmentShader: "void main() {}" });
-  } catch {
-    threw = true;
+    gl_materials.GL_SetLightmapScale(2);
+    gl_materials.GL_SetLightmapOnly(1);
+    assertEqual(gl_materials.GL_GetLightmapScale(), 2, "overbright 2x scale");
+    assertEqual(gl_materials.GL_GetLightmapOnly(), 1, "r_lightmap toggle");
+  } finally {
+    gl_materials.GL_SetLightmapScale(oldScale);
+    gl_materials.GL_SetLightmapOnly(oldOnly);
   }
-  assertEqual(threw, true, "a missed anchor is loud");
-});
-
-Deno.test("lightmap shader patch adds the r_lightmap switch", async () => {
-  const { R_PatchLightmapShader } = await import("../src/gl_rsurf.js");
-  const shader = { uniforms: {}, fragmentShader: R183_MESHLAMBERT_FRAGMENT };
-
-  R_PatchLightmapShader(shader);
-
-  assertEqual(shader.uniforms.quakeLightmapOnly != null, true, "uniform bound");
-  assertEqual(
-    shader.fragmentShader.includes("uniform float quakeLightmapOnly;"),
-    true,
-    "uniform declared",
-  );
-  assertEqual(
-    shader.fragmentShader.includes(
-      "mix( sRGBTransferOETF( vec4( diffuseColor.rgb, 1.0 ) ).rgb, vec3( 1.0 ), quakeLightmapOnly )",
-    ),
-    true,
-    "diffuse swapped for white",
-  );
-  assertEqual(
-    shader.fragmentShader.includes(
-      "totalEmissiveRadiance *= 1.0 - quakeLightmapOnly;",
-    ),
-    true,
-    "fullbright emissive dropped",
-  );
 });

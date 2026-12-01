@@ -3,16 +3,20 @@
 // in-memory WebSocket pairs (tests/fake_websocket.js).
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/gl_rsurf.js");
+await import("../src/core/gl_rsurf.js");
 
 const server = await import("../server/net_websocket_server.ts");
-const client = await import("../src/net_websocket.js");
-const netMain = await import("../src/net_main.js");
-const net = await import("../src/net.js");
-const { svs } = await import("../src/server.js");
-const keys = await import("../src/keys.js");
+const client = await import("../src/platform/browser/net_websocket.js");
+const netMain = await import("../src/core/net_main.js");
+const { NET_RegisterBrowserTransports } = await import(
+  "../src/app/net_browser.js"
+);
+NET_RegisterBrowserTransports();
+const net = await import("../src/core/net.js");
+const { svs } = await import("../src/games/quake/server.js");
+const keys = await import("../src/core/keys.js");
 const { svc_disconnect, clc_disconnect, clc_nop } = await import(
-  "../src/protocol.js"
+  "../src/games/quake/protocol.js"
 );
 const {
   createFakeWebSocketPair,

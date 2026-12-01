@@ -2,11 +2,11 @@
 // only the latest reply, survives bad entries, and the Setup menu sends
 // `name` only when it changed (menu.c M_Setup_Key).
 
-const cmd = await import("../src/cmd.js");
-const common = await import("../src/common.js");
-const keys = await import("../src/keys.js");
-const menu = await import("../src/menu.js");
-const sys = await import("../src/sys.js");
+const cmd = await import("../src/core/cmd.js");
+const common = await import("../src/core/common.js");
+const keys = await import("../src/core/keys.js");
+const menu = await import("../src/games/quake/menu.js");
+const sys = await import("../src/platform/sys.ts");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

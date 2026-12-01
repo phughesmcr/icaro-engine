@@ -2,11 +2,11 @@
 // first R_LightPoint trace from an alias model's origin is pitch black.
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/gl_rsurf.js");
+await import("../src/core/gl_rsurf.js");
 
-const gl_rmain = await import("../src/gl_rmain.js");
-const glquake = await import("../src/glquake.js");
-const { cl } = await import("../src/client.js");
+const gl_rmain = await import("../src/core/gl_rmain.js");
+const glquake = await import("../src/core/glquake.js");
+const { cl } = await import("../src/games/quake/client.js");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

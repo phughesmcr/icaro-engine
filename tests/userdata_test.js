@@ -2,7 +2,7 @@
 // hold, and mounting them from a Blob (pak.js COM_OpenBlobPak and
 // COM_SetUserPaks). Paks here are built in memory: never registered data.
 
-import { com_modified, COM_SetModified } from "../src/common.js";
+import { com_modified, COM_SetModified } from "../src/core/common.js";
 import {
   COM_AddPack,
   COM_AddPakSequence,
@@ -14,8 +14,11 @@ import {
   COM_SetLazyPakSize,
   COM_SetUserFiles,
   COM_SetUserPaks,
-} from "../src/pak.js";
-import { CDAudio_SetStoredTracks, CDAudio_TrackURLs } from "../src/cd_audio.js";
+} from "../src/core/pak.js";
+import {
+  CDAudio_SetStoredTracks,
+  CDAudio_TrackURLs,
+} from "../src/platform/browser/cd_audio.js";
 import {
   UD_ClassifyPak,
   UD_DemoName,
@@ -24,7 +27,7 @@ import {
   UD_PlayOptions,
   UD_ReadPakNames,
   UD_SaveSlot,
-} from "../src/userdata.js";
+} from "../src/platform/browser/userdata.js";
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

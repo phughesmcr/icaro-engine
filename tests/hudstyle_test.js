@@ -2,15 +2,15 @@
 // hudstyle 2): its registration and values, the view under the modern HUD,
 // and the modern HUD's canvas scale (sbar.js Sbar2_CanvasScale).
 
-await import("../src/gl_rsurf.js");
+await import("../src/core/gl_rsurf.js");
 globalThis.window = { devicePixelRatio: 1 }; // gl_draw.js sizes the virtual screen from it
 
-const scr = await import("../src/gl_screen.js");
-const sbar = await import("../src/sbar.js");
-const common = await import("../src/common.js");
-const cmd = await import("../src/cmd.js");
-const consolejs = await import("../src/console.js");
-const { Cvar_FindVar, Cvar_Set } = await import("../src/cvar.js");
+const scr = await import("../src/games/quake/gl_screen.js");
+const sbar = await import("../src/games/quake/sbar.js");
+const common = await import("../src/core/common.js");
+const cmd = await import("../src/core/cmd.js");
+const consolejs = await import("../src/core/console.js");
+const { Cvar_FindVar, Cvar_Set } = await import("../src/core/cvar.js");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

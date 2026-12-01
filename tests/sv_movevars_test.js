@@ -1,11 +1,14 @@
 // _movevars carries edgefriction and sv_maxvelocity as args 11 and 12, and
 // SV_CheckMovevars re-sends it when either changes.
 
-import { sizebuf_t, SZ_Clear } from "../src/common.js";
-import { svc_stufftext } from "../src/protocol.js";
-import { sv } from "../src/server.js";
-import { sv_edgefriction, sv_maxvelocity } from "../src/sv_phys.js";
-import { SV_CheckMovevars, SV_WriteMovevars } from "../src/sv_main.js";
+import { sizebuf_t, SZ_Clear } from "../src/core/common.js";
+import { svc_stufftext } from "../src/games/quake/protocol.js";
+import { sv } from "../src/games/quake/server.js";
+import { sv_edgefriction, sv_maxvelocity } from "../src/games/quake/sv_phys.js";
+import {
+  SV_CheckMovevars,
+  SV_WriteMovevars,
+} from "../src/games/quake/sv_main.js";
 
 function assert(cond, message) {
   if (!cond) {

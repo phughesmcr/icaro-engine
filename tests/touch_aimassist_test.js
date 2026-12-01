@@ -1,7 +1,7 @@
 // touch_aimassist (web-only): the Touch Controls slider that sets the local
 // server's sv_aim
-const cvar = await import("../src/cvar.js");
-const touch = await import("../src/touch.js");
+const cvar = await import("../src/core/cvar.js");
+const touch = await import("../src/platform/browser/touch.js");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {
@@ -78,9 +78,9 @@ Deno.test("touch_aimassist writes sv_aim only when it changes", () => {
 });
 
 Deno.test("the Touch Controls page's last row is the Aim Assist slider", async () => {
-  const cmd = await import("../src/cmd.js");
-  const keys = await import("../src/keys.js");
-  const menu = await import("../src/menu.js");
+  const cmd = await import("../src/core/cmd.js");
+  const keys = await import("../src/core/keys.js");
+  const menu = await import("../src/games/quake/menu.js");
 
   const hadWindow = "window" in globalThis;
   if (!hadWindow) globalThis.window = { devicePixelRatio: 1 };

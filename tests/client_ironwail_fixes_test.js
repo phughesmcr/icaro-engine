@@ -3,35 +3,39 @@
 // the single definition of MAX_DLIGHTS / MAX_VISEDICTS.
 
 // Bootstrap the client renderer graph in its established safe import order.
-await import("../src/gl_rsurf.js");
+await import("../src/core/gl_rsurf.js");
 
-const view = await import("../src/view.js");
-const { scr_viewsize } = await import("../src/gl_screen.js");
-const { CL_Disconnect } = await import("../src/cl_main.js");
-const { Chase_Init, Chase_Update } = await import("../src/chase.js");
-const { CL_KeepaliveMessage } = await import("../src/cl_parse.js");
-const client = await import("../src/client.js");
+const view = await import("../src/games/quake/view.js");
+const { scr_viewsize } = await import("../src/games/quake/gl_screen.js");
+const { CL_Disconnect } = await import("../src/games/quake/cl_main.js");
+const { Chase_Init, Chase_Update } = await import(
+  "../src/games/quake/chase.js"
+);
+const { CL_KeepaliveMessage } = await import("../src/games/quake/cl_parse.js");
+const client = await import("../src/games/quake/client.js");
 const { cl, cls, ca_connected, ca_disconnected } = client;
-const { sv } = await import("../src/server.js");
-const { r_refdef } = await import("../src/render.js");
-const { Cvar_FindVar, Cvar_Set } = await import("../src/cvar.js");
-const { CONTENTS_EMPTY, CONTENTS_SOLID } = await import("../src/bspfile.js");
-const gl_rmain = await import("../src/gl_rmain.js");
-const gl_rlight = await import("../src/gl_rlight.js");
-const net = await import("../src/net.js");
+const { sv } = await import("../src/games/quake/server.js");
+const { r_refdef } = await import("../src/core/render.js");
+const { Cvar_FindVar, Cvar_Set } = await import("../src/core/cvar.js");
+const { CONTENTS_EMPTY, CONTENTS_SOLID } = await import(
+  "../src/core/bspfile.ts"
+);
+const gl_rmain = await import("../src/core/gl_rmain.js");
+const gl_rlight = await import("../src/core/gl_rlight.js");
+const net = await import("../src/core/net.js");
 const { SZ_Alloc, SZ_Clear, SZ_Write, COM_SetNetMessage } = await import(
-  "../src/common.js"
+  "../src/core/common.js"
 );
-const common = await import("../src/common.js");
+const common = await import("../src/core/common.js");
 const { svc_nop, svc_time, svc_print, clc_nop, PF_NOCLIP } = await import(
-  "../src/protocol.js"
+  "../src/games/quake/protocol.js"
 );
-const { CL_ParseClientdata } = await import("../src/cl_parse.js");
+const { CL_ParseClientdata } = await import("../src/games/quake/cl_parse.js");
 const { CL_SetPlayerInfo, CL_GetPredictedPlayer } = await import(
-  "../src/cl_pred.js"
+  "../src/games/quake/cl_pred.js"
 );
 const { R_AddEfrags, R_Efrag_SetExternals } = await import(
-  "../src/gl_refrag.js"
+  "../src/core/gl_refrag.js"
 );
 
 function assertEqual(actual, expected, message) {
@@ -165,7 +169,7 @@ function wallHull(wallx) {
 Deno.test("Chase_Update stops the camera at a wall", async () => {
   Chase_Init();
   // Chase_Init loads world.js lazily; let that import settle
-  await import("../src/world.js");
+  await import("../src/games/quake/world.js");
   await new Promise((resolve) => setTimeout(resolve, 0));
 
   const saved = {

@@ -15,12 +15,12 @@ const {
   message,
   svs,
 } = await import("./webtransport_test_env.js");
-const client = await import("../src/net_webtransport.js");
+const client = await import("../src/platform/browser/net_webtransport.js");
 const { qsocket_t } = net;
 const { svc_disconnect, clc_disconnect, clc_nop } = await import(
-  "../src/protocol.js"
+  "../src/games/quake/protocol.js"
 );
-const keys = await import("../src/keys.js");
+const keys = await import("../src/core/keys.js");
 const {
   createFakeWebTransportPair,
   writtenBytes,
@@ -141,9 +141,9 @@ Deno.test("client and server complete the handshake and exchange messages", asyn
 
 Deno.test("MENU-4: an accepted connection clears the Join menu error return", async () => {
   // Set m_return_onerror the way the player does: Join on a room list.
-  const cmd = await import("../src/cmd.js");
-  const menu = await import("../src/menu.js");
-  const sys = await import("../src/sys.js");
+  const cmd = await import("../src/core/cmd.js");
+  const menu = await import("../src/games/quake/menu.js");
+  const sys = await import("../src/platform/sys.ts");
   const saved = {};
   for (const name of ["location", "history"]) saved[name] = globalThis[name];
   globalThis.location = {

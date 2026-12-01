@@ -1,6 +1,10 @@
-import { Cmd_ExecuteString, src_command } from "../src/cmd.js";
-import { Cvar_FindVar, Cvar_RegisterVariable, Cvar_Set } from "../src/cvar.js";
-import { sv_edgefriction } from "../src/sv_phys.js";
+import { Cmd_ExecuteString, src_command } from "../src/core/cmd.js";
+import {
+  Cvar_FindVar,
+  Cvar_RegisterVariable,
+  Cvar_Set,
+} from "../src/core/cvar.js";
+import { sv_edgefriction } from "../src/games/quake/sv_phys.js";
 
 Deno.test("edgefriction console cvar updates the movement setting", () => {
   const oldString = sv_edgefriction.string;

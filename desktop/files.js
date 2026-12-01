@@ -1,14 +1,20 @@
-/**
- * The desktop build's static server: the built client, and optionally a
- * player's Quake folder on disk in place of the paks the page would fetch
- * from static/. Web-only, no C source. Spike prototype,
- * docs/desktop-spike.md.
- */
+// Loopback static file server for the Electron desktop host.
+// Serves cloudflare/client/dist/ plus optional read-only -basedir game files
+// and -lqmirror zips with HTTP Range support, strict extension allowlist,
+// path-traversal rejection, realpath symlink containment, and Host/Origin/token
+// validation. Uses node:* modules so it runs natively in both Electron and Deno.
 
-/** A Quake folder serves only these, whatever folder -basedir names */
+import { open, realpath } from "node:fs/promises";
+import { createServer } from "node:http";
+import { sep } from "node:path";
+import { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
+import { Desktop_ValidateRequest } from "./security.js";
+
+/** A Quake folder serves only these extensions, whatever folder -basedir names. */
 const GAME_FILE = new RegExp(
   "\\.(pak|bsp|lit|vis|ent|mdl|spr|wav|ogg|mp3|dat|cfg|rc|lmp|wad|tga|png|" +
-    "jpg|loc|way|nav|txt|json)$",
+    "jpg|loc|way|nav|txt|json|dem|mod|s3m|xm|it|umx)$",
   "i",
 );
 
@@ -30,6 +36,11 @@ const CONTENT_TYPES = {
 
 const LQ_PREFIX = "static/librequake/v0.09-beta/";
 
+/** Whether a relative path under static/ has an allowed Quake game extension. */
+export function Desktop_IsAllowedGameFile(relPath) {
+  return GAME_FILE.test(relPath);
+}
+
 /**
  * A request path as a relative file path, or null when it could leave the
  * folder it is joined to: no empty, dot or dot-dot segment, backslash, colon
@@ -43,6 +54,7 @@ export function Desktop_SafePath(pathname) {
     return null;
   }
   if (path === "/") return "index.html";
+  if (path.startsWith("/") === false) return null;
   const parts = path.slice(1).split("/");
   for (const part of parts) {
     if (part === "" || part.startsWith(".") || /[\\:\0]/.test(part)) {
@@ -52,30 +64,43 @@ export function Desktop_SafePath(pathname) {
   return parts.join("/");
 }
 
-const join = (dir, path) => dir.replace(/\/+$/, "") + "/" + path;
+const joinPath = (dir, rel) => dir.replace(/[\\/]+$/, "") + "/" + rel;
 
 /**
- * The files that could answer path (a Desktop_SafePath result), first match
- * wins. roots is { dist, basedir, lqmirror }; the last two may be null.
- * With a basedir, static/pak<n>.pak is <basedir>/id1/pak<n>.pak, and anything
- * else under static/ that the build doesn't ship comes from <basedir>, then
- * from <basedir>/id1 (loose files).
+ * Candidate { filePath, rootDir } entries that could answer path (a
+ * Desktop_SafePath result), first match wins. Each entry carries its owning
+ * rootDir so symlink containment is enforced per root.
  */
-export function Desktop_Candidates(path, { dist, basedir, lqmirror }) {
-  if (lqmirror !== null && path.startsWith(LQ_PREFIX)) {
+export function Desktop_CandidateEntries(path, roots) {
+  const dist = roots.dist;
+  const basedir = roots.basedir ?? null;
+  const lqMirror = roots.lqMirror ?? roots.lqmirror ?? null;
+
+  if (lqMirror !== null && path.startsWith(LQ_PREFIX)) {
     const name = path.slice(LQ_PREFIX.length);
     return name.endsWith(".zip") && !name.includes("/") ?
-      [join(lqmirror, name)] :
+      [{ filePath: joinPath(lqMirror, name), rootDir: lqMirror }] :
       [];
   }
-  const shipped = join(dist, path);
+  const shipped = { filePath: joinPath(dist, path), rootDir: dist };
   if (basedir === null || path.startsWith("static/") === false) {
     return [shipped];
   }
   const rest = path.slice("static/".length);
-  if (GAME_FILE.test(rest) === false) return [shipped];
-  if (/^pak\d+\.pak$/i.test(rest)) return [join(basedir, "id1/" + rest)];
-  return [shipped, join(basedir, rest), join(basedir, "id1/" + rest)];
+  if (Desktop_IsAllowedGameFile(rest) === false) return [shipped];
+  if (/^pak\d+\.pak$/i.test(rest)) {
+    return [{ filePath: joinPath(basedir, "id1/" + rest), rootDir: basedir }];
+  }
+  return [
+    shipped,
+    { filePath: joinPath(basedir, rest), rootDir: basedir },
+    { filePath: joinPath(basedir, "id1/" + rest), rootDir: basedir },
+  ];
+}
+
+/** The file paths that could answer path, first match wins. */
+export function Desktop_Candidates(path, roots) {
+  return Desktop_CandidateEntries(path, roots).map((e) => e.filePath);
 }
 
 /**
@@ -98,7 +123,7 @@ export function Desktop_ParseRange(header, size) {
   return start >= size || start > end ? false : { start, end };
 }
 
-/** The "/*" headers of a _headers file (cloudflare/client/build.js) */
+/** The "/*" headers of a _headers file (cloudflare/client/build.js). */
 export function Desktop_ParseHeaders(text) {
   const headers = [];
   let all = false;
@@ -119,54 +144,100 @@ export function Desktop_ParseHeaders(text) {
   return headers;
 }
 
-async function openFile(path) {
-  try {
-    const file = await Deno.open(path, { read: true });
-    const info = await file.stat();
-    if (info.isFile) return { file, size: info.size };
-    file.close();
-  } catch (e) {
-    if (
-      e instanceof Deno.errors.NotFound === false &&
-      e instanceof Deno.errors.NotADirectory === false
-    ) {
-      throw e;
-    }
-  }
-  return null;
+/** Whether realFile is strictly contained inside realRoot. */
+export function Desktop_IsPathWithinRoot(realFile, realRoot) {
+  const prefix = realRoot.endsWith(sep) ? realRoot : realRoot + sep;
+  return realFile === realRoot || realFile.startsWith(prefix);
 }
 
-/** A stream of length bytes of file from its position, closing it at the end */
-function fileStream(file, length) {
+async function openContainedFile(filePath, rootDir) {
+  let realRoot;
+  let realFile;
+  try {
+    realRoot = await realpath(rootDir);
+    realFile = await realpath(filePath);
+  } catch (e) {
+    const code = e?.code;
+    if (
+      code === "ENOENT" || code === "ENOTDIR" || code === "ELOOP" ||
+      code === "EACCES"
+    ) {
+      return null;
+    }
+    throw e;
+  }
+
+  // Reject symlinks that resolve outside the allowed root directory.
+  if (Desktop_IsPathWithinRoot(realFile, realRoot) === false) {
+    return null;
+  }
+
+  let handle = null;
+  try {
+    handle = await open(realFile, "r");
+    const info = await handle.stat();
+    if (info.isFile()) return { handle, size: info.size };
+    await handle.close();
+    return null;
+  } catch (e) {
+    if (handle !== null) await handle.close().catch(() => {});
+    const code = e?.code;
+    if (code === "ENOENT" || code === "ENOTDIR") return null;
+    throw e;
+  }
+}
+
+/** Streams length bytes of a Node FileHandle starting at offset, closing on end/cancel. */
+function fileStream(handle, startOffset, length) {
+  let pos = startOffset;
   let left = length;
+  let closed = false;
+  const closeOnce = () => {
+    if (closed) return;
+    closed = true;
+    handle.close().catch(() => {});
+  };
+
   return new ReadableStream({
     type: "bytes",
     async pull(controller) {
-      const chunk = new Uint8Array(Math.min(left, 65536));
-      const n = chunk.length > 0 ? await file.read(chunk) : null;
-      if (n === null) {
-        file.close();
+      if (left <= 0) {
+        closeOnce();
         controller.close();
         return;
       }
-      left -= n;
-      controller.enqueue(chunk.subarray(0, n));
+      const chunk = new Uint8Array(Math.min(left, 65536));
+      try {
+        const { bytesRead } = await handle.read(chunk, 0, chunk.length, pos);
+        if (bytesRead <= 0) {
+          closeOnce();
+          controller.close();
+          return;
+        }
+        pos += bytesRead;
+        left -= bytesRead;
+        controller.enqueue(chunk.subarray(0, bytesRead));
+      } catch (e) {
+        closeOnce();
+        controller.error(e);
+      }
     },
     cancel() {
-      file.close();
+      closeOnce();
     },
   });
 }
 
 /**
- * The request handler for the page's origin. host is the one Host header
- * answered ("127.0.0.1:<port>"): a web page that points its own name at
- * 127.0.0.1 (DNS rebinding) must not read a player's game files.
+ * Portable Fetch Request -> Response handler for the desktop loopback origin.
+ * Enforces Host/Origin/token validation, method allowlist, path-traversal
+ * defense, realpath symlink containment, and HTTP Range responses.
  */
-export function Desktop_Handler({ host, roots, headers }) {
+export function Desktop_Handler({ host, roots, headers, token = null }) {
   return async (request) => {
-    if (request.headers.get("host") !== host) {
-      return new Response("Wrong host\n", { status: 403 });
+    const check = Desktop_ValidateRequest(request, { host, token });
+    if (check.ok === false) {
+      return new Response(check.reason + "\n", { status: check.status });
     }
     if (request.method !== "GET" && request.method !== "HEAD") {
       return new Response("Method not allowed\n", { status: 405 });
@@ -175,14 +246,15 @@ export function Desktop_Handler({ host, roots, headers }) {
     if (path === null || path === "_headers") {
       return new Response("Not found\n", { status: 404 });
     }
+
     let found = null;
-    for (const candidate of Desktop_Candidates(path, roots)) {
-      found = await openFile(candidate);
+    for (const entry of Desktop_CandidateEntries(path, roots)) {
+      found = await openContainedFile(entry.filePath, entry.rootDir);
       if (found !== null) break;
     }
     if (found === null) return new Response("Not found\n", { status: 404 });
 
-    const { file, size } = found;
+    const { handle, size } = found;
     const ext = path.slice(path.lastIndexOf(".") + 1).toLowerCase();
     const out = new Headers(headers);
     out.set("content-type", CONTENT_TYPES[ext] ?? "application/octet-stream");
@@ -191,7 +263,7 @@ export function Desktop_Handler({ host, roots, headers }) {
 
     const range = Desktop_ParseRange(request.headers.get("range"), size);
     if (range === false) {
-      file.close();
+      await handle.close();
       out.set("content-range", "bytes */" + size);
       return new Response(null, { status: 416, headers: out });
     }
@@ -203,10 +275,84 @@ export function Desktop_Handler({ host, roots, headers }) {
     out.set("content-length", String(length));
     const status = range === null ? 200 : 206;
     if (request.method === "HEAD") {
-      file.close();
+      await handle.close();
       return new Response(null, { status, headers: out });
     }
-    await file.seek(start, Deno.SeekMode.Start);
-    return new Response(fileStream(file, length), { status, headers: out });
+    return new Response(fileStream(handle, start, length), {
+      status,
+      headers: out,
+    });
+  };
+}
+
+/**
+ * Starts a loopback-only Node http.Server backed by Desktop_Handler.
+ * Returns { server, host, port, url, close }.
+ */
+export async function Desktop_CreateNodeServer({
+  port = 0,
+  roots,
+  headers,
+  token = null,
+}) {
+  let handleRequest = null;
+
+  const server = createServer(async (req, res) => {
+    try {
+      const reqHeaders = new Headers();
+      for (const [k, v] of Object.entries(req.headers)) {
+        if (typeof v === "string") reqHeaders.set(k, v);
+        else if (Array.isArray(v)) reqHeaders.set(k, v.join(", "));
+      }
+      const url = "http://" + (req.headers.host ?? "127.0.0.1") +
+        (req.url ?? "/");
+      const webReq = new Request(url, {
+        method: req.method ?? "GET",
+        headers: reqHeaders,
+      });
+      const webRes = await handleRequest(webReq);
+      const outHeaders = {};
+      for (const [k, v] of webRes.headers.entries()) {
+        outHeaders[k] = v;
+      }
+      res.writeHead(webRes.status, outHeaders);
+      if (webRes.body === null) {
+        res.end();
+        return;
+      }
+      // pipeline waits for drain, and if the client goes away it destroys
+      // the source, which cancels the body and closes its file handle.
+      await pipeline(Readable.fromWeb(webRes.body), res);
+    } catch {
+      if (res.destroyed === true || res.writableEnded === true) return;
+      if (res.headersSent === false) {
+        res.writeHead(500, { "content-type": "text/plain; charset=utf-8" });
+      }
+      res.end("Internal server error\n");
+    }
+  });
+
+  await new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(port, "127.0.0.1", () => {
+      server.off("error", reject);
+      resolve();
+    });
+  });
+
+  const addr = server.address();
+  const actualPort = typeof addr === "object" && addr !== null ? addr.port : 0;
+  const host = "127.0.0.1:" + actualPort;
+  handleRequest = Desktop_Handler({ host, roots, headers, token });
+
+  return {
+    server,
+    host,
+    port: actualPort,
+    url: "http://" + host + "/",
+    close: () =>
+      new Promise((resolve) => {
+        server.close(() => resolve());
+      }),
   };
 }

@@ -1,10 +1,11 @@
 // Bootstrap the renderer's existing circular module graph in its safe order.
-const gl_rsurf = await import("../src/gl_rsurf.js");
+const gl_rsurf = await import("../src/core/gl_rsurf.js");
 
-const gl_rmain = await import("../src/gl_rmain.js");
-const { cl } = await import("../src/client.js");
-const { R183_MESHLAMBERT_FRAGMENT } = await import("./three_r183_shaders.js");
-const { SURF_DRAWWATER } = await import("../src/gl_model.js");
+const gl_rmain = await import("../src/core/gl_rmain.js");
+const { cl } = await import("../src/games/quake/client.js");
+const gl_materials = await import("../src/core/gl_materials.ts");
+const THREE = await import("three");
+const { SURF_DRAWWATER } = await import("../src/core/gl_model.js");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {
@@ -167,6 +168,7 @@ Deno.test("cached water materials track fractional opacity changes", () => {
   const oldFrame = gl_rmain.r_framecount;
   const geometry = {
     attributes: { uv: { needsUpdate: false } },
+    morphAttributes: {},
     dispose() {},
   };
   const surface = {
@@ -314,6 +316,40 @@ Deno.test("lightmap upload without a renderer falls back to a full update", () =
   }
 });
 
+Deno.test("lightmap upload on WebGPUBackend uses needsUpdate instead of copyTextureToTexture", () => {
+  const textures = gl_rsurf.lightmapTextures;
+  const tex = makeLightmapTexture();
+  let copyCalled = false;
+  const fakeWebGPURenderer = {
+    backend: { isWebGPUBackend: true },
+    copyTextureToTexture() {
+      copyCalled = true;
+    },
+  };
+
+  try {
+    textures.length = 0;
+    textures.push(tex);
+
+    gl_rsurf.R_UploadLightmapRect(
+      0,
+      { l: 0, t: 4, w: 1, h: 2 },
+      fakeWebGPURenderer,
+    );
+    assertEqual(
+      copyCalled,
+      false,
+      "must not call GPU-to-GPU copyTextureToTexture",
+    );
+    assertEqual(tex.needsUpdate, true, "needsUpdate set for WebGPU upload");
+    assertEqual(rowTouched(tex, 4), true, "changed row 4 converted");
+    assertEqual(rowTouched(tex, 5), true, "changed row 5 converted");
+    assertEqual(rowTouched(tex, 6), false, "other rows untouched");
+  } finally {
+    textures.length = 0;
+  }
+});
+
 // A surface whose lightmap fills a whole 128x128 block (2000-unit extents give
 // 126x126 luxels), so each one needs a block of its own.
 function makeBlockSizedSurface() {
@@ -339,7 +375,7 @@ function makeBlockSizedSurface() {
 // when gl_texsort is 0 (R_BlendLightmaps returns early then), so light styles
 // keep animating on the world.
 Deno.test("gl_texsort 0 still uploads changed lightmaps", async () => {
-  const { gl_texsort } = await import("../src/glquake.js");
+  const { gl_texsort } = await import("../src/core/glquake.js");
   const oldTexsort = gl_texsort.value;
   const oldFrame = gl_rmain.r_framecount;
   const oldModel = cl.model_precache[1];
@@ -365,22 +401,22 @@ Deno.test("gl_texsort 0 still uploads changed lightmaps", async () => {
     const tex = gl_rsurf.lightmapTextures[surf.lightmaptexturenum];
     gl_rsurf.R_BlendLightmaps(); // flush anything the build left marked
     tex.image.data.fill(7);
-    tex.needsUpdate = false;
+    let version = tex.version;
     gl_rsurf.R_BlendLightmaps();
-    assertEqual(tex.needsUpdate, false, "nothing to upload yet");
+    assertEqual(tex.version, version, "nothing to upload yet");
 
     // light style 0 changed since the surface was last built
     surf.styles[0] = 0;
     surf.cached_light[0] = gl_rmain.d_lightstylevalue[0] + 1;
     gl_rsurf.R_DrawSequentialPoly(surf);
     gl_rsurf.R_BlendLightmaps();
-    assertEqual(tex.needsUpdate, true, "changed block uploaded");
+    assertEqual(tex.version > version, true, "changed block uploaded");
     assertEqual(rowTouched(tex, 0), true, "changed rows converted");
 
     // the upload clears the block's change rect, as C does
-    tex.needsUpdate = false;
+    version = tex.version;
     gl_rsurf.R_BlendLightmaps();
-    assertEqual(tex.needsUpdate, false, "uploaded once");
+    assertEqual(tex.version, version, "uploaded once");
   } finally {
     gl_texsort.value = oldTexsort;
     gl_texsort.string = String(oldTexsort);
@@ -455,7 +491,7 @@ Deno.test("lightmap blocks grow past MAX_LIGHTMAPS at map load", () => {
 });
 
 Deno.test("grown lightmap blocks upload changed rows and r_fullbright rebuilds", async () => {
-  const { r_fullbright } = await import("../src/glquake.js");
+  const { r_fullbright } = await import("../src/core/glquake.js");
   const oldFrame = gl_rmain.r_framecount;
   const oldModel = cl.model_precache[1];
   const oldNext = cl.model_precache[2];
@@ -520,10 +556,14 @@ Deno.test("grown lightmap blocks upload changed rows and r_fullbright rebuilds",
     // r_fullbright rebuilds every surface and must re-send whole blocks,
     // including grown ones (no renderer here, so a full update).
     tex.image.data.fill(7);
-    tex.needsUpdate = false;
+    const fullbrightVersion = tex.version;
     r_fullbright.value = 1;
     gl_rsurf.R_BlendLightmaps();
-    assertEqual(tex.needsUpdate, true, "grown block re-uploaded");
+    assertEqual(
+      tex.version > fullbrightVersion,
+      true,
+      "grown block re-uploaded",
+    );
     assertEqual(rowTouched(tex, 0), true, "first row converted");
     assertEqual(
       rowTouched(tex, gl_rsurf.BLOCK_HEIGHT - 1),
@@ -543,65 +583,49 @@ Deno.test("grown lightmap blocks upload changed rows and r_fullbright rebuilds",
 
 // gl_rsurf.c DrawGLWaterPoly: SURF_UNDERWATER vertices move by
 // 8*sin(other*0.05+realtime)*sin(z*0.05+realtime) in x and y, z unchanged.
-Deno.test("underwater world materials warp vertices like DrawGLWaterPoly", () => {
-  const vertexShader =
-    "#include <common>\nvoid main() {\n#include <begin_vertex>\n}";
-  const fragmentShader = R183_MESHLAMBERT_FRAGMENT;
-  const lmTex = { channel: 0 };
+Deno.test("underwater world materials warp vertices via TSL positionNode", () => {
+  const diffuse = new THREE.DataTexture(
+    new Uint8Array(4),
+    1,
+    1,
+    THREE.RGBAFormat,
+  );
+  diffuse._fullbright = null;
+  const lmTex = new THREE.DataTexture(
+    new Uint8Array(4),
+    1,
+    1,
+    THREE.RGBAFormat,
+  );
 
-  const underwater = gl_rsurf.R_CreateWorldMaterial(
-    { _fullbright: null },
-    lmTex,
-    true,
-  );
-  const dry = gl_rsurf.R_CreateWorldMaterial(
-    { _fullbright: null },
-    lmTex,
-    false,
-  );
-  if (underwater.customProgramCacheKey() === dry.customProgramCacheKey()) {
-    throw new Error(
-      "underwater and dry lightmap materials share a program key",
-    );
-  }
-
-  const shader = { uniforms: {}, vertexShader, fragmentShader };
-  underwater.onBeforeCompile(shader);
-  assertEqual("quakeWarpTime" in shader.uniforms, true, "warp uniform");
-  assertEqual(
-    "quakeLightmapOnly" in shader.uniforms,
-    true,
-    "lightmap uniform kept",
-  );
-  for (
-    const line of [
-      "uniform float quakeWarpTime;",
-      "float quakeWarpZ = sin( position.z * 0.05 + quakeWarpTime );",
-      "transformed.x += 8.0 * sin( position.y * 0.05 + quakeWarpTime ) * quakeWarpZ;",
-      "transformed.y += 8.0 * sin( position.x * 0.05 + quakeWarpTime ) * quakeWarpZ;",
-    ]
-  ) {
-    assertEqual(shader.vertexShader.includes(line), true, line);
-  }
+  const underwater = gl_rsurf.R_CreateWorldMaterial(diffuse, lmTex, true);
+  const dry = gl_rsurf.R_CreateWorldMaterial(diffuse, lmTex, false);
 
   assertEqual(
-    shader.vertexShader.includes("transformed.z"),
-    false,
-    "z is not warped",
-  );
-
-  const dryShader = { uniforms: {}, vertexShader, fragmentShader };
-  dry.onBeforeCompile(dryShader);
-  assertEqual(dryShader.vertexShader, vertexShader, "dry surfaces do not warp");
-
-  // no lightmap block: the plain material still warps
-  const basic = gl_rsurf.R_CreateWorldMaterial({}, null, true);
-  const basicShader = { uniforms: {}, vertexShader, fragmentShader };
-  basic.onBeforeCompile(basicShader);
-  assertEqual(
-    "quakeWarpTime" in basicShader.uniforms,
+    underwater.isMeshBasicNodeMaterial,
     true,
-    "unlit warp uniform",
+    "underwater NodeMaterial",
+  );
+  assertEqual(dry.isMeshBasicNodeMaterial, true, "dry NodeMaterial");
+  assertEqual(
+    underwater.positionNode !== null,
+    true,
+    "underwater sets TSL positionNode",
+  );
+  assertEqual(dry.positionNode, null, "dry surface has no vertex warp");
+  assertEqual(
+    underwater.userData.quakeWorld.underwater,
+    true,
+    "underwater state flag",
+  );
+  assertEqual(dry.userData.quakeWorld.underwater, false, "dry state flag");
+
+  // no lightmap block: the unlit underwater material still warps
+  const basic = gl_rsurf.R_CreateWorldMaterial(diffuse, null, true);
+  assertEqual(
+    basic.positionNode !== null,
+    true,
+    "unlit underwater sets positionNode",
   );
 });
 
@@ -670,20 +694,47 @@ Deno.test("DrawGLWaterPoly keeps DrawGLPoly's geometry for the shader warp", () 
   assertEqual(gl_rsurf.DrawGLWaterPoly(null, normal), undefined, "no poly");
 });
 
-function warpTimeUniform() {
-  const shader = { uniforms: {}, vertexShader: "", fragmentShader: "" };
-  gl_rsurf.R_PatchWaterWarpVertexShader(shader);
-  return shader.uniforms.quakeWarpTime;
-}
+// R_BuildWorldMeshes feeds BatchedMesh a reused scratch geometry per
+// triangle count instead of a DrawGLPoly geometry per surface; the vertices
+// must stay the same, with SURF_PLANEBACK flipping the normal.
+Deno.test("R_WorldSurfaceGeometry matches DrawGLPoly", () => {
+  const verts = new Float32Array(5 * 7);
+  for (let i = 0; i < verts.length; i++) verts[i] = i * 0.25 - 3;
+  const p = { numverts: 5, verts: verts };
+  const pn = new Float32Array([0.6, -0.8, 0]);
+  const plane = { normal: pn };
+  for (const flags of [0, gl_rmain.SURF_PLANEBACK]) {
+    const surf = { flags: flags, polys: p, plane: plane };
+    const flipped = flags !== 0 ? [-pn[0], -pn[1], -pn[2]] : pn;
+    const want = gl_rsurf.DrawGLPoly(p, flipped);
+    const got = gl_rsurf.R_WorldSurfaceGeometry({ surf: surf });
+    for (const name of ["position", "normal", "uv", "uv1"]) {
+      const a = got.getAttribute(name).array;
+      const b = want.getAttribute(name).array;
+      assertEqual(a.length, b.length, `${name} length (flags ${flags})`);
+      for (let i = 0; i < a.length; i++) {
+        assertEqual(a[i], b[i], `${name}[${i}] (flags ${flags})`);
+      }
+    }
+  }
+
+  const noPlane = gl_rsurf.R_WorldSurfaceGeometry({
+    surf: { flags: 0, polys: p, plane: null },
+  });
+  assertEqual(noPlane.getAttribute("normal").array[2], 1, "default normal z");
+  const again = gl_rsurf.R_WorldSurfaceGeometry({
+    surf: { flags: 0, polys: p, plane: plane },
+  });
+  assertEqual(again, noPlane, "one scratch geometry per triangle count");
+});
 
 // gl_rsurf.c DrawGLWaterPoly reads realtime each frame; R_DrawWorld feeds it
-// to the shader.
+// to the TSL uniform.
 Deno.test("R_DrawWorld advances the underwater warp time from realtime", async () => {
-  const host = await import("../src/host.js");
+  const host = await import("../src/games/quake/host.js");
   const oldWorldmodel = cl.worldmodel;
   const oldWorldentity = gl_rmain.r_worldentity;
-  const uniform = warpTimeUniform();
-  const oldValue = uniform.value;
+  const oldValue = gl_materials.GL_GetWaterWarpTime();
 
   try {
     gl_rmain.set_r_worldentity({ model: null, frame: 0 }); // R_Init's entity_t
@@ -710,9 +761,13 @@ Deno.test("R_DrawWorld advances the underwater warp time from realtime", async (
       textures: [],
     };
     gl_rsurf.R_DrawWorld();
-    assertEqual(uniform.value, expected, "warp time after R_DrawWorld");
+    assertEqual(
+      gl_materials.GL_GetWaterWarpTime(),
+      expected,
+      "warp time after R_DrawWorld",
+    );
   } finally {
-    uniform.value = oldValue;
+    gl_materials.GL_SetWaterWarpTime(oldValue);
     cl.worldmodel = oldWorldmodel;
     gl_rmain.set_r_worldentity(oldWorldentity);
   }

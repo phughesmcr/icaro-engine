@@ -15,21 +15,21 @@ import {
   URLCfg_ParseCvarValue,
   URLCfg_PixelRatio,
   URLCfg_RenderScale,
-} from "../src/url_config.js";
+} from "../src/platform/browser/url_config.js";
 import {
   Cvar_FindVar,
   Cvar_RestoreServerChanges,
   Cvar_Set,
   Cvar_SetTransient,
   Cvar_WriteVariables,
-} from "../src/cvar.js";
+} from "../src/core/cvar.js";
 import {
   Cbuf_AddServerText,
   Cbuf_AddText,
   Cbuf_Execute,
   Cbuf_IsEmpty,
-} from "../src/cmd.js";
-import { Host_SetConfigDoneCallback } from "../src/host.js";
+} from "../src/core/cmd.js";
+import { Host_SetConfigDoneCallback } from "../src/games/quake/host.js";
 
 function assert(cond, message) {
   if (cond !== true) throw new Error(message);

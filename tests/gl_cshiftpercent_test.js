@@ -2,13 +2,15 @@
 // colour shift on top of gl_cshiftpercent.
 
 // Bootstrap the client renderer graph in its established safe import order.
-await import("../src/gl_rsurf.js");
+await import("../src/core/gl_rsurf.js");
 
-const { V_CalcBlend, V_Init, v_blend } = await import("../src/view.js");
-const { cl, CSHIFT_CONTENTS, CSHIFT_DAMAGE, NUM_CSHIFTS } = await import(
-  "../src/client.js"
+const { V_CalcBlend, V_Init, v_blend } = await import(
+  "../src/games/quake/view.js"
 );
-const { Cvar_SetValue, Cvar_FindVar } = await import("../src/cvar.js");
+const { cl, CSHIFT_CONTENTS, CSHIFT_DAMAGE, NUM_CSHIFTS } = await import(
+  "../src/games/quake/client.js"
+);
+const { Cvar_SetValue, Cvar_FindVar } = await import("../src/core/cvar.js");
 
 function assertNear(actual, expected, message) {
   if (Math.abs(actual - expected) > 1e-5) {

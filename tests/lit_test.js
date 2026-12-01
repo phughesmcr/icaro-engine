@@ -4,14 +4,16 @@
 // never be committed.
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-const gl_rsurf = await import("../src/gl_rsurf.js");
+const gl_rsurf = await import("../src/core/gl_rsurf.js");
 
-const gl_rmain = await import("../src/gl_rmain.js");
-const gl_model = await import("../src/gl_model.js");
-const gl_rlight = await import("../src/gl_rlight.js");
-const glquake = await import("../src/glquake.js");
-const { cl, cls, ca_dedicated, cl_dlights } = await import("../src/client.js");
-const { COM_SetModified, com_modified } = await import("../src/common.js");
+const gl_rmain = await import("../src/core/gl_rmain.js");
+const gl_model = await import("../src/core/gl_model.js");
+const gl_rlight = await import("../src/core/gl_rlight.js");
+const glquake = await import("../src/core/glquake.js");
+const { cl, cls, ca_dedicated, cl_dlights } = await import(
+  "../src/games/quake/client.js"
+);
+const { COM_SetModified, com_modified } = await import("../src/core/common.js");
 const {
   COM_AddPack,
   COM_AddPakSequence,
@@ -20,7 +22,7 @@ const {
   COM_SetLazyPakSize,
   COM_LAZY_PAK_SIZE,
   COM_SetLooseFileBasePaths,
-} = await import("../src/pak.js");
+} = await import("../src/core/pak.js");
 const { writeMap, smallMap } = await import("./synthetic_bsp.js");
 
 function assertEqual(actual, expected, message) {

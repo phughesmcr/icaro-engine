@@ -1,43 +1,84 @@
 // Icaro Engine entry point
 // Equivalent to WinQuake/sys_win.c WinMain() + main()
 
-import { Sys_Error, Sys_Init, Sys_Printf } from "./src/sys.js";
-import { COM_GameDirArgs, COM_InitArgv } from "./src/common.js";
+import { Sys_Error, Sys_Init, Sys_Printf } from "./src/platform/sys.ts";
+import "./src/platform/browser/sys_browser.js";
+import {
+  Desktop_Init,
+  Desktop_IsPresent,
+} from "./src/platform/desktop/adapter.ts";
+import { COM_GameDirArgs, COM_InitArgv } from "./src/core/common.js";
 import {
   Host_Init,
   host_maxfps,
   Host_SetConfigDoneCallback,
-} from "./src/host.js";
-import { HostGuard_Create } from "./src/host_guard.js";
-import { Cvar_SetTransient } from "./src/cvar.js";
-import { Con_Printf } from "./src/console.js";
+} from "./src/games/quake/host.js";
+import { CL_Host_Register } from "./src/games/quake/cl_host.js";
+import { HostGuard_Create } from "./src/app/host_guard.js";
+import { Cvar_RegisterVariable, Cvar_SetTransient } from "./src/core/cvar.js";
+import { Con_Printf } from "./src/core/console.js";
 import {
   URLCfg_Argv,
   URLCfg_BaseDirs,
   URLCfg_Parse,
-} from "./src/url_config.js";
+} from "./src/platform/browser/url_config.js";
 import {
   COM_AddGameDirectory,
   COM_AddPakSequence,
   COM_SetLooseFileBasePaths,
-} from "./src/pak.js";
-import { Cbuf_AddText } from "./src/cmd.js";
-import { NET_LobbyJoinURL, NET_LobbyServer } from "./src/net_main.js";
-import { ca_connected, cl, cls } from "./src/client.js";
-import { sv } from "./src/server.js";
-import { camera, scene } from "./src/gl_rmain.js";
-import { renderer } from "./src/vid.js";
-import { VID_StartFrameLoop, VID_UncappedInterval } from "./src/vid_vsync.js";
-import { Draw_CachePicFromPNG, Draw_GetOverlayCanvas } from "./src/gl_draw.js";
-import { XR_Init } from "./src/webxr.js";
-import { HostHidden_Init } from "./src/host_hidden.js";
-import { UD_Init, UD_MountPaks } from "./src/userdata.js";
-import { Intro_Gate } from "./src/intro.js";
-import { PWA_InitLaunchQueue } from "./src/pwa_launch.js";
+} from "./src/core/pak.js";
+import { Cbuf_AddText } from "./src/core/cmd.js";
+import { NET_LobbyJoinURL, NET_LobbyServer } from "./src/core/net_main.js";
+import { NET_RegisterBrowserTransports } from "./src/app/net_browser.js";
+import { ca_connected, cl, cls } from "./src/games/quake/client.js";
+import { sv } from "./src/games/quake/server.js";
+import { camera, scene } from "./src/core/gl_rmain.js";
 import {
+  d_8to24table,
+  renderer,
+  vid,
+  VID_Init,
+  VID_SetRendererOverride,
+  VID_Shutdown,
+} from "./src/platform/browser/vid.js";
+import {
+  VID_StartFrameLoop,
+  VID_UncappedInterval,
+  vid_vsync,
+} from "./src/platform/browser/vid_vsync.js";
+import {
+  Draw_CachePicFromPNG,
+  Draw_GetOverlayCanvas,
+} from "./src/core/gl_draw.js";
+import "./src/platform/browser/gl_contextloss.js";
+import { isXRActive, XR_Init } from "./src/platform/browser/webxr.js";
+import {
+  IN_Commands,
+  IN_Init,
+  IN_RequestPointerLock,
+  IN_Shutdown,
+  IN_UpdateTouch,
+} from "./src/platform/browser/in_web.js";
+import { RTCLobby_ServerShutdown } from "./src/platform/browser/net_rtclobby.js";
+import {
+  Autosave_Consume,
+  Autosave_OfferDecision,
+  Autosave_ReadMeta,
+  AUTOSAVE_SLOT,
+  Autosave_WriteMeta,
+} from "./src/platform/browser/autosave.js";
+import { HostHidden_Init } from "./src/platform/browser/host_hidden.js";
+import { UD_Init, UD_MountPaks } from "./src/platform/browser/userdata.js";
+import { webmcp, WebMCP_Sync } from "./src/platform/browser/webmcp.js";
+import { Intro_Gate } from "./src/platform/browser/intro.js";
+import { PWA_InitLaunchQueue } from "./src/platform/browser/pwa_launch.js";
+import {
+  CDAudio_Init,
   CDAudio_SetTrackURLProvider,
+  CDAudio_Shutdown,
   CDAudio_TrackURLs,
-} from "./src/cd_audio.js";
+  CDAudio_Update,
+} from "./src/platform/browser/cd_audio.js";
 import {
   Agent_Attach,
   Agent_Attack,
@@ -58,13 +99,67 @@ import {
   Agent_Screenshot,
   Agent_Step,
   Agent_TurnTo,
-} from "./src/agent.js";
+} from "./src/games/quake/agent.js";
 
 // web-only: set up before the game can rewrite the page's URL
 PWA_InitLaunchQueue(
   window,
   () => cls.state === ca_connected && cls.demoplayback === false,
 );
+
+// Web-only: sw.js caches the game for offline play and instant repeat
+// launches. Once the page has loaded, it is told which files the page
+// fetched before the worker was in control. ?sw=off unregisters it.
+// Not on desktop: the host serves the files from disk on a new loopback port
+// each launch, so a worker's cache would only fill the profile.
+function SW_Register() {
+  if (
+    typeof navigator === "undefined" ||
+    !("serviceWorker" in navigator) ||
+    !window.isSecureContext ||
+    Desktop_IsPresent()
+  ) {
+    return;
+  }
+  if (new URLSearchParams(window.location.search).get("sw") === "off") {
+    navigator.serviceWorker.getRegistrations().then((regs) =>
+      regs.forEach((r) => r.unregister())
+    );
+    return;
+  }
+  const register = () => {
+    navigator.serviceWorker.register("sw.js")
+      .then(() => navigator.serviceWorker.ready)
+      .then((reg) => {
+        const urls = performance.getEntriesByType("resource").map((e) =>
+          e.name
+        );
+        if (reg.active !== null) {
+          reg.active.postMessage({ type: "cache-urls", urls });
+        }
+      })
+      .catch((e) => console.warn("Service worker not registered:", e));
+  };
+  if (document.readyState === "complete") register();
+  else window.addEventListener("load", register);
+}
+SW_Register();
+
+/**
+ * Registers or removes the WebMCP tools when the webmcp cvar changes (it is 0
+ * by default, so nothing is registered until the player opts in).
+ */
+function WebMCP_Frame() {
+  const result = WebMCP_Sync(window.icaro, webmcp.value !== 0);
+  if (result === null) return;
+  if (result.enabled === false) {
+    Con_Printf("WebMCP: %d agent tools removed\n", result.registered);
+  } else if (result.supported === false) {
+    Con_Printf("WebMCP: this browser has no document.modelContext\n");
+  } else {
+    Con_Printf("WebMCP: %d agent tools registered\n", result.registered);
+  }
+}
 
 const parms = {
   basedir: ".",
@@ -107,13 +202,32 @@ async function main() {
   try {
     Sys_Init();
 
+    // Initialize desktop bridge before Intro_Gate and UD_MountPaks so disk
+    // settings, disk userdata store, trusted WT cert hashes, and native CLI
+    // argv are active from the start. Returns null in a standard browser tab.
+    const desktop = await Desktop_Init();
+    if (desktop !== null && desktop.renderer !== null) {
+      VID_SetRendererOverride(desktop.renderer);
+    }
+
     // Every URL parameter is checked in url_config.js; the messages say
     // what it ignored
     const urlParams = new URLSearchParams(window.location.search);
     const urlCfg = URLCfg_Parse(urlParams);
     for (const message of urlCfg.messages) Sys_Printf("%s\n", message);
+
+    // On desktop, let native CLI -base/-basedir inform Intro_Gate without
+    // round-tripping untrusted URL parameters.
+    const introParams = new URLSearchParams(urlParams);
+    if (
+      desktop !== null && desktop.base !== null &&
+      introParams.has("base") === false
+    ) {
+      introParams.set("base", desktop.base);
+    }
+
     // No game data is fetched before a person presses Play on the intro page
-    const base = await Intro_Gate(urlParams);
+    const base = await Intro_Gate(introParams);
     let withGame = true;
     if (
       base === "librequake" && urlCfg.game !== null && urlCfg.base === null
@@ -125,17 +239,23 @@ async function main() {
     const { basedir, id1dir, message: baseMessage } = URLCfg_BaseDirs(base);
     if (baseMessage !== null) Sys_Printf("%s\n", baseMessage);
 
-    parms.argv = URLCfg_Argv(urlCfg, withGame);
+    parms.argv = desktop !== null && desktop.argv.length > 0 ?
+      [...desktop.argv] :
+      URLCfg_Argv(urlCfg, withGame);
     parms.argc = parms.argv.length;
     COM_InitArgv(parms.argv);
 
-    // ?cfg.<cvar>= settings, once quake.rc and the saved config have run so
-    // the link's values win, and set so they are never saved
-    if (urlCfg.cvars.length > 0) {
+    // ?cfg.<cvar>= settings (transient, never saved) and trusted desktop CLI
+    // +cvar/+cmd commands run once quake.rc and the saved config have finished.
+    const desktopCommands = desktop !== null ? desktop.startupCommands : [];
+    if (urlCfg.cvars.length > 0 || desktopCommands.length > 0) {
       Host_SetConfigDoneCallback(() => {
         for (const [name, value] of urlCfg.cvars) {
           Cvar_SetTransient(name, value);
           Con_Printf('Link set %s "%s" (not saved)\n', name, value);
+        }
+        for (const command of desktopCommands) {
+          Cbuf_AddText(command + "\n");
         }
       });
     }
@@ -203,6 +323,38 @@ async function main() {
     const musicDirs = [...gameDirs, id1dir];
     CDAudio_SetTrackURLProvider((track) => CDAudio_TrackURLs(track, musicDirs));
 
+    // Register browser remote transports and client host before Host_Init
+    NET_RegisterBrowserTransports();
+    CL_Host_Register({
+      vid,
+      getRenderer: () => renderer,
+      getPaletteTable: () => d_8to24table,
+      VID_Init,
+      VID_Shutdown,
+      vid_vsync,
+      IN_Init,
+      IN_Commands,
+      IN_UpdateTouch,
+      IN_RequestPointerLock,
+      IN_Shutdown,
+      CDAudio_Init,
+      CDAudio_Update,
+      CDAudio_Shutdown,
+      isXRActive,
+      RTCLobby_ServerShutdown,
+      autosave: {
+        Autosave_Consume,
+        Autosave_OfferDecision,
+        Autosave_ReadMeta,
+        AUTOSAVE_SLOT,
+        Autosave_WriteMeta,
+      },
+    });
+
+    // Opt-in WebMCP (webmcp.js): registered before Host_Init so its saved
+    // value is loaded before the config runs
+    Cvar_RegisterVariable(webmcp);
+
     await Host_Init(parms);
     UD_Init();
 
@@ -242,6 +394,7 @@ async function main() {
     XR_Init(scene);
 
     Agent_ExposeAPI();
+    WebMCP_Frame();
     if (urlCfg.agent !== null) Agent_Attach(urlCfg.agent);
     if (urlCfg.map !== null && roomId === null) {
       Agent_NewGame(urlCfg.map, urlCfg.skill).catch((e) => console.error(e));
@@ -276,6 +429,9 @@ async function main() {
       // the last frame. Not false: the uncapped loop carries on.
       if (time < 0) return true;
       oldtime = newtime;
+
+      // Before the lockstep check, so the webmcp cvar applies in lockstep too
+      WebMCP_Frame();
 
       // In lockstep the agent runs the frames (src/agent.js Agent_Step)
       if (Agent_Lockstep()) return false;

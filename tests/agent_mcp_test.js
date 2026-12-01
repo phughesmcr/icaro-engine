@@ -4,7 +4,7 @@
 // seeded game replayed from an action log ends in the same state
 // (Agent_StateHash), even against the process's first game.
 
-import { Sys_FloatTime, Sys_Random } from "../src/sys.js";
+import { Sys_FloatTime, Sys_Random } from "../src/platform/sys.ts";
 import {
   mcp_connect,
   mcp_session,

@@ -17,11 +17,11 @@ import {
   COM_EnsureFile,
   COM_ListFiles,
   COM_SetLooseFileBasePaths,
-} from "../../src/pak.js";
-import { COM_InitArgv } from "../../src/common.js";
-import { Memory_Init } from "../../src/zone.js";
-import { Mod_ForName, Mod_Init } from "../../src/gl_model.js";
-import { ca_dedicated, cls } from "../../src/client.js";
+} from "../../src/core/pak.js";
+import { COM_InitArgv } from "../../src/core/common.js";
+import { Memory_Init } from "../../src/core/zone.ts";
+import { Mod_ForName, Mod_Init } from "../../src/core/gl_model.js";
+import { ca_dedicated, cls } from "../../src/games/quake/client.js";
 import {
   Nav_Build,
   Nav_Components,
@@ -30,7 +30,7 @@ import {
   NAV_LINK_PLAT,
   NAV_LINK_TELEPORT,
   NAV_NODE_EXIT,
-} from "../../src/nav.js";
+} from "../../src/games/quake/nav.js";
 import { GD_ID1_DIR, GD_PAK_PATH } from "../../server/game_data.js";
 
 const args = Deno.args;

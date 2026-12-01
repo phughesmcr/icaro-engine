@@ -12,14 +12,18 @@ import {
   COM_AddPakSequence,
   COM_EnsureFile,
   COM_SetLooseFileBasePaths,
-} from "../../src/pak.js";
-import { COM_InitArgv, LOC_Init } from "../../src/common.js";
-import { Cbuf_Init, Cmd_Init } from "../../src/cmd.js";
-import { Memory_Init } from "../../src/zone.js";
-import { Mod_ForName, Mod_Init, R_InitTextures } from "../../src/gl_model.js";
-import { cl } from "../../src/client.js";
-import { r_origin, r_refdef, vpn, vright, vup } from "../../src/render.js";
-import { AngleVectors } from "../../src/mathlib.js";
+} from "../../src/core/pak.js";
+import { COM_InitArgv, LOC_Init } from "../../src/core/common.js";
+import { Cbuf_Init, Cmd_Init } from "../../src/core/cmd.js";
+import { Memory_Init } from "../../src/core/zone.ts";
+import {
+  Mod_ForName,
+  Mod_Init,
+  R_InitTextures,
+} from "../../src/core/gl_model.js";
+import { cl } from "../../src/games/quake/client.js";
+import { r_origin, r_refdef, vpn, vright, vup } from "../../src/core/render.js";
+import { AngleVectors } from "../../src/core/mathlib.ts";
 import {
   GD_BENCH_MAPS,
   GD_ID1_DIR,
@@ -44,8 +48,8 @@ const realLog = console.log;
 globalThis.__ICARO_QUIET_LOGS = true;
 console.log = () => {};
 
-const gl_rsurf = await import("../../src/gl_rsurf.js");
-const gl_rmain = await import("../../src/gl_rmain.js");
+const gl_rsurf = await import("../../src/core/gl_rsurf.js");
+const gl_rmain = await import("../../src/core/gl_rmain.js");
 
 COM_InitArgv(["bench"]);
 Memory_Init();

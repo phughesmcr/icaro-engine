@@ -8,11 +8,17 @@ import {
   headless_init,
   headless_map,
 } from "../server/headless_host.js";
-import { ca_connected, cl, cl_entities, cls, SIGNONS } from "../src/client.js";
-import { sv, svs } from "../src/server.js";
-import { Cbuf_AddText } from "../src/cmd.js";
-import { key_dest, key_game } from "../src/keys.js";
-import { STAT_HEALTH } from "../src/quakedef.js";
+import {
+  ca_connected,
+  cl,
+  cl_entities,
+  cls,
+  SIGNONS,
+} from "../src/games/quake/client.js";
+import { sv, svs } from "../src/games/quake/server.js";
+import { Cbuf_AddText } from "../src/core/cmd.js";
+import { key_dest, key_game } from "../src/core/keys.js";
+import { STAT_HEALTH } from "../src/games/quake/quakedef.js";
 import { GD_MAPS } from "../server/game_data.js";
 
 function assert(cond, message) {

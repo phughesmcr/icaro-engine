@@ -1,14 +1,14 @@
 // Tests for the sound fixes taken from the Ironwail review: CD music lookup
 // and autoplay retry, ambient silencing, cache rate (pitch) and channel limits.
 
-const cmd = await import("../src/cmd.js");
-const cvar = await import("../src/cvar.js");
-const sound = await import("../src/sound.js");
-const snd_dma = await import("../src/snd_dma.js");
-const snd_mem = await import("../src/snd_mem.js");
-const cd_audio = await import("../src/cd_audio.js");
-const pak = await import("../src/pak.js");
-const { cl } = await import("../src/client.js");
+const cmd = await import("../src/core/cmd.js");
+const cvar = await import("../src/core/cvar.js");
+const sound = await import("../src/core/sound.js");
+const snd_dma = await import("../src/core/snd_dma.js");
+const snd_mem = await import("../src/core/snd_mem.js");
+const cd_audio = await import("../src/platform/browser/cd_audio.js");
+const pak = await import("../src/core/pak.js");
+const { cl } = await import("../src/games/quake/client.js");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

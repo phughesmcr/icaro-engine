@@ -7,9 +7,9 @@ import {
   Agent_Entities,
   ATTACK_DEFAULT_TICS,
   ATTACK_MAX_TICS,
-} from "../src/agent.js";
-import { cl } from "../src/client.js";
-import { STAT_SHELLS } from "../src/quakedef.js";
+} from "../src/games/quake/agent.js";
+import { cl } from "../src/games/quake/client.js";
+import { STAT_SHELLS } from "../src/games/quake/quakedef.js";
 import { GD_MAPS } from "../server/game_data.js";
 
 function assert(cond, message) {

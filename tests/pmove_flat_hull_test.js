@@ -2,14 +2,14 @@ import {
   CONTENTS_EMPTY,
   CONTENTS_SOLID,
   CONTENTS_WATER,
-} from "../src/bspfile.js";
+} from "../src/core/bspfile.ts";
 import {
   PM_HullForBox,
   PM_HullPointContents,
   PM_InitBoxHull,
   PM_RecursiveHullCheck,
   pmtrace_t,
-} from "../src/pmove.js";
+} from "../src/games/quake/pmove.js";
 
 // the object-tree walk PM_HullPointContents flattened
 function ref_contents(hull, num, p) {

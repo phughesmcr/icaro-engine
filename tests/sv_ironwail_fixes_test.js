@@ -3,10 +3,10 @@
 // trigger lists, pushers keeping their own solid, recoverable Host_Errors and
 // the room's handling of a frame that throws.
 
-import { sizebuf_t } from "../src/common.js";
-import { CONTENTS_EMPTY } from "../src/bspfile.js";
-import { OP_CALL0, OP_DONE } from "../src/pr_comp.js";
-import { ED_Free, PR_AllocEdicts } from "../src/pr_edict.js";
+import { sizebuf_t } from "../src/core/common.js";
+import { CONTENTS_EMPTY } from "../src/core/bspfile.ts";
+import { OP_CALL0, OP_DONE } from "../src/core/pr_comp.js";
+import { ED_Free, PR_AllocEdicts } from "../src/core/pr_edict.js";
 import {
   EDICT_TO_PROG,
   MAX_ENT_LEAFS,
@@ -31,7 +31,7 @@ import {
   PROG_TO_EDICT,
   progs,
   sv as progs_sv,
-} from "../src/progs.js";
+} from "../src/core/progs.js";
 import {
   client_t,
   FL_ONGROUND,
@@ -45,28 +45,31 @@ import {
   SOLID_TRIGGER,
   sv,
   svs,
-} from "../src/server.js";
+} from "../src/games/quake/server.js";
 import {
   SV_FatPVS,
   SV_StartSound,
   SV_WriteEntitiesToClient,
   SV_WritePlayersToClient,
-} from "../src/sv_main.js";
+} from "../src/games/quake/sv_main.js";
 import {
   SV_ClearWorld,
   SV_HullForEntity,
   SV_LinkEdict,
   SV_Move,
   SV_TestEntityPosition,
-} from "../src/world.js";
+} from "../src/games/quake/world.js";
 import {
   SV_PushMove,
   SV_PushRotate,
   SV_SetCallbacks,
   SV_SetState,
-} from "../src/sv_phys.js";
-import { MAX_EDICTS } from "../src/quakedef.js";
-import { MAX_PACKET_ENTITIES, PE_ENT_MASK } from "../src/protocol.js";
+} from "../src/games/quake/sv_phys.js";
+import { MAX_EDICTS } from "../src/games/quake/quakedef.js";
+import {
+  MAX_PACKET_ENTITIES,
+  PE_ENT_MASK,
+} from "../src/games/quake/protocol.js";
 
 const { Room_RunFrame } = await import("../server/game_server.js");
 

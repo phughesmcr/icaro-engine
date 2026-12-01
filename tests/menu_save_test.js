@@ -1,9 +1,9 @@
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/gl_rsurf.js");
+await import("../src/core/gl_rsurf.js");
 
-const cmd = await import("../src/cmd.js");
-const keys = await import("../src/keys.js");
-const menu = await import("../src/menu.js");
+const cmd = await import("../src/core/cmd.js");
+const keys = await import("../src/core/keys.js");
+const menu = await import("../src/games/quake/menu.js");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

@@ -9,15 +9,15 @@ import {
   Agent_StateHash,
   MAP_DEFAULT_SIZE,
   MAP_MAX_SIZE,
-} from "../src/agent.js";
-import { cl, cl_entities } from "../src/client.js";
-import { Agent_NavGraph } from "../src/agent.js";
+} from "../src/games/quake/agent.js";
+import { cl, cl_entities } from "../src/games/quake/client.js";
+import { Agent_NavGraph } from "../src/games/quake/agent.js";
 import {
   NAV_NODE_BUTTON,
   NAV_NODE_EXIT,
   NAV_NODE_TELEPORT,
-} from "../src/nav.js";
-import { YAW } from "../src/quakedef.js";
+} from "../src/games/quake/nav.js";
+import { YAW } from "../src/games/quake/quakedef.js";
 import { GD_MAPS } from "../server/game_data.js";
 
 function assert(cond, message) {

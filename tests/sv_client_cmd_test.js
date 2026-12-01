@@ -4,16 +4,19 @@
 // paused while the joiner's signon queued up) used to reach SV_AirMove with
 // a null cmd and throw, which stopped the host's frame loop.
 
-import { client_t } from "../src/server.js";
-import { edict_t } from "../src/progs.js";
+import { client_t } from "../src/games/quake/server.js";
+import { edict_t } from "../src/core/progs.js";
 import {
   MOVETYPE_WALK,
   SV_SetCallbacks,
   SV_SetFrametime,
   SV_SetPlayer,
   SV_SetState,
-} from "../src/sv_phys.js";
-import { SV_ClientThink, SV_User_SetCallbacks } from "../src/sv_user.js";
+} from "../src/games/quake/sv_phys.js";
+import {
+  SV_ClientThink,
+  SV_User_SetCallbacks,
+} from "../src/games/quake/sv_user.js";
 
 function assert(cond, message) {
   if (!cond) {

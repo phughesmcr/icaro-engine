@@ -1,62 +1,207 @@
-/**
- * Starts the desktop window and its two loopback servers. Spike prototype,
- * docs/desktop-spike.md.
- *
- * deno desktop gives the first Deno.serve a new port on every launch, so a
- * page served there loses its storage (OPFS, localStorage saves and config,
- * the service worker) each time. Measured with Deno 2.9.8: a later
- * Deno.serve keeps the port it asks for. So the first server only redirects
- * the window to the second, whose port, and so the page's origin, is fixed.
- */
+// Electron desktop host lifecycle: loopback static file server, disk store,
+// hardened BrowserWindow creation, and narrow IPC handler registration.
+// Dependency-injected Electron primitives allow full unit testing under Deno
+// without launching Chromium or installing the Electron binary.
 
+import { fileURLToPath } from "node:url";
 import { Desktop_ParseArgs } from "./args.js";
-import { Desktop_Handler, Desktop_ParseHeaders } from "./files.js";
+import { Desktop_CreateNodeServer } from "./files.js";
+import { DESKTOP_IPC_CHANNELS } from "./preload.js";
+import {
+  Desktop_BuildWebPreferences,
+  Desktop_CreateLaunchToken,
+  Desktop_IsAllowedNavigation,
+  Desktop_SecurityHeaders,
+  Desktop_StripDangerousSwitches,
+  Desktop_ValidateWebPreferences,
+} from "./security.js";
+import { Desktop_CreateStore } from "./store.js";
 
-/**
- * The page's port. Changing it changes the origin, and players' saves and
- * downloads stay behind on the old one.
- */
-export const DESKTOP_PORT = 26137;
+/** Ephemeral port by default: persistence lives on disk via IPC, not origin storage. */
+export const DESKTOP_DEFAULT_PORT = 0;
 
-const DIST = decodeURIComponent(
-  new URL("../cloudflare/client/dist", import.meta.url).pathname,
+export const DESKTOP_DIST_DIR = fileURLToPath(
+  new URL("../cloudflare/client/dist", import.meta.url),
 );
 
-/** Opens the window for argv (Deno.args). Returns { win, url }. */
-export async function Desktop_Start(argv) {
-  const { query, basedir, lqmirror, messages } = Desktop_ParseArgs(argv);
-  for (const message of messages) console.log(message);
+export const DESKTOP_PRELOAD_PATH = fileURLToPath(
+  new URL("./preload.cjs", import.meta.url),
+);
 
-  const headers = Desktop_ParseHeaders(
-    await Deno.readTextFile(DIST + "/_headers"),
-  );
-  const host = "127.0.0.1:" + DESKTOP_PORT;
-  const search = query.size > 0 ? "?" + query : "";
-  const url = "http://" + host + "/" + search;
+function assertTrustedSender(event, allowedOrigin) {
+  const url = event?.senderFrame?.url ?? event?.sender?.getURL?.() ?? "";
+  if (Desktop_IsAllowedNavigation(url, allowedOrigin) === false) {
+    throw new Error("Rejected IPC from untrusted origin");
+  }
+}
 
-  const win = new Deno.BrowserWindow({
+/**
+ * Registers the 7 narrow IPC handlers on Electron's ipcMain, enforcing sender
+ * origin checks and routing storage/settings operations to desktop/store.js.
+ */
+export function Desktop_RegisterIpc(
+  ipcMain,
+  { allowedOrigin, bootConfig, store },
+) {
+  const handle = (channel, fn) => {
+    ipcMain.handle(channel, (event, ...args) => {
+      assertTrustedSender(event, allowedOrigin);
+      return fn(...args);
+    });
+  };
+
+  handle(DESKTOP_IPC_CHANNELS.bootConfig, () => ({
+    ...bootConfig,
+    initialSettings: store.getSettingsSnapshot(),
+  }));
+
+  // In memory at once (IPC arrives in order); the store writes settings.json
+  // shortly after, and on quit.
+  handle(DESKTOP_IPC_CHANNELS.settingsSet, (key, value) => {
+    store.setSetting(key, value);
+  });
+
+  handle(DESKTOP_IPC_CHANNELS.settingsRemove, (key) => {
+    store.removeSetting(key);
+  });
+
+  handle(DESKTOP_IPC_CHANNELS.storeList, () => store.list());
+
+  handle(DESKTOP_IPC_CHANNELS.storeGet, (key) => store.get(key));
+
+  handle(DESKTOP_IPC_CHANNELS.storePut, async (key, data) => {
+    await store.put(key, data);
+  });
+
+  handle(DESKTOP_IPC_CHANNELS.storeRemove, async (key) => {
+    await store.remove(key);
+  });
+
+  return () => {
+    if (typeof ipcMain.removeHandler !== "function") return;
+    for (const channel of Object.values(DESKTOP_IPC_CHANNELS)) {
+      ipcMain.removeHandler(channel);
+    }
+  };
+}
+
+/**
+ * Starts the hardened Electron desktop host:
+ * 1. Warns of dangerous Chromium switches and parses native Quake CLI args.
+ * 2. Hydrates disk-backed settings.json and userdata/ store.
+ * 3. Starts the loopback HTTP file server with per-launch random token + CSP.
+ * 4. Opens a sandboxed BrowserWindow with contextIsolation and preload bridge.
+ */
+export async function Desktop_StartHost({
+  argv,
+  distDir = DESKTOP_DIST_DIR,
+  preloadPath = DESKTOP_PRELOAD_PATH,
+  dataDir,
+  electron,
+  port = DESKTOP_DEFAULT_PORT,
+  createServer = Desktop_CreateNodeServer,
+}) {
+  const { safeArgv, stripped } = Desktop_StripDangerousSwitches(argv);
+  // Chromium and Node applied these at startup; removing them here only
+  // keeps them out of the game's arguments (see the function's comment).
+  for (const flag of stripped) {
+    if (flag.startsWith("-") === false) continue; // a switch's value
+    console.warn(
+      "Desktop security: " + flag +
+        " is in effect (Chromium/Node applied it at startup); the game ignores it",
+    );
+  }
+
+  const parsed = Desktop_ParseArgs(safeArgv);
+  for (const message of parsed.messages) {
+    console.log(message);
+  }
+
+  const store = Desktop_CreateStore(dataDir);
+  await store.loadSettings();
+
+  const token = Desktop_CreateLaunchToken();
+  const server = await createServer({
+    port,
+    roots: {
+      dist: distDir,
+      basedir: parsed.basedir,
+      lqMirror: parsed.lqMirror,
+    },
+    headers: Desktop_SecurityHeaders(),
+    token,
+  });
+
+  const allowedOrigin = new URL(server.url).origin;
+  const webPreferences = Desktop_BuildWebPreferences(preloadPath);
+  Desktop_ValidateWebPreferences(webPreferences);
+
+  const bootConfig = {
+    argv: parsed.argv,
+    startupCommands: parsed.startupCommands,
+    base: parsed.base,
+    basedir: parsed.basedir,
+    renderer: parsed.renderer,
+    trustedCertHashes: parsed.trustedCertHashes,
+  };
+
+  const unregisterIpc = Desktop_RegisterIpc(electron.ipcMain, {
+    allowedOrigin,
+    bootConfig,
+    store,
+  });
+
+  let win = new electron.BrowserWindow({
     title: "Icaro Engine",
     width: 1280,
     height: 800,
+    backgroundColor: "#000000",
+    autoHideMenuBar: true,
+    webPreferences,
   });
-  // the servers would otherwise keep the process alive without a window
-  win.addEventListener("close", () => Deno.exit(0));
 
-  // First: the port deno desktop chose, which the window opens by itself
-  Deno.serve({ onListen: () => {} }, () => Response.redirect(url, 302));
-  // Second: the page's origin. This throws when the port is taken (a second
-  // copy of the game): another port would be another, empty, origin.
-  Deno.serve(
-    {
-      hostname: "127.0.0.1",
-      port: DESKTOP_PORT,
-      onListen: () => console.log("Icaro Engine: " + url),
-    },
-    Desktop_Handler({
-      host,
-      roots: { dist: DIST, basedir, lqmirror },
-      headers,
-    }),
-  );
-  return { win, url };
+  // Attach the per-launch token strictly to requests for our loopback origin.
+  const webRequest = win.webContents?.session?.webRequest;
+  if (
+    webRequest != null && typeof webRequest.onBeforeSendHeaders === "function"
+  ) {
+    webRequest.onBeforeSendHeaders(
+      { urls: [allowedOrigin + "/*"] },
+      (details, callback) => {
+        const requestHeaders = {
+          ...(details.requestHeaders ?? {}),
+          "X-Icaro-Token": token,
+        };
+        callback({ requestHeaders });
+      },
+    );
+  }
+
+  // Block navigation away from the local loopback origin and deny popups.
+  if (typeof win.webContents?.on === "function") {
+    win.webContents.on("will-navigate", (event, targetUrl) => {
+      if (Desktop_IsAllowedNavigation(targetUrl, allowedOrigin) === false) {
+        event.preventDefault();
+      }
+    });
+  }
+  if (typeof win.webContents?.setWindowOpenHandler === "function") {
+    win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  }
+
+  const shutdown = async () => {
+    unregisterIpc();
+    await store.flushSettings();
+    await server.close();
+  };
+
+  if (typeof win.on === "function") {
+    win.on("closed", () => {
+      win = null;
+      shutdown().catch(() => {});
+    });
+  }
+
+  await win.loadURL(server.url);
+  return { win, url: server.url, host: server.host, token, store, shutdown };
 }

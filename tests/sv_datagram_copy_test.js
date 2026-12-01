@@ -3,18 +3,18 @@
 // whole sound and particle messages from its start while they fit, where id
 // copies nothing. QuakeC MSG_BROADCAST bytes between them are never split.
 
-import * as common from "../src/common.js";
-import { MSG_WriteByte, sizebuf_t, SZ_Alloc } from "../src/common.js";
-import { edict_t, PR_SetSV, sv as progs_sv } from "../src/progs.js";
-import { svc_particle, svc_sound } from "../src/protocol.js";
-import { MAX_DATAGRAM } from "../src/quakedef.js";
-import { sv } from "../src/server.js";
+import * as common from "../src/core/common.js";
+import { MSG_WriteByte, sizebuf_t, SZ_Alloc } from "../src/core/common.js";
+import { edict_t, PR_SetSV, sv as progs_sv } from "../src/core/progs.js";
+import { svc_particle, svc_sound } from "../src/games/quake/protocol.js";
+import { MAX_DATAGRAM } from "../src/games/quake/quakedef.js";
+import { sv } from "../src/games/quake/server.js";
 import {
   SV_ClearDatagram,
   SV_CopyServerDatagram,
   SV_StartParticle,
   SV_StartSound,
-} from "../src/sv_main.js";
+} from "../src/games/quake/sv_main.js";
 
 const SOUND_SIZE = 17; // svc_sound, mask, ent/channel, sound, 3 int32 coords
 const PARTICLE_SIZE = 18; // svc_particle, 3 int32 coords, dir, count, color

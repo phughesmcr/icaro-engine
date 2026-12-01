@@ -32,169 +32,26 @@
 import { parse } from "@babel/parser";
 
 /**
- * The layer of every module the checker reads. Values:
- *   browser   platform, browser-only (platform/browser/)
- *   deno      platform, Deno-only (platform/deno/, in server/ for now)
- *   platform  platform, target-neutral
- *   core      core/
- *   game      games/quake/
- *   app       entry points and the services that compose the layers
- * A new file must be added here (docs/architecture-plan.md, File-by-file
- * assignment); later steps of the plan edit this table.
+ * Explicit layers for entry points and files outside src/'s layer directories
+ * (main.js and server/*). Files under src/ derive their layer from their
+ * directory path (layerForPath):
+ *   src/platform/browser/  browser   platform, browser-only
+ *   src/platform/deno/     deno      platform, Deno-only
+ *   src/platform/desktop/  desktop   platform, desktop-only
+ *   src/platform/          platform  platform, target-neutral
+ *   src/core/              core      engine core
+ *   src/games/             game      game modules (e.g. src/games/quake/)
+ *   src/app/               app       app composition helpers
  */
 export const LAYERS = {
-  // platform/browser/
-  "src/autosave.js": "browser",
-  // Not in the plan: tracker music through libopenmpt and Web Audio.
-  "src/bgm_tracker.js": "browser",
-  "src/cd_audio.js": "browser", // split
-  "src/gl_contextloss.js": "browser",
-  // Not in the plan: keeps a browser-hosted room running while its tab is
-  // hidden (visibility, a Worker's ticks). Its server and console imports
-  // become hooks registered by main.js.
-  "src/host_hidden.js": "browser",
-  // Not in the plan: the Worker script host_hidden.js starts.
-  "src/host_tick_worker.js": "browser",
-  "src/in_web.js": "browser", // split
-  // Not in the plan (later than it): the intro page gating main.js (DOM).
-  "src/intro.js": "browser",
-  // Not in the plan: downloads LibreQuake into the browser's storage.
-  "src/librequake.js": "browser",
-  "src/net_rtclobby.js": "browser", // split
-  "src/net_webrtc.js": "browser",
-  "src/net_websocket.js": "browser",
-  "src/net_webtransport.js": "browser",
-  "src/pwa_launch.js": "browser",
-  "src/touch.js": "browser", // split
-  "src/touch_editor.js": "browser",
-  "src/touch_layout.js": "browser",
-  "src/turnstile.js": "browser",
-  // Not in the plan: the page's URL parameters (imported by main.js, intro
-  // and vid). Its menu_cvars import becomes a hook or moves with the cvars.
-  "src/url_config.js": "browser",
-  "src/userdata.js": "browser", // split
-  "src/vid.js": "browser", // split
-  // Not in the plan: vid_vsync's frame loop (requestAnimationFrame or a
-  // MessageChannel loop, paused while the page is hidden).
-  "src/vid_vsync.js": "browser",
-  // Not in the plan: the Screen Wake Lock shared by touch and hosting.
-  "src/wake_lock.js": "browser",
-  "src/webxr.js": "browser",
   // platform/deno/, staying in server/ for now
-  "server/browser_shim.js": "deno",
   "server/client_address.ts": "deno",
   "server/net_websocket_server.ts": "deno",
   "server/net_webtransport_server.ts": "deno",
   "server/quic_listen.ts": "deno",
   "server/sys_server.ts": "deno",
-  // platform, target-neutral: sys's print and error hooks (its DOM code is
-  // split out to platform/browser/)
-  "src/sys.js": "platform",
-  // core: files and data
-  "src/anorm_dots.js": "core",
-  "src/bspfile.js": "core",
-  // Not in the plan: redraws a 2D canvas after a lost context.
-  "src/canvas2d.js": "core",
-  "src/common.js": "core", // split, step 12
-  "src/crc.js": "core",
-  "src/image.js": "core",
-  "src/mathlib.js": "core",
-  "src/pak.js": "core",
-  "src/unicode_translit.js": "core",
-  "src/wad.js": "core",
-  "src/zone.js": "core",
-  // core: console and commands
-  "src/cmd.js": "core",
-  "src/console.js": "core",
-  "src/cvar.js": "core",
-  "src/keys.js": "core",
-  // core: QuakeC VM
-  "src/pr_comp.js": "core",
-  "src/pr_edict.js": "core",
-  "src/pr_exec.js": "core",
-  "src/pr_sprintf.js": "core",
-  "src/progs.js": "core",
-  // core: net
-  "src/net.js": "core", // split
-  "src/net_loop.js": "core",
-  "src/net_main.js": "core",
-  // core: sound
-  "src/snd_dma.js": "core",
-  "src/snd_mem.js": "core",
-  "src/snd_mix.js": "core",
-  // Not in the plan: finds the music inside an Unreal .umx (pure parsing).
-  "src/snd_umx.js": "core",
-  "src/sound.js": "core",
-  // core: models (gl_model.js is a facade over the #280 split)
-  "src/gl_md5.js": "core",
-  "src/gl_model.js": "core",
-  "src/gl_model_upload.js": "core",
-  "src/mod_alias.js": "core",
-  "src/mod_brush.js": "core",
-  "src/mod_sprite.js": "core",
-  "src/mod_types.js": "core",
-  "src/model.js": "core",
-  // core: renderer
-  "src/gl_draw.js": "core",
-  "src/gl_entalpha.js": "core",
-  "src/gl_fog.js": "core",
-  "src/gl_gamma.js": "core",
-  "src/gl_mesh.js": "core",
-  "src/gl_rdebug.js": "core",
-  "src/gl_refrag.js": "core",
-  "src/gl_rlight.js": "core",
-  "src/gl_rmain.js": "core",
-  "src/gl_rmirror.js": "core",
-  "src/gl_rmisc.js": "core",
-  "src/gl_rsurf.js": "core",
-  "src/gl_screenwarp.js": "core",
-  "src/gl_sky.js": "core",
-  "src/gl_softemu.js": "core",
-  "src/gl_warmup.js": "core",
-  "src/gl_warp.js": "core",
-  "src/glquake.js": "core",
-  "src/r_part.js": "core",
-  "src/render.js": "core",
-  "src/vid_dynres.js": "core",
-  // games/quake/: shared
-  "src/default_cfg.js": "game",
-  "src/host.js": "game",
-  "src/host_cmd.js": "game",
-  "src/pr_cmds.js": "game",
-  "src/progdefs.js": "game",
-  "src/protocol.js": "game", // split: ENTALPHA_* move to core
-  "src/quakedef.js": "game", // split: engine limits move to core
-  "src/room_rules.js": "game",
-  // games/quake/: client
-  "src/chase.js": "game",
-  "src/cl_demo.js": "game",
-  "src/cl_input.js": "game",
-  "src/cl_main.js": "game",
-  "src/cl_parse.js": "game",
-  "src/cl_pred.js": "game",
-  "src/cl_reconnect.js": "game",
-  "src/cl_tent.js": "game",
-  "src/client.js": "game",
-  "src/gl_screen.js": "game",
-  "src/menu.js": "game",
-  "src/menu_cvars.js": "game",
-  "src/pmove.js": "game",
-  "src/sbar.js": "game",
-  "src/view.js": "game",
-  // games/quake/: server
-  "src/server.js": "game",
-  "src/sv_main.js": "game",
-  "src/sv_move.js": "game",
-  "src/sv_phys.js": "game",
-  "src/sv_user.js": "game",
-  "src/world.js": "game",
-  // games/quake/: agent
-  "src/agent.js": "game",
-  "src/nav.js": "game",
   // entry points, and the lobby's helpers that import nothing from src/
   "main.js": "app",
-  // Not in the plan: guards main.js's Host_Frame call against stray throws.
-  "src/host_guard.js": "app",
   "server/agent_mcp.ts": "app",
   // Not in the plan: the default game data config for servers and tests.
   "server/game_data.js": "app",
@@ -207,11 +64,38 @@ export const LAYERS = {
   "server/turnstile.js": "app",
 };
 
+/** Directory prefixes under src/ that map directly to a layer, longest first. */
+const SRC_DIR_LAYERS = [
+  ["src/platform/browser/", "browser"],
+  ["src/platform/deno/", "deno"],
+  ["src/platform/desktop/", "desktop"],
+  ["src/platform/", "platform"],
+  ["src/core/", "core"],
+  ["src/games/", "game"],
+  ["src/app/", "app"],
+];
+
+/** Derives a src/ file's layer from its directory path, or null if none. */
+export function deriveSrcLayer(path) {
+  for (const [prefix, layer] of SRC_DIR_LAYERS) {
+    if (path.startsWith(prefix)) return layer;
+  }
+  return null;
+}
+
 /** Rank of each layer; an import may not go to a higher rank. */
-const RANK = { browser: 0, deno: 0, platform: 0, core: 1, game: 2, app: 3 };
+const RANK = {
+  browser: 0,
+  deno: 0,
+  desktop: 0,
+  platform: 0,
+  core: 1,
+  game: 2,
+  app: 3,
+};
 
 /** Layers that core and game may not import. */
-const TARGET_SPECIFIC = new Set(["browser", "deno"]);
+const TARGET_SPECIFIC = new Set(["browser", "deno", "desktop"]);
 
 /** Layers whose importers the target rule applies to. */
 const NEUTRAL = new Set(["core", "game"]);
@@ -399,7 +283,8 @@ export function analyse(root = DEFAULT_ROOT, layers = LAYERS) {
     }
   }
   const edges = [...pairs.values()];
-  const layerOf = (f) => Object.hasOwn(layers, f) ? layers[f] : null;
+  const layerOf = (f) =>
+    Object.hasOwn(layers, f) ? layers[f] : deriveSrcLayer(f);
   const unassigned = files.filter((f) => layerOf(f) === null);
   const stale = Object.keys(layers).filter((f) => !known.has(f)).sort();
 

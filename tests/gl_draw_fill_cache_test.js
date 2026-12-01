@@ -1,9 +1,9 @@
 // Draw_Fill caches one colour string per palette index. The palette is
 // rewritten in place (gamma shifts), so the cache must follow its values.
 
-await import("../src/gl_rsurf.js"); // bootstraps the renderer's import cycle
+await import("../src/core/gl_rsurf.js"); // bootstraps the renderer's import cycle
 
-const draw = await import("../src/gl_draw.js");
+const draw = await import("../src/core/gl_draw.js");
 
 Deno.test("Draw_Fill sets the palette colour and follows in-place palette changes", () => {
   const styles = [];

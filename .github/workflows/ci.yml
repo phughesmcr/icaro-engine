@@ -70,6 +70,14 @@ jobs:
       - name: Type check
         run: deno task check
 
+      # The browser client is a Vite bundle (cloudflare/client/build.js), run
+      # with the runner's own Node; package-lock.json pins Vite and three.
+      - name: Install Node packages
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Client build
+        run: deno task client-build
+
   # The game-room image (server/Dockerfile) must hold no .pak but the two of
   # LibreQuake that it fetches itself while building (so it needs no cached
   # zip): registered and rerelease data must never reach an image. Docker is

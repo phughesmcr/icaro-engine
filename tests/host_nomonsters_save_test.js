@@ -2,16 +2,16 @@
 // current map was spawned with nomonsters, and load turns the cvar off so the
 // loaded game keeps its monsters.
 
-await import("../src/gl_rsurf.js");
-const common = await import("../src/common.js");
-const cmd = await import("../src/cmd.js");
-const cvar = await import("../src/cvar.js");
-const zone = await import("../src/zone.js");
-const host_cmd = await import("../src/host_cmd.js");
-const pr_edict = await import("../src/pr_edict.js");
-const server = await import("../src/server.js");
-const client = await import("../src/client.js");
-const consolejs = await import("../src/console.js");
+await import("../src/core/gl_rsurf.js");
+const common = await import("../src/core/common.js");
+const cmd = await import("../src/core/cmd.js");
+const cvar = await import("../src/core/cvar.js");
+const zone = await import("../src/core/zone.ts");
+const host_cmd = await import("../src/games/quake/host_cmd.js");
+const pr_edict = await import("../src/core/pr_edict.js");
+const server = await import("../src/games/quake/server.js");
+const client = await import("../src/games/quake/client.js");
+const consolejs = await import("../src/core/console.js");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

@@ -1,8 +1,8 @@
 // host_maxfps: renderer/network isolation timing (host.js) and the partial
 // command prediction runs between ticks (cl_pred.js)
 
-import { CONTENTS_EMPTY, CONTENTS_SOLID } from "../src/bspfile.js";
-import { ca_connected, cl, cls, SIGNONS } from "../src/client.js";
+import { CONTENTS_EMPTY, CONTENTS_SOLID } from "../src/core/bspfile.ts";
+import { ca_connected, cl, cls, SIGNONS } from "../src/games/quake/client.js";
 import {
   _Host_FilterTime,
   _Host_NetFrame,
@@ -16,14 +16,14 @@ import {
   Host_NetTickTime,
   set_host_netaccum,
   set_host_netinterval,
-} from "../src/host.js";
+} from "../src/games/quake/host.js";
 import {
   CL_AccumulateCmd,
   cl_yawspeed,
   in_mlook,
   in_right,
   in_strafe,
-} from "../src/cl_input.js";
+} from "../src/games/quake/cl_input.js";
 import {
   CL_AcknowledgeCommand,
   CL_InitPrediction,
@@ -33,7 +33,7 @@ import {
   CL_SetServerState,
   cl_simorg,
   CL_StoreCommand,
-} from "../src/cl_pred.js";
+} from "../src/games/quake/cl_pred.js";
 
 const I = HOST_NETINTERVAL;
 

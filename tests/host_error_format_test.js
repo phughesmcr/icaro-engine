@@ -2,16 +2,19 @@
 // C. A lone message is left as it is, whatever % it holds.
 
 // Bootstrap the client renderer graph in its established safe import order.
-await import("../src/gl_rsurf.js");
+await import("../src/core/gl_rsurf.js");
 
-const { CL_ParseServerMessage } = await import("../src/cl_parse.js");
-const { Host_EndGame, Host_Error } = await import("../src/host.js");
-const { Sys_Error, Sys_IsFatalError } = await import("../src/sys.js");
-const { cls } = await import("../src/client.js");
-const net = await import("../src/net.js");
-const common = await import("../src/common.js");
+const { CL_ParseServerMessage } = await import(
+  "../src/games/quake/cl_parse.js"
+);
+const { Host_EndGame, Host_Error } = await import("../src/games/quake/host.js");
+const { Sys_Error, Sys_IsFatalError } = await import("../src/platform/sys.ts");
+await import("../src/platform/browser/sys_browser.js");
+const { cls } = await import("../src/games/quake/client.js");
+const net = await import("../src/core/net.js");
+const common = await import("../src/core/common.js");
 const { SND_LARGEENTITY, svc_signonnum, svc_sound } = await import(
-  "../src/protocol.js"
+  "../src/games/quake/protocol.js"
 );
 
 function assertEqual(actual, expected, message) {

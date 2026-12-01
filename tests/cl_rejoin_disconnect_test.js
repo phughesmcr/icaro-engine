@@ -4,22 +4,26 @@
 // settles when the test says.
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/gl_rsurf.js");
+await import("../src/core/gl_rsurf.js");
 
-const common = await import("../src/common.js");
-const cmd = await import("../src/cmd.js");
-const zone = await import("../src/zone.js");
-const host_cmd = await import("../src/host_cmd.js");
-const net = await import("../src/net.js");
-const netMain = await import("../src/net_main.js");
-const clr = await import("../src/cl_reconnect.js");
-const { WS_Connect } = await import("../src/net_websocket.js");
-const { svs } = await import("../src/server.js");
+const common = await import("../src/core/common.js");
+const cmd = await import("../src/core/cmd.js");
+const zone = await import("../src/core/zone.ts");
+const host_cmd = await import("../src/games/quake/host_cmd.js");
+const net = await import("../src/core/net.js");
+const netMain = await import("../src/core/net_main.js");
+const { NET_RegisterBrowserTransports } = await import(
+  "../src/app/net_browser.js"
+);
+NET_RegisterBrowserTransports();
+const clr = await import("../src/games/quake/cl_reconnect.js");
+const { WS_Connect } = await import("../src/platform/browser/net_websocket.js");
+const { svs } = await import("../src/games/quake/server.js");
 const { cls, ca_connected, ca_disconnected } = await import(
-  "../src/client.js"
+  "../src/games/quake/client.js"
 );
 const { CL_Disconnect, CL_Disconnect_f, CL_EstablishConnection } = await import(
-  "../src/cl_main.js"
+  "../src/games/quake/cl_main.js"
 );
 
 const printed = [];

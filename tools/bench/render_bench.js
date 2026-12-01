@@ -7,10 +7,10 @@
 // call over several runs, so changes can be compared on the same machine.
 
 globalThis.window = { devicePixelRatio: 1 };
-await import("../../src/gl_rsurf.js"); // bootstraps the renderer's import cycle
+await import("../../src/core/gl_rsurf.js"); // bootstraps the renderer's import cycle
 
 const THREE = await import("three");
-const { cl } = await import("../../src/client.js");
+const { cl } = await import("../../src/games/quake/client.js");
 const {
   R_InitParticles,
   R_SetParticleExternals,
@@ -18,8 +18,8 @@ const {
   R_RocketTrail,
   R_ParticleExplosion,
   R_DrawParticles,
-} = await import("../../src/r_part.js");
-const draw = await import("../../src/gl_draw.js");
+} = await import("../../src/core/r_part.js");
+const draw = await import("../../src/core/gl_draw.js");
 
 const args = Deno.args;
 const RUNS = Number(

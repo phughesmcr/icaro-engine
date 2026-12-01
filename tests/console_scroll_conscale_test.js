@@ -1,13 +1,14 @@
 // Ctrl+Home and PgUp limit the console backscroll by the console's height
 // on its own canvas (scr_conscale), not the automatic UI scale's screen.
 
-await import("../src/gl_rsurf.js");
+await import("../src/core/gl_rsurf.js");
 globalThis.window = { devicePixelRatio: 1 }; // gl_draw.js sizes the virtual screen from it
 
-const cmd = await import("../src/cmd.js");
-const keys = await import("../src/keys.js");
-const con = await import("../src/console.js");
-const scr = await import("../src/gl_screen.js");
+const cmd = await import("../src/core/cmd.js");
+const keys = await import("../src/core/keys.js");
+const con = await import("../src/core/console.js");
+const scr = await import("../src/games/quake/gl_screen.js");
+const draw = await import("../src/core/gl_draw.js");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {
@@ -19,6 +20,16 @@ cmd.Cbuf_Init();
 cmd.Cmd_Init();
 keys.Key_Init();
 con.Con_Init();
+keys.Key_SetExternals({
+  scr_conscale: scr.scr_conscale,
+  Draw_GetVirtualWidth: draw.Draw_GetVirtualWidth,
+  Draw_GetVirtualHeight: draw.Draw_GetVirtualHeight,
+  Draw_SetCanvasScale: draw.Draw_SetCanvasScale,
+});
+con.Con_SetExternals({
+  Draw_GetVirtualWidth: draw.Draw_GetVirtualWidth,
+  Draw_GetVirtualHeight: draw.Draw_GetVirtualHeight,
+});
 
 // gl_draw's default video is 640x480: the automatic UI scale is 2 (a
 // 240-line screen, 30 text rows); scr_conscale 1 gives 480 lines, 60 rows.

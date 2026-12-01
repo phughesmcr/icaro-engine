@@ -1,10 +1,10 @@
 // Weapon wheel geometry and the overlay-button rule (port-roadmap items 11, 12)
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/gl_rsurf.js");
+await import("../src/core/gl_rsurf.js");
 
-const touch = await import("../src/touch.js");
-const q = await import("../src/quakedef.js");
+const touch = await import("../src/platform/browser/touch.js");
+const q = await import("../src/games/quake/quakedef.js");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {
@@ -160,9 +160,9 @@ Deno.test("buttons: the bar shrinks to fit a narrow screen", () => {
 });
 
 // DOM-level: tap versus hold on WPN▶
-const cmd = await import("../src/cmd.js");
-const client = await import("../src/client.js");
-const cl_input = await import("../src/cl_input.js");
+const cmd = await import("../src/core/cmd.js");
+const client = await import("../src/games/quake/client.js");
+const cl_input = await import("../src/games/quake/cl_input.js");
 
 function makeEl() {
   const listeners = new Map();

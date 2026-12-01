@@ -1,13 +1,13 @@
 // COM_AddPakSequence: pak0.pak, pak1.pak, ... as COM_AddGameDirectory loads them
 
-import { com_modified, COM_SetModified } from "../src/common.js";
+import { com_modified, COM_SetModified } from "../src/core/common.js";
 import {
   COM_AddPakSequence,
   COM_EnsureFile,
   COM_FindFile,
   COM_SetLooseFileBasePath,
   COM_SetLooseFileBasePaths,
-} from "../src/pak.js";
+} from "../src/core/pak.js";
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

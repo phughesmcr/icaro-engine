@@ -2,7 +2,7 @@
 // (src/pwa_launch.js).
 
 const { PWA_InitLaunchQueue, PWA_LaunchURL } = await import(
-  "../src/pwa_launch.js"
+  "../src/platform/browser/pwa_launch.js"
 );
 
 function assertEqual(actual, expected, message) {

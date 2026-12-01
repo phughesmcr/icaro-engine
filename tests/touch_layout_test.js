@@ -2,16 +2,16 @@
 // buttons from them (touch.js), and the layout editor (touch_editor.js)
 
 // Bootstrap the renderer's circular module graph in its safe order
-await import("../src/gl_rsurf.js");
+await import("../src/core/gl_rsurf.js");
 
-const cmd = await import("../src/cmd.js");
-const cvar = await import("../src/cvar.js");
-const tl = await import("../src/touch_layout.js");
-const touch = await import("../src/touch.js");
-const editor = await import("../src/touch_editor.js");
-const sbar = await import("../src/sbar.js");
-const scr = await import("../src/gl_screen.js");
-const draw = await import("../src/gl_draw.js");
+const cmd = await import("../src/core/cmd.js");
+const cvar = await import("../src/core/cvar.js");
+const tl = await import("../src/platform/browser/touch_layout.js");
+const touch = await import("../src/platform/browser/touch.js");
+const editor = await import("../src/platform/browser/touch_editor.js");
+const sbar = await import("../src/games/quake/sbar.js");
+const scr = await import("../src/games/quake/gl_screen.js");
+const draw = await import("../src/core/gl_draw.js");
 
 // Keep the tests off Deno's own localStorage, which persists on disk
 const memoryStorage = new Map();
@@ -497,8 +497,8 @@ Deno.test("touch_layout lists and switches profiles", () => {
 });
 
 Deno.test("Touch Controls menu: Enter on Edit Layout opens the editor", async () => {
-  const keys = await import("../src/keys.js");
-  const menu = await import("../src/menu.js");
+  const keys = await import("../src/core/keys.js");
+  const menu = await import("../src/games/quake/menu.js");
   const hadWindow = "window" in globalThis;
   if (!hadWindow) globalThis.window = { devicePixelRatio: 1 };
   try {
@@ -524,7 +524,7 @@ Deno.test("Touch Controls menu: Enter on Edit Layout opens the editor", async ()
 
     // The row's index, from the table's source (other rows may come and go)
     const text = await Deno.readTextFile(
-      new URL("../src/menu.js", import.meta.url),
+      new URL("../src/games/quake/menu.js", import.meta.url),
     );
     const table = text.slice(text.indexOf("const touchItems = ["));
     const labels = table.slice(0, table.indexOf("];")).match(/label: "[^"]*"/g);
@@ -548,7 +548,7 @@ Deno.test("Touch Controls menu: Enter on Edit Layout opens the editor", async ()
 });
 
 Deno.test("held buttons let go when hidden or when the editor opens", async () => {
-  const ci = await import("../src/cl_input.js");
+  const ci = await import("../src/games/quake/cl_input.js");
   withFakeDom(() => {
     setup();
     tl.TL_SetStore(tl.TL_Parse(null));

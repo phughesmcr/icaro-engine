@@ -1,11 +1,11 @@
 // Tests for the QuakeSpasm/Ironwail console input: line editing, history,
 // clipboard paste and tab completion (keys.js, console.js).
 
-const cmd = await import("../src/cmd.js");
-const cvar = await import("../src/cvar.js");
-const keys = await import("../src/keys.js");
-const con = await import("../src/console.js");
-const { COM_AddPack } = await import("../src/pak.js");
+const cmd = await import("../src/core/cmd.js");
+const cvar = await import("../src/core/cvar.js");
+const keys = await import("../src/core/keys.js");
+const con = await import("../src/core/console.js");
+const { COM_AddPack } = await import("../src/core/pak.js");
 
 const {
   K_ENTER,

@@ -2,9 +2,9 @@
 // PF_traceline NaN guard, rotating ftos/vtos temp strings, Host_Error for
 // edict errors
 
-import { CONTENTS_EMPTY } from "../src/bspfile.js";
-import { sizebuf_t, SZ_Alloc } from "../src/common.js";
-import { PR_InitBuiltins } from "../src/pr_cmds.js";
+import { CONTENTS_EMPTY } from "../src/core/bspfile.ts";
+import { sizebuf_t, SZ_Alloc } from "../src/core/common.js";
+import { PR_InitBuiltins } from "../src/games/quake/pr_cmds.js";
 import {
   OFS_PARM0,
   OFS_PARM1,
@@ -12,8 +12,8 @@ import {
   OFS_PARM3,
   OFS_PARM4,
   OFS_RETURN,
-} from "../src/pr_comp.js";
-import { PR_AllocEdicts } from "../src/pr_edict.js";
+} from "../src/core/pr_comp.js";
+import { PR_AllocEdicts } from "../src/core/pr_edict.js";
 import {
   EDICT_NUM,
   NUM_FOR_EDICT,
@@ -35,11 +35,17 @@ import {
   STRINGTEMP_BUFFERS,
   STRINGTEMP_LENGTH,
   sv as progs_sv,
-} from "../src/progs.js";
-import { PR_SetHostError } from "../src/pr_exec.js";
-import { MAX_LIGHTSTYLES } from "../src/quakedef.js";
-import { MOVETYPE_PUSH, SOLID_BSP, ss_active, sv, svs } from "../src/server.js";
-import { SV_ClearWorld } from "../src/world.js";
+} from "../src/core/progs.js";
+import { PR_SetHostError } from "../src/core/pr_exec.js";
+import { MAX_LIGHTSTYLES } from "../src/games/quake/quakedef.js";
+import {
+  MOVETYPE_PUSH,
+  SOLID_BSP,
+  ss_active,
+  sv,
+  svs,
+} from "../src/games/quake/server.js";
+import { SV_ClearWorld } from "../src/games/quake/world.js";
 
 const PF_SOUND = 8;
 const PF_TRACELINE = 16;

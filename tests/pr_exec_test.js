@@ -2,7 +2,7 @@ import {
   PR_ExecuteProgram,
   PR_RunError,
   PR_SetHostError,
-} from "../src/pr_exec.js";
+} from "../src/core/pr_exec.js";
 import {
   pr_global_struct,
   PR_SetGlobalStruct,
@@ -12,7 +12,7 @@ import {
   pr_statements,
   pr_xstatement,
   progs,
-} from "../src/progs.js";
+} from "../src/core/progs.js";
 
 function expectHostError(action, expectedMessage) {
   const sentinel = new Error("Host_Error sentinel");

@@ -1,10 +1,10 @@
-import { PF_LeafIndexForPoint } from "../src/pr_cmds.js";
-import { Mod_PointInLeaf } from "../src/gl_model.js";
+import { PF_LeafIndexForPoint } from "../src/games/quake/pr_cmds.js";
+import { Mod_PointInLeaf } from "../src/core/gl_model.js";
 import {
   SV_FindTouchedLeafs,
   SV_FindTouchedLeafs_flat,
   SV_LeafTree,
-} from "../src/world.js";
+} from "../src/games/quake/world.js";
 
 // A random BSP of the shape Mod_PointInLeaf walks: node objects with a plane
 // and two children, leaf objects with negative contents and a _leafIndex.

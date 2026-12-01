@@ -3,14 +3,19 @@
 // progs that defines them, the server masks them out of the effects byte
 // otherwise, and the client gives quad and pent coloured dlights.
 
-import { sizebuf_t } from "../src/common.js";
-import { ddef_t, DEF_SAVEGLOBAL, ev_float, ev_string } from "../src/pr_comp.js";
+import { sizebuf_t } from "../src/core/common.js";
+import {
+  ddef_t,
+  DEF_SAVEGLOBAL,
+  ev_float,
+  ev_string,
+} from "../src/core/pr_comp.js";
 import {
   PR_AllocEdicts,
   pr_effects_mask,
   PR_FindSupportedEffects,
   PR_SetEffectsMask,
-} from "../src/pr_edict.js";
+} from "../src/core/pr_edict.js";
 import {
   EdictFieldAccessor,
   pr_globaldefs,
@@ -23,7 +28,7 @@ import {
   pr_strings_data,
   progs,
   sv as progs_sv,
-} from "../src/progs.js";
+} from "../src/core/progs.js";
 import {
   client_t,
   EF_DIMLIGHT,
@@ -32,25 +37,25 @@ import {
   EF_QEX_QUADLIGHT,
   sv,
   svs,
-} from "../src/server.js";
-import { ENTALPHA_ZERO } from "../src/protocol.js";
+} from "../src/games/quake/server.js";
+import { ENTALPHA_ZERO } from "../src/games/quake/protocol.js";
 import {
   SV_WriteEntitiesToClient,
   SV_WritePlayersToClient,
-} from "../src/sv_main.js";
+} from "../src/games/quake/sv_main.js";
 
 // Bootstrap the client renderer graph in its established safe import order.
-await import("../src/gl_rsurf.js");
+await import("../src/core/gl_rsurf.js");
 const { CL_AllocDlight, CL_QexEffectLights, CL_RelinkEntities } = await import(
-  "../src/cl_main.js"
+  "../src/games/quake/cl_main.js"
 );
-const { cl, cls, cl_dlights } = await import("../src/client.js");
+const { cl, cls, cl_dlights } = await import("../src/games/quake/client.js");
 const {
   CL_ResetPrediction,
   CL_SetValidSequence,
   CL_SetServerSequence,
   CL_GetEntityFrame,
-} = await import("../src/cl_pred.js");
+} = await import("../src/games/quake/cl_pred.js");
 
 const QEX_BITS = EF_QEX_QUADLIGHT | EF_QEX_PENTALIGHT | EF_QEX_CANDLELIGHT;
 

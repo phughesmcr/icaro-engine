@@ -61,7 +61,7 @@ Phase 1 is built: `src/agent.js`, exposed as `window.icaro` by `main.js`
   targets; `rl` below is numeric), the `use` macro, the render-skip flag, labels
   for the options menu, `/agent.md` or `llms.txt` and its `<meta>` link (only
   the hidden line in `index.html` exists), and the adapters other than
-  `window.icaro`, the stdio MCP server and the Gymnasium env (below): WebMCP,
+  `window.icaro`, the stdio MCP server, the Gymnasium env and WebMCP (below):
   the accessibility mirror and the MCP server's HTTP transport.
 
 Parts of phases 2 and 3 are built too (status checked against the code at `dev`
@@ -226,7 +226,7 @@ Build one engine-side core, `src/agent.js`, and put thin adapters on it.
    - an MCP server on Deno, headless and uncapped, for Claude Code and other MCP
      clients;
    - a Gymnasium bridge for RL;
-   - WebMCP tool registration, feature-detected;
+   - WebMCP tool registration, feature-detected and opt-in (`webmcp 1`);
    - an `aria-live` text mirror and DOM menu for accessibility-tree agents and
      screen-reader players.
 
@@ -496,6 +496,16 @@ document it. A useful `goto` needs a graph. Options, in order:
 - **WebMCP**: register the same tools on `document.modelContext` or
   `navigator.modelContext` when present. Use `readOnlyHint` for `observe`. It is
   a few dozen lines once the core exists.
+  - As built (`src/platform/browser/webmcp.js`): eight tools (`icaro_new_game`,
+    `icaro_step`, `icaro_goto`, `icaro_turn_to`, `icaro_attack`,
+    `icaro_observe`, `icaro_cmd`, `icaro_screenshot`) on `document.modelContext`
+    only, without annotations.
+  - Opt-in: nothing is registered until the player sets the archived cvar
+    `webmcp 1` (console or saved config; default 0). Setting it back to 0
+    removes the tools by aborting the signal they were registered with (and
+    calling `unregisterTool` where the host has it). A link can't set it
+    (`?cfg.webmcp` is refused) and nor can a remote server's `stuffcmd`, since
+    `icaro_cmd` runs any console command.
 - **Accessibility mirror**:
   - Keep a visually hidden `aria-live="polite"` region holding the status line,
     centerprints and pickup messages.

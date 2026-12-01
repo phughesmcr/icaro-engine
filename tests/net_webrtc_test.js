@@ -4,13 +4,19 @@
 // Nothing here runs a real RTCPeerConnection.
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/gl_rsurf.js");
+await import("../src/core/gl_rsurf.js");
 
-const rtc = await import("../src/net_webrtc.js");
-const netMain = await import("../src/net_main.js");
-const net = await import("../src/net.js");
-const { svs } = await import("../src/server.js");
-const { svc_disconnect, clc_disconnect } = await import("../src/protocol.js");
+const rtc = await import("../src/platform/browser/net_webrtc.js");
+const netMain = await import("../src/core/net_main.js");
+const { NET_RegisterBrowserTransports } = await import(
+  "../src/app/net_browser.js"
+);
+NET_RegisterBrowserTransports();
+const net = await import("../src/core/net.js");
+const { svs } = await import("../src/games/quake/server.js");
+const { svc_disconnect, clc_disconnect } = await import(
+  "../src/games/quake/protocol.js"
+);
 const {
   FakeRTCPeerConnection,
   gamePacket,
@@ -1209,17 +1215,19 @@ Deno.test("RTC: bad addresses, no lobby, and NET_Connect routing", async () => {
 // rejoin's data channel never opens (the 2026-11-28 browser check's failure),
 // and a retry gets the guest back in.
 Deno.test("RTC: a guest whose map download is slow, and whose first rejoin fails, still gets in", async () => {
-  const { CL_ParseServerMessage } = await import("../src/cl_parse.js");
+  const { CL_ParseServerMessage } = await import(
+    "../src/games/quake/cl_parse.js"
+  );
   const { cls, ca_connected, ca_disconnected } = await import(
-    "../src/client.js"
+    "../src/games/quake/client.js"
   );
-  const common = await import("../src/common.js");
+  const common = await import("../src/core/common.js");
   const { COM_SetLooseFileBasePath, COM_FindFile } = await import(
-    "../src/pak.js"
+    "../src/core/pak.js"
   );
-  const clr = await import("../src/cl_reconnect.js");
+  const clr = await import("../src/games/quake/cl_reconnect.js");
   const { PROTOCOL_VERSION, svc_serverinfo } = await import(
-    "../src/protocol.js"
+    "../src/games/quake/protocol.js"
   );
 
   const MAP = "maps/__slow_rejoin.bsp";

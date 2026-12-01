@@ -1,6 +1,6 @@
-import { PR_ExecuteProgram } from "../src/pr_exec.js";
-import * as pr_comp from "../src/pr_comp.js";
-import { OP_DONE, OP_EQ_S, OP_NE_S } from "../src/pr_comp.js";
+import { PR_ExecuteProgram } from "../src/core/pr_exec.js";
+import * as pr_comp from "../src/core/pr_comp.js";
+import { OP_DONE, OP_EQ_S, OP_NE_S } from "../src/core/pr_comp.js";
 import {
   pr_code,
   pr_functions,
@@ -21,14 +21,14 @@ import {
   pr_xfunction,
   pr_xstatement,
   progs,
-} from "../src/progs.js";
+} from "../src/core/progs.js";
 
 // The interpreter switch uses integer literals for its case labels (V8 only
 // builds a jump table for those), each with its OP_ name in a comment. Check
 // every label against pr_comp.js, so a renumbered opcode can't go unnoticed.
 Deno.test("pr_exec.js case labels match the OP_ constants in pr_comp.js", () => {
   const source = Deno.readTextFileSync(
-    new URL("../src/pr_exec.js", import.meta.url),
+    new URL("../src/core/pr_exec.js", import.meta.url),
   );
 
   // the body of the interpreter switch, by brace matching. The patterns

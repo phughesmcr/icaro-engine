@@ -1,11 +1,11 @@
 // Port-inventory gaps G2 (Help screen) and G4 (Game Options frag and time
 // limit rows) against WinQuake/menu.c.
 
-const cmd = await import("../src/cmd.js");
-const cvar = await import("../src/cvar.js");
-const keys = await import("../src/keys.js");
-const menu = await import("../src/menu.js");
-const host = await import("../src/host.js");
+const cmd = await import("../src/core/cmd.js");
+const cvar = await import("../src/core/cvar.js");
+const keys = await import("../src/core/keys.js");
+const menu = await import("../src/games/quake/menu.js");
+const host = await import("../src/games/quake/host.js");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {
@@ -25,7 +25,7 @@ menu.M_Init();
 const drawn = [];
 const pic = (name) => ({ name: name, width: 320, height: 200 });
 // as menu.c coordinates: undo the port's centring of the 320x200 menu
-const gl_draw = await import("../src/gl_draw.js");
+const gl_draw = await import("../src/core/gl_draw.js");
 const mx = (x) => x - ((gl_draw.Draw_GetVirtualWidth() - 320) >> 1);
 const my = (y) => y - ((gl_draw.Draw_GetVirtualHeight() - 200) >> 1);
 const record = (x, y, p) => drawn.push(p.name + "@" + mx(x) + "," + my(y));

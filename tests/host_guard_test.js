@@ -6,13 +6,13 @@ import {
   HostGuard_Create,
   HOSTGUARD_LOG_REPEAT_MS,
   HOSTGUARD_MAX_FAILURES,
-} from "../src/host_guard.js";
-import { Sys_Error, Sys_IsFatalError } from "../src/sys.js";
+} from "../src/app/host_guard.js";
+import { Sys_Error, Sys_IsFatalError } from "../src/platform/sys.ts";
 import {
   VID_StartFrameLoop,
   VID_StopFrameLoop,
   vid_vsync,
-} from "../src/vid_vsync.js";
+} from "../src/platform/browser/vid_vsync.js";
 
 function assertEqual(actual, expected, msg) {
   if (actual !== expected) {

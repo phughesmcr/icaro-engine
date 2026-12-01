@@ -5,13 +5,15 @@
 
 import { TD_Mount } from "./test_data.js";
 
-await import("../src/gl_rsurf.js");
+await import("../src/core/gl_rsurf.js");
 
-const { Canvas2D_DrawRestorable } = await import("../src/canvas2d.js");
-const draw = await import("../src/gl_draw.js");
-const pak = await import("../src/pak.js");
-const wad = await import("../src/wad.js");
-const { VID_SetPalette, d_8to24table } = await import("../src/vid.js");
+const { Canvas2D_DrawRestorable } = await import("../src/core/canvas2d.js");
+const draw = await import("../src/core/gl_draw.js");
+const pak = await import("../src/core/pak.js");
+const wad = await import("../src/core/wad.ts");
+const { VID_SetPalette, d_8to24table } = await import(
+  "../src/platform/browser/vid.js"
+);
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

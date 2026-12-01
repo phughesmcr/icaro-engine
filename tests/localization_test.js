@@ -3,11 +3,11 @@
 // resolve "$key" strings (with "{}"/"{N}" placeholders) on the server. The
 // fixture is hand-written, not the commercial file.
 
-import * as common from "../src/common.js";
-import { Cvar_Set } from "../src/cvar.js";
-import { COM_AddPack } from "../src/pak.js";
-import { PR_InitBuiltins } from "../src/pr_cmds.js";
-import { OFS_PARM0 } from "../src/pr_comp.js";
+import * as common from "../src/core/common.js";
+import { Cvar_Set } from "../src/core/cvar.js";
+import { COM_AddPack } from "../src/core/pak.js";
+import { PR_InitBuiltins } from "../src/games/quake/pr_cmds.js";
+import { OFS_PARM0 } from "../src/core/pr_comp.js";
 import {
   PR_AppendString,
   pr_argc,
@@ -28,9 +28,9 @@ import {
   STRINGTEMP_BUFFERS,
   STRINGTEMP_LENGTH,
   sv,
-} from "../src/progs.js";
-import { svs } from "../src/server.js";
-import { svc_centerprint, svc_print } from "../src/protocol.js";
+} from "../src/core/progs.js";
+import { svs } from "../src/games/quake/server.js";
+import { svc_centerprint, svc_print } from "../src/games/quake/protocol.js";
 
 // %s and %d are the only conversions these messages use
 const format = (fmt, args) =>

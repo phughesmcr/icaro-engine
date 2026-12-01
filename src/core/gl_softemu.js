@@ -1,0 +1,229 @@
+// Ported from: Ironwail Quake/gl_texmgr.c (r_softemu, r_softemu_metric,
+// GLPalette_UpdateLookupTable, GLPalette_Postprocess) and Quake/gl_shaders.h
+// (palette_init_compute_shader, NOISE_FUNCTIONS, postprocess_fragment_shader)
+//
+// r_softemu, software renderer emulation: the finished 3D view is reduced to
+// the 256-colour palette, as the software renderer drew it. Each colour is
+// looked up in a 128x128x128 table of nearest palette entries (drawn into a
+// 2048x1024 RenderTarget by a TSL NodeMaterial so it runs natively on both
+// WebGPU and WebGL2); the view blend, contrast and gamma are then applied to
+// the palette colour in gl_gamma.js.
+
+import * as THREE from "three";
+import { RenderTarget } from "three/webgpu";
+import { r_scene } from "./engine_defs.ts";
+import { d_8to24table } from "../platform/vid_state.ts";
+import { GL_CreateSoftEmuLutMaterial } from "./gl_materials.ts";
+
+/** Ironwail r_softemu (gl_texmgr.c): 0 to 3, see above. Archived. */
+export const r_softemu = {
+  name: "r_softemu",
+  string: "0",
+  value: 0,
+  archive: true,
+};
+
+/**
+ * Ironwail r_softemu_metric (gl_texmgr.c): the colour distance for the
+ * lookup. -1 automatic, 0 naive RGB, 1 Riemersma, 2 OKLab. Archived.
+ */
+export const r_softemu_metric = {
+  name: "r_softemu_metric",
+  string: "-1",
+  value: -1,
+  archive: true,
+};
+
+export const SOFTEMU_OFF = 0;
+export const SOFTEMU_FINE = 1;
+export const SOFTEMU_COARSE = 2;
+export const SOFTEMU_BANDED = 3;
+const SOFTEMU_NUMMODES = 4;
+
+export const SOFTEMU_METRIC_NAIVE = 0;
+export const SOFTEMU_METRIC_RIEMERSMA = 1;
+export const SOFTEMU_METRIC_OKLAB = 2;
+const SOFTEMU_METRIC_COUNT = 3;
+
+/** Ironwail gl_rmain.c NOISESCALE */
+export const SOFTEMU_NOISESCALE = 9 / 255;
+
+/** Ironwail TexMgr_SoftEmu_f: CLAMP (0, (int)r_softemu.value, 3). */
+export function R_SoftEmuMode(value) {
+  const n = Math.trunc(value);
+  if (!(n > 0)) return SOFTEMU_OFF;
+  return n < SOFTEMU_NUMMODES ? n : SOFTEMU_NUMMODES - 1;
+}
+
+/**
+ * Ironwail GLPalette_UpdateLookupTable's metric: r_softemu_metric clamped,
+ * or when it is negative OKLab, except naive RGB for mode 3 in a map whose
+ * lighting is not coloured (no .lit).
+ */
+export function R_SoftEmuMetric(metric, softemu, inMapWithoutLit) {
+  if (metric < 0) {
+    return softemu === SOFTEMU_BANDED && inMapWithoutLit === true ?
+      SOFTEMU_METRIC_NAIVE :
+      SOFTEMU_METRIC_OKLAB;
+  }
+  const n = Math.trunc(metric);
+  return n < SOFTEMU_METRIC_COUNT ? n : SOFTEMU_METRIC_COUNT - 1;
+}
+
+function sRGBToLinear(v) {
+  return v > 0.04045 ? Math.pow((v + 0.055) / 1.055, 2.4) : v / 12.92;
+}
+
+/**
+ * Ironwail NormalizeColor: an 8-bit colour in the metric's space, written to
+ * out[o..o+2].
+ */
+export function R_SoftEmuNormalize(r8, g8, b8, metric, out, o) {
+  let r = r8 / 255;
+  let g = g8 / 255;
+  let b = b8 / 255;
+  if (metric >= SOFTEMU_METRIC_RIEMERSMA) {
+    r = sRGBToLinear(r);
+    g = sRGBToLinear(g);
+    b = sRGBToLinear(b);
+  }
+  if (metric >= SOFTEMU_METRIC_OKLAB) {
+    // Bjorn Ottosson's OKLab
+    const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+    const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+    const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+    r = 0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s;
+    g = 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s;
+    b = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s;
+  }
+  out[o] = r;
+  out[o + 1] = g;
+  out[o + 2] = b;
+}
+
+/** Ironwail ColorDistanceSquared, on normalized colours. */
+export function R_SoftEmuDistance(c0, o0, c1, o1, metric) {
+  let dr = c1[o1] - c0[o0];
+  const dg = c1[o1 + 1] - c0[o0 + 1];
+  let db = c1[o1 + 2] - c0[o0 + 2];
+  if (metric === SOFTEMU_METRIC_RIEMERSMA) {
+    const rmean = (c0[o0] + c1[o1]) * 0.5;
+    return dr * dr * (2 + rmean) + dg * dg * 4 + db * db * (3 - rmean);
+  }
+  if (metric === SOFTEMU_METRIC_OKLAB) {
+    dr *= 1.25; // lightness
+    db *= 1.5; // blue-yellow
+  }
+  return dr * dr + dg * dg + db * db;
+}
+
+/**
+ * Ironwail's 16x16 Bayer value (bayer01) for a pixel, 0 to 255/256.
+ */
+export function R_SoftEmuBayer(x, y) {
+  const cx = x & 15;
+  const cy = (y ^ x) & 15;
+  const v = ((cy & 1) << 7) | ((cx & 1) << 6) | ((cy & 2) << 4) |
+    ((cx & 2) << 3) | ((cy & 4) << 1) | (cx & 4) | ((cy & 8) >> 2) |
+    ((cx & 8) >> 3);
+  return v / 256;
+}
+
+// Created on first use (no THREE objects at import time)
+let lutTarget = null;
+let lutScene = null;
+let lutCamera = null;
+let lutMaterial = null;
+let lutPalette = null; // DataTexture
+let lutValid = false;
+let lutMetric = -1;
+const lutPaletteCache = new Uint32Array(256);
+
+function R_SoftEmuCreate() {
+  lutTarget = new RenderTarget(2048, 1024, {
+    minFilter: THREE.NearestFilter,
+    magFilter: THREE.NearestFilter,
+    generateMipmaps: false,
+    depthBuffer: false,
+    stencilBuffer: false,
+  });
+  lutPalette = new THREE.DataTexture(
+    new Float32Array(512 * 4),
+    512,
+    1,
+    THREE.RGBAFormat,
+    THREE.FloatType,
+  );
+  lutPalette.minFilter = THREE.NearestFilter;
+  lutPalette.magFilter = THREE.NearestFilter;
+  lutPalette.generateMipmaps = false;
+
+  lutMaterial = GL_CreateSoftEmuLutMaterial(lutPalette);
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), lutMaterial);
+  mesh.frustumCulled = false;
+  lutScene = new THREE.Scene();
+  lutScene.add(mesh);
+  lutCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+}
+
+/** The current mode, from r_softemu. */
+export function R_SoftEmuActive() {
+  return R_SoftEmuMode(r_softemu.value);
+}
+
+/**
+ * Ironwail GLPalette_UpdateLookupTable: the lookup table for the current
+ * palette and metric, rebuilt when either changes. Returns its texture.
+ */
+export function R_SoftEmuLookupTable(renderer, softemu) {
+  const cl = r_scene.cl;
+  const inMapWithoutLit = r_scene.isConnectedAndSignedOn() === true &&
+    cl !== null && cl.worldmodel !== null &&
+    cl.worldmodel.litfile !== true;
+  const metric = R_SoftEmuMetric(
+    r_softemu_metric.value,
+    softemu,
+    inMapWithoutLit,
+  );
+
+  if (lutTarget === null) R_SoftEmuCreate();
+
+  let same = lutValid === true && metric === lutMetric;
+  for (let i = 0; i < 256 && same; i++) {
+    if (lutPaletteCache[i] !== d_8to24table[i]) same = false;
+  }
+  if (same) return lutTarget.texture;
+
+  lutMetric = metric;
+  lutPaletteCache.set(d_8to24table);
+  const data = lutPalette.image.data;
+  for (let i = 0; i < 256; i++) {
+    const c = d_8to24table[i];
+    const r = c & 0xff;
+    const g = (c >>> 8) & 0xff;
+    const b = (c >>> 16) & 0xff;
+    R_SoftEmuNormalize(r, g, b, metric, data, i * 4);
+    data[i * 4 + 3] = 1;
+    data[(256 + i) * 4] = r / 255;
+    data[(256 + i) * 4 + 1] = g / 255;
+    data[(256 + i) * 4 + 2] = b / 255;
+    data[(256 + i) * 4 + 3] = 1;
+  }
+  lutPalette.needsUpdate = true;
+  lutMaterial.userData.uMetric.value = metric;
+
+  const oldTarget = renderer.getRenderTarget();
+  const autoClear = renderer.autoClear;
+  renderer.autoClear = false;
+  renderer.setRenderTarget(lutTarget);
+  renderer.render(lutScene, lutCamera);
+  renderer.setRenderTarget(oldTarget);
+  renderer.autoClear = autoClear;
+  lutValid = true;
+  return lutTarget.texture;
+}
+
+/** After a GPU context/device restore the table's contents are gone. */
+export function R_SoftEmuContextRestored() {
+  lutValid = false;
+}

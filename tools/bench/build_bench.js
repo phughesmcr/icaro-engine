@@ -14,11 +14,15 @@ import {
   COM_AddPakSequence,
   COM_EnsureFile,
   COM_SetLooseFileBasePaths,
-} from "../../src/pak.js";
-import { COM_InitArgv, LOC_Init } from "../../src/common.js";
-import { Cbuf_Init, Cmd_Init } from "../../src/cmd.js";
-import { Memory_Init } from "../../src/zone.js";
-import { Mod_ForName, Mod_Init, R_InitTextures } from "../../src/gl_model.js";
+} from "../../src/core/pak.js";
+import { COM_InitArgv, LOC_Init } from "../../src/core/common.js";
+import { Cbuf_Init, Cmd_Init } from "../../src/core/cmd.js";
+import { Memory_Init } from "../../src/core/zone.ts";
+import {
+  Mod_ForName,
+  Mod_Init,
+  R_InitTextures,
+} from "../../src/core/gl_model.js";
 import {
   GD_BASE_DIR,
   GD_BENCH_MAPS,
@@ -65,9 +69,9 @@ globalThis.__ICARO_QUIET_LOGS = true;
 console.log = () => {};
 globalThis.window = globalThis.window ?? { devicePixelRatio: 1 };
 
-const gl_rsurf = await import("../../src/gl_rsurf.js"); // bootstraps the renderer's import cycle
-const { cl } = await import("../../src/client.js");
-const gl_rmain = await import("../../src/gl_rmain.js");
+const gl_rsurf = await import("../../src/core/gl_rsurf.js"); // bootstraps the renderer's import cycle
+const { cl } = await import("../../src/games/quake/client.js");
+const gl_rmain = await import("../../src/core/gl_rmain.js");
 
 COM_InitArgv(["bench", ...gameFlags]);
 Memory_Init();
@@ -117,14 +121,29 @@ function hashBuild() {
       .children
   ) {
     h = hashBytes(h, enc.encode(b.name));
-    for (const g of b.geometries) {
-      for (const name of Object.keys(g.attributes).sort()) {
+    const attrNames = Object.keys(b.geometry.attributes).sort();
+    const indexArr = b.geometry.index !== null ? b.geometry.index.array : null;
+    for (const info of b._geometryInfo) {
+      for (const name of attrNames) {
+        const attr = b.geometry.attributes[name];
+        const slice = attr.array.subarray(
+          info.vertexStart * attr.itemSize,
+          (info.vertexStart + info.vertexCount) * attr.itemSize,
+        );
         h = hashBytes(h, enc.encode(name));
-        h = hashArray(h, g.attributes[name].array);
+        h = hashArray(h, slice);
       }
 
-      if (g.index !== null) h = hashArray(h, g.index.array);
-      verts += g.attributes.position.count;
+      if (indexArr !== null && info.indexCount > 0) {
+        const rel = info.vertexCount > 65535 ?
+          new Uint32Array(info.indexCount) :
+          new Uint16Array(info.indexCount);
+        for (let i = 0; i < info.indexCount; i++) {
+          rel[i] = indexArr[info.indexStart + i] - info.vertexStart;
+        }
+        h = hashArray(h, rel);
+      }
+      verts += info.vertexCount;
     }
   }
 

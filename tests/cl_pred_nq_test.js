@@ -5,7 +5,7 @@
 // NetQuake-physics mode over the same synthetic map, frame by frame, and
 // require the same origin and velocity.
 
-import { CONTENTS_EMPTY, CONTENTS_SOLID } from "../src/bspfile.js";
+import { CONTENTS_EMPTY, CONTENTS_SOLID } from "../src/core/bspfile.ts";
 import {
   COM_SetNetMessage,
   MSG_BeginReading,
@@ -13,10 +13,10 @@ import {
   MSG_WriteAngle16,
   net_message,
   SZ_Clear,
-} from "../src/common.js";
-import { AngleVectors, DotProduct } from "../src/mathlib.js";
-import { edict_t } from "../src/progs.js";
-import { SV_RecursiveHullCheck, trace_t } from "../src/world.js";
+} from "../src/core/common.js";
+import { AngleVectors, DotProduct } from "../src/core/mathlib.ts";
+import { edict_t } from "../src/core/progs.js";
+import { SV_RecursiveHullCheck, trace_t } from "../src/games/quake/world.js";
 import {
   FL_JUMPRELEASED,
   FL_ONGROUND,
@@ -32,15 +32,18 @@ import {
   SV_SetPlayer,
   SV_SetState,
   SV_WalkMove,
-} from "../src/sv_phys.js";
-import { SV_ClientThink, SV_User_SetCallbacks } from "../src/sv_user.js";
-import { movevars, pmove } from "../src/pmove.js";
+} from "../src/games/quake/sv_phys.js";
+import {
+  SV_ClientThink,
+  SV_User_SetCallbacks,
+} from "../src/games/quake/sv_user.js";
+import { movevars, pmove } from "../src/games/quake/pmove.js";
 import {
   cl_nqpmove,
   CL_PredictUsercmd,
   player_state_t,
-} from "../src/cl_pred.js";
-import { CL_QuantizeAngle } from "../src/cl_input.js";
+} from "../src/games/quake/cl_pred.js";
+import { CL_QuantizeAngle } from "../src/games/quake/cl_input.js";
 
 function assertNear(actual, expected, epsilon, message) {
   if (

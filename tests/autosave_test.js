@@ -8,16 +8,16 @@ import {
   headless_map,
   headless_wait_signon,
 } from "../server/headless_host.js";
-import { ca_connected, cl, cls } from "../src/client.js";
-import { sv, svs } from "../src/server.js";
-import { Cbuf_AddText } from "../src/cmd.js";
-import { Cvar_FindVar, Cvar_SetValue } from "../src/cvar.js";
+import { ca_connected, cl, cls } from "../src/games/quake/client.js";
+import { sv, svs } from "../src/games/quake/server.js";
+import { Cbuf_AddText } from "../src/core/cmd.js";
+import { Cvar_FindVar, Cvar_SetValue } from "../src/core/cvar.js";
 import {
   Host_AutoSave,
   Host_AutosaveVisible,
   Host_MaybeOfferContinue,
-} from "../src/host_cmd.js";
-import { Key_Event, Key_ModalActive } from "../src/keys.js";
+} from "../src/games/quake/host_cmd.js";
+import { Key_Event, Key_ModalActive } from "../src/core/keys.js";
 import {
   Autosave_EncodeMeta,
   AUTOSAVE_MAX_AGE_MS,
@@ -25,7 +25,7 @@ import {
   Autosave_OfferDecision,
   Autosave_ParseMeta,
   Autosave_UrlBlocksOffer,
-} from "../src/autosave.js";
+} from "../src/platform/browser/autosave.js";
 import { GD_MAPS } from "../server/game_data.js";
 
 function assert(cond, message) {

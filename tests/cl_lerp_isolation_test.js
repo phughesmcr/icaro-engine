@@ -4,22 +4,24 @@
 // loop they still snap to the newest message.
 
 // Bootstrap the client renderer graph in its established safe import order.
-await import("../src/gl_rsurf.js");
+await import("../src/core/gl_rsurf.js");
 
-const { CL_LerpPoint, CL_RelinkEntities } = await import("../src/cl_main.js");
-const { cl, cls, cl_entities } = await import("../src/client.js");
-const { sv } = await import("../src/server.js");
+const { CL_LerpPoint, CL_RelinkEntities } = await import(
+  "../src/games/quake/cl_main.js"
+);
+const { cl, cls, cl_entities } = await import("../src/games/quake/client.js");
+const { sv } = await import("../src/games/quake/server.js");
 const { HOST_NETINTERVAL, host_netinterval, set_host_netinterval } =
-  await import("../src/host.js");
+  await import("../src/games/quake/host.js");
 const {
   CL_GetEntityFrame,
   CL_ResetPrediction,
   CL_SetPlayerInfo,
   CL_SetServerSequence,
   CL_SetValidSequence,
-} = await import("../src/cl_pred.js");
+} = await import("../src/games/quake/cl_pred.js");
 const { Cvar_FindVar, Cvar_RegisterVariable } = await import(
-  "../src/cvar.js"
+  "../src/core/cvar.js"
 );
 
 function assertNear(actual, expected, message) {

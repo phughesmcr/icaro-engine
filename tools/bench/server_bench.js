@@ -17,10 +17,10 @@ import {
   COM_AddPakSequence,
   COM_EnsureFile,
   COM_SetLooseFileBasePaths,
-} from "../../src/pak.js";
-import { COM_InitArgv, LOC_Init } from "../../src/common.js";
-import { Cbuf_Init, Cmd_Init } from "../../src/cmd.js";
-import { Host_InitCommands } from "../../src/host_cmd.js";
+} from "../../src/core/pak.js";
+import { COM_InitArgv, LOC_Init } from "../../src/core/common.js";
+import { Cbuf_Init, Cmd_Init } from "../../src/core/cmd.js";
+import { Host_InitCommands } from "../../src/games/quake/host_cmd.js";
 import {
   campaign,
   coop,
@@ -28,20 +28,20 @@ import {
   horde,
   skill,
   sv_cheats,
-} from "../../src/host.js";
-import { Cvar_RegisterVariable } from "../../src/cvar.js";
-import { Memory_Init } from "../../src/zone.js";
-import { PR_Init } from "../../src/pr_edict.js";
+} from "../../src/games/quake/host.js";
+import { Cvar_RegisterVariable } from "../../src/core/cvar.js";
+import { Memory_Init } from "../../src/core/zone.ts";
+import { PR_Init } from "../../src/core/pr_edict.js";
 import {
   SV_ClearDatagram,
   SV_Init,
   SV_SpawnServer,
-} from "../../src/sv_main.js";
-import { SV_Physics, SV_SetFrametime } from "../../src/sv_phys.js";
-import { SV_Move } from "../../src/world.js";
-import { sv } from "../../src/server.js";
-import { Mod_Init, R_InitTextures } from "../../src/gl_model.js";
-import { ca_dedicated, cls } from "../../src/client.js";
+} from "../../src/games/quake/sv_main.js";
+import { SV_Physics, SV_SetFrametime } from "../../src/games/quake/sv_phys.js";
+import { SV_Move } from "../../src/games/quake/world.js";
+import { sv } from "../../src/games/quake/server.js";
+import { Mod_Init, R_InitTextures } from "../../src/core/gl_model.js";
+import { ca_dedicated, cls } from "../../src/games/quake/client.js";
 import {
   GD_BASE_DIR,
   GD_BENCH_MAPS,

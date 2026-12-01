@@ -17,10 +17,10 @@ import {
   COM_AddPakSequence,
   COM_EnsureFile,
   COM_SetLooseFileBasePaths,
-} from "../../src/pak.js";
-import { COM_InitArgv, LOC_Init } from "../../src/common.js";
-import { Cbuf_Init, Cmd_Init } from "../../src/cmd.js";
-import { Host_InitCommands } from "../../src/host_cmd.js";
+} from "../../src/core/pak.js";
+import { COM_InitArgv, LOC_Init } from "../../src/core/common.js";
+import { Cbuf_Init, Cmd_Init } from "../../src/core/cmd.js";
+import { Host_InitCommands } from "../../src/games/quake/host_cmd.js";
 import {
   campaign,
   coop,
@@ -28,30 +28,42 @@ import {
   horde,
   skill,
   sv_cheats,
-} from "../../src/host.js";
-import { Cvar_RegisterVariable } from "../../src/cvar.js";
-import { Memory_Init } from "../../src/zone.js";
-import { PR_Init } from "../../src/pr_edict.js";
-import { PR_ExecuteProgram } from "../../src/pr_exec.js";
+} from "../../src/games/quake/host.js";
+import { Cvar_RegisterVariable } from "../../src/core/cvar.js";
+import { Memory_Init } from "../../src/core/zone.ts";
+import { PR_Init } from "../../src/core/pr_edict.js";
+import { PR_ExecuteProgram } from "../../src/core/pr_exec.js";
 import {
   EDICT_NUM,
   EDICT_TO_PROG,
   PR_GetString,
   pr_global_struct,
-} from "../../src/progs.js";
+} from "../../src/core/progs.js";
 import {
   SV_ClearDatagram,
   SV_FatPVS,
   SV_Init,
   SV_SendClientMessages,
   SV_SpawnServer,
-} from "../../src/sv_main.js";
-import { SV_Physics, SV_SetFrametime } from "../../src/sv_phys.js";
-import { SV_RunClients } from "../../src/sv_user.js";
-import { SV_LinkEdict, SV_TestEntityPosition } from "../../src/world.js";
-import { client_t, set_host_client, sv, svs } from "../../src/server.js";
-import { MAX_NET_DRIVERS, net_drivers } from "../../src/net.js";
-import { Mod_Init, R_InitTextures } from "../../src/gl_model.js";
+} from "../../src/games/quake/sv_main.js";
+import { SV_Physics, SV_SetFrametime } from "../../src/games/quake/sv_phys.js";
+import { SV_RunClients } from "../../src/games/quake/sv_user.js";
+import {
+  SV_LinkEdict,
+  SV_TestEntityPosition,
+} from "../../src/games/quake/world.js";
+import {
+  client_t,
+  set_host_client,
+  sv,
+  svs,
+} from "../../src/games/quake/server.js";
+import { MAX_NET_DRIVERS, net_drivers } from "../../src/core/net.js";
+import {
+  Mod_Init,
+  Mod_SetRendererHooks,
+  R_InitTextures,
+} from "../../src/core/gl_model.js";
 import {
   GD_BASE_DIR,
   GD_BENCH_MAPS,
@@ -313,13 +325,13 @@ function driveClients(frame) {
 // Client half: parse the datagrams client 0 was sent, then replay commands
 let C = null;
 async function initClient() {
-  await import("../../src/gl_rsurf.js"); // the client graph's safe import order
+  await import("../../src/core/gl_rsurf.js"); // the client graph's safe import order
   C = {
-    parse: await import("../../src/cl_parse.js"),
-    client: await import("../../src/client.js"),
-    pred: await import("../../src/cl_pred.js"),
-    common: await import("../../src/common.js"),
-    protocol: await import("../../src/protocol.js"),
+    parse: await import("../../src/games/quake/cl_parse.js"),
+    client: await import("../../src/games/quake/client.js"),
+    pred: await import("../../src/games/quake/cl_pred.js"),
+    common: await import("../../src/core/common.js"),
+    protocol: await import("../../src/games/quake/protocol.js"),
   };
   const msg = new C.common.sizebuf_t();
   msg.data = new Uint8Array(65536);
@@ -331,6 +343,9 @@ async function initClient() {
 
 if (CLIENT) {
   await initClient();
+  // Keep server spawns CPU-only so Three.js DataTexture UUID generation
+  // doesn't consume Math.random() from the seeded PRNG during SV_SpawnServer.
+  Mod_SetRendererHooks(null);
 }
 
 const PRED_CALLS = Number(arg("-predcalls", "2000"));

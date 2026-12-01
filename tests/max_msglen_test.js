@@ -10,21 +10,29 @@ import {
   headless_map,
   headless_wait_signon,
 } from "../server/headless_host.js";
-import { cls, SIGNONS } from "../src/client.js";
-import { sv, svs } from "../src/server.js";
-import { SV_SendServerinfo } from "../src/sv_main.js";
-import { Cbuf_AddText, Cmd_ExecuteString, src_command } from "../src/cmd.js";
-import { COM_AddPack } from "../src/pak.js";
-import { Con_SetAgentHook } from "../src/console.js";
-import { MAX_MSGLEN, MAX_SOUNDS } from "../src/quakedef.js";
-import { NET_MAXMESSAGE, net_message } from "../src/net.js";
+import { cls, SIGNONS } from "../src/games/quake/client.js";
+import { sv, svs } from "../src/games/quake/server.js";
+import { SV_SendServerinfo } from "../src/games/quake/sv_main.js";
+import {
+  Cbuf_AddText,
+  Cmd_ExecuteString,
+  src_command,
+} from "../src/core/cmd.js";
+import { COM_AddPack } from "../src/core/pak.js";
+import { Con_SetAgentHook } from "../src/core/console.js";
+import { MAX_MSGLEN, MAX_SOUNDS } from "../src/games/quake/quakedef.js";
+import { NET_MAXMESSAGE, net_message } from "../src/core/net.js";
 import {
   Loop_GetMessage,
   LOOP_QUEUE_BYTES,
   Loop_SendMessage,
   Loop_SendUnreliableMessage,
-} from "../src/net_loop.js";
-import { svc_disconnect, svc_nop, svc_print } from "../src/protocol.js";
+} from "../src/core/net_loop.js";
+import {
+  svc_disconnect,
+  svc_nop,
+  svc_print,
+} from "../src/games/quake/protocol.js";
 import { GD_MAPS } from "../server/game_data.js";
 
 function assert(cond, message) {

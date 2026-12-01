@@ -2,15 +2,15 @@
 // and the mouse maps through the same scale. SCR_ModalMessage's YES/NO stays
 // on the automatic UI scale.
 
-await import("../src/gl_rsurf.js");
+await import("../src/core/gl_rsurf.js");
 globalThis.window = { devicePixelRatio: 1 }; // gl_draw.js sizes the virtual screen from it
 
-const cmd = await import("../src/cmd.js");
-const cvar = await import("../src/cvar.js");
-const keys = await import("../src/keys.js");
-const menu = await import("../src/menu.js");
-const draw = await import("../src/gl_draw.js");
-const screen = await import("../src/gl_screen.js");
+const cmd = await import("../src/core/cmd.js");
+const cvar = await import("../src/core/cvar.js");
+const keys = await import("../src/core/keys.js");
+const menu = await import("../src/games/quake/menu.js");
+const draw = await import("../src/core/gl_draw.js");
+const screen = await import("../src/games/quake/gl_screen.js");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

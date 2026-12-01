@@ -2,9 +2,9 @@ import {
   ED_FindField,
   ED_FindFunction,
   ED_FindGlobal,
-} from "../src/pr_edict.js";
-import * as pr from "../src/progs.js";
-import { ddef_t, dfunction_t, dprograms_t } from "../src/pr_comp.js";
+} from "../src/core/pr_edict.js";
+import * as pr from "../src/core/progs.js";
+import { ddef_t, dfunction_t, dprograms_t } from "../src/core/pr_comp.js";
 
 // String table: "\0alpha\0beta\0alpha\0"
 const strings = new TextEncoder().encode("\0alpha\0beta\0alpha\0");

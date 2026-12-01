@@ -5,22 +5,22 @@
 // Rooms are normally spawned by lobby_server.js via room_process_manager.ts,
 // which passes scoped --allow-net/--allow-read flags.
 
-import { Sys_FloatTime, Sys_Printf } from "../src/sys.js";
+import { Sys_FloatTime, Sys_Printf } from "../src/platform/sys.ts";
 import {
   COM_AddGameDirectory,
   COM_AddPakSequence,
   COM_EnsureFile,
   COM_SetLooseFileBasePaths,
-} from "../src/pak.js";
+} from "../src/core/pak.js";
 import {
   com_argv,
   COM_GameDirArgs,
   COM_GameDirIsValid,
   COM_InitArgv,
   LOC_Init,
-} from "../src/common.js";
-import { Cbuf_Execute, Cbuf_Init, Cmd_Init } from "../src/cmd.js";
-import { Host_InitCommands } from "../src/host_cmd.js";
+} from "../src/core/common.js";
+import { Cbuf_Execute, Cbuf_Init, Cmd_Init } from "../src/core/cmd.js";
+import { Host_InitCommands } from "../src/games/quake/host_cmd.js";
 import {
   campaign,
   deathmatch,
@@ -28,32 +28,32 @@ import {
   Host_ShutdownServer,
   sv_cheats,
   sys_ticrate,
-} from "../src/host.js";
-import { Cvar_RegisterVariable } from "../src/cvar.js";
+} from "../src/games/quake/host.js";
+import { Cvar_RegisterVariable } from "../src/core/cvar.js";
 import {
   Room_ApplyExitRules,
   Room_ApplyGameOptions,
-} from "../src/room_rules.js";
-import { ca_dedicated, cls } from "../src/client.js";
-import { Memory_Init } from "../src/zone.js";
-import { PR_Init } from "../src/pr_edict.js";
+} from "../src/games/quake/room_rules.js";
+import { ca_dedicated, cls } from "../src/games/quake/client.js";
+import { Memory_Init } from "../src/core/zone.ts";
+import { PR_Init } from "../src/core/pr_edict.js";
 import {
   SV_CheckForNewClients,
   SV_ClearDatagram,
   SV_Init,
   SV_SendClientMessages,
   SV_SpawnServer,
-} from "../src/sv_main.js";
-import { SV_Physics, SV_SetFrametime } from "../src/sv_phys.js";
-import { SV_RunClients } from "../src/sv_user.js";
-import { client_t, sv, svs } from "../src/server.js";
-import { Mod_Init, R_InitTextures } from "../src/gl_model.js";
-import { NET_Init, set_listening } from "../src/net_main.js";
+} from "../src/games/quake/sv_main.js";
+import { SV_Physics, SV_SetFrametime } from "../src/games/quake/sv_phys.js";
+import { SV_RunClients } from "../src/games/quake/sv_user.js";
+import { client_t, sv, svs } from "../src/games/quake/server.js";
+import { Mod_Init, R_InitTextures } from "../src/core/model.js";
+import { NET_Init, set_listening } from "../src/core/net_main.js";
 import {
   net_drivers,
   set_net_driverlevel,
   set_net_numdrivers,
-} from "../src/net.js";
+} from "../src/core/net.js";
 
 // Import WebTransport server driver
 import {
@@ -95,7 +95,7 @@ import {
   WS_SetSocketFreer,
   WS_Shutdown,
 } from "./net_websocket_server.ts";
-import { NET_FreeQSocket, NET_NewQSocket } from "../src/net_main.js";
+import { NET_FreeQSocket, NET_NewQSocket } from "../src/core/net_main.js";
 import {
   DEFAULT_MAX_PLAYERS,
   formatRoomStatusLine,

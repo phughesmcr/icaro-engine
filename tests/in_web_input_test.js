@@ -1,16 +1,16 @@
 // Input handling tests for in_web.js / touch.js (port-review IN-1, IN-2, IN-4, IN-5)
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/gl_rsurf.js");
+await import("../src/core/gl_rsurf.js");
 
-const cmd = await import("../src/cmd.js");
-const keys = await import("../src/keys.js");
-const cl_input = await import("../src/cl_input.js");
-const input = await import("../src/in_web.js");
-const touch = await import("../src/touch.js");
-const webxr = await import("../src/webxr.js");
-const sound = await import("../src/snd_dma.js");
-const soundState = await import("../src/sound.js");
+const cmd = await import("../src/core/cmd.js");
+const keys = await import("../src/core/keys.js");
+const cl_input = await import("../src/games/quake/cl_input.js");
+const input = await import("../src/platform/browser/in_web.js");
+const touch = await import("../src/platform/browser/touch.js");
+const webxr = await import("../src/platform/browser/webxr.js");
+const sound = await import("../src/core/snd_dma.js");
+const soundState = await import("../src/core/sound.js");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {
@@ -1484,9 +1484,9 @@ Deno.test("IN-5: every numpad code maps as WinQuake scantokey does", () => {
 
 // Residual coverage: XR, touch menu, fullscreen race, touch run speed
 
-const host = await import("../src/host.js");
-const cvarModule = await import("../src/cvar.js");
-const client = await import("../src/client.js");
+const host = await import("../src/games/quake/host.js");
+const cvarModule = await import("../src/core/cvar.js");
+const client = await import("../src/games/quake/client.js");
 
 function deferred() {
   let resolve, reject;
@@ -2566,7 +2566,7 @@ Deno.test("IN: browser Back sends Escape once the guard is armed, and keeps the 
 });
 
 Deno.test("IN-4: touch joystick run speed in IN_Move", async () => {
-  const { movevars } = await import("../src/pmove.js");
+  const { movevars } = await import("../src/games/quake/pmove.js");
   const oldFwd = cl_input.cl_forwardspeed.value;
 
   withFakeDom(() => {
@@ -2644,8 +2644,8 @@ Deno.test("IN-4: touch joystick run speed in IN_Move", async () => {
 });
 
 Deno.test("IN-2: gamepad stick input hides the touch overlay until the next touch", async () => {
-  const { cls } = await import("../src/client.js");
-  const { ca_connected } = await import("../src/client.js");
+  const { cls } = await import("../src/games/quake/client.js");
+  const { ca_connected } = await import("../src/games/quake/client.js");
   const oldDest = keys.key_dest;
   const oldState = cls.state;
   const oldDemo = cls.demoplayback;
@@ -2751,8 +2751,8 @@ Deno.test("IN-2: gamepad stick input hides the touch overlay until the next touc
 });
 
 Deno.test("IN: hiding the page opens the menu in single player only", async () => {
-  const { cls, ca_connected } = await import("../src/client.js");
-  const { sv, svs } = await import("../src/server.js");
+  const { cls, ca_connected } = await import("../src/games/quake/client.js");
+  const { sv, svs } = await import("../src/games/quake/server.js");
   const oldDest = keys.key_dest;
   const oldState = cls.state;
   const oldDemo = cls.demoplayback;
@@ -2761,8 +2761,8 @@ Deno.test("IN: hiding the page opens the menu in single player only", async () =
 
   // The menu reaches key_dest through these hooks. They match the wiring in
   // Host_Init (src/host.js), so leaving them in place is the real app state.
-  const { M_SetExternals } = await import("../src/menu.js");
-  const agent = await import("../src/agent.js");
+  const { M_SetExternals } = await import("../src/games/quake/menu.js");
+  const agent = await import("../src/games/quake/agent.js");
   M_SetExternals({
     key_dest_get: () => keys.key_dest,
     key_dest_set: (v) => keys.set_key_dest(v),
@@ -2938,8 +2938,8 @@ Deno.test("QuakeSpasm: the mouse back and forward buttons are MOUSE4 and MOUSE5"
 });
 
 Deno.test("QuakeSpasm: in game, pad buttons send the controller keys while they are bound", async () => {
-  const { cls, ca_connected } = await import("../src/client.js");
-  const { Cvar_Set } = await import("../src/cvar.js");
+  const { cls, ca_connected } = await import("../src/games/quake/client.js");
+  const { Cvar_Set } = await import("../src/core/cvar.js");
   const oldDest = keys.key_dest;
   const oldState = cls.state;
   const savedNav = Object.getOwnPropertyDescriptor(globalThis, "navigator");

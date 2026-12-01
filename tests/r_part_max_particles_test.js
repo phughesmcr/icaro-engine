@@ -1,11 +1,11 @@
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/gl_rsurf.js");
+await import("../src/core/gl_rsurf.js");
 
 const THREE = await import("three");
-const { cl } = await import("../src/client.js");
-const glquake = await import("../src/glquake.js");
-const common = await import("../src/common.js");
-const r_part = await import("../src/r_part.js");
+const { cl } = await import("../src/games/quake/client.js");
+const glquake = await import("../src/core/glquake.js");
+const common = await import("../src/core/common.js");
+const r_part = await import("../src/core/r_part.js");
 const {
   R_InitParticles,
   R_SetParticleExternals,
@@ -38,9 +38,8 @@ Deno.test("the particle pool holds Ironwail's 16384 particles", () => {
     for (let i = 0; i < 17; i++) R_ParticleExplosion(org);
 
     R_DrawParticles();
-    const geometry = scene.children[0].geometry;
     assertEqual(
-      geometry.drawRange.count,
+      scene.children[0].count,
       16384,
       "live particles after 17 explosions",
     );
@@ -108,7 +107,7 @@ Deno.test("-particles sizes the pool like r_part.c R_InitParticles", () => {
     const small = fillAndDraw(new THREE.Scene());
     assertEqual(r_part.r_numparticles, 16384, "default size");
     assertEqual(
-      small.geometry.drawRange.count,
+      small.count,
       16384,
       "default pool fills at 16384",
     );
@@ -121,9 +120,9 @@ Deno.test("-particles sizes the pool like r_part.c R_InitParticles", () => {
     const scene512 = new THREE.Scene();
     const mesh512 = fillAndDraw(scene512);
     assertEqual(mesh512 !== small, true, "a new mesh for the new buffers");
-    assertEqual(mesh512.geometry.drawRange.count, 512, "pool fills at 512");
+    assertEqual(mesh512.count, 512, "pool fills at 512");
     assertEqual(
-      mesh512.geometry.attributes.position.array.length,
+      mesh512.userData.positionAttribute.array.length,
       512 * 3,
       "position buffer size",
     );
@@ -133,14 +132,14 @@ Deno.test("-particles sizes the pool like r_part.c R_InitParticles", () => {
     R_InitParticles();
     const big = fillAndDraw(new THREE.Scene());
     assertEqual(r_part.r_numparticles, 20000, "no maximum");
-    assertEqual(big.geometry.drawRange.count, 20000, "pool fills at 20000");
+    assertEqual(big.count, 20000, "pool fills at 20000");
     assertEqual(
-      big.geometry.attributes.position.array.length,
+      big.userData.positionAttribute.array.length,
       20000 * 3,
       "position buffer size",
     );
     assertEqual(
-      big.geometry.attributes.color.array.length,
+      big.userData.colorAttribute.array.length,
       20000 * 3,
       "color buffer size",
     );

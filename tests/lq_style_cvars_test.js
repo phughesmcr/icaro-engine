@@ -3,28 +3,36 @@
 // gl_rdebug.js and vid.js VID_SetScaleDivisor).
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/gl_rsurf.js");
+await import("../src/core/gl_rsurf.js");
 
-const gl_rmisc = await import("../src/gl_rmisc.js");
-const common = await import("../src/common.js");
-const cmd = await import("../src/cmd.js");
-const consolejs = await import("../src/console.js");
-const { Cvar_FindVar, Cvar_Set } = await import("../src/cvar.js");
-const vid = await import("../src/vid.js");
+const gl_rmisc = await import("../src/core/gl_rmisc.js");
+const common = await import("../src/core/common.js");
+const cmd = await import("../src/core/cmd.js");
+const consolejs = await import("../src/core/console.js");
+const { Cvar_FindVar, Cvar_Set } = await import("../src/core/cvar.js");
+const vid = await import("../src/platform/browser/vid.js");
 const { R_ScaleDivisor, r_scale, VID_DynResFrame, vid_dynres } = await import(
-  "../src/vid_dynres.js"
+  "../src/core/vid_dynres.js"
 );
-const softemu = await import("../src/gl_softemu.js");
-const { R_BBoxColor, R_ShowTrisMode } = await import("../src/gl_rdebug.js");
+const softemu = await import("../src/core/gl_softemu.js");
+const pp = await import("../src/core/gl_postprocess.js");
+const { R_BBoxColor, R_ShowTrisMode } = await import(
+  "../src/core/gl_rdebug.js"
+);
 const { R_GammaCorrect, R_PostprocessOwnsBlend } = await import(
-  "../src/gl_gamma.js"
+  "../src/core/gl_gamma.js"
 );
-const { v_contrast, v_gamma } = await import("../src/view.js");
-const { gl_polyblend, r_framecount, set_r_framecount, v_blend } = await import(
-  "../src/glquake.js"
+const { v_contrast, v_gamma } = await import("../src/games/quake/view.js");
+const { gl_polyblend, v_blend } = await import(
+  "../src/core/glquake.js"
 );
 const { mod_alias, mod_brush, mod_sprite } = await import(
-  "../src/mod_types.js"
+  "../src/core/mod_types.ts"
+);
+const { r_scene } = await import("../src/core/engine_defs.ts");
+await import("../src/games/quake/sv_main.js");
+const { sv_player, SV_SetPlayer } = await import(
+  "../src/games/quake/sv_phys.js"
 );
 
 function assertEqual(actual, expected, message) {
@@ -263,16 +271,12 @@ Deno.test("r_softemu: the pass palettizes and takes over the view blend", () => 
   const oldSoftemu = softemu.r_softemu.value;
   const oldGamma = v_gamma.value;
   const oldContrast = v_contrast.value;
-  const oldFrame = r_framecount;
   const oldBlend = Array.from(v_blend);
   const oldPolyblend = gl_polyblend.value;
   const renders = [];
   let target = null;
   const r = {
     autoClear: true,
-    getCurrentViewport: (t) => t.set(0, 0, 64, 48),
-    getDrawingBufferSize: (t) => t.set(64, 48),
-    copyFramebufferToTexture() {},
     getRenderTarget: () => target,
     setRenderTarget(t) {
       target = t;
@@ -281,10 +285,8 @@ Deno.test("r_softemu: the pass palettizes and takes over the view blend", () => 
       const material = scene.children[0].material;
       renders.push({
         target,
-        palettize: material.defines === undefined ?
-          undefined :
-          material.defines.PALETTIZE,
-        uniforms: material.uniforms,
+        palettize: material.userData?.palettize,
+        uniforms: material.userData?.uniforms,
       });
     },
   };
@@ -299,7 +301,8 @@ Deno.test("r_softemu: the pass palettizes and takes over the view blend", () => 
     assertEqual(R_PostprocessOwnsBlend(), true, "on: the pass blends");
     v_blend.set([1, 0.5, 0, 0.25]);
     gl_polyblend.value = 1;
-    set_r_framecount(5000);
+    pp.R_PostprocessBeginView(r, true, 64, 48);
+    pp.R_PostprocessEndView(r);
     R_GammaCorrect();
     // the lookup table is drawn into its target first, then the view
     assertEqual(renders.length, 2, "table then pass");
@@ -307,24 +310,47 @@ Deno.test("r_softemu: the pass palettizes and takes over the view blend", () => 
     assertEqual(renders[1].target, null, "pass onto the canvas");
     assertEqual(renders[1].palettize, 2, "banded variant");
     const u = renders[1].uniforms;
-    assertEqual(u.Dither.value, 0, "no dither");
-    assertEqual(u.BlendColor.value.w, 0.25, "blend alpha");
-    assertEqual(u.PaletteLUT.value, renders[0].target.texture, "the table");
+    assertEqual(u.uDither.value, 0, "no dither");
+    assertEqual(u.uBlendColor.value.w, 0.25, "blend alpha");
+    assertEqual(
+      u.paletteLutTexNode.value,
+      renders[0].target.texture,
+      "the table",
+    );
 
     // same palette: the table is kept
     softemu.r_softemu.value = 1;
-    set_r_framecount(5001);
+    pp.R_PostprocessBeginView(r, true, 64, 48);
+    pp.R_PostprocessEndView(r);
     R_GammaCorrect();
     assertEqual(renders.length, 3, "no rebuild");
     assertEqual(renders[2].palettize, 1, "dithered variant");
-    assertEqual(u.Dither.value, softemu.SOFTEMU_NOISESCALE, "dither amount");
+    assertEqual(u.uDither.value, softemu.SOFTEMU_NOISESCALE, "dither amount");
   } finally {
     vid.VID_SetTestRenderer(null, 1);
+    pp.R_PostprocessContextRestored();
     softemu.r_softemu.value = oldSoftemu;
     v_gamma.value = oldGamma;
     v_contrast.value = oldContrast;
-    set_r_framecount(oldFrame);
     v_blend.set(oldBlend);
     gl_polyblend.value = oldPolyblend;
+  }
+});
+
+Deno.test("sv_main registers getSvPlayer debug hook backed by sv_phys.sv_player", () => {
+  const prev = sv_player;
+  const fakePlayer = {
+    free: false,
+    v: { origin: [0, 0, 0], view_ofs: [0, 0, 22] },
+  };
+  try {
+    SV_SetPlayer(fakePlayer);
+    assertEqual(
+      r_scene.getSvPlayer(),
+      fakePlayer,
+      "r_scene.getSvPlayer returns active sv_player without ReferenceError",
+    );
+  } finally {
+    SV_SetPlayer(prev);
   }
 });

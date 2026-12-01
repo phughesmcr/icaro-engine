@@ -45,34 +45,26 @@ repository root.
 
 ## The bundle
 
-`deno bundle --minify` (experimental in Deno 2.9.8) turns `main.js` and what it
-imports from `src/` into one `dist/main.js`. The first run on a machine may need
-the network, for Deno to fetch the esbuild it uses. `deno task serve` is
-unchanged: it serves the modules as they are in the repository.
+Vite 8 (Rolldown, `vite.config.ts`) bundles `main.js`, what it imports from
+`src/` (Workers and the music worklet included) and the libraries in
+`static/vendor/` and `node_modules/three` into content-hashed files in
+`dist/assets/`. Run `npm ci` once first; `package-lock.json` pins Vite and
+three. `deno task serve` runs Vite's dev server on the unbundled modules.
 
-- **Libraries stay outside.** Every specifier in `index.html`'s import map is
-  `--external`, so the page loads the files in `static/vendor/` as before. With
-  Deno 2.9.8, putting `three` inside saved nothing on a first load (396 KB
-  brotli in one file against 400 KB in three, compressed locally). Outside, a
-  deploy that changes the engine leaves `three`'s 153 KB in players' caches, and
-  the import map's integrity hashes still cover it.
-- **No config file.** The build passes `--no-config`, because `deno.json` maps
-  `three` to the server's shim. A bare import that `index.html` doesn't map
-  fails the build, and so does a bundler warning.
-- **Workers.** The bundler doesn't emit `src/host_tick_worker.js`. The build
-  copies it to `dist/`'s root, where the bundle looks for it. It fails if the
-  bundle loads a file that isn't there, or uses `import.meta` any other way, so
-  a new Worker must be added to `CLIENT_WORKERS`.
-- **Integrity.** The built `index.html` has the bundle's SHA-384 on the script
-  tag that loads it, so the page runs no other bytes.
-- **Versioned URL.** That tag, and the precache list in `dist/sw.js`, name
-  `main.js?v=<part of the hash>`. `sw.js` caches by URL, so a page never gets
-  the bundle cached for another build, which the integrity would block. It can't
-  check that itself: in Chromium, the request a worker sees for the script has
-  no integrity.
-- **Source map.** `dist/main.js.map` holds the sources, named by repository
-  path. Only developer tools ask for it, so it adds nothing to a player's
-  download. `dist/src/` isn't shipped.
+- **No import map.** The source `index.html` keeps its import map as the list of
+  vendored libraries and their integrity hashes; the Vite plugin strips it, and
+  the build fails if the built page still has one.
+- **Workers.** The build fails unless Vite emitted `host_tick_worker` and
+  `bgm_tracker_worklet` assets, and if the page links an asset that isn't in
+  `dist/`.
+- **Service worker.** `dist/sw.js` precaches the hashed entry, preload and
+  Worker assets in place of `main.js`, and its `CACHE_NAME` gets a 12-character
+  build id, so each deploy's caches replace the last one's on activate.
+- **Caching.** `_headers` marks `/assets/*` immutable: a changed file gets a new
+  name.
+- **Source maps.** Each map names its sources by repository path, and may name
+  only files the build selected or `node_modules/three`. Only developer tools
+  ask for them, so they add nothing to a player's download.
 
 ## Deploy
 
@@ -86,10 +78,9 @@ cd cloudflare/client && npx wrangler deploy
 
 Each deploy uploads only files that changed. Players get the new version on
 their next load: `sw.js` fetches the page and code network-first, and keeps its
-precache until its `CACHE_NAME` changes. No pak is deployed: LibreQuake and a
-player's own data live in the player's browser storage. Until `CACHE_NAME`
-changes, `sw.js`'s cache also keeps files that are no longer used: each earlier
-build's bundle, and the `src/` files of the unbundled client.
+precache under a `CACHE_NAME` that names the build, so the new worker drops the
+old build's cache when it activates. No pak is deployed: LibreQuake and a
+player's own data live in the player's browser storage.
 
 LibreQuake's release zips are too big for static assets (25 MiB a file) and
 aren't deployed here: `../librequake/` serves `static/librequake/v0.09-beta/`

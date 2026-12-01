@@ -10,16 +10,16 @@
 import {
   COM_AddPakSequence,
   COM_SetLooseFileBasePaths,
-} from "../../src/pak.js";
-import { COM_InitArgv, LOC_Init } from "../../src/common.js";
-import { Cbuf_Init, Cmd_Init } from "../../src/cmd.js";
-import { Memory_Init } from "../../src/zone.js";
+} from "../../src/core/pak.js";
+import { COM_InitArgv, LOC_Init } from "../../src/core/common.js";
+import { Cbuf_Init, Cmd_Init } from "../../src/core/cmd.js";
+import { Memory_Init } from "../../src/core/zone.ts";
 import {
   Mod_FindName,
   Mod_ForName,
   Mod_Init,
   R_InitTextures,
-} from "../../src/gl_model.js";
+} from "../../src/core/gl_model.js";
 import {
   GD_BASE_DIR,
   GD_ID1_DIR,
@@ -47,8 +47,8 @@ const realLog = console.log;
 globalThis.__ICARO_QUIET_LOGS = true;
 console.log = () => {};
 globalThis.window = globalThis.window ?? { devicePixelRatio: 1 };
-await import("../../src/gl_rsurf.js"); // bootstraps the import cycle
-const { MD5_SkinPose } = await import("../../src/gl_md5.js");
+await import("../../src/core/gl_rsurf.js"); // bootstraps the import cycle
+const { MD5_SkinPose } = await import("../../src/core/gl_md5.js");
 
 COM_InitArgv(["bench"]);
 Memory_Init();

@@ -13,7 +13,7 @@ import {
   Room_SanitizeMapName,
 } from "./room_config.js";
 import { GD_PAK } from "./game_data.js";
-import { COM_GameDirIsValid } from "../src/common.js";
+import { COM_GameDirIsValid } from "../src/core/common.js";
 
 // Port range for room servers (main lobby is on 4433)
 export const BASE_PORT = 4434;

@@ -2,7 +2,7 @@
 // than com_lazypaksize, then reads entries from disk (Deno) or with HTTP
 // Range requests (browser).
 
-import { com_modified, COM_SetModified } from "../src/common.js";
+import { com_modified, COM_SetModified } from "../src/core/common.js";
 import {
   COM_AddGameDirectory,
   COM_AddPakSequence,
@@ -11,7 +11,7 @@ import {
   COM_LAZY_PAK_SIZE,
   COM_PakEntryIsDeferred,
   COM_SetLazyPakSize,
-} from "../src/pak.js";
+} from "../src/core/pak.js";
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

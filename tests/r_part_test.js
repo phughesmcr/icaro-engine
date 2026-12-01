@@ -1,22 +1,22 @@
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/gl_rsurf.js");
+await import("../src/core/gl_rsurf.js");
 
 const THREE = await import("three");
-const { cl } = await import("../src/client.js");
-const glquake = await import("../src/glquake.js");
-const { sv_gravity } = await import("../src/sv_phys.js");
+const { cl } = await import("../src/games/quake/client.js");
+const glquake = await import("../src/core/glquake.js");
+const { sv_gravity } = await import("../src/games/quake/sv_phys.js");
 const {
   Cvar_FindVar,
   Cvar_RegisterVariable,
   Cvar_Set,
-} = await import("../src/cvar.js");
+} = await import("../src/core/cvar.js");
 const {
   R_InitParticles,
   R_SetParticleExternals,
   R_ClearParticles,
   R_RocketTrail,
   R_DrawParticles,
-} = await import("../src/r_part.js");
+} = await import("../src/core/r_part.js");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {
@@ -51,7 +51,7 @@ Deno.test("particle physics stays frozen at zero client-time delta", () => {
 
     R_DrawParticles();
     assertEqual(scene.children.length, 1, "paused particle remains visible");
-    const positions = scene.children[0].geometry.attributes.position.array;
+    const positions = scene.children[0].userData.positionAttribute.array;
     const pausedX = positions[0];
     const pausedY = positions[1];
     const pausedZ = positions[2];
@@ -111,7 +111,7 @@ Deno.test("particles read live gravity from the registered cvar", () => {
     );
 
     R_DrawParticles();
-    const positions = scene.children[0].geometry.attributes.position.array;
+    const positions = scene.children[0].userData.positionAttribute.array;
     const startZ = positions[2];
     R_DrawParticles();
     assertNear(positions[2], startZ, "zero-gravity particle height");

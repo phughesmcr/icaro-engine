@@ -2,8 +2,13 @@
 // the lookups and parsers find or miss, the "angle" key hack, when ED_Alloc
 // reuses a freed edict, and a missing progs.dat.
 
-import * as common from "../src/common.js";
-import { ev_field, ev_float, ev_function, ev_vector } from "../src/pr_comp.js";
+import * as common from "../src/core/common.js";
+import {
+  ev_field,
+  ev_float,
+  ev_function,
+  ev_vector,
+} from "../src/core/pr_comp.js";
 import {
   ED_Alloc,
   ED_ParseEdict,
@@ -14,7 +19,7 @@ import {
   PR_GlobalString,
   PR_GlobalStringNoContents,
   PR_LoadProgs,
-} from "../src/pr_edict.js";
+} from "../src/core/pr_edict.js";
 import {
   pr_fielddefs,
   pr_functions,
@@ -35,7 +40,7 @@ import {
   progs,
   sv,
   svs,
-} from "../src/progs.js";
+} from "../src/core/progs.js";
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

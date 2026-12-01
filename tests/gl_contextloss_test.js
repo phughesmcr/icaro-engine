@@ -1,12 +1,12 @@
 // Bootstrap the renderer's existing circular module graph in its safe order.
-const gl_rsurf = await import("../src/gl_rsurf.js");
-const gl_rmain = await import("../src/gl_rmain.js");
-const { cl } = await import("../src/client.js");
-const loss = await import("../src/gl_contextloss.js");
-const screenwarp = await import("../src/gl_screenwarp.js");
-const gl_screen = await import("../src/gl_screen.js");
-const console_ = await import("../src/console.js");
-const cmd = await import("../src/cmd.js");
+const gl_rsurf = await import("../src/core/gl_rsurf.js");
+const gl_rmain = await import("../src/core/gl_rmain.js");
+const { cl } = await import("../src/games/quake/client.js");
+const loss = await import("../src/platform/browser/gl_contextloss.js");
+const postprocess = await import("../src/core/gl_postprocess.js");
+const gl_screen = await import("../src/games/quake/gl_screen.js");
+const console_ = await import("../src/core/console.js");
+const cmd = await import("../src/core/cmd.js");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {
@@ -112,11 +112,12 @@ Deno.test("context loss pauses drawing; restore re-sends the lightmaps", () => {
     assertEqual(lostEvent.prevented, true, "preventDefault on lost");
     assertEqual(loss.GL_ContextLost(), true, "lost flag set");
 
+    const versionBeforeRestore = tex.version;
     canvas.fire("webglcontextrestored");
     assertEqual(loss.GL_ContextLost(), false, "lost flag cleared");
     assertEqual(depthCalls.join(" "), "0,1", "depthRange reset to 0..1");
     assertEqual(
-      tex.needsUpdate,
+      tex.version > versionBeforeRestore,
       true,
       "lightmap texture queued for a full upload",
     );
@@ -147,8 +148,10 @@ Deno.test("GL_ContextLoss_Init ignores a missing renderer and a canvas without l
   assertEqual(loss.GL_ContextLost(), false, "still not lost");
 });
 
-Deno.test("R_WarpContextRestored is safe before the warp exists", () => {
-  screenwarp.R_WarpContextRestored();
+Deno.test("R_PostprocessContextRestored is safe before a target exists", () => {
+  postprocess.R_PostprocessContextRestored();
+  assertEqual(postprocess.R_PostprocessPending(), false, "nothing pending");
+  assertEqual(postprocess.R_PostprocessSource(), null, "no source");
 });
 
 Deno.test("SCR_UpdateScreen draws nothing while the context is lost", () => {

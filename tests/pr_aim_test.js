@@ -1,7 +1,7 @@
-import { CONTENTS_EMPTY } from "../src/bspfile.js";
-import { PR_InitBuiltins } from "../src/pr_cmds.js";
-import { OFS_PARM0, OFS_RETURN } from "../src/pr_comp.js";
-import { PR_AllocEdicts } from "../src/pr_edict.js";
+import { CONTENTS_EMPTY } from "../src/core/bspfile.ts";
+import { PR_InitBuiltins } from "../src/games/quake/pr_cmds.js";
+import { OFS_PARM0, OFS_RETURN } from "../src/core/pr_comp.js";
+import { PR_AllocEdicts } from "../src/core/pr_edict.js";
 import {
   pr_builtins,
   pr_global_struct,
@@ -14,16 +14,16 @@ import {
   PR_SetGlobalStruct,
   PR_SetSV,
   sv as progs_sv,
-} from "../src/progs.js";
+} from "../src/core/progs.js";
 import {
   MOVETYPE_PUSH,
   SOLID_BBOX,
   SOLID_BSP,
   sv,
   teamplay,
-} from "../src/server.js";
-import { sv_aim } from "../src/sv_main.js";
-import { SV_ClearWorld, SV_LinkEdict } from "../src/world.js";
+} from "../src/games/quake/server.js";
+import { sv_aim } from "../src/games/quake/sv_main.js";
+import { SV_ClearWorld, SV_LinkEdict } from "../src/games/quake/world.js";
 
 function assertNear(actual, expected, epsilon, message) {
   if (

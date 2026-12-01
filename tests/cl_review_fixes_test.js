@@ -5,26 +5,26 @@
 // has a real local server.
 
 // Bootstrap the client renderer graph in its established safe import order.
-await import("../src/gl_rsurf.js");
+await import("../src/core/gl_rsurf.js");
 
 const {
   CL_EntityNum,
   CL_ParseServerMessage,
   CL_SetProtocol,
   cl_icaro,
-} = await import("../src/cl_parse.js");
+} = await import("../src/games/quake/cl_parse.js");
 const { CL_TEntSRand, CL_TEntRand, CL_UpdateTEnts } = await import(
-  "../src/cl_tent.js"
+  "../src/games/quake/cl_tent.js"
 );
-const { V_SetContentsColor } = await import("../src/view.js");
-const sbar = await import("../src/sbar.js");
+const { V_SetContentsColor } = await import("../src/games/quake/view.js");
+const sbar = await import("../src/games/quake/sbar.js");
 const { Draw_GetVirtualWidth, Draw_GetVirtualHeight } = await import(
-  "../src/gl_draw.js"
+  "../src/core/gl_draw.js"
 );
-const client = await import("../src/client.js");
+const client = await import("../src/games/quake/client.js");
 const { cl, cls, CSHIFT_CONTENTS } = client;
-const net = await import("../src/net.js");
-const common = await import("../src/common.js");
+const net = await import("../src/core/net.js");
+const common = await import("../src/core/common.js");
 const { SZ_Clear, MSG_WriteByte, MSG_WriteString, COM_SetNetMessage } = common;
 const {
   svc_lightstyle,
@@ -32,10 +32,10 @@ const {
   svc_serverinfo,
   PROTOCOL_ICARO,
   PROTOCOL_VERSION,
-} = await import("../src/protocol.js");
+} = await import("../src/games/quake/protocol.js");
 const { MSG_WriteLong, MSG_WriteShort } = common;
 const { CONTENTS_SKY, CONTENTS_WATER, CONTENTS_EMPTY } = await import(
-  "../src/bspfile.js"
+  "../src/core/bspfile.ts"
 );
 
 function assertEqual(actual, expected, message) {

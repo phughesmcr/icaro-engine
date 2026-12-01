@@ -3,17 +3,17 @@
 // synthetic: commercial BSP2 data must never be committed.
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/gl_rsurf.js");
+await import("../src/core/gl_rsurf.js");
 
-const gl_model = await import("../src/gl_model.js");
-const bspfile = await import("../src/bspfile.js");
+const gl_model = await import("../src/core/gl_model.js");
+const bspfile = await import("../src/core/bspfile.ts");
 const { writeMap, smallMap } = await import("./synthetic_bsp.js");
-const { COM_AddPack } = await import("../src/pak.js");
+const { COM_AddPack } = await import("../src/core/pak.js");
 const { SV_HullPointContents, SV_FindTouchedLeafs } = await import(
-  "../src/world.js"
+  "../src/games/quake/world.js"
 );
-const { PM_HullPointContents } = await import("../src/pmove.js");
-const { edict_t } = await import("../src/progs.js");
+const { PM_HullPointContents } = await import("../src/games/quake/pmove.js");
+const { edict_t } = await import("../src/core/progs.js");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

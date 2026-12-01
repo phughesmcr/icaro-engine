@@ -2,14 +2,14 @@ import {
   CONTENTS_EMPTY,
   CONTENTS_SOLID,
   CONTENTS_WATER,
-} from "../src/bspfile.js";
+} from "../src/core/bspfile.ts";
 import {
   SV_HullForBox,
   SV_HullPointContents,
   SV_InitBoxHull,
   SV_RecursiveHullCheck,
   trace_t,
-} from "../src/world.js";
+} from "../src/games/quake/world.js";
 
 function assertNear(actual, expected, epsilon, message) {
   if (

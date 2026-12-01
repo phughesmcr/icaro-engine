@@ -3,10 +3,10 @@
 // (window02_1) is in start and e1m5 (shareware) and e4m3 (registered).
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-const gl_rsurf = await import("../src/gl_rsurf.js");
-const gl_rmain = await import("../src/gl_rmain.js");
-const gl_rmirror = await import("../src/gl_rmirror.js");
-const { cl } = await import("../src/client.js");
+const gl_rsurf = await import("../src/core/gl_rsurf.js");
+const gl_rmain = await import("../src/core/gl_rmain.js");
+const gl_rmirror = await import("../src/core/gl_rmirror.js");
+const { cl } = await import("../src/games/quake/client.js");
 
 function assertNear(actual, expected, message, epsilon = 1e-5) {
   if (
@@ -45,6 +45,14 @@ function perspective(fovY, aspect, near, far) {
   m[10] = (far + near) / (near - far);
   m[11] = -1;
   m[14] = 2 * far * near / (near - far);
+  return m;
+}
+
+// the same with a 0..1 depth range, as three builds for WebGPU
+function perspectiveZeroToOne(fovY, aspect, near, far) {
+  const m = perspective(fovY, aspect, near, far);
+  m[10] = far / (near - far);
+  m[14] = far * near / (near - far);
   return m;
 }
 
@@ -194,6 +202,44 @@ Deno.test("R_ObliqueProjection puts the near plane on the mirror plane", () => {
   }
 });
 
+Deno.test("R_ObliqueProjection with 0..1 depth puts the near plane on the mirror plane", () => {
+  const n = norm([1, 1, 0]);
+  const dist = 50;
+  const eye = [120, 90, 30];
+  const cam = cameraWorld(eye, norm([-1, -0.7, 0]), [0, 0, 1]);
+  const world = gl_rmirror.R_MirrorCameraWorld(new Array(16), cam, n, dist);
+  const view = gl_rmirror.R_RigidInverse(new Array(16), world);
+  const proj = perspectiveZeroToOne(1.5, 4 / 3, 4, 4096);
+
+  const clip = gl_rmirror.R_PlaneToCameraSpace([0, 0, 0, 0], n, dist, view);
+  gl_rmirror.R_ObliqueProjection(proj, clip, 0, true);
+
+  function clipOf(p) {
+    return mul(proj, mul(view, [p[0], p[1], p[2], 1]));
+  }
+
+  // points on the plane land on the near plane (ndc z = 0)
+  const tangent = norm([1, -1, 0]);
+  for (const s of [0, 20, -35]) {
+    const c = clipOf([
+      n[0] * dist + tangent[0] * s,
+      n[1] * dist + tangent[1] * s,
+      15 + s / 2,
+    ]);
+    assertNear(c[2] / c[3], 0, "plane point on near plane", 1e-4);
+  }
+
+  const kept = clipOf([n[0] * 300, n[1] * 300, 20]);
+  if (kept[3] <= 0 || kept[2] / kept[3] <= 0 || kept[2] / kept[3] >= 1) {
+    throw new Error("point on the kept side was clipped");
+  }
+
+  const behind = clipOf([n[0] * 10, n[1] * 10, 20]);
+  if (behind[3] > 0 && behind[2] / behind[3] > 0) {
+    throw new Error("point behind the mirror was not clipped");
+  }
+});
+
 function mirrorWorld() {
   const plane = { normal: [0, 1, 0], dist: 10 };
   const make = (p) => ({
@@ -322,8 +368,10 @@ Deno.test("R_MirrorPass and R_MirrorCleanup reuse their objects across frames", 
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(90, 1.6, 4, 4096);
+  camera.matrixAutoUpdate = false;
+  camera.matrixWorldAutoUpdate = false;
   // eye 64 units in front of the plane x = 0
-  camera.matrixWorld.elements.set([
+  camera.matrixWorld.fromArray([
     0,
     1,
     0,
@@ -404,7 +452,7 @@ Deno.test("R_MirrorPass and R_MirrorCleanup reuse their objects across frames", 
       group = g;
       meshes = g.children.slice();
       material = meshes[0].material;
-      textureMatrix = material.uniforms.textureMatrix.value;
+      textureMatrix = material.userData.uTextureMatrix.value;
     }
 
     assertEqual(g, group, `frame ${frame} same overlay group`);
@@ -417,7 +465,7 @@ Deno.test("R_MirrorPass and R_MirrorCleanup reuse their objects across frames", 
       `frame ${frame} same material`,
     );
     assertEqual(
-      material.uniforms.textureMatrix.value,
+      material.userData.uTextureMatrix.value,
       textureMatrix,
       `frame ${frame} same texture matrix`,
     );

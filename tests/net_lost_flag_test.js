@@ -2,10 +2,10 @@
 // sock.lost, which CL_Disconnect uses to tell a lost connection (reconnect)
 // from a deliberate disconnect (src/cl_reconnect.js).
 
-await import("../src/gl_rsurf.js"); // bootstrap the renderer's module graph
-const net = await import("../src/net.js");
+await import("../src/core/gl_rsurf.js"); // bootstrap the renderer's module graph
+const net = await import("../src/core/net.js");
 const { NET_GetMessage, NET_SendUnreliableMessage, NET_SendMessage } =
-  await import("../src/net_main.js");
+  await import("../src/core/net_main.js");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

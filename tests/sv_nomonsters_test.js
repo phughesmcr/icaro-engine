@@ -1,13 +1,13 @@
 // The nomonsters cvar (Ironwail): latched into sv.nomonsters when a map
 // spawns, and ED_LoadFromFile then frees every monster_* entity as inhibited.
 
-import * as common from "../src/common.js";
-import { ev_string, OFS_RETURN, OP_DONE } from "../src/pr_comp.js";
+import * as common from "../src/core/common.js";
+import { ev_string, OFS_RETURN, OP_DONE } from "../src/core/pr_comp.js";
 import {
   ED_LoadFromFile,
   nomonsters,
   PR_AllocEdicts,
-} from "../src/pr_edict.js";
+} from "../src/core/pr_edict.js";
 import {
   pr_fielddefs,
   pr_functions,
@@ -29,8 +29,8 @@ import {
   progs,
   sv as progs_sv,
   svs as progs_svs,
-} from "../src/progs.js";
-import { sv, svs } from "../src/server.js";
+} from "../src/core/progs.js";
+import { sv, svs } from "../src/games/quake/server.js";
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

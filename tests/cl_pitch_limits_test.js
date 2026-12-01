@@ -3,16 +3,16 @@
 // to them, and the defaults keep id's 80 / -70.
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/gl_rsurf.js");
+await import("../src/core/gl_rsurf.js");
 
-const cmd = await import("../src/cmd.js");
-const cvar = await import("../src/cvar.js");
-const keys = await import("../src/keys.js");
-const host = await import("../src/host.js");
-const cl_input = await import("../src/cl_input.js");
-const input = await import("../src/in_web.js");
-const { cl } = await import("../src/client.js");
-const { PITCH } = await import("../src/quakedef.js");
+const cmd = await import("../src/core/cmd.js");
+const cvar = await import("../src/core/cvar.js");
+const keys = await import("../src/core/keys.js");
+const host = await import("../src/games/quake/host.js");
+const cl_input = await import("../src/games/quake/cl_input.js");
+const input = await import("../src/platform/browser/in_web.js");
+const { cl } = await import("../src/games/quake/client.js");
+const { PITCH } = await import("../src/games/quake/quakedef.js");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

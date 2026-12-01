@@ -5,7 +5,7 @@ import {
   PerpendicularVector,
   RotatePointAroundVector,
   VectorNormalize,
-} from "../src/mathlib.js";
+} from "../src/core/mathlib.ts";
 
 // Rodrigues' rotation of `p` about unit axis `k` by `deg` degrees, in doubles.
 function rodrigues(k, p, deg) {

@@ -44,7 +44,7 @@ import {
   RoomManager_TerminateRoom,
 } from "../server/room_process_manager.ts";
 import { Sys_Printf as Sys_Printf_Server } from "../server/sys_server.ts";
-import { Sys_Printf as Sys_Printf_Engine } from "../src/sys.js";
+import { Sys_Printf as Sys_Printf_Engine } from "../src/platform/sys.ts";
 
 const encoder = new TextEncoder();
 

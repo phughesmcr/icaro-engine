@@ -3,18 +3,18 @@
 // Arcane Dimensions' maps/ad_brk/rock25.bsp on ad_tears.
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/gl_rsurf.js");
-const { com_modified, COM_SetModified } = await import("../src/common.js");
+await import("../src/core/gl_rsurf.js");
+const { com_modified, COM_SetModified } = await import("../src/core/common.js");
 const {
   COM_AddPakSequence,
   COM_FindFile,
   COM_LAZY_PAK_SIZE,
   COM_SetLazyPakSize,
-} = await import("../src/pak.js");
-const { PR_InitBuiltins } = await import("../src/pr_cmds.js");
-const { OFS_PARM0 } = await import("../src/pr_comp.js");
-const progs = await import("../src/progs.js");
-const { sv, ss_loading } = await import("../src/server.js");
+} = await import("../src/core/pak.js");
+const { PR_InitBuiltins } = await import("../src/games/quake/pr_cmds.js");
+const { OFS_PARM0 } = await import("../src/core/pr_comp.js");
+const progs = await import("../src/core/progs.js");
+const { sv, ss_loading } = await import("../src/games/quake/server.js");
 const { TD_Mount } = await import("./test_data.js");
 
 const PF_PRECACHE_MODEL = 20;
