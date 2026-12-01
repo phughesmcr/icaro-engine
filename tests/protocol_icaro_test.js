@@ -15,11 +15,11 @@
 import { TD_Mount } from "./test_data.js";
 
 // Bootstrap the client renderer graph in its established safe import order.
-await import("../src/gl_rsurf.js");
+await import("../src/core/gl_rsurf.js");
 
-const common = await import("../src/common.js");
-const net = await import("../src/net.js");
-const pak = await import("../src/pak.js");
+const common = await import("../src/core/common.js");
+const net = await import("../src/core/net.js");
+const pak = await import("../src/core/pak.js");
 const {
   MIN_EDICTS,
   MAX_EDICTS,
@@ -33,7 +33,7 @@ const {
   STAT_WEAPON,
   STAT_WEAPONFRAME,
   packet_entities_t,
-} = await import("../src/quakedef.js");
+} = await import("../src/games/quake/quakedef.js");
 const {
   PROTOCOL_VERSION,
   PROTOCOL_ICARO,
@@ -111,25 +111,25 @@ const {
   ENTALPHA_DECODE,
   ENTALPHA_TOSAVE,
   ENTSCALE_DEFAULT,
-} = await import("../src/protocol.js");
+} = await import("../src/games/quake/protocol.js");
 const { cl, cls, cl_entities, cl_static_entities, scoreboard_t, SIGNONS } =
-  await import("../src/client.js");
+  await import("../src/games/quake/client.js");
 const { CL_ParseServerMessage, CL_SetProtocol, cl_icaro } = await import(
-  "../src/cl_parse.js"
+  "../src/games/quake/cl_parse.js"
 );
-const { LERP_FINISH } = await import("../src/render.js");
-const { Fog_GetState, Fog_Update } = await import("../src/gl_fog.js");
-const { Sky_GetSkyBox, Sky_LoadSkyBox } = await import("../src/gl_sky.js");
-const { V_Init } = await import("../src/view.js");
-const { CSHIFT_BONUS } = await import("../src/client.js");
-const { Cvar_FindVar } = await import("../src/cvar.js");
+const { LERP_FINISH } = await import("../src/core/render.js");
+const { Fog_GetState, Fog_Update } = await import("../src/core/gl_fog.js");
+const { Sky_GetSkyBox, Sky_LoadSkyBox } = await import("../src/core/gl_sky.js");
+const { V_Init } = await import("../src/games/quake/view.js");
+const { CSHIFT_BONUS } = await import("../src/games/quake/client.js");
+const { Cvar_FindVar } = await import("../src/core/cvar.js");
 const {
   CL_GetEntityFrame,
   CL_GetPredictedPlayer,
   CL_GetServerSequence,
   CL_ResetPrediction,
-} = await import("../src/cl_pred.js");
-const { cl_shownet } = await import("../src/cl_main.js");
+} = await import("../src/games/quake/cl_pred.js");
+const { cl_shownet } = await import("../src/games/quake/cl_main.js");
 const {
   PR_SetSV,
   PR_SetSVS,
@@ -145,24 +145,24 @@ const {
   PR_SetFieldDefs,
   PR_SetGlobalStruct,
   PR_SetStringsData,
-} = await import("../src/progs.js");
+} = await import("../src/core/progs.js");
 const { PR_AllocEdicts, ED_Alloc, ED_Free } = await import(
-  "../src/pr_edict.js"
+  "../src/core/pr_edict.js"
 );
-const { sv, svs } = await import("../src/server.js");
+const { sv, svs } = await import("../src/games/quake/server.js");
 const {
   SV_EmitPacketEntities,
   SV_WritePlayersToClient,
   SV_StartSound,
   SV_WriteClientdataToMessage,
   max_edicts,
-} = await import("../src/sv_main.js");
-const sv_phys = await import("../src/sv_phys.js");
+} = await import("../src/games/quake/sv_main.js");
+const sv_phys = await import("../src/games/quake/sv_phys.js");
 const { sv_player, SV_SetPlayer } = sv_phys;
 const { SV_ReadClientMessage, SV_User_SetCallbacks } = await import(
-  "../src/sv_user.js"
+  "../src/games/quake/sv_user.js"
 );
-const consolejs = await import("../src/console.js");
+const consolejs = await import("../src/core/console.js");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

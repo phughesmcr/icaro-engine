@@ -24,12 +24,15 @@ import {
   HostStall_RetryDelay,
   HostStall_TickDue,
   HostStall_TickFrame,
-} from "../src/host_hidden.js";
-import { dynres_state } from "../src/vid_dynres.js";
-import { sizebuf_t, SZ_Alloc } from "../src/common.js";
-import { svc_print } from "../src/protocol.js";
-import { svs } from "../src/server.js";
-import { WakeLock_IsHeldFor, WakeLock_SetPlatform } from "../src/wake_lock.js";
+} from "../src/platform/browser/host_hidden.js";
+import { dynres_state } from "../src/core/vid_dynres.js";
+import { sizebuf_t, SZ_Alloc } from "../src/core/common.js";
+import { svc_print } from "../src/games/quake/protocol.js";
+import { svs } from "../src/games/quake/server.js";
+import {
+  WakeLock_IsHeldFor,
+  WakeLock_SetPlatform,
+} from "../src/platform/browser/wake_lock.js";
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

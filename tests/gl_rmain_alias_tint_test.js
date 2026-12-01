@@ -4,13 +4,15 @@
 // synthetic: commercial data must never be committed.
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/gl_rsurf.js");
+await import("../src/core/gl_rsurf.js");
 
-const gl_rmain = await import("../src/gl_rmain.js");
-const glquake = await import("../src/glquake.js");
-const { cl, cl_dlights, MAX_DLIGHTS } = await import("../src/client.js");
-const { r_avertexnormal_dots } = await import("../src/anorm_dots.js");
-const { VectorSubtract, Length } = await import("../src/mathlib.js");
+const gl_rmain = await import("../src/core/gl_rmain.js");
+const glquake = await import("../src/core/glquake.js");
+const { cl, cl_dlights, MAX_DLIGHTS } = await import(
+  "../src/games/quake/client.js"
+);
+const { r_avertexnormal_dots } = await import("../src/core/anorm_dots.ts");
+const { VectorSubtract, Length } = await import("../src/core/mathlib.ts");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

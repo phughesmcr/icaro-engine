@@ -1,11 +1,14 @@
-// Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/gl_rsurf.js");
+// Dynamic light rendering under gl_flashblend 1 uses lightweight additive
+// corona Sprites capped by gl_dlightcap, with zero PointLights and zero
+// shader-bucket padding.
 
-const glquake = await import("../src/glquake.js");
-const gl_rmain = await import("../src/gl_rmain.js");
-const gl_rlight = await import("../src/gl_rlight.js");
+await import("../src/core/gl_rsurf.js");
+
+const glquake = await import("../src/core/glquake.js");
+const gl_rmain = await import("../src/core/gl_rmain.js");
+const gl_rlight = await import("../src/core/gl_rlight.js");
 const THREE = await import("three");
-const { cl, cl_dlights } = await import("../src/client.js");
+const { cl, cl_dlights } = await import("../src/games/quake/client.js");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {
@@ -13,17 +16,29 @@ function assertEqual(actual, expected, message) {
   }
 }
 
-Deno.test("R_DlightBucket rounds a light count up to 4, 8, 16, 32 or 64", () => {
-  const cases = [[0, 0], [1, 4], [4, 4], [5, 8], [9, 16], [17, 32], [33, 64], [
-    64,
-    64,
-  ]];
-  for (const [count, bucket] of cases) {
-    assertEqual(gl_rmain.R_DlightBucket(count), bucket, "bucket for " + count);
+Deno.test("R_DlightCap clamps gl_dlightcap between 1 and MAX_DLIGHTS", () => {
+  const oldCap = gl_rmain.gl_dlightcap.value;
+  try {
+    for (
+      const [val, expected] of [
+        [0, 1],
+        [-5, 1],
+        [1, 1],
+        [4, 4],
+        [10, 10],
+        [64, 64],
+        [500, 64],
+      ]
+    ) {
+      gl_rmain.gl_dlightcap.value = val;
+      assertEqual(gl_rmain.R_DlightCap(), expected, "cap for " + val);
+    }
+  } finally {
+    gl_rmain.gl_dlightcap.value = oldCap;
   }
 });
 
-Deno.test("dynamic lights keep the scene light count on a bucket boundary", () => {
+Deno.test("R_RenderDlights uses additive coronas with zero PointLights and no filler buckets", () => {
   const oldFlashblend = glquake.gl_flashblend.value;
   const oldTime = cl.time;
   const oldLights = cl_dlights.map((light) => ({
@@ -44,63 +59,44 @@ Deno.test("dynamic lights keep the scene light count on a bucket boundary", () =
     }
 
     gl_rlight.R_RenderDlights(cl, scene);
-    gl_rmain.R_PadDlights(scene);
 
-    let lit = 0;
+    let sprites = 0;
+    let pointLights = 0;
     for (const child of scene.children) {
-      if (child instanceof THREE.PointLight && child.intensity > 0) lit++;
+      if (child instanceof THREE.Sprite) sprites++;
+      if (child instanceof THREE.PointLight) pointLights++;
     }
 
-    return { total: scene.children.length, lit };
+    return { total: scene.children.length, sprites, pointLights };
   }
 
   try {
     glquake.gl_flashblend.value = 1;
     cl.time = 10;
 
-    for (
-      const [active, total] of [
-        [0, 0],
-        [1, 4],
-        [3, 4],
-        [5, 8],
-        [20, 32],
-        [64, 64],
-        [2, 4],
-        [0, 0],
-      ]
-    ) {
+    for (const active of [0, 1, 3, 5, 20, 64, 2, 0]) {
       const result = render(active);
-      assertEqual(
-        result.total,
-        total,
-        "scene lights for " + active + " dlights",
-      );
-      assertEqual(result.lit, active, "lit lights for " + active + " dlights");
+      assertEqual(result.pointLights, 0, "zero PointLights for " + active);
+      assertEqual(result.sprites, active, "exact corona count for " + active);
+      assertEqual(result.total, active, "no filler lights for " + active);
     }
 
-    // A light that has died is not counted, as in R_RenderDlights
+    // A light that has died is not counted
     render(2);
     cl_dlights[1].die = 9;
     gl_rlight.R_RenderDlights(cl, scene);
-    gl_rmain.R_PadDlights(scene);
-    assertEqual(scene.children.length, 4, "scene lights after one died");
+    assertEqual(scene.children.length, 1, "dead corona detached");
     assertEqual(gl_rmain.R_CountRenderedDlights(), 1, "dead light not counted");
 
-    // gl_flashblend 0 draws no PointLights, so the fillers go
+    // gl_flashblend 0 draws no coronas
     glquake.gl_flashblend.value = 0;
     assertEqual(
       gl_rmain.R_CountRenderedDlights(),
       0,
       "no count without flashblend",
     );
-    const pooled = scene.children.filter((child) => child.intensity > 0).length;
-    gl_rmain.R_PadDlights(scene);
-    assertEqual(
-      scene.children.length,
-      pooled,
-      "fillers removed without flashblend",
-    );
+    gl_rlight.R_RenderDlights(cl, scene);
+    assertEqual(scene.children.length, 0, "coronas removed without flashblend");
   } finally {
     glquake.gl_flashblend.value = 1;
     cl.time = 10;
@@ -110,7 +106,6 @@ Deno.test("dynamic lights keep the scene light count on a bucket boundary", () =
     }
 
     gl_rlight.R_RenderDlights(cl, scene);
-    gl_rmain.R_PadDlights(scene);
 
     glquake.gl_flashblend.value = oldFlashblend;
     cl.time = oldTime;

@@ -11,7 +11,7 @@ import {
   HOST_NETINTERVAL,
   host_netinterval,
   host_timescale,
-} from "../src/host.js";
+} from "../src/games/quake/host.js";
 
 function assertNear(actual, expected, epsilon, message) {
   if (

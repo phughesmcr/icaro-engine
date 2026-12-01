@@ -112,7 +112,7 @@ export const AGENT_MCP_USAGE = `arguments: [-base ${
 export async function agent_mcp_parse_args(
   args: string[],
 ): Promise<AgentMcpContent> {
-  const { COM_GameDirIsValid } = await import("../src/common.js");
+  const { COM_GameDirIsValid } = await import("../src/core/common.js");
   const content: AgentMcpContent = { base: null, argv: [], gamedirs: [] };
 
   for (let i = 0; i < args.length; i++) {
@@ -411,10 +411,10 @@ export function agent_mcp_engine(): Promise<Engine> {
       agent_mcp_headless_options(chosen, root_pak),
     );
     const e: Engine = {
-      agent: await import("../src/agent.js"),
-      pak: await import("../src/pak.js"),
-      sys: await import("../src/sys.js"),
-      cmd: await import("../src/cmd.js"),
+      agent: await import("../src/games/quake/agent.js"),
+      pak: await import("../src/core/pak.js"),
+      sys: await import("../src/platform/sys.ts"),
+      cmd: await import("../src/core/cmd.js"),
     };
     e.agent.Agent_Attach("lockstep");
     return e;

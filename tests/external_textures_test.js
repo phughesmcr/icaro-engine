@@ -5,13 +5,13 @@
 // be committed.
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/gl_rsurf.js");
+await import("../src/core/gl_rsurf.js");
 
-const gl_model = await import("../src/gl_model.js");
-const upload = await import("../src/gl_model_upload.js");
-const { Image_FindExternal } = await import("../src/image.js");
-const { COM_AddPack } = await import("../src/pak.js");
-const { vid } = await import("../src/vid.js");
+const gl_model = await import("../src/core/gl_model.js");
+const upload = await import("../src/core/gl_model_upload.js");
+const { Image_FindExternal } = await import("../src/core/image.js");
+const { COM_AddPack } = await import("../src/core/pak.js");
+const { vid } = await import("../src/platform/browser/vid.js");
 const { writeMap, smallMap } = await import("./synthetic_bsp.js");
 
 function assertEqual(actual, expected, message) {
@@ -148,6 +148,7 @@ Deno.test("a world texture is replaced from textures/<map>/ before textures/", a
   const plain = textureNamed(mod, "__plain");
   const wallTexture = wall.gl_texture;
   const plainImage = plain.gl_texture.image;
+  const wallVersion = wallTexture.version;
   assertEqual(wallTexture.image.width, 16, "8-bit until the image arrives");
 
   await upload.GL_WaitExternalTextures();
@@ -155,7 +156,7 @@ Deno.test("a world texture is replaced from textures/<map>/ before textures/", a
   assertEqual(wallTexture.image.width, 4, "textures/<map>/ width");
   assertEqual(wallTexture.image.height, 2, "textures/<map>/ height");
   assertEqual(wallTexture.image.data[0], 255, "textures/<map>/ red");
-  assertEqual(wallTexture.needsUpdate, true, "uploaded again");
+  assertEqual(wallTexture.version > wallVersion, true, "uploaded again");
   assertEqual(floor.gl_texture.image.height, 4, "textures/ height");
   assertEqual(floor.gl_texture.image.data[2], 255, "textures/ blue");
   assertEqual(plain.gl_texture.image, plainImage, "no replacement");

@@ -206,7 +206,7 @@ Deno.test("sw: routes each kind of request", () => {
     [SCOPE + "static/librequake/id1/maps/lqdm1.bsp", undefined, "passthrough"],
     // the vendored libraries are this origin's files
     [
-      SCOPE + "static/vendor/three-0.183.0/three.core.min.js",
+      SCOPE + "static/vendor/nipplejs-1.0.4/index.mjs",
       undefined,
       "network",
     ],
@@ -238,6 +238,16 @@ Deno.test("sw: routes each kind of request", () => {
     [SCOPE + "?room=abc", undefined, "network"],
     [ORIGIN + "/elsewhere/x.js", undefined, null],
     [SCOPE + "src/host.js", { method: "POST", body: "x" }, null],
+    // Vite content-hashed immutable build assets
+    [SCOPE + "assets/index-D-h1HY7r.js", undefined, "immutable"],
+    [SCOPE + "assets/three-PpZa2nll.js", undefined, "immutable"],
+    [SCOPE + "assets/zip-module-CIooyN6H.wasm", undefined, "immutable"],
+    [SCOPE + "assets/style-AbCdEf12.css", undefined, "immutable"],
+    // Unhashed assets, short hashes, sourcemaps, and Range requests are not immutable
+    [SCOPE + "assets/unhashed.js", undefined, "network"],
+    [SCOPE + "assets/short-abc.js", undefined, "network"],
+    [SCOPE + "assets/index-D-h1HY7r.js.map", undefined, "network"],
+    [SCOPE + "assets/index-D-h1HY7r.js", range, "passthrough"],
     // other origins are left to the browser
     [
       "https://cdn.jsdelivr.net/npm/chiptune3@0.8.10/libopenmpt.worklet.js",
@@ -743,4 +753,74 @@ Deno.test("sw: cache-urls stores music that started before the worker", async ()
   if (keys.length !== 1 || keys[0] !== TRACK_URL) fail("cached " + keys);
   const main = await w.caches.open(w.self.SW_CACHE_NAME);
   if (main.entries.size !== 0) fail("media in the main cache");
+});
+
+Deno.test("sw: content-hashed assets are cache-first (immutable) and stale deploy caches purge on activate", async () => {
+  const assetPath = "/game/assets/index-D-h1HY7r.js";
+  const assetURL = ORIGIN + assetPath;
+  const w = loadWorker({ ...FILES, [assetPath]: "bundle-v1" });
+
+  // First fetch populates the cache from the network
+  let r = await w.fetch(new Request(assetURL));
+  await expectResponse(r, 200, "bundle-v1");
+  if (w.net.requests.length !== 1) fail("expected 1 initial network fetch");
+
+  // Even online with changed server bytes, cached immutable asset does not hit network
+  w.net.files[assetPath] = "mutated-never-seen";
+  r = await w.fetch(new Request(assetURL));
+  await expectResponse(r, 200, "bundle-v1");
+  if (w.net.requests.length !== 1) {
+    fail("immutable asset hit the network on repeat fetch");
+  }
+
+  // Offline hit still serves cached copy
+  w.net.online = false;
+  r = await w.fetch(new Request(assetURL));
+  await expectResponse(r, 200, "bundle-v1");
+
+  // Offline miss returns 404
+  const miss = await w.fetch(
+    new Request(SCOPE + "assets/missing-AbCdEf12.js"),
+  );
+  if (miss.status !== 404) fail("offline immutable miss status " + miss.status);
+
+  // Online 404 is not cached
+  w.net.online = true;
+  const missingOnline = await w.fetch(
+    new Request(SCOPE + "assets/missing-AbCdEf12.js"),
+  );
+  if (missingOnline.status !== 404) fail("online missing asset status");
+  const cache = await w.caches.open(w.self.SW_CACHE_NAME);
+  if (cache.entries.has(SCOPE + "assets/missing-AbCdEf12.js")) {
+    fail("404 immutable asset was cached");
+  }
+
+  // cache-urls caches immutable assets without forcing no-cache revalidation
+  const chunkPath = "/game/assets/three-PpZa2nll.js";
+  w.net.files[chunkPath] = "three-chunk";
+  w.net.requests.splice(0);
+  await w.lifecycle("message", {
+    data: { type: "cache-urls", urls: [ORIGIN + chunkPath] },
+  });
+  if (!cache.entries.has(ORIGIN + chunkPath)) {
+    fail("cache-urls did not cache immutable asset");
+  }
+  if (w.net.requests.length !== 1 || w.net.requests[0].cache !== "default") {
+    fail(
+      "immutable cache-urls should not force no-cache: " +
+        JSON.stringify(w.net.requests),
+    );
+  }
+
+  // Activation purges prior build-versioned caches while keeping music
+  await w.caches.open("icaro-v2-oldbuild1234");
+  await w.caches.open(w.self.SW_MUSIC_CACHE_NAME);
+  await w.lifecycle("activate");
+  const names = await w.caches.keys();
+  if (names.includes("icaro-v2-oldbuild1234")) {
+    fail("stale build cache was not purged on activate");
+  }
+  if (!names.includes(w.self.SW_MUSIC_CACHE_NAME)) {
+    fail("music cache dropped on activate");
+  }
 });

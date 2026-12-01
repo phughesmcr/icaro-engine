@@ -1,7 +1,7 @@
 // Tests for the reconnect controller (src/cl_reconnect.js): backoff, address
 // filtering, retry bounds, and the cases that must not reconnect.
 
-const r = await import("../src/cl_reconnect.js");
+const r = await import("../src/games/quake/cl_reconnect.js");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

@@ -1,11 +1,11 @@
 // r_dynamic is archived, as in QuakeSpasm. Its own file: it registers the
 // cvar, which can happen only once per module instance.
 
-const { r_dynamic } = await import("../src/glquake.js");
+const { r_dynamic } = await import("../src/core/glquake.js");
 const { Cvar_RegisterVariable, Cvar_WriteVariables } = await import(
-  "../src/cvar.js"
+  "../src/core/cvar.js"
 );
-const { Cmd_ExecuteString, src_command } = await import("../src/cmd.js");
+const { Cmd_ExecuteString, src_command } = await import("../src/core/cmd.js");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

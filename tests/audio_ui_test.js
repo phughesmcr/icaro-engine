@@ -1,17 +1,17 @@
 // Tests for the sound, console, menu and status-bar fixes
 // (port review SP-7, MP-3, C-8 .. C-14, C-20 .. C-22).
 
-const cmd = await import("../src/cmd.js");
-const cvar = await import("../src/cvar.js");
-const keys = await import("../src/keys.js");
-const sound = await import("../src/sound.js");
-const snd_dma = await import("../src/snd_dma.js");
-const console_ = await import("../src/console.js");
-const sbar = await import("../src/sbar.js");
-const gl_screen = await import("../src/gl_screen.js");
-const menu = await import("../src/menu.js");
-const draw = await import("../src/gl_draw.js");
-const { cl } = await import("../src/client.js");
+const cmd = await import("../src/core/cmd.js");
+const cvar = await import("../src/core/cvar.js");
+const keys = await import("../src/core/keys.js");
+const sound = await import("../src/core/sound.js");
+const snd_dma = await import("../src/core/snd_dma.js");
+const console_ = await import("../src/core/console.js");
+const sbar = await import("../src/games/quake/sbar.js");
+const gl_screen = await import("../src/games/quake/gl_screen.js");
+const menu = await import("../src/games/quake/menu.js");
+const draw = await import("../src/core/gl_draw.js");
+const { cl } = await import("../src/games/quake/client.js");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

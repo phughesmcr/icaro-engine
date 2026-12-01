@@ -3,10 +3,10 @@
 // clock. A seeded headless e1m1 run must end in the same state every time,
 // and a different seed must give a different one.
 
-import { COM_SetLooseFileBasePaths } from "../src/pak.js";
-import { COM_InitArgv, LOC_Init } from "../src/common.js";
-import { Cbuf_Init, Cmd_Init } from "../src/cmd.js";
-import { Host_InitCommands } from "../src/host_cmd.js";
+import { COM_SetLooseFileBasePaths } from "../src/core/pak.js";
+import { COM_InitArgv, LOC_Init } from "../src/core/common.js";
+import { Cbuf_Init, Cmd_Init } from "../src/core/cmd.js";
+import { Host_InitCommands } from "../src/games/quake/host_cmd.js";
 import {
   campaign,
   coop,
@@ -14,29 +14,38 @@ import {
   horde,
   skill,
   sv_cheats,
-} from "../src/host.js";
-import { Cvar_RegisterVariable } from "../src/cvar.js";
-import { Memory_Init } from "../src/zone.js";
-import { ED_FindFunction, PR_Init } from "../src/pr_edict.js";
-import { PR_ExecuteProgram } from "../src/pr_exec.js";
-import { OFS_PARM0, OFS_PARM1, OFS_PARM2, OFS_PARM3 } from "../src/pr_comp.js";
+} from "../src/games/quake/host.js";
+import { Cvar_RegisterVariable } from "../src/core/cvar.js";
+import { Memory_Init } from "../src/core/zone.ts";
+import { ED_FindFunction, PR_Init } from "../src/core/pr_edict.js";
+import { PR_ExecuteProgram } from "../src/core/pr_exec.js";
+import {
+  OFS_PARM0,
+  OFS_PARM1,
+  OFS_PARM2,
+  OFS_PARM3,
+} from "../src/core/pr_comp.js";
 import {
   EDICT_TO_PROG,
   pr_functions,
   pr_globals_float,
   pr_globals_int,
-} from "../src/progs.js";
-import { SV_ClearDatagram, SV_Init, SV_SpawnServer } from "../src/sv_main.js";
-import { SV_Physics, SV_SetFrametime } from "../src/sv_phys.js";
-import { FL_MONSTER, sv, svs } from "../src/server.js";
-import { Mod_Init, R_InitTextures } from "../src/gl_model.js";
+} from "../src/core/progs.js";
+import {
+  SV_ClearDatagram,
+  SV_Init,
+  SV_SpawnServer,
+} from "../src/games/quake/sv_main.js";
+import { SV_Physics, SV_SetFrametime } from "../src/games/quake/sv_phys.js";
+import { FL_MONSTER, sv, svs } from "../src/games/quake/server.js";
+import { Mod_Init, R_InitTextures } from "../src/core/gl_model.js";
 import {
   Sys_DoubleTime,
   Sys_FloatTime,
   Sys_Random,
   Sys_SetClockOverride,
   Sys_SetRandomSeed,
-} from "../src/sys.js";
+} from "../src/platform/sys.ts";
 import { GD_ID1_DIR, GD_MAPS } from "../server/game_data.js";
 import { TD_Mount } from "./test_data.js";
 

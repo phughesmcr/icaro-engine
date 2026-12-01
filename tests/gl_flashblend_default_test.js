@@ -2,14 +2,13 @@
 // registers the cvar, which can happen only once per module instance.
 
 // gl_rsurf.js first, as in gl_rmain_dlight_pad_test.js
-await import("../src/gl_rsurf.js");
-const { gl_flashblend } = await import("../src/glquake.js");
-const { R_CountRenderedDlights } = await import("../src/gl_rmain.js");
-const { R_WarmupBuckets } = await import("../src/gl_warmup.js");
+await import("../src/core/gl_rsurf.js");
+const { gl_flashblend } = await import("../src/core/glquake.js");
+const { R_CountRenderedDlights } = await import("../src/core/gl_rmain.js");
 const { Cvar_RegisterVariable, Cvar_Reset, Cvar_WriteVariables } = await import(
-  "../src/cvar.js"
+  "../src/core/cvar.js"
 );
-const { Cmd_ExecuteString, src_command } = await import("../src/cmd.js");
+const { Cmd_ExecuteString, src_command } = await import("../src/core/cmd.js");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {
@@ -21,8 +20,7 @@ Deno.test("gl_flashblend defaults to 0, is archived and keeps a saved 1", () => 
   assertEqual(gl_flashblend.string, "0", "default string");
   assertEqual(gl_flashblend.value, 0, "default value");
   assertEqual(gl_flashblend.archive, true, "archived, as in QuakeSpasm");
-  assertEqual(R_WarmupBuckets(gl_flashblend.value).join(), "0", "one bucket");
-  assertEqual(R_CountRenderedDlights(), 0, "no PointLights by default");
+  assertEqual(R_CountRenderedDlights(), 0, "no coronas by default");
 
   const store = new Map([["quake_cvar_gl_flashblend", "1"]]);
   const oldStorage = Object.getOwnPropertyDescriptor(

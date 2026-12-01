@@ -1,7 +1,7 @@
 // Server-side system interface for Deno
 // Replaces browser sys.js for the dedicated server
 
-import { Sys_FormatPrintf } from "../src/sys.js";
+import { Sys_FormatPrintf } from "../src/platform/sys.ts";
 
 export function Sys_Init(): void {
   console.log("Icaro Engine Dedicated Server initializing...");

@@ -8,8 +8,8 @@ import {
   headless_map,
   headless_wait_signon,
 } from "../server/headless_host.js";
-import { cl, cls } from "../src/client.js";
-import { Cbuf_AddText } from "../src/cmd.js";
+import { cl, cls } from "../src/games/quake/client.js";
+import { Cbuf_AddText } from "../src/core/cmd.js";
 import { GD_MAPS } from "../server/game_data.js";
 
 function assert(cond, message) {

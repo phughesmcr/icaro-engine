@@ -4,12 +4,12 @@
 // commercial data must never be committed.
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-const gl_rsurf = await import("../src/gl_rsurf.js");
-const gl_rmain = await import("../src/gl_rmain.js");
-const gl_model = await import("../src/gl_model.js");
-const bspfile = await import("../src/bspfile.js");
-const { cl } = await import("../src/client.js");
-const { COM_AddPack } = await import("../src/pak.js");
+const gl_rsurf = await import("../src/core/gl_rsurf.js");
+const gl_rmain = await import("../src/core/gl_rmain.js");
+const gl_model = await import("../src/core/gl_model.js");
+const bspfile = await import("../src/core/bspfile.ts");
+const { cl } = await import("../src/games/quake/client.js");
+const { COM_AddPack } = await import("../src/core/pak.js");
 const { writeMap, smallMap } = await import("./synthetic_bsp.js");
 
 function assertEqual(actual, expected, message) {
@@ -122,11 +122,15 @@ Deno.test("r_litwater draws lit water with its lightmap, else fullbright", () =>
 
     gl_rsurf.r_litwater.value = 1;
     gl_rsurf.R_DrawSequentialPoly(water);
-    // (the Deno three shim keeps no lightMap; the program key says which)
     assertEqual(
-      water._waterMesh.material.customProgramCacheKey(),
-      "quake-lightmap-turb",
+      water._waterMesh.material.userData.quakeKind,
+      "turb-lit",
       "lit material",
+    );
+    assertEqual(
+      water._waterMesh.material.lightMap !== null,
+      true,
+      "lit material has lightMap",
     );
     const uv1 = water._waterMesh.geometry.attributes.uv1;
     if (uv1 === undefined) throw new Error("lit water geometry has no uv1");
@@ -152,16 +156,16 @@ Deno.test("r_litwater draws lit water with its lightmap, else fullbright", () =>
 
     gl_rsurf.R_DrawSequentialPoly(slime);
     assertEqual(
-      slime._waterMesh.material.customProgramCacheKey(),
-      "quake-turb",
+      slime._waterMesh.material.userData.quakeKind,
+      "turb",
       "TEX_SPECIAL stays fullbright",
     );
 
     gl_rsurf.r_litwater.value = 0;
     gl_rsurf.R_DrawSequentialPoly(water);
     assertEqual(
-      water._waterMesh.material.customProgramCacheKey(),
-      "quake-turb",
+      water._waterMesh.material.userData.quakeKind,
+      "turb",
       "r_litwater 0",
     );
 
@@ -169,8 +173,8 @@ Deno.test("r_litwater draws lit water with its lightmap, else fullbright", () =>
     mod.haslitwater = false;
     gl_rsurf.R_DrawSequentialPoly(water);
     assertEqual(
-      water._waterMesh.material.customProgramCacheKey(),
-      "quake-turb",
+      water._waterMesh.material.userData.quakeKind,
+      "turb",
       "a map without lit water",
     );
   } finally {

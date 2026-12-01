@@ -1,8 +1,10 @@
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/gl_rsurf.js");
+await import("../src/core/gl_rsurf.js");
 
-const clientTransport = await import("../src/net_webtransport.js");
-const { qsocket_t, net_message } = await import("../src/net.js");
+const clientTransport = await import(
+  "../src/platform/browser/net_webtransport.js"
+);
+const { qsocket_t, net_message } = await import("../src/core/net.js");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

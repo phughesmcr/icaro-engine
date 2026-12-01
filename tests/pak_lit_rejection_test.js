@@ -2,13 +2,13 @@
 // the .lit fetch must never surface as an unhandled rejection, even when the
 // map's own load throws first (not in id's C; web-only fetch).
 
-import { com_modified, COM_SetModified } from "../src/common.js";
+import { com_modified, COM_SetModified } from "../src/core/common.js";
 import {
   COM_AddPakSequence,
   COM_EnsureFile,
   COM_LAZY_PAK_SIZE,
   COM_SetLazyPakSize,
-} from "../src/pak.js";
+} from "../src/core/pak.js";
 
 const MAP_SIZE = 40000;
 const LIT_SIZE = 1000;

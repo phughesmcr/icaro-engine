@@ -3,12 +3,14 @@
 // of stopping with "Illegible server message".
 
 // Bootstrap the client renderer graph in its established safe import order.
-await import("../src/gl_rsurf.js");
+await import("../src/core/gl_rsurf.js");
 
-const { CL_ParseServerMessage } = await import("../src/cl_parse.js");
-const { cl } = await import("../src/client.js");
-const net = await import("../src/net.js");
-const common = await import("../src/common.js");
+const { CL_ParseServerMessage } = await import(
+  "../src/games/quake/cl_parse.js"
+);
+const { cl } = await import("../src/games/quake/client.js");
+const net = await import("../src/core/net.js");
+const common = await import("../src/core/common.js");
 const {
   MSG_WriteByte,
   MSG_WriteLong,
@@ -16,8 +18,10 @@ const {
   SZ_Clear,
   COM_SetNetMessage,
 } = common;
-const { svc_achievement, svc_updatestat } = await import("../src/protocol.js");
-const { STAT_TOTALSECRETS } = await import("../src/quakedef.js");
+const { svc_achievement, svc_updatestat } = await import(
+  "../src/games/quake/protocol.js"
+);
+const { STAT_TOTALSECRETS } = await import("../src/games/quake/quakedef.js");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

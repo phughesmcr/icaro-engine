@@ -1,15 +1,15 @@
 // CL_PredictMove / CL_SetUpPlayerPrediction state handling (PRED-1, -4, -5)
 
-import { CONTENTS_EMPTY, CONTENTS_SOLID } from "../src/bspfile.js";
-import { cl } from "../src/client.js";
-import { pmove } from "../src/pmove.js";
+import { CONTENTS_EMPTY, CONTENTS_SOLID } from "../src/core/bspfile.ts";
+import { cl } from "../src/games/quake/client.js";
+import { pmove } from "../src/games/quake/pmove.js";
 import {
   PF_FLY,
   PF_NOCLIP,
   PS_BOX,
   PS_BSP,
   PS_NOLERP,
-} from "../src/protocol.js";
+} from "../src/games/quake/protocol.js";
 import {
   CL_GetEntityFrame,
   CL_GetFrame,
@@ -23,7 +23,7 @@ import {
   CL_SetValidSequence,
   cl_simorg,
   CL_StoreCommand,
-} from "../src/cl_pred.js";
+} from "../src/games/quake/cl_pred.js";
 
 function assertNear(actual, expected, epsilon, message) {
   if (

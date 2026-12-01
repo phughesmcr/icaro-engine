@@ -2,10 +2,10 @@
 // inc, reset, resetall, resetcfg, cvarlist, cmdlist, apropos/find, unalias,
 // unaliasall, "alias name", and the default in a cvar query.
 
-const common = await import("../src/common.js");
-const cmd = await import("../src/cmd.js");
-const cvar = await import("../src/cvar.js");
-const consolejs = await import("../src/console.js");
+const common = await import("../src/core/common.js");
+const cmd = await import("../src/core/cmd.js");
+const cvar = await import("../src/core/cvar.js");
+const consolejs = await import("../src/core/console.js");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

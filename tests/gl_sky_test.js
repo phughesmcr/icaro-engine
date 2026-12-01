@@ -3,7 +3,7 @@
 // the six faces. Every image here is synthetic: commercial data must never be
 // committed.
 
-import { Image_LoadImage, Image_LoadTGA } from "../src/image.js";
+import { Image_LoadImage, Image_LoadTGA } from "../src/core/image.js";
 import {
   cubemap_order,
   Sky_ClearAll,
@@ -12,10 +12,10 @@ import {
   Sky_LoadSkyBoxFaces,
   Sky_NewMap,
   Sky_SkyCommand_f,
-} from "../src/gl_sky.js";
-import { COM_AddPack } from "../src/pak.js";
-import { Con_SetPrintFunctions } from "../src/common.js";
-import { Cmd_TokenizeString } from "../src/cmd.js";
+} from "../src/core/gl_sky.js";
+import { COM_AddPack } from "../src/core/pak.js";
+import { Con_SetPrintFunctions } from "../src/core/common.js";
+import { Cmd_TokenizeString } from "../src/core/cmd.js";
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

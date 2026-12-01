@@ -4,14 +4,18 @@
 // peer connections (tests/fake_webrtc.js).
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/gl_rsurf.js");
+await import("../src/core/gl_rsurf.js");
 
-const rtc = await import("../src/net_webrtc.js");
-const netMain = await import("../src/net_main.js");
-const net = await import("../src/net.js");
-const { sv, svs } = await import("../src/server.js");
+const rtc = await import("../src/platform/browser/net_webrtc.js");
+const netMain = await import("../src/core/net_main.js");
+const { NET_RegisterBrowserTransports } = await import(
+  "../src/app/net_browser.js"
+);
+NET_RegisterBrowserTransports();
+const net = await import("../src/core/net.js");
+const { sv, svs } = await import("../src/games/quake/server.js");
 const { cvar_t, Cvar_FindVar, Cvar_RegisterVariable, Cvar_Set } = await import(
-  "../src/cvar.js"
+  "../src/core/cvar.js"
 );
 const {
   RTCLobby_Init,
@@ -22,12 +26,12 @@ const {
   RTCLobby_GetStateForTest,
   RTCLobby_SetTurnstileTokenSource,
   RTCLOBBY_ROOM_CODE,
-} = await import("../src/net_rtclobby.js");
+} = await import("../src/platform/browser/net_rtclobby.js");
 const { RtcLobby, Lobby_DecodeFrame, Lobby_EncodeFrame } = await import(
   "../server/lobby_rtc.js"
 );
-const clr = await import("../src/cl_reconnect.js");
-const keys = await import("../src/keys.js");
+const clr = await import("../src/games/quake/cl_reconnect.js");
+const keys = await import("../src/core/keys.js");
 const { FakeRTCPeerConnection } = await import("./fake_webrtc.js");
 const { createFakeWebSocketPair, OPEN } = await import("./fake_websocket.js");
 

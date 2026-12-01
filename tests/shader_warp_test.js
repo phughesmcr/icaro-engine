@@ -1,12 +1,14 @@
-// Water turbulence and the sky scroll run in the vertex shader. CI can't
-// compile GLSL, so these check that each patch finds its anchors and wires
-// the shared uniforms, and that drawing a water surface sets the clock.
+// Water turbulence and the sky scroll run in TSL NodeMaterials
+// (gl_materials.ts). These check that the TSL materials wire the shared
+// uniforms, that the turbulence expression matches gl_warp.c turbsin, and that
+// drawing a water surface sets the wrapped turbulence clock without CPU UV
+// uploads.
 
-// Bootstrap the renderer's existing circular module graph in its safe order.
-const gl_rsurf = await import("../src/gl_rsurf.js");
-
-const gl_rmain = await import("../src/gl_rmain.js");
-const { cl } = await import("../src/client.js");
+const gl_rsurf = await import("../src/core/gl_rsurf.js");
+const gl_rmain = await import("../src/core/gl_rmain.js");
+const gl_materials = await import("../src/core/gl_materials.ts");
+const THREE = await import("three");
+const { cl } = await import("../src/games/quake/client.js");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {
@@ -14,59 +16,18 @@ function assertEqual(actual, expected, message) {
   }
 }
 
-function assertIncludes(text, part, message) {
-  if (text.includes(part) === false) {
-    throw new Error(`${message}: missing ${part}`);
-  }
-}
+Deno.test("turbulence TSL material uses NodeMaterial colorNode and shared clock", () => {
+  const tex = new THREE.DataTexture(new Uint8Array(4), 1, 1, THREE.RGBAFormat);
+  const mat = gl_materials.GL_CreateTurbMaterial({ diffuseMap: tex });
 
-// The anchors as they appear in Three r183's meshbasic vertex shader.
-function makeShader() {
-  return {
-    uniforms: {},
-    vertexShader:
-      "#include <common>\nvoid main() {\n#include <uv_vertex>\n#include <begin_vertex>\n}\n",
-    fragmentShader:
-      "void main() {\n\t#include <opaque_fragment>\n\t#include <colorspace_fragment>\n\t#include <fog_fragment>\n}\n",
-  };
-}
-
-Deno.test("turbulence patch injects the warped vMapUv after uv_vertex", () => {
-  const shader = makeShader();
-  gl_rsurf.R_PatchTurbVertexShader(shader);
-
-  assertIncludes(
-    shader.vertexShader,
-    "uniform float quakeTurbTime;",
-    "uniform declared",
-  );
-  assertIncludes(
-    shader.vertexShader,
-    "#include <uv_vertex>\n#ifdef USE_MAP\n\tvMapUv = ( uv + 8.0 * sin( trunc(",
-    "warp injected",
-  );
-  if (
-    shader.uniforms.quakeTurbTime === undefined ||
-    typeof shader.uniforms.quakeTurbTime.value !== "number"
-  ) {
-    throw new Error("quakeTurbTime uniform not set");
-  }
-
-  const other = makeShader();
-  gl_rsurf.R_PatchTurbVertexShader(other);
-  assertEqual(
-    other.uniforms.quakeTurbTime,
-    shader.uniforms.quakeTurbTime,
-    "one shared clock",
-  );
+  assertEqual(mat.isMeshBasicNodeMaterial, true, "MeshBasicNodeMaterial");
+  assertEqual(mat.colorNode !== null, true, "colorNode wired");
+  assertEqual(mat.userData.quakeKind, "turb", "turb kind");
+  assertEqual(mat.side, THREE.DoubleSide, "double-sided");
+  assertEqual(mat.fog, true, "scene fog enabled");
 });
 
-// The injected GLSL expression for s, written in JS: trunc and sin of the
-// same index give gl_warp.c's 256-entry turbsin table.
-const TURB_GLSL =
-  "vMapUv = ( uv + 8.0 * sin( trunc( ( uv.yx * 0.125 + quakeTurbTime ) * ( 128.0 / PI ) ) * ( PI / 128.0 ) ) ) * ( 1.0 / 64.0 );";
-
-function turbGlslS(os, ot, time) {
+function turbTslS(os, ot, time) {
   return (os +
     8.0 *
       Math.sin(
@@ -75,16 +36,8 @@ function turbGlslS(os, ot, time) {
 }
 
 Deno.test("the turbulence expression matches EmitWaterPolys and turbsin", async () => {
-  const { turbsin } = await import("../src/gl_warp.js");
+  const { turbsin } = await import("../src/core/gl_warp.js");
   const TURBSCALE = 256.0 / (2 * Math.PI);
-
-  const shader = makeShader();
-  gl_rsurf.R_PatchTurbVertexShader(shader);
-  assertIncludes(
-    shader.vertexShader,
-    TURB_GLSL,
-    "the expression mirrored below",
-  );
 
   for (const os of [0, 13.5, -200, 1024.25]) {
     for (const ot of [0, 7.25, -64.5, 900]) {
@@ -92,10 +45,10 @@ Deno.test("the turbulence expression matches EmitWaterPolys and turbsin", async 
         // gl_warp.c EmitWaterPolys
         const c = (os + turbsin[((ot * 0.125 + time) * TURBSCALE | 0) & 255]) *
           (1.0 / 64);
-        const glsl = turbGlslS(os, ot, time);
-        if (Math.abs(glsl - c) > 1e-5) {
+        const tsl = turbTslS(os, ot, time);
+        if (Math.abs(tsl - c) > 1e-5) {
           throw new Error(
-            `os ${os} ot ${ot} time ${time}: shader ${glsl}, C ${c}`,
+            `os ${os} ot ${ot} time ${time}: shader ${tsl}, C ${c}`,
           );
         }
       }
@@ -103,59 +56,31 @@ Deno.test("the turbulence expression matches EmitWaterPolys and turbsin", async 
   }
 });
 
-Deno.test("sky patches share the origin and keep one speed per layer", () => {
-  const solid = makeShader();
-  const alpha = makeShader();
-  gl_rsurf.R_PatchSolidSkyVertexShader(solid);
-  gl_rsurf.R_PatchAlphaSkyVertexShader(alpha);
+Deno.test("sky TSL materials share origin and skyfog and keep separate speeds per layer", () => {
+  const tex = new THREE.DataTexture(new Uint8Array(4), 1, 1, THREE.RGBAFormat);
+  const solid = gl_materials.GL_CreateSkyMaterial({
+    map: tex,
+    layer: "solid",
+  });
+  const alpha = gl_materials.GL_CreateSkyMaterial({
+    map: tex,
+    layer: "alpha",
+  });
 
-  for (const shader of [solid, alpha]) {
-    assertIncludes(
-      shader.vertexShader,
-      "uniform vec3 quakeSkyOrigin;",
-      "origin declared",
-    );
-    assertIncludes(
-      shader.vertexShader,
-      "uniform float quakeSkySpeed;",
-      "speed declared",
-    );
-    assertIncludes(
-      shader.vertexShader,
-      "\tquakeSkyDir.z *= 3.0;\n",
-      "sphere flattened",
-    );
-    assertIncludes(
-      shader.vertexShader,
-      "6.0 * 63.0 / length( quakeSkyDir )",
-      "length scale",
-    );
-    // gl_fog.js: the flat sky fog mix, after colorspace_fragment
-    assertIncludes(
-      shader.fragmentShader,
-      "uniform vec4 quakeSkyFog;",
-      "sky fog declared",
-    );
-    assertIncludes(
-      shader.fragmentShader,
-      "#include <colorspace_fragment>\n\tgl_FragColor.rgb = mix( gl_FragColor.rgb, quakeSkyFog.rgb, quakeSkyFog.a );",
-      "sky fog mix",
-    );
-  }
+  assertEqual(solid.isMeshBasicNodeMaterial, true, "solid NodeMaterial");
+  assertEqual(alpha.isMeshBasicNodeMaterial, true, "alpha NodeMaterial");
+  assertEqual(solid.fog, false, "solid opts out of scene fog (uses uSkyFog)");
+  assertEqual(alpha.fog, false, "alpha opts out of scene fog (uses uSkyFog)");
+  assertEqual(solid.transparent, false, "solid opaque");
+  assertEqual(alpha.transparent, true, "alpha transparent");
+  assertEqual(alpha.alphaTest, 0.05, "alpha cutout");
 
-  assertEqual(
-    solid.uniforms.quakeSkyOrigin,
-    alpha.uniforms.quakeSkyOrigin,
-    "one shared origin",
-  );
-  assertEqual(
-    solid.uniforms.quakeSkyFog,
-    alpha.uniforms.quakeSkyFog,
-    "one shared sky fog",
-  );
-  if (solid.uniforms.quakeSkySpeed === alpha.uniforms.quakeSkySpeed) {
-    throw new Error("the two sky layers share one speed uniform");
-  }
+  gl_materials.GL_SetSkyOrigin(10, 20, 30);
+  gl_materials.GL_SetSolidSkySpeed(4);
+  gl_materials.GL_SetAlphaSkySpeed(12);
+  assertEqual(gl_materials.GL_GetSkyOrigin().x, 10, "origin x");
+  assertEqual(gl_materials.GL_GetSolidSkySpeed(), 4, "solid speed");
+  assertEqual(gl_materials.GL_GetAlphaSkySpeed(), 12, "alpha speed separate");
 });
 
 Deno.test("drawing a water surface sets the wrapped turbulence clock", () => {
@@ -163,15 +88,27 @@ Deno.test("drawing a water surface sets the wrapped turbulence clock", () => {
   const oldWorldmodel = cl.worldmodel;
   const oldModels = cl.model_precache.slice();
   const oldFrame = gl_rmain.r_framecount;
-  const geometry = { attributes: { uv: { needsUpdate: false } }, dispose() {} };
+  const geometry = {
+    attributes: { uv: { needsUpdate: false } },
+    morphAttributes: {},
+    dispose() {},
+  };
   const surface = {
     flags: gl_rmain.SURF_DRAWTURB,
     polys: {},
-    texinfo: { texture: { anim_total: 0, gl_texture: { id: 987655 } } },
+    texinfo: {
+      texture: {
+        anim_total: 0,
+        gl_texture: new THREE.DataTexture(
+          new Uint8Array(4),
+          1,
+          1,
+          THREE.RGBAFormat,
+        ),
+      },
+    },
     _waterGeoCache: { geometry: geometry, vertexCount: 0 },
   };
-  const shader = makeShader();
-  gl_rsurf.R_PatchTurbVertexShader(shader);
 
   try {
     cl.worldmodel = {
@@ -188,18 +125,15 @@ Deno.test("drawing a water surface sets the wrapped turbulence clock", () => {
     cl.time = 10;
     gl_rsurf.R_DrawSequentialPoly(surface);
     const material = surface._waterMesh.material;
-    assertEqual(
-      material.onBeforeCompile,
-      gl_rsurf.R_PatchTurbVertexShader,
-      "water material patched",
-    );
+    assertEqual(material.isMeshBasicNodeMaterial, true, "water TSL material");
+    assertEqual(material.userData.quakeKind, "turb", "water material kind");
     if (
-      Math.abs(shader.uniforms.quakeTurbTime.value - (10 - 2 * Math.PI)) > 1e-9
+      Math.abs(gl_materials.GL_GetTurbTime() - (10 - 2 * Math.PI)) > 1e-9
     ) {
       throw new Error(
         `clock: expected ${
           10 - 2 * Math.PI
-        }, got ${shader.uniforms.quakeTurbTime.value}`,
+        }, got ${gl_materials.GL_GetTurbTime()}`,
       );
     }
     assertEqual(

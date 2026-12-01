@@ -4,20 +4,20 @@
 // cvars cl_alwaysrun, scr_conalpha and r_particles.
 
 // Bootstrap the client graph in its established safe import order.
-await import("../src/gl_rsurf.js");
+await import("../src/core/gl_rsurf.js");
 globalThis.window = { devicePixelRatio: 1 }; // gl_draw.js sizes the virtual screen from it
 
 const THREE = await import("three");
-const common = await import("../src/common.js");
-const cmd = await import("../src/cmd.js");
-const cvar = await import("../src/cvar.js");
-const consolejs = await import("../src/console.js");
-const keys = await import("../src/keys.js");
-const cl_input = await import("../src/cl_input.js");
-const client = await import("../src/client.js");
-const draw = await import("../src/gl_draw.js");
-const glquake = await import("../src/glquake.js");
-const part = await import("../src/r_part.js");
+const common = await import("../src/core/common.js");
+const cmd = await import("../src/core/cmd.js");
+const cvar = await import("../src/core/cvar.js");
+const consolejs = await import("../src/core/console.js");
+const keys = await import("../src/core/keys.js");
+const cl_input = await import("../src/games/quake/cl_input.js");
+const client = await import("../src/games/quake/client.js");
+const draw = await import("../src/core/gl_draw.js");
+const glquake = await import("../src/core/glquake.js");
+const part = await import("../src/core/r_part.js");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

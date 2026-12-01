@@ -3,10 +3,10 @@
 // (window02_1) is in start and e1m5 (shareware) and e4m3 (registered).
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-const gl_rsurf = await import("../src/gl_rsurf.js");
-const gl_rmain = await import("../src/gl_rmain.js");
-const gl_rmirror = await import("../src/gl_rmirror.js");
-const { cl } = await import("../src/client.js");
+const gl_rsurf = await import("../src/core/gl_rsurf.js");
+const gl_rmain = await import("../src/core/gl_rmain.js");
+const gl_rmirror = await import("../src/core/gl_rmirror.js");
+const { cl } = await import("../src/games/quake/client.js");
 
 function assertNear(actual, expected, message, epsilon = 1e-5) {
   if (
@@ -322,8 +322,10 @@ Deno.test("R_MirrorPass and R_MirrorCleanup reuse their objects across frames", 
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(90, 1.6, 4, 4096);
+  camera.matrixAutoUpdate = false;
+  camera.matrixWorldAutoUpdate = false;
   // eye 64 units in front of the plane x = 0
-  camera.matrixWorld.elements.set([
+  camera.matrixWorld.fromArray([
     0,
     1,
     0,
@@ -404,7 +406,7 @@ Deno.test("R_MirrorPass and R_MirrorCleanup reuse their objects across frames", 
       group = g;
       meshes = g.children.slice();
       material = meshes[0].material;
-      textureMatrix = material.uniforms.textureMatrix.value;
+      textureMatrix = material.userData.uTextureMatrix.value;
     }
 
     assertEqual(g, group, `frame ${frame} same overlay group`);
@@ -417,7 +419,7 @@ Deno.test("R_MirrorPass and R_MirrorCleanup reuse their objects across frames", 
       `frame ${frame} same material`,
     );
     assertEqual(
-      material.uniforms.textureMatrix.value,
+      material.userData.uTextureMatrix.value,
       textureMatrix,
       `frame ${frame} same texture matrix`,
     );

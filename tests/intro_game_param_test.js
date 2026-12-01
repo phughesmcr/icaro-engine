@@ -8,9 +8,12 @@ import {
   Intro_Gate,
   INTRO_PLAYED_KEY,
   Intro_Want,
-} from "../src/intro.js";
-import { URLCfg_Game, URLCfg_Parse } from "../src/url_config.js";
-import { UD_LQ_MANIFEST } from "../src/userdata.js";
+} from "../src/platform/browser/intro.js";
+import {
+  URLCfg_Game,
+  URLCfg_Parse,
+} from "../src/platform/browser/url_config.js";
+import { UD_LQ_MANIFEST } from "../src/platform/browser/userdata.js";
 
 function assert(cond, message) {
   if (!cond) throw new Error(message);

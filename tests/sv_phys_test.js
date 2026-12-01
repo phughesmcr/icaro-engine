@@ -1,11 +1,11 @@
-import { edict_t } from "../src/progs.js";
+import { edict_t } from "../src/core/progs.js";
 import {
   host_frametime,
   SV_AddGravity,
   sv_gravity,
   SV_SetCallbacks,
   SV_SetFrametime,
-} from "../src/sv_phys.js";
+} from "../src/games/quake/sv_phys.js";
 
 function assertNear(actual, expected, epsilon, message) {
   if (

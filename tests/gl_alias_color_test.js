@@ -1,14 +1,21 @@
-// R_DrawAliasModel rewrites and re-uploads an entity's vertex colours only
-// when its lighting inputs change, not on every frame.
+// R_DrawAliasModel computes directional alias lighting on the GPU via TSL
+// AliasMaterial uniforms (zero per-entity CPU vertex color buffer or
+// DynamicDrawUsage uploads), binding pose1 and normal1 attributes directly
+// from shared pose templates.
 
-// Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/gl_rsurf.js");
+await import("../src/core/gl_rsurf.js");
 
-const gl_mesh = await import("../src/gl_mesh.js");
-const glquake = await import("../src/glquake.js");
+const gl_mesh = await import("../src/core/gl_mesh.js");
+const glquake = await import("../src/core/glquake.js");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {
+    throw new Error(`${message}: expected ${expected}, got ${actual}`);
+  }
+}
+
+function assertClose(actual, expected, message, eps = 1e-6) {
+  if (Math.abs(actual - expected) > eps) {
     throw new Error(`${message}: expected ${expected}, got ${actual}`);
   }
 }
@@ -54,111 +61,61 @@ function buildEntity() {
   };
 }
 
-Deno.test("R_DrawAliasModel updates vertex colours only when the lighting changes", () => {
+Deno.test("R_DrawAliasModel drives GPU alias lighting uniforms with zero CPU color VBO", () => {
   const oldOverbright = glquake.gl_overbright_models.value;
   glquake.gl_overbright_models.value = 0;
   try {
-    vertexColourCacheTest();
+    const paliashdr = buildHeader();
+    const entity = buildEntity();
+    const dots = new Float32Array([0.5, 1.0]);
+    const shade = new Float64Array(3);
+
+    shade.fill(0.5);
+    const mesh = gl_mesh.R_DrawAliasModel(entity, paliashdr, dots, shade);
+    const geo = entity._aliasGeo;
+    const mat = mesh.material;
+
+    // No per-entity CPU vertex color attribute is allocated or uploaded
+    assertEqual(geo.attributes.color, undefined, "no CPU color attribute");
+    assertEqual(entity._aliasColorArray, undefined, "no CPU color array");
+    assertEqual(geo.attributes.pose1 !== undefined, true, "pose1 bound");
+    assertEqual(geo.attributes.normal !== undefined, true, "normal bound");
+    assertEqual(geo.attributes.normal1 !== undefined, true, "normal1 bound");
+
+    assertEqual(
+      mat instanceof gl_mesh.AliasMaterial,
+      true,
+      "TSL AliasMaterial",
+    );
+    assertEqual(mat.hasLighting, true, "lighting enabled");
+    assertClose(mat.shadeColor.x, 0.5, "mono shade r");
+    assertClose(mat.shadeColor.y, 0.5, "mono shade g");
+    assertClose(mat.shadeColor.z, 0.5, "mono shade b");
+    assertEqual(mat.overbrightModels, 1, "overbright off");
+
+    // .lit tinted shade updates RGB uniforms in O(1)
+    shade.set([0.8, 0.4, 0.2]);
+    const sv = new Float32Array([0, 1, 0]);
+    gl_mesh.R_DrawAliasModel(entity, paliashdr, dots, shade, sv);
+    assertClose(mat.shadeColor.x, 0.8, "tint r");
+    assertClose(mat.shadeColor.y, 0.4, "tint g");
+    assertClose(mat.shadeColor.z, 0.2, "tint b");
+    assertClose(mat.shadeVector.x, 0, "shadeVector x");
+    assertClose(mat.shadeVector.y, 1, "shadeVector y");
+    assertClose(mat.shadeVector.z, 0, "shadeVector z");
+
+    // gl_overbright_models toggles uOverbrightModels between 1 and 2
+    glquake.gl_overbright_models.value = 1;
+    gl_mesh.R_DrawAliasModel(entity, paliashdr, dots, shade, sv);
+    assertEqual(mat.overbrightModels, 2, "overbright on");
+
+    // Unlit draw disables GPU lighting via uLitEnabled
+    gl_mesh.R_DrawAliasModel(entity, paliashdr, null, undefined);
+    assertEqual(mat.hasLighting, false, "unlit disables lighting");
   } finally {
     glquake.gl_overbright_models.value = oldOverbright;
   }
 });
-
-function vertexColourCacheTest() {
-  const paliashdr = buildHeader();
-  const entity = buildEntity();
-  const dotsA = new Float32Array([0.5, 1.0]);
-  const dotsB = new Float32Array([1.0, 0.5]);
-
-  // one scratch shade, rewritten in place as gl_rmain.js's shadecolor is
-  const shade = new Float64Array(3);
-  const draw = (dots, light) => {
-    if (typeof light === "number") shade.fill(light);
-    else shade.set(light);
-    gl_mesh.R_DrawAliasModel(entity, paliashdr, dots, shade);
-    const color = entity._aliasGeo.attributes.color;
-    const updated = color.needsUpdate;
-    color.needsUpdate = false;
-    return updated;
-  };
-
-  assertEqual(draw(dotsA, 0.5), true, "first draw writes the colours");
-  const colors = entity._aliasGeo.attributes.color.array;
-  assertEqual(
-    colors[0],
-    Math.fround(gl_mesh.GL_AliasLight(0.25)),
-    "vertex 0 lit by normal 0",
-  );
-  assertEqual(
-    colors[3],
-    Math.fround(gl_mesh.GL_AliasLight(0.5)),
-    "vertex 1 lit by normal 1",
-  );
-
-  assertEqual(draw(dotsA, 0.5), false, "same lighting: no rewrite");
-
-  assertEqual(draw(dotsA, 0.8), true, "new shadelight rewrites");
-  assertEqual(
-    colors[0],
-    Math.fround(gl_mesh.GL_AliasLight(0.4)),
-    "vertex 0 at the new shadelight",
-  );
-
-  assertEqual(draw(dotsB, 0.8), true, "new shade table rewrites");
-  assertEqual(
-    colors[0],
-    Math.fround(gl_mesh.GL_AliasLight(0.8)),
-    "vertex 0 from the new table",
-  );
-
-  // .lit: each channel lit by its own shade; a change in one channel rewrites
-  assertEqual(draw(dotsB, [0.8, 0.4, 0.2]), true, "tinted shade rewrites");
-  assertEqual(
-    colors[0],
-    Math.fround(gl_mesh.GL_AliasLight(0.8)),
-    "vertex 0 red",
-  );
-  assertEqual(
-    colors[1],
-    Math.fround(gl_mesh.GL_AliasLight(0.4)),
-    "vertex 0 green",
-  );
-  assertEqual(
-    colors[2],
-    Math.fround(gl_mesh.GL_AliasLight(0.2)),
-    "vertex 0 blue",
-  );
-  assertEqual(
-    colors[4],
-    Math.fround(gl_mesh.GL_AliasLight(0.2)),
-    "vertex 1 green",
-  );
-  assertEqual(draw(dotsB, [0.8, 0.4, 0.2]), false, "same tint: no rewrite");
-  assertEqual(draw(dotsB, [0.8, 0.4, 0.3]), true, "new blue rewrites");
-  assertEqual(
-    colors[2],
-    Math.fround(gl_mesh.GL_AliasLight(0.3)),
-    "vertex 0 new blue",
-  );
-  assertEqual(draw(dotsB, 0.8), true, "back to mono rewrites");
-
-  // A cleared entity cache (_clearEntityMeshCache) must relight the new buffer.
-  entity._aliasGeo = null;
-  entity._aliasColorArray = null;
-  entity._aliasMesh = null;
-  assertEqual(draw(dotsB, 0.8), true, "rebuilt geometry is relit");
-
-  // gl_overbright_models: a toggle relights the same shade, doubled after
-  // the clamp to 1
-  glquake.gl_overbright_models.value = 1;
-  assertEqual(draw(dotsB, 0.8), true, "overbright toggle rewrites");
-  assertEqual(
-    entity._aliasGeo.attributes.color.array[0],
-    Math.fround(gl_mesh.GL_AliasLight(0.8, true)),
-    "vertex 0 overbright",
-  );
-  assertEqual(draw(dotsB, 0.8), false, "same overbright: no rewrite");
-}
 
 Deno.test("GL_AliasLight doubles the clamped level for gl_overbright_models", () => {
   // Ironwail's alias vertex shader: clamp to 1, then double (display space)

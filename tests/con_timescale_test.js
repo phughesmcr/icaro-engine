@@ -1,14 +1,14 @@
 // Tests for the console slide under host_timescale (johnfitz, Ironwail
 // SCR_SetUpToDrawConsole) and the declared cls.demopaused field.
 
-await import("../src/gl_rsurf.js");
+await import("../src/core/gl_rsurf.js");
 globalThis.window = { devicePixelRatio: 1 }; // gl_draw.js sizes the virtual screen from it
 
-const scr = await import("../src/gl_screen.js");
-const host = await import("../src/host.js");
-const { client_static_t } = await import("../src/client.js");
-const cmd = await import("../src/cmd.js");
-const con = await import("../src/console.js");
+const scr = await import("../src/games/quake/gl_screen.js");
+const host = await import("../src/games/quake/host.js");
+const { client_static_t } = await import("../src/games/quake/client.js");
+const cmd = await import("../src/core/cmd.js");
+const con = await import("../src/core/console.js");
 
 cmd.Cbuf_Init();
 cmd.Cmd_Init();

@@ -2,12 +2,12 @@
 // (snd_win.c S_BlockSound / S_UnblockSound, gl_vidnt.c AppActivate).
 
 // Bootstrap the renderer's circular module graph in its safe order.
-await import("../src/gl_rsurf.js");
+await import("../src/core/gl_rsurf.js");
 
-const r_part = await import("../src/r_part.js");
-const sound = await import("../src/sound.js");
-const snd_dma = await import("../src/snd_dma.js");
-const cmd = await import("../src/cmd.js");
+const r_part = await import("../src/core/r_part.js");
+const sound = await import("../src/core/sound.js");
+const snd_dma = await import("../src/core/snd_dma.js");
+const cmd = await import("../src/core/cmd.js");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

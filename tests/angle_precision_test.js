@@ -18,13 +18,16 @@ import {
   MSG_WriteAngle16,
   net_message,
   SZ_Clear,
-} from "../src/common.js";
-import { CL_QuantizeAngle, CL_SendMove } from "../src/cl_input.js";
-import { cl, cls } from "../src/client.js";
-import { net_drivers } from "../src/net.js";
-import { clc_move } from "../src/protocol.js";
-import { SV_SetState } from "../src/sv_phys.js";
-import { SV_ReadClientMove, SV_User_SetCallbacks } from "../src/sv_user.js";
+} from "../src/core/common.js";
+import { CL_QuantizeAngle, CL_SendMove } from "../src/games/quake/cl_input.js";
+import { cl, cls } from "../src/games/quake/client.js";
+import { net_drivers } from "../src/core/net.js";
+import { clc_move } from "../src/games/quake/protocol.js";
+import { SV_SetState } from "../src/games/quake/sv_phys.js";
+import {
+  SV_ReadClientMove,
+  SV_User_SetCallbacks,
+} from "../src/games/quake/sv_user.js";
 
 function assertNear(actual, expected, epsilon, message) {
   if (

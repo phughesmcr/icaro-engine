@@ -8,7 +8,10 @@ import {
   LQ_R2_ParseRange,
   LQ_R2_Serve,
 } from "../cloudflare/librequake/src/serve.js";
-import { LQ_DOWNLOAD_BASE, LQ_RELEASES } from "../src/librequake.js";
+import {
+  LQ_DOWNLOAD_BASE,
+  LQ_RELEASES,
+} from "../src/platform/browser/librequake.js";
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

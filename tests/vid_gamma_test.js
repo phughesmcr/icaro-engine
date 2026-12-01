@@ -4,19 +4,23 @@
 
 // vid.js alone hits a pre-existing import cycle (render.js vrect_t TDZ);
 // load the renderer graph in its safe order first.
-await import("../src/gl_rsurf.js");
+await import("../src/core/gl_rsurf.js");
 
-const { Check_Gamma, Check_Gamma_Palette } = await import("../src/vid.js");
-const { VID_SetTestRenderer } = await import("../src/vid.js");
+const { Check_Gamma, Check_Gamma_Palette } = await import(
+  "../src/platform/browser/vid.js"
+);
+const { VID_SetTestRenderer } = await import("../src/platform/browser/vid.js");
 const {
   R_ContrastValue,
   R_GammaActive,
   R_GammaContextRestored,
   R_GammaCorrect,
   R_GammaValue,
-} = await import("../src/gl_gamma.js");
-const { v_contrast, v_gamma } = await import("../src/view.js");
-const { r_framecount, set_r_framecount } = await import("../src/glquake.js");
+} = await import("../src/core/gl_gamma.js");
+const { v_contrast, v_gamma } = await import("../src/games/quake/view.js");
+const { r_framecount, set_r_framecount } = await import(
+  "../src/core/glquake.js"
+);
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {
@@ -121,12 +125,12 @@ function gammaRenderer(viewport, buffer) {
     },
     render(scene, camera) {
       const mesh = scene.children[0];
-      const u = mesh.material.uniforms;
+      const u = mesh.material.userData.uniforms;
       this.renders.push({
         autoClear: this.autoClear,
-        texture: u.GammaTexture.value,
-        gamma: u.GammaValue.value,
-        contrast: u.ContrastValue.value,
+        texture: u.gammaTexNode.value,
+        gamma: u.uGammaValue.value,
+        contrast: u.uContrastValue.value,
         camera,
       });
     },

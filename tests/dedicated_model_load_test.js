@@ -4,11 +4,11 @@
 // load must still give the drawing data.
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/gl_rsurf.js");
-const gl_model = await import("../src/gl_model.js");
-const { cls, ca_dedicated } = await import("../src/client.js");
+await import("../src/core/gl_rsurf.js");
+const gl_model = await import("../src/core/gl_model.js");
+const { cls, ca_dedicated } = await import("../src/games/quake/client.js");
 const { COM_AddPack, COM_EnsureFile, COM_FindFile } = await import(
-  "../src/pak.js"
+  "../src/core/pak.js"
 );
 const { GD_MAPS } = await import("../server/game_data.js");
 const { TD_Mount } = await import("./test_data.js");

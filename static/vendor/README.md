@@ -10,9 +10,6 @@ module against its import-map integrity hash.
 
 Each npm tarball's sha512 matched the registry's `dist.integrity`.
 
-- three:
-  [three-0.183.0.tgz](https://registry.npmjs.org/three/-/three-0.183.0.tgz)
-  (`build/`, `LICENSE`)
 - nipplejs:
   [nipplejs-1.0.4.tgz](https://registry.npmjs.org/nipplejs/-/nipplejs-1.0.4.tgz)
   (`dist/index.mjs`, already minified). The tarball has no licence file, so
@@ -63,9 +60,6 @@ Each npm tarball's sha512 matched the registry's `dist.integrity`.
 
 | File                                     | SHA-256                                                            |
 | ---------------------------------------- | ------------------------------------------------------------------ |
-| `three-0.183.0/three.module.min.js`      | `e3ec4d5d223c0119f754150a3d9deef16139074ea17b073e93bbce315ad16eda` |
-| `three-0.183.0/three.core.min.js`        | `c5f69a04c70de8c95152040c286a3c8a0489603b019dfd61b34c451e3371c4fd` |
-| `three-0.183.0/LICENSE`                  | `8b378ebe60e2fe500158cb0ac71cb5e8b7d92953c2abcc63a0eb90499653b5bc` |
 | `nipplejs-1.0.4/index.mjs`               | `6539da3ea8457a15e1b251ddd8b418847f8eadaa62bd3a37f141877ff23c4700` |
 | `nipplejs-1.0.4/LICENSE`                 | `937bcca2f361c5da4d8206e33aafccb61ae8d98926c7bfa12f056de9c30e304c` |
 | `zip.js-2.25.0/zip-core-external.min.js` | `d67a5754897c6f08f60015b7bdb60a837c709c96f2f04e2f750465a348213f8d` |
@@ -88,6 +82,5 @@ Take the files from the new release's npm tarball, checked against the registry'
 above, the import map's paths and integrity hashes
 (`openssl dgst -sha384 -binary <file> | base64`), `THIRD_PARTY.md`, for zip.js
 both `deno.json` files and `deno.lock`, and for libopenmpt both `deno.json`
-files. For three, also check `server/browser_shim.js` and
-`tests/three_r183_shaders.js`. For libopenmpt, also check what the new build
+files. For libopenmpt, also check what the new build
 compiles in and its licences.

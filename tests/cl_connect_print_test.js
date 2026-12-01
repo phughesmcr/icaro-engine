@@ -2,17 +2,21 @@
 // CL_EstablishConnection (cl_main.js) is its only source here.
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/gl_rsurf.js");
+await import("../src/core/gl_rsurf.js");
 
-const common = await import("../src/common.js");
-const cmd = await import("../src/cmd.js");
-const zone = await import("../src/zone.js");
-const host_cmd = await import("../src/host_cmd.js");
-const netMain = await import("../src/net_main.js");
-const consolejs = await import("../src/console.js");
-const { cls, ca_disconnected } = await import("../src/client.js");
+const common = await import("../src/core/common.js");
+const cmd = await import("../src/core/cmd.js");
+const zone = await import("../src/core/zone.ts");
+const host_cmd = await import("../src/games/quake/host_cmd.js");
+const netMain = await import("../src/core/net_main.js");
+const { NET_RegisterBrowserTransports } = await import(
+  "../src/app/net_browser.js"
+);
+NET_RegisterBrowserTransports();
+const consolejs = await import("../src/core/console.js");
+const { cls, ca_disconnected } = await import("../src/games/quake/client.js");
 const { CL_Disconnect, CL_EstablishConnection } = await import(
-  "../src/cl_main.js"
+  "../src/games/quake/cl_main.js"
 );
 
 const printed = [];

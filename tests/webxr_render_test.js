@@ -3,13 +3,13 @@
 // v_blend in the headset.
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/gl_rsurf.js");
+await import("../src/core/gl_rsurf.js");
 
-const gl_rmain = await import("../src/gl_rmain.js");
-const webxr = await import("../src/webxr.js");
-const render = await import("../src/render.js");
-const { AngleVectors } = await import("../src/mathlib.js");
-const glquake = await import("../src/glquake.js");
+const gl_rmain = await import("../src/core/gl_rmain.js");
+const webxr = await import("../src/platform/browser/webxr.js");
+const render = await import("../src/core/render.js");
+const { AngleVectors } = await import("../src/core/mathlib.ts");
+const glquake = await import("../src/core/glquake.js");
 
 const S = webxr.XR_SCALE;
 

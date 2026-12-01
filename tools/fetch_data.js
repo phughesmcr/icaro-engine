@@ -27,8 +27,8 @@ import {
   LQ_DOWNLOAD_BASE,
   LQ_Extract,
   LQ_RELEASES,
-} from "../src/librequake.js";
-import { UD_LQ_PREFIX } from "../src/userdata.js";
+} from "../src/platform/browser/librequake.js";
+import { UD_LQ_PREFIX } from "../src/platform/browser/userdata.js";
 
 /** Where GitHub serves a release's assets (redirects to release-assets). */
 export const FD_RELEASE_URL =

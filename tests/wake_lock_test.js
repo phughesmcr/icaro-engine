@@ -8,7 +8,7 @@ import {
   WakeLock_Pending,
   WakeLock_Release,
   WakeLock_SetPlatform,
-} from "../src/wake_lock.js";
+} from "../src/platform/browser/wake_lock.js";
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

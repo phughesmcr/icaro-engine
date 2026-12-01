@@ -3,18 +3,18 @@
 // against WinQuake's view.c, sv_phys.c, sv_user.c, host_cmd.c, zone.c and
 // host.c.
 
-const common = await import("../src/common.js");
-const cmd = await import("../src/cmd.js");
-const cvar = await import("../src/cvar.js");
-const progs = await import("../src/progs.js");
-const server = await import("../src/server.js");
-const client = await import("../src/client.js");
-const zone = await import("../src/zone.js");
-const view = await import("../src/view.js");
-const sv_phys = await import("../src/sv_phys.js");
-const gl_model = await import("../src/gl_model.js");
-const host = await import("../src/host.js");
-const host_cmd = await import("../src/host_cmd.js");
+const common = await import("../src/core/common.js");
+const cmd = await import("../src/core/cmd.js");
+const cvar = await import("../src/core/cvar.js");
+const progs = await import("../src/core/progs.js");
+const server = await import("../src/games/quake/server.js");
+const client = await import("../src/games/quake/client.js");
+const zone = await import("../src/core/zone.ts");
+const view = await import("../src/games/quake/view.js");
+const sv_phys = await import("../src/games/quake/sv_phys.js");
+const gl_model = await import("../src/core/gl_model.js");
+const host = await import("../src/games/quake/host.js");
+const host_cmd = await import("../src/games/quake/host_cmd.js");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {
@@ -28,7 +28,7 @@ function assertEqual(actual, expected, message) {
 
 // Collects Con_Printf output, formatted the way console.js does
 const printed = [];
-const consolejs = await import("../src/console.js");
+const consolejs = await import("../src/core/console.js");
 common.Con_SetPrintFunctions(
   (fmt, ...args) =>
     printed.push(

@@ -2,15 +2,18 @@
 // 255 ms byte, so prediction runs the same time host_timescale gives the
 // server after a hitch.
 
-import { ca_connected, cl, cls, SIGNONS } from "../src/client.js";
+import { ca_connected, cl, cls, SIGNONS } from "../src/games/quake/client.js";
 import {
   _Host_FilterTime,
   _Host_NetFrame,
   host_maxfps,
   host_netframetime,
   host_timescale,
-} from "../src/host.js";
-import { CL_GetFrame, CL_GetOutgoingSequence } from "../src/cl_pred.js";
+} from "../src/games/quake/host.js";
+import {
+  CL_GetFrame,
+  CL_GetOutgoingSequence,
+} from "../src/games/quake/cl_pred.js";
 
 function assertNear(actual, expected, epsilon, message) {
   if (

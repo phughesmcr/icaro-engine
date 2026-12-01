@@ -12,7 +12,7 @@ import {
   M_CvarItem_Snap,
   M_CvarItem_Step,
   M_CvarWhen_Applies,
-} from "../src/menu_cvars.js";
+} from "../src/games/quake/menu_cvars.js";
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {
@@ -157,19 +157,28 @@ Deno.test("advanced menu: every row is a real cvar whose default the row can rea
     /name:\s*(['"])([A-Za-z0-9_]+)\1,\s*string:\s*(['"])([^'"]*)\3/g,
     /new cvar_t\(\s*(['"])([A-Za-z0-9_]+)\1,\s*(['"])([^'"]*)\3/g,
   ];
-  for await (const entry of Deno.readDir(new URL("../src/", import.meta.url))) {
-    if (entry.isFile !== true || entry.name.endsWith(".js") !== true) {
-      continue;
-    }
-    const text = await Deno.readTextFile(
-      new URL("../src/" + entry.name, import.meta.url),
-    );
-    for (const re of patterns) {
-      for (const m of text.matchAll(re)) {
-        defaults.set(m[2], Number(m[4]));
+  async function scanDir(dirURL) {
+    for await (const entry of Deno.readDir(dirURL)) {
+      if (entry.isDirectory === true) {
+        await scanDir(new URL(entry.name + "/", dirURL));
+        continue;
+      }
+      if (
+        entry.isFile !== true ||
+        (entry.name.endsWith(".js") !== true &&
+          entry.name.endsWith(".ts") !== true)
+      ) {
+        continue;
+      }
+      const text = await Deno.readTextFile(new URL(entry.name, dirURL));
+      for (const re of patterns) {
+        for (const m of text.matchAll(re)) {
+          defaults.set(m[2], Number(m[4]));
+        }
       }
     }
   }
+  await scanDir(new URL("../src/", import.meta.url));
 
   const seen = new Set();
   for (const page of advancedPages) {
@@ -290,11 +299,11 @@ Deno.test("advanced menu: the Developer and Local game pages are hidden online",
 });
 
 Deno.test("advanced menu: Options row, page list, slider taps, wrapping, scrolling and reset", async () => {
-  const cmd = await import("../src/cmd.js");
-  const keys = await import("../src/keys.js");
-  const menu = await import("../src/menu.js");
-  const cvar = await import("../src/cvar.js");
-  const draw = await import("../src/gl_draw.js");
+  const cmd = await import("../src/core/cmd.js");
+  const keys = await import("../src/core/keys.js");
+  const menu = await import("../src/games/quake/menu.js");
+  const cvar = await import("../src/core/cvar.js");
+  const draw = await import("../src/core/gl_draw.js");
 
   // A test page of throwaway cvars, long enough to scroll: a slider, a
   // choice, a toggle and 17 more toggles. One row's cvar is never

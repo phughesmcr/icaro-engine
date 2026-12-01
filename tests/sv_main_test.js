@@ -1,4 +1,8 @@
-import { Con_SetPrintFunctions, sizebuf_t, SZ_Alloc } from "../src/common.js";
+import {
+  Con_SetPrintFunctions,
+  sizebuf_t,
+  SZ_Alloc,
+} from "../src/core/common.js";
 import {
   edict_t,
   pr_fielddefs,
@@ -11,32 +15,32 @@ import {
   pr_strings_data,
   progs,
   sv as progs_sv,
-} from "../src/progs.js";
+} from "../src/core/progs.js";
 import {
   DEFAULT_VIEWHEIGHT,
   SU_ITEMS,
   SU_WEAPON,
   svc_clientdata,
   svc_sound,
-} from "../src/protocol.js";
+} from "../src/games/quake/protocol.js";
 import {
   client_t,
   host_client,
   set_host_client,
   sv,
   svs,
-} from "../src/server.js";
+} from "../src/games/quake/server.js";
 import {
   net_activeconnections,
   set_net_activeconnections,
-} from "../src/net.js";
-import { GetEdictFieldValue } from "../src/pr_edict.js";
-import { sv_player, SV_SetPlayer } from "../src/sv_phys.js";
+} from "../src/core/net.js";
+import { GetEdictFieldValue } from "../src/core/pr_edict.js";
+import { sv_player, SV_SetPlayer } from "../src/games/quake/sv_phys.js";
 import {
   SV_DropClient,
   SV_StartSound,
   SV_WriteClientdataToMessage,
-} from "../src/sv_main.js";
+} from "../src/games/quake/sv_main.js";
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

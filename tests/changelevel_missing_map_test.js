@@ -6,12 +6,12 @@ import {
   headless_init,
   headless_map,
 } from "../server/headless_host.js";
-import { ca_disconnected, cls } from "../src/client.js";
-import { Con_SetPrintFunctions } from "../src/common.js";
-import { Cbuf_AddText } from "../src/cmd.js";
-import { sv } from "../src/server.js";
+import { ca_disconnected, cls } from "../src/games/quake/client.js";
+import { Con_SetPrintFunctions } from "../src/core/common.js";
+import { Cbuf_AddText } from "../src/core/cmd.js";
+import { sv } from "../src/games/quake/server.js";
 import { GD_MAPS } from "../server/game_data.js";
-import { _sprintf } from "../src/console.js";
+import { _sprintf } from "../src/core/console.js";
 
 function assert(cond, message) {
   if (cond !== true) {

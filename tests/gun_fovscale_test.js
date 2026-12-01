@@ -3,12 +3,14 @@
 // 1 + ( tan( fov / 2 ) - 1 ) * cl_gun_fovscale.
 
 // Bootstrap the renderer's circular module graph in its safe order.
-await import("../src/gl_rsurf.js");
+await import("../src/core/gl_rsurf.js");
 
-const { cl_gun_fovscale, R_GunFovScale } = await import("../src/gl_mesh.js");
-const { r_refdef } = await import("../src/render.js");
-const { Mod_Init } = await import("../src/gl_model.js");
-const { Cvar_FindVar } = await import("../src/cvar.js");
+const { cl_gun_fovscale, R_GunFovScale } = await import(
+  "../src/core/gl_mesh.js"
+);
+const { r_refdef } = await import("../src/core/render.js");
+const { Mod_Init } = await import("../src/core/gl_model.js");
+const { Cvar_FindVar } = await import("../src/core/cvar.js");
 
 function assertClose(actual, expected, message, epsilon = 1e-6) {
   if (Math.abs(actual - expected) > epsilon) {

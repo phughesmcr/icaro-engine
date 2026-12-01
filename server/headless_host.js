@@ -22,11 +22,11 @@
 // (src/cmd.js) and run on the next frame.
 //
 // What is turned off, and how:
-// - Video: VID_Init gets a fake canvas and the no-op WebGLRenderer from
-//   browser_shim.js, and V_RenderView (view refdef plus the 3D pass) is
-//   replaced with a no-op through SCR_SetExternals, so r_refdef is not
-//   updated. The 2D pass (console, status bar, menus) still runs, into a
-//   fake 2D context that ignores every call.
+// - Video: VID_Init runs in headless mode (no WebGLRenderer), and
+//   V_RenderView (view refdef plus the 3D pass) is replaced with a no-op
+//   through SCR_SetExternals, so r_refdef is not updated. The 2D pass
+//   (console, status bar, menus) still runs, into a fake 2D context that
+//   ignores every call.
 // - Sound: S_Init finds no AudioContext, so sound stays off.
 // - Input: the browser listeners go on fake elements and never fire.
 // - Storage: localStorage is replaced with an in-memory one, so a run never
@@ -50,18 +50,44 @@ import {
   COM_GameDirArgs,
   COM_GameDirIsValid,
   COM_InitArgv,
-} from "../src/common.js";
+} from "../src/core/common.js";
 import {
   COM_AddGameDirectory,
   COM_AddPack,
   COM_AddPakSequence,
   COM_FetchPak,
   COM_SetLooseFileBasePaths,
-} from "../src/pak.js";
-import { Host_Frame, host_framecount, Host_Init } from "../src/host.js";
-import { Cbuf_AddText } from "../src/cmd.js";
-import { SCR_SetExternals } from "../src/gl_screen.js";
-import { cls, SIGNONS } from "../src/client.js";
+} from "../src/core/pak.js";
+import {
+  Host_Frame,
+  host_framecount,
+  Host_Init,
+} from "../src/games/quake/host.js";
+import { CL_Host_Register } from "../src/games/quake/cl_host.js";
+import { Cbuf_AddText } from "../src/core/cmd.js";
+import { SCR_SetExternals } from "../src/games/quake/gl_screen.js";
+import { cls, SIGNONS } from "../src/games/quake/client.js";
+import {
+  d_8to24table,
+  renderer,
+  vid,
+  VID_Init,
+  VID_Shutdown,
+} from "../src/platform/browser/vid.js";
+import {
+  IN_Commands,
+  IN_Init,
+  IN_RequestPointerLock,
+  IN_Shutdown,
+  IN_UpdateTouch,
+} from "../src/platform/browser/in_web.js";
+import {
+  Autosave_Consume,
+  Autosave_OfferDecision,
+  Autosave_ReadMeta,
+  AUTOSAVE_SLOT,
+  Autosave_WriteMeta,
+} from "../src/platform/browser/autosave.js";
 import { GD_PAK_PATH, GD_PAK_SEQUENCE } from "./game_data.js";
 
 // One host frame per 72 Hz game tick. The margin keeps a frame whose summed
@@ -327,6 +353,27 @@ export async function headless_init(opts = {}) {
   }
 
   COM_SetLooseFileBasePaths(loose_dirs);
+
+  CL_Host_Register({
+    vid,
+    getRenderer: () => renderer,
+    getPaletteTable: () => d_8to24table,
+    VID_Init: (palette, gammaparm) =>
+      VID_Init(palette, gammaparm, { headless: true }),
+    VID_Shutdown,
+    IN_Init,
+    IN_Commands,
+    IN_UpdateTouch,
+    IN_RequestPointerLock,
+    IN_Shutdown,
+    autosave: {
+      Autosave_Consume,
+      Autosave_OfferDecision,
+      Autosave_ReadMeta,
+      AUTOSAVE_SLOT,
+      Autosave_WriteMeta,
+    },
+  });
 
   await Host_Init({ argv, argc: argv.length, basedir: "" });
 

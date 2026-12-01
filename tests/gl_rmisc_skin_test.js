@@ -1,9 +1,9 @@
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/gl_rsurf.js");
+await import("../src/core/gl_rsurf.js");
 
-const gl_rmisc = await import("../src/gl_rmisc.js");
-const { mod_alias, mod_sprite } = await import("../src/gl_rmain.js");
-const { cl, cl_entities } = await import("../src/client.js");
+const gl_rmisc = await import("../src/core/gl_rmisc.js");
+const { mod_alias, mod_sprite } = await import("../src/core/gl_rmain.js");
+const { cl, cl_entities } = await import("../src/games/quake/client.js");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

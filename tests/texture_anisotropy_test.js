@@ -1,10 +1,10 @@
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/gl_rsurf.js");
+await import("../src/core/gl_rsurf.js");
 
-const gl_model = await import("../src/gl_model.js");
-const glquake = await import("../src/glquake.js");
+const gl_model = await import("../src/core/gl_model.js");
+const glquake = await import("../src/core/glquake.js");
 const { Cvar_FindVar, Cvar_RegisterVariable, Cvar_Set } = await import(
-  "../src/cvar.js"
+  "../src/core/cvar.js"
 );
 
 function assertEqual(actual, expected, message) {

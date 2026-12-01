@@ -7,20 +7,22 @@
 // and svc_serverinfo (WinQuake cl_parse.c CL_ParseServerMessage), which takes
 // the view full screen.
 
-await import("../src/gl_rsurf.js");
-const common = await import("../src/common.js");
-const consolejs = await import("../src/console.js");
-const { CL_ParseServerMessage } = await import("../src/cl_parse.js");
-const demo = await import("../src/cl_demo.js");
-const { cls } = await import("../src/client.js");
-const { vid } = await import("../src/vid.js");
+await import("../src/core/gl_rsurf.js");
+const common = await import("../src/core/common.js");
+const consolejs = await import("../src/core/console.js");
+const { CL_ParseServerMessage } = await import(
+  "../src/games/quake/cl_parse.js"
+);
+const demo = await import("../src/games/quake/cl_demo.js");
+const { cls } = await import("../src/games/quake/client.js");
+const { vid } = await import("../src/platform/browser/vid.js");
 const {
   COM_AddPakSequence,
   COM_FindFile,
   COM_LAZY_PAK_SIZE,
   COM_SetLazyPakSize,
   COM_SetLooseFileBasePath,
-} = await import("../src/pak.js");
+} = await import("../src/core/pak.js");
 const {
   PROTOCOL_VERSION,
   GAME_COOP,
@@ -29,7 +31,7 @@ const {
   svc_intermission,
   svc_finale,
   svc_cutscene,
-} = await import("../src/protocol.js");
+} = await import("../src/games/quake/protocol.js");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

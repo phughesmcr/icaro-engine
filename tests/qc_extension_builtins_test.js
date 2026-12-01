@@ -3,9 +3,9 @@
 // "= #0" name remap, and the table's "unimplemented builtin" for numbers past
 // id's #78.
 
-import * as cmd from "../src/cmd.js";
-import * as common from "../src/common.js";
-import { Cvar_RegisterVariable, cvar_t } from "../src/cvar.js";
+import * as cmd from "../src/core/cmd.js";
+import * as common from "../src/core/common.js";
+import { Cvar_RegisterVariable, cvar_t } from "../src/core/cvar.js";
 import {
   pr_checkextension,
   pr_extbuiltins,
@@ -13,8 +13,8 @@ import {
   PR_InitBuiltins,
   PR_InitProgsBuiltins,
   sv_customstats,
-} from "../src/pr_cmds.js";
-import * as server from "../src/server.js";
+} from "../src/games/quake/pr_cmds.js";
+import * as server from "../src/games/quake/server.js";
 import {
   OFS_PARM0,
   OFS_PARM1,
@@ -23,8 +23,8 @@ import {
   OP_CALL1,
   OP_CALL3,
   OP_DONE,
-} from "../src/pr_comp.js";
-import { PR_ExecuteProgram, PR_SetHostError } from "../src/pr_exec.js";
+} from "../src/core/pr_comp.js";
+import { PR_ExecuteProgram, PR_SetHostError } from "../src/core/pr_exec.js";
 import {
   PR_AppendString,
   pr_argc,
@@ -58,7 +58,7 @@ import {
   STRINGTEMP_BUFFERS,
   STRINGTEMP_LENGTH,
   sv,
-} from "../src/progs.js";
+} from "../src/core/progs.js";
 
 const printed = [];
 const dprinted = [];

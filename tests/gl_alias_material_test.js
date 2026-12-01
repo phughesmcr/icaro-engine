@@ -3,10 +3,10 @@
 // as cl.time advances; an animated skin still cycles.
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/gl_rsurf.js");
+await import("../src/core/gl_rsurf.js");
 
-const gl_mesh = await import("../src/gl_mesh.js");
-const { cl, entity_t } = await import("../src/client.js");
+const gl_mesh = await import("../src/core/gl_mesh.js");
+const { cl, entity_t } = await import("../src/games/quake/client.js");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

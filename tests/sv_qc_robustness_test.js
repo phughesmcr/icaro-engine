@@ -3,9 +3,9 @@
 // become a PR_RunError, ED_FieldAtOfs finds .modelindex, unknown map keys go
 // to Con_DPrintf, and SV_Move keeps C's by-value trace semantics.
 
-import * as common from "../src/common.js";
-import { CONTENTS_EMPTY } from "../src/bspfile.js";
-import { PR_InitBuiltins } from "../src/pr_cmds.js";
+import * as common from "../src/core/common.js";
+import { CONTENTS_EMPTY } from "../src/core/bspfile.ts";
+import { PR_InitBuiltins } from "../src/games/quake/pr_cmds.js";
 import {
   ev_float,
   ev_string,
@@ -17,14 +17,14 @@ import {
   OP_LOAD_V,
   OP_STATE,
   OP_STOREP_F,
-} from "../src/pr_comp.js";
+} from "../src/core/pr_comp.js";
 import {
   ED_FieldAtOfs,
   ED_ParseEdict,
   ED_ParseEpair,
   PR_AllocEdicts,
-} from "../src/pr_edict.js";
-import { PR_ExecuteProgram, PR_SetHostError } from "../src/pr_exec.js";
+} from "../src/core/pr_edict.js";
+import { PR_ExecuteProgram, PR_SetHostError } from "../src/core/pr_exec.js";
 import {
   pr_builtins,
   pr_fielddefs,
@@ -51,14 +51,14 @@ import {
   pr_xstatement,
   progs,
   sv as progs_sv,
-} from "../src/progs.js";
-import { SOLID_BBOX, ss_active, sv } from "../src/server.js";
+} from "../src/core/progs.js";
+import { SOLID_BBOX, ss_active, sv } from "../src/games/quake/server.js";
 import {
   MOVE_NORMAL,
   SV_ClearWorld,
   SV_LinkEdict,
   SV_Move,
-} from "../src/world.js";
+} from "../src/games/quake/world.js";
 
 const PF_OBJERROR = 11;
 

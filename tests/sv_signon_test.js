@@ -2,16 +2,16 @@
 // signon into buffers without splitting a message, and SV_SendClientMessages
 // sends a prespawning client one buffer per message, then svc_signonnum 2.
 
-import { sizebuf_t, SZ_Write } from "../src/common.js";
-import { MAX_MSGLEN } from "../src/quakedef.js";
-import * as net from "../src/net.js";
+import { sizebuf_t, SZ_Write } from "../src/core/common.js";
+import { MAX_MSGLEN } from "../src/games/quake/quakedef.js";
+import * as net from "../src/core/net.js";
 import {
   ICARO_REVISION,
   PROTOCOL_ICARO,
   svc_print,
   svc_serverinfo,
   svc_signonnum,
-} from "../src/protocol.js";
+} from "../src/games/quake/protocol.js";
 import {
   client_t,
   host_client,
@@ -22,16 +22,21 @@ import {
   set_host_client,
   sv,
   svs,
-} from "../src/server.js";
+} from "../src/games/quake/server.js";
 import {
   SIGNON_SIZE,
   SV_CheckMovevars,
   SV_ReserveSignonSpace,
   SV_SendClientMessages,
   SV_SendServerinfo,
-} from "../src/sv_main.js";
-import { PR_InitBuiltins } from "../src/pr_cmds.js";
-import { OFS_PARM0, OFS_PARM1, OFS_PARM2, OFS_PARM3 } from "../src/pr_comp.js";
+} from "../src/games/quake/sv_main.js";
+import { PR_InitBuiltins } from "../src/games/quake/pr_cmds.js";
+import {
+  OFS_PARM0,
+  OFS_PARM1,
+  OFS_PARM2,
+  OFS_PARM3,
+} from "../src/core/pr_comp.js";
 import {
   pr_builtins,
   pr_global_struct,
@@ -46,7 +51,7 @@ import {
   PR_SetSV,
   pr_strings_data,
   sv as progs_sv,
-} from "../src/progs.js";
+} from "../src/core/progs.js";
 
 function assert(cond, message) {
   if (!cond) {

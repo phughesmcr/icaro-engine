@@ -1,14 +1,14 @@
 // MP-1: packet entities and player info stop gracefully on a full datagram,
 // and the server's stored frame matches what the client rebuilds.
 
-import { sizebuf_t } from "../src/common.js";
+import { sizebuf_t } from "../src/core/common.js";
 import {
   entity_state_t,
   MAX_DATAGRAM,
   MAX_DATAGRAM_ID,
   MAX_EDICTS,
   packet_entities_t,
-} from "../src/quakedef.js";
+} from "../src/games/quake/quakedef.js";
 import {
   MAX_PACKET_ENTITIES,
   PE_ALPHA,
@@ -34,9 +34,9 @@ import {
   svc_deltapacketentities,
   svc_packetentities,
   svc_playerinfo,
-} from "../src/protocol.js";
-import { PR_SetSV, sv as progs_sv } from "../src/progs.js";
-import { PR_AllocEdicts } from "../src/pr_edict.js";
+} from "../src/games/quake/protocol.js";
+import { PR_SetSV, sv as progs_sv } from "../src/core/progs.js";
+import { PR_AllocEdicts } from "../src/core/pr_edict.js";
 import {
   MOVETYPE_STEP,
   SOLID_BBOX,
@@ -45,12 +45,12 @@ import {
   SOLID_SLIDEBOX,
   sv,
   svs,
-} from "../src/server.js";
+} from "../src/games/quake/server.js";
 import {
   SV_EmitPacketEntities,
   SV_SetStateSolid,
   SV_WritePlayersToClient,
-} from "../src/sv_main.js";
+} from "../src/games/quake/sv_main.js";
 
 function assert(cond, message) {
   if (!cond) {

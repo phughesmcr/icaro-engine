@@ -2,11 +2,11 @@
 // audible static channels of the same sfx add their volumes into one
 // channel "so we don't mix five torches every frame".
 
-const cmd = await import("../src/cmd.js");
-const sound = await import("../src/sound.js");
-const snd_dma = await import("../src/snd_dma.js");
-const pak = await import("../src/pak.js");
-const { cl } = await import("../src/client.js");
+const cmd = await import("../src/core/cmd.js");
+const sound = await import("../src/core/sound.js");
+const snd_dma = await import("../src/core/snd_dma.js");
+const pak = await import("../src/core/pak.js");
+const { cl } = await import("../src/games/quake/client.js");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

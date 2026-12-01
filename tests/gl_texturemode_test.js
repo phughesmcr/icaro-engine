@@ -3,11 +3,11 @@
 import { TD_Mount } from "./test_data.js";
 
 // Bootstrap the renderer's circular module graph in its safe order.
-await import("../src/gl_rsurf.js");
+await import("../src/core/gl_rsurf.js");
 
-const gl_draw = await import("../src/gl_draw.js");
-const glquake = await import("../src/glquake.js");
-const cmd = await import("../src/cmd.js");
+const gl_draw = await import("../src/core/gl_draw.js");
+const glquake = await import("../src/core/glquake.js");
+const cmd = await import("../src/core/cmd.js");
 const THREE = await import("three");
 
 function assertEqual(actual, expected, message) {
@@ -148,9 +148,9 @@ Deno.test("gl_texturemode ignores a bad filter name and the old 0/1 values", () 
 // gl_draw.c Draw_TextureMode_f walks every mipmapped texture, alias skins
 // included (Mod_LoadAllSkins uploads them with mipmap true).
 Deno.test("gl_texturemode re-filters a loaded alias model skin", async () => {
-  await import("../src/pak.js");
-  const common = await import("../src/common.js");
-  const gl_model = await import("../src/gl_model.js");
+  await import("../src/core/pak.js");
+  const common = await import("../src/core/common.js");
+  const gl_model = await import("../src/core/gl_model.js");
   const oldRegistry = glquake._allGameTextures.slice();
   const oldMin = glquake.gl_filter_min;
   const oldMax = glquake.gl_filter_max;
@@ -176,7 +176,7 @@ Deno.test("gl_texturemode re-filters a loaded alias model skin", async () => {
       "skin registered for re-filtering",
     );
 
-    skin.needsUpdate = false;
+    const skinVersion = skin.version;
     run("gl_texturemode GL_NEAREST_MIPMAP_LINEAR");
     assertEqual(
       skin.minFilter,
@@ -184,7 +184,7 @@ Deno.test("gl_texturemode re-filters a loaded alias model skin", async () => {
       "skin min filter",
     );
     assertEqual(skin.magFilter, THREE.NearestFilter, "skin mag filter");
-    assertEqual(skin.needsUpdate, true, "skin re-uploaded");
+    assertEqual(skin.version > skinVersion, true, "skin re-uploaded");
   } finally {
     glquake._allGameTextures.splice(
       0,

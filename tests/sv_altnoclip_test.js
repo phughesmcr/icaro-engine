@@ -3,11 +3,11 @@
 // The server sends the cvar to the client as _movevars argument 13 so that
 // NetQuake-physics prediction (pmove.js) does the same.
 
-import { sizebuf_t, SZ_Clear } from "../src/common.js";
-import { Cmd_ExecuteString, src_command } from "../src/cmd.js";
-import { svc_stufftext } from "../src/protocol.js";
-import { sv } from "../src/server.js";
-import { edict_t } from "../src/progs.js";
+import { sizebuf_t, SZ_Clear } from "../src/core/common.js";
+import { Cmd_ExecuteString, src_command } from "../src/core/cmd.js";
+import { svc_stufftext } from "../src/games/quake/protocol.js";
+import { sv } from "../src/games/quake/server.js";
+import { edict_t } from "../src/core/progs.js";
 import {
   MOVETYPE_NOCLIP,
   sv_maxspeed,
@@ -16,20 +16,23 @@ import {
   SV_SetFrametime,
   SV_SetPlayer,
   SV_SetState,
-} from "../src/sv_phys.js";
+} from "../src/games/quake/sv_phys.js";
 import {
   sv_altnoclip,
   SV_ClientThink,
   SV_User_SetCallbacks,
-} from "../src/sv_user.js";
-import { SV_CheckMovevars, SV_WriteMovevars } from "../src/sv_main.js";
+} from "../src/games/quake/sv_user.js";
+import {
+  SV_CheckMovevars,
+  SV_WriteMovevars,
+} from "../src/games/quake/sv_main.js";
 import {
   movevars,
   PlayerMove,
   PM_MOVETYPE_NOCLIP,
   pmove,
-} from "../src/pmove.js";
-import { CL_InitPrediction } from "../src/cl_pred.js";
+} from "../src/games/quake/pmove.js";
+import { CL_InitPrediction } from "../src/games/quake/cl_pred.js";
 
 function assert(cond, message) {
   if (!cond) {

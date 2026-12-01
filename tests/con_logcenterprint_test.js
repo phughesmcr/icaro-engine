@@ -1,16 +1,18 @@
 // Tests for con_logcenterprint (johnfitz/Ironwail Con_LogCenterPrint):
 // centerprints echoed to the console between Quake bars.
 
-await import("../src/gl_rsurf.js");
-const cmd = await import("../src/cmd.js");
-const con = await import("../src/console.js");
-const scr = await import("../src/gl_screen.js");
+await import("../src/core/gl_rsurf.js");
+const cmd = await import("../src/core/cmd.js");
+const con = await import("../src/core/console.js");
+const scr = await import("../src/games/quake/gl_screen.js");
 const { GAME_DEATHMATCH, svc_centerprint, svc_finale, svc_cutscene } =
-  await import("../src/protocol.js");
-const { CL_ParseServerMessage } = await import("../src/cl_parse.js");
-const { cl: client_cl } = await import("../src/client.js");
-const net = await import("../src/net.js");
-const common = await import("../src/common.js");
+  await import("../src/games/quake/protocol.js");
+const { CL_ParseServerMessage } = await import(
+  "../src/games/quake/cl_parse.js"
+);
+const { cl: client_cl } = await import("../src/games/quake/client.js");
+const net = await import("../src/core/net.js");
+const common = await import("../src/core/common.js");
 
 globalThis.window = { devicePixelRatio: 1 }; // gl_draw.js sizes the console from it
 cmd.Cbuf_Init();

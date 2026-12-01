@@ -5,11 +5,13 @@
 // parser. The 666/999 U_SCALE and B_SCALE reads are in protocol_icaro_test.js.
 
 // Bootstrap the client renderer graph in its established safe import order.
-await import("../src/gl_rsurf.js");
+await import("../src/core/gl_rsurf.js");
 
-const common = await import("../src/common.js");
-const net = await import("../src/net.js");
-const { MAX_MSGLEN, entity_state_t } = await import("../src/quakedef.js");
+const common = await import("../src/core/common.js");
+const net = await import("../src/core/net.js");
+const { MAX_MSGLEN, entity_state_t } = await import(
+  "../src/games/quake/quakedef.js"
+);
 const {
   ENTSCALE_DECODE,
   ENTSCALE_DEFAULT,
@@ -23,26 +25,28 @@ const {
   svc_serversequence,
   svc_spawnstatic,
   svc_version,
-} = await import("../src/protocol.js");
-const client = await import("../src/client.js");
+} = await import("../src/games/quake/protocol.js");
+const client = await import("../src/games/quake/client.js");
 const { cl, cls, cl_static_entities, SIGNONS } = client;
-const render = await import("../src/render.js");
+const render = await import("../src/core/render.js");
 const { CL_EntityScale, CL_ParseServerMessage, CL_SetProtocol, cl_icaro } =
-  await import("../src/cl_parse.js");
+  await import("../src/games/quake/cl_parse.js");
 const { CL_GetEntityFrame, CL_ResetPrediction } = await import(
-  "../src/cl_pred.js"
+  "../src/games/quake/cl_pred.js"
 );
-const { PR_AllocEdicts, pr_extfields } = await import("../src/pr_edict.js");
+const { PR_AllocEdicts, pr_extfields } = await import(
+  "../src/core/pr_edict.js"
+);
 const { PR_SetSV, PR_SetStringsData, pr_strings_data, sv: progs_sv } =
-  await import("../src/progs.js");
-const { client_t, sv, svs } = await import("../src/server.js");
+  await import("../src/core/progs.js");
+const { client_t, sv, svs } = await import("../src/games/quake/server.js");
 const {
   SV_EntScale,
   SV_SendServerinfo,
   SV_WriteEntitiesToClient,
   SV_WritePlayersToClient,
   SV_WriteStaticScale,
-} = await import("../src/sv_main.js");
+} = await import("../src/games/quake/sv_main.js");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

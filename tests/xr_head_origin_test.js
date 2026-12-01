@@ -2,12 +2,12 @@
 // view leaf and the contents colour from the previous frame's head, as C
 // takes them from the camera. Outside a session it is unchanged.
 
-await import("../src/gl_rsurf.js");
+await import("../src/core/gl_rsurf.js");
 
-const gl_rmain = await import("../src/gl_rmain.js");
-const webxr = await import("../src/webxr.js");
-const render = await import("../src/render.js");
-const { cl } = await import("../src/client.js");
+const gl_rmain = await import("../src/core/gl_rmain.js");
+const webxr = await import("../src/platform/browser/webxr.js");
+const render = await import("../src/core/render.js");
+const { cl } = await import("../src/games/quake/client.js");
 
 const S = webxr.XR_SCALE;
 

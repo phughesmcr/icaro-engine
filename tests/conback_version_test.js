@@ -3,11 +3,11 @@
 
 import { TD_Mount } from "./test_data.js";
 
-await import("../src/gl_rsurf.js");
+await import("../src/core/gl_rsurf.js");
 
-const draw = await import("../src/gl_draw.js");
-const pak = await import("../src/pak.js");
-const wad = await import("../src/wad.js");
+const draw = await import("../src/core/gl_draw.js");
+const pak = await import("../src/core/pak.js");
+const wad = await import("../src/core/wad.ts");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

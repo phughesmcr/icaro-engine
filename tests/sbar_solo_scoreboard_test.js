@@ -2,16 +2,16 @@
 // kills and secrets either side, the skill between them, and the level title
 // centred above, scrolling when it is wider than the bar.
 
-await import("../src/gl_rsurf.js");
+await import("../src/core/gl_rsurf.js");
 globalThis.window = { devicePixelRatio: 1 }; // gl_draw.js sizes the virtual screen from it
 
-const sbar = await import("../src/sbar.js");
-const host = await import("../src/host.js");
+const sbar = await import("../src/games/quake/sbar.js");
+const host = await import("../src/games/quake/host.js");
 const { Draw_GetVirtualWidth, Draw_GetVirtualHeight } = await import(
-  "../src/gl_draw.js"
+  "../src/core/gl_draw.js"
 );
 const { STAT_MONSTERS, STAT_TOTALMONSTERS, STAT_SECRETS, STAT_TOTALSECRETS } =
-  await import("../src/quakedef.js");
+  await import("../src/games/quake/quakedef.js");
 
 // Characters drawn, keyed by screen y then x
 const drawn = [];
@@ -131,7 +131,7 @@ Deno.test("Sbar_SoloScoreboard falls back to the map name and scrolls long title
 
 Deno.test("Sbar_DrawScrollString clips to the bar and keeps save/restore balanced", async () => {
   const { Draw_Init, Draw_SetClipRect, Draw_ResetClipping } = await import(
-    "../src/gl_draw.js"
+    "../src/core/gl_draw.js"
   );
   const calls = [];
   const ctx = {

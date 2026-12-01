@@ -1,9 +1,9 @@
 // ED_ParseGlobals returns the text after the globals block (Ironwail), so
 // Host_Loadgame_f can go on to parse the edicts from there.
 
-import * as common from "../src/common.js";
-import { ED_ParseGlobals } from "../src/pr_edict.js";
-import { PR_SetHostError, PR_SetProgs, progs } from "../src/progs.js";
+import * as common from "../src/core/common.js";
+import { ED_ParseGlobals } from "../src/core/pr_edict.js";
+import { PR_SetHostError, PR_SetProgs, progs } from "../src/core/progs.js";
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

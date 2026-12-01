@@ -2,11 +2,11 @@
 // gl_draw.js canvas scales and the status bar lines SCR_CalcRefdef leaves
 // for the status bar.
 
-await import("../src/gl_rsurf.js");
+await import("../src/core/gl_rsurf.js");
 globalThis.window = { devicePixelRatio: 1 }; // gl_draw.js sizes the virtual screen from it
 
-const draw = await import("../src/gl_draw.js");
-const scr = await import("../src/gl_screen.js");
+const draw = await import("../src/core/gl_draw.js");
+const scr = await import("../src/games/quake/gl_screen.js");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

@@ -3,11 +3,11 @@
 // commercial data must never be committed.
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/gl_rsurf.js");
+await import("../src/core/gl_rsurf.js");
 
-const gl_model = await import("../src/gl_model.js");
-const { cls, ca_dedicated } = await import("../src/client.js");
-const { COM_AddPack } = await import("../src/pak.js");
+const gl_model = await import("../src/core/gl_model.js");
+const { cls, ca_dedicated } = await import("../src/games/quake/client.js");
+const { COM_AddPack } = await import("../src/core/pak.js");
 const { writeMap, smallMap } = await import("./synthetic_bsp.js");
 
 function assertEqual(actual, expected, message) {

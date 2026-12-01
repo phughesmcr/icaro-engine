@@ -12,7 +12,7 @@ import {
   WS_CHANNEL_UNRELIABLE,
   WT_BuildHandshakeReplyFrame,
   WT_HANDSHAKE_REJECT,
-} from "../src/net.js";
+} from "../src/core/net.js";
 import {
   createRateLimiter,
   LOBBY_CREATE,
@@ -54,7 +54,7 @@ import {
   RoomManager_ShutdownAll,
 } from "./room_process_manager.ts";
 import { GD_PAK } from "./game_data.js";
-import { COM_GameDirIsValid } from "../src/common.js";
+import { COM_GameDirIsValid } from "../src/core/common.js";
 
 // Server configuration
 const CONFIG = {

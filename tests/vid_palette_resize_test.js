@@ -3,12 +3,12 @@
 // session is presenting.
 
 // vid.js alone hits a pre-existing import cycle; load the renderer graph first.
-await import("../src/gl_rsurf.js");
+await import("../src/core/gl_rsurf.js");
 
 const { VID_SetPalette, VID_Resize, vid, d_8to24table } = await import(
-  "../src/vid.js"
+  "../src/platform/browser/vid.js"
 );
-const { R_InitSky } = await import("../src/gl_warp.js");
+const { R_InitSky } = await import("../src/core/gl_warp.js");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

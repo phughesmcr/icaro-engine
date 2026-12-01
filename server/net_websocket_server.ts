@@ -36,14 +36,19 @@ import {
   WS_CHANNEL_RELIABLE,
   WS_CHANNEL_UNRELIABLE,
   WS_MAX_MESSAGE_BYTES,
-  WT_BuildHandshakeReplyFrame,
   WT_HANDSHAKE_ACCEPT,
   WT_HANDSHAKE_REJECT,
   WT_PACKET_HEADER_BYTES,
-  WT_PACKET_MAGIC,
-  WT_ParseHello,
-  WT_PROTOCOL_VERSION,
-} from "../src/net.js";
+} from "../src/platform/net_framing.ts";
+import {
+  MAX_PENDING_MESSAGES_SERVER,
+  NetChannel_BuildHandshakeReply,
+  NetChannel_EnsureSequencer,
+  NetChannel_InitSocketSequence,
+  NetChannel_Sequencer,
+  NetChannel_ValidateClientHello,
+  type PendingPacket,
+} from "../src/platform/net_channel.ts";
 
 // Server configuration (WS_SetConfig)
 let serverPort = 0;
@@ -74,18 +79,14 @@ export interface WebSocketLike {
 
 const WS_OPEN = 1;
 
-interface PendingMessage {
-  reliable: boolean;
-  data: Uint8Array;
-}
-
 interface ClientConnection {
   id: number;
   socket: WebSocketLike;
   address: string;
   ip: string;
   sock: QSocket | null;
-  pendingMessages: PendingMessage[];
+  sequencer: NetChannel_Sequencer;
+  pendingMessages: PendingPacket[];
   // The hello has been answered with an accept.
   accepted: boolean;
   // Game-facing state: false once the connection is dead or being closed.
@@ -101,11 +102,6 @@ interface ClientConnection {
   pendingAcceptTimer: ReturnType<typeof setTimeout> | null;
   // Last sequence written to the socket, for the ack-lag gate
   lastWrittenSequence: number;
-  peerSequenced: boolean;
-  reliableSequenceValid: boolean;
-  unreliableSequenceValid: boolean;
-  highestReceivedSequence: number;
-  hasReceivedSequence: boolean;
   oversizedInboundLogged: boolean;
   releaseSession: (() => void) | null;
 }
@@ -149,7 +145,7 @@ const WS_CLOSE_POLL_MS = 20;
 
 // Inbound queue. A WebSocket can't be paused, so past this many queued
 // messages (consecutive unreliable ones are coalesced) the client is dropped.
-const MAX_PENDING_MESSAGES = 1024;
+const MAX_PENDING_MESSAGES = MAX_PENDING_MESSAGES_SERVER;
 
 // Outbound backpressure in bytes queued on the socket. Deno's bufferedAmount
 // stays 0 until the kernel's send buffer is full, so these only act on a
@@ -174,10 +170,6 @@ export { WS_ClientAddress };
 // Abort controller and server of the current Deno.serve listener
 let listenAbort: AbortController | null = null;
 let listenServer: Deno.HttpServer | null = null;
-
-function _isNewerSequence(sequence: number, current: number): boolean {
-  return (((sequence - current) | 0) > 0);
-}
 
 // Socket allocation callbacks (injected from game_server.js), as in
 // net_webtransport_server.ts. The allocator receives the number of sockets
@@ -397,13 +389,17 @@ function _acceptSocket(
 ): void {
   socket.binaryType = "arraybuffer";
 
+  const sequencer = new NetChannel_Sequencer({
+    maxPendingMessages: MAX_PENDING_MESSAGES,
+  });
   const conn: ClientConnection = {
     id: nextConnectionId++,
     socket,
     address,
     ip,
     sock: null,
-    pendingMessages: [],
+    sequencer,
+    pendingMessages: sequencer.pendingMessages,
     accepted: false,
     connected: false,
     closing: false,
@@ -415,11 +411,6 @@ function _acceptSocket(
     handshakeTimer: null,
     pendingAcceptTimer: null,
     lastWrittenSequence: -1,
-    peerSequenced: false,
-    reliableSequenceValid: false,
-    unreliableSequenceValid: false,
-    highestReceivedSequence: -1,
-    hasReceivedSequence: false,
     oversizedInboundLogged: false,
     releaseSession: () => release(),
   };
@@ -449,7 +440,7 @@ function _sendHandshakeReply(
   reason: string,
 ): void {
   try {
-    conn.socket.send(WT_BuildHandshakeReplyFrame(status, reason).subarray(2));
+    conn.socket.send(NetChannel_BuildHandshakeReply(status, reason, false));
   } catch { /* the close event reports a dead socket */ }
 }
 
@@ -474,22 +465,10 @@ function _onHello(
     conn.handshakeTimer = null;
   }
 
-  const version = raw instanceof ArrayBuffer ?
-    WT_ParseHello(new Uint8Array(raw)) :
-    -1;
-  if (version !== WT_PROTOCOL_VERSION) {
-    Sys_Printf(
-      "Rejecting %s: %s\n",
-      conn.address,
-      version < 0 ? "no handshake" : "protocol version " + version,
-    );
-    _rejectConnection(
-      conn,
-      version < 0 ?
-        "Protocol mismatch: update your client" :
-        "Protocol version " + version + " not supported (server uses " +
-        WT_PROTOCOL_VERSION + ")",
-    );
+  const hello = NetChannel_ValidateClientHello(raw);
+  if (!hello.ok) {
+    Sys_Printf("Rejecting %s: %s\n", conn.address, hello.logReason);
+    _rejectConnection(conn, hello.rejectReason);
     return;
   }
 
@@ -513,10 +492,7 @@ function _onHello(
   sock.driverdata = conn;
   sock.connecttime = performance.now() / 1000;
   sock.lastMessageTime = performance.now() / 1000;
-  sock.sendSequence = 0;
-  sock.receiveSequence = -1;
-  sock.unreliableReceiveSequence = -1;
-  sock.ackSequence = -1;
+  NetChannel_InitSocketSequence(sock);
   // No path MTU on a TCP stream: SV_ClientDatagramSize clamps this to
   // DATAGRAM_MTU (1400), what Ironwail's SV_SendClientDatagram (sv_main.c,
   // from FitzQuake) gives every nonlocal client.
@@ -582,25 +558,10 @@ function _onMessage(conn: ClientConnection, raw: unknown): void {
     return;
   }
 
-  const queue = conn.pendingMessages;
   const data = bytes.subarray(WS_CHANNEL_BYTES);
-
-  // Only the newest of consecutive unreliable messages is ever delivered
-  // (see WS_QGetMessage), so replace instead of growing the queue.
-  if (
-    channel === WS_CHANNEL_UNRELIABLE && queue.length > 0 &&
-    !queue[queue.length - 1].reliable
-  ) {
-    queue[queue.length - 1].data = data;
-    return;
-  }
-
-  if (queue.length >= MAX_PENDING_MESSAGES) {
+  if (!conn.sequencer.push(channel === WS_CHANNEL_RELIABLE, data)) {
     _protocolError(conn, "receive queue overflow");
-    return;
   }
-
-  queue.push({ reliable: channel === WS_CHANNEL_RELIABLE, data });
 }
 
 /**
@@ -748,63 +709,6 @@ export function WS_CheckNewConnections(): QSocket | null {
   return null;
 }
 
-function _parseSequencedPacket(
-  sock: QSocket,
-  conn: ClientConnection,
-  packet: Uint8Array,
-  reliable: boolean,
-): Uint8Array | null {
-  if (packet.length < WT_PACKET_HEADER_BYTES || packet[0] !== WT_PACKET_MAGIC) {
-    return packet;
-  }
-
-  const view = new DataView(
-    packet.buffer,
-    packet.byteOffset,
-    packet.byteLength,
-  );
-  const sequence = view.getUint32(1, true) | 0;
-  const acknowledged = view.getUint32(5, true) | 0;
-
-  if (
-    conn.peerSequenced !== true ||
-    _isNewerSequence(acknowledged, sock.ackSequence | 0)
-  ) {
-    sock.ackSequence = acknowledged;
-  }
-  conn.peerSequenced = true;
-
-  if (reliable) {
-    if (
-      conn.reliableSequenceValid &&
-      !_isNewerSequence(sequence, sock.receiveSequence | 0)
-    ) {
-      return null;
-    }
-    sock.receiveSequence = sequence;
-    conn.reliableSequenceValid = true;
-  } else {
-    if (
-      conn.unreliableSequenceValid &&
-      !_isNewerSequence(sequence, sock.unreliableReceiveSequence | 0)
-    ) {
-      return null;
-    }
-    sock.unreliableReceiveSequence = sequence;
-    conn.unreliableSequenceValid = true;
-  }
-
-  if (
-    !conn.hasReceivedSequence ||
-    _isNewerSequence(sequence, conn.highestReceivedSequence | 0)
-  ) {
-    conn.highestReceivedSequence = sequence;
-  }
-  conn.hasReceivedSequence = true;
-
-  return packet.subarray(WT_PACKET_HEADER_BYTES);
-}
-
 /**
  * Get a message: 0 = none, 1 = reliable, 2 = unreliable, -1 = dead
  */
@@ -812,32 +716,20 @@ export function WS_QGetMessage(sock: QSocket): number {
   const conn = sock.driverdata;
   if (conn === null) return -1;
 
-  if (!conn.connected && conn.pendingMessages.length === 0) return -1;
+  const seq = NetChannel_EnsureSequencer(conn);
+  if (!conn.connected && seq.pendingCount === 0) return -1;
 
-  while (conn.pendingMessages.length > 0) {
-    let msg = conn.pendingMessages.shift()!;
+  for (;;) {
+    const next = seq.nextPacket(sock, false);
+    if (next === null) break;
 
-    // Skip to the newest unreliable message before the next reliable one:
-    // in original Quake, unreliable messages are overwritten by newer ones.
-    if (!msg.reliable) {
-      while (conn.pendingMessages.length > 0) {
-        const next = conn.pendingMessages[0];
-        if (next.reliable) break;
-        conn.pendingMessages.shift();
-        msg = next;
-      }
-    }
-
-    const payload = _parseSequencedPacket(sock, conn, msg.data, msg.reliable);
-    if (payload === null) continue;
-
-    if (payload.length > net_message.maxsize) {
-      if (!msg.reliable) {
+    if (next.payload.length > net_message.maxsize) {
+      if (!next.reliable) {
         if (!conn.oversizedInboundLogged) {
           conn.oversizedInboundLogged = true;
           Sys_Printf(
             "Dropping oversized message (%d bytes) from %s\n",
-            payload.length,
+            next.payload.length,
             conn.address,
           );
         }
@@ -845,20 +737,20 @@ export function WS_QGetMessage(sock: QSocket): number {
       }
       Sys_Printf(
         "Oversized reliable message (%d bytes) from %s, disconnecting\n",
-        payload.length,
+        next.payload.length,
         conn.address,
       );
       conn.connected = false;
-      conn.pendingMessages.length = 0;
+      seq.clear();
       return -1;
     }
 
-    net_message.data.set(payload, 0);
-    net_message.cursize = payload.length;
+    net_message.data.set(next.payload, 0);
+    net_message.cursize = next.payload.length;
 
     sock.lastMessageTime = performance.now() / 1000;
 
-    return msg.reliable ? 1 : 2;
+    return next.reliable ? 1 : 2;
   }
 
   return conn.connected ? 0 : -1;
@@ -889,23 +781,15 @@ function _sendPacket(
   data: { data: Uint8Array; cursize: number },
 ): void {
   const length = data.cursize;
-  const sequence = sock.sendSequence | 0;
-  // Highest sequence received on either channel acknowledges client moves
-  // whichever channel they came on (PRED-2)
-  const acknowledged = conn.hasReceivedSequence ?
-    conn.highestReceivedSequence | 0 :
-    sock.receiveSequence | 0;
-
   ws_sendbuf[0] = channel;
-  ws_sendbuf[1] = WT_PACKET_MAGIC;
-  ws_sendview.setUint32(2, sequence >>> 0, true);
-  ws_sendview.setUint32(6, acknowledged >>> 0, true);
-  ws_sendbuf.set(
-    data.data.subarray(0, length),
-    WS_CHANNEL_BYTES + WT_PACKET_HEADER_BYTES,
+  const sequence = NetChannel_EnsureSequencer(conn).writePacketInto(
+    sock,
+    ws_sendbuf,
+    ws_sendview,
+    WS_CHANNEL_BYTES,
+    data.data,
+    length,
   );
-
-  sock.sendSequence = (sequence + 1) | 0;
   conn.lastWrittenSequence = sequence;
 
   conn.socket.send(
@@ -949,7 +833,7 @@ export function WS_QSendMessage(
 // True while unreliable sends should be dropped (see WS_MAX_UNACKED_PACKETS)
 function _unreliableBlocked(sock: QSocket, conn: ClientConnection): boolean {
   if (_bufferedAmount(conn) >= WS_MAX_UNRELIABLE_BUFFERED) return true;
-  if (!conn.peerSequenced) return false;
+  if (!NetChannel_EnsureSequencer(conn).peerSequenced) return false;
   return ((conn.lastWrittenSequence - (sock.ackSequence | 0)) | 0) >
     WS_MAX_UNACKED_PACKETS;
 }

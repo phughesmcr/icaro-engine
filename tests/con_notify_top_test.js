@@ -1,10 +1,10 @@
 // Tests for Con_SetNotifyTop: the notify lines start below the touch controls'
 // top buttons (a deviation from the C, which draws them from row 0)
 
-await import("../src/gl_rsurf.js");
-const cmd = await import("../src/cmd.js");
-const con = await import("../src/console.js");
-const { Draw_GetVirtualHeight } = await import("../src/gl_draw.js");
+await import("../src/core/gl_rsurf.js");
+const cmd = await import("../src/core/cmd.js");
+const con = await import("../src/core/console.js");
+const { Draw_GetVirtualHeight } = await import("../src/core/gl_draw.js");
 
 globalThis.window = { devicePixelRatio: 1, innerWidth: 412, innerHeight: 891 };
 cmd.Cbuf_Init();
@@ -17,6 +17,7 @@ con.Con_SetExternals({
   Draw_Character: (_x, y) => {
     if (top < 0 || y < top) top = y;
   },
+  Draw_GetVirtualHeight,
   getRealtime: () => realtime,
 });
 

@@ -1,0 +1,112 @@
+// Target-neutral CD/BGM music port (docs/architecture-plan.md step 11, P3).
+// Core sound/cmd/cvar/pak/umx hooks register into audio_port; browser
+// cd_audio.js registers its playback driver here so cl_parse.js and other
+// game/core code never import browser cd_audio.js directly.
+
+import { Sys_Printf } from "./sys.ts";
+
+export interface AudioPort {
+  conPrintf: (fmt: string, ...args: unknown[]) => void;
+  conDPrintf: (fmt: string, ...args: unknown[]) => void;
+  cmdAddCommand: (name: string, fn: () => void) => void;
+  cmdArgc: () => number;
+  cmdArgv: (i: number) => string;
+  cmdExists: (name: string) => boolean;
+  cvarFindVar: (name: string) => unknown;
+  cvarRegisterVariable: (v: unknown) => void;
+  cvarSetValue: (name: string, val: number) => void;
+  comCheckParm: (parm: string) => number;
+  getLooseFileBasePaths: () => readonly string[];
+  bgmvolume: { value: number };
+  getAudioContext: () => unknown;
+  getMasterGain: () => unknown;
+  setSoundCallbacks: (cbs: unknown) => void;
+  umxFindMusic: (bytes: Uint8Array) => unknown;
+}
+
+export interface AudioDriver {
+  play: (track: number, looping: boolean) => void;
+  pause: () => void;
+  resume: () => void;
+  stop: () => void;
+  update: () => void;
+  init: () => number;
+  shutdown: () => void;
+}
+
+export const audio_port: AudioPort = {
+  conPrintf: (fmt: string, ...args: unknown[]) => Sys_Printf(fmt, ...args),
+  conDPrintf: (_fmt: string, ..._args: unknown[]) => {},
+  cmdAddCommand: (_name: string, _fn: () => void) => {},
+  cmdArgc: () => 0,
+  cmdArgv: (_i: number) => "",
+  cmdExists: (_name: string) => false,
+  cvarFindVar: (_name: string) => null,
+  cvarRegisterVariable: (_v: unknown) => {},
+  cvarSetValue: (_name: string, _val: number) => {},
+  comCheckParm: (_parm: string) => 0,
+  getLooseFileBasePaths: () => [],
+  bgmvolume: { value: 1 },
+  getAudioContext: () => null,
+  getMasterGain: () => null,
+  setSoundCallbacks: (_cbs: unknown) => {},
+  umxFindMusic: (_bytes: Uint8Array) => null,
+};
+
+export function AUDIO_RegisterPort(hooks: Partial<AudioPort>): void {
+  const target = audio_port as unknown as Record<string, unknown>;
+  for (const key of Object.keys(hooks)) {
+    const val = (hooks as Record<string, unknown>)[key];
+    if (Object.hasOwn(audio_port, key) && val !== undefined) {
+      target[key] = val;
+    }
+  }
+}
+
+const _driver: AudioDriver = {
+  play: (_track: number, _looping: boolean) => {},
+  pause: () => {},
+  resume: () => {},
+  stop: () => {},
+  update: () => {},
+  init: () => 0,
+  shutdown: () => {},
+};
+
+export function AUDIO_RegisterDriver(driver: Partial<AudioDriver>): void {
+  if (driver.play !== undefined) _driver.play = driver.play;
+  if (driver.pause !== undefined) _driver.pause = driver.pause;
+  if (driver.resume !== undefined) _driver.resume = driver.resume;
+  if (driver.stop !== undefined) _driver.stop = driver.stop;
+  if (driver.update !== undefined) _driver.update = driver.update;
+  if (driver.init !== undefined) _driver.init = driver.init;
+  if (driver.shutdown !== undefined) _driver.shutdown = driver.shutdown;
+}
+
+export function CDAudio_Play(track: number, looping: boolean): void {
+  _driver.play(track, looping);
+}
+
+export function CDAudio_Pause(): void {
+  _driver.pause();
+}
+
+export function CDAudio_Resume(): void {
+  _driver.resume();
+}
+
+export function CDAudio_Stop(): void {
+  _driver.stop();
+}
+
+export function CDAudio_Update(): void {
+  _driver.update();
+}
+
+export function CDAudio_Init(): number {
+  return _driver.init();
+}
+
+export function CDAudio_Shutdown(): void {
+  _driver.shutdown();
+}

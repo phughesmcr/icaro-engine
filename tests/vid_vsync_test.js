@@ -10,11 +10,11 @@ import {
   vid_vsync,
   VSYNC_RAF,
   VSYNC_UNCAPPED,
-} from "../src/vid_vsync.js";
+} from "../src/platform/browser/vid_vsync.js";
 // vid.js alone hits a pre-existing import cycle (render.js vrect_t TDZ), as in
 // vid_dynres_test.js
-await import("../src/gl_rsurf.js");
-const { DynRes_Held } = await import("../src/vid_dynres.js");
+await import("../src/core/gl_rsurf.js");
+const { DynRes_Held } = await import("../src/core/vid_dynres.js");
 
 function assertEqual(actual, expected, msg) {
   if (actual !== expected) {

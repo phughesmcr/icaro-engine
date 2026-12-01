@@ -2,13 +2,13 @@
 // stray key-ups, menu key repeat, GetWavinfo checks and the offset for an
 // identical sound started twice in one frame.
 
-const cmd = await import("../src/cmd.js");
-const keys = await import("../src/keys.js");
-const menu = await import("../src/menu.js");
-const sound = await import("../src/sound.js");
-const snd_dma = await import("../src/snd_dma.js");
-const snd_mem = await import("../src/snd_mem.js");
-const pak = await import("../src/pak.js");
+const cmd = await import("../src/core/cmd.js");
+const keys = await import("../src/core/keys.js");
+const menu = await import("../src/games/quake/menu.js");
+const sound = await import("../src/core/sound.js");
+const snd_dma = await import("../src/core/snd_dma.js");
+const snd_mem = await import("../src/core/snd_mem.js");
+const pak = await import("../src/core/pak.js");
 
 const { K_DOWNARROW, K_UPARROW, K_ENTER, K_ESCAPE } = keys;
 

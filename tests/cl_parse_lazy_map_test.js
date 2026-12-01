@@ -3,15 +3,17 @@
 // the map, not sign on as a player with no world.
 
 // Bootstrap the client renderer graph in its established safe import order.
-await import("../src/gl_rsurf.js");
+await import("../src/core/gl_rsurf.js");
 
-const { CL_ParseServerMessage, cl_icaro } = await import("../src/cl_parse.js");
-const { cl, cls, ca_connected, ca_disconnected } = await import(
-  "../src/client.js"
+const { CL_ParseServerMessage, cl_icaro } = await import(
+  "../src/games/quake/cl_parse.js"
 );
-const { SV_SendServerinfo } = await import("../src/sv_main.js");
-const { client_t, sv, svs } = await import("../src/server.js");
-const net = await import("../src/net.js");
+const { cl, cls, ca_connected, ca_disconnected } = await import(
+  "../src/games/quake/client.js"
+);
+const { SV_SendServerinfo } = await import("../src/games/quake/sv_main.js");
+const { client_t, sv, svs } = await import("../src/games/quake/server.js");
+const net = await import("../src/core/net.js");
 const {
   MSG_WriteByte,
   MSG_WriteLong,
@@ -19,9 +21,9 @@ const {
   SZ_Clear,
   SZ_Alloc,
   COM_SetNetMessage,
-} = await import("../src/common.js");
-const common = await import("../src/common.js");
-const { COM_SetLooseFileBasePath } = await import("../src/pak.js");
+} = await import("../src/core/common.js");
+const common = await import("../src/core/common.js");
+const { COM_SetLooseFileBasePath } = await import("../src/core/pak.js");
 const {
   PROTOCOL_ICARO,
   PROTOCOL_VERSION,
@@ -29,7 +31,7 @@ const {
   svc_serverinfo,
   svc_signonnum,
   clc_disconnect,
-} = await import("../src/protocol.js");
+} = await import("../src/games/quake/protocol.js");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

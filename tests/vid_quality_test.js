@@ -1,24 +1,24 @@
 // vid_quality presets (web-only), the vid_dprcap pixel-ratio cap, the
 // dlight bucket cap and the particle limit.
 
-await import("../src/gl_rsurf.js"); // load the renderer graph first (import cycle)
+await import("../src/core/gl_rsurf.js"); // load the renderer graph first (import cycle)
 const { VID_ComputePixelRatio, vid_dprcap, VID_CheckPixelRatio } = await import(
-  "../src/vid.js"
+  "../src/platform/browser/vid.js"
 );
-const gl_rmain = await import("../src/gl_rmain.js");
+const gl_rmain = await import("../src/core/gl_rmain.js");
 const THREE = await import("three");
-const glquake = await import("../src/glquake.js");
-const gl_rlight = await import("../src/gl_rlight.js");
-const r_part = await import("../src/r_part.js");
-const { cl, cl_dlights } = await import("../src/client.js");
-const { r_origin } = await import("../src/render.js");
+const glquake = await import("../src/core/glquake.js");
+const gl_rlight = await import("../src/core/gl_rlight.js");
+const r_part = await import("../src/core/r_part.js");
+const { cl, cl_dlights } = await import("../src/games/quake/client.js");
+const { r_origin } = await import("../src/core/render.js");
 const { Cvar_RegisterVariable, Cvar_FindVar, Cvar_Set } = await import(
-  "../src/cvar.js"
+  "../src/core/cvar.js"
 );
 const { R_SetParticleLimit, R_GetParticleLimit, r_numparticles } = await import(
-  "../src/r_part.js"
+  "../src/core/r_part.js"
 );
-const { advancedPages } = await import("../src/menu_cvars.js");
+const { advancedPages } = await import("../src/games/quake/menu_cvars.js");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {
@@ -207,21 +207,18 @@ Deno.test("R_CheckQuality applies a change once and leaves later hand edits alon
   });
 });
 
-Deno.test("gl_dlightcap caps the dlight bucket", () => {
+Deno.test("gl_dlightcap caps the dlight limit", () => {
   withSavedCvars(() => {
     Cvar_Set("gl_dlightcap", "64");
-    assertEqual(gl_rmain.R_DlightBucketCap(), 64, "default cap");
-    assertEqual(gl_rmain.R_DlightBucket(40), 64, "unchanged below the cap");
+    assertEqual(gl_rmain.R_DlightCap(), 64, "default cap");
     Cvar_Set("gl_dlightcap", "8");
-    assertEqual(gl_rmain.R_DlightBucketCap(), 8, "cap 8");
-    assertEqual(gl_rmain.R_DlightBucket(3), 4, "small count");
-    assertEqual(gl_rmain.R_DlightBucket(40), 8, "capped");
+    assertEqual(gl_rmain.R_DlightCap(), 8, "cap 8");
     Cvar_Set("gl_dlightcap", "10");
-    assertEqual(gl_rmain.R_DlightBucketCap(), 16, "rounds up to a bucket");
-    Cvar_Set("gl_dlightcap", "1");
-    assertEqual(gl_rmain.R_DlightBucketCap(), 4, "floor");
+    assertEqual(gl_rmain.R_DlightCap(), 10, "exact cap");
+    Cvar_Set("gl_dlightcap", "0");
+    assertEqual(gl_rmain.R_DlightCap(), 1, "floor");
     Cvar_Set("gl_dlightcap", "500");
-    assertEqual(gl_rmain.R_DlightBucketCap(), 64, "ceiling");
+    assertEqual(gl_rmain.R_DlightCap(), 64, "ceiling");
   });
 });
 
@@ -306,9 +303,7 @@ Deno.test("particle live count follows the limit, dying particles and R_ClearPar
     cl.oldtime = time;
     for (let i = 0; i < explosions; i++) r_part.R_ParticleExplosion(org);
     r_part.R_DrawParticles();
-    return scene.children.length > 0 ?
-      scene.children[0].geometry.drawRange.count :
-      0;
+    return scene.children.length > 0 ? scene.children[0].count : 0;
   }
 
   try {
@@ -357,7 +352,7 @@ Deno.test("particle live count follows the limit, dying particles and R_ClearPar
   }
 });
 
-Deno.test("R_RenderDlights adds at most the dlight cap of PointLights, live", () => {
+Deno.test("R_RenderDlights adds at most the dlight cap of coronas, live", () => {
   const oldFlashblend = glquake.gl_flashblend.value;
   const oldTime = cl.time;
   const oldOrigin = new Float32Array(r_origin);
@@ -386,7 +381,7 @@ Deno.test("R_RenderDlights adds at most the dlight cap of PointLights, live", ()
     }
 
     const count = () =>
-      scene.children.filter((c) => c instanceof THREE.PointLight).length;
+      scene.children.filter((c) => c instanceof THREE.Sprite).length;
 
     gl_rlight.R_SetDlightLimit(64);
     gl_rlight.R_RenderDlights(cl, scene);

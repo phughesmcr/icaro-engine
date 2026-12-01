@@ -4,15 +4,15 @@
 // raised retry start), and water turbulence that stops with cl.time.
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-const gl_rsurf = await import("../src/gl_rsurf.js");
+const gl_rsurf = await import("../src/core/gl_rsurf.js");
 
-const gl_rmain = await import("../src/gl_rmain.js");
-const gl_model = await import("../src/gl_model.js");
-const gl_rlight = await import("../src/gl_rlight.js");
-const glquake = await import("../src/glquake.js");
-const bspfile = await import("../src/bspfile.js");
-const { cl } = await import("../src/client.js");
-const { COM_AddPack } = await import("../src/pak.js");
+const gl_rmain = await import("../src/core/gl_rmain.js");
+const gl_model = await import("../src/core/gl_model.js");
+const gl_rlight = await import("../src/core/gl_rlight.js");
+const glquake = await import("../src/core/glquake.js");
+const bspfile = await import("../src/core/bspfile.ts");
+const { cl } = await import("../src/games/quake/client.js");
+const { COM_AddPack } = await import("../src/core/pak.js");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {
@@ -330,22 +330,34 @@ Deno.test("R_LightPoint ofs starts the trace above the point", () => {
 
 // Water turbulence clock
 
-Deno.test("water turbulence follows cl.time, so it stops while paused", () => {
+Deno.test("water turbulence follows cl.time, so it stops while paused", async () => {
+  const { GL_GetTurbTime } = await import("../src/core/gl_materials.ts");
+  const THREE = await import("three");
   const oldWorldmodel = cl.worldmodel;
   const oldModels = cl.model_precache.slice();
   const oldTime = cl.time;
   const oldFrame = gl_rmain.r_framecount;
-  const geometry = { attributes: { uv: { needsUpdate: false } }, dispose() {} };
+  const geometry = {
+    attributes: { uv: { needsUpdate: false } },
+    morphAttributes: {},
+    dispose() {},
+  };
   const surf = {
     flags: gl_rmain.SURF_DRAWTURB,
     polys: {},
-    texinfo: { texture: { anim_total: 0, gl_texture: { id: 876543 } } },
+    texinfo: {
+      texture: {
+        anim_total: 0,
+        gl_texture: new THREE.DataTexture(
+          new Uint8Array(4),
+          1,
+          1,
+          THREE.RGBAFormat,
+        ),
+      },
+    },
     _waterGeoCache: { geometry: geometry, vertexCount: 1 },
   };
-  // The turbulence runs in the vertex shader; read its clock uniform.
-  const shader = { uniforms: {}, vertexShader: "" };
-  gl_rsurf.R_PatchTurbVertexShader(shader);
-  const clock = shader.uniforms.quakeTurbTime;
 
   try {
     cl.worldmodel = {
@@ -362,21 +374,21 @@ Deno.test("water turbulence follows cl.time, so it stops while paused", () => {
     cl.time = Math.PI / 2 + 0.001;
     gl_rsurf.R_DrawSequentialPoly(surf);
     assertEqual(
-      clock.value,
+      GL_GetTurbTime(),
       gl_rsurf.R_WaterWarpTime(cl.time),
       "clock is cl.time",
     );
 
     // realtime is 0 here: a clock on realtime (id), which keeps running
     // while paused, would read 0.
-    if (clock.value === 0) {
+    if (GL_GetTurbTime() === 0) {
       throw new Error("clock follows realtime, not cl.time");
     }
 
     cl.time = Math.PI * 5 / 2 + 0.001;
     gl_rsurf.R_DrawSequentialPoly(surf);
-    if (Math.abs(clock.value - (Math.PI / 2 + 0.001)) > 1e-9) {
-      throw new Error(`clock wraps at 2 PI: got ${clock.value}`);
+    if (Math.abs(GL_GetTurbTime() - (Math.PI / 2 + 0.001)) > 1e-9) {
+      throw new Error(`clock wraps at 2 PI: got ${GL_GetTurbTime()}`);
     }
   } finally {
     gl_rsurf.GL_BuildLightmaps();

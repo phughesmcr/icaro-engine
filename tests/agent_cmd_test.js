@@ -3,9 +3,13 @@
 // and in realtime, where the host's own frames run the game.
 
 import { mcp_session } from "./agent_mcp_client.js";
-import { Agent_Attach, Agent_Command, Agent_Tics } from "../src/agent.js";
+import {
+  Agent_Attach,
+  Agent_Command,
+  Agent_Tics,
+} from "../src/games/quake/agent.js";
 import { headless_frame } from "../server/headless_host.js";
-import { host_framecount } from "../src/host.js";
+import { host_framecount } from "../src/games/quake/host.js";
 import { GD_MAPS } from "../server/game_data.js";
 
 function assert(cond, message) {

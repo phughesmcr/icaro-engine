@@ -5,10 +5,10 @@
 
 const THREE = await import("three");
 const { R_EntAlpha_ApplyMesh, R_EntAlpha_IsClone } = await import(
-  "../src/gl_entalpha.js"
+  "../src/core/gl_entalpha.js"
 );
 const { ENTALPHA_DEFAULT, ENTALPHA_ONE, ENTALPHA_ENCODE, ENTALPHA_DECODE } =
-  await import("../src/protocol.js");
+  await import("../src/games/quake/protocol.js");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {
@@ -78,6 +78,7 @@ Deno.test("R_EntAlpha_ApplyMesh blends alias models and follows in-place skin ch
   assertEqual(mesh.material, clone, "cached clone reused");
 
   // the r_lerpmodels material takes another skin in place
+  const versionBeforeSkinChange = clone.version;
   base.map = skinB;
   base.fullbrightMap = fullbright;
   base.alphaTest = 0.666;
@@ -97,7 +98,11 @@ Deno.test("R_EntAlpha_ApplyMesh blends alias models and follows in-place skin ch
     0.666 * ENTALPHA_DECODE(e.alpha),
     "clone follows alphaTest, scaled by its opacity",
   );
-  assertEqual(clone.needsUpdate, true, "recompile after the skin change");
+  assertEqual(
+    clone.version > versionBeforeSkinChange,
+    true,
+    "recompile after the skin change",
+  );
 
   // opaque again, with the clone still on the mesh (no gl_mesh.js reset)
   e.alpha = ENTALPHA_ONE;

@@ -18,11 +18,11 @@ import {
   RL_MAX_RAYS,
   RL_MAX_TICS,
   RL_REWARD,
-} from "../src/agent.js";
-import { Cbuf_AddText } from "../src/cmd.js";
-import { EDICT_NUM, PR_GetString } from "../src/progs.js";
-import { sv } from "../src/server.js";
-import { SV_LinkEdict } from "../src/world.js";
+} from "../src/games/quake/agent.js";
+import { Cbuf_AddText } from "../src/core/cmd.js";
+import { EDICT_NUM, PR_GetString } from "../src/core/progs.js";
+import { sv } from "../src/games/quake/server.js";
+import { SV_LinkEdict } from "../src/games/quake/world.js";
 import { GD_MAPS } from "../server/game_data.js";
 
 function assert(cond, message) {

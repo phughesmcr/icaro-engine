@@ -2,11 +2,11 @@
 // is checked before it reaches the command buffer, it is kept in the page
 // URL, and Start Game sends one room request at a time.
 
-const cmd = await import("../src/cmd.js");
-const common = await import("../src/common.js");
-const keys = await import("../src/keys.js");
-const menu = await import("../src/menu.js");
-const sys = await import("../src/sys.js");
+const cmd = await import("../src/core/cmd.js");
+const common = await import("../src/core/common.js");
+const keys = await import("../src/core/keys.js");
+const menu = await import("../src/games/quake/menu.js");
+const sys = await import("../src/platform/sys.ts");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {
@@ -403,8 +403,8 @@ Deno.test("a failed Start Game stays on the menu and lets Enter try again", asyn
 });
 
 Deno.test("Start Game sends the Game Options rows in the room request", async () => {
-  const cvar = await import("../src/cvar.js");
-  const host = await import("../src/host.js");
+  const cvar = await import("../src/core/cvar.js");
+  const host = await import("../src/games/quake/host.js");
   const names = ["coop", "teamplay", "skill", "fraglimit", "timelimit"];
   // The client registers these in Host_InitLocal, which this test doesn't run
   for (const n of names) {

@@ -1,11 +1,12 @@
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/gl_rsurf.js");
+await import("../src/core/gl_rsurf.js");
 
-const gl_rmain = await import("../src/gl_rmain.js");
-const glquake = await import("../src/glquake.js");
-const chase = await import("../src/chase.js");
-const cvar = await import("../src/cvar.js");
-const { cl } = await import("../src/client.js");
+const gl_rmain = await import("../src/core/gl_rmain.js");
+const glquake = await import("../src/core/glquake.js");
+const { r_scene } = await import("../src/core/render.js");
+const chase = await import("../src/games/quake/chase.js");
+const cvar = await import("../src/core/cvar.js");
+const { cl } = await import("../src/games/quake/client.js");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {
@@ -21,7 +22,7 @@ Deno.test("viewmodel uses the registered chase camera cvar", () => {
   }
 
   assertEqual(
-    gl_rmain.chase_active,
+    r_scene.chase_active,
     chase.chase_active,
     "renderer chase cvar binding",
   );

@@ -2,12 +2,12 @@
 // R_RenderDlights added out of the scene; C draws nothing at 0.
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/gl_rsurf.js");
+await import("../src/core/gl_rsurf.js");
 
-const glquake = await import("../src/glquake.js");
-const gl_rlight = await import("../src/gl_rlight.js");
+const glquake = await import("../src/core/glquake.js");
+const gl_rlight = await import("../src/core/gl_rlight.js");
 const THREE = await import("three");
-const { cl, cl_dlights } = await import("../src/client.js");
+const { cl, cl_dlights } = await import("../src/games/quake/client.js");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {
@@ -15,12 +15,12 @@ function assertEqual(actual, expected, message) {
   }
 }
 
-function pointLights(scene) {
-  return scene.children.filter((child) => child instanceof THREE.PointLight)
+function dlightCoronas(scene) {
+  return scene.children.filter((child) => child instanceof THREE.Sprite)
     .length;
 }
 
-Deno.test("gl_flashblend 0 removes the PointLights left by gl_flashblend 1", () => {
+Deno.test("gl_flashblend 0 removes the dlight coronas left by gl_flashblend 1", () => {
   const oldFlashblend = glquake.gl_flashblend.value;
   const oldTime = cl.time;
   const oldLights = cl_dlights.map((light) => ({
@@ -43,15 +43,24 @@ Deno.test("gl_flashblend 0 removes the PointLights left by gl_flashblend 1", () 
 
     glquake.gl_flashblend.value = 1;
     gl_rlight.R_RenderDlights(cl, scene);
-    assertEqual(pointLights(scene), 3, "lights drawn with gl_flashblend 1");
+    assertEqual(dlightCoronas(scene), 3, "coronas drawn with gl_flashblend 1");
+    assertEqual(
+      scene.children.some((c) => c instanceof THREE.PointLight),
+      false,
+      "no PointLights created",
+    );
 
     glquake.gl_flashblend.value = 0;
     gl_rlight.R_RenderDlights(cl, scene);
-    assertEqual(pointLights(scene), 0, "lights removed with gl_flashblend 0");
+    assertEqual(
+      dlightCoronas(scene),
+      0,
+      "coronas removed with gl_flashblend 0",
+    );
 
     glquake.gl_flashblend.value = 1;
     gl_rlight.R_RenderDlights(cl, scene);
-    assertEqual(pointLights(scene), 3, "lights back with gl_flashblend 1");
+    assertEqual(dlightCoronas(scene), 3, "coronas back with gl_flashblend 1");
   } finally {
     for (const light of cl_dlights) {
       light.die = 0;

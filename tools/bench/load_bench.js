@@ -8,16 +8,16 @@ import {
   COM_AddPakSequence,
   COM_EnsureFile,
   COM_SetLooseFileBasePaths,
-} from "../../src/pak.js";
-import { COM_InitArgv } from "../../src/common.js";
-import { Cbuf_Init, Cmd_Init } from "../../src/cmd.js";
-import { Memory_Init } from "../../src/zone.js";
+} from "../../src/core/pak.js";
+import { COM_InitArgv } from "../../src/core/common.js";
+import { Cbuf_Init, Cmd_Init } from "../../src/core/cmd.js";
+import { Memory_Init } from "../../src/core/zone.ts";
 import {
   Mod_FindName,
   Mod_ForName,
   Mod_Init,
   R_InitTextures,
-} from "../../src/gl_model.js";
+} from "../../src/core/gl_model.js";
 import {
   GD_BENCH_MAPS,
   GD_ID1_DIR,

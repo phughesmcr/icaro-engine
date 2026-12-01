@@ -1,5 +1,9 @@
-import { CONTENTS_EMPTY, CONTENTS_SOLID } from "../src/bspfile.js";
-import { PM_HullPointContents, PM_PlayerMove, pmove } from "../src/pmove.js";
+import { CONTENTS_EMPTY, CONTENTS_SOLID } from "../src/core/bspfile.ts";
+import {
+  PM_HullPointContents,
+  PM_PlayerMove,
+  pmove,
+} from "../src/games/quake/pmove.js";
 
 function assertNear(actual, expected, epsilon, message) {
   if (

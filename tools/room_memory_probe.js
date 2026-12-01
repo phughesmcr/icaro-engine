@@ -37,23 +37,25 @@ sample("empty");
 
 // Everything game_server.js imports (its main() only runs as the entry point)
 await import("../server/game_server.js");
-const { COM_InitArgv, LOC_Init } = await import("../src/common.js");
+const { COM_InitArgv, LOC_Init } = await import("../src/core/common.js");
 const { COM_AddPakSequence, COM_EnsureFile, COM_SetLazyPakSize } = await import(
-  "../src/pak.js"
+  "../src/core/pak.js"
 );
-const { Cbuf_Init, Cmd_Init } = await import("../src/cmd.js");
-const { Host_InitCommands } = await import("../src/host_cmd.js");
+const { Cbuf_Init, Cmd_Init } = await import("../src/core/cmd.js");
+const { Host_InitCommands } = await import("../src/games/quake/host_cmd.js");
 const { deathmatch, campaign, horde, sv_cheats } = await import(
-  "../src/host.js"
+  "../src/games/quake/host.js"
 );
-const { Cvar_RegisterVariable } = await import("../src/cvar.js");
-const { cls, ca_dedicated } = await import("../src/client.js");
-const { Memory_Init } = await import("../src/zone.js");
-const { PR_Init } = await import("../src/pr_edict.js");
-const { SV_Init, SV_SpawnServer } = await import("../src/sv_main.js");
-const { svs, sv, client_t } = await import("../src/server.js");
-const { Mod_Init, R_InitTextures } = await import("../src/gl_model.js");
-const { NET_Init } = await import("../src/net_main.js");
+const { Cvar_RegisterVariable } = await import("../src/core/cvar.js");
+const { cls, ca_dedicated } = await import("../src/games/quake/client.js");
+const { Memory_Init } = await import("../src/core/zone.ts");
+const { PR_Init } = await import("../src/core/pr_edict.js");
+const { SV_Init, SV_SpawnServer } = await import(
+  "../src/games/quake/sv_main.js"
+);
+const { svs, sv, client_t } = await import("../src/games/quake/server.js");
+const { Mod_Init, R_InitTextures } = await import("../src/core/gl_model.js");
+const { NET_Init } = await import("../src/core/net_main.js");
 sample("engine modules imported");
 
 const quiet = console.log;

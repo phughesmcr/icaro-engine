@@ -62,7 +62,7 @@ Deno.test("index.html's vendored modules match their integrity and are deployed"
   const local = Object.values(map.imports).filter((url) =>
     url.startsWith("./")
   );
-  assert(local.length === 4, "vendored imports: " + local.join(", "));
+  assert(local.length === 3, "vendored imports: " + local.join(", "));
   const hashed = Object.keys(map.integrity).filter((url) =>
     url.startsWith("./")
   );

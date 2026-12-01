@@ -3,15 +3,15 @@
 // joy_exponent, joy_exponent_move), driven through IN_Move.
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/gl_rsurf.js");
+await import("../src/core/gl_rsurf.js");
 
-const cmd = await import("../src/cmd.js");
-const cvar = await import("../src/cvar.js");
-const keys = await import("../src/keys.js");
-const host = await import("../src/host.js");
-const input = await import("../src/in_web.js");
-const { cl } = await import("../src/client.js");
-const { YAW } = await import("../src/quakedef.js");
+const cmd = await import("../src/core/cmd.js");
+const cvar = await import("../src/core/cvar.js");
+const keys = await import("../src/core/keys.js");
+const host = await import("../src/games/quake/host.js");
+const input = await import("../src/platform/browser/in_web.js");
+const { cl } = await import("../src/games/quake/client.js");
+const { YAW } = await import("../src/games/quake/quakedef.js");
 
 function assertNear(actual, expected, message) {
   if (Math.abs(actual - expected) > 1e-4) {

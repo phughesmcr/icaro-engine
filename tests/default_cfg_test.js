@@ -3,15 +3,17 @@
 // in a pak (shareware or registered id1) still runs as before.
 
 // Bootstrap the client graph in its established safe import order.
-await import("../src/gl_rsurf.js");
+await import("../src/core/gl_rsurf.js");
 
-const common = await import("../src/common.js");
-const cmd = await import("../src/cmd.js");
-const cvar = await import("../src/cvar.js");
-const consolejs = await import("../src/console.js");
-const keys = await import("../src/keys.js");
-const { CL_InitInput, in_mlook } = await import("../src/cl_input.js");
-const { COM_AddPack, COM_FindFile } = await import("../src/pak.js");
+const common = await import("../src/core/common.js");
+const cmd = await import("../src/core/cmd.js");
+const cvar = await import("../src/core/cvar.js");
+const consolejs = await import("../src/core/console.js");
+const keys = await import("../src/core/keys.js");
+const { CL_InitInput, in_mlook } = await import(
+  "../src/games/quake/cl_input.js"
+);
+const { COM_AddPack, COM_FindFile } = await import("../src/core/pak.js");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

@@ -2,10 +2,10 @@
 // transparent texel (palette 255 with alpha on) keeps the palette's RGB and
 // gets alpha 0 instead of black (TEX-2, gl_model.js half).
 
-await import("../src/gl_rsurf.js");
+await import("../src/core/gl_rsurf.js");
 
-const gl_model = await import("../src/gl_model.js");
-const { d_8to24table } = await import("../src/vid.js");
+const gl_model = await import("../src/core/gl_model.js");
+const { d_8to24table } = await import("../src/platform/browser/vid.js");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

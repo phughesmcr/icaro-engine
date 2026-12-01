@@ -1,12 +1,16 @@
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/gl_rsurf.js");
+await import("../src/core/gl_rsurf.js");
 
-const common = await import("../src/common.js");
-const cmd = await import("../src/cmd.js");
-const demo = await import("../src/cl_demo.js");
-const net = await import("../src/net.js");
-const { cl, cls, ca_disconnected } = await import("../src/client.js");
-const { svc_nop, svc_disconnect } = await import("../src/protocol.js");
+const common = await import("../src/core/common.js");
+const cmd = await import("../src/core/cmd.js");
+const demo = await import("../src/games/quake/cl_demo.js");
+const net = await import("../src/core/net.js");
+const { cl, cls, ca_disconnected } = await import(
+  "../src/games/quake/client.js"
+);
+const { svc_nop, svc_disconnect } = await import(
+  "../src/games/quake/protocol.js"
+);
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

@@ -2,16 +2,16 @@
 // console and centerprint events, held buttons, lockstep cvars, call
 // ordering, menu text and the egocentric entity list.
 
-await import("../src/gl_rsurf.js");
-const cmd = await import("../src/cmd.js");
-const cvar = await import("../src/cvar.js");
-const con = await import("../src/console.js");
-const scr = await import("../src/gl_screen.js");
-const keys = await import("../src/keys.js");
-const menu = await import("../src/menu.js");
-const input = await import("../src/cl_input.js");
-const client = await import("../src/client.js");
-const agent = await import("../src/agent.js");
+await import("../src/core/gl_rsurf.js");
+const cmd = await import("../src/core/cmd.js");
+const cvar = await import("../src/core/cvar.js");
+const con = await import("../src/core/console.js");
+const scr = await import("../src/games/quake/gl_screen.js");
+const keys = await import("../src/core/keys.js");
+const menu = await import("../src/games/quake/menu.js");
+const input = await import("../src/games/quake/cl_input.js");
+const client = await import("../src/games/quake/client.js");
+const agent = await import("../src/games/quake/agent.js");
 
 globalThis.window = { devicePixelRatio: 1 }; // gl_draw.js sizes the console from it
 cmd.Cbuf_Init();

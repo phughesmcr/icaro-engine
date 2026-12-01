@@ -1,14 +1,14 @@
 // Demo pause (QuakeSpasm Host_Pause_f / CL_GetDemoMessage, ericw): "pause"
 // during demo playback freezes the demo instead of going to the server
 
-await import("../src/gl_rsurf.js");
-const common = await import("../src/common.js");
-const cmd = await import("../src/cmd.js");
-const zone = await import("../src/zone.js");
-const host_cmd = await import("../src/host_cmd.js");
-const client = await import("../src/client.js");
-const demo = await import("../src/cl_demo.js");
-const consolejs = await import("../src/console.js");
+await import("../src/core/gl_rsurf.js");
+const common = await import("../src/core/common.js");
+const cmd = await import("../src/core/cmd.js");
+const zone = await import("../src/core/zone.ts");
+const host_cmd = await import("../src/games/quake/host_cmd.js");
+const client = await import("../src/games/quake/client.js");
+const demo = await import("../src/games/quake/cl_demo.js");
+const consolejs = await import("../src/core/console.js");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

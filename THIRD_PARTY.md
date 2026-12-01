@@ -160,11 +160,12 @@ caches them in the player's browser. They are published builds copied into
 this repository and the client redistribute them. Under Deno, `three` is Icaro's
 own `server/browser_shim.js` instead, and zip.js comes from jsDelivr.
 
-- **Three.js 0.183.0** (`three.module.min.js` and `three.core.min.js`). The
-  renderer. Licence: [MIT](static/vendor/three-0.183.0/LICENSE). Source:
-  [mrdoob/three.js](https://github.com/mrdoob/three.js/tree/r183).
-  `tests/three_r183_shaders.js` copies two of its fragment shaders for the
-  shader-patch tests.
+- **Three.js 0.187.0** (`three`, `three/webgpu`, `three/tsl`). The renderer
+  (`WebGPURenderer` with WebGL2 fallback and TSL `NodeMaterial`). Installed from
+  npm (`package.json` / `deno.json`) and bundled & tree-shaken by Vite 8
+  (Rolldown). Licence:
+  [MIT](https://github.com/mrdoob/three.js/blob/r187/LICENSE). Source:
+  [mrdoob/three.js](https://github.com/mrdoob/three.js/tree/r187).
 - **nipplejs 1.0.4.** The touch move stick. Licence:
   [MIT](static/vendor/nipplejs-1.0.4/LICENSE). Source:
   [yoannmoinet/nipplejs](https://github.com/yoannmoinet/nipplejs/tree/v1.0.4).
@@ -264,20 +265,22 @@ npm package.
   package its own (`/usr/share/doc/*/copyright` in the image). **Not
   confirmed:** the licences of the components built into the Deno binary.
   Source: [denoland/deno_docker](https://github.com/denoland/deno_docker).
-- **Deno Desktop 2.9.8 and the laufey 0.7.0 launcher.** Only `deno task desktop`
-  uses them (a [spike](docs/desktop-spike.md); nothing built from it is
-  published). The app it builds holds the Deno runtime and laufey, which opens
-  the window; with the CEF backend it also holds the Chromium Embedded
-  Framework. The built app carries no licence notices, so settle those, and
-  Apache-2.0 with GPL version 2 (noted above at the MCP SDK, and in the spike's
-  licensing section), before distributing one. Licences: Deno
-  [MIT](https://github.com/denoland/deno/blob/v2.9.8/LICENSE.md), laufey
-  [Apache-2.0](https://github.com/littledivy/laufey/blob/v0.7.0/LICENSE), CEF
-  [BSD](https://github.com/chromiumembedded/cef/blob/master/LICENSE.txt) plus
-  Chromium's third-party licences. **Not confirmed:** that the downloaded
-  launcher is built from that tag, and the licences of the components built into
-  the runtime, laufey and CEF. Source:
-  [littledivy/laufey](https://github.com/littledivy/laufey).
+- **Electron desktop host (optional runtime, `desktop/`).** Loaded only when
+  running `deno task desktop` (not installed in `node_modules` or shipped in
+  this repository or the web client). Replaces the earlier Deno Desktop 2.9.8 /
+  `laufey` 0.7.0 prototype, removing the Apache-2.0 (`laufey`) vs GPL-2.0
+  compatibility blocker. Runs the built client (`cloudflare/client/dist/`) in a
+  sandboxed `BrowserWindow` (`contextIsolation: true`, `sandbox: true`,
+  `nodeIntegration: false`) with disk-backed settings/userdata IPC. Licences:
+  Electron [MIT](https://github.com/electron/electron/blob/main/LICENSE),
+  Chromium
+  [BSD 3-clause](https://chromium.googlesource.com/chromium/src/+/main/LICENSE)
+  plus Chromium/Node.js third-party notices. Licensing boundary: Electron (MIT)
+  and Chromium (BSD) are GPL-2.0-compatible permissive runtimes, while Icaro
+  Engine itself remains [GPL version 2](LICENSE) — any packaged desktop
+  distribution must include Electron/Chromium licence notices alongside Icaro's
+  GPL-2.0 source offer. Source:
+  [electron/electron](https://github.com/electron/electron).
 - **Gymnasium and NumPy, versions not pinned.** Python packages that only
   [tools/gym/icaro_env.py](tools/gym/icaro_env.py) imports. Installing them
   brings their own dependencies, which aren't listed here. Licences: Gymnasium

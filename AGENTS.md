@@ -9,9 +9,11 @@ client prediction.
 
 ## Layout
 
-- `src/`: engine shared by browser and Deno server (names mirror C files, plus
-  web/modern additions; Ironwail/QuakeSpasm ports cite their reference in file
-  headers).
+- `src/`: 3-layer engine shared by browser and Deno server (`src/platform/`
+  neutral ports, `src/platform/browser/` browser drivers, `src/core/` engine
+  core, `src/games/quake/` Quake game modules, `src/app/` composition helpers;
+  names mirror C files plus web/modern additions, and Ironwail/QuakeSpasm ports
+  cite their reference in file headers).
 - `main.js`, `index.html`, `sw.js`, `manifest.webmanifest`, `static/`: browser
   entry, import map with SRI hashes (its libraries vendored in
   `static/vendor/`), service worker, and assets. Keep `deno.json` and
@@ -19,9 +21,10 @@ client prediction.
 - `server/`: `lobby_server.js`, `game_server.js`, WebTransport/WebSocket
   drivers, `headless_host.js`, `agent_mcp.ts`, `game_data.js` (canonical
   test/server content config), and `Dockerfile` (allowlist + `.dockerignore`:
-  never widen to `.pak` or registered data). Under Deno, `three` maps to
-  `server/browser_shim.js` — add new Three.js exports there or server/tests
-  break.
+  never widen to `.pak` or registered data). `game_server.js` and
+  `lobby_server.js` do not import `three`; under Deno, `three` maps to the
+  vendored Three.js build in `static/vendor/` for renderer tests and headless
+  client runs.
 - `cloudflare/{client,lobby,librequake}/`: Cloudflare Workers (each has its own
   README). Run `wrangler` only from inside the target Worker folder — from repo
   root it offers to publish the whole repo.
@@ -29,11 +32,11 @@ client prediction.
   claims against current code).
 - `tools/`: offline helpers and `tools/bench/` headless Deno benchmarks (only
   `tools/fetch_data.js` and `tools/layer_graph.js` are linted/type-checked in
-  CI). `tools/layer_graph.js` holds the platform/core/game layer table
-  (`docs/architecture-plan.md`); a new `src/` or `server/` file needs a row
-  there. Benchmark checksums in `server_bench.js`, `build_bench.js`,
-  `model_bench.js`, and `net_bench.js` must not change unless behaviour
-  intentionally changes.
+  CI). `tools/layer_graph.js` enforces the platform/core/game layer plan
+  (`docs/architecture-plan.md`), deriving `src/` layers from directory paths (a
+  new `server/` file needs a row in `LAYERS`). Benchmark checksums in
+  `server_bench.js`, `build_bench.js`, `model_bench.js`, and `net_bench.js` must
+  not change unless behaviour intentionally changes.
 
 ## Commands
 

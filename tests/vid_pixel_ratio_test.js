@@ -1,12 +1,12 @@
 // VID_GetPixelRatio: the touch-device DPR cap and the web-only ?dpr= override.
 
-await import("../src/gl_rsurf.js"); // load the renderer graph first (import cycle)
+await import("../src/core/gl_rsurf.js"); // load the renderer graph first (import cycle)
 const {
   VID_ParsePixelRatio,
   VID_ComputePixelRatio,
   VID_GetPixelRatio,
   VID_ResetPixelRatio,
-} = await import("../src/vid.js");
+} = await import("../src/platform/browser/vid.js");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

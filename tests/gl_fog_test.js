@@ -1,9 +1,9 @@
 // Tests for src/gl_fog.js (Ironwail gl_fog.c): worldspawn parsing, the fog
 // command's argument forms, fades and the per-frame Three.js fog.
 
-import * as common from "../src/common.js";
-import { Cmd_TokenizeString } from "../src/cmd.js";
-import { cl } from "../src/client.js";
+import * as common from "../src/core/common.js";
+import { Cmd_TokenizeString } from "../src/core/cmd.js";
+import { cl } from "../src/games/quake/client.js";
 import {
   Fog_FogCommand_f,
   Fog_GetColor,
@@ -16,7 +16,7 @@ import {
   Fog_SetupFrame,
   r_skyfog,
   Sky_ParseSkyfog,
-} from "../src/gl_fog.js";
+} from "../src/core/gl_fog.js";
 
 function near(a, b, what) {
   if (Math.abs(a - b) > 1e-6) {
@@ -193,8 +193,13 @@ Deno.test("Fog_SetupFrame sets scene.fog only while the fog is on", () => {
       Fog_SetupFrame(scene);
       if (scene.fog === null) throw new Error("fogged map has no scene.fog");
       near(scene.fog.density, 0.032 / 64, "FogExp2 density");
-      near(scene.fog.color.r, 1, "fog colour");
-      near(scene.fog.color.g, 128 / 255, "fog colour rounded to 24-bit");
+      const hex = scene.fog.color.getHex("srgb");
+      if (hex !== 0xff8000) {
+        throw new Error(
+          "fog colour rounded to 24-bit: expected 0xff8000, got 0x" +
+            hex.toString(16),
+        );
+      }
       const fogObject = scene.fog;
       near(Fog_GetSkyFog().w, 0.5, "r_skyfog default");
       near(Fog_GetSkyFog().x, 1, "sky fog colour");

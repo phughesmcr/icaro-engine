@@ -1,17 +1,17 @@
 // Mission-pack support (-rogue / -hipnotic): the flags, the game directory
 // search order, the status bar branches and the game options menu lists.
 
-const common = await import("../src/common.js");
-const pak = await import("../src/pak.js");
-const cmd = await import("../src/cmd.js");
-const cvar = await import("../src/cvar.js");
-const keys = await import("../src/keys.js");
-const sbar = await import("../src/sbar.js");
-const scr = await import("../src/gl_screen.js");
-const menu = await import("../src/menu.js");
-const host = await import("../src/host.js");
-const q = await import("../src/quakedef.js");
-const sys = await import("../src/sys.js");
+const common = await import("../src/core/common.js");
+const pak = await import("../src/core/pak.js");
+const cmd = await import("../src/core/cmd.js");
+const cvar = await import("../src/core/cvar.js");
+const keys = await import("../src/core/keys.js");
+const sbar = await import("../src/games/quake/sbar.js");
+const scr = await import("../src/games/quake/gl_screen.js");
+const menu = await import("../src/games/quake/menu.js");
+const host = await import("../src/games/quake/host.js");
+const q = await import("../src/games/quake/quakedef.js");
+const sys = await import("../src/platform/sys.ts");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {
