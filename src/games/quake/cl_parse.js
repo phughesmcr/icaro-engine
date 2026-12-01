@@ -261,14 +261,9 @@ import { Host_EndGame, Host_Error, sv } from "./host.js";
 import { NET_SendMessage } from "../../core/net_main.js";
 import { Loop_IsClientSocket } from "../../core/net_loop.js";
 import { CL_DemoFetchFile, CL_GetMessage } from "./cl_demo.js";
-import {
-  CL_ClearState,
-  CL_Disconnect,
-  cl_shownet,
-  CL_SignonReply,
-} from "./cl_main.js";
+import { cl_shownet } from "./cl_shared.js";
 import { CLR_PrepareRejoin } from "./cl_reconnect.js";
-import { CL_ParseTEnt } from "./cl_tent.js";
+import { game_client_state } from "../../core/game_client.ts";
 import {
   Fog_FillFrame,
   Fog_NewMap,
@@ -568,7 +563,7 @@ export function CL_ParseServerInfo() {
   Con_DPrintf("Serverinfo packet received.\n");
 
   // wipe the client_state_t struct
-  CL_ClearState();
+  cl_state.CL_ClearState();
 
   // parse protocol version number
   // Deviation (QuakeSpasm/Ironwail): id's C prints and returns at each of
@@ -704,7 +699,7 @@ export function CL_ParseServerInfo() {
     // message (svc_signonnum) sign on a player with no map, holding a server
     // slot until the reconnect. CL_Disconnect sends clc_disconnect; it comes
     // first because disconnecting cancels a rejoin prepared before it.
-    CL_Disconnect();
+    cl_state.CL_Disconnect();
 
     // Retried (cl_reconnect.js): one failed connect must not leave us out
     const rejoin = addr !== null ? CLR_PrepareRejoin(addr) : null;
@@ -904,7 +899,7 @@ function CL_ParsePacketEntities(delta) {
   // (same as CL_ParseUpdate does for NQ-style updates)
   if (cls.signon === SIGNONS - 1) {
     cls.signon = SIGNONS;
-    CL_SignonReply();
+    cl_state.CL_SignonReply();
   }
 
   // ICARO_EXT_ENTSCALE comes before the packet entities it goes with; a
@@ -1100,7 +1095,7 @@ export function CL_ParseUpdate(bits) {
   if (cls.signon === SIGNONS - 1) {
     // first update is the final signon stage
     cls.signon = SIGNONS;
-    CL_SignonReply();
+    cl_state.CL_SignonReply();
   }
 
   if (bits & U_MOREBITS) {
@@ -1286,7 +1281,7 @@ function CL_ParseUpdateFitz(bits) {
   if (cls.signon === SIGNONS - 1) {
     // first update is the final signon stage
     cls.signon = SIGNONS;
-    CL_SignonReply();
+    cl_state.CL_SignonReply();
   }
 
   if (bits & U_MOREBITS) {
@@ -2175,7 +2170,10 @@ function CL_Parse_svc_spawnstatic_icaro(_cmd) {
 }
 
 function CL_Parse_svc_temp_entity(_cmd) {
-  CL_ParseTEnt();
+  // cl_tent.c CL_ParseTEnt: the game's temp entities (protocol.tempEntities)
+  const te = game_client_state.tempEntities;
+  if (te === null) Host_Error("CL_ParseTEnt: no temp entities");
+  te.parse();
 }
 
 function CL_Parse_svc_setpause(_cmd) {
@@ -2193,7 +2191,7 @@ function CL_Parse_svc_signonnum(_cmd) {
     Host_Error("Received signon %i when at %i", i, cls.signon);
   }
   cls.signon = i;
-  CL_SignonReply();
+  cl_state.CL_SignonReply();
 }
 
 function CL_Parse_svc_killedmonster(_cmd) {

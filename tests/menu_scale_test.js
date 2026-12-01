@@ -10,6 +10,7 @@ const cvar = await import("../src/core/cvar.js");
 const keys = await import("../src/core/keys.js");
 import { menu_state } from "../src/games/quake/menu_state.ts";
 const menu = await import("../src/games/quake/menu.js");
+import { TC_BindClient, TC_RestoreState, TC_SetState } from "./client_bind.js";
 const draw = await import("../src/core/gl_draw.js");
 const screen = await import("../src/games/quake/gl_screen.js");
 
@@ -23,12 +24,7 @@ cmd.Cbuf_Init();
 cmd.Cmd_Init();
 keys.Key_Init();
 menu.M_Init();
-menu.M_SetExternals({
-  key_dest_set: (v) => {
-    key_state.key_dest = v;
-  },
-  key_dest_get: () => key_state.key_dest,
-});
+TC_BindClient();
 
 // gl_draw's default video is 640x480 at devicePixelRatio 1, and the element
 // is the same size. The automatic UI scale is 2 (a 320x240 screen);
@@ -128,7 +124,7 @@ Deno.test("the modal YES/NO is hit on the automatic scale", () => {
 
 Deno.test("the menu is drawn on the menu canvas", () => {
   const drawn = [];
-  menu.M_SetExternals({
+  TC_BindClient({
     Draw_CachePic: () => ({ width: 100, height: 20 }),
     Draw_TransPic: (x, y) => drawn.push([x, y]),
     Draw_Pic: () => {},
@@ -153,7 +149,7 @@ Deno.test("the menu is drawn on the menu canvas", () => {
 });
 
 Deno.test("a touch on the modal YES answers it at any menu scale", () => {
-  menu.M_SetExternals({ realtime_get: () => 100 });
+  TC_SetState({ host_timing: { realtime: 100 } });
 
   withScale(1, () => {
     cmd.Cmd_ExecuteString("menu_main");
@@ -180,7 +176,7 @@ Deno.test("a touch on the modal YES answers it at any menu scale", () => {
         keys.Key_Event(keys.K_ESCAPE, false);
       }
 
-      menu.M_SetExternals({ realtime_get: () => 0 });
+      TC_RestoreState();
     }
   });
 });

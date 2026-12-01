@@ -62,6 +62,7 @@ import {
 import { Host_Frame, Host_Init } from "../src/games/quake/host.js";
 import { CL_Host_Register } from "../src/games/quake/cl_host.js";
 import { quakeGame } from "../src/games/quake/game.js";
+import { quakeClientGame } from "../src/games/quake/cl_game.js";
 import { Cbuf_AddText } from "../src/core/cmd.js";
 import { Mod_SetLoadClientAssets } from "../src/core/model.js";
 import { cls, SIGNONS } from "../src/games/quake/client.js";
@@ -87,7 +88,6 @@ import {
 } from "../src/platform/browser/autosave.js";
 import { GD_PAK_PATH, GD_PAK_SEQUENCE } from "./game_data.js";
 import { host_timing } from "../src/games/quake/host_state.ts";
-import { vid_state } from "../src/platform/vid_state.ts";
 
 // One host frame per 72 Hz game tick. The margin keeps a frame whose summed
 // realtime came out a rounding error short of 1/72 from being skipped (with
@@ -358,7 +358,8 @@ export async function headless_init(opts = {}) {
   CL_Host_Register({
     vid,
     renderer: null,
-    getRenderer: () => vid_state.renderer,
+    // Quake's client half: its menus, HUD and temp entities
+    game: quakeClientGame,
     getPaletteTable: () => d_8to24table,
     VID_Init: (palette, gammaparm) =>
       VID_Init(palette, gammaparm, { headless: true }),

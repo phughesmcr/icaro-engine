@@ -9,7 +9,8 @@ const keys = await import("../src/core/keys.js");
 import { sbar_state } from "../src/games/quake/sbar_state.ts";
 import { com_args_state } from "../src/core/com_args_state.ts";
 const sbar = await import("../src/games/quake/sbar.js");
-const scr = await import("../src/games/quake/gl_screen.js");
+const { cl: client_cl } = await import("../src/games/quake/client.js");
+import { TC_BindClient, TC_Set } from "./client_bind.js";
 const menu = await import("../src/games/quake/menu.js");
 const host = await import("../src/games/quake/host.js");
 const q = await import("../src/games/quake/quakedef.js");
@@ -205,6 +206,7 @@ function drawSbar(game, clState) {
   const pics = [];
   const chars = [];
   const fills = [];
+  const { statValues, ...fields } = clState;
   const cl = {
     stats: new Int32Array(32),
     items: 0,
@@ -216,27 +218,33 @@ function drawSbar(game, clState) {
     levelname: "",
     item_gettime: new Float32Array(32),
     viewentity: 1,
-    ...clState,
+    ...fields,
   };
   cl.stats[q.STAT_HEALTH] = 100;
-  for (const [k, v] of Object.entries(clState.statValues || {})) {
+  for (const [k, v] of Object.entries(statValues || {})) {
     cl.stats[Number(k)] = v;
   }
 
   const hadWindow = "window" in globalThis;
   if (!hadWindow) globalThis.window = { devicePixelRatio: 1 };
   // an opaque bar: the translucent default draws through the overlay canvas
-  const oldAlpha = scr.scr_sbaralpha.value;
-  scr.scr_sbaralpha.value = 1;
+  const oldAlpha = sbar.scr_sbaralpha.value;
+  sbar.scr_sbaralpha.value = 1;
+  const restoreCl = TC_Set(client_cl, cl);
+  const restoreArgs = TC_Set(com_args_state, {
+    hipnotic: game === "hipnotic",
+    rogue: game === "rogue",
+  });
 
   try {
     let base = 0;
-    sbar.Sbar_SetExternals({
-      cl,
-      hipnotic: game === "hipnotic",
-      rogue: game === "rogue",
+    let measuring = false;
+    TC_BindClient({
       Draw_PicFromWad: (name) => ({ name }),
-      Draw_Pic: (x, y, pic) => pics.push(pic.name + "@" + x + "," + (y - base)),
+      Draw_Pic: (x, y, pic) => {
+        if (measuring) base = y;
+        else pics.push(pic.name + "@" + x + "," + (y - base));
+      },
       Draw_Character: (x, y, c) => chars.push([x, y - base, c]),
       Draw_Fill: (x, y, w, h, c) => fills.push([x, y - base, w, h, c]),
     });
@@ -244,21 +252,17 @@ function drawSbar(game, clState) {
     sbar_state.sb_lines = 48; // status bar and inventory
 
     // Sbar_DrawPic adds vid.height - SBAR_HEIGHT; measure it once
-    sbar.Sbar_SetExternals({
-      Draw_Pic: (_x, y) => {
-        base = y;
-      },
-    });
+    measuring = true;
     sbar.Sbar_DrawNum(0, 0, 1, 1, 0);
-    sbar.Sbar_SetExternals({
-      Draw_Pic: (x, y, pic) => pics.push(pic.name + "@" + x + "," + (y - base)),
-    });
+    measuring = false;
 
     sbar.Sbar_Draw();
   } finally {
     if (!hadWindow) delete globalThis.window;
-    scr.scr_sbaralpha.value = oldAlpha;
-    sbar.Sbar_SetExternals({ hipnotic: false, rogue: false });
+    sbar.scr_sbaralpha.value = oldAlpha;
+    restoreArgs();
+    restoreCl();
+    TC_BindClient();
     sbar_state.sb_lines = 0;
   }
 

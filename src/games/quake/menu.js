@@ -28,13 +28,14 @@ import {
   key_menu,
   Key_ModalActive,
   Key_SetBinding,
-  Key_SetExternals,
   Key_SetModalYes,
   keybindings,
 } from "../../core/keys.js";
 import { cl_alwaysrun, cl_forwardspeed } from "./cl_input.js";
 import {
   cl_color,
+  cl_name,
+  CL_NextDemo,
   lookspring,
   lookstrafe,
   m_pitch,
@@ -58,15 +59,16 @@ import {
   M_CvarWhen_Applies,
 } from "./menu_cvars.js";
 import {
+  SCR_BeginLoadingPlaque,
+  SCR_CenterPrint,
   SCR_DrawYesNo,
   SCR_ModalMessage,
   SCR_ModalYesNoAt,
-  scr_viewsize,
   SCR_YesNoHit,
 } from "./gl_screen.js";
 import { v_gamma } from "./view.js";
 import { GL_LINEAR } from "../../core/gl_texfilter.js";
-import { coop, skill, svs, teamplay } from "./server.ts";
+import { coop, skill, sv, svs, teamplay } from "./server.ts";
 import {
   INPUT_RegisterPort,
   Touch_ExitFullscreen,
@@ -86,7 +88,10 @@ import { Room_ExitRuleValues } from "./room_rules.js";
 import { gl_texfilter } from "../../core/gl_texfilter_state.ts";
 import { key_state } from "../../core/key_state.ts";
 import { menu_state } from "./menu_state.ts";
-import { scr_state } from "./scr_state.ts";
+import { scr_state, scr_viewsize } from "./scr_state.ts";
+import { cl, cls } from "./client.js";
+import { host_timing } from "./host_state.ts";
+import { qc_services } from "./qc_services.ts";
 import { com_args_state } from "../../core/com_args_state.ts";
 
 // MENU STATES
@@ -125,7 +130,7 @@ let m_save_demonum = 0;
 
 // LAN CONFIG MENU (Join Game)
 
-// The lobby comes from _NET_LobbyServer (the page's ?server= parameter, or the
+// The lobby comes from qc_services.NET_LobbyServer (the page's ?server= parameter, or the
 // transport's default), which is null when ?server= is not a valid address.
 const M_BAD_LOBBY_REASON = "Invalid ?server= lobby address";
 
@@ -142,20 +147,6 @@ let slist_generation = 0;
 let slist_code = "";
 const SLIST_CODE_MAX = 8; // browser-hosted rooms' codes; lobby rooms' have 6
 
-// Lobby functions from net_main.js, injected via M_SetExternals. They pick
-// WebTransport or WebSocket and the lobby URL (?server= or a default).
-let _NET_QueryRooms = null;
-let _NET_CreateRoom = null;
-let _NET_LobbyServer = null;
-let _NET_LobbyJoinURL = null;
-let _NET_RoomURL = null;
-let _NET_MultiplayerAvailable = null;
-let _NET_CanHostInBrowser = null;
-let _NET_DefaultHostInBrowser = null;
-let _NET_HostRoom = null;
-let _SCR_CenterPrint = null;
-let _cl_name = null;
-
 /**
  * Fetch room list from the lobby (WebTransport or WebSocket)
  */
@@ -167,7 +158,8 @@ async function M_FetchRooms() {
 
   // Check that the browser has a remote transport before attempting
   if (
-    _NET_MultiplayerAvailable === null || _NET_MultiplayerAvailable() === false
+    qc_services.NET_MultiplayerAvailable === null ||
+    qc_services.NET_MultiplayerAvailable() === false
   ) {
     slist_fetching = false;
     alert(
@@ -181,16 +173,19 @@ async function M_FetchRooms() {
   let error = null;
 
   try {
-    if (_NET_QueryRooms === null || _NET_LobbyServer === null) {
+    if (
+      qc_services.NET_QueryRooms === null ||
+      qc_services.NET_LobbyServer === null
+    ) {
       throw new Error("Multiplayer not available");
     }
 
-    const serverUrl = _NET_LobbyServer();
+    const serverUrl = qc_services.NET_LobbyServer();
     if (serverUrl === null) {
       throw new Error(M_BAD_LOBBY_REASON);
     }
 
-    reply = await _NET_QueryRooms(serverUrl);
+    reply = await qc_services.NET_QueryRooms(serverUrl);
   } catch (e) {
     error = e;
   }
@@ -638,14 +633,7 @@ export function M_ShouldReturnOnError() {
 
 // EXTERNAL REFERENCES
 
-// Set by external modules to avoid circular dependencies
-let _key_dest_set = null; // function to set key_dest
-let _key_dest_get = null; // function to get key_dest
-let _cls = { state: 0, demonum: -1, demoplayback: false };
-let _sv = { active: false };
-let _svs = { maxclients: 1 };
-let _cl = { intermission: 0, gametype: 0 };
-let _realVid = { width: 640, height: 480 };
+// The virtual screen the menus are laid out on (the UI canvas)
 const _vid = {
   get width() {
     return Draw_GetVirtualWidth();
@@ -692,99 +680,23 @@ function M_MenuCanvasScale() {
   const s = touchFit ? max : scr_menuscale.value;
   return s < 1 ? 1 : (s > max ? max : s);
 }
-let _host_time_get = () => 0;
-let _realtime_get = () => 0;
-let _Draw_CachePic = null;
-let _Draw_TransPic = null;
-let _Draw_Pic = null;
-let _Draw_Character = null;
-let _Draw_Fill = null;
-let _Draw_FadeScreen = null;
-let _Draw_ConsoleBackground = null;
-let _Draw_String = null;
-let _Draw_TransPicTranslate = null;
-let _Draw_SubPic = null;
-let _S_LocalSound = null;
-let _SCR_BeginLoadingPlaque = null;
-let _SCR_EndLoadingPlaque = null;
-let _IN_RequestPointerLock = null;
-let _CL_NextDemo = null;
-
-export function M_SetExternals(externals) {
-  if (externals.key_dest_set) _key_dest_set = externals.key_dest_set;
-  if (externals.key_dest_get) _key_dest_get = externals.key_dest_get;
-  if (externals.cls) _cls = externals.cls;
-  if (externals.sv) _sv = externals.sv;
-  if (externals.svs) _svs = externals.svs;
-  if (externals.cl) _cl = externals.cl;
-  if (externals.vid) _realVid = externals.vid;
-  if (externals.Draw_CachePic) _Draw_CachePic = externals.Draw_CachePic;
-  if (externals.Draw_TransPic) _Draw_TransPic = externals.Draw_TransPic;
-  if (externals.Draw_Pic) _Draw_Pic = externals.Draw_Pic;
-  if (externals.Draw_Character) _Draw_Character = externals.Draw_Character;
-  if (externals.Draw_Fill) _Draw_Fill = externals.Draw_Fill;
-  if (externals.Draw_FadeScreen) _Draw_FadeScreen = externals.Draw_FadeScreen;
-  if (externals.Draw_ConsoleBackground) {
-    _Draw_ConsoleBackground = externals.Draw_ConsoleBackground;
-  }
-  if (externals.Draw_String) _Draw_String = externals.Draw_String;
-  if (externals.S_LocalSound) _S_LocalSound = externals.S_LocalSound;
-  if (externals.SCR_BeginLoadingPlaque) {
-    _SCR_BeginLoadingPlaque = externals.SCR_BeginLoadingPlaque;
-  }
-  if (externals.SCR_EndLoadingPlaque) {
-    _SCR_EndLoadingPlaque = externals.SCR_EndLoadingPlaque;
-  }
-  if (externals.IN_RequestPointerLock) {
-    _IN_RequestPointerLock = externals.IN_RequestPointerLock;
-  }
-  if (externals.host_time_get) _host_time_get = externals.host_time_get;
-  if (externals.realtime_get) _realtime_get = externals.realtime_get;
-  if (externals.CL_NextDemo) _CL_NextDemo = externals.CL_NextDemo;
-  if (externals.NET_QueryRooms) _NET_QueryRooms = externals.NET_QueryRooms;
-  if (externals.NET_CreateRoom) _NET_CreateRoom = externals.NET_CreateRoom;
-  if (externals.NET_LobbyServer) _NET_LobbyServer = externals.NET_LobbyServer;
-  if (externals.NET_LobbyJoinURL) {
-    _NET_LobbyJoinURL = externals.NET_LobbyJoinURL;
-  }
-  if (externals.NET_RoomURL) _NET_RoomURL = externals.NET_RoomURL;
-  if (externals.NET_MultiplayerAvailable) {
-    _NET_MultiplayerAvailable = externals.NET_MultiplayerAvailable;
-  }
-  if (externals.NET_CanHostInBrowser) {
-    _NET_CanHostInBrowser = externals.NET_CanHostInBrowser;
-  }
-  if (externals.NET_DefaultHostInBrowser) {
-    _NET_DefaultHostInBrowser = externals.NET_DefaultHostInBrowser;
-  }
-  if (externals.NET_HostRoom) _NET_HostRoom = externals.NET_HostRoom;
-  if (externals.SCR_CenterPrint) _SCR_CenterPrint = externals.SCR_CenterPrint;
-  if (externals.cl_name) _cl_name = externals.cl_name;
-  if (externals.Draw_TransPicTranslate) {
-    _Draw_TransPicTranslate = externals.Draw_TransPicTranslate;
-  }
-  if (externals.Draw_SubPic) _Draw_SubPic = externals.Draw_SubPic;
-}
-
 function getKeyDest() {
-  return _key_dest_get ? _key_dest_get() : key_state.key_dest;
+  return key_state.key_dest;
 }
 
 function setKeyDest(val) {
-  if (_key_dest_set) _key_dest_set(val);
+  key_state.key_dest = val;
 }
 
 // DRAWING HELPERS
 
 /** Draws one solid graphics character */
 function M_DrawCharacter(cx, line, num) {
-  if (_Draw_Character) {
-    _Draw_Character(
-      cx + ((_vid.width - 320) >> 1),
-      line + ((_vid.height - 200) >> 1),
-      num,
-    );
-  }
+  qc_services.Draw_Character(
+    cx + ((_vid.width - 320) >> 1),
+    line + ((_vid.height - 200) >> 1),
+    num,
+  );
 }
 
 function M_Print(cx, cy, str) {
@@ -802,8 +714,8 @@ function M_PrintWhite(cx, cy, str) {
 }
 
 function M_DrawTransPic(x, y, pic) {
-  if (_Draw_TransPic && pic) {
-    _Draw_TransPic(
+  if (pic) {
+    qc_services.Draw_TransPic(
       x + ((_vid.width - 320) >> 1),
       y + ((_vid.height - 200) >> 1),
       pic,
@@ -812,8 +724,8 @@ function M_DrawTransPic(x, y, pic) {
 }
 
 function M_DrawSubPic(x, y, pic, srcY, srcH) {
-  if (_Draw_SubPic && pic) {
-    _Draw_SubPic(
+  if (pic) {
+    qc_services.Draw_SubPic(
       x + ((_vid.width - 320) >> 1),
       y + ((_vid.height - 200) >> 1),
       pic,
@@ -824,8 +736,8 @@ function M_DrawSubPic(x, y, pic, srcY, srcH) {
 }
 
 function M_DrawPic(x, y, pic) {
-  if (_Draw_Pic && pic) {
-    _Draw_Pic(
+  if (pic) {
+    qc_services.Draw_Pic(
       x + ((_vid.width - 320) >> 1),
       y + ((_vid.height - 200) >> 1),
       pic,
@@ -836,8 +748,8 @@ function M_DrawPic(x, y, pic) {
 export { M_DrawPic as M_DrawPic_export };
 
 function M_DrawTransPicTranslate(x, y, pic) {
-  if (_Draw_TransPicTranslate != null && pic != null) {
-    _Draw_TransPicTranslate(
+  if (pic != null) {
+    qc_services.Draw_TransPicTranslate(
       x + ((_vid.width - 320) >> 1),
       y + ((_vid.height - 200) >> 1),
       pic,
@@ -847,41 +759,39 @@ function M_DrawTransPicTranslate(x, y, pic) {
 }
 
 function M_DrawTextBox(x, y, width, lines) {
-  if (!_Draw_CachePic) return;
-
   let cx, cy, n;
   let p;
 
   // draw left side
   cx = x;
   cy = y;
-  p = _Draw_CachePic("gfx/box_tl.lmp");
+  p = qc_services.Draw_CachePic("gfx/box_tl.lmp");
   M_DrawTransPic(cx, cy, p);
-  p = _Draw_CachePic("gfx/box_ml.lmp");
+  p = qc_services.Draw_CachePic("gfx/box_ml.lmp");
   for (n = 0; n < lines; n++) {
     cy += 8;
     M_DrawTransPic(cx, cy, p);
   }
 
-  p = _Draw_CachePic("gfx/box_bl.lmp");
+  p = qc_services.Draw_CachePic("gfx/box_bl.lmp");
   M_DrawTransPic(cx, cy + 8, p);
 
   // draw middle
   cx += 8;
   while (width > 0) {
     cy = y;
-    p = _Draw_CachePic("gfx/box_tm.lmp");
+    p = qc_services.Draw_CachePic("gfx/box_tm.lmp");
     M_DrawTransPic(cx, cy, p);
-    p = _Draw_CachePic("gfx/box_mm.lmp");
+    p = qc_services.Draw_CachePic("gfx/box_mm.lmp");
     for (n = 0; n < lines; n++) {
       cy += 8;
       if (n === 1) {
-        p = _Draw_CachePic("gfx/box_mm2.lmp");
+        p = qc_services.Draw_CachePic("gfx/box_mm2.lmp");
       }
       M_DrawTransPic(cx, cy, p);
     }
 
-    p = _Draw_CachePic("gfx/box_bm.lmp");
+    p = qc_services.Draw_CachePic("gfx/box_bm.lmp");
     M_DrawTransPic(cx, cy + 8, p);
     width -= 2;
     cx += 16;
@@ -889,15 +799,15 @@ function M_DrawTextBox(x, y, width, lines) {
 
   // draw right side
   cy = y;
-  p = _Draw_CachePic("gfx/box_tr.lmp");
+  p = qc_services.Draw_CachePic("gfx/box_tr.lmp");
   M_DrawTransPic(cx, cy, p);
-  p = _Draw_CachePic("gfx/box_mr.lmp");
+  p = qc_services.Draw_CachePic("gfx/box_mr.lmp");
   for (n = 0; n < lines; n++) {
     cy += 8;
     M_DrawTransPic(cx, cy, p);
   }
 
-  p = _Draw_CachePic("gfx/box_br.lmp");
+  p = qc_services.Draw_CachePic("gfx/box_br.lmp");
   M_DrawTransPic(cx, cy + 8, p);
 }
 
@@ -967,17 +877,17 @@ const MAIN_ITEMS = 5;
 function M_InGame() {
   // ca_connected = 2 in client.js
   // Don't show Continue during demo playback - only when actually playing
-  if (_cls.demoplayback) {
+  if (cls.demoplayback) {
     return false;
   }
 
-  return _sv.active || _cls.state === 2;
+  return sv.active || cls.state === 2;
 }
 
 export function M_Menu_Main_f() {
   if (getKeyDest() !== key_menu) {
-    m_save_demonum = _cls.demonum;
-    _cls.demonum = -1;
+    m_save_demonum = cls.demonum;
+    cls.demonum = -1;
   }
 
   setKeyDest(key_menu);
@@ -986,12 +896,10 @@ export function M_Menu_Main_f() {
 }
 
 function M_Main_Draw() {
-  if (!_Draw_CachePic) return;
-
   const inGame = M_InGame();
 
-  M_DrawTransPic(16, 4, _Draw_CachePic("gfx/qplaque.lmp"));
-  const p = _Draw_CachePic("gfx/ttl_main.lmp");
+  M_DrawTransPic(16, 4, qc_services.Draw_CachePic("gfx/qplaque.lmp"));
+  const p = qc_services.Draw_CachePic("gfx/ttl_main.lmp");
   M_DrawPic((320 - (p ? p.width : 0)) / 2, 4, p);
 
   // menu.c M_Main_Draw draws gfx/mainmenu.lmp. The port adds a Continue row
@@ -1000,25 +908,25 @@ function M_Main_Draw() {
   // id1 nor LibreQuake has a Continue graphic); the five C rows always come
   // from the PAK, whose fourth row reads HELP, because it opens
   // M_Menu_Help_f.
-  const mainPic = _Draw_CachePic("gfx/mainmenu.lmp");
+  const mainPic = qc_services.Draw_CachePic("gfx/mainmenu.lmp");
 
   if (inGame) {
-    const extPic = _Draw_CachePic("gfx/mainmenu_ext.lmp");
+    const extPic = qc_services.Draw_CachePic("gfx/mainmenu_ext.lmp");
     if (extPic != null) {
       M_DrawSubPic(72, 32, extPic, 0, 21);
     } else {
-      M_DrawTransPic(72, 32, _Draw_CachePic("gfx/continue.lmp"));
+      M_DrawTransPic(72, 32, qc_services.Draw_CachePic("gfx/continue.lmp"));
     }
     M_DrawTransPic(72, 52, mainPic);
   } else {
     M_DrawTransPic(72, 32, mainPic);
   }
 
-  const f = Math.floor(_host_time_get() * 10) % 6;
+  const f = Math.floor(host_timing.host_time * 10) % 6;
   M_DrawTransPic(
     54,
     32 + m_main_cursor * 20,
-    _Draw_CachePic("gfx/menudot" + (f + 1) + ".lmp"),
+    qc_services.Draw_CachePic("gfx/menudot" + (f + 1) + ".lmp"),
   );
 }
 
@@ -1030,21 +938,21 @@ function M_Main_Key(key) {
     case K_ESCAPE:
       setKeyDest(key_game);
       menu_state.m_state = m_none;
-      _cls.demonum = m_save_demonum;
-      if (_cls.demonum !== -1 && !_cls.demoplayback && _cls.state !== 2) { // ca_connected
-        if (_CL_NextDemo) _CL_NextDemo();
+      cls.demonum = m_save_demonum;
+      if (cls.demonum !== -1 && !cls.demoplayback && cls.state !== 2) { // ca_connected
+        CL_NextDemo();
       }
       break;
 
     case K_DOWNARROW:
-      if (_S_LocalSound) _S_LocalSound("misc/menu1.wav");
+      qc_services.S_LocalSound("misc/menu1.wav");
       if (++m_main_cursor >= itemCount) {
         m_main_cursor = 0;
       }
       break;
 
     case K_UPARROW:
-      if (_S_LocalSound) _S_LocalSound("misc/menu1.wav");
+      qc_services.S_LocalSound("misc/menu1.wav");
       if (--m_main_cursor < 0) {
         m_main_cursor = itemCount - 1;
       }
@@ -1100,18 +1008,16 @@ function M_Menu_SinglePlayer_f() {
 }
 
 function M_SinglePlayer_Draw() {
-  if (!_Draw_CachePic) return;
-
-  M_DrawTransPic(16, 4, _Draw_CachePic("gfx/qplaque.lmp"));
-  const p = _Draw_CachePic("gfx/ttl_sgl.lmp");
+  M_DrawTransPic(16, 4, qc_services.Draw_CachePic("gfx/qplaque.lmp"));
+  const p = qc_services.Draw_CachePic("gfx/ttl_sgl.lmp");
   M_DrawPic((320 - (p ? p.width : 0)) / 2, 4, p);
-  M_DrawTransPic(72, 32, _Draw_CachePic("gfx/sp_menu.lmp"));
+  M_DrawTransPic(72, 32, qc_services.Draw_CachePic("gfx/sp_menu.lmp"));
 
-  const f = Math.floor(_host_time_get() * 10) % 6;
+  const f = Math.floor(host_timing.host_time * 10) % 6;
   M_DrawTransPic(
     54,
     32 + m_singleplayer_cursor * 20,
-    _Draw_CachePic("gfx/menudot" + (f + 1) + ".lmp"),
+    qc_services.Draw_CachePic("gfx/menudot" + (f + 1) + ".lmp"),
   );
 }
 
@@ -1122,8 +1028,8 @@ const MODAL_TOUCH_DELAY = 0.5; // seconds
 
 function M_SinglePlayer_NewGame() {
   setKeyDest(key_game);
-  if (_IN_RequestPointerLock) _IN_RequestPointerLock();
-  if (_sv.active) {
+  qc_services.IN_RequestPointerLock();
+  if (sv.active) {
     Cbuf_AddText("disconnect\n");
   }
   Cbuf_AddText("maxplayers 1\n");
@@ -1137,14 +1043,14 @@ function M_SinglePlayer_Key(key) {
       break;
 
     case K_DOWNARROW:
-      if (_S_LocalSound) _S_LocalSound("misc/menu1.wav");
+      qc_services.S_LocalSound("misc/menu1.wav");
       if (++m_singleplayer_cursor >= SINGLEPLAYER_ITEMS) {
         m_singleplayer_cursor = 0;
       }
       break;
 
     case K_UPARROW:
-      if (_S_LocalSound) _S_LocalSound("misc/menu1.wav");
+      qc_services.S_LocalSound("misc/menu1.wav");
       if (--m_singleplayer_cursor < 0) {
         m_singleplayer_cursor = SINGLEPLAYER_ITEMS - 1;
       }
@@ -1155,8 +1061,8 @@ function M_SinglePlayer_Key(key) {
 
       switch (m_singleplayer_cursor) {
         case 0:
-          if (_sv.active) {
-            m_modal_time = _realtime_get();
+          if (sv.active) {
+            m_modal_time = host_timing.realtime;
             SCR_ModalMessage(
               "Are you sure you want to\nstart a new game?\n",
               function (yes) {
@@ -1224,13 +1130,13 @@ function M_Menu_Load_f() {
 }
 
 function M_Menu_Save_f() {
-  if (!_sv.active) {
+  if (!sv.active) {
     return;
   }
-  if (_cl.intermission) {
+  if (cl.intermission) {
     return;
   }
-  if (_svs.maxclients !== 1) {
+  if (svs.maxclients !== 1) {
     return;
   }
 
@@ -1241,9 +1147,7 @@ function M_Menu_Save_f() {
 }
 
 function M_Load_Draw() {
-  if (!_Draw_CachePic) return;
-
-  const p = _Draw_CachePic("gfx/p_load.lmp");
+  const p = qc_services.Draw_CachePic("gfx/p_load.lmp");
   M_DrawPic((320 - (p ? p.width : 0)) / 2, 4, p);
 
   for (let i = 0; i < MAX_SAVEGAMES; i++) {
@@ -1254,14 +1158,12 @@ function M_Load_Draw() {
   M_DrawCharacter(
     8,
     32 + load_cursor * 8,
-    12 + ((Math.floor(_realtime_get() * 4)) & 1),
+    12 + ((Math.floor(host_timing.realtime * 4)) & 1),
   );
 }
 
 function M_Save_Draw() {
-  if (!_Draw_CachePic) return;
-
-  const p = _Draw_CachePic("gfx/p_save.lmp");
+  const p = qc_services.Draw_CachePic("gfx/p_save.lmp");
   M_DrawPic((320 - (p ? p.width : 0)) / 2, 4, p);
 
   for (let i = 0; i < MAX_SAVEGAMES; i++) {
@@ -1271,7 +1173,7 @@ function M_Save_Draw() {
   M_DrawCharacter(
     8,
     32 + load_cursor * 8,
-    12 + ((Math.floor(_realtime_get() * 4)) & 1),
+    12 + ((Math.floor(host_timing.realtime * 4)) & 1),
   );
 }
 
@@ -1281,19 +1183,19 @@ function M_Load_Key(k) {
       M_Menu_SinglePlayer_f();
       break;
     case K_ENTER:
-      if (_S_LocalSound) _S_LocalSound("misc/menu2.wav");
+      qc_services.S_LocalSound("misc/menu2.wav");
       if (!loadable[load_cursor]) {
         return;
       }
       menu_state.m_state = m_none;
       setKeyDest(key_game);
-      if (_IN_RequestPointerLock) _IN_RequestPointerLock();
-      if (_SCR_BeginLoadingPlaque) _SCR_BeginLoadingPlaque();
+      qc_services.IN_RequestPointerLock();
+      SCR_BeginLoadingPlaque();
       Cbuf_AddText("load s" + load_cursor + "\n");
       return;
     case K_UPARROW:
     case K_LEFTARROW:
-      if (_S_LocalSound) _S_LocalSound("misc/menu1.wav");
+      qc_services.S_LocalSound("misc/menu1.wav");
       load_cursor--;
       if (load_cursor < 0) {
         load_cursor = MAX_SAVEGAMES - 1;
@@ -1301,7 +1203,7 @@ function M_Load_Key(k) {
       break;
     case K_DOWNARROW:
     case K_RIGHTARROW:
-      if (_S_LocalSound) _S_LocalSound("misc/menu1.wav");
+      qc_services.S_LocalSound("misc/menu1.wav");
       load_cursor++;
       if (load_cursor >= MAX_SAVEGAMES) {
         load_cursor = 0;
@@ -1322,7 +1224,7 @@ function M_Save_Key(k) {
       return;
     case K_UPARROW:
     case K_LEFTARROW:
-      if (_S_LocalSound) _S_LocalSound("misc/menu1.wav");
+      qc_services.S_LocalSound("misc/menu1.wav");
       load_cursor--;
       if (load_cursor < 0) {
         load_cursor = MAX_SAVEGAMES - 1;
@@ -1330,7 +1232,7 @@ function M_Save_Key(k) {
       break;
     case K_DOWNARROW:
     case K_RIGHTARROW:
-      if (_S_LocalSound) _S_LocalSound("misc/menu1.wav");
+      qc_services.S_LocalSound("misc/menu1.wav");
       load_cursor++;
       if (load_cursor >= MAX_SAVEGAMES) {
         load_cursor = 0;
@@ -1352,18 +1254,16 @@ function M_Menu_MultiPlayer_f() {
 }
 
 function M_MultiPlayer_Draw() {
-  if (!_Draw_CachePic) return;
-
-  M_DrawTransPic(16, 4, _Draw_CachePic("gfx/qplaque.lmp"));
-  const p = _Draw_CachePic("gfx/p_multi.lmp");
+  M_DrawTransPic(16, 4, qc_services.Draw_CachePic("gfx/qplaque.lmp"));
+  const p = qc_services.Draw_CachePic("gfx/p_multi.lmp");
   M_DrawPic((320 - (p ? p.width : 0)) / 2, 4, p);
-  M_DrawTransPic(72, 32, _Draw_CachePic("gfx/mp_menu.lmp"));
+  M_DrawTransPic(72, 32, qc_services.Draw_CachePic("gfx/mp_menu.lmp"));
 
-  const f = Math.floor(_host_time_get() * 10) % 6;
+  const f = Math.floor(host_timing.host_time * 10) % 6;
   M_DrawTransPic(
     54,
     32 + m_multiplayer_cursor * 20,
-    _Draw_CachePic("gfx/menudot" + (f + 1) + ".lmp"),
+    qc_services.Draw_CachePic("gfx/menudot" + (f + 1) + ".lmp"),
   );
 
   // Error message from connection attempt
@@ -1378,13 +1278,13 @@ function M_MultiPlayer_Key(key) {
       M_Menu_Main_f();
       break;
     case K_DOWNARROW:
-      if (_S_LocalSound) _S_LocalSound("misc/menu1.wav");
+      qc_services.S_LocalSound("misc/menu1.wav");
       if (++m_multiplayer_cursor >= MULTIPLAYER_ITEMS) {
         m_multiplayer_cursor = 0;
       }
       break;
     case K_UPARROW:
-      if (_S_LocalSound) _S_LocalSound("misc/menu1.wav");
+      qc_services.S_LocalSound("misc/menu1.wav");
       if (--m_multiplayer_cursor < 0) {
         m_multiplayer_cursor = MULTIPLAYER_ITEMS - 1;
       }
@@ -1426,10 +1326,8 @@ function M_Menu_LanConfig_f() {
 }
 
 function M_LanConfig_Draw() {
-  if (!_Draw_CachePic) return;
-
-  M_DrawTransPic(16, 4, _Draw_CachePic("gfx/qplaque.lmp"));
-  const p = _Draw_CachePic("gfx/p_multi.lmp");
+  M_DrawTransPic(16, 4, qc_services.Draw_CachePic("gfx/qplaque.lmp"));
+  const p = qc_services.Draw_CachePic("gfx/p_multi.lmp");
   const basex = (320 - (p ? p.width : 0)) / 2;
   M_DrawPic(basex, 4, p);
 
@@ -1470,7 +1368,7 @@ function M_LanConfig_Draw() {
     M_DrawCharacter(
       basex - 8,
       cursorY,
-      12 + ((Math.floor(_realtime_get() * 4)) & 1),
+      12 + ((Math.floor(host_timing.realtime * 4)) & 1),
     );
   }
 
@@ -1481,7 +1379,7 @@ function M_LanConfig_Draw() {
     M_DrawCharacter(
       basex + 88 + slist_code.length * 8,
       152,
-      10 + ((Math.floor(_realtime_get() * 4)) & 1),
+      10 + ((Math.floor(host_timing.realtime * 4)) & 1),
     );
   }
 
@@ -1499,7 +1397,7 @@ function M_LanConfig_Key(key) {
 
     case K_UPARROW:
       if (slist_rooms.length > 0) {
-        if (_S_LocalSound) _S_LocalSound("misc/menu1.wav");
+        qc_services.S_LocalSound("misc/menu1.wav");
         slist_cursor--;
         if (slist_cursor < 0) {
           slist_cursor = slist_rooms.length - 1;
@@ -1510,7 +1408,7 @@ function M_LanConfig_Key(key) {
 
     case K_DOWNARROW:
       if (slist_rooms.length > 0) {
-        if (_S_LocalSound) _S_LocalSound("misc/menu1.wav");
+        qc_services.S_LocalSound("misc/menu1.wav");
         slist_cursor++;
         if (slist_cursor >= slist_rooms.length) {
           slist_cursor = 0;
@@ -1557,7 +1455,7 @@ function M_LanConfig_JoinSelected() {
 
   // Don't allow joining full rooms
   if (room.playerCount >= room.maxPlayers) {
-    if (_S_LocalSound) _S_LocalSound("misc/menu2.wav");
+    qc_services.S_LocalSound("misc/menu2.wav");
     m_return_reason = "Room is full (" + room.playerCount + "/" +
       room.maxPlayers + " players)";
     return;
@@ -1570,7 +1468,7 @@ function M_LanConfig_JoinSelected() {
 // browsers 8 (server/lobby_rtc.js)
 function M_LanConfig_JoinCode() {
   if (slist_code.length !== 6 && slist_code.length !== 8) {
-    if (_S_LocalSound) _S_LocalSound("misc/menu2.wav");
+    qc_services.S_LocalSound("misc/menu2.wav");
     m_return_reason = "A room code has 6 or 8 characters";
     return;
   }
@@ -1584,11 +1482,12 @@ function M_LanConfig_Join(roomId) {
   // NET_LobbyJoinURL checks the lobby and encodes the id, so neither
   // can end the quoted connect argument. A browser-hosted room's code
   // becomes an rtc: address for the WebRTC driver.
-  const connectUrl = _NET_LobbyServer !== null && _NET_LobbyJoinURL !== null ?
-    _NET_LobbyJoinURL(_NET_LobbyServer(), roomId) :
+  const connectUrl = qc_services.NET_LobbyServer !== null &&
+      qc_services.NET_LobbyJoinURL !== null ?
+    qc_services.NET_LobbyJoinURL(qc_services.NET_LobbyServer(), roomId) :
     null;
   if (connectUrl === null) {
-    if (_S_LocalSound) _S_LocalSound("misc/menu2.wav");
+    qc_services.S_LocalSound("misc/menu2.wav");
     m_return_reason = M_BAD_LOBBY_REASON;
     return;
   }
@@ -1634,9 +1533,12 @@ function M_Menu_GameOptions_f() {
     maxplayers = svs.maxclientslimit;
   }
 
-  if (m_host_default_pending === true && _NET_DefaultHostInBrowser !== null) {
+  if (
+    m_host_default_pending === true &&
+    qc_services.NET_DefaultHostInBrowser !== null
+  ) {
     m_host_default_pending = false;
-    m_host_in_browser = _NET_DefaultHostInBrowser();
+    m_host_in_browser = qc_services.NET_DefaultHostInBrowser();
   }
 }
 
@@ -1645,10 +1547,8 @@ function M_Menu_GameOptions_f() {
 // the lobby clamps them and the room process applies them before its map
 // spawns.
 function M_GameOptions_Draw() {
-  if (!_Draw_CachePic) return;
-
-  M_DrawTransPic(16, 4, _Draw_CachePic("gfx/qplaque.lmp"));
-  const p = _Draw_CachePic("gfx/p_multi.lmp");
+  M_DrawTransPic(16, 4, qc_services.Draw_CachePic("gfx/qplaque.lmp"));
+  const p = qc_services.Draw_CachePic("gfx/p_multi.lmp");
   M_DrawPic((320 - (p ? p.width : 0)) / 2, 4, p);
 
   // Begin game button
@@ -1769,7 +1669,7 @@ function M_GameOptions_Draw() {
   M_DrawCharacter(
     144,
     gameoptions_cursor_table[gameoptions_cursor],
-    12 + ((Math.floor(_realtime_get() * 4)) & 1),
+    12 + ((Math.floor(host_timing.realtime * 4)) & 1),
   );
 }
 
@@ -1880,8 +1780,9 @@ function M_NetStart_Change(dir) {
 }
 
 function M_CanHostInBrowser() {
-  return _NET_CanHostInBrowser !== null && _NET_HostRoom !== null &&
-    _NET_CanHostInBrowser() === true;
+  return qc_services.NET_CanHostInBrowser !== null &&
+    qc_services.NET_HostRoom !== null &&
+    qc_services.NET_CanHostInBrowser() === true;
 }
 
 // The room options Start Game sends, from the menu's cvars
@@ -1913,7 +1814,7 @@ function M_HostInBrowser(mapName) {
   const rules = Room_ExitRuleValues(options);
   const spawnCount = svs.spawncount;
 
-  if (_sv.active) {
+  if (sv.active) {
     Cbuf_AddText("disconnect\n");
   }
 
@@ -1922,17 +1823,17 @@ function M_HostInBrowser(mapName) {
   Cbuf_AddText("noexit " + rules.noexit + "\n");
   Cbuf_AddText("samelevel " + rules.samelevel + "\n");
 
-  if (_SCR_BeginLoadingPlaque) _SCR_BeginLoadingPlaque();
+  SCR_BeginLoadingPlaque();
 
   Cbuf_AddText("map " + mapName + "\n");
 
   setKeyDest(key_game);
   menu_state.m_state = m_none;
 
-  _NET_HostRoom(
+  qc_services.NET_HostRoom(
     {
       map: mapName,
-      hostName: _cl_name ? _cl_name.string : "Player",
+      hostName: cl_name.string,
       public: m_host_public,
       options,
     },
@@ -1944,7 +1845,7 @@ function M_HostInBrowser(mapName) {
       room.id,
       room.public === true ? "listed" : "private",
     );
-    if (_SCR_CenterPrint !== null) _SCR_CenterPrint("Room code: " + room.id);
+    SCR_CenterPrint("Room code: " + room.id);
     // The address to share
     history.replaceState(null, "", Sys_PageURL(room.id));
   }).catch((e) => {
@@ -1970,7 +1871,8 @@ function M_CancelCreateRoom() {
   m_createroom_pending = false;
   m_createroom_token++;
   Turnstile_Cancel();
-  if (_SCR_EndLoadingPlaque) _SCR_EndLoadingPlaque();
+  // No SCR_EndLoadingPlaque here: the old M_SetExternals hook for it was
+  // never wired, so the menu has never ended the plaque (open question)
 }
 
 // True when the reply for token should still be acted on.
@@ -1991,7 +1893,8 @@ function M_CreateRoomFailed(reason) {
   Con_Printf("Failed to create room: " + reason + "\n");
   m_createroom_pending = false;
   m_return_reason = reason;
-  if (_SCR_EndLoadingPlaque) _SCR_EndLoadingPlaque();
+  // No SCR_EndLoadingPlaque here: the old M_SetExternals hook for it was
+  // never wired, so the menu has never ended the plaque (open question)
 }
 
 function M_GameOptions_Key(key) {
@@ -2002,7 +1905,7 @@ function M_GameOptions_Key(key) {
       break;
 
     case K_UPARROW:
-      if (_S_LocalSound) _S_LocalSound("misc/menu1.wav");
+      qc_services.S_LocalSound("misc/menu1.wav");
       gameoptions_cursor--;
       if (gameoptions_cursor < 0) {
         gameoptions_cursor = NUM_GAMEOPTIONS - 1;
@@ -2010,7 +1913,7 @@ function M_GameOptions_Key(key) {
       break;
 
     case K_DOWNARROW:
-      if (_S_LocalSound) _S_LocalSound("misc/menu1.wav");
+      qc_services.S_LocalSound("misc/menu1.wav");
       gameoptions_cursor++;
       if (gameoptions_cursor >= NUM_GAMEOPTIONS) {
         gameoptions_cursor = 0;
@@ -2021,7 +1924,7 @@ function M_GameOptions_Key(key) {
       if (gameoptions_cursor === 0) {
         break;
       }
-      if (_S_LocalSound) _S_LocalSound("misc/menu3.wav");
+      qc_services.S_LocalSound("misc/menu3.wav");
       M_NetStart_Change(-1);
       break;
 
@@ -2029,7 +1932,7 @@ function M_GameOptions_Key(key) {
       if (gameoptions_cursor === 0) {
         break;
       }
-      if (_S_LocalSound) _S_LocalSound("misc/menu3.wav");
+      qc_services.S_LocalSound("misc/menu3.wav");
       M_NetStart_Change(1);
       break;
 
@@ -2039,7 +1942,7 @@ function M_GameOptions_Key(key) {
       if (gameoptions_cursor === 0 && m_createroom_pending === true) {
         break;
       }
-      if (_S_LocalSound) _S_LocalSound("misc/menu2.wav");
+      qc_services.S_LocalSound("misc/menu2.wav");
       if (gameoptions_cursor === 0) {
         // Begin game - create room on server first
         const mapName = M_StartLevel().name;
@@ -2050,11 +1953,11 @@ function M_GameOptions_Key(key) {
         }
 
         // Create room on the lobby server and connect as client
-        if (_NET_CreateRoom !== null) {
+        if (qc_services.NET_CreateRoom !== null) {
           // Check that the browser has a remote transport before attempting
           if (
-            _NET_MultiplayerAvailable === null ||
-            _NET_MultiplayerAvailable() === false
+            qc_services.NET_MultiplayerAvailable === null ||
+            qc_services.NET_MultiplayerAvailable() === false
           ) {
             alert(
               "Multiplayer requires a browser with WebTransport, WebSocket or WebRTC support.",
@@ -2063,8 +1966,8 @@ function M_GameOptions_Key(key) {
             return;
           }
 
-          const serverUrl = _NET_LobbyServer !== null ?
-            _NET_LobbyServer() :
+          const serverUrl = qc_services.NET_LobbyServer !== null ?
+            qc_services.NET_LobbyServer() :
             null;
           if (serverUrl === null) {
             m_return_reason = M_BAD_LOBBY_REASON;
@@ -2075,12 +1978,12 @@ function M_GameOptions_Key(key) {
           m_createroom_pending = true;
           const token = ++m_createroom_token;
 
-          if (_SCR_BeginLoadingPlaque) _SCR_BeginLoadingPlaque();
+          SCR_BeginLoadingPlaque();
 
-          _NET_CreateRoom(serverUrl, {
+          qc_services.NET_CreateRoom(serverUrl, {
             map: mapName,
             maxPlayers: maxplayers,
-            hostName: _cl_name ? _cl_name.string : "Player",
+            hostName: cl_name.string,
             options: M_GameOptionValues(),
           }).then((room) => {
             if (M_CreateRoomCurrent(token) === false) {
@@ -2103,8 +2006,8 @@ function M_GameOptions_Key(key) {
             // (WebSocket), or through the lobby by room id.
             // NET_RoomURL encodes the id and checks the port, so
             // neither can end the quoted connect argument.
-            const connectUrl = _NET_RoomURL !== null ?
-              _NET_RoomURL(serverUrl, room) :
+            const connectUrl = qc_services.NET_RoomURL !== null ?
+              qc_services.NET_RoomURL(serverUrl, room) :
               null;
             if (connectUrl === null) {
               M_CreateRoomFailed("Invalid room response from server");
@@ -2144,14 +2047,14 @@ function M_GameOptions_Key(key) {
         }
 
         // Fallback: no lobby functions - start local game
-        if (_sv.active) {
+        if (sv.active) {
           Cbuf_AddText("disconnect\n");
         }
 
         Cbuf_AddText("listen 0\n");
         Cbuf_AddText("maxplayers " + maxplayers + "\n");
 
-        if (_SCR_BeginLoadingPlaque) _SCR_BeginLoadingPlaque();
+        SCR_BeginLoadingPlaque();
 
         Cbuf_AddText("map " + mapName + "\n");
         return;
@@ -2191,7 +2094,7 @@ function M_DrawCheckbox(x, y, on) {
 }
 
 function M_AdjustSliders(dir) {
-  if (_S_LocalSound) _S_LocalSound("misc/menu3.wav");
+  qc_services.S_LocalSound("misc/menu3.wav");
 
   switch (m_options_cursor) {
     case 3: // texture filtering (port addition): flips the gl_texturemode
@@ -2296,10 +2199,8 @@ function M_Menu_Options_f() {
 }
 
 function M_Options_Draw() {
-  if (!_Draw_CachePic) return;
-
-  M_DrawTransPic(16, 4, _Draw_CachePic("gfx/qplaque.lmp"));
-  const p = _Draw_CachePic("gfx/p_option.lmp");
+  M_DrawTransPic(16, 4, qc_services.Draw_CachePic("gfx/qplaque.lmp"));
+  const p = qc_services.Draw_CachePic("gfx/p_option.lmp");
   M_DrawPic((320 - (p ? p.width : 0)) / 2, 4, p);
 
   M_Print(16, 32, "    Customize controls");
@@ -2367,7 +2268,7 @@ function M_Options_Draw() {
   M_DrawCharacter(
     200,
     32 + m_options_cursor * 8,
-    12 + ((Math.floor(_realtime_get() * 4)) & 1),
+    12 + ((Math.floor(host_timing.realtime * 4)) & 1),
   );
 }
 
@@ -2419,14 +2320,14 @@ function M_Options_Key(key) {
 
       break;
     case K_UPARROW:
-      if (_S_LocalSound) _S_LocalSound("misc/menu1.wav");
+      qc_services.S_LocalSound("misc/menu1.wav");
       m_options_cursor--;
       if (m_options_cursor < 0) {
         m_options_cursor = OPTIONS_ITEMS - 1;
       }
       break;
     case K_DOWNARROW:
-      if (_S_LocalSound) _S_LocalSound("misc/menu1.wav");
+      qc_services.S_LocalSound("misc/menu1.wav");
       m_options_cursor++;
       if (m_options_cursor >= OPTIONS_ITEMS) {
         m_options_cursor = 0;
@@ -2555,7 +2456,7 @@ function M_TouchItem_SetFraction(item, r) {
 }
 
 function M_TouchItem_Adjust(item, dir) {
-  if (_S_LocalSound) _S_LocalSound("misc/menu3.wav");
+  qc_services.S_LocalSound("misc/menu3.wav");
 
   if (M_TouchItem_IsSlider(item)) {
     const v = Cvar_VariableValue(item.cvar) + dir * item.step;
@@ -2573,10 +2474,8 @@ function M_TouchItem_Adjust(item, dir) {
 }
 
 function M_Touch_Draw() {
-  if (!_Draw_CachePic) return;
-
-  M_DrawTransPic(16, 4, _Draw_CachePic("gfx/qplaque.lmp"));
-  const p = _Draw_CachePic("gfx/p_option.lmp");
+  M_DrawTransPic(16, 4, qc_services.Draw_CachePic("gfx/qplaque.lmp"));
+  const p = qc_services.Draw_CachePic("gfx/p_option.lmp");
   M_DrawPic((320 - (p ? p.width : 0)) / 2, 4, p);
 
   M_PrintWhite(112, 32, "Touch Controls");
@@ -2604,7 +2503,7 @@ function M_Touch_Draw() {
   M_DrawCharacter(
     200,
     TOUCH_TOP + m_touch_cursor * 8,
-    12 + ((Math.floor(_realtime_get() * 4)) & 1),
+    12 + ((Math.floor(host_timing.realtime * 4)) & 1),
   );
 }
 
@@ -2618,11 +2517,11 @@ function M_Touch_Key(key) {
       M_TouchItem_Adjust(touchItems[m_touch_cursor], 1);
       break;
     case K_UPARROW:
-      if (_S_LocalSound) _S_LocalSound("misc/menu1.wav");
+      qc_services.S_LocalSound("misc/menu1.wav");
       m_touch_cursor = (m_touch_cursor + TOUCH_ITEMS - 1) % TOUCH_ITEMS;
       break;
     case K_DOWNARROW:
-      if (_S_LocalSound) _S_LocalSound("misc/menu1.wav");
+      qc_services.S_LocalSound("misc/menu1.wav");
       m_touch_cursor = (m_touch_cursor + 1) % TOUCH_ITEMS;
       break;
     case K_LEFTARROW:
@@ -2677,11 +2576,11 @@ let adv_scroll = 0;
 
 // Connected to an online server: not this browser's server, nor a demo
 function M_Advanced_Remote() {
-  return _cls.state === 2 && _cls.demoplayback !== true && _sv.active !== true; // ca_connected
+  return cls.state === 2 && cls.demoplayback !== true && sv.active !== true; // ca_connected
 }
 
 function M_Advanced_Multiplayer() {
-  return _cls.state === 2 && _cl.maxclients !== undefined && _cl.maxclients > 1; // ca_connected
+  return cls.state === 2 && cl.maxclients !== undefined && cl.maxclients > 1; // ca_connected
 }
 
 // Rebuilds the page list, keeping the cursor on the page it was on
@@ -2717,16 +2616,14 @@ function M_Menu_Advanced_f() {
 // labels reach x 16, where the plaque is drawn
 function M_Advanced_DrawHeader(title, plaque) {
   if (plaque === true) {
-    M_DrawTransPic(16, 4, _Draw_CachePic("gfx/qplaque.lmp"));
+    M_DrawTransPic(16, 4, qc_services.Draw_CachePic("gfx/qplaque.lmp"));
   }
-  const p = _Draw_CachePic("gfx/p_option.lmp");
+  const p = qc_services.Draw_CachePic("gfx/p_option.lmp");
   M_DrawPic((320 - (p ? p.width : 0)) / 2, 4, p);
   M_PrintWhite((320 - title.length * 8) >> 1, 32, title);
 }
 
 function M_Advanced_Draw() {
-  if (!_Draw_CachePic) return;
-
   M_Advanced_DrawHeader("Advanced", true);
 
   for (let i = 0; i < adv_page_count; i++) {
@@ -2737,7 +2634,7 @@ function M_Advanced_Draw() {
   M_DrawCharacter(
     ADV_CURSOR_X,
     ADV_TOP + m_advanced_cursor * 8,
-    12 + ((Math.floor(_realtime_get() * 4)) & 1),
+    12 + ((Math.floor(host_timing.realtime * 4)) & 1),
   );
 }
 
@@ -2753,11 +2650,11 @@ function M_Advanced_Key(key) {
       M_AdvPage_Open(adv_page_list[m_advanced_cursor]);
       break;
     case K_UPARROW:
-      if (_S_LocalSound) _S_LocalSound("misc/menu1.wav");
+      qc_services.S_LocalSound("misc/menu1.wav");
       m_advanced_cursor = (m_advanced_cursor + count - 1) % count;
       break;
     case K_DOWNARROW:
-      if (_S_LocalSound) _S_LocalSound("misc/menu1.wav");
+      qc_services.S_LocalSound("misc/menu1.wav");
       m_advanced_cursor = (m_advanced_cursor + 1) % count;
       break;
   }
@@ -2821,8 +2718,6 @@ function M_AdvPage_Scroll(rows) {
 }
 
 function M_AdvPage_Draw() {
-  if (!_Draw_CachePic) return;
-
   const page = advancedPages[adv_page];
   M_Advanced_DrawHeader(page.title, false);
 
@@ -2864,7 +2759,7 @@ function M_AdvPage_Draw() {
   M_DrawCharacter(
     ADV_CURSOR_X,
     ADV_TOP + (adv_cursor - adv_scroll) * 8,
-    12 + ((Math.floor(_realtime_get() * 4)) & 1),
+    12 + ((Math.floor(host_timing.realtime * 4)) & 1),
   );
 
   // The cursor row's console name, for players who also use the console
@@ -2884,7 +2779,7 @@ function M_AdvPage_Adjust(dir) {
     return;
   }
 
-  if (_S_LocalSound) _S_LocalSound("misc/menu3.wav");
+  qc_services.S_LocalSound("misc/menu3.wav");
   Cvar_SetValue(
     item.cvar,
     M_CvarItem_Step(item, adv_vars[adv_cursor].value, dir),
@@ -2894,7 +2789,7 @@ function M_AdvPage_Adjust(dir) {
 // Reset defaults: this page's cvars only (resetall would also reset the
 // player's name, colours and the server cvars)
 function M_AdvPage_Reset() {
-  if (_S_LocalSound) _S_LocalSound("misc/menu3.wav");
+  qc_services.S_LocalSound("misc/menu3.wav");
   for (let i = 0; i < adv_count; i++) {
     if (adv_vars[i] !== null) {
       Cvar_Reset(adv_vars[i].name);
@@ -2915,12 +2810,12 @@ function M_AdvPage_Key(key) {
       }
       break;
     case K_UPARROW:
-      if (_S_LocalSound) _S_LocalSound("misc/menu1.wav");
+      qc_services.S_LocalSound("misc/menu1.wav");
       adv_cursor = (adv_cursor + adv_count - 1) % adv_count;
       M_AdvPage_AutoScroll();
       break;
     case K_DOWNARROW:
-      if (_S_LocalSound) _S_LocalSound("misc/menu1.wav");
+      qc_services.S_LocalSound("misc/menu1.wav");
       adv_cursor = (adv_cursor + 1) % adv_count;
       M_AdvPage_AutoScroll();
       break;
@@ -2941,7 +2836,7 @@ function M_AdvPage_Touch(vx, i) {
   adv_cursor = i;
 
   if (item !== null && M_CvarItem_IsSlider(item) && vx >= SLIDER_TAP_LEFT) {
-    if (_S_LocalSound) _S_LocalSound("misc/menu3.wav");
+    qc_services.S_LocalSound("misc/menu3.wav");
     Cvar_SetValue(
       item.cvar,
       M_CvarItem_FromFraction(item, M_SliderTapFraction(vx)),
@@ -3069,9 +2964,7 @@ function M_Keys_Scroll(rows) {
 }
 
 function M_Keys_Draw() {
-  if (!_Draw_CachePic) return;
-
-  const p = _Draw_CachePic("gfx/ttl_cstm.lmp");
+  const p = qc_services.Draw_CachePic("gfx/ttl_cstm.lmp");
   M_DrawPic((320 - (p ? p.width : 0)) / 2, 4, p);
 
   if (bind_grab) {
@@ -3118,7 +3011,11 @@ function M_Keys_Draw() {
   if (bind_grab) {
     M_DrawCharacter(130, cursorY, 61); // '='
   } else {
-    M_DrawCharacter(130, cursorY, 12 + ((Math.floor(_realtime_get() * 4)) & 1));
+    M_DrawCharacter(
+      130,
+      cursorY,
+      12 + ((Math.floor(host_timing.realtime * 4)) & 1),
+    );
   }
 }
 
@@ -3134,7 +3031,7 @@ function M_Keys_Key(key) {
   if (bind_grab) {
     // Grabbed a key
     bind_grab_key = key;
-    if (_S_LocalSound) _S_LocalSound("misc/menu1.wav");
+    qc_services.S_LocalSound("misc/menu1.wav");
     if (key === K_ESCAPE) {
       bind_grab = false;
     } else if (key !== 96) { // '`'
@@ -3155,7 +3052,7 @@ function M_Keys_Key(key) {
       break;
     case K_LEFTARROW:
     case K_UPARROW:
-      if (_S_LocalSound) _S_LocalSound("misc/menu1.wav");
+      qc_services.S_LocalSound("misc/menu1.wav");
       m_keys_cursor--;
       if (m_keys_cursor < 0) {
         m_keys_cursor = NUMCOMMANDS - 1;
@@ -3164,7 +3061,7 @@ function M_Keys_Key(key) {
       break;
     case K_DOWNARROW:
     case K_RIGHTARROW:
-      if (_S_LocalSound) _S_LocalSound("misc/menu1.wav");
+      qc_services.S_LocalSound("misc/menu1.wav");
       m_keys_cursor++;
       if (m_keys_cursor >= NUMCOMMANDS) {
         m_keys_cursor = 0;
@@ -3179,7 +3076,7 @@ function M_Keys_Key(key) {
       break;
     case K_ENTER: {
       const keys = M_FindKeysForCommand(bindnames[m_keys_cursor][0]);
-      if (_S_LocalSound) _S_LocalSound("misc/menu2.wav");
+      qc_services.S_LocalSound("misc/menu2.wav");
       if (keys[1] !== -1) {
         M_UnbindCommand(bindnames[m_keys_cursor][0]);
       }
@@ -3188,7 +3085,7 @@ function M_Keys_Key(key) {
     }
     case K_BACKSPACE:
     case K_DEL:
-      if (_S_LocalSound) _S_LocalSound("misc/menu2.wav");
+      qc_services.S_LocalSound("misc/menu2.wav");
       M_UnbindCommand(bindnames[m_keys_cursor][0]);
       break;
   }
@@ -3216,16 +3113,14 @@ function M_Menu_Setup_f() {
   menu_state.m_entersound = true;
 
   // Initialize from current values
-  setup_myname = _cl_name ? _cl_name.string : "player";
+  setup_myname = cl_name.string;
   setup_top = setup_oldtop = (cl_color.value | 0) >> 4;
   setup_bottom = setup_oldbottom = (cl_color.value | 0) & 15;
 }
 
 function M_Setup_Draw() {
-  if (!_Draw_CachePic) return;
-
-  M_DrawTransPic(16, 4, _Draw_CachePic("gfx/qplaque.lmp"));
-  const p = _Draw_CachePic("gfx/p_multi.lmp");
+  M_DrawTransPic(16, 4, qc_services.Draw_CachePic("gfx/qplaque.lmp"));
+  const p = qc_services.Draw_CachePic("gfx/p_multi.lmp");
   M_DrawPic((320 - (p ? p.width : 0)) / 2, 4, p);
 
   M_Print(64, 40, "Your name");
@@ -3239,16 +3134,16 @@ function M_Setup_Draw() {
   M_Print(72, 124, "Accept Changes");
 
   // Draw player color preview (bigbox + menuplyr with color translation)
-  const bigbox = _Draw_CachePic("gfx/bigbox.lmp");
+  const bigbox = qc_services.Draw_CachePic("gfx/bigbox.lmp");
   M_DrawTransPic(160, 48, bigbox);
-  const menuplyr = _Draw_CachePic("gfx/menuplyr.lmp");
+  const menuplyr = qc_services.Draw_CachePic("gfx/menuplyr.lmp");
   M_BuildTranslationTable(setup_top * 16, setup_bottom * 16);
   M_DrawTransPicTranslate(172, 56, menuplyr);
 
   M_DrawCharacter(
     56,
     setup_cursor_table[setup_cursor],
-    12 + ((Math.floor(_realtime_get() * 4)) & 1),
+    12 + ((Math.floor(host_timing.realtime * 4)) & 1),
   );
 
   // Draw blinking cursor on text field
@@ -3256,7 +3151,7 @@ function M_Setup_Draw() {
     M_DrawCharacter(
       168 + 8 * setup_myname.length,
       setup_cursor_table[setup_cursor],
-      10 + ((Math.floor(_realtime_get() * 4)) & 1),
+      10 + ((Math.floor(host_timing.realtime * 4)) & 1),
     );
   }
 }
@@ -3267,14 +3162,14 @@ function M_Setup_Key(key) {
       M_Menu_MultiPlayer_f();
       break;
     case K_UPARROW:
-      if (_S_LocalSound) _S_LocalSound("misc/menu1.wav");
+      qc_services.S_LocalSound("misc/menu1.wav");
       setup_cursor--;
       if (setup_cursor < 0) {
         setup_cursor = NUM_SETUP_CMDS - 1;
       }
       break;
     case K_DOWNARROW:
-      if (_S_LocalSound) _S_LocalSound("misc/menu1.wav");
+      qc_services.S_LocalSound("misc/menu1.wav");
       setup_cursor++;
       if (setup_cursor >= NUM_SETUP_CMDS) {
         setup_cursor = 0;
@@ -3284,7 +3179,7 @@ function M_Setup_Key(key) {
       if (setup_cursor < 1) {
         return;
       }
-      if (_S_LocalSound) _S_LocalSound("misc/menu3.wav");
+      qc_services.S_LocalSound("misc/menu3.wav");
       if (setup_cursor === 1) {
         setup_top = setup_top - 1;
       }
@@ -3296,7 +3191,7 @@ function M_Setup_Key(key) {
       if (setup_cursor < 1) {
         return;
       }
-      if (_S_LocalSound) _S_LocalSound("misc/menu3.wav");
+      qc_services.S_LocalSound("misc/menu3.wav");
       if (setup_cursor === 1) {
         setup_top = setup_top + 1;
       }
@@ -3311,7 +3206,7 @@ function M_Setup_Key(key) {
 
       if (setup_cursor === 1 || setup_cursor === 2) {
         // ENTER on color items acts as RIGHT arrow (goto forward in C)
-        if (_S_LocalSound) _S_LocalSound("misc/menu3.wav");
+        qc_services.S_LocalSound("misc/menu3.wav");
         if (setup_cursor === 1) {
           setup_top = setup_top + 1;
         }
@@ -3323,7 +3218,7 @@ function M_Setup_Key(key) {
 
       // setup_cursor == 3 (Accept). As in C, send name only when it
       // changed (menu.c M_Setup_Key).
-      if (_cl_name === null || _cl_name.string !== setup_myname) {
+      if (cl_name.string !== setup_myname) {
         Cbuf_AddText('name "' + setup_myname + '"\n');
       }
       if (setup_top !== setup_oldtop || setup_bottom !== setup_oldbottom) {
@@ -3388,8 +3283,7 @@ function M_Menu_Help_f() {
 }
 
 function M_Help_Draw() {
-  if (!_Draw_CachePic) return;
-  M_DrawPic(0, 0, _Draw_CachePic("gfx/help" + help_page + ".lmp"));
+  M_DrawPic(0, 0, qc_services.Draw_CachePic("gfx/help" + help_page + ".lmp"));
 }
 
 function M_Help_Key(key) {
@@ -3487,7 +3381,7 @@ function M_Menu_Quit_f() {
   menu_state.m_state = m_quit;
   menu_state.m_entersound = true;
   m_quit_yes = false;
-  m_modal_time = _realtime_get();
+  m_modal_time = host_timing.realtime;
 }
 
 function M_Quit_Draw() {
@@ -3508,7 +3402,7 @@ function M_Quit_Draw() {
  * screen's demo loop is not a game, so it keeps playing.
  */
 function M_Quit_Yes() {
-  if (_sv.active || (_cls.state === 2 && _cls.demoplayback === false)) { // ca_connected
+  if (sv.active || (cls.state === 2 && cls.demoplayback === false)) { // ca_connected
     Cbuf_AddText("disconnect\n");
   }
   M_Menu_Main_f();
@@ -3532,7 +3426,7 @@ function M_Quit_Key(key) {
     case K_RIGHTARROW:
     case K_UPARROW:
     case K_DOWNARROW:
-      if (_S_LocalSound) _S_LocalSound("misc/menu1.wav");
+      qc_services.S_LocalSound("misc/menu1.wav");
       m_quit_yes = !m_quit_yes;
       break;
 
@@ -3567,8 +3461,6 @@ function M_Video_Key(key) {
 // PUBLIC API
 
 export function M_Init() {
-  Key_SetExternals({ M_Keydown, M_KeyRepeats, M_ToggleMenu_f });
-
   // menu.c starts at the first episode. A host that ran M_Init before (the
   // tests do) may have left the selection past a mission pack's lists
   if (com_args_state.standard_quake === false) {
@@ -3721,9 +3613,9 @@ export function M_Draw() {
 
   if (!m_recursiveDraw) {
     if (scr_state.scr_con_current) {
-      if (_Draw_ConsoleBackground) _Draw_ConsoleBackground(_vid.height);
+      qc_services.Draw_ConsoleBackground(_vid.height);
     } else {
-      if (_Draw_FadeScreen) _Draw_FadeScreen();
+      qc_services.Draw_FadeScreen();
     }
   } else {
     m_recursiveDraw = false;
@@ -3737,7 +3629,7 @@ export function M_Draw() {
   }
 
   if (menu_state.m_entersound) {
-    if (_S_LocalSound) _S_LocalSound("misc/menu2.wav");
+    qc_services.S_LocalSound("misc/menu2.wav");
     menu_state.m_entersound = false;
   }
 }
@@ -4073,7 +3965,7 @@ export function M_TouchInput(
   // answers it and other taps do nothing. Taps right after the dialog
   // opens are ignored, so a double click on "New Game" can't confirm it.
   if (Key_ModalActive()) {
-    if (_realtime_get() - m_modal_time < MODAL_TOUCH_DELAY) {
+    if (host_timing.realtime - m_modal_time < MODAL_TOUCH_DELAY) {
       return;
     }
 
@@ -4144,7 +4036,7 @@ function M_MenuClick(vx, vy, touch = false) {
   // so a tap that lands on the neighbour must not act on it. A tap on
   // another row only moves the cursor there; a tap on the cursor row acts.
   if (touch && row >= 0 && M_TouchSelectFirst(row)) {
-    if (_S_LocalSound) _S_LocalSound("misc/menu1.wav");
+    qc_services.S_LocalSound("misc/menu1.wav");
     return;
   }
 
@@ -4348,7 +4240,7 @@ function M_SliderTapFraction(vx) {
 
 // Set an Options slider (rows 4 to 8) from a fraction of its range
 function M_Options_SetSlider(item, r) {
-  if (_S_LocalSound) _S_LocalSound("misc/menu3.wav");
+  qc_services.S_LocalSound("misc/menu3.wav");
 
   switch (item) {
     case 4: // screen size, 30 to 120 in steps of 10
@@ -4375,7 +4267,7 @@ function M_Touch_Touch(vx, i) {
   m_touch_cursor = i;
 
   if (M_TouchItem_IsSlider(item) && vx >= SLIDER_TAP_LEFT) {
-    if (_S_LocalSound) _S_LocalSound("misc/menu3.wav");
+    qc_services.S_LocalSound("misc/menu3.wav");
     M_TouchItem_SetFraction(item, M_SliderTapFraction(vx));
   } else {
     M_Touch_Key(K_ENTER);
@@ -4385,7 +4277,7 @@ function M_Touch_Touch(vx, i) {
 // Quit menu touch: a tap on YES or NO answers. Taps right after the menu
 // opens are ignored, so a double tap on "Quit" can't confirm it.
 function M_Quit_Touch(vx, vy) {
-  if (_realtime_get() - m_modal_time < MODAL_TOUCH_DELAY) {
+  if (host_timing.realtime - m_modal_time < MODAL_TOUCH_DELAY) {
     return;
   }
 
@@ -4446,5 +4338,3 @@ export function M_AgentState() {
 
   return { state: menu_state.m_state, cursor: cursor, in_game: M_InGame() };
 }
-
-Key_SetExternals({ M_Keydown, M_KeyRepeats, M_ToggleMenu_f });

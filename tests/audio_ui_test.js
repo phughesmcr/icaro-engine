@@ -13,7 +13,10 @@ const gl_screen = await import("../src/games/quake/gl_screen.js");
 import { menu_state } from "../src/games/quake/menu_state.ts";
 const menu = await import("../src/games/quake/menu.js");
 const draw = await import("../src/core/gl_draw.js");
-const { cl } = await import("../src/games/quake/client.js");
+const { cl, cls } = await import("../src/games/quake/client.js");
+const { sv } = await import("../src/games/quake/server.ts");
+const { host_timing } = await import("../src/games/quake/host_state.ts");
+import { TC_BindClient, TC_Set } from "./client_bind.js";
 // CL_Host_Register binds the sound listener (cl.viewentity, cl.worldmodel)
 const { cl_listener } = await import("../src/games/quake/cl_frame.js");
 snd_dma.S_SetListener(cl_listener);
@@ -27,6 +30,8 @@ function assertEqual(actual, expected, message) {
 cmd.Cbuf_Init();
 cmd.Cmd_Init();
 keys.Key_Init();
+// keys.js reaches the menus through the GameClient
+TC_BindClient();
 
 // stand-ins for the host commands a new game issues
 const issued = [];
@@ -202,8 +207,7 @@ function sbarDraws(num, digits) {
   for (let i = 0; i < 11; i++) pics.push({ frame: i });
 
   const drawn = [];
-  sbar.Sbar_SetExternals({
-    cl: { gametype: 1 }, // GAME_DEATHMATCH: no centring offset
+  TC_BindClient({
     Draw_PicFromWad: (name) => {
       const m = /^num_(\d|minus)$/.exec(name);
       if (!m) return { name };
@@ -211,6 +215,7 @@ function sbarDraws(num, digits) {
     },
     Draw_Pic: (x, _y, pic) => drawn.push([x, pic.frame]),
   });
+  const restoreCl = TC_Set(cl, { gametype: 1 }); // GAME_DEATHMATCH: no centring offset
   sbar.Sbar_Init();
 
   // Sbar_DrawPic reads the virtual screen size, which reads devicePixelRatio
@@ -221,6 +226,8 @@ function sbarDraws(num, digits) {
     sbar.Sbar_DrawNum(24, 0, num, digits, 0);
   } finally {
     if (!hadWindow) delete globalThis.window;
+    restoreCl();
+    TC_BindClient();
   }
 
   return drawn;
@@ -259,70 +266,69 @@ Deno.test("C-8: sizeup/sizedown go through Cvar_SetValue", () => {
   cvar.Cvar_Set("viewsize", "100");
 });
 
+// A connected client of an active local server (ca_connected, sv.active):
+// returns a function that puts cls and sv back
+function serverActive() {
+  const restoreCls = TC_Set(cls, {
+    state: 2,
+    signon: 0,
+    demoplayback: false,
+  });
+  const restoreSv = TC_Set(sv, { active: true });
+  return () => {
+    restoreSv();
+    restoreCls();
+  };
+}
+
 Deno.test("C-11: New Game asks for confirmation while a server is active", () => {
   issued.length = 0;
   menu.M_Init();
-  gl_screen.SCR_SetExternals({
-    cls: { state: 2, signon: 0, demoplayback: false },
-  });
-  menu.M_SetExternals({
-    sv: { active: true },
-    key_dest_set: (v) => {
-      key_state.key_dest = v;
-    },
-    key_dest_get: () => key_state.key_dest,
-  });
+  const restore = serverActive();
+  try {
+    // answer no: nothing happens, menu stays up
+    cmd.Cmd_ExecuteString("menu_singleplayer");
+    menu.M_Keydown(keys.K_ENTER);
+    assertEqual(keys.Key_ModalActive(), true, "dialog shown");
+    keys.Key_Event(97, true); // 'a' is ignored
+    keys.Key_Event(97, false);
+    assertEqual(keys.Key_ModalActive(), true, "still waiting");
+    keys.Key_Event(110, true); // 'n'
+    keys.Key_Event(110, false);
+    assertEqual(keys.Key_ModalActive(), false, "dialog closed");
+    cmd.Cbuf_Execute();
+    assertEqual(issued.length, 0, "no new game on n");
+    assertEqual(key_state.key_dest, keys.key_menu, "menu still up");
 
-  // answer no: nothing happens, menu stays up
-  cmd.Cmd_ExecuteString("menu_singleplayer");
-  menu.M_Keydown(keys.K_ENTER);
-  assertEqual(keys.Key_ModalActive(), true, "dialog shown");
-  keys.Key_Event(97, true); // 'a' is ignored
-  keys.Key_Event(97, false);
-  assertEqual(keys.Key_ModalActive(), true, "still waiting");
-  keys.Key_Event(110, true); // 'n'
-  keys.Key_Event(110, false);
-  assertEqual(keys.Key_ModalActive(), false, "dialog closed");
-  cmd.Cbuf_Execute();
-  assertEqual(issued.length, 0, "no new game on n");
-  assertEqual(key_state.key_dest, keys.key_menu, "menu still up");
-
-  // answer yes: the new game starts
-  menu.M_Keydown(keys.K_ENTER);
-  keys.Key_Event(121, true); // 'y'
-  keys.Key_Event(121, false);
-  cmd.Cbuf_Execute();
-  assertEqual(issued.join(","), "disconnect,maxplayers,map", "new game on y");
-  assertEqual(key_state.key_dest, keys.key_game, "back in game");
-
-  menu.M_SetExternals({ sv: { active: false } });
+    // answer yes: the new game starts
+    menu.M_Keydown(keys.K_ENTER);
+    keys.Key_Event(121, true); // 'y'
+    keys.Key_Event(121, false);
+    cmd.Cbuf_Execute();
+    assertEqual(issued.join(","), "disconnect,maxplayers,map", "new game on y");
+    assertEqual(key_state.key_dest, keys.key_game, "back in game");
+  } finally {
+    restore();
+  }
 });
 
 Deno.test("C-11: Escape cancels the New Game confirmation", () => {
   issued.length = 0;
 
   menu.M_Init();
-  gl_screen.SCR_SetExternals({
-    cls: { state: 2, signon: 0, demoplayback: false },
-  });
-  menu.M_SetExternals({
-    sv: { active: true },
-    key_dest_set: (v) => {
-      key_state.key_dest = v;
-    },
-    key_dest_get: () => key_state.key_dest,
-  });
-
-  cmd.Cmd_ExecuteString("menu_singleplayer");
-  menu.M_Keydown(keys.K_ENTER);
-  keys.Key_Event(keys.K_ESCAPE, true);
-  keys.Key_Event(keys.K_ESCAPE, false);
-  cmd.Cbuf_Execute();
-  assertEqual(keys.Key_ModalActive(), false, "dialog closed");
-  assertEqual(issued.length, 0, "no new game on escape");
-  assertEqual(key_state.key_dest, keys.key_menu, "menu still up");
-
-  menu.M_SetExternals({ sv: { active: false } });
+  const restore = serverActive();
+  try {
+    cmd.Cmd_ExecuteString("menu_singleplayer");
+    menu.M_Keydown(keys.K_ENTER);
+    keys.Key_Event(keys.K_ESCAPE, true);
+    keys.Key_Event(keys.K_ESCAPE, false);
+    cmd.Cbuf_Execute();
+    assertEqual(keys.Key_ModalActive(), false, "dialog closed");
+    assertEqual(issued.length, 0, "no new game on escape");
+    assertEqual(key_state.key_dest, keys.key_menu, "menu still up");
+  } finally {
+    restore();
+  }
 });
 
 // Taps at the YES / NO choices, on an element the size of _vid. The New Game
@@ -346,19 +352,18 @@ function tapQuit(vx, vy) {
 function withNewGameMenu(fn) {
   issued.length = 0;
 
-  const clock = { now: 10 };
-  menu.M_Init();
-  gl_screen.SCR_SetExternals({
-    cls: { state: 2, signon: 0, demoplayback: false },
-  });
-  menu.M_SetExternals({
-    sv: { active: true },
-    key_dest_set: (v) => {
-      key_state.key_dest = v;
+  // menu.js reads the time from host_timing.realtime
+  const clock = {
+    get now() {
+      return host_timing.realtime;
     },
-    key_dest_get: () => key_state.key_dest,
-    realtime_get: () => clock.now,
-  });
+    set now(v) {
+      host_timing.realtime = v;
+    },
+  };
+  menu.M_Init();
+  const restore = serverActive();
+  const restoreTime = TC_Set(host_timing, { realtime: 10 });
 
   const hadWindow = "window" in globalThis;
   if (!hadWindow) globalThis.window = { devicePixelRatio: 1 };
@@ -372,7 +377,8 @@ function withNewGameMenu(fn) {
     }
 
     if (!hadWindow) delete globalThis.window;
-    menu.M_SetExternals({ sv: { active: false }, realtime_get: () => 0 });
+    restoreTime();
+    restore();
   }
 }
 
@@ -559,8 +565,8 @@ Deno.test("yes/no prompts: the mouse selects YES or NO, the wheel does not", () 
 
 Deno.test("quit YES on the title screen leaves the demo loop alone", () => {
   withNewGameMenu(() => {
-    const cls = { state: 2, demonum: -1, demoplayback: true }; // ca_connected
-    menu.M_SetExternals({ sv: { active: false }, cls });
+    const restore = TC_Set(cls, { demonum: -1, demoplayback: true });
+    const restoreSv = TC_Set(sv, { active: false });
     try {
       cmd.Cmd_ExecuteString("menu_quit");
       menu.M_Keydown(121); // 'y'
@@ -574,9 +580,8 @@ Deno.test("quit YES on the title screen leaves the demo loop alone", () => {
       cmd.Cbuf_Execute();
       assertEqual(issued.join(","), "disconnect", "remote game: disconnect");
     } finally {
-      menu.M_SetExternals({
-        cls: { state: 0, demonum: -1, demoplayback: false },
-      });
+      restoreSv();
+      restore();
     }
   });
 });

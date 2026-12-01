@@ -25,9 +25,40 @@ import { cl, cl_entities, packet_entities_t } from "./client.js";
 import { STAT_HEALTH } from "./quakedef.js";
 import { PF_FLY, PF_NOCLIP, PF_TELEPORT, PS_BOX, PS_BSP } from "./protocol.js";
 import { sv } from "./host.js";
-import { CL_MoveAngles, CL_QuantizeAngle } from "./cl_input.js";
+import { isXRActive, XR_GetAimAngles } from "../../platform/vid_state.ts";
 import { host_timing } from "./host_state.ts";
 import { cl_state } from "./cl_state.ts";
+
+// Not in C: CL_QuantizeAngle and CL_MoveAngles belong with cl_input.c's
+// CL_SendMove (cl_input.js re-exports them). Prediction must use the same
+// angles, and they live here so this module needn't import cl_input.js,
+// which imports it.
+
+const _xrAimAngles = new Float32Array(3);
+
+/**
+ * The angle the server gets back from MSG_WriteAngle16 / MSG_ReadAngle16
+ * in clc_move: truncated to 1/65536 of a turn, as a signed short.
+ */
+export function CL_QuantizeAngle(f) {
+  let s = ((f * 65536 / 360) | 0) & 65535;
+  if (s > 32767) {
+    s -= 65536;
+  }
+  return s * (360.0 / 65536);
+}
+
+/**
+ * The angles CL_SendMove sends: the view angles, or in XR the controller's
+ * aim, so weapons fire where it points. The server also moves the player
+ * along them, so prediction must use the same ones (IN-3).
+ */
+export function CL_MoveAngles() {
+  if (isXRActive() && XR_GetAimAngles(_xrAimAngles)) {
+    return _xrAimAngles;
+  }
+  return cl.viewangles;
+}
 
 // CVars
 export const cl_nopred = new cvar_t("cl_nopred", "0");

@@ -6,6 +6,7 @@ const cvar = await import("../src/core/cvar.js");
 const keys = await import("../src/core/keys.js");
 import { menu_state } from "../src/games/quake/menu_state.ts";
 const menu = await import("../src/games/quake/menu.js");
+import { TC_BindClient, TC_SetState, TC_StateTest } from "./client_bind.js";
 const host = await import("../src/games/quake/host.js");
 
 function assertEqual(actual, expected, message) {
@@ -30,14 +31,15 @@ const gl_draw = await import("../src/core/gl_draw.js");
 const mx = (x) => x - ((gl_draw.Draw_GetVirtualWidth() - 320) >> 1);
 const my = (y) => y - ((gl_draw.Draw_GetVirtualHeight() - 200) >> 1);
 const record = (x, y, p) => drawn.push(p.name + "@" + mx(x) + "," + my(y));
-menu.M_SetExternals({
-  key_dest_set: (v) => {
-    key_state.key_dest = v;
-  },
-  key_dest_get: () => key_state.key_dest,
+const FILE_STATE = {
   cls: { state: 0, demoplayback: false, demonum: -1 },
   sv: { active: false },
-  vid: { width: 320, height: 200 },
+  host_timing: { host_time: 0, realtime: 0 },
+};
+
+// Every test runs with FILE_STATE set and restores it after
+const stateTest = (name, fn) => TC_StateTest(name, FILE_STATE, fn);
+TC_BindClient({
   Draw_CachePic: pic,
   Draw_Pic: record,
   Draw_TransPic: record,
@@ -47,8 +49,6 @@ menu.M_SetExternals({
     ),
   Draw_Character: () => {},
   Draw_FadeScreen: () => {},
-  host_time_get: () => 0,
-  realtime_get: () => 0,
 });
 
 function draw() {
@@ -63,149 +63,163 @@ function mainCursor() {
   return (Number(dot.split(",")[1]) - 32) / 20;
 }
 
-Deno.test("G2: the main menu fourth item and the help command open the Help pages", () => {
-  const hadWindow = "window" in globalThis;
-  if (!hadWindow) globalThis.window = { devicePixelRatio: 1 }; // gl_draw.js sizes the 2D screen from it
-  try {
-    cmd.Cmd_ExecuteString("menu_main");
-    const rows = draw();
-    if (rows.includes("gfx/mainmenu.lmp@72,32") === false) {
-      throw new Error(
-        "main menu draws the PAK item strip, which reads HELP: " +
-          rows.join(" "),
-      );
-    }
-
-    while (mainCursor() !== 3) menu.M_Keydown(keys.K_DOWNARROW);
-    menu.M_Keydown(keys.K_ENTER);
-    assertEqual(
-      menu_state.m_state,
-      menu.m_help,
-      "Help item opens M_Menu_Help_f",
-    );
-    assertEqual(draw().join(" "), "gfx/help0.lmp@0,0", "page 0 at the origin");
-
-    // menu.c M_Help_Key: up/right go forward, down/left back, both wrap
-    menu.M_Keydown(keys.K_RIGHTARROW);
-    menu.M_Keydown(keys.K_UPARROW);
-    assertEqual(draw()[0], "gfx/help2.lmp@0,0", "two pages on");
-    menu.M_Keydown(keys.K_LEFTARROW);
-    menu.M_Keydown(keys.K_DOWNARROW);
-    menu.M_Keydown(keys.K_DOWNARROW);
-    assertEqual(draw()[0], "gfx/help5.lmp@0,0", "wraps back to the last page");
-    menu.M_Keydown(keys.K_RIGHTARROW);
-    assertEqual(
-      draw()[0],
-      "gfx/help0.lmp@0,0",
-      "wraps forward to the first page",
-    );
-
-    menu.M_Keydown(keys.K_ESCAPE);
-    assertEqual(
-      menu_state.m_state,
-      menu.m_main,
-      "Escape returns to the main menu",
-    );
-
-    cmd.Cmd_ExecuteString("help");
-    assertEqual(menu_state.m_state, menu.m_help, "help command");
-    menu.M_Keydown(keys.K_RIGHTARROW);
-    cmd.Cmd_ExecuteString("help");
-    assertEqual(draw()[0], "gfx/help0.lmp@0,0", "reopening starts at page 0");
-
-    // In a game the port adds Continue above the C rows: only that row
-    // comes from the custom image
-    menu.M_SetExternals({ sv: { active: true } });
-    cmd.Cmd_ExecuteString("menu_main");
-    const inGame = draw();
-    for (
-      const want of [
-        "gfx/mainmenu_ext.lmp@72,32[0+21]",
-        "gfx/mainmenu.lmp@72,52",
-      ]
-    ) {
-      if (inGame.includes(want) === false) {
+stateTest(
+  "G2: the main menu fourth item and the help command open the Help pages",
+  () => {
+    const hadWindow = "window" in globalThis;
+    if (!hadWindow) globalThis.window = { devicePixelRatio: 1 }; // gl_draw.js sizes the 2D screen from it
+    try {
+      cmd.Cmd_ExecuteString("menu_main");
+      const rows = draw();
+      if (rows.includes("gfx/mainmenu.lmp@72,32") === false) {
         throw new Error(
-          "in-game main menu lacks " + want + ": " + inGame.join(" "),
+          "main menu draws the PAK item strip, which reads HELP: " +
+            rows.join(" "),
         );
       }
+
+      while (mainCursor() !== 3) menu.M_Keydown(keys.K_DOWNARROW);
+      menu.M_Keydown(keys.K_ENTER);
+      assertEqual(
+        menu_state.m_state,
+        menu.m_help,
+        "Help item opens M_Menu_Help_f",
+      );
+      assertEqual(
+        draw().join(" "),
+        "gfx/help0.lmp@0,0",
+        "page 0 at the origin",
+      );
+
+      // menu.c M_Help_Key: up/right go forward, down/left back, both wrap
+      menu.M_Keydown(keys.K_RIGHTARROW);
+      menu.M_Keydown(keys.K_UPARROW);
+      assertEqual(draw()[0], "gfx/help2.lmp@0,0", "two pages on");
+      menu.M_Keydown(keys.K_LEFTARROW);
+      menu.M_Keydown(keys.K_DOWNARROW);
+      menu.M_Keydown(keys.K_DOWNARROW);
+      assertEqual(
+        draw()[0],
+        "gfx/help5.lmp@0,0",
+        "wraps back to the last page",
+      );
+      menu.M_Keydown(keys.K_RIGHTARROW);
+      assertEqual(
+        draw()[0],
+        "gfx/help0.lmp@0,0",
+        "wraps forward to the first page",
+      );
+
+      menu.M_Keydown(keys.K_ESCAPE);
+      assertEqual(
+        menu_state.m_state,
+        menu.m_main,
+        "Escape returns to the main menu",
+      );
+
+      cmd.Cmd_ExecuteString("help");
+      assertEqual(menu_state.m_state, menu.m_help, "help command");
+      menu.M_Keydown(keys.K_RIGHTARROW);
+      cmd.Cmd_ExecuteString("help");
+      assertEqual(draw()[0], "gfx/help0.lmp@0,0", "reopening starts at page 0");
+
+      // In a game the port adds Continue above the C rows: only that row
+      // comes from the custom image
+      TC_SetState({ sv: { active: true } });
+      cmd.Cmd_ExecuteString("menu_main");
+      const inGame = draw();
+      for (
+        const want of [
+          "gfx/mainmenu_ext.lmp@72,32[0+21]",
+          "gfx/mainmenu.lmp@72,52",
+        ]
+      ) {
+        if (inGame.includes(want) === false) {
+          throw new Error(
+            "in-game main menu lacks " + want + ": " + inGame.join(" "),
+          );
+        }
+      }
+      while (mainCursor() !== 4) menu.M_Keydown(keys.K_DOWNARROW);
+      menu.M_Keydown(keys.K_ENTER);
+      assertEqual(
+        menu_state.m_state,
+        menu.m_help,
+        "in game, Help is the fifth row",
+      );
+      TC_SetState({ sv: { active: false } });
+
+      cmd.Cmd_ExecuteString("menu_credits");
+      assertEqual(
+        menu_state.m_state,
+        menu.m_credits,
+        "the credits screen stays on menu_credits",
+      );
+
+      // Port addition: Credits is the last Options row, so mouse and touch
+      // players can still reach it
+      cmd.Cmd_ExecuteString("menu_options");
+      menu.M_Keydown(keys.K_UPARROW); // the cursor starts on row 0, so this wraps to the last row
+      menu.M_Keydown(keys.K_ENTER);
+      assertEqual(
+        menu_state.m_state,
+        menu.m_credits,
+        "Options last row opens Credits",
+      );
+      menu.M_Keydown(keys.K_ESCAPE);
+      assertEqual(
+        menu_state.m_state,
+        menu.m_options,
+        "Escape returns to Options",
+      );
+    } finally {
+      TC_SetState({ sv: { active: false } });
+      key_state.key_dest = keys.key_game;
+      if (!hadWindow) delete globalThis.window;
     }
-    while (mainCursor() !== 4) menu.M_Keydown(keys.K_DOWNARROW);
-    menu.M_Keydown(keys.K_ENTER);
-    assertEqual(
-      menu_state.m_state,
-      menu.m_help,
-      "in game, Help is the fifth row",
-    );
-    menu.M_SetExternals({ sv: { active: false } });
+  },
+);
 
-    cmd.Cmd_ExecuteString("menu_credits");
-    assertEqual(
-      menu_state.m_state,
-      menu.m_credits,
-      "the credits screen stays on menu_credits",
-    );
+stateTest(
+  "G4: Game Options has frag limit and time limit rows that step and wrap as in C",
+  () => {
+    const oldFrag = host.fraglimit.string;
+    const oldTime = host.timelimit.string;
+    try {
+      cvar.Cvar_Set("fraglimit", "0");
+      cvar.Cvar_Set("timelimit", "0");
+      cmd.Cmd_ExecuteString("menu_gameoptions");
 
-    // Port addition: Credits is the last Options row, so mouse and touch
-    // players can still reach it
-    cmd.Cmd_ExecuteString("menu_options");
-    menu.M_Keydown(keys.K_UPARROW); // the cursor starts on row 0, so this wraps to the last row
-    menu.M_Keydown(keys.K_ENTER);
-    assertEqual(
-      menu_state.m_state,
-      menu.m_credits,
-      "Options last row opens Credits",
-    );
-    menu.M_Keydown(keys.K_ESCAPE);
-    assertEqual(
-      menu_state.m_state,
-      menu.m_options,
-      "Escape returns to Options",
-    );
-  } finally {
-    menu.M_SetExternals({ sv: { active: false } });
-    key_state.key_dest = keys.key_game;
-    if (!hadWindow) delete globalThis.window;
-  }
-});
+      // cursor row 5 is Frag Limit (cursor table y 88), row 6 Time Limit (96)
+      for (let i = 0; i < 5; i++) menu.M_Keydown(keys.K_DOWNARROW);
+      menu.M_Keydown(keys.K_RIGHTARROW);
+      assertEqual(host.fraglimit.value, 10, "frag limit steps by 10");
+      menu.M_Keydown(keys.K_LEFTARROW);
+      menu.M_Keydown(keys.K_LEFTARROW);
+      assertEqual(host.fraglimit.value, 100, "below 0 wraps to 100");
+      menu.M_Keydown(keys.K_RIGHTARROW);
+      assertEqual(host.fraglimit.value, 0, "above 100 wraps to 0");
 
-Deno.test("G4: Game Options has frag limit and time limit rows that step and wrap as in C", () => {
-  const oldFrag = host.fraglimit.string;
-  const oldTime = host.timelimit.string;
-  try {
-    cvar.Cvar_Set("fraglimit", "0");
-    cvar.Cvar_Set("timelimit", "0");
-    cmd.Cmd_ExecuteString("menu_gameoptions");
+      menu.M_Keydown(keys.K_DOWNARROW);
+      menu.M_Keydown(keys.K_RIGHTARROW);
+      assertEqual(host.timelimit.value, 5, "time limit steps by 5");
+      menu.M_Keydown(keys.K_LEFTARROW);
+      menu.M_Keydown(keys.K_LEFTARROW);
+      assertEqual(host.timelimit.value, 60, "below 0 wraps to 60");
+      menu.M_Keydown(keys.K_RIGHTARROW);
+      assertEqual(host.timelimit.value, 0, "above 60 wraps to 0");
 
-    // cursor row 5 is Frag Limit (cursor table y 88), row 6 Time Limit (96)
-    for (let i = 0; i < 5; i++) menu.M_Keydown(keys.K_DOWNARROW);
-    menu.M_Keydown(keys.K_RIGHTARROW);
-    assertEqual(host.fraglimit.value, 10, "frag limit steps by 10");
-    menu.M_Keydown(keys.K_LEFTARROW);
-    menu.M_Keydown(keys.K_LEFTARROW);
-    assertEqual(host.fraglimit.value, 100, "below 0 wraps to 100");
-    menu.M_Keydown(keys.K_RIGHTARROW);
-    assertEqual(host.fraglimit.value, 0, "above 100 wraps to 0");
-
-    menu.M_Keydown(keys.K_DOWNARROW);
-    menu.M_Keydown(keys.K_RIGHTARROW);
-    assertEqual(host.timelimit.value, 5, "time limit steps by 5");
-    menu.M_Keydown(keys.K_LEFTARROW);
-    menu.M_Keydown(keys.K_LEFTARROW);
-    assertEqual(host.timelimit.value, 60, "below 0 wraps to 60");
-    menu.M_Keydown(keys.K_RIGHTARROW);
-    assertEqual(host.timelimit.value, 0, "above 60 wraps to 0");
-
-    // nine rows: down three more times wraps back to Begin Game (row 0)
-    menu.M_Keydown(keys.K_DOWNARROW);
-    menu.M_Keydown(keys.K_DOWNARROW);
-    menu.M_Keydown(keys.K_DOWNARROW);
-    const oldFragValue = host.fraglimit.value;
-    menu.M_Keydown(keys.K_RIGHTARROW); // no-op on Begin Game
-    assertEqual(host.fraglimit.value, oldFragValue, "row 0 ignores arrows");
-  } finally {
-    cvar.Cvar_Set("fraglimit", oldFrag);
-    cvar.Cvar_Set("timelimit", oldTime);
-    key_state.key_dest = keys.key_game;
-  }
-});
+      // nine rows: down three more times wraps back to Begin Game (row 0)
+      menu.M_Keydown(keys.K_DOWNARROW);
+      menu.M_Keydown(keys.K_DOWNARROW);
+      menu.M_Keydown(keys.K_DOWNARROW);
+      const oldFragValue = host.fraglimit.value;
+      menu.M_Keydown(keys.K_RIGHTARROW); // no-op on Begin Game
+      assertEqual(host.fraglimit.value, oldFragValue, "row 0 ignores arrows");
+    } finally {
+      cvar.Cvar_Set("fraglimit", oldFrag);
+      cvar.Cvar_Set("timelimit", oldTime);
+      key_state.key_dest = keys.key_game;
+    }
+  },
+);

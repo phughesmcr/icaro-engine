@@ -16,19 +16,22 @@ import { clc_delta, clc_move, PE_UPDATE_BACKUP } from "./protocol.js";
 import { ca_connected, cl, cls, kbutton_t, SIGNONS } from "./client.js";
 import { anglemod } from "../../core/mathlib.ts";
 import { V_StartPitchDrift, V_StopPitchDrift } from "./view.js";
-import { CL_Disconnect, lookspring, lookstrafe } from "./cl_main.js";
+import { cl_forwardspeed, lookspring, lookstrafe } from "./cl_shared.js";
+import { cl_state } from "./cl_state.ts";
 import { IN_Move, INPUT_RegisterPort } from "../../platform/input_port.ts";
 import { NET_SendUnreliableMessage } from "../../core/net_main.js";
 import {
   CL_GetServerSequence,
   CL_GetValidSequence,
+  CL_MoveAngles,
+  CL_QuantizeAngle,
   CL_StoreCommand,
 } from "./cl_pred.js";
-import { isXRActive, XR_GetAimAngles } from "../../platform/vid_state.ts";
 import { host_timing } from "./host_state.ts";
 
-// Pre-allocated array for XR aim angles (Golden Rule #4)
-const _xrAimAngles = new Float32Array(3);
+// cl_input.c's, defined in cl_shared.js and cl_pred.js so the client's lower
+// modules needn't import this one
+export { cl_forwardspeed, CL_MoveAngles, CL_QuantizeAngle };
 
 // Cached buffers for CL_SendMove (Golden Rule #4)
 const _sendmove_data = new Uint8Array(128);
@@ -322,13 +325,6 @@ export const cl_upspeed = new cvar_t(
   false,
   URL_SAFE,
 );
-export const cl_forwardspeed = new cvar_t(
-  "cl_forwardspeed",
-  "200",
-  true,
-  false,
-  URL_SAFE,
-);
 export const cl_backspeed = new cvar_t(
   "cl_backspeed",
   "200",
@@ -484,18 +480,6 @@ export function CL_BaseMove(cmd) {
 }
 
 /**
- * The angle the server gets back from MSG_WriteAngle16 / MSG_ReadAngle16
- * in clc_move: truncated to 1/65536 of a turn, as a signed short.
- */
-export function CL_QuantizeAngle(f) {
-  let s = ((f * 65536 / 360) | 0) & 65535;
-  if (s > 32767) {
-    s -= 65536;
-  }
-  return s * (360.0 / 65536);
-}
-
-/**
  * Ironwail CL_AccumulateCmd (Spike: split from CL_SendCmd): turns the view
  * on a render frame that runs no network tick, so mouse look follows every
  * frame (host.js _Host_NetFrame). A tick frame turns it in CL_SendCmd.
@@ -533,18 +517,6 @@ export function CL_AccumulateCmd() {
   cmd.upmove = 0;
   IN_Move(cmd);
   return true;
-}
-
-/**
- * The angles CL_SendMove sends: the view angles, or in XR the controller's
- * aim, so weapons fire where it points. The server also moves the player
- * along them, so prediction must use the same ones (IN-3).
- */
-export function CL_MoveAngles() {
-  if (isXRActive() && XR_GetAimAngles(_xrAimAngles)) {
-    return _xrAimAngles;
-  }
-  return cl.viewangles;
 }
 
 export function CL_SendMove(cmd) {
@@ -639,7 +611,7 @@ export function CL_SendMove(cmd) {
 
   if (NET_SendUnreliableMessage(cls.netcon, buf) === -1) {
     Con_Printf("CL_SendMove: lost server connection\n");
-    CL_Disconnect();
+    cl_state.CL_Disconnect();
   }
 }
 

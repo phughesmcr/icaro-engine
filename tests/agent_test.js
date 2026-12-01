@@ -12,6 +12,7 @@ const menu = await import("../src/games/quake/menu.js");
 const input = await import("../src/games/quake/cl_input.js");
 const client = await import("../src/games/quake/client.js");
 const agent = await import("../src/games/quake/agent.js");
+import { TC_BindClient, TC_RestoreState, TC_SetState } from "./client_bind.js";
 
 globalThis.window = { devicePixelRatio: 1 }; // gl_draw.js sizes the console from it
 cmd.Cbuf_Init();
@@ -220,16 +221,8 @@ Deno.test("agent: async calls run one at a time in call order", async () => {
 });
 
 Deno.test("agent: menus are described as text", () => {
-  let dest = keys.key_game;
-  menu.M_SetExternals({
-    key_dest_get: () => dest,
-    key_dest_set: (v) => {
-      dest = v;
-      key_state.key_dest = v;
-    },
-    cls: client.cls,
-    sv: { active: false },
-  });
+  TC_BindClient();
+  TC_SetState({ sv: { active: false } });
   try {
     menu.M_Menu_Main_f();
     assert(
@@ -253,6 +246,7 @@ Deno.test("agent: menus are described as text", () => {
     );
   } finally {
     key_state.key_dest = keys.key_game;
+    TC_RestoreState();
   }
 
   assert(agent.Agent_UIText() === "ui=game", "back in game");

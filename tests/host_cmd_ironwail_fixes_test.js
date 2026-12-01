@@ -23,6 +23,10 @@ const gl_model = await import("../src/core/gl_model.js");
 const server = await import("../src/games/quake/server.ts");
 const client = await import("../src/games/quake/client.js");
 const demo = await import("../src/games/quake/cl_demo.js");
+// The client's lower modules no longer import cl_main.js (CL_Host_Register
+// does); load it and give cl_state its calls as CL_Init would
+const { TC_InitClMain } = await import("./client_bind.js");
+await TC_InitClMain();
 const { svc_setangle } = await import("../src/games/quake/protocol.js");
 const consolejs = await import("../src/core/console.js");
 

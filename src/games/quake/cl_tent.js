@@ -376,3 +376,14 @@ export function CL_UpdateTEnts() {
     }
   }
 }
+
+/**
+ * Quake's temp entities (docs/engine-interfaces.md 2.7 TempEntities), for the
+ * game module's protocol.tempEntities. The engine client calls them through
+ * game_client_state.tempEntities.
+ */
+export const quakeTempEntities = {
+  init: CL_InitTEnts,
+  parse: CL_ParseTEnt,
+  update: CL_UpdateTEnts,
+};

@@ -7,6 +7,7 @@ const common = await import("../src/core/common.js");
 const keys = await import("../src/core/keys.js");
 import { menu_state } from "../src/games/quake/menu_state.ts";
 const menu = await import("../src/games/quake/menu.js");
+import { TC_BindClient } from "./client_bind.js";
 const sys = await import("../src/platform/sys.ts");
 
 function assertEqual(actual, expected, message) {
@@ -285,7 +286,7 @@ function initMenu() {
     keys.Key_Init();
     menu.M_Init();
     // The lobby helpers net_main.js injects, as they behave over WebTransport
-    menu.M_SetExternals({
+    TC_BindClient({
       NET_CreateRoom: fakeCreateRoom,
       NET_MultiplayerAvailable: () => true,
       NET_LobbyServer: () => sys.Sys_LobbyURL(),
@@ -293,10 +294,6 @@ function initMenu() {
         room.port != null ?
           sys.Sys_ConnectURL(lobby, null, Number(room.port)) :
           sys.Sys_ConnectURL(lobby, room.id, null),
-      key_dest_set: (v) => {
-        key_state.key_dest = v;
-      },
-      key_dest_get: () => key_state.key_dest,
     });
     menuReady = true;
   }

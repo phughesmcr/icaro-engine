@@ -29,6 +29,9 @@ import {
   CL_StoreCommand,
 } from "../src/games/quake/cl_pred.js";
 import { host_timing } from "../src/games/quake/host_state.ts";
+// cl_main.js registers the input port; the client's lower modules no longer
+// import it (CL_Host_Register does)
+import "../src/games/quake/cl_main.js";
 
 const I = HOST_NETINTERVAL;
 

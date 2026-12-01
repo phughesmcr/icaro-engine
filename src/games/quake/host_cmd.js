@@ -119,9 +119,12 @@ import { qcvm } from "../../core/progs_state.ts";
 import { cmd_state } from "../../core/cmd_state.ts";
 import { key_state } from "../../core/key_state.ts";
 import { parse_state } from "../../core/parse_state.ts";
+import { game_client_state } from "../../core/game_client.ts";
 
 // Client and autosave hooks registered by cl_host.js (and client modules) so
-// dedicated servers never import cl_main, cl_demo, gl_screen, or autosave.
+// dedicated servers never import cl_main, cl_demo, or autosave. The screen
+// (the loading plaque, modal prompts) is the game client's
+// (game_client_state.client, null on a dedicated server).
 let _clHooks = {
   cl_color: { value: 0 },
   cl_name: { string: "player" },
@@ -129,8 +132,6 @@ let _clHooks = {
   CL_EstablishConnection: null,
   CL_NextDemo: null,
   CL_StopPlayback: null,
-  SCR_BeginLoadingPlaque: null,
-  SCR_ModalMessage: null,
   Autosave_Consume: null,
   Autosave_OfferDecision: null,
   Autosave_ReadMeta: null,
@@ -138,7 +139,13 @@ let _clHooks = {
   Autosave_WriteMeta: null,
 };
 
-/** Registers client/screen/autosave hooks used by host commands. */
+/** gl_screen.c SCR_BeginLoadingPlaque, through the game client if there is one */
+function SCR_BeginLoadingPlaque() {
+  const client = game_client_state.client;
+  if (client !== null) client.beginLoadingPlaque();
+}
+
+/** Registers client/autosave hooks used by host commands. */
 export function Host_Cmd_SetClientHooks(hooks) {
   _clHooks = { ..._clHooks, ...hooks };
 }
@@ -557,9 +564,7 @@ function Host_Map_f() {
   server_context.Host_ShutdownServer(false);
 
   key_state.key_dest = key_game; // remove console or menu
-  if (_clHooks.SCR_BeginLoadingPlaque !== null) {
-    _clHooks.SCR_BeginLoadingPlaque();
-  }
+  SCR_BeginLoadingPlaque();
 
   cls.mapstring = "";
   for (let i = 0; i < Cmd_Argc(); i++) {
@@ -666,9 +671,7 @@ function Host_Reconnect_f() {
     return;
   }
 
-  if (_clHooks.SCR_BeginLoadingPlaque !== null) {
-    _clHooks.SCR_BeginLoadingPlaque();
-  }
+  SCR_BeginLoadingPlaque();
   cls.signon = 0; // need new connection messages
 }
 
@@ -1520,15 +1523,14 @@ export function Host_MaybeOfferContinue() {
   if (decision === "wait") return false;
   if (decision === "skip") return true;
 
-  if (_clHooks.SCR_ModalMessage === null) return true;
-  _clHooks.SCR_ModalMessage("Continue your last game?\n", function (yes) {
+  const client = game_client_state.client;
+  if (client === null) return true;
+  client.modalMessage("Continue your last game?\n", function (yes) {
     if (_clHooks.Autosave_Consume !== null) _clHooks.Autosave_Consume();
     if (yes !== true) return;
 
     key_state.key_dest = key_game;
-    if (_clHooks.SCR_BeginLoadingPlaque !== null) {
-      _clHooks.SCR_BeginLoadingPlaque();
-    }
+    SCR_BeginLoadingPlaque();
     Cbuf_AddText("load " + _clHooks.AUTOSAVE_SLOT + "\n");
   });
   return true;

@@ -8,7 +8,8 @@ globalThis.window = { devicePixelRatio: 1 }; // gl_draw.js sizes the virtual scr
 import { scr_state } from "../src/games/quake/scr_state.ts";
 const scr = await import("../src/games/quake/gl_screen.js");
 const host = await import("../src/games/quake/host.js");
-const { client_static_t } = await import("../src/games/quake/client.js");
+const { client_static_t, cl } = await import("../src/games/quake/client.js");
+import { TC_RestoreState, TC_SetState } from "./client_bind.js";
 const cmd = await import("../src/core/cmd.js");
 const con = await import("../src/core/console.js");
 
@@ -23,9 +24,10 @@ function assertEqual(actual, expected, message) {
 }
 
 Deno.test("the console slides at the same speed at any host_timescale", () => {
-  const cl = { intermission: 0, paused: false, worldmodel: null, time: 0 };
-  const cls = { state: 2, signon: 4, demoplayback: false };
-  scr.SCR_SetExternals({ cl, cls });
+  TC_SetState({
+    cl: { intermission: 0, paused: false, worldmodel: null, time: 0 },
+    cls: { state: 2, signon: 4, demoplayback: false },
+  });
 
   const savedScale = host.host_timescale.value;
   const savedFrametime = host_timing.host_frametime;
@@ -52,6 +54,7 @@ Deno.test("the console slides at the same speed at any host_timescale", () => {
   } finally {
     host.host_timescale.value = savedScale;
     host_timing.host_frametime = savedFrametime;
+    TC_RestoreState();
   }
 });
 

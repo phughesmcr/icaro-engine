@@ -15,6 +15,10 @@ const { CL_ParseServerMessage } = await import(
   "../src/games/quake/cl_parse.js"
 );
 const demo = await import("../src/games/quake/cl_demo.js");
+// The client's lower modules no longer import cl_main.js (CL_Host_Register
+// does); load it and give cl_state its calls as CL_Init would
+const { TC_InitClMain } = await import("./client_bind.js");
+await TC_InitClMain();
 const { cls } = await import("../src/games/quake/client.js");
 const { vid } = await import("../src/platform/browser/vid.js");
 const {

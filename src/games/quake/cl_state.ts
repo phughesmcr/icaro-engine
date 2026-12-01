@@ -1,6 +1,7 @@
 // The client globals the client modules share: cl_numvisedicts (cl_main.c,
 // extern'd in client.h) and QuakeWorld's cl_playerindex (QW cl_parse.c), plus
-// two Icaro prediction flags and the renderer the client was registered with.
+// two Icaro prediction flags, the renderer the client was registered with, and
+// the three cl_main.c functions the client's lower modules call.
 // In C each is a plain global; here they are the fields of one object the
 // client owns, under the C names, so the code still reads against the
 // reference.
@@ -36,7 +37,19 @@ export interface cl_state_t {
    * or null for a host that draws nothing (the headless host, decision 4).
    */
   cl_renderer: Renderer | null;
+  /**
+   * cl_main.c CL_Disconnect (extern'd in client.h), for cl_input.js,
+   * cl_demo.js and cl_parse.js, which don't import cl_main.js (it imports
+   * them). CL_Init sets it; before that it does nothing.
+   */
+  CL_Disconnect: () => void;
+  /** cl_main.c CL_ClearState, for cl_parse.js; set by CL_Init */
+  CL_ClearState: () => void;
+  /** cl_main.c CL_SignonReply, for cl_parse.js; set by CL_Init */
+  CL_SignonReply: () => void;
 }
+
+function CL_NotInitialised(): void {}
 
 /** The client state (WinQuake cl_main.c and QW cl_parse.c globals). */
 export const cl_state: cl_state_t = {
@@ -45,4 +58,7 @@ export const cl_state: cl_state_t = {
   cl_simonground: -1,
   cl_prediction_active: false,
   cl_renderer: null,
+  CL_Disconnect: CL_NotInitialised,
+  CL_ClearState: CL_NotInitialised,
+  CL_SignonReply: CL_NotInitialised,
 };

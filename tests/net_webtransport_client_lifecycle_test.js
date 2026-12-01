@@ -145,6 +145,7 @@ Deno.test("MENU-4: an accepted connection clears the Join menu error return", as
   const cmd = await import("../src/core/cmd.js");
   const menu = await import("../src/games/quake/menu.js");
   const sys = await import("../src/platform/sys.ts");
+  const { TC_BindClient } = await import("./client_bind.js");
   const saved = {};
   for (const name of ["location", "history"]) saved[name] = globalThis[name];
   globalThis.location = {
@@ -159,7 +160,7 @@ Deno.test("MENU-4: an accepted connection clears the Join menu error return", as
     cmd.Cbuf_Init();
     cmd.Cmd_Init();
     menu.M_Init();
-    menu.M_SetExternals({
+    TC_BindClient({
       // The lobby helpers net_main.js injects, as they behave over WebTransport
       NET_QueryRooms: () =>
         Promise.resolve([{
@@ -172,10 +173,6 @@ Deno.test("MENU-4: an accepted connection clears the Join menu error return", as
       NET_LobbyServer: () => sys.Sys_LobbyURL(),
       NET_LobbyJoinURL: (lobby, roomId) =>
         sys.Sys_ConnectURL(lobby, roomId, null),
-      key_dest_set: (v) => {
-        key_state.key_dest = v;
-      },
-      key_dest_get: () => key_state.key_dest,
     });
     cmd.Cmd_ExecuteString("menu_lanconfig");
     await delay(0);

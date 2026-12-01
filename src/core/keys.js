@@ -109,6 +109,7 @@ import {
   key_message,
 } from "../platform/input_port.ts";
 import { key_state } from "./key_state.ts";
+import { game_client_state } from "./game_client.ts";
 import { con_state } from "./con_state.ts";
 
 export {
@@ -366,6 +367,21 @@ const keynames = [
 
 // LINE TYPING INTO THE CONSOLE
 
+// The game's menus (Quake: menu.js), through its GameClient: none before the
+// client registers, as on a dedicated server
+function M_Keydown(key) {
+  const client = game_client_state.client;
+  if (client !== null) client.keydown(key);
+}
+function M_KeyRepeats(key) {
+  const client = game_client_state.client;
+  return client !== null && client.keyRepeats(key);
+}
+function M_ToggleMenu_f() {
+  const client = game_client_state.client;
+  if (client !== null) client.toggleMenu();
+}
+
 // External references we need
 // These are set by other modules to avoid circular imports
 let _cls = { state: 0, demoplayback: false, signon: 0 };
@@ -374,10 +390,6 @@ let _Draw_GetVirtualWidth = () => _realVid.width;
 let _Draw_GetVirtualHeight = () => _realVid.height;
 let _Draw_SetCanvasScale = null;
 let _scr_conscale = { value: 0 };
-let _SCR_UpdateScreen = null;
-let _M_Keydown = null;
-let _M_KeyRepeats = () => false;
-let _M_ToggleMenu_f = null;
 const _vid = {
   get width() {
     return _Draw_GetVirtualWidth();
@@ -400,12 +412,6 @@ export function Key_SetExternals(externals) {
     _Draw_SetCanvasScale = externals.Draw_SetCanvasScale;
   }
   if (externals.scr_conscale) _scr_conscale = externals.scr_conscale;
-  if (externals.SCR_UpdateScreen) {
-    _SCR_UpdateScreen = externals.SCR_UpdateScreen;
-  }
-  if (externals.M_Keydown) _M_Keydown = externals.M_Keydown;
-  if (externals.M_KeyRepeats) _M_KeyRepeats = externals.M_KeyRepeats;
-  if (externals.M_ToggleMenu_f) _M_ToggleMenu_f = externals.M_ToggleMenu_f;
 }
 
 // The chat buffer (chat_buffer, team_message) is key_state's (key_state.ts)
@@ -813,8 +819,9 @@ function Key_Console(key) {
       History_Save();
 
       // force an update, because the command may take some time
-      if (_cls.state === 0 && _SCR_UpdateScreen !== null) { // ca_disconnected
-        _SCR_UpdateScreen();
+      const client = game_client_state.client;
+      if (_cls.state === 0 && client !== null) { // ca_disconnected
+        client.updateScreen();
       }
       return;
     }
@@ -1355,7 +1362,7 @@ export function Key_Event(key, down) {
       // (Ironwail M_Keydown; id ignored all repeats in menus)
       if (
         !(consolekeys[key] && Key_ConsoleActive()) &&
-        !(key_state.key_dest === key_menu && _M_KeyRepeats(key))
+        !(key_state.key_dest === key_menu && M_KeyRepeats(key))
       ) {
         return; // ignore most autorepeats
       }
@@ -1381,11 +1388,11 @@ export function Key_Event(key, down) {
         Key_Message(key);
         break;
       case key_menu:
-        if (_M_Keydown !== null) _M_Keydown(key);
+        M_Keydown(key);
         break;
       case key_game:
       case key_console:
-        if (_M_ToggleMenu_f !== null) _M_ToggleMenu_f();
+        M_ToggleMenu_f();
         break;
       default:
         Sys_Error("Bad key_dest");
@@ -1420,7 +1427,7 @@ export function Key_Event(key, down) {
     _cls.demoplayback && down && consolekeys[key] &&
     key_state.key_dest === key_game
   ) {
-    if (_M_ToggleMenu_f !== null) _M_ToggleMenu_f();
+    M_ToggleMenu_f();
     return;
   }
 
@@ -1458,7 +1465,7 @@ export function Key_Event(key, down) {
       Key_Message(key);
       break;
     case key_menu:
-      if (_M_Keydown !== null) _M_Keydown(key);
+      M_Keydown(key);
       break;
     case key_game:
     case key_console:
