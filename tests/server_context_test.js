@@ -12,6 +12,8 @@ import {
 } from "../src/games/quake/host.js";
 import { SV_DropClient } from "../src/games/quake/sv_main.js";
 import { sv, svs } from "../src/games/quake/server.js";
+import { SV_RunClients } from "../src/games/quake/sv_user.js";
+import { SV_TestState } from "./sv_test_state.js";
 
 Deno.test("server_context: every slot is its owner's", () => {
   const expected = {
@@ -27,5 +29,25 @@ Deno.test("server_context: every slot is its owner's", () => {
     if (server_context[name] !== value) {
       throw new Error(`server_context.${name} is not its owner's`);
     }
+  }
+});
+
+Deno.test("SV_RunClients drops a client whose connection fails through server_context", () => {
+  const client = { active: true, netconnection: {}, edict: {} };
+  const dropped = [];
+  const restore = SV_TestState({
+    svs: { maxclients: 1, clients: [client] },
+    user: { NET_GetMessage: () => -1 },
+  });
+  const oldDrop = server_context.SV_DropClient;
+  server_context.SV_DropClient = (crash) => dropped.push(crash);
+  try {
+    SV_RunClients();
+  } finally {
+    server_context.SV_DropClient = oldDrop;
+    restore();
+  }
+  if (dropped.length !== 1 || dropped[0] !== false) {
+    throw new Error(`expected one SV_DropClient(false), got ${dropped}`);
   }
 });
