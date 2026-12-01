@@ -2329,10 +2329,12 @@ export function R_DrawWaterSurfaces() {
 
     waterchain = null;
   } else {
-    if (!cl_ref || !cl_ref.worldmodel) return;
+    // r_world.worldmodel is a getter: read it once, not per texture
+    const worldmodel = cl_ref !== null ? cl_ref.worldmodel : null;
+    if (worldmodel === null || worldmodel === undefined) return;
 
-    for (let i = 0; i < cl_ref.worldmodel.numtextures; i++) {
-      const t = cl_ref.worldmodel.textures[i];
+    for (let i = 0; i < worldmodel.numtextures; i++) {
+      const t = worldmodel.textures[i];
       if (!t) continue;
 
       let s = t.texturechain;
@@ -2365,8 +2367,10 @@ export function R_DrawWaterSurfaces() {
 let _markleaves_solid = new Uint8Array(4096);
 
 export function R_MarkLeaves() {
-  const cl_ref = r_world;
-  if (!cl_ref || !cl_ref.worldmodel) return;
+  // r_world.worldmodel is a getter (cl_frame.js cl_world): read it once, not
+  // twice per leaf in the loop below.
+  const worldmodel = r_world !== null ? r_world.worldmodel : null;
+  if (worldmodel === null || worldmodel === undefined) return;
 
   if (r_oldviewleaf === r_viewleaf && !r_novis.value) {
     _visibilityNeedsUpdate = false;
@@ -2386,7 +2390,7 @@ export function R_MarkLeaves() {
   let vis;
   if (r_novis.value || r_viewleaf == null) {
     // mark everything visible (also when r_viewleaf is null - player outside map)
-    const numBytes = (cl_ref.worldmodel.numleafs + 7) >> 3;
+    const numBytes = (worldmodel.numleafs + 7) >> 3;
     if (_markleaves_solid.length < numBytes) {
       _markleaves_solid = new Uint8Array(numBytes);
     }
@@ -2394,14 +2398,14 @@ export function R_MarkLeaves() {
     _markleaves_solid.fill(0xff, 0, numBytes);
     vis = _markleaves_solid;
   } else {
-    vis = Mod_LeafPVS(r_viewleaf, cl_ref.worldmodel);
+    vis = Mod_LeafPVS(r_viewleaf, worldmodel);
   }
 
   if (!vis) return;
 
-  for (let i = 0; i < cl_ref.worldmodel.numleafs; i++) {
+  for (let i = 0; i < worldmodel.numleafs; i++) {
     if (vis[i >> 3] & (1 << (i & 7))) {
-      let node = cl_ref.worldmodel.leafs[i + 1];
+      let node = worldmodel.leafs[i + 1];
       if (!node) continue;
 
       while (node) {
