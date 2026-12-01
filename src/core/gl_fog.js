@@ -398,20 +398,20 @@ export function Fog_SetupFrame(scene) {
     return;
   }
 
-  if (density > 0) {
-    if (_threeFog === null) {
-      _threeFog = new THREE.FogExp2(0x000000, 0);
-    }
-    _threeFog.color.setRGB(c[0], c[1], c[2], THREE.SRGBColorSpace);
-    _threeFog.density = density / 64 / scene.scale.x;
-    GL_SetSceneFog(c[0], c[1], c[2], _threeFog.density);
-    if (scene.fog !== _threeFog) {
-      scene.fog = _threeFog;
-      scene.fogNode = GL_GetSceneFogNode();
-    }
-  } else if (scene.fog !== null) {
-    scene.fog = null;
-    scene.fogNode = null;
+  // The scene keeps its fog node with density 0 while the fog is off. A fog
+  // node coming or going changes every render object's cache key, so three
+  // rebuilds them, a shader compile each, and three r187 can do that in the
+  // middle of a render: it frees a shared uniform buffer that draws already
+  // queued still use (WebGPU "used in submit while destroyed").
+  if (_threeFog === null) {
+    _threeFog = new THREE.FogExp2(0x000000, 0);
+  }
+  _threeFog.color.setRGB(c[0], c[1], c[2], THREE.SRGBColorSpace);
+  _threeFog.density = density > 0 ? density / 64 / scene.scale.x : 0;
+  GL_SetSceneFog(c[0], c[1], c[2], _threeFog.density);
+  if (scene.fog !== _threeFog) {
+    scene.fog = _threeFog;
+    scene.fogNode = GL_GetSceneFogNode();
   }
 }
 
