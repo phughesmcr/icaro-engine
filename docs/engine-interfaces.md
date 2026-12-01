@@ -291,8 +291,8 @@ that, so the console reaches them without a port method.
 - **Headless** (`server/headless_host.js:357`): also calls `CL_Host_Register`,
   with a `VID_Init({ headless: true })` stub and
   `SCR_SetExternals({ V_RenderView: noop })`. It runs the client with a stub
-  renderer, not without one, and it still loads client assets (`.lit`, external
-  textures, skins).
+  renderer, not without one: it still loads client assets (`.lit`, external
+  textures, skins) and builds draw data.
 - **Dedicated server** (`server/game_server.js`): no client. `isDedicated()` is
   true, so `mod_alias.js`, `mod_brush.js` and `gl_model_upload.js` skip client
   assets and draw data. `R_InitTextures` still runs.
@@ -365,13 +365,15 @@ export interface RenderFrame {
   readonly viewentity: number; // accessor: cl.viewentity
   readonly maxclients: number; // accessor: cl.maxclients (cheat locks, skins)
   readonly viewent: entity_t; // accessor: cl.viewent (replaced by CL_ClearState)
+  // Accessor: cls.state === ca_connected && cls.signon === SIGNONS. Read by
+  // R_SoftEmuLookupTable in endFrame, which also runs when V_RenderView doesn't.
+  readonly signon: boolean;
+  readonly sv_gravity: number; // accessor: sv_gravity.value (particle fall)
   // Written by V_RenderView before renderView():
   drawviewmodel: boolean; // !chase_active && !IT_INVISIBILITY && health > 0
   readonly v_blend: Float32Array; // [4] RGBA from V_CalcBlend
   v_gamma: number; // gamma cvar (view.js)
   v_contrast: number; // contrast cvar (view.js)
-  signon: boolean; // cls.state === ca_connected && cls.signon === SIGNONS
-  sv_gravity: number; // particle fall rate (r_part.c reads sv_gravity)
 
   // Scene: references to client arrays.
   readonly visedicts: (entity_t | null)[]; // capacity MAX_VISEDICTS
@@ -409,7 +411,8 @@ How it is bound and filled:
       set_cl_numvisedicts(n);
     },
     // oldtime, viewentity and maxclients read cl the same way; realtime and
-    // frametime return host.js's live bindings.
+    // frametime return host.js's live bindings; signon reads cls and
+    // sv_gravity the cvar.
     refdef: r_refdef,
     visedicts: cl_visedicts,
     dlights: cl_dlights,
@@ -419,8 +422,6 @@ How it is bound and filled:
     v_blend,
     v_gamma: 1,
     v_contrast: 1,
-    signon: false,
-    sv_gravity: 800,
   };
   ```
 
@@ -440,8 +441,9 @@ How it is bound and filled:
 - **The view is written in `V_RenderView`** before `renderView`. `refdef` is
   `r_refdef` itself; `drawviewmodel` folds `chase_active`, `IT_INVISIBILITY` and
   `STAT_HEALTH` into one bit, which removes the renderer's need for `cl.items`,
-  `cl.stats` and the `chase_active` hook. `signon` replaces
-  `isConnectedAndSignedOn`, and `realtime` replaces `getRealtime`.
+  `cl.stats` and the `chase_active` hook. `v_gamma` and `v_contrast` are copied
+  here too. The accessor `signon` replaces `isConnectedAndSignedOn`, and
+  `realtime` replaces `getRealtime`.
 - **The scene is references.** `visedicts`, `dlights` and `lightstyles` are the
   client's arrays (`cl_visedicts`, `cl_dlights`, `cl_lightstyle`). Nothing is
   copied per frame.
@@ -586,13 +588,17 @@ Notes:
 
 - **`newMap(world)`** replaces `R_NewMap(cl)` and the renderer's reads of
   `cl.worldmodel` and `cl.model_precache`. The world object is the client's,
-  allocated once; the renderer keeps it until the next `newMap` or
-  `clearMemory`. `entities` grows in place (`CL_EnsureEntities`), so the
-  reference stays valid. Like the frame, its `worldmodel` and `model_precache`
-  are getters over `cl` (`get worldmodel() { return cl.worldmodel; }`), so code
-  that assigns `cl.worldmodel` directly keeps working: the benches in 3.2's test
-  seams do, and their checksums must not change. If 2D copies the fields
-  instead, those benches must call `session.newMap` after assigning.
+  allocated once and bound at registration with the frame, as `r_scene.cl` is
+  bound today; `newMap(world)` takes the same object and marks the map change
+  (cache resets, mesh builds). `entities` grows in place (`CL_EnsureEntities`),
+  so the reference stays valid. Like the frame, its `worldmodel` and
+  `model_precache` are getters over `cl`
+  (`get worldmodel() { return cl.worldmodel; }`). Together, binding at
+  registration and the getters keep code that assigns `cl.worldmodel` without
+  calling `R_NewMap` working: the three benches in 3.2's test seams do exactly
+  that, and their checksums must not change. If 2D binds the world only in
+  `newMap`, or copies its fields, those benches must call `session.newMap` after
+  assigning.
 - **The model uploader stays a hook object**, typed. Model loading (`model.js`,
   `mod_alias.js`, `mod_brush.js`) is core and runs on the server too; it calls
   the uploader when one is registered and loads CPU-only otherwise, as
@@ -696,29 +702,38 @@ export interface Renderer {
 
 The frame, in order (today's calls in brackets):
 
-1. Host frame: `CL_ReadFromServer` advances `cl.time` and writes the frame's
-   clock, then parses. Parsing calls `renderer.particles.*`, sound starts and
-   `renderer.session.translatePlayerSkin`.
+1. Host frame: `CL_ReadFromServer` advances `cl.time` (the frame's clock reads
+   it through its getter), then parses. Parsing calls `renderer.particles.*`,
+   sound starts and `renderer.session.translatePlayerSkin`.
 2. `SCR_UpdateScreen` calls `renderer.beginFrame(maxfps)` [`R_CheckQuality`,
    `VID_DynResFrame`].
 3. `V_RenderView` runs `V_CalcRefdef`, then
-   `const contents = renderer.beginView(r_refdef.vieworg)`. If `contents` is 0
-   it stops there, as `R_RenderView` returns early today without calling the
-   blend functions. Otherwise it calls `V_SetContentsColor(contents)` and
-   `V_CalcBlend()` itself, fills `frame.v_blend` and the rest of the view, and
-   calls `renderer.renderView(frame)` [`R_PushDlights`, `R_RenderView`]. The
-   renderer no longer calls back into `view.js`.
+   `const contents = renderer.beginView(r_refdef.vieworg)`. If `contents` is
+   non-zero it calls `V_SetContentsColor(contents)` and `V_CalcBlend()` itself
+   and fills `frame.v_blend`. Either way it fills the rest of the view and calls
+   `renderer.renderView(frame)` [`R_PushDlights`, `R_RenderView`], which still
+   runs `R_PushDlights` and then returns early on the frames `beginView`
+   refused, as today. The renderer no longer calls back into `view.js`.
    - **The gating is kept.** `R_RenderView` returns before `R_SetupFrame` when
      `r_norefresh` is set or no world is loaded (`gl_rmain.js:1704–1712`), so
      the contents colour and the blend are not updated on those frames.
      `beginView` makes the same two checks and returns 0, and the client skips
-     the blend and `renderView`.
+     the blend. Past those checks a world is loaded, so `Mod_PointInLeaf` always
+     finds a leaf and the contents are negative: today's
+     `r_viewleaf ? r_viewleaf.contents : 0` fallback can't be reached there, and
+     0 is free to mean "won't draw".
    - **The XR block stays in the renderer.** `R_SetupFrame`'s web-only deviation
      (`gl_rmain.js:497–518`: `_xr_lastvieworg`, the jump test,
      `XR_ResetHeadOrigin`, `XR_GetHeadOrigin`) moves into `beginView` unchanged,
      owned by 2D. It runs once per frame, as now; `R_SetupFrame` then reuses the
      `r_origin` and `r_viewleaf` `beginView` set, and still computes
      `vpn`/`vright`/`vup`.
+   - **`timerefresh` bypasses `V_RenderView`.** It calls `R_RenderView` 128
+     times with only the yaw changing (`gl_rmisc.js:150`). It is inside the
+     renderer and reuses the last `beginView`'s origin and leaf, which an angle
+     change doesn't move. It no longer calls `V_SetContentsColor` and
+     `V_CalcBlend` each pass; their inputs don't change during the loop, so the
+     blend is the same (4.5).
    - _Estimated_: the view-leaf lookup and the two blend calls now run before
      `R_AnimateLight` and the `r_framecount` increment rather than after. None
      of the four reads what the others write, so no output should change, but 2D
@@ -1262,7 +1277,8 @@ Open question 2.
 ### 4.1 Hot-path allocation
 
 - **The frame and listener are allocated once.** No method in 2.1 to 2.4 returns
-  an object; out-parameters and preallocated feedback carry results.
+  an object; `beginView` returns a number, and preallocated feedback carries the
+  rest.
 - **`DebugServerView.edict(n)`** must return the existing edict, not a wrapper.
   It runs per edict per frame when `r_showbboxes` is set.
 - **`Cmd_SetClientCallbacks`' `getClientState`** allocates per call today. It is
@@ -1323,8 +1339,10 @@ match the first frame. The interfaces must keep both:
   listener stay exactly as today, because `V_RenderView` is still skipped and
   the listener vectors stay zero.
 - `V_SetContentsColor` and `V_CalcBlend` moving from inside `R_SetupFrame` to
-  `V_RenderView` (2.3, step 3). The `r_norefresh` and no-world gating is kept;
-  only their order against `R_AnimateLight` and the frame counter changes.
+  `V_RenderView` (2.3, step 3). The `r_norefresh` and no-world gating is kept,
+  and `R_PushDlights` still runs on refused frames; their order against
+  `R_AnimateLight` and the frame counter changes, and `timerefresh` no longer
+  calls them.
 - `drawviewmodel` computed by the client.
 
 Each must be noted in the 2D PR body and checked: render bench checksums,
