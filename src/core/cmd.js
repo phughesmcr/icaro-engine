@@ -1,5 +1,6 @@
 // Ported from: WinQuake/cmd.c -- Quake script command processing module
 
+import { CLIENT_OK, SERVER_OK } from "../platform/trust.ts";
 import {
   COM_Parse,
   com_token,
@@ -11,13 +12,11 @@ import {
 import { MSG_WriteByte } from "./msg.ts";
 import { com_argc, com_argv, Con_DPrintf, Con_Printf } from "./com_args.ts";
 import {
-  CLIENT_OK,
   Cvar_Command,
   Cvar_FindVar,
   Cvar_Init,
   Cvar_VariableString,
   cvar_vars,
-  SERVER_OK,
 } from "./cvar.js";
 import { COM_LoadFileAsString } from "./pak.js";
 import { INPUT_RegisterPort } from "../platform/input_port.ts";

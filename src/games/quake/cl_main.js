@@ -1,5 +1,6 @@
 // Ported from: WinQuake/cl_main.c -- client main loop
 
+import { SERVER_OK, URL_SAFE } from "../../platform/trust.ts";
 import { MAX_LIGHTSTYLES } from "./quakedef.js";
 import {
   Con_DPrintf,
@@ -31,7 +32,6 @@ import {
   Cvar_RestoreServerChanges,
   cvar_t,
   Cvar_VariableValue,
-  SERVER_OK,
 } from "../../core/cvar.js";
 import { Cmd_AddCommand } from "../../core/cmd.js";
 import { Cbuf_InsertText } from "../../core/cmd.js";
@@ -149,14 +149,20 @@ export const cl_color = new cvar_t("_cl_color", "0", true);
 export const cl_shownet = new cvar_t("cl_shownet", "0"); // can be 0, 1, or 2
 export const cl_nolerp = new cvar_t("cl_nolerp", "0");
 
-export const lookspring = new cvar_t("lookspring", "0", true);
-export const lookstrafe = new cvar_t("lookstrafe", "0", true);
-export const sensitivity = new cvar_t("sensitivity", "3", true);
+export const lookspring = new cvar_t("lookspring", "0", true, false, URL_SAFE);
+export const lookstrafe = new cvar_t("lookstrafe", "0", true, false, URL_SAFE);
+export const sensitivity = new cvar_t(
+  "sensitivity",
+  "3",
+  true,
+  false,
+  URL_SAFE,
+);
 
-export const m_pitch = new cvar_t("m_pitch", "0.022", true);
-export const m_yaw = new cvar_t("m_yaw", "0.022", true);
-export const m_forward = new cvar_t("m_forward", "1", true);
-export const m_side = new cvar_t("m_side", "0.8", true);
+export const m_pitch = new cvar_t("m_pitch", "0.022", true, false, URL_SAFE);
+export const m_yaw = new cvar_t("m_yaw", "0.022", true, false, URL_SAFE);
+export const m_forward = new cvar_t("m_forward", "1", true, false, URL_SAFE);
+export const m_side = new cvar_t("m_side", "0.8", true, false, URL_SAFE);
 
 export function CL_ClearState() {
   if (sv.active === false) {

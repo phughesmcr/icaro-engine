@@ -1,5 +1,6 @@
 // Ported from: WinQuake/cl_input.c -- builds an intended movement command to send to the server
 
+import { SERVER_OK, URL_SAFE } from "../../platform/trust.ts";
 import { PITCH, ROLL, YAW } from "./quakedef.js";
 import {
   Con_Printf,
@@ -10,7 +11,7 @@ import {
   Q_atoi,
 } from "../../core/common.js";
 import { Cmd_AddCommand, Cmd_Argv } from "../../core/cmd.js";
-import { Cvar_RegisterVariable, cvar_t, SERVER_OK } from "../../core/cvar.js";
+import { Cvar_RegisterVariable, cvar_t } from "../../core/cvar.js";
 import { clc_delta, clc_move, PE_UPDATE_BACKUP } from "./protocol.js";
 import { ca_connected, cl, cls, kbutton_t, SIGNONS } from "./client.js";
 import { anglemod } from "../../core/mathlib.ts";
@@ -314,26 +315,92 @@ export function CL_KeyState(key) {
   return val;
 }
 
-export const cl_upspeed = new cvar_t("cl_upspeed", "200");
-export const cl_forwardspeed = new cvar_t("cl_forwardspeed", "200", true);
-export const cl_backspeed = new cvar_t("cl_backspeed", "200", true);
-export const cl_sidespeed = new cvar_t("cl_sidespeed", "350");
+export const cl_upspeed = new cvar_t(
+  "cl_upspeed",
+  "200",
+  false,
+  false,
+  URL_SAFE,
+);
+export const cl_forwardspeed = new cvar_t(
+  "cl_forwardspeed",
+  "200",
+  true,
+  false,
+  URL_SAFE,
+);
+export const cl_backspeed = new cvar_t(
+  "cl_backspeed",
+  "200",
+  true,
+  false,
+  URL_SAFE,
+);
+export const cl_sidespeed = new cvar_t(
+  "cl_sidespeed",
+  "350",
+  false,
+  false,
+  URL_SAFE,
+);
 
-export const cl_movespeedkey = new cvar_t("cl_movespeedkey", "2.0");
+export const cl_movespeedkey = new cvar_t(
+  "cl_movespeedkey",
+  "2.0",
+  false,
+  false,
+  URL_SAFE,
+);
 // johnfitz -- variable pitch clamping (FitzQuake/QuakeSpasm/Ironwail cl_main.c).
 // Defaults are id's hard-coded 80 / -70; FitzQuake's are 90 / -90.
-export const cl_maxpitch = new cvar_t("cl_maxpitch", "80", true);
-export const cl_minpitch = new cvar_t("cl_minpitch", "-70", true);
+export const cl_maxpitch = new cvar_t(
+  "cl_maxpitch",
+  "80",
+  true,
+  false,
+  URL_SAFE,
+);
+export const cl_minpitch = new cvar_t(
+  "cl_minpitch",
+  "-70",
+  true,
+  false,
+  URL_SAFE,
+);
 
-export const cl_yawspeed = new cvar_t("cl_yawspeed", "140");
-export const cl_pitchspeed = new cvar_t("cl_pitchspeed", "150");
+export const cl_yawspeed = new cvar_t(
+  "cl_yawspeed",
+  "140",
+  false,
+  false,
+  URL_SAFE,
+);
+export const cl_pitchspeed = new cvar_t(
+  "cl_pitchspeed",
+  "150",
+  false,
+  false,
+  URL_SAFE,
+);
 
-export const cl_anglespeedkey = new cvar_t("cl_anglespeedkey", "1.5");
+export const cl_anglespeedkey = new cvar_t(
+  "cl_anglespeedkey",
+  "1.5",
+  false,
+  false,
+  URL_SAFE,
+);
 
 // QuakeSpasm cl_input.c: 1 runs without holding the speed key, which then
 // walks. Deviation: Ironwail defaults it to 1; QuakeSpasm's 0 keeps id's
 // behaviour (the menu's Always Run sets cl_forwardspeed 400 instead).
-export const cl_alwaysrun = new cvar_t("cl_alwaysrun", "0", true);
+export const cl_alwaysrun = new cvar_t(
+  "cl_alwaysrun",
+  "0",
+  true,
+  false,
+  URL_SAFE,
+);
 
 /** Moves the local angle positions */
 export function CL_AdjustAngles() {

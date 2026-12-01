@@ -1,5 +1,6 @@
 // Ported from: WinQuake/glquake.h -- GL definitions and state variables
 
+import { URL_SAFE } from "../platform/trust.ts";
 import * as THREE from "three";
 
 // GL DEFINITIONS AND STATE
@@ -68,6 +69,7 @@ export const r_drawviewmodel = {
   name: "r_drawviewmodel",
   string: "1",
   value: 1,
+  flags: URL_SAFE,
 };
 export const r_speeds = { name: "r_speeds", string: "0", value: 0 };
 // Registered by gl_screenwarp.js (GLQuake never registered it). Fitz, QS and
@@ -77,6 +79,7 @@ export const r_waterwarp = {
   string: "0",
   value: 0,
   archive: true,
+  flags: URL_SAFE,
 };
 export const r_fullbright = { name: "r_fullbright", string: "0", value: 0 };
 export const r_lightmap = { name: "r_lightmap", string: "0", value: 0 };
@@ -101,14 +104,30 @@ export const gl_overbright_models = {
   value: 1,
   archive: true,
 };
-export const r_shadows = { name: "r_shadows", string: "0", value: 0 };
-export const r_mirroralpha = { name: "r_mirroralpha", string: "1", value: 1 };
-export const r_wateralpha = { name: "r_wateralpha", string: "1", value: 1 };
+export const r_shadows = {
+  name: "r_shadows",
+  string: "0",
+  value: 0,
+  flags: URL_SAFE,
+};
+export const r_mirroralpha = {
+  name: "r_mirroralpha",
+  string: "1",
+  value: 1,
+  flags: URL_SAFE,
+};
+export const r_wateralpha = {
+  name: "r_wateralpha",
+  string: "1",
+  value: 1,
+  flags: URL_SAFE,
+};
 export const r_dynamic = {
   name: "r_dynamic",
   string: "1",
   value: 1,
   archive: true, // QuakeSpasm gl_rmain.c (CVAR_ARCHIVE)
+  flags: URL_SAFE,
 };
 export const r_novis = { name: "r_novis", string: "0", value: 0 };
 
@@ -125,7 +144,12 @@ export const gl_affinemodels = {
   string: "0",
   value: 0,
 };
-export const gl_polyblend = { name: "gl_polyblend", string: "1", value: 1 };
+export const gl_polyblend = {
+  name: "gl_polyblend",
+  string: "1",
+  value: 1,
+  flags: URL_SAFE,
+};
 export const gl_keeptjunctions = {
   name: "gl_keeptjunctions",
   string: "0",
@@ -147,12 +171,38 @@ export const gl_flashblend = {
   string: "0",
   value: 0,
   archive: true,
+  flags: URL_SAFE,
 };
-export const gl_nocolors = { name: "gl_nocolors", string: "0", value: 0 };
-export const gl_doubleeyes = { name: "gl_doubleeys", string: "1", value: 1 };
-export const gl_max_size = { name: "gl_max_size", string: "1024", value: 1024 };
-export const gl_picmip = { name: "gl_picmip", string: "0", value: 0 };
-export const gl_playermip = { name: "gl_playermip", string: "0", value: 0 };
+export const gl_nocolors = {
+  name: "gl_nocolors",
+  string: "0",
+  value: 0,
+  flags: URL_SAFE,
+};
+export const gl_doubleeyes = {
+  name: "gl_doubleeys",
+  string: "1",
+  value: 1,
+  flags: URL_SAFE,
+};
+export const gl_max_size = {
+  name: "gl_max_size",
+  string: "1024",
+  value: 1024,
+  flags: URL_SAFE,
+};
+export const gl_picmip = {
+  name: "gl_picmip",
+  string: "0",
+  value: 0,
+  flags: URL_SAFE,
+};
+export const gl_playermip = {
+  name: "gl_playermip",
+  string: "0",
+  value: 0,
+  flags: URL_SAFE,
+};
 export const gl_finish = { name: "gl_finish", string: "0", value: 0 };
 // gl_vidnt.c registers gl_ztrick in VID_Init. It alternates the depth range
 // each frame to skip glClear(GL_DEPTH_BUFFER_BIT) on 1990s cards. Obsolete
@@ -170,6 +220,7 @@ export const cl_gun_fovscale = {
   string: "0",
   value: 0,
   archive: true,
+  flags: URL_SAFE,
 };
 
 // gl_draw.c gl_filter_min / gl_filter_max (extern in glquake.h). The

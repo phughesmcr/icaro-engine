@@ -1,6 +1,7 @@
 // Ported from: WinQuake/gl_screen.c -- GL screen management
 // Master for refresh, status bar, console, chat, notify, etc
 
+import { SERVER_OK, URL_SAFE } from "../../platform/trust.ts";
 import {
   Con_CheckResize,
   Con_ClearNotify,
@@ -43,7 +44,6 @@ import {
   Cvar_Set,
   Cvar_SetValue,
   Cvar_VariableValue,
-  SERVER_OK,
 } from "../../core/cvar.js";
 import { Cmd_AddCommand } from "../../core/cmd.js";
 import {
@@ -88,14 +88,40 @@ export const scr_viewsize = {
   string: "100",
   value: 100,
   archive: true,
+  flags: URL_SAFE,
 };
-const scr_fov = { name: "fov", string: "90", value: 90 };
-const scr_conspeed = { name: "scr_conspeed", string: "300", value: 300 };
-const scr_centertime = { name: "scr_centertime", string: "2", value: 2 };
+const scr_fov = { name: "fov", string: "90", value: 90, flags: URL_SAFE };
+const scr_conspeed = {
+  name: "scr_conspeed",
+  string: "300",
+  value: 300,
+  flags: URL_SAFE,
+};
+const scr_centertime = {
+  name: "scr_centertime",
+  string: "2",
+  value: 2,
+  flags: URL_SAFE,
+};
 const scr_showram = { name: "showram", string: "1", value: 1 };
-const scr_showturtle = { name: "showturtle", string: "0", value: 0 };
-const scr_showpause = { name: "showpause", string: "1", value: 1 };
-const scr_printspeed = { name: "scr_printspeed", string: "8", value: 8 };
+const scr_showturtle = {
+  name: "showturtle",
+  string: "0",
+  value: 0,
+  flags: URL_SAFE,
+};
+const scr_showpause = {
+  name: "showpause",
+  string: "1",
+  value: 1,
+  flags: URL_SAFE,
+};
+const scr_printspeed = {
+  name: "scr_printspeed",
+  string: "8",
+  value: 8,
+  flags: URL_SAFE,
+};
 const gl_triplebuffer = {
   name: "gl_triplebuffer",
   string: "1",
@@ -103,8 +129,18 @@ const gl_triplebuffer = {
   archive: true,
 };
 // FitzQuake/QuakeSpasm cvars (QS gl_screen.c)
-export const scr_showfps = { name: "scr_showfps", string: "0", value: 0 };
-export const scr_clock = { name: "scr_clock", string: "0", value: 0 };
+export const scr_showfps = {
+  name: "scr_showfps",
+  string: "0",
+  value: 0,
+  flags: URL_SAFE,
+};
+export const scr_clock = {
+  name: "scr_clock",
+  string: "0",
+  value: 0,
+  flags: URL_SAFE,
+};
 // QuakeSpasm and Ironwail default scr_sbaralpha to 0.75: below 1 the status
 // bar is translucent and drawn over a full-height view (SCR_CalcRefdef). Icaro
 // took the same default (it used to be 1); 1 keeps the opaque WinQuake bar
@@ -114,6 +150,7 @@ export const scr_sbaralpha = {
   string: "0.75",
   value: 0.75,
   archive: true,
+  flags: URL_SAFE,
 };
 // Ironwail gl_screen.c scr_hudstyle, named "hudstyle": 0 classic, 1 modern
 // with the ammo counts at the bottom centre, 2 modern with them at the right,
@@ -150,12 +187,14 @@ export const scr_sbarscale = {
   string: "0",
   value: 0,
   archive: true,
+  flags: URL_SAFE,
 };
 export const scr_conscale = {
   name: "scr_conscale",
   string: "0",
   value: 0,
   archive: true,
+  flags: URL_SAFE,
 };
 // FitzQuake/Ironwail CANVAS_CROSSHAIR scale. Deviation as for the two above:
 // Ironwail defaults it to 1; 0 here draws the crosshair at the UI scale.
@@ -164,6 +203,7 @@ export const scr_crosshairscale = {
   string: "0",
   value: 0,
   archive: true,
+  flags: URL_SAFE,
 };
 // FitzQuake/Ironwail (console.c): 1 logs centerprints to the console, 2 also
 // in deathmatch. Deviation: QuakeSpasm and Ironwail default to 1; the default
@@ -172,6 +212,7 @@ export const con_logcenterprint = {
   name: "con_logcenterprint",
   string: "0",
   value: 0,
+  flags: URL_SAFE,
 }; //johnfitz
 // 2021 re-release (Ironwail gl_screen.c); its quake.rc sets it to 1. In
 // Ironwail it word-wraps centerprints (SCR_CenterPrint).

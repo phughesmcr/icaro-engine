@@ -1,5 +1,6 @@
 // Ported from: WinQuake/view.c -- player eye positioning
 
+import { SERVER_OK, URL_SAFE } from "../../platform/trust.ts";
 import {
   IT_INVISIBILITY,
   IT_INVULNERABILITY,
@@ -19,7 +20,6 @@ import {
   Cvar_Set,
   cvar_t,
   Cvar_VariableValue,
-  SERVER_OK,
 } from "../../core/cvar.js";
 import {
   anglemod,
@@ -84,13 +84,13 @@ const scr_ofsz = new cvar_t("scr_ofsz", "0", false);
 import { cl_rollangle, cl_rollspeed, V_CalcRoll } from "./v_roll.js";
 export { cl_rollangle, cl_rollspeed, V_CalcRoll };
 
-const cl_bob = new cvar_t("cl_bob", "0.02", false);
-const cl_bobcycle = new cvar_t("cl_bobcycle", "0.6", false);
-const cl_bobup = new cvar_t("cl_bobup", "0.5", false);
+const cl_bob = new cvar_t("cl_bob", "0.02", false, false, URL_SAFE);
+const cl_bobcycle = new cvar_t("cl_bobcycle", "0.6", false, false, URL_SAFE);
+const cl_bobup = new cvar_t("cl_bobup", "0.5", false, false, URL_SAFE);
 
-const v_kicktime = new cvar_t("v_kicktime", "0.5", false);
-const v_kickroll = new cvar_t("v_kickroll", "0.6", false);
-const v_kickpitch = new cvar_t("v_kickpitch", "0.6", false);
+const v_kicktime = new cvar_t("v_kicktime", "0.5", false, false, URL_SAFE);
+const v_kickroll = new cvar_t("v_kickroll", "0.6", false, false, URL_SAFE);
+const v_kickpitch = new cvar_t("v_kickpitch", "0.6", false, false, URL_SAFE);
 
 const v_iyaw_cycle = new cvar_t("v_iyaw_cycle", "2", false);
 const v_iroll_cycle = new cvar_t("v_iroll_cycle", "0.5", false);
@@ -99,33 +99,47 @@ const v_iyaw_level = new cvar_t("v_iyaw_level", "0.3", false);
 const v_iroll_level = new cvar_t("v_iroll_level", "0.1", false);
 const v_ipitch_level = new cvar_t("v_ipitch_level", "0.3", false);
 
-const v_idlescale = new cvar_t("v_idlescale", "0", false);
+const v_idlescale = new cvar_t("v_idlescale", "0", false, false, URL_SAFE);
 
-export const crosshair = new cvar_t("crosshair", "0", true); // view.c: "0", archived
+export const crosshair = new cvar_t("crosshair", "0", true, false, URL_SAFE); // view.c: "0", archived
 export const cl_crossx = new cvar_t("cl_crossx", "0", false);
 export const cl_crossy = new cvar_t("cl_crossy", "0", false);
 
-const gl_cshiftpercent = new cvar_t("gl_cshiftpercent", "100", false);
+const gl_cshiftpercent = new cvar_t(
+  "gl_cshiftpercent",
+  "100",
+  false,
+  false,
+  URL_SAFE,
+);
 // QuakeSpasm: per-type percentages, applied on top of gl_cshiftpercent
 const gl_cshiftpercent_contents = new cvar_t(
   "gl_cshiftpercent_contents",
   "100",
   false,
+  false,
+  URL_SAFE,
 );
 const gl_cshiftpercent_damage = new cvar_t(
   "gl_cshiftpercent_damage",
   "100",
   false,
+  false,
+  URL_SAFE,
 );
 const gl_cshiftpercent_bonus = new cvar_t(
   "gl_cshiftpercent_bonus",
   "100",
   false,
+  false,
+  URL_SAFE,
 );
 const gl_cshiftpercent_powerup = new cvar_t(
   "gl_cshiftpercent_powerup",
   "100",
   false,
+  false,
+  URL_SAFE,
 );
 // indexed by CSHIFT_CONTENTS, CSHIFT_DAMAGE, CSHIFT_BONUS, CSHIFT_POWERUP
 const cshiftpercent_cvars = [
@@ -137,10 +151,16 @@ const cshiftpercent_cvars = [
 
 // FitzQuake/Ironwail v_gunkick: 0 no kick, 1 id's kick, 2 kick lerped
 // between server updates. Ironwail defaults to 2; 1 keeps id's behaviour.
-export const v_gunkick = new cvar_t("v_gunkick", "1", true); //johnfitz
+export const v_gunkick = new cvar_t("v_gunkick", "1", true, false, URL_SAFE); //johnfitz
 // QuakeSpasm/Ironwail (from MarkV): 1 keeps id's gun position fudging below.
 // Deviation: they default it to 0, which drops the fudge; 1 keeps id's view.
-export const r_viewmodel_quake = new cvar_t("r_viewmodel_quake", "1", true);
+export const r_viewmodel_quake = new cvar_t(
+  "r_viewmodel_quake",
+  "1",
+  true,
+  false,
+  URL_SAFE,
+);
 
 //johnfitz -- copied from cl.punchangle. 0 is current, 1 is previous value.
 // Never the same unless the map just loaded. v_punchtime is Ironwail's
@@ -251,8 +271,14 @@ export function V_CalcBob() {
   return _bob;
 }
 
-const v_centermove = new cvar_t("v_centermove", "0.15", false);
-const v_centerspeed = new cvar_t("v_centerspeed", "500");
+const v_centermove = new cvar_t("v_centermove", "0.15", false, false, URL_SAFE);
+const v_centerspeed = new cvar_t(
+  "v_centerspeed",
+  "500",
+  false,
+  false,
+  URL_SAFE,
+);
 
 export function V_StartPitchDrift() {
   if (cl.laststop === cl.time) {
@@ -389,9 +415,9 @@ export const cshift_water = { destcolor: [130, 80, 50], percent: 128 };
 export const cshift_slime = { destcolor: [0, 25, 5], percent: 150 };
 export const cshift_lava = { destcolor: [255, 80, 0], percent: 150 };
 
-export const v_gamma = new cvar_t("gamma", "1", true);
+export const v_gamma = new cvar_t("gamma", "1", true, false, URL_SAFE);
 /** QuakeSpasm gl_vidsdl.c vid_contrast; gl_gamma.js applies both. */
-export const v_contrast = new cvar_t("contrast", "1", true);
+export const v_contrast = new cvar_t("contrast", "1", true, false, URL_SAFE);
 
 const gammatable = new Uint8Array(256);
 

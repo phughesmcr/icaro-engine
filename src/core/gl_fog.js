@@ -17,6 +17,7 @@
 // 666 and RMQ 999 demos.
 // Volumetric fog (r_vfog) is a stub in Ironwail and is left out.
 
+import { SERVER_OK } from "../platform/trust.ts";
 import * as THREE from "three";
 import {
   COM_Parse,
@@ -27,7 +28,7 @@ import {
   Q_atof,
 } from "./common.js";
 import { Cmd_AddCommand, Cmd_Argc, Cmd_Argv } from "./cmd.js";
-import { Cvar_RegisterVariable, cvar_t, SERVER_OK } from "./cvar.js";
+import { Cvar_RegisterVariable, cvar_t } from "./cvar.js";
 import { r_scene } from "./engine_defs.ts";
 import {
   GL_GetSceneFogNode,

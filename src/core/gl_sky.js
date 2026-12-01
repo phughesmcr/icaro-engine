@@ -17,10 +17,11 @@
 //   only the current one, and drops it on a map that doesn't use it.
 // - r_fastsky, r_skyalpha and the skywind commands are not ported.
 
+import { SERVER_OK } from "../platform/trust.ts";
 import * as THREE from "three";
 import { COM_Parse, com_token, Con_Printf } from "./common.js";
 import { Cmd_AddCommand, Cmd_Argc, Cmd_Argv } from "./cmd.js";
-import { SERVER_OK } from "./cvar.js";
+import {} from "./cvar.js";
 import { COM_EnsureFile } from "./pak.js";
 import { Image_LoadImage } from "./image.js";
 

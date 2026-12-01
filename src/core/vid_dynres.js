@@ -20,6 +20,7 @@
 // Gaps over DYNRES_MAX_GAP (a hidden tab, a map load, a shader hitch) are not
 // samples.
 
+import { URL_SAFE } from "../platform/trust.ts";
 import { Cvar_RegisterVariable } from "./cvar.js";
 import { Sys_FloatTime } from "../platform/sys.ts";
 import {
@@ -38,6 +39,7 @@ export const vid_dynres = {
   string: "0",
   value: 0,
   archive: true,
+  flags: URL_SAFE,
 };
 
 /**

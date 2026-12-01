@@ -1,5 +1,6 @@
 // Ported from: WinQuake/host_cmd.c
 
+import { CLIENT_OK, SERVER_OK } from "../../platform/trust.ts";
 import { Sys_FloatTime, Sys_Printf } from "../../platform/sys.ts";
 import { INPUT_RegisterPort } from "../../platform/input_port.ts";
 import {
@@ -87,7 +88,6 @@ import {
   MOVETYPE_WALK,
 } from "./sv_phys.js";
 import {
-  CLIENT_OK,
   Cvar_FindVar,
   Cvar_RegisterVariable,
   Cvar_Set,
@@ -95,7 +95,6 @@ import {
   cvar_t,
   Cvar_VariableString,
   Cvar_VariableValue,
-  SERVER_OK,
 } from "../../core/cvar.js";
 import { net_activeconnections, net_time } from "../../core/net.js";
 import {

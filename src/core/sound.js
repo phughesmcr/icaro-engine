@@ -2,6 +2,7 @@
 
 // SOUND CONSTANTS
 
+import { URL_SAFE } from "../platform/trust.ts";
 export const DEFAULT_SOUND_PACKET_VOLUME = 255;
 export const DEFAULT_SOUND_PACKET_ATTENUATION = 1.0;
 
@@ -125,12 +126,14 @@ export const bgmvolume = {
   string: "1",
   value: 1,
   archive: true,
+  flags: URL_SAFE,
 };
 export const volume = {
   name: "volume",
   string: "0.7",
   value: 0.7,
   archive: true,
+  flags: URL_SAFE,
 };
 
 export let snd_initialized = false;

@@ -1,9 +1,10 @@
 // Ported from: QuakeWorld/client/cl_pred.c
 // Client-side prediction for smooth movement with low server tick rates
 
+import { SERVER_OK } from "../../platform/trust.ts";
 import { VectorCopy } from "../../core/mathlib.ts";
 import { Q_atof } from "../../core/common.js";
-import { Cvar_RegisterVariable, cvar_t, SERVER_OK } from "../../core/cvar.js";
+import { Cvar_RegisterVariable, cvar_t } from "../../core/cvar.js";
 import { Cmd_AddCommand, Cmd_Argc, Cmd_Argv } from "../../core/cmd.js";
 import {
   movevars,
