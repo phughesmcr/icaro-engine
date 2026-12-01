@@ -1,0 +1,349 @@
+// Shared helpers for the browser smoke test (smoke.js) and the local
+// performance harness (perf.js). Runs under Node (Playwright needs it), not
+// Deno: `deno task smoke` and `deno task perf` start Node.
+//
+// The page is the Vite dev server with LibreQuake from `deno task fetch-data`
+// in the gitignored static/librequake/. Each run starts its own Vite from
+// this checkout on a free 127.0.0.1 port (so it never tests another
+// worktree's server); ICARO_URL=http://127.0.0.1:8137 uses a running
+// `deno task serve` instead. The first page in a browser context presses the
+// intro page's download button: it "downloads" the release zip from that
+// same local server into the context's IndexedDB, so nothing leaves this
+// machine. Later pages in the context skip the intro page.
+
+import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
+import { createServer } from "node:net";
+import { fileURLToPath } from "node:url";
+
+import { chromium } from "playwright";
+
+export const ROOT = fileURLToPath(new URL("../../", import.meta.url));
+const HOST = "127.0.0.1";
+
+/** The server's origin, set by startServer. */
+export let ORIGIN = "";
+
+/** The zip `deno task fetch-data` leaves for the intro page to install. */
+const LQ_ZIP = "static/librequake/v0.09-beta/full.zip";
+
+/**
+ * Requests that are allowed to fail with a 404, by exact path. Each is a probe
+ * for optional data that LibreQuake doesn't have; the browser logs every 404
+ * as a console error, and any other 404 fails the run.
+ */
+export const ALLOWED_404 = new Map([
+  // src/platform/browser/intro.js Intro_LocalPaks: on a local development
+  // host the intro page HEADs id1's pak0.pak (userdata.js UD_PakKey) to offer
+  // a developer's own Quake data. LibreQuake tests have none.
+  ["/static/pak0.pak", "Intro_LocalPaks: no id1 pak0.pak on this host"],
+  // src/core/pak.js COM_AddPakSequence: loads pak0.pak, pak1.pak, ... until
+  // one is missing, then retries that name in upper case. LibreQuake ships
+  // pak0 and pak1, so pak2 ends the sequence.
+  [
+    "/static/librequake/id1/pak2.pak",
+    "COM_AddPakSequence: end of LibreQuake's pak sequence",
+  ],
+  [
+    "/static/librequake/id1/PAK2.PAK",
+    "COM_AddPakSequence: upper-case retry at the end of the sequence",
+  ],
+]);
+
+/** Fails with a message when LibreQuake hasn't been fetched. */
+export function requireLibreQuake() {
+  if (existsSync(ROOT + LQ_ZIP) === false) {
+    throw new Error(
+      `${LQ_ZIP} is missing: run \`deno task fetch-data\` first`,
+    );
+  }
+}
+
+/**
+ * Starts Vite from this checkout on a free port, or uses ICARO_URL. Sets
+ * ORIGIN and returns a function that stops the server it started.
+ */
+export async function startServer() {
+  if (process.env.ICARO_URL !== undefined) {
+    ORIGIN = new URL(process.env.ICARO_URL).origin;
+    if (await serverUp() === false) {
+      throw new Error(`ICARO_URL: nothing answers at ${ORIGIN}`);
+    }
+    console.log(`using the server at ${ORIGIN}`);
+    return () => {};
+  }
+  const vite = ROOT + "node_modules/vite/bin/vite.js";
+  if (existsSync(vite) === false) {
+    throw new Error("Vite is missing: run `npm ci` first");
+  }
+  const port = await freePort();
+  ORIGIN = `http://${HOST}:${port}`;
+  const child = spawn(
+    process.execPath,
+    [vite, "--host", HOST, "--port", String(port), "--strictPort"],
+    { cwd: ROOT, stdio: ["ignore", "pipe", "pipe"] },
+  );
+  let output = "";
+  child.stdout.on("data", (d) => output += d);
+  child.stderr.on("data", (d) => output += d);
+  const deadline = Date.now() + 30_000;
+  while (await serverUp() === false) {
+    if (child.exitCode !== null || Date.now() > deadline) {
+      child.kill();
+      throw new Error("Vite didn't start:\n" + output);
+    }
+    await sleep(250);
+  }
+  return () => child.kill();
+}
+
+function freePort() {
+  return new Promise((resolve, reject) => {
+    const server = createServer();
+    server.on("error", reject);
+    server.listen(0, HOST, () => {
+      const { port } = server.address();
+      server.close(() => resolve(port));
+    });
+  });
+}
+
+async function serverUp() {
+  try {
+    const response = await fetch(ORIGIN + "/", {
+      signal: AbortSignal.timeout(1000),
+    });
+    await response.body?.cancel();
+    return response.ok;
+  } catch {
+    return false;
+  }
+}
+
+export function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/**
+ * Chromium flags. `channel: "chromium"` is Chromium's new headless mode (the
+ * full browser), which gets a real GPU adapter for WebGPU on macOS; the
+ * default headless shell has none. On Linux without a GPU, SWIFTSHADER=1 asks
+ * for SwiftShader's software Vulkan for WebGPU and WebGL.
+ */
+export async function launchBrowser({ headless = true, extraArgs = [] } = {}) {
+  const args = [
+    "--enable-unsafe-webgpu",
+    "--ignore-gpu-blocklist",
+    ...extraArgs,
+  ];
+  if (process.env.SWIFTSHADER === "1") {
+    args.push(
+      "--enable-features=Vulkan",
+      "--use-vulkan=swiftshader",
+      "--use-webgpu-adapter=swiftshader",
+      "--use-angle=swiftshader",
+      "--enable-unsafe-swiftshader",
+      "--disable-vulkan-surface",
+    );
+  }
+  // CHANNEL=chrome tests the installed Google Chrome instead
+  const channel = process.env.CHANNEL ?? "chromium";
+  return await chromium.launch({ channel, headless, args });
+}
+
+// Runs in the page before its scripts: records every uncaptured WebGPU error
+// (validation, out-of-memory, internal) and device loss. Chrome also logs
+// validation errors to the console, but stops after a few; this sees all of
+// them. Three.js sets device.onuncapturederror itself, so this listens
+// alongside it rather than replacing it.
+// It also counts the render pipelines the page creates, which is how a test
+// sees three.js rebuild the scene's pipelines.
+function gpuErrorProbe() {
+  globalThis.__smokeGpuErrors = [];
+  globalThis.__smokePipelines = 0;
+  if (typeof GPUAdapter === "undefined") return;
+  for (const name of ["createRenderPipeline", "createRenderPipelineAsync"]) {
+    const create = GPUDevice.prototype[name];
+    GPUDevice.prototype[name] = function (...args) {
+      globalThis.__smokePipelines++;
+      return create.apply(this, args);
+    };
+  }
+  const requestDevice = GPUAdapter.prototype.requestDevice;
+  GPUAdapter.prototype.requestDevice = async function (...args) {
+    const device = await requestDevice.apply(this, args);
+    device.addEventListener("uncapturederror", (event) => {
+      const e = event.error;
+      globalThis.__smokeGpuErrors.push(
+        (e?.constructor?.name ?? "GPUError") + ": " + (e?.message ?? ""),
+      );
+    });
+    device.lost.then((info) => {
+      // destroy() on teardown is expected; any other reason isn't
+      if (info.reason !== "destroyed") {
+        globalThis.__smokeGpuErrors.push(
+          "device lost: " + info.reason + " " + info.message,
+        );
+      }
+    });
+    return device;
+  };
+}
+
+/**
+ * Opens a page that records problems into `problems` (an array of strings):
+ * console errors, uncaught page errors, failed requests and 404s outside
+ * ALLOWED_404, and WebGPU warnings and errors from the console. Call
+ * checkGpuErrors(page, problems) to collect the WebGPU errors the in-page
+ * probe saw.
+ */
+export async function openPage(context, problems) {
+  const page = await context.newPage();
+  await page.addInitScript(gpuErrorProbe);
+  page.on("console", (msg) => {
+    const type = msg.type();
+    const text = msg.text();
+    if (type === "error") {
+      // The browser's "Failed to load resource" line for a 404 carries the
+      // URL only in its location; the response handler below judges it
+      const url = msg.location()?.url ?? "";
+      if (/^Failed to load resource/.test(text) && allowed404(url)) return;
+      problems.push(`console.error: ${text}${url !== "" ? ` (${url})` : ""}`);
+    } else if (type === "warning" && isGpuWarning(text)) {
+      problems.push(`console.warning: ${text}`);
+    }
+  });
+  page.on("pageerror", (err) => {
+    problems.push(`pageerror: ${err.stack ?? err.message}`);
+  });
+  page.on("response", (response) => {
+    const status = response.status();
+    if (status >= 400 && !(status === 404 && allowed404(response.url()))) {
+      problems.push(`HTTP ${status}: ${response.url()}`);
+    }
+  });
+  page.on("requestfailed", (request) => {
+    const failure = request.failure()?.errorText ?? "";
+    // a navigation away aborts the old page's pending loads
+    if (failure === "net::ERR_ABORTED") return;
+    problems.push(`request failed: ${request.url()} ${failure}`);
+  });
+  return page;
+}
+
+function allowed404(url) {
+  try {
+    const parsed = new URL(url);
+    return parsed.origin === ORIGIN && ALLOWED_404.has(parsed.pathname);
+  } catch {
+    return false;
+  }
+}
+
+// Chrome logs WebGPU validation errors as console warnings, e.g.
+// "[Buffer "x"] used in submit while destroyed." followed by the call that
+// failed ("While calling [Queue].Submit(...)"), and three.js warns when
+// WebGPU falls back. Other warnings (WebGL driver performance notes, the
+// service worker) don't fail the run.
+function isGpuWarning(text) {
+  return /WebGPU|\bGPU\w*(Validation|OutOfMemory|Internal)Error|While (calling|encoding|validating)|\[(Buffer|Texture|TextureView|BindGroup|BindGroupLayout|RenderPipeline|ComputePipeline|ShaderModule|Sampler|CommandBuffer|CommandEncoder|RenderPassEncoder|Queue|Device|QuerySet|PipelineLayout)\b|\[Invalid /
+    .test(text);
+}
+
+/** How many WebGPU render pipelines the page has created (0 on WebGL2). */
+export function pipelineCount(page) {
+  return page.evaluate(() => globalThis.__smokePipelines);
+}
+
+/** Moves the in-page probe's WebGPU errors into problems. */
+export async function checkGpuErrors(page, problems) {
+  const errors = await page.evaluate(() => {
+    const list = globalThis.__smokeGpuErrors ?? [];
+    globalThis.__smokeGpuErrors = [];
+    return list;
+  });
+  for (const e of errors) problems.push(`WebGPU: ${e}`);
+}
+
+/**
+ * Loads `/?<query>`, presses the intro page's download button if the page
+ * asks (the first page of a context), and waits until `map` is in play and
+ * frames are being drawn. Returns { backend, ms }.
+ */
+export async function loadMap(page, query, map, { timeout = 120_000 } = {}) {
+  const start = Date.now();
+  await openGame(page, query, timeout);
+  await waitForMap(page, map, timeout);
+  return { backend: await backendOf(page), ms: Date.now() - start };
+}
+
+/**
+ * Loads `/?<query>` with no map, as a player first sees the game: quake.rc
+ * starts the attract demos. Waits until a demo is playing and frames are
+ * being drawn. Returns { backend, ms, map }.
+ */
+export async function loadDemo(page, query, { timeout = 120_000 } = {}) {
+  const start = Date.now();
+  await openGame(page, query, timeout);
+  await page.waitForFunction(
+    () =>
+      globalThis.cls !== undefined && globalThis.cls.demoplayback === true &&
+      globalThis.cls.signon === 4 && globalThis.cl.worldmodel !== null,
+    null,
+    { timeout, polling: 100 },
+  );
+  await waitFrames(page, 120);
+  const map = await page.evaluate(() => globalThis.cl.worldmodel.name);
+  return { backend: await backendOf(page), ms: Date.now() - start, map };
+}
+
+function backendOf(page) {
+  return page.evaluate(() =>
+    globalThis.renderer.backend.isWebGPUBackend === true ? "webgpu" : "webgl"
+  );
+}
+
+async function openGame(page, query, timeout) {
+  await page.goto(`${ORIGIN}/?${query}`);
+  // Either the intro page or the game: the intro page shows only once per
+  // context (the download installs LibreQuake into its IndexedDB)
+  const intro = page.locator("#intro button.intro-main");
+  await page.waitForFunction(
+    () =>
+      document.querySelector("#intro button.intro-main") !== null ||
+      globalThis.cls !== undefined,
+    null,
+    { timeout },
+  );
+  if (await intro.count() > 0) await intro.click();
+}
+
+/**
+ * Waits until the client is fully signed on to `map` (what the agent API
+ * calls ready: src/games/quake/agent.js Agent_Ready) and the renderer has
+ * drawn frames since. main.js exposes cls, cl and renderer on window for
+ * debugging; renderer.info counts the frames three.js has rendered.
+ */
+export async function waitForMap(page, map, timeout = 120_000) {
+  await page.waitForFunction(
+    (name) =>
+      globalThis.cls !== undefined && globalThis.cls.signon === 4 &&
+      globalThis.cl.worldmodel !== null &&
+      globalThis.cl.worldmodel.name === "maps/" + name + ".bsp",
+    map,
+    { timeout, polling: 100 },
+  );
+  await waitFrames(page, 30);
+}
+
+/** Waits until three.js has rendered `count` more frames with draw calls. */
+export async function waitFrames(page, count, timeout = 60_000) {
+  const first = await page.evaluate(() => globalThis.renderer.info.frame);
+  await page.waitForFunction(
+    ([first, count]) =>
+      globalThis.renderer.info.frame >= first + count &&
+      globalThis.renderer.info.render.drawCalls > 0,
+    [first, count],
+    { timeout, polling: 50 },
+  );
+}
