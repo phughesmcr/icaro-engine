@@ -97,14 +97,81 @@ are separate mechanical PRs, opened while no other PR touches `src/`.
    `R_SetDebugServerHooks`) in parallel with untangling the server cycle into
    owned state; then one mechanical PR that creates `src/render/` and renames
    the reworked files to TypeScript.
-3. **State objects and TypeScript**, one subsystem at a time: client, net,
-   sound, console and input, renderer state.
+3. **State ownership and typed boundaries**, one subsystem at a time (detail
+   below).
 4. **Engine and game split:** host, server and client move to `core/`;
    `games/quake/` exports one `GameModule`; a stub game boots headless with no
    Quake imports.
 5. **Low-end performance**, driven by the harness's numbers.
 
-Phases 3 to 5 are an outline, to be re-planned after phase 2.
+Phase 2 is done: #352, #353 and #355. Phases 4 and 5 are an outline, to be
+re-planned after phase 3.
+
+### Phase 3, decided 2026-12-01
+
+Measured at `dev` `aa25f69`:
+
+- **Exported state:** 156 `export let` in 38 files and 43 `set_*` setters. 54
+  test files call the setters; `set_key_dest` alone has 101 calls.
+- **Private state:** 881 private module-level `let`, nearly all of it real state
+  rather than scratch buffers, plus 87 exported singleton objects.
+- **Types:** type-checking the 112 remaining `.js` files under `src/` reports
+  about 7,350 errors. That is a lower bound: implicit `any` isn't reported in
+  JavaScript.
+
+Decisions:
+
+- **Ownership, not several engines in one process.**
+  - Each subsystem's exported variables move into one state object it owns, and
+    its setters are deleted. Private module `let`s stay in their modules.
+  - Several engines in one JavaScript realm would need about 1,100 bindings and
+    the 87 singletons threaded through an instance context. Nothing needs that:
+    - rooms run in containers, since a Workers isolate is ruled out by memory
+      (`docs/always-on-hosting.md`);
+    - a browser-hosted room's engine already runs in its own Worker
+      (`docs/browser-hosted-rooms.md`).
+  - So more than one engine means one engine per Worker or process.
+- **TypeScript at the boundaries.**
+  - State objects, ports and the `GameModule` types are strict `.ts`.
+  - Ported internal files stay `.js` until phase 4 moves them or a session
+    rewrites them.
+  - Full conversion would take 15 to 20 sessions run one after another, each
+    with a rename PR run alone.
+
+Sessions, one PR each, in this order. Two may run at once only when their source
+and test files are disjoint (3B with 3F).
+
+| Step | Subsystem                   | Exported `let` / setters                                                            | Notes                                                             |
+| ---- | --------------------------- | ----------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| 3A   | Host, server and QuakeC VM  | `progs.js` 24 (including `sv`, `svs`), `server.ts` 9, `sv_phys` 5, `host` 4, others | Phase 4 needs it first.                                           |
+| 3B   | Net                         | `net.js` 13 / 13                                                                    | About 70 setter calls in tests.                                   |
+| 3C   | Console, keys, cmd and cvar | `keys` 10, `console` 7, `cmd` 3, `cvar` 1                                           | `set_key_dest` ×101; cycles `cmd`–`cvar` and `console`–`keys`.    |
+| 3D   | Client and UI               | `gl_screen` 4, `menu` 2, `cl_pred` 2, `sbar`, `client`, `cl_parse`, `cl_frame`      | The 10-module client cycle.                                       |
+| 3E   | Sound and the rest of core  | `sound` 5, `msg` 5, `com_args` 7, `model` 4, `common` 3, `wad` 3, others            |                                                                   |
+| 3F   | Renderer state              | `gl_rmain` 16 / 9, `gl_rsurf` 3, `glquake` 2, `gl_rlight` 2, `vid` 3                | Includes the per-particle reads of the frame time in `r_part.js`. |
+
+Rules for every phase 3 PR:
+
+- **Hot paths read plain data fields:** no getters, and reads hoisted out of
+  loops. #353's `R_MarkLeaves` ran about four times slower on a getter read per
+  leaf; the checksums didn't catch it, the `world_bench` timing did.
+- **Timing gate:** the benches in `tools/bench/` (build, load, model, net,
+  server, world) are timed against `dev`, and none may be more than 5% slower.
+  The checksums must not change. `render_bench` fails on `dev` too
+  (`conchars not found`), so it's left out until it is fixed.
+- **Tests write through the state object.** The setters are deleted in the same
+  PR, and the state-object fields keep the C reference names.
+- **Left for phase 4:** the remaining hook setters (`Host_SetClientHooks`,
+  `Host_Cmd_SetClientHooks`, `Cmd_SetClientCallbacks`, `Cmd_SetDefaultCfg`,
+  `S_SetCallbacks`) become `GameModule` pieces. `R_SetDebugServerHooks` stays,
+  as `docs/engine-interfaces.md` 3.2 records.
+
+Phase 3 is done when:
+
+- `export let` is at 0, except C-parity cases listed in `AGENTS.md`;
+- `set_*` setters are at 0;
+- no cycle is left inside the subsystems it touched;
+- the bench timings are within 5% of `dev`.
 
 ## Target (2026-11, superseded)
 
