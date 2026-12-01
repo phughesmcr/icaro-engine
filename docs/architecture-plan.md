@@ -43,7 +43,70 @@ fields. It fits `docs/style-cleanup-plan.md`: tiers 0–3 are done, and tier 4 (
 idioms, fixed file by file when a PR already edits the file) never rides in a
 move or split commit.
 
-## Target
+## Target, 2026-12
+
+This section supersedes the target below where the two differ. The sections
+after it are the history and measurements behind the first two steps.
+
+Why it changed: the product is now a general-purpose indie engine based on
+modern Quake engines, with Quake as its first game module and its test suite
+(`docs/vision.md`). Measured at `dev` `791098b` (2026-12-01), after #341:
+
+- **`games/quake/` is not a game layer.** It holds the host, server, physics and
+  client. Only the HUD, menus, progdefs, temp entities, default.cfg and room
+  rules are really Quake's.
+- **The renderer is in `core/`.** 23 core files import `three`. It reads client
+  state through `r_scene` (`engine_defs.ts`): `r_scene.cl`, typed `unknown`, is
+  read 86 times in 11 files. It also reaches the server (`SV_FatPVS`). Upward
+  imports are 0 because about 12 `*_SetHooks` / `*_SetCallbacks` setters carry
+  the calls at run time.
+- **State is module globals.** 171 `export let` in 37 files and 43 `set_*`
+  setters; 49 test files call setters. This keeps the engine to one copy per
+  page (#344 put a second copy at about 60 MB).
+- **Cycles inside layers.** 10 client modules, 7 server and host modules, and 6
+  renderer modules.
+
+Layers, with imports pointing downward only:
+
+| Layer          | Holds                                                                                                                                                                                |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `platform/`    | Engine-agnostic I/O ports and drivers: browser, desktop, server.                                                                                                                     |
+| `core/`        | Common, file system, cmd and cvar, QuakeC VM, net channel, model data, host loop, server simulation, client. Defines the `Renderer` port and the frame types. Never imports `three`. |
+| `render/`      | The three.js implementation of the `Renderer` port, model GPU upload, particles.                                                                                                     |
+| `games/quake/` | Quake's `GameModule`: HUD, menus, progdefs and QuakeC profile, temp entities, default.cfg, room rules, protocol extensions.                                                          |
+| `app/`         | Composition roots. The browser passes a `render/` renderer to the host; the dedicated server and headless hosts pass none.                                                           |
+
+The client calls the renderer only through the port it is handed, so nothing in
+`core/` or `games/` imports `render/`, and the server can't reach `three` by the
+layer rule alone.
+
+Phases. Each step is one PR by one agent session; renames and directory moves
+are separate mechanical PRs, opened while no other PR touches `src/`.
+
+1. **In parallel:**
+   - a browser smoke test in CI (both renderers, fails on console or WebGPU
+     validation errors) and a local performance harness with a low-end profile;
+   - one trust model: `SERVER_OK`, `CLIENT_OK` and `URL_SAFE` flags at command
+     and cvar registration, replacing the separate allowlists;
+   - one lobby core shared by the Deno and Cloudflare lobbies;
+   - `docs/engine-interfaces.md`: `RenderFrame`, the render session, the
+     `Renderer` port and the `GameModule` interface, from a count of what
+     crosses each seam.
+2. **After the smoke test and the interface doc:** the renderer behind the port
+   (removes `r_scene.cl`, `R_SetScene`, `R_SetViewHooks`,
+   `R_SetDebugServerHooks`) in parallel with untangling the server cycle into
+   owned state; then one mechanical PR that creates `src/render/` and renames
+   the reworked files to TypeScript.
+3. **State objects and TypeScript**, one subsystem at a time: client, net,
+   sound, console and input, renderer state.
+4. **Engine and game split:** host, server and client move to `core/`;
+   `games/quake/` exports one `GameModule`; a stub game boots headless with no
+   Quake imports.
+5. **Low-end performance**, driven by the harness's numbers.
+
+Phases 3 to 5 are an outline, to be re-planned after phase 2.
+
+## Target (2026-11, superseded)
 
 ```
 entry points   main.js, server/game_server.js, server/headless_host.js,

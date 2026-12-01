@@ -1,11 +1,20 @@
 # Vision
 
-Icaro is a multi-platform game engine for the modern web. It runs Quake, but it
-is meant as a general-purpose engine for building multi-platform indie games: an
-engine that runs Quake, rather than a Quake engine. It was forked from
-`mrdoob/three-quake`, a JavaScript and Three.js port of the C code of
-WinQuake/QuakeWorld, and aims to be a modern source port: the original C is
-where it started, not a limit on how the code is written.
+Icaro is a web-native, general-purpose engine for indie games, based on modern
+Quake engines. It runs in V8 with Three.js, because together they run nearly
+everywhere, and it builds to binaries for other platforms: desktop now, mobile
+later. It has to run well on low-end devices as well as high-end ones.
+
+It is an engine that runs Quake, rather than a Quake engine. Quake, its mods and
+the rerelease stay fully supported, because their range makes them the best test
+suite an engine could have. Quake is the first game module on the engine, not
+the engine itself (see
+[architecture-plan.md](architecture-plan.md#target-2026-12)).
+
+It was forked from `mrdoob/three-quake`, a JavaScript and Three.js port of the C
+code of WinQuake/QuakeWorld, and aims to be a modern source port: the original C
+is where it started, not a limit on how the code is written. Icaro is open
+source, and licensing doesn't constrain its design.
 
 ## Goals
 
@@ -36,12 +45,15 @@ where it started, not a limit on how the code is written.
   from a shared link.
 - **Many inputs.** Touch, keyboard and mouse, XR.
 - **Where it runs.** In the browser at https://quake.anglezarke.games, and as a
-  desktop executable (client and server) built with
-  [Deno Desktop](https://docs.deno.com/runtime/desktop/) (CEF backend), which
+  desktop executable (client and server) built with Electron (`desktop/`), which
   supports the original command-line features such as `-hipnotic` as well as
-  every engine feature.
-- **Modern code.** ES2026 and later, written for V8; a Vite bundle step if it is
-  needed; eventually TypeScript.
+  every engine feature. Deno Desktop was tried and isn't ready
+  ([desktop-spike.md](desktop-spike.md)). Mobile binaries come later.
+- **Low-end to high-end.** The same build plays well on a cheap phone and scales
+  up on a fast desktop GPU. Performance is measured, not assumed.
+- **Modern code.** ES2026 and later, written for V8 and Three.js (WebGPU with a
+  WebGL2 fallback); a Vite bundle; TypeScript, adopted as each subsystem is
+  reworked.
 
 ## Content
 
