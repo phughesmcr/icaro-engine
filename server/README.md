@@ -502,7 +502,9 @@ deno run '--allow-net=0.0.0.0:8080' --allow-read=static server/game_server.js -n
   (`__ICARO_QUIET_LOGS`)
 - `deno.json` — Maps `"three"` to `browser_shim.js`, and the MCP SDK and zod for
   `agent_mcp.ts`, when running from `server/` (the root `deno.json` has the same
-  map; keep the two in step). Its lockfile is the root `deno.lock`
+  map; keep the two in step). Its lockfile is `server/deno.lock`, separate from
+  the root `deno.lock` because the root config also resolves the `package.json`
+  dev dependencies; sharing one lockfile made each config rewrite it
 - `Dockerfile` — The game-room image (see [Container Image](#container-image))
 
 **Tests & utilities:**

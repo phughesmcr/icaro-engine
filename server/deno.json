@@ -16,5 +16,5 @@
     "libopenmpt": "../static/vendor/chiptune3-0.8.10/libopenmpt.worklet.js",
     "nipplejs": "../static/vendor/nipplejs-1.0.4/index.mjs"
   },
-  "lock": "../deno.lock"
+  "lock": "deno.lock"
 }
