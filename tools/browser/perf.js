@@ -17,7 +17,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { cpus, platform, release } from "node:os";
 
 import {
-  checkGpuErrors,
+  closePage,
   launchBrowser,
   loadMap,
   openPage,
@@ -190,8 +190,7 @@ async function runProfile(browser, name) {
       const run = await page.evaluate(measure, FRAMES);
       await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
       const info = await page.evaluate(describe);
-      await checkGpuErrors(page, problems);
-      await page.close();
+      await closePage(page, problems);
       const result = {
         profile: name,
         map,

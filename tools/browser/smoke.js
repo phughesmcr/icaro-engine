@@ -12,6 +12,7 @@ import { mkdirSync } from "node:fs";
 
 import {
   checkGpuErrors,
+  closePage,
   launchBrowser,
   loadDemo,
   loadMap,
@@ -92,6 +93,16 @@ async function runRenderer(context, renderer) {
     const query = `map=${map}&renderer=${renderer}`;
     checkBackend((await loadMap(page, query, map)).backend);
   };
+  // The last WebGPU errors a page raised fail the step it closes after
+  const close = async (after) => {
+    await closePage(page, problems);
+    if (problems.length > 0) {
+      console.log(`FAIL ${renderer}: closing the page after ${after}`);
+      throw new Error(
+        `${renderer}: ${after}, at close:\n  ${problems.join("\n  ")}`,
+      );
+    }
+  };
   try {
     // The page a player sees first. Its map loads with fog (the first demo's
     // map, lq_e1m4, sets fog in worldspawn), which is where #346's WebGPU
@@ -100,7 +111,7 @@ async function runRenderer(context, renderer) {
     await step(`${renderer}: attract demo`, problems, page, async () => {
       checkBackend((await loadDemo(page, `renderer=${renderer}`)).backend);
     });
-    await page.close();
+    await close("attract demo");
 
     page = await openPage(context, problems);
     await step(
@@ -148,14 +159,14 @@ async function runRenderer(context, renderer) {
         await waitForMap(page, "lq_e1m1");
       },
     );
-    await page.close();
+    await close("change map to lq_e1m1");
 
     page = await openPage(context, problems);
     await step(`${renderer}: load lq_e1m1`, problems, page, async () => {
       await expect("lq_e1m1");
       await waitFrames(page, 60);
     });
-    await page.close();
+    await close("load lq_e1m1");
   } catch (e) {
     if (!page.isClosed()) {
       mkdirSync(OUT, { recursive: true });

@@ -224,11 +224,31 @@ export async function openPage(context, problems) {
   });
   page.on("requestfailed", (request) => {
     const failure = request.failure()?.errorText ?? "";
-    // a navigation away aborts the old page's pending loads
-    if (failure === "net::ERR_ABORTED") return;
-    problems.push(`request failed: ${request.url()} ${failure}`);
+    // Two kinds of abort are expected: closing the page (closePage) aborts
+    // its pending loads, and a media element (the CD-track <audio>,
+    // cd_audio.js) cancels and reissues its own loads as it buffers
+    if (
+      failure === "net::ERR_ABORTED" &&
+      (closing.has(page) || request.resourceType() === "media")
+    ) return;
+    problems.push(
+      `request failed: ${request.url()} ${failure} ` +
+        `(${request.resourceType()})`,
+    );
   });
   return page;
+}
+
+/** Pages closePage is closing: their aborted loads are expected. */
+const closing = new WeakSet();
+
+/**
+ * Collects the page's last WebGPU errors into problems, then closes it.
+ */
+export async function closePage(page, problems) {
+  await checkGpuErrors(page, problems);
+  closing.add(page);
+  await page.close();
 }
 
 function allowed404(url) {

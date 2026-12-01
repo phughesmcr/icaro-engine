@@ -75,8 +75,7 @@ GPU, so both backends run on SwiftShader at 640×360.
 ## Performance harness: `deno task perf`
 
 Local only; it needs a real GPU. It measures frame times on `lq_e1m1`, `lqdm2`
-and `lq_e2m3` (the heavy map, see below), on WebGPU and WebGL2, for two
-profiles:
+and `lqdm4` (the heavy map, see below), on WebGPU and WebGL2, for two profiles:
 
 | Profile    | Viewport               | Device pixel ratio            | CPU               |
 | ---------- | ---------------------- | ----------------------------- | ----------------- |
