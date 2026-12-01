@@ -92,7 +92,7 @@ Deno.test("layer graph finds upward, target and cycle edges", () => {
       throw new Error(`three ${JSON.stringify(r.three)}`);
     }
     const counts = countByKind(r.violations);
-    if (counts.upward !== 1 || counts.target !== 3) {
+    if (counts.upward !== 1 || counts.target !== 3 || counts.across !== 0) {
       throw new Error(`counts ${JSON.stringify(counts)}`);
     }
   } finally {
@@ -152,7 +152,8 @@ Deno.test("layer graph derives src/ layers from directory paths for .js and .ts"
     ["src/platform/deno/sys_server.ts", "deno"],
     ["src/platform/desktop/host.ts", "desktop"],
     ["src/core/mathlib.ts", "core"],
-    ["src/core/gl_rmain.js", "core"],
+    ["src/core/gl_fog.js", "core"],
+    ["src/render/gl_rmain.js", "render"],
     ["src/games/quake/host.js", "game"],
     ["src/app/host_guard.js", "app"],
     ["src/stray.js", null],
@@ -181,6 +182,50 @@ Deno.test("layer graph derives src/ layers from directory paths for .js and .ts"
     const want = ["target src/core/mathlib.ts -> src/platform/desktop/host.ts"];
     if (JSON.stringify(keys) !== JSON.stringify(want)) {
       throw new Error(`directory-derived violations ${JSON.stringify(keys)}`);
+    }
+  } finally {
+    Deno.removeSync(root, { recursive: true });
+  }
+});
+
+Deno.test("layer graph keeps render apart from core, game, platform and server", () => {
+  const root = makeTree({
+    "main.js": 'import "./src/app/a.js";\n',
+    "src/platform/sys.ts": "export const x: number = 1;\n",
+    "src/platform/p.js": 'import "../render/r.js";\n',
+    "src/platform/browser/web.js": "export const w = 1;\n",
+    "src/core/c.js": 'import "../render/r.js";\n',
+    "src/core/c2.js": 'import "../platform/sys.ts";\n',
+    "src/render/r.js":
+      'import "../core/c2.js";\nimport "../platform/sys.ts";\n' +
+      'import "../games/quake/g.js";\nimport "../platform/browser/web.js";\n',
+    "src/games/quake/g.js": 'import "../../render/r.js";\n',
+    "src/app/a.js": 'import "../render/r.js";\n',
+    "server/srv.js": 'import "../src/render/r.js";\n',
+  });
+  try {
+    const res = analyse(root, {
+      "main.js": "app",
+      "server/srv.js": "app",
+    });
+    const keys = res.violations.map(violationKey);
+    const want = [
+      "across server/srv.js -> src/render/r.js",
+      "across src/games/quake/g.js -> src/render/r.js",
+      "across src/render/r.js -> src/games/quake/g.js",
+      "target src/render/r.js -> src/platform/browser/web.js",
+      "upward src/core/c.js -> src/render/r.js",
+      "upward src/platform/p.js -> src/render/r.js",
+    ];
+    if (JSON.stringify(keys) !== JSON.stringify(want)) {
+      throw new Error(`render violations ${JSON.stringify(keys)}`);
+    }
+    const counts = countByKind(res.violations);
+    if (counts.upward !== 2 || counts.target !== 1 || counts.across !== 3) {
+      throw new Error(`counts ${JSON.stringify(counts)}`);
+    }
+    if (!formatBaseline(res).includes("# upward 2, target 1, across 3\n")) {
+      throw new Error("the baseline header should count across violations");
     }
   } finally {
     Deno.removeSync(root, { recursive: true });

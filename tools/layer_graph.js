@@ -2,19 +2,24 @@
 // plan in docs/architecture-plan.md (step 1, "Checker and ratchet"). Web-only
 // tooling, no C source.
 //
-// Layers, lowest first: platform, core, game (games/quake), app (entry
-// points). A module may import its own layer or a lower one. Core and game
-// may import only target-neutral platform modules; the browser-only and
-// Deno-only ones are imported by entry points, which register them. LAYERS
+// Layers, lowest first: platform, core, then render (the three.js renderer)
+// and game (games/quake) side by side, then app (entry points). A module may
+// import its own layer or a lower one, except that render and game may not
+// import each other and no server/ file may import render: only app/ wires
+// the renderer in, for the browser client. Core, render and game may import
+// only target-neutral platform modules; the browser-only and Deno-only ones
+// are imported by entry points, which register them. LAYERS
 // below says where each file goes once the plan's moves are done, not where
 // it is now. A file the plan splits is listed under the layer most of it
 // goes to.
 //
-// Two kinds of violation are counted, as unique (importer, imported) file
+// Three kinds of violation are counted, as unique (importer, imported) file
 // pairs; static imports, re-exports and string-literal import() count,
 // `import type` does not:
 //   upward  an import from a lower layer to a higher one
-//   target  core or game importing a browser-only or Deno-only module
+//   target  core, render or game importing a browser-only or Deno-only module
+//   across  render and game importing each other, or a server/ file
+//           importing render
 // Cycles (static imports only) are reported but not ratcheted: the plan
 // allows them inside a layer.
 //
@@ -34,12 +39,13 @@ import { parse } from "@babel/parser";
 /**
  * Explicit layers for entry points and files outside src/'s layer directories
  * (main.js and server/*). Files under src/ derive their layer from their
- * directory path (layerForPath):
+ * directory path (deriveSrcLayer):
  *   src/platform/browser/  browser   platform, browser-only
  *   src/platform/deno/     deno      platform, Deno-only
  *   src/platform/desktop/  desktop   platform, desktop-only
  *   src/platform/          platform  platform, target-neutral
  *   src/core/              core      engine core
+ *   src/render/            render    three.js renderer (the Renderer port)
  *   src/games/             game      game modules (e.g. src/games/quake/)
  *   src/app/               app       app composition helpers
  */
@@ -71,6 +77,7 @@ const SRC_DIR_LAYERS = [
   ["src/platform/desktop/", "desktop"],
   ["src/platform/", "platform"],
   ["src/core/", "core"],
+  ["src/render/", "render"],
   ["src/games/", "game"],
   ["src/app/", "app"],
 ];
@@ -90,15 +97,25 @@ const RANK = {
   desktop: 0,
   platform: 0,
   core: 1,
+  render: 2,
   game: 2,
   app: 3,
 };
 
-/** Layers that core and game may not import. */
+/** Layers that core, render and game may not import. */
 const TARGET_SPECIFIC = new Set(["browser", "deno", "desktop"]);
 
 /** Layers whose importers the target rule applies to. */
-const NEUTRAL = new Set(["core", "game"]);
+const NEUTRAL = new Set(["core", "render", "game"]);
+
+/** Layers of the same rank that may not import each other: [from, to]. */
+const SIBLINGS = [["render", "game"], ["game", "render"]];
+
+/** True when an import breaks the across rule. */
+function isAcross(from, fromLayer, toLayer) {
+  if (from.startsWith("server/") && toLayer === "render") return true;
+  return SIBLINGS.some(([a, b]) => a === fromLayer && b === toLayer);
+}
 
 /** The baseline, relative to the root. */
 export const BASELINE_FILE = "tools/layer_baseline.txt";
@@ -305,6 +322,7 @@ export function analyse(root = DEFAULT_ROOT, layers = LAYERS) {
     if (NEUTRAL.has(a) && TARGET_SPECIFIC.has(b)) {
       violations.push({ kind: "target", ...base });
     }
+    if (isAcross(e.from, a, b)) violations.push({ kind: "across", ...base });
   }
   violations.sort((x, y) => violationKey(x).localeCompare(violationKey(y)));
 
@@ -343,15 +361,16 @@ export function formatBaseline(result) {
     `# Written by \`${UPDATE_COMMAND}\`; don't edit by hand.`,
     "# tests/layer_graph_test.js fails if an edge is added to or gone from",
     "# this list; each step of docs/architecture-plan.md lowers it.",
-    `# upward ${counts.upward}, target ${counts.target}`,
+    `# upward ${counts.upward}, target ${counts.target}, ` +
+    `across ${counts.across}`,
     ...lines,
     "",
   ].join("\n");
 }
 
-/** Violation counts: { upward, target }. */
+/** Violation counts: { upward, target, across }. */
 export function countByKind(violations) {
-  const out = { upward: 0, target: 0 };
+  const out = { upward: 0, target: 0, across: 0 };
   for (const v of violations) out[v.kind]++;
   return out;
 }
@@ -439,13 +458,16 @@ function report(result) {
   }
   p(`upward: ${counts.upward} (${tally(result.violations, "upward")})`);
   p(`target: ${counts.target} (${tally(result.violations, "target")})`);
-  for (const kind of ["upward", "target"]) {
+  p(`across: ${counts.across} (${tally(result.violations, "across")})`);
+  const headings = {
+    upward: "Upward imports:",
+    target:
+      "Browser-only or Deno-only modules imported by core, render or game:",
+    across: "Imports between render and game, or from server/ into render:",
+  };
+  for (const kind of ["upward", "target", "across"]) {
     p();
-    p(
-      kind === "upward" ?
-        "Upward imports:" :
-        "Browser-only or Deno-only modules imported by core or game:",
-    );
+    p(headings[kind]);
     for (const v of result.violations) {
       if (v.kind === kind) p(`  ${describe(v).slice(kind.length + 1)}`);
     }
@@ -489,7 +511,8 @@ if (import.meta.main) {
     const after = parseBaseline(text);
     const counts = countByKind(result.violations);
     console.log(
-      `${BASELINE_FILE}: upward ${counts.upward}, target ${counts.target} ` +
+      `${BASELINE_FILE}: upward ${counts.upward}, target ${counts.target}, ` +
+        `across ${counts.across} ` +
         `(${after.filter((l) => !before.includes(l)).length} added, ` +
         `${before.filter((l) => !after.includes(l)).length} removed)`,
     );
@@ -499,7 +522,8 @@ if (import.meta.main) {
     if (problems.length > 0) Deno.exit(1);
     const counts = countByKind(result.violations);
     console.log(
-      `layers ok: upward ${counts.upward}, target ${counts.target}`,
+      `layers ok: upward ${counts.upward}, target ${counts.target}, ` +
+        `across ${counts.across}`,
     );
   } else {
     report(result);
