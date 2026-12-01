@@ -1,9 +1,17 @@
 // Tests for progressive WebMCP adapter (document.modelContext.registerTool).
 
 import {
+  webmcp,
   WebMCP_Init,
+  WebMCP_Registered,
+  WebMCP_Shutdown,
+  WebMCP_Sync,
   WEBMCP_TOOL_NAMES,
 } from "../src/platform/browser/webmcp.js";
+import {
+  URLCfg_Parse,
+  URLCfg_ParseCvarValue,
+} from "../src/platform/browser/url_config.js";
 
 function assert(cond, msg) {
   if (!cond) throw new Error(msg);
@@ -39,6 +47,7 @@ Deno.test("WebMCP_Init gracefully no-ops when document.modelContext is unavailab
     JSON.stringify({ registered: 0, supported: false }),
     "null api",
   );
+  WebMCP_Shutdown();
 });
 
 Deno.test("WebMCP_Init registers all 8 structured tools with valid schemas and delegates execute()", async () => {
@@ -88,6 +97,7 @@ Deno.test("WebMCP_Init registers all 8 structured tools with valid schemas and d
   };
 
   const res = WebMCP_Init(api, fakeDoc);
+  WebMCP_Shutdown();
   assertEqual(res.supported, true, "supported");
   assertEqual(res.registered, WEBMCP_TOOL_NAMES.length, "registered 8 tools");
 
@@ -170,6 +180,7 @@ Deno.test("WebMCP_Init handles registration throws and invalid/failing execute()
   };
 
   const res = WebMCP_Init(api, fakeDoc);
+  WebMCP_Shutdown();
   assertEqual(res.supported, true, "supported");
   assertEqual(
     res.registered,
@@ -191,4 +202,137 @@ Deno.test("WebMCP_Init handles registration throws and invalid/failing execute()
 
   const turnErr = await byName.get("icaro_turn_to").execute({});
   assertEqual(turnErr.ok, false, "missing turn_to target handled");
+});
+
+// A host like the WebMCP draft's: a name can't be registered twice, and
+// aborting the signal a tool was registered with removes it
+function FakeModelContext() {
+  const tools = new Map();
+  let calls = 0;
+  return {
+    tools,
+    calls: () => calls,
+    modelContext: {
+      registerTool(tool, options) {
+        calls++;
+        if (tools.has(tool.name)) throw new Error("already registered");
+        tools.set(tool.name, tool);
+        options.signal.addEventListener("abort", () => {
+          if (tools.get(tool.name) === tool) tools.delete(tool.name);
+        });
+      },
+    },
+  };
+}
+
+Deno.test("webmcp cvar is archived and off by default", () => {
+  assertEqual(webmcp.name, "webmcp", "name");
+  assertEqual(webmcp.string, "0", "default string");
+  assertEqual(webmcp.value, 0, "default value");
+  assertEqual(webmcp.archive, true, "archived");
+});
+
+Deno.test("WebMCP_Sync registers nothing while webmcp is 0", () => {
+  const host = FakeModelContext();
+  try {
+    for (let i = 0; i < 3; i++) {
+      assertEqual(
+        WebMCP_Sync({}, webmcp.value !== 0, host),
+        null,
+        "no change while off",
+      );
+    }
+    assertEqual(host.calls(), 0, "registerTool never called");
+    assertEqual(WebMCP_Registered(), false, "not registered");
+  } finally {
+    WebMCP_Shutdown();
+  }
+});
+
+Deno.test("WebMCP_Sync registers on opt-in and removes on opt-out, repeatedly", () => {
+  const host = FakeModelContext();
+  try {
+    for (let round = 0; round < 2; round++) {
+      const on = WebMCP_Sync({}, true, host);
+      assertEqual(on.enabled, true, "enabled");
+      assertEqual(on.supported, true, "supported");
+      assertEqual(
+        on.registered,
+        WEBMCP_TOOL_NAMES.length,
+        "all tools registered, round " + round,
+      );
+      assertEqual(host.tools.size, WEBMCP_TOOL_NAMES.length, "host has tools");
+      assertEqual(WebMCP_Registered(), true, "registered");
+      assertEqual(WebMCP_Sync({}, true, host), null, "no change while on");
+
+      const off = WebMCP_Sync({}, false, host);
+      assertEqual(off.enabled, false, "disabled");
+      assertEqual(off.registered, WEBMCP_TOOL_NAMES.length, "count removed");
+      assertEqual(host.tools.size, 0, "abort removed every tool");
+      assertEqual(WebMCP_Registered(), false, "not registered");
+      assertEqual(WebMCP_Sync({}, false, host), null, "no change while off");
+    }
+    assertEqual(
+      host.calls(),
+      WEBMCP_TOOL_NAMES.length * 2,
+      "one registerTool per tool per opt-in",
+    );
+  } finally {
+    WebMCP_Shutdown();
+  }
+});
+
+Deno.test("WebMCP_Shutdown also calls unregisterTool where the host has it", () => {
+  const removed = [];
+  const host = {
+    modelContext: {
+      registerTool() {},
+      unregisterTool(name) {
+        removed.push(name);
+      },
+    },
+  };
+  try {
+    WebMCP_Sync({}, true, host);
+    WebMCP_Sync({}, false, host);
+    assertEqual(removed.join(","), WEBMCP_TOOL_NAMES.join(","), "unregistered");
+  } finally {
+    WebMCP_Shutdown();
+  }
+});
+
+Deno.test("WebMCP_Init catches a host's promise rejections (the draft's registerTool is async)", async () => {
+  const host = {
+    modelContext: {
+      registerTool() {
+        return Promise.reject(new Error("already registered"));
+      },
+    },
+  };
+  try {
+    WebMCP_Sync({}, true, host);
+    // an unhandled rejection would fail this test once the microtasks run
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assertEqual(WebMCP_Registered(), true, "still opted in");
+  } finally {
+    WebMCP_Shutdown();
+  }
+});
+
+Deno.test("WebMCP_Sync reports an unsupported browser once, without retrying", () => {
+  try {
+    const on = WebMCP_Sync({}, true, {});
+    assertEqual(on.supported, false, "unsupported");
+    assertEqual(on.registered, 0, "nothing registered");
+    assertEqual(WebMCP_Sync({}, true, {}), null, "no retry every frame");
+  } finally {
+    WebMCP_Shutdown();
+  }
+});
+
+Deno.test("a URL can't turn webmcp on", () => {
+  const result = URLCfg_ParseCvarValue("webmcp", "1");
+  assert(result.error !== undefined, "?cfg.webmcp is refused");
+  const cfg = URLCfg_Parse("?cfg.webmcp=1");
+  assertEqual(cfg.cvars.length, 0, "no cvar from the link");
 });

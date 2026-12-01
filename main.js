@@ -15,7 +15,7 @@ import {
 } from "./src/games/quake/host.js";
 import { CL_Host_Register } from "./src/games/quake/cl_host.js";
 import { HostGuard_Create } from "./src/app/host_guard.js";
-import { Cvar_SetTransient } from "./src/core/cvar.js";
+import { Cvar_RegisterVariable, Cvar_SetTransient } from "./src/core/cvar.js";
 import { Con_Printf } from "./src/core/console.js";
 import {
   URLCfg_Argv,
@@ -69,7 +69,7 @@ import {
 } from "./src/platform/browser/autosave.js";
 import { HostHidden_Init } from "./src/platform/browser/host_hidden.js";
 import { UD_Init, UD_MountPaks } from "./src/platform/browser/userdata.js";
-import { WebMCP_Init } from "./src/platform/browser/webmcp.js";
+import { webmcp, WebMCP_Sync } from "./src/platform/browser/webmcp.js";
 import { Intro_Gate } from "./src/platform/browser/intro.js";
 import { PWA_InitLaunchQueue } from "./src/platform/browser/pwa_launch.js";
 import {
@@ -144,6 +144,22 @@ function SW_Register() {
   else window.addEventListener("load", register);
 }
 SW_Register();
+
+/**
+ * Registers or removes the WebMCP tools when the webmcp cvar changes (it is 0
+ * by default, so nothing is registered until the player opts in).
+ */
+function WebMCP_Frame() {
+  const result = WebMCP_Sync(window.icaro, webmcp.value !== 0);
+  if (result === null) return;
+  if (result.enabled === false) {
+    Con_Printf("WebMCP: %d agent tools removed\n", result.registered);
+  } else if (result.supported === false) {
+    Con_Printf("WebMCP: this browser has no document.modelContext\n");
+  } else {
+    Con_Printf("WebMCP: %d agent tools registered\n", result.registered);
+  }
+}
 
 const parms = {
   basedir: ".",
@@ -335,6 +351,10 @@ async function main() {
       },
     });
 
+    // Opt-in WebMCP (webmcp.js): registered before Host_Init so its saved
+    // value is loaded before the config runs
+    Cvar_RegisterVariable(webmcp);
+
     await Host_Init(parms);
     UD_Init();
 
@@ -374,7 +394,7 @@ async function main() {
     XR_Init(scene);
 
     Agent_ExposeAPI();
-    WebMCP_Init(window.icaro);
+    WebMCP_Frame();
     if (urlCfg.agent !== null) Agent_Attach(urlCfg.agent);
     if (urlCfg.map !== null && roomId === null) {
       Agent_NewGame(urlCfg.map, urlCfg.skill).catch((e) => console.error(e));
@@ -409,6 +429,9 @@ async function main() {
       // the last frame. Not false: the uncapped loop carries on.
       if (time < 0) return true;
       oldtime = newtime;
+
+      // Before the lockstep check, so the webmcp cvar applies in lockstep too
+      WebMCP_Frame();
 
       // In lockstep the agent runs the frames (src/agent.js Agent_Step)
       if (Agent_Lockstep()) return false;
