@@ -97,7 +97,6 @@ export {
 } from "./com_args.ts";
 
 export {
-  language,
   LOC_Format,
   LOC_GetRawString,
   LOC_GetString,

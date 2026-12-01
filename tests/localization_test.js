@@ -4,7 +4,7 @@
 // fixture is hand-written, not the commercial file.
 
 import * as common from "../src/core/common.js";
-import { Cvar_Set } from "../src/core/cvar.js";
+import { Cvar_Set, Cvar_VariableString } from "../src/core/cvar.js";
 import { COM_AddPack } from "../src/core/pak.js";
 import { PR_InitBuiltins } from "../src/games/quake/pr_cmds.js";
 import { OFS_PARM0 } from "../src/core/pr_comp.js";
@@ -120,7 +120,7 @@ function addPack(filename, files) {
 function useLanguage(lang) {
   mountFixtures();
   common.LOC_Init();
-  const saved = common.language.string;
+  const saved = Cvar_VariableString("language");
   Cvar_Set("language", lang);
   printed.length = 0;
   dprinted.length = 0;

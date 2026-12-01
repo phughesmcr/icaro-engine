@@ -277,8 +277,6 @@ export const playertextures = 0; // up to 16 color translated skins
 
 export const r_world_matrix = new Float32Array(16);
 
-export const r_notexture_mip = null;
-
 // d_lightstylevalue is imported from glquake.js and re-exported here so
 // gl_rsurf.js keeps its existing dependency without adding a gl_rlight cycle.
 export { d_lightstylevalue };

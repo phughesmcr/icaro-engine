@@ -12,7 +12,8 @@ import {
   SPR_SINGLE,
   SPRITE_VERSION,
 } from "./mod_types.ts";
-import { GL_LoadTexture, loadmodel } from "./model.js";
+import { GL_LoadTexture } from "./model.js";
+import { model_state } from "./model_state.ts";
 import { Sys_Error } from "../platform/sys.ts";
 
 //                        SPRITE MODELS
@@ -41,7 +42,7 @@ function Mod_LoadSpriteFrame(buf, offset, framenum) {
   pspriteframe.right = width + origin0;
 
   const SIZEOF_DSPRITEFRAME = 16;
-  const name = loadmodel.name + "_" + framenum;
+  const name = model_state.loadmodel.name + "_" + framenum;
   const pixelData = new Uint8Array(buf, offset + SIZEOF_DSPRITEFRAME, size);
   pspriteframe.gl_texturenum = GL_LoadTexture(
     name,

@@ -10,9 +10,6 @@ const FLT_MAX = 3.4028234663852886e+38;
 
 export const skytexturenum = 0;
 
-export const solidskytexture = 0;
-export const alphaskytexture = 0;
-
 let warpface = null; // msurface_t *
 
 // external reference
