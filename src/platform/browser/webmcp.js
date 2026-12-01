@@ -2,6 +2,24 @@
 // Registers Icaro's structured agent tools (window.icaro) so in-browser AI
 // agents can discover and invoke them via JSON schemas without DOM scraping.
 // Gracefully no-ops when `document.modelContext.registerTool` is unavailable.
+//
+// Opt-in: nothing is registered until the player sets the archived `webmcp`
+// cvar to 1 (console or saved config). main.js registers the cvar and calls
+// WebMCP_Sync every frame, so changing it registers or removes the tools
+// live. A URL can't set it (it isn't in url_config.js's ?cfg. allowlist) and
+// nor can a remote server (it isn't in cmd.js cmd_server_allowed): icaro_cmd
+// runs any console command, so only the player may turn this on.
+
+/**
+ * The `webmcp` cvar: 1 registers the agent tools with the browser's WebMCP
+ * host, 0 (the default) registers none. Saved with the config.
+ */
+export const webmcp = {
+  name: "webmcp",
+  string: "0",
+  value: 0,
+  archive: true,
+};
 
 export const WEBMCP_TOOL_NAMES = Object.freeze([
   "icaro_new_game",
@@ -289,11 +307,23 @@ export function WebMCP_BuildTools(api) {
   ];
 }
 
+// The registration WebMCP_Init made: the signal its tools were registered
+// with (aborting it removes them), the host, and the names it accepted
+let webmcp_controller = null;
+let webmcp_context = null;
+let webmcp_names = [];
+// Whether the tools were last asked for (WebMCP_Sync acts on a change only)
+let webmcp_applied = false;
+
 /**
  * Registers Icaro's agent tools with `doc.modelContext.registerTool` when
- * supported by the browser (Chrome 152+ WebMCP).
+ * supported by the browser (Chrome 152+ WebMCP), first removing any this
+ * module registered before. Each tool is registered with an AbortSignal that
+ * WebMCP_Shutdown aborts.
  */
 export function WebMCP_Init(api, doc = globalThis.document) {
+  WebMCP_Shutdown();
+  webmcp_applied = true;
   const modelContext = doc?.modelContext;
   if (
     api === null || api === undefined ||
@@ -303,15 +333,69 @@ export function WebMCP_Init(api, doc = globalThis.document) {
     return { registered: 0, supported: false };
   }
 
+  const controller = new AbortController();
   const tools = WebMCP_BuildTools(api);
-  let registered = 0;
+  const names = [];
   for (const tool of tools) {
     try {
-      modelContext.registerTool(tool);
-      registered++;
+      modelContext.registerTool(tool, { signal: controller.signal });
+      names.push(tool.name);
     } catch {
       // Skip tools rejected by the host (e.g. already registered)
     }
   }
-  return { registered, supported: true };
+  webmcp_controller = controller;
+  webmcp_context = modelContext;
+  webmcp_names = names;
+  return { registered: names.length, supported: true };
+}
+
+/**
+ * Removes the tools WebMCP_Init registered: aborts their signal (the WebMCP
+ * draft's way) and, where the host also has the older unregisterTool(name),
+ * calls that too. Returns how many tools it removed.
+ */
+export function WebMCP_Shutdown() {
+  webmcp_applied = false;
+  if (webmcp_controller === null) return 0;
+  const removed = webmcp_names.length;
+  webmcp_controller.abort();
+  if (typeof webmcp_context.unregisterTool === "function") {
+    for (const name of webmcp_names) {
+      try {
+        webmcp_context.unregisterTool(name);
+      } catch {
+        // already removed by the abort
+      }
+    }
+  }
+  webmcp_controller = null;
+  webmcp_context = null;
+  webmcp_names = [];
+  return removed;
+}
+
+/** Whether WebMCP_Init's tools are registered now */
+export function WebMCP_Registered() {
+  return webmcp_controller !== null;
+}
+
+/**
+ * Applies the `webmcp` cvar: registers the tools when enabled turns true and
+ * removes them when it turns false. Called every frame; returns null (and
+ * allocates nothing) when enabled hasn't changed since the last call,
+ * otherwise { enabled, registered, supported } for a console message
+ * (registered is the count removed when enabled is false).
+ */
+export function WebMCP_Sync(api, enabled, doc = globalThis.document) {
+  if (enabled === webmcp_applied) return null;
+  if (enabled === true) {
+    const result = WebMCP_Init(api, doc);
+    return {
+      enabled: true,
+      registered: result.registered,
+      supported: result.supported,
+    };
+  }
+  return { enabled: false, registered: WebMCP_Shutdown(), supported: true };
 }

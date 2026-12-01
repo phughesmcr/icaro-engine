@@ -144,7 +144,9 @@ The page has a JavaScript API for LLM agents and scripts, `window.icaro`: press
 the intro page's Play button (no game data loads before it), then run
 `icaro.help()` in the page. `?agent=lockstep` freezes the game between the
 agent's steps (`?agent=realtime` leaves it running), and `?map=lq_e1m1&skill=1`
-starts a map instead of the intro demos.
+starts a map instead of the intro demos. In a browser with WebMCP
+(`document.modelContext`), `webmcp 1` at the console offers the same calls to
+the browser's agent as tools; it is off by default.
 [docs/agent-interface.md](docs/agent-interface.md) has the design. This is a
 web-only addition.
 
