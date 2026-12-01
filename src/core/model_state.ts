@@ -1,5 +1,5 @@
 // The model-loading globals gl_model.c defines (loadmodel) and the texture
-// globals gl_rmisc.c / gl_warp.c keep for it (r_notexture_mip and the two
+// globals gl_rmain.c and gl_warp.c keep for it (r_notexture_mip and the two
 // sky layers). In C each is a plain global; here they are the fields of one
 // object the model loader (model.js, mod_brush.js, mod_alias.js) owns, under
 // the C names, so the code still reads against the reference.
@@ -27,7 +27,7 @@ export interface model_state_t {
   alphaskytexture: GpuTexture | null;
 }
 
-/** The model-loading state (WinQuake gl_model.c / glquake.h globals). */
+/** The model-loading state (GLQuake gl_model.c, gl_rmain.c, gl_warp.c). */
 export const model_state: model_state_t = {
   loadmodel: null,
   r_notexture_mip: null,
