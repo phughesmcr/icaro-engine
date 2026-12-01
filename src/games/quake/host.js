@@ -36,9 +36,7 @@ import {
   Cbuf_InsertText,
   Cbuf_IsEmpty,
   Cmd_Init,
-  Cmd_SetDefaultCfg,
 } from "../../core/cmd.js";
-import { default_cfg } from "./default_cfg.js";
 import { Memory_Init } from "../../core/zone.ts";
 import { COM_LoadFile, COM_PreloadLooseConfigs } from "../../core/pak.js";
 import { key_game, Key_Init, Key_WriteBindings } from "../../core/keys.js";
@@ -81,8 +79,6 @@ import {
 } from "./server.ts";
 import { server_context } from "../../core/server_context.ts";
 import { SV_BroadcastPrintf } from "./sv_send.ts";
-// The QuakeC builtins (PR_RegisterProfile's initBuiltins)
-import "./pr_cmds.js";
 import { ca_connected, cl, cls } from "./client.js";
 import { Host_InitCommands, Host_MaybeOfferContinue } from "./host_cmd.js";
 import { host_state, host_timing } from "./host_state.ts";
@@ -219,8 +215,9 @@ export function Host_ClearMemory() {
   // cl is reset in CL_ClearState
 }
 
-function Host_InitLocal() {
-  Host_InitCommands();
+/** @param {import("../../core/game_module.ts").GameModule} game */
+function Host_InitLocal(game) {
+  Host_InitCommands(game);
 
   Cvar_RegisterVariable(host_framerate);
   Cvar_RegisterVariable(host_timescale); // johnfitz
@@ -300,15 +297,20 @@ export function Host_FindMaxClients() {
 
 // Host_Init
 
-export async function Host_Init(parms) {
+/**
+ * game is the game module (GameModule, game_module.ts) the entry point
+ * passes: Icaro's addition to the C signature, where the game was linked in.
+ * @param {import("../../core/game_module.ts").GameModule} game
+ */
+export async function Host_Init(parms, game) {
   host_state.host_parms = parms;
 
   Memory_Init();
   Cbuf_Init();
-  Cmd_Init();
+  Cmd_Init(game.defaultCfg);
   if (_clientHooks.initPreLocal !== null) _clientHooks.initPreLocal();
   COM_Init(); // registers "registered" and runs COM_CheckRegistered
-  Host_InitLocal();
+  Host_InitLocal(game);
 
   Con_Printf("Icaro Engine Version 1.09\n");
   Con_Printf("Exe: icaro-engine (JavaScript/Three.js)\n");
@@ -322,7 +324,7 @@ export async function Host_Init(parms) {
   Con_SetPrintFunctions(RealConPrintf, RealConDPrintf);
 
   if (_clientHooks.initMenus !== null) _clientHooks.initMenus();
-  PR_Init();
+  PR_Init(game.progs);
   Mod_Init();
   NET_Init();
   SV_Init();
@@ -1035,5 +1037,4 @@ export function Host_Shutdown() {
   Con_Printf("Host_Shutdown complete\n");
 }
 
-Cmd_SetDefaultCfg(default_cfg);
 INPUT_RegisterPort({ getHostFrametime: () => host_timing.host_frametime });

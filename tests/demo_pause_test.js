@@ -7,6 +7,7 @@ const common = await import("../src/core/common.js");
 const cmd = await import("../src/core/cmd.js");
 const zone = await import("../src/core/zone.ts");
 const host_cmd = await import("../src/games/quake/host_cmd.js");
+const { quakeGame } = await import("../src/games/quake/game.js");
 const client = await import("../src/games/quake/client.js");
 const demo = await import("../src/games/quake/cl_demo.js");
 const consolejs = await import("../src/core/console.js");
@@ -32,7 +33,7 @@ common.Con_SetPrintFunctions(
 zone.Memory_Init();
 cmd.Cbuf_Init();
 cmd.Cmd_Init();
-host_cmd.Host_InitCommands();
+host_cmd.Host_InitCommands(quakeGame);
 
 // A demo of two one-byte messages after the "-1\n" track line
 function demoData() {

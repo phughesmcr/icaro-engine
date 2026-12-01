@@ -61,6 +61,7 @@ import {
 } from "../src/core/pak.js";
 import { Host_Frame, Host_Init } from "../src/games/quake/host.js";
 import { CL_Host_Register } from "../src/games/quake/cl_host.js";
+import { quakeGame } from "../src/games/quake/game.js";
 import { Cbuf_AddText } from "../src/core/cmd.js";
 import { Mod_SetLoadClientAssets } from "../src/core/model.js";
 import { cls, SIGNONS } from "../src/games/quake/client.js";
@@ -376,7 +377,7 @@ export async function headless_init(opts = {}) {
     },
   });
 
-  await Host_Init({ argv, argc: argv.length, basedir: "" });
+  await Host_Init({ argv, argc: argv.length, basedir: "" }, quakeGame);
 
   // quake.rc ends in startdemos; as with +map, the demo loop never starts
   cls.demonum = -1;

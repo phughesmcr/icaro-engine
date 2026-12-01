@@ -144,9 +144,7 @@ export function ED_Alloc() {
 
 /** Marks the edict as free */
 export function ED_Free(ed) {
-  if (pr_profile.unlinkEdict !== null) {
-    pr_profile.unlinkEdict(ed); // unlink from world bsp
-  }
+  server_context.SV_UnlinkEdict(ed); // unlink from world bsp
 
   ed.free = true;
   ed.v.model = 0;
@@ -879,9 +877,7 @@ export function ED_LoadFromFile(data) {
 
     // Ironwail: room for the spawn function's MSG_INIT writes, so
     // they don't straddle two signon buffers
-    if (pr_profile.reserveSignonSpace !== null) {
-      pr_profile.reserveSignonSpace(512);
-    }
+    server_context.SV_ReserveSignonSpace(512);
 
     qcvm.pr_global_struct.self = EDICT_TO_PROG(ent);
     PR_ExecuteProgram(ED_FindFunctionIndex(classname));
@@ -1157,7 +1153,18 @@ function PR_Profile_f() {
   } while (true);
 }
 
-export function PR_Init() {
+/**
+ * progs is the game's QuakeC profile (GameModule.progs, game_module.ts): its
+ * header CRC, builtins and extension cvar. Icaro's addition to the C
+ * signature, which had them at link time.
+ * @param {import("./game_module.ts").ProgsProfile} progs
+ */
+export function PR_Init(progs) {
+  pr_profile.headerCrc = progs.headerCrc;
+  pr_profile.initBuiltins = progs.initBuiltins;
+  pr_profile.initProgsBuiltins = progs.initProgsBuiltins;
+  pr_profile.checkextensionCvar = progs.checkextensionCvar;
+
   Cmd_AddCommand("edict", ED_PrintEdict_f);
   Cmd_AddCommand("edicts", ED_PrintEdicts);
   Cmd_AddCommand("edictcount", ED_Count);

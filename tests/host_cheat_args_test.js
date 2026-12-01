@@ -13,6 +13,7 @@ const cmd = await import("../src/core/cmd.js");
 const zone = await import("../src/core/zone.ts");
 const host = await import("../src/games/quake/host.js");
 const host_cmd = await import("../src/games/quake/host_cmd.js");
+const { quakeGame } = await import("../src/games/quake/game.js");
 const pr_edict = await import("../src/core/pr_edict.js");
 const progs = await import("../src/core/progs.js");
 const sv_main = await import("../src/games/quake/sv_main.js");
@@ -51,7 +52,7 @@ function output(fn) {
 zone.Memory_Init();
 cmd.Cbuf_Init();
 cmd.Cmd_Init();
-host_cmd.Host_InitCommands();
+host_cmd.Host_InitCommands(quakeGame);
 
 Deno.test("god, notarget and give follow Ironwail on shareware start", async () => {
   const oldState = client.cls.state;
@@ -62,7 +63,7 @@ Deno.test("god, notarget and give follow Ironwail on shareware start", async () 
     server.svs.maxclientslimit = 1;
     server.svs.clients = [new server.client_t()];
     output(() => {
-      pr_edict.PR_Init();
+      pr_edict.PR_Init(quakeGame.progs);
       gl_model.Mod_Init();
       sv_main.SV_Init();
       cmd.Cmd_ExecuteString("map start", cmd.src_command);

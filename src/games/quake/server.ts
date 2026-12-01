@@ -14,8 +14,7 @@ import type { edict_t } from "../../core/progs.js";
 import type { model_t } from "../../core/mod_types.ts";
 import type { qsocket_t } from "../../core/net.js";
 import { PE_UPDATE_BACKUP } from "./protocol.js";
-import "./progdefs.js";
-import { PR_RegisterProfile } from "../../core/progs.js";
+import "./progdefs.js"; // the QuakeC field layout (pr_profile)
 import { server_context } from "../../core/server_context.ts";
 import { cvar_t } from "../../core/cvar.js";
 import { SERVER_OK } from "../../platform/trust.ts";
@@ -321,13 +320,6 @@ export const sv = new server_t(); // local server
 // host_client and sv_player are host_state's, and the host timing
 // host_timing's (host_state.ts): those import nothing, so every module can
 // read them.
-
-PR_RegisterProfile({
-  ss_active,
-  qexQuadLight: EF_QEX_QUADLIGHT,
-  qexPentaLight: EF_QEX_PENTALIGHT,
-  qexCandleLight: EF_QEX_CANDLELIGHT,
-});
 
 server_context.sv = sv;
 server_context.svs = svs;

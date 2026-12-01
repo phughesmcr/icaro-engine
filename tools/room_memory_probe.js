@@ -43,6 +43,7 @@ const { COM_AddPakSequence, COM_EnsureFile, COM_SetLazyPakSize } = await import(
 );
 const { Cbuf_Init, Cmd_Init } = await import("../src/core/cmd.js");
 const { Host_InitCommands } = await import("../src/games/quake/host_cmd.js");
+const { quakeGame } = await import("../src/games/quake/game.js");
 const { deathmatch, campaign, horde, sv_cheats } = await import(
   "../src/games/quake/host.js"
 );
@@ -64,14 +65,14 @@ COM_InitArgv(["game_server"]);
 Memory_Init();
 Cbuf_Init();
 Cmd_Init();
-Host_InitCommands();
+Host_InitCommands(quakeGame);
 cls.state = ca_dedicated;
 svs.maxclients = 16;
 svs.maxclientslimit = 16;
 svs.clients = [];
 for (let i = 0; i < 16; i++) svs.clients[i] = new client_t();
 NET_Init();
-PR_Init();
+PR_Init(quakeGame.progs);
 Mod_Init();
 R_InitTextures();
 SV_Init();

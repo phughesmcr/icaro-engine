@@ -10,6 +10,7 @@ const common = await import("../src/core/common.js");
 const cmd = await import("../src/core/cmd.js");
 const zone = await import("../src/core/zone.ts");
 const host_cmd = await import("../src/games/quake/host_cmd.js");
+const { quakeGame } = await import("../src/games/quake/game.js");
 const net = await import("../src/core/net.js");
 const { net_state } = await import("../src/core/net_state.ts");
 const netMain = await import("../src/core/net_main.js");
@@ -33,7 +34,7 @@ common.Con_SetPrintFunctions((str) => printed.push(str), () => {});
 zone.Memory_Init();
 cmd.Cbuf_Init();
 cmd.Cmd_Init();
-host_cmd.Host_InitCommands();
+host_cmd.Host_InitCommands(quakeGame);
 netMain.NET_Init();
 svs.maxclients = 4; // room for the sockets the tests hand out
 for (let i = 0; i < 8; i++) {

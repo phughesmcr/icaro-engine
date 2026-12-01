@@ -194,7 +194,6 @@ import {
   MAX_ENT_LEAFS,
   NEXT_EDICT,
   PR_GetString,
-  PR_RegisterProfile,
   PROG_TO_EDICT,
 } from "../../core/progs.js";
 import { SV_ClearWorld } from "./world.js";
@@ -293,9 +292,8 @@ R_SetDebugServerHooks({
   SV_FatPVS,
 });
 
-PR_RegisterProfile({
-  reserveSignonSpace: SV_ReserveSignonSpace,
-});
+// pr_edict.js ED_LoadFromFile reserves signon space through server_context
+server_context.SV_ReserveSignonSpace = SV_ReserveSignonSpace;
 
 // sv_user.js SV_RunClients drops a client through server_context
 server_context.SV_DropClient = SV_DropClient;
