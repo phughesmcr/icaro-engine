@@ -38,7 +38,7 @@ import {
 import { r_origin, vpn, vright, vup } from "./render.js";
 import { GL_UpdateTextureFiltering, r_framecount } from "./glquake.js";
 import { GL_ModelUploader } from "./gl_model_upload.js";
-import { R_WarpScreen, R_WaterWarp_Init } from "./gl_screenwarp.js";
+import { R_WarpScreen } from "./gl_screenwarp.js";
 import { R_GammaCorrect } from "./gl_gamma.js";
 import { DynRes_Held, VID_DynResFrame } from "./vid_dynres.js";
 import { isXRActive, vid_vsync } from "../platform/vid_state.ts";
@@ -86,9 +86,6 @@ const renderer = {
     // gl_rmisc.c R_Init: registers the model uploader (GL_ModelUpload_Init),
     // the renderer cvars and commands, and builds the scene and camera.
     R_Init();
-    // r_waterwarp (Ironwail gl_rmisc.c R_Init); SCR_Init registered it
-    // before the port, so the headless host had it too.
-    R_WaterWarp_Init();
   },
   models: GL_ModelUploader,
   session,

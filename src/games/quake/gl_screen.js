@@ -67,7 +67,11 @@ import {
   GL_ContextLost,
   renderer,
 } from "../../platform/vid_state.ts";
-import { r_refdef as _r_refdef_canonical } from "../../core/render.js";
+import {
+  cl_gun_fovscale,
+  r_refdef as _r_refdef_canonical,
+  r_waterwarp,
+} from "../../core/render.js";
 import { cl_frame, cl_renderer } from "./cl_frame.js";
 // GL SCREEN STATE
 
@@ -689,7 +693,8 @@ export function SCR_Init() {
   Cvar_RegisterVariable(scr_crosshairscale);
   Cvar_RegisterVariable(scr_conalpha); // Ironwail registers it in Draw_Init
   Cvar_RegisterVariable(scr_usekfont); // 2021 re-release
-  // r_waterwarp is the renderer's (Renderer.init registers it)
+  Cvar_RegisterVariable(r_waterwarp);
+  Cvar_RegisterVariable(cl_gun_fovscale); // Ironwail: SCR_Init
 
   // register our commands
   Cmd_AddCommand("screenshot", SCR_ScreenShot_f);

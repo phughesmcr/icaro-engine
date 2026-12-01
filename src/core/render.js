@@ -108,6 +108,28 @@ export class refdef_t {
 
 export const r_refdef = new refdef_t();
 
+// Registered by SCR_Init (GLQuake never registered it; Ironwail does in
+// gl_rmisc.c R_Init). Fitz, QS and Ironwail default to 1 and archive it; 0
+// keeps GLQuake's unwarped view. Deviation: registered by the client, not
+// the renderer, so a host with no renderer still accepts cfgs that set it
+// (docs/engine-interfaces.md 4.5).
+export const r_waterwarp = {
+  name: "r_waterwarp",
+  string: "0",
+  value: 0,
+  archive: true,
+  flags: URL_SAFE,
+};
+
+// Ironwail registers it in SCR_Init, as SCR_Init does here.
+export const cl_gun_fovscale = {
+  name: "cl_gun_fovscale",
+  string: "0",
+  value: 0,
+  archive: true,
+  flags: URL_SAFE,
+};
+
 // view origin
 export const r_origin = new Float32Array(3);
 export const vpn = new Float32Array(3); // view plane normal (forward)

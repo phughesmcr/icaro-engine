@@ -82,15 +82,9 @@ export const r_drawviewmodel = {
   flags: URL_SAFE,
 };
 export const r_speeds = { name: "r_speeds", string: "0", value: 0 };
-// Registered by gl_screenwarp.js (GLQuake never registered it). Fitz, QS and
-// Ironwail default to 1 and archive it; 0 keeps GLQuake's unwarped view.
-export const r_waterwarp = {
-  name: "r_waterwarp",
-  string: "0",
-  value: 0,
-  archive: true,
-  flags: URL_SAFE,
-};
+// r_waterwarp and cl_gun_fovscale live in render.js (three-free), so SCR_Init
+// can register them on a host with no renderer.
+export { cl_gun_fovscale, r_waterwarp } from "./render.js";
 export const r_fullbright = { name: "r_fullbright", string: "0", value: 0 };
 export const r_lightmap = { name: "r_lightmap", string: "0", value: 0 };
 /**
@@ -224,13 +218,6 @@ export const gl_subdivide_size = {
   string: "128",
   value: 128,
   archive: true,
-};
-export const cl_gun_fovscale = {
-  name: "cl_gun_fovscale",
-  string: "0",
-  value: 0,
-  archive: true,
-  flags: URL_SAFE,
 };
 
 // gl_draw.c gl_filter_min / gl_filter_max live in the three-free

@@ -31,7 +31,6 @@ import { Con_Printf } from "./common.js";
 import { Image_FindExternal, Image_LoadExternal } from "./image.js";
 import {
   _allGameTextures,
-  cl_gun_fovscale,
   GL_RegisterTexture,
   GL_ResampleTexture8,
   GL_ScaledTextureSize,
@@ -482,7 +481,6 @@ function GL_CreateFallbackTexture(fallback) {
 export const GL_ModelUploader = {
   initCvars: () => {
     Cvar_RegisterVariable(gl_subdivide_size);
-    Cvar_RegisterVariable(cl_gun_fovscale); // Ironwail: SCR_Init
   },
   unregisterTexture: GL_UnregisterTexture,
   createFallbackTexture: GL_CreateFallbackTexture,
