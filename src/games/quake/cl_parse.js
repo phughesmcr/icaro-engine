@@ -27,7 +27,6 @@ import {
   MSG_ANGLE_16,
   MSG_ANGLE_8,
   MSG_ANGLE_FLOAT,
-  msg_badread,
   MSG_BeginReading,
   MSG_COORD_16,
   MSG_COORD_24,
@@ -39,15 +38,11 @@ import {
   MSG_ReadByte,
   MSG_ReadChar,
   MSG_ReadCoord,
-  msg_readcount,
   MSG_ReadFloat,
   MSG_ReadLong,
   MSG_ReadShort,
   MSG_ReadString,
-  MSG_SetCoordModes,
   MSG_WriteByte,
-  net_message,
-  standard_quake,
   SZ_Clear,
 } from "../../core/common.js";
 import { Sys_FloatTime } from "../../platform/sys.ts";
@@ -297,6 +292,8 @@ import {
   SCR_CenterPrint,
 } from "./gl_screen.js";
 import { host_state, host_timing } from "./host_state.ts";
+import { com_args_state } from "../../core/com_args_state.ts";
+import { msg_state } from "../../core/msg_state.ts";
 
 export const svc_strings = [
   "svc_bad",
@@ -465,14 +462,14 @@ export function CL_KeepaliveMessage() {
   }
 
   // read messages from server, should just be nops
-  const oldsize = net_message.cursize;
+  const oldsize = msg_state.net_message.cursize;
   if (
     _keepalive_olddata === null ||
-    _keepalive_olddata.length < net_message.data.length
+    _keepalive_olddata.length < msg_state.net_message.data.length
   ) {
-    _keepalive_olddata = new Uint8Array(net_message.data.length);
+    _keepalive_olddata = new Uint8Array(msg_state.net_message.data.length);
   }
-  _keepalive_olddata.set(net_message.data.subarray(0, oldsize));
+  _keepalive_olddata.set(msg_state.net_message.data.subarray(0, oldsize));
 
   let ret;
   do {
@@ -491,7 +488,7 @@ export function CL_KeepaliveMessage() {
         // order datagrams with the reliable stream, so an entity
         // update sent before a level change can still arrive after
         // svc_serverinfo: drop it instead (deviation for our transport).
-        if (net_message.data[0] !== svc_nop) {
+        if (msg_state.net_message.data[0] !== svc_nop) {
           Con_DPrintf("CL_KeepaliveMessage: dropped a stale datagram\n");
         }
         break;
@@ -500,8 +497,8 @@ export function CL_KeepaliveMessage() {
     }
   } while (ret > 0);
 
-  net_message.data.set(_keepalive_olddata.subarray(0, oldsize));
-  net_message.cursize = oldsize;
+  msg_state.net_message.data.set(_keepalive_olddata.subarray(0, oldsize));
+  msg_state.net_message.cursize = oldsize;
 
   // check time
   const time = Sys_FloatTime();
@@ -697,7 +694,7 @@ export function CL_ParseServerInfo() {
     // it would run against a client with no world.
     if (cls.demoplayback === true) {
       CL_DemoFetchFile(model_precache[1]);
-      net_message.cursize = 0;
+      msg_state.net_message.cursize = 0;
       return;
     }
 
@@ -879,7 +876,7 @@ function FlushEntityPacket() {
   // read it all, but ignore it
   while (true) {
     const word = MSG_ReadShort() & 0xFFFF;
-    if (msg_badread) {
+    if (msg_state.msg_badread) {
       Host_EndGame("msg_badread in packetentities");
       return;
     }
@@ -956,7 +953,7 @@ function CL_ParsePacketEntities(delta) {
 
   while (true) {
     const word = MSG_ReadShort() & 0xFFFF;
-    if (msg_badread) {
+    if (msg_state.msg_badread) {
       Host_EndGame("msg_badread in packetentities");
       return;
     }
@@ -1658,7 +1655,7 @@ export function CL_ParseClientdata(bits, version = VERSION_NETQUAKE) {
 
   i = MSG_ReadByte();
 
-  if (standard_quake) {
+  if (com_args_state.standard_quake) {
     if (cl.stats[STAT_ACTIVEWEAPON] !== i) {
       cl.stats[STAT_ACTIVEWEAPON] = i;
       // Sbar_Changed();
@@ -2318,12 +2315,15 @@ function CL_Parse_svc_deltapacketentities(_cmd) {
 function CL_Parse_svc_icaro_ext(_cmd) {
   const id = MSG_ReadShort() & 0xffff;
   const length = MSG_ReadShort() & 0xffff;
-  if (msg_badread === true || msg_readcount + length > net_message.cursize) {
+  if (
+    msg_state.msg_badread === true ||
+    msg_state.msg_readcount + length > msg_state.net_message.cursize
+  ) {
     Host_Error(
       "CL_ParseServerMessage: svc_icaro_ext " + id + " overruns the message",
     );
   }
-  const end = msg_readcount + length;
+  const end = msg_state.msg_readcount + length;
   if (
     (id === ICARO_EXT_ENTSCALE || id === ICARO_EXT_STATICSCALE) &&
     cl_icaro.optional.length > 0 &&
@@ -2335,7 +2335,7 @@ function CL_Parse_svc_icaro_ext(_cmd) {
       CL_ParseStaticScale();
     }
   }
-  while (msg_readcount < end) {
+  while (msg_state.msg_readcount < end) {
     MSG_ReadByte();
   }
 }
@@ -2483,12 +2483,14 @@ function CL_SetCoordModesFromFlags(flags) {
   } else if ((flags & PRFL_SHORTANGLE) !== 0) {
     anglemode = MSG_ANGLE_16;
   }
-  MSG_SetCoordModes(coordmode, anglemode);
+  msg_state.msg_coordmode = coordmode;
+  msg_state.msg_anglemode = anglemode;
 }
 
 /** PROTOCOL_ICARO: int32 eighths and byte angles (protocol.js) */
 function CL_SetCoordModesIcaro(_flags) {
-  MSG_SetCoordModes(MSG_COORD_INT32_8, MSG_ANGLE_8);
+  msg_state.msg_coordmode = MSG_COORD_INT32_8;
+  msg_state.msg_anglemode = MSG_ANGLE_8;
 }
 
 // A protocol reader (docs/protocol-design.md, "Client dispatch"): the
@@ -2677,7 +2679,7 @@ export function CL_SetProtocol(protocol, flags, revision = ICARO_REVISION) {
 export function CL_ParseServerMessage() {
   // if recording demos, copy the message out
   if (cl_shownet.value === 1) {
-    Con_Printf("%i ", net_message.cursize);
+    Con_Printf("%i ", msg_state.net_message.cursize);
   } else if (cl_shownet.value === 2) {
     Con_Printf("------------------\n");
   }
@@ -2688,7 +2690,7 @@ export function CL_ParseServerMessage() {
   MSG_BeginReading();
 
   while (true) {
-    if (msg_badread) {
+    if (msg_state.msg_badread) {
       Host_Error("CL_ParseServerMessage: Bad server message");
     }
 
@@ -2696,13 +2698,13 @@ export function CL_ParseServerMessage() {
 
     if (cmd === -1) {
       if (cl_shownet.value === 2) {
-        Con_Printf("%3i:%s\n", msg_readcount - 1, "END OF MESSAGE");
+        Con_Printf("%3i:%s\n", msg_state.msg_readcount - 1, "END OF MESSAGE");
       }
 
       // QS/Ironwail: some mods never send the \n, so flush a pending
       // partial line at the end of a short message. The size check avoids
       // flushing a line that a full (overflowing) message split in two.
-      if (cl_stuffcmdbuf.length > 0 && net_message.cursize < 512) {
+      if (cl_stuffcmdbuf.length > 0 && msg_state.net_message.cursize < 512) {
         CL_ParseStuffText("\n");
       }
 
@@ -2713,7 +2715,7 @@ export function CL_ParseServerMessage() {
       // if the high bit of the command byte is set, it is a fast update
       Con_Printf(
         "%3i:%s\n",
-        msg_readcount - 1,
+        msg_state.msg_readcount - 1,
         (cmd & 128) !== 0 ? "fast update" : (svc_strings[cmd] ?? "unknown"),
       );
     }

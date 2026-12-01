@@ -8,15 +8,12 @@
 // CL_QuantizeAngle against the angle16 round trip is in cl_pred_nq_test.js.
 
 import {
-  COM_SetNetMessage,
-  msg_badread,
   MSG_BeginReading,
   MSG_ReadAngle,
   MSG_ReadAngle16,
   MSG_ReadByte,
   MSG_WriteAngle,
   MSG_WriteAngle16,
-  net_message,
   SZ_Clear,
 } from "../src/core/common.js";
 import { CL_QuantizeAngle, CL_SendMove } from "../src/games/quake/cl_input.js";
@@ -25,6 +22,7 @@ import { net_drivers } from "../src/core/net.js";
 import { clc_move } from "../src/games/quake/protocol.js";
 import { SV_ReadClientMove } from "../src/games/quake/sv_user.js";
 import { SV_TestState } from "./sv_test_state.js";
+import { msg_state } from "../src/core/msg_state.ts";
 
 function assertNear(actual, expected, epsilon, message) {
   if (
@@ -51,15 +49,15 @@ const _buf = {
 };
 
 function roundTrip(write, read, f) {
-  const old = net_message;
-  COM_SetNetMessage(_buf);
+  const old = msg_state.net_message;
+  msg_state.net_message = _buf;
   try {
     SZ_Clear(_buf);
     write(_buf, f);
     MSG_BeginReading();
     return read();
   } finally {
-    COM_SetNetMessage(old);
+    msg_state.net_message = old;
   }
 }
 
@@ -115,7 +113,7 @@ Deno.test("SV_ReadClientMove reads the angles CL_SendMove predicts with", () => 
   const oldDemo = cls.demoplayback;
   const oldMoves = cl.movemessages;
   const oldView = Float32Array.from(cl.viewangles);
-  const oldNetMessage = net_message;
+  const oldNetMessage = msg_state.net_message;
 
   const edict = {
     v: { v_angle: new Float32Array(3), button0: 0, button2: 0, impulse: 0 },
@@ -153,14 +151,14 @@ Deno.test("SV_ReadClientMove reads the angles CL_SendMove predicts with", () => 
         throw new Error("CL_SendMove sent nothing");
       }
 
-      COM_SetNetMessage(sent);
+      msg_state.net_message = sent;
       MSG_BeginReading();
       if (MSG_ReadByte() !== clc_move) {
         throw new Error("expected clc_move");
       }
       const move = { forwardmove: 0, sidemove: 0, upmove: 0 };
       SV_ReadClientMove(move);
-      if (msg_badread) {
+      if (msg_state.msg_badread) {
         throw new Error("clc_move read past the end");
       }
 
@@ -190,6 +188,6 @@ Deno.test("SV_ReadClientMove reads the angles CL_SendMove predicts with", () => 
     cls.demoplayback = oldDemo;
     cl.movemessages = oldMoves;
     cl.viewangles.set(oldView);
-    COM_SetNetMessage(oldNetMessage);
+    msg_state.net_message = oldNetMessage;
   }
 });

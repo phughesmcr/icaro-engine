@@ -2,7 +2,6 @@
 // hold, and mounting them from a Blob (pak.js COM_OpenBlobPak and
 // COM_SetUserPaks). Paks here are built in memory: never registered data.
 
-import { com_modified, COM_SetModified } from "../src/core/common.js";
 import {
   COM_AddPack,
   COM_AddPakSequence,
@@ -28,6 +27,7 @@ import {
   UD_ReadPakNames,
   UD_SaveSlot,
 } from "../src/platform/browser/userdata.js";
+import { com_args_state } from "../src/core/com_args_state.ts";
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {
@@ -195,7 +195,7 @@ Deno.test("UD_DemoName keeps a demo name safe to quote in playdemo", () => {
 });
 
 Deno.test("COM_OpenBlobPak opens a small pak whole and a big one lazily", async () => {
-  const wasModified = com_modified;
+  const wasModified = com_args_state.com_modified;
   try {
     const small = await COM_OpenBlobPak(
       new Blob([makePak([["udblob/a.txt", "whole"]])]),
@@ -229,12 +229,12 @@ Deno.test("COM_OpenBlobPak opens a small pak whole and a big one lazily", async 
     );
   } finally {
     COM_SetLazyPakSize(COM_LAZY_PAK_SIZE);
-    COM_SetModified(wasModified);
+    com_args_state.com_modified = wasModified;
   }
 });
 
 Deno.test("COM_AddPakSequence opens the player's paks in place of the server's", async () => {
-  const wasModified = com_modified;
+  const wasModified = com_args_state.com_modified;
   const dir = await Deno.makeTempDir();
   try {
     // the server has pak0 only; the player adds pak1
@@ -267,7 +267,7 @@ Deno.test("COM_AddPakSequence opens the player's paks in place of the server's",
     assertEqual(text("udseq/c.txt"), "server again", "server's copy loaded");
   } finally {
     COM_SetUserPaks(new Map());
-    COM_SetModified(wasModified);
+    com_args_state.com_modified = wasModified;
     await Deno.remove(dir, { recursive: true });
   }
 });

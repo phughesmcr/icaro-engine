@@ -23,11 +23,16 @@ const { Draw_GetVirtualWidth, Draw_GetVirtualHeight } = await import(
   "../src/core/gl_draw.js"
 );
 import { cl_state } from "../src/games/quake/cl_state.ts";
+import { msg_state } from "../src/core/msg_state.ts";
 const client = await import("../src/games/quake/client.js");
 const { cl, cls, CSHIFT_CONTENTS } = client;
 const net = await import("../src/core/net.js");
 const common = await import("../src/core/common.js");
-const { SZ_Clear, MSG_WriteByte, MSG_WriteString, COM_SetNetMessage } = common;
+const {
+  SZ_Clear,
+  MSG_WriteByte,
+  MSG_WriteString,
+} = common;
 const {
   svc_lightstyle,
   svc_updatestat,
@@ -69,9 +74,9 @@ function withServerMessage(write, fn) {
     maxsize: net.net_message.maxsize,
     cursize: net.net_message.cursize,
   };
-  const savedCommon = common.net_message;
+  const savedCommon = msg_state.net_message;
   try {
-    COM_SetNetMessage(net.net_message); // Host_Init does this
+    msg_state.net_message = net.net_message; // Host_Init does this
     net.net_message.data = new Uint8Array(1024);
     net.net_message.maxsize = 1024;
     SZ_Clear(net.net_message);
@@ -81,7 +86,7 @@ function withServerMessage(write, fn) {
     net.net_message.data = saved.data;
     net.net_message.maxsize = saved.maxsize;
     net.net_message.cursize = saved.cursize;
-    COM_SetNetMessage(savedCommon);
+    msg_state.net_message = savedCommon;
   }
 }
 

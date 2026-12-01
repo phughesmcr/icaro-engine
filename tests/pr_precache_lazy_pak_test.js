@@ -5,8 +5,8 @@
 // Bootstrap the renderer's existing circular module graph in its safe order.
 import { qcvm } from "../src/core/progs_state.ts";
 import { server_context } from "../src/core/server_context.ts";
+import { com_args_state } from "../src/core/com_args_state.ts";
 await import("../src/render/gl_rsurf.js");
-const { com_modified, COM_SetModified } = await import("../src/core/common.js");
 const {
   COM_AddPakSequence,
   COM_FindFile,
@@ -118,7 +118,7 @@ Deno.test("precache_model loads a brush model over 32k in a subdirectory of maps
     [SUB_MODEL, brush.data.slice()],
     [WORLD, new Uint8Array(40000)],
   ]);
-  const wasModified = com_modified;
+  const wasModified = com_args_state.com_modified;
   const realFetch = globalThis.fetch;
   COM_SetLazyPakSize(0);
   globalThis.fetch = stubFetch(pak);
@@ -132,6 +132,6 @@ Deno.test("precache_model loads a brush model over 32k in a subdirectory of maps
   } finally {
     COM_SetLazyPakSize(COM_LAZY_PAK_SIZE);
     globalThis.fetch = realFetch;
-    COM_SetModified(wasModified); // test paks are not the original pak0
+    com_args_state.com_modified = wasModified; // test paks are not the original pak0
   }
 });

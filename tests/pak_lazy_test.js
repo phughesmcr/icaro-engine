@@ -2,7 +2,6 @@
 // than com_lazypaksize, then reads entries from disk (Deno) or with HTTP
 // Range requests (browser).
 
-import { com_modified, COM_SetModified } from "../src/core/common.js";
 import {
   COM_AddGameDirectory,
   COM_AddPakSequence,
@@ -12,6 +11,7 @@ import {
   COM_PakEntryIsDeferred,
   COM_SetLazyPakSize,
 } from "../src/core/pak.js";
+import { com_args_state } from "../src/core/com_args_state.ts";
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {
@@ -94,7 +94,7 @@ function stubFetch(files, honourRange, log) {
 }
 
 async function withLazyPaks(fn) {
-  const wasModified = com_modified;
+  const wasModified = com_args_state.com_modified;
   const realFetch = globalThis.fetch;
   COM_SetLazyPakSize(0);
   try {
@@ -102,7 +102,7 @@ async function withLazyPaks(fn) {
   } finally {
     COM_SetLazyPakSize(COM_LAZY_PAK_SIZE);
     globalThis.fetch = realFetch;
-    COM_SetModified(wasModified); // test paks are not the original pak0
+    com_args_state.com_modified = wasModified; // test paks are not the original pak0
   }
 }
 

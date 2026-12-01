@@ -1,3 +1,4 @@
+import { msg_state } from "../src/core/msg_state.ts";
 // Client fixes taken from Ironwail/QuakeSpasm: the cl_bobcycle 0 guard, the
 // CL_Disconnect reset, the chase camera wall trace, CL_KeepaliveMessage, and
 // the single definition of MAX_DLIGHTS / MAX_VISEDICTS.
@@ -24,7 +25,11 @@ const gl_rmain = await import("../src/render/gl_rmain.js");
 const gl_rlight = await import("../src/render/gl_rlight.js");
 const net = await import("../src/core/net.js");
 const { net_state } = await import("../src/core/net_state.ts");
-const { SZ_Alloc, SZ_Clear, SZ_Write, COM_SetNetMessage } = await import(
+const {
+  SZ_Alloc,
+  SZ_Clear,
+  SZ_Write,
+} = await import(
   "../src/core/common.js"
 );
 const common = await import("../src/core/common.js");
@@ -227,7 +232,7 @@ function withFakeServer(queue, fn) {
     maxsize: net.net_message.maxsize,
     cursize: net.net_message.cursize,
   };
-  const savedCommonMessage = common.net_message;
+  const savedCommonMessage = msg_state.net_message;
   const savedClientMessage = {
     data: cls.message.data,
     maxsize: cls.message.maxsize,
@@ -274,7 +279,7 @@ function withFakeServer(queue, fn) {
     sv.active = false;
     SZ_Alloc(cls.message, 1024);
 
-    COM_SetNetMessage(net.net_message);
+    msg_state.net_message = net.net_message;
     net.net_message.data = new Uint8Array(1024);
     net.net_message.maxsize = 1024;
 
@@ -296,7 +301,7 @@ function withFakeServer(queue, fn) {
     net.net_message.data = savedMessage.data;
     net.net_message.maxsize = savedMessage.maxsize;
     net.net_message.cursize = savedMessage.cursize;
-    COM_SetNetMessage(savedCommonMessage);
+    msg_state.net_message = savedCommonMessage;
   }
 }
 
@@ -406,11 +411,11 @@ Deno.test("svc_clientdata stops pitch drift during signon", () => {
       maxsize: net.net_message.maxsize,
       cursize: net.net_message.cursize,
     },
-    commonMessage: common.net_message,
+    commonMessage: msg_state.net_message,
   };
 
   try {
-    COM_SetNetMessage(net.net_message);
+    msg_state.net_message = net.net_message;
     net.net_message.data = new Uint8Array(64);
     net.net_message.maxsize = 64;
 
@@ -452,7 +457,7 @@ Deno.test("svc_clientdata stops pitch drift during signon", () => {
     net.net_message.data = saved.message.data;
     net.net_message.maxsize = saved.message.maxsize;
     net.net_message.cursize = saved.message.cursize;
-    COM_SetNetMessage(saved.commonMessage);
+    msg_state.net_message = saved.commonMessage;
   }
 });
 

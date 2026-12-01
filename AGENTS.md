@@ -118,8 +118,9 @@ QuakeWorld-style client prediction.
   use hoisted functions or lazy init.
 - **No DOM at import time**: `src/` modules reached by `server/` or `tests/`
   must not touch `window`/`document` at import time.
-- **Mission-pack flags** (`rogue`, `hipnotic`, `standard_quake`) are owned by
-  `common.js` (`COM_InitArgv`).
+- **Mission-pack flags** (`rogue`, `hipnotic`, `standard_quake`) are
+  `com_args_state` fields (`com_args_state.ts`), written only by `COM_InitArgv`
+  (`com_args.ts`).
 - **State objects**: when module globals (`export let` + `set_*`) move into an
   owned state object, keep the C reference names as its fields (`cl.time`,
   `sv.paused`), so the code still reads against the reference.

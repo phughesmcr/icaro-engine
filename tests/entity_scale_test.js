@@ -7,6 +7,7 @@
 // Bootstrap the client renderer graph in its established safe import order.
 import { server_context } from "../src/core/server_context.ts";
 import { qcvm } from "../src/core/progs_state.ts";
+import { msg_state } from "../src/core/msg_state.ts";
 await import("../src/render/gl_rsurf.js");
 
 const common = await import("../src/core/common.js");
@@ -86,7 +87,7 @@ function clientParse(optional, write, check) {
     data: net.net_message.data,
     maxsize: net.net_message.maxsize,
     cursize: net.net_message.cursize,
-    common: common.net_message,
+    common: msg_state.net_message,
     protocol: cl.protocol,
     signon: cls.signon,
     num_statics: cl.num_statics,
@@ -94,7 +95,7 @@ function clientParse(optional, write, check) {
   };
 
   try {
-    common.COM_SetNetMessage(net.net_message);
+    msg_state.net_message = net.net_message;
     net.net_message.data = new Uint8Array(net.NET_MAXMESSAGE);
     net.net_message.maxsize = net.NET_MAXMESSAGE;
     common.SZ_Clear(net.net_message);
@@ -106,7 +107,7 @@ function clientParse(optional, write, check) {
     write(net.net_message);
     CL_ParseServerMessage();
     assertEqual(
-      common.msg_readcount,
+      msg_state.msg_readcount,
       net.net_message.cursize,
       "client read the whole message",
     );
@@ -115,7 +116,7 @@ function clientParse(optional, write, check) {
     net.net_message.data = saved.data;
     net.net_message.maxsize = saved.maxsize;
     net.net_message.cursize = saved.cursize;
-    common.COM_SetNetMessage(saved.common);
+    msg_state.net_message = saved.common;
     CL_SetProtocol(PROTOCOL_ICARO, 0);
     cl.protocol = saved.protocol;
     cls.signon = saved.signon;

@@ -9,10 +9,7 @@ import {
   Sys_ParseLobbyURL,
 } from "../platform/sys.ts";
 import {
-  com_argc,
-  com_argv,
   COM_CheckParm,
-  COM_SetNetMessage,
   Con_DPrintf,
   Con_Printf,
   Q_atoi,
@@ -47,6 +44,8 @@ import {
 } from "./net_loop.js";
 
 import { MAX_SCOREBOARD } from "./engine_defs.ts";
+import { com_args_state } from "./com_args_state.ts";
+import { msg_state } from "./msg_state.ts";
 
 // Module-level state
 
@@ -1135,8 +1134,8 @@ export function NET_Init() {
   }
 
   if (i !== 0) {
-    if (i < com_argc - 1) {
-      net_state.DEFAULTnet_hostport = Q_atoi(com_argv[i + 1]);
+    if (i < com_args_state.com_argc - 1) {
+      net_state.DEFAULTnet_hostport = Q_atoi(com_args_state.com_argv[i + 1]);
     } else {
       Sys_Error("NET_Init: you must specify a number after -port");
     }
@@ -1169,7 +1168,7 @@ export function NET_Init() {
   SZ_Alloc(net_message, NET_MAXMESSAGE);
 
   // Share the canonical net_message with common.js (MSG_Read* functions)
-  COM_SetNetMessage(net_message);
+  msg_state.net_message = net_message;
 
   Cvar_RegisterVariable(net_messagetimeout);
   Cvar_RegisterVariable(hostname);

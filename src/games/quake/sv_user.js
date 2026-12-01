@@ -22,16 +22,13 @@ import {
 } from "./protocol.js";
 import {
   Con_DPrintf,
-  msg_badread,
   MSG_BeginReading,
   MSG_ReadAngle16,
   MSG_ReadByte,
   MSG_ReadChar,
-  msg_readcount,
   MSG_ReadFloat,
   MSG_ReadShort,
   MSG_ReadString,
-  net_message,
 } from "../../core/common.js";
 import {
   AngleVectors,
@@ -63,6 +60,7 @@ import {
 } from "./sv_phys.js";
 import { host_state, host_timing } from "./host_state.ts";
 import { key_state } from "../../core/key_state.ts";
+import { msg_state } from "../../core/msg_state.ts";
 
 const MAX_FORWARD = 6;
 
@@ -649,7 +647,7 @@ export function SV_ReadClientMessage() {
         return false; // a command caused an error
       }
 
-      if (msg_badread) {
+      if (msg_state.msg_badread) {
         Sys_Printf("SV_ReadClientMessage: badread\n");
         return false;
       }
@@ -681,7 +679,10 @@ export function SV_ReadClientMessage() {
           // end of the message is a bad client.
           MSG_ReadShort(); // id
           const length = MSG_ReadShort() & 0xffff;
-          if (msg_badread || msg_readcount + length > net_message.cursize) {
+          if (
+            msg_state.msg_badread ||
+            msg_state.msg_readcount + length > msg_state.net_message.cursize
+          ) {
             Sys_Printf("SV_ReadClientMessage: bad clc_icaro_ext\n");
             return false;
           }

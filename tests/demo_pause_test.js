@@ -1,3 +1,4 @@
+import { msg_state } from "../src/core/msg_state.ts";
 // Demo pause (QuakeSpasm Host_Pause_f / CL_GetDemoMessage, ericw): "pause"
 // during demo playback freezes the demo instead of going to the server
 
@@ -49,11 +50,11 @@ function demoData() {
 
 Deno.test("pause during a demo freezes it, and a second pause resumes", () => {
   const { cl, cls } = client;
-  const oldMessage = common.net_message;
+  const oldMessage = msg_state.net_message;
   const message = new common.sizebuf_t();
   message.data = new Uint8Array(16);
   message.maxsize = 16;
-  common.COM_SetNetMessage(message);
+  msg_state.net_message = message;
   try {
     demo.CL_PlayDemoFromData(demoData());
     assertEqual(cls.demoplayback, true, "playing");
@@ -83,7 +84,7 @@ Deno.test("pause during a demo freezes it, and a second pause resumes", () => {
     assertEqual(cls.demopaused, false, "stop clears demopaused");
     assertEqual(Boolean(cl.paused), false, "stop clears cl.paused");
   } finally {
-    common.COM_SetNetMessage(oldMessage);
+    msg_state.net_message = oldMessage;
     client.cls.demoplayback = false;
     client.cls.demodata = null;
     client.cls.state = client.ca_disconnected;

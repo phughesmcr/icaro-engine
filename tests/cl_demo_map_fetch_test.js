@@ -1,3 +1,4 @@
+import { msg_state } from "../src/core/msg_state.ts";
 // The lazy map fetch in CL_ParseServerInfo (web-only) during demo playback:
 // the demo holds at its serverinfo message until the map is fetched, then
 // reads that message again. The map can be a loose file or an entry of a
@@ -182,11 +183,11 @@ function assertHolding(start, map) {
 }
 
 async function withDemo(fn) {
-  const oldMessage = common.net_message;
+  const oldMessage = msg_state.net_message;
   const message = new common.sizebuf_t();
   message.data = new Uint8Array(1024);
   message.maxsize = 1024;
-  common.COM_SetNetMessage(message);
+  msg_state.net_message = message;
   const saved = { demonum: cls.demonum, signon: cls.signon };
   const tempDir = await Deno.makeTempDir();
   try {
@@ -195,7 +196,7 @@ async function withDemo(fn) {
     demo.CL_StopPlayback();
     cls.demonum = saved.demonum;
     cls.signon = saved.signon;
-    common.COM_SetNetMessage(oldMessage);
+    msg_state.net_message = oldMessage;
     COM_SetLooseFileBasePath("static/");
     await Deno.remove(tempDir, { recursive: true });
   }
@@ -215,7 +216,7 @@ Deno.test("a demo holds for a loose map, then reads its serverinfo again", async
     assertEqual(cls.demoplayback, true, "still playing");
     assertEqual(COM_FindFile(map) !== null, true, "map fetched");
     assertEqual(
-      common.net_message.data[0],
+      msg_state.net_message.data[0],
       svc_serverinfo,
       "the same message",
     );
@@ -297,11 +298,11 @@ Deno.test("a fetch that ends after the demo was replaced leaves the new demo alo
 });
 
 Deno.test("intermission, finale, cutscene and serverinfo recalc the refdef", () => {
-  const oldMessage = common.net_message;
+  const oldMessage = msg_state.net_message;
   const message = new common.sizebuf_t();
   message.data = new Uint8Array(64);
   message.maxsize = 64;
-  common.COM_SetNetMessage(message);
+  msg_state.net_message = message;
   try {
     for (
       const [name, bytes] of [
@@ -317,7 +318,7 @@ Deno.test("intermission, finale, cutscene and serverinfo recalc the refdef", () 
       assertEqual(Boolean(vid.recalc_refdef), true, name);
     }
   } finally {
-    common.COM_SetNetMessage(oldMessage);
+    msg_state.net_message = oldMessage;
     vid.recalc_refdef = 0;
   }
 });

@@ -1,3 +1,4 @@
+import { msg_state } from "../src/core/msg_state.ts";
 // WebRTC driver tests (src/net_webrtc.js): a joiner and a host, both roles of
 // the one driver in this process, connected through in-memory peer
 // connections (tests/fake_webrtc.js) and a fake lobby that relays signals.
@@ -1247,7 +1248,7 @@ Deno.test("RTC: a guest whose map download is slow, and whose first rejoin fails
     demonum: cls.demonum,
     data: cls.message.data,
     maxsize: cls.message.maxsize,
-    commonMessage: common.net_message,
+    commonMessage: msg_state.net_message,
     readFile: Deno.readFile,
   };
 
@@ -1296,7 +1297,7 @@ Deno.test("RTC: a guest whose map download is slow, and whose first rejoin fails
     cls.demonum = -1;
     common.SZ_Alloc(cls.message, 1024);
     COM_SetLooseFileBasePath("__slow_rejoin_base/");
-    common.COM_SetNetMessage(net_message);
+    msg_state.net_message = net_message;
     common.SZ_Clear(net_message);
     common.MSG_WriteByte(net_message, svc_serverinfo);
     common.MSG_WriteLong(net_message, PROTOCOL_VERSION);
@@ -1372,7 +1373,7 @@ Deno.test("RTC: a guest whose map download is slow, and whose first rejoin fails
     FakeRTCPeerConnection.neverLink = 0;
     Deno.readFile = saved.readFile;
     COM_SetLooseFileBasePath("static/");
-    common.COM_SetNetMessage(saved.commonMessage);
+    msg_state.net_message = saved.commonMessage;
     cls.state = saved.state;
     cls.netcon = saved.netcon;
     cls.signon = saved.signon;

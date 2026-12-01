@@ -3,6 +3,7 @@
 
 import { Sys_ConPrintf, Sys_Error } from "../platform/sys.ts";
 import type { SizeBufLike } from "../platform/net_framing.ts";
+import { parse_state } from "./parse_state.ts";
 
 export interface HostError extends Error {
   isHostError: true;
@@ -430,13 +431,11 @@ export function COM_WordWrap(
   return dst;
 }
 
-// COM_Parse
-
-export let com_token = "";
+// COM_Parse: the token it reads is parse_state.com_token (parse_state.ts)
 
 export function COM_Parse(data: string | null | undefined): string | null {
   let pos = 0;
-  com_token = "";
+  parse_state.com_token = "";
 
   if (data === null || data === undefined) {
     return null;
@@ -487,21 +486,21 @@ export function COM_Parse(data: string | null | undefined): string | null {
       c = data.charAt(pos);
       pos++;
       if (c === '"') {
-        com_token = token;
+        parse_state.com_token = token;
         return data.substring(pos);
       }
 
       token += c;
     }
 
-    com_token = token;
+    parse_state.com_token = token;
     return data.substring(pos);
   }
 
   if (
     c === "{" || c === "}" || c === ")" || c === "(" || c === "'" || c === ":"
   ) {
-    com_token = c;
+    parse_state.com_token = c;
     return data.substring(pos + 1);
   }
 
@@ -518,6 +517,6 @@ export function COM_Parse(data: string | null | undefined): string | null {
     pos++;
   }
 
-  com_token = token;
+  parse_state.com_token = token;
   return data.substring(pos);
 }

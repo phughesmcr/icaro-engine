@@ -5,8 +5,9 @@
 
 import { Sys_Error, Sys_Printf } from "../platform/sys.ts";
 import { STORAGE_RegisterPort } from "../platform/storage_port.ts";
-import { COM_SetModified, Con_Printf } from "./com_args.ts";
+import { Con_Printf } from "./com_args.ts";
 import { CRC_Init, CRC_ProcessByte } from "./crc.ts";
+import { com_args_state } from "./com_args_state.ts";
 
 const MAX_FILES_IN_PACK = 2048;
 
@@ -96,7 +97,7 @@ function COM_LoadPackDirectory(filename, dir) {
   }
 
   if (numpackfiles !== PAK0_COUNT) {
-    COM_SetModified(true); // not the original file
+    com_args_state.com_modified = true; // not the original file
   }
 
   // crc the directory to check for modifications
@@ -105,7 +106,7 @@ function COM_LoadPackDirectory(filename, dir) {
     crc = CRC_ProcessByte(crc, dir[i]);
   }
   if (crc !== PAK0_CRC) {
-    COM_SetModified(true);
+    com_args_state.com_modified = true;
   }
 
   const pack = new pack_t();

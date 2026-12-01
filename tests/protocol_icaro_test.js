@@ -16,6 +16,7 @@ import { TD_Mount } from "./test_data.js";
 import { server_context } from "../src/core/server_context.ts";
 import { qcvm } from "../src/core/progs_state.ts";
 import { host_state } from "../src/games/quake/host_state.ts";
+import { msg_state } from "../src/core/msg_state.ts";
 
 // Bootstrap the client renderer graph in its established safe import order.
 await import("../src/render/gl_rsurf.js");
@@ -195,7 +196,7 @@ function clientParse(
     data: net.net_message.data,
     maxsize: net.net_message.maxsize,
     cursize: net.net_message.cursize,
-    common: common.net_message,
+    common: msg_state.net_message,
     protocol: cl.protocol,
     signon: cls.signon,
     num_entities: cl.num_entities,
@@ -206,7 +207,7 @@ function clientParse(
   };
 
   try {
-    common.COM_SetNetMessage(net.net_message);
+    msg_state.net_message = net.net_message;
     net.net_message.data = new Uint8Array(net.NET_MAXMESSAGE);
     net.net_message.maxsize = net.NET_MAXMESSAGE;
     common.SZ_Clear(net.net_message);
@@ -218,7 +219,7 @@ function clientParse(
     write(net.net_message);
     CL_ParseServerMessage();
     assertEqual(
-      common.msg_readcount,
+      msg_state.msg_readcount,
       net.net_message.cursize,
       "client read the whole message",
     );
@@ -227,7 +228,7 @@ function clientParse(
     net.net_message.data = saved.data;
     net.net_message.maxsize = saved.maxsize;
     net.net_message.cursize = saved.cursize;
-    common.COM_SetNetMessage(saved.common);
+    msg_state.net_message = saved.common;
     CL_SetProtocol(PROTOCOL_ICARO, 0);
     cl.protocol = saved.protocol;
     cls.signon = saved.signon;
@@ -260,9 +261,9 @@ Deno.test("MSG_WriteCoord sends int32 eighths that read back past +-4096", () =>
   for (const f of cases) common.MSG_WriteCoord(msg, f);
   assertEqual(msg.cursize, cases.length * 4, "four bytes per coord");
 
-  const saved = common.net_message;
+  const saved = msg_state.net_message;
   try {
-    common.COM_SetNetMessage(msg);
+    msg_state.net_message = msg;
     common.MSG_BeginReading();
     for (const f of cases) {
       assertEqual(common.MSG_ReadCoord(), f, `coord ${f}`);
@@ -272,14 +273,16 @@ Deno.test("MSG_WriteCoord sends int32 eighths that read back past +-4096", () =>
     common.SZ_Clear(msg);
     common.MSG_WriteCoord16(msg, -4096);
     common.MSG_WriteCoord16(msg, 4095.875);
-    common.MSG_SetCoordModes(common.MSG_COORD_16, common.MSG_ANGLE_8);
+    msg_state.msg_coordmode = common.MSG_COORD_16;
+    msg_state.msg_anglemode = common.MSG_ANGLE_8;
     common.MSG_BeginReading();
     assertEqual(common.MSG_ReadCoord(), -4096, "short coord");
     assertEqual(common.MSG_ReadCoord(), 4095.875, "short coord");
-    assertEqual(common.msg_readcount, 4, "two bytes per short coord");
+    assertEqual(msg_state.msg_readcount, 4, "two bytes per short coord");
   } finally {
-    common.MSG_SetCoordModes(common.MSG_COORD_INT32_8, common.MSG_ANGLE_8);
-    common.COM_SetNetMessage(saved);
+    msg_state.msg_coordmode = common.MSG_COORD_INT32_8;
+    msg_state.msg_anglemode = common.MSG_ANGLE_8;
+    msg_state.net_message = saved;
   }
 });
 
@@ -352,19 +355,27 @@ Deno.test("CL_SetProtocol refuses an unknown protocol and keeps the reader", () 
     if (CL_SetProtocol(PROTOCOL_VERSION, 0) !== true) {
       throw new Error("protocol 15 refused");
     }
-    assertEqual(common.msg_coordmode, common.MSG_COORD_16, "15: short coords");
+    assertEqual(
+      msg_state.msg_coordmode,
+      common.MSG_COORD_16,
+      "15: short coords",
+    );
     assertEqual(CL_SetProtocol(1234, 0), false, "unknown protocol");
     assertEqual(cl.protocol, PROTOCOL_VERSION, "cl.protocol unchanged");
-    assertEqual(common.msg_coordmode, common.MSG_COORD_16, "modes unchanged");
+    assertEqual(
+      msg_state.msg_coordmode,
+      common.MSG_COORD_16,
+      "modes unchanged",
+    );
     if (CL_SetProtocol(PROTOCOL_ICARO, 0) !== true) {
       throw new Error("PROTOCOL_ICARO refused");
     }
     assertEqual(
-      common.msg_coordmode,
+      msg_state.msg_coordmode,
       common.MSG_COORD_INT32_8,
       "Icaro: int32 eighths",
     );
-    assertEqual(common.msg_anglemode, common.MSG_ANGLE_8, "byte angles");
+    assertEqual(msg_state.msg_anglemode, common.MSG_ANGLE_8, "byte angles");
   } finally {
     CL_SetProtocol(PROTOCOL_ICARO, 0);
     cl.protocol = savedProtocol;
@@ -556,7 +567,7 @@ function serverRead(write) {
     data: net.net_message.data,
     maxsize: net.net_message.maxsize,
     cursize: net.net_message.cursize,
-    common: common.net_message,
+    common: msg_state.net_message,
     QGetMessage: net.net_drivers[0].QGetMessage,
   };
   const sock = {
@@ -580,7 +591,7 @@ function serverRead(write) {
   try {
     // NET_Init sets this; these tests don't run it
     net.net_drivers[0].QGetMessage = net_loop.Loop_GetMessage;
-    common.COM_SetNetMessage(net.net_message);
+    msg_state.net_message = net.net_message;
     net.net_message.data = new Uint8Array(net.NET_MAXMESSAGE);
     net.net_message.maxsize = net.NET_MAXMESSAGE;
     common.SZ_Clear(net.net_message);
@@ -590,7 +601,7 @@ function serverRead(write) {
     net.net_message.data = saved.data;
     net.net_message.maxsize = saved.maxsize;
     net.net_message.cursize = saved.cursize;
-    common.COM_SetNetMessage(saved.common);
+    msg_state.net_message = saved.common;
     restoreServer();
   }
 }
@@ -749,8 +760,16 @@ Deno.test("PROTOCOL_RMQ's flags pick Ironwail's coordinate and angle modes", () 
   try {
     for (const [protocol, flags, coordmode, anglemode] of cases) {
       assertEqual(CL_SetProtocol(protocol, flags), true, `${protocol} read`);
-      assertEqual(C.msg_coordmode, coordmode, `${protocol}/${flags} coords`);
-      assertEqual(C.msg_anglemode, anglemode, `${protocol}/${flags} angles`);
+      assertEqual(
+        msg_state.msg_coordmode,
+        coordmode,
+        `${protocol}/${flags} coords`,
+      );
+      assertEqual(
+        msg_state.msg_anglemode,
+        anglemode,
+        `${protocol}/${flags} angles`,
+      );
     }
   } finally {
     CL_SetProtocol(PROTOCOL_ICARO, 0);
@@ -1618,7 +1637,7 @@ async function demoParses(name, protocol, flags) {
     data: net.net_message.data,
     maxsize: net.net_message.maxsize,
     cursize: net.net_message.cursize,
-    common: common.net_message,
+    common: msg_state.net_message,
     demoplayback: cls.demoplayback,
     demonum: cls.demonum,
     message: {
@@ -1638,7 +1657,7 @@ async function demoParses(name, protocol, flags) {
   let messages = 0;
   let ended = null;
   try {
-    common.COM_SetNetMessage(net.net_message);
+    msg_state.net_message = net.net_message;
     net.net_message.data = new Uint8Array(65536);
     net.net_message.maxsize = 65536;
     cls.demoplayback = true;
@@ -1667,7 +1686,7 @@ async function demoParses(name, protocol, flags) {
       }
 
       assertEqual(
-        common.msg_readcount,
+        msg_state.msg_readcount,
         msg.length,
         `message ${messages} read length`,
       );
@@ -1678,7 +1697,7 @@ async function demoParses(name, protocol, flags) {
     net.net_message.data = saved.data;
     net.net_message.maxsize = saved.maxsize;
     net.net_message.cursize = saved.cursize;
-    common.COM_SetNetMessage(saved.common);
+    msg_state.net_message = saved.common;
     cls.demoplayback = saved.demoplayback;
     cls.demonum = saved.demonum;
     Object.assign(cls.message, saved.message);

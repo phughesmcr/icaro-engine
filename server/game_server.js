@@ -13,7 +13,6 @@ import {
   COM_SetLooseFileBasePaths,
 } from "../src/core/pak.js";
 import {
-  com_argv,
   COM_GameDirArgs,
   COM_GameDirIsValid,
   COM_InitArgv,
@@ -105,6 +104,7 @@ import {
 } from "./room_process_manager.ts";
 import { GD_MAPS, GD_PAK } from "./game_data.js";
 import { host_timing } from "../src/games/quake/host_state.ts";
+import { com_args_state } from "../src/core/com_args_state.ts";
 
 // Server configuration
 export function createConfig() {
@@ -534,7 +534,10 @@ async function Host_Init_Server() {
     throw new Error("Failed to load " + CONFIG.pakPath);
   }
 
-  const gameDirs = gameDirectories(CONFIG.pakPath, COM_GameDirArgs(com_argv));
+  const gameDirs = gameDirectories(
+    CONFIG.pakPath,
+    COM_GameDirArgs(com_args_state.com_argv),
+  );
   for (const dir of gameDirs) {
     if (await COM_AddGameDirectory(dir) === 0) {
       throw new Error("The game directory " + dir + " needs its pak0.pak");

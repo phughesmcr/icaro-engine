@@ -7,11 +7,9 @@
 
 import { CONTENTS_EMPTY, CONTENTS_SOLID } from "../src/core/bspfile.ts";
 import {
-  COM_SetNetMessage,
   MSG_BeginReading,
   MSG_ReadAngle16,
   MSG_WriteAngle16,
-  net_message,
   SZ_Clear,
 } from "../src/core/common.js";
 import { AngleVectors, DotProduct } from "../src/core/mathlib.ts";
@@ -40,6 +38,7 @@ import {
 } from "../src/games/quake/cl_pred.js";
 import { CL_QuantizeAngle } from "../src/games/quake/cl_input.js";
 import { host_state, host_timing } from "../src/games/quake/host_state.ts";
+import { msg_state } from "../src/core/msg_state.ts";
 
 function assertNear(actual, expected, epsilon, message) {
   if (
@@ -223,15 +222,15 @@ const _anglebuf = {
   overflowed: false,
 };
 function netAngle(f) {
-  const old = net_message;
-  COM_SetNetMessage(_anglebuf);
+  const old = msg_state.net_message;
+  msg_state.net_message = _anglebuf;
   try {
     SZ_Clear(_anglebuf);
     MSG_WriteAngle16(_anglebuf, f);
     MSG_BeginReading();
     return MSG_ReadAngle16();
   } finally {
-    COM_SetNetMessage(old);
+    msg_state.net_message = old;
   }
 }
 
