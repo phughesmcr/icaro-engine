@@ -468,12 +468,6 @@ async function main() {
   if (hostTickAssets.length === 0) {
     fail("vite did not emit host_tick_worker asset");
   }
-  const roomWorkerAssets = viteFiles.filter((path) =>
-    /^assets\/room_host_worker-.*\.js$/.test(path)
-  );
-  if (roomWorkerAssets.length === 0) {
-    fail("vite did not emit room_host_worker asset");
-  }
   const trackerWorkletAssets = viteFiles.filter((path) =>
     /^assets\/bgm_tracker_worklet-.*\.js$/.test(path)
   );
@@ -483,7 +477,6 @@ async function main() {
   const precacheAssets = [
     ...indexAssets,
     ...hostTickAssets,
-    ...roomWorkerAssets,
     ...trackerWorkletAssets,
   ];
   const buildId = (await Client_Sha256(

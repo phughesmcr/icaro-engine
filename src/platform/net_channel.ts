@@ -1,6 +1,6 @@
 // Narrow transport channel interface, shared ICARO handshake framing/validation,
 // and shared sequencing + bounded receive queue for WebRTC, WebSocket,
-// WebTransport, and MessagePort network drivers (platform layer, target-neutral).
+// and WebTransport network drivers (platform layer, target-neutral).
 
 import {
   WT_BuildHandshakeReplyFrame,

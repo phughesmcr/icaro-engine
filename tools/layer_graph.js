@@ -52,7 +52,6 @@ export const LAYERS = {
   "server/sys_server.ts": "deno",
   // entry points, and the lobby's helpers that import nothing from src/
   "main.js": "app",
-  "src/platform/browser/room_host_worker.js": "app",
   "server/agent_mcp.ts": "app",
   // Not in the plan: the default game data config for servers and tests.
   "server/game_data.js": "app",

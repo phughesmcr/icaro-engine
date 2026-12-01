@@ -54,9 +54,9 @@ three. `deno task serve` runs Vite's dev server on the unbundled modules.
 - **No import map.** The source `index.html` keeps its import map as the list of
   vendored libraries and their integrity hashes; the Vite plugin strips it, and
   the build fails if the built page still has one.
-- **Workers.** The build fails unless Vite emitted `host_tick_worker`,
-  `room_host_worker` and `bgm_tracker_worklet` assets, and if the page links an
-  asset that isn't in `dist/`.
+- **Workers.** The build fails unless Vite emitted `host_tick_worker` and
+  `bgm_tracker_worklet` assets, and if the page links an asset that isn't in
+  `dist/`.
 - **Service worker.** `dist/sw.js` precaches the hashed entry, preload and
   Worker assets in place of `main.js`, and its `CACHE_NAME` gets a 12-character
   build id, so each deploy's caches replace the last one's on activate.
