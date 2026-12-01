@@ -6,7 +6,7 @@ const cmd = await import("../src/core/cmd.js");
 const cd_audio = await import("../src/platform/browser/cd_audio.js");
 const bgm_tracker = await import("../src/platform/browser/bgm_tracker.js");
 const snd_dma = await import("../src/core/snd_dma.js");
-const sound = await import("../src/core/sound.js");
+import { sound_state } from "../src/core/sound_state.ts";
 const pak = await import("../src/core/pak.js");
 const { UMX_FindMusic, UMX_GetFCI } = await import("../src/core/snd_umx.js");
 const { fci, makeMOD, makeUMX, makeWAV } = await import("./music_fixtures.js");
@@ -466,7 +466,7 @@ async function withMusic(files, fn) {
   } finally {
     cd_audio.CDAudio_Shutdown();
     snd_dma.S_Shutdown();
-    sound.Sound_SetBlocked(0);
+    sound_state.snd_blocked = 0;
     cd_audio.CDAudio_SetTrackURLProvider(null);
     cd_audio.CDAudio_SetMusicExtensions(null);
     bgm_tracker.BGM_SetTrackerLoader(null);

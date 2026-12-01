@@ -38,9 +38,9 @@ export const TYP_QPIC = 66;
 export const TYP_SOUND = 67;
 export const TYP_MIPTEX = 68;
 
-export let wad_numlumps = 0;
-export let wad_lumps: WadLumpInfo[] | null = null;
-export let wad_base: Uint8Array | null = null;
+let wad_numlumps = 0;
+let wad_lumps: WadLumpInfo[] | null = null;
+let wad_base: Uint8Array | null = null;
 
 /**
  * Lowercases name and pads with spaces and a terminating 0 to the length of

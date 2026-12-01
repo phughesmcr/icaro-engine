@@ -24,7 +24,6 @@ import {
 } from "./mod_types.ts";
 import {
   GL_LoadTexture,
-  loadmodel,
   Mod_GetFullbright,
   Mod_GetNoLerpList,
   Mod_HasUploader,
@@ -33,14 +32,14 @@ import {
   Mod_LoadMD5MeshModelHook,
   Mod_MakeAliasModelDisplayListsHook,
   readString,
-  set_loadmodel,
 } from "./model.js";
 import { Sys_Error } from "../platform/sys.ts";
 import { COM_StripExtension, Con_DPrintf, Con_Printf } from "./common.js";
 import { COM_EnsureFile, COM_FileExists, COM_FindFile } from "./pak.js";
+import { model_state } from "./model_state.ts";
 
 // Alias model globals
-export let pheader = null;
+let pheader = null;
 export const stverts = [];
 export const triangles = [];
 export const poseverts = [];
@@ -224,6 +223,7 @@ function Mod_FloodFillSkin(skin, skinwidth, skinheight) {
 // fullbright pass on alias models, so glowing eyes and lights went dark in
 // shade. Each skin also gets a fullbright mask (gl_mesh.js AliasMaterial).
 function Mod_LoadAllSkins(buf, numskins, offset) {
+  const loadmodel = model_state.loadmodel;
   if (numskins < 1 || numskins > MAX_SKINS) {
     Sys_Error("Mod_LoadAliasModel: Invalid # of skins: " + numskins);
   }
@@ -614,8 +614,8 @@ function Mod_LoadMD5Files(mod, meshname, animname) {
 
   // GL_LoadTexture gives the skins to loadmodel, which a fetch may have
   // left on another model
-  const oldloadmodel = loadmodel;
-  set_loadmodel(mod);
+  const oldloadmodel = model_state.loadmodel;
+  model_state.loadmodel = mod;
   try {
     mod.md5hdr = Mod_LoadMD5MeshModelHook(
       mod,
@@ -623,7 +623,7 @@ function Mod_LoadMD5Files(mod, meshname, animname) {
       anim !== null ? md5decoder.decode(anim.data) : null,
     );
   } finally {
-    set_loadmodel(oldloadmodel);
+    model_state.loadmodel = oldloadmodel;
   }
 
   if (mod.md5hdr !== null) {

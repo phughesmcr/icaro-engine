@@ -143,12 +143,10 @@ import {
   VectorNormalize,
 } from "../core/mathlib.ts";
 import {
-  alphaskytexture,
   Mod_LeafPVS,
   r_lavaalpha,
   r_slimealpha,
   r_telealpha,
-  solidskytexture,
   SURF_DRAWLAVA,
   SURF_DRAWSLIME,
   SURF_DRAWTELE,
@@ -165,6 +163,7 @@ import {
 } from "../platform/vid_state.ts";
 import { r_state } from "./r_state.ts";
 import { r_bound } from "../core/r_bind.ts";
+import { model_state } from "../core/model_state.ts";
 
 // Constants
 
@@ -2464,16 +2463,16 @@ let alphaSkyMaterial = null;
  */
 function R_EnsureSkyMaterials() {
   // Create or update sky materials from the sky textures (TSL NodeMaterials)
-  if (solidskytexture && !solidSkyMaterial) {
+  if (model_state.solidskytexture && !solidSkyMaterial) {
     solidSkyMaterial = GL_CreateSkyMaterial({
-      map: solidskytexture,
+      map: model_state.solidskytexture,
       layer: "solid",
     });
   }
 
-  if (alphaskytexture && !alphaSkyMaterial) {
+  if (model_state.alphaskytexture && !alphaSkyMaterial) {
     alphaSkyMaterial = GL_CreateSkyMaterial({
-      map: alphaskytexture,
+      map: model_state.alphaskytexture,
       layer: "alpha",
     });
   }

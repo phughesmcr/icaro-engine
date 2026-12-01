@@ -10,9 +10,7 @@
 import * as THREE from "three";
 import {
   gl_texture_anisotropy,
-  loadmodel,
   Mod_RegisterUploader,
-  set_skytextures,
   TexMgr_AlphaEdgeFix,
 } from "../core/model.js";
 import { d_8to24table, vid, vid_state } from "../platform/vid_state.ts";
@@ -39,6 +37,7 @@ import {
   GL_UnregisterTexture,
   r_novis,
 } from "./glquake.js";
+import { model_state } from "../core/model_state.ts";
 
 // GL_LoadTexture: 8-bit paletted pixels -> THREE.DataTexture. Unlike GLQuake it
 // doesn't dedupe by name: textures are owned per model and disposed in
@@ -68,6 +67,7 @@ export function GL_LoadTexture(
   keepBase = false,
   fence = false,
 ) {
+  const loadmodel = model_state.loadmodel;
   const scaled = GL_ScaledTextureSize(width, height);
   if (scaled.width !== width || scaled.height !== height) {
     data = GL_ResampleTexture8(
@@ -199,7 +199,7 @@ export function GL_LoadTexture(
 }
 
 export function GL_SubdivideSurface(s) {
-  GL_Warp_SetLoadmodel(loadmodel);
+  GL_Warp_SetLoadmodel(model_state.loadmodel);
   GL_SubdivideSurface_warp(s);
 }
 
@@ -213,6 +213,7 @@ export function Mod_LoadMD5MeshModel(mod, meshText, animText) {
 }
 
 export function R_InitSky(tx) {
+  const loadmodel = model_state.loadmodel;
   // QuakeSpasm Sky_LoadTexture: the solid layer is the right half and the
   // alpha layer the left half, at whatever size the texture is (id assumed
   // 256x128). gl_warp.js R_InitSky warns for other sizes and returns null
@@ -234,7 +235,8 @@ export function R_InitSky(tx) {
     loadmodel._threeTextures.add(result.solidTexture);
     loadmodel._threeTextures.add(result.alphaTexture);
   }
-  set_skytextures(result.solidTexture, result.alphaTexture);
+  model_state.solidskytexture = result.solidTexture;
+  model_state.alphaskytexture = result.alphaTexture;
 }
 
 // gl_texture_anisotropy
@@ -322,7 +324,7 @@ const NO_GLOW_MASK = new Uint8Array([0, 0, 0, 0]);
  * - gl_picmip and gl_max_size don't shrink the images.
  */
 export function GL_LoadExternalTexture(texture, base, glow, mask) {
-  const mod = loadmodel;
+  const mod = model_state.loadmodel;
   if (glow !== null && texture._fullbright === undefined) {
     const fullbright = new THREE.DataTexture(
       mask === true ? NO_GLOW_MASK : NO_GLOW,

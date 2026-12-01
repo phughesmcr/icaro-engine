@@ -330,7 +330,7 @@ export function UTF8_ToQuake(src: string): string {
   return dst;
 }
 
-export let language: LocCvar | null = null; // cvar_t "language", registered by LOC_Init
+let language: LocCvar | null = null; // cvar_t "language", registered by LOC_Init
 
 const knownlangs: readonly (readonly [string, string])[] = [
   ["", "auto"],

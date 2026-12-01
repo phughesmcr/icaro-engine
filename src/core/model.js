@@ -28,6 +28,7 @@ import { Cvar_RegisterVariable } from "./cvar.js";
 import { Mod_LoadBrushModel } from "./mod_brush.js";
 import { Mod_LoadAliasModel, r_enhancedmodels } from "./mod_alias.js";
 import { Mod_LoadSpriteModel } from "./mod_sprite.js";
+import { model_state } from "./model_state.ts";
 
 // The renderer's ModelUploader (docs/engine-interfaces.md 2.2), registered by
 // Renderer.init. Dedicated servers, the headless host and tests without a
@@ -49,8 +50,11 @@ export function Mod_RegisterUploader(uploader) {
   if (_modInitialized === true) {
     uploader.initCvars();
   }
-  if (r_notexture_mip !== null && r_notexture_mip.gl_texture === null) {
-    uploader.createFallbackTexture(r_notexture_mip);
+  if (
+    model_state.r_notexture_mip !== null &&
+    model_state.r_notexture_mip.gl_texture === null
+  ) {
+    uploader.createFallbackTexture(model_state.r_notexture_mip);
   }
 }
 
@@ -72,19 +76,9 @@ export function Mod_LoadClientAssets() {
   return _loadClientAssets;
 }
 
-// Sky textures (set by R_InitSky during level load when a renderer is loaded)
-export let solidskytexture = null;
-export let alphaskytexture = null;
-
-/** Sets both sky layers (Mod_ClearAll clears them for the next map). */
-export function set_skytextures(solid, alpha) {
-  solidskytexture = solid;
-  alphaskytexture = alpha;
-}
-
-// GL texture placeholder (CPU mip pixels always built; gl_texture attached by
-// the renderer hook when present)
-export let r_notexture_mip = null;
+// The sky textures (set by R_InitSky during level load when a renderer is
+// loaded), r_notexture_mip and loadmodel are the fields of model_state
+// (model_state.ts).
 
 // QuakeSpasm gl_texmgr.c anisotropic filtering cvar (live check runs via hook)
 export const gl_texture_anisotropy = {
@@ -225,13 +219,13 @@ export function TexMgr_AlphaEdgeFix(data, width, height) {
 // R_InitTextures (CPU fallback descriptor; attaches GPU texture via hook)
 
 export function R_InitTextures() {
-  if (r_notexture_mip !== null) {
+  if (model_state.r_notexture_mip !== null) {
     if (
-      r_notexture_mip.gl_texture === null && _uploader !== null
+      model_state.r_notexture_mip.gl_texture === null && _uploader !== null
     ) {
-      _uploader.createFallbackTexture(r_notexture_mip);
+      _uploader.createFallbackTexture(model_state.r_notexture_mip);
     }
-    return r_notexture_mip;
+    return model_state.r_notexture_mip;
   }
 
   const fallback = new texture_t();
@@ -263,17 +257,8 @@ export function R_InitTextures() {
     _uploader.createFallbackTexture(fallback);
   }
 
-  r_notexture_mip = fallback;
-  return r_notexture_mip;
-}
-
-// Module-level state (mirrors C globals)
-
-export let loadmodel = null;
-
-/** Sets loadmodel; the loaders (mod_brush.js, mod_alias.js) switch it. */
-export function set_loadmodel(m) {
-  loadmodel = m;
+  model_state.r_notexture_mip = fallback;
+  return model_state.r_notexture_mip;
 }
 
 // Deliberate deviation (QuakeSpasm Mod_NoVisPVS / Mod_DecompressVis): the C
@@ -505,7 +490,8 @@ export function Mod_ClearAll() {
     mod.needload = true;
   }
 
-  set_skytextures(null, null);
+  model_state.solidskytexture = null;
+  model_state.alphaskytexture = null;
 }
 
 // Mod_FindName
@@ -582,7 +568,7 @@ export function Mod_LoadModel(mod, crash) {
 
   // allocate a new model
 
-  loadmodel = mod;
+  model_state.loadmodel = mod;
 
   // fill it in
 

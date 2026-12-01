@@ -12,7 +12,7 @@ const input = await import("../src/platform/browser/in_web.js");
 const touch = await import("../src/platform/browser/touch.js");
 const webxr = await import("../src/platform/browser/webxr.js");
 const sound = await import("../src/core/snd_dma.js");
-const soundState = await import("../src/core/sound.js");
+const { sound_state } = await import("../src/core/sound_state.ts");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {
@@ -2905,7 +2905,7 @@ Deno.test("touch: portrait prompt shows in game only, and a tap dismisses it for
 Deno.test("audio is unlocked when a finger lifts, which browsers count as a gesture", () => {
   withFakeDom((dom) => {
     // earlier tests can leave sound blocked, which skips the callback
-    while (soundState.snd_blocked > 0) sound.S_UnblockSound();
+    while (sound_state.snd_blocked > 0) sound.S_UnblockSound();
     let unlocks = 0;
     sound.S_SetCallbacks({ onUnlockAudio: () => unlocks++ });
     try {
