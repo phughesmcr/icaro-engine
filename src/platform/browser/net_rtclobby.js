@@ -17,20 +17,9 @@
 // as in src/net_websocket.js.
 
 import { net_port } from "../net_framing.ts";
-import {
-  RTC_HandleSignal,
-  RTC_Listen,
-  RTC_SetSignaller,
-} from "./net_webrtc.js";
+import { RTC_HandleSignal, RTC_SetSignaller } from "./net_webrtc.js";
 import { Turnstile_Cancel, Turnstile_GetToken } from "./turnstile.js";
 import { HostHidden_SetHosting } from "./host_hidden.js";
-import {
-  RoomHost_GetStatus,
-  RoomHost_IsActive,
-  RoomHost_Start,
-  RoomHost_Stop,
-  RoomHost_WorkerSupported,
-} from "./room_host_controller.js";
 
 const Con_Printf = (...args) => net_port.conPrintf(...args);
 const Con_DPrintf = (...args) => net_port.conDPrintf(...args);
@@ -364,9 +353,6 @@ export function RTCLobby_CanHost() {
 }
 
 function _RTCLobby_PlayerCount() {
-  if (RoomHost_IsActive() === true) {
-    return RoomHost_GetStatus().players;
-  }
   const { svs } = net_port.getServer();
   if (svs === null || svs.clients == null) return 0;
   let players = 0;
@@ -557,111 +543,12 @@ function _RTCLobby_EndHost() {
 }
 
 /**
- * Option B: launches a browser-hosted room inside a Dedicated Web Worker
- * (room_host_worker.js), registers it with the lobby, and falls back to
- * main-thread listen-server hosting if Workers are unavailable.
- */
-export async function RTCLobby_HostWorkerRoom(
-  config,
-  workerOptions = {},
-) {
-  if (
-    RoomHost_WorkerSupported() === false &&
-    typeof workerOptions.createWorker !== "function"
-  ) {
-    return { mode: "main-thread", room: null };
-  }
-
-  const token = ++host_token;
-  _RTCLobby_EndHost();
-  await RoomHost_Stop();
-  host_armed = false;
-  rules_set = false;
-
-  const url = rtclobby_url !== null ? rtclobby_url() : null;
-  if (url === null) {
-    throw _RTCLobby_Error("Rooms hosted in browsers need a WebSocket lobby");
-  }
-
-  let ready;
-  try {
-    ready = await RoomHost_Start(config, workerOptions);
-  } catch (error) {
-    Con_DPrintf(
-      "Worker room host failed (%s); main-thread listen server remains available\n",
-      error instanceof Error ? error.message : String(error),
-    );
-    return { mode: "main-thread", room: null };
-  }
-
-  if (token !== host_token) {
-    await RoomHost_Stop();
-    throw _RTCLobby_Cancelled();
-  }
-
-  RTC_Listen(true);
-  host_armed = true;
-
-  const request = {
-    map: ready.map,
-    maxPlayers: ready.maxClients,
-    hostName: config.hostName,
-    public: config.public === true,
-  };
-  if (config.options !== undefined) request.options = config.options;
-
-  let session;
-  try {
-    session = await _RTCLobby_RequestHost(url, request, token);
-  } catch (error) {
-    await RoomHost_Stop();
-    if (token !== host_token || host_armed === false) {
-      throw _RTCLobby_Cancelled();
-    }
-    throw error;
-  }
-
-  if (token !== host_token || host_armed === false) {
-    _RTCLobby_Close(session);
-    await RoomHost_Stop();
-    throw _RTCLobby_Cancelled();
-  }
-
-  session.code = session.room.id;
-  session.onLost = () => {
-    Con_Printf(
-      "Lost the lobby: new players can't join room %s\n",
-      session.code,
-    );
-    if (host_session === session) _RTCLobby_EndHost();
-  };
-  host_session = session;
-
-  let sentPlayers = ready.players;
-  let sentAt = Date.now();
-  host_timer = setInterval(() => {
-    if (host_session !== session) return;
-    const players = _RTCLobby_PlayerCount();
-    const now = Date.now();
-    if (players === sentPlayers && now - sentAt < RTCLOBBY_HEARTBEAT_MS) return;
-    sentPlayers = players;
-    sentAt = now;
-    _RTCLobby_Send(session, LOBBY_HEARTBEAT, { players });
-  }, RTCLOBBY_POLL_MS);
-
-  return { mode: "worker", room: session.room, ready };
-}
-
-/**
  * Host_ShutdownServer ends the hosted room: its lobby socket closes, which
  * removes the room, and the exit rules it set go back to the C's defaults so
  * a later single-player game isn't affected. Before the room's own map has
  * spawned (the "disconnect" ahead of its "map"), this does nothing.
  */
 export function RTCLobby_ServerShutdown() {
-  if (RoomHost_IsActive() === true) {
-    RoomHost_Stop().catch(() => {});
-  }
   if (host_armed === false) return;
 
   host_armed = false;

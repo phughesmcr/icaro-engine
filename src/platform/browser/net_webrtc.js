@@ -82,10 +82,6 @@ let rtc_listening = false;
 let rtc_driverlevel = -1;
 
 let rtc_signaller = null;
-// Optional Worker-room handoff: when set, incoming host RTCDataChannel pairs
-// are handed to room_host_controller.js (for direct Worker transfer or
-// MessagePort relay fallback) instead of running game packets on main thread.
-let rtc_channelHandoff = null;
 
 export const RTC_CHANNEL_RELIABLE = "reliable";
 export const RTC_CHANNEL_UNRELIABLE = "unreliable";
@@ -231,14 +227,6 @@ export function RTC_SetSignaller(signaller) {
   rtc_signaller = signaller !== null && signaller !== undefined ?
     signaller :
     null;
-}
-
-/**
- * Installs (or clears) a Dedicated Worker handoff callback for incoming host
- * RTCDataChannel pairs: ({ peerId, address, reliable, unreliable, closePeer }).
- */
-export function RTC_SetChannelHandoff(handler) {
-  rtc_channelHandoff = typeof handler === "function" ? handler : null;
 }
 
 /** True for an rtc:<code> address, which NET_Connect hands to this driver. */
@@ -584,31 +572,6 @@ async function _RTC_AnswerOffer(conn, offer) {
         channel.close();
       } catch { /* ignore */ }
       _RTC_ProtocolError(conn, "unexpected data channel");
-      return;
-    }
-
-    if (rtc_channelHandoff !== null) {
-      if (label === RTC_CHANNEL_RELIABLE) conn.reliable = channel;
-      else conn.unreliable = channel;
-      if (conn.reliable !== null && conn.unreliable !== null) {
-        const reliable = conn.reliable;
-        const unreliable = conn.unreliable;
-        conn.reliable = null;
-        conn.unreliable = null;
-        conn.accepted = true;
-        conn.handedOff = true;
-        if (conn.handshakeTimer !== null) {
-          clearTimeout(conn.handshakeTimer);
-          conn.handshakeTimer = null;
-        }
-        rtc_channelHandoff({
-          peerId: conn.remoteId,
-          address: conn.address,
-          reliable,
-          unreliable,
-          closePeer: () => _RTC_FinishClose(conn),
-        });
-      }
       return;
     }
 

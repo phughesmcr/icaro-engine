@@ -45,31 +45,6 @@ Deno.test("server/game_server.js reaches zero three and zero gl_* modules", () =
   }
 });
 
-Deno.test("src/platform/browser/room_host_worker.js reaches zero three and zero gl_* modules", () => {
-  const result = analyse();
-  const threeSet = new Set(result.three);
-  const reached = reachableFrom(
-    result.edges,
-    "src/platform/browser/room_host_worker.js",
-  );
-
-  const threeHit = reached.filter((f) => threeSet.has(f));
-  if (threeHit.length > 0) {
-    throw new Error(
-      "src/platform/browser/room_host_worker.js reached three importers: " +
-        threeHit.join(", "),
-    );
-  }
-
-  const glHit = reached.filter((f) => /(?:^|\/)gl_/.test(f));
-  if (glHit.length > 0) {
-    throw new Error(
-      "src/platform/browser/room_host_worker.js reached gl_* modules: " +
-        glHit.join(", "),
-    );
-  }
-});
-
 Deno.test("server/lobby_server.js and src/platform/browser/librequake.js reach zero three modules", () => {
   const result = analyse();
   const threeSet = new Set(result.three);

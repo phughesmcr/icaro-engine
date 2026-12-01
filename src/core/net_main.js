@@ -86,22 +86,19 @@ let _browser = {
   wt: null,
   ws: null,
   rtc: null,
-  mp: null,
   lobbyServerCheck: null,
   getTurnstileToken: null,
 };
 
 /**
- * Registers browser remote transports (WebTransport, WebSocket, WebRTC,
- * MessagePort) and lobby/Turnstile hooks. Call before NET_Init() in browser
- * entries.
+ * Registers browser remote transports (WebTransport, WebSocket, WebRTC) and
+ * lobby/Turnstile hooks. Call before NET_Init() in browser entries.
  */
 export function NET_SetBrowserTransports(config) {
   _browser = {
     wt: config?.wt ?? null,
     ws: config?.ws ?? null,
     rtc: config?.rtc ?? null,
-    mp: config?.mp ?? null,
     lobbyServerCheck: config?.lobbyServerCheck ?? null,
     getTurnstileToken: config?.getTurnstileToken ?? null,
   };
@@ -112,7 +109,6 @@ export function NET_SetBrowserTransports(config) {
 let net_wtdriverlevel = -1;
 let net_wsdriverlevel = -1;
 let net_rtcdriverlevel = -1;
-let net_mpdriverlevel = -1;
 
 // Web-only (no C counterpart). Set while the client re-runs a connect behind
 // the player's back (cl_reconnect.js): the drivers then skip the menu pages
@@ -494,20 +490,6 @@ export function NET_Connect(host) {
         }
       }
     }
-  }
-
-  // worker:<id> connects the host tab to its local Dedicated Worker room server
-  const isWorkerRoom = _browser.mp !== null ?
-    _browser.mp.isWorkerAddress(host) === true :
-    (typeof host === "string" && /^worker:/i.test(host) && host.length > 7);
-  if (isWorkerRoom === true) {
-    if (_NET_DriverReady(net_mpdriverlevel) === false) {
-      Con_Printf("NET_Connect: Worker MessagePort driver not available\n");
-      return null;
-    }
-
-    set_net_driverlevel(net_mpdriverlevel);
-    return net_drivers[net_mpdriverlevel].Connect(host);
   }
 
   // rtc:<ROOMCODE> joins a browser-hosted room over WebRTC
@@ -1218,7 +1200,6 @@ export function NET_Init() {
   net_wtdriverlevel = -1;
   net_wsdriverlevel = -1;
   net_rtcdriverlevel = -1;
-  net_mpdriverlevel = -1;
   set_net_numdrivers(1);
   net_drivers[0].name = "Loopback";
   net_drivers[0].Init = Loop_Init;
@@ -1256,14 +1237,6 @@ export function NET_Init() {
     net_rtcdriverlevel = d;
     _browser.rtc.setDriverLevel(d);
     _browser.rtc.initLobby(NET_RtcLobbyURL, () => listening);
-  }
-
-  if (_browser.mp !== null && _browser.mp.available() === true) {
-    const d = net_numdrivers;
-    set_net_numdrivers(d + 1);
-    Object.assign(net_drivers[d], _browser.mp.driver);
-    net_mpdriverlevel = d;
-    _browser.mp.setDriverLevel(d);
   }
 
   // initialize all the drivers
