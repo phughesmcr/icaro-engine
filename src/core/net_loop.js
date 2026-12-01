@@ -8,9 +8,9 @@ import {
   net_driverlevel,
   NET_MAXMESSAGE,
   net_message,
-  net_server,
   set_hostCacheCount,
 } from "./net.js";
+import { server_context } from "./server_context.ts";
 import { hostname, NET_NewQSocket } from "./net_main.js";
 
 let localconnectpending = false;
@@ -47,7 +47,7 @@ export function Loop_Listen(_state) {
 }
 
 export function Loop_SearchForHosts(_xmit) {
-  const { sv, svs } = net_server;
+  const { sv, svs } = server_context;
   if (sv === null || !sv.active) {
     return;
   }

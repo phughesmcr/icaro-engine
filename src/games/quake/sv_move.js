@@ -24,6 +24,7 @@ import {
   SV_PointContents,
 } from "./sv_phys.js";
 import { SV_MoveInto, trace_t } from "./world.js";
+import { G_FLOAT, G_FLOAT_SET, pr_profile } from "../../core/progs.js";
 
 const STEPSIZE = 18;
 
@@ -58,17 +59,6 @@ const _chasedir_d = new Float32Array(3);
 // Debug counters
 let c_yes = 0;
 let c_no = 0;
-
-// External callback stubs (set by engine)
-export let PF_changeyaw = null;
-export let G_FLOAT = null;
-export let G_FLOAT_SET = null;
-
-export function SV_Move_SetCallbacks(callbacks) {
-  if (callbacks.PF_changeyaw) PF_changeyaw = callbacks.PF_changeyaw;
-  if (callbacks.G_FLOAT) G_FLOAT = callbacks.G_FLOAT;
-  if (callbacks.G_FLOAT_SET) G_FLOAT_SET = callbacks.G_FLOAT_SET;
-}
 
 /**
  * Returns false if any part of the bottom of the entity is off an edge that
@@ -317,7 +307,7 @@ export function SV_StepDirection(ent, yaw, dist) {
   const oldorigin = _stepdir_oldorigin;
 
   ent.v.ideal_yaw = yaw;
-  PF_changeyaw();
+  pr_profile.changeyaw(); // PF_changeyaw (pr_cmds.js)
 
   const yawRad = yaw * M_PI * 2 / 360;
   move[0] = Math.cos(yawRad) * dist;

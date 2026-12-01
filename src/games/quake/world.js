@@ -6,7 +6,7 @@
 
 import { Sys_Error } from "../../platform/sys.ts";
 import { PR_RegisterProfile } from "../../core/progs.js";
-import { Host_Error } from "./host.js";
+import { server_context } from "../../core/server_context.ts";
 import {
   ClearLink,
   Con_DPrintf,
@@ -212,13 +212,13 @@ export function SV_HullForEntity(ent, mins, maxs, offset) {
     // C calls Sys_Error for both of these. Like Ironwail, Host_Error:
     // they are QuakeC or map errors, so end the map, not the program.
     if (ent.v.movetype !== MOVETYPE_PUSH) {
-      Host_Error("SOLID_BSP without MOVETYPE_PUSH");
+      server_context.Host_Error("SOLID_BSP without MOVETYPE_PUSH");
     }
 
     const model = sv.models[ent.v.modelindex | 0];
 
     if (!model || model.type !== 0) { // mod_brush = 0
-      Host_Error("MOVETYPE_PUSH with a non bsp model");
+      server_context.Host_Error("MOVETYPE_PUSH with a non bsp model");
     }
 
     const size = hull_size;

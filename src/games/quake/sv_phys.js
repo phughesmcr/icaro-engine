@@ -16,7 +16,30 @@ import {
 } from "../../core/mathlib.ts";
 import "./progdefs.js";
 import { MAX_EDICTS } from "./quakedef.js";
-import { PR_GetString } from "../../core/progs.js";
+import {
+  EDICT_TO_PROG as _EDICT_TO_PROG,
+  NEXT_EDICT as _NEXT_EDICT,
+  PR_GetString,
+  pr_global_struct,
+  PROG_TO_EDICT as _PROG_TO_EDICT,
+} from "../../core/progs.js";
+import { PR_ExecuteProgram as _PR_ExecuteProgram } from "../../core/pr_exec.js";
+import { GetEdictFieldValue as _GetEdictFieldValue } from "../../core/pr_edict.js";
+import {
+  host_frametime,
+  host_timing,
+  set_sv_player,
+  sv,
+  sv_player,
+  svs,
+} from "./server.js";
+import {
+  SV_LinkEdict as _SV_LinkEdict,
+  SV_Move as _SV_Move,
+  SV_PointContents as _SV_PointContents,
+  SV_TestEntityPosition as _SV_TestEntityPosition,
+} from "./world.js";
+import { SV_StartSound as _SV_StartSound } from "./sv_send.js";
 
 // pushmove objects do not obey gravity, and do not interact with each other or
 // trigger fields, but block normal movement and push normal objects when they move.
@@ -197,58 +220,84 @@ export const sv_idealpitchscale = new cvar_t("sv_idealpitchscale", "0.8");
 // stands still, freezing monsters, doors and projectiles. Default 0 (id)
 export const sv_freezenonclients = new cvar_t("sv_freezenonclients", "0");
 
-// External references (set by the engine during initialization)
-export let sv = null; // server_t
-export let svs = null; // server_static_t
-export let sv_player = null; // edict_t *
-export let pr_global_struct = null;
-export let host_frametime = 0;
+// sv, svs and host_frametime belong to server.js, sv_player too (sv_user.c's
+// in C); re-exported here for the modules that import them from this one.
+export { host_frametime, sv, sv_player, svs } from "./server.js";
+export { pr_global_struct } from "../../core/progs.js";
 export const pr_strings = "";
 
-export function SV_SetState(_sv, _svs, _pr_global_struct) {
-  sv = _sv;
-  svs = _svs;
-  pr_global_struct = _pr_global_struct;
-}
-
+/** Sets host_frametime, through its owner (server.js host_timing). */
 export function SV_SetFrametime(dt) {
-  host_frametime = dt;
+  host_timing.host_frametime = dt;
 }
 
+/** Sets sv_player, through its owner (server.js). */
 export function SV_SetPlayer(ent) {
-  sv_player = ent;
+  set_sv_player(ent);
 }
 
-// Stub references to functions from other modules
-// These should be overridden by the engine
-export let SV_Move = null;
-export let SV_TestEntityPosition = null;
-export let SV_LinkEdict = null;
-export let SV_PointContents = null;
-export let SV_StartSound = null;
-export let PR_ExecuteProgram = null;
-export let EDICT_TO_PROG = null;
-export let PROG_TO_EDICT = null;
-export let NEXT_EDICT = null;
-export let GetEdictFieldValue = null;
+// The functions physics calls in world.js, sv_send.js and the QuakeC VM. In
+// C they are plain calls. They are module bindings here so tests can run the
+// physics over hand-built edicts and hulls (SV_Phys_TestHooks); sv_move.js and
+// sv_user.js call the world through the same bindings.
+export let SV_Move = _SV_Move;
+export let SV_TestEntityPosition = _SV_TestEntityPosition;
+export let SV_LinkEdict = _SV_LinkEdict;
+export let SV_PointContents = _SV_PointContents;
+export let SV_StartSound = _SV_StartSound;
+export let PR_ExecuteProgram = _PR_ExecuteProgram;
+export let EDICT_TO_PROG = _EDICT_TO_PROG;
+export let PROG_TO_EDICT = _PROG_TO_EDICT;
+export let NEXT_EDICT = _NEXT_EDICT;
+export let GetEdictFieldValue = _GetEdictFieldValue;
 
-export function SV_SetCallbacks(callbacks) {
-  if (callbacks.SV_Move) SV_Move = callbacks.SV_Move;
-  if (callbacks.SV_TestEntityPosition) {
-    SV_TestEntityPosition = callbacks.SV_TestEntityPosition;
+/**
+ * Tests only: replaces the named call targets above and returns the ones it
+ * replaced, for the test to pass back in its finally.
+ */
+export function SV_Phys_TestHooks(hooks) {
+  const prev = {};
+  if (hooks.SV_Move !== undefined) {
+    prev.SV_Move = SV_Move;
+    SV_Move = hooks.SV_Move;
   }
-  if (callbacks.SV_LinkEdict) SV_LinkEdict = callbacks.SV_LinkEdict;
-  if (callbacks.SV_PointContents) SV_PointContents = callbacks.SV_PointContents;
-  if (callbacks.SV_StartSound) SV_StartSound = callbacks.SV_StartSound;
-  if (callbacks.PR_ExecuteProgram) {
-    PR_ExecuteProgram = callbacks.PR_ExecuteProgram;
+  if (hooks.SV_TestEntityPosition !== undefined) {
+    prev.SV_TestEntityPosition = SV_TestEntityPosition;
+    SV_TestEntityPosition = hooks.SV_TestEntityPosition;
   }
-  if (callbacks.EDICT_TO_PROG) EDICT_TO_PROG = callbacks.EDICT_TO_PROG;
-  if (callbacks.PROG_TO_EDICT) PROG_TO_EDICT = callbacks.PROG_TO_EDICT;
-  if (callbacks.NEXT_EDICT) NEXT_EDICT = callbacks.NEXT_EDICT;
-  if (callbacks.GetEdictFieldValue) {
-    GetEdictFieldValue = callbacks.GetEdictFieldValue;
+  if (hooks.SV_LinkEdict !== undefined) {
+    prev.SV_LinkEdict = SV_LinkEdict;
+    SV_LinkEdict = hooks.SV_LinkEdict;
   }
+  if (hooks.SV_PointContents !== undefined) {
+    prev.SV_PointContents = SV_PointContents;
+    SV_PointContents = hooks.SV_PointContents;
+  }
+  if (hooks.SV_StartSound !== undefined) {
+    prev.SV_StartSound = SV_StartSound;
+    SV_StartSound = hooks.SV_StartSound;
+  }
+  if (hooks.PR_ExecuteProgram !== undefined) {
+    prev.PR_ExecuteProgram = PR_ExecuteProgram;
+    PR_ExecuteProgram = hooks.PR_ExecuteProgram;
+  }
+  if (hooks.EDICT_TO_PROG !== undefined) {
+    prev.EDICT_TO_PROG = EDICT_TO_PROG;
+    EDICT_TO_PROG = hooks.EDICT_TO_PROG;
+  }
+  if (hooks.PROG_TO_EDICT !== undefined) {
+    prev.PROG_TO_EDICT = PROG_TO_EDICT;
+    PROG_TO_EDICT = hooks.PROG_TO_EDICT;
+  }
+  if (hooks.NEXT_EDICT !== undefined) {
+    prev.NEXT_EDICT = NEXT_EDICT;
+    NEXT_EDICT = hooks.NEXT_EDICT;
+  }
+  if (hooks.GetEdictFieldValue !== undefined) {
+    prev.GetEdictFieldValue = GetEdictFieldValue;
+    GetEdictFieldValue = hooks.GetEdictFieldValue;
+  }
+  return prev;
 }
 
 function IS_NAN(x) {

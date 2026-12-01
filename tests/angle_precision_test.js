@@ -23,11 +23,8 @@ import { CL_QuantizeAngle, CL_SendMove } from "../src/games/quake/cl_input.js";
 import { cl, cls } from "../src/games/quake/client.js";
 import { net_drivers } from "../src/core/net.js";
 import { clc_move } from "../src/games/quake/protocol.js";
-import { SV_SetState } from "../src/games/quake/sv_phys.js";
-import {
-  SV_ReadClientMove,
-  SV_User_SetCallbacks,
-} from "../src/games/quake/sv_user.js";
+import { SV_ReadClientMove } from "../src/games/quake/sv_user.js";
+import { SV_TestState } from "./sv_test_state.js";
 
 function assertNear(actual, expected, epsilon, message) {
   if (
@@ -129,8 +126,7 @@ Deno.test("SV_ReadClientMove reads the angles CL_SendMove predicts with", () => 
     edict: edict,
     lastcmd: null,
   };
-  SV_SetState({ time: 0 }, {}, {});
-  SV_User_SetCallbacks({ host_client: client });
+  const restoreServer = SV_TestState({ sv: { time: 0 }, client });
 
   const views = [
     [12.34, 45.9, 0.7],
@@ -188,6 +184,7 @@ Deno.test("SV_ReadClientMove reads the angles CL_SendMove predicts with", () => 
       assertNear(move.sidemove, -100, 0, "sidemove");
     }
   } finally {
+    restoreServer();
     driver.SendUnreliableMessage = oldSend;
     cls.netcon = oldNetcon;
     cls.demoplayback = oldDemo;

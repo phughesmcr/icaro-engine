@@ -13,6 +13,7 @@
 // FitzQuake 666 and RMQ 999 (Ironwail's demos), which the client only reads.
 
 import { TD_Mount } from "./test_data.js";
+import { server_context } from "../src/core/server_context.ts";
 
 // Bootstrap the client renderer graph in its established safe import order.
 await import("../src/core/gl_rsurf.js");
@@ -133,7 +134,6 @@ const { cl_shownet } = await import("../src/games/quake/cl_main.js");
 const {
   PR_SetSV,
   PR_SetSVS,
-  PR_SetHostError,
   sv: progs_sv,
   svs: progs_svs,
   edict_t,
@@ -159,9 +159,10 @@ const {
 } = await import("../src/games/quake/sv_main.js");
 const sv_phys = await import("../src/games/quake/sv_phys.js");
 const { sv_player, SV_SetPlayer } = sv_phys;
-const { SV_ReadClientMessage, SV_User_SetCallbacks } = await import(
+const { SV_ReadClientMessage } = await import(
   "../src/games/quake/sv_user.js"
 );
+const { SV_TestState } = await import("./sv_test_state.js");
 const consolejs = await import("../src/core/console.js");
 
 function assertEqual(actual, expected, message) {
@@ -563,28 +564,25 @@ function serverRead(write) {
     cursize: net.net_message.cursize,
     common: common.net_message,
   };
-  const savedState = [sv_phys.sv, sv_phys.svs, sv_phys.pr_global_struct];
   const client = { active: true, netconnection: {}, delta_sequence: 0 };
   let pending = 1;
+  const restoreServer = SV_TestState({
+    client,
+    user: { NET_GetMessage: () => pending-- },
+  });
   try {
-    sv_phys.SV_SetState(sv, svs, savedState[2]); // for sv.time
     common.COM_SetNetMessage(net.net_message);
     net.net_message.data = new Uint8Array(net.NET_MAXMESSAGE);
     net.net_message.maxsize = net.NET_MAXMESSAGE;
     common.SZ_Clear(net.net_message);
     write(net.net_message);
-    SV_User_SetCallbacks({
-      host_client: client,
-      NET_GetMessage: () => pending--,
-    });
     return [SV_ReadClientMessage(), client];
   } finally {
     net.net_message.data = saved.data;
     net.net_message.maxsize = saved.maxsize;
     net.net_message.cursize = saved.cursize;
     common.COM_SetNetMessage(saved.common);
-    SV_User_SetCallbacks({ host_client: null });
-    sv_phys.SV_SetState(...savedState);
+    restoreServer();
   }
 }
 
@@ -1264,15 +1262,16 @@ Deno.test("ED_Alloc grows sv.edicts past its initial size and ED_Free resets alp
     s.max_edicts = s.num_edicts;
     assertEqual(ED_Alloc(), last, "the freed edict is reused first");
     let error = null;
-    const oldHostError = PR_SetHostError((m) => {
+    const oldHostError = server_context.Host_Error;
+    server_context.Host_Error = (m) => {
       throw new Error(m);
-    });
+    };
     try {
       ED_Alloc();
     } catch (e) {
       error = e;
     } finally {
-      PR_SetHostError(oldHostError);
+      server_context.Host_Error = oldHostError;
     }
 
     if (
