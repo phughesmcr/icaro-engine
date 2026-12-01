@@ -173,9 +173,8 @@ const _walkmove_nostepvel = new Float32Array(3);
 // move's trace in place. One persistent trace_t does the same here.
 const _walkmove_steptrace = SV_AllocStepTrace();
 
-// Same shape as world.js trace_t. Built here rather than with `new trace_t()`
-// because world.js is not initialised yet when this module is evaluated
-// (circular import).
+// Same shape as world.js trace_t, written out from when this module could
+// load before world.js (an import cycle, now gone).
 function SV_AllocStepTrace() {
   return {
     allsolid: false,

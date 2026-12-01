@@ -37,7 +37,7 @@ const _checkbottom_start = new Float32Array(3);
 const _checkbottom_stop = new Float32Array(3);
 
 // Scratch traces for SV_CheckBottom and SV_movestep (Golden Rule #4), made on
-// first use because this module can load before world.js has run. Each use
+// first use (from when this module could load before world.js). Each use
 // finishes with its trace before its next SV_Move and before anything that
 // can run QuakeC ( SV_LinkEdict, a touch function ), so one trace_t each is
 // enough. SV_movestep reads its trace after calling SV_CheckBottom, hence two.
