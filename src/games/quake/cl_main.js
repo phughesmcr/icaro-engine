@@ -1539,6 +1539,10 @@ export function CL_Init() {
   // register our commands
   Cvar_RegisterVariable(cl_name);
   Cvar_RegisterVariable(cl_color);
+  // Deviation: QS registers these in gl_rmisc.c R_Init. CL_RelinkEntities
+  // reads them, and the headless host has no renderer to register them.
+  Cvar_RegisterVariable(r_lerpmodels);
+  Cvar_RegisterVariable(r_lerpmove);
   Cvar_RegisterVariable(cl_upspeed);
   Cvar_RegisterVariable(cl_forwardspeed);
   Cvar_RegisterVariable(cl_backspeed);

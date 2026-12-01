@@ -44,8 +44,6 @@ import {
 import { VID_DynResInit } from "./vid_dynres.js";
 import {
   entity_t,
-  r_lerpmodels,
-  r_lerpmove,
   r_nolerp_list,
   r_origin,
   r_refdef,
@@ -1967,9 +1965,9 @@ export function R_Init() {
   // Initialize r_worldentity here (deferred from module scope to avoid circular dep crash)
   r_worldentity = new entity_t();
 
-  // johnfitz -- lerping; QS registers these in gl_rmisc.c R_Init
-  Cvar_RegisterVariable(r_lerpmodels);
-  Cvar_RegisterVariable(r_lerpmove);
+  // johnfitz -- lerping; QS registers r_lerpmodels and r_lerpmove here too,
+  // but CL_Init registers them: the client's relink reads them, and a host
+  // with no renderer (headless) still runs it (docs/engine-interfaces.md 2.5)
   Cvar_RegisterVariable(r_nolerp_list);
   // QuakeSpasm and Ironwail register this in gl_rmisc.c R_Init
   Cvar_RegisterVariable(gl_farclip);
