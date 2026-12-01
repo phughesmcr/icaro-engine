@@ -61,7 +61,7 @@ import {
 import { MAX_NET_DRIVERS, net_drivers } from "../../src/core/net.js";
 import {
   Mod_Init,
-  Mod_SetRendererHooks,
+  Mod_RegisterUploader,
   R_InitTextures,
 } from "../../src/core/gl_model.js";
 import {
@@ -345,7 +345,7 @@ if (CLIENT) {
   await initClient();
   // Keep server spawns CPU-only so Three.js DataTexture UUID generation
   // doesn't consume Math.random() from the seeded PRNG during SV_SpawnServer.
-  Mod_SetRendererHooks(null);
+  Mod_RegisterUploader(null);
 }
 
 const PRED_CALLS = Number(arg("-predcalls", "2000"));

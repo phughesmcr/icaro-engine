@@ -20,9 +20,8 @@ import {
   GL_NEAREST,
   GL_NEAREST_MIPMAP_LINEAR,
   GL_NEAREST_MIPMAP_NEAREST,
-  GL_UpdateTextureFiltering,
   set_gl_filter,
-} from "./glquake.js";
+} from "./gl_texfilter.js";
 
 // Cached pics
 const cachepics = {}; // name -> { width, height, data, canvas, texnum }
@@ -46,6 +45,10 @@ let host_basepal = null;
 
 // d_8to24table for palette conversion
 let d_8to24table = null;
+
+// Renderer.textureModeChanged (GL_UpdateTextureFiltering): re-filters the
+// loaded textures after gl_texturemode. Null until the client sets it.
+let _textureModeChanged = null;
 
 // UI SCALING
 //
@@ -299,8 +302,9 @@ export function Draw_TextureMode_f() {
 
   set_gl_filter(modes[i].minimize, modes[i].maximize);
 
-  // change all the existing mipmap texture objects
-  GL_UpdateTextureFiltering();
+  // change all the existing mipmap texture objects (Renderer
+  // .textureModeChanged, set by the client through Draw_SetExternals)
+  if (_textureModeChanged !== null) _textureModeChanged();
 }
 
 /**
@@ -333,6 +337,9 @@ const _vid = {
 let _Sbar_Changed = null;
 
 export function Draw_SetExternals(externals) {
+  if (externals.textureModeChanged !== undefined) {
+    _textureModeChanged = externals.textureModeChanged;
+  }
   if (externals.vid) _realVid = externals.vid;
   if (externals.host_basepal) host_basepal = externals.host_basepal;
   if (externals.d_8to24table) d_8to24table = externals.d_8to24table;

@@ -248,22 +248,20 @@ import {
   CL_SetServerState,
   CL_SetValidSequence,
 } from "./cl_pred.js";
-import { R_TranslatePlayerSkin } from "../../core/gl_rmisc.js";
 
 // QuakeWorld model precache indices (set during CL_ParseServerInfo)
 export let cl_playerindex = -1;
-import { R_NewMap } from "../../core/gl_rmisc.js";
 import { vid } from "../../platform/vid_state.ts";
-import { R_WarmupStart } from "../../core/gl_warmup.js";
+import { cl_frame, cl_particles, cl_renderer, cl_world } from "./cl_frame.js";
 import {
   LERP_FINISH,
   LERP_MOVESTEP,
   LERP_RESETANIM,
   LERP_RESETMOVE,
   R_AddEfrags,
-  R_ParseParticleEffect,
   R_RemoveEfrags,
 } from "../../core/render.js";
+import { R_ClearLeafEfrags } from "../../core/gl_refrag.js";
 import { Host_EndGame, Host_Error, realtime, sv } from "./host.js";
 import { NET_SendMessage } from "../../core/net_main.js";
 import { Loop_IsClientSocket } from "../../core/net_loop.js";
@@ -277,8 +275,11 @@ import {
 } from "./cl_main.js";
 import { CLR_PrepareRejoin } from "./cl_reconnect.js";
 import { CL_ParseTEnt } from "./cl_tent.js";
-import { Fog_ParseServerMessage } from "../../core/gl_fog.js";
-import { Sky_LoadSkyBox } from "../../core/gl_sky.js";
+import {
+  Fog_FillFrame,
+  Fog_NewMap,
+  Fog_ParseServerMessage,
+} from "../../core/gl_fog.js";
 import {
   S_LocalSound,
   S_PrecacheSound,
@@ -745,8 +746,19 @@ export function CL_ParseServerInfo() {
   // local state
   cl_entities[0].model = cl.worldmodel = cl.model_precache[1];
 
-  R_NewMap(cl);
-  R_WarmupStart(cl); // web-only: compile the level's shaders behind the plaque
+  // johnfitz -- global fog in worldspawn (Ironwail gl_rmisc.c R_NewMap).
+  // Client state since the Renderer port: filled before the warm-up so its
+  // frame carries the map's fog (#346).
+  Fog_NewMap(cl.worldmodel);
+  if (cl_renderer !== null) {
+    cl_renderer.session.newMap(cl_world);
+    // web-only: compile the level's shaders behind the plaque
+    Fog_FillFrame();
+    cl_renderer.session.warmup(cl_frame);
+  } else {
+    // R_NewMap's efrag clear, which a client with no renderer still needs
+    R_ClearLeafEfrags(cl.worldmodel);
+  }
 
   // Hunk_Check();
 
@@ -1155,7 +1167,7 @@ export function CL_ParseUpdate(bits) {
     }
 
     if (num > 0 && num <= cl.maxclients) {
-      R_TranslatePlayerSkin(num - 1);
+      CL_TranslatePlayerSkin(num - 1);
     }
 
     ent.lerpflags |= LERP_RESETANIM; //johnfitz -- don't lerp animation across model changes
@@ -1197,7 +1209,7 @@ export function CL_ParseUpdate(bits) {
   if (skin !== ent.skinnum) {
     ent.skinnum = skin;
     if (num > 0 && num <= cl.maxclients) {
-      R_TranslatePlayerSkin(num - 1);
+      CL_TranslatePlayerSkin(num - 1);
     }
   }
 
@@ -1365,7 +1377,7 @@ function CL_ParseUpdateFitz(bits) {
   if (skin !== ent.skinnum) {
     ent.skinnum = skin;
     if (num > 0 && num <= cl.maxclients) {
-      R_TranslatePlayerSkin(num - 1);
+      CL_TranslatePlayerSkin(num - 1);
     }
   }
 
@@ -1467,7 +1479,7 @@ function CL_ParseUpdateFitz(bits) {
       forcelink = true; // hack to make null model players work
     }
     if (num > 0 && num <= cl.maxclients) {
-      R_TranslatePlayerSkin(num - 1);
+      CL_TranslatePlayerSkin(num - 1);
     }
 
     ent.lerpflags |= LERP_RESETANIM; //johnfitz -- don't lerp animation across model changes
@@ -1851,13 +1863,46 @@ function CL_ParsePlayerInfo() {
   );
 }
 
+/**
+ * R_TranslatePlayerSkin through the port (RenderSession.translatePlayerSkin):
+ * the client hands over the slot's colours, which the renderer used to read
+ * from cl.scores itself.
+ */
+function CL_TranslatePlayerSkin(slot) {
+  if (cl_renderer !== null) {
+    cl_renderer.session.translatePlayerSkin(slot, cl.scores[slot].colors);
+  }
+}
+
+// r_part.c R_ParseParticleEffect, client-side since the Renderer port: the
+// client reads the message and hands the effect to the renderer. Every read
+// runs with no renderer too, so the message stays in step. Module scratch
+// replaces the two Float32Arrays render.js allocated per call (Golden Rule #4).
+const _ppeOrg = new Float32Array(3);
+const _ppeDir = new Float32Array(3);
+
+function CL_ParseParticleEffect() {
+  for (let i = 0; i < 3; i++) {
+    _ppeOrg[i] = MSG_ReadCoord();
+  }
+  for (let i = 0; i < 3; i++) {
+    _ppeDir[i] = MSG_ReadChar() * (1.0 / 16);
+  }
+
+  const msgcount = MSG_ReadByte();
+  const color = MSG_ReadByte();
+
+  const count = msgcount === 255 ? 1024 : msgcount;
+  cl_particles.runParticleEffect(_ppeOrg, _ppeDir, color, count);
+}
+
 export function CL_NewTranslation(slot) {
   // Deviation: Sys_Error in id's C and Ironwail; Host_Error keeps the page
   if (slot > cl.maxclients) {
     Host_Error("CL_NewTranslation: slot > cl.maxclients");
   }
 
-  R_TranslatePlayerSkin(slot);
+  CL_TranslatePlayerSkin(slot);
 }
 
 export function CL_ParseStatic(version) { // Ironwail added the argument
@@ -2105,7 +2150,7 @@ function CL_Parse_svc_updatecolors(_cmd) {
 }
 
 function CL_Parse_svc_particle(_cmd) {
-  R_ParseParticleEffect();
+  CL_ParseParticleEffect();
 }
 
 function CL_Parse_svc_spawnbaseline(_cmd) {
@@ -2175,7 +2220,8 @@ function CL_Parse_svc_spawnstaticsound_icaro(_cmd) {
 }
 
 function CL_Parse_svc_skybox(_cmd) {
-  Sky_LoadSkyBox(MSG_ReadString());
+  const name = MSG_ReadString();
+  if (cl_renderer !== null) cl_renderer.session.loadSkyBox(name);
 }
 
 function CL_Parse_svc_bf(_cmd) {

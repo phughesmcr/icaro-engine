@@ -7,6 +7,8 @@ await import("../src/core/gl_rsurf.js");
 const gl_rmain = await import("../src/core/gl_rmain.js");
 const glquake = await import("../src/core/glquake.js");
 const { cl } = await import("../src/games/quake/client.js");
+const { TR_BindClient } = await import("./render_bind.js");
+TR_BindClient();
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

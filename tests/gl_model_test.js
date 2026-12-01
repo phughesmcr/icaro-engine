@@ -5,6 +5,8 @@ const gl_model = await import("../src/core/gl_model.js");
 const glquake = await import("../src/core/glquake.js");
 const gl_rsurf = await import("../src/core/gl_rsurf.js");
 const THREE = await import("three");
+const { TR_BindClient } = await import("./render_bind.js");
+TR_BindClient();
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

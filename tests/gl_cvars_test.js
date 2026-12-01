@@ -20,6 +20,8 @@ const {
 const gl_rmisc = await import("../src/core/gl_rmisc.js");
 const { mod_alias } = await import("../src/core/gl_rmain.js");
 const { cl, cl_entities } = await import("../src/games/quake/client.js");
+const { TR_BindClient } = await import("./render_bind.js");
+TR_BindClient();
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

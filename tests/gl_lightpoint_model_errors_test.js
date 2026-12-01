@@ -13,6 +13,8 @@ const glquake = await import("../src/core/glquake.js");
 const bspfile = await import("../src/core/bspfile.ts");
 const { cl } = await import("../src/games/quake/client.js");
 const { COM_AddPack } = await import("../src/core/pak.js");
+const { TR_BindClient } = await import("./render_bind.js");
+TR_BindClient();
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

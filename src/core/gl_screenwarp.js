@@ -6,7 +6,6 @@
 // NodeMaterial (gl_materials.ts) so it runs on both WebGPU and WebGL2.
 
 import * as THREE from "three";
-import { Cvar_FindVar, Cvar_RegisterVariable } from "./cvar.js";
 import { renderer } from "../platform/vid_state.ts";
 import { r_waterwarp } from "./glquake.js";
 import { r_viewleaf } from "./gl_rmain.js";
@@ -27,13 +26,6 @@ const WARP_AMP = 1 / 256;
 let warpScene = null;
 let warpCamera = null;
 let warpMaterial = null;
-
-/** Registers r_waterwarp (Ironwail gl_rmisc.c R_Init) */
-export function R_WaterWarp_Init() {
-  if (Cvar_FindVar(r_waterwarp.name) === null) {
-    Cvar_RegisterVariable(r_waterwarp);
-  }
-}
 
 /**
  * Ironwail R_SetupView: the screen warp is on when r_waterwarp is nonzero and

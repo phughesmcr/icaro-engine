@@ -67,10 +67,12 @@ import {
   GL_ContextLost,
   renderer,
 } from "../../platform/vid_state.ts";
-import { r_refdef as _r_refdef_canonical } from "../../core/render.js";
-import { r_framecount } from "../../core/glquake.js";
-import { R_WarpScreen, R_WaterWarp_Init } from "../../core/gl_screenwarp.js";
-import { R_GammaCorrect } from "../../core/gl_gamma.js";
+import {
+  cl_gun_fovscale,
+  r_refdef as _r_refdef_canonical,
+  r_waterwarp,
+} from "../../core/render.js";
+import { cl_frame, cl_renderer } from "./cl_frame.js";
 // GL SCREEN STATE
 
 export let scr_con_current = 0;
@@ -691,7 +693,8 @@ export function SCR_Init() {
   Cvar_RegisterVariable(scr_crosshairscale);
   Cvar_RegisterVariable(scr_conalpha); // Ironwail registers it in Draw_Init
   Cvar_RegisterVariable(scr_usekfont); // 2021 re-release
-  R_WaterWarp_Init();
+  Cvar_RegisterVariable(r_waterwarp);
+  Cvar_RegisterVariable(cl_gun_fovscale); // Ironwail: SCR_Init
 
   // register our commands
   Cmd_AddCommand("screenshot", SCR_ScreenShot_f);
@@ -1044,6 +1047,9 @@ let fps_string = "";
 let fps_string_value = -1;
 
 function SCR_DrawFPS() {
+  const r_framecount = cl_renderer !== null ?
+    cl_renderer.feedback.r_framecount :
+    0;
   const elapsed_time = realtime - fps_oldtime;
   const frames = r_framecount - fps_oldframecount;
 
@@ -1270,13 +1276,16 @@ export function SCR_UpdateScreen() {
     Draw_SetCanvasScale(0);
   }
 
-  if (_V_RenderView) _V_RenderView();
+  // With no renderer (the headless host, decision 4) the view is not
+  // computed at all: V_CalcRefdef writes client state (cl.viewent, the pitch
+  // drift) that would change what agents send.
+  if (cl_renderer !== null) {
+    if (_V_RenderView) _V_RenderView();
 
-  // Fitz/QS r_waterwarp 1: warp the 3D view while underwater
-  R_WarpScreen(_cl.time);
-
-  // QuakeSpasm GLSLGamma_GammaCorrect: gamma and contrast on the finished view
-  R_GammaCorrect();
+    // R_WarpScreen (Fitz/QS r_waterwarp 1), then R_GammaCorrect (QuakeSpasm
+    // GLSLGamma_GammaCorrect) on the finished view
+    cl_renderer.endFrame(cl_frame);
+  }
 
   GL_Set2D();
 

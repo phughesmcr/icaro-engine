@@ -6,6 +6,8 @@ await import("../src/core/gl_rsurf.js");
 
 const { VID_SetPalette } = await import("../src/platform/browser/vid.js");
 const { GL_LoadTexture } = await import("../src/core/gl_model_upload.js");
+const { TR_BindClient } = await import("./render_bind.js");
+TR_BindClient();
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

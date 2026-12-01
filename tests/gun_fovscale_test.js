@@ -9,8 +9,11 @@ const { cl_gun_fovscale, R_GunFovScale } = await import(
   "../src/core/gl_mesh.js"
 );
 const { r_refdef } = await import("../src/core/render.js");
-const { Mod_Init } = await import("../src/core/gl_model.js");
+const { SCR_Init } = await import("../src/games/quake/gl_screen.js");
+const { r_waterwarp } = await import("../src/core/glquake.js");
 const { Cvar_FindVar } = await import("../src/core/cvar.js");
+const { TR_BindClient } = await import("./render_bind.js");
+TR_BindClient();
 
 function assertClose(actual, expected, message, epsilon = 1e-6) {
   if (Math.abs(actual - expected) > epsilon) {
@@ -66,9 +69,14 @@ Deno.test("R_GunFovScale follows Ironwail for fov above 90 only", () => {
   }
 });
 
-Deno.test("Mod_Init registers cl_gun_fovscale", () => {
-  Mod_Init();
+// Ironwail registers cl_gun_fovscale in SCR_Init. r_waterwarp is there too,
+// not in the renderer, so a host with no renderer accepts cfgs that set it.
+Deno.test("SCR_Init registers cl_gun_fovscale and r_waterwarp", () => {
+  SCR_Init();
   if (Cvar_FindVar("cl_gun_fovscale") !== cl_gun_fovscale) {
     throw new Error("cl_gun_fovscale is not registered");
+  }
+  if (Cvar_FindVar("r_waterwarp") !== r_waterwarp) {
+    throw new Error("r_waterwarp is not registered");
   }
 });

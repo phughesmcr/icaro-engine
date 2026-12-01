@@ -22,11 +22,12 @@
 // (src/cmd.js) and run on the next frame.
 //
 // What is turned off, and how:
-// - Video: VID_Init runs in headless mode (no WebGLRenderer), and
-//   V_RenderView (view refdef plus the 3D pass) is replaced with a no-op
-//   through SCR_SetExternals, so r_refdef is not updated. The 2D pass
-//   (console, status bar, menus) still runs, into a fake 2D context that
-//   ignores every call.
+// - Video: VID_Init runs in headless mode (no WebGLRenderer), and the client
+//   is registered with no Renderer (docs/engine-interfaces.md 2.5, decision
+//   4): SCR_UpdateScreen skips V_RenderView (view refdef plus the 3D pass),
+//   so r_refdef is not updated, and models load without GPU data or client
+//   assets (Mod_SetLoadClientAssets). The 2D pass (console, status bar,
+//   menus) still runs, into a fake 2D context that ignores every call.
 // - Sound: S_Init finds no AudioContext, so sound stays off.
 // - Input: the browser listeners go on fake elements and never fire.
 // - Storage: localStorage is replaced with an in-memory one, so a run never
@@ -65,7 +66,7 @@ import {
 } from "../src/games/quake/host.js";
 import { CL_Host_Register } from "../src/games/quake/cl_host.js";
 import { Cbuf_AddText } from "../src/core/cmd.js";
-import { SCR_SetExternals } from "../src/games/quake/gl_screen.js";
+import { Mod_SetLoadClientAssets } from "../src/core/model.js";
 import { cls, SIGNONS } from "../src/games/quake/client.js";
 import {
   d_8to24table,
@@ -354,8 +355,11 @@ export async function headless_init(opts = {}) {
 
   COM_SetLooseFileBasePaths(loose_dirs);
 
+  // No renderer (decision 4): no draw data, external skins, .lit or MD5
+  Mod_SetLoadClientAssets(false);
   CL_Host_Register({
     vid,
+    renderer: null,
     getRenderer: () => renderer,
     getPaletteTable: () => d_8to24table,
     VID_Init: (palette, gammaparm) =>
@@ -376,9 +380,6 @@ export async function headless_init(opts = {}) {
   });
 
   await Host_Init({ argv, argc: argv.length, basedir: "" });
-
-  // The 3D view would draw into stubs every frame; skip it
-  SCR_SetExternals({ V_RenderView: noop });
 
   // quake.rc ends in startdemos; as with +map, the demo loop never starts
   cls.demonum = -1;

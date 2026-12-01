@@ -10,7 +10,7 @@ const gl_rmain = await import("../src/core/gl_rmain.js");
 const gl_model = await import("../src/core/gl_model.js");
 const gl_rlight = await import("../src/core/gl_rlight.js");
 const glquake = await import("../src/core/glquake.js");
-const { cl, cls, ca_dedicated, cl_dlights } = await import(
+const { cl, cl_dlights } = await import(
   "../src/games/quake/client.js"
 );
 const { COM_SetModified, com_modified } = await import("../src/core/common.js");
@@ -24,6 +24,8 @@ const {
   COM_SetLooseFileBasePaths,
 } = await import("../src/core/pak.js");
 const { writeMap, smallMap } = await import("./synthetic_bsp.js");
+const { TR_AsDedicated, TR_BindClient } = await import("./render_bind.js");
+TR_BindClient();
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {
@@ -115,13 +117,10 @@ Deno.test("Mod_LoadLighting ignores a .lit from a lower search path than its map
 });
 
 Deno.test("a dedicated server does not read the .lit", () => {
-  const oldState = cls.state;
-  try {
-    cls.state = ca_dedicated;
+  // game_server.js: Mod_SetLoadClientAssets(false), no uploader
+  TR_AsDedicated(() => {
     assertMono(loadMap(makeLit(LIGHT_LEN)), "dedicated");
-  } finally {
-    cls.state = oldState;
-  }
+  });
 });
 
 // COM_EnsureFile fetches the .lit with its map

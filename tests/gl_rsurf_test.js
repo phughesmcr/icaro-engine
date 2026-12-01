@@ -6,6 +6,8 @@ const { cl } = await import("../src/games/quake/client.js");
 const gl_materials = await import("../src/core/gl_materials.ts");
 const THREE = await import("three");
 const { SURF_DRAWWATER } = await import("../src/core/gl_model.js");
+const { TR_BindClient } = await import("./render_bind.js");
+TR_BindClient();
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

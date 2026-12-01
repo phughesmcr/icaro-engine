@@ -5,18 +5,34 @@ import * as common from "../src/core/common.js";
 import { Cmd_TokenizeString } from "../src/core/cmd.js";
 import { cl } from "../src/games/quake/client.js";
 import {
+  cl_fog,
+  Fog_FillFrame,
   Fog_FogCommand_f,
   Fog_GetColor,
   Fog_GetDensity,
-  Fog_GetSkyFog,
   Fog_GetState,
   Fog_NewMap,
   Fog_ParseWorldspawn,
   Fog_ScanFloats,
-  Fog_SetupFrame,
+  Fog_SetClock,
   r_skyfog,
   Sky_ParseSkyfog,
 } from "../src/core/gl_fog.js";
+import { GL_GetSkyFog } from "../src/core/gl_materials.ts";
+
+// Bootstrap the renderer's circular module graph in its safe order.
+await import("../src/core/gl_rsurf.js");
+const { R_SetupFog } = await import("../src/core/gl_rmain.js");
+
+// Fog_Init binds the client's clock; the fades here run against cl.time.
+Fog_SetClock(cl);
+
+// Ironwail Fog_SetupFrame, split by the Renderer port: the client fills the
+// frame's fog, the renderer applies it.
+function setupFrame(scene) {
+  Fog_FillFrame();
+  R_SetupFog(scene, cl_fog);
+}
 
 function near(a, b, what) {
   if (Math.abs(a - b) > 1e-6) {
@@ -179,24 +195,24 @@ Deno.test("timed fog commands fade on cl.time, and a new fade starts from the cu
   withTime(105, () => near(Fog_GetDensity(), 0, "fade done"));
 });
 
-Deno.test("Fog_SetupFrame keeps one scene fog, density 0 while it is off", () => {
+Deno.test("Fog_FillFrame and R_SetupFog keep one scene fog, density 0 while it is off", () => {
   const scene = { fog: null, fogNode: null, scale: { x: 1 } };
   const savedSky = r_skyfog.value;
   try {
     withTime(0, () => {
       Fog_NewMap({ entities: worldspawn("") });
-      Fog_SetupFrame(scene);
+      setupFrame(scene);
       // the node is there from the first frame, so turning the fog on or off
       // never changes three's render object cache keys
       if (scene.fog === null || scene.fogNode === null) {
         throw new Error("no-fog map should still have the scene fog node");
       }
       near(scene.fog.density, 0, "no-fog map density");
-      near(Fog_GetSkyFog().w, 0, "no sky fog without fog");
+      near(GL_GetSkyFog().w, 0, "no sky fog without fog");
       const fogNode = scene.fogNode;
 
       Fog_NewMap({ entities: worldspawn('"fog" "0.032 1 0.5 0"') });
-      Fog_SetupFrame(scene);
+      setupFrame(scene);
       if (scene.fog === null) throw new Error("fogged map has no scene.fog");
       near(scene.fog.density, 0.032 / 64, "FogExp2 density");
       const hex = scene.fog.color.getHex("srgb");
@@ -211,10 +227,10 @@ Deno.test("Fog_SetupFrame keeps one scene fog, density 0 while it is off", () =>
       if (scene.fogNode === null || scene.fogNode === undefined) {
         throw new Error("fogged map has no scene.fogNode");
       }
-      near(Fog_GetSkyFog().w, 0.5, "r_skyfog default");
-      near(Fog_GetSkyFog().x, 1, "sky fog colour");
+      near(GL_GetSkyFog().w, 0.5, "r_skyfog default");
+      near(GL_GetSkyFog().x, 1, "sky fog colour");
 
-      Fog_SetupFrame(scene);
+      setupFrame(scene);
       if (scene.fog !== fogObject) {
         throw new Error("fog object should be reused");
       }
@@ -224,7 +240,7 @@ Deno.test("Fog_SetupFrame keeps one scene fog, density 0 while it is off", () =>
       }
 
       runFog("0");
-      Fog_SetupFrame(scene);
+      setupFrame(scene);
       if (scene.fog !== fogObject || scene.fogNode !== fogNode) {
         throw new Error("fog 0 should keep the scene fog and its node");
       }
@@ -245,19 +261,19 @@ Deno.test("skyfog worldspawn key overrides r_skyfog until the cvar changes", () 
       const ents = worldspawn('"fog" "0.05 0.2 0.2 0.2"\n"_skyfog" "0.8"');
       Sky_ParseSkyfog(ents);
       Fog_ParseWorldspawn(ents);
-      Fog_SetupFrame(scene);
-      near(Fog_GetSkyFog().w, 0.8, "map skyfog");
+      setupFrame(scene);
+      near(GL_GetSkyFog().w, 0.8, "map skyfog");
       near(Fog_GetState().skyfog, 0.8, "state skyfog");
 
       // R_SetSkyfog_f: setting the cvar overrides the map's value
       r_skyfog.value = 0.1;
-      Fog_SetupFrame(scene);
-      near(Fog_GetSkyFog().w, 0.1, "cvar skyfog");
+      setupFrame(scene);
+      near(GL_GetSkyFog().w, 0.1, "cvar skyfog");
 
-      // clamped to [0, 1] in Fog_SetupFrame
+      // clamped to [0, 1] in R_SetupFog
       r_skyfog.value = 3;
-      Fog_SetupFrame(scene);
-      near(Fog_GetSkyFog().w, 1, "clamped skyfog");
+      setupFrame(scene);
+      near(GL_GetSkyFog().w, 1, "clamped skyfog");
     });
   } finally {
     r_skyfog.value = savedValue;

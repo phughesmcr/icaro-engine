@@ -6,7 +6,6 @@ import {
   entity_t,
   MAX_DLIGHTS,
   MAX_VISEDICTS,
-  R_SetScene,
 } from "../../core/engine_defs.ts";
 import { INPUT_RegisterPort } from "../../platform/input_port.ts";
 import {
@@ -293,22 +292,6 @@ export const cl_visedicts = new Array(MAX_VISEDICTS).fill(null);
 export function set_cl_numvisedicts(val) {
   cl_numvisedicts = val;
 }
-
-R_SetScene({
-  cl,
-  cls,
-  dlights: cl_dlights,
-  entities: cl_entities,
-  lightstyle: cl_lightstyle,
-  static_entities: cl_static_entities,
-  temp_entities: cl_temp_entities,
-  visedicts: cl_visedicts,
-  getNumVisEdicts: () => cl_numvisedicts,
-  setNumVisEdicts: set_cl_numvisedicts,
-  isDedicated: () => cls.state === ca_dedicated,
-  isConnectedAndSignedOn: () =>
-    cls.state === ca_connected && cls.signon === SIGNONS,
-});
 
 INPUT_RegisterPort({
   cl,

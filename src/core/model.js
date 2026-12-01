@@ -29,71 +29,47 @@ import { Mod_LoadBrushModel } from "./mod_brush.js";
 import { Mod_LoadAliasModel, r_enhancedmodels } from "./mod_alias.js";
 import { Mod_LoadSpriteModel } from "./mod_sprite.js";
 
-// Renderer upload hooks registered by gl_model_upload.js when the WebGL
-// renderer is loaded. Dedicated servers and headless runs without a renderer
-// leave these null so model loading builds pure CPU data without pulling
-// three or gl_* modules.
-let _rendererHooks = {
-  initCvars: null,
-  unregisterTexture: null,
-  createFallbackTexture: null,
-  loadTexture: null,
-  loadExternalTexture: null,
-  loadExternalSkin: null,
-  subdivideSurface: null,
-  makeAliasModelDisplayLists: null,
-  loadMD5MeshModel: null,
-  initSky: null,
-  checkAnisotropy: null,
-  getNoVis: null,
-  getFullbright: null,
-  getNoLerpList: null,
-};
-let _rendererRegistered = false;
+// The renderer's ModelUploader (docs/engine-interfaces.md 2.2), registered by
+// Renderer.init. Dedicated servers, the headless host and tests without a
+// renderer leave it null, so model loading builds pure CPU data without
+// pulling three or gl_* modules.
+/** @type {import("./render_port.ts").ModelUploader | null} */
+let _uploader = null;
 let _modInitialized = false;
 
 /**
- * Registers the renderer's GPU upload and mesh-building hooks with the model
- * loader (called by gl_model_upload.js). Passing null resets to pure CPU mode.
+ * Registers the renderer's GPU upload and mesh-building calls with the model
+ * loader (Renderer.init). Passing null resets to pure CPU mode.
  */
-export function Mod_SetRendererHooks(hooks) {
-  if (hooks === null) {
-    _rendererHooks = {
-      initCvars: null,
-      unregisterTexture: null,
-      createFallbackTexture: null,
-      loadTexture: null,
-      loadExternalTexture: null,
-      loadExternalSkin: null,
-      subdivideSurface: null,
-      makeAliasModelDisplayLists: null,
-      loadMD5MeshModel: null,
-      initSky: null,
-      checkAnisotropy: null,
-      getNoVis: null,
-      getFullbright: null,
-      getNoLerpList: null,
-    };
-    _rendererRegistered = false;
-    return;
-  }
+export function Mod_RegisterUploader(uploader) {
+  if (uploader === _uploader) return;
+  _uploader = uploader;
+  if (uploader === null) return;
 
-  _rendererHooks = { ..._rendererHooks, ...hooks };
-  _rendererRegistered = true;
-
-  if (_modInitialized === true && _rendererHooks.initCvars !== null) {
-    _rendererHooks.initCvars();
+  if (_modInitialized === true) {
+    uploader.initCvars();
   }
-  if (
-    r_notexture_mip !== null && r_notexture_mip.gl_texture === null &&
-    _rendererHooks.createFallbackTexture !== null
-  ) {
-    _rendererHooks.createFallbackTexture(r_notexture_mip);
+  if (r_notexture_mip !== null && r_notexture_mip.gl_texture === null) {
+    uploader.createFallbackTexture(r_notexture_mip);
   }
 }
 
-export function Mod_HasRendererHooks() {
-  return _rendererRegistered;
+/** Whether a renderer will draw what loads: build draw data (was !isDedicated). */
+export function Mod_HasUploader() {
+  return _uploader !== null;
+}
+
+// Whether to load client-only assets: external skins and textures, MD5
+// replacements, .lit files. The dedicated and headless hosts set it false
+// before Host_Init (was isDedicated, cls.state === ca_dedicated).
+let _loadClientAssets = true;
+
+export function Mod_SetLoadClientAssets(load) {
+  _loadClientAssets = load;
+}
+
+export function Mod_LoadClientAssets() {
+  return _loadClientAssets;
 }
 
 // Sky textures (set by R_InitSky during level load when a renderer is loaded)
@@ -131,8 +107,8 @@ export function GL_LoadTexture(
   keepBase = false,
   fence = false,
 ) {
-  if (_rendererHooks.loadTexture === null) return null;
-  return _rendererHooks.loadTexture(
+  if (_uploader === null) return null;
+  return _uploader.loadTexture(
     name,
     width,
     height,
@@ -147,54 +123,50 @@ export function GL_LoadTexture(
 
 /** Delegates to the registered renderer's GL_CheckAnisotropy. */
 export function GL_CheckAnisotropy(maxAnisotropy) {
-  if (_rendererHooks.checkAnisotropy === null) return;
-  _rendererHooks.checkAnisotropy(maxAnisotropy);
+  if (_uploader === null) return;
+  _uploader.checkAnisotropy(maxAnisotropy);
 }
 
 export function Mod_LoadExternalTextureHook(texture, base, glow, mask) {
-  if (_rendererHooks.loadExternalTexture === null || texture === null) return;
-  _rendererHooks.loadExternalTexture(texture, base, glow, mask);
+  if (_uploader === null || texture === null) return;
+  _uploader.loadExternalTexture(texture, base, glow, mask);
 }
 
 export function Mod_LoadExternalSkinHook(texture, name) {
-  if (_rendererHooks.loadExternalSkin === null || texture === null) return;
-  _rendererHooks.loadExternalSkin(texture, name);
+  if (_uploader === null || texture === null) return;
+  _uploader.loadExternalSkin(texture, name);
 }
 
 export function Mod_SubdivideSurfaceHook(s) {
-  if (_rendererHooks.subdivideSurface === null) return;
-  _rendererHooks.subdivideSurface(s);
+  if (_uploader === null) return;
+  _uploader.subdivideSurface(s);
 }
 
 export function Mod_MakeAliasModelDisplayListsHook(mod, hdr) {
-  if (_rendererHooks.makeAliasModelDisplayLists === null) return;
-  _rendererHooks.makeAliasModelDisplayLists(mod, hdr);
+  if (_uploader === null) return;
+  _uploader.makeAliasModelDisplayLists(mod, hdr);
 }
 
 export function Mod_LoadMD5MeshModelHook(mod, meshText, animText) {
-  if (_rendererHooks.loadMD5MeshModel === null) return null;
-  return _rendererHooks.loadMD5MeshModel(mod, meshText, animText);
+  if (_uploader === null) return null;
+  return _uploader.loadMD5MeshModel(mod, meshText, animText);
 }
 
 export function Mod_InitSkyHook(tx) {
-  if (_rendererHooks.initSky === null) return;
-  _rendererHooks.initSky(tx);
+  if (_uploader === null) return;
+  _uploader.initSky(tx);
 }
 
 export function Mod_GetNoVis() {
-  return _rendererHooks.getNoVis !== null ? _rendererHooks.getNoVis() : 0;
+  return _uploader !== null ? _uploader.novis() : 0;
 }
 
 export function Mod_GetFullbright() {
-  return _rendererHooks.getFullbright !== null ?
-    _rendererHooks.getFullbright() :
-    0;
+  return _uploader !== null ? _uploader.fullbright() : 0;
 }
 
 export function Mod_GetNoLerpList() {
-  return _rendererHooks.getNoLerpList !== null ?
-    _rendererHooks.getNoLerpList() :
-    "";
+  return _uploader !== null ? _uploader.nolerpList() : "";
 }
 
 /**
@@ -255,10 +227,9 @@ export function TexMgr_AlphaEdgeFix(data, width, height) {
 export function R_InitTextures() {
   if (r_notexture_mip !== null) {
     if (
-      r_notexture_mip.gl_texture === null &&
-      _rendererHooks.createFallbackTexture !== null
+      r_notexture_mip.gl_texture === null && _uploader !== null
     ) {
-      _rendererHooks.createFallbackTexture(r_notexture_mip);
+      _uploader.createFallbackTexture(r_notexture_mip);
     }
     return r_notexture_mip;
   }
@@ -288,8 +259,8 @@ export function R_InitTextures() {
   }
 
   fallback.gl_texture = null;
-  if (_rendererHooks.createFallbackTexture !== null) {
-    _rendererHooks.createFallbackTexture(fallback);
+  if (_uploader !== null) {
+    _uploader.createFallbackTexture(fallback);
   }
 
   r_notexture_mip = fallback;
@@ -329,8 +300,8 @@ let decompressed = new Uint8Array(0);
 
 export function Mod_Init() {
   _modInitialized = true;
-  if (_rendererHooks.initCvars !== null) {
-    _rendererHooks.initCvars();
+  if (_uploader !== null) {
+    _uploader.initCvars();
   }
   Cvar_RegisterVariable(gl_texture_anisotropy);
   Cvar_RegisterVariable(r_lavaalpha);
@@ -510,8 +481,8 @@ export function Mod_ClearAll() {
     if (mod.type === mod_alias) continue;
 
     for (const texture of mod._threeTextures) {
-      if (_rendererHooks.unregisterTexture !== null) {
-        _rendererHooks.unregisterTexture(texture);
+      if (_uploader !== null) {
+        _uploader.unregisterTexture(texture);
       }
       if (disposedTextures.has(texture) === false) {
         disposedTextures.add(texture);

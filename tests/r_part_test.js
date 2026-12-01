@@ -12,11 +12,13 @@ const {
 } = await import("../src/core/cvar.js");
 const {
   R_InitParticles,
-  R_SetParticleExternals,
+  R_SetParticleScene,
   R_ClearParticles,
   R_RocketTrail,
   R_DrawParticles,
 } = await import("../src/core/r_part.js");
+const { TR_BindClient } = await import("./render_bind.js");
+TR_BindClient();
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {
@@ -40,7 +42,7 @@ Deno.test("particle physics stays frozen at zero client-time delta", () => {
 
   try {
     R_InitParticles();
-    R_SetParticleExternals({ scene: scene });
+    R_SetParticleScene(scene);
     cl.time = 10;
     cl.oldtime = 10;
     R_RocketTrail(
@@ -100,7 +102,7 @@ Deno.test("particles read live gravity from the registered cvar", () => {
     );
 
     R_InitParticles();
-    R_SetParticleExternals({ scene: scene, sv_gravity: sv_gravity });
+    R_SetParticleScene(scene);
     Cvar_Set("sv_gravity", "0");
     cl.time = 10;
     cl.oldtime = 9.9;

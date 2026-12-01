@@ -19,6 +19,8 @@ const { R_SetParticleLimit, R_GetParticleLimit, r_numparticles } = await import(
   "../src/core/r_part.js"
 );
 const { advancedPages } = await import("../src/games/quake/menu_cvars.js");
+const { TR_BindClient, cl_frame } = await import("./render_bind.js");
+TR_BindClient();
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {
@@ -308,7 +310,7 @@ Deno.test("particle live count follows the limit, dying particles and R_ClearPar
 
   try {
     r_part.R_InitParticles();
-    r_part.R_SetParticleExternals({ scene: scene });
+    r_part.R_SetParticleScene(scene);
 
     R_SetParticleLimit(2048);
     assertEqual(explodeAndDraw(5, 10), 2048, "allocation stops at the limit");
@@ -384,19 +386,19 @@ Deno.test("R_RenderDlights adds at most the dlight cap of coronas, live", () => 
       scene.children.filter((c) => c instanceof THREE.Sprite).length;
 
     gl_rlight.R_SetDlightLimit(64);
-    gl_rlight.R_RenderDlights(cl, scene);
+    gl_rlight.R_RenderDlights(cl_frame, scene);
     assertEqual(count(), 6, "cap above the count: all drawn");
 
     gl_rlight.R_SetDlightLimit(4);
-    gl_rlight.R_RenderDlights(cl, scene);
+    gl_rlight.R_RenderDlights(cl_frame, scene);
     assertEqual(count(), 4, "cap below the count: min( N, cap )");
 
     gl_rlight.R_SetDlightLimit(2);
-    gl_rlight.R_RenderDlights(cl, scene);
+    gl_rlight.R_RenderDlights(cl_frame, scene);
     assertEqual(count(), 2, "shrinking the cap removes the extras");
 
     gl_rlight.R_SetDlightLimit(64);
-    gl_rlight.R_RenderDlights(cl, scene);
+    gl_rlight.R_RenderDlights(cl_frame, scene);
     assertEqual(count(), 6, "growing it brings them back");
   } finally {
     gl_rlight.R_SetDlightLimit(64);

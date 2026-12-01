@@ -21,8 +21,8 @@ import {
   renderer,
   VID_RegisterContextRestoredHook,
 } from "../platform/vid_state.ts";
-import { gl_polyblend, r_waterwarp, v_blend } from "./glquake.js";
-import { r_scene } from "./engine_defs.ts";
+import { gl_polyblend, r_waterwarp } from "./glquake.js";
+import { r_frame } from "./r_bind.ts";
 import {
   GL_CreateGammaMaterial,
   GL_CreateGammaUniforms,
@@ -99,7 +99,8 @@ export function R_GammaContextRestored() {
  */
 export function R_PostprocessWanted() {
   if (isXRActive()) return false;
-  return R_GammaActive(r_scene.v_gamma.value, r_scene.v_contrast.value) ||
+  if (r_frame === null) return false;
+  return R_GammaActive(r_frame.v_gamma, r_frame.v_contrast) ||
     R_SoftEmuActive() !== 0 ||
     (r_waterwarp.value !== 0 && r_waterwarp.value <= 1);
 }
@@ -122,7 +123,9 @@ export function R_PostprocessOwnsBlend() {
  * at 1 and no r_softemu the pass draws the view as is.
  */
 export function R_GammaCorrect() {
-  if (renderer === null || R_PostprocessPending() === false) {
+  if (
+    renderer === null || r_frame === null || R_PostprocessPending() === false
+  ) {
     return;
   }
 
@@ -131,10 +134,8 @@ export function R_GammaCorrect() {
   }
 
   gammaUniforms.gammaTexNode.value = R_PostprocessSource();
-  gammaUniforms.uGammaValue.value = R_GammaValue(r_scene.v_gamma.value);
-  gammaUniforms.uContrastValue.value = R_ContrastValue(
-    r_scene.v_contrast.value,
-  );
+  gammaUniforms.uGammaValue.value = R_GammaValue(r_frame.v_gamma);
+  gammaUniforms.uContrastValue.value = R_ContrastValue(r_frame.v_contrast);
 
   // Ironwail R_Postprocess: variant q_min (softemu, 2)
   const softemu = R_SoftEmuActive();
@@ -148,6 +149,7 @@ export function R_GammaCorrect() {
     gammaUniforms.uDither.value = softemu === SOFTEMU_FINE ?
       SOFTEMU_NOISESCALE :
       0;
+    const v_blend = r_frame.v_blend;
     if (v_blend[3] !== 0 && gl_polyblend.value !== 0) {
       gammaUniforms.uBlendColor.value.set(
         v_blend[0],

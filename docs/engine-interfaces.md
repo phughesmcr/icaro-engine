@@ -691,6 +691,8 @@ export interface RenderFeedback {
 
 /** The port the host and client call. core/ defines it; render/ implements it. */
 export interface Renderer {
+  /** CL_Host_Register: binds the client's frame and world once (2.1, 2.2). */
+  bind(frame: RenderFrame, world: RenderWorld): void;
   /** Host_Init, client only (R_Init, GL_ModelUpload_Init). */
   init(): Promise<void> | void;
   readonly models: ModelUploader;
@@ -705,7 +707,7 @@ export interface Renderer {
    */
   beginView(vieworg: Float32Array): number;
   /** SCR_UpdateScreen: R_CheckQuality and VID_DynResFrame. */
-  beginFrame(maxfps: number): void;
+  beginFrame(maxfps: number, timedemo: boolean): void;
   /** V_RenderView: R_PushDlights then R_RenderView. */
   renderView(frame: RenderFrame): void;
   /** SCR_UpdateScreen tail: R_WarpScreen then R_GammaCorrect. */
@@ -716,13 +718,16 @@ export interface Renderer {
 }
 ```
 
+2D added `bind`, which the client calls at registration, and `timedemo` on
+`beginFrame`, because `DynRes_Held` reads `cls.timedemo`.
+
 The frame, in order (today's calls in brackets):
 
 1. Host frame: `CL_ReadFromServer` advances `cl.time` (the frame's clock reads
    it through its getter), then parses. Parsing calls `renderer.particles.*`,
    sound starts and `renderer.session.translatePlayerSkin`.
-2. `SCR_UpdateScreen` calls `renderer.beginFrame(maxfps)` [`R_CheckQuality`,
-   `VID_DynResFrame`].
+2. `SCR_UpdateScreen` calls `renderer.beginFrame(maxfps, timedemo)`
+   [`R_CheckQuality`, `VID_DynResFrame`].
 3. `V_RenderView` runs `V_CalcRefdef`, then
    `const contents = renderer.beginView(r_refdef.vieworg)`. If `contents` is
    non-zero it calls `V_SetContentsColor(contents)` and `V_CalcBlend()` itself

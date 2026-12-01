@@ -4,6 +4,8 @@
 // servers can import it without pulling in Three.js or gl_*.
 
 import type { aliashdr_t, mleaf_t, mnode_t, model_t } from "./mod_types.ts";
+import type { DebugEdict, DebugServerView } from "./render_port.ts";
+import { R_SetDebugServer } from "./r_bind.ts";
 
 export const VERSION = 1.09;
 export const GLQUAKE_VERSION = 1.00;
@@ -212,145 +214,40 @@ export class entity_t {
   _lerphdr: aliashdr_t | null = null; // aliashdr the poses above index (port-only guard)
 }
 
-export interface CvarValueHolder {
-  value: number;
-}
-
-export interface LightStyleLike {
-  length: number;
-  map: string;
-}
-
-export interface RenderSceneHooks {
-  cl?: unknown;
-  cls?: unknown;
-  dlights?: dlight_t[] | null;
-  entities?: entity_t[] | null;
-  lightstyle?: LightStyleLike[] | null;
-  static_entities?: entity_t[] | null;
-  temp_entities?: entity_t[] | null;
-  visedicts?: entity_t[] | null;
-  getNumVisEdicts?: () => number;
-  setNumVisEdicts?: (val: number) => void;
-  isDedicated?: () => boolean;
-  isConnectedAndSignedOn?: () => boolean;
-  getRealtime?: () => number;
-}
-
-export interface ViewHooks {
-  chase_active?: CvarValueHolder;
-  v_gamma?: CvarValueHolder;
-  v_contrast?: CvarValueHolder;
-  V_CalcBlend?: () => void;
-  V_SetContentsColor?: (contents: number) => void;
-}
-
+/** What sv_main.js registers: its live server objects and SV_FatPVS. */
 export interface DebugServerHooks {
-  getSv?: () => unknown;
-  getSvPlayer?: () => unknown;
-  SV_FatPVS?:
-    | ((org: Float32Array | number[], worldmodel: model_t) => Uint8Array)
-    | null;
-}
-
-export interface RenderScene {
-  cl: unknown;
-  cls: unknown;
-  dlights: dlight_t[] | null;
-  entities: entity_t[] | null;
-  lightstyle: LightStyleLike[] | null;
-  static_entities: entity_t[] | null;
-  temp_entities: entity_t[] | null;
-  visedicts: entity_t[] | null;
-  getNumVisEdicts: () => number;
-  setNumVisEdicts: (val: number) => void;
-  isDedicated: () => boolean;
-  isConnectedAndSignedOn: () => boolean;
-  getRealtime: () => number;
-  chase_active: CvarValueHolder;
-  v_gamma: CvarValueHolder;
-  v_contrast: CvarValueHolder;
-  V_CalcBlend: () => void;
-  V_SetContentsColor: (contents: number) => void;
-  getSv: () => unknown;
-  getSvPlayer: () => unknown;
-  SV_FatPVS:
-    | ((org: Float32Array | number[], worldmodel: model_t) => Uint8Array)
-    | null;
+  getSv: () => {
+    active: boolean;
+    num_edicts: number;
+    edicts: DebugEdict[] | null;
+    models: (model_t | null | undefined)[];
+  };
+  getSvPlayer: () => DebugEdict | null;
+  SV_FatPVS: (org: Float32Array) => Uint8Array;
 }
 
 /**
- * Shared render scene contract (G1/G5). The game layer (client.js, host.js,
- * view.js, chase.js, sv_main.js) registers live references once at init so
- * per-frame rendering reads directly without allocations.
+ * Registers the local server for r_showbboxes (gl_rdebug.js) as a
+ * DebugServerView (docs/engine-interfaces.md 2.2): the renderer sees the
+ * server only through it. sv_main.js calls this once at import. Edicts are
+ * the server's own objects, not wrappers, so the view allocates nothing.
  */
-export const r_scene: RenderScene = {
-  cl: null,
-  cls: null,
-  dlights: null,
-  entities: null,
-  lightstyle: null,
-  static_entities: null,
-  temp_entities: null,
-  visedicts: null,
-  getNumVisEdicts: () => 0,
-  setNumVisEdicts: (_val: number) => {},
-  isDedicated: () => false,
-  isConnectedAndSignedOn: () => false,
-  getRealtime: () => 0,
-  chase_active: { value: 0 },
-  v_gamma: { value: 1 },
-  v_contrast: { value: 1 },
-  V_CalcBlend: () => {},
-  V_SetContentsColor: (_contents: number) => {},
-  getSv: () => null,
-  getSvPlayer: () => null,
-  SV_FatPVS: null,
-};
-
-/** Sets client/host fields on the shared render scene. */
-export function R_SetScene(hooks: RenderSceneHooks): void {
-  if (hooks.cl !== undefined) r_scene.cl = hooks.cl;
-  if (hooks.cls !== undefined) r_scene.cls = hooks.cls;
-  if (hooks.dlights !== undefined) r_scene.dlights = hooks.dlights;
-  if (hooks.entities !== undefined) r_scene.entities = hooks.entities;
-  if (hooks.lightstyle !== undefined) r_scene.lightstyle = hooks.lightstyle;
-  if (hooks.static_entities !== undefined) {
-    r_scene.static_entities = hooks.static_entities;
-  }
-  if (hooks.temp_entities !== undefined) {
-    r_scene.temp_entities = hooks.temp_entities;
-  }
-  if (hooks.visedicts !== undefined) r_scene.visedicts = hooks.visedicts;
-  if (hooks.getNumVisEdicts !== undefined) {
-    r_scene.getNumVisEdicts = hooks.getNumVisEdicts;
-  }
-  if (hooks.setNumVisEdicts !== undefined) {
-    r_scene.setNumVisEdicts = hooks.setNumVisEdicts;
-  }
-  if (hooks.isDedicated !== undefined) r_scene.isDedicated = hooks.isDedicated;
-  if (hooks.isConnectedAndSignedOn !== undefined) {
-    r_scene.isConnectedAndSignedOn = hooks.isConnectedAndSignedOn;
-  }
-  if (hooks.getRealtime !== undefined) r_scene.getRealtime = hooks.getRealtime;
-}
-
-/** Sets view/chase hooks on the shared render scene (G5). */
-export function R_SetViewHooks(hooks: ViewHooks): void {
-  if (hooks.chase_active !== undefined) {
-    r_scene.chase_active = hooks.chase_active;
-  }
-  if (hooks.v_gamma !== undefined) r_scene.v_gamma = hooks.v_gamma;
-  if (hooks.v_contrast !== undefined) r_scene.v_contrast = hooks.v_contrast;
-  if (hooks.V_CalcBlend !== undefined) r_scene.V_CalcBlend = hooks.V_CalcBlend;
-  if (hooks.V_SetContentsColor !== undefined) {
-    r_scene.V_SetContentsColor = hooks.V_SetContentsColor;
-  }
-}
-
-/** Sets local-server hooks used by r_showbboxes (gl_rdebug.js). */
 export function R_SetDebugServerHooks(hooks: DebugServerHooks): void {
-  if (hooks.getSv !== undefined) r_scene.getSv = hooks.getSv;
-  if (hooks.getSvPlayer !== undefined) r_scene.getSvPlayer = hooks.getSvPlayer;
-  if (hooks.SV_FatPVS !== undefined) r_scene.SV_FatPVS = hooks.SV_FatPVS;
+  const { getSv, getSvPlayer, SV_FatPVS } = hooks;
+  const view: DebugServerView = {
+    active: () => {
+      const sv = getSv();
+      return sv.active === true && sv.edicts !== null;
+    },
+    numEdicts: () => getSv().num_edicts,
+    edict: (n: number) => (getSv().edicts as DebugEdict[])[n],
+    player: () => getSvPlayer(),
+    model: (index: number) => {
+      const models = getSv().models;
+      const m = index >= 0 && index < models.length ? models[index] : null;
+      return m !== null && m !== undefined ? m : null;
+    },
+    fatPVS: (org: Float32Array) => SV_FatPVS(org),
+  };
+  R_SetDebugServer(view);
 }

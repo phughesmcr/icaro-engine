@@ -2,6 +2,16 @@
 
 import { URL_SAFE } from "../platform/trust.ts";
 import * as THREE from "three";
+import {
+  gl_filter_max,
+  gl_filter_min,
+  GL_LINEAR,
+  GL_LINEAR_MIPMAP_LINEAR,
+  GL_LINEAR_MIPMAP_NEAREST,
+  GL_NEAREST,
+  GL_NEAREST_MIPMAP_LINEAR,
+  GL_NEAREST_MIPMAP_NEAREST,
+} from "./gl_texfilter.js";
 
 // GL DEFINITIONS AND STATE
 
@@ -72,15 +82,9 @@ export const r_drawviewmodel = {
   flags: URL_SAFE,
 };
 export const r_speeds = { name: "r_speeds", string: "0", value: 0 };
-// Registered by gl_screenwarp.js (GLQuake never registered it). Fitz, QS and
-// Ironwail default to 1 and archive it; 0 keeps GLQuake's unwarped view.
-export const r_waterwarp = {
-  name: "r_waterwarp",
-  string: "0",
-  value: 0,
-  archive: true,
-  flags: URL_SAFE,
-};
+// r_waterwarp and cl_gun_fovscale live in render.js (three-free), so SCR_Init
+// can register them on a host with no renderer.
+export { cl_gun_fovscale, r_waterwarp } from "./render.js";
 export const r_fullbright = { name: "r_fullbright", string: "0", value: 0 };
 export const r_lightmap = { name: "r_lightmap", string: "0", value: 0 };
 /**
@@ -215,30 +219,21 @@ export const gl_subdivide_size = {
   value: 128,
   archive: true,
 };
-export const cl_gun_fovscale = {
-  name: "cl_gun_fovscale",
-  string: "0",
-  value: 0,
-  archive: true,
-  flags: URL_SAFE,
-};
 
-// gl_draw.c gl_filter_min / gl_filter_max (extern in glquake.h). The
-// gl_texturemode command (Draw_TextureMode_f in gl_draw.js) sets them.
-export const GL_NEAREST = 0x2600;
-export const GL_LINEAR = 0x2601;
-export const GL_NEAREST_MIPMAP_NEAREST = 0x2700;
-export const GL_LINEAR_MIPMAP_NEAREST = 0x2701;
-export const GL_NEAREST_MIPMAP_LINEAR = 0x2702;
-export const GL_LINEAR_MIPMAP_LINEAR = 0x2703;
-
-export let gl_filter_min = GL_LINEAR_MIPMAP_NEAREST;
-export let gl_filter_max = GL_LINEAR;
-
-export function set_gl_filter(min, max) {
-  gl_filter_min = min;
-  gl_filter_max = max;
-}
+// gl_draw.c gl_filter_min / gl_filter_max live in the three-free
+// gl_texfilter.js (docs/engine-interfaces.md 3.1, 2D); re-exported here for
+// the renderer modules and tests that read them through glquake.js.
+export {
+  gl_filter_max,
+  gl_filter_min,
+  GL_LINEAR,
+  GL_LINEAR_MIPMAP_LINEAR,
+  GL_LINEAR_MIPMAP_NEAREST,
+  GL_NEAREST,
+  GL_NEAREST_MIPMAP_LINEAR,
+  GL_NEAREST_MIPMAP_NEAREST,
+  set_gl_filter,
+} from "./gl_texfilter.js";
 
 // The GL filter enum as the matching Three.js filter constant. Only the
 // modes[] values reach here (Draw_TextureMode_f rejects any other name).
@@ -430,6 +425,3 @@ export function GL_DisableMultitexture() {
 export function GL_EnableMultitexture() {
   // no-op in Three.js
 }
-
-// v_blend for dynamic light blend effects
-export const v_blend = new Float32Array(4);

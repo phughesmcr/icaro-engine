@@ -9,6 +9,8 @@ const gl_rmain = await import("../src/core/gl_rmain.js");
 const gl_materials = await import("../src/core/gl_materials.ts");
 const THREE = await import("three");
 const { cl } = await import("../src/games/quake/client.js");
+const { TR_BindClient } = await import("./render_bind.js");
+TR_BindClient();
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

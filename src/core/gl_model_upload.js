@@ -11,13 +11,12 @@ import * as THREE from "three";
 import {
   gl_texture_anisotropy,
   loadmodel,
-  Mod_SetRendererHooks,
+  Mod_RegisterUploader,
   set_skytextures,
   TexMgr_AlphaEdgeFix,
 } from "./model.js";
 import { d_8to24table, renderer, vid } from "../platform/vid_state.ts";
 import { Cvar_RegisterVariable, Cvar_SetValue } from "./cvar.js";
-import { r_scene } from "./engine_defs.ts";
 import {
   GL_SubdivideSurface as GL_SubdivideSurface_warp,
   GL_Warp_SetLoadmodel,
@@ -32,7 +31,6 @@ import { Con_Printf } from "./common.js";
 import { Image_FindExternal, Image_LoadExternal } from "./image.js";
 import {
   _allGameTextures,
-  cl_gun_fovscale,
   GL_RegisterTexture,
   GL_ResampleTexture8,
   GL_ScaledTextureSize,
@@ -70,22 +68,6 @@ export function GL_LoadTexture(
   keepBase = false,
   fence = false,
 ) {
-  // Not in the C: a dedicated server never uploads or draws, so it keeps
-  // the texture object (models still own and dispose one per texture) but
-  // skips the resample, the 8-bit to RGBA conversion and the filter-update
-  // registry (glquake.js scans it linearly per texture)
-  if (r_scene.isDedicated() === true) {
-    const texture = new THREE.DataTexture(
-      null,
-      width,
-      height,
-      THREE.RGBAFormat,
-    );
-    texture.name = name;
-    if (loadmodel != null) loadmodel._threeTextures.add(texture);
-    return texture;
-  }
-
   const scaled = GL_ScaledTextureSize(width, height);
   if (scaled.width !== width || scaled.height !== height) {
     data = GL_ResampleTexture8(
@@ -217,12 +199,6 @@ export function GL_LoadTexture(
 }
 
 export function GL_SubdivideSurface(s) {
-  // Not in the C: the warp polygons are drawing data a dedicated server
-  // never reads
-  if (r_scene.isDedicated() === true) {
-    return;
-  }
-
   GL_Warp_SetLoadmodel(loadmodel);
   GL_SubdivideSurface_warp(s);
 }
@@ -498,30 +474,34 @@ function GL_CreateFallbackTexture(fallback) {
 }
 
 /**
- * Registers the renderer's GPU texture/mesh upload hooks with model.js.
- * Called automatically when gl_model_upload.js is loaded by the renderer, and
- * idempotently from R_Init().
+ * The three.js renderer's ModelUploader (docs/engine-interfaces.md 2.2): the
+ * GPU texture and mesh calls model loading makes. Renderer.models.
+ * @type {import("./render_port.ts").ModelUploader}
+ */
+export const GL_ModelUploader = {
+  initCvars: () => {
+    Cvar_RegisterVariable(gl_subdivide_size);
+  },
+  unregisterTexture: GL_UnregisterTexture,
+  createFallbackTexture: GL_CreateFallbackTexture,
+  loadTexture: GL_LoadTexture,
+  loadExternalTexture: GL_LoadExternalTexture,
+  loadExternalSkin: GL_LoadExternalSkin,
+  subdivideSurface: GL_SubdivideSurface,
+  makeAliasModelDisplayLists: GL_MakeAliasModelDisplayLists,
+  loadMD5MeshModel: Mod_LoadMD5MeshModel,
+  initSky: R_InitSky,
+  checkAnisotropy: GL_CheckAnisotropy,
+  novis: () => r_novis.value,
+  fullbright: () => vid.fullbright,
+  nolerpList: () => r_nolerp_list.string,
+};
+
+/**
+ * Registers GL_ModelUploader with model.js (R_Init, through Renderer.init).
+ * Not at import: only a host with a renderer has an uploader, so the
+ * dedicated and headless hosts load models CPU-only.
  */
 export function GL_ModelUpload_Init() {
-  Mod_SetRendererHooks({
-    initCvars: () => {
-      Cvar_RegisterVariable(gl_subdivide_size);
-      Cvar_RegisterVariable(cl_gun_fovscale); // Ironwail: SCR_Init
-    },
-    unregisterTexture: GL_UnregisterTexture,
-    createFallbackTexture: GL_CreateFallbackTexture,
-    loadTexture: GL_LoadTexture,
-    loadExternalTexture: GL_LoadExternalTexture,
-    loadExternalSkin: GL_LoadExternalSkin,
-    subdivideSurface: GL_SubdivideSurface,
-    makeAliasModelDisplayLists: GL_MakeAliasModelDisplayLists,
-    loadMD5MeshModel: Mod_LoadMD5MeshModel,
-    initSky: R_InitSky,
-    checkAnisotropy: GL_CheckAnisotropy,
-    getNoVis: () => r_novis.value,
-    getFullbright: () => vid.fullbright,
-    getNoLerpList: () => r_nolerp_list.string,
-  });
+  Mod_RegisterUploader(GL_ModelUploader);
 }
-
-GL_ModelUpload_Init();

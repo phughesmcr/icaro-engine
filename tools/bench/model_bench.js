@@ -49,6 +49,12 @@ console.log = () => {};
 globalThis.window = globalThis.window ?? { devicePixelRatio: 1 };
 await import("../../src/core/gl_rsurf.js"); // bootstraps the import cycle
 const { MD5_SkinPose } = await import("../../src/core/gl_md5.js");
+// Renderer.init registers the model uploader (docs/engine-interfaces.md 2.2)
+const { GL_ModelUploader } = await import(
+  "../../src/core/gl_model_upload.js"
+);
+const { Mod_RegisterUploader } = await import("../../src/core/model.js");
+Mod_RegisterUploader(GL_ModelUploader);
 
 COM_InitArgv(["bench"]);
 Memory_Init();

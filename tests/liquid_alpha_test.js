@@ -9,6 +9,8 @@ const { r_wateralpha, r_novis } = await import("../src/core/glquake.js");
 const bspfile = await import("../src/core/bspfile.ts");
 const { COM_AddPack } = await import("../src/core/pak.js");
 const { Con_SetPrintFunctions } = await import("../src/core/common.js");
+const { TR_BindClient } = await import("./render_bind.js");
+TR_BindClient();
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

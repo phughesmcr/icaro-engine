@@ -22,18 +22,20 @@ const { R_BBoxColor, R_ShowTrisMode } = await import(
 const { R_GammaCorrect, R_PostprocessOwnsBlend } = await import(
   "../src/core/gl_gamma.js"
 );
-const { v_contrast, v_gamma } = await import("../src/games/quake/view.js");
-const { gl_polyblend, v_blend } = await import(
-  "../src/core/glquake.js"
-);
+await import("../src/games/quake/view.js");
+const { gl_polyblend } = await import("../src/core/glquake.js");
 const { mod_alias, mod_brush, mod_sprite } = await import(
   "../src/core/mod_types.ts"
 );
-const { r_scene } = await import("../src/core/engine_defs.ts");
+const r_bind = await import("../src/core/r_bind.ts");
 await import("../src/games/quake/sv_main.js");
 const { sv_player, SV_SetPlayer } = await import(
   "../src/games/quake/sv_phys.js"
 );
+// The renderer reads the blend, gamma and contrast from the bound frame
+const { TR_BindClient, cl_frame } = await import("./render_bind.js");
+TR_BindClient();
+const v_blend = cl_frame.v_blend;
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {
@@ -269,8 +271,8 @@ Deno.test("r_showtris and r_showbboxes: Ironwail's modes and colours", () => {
 
 Deno.test("r_softemu: the pass palettizes and takes over the view blend", () => {
   const oldSoftemu = softemu.r_softemu.value;
-  const oldGamma = v_gamma.value;
-  const oldContrast = v_contrast.value;
+  const oldGamma = cl_frame.v_gamma;
+  const oldContrast = cl_frame.v_contrast;
   const oldBlend = Array.from(v_blend);
   const oldPolyblend = gl_polyblend.value;
   const renders = [];
@@ -292,8 +294,8 @@ Deno.test("r_softemu: the pass palettizes and takes over the view blend", () => 
   };
   try {
     vid.VID_SetTestRenderer(r, 1);
-    v_gamma.value = 1;
-    v_contrast.value = 1;
+    cl_frame.v_gamma = 1;
+    cl_frame.v_contrast = 1;
     softemu.r_softemu.value = 0;
     assertEqual(R_PostprocessOwnsBlend(), false, "off: R_PolyBlend draws");
 
@@ -330,14 +332,14 @@ Deno.test("r_softemu: the pass palettizes and takes over the view blend", () => 
     vid.VID_SetTestRenderer(null, 1);
     pp.R_PostprocessContextRestored();
     softemu.r_softemu.value = oldSoftemu;
-    v_gamma.value = oldGamma;
-    v_contrast.value = oldContrast;
+    cl_frame.v_gamma = oldGamma;
+    cl_frame.v_contrast = oldContrast;
     v_blend.set(oldBlend);
     gl_polyblend.value = oldPolyblend;
   }
 });
 
-Deno.test("sv_main registers getSvPlayer debug hook backed by sv_phys.sv_player", () => {
+Deno.test("sv_main registers a DebugServerView backed by sv_phys.sv_player", () => {
   const prev = sv_player;
   const fakePlayer = {
     free: false,
@@ -346,9 +348,9 @@ Deno.test("sv_main registers getSvPlayer debug hook backed by sv_phys.sv_player"
   try {
     SV_SetPlayer(fakePlayer);
     assertEqual(
-      r_scene.getSvPlayer(),
+      r_bind.r_debugserver.player(),
       fakePlayer,
-      "r_scene.getSvPlayer returns active sv_player without ReferenceError",
+      "the DebugServerView returns the active sv_player",
     );
   } finally {
     SV_SetPlayer(prev);

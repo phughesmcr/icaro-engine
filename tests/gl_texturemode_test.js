@@ -9,6 +9,12 @@ const gl_draw = await import("../src/core/gl_draw.js");
 const glquake = await import("../src/core/glquake.js");
 const cmd = await import("../src/core/cmd.js");
 const THREE = await import("three");
+const { TR_BindClient } = await import("./render_bind.js");
+TR_BindClient();
+// CL_Host_Register hands gl_texturemode the renderer's textureModeChanged
+gl_draw.Draw_SetExternals({
+  textureModeChanged: glquake.GL_UpdateTextureFiltering,
+});
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

@@ -44,14 +44,7 @@ import {
   VectorSubtract,
 } from "../../core/mathlib.ts";
 import { S_PrecacheSound, S_StartSound } from "../../core/snd_dma.js";
-import {
-  R_BlobExplosion,
-  R_LavaSplash,
-  R_ParticleExplosion,
-  R_ParticleExplosion2,
-  R_RunParticleEffect,
-  R_TeleportSplash,
-} from "../../core/render.js";
+import { cl_particles } from "./cl_frame.js";
 import { Mod_ForName } from "../../core/gl_model.js";
 
 let num_temp_entities = 0;
@@ -130,7 +123,7 @@ export function CL_ParseTEnt() {
       pos[0] = MSG_ReadCoord();
       pos[1] = MSG_ReadCoord();
       pos[2] = MSG_ReadCoord();
-      R_RunParticleEffect(pos, vec3_origin, 20, 30);
+      cl_particles.runParticleEffect(pos, vec3_origin, 20, 30);
       S_StartSound(-1, 0, cl_sfx_wizhit, pos, 1, 1);
       break;
 
@@ -138,7 +131,7 @@ export function CL_ParseTEnt() {
       pos[0] = MSG_ReadCoord();
       pos[1] = MSG_ReadCoord();
       pos[2] = MSG_ReadCoord();
-      R_RunParticleEffect(pos, vec3_origin, 226, 20);
+      cl_particles.runParticleEffect(pos, vec3_origin, 226, 20);
       S_StartSound(-1, 0, cl_sfx_knighthit, pos, 1, 1);
       break;
 
@@ -146,7 +139,7 @@ export function CL_ParseTEnt() {
       pos[0] = MSG_ReadCoord();
       pos[1] = MSG_ReadCoord();
       pos[2] = MSG_ReadCoord();
-      R_RunParticleEffect(pos, vec3_origin, 0, 10);
+      cl_particles.runParticleEffect(pos, vec3_origin, 0, 10);
       if (Math.random() * 5 | 0) {
         S_StartSound(-1, 0, cl_sfx_tink1, pos, 1, 1);
       } else {
@@ -166,7 +159,7 @@ export function CL_ParseTEnt() {
       pos[0] = MSG_ReadCoord();
       pos[1] = MSG_ReadCoord();
       pos[2] = MSG_ReadCoord();
-      R_RunParticleEffect(pos, vec3_origin, 0, 20);
+      cl_particles.runParticleEffect(pos, vec3_origin, 0, 20);
       if (Math.random() * 5 | 0) {
         S_StartSound(-1, 0, cl_sfx_tink1, pos, 1, 1);
       } else {
@@ -186,14 +179,14 @@ export function CL_ParseTEnt() {
       pos[0] = MSG_ReadCoord();
       pos[1] = MSG_ReadCoord();
       pos[2] = MSG_ReadCoord();
-      R_RunParticleEffect(pos, vec3_origin, 0, 20);
+      cl_particles.runParticleEffect(pos, vec3_origin, 0, 20);
       break;
 
     case TE_EXPLOSION: { // rocket explosion
       pos[0] = MSG_ReadCoord();
       pos[1] = MSG_ReadCoord();
       pos[2] = MSG_ReadCoord();
-      R_ParticleExplosion(pos);
+      cl_particles.particleExplosion(pos);
       const dl = CL_AllocDlight(0);
       VectorCopy(pos, dl.origin);
       dl.radius = 350;
@@ -207,7 +200,7 @@ export function CL_ParseTEnt() {
       pos[0] = MSG_ReadCoord();
       pos[1] = MSG_ReadCoord();
       pos[2] = MSG_ReadCoord();
-      R_BlobExplosion(pos);
+      cl_particles.blobExplosion(pos);
       S_StartSound(-1, 0, cl_sfx_r_exp3, pos, 1, 1);
       break;
 
@@ -233,14 +226,14 @@ export function CL_ParseTEnt() {
       pos[0] = MSG_ReadCoord();
       pos[1] = MSG_ReadCoord();
       pos[2] = MSG_ReadCoord();
-      R_LavaSplash(pos);
+      cl_particles.lavaSplash(pos);
       break;
 
     case TE_TELEPORT:
       pos[0] = MSG_ReadCoord();
       pos[1] = MSG_ReadCoord();
       pos[2] = MSG_ReadCoord();
-      R_TeleportSplash(pos);
+      cl_particles.teleportSplash(pos);
       break;
 
     case TE_EXPLOSION2: { // color mapped explosion
@@ -249,7 +242,7 @@ export function CL_ParseTEnt() {
       pos[2] = MSG_ReadCoord();
       const colorStart = MSG_ReadByte();
       const colorLength = MSG_ReadByte();
-      R_ParticleExplosion2(pos, colorStart, colorLength);
+      cl_particles.particleExplosion2(pos, colorStart, colorLength);
       const dl2 = CL_AllocDlight(0);
       VectorCopy(pos, dl2.origin);
       dl2.radius = 350;

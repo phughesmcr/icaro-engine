@@ -13,13 +13,20 @@ const THREE = await import("three");
 const { cl } = await import("../../src/games/quake/client.js");
 const {
   R_InitParticles,
-  R_SetParticleExternals,
+  R_SetParticleScene,
   R_ClearParticles,
   R_RocketTrail,
   R_ParticleExplosion,
   R_DrawParticles,
 } = await import("../../src/core/r_part.js");
 const draw = await import("../../src/core/gl_draw.js");
+// What CL_Host_Register does through Renderer.bind: particles read the clock
+// from the client's frame
+const { R_BindScene } = await import("../../src/core/r_bind.ts");
+const { cl_frame, cl_world } = await import(
+  "../../src/games/quake/cl_frame.js"
+);
+R_BindScene(cl_frame, cl_world);
 
 const args = Deno.args;
 const RUNS = Number(
@@ -52,7 +59,7 @@ function bench(name, iters, fn, setup = null) {
 
 const scene = new THREE.Scene();
 R_InitParticles();
-R_SetParticleExternals({ scene: scene });
+R_SetParticleScene(scene);
 const a = new Float32Array([0, 0, 0]);
 const b = new Float32Array([300, 0, 0]);
 const org = new Float32Array([0, 0, 0]);

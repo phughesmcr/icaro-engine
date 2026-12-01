@@ -12,6 +12,9 @@ const gl_screen = await import("../src/games/quake/gl_screen.js");
 const menu = await import("../src/games/quake/menu.js");
 const draw = await import("../src/core/gl_draw.js");
 const { cl } = await import("../src/games/quake/client.js");
+// CL_Host_Register binds the sound listener (cl.viewentity, cl.worldmodel)
+const { cl_listener } = await import("../src/games/quake/cl_frame.js");
+snd_dma.S_SetListener(cl_listener);
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

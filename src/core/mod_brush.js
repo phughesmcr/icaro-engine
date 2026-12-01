@@ -38,6 +38,7 @@ import {
   Mod_FindName,
   Mod_GetNoVis,
   Mod_InitSkyHook,
+  Mod_LoadClientAssets,
   Mod_LoadExternalTextureHook,
   Mod_SubdivideSurfaceHook,
   r_notexture_mip,
@@ -54,7 +55,6 @@ import {
 } from "./common.js";
 import { COM_FindFile } from "./pak.js";
 import { Length, VectorCopy } from "./mathlib.ts";
-import { r_scene } from "./engine_defs.ts";
 import {
   BSP2VERSION_2PSB,
   BSP2VERSION_BSP2,
@@ -374,7 +374,7 @@ function Mod_LoadTextures(fileofs, filelen) {
         false,
         fence,
       );
-      if (r_scene.isDedicated() === false) {
+      if (Mod_LoadClientAssets() === true) {
         Mod_LoadExternalTexture(tx);
       }
     }
@@ -483,8 +483,8 @@ function Mod_LoadTextures(fileofs, filelen) {
 // lordhavoc"): use maps/<name>.lit coloured lighting when there is a good
 // one, else the BSP's mono light data. Unlike Ironwail, mono data is not
 // expanded to RGB: it stays one byte a sample and litfile tells the
-// renderer which it is, so maps without a .lit cost nothing extra. A
-// dedicated server, which never draws, does not read the .lit.
+// renderer which it is, so maps without a .lit cost nothing extra. A host
+// that loads no client assets (dedicated, headless) does not read the .lit.
 // COM_EnsureFile fetches the .lit with its map (pak.js COM_EnsureLitFile).
 // Without a good .lit, a BSPX RGBLIGHTING lump is the RGB data, as in
 // Quakespasm-Spiked (litfile then means "lightdata is RGB", whichever
@@ -495,7 +495,7 @@ function Mod_LoadLighting(fileofs, filelen) {
 
   // LordHavoc: check for a .lit file
   const litfilename = COM_StripExtension(loadmodel.name) + ".lit";
-  const lit = r_scene.isDedicated() === false ?
+  const lit = Mod_LoadClientAssets() === true ?
     COM_FindFile(litfilename) :
     null;
   if (lit !== null) {
@@ -536,7 +536,7 @@ function Mod_LoadLighting(fileofs, filelen) {
     }
   }
 
-  const rgb = r_scene.isDedicated() === false ?
+  const rgb = Mod_LoadClientAssets() === true ?
     Q1BSPX_FindLump("RGBLIGHTING") :
     null;
   if (

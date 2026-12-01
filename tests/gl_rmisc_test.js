@@ -12,6 +12,8 @@ const {
   set_cl_numvisedicts,
 } = await import("../src/games/quake/client.js");
 const { SPR_SINGLE } = await import("../src/core/gl_model.js");
+const { TR_BindClient, cl_world } = await import("./render_bind.js");
+TR_BindClient();
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {
@@ -77,7 +79,7 @@ Deno.test("map setup runs the canonical renderer reset", () => {
     gl_rmain.set_r_viewleaf({});
     gl_rmain.set_r_oldviewleaf({});
 
-    const result = gl_rmisc.R_NewMap(cl);
+    const result = gl_rmisc.R_NewMap(cl_world);
     const worldEntity = gl_rmain.r_worldentity;
 
     assertEqual(gl_rmain.r_framecount, 1, "renderer frame reset");
@@ -110,7 +112,7 @@ Deno.test("map setup runs the canonical renderer reset", () => {
       textures: [{ name: "stone", texturechain: {} }],
     };
     cl.worldmodel = nextWorldmodel;
-    const nextResult = gl_rmisc.R_NewMap(cl);
+    const nextResult = gl_rmisc.R_NewMap(cl_world);
 
     assertEqual(
       gl_rmain.r_worldentity,

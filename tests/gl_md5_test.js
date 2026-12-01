@@ -9,7 +9,7 @@ await import("../src/core/gl_rsurf.js");
 const gl_model = await import("../src/core/gl_model.js");
 const gl_mesh = await import("../src/core/gl_mesh.js");
 const gl_md5 = await import("../src/core/gl_md5.js");
-const { cl, cls, ca_dedicated, cl_entities } = await import(
+const { cl, cl_entities } = await import(
   "../src/games/quake/client.js"
 );
 const gl_rmisc = await import("../src/core/gl_rmisc.js");
@@ -26,6 +26,8 @@ const {
   COM_LAZY_PAK_SIZE,
   COM_SetLooseFileBasePaths,
 } = await import("../src/core/pak.js");
+const { TR_AsDedicated, TR_BindClient } = await import("./render_bind.js");
+TR_BindClient();
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {
@@ -199,21 +201,17 @@ function addModel(opts = {}) {
   return name;
 }
 
-// Runs fn (sync or async) with r_enhancedmodels at value and a client (not
-// dedicated) state
+// Runs fn (sync or async) with r_enhancedmodels at value
 async function withEnhanced(value, fn) {
   const oldValue = gl_model.r_enhancedmodels.value;
   const oldString = gl_model.r_enhancedmodels.string;
-  const oldState = cls.state;
   gl_model.r_enhancedmodels.value = value;
   gl_model.r_enhancedmodels.string = String(value);
-  if (cls.state === ca_dedicated) cls.state = 0;
   try {
     return await fn();
   } finally {
     gl_model.r_enhancedmodels.value = oldValue;
     gl_model.r_enhancedmodels.string = oldString;
-    cls.state = oldState;
   }
 }
 
@@ -464,16 +462,13 @@ Deno.test("an .md5mesh in a lower search path than the .mdl is not used", () =>
   }));
 
 Deno.test("a dedicated server never loads MD5s", () => {
-  const oldState = cls.state;
-  cls.state = ca_dedicated;
-  try {
+  // game_server.js: Mod_SetLoadClientAssets(false), no uploader
+  TR_AsDedicated(() => {
     const name = addModel();
     const mod = gl_model.Mod_ForName(name + ".mdl", true);
     assertEqual(mod.md5hdr, null, "no md5hdr");
     assertEqual(mod.md5state, gl_model.MD5_DONE, "not looked for again");
-  } finally {
-    cls.state = oldState;
-  }
+  });
 });
 
 // Drawing

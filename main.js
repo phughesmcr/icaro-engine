@@ -32,7 +32,7 @@ import { NET_LobbyJoinURL, NET_LobbyServer } from "./src/core/net_main.js";
 import { NET_RegisterBrowserTransports } from "./src/app/net_browser.js";
 import { ca_connected, cl, cls } from "./src/games/quake/client.js";
 import { sv } from "./src/games/quake/server.js";
-import { camera, scene } from "./src/core/gl_rmain.js";
+import { R_CreateBrowserRenderer } from "./src/app/render_browser.js";
 import {
   d_8to24table,
   renderer,
@@ -44,7 +44,6 @@ import {
 import {
   VID_StartFrameLoop,
   VID_UncappedInterval,
-  vid_vsync,
 } from "./src/platform/browser/vid_vsync.js";
 import {
   Draw_CachePicFromPNG,
@@ -325,13 +324,16 @@ async function main() {
 
     // Register browser remote transports and client host before Host_Init
     NET_RegisterBrowserTransports();
+    // The Renderer port (docs/engine-interfaces.md 2.5), plus the three.js
+    // camera and scene for WebXR. Not `renderer`: that is vid.js's device.
+    const browserRenderer = R_CreateBrowserRenderer();
     CL_Host_Register({
       vid,
+      renderer: browserRenderer.renderer,
       getRenderer: () => renderer,
       getPaletteTable: () => d_8to24table,
       VID_Init,
       VID_Shutdown,
-      vid_vsync,
       IN_Init,
       IN_Commands,
       IN_UpdateTouch,
@@ -391,7 +393,7 @@ async function main() {
     }
 
     // Initialize WebXR (creates rig, offers VR session — must be after Host_Init)
-    XR_Init(scene);
+    XR_Init(browserRenderer.scene);
 
     Agent_ExposeAPI();
     WebMCP_Frame();
@@ -405,8 +407,10 @@ async function main() {
     window.cls = cls;
     window.cl = cl;
     window.sv = sv;
-    window.scene = scene;
-    Object.defineProperty(window, "camera", { get: () => camera });
+    window.scene = browserRenderer.scene;
+    Object.defineProperty(window, "camera", {
+      get: () => browserRenderer.camera,
+    });
     Object.defineProperty(window, "renderer", { get: () => renderer });
 
     let oldtime = performance.now() / 1000;
