@@ -27,13 +27,11 @@ import {
   CL_QuantizeAngle,
   CL_StoreCommand,
 } from "./cl_pred.js";
+import { host_timing } from "./host_state.ts";
 
 // cl_input.c's, defined in cl_shared.js and cl_pred.js so the client's lower
 // modules needn't import this one
 export { cl_forwardspeed, CL_MoveAngles, CL_QuantizeAngle };
-import { host_timing } from "./host_state.ts";
-
-// Pre-allocated array for XR aim angles (Golden Rule #4)
 
 // Cached buffers for CL_SendMove (Golden Rule #4)
 const _sendmove_data = new Uint8Array(128);

@@ -8,7 +8,7 @@ const keys = await import("../src/core/keys.js");
 import { menu_state } from "../src/games/quake/menu_state.ts";
 const menu = await import("../src/games/quake/menu.js");
 const { cl_name } = await import("../src/games/quake/cl_main.js");
-import { TC_BindClient, TC_SetState } from "./client_bind.js";
+import { TC_BindClient, TC_StateTest } from "./client_bind.js";
 const sys = await import("../src/platform/sys.ts");
 
 function assertEqual(actual, expected, message) {
@@ -92,7 +92,10 @@ TC_BindClient({
     drawn += String.fromCharCode(num & 127);
   },
 });
-TC_SetState({ host_timing: { realtime: 0, host_time: 0 } });
+const FILE_STATE = { host_timing: { realtime: 0, host_time: 0 } };
+
+// Every test runs with FILE_STATE set and restores it after
+const stateTest = (name, fn) => TC_StateTest(name, FILE_STATE, fn);
 
 function reset() {
   cmd.Cbuf_Init();
@@ -139,88 +142,101 @@ function joinSelected() {
 
 // Room list: stale replies
 
-Deno.test("an older room list reply that finishes last is dropped", async () => {
-  await withGlobals(joinGlobals(), async () => {
-    try {
-      reset();
-      cmd.Cmd_ExecuteString("menu_lanconfig");
-      menu.M_Keydown(32); // Space: refresh while the first fetch runs
-      assertEqual(queryCalls.length, 2, "two fetches");
+stateTest(
+  "an older room list reply that finishes last is dropped",
+  async () => {
+    await withGlobals(joinGlobals(), async () => {
+      try {
+        reset();
+        cmd.Cmd_ExecuteString("menu_lanconfig");
+        menu.M_Keydown(32); // Space: refresh while the first fetch runs
+        assertEqual(queryCalls.length, 2, "two fetches");
 
-      // The newer reply arrives first.
-      queryCalls[1].d.resolve(rooms("NEW1"));
-      await settle();
-      assertEqual(
-        drawMenu().includes("Searching"),
-        false,
-        "newest reply shown",
-      );
+        // The newer reply arrives first.
+        queryCalls[1].d.resolve(rooms("NEW1"));
+        await settle();
+        assertEqual(
+          drawMenu().includes("Searching"),
+          false,
+          "newest reply shown",
+        );
 
-      // The older one arrives later and must not replace it.
-      queryCalls[0].d.resolve(rooms("OLD1", "OLD2"));
-      await settle();
-      assertEqual(joinSelected(), "NEW1", "joined the newest list");
-    } finally {
-      key_state.key_dest = keys.key_game;
-    }
-  });
-});
+        // The older one arrives later and must not replace it.
+        queryCalls[0].d.resolve(rooms("OLD1", "OLD2"));
+        await settle();
+        assertEqual(joinSelected(), "NEW1", "joined the newest list");
+      } finally {
+        key_state.key_dest = keys.key_game;
+      }
+    });
+  },
+);
 
-Deno.test("Searching stays up until the latest reply, and an older error is dropped", async () => {
-  await withGlobals(joinGlobals(), async () => {
-    try {
-      reset();
-      cmd.Cmd_ExecuteString("menu_lanconfig");
-      menu.M_Keydown(32);
+stateTest(
+  "Searching stays up until the latest reply, and an older error is dropped",
+  async () => {
+    await withGlobals(joinGlobals(), async () => {
+      try {
+        reset();
+        cmd.Cmd_ExecuteString("menu_lanconfig");
+        menu.M_Keydown(32);
 
-      queryCalls[0].d.reject(new Error("old failure"));
-      await settle();
-      const text = drawMenu();
-      assertEqual(
-        text.includes("Searching"),
-        true,
-        "still searching after the older reply",
-      );
-      assertEqual(text.includes("old failure"), false, "older error not shown");
+        queryCalls[0].d.reject(new Error("old failure"));
+        await settle();
+        const text = drawMenu();
+        assertEqual(
+          text.includes("Searching"),
+          true,
+          "still searching after the older reply",
+        );
+        assertEqual(
+          text.includes("old failure"),
+          false,
+          "older error not shown",
+        );
 
-      queryCalls[1].d.resolve(rooms("ROOM1"));
-      await settle();
-      assertEqual(
-        drawMenu().includes("Searching"),
-        false,
-        "searching ends with the latest reply",
-      );
-      assertEqual(joinSelected(), "ROOM1", "latest list live");
-    } finally {
-      key_state.key_dest = keys.key_game;
-    }
-  });
-});
+        queryCalls[1].d.resolve(rooms("ROOM1"));
+        await settle();
+        assertEqual(
+          drawMenu().includes("Searching"),
+          false,
+          "searching ends with the latest reply",
+        );
+        assertEqual(joinSelected(), "ROOM1", "latest list live");
+      } finally {
+        key_state.key_dest = keys.key_game;
+      }
+    });
+  },
+);
 
 // Room list: cursor and bad entries
 
-Deno.test("a refresh that returns a shorter list clamps the cursor", async () => {
-  await withGlobals(joinGlobals(), async () => {
-    try {
-      reset();
-      cmd.Cmd_ExecuteString("menu_lanconfig");
-      queryCalls[0].d.resolve(rooms("A1", "A2", "A3"));
-      await settle();
-      menu.M_Keydown(keys.K_DOWNARROW);
-      menu.M_Keydown(keys.K_DOWNARROW); // cursor on A3
+stateTest(
+  "a refresh that returns a shorter list clamps the cursor",
+  async () => {
+    await withGlobals(joinGlobals(), async () => {
+      try {
+        reset();
+        cmd.Cmd_ExecuteString("menu_lanconfig");
+        queryCalls[0].d.resolve(rooms("A1", "A2", "A3"));
+        await settle();
+        menu.M_Keydown(keys.K_DOWNARROW);
+        menu.M_Keydown(keys.K_DOWNARROW); // cursor on A3
 
-      menu.M_Keydown(32);
-      queryCalls[1].d.resolve(rooms("B1"));
-      await settle();
-      drawMenu();
-      assertEqual(joinSelected(), "B1", "Enter joins the one room left");
-    } finally {
-      key_state.key_dest = keys.key_game;
-    }
-  });
-});
+        menu.M_Keydown(32);
+        queryCalls[1].d.resolve(rooms("B1"));
+        await settle();
+        drawMenu();
+        assertEqual(joinSelected(), "B1", "Enter joins the one room left");
+      } finally {
+        key_state.key_dest = keys.key_game;
+      }
+    });
+  },
+);
 
-Deno.test("null and malformed room entries are skipped", async () => {
+stateTest("null and malformed room entries are skipped", async () => {
   await withGlobals(joinGlobals(), async () => {
     try {
       reset();
@@ -245,7 +261,7 @@ Deno.test("null and malformed room entries are skipped", async () => {
   });
 });
 
-Deno.test("a reply that is not an array is an empty list", async () => {
+stateTest("a reply that is not an array is an empty list", async () => {
   await withGlobals(joinGlobals(), async () => {
     try {
       reset();
@@ -262,35 +278,38 @@ Deno.test("a reply that is not an array is an empty list", async () => {
 
 // Return state
 
-Deno.test("Join sets the error return, and M_ClearReturnOnError clears it as a connect does", async () => {
-  await withGlobals(joinGlobals(), async () => {
-    try {
-      reset();
-      cmd.Cmd_ExecuteString("menu_lanconfig");
-      queryCalls[0].d.resolve(rooms("R1"));
-      await settle();
-      assertEqual(joinSelected(), "R1", "joined");
-      assertEqual(menu.M_ShouldReturnOnError(), true, "set on Join");
+stateTest(
+  "Join sets the error return, and M_ClearReturnOnError clears it as a connect does",
+  async () => {
+    await withGlobals(joinGlobals(), async () => {
+      try {
+        reset();
+        cmd.Cmd_ExecuteString("menu_lanconfig");
+        queryCalls[0].d.resolve(rooms("R1"));
+        await settle();
+        assertEqual(joinSelected(), "R1", "joined");
+        assertEqual(menu.M_ShouldReturnOnError(), true, "set on Join");
 
-      menu.M_ClearReturnOnError();
-      assertEqual(
-        menu.M_ShouldReturnOnError(),
-        false,
-        "cleared once connected",
-      );
+        menu.M_ClearReturnOnError();
+        assertEqual(
+          menu.M_ShouldReturnOnError(),
+          false,
+          "cleared once connected",
+        );
 
-      // A later failed console connect falls back to Multiplayer, not the room list.
-      menu.M_ConnectionError("Connection refused");
-      assertEqual(menu_state.m_state, menu.m_multiplayer, "multiplayer menu");
-    } finally {
-      key_state.key_dest = keys.key_game;
-    }
-  });
-});
+        // A later failed console connect falls back to Multiplayer, not the room list.
+        menu.M_ConnectionError("Connection refused");
+        assertEqual(menu_state.m_state, menu.m_multiplayer, "multiplayer menu");
+      } finally {
+        key_state.key_dest = keys.key_game;
+      }
+    });
+  },
+);
 
 // Setup: Accept sends name only when it changed (menu.c:797-798)
 
-Deno.test("Setup Accept sends name only when it changed", () => {
+stateTest("Setup Accept sends name only when it changed", () => {
   const saved = cl_name.string;
   try {
     reset();

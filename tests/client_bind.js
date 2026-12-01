@@ -29,13 +29,6 @@ export function TC_BindClient(services = {}) {
   return game_client_state.client;
 }
 
-/** Removes the GameClient and its services, as a host with no game. */
-export function TC_UnbindClient() {
-  Object.assign(qc_services, defaults);
-  game_client_state.client = null;
-  game_client_state.tempEntities = null;
-}
-
 /**
  * Sets `fields` on `obj` and returns a function that puts the old values
  * back (call it in `finally`).
@@ -90,4 +83,19 @@ export async function TC_InitClMain() {
   cl_state.CL_Disconnect = m.CL_Disconnect;
   cl_state.CL_ClearState = m.CL_ClearState;
   cl_state.CL_SignonReply = m.CL_SignonReply;
+}
+
+/**
+ * Deno.test for a file whose tests share one client state: sets `state`
+ * with TC_SetState before `fn` and puts it back in `finally`.
+ */
+export function TC_StateTest(name, state, fn) {
+  Deno.test(name, async () => {
+    TC_SetState(state);
+    try {
+      await fn();
+    } finally {
+      TC_RestoreState();
+    }
+  });
 }
