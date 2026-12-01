@@ -91,7 +91,7 @@ function noop() {}
  * to no-ops when omitted). `platform.renderer` is the Renderer port
  * (docs/engine-interfaces.md 2.5), or null for a host that draws nothing
  * (the headless host, decision 4). `platform.game` is the game's client half
- * (a ClientGame, game_client.ts): its createClient makes the GameClient the
+ * (a ClientGame, game_module.ts): its createClient makes the GameClient the
  * engine calls for menus and the HUD, and protocol.tempEntities parses the
  * game's temp entities. Without one there are no menus, HUD or temp
  * entities.

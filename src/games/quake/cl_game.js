@@ -38,6 +38,7 @@ import {
   SCR_UpdateScreen,
 } from "./gl_screen.js";
 import { qc_services } from "./qc_services.ts";
+import { quakeTempEntities } from "./cl_tent.js";
 
 /**
  * view.c V_CalcPowerupCshift's item checks: the powerup colour shift for the
@@ -72,7 +73,7 @@ function V_CalcPowerupCshift(items, cshift) {
 /**
  * Quake's GameClient. Every member is a module function bound here once, so
  * the frame loop's calls allocate nothing.
- * @type {import("../../core/game_client.ts").GameClient}
+ * @type {import("../../core/game_module.ts").GameClient}
  */
 const quakeClient = {
   initMenus: M_Init,
@@ -99,14 +100,25 @@ const quakeClient = {
 };
 
 /**
- * Quake's client half (GameModule.createClient): takes the engine's services
+ * Quake's client half (ClientGame.createClient): takes the engine's services
  * for the menus and the HUD and returns the GameClient. Quake has one client
  * per engine, so this returns the same object each time; a later call (the
  * tests make them) replaces only the services it names.
- * @param {Partial<import("../../core/game_client.ts").ClientServices>} services
- * @returns {import("../../core/game_client.ts").GameClient}
+ * @param {Partial<import("../../core/game_module.ts").ClientServices>} services
+ * @returns {import("../../core/game_module.ts").GameClient}
  */
 export function createQuakeClient(services) {
   Object.assign(qc_services, services);
   return quakeClient;
 }
+
+/**
+ * Quake's client half, which main.js and server/headless_host.js pass to
+ * CL_Host_Register next to quakeGame (game.js), which the dedicated server
+ * also loads.
+ * @type {import("../../core/game_module.ts").ClientGame}
+ */
+export const quakeClientGame = {
+  createClient: createQuakeClient,
+  protocol: { tempEntities: quakeTempEntities },
+};

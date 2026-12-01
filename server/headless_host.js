@@ -62,8 +62,7 @@ import {
 import { Host_Frame, Host_Init } from "../src/games/quake/host.js";
 import { CL_Host_Register } from "../src/games/quake/cl_host.js";
 import { quakeGame } from "../src/games/quake/game.js";
-import { createQuakeClient } from "../src/games/quake/cl_game.js";
-import { quakeTempEntities } from "../src/games/quake/cl_tent.js";
+import { quakeClientGame } from "../src/games/quake/cl_game.js";
 import { Cbuf_AddText } from "../src/core/cmd.js";
 import { Mod_SetLoadClientAssets } from "../src/core/model.js";
 import { cls, SIGNONS } from "../src/games/quake/client.js";
@@ -360,10 +359,7 @@ export async function headless_init(opts = {}) {
     vid,
     renderer: null,
     // Quake's client half: its menus, HUD and temp entities
-    game: {
-      createClient: createQuakeClient,
-      protocol: { tempEntities: quakeTempEntities },
-    },
+    game: quakeClientGame,
     getPaletteTable: () => d_8to24table,
     VID_Init: (palette, gammaparm) =>
       VID_Init(palette, gammaparm, { headless: true }),
