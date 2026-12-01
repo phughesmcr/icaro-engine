@@ -20,8 +20,11 @@ that points its `/mp/lobby` here lists only rooms hosted in browsers.
   connection rate; see Abuse limits). `tests/cloudflare_lobby_gate_test.js`
   covers it.
 - `src/lobby_core.js`: the Durable Object's logic: hibernation-safe session
-  state, the alarm that drops silent hosts, TURN credentials.
-  `tests/cloudflare_lobby_test.js` runs it under Deno with a fake `ctx`.
+  state, the alarm that closes silent hosts and other stale sockets, TURN
+  credentials. A request can drop stale sessions too; the next alarm closes
+  their sockets, and a `LOBBY_HOST` or `LOBBY_JOIN` from one before then gets an
+  error and a close. `tests/cloudflare_lobby_test.js` runs it under Deno with a
+  fake `ctx`.
 
 ## Deploy
 
@@ -100,9 +103,10 @@ Three layers, from the edge in:
    Turnstile) or a `LOBBY_JOIN` for a live room.
 3. **The Durable Object** (`server/lobby_rtc.js`, `RTC_LOBBY_LIMITS`): rooms
    hosted, joins and missed joins per IP per minute, and frames per socket.
-   These live in its memory and start again when it hibernates, which is why the
-   two bindings exist. The caps on open sockets, rooms and joiners per IP always
-   hold, since they count live sockets.
+   Requests over 4 KB are refused (a `LOBBY_SIGNAL`, over 16 KB). The per-minute
+   limits live in its memory and start again when it hibernates, which is why
+   the two bindings exist. The caps on open sockets, rooms and joiners per IP
+   always hold, since they count live sockets.
 
 The bindings' counts are approximate and kept per Cloudflare location. Many
 players behind one address (a school, a mobile carrier's NAT) share a limit;

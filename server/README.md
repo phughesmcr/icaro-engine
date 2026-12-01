@@ -191,7 +191,9 @@ so the per-IP limits are unchanged for them.
   from the Cloudflare lobby. The client's WebRTC driver is `src/net_webrtc.js`
   and its lobby signaller `src/net_rtclobby.js`; Start Game's _Host on: This
   browser_ hosts such a room and Join Game takes its code (see
-  `docs/browser-hosted-rooms.md`).
+  `docs/browser-hosted-rooms.md`). Over WebTransport, a `LOBBY_JOIN` of such a
+  code only says to join over WebSocket, or that there is no such room; misses
+  count toward the same per-IP limit as WebSocket joins.
 - **Direct console connection:** In the Icaro Engine console, connect directly
   to a `game_server.js` instance:
 
