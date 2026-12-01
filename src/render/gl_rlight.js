@@ -1,17 +1,22 @@
 // Ported from: WinQuake/gl_rlight.c -- dynamic lighting
 
 import * as THREE from "three";
-import { DotProduct, Length, VectorCopy, VectorSubtract } from "./mathlib.ts";
-import { dlight_t, MAX_DLIGHTS, MAX_LIGHTSTYLES } from "./engine_defs.ts";
+import {
+  DotProduct,
+  Length,
+  VectorCopy,
+  VectorSubtract,
+} from "../core/mathlib.ts";
+import { dlight_t, MAX_DLIGHTS, MAX_LIGHTSTYLES } from "../core/engine_defs.ts";
 import {
   d_lightstylevalue,
   gl_flashblend,
   MAXLIGHTMAPS,
   r_framecount,
 } from "./glquake.js";
-import { r_frame } from "./r_bind.ts";
+import { r_frame } from "../core/r_bind.ts";
 import { GL_CreateDlightCoronaMaterial } from "./gl_materials.ts";
-import { r_origin } from "./render.js";
+import { r_origin } from "../core/render.js";
 
 // canonical definitions in engine_defs.js
 export { dlight_t, MAX_DLIGHTS };

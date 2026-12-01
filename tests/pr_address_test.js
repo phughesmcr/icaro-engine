@@ -1,7 +1,7 @@
 import { PR_ExecuteProgram } from "../src/core/pr_exec.js";
 import { server_context } from "../src/core/server_context.ts";
 import { OP_ADDRESS, OP_DONE } from "../src/core/pr_comp.js";
-import { ss_active, ss_loading } from "../src/games/quake/server.js";
+import { ss_active, ss_loading } from "../src/games/quake/server.ts";
 import {
   pr_functions,
   pr_globals_float,

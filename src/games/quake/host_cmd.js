@@ -124,7 +124,7 @@ import {
   set_host_client,
   sv,
   svs,
-} from "./server.js";
+} from "./server.ts";
 import {
   ca_connected,
   ca_dedicated,
@@ -141,7 +141,7 @@ import {
 } from "../../core/keys.js";
 import { hostname } from "../../core/net_main.js";
 import { SV_LinkEdict } from "./world.js";
-import { SV_BroadcastPrintf, SV_ClientPrintf } from "./sv_send.js";
+import { SV_BroadcastPrintf, SV_ClientPrintf } from "./sv_send.ts";
 import { server_context } from "../../core/server_context.ts";
 import { Loop_IsServerSocket } from "../../core/net_loop.js";
 import { COM_EnsureFile, COM_FindFile } from "../../core/pak.js";

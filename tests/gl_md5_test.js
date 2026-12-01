@@ -4,16 +4,16 @@
 // data must never be committed.
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/core/gl_rsurf.js");
+await import("../src/render/gl_rsurf.js");
 
 const gl_model = await import("../src/core/gl_model.js");
-const gl_mesh = await import("../src/core/gl_mesh.js");
-const gl_md5 = await import("../src/core/gl_md5.js");
+const gl_mesh = await import("../src/render/gl_mesh.js");
+const gl_md5 = await import("../src/render/gl_md5.js");
 const { cl, cl_entities } = await import(
   "../src/games/quake/client.js"
 );
-const gl_rmisc = await import("../src/core/gl_rmisc.js");
-const { r_avertexnormals } = await import("../src/core/anorm_dots.ts");
+const gl_rmisc = await import("../src/render/gl_rmisc.js");
+const { r_avertexnormals } = await import("../src/render/anorm_dots.ts");
 const { COM_SetModified, com_modified, Con_SetPrintFunctions } = await import(
   "../src/core/common.js"
 );

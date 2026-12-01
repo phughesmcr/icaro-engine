@@ -37,7 +37,7 @@ import {
   SV_SpawnServer,
 } from "../src/games/quake/sv_main.js";
 import { SV_Physics, SV_SetFrametime } from "../src/games/quake/sv_phys.js";
-import { FL_MONSTER, sv, svs } from "../src/games/quake/server.js";
+import { FL_MONSTER, sv, svs } from "../src/games/quake/server.ts";
 import { Mod_Init, R_InitTextures } from "../src/core/gl_model.js";
 import {
   Sys_DoubleTime,

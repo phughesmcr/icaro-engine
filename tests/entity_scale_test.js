@@ -5,7 +5,7 @@
 // parser. The 666/999 U_SCALE and B_SCALE reads are in protocol_icaro_test.js.
 
 // Bootstrap the client renderer graph in its established safe import order.
-await import("../src/core/gl_rsurf.js");
+await import("../src/render/gl_rsurf.js");
 
 const common = await import("../src/core/common.js");
 const net = await import("../src/core/net.js");
@@ -39,7 +39,7 @@ const { PR_AllocEdicts, pr_extfields } = await import(
 );
 const { PR_SetSV, PR_SetStringsData, pr_strings_data, sv: progs_sv } =
   await import("../src/core/progs.js");
-const { client_t, sv, svs } = await import("../src/games/quake/server.js");
+const { client_t, sv, svs } = await import("../src/games/quake/server.ts");
 const {
   SV_EntScale,
   SV_SendServerinfo,

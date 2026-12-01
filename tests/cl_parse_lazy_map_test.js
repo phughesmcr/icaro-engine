@@ -3,7 +3,7 @@
 // the map, not sign on as a player with no world.
 
 // Bootstrap the client renderer graph in its established safe import order.
-await import("../src/core/gl_rsurf.js");
+await import("../src/render/gl_rsurf.js");
 
 const { CL_ParseServerMessage, cl_icaro } = await import(
   "../src/games/quake/cl_parse.js"
@@ -12,7 +12,7 @@ const { cl, cls, ca_connected, ca_disconnected } = await import(
   "../src/games/quake/client.js"
 );
 const { SV_SendServerinfo } = await import("../src/games/quake/sv_main.js");
-const { client_t, sv, svs } = await import("../src/games/quake/server.js");
+const { client_t, sv, svs } = await import("../src/games/quake/server.ts");
 const net = await import("../src/core/net.js");
 const {
   MSG_WriteByte,

@@ -42,7 +42,7 @@ import {
   SOLID_TRIGGER,
   sv,
   svs,
-} from "../src/games/quake/server.js";
+} from "../src/games/quake/server.ts";
 import {
   SV_FatPVS,
   SV_StartSound,

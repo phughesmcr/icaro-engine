@@ -45,7 +45,7 @@ import {
   SOLID_SLIDEBOX,
   sv,
   svs,
-} from "../src/games/quake/server.js";
+} from "../src/games/quake/server.ts";
 import {
   SV_EmitPacketEntities,
   SV_SetStateSolid,

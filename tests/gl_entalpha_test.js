@@ -5,7 +5,7 @@
 
 const THREE = await import("three");
 const { R_EntAlpha_ApplyMesh, R_EntAlpha_IsClone } = await import(
-  "../src/core/gl_entalpha.js"
+  "../src/render/gl_entalpha.js"
 );
 const { ENTALPHA_DEFAULT, ENTALPHA_ONE, ENTALPHA_ENCODE, ENTALPHA_DECODE } =
   await import("../src/games/quake/protocol.js");

@@ -3,9 +3,9 @@
 // gl_rdebug.js and vid.js VID_SetScaleDivisor).
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/core/gl_rsurf.js");
+await import("../src/render/gl_rsurf.js");
 
-const gl_rmisc = await import("../src/core/gl_rmisc.js");
+const gl_rmisc = await import("../src/render/gl_rmisc.js");
 const common = await import("../src/core/common.js");
 const cmd = await import("../src/core/cmd.js");
 const consolejs = await import("../src/core/console.js");
@@ -14,16 +14,16 @@ const vid = await import("../src/platform/browser/vid.js");
 const { R_ScaleDivisor, r_scale, VID_DynResFrame, vid_dynres } = await import(
   "../src/core/vid_dynres.js"
 );
-const softemu = await import("../src/core/gl_softemu.js");
-const pp = await import("../src/core/gl_postprocess.js");
+const softemu = await import("../src/render/gl_softemu.js");
+const pp = await import("../src/render/gl_postprocess.js");
 const { R_BBoxColor, R_ShowTrisMode } = await import(
-  "../src/core/gl_rdebug.js"
+  "../src/render/gl_rdebug.js"
 );
 const { R_GammaCorrect, R_PostprocessOwnsBlend } = await import(
-  "../src/core/gl_gamma.js"
+  "../src/render/gl_gamma.js"
 );
 await import("../src/games/quake/view.js");
-const { gl_polyblend } = await import("../src/core/glquake.js");
+const { gl_polyblend } = await import("../src/render/glquake.js");
 const { mod_alias, mod_brush, mod_sprite } = await import(
   "../src/core/mod_types.ts"
 );

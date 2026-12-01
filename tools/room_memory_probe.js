@@ -53,7 +53,7 @@ const { PR_Init } = await import("../src/core/pr_edict.js");
 const { SV_Init, SV_SpawnServer } = await import(
   "../src/games/quake/sv_main.js"
 );
-const { svs, sv, client_t } = await import("../src/games/quake/server.js");
+const { svs, sv, client_t } = await import("../src/games/quake/server.ts");
 const { Mod_Init, R_InitTextures } = await import("../src/core/gl_model.js");
 const { NET_Init } = await import("../src/core/net_main.js");
 sample("engine modules imported");

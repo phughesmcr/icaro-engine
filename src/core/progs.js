@@ -8,7 +8,7 @@ import { server_context } from "./server_context.ts";
 
 /**
  * Game-layer QuakeC VM profile (docs/architecture-plan.md step 9, G3).
- * Registered by the game layer (progdefs.js, pr_cmds.js, server.js,
+ * Registered by the game layer (progdefs.js, pr_cmds.js, server.ts,
  * sv_main.js, world.js) before loading progs.dat.
  */
 export const pr_profile = {
@@ -25,6 +25,7 @@ export const pr_profile = {
   unlinkEdict: null,
   reserveSignonSpace: null,
   // pr_cmds.c PF_changeyaw, which sv_move.c SV_StepDirection calls directly
+  /** @type {(() => void) | null} */
   changeyaw: null,
   ss_active: 1,
   qexQuadLight: 16,

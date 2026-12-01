@@ -57,7 +57,7 @@ import {
   set_host_client,
   sv,
   svs,
-} from "../../src/games/quake/server.js";
+} from "../../src/games/quake/server.ts";
 import { MAX_NET_DRIVERS, net_drivers } from "../../src/core/net.js";
 import {
   Mod_Init,
@@ -325,7 +325,7 @@ function driveClients(frame) {
 // Client half: parse the datagrams client 0 was sent, then replay commands
 let C = null;
 async function initClient() {
-  await import("../../src/core/gl_rsurf.js"); // the client graph's safe import order
+  await import("../../src/render/gl_rsurf.js"); // the client graph's safe import order
   C = {
     parse: await import("../../src/games/quake/cl_parse.js"),
     client: await import("../../src/games/quake/client.js"),

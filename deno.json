@@ -77,7 +77,7 @@
     "smoke": "node tools/browser/smoke.js",
     "perf": "node tools/browser/perf.js",
     "agent-mcp": "deno run --no-prompt --allow-read=static server/agent_mcp.ts",
-    "check": "deno check main.js src/platform/*.ts src/platform/desktop/*.ts src/core/*.ts server/game_server.js server/lobby_server.js server/agent_mcp.ts server/room_process_manager.ts server/net_websocket_server.ts desktop/main.js cloudflare/client/build.js tools/fetch_data.js tools/layer_graph.js tests/net_channel_test.ts tests/net_webtransport_server_test.ts tests/quic_listen_test.ts tests/desktop_adapter_test.ts",
+    "check": "deno check main.js src/platform/*.ts src/platform/desktop/*.ts src/core/*.ts src/render/*.ts server/game_server.js server/lobby_server.js server/agent_mcp.ts server/room_process_manager.ts server/net_websocket_server.ts desktop/main.js cloudflare/client/build.js tools/fetch_data.js tools/layer_graph.js tests/net_channel_test.ts tests/net_webtransport_server_test.ts tests/quic_listen_test.ts tests/desktop_adapter_test.ts",
     "ci": "deno fmt --check && deno task test && deno task lint && deno task check",
     "fetch-data": "deno run --no-prompt --allow-net=github.com,release-assets.githubusercontent.com --allow-read=static/librequake --allow-write=static/librequake tools/fetch_data.js",
     "layers": "deno run --allow-read=. --allow-write=tools/layer_baseline.txt tools/layer_graph.js",

@@ -1,5 +1,5 @@
 // Comprehensive unit tests for the unified Three.js r187 TSL NodeMaterial
-// architecture (src/core/gl_materials.ts), WebGPURenderer configuration,
+// architecture (src/render/gl_materials.ts), WebGPURenderer configuration,
 // WebGPU device-lost handling, and strict architectural invariants (zero
 // onBeforeCompile, GL_PatchShader, ShaderMaterial, renderer.properties, or
 // PointLight bucket hacks anywhere in src/).
@@ -46,7 +46,7 @@ import {
   GL_SetTurbTime,
   GL_SetWaterWarpTime,
   GL_UpdateWorldMaterialTextures,
-} from "../src/core/gl_materials.ts";
+} from "../src/render/gl_materials.ts";
 import {
   GL_ContextLoss_Init,
   GL_ContextLoss_Reset,

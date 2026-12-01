@@ -163,8 +163,8 @@ import {
   ss_loading,
   sv,
   svs,
-} from "./server.js";
-import { host_timing, realtime, sv_player } from "./server.js";
+} from "./server.ts";
+import { host_timing, realtime, sv_player } from "./server.ts";
 import { hostname } from "../../core/net_main.js";
 import {
   NET_CanSendMessage,
@@ -180,7 +180,7 @@ import {
   set_net_activeconnections,
 } from "../../core/net.js";
 import { server_context } from "../../core/server_context.ts";
-import { SV_ClearDatagramMarks, SV_CopyServerDatagram } from "./sv_send.js";
+import { SV_ClearDatagramMarks, SV_CopyServerDatagram } from "./sv_send.ts";
 import { COM_LoadFile } from "../../core/pak.js";
 import { DotProduct, VectorAdd, VectorCopy } from "../../core/mathlib.ts";
 import { Mod_ForName, Mod_LeafPVS } from "../../core/model.js";
@@ -230,13 +230,13 @@ import {
 import { PR_ExecuteProgram } from "../../core/pr_exec.js";
 import { sv_altnoclip, SV_SetIdealPitch } from "./sv_user.js";
 
-// Moved to sv_send.js; re-exported under their old home
+// Moved to sv_send.ts; re-exported under their old home
 export {
   SV_CopyServerDatagram,
   SV_LocalSound,
   SV_StartParticle,
   SV_StartSound,
-} from "./sv_send.js";
+} from "./sv_send.ts";
 
 // Module-level state
 

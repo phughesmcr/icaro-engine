@@ -10,6 +10,9 @@ import {
   packet_entities_t,
 } from "./quakedef.js";
 import { sizebuf_t } from "../../core/common.js";
+import type { edict_t } from "../../core/progs.js";
+import type { model_t } from "../../core/mod_types.ts";
+import type { qsocket_t } from "../../core/net.js";
 import { PE_UPDATE_BACKUP } from "./protocol.js";
 import "./progdefs.js";
 import { PR_RegisterProfile } from "../../core/progs.js";
@@ -36,6 +39,13 @@ export const PRESPAWN_SIGNONMSG = 3;
 // server_static_t -- persistant server info
 
 export class server_static_t {
+  declare maxclients: number;
+  declare maxclientslimit: number;
+  declare clients: client_t[] | null;
+  declare serverflags: number;
+  declare changelevel_issued: boolean;
+  declare spawncount: number;
+
   constructor() {
     this.maxclients = 0;
     this.maxclientslimit = 0;
@@ -52,6 +62,32 @@ export class server_static_t {
 // server_t -- local server state
 
 export class server_t {
+  declare active: boolean;
+  declare paused: boolean;
+  declare loadgame: boolean;
+  declare nomonsters: boolean;
+  declare time: number;
+  declare lastcheck: number;
+  declare lastchecktime: number;
+  declare name: string;
+  declare modelname: string;
+  declare worldmodel: model_t | null;
+  declare model_precache: (string | null)[];
+  declare models: (model_t | null)[];
+  declare sound_precache: (string | null)[];
+  declare lightstyles: (string | null)[];
+  declare num_edicts: number;
+  declare max_edicts: number;
+  declare edicts: edict_t[] | null;
+  declare state: number;
+  declare datagram: sizebuf_t;
+  declare datagram_buf: Uint8Array;
+  declare reliable_datagram: sizebuf_t;
+  declare reliable_datagram_buf: Uint8Array;
+  declare signon: sizebuf_t | null;
+  declare num_signon_buffers: number;
+  declare signon_buffers: sizebuf_t[];
+
   constructor() {
     this.active = false; // false if only a net client
 
@@ -95,6 +131,9 @@ export class server_t {
 // Ported from: QW/server/server.h
 
 export class client_frame_t {
+  declare senttime: number;
+  declare entities: packet_entities_t;
+
   constructor() {
     this.senttime = 0;
     this.entities = new packet_entities_t();
@@ -107,6 +146,39 @@ export const NUM_PING_TIMES = 16;
 export const NUM_SPAWN_PARMS = 16;
 
 export class client_t {
+  declare active: boolean;
+  declare spawned: boolean;
+  declare dropasap: boolean;
+  declare privileged: boolean;
+  declare sendsignon: number;
+  declare signonidx: number;
+  declare last_message: number;
+  declare netconnection: qsocket_t | null;
+  declare cmd: { forwardmove: number; sidemove: number; upmove: number };
+  declare wishdir: Float32Array;
+  declare message: sizebuf_t;
+  declare msgbuf: Uint8Array;
+  declare edict: edict_t | null;
+  declare name: string;
+  declare colors: number;
+  declare ping_times: Float32Array;
+  declare num_pings: number;
+  declare localtime: number;
+  declare whensaid: Float64Array;
+  declare whensaidhead: number;
+  declare lockedtill: number;
+  declare lastnametime: number;
+  declare lastnamecount: number;
+  declare lastcolortime: number;
+  declare lastcolorcount: number;
+  declare spawn_parms: Float32Array;
+  declare old_frags: number;
+  declare old_ping: number;
+  declare delta_sequence: number;
+  declare outgoing_sequence: number;
+  declare pe_cursor: number;
+  declare frames: client_frame_t[];
+
   constructor() {
     this.active = false; // false = client is free
     this.spawned = false; // false = don't send datagrams
@@ -246,14 +318,14 @@ export const coop = new cvar_t("coop", "0"); // 0 or 1
 export const svs = new server_static_t(); // persistant server info
 export const sv = new server_t(); // local server
 
-export let host_client = null; // current client being processed
-export function set_host_client(v) {
+export let host_client: client_t | null = null; // current client being processed
+export function set_host_client(v: client_t | null) {
   host_client = v;
 }
 
 // sv_user.c: the edict of host_client, set by SV_RunClients
-export let sv_player = null;
-export function set_sv_player(v) {
+export let sv_player: edict_t | null = null;
+export function set_sv_player(v: edict_t | null) {
   sv_player = v;
 }
 

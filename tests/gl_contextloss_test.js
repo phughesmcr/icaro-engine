@@ -1,9 +1,9 @@
 // Bootstrap the renderer's existing circular module graph in its safe order.
-const gl_rsurf = await import("../src/core/gl_rsurf.js");
-const gl_rmain = await import("../src/core/gl_rmain.js");
+const gl_rsurf = await import("../src/render/gl_rsurf.js");
+const gl_rmain = await import("../src/render/gl_rmain.js");
 const { cl } = await import("../src/games/quake/client.js");
 const loss = await import("../src/platform/browser/gl_contextloss.js");
-const postprocess = await import("../src/core/gl_postprocess.js");
+const postprocess = await import("../src/render/gl_postprocess.js");
 const gl_screen = await import("../src/games/quake/gl_screen.js");
 const console_ = await import("../src/core/console.js");
 const cmd = await import("../src/core/cmd.js");

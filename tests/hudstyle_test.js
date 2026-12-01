@@ -2,7 +2,7 @@
 // hudstyle 2): its registration and values, the view under the modern HUD,
 // and the modern HUD's canvas scale (sbar.js Sbar2_CanvasScale).
 
-await import("../src/core/gl_rsurf.js");
+await import("../src/render/gl_rsurf.js");
 globalThis.window = { devicePixelRatio: 1 }; // gl_draw.js sizes the virtual screen from it
 
 const scr = await import("../src/games/quake/gl_screen.js");

@@ -53,7 +53,7 @@ import {
   progs,
   sv as progs_sv,
 } from "../src/core/progs.js";
-import { SOLID_BBOX, ss_active, sv } from "../src/games/quake/server.js";
+import { SOLID_BBOX, ss_active, sv } from "../src/games/quake/server.ts";
 import {
   MOVE_NORMAL,
   SV_ClearWorld,

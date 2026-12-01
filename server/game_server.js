@@ -46,7 +46,7 @@ import {
 } from "../src/games/quake/sv_main.js";
 import { SV_Physics, SV_SetFrametime } from "../src/games/quake/sv_phys.js";
 import { SV_RunClients } from "../src/games/quake/sv_user.js";
-import { client_t, sv, svs } from "../src/games/quake/server.js";
+import { client_t, sv, svs } from "../src/games/quake/server.ts";
 import {
   Mod_Init,
   Mod_SetLoadClientAssets,

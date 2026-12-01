@@ -4,7 +4,7 @@
 
 // vid.js alone hits a pre-existing import cycle (render.js vrect_t TDZ);
 // load the renderer graph in its safe order first.
-await import("../src/core/gl_rsurf.js");
+await import("../src/render/gl_rsurf.js");
 
 const { Check_Gamma, Check_Gamma_Palette } = await import(
   "../src/platform/browser/vid.js"
@@ -16,16 +16,16 @@ const {
   R_GammaCorrect,
   R_GammaValue,
   R_PostprocessWanted,
-} = await import("../src/core/gl_gamma.js");
+} = await import("../src/render/gl_gamma.js");
 const {
   R_PostprocessBeginView,
   R_PostprocessContextRestored,
   R_PostprocessEndView,
   R_PostprocessPending,
   R_PostprocessSource,
-} = await import("../src/core/gl_postprocess.js");
+} = await import("../src/render/gl_postprocess.js");
 const { v_contrast } = await import("../src/games/quake/view.js");
-const { r_waterwarp } = await import("../src/core/glquake.js");
+const { r_waterwarp } = await import("../src/render/glquake.js");
 // The renderer reads gamma and contrast from the frame, which V_RenderView
 // fills from the cvars; these tests write the frame directly.
 const { TR_BindClient, cl_frame } = await import("./render_bind.js");

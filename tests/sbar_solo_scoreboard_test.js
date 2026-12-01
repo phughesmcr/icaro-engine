@@ -2,7 +2,7 @@
 // kills and secrets either side, the skill between them, and the level title
 // centred above, scrolling when it is wider than the bar.
 
-await import("../src/core/gl_rsurf.js");
+await import("../src/render/gl_rsurf.js");
 globalThis.window = { devicePixelRatio: 1 }; // gl_draw.js sizes the virtual screen from it
 
 const sbar = await import("../src/games/quake/sbar.js");

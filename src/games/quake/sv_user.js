@@ -11,7 +11,7 @@ import {
 import { key_dest, key_game } from "../../core/keys.js";
 import { NET_GetMessage } from "../../core/net_main.js";
 import { server_context } from "../../core/server_context.ts";
-import { host_client, set_host_client } from "./server.js";
+import { host_client, set_host_client } from "./server.ts";
 import { V_CalcRoll as _V_CalcRoll } from "./v_roll.js";
 import {
   clc_delta,
@@ -103,9 +103,9 @@ let onground = false;
 
 let cmd = { forwardmove: 0, sidemove: 0, upmove: 0 };
 
-// host_client is server.js's, key_dest keys.js's; re-exported under their
+// host_client is server.ts's, key_dest keys.js's; re-exported under their
 // old names here
-export { host_client } from "./server.js";
+export { host_client } from "./server.ts";
 export { key_game } from "../../core/keys.js";
 export { src_client } from "../../core/cmd.js";
 

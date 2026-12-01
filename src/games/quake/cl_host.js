@@ -31,7 +31,7 @@ import {
   NET_QueryRooms,
   NET_RoomURL,
 } from "../../core/net_main.js";
-import { sv, svs } from "./server.js";
+import { sv, svs } from "./server.ts";
 import { ca_connected, cl, cls, SIGNONS } from "./client.js";
 import {
   cl_color,

@@ -3,7 +3,7 @@
 
 import { sizebuf_t, SZ_Clear } from "../src/core/common.js";
 import { svc_stufftext } from "../src/games/quake/protocol.js";
-import { sv } from "../src/games/quake/server.js";
+import { sv } from "../src/games/quake/server.ts";
 import { sv_edgefriction, sv_maxvelocity } from "../src/games/quake/sv_phys.js";
 import {
   SV_CheckMovevars,

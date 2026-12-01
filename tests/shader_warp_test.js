@@ -4,9 +4,9 @@
 // drawing a water surface sets the wrapped turbulence clock without CPU UV
 // uploads.
 
-const gl_rsurf = await import("../src/core/gl_rsurf.js");
-const gl_rmain = await import("../src/core/gl_rmain.js");
-const gl_materials = await import("../src/core/gl_materials.ts");
+const gl_rsurf = await import("../src/render/gl_rsurf.js");
+const gl_rmain = await import("../src/render/gl_rmain.js");
+const gl_materials = await import("../src/render/gl_materials.ts");
 const THREE = await import("three");
 const { cl } = await import("../src/games/quake/client.js");
 const { TR_BindClient } = await import("./render_bind.js");
@@ -38,7 +38,7 @@ function turbTslS(os, ot, time) {
 }
 
 Deno.test("the turbulence expression matches EmitWaterPolys and turbsin", async () => {
-  const { turbsin } = await import("../src/core/gl_warp.js");
+  const { turbsin } = await import("../src/render/gl_warp.js");
   const TURBSCALE = 256.0 / (2 * Math.PI);
 
   for (const os of [0, 13.5, -200, 1024.25]) {

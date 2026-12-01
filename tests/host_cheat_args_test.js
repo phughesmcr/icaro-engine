@@ -4,7 +4,7 @@
 
 import { TD_Mount } from "./test_data.js";
 
-await import("../src/core/gl_rsurf.js");
+await import("../src/render/gl_rsurf.js");
 const common = await import("../src/core/common.js");
 await import("../src/core/pak.js");
 const cmd = await import("../src/core/cmd.js");
@@ -16,7 +16,7 @@ const progs = await import("../src/core/progs.js");
 const sv_main = await import("../src/games/quake/sv_main.js");
 const sv_phys = await import("../src/games/quake/sv_phys.js");
 const gl_model = await import("../src/core/gl_model.js");
-const server = await import("../src/games/quake/server.js");
+const server = await import("../src/games/quake/server.ts");
 const client = await import("../src/games/quake/client.js");
 const q = await import("../src/games/quake/quakedef.js");
 const consolejs = await import("../src/core/console.js");

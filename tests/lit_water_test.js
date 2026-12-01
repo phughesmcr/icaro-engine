@@ -4,8 +4,8 @@
 // commercial data must never be committed.
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-const gl_rsurf = await import("../src/core/gl_rsurf.js");
-const gl_rmain = await import("../src/core/gl_rmain.js");
+const gl_rsurf = await import("../src/render/gl_rsurf.js");
+const gl_rmain = await import("../src/render/gl_rmain.js");
 const gl_model = await import("../src/core/gl_model.js");
 const bspfile = await import("../src/core/bspfile.ts");
 const { cl } = await import("../src/games/quake/client.js");

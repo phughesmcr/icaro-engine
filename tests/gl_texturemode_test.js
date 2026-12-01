@@ -3,10 +3,10 @@
 import { TD_Mount } from "./test_data.js";
 
 // Bootstrap the renderer's circular module graph in its safe order.
-await import("../src/core/gl_rsurf.js");
+await import("../src/render/gl_rsurf.js");
 
 const gl_draw = await import("../src/core/gl_draw.js");
-const glquake = await import("../src/core/glquake.js");
+const glquake = await import("../src/render/glquake.js");
 const cmd = await import("../src/core/cmd.js");
 const THREE = await import("three");
 const { TR_BindClient } = await import("./render_bind.js");

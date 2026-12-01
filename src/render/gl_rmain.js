@@ -5,7 +5,7 @@
 import { URL_SAFE } from "../platform/trust.ts";
 import * as THREE from "three";
 import { Sys_FloatTime } from "../platform/sys.ts";
-import { Con_Printf } from "./common.js";
+import { Con_Printf } from "../core/common.js";
 import {
   getXRRig,
   isXRActive,
@@ -41,7 +41,7 @@ import {
   R_ShowTris,
   r_showtris,
 } from "./gl_rdebug.js";
-import { VID_DynResInit } from "./vid_dynres.js";
+import { VID_DynResInit } from "../core/vid_dynres.js";
 import {
   entity_t,
   r_nolerp_list,
@@ -50,8 +50,8 @@ import {
   vpn,
   vright,
   vup,
-} from "./render.js";
-import { Cvar_RegisterVariable, Cvar_SetValue } from "./cvar.js";
+} from "../core/render.js";
+import { Cvar_RegisterVariable, Cvar_SetValue } from "../core/cvar.js";
 import {
   AngleVectors,
   BoxOnPlaneSide,
@@ -63,7 +63,7 @@ import {
   VectorCopy,
   VectorNormalize,
   VectorSubtract,
-} from "./mathlib.ts";
+} from "../core/mathlib.ts";
 import {
   GL_BuildLightmaps as GL_BuildLightmaps_rsurf,
   R_CleanupWaterMeshes as R_CleanupWaterMeshes_rsurf,
@@ -85,15 +85,15 @@ import {
   PLANE_X,
   PLANE_Y,
   PLANE_Z,
-} from "./bspfile.ts";
+} from "../core/bspfile.ts";
 import {
   ENTALPHA_ZERO,
   ENTSCALE_DECODE,
   MAX_DLIGHTS,
   MAX_VISEDICTS,
-} from "./engine_defs.ts";
-import { r_frame, r_world } from "./r_bind.ts";
-import { mplane_t } from "./mod_types.ts";
+} from "../core/engine_defs.ts";
+import { r_frame, r_world } from "../core/r_bind.ts";
+import { mplane_t } from "../core/mod_types.ts";
 import {
   Mod_EnhancedAliasHeader,
   Mod_PointInLeaf,
@@ -103,7 +103,7 @@ import {
   SPR_VP_PARALLEL,
   SPR_VP_PARALLEL_ORIENTED,
   SPR_VP_PARALLEL_UPRIGHT,
-} from "./gl_model.js";
+} from "../core/gl_model.js";
 import {
   lightcolor,
   lightspot,

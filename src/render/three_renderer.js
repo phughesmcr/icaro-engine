@@ -1,9 +1,9 @@
 // Not in C. The three.js implementation of the Renderer port
 // (docs/engine-interfaces.md 2.1 to 2.5): one object over the existing
 // renderer modules, which the client reaches only through the port. Only
-// src/app/render_browser.js imports this module; 2F moves it to src/render/.
+// src/app/render_browser.js imports this module.
 
-import { R_BindScene, R_SetDebugServer, r_world } from "./r_bind.ts";
+import { R_BindScene, R_SetDebugServer, r_world } from "../core/r_bind.ts";
 import {
   camera,
   R_BeginView,
@@ -35,15 +35,15 @@ import {
   R_RunParticleEffect,
   R_TeleportSplash,
 } from "./r_part.js";
-import { r_origin, vpn, vright, vup } from "./render.js";
+import { r_origin, vpn, vright, vup } from "../core/render.js";
 import { GL_UpdateTextureFiltering, r_framecount } from "./glquake.js";
 import { GL_ModelUploader } from "./gl_model_upload.js";
 import { R_WarpScreen } from "./gl_screenwarp.js";
 import { R_GammaCorrect } from "./gl_gamma.js";
-import { DynRes_Held, VID_DynResFrame } from "./vid_dynres.js";
+import { DynRes_Held, VID_DynResFrame } from "../core/vid_dynres.js";
 import { isXRActive, vid_vsync } from "../platform/vid_state.ts";
 
-/** @type {import("./render_port.ts").RenderSession} */
+/** @type {import("../core/render_port.ts").RenderSession} */
 const session = {
   newMap: R_NewMap,
   clearMemory: D_FlushCaches,
@@ -55,7 +55,7 @@ const session = {
   setDebugServer: R_SetDebugServer,
 };
 
-/** @type {import("./render_port.ts").ParticleSink} */
+/** @type {import("../core/render_port.ts").ParticleSink} */
 const particles = {
   runParticleEffect: R_RunParticleEffect,
   rocketTrail: R_RocketTrail,
@@ -68,7 +68,7 @@ const particles = {
   clear: R_ClearParticles,
 };
 
-/** @type {import("./render_port.ts").RenderFeedback} */
+/** @type {import("../core/render_port.ts").RenderFeedback} */
 const feedback = {
   r_origin,
   vpn,
@@ -79,7 +79,7 @@ const feedback = {
   },
 };
 
-/** @type {import("./render_port.ts").Renderer} */
+/** @type {import("../core/render_port.ts").Renderer} */
 const renderer = {
   bind: R_BindScene,
   init() {

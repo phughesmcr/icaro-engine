@@ -2,12 +2,12 @@
 // driver wired to the real net_main socket pool, plus raw-client helpers.
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/core/gl_rsurf.js");
+await import("../src/render/gl_rsurf.js");
 
 export const server = await import("../server/net_webtransport_server.ts");
 export const netMain = await import("../src/core/net_main.js");
 export const net = await import("../src/core/net.js");
-export const { svs } = await import("../src/games/quake/server.js");
+export const { svs } = await import("../src/games/quake/server.ts");
 const { createFakeWebTransportPair, delay, waitFor } = await import(
   "./fake_webtransport.js"
 );

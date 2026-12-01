@@ -4,7 +4,7 @@
 // peer connections (tests/fake_webrtc.js).
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/core/gl_rsurf.js");
+await import("../src/render/gl_rsurf.js");
 
 const rtc = await import("../src/platform/browser/net_webrtc.js");
 const netMain = await import("../src/core/net_main.js");
@@ -13,7 +13,7 @@ const { NET_RegisterBrowserTransports } = await import(
 );
 NET_RegisterBrowserTransports();
 const net = await import("../src/core/net.js");
-const { sv, svs } = await import("../src/games/quake/server.js");
+const { sv, svs } = await import("../src/games/quake/server.ts");
 const { cvar_t, Cvar_FindVar, Cvar_RegisterVariable, Cvar_Set } = await import(
   "../src/core/cvar.js"
 );

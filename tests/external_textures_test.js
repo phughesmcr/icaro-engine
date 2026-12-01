@@ -5,10 +5,10 @@
 // be committed.
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/core/gl_rsurf.js");
+await import("../src/render/gl_rsurf.js");
 
 const gl_model = await import("../src/core/gl_model.js");
-const upload = await import("../src/core/gl_model_upload.js");
+const upload = await import("../src/render/gl_model_upload.js");
 const { Image_FindExternal } = await import("../src/core/image.js");
 const { COM_AddPack } = await import("../src/core/pak.js");
 const { vid } = await import("../src/platform/browser/vid.js");

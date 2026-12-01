@@ -1,7 +1,7 @@
 // Tests for con_logcenterprint (johnfitz/Ironwail Con_LogCenterPrint):
 // centerprints echoed to the console between Quake bars.
 
-await import("../src/core/gl_rsurf.js");
+await import("../src/render/gl_rsurf.js");
 const cmd = await import("../src/core/cmd.js");
 const con = await import("../src/core/console.js");
 const scr = await import("../src/games/quake/gl_screen.js");

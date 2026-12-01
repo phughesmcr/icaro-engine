@@ -15,6 +15,8 @@ import {
   SZ_Write,
 } from "../../core/common.js";
 import { NUM_FOR_EDICT } from "../../core/progs.js";
+import type { edict_t } from "../../core/progs.js";
+import type { sizebuf_t } from "../../core/sz.ts";
 import { server_context } from "../../core/server_context.ts";
 import { MAX_DATAGRAM, MAX_SOUNDS } from "./quakedef.js";
 import {
@@ -29,7 +31,8 @@ import {
   svc_print,
   svc_sound,
 } from "./protocol.js";
-import { host_client, sv, svs } from "./server.js";
+import { host_client, sv, svs } from "./server.ts";
+import type { client_t } from "./server.ts";
 
 // EVENT MESSAGES
 
@@ -80,7 +83,7 @@ function SV_MarkDatagram() {
  * Otherwise the longest run of whole chunks from its start that fits is
  * copied, so the frame's first sounds and particles still reach the client.
  */
-export function SV_CopyServerDatagram(msg) {
+export function SV_CopyServerDatagram(msg: sizebuf_t) {
   const datagram = sv.datagram;
 
   // copy the server datagram if there is space
@@ -113,7 +116,12 @@ export function SV_CopyServerDatagram(msg) {
 }
 
 /** Make sure the event gets sent to all clients */
-export function SV_StartParticle(org, dir, color, count) {
+export function SV_StartParticle(
+  org: ArrayLike<number>,
+  dir: ArrayLike<number>,
+  color: number,
+  count: number,
+) {
   // C checks MAX_DATAGRAM-16, the size of the message with 2-byte coords.
   // PROTOCOL_ICARO's coords are 4 bytes, so the message is 18.
   if (sv.datagram.cursize > MAX_DATAGRAM - 18) {
@@ -149,7 +157,13 @@ export function SV_StartParticle(org, dir, color, count) {
  * An attenuation of 0 will play full volume everywhere in the level.
  * Larger attenuations will drop off. (max 4 attenuation)
  */
-export function SV_StartSound(entity, channel, sample, volume, attenuation) {
+export function SV_StartSound(
+  entity: edict_t,
+  channel: number,
+  sample: string,
+  volume: number,
+  attenuation: number,
+) {
   // C calls Sys_Error for these. Like Ironwail, Host_Error: a bad QuakeC
   // sound() call ends the map, not the program.
 
@@ -244,7 +258,7 @@ export function SV_StartSound(entity, channel, sample, volume, attenuation) {
 // SV_LocalSound - for 2021 rerelease
 //
 // Ported from Ironwail's sv_main.c.
-export function SV_LocalSound(client, sample) {
+export function SV_LocalSound(client: client_t, sample: string) {
   let sound_num;
   for (
     sound_num = 1;
@@ -282,11 +296,12 @@ export function SV_LocalSound(client, sample) {
 // PRINTS (host.c)
 
 /** Sends text across to be displayed */
-export function SV_ClientPrintf(fmt, ...args) {
+export function SV_ClientPrintf(fmt: string, ...args: unknown[]) {
   // Format the string
   let msg = fmt;
   if (args.length > 0) {
-    msg = fmt.replace(/%s/g, () => args.shift() || "");
+    // String() is the ToString replace() applies to the callback's result.
+    msg = fmt.replace(/%s/g, () => String(args.shift() || ""));
   }
 
   // Write to host_client's message buffer
@@ -297,18 +312,19 @@ export function SV_ClientPrintf(fmt, ...args) {
 }
 
 /** Sends text to all active clients */
-export function SV_BroadcastPrintf(fmt, ...args) {
+export function SV_BroadcastPrintf(fmt: string, ...args: unknown[]) {
   // Format the string
   let msg = fmt;
   if (args.length > 0) {
-    msg = fmt.replace(/%s/g, () => args.shift() || "");
+    // String() is the ToString replace() applies to the callback's result.
+    msg = fmt.replace(/%s/g, () => String(args.shift() || ""));
   }
 
   // C writes only to spawned clients; a listen server's own player gets the
   // line through its client connection, so there is no local echo here.
   // Write to all active clients
   for (let i = 0; i < svs.maxclients; i++) {
-    const client = svs.clients[i];
+    const client = svs.clients![i];
     if (client == null || !client.active || !client.spawned) continue;
     MSG_WriteByte(client.message, svc_print);
     MSG_WriteString(client.message, msg);

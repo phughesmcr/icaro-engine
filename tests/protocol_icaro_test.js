@@ -16,7 +16,7 @@ import { TD_Mount } from "./test_data.js";
 import { server_context } from "../src/core/server_context.ts";
 
 // Bootstrap the client renderer graph in its established safe import order.
-await import("../src/core/gl_rsurf.js");
+await import("../src/render/gl_rsurf.js");
 
 const common = await import("../src/core/common.js");
 const net = await import("../src/core/net.js");
@@ -121,7 +121,9 @@ const { CL_ParseServerMessage, CL_SetProtocol, cl_icaro } = await import(
 );
 const { LERP_FINISH } = await import("../src/core/render.js");
 const { Fog_GetState, Fog_Update } = await import("../src/core/gl_fog.js");
-const { Sky_GetSkyBox, Sky_LoadSkyBox } = await import("../src/core/gl_sky.js");
+const { Sky_GetSkyBox, Sky_LoadSkyBox } = await import(
+  "../src/render/gl_sky.js"
+);
 const { V_Init } = await import("../src/games/quake/view.js");
 const { CSHIFT_BONUS } = await import("../src/games/quake/client.js");
 const { Cvar_FindVar } = await import("../src/core/cvar.js");
@@ -150,7 +152,7 @@ const {
 const { PR_AllocEdicts, ED_Alloc, ED_Free } = await import(
   "../src/core/pr_edict.js"
 );
-const { sv, svs } = await import("../src/games/quake/server.js");
+const { sv, svs } = await import("../src/games/quake/server.ts");
 const {
   SV_EmitPacketEntities,
   SV_WritePlayersToClient,

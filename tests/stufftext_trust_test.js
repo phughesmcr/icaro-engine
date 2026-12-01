@@ -35,7 +35,7 @@ import { Host_WriteConfiguration } from "../src/games/quake/host.js";
 import { K_F11, K_F12, keybindings } from "../src/core/keys.js";
 import { in_attack } from "../src/games/quake/cl_input.js";
 import { Fog_GetState } from "../src/core/gl_fog.js";
-import { sv } from "../src/games/quake/server.js";
+import { sv } from "../src/games/quake/server.ts";
 import { GD_MAPS } from "../server/game_data.js";
 
 function assert(cond, message) {

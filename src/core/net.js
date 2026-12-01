@@ -291,7 +291,7 @@ export function set_slistLocal(v) {
 
 NET_RegisterPort({
   getDriverLevel: () => net_driverlevel,
-  // server.js fills server_context's sv and svs
+  // server.ts fills server_context's sv and svs
   getServer: () => server_context,
   szClear: SZ_Clear,
   szWrite: SZ_Write,

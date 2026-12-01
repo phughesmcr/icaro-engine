@@ -108,11 +108,11 @@ function createQuakeLightmapMaterial(
   });
   return GL_RegisterCullMaterial(material);
 }
-import { MAX_DLIGHTS, MAX_MODELS, MAX_VISEDICTS } from "./engine_defs.ts";
-import { r_frame, r_world } from "./r_bind.ts";
-import { R_StoreEfrags } from "./gl_refrag.js";
+import { MAX_DLIGHTS, MAX_MODELS, MAX_VISEDICTS } from "../core/engine_defs.ts";
+import { r_frame, r_world } from "../core/r_bind.ts";
+import { R_StoreEfrags } from "../core/gl_refrag.js";
 import { R_MarkLights } from "./gl_rlight.js";
-import { r_origin, r_refdef } from "./render.js";
+import { r_origin, r_refdef } from "../core/render.js";
 import {
   currententity,
   d_lightstylevalue,
@@ -160,7 +160,7 @@ import {
   VectorAdd,
   VectorCopy,
   VectorNormalize,
-} from "./mathlib.ts";
+} from "../core/mathlib.ts";
 import {
   alphaskytexture,
   Mod_LeafPVS,
@@ -172,9 +172,9 @@ import {
   SURF_DRAWSLIME,
   SURF_DRAWTELE,
   SURF_DRAWWATER,
-} from "./gl_model.js";
+} from "../core/gl_model.js";
 import { GL_CheckAnisotropy } from "./gl_model_upload.js";
-import { COM_Parse, com_token } from "./common.js";
+import { COM_Parse, com_token } from "../core/common.js";
 import { gl_overbright } from "./glquake.js";
 import { R_MirrorGate } from "./gl_rmirror.js";
 import {

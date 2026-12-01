@@ -4,13 +4,13 @@
 // loop they still snap to the newest message.
 
 // Bootstrap the client renderer graph in its established safe import order.
-await import("../src/core/gl_rsurf.js");
+await import("../src/render/gl_rsurf.js");
 
 const { CL_LerpPoint, CL_RelinkEntities } = await import(
   "../src/games/quake/cl_main.js"
 );
 const { cl, cls, cl_entities } = await import("../src/games/quake/client.js");
-const { sv } = await import("../src/games/quake/server.js");
+const { sv } = await import("../src/games/quake/server.ts");
 const { HOST_NETINTERVAL, host_netinterval, set_host_netinterval } =
   await import("../src/games/quake/host.js");
 const {

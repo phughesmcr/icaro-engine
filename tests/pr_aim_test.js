@@ -21,7 +21,7 @@ import {
   SOLID_BSP,
   sv,
   teamplay,
-} from "../src/games/quake/server.js";
+} from "../src/games/quake/server.ts";
 import { sv_aim } from "../src/games/quake/sv_main.js";
 import { SV_ClearWorld, SV_LinkEdict } from "../src/games/quake/world.js";
 

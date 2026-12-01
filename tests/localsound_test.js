@@ -1,13 +1,13 @@
 // localsound (Ironwail, 2021 re-release builtin #80 and ex_localsound): the
 // server sends svc_localsound to one client, which plays the sound locally.
 
-await import("../src/core/gl_rsurf.js");
+await import("../src/render/gl_rsurf.js");
 const common = await import("../src/core/common.js");
 const net = await import("../src/core/net.js");
 const { PR_InitBuiltins } = await import("../src/games/quake/pr_cmds.js");
 const { OFS_PARM0, OFS_PARM1 } = await import("../src/core/pr_comp.js");
 const progs = await import("../src/core/progs.js");
-const server = await import("../src/games/quake/server.js");
+const server = await import("../src/games/quake/server.ts");
 const { cl } = await import("../src/games/quake/client.js");
 const { svc_localsound } = await import("../src/games/quake/protocol.js");
 const { CL_ParseServerMessage } = await import(

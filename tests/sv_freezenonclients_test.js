@@ -26,7 +26,7 @@ import {
   MOVETYPE_NONE,
   sv as server_sv,
   svs as server_svs,
-} from "../src/games/quake/server.js";
+} from "../src/games/quake/server.ts";
 import { sv_freezenonclients, SV_Physics } from "../src/games/quake/sv_phys.js";
 import { SV_TestState } from "./sv_test_state.js";
 

@@ -11,7 +11,7 @@ import {
   GL_NEAREST,
   GL_NEAREST_MIPMAP_LINEAR,
   GL_NEAREST_MIPMAP_NEAREST,
-} from "./gl_texfilter.js";
+} from "../core/gl_texfilter.js";
 
 // GL DEFINITIONS AND STATE
 
@@ -30,7 +30,7 @@ export const texture_mode = 0; // GL_LINEAR_MIPMAP_NEAREST equivalent
 
 // POLYGON STRUCTURE (canonical definition in mod_types.js)
 
-export { glpoly_t } from "./mod_types.ts";
+export { glpoly_t } from "../core/mod_types.ts";
 
 // GL VERTEX TYPE
 
@@ -84,7 +84,7 @@ export const r_drawviewmodel = {
 export const r_speeds = { name: "r_speeds", string: "0", value: 0 };
 // r_waterwarp and cl_gun_fovscale live in render.js (three-free), so SCR_Init
 // can register them on a host with no renderer.
-export { cl_gun_fovscale, r_waterwarp } from "./render.js";
+export { cl_gun_fovscale, r_waterwarp } from "../core/render.js";
 export const r_fullbright = { name: "r_fullbright", string: "0", value: 0 };
 export const r_lightmap = { name: "r_lightmap", string: "0", value: 0 };
 /**
@@ -233,7 +233,7 @@ export {
   GL_NEAREST_MIPMAP_LINEAR,
   GL_NEAREST_MIPMAP_NEAREST,
   set_gl_filter,
-} from "./gl_texfilter.js";
+} from "../core/gl_texfilter.js";
 
 // The GL filter enum as the matching Three.js filter constant. Only the
 // modes[] values reach here (Draw_TextureMode_f rejects any other name).

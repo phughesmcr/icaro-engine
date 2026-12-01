@@ -28,7 +28,7 @@ import {
   SOLID_NOT,
   SOLID_TRIGGER,
   sv,
-} from "./server.js";
+} from "./server.ts";
 import {
   CONTENTS_CURRENT_0,
   CONTENTS_CURRENT_DOWN,

@@ -1,8 +1,8 @@
 // The Renderer port (docs/engine-interfaces.md, sections 2.1 to 2.4). Types
 // only: core/ defines the port and the client fills it; the three.js
-// implementation (three_renderer.js, 2F moves it to src/render/) reads only
-// these types. The types are structural, so the client's own objects satisfy
-// them without core importing game code.
+// implementation (src/render/three_renderer.js) reads only these types. The
+// types are structural, so the client's own objects satisfy them without core
+// importing game code.
 
 import type { dlight_t, entity_t } from "./engine_defs.ts";
 import type {

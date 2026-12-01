@@ -3,9 +3,9 @@
 // (window02_1) is in start and e1m5 (shareware) and e4m3 (registered).
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-const gl_rsurf = await import("../src/core/gl_rsurf.js");
-const gl_rmain = await import("../src/core/gl_rmain.js");
-const gl_rmirror = await import("../src/core/gl_rmirror.js");
+const gl_rsurf = await import("../src/render/gl_rsurf.js");
+const gl_rmain = await import("../src/render/gl_rmain.js");
+const gl_rmirror = await import("../src/render/gl_rmirror.js");
 const { cl } = await import("../src/games/quake/client.js");
 const { TR_BindClient } = await import("./render_bind.js");
 TR_BindClient();

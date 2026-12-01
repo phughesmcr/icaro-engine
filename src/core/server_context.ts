@@ -2,13 +2,13 @@
 // into (docs/engine-interfaces.md 3.3, decision 2).
 //
 // In C these are globals of host.c and sv_main.c that every server file
-// reaches by extern. Here the server modules import downward only (server.js,
-// world.js, sv_phys.js, sv_user.js, sv_move.js, sv_main.js, pr_cmds.js,
+// reaches by extern. Here the server modules import downward only (server.ts,
+// world.js, sv_phys.js, sv_user.js, sv_move.ts, sv_main.js, pr_cmds.js,
 // host_cmd.js, host.js), so a call that goes the other way, to host.js or
 // sv_main.js, goes through this object. Core reads the server state here too
 // (net_main.js, net_loop.js, progs.js), which can't import the game layer.
 //
-// Each owner fills its members when its module loads: server.js sets sv and
+// Each owner fills its members when its module loads: server.ts sets sv and
 // svs, host.js the Host_ functions, sv_main.js SV_DropClient. Until then the
 // defaults below raise an error. Tests swap a member and restore it in
 // finally.
@@ -16,14 +16,14 @@
 import { COM_HostError } from "./sz.ts";
 import { Sys_Error } from "../platform/sys.ts";
 
-/** The server state core reads: server_t and server_static_t (server.js). */
+/** The server state core reads: server_t and server_static_t (server.ts). */
 // deno-lint-ignore no-explicit-any
 type ServerState = any;
 
 export interface ServerContext {
-  /** server_t, the local server (server.js) */
+  /** server_t, the local server (server.ts) */
   sv: ServerState;
-  /** server_static_t, persistent server info (server.js) */
+  /** server_static_t, persistent server info (server.ts) */
   svs: ServerState;
   /** host.c: shuts down the server and client and unwinds to Host_Frame */
   Host_Error(error: string, ...args: unknown[]): never;

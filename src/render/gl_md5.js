@@ -26,9 +26,9 @@
 //   only as .lmp (what the rerelease ships), not .png, .tga, .jpg or .pcx.
 
 import * as THREE from "three";
-import { Con_DPrintf, Con_Printf } from "./common.js";
+import { Con_DPrintf, Con_Printf } from "../core/common.js";
 import { r_avertexnormals } from "./anorm_dots.ts";
-import { COM_FindFile } from "./pak.js";
+import { COM_FindFile } from "../core/pak.js";
 import { vid } from "../platform/vid_state.ts";
 import {
   aliashdr_t,
@@ -36,7 +36,7 @@ import {
   maliasframedesc_t,
   MAX_SKINS,
   MF_HOLEY,
-} from "./gl_model.js";
+} from "../core/gl_model.js";
 
 // Ironwail iqmvert_t: weight[4], idx[4]
 const MD5_MAXINFLUENCES = 4;

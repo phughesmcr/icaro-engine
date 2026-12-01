@@ -11,14 +11,14 @@ QuakeWorld-style client prediction.
 
 ## Layout
 
-- `src/`: 3-layer engine shared by browser and Deno server (`src/platform/`
+- `src/`: layered engine shared by browser and Deno server (`src/platform/`
   neutral ports, `src/platform/browser/` browser drivers, `src/core/` engine
-  core, `src/games/quake/` Quake game modules, `src/app/` composition helpers;
-  names mirror C files plus web/modern additions, and Ironwail/QuakeSpasm ports
-  cite their reference in file headers). The layers are being reshaped toward
-  `platform/`, `core/` (no `three`), `render/` (three.js behind a `Renderer`
-  port), `games/quake/` (Quake's game module) and `app/`: see "Target, 2026-12"
-  in `docs/architecture-plan.md`.
+  core (no `three`), `src/render/` the three.js renderer behind the `Renderer`
+  port (`src/core/render_port.ts`), `src/games/quake/` Quake game modules,
+  `src/app/` composition helpers; names mirror C files plus web/modern
+  additions, and Ironwail/QuakeSpasm ports cite their reference in file
+  headers). Only `src/app/` imports `src/render/`; `core/`, `games/` and
+  `server/` never do. See "Target, 2026-12" in `docs/architecture-plan.md`.
 - `main.js`, `index.html`, `sw.js`, `manifest.webmanifest`, `static/`: browser
   entry, service worker, and assets. Vite bundles the client; `three` comes from
   npm (`package.json`, pinned in `package-lock.json`). `index.html` keeps a dev
@@ -41,7 +41,7 @@ QuakeWorld-style client prediction.
   claims against current code).
 - `tools/`: offline helpers and `tools/bench/` headless Deno benchmarks (only
   `tools/fetch_data.js` and `tools/layer_graph.js` are linted/type-checked in
-  CI). `tools/layer_graph.js` enforces the platform/core/game layer plan
+  CI). `tools/layer_graph.js` enforces the platform/core/render/game layer plan
   (`docs/architecture-plan.md`), deriving `src/` layers from directory paths (a
   new `server/` file needs a row in `LAYERS`). Benchmark checksums in
   `server_bench.js`, `build_bench.js`, `model_bench.js`, and `net_bench.js` must

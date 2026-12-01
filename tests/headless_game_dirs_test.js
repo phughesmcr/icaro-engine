@@ -10,7 +10,7 @@ import {
 } from "../server/headless_host.js";
 import { COM_EnsureFile, COM_LoadFileAsString } from "../src/core/pak.js";
 import { host_colormap } from "../src/games/quake/host.js";
-import { sv } from "../src/games/quake/server.js";
+import { sv } from "../src/games/quake/server.ts";
 import {
   GD_ID1_DIR,
   GD_MAPS,
