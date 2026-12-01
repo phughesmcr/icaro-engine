@@ -3,11 +3,11 @@
 // they are the fields of one object cmd.js owns, under the C names, so the
 // code still reads against the reference.
 //
-// This module imports nothing, so cvar.js and cmd.js (which import each
-// other), console.js and the game modules can all import it without joining
-// that cycle or changing which modules load, or in which order. The object is
-// plain data, every field initialised here in a fixed order and none behind
-// an accessor.
+// This module imports nothing, so cmd.js, cmd_args.js, cvar.js, console.js
+// and the game modules can all import it without changing which modules
+// load, or in which order. The object is plain data, every field initialised
+// here in a fixed order and none behind an accessor, except one call slot
+// (Cmd_AddCommand) that Cmd_Init fills.
 
 /** cmd.c cmd_function_t: a registered console command */
 export interface cmd_function_t {
@@ -35,6 +35,24 @@ export interface cmd_state_t {
   cmd_source: number;
   /** the registered commands, newest first */
   cmd_functions: cmd_function_t | null;
+  /**
+   * Web-only: set while a command from Cbuf_AddServerText runs (cmd.js);
+   * Cmd_FromServer (cmd_args.js) returns it
+   */
+  cmd_server_text: boolean;
+  /**
+   * cmd.c Cmd_AddCommand, for cvar.c's Cvar_Init (cvar.js doesn't import
+   * cmd.js, which imports it); set by Cmd_Init before it calls Cvar_Init
+   */
+  Cmd_AddCommand: (
+    cmd_name: string,
+    fn: (() => void) | null,
+    flags?: number,
+  ) => void;
+}
+
+function Cmd_NotInitialised(): void {
+  throw new Error("Cmd_AddCommand: Cmd_Init has not run");
 }
 
 /** The command state (WinQuake cmd.h / cmd.c globals). */
@@ -42,4 +60,6 @@ export const cmd_state: cmd_state_t = {
   cmd_alias: null,
   cmd_source: 1, // src_command (cmd.js); a literal, so nothing is imported
   cmd_functions: null,
+  cmd_server_text: false,
+  Cmd_AddCommand: Cmd_NotInitialised,
 };

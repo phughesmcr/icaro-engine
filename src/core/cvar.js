@@ -25,13 +25,8 @@ import {
 import { Q_atof } from "./sz.ts";
 import { URL_SAFE } from "../platform/trust.ts";
 import { Con_Printf } from "./com_args.ts";
-import {
-  Cmd_AddCommand,
-  Cmd_Argc,
-  Cmd_Argv,
-  Cmd_Exists,
-  Cmd_FromServer,
-} from "./cmd.js";
+import { Cmd_Argc, Cmd_Argv, Cmd_Exists, Cmd_FromServer } from "./cmd_args.js";
+import { cmd_state } from "./cmd_state.ts";
 import { cvar_state } from "./cvar_state.ts";
 
 // Callback for broadcasting server cvar changes (injected to avoid circular deps)
@@ -607,16 +602,16 @@ function Cvar_ResetCfg_f() {
 //
 // Registers the cvar commands (Ironwail; id's cvar.c has none)
 export function Cvar_Init() {
-  Cmd_AddCommand("cvarlist", Cvar_List_f);
-  Cmd_AddCommand("toggle", Cvar_Toggle_f);
-  Cmd_AddCommand("cycle", Cvar_Cycle_f);
-  Cmd_AddCommand("cycleback", Cvar_Cycle_f);
-  Cmd_AddCommand("inc", Cvar_Inc_f);
-  Cmd_AddCommand("reset", Cvar_Reset_f);
-  Cmd_AddCommand("resetall", Cvar_ResetAll_f);
-  Cmd_AddCommand("resetcfg", Cvar_ResetCfg_f);
-  Cmd_AddCommand("set", Cvar_Set_f); // Quakespasm-Spiked
-  Cmd_AddCommand("seta", Cvar_Set_f); // Quakespasm-Spiked
+  cmd_state.Cmd_AddCommand("cvarlist", Cvar_List_f);
+  cmd_state.Cmd_AddCommand("toggle", Cvar_Toggle_f);
+  cmd_state.Cmd_AddCommand("cycle", Cvar_Cycle_f);
+  cmd_state.Cmd_AddCommand("cycleback", Cvar_Cycle_f);
+  cmd_state.Cmd_AddCommand("inc", Cvar_Inc_f);
+  cmd_state.Cmd_AddCommand("reset", Cvar_Reset_f);
+  cmd_state.Cmd_AddCommand("resetall", Cvar_ResetAll_f);
+  cmd_state.Cmd_AddCommand("resetcfg", Cvar_ResetCfg_f);
+  cmd_state.Cmd_AddCommand("set", Cvar_Set_f); // Quakespasm-Spiked
+  cmd_state.Cmd_AddCommand("seta", Cvar_Set_f); // Quakespasm-Spiked
 }
 
 INPUT_RegisterPort({
