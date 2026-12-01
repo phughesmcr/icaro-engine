@@ -116,6 +116,11 @@ export class qsocket_t {
     // if unknown. The WebTransport server sets it; SV_ClientDatagramSize
     // sizes the client's datagram from it.
     this.maxdatagram = 0;
+
+    // Icaro: the owner's own connection (a room host's MessagePort into its
+    // Worker). Only a driver that knows the peer is this machine's player sets
+    // it; SV_ConnectClient copies it to client_t.privileged.
+    this.privileged = false;
   }
 }
 

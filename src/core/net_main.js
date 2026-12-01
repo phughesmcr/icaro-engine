@@ -208,6 +208,7 @@ export function NET_NewQSocket(pendingConnections = 0) {
   sock.unreliableReceiveSequence = 0;
   sock.receiveMessageLength = 0;
   sock.maxdatagram = 0; // the driver sets it (SV_ClientDatagramSize)
+  sock.privileged = false; // pooled: only the accepting driver may set it
 
   return sock;
 }

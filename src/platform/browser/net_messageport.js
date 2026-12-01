@@ -602,6 +602,9 @@ function _MP_OnHello(conn, payload) {
     net_port.getDriverLevel();
   sock.address = conn.address;
   sock.driverdata = conn;
+  // Set every time: an injected allocator (MP_SetSocketAllocator) may hand
+  // back a pooled socket without NET_NewQSocket's reset
+  sock.privileged = conn.privileged === true;
   sock.connecttime = now;
   sock.lastMessageTime = now;
   NetChannel_InitSocketSequence(sock, true);

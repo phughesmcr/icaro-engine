@@ -198,7 +198,8 @@ const sv_guestcheats = new cvar_t("sv_guestcheats", "0");
 
 /**
  * Whether client joined over a network driver and isn't privileged: anyone
- * but the player on this machine's loopback connection (net_loop.js).
+ * but the player on this machine, over loopback (net_loop.js) or a room
+ * host's own MessagePort into its Worker (net_messageport.js).
  */
 export function Host_ClientIsGuest(client) {
   return client.privileged === false &&

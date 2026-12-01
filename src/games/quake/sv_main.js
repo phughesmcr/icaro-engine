@@ -760,7 +760,11 @@ export function SV_ConnectClient(clientnum) {
   client.message.maxsize = MAX_MSGLEN;
   client.message.allowoverflow = true; // we can catch it
 
-  client.privileged = false;
+  // Icaro: C always clears it. Only the driver that accepted the connection
+  // can vouch for the owner (net_messageport.js); every other driver leaves
+  // the socket's flag false
+  client.privileged = netconnection !== null &&
+    netconnection.privileged === true;
 
   if (sv.loadgame) {
     for (let i = 0; i < NUM_SPAWN_PARMS; i++) {
@@ -2219,6 +2223,7 @@ export function SV_DropClient(crash) {
 
   // free the client (the body stays around)
   client.active = false;
+  client.privileged = false;
   client.name = "";
   client.old_frags = -999999;
   client.spawned = false;
