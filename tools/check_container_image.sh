@@ -2,7 +2,8 @@
 # Checks the game-room image (server/Dockerfile) for data that must never
 # reach an image or a registry: any .pak but LibreQuake's two (which the image
 # fetches itself at build time, so this needs network access), and TLS or env
-# files. CI runs it (.github/workflows/ci.yml); it needs Docker with BuildKit.
+# files. CI runs it (.github/workflows/runtime.yml); it needs Docker with
+# BuildKit.
 #
 #   sh tools/check_container_image.sh          # all checks, then start a room
 #   sh tools/check_container_image.sh --no-run # skip starting a room
