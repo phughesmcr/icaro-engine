@@ -316,7 +316,10 @@ export function R_MarkLights(
 }
 
 /** `frame` gives the clock and dlights, `world` the worldmodel. */
-export function R_PushDlights(frame: RenderFrame, world: RenderWorld): void {
+export function R_PushDlights(
+  frame: RenderFrame,
+  world: RenderWorld | null,
+): void {
   if (gl_flashblend.value) {
     return;
   }
@@ -324,7 +327,9 @@ export function R_PushDlights(frame: RenderFrame, world: RenderWorld): void {
   r_state.r_dlightframecount = r_state.r_framecount + 1; // because the count hasn't
   //  advanced yet for this frame
 
-  const worldmodel = world.worldmodel;
+  // world is not null: the client binds its world before it renders a view
+  // (R_BindScene); only tests unbind it
+  const worldmodel = world!.worldmodel;
   if (!worldmodel || !worldmodel.nodes) {
     return;
   }
