@@ -96,8 +96,9 @@ All shipped in the repository and the client. None of them is id Software's art.
   app manifest. The captures are Icaro's; the art they show is LibreQuake's,
   under the BSD 3-clause licence (see LibreQuake under Game data), apart from
   the Continue row above.
-- **Fonts:** none shipped or loaded. The page's own text uses the browser's
-  fonts, and the game's lettering comes from the loaded game data.
+- **Fonts:** no third-party font is shipped or loaded. The page's own text uses
+  the browser's fonts, and the game's lettering comes from the loaded game data
+  or, in the base pak, from Icaro's own console font (see above).
 
 ## Ported and derived code
 

@@ -6,8 +6,9 @@
 // and 4 add it; any other warning or Sys_Error fails.
 
 import { fileURLToPath } from "node:url";
-import { headless_init } from "../server/headless_host.js";
+import { headless_frame, headless_init } from "../server/headless_host.js";
 import { Con_SetAgentHook } from "../src/core/console.ts";
+import { con_state } from "../src/core/con_state.ts";
 import { COM_FindFile } from "../src/core/pak.ts";
 import { W_GetLumpName } from "../src/core/wad.ts";
 import { Draw_PicFromWad } from "../src/core/gl_draw.ts";
@@ -79,6 +80,9 @@ function pendingHudLumps() {
 // Lines that name a problem, in the engine's own words
 const PROBLEM = /not found|couldn't|can't|cannot|failed|warning|missing|error/i;
 
+// The player's own files: quake.rc execs them, and they are not base content
+const PLAYER_FILES = /^couldn't exec (config|autoexec)\.cfg\n$/;
+
 // Headless has no Web Audio: S_Init says so, whatever the base holds. Sounds
 // are step 4, and are not exercised here.
 const HEADLESS_ONLY = /^Failed to initialize Web Audio API/;
@@ -99,6 +103,9 @@ try {
     Base_Build(Base_ReadSources(BASE_DIR)),
   );
   await headless_init({ pak: tmp + "/id1/pak0.pak" });
+  // Host_Init only queues quake.rc: it runs, with default.cfg, on the first
+  // frames
+  for (let i = 0; i < 10; i++) headless_frame();
 } finally {
   await Deno.remove(tmp, { recursive: true });
 }
@@ -111,6 +118,11 @@ Deno.test("base boot: the capture is live", () => {
     "Draw_Init's line was seen",
   );
   assertEqual(lines.length > 3, true, "console lines were seen");
+  // quake.rc ran, and so did default.cfg (the embedded copy: the base ships
+  // none), so the boot got as far as the console's first frames
+  assertEqual(lines.includes("execing quake.rc\n"), true, "quake.rc ran");
+  assertEqual(lines.includes("execing default.cfg\n"), true, "default.cfg ran");
+  assertEqual(con_state.con_initialized, true, "the console is up");
 });
 
 Deno.test("base boot: tiers 1 and 2 load with nothing missing but the named HUD lumps", () => {
@@ -130,7 +142,10 @@ Deno.test("base boot: tiers 1 and 2 load with nothing missing but the named HUD 
 
   const fromLines = [];
   for (const line of lines) {
-    if (PROBLEM.test(line) === false || HEADLESS_ONLY.test(line)) continue;
+    if (
+      PROBLEM.test(line) === false || HEADLESS_ONLY.test(line) ||
+      PLAYER_FILES.test(line)
+    ) continue;
     const m = /^Draw_PicFromWad: (\S+) not found\n$/.exec(line);
     if (m === null) throw new Error("unexpected console line: " + line);
     fromLines.push(m[1]);

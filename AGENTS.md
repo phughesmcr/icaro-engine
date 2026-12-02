@@ -52,8 +52,8 @@ QuakeWorld-style client prediction.
   otherwise). The art is generated: `base/fonts/small.glyphs` holds Icaro's own
   8x8 glyphs as `#`/`.` text bitmaps (`tools/base/glyphs.js`), and
   `tools/base/gfx.js` builds `gfx.wad` and `gfx/conback.lmp` from them. Its
-  generators use integer arithmetic only (no `sin`, `pow`, `sqrt`), so the
-  pinned hash holds on every platform.
+  generators use only `+ - * /`, comparisons and integer hashing (no `sin`,
+  `pow`, `sqrt`; see `raster.js`), so the pinned hash holds on every platform.
 - `tools/`: offline helpers and `tools/bench/` headless Deno benchmarks (only
   `tools/base/`, `tools/fetch_data.js`, `tools/layer_graph.js` and
   `tools/worktree_setup.js` are linted/type-checked in CI).
