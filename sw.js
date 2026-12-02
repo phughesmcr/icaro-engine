@@ -35,9 +35,9 @@
 //   could load against a newer one's. A request's own "reload" or "no-store"
 //   is kept.
 // - Not cached: paks (the site serves none of id's; a player's own are kept
-//   in browser storage by src/userdata.js, and lazy paks are read with Range
+//   in browser storage by src/userdata.ts, and lazy paks are read with Range
 //   requests), anything under static/librequake/ (the
-//   LibreQuake download, 56 to 116 MB, which src/librequake.js keeps in the
+//   LibreQuake download, 56 to 116 MB, which src/librequake.ts keeps in the
 //   browser's storage itself), music in any other music/ directory (the
 //   mission packs' and the rerelease's: their paks aren't cached, so an
 //   offline launch can't use it) and any other request carrying a Range
@@ -46,7 +46,7 @@
 //
 // On install it fetches the shell, but no pak: a bot that loads the page
 // runs this too, and nothing pak-related is fetched before a person acts
-// (src/intro.js). The first page load runs before
+// (src/intro.ts). The first page load runs before
 // this worker controls it, so once the page has loaded it posts the URLs it
 // fetched (main.js, src/*.js, three's files) and the worker caches those
 // too, music last. No file list is kept here, so new modules need no change to
@@ -80,10 +80,10 @@ const SHELL = [
   "static/mainmenu.png",
 ];
 
-// CD tracks as cd_audio.js names them (CDAudio_TrackURLs)
+// CD tracks as cd_audio.ts names them (CDAudio_TrackURLs)
 const TRACK_FILE = /\/music\/track\d{2,}\.(ogg|mp3)$/i;
 const OFFLINE_MUSIC_DIR = "static/music/";
-// The LibreQuake download and a developer's unpacked copy (src/librequake.js)
+// The LibreQuake download and a developer's unpacked copy (src/librequake.ts)
 const LIBREQUAKE_DIR = "static/librequake/";
 const MEDIA_EXT = /\.(ogg|mp3|wav|flac|opus|m4a)$/i;
 // Vite content-hashed immutable bundles under <scope>assets/

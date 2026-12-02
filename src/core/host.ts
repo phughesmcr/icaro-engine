@@ -518,7 +518,7 @@ function _Host_Frame_Internal(time) {
     callback();
   }
 
-  // Web-only: offer to continue the autosave once per page load (autosave.js)
+  // Web-only: offer to continue the autosave once per page load (autosave.ts)
   if (autosave_offer_done === false) {
     autosave_offer_done = Host_MaybeOfferContinue();
   }

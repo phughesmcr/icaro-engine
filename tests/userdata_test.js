@@ -1,4 +1,4 @@
-// Bring your own data (src/userdata.js): sorting a player's paks by what they
+// Bring your own data (src/userdata.ts): sorting a player's paks by what they
 // hold, and mounting them from a Blob (pak.ts COM_OpenBlobPak and
 // COM_SetUserPaks). Paks here are built in memory: never registered data.
 
@@ -17,7 +17,7 @@ import {
 import {
   CDAudio_SetStoredTracks,
   CDAudio_TrackURLs,
-} from "../src/platform/browser/cd_audio.js";
+} from "../src/platform/browser/cd_audio.ts";
 import {
   UD_ClassifyPak,
   UD_DemoName,
@@ -26,7 +26,7 @@ import {
   UD_PlayOptions,
   UD_ReadPakNames,
   UD_SaveSlot,
-} from "../src/platform/browser/userdata.js";
+} from "../src/platform/browser/userdata.ts";
 import { com_args_state } from "../src/core/com_args_state.ts";
 
 function assertEqual(actual, expected, message) {

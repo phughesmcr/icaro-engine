@@ -23,7 +23,7 @@ import {
   URLCfg_PixelRatio,
   URLCfg_Renderer,
   URLCfg_RenderScale,
-} from "./url_config.js";
+} from "./url_config.ts";
 
 export {
   d_8to16table,
@@ -73,7 +73,7 @@ export function VID_IsTouchPrimary(match) {
 }
 
 // Returns the ?dpr= override: a number, 'native', or null when absent/invalid.
-// The URL is read in url_config.js.
+// The URL is read in url_config.ts.
 export function VID_ParsePixelRatio(search) {
   return URLCfg_PixelRatio(new URLSearchParams(search));
 }
@@ -209,7 +209,7 @@ function VID_SetPixelated() {
     "";
 }
 
-// The ?scale= render scale, read in url_config.js
+// The ?scale= render scale, read in url_config.ts
 export function VID_ParseRenderScale(search) {
   return URLCfg_RenderScale(new URLSearchParams(search));
 }

@@ -1,6 +1,6 @@
-// src/librequake.js: the LibreQuake download (resume, hash check) and its
+// src/librequake.ts: the LibreQuake download (resume, hash check) and its
 // unpacking with zip.js into the browser's store. The store is an in-memory
-// stand-in for userdata.js's OPFS and IndexedDB stores, and the zips are
+// stand-in for userdata.ts's OPFS and IndexedDB stores, and the zips are
 // built here with zip.js's own writer.
 
 import * as zip from "@zip.js/zip.js";
@@ -15,18 +15,18 @@ import {
   LQ_Parts,
   LQ_RELEASES,
   LQ_Sha256,
-} from "../src/platform/browser/librequake.js";
+} from "../src/platform/browser/librequake.ts";
 import {
   UD_LQ_MANIFEST,
   UD_LQ_PARTS,
   UD_LQ_PREFIX,
-} from "../src/platform/browser/userdata.js";
+} from "../src/platform/browser/userdata.ts";
 
 function assert(cond, message) {
   if (!cond) throw new Error(message);
 }
 
-// The store interface of src/userdata.js (list, get, put, remove)
+// The store interface of src/userdata.ts (list, get, put, remove)
 function memoryStore(quotaBytes = Infinity) {
   const files = new Map();
   const used = () => [...files.values()].reduce((n, b) => n + b.size, 0);

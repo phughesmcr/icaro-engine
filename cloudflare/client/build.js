@@ -33,7 +33,7 @@ export const CLIENT_MAX_FILE_BYTES = 25 * 1024 * 1024;
 
 // Folders that hold registered or commercial data, a player's CD rips, or
 // LibreQuake, whose paks are over the asset size limit and are served from
-// elsewhere (src/librequake.js LQ_DOWNLOAD_BASE) (.gitignore, AGENTS.md "Game
+// elsewhere (src/librequake.ts LQ_DOWNLOAD_BASE) (.gitignore, AGENTS.md "Game
 // data"). Matched on any folder name in a path, in any case.
 const DENIED_DIRS = new Set([
   "librequake",
@@ -247,7 +247,7 @@ export async function Client_Sha256(bytes) {
 export const CLIENT_HEADERS_FILE = "_headers";
 
 // Sources the page needs beyond its own origin: the Turnstile widget's script
-// and iframe (src/turnstile.js). connect-src stays open to any https: or wss:
+// and iframe (src/turnstile.ts). connect-src stays open to any https: or wss:
 // host because ?server= may name any lobby, and WebTransport connects over
 // https:. Styles allow inline: index.html has a <style> block, and touch
 // controls style their elements. 'wasm-unsafe-eval' lets the page compile

@@ -23,12 +23,12 @@ import { WT_GetTrustedCertHashes } from "../src/platform/net_framing.ts";
 import {
   UD_OpenStore,
   UD_RememberChoice,
-} from "../src/platform/browser/userdata.js";
+} from "../src/platform/browser/userdata.ts";
 import {
   Autosave_Consume,
   Autosave_ReadMeta,
   Autosave_WriteMeta,
-} from "../src/platform/browser/autosave.js";
+} from "../src/platform/browser/autosave.ts";
 
 function assert(cond: boolean, msg: string): asserts cond {
   if (!cond) throw new Error(msg);
@@ -212,7 +212,7 @@ Deno.test("desktop adapter: registers desktop StorageStore, native argv, rendere
     assertEqual(hashes[0].algorithm, "sha-256", "cert hash algorithm");
     assertEqual(hashes[0].value[0], 0x01, "cert hash first byte");
 
-    // userdata.js UD_OpenStore honors Storage_RegisterStoreOpener
+    // userdata.ts UD_OpenStore honors Storage_RegisterStoreOpener
     const store = await UD_OpenStore();
     assert(store !== null, "UD_OpenStore returned store");
     assertEqual(store.kind, "desktop", "store kind is desktop");

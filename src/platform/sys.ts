@@ -88,7 +88,7 @@ export function Sys_GetPreferredLanguages(): readonly string[] {
   return [];
 }
 
-// PATH VALIDATORS (shared by common.ts, url_config.js, cl_parse.ts)
+// PATH VALIDATORS (shared by common.ts, url_config.ts, cl_parse.ts)
 
 const MAX_QPATH_LIMIT = 64;
 
@@ -155,7 +155,7 @@ const _lobbyPathPattern = /^(?:\/[A-Za-z0-9._~-]+)*\/?$/;
 /**
  * Returns raw as 'https://host[:port]' if it names a lobby: an https://, wts://
  * or wt:// URL (or a bare host[:port]) with no user info, path, query or
- * fragment. A WebSocket lobby (net_websocket.js) may also be a ws:// or
+ * fragment. A WebSocket lobby (net_websocket.ts) may also be a ws:// or
  * wss:// URL with a path of plain segments, returned as
  * 'wss://host[:port]/path' (or ws://) without a trailing slash. Returns null
  * for anything else.

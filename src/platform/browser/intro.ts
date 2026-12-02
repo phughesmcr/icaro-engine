@@ -1,10 +1,11 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // The intro page (web-only, no C source): main.js waits on Intro_Gate before
 // it loads any game data. Nothing pak-related is fetched until a person
 // presses a button here, so crawlers, link previews and other bots that
 // load the page never download a pak (and sw.js no longer fetches one on
 // install). The page offers LibreQuake, the standard content, downloaded on
-// first use (src/librequake.js), and id's own data when a player has added
-// id1's pak0.pak in Options, Game data (src/userdata.js). The site serves no
+// first use (src/librequake.ts), and id's own data when a player has added
+// id1's pak0.pak in Options, Game data (src/userdata.ts). The site serves no
 // id pak, so id's data is never started without it. The one exception is a
 // local development host (Intro_IsDevHost), where the page asks with HEAD
 // whether static/ serves id1's paks, so a developer's own copies start
@@ -21,20 +22,20 @@ import {
   LQ_Install,
   LQ_Installed,
   LQ_RELEASES,
-} from "./librequake.js";
-import { URLCfg_Game } from "./url_config.js";
+} from "./librequake.ts";
+import { URLCfg_Game } from "./url_config.ts";
 import {
   UD_CHOICE_KEY,
   UD_OpenStore,
   UD_PakKey,
   UD_RememberChoice,
-} from "./userdata.js";
+} from "./userdata.ts";
 
 /** localStorage key set once a person has pressed Play on this device. */
 export const INTRO_PLAYED_KEY = "icaro_played";
 
 // A link names content needing id's data with ?game= (mission packs and
-// add-ons), read through url_config.js as main.js reads it: a name it
+// add-ons), read through url_config.ts as main.js reads it: a name it
 // ignores (?game=../x) asks for nothing here either. Lobby rooms (?room) and
 // links to a map (?map, as agents use) start LibreQuake, which the rooms run.
 

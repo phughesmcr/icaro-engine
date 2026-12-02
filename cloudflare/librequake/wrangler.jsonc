@@ -9,7 +9,7 @@
   // The bucket the README creates and uploads the zips to
   "r2_buckets": [{ "binding": "LQ_BUCKET", "bucket_name": "icaro-librequake" }],
   // The client downloads from static/librequake/ on the page's own origin
-  // (LQ_DOWNLOAD_BASE in src/librequake.js), so no CORS is needed. Workers
+  // (LQ_DOWNLOAD_BASE in src/librequake.ts), so no CORS is needed. Workers
   // on routes run in front of a Custom Domain's Worker, here the client's
   // (cloudflare/client/), whose static assets never hold this path.
   "routes": [

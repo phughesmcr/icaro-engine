@@ -1,3 +1,4 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // WebTransport network driver for multiplayer support
 // New module for browser-based WebTransport client connections
 

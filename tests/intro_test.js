@@ -1,4 +1,4 @@
-// src/intro.js: the intro page that gates every game-data fetch on a
+// src/intro.ts: the intro page that gates every game-data fetch on a
 // person's click. fetch is replaced with a recorder for each test, so a
 // test fails if anything is fetched before the click, and the page runs
 // against a minimal stand-in for the DOM.
@@ -11,12 +11,12 @@ import {
   Intro_LocalPaks,
   INTRO_PLAYED_KEY,
   Intro_Want,
-} from "../src/platform/browser/intro.js";
-import { LQ_Error, LQ_RELEASES } from "../src/platform/browser/librequake.js";
+} from "../src/platform/browser/intro.ts";
+import { LQ_Error, LQ_RELEASES } from "../src/platform/browser/librequake.ts";
 import {
   UD_CHOICE_KEY,
   UD_LQ_MANIFEST,
-} from "../src/platform/browser/userdata.js";
+} from "../src/platform/browser/userdata.ts";
 
 function assert(cond, message) {
   if (!cond) throw new Error(message);
@@ -96,7 +96,7 @@ function fakeDocument() {
   return doc;
 }
 
-// A store holding the given keys (see src/userdata.js)
+// A store holding the given keys (see src/userdata.ts)
 function fakeStore(files = {}) {
   const map = new Map(Object.entries(files));
   return {

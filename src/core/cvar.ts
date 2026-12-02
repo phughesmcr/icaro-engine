@@ -142,7 +142,7 @@ export function Cvar_SetCompletion(variable, func) {
 const cvar_server_saved = new Map();
 
 // Web-only: the cvars a URL parameter set for this page load (main.js,
-// ?cfg.<cvar>= in url_config.js), each with the player's value from before.
+// ?cfg.<cvar>= in url_config.ts), each with the player's value from before.
 // As with a server's value, the URL's value is used but never saved, and a
 // change by the player drops the entry. Unlike a server's, it stays after a
 // disconnect: it lasts until the page is closed.
@@ -209,7 +209,7 @@ export function Cvar_SetTransient(var_name, value) {
     return;
   }
   // only a URL_SAFE cvar (platform/trust.ts): a cvar without the flag is
-  // refused even if url_config.js passed its value
+  // refused even if url_config.ts passed its value
   if ((_var.flags & URL_SAFE) === 0) {
     Con_Printf("Cvar_SetTransient: " + var_name + " is not URL_SAFE\n");
     return;

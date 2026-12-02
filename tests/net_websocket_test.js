@@ -1,4 +1,4 @@
-import { key_state } from "../src/core/key_state.ts"; // WebSocket transport tests: the browser driver (src/net_websocket.js) and
+import { key_state } from "../src/core/key_state.ts"; // WebSocket transport tests: the browser driver (src/net_websocket.ts) and
 // the server driver (server/net_websocket_server.ts), connected through
 // in-memory WebSocket pairs (tests/fake_websocket.js).
 
@@ -6,7 +6,7 @@ import { key_state } from "../src/core/key_state.ts"; // WebSocket transport tes
 await import("../src/render/gl_rsurf.ts");
 
 const server = await import("../server/net_websocket_server.ts");
-const client = await import("../src/platform/browser/net_websocket.js");
+const client = await import("../src/platform/browser/net_websocket.ts");
 const netMain = await import("../src/core/net_main.ts");
 const { NET_RegisterBrowserTransports } = await import(
   "../src/app/net_browser.ts"

@@ -266,7 +266,7 @@ const gameoptions_cursor_table = [
 ];
 const NUM_GAMEOPTIONS = 11;
 // Web addition: Start Game hosts the room in this browser over WebRTC
-// (src/net_rtclobby.js) instead of on the lobby server, listed or private
+// (src/net_rtclobby.ts) instead of on the lobby server, listed or private
 let m_host_in_browser = false;
 // Host on takes the page's default (NET_DefaultHostInBrowser) the first time
 // Start Game opens, then keeps the player's choice
@@ -1801,7 +1801,7 @@ function M_GameOptionValues() {
  * Web addition: Start Game with Host on "This browser". Starts a listen server
  * as menu.c's begin game does, with listen 1 and the room's exit rules
  * (room_rules.ts) before the map, then registers the room with the lobby once
- * the map is up (src/net_rtclobby.js), which resets the exit rules when the
+ * the map is up (src/net_rtclobby.ts), which resets the exit rules when the
  * room ends.
  */
 function M_HostInBrowser(mapName) {
@@ -2259,7 +2259,7 @@ function M_Options_Draw() {
   // Port addition: the main menu's fourth row is C's Help again, so the
   // credits screen (attribution and source link) is reached from here,
   // which mouse and touch players can use without the console.
-  // Web-only: the Game data panel (src/userdata.js), where a player adds
+  // Web-only: the Game data panel (src/userdata.ts), where a player adds
   // their own registered or mission-pack paks and moves saves and demos
   M_Print(16, 160, "             Game data");
 

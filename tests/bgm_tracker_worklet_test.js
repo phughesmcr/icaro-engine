@@ -1,12 +1,12 @@
 // Tests for modernized Web Audio (snd_dma.ts) and off-thread AudioWorklet
-// tracker decoding (bgm_tracker_worklet.js + bgm_tracker.js).
+// tracker decoding (bgm_tracker_worklet.js + bgm_tracker.ts).
 
 import {
   BGM_CreateTrackerPlayer,
   BGM_SetTrackerLoader,
   BGM_SetWorkletEnabled,
   BGM_WorkletSupported,
-} from "../src/platform/browser/bgm_tracker.js";
+} from "../src/platform/browser/bgm_tracker.ts";
 import { BGM_CreateTrackerProcessorClass } from "../src/platform/browser/bgm_tracker_worklet.js";
 import * as cmd from "../src/core/cmd.ts";
 import * as pak from "../src/core/pak.ts";

@@ -1,7 +1,7 @@
 // AudioWorkletProcessor that decodes tracker modules (mod, s3m, xm, it, umx)
 // off the main thread via libopenmpt inside the Web Audio rendering thread.
-// Loaded by bgm_tracker.js when audioContext.audioWorklet is available;
-// bgm_tracker.js falls back to main-thread chunk scheduling when unavailable.
+// Loaded by bgm_tracker.ts when audioContext.audioWorklet is available;
+// bgm_tracker.ts falls back to main-thread chunk scheduling when unavailable.
 
 import createLibopenmpt from "../../../static/vendor/chiptune3-0.8.10/libopenmpt.worklet.js";
 

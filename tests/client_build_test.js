@@ -96,8 +96,8 @@ Deno.test("client build: deny check refuses registered data and secrets", () => 
   }
   for (
     const path of [
-      "src/net_rtclobby.js",
-      "src/librequake.js",
+      "src/net_rtclobby.ts",
+      "src/librequake.ts",
       "static/maps/mymap.txt",
       "static/screenshots/e1m1.jpg",
       "assets/index-D-h1HY7r.js",

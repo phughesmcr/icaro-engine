@@ -23,7 +23,7 @@ import {
   URLCfg_Argv,
   URLCfg_BaseDirs,
   URLCfg_Parse,
-} from "./src/platform/browser/url_config.js";
+} from "./src/platform/browser/url_config.ts";
 import {
   COM_AddGameDirectory,
   COM_AddPakSequence,
@@ -59,18 +59,18 @@ import {
   IN_Shutdown,
   IN_UpdateTouch,
 } from "./src/platform/browser/in_web.ts";
-import { RTCLobby_ServerShutdown } from "./src/platform/browser/net_rtclobby.js";
+import { RTCLobby_ServerShutdown } from "./src/platform/browser/net_rtclobby.ts";
 import {
   Autosave_Consume,
   Autosave_OfferDecision,
   Autosave_ReadMeta,
   AUTOSAVE_SLOT,
   Autosave_WriteMeta,
-} from "./src/platform/browser/autosave.js";
+} from "./src/platform/browser/autosave.ts";
 import { HostHidden_Init } from "./src/platform/browser/host_hidden.ts";
-import { UD_Init, UD_MountPaks } from "./src/platform/browser/userdata.js";
-import { webmcp, WebMCP_Sync } from "./src/platform/browser/webmcp.js";
-import { Intro_Gate } from "./src/platform/browser/intro.js";
+import { UD_Init, UD_MountPaks } from "./src/platform/browser/userdata.ts";
+import { webmcp, WebMCP_Sync } from "./src/platform/browser/webmcp.ts";
+import { Intro_Gate } from "./src/platform/browser/intro.ts";
 import { PWA_InitLaunchQueue } from "./src/platform/browser/pwa_launch.ts";
 import {
   CDAudio_Init,
@@ -78,7 +78,7 @@ import {
   CDAudio_Shutdown,
   CDAudio_TrackURLs,
   CDAudio_Update,
-} from "./src/platform/browser/cd_audio.js";
+} from "./src/platform/browser/cd_audio.ts";
 import {
   Agent_Attach,
   Agent_Attack,
@@ -215,7 +215,7 @@ async function main() {
       VID_SetRendererOverride(desktop.renderer);
     }
 
-    // Every URL parameter is checked in url_config.js; the messages say
+    // Every URL parameter is checked in url_config.ts; the messages say
     // what it ignored
     const urlParams = new URLSearchParams(window.location.search);
     const urlCfg = URLCfg_Parse(urlParams);
@@ -278,7 +278,7 @@ async function main() {
     // The player's own paks (id1's pak0.pak and pak1.pak, mission packs,
     // rerelease), copied into this browser's storage from the Game data
     // panel, load in place of the URL the game would fetch: the site serves
-    // no pak of id's (see src/userdata.js)
+    // no pak of id's (see src/userdata.ts)
     await UD_MountPaks();
 
     // Load id1's pak0.pak, then pak1.pak (registered) and so on if present.
@@ -360,7 +360,7 @@ async function main() {
       },
     });
 
-    // Opt-in WebMCP (webmcp.js): registered before Host_Init so its saved
+    // Opt-in WebMCP (webmcp.ts): registered before Host_Init so its saved
     // value is loaded before the config runs
     Cvar_RegisterVariable(webmcp);
 

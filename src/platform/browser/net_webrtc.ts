@@ -1,3 +1,4 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // WebRTC network driver for browser-hosted rooms
 // New module (no C counterpart): a player's tab hosts a listen server and
 // other players join it peer to peer over RTCDataChannels. The design is
@@ -17,7 +18,7 @@
 // The joiner creates both. One channel message is one packet, with no length
 // prefix since SCTP keeps message boundaries: the hello and reply are the
 // WebTransport handshake payloads without their length prefix (as in
-// net_websocket.js), and every later message is
+// net_websocket.ts), and every later message is
 // [magic:u8][sequence:u32le][ack:u32le][quake payload] (see src/net.ts).
 //
 // Signalling is injected, so this driver knows nothing of the lobby:
@@ -1253,7 +1254,7 @@ export function RTC_QSendMessage(sock, data) {
 
 // A dropped unreliable message. The client still uses up a sequence number,
 // so commands stored for prediction keep distinct sequences (as
-// net_websocket.js); the host uses none (as server/net_websocket_server.ts).
+// net_websocket.ts); the host uses none (as server/net_websocket_server.ts).
 function _RTC_DropUnreliable(sock, conn) {
   if (conn.role === "client") {
     sock.sendSequence = (sock.sendSequence + 1) | 0;

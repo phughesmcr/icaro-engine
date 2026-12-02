@@ -1,7 +1,8 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // WebSocket network driver for multiplayer support
 // New module (no C counterpart): browser WebSocket client connections, for
 // browsers without WebTransport and for HTTP-only proxies such as a
-// Cloudflare Tunnel. It sits beside src/net_webtransport.js in net_drivers and
+// Cloudflare Tunnel. It sits beside src/net_webtransport.ts in net_drivers and
 // speaks the same handshake and sequencing header (see src/net.ts).
 //
 // Trade-off: WebSocket runs over one TCP stream, so there are no unreliable
@@ -14,7 +15,7 @@
 //
 // Sources: the driver interface follows Ironwail's Quake/net_dgrm.c and
 // Quake/net_main.c (https://github.com/andrei-drexler/ironwail) as
-// net_webtransport.js does; the server side is server/net_websocket_server.ts.
+// net_webtransport.ts does; the server side is server/net_websocket_server.ts.
 // Cloudflare proxies WebSockets on every plan, closes idle ones and may drop
 // them on restarts (https://developers.cloudflare.com/network/websockets/);
 // a dropped connection ends like any lost connection.
@@ -56,7 +57,7 @@ let ws_initialized = false;
 // WebSocket.readyState values (the constants are not on every stub)
 const WS_OPEN = 1;
 
-// Timeouts, as in net_webtransport.js. The connect deadline is shorter than
+// Timeouts, as in net_webtransport.ts. The connect deadline is shorter than
 // CL_Connect's 30 s so a connect never completes after its caller gave up.
 let WS_CONNECT_TIMEOUT_MS = 25000;
 let WS_HANDSHAKE_TIMEOUT_MS = 10000;
@@ -350,7 +351,7 @@ function _WS_WithTimeout(promise, timeoutMs, timeoutValue) {
 
 /**
  * One whole connect, lobby join included, as WTConnectAttempt in
- * net_webtransport.js: its deadline closes every socket it opened and rejects
+ * net_webtransport.ts: its deadline closes every socket it opened and rejects
  * whatever the connect is waiting on.
  */
 class WSConnectAttempt {
@@ -538,7 +539,7 @@ export async function WS_CreateRoom(serverUrl, config) {
   }
 }
 
-// Connect failure helpers, as in net_webtransport.js
+// Connect failure helpers, as in net_webtransport.ts
 function _WS_ClearRoomFromUrl() {
   // Clear room from URL so refresh doesn't retry; keep the transport choice
   if (typeof history !== "undefined" && typeof window !== "undefined") {
@@ -776,7 +777,7 @@ async function _WS_ConnectDirect(url, originalHost, roomId, attempt) {
 
     // Connected: a later failure no longer returns to the Join menu
     // (_Datagram_Connect clears m_return_onerror here), as in
-    // net_webtransport.js.
+    // net_webtransport.ts.
     M_ClearReturnOnError();
     return sock;
   } catch (error) {
@@ -1065,7 +1066,7 @@ function _WS_FinishClose(conn) {
 
 /**
  * Resolves once every closing connection has finished. Deliberate deviation,
- * as _WT_WaitForClosingConnections in net_webtransport.js: the C server frees
+ * as _WT_WaitForClosingConnections in net_webtransport.ts: the C server frees
  * the old slot of a reconnecting IP itself, which would also drop other
  * players behind the same NAT, so the client waits for the server instead.
  */

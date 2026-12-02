@@ -40,7 +40,7 @@ that two branches adding entries rarely touch the same lines:
   (dated June 21, 1996). A player may still add their own copy, or registered
   Quake's paks, in Options, Game data; those stay in that player's browser.
 - **LibreQuake v0.09-beta.** Loaded: the browser's default game data, a free
-  replacement for id1's. [src/librequake.js](src/librequake.js) downloads the
+  replacement for id1's. [src/librequake.ts](src/librequake.ts) downloads the
   pinned `full.zip` or `lite.zip` when a player asks for it and keeps the files,
   its `docs/` licence files included, in that player's browser storage.
   **Shipped in the game-room image:** `server/Dockerfile` fetches `full.zip`
@@ -125,7 +125,7 @@ rg -il 'ironwail|quakespasm|fitzquake|johnfitz' src server main.js
   ([sezero/quakespasm](https://github.com/sezero/quakespasm)).
 - **QuakeSpasm `snd_umx.c`, O. Sezer.** `snd_umx.ts` ports its Unreal UMX
   container parser (which its header says is partly based on Andy Ward's Unreal
-  Media Ripper), and `cd_audio.js` follows `bgmusic.c` for the music formats,
+  Media Ripper), and `cd_audio.ts` follows `bgmusic.c` for the music formats,
   their search order and the `music` commands. Licence:
   [GPL version 2 or later](https://github.com/sezero/quakespasm/blob/13f16f2b28f288ba29a0222c28bcf1e41d60cc5a/Quake/snd_umx.c#L1-L22)
   (file header). Source:
@@ -180,7 +180,7 @@ same npm package (`npm:three`), and zip.js comes from jsDelivr.
 - **libopenmpt 0.8.10, from chiptune3 0.8.10** (`libopenmpt.worklet.js`, an
   Emscripten build with the WebAssembly inlined). Plays tracker music (`.mod`,
   `.s3m`, `.xm`, `.it`, and the module in a `.umx`) through
-  [src/bgm_tracker.js](src/bgm_tracker.js); imported only when such a file is
+  [src/bgm_tracker.ts](src/bgm_tracker.ts); imported only when such a file is
   found. Icaro loads only this file, not chiptune3's player. Licences:
   libopenmpt is
   [BSD 3-clause](static/vendor/chiptune3-0.8.10/LICENSE-libopenmpt); chiptune3's

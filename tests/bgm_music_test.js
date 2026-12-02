@@ -3,8 +3,8 @@
 // parsing, and the tracker player (with a stand-in for libopenmpt).
 
 const cmd = await import("../src/core/cmd.ts");
-const cd_audio = await import("../src/platform/browser/cd_audio.js");
-const bgm_tracker = await import("../src/platform/browser/bgm_tracker.js");
+const cd_audio = await import("../src/platform/browser/cd_audio.ts");
+const bgm_tracker = await import("../src/platform/browser/bgm_tracker.ts");
 const snd_dma = await import("../src/core/snd_dma.ts");
 import { sound_state } from "../src/core/sound_state.ts";
 const pak = await import("../src/core/pak.ts");

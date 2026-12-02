@@ -22,7 +22,7 @@
  *   on say's flag. Commands only, never cvars.
  * - URL_SAFE: a shared link's ?cfg.<name>= may set the cvar for this page
  *   load (cvar.ts Cvar_SetTransient refuses any other). Cvars only. A link
- *   is read before any cvar is registered, so url_config.js also keeps a
+ *   is read before any cvar is registered, so url_config.ts also keeps a
  *   value check for each of these names and refuses names without one;
  *   tests/trust_flags_test.js keeps the two in step.
  *

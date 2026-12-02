@@ -1,4 +1,4 @@
-// Autosave on hide (src/autosave.js, host_cmd.ts Host_AutoSave and
+// Autosave on hide (src/autosave.ts, host_cmd.ts Host_AutoSave and
 // Host_MaybeOfferContinue): when to save, when to offer Continue, and the
 // save slot round trip on the headless host.
 
@@ -25,7 +25,7 @@ import {
   Autosave_OfferDecision,
   Autosave_ParseMeta,
   Autosave_UrlBlocksOffer,
-} from "../src/platform/browser/autosave.js";
+} from "../src/platform/browser/autosave.ts";
 import { GD_MAPS } from "../server/game_data.js";
 
 function assert(cond, message) {

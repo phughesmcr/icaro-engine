@@ -4,7 +4,7 @@
 
 import * as zip from "@zip.js/zip.js";
 import { FD_MARKER, FetchData_Run } from "../tools/fetch_data.js";
-import { LQ_RELEASES } from "../src/platform/browser/librequake.js";
+import { LQ_RELEASES } from "../src/platform/browser/librequake.ts";
 
 function assert(cond, message) {
   if (!cond) throw new Error(message);

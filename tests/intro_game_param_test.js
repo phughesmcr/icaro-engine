@@ -1,5 +1,5 @@
-// src/intro.js reads ?game= through url_config.js (URLCfg_Game), as main.js
-// does: a name url_config.js ignores asks the intro page for nothing, so the
+// src/intro.ts reads ?game= through url_config.ts (URLCfg_Game), as main.js
+// does: a name url_config.ts ignores asks the intro page for nothing, so the
 // page neither says the link needs id's data nor names a pack.
 
 import {
@@ -8,12 +8,12 @@ import {
   Intro_Gate,
   INTRO_PLAYED_KEY,
   Intro_Want,
-} from "../src/platform/browser/intro.js";
+} from "../src/platform/browser/intro.ts";
 import {
   URLCfg_Game,
   URLCfg_Parse,
-} from "../src/platform/browser/url_config.js";
-import { UD_LQ_MANIFEST } from "../src/platform/browser/userdata.js";
+} from "../src/platform/browser/url_config.ts";
+import { UD_LQ_MANIFEST } from "../src/platform/browser/userdata.ts";
 
 function assert(cond, message) {
   if (!cond) throw new Error(message);
@@ -21,7 +21,7 @@ function assert(cond, message) {
 
 const params = (q) => new URLSearchParams(q);
 
-// ?game= values url_config.js refuses: paths, reserved and base names,
+// ?game= values url_config.ts refuses: paths, reserved and base names,
 // empty, too long, bad characters
 const REFUSED = [
   "?game=../x",
@@ -111,7 +111,7 @@ Deno.test("Intro_Decide: a returning player isn't stopped by a refused ?game=", 
   assert("ask" in pack && pack.ask.missing === true, "a pack still asks");
 });
 
-Deno.test("Intro_Describe names packs as url_config.js reads them", () => {
+Deno.test("Intro_Describe names packs as url_config.ts reads them", () => {
   assert(
     Intro_Describe(params("?game=HIPNOTIC")) === "Scourge of Armagon",
     "mission pack in any case",

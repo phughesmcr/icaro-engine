@@ -1,13 +1,14 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/cd_audio.c -- CD audio playback
 // In browser port: uses Web Audio API (HTML5 Audio element) for music tracks
 // Also: QuakeSpasm/Ironwail bgmusic.c -- external music (music/trackNN.<ext>
 // for CD tracks, the music command and its music_* companions, and the
 // bgm_extmusic cvar). The browser decodes ogg, opus, mp3, flac and wav;
 // tracker modules (it, s3m, xm, mod, and umx containers) go through
-// libopenmpt (bgm_tracker.js, snd_umx.ts).
+// libopenmpt (bgm_tracker.ts, snd_umx.ts).
 
 import { audio_port, AUDIO_RegisterDriver } from "../audio_port.ts";
-import { BGM_CreateTrackerPlayer } from "./bgm_tracker.js";
+import { BGM_CreateTrackerPlayer } from "./bgm_tracker.ts";
 
 const Con_Printf = (...args) => audio_port.conPrintf(...args);
 const Con_DPrintf = (...args) => audio_port.conDPrintf(...args);
@@ -195,7 +196,7 @@ export function CDAudio_SetTrackURLProvider(fn) {
   _getTrackURL = fn;
 }
 
-// Tracks kept in the browser's storage (src/userdata.js UD_MountPaks): the
+// Tracks kept in the browser's storage (src/userdata.ts UD_MountPaks): the
 // lower-case URL CDAudio_TrackURLs would give, to a blob: URL of the file
 let storedTracks = new Map();
 // Each stored track's blob: URL to its file's extension, which the blob:

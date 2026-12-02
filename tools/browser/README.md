@@ -61,7 +61,7 @@ LibreQuake doesn't have:
 
 | Path                              | Who asks                                                                                        |
 | --------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `/static/pak0.pak`                | `intro.js` `Intro_LocalPaks`: on a local development host, looks for a developer's own id1 data |
+| `/static/pak0.pak`                | `intro.ts` `Intro_LocalPaks`: on a local development host, looks for a developer's own id1 data |
 | `/static/librequake/id1/pak2.pak` | `pak.ts` `COM_AddPakSequence`: LibreQuake ships pak0 and pak1, so pak2 ends the sequence        |
 | `/static/librequake/id1/PAK2.PAK` | `COM_AddPakSequence`: its upper-case retry of the missing name                                  |
 

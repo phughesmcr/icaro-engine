@@ -44,7 +44,7 @@ jobs:
 
       # LibreQuake (deno task fetch-data, into the gitignored
       # static/librequake/). The release zip is cached under the SHA-256
-      # pinned in src/librequake.js (LQ_RELEASES); the fetch checks it either
+      # pinned in src/librequake.ts (LQ_RELEASES); the fetch checks it either
       # way and unpacks it.
       - name: LibreQuake pin
         id: librequake

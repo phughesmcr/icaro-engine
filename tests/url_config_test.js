@@ -1,4 +1,4 @@
-// src/url_config.js: the page's URL parameters, checked against an explicit
+// src/url_config.ts: the page's URL parameters, checked against an explicit
 // allowlist. ?cfg.<cvar>= sets only allowlisted cvars, parsed into numbers and
 // clamped, and never saved. The engine runs headless for the cvar checks
 // (server/headless_host.js), so the cvars are the real registered ones.
@@ -15,7 +15,7 @@ import {
   URLCfg_ParseCvarValue,
   URLCfg_PixelRatio,
   URLCfg_RenderScale,
-} from "../src/platform/browser/url_config.js";
+} from "../src/platform/browser/url_config.ts";
 import {
   Cvar_FindVar,
   Cvar_RestoreServerChanges,

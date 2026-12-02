@@ -7,11 +7,11 @@ import {
   WebMCP_Shutdown,
   WebMCP_Sync,
   WEBMCP_TOOL_NAMES,
-} from "../src/platform/browser/webmcp.js";
+} from "../src/platform/browser/webmcp.ts";
 import {
   URLCfg_Parse,
   URLCfg_ParseCvarValue,
-} from "../src/platform/browser/url_config.js";
+} from "../src/platform/browser/url_config.ts";
 
 function assert(cond, msg) {
   if (!cond) throw new Error(msg);

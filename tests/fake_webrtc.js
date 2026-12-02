@@ -1,5 +1,5 @@
 // In-memory RTCPeerConnection and RTCDataChannel for driver tests
-// (src/net_webrtc.js).
+// (src/net_webrtc.ts).
 //
 // An offer and the answer to it link two FakeRTCPeerConnections by their SDP:
 // once the offerer sets the answer as its remote description, every channel

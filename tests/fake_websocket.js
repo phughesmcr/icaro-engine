@@ -1,4 +1,4 @@
-// In-memory WebSocket pair for driver tests (src/net_websocket.js,
+// In-memory WebSocket pair for driver tests (src/net_websocket.ts,
 // server/net_websocket_server.ts, server/lobby_server.js).
 //
 // Messages are delivered after a small delay, in order. send() copies the

@@ -1,13 +1,13 @@
 // Target-neutral CD/BGM music port (docs/architecture-plan.md step 11, P3).
 // Core sound/cmd/cvar/pak/umx hooks register into audio_port; browser
-// cd_audio.js registers its playback driver here so cl_parse.ts and other
-// game/core code never import browser cd_audio.js directly.
+// cd_audio.ts registers its playback driver here so cl_parse.ts and other
+// game/core code never import browser cd_audio.ts directly.
 
 import { Sys_Printf } from "./sys.ts";
 
 /**
  * Web-only sound callbacks (snd_dma.ts S_SetCallbacks): the CD/BGM driver
- * (cd_audio.js) retries autoplay inside a user gesture and pauses the music
+ * (cd_audio.ts) retries autoplay inside a user gesture and pauses the music
  * element the AudioContext doesn't carry while sound is blocked. A missing
  * member leaves that callback as it was.
  */

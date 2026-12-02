@@ -1,6 +1,6 @@
 // Room load bench: starts one game_server.js room and drives it with headless
 // WebSocket bots that run, turn, jump, switch weapons and fire, through the
-// real client driver (src/net_websocket.js). Reports the room's memory, CPU
+// real client driver (src/net_websocket.ts). Reports the room's memory, CPU
 // per tick (tools/room_bench_preload.js) and the bytes and messages on the
 // wire. Used for docs/always-on-hosting.md; not part of the game or CI.
 //
@@ -10,7 +10,7 @@
 // one): -cert/-key, default server/cert.pem and server/key.pem.
 
 await import("../src/render/gl_rsurf.ts"); // the renderer's module graph, in its safe order (as the tests do)
-const client = await import("../src/platform/browser/net_websocket.js");
+const client = await import("../src/platform/browser/net_websocket.ts");
 const net = await import("../src/core/net.ts");
 const { net_state } = await import("../src/core/net_state.ts");
 const { clc_delta, svc_serversequence } = await import(
