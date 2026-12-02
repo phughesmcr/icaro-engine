@@ -53,6 +53,10 @@ numbers quoted with them weren't rechecked, except where a doc says so.
   80 columns) and collapse the C-style comment banners, and the status of each
   tier: 0 to 3 done, tier 4 fixed file by file. The trial results and the
   catch-up recipe for open PRs are in git history.
+- `perf-baseline-2026-12.md`: low-end performance measured on `dev` `d92d4b9`
+  (frame time on `lq_e1m1`, `lqdm2` and `lqdm4`, both backends, both profiles;
+  where the time goes; bench checksums; the harness's limits) and the raw data
+  paths. A snapshot; Phase 6's steps are in `architecture-plan.md`.
 - `architecture-plan.md`: a staged plan to split `src/` into platform, core and
   game layers with downward imports only: the file-by-file assignment, the edges
   that break the rule, the cut that keeps the renderer out of the dedicated
