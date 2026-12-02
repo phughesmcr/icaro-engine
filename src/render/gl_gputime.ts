@@ -56,7 +56,6 @@ export const gputime = {
   last_ms: 0,
 };
 
-let supported: boolean | null = null;
 let sampling = false; // tracking is on for this frame
 let pending = false; // a resolve is out
 let frame_start = 0; // r_framecount when the frame began
@@ -91,8 +90,7 @@ export function R_GPUTime_BeginFrame(): void {
 
   if (gputime.status === GPU_OFF) {
     // just turned on: ask the device once per time it is turned on
-    supported = GPUTime_Supported();
-    if (supported) {
+    if (GPUTime_Supported()) {
       gputime.status = GPU_TIMING;
     } else {
       gputime.status = GPU_UNAVAILABLE;

@@ -156,6 +156,18 @@ The `gpu` field of a result, from the GPU pass:
 has no `timestamp-query`), and with `PERF_GPU=0`. The page exposes the counters
 as `gpu_time` (`status`, `samples`, `total_ms`, `last_ms`).
 
+Read the values with two caveats:
+
+- GPU clocks scale with load. The harness runs uncapped, so the GPU is at full
+  clocks and the value is the best case; the same frame reads several times
+  higher at `host_maxfps 60`, where the GPU idles between frames and clocks
+  down. Under the low-end profile's 4x CPU throttle the GPU idles even more, so
+  low-end WebGPU values (a fraction of a ms) understate real-device cost. Use
+  the high-end profile for GPU numbers, and compare runs on the same machine.
+- SwiftShader (`SWIFTSHADER=1`) does report timer values on both backends, but
+  they don't track the frame (about 22 ms GPU for a 9 ms frame in a trial).
+  Don't use them.
+
 ### Production bundle
 
 `deno task perf --prod` (or `PERF_MODE=prod`) runs `vite build` into a new
