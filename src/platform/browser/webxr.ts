@@ -1,9 +1,9 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
+/// <reference lib="dom" />
 // WebXR support for Icaro Engine
 // Provides VR rendering via Three.js WebXR integration
 
 import * as THREE from "three";
-import { MeshBasicNodeMaterial } from "three/webgpu";
+import { MeshBasicNodeMaterial, type WebGPURenderer } from "three/webgpu";
 import {
   VID_GetOverlayCanvas,
   VID_RegisterXR,
@@ -40,38 +40,88 @@ const _controllerWorldQuat = new THREE.Quaternion();
 const _aimForward = new THREE.Vector3();
 const _eyeWorld = new Float32Array(16); // XR_SetupFrusta: eye → world (meters)
 
+/** What webxr.ts uses of the renderer vid.ts creates. */
+export type XRRenderer = Pick<WebGPURenderer, "xr" | "render" | "initTexture">;
+
+/** XR_SetTestOverrides's stand-ins; a missing one restores the real one. */
+export interface XRTestOverrides {
+  renderer?: XRRenderer | null;
+  THREE?: typeof THREE | null;
+  overlayCanvas?: HTMLCanvasElement | null;
+  /** clock in seconds */
+  now?: (() => number) | null;
+}
+
+/**
+ * One XR frustum plane, as R_SetFrustum's mplane_t: inward normal and
+ * distance in Quake units.
+ */
+export interface XRFrustumPlane {
+  normal: Float32Array | number[];
+  dist: number;
+}
+
+// navigator.xr.offerSession (Quest Browser) is in neither lib.dom nor three
+declare global {
+  interface XRSystem {
+    offerSession?: (
+      mode: XRSessionMode,
+      options?: XRSessionInit,
+    ) => Promise<XRSession>;
+  }
+}
+
+/** A rejected XR promise's reason, as the handlers below read it. */
+type XRError = { message?: string } | null | undefined;
+
+/** The HUD and blend quads' material: a node material, or a test stub's. */
+type XRQuadMaterial = MeshBasicNodeMaterial | THREE.MeshBasicMaterial;
+type XRQuad = THREE.Mesh<THREE.PlaneGeometry, XRQuadMaterial>;
+
 // State
 
-let _rendererOverride = null;
-let _overlayCanvasOverride = null;
-let _nowOverride = null; // test clock, in seconds
-let T = THREE; // THREE, or a test stub
-function R() {
-  return _rendererOverride != null ? _rendererOverride : vid_state.renderer;
+let _rendererOverride: XRRenderer | null = null;
+let _overlayCanvasOverride: HTMLCanvasElement | null = null;
+let _nowOverride: (() => number) | null = null; // test clock, in seconds
+let T: typeof THREE = THREE; // THREE, or a test stub
+// The renderer, or a test stub. Port boundary: vid.ts puts a WebGPURenderer
+// in vid_state.renderer, typed there as the port's RendererLike, which names
+// none of three's XR types: its xr.setReferenceSpaceType/setSession,
+// getContext, backend, getViewport and onDeviceLost differ from
+// WebGPURenderer's, so it comes back out as unknown until RendererLike is
+// aligned (after 5T18). It is null only before VID_Init (and headless),
+// when XR_Init returns at its R() == null check and nothing else here runs:
+// the rest needs a session, or runs from XR_Init's listeners.
+function R(): XRRenderer {
+  return _rendererOverride != null ?
+    _rendererOverride :
+    vid_state.renderer as unknown as XRRenderer;
 }
 
 let xrSessionActive = false;
 const xrHeadOrigin = new Float32Array(3); // head (mean of the eyes) in Quake units, from the last posed frame
 let xrHeadValid = false; // xrHeadOrigin is from this session
-let xrRig = null; // THREE.Group — NOT in scene, positioned at vieworg/XR_SCALE each frame
-let xrOffset = null; // child of xrRig holding camera and controllers (floor offset)
-const controllers = [null, null]; // targetRay (pointer) spaces for input slots 0 and 1
-let aimController = null; // controller used for aiming: the right hand if present
-let _scene = null; // scene reference for scale toggling
-let _onSessionEnd = null; // in_web.ts releases held XR buttons
-let _enterButton = null; // "ENTER VR" button, shown while no session is active
+let xrRig: THREE.Group | null = null; // NOT in scene, positioned at vieworg/XR_SCALE each frame
+let xrOffset: THREE.Group | null = null; // child of xrRig holding camera and controllers (floor offset)
+// targetRay (pointer) spaces for input slots 0 and 1
+const controllers: (THREE.XRTargetRaySpace | null)[] = [null, null];
+// controller used for aiming: the right hand if present
+let aimController: THREE.XRTargetRaySpace | null = null;
+let _scene: THREE.Object3D | null = null; // scene reference for scale toggling
+let _onSessionEnd: (() => void) | null = null; // in_web.ts releases held XR buttons
+let _enterButton: HTMLButtonElement | null = null; // "ENTER VR" button, shown while no session is active
 
 // 2D overlay quad. It lives in its own scene, drawn after the world by
 // XR_RenderHUD (see there).
-let hudScene = null;
-let hudMesh = null;
-let hudTexture = null;
+let hudScene: THREE.Scene | null = null;
+let hudMesh: XRQuad | null = null;
+let hudTexture: THREE.CanvasTexture | null = null;
 let hudCanvasWidth = 0;
 let hudCanvasHeight = 0;
-let hudOffset = null; // THREE.Matrix4: head space → quad
+let hudOffset: THREE.Matrix4 | null = null; // head space → quad
 let hudUploadTime = -Infinity; // seconds; -Infinity forces the next upload
-let blendMesh = null; // R_PolyBlend's v_blend quad, drawn before the HUD quad
-let blendOffset = null; // THREE.Matrix4: head space → blend quad
+let blendMesh: XRQuad | null = null; // R_PolyBlend's v_blend quad, drawn before the HUD quad
+let blendOffset: THREE.Matrix4 | null = null; // head space → blend quad
 
 // Input state — polled each frame by XR_PollInput(), consumed by in_web.ts
 export const xrInput = {
@@ -91,18 +141,20 @@ export const xrInput = {
 
 // Public API
 
-export function isXRActive() {
+export function isXRActive(): boolean {
   return xrSessionActive;
 }
 
-export function getXRRig() {
+export function getXRRig(): THREE.Group | null {
   return xrRig;
 }
 
 // Test seam: lets tests supply a fake renderer, THREE, overlay canvas and
 // clock (under Deno `three` is the real npm package, but there is no GPU or
 // WebGL context for its renderer). Call with no argument to restore.
-export function XR_SetTestOverrides(overrides) {
+export function XR_SetTestOverrides(
+  overrides?: XRTestOverrides | null,
+): void {
   _rendererOverride = overrides != null && overrides.renderer != null ?
     overrides.renderer :
     null;
@@ -125,12 +177,14 @@ export function XR_SetTestOverrides(overrides) {
   blendOffset = null;
 }
 
-function _now() {
+function _now(): number {
   return _nowOverride != null ? _nowOverride() : performance.now() / 1000;
 }
 
 // Called with no arguments when the XR session ends
-export function XR_SetSessionEndCallback(callback) {
+export function XR_SetSessionEndCallback(
+  callback: (() => void) | null,
+): void {
   _onSessionEnd = callback;
 }
 
@@ -144,7 +198,7 @@ export function XR_SetSessionEndCallback(callback) {
 // The rig (also in meter space) is positioned at vieworg / XR_SCALE.
 // This way the XR camera and scene content are in the same units.
 
-export function XR_Init(scene) {
+export function XR_Init(scene: THREE.Object3D | null): void {
   if (R() == null) return;
 
   _scene = scene;
@@ -223,7 +277,7 @@ export function XR_Init(scene) {
 // camera.matrixAutoUpdate is false and matrixWorld is set directly.
 // In XR mode, Three.js composes: rig.matrixWorld × camera.matrix (headset pose).
 
-export function XR_SetCamera(camera) {
+export function XR_SetCamera(camera: THREE.Object3D | null): void {
   if (xrOffset != null && camera != null && camera.parent !== xrOffset) {
     xrOffset.add(camera);
   }
@@ -246,7 +300,11 @@ export function XR_SetCamera(camera) {
 // rig, as render() will compose it.
 
 // out = a × b, column-major 4×4
-function _mul4(a, b, out) {
+function _mul4(
+  a: ArrayLike<number>,
+  b: ArrayLike<number>,
+  out: Float32Array,
+) {
   for (let c = 0; c < 4; c++) {
     for (let r = 0; r < 4; r++) {
       out[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] +
@@ -264,7 +322,11 @@ function _mul4(a, b, out) {
 // world scene is scaled by 1 / XR_SCALE). In eye space each plane is row 3
 // of the projection plus or minus row 0 (left, right) or row 1 (bottom,
 // top), inside where n · v + d >= 0.
-export function XR_FrustumFromView(proj, world, planes) {
+export function XR_FrustumFromView(
+  proj: ArrayLike<number>,
+  world: ArrayLike<number>,
+  planes: XRFrustumPlane[],
+): void {
   for (let i = 0; i < 4; i++) {
     const row = i >> 1;
     const s = (i & 1) === 0 ? 1 : -1;
@@ -294,7 +356,7 @@ export function XR_FrustumFromView(proj, world, planes) {
 // Fills views[ i ] (each an array of four planes, see XR_FrustumFromView)
 // for each XR view of this frame, and returns how many it filled: 0 outside
 // a session or before the first pose. Call after R_SetupGL has posed the rig.
-export function XR_SetupFrusta(views) {
+export function XR_SetupFrusta(views: XRFrustumPlane[][]): number {
   if (xrSessionActive === false || xrOffset == null) return 0;
 
   const cameras = R().xr.getCamera().cameras;
@@ -330,7 +392,7 @@ export function XR_SetupFrusta(views) {
 
 // Forget the recorded head so R_SetupFrame falls back to the body until the
 // next posed frame: called on a new map and when the view origin jumps.
-export function XR_ResetHeadOrigin() {
+export function XR_ResetHeadOrigin(): void {
   xrHeadValid = false;
 }
 
@@ -338,7 +400,7 @@ export function XR_ResetHeadOrigin() {
 // the previous posed frame, into out and returns true; false outside a
 // presenting session or before the first pose. R_SetupFrame uses it where C
 // uses the camera (gl_rmain.c R_SetupFrame: r_origin = r_refdef.vieworg).
-export function XR_GetHeadOrigin(out) {
+export function XR_GetHeadOrigin(out: Float32Array | number[]): boolean {
   if (xrSessionActive === false || xrHeadValid === false) return false;
   out[0] = xrHeadOrigin[0];
   out[1] = xrHeadOrigin[1];
@@ -368,17 +430,17 @@ function _resetInput() {
   xrInput.buttonY = false;
 }
 
-function _buttonValue(gp, index) {
+function _buttonValue(gp: Gamepad, index: number): number {
   const b = gp.buttons[index];
   return b != null ? b.value : 0;
 }
 
-function _buttonPressed(gp, index) {
+function _buttonPressed(gp: Gamepad, index: number): boolean {
   const b = gp.buttons[index];
   return b != null && b.pressed === true;
 }
 
-export function XR_PollInput() {
+export function XR_PollInput(): void {
   _resetInput();
 
   if (xrSessionActive === false) return;
@@ -428,7 +490,7 @@ export function XR_PollInput() {
 // Called from IN_Commands(), before SCR_UpdateScreen clears the canvas, so
 // the canvas holds the previous frame's complete 2D drawing.
 
-export function XR_UpdateHUD() {
+export function XR_UpdateHUD(): void {
   if (xrSessionActive === false || hudMesh == null) return;
 
   const canvas = _overlayCanvasOverride != null ?
@@ -458,7 +520,8 @@ export function XR_UpdateHUD() {
     hudCanvasHeight = canvas.height;
 
     const height = XR_HUD_WIDTH * canvas.height / canvas.width;
-    hudOffset.makeScale(XR_HUD_WIDTH, height, 1).setPosition(
+    // set: _showHUD makes hudOffset with hudMesh
+    hudOffset!.makeScale(XR_HUD_WIDTH, height, 1).setPosition(
       0,
       0,
       -XR_HUD_DISTANCE,
@@ -495,15 +558,16 @@ export function XR_UpdateHUD() {
 // The HUD scene also holds R_PolyBlend's quad, ahead of the HUD quad so it
 // draws first (sortObjects is false). XR_PolyBlend shows it for one frame.
 
-export function XR_RenderHUD(camera) {
+export function XR_RenderHUD(camera: THREE.Camera): void {
   if (xrSessionActive === false || hudMesh == null) return;
 
-  if (hudMesh.visible === false && blendMesh.visible === false) return;
+  // set: _showHUD makes blendMesh and hudScene with hudMesh
+  if (hudMesh.visible === false && blendMesh!.visible === false) return;
 
-  R().render(hudScene, camera);
+  R().render(hudScene!, camera);
 
   // R_PolyBlend calls XR_PolyBlend again each frame there is a blend
-  blendMesh.visible = false;
+  blendMesh!.visible = false;
 }
 
 // XR_PolyBlend
@@ -519,7 +583,7 @@ export function XR_RenderHUD(camera) {
 const XR_BLEND_DISTANCE = 10 / XR_SCALE;
 const XR_BLEND_SIZE = 200 / XR_SCALE;
 
-export function XR_PolyBlend(blend) {
+export function XR_PolyBlend(blend: Float32Array | number[]): void {
   if (xrSessionActive === false || blendMesh == null) return;
 
   // As R_PolyBlend: Quake's sRGB palette colour, drawn as is (toneMapped false)
@@ -536,14 +600,15 @@ export function XR_PolyBlend(blend) {
 // Head-locked: pose the quad from this frame's XR camera, just before it
 // is drawn. matrixWorld is set directly, in meters like the XR camera (the
 // HUD scene is not scaled by 1/XR_SCALE as the world scene is).
+// set: these are the meshes' onBeforeRender, made with them in _showHUD
 function _poseHUD() {
   const xrCamera = R().xr.getCamera();
-  hudMesh.matrixWorld.multiplyMatrices(xrCamera.matrixWorld, hudOffset);
+  hudMesh!.matrixWorld.multiplyMatrices(xrCamera.matrixWorld, hudOffset!);
 }
 
 function _poseBlend() {
   const xrCamera = R().xr.getCamera();
-  blendMesh.matrixWorld.multiplyMatrices(xrCamera.matrixWorld, blendOffset);
+  blendMesh!.matrixWorld.multiplyMatrices(xrCamera.matrixWorld, blendOffset!);
 }
 
 function _showHUD() {
@@ -595,21 +660,23 @@ function _showHUD() {
     blendMesh.onBeforeRender = _poseBlend;
   }
 
-  // Hidden until the first upload, which happens at once
+  // Hidden until the first upload, which happens at once. set: blendMesh
+  // and hudScene are made with hudMesh, above
   hudMesh.visible = false;
   hudUploadTime = -Infinity;
-  blendMesh.visible = false;
+  blendMesh!.visible = false;
 
   // Draw order is child order: the blend, then the HUD over it
-  hudScene.add(blendMesh);
-  hudScene.add(hudMesh);
+  hudScene!.add(blendMesh!);
+  hudScene!.add(hudMesh);
 }
 
 function _hideHUD() {
   if (hudMesh == null) return;
 
+  // set: _showHUD makes blendMesh with hudMesh
   if (hudMesh.parent != null) hudMesh.parent.remove(hudMesh);
-  if (blendMesh.parent != null) blendMesh.parent.remove(blendMesh);
+  if (blendMesh!.parent != null) blendMesh!.parent.remove(blendMesh!);
 
   if (hudTexture != null) {
     hudTexture.dispose();
@@ -647,7 +714,10 @@ function _pickAimController() {
 //
 // Returns false if controller or XR is not available.
 
-export function XR_GetControllerWorldPose(outPos, outQuat) {
+export function XR_GetControllerWorldPose(
+  outPos: THREE.Vector3,
+  outQuat: THREE.Quaternion,
+): boolean {
   if (xrSessionActive === false) return false;
   if (aimController == null) return false;
   if (xrRig == null) return false;
@@ -671,7 +741,7 @@ export function XR_GetControllerWorldPose(outPos, outQuat) {
 //
 // Returns false if XR is not active.
 
-export function XR_GetAimAngles(outAngles) {
+export function XR_GetAimAngles(outAngles: Float32Array | number[]): boolean {
   if (xrSessionActive === false) return false;
   if (aimController == null) return false;
   if (xrRig == null) return false;
@@ -724,7 +794,7 @@ function _offerSession() {
 
   navigator.xr.offerSession("immersive-vr", _sessionInit)
     .then(_onSessionStarted)
-    .catch(function (err) {
+    .catch(function (err: XRError) {
       // Rejected when the user dismisses the offer or another session is active
       console.log("WebXR offerSession failed:", err && err.message);
     });
@@ -733,18 +803,20 @@ function _offerSession() {
 function _onEnterButtonClick() {
   if (xrSessionActive || _sessionStarting) return;
 
-  navigator.xr.requestSession("immersive-vr", _sessionInit)
+  // set: the button is only made when navigator.xr is (_offerSession)
+  navigator.xr!.requestSession("immersive-vr", _sessionInit)
     .then(_onSessionStarted)
-    .catch(function (err) {
+    .catch(function (err: XRError) {
       console.log("WebXR requestSession failed:", err && err.message);
     });
 }
 
 function _createEnterButton() {
   if (_enterButton != null || typeof document === "undefined") return;
-  if (navigator.xr.isSessionSupported == null) return;
+  // set: only _offerSession calls this, once it has checked navigator.xr
+  if (navigator.xr!.isSessionSupported == null) return;
 
-  navigator.xr.isSessionSupported("immersive-vr").then(function (supported) {
+  navigator.xr!.isSessionSupported("immersive-vr").then(function (supported) {
     if (!supported || _enterButton != null) return;
 
     // Large enough to hit with a controller's laser pointer
@@ -774,7 +846,7 @@ function _createEnterButton() {
   }).catch(function () {});
 }
 
-async function _onSessionStarted(session) {
+async function _onSessionStarted(session: XRSession): Promise<void> {
   // The offer and the button can both produce a session: keep the first
   if (xrSessionActive || _sessionStarting) {
     session.end().catch(function () {});
@@ -795,10 +867,14 @@ async function _onSessionStarted(session) {
 
   try {
     R().xr.setReferenceSpaceType(floor ? "local-floor" : "local");
-    xrOffset.position.set(0, floor ? -XR_FLOOR_TO_EYE / XR_SCALE : 0, 0);
+    // set: sessions are only offered once XR_Init has made the rig
+    xrOffset!.position.set(0, floor ? -XR_FLOOR_TO_EYE / XR_SCALE : 0, 0);
     await R().xr.setSession(session);
   } catch (err) {
-    console.log("WebXR session setup failed:", err && err.message);
+    console.log(
+      "WebXR session setup failed:",
+      err instanceof Error ? err.message : String(err),
+    );
     session.end().catch(function () {});
     if (!xrSessionActive) _offerSession();
   } finally {

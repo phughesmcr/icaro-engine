@@ -1,4 +1,4 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
+/// <reference lib="dom" />
 // Web-only addition: no C equivalent.
 //
 // Keeps a room hosted in this browser (net_rtclobby.ts) running while its
@@ -35,15 +35,20 @@
 //
 // No browser global is touched at import time.
 
-import { host_hidden_port } from "../storage_port.ts";
+import type { SizeBufLike } from "../net_framing.ts";
+import { type DynResStateLike, host_hidden_port } from "../storage_port.ts";
 import { VID_SetDynamicScale } from "./vid.ts";
 import { WakeLock_Hold, WakeLock_Release } from "./wake_lock.ts";
 import { isXRActive } from "./webxr.ts";
 
-const Con_Printf = (...args) => host_hidden_port.conPrintf(...args);
-const MSG_WriteByte = (sb, c) => host_hidden_port.msgWriteByte(sb, c);
-const MSG_WriteString = (sb, s) => host_hidden_port.msgWriteString(sb, s);
-const DynRes_ResetTiming = (st) => host_hidden_port.dynresResetTiming(st);
+const Con_Printf = (...args: [string, ...unknown[]]) =>
+  host_hidden_port.conPrintf(...args);
+const MSG_WriteByte = (sb: SizeBufLike, c: number) =>
+  host_hidden_port.msgWriteByte(sb, c);
+const MSG_WriteString = (sb: SizeBufLike, s: string) =>
+  host_hidden_port.msgWriteString(sb, s);
+const DynRes_ResetTiming = (st: DynResStateLike) =>
+  host_hidden_port.dynresResetTiming(st);
 
 /** The host's tick: sys_ticrate's 20 Hz, as server/game_server.js runs. */
 export const HOSTHIDDEN_TICK_MS = 50;
@@ -94,19 +99,50 @@ export const HOSTHIDDEN_AWAY_MESSAGE =
 /** What the joiners are told when it is shown again. */
 export const HOSTHIDDEN_BACK_MESSAGE = "The host's game is back\n";
 
+/** The ticker that backs up main.js's animation loop (HostHidden_ChooseDriver). */
+export type HostHiddenDriver = "raf" | "worker" | "timer";
+
+/**
+ * main.js's frame function: timestamp in ms on performance.now()'s clock;
+ * false when it ran no frame.
+ */
+export type HostHiddenFrame = (timestamp: number) => boolean;
+
+/** The watch on a shown host's animation loop (HostStall_New). */
+export interface HostStall_t {
+  /** when the animation loop's last frame began */
+  loopStart: number;
+  /** and ended */
+  loopEnd: number;
+  /** when the last frame of either kind began */
+  frameStart: number;
+  /** and ended */
+  frameEnd: number;
+  /** a tick has been asked for since that frame */
+  asked: boolean;
+  /** time spent in tick frames since loopEnd */
+  ticked: number;
+  stalled: boolean;
+  /** animation frames in a row that came on time */
+  onTime: number;
+}
+
 /**
  * Which ticker backs up main.js's animation loop: "raf" (none: the loop is on
  * its own), "worker" (host_tick_worker.js) or "timer" (the page's own
  * setTimeout, which a hidden page runs at most once a second). Only a page
  * that hosts a room needs one.
  */
-export function HostHidden_ChooseDriver(hosting, workerUsable) {
+export function HostHidden_ChooseDriver(
+  hosting: boolean,
+  workerUsable: boolean,
+): HostHiddenDriver {
   if (hosting !== true) return "raf";
   return workerUsable === true ? "worker" : "timer";
 }
 
 /** The watch on a shown host's animation loop. Times are in ms. */
-export function HostStall_New(now) {
+export function HostStall_New(now: number): HostStall_t {
   return {
     loopStart: now, // when the animation loop's last frame began
     loopEnd: now, // and ended
@@ -120,7 +156,11 @@ export function HostStall_New(now) {
 }
 
 /** The animation loop ran a frame from start to end. */
-export function HostStall_LoopFrame(st, start, end) {
+export function HostStall_LoopFrame(
+  st: HostStall_t,
+  start: number,
+  end: number,
+): void {
   if (st.stalled === true) {
     // Tick frames aren't the loop's lateness: on a slow machine they would
     // keep a loop that is back from ever counting as on time. Long ones can
@@ -142,12 +182,16 @@ export function HostStall_LoopFrame(st, start, end) {
 }
 
 /** A tick ran a frame from start to end. */
-export function HostStall_TickFrame(st, start, end) {
+export function HostStall_TickFrame(
+  st: HostStall_t,
+  start: number,
+  end: number,
+): void {
   st.ticked += end - start;
   _HostStall_Frame(st, start, end);
 }
 
-function _HostStall_Frame(st, start, end) {
+function _HostStall_Frame(st: HostStall_t, start: number, end: number) {
   st.frameStart = start;
   st.frameEnd = end;
   st.asked = false;
@@ -157,7 +201,7 @@ function _HostStall_Frame(st, start, end) {
  * After HostStall_TickDue said no at now: how soon to ask the Worker for one
  * more tick (ms), or 0 for none. At most one for each frame.
  */
-export function HostStall_RetryDelay(st, now) {
+export function HostStall_RetryDelay(st: HostStall_t, now: number): number {
   if (st.stalled !== true || st.asked === true) return 0;
   if (now - st.frameEnd >= HOSTSTALL_MIN_IDLE_MS) return 0;
   st.asked = true;
@@ -172,7 +216,12 @@ export function HostStall_RetryDelay(st, now) {
  * A shown one's do while its animation loop is stalled. None do in WebXR,
  * whose session runs its own frames.
  */
-export function HostStall_TickDue(st, now, hidden, xr) {
+export function HostStall_TickDue(
+  st: HostStall_t,
+  now: number,
+  hidden: boolean,
+  xr: boolean,
+): boolean {
   if (xr === true) return false;
   if (hidden === true) return true;
   if (st.stalled === false) {
@@ -187,7 +236,10 @@ export function HostStall_TickDue(st, now, hidden, xr) {
  * The host's console line when its tab is shown again after awayMs hidden
  * with the given driver.
  */
-export function HostHidden_ReturnMessage(awayMs, driver) {
+export function HostHidden_ReturnMessage(
+  awayMs: number,
+  driver: HostHiddenDriver,
+): string {
   const seconds = Math.max(0, Math.round(awayMs / 1000));
   let line = "This tab was in the background for " + seconds + " s";
   if (driver === "timer") {
@@ -196,21 +248,22 @@ export function HostHidden_ReturnMessage(awayMs, driver) {
   return line + "\n";
 }
 
-let hosthidden_frame = null; // main.js's frame function (timestamp in ms)
+let hosthidden_frame: HostHiddenFrame | null = null; // main.js's frame function
 let hosthidden_hosting = false;
 let hosthidden_hidden = false;
-let hosthidden_driver = "raf";
-let hosthidden_worker = null;
+let hosthidden_driver: HostHiddenDriver = "raf";
+let hosthidden_worker: Worker | null = null;
 let hosthidden_worker_failed = false;
-let hosthidden_timer = null;
+let hosthidden_timer: ReturnType<typeof setTimeout> | null = null;
 let hosthidden_away_since = 0;
 let hosthidden_dynres_level = 0;
 const hosthidden_stall = HostStall_New(0);
 
 // The frame function as the animation loop runs it: frame, watched
-function _HostHidden_LoopFrame(timestamp) {
+function _HostHidden_LoopFrame(timestamp: number): boolean {
   const start = performance.now();
-  const result = hosthidden_frame(timestamp);
+  // set: HostHidden_Init sets it before it hands this function out
+  const result = hosthidden_frame!(timestamp);
   HostStall_LoopFrame(hosthidden_stall, start, performance.now());
   return result;
 }
@@ -220,7 +273,7 @@ function _HostHidden_LoopFrame(timestamp) {
  * on performance.now()'s clock. Returns the function to give that loop, so
  * its frames can be told from the ticker's. Safe to call more than once.
  */
-export function HostHidden_Init(frame) {
+export function HostHidden_Init(frame: HostHiddenFrame): HostHiddenFrame {
   const first = hosthidden_frame === null;
   hosthidden_frame = frame;
   if (first === true && typeof document !== "undefined") {
@@ -236,7 +289,7 @@ export function HostHidden_Init(frame) {
  * net_rtclobby.ts: a room hosted here was listed (true) or has ended
  * (false).
  */
-export function HostHidden_SetHosting(on) {
+export function HostHidden_SetHosting(on: boolean): void {
   if (on === hosthidden_hosting) return;
   hosthidden_hosting = on;
   if (on === true) {
@@ -257,17 +310,17 @@ export function HostHidden_SetHosting(on) {
 }
 
 /** True while a room hosted here is running. */
-export function HostHidden_IsHosting() {
+export function HostHidden_IsHosting(): boolean {
   return hosthidden_hosting;
 }
 
 /** The ticker running now: "raf" (none), "worker" or "timer". */
-export function HostHidden_Driver() {
+export function HostHidden_Driver(): HostHiddenDriver {
   return hosthidden_driver;
 }
 
 /** The page was hidden (true) or shown again (false). */
-export function HostHidden_SetHidden(hidden) {
+export function HostHidden_SetHidden(hidden: boolean): void {
   if (hidden === hosthidden_hidden) return;
   hosthidden_hidden = hidden;
   // shown again: give the animation loop its time before calling it stalled
@@ -303,7 +356,7 @@ export function HostHidden_SetHidden(hidden) {
  * but without the host's own player (the loopback connection, driver 0),
  * which gets HostHidden_ReturnMessage instead. Returns how many were told.
  */
-export function HostHidden_TellJoiners(msg) {
+export function HostHidden_TellJoiners(msg: string): number {
   let told = 0;
   const svs = host_hidden_port.svs;
   if (svs === null || svs.clients == null) return 0;
@@ -365,7 +418,7 @@ function _HostHidden_Tick() {
 
 // The page's own timer isn't asked: it ticks again from the end of a frame,
 // and a throttled page may be holding its timers back too
-function _HostHidden_AskAgain(delay) {
+function _HostHidden_AskAgain(delay: number) {
   if (delay <= 0 || hosthidden_driver !== "worker") return;
   if (hosthidden_worker !== null) {
     hosthidden_worker.postMessage({ once: delay });
@@ -398,7 +451,7 @@ function _HostHidden_Stop() {
   }
 }
 
-function _HostHidden_StartWorker() {
+function _HostHidden_StartWorker(): boolean {
   if (hosthidden_worker === null) {
     try {
       hosthidden_worker = new Worker(
