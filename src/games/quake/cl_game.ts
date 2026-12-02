@@ -1,4 +1,3 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Quake's client half: the GameClient (docs/engine-interfaces.md 2.7) that
 // the engine client calls for the menus, the HUD, intermission and the
 // powerup colour shifts. Not in C, where the client calls menu.c, sbar.c and
@@ -41,12 +40,18 @@ import {
 import { qc_services } from "./qc_services.ts";
 import { quakeTempEntities } from "./cl_tent.ts";
 import { ICARO_GAME_QUAKE } from "./protocol.ts";
+import type {
+  ClientCshift,
+  ClientGame,
+  ClientServices,
+  GameClient,
+} from "../../core/game_module.ts";
 
 /**
  * view.c V_CalcPowerupCshift's item checks: the powerup colour shift for the
  * item bits, written into cl.cshifts[CSHIFT_POWERUP]
  */
-function V_CalcPowerupCshift(items, cshift) {
+function V_CalcPowerupCshift(items: number, cshift: ClientCshift) {
   if (items & IT_QUAD) {
     cshift.destcolor[0] = 0;
     cshift.destcolor[1] = 0;
@@ -76,16 +81,15 @@ function V_CalcPowerupCshift(items, cshift) {
  * gl_rmain.c R_DrawViewModel's item check (GameClient.hidesViewModel): the
  * view model isn't drawn while invisible
  */
-function V_HidesViewModel(items) {
+function V_HidesViewModel(items: number) {
   return (items & IT_INVISIBILITY) !== 0;
 }
 
 /**
  * Quake's GameClient. Every member is a module function bound here once, so
  * the frame loop's calls allocate nothing.
- * @type {import("../../core/game_module.ts").GameClient}
  */
-const quakeClient = {
+const quakeClient: GameClient = {
   initMenus: M_Init,
   initScreen: SCR_InitHud,
   initHud: Sbar_Init,
@@ -115,10 +119,10 @@ const quakeClient = {
  * for the menus and the HUD and returns the GameClient. Quake has one client
  * per engine, so this returns the same object each time; a later call (the
  * tests make them) replaces only the services it names.
- * @param {Partial<import("../../core/game_module.ts").ClientServices>} services
- * @returns {import("../../core/game_module.ts").GameClient}
  */
-export function createQuakeClient(services) {
+export function createQuakeClient(
+  services: Partial<ClientServices>,
+): GameClient {
   Object.assign(qc_services, services);
   return quakeClient;
 }
@@ -127,9 +131,8 @@ export function createQuakeClient(services) {
  * Quake's client half, which main.js and server/headless_host.js pass to
  * CL_Host_Register next to quakeGame (game.ts), which the dedicated server
  * also loads.
- * @type {import("../../core/game_module.ts").ClientGame}
  */
-export const quakeClientGame = {
+export const quakeClientGame: ClientGame = {
   createClient: createQuakeClient,
   protocol: { id: ICARO_GAME_QUAKE, tempEntities: quakeTempEntities },
 };
