@@ -1,4 +1,3 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/console.c, WinQuake/console.h -- developer console
 
 import { URL_SAFE } from "../platform/trust.ts";
@@ -48,7 +47,7 @@ const con_cursorspeed = 4;
 
 let con_current = 0; // where next message will be printed
 let con_x = 0; // offset in current line for next print
-let con_text = null;
+let con_text: number[] | null = null; // allocated by Con_Init
 
 const con_notifytime = {
   name: "con_notifytime",
@@ -60,8 +59,39 @@ const con_notifytime = {
 const con_times = new Float32Array(NUM_CON_TIMES); // realtime time the line was generated
 
 // Cross-reference to other systems (set via Con_SetExternals to avoid circular imports)
-let _cls = { state: 0, signon: 0 };
-let _realVid = { width: 640, height: 480 };
+/** The parts of the client's cls the console reads */
+export interface ConClientStatic {
+  state: number;
+  signon: number;
+}
+
+/** A width and height, in pixels */
+export interface ConVid {
+  width: number;
+  height: number;
+}
+
+/** What Con_SetExternals takes; each field it is given replaces the default */
+export interface ConExternals {
+  cls?: ConClientStatic;
+  vid?: ConVid;
+  Draw_GetVirtualWidth?: () => number;
+  Draw_GetVirtualHeight?: () => number;
+  getRealtime?: () => number;
+  developer?: { value: number };
+  Draw_Character?: (x: number, y: number, num: number) => void;
+  Draw_String?: (x: number, y: number, str: string) => void;
+  Draw_ConsoleBackground?: (lines: number) => void;
+  S_LocalSound?: (name: string) => void;
+  scr_disabled_for_loading?: boolean;
+}
+
+// Web-only: the browser window, which core is checked without; undefined in
+// Deno and workers
+declare const window: { innerHeight: number } | undefined;
+
+let _cls: ConClientStatic = { state: 0, signon: 0 };
+let _realVid: ConVid = { width: 640, height: 480 };
 let _Draw_GetVirtualWidth = () => _realVid.width;
 let _Draw_GetVirtualHeight = () => _realVid.height;
 const _vid = {
@@ -75,15 +105,16 @@ const _vid = {
 let _getRealtime = () => 0;
 let _scr_disabled_for_loading = false;
 let _developer = { value: 0 };
-let _Draw_Character = null;
-let _Draw_String = null;
-let _Draw_ConsoleBackground = null;
-let _S_LocalSound = null;
+let _Draw_Character: ((x: number, y: number, num: number) => void) | null =
+  null;
+let _Draw_String: ((x: number, y: number, str: string) => void) | null = null;
+let _Draw_ConsoleBackground: ((lines: number) => void) | null = null;
+let _S_LocalSound: ((name: string) => void) | null = null;
 
 // Static variable for Con_Print
 let cr = false;
 
-export function Con_SetExternals(externals) {
+export function Con_SetExternals(externals: ConExternals): void {
   if (externals.cls) _cls = externals.cls;
   if (externals.vid) _realVid = externals.vid;
   if (externals.Draw_GetVirtualWidth) {
@@ -105,7 +136,7 @@ export function Con_SetExternals(externals) {
   }
 }
 
-export function Con_ToggleConsole_f() {
+export function Con_ToggleConsole_f(): void {
   const client = game_client_state.client;
   if (key_state.key_dest === key_console) {
     if (_cls.state === 2) { // ca_connected
@@ -126,7 +157,7 @@ export function Con_ToggleConsole_f() {
   con_times.fill(0);
 }
 
-export function Con_Clear_f() {
+export function Con_Clear_f(): void {
   if (con_text) {
     for (let i = 0; i < CON_TEXTSIZE; i++) {
       con_text[i] = 32; // ' '
@@ -134,24 +165,24 @@ export function Con_Clear_f() {
   }
 }
 
-export function Con_ClearNotify() {
+export function Con_ClearNotify(): void {
   for (let i = 0; i < NUM_CON_TIMES; i++) {
     con_times[i] = 0;
   }
 }
 
-export function Con_MessageMode_f() {
+export function Con_MessageMode_f(): void {
   key_state.key_dest = key_message;
   key_state.team_message = false;
 }
 
-export function Con_MessageMode2_f() {
+export function Con_MessageMode2_f(): void {
   key_state.key_dest = key_message;
   key_state.team_message = true;
 }
 
 /** If the line width has changed, reformat the buffer. */
-export function Con_CheckResize() {
+export function Con_CheckResize(): void {
   let width = (_vid.width >> 3) - 2;
 
   if (width === con_state.con_linewidth) {
@@ -192,16 +223,16 @@ export function Con_CheckResize() {
 
     const tbuf = new Array(CON_TEXTSIZE);
     for (let i = 0; i < CON_TEXTSIZE; i++) {
-      tbuf[i] = con_text[i];
+      tbuf[i] = con_text![i]; // Con_Init runs this branch only after allocating
     }
 
     for (let i = 0; i < CON_TEXTSIZE; i++) {
-      con_text[i] = 32; // ' '
+      con_text![i] = 32; // ' '
     }
 
     for (let i = 0; i < numlines; i++) {
       for (let j = 0; j < numchars; j++) {
-        con_text[
+        con_text![
           (con_state.con_totallines - 1 - i) * con_state.con_linewidth + j
         ] = tbuf[
           ((con_current - i + oldtotallines) %
@@ -217,7 +248,7 @@ export function Con_CheckResize() {
   con_current = con_state.con_totallines - 1;
 }
 
-export function Con_Init() {
+export function Con_Init(): void {
   con_text = new Array(CON_TEXTSIZE);
   for (let i = 0; i < CON_TEXTSIZE; i++) {
     con_text[i] = 32; // ' '
@@ -238,14 +269,14 @@ export function Con_Init() {
   con_state.con_initialized = true;
 }
 
-function Con_Linefeed() {
+function Con_Linefeed(): void {
   con_x = 0;
   con_current++;
 
   const linewidth = con_state.con_linewidth;
   const start = (con_current % con_state.con_totallines) * linewidth;
   for (let i = 0; i < linewidth; i++) {
-    con_text[start + i] = 32; // ' '
+    con_text![start + i] = 32; // ' '
   }
 }
 
@@ -256,12 +287,12 @@ function Con_Linefeed() {
 // If no console is visible, the notify window will pop up.
 
 // Web-only: src/agent.ts sees every console line (null when no agent is attached)
-let con_agent_hook = null;
-export function Con_SetAgentHook(fn) {
+let con_agent_hook: ((txt: string) => void) | null = null;
+export function Con_SetAgentHook(fn: ((txt: string) => void) | null): void {
   con_agent_hook = fn;
 }
 
-export function Con_Print(txt) {
+export function Con_Print(txt: string): void {
   if (con_agent_hook !== null) con_agent_hook(txt);
 
   con_state.con_backscroll = 0;
@@ -331,7 +362,7 @@ export function Con_Print(txt) {
     } else {
       // display character and advance
       const y = con_current % totallines;
-      con_text[y * linewidth + con_x] = c | mask;
+      con_text![y * linewidth + con_x] = c | mask;
       con_x++;
       if (con_x >= linewidth) {
         con_x = 0;
@@ -345,7 +376,7 @@ export function Con_Print(txt) {
 // Handles cursor positioning, line wrapping, etc
 let inupdate = false;
 
-export function Con_Printf(...args) {
+export function Con_Printf(...args: [fmt: string, ...unknown[]]): void {
   // Format the message - simple concatenation since JS doesn't have vsprintf
   let msg = "";
   if (args.length === 1) {
@@ -379,7 +410,7 @@ export function Con_Printf(...args) {
 }
 
 /** A Con_Printf that only shows up if the "developer" cvar is set */
-export function Con_DPrintf(...args) {
+export function Con_DPrintf(...args: [fmt: string, ...unknown[]]): void {
   if (!_developer.value) {
     return; // don't confuse non-developers with techie stuff...
   }
@@ -388,7 +419,9 @@ export function Con_DPrintf(...args) {
 }
 
 /** Okay to call even when the screen can't be updated */
-export function Con_SafePrintf(...args) {
+export function Con_SafePrintf(
+  ...args: [fmt: string, ...unknown[]]
+): void {
   const temp = _scr_disabled_for_loading;
   _scr_disabled_for_loading = true;
   Con_Printf(...args);
@@ -407,18 +440,25 @@ let tab_start = 0; // QS's static c: where that word starts in the edit line
 let tab_argc = 0; // arguments up to the cursor, counting an empty one after a space
 
 // tablist is kept sorted by name
-const tablist = [];
+/** Ironwail's tab_t: a tab completion match */
+interface tab_t {
+  name: string;
+  /** shown after the name ("cvar", "command", a key's binding), or null */
+  type: string | null;
+}
+
+const tablist: tab_t[] = [];
 
 // bash_partial is the string that can be expanded,
 // aka Linux Bash shell. -- S.A.
 let bash_partial = "";
 let bash_singlematch = true;
 
-export function Con_ResetTabComplete() {
+export function Con_ResetTabComplete(): void {
   key_tabpartial = "";
 }
 
-function Con_Match(str, partial) {
+function Con_Match(str: string, partial: string): boolean {
   return str.length >= partial.length &&
     str.substring(0, partial.length).toLowerCase() === partial.toLowerCase();
 }
@@ -427,7 +467,11 @@ function Con_Match(str, partial) {
 //
 // Adds name to the matches if it starts with partial. type is shown after it in
 // the list ('cvar', 'command', a key's binding), or null for none.
-export function Con_AddToTabList(name, partial, type) {
+export function Con_AddToTabList(
+  name: string,
+  partial: string,
+  type: string | null,
+): void {
   if (!Con_Match(name, partial)) {
     return;
   }
@@ -464,7 +508,7 @@ export function Con_AddToTabList(name, partial, type) {
 //
 // Tokenizes the command the cursor is in, from the last ';' or quote, so the
 // argument completions below know which command and argument they are in
-function ParseCommand() {
+function ParseCommand(): void {
   const str = Key_LineString(key_lines[key_state.edit_line], 1).substring(
     0,
     key_state.key_linepos - 1,
@@ -503,7 +547,12 @@ function ParseCommand() {
   }
 }
 
-function CompleteFileList(partial, dir, ext, minsize) {
+function CompleteFileList(
+  partial: string,
+  dir: string,
+  ext: string,
+  minsize: number,
+): void {
   const names = COM_ListFiles(dir, ext, minsize);
   for (let i = 0; i < names.length; i++) {
     Con_AddToTabList(names[i], partial, null);
@@ -512,21 +561,21 @@ function CompleteFileList(partial, dir, ext, minsize) {
 
 // maps over 32k, so not id's b_*.bsp item models (Ironwail ExtraMaps_Init);
 // LibreQuake's item models are up to 42k and are listed
-function CompleteMaps(partial) {
+function CompleteMaps(partial: string): boolean {
   if (tab_argc < 3) {
     CompleteFileList(partial, "maps", "bsp", 32 * 1024);
   }
   return true;
 }
 
-function CompleteDemos(partial) {
+function CompleteDemos(partial: string): boolean {
   if (tab_argc < 3) {
     CompleteFileList(partial, "", "dem", 0);
   }
   return true;
 }
 
-function CompleteBindKeys(partial) {
+function CompleteBindKeys(partial: string): boolean {
   // fall back to default tab completion after 1st arg (key name)
   if (tab_argc > 2) {
     return false;
@@ -542,7 +591,7 @@ function CompleteBindKeys(partial) {
   return true;
 }
 
-function CompleteUnbindKeys(partial) {
+function CompleteUnbindKeys(partial: string): boolean {
   // disable completion after 1st arg (key name)
   if (tab_argc > 2) {
     return true;
@@ -573,7 +622,7 @@ const arg_completion_types = [
 ];
 
 // BuildTabList -- johnfitz
-function BuildTabList(partial) {
+function BuildTabList(partial: string): void {
   tablist.length = 0;
   bash_partial = "";
   bash_singlematch = true;
@@ -620,7 +669,7 @@ function BuildTabList(partial) {
   }
 }
 
-function Con_PrintTabList() {
+function Con_PrintTabList(): void {
   Con_SafePrintf("\n");
   for (let i = 0; i < tablist.length; i++) {
     const t = tablist[i];
@@ -636,7 +685,7 @@ function Con_PrintTabList() {
 //
 // The first Tab lists every match and extends the word to their longest common
 // prefix; further Tabs cycle through the matches (Shift+Tab backwards).
-export function Con_TabComplete() {
+export function Con_TabComplete(): void {
   const line = key_lines[key_state.edit_line];
 
   // if editline is empty, return
@@ -735,7 +784,7 @@ export function Con_TabComplete() {
  * over the character on alternate frames, a block in insert mode and an
  * underscore in overwrite mode (QS has pictures for these).
  */
-function Con_DrawInput() {
+function Con_DrawInput(): void {
   if (key_state.key_dest !== key_console && !con_state.con_forcedup) {
     return; // don't draw anything
   }
@@ -771,7 +820,7 @@ function Con_DrawInput() {
 }
 
 /** QuakeSpasm: scrolls the console back (lines > 0) or forward */
-export function Con_Scroll(lines) {
+export function Con_Scroll(lines: number): void {
   let bs = con_state.con_backscroll + lines;
   const maxscroll = con_state.con_totallines - (_vid.height >> 3) - 1;
   if (bs > maxscroll) {
@@ -787,12 +836,12 @@ export function Con_Scroll(lines) {
 let con_notify_top_css = 0;
 
 /** Keep the notify lines below `css_px` CSS pixels from the window top */
-export function Con_SetNotifyTop(css_px) {
+export function Con_SetNotifyTop(css_px: number): void {
   con_notify_top_css = css_px;
 }
 
 /** Draws the last few lines of output transparently over the game top */
-export function Con_DrawNotify() {
+export function Con_DrawNotify(): void {
   if (!_Draw_Character) return;
 
   // Deviation from the C: the touch controls' top buttons would hide the
@@ -828,7 +877,7 @@ export function Con_DrawNotify() {
     const textStart = (i % totallines) * linewidth;
 
     for (let x = 0; x < linewidth; x++) {
-      _Draw_Character((x + 1) << 3, v, con_text[textStart + x]);
+      _Draw_Character((x + 1) << 3, v, con_text![textStart + x]);
     }
 
     v += 8;
@@ -862,7 +911,7 @@ export function Con_DrawNotify() {
  * Draws the console with the solid background
  * The typing input line at the bottom should only be drawn if typing is allowed
  */
-export function Con_DrawConsole(lines, drawinput) {
+export function Con_DrawConsole(lines: number, drawinput: boolean): void {
   if (lines <= 0) {
     return;
   }
@@ -889,7 +938,7 @@ export function Con_DrawConsole(lines, drawinput) {
 
     if (_Draw_Character) {
       for (let x = 0; x < linewidth; x++) {
-        _Draw_Character((x + 1) << 3, y, con_text[textStart + x]);
+        _Draw_Character((x + 1) << 3, y, con_text![textStart + x]);
       }
     }
   }
@@ -900,7 +949,7 @@ export function Con_DrawConsole(lines, drawinput) {
   }
 }
 
-export function Con_NotifyBox(text) {
+export function Con_NotifyBox(text: string): void {
   // during startup for sound / cd warnings
   Con_Printf(
     "\n\n\x1d\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1e\x1f\n",
@@ -918,7 +967,7 @@ export function Con_NotifyBox(text) {
 // INTERNAL HELPERS
 
 // sprintf implementation supporting width, precision, and flags for Quake format strings
-export function _sprintf(fmt, ...args) {
+export function _sprintf(fmt: string, ...args: unknown[]): string {
   if (typeof fmt !== "string") return String(fmt);
 
   let result = "";
@@ -1033,7 +1082,7 @@ export function _sprintf(fmt, ...args) {
           }
           case "c": {
             const val = args[argIdx++];
-            str = String.fromCharCode(val != null ? val : 0);
+            str = String.fromCharCode(val != null ? Number(val) : 0);
             break;
           }
           case "%":

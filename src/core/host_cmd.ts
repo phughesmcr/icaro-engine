@@ -1,4 +1,3 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/host_cmd.c
 
 import { CLIENT_OK, SERVER_OK } from "../platform/trust.ts";

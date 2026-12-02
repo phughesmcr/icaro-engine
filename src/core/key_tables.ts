@@ -1,4 +1,3 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/keys.c -- the key tables console.c reads: the edit
 // lines, the bindings and the key names (Key_StringToKeynum,
 // Key_KeynumToString). Split out of keys.ts, which re-exports them, so
@@ -97,12 +96,12 @@ export const MAXCMDLINE = 256;
 export const CMDLINES = 32;
 
 // key_lines[CMDLINES][MAXCMDLINE]
-export const key_lines = [];
+export const key_lines: number[][] = [];
 for (let i = 0; i < CMDLINES; i++) {
   key_lines[i] = new Array(MAXCMDLINE).fill(0);
 }
 
-export const keybindings = new Array(256).fill(null);
+export const keybindings: (string | null)[] = new Array(256).fill(null);
 
 // KEYNAME TABLE
 
@@ -209,7 +208,7 @@ const keynames = [
 ];
 
 // The characters of line from start up to its terminator
-export function Key_LineString(line, start) {
+export function Key_LineString(line: ArrayLike<number>, start: number): string {
   let s = "";
   for (let i = start; i < MAXCMDLINE && line[i] !== 0; i++) {
     s += String.fromCharCode(line[i]);
@@ -222,7 +221,7 @@ export function Key_LineString(line, start) {
  * the given string. Single ascii characters return themselves, while
  * the K_* names are matched up.
  */
-export function Key_StringToKeynum(str) {
+export function Key_StringToKeynum(str: string): number {
   if (!str || str.length === 0) {
     return -1;
   }
@@ -244,7 +243,7 @@ export function Key_StringToKeynum(str) {
  * Returns a string (either a single ascii char, or a K_* name) for the
  * given keynum.
  */
-export function Key_KeynumToString(keynum) {
+export function Key_KeynumToString(keynum: number): string {
   if (keynum === -1) {
     return "<KEY NOT FOUND>";
   }
