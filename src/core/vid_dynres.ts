@@ -31,7 +31,10 @@ import {
   VID_SetScaleDivisor,
   vid_state,
 } from "../platform/vid_state.ts";
-import { HOSTHIDDEN_RegisterPort } from "../platform/storage_port.ts";
+import {
+  type DynResStateLike,
+  HOSTHIDDEN_RegisterPort,
+} from "../platform/storage_port.ts";
 
 /** vid_dynres: 0 off (the default), 1 on. Archived. */
 export const vid_dynres = {
@@ -79,28 +82,8 @@ const DYNRES_PROBE_OK = 10; // a probe this old has stuck: reset the delay
 const DYNRES_MAX_GAP = 0.25;
 const DYNRES_MIN_GAP = 1 / 250; // shorter isn't a refresh interval
 
-/** The dynamic resolution controller's state (DynRes_NewState) */
-export interface dynres_state_t {
-  /** index into DYNRES_STEPS */
-  level: number;
-  /** time of the previous sample, 0 = none */
-  last: number;
-  ema: number;
-  /** shortest interval seen */
-  vsync: number;
-  /** seconds slow in a row */
-  slow: number;
-  /** seconds keeping up in a row */
-  fast: number;
-  /** seconds before the next decision */
-  settle: number;
-  upDelay: number;
-  /** time of the last step up still on probation, 0 = none */
-  probeAt: number;
-}
-
 /** A fresh controller state (one per page; tests make their own). */
-export function DynRes_NewState(): dynres_state_t {
+export function DynRes_NewState(): DynResStateLike {
   return {
     level: 0, // index into DYNRES_STEPS
     last: 0, // time of the previous sample, 0 = none
@@ -118,7 +101,7 @@ export function DynRes_NewState(): dynres_state_t {
  * Forgets the timing, keeping the level, the probe back-off and the refresh
  * interval.
  */
-export function DynRes_ResetTiming(st: dynres_state_t): void {
+export function DynRes_ResetTiming(st: DynResStateLike): void {
   st.last = 0;
   st.ema = 0;
   st.slow = 0;
@@ -142,7 +125,7 @@ export function DynRes_Expected(maxfps: number, vsync: number): number {
  * (an index into DYNRES_STEPS) when it changes, else -1.
  */
 export function DynRes_Sample(
-  st: dynres_state_t,
+  st: DynResStateLike,
   now: number,
   maxfps: number,
 ): number {

@@ -9,6 +9,7 @@ import {
   NET_MAXMESSAGE,
   net_message,
   NET_RegisterPort,
+  type QSocket,
   type SizeBufLike,
   WS_CHANNEL_BYTES,
   WS_CHANNEL_RELIABLE,
@@ -82,7 +83,7 @@ export const MAX_NET_DRIVERS = 8;
 
 // qsocket_t - network socket structure
 
-export class qsocket_t {
+export class qsocket_t implements QSocket {
   // Types only (declare: no emitted fields), for 5T0's typed net_qsocket.ts;
   // net.ts itself is typed in step 5T3.
   declare next: qsocket_t | null;
