@@ -246,7 +246,7 @@ export function SV_Move(
   mins: Vec3Read,
   maxs: Vec3Read,
   end: Vec3Read,
-  type: number | boolean,
+  type: number,
   passedict: edict_t | null,
 ): trace_t {
   return sv_move_fn(start, mins, maxs, end, type, passedict);
@@ -491,7 +491,7 @@ export function SV_FlyMove(
       ent.v.mins,
       ent.v.maxs,
       end,
-      false,
+      MOVE_NORMAL,
       ent,
     );
 

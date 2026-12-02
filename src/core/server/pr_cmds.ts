@@ -83,6 +83,7 @@ import {
 } from "../pr_edict.ts";
 import { PR_HostError, PR_RunError } from "../pr_exec.ts";
 import {
+  MOVE_NORMAL,
   SV_LeafTree,
   SV_LinkEdict,
   SV_Move,
@@ -1012,7 +1013,14 @@ function PF_droptofloor() {
   VectorCopy(ent.v.origin, end);
   end[2] -= 256;
 
-  const trace = SV_Move(ent.v.origin, ent.v.mins, ent.v.maxs, end, false, ent);
+  const trace = SV_Move(
+    ent.v.origin,
+    ent.v.mins,
+    ent.v.maxs,
+    end,
+    MOVE_NORMAL,
+    ent,
+  );
 
   if (trace.fraction === 1 || trace.allsolid) {
     G_FLOAT_SET(OFS_RETURN, 0);
@@ -1127,7 +1135,7 @@ function PF_aim() {
   // try sending a trace straight
   VectorCopy(qcvm.pr_global_struct.v_forward, dir);
   VectorMA(start, 2048, dir, end);
-  const tr = SV_Move(start, vec3_origin, vec3_origin, end, false, ent);
+  const tr = SV_Move(start, vec3_origin, vec3_origin, end, MOVE_NORMAL, ent);
   if (
     tr.ent && tr.ent.v.takedamage === DAMAGE_AIM &&
     (teamplayValue === 0 || ent.v.team <= 0 || ent.v.team !== tr.ent.v.team)
@@ -1163,7 +1171,7 @@ function PF_aim() {
     if (dist < bestdist) {
       continue; // too far to turn
     }
-    const tr2 = SV_Move(start, vec3_origin, vec3_origin, end, false, ent);
+    const tr2 = SV_Move(start, vec3_origin, vec3_origin, end, MOVE_NORMAL, ent);
     if (tr2.ent === check) {
       // can shoot at this one
       bestdist = dist;
