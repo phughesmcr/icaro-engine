@@ -70,6 +70,11 @@ export interface RendererBackendLike {
   readonly domElement?: unknown;
   readonly isWebGPUBackend?: boolean;
   readonly isWebGLBackend?: boolean;
+  /**
+   * three's switch for GPU timer queries on the next passes (gl_gputime.ts
+   * flips it for one frame at a time)
+   */
+  trackTimestamp?: boolean;
 }
 
 /** three's DeviceLostInfo, as Renderer.onDeviceLost receives it. */
@@ -120,6 +125,10 @@ export interface RendererLike {
   toneMapping: number;
   toneMappingExposure: number;
   init(): Promise<unknown>;
+  /** three's Renderer.hasFeature, after init: "timestamp-query" for timers */
+  hasFeature(name: string): boolean;
+  /** the summed GPU ms of the passes timed so far (gl_gputime.ts) */
+  resolveTimestampsAsync(type?: string): Promise<unknown>;
   render(scene: unknown, camera: unknown): void;
   compileAsync(
     scene: unknown,

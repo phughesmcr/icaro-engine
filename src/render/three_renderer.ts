@@ -37,6 +37,12 @@ import { R_GammaCorrect } from "./gl_gamma.ts";
 import { DynRes_Held, VID_DynResFrame } from "../core/vid_dynres.ts";
 import { isXRActive, vid_vsync } from "../platform/vid_state.ts";
 import { r_state } from "./r_state.ts";
+import {
+  gputime,
+  R_GPUTime_BeginFrame,
+  R_GPUTime_EndFrame,
+  R_GPUTime_Init,
+} from "./gl_gputime.ts";
 import type {
   ParticleSink,
   Renderer,
@@ -75,6 +81,15 @@ const feedback: RenderFeedback = {
   get r_framecount() {
     return r_state.r_framecount;
   },
+  get gpu_status() {
+    return gputime.status;
+  },
+  get gpu_samples() {
+    return gputime.samples;
+  },
+  get gpu_total_ms() {
+    return gputime.total_ms;
+  },
 };
 
 const renderer: Renderer = {
@@ -83,6 +98,7 @@ const renderer: Renderer = {
     // gl_rmisc.c R_Init: registers the model uploader (GL_ModelUpload_Init),
     // the renderer cvars and commands, and builds the scene and camera.
     R_Init();
+    R_GPUTime_Init(); // Icaro: r_gputime
   },
   models: GL_ModelUploader,
   session,
@@ -90,6 +106,7 @@ const renderer: Renderer = {
   feedback,
   beginView: R_BeginView,
   beginFrame(maxfps, timedemo) {
+    R_GPUTime_BeginFrame();
     R_CheckQuality();
     VID_DynResFrame(
       maxfps,
@@ -106,6 +123,7 @@ const renderer: Renderer = {
     // QuakeSpasm GLSLGamma_GammaCorrect: gamma and contrast on the finished
     // view
     R_GammaCorrect();
+    R_GPUTime_EndFrame();
   },
   textureModeChanged: GL_UpdateTextureFiltering,
   shutdown() {

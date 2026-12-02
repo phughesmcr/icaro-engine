@@ -909,6 +909,17 @@ export function SCR_FormatFPS(fps: number) {
   return String(Math.round(fps)).padStart(4, " ") + " fps";
 }
 
+/** "%5.2f ms gpu"; "gpu n/a" when the device can't time, "gpu ..." at first */
+export function SCR_FormatGPU(status: number, ms: number) {
+  if (status === 2) {
+    return "gpu n/a";
+  }
+  if (ms < 0) {
+    return "gpu ...";
+  }
+  return ms.toFixed(2).padStart(5, " ") + " ms gpu";
+}
+
 export function SCR_FormatClock(time: number) {
   const minutes = Math.trunc(time / 60);
   const seconds = Math.trunc(time) % 60;
@@ -964,6 +975,59 @@ function SCR_DrawFPS() {
 
     SCR_DrawBottomRight(fps_string, scr_clock.value !== 0 ? 1 : 0); // make room for clock
   }
+}
+
+// SCR_DrawGPU
+//
+// Not in QS. With r_gputime on, the GPU's time for a frame, averaged over the
+// same 3/4 s window as the fps, on the line above scr_showfps and scr_clock.
+// It is the time inside the render passes (render/gl_gputime.ts).
+let gpu_oldtime = 0;
+let gpu_oldsamples = 0;
+let gpu_oldtotal = 0;
+let gpu_ms = -1; // the window's mean; -1 until the first one has samples
+let gpu_string = "";
+let gpu_string_value = -2;
+let gpu_string_status = -1;
+
+function SCR_DrawGPU() {
+  if (cl_state.cl_renderer === null) {
+    return;
+  }
+  const fb = cl_state.cl_renderer.feedback;
+  const status = fb.gpu_status;
+  if (status === 0) {
+    gpu_oldtime = 0; // the next time it is turned on starts a new window
+    gpu_ms = -1;
+    return;
+  }
+
+  const samples = fb.gpu_samples;
+  const total = fb.gpu_total_ms;
+  const elapsed_time = host_timing.realtime - gpu_oldtime;
+  if (gpu_oldtime === 0 || elapsed_time < 0 || samples < gpu_oldsamples) {
+    gpu_oldtime = host_timing.realtime;
+    gpu_oldsamples = samples;
+    gpu_oldtotal = total;
+  } else if (elapsed_time > 0.75) {
+    // a window with no samples keeps the last mean
+    if (samples > gpu_oldsamples) {
+      gpu_ms = (total - gpu_oldtotal) / (samples - gpu_oldsamples);
+    }
+    gpu_oldtime = host_timing.realtime;
+    gpu_oldsamples = samples;
+    gpu_oldtotal = total;
+  }
+
+  if (gpu_string_value !== gpu_ms || gpu_string_status !== status) {
+    gpu_string_value = gpu_ms;
+    gpu_string_status = status;
+    gpu_string = SCR_FormatGPU(status, gpu_ms);
+  }
+  SCR_DrawBottomRight(
+    gpu_string,
+    (scr_showfps.value !== 0 ? 1 : 0) + (scr_clock.value !== 0 ? 1 : 0),
+  );
 }
 
 // SCR_DrawClock -- johnfitz
@@ -1198,6 +1262,7 @@ export function SCR_UpdateScreen() {
     SCR_CheckDrawCenterString();
     if (client !== null) client.drawHud();
     SCR_DrawFPS(); //johnfitz
+    SCR_DrawGPU();
     SCR_DrawClock(); //johnfitz
     Draw_SetCanvasScale(scr_conscale.value);
     try {
