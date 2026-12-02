@@ -1,10 +1,9 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/snd_mem.c -- sound caching and WAV loading
 
 import { Con_Printf } from "./console.ts";
 import { COM_LoadFile } from "./pak.ts";
 import { Sys_Error } from "../platform/sys.ts";
-import { loadas8bit, sfxcache_t, wavinfo_t } from "./sound.ts";
+import { loadas8bit, type sfx_t, sfxcache_t, wavinfo_t } from "./sound.ts";
 import { sound_state } from "./sound_state.ts";
 
 // WAV LOADING
@@ -15,9 +14,9 @@ let iff_end = 0;
 let last_chunk = 0;
 let iff_data = 0;
 let iff_chunk_len = 0;
-let _wav = null; // Uint8Array reference for current parse
+let _wav: Uint8Array = new Uint8Array(0); // the wav being parsed
 
-function GetLittleShort() {
+function GetLittleShort(): number {
   let val = _wav[data_p];
   val = val + (_wav[data_p + 1] << 8);
   data_p += 2;
@@ -27,7 +26,7 @@ function GetLittleShort() {
   return val;
 }
 
-function GetLittleLong() {
+function GetLittleLong(): number {
   let val = _wav[data_p];
   val = val + (_wav[data_p + 1] << 8);
   val = val + (_wav[data_p + 2] << 16);
@@ -36,7 +35,7 @@ function GetLittleLong() {
   return val;
 }
 
-function FindNextChunk(name) {
+function FindNextChunk(name: string): void {
   while (true) {
     data_p = last_chunk;
 
@@ -73,12 +72,16 @@ function FindNextChunk(name) {
   }
 }
 
-function FindChunk(name) {
+function FindChunk(name: string): void {
   last_chunk = iff_data;
   FindNextChunk(name);
 }
 
-export function GetWavinfo(name, wav, wavlength) {
+export function GetWavinfo(
+  name: string,
+  wav: Uint8Array | null,
+  wavlength: number,
+): wavinfo_t {
   const info = new wavinfo_t();
 
   if (!wav) {
@@ -188,13 +191,20 @@ export function GetWavinfo(name, wav, wavlength) {
   return info;
 }
 
-function ResampleSfx(sfx, inrate, inwidth, data) {
+function ResampleSfx(
+  sfx: sfx_t,
+  inrate: number,
+  inwidth: number,
+  data: Uint8Array,
+): void {
   const sc = sfx.cache;
-  if (!sc) {
-    return;
+  const shm = sound_state.shm;
+  if (sc === null || sc.data === null || shm === null) {
+    return; // S_LoadSound has set all three
   }
+  const out = sc.data;
 
-  const stepscale = inrate / sound_state.shm.speed; // this is usually 0.5, 1, or 2
+  const stepscale = inrate / shm.speed; // this is usually 0.5, 1, or 2
 
   const outcount = Math.floor(sc.length / stepscale);
   sc.length = outcount;
@@ -202,7 +212,7 @@ function ResampleSfx(sfx, inrate, inwidth, data) {
     sc.loopstart = Math.floor(sc.loopstart / stepscale);
   }
 
-  sc.speed = sound_state.shm.speed;
+  sc.speed = shm.speed;
   if (loadas8bit.value) {
     sc.width = 1;
   } else {
@@ -215,7 +225,7 @@ function ResampleSfx(sfx, inrate, inwidth, data) {
   if (stepscale === 1 && inwidth === 1 && sc.width === 1) {
     // fast special case - keep as unsigned 8-bit
     for (let i = 0; i < outcount; i++) {
-      sc.data[i] = data[i];
+      out[i] = data[i];
     }
   } else {
     // general case
@@ -226,7 +236,7 @@ function ResampleSfx(sfx, inrate, inwidth, data) {
       const srcsample = samplefrac >> 8;
       samplefrac += fracstep;
 
-      let sample;
+      let sample: number;
       if (inwidth === 2) {
         // 16-bit little-endian signed
         sample = data[srcsample * 2] | (data[srcsample * 2 + 1] << 8);
@@ -238,17 +248,17 @@ function ResampleSfx(sfx, inrate, inwidth, data) {
 
       if (sc.width === 2) {
         // store as 16-bit signed
-        sc.data[i * 2] = sample & 0xff;
-        sc.data[i * 2 + 1] = (sample >> 8) & 0xff;
+        out[i * 2] = sample & 0xff;
+        out[i * 2 + 1] = (sample >> 8) & 0xff;
       } else {
         // store as 8-bit unsigned (convert from signed)
-        sc.data[i] = (sample >> 8) + 128;
+        out[i] = (sample >> 8) + 128;
       }
     }
   }
 }
 
-export function S_LoadSound(s) {
+export function S_LoadSound(s: sfx_t | null): sfxcache_t | null {
   if (!s) {
     return null;
   }

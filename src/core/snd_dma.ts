@@ -1,4 +1,4 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
+/// <reference lib="dom" />
 // Ported from: WinQuake/snd_dma.c -- main sound system using Web Audio API
 
 import { URL_SAFE } from "../platform/trust.ts";
@@ -8,12 +8,16 @@ import { Con_DPrintf, Con_Printf } from "./console.ts";
 import { COM_CheckParm, Q_atof } from "./common.ts";
 import { COM_GetLooseFileBasePaths } from "./pak.ts";
 import { UMX_FindMusic } from "./snd_umx.ts";
-import { AUDIO_RegisterPort } from "../platform/audio_port.ts";
+import {
+  AUDIO_RegisterPort,
+  type SoundCallbacks,
+} from "../platform/audio_port.ts";
 import { INPUT_RegisterPort } from "../platform/input_port.ts";
 import {
   AMBIENT_SKY,
   AMBIENT_WATER,
   bgmvolume,
+  type channel_t,
   channels,
   listener_forward,
   listener_origin,
@@ -24,6 +28,7 @@ import {
   MAX_DYNAMIC_CHANNELS,
   NUM_AMBIENTS,
   sfx_t,
+  type sfxcache_t,
   sn,
   sound_nominal_clip_dist,
   volume,
@@ -31,16 +36,17 @@ import {
 import { sound_state } from "./sound_state.ts";
 import { S_LoadSound } from "./snd_mem.ts";
 import { Mod_PointInLeaf } from "./gl_model.ts";
+import type { SoundListener } from "./render_port.ts";
 
 // WEB AUDIO STATE
 
-let audioContext = null;
-let masterGain = null;
+let audioContext: AudioContext | null = null;
+let masterGain: GainNode | null = null;
 // Level meter for gamepad rumble, created on first use (S_UpdateLevels)
-let levelAnalyser = null;
+let levelAnalyser: AnalyserNode | null = null;
 
 // Known sounds cache
-const known_sfx = [];
+const known_sfx: sfx_t[] = [];
 let num_sfx = 0;
 const MAX_SFX = 1024; // QuakeSpasm/Ironwail; WinQuake has 512
 
@@ -52,7 +58,8 @@ for (let i = 0; i < MAX_SFX; i++) {
 const _vec3_origin = new Float32Array(3);
 
 // Ambient sounds
-const ambient_sfx = new Array(NUM_AMBIENTS).fill(null);
+const ambient_sfx: (sfx_t | null)[] = new Array<sfx_t | null>(NUM_AMBIENTS)
+  .fill(null);
 let s_updateframe = 0; // counts S_Update calls, stands in for C's unmixed ch->pos == 0
 let sound_started = false;
 const snd_ambient = true; // whether ambient sounds are enabled
@@ -60,8 +67,7 @@ const snd_ambient = true; // whether ambient sounds are enabled
 // The client's SoundListener (docs/engine-interfaces.md 2.4), bound once by
 // S_SetListener: the view entity, the world for ambient sounds and
 // host_frametime. Null until bound, as r_scene.cl was null until set.
-/** @type {import("./render_port.ts").SoundListener | null} */
-let _listener = null;
+let _listener: SoundListener | null = null;
 // Callback run by S_UnlockAudio inside a user gesture (cd_audio's autoplay retry)
 let _onUnlockAudio = () => {};
 // Callbacks run when sound is blocked or unblocked (cd_audio pauses an element
@@ -95,6 +101,11 @@ const ambient_fade = {
 const snd_noextraupdate = { name: "snd_noextraupdate", string: "0", value: 0 };
 const snd_show = { name: "snd_show", string: "0", value: 0 };
 
+/** Safari before 14.1 has only the prefixed constructor */
+interface WebkitAudioWindow {
+  webkitAudioContext?: typeof AudioContext;
+}
+
 export function S_Init() {
   Con_Printf("\nSound Initialization\n");
 
@@ -121,25 +132,28 @@ export function S_Init() {
 
   // Initialize Web Audio API
   try {
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    audioContext = new AudioCtx({ latencyHint: "interactive" });
+    const win: typeof globalThis & WebkitAudioWindow = window;
+    const AudioCtx = win.AudioContext || win.webkitAudioContext;
+    const ctx = new AudioCtx({ latencyHint: "interactive" });
+    audioContext = ctx;
     // old webkitAudioContext is not an EventTarget
-    if (typeof audioContext.addEventListener === "function") {
-      audioContext.addEventListener("statechange", S_OnContextStateChange);
+    if (typeof ctx.addEventListener === "function") {
+      ctx.addEventListener("statechange", S_OnContextStateChange);
     }
-    masterGain = audioContext.createGain();
-    masterGain.connect(audioContext.destination);
-    masterGain.gain.value = volume.value;
+    const gain = ctx.createGain();
+    masterGain = gain;
+    gain.connect(ctx.destination);
+    gain.gain.value = volume.value;
 
     // started while the page is hidden: stay blocked (S_BlockSound)
-    if (sound_state.snd_blocked > 0) audioContext.suspend();
+    if (sound_state.snd_blocked > 0) ctx.suspend();
 
     sound_started = true;
     sound_state.snd_initialized = true;
 
-    Con_Printf("Web Audio API initialized (%d Hz)\n", audioContext.sampleRate);
+    Con_Printf("Web Audio API initialized (%d Hz)\n", ctx.sampleRate);
   } catch (e) {
-    Con_Printf("Failed to initialize Web Audio API: %s\n", e.message);
+    Con_Printf("Failed to initialize Web Audio API: %s\n", S_ErrorMessage(e));
     return;
   }
 
@@ -197,18 +211,16 @@ export function S_Startup() {
 /**
  * Binds the client's SoundListener (2.4), or null to unbind (tests).
  * CL_Host_Register injects it; a host with no client leaves it null.
- * @param {import("./render_port.ts").SoundListener | null} listener
  */
-export function S_SetListener(listener) {
+export function S_SetListener(listener: SoundListener | null): void {
   _listener = listener;
 }
 
 /**
  * The platform audio port's callbacks (audio unlock, block, unblock), which
  * the CD/BGM driver injects through audio_port.setSoundCallbacks.
- * @param {import("../platform/audio_port.ts").SoundCallbacks} callbacks
  */
-export function S_SetCallbacks(callbacks) {
+export function S_SetCallbacks(callbacks: SoundCallbacks): void {
   if (callbacks.onUnlockAudio !== undefined) {
     _onUnlockAudio = callbacks.onUnlockAudio;
   }
@@ -362,7 +374,7 @@ export function S_ClearFilteredLevels() {
   snd_hifreqlevel = 0;
 }
 
-function S_FindName(name) {
+function S_FindName(name: string): sfx_t | null {
   if (!name || name.length === 0) {
     Con_Printf("S_FindName: NULL name\n");
     return null;
@@ -393,7 +405,7 @@ function S_FindName(name) {
   return sfx;
 }
 
-export function S_PrecacheSound(name) {
+export function S_PrecacheSound(name: string): sfx_t | null {
   if (!sound_started || nosound.value) {
     return null;
   }
@@ -408,7 +420,7 @@ export function S_PrecacheSound(name) {
   return sfx;
 }
 
-export function S_TouchSound(name) {
+export function S_TouchSound(name: string): void {
   if (!sound_started || nosound.value) {
     return;
   }
@@ -417,7 +429,10 @@ export function S_TouchSound(name) {
 }
 
 /** Picks a channel based on priorities, empty slots, number of channels */
-export function SND_PickChannel(entnum, entchannel) {
+export function SND_PickChannel(
+  entnum: number,
+  entchannel: number,
+): channel_t | null {
   // Check for replacement sound, or find the best one to replace
   let first_to_die = -1;
   let life_left = 0x7fffffff;
@@ -477,7 +492,7 @@ export function SND_PickChannel(entnum, entchannel) {
   return channels[first_to_die];
 }
 
-export function SND_Spatialize(ch) {
+export function SND_Spatialize(ch: channel_t): void {
   // anything coming from the view entity will always be full volume
   if (_listener !== null && ch.entnum === _listener.viewentity) {
     ch.leftvol = ch.master_vol;
@@ -522,13 +537,13 @@ export function SND_Spatialize(ch) {
 }
 
 export function S_StartSound(
-  entnum,
-  entchannel,
-  sfx,
-  origin,
-  fvol,
-  attenuation,
-) {
+  entnum: number,
+  entchannel: number,
+  sfx: sfx_t | null,
+  origin: ArrayLike<number>,
+  fvol: number,
+  attenuation: number,
+): void {
   if (!sound_started || !sfx) {
     return;
   }
@@ -595,7 +610,8 @@ export function S_StartSound(
     if (check.sfx === sfx && check.startframe === s_updateframe) {
       // QuakeSpasm/Ironwail (LordHavoc) skip: id's clamp against
       // target_chan->end let the skip run past the end of short sounds
-      let skip = Math.floor(0.1 * sound_state.shm.speed);
+      const shm = sound_state.shm; // set by S_Init with sound_started
+      let skip = shm !== null ? Math.floor(0.1 * shm.speed) : 0;
       if (skip > sc.length) {
         skip = sc.length;
       }
@@ -612,7 +628,7 @@ export function S_StartSound(
   _playWebAudio(sc, target_chan);
 }
 
-export function S_StopSound(entnum, entchannel) {
+export function S_StopSound(entnum: number, entchannel: number): void {
   for (let i = 0; i < MAX_DYNAMIC_CHANNELS; i++) {
     if (
       channels[i].entnum === entnum &&
@@ -627,7 +643,7 @@ export function S_StopSound(entnum, entchannel) {
   }
 }
 
-export function S_StopAllSounds(clear) {
+export function S_StopAllSounds(clear: boolean): void {
   if (!sound_started) {
     return;
   }
@@ -764,7 +780,12 @@ function S_UpdateAmbientSounds() {
   }
 }
 
-export function S_Update(origin, forward, right, up) {
+export function S_Update(
+  origin: ArrayLike<number>,
+  forward: ArrayLike<number>,
+  right: ArrayLike<number>,
+  up: ArrayLike<number>,
+): void {
   if (!sound_started || nosound.value) {
     return;
   }
@@ -795,11 +816,11 @@ export function S_Update(origin, forward, right, up) {
   S_UpdatePaintedtime();
 
   // Update master volume smoothly to avoid zipper noise
-  if (masterGain) {
+  if (masterGain !== null && audioContext !== null) {
     _setAudioParam(masterGain.gain, volume.value, audioContext.currentTime);
   }
 
-  let combine = null;
+  let combine: channel_t | null = null;
   // nothing below adds or clears channels (S_StaticSound, S_StopAllSounds)
   const total_channels = sound_state.total_channels;
 
@@ -829,7 +850,7 @@ export function S_Update(origin, forward, right, up) {
       }
 
       // search for one
-      let j;
+      let j: number;
       for (j = MAX_DYNAMIC_CHANNELS + NUM_AMBIENTS; j < i; j++) {
         if (channels[j].sfx === ch.sfx) {
           break;
@@ -934,7 +955,7 @@ export function S_ExtraUpdate() {
 }
 
 /** Play a sound at full volume, no attenuation */
-export function S_LocalSound(name) {
+export function S_LocalSound(name: string): void {
   if (!sound_started || nosound.value) {
     return;
   }
@@ -955,7 +976,12 @@ export function S_LocalSound(name) {
   );
 }
 
-export function S_StaticSound(sfx, origin, vol, attenuation) {
+export function S_StaticSound(
+  sfx: sfx_t | null,
+  origin: ArrayLike<number>,
+  vol: number,
+  attenuation: number,
+): void {
   if (sfx == null || !sound_started) {
     return;
   }
@@ -1084,7 +1110,7 @@ function S_SoundInfo_f() {
 // Smooth ramp time constant (10 ms) to eliminate zipper noise on live updates
 const SND_PARAM_TIME_CONSTANT = 0.01;
 
-function _setAudioParam(param, value, now) {
+function _setAudioParam(param: AudioParam, value: number, now: number): void {
   if (typeof param.setTargetAtTime === "function") {
     param.setTargetAtTime(value, now, SND_PARAM_TIME_CONSTANT);
   } else {
@@ -1092,10 +1118,16 @@ function _setAudioParam(param, value, now) {
   }
 }
 
+/** A caught error's message, for the console */
+function S_ErrorMessage(e: unknown): string {
+  return e instanceof Error ? e.message : String(e);
+}
+
 // WEB AUDIO PLAYBACK HELPER
 
-function _playWebAudio(sc, chan) {
-  if (!audioContext || !sc || !sc.data) {
+function _playWebAudio(sc: sfxcache_t, chan: channel_t): void {
+  // masterGain is set and cleared with audioContext
+  if (audioContext === null || masterGain === null || sc.data === null) {
     return;
   }
 
@@ -1189,7 +1221,7 @@ function _playWebAudio(sc, chan) {
       source.start();
     }
   } catch (e) {
-    Con_DPrintf("Web Audio playback error: %s\n", e.message);
+    Con_DPrintf("Web Audio playback error: %s\n", S_ErrorMessage(e));
   }
 }
 
@@ -1197,7 +1229,7 @@ function _playWebAudio(sc, chan) {
  * Per-side channel gain. SND_PaintChannelFrom8/16 clamp leftvol and rightvol
  * to 255 independently before scaling the sample.
  */
-export function SND_ChannelGain(vol) {
+export function SND_ChannelGain(vol: number): number {
   if (vol > 255) {
     vol = 255;
   }
@@ -1213,19 +1245,25 @@ export function SND_ChannelGain(vol) {
  * spatialization using smooth setTargetAtTime transitions to avoid zipper
  * noise.
  */
-function _updateWebAudioSpatial(chan) {
-  if (chan._leftGain === null || chan._leftGain === undefined) {
+function _updateWebAudioSpatial(chan: channel_t): void {
+  // _playWebAudio sets and _stopWebAudio clears both gains together
+  const leftGain = chan._leftGain;
+  const rightGain = chan._rightGain;
+  if (
+    leftGain === null || leftGain === undefined || rightGain === null ||
+    rightGain === undefined
+  ) {
     return;
   }
 
   const now = audioContext !== null ? audioContext.currentTime : 0;
 
-  _setAudioParam(chan._leftGain.gain, SND_ChannelGain(chan.leftvol), now);
-  _setAudioParam(chan._rightGain.gain, SND_ChannelGain(chan.rightvol), now);
+  _setAudioParam(leftGain.gain, SND_ChannelGain(chan.leftvol), now);
+  _setAudioParam(rightGain.gain, SND_ChannelGain(chan.rightvol), now);
 }
 
 /** Stops and drops the Web Audio nodes of a channel */
-function _stopWebAudio(chan) {
+function _stopWebAudio(chan: channel_t): void {
   if (chan._audioSource) {
     try {
       chan._audioSource.stop();
@@ -1240,11 +1278,11 @@ function _stopWebAudio(chan) {
 /**
  * Returns the Web Audio AudioContext for use by other modules (e.g. cd_audio)
  */
-export function S_GetAudioContext() {
+export function S_GetAudioContext(): AudioContext | null {
   return audioContext;
 }
 
-export function S_GetMasterGain() {
+export function S_GetMasterGain(): GainNode | null {
   return masterGain;
 }
 
