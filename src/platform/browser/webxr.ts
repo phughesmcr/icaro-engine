@@ -86,7 +86,10 @@ let _nowOverride: (() => number) | null = null; // test clock, in seconds
 let T: typeof THREE = THREE; // THREE, or a test stub
 // The renderer, or a test stub. Port boundary: vid.ts puts a WebGPURenderer
 // in vid_state.renderer, typed there as the port's RendererLike, which names
-// none of three's XR types. It is null only before VID_Init (and headless),
+// none of three's XR types: its xr.setReferenceSpaceType/setSession,
+// getContext, backend, getViewport and onDeviceLost differ from
+// WebGPURenderer's, so it comes back out as unknown until RendererLike is
+// aligned (after 5T18). It is null only before VID_Init (and headless),
 // when XR_Init returns at its R() == null check and nothing else here runs:
 // the rest needs a session, or runs from XR_Init's listeners.
 function R(): XRRenderer {

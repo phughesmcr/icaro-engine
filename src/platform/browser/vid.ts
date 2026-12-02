@@ -316,8 +316,11 @@ export async function VID_Init(
 
   // create Three.js WebGPURenderer (automatic WebGL2 fallback when WebGPU is
   // unavailable or ?renderer=webgl is requested). Port boundary: RendererLike
-  // describes what core and render read of it, and three's own types
-  // (getContext, backend, xr) don't fit that shape, so it goes in as unknown.
+  // describes what core and render read of it, and WebGPURenderer doesn't fit
+  // it: getContext, backend, getViewport (Vector4), onDeviceLost
+  // (DeviceLostInfo) and xr.setReferenceSpaceType/setSession (XR types)
+  // differ, so it goes in as unknown until RendererLike is aligned (after
+  // 5T18).
   vid_state.renderer = new WebGPURenderer({
     canvas: canvas,
     antialias: false, // Quake didn't have AA
