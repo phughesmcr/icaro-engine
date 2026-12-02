@@ -2177,13 +2177,18 @@ function R_LightmapToRGBA(src, dstData, start, end) {
 // the changed rows:
 // 	glTexSubImage2D (GL_TEXTURE_2D, 0, 0, theRect->t, BLOCK_WIDTH, theRect->h, ...)
 // Three.js has no sub-image upload on the texture itself, so convert those rows
-// of the block (255 - light) to the texture's RGBA brightness and
-// hand them to renderer.copyTextureToTexture. For CPU data that is one
-// texSubImage2D, and it uploads the destination first if it is still pending.
+// of the block (255 - light) to the texture's RGBA brightness and, on WebGL2,
+// hand them to the backend's copyTextureToTexture, which sends CPU data with one
+// texSubImage2D.
 //
-// The source must be a texture the renderer has never seen: once a texture has
-// GPU state, copyTextureToTexture copies through a framebuffer instead. Without
-// a renderer (tests, server) fall back to a full re-upload.
+// It takes that path only for a source texture the renderer has never seen.
+// renderer.copyTextureToTexture registers its source first (a version-0 source
+// gets a placeholder with no storage), so the backend then copies through a
+// framebuffer from a zero-size attachment: GL_INVALID_FRAMEBUFFER_OPERATION on
+// every call and no update. So call the backend directly, after
+// renderer.initTexture uploads the destination if it is still pending, which is
+// the other half of what renderer.copyTextureToTexture does. On WebGPU, any
+// other backend, or without a renderer (tests, server), re-upload the block.
 let _lightmapUploadSrc = null; // THREE.DataTexture sharing the block's image
 const _lightmapSrcRegion = {
   min: { x: 0, y: 0 },
@@ -2207,16 +2212,17 @@ export function R_UploadLightmapRect(i, theRect, r) {
     (theRect.t + theRect.h) * BLOCK_WIDTH,
   );
 
-  // Three.js WebGPUBackend.copyTextureToTexture performs a GPU-to-GPU
+  // WebGPUBackend.copyTextureToTexture is a GPU-to-GPU
   // GPUCommandEncoder.copyTextureToTexture, which fails validation for a
-  // CPU-only DataTexture backed by a 1x1 placeholder GPUTexture. On WebGPU
-  // (or without a renderer), upload the 128x128 RGBA block via needsUpdate
-  // (device.queue.writeTexture) instead.
-  if (r == null || r.backend?.isWebGPUBackend === true) {
+  // CPU-only DataTexture backed by a 1x1 placeholder GPUTexture, so WebGPU
+  // sends the 128x128 RGBA block via needsUpdate (device.queue.writeTexture).
+  if (r == null || r.backend?.isWebGLBackend !== true) {
     tex.needsUpdate = true;
     return;
   }
 
+  // Never passed to the renderer itself, so the backend never holds GPU state
+  // for it.
   if (_lightmapUploadSrc === null) {
     _lightmapUploadSrc = new THREE.DataTexture();
   }
@@ -2225,7 +2231,8 @@ export function R_UploadLightmapRect(i, theRect, r) {
   _lightmapSrcRegion.min.y = theRect.t;
   _lightmapSrcRegion.max.y = theRect.t + theRect.h;
   _lightmapDstPosition.y = theRect.t;
-  r.copyTextureToTexture(
+  r.initTexture(tex);
+  r.backend.copyTextureToTexture(
     _lightmapUploadSrc,
     tex,
     _lightmapSrcRegion,
