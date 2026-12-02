@@ -48,14 +48,15 @@ const { deathmatch, campaign, horde, sv_cheats } = await import(
   "../src/core/host.js"
 );
 const { Cvar_RegisterVariable } = await import("../src/core/cvar.js");
-const { cls, ca_dedicated } = await import("../src/core/client/client.js");
 const { Memory_Init } = await import("../src/core/zone.ts");
 const { PR_Init } = await import("../src/core/pr_edict.js");
 const { SV_Init, SV_SpawnServer } = await import(
   "../src/core/server/sv_main.js"
 );
 const { svs, sv, client_t } = await import("../src/core/server/server.ts");
-const { Mod_Init, R_InitTextures } = await import("../src/core/gl_model.js");
+const { Mod_Init, Mod_SetLoadClientAssets, R_InitTextures } = await import(
+  "../src/core/gl_model.js"
+);
 const { NET_Init } = await import("../src/core/net_main.js");
 sample("engine modules imported");
 
@@ -66,7 +67,9 @@ Memory_Init();
 Cbuf_Init();
 Cmd_Init(quakeGame.defaultCfg);
 Host_InitCommands(quakeGame);
-cls.state = ca_dedicated;
+// as game_server.js: no client assets (no ClientHost is installed, so the
+// host already runs as a dedicated server)
+Mod_SetLoadClientAssets(false);
 svs.maxclients = 16;
 svs.maxclientslimit = 16;
 svs.clients = [];

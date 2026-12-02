@@ -20,8 +20,11 @@ import {
 } from "../../src/core/pak.js";
 import { COM_InitArgv } from "../../src/core/common.js";
 import { Memory_Init } from "../../src/core/zone.ts";
-import { Mod_ForName, Mod_Init } from "../../src/core/gl_model.js";
-import { ca_dedicated, cls } from "../../src/core/client/client.js";
+import {
+  Mod_ForName,
+  Mod_Init,
+  Mod_SetLoadClientAssets,
+} from "../../src/core/gl_model.js";
 import {
   Nav_Build,
   Nav_Components,
@@ -56,7 +59,7 @@ console.debug = () => {};
 COM_InitArgv(["nav_build"]);
 Memory_Init();
 Mod_Init();
-cls.state = ca_dedicated; // no textures or drawing data
+Mod_SetLoadClientAssets(false); // no .lit or MD5 replacements
 if (await COM_AddPakSequence(GD_PAK_PATH) === 0) {
   throw new Error(GD_PAK_PATH + " missing");
 }
