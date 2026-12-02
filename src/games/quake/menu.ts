@@ -512,14 +512,6 @@ const LQ_EPISODES = [
   },
 ];
 
-// The levels and episodes (in the shapes of levels[] and episodes[]) of the
-// LibreQuake that is mounted, or null while it is not. Maps in its paks are
-// checked by name, so the lite release (the start map and episode 0) offers
-// only those. The deathmatch maps are loose files that the search path can't
-// list, so they are offered with the full release, which is the one that has
-// lq_e1m1. Both answers are kept until the game options menu opens again
-// (M_Menu_GameOptions_f), since the menu draws ask every frame and
-// COM_FileExists walks every pak's directory.
 /** A level of the game options menu (menu.c level_t) */
 interface MenuLevel {
   name: string;
@@ -533,6 +525,14 @@ interface MenuEpisode {
   levels: number;
 }
 
+// The levels and episodes (in the shapes of levels[] and episodes[]) of the
+// LibreQuake that is mounted, or null while it is not. Maps in its paks are
+// checked by name, so the lite release (the start map and episode 0) offers
+// only those. The deathmatch maps are loose files that the search path can't
+// list, so they are offered with the full release, which is the one that has
+// lq_e1m1. Both answers are kept until the game options menu opens again
+// (M_Menu_GameOptions_f), since the menu draws ask every frame and
+// COM_FileExists walks every pak's directory.
 let m_lq: { levels: MenuLevel[]; episodes: MenuEpisode[] } | null = null;
 let m_lq_checked = false;
 
@@ -1828,6 +1828,11 @@ function M_GameOptionValues() {
   };
 }
 
+/** net_rtclobby.ts rejects a host with an Error that may be cancelled */
+interface HostRoomError extends Error {
+  cancelled?: boolean;
+}
+
 /**
  * Web addition: Start Game with Host on "This browser". Starts a listen server
  * as menu.c's begin game does, with listen 1 and the room's exit rules
@@ -1835,11 +1840,6 @@ function M_GameOptionValues() {
  * the map is up (src/net_rtclobby.ts), which resets the exit rules when the
  * room ends.
  */
-/** net_rtclobby.ts rejects a host with an Error that may be cancelled */
-interface HostRoomError extends Error {
-  cancelled?: boolean;
-}
-
 function M_HostInBrowser(mapName: string) {
   if (M_CanHostInBrowser() === false) {
     m_return_reason = M_HOST_HERE_REASON;

@@ -7,14 +7,6 @@
 
 import { URLCfg_RegisterMenuPages } from "../../platform/storage_port.ts";
 
-/**
- * Each row names a cvar and how it changes:
- * - slider: min, max and step. Values snap to the grid from min. `zero`, if
- *   set, is shown instead of 0 (the liquid alphas fall back to r_wateralpha).
- * - choice: values (and optional names to show for them), stepped in order
- *   and wrapping, so a tap on the row reaches every value.
- * - toggle: neither; 0 and 1.
- */
 /** Where a page or row applies (M_CvarWhen_Applies); absent: always */
 export type MenuCvarWhen = "local" | "single";
 
@@ -64,6 +56,14 @@ export interface MenuCvarPage {
   readonly items: readonly MenuCvarItem[];
 }
 
+/**
+ * Each row names a cvar and how it changes:
+ * - slider: min, max and step. Values snap to the grid from min. `zero`, if
+ *   set, is shown instead of 0 (the liquid alphas fall back to r_wateralpha).
+ * - choice: values (and optional names to show for them), stepped in order
+ *   and wrapping, so a tap on the row reaches every value.
+ * - toggle: neither; 0 and 1.
+ */
 const SCALES = [0, 1, 2, 3, 4, 5, 6];
 const SCALE_NAMES = ["auto", "1", "2", "3", "4", "5", "6"];
 const OFF_ON_SMOOTH = ["off", "on", "smooth"];
