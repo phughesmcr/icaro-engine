@@ -423,8 +423,8 @@ deno run '--allow-net=0.0.0.0:8080' --allow-read=static server/game_server.js -n
 
 ### Game Simulation (`game_server.js`)
 
-- Runs headless in dedicated mode (`cls.state = ca_dedicated`) using the shared
-  engine code in `src/`:
+- Runs headless as a dedicated server (no `ClientHost`, so no client module
+  loads; `src/core/client_host.ts`) using the shared engine code in `src/`:
   - Full QuakeC VM (`PR_Init`, `progs.dat`)
   - Full server physics and collision (`SV_Physics`, `Mod_Init`, BSP hulls)
   - Full Quake client/server protocol (`SV_SpawnServer`, `SV_RunClients`,
