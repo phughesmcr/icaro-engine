@@ -16,6 +16,7 @@ import type { entity_t } from "../core/engine_defs.ts";
 import type { aliashdr_t, texture_t } from "../core/mod_types.ts";
 import type { GpuTexture } from "../core/render_port.ts";
 import type { AliasMaterial } from "./gl_materials.ts";
+import type { Node } from "three/webgpu";
 
 // RENDERER-SIDE SHAPES
 //
@@ -36,6 +37,19 @@ export type QuakeTexture = THREE.Texture & GpuTexture & {
   _paliashdr?: aliashdr_t;
 };
 
+/**
+ * An alias header as the renderer sees it: md5 is the MD5 replacement mesh
+ * gl_md5.ts hangs on an .md5mesh header (null-checked here, typed with
+ * gl_md5.ts).
+ */
+export type RenderAliasHeader = aliashdr_t & { md5?: unknown };
+
+/**
+ * A scene with three's WebGPU fog node (Renderer reads scene.fogNode; the
+ * Scene typings don't declare it). gl_rmain.ts R_SetupFog sets it.
+ */
+export type FogScene = THREE.Scene & { fogNode?: Node | null };
+
 /** A three.js object the renderer draws for an entity; _quakeOwner is it. */
 export type QuakeObject3D<T extends THREE.Object3D = THREE.Object3D> = T & {
   _quakeOwner?: RenderEntity | null;
@@ -55,7 +69,9 @@ export interface BrushAnimSurface {
  */
 export interface RenderEntity extends entity_t {
   // gl_mesh.ts R_DrawAliasModel
-  _aliasMesh?: QuakeObject3D<THREE.Mesh> | null;
+  _aliasMesh?:
+    | QuakeObject3D<THREE.Mesh<THREE.BufferGeometry, AliasMaterial>>
+    | null;
   _aliasGeo?: THREE.BufferGeometry | null;
   _aliasColorArray?: Float32Array | null;
   _aliasPaliashdr?: aliashdr_t | null;
@@ -71,7 +87,7 @@ export interface RenderEntity extends entity_t {
   _aliasShadowPosArray?: Float32Array | null;
   _aliasShadowVertCount?: number;
   // gl_rmain.ts R_DrawViewModel: base material to its depth-hacked clone
-  _viewmodelMaterials?: Map<THREE.Material, THREE.Material> | null;
+  _viewmodelMaterials?: Map<AliasMaterial, AliasMaterial> | null;
   // gl_rmain.ts R_DrawSpriteModel
   _spriteMesh?: QuakeObject3D<THREE.Mesh> | null;
   // gl_rsurf.ts R_DrawBrushModel
