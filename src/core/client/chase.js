@@ -13,6 +13,7 @@ import {
 } from "../mathlib.ts";
 import { cl } from "./client.js";
 import { r_refdef } from "../render.js";
+import { PM_RecursiveHullCheck, pmtrace_t } from "./pmove.js";
 
 export const chase_back = new cvar_t(
   "chase_back",
@@ -46,23 +47,17 @@ const _chase_right = new Float32Array(3);
 const _chase_dest = new Float32Array(3);
 const _chase_stop = new Float32Array(3);
 
-// Lazy-loaded collision imports (avoids circular dependency through world.js -> server.ts -> menu.js -> keys.js)
-let _SV_RecursiveHullCheck = null;
-let _trace_t = null;
-let _chase_trace = null;
+// chase.c traces with SV_RecursiveHullCheck; the client has no server, so
+// this uses pmove.js's PM_RecursiveHullCheck, the same walk (QW pmovetst.c).
+// It differs only on a bad node number (SV calls Sys_Error, PM logs and
+// treats the node as empty) and lacks SV's "backup past 0" Con_DPrintf.
+const _chase_trace = new pmtrace_t();
 
 export function Chase_Init() {
   Cvar_RegisterVariable(chase_back);
   Cvar_RegisterVariable(chase_up);
   Cvar_RegisterVariable(chase_right);
   Cvar_RegisterVariable(chase_active);
-
-  // Lazy-load collision detection to avoid circular dependency
-  import("../server/world.js").then((world) => {
-    _SV_RecursiveHullCheck = world.SV_RecursiveHullCheck;
-    _trace_t = world.trace_t;
-    _chase_trace = new world.trace_t();
-  });
 }
 
 export function Chase_Reset() {
@@ -72,10 +67,7 @@ export function Chase_Reset() {
 
 function TraceLine(start, end, impact) {
   // Use BSP collision if available (ported from chase.c)
-  if (
-    _SV_RecursiveHullCheck != null && _chase_trace != null &&
-    cl.worldmodel != null && cl.worldmodel.hulls != null
-  ) {
+  if (cl.worldmodel != null && cl.worldmodel.hulls != null) {
     // Reset trace
     _chase_trace.allsolid = false;
     _chase_trace.startsolid = false;
@@ -85,9 +77,8 @@ function TraceLine(start, end, impact) {
     _chase_trace.endpos[0] = end[0];
     _chase_trace.endpos[1] = end[1];
     _chase_trace.endpos[2] = end[2];
-    _chase_trace.ent = null;
 
-    _SV_RecursiveHullCheck(
+    PM_RecursiveHullCheck(
       cl.worldmodel.hulls[0],
       0,
       0,

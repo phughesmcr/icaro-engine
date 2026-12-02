@@ -173,11 +173,8 @@ function wallHull(wallx) {
   };
 }
 
-Deno.test("Chase_Update stops the camera at a wall", async () => {
+Deno.test("Chase_Update stops the camera at a wall", () => {
   Chase_Init();
-  // Chase_Init loads world.js lazily; let that import settle
-  await import("../src/core/server/world.js");
-  await new Promise((resolve) => setTimeout(resolve, 0));
 
   const saved = {
     worldmodel: cl.worldmodel,
