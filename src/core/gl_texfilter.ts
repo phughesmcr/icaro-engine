@@ -1,4 +1,3 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // glquake.h's texture filter enum (the GL values gl_texturemode names). The
 // filter state itself, gl_filter_min and gl_filter_max, is in
 // gl_texfilter_state.ts. Three-free, so gl_draw.ts and menu.ts need no
