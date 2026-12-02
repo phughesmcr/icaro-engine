@@ -1,4 +1,3 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Web-only addition, no Quake equivalent (mobile roadmap Tier 2 item 14).
 //
 // iOS discards background tabs, so a single-player game is lost when the
@@ -29,18 +28,41 @@ export const AUTOSAVE_SLOT = "autosave";
 export const AUTOSAVE_META_KEY = "quake_autosave_meta";
 export const AUTOSAVE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
+/** A parsed AUTOSAVE_META_KEY record: when it was written and the map */
+export interface AutosaveMeta {
+  t: number;
+  map: string;
+}
+
+/** What Autosave_OfferDecision decides from (client_host.ts ClientAutosave) */
+export interface AutosaveOfferState {
+  search: string;
+  now: number;
+  metaText: string | null | undefined;
+  saveExists: boolean;
+  /** a game is running or connecting */
+  connected: boolean;
+  dedicated: boolean;
+  modalActive: boolean;
+  /** the host has run a few frames */
+  ready: boolean;
+}
+
 // The page opened with a URL that decides what to play itself
-export function Autosave_UrlBlocksOffer(search) {
+export function Autosave_UrlBlocksOffer(search: string): boolean {
   const params = new URLSearchParams(search);
   return params.has("room") || params.has("map") || params.has("agent");
 }
 
-export function Autosave_EncodeMeta(now, mapname) {
+export function Autosave_EncodeMeta(now: number, mapname: string): string {
   return JSON.stringify({ t: now, map: mapname });
 }
 
 // Returns { t, map }, or null for a missing, malformed, stale or future record
-export function Autosave_ParseMeta(text, now) {
+export function Autosave_ParseMeta(
+  text: string | null | undefined,
+  now: number,
+): AutosaveMeta | null {
   if (text === null || text === undefined) return null;
 
   let meta;
@@ -65,7 +87,9 @@ export function Autosave_ParseMeta(text, now) {
  * Returns 'wait' (try again next frame), 'skip' (never offer this page load)
  * or 'offer'.
  */
-export function Autosave_OfferDecision(state) {
+export function Autosave_OfferDecision(
+  state: AutosaveOfferState,
+): "wait" | "skip" | "offer" {
   if (state.dedicated === true) return "skip"; // SCR_ModalMessage would answer yes
   if (Autosave_UrlBlocksOffer(state.search)) return "skip";
   if (state.connected === true) return "skip"; // the player already started a game
@@ -75,11 +99,11 @@ export function Autosave_OfferDecision(state) {
   return "offer";
 }
 
-export function Autosave_ReadMeta() {
+export function Autosave_ReadMeta(): string | null {
   return Storage_GetSetting(AUTOSAVE_META_KEY);
 }
 
-export function Autosave_WriteMeta(now, mapname) {
+export function Autosave_WriteMeta(now: number, mapname: string): boolean {
   return Storage_SetSetting(
     AUTOSAVE_META_KEY,
     Autosave_EncodeMeta(now, mapname),
@@ -87,6 +111,6 @@ export function Autosave_WriteMeta(now, mapname) {
 }
 
 // Mark the autosave consumed: nothing is offered until the next one is written
-export function Autosave_Consume() {
+export function Autosave_Consume(): void {
   Storage_RemoveSetting(AUTOSAVE_META_KEY);
 }
