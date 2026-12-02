@@ -304,6 +304,7 @@ export function Host_FindMaxClients() {
  */
 export async function Host_Init(parms, game) {
   host_state.host_parms = parms;
+  server_context.game = game;
 
   Memory_Init();
   Cbuf_Init();

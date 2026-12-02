@@ -134,7 +134,6 @@ import {
   svc_updatename,
   svc_updatestat,
 } from "../../core/protocol_defs.ts";
-import { ICARO_GAME_QUAKE } from "./protocol.js";
 import {
   client_t,
   coop,
@@ -315,7 +314,9 @@ export function SV_SendServerinfo(client) {
   // reads the marker as maxclients and stops with "Bad maxclients (0)".
   MSG_WriteByte(client.message, ICARO_HELLO_MARKER);
   MSG_WriteShort(client.message, ICARO_REVISION);
-  MSG_WriteString(client.message, ICARO_GAME_QUAKE);
+  // the game module's profile id ("" with none installed, as in unit tests)
+  const game = server_context.game;
+  MSG_WriteString(client.message, game !== null ? game.protocolId : "");
   MSG_WriteByte(client.message, 0); // required capability words: none in use
   // optional capability words: ICAP_OPT_ENTSCALE when the progs has "scale"
   if (SV_EntScaleInUse()) {

@@ -16,6 +16,7 @@
 // restore it in finally.
 
 import { COM_HostError } from "./sz.ts";
+import type { GameModule } from "./game_module.ts";
 import { Sys_Error } from "../platform/sys.ts";
 
 /** The server state core reads: server_t and server_static_t (server.ts). */
@@ -23,6 +24,11 @@ import { Sys_Error } from "../platform/sys.ts";
 type ServerState = any;
 
 export interface ServerContext {
+  /**
+   * Not in C: the game module the host runs (game_module.ts), or null before
+   * Host_Init (or the dedicated server's Host_Init_Server) sets it
+   */
+  game: GameModule | null;
   /** server_t, the local server (server.ts) */
   sv: ServerState;
   /** server_static_t, persistent server info (server.ts) */
@@ -60,6 +66,7 @@ function _notRegistered(name: string): never {
 }
 
 export const server_context: ServerContext = {
+  game: null,
   sv: null,
   svs: null,
   current_skill: 0,

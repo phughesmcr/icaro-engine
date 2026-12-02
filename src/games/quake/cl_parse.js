@@ -213,7 +213,6 @@ import {
   U_SCALE,
   U_SKIN,
 } from "../../core/protocol_defs.ts";
-import { ICARO_GAME_QUAKE } from "./protocol.js";
 import {
   cl,
   CL_EnsureEntities,
@@ -529,7 +528,7 @@ function CL_ParseIcaroHello() {
   }
 
   const game = MSG_ReadString();
-  if (game !== ICARO_GAME_QUAKE) {
+  if (game !== game_client_state.protocolId) {
     Host_Error("This client can't play " + game);
   }
   cl_icaro.game = game;
@@ -581,7 +580,7 @@ export function CL_ParseServerInfo() {
   let protocolflags = 0;
   let revision = ICARO_REVISION;
   let legacyMaxclients = null;
-  cl_icaro.game = ICARO_GAME_QUAKE;
+  cl_icaro.game = game_client_state.protocolId;
   cl_icaro.required.length = 0;
   cl_icaro.optional.length = 0;
   CL_ResetEntScale();
@@ -2646,7 +2645,7 @@ let cl_protocolflags = 0;
  */
 export const cl_icaro = {
   revision: ICARO_REVISION,
-  game: ICARO_GAME_QUAKE,
+  game: "", // the installed game's (game_client_state.protocolId) once read
   required: [],
   optional: [],
 };

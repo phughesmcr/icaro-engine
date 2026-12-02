@@ -126,6 +126,7 @@ export function CL_Host_Register(platform = {}) {
   game_client_state.tempEntities = game !== null ?
     game.protocol.tempEntities :
     null;
+  game_client_state.protocolId = game !== null ? game.protocol.id : "";
   game_client_state.client = game !== null && game.createClient !== null ?
     game.createClient({
       renderer,

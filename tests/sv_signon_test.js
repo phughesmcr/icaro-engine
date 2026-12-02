@@ -39,6 +39,7 @@ import { PR_SetStringsData } from "../src/core/progs.js";
 import { host_state } from "../src/games/quake/host_state.ts";
 import { qcvm } from "../src/core/progs_state.ts";
 import { server_context } from "../src/core/server_context.ts";
+import { quakeGame } from "../src/games/quake/game.js";
 
 function assert(cond, message) {
   if (!cond) {
@@ -385,7 +386,9 @@ Deno.test("SV_SendServerinfo opens with the versioned hello", () => {
   const savedEdicts = sv.edicts;
   const savedModels = sv.model_precache;
   const savedSounds = sv.sound_precache;
+  const savedGame = server_context.game;
   try {
+    server_context.game = quakeGame; // the game module supplies the profile
     const client = new client_t();
     client.message.data = client.msgbuf;
     client.message.maxsize = MAX_MSGLEN;
@@ -428,5 +431,6 @@ Deno.test("SV_SendServerinfo opens with the versioned hello", () => {
     sv.edicts = savedEdicts;
     sv.model_precache = savedModels;
     sv.sound_precache = savedSounds;
+    server_context.game = savedGame;
   }
 });
