@@ -91,7 +91,7 @@ export interface InputDriver {
   move: (cmd: unknown) => void;
   setAgentDriven: (flag: boolean) => void;
   touchExitFullscreen: () => void;
-  touchMenuShown: () => void;
+  touchMenuShown: () => boolean;
   turnstileCancel: () => void;
 }
 
@@ -303,7 +303,7 @@ const _driver: InputDriver = {
   move: (_cmd: unknown) => {},
   setAgentDriven: (_flag: boolean) => {},
   touchExitFullscreen: () => {},
-  touchMenuShown: () => {},
+  touchMenuShown: () => false, // no touch driver: no menu overlay
   turnstileCancel: () => {},
 };
 
@@ -335,8 +335,9 @@ export function Touch_ExitFullscreen(): void {
   _driver.touchExitFullscreen();
 }
 
-export function Touch_MenuShown(): void {
-  _driver.touchMenuShown();
+/** True while the touch menu overlay is up (menu.ts touch-fit scale). */
+export function Touch_MenuShown(): boolean {
+  return _driver.touchMenuShown();
 }
 
 export function Turnstile_Cancel(): void {
