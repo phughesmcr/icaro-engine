@@ -1,38 +1,72 @@
-// Local performance harness: frame times on reference LibreQuake maps, on the
-// WebGPU and WebGL2 backends, for a high-end and an approximate low-end
-// profile. Writes JSON to tools/browser/out/ (gitignored) so a PR can quote
-// before and after numbers. Not run in CI: it needs a real GPU. See
-// README.md.
+// Local performance harness: frame times, main-thread time, GC, heap, load
+// time and a scene census on reference LibreQuake maps and a LibreQuake demo,
+// on the WebGPU and WebGL2 backends, for a high-end and an approximate
+// low-end profile, against the Vite dev server or the production bundle.
+// Writes JSON to tools/browser/out/ (gitignored) so a PR can quote before and
+// after numbers. Not run in CI: it needs a real GPU. See README.md.
 //
-// Usage (Node, from the repository root): deno task perf
-//   PERF_MAPS=lq_e1m1,lqdm2     maps (default: lq_e1m1, lqdm2, lqdm4)
+// Usage (Node, from the repository root): deno task perf [--prod]
+//   PERF_MAPS=lq_e1m1,lqdm2     maps for the spin path (default: lq_e1m1,
+//                               lqdm2, lqdm4)
 //   PERF_RENDERERS=webgpu       backends (default: webgpu, webgl)
 //   PERF_PROFILES=high-end      profiles (default: high-end, low-end)
+//   PERF_PATHS=spin             paths (default: spin, demo, combat)
+//   PERF_COMBAT_MAPS=lq_e1m1    maps for the combat path (default: lq_e1m1)
+//   PERF_DEMOS=demo3            demos for the demo path (default: demo3)
+//   PERF_MODE=prod             dev server (default) or the production bundle
+//                               (same as --prod)
 //   PERF_DPR=2                  the high-end profile's device pixel ratio
-//   PERF_FRAMES=480             frames per revolution (one warm-up, one timed)
+//   PERF_FRAMES=480             frames per revolution (spin path)
+//   PERF_STAMPS=1               also write every frame's time (frameMs)
 //   PERF_OUT=path.json          output file (default: out/perf-<time>.json)
 
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { cpus, platform, release } from "node:os";
+import { dirname, resolve } from "node:path";
 
 import {
   closePage,
   launchBrowser,
+  loadDemo,
   loadMap,
   openPage,
   requireLibreQuake,
   ROOT,
+  SERVER,
   startServer,
 } from "./lib.js";
 
 const list = (value, fallback) =>
   (value ?? fallback).split(",").map((s) => s.trim()).filter((s) => s !== "");
 
+/** Each value of `names` must be a key of `known`. */
+function check(what, names, known) {
+  for (const name of names) {
+    if (!known.includes(name)) {
+      throw new Error(
+        `${what}: unknown "${name}" (one of ${known.join(", ")})`,
+      );
+    }
+  }
+}
+
 // lqdm4 is the heavy map: README.md says how it was picked
 const MAPS = list(process.env.PERF_MAPS, "lq_e1m1,lqdm2,lqdm4");
 const RENDERERS = list(process.env.PERF_RENDERERS, "webgpu,webgl");
+const PATHS = list(process.env.PERF_PATHS, "spin,demo,combat");
+const COMBAT_MAPS = list(process.env.PERF_COMBAT_MAPS, "lq_e1m1");
+const DEMOS = list(process.env.PERF_DEMOS, "demo3");
 const FRAMES = Number(process.env.PERF_FRAMES ?? 480);
+const MODE = process.argv.includes("--prod") ?
+  "prod" :
+  (process.env.PERF_MODE ?? "dev");
+check("PERF_MODE", [MODE], ["dev", "prod"]);
+check("PERF_PATHS", PATHS, ["spin", "demo", "combat"]);
+check("PERF_RENDERERS", RENDERERS, ["webgpu", "webgl"]);
+
+/** Frames between scene censuses in the census pass. */
+const CENSUS_EVERY = 30;
 
 /**
  * The profiles. low-end is an approximation, not a measured device: CDP's
@@ -60,10 +94,47 @@ const PROFILES = {
   },
 };
 const PROFILE_NAMES = list(process.env.PERF_PROFILES, "high-end,low-end");
-for (const name of PROFILE_NAMES) {
-  if (!Object.hasOwn(PROFILES, name)) {
-    throw new Error(`PERF_PROFILES: unknown profile "${name}"`);
-  }
+check("PERF_PROFILES", PROFILE_NAMES, Object.keys(PROFILES));
+
+// Runs in the page: what is in the scene and what the last frame drew. The
+// census counts the whole scene graph and, separately, what three.js visits
+// as visible (traverseVisible respects hidden parents), as the baseline did:
+// R_SetWorldBatchVisibility hides the world batches the PVS doesn't need, so
+// a BatchedMesh is "visible" when it is drawn.
+function census() {
+  const renderer = globalThis.renderer;
+  const c = {
+    objects: 0,
+    visibleObjects: 0,
+    batchedMeshes: 0,
+    visibleBatchedMeshes: 0,
+    meshes: 0,
+    visibleMeshes: 0,
+    sprites: 0,
+    lights: 0,
+    particles: 0,
+    entities: globalThis.cl.num_entities,
+    drawCalls: renderer.info.render.drawCalls,
+    triangles: renderer.info.render.triangles,
+    geometries: renderer.info.memory.geometries,
+    textures: renderer.info.memory.textures,
+  };
+  globalThis.scene.traverse((o) => {
+    c.objects++;
+    if (o.isBatchedMesh === true) c.batchedMeshes++;
+    else if (o.isMesh === true) c.meshes++;
+    else if (o.isSprite === true) {
+      c.sprites++;
+      // r_part.ts: the particle system is one Sprite, count = live particles
+      if (o.userData.positionAttribute !== undefined) c.particles = o.count;
+    } else if (o.isLight === true) c.lights++;
+  });
+  globalThis.scene.traverseVisible((o) => {
+    c.visibleObjects++;
+    if (o.isBatchedMesh === true) c.visibleBatchedMeshes++;
+    else if (o.isMesh === true) c.visibleMeshes++;
+  });
+  return c;
 }
 
 // Runs in the page. A requestAnimationFrame loop alongside the engine's: the
@@ -71,39 +142,102 @@ for (const name of PROFILE_NAMES) {
 // renderer.info for it, records the frame's timestamp and sets the view
 // angles for the next frame. The camera turns one revolution every `frames`
 // frames at the spawn point, so the path depends on the frame count, not on
-// time, and is the same under the CPU throttle. The first revolution warms
-// up (shader and pipeline compiles); the second is timed.
-function measure(frames) {
+// time, and is the same under the CPU throttle. `yaw0` is the spawn yaw, so
+// every pass starts and ends at the same angle. With `sampleEvery` > 0 it
+// also takes a scene census every that many frames.
+function spin({ frames, yaw0, sampleEvery }) {
   const cl = globalThis.cl;
   const renderer = globalThis.renderer;
-  const yaw0 = cl.viewangles[1];
-  const total = frames * 2;
   const stamps = new Float64Array(frames + 1);
+  const samples = [];
   let drawCalls = 0;
   let triangles = 0;
   let firstEngineFrame = 0;
   let i = 0;
   return new Promise((resolve) => {
     const tick = (timestamp) => {
-      if (i >= frames) {
-        stamps[i - frames] = timestamp;
-        if (i > frames) {
-          drawCalls += renderer.info.render.drawCalls;
-          triangles += renderer.info.render.triangles;
-        } else firstEngineFrame = renderer.info.frame;
+      stamps[i] = timestamp;
+      if (i > 0) {
+        drawCalls += renderer.info.render.drawCalls;
+        triangles += renderer.info.render.triangles;
+      } else firstEngineFrame = renderer.info.frame;
+      if (sampleEvery > 0 && i % sampleEvery === 0) {
+        samples.push(globalThis.__perfCensus());
       }
-      if (i === total) {
+      if (i === frames) {
+        cl.viewangles[1] = yaw0;
         resolve({
           stamps: Array.from(stamps),
           engineFrames: renderer.info.frame - firstEngineFrame,
           drawCalls: drawCalls / frames,
           triangles: triangles / frames,
+          samples,
         });
         return;
       }
       i++;
       cl.viewangles[0] = 0;
       cl.viewangles[1] = yaw0 + 360 * (i % frames) / frames;
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+}
+
+// Runs in the page: plays a demo as `timedemo` (one demo message per drawn
+// frame, so the path is the same whatever the frame rate or the throttle) and
+// records from the first frame the demo advances to the last frame before it
+// ends (cls.timedemo goes false).
+async function demo({ name, sampleEvery }) {
+  const cls = globalThis.cls;
+  const renderer = globalThis.renderer;
+  await globalThis.icaro.cmd("timedemo " + name);
+  const stamps = [];
+  const samples = [];
+  let drawCalls = 0;
+  let triangles = 0;
+  let firstEngineFrame = 0;
+  let startPos = -1;
+  let map = null;
+  let ticks = 0;
+  const MAX_TICKS = 100_000;
+  return await new Promise((resolve, reject) => {
+    const tick = (timestamp) => {
+      if (++ticks > MAX_TICKS) {
+        reject(new Error(`timedemo ${name} didn't end`));
+        return;
+      }
+      if (cls.timedemo !== true) {
+        // before it starts, or after it ends
+        if (stamps.length > 0) {
+          const n = stamps.length - 1;
+          resolve({
+            stamps,
+            map,
+            engineFrames: renderer.info.frame - firstEngineFrame,
+            drawCalls: drawCalls / n,
+            triangles: triangles / n,
+            samples,
+          });
+          return;
+        }
+      } else if (stamps.length > 0 || cls.demopos > startPos) {
+        if (startPos >= 0) {
+          // the demo has moved on from where it was when it was first seen
+          if (stamps.length === 0) {
+            firstEngineFrame = renderer.info.frame;
+            map = globalThis.cl.worldmodel.name;
+          } else {
+            drawCalls += renderer.info.render.drawCalls;
+            triangles += renderer.info.render.triangles;
+          }
+          if (sampleEvery > 0 && stamps.length % sampleEvery === 0) {
+            samples.push(globalThis.__perfCensus());
+          }
+          stamps.push(timestamp);
+        }
+      }
+      if (startPos < 0 && cls.timedemo === true) startPos = cls.demopos;
       requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
@@ -138,13 +272,17 @@ function describe() {
   };
 }
 
+const round = (x, places = 2) => {
+  const k = 10 ** places;
+  return Math.round(x * k) / k;
+};
+
 function stats(stamps) {
   const ms = [];
   for (let i = 1; i < stamps.length; i++) ms.push(stamps[i] - stamps[i - 1]);
   const sorted = [...ms].sort((a, b) => a - b);
   const at = (q) =>
     sorted[Math.min(sorted.length - 1, Math.ceil(q * sorted.length) - 1)];
-  const round = (x) => Math.round(x * 100) / 100;
   const mean = ms.reduce((a, b) => a + b, 0) / ms.length;
   return {
     frames: ms.length,
@@ -164,6 +302,214 @@ function git(...args) {
   }
 }
 
+/** CDP Performance.getMetrics as { name: value }. */
+async function metrics(cdp) {
+  const { metrics } = await cdp.send("Performance.getMetrics");
+  return Object.fromEntries(metrics.map((m) => [m.name, m.value]));
+}
+
+/** JS heap in use after a forced full GC, MB. */
+async function heapAfterGc(cdp) {
+  await cdp.send("HeapProfiler.collectGarbage");
+  return round((await metrics(cdp)).JSHeapUsedSize / 1048576, 1);
+}
+
+/**
+ * Runs `pass()` with a V8 GC trace on and returns { result, gc }. GC counts
+ * come from the trace's MinorGC (scavenge) and MajorGC events; `freedBytes`
+ * is what they freed, a rough lower bound for what the pass allocated.
+ */
+async function tracedGc(cdp, pass) {
+  const events = [];
+  const onData = (e) => events.push(...e.value);
+  cdp.on("Tracing.dataCollected", onData);
+  const complete = new Promise((r) => cdp.once("Tracing.tracingComplete", r));
+  await cdp.send("Tracing.start", {
+    categories: "-*,devtools.timeline,v8",
+    transferMode: "ReportEvents",
+  });
+  let result;
+  try {
+    result = await pass();
+  } finally {
+    await cdp.send("Tracing.end");
+    await complete;
+    cdp.off("Tracing.dataCollected", onData);
+  }
+  const gc = { minor: 0, major: 0, ms: 0, freedBytes: 0 };
+  for (const e of events) {
+    if (e.name !== "MinorGC" && e.name !== "MajorGC") continue;
+    if (e.name === "MinorGC") gc.minor++;
+    else gc.major++;
+    gc.ms += (e.dur ?? 0) / 1000;
+    gc.freedBytes += Math.max(
+      0,
+      (e.args?.usedHeapSizeBefore ?? 0) - (e.args?.usedHeapSizeAfter ?? 0),
+    );
+  }
+  return { result, gc };
+}
+
+/** Field-wise maximum of census samples. */
+function peak(samples) {
+  const out = {};
+  for (const s of samples) {
+    for (const [k, v] of Object.entries(s)) out[k] = Math.max(out[k] ?? 0, v);
+  }
+  return out;
+}
+
+/** Field-wise mean of census samples. */
+function mean(samples) {
+  const out = {};
+  for (const s of samples) {
+    for (const [k, v] of Object.entries(s)) out[k] = (out[k] ?? 0) + v;
+  }
+  for (const k of Object.keys(out)) out[k] = round(out[k] / samples.length, 1);
+  return out;
+}
+
+/**
+ * One run: a fresh page (and so a fresh renderer) on `renderer`, loaded under
+ * the profile's CPU throttle, then three passes over the same path:
+ *
+ * 1. warm-up: shader and pipeline compiles; not recorded;
+ * 2. timed: frame times and main-thread time from CDP Performance, nothing
+ *    else running on the page;
+ * 3. census: a V8 GC trace and a scene census every CENSUS_EVERY frames
+ *    (tracing and walking the scene cost time, so this pass isn't timed).
+ *
+ * `path` is { kind: "spin", map } or { kind: "demo", demo }.
+ */
+async function runOne(context, profile, renderer, path) {
+  const problems = [];
+  const page = await openPage(context, problems);
+  const cdp = await context.newCDPSession(page);
+  await cdp.send("Performance.enable");
+  // Before the navigation, so the load is measured under the throttle too
+  if (profile.cpuThrottle !== 1) {
+    await cdp.send("Emulation.setCPUThrottlingRate", {
+      rate: profile.cpuThrottle,
+    });
+  }
+  const load = { requests: 0, bytes: 0 };
+  const sizes = [];
+  const onFinished = (request) => {
+    load.requests++;
+    sizes.push(
+      request.sizes().then((s) => {
+        load.bytes += s.responseBodySize + s.responseHeadersSize;
+      }, () => {}),
+    );
+  };
+  page.on("requestfinished", onFinished);
+  const query = `renderer=${renderer}&dpr=${profile.dpr}`;
+  const loaded = path.kind === "demo" ?
+    await loadDemo(page, query) :
+    await loadMap(page, `map=${path.map}&${query}`, path.map);
+  page.off("requestfinished", onFinished);
+  await Promise.all(sizes);
+  // Invulnerable and unseen, so the spin at the spawn point is the same
+  // every run; frames uncapped (requestAnimationFrame is unthrottled by the
+  // browser flags; host_maxfps 0 is QuakeSpasm's no cap)
+  for (const cmd of ["god", "notarget", "host_maxfps 0"]) {
+    await page.evaluate((c) => globalThis.icaro.cmd(c), cmd);
+  }
+  const heapAfterLoad = await heapAfterGc(cdp);
+  // the passes run in the page and can't see this file's functions
+  await page.evaluate(`globalThis.__perfCensus = ${census}`);
+
+  let pass;
+  let sceneAtStart = null;
+  if (path.kind === "demo") {
+    pass = (sampleEvery) =>
+      page.evaluate(demo, { name: path.demo, sampleEvery });
+  } else {
+    const yaw0 = await page.evaluate(() => globalThis.cl.viewangles[1]);
+    sceneAtStart = await page.evaluate(() => globalThis.__perfCensus());
+    const spinPass = (sampleEvery) =>
+      page.evaluate(spin, { frames: FRAMES, yaw0, sampleEvery });
+    pass = path.kind === "spin" ? spinPass : async (sampleEvery) => {
+      // All weapons and 100 rockets, the rocket launcher in hand, fire held:
+      // rockets, explosions (dynamic lights, particles), smoke trails and
+      // whatever they hit, while the view turns
+      // host_framerate fixes the game time of a frame (one tic, 1/72 s), so
+      // the same number of rockets are fired whatever the frame rate
+      const cmds = [
+        "host_framerate 0.013889",
+        "impulse 9",
+        "impulse 7",
+        "+attack",
+      ];
+      for (const c of cmds) {
+        await page.evaluate((c) => globalThis.icaro.cmd(c), c);
+      }
+      try {
+        return await spinPass(sampleEvery);
+      } finally {
+        for (const c of ["-attack", "host_framerate 0"]) {
+          await page.evaluate((c) => globalThis.icaro.cmd(c), c);
+        }
+      }
+    };
+  }
+
+  await pass(0);
+  const m0 = await metrics(cdp);
+  const run = await pass(0);
+  const m1 = await metrics(cdp);
+  const traced = await tracedGc(cdp, () => pass(CENSUS_EVERY));
+  const heapAfterRun = await heapAfterGc(cdp);
+  const info = await page.evaluate(describe);
+  await closePage(page, problems);
+
+  const frames = run.stamps.length - 1;
+  const perFrame = (name) => round((m1[name] - m0[name]) * 1000 / frames, 3);
+  const samples = traced.result.samples;
+  const censusStart = sceneAtStart ?? samples[0];
+  return {
+    path: path.kind,
+    map: path.kind !== "demo" ?
+      path.map :
+      (run.map ?? "").replace(/^maps\/|\.bsp$/g, ""),
+    demo: path.kind === "demo" ? path.demo : null,
+    ...stats(run.stamps),
+    engineFrames: run.engineFrames,
+    drawCalls: Math.round(run.drawCalls),
+    triangles: Math.round(run.triangles),
+    main: {
+      taskMs: perFrame("TaskDuration"),
+      scriptMs: perFrame("ScriptDuration"),
+      layoutMs: perFrame("LayoutDuration"),
+      styleMs: perFrame("RecalcStyleDuration"),
+    },
+    gc: {
+      frames: traced.result.stamps.length - 1,
+      minor: traced.gc.minor,
+      major: traced.gc.major,
+      ms: round(traced.gc.ms),
+      freedKBPerFrame: round(
+        traced.gc.freedBytes / 1024 / (traced.result.stamps.length - 1),
+        1,
+      ),
+    },
+    heap: { afterLoadGcMB: heapAfterLoad, afterRunGcMB: heapAfterRun },
+    load: {
+      ms: loaded.ms,
+      requests: load.requests,
+      transferMB: round(load.bytes / 1048576, 1),
+    },
+    ...(process.env.PERF_STAMPS === "1" ?
+      { frameMs: run.stamps.slice(1).map((t, i) => round(t - run.stamps[i])) } :
+      {}),
+    census: censusStart,
+    censusMean: mean(samples),
+    censusPeak: peak(samples),
+    ...info,
+    problems,
+  };
+}
+
 async function runProfile(browser, name) {
   const profile = PROFILES[name];
   const context = await browser.newContext({
@@ -171,44 +517,38 @@ async function runProfile(browser, name) {
     serviceWorkers: "block",
   });
   const results = [];
+  const paths = [];
+  for (const kind of PATHS) {
+    if (kind === "spin") {
+      for (const map of MAPS) paths.push({ kind, map });
+    } else if (kind === "combat") {
+      for (const map of COMBAT_MAPS) paths.push({ kind, map });
+    } else {
+      for (const d of DEMOS) paths.push({ kind, demo: d });
+    }
+  }
   for (const renderer of RENDERERS) {
-    for (const map of MAPS) {
-      const problems = [];
-      const page = await openPage(context, problems);
-      const query = `map=${map}&renderer=${renderer}&dpr=${profile.dpr}`;
-      await loadMap(page, query, map);
-      // Invulnerable and unseen, so the spin at the spawn point is the same
-      // every run; frames uncapped (requestAnimationFrame is unthrottled by
-      // the browser flags; host_maxfps 0 is QuakeSpasm's no cap)
-      for (const cmd of ["god", "notarget", "host_maxfps 0"]) {
-        await page.evaluate((c) => globalThis.icaro.cmd(c), cmd);
-      }
-      const cdp = await context.newCDPSession(page);
-      await cdp.send("Emulation.setCPUThrottlingRate", {
-        rate: profile.cpuThrottle,
-      });
-      const run = await page.evaluate(measure, FRAMES);
-      await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
-      const info = await page.evaluate(describe);
-      await closePage(page, problems);
+    for (const path of paths) {
       const result = {
         profile: name,
-        map,
         renderer,
-        ...stats(run.stamps),
-        engineFrames: run.engineFrames,
-        drawCalls: Math.round(run.drawCalls),
-        triangles: Math.round(run.triangles),
-        ...info,
-        problems,
+        ...await runOne(context, profile, renderer, path),
       };
       results.push(result);
+      const what = path.kind === "demo" ? path.demo : path.map;
       console.log(
-        `${name.padEnd(8)} ${renderer.padEnd(6)} ${map.padEnd(8)} ` +
+        `${name.padEnd(8)} ${renderer.padEnd(6)} ${what.padEnd(8)} ` +
           `median ${result.medianMs} ms  p95 ${result.p95Ms} ms  ` +
-          `worst ${result.worstMs} ms  (${result.drawingBuffer.join("x")}, ` +
-          `${result.drawCalls} draws)` +
-          (problems.length > 0 ? `  PROBLEMS: ${problems.length}` : ""),
+          `worst ${result.worstMs} ms  task ${result.main.taskMs} ms  ` +
+          `script ${result.main.scriptMs} ms  gc ${result.gc.minor}+` +
+          `${result.gc.major}  heap ${result.heap.afterLoadGcMB} MB  ` +
+          `load ${result.load.ms} ms  ` +
+          `(${result.drawingBuffer.join("x")}, ${result.drawCalls} draws, ` +
+          `${result.census.visibleBatchedMeshes}/${result.census.batchedMeshes}` +
+          ` batches)` +
+          (result.problems.length > 0 ?
+            `  PROBLEMS: ${result.problems.length}` :
+            ""),
       );
     }
   }
@@ -217,7 +557,7 @@ async function runProfile(browser, name) {
 }
 
 requireLibreQuake();
-const stopServer = await startServer();
+const stopServer = await startServer({ production: MODE === "prod" });
 // Uncapped requestAnimationFrame: without these, headless Chromium paces
 // frames to 60 Hz and a fast frame reads as 16.7 ms
 const browser = await launchBrowser({
@@ -245,13 +585,46 @@ const report = {
     cpu: cpus()[0]?.model ?? null,
     cores: cpus().length,
   },
+  server: {
+    mode: SERVER.mode,
+    buildMs: SERVER.buildMs,
+    assets: SERVER.assets,
+  },
   method: {
-    path: `one yaw revolution per ${FRAMES} frames at the spawn point ` +
-      "(god, notarget); the first revolution warms up, the second is timed",
+    path: {
+      spin: `one yaw revolution per ${FRAMES} frames at the spawn point ` +
+        "(god, notarget); the first revolution warms up, the second is timed",
+      combat: "the spin path with all weapons, the rocket launcher in hand " +
+        "and fire held (impulse 9, impulse 7, +attack): rockets, explosions " +
+        "(dynamic lights, particles) and smoke trails, at host_framerate " +
+        "1/72 (one tic a frame) so the same number are fired at any " +
+        "frame rate",
+      demo: "a LibreQuake demo played as timedemo (one demo message per " +
+        "drawn frame), from the first frame it advances to its end; played " +
+        "once to warm up, once timed",
+    },
     frameTime: "interval between consecutive requestAnimationFrame " +
       "timestamps with vsync and the frame-rate limit off and host_maxfps 0: " +
       "wall-clock time per frame, CPU and GPU (a GPU-bound frame holds the " +
       "next one back)",
+    main: "CDP Performance.getMetrics deltas over the timed pass, per " +
+      "frame: TaskDuration (all main-thread tasks), ScriptDuration, " +
+      "LayoutDuration, RecalcStyleDuration; under the CPU throttle, so " +
+      "scaled by it",
+    gc: "a third pass with a V8 trace (devtools.timeline,v8): MinorGC and " +
+      "MajorGC events; freedKBPerFrame is what they freed, a rough lower " +
+      "bound for what the engine allocated",
+    heap: "JSHeapUsedSize after HeapProfiler.collectGarbage, after the " +
+      "load and after the three passes; excludes pak ArrayBuffers and GPU " +
+      "memory",
+    load: "navigation to 'map signed on and 30 frames drawn' (demo: an " +
+      "attract demo playing and 120 frames drawn), under the profile's " +
+      "throttle; requests and bytes are the page's requestfinished events",
+    census: "scene graph at the spawn point (spin) or the first frame " +
+      "(demo); censusMean and censusPeak over the census pass, every " +
+      `${CENSUS_EVERY} frames. visible* counts objects whose ancestors are ` +
+      "visible too. particles is the live count of r_part.ts's Sprite; " +
+      "dynamic lights are not exposed to the page",
     lowEnd: "approximation only: CDP CPU throttle 4x on the page's main " +
       "thread, DPR 1, 915x412 mobile viewport with touch; the GPU is this " +
       "machine's and is not throttled",
@@ -261,9 +634,11 @@ const report = {
   ),
   results,
 };
-const out = process.env.PERF_OUT ??
-  `${ROOT}tools/browser/out/perf-${startedAt.replace(/[:.]/g, "-")}.json`;
-mkdirSync(new URL(".", `file://${out}`).pathname, { recursive: true });
+const out = resolve(
+  process.env.PERF_OUT ??
+    `${ROOT}tools/browser/out/perf-${startedAt.replace(/[:.]/g, "-")}.json`,
+);
+mkdirSync(dirname(out), { recursive: true });
 writeFileSync(out, JSON.stringify(report, null, 2) + "\n");
 console.log(`wrote ${out}`);
 if (results.some((r) => r.problems.length > 0)) {
