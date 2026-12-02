@@ -58,8 +58,9 @@ deno run '--allow-net=[::]:4433,0.0.0.0:4433,127.0.0.1:4433' --allow-read=static
 beside the WebTransport one (UDP) on the same port number.
 
 Running from the repository root picks up the root `deno.json`, which maps
-`"three"` to `server/browser_shim.js` so the engine modules in `src/` can run
-headlessly in Deno. (Pass `--config deno.json` if you run it from elsewhere.)
+`"three"` to `npm:three` (the real package; the server graph never imports it,
+and `tests/server_no_three_test.js` checks that). (Pass `--config deno.json` if
+you run it from elsewhere.)
 
 ### 3. Run the Lobby Server (Multi-Room)
 
@@ -486,8 +487,6 @@ deno run '--allow-net=0.0.0.0:8080' --allow-read=static server/game_server.js -n
   `-trustproxy`
 - `quic_listen.ts` — Binds the dual-stack (`[::]` and `0.0.0.0`) QUIC endpoints
   for the lobby and rooms
-- `browser_shim.js` — Minimal `three` stubs mapped via `deno.json` for headless
-  execution
 - `headless_host.js` — Runs the whole game (host, local server and a client over
   the loopback driver) under Deno with no browser, WebGL or audio, for scripted
   play; its header shows how to start a map and step frames
@@ -500,11 +499,12 @@ deno run '--allow-net=0.0.0.0:8080' --allow-read=static server/game_server.js -n
   repository root; the header gives the `claude mcp add` line
 - `sys_server.ts` — Deno system utilities and production log filtering
   (`__ICARO_QUIET_LOGS`)
-- `deno.json` — Maps `"three"` to `browser_shim.js`, and the MCP SDK and zod for
+- `deno.json` — Maps `"three"` to `npm:three`, and the MCP SDK and zod for
   `agent_mcp.ts`, when running from `server/` (the root `deno.json` has the same
-  map; keep the two in step). Its lockfile is `server/deno.lock`, separate from
-  the root `deno.lock` because the root config also resolves the `package.json`
-  dev dependencies; sharing one lockfile made each config rewrite it
+  `three` map; keep the two in step). Its lockfile is `server/deno.lock`,
+  separate from the root `deno.lock` because the root config also resolves the
+  `package.json` dev dependencies; sharing one lockfile made each config rewrite
+  it
 - `Dockerfile` — The game-room image (see [Container Image](#container-image))
 
 **Tests & utilities:**

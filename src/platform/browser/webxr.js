@@ -99,8 +99,8 @@ export function getXRRig() {
 }
 
 // Test seam: lets tests supply a fake renderer, THREE, overlay canvas and
-// clock (browser_shim.js has no PlaneGeometry, and its WebGLRenderer is a
-// no-op stub). Call with no argument to restore.
+// clock (under Deno `three` is the real npm package, but there is no GPU or
+// WebGL context for its renderer). Call with no argument to restore.
 export function XR_SetTestOverrides(overrides) {
   _rendererOverride = overrides != null && overrides.renderer != null ?
     overrides.renderer :
