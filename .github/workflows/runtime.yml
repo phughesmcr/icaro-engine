@@ -10,7 +10,6 @@ name: Runtime checks
 on:
   pull_request:
     branches: [dev, main]
-  merge_group:
   push:
     branches: [dev, main]
 
@@ -23,7 +22,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Pushes and merge-queue runs always run everything. A pull request is docs-only when every file
+  # Pushes always run everything. A pull request is docs-only when every file
   # it changes is under docs/ or .claude/, or is Markdown.
   scope:
     runs-on: ubuntu-latest

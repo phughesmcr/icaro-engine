@@ -107,8 +107,8 @@ are separate mechanical PRs, opened while no other PR touches `src/`.
 
 Phase 2 is done: #352, #353 and #355. Phase 3 is done apart from its cycles
 (#357–#363; see "Phase 3, decided" for which step takes each one). Phase 4 is
-done (see "Phase 5, decided"). Phase 5 is decided below. Phase 6 is an outline,
-to be re-planned after phase 5.
+done (see "Phase 5, decided"). Phase 5 is done, checked at `dev` `d92d4b9` (see
+"Phase 5 handover"). Phase 6 is an outline, to be re-planned next.
 
 ### Phase 3, decided 2026-12-01
 
@@ -313,6 +313,10 @@ Phase 4 measured at `dev` `10df189` (after #370 and #374):
   - a mouse click on the main menu can leave its cursor broken until the mouse
     hovers a row again.
 
+  Both were already fixed on `dev` by the time 5S reported: the lightmap uploads
+  by #379, the menu cursor (a `NaN` cursor from a menu surface with no size) by
+  #378. Neither reproduces at `d92d4b9`.
+
 What is left of the steps:
 
 - **Step 13 is done.** The injected copies are gone: `host_frametime`,
@@ -375,20 +379,74 @@ Phase 5 is done when:
 
 ### Phase 5 handover, 2026-12-02
 
-Where it stands, at `dev` `6e39163`:
+Phase 5 is done. Checked at `dev` `d92d4b9`:
 
-- **Merged:** the renames (#380–#387), this plan's typing steps (#388), and
-  typing waves 1–3: 5T0 (#389), 5T1 (#390), 5T5 (#391), 5T2 (#392), 5T3 (#393),
-  5T4 (#394), 5TC (#395), 5T11 (#396), 5T22 (#397), 5T24 (#398), 5T23 (#401),
-  5T9 (#402), 5T7 (#403), 5T8 (#404), 5T10 (#405), 5T6 (#406).
-- **Fidelity fix** found by 5T11, in #400: `SV_CheckBottom` and
-  `SV_UserFriction` passed JS `true` where C passes 1 (`MOVE_NOMONSTERS`), so
-  the port's `type === MOVE_NOMONSTERS` never matched. The bench checksums don't
-  change (the benches never reach those cases); new unit tests cover it.
-- **Running:** wave 4, 5T12, 5T14, 5T15, 5T16 and 5T21.
-- **Left:** wave 5, 5T13, 5T17, 5T18, 5T19 and 5T20.
-- **Errors** with every `@ts-nocheck` stripped: 10,293 at the renames, 7,198
-  after wave 1, about 4,300 after wave 2, 3,073 after wave 3.
+- no `@ts-nocheck` is left in `src/`, and `deno task check` passes with 0 errors
+  (10,293 at the renames, 3,073 after wave 3);
+- the only `.js` files in `src/` are the URL-loaded `host_tick_worker.js` and
+  `bgm_tracker_worklet.js`;
+- `deno task layers` reports no static cycle, inside a layer or across;
+- 5S found no regression, and its two older bugs were already fixed (above).
+
+Merged:
+
+- **Renames** #380–#387, the typing-step table #388, and waves 1–3: 5T0 (#389),
+  5T1 (#390), 5T5 (#391), 5T2 (#392), 5T3 (#393), 5T4 (#394), 5TC (#395), 5T11
+  (#396), 5T22 (#397), 5T24 (#398), 5T23 (#401), 5T9 (#402), 5T7 (#403), 5T8
+  (#404), 5T10 (#405), 5T6 (#406).
+- **Wave 4:** 5T14 (#410), 5T21 (#412), 5T12 (#413), 5T15 (#415), 5T16 (#417).
+- **Wave 5:** 5T17 (#420), 5T13 (#421), 5T19 (#422), 5T20 (#423), 5T18 (#424).
+- **Fixes found while typing:** #400 (`SV_CheckBottom` and `SV_UserFriction`
+  passed `true` where C passes `MOVE_NOMONSTERS`); #418 (`Touch_MenuShown`
+  dropped the driver's value from 2c662e2, so the touch-fit menu scale never
+  switched); #423 (`handleTouchEnd` read an undeclared `cls`, a ReferenceError
+  on touch end in game).
+
+What the wave 4 and 5 steps export, for later work:
+
+- `menu`, `menu_cvars`, `nav`, `room_rules`, `quakedef`, `protocol` and
+  `default_cfg` (#415): nav exports `NavGraph`, `NavEnt`, `NavPath` and the
+  other graph types; `NavEnt.mins`/`maxs` are nullable and `drop`, `dest`,
+  `nodes` and `dest_node` optional. menu_cvars exports `MenuCvarItem` and
+  `MenuCvarPage`.
+- `gl_rsurf`, `gl_rmain`, `gl_rlight`, `glquake`, `gl_frustum`, `gl_rmisc`
+  (#417): glquake exports the renderer's view of core structs (`QuakeTexture`,
+  `RenderEntity`, ...); `glpoly_t.verts` is `Float32Array | Float32Array[]`
+  (flat for lightmapped polys, one array per vertex for warped ones).
+- `agent` and `game` (#421): agent exports its option and result types
+  (`AgentAction`, `AgentObserveOpts`, `AgentObservation`, `AgentMapView`,
+  `AgentRLOpts`, ...); its public functions are unchanged.
+- Model render (#420): `RenderAliasHeader` (glquake) carries the md5 and cache
+  fields; `aliashdr_t.posedata` is `(trivertx_t | posevert_t)[][]` and
+  `commands` `Int32Array | number[]`, as the renderer fills them. `gl_md5`
+  exports `MD5Model` and `AliasPoseTemplate`; `gl_mesh` exports `lerpdata_t`.
+- Effects (#424): `gl_sky` exports `SkyBox` and `SkyBoxFaces`, `gl_warp`
+  `SkyMiptex` and `SkyTextures`, `gl_warmup` `WarmupTestHooks`. The lazy passes
+  (`gl_gamma`, `gl_softemu`, `gl_screenwarp`) hold their objects in one nullable
+  record, so no member is nullable once the pass exists.
+- Input and touch (#422, #423): `input_port` types `cl`, `cls`, `sv` and `svs`
+  as port-declared slices (`InputClientLike`, `InputClientStaticLike`,
+  `InputServerLike`, `InputServerStaticLike`), `sbarGetFootprint` as
+  `FootprintRect[]`, and `InputDriver.move` as a method. `touch_layout` exports
+  `TLProfile`, `TLStore` and the other layout types; `wake_lock` exports
+  `WakeLockNavigatorLike` and `WakeLockDocumentLike`; nipplejs has a
+  `nipplejs.d.ts`.
+
+Follow-ups, each a small PR (none blocks Phase 6):
+
+- Align `RendererLike` (`vid_state.ts`) with three's `WebGPURenderer` and drop
+  the two `as unknown as RendererLike` casts in `vid.ts` and `webxr.ts` (#412).
+- A port-declared texture and entity extension type in core could replace the
+  renderer's bridge casts (`as QuakeTexture`, `as RenderEntity`), 13 in
+  `gl_rsurf`/`gl_rmain` (#417) and the few listed in #420 and #424.
+- `sv_main`'s `client_lastcmd_t` cast is redundant since `client_t.lastcmd` is
+  declared (#413).
+- `server/agent_mcp.ts` still holds the agent module as `any` (#421).
+- Some `core/` files (`snd_dma`, `sound`, `keys`, `console`, `host_cmd`) use DOM
+  APIs: layering debt from before Phase 5.
+- Unconfirmed: once, on WebGL2, the 3D view stayed black after a context loss
+  and restore that followed a WebGPU session in the same tab; four later cycles
+  recovered (#423, Not verified).
 
 Changes to the table below:
 

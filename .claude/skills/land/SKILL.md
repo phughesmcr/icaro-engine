@@ -26,11 +26,9 @@ this table with the order you'd merge in, then stop.
 ## 2. Before each merge
 
 - **CI.** Read `gh pr checks <n>` once; don't poll. Green: merge it now.
-  Still running: enable auto-merge (section 3), and GitHub queues it when
+  Still running: enable auto-merge (section 3), and GitHub merges it when
   `dev`'s required checks (`check`, `scope`, `browser-smoke`,
-  `container-image`) pass. A stale branch needs no `gh pr update-branch`:
-  the merge queue reruns the checks on the PR merged with `dev`. A check
-  failed: skip the PR and say which.
+  `container-image`) pass. A check failed: skip the PR and say which.
 - **Conflicts.** Find the session that owns the branch (`list_sessions`, by
   branch or PR). If it is live, message it to merge `origin/dev` in, run
   `deno task ci` and push, and move on to the next PR. Otherwise do it yourself
@@ -49,22 +47,17 @@ this table with the order you'd merge in, then stop.
 ## 3. Merge
 
 ```bash
-gh pr merge <n> --merge          # CI passed: joins dev's merge queue
-gh pr merge <n> --merge --auto   # CI still running: joins once it passes
+gh pr merge <n> --merge          # CI passed
+gh pr merge <n> --merge --auto   # CI still running
 ```
-
-The queue reruns the required checks on `dev` plus the PRs ahead of it and
-merges in queue order. A PR whose queue run fails is dropped from the queue
-with a comment; fix it and enqueue it again.
 
 One at a time, in dependency order; docs-only and repo-wide PRs (renames,
 tooling) last. After each, re-check the next PR's `mergeable`, since `dev` has
-moved. The queue keeps the order PRs join it, but auto-merge joins a PR when
-its own CI passes, so: enable it on a PR that must follow another
+moved. Auto-merge ignores order: enable it on a PR that must follow another
 ("merge after #n") only once #n is in `dev`; until then, list it.
 
-A PR with auto-merge on, or still in the queue, merges after this run ends. A
-later `/land` (or `status`) shows it merged, and cleans up after it.
+A PR with auto-merge on merges after this run ends. A later `/land` (or
+`status`) shows it merged, and cleans up after it.
 
 ## 4. Fold change notes
 

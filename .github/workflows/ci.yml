@@ -1,12 +1,10 @@
 name: CI
 
-# Runs on every change, and on dev's merge queue. The browser smoke test and
-# the container image check are in runtime.yml, which skips changes that only
-# touch docs.
+# Runs on every change. The browser smoke test and the container image check
+# are in runtime.yml, which skips changes that only touch docs.
 on:
   pull_request:
     branches: [dev, main]
-  merge_group:
   push:
     branches: [dev, main]
 
