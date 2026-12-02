@@ -157,11 +157,12 @@ QuakeWorld-style client prediction.
   runs (GitHub merges when `dev`'s required checks pass). Always merge commits;
   never squash or rebase, and never enable auto-merge on a PR the user didn't
   name.
-- Docs ship with the change: a PR updates every doc it makes stale, status
-  sections included (`docs/audit/README.md`, a doc's status line, the
-  `docs/README.md` index, AGENTS.md, READMEs), with a **Done (#n)** note in the
-  existing style (push the number once the PR is open). When status docs
-  conflict with `dev`, merge `origin/dev` in and keep both sides' notes.
+- Docs ship with the change: a PR fixes every statement it makes wrong (how a
+  command, cvar, file or feature works, in AGENTS.md, READMEs and `docs/`).
+  Status sections (what has been done, **Done (#n)** notes) aren't edited in the
+  PR: it adds a note at `docs/changes/<branch>.md` instead, and `land` folds the
+  notes in after merging (`docs/changes/README.md`). If an older PR's status
+  edits conflict with `dev`, merge `origin/dev` in and keep both sides' notes.
 - Before opening a PR:
   - `git fetch origin dev`; if `origin/dev` isn't an ancestor of `HEAD`, merge
     it in.
