@@ -12,6 +12,10 @@
     "libopenmpt": "./static/vendor/chiptune3-0.8.10/libopenmpt.worklet.js",
     "nipplejs": "./static/vendor/nipplejs-1.0.4/index.mjs"
   },
+  "exclude": [
+    "vite.config.ts",
+    "cloudflare/lobby/src/worker.js"
+  ],
   "lint": {
     "include": [
       "main.js",
@@ -30,7 +34,8 @@
       "tests/fixtures/",
       "cloudflare/client/dist/",
       "desktop/build/",
-      "node_modules/"
+      "node_modules/",
+      "!cloudflare/lobby/src/worker.js"
     ],
     "rules": {
       "exclude": ["no-window", "no-window-prefix"]
@@ -64,7 +69,9 @@
       ".vscode/",
       "**/*.html",
       "**/*.css",
-      "**/*.svg"
+      "**/*.svg",
+      "!vite.config.ts",
+      "!cloudflare/lobby/src/worker.js"
     ]
   },
   "tasks": {
