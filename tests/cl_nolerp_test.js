@@ -5,8 +5,8 @@ import { cl_state } from "../src/core/client/cl_state.ts";
 // Bootstrap the client renderer graph in its established safe import order.
 await import("../src/render/gl_rsurf.js");
 
-const { CL_RelinkEntities } = await import("../src/core/client/cl_main.js");
-const { cl, cls, cl_entities } = await import("../src/core/client/client.js");
+const { CL_RelinkEntities } = await import("../src/core/client/cl_main.ts");
+const { cl, cls, cl_entities } = await import("../src/core/client/client.ts");
 const { sv } = await import("../src/core/server/server.ts");
 const { PS_NOLERP, PS_BOX } = await import("../src/games/quake/protocol.js");
 const {
@@ -14,7 +14,7 @@ const {
   CL_SetValidSequence,
   CL_SetServerSequence,
   CL_GetEntityFrame,
-} = await import("../src/core/client/cl_pred.js");
+} = await import("../src/core/client/cl_pred.ts");
 
 function assertNear(actual, expected, message) {
   if (Math.abs(actual - expected) > 1e-4) {
@@ -94,9 +94,9 @@ Deno.test("CL_LinkPacketEntities snaps PS_NOLERP entities", () => {
 // fills it in from svc_playerinfo even though it doesn't add it to the
 // visedicts list (cl_main.c CL_RelinkEntities does the same).
 Deno.test("CL_LinkPlayers fills in the view entity without drawing it", async () => {
-  const client = await import("../src/core/client/client.js");
+  const client = await import("../src/core/client/client.ts");
   const { CL_SetPlayerInfo, CL_SetServerState, CL_PredictMove, cl_simorg } =
-    await import("../src/core/client/cl_pred.js");
+    await import("../src/core/client/cl_pred.ts");
   const { Cvar_RegisterVariable, Cvar_Set, Cvar_FindVar } = await import(
     "../src/core/cvar.ts"
   );

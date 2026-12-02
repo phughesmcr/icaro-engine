@@ -38,14 +38,14 @@ export interface cl_state_t {
    */
   cl_renderer: Renderer | null;
   /**
-   * cl_main.c CL_Disconnect (extern'd in client.h), for cl_input.js,
-   * cl_demo.js and cl_parse.js, which don't import cl_main.js (it imports
+   * cl_main.c CL_Disconnect (extern'd in client.h), for cl_input.ts,
+   * cl_demo.ts and cl_parse.ts, which don't import cl_main.ts (it imports
    * them). CL_Init sets it; before that it does nothing.
    */
   CL_Disconnect: () => void;
-  /** cl_main.c CL_ClearState, for cl_parse.js; set by CL_Init */
+  /** cl_main.c CL_ClearState, for cl_parse.ts; set by CL_Init */
   CL_ClearState: () => void;
-  /** cl_main.c CL_SignonReply, for cl_parse.js; set by CL_Init */
+  /** cl_main.c CL_SignonReply, for cl_parse.ts; set by CL_Init */
   CL_SignonReply: () => void;
 }
 

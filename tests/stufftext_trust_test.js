@@ -10,9 +10,9 @@ import {
   CL_ParseServerMessage,
   CL_ParseStuffText,
   CL_StuffTextIsLocal,
-} from "../src/core/client/cl_parse.js";
-import { CL_Disconnect } from "../src/core/client/cl_main.js";
-import { cl, cls, CSHIFT_BONUS } from "../src/core/client/client.js";
+} from "../src/core/client/cl_parse.ts";
+import { CL_Disconnect } from "../src/core/client/cl_main.ts";
+import { cl, cls, CSHIFT_BONUS } from "../src/core/client/client.ts";
 import {
   Cbuf_AddText,
   Cbuf_Execute,
@@ -32,7 +32,7 @@ import { Cvar_FindVar, Cvar_WriteVariables } from "../src/core/cvar.ts";
 import { Con_SetAgentHook } from "../src/core/console.ts";
 import { Host_WriteConfiguration } from "../src/core/host.ts";
 import { K_F11, K_F12, keybindings } from "../src/core/keys.ts";
-import { in_attack } from "../src/core/client/cl_input.js";
+import { in_attack } from "../src/core/client/cl_input.ts";
 import { Fog_GetState } from "../src/core/gl_fog.ts";
 import { sv } from "../src/core/server/server.ts";
 import { GD_MAPS } from "../server/game_data.js";

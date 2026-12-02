@@ -267,7 +267,7 @@ function R_EdictInPVS(ed, pvs) {
  */
 export function R_ShowBoundingBoxes(camera) {
   const cl = r_bound.r_frame;
-  // the local server, through the DebugServerView sv_main.js registers
+  // the local server, through the DebugServerView sv_main.ts registers
   const sv = r_bound.r_debugserver;
   const mode = Math.abs(Math.trunc(r_showbboxes.value));
   if (

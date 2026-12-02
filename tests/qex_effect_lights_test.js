@@ -28,22 +28,22 @@ import { ENTALPHA_ZERO } from "../src/games/quake/protocol.js";
 import {
   SV_WriteEntitiesToClient,
   SV_WritePlayersToClient,
-} from "../src/core/server/sv_main.js";
+} from "../src/core/server/sv_main.ts";
 import { qcvm } from "../src/core/progs_state.ts";
 import { server_context } from "../src/core/server_context.ts";
 
 // Bootstrap the client renderer graph in its established safe import order.
 await import("../src/render/gl_rsurf.js");
 const { CL_AllocDlight, CL_QexEffectLights, CL_RelinkEntities } = await import(
-  "../src/core/client/cl_main.js"
+  "../src/core/client/cl_main.ts"
 );
-const { cl, cls, cl_dlights } = await import("../src/core/client/client.js");
+const { cl, cls, cl_dlights } = await import("../src/core/client/client.ts");
 const {
   CL_ResetPrediction,
   CL_SetValidSequence,
   CL_SetServerSequence,
   CL_GetEntityFrame,
-} = await import("../src/core/client/cl_pred.js");
+} = await import("../src/core/client/cl_pred.ts");
 
 const QEX_BITS = EF_QEX_QUADLIGHT | EF_QEX_PENTALIGHT | EF_QEX_CANDLELIGHT;
 

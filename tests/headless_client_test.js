@@ -14,7 +14,7 @@ import {
   cl_entities,
   cls,
   SIGNONS,
-} from "../src/core/client/client.js";
+} from "../src/core/client/client.ts";
 import { sv, svs } from "../src/core/server/server.ts";
 import { Cbuf_AddText, Cmd_Exists } from "../src/core/cmd.ts";
 import { key_game } from "../src/core/keys.ts";
@@ -30,7 +30,7 @@ import {
   CL_ClearState,
   CL_Disconnect,
   CL_SignonReply,
-} from "../src/core/client/cl_main.js";
+} from "../src/core/client/cl_main.ts";
 
 function assert(cond, message) {
   if (cond !== true) {
@@ -79,7 +79,7 @@ Deno.test("headless: CL_Host_Register installs Quake's GameClient", () => {
     assert(Cvar_FindVar(name) !== null, name + " not registered");
   }
 
-  // view.js's powerup colour shift comes from the game
+  // view.ts's powerup colour shift comes from the game
   const cshift = { destcolor: [0, 0, 0], percent: 0 };
   game_client_state.client.powerupCshift(IT_QUAD, cshift);
   assert(

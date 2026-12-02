@@ -1,4 +1,4 @@
-// record, stop and playdemo in server/headless_host.js: CL_Stop_f (cl_demo.js)
+// record, stop and playdemo in server/headless_host.js: CL_Stop_f (cl_demo.ts)
 // hands the demo to the browser as a download, which the host's fake elements
 // accept, and keeps it in memory for playdemo (UD_KeepDemo).
 
@@ -8,7 +8,7 @@ import {
   headless_map,
   headless_wait_signon,
 } from "../server/headless_host.js";
-import { cl, cls } from "../src/core/client/client.js";
+import { cl, cls } from "../src/core/client/client.ts";
 import { Cbuf_AddText } from "../src/core/cmd.ts";
 import { GD_MAPS } from "../server/game_data.js";
 

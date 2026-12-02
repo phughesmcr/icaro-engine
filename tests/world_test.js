@@ -9,7 +9,7 @@ import {
   SV_InitBoxHull,
   SV_RecursiveHullCheck,
   trace_t,
-} from "../src/core/server/world.js";
+} from "../src/core/server/world.ts";
 
 function assertNear(actual, expected, epsilon, message) {
   if (

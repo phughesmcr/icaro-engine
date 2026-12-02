@@ -1,8 +1,8 @@
 // CL_PredictMove / CL_SetUpPlayerPrediction state handling (PRED-1, -4, -5)
 
 import { CONTENTS_EMPTY, CONTENTS_SOLID } from "../src/core/bspfile.ts";
-import { cl } from "../src/core/client/client.js";
-import { pmove } from "../src/core/client/pmove.js";
+import { cl } from "../src/core/client/client.ts";
+import { pmove } from "../src/core/client/pmove.ts";
 import {
   PF_FLY,
   PF_NOCLIP,
@@ -23,7 +23,7 @@ import {
   CL_SetValidSequence,
   cl_simorg,
   CL_StoreCommand,
-} from "../src/core/client/cl_pred.js";
+} from "../src/core/client/cl_pred.ts";
 
 function assertNear(actual, expected, epsilon, message) {
   if (

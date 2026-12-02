@@ -12,7 +12,7 @@ const cvar = await import("../src/core/cvar.ts");
 const keys = await import("../src/core/keys.ts");
 await import("../src/core/host.ts");
 const input = await import("../src/platform/browser/in_web.js");
-const { cl } = await import("../src/core/client/client.js");
+const { cl } = await import("../src/core/client/client.ts");
 const { YAW } = await import("../src/games/quake/quakedef.js");
 
 function assertNear(actual, expected, message) {

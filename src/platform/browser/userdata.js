@@ -13,7 +13,7 @@
 // IndexedDB, which keeps a Blob without reading it into memory. Either way a
 // pak is read back through Blob.slice. Nothing here touches window, document
 // or navigator at import time: the server and the tests import pak.ts and
-// cl_demo.js, which import this.
+// cl_demo.ts, which import this.
 //
 // LibreQuake, the game's standard content (src/librequake.js), is kept in the
 // same store: its files under the URLs ?base=librequake fetches

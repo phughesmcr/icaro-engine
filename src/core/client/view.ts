@@ -1,3 +1,4 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/view.c -- player eye positioning
 
 import { SERVER_OK, URL_SAFE } from "../../platform/trust.ts";
@@ -38,8 +39,8 @@ import {
   CSHIFT_DAMAGE,
   CSHIFT_POWERUP,
   NUM_CSHIFTS,
-} from "./client.js";
-import { cl_forwardspeed } from "./cl_shared.js";
+} from "./client.ts";
+import { cl_forwardspeed } from "./cl_shared.ts";
 import { Fog_FillFrame } from "../gl_fog.ts";
 import { con_state } from "../con_state.ts";
 import { scr_viewsize } from "./scr_state.ts";
@@ -51,16 +52,16 @@ import {
   cl_simangles,
   cl_simorg,
   cl_simvel,
-} from "./cl_pred.js";
+} from "./cl_pred.ts";
 import { PF_NOCLIP } from "../protocol_defs.ts";
 import { isXRActive } from "../../platform/vid_state.ts";
 import { INPUT_RegisterPort } from "../../platform/input_port.ts";
-import { cl_frame, v_blend } from "./cl_frame.js";
+import { cl_frame, v_blend } from "./cl_frame.ts";
 import { cl_state } from "./cl_state.ts";
 
 export { v_blend };
 
-// Lazy-loaded Chase_Update (avoids circular dependency: in_web.js → view.js → chase.js → client.js)
+// Lazy-loaded Chase_Update (avoids circular dependency: in_web.js → view.ts → chase.ts → client.ts)
 let _Chase_Update = null;
 
 // The view is allowed to move slightly from it's true position for bobbing,
@@ -159,7 +160,7 @@ export const r_viewmodel_quake = new cvar_t(
 
 //johnfitz -- copied from cl.punchangle. 0 is current, 1 is previous value.
 // Never the same unless the map just loaded. v_punchtime is Ironwail's
-// cl.punchtime, kept here because client_state_t lives in client.js.
+// cl.punchtime, kept here because client_state_t lives in client.ts.
 const v_punchangles = [new Float32Array(3), new Float32Array(3)];
 let v_punchtime = 0;
 
@@ -168,7 +169,7 @@ let v_dmg_roll = 0;
 let v_dmg_pitch = 0;
 
 // r_refdef is imported from render.ts (the canonical source)
-// Re-export for backwards compat with modules that import from view.js
+// Re-export for backwards compat with modules that import from view.ts
 export { r_refdef };
 
 // Cached buffers for V_ParseDamage (Golden Rule #4)
@@ -1085,7 +1086,7 @@ export function V_Init() {
   Cvar_RegisterVariable(v_contrast);
 
   // Lazy-load Chase_Update to avoid circular dependency
-  import("./chase.js").then((mod) => {
+  import("./chase.ts").then((mod) => {
     _Chase_Update = mod.Chase_Update;
   });
 }

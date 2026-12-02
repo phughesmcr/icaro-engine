@@ -22,7 +22,7 @@ import {
 import { Cbuf_AddText } from "../src/core/cmd.ts";
 import { EDICT_NUM, PR_GetString } from "../src/core/progs.ts";
 import { sv } from "../src/core/server/server.ts";
-import { SV_LinkEdict } from "../src/core/server/world.js";
+import { SV_LinkEdict } from "../src/core/server/world.ts";
 import { GD_MAPS } from "../server/game_data.js";
 
 function assert(cond, message) {

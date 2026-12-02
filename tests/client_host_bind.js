@@ -2,12 +2,12 @@
 // host_cmd.ts and cmd.ts against the engine client without Host_Init: the
 // client's cls and cl, with every call a no-op. A test passes the client
 // calls it exercises (CL_SendCmd, CL_EstablishConnection, ...) in
-// `overrides`, as cl_main.js and cl_demo.js registered them at load before
-// the port. This module imports only client.js, so it changes no test's
+// `overrides`, as cl_main.ts and cl_demo.ts registered them at load before
+// the port. This module imports only client.ts, so it changes no test's
 // module order.
 
 import { client_host_state } from "../src/core/client_host.ts";
-import { cl, cls } from "../src/core/client/client.js";
+import { cl, cls } from "../src/core/client/client.ts";
 
 function noop() {}
 

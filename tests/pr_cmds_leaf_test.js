@@ -1,10 +1,10 @@
-import { PF_LeafIndexForPoint } from "../src/core/server/pr_cmds.js";
+import { PF_LeafIndexForPoint } from "../src/core/server/pr_cmds.ts";
 import { Mod_PointInLeaf } from "../src/core/gl_model.ts";
 import {
   SV_FindTouchedLeafs,
   SV_FindTouchedLeafs_flat,
   SV_LeafTree,
-} from "../src/core/server/world.js";
+} from "../src/core/server/world.ts";
 
 // A random BSP of the shape Mod_PointInLeaf walks: node objects with a plane
 // and two children, leaf objects with negative contents and a _leafIndex.

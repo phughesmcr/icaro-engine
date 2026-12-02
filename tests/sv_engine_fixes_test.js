@@ -17,10 +17,10 @@ import {
   OFS_RETURN,
 } from "../src/core/pr_comp.ts";
 import { PR_GetString, PR_SetStringsData } from "../src/core/progs.ts";
-import { PF_Format5_1f, PR_InitBuiltins } from "../src/core/server/pr_cmds.js";
+import { PF_Format5_1f, PR_InitBuiltins } from "../src/core/server/pr_cmds.ts";
 import { ED_Free, ED_NewString, PR_AllocEdicts } from "../src/core/pr_edict.ts";
 import { PR_strcmp } from "../src/core/pr_exec.ts";
-import "../src/core/server/sv_phys.js";
+import "../src/core/server/sv_phys.ts";
 import "../src/core/host.ts";
 import { server_context } from "../src/core/server_context.ts";
 import { qcvm } from "../src/core/progs_state.ts";

@@ -207,7 +207,7 @@ export const WS_MAX_MESSAGE_BYTES = WS_CHANNEL_BYTES + WT_MAX_FRAME_PAYLOAD;
 
 /**
  * Target-neutral runtime bridge for network drivers (P1).
- * Core (net.ts, net_main.ts, keys.ts) and game (menu.js, cl_reconnect.js)
+ * Core (net.ts, net_main.ts, keys.ts) and game (menu.js, cl_reconnect.ts)
  * register callbacks here so browser/Deno drivers never import core or game
  * modules directly.
  */

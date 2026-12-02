@@ -2,7 +2,7 @@
 // (docs/architecture-plan.md step 11, P2).
 // Owns the K_* keycodes and key destination constants (re-exported by keys.ts),
 // the engine hooks called by browser input/touch/editor modules, and the driver
-// functions called by game modules (agent.js, cl_input.js, cl_main.js, menu.js).
+// functions called by game modules (agent.js, cl_input.ts, cl_main.ts, menu.js).
 
 import { Sys_Printf } from "./sys.ts";
 import type { CvarDesc } from "./vid_state.ts";

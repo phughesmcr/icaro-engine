@@ -11,7 +11,7 @@ const host_cmd = await import("../src/core/host_cmd.ts");
 const { quakeGame } = await import("../src/games/quake/game.js");
 const pr_edict = await import("../src/core/pr_edict.ts");
 const server = await import("../src/core/server/server.ts");
-const client = await import("../src/core/client/client.js");
+const client = await import("../src/core/client/client.ts");
 const consolejs = await import("../src/core/console.ts");
 
 function assertEqual(actual, expected, message) {

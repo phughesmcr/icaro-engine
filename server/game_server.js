@@ -39,9 +39,9 @@ import {
   SV_Init,
   SV_SendClientMessages,
   SV_SpawnServer,
-} from "../src/core/server/sv_main.js";
-import { SV_Physics } from "../src/core/server/sv_phys.js";
-import { SV_RunClients } from "../src/core/server/sv_user.js";
+} from "../src/core/server/sv_main.ts";
+import { SV_Physics } from "../src/core/server/sv_phys.ts";
+import { SV_RunClients } from "../src/core/server/sv_user.ts";
 import { client_t, sv, svs } from "../src/core/server/server.ts";
 import {
   Mod_Init,
@@ -520,7 +520,7 @@ async function Host_Init_Server() {
   Cvar_RegisterVariable(sv_cheats);
 
   // Set deathmatch mode - this ensures respawn() doesn't restart the entire server
-  // We set the value directly on the imported cvar object (same object that sv_main.js uses)
+  // We set the value directly on the imported cvar object (same object that sv_main.ts uses)
   deathmatch.value = 1;
   deathmatch.string = "1";
   Sys_Printf("Deathmatch mode enabled (deathmatch=%d)\n", deathmatch.value);

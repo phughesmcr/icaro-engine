@@ -1,3 +1,4 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/client.h -- client structures and definitions
 
 import {
@@ -135,7 +136,7 @@ export class client_static_t {
     this.demorecording = false;
     this.demoplayback = false;
     this.timedemo = false;
-    this.demopaused = false; // Ironwail client.h: demo playback paused (cl_demo.js, host_cmd.ts)
+    this.demopaused = false; // Ironwail client.h: demo playback paused (cl_demo.ts, host_cmd.ts)
     this.forcetrack = -1; // -1 = use normal cd track
     this.demofile = null; // ArrayBuffer or file handle
     this.demodata = null; // Uint8Array for demo file data
@@ -179,7 +180,7 @@ export class client_state_t {
     this.viewangles = new Float32Array(3);
     // port addition: angles of the last svc_setangle. The packet-entity
     // path carries no player angles, so V_CalcIntermissionRefdef uses
-    // these in place of the server's player angles (see view.js).
+    // these in place of the server's player angles (see view.ts).
     this.setangles = new Float32Array(3);
 
     this.mvelocity = [new Float32Array(3), new Float32Array(3)]; // update by server, used for lean+bob (0 is newest)

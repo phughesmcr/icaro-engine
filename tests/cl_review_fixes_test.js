@@ -12,11 +12,11 @@ const {
   CL_ParseServerMessage,
   CL_SetProtocol,
   cl_icaro,
-} = await import("../src/core/client/cl_parse.js");
+} = await import("../src/core/client/cl_parse.ts");
 const { CL_TEntSRand, CL_TEntRand, CL_UpdateTEnts } = await import(
   "../src/games/quake/cl_tent.js"
 );
-const { V_SetContentsColor } = await import("../src/core/client/view.js");
+const { V_SetContentsColor } = await import("../src/core/client/view.ts");
 import { sbar_state } from "../src/games/quake/sbar_state.ts";
 const sbar = await import("../src/games/quake/sbar.js");
 import { TC_BindClient, TC_Set } from "./client_bind.js";
@@ -25,7 +25,7 @@ const { Draw_GetVirtualWidth, Draw_GetVirtualHeight } = await import(
 );
 import { cl_state } from "../src/core/client/cl_state.ts";
 import { msg_state } from "../src/core/msg_state.ts";
-const client = await import("../src/core/client/client.js");
+const client = await import("../src/core/client/client.ts");
 const { cl, cls, CSHIFT_CONTENTS } = client;
 const net = await import("../src/core/net.ts");
 const common = await import("../src/core/common.ts");

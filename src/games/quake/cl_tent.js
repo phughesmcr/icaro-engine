@@ -32,8 +32,8 @@ import {
   MAX_BEAMS,
   MAX_TEMP_ENTITIES,
   MAX_VISEDICTS,
-} from "../../core/client/client.js";
-import { CL_AllocDlight } from "../../core/client/cl_main.js";
+} from "../../core/client/client.ts";
+import { CL_AllocDlight } from "../../core/client/cl_main.ts";
 import {
   M_PI,
   vec3_origin,
@@ -42,7 +42,7 @@ import {
   VectorSubtract,
 } from "../../core/mathlib.ts";
 import { S_PrecacheSound, S_StartSound } from "../../core/snd_dma.ts";
-import { cl_particles } from "../../core/client/cl_frame.js";
+import { cl_particles } from "../../core/client/cl_frame.ts";
 import { cl_state } from "../../core/client/cl_state.ts";
 import { Mod_ForName } from "../../core/gl_model.ts";
 

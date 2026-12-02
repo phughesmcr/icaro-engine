@@ -1,3 +1,4 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/cl_main.c -- client main loop
 
 import { SERVER_OK, URL_SAFE } from "../../platform/trust.ts";
@@ -26,7 +27,7 @@ import {
   CLR_ConnectionLost,
   CLR_Init,
   CLR_Phase,
-} from "./cl_reconnect.js";
+} from "./cl_reconnect.ts";
 import {
   Cvar_RegisterVariable,
   Cvar_RestoreServerChanges,
@@ -43,12 +44,12 @@ import {
   CL_Stop_f,
   CL_StopPlayback,
   CL_TimeDemo_f,
-} from "./cl_demo.js";
+} from "./cl_demo.ts";
 import {
   CL_ClearStuffText,
   CL_EntityScale,
   CL_ParseServerMessage,
-} from "./cl_parse.js";
+} from "./cl_parse.ts";
 import {
   beam_t,
   ca_connected,
@@ -77,7 +78,7 @@ import {
   NUM_CSHIFTS,
   SIGNONS,
   usercmd_t,
-} from "./client.js";
+} from "./client.ts";
 import { anglemod, AngleVectors, VectorCopy, VectorMA } from "../mathlib.ts";
 import {
   LERP_MOVESTEP,
@@ -88,10 +89,10 @@ import {
   r_lerpmove,
   R_RemoveEfrags,
 } from "../render.ts";
-import { cl_particles } from "./cl_frame.js";
+import { cl_particles } from "./cl_frame.ts";
 import { cl_state } from "./cl_state.ts";
 import { game_client_state } from "../game_client.ts";
-import { cl_shownet, lookspring, lookstrafe } from "./cl_shared.js";
+import { cl_shownet, lookspring, lookstrafe } from "./cl_shared.ts";
 import {
   Host_ClearMemory,
   Host_Error,
@@ -102,10 +103,10 @@ import {
   SCR_BeginLoadingPlaque,
   SCR_CenterPrint,
   SCR_EndLoadingPlaque,
-} from "./gl_screen.js";
+} from "./gl_screen.ts";
 import { S_StopAllSounds } from "../snd_dma.ts";
 import { key_menu } from "../keys.ts";
-import { V_ResetEffects, V_ResetPunchAngles, V_UsePrediction } from "./view.js";
+import { V_ResetEffects, V_ResetPunchAngles, V_UsePrediction } from "./view.ts";
 import { Sys_FloatTime, Sys_PageURL } from "../../platform/sys.ts";
 import {
   CL_GetEntityFrame,
@@ -120,9 +121,9 @@ import {
   cl_simangles,
   cl_simorg,
   cl_simvel,
-} from "./cl_pred.js";
+} from "./cl_pred.ts";
 
-// Re-export prediction state for view.js to use
+// Re-export prediction state for view.ts to use
 export { cl_nopred, cl_simangles, cl_simorg, cl_simvel };
 
 // we need to declare some mouse variables here, because the menu system
@@ -231,7 +232,7 @@ export function CL_ClearState() {
   }
 
   // C clears all MAX_EDICTS; here the array drops back to its initial size
-  // and grows again on demand (client.js CL_EnsureEntities)
+  // and grows again on demand (client.ts CL_EnsureEntities)
   cl_entities.length = 0;
   CL_EnsureEntities(CL_INITIAL_ENTITIES);
 
@@ -280,7 +281,7 @@ export function CL_Disconnect(retry = false) {
   }
   Cvar_RestoreServerChanges(); // web-only: a remote server's cvars don't stay
 
-  // Deviation (web-only, no C equivalent; see cl_reconnect.js): tell a lost
+  // Deviation (web-only, no C equivalent; see cl_reconnect.ts): tell a lost
   // connection (the transport died, NET_GetMessage/NET_Send* flagged the
   // socket) from a deliberate disconnect. A lost one is retried; anything
   // else (the disconnect command, a kick, a new connect, Host_Error on a live
@@ -375,7 +376,7 @@ export async function CL_EstablishConnection(host, quiet = false) {
   CL_Disconnect(quiet);
 
   // Web-only: a connect the player asked for replaces any reconnect in
-  // progress. quiet is the reconnect's own retry (cl_reconnect.js): the
+  // progress. quiet is the reconnect's own retry (cl_reconnect.ts): the
   // drivers and this function then skip the menu pages shown on failure.
   if (quiet === false) {
     CLR_Cancel();
@@ -498,7 +499,7 @@ export async function CL_EstablishConnection(host, quiet = false) {
   cls.state = ca_connected;
   cls.signon = 0; // need all the signon messages before playing
 
-  // Web-only: remember the address for cl_reconnect.js (remote servers only)
+  // Web-only: remember the address for cl_reconnect.ts (remote servers only)
   CLR_Connected(host);
   return true;
 }
@@ -855,7 +856,7 @@ function CL_LinkPacketEntities(frac) {
     ent.skinnum = s1.skin;
     ent.effects = s1.effects;
     ent.alpha = s1.alpha; //johnfitz -- alpha
-    ent.scale = CL_EntityScale(s1.number); // ICARO_EXT_ENTSCALE (cl_parse.js)
+    ent.scale = CL_EntityScale(s1.number); // ICARO_EXT_ENTSCALE (cl_parse.ts)
 
     // set colormap
     if (s1.colormap === 0) {
@@ -1139,7 +1140,7 @@ function CL_LinkPlayers(frac) {
     ent.frame = pplayer.frame;
     ent.effects = pplayer.effects;
     ent.alpha = pplayer.alpha; //johnfitz -- alpha (svc_playerinfo PF_ALPHA)
-    ent.scale = CL_EntityScale(j + 1); // ICARO_EXT_ENTSCALE (cl_parse.js)
+    ent.scale = CL_EntityScale(j + 1); // ICARO_EXT_ENTSCALE (cl_parse.ts)
 
     // QW cl_ents.c: ent->colormap = info->translations
     // (NQ cl_parse.c: ent->colormap = cl.scores[i-1].translations)
@@ -1402,7 +1403,7 @@ export function CL_ReadFromServer() {
     ret = CL_GetMessage();
 
     if (ret === -1) {
-      // Deviation (web-only, see cl_reconnect.js): a connection lost to a
+      // Deviation (web-only, see cl_reconnect.ts): a connection lost to a
       // remote server (iOS froze the page, Wi-Fi to cellular) is retried
       // instead of ending in Host_Error. CL_Disconnect starts the retries.
       if (
@@ -1490,12 +1491,12 @@ export function CL_SendCmd() {
 export function CL_Init() {
   SZ_Alloc(cls.message, 1024);
 
-  // for cl_input.js, cl_demo.js and cl_parse.js, which don't import this one
+  // for cl_input.ts, cl_demo.ts and cl_parse.ts, which don't import this one
   cl_state.CL_Disconnect = CL_Disconnect;
   cl_state.CL_ClearState = CL_ClearState;
   cl_state.CL_SignonReply = CL_SignonReply;
 
-  // Web-only: reconnect after a lost connection (cl_reconnect.js)
+  // Web-only: reconnect after a lost connection (cl_reconnect.ts)
   CLR_Init({
     connect: async (host) => {
       const ok = await CL_EstablishConnection(host, true);
@@ -1564,8 +1565,8 @@ export function CL_Init() {
   Cmd_AddCommand("timedemo", CL_TimeDemo_f);
 }
 
-// These are imported from cl_input.js -- declared as stubs for now
-// to avoid circular dependency issues. They will be replaced when cl_input.js is loaded.
+// These are imported from cl_input.ts -- declared as stubs for now
+// to avoid circular dependency issues. They will be replaced when cl_input.ts is loaded.
 function CL_InitInput() {
   CL_InitInput_impl();
 }
@@ -1597,9 +1598,9 @@ function M_ConnectionError(reason) {
   if (client !== null) client.connectionError(reason);
 }
 
-// CL_StopPlayback and CL_Stop_f: imported from cl_demo.js
+// CL_StopPlayback and CL_Stop_f: imported from cl_demo.ts
 
-// Forward declarations for cvars and functions defined in cl_input.js
+// Forward declarations for cvars and functions defined in cl_input.ts
 import {
   cl_alwaysrun,
   cl_anglespeedkey,
@@ -1613,12 +1614,12 @@ import {
   cl_sidespeed,
   cl_upspeed,
   cl_yawspeed,
-} from "./cl_input.js";
+} from "./cl_input.ts";
 import { IN_Move, INPUT_RegisterPort } from "../../platform/input_port.ts";
 import { host_timing } from "../host_state.ts";
 import { key_state } from "../key_state.ts";
 
-// cl_main.c's cvars, defined in cl_shared.js so the client's lower modules
+// cl_main.c's cvars, defined in cl_shared.ts so the client's lower modules
 // needn't import this one
 export { cl_shownet, lookspring, lookstrafe };
 

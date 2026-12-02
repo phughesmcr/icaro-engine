@@ -11,8 +11,8 @@ import {
 } from "../src/games/quake/quakedef.js";
 import { NET_MAXMESSAGE, qsocket_t } from "../src/core/net.ts";
 import "../src/core/server/server.ts";
-import { SV_ClientDatagramSize } from "../src/core/server/sv_main.js";
-import { LOOP_QUEUE_BYTES } from "../src/core/net_loop.ts"; // after sv_main.js: TDZ
+import { SV_ClientDatagramSize } from "../src/core/server/sv_main.ts";
+import { LOOP_QUEUE_BYTES } from "../src/core/net_loop.ts"; // after sv_main.ts: TDZ
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

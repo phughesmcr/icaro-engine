@@ -6,7 +6,7 @@ const keys = await import("../src/core/keys.ts");
 import { menu_state } from "../src/games/quake/menu_state.ts";
 const menu = await import("../src/games/quake/menu.js");
 const draw = await import("../src/core/gl_draw.ts");
-const screen = await import("../src/core/client/gl_screen.js");
+const screen = await import("../src/core/client/gl_screen.ts");
 const screenwarp = await import("../src/render/gl_screenwarp.js");
 const bspfile = await import("../src/core/bspfile.ts");
 

@@ -9,16 +9,16 @@ const sound = await import("../src/core/sound.ts");
 const snd_dma = await import("../src/core/snd_dma.ts");
 const console_ = await import("../src/core/console.ts");
 const sbar = await import("../src/games/quake/sbar.js");
-const gl_screen = await import("../src/core/client/gl_screen.js");
+const gl_screen = await import("../src/core/client/gl_screen.ts");
 import { menu_state } from "../src/games/quake/menu_state.ts";
 const menu = await import("../src/games/quake/menu.js");
 const draw = await import("../src/core/gl_draw.ts");
-const { cl, cls } = await import("../src/core/client/client.js");
+const { cl, cls } = await import("../src/core/client/client.ts");
 const { sv } = await import("../src/core/server/server.ts");
 const { host_timing } = await import("../src/core/host_state.ts");
 import { TC_BindClient, TC_Set } from "./client_bind.js";
 // CL_Host_Register binds the sound listener (cl.viewentity, cl.worldmodel)
-const { cl_listener } = await import("../src/core/client/cl_frame.js");
+const { cl_listener } = await import("../src/core/client/cl_frame.ts");
 snd_dma.S_SetListener(cl_listener);
 
 function assertEqual(actual, expected, message) {

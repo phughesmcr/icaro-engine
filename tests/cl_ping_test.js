@@ -10,7 +10,7 @@ import {
   CL_GetFrame,
   CL_ResetPrediction,
   CL_StoreCommand,
-} from "../src/core/client/cl_pred.js";
+} from "../src/core/client/cl_pred.ts";
 import { host_timing } from "../src/core/host_state.ts";
 
 function idleCmd() {
@@ -89,7 +89,7 @@ Deno.test("CL_CalcPing: QW odd-latency samples are ignored", () => {
   }
 });
 
-// Without a transport ack, cl_parse.js acks the command CL_FindAcknowledgedSequence
+// Without a transport ack, cl_parse.ts acks the command CL_FindAcknowledgedSequence
 // guesses from cls_latency, which would make a circular sample
 Deno.test("CL_CalcPing: the guessed-ack fallback gives no sample", () => {
   CL_ResetPrediction();

@@ -736,7 +736,7 @@ export function RTC_CheckNewConnections() {
 class RTCConnectAttempt {
   constructor(timeoutMs, quiet) {
     this.aborted = false;
-    // Web-only: a reconnect's silent retry (cl_reconnect.js), read when the
+    // Web-only: a reconnect's silent retry (cl_reconnect.ts), read when the
     // connect began; it shows no menu on failure
     this.quiet = quiet;
     this.conn = null;
@@ -803,7 +803,7 @@ function _RTC_WaitOpen(conn) {
 }
 
 function _RTC_FailConnect(reason, quiet) {
-  // Web-only: a silent reconnect attempt (cl_reconnect.js) reports for itself
+  // Web-only: a silent reconnect attempt (cl_reconnect.ts) reports for itself
   if (quiet === true) return null;
 
   net_port.setKeyDestMenu();

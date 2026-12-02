@@ -22,7 +22,7 @@ function registerCvars() {
     touch.Touch_RegisterCvars();
   }
   if (cvar.Cvar_FindVar("sv_aim") === null) {
-    // sv_main.js's sv_aim, without importing the server
+    // sv_main.ts's sv_aim, without importing the server
     cvar.Cvar_RegisterVariable({ name: "sv_aim", string: "0.93", value: 0.93 });
   }
 }

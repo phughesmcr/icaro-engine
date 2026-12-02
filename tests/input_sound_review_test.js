@@ -6,7 +6,7 @@ const cmd = await import("../src/core/cmd.ts");
 const keys = await import("../src/core/keys.ts");
 import { menu_state } from "../src/games/quake/menu_state.ts";
 const menu = await import("../src/games/quake/menu.js");
-const { cls } = await import("../src/core/client/client.js");
+const { cls } = await import("../src/core/client/client.ts");
 import { TC_BindClient, TC_StateTest } from "./client_bind.js";
 import { sound_state } from "../src/core/sound_state.ts";
 const sound = await import("../src/core/sound.ts");

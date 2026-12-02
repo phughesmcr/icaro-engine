@@ -5,13 +5,13 @@ import { msg_state } from "../src/core/msg_state.ts"; // Tests for con_logcenter
 await import("../src/render/gl_rsurf.js");
 const cmd = await import("../src/core/cmd.ts");
 const con = await import("../src/core/console.ts");
-const scr = await import("../src/core/client/gl_screen.js");
+const scr = await import("../src/core/client/gl_screen.ts");
 const { GAME_DEATHMATCH, svc_centerprint, svc_finale, svc_cutscene } =
   await import("../src/games/quake/protocol.js");
 const { CL_ParseServerMessage } = await import(
-  "../src/core/client/cl_parse.js"
+  "../src/core/client/cl_parse.ts"
 );
-const { cl: client_cl } = await import("../src/core/client/client.js");
+const { cl: client_cl } = await import("../src/core/client/client.ts");
 import { TC_StateTest } from "./client_bind.js";
 const net = await import("../src/core/net.ts");
 const common = await import("../src/core/common.ts");
@@ -46,7 +46,7 @@ function count(haystack, needle) {
   return haystack.split(needle).length - 1;
 }
 
-// gl_screen.js reads client.js's cl
+// gl_screen.ts reads client.ts's cl
 const FILE_STATE = {
   cl: {
     intermission: 0,

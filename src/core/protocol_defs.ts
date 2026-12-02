@@ -55,7 +55,7 @@ export const ICAP_OPT_ENTSCALE = 1 << 0;
 export const ICAP_OPTIONAL_KNOWN = Object.freeze([ICAP_OPT_ENTSCALE]);
 
 // Ironwail protocol.h: FitzQuake's and RMQ's protocols. The client reads
-// them for demos (cl_parse.js); the server never writes them.
+// them for demos (cl_parse.ts); the server never writes them.
 export const PROTOCOL_FITZQUAKE = 666; //johnfitz -- added new protocol for fitzquake 0.85
 export const PROTOCOL_RMQ = 999;
 

@@ -1,12 +1,12 @@
 // What CL_Host_Register and Renderer.init do for the renderer tests
 // (docs/engine-interfaces.md 2.1, 2.2): bind the client's frame and world,
 // and register the three.js model uploader. Before the Renderer port,
-// client.js bound r_scene and gl_model_upload.js registered its hooks at
+// client.ts bound r_scene and gl_model_upload.js registered its hooks at
 // import; tests now call TR_BindClient after their bootstrap imports.
 
 const { R_BindScene } = await import("../src/core/r_bind.ts");
 const { cl_frame, cl_world } = await import(
-  "../src/core/client/cl_frame.js"
+  "../src/core/client/cl_frame.ts"
 );
 const { GL_ModelUploader } = await import("../src/render/gl_model_upload.js");
 const { Mod_RegisterUploader, Mod_SetLoadClientAssets } = await import(

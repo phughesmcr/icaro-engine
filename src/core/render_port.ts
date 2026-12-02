@@ -22,7 +22,7 @@ export interface RefDef {
   fov_y: number;
 }
 
-/** Structural view of the client's `lightstyle_t` (client.js). */
+/** Structural view of the client's `lightstyle_t` (client.ts). */
 export interface LightStyle {
   length: number;
   map: string;
@@ -61,8 +61,8 @@ export interface RenderFrame {
   // Written by V_RenderView before renderView():
   drawviewmodel: boolean; // !chase_active && !IT_INVISIBILITY && health > 0
   readonly v_blend: Float32Array; // [4] RGBA from V_CalcBlend
-  v_gamma: number; // gamma cvar (view.js)
-  v_contrast: number; // contrast cvar (view.js)
+  v_gamma: number; // gamma cvar (view.ts)
+  v_contrast: number; // contrast cvar (view.ts)
 
   // Scene: references to client arrays.
   readonly visedicts: (entity_t | null)[]; // capacity MAX_VISEDICTS
@@ -106,7 +106,7 @@ export interface DebugServerView {
   edict(n: number): DebugEdict; // sv.edicts[n]
   player(): DebugEdict | null; // sv_player
   model(index: number): model_t | null; // sv.models[index]
-  /** sv_main.js SV_FatPVS(org): bytes valid until the next call. */
+  /** sv_main.ts SV_FatPVS(org): bytes valid until the next call. */
   fatPVS(org: Float32Array): Uint8Array;
 }
 
@@ -239,7 +239,7 @@ export interface Renderer {
   shutdown(): void;
 }
 
-/** Filled by the client before S_Update (cl_host.js updateAudio). */
+/** Filled by the client before S_Update (cl_host.ts updateAudio). */
 export interface SoundListener {
   readonly origin: Float32Array; // [3]
   readonly forward: Float32Array; // [3]

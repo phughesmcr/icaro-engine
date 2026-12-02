@@ -164,7 +164,7 @@ export function Storage_ListSettings(): string[] {
   return Storage_ListSettingKeys();
 }
 
-// USERDATA PORT (core hooks for userdata.js + driver hook for cl_demo.js)
+// USERDATA PORT (core hooks for userdata.js + driver hook for cl_demo.ts)
 
 export const storage_port: StoragePort = {
   comAddVirtualFile: (_name: string, _data: Uint8Array | ArrayBuffer) => {},

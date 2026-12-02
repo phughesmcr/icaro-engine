@@ -1,3 +1,4 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Web-only addition: no C equivalent.
 //
 // Reconnect after a lost multiplayer connection. WinQuake treats a dead
@@ -16,7 +17,7 @@
 // with that reason instead of running through the remaining attempts.
 //
 // The same retries bring a client back after it left on purpose to download
-// the server's map (CLR_PrepareRejoin, cl_parse.js): one failed connect there,
+// the server's map (CLR_PrepareRejoin, cl_parse.ts): one failed connect there,
 // such as a WebRTC channel that never opens, would otherwise leave it dropped.
 //
 // While connected, it also tells the player when the server goes quiet
@@ -58,7 +59,7 @@ export const CLR_STALL_MS = 3000;
 /** How often a connected client checks for silence. */
 export const CLR_STALL_POLL_MS = 1000;
 
-// Dependencies, set by CLR_Init (cl_main.js; tests pass fakes):
+// Dependencies, set by CLR_Init (cl_main.ts; tests pass fakes):
 //   connect( host )  async; true when the connect succeeded (quiet: shows no menu)
 //   canReconnect()   false in a local game or demo, or when dedicated
 //   isHidden()       true while the page is in the background

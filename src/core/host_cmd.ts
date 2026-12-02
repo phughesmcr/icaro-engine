@@ -63,7 +63,7 @@ import {
   MOVETYPE_FLY,
   MOVETYPE_NOCLIP,
   MOVETYPE_WALK,
-} from "./server/sv_phys.js";
+} from "./server/sv_phys.ts";
 import {
   Cvar_FindVar,
   Cvar_RegisterVariable,
@@ -89,7 +89,7 @@ import {
   SV_SaveSpawnparms,
   SV_SpawnServer,
   SV_WriteClientdataToMessage,
-} from "./server/sv_main.js";
+} from "./server/sv_main.ts";
 import {
   NUM_PING_TIMES,
   NUM_SPAWN_PARMS,
@@ -107,7 +107,7 @@ import {
 } from "./client_host.ts";
 import { key_game, Key_ModalActive, MAXCMDLINE } from "./keys.ts";
 import { hostname } from "./net_main.ts";
-import { SV_LinkEdict } from "./server/world.js";
+import { SV_LinkEdict } from "./server/world.ts";
 import { SV_BroadcastPrintf, SV_ClientPrintf } from "./server/sv_send.ts";
 import { server_context } from "./server_context.ts";
 import { Loop_IsServerSocket } from "./net_loop.ts";

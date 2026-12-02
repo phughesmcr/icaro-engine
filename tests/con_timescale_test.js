@@ -6,9 +6,9 @@ await import("../src/render/gl_rsurf.js");
 globalThis.window = { devicePixelRatio: 1 }; // gl_draw.ts sizes the virtual screen from it
 
 import { scr_state } from "../src/core/client/scr_state.ts";
-const scr = await import("../src/core/client/gl_screen.js");
+const scr = await import("../src/core/client/gl_screen.ts");
 const host = await import("../src/core/host.ts");
-const { client_static_t, cl } = await import("../src/core/client/client.js");
+const { client_static_t, cl } = await import("../src/core/client/client.ts");
 import { TC_RestoreState, TC_SetState } from "./client_bind.js";
 const cmd = await import("../src/core/cmd.ts");
 const con = await import("../src/core/console.ts");

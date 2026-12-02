@@ -1,6 +1,6 @@
 // Target-neutral CD/BGM music port (docs/architecture-plan.md step 11, P3).
 // Core sound/cmd/cvar/pak/umx hooks register into audio_port; browser
-// cd_audio.js registers its playback driver here so cl_parse.js and other
+// cd_audio.js registers its playback driver here so cl_parse.ts and other
 // game/core code never import browser cd_audio.js directly.
 
 import { Sys_Printf } from "./sys.ts";

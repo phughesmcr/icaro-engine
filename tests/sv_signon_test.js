@@ -27,8 +27,8 @@ import {
   SV_ReserveSignonSpace,
   SV_SendClientMessages,
   SV_SendServerinfo,
-} from "../src/core/server/sv_main.js";
-import { PR_InitBuiltins } from "../src/core/server/pr_cmds.js";
+} from "../src/core/server/sv_main.ts";
+import { PR_InitBuiltins } from "../src/core/server/pr_cmds.ts";
 import {
   OFS_PARM0,
   OFS_PARM1,

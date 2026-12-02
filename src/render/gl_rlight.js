@@ -504,7 +504,7 @@ function RecursiveLightPoint(node, start, end, surfaces, depth = 0) {
 // ofs (Ironwail): start the trace this far above p. R_SetupAliasLighting
 // retries with ofs = model maxs[2] * 0.5 when the first trace is black, for
 // models whose origin is just below the floor.
-// `cl` is anything with the worldmodel (the RenderWorld, or client.js cl).
+// `cl` is anything with the worldmodel (the RenderWorld, or client.ts cl).
 export function R_LightPoint(p, cl, ofs = 0) {
   if (!cl.worldmodel || !cl.worldmodel.lightdata) {
     lightcolor[0] = lightcolor[1] = lightcolor[2] = 255;

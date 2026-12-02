@@ -1,3 +1,4 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/cl_input.c -- builds an intended movement command to send to the server
 
 import { SERVER_OK, URL_SAFE } from "../../platform/trust.ts";
@@ -13,10 +14,10 @@ import {
 import { Cmd_AddCommand, Cmd_Argv } from "../cmd.ts";
 import { Cvar_RegisterVariable, cvar_t } from "../cvar.ts";
 import { clc_delta, clc_move, PE_UPDATE_BACKUP } from "../protocol_defs.ts";
-import { ca_connected, cl, cls, kbutton_t, SIGNONS } from "./client.js";
+import { ca_connected, cl, cls, kbutton_t, SIGNONS } from "./client.ts";
 import { anglemod } from "../mathlib.ts";
-import { V_StartPitchDrift, V_StopPitchDrift } from "./view.js";
-import { cl_forwardspeed, lookspring, lookstrafe } from "./cl_shared.js";
+import { V_StartPitchDrift, V_StopPitchDrift } from "./view.ts";
+import { cl_forwardspeed, lookspring, lookstrafe } from "./cl_shared.ts";
 import { cl_state } from "./cl_state.ts";
 import { IN_Move, INPUT_RegisterPort } from "../../platform/input_port.ts";
 import { NET_SendUnreliableMessage } from "../net_main.ts";
@@ -26,10 +27,10 @@ import {
   CL_MoveAngles,
   CL_QuantizeAngle,
   CL_StoreCommand,
-} from "./cl_pred.js";
+} from "./cl_pred.ts";
 import { host_timing } from "../host_state.ts";
 
-// cl_input.c's, defined in cl_shared.js and cl_pred.js so the client's lower
+// cl_input.c's, defined in cl_shared.ts and cl_pred.ts so the client's lower
 // modules needn't import this one
 export { cl_forwardspeed, CL_MoveAngles, CL_QuantizeAngle };
 

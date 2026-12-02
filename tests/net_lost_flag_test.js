@@ -1,6 +1,6 @@
 // NET_GetMessage and NET_Send* flag a socket whose connection died with
 // sock.lost, which CL_Disconnect uses to tell a lost connection (reconnect)
-// from a deliberate disconnect (src/cl_reconnect.js).
+// from a deliberate disconnect (src/cl_reconnect.ts).
 
 await import("../src/render/gl_rsurf.js"); // bootstrap the renderer's module graph
 const net = await import("../src/core/net.ts");

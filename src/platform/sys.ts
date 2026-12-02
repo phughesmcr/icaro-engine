@@ -88,7 +88,7 @@ export function Sys_GetPreferredLanguages(): readonly string[] {
   return [];
 }
 
-// PATH VALIDATORS (shared by common.ts, url_config.js, cl_parse.js)
+// PATH VALIDATORS (shared by common.ts, url_config.js, cl_parse.ts)
 
 const MAX_QPATH_LIMIT = 64;
 

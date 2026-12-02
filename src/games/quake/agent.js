@@ -11,7 +11,7 @@ import {
   cl_entities,
   cls,
   SIGNONS,
-} from "../../core/client/client.js";
+} from "../../core/client/client.ts";
 import {
   IT_ARMOR1,
   IT_ARMOR2,
@@ -60,7 +60,7 @@ import { Con_SetAgentHook } from "../../core/console.ts";
 import {
   SCR_SetAgentHook,
   SCR_UpdateScreen,
-} from "../../core/client/gl_screen.js";
+} from "../../core/client/gl_screen.ts";
 import {
   m_advanced,
   m_advpage,
@@ -105,7 +105,7 @@ import {
   SV_HullPointContents,
   SV_RecursiveHullCheck,
   trace_t,
-} from "../../core/server/world.js";
+} from "../../core/server/world.ts";
 import {
   CONTENTS_LAVA,
   CONTENTS_SKY,
@@ -113,7 +113,7 @@ import {
   CONTENTS_SOLID,
   CONTENTS_WATER,
 } from "../../core/bspfile.ts";
-import { CL_ClampPitch } from "../../core/client/cl_input.js";
+import { CL_ClampPitch } from "../../core/client/cl_input.ts";
 import { COM_EnsureFile } from "../../core/pak.ts";
 import {
   Nav_Build,

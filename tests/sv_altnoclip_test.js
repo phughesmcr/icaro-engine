@@ -1,7 +1,7 @@
 // sv_altnoclip (johnfitz, FitzQuake/Ironwail sv_user.c): noclip flies where
 // v_angle points, with upmove doubled and the speed capped at sv_maxspeed.
 // The server sends the cvar to the client as _movevars argument 13 so that
-// NetQuake-physics prediction (pmove.js) does the same.
+// NetQuake-physics prediction (pmove.ts) does the same.
 
 import { sizebuf_t, SZ_Clear } from "../src/core/common.ts";
 import { Cmd_ExecuteString, src_command } from "../src/core/cmd.ts";
@@ -12,20 +12,20 @@ import {
   MOVETYPE_NOCLIP,
   sv_maxspeed,
   SV_Physics_Noclip,
-} from "../src/core/server/sv_phys.js";
-import { sv_altnoclip, SV_ClientThink } from "../src/core/server/sv_user.js";
+} from "../src/core/server/sv_phys.ts";
+import { sv_altnoclip, SV_ClientThink } from "../src/core/server/sv_user.ts";
 import { SV_TestState } from "./sv_test_state.js";
 import {
   SV_CheckMovevars,
   SV_WriteMovevars,
-} from "../src/core/server/sv_main.js";
+} from "../src/core/server/sv_main.ts";
 import {
   movevars,
   PlayerMove,
   PM_MOVETYPE_NOCLIP,
   pmove,
-} from "../src/core/client/pmove.js";
-import { CL_InitPrediction } from "../src/core/client/cl_pred.js";
+} from "../src/core/client/pmove.ts";
+import { CL_InitPrediction } from "../src/core/client/cl_pred.ts";
 import { host_state, host_timing } from "../src/core/host_state.ts";
 
 function assert(cond, message) {

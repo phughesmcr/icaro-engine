@@ -10,7 +10,7 @@ import { qcvm } from "./progs_state.ts";
 
 /**
  * The QuakeC VM profile (docs/architecture-plan.md step 9, G3). PR_Init fills
- * the game's part from GameModule.progs (game_module.ts). progdefs.js sets
+ * the game's part from GameModule.progs (game_module.ts). progdefs.ts sets
  * the engine's field layout (createEntvars, createGlobalvars) when it loads,
  * until it moves to core; the rest are the engine's defaults.
  */
@@ -21,7 +21,7 @@ export const pr_profile = {
   initBuiltins: null,
   initProgsBuiltins: null,
   checkextensionCvar: null,
-  // "%5.1f", as pr_cmds.js PF_Format5_1f
+  // "%5.1f", as pr_cmds.ts PF_Format5_1f
   format5_1f: (v) => {
     const s = v.toFixed(1);
     return s.length < 5 ? " ".repeat(5 - s.length) + s : s;

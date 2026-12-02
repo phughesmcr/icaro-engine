@@ -7,7 +7,7 @@ await import("../src/render/gl_rsurf.js");
 const THREE = await import("three");
 const gl_model = await import("../src/core/gl_model.ts");
 const gl_mesh = await import("../src/render/gl_mesh.js");
-const { entity_t } = await import("../src/core/client/client.js");
+const { entity_t } = await import("../src/core/client/client.ts");
 const { COM_AddPack } = await import("../src/core/pak.ts");
 const { d_8to24table, vid } = await import("../src/platform/browser/vid.js");
 const { TR_BindClient } = await import("./render_bind.js");

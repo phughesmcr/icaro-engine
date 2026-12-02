@@ -2365,7 +2365,7 @@ export function R_DrawWaterSurfaces() {
 let _markleaves_solid = new Uint8Array(4096);
 
 export function R_MarkLeaves() {
-  // r_world.worldmodel is a getter (cl_frame.js cl_world): read it once, not
+  // r_world.worldmodel is a getter (cl_frame.ts cl_world): read it once, not
   // twice per leaf in the loop below.
   const worldmodel = r_bound.r_world !== null ?
     r_bound.r_world.worldmodel :
@@ -3448,4 +3448,4 @@ export function GL_BuildLightmaps() {
 
 // Mod_LeafPVS: imported from gl_model.ts at top of file
 
-// cl is imported from client.js at the top of this file
+// cl is imported from client.ts at the top of this file

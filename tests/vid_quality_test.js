@@ -11,7 +11,7 @@ const THREE = await import("three");
 const glquake = await import("../src/render/glquake.js");
 const gl_rlight = await import("../src/render/gl_rlight.js");
 const r_part = await import("../src/render/r_part.js");
-const { cl, cl_dlights } = await import("../src/core/client/client.js");
+const { cl, cl_dlights } = await import("../src/core/client/client.ts");
 const { r_origin } = await import("../src/core/render.ts");
 const { Cvar_RegisterVariable, Cvar_FindVar, Cvar_Set } = await import(
   "../src/core/cvar.ts"

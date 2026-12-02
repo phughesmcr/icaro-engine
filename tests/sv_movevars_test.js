@@ -4,11 +4,11 @@
 import { sizebuf_t, SZ_Clear } from "../src/core/common.ts";
 import { svc_stufftext } from "../src/games/quake/protocol.js";
 import { sv } from "../src/core/server/server.ts";
-import { sv_edgefriction, sv_maxvelocity } from "../src/core/server/sv_phys.js";
+import { sv_edgefriction, sv_maxvelocity } from "../src/core/server/sv_phys.ts";
 import {
   SV_CheckMovevars,
   SV_WriteMovevars,
-} from "../src/core/server/sv_main.js";
+} from "../src/core/server/sv_main.ts";
 
 function assert(cond, message) {
   if (!cond) {

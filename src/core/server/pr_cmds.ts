@@ -1,3 +1,4 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/pr_cmds.c -- QuakeC built-in functions
 
 import { SV_BroadcastPrintf } from "./sv_send.ts";
@@ -88,7 +89,7 @@ import {
   SV_MoveInto,
   SV_PointContents,
   trace_t,
-} from "./world.js";
+} from "./world.ts";
 import {
   SV_CheckBottom,
   SV_movestep,
@@ -101,7 +102,7 @@ import {
   SV_StartParticle,
   SV_StartSound,
   SV_WriteStaticScale,
-} from "./sv_main.js";
+} from "./sv_main.ts";
 import {
   Cbuf_AddText,
   Cmd_AliasExists,
@@ -110,7 +111,7 @@ import {
   src_client,
 } from "../cmd.ts";
 import { Cvar_FindVar, Cvar_Set, cvar_t, Cvar_VariableValue } from "../cvar.ts";
-import { SV_ClientCommandAllowed } from "./sv_user.js";
+import { SV_ClientCommandAllowed } from "./sv_user.ts";
 import {
   FL_FLY,
   FL_ONGROUND,
@@ -598,7 +599,7 @@ const aim_bestdir = new Float32Array(3);
 
 // PF_checkclient's per-call leaf lookup, which Mod_PointInLeaf spends a lot of
 // time on over the node objects ( every monster that is looking for a target
-// calls it each frame ). It walks world.js's flat copy of the BSP tree, which
+// calls it each frame ). It walks world.ts's flat copy of the BSP tree, which
 // holds the same plane values as doubles and applies the same test, so it
 // picks the same leaf.
 

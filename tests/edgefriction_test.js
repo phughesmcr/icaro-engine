@@ -4,7 +4,7 @@ import {
   Cvar_RegisterVariable,
   Cvar_Set,
 } from "../src/core/cvar.ts";
-import { sv_edgefriction } from "../src/core/server/sv_phys.js";
+import { sv_edgefriction } from "../src/core/server/sv_phys.ts";
 
 Deno.test("edgefriction console cvar updates the movement setting", () => {
   const oldString = sv_edgefriction.string;

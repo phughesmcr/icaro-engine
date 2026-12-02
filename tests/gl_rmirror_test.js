@@ -7,7 +7,7 @@ import { r_state } from "../src/render/r_state.ts";
 const gl_rsurf = await import("../src/render/gl_rsurf.js");
 const gl_rmain = await import("../src/render/gl_rmain.js");
 const gl_rmirror = await import("../src/render/gl_rmirror.js");
-const { cl } = await import("../src/core/client/client.js");
+const { cl } = await import("../src/core/client/client.ts");
 const { TR_BindClient } = await import("./render_bind.js");
 TR_BindClient();
 

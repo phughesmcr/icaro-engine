@@ -88,7 +88,7 @@ let net_wsdriverlevel = -1;
 let net_rtcdriverlevel = -1;
 
 // Web-only (no C counterpart). Set while the client re-runs a connect behind
-// the player's back (cl_reconnect.js): the drivers then skip the menu pages
+// the player's back (cl_reconnect.ts): the drivers then skip the menu pages
 // they show on failure, because the caller retries or reports for itself.
 let net_quietconnect = false;
 export function NET_SetQuietConnect(quiet) {

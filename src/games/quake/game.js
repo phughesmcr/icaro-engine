@@ -37,12 +37,12 @@ import {
   RIT_MULTI_ROCKET,
   RIT_PLASMA_GUN,
 } from "./quakedef.js";
-import { PROGHEADER_CRC } from "../../core/server/progdefs.js";
+import { PROGHEADER_CRC } from "../../core/server/progdefs.ts";
 import {
   pr_checkextension,
   PR_InitBuiltins,
   PR_InitProgsBuiltins,
-} from "../../core/server/pr_cmds.js";
+} from "../../core/server/pr_cmds.ts";
 import { default_cfg } from "./default_cfg.js";
 import { ICARO_GAME_QUAKE } from "./protocol.js";
 import {

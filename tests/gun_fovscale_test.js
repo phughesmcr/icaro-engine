@@ -9,7 +9,7 @@ const { cl_gun_fovscale, R_GunFovScale } = await import(
   "../src/render/gl_mesh.js"
 );
 const { r_refdef } = await import("../src/core/render.ts");
-const { SCR_Init } = await import("../src/core/client/gl_screen.js");
+const { SCR_Init } = await import("../src/core/client/gl_screen.ts");
 const { r_waterwarp } = await import("../src/render/glquake.js");
 const { Cvar_FindVar } = await import("../src/core/cvar.ts");
 const { TR_BindClient } = await import("./render_bind.js");
@@ -21,7 +21,7 @@ function assertClose(actual, expected, message, epsilon = 1e-6) {
   }
 }
 
-// gl_screen.js SCR_CalcRefdef: fov_y = CalcFov( fov, 4, 3 ).
+// gl_screen.ts SCR_CalcRefdef: fov_y = CalcFov( fov, 4, 3 ).
 function fovYFor(fov) {
   return Math.atan(3 / (4 / Math.tan(fov / 360 * Math.PI))) * 360 / Math.PI;
 }

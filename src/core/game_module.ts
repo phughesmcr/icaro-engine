@@ -16,7 +16,7 @@ import type { Renderer } from "./render_port.ts";
  * The game's part of the QuakeC VM profile (pr_profile in progs.ts, G3): the
  * header CRC, builtins and extensions. The rest is the engine's: the field
  * layout (entvars_t and globalvars_t, the QuakeC ABI every Quake mod shares,
- * which progdefs.js registers until it moves to core) and the server calls
+ * which progdefs.ts registers until it moves to core) and the server calls
  * pr_edict.ts and sv_move.ts make through server_context.ts. Differs from the
  * 2.7 sketch, as the Phase 4 decisions say.
  */
@@ -209,7 +209,7 @@ export interface GameClient {
 
   // The screen, which docs/engine-interfaces.md 2.7 puts on GameClient:
   // core's keys.ts and console.ts and host_cmd.ts reach it through here
-  // until the engine half of gl_screen.js moves into core (phase 4D).
+  // until the engine half of gl_screen.ts moves into core (phase 4D).
   /** SCR_UpdateScreen */
   updateScreen(): void;
   /** SCR_BeginLoadingPlaque */

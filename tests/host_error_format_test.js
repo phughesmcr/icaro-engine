@@ -6,12 +6,12 @@ import { msg_state } from "../src/core/msg_state.ts";
 await import("../src/render/gl_rsurf.js");
 
 const { CL_ParseServerMessage } = await import(
-  "../src/core/client/cl_parse.js"
+  "../src/core/client/cl_parse.ts"
 );
 const { Host_EndGame, Host_Error } = await import("../src/core/host.ts");
 const { Sys_Error, Sys_IsFatalError } = await import("../src/platform/sys.ts");
 await import("../src/platform/browser/sys_browser.js");
-const { cls } = await import("../src/core/client/client.js");
+const { cls } = await import("../src/core/client/client.ts");
 const net = await import("../src/core/net.ts");
 const common = await import("../src/core/common.ts");
 const { SND_LARGEENTITY, svc_signonnum, svc_sound } = await import(

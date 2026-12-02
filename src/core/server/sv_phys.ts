@@ -1,3 +1,4 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/sv_phys.c -- server physics
 
 import { Sys_Error } from "../../platform/sys.ts";
@@ -15,7 +16,7 @@ import {
   VectorScale,
   VectorSubtract,
 } from "../mathlib.ts";
-import "./progdefs.js";
+import "./progdefs.ts";
 import { MAX_EDICTS } from "../engine_defs.ts";
 import {
   EDICT_TO_PROG as _EDICT_TO_PROG,
@@ -31,7 +32,7 @@ import {
   SV_Move as _SV_Move,
   SV_PointContents as _SV_PointContents,
   SV_TestEntityPosition,
-} from "./world.js";
+} from "./world.ts";
 import { SV_StartSound } from "./sv_send.ts";
 import { host_state, host_timing } from "../host_state.ts";
 import { qcvm } from "../progs_state.ts";
@@ -168,8 +169,8 @@ const _walkmove_nostepvel = new Float32Array(3);
 // move's trace in place. One persistent trace_t does the same here.
 const _walkmove_steptrace = SV_AllocStepTrace();
 
-// Same shape as world.js trace_t, written out from when this module could
-// load before world.js (an import cycle, now gone).
+// Same shape as world.ts trace_t, written out from when this module could
+// load before world.ts (an import cycle, now gone).
 function SV_AllocStepTrace() {
   return {
     allsolid: false,
@@ -200,7 +201,7 @@ const _pushrotate_up = new Float32Array(3);
 const _pushrotate_moved_edict = new Array(MAX_EDICTS);
 const _pushrotate_moved_from = [];
 
-// cvars (proper cvar_t instances, registered in sv_main.js SV_Init)
+// cvars (proper cvar_t instances, registered in sv_main.ts SV_Init)
 export const sv_maxvelocity = new cvar_t("sv_maxvelocity", "2000");
 // sv_gravity is defined in ../phys_cvars.ts (the client reads it too)
 export { sv_gravity };
@@ -223,13 +224,13 @@ export { sv, svs } from "./server.ts";
 // Re-exported for the modules that import them from this one.
 export { NEXT_EDICT, PROG_TO_EDICT } from "../progs.ts";
 export { PR_ExecuteProgram } from "../pr_exec.ts";
-export { SV_TestEntityPosition } from "./world.js";
+export { SV_TestEntityPosition } from "./world.ts";
 export { SV_StartSound } from "./sv_send.ts";
 
 // Call targets tests stub to run the physics over hand-built edicts and hulls
 // (SV_Phys_TestHooks). In C they are plain calls; production binds them once,
-// to world.js and the progs module, here. They are private, so only
-// SV_Phys_TestHooks can rebind them; sv_phys.js, sv_move.ts and sv_user.js call
+// to world.ts and the progs module, here. They are private, so only
+// SV_Phys_TestHooks can rebind them; sv_phys.ts, sv_move.ts and sv_user.ts call
 // them through the functions below, which keep the C names and arity.
 let sv_move_fn = _SV_Move;
 let sv_linkedict_fn = _SV_LinkEdict;

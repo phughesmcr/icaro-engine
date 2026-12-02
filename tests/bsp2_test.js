@@ -10,9 +10,9 @@ const bspfile = await import("../src/core/bspfile.ts");
 const { writeMap, smallMap } = await import("./synthetic_bsp.js");
 const { COM_AddPack } = await import("../src/core/pak.ts");
 const { SV_HullPointContents, SV_FindTouchedLeafs } = await import(
-  "../src/core/server/world.js"
+  "../src/core/server/world.ts"
 );
-const { PM_HullPointContents } = await import("../src/core/client/pmove.js");
+const { PM_HullPointContents } = await import("../src/core/client/pmove.ts");
 const { edict_t } = await import("../src/core/progs.ts");
 
 function assertEqual(actual, expected, message) {
@@ -260,7 +260,7 @@ Deno.test("BSP2 node children past 16 bits, and bad children map to the solid le
   assertEqual(mod.hulls[0].clipnodes[0].children[0], count - 1, "hull 0 child");
 });
 
-Deno.test("BSP2 clipnode children past 16 bits work in world.js and pmove.js", () => {
+Deno.test("BSP2 clipnode children past 16 bits work in world.ts and pmove.ts", () => {
   // clipnode 0 splits on x = 0 (plane 0): front goes to clipnode 69999,
   // back is empty; 69999 splits on y = 8 (plane 1): front water, back solid
   const map = smallMap();

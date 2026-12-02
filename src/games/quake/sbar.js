@@ -18,7 +18,7 @@ import { scr_viewsize } from "../../core/client/scr_state.ts";
 import { vid, VID_GetPixelRatio } from "../../platform/vid_state.ts";
 import { URL_SAFE } from "../../platform/trust.ts";
 import { INPUT_RegisterPort } from "../../platform/input_port.ts";
-import { CL_GetDisplayPing } from "../../core/client/cl_pred.js";
+import { CL_GetDisplayPing } from "../../core/client/cl_pred.ts";
 import {
   HIT_LASER_CANNON_BIT,
   HIT_MJOLNIR_BIT,
@@ -62,7 +62,7 @@ import {
 } from "./quakedef.js";
 import { host_timing } from "../../core/host_state.ts";
 import { sbar_state } from "./sbar_state.ts";
-import { cl } from "../../core/client/client.js";
+import { cl } from "../../core/client/client.ts";
 import { com_args_state } from "../../core/com_args_state.ts";
 import { qc_services } from "./qc_services.ts";
 
@@ -76,7 +76,7 @@ const GAME_DEATHMATCH = 1;
 // HUD CVARS
 //
 // gl_screen.c has these in Ironwail; they moved here with the HUD when
-// gl_screen.js split (phase 4B). gl_screen_hud.js registers them.
+// gl_screen.ts split (phase 4B). gl_screen_hud.js registers them.
 
 // QuakeSpasm and Ironwail default scr_sbaralpha to 0.75: below 1 the status
 // bar is translucent and drawn over a full-height view (SCR_CalcRefdef). Icaro

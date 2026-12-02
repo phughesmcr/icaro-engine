@@ -37,9 +37,9 @@ import {
   SV_ClearDatagram,
   SV_Init,
   SV_SpawnServer,
-} from "../../src/core/server/sv_main.js";
-import { SV_Physics } from "../../src/core/server/sv_phys.js";
-import { SV_Move } from "../../src/core/server/world.js";
+} from "../../src/core/server/sv_main.ts";
+import { SV_Physics } from "../../src/core/server/sv_phys.ts";
+import { SV_Move } from "../../src/core/server/world.ts";
 import { sv } from "../../src/core/server/server.ts";
 import {
   Mod_Init,

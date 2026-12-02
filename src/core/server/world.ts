@@ -1,3 +1,4 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/world.c + world.h -- world query functions
 
 // entities never clip against themselves, or their owner
@@ -47,7 +48,7 @@ for (let i = 0; i < 32; i++) _hullMidPool[i] = new Float32Array(3);
 
 // entvars_t slots read straight from an edict's typed arrays ( edict_t
 // _floatView / _intView ) by the walks below. The layout is fixed by
-// progdefs.h ( PROGHEADER_CRC ); progdefs.js has the same numbers in its
+// progdefs.h ( PROGHEADER_CRC ); progdefs.ts has the same numbers in its
 // accessors.
 
 const EV_ABSMIN = 1;

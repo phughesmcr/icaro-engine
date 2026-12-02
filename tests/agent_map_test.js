@@ -10,7 +10,7 @@ import {
   MAP_DEFAULT_SIZE,
   MAP_MAX_SIZE,
 } from "../src/games/quake/agent.js";
-import { cl, cl_entities } from "../src/core/client/client.js";
+import { cl, cl_entities } from "../src/core/client/client.ts";
 import { Agent_NavGraph } from "../src/games/quake/agent.js";
 import {
   NAV_NODE_BUTTON,

@@ -1,3 +1,4 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: QuakeWorld/client/pmove.c and pmovetst.c
 // Shared player movement physics for client-side prediction
 // This code runs identically on both client and server
@@ -283,8 +284,8 @@ export function PM_HullForBox(mins, maxs) {
 // resolved. The values are the same ones, so every distance comes out bit for
 // bit as before. Brush models' clipnodes and planes are not changed once
 // loaded; the box hull is the exception, and PM_HullForBox writes its
-// distances into box_flat directly. (world.js does the same for the server's
-// traces; pmove.js can't import it, as the cycle it is in with cl_pred.js
+// distances into box_flat directly. (world.ts does the same for the server's
+// traces; pmove.ts can't import it, as the cycle it is in with cl_pred.ts
 // fails with a TDZ error.)
 class pm_hull_flat_t {
   constructor(count) {
@@ -1425,8 +1426,8 @@ function SpectatorMove() {
 
 // NETQUAKE PHYSICS MODE
 //
-// The Icaro server simulates players with NetQuake physics (sv_user.js /
-// sv_phys.js, ported from WinQuake sv_user.c / sv_phys.c) plus the id1
+// The Icaro server simulates players with NetQuake physics (sv_user.ts /
+// sv_phys.ts, ported from WinQuake sv_user.c / sv_phys.c) plus the id1
 // QuakeC PlayerPreThink, not with QuakeWorld pmove. When pmove.nqphysics is
 // set, PlayerMove runs this client-side copy of one NetQuake server frame
 // for the player, so prediction agrees with the server:

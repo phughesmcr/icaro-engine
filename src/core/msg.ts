@@ -205,7 +205,7 @@ export const MSG_ANGLE_16 = 1;
 export const MSG_ANGLE_FLOAT = 2;
 
 // The coord and angle modes are msg_state's msg_coordmode and msg_anglemode
-// (msg_state.ts); CL_SetProtocol (cl_parse.js) sets them for the protocol.
+// (msg_state.ts); CL_SetProtocol (cl_parse.ts) sets them for the protocol.
 
 export function MSG_ReadCoord(): number {
   switch (msg_state.msg_coordmode) {

@@ -3,14 +3,14 @@
 //
 // In C these are globals of host.c and sv_main.c that every server file
 // reaches by extern. Here the server modules import downward only (server.ts,
-// world.js, sv_phys.js, sv_user.js, sv_move.ts, sv_main.js, pr_cmds.js,
+// world.ts, sv_phys.ts, sv_user.ts, sv_move.ts, sv_main.ts, pr_cmds.ts,
 // host_cmd.ts, host.ts), so a call that goes the other way, to host.ts or
-// sv_main.js, goes through this object. Core reads the server state here too
+// sv_main.ts, goes through this object. Core reads the server state here too
 // (net_main.ts, net_loop.ts, progs.ts), which can't import the game layer.
 //
 // Each owner fills its members when its module loads: server.ts sets sv and
-// svs, host.ts the Host_ functions, sv_main.js SV_DropClient and
-// SV_ReserveSignonSpace, world.js SV_UnlinkEdict, pr_cmds.js PF_changeyaw.
+// svs, host.ts the Host_ functions, sv_main.ts SV_DropClient and
+// SV_ReserveSignonSpace, world.ts SV_UnlinkEdict, pr_cmds.ts PF_changeyaw.
 // Until then the defaults below raise an error, except the two pr_edict.ts
 // calls, which do nothing until the server loads. Tests swap a member and
 // restore it in finally.
@@ -47,7 +47,7 @@ export interface ServerContext {
   Host_Shutdown(): void;
   /** host.c: ends the local server, telling its clients */
   Host_ShutdownServer(crash: boolean): void;
-  /** host.c in C, sv_main.js here: drops host_client */
+  /** host.c in C, sv_main.ts here: drops host_client */
   SV_DropClient(crash: boolean): void;
   /** world.c: unlinks an edict from the areanodes (pr_edict.ts ED_Free) */
   // deno-lint-ignore no-explicit-any

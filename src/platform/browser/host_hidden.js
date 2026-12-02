@@ -29,7 +29,7 @@
 // while hosting (so the screen doesn't lock by itself), warns the host when
 // the room starts, and tells the joiners when the host's tab goes into the
 // background and when it comes back. Joiners also show their own notice when
-// the host goes quiet (cl_reconnect.js), which covers a host that froze
+// the host goes quiet (cl_reconnect.ts), which covers a host that froze
 // before it could say so.
 //
 // No browser global is touched at import time.

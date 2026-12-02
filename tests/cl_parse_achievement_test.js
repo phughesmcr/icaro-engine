@@ -7,9 +7,9 @@ import { msg_state } from "../src/core/msg_state.ts";
 await import("../src/render/gl_rsurf.js");
 
 const { CL_ParseServerMessage } = await import(
-  "../src/core/client/cl_parse.js"
+  "../src/core/client/cl_parse.ts"
 );
-const { cl } = await import("../src/core/client/client.js");
+const { cl } = await import("../src/core/client/client.ts");
 const net = await import("../src/core/net.ts");
 const common = await import("../src/core/common.ts");
 const {

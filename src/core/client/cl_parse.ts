@@ -1,3 +1,4 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/cl_parse.c -- parse a message received from the server
 
 import {
@@ -223,13 +224,13 @@ import {
   MAX_STATIC_ENTITIES,
   scoreboard_t,
   SIGNONS,
-} from "./client.js";
+} from "./client.ts";
 import { VectorCopy } from "../mathlib.ts";
 import {
   V_ParseDamage,
   V_StopPitchDrift,
   V_UpdatePunchAngles,
-} from "./view.js";
+} from "./view.ts";
 import { Mod_ForName } from "../gl_model.ts";
 import {
   CL_AcknowledgeCommand,
@@ -241,11 +242,11 @@ import {
   CL_SetServerSequence,
   CL_SetServerState,
   CL_SetValidSequence,
-} from "./cl_pred.js";
+} from "./cl_pred.ts";
 
 // QuakeWorld model precache indices (set during CL_ParseServerInfo)
 import { vid } from "../../platform/vid_state.ts";
-import { cl_frame, cl_particles, cl_world } from "./cl_frame.js";
+import { cl_frame, cl_particles, cl_world } from "./cl_frame.ts";
 import { cl_state } from "./cl_state.ts";
 import {
   LERP_FINISH,
@@ -259,9 +260,9 @@ import { R_ClearLeafEfrags } from "../gl_refrag.ts";
 import { Host_EndGame, Host_Error, sv } from "../host.ts";
 import { NET_SendMessage } from "../net_main.ts";
 import { Loop_IsClientSocket } from "../net_loop.ts";
-import { CL_DemoFetchFile, CL_GetMessage } from "./cl_demo.js";
-import { cl_shownet } from "./cl_shared.js";
-import { CLR_PrepareRejoin } from "./cl_reconnect.js";
+import { CL_DemoFetchFile, CL_GetMessage } from "./cl_demo.ts";
+import { cl_shownet } from "./cl_shared.ts";
+import { CLR_PrepareRejoin } from "./cl_reconnect.ts";
 import { game_client_state } from "../game_client.ts";
 import {
   Fog_FillFrame,
@@ -284,7 +285,7 @@ import {
   Con_ClearLastCenterString,
   Con_LogCenterPrint,
   SCR_CenterPrint,
-} from "./gl_screen.js";
+} from "./gl_screen.ts";
 import { host_state, host_timing } from "../host_state.ts";
 import { com_args_state } from "../com_args_state.ts";
 import { msg_state } from "../msg_state.ts";
@@ -341,7 +342,7 @@ export function CL_EntityNum(num) {
     if (num >= MAX_EDICTS) {
       Host_Error("CL_EntityNum: " + num + " is an invalid number");
     }
-    CL_EnsureEntities(num + 1); // cl_entities grows on demand (client.js)
+    CL_EnsureEntities(num + 1); // cl_entities grows on demand (client.ts)
     while (cl.num_entities <= num) {
       cl_entities[cl.num_entities].colormap = null; // vid.colormap
       cl_entities[cl.num_entities].lerpflags |= LERP_RESETMOVE | LERP_RESETANIM; //johnfitz
@@ -700,7 +701,7 @@ export function CL_ParseServerInfo() {
     // first because disconnecting cancels a rejoin prepared before it.
     cl_state.CL_Disconnect();
 
-    // Retried (cl_reconnect.js): one failed connect must not leave us out
+    // Retried (cl_reconnect.ts): one failed connect must not leave us out
     const rejoin = addr !== null ? CLR_PrepareRejoin(addr) : null;
     COM_EnsureFile(model_precache[1]).then((success) => {
       if (success !== true) {
@@ -1051,7 +1052,7 @@ const PE_NUM_END = PE_ENT_MASK + 1;
 
 /**
  * The baseline to delta a new entity from. QW indexes cl_baselines directly;
- * cl_entities grows on demand here (client.js CL_EnsureEntities), so make sure
+ * cl_entities grows on demand here (client.ts CL_EnsureEntities), so make sure
  * the slot exists. Numbers past MAX_EDICTS are a bad message.
  */
 function CL_EntityBaseline(num) {
@@ -2341,7 +2342,7 @@ function CL_Parse_svc_icaro_ext(_cmd) {
 // ENTSCALE_* byte of each entity number for the latest datagram. Entities
 // not in cl_entscale_nums have ENTSCALE_DEFAULT; the list lets a reset touch
 // only the entries a datagram set. CL_RelinkEntities copies them to
-// cl_entities (cl_main.js).
+// cl_entities (cl_main.ts).
 const cl_entscale = new Uint8Array(MAX_EDICTS).fill(ENTSCALE_DEFAULT);
 const cl_entscale_nums = new Uint16Array(MAX_EDICTS);
 let cl_entscale_count = 0;
@@ -2634,7 +2635,7 @@ function CL_FindReader(protocol, revision) {
 // CL_ClearState (which zeroes cl.protocol) until the next svc_serverinfo or
 // svc_version.
 let cl_reader = cl_reader_icaro;
-// Ironwail's cl.protocolflags (client.js has no field for it)
+// Ironwail's cl.protocolflags (client.ts has no field for it)
 let cl_protocolflags = 0;
 
 /**

@@ -118,25 +118,25 @@ const {
   ENTSCALE_DEFAULT,
 } = await import("../src/games/quake/protocol.js");
 const { cl, cls, cl_entities, cl_static_entities, scoreboard_t, SIGNONS } =
-  await import("../src/core/client/client.js");
+  await import("../src/core/client/client.ts");
 const { CL_ParseServerMessage, CL_SetProtocol, cl_icaro } = await import(
-  "../src/core/client/cl_parse.js"
+  "../src/core/client/cl_parse.ts"
 );
 const { LERP_FINISH } = await import("../src/core/render.ts");
 const { Fog_GetState, Fog_Update } = await import("../src/core/gl_fog.ts");
 const { Sky_GetSkyBox, Sky_LoadSkyBox } = await import(
   "../src/render/gl_sky.js"
 );
-const { V_Init } = await import("../src/core/client/view.js");
-const { CSHIFT_BONUS } = await import("../src/core/client/client.js");
+const { V_Init } = await import("../src/core/client/view.ts");
+const { CSHIFT_BONUS } = await import("../src/core/client/client.ts");
 const { Cvar_FindVar } = await import("../src/core/cvar.ts");
 const {
   CL_GetEntityFrame,
   CL_GetPredictedPlayer,
   CL_GetServerSequence,
   CL_ResetPrediction,
-} = await import("../src/core/client/cl_pred.js");
-const { cl_shownet } = await import("../src/core/client/cl_main.js");
+} = await import("../src/core/client/cl_pred.ts");
+const { cl_shownet } = await import("../src/core/client/cl_main.ts");
 const {
   edict_t,
   PR_SetStringsData,
@@ -151,10 +151,10 @@ const {
   SV_StartSound,
   SV_WriteClientdataToMessage,
   max_edicts,
-} = await import("../src/core/server/sv_main.js");
-await import("../src/core/server/sv_phys.js");
+} = await import("../src/core/server/sv_main.ts");
+await import("../src/core/server/sv_phys.ts");
 const { SV_ReadClientMessage } = await import(
-  "../src/core/server/sv_user.js"
+  "../src/core/server/sv_user.ts"
 );
 const { SV_TestState } = await import("./sv_test_state.js");
 const consolejs = await import("../src/core/console.ts");

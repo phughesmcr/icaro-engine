@@ -9,7 +9,7 @@ const { pr_profile } = await import("../src/core/progs.ts");
 const pr_edict = await import("../src/core/pr_edict.ts");
 const host_cmd = await import("../src/core/host_cmd.ts");
 const { quakeGame } = await import("../src/games/quake/game.js");
-const { PROGHEADER_CRC } = await import("../src/core/server/progdefs.js");
+const { PROGHEADER_CRC } = await import("../src/core/server/progdefs.ts");
 const { default_cfg } = await import("../src/games/quake/default_cfg.js");
 const room_rules = await import("../src/games/quake/room_rules.js");
 
@@ -87,7 +87,7 @@ Deno.test("PR_Init installs the game's progs profile", () => {
     assertEqual(pr_profile.headerCrc, 1234, "headerCrc");
     assertEqual(builtins, 1, "initBuiltins ran");
     assertEqual(pr_profile.checkextensionCvar, null, "checkextensionCvar");
-    // The field layout is the engine's (progdefs.js), not the profile's
+    // The field layout is the engine's (progdefs.ts), not the profile's
     assertEqual(pr_profile.createEntvars !== null, true, "createEntvars");
   } finally {
     Object.assign(pr_profile, saved);

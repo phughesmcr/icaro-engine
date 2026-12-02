@@ -1,7 +1,7 @@
 // Client prediction against the NetQuake server's player physics.
 //
 // The differential tests run the server's own SV_ClientThink / SV_WalkMove
-// (sv_user.js, sv_phys.js) and the client's CL_PredictUsercmd in
+// (sv_user.ts, sv_phys.ts) and the client's CL_PredictUsercmd in
 // NetQuake-physics mode over the same synthetic map, frame by frame, and
 // require the same origin and velocity.
 
@@ -14,7 +14,7 @@ import {
 } from "../src/core/common.ts";
 import { AngleVectors, DotProduct } from "../src/core/mathlib.ts";
 import { edict_t } from "../src/core/progs.ts";
-import { SV_RecursiveHullCheck, trace_t } from "../src/core/server/world.js";
+import { SV_RecursiveHullCheck, trace_t } from "../src/core/server/world.ts";
 import {
   FL_JUMPRELEASED,
   FL_ONGROUND,
@@ -26,17 +26,17 @@ import {
   SV_CheckWater,
   sv_edgefriction,
   SV_WalkMove,
-} from "../src/core/server/sv_phys.js";
-import { SV_ClientThink } from "../src/core/server/sv_user.js";
+} from "../src/core/server/sv_phys.ts";
+import { SV_ClientThink } from "../src/core/server/sv_user.ts";
 import { sv } from "../src/core/server/server.ts";
 import { SV_TestState } from "./sv_test_state.js";
-import { movevars, pmove } from "../src/core/client/pmove.js";
+import { movevars, pmove } from "../src/core/client/pmove.ts";
 import {
   cl_nqpmove,
   CL_PredictUsercmd,
   player_state_t,
-} from "../src/core/client/cl_pred.js";
-import { CL_QuantizeAngle } from "../src/core/client/cl_input.js";
+} from "../src/core/client/cl_pred.ts";
+import { CL_QuantizeAngle } from "../src/core/client/cl_input.ts";
 import { host_state, host_timing } from "../src/core/host_state.ts";
 import { msg_state } from "../src/core/msg_state.ts";
 

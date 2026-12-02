@@ -31,8 +31,8 @@ import {
   SV_ClearDatagram,
   SV_Init,
   SV_SpawnServer,
-} from "../src/core/server/sv_main.js";
-import { SV_Physics } from "../src/core/server/sv_phys.js";
+} from "../src/core/server/sv_main.ts";
+import { SV_Physics } from "../src/core/server/sv_phys.ts";
 import { FL_MONSTER, sv, svs } from "../src/core/server/server.ts";
 import { Mod_Init, R_InitTextures } from "../src/core/gl_model.ts";
 import {

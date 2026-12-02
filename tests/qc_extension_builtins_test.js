@@ -14,7 +14,7 @@ import {
   PR_InitBuiltins,
   PR_InitProgsBuiltins,
   sv_customstats,
-} from "../src/core/server/pr_cmds.js";
+} from "../src/core/server/pr_cmds.ts";
 import * as server from "../src/core/server/server.ts";
 import {
   OFS_PARM0,
