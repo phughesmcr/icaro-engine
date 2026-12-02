@@ -382,10 +382,10 @@ Where it stands, at `dev` `3b75398`:
   (#393), 5T4 (#394), 5TC (#395), 5T11 (#396), 5T22 (#397), 5T24 (#398).
 - **Running:** wave 3, the client steps 5T6–5T10. 5T23 is merging `dev` before
   it opens its PR (it waited on 5T22's `turnstile.ts` types). A fix for a
-  fidelity bug 5T11 found is also running: `SV_CheckBottom` and
-  `SV_UserFriction` pass JS `true` where C passes 1 (`MOVE_NOMONSTERS`), so the
-  port's `type === MOVE_NOMONSTERS` never matches. The fix changes the
-  `server_bench` checksums on purpose.
+  fidelity bug 5T11 found is fixed in #400: `SV_CheckBottom` and
+  `SV_UserFriction` passed JS `true` where C passes 1 (`MOVE_NOMONSTERS`), so
+  the port's `type === MOVE_NOMONSTERS` never matched. The bench checksums don't
+  change (the benches never reach those cases); new unit tests cover it.
 - **Left after wave 3:** 5T12–5T21, ten steps, in two waves.
 - **Errors** with every `@ts-nocheck` stripped: 10,293 at the renames, 7,198
   after wave 1, about 4,300 after wave 2.
