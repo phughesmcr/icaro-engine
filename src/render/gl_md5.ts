@@ -1,4 +1,3 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: Ironwail Quake/gl_model.c (MD5 models, "for compat with the
 // rerelease and NOT doom3": MD5_*, MD5Anim_*, Mod_LoadMD5Skins and
 // Mod_LoadMD5MeshModel) and Quake/r_alias.c (drawing them).
@@ -38,9 +37,77 @@ import {
   MAX_SKINS,
   MF_HOLEY,
 } from "../core/gl_model.ts";
+import type { model_t } from "../core/mod_types.ts";
+import type { RenderAliasHeader } from "./glquake.ts";
 
 // Ironwail iqmvert_t: weight[4], idx[4]
 const MD5_MAXINFLUENCES = 4;
+
+/**
+ * What MD5_ParseModel returns: the joints, the poses and the one mesh, with
+ * every bind-pose vertex's four strongest weights (Ironwail's iqmvert_t).
+ */
+export interface MD5Model {
+  numjoints: number;
+  names: string[];
+  parents: Int32Array;
+  bindposes: Float32Array;
+  numposes: number;
+  posedata: Float32Array;
+  shader: string;
+  numverts: number;
+  numtris: number;
+  st: Float32Array;
+  xyz: Float32Array;
+  normals: Float32Array;
+  idx: Uint16Array;
+  weight: Float32Array;
+  indexes: Uint32Array;
+  maxinfluences: number;
+}
+
+/**
+ * One pose's geometry template, shared by every entity drawing that pose
+ * (GL_DrawAliasFrame for an .mdl, GL_DrawMD5Frame for an MD5).
+ */
+export interface AliasPoseTemplate {
+  posAttr: THREE.BufferAttribute;
+  normalAttr: THREE.BufferAttribute;
+  uvAttr: THREE.BufferAttribute;
+  indexAttr: THREE.BufferAttribute;
+  lightnormalindices: ArrayLike<number>;
+  vertexCount: number;
+}
+
+/** MD5_Parser: the text and the tokenizer's position in it. */
+interface MD5Parser {
+  data: string;
+  pos: number;
+  token: string;
+  fname: string;
+}
+
+/** The mesh MD5_ParseModel fills in; the last four are set when baked. */
+interface MD5Mesh {
+  numverts: number;
+  st: Float32Array;
+  firstweight: Float64Array;
+  count: Float64Array;
+  indexes: Uint32Array;
+  xyz: Float32Array;
+  normals: Float32Array;
+  idx: Uint16Array;
+  weight: Float32Array;
+  maxinfluences: number;
+}
+
+/** MD5Anim_Begin's result: the header, and the poses once MD5Anim_Load ran. */
+interface MD5AnimContext {
+  parser: MD5Parser | null;
+  numposes: number;
+  numjoints: number;
+  posedata: Float32Array | null;
+}
 
 // Tokenizer
 //
@@ -49,16 +116,16 @@ const MD5_MAXINFLUENCES = 4;
 // it walks an index instead of returning the rest of the text, since an
 // .md5anim is a few hundred kilobytes of numbers.
 
-function MD5_IsSingleChar(c) {
+function MD5_IsSingleChar(c: number): boolean {
   return c === 123 || c === 125 || c === 40 || c === 41 || c === 39; // { } ( ) '
 }
 
-function MD5_Parser(data, fname) {
+function MD5_Parser(data: string, fname: string): MD5Parser {
   return { data: data, pos: 0, token: "", fname: fname };
 }
 
 // COM_Parse: the next token into p.token; false (and '') at the end
-function MD5_Parse(p) {
+function MD5_Parse(p: MD5Parser): boolean {
   const data = p.data;
   const len = data.length;
   let pos = p.pos;
@@ -128,12 +195,12 @@ function MD5_Parse(p) {
 
 // MD5ERROR: Ironwail prints a warning and fails the load; the caller
 // catches this and draws the .mdl
-function MD5_Error(msg) {
+function MD5_Error(msg: string): never {
   throw new Error(msg);
 }
 
 // MD5EXPECT
-function MD5_Expect(p, s) {
+function MD5_Expect(p: MD5Parser, s: string): void {
   if (p.token !== s) {
     MD5_Error(
       "Mod_LoadMD5MeshModel(" + p.fname + '): expected "' + s + '", found "' +
@@ -144,7 +211,7 @@ function MD5_Expect(p, s) {
 }
 
 // MD5CHECK
-function MD5_Check(p, s) {
+function MD5_Check(p: MD5Parser, s: string): boolean {
   if (p.token !== s) {
     return false;
   }
@@ -154,7 +221,7 @@ function MD5_Check(p, s) {
 
 // MD5UINT: strtoull, so a negative number is huge and fails the bounds
 // checks; junk is 0
-function MD5_UInt(p) {
+function MD5_UInt(p: MD5Parser): number {
   const i = parseInt(p.token, 10);
   MD5_Parse(p);
   if (Number.isNaN(i)) return 0;
@@ -162,14 +229,14 @@ function MD5_UInt(p) {
 }
 
 // MD5SINT: strtol
-function MD5_SInt(p) {
+function MD5_SInt(p: MD5Parser): number {
   const i = parseInt(p.token, 10);
   MD5_Parse(p);
   return Number.isNaN(i) ? 0 : i;
 }
 
 // MD5FLOAT: strtod
-function MD5_Float(p) {
+function MD5_Float(p: MD5Parser): number {
   const f = parseFloat(p.token);
   MD5_Parse(p);
   return Number.isNaN(f) ? 0 : f;
@@ -178,7 +245,17 @@ function MD5_Float(p) {
 // 3x4 row-major matrices (Ironwail bonepose_t.mat), flat with an offset
 
 // GenMatrixPosQuat4Scale, with a scale of 1 (all Ironwail passes for MD5)
-function GenMatrixPosQuat4(px, py, pz, qx, qy, qz, qw, out, o) {
+function GenMatrixPosQuat4(
+  px: number,
+  py: number,
+  pz: number,
+  qx: number,
+  qy: number,
+  qz: number,
+  qw: number,
+  out: Float32Array,
+  o: number,
+): void {
   const x2 = qx + qx;
   const y2 = qy + qy;
   const z2 = qz + qz;
@@ -205,7 +282,12 @@ function GenMatrixPosQuat4(px, py, pz, qx, qy, qz, qw, out, o) {
 }
 
 // Matrix3x4_Invert_Simple: rotation and uniform scale only
-function Matrix3x4_Invert_Simple(in1, i, out, o) {
+function Matrix3x4_Invert_Simple(
+  in1: Float32Array,
+  i: number,
+  out: Float32Array,
+  o: number,
+): void {
   const scale = 1.0 /
     (in1[i + 0] * in1[i + 0] + in1[i + 1] * in1[i + 1] +
       in1[i + 2] * in1[i + 2]);
@@ -229,7 +311,14 @@ function Matrix3x4_Invert_Simple(in1, i, out, o) {
 }
 
 // R_ConcatTransforms (mathlib.c): out = in1 * in2
-function R_ConcatTransforms(a, i, b, j, out, o) {
+function R_ConcatTransforms(
+  a: Float32Array,
+  i: number,
+  b: Float32Array,
+  j: number,
+  out: Float32Array,
+  o: number,
+): void {
   for (let r = 0; r < 3; r++) {
     const a0 = a[i + r * 4],
       a1 = a[i + r * 4 + 1],
@@ -244,7 +333,7 @@ function R_ConcatTransforms(a, i, b, j, out, o) {
 
 // The w of a unit quaternion stored as x y z: Ironwail's exporter
 // convention is a negative w
-function MD5_QuatW(qx, qy, qz) {
+function MD5_QuatW(qx: number, qy: number, qz: number): number {
   let w = 1 - (qx * qx + qy * qy + qz * qz);
   if (w < 0) {
     w = 0; //we have no imagination.
@@ -256,7 +345,14 @@ function MD5_QuatW(qx, qy, qz) {
  * Bind-pose position of each vertex from its weights, and its four strongest
  * bone influences, renormalised.
  */
-function MD5_BakeInfluences(fname, bindposes, mesh, wbone, wpos, numweights) {
+function MD5_BakeInfluences(
+  fname: string,
+  bindposes: Float32Array,
+  mesh: MD5Mesh,
+  wbone: Uint32Array,
+  wpos: Float32Array,
+  numweights: number,
+): void {
   const numverts = mesh.numverts;
   const xyz = new Float32Array(numverts * 3);
   const idx = new Uint16Array(numverts * MD5_MAXINFLUENCES);
@@ -339,13 +435,13 @@ function MD5_BakeInfluences(fname, bindposes, mesh, wbone, wpos, numweights) {
  * added to its corners, with vertices at the same position welded so seams
  * are smooth.
  */
-function MD5_ComputeNormals(mesh) {
+function MD5_ComputeNormals(mesh: MD5Mesh): void {
   const numverts = mesh.numverts;
   const xyz = mesh.xyz;
   const indexes = mesh.indexes;
   const weld = new Uint32Array(numverts);
   const normals = new Float32Array(numverts * 3);
-  const seen = new Map();
+  const seen = new Map<string, number>();
 
   for (let v = 0; v < numverts; v++) {
     const key = xyz[v * 3] + "," + xyz[v * 3 + 1] + "," + xyz[v * 3 + 2];
@@ -412,8 +508,13 @@ function MD5_ComputeNormals(mesh) {
  * MD5Anim_Load once the mesh's joints are known. A missing file gives no
  * poses, which fails the load.
  */
-function MD5Anim_Begin(fname, text) {
-  const ctx = { parser: null, numposes: 0, numjoints: 0, posedata: null };
+function MD5Anim_Begin(fname: string, text: string | null): MD5AnimContext {
+  const ctx: MD5AnimContext = {
+    parser: null,
+    numposes: 0,
+    numjoints: 0,
+    posedata: null,
+  };
   if (text === null) {
     return ctx;
   }
@@ -444,8 +545,13 @@ function MD5Anim_Begin(fname, text) {
  * baseframe's (the rerelease animates all six of every joint), and a frame
  * the file leaves out keeps zero matrices.
  */
-function MD5Anim_Load(ctx, names, parents, inverse) {
-  const p = ctx.parser;
+function MD5Anim_Load(
+  ctx: MD5AnimContext,
+  names: string[],
+  parents: Int32Array,
+  inverse: Float32Array,
+): void {
+  const p = ctx.parser!; // MD5_ParseModel checked numposes, so Begin set it
   const fname = p.fname;
   const numjoints = names.length;
 
@@ -602,7 +708,11 @@ function MD5Anim_Load(ctx, names, parents, inverse) {
  * the C as a separate step: it has no textures or GPU state, so tests can
  * call it.
  */
-export function MD5_ParseModel(fname, meshText, animText) {
+export function MD5_ParseModel(
+  fname: string,
+  meshText: string,
+  animText: string | null,
+): MD5Model {
   const p = MD5_Parser(meshText, fname);
   MD5_Parse(p);
 
@@ -637,7 +747,7 @@ export function MD5_ParseModel(fname, meshText, animText) {
   }
   MD5_Parse(p);
 
-  const names = [];
+  const names: string[] = [];
   const parents = new Int32Array(numjoints);
   const bindposes = new Float32Array(numjoints * 12);
   const inverse = new Float32Array(numjoints * 12);
@@ -678,7 +788,8 @@ export function MD5_ParseModel(fname, meshText, animText) {
     Matrix3x4_Invert_Simple(bindposes, j * 12, inverse, j * 12); //absolute, so we can just invert now.
   }
 
-  if (p.token !== "}") {
+  // MD5_Parse moved the token on from "joints", which narrowed it above
+  if ((p.token as string) !== "}") {
     MD5_Error("Mod_LoadMD5MeshModel(" + fname + '): Expected "}"');
   }
   MD5Anim_Load(anim, names, parents, inverse);
@@ -693,16 +804,16 @@ export function MD5_ParseModel(fname, meshText, animText) {
 
   MD5_Expect(p, "numverts");
   const numverts = MD5_UInt(p);
-  const mesh = {
+  const mesh: MD5Mesh = {
     numverts: numverts,
     st: new Float32Array(numverts * 2),
     firstweight: new Float64Array(numverts),
     count: new Float64Array(numverts),
-    indexes: null,
-    xyz: null,
-    normals: null,
-    idx: null,
-    weight: null,
+    indexes: new Uint32Array(0),
+    xyz: new Float32Array(0),
+    normals: new Float32Array(0),
+    idx: new Uint16Array(0),
+    weight: new Float32Array(0),
     maxinfluences: 0,
   };
 
@@ -789,7 +900,7 @@ export function MD5_ParseModel(fname, meshText, animText) {
     parents: parents,
     bindposes: bindposes,
     numposes: anim.numposes,
-    posedata: anim.posedata,
+    posedata: anim.posedata!, // MD5Anim_Load above set it
     shader: shader,
     numverts: numverts,
     numtris: numtris,
@@ -805,7 +916,7 @@ export function MD5_ParseModel(fname, meshText, animText) {
 
 // COM_StripExtension for the names above (common.ts has one; this keeps
 // the parser free of the console)
-function COM_StripMD5Extension(name) {
+function COM_StripMD5Extension(name: string): string {
   const dot = name.lastIndexOf(".");
   return dot > name.lastIndexOf("/") ? name.substring(0, dot) : name;
 }
@@ -820,12 +931,12 @@ function COM_StripMD5Extension(name) {
 // Math.fround after every add: the same values a Float32Array(12) accumulator
 // gives, without its loads and stores.
 export function MD5_SkinPose(
-  md5,
-  posenum,
-  out,
-  outnormals,
-  lightnormalindices,
-) {
+  md5: MD5Model,
+  posenum: number,
+  out: Float32Array,
+  outnormals: Float32Array | null,
+  lightnormalindices: Uint8Array | null,
+): void {
   const numjoints = md5.numjoints;
   const posedata = md5.posedata;
   const base = posenum * numjoints * 12;
@@ -895,7 +1006,7 @@ export function MD5_SkinPose(
 }
 
 // The index of the Quake vertex normal (anorms.h) closest to a unit vector
-export function MD5_NearestNormal(x, y, z) {
+export function MD5_NearestNormal(x: number, y: number, z: number): number {
   let best = 0;
   let bestdot = -Infinity;
   for (let i = 0; i < r_avertexnormals.length; i++) {
@@ -914,8 +1025,7 @@ export function MD5_NearestNormal(x, y, z) {
  * GL_AliasCullSphere (gl_mesh.ts) for an MD5: one model-space sphere around
  * every vertex of every pose.
  */
-function MD5_CullSphere(hdr) {
-  const md5 = hdr.md5;
+function MD5_CullSphere(hdr: RenderAliasHeader, md5: MD5Model): void {
   const stride = md5.numverts * 3;
   // every pose's skinned positions, so the radius pass does not skin again
   const all = new Float32Array(md5.numposes * stride);
@@ -963,7 +1073,11 @@ function MD5_CullSphere(hdr) {
  * Mod_LoadAllSkins makes an .mdl's, so fullbrights, MF_HOLEY and the player
  * colormap (texels) work the same.
  */
-function Mod_LoadMD5Skins(mod, hdr, shader) {
+function Mod_LoadMD5Skins(
+  mod: model_t,
+  hdr: aliashdr_t,
+  shader: string,
+): void {
   // no palette (the Deno server never runs VID_Init): no masks to make
   const splitFullbright = vid.fullbright > 0;
   const holey = (mod.flags & MF_HOLEY) !== 0;
@@ -971,7 +1085,7 @@ function Mod_LoadMD5Skins(mod, hdr, shader) {
   for (hdr.numskins = 0; hdr.numskins < MAX_SKINS; hdr.numskins++) {
     const s = hdr.numskins;
     const slots = hdr.gl_texturenum[s];
-    let f;
+    let f: number;
     for (f = 0; f < 4; f++) {
       const texname = "progs/" + shader + "_" + String(s).padStart(2, "0") +
         "_" + String(f).padStart(2, "0");
@@ -1029,7 +1143,9 @@ function Mod_LoadMD5Skins(mod, hdr, shader) {
 }
 
 // Image_LoadLMP: a qpic (int width, int height, then 8-bit pixels), or null
-function MD5_LoadLMP(name) {
+function MD5_LoadLMP(
+  name: string,
+): { width: number; height: number; data: Uint8Array } | null {
   const file = COM_FindFile(name);
   if (file === null || file.size < 8) {
     return null;
@@ -1064,8 +1180,12 @@ function MD5_LoadLMP(name) {
  * The caller (gl_model.ts Mod_LoadMD5Replacement) sets loadmodel, so the
  * skins belong to mod.
  */
-export function Mod_LoadMD5MeshModel(mod, meshText, animText) {
-  let md5;
+export function Mod_LoadMD5MeshModel(
+  mod: model_t,
+  meshText: string,
+  animText: string | null,
+): aliashdr_t | null {
+  let md5: MD5Model;
   try {
     md5 = MD5_ParseModel(
       mod.name.substring(0, mod.name.lastIndexOf(".")) + ".md5mesh",
@@ -1073,11 +1193,11 @@ export function Mod_LoadMD5MeshModel(mod, meshText, animText) {
       animText,
     );
   } catch (e) {
-    Con_Printf("Warning: %s\n", e.message);
+    Con_Printf("Warning: %s\n", (e as Error).message);
     return null;
   }
 
-  const hdr = new aliashdr_t();
+  const hdr: RenderAliasHeader = new aliashdr_t();
   hdr.md5 = md5;
   hdr.scale[0] = hdr.scale[1] = hdr.scale[2] = 1;
   hdr.numverts = md5.numverts;
@@ -1093,7 +1213,7 @@ export function Mod_LoadMD5MeshModel(mod, meshText, animText) {
     hdr.frames[j] = frame;
   }
 
-  MD5_CullSphere(hdr);
+  MD5_CullSphere(hdr, md5);
   Mod_LoadMD5Skins(mod, hdr, md5.shader);
   if (md5.maxinfluences > MD5_MAXINFLUENCES) {
     // Ironwail's Con_DWarning (MD5_BakeInfluences); the port has no
@@ -1113,8 +1233,11 @@ export function Mod_LoadMD5MeshModel(mod, meshText, animText) {
  * the first time the pose is drawn and cached, so drawing allocates nothing.
  * Every pose shares the uvs and the index.
  */
-export function GL_DrawMD5Frame(hdr, posenum) {
-  const md5 = hdr.md5;
+export function GL_DrawMD5Frame(
+  hdr: RenderAliasHeader,
+  posenum: number,
+): AliasPoseTemplate | null {
+  const md5 = hdr.md5!; // GL_DrawAliasFrame calls this for an MD5 header
   if (posenum < 0 || posenum >= md5.numposes) return null;
 
   if (hdr._geoCache == null) hdr._geoCache = new Map();
@@ -1146,7 +1269,7 @@ export function GL_DrawMD5Frame(hdr, posenum) {
   cached = {
     posAttr: new THREE.BufferAttribute(positions, 3),
     normalAttr: new THREE.BufferAttribute(normals, 3),
-    uvAttr: hdr._uvAttr,
+    uvAttr: hdr._uvAttr!, // set with _indexAttr
     indexAttr: hdr._indexAttr,
     lightnormalindices: lightnormalindices,
     vertexCount: md5.numverts,

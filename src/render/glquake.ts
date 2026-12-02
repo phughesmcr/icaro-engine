@@ -16,6 +16,7 @@ import type { entity_t } from "../core/engine_defs.ts";
 import type { aliashdr_t, texture_t } from "../core/mod_types.ts";
 import type { GpuTexture } from "../core/render_port.ts";
 import type { AliasMaterial } from "./gl_materials.ts";
+import type { AliasPoseTemplate, MD5Model } from "./gl_md5.ts";
 import type { Node } from "three/webgpu";
 
 // RENDERER-SIDE SHAPES
@@ -39,10 +40,22 @@ export type QuakeTexture = THREE.Texture & GpuTexture & {
 
 /**
  * An alias header as the renderer sees it: md5 is the MD5 replacement mesh
- * gl_md5.ts hangs on an .md5mesh header (null-checked here, typed with
- * gl_md5.ts).
+ * gl_md5.ts hangs on an .md5mesh header, and the rest are the caches gl_mesh.ts
+ * and gl_md5.ts hang on a header (the culling sphere, the pose templates, the
+ * shared index and uvs, the materials per skin).
  */
-export type RenderAliasHeader = aliashdr_t & { md5?: unknown };
+export type RenderAliasHeader = aliashdr_t & {
+  md5?: MD5Model | null;
+  poseverts_count?: number;
+  _cullCenter?: number[];
+  _cullRadius?: number;
+  _geoCache?: Map<number, AliasPoseTemplate> | null;
+  _indexAttr?: THREE.BufferAttribute | null;
+  _uvAttr?: THREE.BufferAttribute | null;
+  _materialCache?:
+    | Map<QuakeTexture | null, (AliasMaterial | null)[]>
+    | null;
+};
 
 /**
  * A scene with three's WebGPU fog node (Renderer reads scene.fogNode; the
