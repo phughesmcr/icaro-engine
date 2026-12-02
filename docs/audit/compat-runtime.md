@@ -144,8 +144,8 @@ findings are gaps and risks, not failures of the content that was available.
 
 ### 3. `-quoth` is not a recognised flag (low, by reading)
 
-- Evidence: `COM_InitArgv` handles `-rogue` and `-hipnotic`
-  (`src/core/common.js:777`) and the servers handle those plus `-game`
+- Evidence: `COM_InitArgv` handles `-rogue` and `-hipnotic` (`src/common.js:777`
+  at `2798ac9`) and the servers handle those plus `-game`
   (`server/game_server.js:164-167`). `-game quoth` works as a plain game
   directory on the game server. (Correction: the browser's `?game=quoth` is
   ignored, because `main.js` accepts only its fixed list.) QuakeSpasm and
@@ -220,8 +220,8 @@ findings are gaps and risks, not failures of the content that was available.
   `Warning: N byte signon buffer exceeds
   standard limit of 7998` on 1 retail
   map (`e2m6`, 8109 bytes), many mission pack and mg1 maps, and 14 of 20 mg3
-  maps (up to 26131 bytes on `map8`). Source:
-  `src/core/server/sv_main.js:2436-2441`.
+  maps (up to 26131 bytes on `map8`). Source: `src/sv_main.js:2436-2441` at
+  `2798ac9`.
 - Impact: none for Icaro's own client and server (the buffer is not limited to
   8000 bytes here). It matters if a second engine ever joins; the goals say it
   does not need to. The retail `e2m6` hit means vanilla NetQuake clients would

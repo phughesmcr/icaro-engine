@@ -498,8 +498,9 @@ What the PRs above leave open, on purpose or because it can't be checked here.
 
 ### SP-5 · Map-load "settle" frames run with the wrong time step — **medium**, Verified
 
-- **Port:** [`src/core/server/sv_main.js:2418`](../src/core/server/sv_main.js)
-  calls `set_host_frametime(0.1)` and then `SV_Physics()` twice.
+- **Port:** [`src/core/server/sv_main.js:2261`](../src/core/server/sv_main.js)
+  sets `host_timing.host_frametime` to 0.1 and then calls `SV_Physics()` twice
+  (checked at `a04d782`).
 - **Mechanism:**
   - `set_host_frametime` (`host.js:210`) only sets `host.js`'s own variable.
   - `sv_phys.js` keeps its own `host_frametime` (`:204`). Only `SV_SetFrametime`
@@ -596,7 +597,8 @@ What the PRs above leave open, on purpose or because it can't be checked here.
   - Entities are capped only by count (`:1403`). `SV_WriteDelta`,
     `SV_EmitPacketEntities` and `SV_WritePlayersToClient` never check the
     remaining size.
-  - [`src/core/common.js:230`](../src/core/common.js) `SZ_GetSpace` then calls
+  - `src/common.js:230` at `dfef74a` (now [`src/core/sz.ts`](../src/core/sz.ts))
+    `SZ_GetSpace` then calls
     `Sys_Error('SZ_GetSpace: overflow without allowoverflow set')`.
 - **C:** `sv_main.c` `SV_WriteEntitiesToClient` stops with "packet overflow"
   when fewer than 16 bytes remain.
@@ -873,10 +875,11 @@ in section 7.
     the server `PF_VarString` and `PF_WriteString` resolve `$key` strings
     (`PF_VarString` also fills `{}` placeholders). With no such file (the
     shareware and original registered data) prints are unchanged. It differs
-    from Ironwail in a few places, listed in the comment that opens the
-    localisation section of `src/core/common.js`. The main ones: it doesn't read
-    `QuakeEX.kpf`, a change to `language` takes effect at the next lookup, and a
-    missing file is only a developer message.
+    from Ironwail in a few places, listed in the comment that opened the
+    localisation section of `src/common.js` at `627b417` (#341 dropped that
+    comment when it moved the code to `src/core/loc.ts`). The main ones: it
+    doesn't read `QuakeEX.kpf`, a change to `language` takes effect at the next
+    lookup, and a missing file is only a developer message.
   - `.lit` coloured lighting (#137): `Mod_LoadLighting` reads `maps/<name>.lit`
     as Ironwail does (`QLIT` version 1, the right size, and from the map's own
     search path or a higher one), and the lightmaps, dynamic lights and

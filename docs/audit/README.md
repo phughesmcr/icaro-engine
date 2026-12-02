@@ -257,9 +257,10 @@ days, L a week or more.
 ### 1. Single-player Quake and mods in desktop Chrome
 
 - **Fence textures.** World textures load with `alpha` false
-  (`src/core/gl_model.js:1453`), so `{` textures aren't transparent. S, **read**
-  (checked again for this summary), **browser** to confirm. **Done (#253)**,
-  checked in a browser on rerelease maps; no Quoth or AD map was tried.
+  (`src/gl_model.js:1453` at `2798ac9`), so `{` textures aren't transparent. S,
+  **read** (checked again for this summary), **browser** to confirm. **Done
+  (#253)**, checked in a browser on rerelease maps; no Quoth or AD map was
+  tried.
 - **Game directories in the browser.** `?game=` accepts only a fixed list
   (`main.js`). Accept any safe directory name, add `-quoth`, multiple `-game`
   and `lq1`. Only the game server takes any `-game`

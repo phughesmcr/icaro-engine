@@ -59,13 +59,13 @@ limits, a rejoin after airplane mode and a `disconnect` during it all worked.
 Whether that room went through TURN wasn't checked. At `dev` `a04d782`
 (2026-12-02): the two lobbies share their socket glue, and a request that prunes
 other sessions now hands them to `prune()`, so a silent host's socket is closed
-instead of left open (#351, with other lobby fixes in its body). The Worker
-lobby's fixes need a redeploy, which wasn't done. Rooms are still hosted on the
-page's main thread: #341 added a Worker room host and #344 removed it unused.
-The goal is free multiplayer that doesn't depend on the maintainer's Mac or a
-paid server, on desktop and mobile. One player's browser tab hosts the room, the
-way a NetQuake listen server does, and the other players join it directly over
-WebRTC.
+instead of left open (#351, with other lobby fixes in its body). #351 says the
+Worker lobby's fixes need a redeploy, not done then; whether it has been done
+since wasn't checked. Rooms are still hosted on the page's main thread: #341
+added a Worker room host and #344 removed it unused. The goal is free
+multiplayer that doesn't depend on the maintainer's Mac or a paid server, on
+desktop and mobile. One player's browser tab hosts the room, the way a NetQuake
+listen server does, and the other players join it directly over WebRTC.
 
 Tags, as in [always-on-hosting.md](always-on-hosting.md):
 

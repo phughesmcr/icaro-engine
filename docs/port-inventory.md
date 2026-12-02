@@ -113,8 +113,8 @@ JS line numbers point at the named code in the current tree, except those marked
     (`gl_rsurf.c:779`, also `:394` and `:575`). That moves each vertex by up to
     8 units: `8*sin(y*0.05+realtime)*sin(z*0.05+realtime)` (`gl_rsurf.c:593`).
 - **JS:**
-  - The flag is set (`src/core/gl_model.js:2347`), and `DrawGLWaterPoly` is
-    ported (`src/render/gl_rsurf.js:1018`), but nothing calls it.
+  - The flag is set (`src/gl_model.js:2347` at `c0ea1d7`), and `DrawGLWaterPoly`
+    is ported (`src/render/gl_rsurf.js:1018`), but nothing calls it.
   - `R_RenderBrushPoly` and `R_DrawSequentialPoly`
     (`src/render/gl_rsurf.js:1220`, `:1185`) draw those surfaces as normal
     lightmapped polys.
@@ -290,8 +290,8 @@ JS line numbers point at the named code in the current tree, except those marked
 
 - **`version`:** `Host_Version_f` (`host_cmd.c:949`, `:1896`). Typing `version`
   gives "Unknown command".
-- **`mcache`:** the function exists (`Mod_Print`, `src/core/gl_model.js:3543`)
-  but is never registered (C: `host_cmd.c:1924`).
+- **`mcache`:** the function exists (`Mod_Print`, `src/gl_model.js:3543` at
+  `c0ea1d7`) but is never registered (C: `host_cmd.c:1924`).
 - **`flush`:** `Cache_Flush` (`src/core/zone.ts:159`) exists but is never
   registered (C: `zone.c:814`). Under GC it would do nothing, so registering it
   only avoids "Unknown command".

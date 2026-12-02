@@ -118,8 +118,8 @@ big gaps are about trust, not transport:
   `Cmd_AddCommand`).
 - What a hostile host can do to a joiner:
   - `bind`, `unbindall`, `alias`, then the saved config persists them:
-    `Host_WriteConfiguration` (`src/core/host.js:1130`) writes bindings and
-    archived cvars to `localStorage`, and `Host_Init` re-runs that text with
+    `Host_WriteConfiguration` (`src/host.js:1130` at `2798ac9`) writes bindings
+    and archived cvars to `localStorage`, and `Host_Init` re-runs that text with
     `Cbuf_AddText(savedConfig)` (`src/core/host.js:558-566`). So grief survives
     reload (`bind w quit`, `sensitivity 0`, `name`, `unbind` movement keys).
   - `connect "<other server>"` (redirect), `disconnect`, `quit`, `map`,

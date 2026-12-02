@@ -114,5 +114,5 @@ except where a doc says so.
   ends with block ownership for the two Phase 2 steps, risks, and the user's
   decisions on its open questions (2026-12-01). Measured on `dev` at `791098b`;
   a snapshot. Since then the `Renderer` port, `RenderFrame`, `RenderSession` and
-  `SoundListener` are built in `src/core/render_port.ts` (#353), and
+  the `SoundListener` interface are in `src/core/render_port.ts` (#353), and
   `GameModule` and `GameClient` in `src/core/game_module.ts` (#365, #366).

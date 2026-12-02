@@ -199,11 +199,11 @@ L a week or more.
 - Icaro: `main.js:60-61` has `MISSION_PACKS = ["rogue","hipnotic"]` and
   `GAME_DIRS = ["mg1","mg3","dopa","ctf"]`; `main.js:118-129` ignores any other
   `?game=` value; `main.js:198-217` loads at most one directory beyond id1 and
-  fails if it has no `pak0.pak`. `src/core/common.js:777-779` knows `-rogue` and
-  `-hipnotic` only; `src/core/common.js:696` says there is no `-game` or
-  `-path`. `grep -ri quoth` finds nothing in `src/`, `server/`, `docs/`. Loose
-  files in a mod directory are fetched per file from a configured base path
-  (`COM_SetLooseFileBasePaths`, `main.js:220-221`), not discovered.
+  fails if it has no `pak0.pak`. `src/common.js:777-779` at `2798ac9` knows
+  `-rogue` and `-hipnotic` only; `src/common.js:696` at `2798ac9` says there is
+  no `-game` or `-path`. `grep -ri quoth` finds nothing in `src/`, `server/`,
+  `docs/`. Loose files in a mod directory are fetched per file from a configured
+  base path (`COM_SetLooseFileBasePaths`, `main.js:220-221`), not discovered.
 - Reference: IW `common.c`: `COM_InitFilesystem` adds `-rogue`, `-hipnotic` and
   `-quoth` in that order and then each `-game` (more than one is allowed, and
   `COM_AddGameDirectory` treats `hipnotic` and `quoth` specially so the HUD
@@ -248,8 +248,8 @@ L a week or more.
   `src/core/gl_model.js` or `src/render/gl_rsurf.js` (searched for `fence`,
   `alphaTest`, name checks; the only `alphaTest` is the sky layer,
   `src/render/gl_rsurf.js:2524`). `r_litwater` is absent (also reported in
-  `docs/audit/client-rendering.md`). `.lit` is done
-  (`src/core/gl_model.js:1565-1612`).
+  `docs/audit/client-rendering.md`). `.lit` is done (`src/gl_model.js:1565-1612`
+  at `2798ac9`).
 - Reference: IW `gl_model.c` `Mod_TextureType` (`texname[0] == '{'` returns
   `TEXTYPE_CUTOUT`), `haslitwater` in `Mod_LoadFaces`.
 - Effect: fence textures in Quoth, AD and most modern maps would render as
@@ -261,7 +261,7 @@ L a week or more.
 
 ### 7. BSP variants and BSPX lumps (Medium, M each)
 
-- Icaro: BSP29 and BSP2 only (`src/core/gl_model.js:2589-2603`,
+- Icaro: BSP29 and BSP2 only (`src/gl_model.js:2589-2603` at `2798ac9`,
   `src/core/bspfile.ts:38-42`; RMQ `2PSB` explicitly unsupported). No BSPX
   parsing (no `BSPX`, `RGBLIGHTING`, `LIGHTING_E5BGR9`, `DECOUPLED_LM`,
   `LMSHIFT` anywhere in `src/`).

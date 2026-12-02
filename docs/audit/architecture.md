@@ -48,7 +48,9 @@ the `innerHTML` and B2 notes at `409254d`, and the A1 and B2 notes since #341 at
   below among them, are deleted, as are the empty stubs in `render.js`.
   `glquake.js` isn't constants only: it still holds some mutable state and GL
   helpers, `VERTEXSIZE` and `MAXLIGHTMAPS` are still defined in both files, and
-  the duplicate-export test wasn't added.
+  the duplicate-export test wasn't added. Still so at `a04d782`, where both
+  files are in `src/render/` and `src/core/mod_types.ts` and
+  `src/core/bspfile.ts` hold a third copy of each.
 - B3 and B4: no pak is tracked or deployed, so the client build's SHA-256 pin
   and the service worker's cache-first `pak0.pak` are gone (#270). The community
   maps were removed (#259). The client build also denies `static/librequake/`.

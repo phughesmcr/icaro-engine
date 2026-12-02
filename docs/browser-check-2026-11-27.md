@@ -388,7 +388,7 @@ same):
   (start, dev, lq_e1m6, e2m1, e2m6, e2m7, e3m5, e3m7, e4m2, e4m6, e4m7, e4m8,
   lq_end, lqdm11, lqdm13). The current music keeps playing, as in `cd_win.c`.
 - `Warning: N byte signon buffer exceeds standard limit of 7998.` (developer,
-  `src/core/server/sv_main.js:2441`): 8 maps. lq_e1m4 11410, lq_e1m5 13178,
+  `src/sv_main.js:2441` at `bf3915f`): 8 maps. lq_e1m4 11410, lq_e1m5 13178,
   lq_e2m3 9396, lq_e2m4 15391, lq_e2m5 20347, lq_e3m4 11826, lq_e4m3 11674,
   lq_e4m5 10416. All are under the QuakeSpasm limit of 63998.
 - Developer information on every map: `N entities inhibited`, the sound precache

@@ -73,9 +73,9 @@ as Hexen II and custom Icaro games.
 - **Client check.** `CL_ParseServerInfo` accepts 15 or 1015 and errors otherwise
   (`src/core/client/cl_parse.js:461-468`). It then switches coordinate width
   with `MSG_SetCoord32` (`src/core/client/cl_parse.js:469`,
-  `src/core/common.js:492-502`). Any `maxclients` below 1 is a `Host_Error`
-  (`src/core/client/cl_parse.js:473-474`). `svc_version` repeats the check
-  mid-stream (`src/core/client/cl_parse.js:1560-1571`).
+  `src/common.js:492-502` at `bbcb183`). Any `maxclients` below 1 is a
+  `Host_Error` (`src/core/client/cl_parse.js:473-474`). `svc_version` repeats
+  the check mid-stream (`src/core/client/cl_parse.js:1560-1571`).
 - **Dispatch.** One `switch (cmd)` covers both protocols
   (`src/core/client/cl_parse.js:1541-1790`), with
   `cl.protocol === PROTOCOL_ICARO` tests inside the shared parsers (for example
@@ -106,8 +106,8 @@ as Hexen II and custom Icaro games.
   `U_SIGNAL` or a command byte with the high bit set. The client's fast-update
   path is reached only by protocol 15 demos.
 - **Transports.** WebTransport, WebSocket and WebRTC open with an `"ICARO"`
-  hello carrying `WT_PROTOCOL_VERSION` 1 (`src/core/net.js:258-271`). On a
-  version mismatch the host rejects the client with "Protocol version N not
+  hello carrying `WT_PROTOCOL_VERSION` 1 (`src/net.js:258-271` at `bbcb183`). On
+  a version mismatch the host rejects the client with "Protocol version N not
   supported (server uses M)" before any game data
   (`src/platform/browser/net_webrtc.js:626-638`; the WebSocket and WebTransport
   servers do the same). `NET_PROTOCOL_VERSION` and `CCREQ_CONNECT`
@@ -591,12 +591,12 @@ adds escape ids from `0x8000`, or registers its own profile id.
 
 ### Transports, loopback and demos
 
-- **Network clients.** `WT_PROTOCOL_VERSION` (`src/core/net.js:271`) gates
-  WebTransport, WebSocket and WebRTC before any game data. Bump it whenever the
-  revision changes, so a stale client (for example a cached PWA joining a newer
-  browser-hosted room) is turned away with "Protocol version N not supported"
-  (`src/platform/browser/net_webrtc.js:636-637`) before the hello. Don't rely on
-  the hello for that.
+- **Network clients.** `WT_PROTOCOL_VERSION` (`src/net.js:271` at `bbcb183`)
+  gates WebTransport, WebSocket and WebRTC before any game data. Bump it
+  whenever the revision changes, so a stale client (for example a cached PWA
+  joining a newer browser-hosted room) is turned away with "Protocol version N
+  not supported" (`src/platform/browser/net_webrtc.js:636-637`) before the
+  hello. Don't rely on the hello for that.
 - **Loopback and demos.** These have no transport hello. The hello is their only
   source of truth, and the capability check is the backstop for everyone.
 - **Unused constants.** `NET_PROTOCOL_VERSION` and `CCREQ_CONNECT` belong to
@@ -646,7 +646,7 @@ the PR can't play together, and a demo recorded before it may stop playing.
      reader.
    - Replace `MSG_SetCoord32` with a reader's coordinate and angle modes.
    - 15 and 1015 behave as before; the net bench checksum must not change.
-   - Files: `src/core/client/cl_parse.js`, `src/core/common.js`; tests in
+   - Files: `src/core/client/cl_parse.js`, `src/core/msg.ts`; tests in
      `tests/protocol_icaro_test.js`.
 2. **666 and 999 demo readers.** Client only, no wire break.
    - Add the Fitz `U_*`, `B_*` and `PRFL_*` constants.
@@ -654,8 +654,8 @@ the PR can't play together, and a demo recorded before it may stop playing.
      clientdata variants, the `PRFL_*` coordinate and angle modes, and handlers
      for 37, 40, 41 and 42 to 44.
    - Files: `src/core/protocol_defs.ts`, `src/core/client/cl_parse.js`,
-     `src/core/common.js`, `src/core/gl_fog.js` (41), `src/render/gl_sky.js`
-     (37), `src/core/client/view.js` (40); new tests with hand-built 666 and 999
+     `src/core/msg.ts`, `src/core/gl_fog.js` (41), `src/render/gl_sky.js` (37),
+     `src/core/client/view.js` (40); new tests with hand-built 666 and 999
      messages. The audit's finding 1 (PR #251) is this step.
 3. **The versioned hello and the renumber.** Wire break. The hello and the
    renumber go in together so the wire breaks once.
