@@ -1,4 +1,4 @@
-import { key_state } from "../src/core/key_state.ts"; // Tests for src/agent.js, the web-only agent API (docs/agent-interface.md):
+import { key_state } from "../src/core/key_state.ts"; // Tests for src/agent.ts, the web-only agent API (docs/agent-interface.md):
 // console and centerprint events, held buttons, lockstep cvars, call
 // ordering, menu text and the egocentric entity list.
 
@@ -8,10 +8,10 @@ const cvar = await import("../src/core/cvar.ts");
 const con = await import("../src/core/console.ts");
 const scr = await import("../src/core/client/gl_screen.ts");
 const keys = await import("../src/core/keys.ts");
-const menu = await import("../src/games/quake/menu.js");
+const menu = await import("../src/games/quake/menu.ts");
 const input = await import("../src/core/client/cl_input.ts");
 const client = await import("../src/core/client/client.ts");
-const agent = await import("../src/games/quake/agent.js");
+const agent = await import("../src/games/quake/agent.ts");
 import { TC_BindClient, TC_RestoreState, TC_SetState } from "./client_bind.js";
 
 globalThis.window = { devicePixelRatio: 1 }; // gl_draw.ts sizes the console from it

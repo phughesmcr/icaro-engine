@@ -39,12 +39,12 @@ function chain(seen, file) {
 
 // The game's client half: Quake's GameClient, menus, HUD and temp entities
 const GAME_CLIENT_FILES = [
-  "src/games/quake/cl_game.js",
-  "src/games/quake/cl_tent.js",
-  "src/games/quake/gl_screen_hud.js",
-  "src/games/quake/menu.js",
+  "src/games/quake/cl_game.ts",
+  "src/games/quake/cl_tent.ts",
+  "src/games/quake/gl_screen_hud.ts",
+  "src/games/quake/menu.ts",
   "src/games/quake/qc_services.ts",
-  "src/games/quake/sbar.js",
+  "src/games/quake/sbar.ts",
 ];
 
 /** `file`'s relative imports: static, re-exports and string-literal import(). */
@@ -120,7 +120,7 @@ Deno.test("the dedicated server's import graph has no client module", () => {
       "src/core/host_cmd.ts",
       "src/core/server/sv_main.ts",
       "src/core/server/world.ts",
-      "src/games/quake/game.js",
+      "src/games/quake/game.ts",
     ]
   ) {
     if (!seen.has(f)) {

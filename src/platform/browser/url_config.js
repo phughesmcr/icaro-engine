@@ -108,7 +108,7 @@ export const URLCFG_MAX_VALUE_LENGTH = 64;
 
 /**
  * The cvars ?cfg. may set whose range comes from their row on the Options
- * menu's Advanced pages (menu_cvars.js), so the two stay in step. A slider row
+ * menu's Advanced pages (menu_cvars.ts), so the two stay in step. A slider row
  * gives its min and max; a choice row the lowest and highest of its values
  * (whole numbers if every value is one); a toggle row 0 or 1. Each is
  * client-local, can't affect other players and is safe to set from a link
@@ -269,7 +269,7 @@ function URLCfg_PopulateMenuCvars(table, advancedPages) {
 /**
  * The cvars ?cfg.<name>= may set: name to { type: "float" | "int" | "bool",
  * min, max }. Populated with OWN_CVARS at import and extended with MENU_CVARS
- * as soon as menu_cvars.js registers advancedPages.
+ * as soon as menu_cvars.ts registers advancedPages.
  */
 export const URLCFG_CVARS = Object.create(null);
 for (const name of Object.keys(OWN_CVARS)) {

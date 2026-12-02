@@ -9,7 +9,7 @@ const draw = await import("../src/core/gl_draw.ts");
 const scr = await import("../src/core/client/gl_screen.ts");
 const view = await import("../src/core/client/view.ts");
 const cvar = await import("../src/core/cvar.ts");
-const sbar = await import("../src/games/quake/sbar.js");
+const sbar = await import("../src/games/quake/sbar.ts");
 const client = await import("../src/core/client/client.ts");
 const { r_refdef } = await import("../src/core/render.ts");
 import { TC_BindClient, TC_Set } from "./client_bind.js";

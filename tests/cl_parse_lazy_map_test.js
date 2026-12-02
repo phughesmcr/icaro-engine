@@ -19,7 +19,7 @@ await TC_InitClMain();
 const { SV_SendServerinfo } = await import("../src/core/server/sv_main.ts");
 const { client_t, sv, svs } = await import("../src/core/server/server.ts");
 const { server_context } = await import("../src/core/server_context.ts");
-const { quakeGame } = await import("../src/games/quake/game.js");
+const { quakeGame } = await import("../src/games/quake/game.ts");
 const net = await import("../src/core/net.ts");
 const { net_state } = await import("../src/core/net_state.ts");
 const {
@@ -38,7 +38,7 @@ const {
   svc_serverinfo,
   svc_signonnum,
   clc_disconnect,
-} = await import("../src/games/quake/protocol.js");
+} = await import("../src/games/quake/protocol.ts");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {
@@ -179,7 +179,7 @@ Deno.test("a missing map drops the connection before it is fetched", async () =>
   });
 });
 
-// The server's own serverinfo, versioned hello included (protocol.js), read
+// The server's own serverinfo, versioned hello included (protocol.ts), read
 // by the client up to the map fetch.
 Deno.test("the client reads SV_SendServerinfo's versioned hello", async () => {
   const saved = {

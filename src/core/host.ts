@@ -830,7 +830,7 @@ export function Host_Error(error, ...args) {
   host_error_reentrancy = true;
 
   // Web deviation: finally, because a JavaScript exception in the shutdown
-  // doesn't end the program (host_guard.js carries on), and a flag left set
+  // doesn't end the program (host_guard.ts carries on), and a flag left set
   // would make the next Host_Error fatal
   try {
     const clhost = client_host_state.host;

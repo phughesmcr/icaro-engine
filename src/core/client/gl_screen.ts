@@ -4,8 +4,8 @@
 //
 // The engine's half of gl_screen.c: the refdef, console, centre print,
 // loading plaque and modal prompts. The game draws the HUD, intermission and
-// menus through its GameClient (Quake: cl_game.js, with the HUD's half of
-// gl_screen.c in gl_screen_hud.js).
+// menus through its GameClient (Quake: cl_game.ts, with the HUD's half of
+// gl_screen.c in gl_screen_hud.ts).
 
 import { SERVER_OK, URL_SAFE } from "../../platform/trust.ts";
 import {
@@ -222,7 +222,7 @@ const _r_cache_thrash = false;
 // Called for important messages that should stay in the center of the screen
 // for a few moments
 
-// Web-only: src/agent.js sees centerprints (null when no agent is attached)
+// Web-only: src/agent.ts sees centerprints (null when no agent is attached)
 let scr_agent_hook = null;
 export function SCR_SetAgentHook(fn) {
   scr_agent_hook = fn;
@@ -476,7 +476,7 @@ export function SCR_CalcRefdef() {
     size = scr_viewsize.value;
   }
 
-  // The game's status bar lines (Quake: gl_screen_hud.js SCR_HudLines)
+  // The game's status bar lines (Quake: gl_screen_hud.ts SCR_HudLines)
   sb_lines = client !== null ? client.hudLines(size, _r_refdef.vrectScale) : 0;
 
   let full = false;

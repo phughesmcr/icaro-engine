@@ -43,7 +43,7 @@ const { COM_AddPakSequence, COM_EnsureFile, COM_SetLazyPakSize } = await import(
 );
 const { Cbuf_Init, Cmd_Init } = await import("../src/core/cmd.ts");
 const { Host_InitCommands } = await import("../src/core/host_cmd.ts");
-const { quakeGame } = await import("../src/games/quake/game.js");
+const { quakeGame } = await import("../src/games/quake/game.ts");
 const { deathmatch, campaign, horde, sv_cheats } = await import(
   "../src/core/host.ts"
 );

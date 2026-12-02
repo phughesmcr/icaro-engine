@@ -1,4 +1,4 @@
-// src/agent.js screen tier: Agent_Screenshot and Agent_ScreenRGBA against
+// src/agent.ts screen tier: Agent_Screenshot and Agent_ScreenRGBA against
 // stub canvases (the headless host has no renderer), and the MCP screenshot
 // tool, which says it has no pixels headless.
 
@@ -8,7 +8,7 @@ import {
   Agent_Screenshot,
   SCREEN_MAX,
   SCREEN_MIN,
-} from "../src/games/quake/agent.js";
+} from "../src/games/quake/agent.ts";
 import { GD_MAPS } from "../server/game_data.js";
 
 function assert(cond, message) {

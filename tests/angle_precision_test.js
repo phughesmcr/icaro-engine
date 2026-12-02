@@ -19,7 +19,7 @@ import {
 import { CL_QuantizeAngle, CL_SendMove } from "../src/core/client/cl_input.ts";
 import { cl, cls } from "../src/core/client/client.ts";
 import { net_drivers } from "../src/core/net.ts";
-import { clc_move } from "../src/games/quake/protocol.js";
+import { clc_move } from "../src/games/quake/protocol.ts";
 import { SV_ReadClientMove } from "../src/core/server/sv_user.ts";
 import { SV_TestState } from "./sv_test_state.js";
 import { msg_state } from "../src/core/msg_state.ts";

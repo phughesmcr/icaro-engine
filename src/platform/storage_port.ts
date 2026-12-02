@@ -260,7 +260,7 @@ export function HOSTHIDDEN_RegisterPort(hooks: Partial<HostHiddenPort>): void {
   }
 }
 
-// URL CONFIG MENU-CVAR PAGES PORT (menu_cvars.js -> url_config.js)
+// URL CONFIG MENU-CVAR PAGES PORT (menu_cvars.ts -> url_config.js)
 
 let _urlMenuPages: readonly unknown[] | null = null;
 const _urlMenuPageListeners: ((pages: readonly unknown[]) => void)[] = [];

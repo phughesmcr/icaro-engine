@@ -2,7 +2,7 @@
 // as amended by docs/architecture-plan.md "Phase 4, decided 2026-12-01".
 // The entry points (main.js, server/game_server.js, server/headless_host.js)
 // pass the game's module to the host, which hands each part to the engine
-// code that uses it. Core never imports a game; src/games/quake/game.js is
+// code that uses it. Core never imports a game; src/games/quake/game.ts is
 // Quake's module.
 //
 // GameModule is the server half and the host's. The client half (ClientGame:
@@ -31,7 +31,7 @@ export interface ProgsProfile {
   readonly checkextensionCvar: cvar_t | null;
 }
 
-/** Lobby room options (room_rules.js); only the ones given are applied. */
+/** Lobby room options (room_rules.ts); only the ones given are applied. */
 export interface RoomOptions {
   coop?: number;
   teamplay?: number;

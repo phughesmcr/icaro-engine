@@ -1,3 +1,4 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Quake's GameModule (src/core/game_module.ts): what the engine gets from
 // Quake. The entry points (main.js, server/game_server.js,
 // server/headless_host.js) pass it to the host. Not in C, where these were
@@ -36,20 +37,20 @@ import {
   RIT_MULTI_GRENADE,
   RIT_MULTI_ROCKET,
   RIT_PLASMA_GUN,
-} from "./quakedef.js";
+} from "./quakedef.ts";
 import { PROGHEADER_CRC } from "../../core/server/progdefs.ts";
 import {
   pr_checkextension,
   PR_InitBuiltins,
   PR_InitProgsBuiltins,
 } from "../../core/server/pr_cmds.ts";
-import { default_cfg } from "./default_cfg.js";
-import { ICARO_GAME_QUAKE } from "./protocol.js";
+import { default_cfg } from "./default_cfg.ts";
+import { ICARO_GAME_QUAKE } from "./protocol.ts";
 import {
   Room_ApplyExitRules,
   Room_ApplyGameOptions,
   Room_ExitRuleValues,
-} from "./room_rules.js";
+} from "./room_rules.ts";
 import { Host_CheatAllowed } from "../../core/host_cmd.ts";
 import { host_state } from "../../core/host_state.ts";
 

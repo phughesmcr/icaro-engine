@@ -439,7 +439,7 @@ function requestFullscreen() {
 // on the marked entry: we press Escape (menu in game, back a level in menus,
 // as the gamepad's B/Back buttons do) and go forward to the guard again.
 // history.forward() restores the guard entry as it was, including any room
-// URL that replaceState wrote into it (cl_main.ts, menu.js). Its own popstate
+// URL that replaceState wrote into it (cl_main.ts, menu.ts). Its own popstate
 // carries no marker and is ignored.
 //
 // Two marked entries sit under the guard, so a second Back that arrives before
@@ -1481,7 +1481,7 @@ export function IN_SoundActivate(active) {
   }
 }
 
-// Set by src/agent.js while an agent drives the game
+// Set by src/agent.ts while an agent drives the game
 let in_agent_driven = false;
 export function IN_SetAgentDriven(driven) {
   in_agent_driven = driven;

@@ -2,7 +2,7 @@
 // Not in C. The three.js implementation of the Renderer port
 // (docs/engine-interfaces.md 2.1 to 2.5): one object over the existing
 // renderer modules, which the client reaches only through the port. Only
-// src/app/render_browser.js imports this module.
+// src/app/render_browser.ts imports this module.
 
 import { R_BindScene, r_bound, R_SetDebugServer } from "../core/r_bind.ts";
 import { R_BeginView, R_CheckQuality, R_RenderView } from "./gl_rmain.ts";

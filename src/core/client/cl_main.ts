@@ -1149,7 +1149,7 @@ function CL_LinkPlayers(frac) {
     // Set origin from predicted/server position. Unless it is drawn here
     // (chase camera), the view entity keeps the server origin that
     // CL_SetPlayerInfo gave it: V_CalcIntermissionRefdef and the beams in
-    // cl_tent.js read it.
+    // cl_tent.ts read it.
     if (origin !== ent.origin && (isView === false || chase)) {
       VectorCopy(origin, ent.origin);
     }
@@ -1571,8 +1571,8 @@ function CL_InitInput() {
   CL_InitInput_impl();
 }
 
-// The game's temp entities (protocol.tempEntities; Quake: cl_tent.js) and
-// menus (its GameClient; Quake: menu.js). None before CL_Host_Register.
+// The game's temp entities (protocol.tempEntities; Quake: cl_tent.ts) and
+// menus (its GameClient; Quake: menu.ts). None before CL_Host_Register.
 
 /** cl_tent.c CL_InitTEnts */
 function CL_InitTEnts() {
@@ -1586,13 +1586,13 @@ function CL_UpdateTEnts() {
   if (te !== null) te.update();
 }
 
-/** Web-only menu.js M_ShouldReturnOnError */
+/** Web-only menu.ts M_ShouldReturnOnError */
 function M_ShouldReturnOnError() {
   const client = game_client_state.client;
   return client !== null && client.shouldReturnOnError();
 }
 
-/** Web-only menu.js M_ConnectionError */
+/** Web-only menu.ts M_ConnectionError */
 function M_ConnectionError(reason) {
   const client = game_client_state.client;
   if (client !== null) client.connectionError(reason);

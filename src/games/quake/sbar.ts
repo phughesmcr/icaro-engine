@@ -1,3 +1,4 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/sbar.c, WinQuake/sbar.h -- status bar / HUD code
 // The modern HUD (hudstyle 1 and 2) is ported from Ironwail Quake/sbar.c.
 
@@ -59,7 +60,7 @@ import {
   STAT_SHELLS,
   STAT_TOTALMONSTERS,
   STAT_TOTALSECRETS,
-} from "./quakedef.js";
+} from "./quakedef.ts";
 import { host_timing } from "../../core/host_state.ts";
 import { sbar_state } from "./sbar_state.ts";
 import { cl } from "../../core/client/client.ts";
@@ -76,7 +77,7 @@ const GAME_DEATHMATCH = 1;
 // HUD CVARS
 //
 // gl_screen.c has these in Ironwail; they moved here with the HUD when
-// gl_screen.ts split (phase 4B). gl_screen_hud.js registers them.
+// gl_screen.ts split (phase 4B). gl_screen_hud.ts registers them.
 
 // QuakeSpasm and Ironwail default scr_sbaralpha to 0.75: below 1 the status
 // bar is translucent and drawn over a full-height view (SCR_CalcRefdef). Icaro

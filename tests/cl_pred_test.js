@@ -9,7 +9,7 @@ import {
   PS_BOX,
   PS_BSP,
   PS_NOLERP,
-} from "../src/games/quake/protocol.js";
+} from "../src/games/quake/protocol.ts";
 import {
   CL_GetEntityFrame,
   CL_GetFrame,

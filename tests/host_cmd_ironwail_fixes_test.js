@@ -14,7 +14,7 @@ const cmd = await import("../src/core/cmd.ts");
 const zone = await import("../src/core/zone.ts");
 const host = await import("../src/core/host.ts");
 const host_cmd = await import("../src/core/host_cmd.ts");
-const { quakeGame } = await import("../src/games/quake/game.js");
+const { quakeGame } = await import("../src/games/quake/game.ts");
 const pr_edict = await import("../src/core/pr_edict.ts");
 const progs = await import("../src/core/progs.ts");
 const sv_main = await import("../src/core/server/sv_main.ts");
@@ -37,7 +37,7 @@ TC_BindClientHost({
   CL_NextDemo: cl_main.CL_NextDemo,
   CL_StopPlayback: demo.CL_StopPlayback,
 });
-const { svc_setangle } = await import("../src/games/quake/protocol.js");
+const { svc_setangle } = await import("../src/games/quake/protocol.ts");
 const consolejs = await import("../src/core/console.ts");
 
 function assertEqual(actual, expected, message) {

@@ -81,7 +81,7 @@ Deno.test("touch_aimassist writes sv_aim only when it changes", () => {
 Deno.test("the Touch Controls page's last row is the Aim Assist slider", async () => {
   const cmd = await import("../src/core/cmd.ts");
   const keys = await import("../src/core/keys.ts");
-  const menu = await import("../src/games/quake/menu.js");
+  const menu = await import("../src/games/quake/menu.ts");
 
   const hadWindow = "window" in globalThis;
   if (!hadWindow) globalThis.window = { devicePixelRatio: 1 };

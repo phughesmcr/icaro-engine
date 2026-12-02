@@ -461,7 +461,7 @@ function PF_ambientsound() {
     return;
   }
 
-  // PROTOCOL_ICARO (protocol.js): 4-byte coords and a short sound index
+  // PROTOCOL_ICARO (protocol.ts): 4-byte coords and a short sound index
   SV_ReserveSignonSpace(1 + 3 * 4 + 2 + 1 + 1);
 
   // write it to the signon buffer
@@ -1305,7 +1305,7 @@ function PF_makestatic() {
   }
   //johnfitz
 
-  // PROTOCOL_ICARO (protocol.js): a short model index, a short frame,
+  // PROTOCOL_ICARO (protocol.ts): a short model index, a short frame,
   // 4-byte coords and an alpha byte (Ironwail's svc_spawnstatic2 sends
   // them with B_LARGEMODEL, B_LARGEFRAME and B_ALPHA)
   SV_ReserveSignonSpace(1 + 2 + 2 + 2 + 3 * (4 + 1) + 1);
@@ -1932,7 +1932,7 @@ function PF_itof() {
 }
 
 // Ironwail's MAX_CL_STATS (quakedef.h), the bound clientstat checks. id's
-// is 32 (MAX_CL_STATS in quakedef.js).
+// is 32 (MAX_CL_STATS in quakedef.ts).
 const MAX_CL_STATS_EXT = 256;
 
 // Ironwail's etype_t ev_ext_integer (pr_comp.h)

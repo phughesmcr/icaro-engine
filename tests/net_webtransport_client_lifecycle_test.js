@@ -19,7 +19,7 @@ const {
 const client = await import("../src/platform/browser/net_webtransport.js");
 const { qsocket_t } = net;
 const { svc_disconnect, clc_disconnect, clc_nop } = await import(
-  "../src/games/quake/protocol.js"
+  "../src/games/quake/protocol.ts"
 );
 const keys = await import("../src/core/keys.ts");
 const {
@@ -143,7 +143,7 @@ Deno.test("client and server complete the handshake and exchange messages", asyn
 Deno.test("MENU-4: an accepted connection clears the Join menu error return", async () => {
   // Set m_return_onerror the way the player does: Join on a room list.
   const cmd = await import("../src/core/cmd.ts");
-  const menu = await import("../src/games/quake/menu.js");
+  const menu = await import("../src/games/quake/menu.ts");
   const sys = await import("../src/platform/sys.ts");
   const { TC_BindClient } = await import("./client_bind.js");
   const saved = {};

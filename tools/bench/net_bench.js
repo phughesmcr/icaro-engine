@@ -21,7 +21,7 @@ import {
 import { COM_InitArgv, LOC_Init } from "../../src/core/common.ts";
 import { Cbuf_Init, Cmd_Init } from "../../src/core/cmd.ts";
 import { Host_InitCommands } from "../../src/core/host_cmd.ts";
-import { quakeGame } from "../../src/games/quake/game.js";
+import { quakeGame } from "../../src/games/quake/game.ts";
 import {
   campaign,
   coop,
@@ -329,7 +329,7 @@ async function initClient() {
     client: await import("../../src/core/client/client.ts"),
     pred: await import("../../src/core/client/cl_pred.ts"),
     common: await import("../../src/core/common.ts"),
-    protocol: await import("../../src/games/quake/protocol.js"),
+    protocol: await import("../../src/games/quake/protocol.ts"),
   };
   const msg = new C.common.sizebuf_t();
   msg.data = new Uint8Array(65536);

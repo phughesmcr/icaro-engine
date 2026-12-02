@@ -1,7 +1,7 @@
 // Entity scale (QuakeSpasm's U_SCALE and B_SCALE): the ENTSCALE_* encoding,
 // field defaults, and the PROTOCOL_ICARO extension that carries it
 // (ICAP_OPT_ENTSCALE, ICARO_EXT_ENTSCALE and ICARO_EXT_STATICSCALE in
-// protocol.js), written by the server and read back by the real client
+// protocol.ts), written by the server and read back by the real client
 // parser. The 666/999 U_SCALE and B_SCALE reads are in protocol_icaro_test.js.
 
 // Bootstrap the client renderer graph in its established safe import order.
@@ -13,7 +13,7 @@ await import("../src/render/gl_rsurf.ts");
 const common = await import("../src/core/common.ts");
 const net = await import("../src/core/net.ts");
 const { MAX_MSGLEN, entity_state_t } = await import(
-  "../src/games/quake/quakedef.js"
+  "../src/games/quake/quakedef.ts"
 );
 const {
   ENTSCALE_DECODE,
@@ -28,7 +28,7 @@ const {
   svc_serversequence,
   svc_spawnstatic,
   svc_version,
-} = await import("../src/games/quake/protocol.js");
+} = await import("../src/games/quake/protocol.ts");
 const client = await import("../src/core/client/client.ts");
 const { cl, cls, cl_static_entities, SIGNONS } = client;
 const render = await import("../src/core/render.ts");
@@ -49,7 +49,7 @@ const {
   SV_WritePlayersToClient,
   SV_WriteStaticScale,
 } = await import("../src/core/server/sv_main.ts");
-const { quakeGame } = await import("../src/games/quake/game.js");
+const { quakeGame } = await import("../src/games/quake/game.ts");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

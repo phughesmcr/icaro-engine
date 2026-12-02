@@ -2552,7 +2552,7 @@ Deno.test("IN: browser Back sends Escape once the guard is armed, and keeps the 
         assertEqual(key_state.key_dest, keys.key_game, "Back sends Escape");
         assertEqual(h.index, 2, "and returns to the guard entry");
 
-        // cl_main.ts / menu.js write the room into the current entry
+        // cl_main.ts / menu.ts write the room into the current entry
         h.replaceState(null, "", "index.html?room=abc");
         back();
         assertEqual(
@@ -2834,7 +2834,7 @@ Deno.test("IN: hiding the page opens the menu in single player only", async () =
   // keys.ts opens the menu through the GameClient, as CL_Host_Register
   // installs it, so leaving it in place is the real app state
   const { TC_BindClient } = await import("./client_bind.js");
-  const agent = await import("../src/games/quake/agent.js");
+  const agent = await import("../src/games/quake/agent.ts");
   TC_BindClient();
 
   // Hides the page and returns the resulting key_dest

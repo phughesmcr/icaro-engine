@@ -29,7 +29,7 @@ import {
   sys_ticrate,
 } from "../src/core/host.ts";
 import { Cvar_RegisterVariable } from "../src/core/cvar.ts";
-import { quakeGame } from "../src/games/quake/game.js";
+import { quakeGame } from "../src/games/quake/game.ts";
 import { server_context } from "../src/core/server_context.ts";
 import { Memory_Init } from "../src/core/zone.ts";
 import { PR_Init } from "../src/core/pr_edict.ts";

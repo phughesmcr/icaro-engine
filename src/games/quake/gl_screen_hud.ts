@@ -1,9 +1,10 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/gl_screen.c, Ironwail Quake/gl_screen.c -- the HUD's
 // part of the screen: how many lines the status bar takes from the view, the
 // HUD cvars' registration, and the status bar's canvas. The rest of
 // gl_screen.c (the console, centre print, loading plaque and modal prompts)
 // is the engine's, in gl_screen.ts. The engine reaches these through Quake's
-// GameClient (cl_game.js).
+// GameClient (cl_game.ts).
 
 import { Cvar_RegisterVariable } from "../../core/cvar.ts";
 import {
@@ -16,7 +17,7 @@ import {
   SCR_ModernHud,
   scr_sbaralpha,
   scr_sbarscale,
-} from "./sbar.js";
+} from "./sbar.ts";
 import { sbar_state } from "./sbar_state.ts";
 
 // The HUD cvars' values when the refdef was last sized (SCR_UpdateScreen)
@@ -76,7 +77,7 @@ export function SCR_HudLines(size, vrectScale) {
 
   // QS SCR_CalcRefdef: a translucent status bar takes no lines from the
   // view, which extends under it. The status bar keeps its own lines
-  // (sbar.js still needs them to choose what to draw); this copy sizes the
+  // (sbar.ts still needs them to choose what to draw); this copy sizes the
   // view and SCR_TileClear.
   if (scr_sbaralpha.value < 1) {
     sb_lines = 0;

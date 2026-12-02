@@ -1,4 +1,4 @@
-// host_guard.js: a throw inside a frame doesn't end the frame loop, repeated
+// host_guard.ts: a throw inside a frame doesn't end the frame loop, repeated
 // ones call Host_Error once, and Quake's own errors are left as they were
 
 import {
@@ -6,7 +6,7 @@ import {
   HostGuard_Create,
   HOSTGUARD_LOG_REPEAT_MS,
   HOSTGUARD_MAX_FAILURES,
-} from "../src/app/host_guard.js";
+} from "../src/app/host_guard.ts";
 import { Sys_Error, Sys_IsFatalError } from "../src/platform/sys.ts";
 import {
   VID_StartFrameLoop,

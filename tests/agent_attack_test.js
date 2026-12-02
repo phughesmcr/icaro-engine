@@ -1,4 +1,4 @@
-// src/agent.js turn_to and attack over the headless host (through
+// src/agent.ts turn_to and attack over the headless host (through
 // server/agent_mcp.ts), on LibreQuake's lq_e1m2. A seeded start makes each run
 // the same game: the first goto toward the health pack is stopped by a grunt.
 
@@ -7,9 +7,9 @@ import {
   Agent_Entities,
   ATTACK_DEFAULT_TICS,
   ATTACK_MAX_TICS,
-} from "../src/games/quake/agent.js";
+} from "../src/games/quake/agent.ts";
 import { cl } from "../src/core/client/client.ts";
-import { STAT_SHELLS } from "../src/games/quake/quakedef.js";
+import { STAT_SHELLS } from "../src/games/quake/quakedef.ts";
 import { GD_MAPS } from "../server/game_data.js";
 
 function assert(cond, message) {

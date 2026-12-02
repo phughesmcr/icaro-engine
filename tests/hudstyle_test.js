@@ -1,13 +1,13 @@
 // Ironwail's hudstyle cvar (LibreQuake's style_ironwail_modern.cfg sets
 // hudstyle 2): its registration and values, the view under the modern HUD,
-// and the modern HUD's canvas scale (sbar.js Sbar2_CanvasScale).
+// and the modern HUD's canvas scale (sbar.ts Sbar2_CanvasScale).
 
 await import("../src/render/gl_rsurf.ts");
 globalThis.window = { devicePixelRatio: 1 }; // gl_draw.ts sizes the virtual screen from it
 
 const scr = await import("../src/core/client/gl_screen.ts");
 import { sbar_state } from "../src/games/quake/sbar_state.ts";
-const sbar = await import("../src/games/quake/sbar.js");
+const sbar = await import("../src/games/quake/sbar.ts");
 const common = await import("../src/core/common.ts");
 const cmd = await import("../src/core/cmd.ts");
 const consolejs = await import("../src/core/console.ts");
@@ -57,7 +57,7 @@ Deno.test("SCR_Init registers hudstyle, archived, defaulting to classic", () => 
   scr.SCR_Init();
   const cvar = Cvar_FindVar("hudstyle");
   if (cvar === null) throw new Error("hudstyle not registered");
-  assertEqual(cvar, sbar.scr_hudstyle, "the sbar.js cvar");
+  assertEqual(cvar, sbar.scr_hudstyle, "the sbar.ts cvar");
   // Deviation: Ironwail defaults to 2 (modern, side ammo); Icaro keeps the
   // classic status bar unless a config asks for another
   assertEqual(cvar.default_string, "0", "default");

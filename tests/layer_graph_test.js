@@ -155,7 +155,7 @@ Deno.test("layer graph derives src/ layers from directory paths for .js and .ts"
     ["src/core/gl_fog.ts", "core"],
     ["src/render/gl_rmain.ts", "render"],
     ["src/games/quake/host.js", "game"],
-    ["src/app/host_guard.js", "app"],
+    ["src/app/host_guard.ts", "app"],
     ["src/stray.js", null],
   ];
   for (const [path, want] of cases) {

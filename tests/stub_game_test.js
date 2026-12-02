@@ -513,11 +513,11 @@ Deno.test("the stub game test's import graph has no src/games/ module", () => {
   const direct = gameChains(reachableFrom(
     graph,
     SELF,
-    self + '\nimport { quakeGame } from "../src/games/quake/game.js";\n',
+    self + '\nimport { quakeGame } from "../src/games/quake/game.ts";\n',
   ));
   assert(
-    direct.includes(SELF + " -> src/games/quake/game.js"),
-    "a direct import of game.js went unnoticed: " + direct.join(", "),
+    direct.includes(SELF + " -> src/games/quake/game.ts"),
+    "a direct import of game.ts went unnoticed: " + direct.join(", "),
   );
   const viaTest = gameChains(reachableFrom(
     graph,

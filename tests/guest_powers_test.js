@@ -18,7 +18,7 @@ const cvar = await import("../src/core/cvar.ts");
 const zone = await import("../src/core/zone.ts");
 await import("../src/core/host.ts");
 const host_cmd = await import("../src/core/host_cmd.ts");
-const { quakeGame } = await import("../src/games/quake/game.js");
+const { quakeGame } = await import("../src/games/quake/game.ts");
 const pr_edict = await import("../src/core/pr_edict.ts");
 const progs = await import("../src/core/progs.ts");
 const sv_main = await import("../src/core/server/sv_main.ts");

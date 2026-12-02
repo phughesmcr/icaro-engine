@@ -284,7 +284,7 @@ export function TL_AtDefault(id, cx, cy) {
 // The HUD
 //
 // Touch_Layout keeps the default buttons off the HUD (the status bar and its
-// numbers, or the modern HUD's corners), from sbar.js's Sbar_GetFootprint.
+// numbers, or the modern HUD's corners), from sbar.ts's Sbar_GetFootprint.
 // These work in CSS px on the screen, measured from the action-side edge (the
 // right, or the left when mirrored) and up from the bottom edge.
 

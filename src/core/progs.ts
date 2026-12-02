@@ -430,7 +430,7 @@ export function EDICT_NUM(n) {
 
 /**
  * Not in C, which allocates all sv.max_edicts edicts at map load. With
- * MAX_EDICTS at 32000 (quakedef.js) that would cost tens of megabytes per
+ * MAX_EDICTS at 32000 (quakedef.ts) that would cost tens of megabytes per
  * map, so sv.edicts starts smaller (SV_SpawnServer) and grows here, up to
  * sv.max_edicts. ED_Alloc keeps one edict past sv.num_edicts, so NEXT_EDICT
  * of the last edict is a free one, as with C's fixed array.

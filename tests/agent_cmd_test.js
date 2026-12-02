@@ -1,4 +1,4 @@
-// src/agent.js Agent_Command over the headless host: each call returns the
+// src/agent.ts Agent_Command over the headless host: each call returns the
 // console output of its own command, in lockstep (through server/agent_mcp.ts)
 // and in realtime, where the host's own frames run the game.
 
@@ -7,7 +7,7 @@ import {
   Agent_Attach,
   Agent_Command,
   Agent_Tics,
-} from "../src/games/quake/agent.js";
+} from "../src/games/quake/agent.ts";
 import { headless_frame } from "../server/headless_host.js";
 import "../src/core/host.ts";
 import { GD_MAPS } from "../server/game_data.js";

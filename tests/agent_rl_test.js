@@ -1,4 +1,4 @@
-// src/agent.js rl tier over the headless host (through server/agent_mcp.ts),
+// src/agent.ts rl tier over the headless host (through server/agent_mcp.ts),
 // on LibreQuake (lq_e1m1, and lq_e1m2 where a grunt is needed): the layout,
 // the vector's contents, the reward and episode ends, and determinism under a
 // seed.
@@ -18,7 +18,7 @@ import {
   RL_MAX_RAYS,
   RL_MAX_TICS,
   RL_REWARD,
-} from "../src/games/quake/agent.js";
+} from "../src/games/quake/agent.ts";
 import { Cbuf_AddText } from "../src/core/cmd.ts";
 import { EDICT_NUM, PR_GetString } from "../src/core/progs.ts";
 import { sv } from "../src/core/server/server.ts";

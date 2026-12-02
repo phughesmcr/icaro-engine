@@ -1,4 +1,4 @@
-// src/agent.js goto over the headless host (through server/agent_mcp.ts):
+// src/agent.ts goto over the headless host (through server/agent_mcp.ts):
 // the walk graph built at map load, and goto's outcomes on LibreQuake's
 // lq_e1m1 (a secret door) and lq_e1m2 (grunts).
 // A seeded start makes each run the same game.
@@ -10,8 +10,8 @@ import {
   Agent_NavGraph,
   GOTO_DEFAULT_TICS,
   GOTO_MAX_TICS,
-} from "../src/games/quake/agent.js";
-import { NAV_NODE_EXIT } from "../src/games/quake/nav.js";
+} from "../src/games/quake/agent.ts";
+import { NAV_NODE_EXIT } from "../src/games/quake/nav.ts";
 import { GD_MAPS } from "../server/game_data.js";
 
 function assert(cond, message) {

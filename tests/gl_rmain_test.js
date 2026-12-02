@@ -10,7 +10,7 @@ const { cl } = await import("../src/core/client/client.ts");
 const view = await import("../src/core/client/view.ts");
 const { TR_BindClient, cl_frame } = await import("./render_bind.js");
 const { game_client_state } = await import("../src/core/game_client.ts");
-const { createQuakeClient } = await import("../src/games/quake/cl_game.js");
+const { createQuakeClient } = await import("../src/games/quake/cl_game.ts");
 TR_BindClient();
 
 function assertEqual(actual, expected, message) {

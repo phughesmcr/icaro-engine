@@ -39,11 +39,11 @@ import {
 } from "../src/core/server/world.ts";
 import { SV_PushMove, SV_PushRotate } from "../src/core/server/sv_phys.ts";
 import { SV_TestState } from "./sv_test_state.js";
-import { MAX_EDICTS } from "../src/games/quake/quakedef.js";
+import { MAX_EDICTS } from "../src/games/quake/quakedef.ts";
 import {
   MAX_PACKET_ENTITIES,
   PE_ENT_MASK,
-} from "../src/games/quake/protocol.js";
+} from "../src/games/quake/protocol.ts";
 import { server_context } from "../src/core/server_context.ts";
 import { qcvm } from "../src/core/progs_state.ts";
 

@@ -10,7 +10,7 @@ const { cl, cls, ca_disconnected } = await import(
   "../src/core/client/client.ts"
 );
 const { svc_nop, svc_disconnect } = await import(
-  "../src/games/quake/protocol.js"
+  "../src/games/quake/protocol.ts"
 );
 
 function assertEqual(actual, expected, message) {

@@ -14,7 +14,7 @@ await import("../src/core/host.ts");
 const cl_input = await import("../src/core/client/cl_input.ts");
 const input = await import("../src/platform/browser/in_web.js");
 const { cl } = await import("../src/core/client/client.ts");
-const { PITCH } = await import("../src/games/quake/quakedef.js");
+const { PITCH } = await import("../src/games/quake/quakedef.ts");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

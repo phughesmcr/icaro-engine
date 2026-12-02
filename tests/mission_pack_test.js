@@ -8,12 +8,12 @@ const cvar = await import("../src/core/cvar.ts");
 const keys = await import("../src/core/keys.ts");
 import { sbar_state } from "../src/games/quake/sbar_state.ts";
 import { com_args_state } from "../src/core/com_args_state.ts";
-const sbar = await import("../src/games/quake/sbar.js");
+const sbar = await import("../src/games/quake/sbar.ts");
 const { cl: client_cl } = await import("../src/core/client/client.ts");
 import { TC_BindClient, TC_Set } from "./client_bind.js";
-const menu = await import("../src/games/quake/menu.js");
+const menu = await import("../src/games/quake/menu.ts");
 const host = await import("../src/core/host.ts");
-const q = await import("../src/games/quake/quakedef.js");
+const q = await import("../src/games/quake/quakedef.ts");
 const sys = await import("../src/platform/sys.ts");
 
 function assertEqual(actual, expected, message) {

@@ -1,5 +1,6 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Web-only addition, no Quake equivalent: the table and value stepping
-// behind the Options menu's Advanced pages (menu.js M_Advanced_*). Phone and
+// behind the Options menu's Advanced pages (menu.ts M_Advanced_*). Phone and
 // tablet players have no console, so these pages expose the player-facing
 // cvars they could otherwise only set there. The cvar names are the engine's
 // own console names. This module is pure (no cvar or DOM access) so the

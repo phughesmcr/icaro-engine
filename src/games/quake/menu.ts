@@ -1,3 +1,4 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/menu.c, WinQuake/menu.h -- menu system
 
 import { URL_SAFE } from "../../platform/trust.ts";
@@ -57,7 +58,7 @@ import {
   M_CvarItem_IsSlider,
   M_CvarItem_Step,
   M_CvarWhen_Applies,
-} from "./menu_cvars.js";
+} from "./menu_cvars.ts";
 import {
   SCR_BeginLoadingPlaque,
   SCR_CenterPrint,
@@ -80,11 +81,11 @@ import {
   Draw_GetVirtualWidth,
   Draw_SetCanvasScale,
 } from "../../core/gl_draw.ts";
-import { SAVEGAME_COMMENT_LENGTH } from "./quakedef.js";
+import { SAVEGAME_COMMENT_LENGTH } from "./quakedef.ts";
 import { COM_FileExists } from "../../core/pak.ts";
 import { Sys_PageURL } from "../../platform/sys.ts";
 import { NET_RegisterPort } from "../../platform/net_framing.ts";
-import { Room_ExitRuleValues } from "./room_rules.js";
+import { Room_ExitRuleValues } from "./room_rules.ts";
 import { gl_texfilter } from "../../core/gl_texfilter_state.ts";
 import { key_state } from "../../core/key_state.ts";
 import { menu_state } from "./menu_state.ts";
@@ -1799,7 +1800,7 @@ function M_GameOptionValues() {
 /**
  * Web addition: Start Game with Host on "This browser". Starts a listen server
  * as menu.c's begin game does, with listen 1 and the room's exit rules
- * (room_rules.js) before the map, then registers the room with the lobby once
+ * (room_rules.ts) before the map, then registers the room with the lobby once
  * the map is up (src/net_rtclobby.js), which resets the exit rules when the
  * room ends.
  */
@@ -2540,7 +2541,7 @@ function M_Touch_Key(key) {
 //
 // Web-only addition, no Quake equivalent. Phone and tablet players have no
 // console, so Options > Advanced lists pages of the player-facing cvars
-// (menu_cvars.js) that they could otherwise only set there. Each row shows the
+// (menu_cvars.ts) that they could otherwise only set there. Each row shows the
 // cvar's value; changes go through Cvar_SetValue like a console change, so the
 // archived ones are saved with the config. Long pages scroll like the Keys
 // menu, with "more" rows that a tap pages.
@@ -4303,7 +4304,7 @@ function M_Quit_Touch(vx, vy) {
 }
 
 /**
- * Web-only: the open menu's cursor row for src/agent.js, which turns it into
+ * Web-only: the open menu's cursor row for src/agent.ts, which turns it into
  * text. Rows count as the menu draws them; the main menu's first row is the
  * port's Continue row while in a game.
  */

@@ -467,7 +467,7 @@ function Cmd_Exec_f() {
 
   let f = COM_LoadFileAsString(Cmd_Argv(1));
   // Ironwail: the 2021 re-release's id1/pak0.pak has no default.cfg, so run
-  // the embedded QuakeSpasm one instead (default_cfg.js)
+  // the embedded QuakeSpasm one instead (default_cfg.ts)
   if (f === null && Cmd_Argv(1) === "default.cfg" && _defaultCfg !== null) {
     f = _defaultCfg;
   }

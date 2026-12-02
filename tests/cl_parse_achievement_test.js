@@ -19,9 +19,9 @@ const {
   SZ_Clear,
 } = common;
 const { svc_achievement, svc_updatestat } = await import(
-  "../src/games/quake/protocol.js"
+  "../src/games/quake/protocol.ts"
 );
-const { STAT_TOTALSECRETS } = await import("../src/games/quake/quakedef.js");
+const { STAT_TOTALSECRETS } = await import("../src/games/quake/quakedef.ts");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

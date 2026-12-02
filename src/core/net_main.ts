@@ -57,7 +57,7 @@ import { msg_state } from "./msg_state.ts";
 // net_main.c's static `listening` is net_state.listening (net_state.ts).
 
 // Browser remote transports and lobby helpers registered by the browser entry
-// (src/net_browser.js). Dedicated servers and headless runs leave this empty
+// (src/net_browser.ts). Dedicated servers and headless runs leave this empty
 // and register only their own drivers (or use loopback alone).
 let _browser = {
   wt: null,
@@ -1122,7 +1122,7 @@ export function NET_Init() {
   net_drivers[0].Close = Loop_Close;
   net_drivers[0].Shutdown = Loop_Shutdown;
 
-  // Browser remote transports (registered by main.js via net_browser.js)
+  // Browser remote transports (registered by main.js via net_browser.ts)
   if (_browser.wt !== null && _browser.wt.available() === true) {
     const d = net_state.net_numdrivers;
     net_state.net_numdrivers = d + 1;

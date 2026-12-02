@@ -612,7 +612,7 @@ export function R_SetupAliasFrame(e, paliashdr, frame, lerpdata) {
     posenum = 0;
   }
 
-  // Not in QS: something that sets e.model directly (view.ts, cl_tent.js)
+  // Not in QS: something that sets e.model directly (view.ts, cl_tent.ts)
   // doesn't set LERP_RESETANIM, and the stored poses would index the old
   // model. Don't lerp across a model change, as QS's model-change sites do.
   if (e._lerphdr !== paliashdr) {

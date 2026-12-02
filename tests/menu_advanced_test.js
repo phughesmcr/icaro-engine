@@ -14,7 +14,7 @@ import {
   M_CvarItem_Snap,
   M_CvarItem_Step,
   M_CvarWhen_Applies,
-} from "../src/games/quake/menu_cvars.js";
+} from "../src/games/quake/menu_cvars.ts";
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {
@@ -303,7 +303,7 @@ Deno.test("advanced menu: the Developer and Local game pages are hidden online",
 Deno.test("advanced menu: Options row, page list, slider taps, wrapping, scrolling and reset", async () => {
   const cmd = await import("../src/core/cmd.ts");
   const keys = await import("../src/core/keys.ts");
-  const menu = await import("../src/games/quake/menu.js");
+  const menu = await import("../src/games/quake/menu.ts");
   const cvar = await import("../src/core/cvar.ts");
   const draw = await import("../src/core/gl_draw.ts");
 
@@ -325,7 +325,7 @@ Deno.test("advanced menu: Options row, page list, slider taps, wrapping, scrolli
   }
   const page = { title: "Test", items };
 
-  // menu.js sizes its row buffers from the longest real page at import
+  // menu.ts sizes its row buffers from the longest real page at import
   const longest = Math.max(...advancedPages.map((p) => p.items.length));
   assertEqual(
     items.length <= longest,

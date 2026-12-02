@@ -1,5 +1,6 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/protocol.h -- communications protocols
-// The game half of protocol.h: Quake's temp-entity table (cl_tent.js) and
+// The game half of protocol.h: Quake's temp-entity table (cl_tent.ts) and
 // its game profile id. The engine half (protocol versions, svc and clc
 // numbers, update bits) is src/core/protocol_defs.ts, re-exported here with
 // the entity alpha and scale from src/core/engine_defs.ts for game code and

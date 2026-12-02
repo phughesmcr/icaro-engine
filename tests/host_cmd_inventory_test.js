@@ -17,7 +17,7 @@ const sv_phys = await import("../src/core/server/sv_phys.ts");
 const gl_model = await import("../src/core/gl_model.ts");
 const host = await import("../src/core/host.ts");
 const host_cmd = await import("../src/core/host_cmd.ts");
-const { quakeGame } = await import("../src/games/quake/game.js");
+const { quakeGame } = await import("../src/games/quake/game.ts");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

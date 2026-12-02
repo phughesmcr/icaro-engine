@@ -114,7 +114,7 @@ export class server_t {
     this.datagram_buf = new Uint8Array(MAX_DATAGRAM);
 
     this.reliable_datagram = new sizebuf_t(); // copied to all clients at end of frame
-    this.reliable_datagram_buf = new Uint8Array(MAX_DATAGRAM_ID); // id's size (quakedef.js)
+    this.reliable_datagram_buf = new Uint8Array(MAX_DATAGRAM_ID); // id's size (quakedef.ts)
 
     // johnfitz/Ironwail: the signon is a list of buffers, filled by
     // SV_ReserveSignonSpace and sent one per frame (SV_SendClientMessages).

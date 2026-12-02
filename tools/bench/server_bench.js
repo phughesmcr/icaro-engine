@@ -21,7 +21,7 @@ import {
 import { COM_InitArgv, LOC_Init } from "../../src/core/common.ts";
 import { Cbuf_Init, Cmd_Init } from "../../src/core/cmd.ts";
 import { Host_InitCommands } from "../../src/core/host_cmd.ts";
-import { quakeGame } from "../../src/games/quake/game.js";
+import { quakeGame } from "../../src/games/quake/game.ts";
 import {
   campaign,
   coop,

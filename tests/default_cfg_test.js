@@ -14,7 +14,7 @@ const { CL_InitInput, in_mlook } = await import(
   "../src/core/client/cl_input.ts"
 );
 const { COM_AddPack, COM_FindFile } = await import("../src/core/pak.ts");
-const { quakeGame } = await import("../src/games/quake/game.js");
+const { quakeGame } = await import("../src/games/quake/game.ts");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

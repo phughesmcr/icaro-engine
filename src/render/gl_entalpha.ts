@@ -1,7 +1,7 @@
 // @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: Ironwail gl_rmain.c / r_brush.c / r_alias.c -- entity alpha
 //
-// FitzQuake added an alpha field to entities (protocol.js ENTALPHA_*);
+// FitzQuake added an alpha field to entities (protocol.ts ENTALPHA_*);
 // Ironwail's R_DrawBrushModel draws an entity whose ENTALPHA_DECODE( alpha )
 // is below 1 blended and without depth writes. The 2021 rerelease maps use it
 // on func_illusionary, func_wall and similar brush entities.

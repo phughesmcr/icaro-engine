@@ -272,7 +272,7 @@ const keydown = new Array(256).fill(false);
 
 // LINE TYPING INTO THE CONSOLE
 
-// The game's menus (Quake: menu.js), through its GameClient: none before the
+// The game's menus (Quake: menu.ts), through its GameClient: none before the
 // client registers, as on a dedicated server
 function M_Keydown(key) {
   const client = game_client_state.client;

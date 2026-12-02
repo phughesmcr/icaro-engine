@@ -1,7 +1,7 @@
 // What CL_Host_Register does for the game's client half in tests
 // (docs/engine-interfaces.md 2.7): make Quake's GameClient with the services
 // a test needs and install it, with Quake's temp entities and profile id,
-// where the engine calls them. Before the GameClient, tests handed menu.js, sbar.js and
+// where the engine calls them. Before the GameClient, tests handed menu.ts, sbar.ts and
 // gl_screen.ts their engine state through M_SetExternals, Sbar_SetExternals
 // and SCR_SetExternals; they now set that state (cl, cls, sv, host_timing)
 // directly, with TC_Set.
@@ -10,8 +10,8 @@ import { game_client_state } from "../src/core/game_client.ts";
 import {
   createQuakeClient,
   quakeClientGame,
-} from "../src/games/quake/cl_game.js";
-import { quakeTempEntities } from "../src/games/quake/cl_tent.js";
+} from "../src/games/quake/cl_game.ts";
+import { quakeTempEntities } from "../src/games/quake/cl_tent.ts";
 import { qc_services } from "../src/games/quake/qc_services.ts";
 import { cl, cls } from "../src/core/client/client.ts";
 import { sv } from "../src/core/server/server.ts";

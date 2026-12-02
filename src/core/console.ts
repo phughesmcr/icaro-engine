@@ -255,7 +255,7 @@ function Con_Linefeed() {
 // All console printing must go through this in order to be logged to disk
 // If no console is visible, the notify window will pop up.
 
-// Web-only: src/agent.js sees every console line (null when no agent is attached)
+// Web-only: src/agent.ts sees every console line (null when no agent is attached)
 let con_agent_hook = null;
 export function Con_SetAgentHook(fn) {
   con_agent_hook = fn;
@@ -371,7 +371,7 @@ export function Con_Printf(...args) {
         const client = game_client_state.client;
         if (client !== null) client.updateScreen();
       } finally {
-        // web: a throw here doesn't end the program (host_guard.js)
+        // web: a throw here doesn't end the program (host_guard.ts)
         inupdate = false;
       }
     }
