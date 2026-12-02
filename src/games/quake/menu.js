@@ -3728,7 +3728,9 @@ let m_sy = 0;
  * Maps a point on the element the menu is drawn into (CSS pixels, w x h) to
  * the 320x200 menu space (Ironwail M_Mousemove's CANVAS_MENU transform). The
  * menu is drawn centred in _vid on the menu canvas (scr_menuscale), so
- * drawing x = menu x + (_vid.width - 320) / 2, and the same for y.
+ * drawing x = menu x + (_vid.width - 320) / 2, and the same for y. Returns
+ * false when the point is not finite (a zero or missing surface size), so a
+ * bad position can't reach a menu cursor.
  */
 function M_ToMenuSpace(x, y, w, h) {
   m_sx = (x / w) * _vid.width;
@@ -3741,6 +3743,8 @@ function M_ToMenuSpace(x, y, w, h) {
   } finally {
     Draw_SetCanvasScale(0);
   }
+
+  return Number.isFinite(m_vx) && Number.isFinite(m_vy);
 }
 
 // Row of an evenly spaced list under menu y, or -1. Within slack units
@@ -3778,7 +3782,8 @@ const LAN_MAX_VISIBLE = 8; // rooms M_LanConfig_Draw shows
  * just above or below an evenly spaced list take its end row.
  */
 export function M_MenuRowAt(vx, vy, slack = 0) {
-  if (vx < 0 || vx > 320) {
+  // NaN fails every comparison below, so it would come back as a NaN row
+  if (!Number.isFinite(vx) || !Number.isFinite(vy) || vx < 0 || vx > 320) {
     return -1;
   }
 
@@ -3911,7 +3916,12 @@ function M_UpdateHover() {
  * into, which is w x h CSS pixels.
  */
 export function M_Mousemove(x, y, w, h) {
-  M_ToMenuSpace(x, y, w, h);
+  if (!M_ToMenuSpace(x, y, w, h)) {
+    // Forget the last position too, so a MOUSE1 that follows doesn't click
+    m_mouse_valid = false;
+    return;
+  }
+
   m_mousex = m_vx;
   m_mousey = m_vy;
   m_mouse_valid = true;
@@ -3957,7 +3967,10 @@ export function M_TouchInput(
     return;
   }
 
-  M_ToMenuSpace(touchX, touchY, screenWidth, screenHeight);
+  if (!M_ToMenuSpace(touchX, touchY, screenWidth, screenHeight)) {
+    return;
+  }
+
   const vx = m_vx;
   const vy = m_vy;
 

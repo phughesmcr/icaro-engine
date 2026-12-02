@@ -3,6 +3,7 @@
 // Bootstrap the renderer's existing circular module graph in its safe order.
 import { host_timing } from "../src/core/host_state.ts";
 import { key_state } from "../src/core/key_state.ts";
+import { input_port, INPUT_RegisterPort } from "../src/platform/input_port.ts";
 await import("../src/render/gl_rsurf.js");
 
 const cmd = await import("../src/core/cmd.js");
@@ -446,6 +447,67 @@ Deno.test("IN-2: touchscreen laptop starts with the mouse and switches per point
     });
     assertEqual(input.IN_IsMobile(), false, "mouse movement switches back");
   });
+});
+
+// The menu needs the surface size to map a point to its 320x200 space. The
+// in_web.js shims once dropped it (and the finger flag), so the menu got
+// y / undefined = NaN and the main-menu cursor broke on any hover or click.
+Deno.test("menu mouse and touch positions reach the menu with the surface size", () => {
+  const calls = [];
+  const saved = {
+    mMousemove: input_port.mMousemove,
+    mMouseButton: input_port.mMouseButton,
+    mTouchInput: input_port.mTouchInput,
+  };
+  INPUT_RegisterPort({
+    mMousemove: (...args) => calls.push(["move", ...args]),
+    mMouseButton: (...args) => calls.push(["button", ...args]),
+    mTouchInput: (...args) => calls.push(["tap", ...args]),
+  });
+  const savedDest = key_state.key_dest;
+  try {
+    withFakeDom((dom) => {
+      unbindAll();
+      key_state.key_dest = keys.key_menu;
+      dom.body.fire("mousemove", makeEvent({ clientX: 100, clientY: 50 }));
+      dom.body.fire(
+        "mousedown",
+        makeEvent({ button: 0, clientX: 120, clientY: 60 }),
+      );
+      dom.window.fire(
+        "mouseup",
+        makeEvent({ button: 0, clientX: 120, clientY: 60 }),
+      );
+      assertEqual(
+        JSON.stringify(calls),
+        '[["move",100,50,640,480],["button",120,60,640,480]]',
+        "mouse move and click carry the 640x480 surface size",
+      );
+
+      // A finger tap goes through the callback IN_Init installs
+      calls.length = 0;
+      dom.document.fire("pointerdown", { pointerType: "touch" });
+      touch.Touch_ShowMenu();
+      const overlay = byId("touch-menu-controls");
+      overlay.fire("touchstart", touchEvent("touchstart", 1, 110, 70));
+      overlay.fire("touchend", touchEvent("touchend", 1, 110, 70));
+      assertEqual(
+        JSON.stringify(calls),
+        '[["tap",110,70,640,480,true]]',
+        "a menu tap carries the surface size and the finger flag",
+      );
+      touch.Touch_HideMenu();
+      dom.document.fire("pointermove", {
+        pointerType: "mouse",
+        movementX: 3,
+        movementY: 0,
+      });
+      run();
+    });
+  } finally {
+    INPUT_RegisterPort(saved);
+    key_state.key_dest = savedDest;
+  }
 });
 
 // Finds an element by id in the fake DOM

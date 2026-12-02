@@ -103,9 +103,12 @@ const CL_ClampPitch = () => input_port.clClampPitch();
 const V_StopPitchDrift = () => input_port.vStopPitchDrift();
 const Host_AutoSave = () => input_port.hostAutoSave();
 const Host_AutosaveVisible = () => input_port.hostAutosaveVisible();
-const M_MouseButton = (x, y, btn) => input_port.mMouseButton(x, y, btn);
-const M_Mousemove = (x, y) => input_port.mMousemove(x, y);
-const M_TouchInput = (x, y) => input_port.mTouchInput(x, y);
+// The menu maps x, y on a w x h surface to its 320x200 space, so the size
+// must reach it: without it the menu cursor became NaN.
+const M_MouseButton = (x, y, w, h) => input_port.mMouseButton(x, y, w, h);
+const M_Mousemove = (x, y, w, h) => input_port.mMousemove(x, y, w, h);
+const M_TouchInput = (x, y, w, h, fromTouch) =>
+  input_port.mTouchInput(x, y, w, h, fromTouch);
 const Draw_GetOverlayCanvas = () => VID_GetOverlayCanvas();
 const S_BlockSound = () => input_port.sBlockSound();
 const S_GetHiFreqLevel = () => input_port.sGetHiFreqLevel();
