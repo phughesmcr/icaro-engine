@@ -790,7 +790,9 @@ function _skinAlphaTest(entity: RenderEntity | null): number {
 }
 
 // A skin's fullbright mask, or null. Unloaded gl_texturenum slots hold 0.
-function _skinFullbright(texture: QuakeTexture | 0 | null): QuakeTexture | null {
+function _skinFullbright(
+  texture: QuakeTexture | 0 | null,
+): QuakeTexture | null {
   if (texture === null || texture === 0 || texture._fullbright === undefined) {
     return null;
   }
