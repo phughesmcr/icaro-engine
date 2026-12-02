@@ -5,7 +5,10 @@
 // the ClientHost port (src/core/client_host.ts), which game_server.js leaves
 // unset.
 
+import { parse } from "@babel/parser";
 import { analyse } from "../tools/layer_graph.js";
+
+const ROOT = new URL("../", import.meta.url).pathname;
 
 /** The files reachable from `entry`: path -> the file that first imported it. */
 function reachable(edges, entry) {
@@ -44,6 +47,68 @@ const GAME_CLIENT_FILES = [
   "src/games/quake/sbar.js",
 ];
 
+/** `file`'s relative imports: static, re-exports and string-literal import(). */
+function relativeImports(file, text) {
+  const ast = parse(text, {
+    sourceType: "module",
+    plugins: file.endsWith(".ts") ? ["typescript"] : [],
+  });
+  const specs = [];
+  const visit = (node) => {
+    if (node === null || typeof node !== "object") return;
+    if (Array.isArray(node)) {
+      for (const c of node) visit(c);
+      return;
+    }
+    if (
+      (node.type === "ImportDeclaration" && node.importKind !== "type") ||
+      ((node.type === "ExportAllDeclaration" ||
+        node.type === "ExportNamedDeclaration") &&
+        node.source !== null && node.source !== undefined &&
+        node.exportKind !== "type") ||
+      (node.type === "ImportExpression" &&
+        node.source.type === "StringLiteral")
+    ) {
+      specs.push(node.source.value);
+    }
+    for (const k in node) {
+      if (k !== "loc" && k !== "start" && k !== "end") visit(node[k]);
+    }
+  };
+  visit(ast.program);
+  const out = [];
+  for (const spec of specs) {
+    if (!spec.startsWith("./") && !spec.startsWith("../")) continue;
+    const parts = file.split("/").slice(0, -1);
+    for (const seg of spec.split("/")) {
+      if (seg === "..") parts.pop();
+      else if (seg !== ".") parts.push(seg);
+    }
+    out.push(parts.join("/"));
+  }
+  return out;
+}
+
+/**
+ * `edges` with `file`'s own edges replaced by those parsed from its source
+ * plus `extra` (a negative control's injected imports).
+ */
+function withInjected(edges, file, extra) {
+  const text = Deno.readTextFileSync(ROOT + file) + "\n" + extra + "\n";
+  return edges.filter((e) => e.from !== file).concat(
+    relativeImports(file, text).map((to) => ({ from: file, to })),
+  );
+}
+
+/** The client and renderer files reachable from game_server.js, as chains. */
+function clientChains(edges) {
+  const seen = reachable(edges, "server/game_server.js");
+  return [...seen.keys()].filter((f) =>
+    f.startsWith("src/core/client/") || f.startsWith("src/render/") ||
+    GAME_CLIENT_FILES.includes(f)
+  ).sort().map((f) => chain(seen, f));
+}
+
 Deno.test("the dedicated server's import graph has no client module", () => {
   const result = analyse();
   const seen = reachable(result.edges, "server/game_server.js");
@@ -63,19 +128,60 @@ Deno.test("the dedicated server's import graph has no client module", () => {
     }
   }
 
-  const bad = [...seen.keys()].filter((f) =>
-    f.startsWith("src/core/client/") || f.startsWith("src/render/") ||
-    GAME_CLIENT_FILES.includes(f)
-  ).sort();
+  const bad = clientChains(result.edges);
   if (bad.length > 0) {
     throw new Error(
       "client modules in the dedicated server's graph:\n" +
-        bad.map((f) => "  " + chain(seen, f)).join("\n"),
+        bad.map((c) => "  " + c).join("\n"),
     );
   }
 
   const three = result.three.filter((f) => seen.has(f));
   if (three.length > 0) {
     throw new Error("the dedicated server imports three: " + three.join(", "));
+  }
+});
+
+Deno.test("the dedicated server graph check catches an injected client import", () => {
+  const { edges } = analyse();
+
+  // Parsing game_server.js here finds what layer_graph.js found, so the
+  // controls below change only the injected imports
+  if (clientChains(withInjected(edges, "server/game_server.js", "")).length) {
+    throw new Error("re-parsing game_server.js alone reaches the client");
+  }
+
+  const controls = [
+    // a static import in the entry point
+    [
+      "server/game_server.js",
+      'import { cls } from "../src/core/client/client.js";',
+      "server/game_server.js -> src/core/client/client.js",
+    ],
+    // a dynamic import() in the entry point
+    [
+      "server/game_server.js",
+      'const m = await import("../src/core/client/cl_main.js");',
+      "server/game_server.js -> src/core/client/cl_main.js",
+    ],
+    // a dynamic import() deep in the host, reached through the walk
+    [
+      "src/core/host.js",
+      'export const v = () => import("./client/view.js");',
+      "src/core/host.js -> src/core/client/view.js",
+    ],
+  ];
+  for (const [file, extra, tail] of controls) {
+    const found = clientChains(withInjected(edges, file, extra));
+    if (
+      !found.some((c) =>
+        c.startsWith("server/game_server.js") && c.endsWith(tail)
+      )
+    ) {
+      throw new Error(
+        "an injected client import in " + file + " went unnoticed: " +
+          JSON.stringify(found),
+      );
+    }
   }
 });
