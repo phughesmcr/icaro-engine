@@ -27,6 +27,12 @@ interface image_ctx2d_t {
   ): { data: Uint8ClampedArray };
 }
 
+/** Whether ctx is a browser's 2D context (see image_ctx2d_t) */
+function _Image_IsCtx2D(ctx: unknown): ctx is image_ctx2d_t {
+  return typeof ctx === "object" && ctx !== null && "drawImage" in ctx &&
+    "getImageData" in ctx;
+}
+
 /** A decoded image: data is RGBA, top row first */
 export interface image_t {
   data: Uint8Array;
@@ -143,12 +149,9 @@ async function Image_DecodeBrowser(
       colorSpaceConversion: "none",
     });
     const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
-    // the lib gap above: a browser returns its 2D context here
-    const ctx = canvas.getContext("2d", {
-      willReadFrequently: true,
-    }) as image_ctx2d_t | null;
+    const ctx: unknown = canvas.getContext("2d", { willReadFrequently: true });
     // reported by the catch below, as the null dereference was
-    if (ctx === null) throw new Error("no 2d context");
+    if (!_Image_IsCtx2D(ctx)) throw new Error("no 2d context");
     ctx.drawImage(bitmap, 0, 0);
     const pixels = ctx.getImageData(0, 0, bitmap.width, bitmap.height);
     return {
