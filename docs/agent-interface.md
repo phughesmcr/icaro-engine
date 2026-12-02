@@ -9,8 +9,8 @@ a snapshot, so check engine claims against the code.
 ## Status
 
 Phase 1 is built: `src/games/quake/agent.js`, exposed as `window.icaro` by
-`src/app/engine_start.js` (`icaro.help()` prints the usage). How it differs from
-the design below:
+`main.js` (`icaro.help()` prints the usage). How it differs from the design
+below:
 
 - Buttons go through the client's own `+forward`/`-forward` commands with a
   reserved key number, and look changes write `cl.viewangles`. So there is no

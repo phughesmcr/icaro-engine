@@ -170,224 +170,219 @@ function Agent_ExposeAPI() {
 export async function Engine_Start(
   { desktop, urlCfg, urlParams, base, basedir, id1dir, argv },
 ) {
-  try {
-    if (desktop !== null && desktop.renderer !== null) {
-      VID_SetRendererOverride(desktop.renderer);
-    }
-
-    parms.argv = argv;
-    parms.argc = parms.argv.length;
-    COM_InitArgv(parms.argv);
-
-    // ?cfg.<cvar>= settings (transient, never saved) and trusted desktop CLI
-    // +cvar/+cmd commands run once quake.rc and the saved config have finished.
-    const desktopCommands = desktop !== null ? desktop.startupCommands : [];
-    if (urlCfg.cvars.length > 0 || desktopCommands.length > 0) {
-      Host_SetConfigDoneCallback(() => {
-        for (const [name, value] of urlCfg.cvars) {
-          Cvar_SetTransient(name, value);
-          Con_Printf('Link set %s "%s" (not saved)\n', name, value);
-        }
-        for (const command of desktopCommands) {
-          Cbuf_AddText(command + "\n");
-        }
-      });
-    }
-
-    // Loading bar
-    const loadingProgress = document.getElementById("loading-progress");
-    const loadingOverlay = document.getElementById("loading");
-
-    const setProgress = (value) => {
-      if (loadingProgress) {
-        loadingProgress.style.width = (value * 100) + "%";
-      }
-    };
-
-    // The player's own paks (id1's pak0.pak and pak1.pak, mission packs,
-    // rerelease), copied into this browser's storage from the Game data
-    // panel, load in place of the URL the game would fetch: the site serves
-    // no pak of id's (see src/userdata.ts)
-    await UD_MountPaks();
-
-    // Load id1's pak0.pak, then pak1.pak (registered) and so on if present.
-    // LibreQuake (?base=librequake) has no paks, only loose files.
-    Sys_Printf("Loading pak files...\n");
-    const pakCount = await COM_AddPakSequence(
-      id1dir + "/pak0.pak",
-      setProgress,
-    );
-    if (pakCount > 0) {
-      Sys_Printf(pakCount + " pak file(s) loaded\n");
-    } else {
-      if (base !== "librequake") {
-        Sys_Printf(
-          "Warning: id's pak0.pak is not in this browser - add it in " +
-            "Options, Game data\n",
-        );
-      }
-    }
-
-    // common.c COM_InitFilesystem: the mission pack's or -game directory
-    // after id1, so its progs.dat, gfx.wad and maps are found first. Taken
-    // from the arguments, not the flags: -quoth sets the hipnotic flag but
-    // mounts only quoth. A directory must have a pak0.pak: HTTP has no
-    // directory listing, so without one a mistyped name would quietly play
-    // id1 (Ironwail stops on a missing directory too).
-    const gameDirs = [];
-    for (const dir of COM_GameDirArgs(parms.argv)) {
-      if (await COM_AddGameDirectory(basedir + "/" + dir, setProgress) === 0) {
-        Sys_Error(
-          basedir + "/" + dir + "/pak0.pak not found. The game directory " +
-            dir + " needs its pak0.pak there.",
-        );
-      }
-      gameDirs.push(basedir + "/" + dir);
-    }
-
-    // Loose files (custom maps) from the game directory, then id1's, then
-    // static/ where this port has always kept them
-    const looseDirs = [...gameDirs, id1dir];
-    if (id1dir !== "static") looseDirs.push("static");
-    COM_SetLooseFileBasePaths(looseDirs.map((dir) => dir + "/"));
-
-    // CD tracks play from music/trackNN.ogg or .mp3 (QuakeSpasm/Ironwail
-    // BGM_PlayCDtrack), looked up in the game directory first, then in
-    // id1's (static/, or static/rerelease/id1)
-    const musicDirs = [...gameDirs, id1dir];
-    CDAudio_SetTrackURLProvider((track) => CDAudio_TrackURLs(track, musicDirs));
-
-    // Register browser remote transports and client host before Host_Init
-    NET_RegisterBrowserTransports();
-    // The Renderer port (docs/engine-interfaces.md 2.5), plus the three.js
-    // camera and scene for WebXR. Not `renderer`: that is vid.ts's device.
-    const browserRenderer = R_CreateBrowserRenderer();
-    const clhost = CL_Host_Register({
-      vid,
-      renderer: browserRenderer.renderer,
-      // Quake's client half: its menus, HUD and temp entities
-      game: quakeClientGame,
-      getPaletteTable: () => d_8to24table,
-      VID_Init,
-      VID_Shutdown,
-      IN_Init,
-      IN_Commands,
-      IN_UpdateTouch,
-      IN_RequestPointerLock,
-      IN_Shutdown,
-      CDAudio_Init,
-      CDAudio_Update,
-      CDAudio_Shutdown,
-      isXRActive,
-      RTCLobby_ServerShutdown,
-      autosave: {
-        Autosave_Consume,
-        Autosave_OfferDecision,
-        Autosave_ReadMeta,
-        AUTOSAVE_SLOT,
-        Autosave_WriteMeta,
-      },
-    });
-
-    // Opt-in WebMCP (webmcp.ts): registered before Host_Init so its saved
-    // value is loaded before the config runs
-    Cvar_RegisterVariable(webmcp);
-
-    await Host_Init(parms, quakeGame, clhost);
-    UD_Init();
-
-    // Remove loading overlay
-    if (loadingOverlay) {
-      loadingOverlay.remove();
-    }
-
-    // Preload custom menu images
-    try {
-      await Draw_CachePicFromPNG("gfx/mainmenu_ext.lmp", "static/mainmenu.png");
-      Sys_Printf("Loaded custom menu images\n");
-    } catch {
-      Sys_Printf("Warning: Could not load custom menu images\n");
-    }
-
-    // Check URL parameters for auto-join
-    const roomId = urlParams.get("room");
-
-    if (roomId) {
-      // ?server= or the default lobby, over WebTransport or WebSocket
-      // (see NET_UseWebSocket). NET_LobbyServer checks the lobby and
-      // NET_LobbyJoinURL encodes the room id, so a crafted link can't end
-      // the quoted argument and run commands.
-      const connectUrl = NET_LobbyJoinURL(NET_LobbyServer(), roomId);
-      if (connectUrl !== null) {
-        Sys_Printf("Auto-joining room: %s\n", roomId);
-        Cbuf_AddText('connect "' + connectUrl + '"\n');
-      } else {
-        Sys_Printf(
-          "Not auto-joining: ?server= is not a valid lobby address (wts://, https://, or ws:// or wss:// with a path)\n",
-        );
-      }
-    }
-
-    // Initialize WebXR (creates rig, offers VR session — must be after Host_Init)
-    XR_Init(browserRenderer.scene);
-
-    Agent_ExposeAPI();
-    WebMCP_Frame();
-    if (urlCfg.agent !== null) Agent_Attach(urlCfg.agent);
-    if (urlCfg.map !== null && roomId === null) {
-      Agent_NewGame(urlCfg.map, urlCfg.skill).catch((e) => console.error(e));
-    }
-
-    // Expose for debugging
-    window.Cbuf_AddText = Cbuf_AddText;
-    window.cls = cls;
-    window.cl = cl;
-    window.sv = sv;
-    window.scene = browserRenderer.scene;
-    Object.defineProperty(window, "camera", {
-      get: () => browserRenderer.camera,
-    });
-    Object.defineProperty(window, "renderer", {
-      get: () => vid_state.renderer,
-    });
-
-    let oldtime = performance.now() / 1000;
-
-    // The browser's frame loop (agent lockstep runs its own tics, and its
-    // callers get their errors). VID_StartFrameLoop
-    // drives it from renderer.setAnimationLoop (requestAnimationFrame, which
-    // Three.js swaps for the XR session's during WebXR) or, with vid_vsync 0,
-    // from an uncapped loop (src/vid_vsync.ts). While a room's host tab is
-    // hidden, or its animation frames stall, src/host_hidden.ts runs the same
-    // function from a Worker's ticks, so all of them share one clock.
-    // timestamp is in ms; returns false when it ran no frame. host_guard.ts
-    // keeps a throw from ending any of them.
-    const guardedHostFrame = HostGuard_Create();
-    const frame = function (timestamp) {
-      const newtime = timestamp / 1000;
-      const time = newtime - oldtime;
-      // A frame's timestamp can be older than the last hidden tick, and a
-      // switch between the vsync loops can hand over one a little older than
-      // the last frame. Not false: the uncapped loop carries on.
-      if (time < 0) return true;
-      oldtime = newtime;
-
-      // Before the lockstep check, so the webmcp cvar applies in lockstep too
-      WebMCP_Frame();
-
-      // In lockstep the agent runs the frames (src/agent.ts Agent_Step)
-      if (Agent_Lockstep()) return false;
-
-      return guardedHostFrame(time);
-    };
-    const loopFrame = HostHidden_Init(frame);
-    VID_StartFrameLoop(
-      vid_state.renderer,
-      loopFrame,
-      () => VID_UncappedInterval(host_maxfps.value, cls.timedemo === true),
-    );
-  } catch (e) {
-    console.error("Icaro Engine Fatal Error:", e);
-    Sys_Error(e.message);
+  if (desktop !== null && desktop.renderer !== null) {
+    VID_SetRendererOverride(desktop.renderer);
   }
+
+  parms.argv = argv;
+  parms.argc = parms.argv.length;
+  COM_InitArgv(parms.argv);
+
+  // ?cfg.<cvar>= settings (transient, never saved) and trusted desktop CLI
+  // +cvar/+cmd commands run once quake.rc and the saved config have finished.
+  const desktopCommands = desktop !== null ? desktop.startupCommands : [];
+  if (urlCfg.cvars.length > 0 || desktopCommands.length > 0) {
+    Host_SetConfigDoneCallback(() => {
+      for (const [name, value] of urlCfg.cvars) {
+        Cvar_SetTransient(name, value);
+        Con_Printf('Link set %s "%s" (not saved)\n', name, value);
+      }
+      for (const command of desktopCommands) {
+        Cbuf_AddText(command + "\n");
+      }
+    });
+  }
+
+  // Loading bar
+  const loadingProgress = document.getElementById("loading-progress");
+  const loadingOverlay = document.getElementById("loading");
+
+  const setProgress = (value) => {
+    if (loadingProgress) {
+      loadingProgress.style.width = (value * 100) + "%";
+    }
+  };
+
+  // The player's own paks (id1's pak0.pak and pak1.pak, mission packs,
+  // rerelease), copied into this browser's storage from the Game data
+  // panel, load in place of the URL the game would fetch: the site serves
+  // no pak of id's (see src/userdata.ts)
+  await UD_MountPaks();
+
+  // Load id1's pak0.pak, then pak1.pak (registered) and so on if present.
+  // LibreQuake (?base=librequake) has no paks, only loose files.
+  Sys_Printf("Loading pak files...\n");
+  const pakCount = await COM_AddPakSequence(
+    id1dir + "/pak0.pak",
+    setProgress,
+  );
+  if (pakCount > 0) {
+    Sys_Printf(pakCount + " pak file(s) loaded\n");
+  } else {
+    if (base !== "librequake") {
+      Sys_Printf(
+        "Warning: id's pak0.pak is not in this browser - add it in " +
+          "Options, Game data\n",
+      );
+    }
+  }
+
+  // common.c COM_InitFilesystem: the mission pack's or -game directory
+  // after id1, so its progs.dat, gfx.wad and maps are found first. Taken
+  // from the arguments, not the flags: -quoth sets the hipnotic flag but
+  // mounts only quoth. A directory must have a pak0.pak: HTTP has no
+  // directory listing, so without one a mistyped name would quietly play
+  // id1 (Ironwail stops on a missing directory too).
+  const gameDirs = [];
+  for (const dir of COM_GameDirArgs(parms.argv)) {
+    if (await COM_AddGameDirectory(basedir + "/" + dir, setProgress) === 0) {
+      Sys_Error(
+        basedir + "/" + dir + "/pak0.pak not found. The game directory " +
+          dir + " needs its pak0.pak there.",
+      );
+    }
+    gameDirs.push(basedir + "/" + dir);
+  }
+
+  // Loose files (custom maps) from the game directory, then id1's, then
+  // static/ where this port has always kept them
+  const looseDirs = [...gameDirs, id1dir];
+  if (id1dir !== "static") looseDirs.push("static");
+  COM_SetLooseFileBasePaths(looseDirs.map((dir) => dir + "/"));
+
+  // CD tracks play from music/trackNN.ogg or .mp3 (QuakeSpasm/Ironwail
+  // BGM_PlayCDtrack), looked up in the game directory first, then in
+  // id1's (static/, or static/rerelease/id1)
+  const musicDirs = [...gameDirs, id1dir];
+  CDAudio_SetTrackURLProvider((track) => CDAudio_TrackURLs(track, musicDirs));
+
+  // Register browser remote transports and client host before Host_Init
+  NET_RegisterBrowserTransports();
+  // The Renderer port (docs/engine-interfaces.md 2.5), plus the three.js
+  // camera and scene for WebXR. Not `renderer`: that is vid.ts's device.
+  const browserRenderer = R_CreateBrowserRenderer();
+  const clhost = CL_Host_Register({
+    vid,
+    renderer: browserRenderer.renderer,
+    // Quake's client half: its menus, HUD and temp entities
+    game: quakeClientGame,
+    getPaletteTable: () => d_8to24table,
+    VID_Init,
+    VID_Shutdown,
+    IN_Init,
+    IN_Commands,
+    IN_UpdateTouch,
+    IN_RequestPointerLock,
+    IN_Shutdown,
+    CDAudio_Init,
+    CDAudio_Update,
+    CDAudio_Shutdown,
+    isXRActive,
+    RTCLobby_ServerShutdown,
+    autosave: {
+      Autosave_Consume,
+      Autosave_OfferDecision,
+      Autosave_ReadMeta,
+      AUTOSAVE_SLOT,
+      Autosave_WriteMeta,
+    },
+  });
+
+  // Opt-in WebMCP (webmcp.ts): registered before Host_Init so its saved
+  // value is loaded before the config runs
+  Cvar_RegisterVariable(webmcp);
+
+  await Host_Init(parms, quakeGame, clhost);
+  UD_Init();
+
+  // Remove loading overlay
+  if (loadingOverlay) {
+    loadingOverlay.remove();
+  }
+
+  // Preload custom menu images
+  try {
+    await Draw_CachePicFromPNG("gfx/mainmenu_ext.lmp", "static/mainmenu.png");
+    Sys_Printf("Loaded custom menu images\n");
+  } catch {
+    Sys_Printf("Warning: Could not load custom menu images\n");
+  }
+
+  // Check URL parameters for auto-join
+  const roomId = urlParams.get("room");
+
+  if (roomId) {
+    // ?server= or the default lobby, over WebTransport or WebSocket
+    // (see NET_UseWebSocket). NET_LobbyServer checks the lobby and
+    // NET_LobbyJoinURL encodes the room id, so a crafted link can't end
+    // the quoted argument and run commands.
+    const connectUrl = NET_LobbyJoinURL(NET_LobbyServer(), roomId);
+    if (connectUrl !== null) {
+      Sys_Printf("Auto-joining room: %s\n", roomId);
+      Cbuf_AddText('connect "' + connectUrl + '"\n');
+    } else {
+      Sys_Printf(
+        "Not auto-joining: ?server= is not a valid lobby address (wts://, https://, or ws:// or wss:// with a path)\n",
+      );
+    }
+  }
+
+  // Initialize WebXR (creates rig, offers VR session — must be after Host_Init)
+  XR_Init(browserRenderer.scene);
+
+  Agent_ExposeAPI();
+  WebMCP_Frame();
+  if (urlCfg.agent !== null) Agent_Attach(urlCfg.agent);
+  if (urlCfg.map !== null && roomId === null) {
+    Agent_NewGame(urlCfg.map, urlCfg.skill).catch((e) => console.error(e));
+  }
+
+  // Expose for debugging
+  window.Cbuf_AddText = Cbuf_AddText;
+  window.cls = cls;
+  window.cl = cl;
+  window.sv = sv;
+  window.scene = browserRenderer.scene;
+  Object.defineProperty(window, "camera", {
+    get: () => browserRenderer.camera,
+  });
+  Object.defineProperty(window, "renderer", {
+    get: () => vid_state.renderer,
+  });
+
+  let oldtime = performance.now() / 1000;
+
+  // The browser's frame loop (agent lockstep runs its own tics, and its
+  // callers get their errors). VID_StartFrameLoop
+  // drives it from renderer.setAnimationLoop (requestAnimationFrame, which
+  // Three.js swaps for the XR session's during WebXR) or, with vid_vsync 0,
+  // from an uncapped loop (src/vid_vsync.ts). While a room's host tab is
+  // hidden, or its animation frames stall, src/host_hidden.ts runs the same
+  // function from a Worker's ticks, so all of them share one clock.
+  // timestamp is in ms; returns false when it ran no frame. host_guard.ts
+  // keeps a throw from ending any of them.
+  const guardedHostFrame = HostGuard_Create();
+  const frame = function (timestamp) {
+    const newtime = timestamp / 1000;
+    const time = newtime - oldtime;
+    // A frame's timestamp can be older than the last hidden tick, and a
+    // switch between the vsync loops can hand over one a little older than
+    // the last frame. Not false: the uncapped loop carries on.
+    if (time < 0) return true;
+    oldtime = newtime;
+
+    // Before the lockstep check, so the webmcp cvar applies in lockstep too
+    WebMCP_Frame();
+
+    // In lockstep the agent runs the frames (src/agent.ts Agent_Step)
+    if (Agent_Lockstep()) return false;
+
+    return guardedHostFrame(time);
+  };
+  const loopFrame = HostHidden_Init(frame);
+  VID_StartFrameLoop(
+    vid_state.renderer,
+    loopFrame,
+    () => VID_UncappedInterval(host_maxfps.value, cls.timedemo === true),
+  );
 }
