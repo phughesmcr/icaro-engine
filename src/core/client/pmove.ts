@@ -299,6 +299,7 @@ export interface pm_hull_t {
   lastclipnode: number;
 }
 
+/** the box hull, whose clipnodes PM_InitBoxHull rewrites */
 interface pm_box_hull_t {
   clipnodes: { planenum: number; children: number[] }[];
   planes: { type: number; normal: Float32Array; dist: number }[];
