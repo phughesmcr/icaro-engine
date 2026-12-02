@@ -1,4 +1,3 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/gl_model.c -- what the model cache (model.ts) and the
 // per-format loaders (mod_brush.ts, mod_alias.ts, mod_sprite.ts) share: the
 // known-model table (Mod_FindName), the PVS rows (Mod_AllocVisBuffers,
@@ -8,6 +7,13 @@
 // them, to call the loader for each format).
 
 import { model_t } from "./mod_types.ts";
+import type {
+  aliashdr_t,
+  mleaf_t,
+  msurface_t,
+  texture_t,
+} from "./mod_types.ts";
+import type { GpuTexture } from "./render_port.ts";
 import { Sys_Error } from "../platform/sys.ts";
 import { Con_Printf } from "./common.ts";
 import { model_state } from "./model_state.ts";
@@ -17,31 +23,31 @@ import { model_state } from "./model_state.ts";
 // before Host_Init (was isDedicated, cls.state === ca_dedicated).
 let _loadClientAssets = true;
 
-export function Mod_SetLoadClientAssets(load) {
+export function Mod_SetLoadClientAssets(load: boolean): void {
   _loadClientAssets = load;
 }
 
-export function Mod_LoadClientAssets() {
+export function Mod_LoadClientAssets(): boolean {
   return _loadClientAssets;
 }
 
 /** Whether a renderer will draw what loads: build draw data (was !isDedicated). */
-export function Mod_HasUploader() {
+export function Mod_HasUploader(): boolean {
   return model_state.uploader !== null;
 }
 
 /** Delegates to the registered renderer's GL_LoadTexture, or null on CPU-only. */
 export function GL_LoadTexture(
-  name,
-  width,
-  height,
-  data,
-  mipmap,
-  alpha,
-  splitFullbright,
+  name: string,
+  width: number,
+  height: number,
+  data: Uint8Array,
+  mipmap: boolean,
+  alpha: boolean,
+  splitFullbright: boolean,
   keepBase = false,
   fence = false,
-) {
+): GpuTexture | null {
   if (model_state.uploader === null) return null;
   return model_state.uploader.loadTexture(
     name,
@@ -57,50 +63,65 @@ export function GL_LoadTexture(
 }
 
 /** Delegates to the registered renderer's GL_CheckAnisotropy. */
-export function GL_CheckAnisotropy(maxAnisotropy) {
+export function GL_CheckAnisotropy(maxAnisotropy: number): void {
   if (model_state.uploader === null) return;
   model_state.uploader.checkAnisotropy(maxAnisotropy);
 }
 
-export function Mod_LoadExternalTextureHook(texture, base, glow, mask) {
+export function Mod_LoadExternalTextureHook(
+  texture: GpuTexture | null,
+  base: string,
+  glow: string | null,
+  mask: boolean,
+): void {
   if (model_state.uploader === null || texture === null) return;
   model_state.uploader.loadExternalTexture(texture, base, glow, mask);
 }
 
-export function Mod_LoadExternalSkinHook(texture, name) {
+export function Mod_LoadExternalSkinHook(
+  texture: GpuTexture | null,
+  name: string,
+): void {
   if (model_state.uploader === null || texture === null) return;
   model_state.uploader.loadExternalSkin(texture, name);
 }
 
-export function Mod_SubdivideSurfaceHook(s) {
+export function Mod_SubdivideSurfaceHook(s: msurface_t): void {
   if (model_state.uploader === null) return;
   model_state.uploader.subdivideSurface(s);
 }
 
-export function Mod_MakeAliasModelDisplayListsHook(mod, hdr) {
+export function Mod_MakeAliasModelDisplayListsHook(
+  mod: model_t,
+  hdr: aliashdr_t,
+): void {
   if (model_state.uploader === null) return;
   model_state.uploader.makeAliasModelDisplayLists(mod, hdr);
 }
 
-export function Mod_LoadMD5MeshModelHook(mod, meshText, animText) {
+export function Mod_LoadMD5MeshModelHook(
+  mod: model_t,
+  meshText: string,
+  animText: string | null,
+): aliashdr_t | null {
   if (model_state.uploader === null) return null;
   return model_state.uploader.loadMD5MeshModel(mod, meshText, animText);
 }
 
-export function Mod_InitSkyHook(tx) {
+export function Mod_InitSkyHook(tx: texture_t): void {
   if (model_state.uploader === null) return;
   model_state.uploader.initSky(tx);
 }
 
-export function Mod_GetNoVis() {
+export function Mod_GetNoVis(): number {
   return model_state.uploader !== null ? model_state.uploader.novis() : 0;
 }
 
-export function Mod_GetFullbright() {
+export function Mod_GetFullbright(): number {
   return model_state.uploader !== null ? model_state.uploader.fullbright() : 0;
 }
 
-export function Mod_GetNoLerpList() {
+export function Mod_GetNoLerpList(): string {
   return model_state.uploader !== null ? model_state.uploader.nolerpList() : "";
 }
 
@@ -113,7 +134,7 @@ let mod_novis = new Uint8Array(0);
 // 525 brush submodels. Only the first 512 are allocated up front; Mod_FindName
 // adds the rest on demand.
 const MAX_MOD_KNOWN = 2048;
-export const mod_known = [];
+export const mod_known: model_t[] = [];
 // mod_numknown is model_state's (model_state.ts)
 
 // Initialize mod_known array
@@ -125,7 +146,7 @@ for (let i = 0; i < 512; i++) {
 let decompressed = new Uint8Array(0);
 
 /** Mod_Init's memset of mod_novis */
-export function Mod_InitNoVis() {
+export function Mod_InitNoVis(): void {
   mod_novis.fill(0xff);
 }
 
@@ -135,7 +156,7 @@ export function Mod_InitNoVis() {
 // The rows only grow, so a row handed out for an earlier model stays valid
 // in length. Called at load time from Mod_LoadLeafs.
 
-export function Mod_AllocVisBuffers(numleafs) {
+export function Mod_AllocVisBuffers(numleafs: number): void {
   const row = (numleafs + 7) >> 3;
   if (row > decompressed.length) {
     decompressed = new Uint8Array(row);
@@ -152,11 +173,11 @@ export function Mod_AllocVisBuffers(numleafs) {
 // Mod_CheckWaterVis passes the visleafs count (see there).
 
 export function Mod_DecompressVis(
-  _in,
-  inOffset,
-  model,
-  numleafs = model.numleafs,
-) {
+  _in: Uint8Array | null,
+  inOffset: number,
+  model: model_t,
+  numleafs: number = model.numleafs,
+): Uint8Array {
   const row = (numleafs + 7) >> 3;
   let outIdx = 0;
 
@@ -229,8 +250,8 @@ export function Mod_DecompressVis(
 
 // Mod_LeafPVS
 
-export function Mod_LeafPVS(leaf, model) {
-  if (leaf === model.leafs[0]) {
+export function Mod_LeafPVS(leaf: mleaf_t, model: model_t): Uint8Array {
+  if (leaf === model.leafs![0]) {
     if (((model.numleafs + 7) >> 3) > mod_novis.length) {
       Mod_AllocVisBuffers(model.numleafs); // model built without Mod_LoadLeafs
     }
@@ -245,7 +266,7 @@ export function Mod_LeafPVS(leaf, model) {
 
 // Mod_FindName
 
-export function Mod_FindName(name) {
+export function Mod_FindName(name: string): model_t {
   if (!name || name.length === 0) {
     Sys_Error("Mod_ForName: NULL name");
   }
@@ -275,7 +296,11 @@ export function Mod_FindName(name) {
 
 // Helper: read a null-terminated string from Uint8Array
 
-export function readString(bytes, offset, maxLen) {
+export function readString(
+  bytes: ArrayLike<number>,
+  offset: number,
+  maxLen: number,
+): string {
   let s = "";
   for (let i = 0; i < maxLen; i++) {
     const c = bytes[offset + i];

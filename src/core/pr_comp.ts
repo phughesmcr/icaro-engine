@@ -1,4 +1,3 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/pr_comp.h -- defs shared with qcc
 
 // type definitions (C: typedef int func_t; typedef int string_t;)
@@ -106,8 +105,7 @@ export const OP_BITOR = 65;
 
 // dstatement_t - bytecode statement
 export class dstatement_t {
-  // Types only (declare: no emitted fields), for 5T0's typed progs.ts;
-  // pr_comp.ts itself is typed in step 5T1.
+  // declare: typed fields without emitted class fields (5T0)
   declare op: number;
   declare a: number;
   declare b: number;
@@ -126,6 +124,10 @@ export const DEF_SAVEGLOBAL = 1 << 15;
 
 // ddef_t - definition of a global or field
 export class ddef_t {
+  declare type: number;
+  declare ofs: number;
+  declare s_name: number;
+
   constructor() {
     this.type = 0; // unsigned short - if DEF_SAVEGLOBAL bit is set, needs saving
     this.ofs = 0; // unsigned short
@@ -137,6 +139,15 @@ export const MAX_PARMS = 8;
 
 // dfunction_t - QuakeC function definition
 export class dfunction_t {
+  declare first_statement: number;
+  declare parm_start: number;
+  declare locals: number;
+  declare profile: number;
+  declare s_name: number;
+  declare s_file: number;
+  declare numparms: number;
+  declare parm_size: Uint8Array;
+
   constructor() {
     this.first_statement = 0; // int - negative numbers are builtins
     this.parm_start = 0; // int
@@ -156,6 +167,22 @@ export const PROG_VERSION = 6;
 
 // dprograms_t - progs.dat file header
 export class dprograms_t {
+  declare version: number;
+  declare crc: number;
+  declare ofs_statements: number;
+  declare numstatements: number;
+  declare ofs_globaldefs: number;
+  declare numglobaldefs: number;
+  declare ofs_fielddefs: number;
+  declare numfielddefs: number;
+  declare ofs_functions: number;
+  declare numfunctions: number;
+  declare ofs_strings: number;
+  declare numstrings: number;
+  declare ofs_globals: number;
+  declare numglobals: number;
+  declare entityfields: number;
+
   constructor() {
     this.version = 0;
     this.crc = 0; // check of header file

@@ -1,16 +1,22 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/net_loop.c + net_loop.h -- loopback network driver
 
 import { Con_Printf, SZ_Clear, SZ_Write } from "./common.ts";
 import { Sys_Error } from "../platform/sys.ts";
-import { hostcache, hostname, NET_MAXMESSAGE, net_message } from "./net.ts";
+import {
+  hostcache,
+  hostname,
+  NET_MAXMESSAGE,
+  net_message,
+  type qsocket_t,
+} from "./net.ts";
+import type { SizeBufLike } from "../platform/net_framing.ts";
 import { net_state } from "./net_state.ts";
 import { server_context } from "./server_context.ts";
 import { NET_NewQSocket } from "./net_qsocket.ts";
 
 let localconnectpending = false;
-let loop_client = null;
-let loop_server = null;
+let loop_client: qsocket_t | null = null;
+let loop_server: qsocket_t | null = null;
 
 /**
  * Deliberate deviation: C's loopback queue is NET_MAXMESSAGE bytes, and
@@ -24,24 +30,24 @@ let loop_server = null;
  */
 export const LOOP_QUEUE_BYTES = 2 * NET_MAXMESSAGE + 8;
 
-function Loop_SizeQueue(sock) {
+function Loop_SizeQueue(sock: qsocket_t): void {
   if (sock.receiveMessage.length < LOOP_QUEUE_BYTES) {
     sock.receiveMessage = new Uint8Array(LOOP_QUEUE_BYTES);
   }
 }
 
-export function Loop_Init() {
+export function Loop_Init(): number {
   // In browser, we always support loopback (not dedicated)
   return 0;
 }
 
-export function Loop_Shutdown() {
+export function Loop_Shutdown(): void {
 }
 
-export function Loop_Listen(_state) {
+export function Loop_Listen(_state: boolean): void {
 }
 
-export function Loop_SearchForHosts(_xmit) {
+export function Loop_SearchForHosts(_xmit: boolean): void {
   const { sv, svs } = server_context;
   if (sv === null || !sv.active) {
     return;
@@ -64,7 +70,7 @@ export function Loop_SearchForHosts(_xmit) {
  * Web-only: whether sock is the client end of the loopback connection, the
  * one a local game (single-player, or a room this browser hosts) uses.
  */
-export function Loop_IsClientSocket(sock) {
+export function Loop_IsClientSocket(sock: qsocket_t | null): boolean {
   return loop_client !== null && sock === loop_client;
 }
 
@@ -73,11 +79,11 @@ export function Loop_IsClientSocket(sock) {
  * client_t of the player at this machine (single-player, or the host of a room
  * this browser runs). Every other client came in over a network driver.
  */
-export function Loop_IsServerSocket(sock) {
+export function Loop_IsServerSocket(sock: qsocket_t | null): boolean {
   return loop_server !== null && sock === loop_server;
 }
 
-export function Loop_Connect(host) {
+export function Loop_Connect(host: string | null): qsocket_t | null {
   if (host !== "local") {
     return null;
   }
@@ -120,26 +126,30 @@ export function Loop_Connect(host) {
   return loop_client;
 }
 
-export function Loop_CheckNewConnections() {
+export function Loop_CheckNewConnections(): qsocket_t | null {
   if (!localconnectpending) {
     return null;
   }
 
   localconnectpending = false;
-  loop_server.sendMessageLength = 0;
-  loop_server.receiveMessageLength = 0;
-  loop_server.canSend = true;
-  loop_client.sendMessageLength = 0;
-  loop_client.receiveMessageLength = 0;
-  loop_client.canSend = true;
-  return loop_server;
+  // Loop_Connect made both ends before it set localconnectpending (C reads
+  // them unchecked too)
+  const server = loop_server!;
+  const client = loop_client!;
+  server.sendMessageLength = 0;
+  server.receiveMessageLength = 0;
+  server.canSend = true;
+  client.sendMessageLength = 0;
+  client.receiveMessageLength = 0;
+  client.canSend = true;
+  return server;
 }
 
-function IntAlign(value) {
+function IntAlign(value: number): number {
   return (value + (4 - 1)) & (~(4 - 1)); // sizeof(int) = 4
 }
 
-export function Loop_GetMessage(sock) {
+export function Loop_GetMessage(sock: qsocket_t): number {
   if (sock.receiveMessageLength === 0) {
     return 0;
   }
@@ -162,19 +172,22 @@ export function Loop_GetMessage(sock) {
     );
   }
 
-  if (sock.driverdata != null && ret === 1) {
-    sock.driverdata.canSend = true;
+  // C: ((qsocket_t *)sock->driverdata)->canSend, the other end of the pair
+  const peer = sock.driverdata as qsocket_t | null;
+  if (peer != null && ret === 1) {
+    peer.canSend = true;
   }
 
   return ret;
 }
 
-export function Loop_SendMessage(sock, data) {
+export function Loop_SendMessage(sock: qsocket_t, data: SizeBufLike): number {
   if (!sock.driverdata) {
     return -1;
   }
 
-  const peer = sock.driverdata;
+  // C: (qsocket_t *)sock->driverdata, the other end of the pair
+  const peer = sock.driverdata as qsocket_t;
   const bufferLength = peer.receiveMessageLength;
 
   if ((bufferLength + data.cursize + 4) > LOOP_QUEUE_BYTES) {
@@ -204,12 +217,15 @@ export function Loop_SendMessage(sock, data) {
   return 1;
 }
 
-export function Loop_SendUnreliableMessage(sock, data) {
+export function Loop_SendUnreliableMessage(
+  sock: qsocket_t,
+  data: SizeBufLike,
+): number {
   if (!sock.driverdata) {
     return -1;
   }
 
-  const peer = sock.driverdata;
+  const peer = sock.driverdata as qsocket_t;
   const bufferLength = peer.receiveMessageLength;
 
   if ((bufferLength + data.cursize + 4) > NET_MAXMESSAGE) {
@@ -237,20 +253,21 @@ export function Loop_SendUnreliableMessage(sock, data) {
   return 1;
 }
 
-export function Loop_CanSendMessage(sock) {
+export function Loop_CanSendMessage(sock: qsocket_t): boolean {
   if (!sock.driverdata) {
     return false;
   }
   return sock.canSend;
 }
 
-export function Loop_CanSendUnreliableMessage(_sock) {
+export function Loop_CanSendUnreliableMessage(_sock: qsocket_t): boolean {
   return true;
 }
 
-export function Loop_Close(sock) {
-  if (sock.driverdata != null) {
-    sock.driverdata.driverdata = null;
+export function Loop_Close(sock: qsocket_t): void {
+  const peer = sock.driverdata as qsocket_t | null;
+  if (peer != null) {
+    peer.driverdata = null;
   }
 
   sock.receiveMessageLength = 0;

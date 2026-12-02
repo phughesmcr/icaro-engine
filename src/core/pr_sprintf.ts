@@ -1,4 +1,3 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: Ironwail Quake/pr_cmds.c (PF_sprintf_internal, from
 // DarkPlaces' VM_sprintf), plus the C printf conversions it hands to
 // q_snprintf. Not in id's Quake: this backs the sprintf (#627) extension
@@ -20,14 +19,14 @@ const MAX_JS_DIGITS = 100;
 
 // C's (int) and (unsigned int) casts of a float. Out-of-range values are
 // undefined in C; x86 gives INT_MIN for (int), so we do too.
-export function Q_FloatToInt(f) {
+export function Q_FloatToInt(f: number): number {
   if (!(f > -2147483649 && f < 2147483648)) {
     return -2147483648;
   }
   return Math.trunc(f) | 0;
 }
 
-function Q_FloatToUint(f) {
+function Q_FloatToUint(f: number): number {
   if (!Number.isFinite(f)) {
     return 0;
   }
@@ -40,11 +39,11 @@ function Q_FloatToUint(f) {
 // RangeError past the JS string limit).
 const FILL_MAX = 65536;
 
-function fill(ch, n) {
+function fill(ch: string, n: number): string {
   return ch.repeat(Math.min(n, FILL_MAX));
 }
 
-function pad(s, width, flags) {
+function pad(s: string, width: number, flags: number): string {
   if (s.length >= width) {
     return s;
   }
@@ -55,7 +54,14 @@ function pad(s, width, flags) {
 }
 
 // sign, then zeros up to width, then digits (C's '0' flag)
-function padNumber(sign, prefix, digits, width, flags, zeroAllowed) {
+function padNumber(
+  sign: string,
+  prefix: string,
+  digits: string,
+  width: number,
+  flags: number,
+  zeroAllowed: boolean,
+): string {
   const len = sign.length + prefix.length + digits.length;
   if (
     (flags & PRINTF_ZEROPAD) && !(flags & PRINTF_LEFT) && zeroAllowed &&
@@ -66,7 +72,7 @@ function padNumber(sign, prefix, digits, width, flags, zeroAllowed) {
   return pad(sign + prefix + digits, width, flags);
 }
 
-function signOf(negative, flags) {
+function signOf(negative: boolean, flags: number): string {
   if (negative) {
     return "-";
   }
@@ -80,7 +86,7 @@ function signOf(negative, flags) {
 }
 
 // %f body for a non-negative finite value
-function fixedDigits(v, prec) {
+function fixedDigits(v: number, prec: number): string {
   if (v >= 1e21) { // toFixed switches to exponent form; doubles this big are integers
     return BigInt(v).toString() + (prec > 0 ? "." + fill("0", prec) : "");
   }
@@ -91,7 +97,7 @@ function fixedDigits(v, prec) {
 }
 
 // %e body for a non-negative finite value: mantissa and a two-digit exponent
-function expDigits(v, prec, upper) {
+function expDigits(v: number, prec: number, upper: boolean): string {
   const p = Math.min(prec, MAX_JS_DIGITS);
   let s = v.toExponential(p);
   const e = s.indexOf("e");
@@ -106,7 +112,7 @@ function expDigits(v, prec, upper) {
   return s;
 }
 
-function stripZeros(s) {
+function stripZeros(s: string): string {
   // remove trailing zeros after a decimal point, and the point if bare
   const e = s.search(/[eE]/);
   let mant = e >= 0 ? s.slice(0, e) : s;
@@ -126,7 +132,13 @@ function stripZeros(s) {
  * from zero where glibc rounds them to even (printf( "%.0f", 2.5 ) gives "2"
  * in C and "3" here); other values match.
  */
-export function Q_FormatFloat(conv, flags, width, precision, v) {
+export function Q_FormatFloat(
+  conv: string,
+  flags: number,
+  width: number,
+  precision: number,
+  v: number,
+): string {
   const upper = conv === "E" || conv === "F" || conv === "G";
   const negative = v < 0 || Object.is(v, -0);
   const sign = signOf(negative, flags);
@@ -145,7 +157,7 @@ export function Q_FormatFloat(conv, flags, width, precision, v) {
 
   const a = Math.abs(v);
   const prec = precision < 0 ? 6 : precision;
-  let body;
+  let body: string;
 
   switch (conv) {
     case "f":
@@ -194,9 +206,15 @@ export function Q_FormatFloat(conv, flags, width, precision, v) {
 }
 
 /** C printf %d %i (signed) and %o %u %x %X (unsigned) of one 32-bit integer */
-export function Q_FormatInt(conv, flags, width, precision, v) {
+export function Q_FormatInt(
+  conv: string,
+  flags: number,
+  width: number,
+  precision: number,
+  v: number,
+): string {
   let negative = false;
-  let digits;
+  let digits: string;
   let prefix = "";
 
   switch (conv) {
@@ -240,7 +258,7 @@ export function Q_FormatInt(conv, flags, width, precision, v) {
   return padNumber(sign, prefix, digits, width, flags, precision < 0);
 }
 
-function Con_Warning(msg) {
+function Con_Warning(msg: string): void {
   Con_Printf("%s", "Warning: " + msg);
 }
 
@@ -248,35 +266,39 @@ function Con_Warning(msg) {
  * Formats the QuakeC arguments from firstarg on with the format s, and
  * returns the result cut to outbuflen - 1 characters.
  */
-export function PF_sprintf_internal(s, firstarg, outbuflen) {
+export function PF_sprintf_internal(
+  s: string,
+  firstarg: number,
+  outbuflen: number,
+): string {
   let o = "";
   let argpos = firstarg;
   let i = 0;
   const max = outbuflen - 1;
 
-  const GETARG_FLOAT = (a) =>
+  const GETARG_FLOAT = (a: number): number =>
     (a >= firstarg && a < qcvm.pr_argc) ?
-      qcvm.pr_globals_float[OFS_PARM0 + 3 * a] :
+      qcvm.pr_globals_float![OFS_PARM0 + 3 * a] :
       0;
-  const GETARG_INT = (a) =>
+  const GETARG_INT = (a: number): number =>
     (a >= firstarg && a < qcvm.pr_argc) ?
-      qcvm.pr_globals_int[OFS_PARM0 + 3 * a] :
+      qcvm.pr_globals_int![OFS_PARM0 + 3 * a] :
       0;
-  const GETARG_STRING = (a) =>
+  const GETARG_STRING = (a: number): string =>
     (a >= firstarg && a < qcvm.pr_argc) ?
-      PR_GetString(qcvm.pr_globals_int[OFS_PARM0 + 3 * a]) :
+      PR_GetString(qcvm.pr_globals_int![OFS_PARM0 + 3 * a]) :
       "";
-  const GETARG_VECTOR = (a, j) =>
+  const GETARG_VECTOR = (a: number, j: number): number =>
     (a >= firstarg && a < qcvm.pr_argc) ?
-      qcvm.pr_globals_float[OFS_PARM0 + 3 * a + j] :
+      qcvm.pr_globals_float![OFS_PARM0 + 3 * a + j] :
       0;
-  const GETARG_INTVECTOR = (a, j) =>
+  const GETARG_INTVECTOR = (a: number, j: number): number =>
     (a >= firstarg && a < qcvm.pr_argc) ?
-      qcvm.pr_globals_int[OFS_PARM0 + 3 * a + j] :
+      qcvm.pr_globals_int![OFS_PARM0 + 3 * a + j] :
       0;
 
   // strtol at i: [ value, index after the digits ]
-  const strtol = () => {
+  const strtol = (): [number, number] => {
     let j = i;
     while (j < s.length && s[j] >= "0" && s[j] <= "9") {
       j++;
@@ -284,7 +306,7 @@ export function PF_sprintf_internal(s, firstarg, outbuflen) {
     return [parseInt(s.slice(i, j), 10), j];
   };
 
-  const emit = (str) => {
+  const emit = (str: string): void => {
     if (o.length < max) {
       o += str.slice(0, max - o.length);
     }
@@ -529,7 +551,7 @@ export function PF_sprintf_internal(s, firstarg, outbuflen) {
       case "v":
       case "V": {
         const g = conv === "v" ? "g" : "G";
-        const parts = [];
+        const parts: string[] = [];
         for (let j = 0; j < 3; j++) {
           parts.push(
             Q_FormatFloat(

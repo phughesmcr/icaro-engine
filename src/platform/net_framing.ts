@@ -14,6 +14,40 @@ export interface SizeBufLike {
   cursize: number;
 }
 
+/**
+ * net.h qsocket_t, as the drivers and the port see it (core/net.ts's
+ * qsocket_t implements it).
+ */
+export interface QSocket {
+  next: QSocket | null;
+  connecttime: number;
+  lastMessageTime: number;
+  lastSendTime: number;
+  disconnected: boolean;
+  /** web-only: NET_GetMessage/NET_Send* saw the connection die */
+  lost: boolean;
+  canSend: boolean;
+  sendNext: boolean;
+  driver: number;
+  landriver: number;
+  socket: number;
+  /** the driver's own connection state (C: void *driverdata) */
+  driverdata: unknown;
+  ackSequence: number;
+  hasAck: boolean;
+  sendSequence: number;
+  unreliableSendSequence: number;
+  sendMessageLength: number;
+  sendMessage: Uint8Array;
+  receiveSequence: number;
+  unreliableReceiveSequence: number;
+  receiveMessageLength: number;
+  receiveMessage: Uint8Array;
+  addr: unknown;
+  address: string;
+  maxdatagram: number;
+}
+
 export interface HandshakeReply {
   version: number;
   status: number;
@@ -35,17 +69,13 @@ export type WTCertHashInput =
 export interface NetPort {
   conPrintf: (fmt: string, ...args: unknown[]) => void;
   conDPrintf: (fmt: string, ...args: unknown[]) => void;
-  szClear: (buf: SizeBufLike | null | undefined) => void;
-  szWrite: (
-    buf: SizeBufLike | null | undefined,
-    data: ArrayLike<number>,
-    length: number,
-  ) => void;
+  szClear: (buf: SizeBufLike) => void;
+  szWrite: (buf: SizeBufLike, data: ArrayLike<number>, length: number) => void;
   getDriverLevel: () => number;
-  newQSocket: (pending?: number) => unknown;
-  freeQSocket: (sock: unknown) => void;
+  newQSocket: (pending?: number) => QSocket | null;
+  freeQSocket: (sock: QSocket) => void;
   quietConnect: () => boolean;
-  lobbyVerifyError: (reason: string) => unknown;
+  lobbyVerifyError: (data: Uint8Array) => unknown;
   setTransportUnreachable: (v: boolean) => void;
   webSocketFallbackAvailable: () => boolean;
   clcDisconnect: number;
@@ -234,9 +264,9 @@ export const net_port: NetPort = {
   },
   getDriverLevel: () => 0,
   newQSocket: (_pending = 0) => null,
-  freeQSocket: (_sock: unknown) => {},
+  freeQSocket: (_sock: QSocket) => {},
   quietConnect: () => false,
-  lobbyVerifyError: (_reason: string) => null,
+  lobbyVerifyError: (_data: Uint8Array) => null,
   setTransportUnreachable: (_v: boolean) => {},
   webSocketFallbackAvailable: () => false,
   clcDisconnect: 2,

@@ -1,4 +1,3 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/gl_model.c (BRUSHMODEL LOADING), with BSP2 from
 // Ironwail gl_model.c
 // Parses a .bsp into model_t data. Textures, sky layers and warp polygons
@@ -15,6 +14,7 @@ import {
   mleaf_t,
   mnode_t,
   mod_brush,
+  type model_t,
   mplane_t,
   MSURFACE_SLAB_BYTES,
   msurface_t,
@@ -86,7 +86,7 @@ import {
 import { model_state } from "./model_state.ts";
 
 // mod_base: Uint8Array - the raw file bytes of the BSP currently being loaded
-let mod_base = null;
+let mod_base: Uint8Array | null = null;
 
 // Q1BSPX_Setup / Q1BSPX_FindLump (Quakespasm-Spiked gl_model.c)
 
@@ -99,12 +99,18 @@ let mod_base = null;
 // BRUSHLIST, LIGHTGRID_OCTREE, ...) is ignored.
 const SIZEOF_BSPX_LUMP = 32;
 
+/** lump_t (bspfile.h), and a BSPX lump's fileofs and filelen */
+interface lump_t {
+  fileofs: number;
+  filelen: number;
+}
+
 // bspx_lumps: Map of lump name to { fileofs, filelen }, or null when the BSP
 // being loaded has no valid table
-let bspx_lumps = null;
+let bspx_lumps: Map<string, lump_t> | null = null;
 
-function Q1BSPX_Setup(lumps, filelen) {
-  const loadmodel = model_state.loadmodel;
+function Q1BSPX_Setup(lumps: lump_t[], filelen: number): void {
+  const loadmodel = model_state.loadmodel!;
   bspx_lumps = null;
 
   let misaligned = false;
@@ -127,23 +133,23 @@ function Q1BSPX_Setup(lumps, filelen) {
 
   // verify the header
   if (
-    mod_base[offs] !== 0x42 || mod_base[offs + 1] !== 0x53 ||
-    mod_base[offs + 2] !== 0x50 || mod_base[offs + 3] !== 0x58
+    mod_base![offs] !== 0x42 || mod_base![offs + 1] !== 0x53 ||
+    mod_base![offs + 2] !== 0x50 || mod_base![offs + 3] !== 0x58
   ) { // "BSPX"
     return;
   }
-  const view = new DataView(mod_base.buffer, mod_base.byteOffset);
+  const view = new DataView(mod_base!.buffer, mod_base!.byteOffset);
   const numlumps = view.getInt32(offs + 4, true);
   if (numlumps < 0 || offs + 8 + SIZEOF_BSPX_LUMP * numlumps > filelen) {
     return;
   }
 
-  const table = new Map();
+  const table = new Map<string, lump_t>();
   for (let i = 0; i < numlumps; i++) {
     const e = offs + 8 + i * SIZEOF_BSPX_LUMP;
     let name = "";
-    for (let j = 0; j < 24 && mod_base[e + j] !== 0; j++) {
-      name += String.fromCharCode(mod_base[e + j]);
+    for (let j = 0; j < 24 && mod_base![e + j] !== 0; j++) {
+      name += String.fromCharCode(mod_base![e + j]);
     }
     const fileofs = view.getInt32(e + 24, true);
     const len = view.getInt32(e + 28, true);
@@ -167,8 +173,7 @@ function Q1BSPX_Setup(lumps, filelen) {
   bspx_lumps = table;
 }
 
-/** @returns {{fileofs: number, filelen: number} | null} */
-function Q1BSPX_FindLump(lumpname) {
+function Q1BSPX_FindLump(lumpname: string): lump_t | null {
   if (bspx_lumps === null) {
     return null;
   }
@@ -215,8 +220,8 @@ const SIZEOF_DMODEL = 64; // float mins[3], maxs[3], origin[3], int headnode[4],
  * loads skyboxes instead). QuakeSpasm has no cvar for this (its
  * external_textures cvar is for Half-Life wads), so neither does Icaro.
  */
-function Mod_LoadExternalTexture(tx) {
-  const mapname = COM_StripExtension(model_state.loadmodel.name.substring(5));
+function Mod_LoadExternalTexture(tx: texture_t): void {
+  const mapname = COM_StripExtension(model_state.loadmodel!.name.substring(5));
   const c = tx.name.charAt(0);
   const liquid = c === "*" || c === "!";
   // this also replaces the '*' with a '#'
@@ -242,16 +247,16 @@ function Mod_LoadExternalTexture(tx) {
   Mod_LoadExternalTextureHook(tx.gl_texture, base, glow, false);
 }
 
-function Mod_LoadTextures(fileofs, filelen) {
-  const loadmodel = model_state.loadmodel;
+function Mod_LoadTextures(fileofs: number, filelen: number): void {
+  const loadmodel = model_state.loadmodel!;
   if (filelen === 0) {
     loadmodel.textures = null;
     return;
   }
 
   const view = new DataView(
-    mod_base.buffer,
-    mod_base.byteOffset + fileofs,
+    mod_base!.buffer,
+    mod_base!.byteOffset + fileofs,
     filelen,
   );
 
@@ -295,15 +300,15 @@ function Mod_LoadTextures(fileofs, filelen) {
     // miptex_t at mod_base + fileofs + dataofs
     const mtOfs = fileofs + dataofs;
     const mtView = new DataView(
-      mod_base.buffer,
-      mod_base.byteOffset + mtOfs,
+      mod_base!.buffer,
+      mod_base!.byteOffset + mtOfs,
       SIZEOF_MIPTEX,
     );
 
-    const name = readString(mod_base, mtOfs, 16);
+    const name = readString(mod_base!, mtOfs, 16);
     const width = mtView.getUint32(16, true);
     const height = mtView.getUint32(20, true);
-    const offsets = [];
+    const offsets: number[] = [];
     for (let j = 0; j < MIPLEVELS; j++) {
       offsets[j] = mtView.getUint32(24 + j * 4, true);
     }
@@ -351,7 +356,7 @@ function Mod_LoadTextures(fileofs, filelen) {
     }
 
     for (let j = 0; j < copy; j++) {
-      tx.pixels[j] = mod_base[mtOfs + SIZEOF_MIPTEX + j];
+      tx.pixels[j] = mod_base![mtOfs + SIZEOF_MIPTEX + j];
     }
 
     if (name.substring(0, 3) === "sky") {
@@ -394,8 +399,8 @@ function Mod_LoadTextures(fileofs, filelen) {
     }
 
     // find the number of frames in the animation
-    const anims = new Array(10).fill(null);
-    const altanims = new Array(10).fill(null);
+    const anims: (texture_t | null)[] = new Array(10).fill(null);
+    const altanims: (texture_t | null)[] = new Array(10).fill(null);
 
     let max = tx.name.charCodeAt(1);
     let altmax = 0;
@@ -490,8 +495,8 @@ function Mod_LoadTextures(fileofs, filelen) {
 // Without a good .lit, a BSPX RGBLIGHTING lump is the RGB data, as in
 // Quakespasm-Spiked (litfile then means "lightdata is RGB", whichever
 // source it came from).
-function Mod_LoadLighting(fileofs, filelen) {
-  const loadmodel = model_state.loadmodel;
+function Mod_LoadLighting(fileofs: number, filelen: number): void {
+  const loadmodel = model_state.loadmodel!;
   loadmodel.lightdata = null;
   loadmodel.litfile = false;
 
@@ -545,7 +550,7 @@ function Mod_LoadLighting(fileofs, filelen) {
     rgb !== null &&
     (filelen === 0 || (rgb.filelen !== 0 && rgb.filelen === filelen * 3))
   ) {
-    loadmodel.lightdata = mod_base.slice(
+    loadmodel.lightdata = mod_base!.slice(
       rgb.fileofs,
       rgb.fileofs + rgb.filelen,
     );
@@ -559,26 +564,26 @@ function Mod_LoadLighting(fileofs, filelen) {
   }
 
   loadmodel.lightdata = new Uint8Array(filelen);
-  loadmodel.lightdata.set(mod_base.subarray(fileofs, fileofs + filelen));
+  loadmodel.lightdata.set(mod_base!.subarray(fileofs, fileofs + filelen));
 }
 
 // Mod_LoadVisibility
 
-function Mod_LoadVisibility(fileofs, filelen) {
-  const loadmodel = model_state.loadmodel;
+function Mod_LoadVisibility(fileofs: number, filelen: number): void {
+  const loadmodel = model_state.loadmodel!;
   if (filelen === 0) {
     loadmodel.visdata = null;
     return;
   }
 
   loadmodel.visdata = new Uint8Array(filelen);
-  loadmodel.visdata.set(mod_base.subarray(fileofs, fileofs + filelen));
+  loadmodel.visdata.set(mod_base!.subarray(fileofs, fileofs + filelen));
 }
 
 // Mod_LoadEntities
 
-function Mod_LoadEntities(fileofs, filelen) {
-  const loadmodel = model_state.loadmodel;
+function Mod_LoadEntities(fileofs: number, filelen: number): void {
+  const loadmodel = model_state.loadmodel!;
   if (filelen === 0) {
     loadmodel.entities = null;
     return;
@@ -587,7 +592,7 @@ function Mod_LoadEntities(fileofs, filelen) {
   // Read as string
   let s = "";
   for (let i = 0; i < filelen; i++) {
-    const c = mod_base[fileofs + i];
+    const c = mod_base![fileofs + i];
     if (c === 0) break;
     s += String.fromCharCode(c);
   }
@@ -597,16 +602,16 @@ function Mod_LoadEntities(fileofs, filelen) {
 
 // Mod_LoadVertexes
 
-function Mod_LoadVertexes(fileofs, filelen) {
-  const loadmodel = model_state.loadmodel;
+function Mod_LoadVertexes(fileofs: number, filelen: number): void {
+  const loadmodel = model_state.loadmodel!;
   if (filelen % SIZEOF_DVERTEX) {
     Sys_Error("MOD_LoadBmodel: funny lump size in " + loadmodel.name);
   }
 
   const count = filelen / SIZEOF_DVERTEX;
   const view = new DataView(
-    mod_base.buffer,
-    mod_base.byteOffset + fileofs,
+    mod_base!.buffer,
+    mod_base!.byteOffset + fileofs,
     filelen,
   );
   const out = new Array(count);
@@ -629,8 +634,12 @@ function Mod_LoadVertexes(fileofs, filelen) {
 
 // bsp2 (Ironwail): read dledge_t, with unsigned int vertex numbers
 
-function Mod_LoadEdges(fileofs, filelen, bsp2 = false) {
-  const loadmodel = model_state.loadmodel;
+function Mod_LoadEdges(
+  fileofs: number,
+  filelen: number,
+  bsp2 = false,
+): void {
+  const loadmodel = model_state.loadmodel!;
   const size = bsp2 ? SIZEOF_DLEDGE : SIZEOF_DEDGE;
   if (filelen % size) {
     Sys_Error("MOD_LoadBmodel: funny lump size in " + loadmodel.name);
@@ -638,8 +647,8 @@ function Mod_LoadEdges(fileofs, filelen, bsp2 = false) {
 
   const count = filelen / size;
   const view = new DataView(
-    mod_base.buffer,
-    mod_base.byteOffset + fileofs,
+    mod_base!.buffer,
+    mod_base!.byteOffset + fileofs,
     filelen,
   );
   const out = new Array(count + 1);
@@ -668,16 +677,16 @@ function Mod_LoadEdges(fileofs, filelen, bsp2 = false) {
 
 // Mod_LoadSurfedges
 
-function Mod_LoadSurfedges(fileofs, filelen) {
-  const loadmodel = model_state.loadmodel;
+function Mod_LoadSurfedges(fileofs: number, filelen: number): void {
+  const loadmodel = model_state.loadmodel!;
   if (filelen % 4) {
     Sys_Error("MOD_LoadBmodel: funny lump size in " + loadmodel.name);
   }
 
   const count = filelen / 4;
   const view = new DataView(
-    mod_base.buffer,
-    mod_base.byteOffset + fileofs,
+    mod_base!.buffer,
+    mod_base!.byteOffset + fileofs,
     filelen,
   );
   const out = new Int32Array(count);
@@ -692,16 +701,16 @@ function Mod_LoadSurfedges(fileofs, filelen) {
 
 // Mod_LoadPlanes
 
-function Mod_LoadPlanes(fileofs, filelen) {
-  const loadmodel = model_state.loadmodel;
+function Mod_LoadPlanes(fileofs: number, filelen: number): void {
+  const loadmodel = model_state.loadmodel!;
   if (filelen % SIZEOF_DPLANE) {
     Sys_Error("MOD_LoadBmodel: funny lump size in " + loadmodel.name);
   }
 
   const count = filelen / SIZEOF_DPLANE;
   const view = new DataView(
-    mod_base.buffer,
-    mod_base.byteOffset + fileofs,
+    mod_base!.buffer,
+    mod_base!.byteOffset + fileofs,
     filelen,
   );
   const out = new Array(count * 2); // allocate 2x like C code
@@ -737,16 +746,16 @@ function Mod_LoadPlanes(fileofs, filelen) {
 
 // Mod_LoadTexinfo
 
-function Mod_LoadTexinfo(fileofs, filelen) {
-  const loadmodel = model_state.loadmodel;
+function Mod_LoadTexinfo(fileofs: number, filelen: number): void {
+  const loadmodel = model_state.loadmodel!;
   if (filelen % SIZEOF_TEXINFO) {
     Sys_Error("MOD_LoadBmodel: funny lump size in " + loadmodel.name);
   }
 
   const count = filelen / SIZEOF_TEXINFO;
   const view = new DataView(
-    mod_base.buffer,
-    mod_base.byteOffset + fileofs,
+    mod_base!.buffer,
+    mod_base!.byteOffset + fileofs,
     filelen,
   );
   const out = new Array(count);
@@ -807,8 +816,8 @@ function Mod_LoadTexinfo(fileofs, filelen) {
 
 const FLT_MAX = 3.4028234663852886e+38;
 
-function CalcSurfaceExtents(s) {
-  const loadmodel = model_state.loadmodel;
+function CalcSurfaceExtents(s: msurface_t): void {
+  const loadmodel = model_state.loadmodel!;
   // id seeds 999999 / -99999. Ironwail (gl_model.c CalcSurfaceExtents) uses
   // +/-FLT_MAX. Both give the same result for any face inside the old seeds
   // (any BSP29 map id could build, and every shipped map); only a face
@@ -816,11 +825,11 @@ function CalcSurfaceExtents(s) {
   let mins0 = FLT_MAX, mins1 = FLT_MAX;
   let maxs0 = -FLT_MAX, maxs1 = -FLT_MAX;
 
-  const tex = s.texinfo;
+  const tex = s.texinfo!;
   const vec0 = tex.vecs[0], vec1 = tex.vecs[1];
-  const surfedges = loadmodel.surfedges,
-    edges = loadmodel.edges,
-    vertexes = loadmodel.vertexes;
+  const surfedges = loadmodel.surfedges!,
+    edges = loadmodel.edges!,
+    vertexes = loadmodel.vertexes!;
 
   for (let i = 0; i < s.numedges; i++) {
     const e = surfedges[s.firstedge + i];
@@ -860,7 +869,7 @@ function CalcSurfaceExtents(s) {
 // Deliberate deviation, from Ironwail (gl_model.c Mod_TextureTypeFromName,
 // liquids only): which SURF_DRAW* liquid flag a '*' texture gets.
 
-export function Mod_LiquidFlagFromName(texname) {
+export function Mod_LiquidFlagFromName(texname: string): number {
   if (texname.startsWith("lava", 1)) return SURF_DRAWLAVA;
   if (texname.startsWith("slime", 1)) return SURF_DRAWSLIME;
   if (texname.startsWith("tele", 1)) return SURF_DRAWTELE;
@@ -878,11 +887,11 @@ export function Mod_LiquidFlagFromName(texname) {
 const SURF_DRAWLIQUIDS = SURF_DRAWWATER | SURF_DRAWTELE | SURF_DRAWSLIME |
   SURF_DRAWLAVA;
 
-function Mod_CheckWaterVis() {
-  const loadmodel = model_state.loadmodel;
+function Mod_CheckWaterVis(): void {
+  const loadmodel = model_state.loadmodel!;
   // clamped to the loaded leafs, so a bad visleafs count can't read past them
   const numclusters = loadmodel.numsubmodels > 0 ?
-    Math.min(loadmodel.submodels[0].visleafs, loadmodel.numleafs - 1) :
+    Math.min(loadmodel.submodels![0].visleafs, loadmodel.numleafs - 1) :
     0;
   let contentfound = 0;
   let contenttransparent = 0;
@@ -897,7 +906,7 @@ function Mod_CheckWaterVis() {
   // pvs is 1-based. leaf 0 sees all (the solid leaf).
   // leaf 0 has no pvs, and does not appear in other leafs either.
   for (let i = 0; i < numclusters; i++) {
-    const leaf = loadmodel.leafs[i + 1];
+    const leaf = loadmodel.leafs![i + 1];
     let contenttype = 0;
     if (leaf.contents < 0) {
       hascontents |= 1 << -leaf.contents;
@@ -909,11 +918,14 @@ function Mod_CheckWaterVis() {
       ) {
         continue;
       }
-      for (let j = 0; j < leaf.nummarksurfaces; j++) {
-        const surf = leaf.firstmarksurface[j];
-        if (surf.flags & (SURF_DRAWWATER | SURF_DRAWTELE)) {
-          contenttype = surf.flags & (SURF_DRAWWATER | SURF_DRAWTELE);
-          break;
+      // Mod_LoadLeafs gave every leaf its slice, so this always passes
+      if (leaf.firstmarksurface !== 0) {
+        for (let j = 0; j < leaf.nummarksurfaces; j++) {
+          const surf = leaf.firstmarksurface[j];
+          if (surf.flags & (SURF_DRAWWATER | SURF_DRAWTELE)) {
+            contenttype = surf.flags & (SURF_DRAWWATER | SURF_DRAWTELE);
+            break;
+          }
         }
       }
 
@@ -949,7 +961,7 @@ function Mod_CheckWaterVis() {
       if (vis[j] === 0) continue;
       for (let k = 0; k < 8; k++) {
         if ((vis[j] & (1 << k)) === 0) continue;
-        const other = loadmodel.leafs[(j << 3) + k + 1];
+        const other = loadmodel.leafs![(j << 3) + k + 1];
         if (other !== undefined && leaf.contents !== other.contents) {
           contenttransparent |= contenttype;
           break search;
@@ -977,8 +989,12 @@ function Mod_CheckWaterVis() {
 
 // bsp2 (Ironwail): read dlface_t, with int fields where dface_t has shorts
 
-function Mod_LoadFaces(fileofs, filelen, bsp2 = false) {
-  const loadmodel = model_state.loadmodel;
+function Mod_LoadFaces(
+  fileofs: number,
+  filelen: number,
+  bsp2 = false,
+): void {
+  const loadmodel = model_state.loadmodel!;
   const size = bsp2 ? SIZEOF_DLFACE : SIZEOF_DFACE;
   if (filelen % size) {
     Sys_Error("MOD_LoadBmodel: funny lump size in " + loadmodel.name);
@@ -986,8 +1002,8 @@ function Mod_LoadFaces(fileofs, filelen, bsp2 = false) {
 
   const count = filelen / size;
   const view = new DataView(
-    mod_base.buffer,
-    mod_base.byteOffset + fileofs,
+    mod_base!.buffer,
+    mod_base!.byteOffset + fileofs,
     filelen,
   );
   const out = new Array(count);
@@ -1027,15 +1043,15 @@ function Mod_LoadFaces(fileofs, filelen, bsp2 = false) {
       s.flags |= SURF_PLANEBACK;
     }
 
-    s.plane = loadmodel.planes[planenum];
+    s.plane = loadmodel.planes![planenum];
 
-    s.texinfo = loadmodel.texinfo[texinfon];
+    s.texinfo = loadmodel.texinfo![texinfon];
 
     CalcSurfaceExtents(s);
 
     // lighting info
     for (let i = 0; i < MAXLIGHTMAPS; i++) {
-      s.styles[i] = mod_base[fileofs + base + stylesofs + i];
+      s.styles[i] = mod_base![fileofs + base + stylesofs + i];
     }
 
     if (lightofs === -1) {
@@ -1085,13 +1101,17 @@ function Mod_LoadFaces(fileofs, filelen, bsp2 = false) {
 
 // Mod_SetParent
 
-function Mod_SetParent(node, parent) {
+function Mod_SetParent(
+  node: mnode_t | mleaf_t,
+  parent: mnode_t | null,
+): void {
   node.parent = parent;
   if (node.contents < 0) {
     return;
   }
-  Mod_SetParent(node.children[0], node);
-  Mod_SetParent(node.children[1], node);
+  // C: (mnode_t *) node, as contents >= 0
+  Mod_SetParent((node as mnode_t).children[0]!, node as mnode_t);
+  Mod_SetParent((node as mnode_t).children[1]!, node as mnode_t);
 }
 
 // Mod_LoadNodes
@@ -1101,8 +1121,12 @@ function Mod_SetParent(node, parent) {
 // dl1node_t, the same with short bounds. Ironwail splits the three layouts
 // into Mod_LoadNodes_S, _L1 and _L2; one function with branches here.
 
-function Mod_LoadNodes(fileofs, filelen, bsp2 = 0) {
-  const loadmodel = model_state.loadmodel;
+function Mod_LoadNodes(
+  fileofs: number,
+  filelen: number,
+  bsp2 = 0,
+): void {
+  const loadmodel = model_state.loadmodel!;
   const size = bsp2 === BSP2_BSP2 ?
     SIZEOF_DL2NODE :
     (bsp2 === BSP2_2PSB ? SIZEOF_DL1NODE : SIZEOF_DNODE);
@@ -1115,8 +1139,8 @@ function Mod_LoadNodes(fileofs, filelen, bsp2 = 0) {
 
   const count = filelen / size;
   const view = new DataView(
-    mod_base.buffer,
-    mod_base.byteOffset + fileofs,
+    mod_base!.buffer,
+    mod_base!.byteOffset + fileofs,
     filelen,
   );
   const out = new Array(count);
@@ -1137,7 +1161,7 @@ function Mod_LoadNodes(fileofs, filelen, bsp2 = 0) {
     const base = i * size;
 
     const p = view.getInt32(base, true);
-    node.plane = loadmodel.planes[p];
+    node.plane = loadmodel.planes![p];
 
     if (bsp2 !== 0) {
       if (bsp2 === BSP2_BSP2) {
@@ -1223,7 +1247,7 @@ function Mod_LoadNodes(fileofs, filelen, bsp2 = 0) {
       const ci = nodeChild[i * 2 + j];
       node.children[j] = ci >= 0 ?
         out[ci] :
-        loadmodel.leafs[leafChild[i * 2 + j]];
+        loadmodel.leafs![leafChild[i * 2 + j]];
     }
   }
 
@@ -1236,8 +1260,12 @@ function Mod_LoadNodes(fileofs, filelen, bsp2 = 0) {
 // unsigned int marksurface numbers, and no leaf limit. 2PSB
 // (Mod_ProcessLeafs_L1) reads dl1leaf_t, the same with short bounds.
 
-function Mod_LoadLeafs(fileofs, filelen, bsp2 = 0) {
-  const loadmodel = model_state.loadmodel;
+function Mod_LoadLeafs(
+  fileofs: number,
+  filelen: number,
+  bsp2 = 0,
+): void {
+  const loadmodel = model_state.loadmodel!;
   const size = bsp2 === BSP2_BSP2 ?
     SIZEOF_DL2LEAF :
     (bsp2 === BSP2_2PSB ? SIZEOF_DL1LEAF : SIZEOF_DLEAF);
@@ -1250,8 +1278,8 @@ function Mod_LoadLeafs(fileofs, filelen, bsp2 = 0) {
 
   const count = filelen / size;
   const view = new DataView(
-    mod_base.buffer,
-    mod_base.byteOffset + fileofs,
+    mod_base!.buffer,
+    mod_base!.byteOffset + fileofs,
     filelen,
   );
   const out = new Array(count);
@@ -1314,7 +1342,7 @@ function Mod_LoadLeafs(fileofs, filelen, bsp2 = 0) {
     // In C: leaf->firstmarksurface = loadmodel->marksurfaces + firstmarksurface;
     // This is a pointer into the marksurfaces array (which is an array of msurface_t*)
     // In JS we store the sub-array so leaf.firstmarksurface[j] works like C
-    leaf.firstmarksurface = loadmodel.marksurfaces.slice(
+    leaf.firstmarksurface = loadmodel.marksurfaces!.slice(
       firstmarksurfaceIdx,
       firstmarksurfaceIdx + leaf.nummarksurfaces,
     );
@@ -1330,7 +1358,7 @@ function Mod_LoadLeafs(fileofs, filelen, bsp2 = 0) {
     leaf.efrags = null;
 
     for (let j = 0; j < 4; j++) {
-      leaf.ambient_sound_level[j] = mod_base[fileofs + base + ambientofs + j];
+      leaf.ambient_sound_level[j] = mod_base![fileofs + base + ambientofs + j];
     }
 
     // gl underwater warp
@@ -1348,8 +1376,12 @@ function Mod_LoadLeafs(fileofs, filelen, bsp2 = 0) {
 
 // bsp2 (Ironwail Mod_LoadClipnodes): read dlclipnode_t, with int children
 
-function Mod_LoadClipnodes(fileofs, filelen, bsp2 = false) {
-  const loadmodel = model_state.loadmodel;
+function Mod_LoadClipnodes(
+  fileofs: number,
+  filelen: number,
+  bsp2 = false,
+): void {
+  const loadmodel = model_state.loadmodel!;
   const size = bsp2 ? SIZEOF_DLCLIPNODE : SIZEOF_DCLIPNODE;
   if (filelen % size) {
     Sys_Error(
@@ -1360,8 +1392,8 @@ function Mod_LoadClipnodes(fileofs, filelen, bsp2 = false) {
 
   const count = filelen / size;
   const view = new DataView(
-    mod_base.buffer,
-    mod_base.byteOffset + fileofs,
+    mod_base!.buffer,
+    mod_base!.byteOffset + fileofs,
     filelen,
   );
   const out = new Array(count);
@@ -1436,11 +1468,11 @@ function Mod_LoadClipnodes(fileofs, filelen, bsp2 = false) {
 //
 // Duplicate the drawing hull structure as a clipping hull
 
-function Mod_MakeHull0() {
-  const loadmodel = model_state.loadmodel;
+function Mod_MakeHull0(): void {
+  const loadmodel = model_state.loadmodel!;
   const hull = loadmodel.hulls[0];
 
-  const _in = loadmodel.nodes;
+  const _in = loadmodel.nodes!;
   const count = loadmodel.numnodes;
   const out = new Array(count);
 
@@ -1452,11 +1484,11 @@ function Mod_MakeHull0() {
   // C gets these indices by pointer subtraction (in->plane - planes,
   // child - nodes). indexOf per node is quadratic, which a map near the
   // raised limits makes slow, so look them up from maps built once.
-  const planenums = new Map();
-  for (let i = 0; i < loadmodel.planes.length; i++) {
-    planenums.set(loadmodel.planes[i], i);
+  const planenums = new Map<mplane_t | null, number>();
+  for (let i = 0; i < loadmodel.planes!.length; i++) {
+    planenums.set(loadmodel.planes![i], i);
   }
-  const nodenums = new Map();
+  const nodenums = new Map<mnode_t | mleaf_t, number>();
   for (let i = 0; i < count; i++) {
     nodenums.set(_in[i], i);
   }
@@ -1470,7 +1502,7 @@ function Mod_MakeHull0() {
     cn.planenum = planenum !== undefined ? planenum : -1;
 
     for (let j = 0; j < 2; j++) {
-      const child = node.children[j];
+      const child = node.children[j]!;
       if (child.contents < 0) {
         cn.children[j] = child.contents;
       } else {
@@ -1487,8 +1519,12 @@ function Mod_MakeHull0() {
 
 // bsp2 (Ironwail): unsigned int surface numbers
 
-function Mod_LoadMarksurfaces(fileofs, filelen, bsp2 = false) {
-  const loadmodel = model_state.loadmodel;
+function Mod_LoadMarksurfaces(
+  fileofs: number,
+  filelen: number,
+  bsp2 = false,
+): void {
+  const loadmodel = model_state.loadmodel!;
   const size = bsp2 ? 4 : 2;
 
   // Deliberate deviation (Ironwail Mod_LoadMarksurfaces): Host_Error, not
@@ -1499,8 +1535,8 @@ function Mod_LoadMarksurfaces(fileofs, filelen, bsp2 = false) {
 
   const count = filelen / size;
   const view = new DataView(
-    mod_base.buffer,
-    mod_base.byteOffset + fileofs,
+    mod_base!.buffer,
+    mod_base!.byteOffset + fileofs,
     filelen,
   );
   const out = new Array(count);
@@ -1513,22 +1549,22 @@ function Mod_LoadMarksurfaces(fileofs, filelen, bsp2 = false) {
     if (j >= loadmodel.numsurfaces) {
       COM_HostError("Mod_ParseMarksurfaces: bad surface number");
     }
-    out[i] = loadmodel.surfaces[j];
+    out[i] = loadmodel.surfaces![j];
   }
 }
 
 // Mod_LoadSubmodels
 
-function Mod_LoadSubmodels(fileofs, filelen) {
-  const loadmodel = model_state.loadmodel;
+function Mod_LoadSubmodels(fileofs: number, filelen: number): void {
+  const loadmodel = model_state.loadmodel!;
   if (filelen % SIZEOF_DMODEL) {
     Sys_Error("MOD_LoadBmodel: funny lump size in " + loadmodel.name);
   }
 
   const count = filelen / SIZEOF_DMODEL;
   const view = new DataView(
-    mod_base.buffer,
-    mod_base.byteOffset + fileofs,
+    mod_base!.buffer,
+    mod_base!.byteOffset + fileofs,
     filelen,
   );
   const out = new Array(count);
@@ -1561,7 +1597,10 @@ function Mod_LoadSubmodels(fileofs, filelen) {
 
 // RadiusFromBounds
 
-export function RadiusFromBounds(mins, maxs) {
+export function RadiusFromBounds(
+  mins: ArrayLike<number>,
+  maxs: ArrayLike<number>,
+): number {
   const corner = new Float32Array(3);
 
   for (let i = 0; i < 3; i++) {
@@ -1575,9 +1614,9 @@ export function RadiusFromBounds(mins, maxs) {
 
 // Mod_LoadBrushModel
 
-export function Mod_LoadBrushModel(mod, buffer) {
-  model_state.loadmodel.type = mod_brush;
-  model_state.loadmodel.viswarn = false;
+export function Mod_LoadBrushModel(mod: model_t, buffer: ArrayBuffer): void {
+  model_state.loadmodel!.type = mod_brush;
+  model_state.loadmodel!.viswarn = false;
 
   const bytes = new Uint8Array(buffer);
   const view = new DataView(buffer);
@@ -1605,7 +1644,7 @@ export function Mod_LoadBrushModel(mod, buffer) {
   mod_base = bytes;
 
   // Read lump directory: version (4 bytes) + HEADER_LUMPS * 2 ints (fileofs, filelen)
-  const lumps = [];
+  const lumps: lump_t[] = [];
   for (let i = 0; i < HEADER_LUMPS; i++) {
     lumps[i] = {
       fileofs: view.getInt32(4 + i * 8, true),
@@ -1656,7 +1695,7 @@ export function Mod_LoadBrushModel(mod, buffer) {
 
   // set up the submodels (FIXME: this is confusing)
   for (let i = 0; i < mod.numsubmodels; i++) {
-    const bm = mod.submodels[i];
+    const bm = mod.submodels![i];
 
     mod.hulls[0].firstclipnode = bm.headnode[0];
     for (let j = 1; j < MAX_MAP_HULLS; j++) {

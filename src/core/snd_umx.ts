@@ -1,4 +1,3 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: QuakeSpasm Quake/snd_umx.c -- Unreal UMX container support
 // (O. Sezer, GPL-2.0-or-later; UPKG parsing partially based on Andy Ward's
 // Unreal Media Ripper). https://github.com/sezero/quakespasm
@@ -9,6 +8,8 @@
 // Deviation: C reads through a file handle and can read past what it
 // checked; here every read is bounds-checked against the buffer, and a read
 // past the end sees zeros, as the C memsets its buffers before reading.
+
+import type { UMXMusic } from "../platform/audio_port.ts";
 
 const UPKG_HDR_TAG = 0x9e2a83c1;
 const UPKG_HDR_SIZE = 64;
@@ -21,20 +22,50 @@ const UMUSIC_WAV = 4;
 const UMUSIC_MP2 = 5;
 
 /** mustype[] in snd_umx.c, lower-cased: the format of each UMUSIC_* type */
-export const UMX_TYPES = ["it", "s3m", "xm", "mod", "wav", "mp2"];
+export const UMX_TYPES: readonly string[] = [
+  "it",
+  "s3m",
+  "xm",
+  "mod",
+  "wav",
+  "mp2",
+];
+
+/** A read position in the file's bytes, which UMX_GetFCI advances */
+export interface UMXCursor {
+  pos: number;
+}
+
+/** struct upkg_hdr: the fields read from the package header */
+interface UMXHeader {
+  version: number;
+  nameCount: number;
+  nameOffset: number;
+  exportCount: number;
+  exportOffset: number;
+  importCount: number;
+  importOffset: number;
+}
+
+/** read_export's results: the type_name index and the data's extent */
+interface UMXExport {
+  type: number;
+  ofs: number;
+  size: number;
+}
 
 /** A byte, or 0 past the end of the buffer */
-function byteAt(data, pos) {
+function byteAt(data: Uint8Array, pos: number): number {
   return pos >= 0 && pos < data.length ? data[pos] : 0;
 }
 
-function int32At(data, pos) {
+function int32At(data: Uint8Array, pos: number): number {
   return (byteAt(data, pos) | (byteAt(data, pos + 1) << 8) |
     (byteAt(data, pos + 2) << 16) | (byteAt(data, pos + 3) << 24));
 }
 
 /** Whether the bytes at pos spell str */
-function matchAt(data, pos, str) {
+function matchAt(data: Uint8Array, pos: number, str: string): boolean {
   for (let i = 0; i < str.length; i++) {
     if (byteAt(data, pos + i) !== str.charCodeAt(i)) {
       return false;
@@ -47,7 +78,7 @@ function matchAt(data, pos, str) {
  * get_fci: decodes an FCompactIndex at data[cursor.pos] and advances
  * cursor.pos past it.
  */
-export function UMX_GetFCI(data, cursor) {
+export function UMX_GetFCI(data: Uint8Array, cursor: UMXCursor): number {
   const pos = cursor.pos;
   const b0 = byteAt(data, pos);
   let size = 1;
@@ -82,7 +113,7 @@ export function UMX_GetFCI(data, cursor) {
 }
 
 /** get_objtype: checks the export's data really is the format it claims */
-function getObjType(data, ofs, type) {
+function getObjType(data: Uint8Array, ofs: number, type: number): number {
   for (;;) {
     if (type === UMUSIC_IT) {
       return matchAt(data, ofs, "IMPM") ? UMUSIC_IT : -1;
@@ -129,11 +160,15 @@ function getObjType(data, ofs, type) {
  * read_export: skips the export's object header at ofs; returns its
  * type_name index, the data offset and the data size, or null.
  */
-function readExport(data, version, ofs) {
+function readExport(
+  data: Uint8Array,
+  version: number,
+  ofs: number,
+): UMXExport | null {
   // C reads 40 bytes here and fails on a short read
   if (ofs + 40 > data.length) return null;
 
-  const cursor = { pos: ofs };
+  const cursor: UMXCursor = { pos: ofs };
   if (version < 40) cursor.pos += 8;
   if (version < 60) cursor.pos += 16;
   UMX_GetFCI(data, cursor); // skip junk
@@ -144,7 +179,11 @@ function readExport(data, version, ofs) {
 }
 
 /** read_typname: the name table's entry idx, or null */
-function readTypeName(data, header, idx) {
+function readTypeName(
+  data: Uint8Array,
+  header: UMXHeader,
+  idx: number,
+): string | null {
   if (idx < 0 || idx >= header.nameCount) return null;
 
   let l = 0;
@@ -177,11 +216,11 @@ function readTypeName(data, header, idx) {
 }
 
 /** probe_header: the package header, or null if it isn't one */
-function probeHeader(data) {
+function probeHeader(data: Uint8Array): UMXHeader | null {
   if (data.length < UPKG_HDR_SIZE) return null;
   if ((int32At(data, 0) >>> 0) !== UPKG_HDR_TAG) return null;
 
-  const header = {
+  const header: UMXHeader = {
     version: int32At(data, 4),
     nameCount: int32At(data, 12),
     nameOffset: int32At(data, 16),
@@ -208,7 +247,7 @@ function probeHeader(data) {
  * music is data.subarray(offset, offset + size), or null for a file that
  * isn't a UMX with music the reference would play.
  */
-export function UMX_FindMusic(data) {
+export function UMX_FindMusic(data: Uint8Array): UMXMusic | null {
   const header = probeHeader(data);
   if (header === null) return null;
 
@@ -223,7 +262,7 @@ export function UMX_FindMusic(data) {
   // The offset and size of the first IT, S3M or XM, from the exports
   // table. A umx should have only one export; Kran32.umx from Unreal has
   // two, both pointing to the same music.
-  const cursor = { pos: header.exportOffset };
+  const cursor: UMXCursor = { pos: header.exportOffset };
   UMX_GetFCI(data, cursor); // skip class_index
   UMX_GetFCI(data, cursor); // skip super_index
   if (header.version >= 60) cursor.pos += 4; // skip int32 package_index

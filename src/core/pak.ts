@@ -1,4 +1,3 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // PAK file loader -- new module for browser-based asset loading
 // Quake stores all game data in pak0.pak (and optionally pak1.pak)
 // PAK format: 4-byte magic "PACK", 4-byte directory offset, 4-byte directory length
@@ -12,11 +11,35 @@ import { com_args_state } from "./com_args_state.ts";
 
 const MAX_FILES_IN_PACK = 2048;
 
+/**
+ * Not in C: e.message for a caught value, read as plain JavaScript reads it:
+ * a null or undefined value throws a TypeError (so a rejection with no value
+ * still escapes the catch that reads it), anything else without a message
+ * gives undefined.
+ */
+export function COM_ErrorMessage(e: unknown): unknown {
+  if (e === null || e === undefined) {
+    throw new TypeError(
+      "Cannot read properties of " + e + " (reading 'message')",
+    );
+  }
+  return typeof e === "object" && "message" in e ? e.message : undefined;
+}
+
+/** A pak load's progress, 0 to 1 */
+export type com_progress_t = (fraction: number) => void;
+
 // the shareware/registered id1 pak0.pak (common.c)
 const PAK0_COUNT = 339;
 const PAK0_CRC = 32981;
 
 class packfile_t {
+  declare name: string;
+  declare filepos: number;
+  declare filelen: number;
+  /** the entry's bytes, once fetched from a lazily opened pack */
+  declare data: Uint8Array | null;
+
   constructor() {
     this.name = "";
     this.filepos = 0;
@@ -25,7 +48,28 @@ class packfile_t {
   }
 }
 
-class pack_t {
+/**
+ * Not in C: reads a byte range of a lazily opened pak (COM_FetchPak). Deno
+ * also reads one synchronously from disk.
+ */
+export interface pak_reader_t {
+  read: (pos: number, len: number) => Promise<Uint8Array>;
+  readSync: ((pos: number, len: number) => Uint8Array) | null;
+}
+
+/** A pak reader that also reads synchronously (Deno, from disk) */
+interface pak_sync_reader_t extends pak_reader_t {
+  readSync: (pos: number, len: number) => Uint8Array;
+}
+
+export class pack_t {
+  declare filename: string;
+  declare files: packfile_t[];
+  /** the entire pak, or null when lazy */
+  declare data: ArrayBufferLike | null;
+  /** the reader of a lazily opened pak (see COM_FetchPak) */
+  declare reader: pak_reader_t | null;
+
   constructor() {
     this.filename = "";
     this.files = []; // array of packfile_t
@@ -35,23 +79,37 @@ class pack_t {
 }
 
 // Search paths
-const com_searchpaths = []; // array of { pack, path, path_id }
+/** C: searchpath_t (only paks here; loose files are looked up by URL) */
+interface searchpath_t {
+  pack: pack_t | null;
+  path: string | null;
+  path_id: number;
+}
+
+/** COM_FindFile's result: the file's bytes and its game directory */
+export interface com_file_t {
+  data: Uint8Array;
+  size: number;
+  path_id: number;
+}
+
+const com_searchpaths: searchpath_t[] = [];
 
 // QuakeSpasm searchpath_t path_id: one per game directory, larger for the
 // directories searched first. Mod_LoadLighting compares a .lit's with its map's.
 let com_last_path_id = 0;
 
 // Loaded packs
-const loadedPacks = [];
+const loadedPacks: pack_t[] = [];
 
 // Virtual files (for loose files not in pak)
-const virtualFiles = new Map();
+const virtualFiles = new Map<string, Uint8Array>();
 
 // Entries of lazily opened paks already reported missing by COM_FindFile
-const warnedUnfetched = new Set();
+const warnedUnfetched = new Set<string>();
 
 // COM_EnsureFile's Range fetches in flight, by packfile_t
-const pendingFetches = new Map();
+const pendingFetches = new Map<packfile_t, Promise<Uint8Array>>();
 
 // Base path for on-demand loose file fetching
 // Browser: 'static/' (relative URLs like 'static/maps/foo.bsp')
@@ -63,7 +121,10 @@ let looseFileBasePaths = ["static/"];
  * Takes an ArrayBuffer of the .pak file contents
  * Returns a pack_t or null
  */
-export function COM_LoadPackFile(filename, buffer) {
+export function COM_LoadPackFile(
+  filename: string,
+  buffer: ArrayBufferLike,
+): pack_t | null {
   if (!isPack(new Uint8Array(buffer))) {
     Sys_Error(filename + " is not a packfile");
     return null;
@@ -87,7 +148,7 @@ export function COM_LoadPackFile(filename, buffer) {
  * needs the rest of the file in memory. The caller sets pack.data or
  * pack.reader.
  */
-function COM_LoadPackDirectory(filename, dir) {
+function COM_LoadPackDirectory(filename: string, dir: Uint8Array): pack_t {
   const dirlen = dir.byteLength;
   const view = new DataView(dir.buffer, dir.byteOffset, dirlen);
 
@@ -145,7 +206,10 @@ function COM_LoadPackDirectory(filename, dir) {
  * <basedir>/rogue or hipnotic. Loose files in dir are looked up only if the
  * caller also passes dir to COM_SetLooseFileBasePaths. Returns the number of paks added.
  */
-export function COM_AddGameDirectory(dir, onProgress) {
+export function COM_AddGameDirectory(
+  dir: string,
+  onProgress?: com_progress_t,
+): Promise<number> {
   return COM_AddPakSequence(dir + "/pak0.pak", onProgress);
 }
 
@@ -153,7 +217,10 @@ export function COM_AddGameDirectory(dir, onProgress) {
  * Adds a loaded pack to the search path. Paks of one game directory share a
  * path_id (COM_AddPakSequence passes it); a pack added on its own gets a new one.
  */
-export function COM_AddPack(pack, path_id = ++com_last_path_id) {
+export function COM_AddPack(
+  pack: pack_t,
+  path_id: number = ++com_last_path_id,
+): void {
   com_searchpaths.unshift({ pack: pack, path: null, path_id: path_id });
 }
 
@@ -168,7 +235,7 @@ export function COM_AddPack(pack, path_id = ++com_last_path_id) {
  * may add their own loose maps (static/maps/*.bsp) beside the shareware
  * pak0.pak, and that check would refuse every one of them.
  */
-export function COM_FindFile(filename) {
+export function COM_FindFile(filename: string): com_file_t | null {
   const search = filename.toLowerCase();
 
   // Search through loaded packs (reverse order - last added has priority)
@@ -188,8 +255,10 @@ export function COM_FindFile(filename) {
 
     // Deno reads a lazily opened pak synchronously from disk, once: the
     // map commands look a map up before loading it
-    if (pack.reader.readSync !== null) {
-      file.data = pack.reader.readSync(file.filepos, file.filelen);
+    // (a pack with no data has a reader: COM_OpenLazyPack sets it)
+    const reader = pack.reader;
+    if (reader !== null && reader.readSync !== null) {
+      file.data = reader.readSync(file.filepos, file.filelen);
       return { data: file.data, size: file.filelen, path_id: found.path_id };
     }
 
@@ -212,8 +281,8 @@ export function COM_FindFile(filename) {
   }
 
   // Check virtual files (preloaded loose files)
-  if (virtualFiles.has(search)) {
-    const data = virtualFiles.get(search);
+  const data = virtualFiles.get(search);
+  if (data !== undefined) {
     return { data: data, size: data.length, path_id: 0 };
   }
 
@@ -226,7 +295,7 @@ export function COM_FindFile(filename) {
  * lazily opened pak's entries that are not fetched yet, and it does not look
  * for loose files on the server.
  */
-export function COM_FileExists(filename) {
+export function COM_FileExists(filename: string): number {
   const search = filename.toLowerCase();
   const found = COM_FindPackFile(search);
   if (found !== null) {
@@ -237,7 +306,9 @@ export function COM_FileExists(filename) {
 
 // Not in id's common.c. The first entry named search (lower case) in the
 // search path, as { pack, file, path_id }, or null.
-function COM_FindPackFile(search) {
+function COM_FindPackFile(
+  search: string,
+): { pack: pack_t; file: packfile_t; path_id: number } | null {
   for (let i = 0; i < com_searchpaths.length; i++) {
     const pack = com_searchpaths[i].pack;
     if (pack === null) continue;
@@ -264,12 +335,16 @@ function COM_FindPackFile(search) {
  * Ironwail's ExtraMaps_Init (maps over 32k, so not id's b_*.bsp item models;
  * LibreQuake's are up to 42k, so the size rule lists them) and DemoList_Init.
  */
-export function COM_ListFiles(dir, ext, minsize) {
+export function COM_ListFiles(
+  dir: string,
+  ext: string,
+  minsize: number,
+): string[] {
   const prefix = dir.length > 0 ? dir.toLowerCase() + "/" : "";
   const suffix = "." + ext.toLowerCase();
-  const names = new Set();
+  const names = new Set<string>();
 
-  const add = (name, size) => {
+  const add = (name: string, size: number) => {
     if (size <= minsize) return;
     if (!name.startsWith(prefix) || !name.endsWith(suffix)) return;
     const base = name.substring(prefix.length, name.length - suffix.length);
@@ -297,7 +372,7 @@ export function COM_ListFiles(dir, ext, minsize) {
  * Browser: 'static/' (default, uses relative URLs like 'static/maps/foo.bsp')
  * Deno: '/opt/icaro-engine/static/' (absolute filesystem path)
  */
-export function COM_SetLooseFileBasePath(basePath) {
+export function COM_SetLooseFileBasePath(basePath: string): void {
   looseFileBasePaths = [basePath];
 }
 
@@ -307,12 +382,12 @@ export function COM_SetLooseFileBasePath(basePath) {
  * game directory (e.g. 'static/rerelease/mg1/') before id1's. Each path ends
  * in '/'.
  */
-export function COM_SetLooseFileBasePaths(basePaths) {
+export function COM_SetLooseFileBasePaths(basePaths: string[]): void {
   looseFileBasePaths = basePaths.slice();
 }
 
 /** The loose-file base paths, highest priority first (cd_audio.ts music) */
-export function COM_GetLooseFileBasePaths() {
+export function COM_GetLooseFileBasePaths(): string[] {
   return looseFileBasePaths.slice();
 }
 
@@ -324,7 +399,7 @@ export function COM_GetLooseFileBasePaths() {
  * For maps/<name>.bsp it also fetches maps/<name>.lit (see COM_EnsureLitFile),
  * without changing the result.
  */
-export async function COM_EnsureFile(filename) {
+export async function COM_EnsureFile(filename: string): Promise<boolean> {
   // The .lit fetch runs alongside the map's. Its failure is ignored (see
   // COM_EnsureLitFile), and the handler is attached now so that it cannot be
   // an unhandled rejection if the map's own load throws first.
@@ -341,7 +416,7 @@ export async function COM_EnsureFile(filename) {
  * when the map itself is not in a pak, so maps in paks cost no extra request.
  * Failures are ignored: the map then loads with its mono lighting.
  */
-async function COM_EnsureLitFile(filename) {
+async function COM_EnsureLitFile(filename: string): Promise<void> {
   const search = filename.toLowerCase();
   if (!search.startsWith("maps/") || !search.endsWith(".bsp")) {
     return;
@@ -366,7 +441,7 @@ async function COM_EnsureLitFile(filename) {
 }
 
 /** COM_EnsureFile for one file */
-async function COM_EnsureOneFile(filename) {
+async function COM_EnsureOneFile(filename: string): Promise<boolean> {
   // Already available in pak or virtualFiles?
   if (COM_FindFile(filename) !== null) {
     return true;
@@ -380,7 +455,11 @@ async function COM_EnsureOneFile(filename) {
       // one fetch per entry, however many callers wait for it
       let pending = pendingFetches.get(file);
       if (pending === undefined) {
-        pending = found.pack.reader.read(file.filepos, file.filelen);
+        // a null reader (a pack loaded whole) throws, as before, and the
+        // catch below reports it
+        const reader = found.pack.reader;
+        if (reader === null) throw new Error("not a lazily opened pak");
+        pending = reader.read(file.filepos, file.filelen);
         pendingFetches.set(file, pending);
       }
 
@@ -396,7 +475,7 @@ async function COM_EnsureOneFile(filename) {
         "Failed to fetch %s from %s: %s\n",
         file.name,
         found.pack.filename,
-        e.message,
+        COM_ErrorMessage(e),
       );
       return false;
     }
@@ -414,7 +493,7 @@ async function COM_EnsureOneFile(filename) {
  * Not in id's common.c. Adds data (a Uint8Array) as a loose file, found by
  * COM_FindFile after every pak: a demo the player imported or recorded.
  */
-export function COM_AddVirtualFile(filename, data) {
+export function COM_AddVirtualFile(filename: string, data: Uint8Array): void {
   virtualFiles.set(filename.toLowerCase(), data);
 }
 
@@ -423,7 +502,10 @@ export function COM_AddVirtualFile(filename, data) {
  * Used for custom maps not included in pak files.
  * In Deno, reads from filesystem. In browser, uses fetch().
  */
-export async function COM_PreloadLooseFile(filename, url) {
+export async function COM_PreloadLooseFile(
+  filename: string,
+  url: string,
+): Promise<boolean> {
   try {
     let data;
 
@@ -466,7 +548,7 @@ export async function COM_PreloadLooseFile(filename, url) {
  * as COM_FindFile searches the game directory before id1. Returns the number
  * loaded.
  */
-export async function COM_PreloadLooseConfigs() {
+export async function COM_PreloadLooseConfigs(): Promise<number> {
   let loaded = 0;
   for (const basePath of looseFileBasePaths) {
     for (const name of await COM_LooseConfigNames(basePath)) {
@@ -478,8 +560,8 @@ export async function COM_PreloadLooseConfigs() {
 }
 
 // The names of the *.cfg files directly in basePath, as COM_PreloadLooseConfigs
-async function COM_LooseConfigNames(basePath) {
-  const names = [];
+async function COM_LooseConfigNames(basePath: string): Promise<string[]> {
+  const names: string[] = [];
   const prefix = basePath.toLowerCase();
   for (const url of com_userfiles.keys()) {
     if (!url.startsWith(prefix) || !url.endsWith(".cfg")) continue;
@@ -506,7 +588,10 @@ async function COM_LooseConfigNames(basePath) {
  * Preloads loose map files from the static/maps/ directory.
  * basePath is optional - used by Deno server to specify absolute path.
  */
-export async function COM_PreloadMaps(mapList, basePath) {
+export async function COM_PreloadMaps(
+  mapList: string[],
+  basePath?: string,
+): Promise<number> {
   let loaded = 0;
 
   // Default base path, or use provided one (for Deno server)
@@ -532,7 +617,7 @@ export async function COM_PreloadMaps(mapList, basePath) {
  * Loads a file from the pack system.
  * Returns an ArrayBuffer of the file contents, or null if not found.
  */
-export function COM_LoadFile(filename) {
+export function COM_LoadFile(filename: string): ArrayBuffer | null {
   const result = COM_FindFile(filename);
   if (!result) return null;
 
@@ -544,7 +629,7 @@ export function COM_LoadFile(filename) {
 }
 
 /** Convenience: load a file and return it as a string */
-export function COM_LoadFileAsString(filename) {
+export function COM_LoadFileAsString(filename: string): string | null {
   const result = COM_FindFile(filename);
   if (!result) return null;
 
@@ -557,7 +642,7 @@ export function COM_LoadFileAsString(filename) {
 }
 
 // True when bytes (a Uint8Array) start with the 'PACK' magic
-function isPack(bytes) {
+function isPack(bytes: Uint8Array): boolean {
   if (bytes.byteLength < 12) return false;
   return bytes[0] === 0x50 && bytes[1] === 0x41 && bytes[2] === 0x43 &&
     bytes[3] === 0x4B;
@@ -614,7 +699,7 @@ const DEFERRED_DIRS = ["tactile/", "vault/", "archive/"];
 const DEFERRED_MAP_DIRS = ["maps/test/", "maps/vault/"];
 
 /** Sets the size above which COM_FetchPak opens a pak lazily (tests use it). */
-export function COM_SetLazyPakSize(size) {
+export function COM_SetLazyPakSize(size: number): void {
   com_lazypaksize = size;
 }
 
@@ -632,7 +717,7 @@ export function COM_SetLazyPakSize(size) {
  * brush model over 32k directly in maps/ that isn't a b_*.bsp is taken for a
  * map, and precaching it from a lazily opened pak fails without readSync.
  */
-export function COM_PakEntryIsDeferred(name, filelen) {
+export function COM_PakEntryIsDeferred(name: string, filelen: number): boolean {
   if (name.startsWith("maps/") && name.endsWith(".bsp")) {
     if (
       name.indexOf("/", "maps/".length) !== -1 &&
@@ -656,8 +741,8 @@ export function COM_PakEntryIsDeferred(name, filelen) {
 
 // pak_reader_t over a file on disk (Deno). Each read opens the file, so no
 // handle stays open between reads.
-function COM_FileReader(path) {
-  const readSync = (pos, len) => {
+function COM_FileReader(path: string): pak_sync_reader_t {
+  const readSync = (pos: number, len: number): Uint8Array => {
     const out = new Uint8Array(len);
     const f = Deno.openSync(path, { read: true });
     try {
@@ -676,14 +761,15 @@ function COM_FileReader(path) {
   };
 
   return {
-    read: (pos, len) => Promise.resolve().then(() => readSync(pos, len)),
+    read: (pos: number, len: number) =>
+      Promise.resolve().then(() => readSync(pos, len)),
     readSync: readSync,
   };
 }
 
 // pak_reader_t over HTTP Range requests (browser)
-function COM_RangeReader(url) {
-  const read = async (pos, len) => {
+function COM_RangeReader(url: string): pak_reader_t {
+  const read = async (pos: number, len: number): Promise<Uint8Array> => {
     if (len === 0) return new Uint8Array(0);
     const response = await fetch(url, {
       headers: { Range: "bytes=" + pos + "-" + (pos + len - 1) },
@@ -705,8 +791,8 @@ function COM_RangeReader(url) {
 
 // pak_reader_t over a Blob: a pak the player copied into the browser's
 // storage (see src/userdata.ts). Blob.slice reads only the bytes asked for.
-function COM_BlobReader(blob) {
-  const read = async (pos, len) => {
+function COM_BlobReader(blob: Blob): pak_reader_t {
+  const read = async (pos: number, len: number): Promise<Uint8Array> => {
     if (len === 0) return new Uint8Array(0);
     const data = new Uint8Array(
       await blob.slice(pos, pos + len).arrayBuffer(),
@@ -724,7 +810,11 @@ function COM_BlobReader(blob) {
  * Returns a Promise of the pack_t, or null (with a message) when the Blob is
  * not a pak or can't be read.
  */
-export async function COM_OpenBlobPak(blob, filename, onProgress) {
+export async function COM_OpenBlobPak(
+  blob: Blob,
+  filename: string,
+  onProgress?: com_progress_t,
+): Promise<pack_t | null> {
   try {
     const reader = COM_BlobReader(blob);
     const header = await reader.read(0, Math.min(12, blob.size));
@@ -747,33 +837,37 @@ export async function COM_OpenBlobPak(blob, filename, onProgress) {
     if (onProgress) onProgress(1);
     return COM_LoadPackFile(filename, buffer);
   } catch (e) {
-    Con_Printf("Couldn't read %s: %s\n", filename, e.message);
+    Con_Printf(
+      "Couldn't read %s: %s\n",
+      filename,
+      COM_ErrorMessage(e),
+    );
     return null;
   }
 }
 
 // Paks the player copied into the browser's storage, by the lower-case URL
 // COM_AddPakSequence would otherwise fetch (src/userdata.ts UD_MountPaks)
-let com_userpaks = new Map();
+let com_userpaks = new Map<string, Blob>();
 
 /**
  * Not in id's common.c. Sets the player's own paks (a Map from lower-case URL,
  * such as "static/pak1.pak", to Blob). COM_AddPakSequence opens each in place
  * of fetching its URL, so registered data never has to be on the server.
  */
-export function COM_SetUserPaks(paks) {
+export function COM_SetUserPaks(paks: Map<string, Blob>): void {
   com_userpaks = paks;
 }
 
 // Loose files in the browser's storage, by lower-case URL, as com_userpaks
-let com_userfiles = new Map();
+let com_userfiles = new Map<string, Blob>();
 
 /**
  * Not in id's common.c. Sets loose files kept in the browser's storage (a Map
  * from lower-case URL, such as "static/librequake/id1/maps/lqdm1.bsp", to
  * Blob). COM_PreloadLooseFile reads one in place of fetching its URL.
  */
-export function COM_SetUserFiles(files) {
+export function COM_SetUserFiles(files: Map<string, Blob>): void {
   com_userfiles = files;
 }
 
@@ -782,7 +876,13 @@ export function COM_SetUserFiles(files) {
  * through reader. Without readSync, also fetches every entry that is not
  * deferred, coalescing neighbours into few requests.
  */
-async function COM_OpenLazyPack(url, filename, reader, header, onProgress) {
+async function COM_OpenLazyPack(
+  url: string,
+  filename: string,
+  reader: pak_reader_t,
+  header: Uint8Array,
+  onProgress?: com_progress_t,
+): Promise<pack_t> {
   const view = new DataView(header.buffer, header.byteOffset, 12);
   const dirofs = view.getInt32(4, true);
   const dirlen = view.getInt32(8, true);
@@ -798,7 +898,7 @@ async function COM_OpenLazyPack(url, filename, reader, header, onProgress) {
     return pack;
   }
 
-  const files = [];
+  const files: packfile_t[] = [];
   for (const f of pack.files) {
     if (COM_PakEntryIsDeferred(f.name, f.filelen)) continue;
     if (f.filelen === 0) f.data = new Uint8Array(0);
@@ -860,11 +960,11 @@ async function COM_OpenLazyPack(url, filename, reader, header, onProgress) {
  * missing pakN.pak.
  */
 export async function COM_FetchPak(
-  url,
-  filename,
-  onProgress,
+  url: string,
+  filename: string,
+  onProgress?: com_progress_t,
   optional = false,
-) {
+): Promise<pack_t | null> {
   com_fetchmissing = false;
 
   if (!optional) Sys_Printf("Fetching " + url + "...\n");
@@ -898,7 +998,10 @@ export async function COM_FetchPak(
     } catch (e) {
       if (e instanceof Deno.errors.NotFound) com_fetchmissing = true;
       if (!(optional && e instanceof Deno.errors.NotFound)) {
-        Con_Printf("Failed to load " + url + ": " + e.message + "\n");
+        Con_Printf(
+          "Failed to load " + url + ": " +
+            COM_ErrorMessage(e) + "\n",
+        );
       }
       return null;
     }
@@ -943,7 +1046,10 @@ export async function COM_FetchPak(
           onProgress,
         );
       } catch (e) {
-        Con_Printf("Failed to fetch " + url + ": " + e.message + "\n");
+        Con_Printf(
+          "Failed to fetch " + url + ": " +
+            COM_ErrorMessage(e) + "\n",
+        );
         return null;
       }
     }
@@ -1007,7 +1113,10 @@ export async function COM_FetchPak(
  * (in either case) is loaded on its own. onProgress runs from 0 to 1 for each
  * pak in turn, since the total size is not known in advance.
  */
-export async function COM_AddPakSequence(pak0Url, onProgress) {
+export async function COM_AddPakSequence(
+  pak0Url: string,
+  onProgress?: com_progress_t,
+): Promise<number> {
   const match = /^(.*?)pak0\.pak$/i.exec(pak0Url);
   if (match === null) {
     const pak = await COM_FetchPak(pak0Url, "pak0.pak", onProgress);

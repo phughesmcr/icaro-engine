@@ -1,9 +1,11 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
+/// <reference lib="dom" />
 // Ported from: WinQuake/sound.h -- client sound i/o definitions
 
 // SOUND CONSTANTS
 
 import { URL_SAFE } from "../platform/trust.ts";
+import type { CvarDesc } from "../platform/vid_state.ts";
+
 export const DEFAULT_SOUND_PACKET_VOLUME = 255;
 export const DEFAULT_SOUND_PACKET_ATTENUATION = 1.0;
 
@@ -25,6 +27,11 @@ export const AMBIENT_LAVA = 3;
 
 // portable_samplepair_t
 export class portable_samplepair_t {
+  // The fields of these structs are `declare`d: emitted class fields start
+  // as undefined, which widens V8's field representations.
+  declare left: number;
+  declare right: number;
+
   constructor() {
     this.left = 0;
     this.right = 0;
@@ -33,6 +40,11 @@ export class portable_samplepair_t {
 
 // sfx_t
 export class sfx_t {
+  /** char name[MAX_QPATH] */
+  declare name: string;
+  /** cache_user_t -- holds the sfxcache_t once S_LoadSound has loaded it */
+  declare cache: sfxcache_t | null;
+
   constructor() {
     this.name = ""; // char name[MAX_QPATH]
     this.cache = null; // cache_user_t -- will hold sfxcache_t
@@ -41,6 +53,16 @@ export class sfx_t {
 
 // sfxcache_t
 export class sfxcache_t {
+  declare length: number;
+  declare loopstart: number;
+  declare speed: number;
+  declare width: number;
+  declare stereo: number;
+  /** variable sized byte array */
+  declare data: Uint8Array | null;
+  /** web-only: the AudioBuffer made from data on first play (_playWebAudio) */
+  declare _audioBuffer?: AudioBuffer;
+
   constructor() {
     this.length = 0;
     this.loopstart = 0;
@@ -53,6 +75,21 @@ export class sfxcache_t {
 
 // dma_t
 export class dma_t {
+  declare gamealive: boolean;
+  declare soundalive: boolean;
+  declare splitbuffer: boolean;
+  declare channels: number;
+  /** mono samples in buffer */
+  declare samples: number;
+  /** don't mix less than this # */
+  declare submission_chunk: number;
+  /** in mono samples */
+  declare samplepos: number;
+  declare samplebits: number;
+  declare speed: number;
+  /** unsigned char * */
+  declare buffer: Uint8Array | null;
+
   constructor() {
     this.gamealive = false;
     this.soundalive = false;
@@ -69,6 +106,35 @@ export class dma_t {
 
 // channel_t
 export class channel_t {
+  /** sfx_t * */
+  declare sfx: sfx_t | null;
+  /** 0-255 volume */
+  declare leftvol: number;
+  /** 0-255 volume */
+  declare rightvol: number;
+  /** end time in global paintsamples */
+  declare end: number;
+  /** sample position in sfx */
+  declare pos: number;
+  /** where to loop, -1 = no looping */
+  declare looping: number;
+  /** to allow overriding a specific sound */
+  declare entnum: number;
+  declare entchannel: number;
+  /** origin of sound effect */
+  declare origin: Float32Array;
+  /** distance multiplier (attenuation/clipK) */
+  declare dist_mult: number;
+  /** 0-255 master volume */
+  declare master_vol: number;
+  /** web-only: S_Update count when started, see S_StartSound */
+  declare startframe: number;
+  // Web-only: the channel's Web Audio nodes while it plays (_playWebAudio).
+  // Undefined until the channel first plays, null once stopped.
+  declare _audioSource?: AudioBufferSourceNode | null;
+  declare _leftGain?: GainNode | null;
+  declare _rightGain?: GainNode | null;
+
   constructor() {
     this.sfx = null; // sfx_t *
     this.leftvol = 0; // 0-255 volume
@@ -87,6 +153,14 @@ export class channel_t {
 
 // wavinfo_t
 export class wavinfo_t {
+  declare rate: number;
+  declare width: number;
+  declare channels: number;
+  declare loopstart: number;
+  declare samples: number;
+  /** chunk starts this many bytes from file start */
+  declare dataofs: number;
+
   constructor() {
     this.rate = 0;
     this.width = 0;
@@ -99,7 +173,7 @@ export class wavinfo_t {
 
 // SOUND GLOBALS
 
-export const channels = [];
+export const channels: channel_t[] = [];
 for (let i = 0; i < MAX_CHANNELS; i++) {
   channels[i] = new channel_t();
 }
@@ -117,15 +191,19 @@ export const sn = new dma_t();
 export const sound_nominal_clip_dist = 1000.0;
 
 // cvars
-export const loadas8bit = { name: "loadas8bit", string: "0", value: 0 };
-export const bgmvolume = {
+export const loadas8bit: CvarDesc = {
+  name: "loadas8bit",
+  string: "0",
+  value: 0,
+};
+export const bgmvolume: CvarDesc = {
   name: "bgmvolume",
   string: "1",
   value: 1,
   archive: true,
   flags: URL_SAFE,
 };
-export const volume = {
+export const volume: CvarDesc = {
   name: "volume",
   string: "0.7",
   value: 0.7,

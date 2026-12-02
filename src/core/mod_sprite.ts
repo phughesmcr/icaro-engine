@@ -1,4 +1,3 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/gl_model.c (SPRITE MODELS)
 // Parses a .spr into an msprite_t. Frame textures are made through
 // gl_model_upload.ts; this module does not import three.
@@ -6,6 +5,7 @@
 
 import {
   mod_sprite,
+  type model_t,
   msprite_t,
   mspriteframe_t,
   mspriteframedesc_t,
@@ -21,7 +21,11 @@ import { Sys_Error } from "../platform/sys.ts";
 
 // Mod_LoadSpriteFrame
 
-function Mod_LoadSpriteFrame(buf, offset, framenum) {
+function Mod_LoadSpriteFrame(
+  buf: ArrayBuffer,
+  offset: number,
+  framenum: number,
+): { frame: mspriteframe_t; nextOffset: number } {
   const view = new DataView(buf, offset);
 
   // dspriteframe_t: int origin[2], int width, int height = 16 bytes
@@ -43,7 +47,7 @@ function Mod_LoadSpriteFrame(buf, offset, framenum) {
   pspriteframe.right = width + origin0;
 
   const SIZEOF_DSPRITEFRAME = 16;
-  const name = model_state.loadmodel.name + "_" + framenum;
+  const name = model_state.loadmodel!.name + "_" + framenum;
   const pixelData = new Uint8Array(buf, offset + SIZEOF_DSPRITEFRAME, size);
   pspriteframe.gl_texturenum = GL_LoadTexture(
     name,
@@ -52,6 +56,7 @@ function Mod_LoadSpriteFrame(buf, offset, framenum) {
     pixelData,
     true,
     true,
+    false,
   );
 
   return {
@@ -62,7 +67,11 @@ function Mod_LoadSpriteFrame(buf, offset, framenum) {
 
 // Mod_LoadSpriteGroup
 
-function Mod_LoadSpriteGroup(buf, offset, framenum) {
+function Mod_LoadSpriteGroup(
+  buf: ArrayBuffer,
+  offset: number,
+  framenum: number,
+): { frame: mspritegroup_t; nextOffset: number } {
   const view = new DataView(buf, offset);
 
   // dspritegroup_t: int numframes = 4 bytes
@@ -105,7 +114,7 @@ function Mod_LoadSpriteGroup(buf, offset, framenum) {
 
 // Mod_LoadSpriteModel
 
-export function Mod_LoadSpriteModel(mod, buffer) {
+export function Mod_LoadSpriteModel(mod: model_t, buffer: ArrayBuffer): void {
   const view = new DataView(buffer);
 
   // dsprite_t: int ident, int version, int type, float boundingradius,

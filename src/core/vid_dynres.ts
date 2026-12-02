@@ -1,4 +1,3 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Dynamic resolution (web-only, no C equivalent). With vid_dynres 1, the 3D
 // view's drawing buffer shrinks in coarse steps while frames come slower than
 // they should, and grows back when they keep up, so a phone that can't hold
@@ -32,7 +31,10 @@ import {
   VID_SetScaleDivisor,
   vid_state,
 } from "../platform/vid_state.ts";
-import { HOSTHIDDEN_RegisterPort } from "../platform/storage_port.ts";
+import {
+  type DynResStateLike,
+  HOSTHIDDEN_RegisterPort,
+} from "../platform/storage_port.ts";
 
 /** vid_dynres: 0 off (the default), 1 on. Archived. */
 export const vid_dynres = {
@@ -60,7 +62,7 @@ export const r_scale = {
  * Ironwail SCR_UpdateScreen: r_refdef.scale = CLAMP (1, (int)r_scale.value,
  * vid.maxscale).
  */
-export function R_ScaleDivisor(value, maxscale) {
+export function R_ScaleDivisor(value: number, maxscale: number): number {
   const n = Math.trunc(value);
   if (!(n > 1)) return 1;
   return n < maxscale ? n : maxscale;
@@ -81,7 +83,7 @@ const DYNRES_MAX_GAP = 0.25;
 const DYNRES_MIN_GAP = 1 / 250; // shorter isn't a refresh interval
 
 /** A fresh controller state (one per page; tests make their own). */
-export function DynRes_NewState() {
+export function DynRes_NewState(): DynResStateLike {
   return {
     level: 0, // index into DYNRES_STEPS
     last: 0, // time of the previous sample, 0 = none
@@ -99,7 +101,7 @@ export function DynRes_NewState() {
  * Forgets the timing, keeping the level, the probe back-off and the refresh
  * interval.
  */
-export function DynRes_ResetTiming(st) {
+export function DynRes_ResetTiming(st: DynResStateLike): void {
   st.last = 0;
   st.ema = 0;
   st.slow = 0;
@@ -111,7 +113,7 @@ export function DynRes_ResetTiming(st) {
  * The interval a frame should take: the host_maxfps interval (0 = no cap)
  * rounded up to whole refresh intervals.
  */
-export function DynRes_Expected(maxfps, vsync) {
+export function DynRes_Expected(maxfps: number, vsync: number): number {
   const cap = maxfps > 0 ? 1 / maxfps : 0;
   if (!(vsync < Infinity)) return cap;
   // 5% slack: a 72 fps cap on a 72 Hz screen is one interval, not two
@@ -122,7 +124,11 @@ export function DynRes_Expected(maxfps, vsync) {
  * One rendered frame at wall-clock time now (seconds). Returns the new level
  * (an index into DYNRES_STEPS) when it changes, else -1.
  */
-export function DynRes_Sample(st, now, maxfps) {
+export function DynRes_Sample(
+  st: DynResStateLike,
+  now: number,
+  maxfps: number,
+): number {
   const dt = now - st.last;
   const first = st.last === 0;
   st.last = now;
@@ -192,7 +198,7 @@ let dynres_width = 0;
 let dynres_height = 0;
 
 /** Registers vid_dynres and r_scale (R_Init). */
-export function VID_DynResInit() {
+export function VID_DynResInit(): void {
   Cvar_RegisterVariable(vid_dynres);
   Cvar_RegisterVariable(r_scale);
 }
@@ -204,7 +210,11 @@ export function VID_DynResInit() {
  * host_maxfps at a cost no one sees, and keep their short intervals as the
  * refresh interval after vid_vsync goes back to 1.
  */
-export function DynRes_Held(timedemo, xr, vsync) {
+export function DynRes_Held(
+  timedemo: boolean,
+  xr: boolean,
+  vsync: number,
+): boolean {
   return timedemo === true || xr === true || vsync === 0;
 }
 
@@ -213,7 +223,7 @@ export function DynRes_Held(timedemo, xr, vsync) {
  * never clears a drawn frame. Does nothing without a renderer (the server and
  * the headless host); hold (DynRes_Held) puts the full scale back.
  */
-export function VID_DynResFrame(maxfps, hold) {
+export function VID_DynResFrame(maxfps: number, hold: boolean): void {
   if (vid_state.renderer === null) return;
 
   VID_SetScaleDivisor(
