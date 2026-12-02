@@ -128,11 +128,11 @@ so.
 
 The base brings these 13 sounds: `talk`, `water1` and `wind2` (tier 1), `menu1`
 to `menu3` (tier 2) and the seven above (tier 3). The first draft's "about 17"
-counted sounds the progs will precache, which are step 6's: the player's own,
-and the two `sv_phys.ts` plays by name (`misc/h2ohit1` and `demon/dland2`),
-which the server only starts if the progs precached them. They are left out, and
-`base_sounds_test.js` reads the 13 from the engine's own sources, so it fails if
-one of them changes.
+did not list its sounds, so which four more it meant is not known. Two more are
+named in `sv_phys.ts` (`misc/h2ohit1` and `demon/dland2`), and `SV_StartSound`
+plays a sound only if the progs precached it, so those two, and the sounds the
+progs name themselves, are step 6's and are left out here. `base_sounds_test.js`
+reads the 13 from the engine's own sources, so it fails if one of them changes.
 
 ### Measured sizes for comparison
 
