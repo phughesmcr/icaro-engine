@@ -32,6 +32,11 @@ export class Image {
     }
   }
 
+  /** Fills the w x h rectangle whose top left pixel is (x, y) */
+  fill(x, y, w, h, c) {
+    this.rect(x, y, x + w, y + h, c);
+  }
+
   /**
    * Calls pick(x, y) for every pixel whose centre is inside the shape that
    * inside(px, py) describes (px, py are the pixel centre); pick returns an

@@ -1,12 +1,16 @@
 // deno task base-render <folder>: renders the base's 2D art to PNG files in
 // <folder>, through the base's palette, so a person can look at it: conchars
-// (x4), conback (x3) and the gfx.wad pics (x8, on one sheet). Transparent
-// pixels show as a dark blue. The PNGs are for looking at, never committed.
+// (x4), conback (x3), the console pics (pics.png), the menu, screen and
+// intermission pics (menus.png), the status bars, numbers, icons and faces
+// (hud-*.png, faces.png) and the six help pages (help0.png-help5.png, x2).
+// Transparent pixels show as a dark blue. The PNGs are for looking at, never
+// committed.
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { Base_ReadSources } from "./sources.js";
 import { Gfx_Build } from "./gfx.js";
+import { WEAPON_NAMES } from "./icons.js";
 import { Png_Encode, Png_Expand } from "./png.js";
 
 const BG = [24, 24, 40];
@@ -21,14 +25,90 @@ function qpic(lump) {
   };
 }
 
+/** The qpic lumps of a WAD, by name */
+function wadPics(wad) {
+  const view = new DataView(wad.buffer, wad.byteOffset, wad.byteLength);
+  const count = view.getInt32(4, true);
+  const dir = view.getInt32(8, true);
+  const out = new Map();
+  for (let i = 0; i < count; i++) {
+    const e = dir + i * 32;
+    if (wad[e + 12] !== 66) continue;
+    let name = "";
+    for (let j = 0; j < 16 && wad[e + 16 + j] !== 0; j++) {
+      name += String.fromCharCode(wad[e + 16 + j]);
+    }
+    const pos = view.getInt32(e, true);
+    out.set(name, qpic(wad.subarray(pos, pos + view.getInt32(e + 8, true))));
+  }
+  return out;
+}
+
+/**
+ * Lays pictures out left to right in rows at most maxWidth wide, each scaled,
+ * and returns the PNG's bytes.
+ */
+async function sheet(pics, scale, maxWidth, palette) {
+  const gap = 4;
+  const rows = [];
+  let row = [];
+  let rowWidth = gap;
+  for (const p of pics) {
+    const w = p.width * scale + gap;
+    if (row.length > 0 && rowWidth + w > maxWidth) {
+      rows.push(row);
+      row = [];
+      rowWidth = gap;
+    }
+    row.push(p);
+    rowWidth += w;
+  }
+  if (row.length > 0) rows.push(row);
+
+  const width = Math.max(
+    ...rows.map((r) => r.reduce((n, p) => n + p.width * scale + gap, gap)),
+  );
+  const rowHeights = rows.map((r) =>
+    Math.max(...r.map((p) => p.height)) * scale + gap
+  );
+  const height = rowHeights.reduce((n, h) => n + h, gap);
+  const rgb = new Uint8Array(width * height * 3);
+  for (let i = 0; i < width * height; i++) rgb.set(BG, i * 3);
+  let y0 = gap;
+  for (let r = 0; r < rows.length; r++) {
+    let x0 = gap;
+    for (const p of rows[r]) {
+      const part = Png_Expand(
+        p.width,
+        p.height,
+        p.data,
+        palette,
+        scale,
+        255,
+        BG,
+      );
+      for (let y = 0; y < p.height * scale; y++) {
+        rgb.set(
+          part.subarray(y * p.width * scale * 3, (y + 1) * p.width * scale * 3),
+          ((y0 + y) * width + x0) * 3,
+        );
+      }
+      x0 += p.width * scale + gap;
+    }
+    y0 += rowHeights[r];
+  }
+  return await Png_Encode(width, height, rgb);
+}
+
 /**
  * Renders the art of the sources (a Map as Base_ReadSources makes) and returns
- * { "conchars.png": bytes, "conback.png": bytes, "pics.png": bytes }.
+ * { "<file>.png": bytes }.
  */
 export async function Render_Art(sources) {
   const palette = sources.get("gfx/palette.lmp");
   const gfx = Gfx_Build(
     new TextDecoder().decode(sources.get("fonts/small.glyphs")),
+    palette,
   );
   const out = {};
 
@@ -45,46 +125,83 @@ export async function Render_Art(sources) {
     Png_Expand(conback.width, conback.height, conback.data, palette, 3, -1, BG),
   );
 
-  // the wad's small pics side by side, 8x
-  const pics = ["backtile", "disc", "net", "turtle"].map((name) => {
-    const view = new DataView(gfx.wad.buffer);
-    const count = view.getInt32(4, true);
-    const dir = view.getInt32(8, true);
-    for (let i = 0; i < count; i++) {
-      const e = dir + i * 32;
-      let n = "";
-      for (let j = 0; j < 16 && gfx.wad[e + 16 + j] !== 0; j++) {
-        n += String.fromCharCode(gfx.wad[e + 16 + j]);
-      }
-      if (n === name) {
-        return qpic(
-          gfx.wad.subarray(
-            view.getInt32(e, true),
-            view.getInt32(e, true) + view.getInt32(e + 8, true),
-          ),
-        );
-      }
-    }
-    throw new Error("no lump " + name);
-  });
-  const scale = 4;
-  const gap = 4;
-  const w = pics.reduce((n, p) => n + p.width * scale + gap, gap);
-  const h = Math.max(...pics.map((p) => p.height)) * scale + gap * 2;
-  const sheet = new Uint8Array(w * h * 3);
-  for (let i = 0; i < w * h; i++) sheet.set(BG, i * 3);
-  let x0 = gap;
-  for (const p of pics) {
-    const rgb = Png_Expand(p.width, p.height, p.data, palette, scale, 255, BG);
-    for (let y = 0; y < p.height * scale; y++) {
-      sheet.set(
-        rgb.subarray(y * p.width * scale * 3, (y + 1) * p.width * scale * 3),
-        ((y + gap) * w + x0) * 3,
-      );
-    }
-    x0 += p.width * scale + gap;
+  const lumps = wadPics(gfx.wad);
+  const get = (name) => {
+    const pic = lumps.get(name);
+    if (pic === undefined) throw new Error("no lump " + name);
+    return pic;
+  };
+  const getAll = (names) => names.map(get);
+
+  out["pics.png"] = await sheet(
+    getAll(["backtile", "disc", "net", "turtle"]),
+    4,
+    800,
+    palette,
+  );
+
+  const loose = gfx.lmps.filter((l) =>
+    l.name !== "gfx/conback.lmp" && /^gfx\/help\d\.lmp$/.test(l.name) === false
+  ).map((l) => qpic(l.data));
+  out["menus.png"] = await sheet(loose, 2, 1000, palette);
+
+  out["hud-bars.png"] = await sheet(
+    getAll(["sbar", "ibar", "scorebar"]),
+    3,
+    980,
+    palette,
+  );
+
+  const digits = [];
+  for (const prefix of ["num_", "anum_"]) {
+    for (let d = 0; d < 10; d++) digits.push(prefix + d);
+    digits.push(prefix + "minus", prefix + "colon", prefix + "slash");
   }
-  out["pics.png"] = await Png_Encode(w, h, sheet);
+  out["hud-numbers.png"] = await sheet(getAll(digits), 4, 1100, palette);
+
+  const icons = [];
+  for (
+    const prefix of ["inv", "inv2", "inva1", "inva2", "inva3", "inva4", "inva5"]
+  ) {
+    for (const w of WEAPON_NAMES) icons.push(prefix + "_" + w);
+  }
+  icons.push(
+    "sb_shells",
+    "sb_nails",
+    "sb_rocket",
+    "sb_cells",
+    "sb_armor1",
+    "sb_armor2",
+    "sb_armor3",
+    "sb_key1",
+    "sb_key2",
+    "sb_invis",
+    "sb_invuln",
+    "sb_suit",
+    "sb_quad",
+    "sb_sigil1",
+    "sb_sigil2",
+    "sb_sigil3",
+    "sb_sigil4",
+  );
+  out["hud-icons.png"] = await sheet(getAll(icons), 4, 1100, palette);
+
+  const faces = [];
+  for (let n = 1; n <= 5; n++) faces.push("face" + n);
+  for (let n = 1; n <= 5; n++) faces.push("face_p" + n);
+  faces.push("face_invis", "face_invul2", "face_inv2", "face_quad");
+  out["faces.png"] = await sheet(getAll(faces), 8, 1000, palette);
+
+  for (const l of gfx.lmps) {
+    const m = /^gfx\/help(\d)\.lmp$/.exec(l.name);
+    if (m === null) continue;
+    const page = qpic(l.data);
+    out["help" + m[1] + ".png"] = await Png_Encode(
+      page.width * 2,
+      page.height * 2,
+      Png_Expand(page.width, page.height, page.data, palette, 2, -1, BG),
+    );
+  }
 
   return out;
 }
