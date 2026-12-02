@@ -1,4 +1,4 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
+/// <reference lib="dom" />
 // Ported from: WinQuake/in_win.c, WinQuake/input.h -- browser input system
 // Adapted for web: uses Pointer Lock API for mouse, DOM keyboard events
 
@@ -58,7 +58,7 @@ import {
   key_game,
   key_menu,
 } from "../input_port.ts";
-import { VID_GetOverlayCanvas } from "../vid_state.ts";
+import { type CvarDesc, VID_GetOverlayCanvas } from "../vid_state.ts";
 import {
   Touch_AimAssistFrame,
   Touch_Disable,
@@ -93,23 +93,34 @@ const YAW = 1;
 const ca_connected = input_port.ca_connected;
 const _keyDest = () => input_port.getKeyDest();
 const _hostFrametime = () => input_port.getHostFrametime();
-const Key_Event = (key, down) => input_port.keyEvent(key, down);
+const Key_Event = (key: number, down: boolean): void =>
+  input_port.keyEvent(key, down);
 const Key_ClearStates = () => input_port.keyClearStates();
 const Key_ModalActive = () => input_port.keyModalActive();
-const Cvar_RegisterVariable = (v) => input_port.cvarRegisterVariable(v);
-const Cbuf_AddText = (t) => input_port.cbufAddText(t);
-const Cmd_AddCommand = (n, fn) => input_port.cmdAddCommand(n, fn);
-const Con_Printf = (...args) => input_port.conPrintf(...args);
+const Cvar_RegisterVariable = (v: CvarDesc): void =>
+  input_port.cvarRegisterVariable(v);
+const Cbuf_AddText = (t: string): void => input_port.cbufAddText(t);
+const Cmd_AddCommand = (n: string, fn: () => void): void =>
+  input_port.cmdAddCommand(n, fn);
+const Con_Printf = (fmt: string, ...args: unknown[]): void =>
+  input_port.conPrintf(fmt, ...args);
 const CL_ClampPitch = () => input_port.clClampPitch();
 const V_StopPitchDrift = () => input_port.vStopPitchDrift();
 const Host_AutoSave = () => input_port.hostAutoSave();
 const Host_AutosaveVisible = () => input_port.hostAutosaveVisible();
 // The menu maps x, y on a w x h surface to its 320x200 space, so the size
 // must reach it: without it the menu cursor became NaN.
-const M_MouseButton = (x, y, w, h) => input_port.mMouseButton(x, y, w, h);
-const M_Mousemove = (x, y, w, h) => input_port.mMousemove(x, y, w, h);
-const M_TouchInput = (x, y, w, h, fromTouch) =>
-  input_port.mTouchInput(x, y, w, h, fromTouch);
+const M_MouseButton = (x: number, y: number, w: number, h: number): void =>
+  input_port.mMouseButton(x, y, w, h);
+const M_Mousemove = (x: number, y: number, w: number, h: number): void =>
+  input_port.mMousemove(x, y, w, h);
+const M_TouchInput = (
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  fromTouch?: boolean,
+): void => input_port.mTouchInput(x, y, w, h, fromTouch);
 const Draw_GetOverlayCanvas = () => VID_GetOverlayCanvas();
 const S_BlockSound = () => input_port.sBlockSound();
 const S_GetHiFreqLevel = () => input_port.sGetHiFreqLevel();
@@ -198,12 +209,12 @@ const movevars = {
 //
 // Maps DOM event.code / event.key values to Quake K_* constants.
 
-let codeToQuakeKey = {}; // built in IN_Init to avoid circular dep in Deno
+let codeToQuakeKey: Record<string, number> = {}; // built in IN_Init to avoid circular dep in Deno
 
 // US-layout characters for the physical punctuation keys. Used when the
 // layout produces a character outside printable ASCII (e.g. 'ö', '²' or a
 // dead key) so the key still maps to a bindable Quake key.
-const codeToUSChar = {
+const codeToUSChar: Record<string, string> = {
   Backquote: "`",
   Minus: "-",
   Equal: "=",
@@ -238,8 +249,8 @@ let mouse_buttonstate = 0;
 
 // Pointer lock state
 let pointerLocked = false;
-let targetElement = null;
-let eventWindow = null; // window, or targetElement when there is no window (Deno tests)
+let targetElement: HTMLElement | null = null;
+let eventWindow: EventSink | null = null; // window, or targetElement when there is no window (Deno tests)
 
 // Set when we drop pointer lock ourselves (switching to touch), so the
 // pointerlockchange handler does not open the menu.
@@ -275,13 +286,13 @@ let rawMouseUnsupported = false;
 // The raw request whose promise is unsettled, or null. Its outcome is
 // counted from the promise, not from pointerlockerror: Chrome does both, in
 // either order, and NotSupportedError mustn't count as a refusal.
-let rawMouseRequest = null;
+let rawMouseRequest: { errorSeen: boolean } | null = null;
 // pointerlockerror events still to come for raw requests already settled
 let rawLockErrorsToSkip = 0;
 
 // Quake key sent down for each physical key (event.code), so keyup releases
 // the same Quake key even if Shift or the layout changed event.key meanwhile.
-const keyForCode = new Map();
+const keyForCode = new Map<string, number>();
 
 // Touch state. touchMode follows the last pointer used: a touch or pen
 // pointerdown switches to touch controls, mouse movement switches back to
@@ -303,7 +314,7 @@ let isQuest = false;
 // (0 = up, -1 = held but mapped to nothing), so a held button keeps its key
 // even if key_dest changes, and sends nothing new until it is pressed again.
 // Buttons that send the same key share it: it goes up when the last is released.
-const _xrKeys = {
+const _xrKeys: Record<string, number> = {
   leftTrigger: 0,
   rightTrigger: 0,
   a: 0,
@@ -319,8 +330,43 @@ let _xrWeaponNext = false;
 let _xrWeaponPrev = false;
 let _xrSnapArmed = true;
 
+/**
+ * Gamepad button edge state: the pad's index and, per GP_BUTTONS name, the
+ * Quake key sent down (0 while up)
+ */
+interface GamepadEdgeState {
+  index: number;
+  [button: string]: number;
+}
+
+/** The usercmd fields input adds to (usercmd_t) */
+interface MoveCmd {
+  forwardmove: number;
+  sidemove: number;
+}
+
+// window or targetElement; the handlers take their own event types
+interface EventSink {
+  // deno-lint-ignore no-explicit-any -- each handler names its own event
+  addEventListener(type: string, listener: (event: any) => void): void;
+  // deno-lint-ignore no-explicit-any -- as above
+  removeEventListener(type: string, listener: (event: any) => void): void;
+}
+
+// Keyboard Lock API and prefixed fullscreen, not in lib.dom
+interface NavigatorKeyboard extends Navigator {
+  keyboard?: {
+    lock(keyCodes?: string[]): Promise<void>;
+    unlock(): void;
+  } | null;
+}
+
+interface DocumentWebkit extends Document {
+  webkitFullscreenElement?: Element | null;
+}
+
 // Gamepad button edge detection (standard mapping)
-let _gpPrev = null;
+let _gpPrev: GamepadEdgeState | null = null;
 
 // The gamepad buttons GP_Poll reads, each with the Quake key it sent down
 // (0 while up) in _gpPrev
@@ -343,18 +389,19 @@ const GP_BUTTONS = [
   "dr",
 ];
 
-function GP_ReleaseAll() {
+// Only called while _gpPrev is set (hence the !)
+function GP_ReleaseAll(): void {
   // If a controller disconnects mid-press, make sure nothing gets "stuck" down.
   for (const name of GP_BUTTONS) {
-    const sent = _gpPrev[name];
+    const sent = _gpPrev![name];
     if (sent !== 0) {
-      _gpPrev[name] = 0;
+      _gpPrev![name] = 0;
       Key_Event(sent, false);
     }
   }
 }
 
-function requestPointerLock() {
+function requestPointerLock(): void {
   if (pointerLocked || isQuest || touchMode || targetElement == null) return;
 
   if (pointerLockUnavailable) {
@@ -384,8 +431,8 @@ function requestPointerLock() {
 // promise with NotSupportedError where the platform can't give raw input;
 // then ask again without it, still within the click's user activation.
 // Browsers that return no promise ignore the option and lock normally.
-function requestRawPointerLock() {
-  const element = targetElement;
+function requestRawPointerLock(): void {
+  const element = targetElement!; // requestPointerLock checked it
   let result;
 
   try {
@@ -426,7 +473,7 @@ function requestRawPointerLock() {
   });
 }
 
-function requestFullscreen() {
+function requestFullscreen(): void {
   if (isQuest) return;
 
   Touch_RequestFullscreen();
@@ -463,11 +510,11 @@ const BACK_GUARD_DEDUP_MS = 500;
 let backGuardArmed = false;
 let lastEscapeTime = -Infinity;
 
-function IN_Now() {
+function IN_Now(): number {
   return typeof performance !== "undefined" ? performance.now() : Date.now();
 }
 
-function isModifierKey(event) {
+function isModifierKey(event: { key?: string }): boolean {
   switch (event.key) {
     case "Shift":
     case "Control":
@@ -481,7 +528,7 @@ function isModifierKey(event) {
   }
 }
 
-function IN_ArmBackGuard(event) {
+function IN_ArmBackGuard(event: Event & { key?: string } | null): void {
   if (backGuardArmed || !in_initialized) return;
   if (typeof history === "undefined" || history.pushState == null) return;
   // Escape and modifier keys are not user activation in Chrome
@@ -498,17 +545,20 @@ function IN_ArmBackGuard(event) {
     history.pushState(BACK_GUARD_STATE, "");
     history.pushState(null, "");
   } catch (e) {
-    Con_Printf("Back button guard unavailable: " + e.message + "\n");
+    Con_Printf(
+      "Back button guard unavailable: " +
+        (e instanceof Error ? e.message : String(e)) + "\n",
+    );
   }
 }
 
-function GP_EscapeHeld() {
+function GP_EscapeHeld(): boolean {
   const gp = GP_GetPrimary();
   if (gp == null) return false;
   return GP_ButtonDown(gp, 1) || GP_ButtonDown(gp, 8) || GP_ButtonDown(gp, 9);
 }
 
-function handlePopState(event) {
+function handlePopState(event: PopStateEvent): void {
   if (!in_initialized || event.state !== BACK_GUARD_STATE) return;
 
   history.forward();
@@ -526,7 +576,7 @@ function handlePopState(event) {
   updateKeyboardLock();
 }
 
-function GP_GetPrimary() {
+function GP_GetPrimary(): Gamepad | null {
   if (typeof navigator === "undefined" || navigator.getGamepads == null) {
     return null;
   }
@@ -550,7 +600,13 @@ const _gpLook = new Float32Array(2);
  * circular outer threshold. The magnitude is rescaled so the deadzone edge
  * becomes 0 and 1 - outer_threshold becomes 1, then clamped at 1.
  */
-function GP_ApplyDeadzone(out, x, y, deadzone, outer_threshold) {
+function GP_ApplyDeadzone(
+  out: Float32Array,
+  x: number,
+  y: number,
+  deadzone: number,
+  outer_threshold: number,
+): void {
   const magnitude = Math.sqrt(x * x + y * y);
 
   // magnitude > 0 also guards a negative deadzone (Ironwail would
@@ -575,7 +631,7 @@ function GP_ApplyDeadzone(out, x, y, deadzone, outer_threshold) {
  * Ironwail in_sdl.c IN_ApplyEasing: raises the magnitude (at most 1) to the
  * given exponent, keeping the direction
  */
-function GP_ApplyEasing(v, exponent) {
+function GP_ApplyEasing(v: Float32Array, exponent: number): void {
   const magnitude = Math.sqrt(v[0] * v[0] + v[1] * v[1]);
   if (magnitude === 0) return;
 
@@ -584,13 +640,13 @@ function GP_ApplyEasing(v, exponent) {
   v[1] *= scale;
 }
 
-function GP_ButtonDown(gp, index) {
+function GP_ButtonDown(gp: Gamepad, index: number): boolean {
   const b = gp.buttons?.[index];
   if (!b) return false;
   return typeof b === "object" ? !!b.pressed : !!b;
 }
 
-function GP_ButtonValue(gp, index) {
+function GP_ButtonValue(gp: Gamepad, index: number): number {
   const b = gp.buttons?.[index];
   if (!b) return 0;
   return typeof b === "object" ? (b.value ?? (b.pressed ? 1 : 0)) : (b ? 1 : 0);
@@ -599,7 +655,12 @@ function GP_ButtonValue(gp, index) {
 // Sends quakeKey down when the button goes down, and on release sends up
 // the key that went down, even if the mapping changed in between (a menu
 // opened while it was held)
-function GP_KeyEdge(quakeKey, isDown, prev, storeKey) {
+function GP_KeyEdge(
+  quakeKey: number,
+  isDown: boolean,
+  prev: GamepadEdgeState,
+  storeKey: string,
+): void {
   const sent = prev[storeKey];
   if (isDown) {
     if (sent !== 0 || quakeKey === 0) return;
@@ -622,7 +683,7 @@ function GP_KeyEdge(quakeKey, isDown, prev, storeKey) {
  * config without gamepad binds (id1's default.cfg, saved configs) keeps
  * A = jump, RT = fire and the others.
  */
-function GP_GameKey(padKey, fallback) {
+function GP_GameKey(padKey: number, fallback: number): number {
   const binding = input_port.getKeybindings()[padKey];
   return binding !== null && binding.length > 0 ? padKey : fallback;
 }
@@ -642,22 +703,22 @@ const _rumbleEffect = {
   weakMagnitude: 0, // the high-frequency motor
 };
 let rumbleLastTime = -Infinity;
-let rumbleActuator = null; // set while an effect may still be playing
+let rumbleActuator: GamepadHapticActuator | null = null; // set while an effect may still be playing
 
-function GP_ClampedFraction(value, min, max) {
+function GP_ClampedFraction(value: number, min: number, max: number): number {
   return Math.min(1, Math.max(0, (value - min) / (max - min)));
 }
 
-function GP_IgnoreRumbleError() {}
+function GP_IgnoreRumbleError(): void {}
 
-function GP_StopRumble() {
+function GP_StopRumble(): void {
   if (rumbleActuator === null) return;
   // reset() is missing in some browsers; the effect then ends by itself
   rumbleActuator.reset?.()?.catch(GP_IgnoreRumbleError);
   rumbleActuator = null;
 }
 
-function GP_UpdateRumble() {
+function GP_UpdateRumble(): void {
   if (joy_rumble.value <= 0 || !gamepadLastActive) {
     GP_StopRumble();
     return;
@@ -690,7 +751,7 @@ function GP_UpdateRumble() {
     ?.catch(GP_IgnoreRumbleError);
 }
 
-function GP_Poll(cmd) {
+function GP_Poll(cmd: MoveCmd | null | undefined): void {
   // QuakeSpasm in_sdl.c: joy_enable 0 ignores the controller
   const gp = joy_enable.value !== 0 ? GP_GetPrimary() : null;
   if (!gp) {
@@ -947,7 +1008,7 @@ let in_initialized = false;
 
 // STATE CLEARING (vid_win.c ClearAllStates / in_win.c IN_ClearStates)
 
-function IN_ClearStates() {
+function IN_ClearStates(): void {
   mx_accum = 0;
   my_accum = 0;
   old_mouse_x = 0;
@@ -960,7 +1021,7 @@ function IN_ClearStates() {
  * vid_win.c ClearAllStates: send an up event for each key, to make sure
  * the server clears them all, then clear key and mouse state.
  */
-export function IN_ClearAllStates() {
+export function IN_ClearAllStates(): void {
   for (let i = 0; i < 256; i++) {
     Key_Event(i, false);
   }
@@ -984,7 +1045,7 @@ export function IN_ClearAllStates() {
 
 // BROWSER EVENT HANDLERS
 
-function mapBrowserKeyToQuake(event) {
+function mapBrowserKeyToQuake(event: KeyboardEvent): number {
   // First check code-based mapping (physical key location)
   if (codeToQuakeKey[event.code] !== undefined) {
     return codeToQuakeKey[event.code];
@@ -1023,20 +1084,24 @@ function mapBrowserKeyToQuake(event) {
   return 0;
 }
 
-function isEditableTarget(target) {
+function isEditableTarget(
+  target:
+    | (EventTarget & { isContentEditable?: boolean; tagName?: string })
+    | null,
+): boolean {
   if (target == null) return false;
   if (target.isContentEditable) return true;
   const tag = target.tagName;
   return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
 }
 
-function isMetaKey(event) {
+function isMetaKey(event: KeyboardEvent): boolean {
   return event.code === "MetaLeft" || event.code === "MetaRight" ||
     event.code === "OSLeft" || event.code === "OSRight" || event.key === "Meta";
 }
 
 // Ctrl+Shift+I/J/C and Cmd+Opt+I/J/C open the developer tools: keep them working
-function isDevToolsShortcut(event) {
+function isDevToolsShortcut(event: KeyboardEvent): boolean {
   const c = event.code;
   if (c !== "KeyI" && c !== "KeyJ" && c !== "KeyC") return false;
   return (event.ctrlKey && event.shiftKey) || (event.metaKey && event.altKey);
@@ -1071,15 +1136,15 @@ function isDevToolsShortcut(event) {
  * pointer lock or fullscreen. Elsewhere a reserved shortcut takes focus away
  * and the blur and visibility handlers release every key.
  */
-function gameOwnsKeyboard() {
+function gameOwnsKeyboard(): boolean {
   if (_keyDest() !== key_game) return false;
   if (pointerLocked) return true;
-  return typeof document !== "undefined" &&
-    (document.fullscreenElement != null ||
-      document.webkitFullscreenElement != null);
+  if (typeof document === "undefined") return false;
+  const doc: DocumentWebkit = document;
+  return doc.fullscreenElement != null || doc.webkitFullscreenElement != null;
 }
 
-function shouldPreventDefault(event, qkey) {
+function shouldPreventDefault(event: KeyboardEvent, qkey: number): boolean {
   if (event.code === "Escape" || event.code === "F12") return false;
   if (isDevToolsShortcut(event)) return false;
   if (event.metaKey) return pointerLocked;
@@ -1089,7 +1154,7 @@ function shouldPreventDefault(event, qkey) {
 
 // Every physical key the game maps, except Escape (the way out of a lock) and
 // F11/F12 (fullscreen toggle, developer tools)
-function lockableCodes() {
+function lockableCodes(): string[] {
   const codes = new Set(Object.keys(codeToQuakeKey));
   for (let c = 65; c <= 90; c++) codes.add("Key" + String.fromCharCode(c));
   for (let c = 0; c <= 9; c++) codes.add("Digit" + c);
@@ -1103,8 +1168,10 @@ function lockableCodes() {
 // Best effort: Chrome and Edge only honour this in fullscreen
 let keyboardLocked = false;
 
-function updateKeyboardLock() {
-  if (typeof navigator === "undefined" || navigator.keyboard == null) return;
+function updateKeyboardLock(): void {
+  if (typeof navigator === "undefined") return;
+  const nav: NavigatorKeyboard = navigator;
+  if (nav.keyboard == null) return;
 
   const want = in_initialized && !isQuest && _keyDest() === key_game &&
     gameOwnsKeyboard();
@@ -1112,11 +1179,11 @@ function updateKeyboardLock() {
   keyboardLocked = want;
 
   try {
-    let result = null;
+    let result: Promise<void> | null = null;
     if (want) {
-      result = navigator.keyboard.lock(lockableCodes());
+      result = nav.keyboard.lock(lockableCodes());
     } else {
-      navigator.keyboard.unlock();
+      nav.keyboard.unlock();
     }
 
     // A refused lock (Chrome outside fullscreen) must be retried on the next change
@@ -1131,7 +1198,7 @@ function updateKeyboardLock() {
   }
 }
 
-function handleKeyDown(event) {
+function handleKeyDown(event: KeyboardEvent): void {
   if (!in_initialized) return;
   if (isEditableTarget(event.target)) return;
 
@@ -1198,7 +1265,7 @@ function handleKeyDown(event) {
   updateKeyboardLock();
 }
 
-function handleKeyUp(event) {
+function handleKeyUp(event: KeyboardEvent): void {
   if (!in_initialized) return;
   if (isEditableTarget(event.target)) return;
   gamepadLastActive = false;
@@ -1223,7 +1290,7 @@ function handleKeyUp(event) {
   }
 }
 
-function handleMouseMove(event) {
+function handleMouseMove(event: MouseEvent): void {
   if (!in_initialized) return;
 
   // Ironwail in_sdl.c: SDL_MOUSEMOTION calls M_Mousemove in menus. The
@@ -1241,7 +1308,7 @@ function handleMouseMove(event) {
   my_accum += event.movementY || 0;
 }
 
-function mouseButtonToKey(button) {
+function mouseButtonToKey(button: number): number {
   switch (button) {
     case 0:
       return K_MOUSE1;
@@ -1261,13 +1328,14 @@ function mouseButtonToKey(button) {
 }
 
 // Element whose box the 2D menu is drawn into
-function IN_GetMenuSurface() {
-  return Draw_GetOverlayCanvas() || targetElement;
+function IN_GetMenuSurface(): HTMLElement {
+  // only reached once IN_Init has set targetElement
+  return Draw_GetOverlayCanvas() || targetElement!;
 }
 
 // Pass the cursor position on the menu surface to M_Mousemove, or to
 // M_MouseButton for a button press
-function IN_MenuMousemove(event, button) {
+function IN_MenuMousemove(event: MouseEvent, button: boolean): void {
   const rect = IN_GetMenuSurface().getBoundingClientRect();
   if (rect.width <= 0 || rect.height <= 0) return;
   const x = event.clientX - rect.left;
@@ -1279,7 +1347,7 @@ function IN_MenuMousemove(event, button) {
   }
 }
 
-function handleMouseDown(event) {
+function handleMouseDown(event: MouseEvent): void {
   if (!in_initialized) return;
 
   // Unlock audio on first user gesture
@@ -1365,7 +1433,7 @@ function handleMouseDown(event) {
 }
 
 // Bound on window so a button released outside the canvas is still seen
-function handleMouseUp(event) {
+function handleMouseUp(event: MouseEvent): void {
   if (!in_initialized) return;
   gamepadLastActive = false;
 
@@ -1382,7 +1450,7 @@ function handleMouseUp(event) {
   Key_Event(qkey, false);
 }
 
-function handleWheel(event) {
+function handleWheel(event: WheelEvent): void {
   if (!in_initialized) return;
   gamepadLastActive = false;
 
@@ -1398,7 +1466,7 @@ function handleWheel(event) {
   }
 }
 
-function handlePointerLockChange() {
+function handlePointerLockChange(): void {
   const wasLocked = pointerLocked;
   pointerLocked = document.pointerLockElement === targetElement;
 
@@ -1431,7 +1499,7 @@ function handlePointerLockChange() {
 // See pointerLockUnavailable. The error follows the request within the
 // click's user activation, so fullscreen can still be requested here.
 // Raw requests (in_rawmouse) are counted from their promise instead.
-function handlePointerLockError() {
+function handlePointerLockError(): void {
   if (rawLockErrorsToSkip > 0) {
     rawLockErrorsToSkip--;
     return;
@@ -1445,7 +1513,7 @@ function handlePointerLockError() {
   pointerLockRefused();
 }
 
-function pointerLockRefused() {
+function pointerLockRefused(): void {
   if (pointerLockWorked || touchMode) return;
 
   pointerLockRefusals++;
@@ -1455,11 +1523,11 @@ function pointerLockRefused() {
   requestFullscreen();
 }
 
-function handleContextMenu(event) {
+function handleContextMenu(event: Event): void {
   event.preventDefault();
 }
 
-function handleBlur() {
+function handleBlur(): void {
   if (!in_initialized) return;
 
   IN_ClearAllStates();
@@ -1472,7 +1540,7 @@ function handleBlur() {
 // wave-out snd_blocked to -1; the port starts it true instead.
 let sound_active = true;
 
-export function IN_SoundActivate(active) {
+export function IN_SoundActivate(active: boolean): void {
   if (active === false && sound_active === true) {
     S_BlockSound();
     sound_active = false;
@@ -1484,7 +1552,7 @@ export function IN_SoundActivate(active) {
 
 // Set by src/agent.ts while an agent drives the game
 let in_agent_driven = false;
-export function IN_SetAgentDriven(driven) {
+export function IN_SetAgentDriven(driven: boolean): void {
   in_agent_driven = driven;
 }
 
@@ -1493,11 +1561,11 @@ export function IN_SetAgentDriven(driven) {
 // to continue (iOS discards background tabs). Host_AutoSave applies the same
 // refusals as `save` without printing, and writes synchronously. Not while an
 // agent drives the game.
-function handlePageHide() {
+function handlePageHide(): void {
   if (in_agent_driven === false) Host_AutoSave();
 }
 
-function handleVisibilityChange() {
+function handleVisibilityChange(): void {
   if (!in_initialized) return;
 
   if (document.visibilityState === "hidden") {
@@ -1533,14 +1601,14 @@ function handleVisibilityChange() {
   IN_SoundActivate(document.visibilityState !== "hidden");
 }
 
-function IN_InitTouch() {
+function IN_InitTouch(): void {
   // Always append touch UI to document.body for consistent positioning
   Touch_Init(document.body);
   Touch_SetMenuCallback(M_TouchInput, IN_GetMenuSurface);
 }
 
 /** Switch between touch controls and mouse/pointer-lock controls. */
-function IN_SetTouchMode(on) {
+function IN_SetTouchMode(on: boolean): void {
   if (on === touchMode) return;
 
   touchMode = on;
@@ -1567,7 +1635,7 @@ function IN_SetTouchMode(on) {
 }
 
 // Decide touch vs mouse per input event (IN-2)
-function handlePointerDown(event) {
+function handlePointerDown(event: PointerEvent): void {
   if (!in_initialized) return;
 
   if (event.pointerType === "touch" || event.pointerType === "pen") {
@@ -1579,7 +1647,7 @@ function handlePointerDown(event) {
   }
 }
 
-function handlePointerMove(event) {
+function handlePointerMove(event: PointerEvent): void {
   if (!in_initialized || !touchMode) return;
 
   if (event.pointerType === "mouse" && (event.movementX || event.movementY)) {
@@ -1587,7 +1655,7 @@ function handlePointerMove(event) {
   }
 }
 
-function handleTouchStart(event) {
+function handleTouchStart(event: TouchEvent): void {
   if (!in_initialized) return;
 
   // Unlock audio on first user gesture
@@ -1603,9 +1671,10 @@ function handleTouchStart(event) {
 
 // touchend is a user activation (touchstart is not in Chrome), so request
 // fullscreen here. Only when actually playing a map.
-function handleTouchEnd() {
+function handleTouchEnd(): void {
   if (!in_initialized) return;
 
+  const cls = input_port.cls;
   if (
     touchMode && _keyDest() === key_game && cls !== null &&
     cls.state === ca_connected &&
@@ -1617,7 +1686,7 @@ function handleTouchEnd() {
 
 // PUBLIC API (matching in_win.c interface)
 
-export function IN_Init(element) {
+export function IN_Init(element?: HTMLElement | null): void {
   targetElement = element || document.body;
   eventWindow = typeof window !== "undefined" ? window : targetElement;
 
@@ -1780,7 +1849,7 @@ export function IN_Init(element) {
   Con_Printf("Browser input initialized\n");
 }
 
-export function IN_Shutdown() {
+export function IN_Shutdown(): void {
   if (!in_initialized) return;
 
   document.removeEventListener("keydown", handleKeyDown);
@@ -1789,11 +1858,9 @@ export function IN_Shutdown() {
   if (targetElement) {
     targetElement.removeEventListener("mousemove", handleMouseMove);
     targetElement.removeEventListener("mousedown", handleMouseDown);
-    targetElement.removeEventListener("wheel", handleWheel, { passive: false });
+    targetElement.removeEventListener("wheel", handleWheel);
     targetElement.removeEventListener("contextmenu", handleContextMenu);
-    targetElement.removeEventListener("touchstart", handleTouchStart, {
-      passive: false,
-    });
+    targetElement.removeEventListener("touchstart", handleTouchStart);
     targetElement.removeEventListener("touchend", handleTouchEnd);
   }
 
@@ -1815,7 +1882,7 @@ export function IN_Shutdown() {
   document.removeEventListener("pointerdown", handlePointerDown, true);
   document.removeEventListener("pointermove", handlePointerMove, true);
   document.removeEventListener("visibilitychange", handleVisibilityChange);
-  eventWindow.removeEventListener("pagehide", handlePageHide);
+  eventWindow!.removeEventListener("pagehide", handlePageHide); // set by IN_Init
 
   if (pointerLocked && document.exitPointerLock) {
     document.exitPointerLock();
@@ -1834,7 +1901,7 @@ export function IN_Shutdown() {
  * in_win.c reads joystick buttons here. The browser port polls XR controller
  * buttons, which must work in menus too (IN_Move only runs once signed on).
  */
-export function IN_Commands() {
+export function IN_Commands(): void {
   if (!in_initialized) return;
 
   // Ironwail IN_DeactivateForMenu: free the cursor while a menu is up, so
@@ -1862,7 +1929,7 @@ export function IN_Commands() {
 //
 // Press quakeKey when the button goes down; release the key that was pressed
 // when it goes up.
-function IN_XR_KeyHeldByOther(slot, quakeKey) {
+function IN_XR_KeyHeldByOther(slot: string, quakeKey: number): boolean {
   for (const other in _xrKeys) {
     if (other !== slot && _xrKeys[other] === quakeKey) return true;
   }
@@ -1870,7 +1937,7 @@ function IN_XR_KeyHeldByOther(slot, quakeKey) {
   return false;
 }
 
-function IN_XR_KeyEdge(slot, isDown, quakeKey) {
+function IN_XR_KeyEdge(slot: string, isDown: boolean, quakeKey: number): void {
   const held = _xrKeys[slot];
 
   if (isDown && held === 0) {
@@ -1885,7 +1952,7 @@ function IN_XR_KeyEdge(slot, isDown, quakeKey) {
 }
 
 // Stick direction as a button, with hysteresis
-function IN_XR_StickDown(slot, value) {
+function IN_XR_StickDown(slot: string, value: number): boolean {
   return _xrKeys[slot] !== 0 ? value > 0.3 : value > 0.6;
 }
 
@@ -1897,7 +1964,7 @@ function IN_XR_StickDown(slot, value) {
  * Console: B / Y opens the menu.
  * Exported for tests; IN_Commands calls it while XR is active.
  */
-export function IN_XR_Buttons() {
+export function IN_XR_Buttons(): void {
   const cls = input_port.cls;
   const inGame = _keyDest() === key_game && (cls === null || !cls.demoplayback);
   const inMenu = _keyDest() === key_menu;
@@ -1946,7 +2013,7 @@ export function IN_XR_Buttons() {
  * Release everything the XR controllers hold. Called when the XR session ends
  * (webxr.ts) and on focus loss.
  */
-function IN_XR_ReleaseAll(sendKeyUps = true) {
+function IN_XR_ReleaseAll(sendKeyUps: boolean = true): void {
   for (const slot in _xrKeys) {
     const held = _xrKeys[slot];
     if (held !== 0) {
@@ -1967,7 +2034,7 @@ function IN_XR_ReleaseAll(sendKeyUps = true) {
   _xrSnapArmed = true;
 }
 
-function IN_ForceCenterView() {
+function IN_ForceCenterView(): void {
   // cl.viewangles[PITCH] = 0 -- set by the caller
   // In browser, we just need to reset accumulated mouse
 }
@@ -1976,7 +2043,7 @@ function IN_ForceCenterView() {
  * Called every frame to get mouse movement.
  * Returns accumulated movement since last call.
  */
-export function IN_MouseMove() {
+export function IN_MouseMove(): { mx: number; my: number } {
   if (!mouseactive) {
     _mouseMove.mx = 0;
     _mouseMove.my = 0;
@@ -2013,7 +2080,7 @@ export function IN_MouseMove() {
  * Process all input movement for the current frame.
  * In the original, this called IN_MouseMove and IN_JoyMove.
  */
-export function IN_Move(cmd) {
+export function IN_Move(cmd: MoveCmd | null | undefined): void {
   const mouseMove = IN_MouseMove();
   const mx = mouseMove.mx;
   const my = mouseMove.my;
@@ -2087,7 +2154,7 @@ export function IN_Move(cmd) {
   }
 }
 
-function IN_XR_Move(cmd) {
+function IN_XR_Move(cmd: MoveCmd): void {
   const cl = input_port.cl;
   // Left thumbstick → movement
   // Apply deadzone to avoid drift
@@ -2118,7 +2185,7 @@ function IN_XR_Move(cmd) {
 }
 
 /** Helper for browser-specific pointer lock state check */
-export function IN_IsPointerLocked() {
+export function IN_IsPointerLocked(): boolean {
   return pointerLocked;
 }
 
@@ -2126,14 +2193,14 @@ export function IN_IsPointerLocked() {
  * Request pointer lock from a user gesture context (e.g. menu selection).
  * Only applies with mouse controls; touch mode uses fullscreen instead.
  */
-export function IN_RequestPointerLock() {
+export function IN_RequestPointerLock(): void {
   if (!touchMode) {
     requestPointerLock();
   }
 }
 
 /** Returns true while touch controls are in use */
-export function IN_IsMobile() {
+export function IN_IsMobile(): boolean {
   return touchMode;
 }
 
@@ -2141,7 +2208,7 @@ export function IN_IsMobile() {
  * Update touch control state based on key_dest, and apply the aim assist
  * level (in every input mode). Should be called each frame.
  */
-export function IN_UpdateTouch() {
+export function IN_UpdateTouch(): void {
   Touch_AimAssistFrame();
 
   if (!touchMode) return;

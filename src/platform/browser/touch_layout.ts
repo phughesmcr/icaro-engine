@@ -1,4 +1,3 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Touch HUD layouts: saved profiles of where the touch buttons sit, how big
 // they are, which are hidden, and the player's own command buttons.
 //
@@ -14,6 +13,95 @@
 
 import { Storage_GetSetting, Storage_SetSetting } from "../storage_port.ts";
 import { tl_state } from "./touch_layout_state.ts";
+
+/** A built-in button's override in a profile (fields absent for hide-only ones) */
+export interface TLButtonState {
+  hidden: boolean;
+  cx?: number;
+  cy?: number;
+  size?: number;
+}
+
+/** A player-made command button */
+export interface TLCustomButton {
+  label: string;
+  command: string;
+  cx: number;
+  cy: number;
+  size: number;
+  hidden: boolean;
+}
+
+export interface TLProfile {
+  name: string;
+  buttons: Record<string, TLButtonState>;
+  custom: TLCustomButton[];
+}
+
+export interface TLStore {
+  active: string;
+  profiles: TLProfile[];
+}
+
+/** A built-in button's default centre and size */
+export interface TLMovable {
+  id: string;
+  label: string;
+  cx: number;
+  cy: number;
+  size: number;
+}
+
+/** A button as TL_Button reports it */
+export interface TLButtonOut {
+  cx: number;
+  cy: number;
+  size: number;
+  hidden: boolean;
+}
+
+/** A HUD footprint rectangle from the top left of the screen (Sbar footprint) */
+export interface TLRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** A HUD rectangle as distances from the action-side and bottom edges */
+export interface TLHudEdge {
+  near: number;
+  far: number;
+  bottom: number;
+  top: number;
+}
+
+/** A button circle as TL_HudOverlap takes it */
+export interface TLHudButton {
+  x: number;
+  y: number;
+  size: number;
+}
+
+/** The fields TL_SetCustom may change */
+export interface TLCustomFields {
+  label?: string;
+  command?: string;
+  cx?: number;
+  cy?: number;
+  size?: number;
+  hidden?: boolean;
+}
+
+/** The localStorage subset TL_SetStorage swaps in (tests) */
+export interface TLStorageLike {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+}
+
+// Stored JSON before TL_Check* has looked at it: any field may be anything
+// deno-lint-ignore no-explicit-any
+type TLUntrusted = Record<string, any>;
 
 const STORAGE_KEY = "icaro_touch_layouts";
 
@@ -43,7 +131,7 @@ export const TL_CUSTOM_KEY_BASE = 1000;
  * the way (tablets, scr_sbarscale, deathmatch, the modern HUD's corners).
  */
 // deno-fmt-ignore -- a table reads better in rows
-export const TL_MOVABLE = [
+export const TL_MOVABLE: TLMovable[] = [
   { id: "touch-fire",        label: "FIRE", cx: 100, cy: 112, size: 88 },
   { id: "touch-jump",        label: "JUMP", cx: 48,  cy: 48,  size: 64 },
   { id: "touch-weapon-next", label: "WPN▶", cx: 96,  cy: 206, size: 56 },
@@ -52,7 +140,7 @@ export const TL_MOVABLE = [
 ];
 
 /** The top bar's buttons: these can only be hidden (the bar lays them out) */
-export const TL_HIDE_ONLY = [
+export const TL_HIDE_ONLY: { id: string; label: string }[] = [
   { id: "touch-quicksave", label: "SAVE" },
   { id: "touch-quickload", label: "LOAD" },
   { id: "touch-console", label: "CON" },
@@ -64,38 +152,43 @@ const CUSTOM_CX = 240;
 const CUSTOM_CY = 110;
 const CUSTOM_SIZE = 52;
 
-let store = null; // { active, profiles: [{ name, buttons, custom }] }
+let store: TLStore | null = null;
 
-function TL_Clamp(v, lo, hi, fallback) {
+function TL_Clamp(
+  v: unknown,
+  lo: number,
+  hi: number,
+  fallback: number,
+): number {
   if (typeof v !== "number" || !Number.isFinite(v)) return fallback;
   return v < lo ? lo : (v > hi ? hi : v);
 }
 
-function TL_Text(v, max) {
+function TL_Text(v: unknown, max: number): string {
   if (typeof v !== "string") return "";
   // One line: a newline in a command would end it early in the buffer
   return v.replace(/[\r\n]+/g, " ").slice(0, max);
 }
 
 /** A profile with every button where Touch_Layout always put it */
-export function TL_NewProfile(name) {
+export function TL_NewProfile(name: string): TLProfile {
   return { name, buttons: {}, custom: [] };
 }
 
-function TL_ValidId(id) {
+function TL_ValidId(id: string): boolean {
   for (const b of TL_MOVABLE) if (b.id === id) return true;
   for (const b of TL_HIDE_ONLY) if (b.id === id) return true;
   return false;
 }
 
-function TL_Default(id) {
+function TL_Default(id: string): TLMovable | null {
   for (const b of TL_MOVABLE) if (b.id === id) return b;
   return null;
 }
 
-function TL_CheckButton(id, o) {
+function TL_CheckButton(id: string, o: TLUntrusted | null): TLButtonState {
   const d = TL_Default(id);
-  const out = {
+  const out: TLButtonState = {
     hidden: o !== null && typeof o === "object" && o.hidden === true,
   };
   if (d !== null && o !== null && typeof o === "object") {
@@ -106,7 +199,9 @@ function TL_CheckButton(id, o) {
   return out;
 }
 
-function TL_CheckCustom(o) {
+function TL_CheckCustom(o: TLUntrusted): TLCustomButton;
+function TL_CheckCustom(o: TLUntrusted | null): TLCustomButton | null;
+function TL_CheckCustom(o: TLUntrusted | null): TLCustomButton | null {
   if (o === null || typeof o !== "object") return null;
   return {
     label: TL_Text(o.label, TL_MAX_LABEL),
@@ -118,7 +213,15 @@ function TL_CheckCustom(o) {
   };
 }
 
-function TL_CheckProfile(p, fallbackName) {
+function TL_CheckProfile(p: TLUntrusted, fallbackName: string): TLProfile;
+function TL_CheckProfile(
+  p: TLUntrusted | null,
+  fallbackName: string,
+): TLProfile | null;
+function TL_CheckProfile(
+  p: TLUntrusted | null,
+  fallbackName: string,
+): TLProfile | null {
   if (p === null || typeof p !== "object") return null;
   const name = TL_Text(p.name, TL_MAX_NAME).trim();
   const out = TL_NewProfile(name !== "" ? name : fallbackName);
@@ -141,7 +244,7 @@ function TL_CheckProfile(p, fallbackName) {
  * Reads a stored layout set from JSON text, checking and clamping every
  * field. Anything unreadable gives the default set (one default profile).
  */
-export function TL_Parse(text) {
+export function TL_Parse(text: string | null): TLStore {
   let data = null;
   try {
     data = typeof text === "string" ? JSON.parse(text) : null;
@@ -149,7 +252,7 @@ export function TL_Parse(text) {
     data = null;
   }
 
-  const out = { active: "", profiles: [] };
+  const out: TLStore = { active: "", profiles: [] };
   if (
     data !== null && typeof data === "object" && Array.isArray(data.profiles)
   ) {
@@ -174,8 +277,13 @@ export function TL_Parse(text) {
 
 // name, or name 2, name 3... so no two profiles share one (skip: a profile
 // that may keep its own name)
-function TL_UniqueName(profiles, name, skip) {
-  const taken = (n) => profiles.some((p) => p !== skip && p.name === n);
+function TL_UniqueName(
+  profiles: TLProfile[],
+  name: string,
+  skip: TLProfile | null,
+): string {
+  const taken = (n: string): boolean =>
+    profiles.some((p) => p !== skip && p.name === n);
   if (!taken(name)) return name;
   for (let i = 2;; i++) {
     const suffix = " " + i;
@@ -184,15 +292,15 @@ function TL_UniqueName(profiles, name, skip) {
   }
 }
 
-let storageOverride = undefined; // set by tests (TL_SetStorage)
+let storageOverride: TLStorageLike | null | undefined = undefined; // set by tests (TL_SetStorage)
 
 /** Uses s ({getItem, setItem}, or null for none) instead of Storage_*Setting */
-export function TL_SetStorage(s) {
+export function TL_SetStorage(s: TLStorageLike | null | undefined): void {
   storageOverride = s;
 }
 
 /** The layout set, read from storage the first time */
-export function TL_Store() {
+export function TL_Store(): TLStore {
   if (store === null) {
     let text = null;
     if (storageOverride !== undefined) {
@@ -212,13 +320,13 @@ export function TL_Store() {
 }
 
 /** Replaces the layout set (tests, and TL_Parse results) */
-export function TL_SetStore(s) {
+export function TL_SetStore(s: TLStore | null): void {
   store = s;
   tl_state.tl_version++;
 }
 
 /** Writes the layout set to storage */
-export function TL_Save() {
+export function TL_Save(): void {
   if (store === null) return;
   const serialized = JSON.stringify(store);
   if (storageOverride !== undefined) {
@@ -226,20 +334,23 @@ export function TL_Save() {
     try {
       storageOverride.setItem(STORAGE_KEY, serialized);
     } catch (e) {
-      console.log("Touch layouts: could not save:", e.message);
+      console.log(
+        "Touch layouts: could not save:",
+        e instanceof Error ? e.message : String(e),
+      );
     }
     return;
   }
   Storage_SetSetting(STORAGE_KEY, serialized);
 }
 
-function TL_Changed() {
+function TL_Changed(): void {
   tl_state.tl_version++;
   TL_Save();
 }
 
 /** The profile in use */
-export function TL_Active() {
+export function TL_Active(): TLProfile {
   const s = TL_Store();
   for (const p of s.profiles) if (p.name === s.active) return p;
   s.active = s.profiles[0].name;
@@ -250,7 +361,7 @@ export function TL_Active() {
  * Fills out with button id's centre, size and hidden flag in the active
  * profile (its defaults where the profile doesn't move it). Returns out.
  */
-export function TL_Button(id, out) {
+export function TL_Button(id: string, out: TLButtonOut): TLButtonOut {
   const d = TL_Default(id);
   const o = TL_Active().buttons[id];
   out.cx = d !== null ? d.cx : 0;
@@ -267,7 +378,7 @@ export function TL_Button(id, out) {
 }
 
 /** Is button id hidden in the active profile */
-export function TL_Hidden(id) {
+export function TL_Hidden(id: string): boolean {
   const o = TL_Active().buttons[id];
   return o !== undefined && o.hidden === true;
 }
@@ -277,7 +388,7 @@ export function TL_Hidden(id) {
  * clear of the status bar: a centre the player dragged stays where they put
  * it. A hide or resize stores the default centre too, so it still counts.
  */
-export function TL_AtDefault(id, cx, cy) {
+export function TL_AtDefault(id: string, cx: number, cy: number): boolean {
   const d = TL_Default(id);
   return d !== null && cx === d.cx && cy === d.cy;
 }
@@ -297,7 +408,13 @@ export const TL_HUD_MARGIN = 4;
  * a vw x vh screen) as { near, far, bottom, top }: its distances from the
  * action-side edge and from the bottom edge. Returns out.
  */
-export function TL_HudEdges(rect, vw, vh, mirror, out) {
+export function TL_HudEdges(
+  rect: TLRect,
+  vw: number,
+  vh: number,
+  mirror: boolean,
+  out: TLHudEdge,
+): TLHudEdge {
   out.near = mirror ? rect.x : vw - rect.x - rect.w;
   out.far = mirror ? rect.x + rect.w : vw - rect.x;
   out.bottom = vh - rect.y - rect.h;
@@ -311,7 +428,13 @@ export function TL_HudEdges(rect, vw, vh, mirror, out) {
  * (TL_HUD_MARGIN if left out) of HUD rectangle e (TL_HudEdges)? An empty
  * rectangle covers nothing.
  */
-export function TL_HudOverlap(x, y, size, e, margin = TL_HUD_MARGIN) {
+export function TL_HudOverlap(
+  x: number,
+  y: number,
+  size: number,
+  e: TLHudEdge,
+  margin: number = TL_HUD_MARGIN,
+): boolean {
   if (!(e.far > e.near) || !(e.top > e.bottom)) return false;
   const dx = Math.max(e.near - x, 0, x - e.far);
   const dy = Math.max(e.bottom - y, 0, y - e.top);
@@ -322,13 +445,20 @@ export function TL_HudOverlap(x, y, size, e, margin = TL_HUD_MARGIN) {
 // Is HUD rectangle e along the bottom edge: nearer it than half its own
 // height (the status bar, the modern HUD's corners and ammo strip; not its
 // weapon column)
-function TL_AlongBottom(e) {
+function TL_AlongBottom(e: TLHudEdge): boolean {
   return e.bottom < (e.top - e.bottom) / 2;
 }
 
 // Would raising every button by lift clear every rectangle? (only those
 // along the bottom edge when bottomOnly)
-function TL_LiftClears(buttons, n, edges, m, lift, bottomOnly) {
+function TL_LiftClears(
+  buttons: TLHudButton[],
+  n: number,
+  edges: TLHudEdge[],
+  m: number,
+  lift: number,
+  bottomOnly: boolean,
+): boolean {
   for (let j = 0; j < m; j++) {
     const e = edges[j];
     if (bottomOnly && !TL_AlongBottom(e)) continue;
@@ -342,7 +472,14 @@ function TL_LiftClears(buttons, n, edges, m, lift, bottomOnly) {
 
 // The smallest of 0 and the lifts that set a button just over a rectangle
 // that clears them all, up to maxLift; -1 if none does
-function TL_LeastLift(buttons, n, edges, m, maxLift, bottomOnly) {
+function TL_LeastLift(
+  buttons: TLHudButton[],
+  n: number,
+  edges: TLHudEdge[],
+  m: number,
+  maxLift: number,
+  bottomOnly: boolean,
+): number {
   if (TL_LiftClears(buttons, n, edges, m, 0, bottomOnly)) return 0;
   let best = -1;
   for (let j = 0; j < m; j++) {
@@ -368,7 +505,13 @@ function TL_LeastLift(buttons, n, edges, m, maxLift, bottomOnly) {
  * column, in the way at every height), the least lift that clears those
  * along the bottom edge; failing that, 0.
  */
-export function TL_HudLift(buttons, n, edges, m, maxLift) {
+export function TL_HudLift(
+  buttons: TLHudButton[],
+  n: number,
+  edges: TLHudEdge[],
+  m: number,
+  maxLift: number,
+): number {
   let lift = TL_LeastLift(buttons, n, edges, m, maxLift, false);
   if (lift < 0) lift = TL_LeastLift(buttons, n, edges, m, maxLift, true);
   return lift < 0 ? 0 : lift;
@@ -379,11 +522,20 @@ export function TL_HudLift(buttons, n, edges, m, maxLift) {
  * left undefined keep their value. save: write storage now (false while
  * dragging; the editor saves on release).
  */
-export function TL_SetButton(id, cx, cy, size, hidden, save) {
+export function TL_SetButton(
+  id: string,
+  cx: number | undefined,
+  cy: number | undefined,
+  size: number | undefined,
+  hidden: boolean | undefined,
+  save: boolean,
+): void {
   if (!TL_ValidId(id)) return;
   const p = TL_Active();
   const cur = TL_Button(id, { cx: 0, cy: 0, size: 0, hidden: false });
-  const o = { hidden: hidden !== undefined ? hidden === true : cur.hidden };
+  const o: TLButtonState = {
+    hidden: hidden !== undefined ? hidden === true : cur.hidden,
+  };
   if (TL_Default(id) !== null) {
     o.cx = TL_Clamp(cx !== undefined ? cx : cur.cx, 0, TL_MAX_POS, cur.cx);
     o.cy = TL_Clamp(cy !== undefined ? cy : cur.cy, 0, TL_MAX_POS, cur.cy);
@@ -403,7 +555,7 @@ export function TL_SetButton(id, cx, cy, size, hidden, save) {
  * Moves a built-in button during a drag, in place: no allocation once the
  * button has an override. Not saved; TL_Save does that when the drag ends.
  */
-export function TL_MoveButton(id, cx, cy) {
+export function TL_MoveButton(id: string, cx: number, cy: number): void {
   if (TL_Default(id) === null) return;
   const o = TL_Active().buttons[id];
   if (o === undefined || o.cx === undefined) {
@@ -411,12 +563,12 @@ export function TL_MoveButton(id, cx, cy) {
     return;
   }
   o.cx = TL_Clamp(cx, 0, TL_MAX_POS, o.cx);
-  o.cy = TL_Clamp(cy, 0, TL_MAX_POS, o.cy);
+  o.cy = TL_Clamp(cy, 0, TL_MAX_POS, o.cy!); // set together with cx
   tl_state.tl_version++;
 }
 
 /** Moves custom button i during a drag, in place; not saved */
-export function TL_MoveCustom(i, cx, cy) {
+export function TL_MoveCustom(i: number, cx: number, cy: number): void {
   const c = TL_Active().custom[i];
   if (c === undefined) return;
   c.cx = TL_Clamp(cx, 0, TL_MAX_POS, c.cx);
@@ -425,7 +577,11 @@ export function TL_MoveCustom(i, cx, cy) {
 }
 
 /** Changes custom button i of the active profile; undefined fields stay */
-export function TL_SetCustom(i, fields, save) {
+export function TL_SetCustom(
+  i: number,
+  fields: TLCustomFields,
+  save: boolean,
+): void {
   const p = TL_Active();
   const c = p.custom[i];
   if (c === undefined) return;
@@ -443,7 +599,7 @@ export function TL_SetCustom(i, fields, save) {
 }
 
 /** Adds a custom button to the active profile; its index, or -1 when full */
-export function TL_AddCustom(label, command) {
+export function TL_AddCustom(label: string, command: string): number {
   const p = TL_Active();
   if (p.custom.length >= TL_MAX_CUSTOM) return -1;
   // Each new one a little further in, so they don't stack exactly
@@ -459,7 +615,7 @@ export function TL_AddCustom(label, command) {
   return n;
 }
 
-export function TL_RemoveCustom(i) {
+export function TL_RemoveCustom(i: number): void {
   const p = TL_Active();
   if (i < 0 || i >= p.custom.length) return;
   p.custom.splice(i, 1);
@@ -467,13 +623,13 @@ export function TL_RemoveCustom(i) {
 }
 
 /** Puts the built-in buttons back where they started; custom ones stay */
-export function TL_ResetButtons() {
+export function TL_ResetButtons(): void {
   TL_Active().buttons = {};
   TL_Changed();
 }
 
 /** Switches profile by name; false if there is none */
-export function TL_SetActive(name) {
+export function TL_SetActive(name: string): boolean {
   const s = TL_Store();
   for (const p of s.profiles) {
     if (p.name === name) {
@@ -489,7 +645,7 @@ export function TL_SetActive(name) {
  * Adds a profile copied from the active one and switches to it. Returns its
  * name, or null when there are TL_MAX_PROFILES already.
  */
-export function TL_AddProfile() {
+export function TL_AddProfile(): string | null {
   const s = TL_Store();
   if (s.profiles.length >= TL_MAX_PROFILES) return null;
   const copy = TL_CheckProfile(JSON.parse(JSON.stringify(TL_Active())), "");
@@ -505,7 +661,7 @@ export function TL_AddProfile() {
 }
 
 /** Renames the active profile; returns the name it got (made unique) */
-export function TL_RenameActive(name) {
+export function TL_RenameActive(name: string): string {
   const s = TL_Store();
   const p = TL_Active();
   const n = TL_Text(name, TL_MAX_NAME).trim();
@@ -517,7 +673,7 @@ export function TL_RenameActive(name) {
 }
 
 /** Deletes the active profile (never the last); the first one takes over */
-export function TL_DeleteActive() {
+export function TL_DeleteActive(): boolean {
   const s = TL_Store();
   if (s.profiles.length <= 1) return false;
   s.profiles.splice(s.profiles.indexOf(TL_Active()), 1);
@@ -530,14 +686,14 @@ export function TL_DeleteActive() {
  * What a custom button runs when pressed, as keys.c's Key_Event runs a
  * binding: a +command gets the key number so its release can match it.
  */
-export function TL_BindDown(command, key) {
+export function TL_BindDown(command: string, key: number): string {
   if (command === "") return "";
   if (command[0] === "+") return command + " " + key + "\n";
   return command + "\n";
 }
 
 /** What it runs on release: the -command for a +command, else nothing */
-export function TL_BindUp(command, key) {
+export function TL_BindUp(command: string, key: number): string {
   if (command === "" || command[0] !== "+") return "";
   return "-" + command.slice(1) + " " + key + "\n";
 }
