@@ -440,6 +440,13 @@ export interface TurbMaterialOptions {
   opacity?: number;
   transparent?: boolean;
   fallbackColor?: number;
+  /**
+   * Which faces draw: DoubleSide for a brush entity's water (its geometry has
+   * the opposite winding), FrontSide for the world's batched water, whose
+   * paired faces (one per side of the surface, as the BSP walk picks by
+   * viewer side) would blend twice otherwise.
+   */
+  side?: THREE.Side;
 }
 
 /**
@@ -468,7 +475,7 @@ export function GL_CreateTurbMaterial(
     color: diffuseMap !== null ? 0xffffff : fallbackHex,
     transparent,
     opacity,
-    side: THREE.DoubleSide,
+    side: options.side ?? THREE.DoubleSide,
     fog: true,
   });
   material.lights = false;
