@@ -109,7 +109,14 @@ Phase 2 is done: #352, #353 and #355. Phase 3 is done apart from its cycles
 (#357–#363; see "Phase 3, decided" for which step takes each one). Phase 4 is
 done (see "Phase 5, decided"). Phase 5 is done, checked at `dev` `d92d4b9` (see
 "Phase 5 handover"). Phase 6 is decided (see "Phase 6, decided 2026-12-02");
-Wave A's steps 6.0, 6.1, 6.2 and 6.9 are done (#427–#430), and 6.3 is running.
+Steps 6.0–6.5, 6.9 and 6.10 are done (#427–#435, #440, #434; see its progress
+list). Wave C is next (6.6a, 6.6b, 6.7, 6.8), and 6.D runs on the maintainer's
+device. Local game data lives outside the repository, in one data folder every
+checkout and worktree shares (`$ICARO_DATA`, else `~/.quake/`;
+`server/data_dir.js`), **Done (#436)**: the tests, benchmarks, servers, tools
+and CI read it, `deno task fetch-data` writes LibreQuake to `librequake/` in it,
+the Vite dev and preview servers answer `/static/<game>/...` from it, and
+`deno task worktree-setup` no longer links game data.
 
 ### Phase 3, decided 2026-12-01
 
@@ -444,7 +451,18 @@ Follow-ups, each a small PR (none blocks Phase 6):
   in three) remain, in `gl_rmain.ts`, `gl_rmisc.ts` and `gl_contextloss.ts`.
 - A port-declared texture and entity extension type in core could replace the
   renderer's bridge casts (`as QuakeTexture`, `as RenderEntity`), 13 in
-  `gl_rsurf`/`gl_rmain` (#417) and the few listed in #420 and #424.
+  `gl_rsurf`/`gl_rmain` (#417) and the few listed in #420 and #424. **Done
+  (#432)**, as Phase 6 step 6.3: `render_port.ts` declares empty
+  `GpuTextureSlots` and `EntitySlots` interfaces (`entity_t` extends
+  `EntitySlots`, `GpuTexture` intersects `GpuTextureSlots`), and `glquake.ts`
+  fills them with `declare module "../core/render_port.ts"`: the slots become
+  `THREE.Texture` plus the renderer's `_cutout` and `_paliashdr`, and the
+  per-entity mesh caches. `QuakeTexture` and `RenderEntity` are now aliases of
+  `GpuTexture` and `entity_t`. 14 of the 19 bridge casts are removed (11 in
+  `gl_rsurf`, one each in `gl_rmain`, `gl_mesh` and `gl_model_upload`). What
+  remains: the uploader's brand minting (`gl_model_upload`, `gl_playerskin`,
+  `gl_warmup`), the sprite frame's `0` sentinel in `gl_rmain`, and the `delete`
+  over `Object.keys` in `R_NewMap`.
 - `sv_main`'s `client_lastcmd_t` cast is redundant since `client_t.lastcmd` is
   declared (#413).
 - `server/agent_mcp.ts` still holds the agent module as `any` (#421).
@@ -617,11 +635,48 @@ Progress:
   `model_bench`, `net_bench` and `render_bench`; `build_bench` and `world_bench`
   still import it for `GL_BuildLightmaps` and the world walk.
 - **6.2 Done (#430).** See the Phase 5 follow-ups above.
+- **6.3 Done (#432).** See the Phase 5 follow-ups above.
+- **6.4 Done (#435).** The `cl_frame` import-cycle reason no longer holds
+  (`deno task layers` reports no cycles), so the `refdef`, `visedicts`,
+  `dlights`, `lightstyles` and `fog` fields and the `cl_world` arrays
+  (`entities`, `static_entities`, `temp_entities`) are plain fields. The clock
+  getters (`time`, `oldtime`, `realtime`, `frametime`) stay accessors, because
+  `cl.time` has several writers (`cl_main`, `cl_demo`, `CL_LerpPoint` rewrites
+  it mid-frame), so a copy would go stale. Each double read allocates a heap
+  number, so the renderer reads the clock once per frame or call: `gl_rsurf`
+  keeps it in a `Float64Array` (`R_ReadFrameClock`) that
+  `R_TextureAnimationFrame`, `R_UpdateAnimatedMaterialFrame` and the warp time
+  read, and `gl_rmain` and `gl_rlight` hoist `cl.time` out of their per-dlight
+  loops. The public `R_TextureAnimation` and `R_UpdateAnimatedMaterial` still
+  read the live clock. World, water, sky and brush-entity child meshes set
+  `matrixAutoUpdate = false`, which skips `updateMatrix` for about 1000 objects
+  (`lq_e1m1`) a frame; brush entity groups, the camera, alias models, sprites,
+  particles and the viewmodel are still posed every frame.
+  `matrixWorldAutoUpdate` is left on, because WebXR scales the scene.
+- **6.5 Done (#440)**, for the world. `R_BuildWaterBatches` groups the world's
+  turbulent surfaces by texture (and, for lit water, lightmap page) into one
+  `BatchedMesh` each, in a `quake_water` group beside `quake_world` so the
+  `build_bench` hash is unchanged. PVS visibility drives them like the other
+  world batches, and `R_UpdateWaterBatches` picks each batch's material from the
+  liquid alpha cvars once a frame; a translucent batch sorts its instances back
+  to front. Brush-entity water still uses one `Mesh` per surface through
+  `EmitWaterPolysQuake`. On `lqdm4` at low-end the frame time falls 1.1–1.5 ms
+  on the best of ten runs (1.2–1.9 ms at the lower quartile) on both backends,
+  and its meshes fall from 171 to 75; `lq_e1m1`, which has few liquid surfaces,
+  is within the noise. The warp had already moved to the GPU before this step,
+  so the per-frame geometry rebuild the plan describes no longer existed. Left
+  for 6.6 and 6.7: sky is still unbatched, and on WebGPU each visible water
+  instance is still its own sub-draw (`lqdm4` draw calls rose from 4445 to 4779
+  there; they fell from 309 to 218 on WebGL2).
 - **6.9 Done (#428).** `main.js` holds only the intro half and imports the
   engine (`src/app/engine_start.js`) dynamically, so the intro page needs 25 KB
   gzip of JavaScript instead of 596 KB. The bytes before the first game frame
   are unchanged, so the −20% estimate was not met. `libopenmpt` was already
   lazy. Findings and the deferrals left out are in `perf-bundle-2026-12.md`.
+- **6.10 Done (#434).** The `r_gputime` cvar times the render passes with
+  three's timestamp queries on WebGPU and WebGL2 and shows `N.NN ms gpu` above
+  the `scr_showfps` line; `deno task perf` reports `gpu` (median and p95) per
+  run. Left for 6.D: a real Android phone.
 
 ## Target (2026-11, superseded)
 
