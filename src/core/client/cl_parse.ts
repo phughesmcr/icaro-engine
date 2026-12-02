@@ -1,9 +1,9 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/cl_parse.c -- parse a message received from the server
 
 import {
   ENTALPHA_DEFAULT,
   entity_state_t,
+  type entity_t,
   ENTSCALE_DEFAULT,
   MAX_CL_STATS,
   MAX_EDICTS,
@@ -332,7 +332,7 @@ export const svc_strings = [
 ];
 
 /** This error checks and tracks the total number of entities */
-export function CL_EntityNum(num) {
+export function CL_EntityNum(num: number): entity_t {
   //johnfitz -- check minimum number too (Ironwail cl_parse.c)
   if (num < 0) {
     Host_Error("CL_EntityNum: " + num + " is an invalid number");
@@ -446,7 +446,7 @@ export function CL_ParseLocalSound() {
 // so the server doesn't disconnect.
 let _keepalive_lastmsg = 0;
 // net_message is saved here while the queued messages are read (C's olddata)
-let _keepalive_olddata = null;
+let _keepalive_olddata: Uint8Array | null = null;
 
 export function CL_KeepaliveMessage() {
   if (sv.active) {
@@ -637,7 +637,7 @@ export function CL_ParseServerInfo() {
 
   // precache models
   cl.model_precache.fill(null);
-  const model_precache = [];
+  const model_precache: string[] = [];
   model_precache[0] = "";
   cl_state.cl_playerindex = -1;
   let nummodels;
@@ -659,7 +659,7 @@ export function CL_ParseServerInfo() {
 
   // precache sounds
   cl.sound_precache.fill(null);
-  const sound_precache = [];
+  const sound_precache: string[] = [];
   sound_precache[0] = "";
   let numsounds;
   for (numsounds = 1;; numsounds++) {
@@ -770,7 +770,11 @@ export function CL_ParseServerInfo() {
  * short, PE_ALPHA adds an alpha byte at the end and PE_FRAME2 the frame's
  * high byte after it (Ironwail U_ALPHA and U_FRAME2).
  */
-function CL_ParseDelta(from, to, word) {
+function CL_ParseDelta(
+  from: entity_state_t,
+  to: entity_state_t,
+  word: number,
+) {
   // set everything to the state we are delta'ing from
   to.copyFrom(from);
 
@@ -893,7 +897,7 @@ function FlushEntityPacket() {
  * rest of the data stream.
  * Ported from: QW/client/cl_ents.c
  */
-function CL_ParsePacketEntities(delta) {
+function CL_ParsePacketEntities(delta: boolean) {
   // Only PROTOCOL_ICARO's handler table has packet entities
   // First entity update completes the signon process
   // (same as CL_ParseUpdate does for NQ-style updates)
@@ -1055,7 +1059,7 @@ const PE_NUM_END = PE_ENT_MASK + 1;
  * cl_entities grows on demand here (client.ts CL_EnsureEntities), so make sure
  * the slot exists. Numbers past MAX_EDICTS are a bad message.
  */
-function CL_EntityBaseline(num) {
+function CL_EntityBaseline(num: number) {
   if (num >= MAX_EDICTS) {
     Host_Error("CL_ParsePacketEntities: entity " + num + " >= MAX_EDICTS");
   }
@@ -1091,7 +1095,7 @@ const _playerinfo_cmd = {
   impulse: 0,
 };
 
-export function CL_ParseUpdate(bits) {
+export function CL_ParseUpdate(bits: number) {
   if (cls.signon === SIGNONS - 1) {
     // first update is the final signon stage
     cls.signon = SIGNONS;
@@ -1189,7 +1193,8 @@ export function CL_ParseUpdate(bits) {
       );
     }
 
-    ent.colormap = cl.scores[i - 1].translations;
+    // svc_serverinfo allocates cl.scores; C reads it unchecked
+    ent.colormap = cl.scores![i - 1].translations;
   }
 
   let skin;
@@ -1277,7 +1282,7 @@ export function CL_ParseUpdate(bits) {
  * after U_MODEL2, as in Ironwail. Not ported: ST_FRAMETIME (gl_model.ts has
  * no such synctype).
  */
-function CL_ParseUpdateFitz(bits) {
+function CL_ParseUpdateFitz(bits: number) {
   if (cls.signon === SIGNONS - 1) {
     // first update is the final signon stage
     cls.signon = SIGNONS;
@@ -1357,7 +1362,8 @@ function CL_ParseUpdateFitz(bits) {
       );
     }
 
-    ent.colormap = cl.scores[i - 1].translations;
+    // svc_serverinfo allocates cl.scores; C reads it unchecked
+    ent.colormap = cl.scores![i - 1].translations;
   }
 
   let skin;
@@ -1507,7 +1513,7 @@ const B_ICARO = B_LARGEMODEL | B_LARGEFRAME | B_ALPHA;
  * (QuakeSpasm) is valid only in 999 streams with PRFL_EDICTSCALE, but like
  * QuakeSpasm and QSS the byte is read whenever the bit is set.
  */
-export function CL_ParseBaseline(ent, version) {
+export function CL_ParseBaseline(ent: entity_t, version: number) {
   let bits = 0;
   if (version === VERSION_FITZ) {
     bits = MSG_ReadByte();
@@ -1539,7 +1545,10 @@ export function CL_ParseBaseline(ent, version) {
  * Server information pertaining to this client only. `version` picks the
  * weapon model's size: a byte in id's layout, a short in Icaro's.
  */
-export function CL_ParseClientdata(bits, version = VERSION_NETQUAKE) {
+export function CL_ParseClientdata(
+  bits: number,
+  version = VERSION_NETQUAKE,
+) {
   //johnfitz -- PROTOCOL_FITZQUAKE (Ironwail reads the bits here: unsigned short)
   bits &= 0xFFFF;
   if (bits & SU_EXTEND1) {
@@ -1862,11 +1871,12 @@ function CL_ParsePlayerInfo() {
  * the client hands over the slot's colours, which the renderer used to read
  * from cl.scores itself.
  */
-function CL_TranslatePlayerSkin(slot) {
+function CL_TranslatePlayerSkin(slot: number) {
   if (cl_state.cl_renderer !== null) {
     cl_state.cl_renderer.session.translatePlayerSkin(
       slot,
-      cl.scores[slot].colors,
+      // svc_serverinfo allocates cl.scores; C reads it unchecked
+      cl.scores![slot].colors,
     );
   }
 }
@@ -1893,7 +1903,7 @@ function CL_ParseParticleEffect() {
   cl_particles.runParticleEffect(_ppeOrg, _ppeDir, color, count);
 }
 
-export function CL_NewTranslation(slot) {
+export function CL_NewTranslation(slot: number) {
   // Deviation: Sys_Error in id's C and Ironwail; Host_Error keeps the page
   if (slot > cl.maxclients) {
     Host_Error("CL_NewTranslation: slot > cl.maxclients");
@@ -1902,7 +1912,7 @@ export function CL_NewTranslation(slot) {
   CL_TranslatePlayerSkin(slot);
 }
 
-export function CL_ParseStatic(version) { // Ironwail added the argument
+export function CL_ParseStatic(version: number) { // Ironwail added the argument
   const i = cl.num_statics;
   if (i >= MAX_STATIC_ENTITIES) {
     Host_Error("Too many static entities");
@@ -1927,7 +1937,7 @@ export function CL_ParseStatic(version) { // Ironwail added the argument
   R_AddEfrags(ent);
 }
 
-export function CL_ParseStaticSound(version) { // Ironwail added the argument
+export function CL_ParseStaticSound(version: number) { // Ironwail added the argument
   const org = _staticSoundOrg;
   for (let i = 0; i < 3; i++) {
     org[i] = MSG_ReadCoord();
@@ -1966,7 +1976,7 @@ export function CL_StuffTextIsLocal() {
     Loop_IsClientSocket(cls.netcon) === true;
 }
 
-export function CL_ParseStuffText(msg) {
+export function CL_ParseStuffText(msg: string) {
   // a fragment never completes a line from another source
   const local = CL_StuffTextIsLocal();
   if (local !== cl_stuffcmdbuf_local) {
@@ -1998,38 +2008,38 @@ export function CL_ClearStuffText() {
 // reader's table (see CL_SetProtocol) instead of id's switch; the bodies are
 // the switch's cases. Each takes the command byte.
 
-function CL_ParseIllegible(_cmd) {
+function CL_ParseIllegible(_cmd: number) {
   Host_Error("CL_ParseServerMessage: Illegible server message\n");
 }
 
 /** A command byte with the high bit set is a fast update (protocol 15) */
-function CL_ParseFastUpdate(cmd) {
+function CL_ParseFastUpdate(cmd: number) {
   CL_ParseUpdate(cmd & 127);
 }
 
 /** A fast update under PROTOCOL_FITZQUAKE and PROTOCOL_RMQ */
-function CL_ParseFastUpdateFitz(cmd) {
+function CL_ParseFastUpdateFitz(cmd: number) {
   CL_ParseUpdateFitz(cmd & 127);
 }
 
-function CL_Parse_svc_nop(_cmd) {
+function CL_Parse_svc_nop(_cmd: number) {
   // Con_Printf( 'svc_nop\n' );
 }
 
-function CL_Parse_svc_time(_cmd) {
+function CL_Parse_svc_time(_cmd: number) {
   cl.mtime[1] = cl.mtime[0];
   cl.mtime[0] = MSG_ReadFloat();
 }
 
-function CL_Parse_svc_clientdata(_cmd) {
+function CL_Parse_svc_clientdata(_cmd: number) {
   CL_ParseClientdata(MSG_ReadShort(), VERSION_NETQUAKE);
 }
 
-function CL_Parse_svc_clientdata_icaro(_cmd) {
+function CL_Parse_svc_clientdata_icaro(_cmd: number) {
   CL_ParseClientdata(MSG_ReadShort(), VERSION_ICARO);
 }
 
-function CL_Parse_svc_version(_cmd) {
+function CL_Parse_svc_version(_cmd: number) {
   const i = MSG_ReadLong();
   // Ironwail: accept any supported protocol and switch to it. Not in C: a
   // 1015 stream keeps its revision (there is no hello to change it), and a
@@ -2050,7 +2060,7 @@ function CL_Parse_svc_version(_cmd) {
  * (docs/protocol-design.md, "Versioning rules", rule 10): it must name 1015,
  * and changes neither the revision nor the game profile.
  */
-function CL_Parse_svc_version_icaro(_cmd) {
+function CL_Parse_svc_version_icaro(_cmd: number) {
   const i = MSG_ReadLong();
   if (i !== PROTOCOL_ICARO) {
     Host_Error(
@@ -2060,46 +2070,46 @@ function CL_Parse_svc_version_icaro(_cmd) {
   }
 }
 
-function CL_Parse_svc_disconnect(_cmd) {
+function CL_Parse_svc_disconnect(_cmd: number) {
   Host_EndGame("Server disconnected\n");
 }
 
-function CL_Parse_svc_print(_cmd) {
+function CL_Parse_svc_print(_cmd: number) {
   Con_Printf("%s", MSG_ReadString());
 }
 
-function CL_Parse_svc_centerprint(_cmd) {
+function CL_Parse_svc_centerprint(_cmd: number) {
   //johnfitz -- log centerprints to console
   const str = MSG_ReadString();
   SCR_CenterPrint(str);
   Con_LogCenterPrint(str);
 }
 
-function CL_Parse_svc_stufftext(_cmd) {
+function CL_Parse_svc_stufftext(_cmd: number) {
   CL_ParseStuffText(MSG_ReadString());
 }
 
-function CL_Parse_svc_damage(_cmd) {
+function CL_Parse_svc_damage(_cmd: number) {
   V_ParseDamage();
 }
 
-function CL_Parse_svc_serverinfo(_cmd) {
+function CL_Parse_svc_serverinfo(_cmd: number) {
   CL_ParseServerInfo();
   vid.recalc_refdef = true; // leave intermission full screen
 }
 
-function CL_Parse_svc_setangle(_cmd) {
+function CL_Parse_svc_setangle(_cmd: number) {
   for (let i = 0; i < 3; i++) {
     cl.viewangles[i] = MSG_ReadAngle();
   }
   VectorCopy(cl.viewangles, cl.setangles); // for V_CalcIntermissionRefdef
 }
 
-function CL_Parse_svc_setview(_cmd) {
+function CL_Parse_svc_setview(_cmd: number) {
   cl.viewentity = MSG_ReadShort();
 }
 
-function CL_Parse_svc_lightstyle(_cmd) {
+function CL_Parse_svc_lightstyle(_cmd: number) {
   const i = MSG_ReadByte();
   // Deviation: Sys_Error in id's C and Ironwail; Host_Error keeps the page
   if (i >= MAX_LIGHTSTYLES) {
@@ -2109,74 +2119,77 @@ function CL_Parse_svc_lightstyle(_cmd) {
   cl_lightstyle[i].length = cl_lightstyle[i].map.length;
 }
 
-function CL_Parse_svc_sound(_cmd) {
+function CL_Parse_svc_sound(_cmd: number) {
   CL_ParseStartSoundPacket();
 }
 
-function CL_Parse_svc_stopsound(_cmd) {
+function CL_Parse_svc_stopsound(_cmd: number) {
   const i = MSG_ReadShort();
   S_StopSound(i >> 3, i & 7);
 }
 
-function CL_Parse_svc_updatename(_cmd) {
+function CL_Parse_svc_updatename(_cmd: number) {
   // Sbar_Changed();
   const i = MSG_ReadByte();
   if (i >= cl.maxclients) {
     Host_Error("CL_ParseServerMessage: svc_updatename > MAX_SCOREBOARD");
   }
-  cl.scores[i].name = MSG_ReadString();
+  // svc_serverinfo allocates cl.scores; C reads it unchecked
+  cl.scores![i].name = MSG_ReadString();
 }
 
-function CL_Parse_svc_updatefrags(_cmd) {
+function CL_Parse_svc_updatefrags(_cmd: number) {
   // Sbar_Changed();
   const i = MSG_ReadByte();
   if (i >= cl.maxclients) {
     Host_Error("CL_ParseServerMessage: svc_updatefrags > MAX_SCOREBOARD");
   }
-  cl.scores[i].frags = MSG_ReadShort();
+  // svc_serverinfo allocates cl.scores; C reads it unchecked
+  cl.scores![i].frags = MSG_ReadShort();
 }
 
-function CL_Parse_svc_updatecolors(_cmd) {
+function CL_Parse_svc_updatecolors(_cmd: number) {
   // Sbar_Changed();
   const i = MSG_ReadByte();
   if (i >= cl.maxclients) {
     Host_Error("CL_ParseServerMessage: svc_updatecolors > MAX_SCOREBOARD");
   }
-  cl.scores[i].colors = MSG_ReadByte();
+  // svc_serverinfo allocates cl.scores; C reads it unchecked
+  cl.scores![i].colors = MSG_ReadByte();
   CL_NewTranslation(i);
 }
 
-function CL_Parse_svc_particle(_cmd) {
+function CL_Parse_svc_particle(_cmd: number) {
   CL_ParseParticleEffect();
 }
 
-function CL_Parse_svc_spawnbaseline(_cmd) {
+function CL_Parse_svc_spawnbaseline(_cmd: number) {
   const i = MSG_ReadShort();
   // must use CL_EntityNum() to force cl.num_entities up
   CL_ParseBaseline(CL_EntityNum(i), VERSION_NETQUAKE);
 }
 
-function CL_Parse_svc_spawnbaseline_icaro(_cmd) {
+function CL_Parse_svc_spawnbaseline_icaro(_cmd: number) {
   const i = MSG_ReadShort();
   CL_ParseBaseline(CL_EntityNum(i), VERSION_ICARO);
 }
 
-function CL_Parse_svc_spawnstatic(_cmd) {
+function CL_Parse_svc_spawnstatic(_cmd: number) {
   CL_ParseStatic(VERSION_NETQUAKE);
 }
 
-function CL_Parse_svc_spawnstatic_icaro(_cmd) {
+function CL_Parse_svc_spawnstatic_icaro(_cmd: number) {
   CL_ParseStatic(VERSION_ICARO);
 }
 
-function CL_Parse_svc_temp_entity(_cmd) {
+function CL_Parse_svc_temp_entity(_cmd: number) {
   // cl_tent.c CL_ParseTEnt: the game's temp entities (protocol.tempEntities)
   const te = game_client_state.tempEntities;
   if (te === null) Host_Error("CL_ParseTEnt: no temp entities");
   te.parse();
 }
 
-function CL_Parse_svc_setpause(_cmd) {
+function CL_Parse_svc_setpause(_cmd: number) {
   cl.paused = MSG_ReadByte();
   if (cl.paused) {
     CDAudio_Pause();
@@ -2185,7 +2198,7 @@ function CL_Parse_svc_setpause(_cmd) {
   }
 }
 
-function CL_Parse_svc_signonnum(_cmd) {
+function CL_Parse_svc_signonnum(_cmd: number) {
   const i = MSG_ReadByte();
   if (i <= cls.signon) {
     Host_Error("Received signon %i when at %i", i, cls.signon);
@@ -2194,15 +2207,15 @@ function CL_Parse_svc_signonnum(_cmd) {
   cl_state.CL_SignonReply();
 }
 
-function CL_Parse_svc_killedmonster(_cmd) {
+function CL_Parse_svc_killedmonster(_cmd: number) {
   cl.stats[STAT_MONSTERS]++;
 }
 
-function CL_Parse_svc_foundsecret(_cmd) {
+function CL_Parse_svc_foundsecret(_cmd: number) {
   cl.stats[STAT_SECRETS]++;
 }
 
-function CL_Parse_svc_updatestat(_cmd) {
+function CL_Parse_svc_updatestat(_cmd: number) {
   const i = MSG_ReadByte();
   // Deviation: Sys_Error in id's C and Ironwail; Host_Error keeps the page
   if (i < 0 || i >= MAX_CL_STATS) {
@@ -2211,44 +2224,44 @@ function CL_Parse_svc_updatestat(_cmd) {
   cl.stats[i] = MSG_ReadLong();
 }
 
-function CL_Parse_svc_spawnstaticsound(_cmd) {
+function CL_Parse_svc_spawnstaticsound(_cmd: number) {
   CL_ParseStaticSound(VERSION_NETQUAKE);
 }
 
-function CL_Parse_svc_spawnstaticsound_icaro(_cmd) {
+function CL_Parse_svc_spawnstaticsound_icaro(_cmd: number) {
   CL_ParseStaticSound(VERSION_ICARO);
 }
 
-function CL_Parse_svc_skybox(_cmd) {
+function CL_Parse_svc_skybox(_cmd: number) {
   const name = MSG_ReadString();
   if (cl_state.cl_renderer !== null) {
     cl_state.cl_renderer.session.loadSkyBox(name);
   }
 }
 
-function CL_Parse_svc_bf(_cmd) {
+function CL_Parse_svc_bf(_cmd: number) {
   Cmd_ExecuteString("bf", src_command);
 }
 
-function CL_Parse_svc_fog(_cmd) {
+function CL_Parse_svc_fog(_cmd: number) {
   Fog_ParseServerMessage();
 }
 
-function CL_Parse_svc_spawnbaseline2(_cmd) {
+function CL_Parse_svc_spawnbaseline2(_cmd: number) {
   const i = MSG_ReadShort();
   // must use CL_EntityNum() to force cl.num_entities up
   CL_ParseBaseline(CL_EntityNum(i), VERSION_FITZ);
 }
 
-function CL_Parse_svc_spawnstatic2(_cmd) {
+function CL_Parse_svc_spawnstatic2(_cmd: number) {
   CL_ParseStatic(VERSION_FITZ);
 }
 
-function CL_Parse_svc_spawnstaticsound2(_cmd) {
+function CL_Parse_svc_spawnstaticsound2(_cmd: number) {
   CL_ParseStaticSound(VERSION_FITZ);
 }
 
-function CL_Parse_svc_cdtrack(_cmd) {
+function CL_Parse_svc_cdtrack(_cmd: number) {
   cl.cdtrack = MSG_ReadByte();
   cl.looptrack = MSG_ReadByte();
   if ((cls.demoplayback || cls.demorecording) && (cls.forcetrack !== -1)) {
@@ -2258,13 +2271,13 @@ function CL_Parse_svc_cdtrack(_cmd) {
   }
 }
 
-function CL_Parse_svc_intermission(_cmd) {
+function CL_Parse_svc_intermission(_cmd: number) {
   cl.intermission = 1;
   cl.completed_time = cl.time;
   vid.recalc_refdef = true; // go to full screen
 }
 
-function CL_Parse_svc_finale(_cmd) {
+function CL_Parse_svc_finale(_cmd: number) {
   cl.intermission = 2;
   cl.completed_time = cl.time;
   vid.recalc_refdef = true; // go to full screen
@@ -2274,7 +2287,7 @@ function CL_Parse_svc_finale(_cmd) {
   Con_LogCenterPrint(str);
 }
 
-function CL_Parse_svc_cutscene(_cmd) {
+function CL_Parse_svc_cutscene(_cmd: number) {
   cl.intermission = 3;
   cl.completed_time = cl.time;
   vid.recalc_refdef = true; // go to full screen
@@ -2284,23 +2297,23 @@ function CL_Parse_svc_cutscene(_cmd) {
   Con_LogCenterPrint(str);
 }
 
-function CL_Parse_svc_sellscreen(_cmd) {
+function CL_Parse_svc_sellscreen(_cmd: number) {
   Cmd_ExecuteString("help", src_command);
 }
 
-function CL_Parse_svc_playerinfo(_cmd) {
+function CL_Parse_svc_playerinfo(_cmd: number) {
   CL_ParsePlayerInfo();
 }
 
-function CL_Parse_svc_serversequence(_cmd) {
+function CL_Parse_svc_serversequence(_cmd: number) {
   CL_SetServerSequence(MSG_ReadLong());
 }
 
-function CL_Parse_svc_packetentities(_cmd) {
+function CL_Parse_svc_packetentities(_cmd: number) {
   CL_ParsePacketEntities(false);
 }
 
-function CL_Parse_svc_deltapacketentities(_cmd) {
+function CL_Parse_svc_deltapacketentities(_cmd: number) {
   CL_ParsePacketEntities(true);
 }
 
@@ -2310,7 +2323,7 @@ function CL_Parse_svc_deltapacketentities(_cmd) {
  * run first, and what it leaves of the length is skipped after it. A length
  * past the end of the message is a Host_Error.
  */
-function CL_Parse_svc_icaro_ext(_cmd) {
+function CL_Parse_svc_icaro_ext(_cmd: number) {
   const id = MSG_ReadShort() & 0xffff;
   const length = MSG_ReadShort() & 0xffff;
   if (
@@ -2348,10 +2361,10 @@ const cl_entscale_nums = new Uint16Array(MAX_EDICTS);
 let cl_entscale_count = 0;
 let cl_entscale_fresh = false; // set by ICARO_EXT_ENTSCALE until the packet entities
 // The static entity ICARO_EXT_STATICSCALE applies to: the last one parsed
-let cl_static_scalable = null;
+let cl_static_scalable: entity_t | null = null;
 
 /** The ENTSCALE_* byte for an entity number under PROTOCOL_ICARO */
-export function CL_EntityScale(num) {
+export function CL_EntityScale(num: number) {
   return num < MAX_EDICTS ? cl_entscale[num] : ENTSCALE_DEFAULT;
 }
 
@@ -2363,7 +2376,7 @@ function CL_ResetEntScale() {
 }
 
 /** ICARO_EXT_ENTSCALE: [short entnum] [byte scale] pairs, the whole state */
-function CL_ParseEntScale(length) {
+function CL_ParseEntScale(length: number) {
   CL_ResetEntScale();
   const count = (length / 3) | 0;
   for (let i = 0; i < count; i++) {
@@ -2386,7 +2399,7 @@ function CL_ParseEntScale(length) {
  * the world at the default scale, so it is linked again at its own size.
  */
 function CL_ParseStaticScale() {
-  const ent = cl_static_scalable;
+  const ent = cl_static_scalable!; // CL_Parse_svc_icaro_ext checked it
   cl_static_scalable = null;
   ent.baseline.scale = MSG_ReadByte();
   ent.scale = ent.baseline.scale;
@@ -2396,21 +2409,27 @@ function CL_ParseStaticScale() {
 
 // used by the 2021 re-release (Ironwail cl_parse.c). Ironwail hands the id
 // to Steam; there are no achievements here.
-function CL_Parse_svc_achievement(_cmd) {
+function CL_Parse_svc_achievement(_cmd: number) {
   Con_DPrintf("Ignoring svc_achievement (%s)\n", MSG_ReadString());
 }
 
-function CL_Parse_svc_localsound(_cmd) {
+function CL_Parse_svc_localsound(_cmd: number) {
   CL_ParseLocalSound();
 }
+
+/** An svc handler; it takes the command byte */
+type svc_handler_t = (cmd: number) => void;
 
 /**
  * A reader's handler table: 256 entries, one per command byte. `entries` is
  * a list of [svc, handler] pairs; other numbers below 128 are illegible, and
  * 128 to 255 go to `fastupdate`.
  */
-function CL_BuildHandlers(entries, fastupdate) {
-  const handlers = new Array(256).fill(CL_ParseIllegible);
+function CL_BuildHandlers(
+  entries: [number, svc_handler_t][],
+  fastupdate: svc_handler_t,
+): svc_handler_t[] {
+  const handlers: svc_handler_t[] = new Array(256).fill(CL_ParseIllegible);
   for (let i = 128; i < 256; i++) {
     handlers[i] = fastupdate;
   }
@@ -2425,7 +2444,7 @@ function CL_BuildHandlers(entries, fastupdate) {
  * reads: id's svcs (whose coordinates and angles follow the reader's modes)
  * and the two 2021 rerelease ones Ironwail reads under every protocol.
  */
-function CL_SharedHandlers() {
+function CL_SharedHandlers(): [number, svc_handler_t][] {
   return [
     [svc_nop, CL_Parse_svc_nop],
     [svc_disconnect, CL_Parse_svc_disconnect],
@@ -2466,7 +2485,7 @@ function CL_SharedHandlers() {
  * MSG_ReadCoord and MSG_ReadAngle), in its order of precedence. With no
  * flags (protocols 15 and 666): short coordinates and byte angles.
  */
-function CL_SetCoordModesFromFlags(flags) {
+function CL_SetCoordModesFromFlags(flags: number) {
   let coordmode = MSG_COORD_16;
   if ((flags & PRFL_FLOATCOORD) !== 0) {
     coordmode = MSG_COORD_FLOAT;
@@ -2486,7 +2505,7 @@ function CL_SetCoordModesFromFlags(flags) {
 }
 
 /** PROTOCOL_ICARO: int32 eighths and byte angles (protocol.ts) */
-function CL_SetCoordModesIcaro(_flags) {
+function CL_SetCoordModesIcaro(_flags: number) {
   msg_state.msg_coordmode = MSG_COORD_INT32_8;
   msg_state.msg_anglemode = MSG_ANGLE_8;
 }
@@ -2496,11 +2515,19 @@ function CL_SetCoordModesIcaro(_flags) {
 // from the protocol flags, and the handler table. Not in C, where one switch
 // in CL_ParseServerMessage tests cl.protocol inside the shared parsers.
 
+/** A protocol reader; `revision` is set only on PROTOCOL_ICARO's readers */
+type cl_reader_t = {
+  protocol: number;
+  revision?: number;
+  setmodes: (flags: number) => void;
+  handlers: svc_handler_t[];
+};
+
 /**
  * NetQuake 15 (id's demos): id's layouts, short coordinates. It has none of
  * Icaro's own svcs, which a protocol 15 stream never holds.
  */
-const cl_reader_netquake = {
+const cl_reader_netquake: cl_reader_t = {
   protocol: PROTOCOL_VERSION,
   setmodes: CL_SetCoordModesFromFlags,
   handlers: CL_BuildHandlers([
@@ -2532,21 +2559,21 @@ const cl_handlers_fitz = CL_BuildHandlers([
 ], CL_ParseFastUpdateFitz);
 
 /** PROTOCOL_FITZQUAKE (666): short coordinates and byte angles, no flags */
-const cl_reader_fitzquake = {
+const cl_reader_fitzquake: cl_reader_t = {
   protocol: PROTOCOL_FITZQUAKE,
   setmodes: CL_SetCoordModesFromFlags,
   handlers: cl_handlers_fitz,
 };
 
 /** PROTOCOL_RMQ (999): FitzQuake's messages with svc_serverinfo's PRFL_* */
-const cl_reader_rmq = {
+const cl_reader_rmq: cl_reader_t = {
   protocol: PROTOCOL_RMQ,
   setmodes: CL_SetCoordModesFromFlags,
   handlers: cl_handlers_fitz,
 };
 
 /** PROTOCOL_ICARO's wide layouts (protocol.ts), in every revision */
-function CL_IcaroHandlers() {
+function CL_IcaroHandlers(): [number, svc_handler_t][] {
   return [
     ...CL_SharedHandlers(),
     [svc_clientdata, CL_Parse_svc_clientdata_icaro],
@@ -2562,7 +2589,7 @@ function CL_IcaroHandlers() {
  * 47 to 49), Ironwail's svc_version and id's fast updates, as that client
  * read them.
  */
-const cl_reader_icaro_rev0 = {
+const cl_reader_icaro_rev0: cl_reader_t = {
   protocol: PROTOCOL_ICARO,
   revision: 0,
   setmodes: CL_SetCoordModesIcaro,
@@ -2581,7 +2608,7 @@ const cl_reader_icaro_rev0 = {
  * server never sends fast updates, so 128 to 255 are illegible
  * (docs/protocol-design.md, "Two layers").
  */
-const cl_reader_icaro = {
+const cl_reader_icaro: cl_reader_t = {
   protocol: PROTOCOL_ICARO,
   revision: 1,
   setmodes: CL_SetCoordModesIcaro,
@@ -2608,7 +2635,10 @@ const PRFL_SUPPORTED = PRFL_SHORTANGLE | PRFL_FLOATANGLE | PRFL_24BITCOORD |
  * The reader for a protocol number and, under PROTOCOL_ICARO, a revision, or
  * null if the client can't read it
  */
-function CL_FindReader(protocol, revision) {
+function CL_FindReader(
+  protocol: number,
+  revision: number,
+): cl_reader_t | null {
   switch (protocol) {
     case PROTOCOL_VERSION:
       return cl_reader_netquake;
@@ -2634,7 +2664,7 @@ function CL_FindReader(protocol, revision) {
 // writes it. Like the coordinate modes in common.ts, it outlives
 // CL_ClearState (which zeroes cl.protocol) until the next svc_serverinfo or
 // svc_version.
-let cl_reader = cl_reader_icaro;
+let cl_reader: cl_reader_t = cl_reader_icaro;
 // Ironwail's cl.protocolflags (client.ts has no field for it)
 let cl_protocolflags = 0;
 
@@ -2644,7 +2674,12 @@ let cl_protocolflags = 0;
  * (unsigned, word 0 first). Meaningful while cl.protocol is PROTOCOL_ICARO;
  * revision 0 streams have no words.
  */
-export const cl_icaro = {
+export const cl_icaro: {
+  revision: number;
+  game: string;
+  required: number[];
+  optional: number[];
+} = {
   revision: ICARO_REVISION,
   game: "", // the installed game's (game_client_state.protocolId) once read
   required: [],
@@ -2659,7 +2694,11 @@ export const cl_icaro = {
  * svc_serverinfo and svc_version call it; tests and tools call it to read a
  * message without either.
  */
-export function CL_SetProtocol(protocol, flags, revision = ICARO_REVISION) {
+export function CL_SetProtocol(
+  protocol: number,
+  flags: number,
+  revision = ICARO_REVISION,
+) {
   const reader = CL_FindReader(protocol, revision);
   if (reader === null) {
     return false;
