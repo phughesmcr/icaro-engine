@@ -157,8 +157,8 @@ rg -il 'ironwail|quakespasm|fitzquake|johnfitz' src server main.js
 `index.html`'s import map loads these with integrity hashes, and [sw.js](sw.js)
 caches them in the player's browser. They are published builds copied into
 [static/vendor/](static/vendor/README.md), each beside its licence texts, so
-this repository and the client redistribute them. Under Deno, `three` is Icaro's
-own `server/browser_shim.js` instead, and zip.js comes from jsDelivr.
+this repository and the client redistribute them. Under Deno, `three` is the
+same npm package (`npm:three`), and zip.js comes from jsDelivr.
 
 - **Three.js 0.187.0** (`three`, `three/webgpu`, `three/tsl`). The renderer
   (`WebGPURenderer` with WebGL2 fallback and TSL `NodeMaterial`). Installed from

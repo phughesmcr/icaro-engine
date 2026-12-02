@@ -1501,8 +1501,8 @@ function deferred() {
 
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
-// Fake THREE objects (browser_shim.js has no PlaneGeometry, and its
-// WebGLRenderer is a no-op stub)
+// Fake THREE objects (under Deno there is no GPU or WebGL context for the
+// real renderer, and the tests only need to record what was created)
 function makeFakeThree() {
   const created = { textures: [], meshes: [], scenes: [] };
   class Group {

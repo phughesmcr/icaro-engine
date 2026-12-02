@@ -378,7 +378,8 @@ Deno.test("XR-1: R_SetupXRFrustum culls with the posed eyes in XR and with frust
   }
 });
 
-// Fake THREE for the HUD scene (browser_shim.js has no PlaneGeometry)
+// Fake THREE for the HUD scene (records what was created; no GPU or WebGL
+// context under Deno)
 function makeHUDThree() {
   const meshes = [];
   class Group extends FakeGroup {
