@@ -75,9 +75,9 @@ QuakeWorld-style client prediction.
   own `node_modules`. Does nothing in the main checkout.
 - `deno task client-build`: builds gitignored `cloudflare/client/dist/`.
 - `deno task agent-mcp`: stdio MCP server over `server/headless_host.js`.
-- `deno task image-check`: Docker image allowlist/smoke check (CI job 2). Keep
-  Deno version pinned identically in `.tool-versions` and `server/Dockerfile`
-  (`tests/deno_version_pin_test.js`).
+- `deno task image-check`: Docker image allowlist/smoke check (CI,
+  `runtime.yml`). Keep Deno version pinned identically in `.tool-versions` and
+  `server/Dockerfile` (`tests/deno_version_pin_test.js`).
 - Tests cover logic only; rendering, audio, and touch need a browser check (the
   `icaro-browser-check` skill). Say explicitly if you didn't run one.
 
