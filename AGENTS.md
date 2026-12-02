@@ -153,10 +153,10 @@ QuakeWorld-style client prediction.
   `dev`, merge `origin/dev` into the branch and push normally.
 - One PR per concern (`--base dev`), then stop. Merge only the PRs the user
   names in chat (or all open ones, if they say so), with the `land` skill:
-  `gh pr merge <n> --merge`, adding `--auto` while CI still runs. `dev` has a
-  merge queue: GitHub reruns the required checks on the PR merged with `dev` and
-  the PRs queued ahead of it, then merges. Always merge commits (the only method
-  the repo allows); never enable auto-merge on a PR the user didn't name.
+  `gh pr merge <n> --merge` once CI has passed, adding `--auto` while it still
+  runs (GitHub merges when `dev`'s required checks pass). Always merge commits;
+  never squash or rebase, and never enable auto-merge on a PR the user didn't
+  name.
 - Docs ship with the change: a PR fixes every statement it makes wrong (how a
   command, cvar, file or feature works, in AGENTS.md, READMEs and `docs/`).
   Status sections (what has been done, **Done (#n)** notes) aren't edited in the
@@ -180,5 +180,5 @@ QuakeWorld-style client prediction.
   they go in their own mechanical PR, opened only while no other agent's PR
   touches `src/`.
 - Do not add unsolicited guardrails, hooks, CI checks, or agent tooling. The
-  approved exceptions are a browser smoke job in CI (2026-12-01), and `dev`'s
-  required checks, auto-merge and merge queue (2026-12-02).
+  approved exceptions are a browser smoke job in CI (2026-12-01) and `dev`'s
+  required checks, for auto-merge (2026-12-02).
