@@ -14,8 +14,11 @@ snapshot: check claims against the code before relying on them.
   `src/app/engine_start.js` dynamically, starts that download at once, and
   awaits it after `Intro_Gate`. The intro needs 25 KB gzip instead of 596 KB.
 - **The game's first frame is not earlier.** It needs the same code, so the
-  bytes before the first rendered frame are unchanged (597 KB). Time to first
-  frame on Slow 4G is within noise (6.7 s before, 6.3 s after).
+  bytes before the first rendered frame are unchanged (597 KB). Median time to
+  first frame is the same unthrottled (1259 ms before, 1218 after) and at 4× CPU
+  (2930, 2946), and 5% lower on Slow 4G (6351, 6027), because the engine's
+  download starts with the page. The −20% estimate for the critical path was not
+  met: the code the first frame needs is the same code.
 - **`libopenmpt` (549 KB gzip) is already lazy.** Only a tracker module (`.mod`,
   `.s3m`, `.xm`, `.it`, `.umx`) makes `bgm_tracker.ts` `import()` it.
   LibreQuake's music is `.ogg`: playing it fetches no `libopenmpt` and no
@@ -35,9 +38,9 @@ context per run, CDP `Network` events for sizes (`encodedDataLength`) and
 `Emulation.setCPUThrottlingRate` for 4×. "Slow 4G" is DevTools' 1.6 Mbit/s, 150
 ms. "Intro ready" is the time from navigation to the intro page's Play button
 being visible; "first frame" is `?map=lq_e1m1` until `cls.signon === 4` and the
-renderer has drawn. Single runs, not medians: read the differences of a few
-hundred ms as noise. The scripts are in the session notes folder of the step 6.9
-session (`p6-9/`), not in the repository.
+renderer has drawn. Medians of 7 runs (5 on Slow 4G), one fresh browser context
+per run. The scripts are in the session notes folder of the step 6.9 session
+(`p6-9/`), not in the repository.
 
 ## Before and after
 
@@ -50,21 +53,22 @@ first game frame (gzip level 6, wire bytes):
 | First game frame (`lq_e1m1`)  | 596,366 B (4 files) | 597,423 B (5 files) |
 | All JS and wasm in `dist`     | 1,215 KB (11 files) | 1,216 KB (13 files) |
 
-Timing (one run each; `intro ready` / `first frame`):
+Timing, median of 7 runs (5 on Slow 4G), `intro ready` / `first frame`:
 
 | Condition              | Before         | After          |
 | ---------------------- | -------------- | -------------- |
-| Localhost, no throttle | 159 / 1020 ms  | 138 / 1440 ms  |
-| Localhost, CPU 4×      | 336 / 3221 ms  | 269 / 3150 ms  |
-| Slow 4G, CPU 4×        | 4056 / 6667 ms | 1541 / 6298 ms |
+| Localhost, no throttle | 156 / 1259 ms  | 111 / 1218 ms  |
+| Localhost, CPU 4×      | 330 / 2930 ms  | 285 / 2946 ms  |
+| Slow 4G, CPU 4×        | 4044 / 6351 ms | 1533 / 6027 ms |
 
-The unthrottled first-frame difference (1020 against 1440 ms) is run-to-run
-variation in the pak fetches, not the bundle: the engine's bytes and work are
-the same. On Slow 4G the intro appears 62% sooner, because it no longer shares
-the link with 570 KB of engine code that it doesn't need yet, and its script
-doesn't wait for that code to be compiled. A player who presses Play at once
-waits for the engine as before; the download has been going for as long as the
-intro has been showing.
+The intro appears 62% sooner on Slow 4G, because it no longer shares the link
+with 570 KB of engine code that it doesn't need yet, and its script doesn't wait
+for that code to be compiled. Unthrottled it is 45 ms sooner. A player who
+presses Play at once waits for the engine as before; the download has been going
+for as long as the intro has been showing. The first frame is unchanged within
+the run-to-run spread, except on Slow 4G (a few hundred ms sooner). Single runs
+spread by up to 700 ms in the pak fetches, so treat differences of that size as
+noise.
 
 Chunks (raw / gzip level 6):
 
@@ -81,8 +85,9 @@ Chunks (raw / gzip level 6):
 | `preload-helper`, `rolldown-runtime`, `host_tick_worker`, `__vite-browser-external` | under 2 KB each     | same                |
 | `chase` (facade, 58 B)                                                              | -                   | 58 / 96             |
 
-The `index` chunk that remains holds the intro page, `userdata`, `librequake`,
-`storage_port`, the desktop adapter and URL parsing, and the modules the engine
+The `index` chunk that remains (60 KB of mapped source) holds `userdata` (12
+KB), `url_config`, `intro`, `librequake`, `sys`, the desktop adapter and the
+storage port, plus `cd_audio`, `bgm_tracker` and `net_framing`, which the engine
 shares with them.
 
 ## What the intro loads, and when
