@@ -1,4 +1,3 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/gl_rsurf.c -- surface-related refresh code
 // gl_overbright: QuakeSpasm Quake/r_brush.c (R_BuildLightMap,
 // R_RebuildAllLightmaps) and r_world.c (the world shader's doubling), which
@@ -31,11 +30,11 @@ import {
  * vertex warp stays on realtime as in id; QuakeSpasm and Ironwail don't
  * have it.
  */
-function R_WarpTime() {
+function R_WarpTime(): number {
   return r_bound.r_frame !== null ? r_bound.r_frame.time : 0;
 }
 
-export function R_WaterWarpTime(time) {
+export function R_WaterWarpTime(time: number): number {
   const period = Math.PI * 2;
   const t = time % period;
   return t < 0 ? t + period : t;
@@ -54,20 +53,20 @@ export const r_litwater = { name: "r_litwater", string: "1", value: 1 };
  * A liquid face with a lightmap: SURF_DRAWTURB without SURF_DRAWTILED
  * (mod_brush.ts Mod_LoadFaces, from QuakeSpasm/Ironwail)
  */
-export function R_IsLitTurb(s) {
+export function R_IsLitTurb(s: msurface_t): boolean {
   return (s.flags & (SURF_DRAWTURB | SURF_DRAWTILED)) === SURF_DRAWTURB;
 }
 
 /** QuakeSpasm/Ironwail R_DrawBrushModels_Water's choice of program */
-function R_LitWaterActive() {
+function R_LitWaterActive(): boolean {
   const cl = r_bound.r_world;
   return cl !== null && cl.worldmodel != null &&
     cl.worldmodel.haslitwater === true && r_litwater.value !== 0;
 }
 
-let skyBoxMaterial = null;
+let skyBoxMaterial: SkyBoxNodeMaterial | null = null;
 
-function R_SkyBoxMaterial(cubemap) {
+function R_SkyBoxMaterial(cubemap: THREE.CubeTexture): SkyBoxNodeMaterial {
   if (skyBoxMaterial === null) {
     skyBoxMaterial = GL_CreateSkyBoxMaterial(cubemap);
   } else {
@@ -89,15 +88,15 @@ export const FENCE_ALPHATEST = 0.666;
  * The alphaTest for a world or brush material drawn with diffuse: gl_model.ts
  * GL_LoadTexture sets _cutout on a fence texture that has transparent texels.
  */
-export function R_SurfaceAlphaTest(diffuse) {
+export function R_SurfaceAlphaTest(diffuse: QuakeTexture | null): number {
   return diffuse != null && diffuse._cutout === true ? FENCE_ALPHATEST : 0;
 }
 
 function createQuakeLightmapMaterial(
-  diffuseMap,
-  lightmapTex,
+  diffuseMap: QuakeTexture | null,
+  lightmapTex: THREE.Texture | null,
   underwater = false,
-) {
+): WorldNodeMaterial {
   const material = GL_CreateWorldMaterial({
     diffuseMap,
     lightmapTex,
@@ -168,6 +167,113 @@ import { r_state } from "./r_state.ts";
 import { r_bound } from "../core/r_bind.ts";
 import { model_state } from "../core/model_state.ts";
 import { parse_state } from "../core/parse_state.ts";
+import type { MeshBasicNodeMaterial } from "three/webgpu";
+import type {
+  glpoly_t,
+  mleaf_t,
+  mnode_t,
+  model_t,
+  msurface_t,
+  mvertex_t,
+  texture_t,
+} from "../core/mod_types.ts";
+import type { Vec3Read } from "../core/mathlib.ts";
+import type {
+  RendererBackendLike,
+  RendererLike,
+} from "../platform/vid_state.ts";
+import type { SkyBoxNodeMaterial, WorldNodeMaterial } from "./gl_materials.ts";
+import type {
+  BrushAnimSurface,
+  QuakeObject3D,
+  QuakeTexture,
+  RenderEntity,
+} from "./glquake.ts";
+
+/** A cached water or sky geometry (EmitWaterPolysQuake, EmitSkyPolysQuake). */
+interface TurbGeometryCache {
+  geometry: THREE.BufferGeometry;
+  vertexCount: number;
+}
+
+/**
+ * A surface with what this file caches on it: the water and sky geometry
+ * built once, and the meshes that draw it. Every field is optional, so an
+ * msurface_t assigns to it.
+ */
+type RenderSurface = msurface_t & {
+  _waterGeoCache?: TurbGeometryCache | null;
+  _skyGeoCache?: TurbGeometryCache | null;
+  _skyGeoCache2?: TurbGeometryCache | null;
+  _waterMesh?: THREE.Mesh | null;
+  _skyMesh?: THREE.Mesh | null;
+  _skyMesh2?: THREE.Mesh | null;
+};
+
+/** A world texture with the batch key R_CollectWorldBatchGroups gives it. */
+type BatchTexture = texture_t & { _buildId?: number };
+
+/** A world mirror surface (R_BuildWorldMeshes), drawn by gl_rmirror.ts. */
+export interface MirrorItem {
+  surf: msurface_t;
+  geom: THREE.BufferGeometry;
+  texture: QuakeTexture | null;
+  batch: THREE.BatchedMesh;
+  instanceId: number;
+}
+
+/** A world batch instance and the leaves whose visibility shows it. */
+export interface WorldInstanceVis {
+  batch: THREE.BatchedMesh;
+  batchIndex: number;
+  instanceId: number;
+  leaves: mleaf_t[];
+}
+
+/** One surface of a world batch group (R_CollectWorldBatchGroups). */
+export interface WorldSurfaceData {
+  leaves: mleaf_t[];
+  surf: msurface_t;
+  mirrorGeom: THREE.BufferGeometry | null | undefined;
+}
+
+/** The world surfaces sharing a texture, lightmap block and underwater flag. */
+export interface WorldBatchGroup {
+  texture: BatchTexture;
+  lmNum: number;
+  underwater: boolean;
+  totalVerts: number;
+  totalGeoms: number;
+  surfaceData: WorldSurfaceData[];
+}
+
+/** Surfaces of a brush model that R_DrawBrushModel merges into one mesh. */
+interface BrushSurfaceGroup {
+  polys: (glpoly_t | null)[];
+  normals: (Vec3Read | null)[];
+  baseTex: texture_t;
+  lmTex: THREE.DataTexture;
+}
+
+/**
+ * The maps R_UpdateAnimatedMaterial swaps on a material that is not a world
+ * material.
+ */
+type AnimatedMaterial = THREE.Material & {
+  map?: THREE.Texture | null;
+  emissive?: THREE.Color;
+  emissiveMap?: THREE.Texture | null;
+};
+
+/** three's WebGLBackend, whose copyTextureToTexture R_UploadLightmapRect calls. */
+interface WebGLLightmapBackend extends RendererBackendLike {
+  copyTextureToTexture(
+    srcTexture: THREE.Texture,
+    dstTexture: THREE.Texture,
+    srcRegion: { min: { x: number; y: number }; max: { x: number; y: number } },
+    dstPosition: { x: number; y: number; z: number },
+  ): void;
+}
 
 // Constants
 
@@ -203,7 +309,7 @@ let lightmap_overbright = false;
  * the texture at x1 (to 1/255), as QuakeSpasm's texture-only
  * r_fullbright_cheatsafe path does (gl_rmain.c R_SetupView).
  */
-export function R_FullLight(overbright) {
+export function R_FullLight(overbright: boolean): number {
   return overbright === true ? 128 * 256 : 255 * 256;
 }
 
@@ -214,7 +320,7 @@ export function R_FullLight(overbright) {
  * gl_overbright shifts by 8 and the shader doubles it, which keeps samples up
  * to 255. Returns the stored byte, 255 - light.
  */
-export function R_LightmapByte(t, overbright) {
+export function R_LightmapByte(t: number, overbright: boolean): number {
   t >>= overbright === true ? 8 : 7;
   if (t > 255) t = 255;
   return 255 - t;
@@ -240,6 +346,10 @@ let _visibilityNeedsUpdate = true;
 
 // glRect_t equivalent
 class glRect_t {
+  declare l: number;
+  declare t: number;
+  declare w: number;
+  declare h: number;
   constructor() {
     this.l = 0;
     this.t = 0;
@@ -251,14 +361,14 @@ class glRect_t {
 // Per-block state, indexed by lightmap block number. Each array holds at
 // least lightmap_count blocks; GL_GrowLightmaps adds more (QuakeSpasm's
 // realloc of lightmaps[] in AllocBlock).
-const lightmap_polys = [];
-const lightmap_modified = [];
-const lightmap_rectchange = [];
+const lightmap_polys: (glpoly_t | null)[] = [];
+const lightmap_modified: boolean[] = [];
+const lightmap_rectchange: glRect_t[] = [];
 
 // the lightmap texture data needs to be kept in main memory
 // so texsubimage can update properly. One array per block, as QuakeSpasm's
 // lightmaps[i].data, so adding a block never moves the others.
-const lightmaps = [];
+const lightmaps: Uint8Array[] = [];
 
 // QuakeSpasm: AllocBlock only fills the newest block, so one column-height
 // array is enough (allocated[column] = height used so far).
@@ -270,7 +380,7 @@ let last_lightmap_allocated = 0;
  * for MAX_LIGHTMAPS blocks and again from AllocBlock at map load if a map
  * needs more, never per frame.
  */
-function GL_GrowLightmaps(count) {
+function GL_GrowLightmaps(count: number): void {
   while (lightmaps.length < count) {
     lightmap_polys.push(null);
     lightmap_modified.push(false);
@@ -282,8 +392,8 @@ function GL_GrowLightmaps(count) {
 GL_GrowLightmaps(MAX_LIGHTMAPS);
 
 // For gl_texsort 0
-let skychain = null; // msurface_t
-let waterchain = null; // msurface_t
+let skychain: msurface_t | null = null;
+let waterchain: msurface_t | null = null;
 
 // The turbsin table (gl_warp.c) is computed in R_PatchTurbVertexShader.
 
@@ -293,66 +403,69 @@ export const gl_alpha_format = 4;
 export const gl_mtexable = false;
 
 // external references
-let r_pcurrentvertbase = null;
-let currentmodel = null;
+let r_pcurrentvertbase: mvertex_t[] | null = null;
+let currentmodel: model_t | null = null;
 let nColinElim = 0;
 
 // Three.js geometry cache for BSP surfaces
-let worldGroup = null; // THREE.Group for world BSP
+let worldGroup: THREE.Group | null = null; // world BSP
 
 // PVS visibility using BatchedMesh for efficient rendering
 // instanceVisInfo: Array<{batch: BatchedMesh, instanceId: number, leaves: leaf[]}>
 // Each instance tracks all leaves that contain its surface - visible if ANY leaf is visible
-const instanceVisInfo = [];
+const instanceVisInfo: WorldInstanceVis[] = [];
 
 // Mirror surfaces of the world: surf -> { surf, geom, texture, batch, instanceId }.
 // Rebuilt with the world meshes. mirrorItems is the visible subset on the
 // mirror plane, filled by R_MirrorChain each frame.
-const worldMirrors = new Map();
-const mirrorItems = [];
+const worldMirrors = new Map<msurface_t, MirrorItem>();
+const mirrorItems: MirrorItem[] = [];
 
 // All BatchedMesh objects for the world (one per texture/lightmap combo)
-const worldBatchedMeshes = [];
+const worldBatchedMeshes: THREE.BatchedMesh[] = [];
 
 // Visible instances per world batch (indexed like worldBatchedMeshes),
 // sized per map by R_BuildWorldMeshes and refilled by R_UpdateWorldVisibility
 let _worldBatchVisibleCount = new Uint32Array(0);
 
 // Animated materials within the cached world batches.
-const worldAnimatedMeshes = [];
+const worldAnimatedMeshes: {
+  mesh: THREE.BatchedMesh;
+  baseTexture: texture_t;
+}[] = [];
 
 // Pre-allocated scratch arrays to avoid per-frame allocations
 const _cullBoxMaxs = new Float32Array(3); // for R_CullBox in R_RecursiveWorldNode
 
 // Water/sky mesh tracking: Set-based approach to add/remove from scene
 // without creating/disposing meshes every frame
-let _waterMeshesInScene = new Set();
-const _waterMeshesThisFrame = new Set();
+let _waterMeshesInScene = new Set<THREE.Mesh>();
+const _waterMeshesThisFrame = new Set<THREE.Mesh>();
 
 // Surfaces holding a cached water or sky geometry (EmitWaterPolysQuake,
 // EmitSkyPolysQuake). The renderer keeps a geometry's GL buffers until
 // dispose(), so GL_BuildLightmaps disposes them all, not just the meshes
 // still in the scene at the map change.
-const _turbSkySurfaces = new Set();
+const _turbSkySurfaces = new Set<RenderSurface>();
 
 // Water/sky material caches: texture -> material (avoid per-frame material creation)
-const _waterMaterialCache = new Map();
+const _waterMaterialCache = new Map<number, MeshBasicNodeMaterial>();
 // Lit water materials, keyed by texture, lightmap block and opacity bucket
-const _litWaterMaterialCache = new Map();
+const _litWaterMaterialCache = new Map<number, MeshBasicNodeMaterial>();
 
 // Brush entity rendering support
 // currentRenderGroup is the THREE.Group that surface renderers add meshes to.
 // Defaults to worldGroup, but temporarily swapped to a brush entity group
 // during R_DrawBrushModel (equivalent of glPushMatrix/glPopMatrix).
-let currentRenderGroup = null;
-const brushEntityGroups = []; // per-frame brush entity groups to dispose next frame
+let currentRenderGroup: THREE.Group | null = null;
+const brushEntityGroups: THREE.Group[] = []; // per-frame brush entity groups to dispose next frame
 
 // Material cache for brush entities - keyed by "diffuseId_lightmapId"
 // Materials are reused across frames to avoid shader recompilation
-const _brushMaterialCache = new Map();
+const _brushMaterialCache = new Map<string, WorldNodeMaterial>();
 
 // Track all brush entity groups for disposal on map change
-const _allBrushEntityGroups = new Set();
+const _allBrushEntityGroups = new Set<QuakeObject3D<THREE.Group>>();
 
 // Pre-allocated scratch arrays for R_DrawBrushModel (avoid per-call allocations)
 const _brushMins = new Float32Array(3);
@@ -389,7 +502,7 @@ let map_lavaalpha = 0;
 let map_slimealpha = 0;
 let map_telealpha = 0;
 let map_fallbackalpha = 1;
-let _liquidAlphaWorld = null; // the worldmodel the map_*alpha values are for
+let _liquidAlphaWorld: model_t | null = null; // the worldmodel the map_*alpha values are for
 // the cvar values last applied, standing in for QS's cvar callbacks
 let _seenWaterAlpha = 1;
 let _seenLavaAlpha = 0;
@@ -397,7 +510,7 @@ let _seenSlimeAlpha = 0;
 let _seenTeleAlpha = 0;
 
 // R_ParseWorldspawn (Ironwail gl_rmisc.c)
-function R_ParseWorldspawn(worldmodel) {
+function R_ParseWorldspawn(worldmodel: model_t | null): void {
   // Ironwail always has a worldmodel here; without one there is no vis to
   // gate on, so the cvars apply as they are.
   const vised = worldmodel !== null ?
@@ -424,7 +537,8 @@ function R_ParseWorldspawn(worldmodel) {
     if (data === null) {
       return; // error
     }
-    if (parse_state.com_token === "}") {
+    // COM_Parse rewrote com_token: drop the "{" narrowing from above
+    if ((parse_state.com_token as string) === "}") {
       break; // end of worldspawn
     }
     const key = (parse_state.com_token.charAt(0) === "_" ?
@@ -453,7 +567,7 @@ function R_ParseWorldspawn(worldmodel) {
   }
 }
 
-function R_UpdateLiquidAlpha() {
+function R_UpdateLiquidAlpha(): void {
   const worldmodel = r_bound.r_world !== null ?
     r_bound.r_world.worldmodel :
     null;
@@ -490,7 +604,7 @@ function R_UpdateLiquidAlpha() {
 }
 
 // GL_WaterAlphaForSurface (QS gl_rmisc.c GL_WaterAlphaForTextureType)
-export function GL_WaterAlphaForSurface(fa) {
+export function GL_WaterAlphaForSurface(fa: msurface_t): number {
   R_UpdateLiquidAlpha();
   if (fa.flags & SURF_DRAWLAVA) {
     return map_lavaalpha > 0 ? map_lavaalpha : map_fallbackalpha;
@@ -504,7 +618,7 @@ export function GL_WaterAlphaForSurface(fa) {
 }
 
 // Whether any liquid is translucent (R_DrawWaterSurfaces' early out)
-function R_AnyLiquidTranslucent() {
+function R_AnyLiquidTranslucent(): boolean {
   R_UpdateLiquidAlpha();
   return map_wateralpha !== 1 ||
     (map_lavaalpha > 0 ? map_lavaalpha : map_fallbackalpha) !== 1 ||
@@ -515,10 +629,13 @@ function R_AnyLiquidTranslucent() {
 /**
  * Returns a cached material for water/turb surfaces. Keyed by texture object.
  */
-function _getWaterMaterial(t, opacity) {
+function _getWaterMaterial(
+  t: texture_t | null,
+  opacity: number,
+): MeshBasicNodeMaterial {
   // Use texture + opacity bucket as key
   const opKey = opacity < 1.0 ? 0 : 1;
-  const key = (t && t.gl_texture) ? t.gl_texture : null;
+  const key = (t && t.gl_texture) ? t.gl_texture as QuakeTexture : null;
   const cacheKey = key ? key.id * 2 + opKey : opKey;
 
   let material = _waterMaterialCache.get(cacheKey);
@@ -541,9 +658,13 @@ function _getWaterMaterial(t, opacity) {
  * fullbright layer (Ironwail loads them without one), so lit *lava is
  * darkened by its lightmap too.
  */
-function _getLitWaterMaterial(t, lightmapnum, opacity) {
+function _getLitWaterMaterial(
+  t: texture_t | null,
+  lightmapnum: number,
+  opacity: number,
+): MeshBasicNodeMaterial {
   const opKey = opacity < 1.0 ? 0 : 1;
-  const tex = (t && t.gl_texture) ? t.gl_texture : null;
+  const tex = (t && t.gl_texture) ? t.gl_texture as QuakeTexture : null;
   const cacheKey = ((tex !== null ? tex.id + 1 : 0) * MAX_SANITY_LIGHTMAPS +
         lightmapnum) * 2 + opKey;
 
@@ -568,7 +689,11 @@ function _getLitWaterMaterial(t, lightmapnum, opacity) {
  * date as R_RenderDynamicLightmaps does for the world, while R_IsLitTurb and
  * R_LitWaterActive; else fullbright.
  */
-function R_DrawTurbSurface(s, t, renderGroup) {
+function R_DrawTurbSurface(
+  s: RenderSurface,
+  t: texture_t | null,
+  renderGroup: THREE.Group,
+): void {
   const geometry = EmitWaterPolysQuake(s, R_WarpTime());
   if (geometry === null) {
     return;
@@ -588,7 +713,12 @@ function R_DrawTurbSurface(s, t, renderGroup) {
 /**
  * Returns a cached Mesh for a water/turb surface. Cached on the surface object.
  */
-function _getWaterMesh(s, geometry, material, renderGroup) {
+function _getWaterMesh(
+  s: RenderSurface,
+  geometry: THREE.BufferGeometry,
+  material: THREE.Material,
+  renderGroup: THREE.Group,
+): THREE.Mesh {
   let mesh = s._waterMesh;
   if (!mesh) {
     mesh = new THREE.Mesh(geometry, material);
@@ -615,9 +745,9 @@ function _getWaterMesh(s, geometry, material, renderGroup) {
 // Returns the proper texture for a given time and base texture
 
 export function R_TextureAnimation(
-  base,
+  base: texture_t,
   entityFrame = r_state.currententity != null ? r_state.currententity.frame : 0,
-) {
+): texture_t {
   let count;
 
   if (entityFrame != null && entityFrame !== 0) {
@@ -636,7 +766,7 @@ export function R_TextureAnimation(
 
   count = 0;
   while (base.anim_min > reletive || base.anim_max <= reletive) {
-    base = base.anim_next;
+    base = base.anim_next!; // null is the broken cycle below
     if (base == null) {
       Sys_Error("R_TextureAnimation: broken cycle");
     }
@@ -649,15 +779,15 @@ export function R_TextureAnimation(
 }
 
 export function R_UpdateAnimatedMaterial(
-  material,
-  baseTexture,
+  material: AnimatedMaterial,
+  baseTexture: texture_t,
   entityFrame = 0,
-) {
+): boolean {
   const animatedTexture = R_TextureAnimation(baseTexture, entityFrame);
   const diffuse =
     animatedTexture != null && animatedTexture.gl_texture != null ?
-      animatedTexture.gl_texture :
-      baseTexture.gl_texture;
+      animatedTexture.gl_texture as QuakeTexture :
+      baseTexture.gl_texture as QuakeTexture | null;
 
   if (material.userData?.quakeWorld !== undefined) {
     const fullbright = diffuse != null && diffuse._fullbright != null ?
@@ -690,10 +820,11 @@ export function R_UpdateAnimatedMaterial(
     const hadFullbright = oldFullbright != null;
     const hasFullbright = fullbright != null;
     material.emissiveMap = fullbright;
+    // supportsEmissive: emissive is set
     if (hasFullbright) {
-      material.emissive.setRGB(1, 1, 1);
+      material.emissive!.setRGB(1, 1, 1);
     } else {
-      material.emissive.setRGB(0, 0, 0);
+      material.emissive!.setRGB(0, 0, 0);
     }
 
     if (hadFullbright !== hasFullbright) {
@@ -709,7 +840,10 @@ export function R_UpdateAnimatedMaterial(
 // Draws a polygon. In Three.js, we build BufferGeometry from the glpoly_t
 // vertex data and add it to the scene.
 
-export function DrawGLPoly(p, planeNormal) {
+export function DrawGLPoly(
+  p: glpoly_t | null,
+  planeNormal: Vec3Read | null,
+): THREE.BufferGeometry | undefined {
   if (!p || p.numverts < 3) return;
 
   const numTriangles = p.numverts - 2;
@@ -748,9 +882,19 @@ export function DrawGLPoly(p, planeNormal) {
  * the four attribute arrays, which hold at least (numverts - 2) * 3 vertices.
  * (nx, ny, nz) is the flat-shading normal.
  */
-function R_FillPolyArrays(p, nx, ny, nz, positions, normals, uvs, lmUvs) {
+function R_FillPolyArrays(
+  p: glpoly_t,
+  nx: number,
+  ny: number,
+  nz: number,
+  positions: THREE.TypedArray,
+  normals: THREE.TypedArray,
+  uvs: THREE.TypedArray,
+  lmUvs: THREE.TypedArray,
+): void {
   // glpoly_t stores verts as flat array: [x,y,z,s,t,ls,lt] per vertex
-  const verts = p.verts;
+  // (BuildSurfaceDisplayList's; only gl_warp.ts builds per-vertex ones)
+  const verts = p.verts as Float32Array;
   const numTriangles = p.numverts - 2;
 
   for (let i = 0; i < numTriangles; i++) {
@@ -812,7 +956,10 @@ function R_FillPolyArrays(p, nx, ny, nz, positions, normals, uvs, lmUvs) {
 // Merges multiple glpoly_t into a single BufferGeometry. Used to batch
 // brush entity surfaces that share the same material into one draw call.
 
-function _mergeGLPolys(polys, planeNormals) {
+function _mergeGLPolys(
+  polys: (glpoly_t | null)[],
+  planeNormals: (Vec3Read | null)[],
+): THREE.BufferGeometry | null {
   // Count total triangles across all polys
   let totalTriangles = 0;
   for (let p = 0; p < polys.length; p++) {
@@ -841,7 +988,8 @@ function _mergeGLPolys(polys, planeNormals) {
     const nz = planeNormal != null ? planeNormal[2] : 1;
 
     const numverts = poly.numverts;
-    const verts = poly.verts;
+    // BuildSurfaceDisplayList's flat array (see R_FillPolyArrays)
+    const verts = poly.verts as Float32Array;
     const numTriangles = numverts - 2;
 
     for (let i = 0; i < numTriangles; i++) {
@@ -915,7 +1063,10 @@ function _mergeGLPolys(polys, planeNormals) {
 // that does the warp in its vertex shader (R_PatchWaterWarpVertexShader). The lightmap UVs ride
 // along, which covers DrawGLWaterPolyLightmap too.
 
-export function DrawGLWaterPoly(p, planeNormal) {
+export function DrawGLWaterPoly(
+  p: glpoly_t | null,
+  planeNormal: Vec3Read | null,
+): THREE.BufferGeometry | undefined {
   return DrawGLPoly(p, planeNormal);
 }
 
@@ -925,7 +1076,10 @@ export function DrawGLWaterPoly(p, planeNormal) {
 // Unlike gl_warp.ts version, keeps coordinates in Quake space to match
 // the world geometry and camera setup.
 
-function EmitWaterPolysQuake(fa, time) {
+function EmitWaterPolysQuake(
+  fa: RenderSurface,
+  time: number,
+): THREE.BufferGeometry | null {
   // The turbulence runs in the vertex shader (R_PatchTurbVertexShader), so
   // the geometry is built once per surface and only the clock changes.
   GL_SetTurbTime(R_WaterWarpTime(time));
@@ -934,10 +1088,10 @@ function EmitWaterPolysQuake(fa, time) {
 
   if (!cached) {
     // First time: build positions, UVs, indices and cache them
-    const posArr = [];
-    const uvArr = [];
-    const lmArr = R_IsLitTurb(fa) ? [] : null;
-    const idxArr = [];
+    const posArr: number[] = [];
+    const uvArr: number[] = [];
+    const lmArr: number[] | null = R_IsLitTurb(fa) ? [] : null;
+    const idxArr: number[] = [];
     let vertexCount = 0;
 
     for (let p = fa.polys; p; p = p.next) {
@@ -970,9 +1124,9 @@ function EmitWaterPolysQuake(fa, time) {
           // texture's s/t without the vecs[3] offset (gl_warp.ts
           // SubdividePolygon, as in C)
           lmArr.push(
-            (os + fa.texinfo.vecs[0][3] - fa.texturemins[0] +
+            (os + fa.texinfo!.vecs[0][3] - fa.texturemins[0] +
               fa.light_s * 16 + 8) / (BLOCK_WIDTH * 16),
-            (ot + fa.texinfo.vecs[1][3] - fa.texturemins[1] +
+            (ot + fa.texinfo!.vecs[1][3] - fa.texturemins[1] +
               fa.light_t * 16 + 8) / (BLOCK_HEIGHT * 16),
           );
         }
@@ -1015,7 +1169,7 @@ function EmitWaterPolysQuake(fa, time) {
  * Disposes every cached water and sky geometry and drops the caches, so a
  * surface that is drawn again rebuilds its geometry.
  */
-function R_DisposeTurbSkyGeometry() {
+function R_DisposeTurbSkyGeometry(): void {
   for (const fa of _turbSkySurfaces) {
     if (fa._waterGeoCache) fa._waterGeoCache.geometry.dispose();
     if (fa._skyGeoCache) fa._skyGeoCache.geometry.dispose();
@@ -1033,7 +1187,10 @@ function R_DisposeTurbSkyGeometry() {
 // Builds sky geometry in Quake coordinate space.
 // layer: 0 = solid layer, 1 = alpha layer
 
-function EmitSkyPolysQuake(fa, layer) {
+function EmitSkyPolysQuake(
+  fa: RenderSurface,
+  layer: number,
+): THREE.BufferGeometry | null {
   // The UVs are computed in the vertex shader (R_PatchSkyVertexShader) from
   // r_origin and speedscale, so the geometry is static and built once.
 
@@ -1043,8 +1200,8 @@ function EmitSkyPolysQuake(fa, layer) {
 
   if (!cached) {
     // First time: build positions and indices
-    const posArr = [];
-    const idxArr = [];
+    const posArr: number[] = [];
+    const idxArr: number[] = [];
     let vertexCount = 0;
 
     for (let p = fa.polys; p; p = p.next) {
@@ -1100,7 +1257,7 @@ function EmitSkyPolysQuake(fa, layer) {
 // Systems that have fast state and texture changes can just do everything
 // as it passes with no need to sort
 
-export function R_DrawSequentialPoly(s) {
+export function R_DrawSequentialPoly(s: msurface_t): void {
   // normal lightmaped poly
   if (!(s.flags & (SURF_DRAWSKY | SURF_DRAWTURB | SURF_UNDERWATER))) {
     R_RenderDynamicLightmaps(s);
@@ -1111,7 +1268,12 @@ export function R_DrawSequentialPoly(s) {
   if (s.flags & SURF_DRAWTURB) {
     const renderGroup = currentRenderGroup || worldGroup;
     if (s.polys && renderGroup) {
-      R_DrawTurbSurface(s, R_TextureAnimation(s.texinfo.texture), renderGroup);
+      // a drawn surface has a texture (Mod_LoadTexinfo)
+      R_DrawTurbSurface(
+        s,
+        R_TextureAnimation(s.texinfo!.texture!),
+        renderGroup,
+      );
     }
 
     return;
@@ -1130,7 +1292,7 @@ export function R_DrawSequentialPoly(s) {
 
 // R_RenderBrushPoly
 
-export function R_RenderBrushPoly(fa) {
+export function R_RenderBrushPoly(fa: msurface_t): void {
   let maps;
 
   ++r_state.c_brush_polys;
@@ -1140,7 +1302,8 @@ export function R_RenderBrushPoly(fa) {
     return;
   }
 
-  const t = R_TextureAnimation(fa.texinfo.texture);
+  // a drawn surface has a texture (Mod_LoadTexinfo)
+  const t = R_TextureAnimation(fa.texinfo!.texture!);
 
   if (fa.flags & SURF_DRAWTURB) {
     const renderGroup = currentRenderGroup || worldGroup;
@@ -1247,7 +1410,7 @@ export function R_RenderBrushPoly(fa) {
 
 // R_RenderDynamicLightmaps (multitexture path)
 
-export function R_RenderDynamicLightmaps(fa) {
+export function R_RenderDynamicLightmaps(fa: msurface_t): void {
   ++r_state.c_brush_polys;
 
   if (fa.flags & (SURF_DRAWSKY | SURF_DRAWTURB)) {
@@ -1268,7 +1431,7 @@ export function R_RenderDynamicLightmaps(fa) {
  * (R_DrawTurbSurface) uses it alone: its polys are warp polygons, not
  * lightmap chain polys.
  */
-function R_UpdateSurfaceLightmap(fa) {
+function R_UpdateSurfaceLightmap(fa: msurface_t): void {
   let maps;
 
   // check for lightmap modification
@@ -1355,13 +1518,15 @@ function R_UpdateSurfaceLightmap(fa) {
 
 // R_AddDynamicLights
 
-export function R_AddDynamicLights(surf) {
+export function R_AddDynamicLights(surf: msurface_t): void {
   const cl_dlights = r_bound.r_frame !== null ? r_bound.r_frame.dlights : null;
   if (!cl_dlights) return;
 
   const smax = (surf.extents[0] >> 4) + 1;
   const tmax = (surf.extents[1] >> 4) + 1;
-  const tex = surf.texinfo;
+  // C reads surf->texinfo and surf->plane unchecked: R_MarkLights only
+  // marks faces, which have both
+  const tex = surf.texinfo!;
 
   for (let lnum = 0; lnum < MAX_DLIGHTS; lnum++) {
     if (!(surf.dlightbits[lnum >> 5] & (1 << (lnum & 31)))) {
@@ -1370,7 +1535,7 @@ export function R_AddDynamicLights(surf) {
 
     const dl = cl_dlights[lnum];
     let rad = dl.radius;
-    let dist = DotProduct(dl.origin, surf.plane.normal) - surf.plane.dist;
+    let dist = DotProduct(dl.origin, surf.plane!.normal) - surf.plane!.dist;
     rad -= Math.abs(dist);
     let minlight = dl.minlight;
     if (rad < minlight) {
@@ -1381,7 +1546,7 @@ export function R_AddDynamicLights(surf) {
     // Use cached buffers to avoid per-call allocations (Golden Rule #4)
     const impact = _dlight_impact;
     for (let i = 0; i < 3; i++) {
-      impact[i] = dl.origin[i] - surf.plane.normal[i] * dist;
+      impact[i] = dl.origin[i] - surf.plane!.normal[i] * dist;
     }
 
     const local = _dlight_local;
@@ -1428,7 +1593,12 @@ export function R_AddDynamicLights(surf) {
 //
 // Combine and scale multiple lightmaps into the 8.8 format in blocklights
 
-export function R_BuildLightMap(surf, dest, destOffset, stride) {
+export function R_BuildLightMap(
+  surf: msurface_t,
+  dest: Uint8Array,
+  destOffset: number,
+  stride: number,
+): void {
   const smax = (surf.extents[0] >> 4) + 1;
   const tmax = (surf.extents[1] >> 4) + 1;
   const size = smax * tmax;
@@ -1506,7 +1676,12 @@ export function R_BuildLightMap(surf, dest, destOffset, stride) {
  * samples (a model with no .lit in a map that has one) add their mono sample to
  * all three channels. The fourth byte is never read.
  */
-function R_BuildLightMapRGBA(surf, dest, destOffset, stride) {
+function R_BuildLightMapRGBA(
+  surf: msurface_t,
+  dest: Uint8Array,
+  destOffset: number,
+  stride: number,
+): void {
   const smax = (surf.extents[0] >> 4) + 1;
   const tmax = (surf.extents[1] >> 4) + 1;
   const size = smax * tmax;
@@ -1582,7 +1757,7 @@ function R_BuildLightMapRGBA(surf, dest, destOffset, stride) {
 // Euler object reused for brush entity rotation (avoid per-frame allocation)
 const _brushEuler = new THREE.Euler(0, 0, 0, "ZYX");
 
-export function R_DrawBrushModel(e) {
+export function R_DrawBrushModel(e: RenderEntity): void {
   // Use pre-allocated scratch arrays to avoid per-call allocations
   const mins = _brushMins;
   const maxs = _brushMaxs;
@@ -1614,14 +1789,15 @@ export function R_DrawBrushModel(e) {
     clmodel.firstmodelsurface !== 0 && gl_flashblend.value === 0 &&
     cl !== null && cl_dlights !== null
   ) {
-    const root = clmodel.nodes[clmodel.hulls[0].firstclipnode];
+    // a brush model has nodes and surfaces (Mod_LoadBrushModel)
+    const root = clmodel.nodes![clmodel.hulls[0].firstclipnode];
     for (let k = 0; k < MAX_DLIGHTS; k++) {
       const light = cl_dlights[k];
       if (light.die < cl.time || light.radius === 0) {
         continue;
       }
 
-      R_MarkLights(light, k, root, clmodel.surfaces);
+      R_MarkLights(light, k, root, clmodel.surfaces!);
     }
   }
 
@@ -1644,7 +1820,8 @@ export function R_DrawBrushModel(e) {
     _allBrushEntityGroups.delete(brushGroup);
     brushGroup._quakeOwner = null;
     if (brushGroup.parent) brushGroup.parent.remove(brushGroup);
-    for (const child of brushGroup.children) {
+    // a brush group holds only the meshes built below
+    for (const child of brushGroup.children as THREE.Mesh[]) {
       if (child.geometry) child.geometry.dispose();
       // Don't dispose materials - they're cached in _brushMaterialCache
     }
@@ -1658,11 +1835,11 @@ export function R_DrawBrushModel(e) {
     // Surfaces sharing the same base texture + lightmap are merged into
     // a single BufferGeometry so a 6-face box becomes 1 draw call.
     brushGroup = new THREE.Group();
-    let animSurfaces = null;
+    let animSurfaces: BrushAnimSurface[] | null = null;
 
     if (clmodel.surfaces && clmodel.nummodelsurfaces) {
       // First pass: collect surfaces grouped by (baseTex, lightmap)
-      const surfaceGroups = [];
+      const surfaceGroups: BrushSurfaceGroup[] = [];
       const startSurf = clmodel.firstmodelsurface;
 
       for (let i = 0; i < clmodel.nummodelsurfaces; i++) {
@@ -1672,7 +1849,7 @@ export function R_DrawBrushModel(e) {
         if (psurf.polys == null) continue;
 
         // Get plane normal, flip if SURF_PLANEBACK
-        let planeNormal = null;
+        let planeNormal: Vec3Read | null = null;
         if (psurf.plane != null) {
           const pn = psurf.plane.normal;
           if (psurf.flags & SURF_PLANEBACK) {
@@ -1682,11 +1859,12 @@ export function R_DrawBrushModel(e) {
           }
         }
 
-        const baseTex = psurf.texinfo.texture;
+        // BuildSurfaceDisplayList read the texture of a surface with polys
+        const baseTex = psurf.texinfo!.texture!;
         const lmTex = lightmapTextures[psurf.lightmaptexturenum];
 
         // Find existing group with same baseTex and lightmap (object reference match)
-        let group = null;
+        let group: BrushSurfaceGroup | null = null;
         for (let g = 0; g < surfaceGroups.length; g++) {
           if (
             surfaceGroups[g].baseTex === baseTex &&
@@ -1715,7 +1893,7 @@ export function R_DrawBrushModel(e) {
 
         const t = R_TextureAnimation(group.baseTex);
         const diffuse = (t != null && t.gl_texture != null) ?
-          t.gl_texture :
+          t.gl_texture as QuakeTexture :
           null;
         const lmTex = group.lmTex;
 
@@ -1768,8 +1946,11 @@ export function R_DrawBrushModel(e) {
     for (let a = 0; a < e._brushAnimSurfaces.length; a++) {
       const anim = e._brushAnimSurfaces[a];
       const t = R_TextureAnimation(anim.baseTex);
-      const diffuse = (t && t.gl_texture) ? t.gl_texture : null;
-      const child = children[anim.childIdx];
+      const diffuse = (t && t.gl_texture) ? t.gl_texture as QuakeTexture : null;
+      // the child mesh R_DrawBrushModel built with a world material
+      const child = children[anim.childIdx] as
+        | THREE.Mesh<THREE.BufferGeometry, WorldNodeMaterial>
+        | undefined;
       if (child == null) continue;
 
       // Check if texture actually changed
@@ -1827,7 +2008,7 @@ export function R_DrawBrushModel(e) {
 
 // R_RecursiveWorldNode
 
-export function R_RecursiveWorldNode(node) {
+export function R_RecursiveWorldNode(node: mnode_t | mleaf_t | null): void {
   if (!node) return;
 
   if (node.contents === -2) { // CONTENTS_SOLID
@@ -1848,7 +2029,7 @@ export function R_RecursiveWorldNode(node) {
 
   // if a leaf node, draw stuff
   if (node.contents < 0) {
-    const pleaf = node; // mleaf_t is a subtype of mnode_t
+    const pleaf = node as mleaf_t; // C: pleaf = (mleaf_t *)node
 
     const framecount = r_state.r_framecount;
     if (pleaf.firstmarksurface && pleaf.nummarksurfaces) {
@@ -1875,7 +2056,8 @@ export function R_RecursiveWorldNode(node) {
   // node is just a decision point, so go down the appropriate sides
 
   // find which side of the node we are on
-  const plane = node.plane;
+  // not a leaf (C reads node->plane unchecked)
+  const plane = (node as mnode_t).plane!;
   let dot;
 
   switch (plane.type) {
@@ -1896,10 +2078,10 @@ export function R_RecursiveWorldNode(node) {
   const side = dot >= 0 ? 0 : 1;
 
   // recurse down the children, front side first
-  R_RecursiveWorldNode(node.children[side]);
+  R_RecursiveWorldNode((node as mnode_t).children[side]);
 
   // draw stuff
-  const c = node.numsurfaces;
+  const c = (node as mnode_t).numsurfaces;
 
   if (c) {
     const cl_ref = r_bound.r_world;
@@ -1917,7 +2099,7 @@ export function R_RecursiveWorldNode(node) {
       const mirrortexturenum = r_state.mirrortexturenum;
 
       for (let ci = 0; ci < c; ci++) {
-        const surfIdx = node.firstsurface + ci;
+        const surfIdx = (node as mnode_t).firstsurface + ci;
         if (surfIdx < worldmodel.firstmodelsurface || surfIdx >= worldSurfEnd) {
           continue;
         }
@@ -1932,7 +2114,7 @@ export function R_RecursiveWorldNode(node) {
         // don't backface underwater surfaces, because they warp
         if (
           !(surf.flags & SURF_UNDERWATER) &&
-          ((dot < 0) ^ !!(surf.flags & SURF_PLANEBACK))
+          ((dot < 0) !== !!(surf.flags & SURF_PLANEBACK))
         ) {
           continue; // wrong side
         }
@@ -1941,10 +2123,12 @@ export function R_RecursiveWorldNode(node) {
         if (gl_texsort.value) {
           if (
             !mirror ||
-            surf.texinfo.texture !== worldmodel.textures[mirrortexturenum]
+            // a world face has a texture (Mod_LoadTexinfo); textures is set
+            // when there are surfaces
+            surf.texinfo!.texture !== worldmodel.textures![mirrortexturenum]
           ) {
-            surf.texturechain = surf.texinfo.texture.texturechain;
-            surf.texinfo.texture.texturechain = surf;
+            surf.texturechain = surf.texinfo!.texture!.texturechain;
+            surf.texinfo!.texture!.texturechain = surf;
           }
         } else if (surf.flags & SURF_DRAWSKY) {
           surf.texturechain = skychain;
@@ -1960,16 +2144,17 @@ export function R_RecursiveWorldNode(node) {
   }
 
   // recurse down the back side
-  R_RecursiveWorldNode(node.children[side ? 0 : 1]);
+  R_RecursiveWorldNode((node as mnode_t).children[side ? 0 : 1]);
 }
 
 // R_DrawWorld
 
-export function R_DrawWorld() {
+export function R_DrawWorld(): void {
   const cl_ref = r_bound.r_world;
   if (!cl_ref || !cl_ref.worldmodel) return;
-  r_state.r_worldentity.model = cl_ref.worldmodel;
-  r_state.r_worldentity.frame = 0;
+  // R_Init creates the world entity before any frame
+  r_state.r_worldentity!.model = cl_ref.worldmodel;
+  r_state.r_worldentity!.frame = 0;
   r_state.currententity = r_state.r_worldentity;
 
   VectorCopy(r_refdef.vieworg, modelorg);
@@ -2007,7 +2192,7 @@ export function R_DrawWorld() {
   // Set currentRenderGroup to worldGroup for world surface rendering
   currentRenderGroup = worldGroup;
 
-  R_RecursiveWorldNode(cl_ref.worldmodel.nodes[0]);
+  R_RecursiveWorldNode(cl_ref.worldmodel.nodes![0]); // a loaded map has nodes
 
   // Update mesh visibility based on PVS (leaf visframe set by R_MarkLeaves)
   R_UpdateWorldVisibility();
@@ -2021,7 +2206,7 @@ export function R_DrawWorld() {
  * Remove water/sky meshes that were in the scene last frame but not rendered
  * this frame. Called from R_RenderView after all water rendering is done.
  */
-export function R_CleanupWaterMeshes() {
+export function R_CleanupWaterMeshes(): void {
   for (const mesh of _waterMeshesInScene) {
     if (!_waterMeshesThisFrame.has(mesh)) {
       if (mesh.parent) mesh.parent.remove(mesh);
@@ -2032,7 +2217,7 @@ export function R_CleanupWaterMeshes() {
 
 // DrawTextureChains
 
-export function DrawTextureChains() {
+export function DrawTextureChains(): void {
   const cl_ref = r_bound.r_world;
   if (!cl_ref || !cl_ref.worldmodel) return;
 
@@ -2049,7 +2234,7 @@ export function DrawTextureChains() {
   const skytexturenum = r_state.skytexturenum;
   const mirrortexturenum = r_state.mirrortexturenum;
   for (let i = 0; i < worldmodel.numtextures; i++) {
-    const t = worldmodel.textures[i];
+    const t = worldmodel.textures![i]; // set when numtextures > 0
     if (!t) continue;
 
     let s = t.texturechain;
@@ -2089,12 +2274,12 @@ export function DrawTextureChains() {
 let _oldFullbright = 0;
 
 /** Latches gl_overbright for R_BuildLightMap and the world shader's scale. */
-function R_LatchOverbright() {
+function R_LatchOverbright(): void {
   lightmap_overbright = gl_overbright.value !== 0;
   GL_SetLightmapScale(lightmap_overbright === true ? 2 : 1);
 }
 
-function R_CheckLightmapCvars() {
+function R_CheckLightmapCvars(): void {
   GL_SetLightmapOnly(r_lightmap.value ? 1 : 0);
 
   const fullbright = r_fullbright.value ? 1 : 0;
@@ -2153,7 +2338,12 @@ function R_CheckLightmapCvars() {
  * one byte a texel, or GL_RGBA, r, g and b in four bytes) to the RGBA
  * brightness of its texture.
  */
-function R_LightmapToRGBA(src, dstData, start, end) {
+function R_LightmapToRGBA(
+  src: Uint8Array,
+  dstData: THREE.TypedArray,
+  start: number,
+  end: number,
+): void {
   if (lightmap_bytes === 4) {
     for (let p = start * 4, e = end * 4; p < e; p += 4) {
       dstData[p] = 255 - src[p];
@@ -2192,14 +2382,18 @@ function R_LightmapToRGBA(src, dstData, start, end) {
 // renderer.initTexture uploads the destination if it is still pending, which is
 // the other half of what renderer.copyTextureToTexture does. On WebGPU, any
 // other backend, or without a renderer (tests, server), re-upload the block.
-let _lightmapUploadSrc = null; // THREE.DataTexture sharing the block's image
+let _lightmapUploadSrc: THREE.DataTexture | null = null; // shares the block's image
 const _lightmapSrcRegion = {
   min: { x: 0, y: 0 },
   max: { x: BLOCK_WIDTH, y: 0 },
 };
 const _lightmapDstPosition = { x: 0, y: 0, z: 0 };
 
-export function R_UploadLightmapRect(i, theRect, r) {
+export function R_UploadLightmapRect(
+  i: number,
+  theRect: glRect_t,
+  r: RendererLike | null,
+): void {
   const tex = lightmapTextures[i];
   if (tex == null || tex.image == null || tex.image.data == null) {
     return;
@@ -2234,8 +2428,10 @@ export function R_UploadLightmapRect(i, theRect, r) {
   _lightmapSrcRegion.min.y = theRect.t;
   _lightmapSrcRegion.max.y = theRect.t + theRect.h;
   _lightmapDstPosition.y = theRect.t;
-  r.initTexture(tex);
-  r.backend.copyTextureToTexture(
+  // isWebGLBackend: three's WebGL2 renderer, which has initTexture, and its
+  // WebGLBackend
+  r.initTexture!(tex);
+  (r.backend as WebGLLightmapBackend).copyTextureToTexture(
     _lightmapUploadSrc,
     tex,
     _lightmapSrcRegion,
@@ -2253,7 +2449,7 @@ export function R_UploadLightmapRect(i, theRect, r) {
  * R_BlendLightmaps converts and uploads all of it, and bump each texture's
  * version so the whole image is sent as a fresh texture.
  */
-export function R_LightmapsContextRestored() {
+export function R_LightmapsContextRestored(): void {
   for (let i = 0; i < r_state.lightmap_count; i++) {
     lightmap_modified[i] = true;
     const theRect = lightmap_rectchange[i];
@@ -2269,7 +2465,7 @@ export function R_LightmapsContextRestored() {
 
 VID_RegisterContextRestoredHook(R_LightmapsContextRestored);
 
-export function R_BlendLightmaps() {
+export function R_BlendLightmaps(): void {
   R_CheckLightmapCvars();
 
   // GLQuake returns here when gl_texsort is 0 (gl_rsurf.c R_BlendLightmaps:
@@ -2308,7 +2504,7 @@ export function R_BlendLightmaps() {
 
 // R_DrawWaterSurfaces
 
-export function R_DrawWaterSurfaces() {
+export function R_DrawWaterSurfaces(): void {
   const cl_ref = r_bound.r_world;
 
   if (!R_AnyLiquidTranslucent() && gl_texsort.value) {
@@ -2320,9 +2516,9 @@ export function R_DrawWaterSurfaces() {
       return;
     }
 
-    for (let s = waterchain; s; s = s.texturechain) {
+    for (let s: msurface_t | null = waterchain; s; s = s.texturechain) {
       if (s.polys && worldGroup) {
-        R_DrawTurbSurface(s, s.texinfo.texture, worldGroup);
+        R_DrawTurbSurface(s, s.texinfo!.texture, worldGroup); // a face
       }
     }
 
@@ -2333,7 +2529,7 @@ export function R_DrawWaterSurfaces() {
     if (worldmodel === null || worldmodel === undefined) return;
 
     for (let i = 0; i < worldmodel.numtextures; i++) {
-      const t = worldmodel.textures[i];
+      const t = worldmodel.textures![i]; // set when numtextures > 0
       if (!t) continue;
 
       let s = t.texturechain;
@@ -2365,7 +2561,7 @@ export function R_DrawWaterSurfaces() {
 // Cached buffer for r_novis solid visibility (matches C's static byte solid[4096])
 let _markleaves_solid = new Uint8Array(4096);
 
-export function R_MarkLeaves() {
+export function R_MarkLeaves(): void {
   // r_world.worldmodel is a getter (cl_frame.ts cl_world): read it once, not
   // twice per leaf in the loop below.
   const worldmodel = r_bound.r_world !== null ?
@@ -2406,7 +2602,8 @@ export function R_MarkLeaves() {
 
   for (let i = 0; i < worldmodel.numleafs; i++) {
     if (vis[i >> 3] & (1 << (i & 7))) {
-      let node = worldmodel.leafs[i + 1];
+      // a loaded map has leafs
+      let node: mnode_t | mleaf_t | null = worldmodel.leafs![i + 1];
       if (!node) continue;
 
       while (node) {
@@ -2423,17 +2620,17 @@ export function R_MarkLeaves() {
 // R_MirrorChain
 
 // GLQuake's R_NewMap picks the mirror texture by this name prefix.
-export function R_IsMirrorTexture(t) {
+export function R_IsMirrorTexture(t: texture_t | null | undefined): boolean {
   return t != null && typeof t.name === "string" &&
     t.name.substring(0, 10) === "window02_1";
 }
 
-export function R_MirrorChain(s) {
+export function R_MirrorChain(s: msurface_t | null): void {
   if (r_state.mirror) {
     return;
   }
 
-  const plane = s.plane;
+  const plane = s!.plane; // DrawTextureChains passes a non-empty chain
   r_state.mirror = true;
   r_state.mirror_plane = plane;
 
@@ -2454,11 +2651,11 @@ export function R_MirrorChain(s) {
 }
 
 // The mirror surfaces on mirror_plane that R_MirrorChain found this frame.
-export function R_GetMirrorItems() {
+export function R_GetMirrorItems(): MirrorItem[] {
   return mirrorItems;
 }
 
-function R_ClearMirrors() {
+function R_ClearMirrors(): void {
   for (const item of worldMirrors.values()) {
     item.geom.dispose();
   }
@@ -2468,25 +2665,25 @@ function R_ClearMirrors() {
 
 // R_DrawSkyChain
 
-let solidSkyMaterial = null;
-let alphaSkyMaterial = null;
+let solidSkyMaterial: MeshBasicNodeMaterial | null = null;
+let alphaSkyMaterial: MeshBasicNodeMaterial | null = null;
 
 /**
  * Split out of R_DrawSkyChain (web-only) so R_WarmupMeshes can build the sky
  * materials before the first frame. The code is unchanged.
  */
-function R_EnsureSkyMaterials() {
+function R_EnsureSkyMaterials(): void {
   // Create or update sky materials from the sky textures (TSL NodeMaterials)
   if (model_state.solidskytexture && !solidSkyMaterial) {
     solidSkyMaterial = GL_CreateSkyMaterial({
-      map: model_state.solidskytexture,
+      map: model_state.solidskytexture as QuakeTexture,
       layer: "solid",
     });
   }
 
   if (model_state.alphaskytexture && !alphaSkyMaterial) {
     alphaSkyMaterial = GL_CreateSkyMaterial({
-      map: model_state.alphaskytexture,
+      map: model_state.alphaskytexture as QuakeTexture,
       layer: "alpha",
     });
   }
@@ -2501,7 +2698,7 @@ function R_EnsureSkyMaterials() {
   }
 }
 
-function R_DrawSkyChain(s) {
+function R_DrawSkyChain(s: RenderSurface): void {
   if (!worldGroup) return;
 
   R_EnsureSkyMaterials();
@@ -2510,7 +2707,7 @@ function R_DrawSkyChain(s) {
   const sky = Sky_GetSkyBox();
   const solidMaterial = sky !== null ?
     R_SkyBoxMaterial(sky.cubemap) :
-    solidSkyMaterial;
+    solidSkyMaterial!; // R_EnsureSkyMaterials made it
 
   // Solid sky layer (background, speed = time*8)
   const time = R_WarpTime();
@@ -2519,7 +2716,7 @@ function R_DrawSkyChain(s) {
   GL_SetSolidSkySpeed(solidSpeed);
   GL_SetSkyOrigin(r_origin[0], r_origin[1], r_origin[2]);
 
-  for (let fa = s; fa; fa = fa.texturechain) {
+  for (let fa: RenderSurface | null = s; fa; fa = fa.texturechain) {
     if (!fa.polys) continue;
 
     const geometry = EmitSkyPolysQuake(fa, 0);
@@ -2550,7 +2747,7 @@ function R_DrawSkyChain(s) {
     alphaSpeed -= (alphaSpeed | 0) & ~127;
     GL_SetAlphaSkySpeed(alphaSpeed);
 
-    for (let fa = s; fa; fa = fa.texturechain) {
+    for (let fa: RenderSurface | null = s; fa; fa = fa.texturechain) {
       if (!fa.polys) continue;
 
       const geometry = EmitSkyPolysQuake(fa, 1);
@@ -2587,11 +2784,11 @@ function R_DrawSkyChain(s) {
 // the ones DrawGLWaterPoly will use (cached by texture); the sky ones are
 // the ones R_DrawSkyChain will use.
 
-let _warmWaterGeometry = null;
-let _warmSkyGeometry = null;
-const _warmMeshes = [];
+let _warmWaterGeometry: THREE.BufferGeometry | null = null;
+let _warmSkyGeometry: THREE.BufferGeometry | null = null;
+const _warmMeshes: THREE.Mesh[] = [];
 
-function R_WarmupGeometry(withNormals) {
+function R_WarmupGeometry(withNormals: boolean): THREE.BufferGeometry {
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute(
     "position",
@@ -2616,20 +2813,25 @@ function R_WarmupGeometry(withNormals) {
   return geometry;
 }
 
-function R_WarmupMesh(geometry, material) {
+function R_WarmupMesh(
+  geometry: THREE.BufferGeometry,
+  material: THREE.Material,
+): THREE.Mesh {
   const mesh = new THREE.Mesh(geometry, material);
   mesh.frustumCulled = false;
   return mesh;
 }
 
-export function R_WarmupMeshes(worldmodel) {
+export function R_WarmupMeshes(
+  worldmodel: model_t | null | undefined,
+): THREE.Mesh[] {
   _warmMeshes.length = 0;
   if (
     worldmodel === null || worldmodel === undefined ||
     worldmodel.textures === null || worldmodel.textures === undefined
   ) return _warmMeshes;
 
-  let water = null;
+  let water: texture_t | null = null;
   let hasSky = false;
   for (let i = 0; i < worldmodel.numtextures; i++) {
     const t = worldmodel.textures[i];
@@ -2663,7 +2865,8 @@ export function R_WarmupMeshes(worldmodel) {
     _warmMeshes.push(
       R_WarmupMesh(
         _warmSkyGeometry,
-        sky !== null ? R_SkyBoxMaterial(sky.cubemap) : solidSkyMaterial,
+        // R_EnsureSkyMaterials made solidSkyMaterial
+        sky !== null ? R_SkyBoxMaterial(sky.cubemap) : solidSkyMaterial!,
       ),
     );
     if (sky === null && alphaSkyMaterial !== null) {
@@ -2678,7 +2881,12 @@ export function R_WarmupMeshes(worldmodel) {
 //
 // Returns a texture number and the position inside it
 
-export function AllocBlock(w, h, outX, outY) {
+export function AllocBlock(
+  w: number,
+  h: number,
+  outX: { value: number },
+  outY: { value: number },
+): number {
   // ericw (QuakeSpasm) -- rather than searching starting at lightmap 0 every
   // time, start at the last lightmap we allocated a surface in. This makes
   // AllocBlock much faster on large levels, at a cost of not quite packing
@@ -2743,10 +2951,12 @@ export function AllocBlock(w, h, outX, outY) {
 // Reconstructs polygon from BSP edges and computes texture coordinates.
 // In Three.js, we build BufferGeometry instead of glpoly_t display lists.
 
-export function BuildSurfaceDisplayList(fa) {
+export function BuildSurfaceDisplayList(fa: msurface_t): void {
   if (!currentmodel) return;
 
-  const pedges = currentmodel.edges;
+  // GL_BuildLightmaps sets currentmodel and r_pcurrentvertbase from a loaded
+  // brush model; Mod_LoadFaces gives every face a texinfo with a texture
+  const pedges = currentmodel.edges!;
   const lnumverts = fa.numedges;
 
   // create glpoly_t equivalent
@@ -2761,23 +2971,23 @@ export function BuildSurfaceDisplayList(fa) {
   fa.polys = poly;
 
   for (let i = 0; i < lnumverts; i++) {
-    const lindex = currentmodel.surfedges[fa.firstedge + i];
+    const lindex = currentmodel.surfedges![fa.firstedge + i];
     let vec;
 
     if (lindex > 0) {
       const r_pedge = pedges[lindex];
-      vec = r_pcurrentvertbase[r_pedge.v[0]].position;
+      vec = r_pcurrentvertbase![r_pedge.v[0]].position;
     } else {
       const r_pedge = pedges[-lindex];
-      vec = r_pcurrentvertbase[r_pedge.v[1]].position;
+      vec = r_pcurrentvertbase![r_pedge.v[1]].position;
     }
 
     // texture coordinates
-    let s = DotProduct(vec, fa.texinfo.vecs[0]) + fa.texinfo.vecs[0][3];
-    s /= fa.texinfo.texture.width;
+    let s = DotProduct(vec, fa.texinfo!.vecs[0]) + fa.texinfo!.vecs[0][3];
+    s /= fa.texinfo!.texture!.width;
 
-    let t = DotProduct(vec, fa.texinfo.vecs[1]) + fa.texinfo.vecs[1][3];
-    t /= fa.texinfo.texture.height;
+    let t = DotProduct(vec, fa.texinfo!.vecs[1]) + fa.texinfo!.vecs[1][3];
+    t /= fa.texinfo!.texture!.height;
 
     const vi = i * VERTEXSIZE;
     poly.verts[vi + 0] = vec[0];
@@ -2787,13 +2997,13 @@ export function BuildSurfaceDisplayList(fa) {
     poly.verts[vi + 4] = t;
 
     // lightmap texture coordinates
-    s = DotProduct(vec, fa.texinfo.vecs[0]) + fa.texinfo.vecs[0][3];
+    s = DotProduct(vec, fa.texinfo!.vecs[0]) + fa.texinfo!.vecs[0][3];
     s -= fa.texturemins[0];
     s += fa.light_s * 16;
     s += 8;
     s /= BLOCK_WIDTH * 16;
 
-    t = DotProduct(vec, fa.texinfo.vecs[1]) + fa.texinfo.vecs[1][3];
+    t = DotProduct(vec, fa.texinfo!.vecs[1]) + fa.texinfo!.vecs[1][3];
     t -= fa.texturemins[1];
     t += fa.light_t * 16;
     t += 8;
@@ -2851,7 +3061,7 @@ export function BuildSurfaceDisplayList(fa) {
 
 // GL_CreateSurfaceLightmap
 
-export function GL_CreateSurfaceLightmap(surf) {
+export function GL_CreateSurfaceLightmap(surf: msurface_t): void {
   // QuakeSpasm/Ironwail: SURF_DRAWTILED (sky, TEX_SPECIAL liquids); a lit
   // liquid gets a lightmap (R_IsLitTurb)
   if (surf.flags & (SURF_DRAWSKY | SURF_DRAWTILED)) {
@@ -2881,7 +3091,7 @@ export function GL_CreateSurfaceLightmap(surf) {
 // Builds the lightmap texture with all the surfaces from all brush models.
 // In Three.js, we create THREE.DataTexture objects for each lightmap atlas.
 
-export const lightmapTextures = []; // THREE.DataTexture array
+export const lightmapTextures: THREE.DataTexture[] = [];
 
 // R_BuildWorldMeshes
 //
@@ -2892,7 +3102,7 @@ export const lightmapTextures = []; // THREE.DataTexture array
 // Batch key for each texture_t, assigned on first use (was Math.random())
 let _batchBuildId = 0;
 
-function R_BuildWorldMeshes() {
+function R_BuildWorldMeshes(): void {
   const cl_ref = r_bound.r_world;
   if (!cl_ref || !cl_ref.worldmodel) return;
 
@@ -2912,10 +3122,10 @@ function R_BuildWorldMeshes() {
 
   // Build a mapping from surface to ALL leaves that contain it.
   // A surface is visible if ANY of its containing leaves is visible (PVS).
-  const surfaceToLeaves = new Map();
+  const surfaceToLeaves = new Map<msurface_t, mleaf_t[]>();
 
   for (let leafIdx = 1; leafIdx <= worldmodel.numleafs; leafIdx++) {
-    const leaf = worldmodel.leafs[leafIdx];
+    const leaf = worldmodel.leafs![leafIdx]; // a loaded map has leafs
     if (!leaf) continue;
     if (leaf.contents === -2) continue; // CONTENTS_SOLID
 
@@ -2928,7 +3138,7 @@ function R_BuildWorldMeshes() {
           surfaceToLeaves.set(surf, []);
         }
 
-        surfaceToLeaves.get(surf).push(leaf);
+        surfaceToLeaves.get(surf)!.push(leaf); // set above
       }
     }
   }
@@ -2944,8 +3154,8 @@ function R_BuildWorldMeshes() {
     const t = group.texture;
     const animTex = R_TextureAnimation(t, 0);
     const diffuse = animTex != null && animTex.gl_texture != null ?
-      animTex.gl_texture :
-      t.gl_texture;
+      animTex.gl_texture as QuakeTexture :
+      t.gl_texture as QuakeTexture | null;
     const lmTex = lightmapTextures[group.lmNum];
     const material = R_CreateWorldMaterial(diffuse, lmTex, group.underwater);
 
@@ -2982,7 +3192,7 @@ function R_BuildWorldMeshes() {
         worldMirrors.set(surfData.surf, {
           surf: surfData.surf,
           geom: surfData.mirrorGeom,
-          texture: t.gl_texture,
+          texture: t.gl_texture as QuakeTexture | null,
           batch: batchedMesh,
           instanceId: instanceId,
         });
@@ -3006,23 +3216,26 @@ function R_BuildWorldMeshes() {
  * gl_rsurf.c draws them with DrawGLWaterPoly and here their batch takes the
  * warping material.
  */
-export function R_CollectWorldBatchGroups(worldmodel, surfaceToLeaves) {
+export function R_CollectWorldBatchGroups(
+  worldmodel: model_t,
+  surfaceToLeaves: Map<msurface_t, mleaf_t[]>,
+): Map<number, WorldBatchGroup> {
   // Each surface stores its geometry and ALL leaves that contain it
   // Structure: batchGroups: Map<texKey, { texture, lmNum, totalVerts, totalGeoms, surfaceData: Array<{geom, leaves}> }>
-  const batchGroups = new Map();
+  const batchGroups = new Map<number, WorldBatchGroup>();
 
   const surfStart = worldmodel.firstmodelsurface || 0;
   const surfEnd = surfStart +
     (worldmodel.nummodelsurfaces || worldmodel.numsurfaces);
 
   for (let k = surfStart; k < surfEnd; k++) {
-    const surf = worldmodel.surfaces[k];
+    const surf = worldmodel.surfaces![k]; // a loaded map has surfaces
     if (!surf) continue;
     if (surf.flags & (SURF_DRAWSKY | SURF_DRAWTURB)) continue;
     if (!surf.polys) continue;
     if (!surf.texinfo || !surf.texinfo.texture) continue;
 
-    const t = surf.texinfo.texture;
+    const t: BatchTexture = surf.texinfo.texture;
     if (!t.gl_texture) continue;
 
     // Get all leaves that contain this surface
@@ -3086,7 +3299,10 @@ const _surfNormal = new Float32Array(3);
  * flipped into out for SURF_PLANEBACK (the surface faces away from the
  * plane), or null without a plane.
  */
-function R_SurfacePlaneNormal(surf, out) {
+function R_SurfacePlaneNormal(
+  surf: msurface_t,
+  out: Float32Array,
+): Vec3Read | null {
   if (!surf.plane) return null;
   const pn = surf.plane.normal;
   if ((surf.flags & SURF_PLANEBACK) === 0) return pn;
@@ -3098,7 +3314,7 @@ function R_SurfacePlaneNormal(surf, out) {
 
 // Scratch BufferGeometry per triangle count for R_WorldSurfaceGeometry; kept
 // across map loads (world polygons have few distinct vertex counts)
-const _worldScratchGeoms = new Map();
+const _worldScratchGeoms = new Map<number, THREE.BufferGeometry>();
 
 /**
  * Fills and returns a scratch geometry holding DrawGLPoly's vertices for a
@@ -3107,9 +3323,11 @@ const _worldScratchGeoms = new Map();
  * the world mesh build; BatchedMesh.addGeometry copies the arrays, so one
  * geometry per triangle count serves every surface.
  */
-export function R_WorldSurfaceGeometry(surfData) {
+export function R_WorldSurfaceGeometry(
+  surfData: { surf: msurface_t },
+): THREE.BufferGeometry {
   const surf = surfData.surf;
-  const p = surf.polys;
+  const p = surf.polys!; // R_CollectWorldBatchGroups kept surfaces with polys
   const numTriangles = p.numverts - 2;
   let geometry = _worldScratchGeoms.get(numTriangles);
   if (geometry === undefined) {
@@ -3167,7 +3385,10 @@ export function R_WorldSurfaceGeometry(surfData) {
  * units past the static bounds Three.js culls with, so culling could drop a
  * surface still on screen.
  */
-export function R_InitWorldBatch(batchedMesh, group) {
+export function R_InitWorldBatch(
+  batchedMesh: THREE.BatchedMesh,
+  group: WorldBatchGroup,
+): void {
   const texName = group.texture.name || "";
   batchedMesh.name = `world_${texName}_lm${group.lmNum}` +
     (group.underwater ? "_underwater" : "");
@@ -3177,7 +3398,11 @@ export function R_InitWorldBatch(batchedMesh, group) {
   if (group.underwater) batchedMesh.frustumCulled = false;
 }
 
-export function R_CreateWorldMaterial(diffuse, lmTex, underwater) {
+export function R_CreateWorldMaterial(
+  diffuse: QuakeTexture | null,
+  lmTex: THREE.Texture | null | undefined,
+  underwater: boolean,
+): WorldNodeMaterial {
   if (lmTex) {
     return createQuakeLightmapMaterial(diffuse, lmTex, underwater);
   }
@@ -3191,7 +3416,7 @@ export function R_CreateWorldMaterial(diffuse, lmTex, underwater) {
   return GL_RegisterCullMaterial(material);
 }
 
-function R_UpdateWorldTextureAnimations() {
+function R_UpdateWorldTextureAnimations(): void {
   for (let i = 0; i < worldAnimatedMeshes.length; i++) {
     const animated = worldAnimatedMeshes[i];
     R_UpdateAnimatedMaterial(animated.mesh.material, animated.baseTexture, 0);
@@ -3205,7 +3430,7 @@ function R_UpdateWorldTextureAnimations() {
 // is in the PVS (has visframe === r_visframecount). A batch with no visible
 // instance is hidden whole (R_SetWorldBatchVisibility).
 
-function R_UpdateWorldVisibility() {
+function R_UpdateWorldVisibility(): void {
   // Skip update if viewleaf hasn't changed (PVS is the same)
   if (!_visibilityNeedsUpdate) return;
 
@@ -3228,11 +3453,11 @@ function R_UpdateWorldVisibility() {
  * that cost several milliseconds a frame. counts holds one slot per batch.
  */
 export function R_SetWorldBatchVisibility(
-  visInfo,
-  batches,
-  counts,
-  visframecount,
-) {
+  visInfo: WorldInstanceVis[],
+  batches: THREE.BatchedMesh[],
+  counts: Uint32Array,
+  visframecount: number,
+): void {
   counts.fill(0);
 
   for (let i = 0; i < visInfo.length; i++) {
@@ -3257,7 +3482,7 @@ export function R_SetWorldBatchVisibility(
   }
 }
 
-export function GL_BuildLightmaps() {
+export function GL_BuildLightmaps(): void {
   // a new map: reparse its worldspawn's liquid alpha (QS R_NewMap)
   _liquidAlphaWorld = null;
 
@@ -3277,7 +3502,11 @@ export function GL_BuildLightmaps() {
   // Dispose any other children in worldGroup (water/sky meshes added dynamically)
   if (worldGroup) {
     while (worldGroup.children.length > 0) {
-      const child = worldGroup.children[0];
+      // the world batches and the water and sky meshes
+      const child = worldGroup.children[0] as THREE.Mesh<
+        THREE.BufferGeometry,
+        THREE.Material
+      >;
       worldGroup.remove(child);
       if (child.geometry) child.geometry.dispose();
       if (child.material) child.material.dispose();
@@ -3318,7 +3547,7 @@ export function GL_BuildLightmaps() {
     }
     group._quakeOwner = null;
     if (group.parent) group.parent.remove(group);
-    for (const child of group.children) {
+    for (const child of group.children as THREE.Mesh[]) { // brush meshes
       if (child.geometry) child.geometry.dispose();
     }
   }
