@@ -1,4 +1,4 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
+/// <reference lib="dom" />
 // Touch HUD layout editor
 //
 // Web-only, no C counterpart. An HTML layer over the touch controls (opened
@@ -40,6 +40,8 @@ import {
   TL_Store,
 } from "./touch_layout.ts";
 import {
+  type ButtonState,
+  type EditTarget,
   Touch_EditTargets,
   Touch_IsInitialized,
   Touch_LayoutMirrored,
@@ -49,27 +51,31 @@ import {
   Touch_ShownButton,
 } from "./touch.ts";
 
-const Cmd_AddCommand = (name, fn) => input_port.cmdAddCommand(name, fn);
+const Cmd_AddCommand = (name: string, fn: () => void) =>
+  input_port.cmdAddCommand(name, fn);
 const Cmd_Argc = () => input_port.cmdArgc();
-const Cmd_Argv = (i) => input_port.cmdArgv(i);
-const Con_Printf = (...args) => input_port.conPrintf(...args);
+const Cmd_Argv = (i: number) => input_port.cmdArgv(i);
+const Con_Printf = (fmt: string, ...args: unknown[]) =>
+  input_port.conPrintf(fmt, ...args);
 
 let open = false;
-let layer = null;
-let toolbar = null;
-let profileSelect = null;
-let nameInput = null;
-let deleteButton = null;
-let resetButton = null;
-let addButton = null;
-let selRow = null;
-let selName = null;
-let sizeInput = null;
-let hideButton = null;
-let customRow = null;
-let labelInput = null;
-let commandInput = null;
-let hintLine = null;
+// The editor's elements: null until TE_Build runs, which TE_Open does first
+// (`null!`, as C reads a pointer unchecked); only layer and hintLine are tested
+let layer: HTMLElement = null!;
+let toolbar: HTMLElement = null!;
+let profileSelect: HTMLSelectElement = null!;
+let nameInput: HTMLInputElement = null!;
+let deleteButton: HTMLButtonElement = null!;
+let resetButton: HTMLButtonElement = null!;
+let addButton: HTMLButtonElement = null!;
+let selRow: HTMLElement = null!;
+let selName: HTMLElement = null!;
+let sizeInput: HTMLInputElement = null!;
+let hideButton: HTMLButtonElement = null!;
+let customRow: HTMLElement = null!;
+let labelInput: HTMLInputElement = null!;
+let commandInput: HTMLInputElement = null!;
+let hintLine: HTMLElement = null!;
 
 // The picked button: its element id and custom index (-1: built-in), or ""
 let selId = "";
@@ -79,27 +85,27 @@ let selCustom = -1;
 // then (layout units)
 let dragPointer = -1;
 const dragStart = { x: 0, y: 0, cx: 0, cy: 0, size: 0 };
-const targets = [];
-const _btn = { cx: 0, cy: 0, size: 0, hidden: false };
+const targets: EditTarget[] = [];
+const _btn: ButtonState = { cx: 0, cy: 0, size: 0, hidden: false };
 
 // A second tap on Delete or Reset within this time confirms it
 const CONFIRM_MS = 3000;
-let confirmWhat = "";
+let confirmWhat: "" | "delete" | "reset" = "";
 let confirmTime = 0;
 
 /** Registers touch_editlayout and touch_layout */
-export function TE_Init() {
+export function TE_Init(): void {
   Cmd_AddCommand("touch_editlayout", TE_EditLayout_f);
   Cmd_AddCommand("touch_layout", TE_Layout_f);
 }
 
-function TE_EditLayout_f() {
+function TE_EditLayout_f(): void {
   if (open) return;
   TE_Open();
 }
 
 // touch_layout: list the profiles; touch_layout <name>: switch to one
-function TE_Layout_f() {
+function TE_Layout_f(): void {
   const s = TL_Store();
   if (Cmd_Argc() < 2) {
     Con_Printf("Touch layouts (* in use):\n");
@@ -120,12 +126,12 @@ function TE_Layout_f() {
 }
 
 /** Is the editor open */
-export function TE_IsOpen() {
+export function TE_IsOpen(): boolean {
   return open;
 }
 
 /** Opens the editor over the touch controls */
-export function TE_Open() {
+export function TE_Open(): void {
   if (open) return;
   if (!Touch_IsInitialized() || typeof document === "undefined") {
     Con_Printf("touch_editlayout: this device has no touch controls\n");
@@ -152,16 +158,15 @@ export function TE_Open() {
 }
 
 /** Closes the editor and saves */
-export function TE_Close() {
+export function TE_Close(): void {
   if (!open) return;
   open = false;
   dragPointer = -1;
   for (const type of CAPTURED) {
     window.removeEventListener(type, TE_OnEvent, { capture: true });
   }
-  if (document.activeElement && layer.contains(document.activeElement)) {
-    document.activeElement.blur();
-  }
+  const active = document.activeElement as HTMLElement | null; // (an HTML document's)
+  if (active && layer.contains(active)) active.blur();
   layer.style.display = "none";
   TL_Save();
   Touch_SetEditing(false);
@@ -177,28 +182,31 @@ const CAPTURED = [
   "mouseup",
   "keydown",
   "keyup",
-];
+] as const;
 
-function TE_OnEvent(e) {
+function TE_OnEvent(e: Event): void {
   if (!open) return;
   e.stopPropagation();
 
+  // e.type says which of these it is
+  const ke = e as KeyboardEvent;
+  const pe = e as PointerEvent;
   switch (e.type) {
     case "keydown":
-      if (e.key === "Escape") {
+      if (ke.key === "Escape") {
         e.preventDefault();
         TE_Close();
       }
       return;
     case "pointerdown":
-      TE_PointerDown(e);
+      TE_PointerDown(pe);
       return;
     case "pointermove":
-      TE_PointerMove(e);
+      TE_PointerMove(pe);
       return;
     case "pointerup":
     case "pointercancel":
-      if (e.pointerId === dragPointer) {
+      if (pe.pointerId === dragPointer) {
         dragPointer = -1;
         TL_Save();
       }
@@ -206,9 +214,9 @@ function TE_OnEvent(e) {
   }
 }
 
-function TE_PointerDown(e) {
+function TE_PointerDown(e: PointerEvent): void {
   // The toolbar's own controls work as usual (click, input, focus)
-  if (toolbar.contains(e.target)) return;
+  if (toolbar.contains(e.target as Node | null)) return; // (the DOM types target as EventTarget)
   e.preventDefault();
 
   // The topmost button under the finger: custom ones are drawn last
@@ -248,7 +256,7 @@ function TE_PointerDown(e) {
   dragStart.size = _btn.size;
 }
 
-function TE_PointerMove(e) {
+function TE_PointerMove(e: PointerEvent): void {
   if (e.pointerId !== dragPointer) return;
   e.preventDefault();
 
@@ -273,14 +281,14 @@ function TE_PointerMove(e) {
 }
 
 // Can the picked button move and resize (the bar's buttons only hide)
-function TE_Movable() {
+function TE_Movable(): boolean {
   if (selCustom >= 0) return true;
   for (const d of TL_MOVABLE) if (d.id === selId) return true;
   return false;
 }
 
 // The picked button's centre, size and hidden flag
-function TE_Current(out) {
+function TE_Current(out: ButtonState): ButtonState {
   if (selCustom >= 0) {
     const c = TL_Active().custom[selCustom];
     out.cx = c.cx;
@@ -292,7 +300,7 @@ function TE_Current(out) {
   return Touch_ShownButton(selId, out); // lifted off the status bar, as shown
 }
 
-function TE_Label(id) {
+function TE_Label(id: string): string {
   for (const d of TL_MOVABLE) if (d.id === id) return d.label;
   for (const d of TL_HIDE_ONLY) if (d.id === id) return d.label;
   return id;
@@ -310,14 +318,22 @@ const CONTROL_CSS = `
 	font: 14px sans-serif;
 `;
 
-function TE_Element(tag, css, parent) {
+function TE_Element<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  css: string,
+  parent: HTMLElement,
+): HTMLElementTagNameMap[K] {
   const el = document.createElement(tag);
   el.style.cssText = css;
   parent.appendChild(el);
   return el;
 }
 
-function TE_Button(text, parent, onClick) {
+function TE_Button(
+  text: string,
+  parent: HTMLElement,
+  onClick: () => void,
+): HTMLButtonElement {
   const el = TE_Element("button", CONTROL_CSS, parent);
   el.type = "button";
   el.textContent = text;
@@ -325,7 +341,11 @@ function TE_Button(text, parent, onClick) {
   return el;
 }
 
-function TE_Input(parent, maxLength, width) {
+function TE_Input(
+  parent: HTMLElement,
+  maxLength: number,
+  width: string,
+): HTMLInputElement {
   const el = TE_Element("input", CONTROL_CSS + `width: ${width};`, parent);
   el.type = "text";
   el.maxLength = maxLength;
@@ -335,7 +355,7 @@ function TE_Input(parent, maxLength, width) {
   return el;
 }
 
-function TE_Row(parent) {
+function TE_Row(parent: HTMLElement): HTMLElement {
   return TE_Element(
     "div",
     `
@@ -349,7 +369,7 @@ function TE_Row(parent) {
   );
 }
 
-function TE_Build() {
+function TE_Build(): void {
   layer = document.createElement("div");
   layer.id = "touch-layout-editor";
   // Above the touch controls (200), menu taps (199), sysbar (201) and the
@@ -454,8 +474,10 @@ function TE_Build() {
   sizeInput.addEventListener("change", () => TL_Save());
   hideButton = TE_Button("Hide", selRow, () => {
     const hidden = !TE_Current(_btn).hidden;
-    if (selCustom >= 0) TL_SetCustom(selCustom, { hidden });
-    else TL_SetButton(selId, undefined, undefined, undefined, hidden);
+    if (selCustom >= 0) TL_SetCustom(selCustom, { hidden }, undefined);
+    else {
+      TL_SetButton(selId, undefined, undefined, undefined, hidden, undefined);
+    }
     Touch_Relayout();
     TE_Refresh();
   });
@@ -466,7 +488,7 @@ function TE_Build() {
   labelInput.setAttribute("aria-label", "Button label");
   labelInput.addEventListener("input", () => {
     if (selCustom < 0) return;
-    TL_SetCustom(selCustom, { label: labelInput.value });
+    TL_SetCustom(selCustom, { label: labelInput.value }, undefined);
     Touch_Relayout();
   });
   commandInput = TE_Input(customRow, TL_MAX_COMMAND, "12em");
@@ -474,7 +496,7 @@ function TE_Build() {
   commandInput.setAttribute("aria-label", "Command");
   commandInput.addEventListener("input", () => {
     if (selCustom < 0) return;
-    TL_SetCustom(selCustom, { command: commandInput.value });
+    TL_SetCustom(selCustom, { command: commandInput.value }, undefined);
     Touch_Relayout();
   });
   TE_Button("Remove", customRow, () => {
@@ -493,7 +515,7 @@ function TE_Build() {
 }
 
 // Delete and Reset need a second tap
-function TE_Confirm(what) {
+function TE_Confirm(what: "delete" | "reset"): boolean {
   const now = performance.now();
   if (confirmWhat === what && now - confirmTime < CONFIRM_MS) {
     confirmWhat = "";
@@ -511,11 +533,11 @@ function TE_Confirm(what) {
 
 const HINT = "Drag a button to move it, or tap one to change it";
 
-function TE_Hint(text) {
+function TE_Hint(text: string): void {
   if (hintLine !== null) hintLine.textContent = text;
 }
 
-function TE_Deselect() {
+function TE_Deselect(): void {
   selId = "";
   selCustom = -1;
   Touch_Relayout();
@@ -523,7 +545,7 @@ function TE_Deselect() {
 }
 
 /** Shows the toolbar for the current profile and picked button */
-function TE_Refresh() {
+function TE_Refresh(): void {
   if (layer === null) return;
   const s = TL_Store();
 
