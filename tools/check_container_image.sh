@@ -16,7 +16,7 @@
 #    decoy paks and keys planted where real ones would be, so the guard is
 #    tested even on a clean checkout. The working tree is never written to.
 # 3. The image built from that copy holds exactly two .pak in its whole
-#    filesystem, LibreQuake's /app/static/librequake/id1/pak0.pak and pak1.pak,
+#    filesystem, LibreQuake's /app/data/librequake/id1/pak0.pak and pak1.pak,
 #    LibreQuake's licence texts beside them, and no TLS files under /app.
 # 4. A room started in the image with a throwaway certificate initializes
 #    and its WebSocket port answers from outside the container.
@@ -73,9 +73,10 @@ check_context() {
 export_context . "$work/ctx-tree"
 check_context "working tree" "$work/ctx-tree"
 
-# 2. A copy with decoys. PAK1.PAK, not pak1.pak, at the top of static/: the
-# real file here has that name, and both would clash on a case-insensitive
-# file system.
+# 2. A copy with decoys, in the places registered data lives (static/ as it
+# did before the data folder, and data/ and .quake/ as it does now). PAK1.PAK,
+# not pak1.pak, at the top of static/: the real file had that name, and both
+# would clash on a case-insensitive file system.
 mkdir "$work/decoy"
 git ls-files -z --cached --others --exclude-standard |
 	tar --null -T - -cf - | tar -xf - -C "$work/decoy"
@@ -86,6 +87,8 @@ for f in \
 	static/hipnotic/pak0.pak static/rogue/pak0.pak \
 	static/rerelease/id1/pak0.pak static/rerelease/mg1/pak0.pak \
 	static/mg1/pak0.pak static/mg3/pak0.pak static/dopa/pak0.pak static/ctf/pak0.pak \
+	data/librequake/id1/pak0.pak data/id1/PAK0.PAK data/rerelease/id1/pak0.pak \
+	.quake/id1/PAK0.PAK .quake/hipnotic/pak0.pak \
 	static/maps/decoy.pak server/decoy.pak server/decoy.PAK src/decoy.pak \
 	decoy.pak \
 	server/cert.pem server/key.pem server/decoy.key server/decoy.crt \
@@ -102,17 +105,17 @@ docker create --name "$container" "$image" >/dev/null
 docker export "$container" | tar -tf - >"$work/image-files"
 docker rm "$container" >/dev/null
 paks=$(grep -i '\.pak$' "$work/image-files" | sort | tr '\n' ' ' || true)
-[ "$paks" = "app/static/librequake/id1/pak0.pak app/static/librequake/id1/pak1.pak " ] ||
+[ "$paks" = "app/data/librequake/id1/pak0.pak app/data/librequake/id1/pak1.pak " ] ||
 	fail "image paks are '$paks', expected only LibreQuake's id1 pak0.pak and pak1.pak"
 # Decoys must not have shadowed the fetched paks: the real ones are 95 and 100 MB.
-size=$(docker run --rm --entrypoint stat "$image" -c %s /app/static/librequake/id1/pak1.pak 2>/dev/null || echo 0)
+size=$(docker run --rm --entrypoint stat "$image" -c %s /app/data/librequake/id1/pak1.pak 2>/dev/null || echo 0)
 [ "$size" -gt 1000000 ] || fail "image pak1.pak is $size bytes: not LibreQuake's"
 # LibreQuake's licence texts (BSD 3-clause asks a redistribution to carry its
 # notice), with something in them
 for f in docs/copying docs/misc-docs/copying docs/readme-important-licence-info; do
-	grep -qx "app/static/librequake/id1/$f" "$work/image-files" ||
+	grep -qx "app/data/librequake/id1/$f" "$work/image-files" ||
 		fail "image lacks LibreQuake's licence file id1/$f"
-	size=$(docker run --rm --entrypoint stat "$image" -c %s "/app/static/librequake/id1/$f" 2>/dev/null || echo 0)
+	size=$(docker run --rm --entrypoint stat "$image" -c %s "/app/data/librequake/id1/$f" 2>/dev/null || echo 0)
 	[ "$size" -gt 100 ] || fail "image's LibreQuake id1/$f is $size bytes"
 done
 secrets=$(grep -i -E '^app/.*(\.pem|\.key|\.crt|/\.env.*)$' "$work/image-files" || true)

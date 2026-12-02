@@ -12,7 +12,7 @@ import {
 import { headless_search_paths } from "../server/headless_host.js";
 import { URLCFG_BASE_DIRS } from "../src/platform/browser/url_config.ts";
 import { COM_GetLooseFileBasePaths } from "../src/core/pak.ts";
-import { GD_BASE_DIR, GD_MAPS, GD_ROOT } from "../server/game_data.js";
+import { GD_BASE_DIR, GD_DATA_DIR, GD_MAPS } from "../server/game_data.js";
 import { mcp_connect, mcp_session } from "./agent_mcp_client.js";
 
 function assert(cond, message) {
@@ -28,12 +28,12 @@ function same(actual, expected, what) {
   );
 }
 
-const STATIC = GD_ROOT + "static/";
+const DATA = GD_DATA_DIR;
 
 // The search paths the host would mount for a command line
-async function paths(args, root_pak = false) {
+async function paths(args) {
   return headless_search_paths(
-    agent_mcp_headless_options(await agent_mcp_parse_args(args), root_pak),
+    agent_mcp_headless_options(await agent_mcp_parse_args(args)),
   );
 }
 
@@ -120,35 +120,25 @@ Deno.test("agent_mcp content: -base names are the browser's ?base=", () => {
   );
 });
 
-Deno.test("agent_mcp content: each base's directories are under static/", async () => {
+Deno.test("agent_mcp content: each base's directories are in the data folder", async () => {
   const lq = await paths(["-base", "librequake"]);
   same(lq.pak, GD_BASE_DIR + "id1/pak0.pak", "librequake pak");
   same(lq.pak_sequence, true, "librequake sequence");
 
   const kex = await paths(["-base", "rerelease", "-game", "mg1"]);
-  same(kex.pak, STATIC + "rerelease/id1/pak0.pak", "rerelease pak");
-  same(kex.game_dirs, [STATIC + "rerelease/mg1"], "rerelease -game");
+  same(kex.pak, DATA + "rerelease/id1/pak0.pak", "rerelease pak");
+  same(kex.game_dirs, [DATA + "rerelease/mg1"], "rerelease -game");
 
-  // id's data: the browser's layout when static/ has a pak0.pak, else C's.
-  // Game directories are static/<name> in both.
-  for (const root_pak of [true, false]) {
-    const id = await paths(
-      ["-base", "id1", "-hipnotic", "-gamedir", "ad"],
-      root_pak,
-    );
-    same(
-      id.pak,
-      STATIC + (root_pak ? "pak0.pak" : "id1/pak0.pak"),
-      "id1 pak",
-    );
-    same(id.pak_sequence, true, "id1 sequence");
-    same(id.game_dirs, [STATIC + "hipnotic", STATIC + "ad"], "id1 games");
-    same(id.argv, ["quake", "-hipnotic"], "id1 argv");
-  }
+  // id's data is <data>/id1 (C's layout), game directories <data>/<name>
+  const id = await paths(["-base", "id1", "-hipnotic", "-gamedir", "ad"]);
+  same(id.pak, DATA + "id1/pak0.pak", "id1 pak");
+  same(id.pak_sequence, true, "id1 sequence");
+  same(id.game_dirs, [DATA + "hipnotic", DATA + "ad"], "id1 games");
+  same(id.argv, ["quake", "-hipnotic"], "id1 argv");
 
-  // -gamedir is static/<name> whatever the base; -game is the basedir's
+  // -gamedir is <data>/<name> whatever the base; -game is the basedir's
   const mixed = await paths(["-game", "a", "-gamedir", "b"]);
-  same(mixed.game_dirs, [GD_BASE_DIR + "a", STATIC + "b"], "default base");
+  same(mixed.game_dirs, [GD_BASE_DIR + "a", DATA + "b"], "default base");
 });
 
 // The tool texts a client sees on a new connection
@@ -218,10 +208,10 @@ Deno.test({
     } finally {
       await session.close();
     }
-    // Only a host given a base searches static/ too (headless_init), so the
-    // arguments reached it
+    // Only a host given a base searches the data folder's id1/ too
+    // (headless_init), so the arguments reached it
     assert(
-      COM_GetLooseFileBasePaths().includes(STATIC),
+      COM_GetLooseFileBasePaths().includes(DATA + "id1/"),
       "loose dirs: " + COM_GetLooseFileBasePaths(),
     );
     let threw = false;

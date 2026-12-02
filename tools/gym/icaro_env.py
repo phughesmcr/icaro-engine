@@ -7,8 +7,8 @@ rl tier itself (observation layout, actions, reward, episode ends) is the
 "RL TIER" section of src/agent.ts.
 
 From the repository root (the server always starts there, whatever the
-working directory, since it reads static/librequake/id1/, LibreQuake's data,
-which `deno task fetch-data` downloads):
+working directory, since it reads LibreQuake's data from the data folder, ~/.quake/librequake/
+or $ICARO_DATA/librequake/, which `deno task fetch-data` downloads):
 
     uv run --with gymnasium --with numpy tools/gym/icaro_env.py
 
@@ -45,7 +45,8 @@ import gymnasium as gym
 import numpy as np
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-SERVER = ["deno", "run", "--no-prompt", "--allow-read=static", "server/agent_mcp.ts"]
+SERVER = ["deno", "run", "--no-prompt", "--allow-read",
+          "--allow-env=ICARO_DATA,HOME,USERPROFILE", "server/agent_mcp.ts"]
 RL_VERSION = 1
 
 

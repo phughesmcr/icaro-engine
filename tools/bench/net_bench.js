@@ -62,6 +62,7 @@ import {
 import {
   GD_BASE_DIR,
   GD_BENCH_MAPS,
+  GD_DATA_DIR,
   GD_ID1_DIR,
   GD_PAK_PATH,
 } from "../../server/game_data.js";
@@ -83,9 +84,10 @@ const MTU = Number(arg("-mtu", "1200"));
 const MAPS = arg("-maps", GD_BENCH_MAPS.net.join(",")).split(",");
 const JSON_OUT = args.includes("-json");
 
-const root = decodeURIComponent(
-  new URL("../../static/", import.meta.url).pathname,
-);
+// the game data folder (server/data_dir.js), which -base names a folder of
+const root = GD_DATA_DIR;
+// id1's loose files, which static/ itself was in the browser's layout
+const looseRoot = GD_DATA_DIR + "id1/";
 const BASE = arg("-base", null);
 // without -base, the repository's data (server/game_data.js)
 const basedir = BASE !== null ? root + BASE + "/" : GD_BASE_DIR;
@@ -134,8 +136,8 @@ for (const dir of gameDirs) {
 LOC_Init();
 COM_SetLooseFileBasePaths([
   ...gameDirs.toReversed().map((d) => d + "/"),
-  ...(id1dir !== root ? [id1dir] : []),
-  root,
+  ...(id1dir !== looseRoot ? [id1dir] : []),
+  looseRoot,
 ]);
 
 function median(a) {

@@ -64,7 +64,7 @@ const CONFIG = {
   port: 4433,
   certFile: "cert.pem",
   keyFile: "key.pem",
-  pakPath: "../" + GD_PAK,
+  pakPath: GD_PAK,
   denoPath: null, // null = Deno.execPath()
   gameFlags: [], // -rogue, -hipnotic and/or -quoth, passed on to every room
   gameDir: null, // -game <dir>, passed on to every room

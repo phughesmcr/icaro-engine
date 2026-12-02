@@ -21,17 +21,23 @@
 # multi-arch index (amd64 and arm64).
 FROM denoland/deno:debian-2.9.8@sha256:a0d88a7fcbd44f062cba2748e19df67d30290ad12aa203c7c1e0b12462c483f0 AS data
 
-# Stage 1: fetch LibreQuake. The task's permissions are limited to GitHub and
-# static/librequake; zip.js comes from the import map (pinned in deno.lock).
+# Stage 1: fetch LibreQuake into the game data folder, ICARO_DATA
+# (server/data_dir.js). The task's network access is limited to GitHub; zip.js
+# comes from the import map (pinned in deno.lock).
 WORKDIR /fetch
+ENV ICARO_DATA=/fetch/data
 COPY deno.json deno.lock ./
 COPY src/ src/
+COPY server/data_dir.js server/
 COPY tools/fetch_data.js tools/
 RUN deno task fetch-data
 
 FROM denoland/deno:debian-2.9.8@sha256:a0d88a7fcbd44f062cba2748e19df67d30290ad12aa203c7c1e0b12462c483f0
 
 WORKDIR /app
+
+# The game data folder: only LibreQuake's files below are in it.
+ENV ICARO_DATA=/app/data
 
 # The allowlist. server/game_server.js has no three imports.
 COPY deno.json ./
@@ -44,10 +50,10 @@ COPY src/ src/
 # misc-docs/copying, GPL-2; readme-important-licence-info, which file covers what). All come from
 # the SHA-256-checked zip, stored lower-cased as the browser stores them. Not
 # the release zip, music, other docs or configs.
-COPY --from=data /fetch/static/librequake/id1/pak0.pak /fetch/static/librequake/id1/pak1.pak static/librequake/id1/
-COPY --from=data /fetch/static/librequake/id1/maps/ static/librequake/id1/maps/
-COPY --from=data /fetch/static/librequake/id1/docs/copying /fetch/static/librequake/id1/docs/readme-important-licence-info static/librequake/id1/docs/
-COPY --from=data /fetch/static/librequake/id1/docs/misc-docs/copying static/librequake/id1/docs/misc-docs/
+COPY --from=data /fetch/data/librequake/id1/pak0.pak /fetch/data/librequake/id1/pak1.pak data/librequake/id1/
+COPY --from=data /fetch/data/librequake/id1/maps/ data/librequake/id1/maps/
+COPY --from=data /fetch/data/librequake/id1/docs/copying /fetch/data/librequake/id1/docs/readme-important-licence-info data/librequake/id1/docs/
+COPY --from=data /fetch/data/librequake/id1/docs/misc-docs/copying data/librequake/id1/docs/misc-docs/
 
 # The base image's unprivileged user (DENO_DIR=/deno-dir/ is theirs). The
 # cache step compiles the server's TypeScript now rather than at room start.
@@ -61,15 +67,16 @@ EXPOSE 4433/udp 4433/tcp
 # tini (from the base image) forwards signals and reaps. Permissions follow
 # what room_process_manager.ts gives a room, widened to any port because the
 # port is a run-time argument: listen on any port of the wildcard and
-# loopback addresses (no outbound hosts), read static/ and /certs (mount the
-# TLS cert and key there; never bake them into the image). --no-prompt makes
+# loopback addresses (no outbound hosts), read the data folder and /certs
+# (mount the TLS cert and key there; never bake them into the image), and read
+# ICARO_DATA from the environment. --no-prompt makes
 # a missing permission an error instead of a prompt under `docker run -it`.
 # Run-time arguments are appended, so a later -pak overrides this one. They
 # replace CMD, the default room: start, WebSocket on 0.0.0.0:4433 (the only
 # way in from outside the container while -wshost defaults to loopback).
 ENTRYPOINT ["/tini", "--", "deno", "run", "--no-prompt", "--unstable-net", \
 	"--allow-net=0.0.0.0,[::],127.0.0.1", \
-	"--allow-read=/app/static,/certs", \
-	"server/game_server.js", "-pak", "/app/static/librequake/id1/pak0.pak"]
+	"--allow-read=/app/data,/certs", "--allow-env=ICARO_DATA", \
+	"server/game_server.js", "-pak", "/app/data/librequake/id1/pak0.pak"]
 CMD ["-map", "start", "-cert", "/certs/cert.pem", "-key", "/certs/key.pem", \
 	"-wsport", "4433", "-wshost", "0.0.0.0"]

@@ -53,15 +53,16 @@ assets never hold `static/librequake/` (`build.js` denies it). The lobby's
 ## Deploy
 
 Always run wrangler **from this folder**. From the repository root, wrangler
-takes the whole repository for a static site and offers to upload it, registered
-game data in `static/` included.
+takes the whole repository for a static site and offers to upload it, any game
+data in `static/` included.
 
 1. Get the two zips from the
    [v0.09-beta release](https://github.com/lavenderdotpet/LibreQuake/releases/tag/v0.09-beta)
-   into `static/librequake/v0.09-beta/` (gitignored):
+   into `~/.quake/librequake/v0.09-beta/` (the data folder, outside the
+   repository):
 
    ```bash
-   mkdir -p static/librequake/v0.09-beta && gh release download v0.09-beta --repo lavenderdotpet/LibreQuake --pattern full.zip --pattern lite.zip --dir static/librequake/v0.09-beta
+   mkdir -p ~/.quake/librequake/v0.09-beta && gh release download v0.09-beta --repo lavenderdotpet/LibreQuake --pattern full.zip --pattern lite.zip --dir ~/.quake/librequake/v0.09-beta
    ```
 
 2. Check each file's SHA-256 against `sha256` in `LQ_RELEASES`
@@ -70,7 +71,7 @@ game data in `static/` included.
    download.
 
    ```bash
-   shasum -a 256 static/librequake/v0.09-beta/full.zip static/librequake/v0.09-beta/lite.zip
+   shasum -a 256 ~/.quake/librequake/v0.09-beta/full.zip ~/.quake/librequake/v0.09-beta/lite.zip
    ```
 
 3. Create the bucket, in the Standard storage class (the default; the free tier
@@ -86,11 +87,11 @@ game data in `static/` included.
    `wrangler dev` uses.
 
    ```bash
-   cd cloudflare/librequake && npx wrangler r2 object put icaro-librequake/v0.09-beta/full.zip --remote --content-type application/zip --file ../../static/librequake/v0.09-beta/full.zip
+   cd cloudflare/librequake && npx wrangler r2 object put icaro-librequake/v0.09-beta/full.zip --remote --content-type application/zip --file ~/.quake/librequake/v0.09-beta/full.zip
    ```
 
    ```bash
-   cd cloudflare/librequake && npx wrangler r2 object put icaro-librequake/v0.09-beta/lite.zip --remote --content-type application/zip --file ../../static/librequake/v0.09-beta/lite.zip
+   cd cloudflare/librequake && npx wrangler r2 object put icaro-librequake/v0.09-beta/lite.zip --remote --content-type application/zip --file ~/.quake/librequake/v0.09-beta/lite.zip
    ```
 
 5. Deploy the Worker and its route. The route needs a proxied DNS record for the
@@ -128,13 +129,13 @@ them.
 
 ## Local testing
 
-`deno task serve` serves `static/librequake/v0.09-beta/` itself, with `Range`,
-so the client doesn't need this Worker locally. To run the Worker, put a test
-object in wrangler's local simulation and start it (neither touches your
-account):
+`deno task serve` serves `~/.quake/librequake/v0.09-beta/` (as
+`/static/librequake/v0.09-beta/`) itself, with `Range`, so the client doesn't
+need this Worker locally. To run the Worker, put a test object in wrangler's
+local simulation and start it (neither touches your account):
 
 ```bash
-cd cloudflare/librequake && npx wrangler r2 object put icaro-librequake/v0.09-beta/full.zip --local --content-type application/zip --file ../../static/librequake/v0.09-beta/full.zip
+cd cloudflare/librequake && npx wrangler r2 object put icaro-librequake/v0.09-beta/full.zip --local --content-type application/zip --file ~/.quake/librequake/v0.09-beta/full.zip
 ```
 
 ```bash

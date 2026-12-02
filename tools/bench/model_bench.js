@@ -22,6 +22,7 @@ import {
 } from "../../src/core/gl_model.ts";
 import {
   GD_BASE_DIR,
+  GD_DATA_DIR,
   GD_ID1_DIR,
   GD_PAK_PATH,
 } from "../../server/game_data.js";
@@ -35,9 +36,10 @@ function arg(name, def) {
 const RUNS = Number(arg("-runs", "5"));
 const BASE = arg("-base", null);
 const JSON_OUT = args.includes("-json");
-const root = decodeURIComponent(
-  new URL("../../static/", import.meta.url).pathname,
-);
+// the game data folder (server/data_dir.js), which -base names a folder of
+const root = GD_DATA_DIR;
+// id1's loose files, which static/ itself was in the browser's layout
+const looseRoot = GD_DATA_DIR + "id1/";
 // without -base, the repository's data (server/game_data.js)
 const basedir = BASE !== null ? root + BASE + "/" : GD_BASE_DIR;
 const pakPath = BASE !== null ? basedir + "id1/pak0.pak" : GD_PAK_PATH;
@@ -65,7 +67,10 @@ if (await COM_AddPakSequence(pakPath) === 0) {
   throw new Error(pakPath + " missing");
 }
 LOC_Init();
-COM_SetLooseFileBasePaths([...(id1dir !== root ? [id1dir] : []), root]);
+COM_SetLooseFileBasePaths([
+  ...(id1dir !== looseRoot ? [id1dir] : []),
+  looseRoot,
+]);
 
 // model names from the pak directory
 const pak = await Deno.readFile(pakPath);

@@ -29,8 +29,8 @@ that points its `/mp/lobby` here lists only rooms hosted in browsers.
 ## Deploy
 
 Always run wrangler **from this folder**. From the repository root, wrangler
-takes the whole repository for a static site and offers to upload it, registered
-game data in `static/` included.
+takes the whole repository for a static site and offers to upload it, any game
+data in `static/` included.
 
 ```bash
 cd cloudflare/lobby && npx wrangler deploy

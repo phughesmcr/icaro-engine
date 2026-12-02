@@ -3,7 +3,7 @@ import {
   selectLinkEntries,
 } from "../tools/worktree_setup.js";
 
-Deno.test("worktree setup links top-level static entries and server certificates", () => {
+Deno.test("worktree setup links server certificates, not game data", () => {
   const got = selectLinkEntries([
     "static/librequake/",
     "static/id1/",
@@ -17,14 +17,7 @@ Deno.test("worktree setup links top-level static entries and server certificates
     "tools/browser/out/",
     "",
   ]);
-  const want = [
-    "static/librequake",
-    "static/id1",
-    "static/PAK1.PAK",
-    "static/quoth.zip",
-    "server/cert.pem",
-    "server/key.pem",
-  ];
+  const want = ["server/cert.pem", "server/key.pem"];
   if (JSON.stringify(got) !== JSON.stringify(want)) {
     throw new Error(`got ${JSON.stringify(got)}`);
   }

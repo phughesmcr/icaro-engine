@@ -13,55 +13,74 @@ for Quake's data, downloaded on first run behind an intro page
 shareware or registered, add the `pak0.pak` (and `pak1.pak`) from your copy's
 `id1` folder in Options, Game data; they stay in your browser. On a local
 development host (`localhost`, `127.0.0.1` or `[::1]`) the intro page also finds
-id1 paks you put in `static/` (`static/pak0.pak`, `static/pak1.pak`) when none
-are stored and the URL names no other `?base=`, so they start without adding
-them. The tests, benchmarks and servers use LibreQuake too:
-`deno task fetch-data` downloads the pinned release into `static/librequake/`.
-The client and the room server load `pak0.pak`, `pak1.pak`, ... until one is
-missing. A pak over 64 MB (such as the 2021 rerelease's) is not downloaded
-whole: the client reads its directory and the files the engine needs at startup
-with HTTP Range requests, and fetches each map when it is first loaded. That
-needs a web server that honours Range, such as `deno task serve` (Vite's dev
-server on http://localhost:8137/, after `npm ci`); `python3 -m http.server`
-doesn't, so it sends the whole pak instead, which still works. The room server
-reads big paks from disk as needed. No pak may be committed (CI fails if one is
-tracked), and id's data must not be deployed publicly; `.gitignore` excludes
-every `.pak`.
+the id1 paks in your data folder (below) when none are stored and the URL names
+no other `?base=`, so they start without adding them. The tests, benchmarks and
+servers use LibreQuake too: `deno task fetch-data` downloads the pinned release
+into `<data folder>/librequake/`. The client and the room server load
+`pak0.pak`, `pak1.pak`, ... until one is missing. A pak over 64 MB (such as the
+2021 rerelease's) is not downloaded whole: the client reads its directory and
+the files the engine needs at startup with HTTP Range requests, and fetches each
+map when it is first loaded. That needs a web server that honours Range, such as
+`deno task serve` (Vite's dev server on http://localhost:8137/, after `npm ci`);
+`python3 -m http.server` doesn't, so it sends the whole pak instead, which still
+works. The room server reads big paks from disk as needed. No pak may be
+committed (CI fails if one is tracked), and id's data must not be deployed
+publicly; `.gitignore` excludes every `.pak`.
+
+#### Data folder
+
+Local game data lives outside the repository, in one folder every checkout and
+worktree shares, laid out as a Quake install: `~/.quake/`
+(`%USERPROFILE%\.quake` on Windows), or the folder `ICARO_DATA` names. Under WSL
+`~` is the Linux home; to share Windows' copy set
+`ICARO_DATA=/mnt/c/Users/<you>/.quake`.
+
+```
+~/.quake/librequake/id1/pak0.pak   LibreQuake (deno task fetch-data)
+~/.quake/id1/pak0.pak, pak1.pak    id's Quake (any case: PAK0.PAK)
+~/.quake/hipnotic/, rogue/, quoth/, ad/, ...   mission packs and mods
+~/.quake/rerelease/{id1,mg1,mg3,dopa,ctf}/     the 2021 rerelease
+```
+
+The tests, benchmarks, servers and tools read it directly; there is no fallback
+to a `static/` folder. The page's URLs are unchanged (`/static/<game>/...`):
+`deno task serve` (and `vite preview`) answer them from the data folder, with
+HTTP Range, and serve the repository's own `static/` files (icons, splash,
+vendor) as before. A production build serves none of it. `.gitignore` still
+excludes `static/<game>/`, so a stray copy can't be committed.
 
 #### Mission packs
 
 To play _Scourge of Armagon_ or _Dissolution of Eternity_, copy the pack's
-`pak0.pak` to `static/hipnotic/pak0.pak` or `static/rogue/pak0.pak` and open the
-page with `?game=hipnotic` or `?game=rogue`. This is WinQuake's `-hipnotic` /
-`-rogue`: the pack's paks load after id1's, so its progs, graphics and maps win,
-and the status bar and multiplayer menu switch to the pack's layout and levels.
-Mission packs need registered id1 data (`pak0.pak` and `pak1.pak` in Options,
-Game data). For multiplayer, start the lobby (or `game_server.js`) with the same
-`-hipnotic` or `-rogue` flag. `.gitignore` excludes `static/hipnotic/` and
-`static/rogue/`.
+`pak0.pak` to `~/.quake/hipnotic/pak0.pak` or `~/.quake/rogue/pak0.pak` and open
+the page with `?game=hipnotic` or `?game=rogue`. This is WinQuake's `-hipnotic`
+/ `-rogue`: the pack's paks load after id1's, so its progs, graphics and maps
+win, and the status bar and multiplayer menu switch to the pack's layout and
+levels. Mission packs need registered id1 data (`pak0.pak` and `pak1.pak` in
+Options, Game data). For multiplayer, start the lobby (or `game_server.js`) with
+the same `-hipnotic` or `-rogue` flag.
 
 #### Quake (2021 rerelease)
 
 Copy the rerelease's `id1`, `hipnotic`, `rogue`, `mg1`, `mg3`, `dopa` and `ctf`
-folders to `static/rerelease/` and open the page with `?base=rerelease`. This is
-the C `-basedir`: id1's paks load from `static/rerelease/id1/`, and `?game=`
-directories from `static/rerelease/<game>/`. `?game=mg1`, `mg3`, `dopa` or `ctf`
-is the C `-game <dir>`: the folder's paks load after id1's (without
-`?base=rerelease`, from `static/<game>/`). Music plays from the game folder's
-`music/trackNN.ogg`, then id1's, and loose files such as custom maps are looked
-up the same way, then in `static/`. Pak names may be upper case (`PAK0.PAK`).
-The rerelease's paks are large, so they load lazily (see above); serve them with
-a Range-capable server. The rerelease's maps load with its own progs, BSP2
-included; skyboxes, `.lit` lighting, fog, the effect lights and MD5 models are
-supported too, and [docs/rerelease-gaps.md](docs/rerelease-gaps.md) records how
-each gap was closed. `.gitignore` excludes `static/rerelease/`, `static/id1/`
-and the add-on folders. For multiplayer, start the lobby (or `game_server.js`)
-with `-pak ../static/rerelease/id1/pak0.pak` and the same `-game` or
-mission-pack flag.
+folders to `~/.quake/rerelease/` and open the page with `?base=rerelease`. This
+is the C `-basedir`: id1's paks load from `~/.quake/rerelease/id1/`, and
+`?game=` directories from `~/.quake/rerelease/<game>/`. `?game=mg1`, `mg3`,
+`dopa` or `ctf` is the C `-game <dir>`: the folder's paks load after id1's
+(without `?base=rerelease`, from `~/.quake/<game>/`). Music plays from the game
+folder's `music/trackNN.ogg`, then id1's, and loose files such as custom maps
+are looked up the same way, then in id1's folder. Pak names may be upper case
+(`PAK0.PAK`). The rerelease's paks are large, so they load lazily (see above);
+serve them with a Range-capable server. The rerelease's maps load with its own
+progs, BSP2 included; skyboxes, `.lit` lighting, fog, the effect lights and MD5
+models are supported too, and [docs/rerelease-gaps.md](docs/rerelease-gaps.md)
+records how each gap was closed. For multiplayer, start the lobby (or
+`game_server.js`) with `-pak ~/.quake/rerelease/id1/pak0.pak` and the same
+`-game` or mission-pack flag.
 
 #### Your own data in the browser
 
-Where there is no `static/` folder to copy into (the public site, or a phone),
+Where there is no data folder to copy into (the public site, or a phone),
 **Options → Game data** (or the `menu_gamedata` command) adds your own paks from
 a file picker. They are kept in this browser's storage on this device only, are
 recognised by what they hold rather than their names, and load at the next start

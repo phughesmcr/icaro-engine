@@ -5,11 +5,13 @@
 // docs/agent-interface.md ("MCP server on Deno").
 //
 //   deno task agent-mcp          (stdio)
-//   claude mcp add icaro -- deno run --no-prompt --allow-read=static server/agent_mcp.ts
+//   claude mcp add icaro -- deno run --no-prompt --allow-read --allow-env=ICARO_DATA,HOME,USERPROFILE server/agent_mcp.ts
 //
-// Both run from the repository root: --allow-read=static is relative to the
-// working directory. With no arguments the repository's data (game_data.js) is
-// mounted. Arguments after the command choose other content under static/ (see
+// Both run from the repository root. They read the game data folder
+// (data_dir.js: $ICARO_DATA, else ~/.quake), wherever it is, hence the
+// unscoped --allow-read (a task can't name a folder resolved at run time).
+// With no arguments the repository's data (game_data.js) is mounted.
+// Arguments after the command choose other content in that folder (see
 // agent_mcp_parse_args). They are arguments of the process, not of the start
 // tool, because content mounts before Host_Init, which runs once. The SDK
 // and zod are npm packages mapped in deno.json and server/deno.json (keep
@@ -45,7 +47,7 @@ import {
 import type { StdioServerHandle } from "@modelcontextprotocol/server/stdio";
 import type { Readable, Writable } from "node:stream";
 import * as z from "zod";
-import { GD_BASE_DIR, GD_MAPS, GD_ROOT, GD_TITLE } from "./game_data.js";
+import { GD_BASE_DIR, GD_DATA_DIR, GD_MAPS, GD_TITLE } from "./game_data.js";
 
 // deno-lint-ignore no-explicit-any
 type Engine = { agent: any; sys: any; cmd: any; pak: any };
@@ -84,7 +86,7 @@ type Base = typeof AGENT_MCP_BASES[number];
 export type AgentMcpContent = {
   base: Base | null; // null: the repository's data (game_data.js)
   argv: string[]; // the engine's game flags: -hipnotic, -game <dir>...
-  gamedirs: string[]; // -gamedir names: static/<name>
+  gamedirs: string[]; // -gamedir names: <data>/<name>
 };
 
 const DEFAULT_CONTENT: AgentMcpContent = { base: null, argv: [], gamedirs: [] };
@@ -96,14 +98,13 @@ export const AGENT_MCP_USAGE = `arguments: [-base ${
 /**
  * Parses the server's command line. Throws on anything it doesn't know.
  *
- * -base <name>: the data, as the browser's ?base=. id1 is id's own data
- *   (static/pak0.pak, or static/id1/pak0.pak when static/ has no pak0.pak),
- *   with game directories in static/. rerelease and librequake are
- *   static/<name>, holding id1/ and the game directories. Without -base, the
+ * -base <name>: the data, as the browser's ?base=. id1 is id's own data,
+ *   <data>/id1/, with game directories in <data>. rerelease and librequake are
+ *   <data>/<name>, holding id1/ and the game directories. Without -base, the
  *   repository's data (game_data.js).
  * -rogue, -hipnotic, -quoth, -game <name>: common.c COM_InitFilesystem's game
  *   directories, <basedir>/<name>, with their mission-pack flags.
- * -gamedir <name>: mounts static/<name> over those, whatever the base
+ * -gamedir <name>: mounts <data>/<name> over those, whatever the base
  *   (headless_init's game_dirs). It sets no mission-pack flags.
  *
  * A <name> must pass common.ts COM_GameDirIsValid, so no argument can name a
@@ -148,15 +149,9 @@ export async function agent_mcp_parse_args(
   return content;
 }
 
-/**
- * headless_init's options for content. root_pak says whether static/pak0.pak
- * exists: -base id1 mounts it (the browser's layout), else static/id1/ (C's).
- */
-export function agent_mcp_headless_options(
-  content: AgentMcpContent,
-  root_pak = false,
-) {
-  const static_dir = GD_ROOT + "static";
+/** headless_init's options for content; <data> is the game data folder. */
+export function agent_mcp_headless_options(content: AgentMcpContent) {
+  const data_dir = GD_DATA_DIR.slice(0, -1);
   const opts: {
     base?: string;
     pak?: string;
@@ -165,20 +160,15 @@ export function agent_mcp_headless_options(
     game_dirs: string[];
   } = {
     argv: content.argv.slice(),
-    game_dirs: content.gamedirs.map((name) => static_dir + "/" + name),
+    game_dirs: content.gamedirs.map((name) => data_dir + "/" + name),
   };
 
   if (content.base === "librequake") {
     opts.base = GD_BASE_DIR;
   } else if (content.base === "rerelease") {
-    opts.base = static_dir + "/rerelease";
+    opts.base = data_dir + "/rerelease";
   } else if (content.base === "id1") {
-    if (root_pak === true) {
-      opts.pak = static_dir + "/pak0.pak";
-      opts.pak_sequence = true;
-    } else {
-      opts.base = static_dir;
-    }
+    opts.base = data_dir;
   }
 
   return opts;
@@ -402,14 +392,7 @@ export function agent_mcp_engine(): Promise<Engine> {
   const chosen = content;
   engine = (async () => {
     const headless = await import("./headless_host.js");
-    const root_pak = chosen.base === "id1" &&
-      await Deno.stat(GD_ROOT + "static/pak0.pak").then(
-        () => true,
-        () => false,
-      );
-    await headless.headless_init(
-      agent_mcp_headless_options(chosen, root_pak),
-    );
+    await headless.headless_init(agent_mcp_headless_options(chosen));
     const e: Engine = {
       agent: await import("../src/games/quake/agent.ts"),
       pak: await import("../src/core/pak.ts"),

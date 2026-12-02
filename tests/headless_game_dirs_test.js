@@ -1,7 +1,7 @@
 // server/headless_host.js with game directories: opts.base, -game in
 // opts.argv and opts.game_dirs mount before Host_Init, in common.c's order,
 // over the repository's data (server/game_data.js). The fixture game directories are built in a temp
-// directory at run time: no pak but static/pak0.pak may be tracked.
+// directory at run time: no pak may be tracked.
 
 import {
   headless_init,
@@ -12,6 +12,7 @@ import { COM_EnsureFile, COM_LoadFileAsString } from "../src/core/pak.ts";
 import "../src/core/host.ts";
 import { sv } from "../src/core/server/server.ts";
 import {
+  GD_DATA_DIR,
   GD_ID1_DIR,
   GD_MAPS,
   GD_PAK_PATH,
@@ -32,9 +33,8 @@ function same(actual, expected, what) {
   );
 }
 
-const STATIC = decodeURIComponent(
-  new URL("../static/", import.meta.url).pathname,
-);
+// the browser's static/ (id1's loose files) is the data folder's id1/
+const STATIC = GD_DATA_DIR + "id1/";
 
 Deno.test("headless search paths: the default is the repository's data", () => {
   const paths = headless_search_paths();
