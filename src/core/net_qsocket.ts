@@ -1,4 +1,3 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/net_main.c -- the qsocket pool (NET_NewQSocket,
 // NET_FreeQSocket) the drivers call. Split out of net_main.ts, which
 // re-exports it, so net_loop.ts can call it without importing net_main.ts
@@ -7,6 +6,7 @@
 import { Sys_Error } from "../platform/sys.ts";
 import { net_state } from "./net_state.ts";
 import { server_context } from "./server_context.ts";
+import type { qsocket_t } from "./net.ts";
 
 /**
  * Called by drivers when a new communications endpoint is required
@@ -18,7 +18,7 @@ import { server_context } from "./server_context.ts";
  * cannot claim more sockets than there are free client slots (net_activeconnections
  * only rises once a socket is accepted). Outgoing and loopback callers pass 0.
  */
-export function NET_NewQSocket(pendingConnections = 0) {
+export function NET_NewQSocket(pendingConnections = 0): qsocket_t | null {
   if (net_state.net_freeSockets === null) {
     return null;
   }
@@ -62,13 +62,13 @@ export function NET_NewQSocket(pendingConnections = 0) {
   return sock;
 }
 
-export function NET_FreeQSocket(sock) {
+export function NET_FreeQSocket(sock: qsocket_t): void {
   // remove it from active list
   if (sock === net_state.net_activeSockets) {
     net_state.net_activeSockets = net_state.net_activeSockets.next;
   } else {
     let s = net_state.net_activeSockets;
-    while (s) {
+    while (s !== null) {
       if (s.next === sock) {
         s.next = sock.next;
         break;
@@ -77,7 +77,7 @@ export function NET_FreeQSocket(sock) {
       s = s.next;
     }
 
-    if (!s) {
+    if (s === null) {
       Sys_Error("NET_FreeQSocket: not active\n");
     }
   }

@@ -29,7 +29,7 @@ export interface InputPort {
   cmdArgc: () => number;
   cmdArgv: (i: number) => string;
   cvarFindVar: (name: string) => unknown;
-  cvarRegisterVariable: (v: unknown) => void;
+  cvarRegisterVariable: (v: CvarDesc) => void;
   cvarSetValue: (name: string, val: number) => void;
   conPrintf: (fmt: string, ...args: unknown[]) => void;
   conSetNotifyTop: (top: number) => void;
@@ -229,7 +229,7 @@ export const input_port: InputPort = {
   cmdArgc: () => 0,
   cmdArgv: (_i: number) => "",
   cvarFindVar: (_name: string) => null,
-  cvarRegisterVariable: (_v: unknown) => {},
+  cvarRegisterVariable: (_v: CvarDesc) => {},
   cvarSetValue: (_name: string, _val: number) => {},
   conPrintf: (fmt: string, ...args: unknown[]) => Sys_Printf(fmt, ...args),
   conSetNotifyTop: (_top: number) => {},

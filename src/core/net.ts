@@ -83,6 +83,36 @@ export const MAX_NET_DRIVERS = 8;
 // qsocket_t - network socket structure
 
 export class qsocket_t {
+  // Types only (declare: no emitted fields), for 5T0's typed net_qsocket.ts;
+  // net.ts itself is typed in step 5T3.
+  declare next: qsocket_t | null;
+  declare connecttime: number;
+  declare lastMessageTime: number;
+  declare lastSendTime: number;
+  declare disconnected: boolean;
+  /** web-only: NET_GetMessage/NET_Send* saw the connection die (NET_NewQSocket) */
+  declare lost: boolean;
+  declare canSend: boolean;
+  declare sendNext: boolean;
+  declare driver: number;
+  declare landriver: number;
+  declare socket: number;
+  /** the driver's own connection state (C: void *driverdata) */
+  declare driverdata: unknown;
+  declare ackSequence: number;
+  declare hasAck: boolean;
+  declare sendSequence: number;
+  declare unreliableSendSequence: number;
+  declare sendMessageLength: number;
+  declare sendMessage: Uint8Array;
+  declare receiveSequence: number;
+  declare unreliableReceiveSequence: number;
+  declare receiveMessageLength: number;
+  declare receiveMessage: Uint8Array;
+  declare addr: unknown;
+  declare address: string;
+  declare maxdatagram: number;
+
   constructor() {
     this.next = null;
     this.connecttime = 0;
