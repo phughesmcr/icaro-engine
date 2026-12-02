@@ -1,4 +1,3 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/sv_phys.c (sv_gravity)
 // Physics cvars the client reads as well as the server. They live here, not
 // in server/sv_phys.ts, so client code (cl_frame.ts, for particle fall) does

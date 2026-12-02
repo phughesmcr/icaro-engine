@@ -1,4 +1,4 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
+/// <reference lib="dom" />
 // Ported from: WinQuake/host_cmd.c
 
 import { CLIENT_OK, SERVER_OK } from "../platform/trust.ts";
@@ -44,6 +44,7 @@ import {
 } from "./engine_defs.ts";
 import {
   EDICT_NUM,
+  type edict_t,
   EDICT_TO_PROG,
   NUM_FOR_EDICT,
   PR_GetString,
@@ -91,6 +92,7 @@ import {
   SV_WriteClientdataToMessage,
 } from "./server/sv_main.ts";
 import {
+  type client_t,
   NUM_PING_TIMES,
   NUM_SPAWN_PARMS,
   PRESPAWN_FLUSH,
@@ -102,6 +104,7 @@ import {
   ca_connected,
   ca_dedicated,
   client_host_state,
+  type ClientState,
   MAX_DEMOS,
   SIGNONS,
 } from "./client_host.ts";
@@ -112,7 +115,7 @@ import { SV_BroadcastPrintf, SV_ClientPrintf } from "./server/sv_send.ts";
 import { server_context } from "./server_context.ts";
 import { Loop_IsServerSocket } from "./net_loop.ts";
 import { COM_EnsureFile, COM_FindFile } from "./pak.ts";
-import { mod_alias } from "./mod_types.ts";
+import { mod_alias, type model_t } from "./mod_types.ts";
 import { Mod_Extradata, Mod_ForName, Mod_Print } from "./model.ts";
 import { host_state } from "./host_state.ts";
 import { qcvm } from "./progs_state.ts";
@@ -120,6 +123,7 @@ import { cmd_state } from "./cmd_state.ts";
 import { key_state } from "./key_state.ts";
 import { parse_state } from "./parse_state.ts";
 import { game_client_state } from "./game_client.ts";
+import type { GameModule } from "./game_module.ts";
 
 // The engine client is client_host_state.host (client_host.ts), null on a
 // dedicated server. The screen (the loading plaque, modal prompts) is the
@@ -191,7 +195,7 @@ const sv_guestcheats = new cvar_t("sv_guestcheats", "0");
  * Whether client joined over a network driver and isn't privileged: anyone
  * but the player on this machine's loopback connection (net_loop.ts).
  */
-export function Host_ClientIsGuest(client) {
+export function Host_ClientIsGuest(client: client_t): boolean {
   return client.privileged === false &&
     Loop_IsServerSocket(client.netconnection) === false;
 }
@@ -200,16 +204,16 @@ export function Host_ClientIsGuest(client) {
  * The cheat commands' check: host_cmd.c's, then Icaro's guest rule. Exported
  * for the game's cheat commands (game.ts give).
  */
-export function Host_CheatAllowed() {
+export function Host_CheatAllowed(): boolean {
   if (
     qcvm.pr_global_struct.deathmatch !== 0 &&
-    host_state.host_client.privileged === false
+    host_state.host_client!.privileged === false
   ) {
     return false; // id's C refuses silently
   }
 
   if (
-    sv_guestcheats.value === 0 && Host_ClientIsGuest(host_state.host_client)
+    sv_guestcheats.value === 0 && Host_ClientIsGuest(host_state.host_client!)
   ) {
     SV_ClientPrintf("Cheats are for the host only.\n");
     return false;
@@ -229,7 +233,7 @@ let fp_secondsdead = 10;
 let fp_msg = "";
 
 /** sv.paused starts false and pause toggles it to a number (sv.paused ^ 1). */
-function Host_ServerPaused() {
+function Host_ServerPaused(): boolean {
   return sv.paused !== false && sv.paused !== 0;
 }
 
@@ -293,7 +297,7 @@ function Host_Floodprotmsg_f() {
  * QW/server/sv_user.c SV_Say's flood check: true (and the client is told) when
  * client may not send this chat line. Records the line otherwise.
  */
-export function Host_ChatFlooded(client) {
+export function Host_ChatFlooded(client: client_t): boolean {
   if (fp_messages === 0 || Host_ClientIsGuest(client) === false) {
     return false;
   }
@@ -335,7 +339,7 @@ export function Host_ChatFlooded(client) {
  * seventh change within five seconds of the first; Icaro refuses the change.
  * Guests only, as with chat.
  */
-export function Host_NameFlooded(client) {
+export function Host_NameFlooded(client: client_t): boolean {
   if (Host_ServerPaused() || Host_ClientIsGuest(client) === false) return false;
 
   if (
@@ -355,7 +359,7 @@ export function Host_NameFlooded(client) {
  * Host_NameFlooded's limit for color commands, which QW doesn't limit. Counted
  * apart from names: a client sends both at every signon.
  */
-export function Host_ColorFlooded(client) {
+export function Host_ColorFlooded(client: client_t): boolean {
   if (Host_ServerPaused() || Host_ClientIsGuest(client) === false) return false;
 
   if (
@@ -374,9 +378,8 @@ export function Host_ColorFlooded(client) {
 /**
  * Registers the host's commands, and the game's (GameModule.initCommands)
  * where host_cmd.c registered give.
- * @param {import("./game_module.ts").GameModule} game
  */
-export function Host_InitCommands(game) {
+export function Host_InitCommands(game: GameModule): void {
   if (Cvar_FindVar(web_autosave.name) === null) {
     Cvar_RegisterVariable(web_autosave);
   }
@@ -452,7 +455,7 @@ function Host_Status_f() {
   // nothing about anyone else. The console's status doesn't consult
   // host_client, which is whoever last sent a command.
   const hideOthers = cmd_state.cmd_source !== src_command &&
-    Host_ClientIsGuest(host_state.host_client);
+    Host_ClientIsGuest(host_state.host_client!);
 
   print("host:    " + Cvar_VariableString("hostname") + "\n");
   print("version: " + VERSION.toFixed(2) + "\n");
@@ -465,12 +468,12 @@ function Host_Status_f() {
   );
 
   for (let j = 0; j < svs.maxclients; j++) {
-    const client = svs.clients[j];
+    const client = svs.clients![j];
     if (!client.active) {
       continue;
     }
 
-    let seconds = (net_state.net_time - client.netconnection.connecttime) | 0;
+    let seconds = (net_state.net_time - client.netconnection!.connecttime) | 0;
     let minutes = (seconds / 60) | 0;
     let hours;
     if (minutes) {
@@ -487,7 +490,7 @@ function Host_Status_f() {
     print(
       "#" + String(j + 1).padEnd(2, " ") +
         " " + client.name.substring(0, 16).padEnd(16, " ") +
-        "  " + String(client.edict.v.frags | 0).padStart(3, " ") +
+        "  " + String(client.edict!.v.frags | 0).padStart(3, " ") +
         "  " + String(hours).padStart(2, " ") +
         ":" + String(minutes).padStart(2, "0") +
         ":" + String(seconds).padStart(2, "0") + "\n",
@@ -495,16 +498,16 @@ function Host_Status_f() {
     // the line stays, so each player is still two lines
     const address = hideOthers && client !== host_state.host_client ?
       "hidden" :
-      client.netconnection.address;
+      client.netconnection!.address;
     print("   " + address + "\n");
   }
 }
 
-function Host_Status_ConPrint(s) {
+function Host_Status_ConPrint(s: string): void {
   Con_Printf("%s", s);
 }
 
-function Host_Status_ClientPrint(s) {
+function Host_Status_ClientPrint(s: string): void {
   SV_ClientPrintf("%s", s);
 }
 
@@ -516,7 +519,7 @@ function Host_Quit_f() {
  * Ironwail's cl.mapname (the world model's name without "maps/" and ".bsp"),
  * which this port's client_state_t doesn't keep
  */
-function Host_ClientMapName(cl) {
+function Host_ClientMapName(cl: ClientState): string {
   if (cl.worldmodel === null || cl.worldmodel === undefined) {
     return "";
   }
@@ -539,11 +542,11 @@ function Host_Map_f() {
       } else {
         Con_Printf("Server not active\n");
       }
-    } else if (clhost.cls.state === ca_connected) {
+    } else if (clhost!.cls.state === ca_connected) {
       Con_Printf(
         "Current map: %s ( %s )\n",
-        clhost.cl.levelname,
-        Host_ClientMapName(clhost.cl),
+        clhost!.cl.levelname,
+        Host_ClientMapName(clhost!.cl),
       );
     } else {
       Con_Printf("map <levelname>: start a new server\n");
@@ -609,7 +612,7 @@ function Host_Map_f() {
   }
 
   if (Host_Dedicated() === false) {
-    const cls = clhost.cls;
+    const cls = clhost!.cls;
     cls.spawnparms = "";
 
     for (let i = 2; i < Cmd_Argc(); i++) {
@@ -622,7 +625,7 @@ function Host_Map_f() {
 
 // Web-only: the level whose map the last changelevel failed to fetch, for the
 // command it queues to raise the error
-let changelevel_missing = null;
+let changelevel_missing: string | null = null;
 
 function Host_Changelevel_f() {
   if (Cmd_Argc() !== 2) {
@@ -653,7 +656,7 @@ function Host_Changelevel_f() {
 
     const from = sv.name;
     Con_Printf("Fetching %s...\n", filename);
-    const done = (success) => {
+    const done = (success: boolean) => {
       if (success === false) {
         // A game that has ended or moved on meanwhile is left alone
         if (sv.active === false || sv.name !== from) {
@@ -751,7 +754,7 @@ function Host_Name_f() {
   if (Cmd_Argc() === 2) {
     newName = Cmd_Argv(1);
   } else {
-    newName = Cmd_Args();
+    newName = Cmd_Args()!; // three or more tokens
   }
 
   // Sanitize name: only printable ASCII, max 15 chars
@@ -779,33 +782,33 @@ function Host_Name_f() {
   }
 
   // Server-side: update the client's name (only if changed)
-  if (host_state.host_client.name === newName) {
+  if (host_state.host_client!.name === newName) {
     return; // No change, skip update
   }
 
-  if (Host_NameFlooded(host_state.host_client)) return;
+  if (Host_NameFlooded(host_state.host_client!)) return;
 
   if (
-    host_state.host_client.name !== "" &&
-    host_state.host_client.name !== "unconnected"
+    host_state.host_client!.name !== "" &&
+    host_state.host_client!.name !== "unconnected"
   ) {
-    Con_Printf("%s renamed to %s\n", host_state.host_client.name, newName);
+    Con_Printf("%s renamed to %s\n", host_state.host_client!.name, newName);
   }
 
-  host_state.host_client.name = newName;
+  host_state.host_client!.name = newName;
 
   // Set the netname on the edict
-  if (host_state.host_client.edict != null) {
-    host_state.host_client.edict.v.netname = ED_NewString(newName);
+  if (host_state.host_client!.edict != null) {
+    host_state.host_client!.edict.v.netname = ED_NewString(newName);
   }
 
   // Send notification to all clients
   MSG_WriteByte(sv.reliable_datagram, svc_updatename);
   MSG_WriteByte(
     sv.reliable_datagram,
-    svs.clients.indexOf(host_state.host_client),
+    svs.clients!.indexOf(host_state.host_client!),
   );
-  MSG_WriteString(sv.reliable_datagram, host_state.host_client.name);
+  MSG_WriteString(sv.reliable_datagram, host_state.host_client!.name);
 }
 
 function Host_Pause_f() {
@@ -824,7 +827,7 @@ function Host_Pause_f() {
   }
 
   // Icaro: a guest can't pause (see sv_guestcheats above); id's C lets anyone
-  if (Host_ClientIsGuest(host_state.host_client)) {
+  if (Host_ClientIsGuest(host_state.host_client!)) {
     SV_ClientPrintf("Only the host can pause.\n");
     return;
   }
@@ -832,17 +835,17 @@ function Host_Pause_f() {
   if (Cvar_VariableValue("pausable") === 0) {
     SV_ClientPrintf("Pause not allowed.\n");
   } else {
-    sv.paused = sv.paused ^ 1;
+    sv.paused = sv.paused ? 0 : 1; // C: sv.paused ^= 1
 
     if (sv.paused) {
       SV_BroadcastPrintf(
         "%s paused the game\n",
-        PR_GetString(host_state.sv_player.v.netname),
+        PR_GetString(host_state.sv_player!.v.netname),
       );
     } else {
       SV_BroadcastPrintf(
         "%s unpaused the game\n",
-        PR_GetString(host_state.sv_player.v.netname),
+        PR_GetString(host_state.sv_player!.v.netname),
       );
     }
 
@@ -859,7 +862,7 @@ function Host_Pause_f() {
  * trailing CRs and LFs, and the closing quote only if the message began with
  * one (id's C drops the last character whether or not it is a quote).
  */
-export function Host_ChatLine(text, quoted) {
+export function Host_ChatLine(text: string, quoted: boolean): string {
   if (text.length >= MAXCMDLINE - 1) {
     return text.substring(0, MAXCMDLINE - 2) + "\n";
   }
@@ -879,7 +882,7 @@ export function Host_ChatLine(text, quoted) {
   return text.substring(0, j) + "\n";
 }
 
-function Host_Say(teamonly) {
+function Host_Say(teamonly: boolean): void {
   let fromServer = false;
 
   if (cmd_state.cmd_source === src_command) {
@@ -894,11 +897,11 @@ function Host_Say(teamonly) {
 
   if (Cmd_Argc() < 2) return;
 
-  if (fromServer === false && Host_ChatFlooded(host_state.host_client)) return;
+  if (fromServer === false && Host_ChatFlooded(host_state.host_client!)) return;
 
-  const save = host_state.host_client;
+  const save = host_state.host_client!;
 
-  let p = Cmd_Args();
+  let p = Cmd_Args()!; // Cmd_Argc() checked above
 
   // remove quotes if present
   let quoted = false;
@@ -920,13 +923,13 @@ function Host_Say(teamonly) {
   const teamplayValue = Cvar_VariableValue("teamplay");
 
   for (let j = 0; j < svs.maxclients; j++) {
-    const client = svs.clients[j];
+    const client = svs.clients![j];
     if (client == null || client.active === false || client.spawned === false) {
       continue;
     }
     if (
       teamplayValue !== 0 && teamonly &&
-      client.edict.v.team !== save.edict.v.team
+      client.edict!.v.team !== save.edict!.v.team
     ) continue;
     host_state.host_client = client;
     SV_ClientPrintf("%s", text);
@@ -954,9 +957,9 @@ function Host_Tell_f() {
   if (Cmd_Argc() < 3) return;
 
   // Icaro: tell shares say's flood protection (QW has no tell)
-  if (Host_ChatFlooded(host_state.host_client)) return;
+  if (Host_ChatFlooded(host_state.host_client!)) return;
 
-  let p = Cmd_Args();
+  let p = Cmd_Args()!; // Cmd_Argc() checked above
 
   // remove quotes if present
   let quoted = false;
@@ -965,12 +968,12 @@ function Host_Tell_f() {
     quoted = true;
   }
 
-  const text = Host_ChatLine(host_state.host_client.name + ": " + p, quoted);
+  const text = Host_ChatLine(host_state.host_client!.name + ": " + p, quoted);
 
-  const save = host_state.host_client;
+  const save = host_state.host_client!;
 
   for (let j = 0; j < svs.maxclients; j++) {
-    const client = svs.clients[j];
+    const client = svs.clients![j];
     if (client == null || client.active === false || client.spawned === false) {
       continue;
     }
@@ -1022,18 +1025,18 @@ function Host_Color_f() {
   // Repeats count too, as each is broadcast. They can't be skipped: an empty
   // slot keeps its last player's colors, which Host_Spawn_f sends, so even a
   // new client's color 0 may be news to others.
-  if (Host_ColorFlooded(host_state.host_client)) return;
+  if (Host_ColorFlooded(host_state.host_client!)) return;
 
-  host_state.host_client.colors = playercolor;
-  host_state.host_client.edict.v.team = bottom + 1;
+  host_state.host_client!.colors = playercolor;
+  host_state.host_client!.edict!.v.team = bottom + 1;
 
   // send notification to all clients
   MSG_WriteByte(sv.reliable_datagram, svc_updatecolors);
   MSG_WriteByte(
     sv.reliable_datagram,
-    svs.clients.indexOf(host_state.host_client),
+    svs.clients!.indexOf(host_state.host_client!),
   );
-  MSG_WriteByte(sv.reliable_datagram, host_state.host_client.colors);
+  MSG_WriteByte(sv.reliable_datagram, host_state.host_client!.colors);
 }
 
 function Host_Kill_f() {
@@ -1044,13 +1047,13 @@ function Host_Kill_f() {
     return;
   }
 
-  if (host_state.sv_player.v.health <= 0) {
+  if (host_state.sv_player!.v.health <= 0) {
     SV_ClientPrintf("Can't suicide -- allready dead!\n");
     return;
   }
 
   qcvm.pr_global_struct.time = sv.time;
-  qcvm.pr_global_struct.self = EDICT_TO_PROG(host_state.sv_player);
+  qcvm.pr_global_struct.self = EDICT_TO_PROG(host_state.sv_player!);
   PR_ExecuteProgram(qcvm.pr_global_struct.ClientKill);
 }
 
@@ -1067,9 +1070,9 @@ function Host_God_f() {
   // johnfitz: "god 0" and "god 1" set it explicitly
   switch (Cmd_Argc()) {
     case 1:
-      host_state.sv_player.v.flags = (host_state.sv_player.v.flags | 0) ^
+      host_state.sv_player!.v.flags = (host_state.sv_player!.v.flags | 0) ^
         FL_GODMODE;
-      if (!((host_state.sv_player.v.flags | 0) & FL_GODMODE)) {
+      if (!((host_state.sv_player!.v.flags | 0) & FL_GODMODE)) {
         SV_ClientPrintf("godmode OFF\n");
       } else {
         SV_ClientPrintf("godmode ON\n");
@@ -1077,11 +1080,11 @@ function Host_God_f() {
       break;
     case 2:
       if (Q_atof(Cmd_Argv(1)) !== 0) {
-        host_state.sv_player.v.flags = (host_state.sv_player.v.flags | 0) |
+        host_state.sv_player!.v.flags = (host_state.sv_player!.v.flags | 0) |
           FL_GODMODE;
         SV_ClientPrintf("godmode ON\n");
       } else {
-        host_state.sv_player.v.flags = (host_state.sv_player.v.flags | 0) &
+        host_state.sv_player!.v.flags = (host_state.sv_player!.v.flags | 0) &
           ~FL_GODMODE;
         SV_ClientPrintf("godmode OFF\n");
       }
@@ -1106,9 +1109,9 @@ function Host_Notarget_f() {
   // johnfitz: "notarget 0" and "notarget 1" set it explicitly
   switch (Cmd_Argc()) {
     case 1:
-      host_state.sv_player.v.flags = (host_state.sv_player.v.flags | 0) ^
+      host_state.sv_player!.v.flags = (host_state.sv_player!.v.flags | 0) ^
         FL_NOTARGET;
-      if (!((host_state.sv_player.v.flags | 0) & FL_NOTARGET)) {
+      if (!((host_state.sv_player!.v.flags | 0) & FL_NOTARGET)) {
         SV_ClientPrintf("notarget OFF\n");
       } else {
         SV_ClientPrintf("notarget ON\n");
@@ -1116,11 +1119,11 @@ function Host_Notarget_f() {
       break;
     case 2:
       if (Q_atof(Cmd_Argv(1)) !== 0) {
-        host_state.sv_player.v.flags = (host_state.sv_player.v.flags | 0) |
+        host_state.sv_player!.v.flags = (host_state.sv_player!.v.flags | 0) |
           FL_NOTARGET;
         SV_ClientPrintf("notarget ON\n");
       } else {
-        host_state.sv_player.v.flags = (host_state.sv_player.v.flags | 0) &
+        host_state.sv_player!.v.flags = (host_state.sv_player!.v.flags | 0) &
           ~FL_NOTARGET;
         SV_ClientPrintf("notarget OFF\n");
       }
@@ -1144,11 +1147,11 @@ function Host_Fly_f() {
     return;
   }
 
-  if (host_state.sv_player.v.movetype !== MOVETYPE_FLY) {
-    host_state.sv_player.v.movetype = MOVETYPE_FLY;
+  if (host_state.sv_player!.v.movetype !== MOVETYPE_FLY) {
+    host_state.sv_player!.v.movetype = MOVETYPE_FLY;
     SV_ClientPrintf("flymode ON\n");
   } else {
-    host_state.sv_player.v.movetype = MOVETYPE_WALK;
+    host_state.sv_player!.v.movetype = MOVETYPE_WALK;
     SV_ClientPrintf("flymode OFF\n");
   }
 }
@@ -1163,13 +1166,13 @@ function Host_Noclip_f() {
     return;
   }
 
-  if (host_state.sv_player.v.movetype !== MOVETYPE_NOCLIP) {
+  if (host_state.sv_player!.v.movetype !== MOVETYPE_NOCLIP) {
     host_state.noclip_anglehack = true;
-    host_state.sv_player.v.movetype = MOVETYPE_NOCLIP;
+    host_state.sv_player!.v.movetype = MOVETYPE_NOCLIP;
     SV_ClientPrintf("noclip ON\n");
   } else {
     host_state.noclip_anglehack = false;
-    host_state.sv_player.v.movetype = MOVETYPE_WALK;
+    host_state.sv_player!.v.movetype = MOVETYPE_WALK;
     SV_ClientPrintf("noclip OFF\n");
   }
 }
@@ -1183,7 +1186,7 @@ function Host_Ping_f() {
   SV_ClientPrintf("Client ping times:\n");
 
   for (let i = 0; i < svs.maxclients; i++) {
-    const client = svs.clients[i];
+    const client = svs.clients![i];
     if (client == null || client.active === false) continue;
 
     let total = 0;
@@ -1204,10 +1207,10 @@ function Host_Kick_f() {
     }
   } else if (
     qcvm.pr_global_struct.deathmatch !== 0 &&
-    host_state.host_client.privileged === false
+    host_state.host_client!.privileged === false
   ) {
     return;
-  } else if (Host_ClientIsGuest(host_state.host_client)) {
+  } else if (Host_ClientIsGuest(host_state.host_client!)) {
     // Icaro: a guest can't kick (see sv_guestcheats above)
     SV_ClientPrintf("Only the host can kick.\n");
     return;
@@ -1221,12 +1224,12 @@ function Host_Kick_f() {
   if (Cmd_Argc() > 2 && Cmd_Argv(1) === "#") {
     i = (parseFloat(Cmd_Argv(2)) | 0) - 1;
     if (i < 0 || i >= svs.maxclients) return;
-    if (svs.clients[i] == null || svs.clients[i].active === false) return;
-    host_state.host_client = svs.clients[i];
+    if (svs.clients![i] == null || svs.clients![i].active === false) return;
+    host_state.host_client = svs.clients![i];
     byNumber = true;
   } else {
     for (i = 0; i < svs.maxclients; i++) {
-      host_state.host_client = svs.clients[i];
+      host_state.host_client = svs.clients![i];
       if (
         host_state.host_client == null ||
         host_state.host_client.active === false
@@ -1246,7 +1249,7 @@ function Host_Kick_f() {
         who = Host_ClName().string;
       }
     } else {
-      who = save.name;
+      who = save!.name; // a client sent it
     }
 
     // can't kick yourself!
@@ -1408,8 +1411,8 @@ function Host_SaveRefusal() {
 function Host_SaveDeadRefusal() {
   for (let i = 0; i < svs.maxclients; i++) {
     if (
-      svs.clients[i] != null && svs.clients[i].active &&
-      svs.clients[i].edict.v.health <= 0
+      svs.clients![i] != null && svs.clients![i].active &&
+      svs.clients![i].edict!.v.health <= 0
     ) {
       return "Can't savegame with a dead player\n";
     }
@@ -1420,16 +1423,16 @@ function Host_SaveDeadRefusal() {
 
 // The body of Host_Savegame_f. quiet: the automatic path prints nothing.
 // Returns true if the save was stored.
-function Host_WriteSave(name, quiet) {
+function Host_WriteSave(name: string, quiet: boolean): boolean {
   if (quiet === false) Con_Printf("Saving game to %s...\n", name);
 
-  const lines = [];
+  const lines: string[] = [];
 
   lines.push(String(SAVEGAME_VERSION));
   lines.push(Host_SavegameComment());
 
   for (let i = 0; i < NUM_SPAWN_PARMS; i++) {
-    lines.push(String(svs.clients[0].spawn_parms[i]));
+    lines.push(String(svs.clients![0].spawn_parms[i]));
   }
 
   lines.push(String(server_context.current_skill));
@@ -1439,7 +1442,7 @@ function Host_WriteSave(name, quiet) {
   // write the light styles
   for (let i = 0; i < MAX_LIGHTSTYLES; i++) {
     if (sv.lightstyles[i] != null) {
-      lines.push(sv.lightstyles[i]);
+      lines.push(sv.lightstyles[i]!); // checked above
     } else {
       lines.push("m");
     }
@@ -1676,7 +1679,7 @@ function Host_Loadgame_f() {
   // load the edicts out of the savegame file. The rest of the file is
   // parsed as one token stream, as in C, so a } inside a quoted value
   // doesn't end its block.
-  let data = allLines.slice(lineIdx).join("\n");
+  let data: string | null = allLines.slice(lineIdx).join("\n");
   let entnum = -1; // -1 is the globals
 
   while (data !== null && data.length > 0) {
@@ -1708,11 +1711,11 @@ function Host_Loadgame_f() {
   sv.time = time;
 
   for (let i = 0; i < NUM_SPAWN_PARMS; i++) {
-    svs.clients[0].spawn_parms[i] = spawn_parms[i];
+    svs.clients![0].spawn_parms[i] = spawn_parms[i];
   }
 
   if (Host_Dedicated() === false) {
-    clhost.CL_EstablishConnection("local");
+    clhost!.CL_EstablishConnection("local");
     Host_Reconnect_f();
   }
 }
@@ -1734,7 +1737,7 @@ function Host_Startdemos_f() {
   Con_Printf("%i demo(s) in loop\n", c);
 
   const clhost = client_host_state.host;
-  const cls = clhost.cls;
+  const cls = clhost!.cls;
 
   for (let i = 1; i < c + 1; i++) {
     cls.demos[i - 1] = Cmd_Argv(i);
@@ -1742,7 +1745,7 @@ function Host_Startdemos_f() {
 
   if (!sv.active && cls.demonum !== -1 && !cls.demoplayback) {
     cls.demonum = 0;
-    clhost.CL_NextDemo();
+    clhost!.CL_NextDemo();
   } else {
     cls.demonum = -1;
   }
@@ -1753,11 +1756,11 @@ function Host_Demos_f() {
     return;
   }
   const clhost = client_host_state.host;
-  if (clhost.cls.demonum === -1) {
-    clhost.cls.demonum = 1;
+  if (clhost!.cls.demonum === -1) {
+    clhost!.cls.demonum = 1;
   }
-  clhost.CL_Disconnect();
-  clhost.CL_NextDemo();
+  clhost!.CL_Disconnect();
+  clhost!.CL_NextDemo();
 }
 
 function Host_Stopdemo_f() {
@@ -1765,11 +1768,11 @@ function Host_Stopdemo_f() {
     return;
   }
   const clhost = client_host_state.host;
-  if (!clhost.cls.demoplayback) {
+  if (!clhost!.cls.demoplayback) {
     return;
   }
-  clhost.CL_StopPlayback();
-  clhost.CL_Disconnect();
+  clhost!.CL_StopPlayback();
+  clhost!.CL_Disconnect();
 }
 
 /**
@@ -1819,7 +1822,7 @@ export function Host_Viewframe_f() {
   if (e === null) {
     return;
   }
-  const m = Host_ViewthingModel(e);
+  const m = Host_ViewthingModel(e)!; // as C reads the empty slot
 
   let f = parseInt(Cmd_Argv(1), 10) || 0; // atoi
   if (f >= m.numframes) {
@@ -1831,14 +1834,14 @@ export function Host_Viewframe_f() {
 
 // cl.model_precache[e.v.modelindex]; null with no client, which the
 // commands below dereference as C dereferences the empty slot
-function Host_ViewthingModel(e) {
+function Host_ViewthingModel(e: edict_t): model_t | null {
   const clhost = client_host_state.host;
   return clhost !== null ?
     clhost.cl.model_precache[Math.trunc(e.v.modelindex)] :
     null;
 }
 
-function PrintFrameName(m, frame) {
+function PrintFrameName(m: model_t, frame: number): void {
   // C casts any model's extra data to aliashdr_t and reads garbage for a
   // brush or sprite model; the port's Mod_Extradata would Sys_Error on a
   // brush model instead, so only alias models print a name.
@@ -1850,6 +1853,9 @@ function PrintFrameName(m, frame) {
   // calls Sys_Error.
   const hdr = Mod_Extradata(m);
   const pframedesc = hdr.frames[frame];
+  // always true: m.type is mod_alias, so hdr is an aliashdr_t (this narrows
+  // the type; a missing frame still throws here, as it did before)
+  if (!("name" in pframedesc)) return;
 
   Con_Printf("frame %i: %s\n", frame, pframedesc.name);
 }
@@ -1859,7 +1865,7 @@ export function Host_Viewnext_f() {
   if (e === null) {
     return;
   }
-  const m = Host_ViewthingModel(e);
+  const m = Host_ViewthingModel(e)!; // as C reads the empty slot
 
   e.v.frame = e.v.frame + 1;
   if (e.v.frame >= m.numframes) {
@@ -1875,7 +1881,7 @@ export function Host_Viewprev_f() {
     return;
   }
 
-  const m = Host_ViewthingModel(e);
+  const m = Host_ViewthingModel(e)!; // as C reads the empty slot
 
   e.v.frame = e.v.frame - 1;
   if (e.v.frame < 0) {
@@ -1902,15 +1908,15 @@ function Host_PreSpawn_f() {
     return;
   }
 
-  if (host_state.host_client.spawned) {
+  if (host_state.host_client!.spawned) {
     Con_Printf("prespawn not valid -- allready spawned\n");
     return;
   }
 
   // johnfitz/Ironwail: SV_SendClientMessages sends the signon buffers,
   // one per message, then svc_signonnum 2
-  host_state.host_client.sendsignon = PRESPAWN_SIGNONBUFS;
-  host_state.host_client.signonidx = 0;
+  host_state.host_client!.sendsignon = PRESPAWN_SIGNONBUFS;
+  host_state.host_client!.signonidx = 0;
 }
 
 function Host_Spawn_f() {
@@ -1919,7 +1925,7 @@ function Host_Spawn_f() {
     return;
   }
 
-  if (host_state.host_client.spawned) {
+  if (host_state.host_client!.spawned) {
     Con_Printf("Spawn not valid -- allready spawned\n");
     return;
   }
@@ -1931,35 +1937,36 @@ function Host_Spawn_f() {
     sv.paused = false;
   } else {
     // set up the edict
-    const ent = host_state.host_client.edict;
+    const ent = host_state.host_client!.edict!;
 
     // clear entity fields (C does: memset(&ent->v, 0, progs->entityfields * 4))
     ent.clearFields();
 
     // set key fields after clearing
     const colormap = NUM_FOR_EDICT(ent);
-    const team = (host_state.host_client.colors & 15) + 1;
+    const team = (host_state.host_client!.colors & 15) + 1;
     ent.v.colormap = colormap;
     ent.v.team = team;
-    ent.v.netname = ED_NewString(host_state.host_client.name);
+    ent.v.netname = ED_NewString(host_state.host_client!.name);
 
     // copy spawn parms out of the client_t
     if (qcvm.pr_global_struct) {
       for (let i = 0; i < NUM_SPAWN_PARMS; i++) {
         qcvm.pr_global_struct["parm" + (i + 1)] =
-          host_state.host_client.spawn_parms[i];
+          host_state.host_client!.spawn_parms[i];
       }
 
       // call the spawn function
       qcvm.pr_global_struct.time = sv.time;
-      qcvm.pr_global_struct.self = EDICT_TO_PROG(host_state.sv_player);
+      qcvm.pr_global_struct.self = EDICT_TO_PROG(host_state.sv_player!);
       PR_ExecuteProgram(qcvm.pr_global_struct.ClientConnect);
 
       if (
-        (Sys_FloatTime() - host_state.host_client.netconnection.connecttime) <=
+        (Sys_FloatTime() -
+          host_state.host_client!.netconnection!.connecttime) <=
           sv.time
       ) {
-        Sys_Printf("%s entered the game\n", host_state.host_client.name);
+        Sys_Printf("%s entered the game\n", host_state.host_client!.name);
       }
 
       PR_ExecuteProgram(qcvm.pr_global_struct.PutClientInServer);
@@ -1967,58 +1974,58 @@ function Host_Spawn_f() {
   }
 
   // send all current names, colors, and frag counts
-  SZ_Clear(host_state.host_client.message);
+  SZ_Clear(host_state.host_client!.message);
 
   // send time of update
-  MSG_WriteByte(host_state.host_client.message, svc_time);
-  MSG_WriteFloat(host_state.host_client.message, sv.time);
+  MSG_WriteByte(host_state.host_client!.message, svc_time);
+  MSG_WriteFloat(host_state.host_client!.message, sv.time);
 
   for (let i = 0; i < svs.maxclients; i++) {
-    const client = svs.clients[i];
-    MSG_WriteByte(host_state.host_client.message, svc_updatename);
-    MSG_WriteByte(host_state.host_client.message, i);
-    MSG_WriteString(host_state.host_client.message, client.name);
-    MSG_WriteByte(host_state.host_client.message, svc_updatefrags);
-    MSG_WriteByte(host_state.host_client.message, i);
-    MSG_WriteShort(host_state.host_client.message, client.old_frags);
-    MSG_WriteByte(host_state.host_client.message, svc_updatecolors);
-    MSG_WriteByte(host_state.host_client.message, i);
-    MSG_WriteByte(host_state.host_client.message, client.colors);
+    const client = svs.clients![i];
+    MSG_WriteByte(host_state.host_client!.message, svc_updatename);
+    MSG_WriteByte(host_state.host_client!.message, i);
+    MSG_WriteString(host_state.host_client!.message, client.name);
+    MSG_WriteByte(host_state.host_client!.message, svc_updatefrags);
+    MSG_WriteByte(host_state.host_client!.message, i);
+    MSG_WriteShort(host_state.host_client!.message, client.old_frags);
+    MSG_WriteByte(host_state.host_client!.message, svc_updatecolors);
+    MSG_WriteByte(host_state.host_client!.message, i);
+    MSG_WriteByte(host_state.host_client!.message, client.colors);
   }
 
   // send all current light styles
   for (let i = 0; i < MAX_LIGHTSTYLES; i++) {
-    MSG_WriteByte(host_state.host_client.message, svc_lightstyle);
-    MSG_WriteByte(host_state.host_client.message, i);
-    MSG_WriteString(host_state.host_client.message, sv.lightstyles[i] || "");
+    MSG_WriteByte(host_state.host_client!.message, svc_lightstyle);
+    MSG_WriteByte(host_state.host_client!.message, i);
+    MSG_WriteString(host_state.host_client!.message, sv.lightstyles[i] || "");
   }
 
   // send some stats
-  MSG_WriteByte(host_state.host_client.message, svc_updatestat);
-  MSG_WriteByte(host_state.host_client.message, STAT_TOTALSECRETS);
+  MSG_WriteByte(host_state.host_client!.message, svc_updatestat);
+  MSG_WriteByte(host_state.host_client!.message, STAT_TOTALSECRETS);
   MSG_WriteLong(
-    host_state.host_client.message,
+    host_state.host_client!.message,
     qcvm.pr_global_struct ? qcvm.pr_global_struct.total_secrets : 0,
   );
 
-  MSG_WriteByte(host_state.host_client.message, svc_updatestat);
-  MSG_WriteByte(host_state.host_client.message, STAT_TOTALMONSTERS);
+  MSG_WriteByte(host_state.host_client!.message, svc_updatestat);
+  MSG_WriteByte(host_state.host_client!.message, STAT_TOTALMONSTERS);
   MSG_WriteLong(
-    host_state.host_client.message,
+    host_state.host_client!.message,
     qcvm.pr_global_struct ? qcvm.pr_global_struct.total_monsters : 0,
   );
 
-  MSG_WriteByte(host_state.host_client.message, svc_updatestat);
-  MSG_WriteByte(host_state.host_client.message, STAT_SECRETS);
+  MSG_WriteByte(host_state.host_client!.message, svc_updatestat);
+  MSG_WriteByte(host_state.host_client!.message, STAT_SECRETS);
   MSG_WriteLong(
-    host_state.host_client.message,
+    host_state.host_client!.message,
     qcvm.pr_global_struct ? qcvm.pr_global_struct.found_secrets : 0,
   );
 
-  MSG_WriteByte(host_state.host_client.message, svc_updatestat);
-  MSG_WriteByte(host_state.host_client.message, STAT_MONSTERS);
+  MSG_WriteByte(host_state.host_client!.message, svc_updatestat);
+  MSG_WriteByte(host_state.host_client!.message, STAT_MONSTERS);
   MSG_WriteLong(
-    host_state.host_client.message,
+    host_state.host_client!.message,
     qcvm.pr_global_struct ? qcvm.pr_global_struct.killed_monsters : 0,
   );
 
@@ -2030,24 +2037,24 @@ function Host_Spawn_f() {
   // Ironwail: a loaded game sends the view angles. The model's angles have
   // the pitch negated and divided by 3 (SV_ClientThink), so id's C left the
   // view pitched the wrong way after a load.
-  const ent = EDICT_NUM(1 + svs.clients.indexOf(host_state.host_client));
-  MSG_WriteByte(host_state.host_client.message, svc_setangle);
+  const ent = EDICT_NUM(1 + svs.clients!.indexOf(host_state.host_client!));
+  MSG_WriteByte(host_state.host_client!.message, svc_setangle);
   for (let i = 0; i < 2; i++) {
     MSG_WriteAngle(
-      host_state.host_client.message,
+      host_state.host_client!.message,
       sv.loadgame ? ent.v.v_angle[i] : ent.v.angles[i],
     );
   }
-  MSG_WriteAngle(host_state.host_client.message, 0);
+  MSG_WriteAngle(host_state.host_client!.message, 0);
 
   SV_WriteClientdataToMessage(
     host_state.sv_player,
-    host_state.host_client.message,
+    host_state.host_client!.message,
   );
 
-  MSG_WriteByte(host_state.host_client.message, svc_signonnum);
-  MSG_WriteByte(host_state.host_client.message, 3);
-  host_state.host_client.sendsignon = PRESPAWN_FLUSH;
+  MSG_WriteByte(host_state.host_client!.message, svc_signonnum);
+  MSG_WriteByte(host_state.host_client!.message, 3);
+  host_state.host_client!.sendsignon = PRESPAWN_FLUSH;
 }
 
 function Host_Begin_f() {
@@ -2056,7 +2063,7 @@ function Host_Begin_f() {
     return;
   }
 
-  host_state.host_client.spawned = true;
+  host_state.host_client!.spawned = true;
 }
 
 INPUT_RegisterPort({

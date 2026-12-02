@@ -1,4 +1,3 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/cmd.c -- the parts of the command module that cvar.c
 // calls: the tokenized command line (Cmd_TokenizeString, Cmd_Argc, Cmd_Argv,
 // Cmd_Args), Cmd_Exists and the web-only Cmd_FromServer. Split out of cmd.ts,
@@ -12,31 +11,31 @@ import { parse_state } from "./parse_state.ts";
 const MAX_ARGS = 80;
 
 let cmd_argc = 0;
-const cmd_argv = new Array(MAX_ARGS).fill("");
-let cmd_args = null;
+const cmd_argv: string[] = new Array(MAX_ARGS).fill("");
+let cmd_args: string | null = null;
 
 /** Web-only: whether the command running now came from a remote server */
-export function Cmd_FromServer() {
+export function Cmd_FromServer(): boolean {
   return cmd_state.cmd_server_text;
 }
 
-export function Cmd_Argc() {
+export function Cmd_Argc(): number {
   return cmd_argc;
 }
 
-export function Cmd_Argv(arg) {
+export function Cmd_Argv(arg: number): string {
   if (arg < 0 || arg >= cmd_argc) {
     return "";
   }
   return cmd_argv[arg];
 }
 
-export function Cmd_Args() {
+export function Cmd_Args(): string | null {
   return cmd_args;
 }
 
 /** Parses the given string into command line tokens. */
-export function Cmd_TokenizeString(text) {
+export function Cmd_TokenizeString(text: string): void {
   // clear the args from the last string
   cmd_argc = 0;
   cmd_args = null;
@@ -73,7 +72,7 @@ export function Cmd_TokenizeString(text) {
   }
 }
 
-export function Cmd_Exists(cmd_name) {
+export function Cmd_Exists(cmd_name: string): boolean {
   let cmd = cmd_state.cmd_functions;
   while (cmd) {
     if (cmd.name === cmd_name) {

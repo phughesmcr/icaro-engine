@@ -1,4 +1,4 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
+/// <reference lib="dom" />
 // Ported from: WinQuake/keys.c, WinQuake/keys.h -- keyboard input handling
 
 import { Cbuf_AddText } from "./cmd.ts";
@@ -231,7 +231,7 @@ export {
 // SCR_ModalMessage spins on Sys_SendKeyEvents with key_count = -1 until
 // key_lastpress is 'y', 'n' or escape. A browser can't block, so the dialog
 // registers a callback here and Key_Event finishes the loop for it.
-let key_modal_callback = null;
+let key_modal_callback: ((yes: boolean) => void) | null = null;
 
 // Deliberate deviation (web-only input): the dialog also offers a YES / NO
 // choice, so a gamepad (A sends Enter, the d-pad sends arrows), an XR
@@ -240,60 +240,77 @@ let key_modal_callback = null;
 // that opened the dialog can't confirm it.
 let key_modal_yes = false;
 
-export function Key_BeginModal(callback) {
+export function Key_BeginModal(callback: (yes: boolean) => void): void {
   key_modal_callback = callback;
   key_modal_yes = false;
   key_state.key_count = -1; // wait for a key down and up
 }
 
-export function Key_ModalActive() {
+export function Key_ModalActive(): boolean {
   return key_modal_callback !== null;
 }
 
-export function Key_ModalYes() {
+export function Key_ModalYes(): boolean {
   return key_modal_yes;
 }
 
-export function Key_SetModalYes(yes) {
+export function Key_SetModalYes(yes: boolean): void {
   key_modal_yes = yes;
 }
 
-function Key_EndModal(yes) {
+function Key_EndModal(yes: boolean): void {
   const callback = key_modal_callback;
   key_modal_callback = null;
-  callback(yes);
+  callback!(yes); // Key_Event calls this only while a callback waits
 }
 
-const consolekeys = new Array(256).fill(false);
-const menubound = new Array(256).fill(false);
-const keyshift = new Array(256).fill(0);
-export const key_repeats = new Array(256).fill(0);
-const keydown = new Array(256).fill(false);
+const consolekeys: boolean[] = new Array(256).fill(false);
+const menubound: boolean[] = new Array(256).fill(false);
+const keyshift: number[] = new Array(256).fill(0);
+export const key_repeats: number[] = new Array(256).fill(0);
+const keydown: boolean[] = new Array(256).fill(false);
 
 // LINE TYPING INTO THE CONSOLE
 
 // The game's menus (Quake: menu.ts), through its GameClient: none before the
 // client registers, as on a dedicated server
-function M_Keydown(key) {
+function M_Keydown(key: number): void {
   const client = game_client_state.client;
   if (client !== null) client.keydown(key);
 }
-function M_KeyRepeats(key) {
+function M_KeyRepeats(key: number): boolean {
   const client = game_client_state.client;
   return client !== null && client.keyRepeats(key);
 }
-function M_ToggleMenu_f() {
+function M_ToggleMenu_f(): void {
   const client = game_client_state.client;
   if (client !== null) client.toggleMenu();
 }
 
 // External references we need
 // These are set by other modules to avoid circular imports
-let _cls = { state: 0, demoplayback: false, signon: 0 };
+/** The parts of the client's cls the key handler reads */
+export interface KeyClientStatic {
+  state: number;
+  demoplayback: boolean;
+  signon: number;
+}
+
+/** What Key_SetExternals takes; each field it is given replaces the default */
+export interface KeyExternals {
+  cls?: KeyClientStatic;
+  vid?: { width: number; height: number };
+  Draw_GetVirtualWidth?: () => number;
+  Draw_GetVirtualHeight?: () => number;
+  Draw_SetCanvasScale?: (scale: number) => void;
+  scr_conscale?: { value: number };
+}
+
+let _cls: KeyClientStatic = { state: 0, demoplayback: false, signon: 0 };
 let _realVid = { height: 480, width: 640 };
 let _Draw_GetVirtualWidth = () => _realVid.width;
 let _Draw_GetVirtualHeight = () => _realVid.height;
-let _Draw_SetCanvasScale = null;
+let _Draw_SetCanvasScale: ((scale: number) => void) | null = null;
 let _scr_conscale = { value: 0 };
 const _vid = {
   get width() {
@@ -304,7 +321,7 @@ const _vid = {
   },
 };
 
-export function Key_SetExternals(externals) {
+export function Key_SetExternals(externals: KeyExternals): void {
   if (externals.cls) _cls = externals.cls;
   if (externals.vid) _realVid = externals.vid;
   if (externals.Draw_GetVirtualWidth) {
@@ -327,7 +344,7 @@ export function Key_SetExternals(externals) {
 // insert mode, word jumps, history that survives a reload, and clipboard paste.
 
 // strlen() of a key_lines entry
-function Key_LineLength(line) {
+function Key_LineLength(line: ArrayLike<number>): number {
   let len = 0;
   while (len < MAXCMDLINE && line[len] !== 0) {
     len++;
@@ -336,7 +353,7 @@ function Key_LineLength(line) {
 }
 
 // strcpy() between key_lines entries; returns the length copied
-function Key_CopyLine(dst, src) {
+function Key_CopyLine(dst: number[], src: ArrayLike<number>): number {
   const len = Key_LineLength(src);
   for (let i = 0; i < len; i++) {
     dst[i] = src[i];
@@ -347,7 +364,7 @@ function Key_CopyLine(dst, src) {
   return len;
 }
 
-function Key_LinesEqual(a, b) {
+function Key_LinesEqual(a: ArrayLike<number>, b: ArrayLike<number>): boolean {
   for (let i = 0; i < MAXCMDLINE; i++) {
     if (a[i] !== b[i]) return false;
     if (a[i] === 0) return true;
@@ -358,16 +375,16 @@ function Key_LinesEqual(a, b) {
 
 // QuakeSpasm's static "current" in Key_Console: the line being typed before
 // Up recalled history, restored by Down
-const key_current = new Array(MAXCMDLINE).fill(0);
+const key_current: number[] = new Array(MAXCMDLINE).fill(0);
 
 // Key_IsWordSeparator, Key_FindWordBoundary
 //
 // QuakeSpasm: Ctrl+Left/Right and Ctrl+Backspace/Delete jump over words
-function Key_IsWordSeparator(c) {
+function Key_IsWordSeparator(c: number): boolean {
   return c === 32 || c === 95 || c === 9 || c === 59; // ' ', '_', '\t', ';'
 }
 
-function Key_FindWordBoundary(dir) {
+function Key_FindWordBoundary(dir: number): number {
   const workline = key_lines[key_state.edit_line];
   const len = Key_LineLength(workline);
   let pos = key_state.key_linepos;
@@ -398,15 +415,23 @@ function Key_FindWordBoundary(dir) {
 // reliably, so it is saved after every command instead.
 const HISTORY_STORAGE_KEY = "quake_history";
 
+/** A store for the command history: localStorage, or a test's fake */
+export interface KeyHistoryStorage {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+}
+
 // undefined means the default store
-let key_history_storage = undefined;
+let key_history_storage: KeyHistoryStorage | null | undefined = undefined;
 
 // Tests pass a fake store; null turns persistence off, undefined restores the default
-export function Key_SetHistoryStorage(storage) {
+export function Key_SetHistoryStorage(
+  storage: KeyHistoryStorage | null | undefined,
+): void {
   key_history_storage = storage;
 }
 
-function Key_ReadHistoryText() {
+function Key_ReadHistoryText(): string | null {
   if (key_history_storage !== undefined) {
     if (key_history_storage === null) return null;
     try {
@@ -425,7 +450,7 @@ function Key_ReadHistoryText() {
   return Storage_GetSetting(HISTORY_STORAGE_KEY);
 }
 
-function Key_WriteHistoryText(text) {
+function Key_WriteHistoryText(text: string): void {
   if (key_history_storage !== undefined) {
     if (key_history_storage === null) return;
     try {
@@ -443,7 +468,7 @@ function Key_WriteHistoryText(text) {
   Storage_SetSetting(HISTORY_STORAGE_KEY, text);
 }
 
-export function History_Init() {
+export function History_Init(): void {
   for (let i = 0; i < CMDLINES; i++) {
     key_lines[i][0] = 93; // ']'
     key_lines[i][1] = 0;
@@ -486,7 +511,7 @@ export function History_Init() {
 
 // QuakeSpasm History_Shutdown. QS stops at the first empty line, which drops
 // every command typed after an empty Enter; this skips empty lines instead.
-function History_Save() {
+function History_Save(): void {
   let text = "";
   for (
     let i = (key_state.edit_line + 1) & (CMDLINES - 1);
@@ -507,7 +532,7 @@ function History_Save() {
  * glyph for (other control characters, non-ASCII) are dropped, where QS copies
  * the clipboard bytes as they are.
  */
-export function PasteToConsole(text) {
+export function PasteToConsole(text: string): void {
   if (key_state.key_linepos === MAXCMDLINE - 1) {
     return;
   }
@@ -577,14 +602,25 @@ export function PasteToConsole(text) {
  * or an empty clipboard is ignored.
  */
 let key_paste_events = 0;
-let key_paste_document = null;
 
-function Key_ConsoleActive() {
+/** The parts of a browser paste event Key_PasteEvent reads */
+interface KeyPasteEvent {
+  /** an element, when the paste lands in one */
+  target:
+    | (EventTarget & { isContentEditable?: boolean; tagName?: string })
+    | null;
+  clipboardData: { getData(format: string): string } | null;
+  preventDefault(): void;
+}
+
+let key_paste_document: Document | null = null;
+
+function Key_ConsoleActive(): boolean {
   return key_state.key_dest === key_console ||
     (key_state.key_dest === key_game && con_state.con_forcedup);
 }
 
-function Key_PasteEvent(event) {
+function Key_PasteEvent(event: KeyPasteEvent): void {
   if (!Key_ConsoleActive()) {
     return;
   }
@@ -609,7 +645,7 @@ function Key_PasteEvent(event) {
   PasteToConsole(data.getData("text/plain"));
 }
 
-function Key_InitPaste() {
+function Key_InitPaste(): void {
   if (
     typeof document === "undefined" || document === null ||
     typeof document.addEventListener !== "function"
@@ -624,7 +660,7 @@ function Key_InitPaste() {
   document.addEventListener("paste", Key_PasteEvent);
 }
 
-function Key_PasteFromClipboard() {
+function Key_PasteFromClipboard(): void {
   const events = key_paste_events;
 
   setTimeout(() => {
@@ -643,7 +679,7 @@ function Key_PasteFromClipboard() {
       return;
     }
 
-    let request = null;
+    let request: Promise<string> | null = null;
     try {
       request = clipboard.readText();
     } catch {
@@ -665,7 +701,7 @@ function Key_PasteFromClipboard() {
  * canvas here (scr_conscale), as SCR_UpdateScreen lays the console out, not
  * the automatic UI scale's virtual screen.
  */
-function Key_ScrollConsole(lines, top) {
+function Key_ScrollConsole(lines: number, top: boolean): void {
   if (_Draw_SetCanvasScale !== null) _Draw_SetCanvasScale(_scr_conscale.value);
   try {
     if (top) {
@@ -686,7 +722,7 @@ function Key_ScrollConsole(lines, top) {
 // Interactive line editing and console scrollback. Follows QuakeSpasm, which
 // moved Home/End to the cursor: Ctrl+Home/End now scroll the console to the
 // top and bottom, where vanilla used plain Home/End.
-function Key_Console(key) {
+function Key_Console(key: number): void {
   const workline = key_lines[key_state.edit_line];
   const ctrl = keydown[K_CTRL];
 
@@ -927,7 +963,7 @@ function Key_Console(key) {
  * QuakeSpasm: types a character at the cursor, pushing the rest of the line
  * right in insert mode or replacing the character under the cursor otherwise
  */
-function Char_Console(key) {
+function Char_Console(key: number): void {
   if (key_state.key_linepos >= MAXCMDLINE - 1) {
     return;
   }
@@ -958,7 +994,7 @@ function Char_Console(key) {
   key_state.key_linepos++;
 }
 
-function Key_Message(key) {
+function Key_Message(key: number): void {
   if (key === K_ENTER) {
     if (key_state.team_message) {
       Cbuf_AddText('say_team "');
@@ -1002,7 +1038,7 @@ function Key_Message(key) {
   key_state.chat_buffer += String.fromCharCode(key);
 }
 
-export function Key_SetBinding(keynum, binding) {
+export function Key_SetBinding(keynum: number, binding: string): void {
   if (keynum === -1) {
     return;
   }
@@ -1010,7 +1046,7 @@ export function Key_SetBinding(keynum, binding) {
   keybindings[keynum] = binding;
 }
 
-function Key_Unbind_f() {
+function Key_Unbind_f(): void {
   if (Cmd_Argc() !== 2) {
     Con_Printf("unbind <key> : remove commands from a key\n");
     return;
@@ -1025,7 +1061,7 @@ function Key_Unbind_f() {
   Key_SetBinding(b, "");
 }
 
-function Key_Unbindall_f() {
+function Key_Unbindall_f(): void {
   for (let i = 0; i < 256; i++) {
     if (keybindings[i]) {
       Key_SetBinding(i, "");
@@ -1033,7 +1069,7 @@ function Key_Unbindall_f() {
   }
 }
 
-function Key_Bind_f() {
+function Key_Bind_f(): void {
   const c = Cmd_Argc();
 
   if (c !== 2 && c !== 3) {
@@ -1069,10 +1105,10 @@ function Key_Bind_f() {
 }
 
 /** Writes lines containing "bind key value" */
-export function Key_WriteBindings() {
+export function Key_WriteBindings(): string {
   let result = "";
   for (let i = 0; i < 256; i++) {
-    if (keybindings[i] && keybindings[i].length > 0) {
+    if (keybindings[i] && keybindings[i]!.length > 0) {
       result += 'bind "' + Key_KeynumToString(i) + '" "' + keybindings[i] +
         '"\n';
     }
@@ -1081,7 +1117,7 @@ export function Key_WriteBindings() {
   return result;
 }
 
-export function Key_Init() {
+export function Key_Init(): void {
   History_Init();
   Key_InitPaste();
 
@@ -1155,7 +1191,7 @@ export function Key_Init() {
  * Called by the system between frames for both key up and key down events
  * Should NOT be called during an interrupt!
  */
-export function Key_Event(key, down) {
+export function Key_Event(key: number, down: boolean): void {
   // Ironwail Key_EventWithKeycode: ignore stray key up events. Browsers
   // send key-ups for keys pressed before the page had focus (alt-tab back,
   // a click into the page), and IN_ClearAllStates sends one for every key.
@@ -1327,7 +1363,7 @@ export function Key_Event(key, down) {
   }
 }
 
-export function Key_ClearStates() {
+export function Key_ClearStates(): void {
   for (let i = 0; i < 256; i++) {
     keydown[i] = false;
     key_repeats[i] = 0;
