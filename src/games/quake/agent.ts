@@ -1140,7 +1140,9 @@ function Agent_GotoAvoid(e: number, num: number) {
 // Sets the graph's link costs: as built, plus GOTO_AVOID_COST on the links
 // into what is avoided (the links Agent_GotoLinkEnt would blame it for)
 function Agent_GotoApplyAvoid() {
-  const g = nav_graph!; // only called with a graph
+  // null only with nothing avoided (Agent_NavBuild clears the lists), which
+  // the early return below covers
+  const g = nav_graph!;
   if (goto_base_cost === null) {
     if (goto_avoid.length === 0 && goto_avoid_links.length === 0) return;
     goto_base_cost = g.link_cost.slice();
@@ -1202,6 +1204,7 @@ function Agent_GotoBlocked(k: number): string {
   // A monster in the way (one that doesn't attack: notarget, or asleep)
   const m = Agent_GotoMonsterNear();
   if (m > 0) {
+    // Agent_GotoMonsterNear got m from Agent_Edict, so the edict is there
     const ent = cl_entities[m];
     const kind = ent !== undefined && ent.model !== null ?
       Agent_ModelKind(ent) :
@@ -1224,7 +1227,7 @@ function Agent_GotoBlocked(k: number): string {
       " (the next goto tries another way; or jump, or step and look around)";
   }
 
-  const rec = nav_graph!.ents[e];
+  const rec = nav_graph!.ents[e]; // e >= 0: Agent_GotoLinkEnt had a graph
   const num = Agent_GraphEntEdict(rec);
   Agent_GotoAvoid(e, num);
   Agent_GotoApplyAvoid();
@@ -1245,7 +1248,7 @@ function Agent_GotoBlocked(k: number): string {
       const parts = [];
       for (const a of rec.activators) {
         if (a.ent < 0) continue;
-        const an = Agent_GraphEntEdict(nav_graph!.ents[a.ent]);
+        const an = Agent_GraphEntEdict(nav_graph!.ents[a.ent]); // same graph as rec
         parts.push(
           (BRUSH_KINDS[a.classname] ?? a.classname) + (an > 0 ? " #" + an : ""),
         );
@@ -1507,7 +1510,7 @@ function Agent_EnemyReset() {
 }
 
 function Agent_IsMonsterModel(ent: entity_t): boolean {
-  const name = ent.model!.name;
+  const name = ent.model!.name; // callers skip entities with no model
   let is = enemy_model.get(name);
   if (is === undefined) {
     const kind = Agent_ModelKind(ent);
@@ -2110,7 +2113,7 @@ function Agent_LineOfSight(from: Vec3Read, to: Vec3Read): boolean {
 }
 
 function Agent_ModelKind(ent: entity_t): string | null {
-  const name = ent.model!.name;
+  const name = ent.model!.name; // callers skip entities with no model
   if (name.charCodeAt(0) === 42) return null; // '*': brush entity, kind from the server
   const base = name.replace(/^(progs|maps)\//, "").replace(
     /\.(mdl|spr|bsp)$/,
@@ -2710,7 +2713,7 @@ export function Agent_StateHash(): string {
     h = fnv(h, qcvm.pr_globals_int![i]);
   }
   for (let e = 0; e < sv.num_edicts; e++) {
-    const ent = sv.edicts![e];
+    const ent = sv.edicts![e]; // sv.active
     h = fnv(h, ent.free === true ? 1 : 0);
     if (ent.free === true) continue;
     const fields = ent._intView;
@@ -2974,7 +2977,7 @@ function Agent_RLClassOfKind(kind: string): number {
 }
 
 function Agent_RLModelClass(ent: entity_t): number {
-  const name = ent.model!.name;
+  const name = ent.model!.name; // callers skip entities with no model
   let c = rl_model_class.get(name);
   if (c === undefined) {
     const kind = Agent_ModelKind(ent);
