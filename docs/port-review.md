@@ -450,7 +450,7 @@ What the PRs above leave open, on purpose or because it can't be checked here.
 
 ### SP-3 · Dynamic light brightness depends on lifetime, not radius — **medium-high**, Verified
 
-- **Port:** [`src/render/gl_rlight.js:172-182`](../src/gl_rlight.js) at
+- **Port:** [`src/gl_rlight.js:172-182`](../src/render/gl_rlight.js) at
   `dfef74a`
 
   ```js
@@ -1667,7 +1667,7 @@ stale loads.
   on focus loss, and plays aloud if it wasn't routed through the context. C has
   no focus handling for CD, so this is web-only.
 
-## 16. Texture upload (`src/core/gl_model.js`, `src/core/gl_draw.js`, `src/render/gl_rmisc.js`, `src/render/gl_warp.js`, `src/render/gl_rsurf.js`, `src/render/glquake.js`)
+## 16. Texture upload (`src/render/gl_model_upload.js`, `src/core/gl_draw.js`, `src/render/gl_rmisc.js`, `src/render/gl_warp.js`, `src/render/gl_rsurf.js`, `src/render/glquake.js`)
 
 These match `gl_draw.c` and `gl_rmisc.c`: `gl_picmip` and `gl_max_size` scaling
 (without the power-of-two round-up, documented at `glquake.js:309-312`), point
