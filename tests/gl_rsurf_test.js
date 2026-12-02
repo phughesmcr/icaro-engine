@@ -246,18 +246,32 @@ Deno.test("lightmap upload sends only the changed rows", () => {
   const textures = gl_rsurf.lightmapTextures;
   const tex = makeLightmapTexture();
   const calls = [];
+  const inits = [];
+  // A WebGL2 renderer. Its own copyTextureToTexture registers the source with
+  // a storage-less placeholder, which makes the backend copy through a
+  // zero-size framebuffer, so the upload must go to the backend directly.
   const fakeRenderer = {
-    copyTextureToTexture(src, dst, region, position) {
-      calls.push({
-        src,
-        dst,
-        minX: region.min.x,
-        minY: region.min.y,
-        maxX: region.max.x,
-        maxY: region.max.y,
-        x: position.x,
-        y: position.y,
-      });
+    backend: {
+      isWebGLBackend: true,
+      copyTextureToTexture(src, dst, region, position) {
+        calls.push({
+          src,
+          dst,
+          inits: inits.length,
+          minX: region.min.x,
+          minY: region.min.y,
+          maxX: region.max.x,
+          maxY: region.max.y,
+          x: position.x,
+          y: position.y,
+        });
+      },
+    },
+    initTexture(texture) {
+      inits.push(texture);
+    },
+    copyTextureToTexture() {
+      throw new Error("renderer.copyTextureToTexture registers the source");
     },
   };
 
@@ -273,6 +287,9 @@ Deno.test("lightmap upload sends only the changed rows", () => {
     assertEqual(c.dst, tex, "destination texture");
     assertEqual(c.src === tex, false, "source is not the destination texture");
     assertEqual(c.src.image, tex.image, "source shares the block image");
+    assertEqual(inits.length, 1, "initTexture calls");
+    assertEqual(inits[0], tex, "only the destination is initialised");
+    assertEqual(c.inits, 1, "destination initialised before the copy");
     assertEqual(c.minX, 0, "region min x");
     assertEqual(c.maxX, gl_rsurf.BLOCK_WIDTH, "region max x");
     assertEqual(c.minY, 10, "region min y");
@@ -507,15 +524,19 @@ Deno.test("grown lightmap blocks upload changed rows and r_fullbright rebuilds",
   const BW = gl_rsurf.BLOCK_WIDTH;
   const calls = [];
   const fakeRenderer = {
-    copyTextureToTexture(src, dst, region, position) {
-      calls.push({
-        src,
-        dst,
-        minY: region.min.y,
-        maxY: region.max.y,
-        y: position.y,
-      });
+    backend: {
+      isWebGLBackend: true,
+      copyTextureToTexture(src, dst, region, position) {
+        calls.push({
+          src,
+          dst,
+          minY: region.min.y,
+          maxY: region.max.y,
+          y: position.y,
+        });
+      },
     },
+    initTexture() {},
   };
 
   try {
