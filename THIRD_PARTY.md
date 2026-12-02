@@ -59,6 +59,16 @@ that two branches adding entries rarely touch the same lines:
   GPL-2 (`docs/misc-docs/COPYING`), as the zip's
   `docs/README-IMPORTANT-LICENCE-INFO` says. Source:
   [lavenderdotpet/LibreQuake](https://github.com/lavenderdotpet/LibreQuake).
+- **LibreQuake's `gfx/palette.lmp`, in `base/gfx/`.** Committed (768 bytes,
+  SHA-256 `6b20b5bc4ea965ef1852b05670d043ca16148a0ecad4e63028121c8aebc268fe`)
+  and written into Icaro's own base pak by `deno task base-build`
+  ([docs/base-content.md](docs/base-content.md)). It is byte-identical to id's
+  palette, which Quake content (textures, skins, fullbright and colour ranges)
+  assumes. Licence: BSD 3-clause, whose text is `base/docs/librequake-copying`
+  (LibreQuake's `docs/COPYING`) and ships in the pak as
+  `docs/librequake-copying`. Source:
+  [lavenderdotpet/LibreQuake](https://github.com/lavenderdotpet/LibreQuake),
+  v0.09-beta, `id1/pak0.pak`.
 
 ## Images, icons and fonts
 

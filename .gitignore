@@ -46,6 +46,9 @@ static/music
 # zips. Players download it into browser storage; it is never committed or
 # deployed with the client (cloudflare/client/build.js denies the folder).
 static/librequake
+# Icaro's own base pak (deno task base-build writes it to the data folder;
+# docs/base-content.md). Built from base/, never committed.
+static/icaro
 
 # Wrangler local state and secrets (tools/do_cpu_probe)
 .wrangler/

@@ -1,0 +1,7 @@
+// Icaro's base content: the startup script (Host_Init: exec quake.rc).
+// default.cfg is the engine's embedded copy unless the pak has its own.
+
+exec default.cfg
+exec config.cfg
+exec autoexec.cfg
+stuffcmds
