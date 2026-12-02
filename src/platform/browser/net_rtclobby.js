@@ -19,7 +19,7 @@
 import { net_port } from "../net_framing.ts";
 import { RTC_HandleSignal, RTC_SetSignaller } from "./net_webrtc.js";
 import { Turnstile_Cancel, Turnstile_GetToken } from "./turnstile.js";
-import { HostHidden_SetHosting } from "./host_hidden.js";
+import { HostHidden_SetHosting } from "./host_hidden.ts";
 
 const Con_Printf = (...args) => net_port.conPrintf(...args);
 const Con_DPrintf = (...args) => net_port.conDPrintf(...args);
@@ -459,7 +459,7 @@ export async function RTCLobby_HostRoom(config, spawnCount, exitRules) {
   host_session = session;
 
   // Keep the room running while this tab is hidden, hold a wake lock and
-  // warn the host (host_hidden.js), until RTCLobby_ServerShutdown
+  // warn the host (host_hidden.ts), until RTCLobby_ServerShutdown
   HostHidden_SetHosting(true);
 
   // Heartbeat: every RTCLOBBY_HEARTBEAT_MS, and at once when the player

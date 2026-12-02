@@ -2,7 +2,7 @@ import { menu_state } from "../src/games/quake/menu_state.ts";
 import { key_state } from "../src/core/key_state.ts"; // touch_aimassist (web-only): the Touch Controls slider that sets the local
 // server's sv_aim
 const cvar = await import("../src/core/cvar.ts");
-const touch = await import("../src/platform/browser/touch.js");
+const touch = await import("../src/platform/browser/touch.ts");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

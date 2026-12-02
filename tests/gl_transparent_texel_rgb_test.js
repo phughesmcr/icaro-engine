@@ -5,7 +5,7 @@
 await import("../src/render/gl_rsurf.ts");
 
 const gl_model = await import("../src/core/gl_model.ts");
-const { d_8to24table } = await import("../src/platform/browser/vid.js");
+const { d_8to24table } = await import("../src/platform/browser/vid.ts");
 const { TR_BindClient } = await import("./render_bind.js");
 TR_BindClient();
 

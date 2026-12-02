@@ -16,7 +16,7 @@ export function Sys_Init(): void {
 
 let _errorDisplay: ErrorDisplayFn | null = null;
 
-/** Registers a platform-specific fatal error display hook (sys_browser.js). */
+/** Registers a platform-specific fatal error display hook (sys_browser.ts). */
 export function Sys_SetErrorDisplay(fn: ErrorDisplayFn | null): void {
   _errorDisplay = fn;
 }

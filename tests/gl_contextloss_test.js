@@ -3,7 +3,7 @@ import { r_state } from "../src/render/r_state.ts";
 const gl_rsurf = await import("../src/render/gl_rsurf.ts");
 await import("../src/render/gl_rmain.ts");
 const { cl } = await import("../src/core/client/client.ts");
-const loss = await import("../src/platform/browser/gl_contextloss.js");
+const loss = await import("../src/platform/browser/gl_contextloss.ts");
 const postprocess = await import("../src/render/gl_postprocess.ts");
 const gl_screen = await import("../src/core/client/gl_screen.ts");
 const { vid_state } = await import("../src/platform/vid_state.ts");

@@ -1,8 +1,8 @@
 // What an installed app does when launched again while open
-// (src/pwa_launch.js).
+// (src/pwa_launch.ts).
 
 const { PWA_InitLaunchQueue, PWA_LaunchURL } = await import(
-  "../src/platform/browser/pwa_launch.js"
+  "../src/platform/browser/pwa_launch.ts"
 );
 
 function assertEqual(actual, expected, message) {

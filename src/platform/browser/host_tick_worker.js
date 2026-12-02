@@ -1,6 +1,6 @@
 // Web-only addition: no C equivalent.
 //
-// A dedicated Worker that ticks for host_hidden.js while the page hosts a
+// A dedicated Worker that ticks for host_hidden.ts while the page hosts a
 // room, so frames still run when its animation loop doesn't: the page hidden,
 // or shown and starved of animation frames. Chrome holds a hidden page's own
 // timers to one run a second but not a Worker's, and the page still gets the

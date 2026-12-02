@@ -2,7 +2,7 @@
 // Equivalent to WinQuake/sys_win.c WinMain() + main()
 
 import { Sys_Error, Sys_Init, Sys_Printf } from "./src/platform/sys.ts";
-import "./src/platform/browser/sys_browser.js";
+import "./src/platform/browser/sys_browser.ts";
 import {
   Desktop_Init,
   Desktop_IsPresent,
@@ -41,24 +41,24 @@ import {
   VID_Init,
   VID_SetRendererOverride,
   VID_Shutdown,
-} from "./src/platform/browser/vid.js";
+} from "./src/platform/browser/vid.ts";
 import {
   VID_StartFrameLoop,
   VID_UncappedInterval,
-} from "./src/platform/browser/vid_vsync.js";
+} from "./src/platform/browser/vid_vsync.ts";
 import {
   Draw_CachePicFromPNG,
   Draw_GetOverlayCanvas,
 } from "./src/core/gl_draw.ts";
-import "./src/platform/browser/gl_contextloss.js";
-import { isXRActive, XR_Init } from "./src/platform/browser/webxr.js";
+import "./src/platform/browser/gl_contextloss.ts";
+import { isXRActive, XR_Init } from "./src/platform/browser/webxr.ts";
 import {
   IN_Commands,
   IN_Init,
   IN_RequestPointerLock,
   IN_Shutdown,
   IN_UpdateTouch,
-} from "./src/platform/browser/in_web.js";
+} from "./src/platform/browser/in_web.ts";
 import { RTCLobby_ServerShutdown } from "./src/platform/browser/net_rtclobby.js";
 import {
   Autosave_Consume,
@@ -67,11 +67,11 @@ import {
   AUTOSAVE_SLOT,
   Autosave_WriteMeta,
 } from "./src/platform/browser/autosave.js";
-import { HostHidden_Init } from "./src/platform/browser/host_hidden.js";
+import { HostHidden_Init } from "./src/platform/browser/host_hidden.ts";
 import { UD_Init, UD_MountPaks } from "./src/platform/browser/userdata.js";
 import { webmcp, WebMCP_Sync } from "./src/platform/browser/webmcp.js";
 import { Intro_Gate } from "./src/platform/browser/intro.js";
-import { PWA_InitLaunchQueue } from "./src/platform/browser/pwa_launch.js";
+import { PWA_InitLaunchQueue } from "./src/platform/browser/pwa_launch.ts";
 import {
   CDAudio_Init,
   CDAudio_SetTrackURLProvider,
@@ -331,7 +331,7 @@ async function main() {
     // Register browser remote transports and client host before Host_Init
     NET_RegisterBrowserTransports();
     // The Renderer port (docs/engine-interfaces.md 2.5), plus the three.js
-    // camera and scene for WebXR. Not `renderer`: that is vid.js's device.
+    // camera and scene for WebXR. Not `renderer`: that is vid.ts's device.
     const browserRenderer = R_CreateBrowserRenderer();
     const clhost = CL_Host_Register({
       vid,
@@ -428,8 +428,8 @@ async function main() {
     // callers get their errors). VID_StartFrameLoop
     // drives it from renderer.setAnimationLoop (requestAnimationFrame, which
     // Three.js swaps for the XR session's during WebXR) or, with vid_vsync 0,
-    // from an uncapped loop (src/vid_vsync.js). While a room's host tab is
-    // hidden, or its animation frames stall, src/host_hidden.js runs the same
+    // from an uncapped loop (src/vid_vsync.ts). While a room's host tab is
+    // hidden, or its animation frames stall, src/host_hidden.ts runs the same
     // function from a Worker's ticks, so all of them share one clock.
     // timestamp is in ms; returns false when it ran no frame. host_guard.ts
     // keeps a throw from ending any of them.

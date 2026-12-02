@@ -1,6 +1,6 @@
 // Ironwail's r_scale, r_softemu, r_showtris and r_showbboxes, which
 // LibreQuake's style_ironwail_*.cfg and dev.cfg set (see gl_softemu.ts,
-// gl_rdebug.ts and vid.js VID_SetScaleDivisor).
+// gl_rdebug.ts and vid.ts VID_SetScaleDivisor).
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
 import { host_state } from "../src/core/host_state.ts";
@@ -13,7 +13,7 @@ const common = await import("../src/core/common.ts");
 const cmd = await import("../src/core/cmd.ts");
 const consolejs = await import("../src/core/console.ts");
 const { Cvar_FindVar, Cvar_Set } = await import("../src/core/cvar.ts");
-const vid = await import("../src/platform/browser/vid.js");
+const vid = await import("../src/platform/browser/vid.ts");
 const { R_ScaleDivisor, r_scale, VID_DynResFrame, vid_dynres } = await import(
   "../src/core/vid_dynres.ts"
 );

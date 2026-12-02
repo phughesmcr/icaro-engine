@@ -298,7 +298,7 @@ export function INPUT_RegisterPort(hooks: Partial<InputPort>): void {
   }
 }
 
-// Driver callbacks registered by browser in_web.js, touch.js, turnstile.js
+// Driver callbacks registered by browser in_web.ts, touch.ts, turnstile.js
 const _driver: InputDriver = {
   move: (_cmd: unknown) => {},
   setAgentDriven: (_flag: boolean) => {},

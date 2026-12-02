@@ -12,7 +12,7 @@ import {
   VID_StartFrameLoop,
   VID_StopFrameLoop,
   vid_vsync,
-} from "../src/platform/browser/vid_vsync.js";
+} from "../src/platform/browser/vid_vsync.ts";
 
 function assertEqual(actual, expected, msg) {
   if (actual !== expected) {
@@ -208,7 +208,7 @@ function macrotask() {
   return new Promise((resolve) => setTimeout(resolve, 0));
 }
 
-Deno.test("host guard: both of vid_vsync.js's loops survive a throw", async () => {
+Deno.test("host guard: both of vid_vsync.ts's loops survive a throw", async () => {
   const hadDocument = "document" in globalThis;
   const oldDocument = globalThis.document;
   globalThis.document = { visibilityState: "visible" };

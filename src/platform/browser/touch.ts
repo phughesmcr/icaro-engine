@@ -1,3 +1,4 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Touch controls for mobile devices
 //
 // In game: a floating move stick on the left (nipplejs), drag-to-look on the
@@ -21,7 +22,7 @@ import {
   makeCvarDesc,
 } from "../input_port.ts";
 import { Storage_HasSetting } from "../storage_port.ts";
-import { VID_IsTouchPrimary } from "./vid.js";
+import { VID_IsTouchPrimary } from "./vid.ts";
 import {
   TL_Active,
   TL_AtDefault,
@@ -33,8 +34,8 @@ import {
   TL_HudEdges,
   TL_HudLift,
   TL_MOVABLE,
-} from "./touch_layout.js";
-import { WakeLock_Hold, WakeLock_Release } from "./wake_lock.js";
+} from "./touch_layout.ts";
+import { WakeLock_Hold, WakeLock_Release } from "./wake_lock.ts";
 import { tl_state } from "./touch_layout_state.ts";
 
 const Key_Event = (key, down) => input_port.keyEvent(key, down);
@@ -164,11 +165,11 @@ const gyroFilter = { x: 0, y: 0, outX: 0, outY: 0 }; // Gyro_Filter state
 
 // Layout inputs last applied (re-laid out when a cvar changes)
 let layoutKey = "";
-let layoutVersion = -1; // touch_layout.js's tl_version last applied
+let layoutVersion = -1; // touch_layout.ts's tl_version last applied
 let stickScale = -1; // touch_size and opacity the stick was built for
 let stickOpacity = -1;
 let stickMirror = false; // touch_lefthanded the stick was built for
-let editing = false; // touch_editor.js is open: show every button, take no input
+let editing = false; // touch_editor.ts is open: show every button, take no input
 const _tlButton = { cx: 0, cy: 0, size: 0, hidden: false }; // TL_Button's out
 
 // The HUD the layout was fitted to (Touch_MeasureHud): the screen size and
@@ -295,7 +296,7 @@ const chatButton = {
 const barButtons = [saveButton, loadButton, consoleButton, chatButton];
 tapButtons.push(...barButtons);
 
-// The player's own buttons (touch_layout.js profiles), web-only: each runs a
+// The player's own buttons (touch_layout.ts profiles), web-only: each runs a
 // command like a key binding, a +command held while the finger stays on it.
 // Rebuilt by Touch_SyncCustom when the profile changes.
 const customButtons = [];
@@ -327,7 +328,7 @@ let quickSaveChecked = 0;
 
 /**
  * True on touch-first devices (VID_IsTouchPrimary). Touchscreen laptops and
- * tablets with a trackpad return false; in_web.js switches to touch controls
+ * tablets with a trackpad return false; in_web.ts switches to touch controls
  * when they are actually touched.
  */
 export function Touch_IsMobile() {
@@ -607,7 +608,7 @@ function Touch_Layout() {
     b.el.style.background = "rgba(0, 0, 0, 0.25)";
   }
 
-  // The built-in buttons, from the active layout profile (touch_layout.js)
+  // The built-in buttons, from the active layout profile (touch_layout.ts)
   layoutVersion = tl_state.tl_version;
   for (const d of TL_MOVABLE) {
     const b = Touch_ButtonById(d.id);
@@ -1999,7 +2000,7 @@ function onFullscreenChange() {
 export async function Touch_RequestFullscreen() {
   if (fullscreenActivated || fullscreenPending) return;
 
-  // Meta Quest browser has no page fullscreen (as in in_web.js)
+  // Meta Quest browser has no page fullscreen (as in in_web.ts)
   if (
     typeof navigator !== "undefined" &&
     /OculusBrowser|Quest/i.test(navigator.userAgent || "")
@@ -2108,7 +2109,7 @@ export function Touch_Enable() {
   // Gyro if switched on and already allowed (the iOS prompt waits for a tap)
   Gyro_Update(false);
 
-  // Keep screen on while playing (wake_lock.js takes it back when the page
+  // Keep screen on while playing (wake_lock.ts takes it back when the page
   // is shown again)
   WakeLock_Hold("touch");
 }
@@ -2225,7 +2226,7 @@ export function Touch_SetMenuCallback(callback, getSurface) {
 
 // LAYOUT PROFILES AND CUSTOM BUTTONS
 //
-// Web-only. touch_layout.js keeps the profiles; touch_editor.js edits them
+// Web-only. touch_layout.ts keeps the profiles; touch_editor.ts edits them
 // through the functions below.
 
 /** The built-in button (hold or tap) with element id id, or null */

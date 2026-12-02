@@ -11,7 +11,7 @@ const cmd = await import("../src/core/cmd.ts");
 const cvar = await import("../src/core/cvar.ts");
 const keys = await import("../src/core/keys.ts");
 await import("../src/core/host.ts");
-const input = await import("../src/platform/browser/in_web.js");
+const input = await import("../src/platform/browser/in_web.ts");
 const { cl } = await import("../src/core/client/client.ts");
 const { YAW } = await import("../src/games/quake/quakedef.ts");
 
@@ -88,7 +88,7 @@ function withPad(settings, fn) {
   }
 }
 
-// IN_Init registers in_web.js's cvars. Run it once against a minimal fake
+// IN_Init registers in_web.ts's cvars. Run it once against a minimal fake
 // DOM (as in in_web_input_test.js), then put the globals back.
 function makeElement(tag) {
   return {

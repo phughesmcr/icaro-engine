@@ -783,7 +783,7 @@ export function Con_Scroll(lines) {
   con_state.con_backscroll = bs;
 }
 
-/** CSS pixels at the window top covered by the touch controls; set by touch.js */
+/** CSS pixels at the window top covered by the touch controls; set by touch.ts */
 let con_notify_top_css = 0;
 
 /** Keep the notify lines below `css_px` CSS pixels from the window top */

@@ -52,12 +52,12 @@ import {
   GL_ContextLoss_Reset,
   GL_ContextLost,
   GL_ContextRestored,
-} from "../src/platform/browser/gl_contextloss.js";
+} from "../src/platform/browser/gl_contextloss.ts";
 import {
   URLCfg_Parse,
   URLCfg_Renderer,
 } from "../src/platform/browser/url_config.js";
-import { VID_ParseRenderer } from "../src/platform/browser/vid.js";
+import { VID_ParseRenderer } from "../src/platform/browser/vid.ts";
 
 function assert(cond, msg) {
   if (!cond) throw new Error(msg);

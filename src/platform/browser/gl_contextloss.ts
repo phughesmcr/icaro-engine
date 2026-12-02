@@ -1,3 +1,4 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Web-only: no C counterpart (WinQuake/GLQuake never lost its GPU context).
 //
 // WebGL context loss/restore and WebGPU device loss handling. The browser may

@@ -200,7 +200,7 @@ export function VID_DynResInit() {
 /**
  * Whether dynamic resolution holds at full scale: during a timedemo, while a
  * WebXR session presents, or with vid_vsync 0, whose frames come faster than
- * the display shows them (vid_vsync.js). Sampling those would make it chase
+ * the display shows them (vid_vsync.ts). Sampling those would make it chase
  * host_maxfps at a cost no one sees, and keep their short intervals as the
  * refresh interval after vid_vsync goes back to 1.
  */

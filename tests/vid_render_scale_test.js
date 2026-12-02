@@ -1,10 +1,10 @@
 // VID_ParseRenderScale: the web-only ?scale= option for weak GPUs.
 
-// vid.js alone hits a pre-existing import cycle (render.ts vrect_t TDZ);
+// vid.ts alone hits a pre-existing import cycle (render.ts vrect_t TDZ);
 // load the renderer graph in its safe order first.
 await import("../src/render/gl_rsurf.ts");
 
-const { VID_ParseRenderScale } = await import("../src/platform/browser/vid.js");
+const { VID_ParseRenderScale } = await import("../src/platform/browser/vid.ts");
 const { R_VrectToViewport } = await import("../src/render/gl_rmain.ts");
 
 function assertEqual(actual, expected, message) {

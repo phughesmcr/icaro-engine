@@ -1,7 +1,7 @@
 // Target-neutral storage, settings, host-hidden, and URL-config ports
 // (docs/architecture-plan.md step 11, P5).
 // Decouples core and game modules from browser-only userdata.js, autosave.js,
-// host_hidden.js, url_config.js, and raw localStorage globals, and provides
+// host_hidden.ts, url_config.js, and raw localStorage globals, and provides
 // clean seams for browser, Deno, and desktop backends.
 
 import { Sys_Printf } from "./sys.ts";
@@ -237,7 +237,7 @@ export function Storage_GetStoreOpenerVersion(): number {
   return _customStoreOpenerVersion;
 }
 
-// HOST_HIDDEN PORT (core/game hooks for browser host_hidden.js)
+// HOST_HIDDEN PORT (core/game hooks for browser host_hidden.ts)
 
 export const host_hidden_port: HostHiddenPort = {
   conPrintf: (fmt: string, ...args: unknown[]) => Sys_Printf(fmt, ...args),

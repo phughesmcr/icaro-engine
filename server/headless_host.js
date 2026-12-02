@@ -71,14 +71,14 @@ import {
   vid,
   VID_Init,
   VID_Shutdown,
-} from "../src/platform/browser/vid.js";
+} from "../src/platform/browser/vid.ts";
 import {
   IN_Commands,
   IN_Init,
   IN_RequestPointerLock,
   IN_Shutdown,
   IN_UpdateTouch,
-} from "../src/platform/browser/in_web.js";
+} from "../src/platform/browser/in_web.ts";
 import {
   Autosave_Consume,
   Autosave_OfferDecision,

@@ -103,7 +103,7 @@ export function R_PostprocessPresented() {
 }
 
 /**
- * Web-only (see gl_contextloss.js). The targets' contents are gone after a
+ * Web-only (see gl_contextloss.ts). The targets' contents are gone after a
  * GPU context/device restore; the next frame makes new ones.
  */
 export function R_PostprocessContextRestored() {

@@ -61,7 +61,7 @@ import { cl_state } from "./cl_state.ts";
 
 export { v_blend };
 
-// Lazy-loaded Chase_Update (avoids circular dependency: in_web.js → view.ts → chase.ts → client.ts)
+// Lazy-loaded Chase_Update (avoids circular dependency: in_web.ts → view.ts → chase.ts → client.ts)
 let _Chase_Update = null;
 
 // The view is allowed to move slightly from it's true position for bobbing,

@@ -4,7 +4,7 @@ import { r_state } from "../src/render/r_state.ts";
 
 await import("../src/render/gl_rsurf.ts"); // load the renderer graph first (import cycle)
 const { VID_ComputePixelRatio, vid_dprcap, VID_CheckPixelRatio } = await import(
-  "../src/platform/browser/vid.js"
+  "../src/platform/browser/vid.ts"
 );
 const gl_rmain = await import("../src/render/gl_rmain.ts");
 const THREE = await import("three");

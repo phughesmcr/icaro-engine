@@ -1,14 +1,15 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Touch HUD layout editor
 //
 // Web-only, no C counterpart. An HTML layer over the touch controls (opened
 // with touch_editlayout, or Edit Layout on the Touch Controls page) where the
 // player drags buttons to move them, picks one to resize, hide or bring it
 // back, adds buttons that run any console command, and keeps several layouts
-// as named profiles (touch_layout.js). touch_layout <name> switches profile
+// as named profiles (touch_layout.ts). touch_layout <name> switches profile
 // from the console or a config.
 //
 // While it is open it takes every pointer and key event in the capture phase
-// on window, before in_web.js's document listeners: a mouse click would
+// on window, before in_web.ts's document listeners: a mouse click would
 // otherwise switch the page out of touch mode, and keys typed into a label
 // would reach the game.
 
@@ -37,7 +38,7 @@ import {
   TL_SetButton,
   TL_SetCustom,
   TL_Store,
-} from "./touch_layout.js";
+} from "./touch_layout.ts";
 import {
   Touch_EditTargets,
   Touch_IsInitialized,
@@ -46,7 +47,7 @@ import {
   Touch_Relayout,
   Touch_SetEditing,
   Touch_ShownButton,
-} from "./touch.js";
+} from "./touch.ts";
 
 const Cmd_AddCommand = (name, fn) => input_port.cmdAddCommand(name, fn);
 const Cmd_Argc = () => input_port.cmdArgc();

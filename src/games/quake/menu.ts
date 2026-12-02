@@ -1661,7 +1661,7 @@ function M_GameOptions_Draw() {
   } else if (m_return_reason) {
     M_PrintWhite(0, 160, m_return_reason.substring(0, 40));
   } else if (m_host_in_browser) {
-    // Web addition: a hidden tab slows or stops the room (host_hidden.js)
+    // Web addition: a hidden tab slows or stops the room (host_hidden.ts)
     M_Print(0, 160, "Keep this tab in front and the screen on");
     M_Print(0, 168, "while you host, or the game stalls.");
   }
@@ -2409,14 +2409,14 @@ const touchItems = [
     max: 1,
     step: 0.1,
   },
-  // Web-only: opens the layout editor (touch_editor.js)
+  // Web-only: opens the layout editor (touch_editor.ts)
   {
     label: "           Edit Layout",
     set: () => Cbuf_AddText("touch_editlayout\n"),
     link: true,
   },
   { label: "             Vibration", cvar: "touch_haptics" },
-  // Web-only: the autoaim cone of this browser's own server (touch.js)
+  // Web-only: the autoaim cone of this browser's own server (touch.ts)
   {
     label: "            Aim Assist",
     cvar: "touch_aimassist",
@@ -2661,7 +2661,7 @@ function M_Advanced_Key(key) {
   }
 }
 
-// Opens page i with the rows whose cvars are registered (in_web.js's are
+// Opens page i with the rows whose cvars are registered (in_web.ts's are
 // only registered in the browser) and that apply now
 function M_AdvPage_Open(i) {
   const items = advancedPages[i].items;
@@ -3912,7 +3912,7 @@ function M_UpdateHover() {
 }
 
 /**
- * Ironwail M_Mousemove. in_web.js calls this while a menu is up and the
+ * Ironwail M_Mousemove. in_web.ts calls this while a menu is up and the
  * pointer is not locked: x, y are relative to the element the menu is drawn
  * into, which is w x h CSS pixels.
  */
@@ -3941,7 +3941,7 @@ export function M_Mousemove(x, y, w, h) {
 }
 
 /**
- * in_web.js calls this with the cursor position just before it sends a mouse
+ * in_web.ts calls this with the cursor position just before it sends a mouse
  * button key in a menu (Ironwail's in_sdl.c calls M_Mousemove on button
  * events). Only a K_MOUSE1 sent this way clicks at the mouse position.
  */
@@ -3953,7 +3953,7 @@ export function M_MouseButton(x, y, w, h) {
 /**
  * Touch tap (or, while SCR_ModalMessage is up, mouse click) on the menu.
  * Converts element coordinates to the 320x200 menu space and selects there.
- * fromTouch is true when touch.js passes a finger tap (see M_MenuClick).
+ * fromTouch is true when touch.ts passes a finger tap (see M_MenuClick).
  */
 export function M_TouchInput(
   touchX,

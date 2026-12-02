@@ -16,8 +16,8 @@
 //   ?listen[=<n>]        -listen [n]
 //   ?agent=<mode>        attach the agent API (docs/agent-interface.md)
 //   ?map=<name>          start this map, with ?skill=<0-3>
-//   ?dpr=<n|native>      the renderer's pixel ratio (vid.js)
-//   ?scale=<n>           the 3D view's render scale (vid.js)
+//   ?dpr=<n|native>      the renderer's pixel ratio (vid.ts)
+//   ?scale=<n>           the 3D view's render scale (vid.ts)
 //   ?cfg.<cvar>=<value>  a URL_SAFE client setting (platform/trust.ts) with a
 //                        check in URLCFG_CVARS, for this page load only:
 //                        main.js sets it with Cvar_SetTransient, so it is
@@ -33,7 +33,7 @@
 // parameters never bind keys) and no ?cfg= shorthand (one form to check).
 //
 // Pure: no cvar, DOM or engine state, so it can be tested on its own. Its
-// imports are pure tables and functions used only after import, so vid.js can
+// imports are pure tables and functions used only after import, so vid.ts can
 // import it without an import-cycle problem.
 
 import {
@@ -366,12 +366,12 @@ function URLCfg_ParsePixelRatioValue(raw) {
   return Math.min(4, Math.max(0.5, value));
 }
 
-/** The ?dpr= override (vid.js VID_GetPixelRatio): a number, 'native' or null */
+/** The ?dpr= override (vid.ts VID_GetPixelRatio): a number, 'native' or null */
 export function URLCfg_PixelRatio(params) {
   return URLCfg_ParsePixelRatioValue(params.get("dpr"));
 }
 
-/** The ?scale= render scale (vid.js VID_Init): 0.25 to 1, 1 when absent */
+/** The ?scale= render scale (vid.ts VID_Init): 0.25 to 1, 1 when absent */
 export function URLCfg_RenderScale(params) {
   const value = parseFloat(params.get("scale"));
   if (!Number.isFinite(value)) return 1;
@@ -380,7 +380,7 @@ export function URLCfg_RenderScale(params) {
 
 const RENDERER_BACKENDS = ["webgpu", "webgl"];
 
-/** The ?renderer= backend override (vid.js VID_Init): 'webgpu', 'webgl', or null (auto) */
+/** The ?renderer= backend override (vid.ts VID_Init): 'webgpu', 'webgl', or null (auto) */
 export function URLCfg_Renderer(params) {
   const raw = params.get("renderer");
   if (raw === null) return null;

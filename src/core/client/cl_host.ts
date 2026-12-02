@@ -186,7 +186,7 @@ export function CL_Host_Register(platform = {}) {
       getRealtime,
       developer,
     }) => {
-      // gl_vidnt.c Check_Gamma reads -gamma itself; vid.js takes it as an
+      // gl_vidnt.c Check_Gamma reads -gamma itself; vid.ts takes it as an
       // argument. A missing or non-positive value would turn the palette white
       // (pow(x, 0) is 1; C has the same flaw), so fall back to the default.
       const gammaparm = COM_CheckParm("-gamma");

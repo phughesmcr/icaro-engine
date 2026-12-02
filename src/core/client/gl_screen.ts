@@ -1095,7 +1095,7 @@ export function SCR_UpdateScreen() {
     return; // not initialized yet
   }
 
-  // Web-only: no drawing while the WebGL context is lost (gl_contextloss.js)
+  // Web-only: no drawing while the WebGL context is lost (gl_contextloss.ts)
   if (GL_ContextLost()) {
     return;
   }

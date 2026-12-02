@@ -5,7 +5,7 @@
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../src/render/gl_rsurf.ts");
 
-const webxr = await import("../src/platform/browser/webxr.js");
+const webxr = await import("../src/platform/browser/webxr.ts");
 
 function assert(cond, message) {
   if (cond !== true) throw new Error(message);

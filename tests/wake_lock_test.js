@@ -1,4 +1,4 @@
-// Tests for the shared Screen Wake Lock (src/wake_lock.js): reasons, the
+// Tests for the shared Screen Wake Lock (src/wake_lock.ts): reasons, the
 // pending request, the browser's release on hide and the retake on show.
 
 import {
@@ -8,7 +8,7 @@ import {
   WakeLock_Pending,
   WakeLock_Release,
   WakeLock_SetPlatform,
-} from "../src/platform/browser/wake_lock.js";
+} from "../src/platform/browser/wake_lock.ts";
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

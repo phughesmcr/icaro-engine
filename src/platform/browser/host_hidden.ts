@@ -1,3 +1,4 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Web-only addition: no C equivalent.
 //
 // Keeps a room hosted in this browser (net_rtclobby.js) running while its
@@ -35,9 +36,9 @@
 // No browser global is touched at import time.
 
 import { host_hidden_port } from "../storage_port.ts";
-import { VID_SetDynamicScale } from "./vid.js";
-import { WakeLock_Hold, WakeLock_Release } from "./wake_lock.js";
-import { isXRActive } from "./webxr.js";
+import { VID_SetDynamicScale } from "./vid.ts";
+import { WakeLock_Hold, WakeLock_Release } from "./wake_lock.ts";
+import { isXRActive } from "./webxr.ts";
 
 const Con_Printf = (...args) => host_hidden_port.conPrintf(...args);
 const MSG_WriteByte = (sb, c) => host_hidden_port.msgWriteByte(sb, c);
@@ -77,7 +78,7 @@ export const HOSTSTALL_MIN_IDLE_MS = 4;
  */
 export const HOSTSTALL_RETRY_GAP_MS = 90;
 
-/** The wake lock reason held while hosting (wake_lock.js). */
+/** The wake lock reason held while hosting (wake_lock.ts). */
 export const HOSTHIDDEN_WAKE_REASON = "host";
 
 /** The console warning when a room starts in this tab. */
