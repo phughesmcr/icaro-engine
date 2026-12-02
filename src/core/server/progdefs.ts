@@ -79,7 +79,7 @@ export const globalvars_t_fields = [
 // globalvars_t - proxy object that reads/writes pr_globals directly
 // Provides property access like C: pr_global_struct->time
 export class globalvars_t {
-  _globals: EdictFieldAccessor;
+  declare _globals: EdictFieldAccessor;
 
   constructor(pr_globals: EdictFieldAccessor) {
     this._globals = pr_globals;
@@ -545,7 +545,7 @@ export const ENTVARS_COUNT = 105;
 // entvars_t - proxy for accessing entity variable fields
 // backed by the edict's fields array (Int32Array / Float32Array overlay)
 export class entvars_t {
-  _fields: EdictFieldAccessor;
+  declare _fields: EdictFieldAccessor;
 
   constructor(fields: EdictFieldAccessor) {
     // fields is a pr_globals-like accessor for this edict's field data

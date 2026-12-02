@@ -71,27 +71,28 @@ export type cvar_completion_t = (variable: cvar_t, partial: string) => void;
  * (platform/vid_state.ts), which becomes a cvar_t when it is registered. A
  * CvarDesc may leave out the optional fields below, and registration leaves
  * them out too: every reader takes a missing one as false (or no completion).
- * Fields are declared in the order the constructor assigns them.
+ * The fields are `declare`d (no emitted class fields), so the object's layout
+ * is the one the constructor builds, as before it was typed.
  */
 export class cvar_t {
-  name: string;
-  string: string;
+  declare name: string;
+  declare string: string;
   /** set to true to cause it to be saved to vars.rc */
-  archive?: boolean;
+  declare archive?: boolean;
   /** notifies players when changed */
-  server?: boolean;
+  declare server?: boolean;
   /** platform/trust.ts: SERVER_OK, URL_SAFE */
-  flags: number;
-  value: number;
+  declare flags: number;
+  declare value: number;
   /** johnfitz: the value "reset" restores, set by Cvar_RegisterVariable */
-  default_string: string | null;
+  declare default_string: string | null;
   /** Quakespasm-Spiked's CVAR_USERDEFINED: made by set or seta (Cvar_Create) */
-  userdefined?: boolean;
+  declare userdefined?: boolean;
   /** Quakespasm-Spiked's CVAR_SETA: seta archived it, so the config says seta */
-  seta?: boolean;
-  next: cvar_t | null;
+  declare seta?: boolean;
+  declare next: cvar_t | null;
   /** Ironwail: console tab completion of values (Cvar_SetCompletion) */
-  completion?: cvar_completion_t | null;
+  declare completion?: cvar_completion_t;
 
   constructor(
     name: string,
@@ -110,7 +111,6 @@ export class cvar_t {
     this.userdefined = false;
     this.seta = false;
     this.next = null;
-    this.completion = null;
   }
 }
 

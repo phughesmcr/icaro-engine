@@ -64,15 +64,15 @@ export const MAX_ENT_LEAFS = 16;
 // EdictFieldAccessor - provides typed access to an ArrayBuffer region
 // Used for both pr_globals and per-edict field data.
 export class EdictFieldAccessor {
-  _buffer: ArrayBuffer;
+  declare _buffer: ArrayBuffer;
   /** starting byte offset in _buffer */
-  _byteOffset: number;
+  declare _byteOffset: number;
   /** number of 32-bit slots */
-  _length: number;
-  _floatView: Float32Array;
-  _intView: Int32Array;
+  declare _length: number;
+  declare _floatView: Float32Array;
+  declare _intView: Int32Array;
   /** lazily allocated cache of getVector views, by slot */
-  _vectors: (Float32Array | null)[] | null;
+  declare _vectors: (Float32Array | null)[] | null;
 
   constructor(buffer: ArrayBuffer, byteOffset: number, length: number) {
     this._buffer = buffer;
@@ -138,27 +138,30 @@ export class EdictFieldAccessor {
 
 // edict_t - entity dictionary entry
 export class edict_t {
+  // The fields here and in EdictFieldAccessor are `declare`d: emitted class
+  // fields start as undefined, which widens V8's field representations, and
+  // the server reads these on every frame.
   /** entity number (replaces pointer arithmetic) */
-  index: number;
-  free: boolean;
+  declare index: number;
+  declare free: boolean;
   /** linked to a division node or leaf */
-  area: link_t;
-  num_leafs: number;
-  leafnums: Int32Array;
-  baseline: entity_state_t;
+  declare area: link_t;
+  declare num_leafs: number;
+  declare leafnums: Int32Array;
+  declare baseline: entity_state_t;
   /** sv.time when the object was freed */
-  freetime: number;
+  declare freetime: number;
   /** johnfitz -- ENTALPHA_* byte, from the "alpha" key or field */
-  alpha: number;
-  _fieldBuffer: ArrayBuffer;
-  _fieldAccessor: EdictFieldAccessor;
+  declare alpha: number;
+  declare _fieldBuffer: ArrayBuffer;
+  declare _fieldAccessor: EdictFieldAccessor;
   /** the accessor's views, for the interpreter's field opcodes */
-  _intView: Int32Array;
-  _floatView: Float32Array;
+  declare _intView: Int32Array;
+  declare _floatView: Float32Array;
   /** C exported fields from progs (entvars_t) */
-  v: entvars_t;
+  declare v: entvars_t;
   /** slots of field data, for clearing and ED_GrowEdicts */
-  _entityfields: number;
+  declare _entityfields: number;
 
   constructor(index: number, entityfields: number) {
     this.index = index;
