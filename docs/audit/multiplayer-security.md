@@ -15,8 +15,8 @@ deadline included) and S8 notes at `409254d`, and the S1 note since #348 at
 `a04d782` (2026-12-02). The rest of this file is the older snapshot.
 
 - S1 is fixed (#258): a remote host's `stuffcmd` runs only the commands in
-  `cmd_server_allowed` (`src/core/cmd.js`), which differs from the list
-  recommended below, and the cvars it changes are not saved and are restored on
+  `cmd_server_allowed` (`src/core/cmd.js`), which differs from the list this
+  audit recommended, and the cvars it changes are not saved and are restored on
   disconnect. Only the player's own local server is trusted, and demos aren't.
   Not tried in a live room. The threat model's "Malicious host" row is now gated
   by this. Since #348 the list is the `SERVER_OK` flag set where each command or
@@ -24,11 +24,11 @@ deadline included) and S8 notes at `409254d`, and the S1 note since #348 at
 - Netcode, reconnect: browser-hosted rooms are retried too (#239). Since #317 a
   client that leaves a remote server to download its map rejoins with the same
   bounded retries, not one `connect`. #315's check
-  (`../browser-check-2026-11-28.md`) had a room guest stay dropped after 2 of 5
-  `changelevel`s that needed a download, between two tabs of one pane over a
-  local lobby. #317 didn't reproduce that natural failure and its cause is
-  unknown; it showed a retry getting in after an injected one. No real network
-  was tried.
+  (`../archive/browser-check-2026-11-28.md`) had a room guest stay dropped after
+  2 of 5 `changelevel`s that needed a download, between two tabs of one pane
+  over a local lobby. #317 didn't reproduce that natural failure and its cause
+  is unknown; it showed a retry getting in after an injected one. No real
+  network was tried.
 - Netcode, connect: since #330 a disconnect cancels a connect in flight and ends
   the retries. WebRTC is aborted at once; WebTransport and WebSocket run to
   their own deadline, and a late socket is closed. Since #329 a room host waits
@@ -51,10 +51,10 @@ deadline included) and S8 notes at `409254d`, and the S1 note since #348 at
   pane). #321 addresses it: the Worker ticks a shown host too, and runs frames
   while its animation loop is stalled (outside WebXR). Tried in the app's pane
   with synthetic throttling only, not with real occlusion in a normal browser;
-  its other limits are in `../browser-check-2026-11-28.md`, follow-up 4.
+  its other limits are in `../archive/browser-check-2026-11-28.md`, follow-up 4.
 - S4: done (#294). Guests can't `kick` or `pause`, cheats need
   `sv_guestcheats 1` (never in deathmatch), and chat and name changes are
-  limited as in QuakeWorld, not by the token bucket suggested below. #315's
+  limited as in QuakeWorld, not by the token bucket this audit suggested. #315's
   check tried those limits in a room between two tabs of one pane over a local
   lobby, with the host tab's hidden state faked, and they held; in deathmatch a
   guest's `kick` and cheats are refused with no message. The alias bypass,
@@ -88,6 +88,9 @@ deadline included) and S8 notes at `409254d`, and the S1 note since #348 at
   pak, so the shareware SHA-256 pin is gone (#270). The CSP nonce merged (#238).
 - The URL config design is built in `src/platform/browser/url_config.js` (#276),
   without `?bind.` or the `?cfg=` shorthand; its header gives the departures.
+- Findings that are fully done were cut to one line each at `3ab989a`
+  (2026-12-02); `git show 3ab989a:docs/audit/multiplayer-security.md` has the
+  full text.
 - The other findings weren't rechecked.
 
 ## Summary
@@ -111,40 +114,9 @@ big gaps are about trust, not transport:
 
 ### S1 (High) A host can run any console command on joiners
 
-- Evidence: `src/core/client/cl_parse.js:1470-1482` (`CL_ParseStuffText` calls
-  `Cbuf_AddText` with whole lines; comment at `:1469` says Ironwail's filtering
-  is "not ported"). `Cmd_ExecuteString` (`src/core/cmd.js:310`) has no source
-  check for the client side. About 150 commands exist (list from
-  `Cmd_AddCommand`).
-- What a hostile host can do to a joiner:
-  - `bind`, `unbindall`, `alias`, then the saved config persists them:
-    `Host_WriteConfiguration` (`src/host.js:1130` at `2798ac9`) writes bindings
-    and archived cvars to `localStorage`, and `Host_Init` re-runs that text with
-    `Cbuf_AddText(savedConfig)` (`src/core/host.js:558-566`). So grief survives
-    reload (`bind w quit`, `sensitivity 0`, `name`, `unbind` movement keys).
-  - `connect "<other server>"` (redirect), `disconnect`, `quit`, `map`,
-    `load`/`save` (overwrites the player's `localStorage` saves), `resetcfg`,
-    `record`/`stop` (triggers a file download,
-    `src/core/client/cl_demo.js:259`), `screenshot` (download,
-    `src/core/client/gl_screen.js:996`), `say`/`name` (impersonation), `exec` of
-    any local cfg, `host_timescale`, `fov`, `developer`, `listen`/`maxplayers`.
-  - No remote code execution and no data theft path was found: there is no
-    command that reads cookies, makes arbitrary `fetch` calls with a host-chosen
-    URL, or writes outside `localStorage`. Impact is grief, redirect and
-    persistence, not compromise.
-- Effort: M. Recommendation: in `CL_ParseStuffText`, when connected to a
-  non-local, non-demo server, run each line through a client-side stuffcmd
-  allowlist before `Cbuf_AddText`. Keep what real QuakeC uses: `bf`, `v_cshift`,
-  `cd`, `play`, `playvol`, `stopsound`, `centerview`, `fog`, `sky`, `skybox`,
-  `vibrate`, `echo`, `reconnect`, `name`/`color` (own), `impulse`, `cl_*`-less
-  cvars that mods set (`r_*` effects, `viewsize`), and `+attack`/`-attack` style
-  button commands. Drop `bind`, `unbind*`, `alias`, `exec`, `connect`, `quit`,
-  `map`, `save*`, `load*`, `record`, `screenshot`, `resetcfg`,
-  `writeconfig`-class commands, `playdemo`, `startdemos`, and all
-  non-allowlisted cvars. Print dropped lines at `developer 1`. Also mark that
-  cvar writes from stuffcmd never reach `Host_WriteConfiguration` (a "session"
-  write list). Overlap: none of the open PRs touch `cl_parse.js` as far as the
-  titles show **[unverified]**.
+**Done (#258, #348):** a remote host's `stuffcmd` runs only the commands and
+cvars flagged `SERVER_OK` (`src/platform/trust.ts`), and the cvars it changes
+aren't saved; see the status above for its limits.
 
 ### S2 (High) Phone host dies when the tab is hidden; no wake lock
 
@@ -203,27 +175,9 @@ big gaps are about trust, not transport:
 
 ### S4 (Medium) Any joiner has more power than a guest should
 
-- `clc_stringcmd` allowlist (`src/core/server/sv_user.js:617-654`) is faithful
-  to id, but in a listen room every joiner is a stranger to the host:
-  - `kick` is allowed unless `deathmatch` is set (`src/core/host_cmd.js:1115`).
-    Browser-hosted coop rooms run `deathmatch 0`
-    (`src/games/quake/room_rules.js`, `Room_ApplyGameOptions`), so a joiner can
-    `kick` others, probably the host's own slot too **[unverified: not run]**.
-  - `pause` is allowed while `pausable 1` (default, `src/core/host.js:198`): any
-    joiner can freeze the room.
-  - `give`, `god`, `noclip`, `fly`, `notarget` are gated only by `deathmatch`
-    (`:770-884`), so in a coop room they are cheats open to all (`sv_cheats` is
-    not consulted on this path; check against the C).
-  - No rate limit on `say`, `name`, `color` or `tell`; each `name` change is
-    broadcast to all clients, so one joiner can flood everyone's bandwidth. Only
-    queue length is capped (`MAX_PENDING_MESSAGES` 1024,
-    `server/net_websocket_server.ts:153`,
-    `src/platform/browser/net_webrtc.js:98`).
-- Effort: S-M. Recommendation: for non-local clients, a per-client token bucket
-  on `clc_stringcmd` (for example 4 per second, burst 10); reject `kick`,
-  `pause`, `give`, cheats from non-host clients regardless of deathmatch
-  (host-only through a flag set in the room rules); keep faithful behaviour for
-  single player and the local client.
+**Done (#294, #322):** guests can't `kick` or `pause`, cheats need
+`sv_guestcheats 1`, and chat, name and colour changes are rate-limited; see the
+status above for its limits.
 
 ### S5 (Medium) TURN credentials can be farmed
 
