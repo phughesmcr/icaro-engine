@@ -86,7 +86,10 @@ export interface RendererLike {
     width?: number;
     height?: number;
     style?: { imageRendering?: string };
+    /** HTMLCanvasElement.toDataURL (the screenshot command) */
+    toDataURL?: (type: string) => string;
   } | null;
+
   xr?: RendererXRLike | null;
   backend?: RendererBackendLike | null;
   onDeviceLost?: ((info: RendererDeviceLostInfo) => void) | null;

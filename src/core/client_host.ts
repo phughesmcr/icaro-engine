@@ -49,7 +49,8 @@ export interface ClientState {
   readonly levelname: string;
   readonly stats: Int32Array;
   intermission: number;
-  paused: boolean;
+  /** a qboolean: svc_setpause stores the byte it reads (cl_parse.ts) */
+  paused: boolean | number;
   /** host_cmd.c's viewthing commands swap a model in */
   readonly model_precache: (model_t | null)[];
 }
