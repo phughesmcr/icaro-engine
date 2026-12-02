@@ -1,4 +1,3 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: QuakeSpasm Quake/gl_rmain.c (GLSLGamma_GammaCorrect) and
 // Ironwail Quake/gl_shaders.h (postprocess_fragment_shader) and gl_rmain.c
 // (R_Postprocess); r_softemu's palette table is gl_softemu.ts
@@ -17,6 +16,7 @@
 // canvas (as is, when only r_waterwarp wanted the target).
 
 import * as THREE from "three";
+import type { NodeMaterial } from "three/webgpu";
 import {
   isXRActive,
   VID_RegisterContextRestoredHook,
@@ -24,6 +24,7 @@ import {
 } from "../platform/vid_state.ts";
 import { gl_polyblend, r_waterwarp } from "./glquake.ts";
 import {
+  type GammaUniforms,
   GL_CreateGammaMaterial,
   GL_CreateGammaUniforms,
 } from "./gl_materials.ts";
@@ -41,22 +42,25 @@ import {
 } from "./gl_postprocess.ts";
 import { r_bound } from "../core/r_bind.ts";
 
+interface GammaPass {
+  scene: THREE.Scene;
+  camera: THREE.OrthographicCamera;
+  uniforms: GammaUniforms;
+  mesh: THREE.Mesh;
+  // Ironwail glprogs.postprocess[PALETTIZE]: 0 none, 1 dithered, 2 plain
+  materials: [NodeMaterial, NodeMaterial, NodeMaterial];
+}
+
 // Created on first use
-let gammaScene = null;
-let gammaCamera = null;
-let gammaUniforms = null;
-let gammaMaterial = null;
-let gammaMesh = null;
-// Ironwail glprogs.postprocess[PALETTIZE]: 0 none, 1 dithered, 2 plain
-const gammaMaterials = [null, null, null];
+let gammaPass: GammaPass | null = null;
 
 /** The exponent the pass applies for a gamma value: 1 when it isn't above 0. */
-export function R_GammaValue(gamma) {
+export function R_GammaValue(gamma: number): number {
   return gamma > 0 ? gamma : 1;
 }
 
 /** QuakeSpasm's q_min( 2.0f, q_max( 1.0f, vid_contrast.value ) ). */
-export function R_ContrastValue(contrast) {
+export function R_ContrastValue(contrast: number): number {
   if (!(contrast > 1)) return 1;
   return contrast < 2 ? contrast : 2;
 }
@@ -65,30 +69,38 @@ export function R_ContrastValue(contrast) {
  * QuakeSpasm GLSLGamma_GammaCorrect: "if (vid_gamma.value == 1 &&
  * vid_contrast.value == 1) return;"
  */
-export function R_GammaActive(gamma, contrast) {
+export function R_GammaActive(gamma: number, contrast: number): boolean {
   return R_GammaValue(gamma) !== 1 || R_ContrastValue(contrast) !== 1;
 }
 
-function R_GammaCreate() {
-  gammaScene = new THREE.Scene();
-  gammaCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+function R_GammaCreate(): GammaPass {
+  const uniforms = GL_CreateGammaUniforms();
+  const materials: GammaPass["materials"] = [
+    GL_CreateGammaMaterial(0, uniforms),
+    GL_CreateGammaMaterial(1, uniforms),
+    GL_CreateGammaMaterial(2, uniforms),
+  ];
 
-  gammaUniforms = GL_CreateGammaUniforms();
-  gammaMaterials[0] = GL_CreateGammaMaterial(0, gammaUniforms);
-  gammaMaterials[1] = GL_CreateGammaMaterial(1, gammaUniforms);
-  gammaMaterials[2] = GL_CreateGammaMaterial(2, gammaUniforms);
-  gammaMaterial = gammaMaterials[0];
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), materials[0]);
+  mesh.frustumCulled = false;
+  const scene = new THREE.Scene();
+  scene.add(mesh);
 
-  gammaMesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), gammaMaterial);
-  gammaMesh.frustumCulled = false;
-  gammaScene.add(gammaMesh);
+  gammaPass = {
+    scene,
+    camera: new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1),
+    uniforms,
+    mesh,
+    materials,
+  };
+  return gammaPass;
 }
 
 /**
  * Web-only (see gl_contextloss.ts). The palette table is rebuilt after a GPU
  * context/device restore.
  */
-export function R_GammaContextRestored() {
+export function R_GammaContextRestored(): void {
   R_SoftEmuContextRestored();
 }
 
@@ -98,7 +110,7 @@ export function R_GammaContextRestored() {
  * r_softemu), or r_waterwarp 1, whose warp waits on R_MarkLeaves to know if
  * the eye is in a liquid. Never in WebXR.
  */
-export function R_PostprocessWanted() {
+export function R_PostprocessWanted(): boolean {
   if (isXRActive()) return false;
   if (r_bound.r_frame === null) return false;
   return R_GammaActive(r_bound.r_frame.v_gamma, r_bound.r_frame.v_contrast) ||
@@ -112,7 +124,7 @@ VID_RegisterContextRestoredHook(R_GammaContextRestored);
  * Ironwail R_WarpScaleView: with r_softemu the view blend is applied to the
  * palette by this pass (GLPalette_Postprocess), not drawn by R_PolyBlend.
  */
-export function R_PostprocessOwnsBlend() {
+export function R_PostprocessOwnsBlend(): boolean {
   return R_SoftEmuActive() !== 0 && isXRActive() === false;
 }
 
@@ -123,7 +135,7 @@ export function R_PostprocessOwnsBlend() {
  * NodeMaterial, in the viewport R_SetupGL left set. With gamma and contrast
  * at 1 and no r_softemu the pass draws the view as is.
  */
-export function R_GammaCorrect() {
+export function R_GammaCorrect(): void {
   if (
     vid_state.renderer === null || r_bound.r_frame === null ||
     R_PostprocessPending() === false
@@ -131,11 +143,11 @@ export function R_GammaCorrect() {
     return;
   }
 
-  if (gammaScene === null) {
-    R_GammaCreate();
-  }
+  const pass = gammaPass === null ? R_GammaCreate() : gammaPass;
+  const gammaUniforms = pass.uniforms;
 
-  gammaUniforms.gammaTexNode.value = R_PostprocessSource();
+  // the view is pending (checked above), so it has a source texture
+  gammaUniforms.gammaTexNode.value = R_PostprocessSource()!;
   gammaUniforms.uGammaValue.value = R_GammaValue(r_bound.r_frame.v_gamma);
   gammaUniforms.uContrastValue.value = R_ContrastValue(
     r_bound.r_frame.v_contrast,
@@ -143,8 +155,7 @@ export function R_GammaCorrect() {
 
   // Ironwail R_Postprocess: variant q_min (softemu, 2)
   const softemu = R_SoftEmuActive();
-  gammaMaterial = gammaMaterials[softemu < 2 ? softemu : 2];
-  gammaMesh.material = gammaMaterial;
+  pass.mesh.material = pass.materials[softemu < 2 ? softemu : 2];
   if (softemu !== 0) {
     gammaUniforms.paletteLutTexNode.value = R_SoftEmuLookupTable(
       vid_state.renderer,
@@ -168,7 +179,7 @@ export function R_GammaCorrect() {
 
   const autoClear = vid_state.renderer.autoClear;
   vid_state.renderer.autoClear = false;
-  vid_state.renderer.render(gammaScene, gammaCamera);
+  vid_state.renderer.render(pass.scene, pass.camera);
   vid_state.renderer.autoClear = autoClear;
   R_PostprocessPresented();
 }

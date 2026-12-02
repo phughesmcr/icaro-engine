@@ -1,4 +1,3 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Not in C. The three.js implementation of the Renderer port
 // (docs/engine-interfaces.md 2.1 to 2.5): one object over the existing
 // renderer modules, which the client reaches only through the port. Only
@@ -38,9 +37,14 @@ import { R_GammaCorrect } from "./gl_gamma.ts";
 import { DynRes_Held, VID_DynResFrame } from "../core/vid_dynres.ts";
 import { isXRActive, vid_vsync } from "../platform/vid_state.ts";
 import { r_state } from "./r_state.ts";
+import type {
+  ParticleSink,
+  Renderer,
+  RenderFeedback,
+  RenderSession,
+} from "../core/render_port.ts";
 
-/** @type {import("../core/render_port.ts").RenderSession} */
-const session = {
+const session: RenderSession = {
   newMap: R_NewMap,
   clearMemory: D_FlushCaches,
   warmup: (frame) => R_WarmupStart(r_bound.r_world, frame.fog),
@@ -51,8 +55,7 @@ const session = {
   setDebugServer: R_SetDebugServer,
 };
 
-/** @type {import("../core/render_port.ts").ParticleSink} */
-const particles = {
+const particles: ParticleSink = {
   runParticleEffect: R_RunParticleEffect,
   rocketTrail: R_RocketTrail,
   entityParticles: R_EntityParticles,
@@ -64,8 +67,7 @@ const particles = {
   clear: R_ClearParticles,
 };
 
-/** @type {import("../core/render_port.ts").RenderFeedback} */
-const feedback = {
+const feedback: RenderFeedback = {
   r_origin,
   vpn,
   vright,
@@ -75,14 +77,15 @@ const feedback = {
   },
 };
 
-/** @type {import("../core/render_port.ts").Renderer} */
-const renderer = {
+const renderer: Renderer = {
   bind: R_BindScene,
   init() {
     // gl_rmisc.c R_Init: registers the model uploader (GL_ModelUpload_Init),
     // the renderer cvars and commands, and builds the scene and camera.
     R_Init();
   },
+  // @ts-expect-error: self-expiring, until 5T17 types gl_model_upload.ts (its
+  // loadTexture returns a DataTexture, not the GpuTexture brand)
   models: GL_ModelUploader,
   session,
   particles,

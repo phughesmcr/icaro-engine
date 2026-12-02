@@ -1,4 +1,3 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Mirror surfaces -- Three.js port of GLQuake's R_Mirror (gl_rmain.c) and
 // R_MirrorChain (gl_rsurf.c).
 //
@@ -20,19 +19,38 @@
 
 import * as THREE from "three";
 import { RenderTarget } from "three/webgpu";
-import { GL_CreateMirrorMaterial } from "./gl_materials.ts";
+import {
+  GL_CreateMirrorMaterial,
+  type MirrorNodeMaterial,
+} from "./gl_materials.ts";
+import type { RendererLike } from "../platform/vid_state.ts";
+import type { mplane_t } from "../core/mod_types.ts";
+import type { MirrorItem } from "./gl_rsurf.ts";
+
+/** A column-major matrix, vector or plane: plain, Float32 or Float64 array. */
+type NumArray = number[] | Float32Array | Float64Array;
+
+/** vid_state's renderer, which three's WebGPURenderer also gives a depth range. */
+interface MirrorRenderer extends RendererLike {
+  coordinateSystem?: number;
+}
 
 // Gate
 
 // True when a mirror pass should run. GLQuake runs it for r_mirroralpha != 1;
 // values above 1 mean nothing, so only < 1 counts. No pass under WebXR.
-export function R_MirrorGate(alpha, xrActive) {
+export function R_MirrorGate(alpha: number, xrActive: boolean): boolean {
   return xrActive !== true && alpha < 1;
 }
 
 // Reflection maths. A plane is normal . p = dist, normal unit length.
 
-export function R_ReflectPoint(out, p, normal, dist) {
+export function R_ReflectPoint(
+  out: NumArray,
+  p: NumArray,
+  normal: NumArray,
+  dist: number,
+): NumArray {
   const d = normal[0] * p[0] + normal[1] * p[1] + normal[2] * p[2] - dist;
   out[0] = p[0] - 2 * d * normal[0];
   out[1] = p[1] - 2 * d * normal[1];
@@ -40,7 +58,11 @@ export function R_ReflectPoint(out, p, normal, dist) {
   return out;
 }
 
-export function R_ReflectVector(out, v, normal) {
+export function R_ReflectVector(
+  out: NumArray,
+  v: NumArray,
+  normal: NumArray,
+): NumArray {
   const d = normal[0] * v[0] + normal[1] * v[1] + normal[2] * v[2];
   out[0] = v[0] - 2 * d * normal[0];
   out[1] = v[1] - 2 * d * normal[1];
@@ -59,7 +81,12 @@ const _mcFwd = new Float64Array(3);
 // forward x up to keep a proper rotation (the image comes out flipped, which
 // the projective texture lookup in the mirror shader undoes).
 // cam is a column-major camera world matrix: x = right, y = up, z = -forward.
-export function R_MirrorCameraWorld(out, cam, normal, dist) {
+export function R_MirrorCameraWorld(
+  out: NumArray,
+  cam: NumArray,
+  normal: NumArray,
+  dist: number,
+): NumArray {
   _mcPos[0] = cam[12];
   _mcPos[1] = cam[13];
   _mcPos[2] = cam[14];
@@ -98,7 +125,7 @@ export function R_MirrorCameraWorld(out, cam, normal, dist) {
 }
 
 // Rigid-body inverse of a column-major matrix with orthonormal axes.
-export function R_RigidInverse(out, m) {
+export function R_RigidInverse(out: NumArray, m: NumArray): NumArray {
   out[0] = m[0];
   out[1] = m[4];
   out[2] = m[8];
@@ -121,7 +148,12 @@ export function R_RigidInverse(out, m) {
 // Express the world plane (normal . p = dist, kept side positive) in camera
 // space as [ a, b, c, d ] with a*x + b*y + c*z + d >= 0 on the kept side.
 // view is the column-major world->camera matrix.
-export function R_PlaneToCameraSpace(out, normal, dist, view) {
+export function R_PlaneToCameraSpace(
+  out: NumArray,
+  normal: NumArray,
+  dist: number,
+  view: NumArray,
+): NumArray {
   const nx = view[0] * normal[0] + view[4] * normal[1] + view[8] * normal[2];
   const ny = view[1] * normal[0] + view[5] * normal[1] + view[9] * normal[2];
   const nz = view[2] * normal[0] + view[6] * normal[1] + view[10] * normal[2];
@@ -145,11 +177,11 @@ export function R_PlaneToCameraSpace(out, normal, dist, view) {
 // THREE.Reflector. zeroToOne is for a projection with a 0..1 depth range
 // (THREE.WebGPUCoordinateSystem); the default is GL's -1..1.
 export function R_ObliqueProjection(
-  proj,
-  clipPlane,
+  proj: NumArray,
+  clipPlane: NumArray,
   bias = 0,
   zeroToOne = false,
-) {
+): NumArray {
   // the far corner of the view volume opposite the clip plane, in camera
   // space; the same for both depth ranges
   const qx = (Math.sign(clipPlane[0]) + proj[8]) / proj[0];
@@ -175,11 +207,11 @@ export function R_ObliqueProjection(
 // (Golden Rule #4): R_MirrorPass and R_MirrorCleanup allocate nothing after
 // the first frame, except when a map has more visible mirror surfaces than
 // any frame before it, which grows the pools below.
-let _target = null;
-let _material = null;
-let _group = null;
-let _virtualCamera = null;
-let _viewport = null; // THREE.Vector4 for renderer.getViewport
+let _target: RenderTarget | null = null;
+let _material: MirrorNodeMaterial | null = null;
+let _group: THREE.Group | null = null;
+let _virtualCamera: THREE.PerspectiveCamera | null = null;
+let _viewport: THREE.Vector4 | null = null; // for renderer.getViewport
 const _textureMatrix = new THREE.Matrix4(); // the overlay's textureMatrix uniform
 const _keepNormal = new Float64Array(3);
 const _clipPlane = new Float64Array(4);
@@ -188,21 +220,21 @@ const _clipPlane = new Float64Array(4);
 // their surface's geometry for the frame and give it back in R_MirrorCleanup
 // (pointing at _emptyGeometry), so a disposed geometry from an earlier map
 // (R_ClearMirrors) is never kept alive by the pool.
-const _meshes = [];
-let _emptyGeometry = null;
+const _meshes: THREE.Mesh[] = [];
+let _emptyGeometry: THREE.BufferGeometry | null = null;
 
 // Undo list for the frame in progress: mirror instances hidden in the world
 // batches, with their previous visibility. _restoreCount is -1 when there is
 // nothing to undo.
-const _restoreBatch = [];
-const _restoreId = [];
-const _restoreVisible = [];
+const _restoreBatch: (THREE.BatchedMesh | null)[] = [];
+const _restoreId: number[] = [];
+const _restoreVisible: boolean[] = [];
 let _restoreCount = -1;
 
 // Objects hidden for the reflection render only.
-const _hidden = [];
+const _hidden: (THREE.Object3D | null)[] = [];
 
-function _ensureTarget(w, h) {
+function _ensureTarget(w: number, h: number): RenderTarget {
   if (_target !== null && (_target.width !== w || _target.height !== h)) {
     _target.dispose();
     _target = null;
@@ -220,54 +252,42 @@ function _ensureTarget(w, h) {
   return _target;
 }
 
-function _ensureOverlay() {
-  if (_material === null) {
-    _material = GL_CreateMirrorMaterial(_textureMatrix);
-  }
-
-  if (_emptyGeometry === null) {
-    _emptyGeometry = new THREE.BufferGeometry();
-  }
-
-  if (_group === null) {
-    _group = new THREE.Group();
-    _group.name = "quake_mirror";
-  }
-}
-
 // Render the reflected scene and put the mirror overlay into the scene.
 // items: [ { geom, texture, batch, instanceId } ] for the visible mirror
 // surfaces on `plane` ({ normal, dist }). hide: objects to hide in the
 // reflection (the view weapon). Call R_MirrorCleanup after the main render.
 // Returns false when nothing was drawn.
 export function R_MirrorPass(
-  renderer,
-  scene,
-  camera,
-  plane,
-  items,
-  alpha,
-  hide,
-) {
+  renderer: MirrorRenderer,
+  scene: THREE.Scene,
+  camera: THREE.PerspectiveCamera,
+  plane: mplane_t | null,
+  items: MirrorItem[],
+  alpha: number,
+  hide: (THREE.Object3D | null | undefined)[],
+): boolean {
   if (items.length === 0) {
     return false;
   }
+
+  // the caller sets mirror_plane with mirror (gl_rsurf.ts), as C reads it
+  const mplane = plane!;
 
   camera.updateMatrixWorld();
   const cam = camera.matrixWorld.elements;
 
   // keep the side of the plane the viewer is on
-  const side = plane.normal[0] * cam[12] + plane.normal[1] * cam[13] +
-    plane.normal[2] * cam[14] - plane.dist;
+  const side = mplane.normal[0] * cam[12] + mplane.normal[1] * cam[13] +
+    mplane.normal[2] * cam[14] - mplane.dist;
   if (Math.abs(side) < 0.5) {
     return false; // eye on the plane, nothing sensible to reflect
   }
 
   const sgn = side > 0 ? 1 : -1;
-  _keepNormal[0] = plane.normal[0] * sgn;
-  _keepNormal[1] = plane.normal[1] * sgn;
-  _keepNormal[2] = plane.normal[2] * sgn;
-  const keepDist = plane.dist * sgn;
+  _keepNormal[0] = mplane.normal[0] * sgn;
+  _keepNormal[1] = mplane.normal[1] * sgn;
+  _keepNormal[2] = mplane.normal[2] * sgn;
+  const keepDist = mplane.dist * sgn;
 
   // virtual camera
   if (_virtualCamera === null) {
@@ -333,8 +353,8 @@ export function R_MirrorPass(
 
   const vp = renderer.getViewport(_viewport);
   const ratio = renderer.getPixelRatio();
-  const w = Math.max(1, Math.min(4096, Math.round(vp.width * ratio)));
-  const h = Math.max(1, Math.min(4096, Math.round(vp.height * ratio)));
+  const w = Math.max(1, Math.min(4096, Math.round(vp.width! * ratio)));
+  const h = Math.max(1, Math.min(4096, Math.round(vp.height! * ratio)));
   const target = _ensureTarget(w, h);
 
   // hide the real mirror surfaces and the objects that don't belong in a reflection
@@ -364,7 +384,7 @@ export function R_MirrorPass(
   renderer.setRenderTarget(prevTarget);
 
   for (let i = 0; i < numHidden; i++) {
-    _hidden[i].visible = true;
+    _hidden[i]!.visible = true; // slots below numHidden are set
     _hidden[i] = null;
   }
 
@@ -374,20 +394,31 @@ export function R_MirrorPass(
   // Both R_BlendLightmaps calls (gl_rsurf.c R_DrawBrushModel :1169 and
   // R_DrawWorld :1336) have already run for the frame, and the next
   // R_DrawWorld clears the chains, so the overlay is never lightmapped.
-  _ensureOverlay();
+  const material = _material === null ?
+    (_material = GL_CreateMirrorMaterial(_textureMatrix)) :
+    _material;
+  const emptyGeometry = _emptyGeometry === null ?
+    (_emptyGeometry = new THREE.BufferGeometry()) :
+    _emptyGeometry;
+  let group = _group;
+  if (group === null) {
+    group = _group = new THREE.Group();
+    group.name = "quake_mirror";
+  }
 
-  // there is only ever one mirror texture
-  _material.userData.diffuseTexNode.value = items[0].texture;
-  _material.userData.reflectionTexNode.value = target.texture;
-  _material.userData.uAlpha.value = alpha;
+  // there is only ever one mirror texture; gl_rsurf.ts takes it from the
+  // surface's texture, which the model uploader has set by then
+  material.userData.diffuseTexNode.value = items[0].texture!;
+  material.userData.reflectionTexNode.value = target.texture;
+  material.userData.uAlpha.value = alpha;
 
   for (let i = 0; i < items.length; i++) {
     let mesh = _meshes[i];
     if (mesh === undefined) {
-      mesh = new THREE.Mesh(items[i].geom, _material);
+      mesh = new THREE.Mesh(items[i].geom, material);
       mesh.frustumCulled = false;
       _meshes[i] = mesh;
-      _group.add(mesh);
+      group.add(mesh);
     }
 
     mesh.geometry = items[i].geom;
@@ -395,22 +426,23 @@ export function R_MirrorPass(
   }
 
   for (let i = items.length; i < _meshes.length; i++) {
-    _meshes[i].geometry = _emptyGeometry;
+    _meshes[i].geometry = emptyGeometry;
     _meshes[i].visible = false;
   }
 
-  scene.add(_group);
+  scene.add(group);
   return true;
 }
 
 // Undo R_MirrorPass after the main render. Safe to call every frame.
-export function R_MirrorCleanup() {
+export function R_MirrorCleanup(): void {
   if (_restoreCount < 0) {
     return;
   }
 
   for (let i = 0; i < _restoreCount; i++) {
-    _restoreBatch[i].setVisibleAt(_restoreId[i], _restoreVisible[i]);
+    // set by the pass that set _restoreCount
+    _restoreBatch[i]!.setVisibleAt(_restoreId[i], _restoreVisible[i]);
     _restoreBatch[i] = null;
   }
 
@@ -420,7 +452,9 @@ export function R_MirrorCleanup() {
     _group.parent.remove(_group);
   }
 
+  // created by the pass that set _restoreCount
+  const emptyGeometry = _emptyGeometry!;
   for (let i = 0; i < _meshes.length; i++) {
-    _meshes[i].geometry = _emptyGeometry;
+    _meshes[i].geometry = emptyGeometry;
   }
 }

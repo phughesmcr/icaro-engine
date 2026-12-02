@@ -1,4 +1,3 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: ironwail Quake/gl_rmain.c (R_SetupView water_warp, R_WarpScaleView)
 // and Quake/gl_shaders.h (warpscale_fragment_shader)
 //
@@ -23,20 +22,21 @@ import {
 } from "./gl_postprocess.ts";
 import { r_state } from "./r_state.ts";
 import { vid_state } from "../platform/vid_state.ts";
+import type { ScreenWarpMaterial } from "./gl_materials.ts";
 
 // Ironwail draws the warp with amplitude 1/256 of the view
 const WARP_AMP = 1 / 256;
 
 // Created on first use
-let warpScene = null;
-let warpCamera = null;
-let warpMaterial = null;
+let warpScene: THREE.Scene | null = null;
+let warpCamera: THREE.OrthographicCamera | null = null;
+let warpMaterial: ScreenWarpMaterial | null = null;
 
 /**
  * Ironwail R_SetupView: the screen warp is on when r_waterwarp is nonzero and
  * not above 1 (above 1 is the FOV warp), and the eye is in a liquid
  */
-export function R_WaterWarpActive(value, contents) {
+export function R_WaterWarpActive(value: number, contents: number): boolean {
   if (R_WaterWarpEnabled(value) === false) {
     return false;
   }
@@ -50,19 +50,22 @@ export function R_WaterWarpActive(value, contents) {
  * draws the view off-screen (gl_postprocess.ts), as whether the eye is in a
  * liquid is only known once R_MarkLeaves has run.
  */
-export function R_WaterWarpEnabled(value) {
+export function R_WaterWarpEnabled(value: number): boolean {
   return value !== 0 && value <= 1;
 }
 
-function R_WarpCreate() {
-  warpScene = new THREE.Scene();
-  warpCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+function R_WarpCreate(): ScreenWarpMaterial {
+  const scene = new THREE.Scene();
+  const material = GL_CreateScreenWarpMaterial(WARP_AMP);
 
-  warpMaterial = GL_CreateScreenWarpMaterial(WARP_AMP);
-
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), warpMaterial);
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
   mesh.frustumCulled = false;
-  warpScene.add(mesh);
+  scene.add(mesh);
+
+  warpScene = scene;
+  warpCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  warpMaterial = material;
+  return material;
 }
 
 /**
@@ -71,7 +74,7 @@ function R_WarpCreate() {
  * Ironwail R_WarpScaleView. The view is in gl_postprocess.ts's target (none
  * in WebXR, whose stereo view has no single viewport to warp).
  */
-export function R_WarpScreen(time) {
+export function R_WarpScreen(time: number): void {
   if (vid_state.renderer === null || r_state.r_viewleaf === null) {
     return;
   }
@@ -86,14 +89,15 @@ export function R_WarpScreen(time) {
     return;
   }
 
-  if (warpScene === null) {
-    R_WarpCreate();
-  }
+  const material = warpScene === null || warpMaterial === null ?
+    R_WarpCreate() :
+    warpMaterial;
 
   const target = R_PostprocessBeginWarp(vid_state.renderer);
-  warpMaterial.userData.texNode.value = R_PostprocessSource();
-  warpMaterial.userData.uTime.value = time;
-  warpMaterial.userData.uAspect.value = target.width / target.height;
+  // the view is pending (checked above), so it has a source texture
+  material.userData.texNode.value = R_PostprocessSource()!;
+  material.userData.uTime.value = time;
+  material.userData.uAspect.value = target.width / target.height;
 
   const autoClear = vid_state.renderer.autoClear;
   vid_state.renderer.autoClear = false;

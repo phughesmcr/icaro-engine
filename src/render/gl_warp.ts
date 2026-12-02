@@ -1,22 +1,22 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/gl_warp.c -- sky and water polygons
 
 import * as THREE from "three";
 import { Sys_Error } from "../platform/sys.ts";
 import { gl_subdivide_size, glpoly_t, VERTEXSIZE } from "./glquake.ts";
 import { Con_Printf } from "../core/common.ts";
+import type { model_t, msurface_t } from "../core/mod_types.ts";
 
 // <float.h> FLT_MAX: the largest finite 32-bit float
 const FLT_MAX = 3.4028234663852886e+38;
 
 export const skytexturenum = 0;
 
-let warpface = null; // msurface_t *
+let warpface: msurface_t | null = null; // msurface_t *
 
 // external reference
-let loadmodel = null;
+let loadmodel: model_t | null = null;
 
-export function GL_Warp_SetLoadmodel(m) {
+export function GL_Warp_SetLoadmodel(m: model_t | null): void {
   loadmodel = m;
 }
 
@@ -59,7 +59,12 @@ export const turbsin = new Float32Array( [
 	- 1.56072, - 1.3677, - 1.17384, - 0.979285, - 0.784137, - 0.588517, - 0.392541, - 0.19633,
 ] );
 
-export function BoundPoly(numverts, verts, mins, maxs) {
+export function BoundPoly(
+  numverts: number,
+  verts: Float32Array,
+  mins: Float32Array,
+  maxs: Float32Array,
+): void {
   // id's gl_warp.c starts at +/-9999, which gives wrong bounds for any
   // vertex beyond 9999 units. QuakeSpasm starts at FLT_MAX instead.
   mins[0] = mins[1] = mins[2] = FLT_MAX;
@@ -83,7 +88,7 @@ const subdivide_mins = new Float32Array(3);
 const subdivide_maxs = new Float32Array(3);
 const subdivide_dist = new Float32Array(65);
 
-export function SubdividePolygon(numverts, verts) {
+export function SubdividePolygon(numverts: number, verts: Float32Array): void {
   if (numverts > 60) {
     Sys_Error("numverts = " + numverts);
   }
@@ -117,8 +122,8 @@ export function SubdividePolygon(numverts, verts) {
     verts[wrapIdx + 1] = verts[1];
     verts[wrapIdx + 2] = verts[2];
 
-    const front = []; // flat array of vec3
-    const back = [];
+    const front: number[] = []; // flat array of vec3
+    const back: number[] = [];
     let f = 0, b = 0;
 
     for (let j = 0; j < numverts; j++) {
@@ -162,10 +167,17 @@ export function SubdividePolygon(numverts, verts) {
   }
 
   // No more subdivision needed - create a polygon
+  // C reads warpface unchecked: GL_SubdivideSurface set it
+  const face = warpface!;
   const poly = new glpoly_t();
-  poly.next = warpface.polys;
-  warpface.polys = poly;
+  poly.next = face.polys;
+  face.polys = poly;
   poly.numverts = numverts;
+  // one array per vertex (glpoly_t.verts is the flat form or this one)
+  const polyverts: Float32Array[] = [];
+  poly.verts = polyverts;
+  // texinfo is set by Mod_LoadFaces before the surface is subdivided
+  const texinfo = face.texinfo!;
   for (let i = 0; i < numverts; i++) {
     const vOff = i * 3;
     const vert = new Float32Array(VERTEXSIZE);
@@ -173,12 +185,12 @@ export function SubdividePolygon(numverts, verts) {
     vert[1] = verts[vOff + 1];
     vert[2] = verts[vOff + 2];
     const x = verts[vOff], y = verts[vOff + 1], z = verts[vOff + 2];
-    const vec0 = warpface.texinfo.vecs[0], vec1 = warpface.texinfo.vecs[1];
+    const vec0 = texinfo.vecs[0], vec1 = texinfo.vecs[1];
     const s = x * vec0[0] + y * vec0[1] + z * vec0[2];
     const t = x * vec1[0] + y * vec1[1] + z * vec1[2];
     vert[3] = s;
     vert[4] = t;
-    poly.verts.push(vert);
+    polyverts.push(vert);
   }
 }
 
@@ -187,20 +199,25 @@ export function SubdividePolygon(numverts, verts) {
  * boundaries so that turbulent and sky warps
  * can be done reasonably.
  */
-export function GL_SubdivideSurface(fa) {
+export function GL_SubdivideSurface(fa: msurface_t): void {
   warpface = fa;
+  // C reads loadmodel and its tables unchecked: Mod_LoadFaces sets them first
+  const lm = loadmodel!;
+  const surfedges = lm.surfedges!;
+  const vertexes = lm.vertexes!;
+  const edges = lm.edges!;
 
   // convert edges back to a normal polygon
-  const verts = [];
+  const verts: number[] = [];
   let numverts = 0;
   for (let i = 0; i < fa.numedges; i++) {
-    const lindex = loadmodel.surfedges[fa.firstedge + i];
+    const lindex = surfedges[fa.firstedge + i];
 
-    let vec;
+    let vec: Float32Array;
     if (lindex > 0) {
-      vec = loadmodel.vertexes[loadmodel.edges[lindex].v[0]].position;
+      vec = vertexes[edges[lindex].v[0]].position;
     } else {
-      vec = loadmodel.vertexes[loadmodel.edges[-lindex].v[1]].position;
+      vec = vertexes[edges[-lindex].v[1]].position;
     }
 
     verts.push(vec[0], vec[1], vec[2]);
@@ -211,6 +228,20 @@ export function GL_SubdivideSurface(fa) {
   const arr = new Float32Array((numverts + 1) * 3);
   for (let i = 0; i < numverts * 3; i++) arr[i] = verts[i];
   SubdividePolygon(numverts, arr);
+}
+
+/** What R_InitSky reads of the sky miptex (gl_model_upload.ts builds it). */
+export interface SkyMiptex {
+  data: Uint8Array;
+  offsets: ArrayLike<number>;
+  width?: number;
+  height?: number;
+  name?: string;
+}
+
+export interface SkyTextures {
+  solidTexture: THREE.DataTexture;
+  alphaTexture: THREE.DataTexture;
 }
 
 /**
@@ -225,7 +256,10 @@ export function GL_SubdivideSurface(fa) {
  * sky (null). mt.width and mt.height default to 256 and 128 when the caller
  * doesn't pass them.
  */
-export function R_InitSky(mt, d_8to24table) {
+export function R_InitSky(
+  mt: SkyMiptex,
+  d_8to24table: Uint32Array,
+): SkyTextures | null {
   const src = mt.data;
   const srcOffset = mt.offsets[0];
   const width = mt.width !== undefined ? mt.width : 256;

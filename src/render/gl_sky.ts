@@ -1,4 +1,3 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: Ironwail Quake/gl_sky.c -- skyboxes (Sky_LoadSkyBox,
 // Sky_NewMap, Sky_SkyCommand_f, Sky_ClearAll)
 //
@@ -24,7 +23,7 @@ import { COM_Parse, Con_Printf } from "../core/common.ts";
 import { Cmd_AddCommand, Cmd_Argc, Cmd_Argv } from "../core/cmd.ts";
 import {} from "../core/cvar.ts";
 import { COM_EnsureFile } from "../core/pak.ts";
-import { Image_LoadImage } from "../core/image.ts";
+import { Image_LoadImage, type image_t } from "../core/image.ts";
 import { parse_state } from "../core/parse_state.ts";
 
 const suf = ["rt", "bk", "lf", "ft", "up", "dn"];
@@ -32,19 +31,31 @@ const suf = ["rt", "bk", "lf", "ft", "up", "dn"];
 // The GL cubemap faces (+X, -X, +Y, -Y, +Z, -Z) as indices into suf:
 // ft/bk/up/dn/rt/lf. R_DrawSkyChain's shader looks the box up with
 // ( -dir.y, dir.z, dir.x ) for the Quake-space direction dir, as Ironwail's.
-export const cubemap_order = [3, 1, 4, 5, 0, 2];
+export const cubemap_order: number[] = [3, 1, 4, 5, 0, 2];
 
-// The loaded box, { name, cubemap }, or null for the scrolling sky
-let skybox = null;
+/** A loaded box: its name and the cubemap built from its faces. */
+export interface SkyBox {
+  name: string;
+  cubemap: THREE.CubeTexture;
+}
+
+/** Sky_LoadSkyBoxFaces' result: the six RGBA faces in cubemap_order. */
+export interface SkyBoxFaces {
+  size: number;
+  faces: (Uint8Array | null)[];
+}
+
+// The loaded box, or null for the scrolling sky
+let skybox: SkyBox | null = null;
 // The box asked for, loaded or still being fetched ('' for none)
 let skybox_name = "";
 // Bumped by every change of skybox_name, so a fetch that completes after the
 // map or the sky changed is dropped
 let skybox_serial = 0;
 // The last loaded box, reused when a map asks for it again
-let skybox_cache = null;
+let skybox_cache: SkyBox | null = null;
 
-export function Sky_SkyBoxFilename(name, i) {
+export function Sky_SkyBoxFilename(name: string, i: number): string {
   return "gfx/env/" + name + suf[i];
 }
 
@@ -54,8 +65,8 @@ export function Sky_SkyBoxFilename(name, i) {
  * missing one, which is drawn black), or null when no face loaded or they
  * aren't all square and the same size.
  */
-export function Sky_LoadSkyBoxFaces(name) {
-  const data = new Array(6);
+export function Sky_LoadSkyBoxFaces(name: string): SkyBoxFaces | null {
+  const data: (image_t | null)[] = new Array(6);
   let numloaded = 0;
   let samesize = 0;
 
@@ -88,7 +99,7 @@ export function Sky_LoadSkyBoxFaces(name) {
     return null;
   }
 
-  const faces = new Array(6);
+  const faces: (Uint8Array | null)[] = new Array(6);
   for (let i = 0; i < 6; i++) {
     const image = data[cubemap_order[i]];
     faces[i] = image !== null ? image.data : null;
@@ -97,8 +108,11 @@ export function Sky_LoadSkyBoxFaces(name) {
   return { size: samesize, faces };
 }
 
-function Sky_CreateCubemap(size, faces) {
-  const images = new Array(6);
+function Sky_CreateCubemap(
+  size: number,
+  faces: (Uint8Array | null)[],
+): THREE.CubeTexture {
+  const images: THREE.DataTexture[] = new Array(6);
   for (let i = 0; i < 6; i++) {
     const pixels = faces[i] !== null ?
       faces[i] :
@@ -117,14 +131,14 @@ function Sky_CreateCubemap(size, faces) {
   return cubemap;
 }
 
-function Sky_FreeSkyBox(sky) {
+function Sky_FreeSkyBox(sky: SkyBox | null): void {
   if (sky !== null) {
     sky.cubemap.dispose();
   }
 }
 
 /** The end of Sky_LoadSkyBox, once the faces are available */
-function Sky_InstallSkyBox(name) {
+function Sky_InstallSkyBox(name: string): void {
   const loaded = Sky_LoadSkyBoxFaces(name);
   if (loaded === null) {
     skybox = null;
@@ -143,7 +157,7 @@ function Sky_InstallSkyBox(name) {
  * Returns a Promise that settles when the box is in place (or failed), for
  * the tests; callers don't need to wait for it.
  */
-export function Sky_LoadSkyBox(name) {
+export function Sky_LoadSkyBox(name: string): Promise<void> {
   if (skybox_name === name) {
     return Promise.resolve(); // no change
   }
@@ -167,7 +181,7 @@ export function Sky_LoadSkyBox(name) {
   skybox = null;
 
   const serial = skybox_serial;
-  const fetches = new Array(6);
+  const fetches: Promise<boolean>[] = new Array(6);
   for (let i = 0; i < 6; i++) {
     fetches[i] = COM_EnsureFile(Sky_SkyBoxFilename(name, i) + ".tga");
   }
@@ -184,7 +198,7 @@ export function Sky_LoadSkyBox(name) {
  * keeps the last one for a map that asks for it again (Sky_NewMap frees it
  * otherwise).
  */
-export function Sky_ClearAll() {
+export function Sky_ClearAll(): void {
   skybox_serial++;
   skybox = null;
   skybox_name = "";
@@ -195,11 +209,13 @@ export function Sky_ClearAll() {
  * the leading '_' mappers use), and also accepts Half-Life's "skyname" and
  * Quake Live's "qlsky". Returns the Promise from Sky_LoadSkyBox.
  */
-export function Sky_NewMap(entities) {
+export function Sky_NewMap(
+  entities: string | null | undefined,
+): Promise<void> {
   Sky_ClearAll();
 
   let name = "";
-  Sky_ParseWorldspawn(entities, (key, value) => {
+  Sky_ParseWorldspawn(entities, (key: string, value: string) => {
     if (key === "sky" || key === "skyname" || key === "qlsky") {
       name = value;
     }
@@ -217,7 +233,10 @@ export function Sky_NewMap(entities) {
  * The worldspawn loop of Sky_NewMap: calls fn( key, value ) for each pair,
  * the key without a leading '_' and trailing spaces
  */
-function Sky_ParseWorldspawn(entities, fn) {
+function Sky_ParseWorldspawn(
+  entities: string | null | undefined,
+  fn: (key: string, value: string) => void,
+): void {
   if (entities === null || entities === undefined) {
     return;
   }
@@ -249,7 +268,7 @@ function Sky_ParseWorldspawn(entities, fn) {
   }
 }
 
-export function Sky_SkyCommand_f() {
+export function Sky_SkyCommand_f(): void {
   switch (Cmd_Argc()) {
     case 1:
       Con_Printf('"sky" is "' + skybox_name + '"\n');
@@ -263,7 +282,7 @@ export function Sky_SkyCommand_f() {
 }
 
 /** The skybox part: r_skyfog is registered by Fog_Init (gl_fog.ts) */
-export function Sky_Init() {
+export function Sky_Init(): void {
   // SERVER_OK: AD targets.qc, Alkaline misc.qc: skybox changes
   Cmd_AddCommand("sky", Sky_SkyCommand_f, SERVER_OK);
 }
@@ -272,6 +291,6 @@ export function Sky_Init() {
  * The box R_DrawSkyChain draws, { name, cubemap }, or null for the scrolling
  * sky
  */
-export function Sky_GetSkyBox() {
+export function Sky_GetSkyBox(): SkyBox | null {
   return skybox;
 }
