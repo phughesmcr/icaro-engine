@@ -1,4 +1,3 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Navigation graph for agents: walkable points sampled from a map's BSP,
 // linked where the player can walk or drop between them, with A* queries.
 //
