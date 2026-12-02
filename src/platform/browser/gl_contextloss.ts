@@ -15,6 +15,7 @@
 // window nor document: it uses the renderer and its canvas.
 
 import {
+  type RendererContextLike,
   type RendererDeviceLostInfo,
   type RendererLike,
   VID_NotifyContextRestored,
@@ -51,7 +52,7 @@ export function GL_ContextRestored(r: RendererLike | null | undefined): void {
   // 0..1, so this ensures nothing leaked into the first frame.
   const gl =
     r !== null && r !== undefined && typeof r.getContext === "function" ?
-      r.getContext() :
+      r.getContext() as RendererContextLike | null :
       null;
   if (gl !== null && typeof gl.depthRange === "function") {
     gl.depthRange(0, 1);

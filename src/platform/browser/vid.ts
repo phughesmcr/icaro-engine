@@ -316,11 +316,8 @@ export async function VID_Init(
 
   // create Three.js WebGPURenderer (automatic WebGL2 fallback when WebGPU is
   // unavailable or ?renderer=webgl is requested). Port boundary: RendererLike
-  // describes what core and render read of it, and WebGPURenderer doesn't fit
-  // it: getContext, backend, getViewport (Vector4), onDeviceLost
-  // (DeviceLostInfo) and xr.setReferenceSpaceType/setSession (XR types)
-  // differ, so it goes in as unknown until RendererLike is aligned (after
-  // 5T18).
+  // (vid_state.ts) mirrors three's declarations of what core and render read
+  // of the renderer, so it assigns without a cast.
   vid_state.renderer = new WebGPURenderer({
     canvas: canvas,
     antialias: false, // Quake didn't have AA
@@ -329,9 +326,8 @@ export async function VID_Init(
     stencil: false,
     powerPreference: "high-performance",
     forceWebGL: useWebGL,
-  }) as unknown as RendererLike;
-  // set: WebGPURenderer has init; the port leaves it optional for stubs
-  await vid_state.renderer.init!();
+  });
+  await vid_state.renderer.init();
 
   // Web-only: ?scale= renders the 3D view below screen resolution (see
   // VID_ParseRenderScale). The 2D overlay canvas in gl_draw.ts keeps the
