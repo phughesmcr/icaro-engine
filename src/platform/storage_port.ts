@@ -28,9 +28,9 @@ export interface StorageStore {
 }
 
 export interface StoragePort {
-  comAddVirtualFile: (name: string, data: Uint8Array | ArrayBuffer) => void;
-  comSetUserFiles: (files: unknown) => void;
-  comSetUserPaks: (paks: unknown) => void;
+  comAddVirtualFile: (name: string, data: Uint8Array) => void;
+  comSetUserFiles: (files: Map<string, Blob>) => void;
+  comSetUserPaks: (paks: Map<string, Blob>) => void;
   conPrintf: (fmt: string, ...args: unknown[]) => void;
   cbufAddText: (text: string) => void;
   cmdAddCommand: (name: string, fn: () => void) => void;
@@ -44,8 +44,24 @@ export interface UserdataDriver {
   openStore: (() => Promise<StorageStore>) | null;
 }
 
+/** The dynamic resolution controller's state (vid_dynres.ts DynRes_NewState) */
 export interface DynResStateLike {
+  /** index into DYNRES_STEPS */
   level: number;
+  /** time of the previous sample, 0 = none */
+  last: number;
+  ema: number;
+  /** shortest interval seen */
+  vsync: number;
+  /** seconds slow in a row */
+  slow: number;
+  /** seconds keeping up in a row */
+  fast: number;
+  /** seconds before the next decision */
+  settle: number;
+  upDelay: number;
+  /** time of the last step up still on probation, 0 = none */
+  probeAt: number;
 }
 
 export interface HostHiddenPort {
@@ -167,9 +183,9 @@ export function Storage_ListSettings(): string[] {
 // USERDATA PORT (core hooks for userdata.ts + driver hook for cl_demo.ts)
 
 export const storage_port: StoragePort = {
-  comAddVirtualFile: (_name: string, _data: Uint8Array | ArrayBuffer) => {},
-  comSetUserFiles: (_files: unknown) => {},
-  comSetUserPaks: (_paks: unknown) => {},
+  comAddVirtualFile: (_name: string, _data: Uint8Array) => {},
+  comSetUserFiles: (_files: Map<string, Blob>) => {},
+  comSetUserPaks: (_paks: Map<string, Blob>) => {},
   conPrintf: (fmt: string, ...args: unknown[]) => Sys_Printf(fmt, ...args),
   cbufAddText: (_text: string) => {},
   cmdAddCommand: (_name: string, _fn: () => void) => {},
@@ -246,7 +262,17 @@ export const host_hidden_port: HostHiddenPort = {
   svcPrint: 8,
   svs: null,
   dynresResetTiming: (_st: DynResStateLike) => {},
-  dynresState: { level: 0 },
+  dynresState: {
+    level: 0,
+    last: 0,
+    ema: 0,
+    vsync: Infinity,
+    slow: 0,
+    fast: 0,
+    settle: 0,
+    upDelay: 0,
+    probeAt: 0,
+  },
   dynresSteps: [1],
 };
 

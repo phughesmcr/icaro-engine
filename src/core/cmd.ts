@@ -261,7 +261,7 @@ export function Cbuf_Execute() {
  * pak has one; Icaro's addition to the C signature.
  * @param {string | null} [defaultCfg]
  */
-export function Cmd_Init(defaultCfg = null) {
+export function Cmd_Init(defaultCfg: string | null = null) {
   _defaultCfg = defaultCfg;
 
   // register our commands

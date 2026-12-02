@@ -1,4 +1,3 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/net.h -- quake's interface to the networking layer
 
 import { MAX_DATAGRAM } from "./engine_defs.ts";
@@ -10,6 +9,8 @@ import {
   NET_MAXMESSAGE,
   net_message,
   NET_RegisterPort,
+  type QSocket,
+  type SizeBufLike,
   WS_CHANNEL_BYTES,
   WS_CHANNEL_RELIABLE,
   WS_CHANNEL_UNRELIABLE,
@@ -82,7 +83,7 @@ export const MAX_NET_DRIVERS = 8;
 
 // qsocket_t - network socket structure
 
-export class qsocket_t {
+export class qsocket_t implements QSocket {
   // Types only (declare: no emitted fields), for 5T0's typed net_qsocket.ts;
   // net.ts itself is typed in step 5T3.
   declare next: qsocket_t | null;
@@ -155,7 +156,58 @@ export class qsocket_t {
 
 // net_landriver_t - low-level network driver interface
 
+/**
+ * C zero-fills net_driver_t and net_landriver_t: a pointer is null until a
+ * driver fills its slot (NET_Init, or the game server), and only filled
+ * slots are called. The one assertion that lets the pointers be typed as
+ * non-null, so the send/receive path calls them without a guard.
+ */
+const NET_UNSET = null as never;
+
+/** C: struct qsockaddr, the driver's own address */
+export type qsockaddr = unknown;
+
 export class net_landriver_t {
+  // Only the fields; no LAN driver is ported (the web drivers are
+  // net_driver_t entries)
+  declare name: string;
+  declare initialized: boolean;
+  declare controlSock: number;
+  declare Init: (() => number) | null;
+  declare Shutdown: (() => void) | null;
+  declare Listen: ((state: boolean) => void) | null;
+  declare OpenSocket: ((port: number) => number) | null;
+  declare CloseSocket: ((socket: number) => number) | null;
+  declare Connect: ((socket: number, addr: qsockaddr) => number) | null;
+  declare CheckNewConnections: (() => number) | null;
+  declare Read:
+    | ((
+      socket: number,
+      buf: Uint8Array,
+      len: number,
+      addr: qsockaddr,
+    ) => number)
+    | null;
+  declare Write:
+    | ((
+      socket: number,
+      buf: Uint8Array,
+      len: number,
+      addr: qsockaddr,
+    ) => number)
+    | null;
+  declare Broadcast:
+    | ((socket: number, buf: Uint8Array, len: number) => number)
+    | null;
+  declare AddrToString: ((addr: qsockaddr) => string) | null;
+  declare StringToAddr: ((string: string, addr: qsockaddr) => number) | null;
+  declare GetSocketAddr: ((socket: number, addr: qsockaddr) => number) | null;
+  declare GetNameFromAddr: ((addr: qsockaddr, name: string) => number) | null;
+  declare GetAddrFromName: ((name: string, addr: qsockaddr) => number) | null;
+  declare AddrCompare: ((addr1: qsockaddr, addr2: qsockaddr) => number) | null;
+  declare GetSocketPort: ((addr: qsockaddr) => number) | null;
+  declare SetSocketPort: ((addr: qsockaddr, port: number) => number) | null;
+
   constructor() {
     this.name = "";
     this.initialized = false;
@@ -184,21 +236,42 @@ export class net_landriver_t {
 // net_driver_t - high-level network driver interface
 
 export class net_driver_t {
+  declare name: string;
+  declare initialized: boolean;
+  /** the control socket, or -1 when the driver can't run */
+  declare Init: () => number;
+  /** a server driver's Listen resolves to whether it could listen */
+  declare Listen: (state: boolean) => void | Promise<boolean>;
+  declare SearchForHosts: (xmit: boolean) => void;
+  /** remote drivers connect asynchronously */
+  declare Connect: (
+    host: string | null,
+  ) => qsocket_t | null | Promise<qsocket_t | null>;
+  declare CheckNewConnections: () => qsocket_t | null;
+  declare QGetMessage: (sock: qsocket_t) => number;
+  declare QSendMessage: (sock: qsocket_t, data: SizeBufLike) => number;
+  declare SendUnreliableMessage: (sock: qsocket_t, data: SizeBufLike) => number;
+  declare CanSendMessage: (sock: qsocket_t) => boolean;
+  declare CanSendUnreliableMessage: (sock: qsocket_t) => boolean;
+  declare Close: (sock: qsocket_t) => void;
+  declare Shutdown: () => void;
+  declare controlSock: number;
+
   constructor() {
     this.name = "";
     this.initialized = false;
-    this.Init = null;
-    this.Listen = null;
-    this.SearchForHosts = null;
-    this.Connect = null;
-    this.CheckNewConnections = null;
-    this.QGetMessage = null;
-    this.QSendMessage = null;
-    this.SendUnreliableMessage = null;
-    this.CanSendMessage = null;
-    this.CanSendUnreliableMessage = null;
-    this.Close = null;
-    this.Shutdown = null;
+    this.Init = NET_UNSET;
+    this.Listen = NET_UNSET;
+    this.SearchForHosts = NET_UNSET;
+    this.Connect = NET_UNSET;
+    this.CheckNewConnections = NET_UNSET;
+    this.QGetMessage = NET_UNSET;
+    this.QSendMessage = NET_UNSET;
+    this.SendUnreliableMessage = NET_UNSET;
+    this.CanSendMessage = NET_UNSET;
+    this.CanSendUnreliableMessage = NET_UNSET;
+    this.Close = NET_UNSET;
+    this.Shutdown = NET_UNSET;
     this.controlSock = 0;
   }
 }
@@ -206,6 +279,15 @@ export class net_driver_t {
 // hostcache_t - server browser cache entry
 
 export class hostcache_t {
+  declare name: string;
+  declare map: string;
+  declare cname: string;
+  declare users: number;
+  declare maxusers: number;
+  declare driver: number;
+  declare ldriver: number;
+  declare addr: qsockaddr;
+
   constructor() {
     this.name = "";
     this.map = "";
@@ -221,10 +303,20 @@ export class hostcache_t {
 // PollProcedure - for scheduled network polling
 
 export class PollProcedure {
-  constructor(next, nextTime, procedure, arg) {
+  declare next: PollProcedure | null;
+  declare nextTime: number;
+  declare procedure: (arg: unknown) => void;
+  declare arg: unknown;
+
+  constructor(
+    next: PollProcedure | null,
+    nextTime: number,
+    procedure: (arg: unknown) => void,
+    arg: unknown = null,
+  ) {
     this.next = next || null;
     this.nextTime = nextTime || 0;
-    this.procedure = procedure || null;
+    this.procedure = procedure;
     this.arg = arg || null;
   }
 }
@@ -235,13 +327,13 @@ export class PollProcedure {
 // net_main.c defines it and net.h extern's it; registered by NET_Init
 export const hostname = new cvar_t("hostname", "UNNAMED");
 
-export const net_drivers = new Array(MAX_NET_DRIVERS);
+export const net_drivers: net_driver_t[] = new Array(MAX_NET_DRIVERS);
 for (let i = 0; i < MAX_NET_DRIVERS; i++) {
   net_drivers[i] = new net_driver_t();
 }
 
 export const net_numlandrivers = 0;
-export const net_landrivers = new Array(MAX_NET_DRIVERS);
+export const net_landrivers: net_landriver_t[] = new Array(MAX_NET_DRIVERS);
 for (let i = 0; i < MAX_NET_DRIVERS; i++) {
   net_landrivers[i] = new net_landriver_t();
 }
@@ -258,7 +350,7 @@ export const messagesReceived = 0;
 export const unreliableMessagesSent = 0;
 export const unreliableMessagesReceived = 0;
 
-export const hostcache = new Array(HOSTCACHESIZE);
+export const hostcache: hostcache_t[] = new Array(HOSTCACHESIZE);
 for (let i = 0; i < HOSTCACHESIZE; i++) {
   hostcache[i] = new hostcache_t();
 }
