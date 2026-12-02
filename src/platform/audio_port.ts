@@ -4,6 +4,7 @@
 // game/core code never import browser cd_audio.ts directly.
 
 import { Sys_Printf } from "./sys.ts";
+import type { CvarDesc } from "./vid_state.ts";
 
 /**
  * Web-only sound callbacks (snd_dma.ts S_SetCallbacks): the CD/BGM driver
@@ -28,7 +29,7 @@ export interface AudioPort {
   cmdArgv: (i: number) => string;
   cmdExists: (name: string) => boolean;
   cvarFindVar: (name: string) => unknown;
-  cvarRegisterVariable: (v: unknown) => void;
+  cvarRegisterVariable: (v: CvarDesc) => void;
   cvarSetValue: (name: string, val: number) => void;
   comCheckParm: (parm: string) => number;
   getLooseFileBasePaths: () => readonly string[];
@@ -57,7 +58,7 @@ export const audio_port: AudioPort = {
   cmdArgv: (_i: number) => "",
   cmdExists: (_name: string) => false,
   cvarFindVar: (_name: string) => null,
-  cvarRegisterVariable: (_v: unknown) => {},
+  cvarRegisterVariable: (_v: CvarDesc) => {},
   cvarSetValue: (_name: string, _val: number) => {},
   comCheckParm: (_parm: string) => 0,
   getLooseFileBasePaths: () => [],

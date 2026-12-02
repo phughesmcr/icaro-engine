@@ -106,6 +106,13 @@ export const OP_BITOR = 65;
 
 // dstatement_t - bytecode statement
 export class dstatement_t {
+  // Types only (declare: no emitted fields), for 5T0's typed progs.ts;
+  // pr_comp.ts itself is typed in step 5T1.
+  declare op: number;
+  declare a: number;
+  declare b: number;
+  declare c: number;
+
   constructor() {
     this.op = 0; // unsigned short
     this.a = 0; // short
