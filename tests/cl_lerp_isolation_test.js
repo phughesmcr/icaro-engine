@@ -21,7 +21,7 @@ const {
   CL_SetValidSequence,
 } = await import("../src/core/client/cl_pred.js");
 const { Cvar_FindVar, Cvar_RegisterVariable } = await import(
-  "../src/core/cvar.js"
+  "../src/core/cvar.ts"
 );
 
 function assertNear(actual, expected, message) {

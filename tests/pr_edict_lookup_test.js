@@ -2,7 +2,7 @@
 // the lookups and parsers find or miss, the "angle" key hack, when ED_Alloc
 // reuses a freed edict, and a missing progs.dat.
 
-import * as common from "../src/core/common.js";
+import * as common from "../src/core/common.ts";
 import { server_context } from "../src/core/server_context.ts";
 import {
   ev_field,

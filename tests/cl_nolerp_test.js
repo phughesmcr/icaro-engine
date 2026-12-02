@@ -98,7 +98,7 @@ Deno.test("CL_LinkPlayers fills in the view entity without drawing it", async ()
   const { CL_SetPlayerInfo, CL_SetServerState, CL_PredictMove, cl_simorg } =
     await import("../src/core/client/cl_pred.js");
   const { Cvar_RegisterVariable, Cvar_Set, Cvar_FindVar } = await import(
-    "../src/core/cvar.js"
+    "../src/core/cvar.ts"
   );
   if (Cvar_FindVar("chase_active") === null) {
     Cvar_RegisterVariable({ name: "chase_active", string: "0", value: 0 });

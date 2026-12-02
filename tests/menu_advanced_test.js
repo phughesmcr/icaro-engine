@@ -301,10 +301,10 @@ Deno.test("advanced menu: the Developer and Local game pages are hidden online",
 });
 
 Deno.test("advanced menu: Options row, page list, slider taps, wrapping, scrolling and reset", async () => {
-  const cmd = await import("../src/core/cmd.js");
-  const keys = await import("../src/core/keys.js");
+  const cmd = await import("../src/core/cmd.ts");
+  const keys = await import("../src/core/keys.ts");
   const menu = await import("../src/games/quake/menu.js");
-  const cvar = await import("../src/core/cvar.js");
+  const cvar = await import("../src/core/cvar.ts");
   const draw = await import("../src/core/gl_draw.js");
 
   // A test page of throwaway cvars, long enough to scroll: a slider, a

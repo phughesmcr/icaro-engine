@@ -108,14 +108,14 @@ rg -il 'ironwail|quakespasm|fitzquake|johnfitz' src server main.js
   [mrdoob/three-quake](https://github.com/mrdoob/three-quake).
 - **Ironwail, Andrei Drexler and its other authors.** Fixes, limits and whole
   features: the headers of `gl_fog.js`, `gl_sky.js`, `gl_md5.js`,
-  `gl_entalpha.js`, `gl_screenwarp.js`, `gl_gamma.js`, `image.js`,
+  `gl_entalpha.js`, `gl_screenwarp.js`, `gl_gamma.js`, `image.ts`,
   `pr_sprintf.js`, `default_cfg.js` and `unicode_translit.js` cite it, as do
   comments elsewhere. Licence:
   [GPL version 2 or later](https://github.com/andrei-drexler/ironwail/blob/3fa96fe3a2119b17c7be4f7b747ea3e7c3c455aa/Quake/gl_fog.c#L1-L23)
   (file headers;
   [LICENSE.txt](https://github.com/andrei-drexler/ironwail/blob/3fa96fe3a2119b17c7be4f7b747ea3e7c3c455aa/LICENSE.txt)).
   Source: [andrei-drexler/ironwail](https://github.com/andrei-drexler/ironwail).
-- **QuakeSpasm, and FitzQuake before it.** `image.js` ports its TGA loader,
+- **QuakeSpasm, and FitzQuake before it.** `image.ts` ports its TGA loader,
   `gl_gamma.js` its gamma and contrast shader, `default_cfg.js` carries its
   `default.cfg` (by way of Ironwail), and comments elsewhere cite its changes
   and FitzQuake's (John Fitzgibbons), some of which credit MarkV. Licence:
@@ -123,7 +123,7 @@ rg -il 'ironwail|quakespasm|fitzquake|johnfitz' src server main.js
   (file headers, which name FitzQuake's authors too). Source:
   [QuakeSpasm](https://sourceforge.net/projects/quakespasm/)
   ([sezero/quakespasm](https://github.com/sezero/quakespasm)).
-- **QuakeSpasm `snd_umx.c`, O. Sezer.** `snd_umx.js` ports its Unreal UMX
+- **QuakeSpasm `snd_umx.c`, O. Sezer.** `snd_umx.ts` ports its Unreal UMX
   container parser (which its header says is partly based on Andy Ward's Unreal
   Media Ripper), and `cd_audio.js` follows `bgmusic.c` for the music formats,
   their search order and the `music` commands. Licence:

@@ -14,9 +14,9 @@ import {
   Con_DrawNotify,
   Con_Printf,
   Con_SetExternals,
-} from "../console.js";
+} from "../console.ts";
 import { GAME_DEATHMATCH } from "../protocol_defs.ts";
-import { COM_WordWrap } from "../common.js";
+import { COM_WordWrap } from "../common.ts";
 import {
   Draw_BeginFrame,
   Draw_CachePic,
@@ -38,8 +38,8 @@ import {
   Cvar_Set,
   Cvar_SetValue,
   Cvar_VariableValue,
-} from "../cvar.js";
-import { Cmd_AddCommand } from "../cmd.js";
+} from "../cvar.ts";
+import { Cmd_AddCommand } from "../cmd.ts";
 import {
   Key_BeginModal,
   key_console,
@@ -47,7 +47,7 @@ import {
   key_message,
   Key_ModalYes,
   Key_SetExternals,
-} from "../keys.js";
+} from "../keys.ts";
 import { host_timescale } from "../host.js";
 import {
   GL_ContextLoss_Init,
@@ -60,7 +60,7 @@ import {
   r_refdef as _r_refdef,
   r_waterwarp,
 } from "../render.js";
-import { S_StopAllSounds } from "../snd_dma.js";
+import { S_StopAllSounds } from "../snd_dma.ts";
 import { cl, cls } from "./client.js";
 import { V_RenderView, V_UpdatePalette } from "./view.js";
 import { game_client_state } from "../game_client.ts";
@@ -268,7 +268,7 @@ export function SCR_GetCenterString() {
 
 // CENTERPRINT LOGGING (johnfitz)
 //
-// Ironwail keeps these in console.c; they live here because console.js is
+// Ironwail keeps these in console.c; they live here because console.ts is
 // outside this change.
 
 let con_lastcenterstring = ""; //johnfitz

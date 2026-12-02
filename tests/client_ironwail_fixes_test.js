@@ -18,22 +18,22 @@ const client = await import("../src/core/client/client.js");
 const { cl, cls, ca_connected, ca_disconnected } = client;
 const { sv } = await import("../src/core/server/server.ts");
 const { r_refdef } = await import("../src/core/render.js");
-const { Cvar_FindVar, Cvar_Set } = await import("../src/core/cvar.js");
+const { Cvar_FindVar, Cvar_Set } = await import("../src/core/cvar.ts");
 const { CONTENTS_EMPTY, CONTENTS_SOLID } = await import(
   "../src/core/bspfile.ts"
 );
 const gl_rmain = await import("../src/render/gl_rmain.js");
 const gl_rlight = await import("../src/render/gl_rlight.js");
-const net = await import("../src/core/net.js");
+const net = await import("../src/core/net.ts");
 const { net_state } = await import("../src/core/net_state.ts");
 const {
   SZ_Alloc,
   SZ_Clear,
   SZ_Write,
 } = await import(
-  "../src/core/common.js"
+  "../src/core/common.ts"
 );
-const common = await import("../src/core/common.js");
+const common = await import("../src/core/common.ts");
 const { svc_nop, svc_time, svc_print, clc_nop, PF_NOCLIP } = await import(
   "../src/games/quake/protocol.js"
 );

@@ -1,9 +1,9 @@
 // The 2021 re-release's `vibrate` command (docs/rerelease-gaps.md 6i). It is
 // a no-op: run from the command buffer with its argument, it prints nothing.
 
-const common = await import("../src/core/common.js");
-const cmd = await import("../src/core/cmd.js");
-const consolejs = await import("../src/core/console.js");
+const common = await import("../src/core/common.ts");
+const cmd = await import("../src/core/cmd.ts");
+const consolejs = await import("../src/core/console.ts");
 const zone = await import("../src/core/zone.ts");
 const host_cmd = await import("../src/core/host_cmd.js");
 const { quakeGame } = await import("../src/games/quake/game.js");

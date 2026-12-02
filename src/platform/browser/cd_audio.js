@@ -4,7 +4,7 @@
 // for CD tracks, the music command and its music_* companions, and the
 // bgm_extmusic cvar). The browser decodes ogg, opus, mp3, flac and wav;
 // tracker modules (it, s3m, xm, mod, and umx containers) go through
-// libopenmpt (bgm_tracker.js, snd_umx.js).
+// libopenmpt (bgm_tracker.js, snd_umx.ts).
 
 import { audio_port, AUDIO_RegisterDriver } from "../audio_port.ts";
 import { BGM_CreateTrackerPlayer } from "./bgm_tracker.js";

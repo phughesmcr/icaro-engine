@@ -17,8 +17,8 @@ import {
   COM_EnsureFile,
   COM_ListFiles,
   COM_SetLooseFileBasePaths,
-} from "../../src/core/pak.js";
-import { COM_InitArgv } from "../../src/core/common.js";
+} from "../../src/core/pak.ts";
+import { COM_InitArgv } from "../../src/core/common.ts";
 import { Memory_Init } from "../../src/core/zone.ts";
 import {
   Mod_ForName,

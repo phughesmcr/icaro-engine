@@ -1,5 +1,5 @@
 // Ported from: WinQuake/common.c -- sizebuf, linked lists, number parsing,
-// path utilities, word wrap, and COM_Parse (split from common.js, step 12).
+// path utilities, word wrap, and COM_Parse (split from common.ts, step 12).
 
 import { Sys_ConPrintf, Sys_Error } from "../platform/sys.ts";
 import type { SizeBufLike } from "../platform/net_framing.ts";

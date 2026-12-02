@@ -8,9 +8,9 @@ import { msg_state } from "../src/core/msg_state.ts";
 import { parse_state } from "../src/core/parse_state.ts";
 
 await import("../src/render/gl_rsurf.js");
-const common = await import("../src/core/common.js");
-await import("../src/core/pak.js");
-const cmd = await import("../src/core/cmd.js");
+const common = await import("../src/core/common.ts");
+await import("../src/core/pak.ts");
+const cmd = await import("../src/core/cmd.ts");
 const zone = await import("../src/core/zone.ts");
 const host = await import("../src/core/host.js");
 const host_cmd = await import("../src/core/host_cmd.js");
@@ -38,7 +38,7 @@ TC_BindClientHost({
   CL_StopPlayback: demo.CL_StopPlayback,
 });
 const { svc_setangle } = await import("../src/games/quake/protocol.js");
-const consolejs = await import("../src/core/console.js");
+const consolejs = await import("../src/core/console.ts");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

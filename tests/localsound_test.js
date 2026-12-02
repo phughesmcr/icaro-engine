@@ -5,8 +5,8 @@ import { qcvm } from "../src/core/progs_state.ts";
 import { server_context } from "../src/core/server_context.ts";
 import { msg_state } from "../src/core/msg_state.ts";
 await import("../src/render/gl_rsurf.js");
-const common = await import("../src/core/common.js");
-const net = await import("../src/core/net.js");
+const common = await import("../src/core/common.ts");
+const net = await import("../src/core/net.ts");
 const { PR_InitBuiltins } = await import("../src/core/server/pr_cmds.js");
 const { OFS_PARM0, OFS_PARM1 } = await import("../src/core/pr_comp.js");
 const progs = await import("../src/core/progs.js");
@@ -16,7 +16,7 @@ const { svc_localsound } = await import("../src/games/quake/protocol.js");
 const { CL_ParseServerMessage } = await import(
   "../src/core/client/cl_parse.js"
 );
-const consolejs = await import("../src/core/console.js");
+const consolejs = await import("../src/core/console.ts");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

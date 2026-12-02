@@ -1,9 +1,9 @@
 // The key and line-edit globals keys.c defines and keys.h extern's, plus the
 // QuakeSpasm/Ironwail line-edit cursor and insert toggle. In C each is a plain
-// global; here they are the fields of one object keys.js owns, under the C
+// global; here they are the fields of one object keys.ts owns, under the C
 // names, so the code still reads against the reference.
 //
-// This module imports nothing, so console.js, keys.js and the game modules
+// This module imports nothing, so console.ts, keys.ts and the game modules
 // can all import it without changing which modules load, or in which order.
 // The object is plain data, every field initialised here in a fixed order
 // and none behind an accessor. Key_Event's handlers (the menu, console and chat) change key_dest

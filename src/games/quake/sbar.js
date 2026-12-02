@@ -1,7 +1,7 @@
 // Ported from: WinQuake/sbar.c, WinQuake/sbar.h -- status bar / HUD code
 // The modern HUD (hudstyle 1 and 2) is ported from Ironwail Quake/sbar.c.
 
-import { Cmd_AddCommand } from "../../core/cmd.js";
+import { Cmd_AddCommand } from "../../core/cmd.ts";
 import { skill, teamplay } from "../../core/host.js";
 import {
   Draw_GetCanvasScale,
@@ -13,7 +13,7 @@ import {
   Draw_SetClipRect,
   Draw_SetExternals,
 } from "../../core/gl_draw.js";
-import { COM_SkipPath, COM_StripExtension } from "../../core/common.js";
+import { COM_SkipPath, COM_StripExtension } from "../../core/common.ts";
 import { scr_viewsize } from "../../core/client/scr_state.ts";
 import { vid, VID_GetPixelRatio } from "../../platform/vid_state.ts";
 import { URL_SAFE } from "../../platform/trust.ts";

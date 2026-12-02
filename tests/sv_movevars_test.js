@@ -1,7 +1,7 @@
 // _movevars carries edgefriction and sv_maxvelocity as args 11 and 12, and
 // SV_CheckMovevars re-sends it when either changes.
 
-import { sizebuf_t, SZ_Clear } from "../src/core/common.js";
+import { sizebuf_t, SZ_Clear } from "../src/core/common.ts";
 import { svc_stufftext } from "../src/games/quake/protocol.js";
 import { sv } from "../src/core/server/server.ts";
 import { sv_edgefriction, sv_maxvelocity } from "../src/core/server/sv_phys.js";

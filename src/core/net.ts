@@ -1,10 +1,11 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/net.h -- quake's interface to the networking layer
 
 import { MAX_DATAGRAM } from "./engine_defs.ts";
-import { SZ_Clear, SZ_Write } from "./common.js";
+import { SZ_Clear, SZ_Write } from "./common.ts";
 import { server_context } from "./server_context.ts";
 import { net_state } from "./net_state.ts";
-import { cvar_t } from "./cvar.js";
+import { cvar_t } from "./cvar.ts";
 import {
   NET_MAXMESSAGE,
   net_message,

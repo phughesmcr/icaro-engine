@@ -1,7 +1,7 @@
 // Web-only: S_UnlockAudio must resume an iOS 'interrupted' AudioContext.
 
-const snd_dma = await import("../src/core/snd_dma.js");
-const cmd = await import("../src/core/cmd.js");
+const snd_dma = await import("../src/core/snd_dma.ts");
+const cmd = await import("../src/core/cmd.ts");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

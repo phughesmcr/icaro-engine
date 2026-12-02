@@ -1,4 +1,4 @@
-// NET_MultiplayerAvailable (src/net_main.js) after a real NET_Init: the menus
+// NET_MultiplayerAvailable (src/net_main.ts) after a real NET_Init: the menus
 // ask it before the room list and Start Game, so a browser whose only remote
 // transport is WebRTC (rooms hosted in browsers) must count. Its own file
 // because NET_Init registers the drivers once per process, and
@@ -7,7 +7,7 @@
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../src/render/gl_rsurf.js");
 
-const netMain = await import("../src/core/net_main.js");
+const netMain = await import("../src/core/net_main.ts");
 const { NET_RegisterBrowserTransports } = await import(
   "../src/app/net_browser.js"
 );

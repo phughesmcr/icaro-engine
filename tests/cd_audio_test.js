@@ -1,11 +1,11 @@
 // Tests for the CD music fixes from the second port review (CD-1, CD-2 and
 // part of CD-3), against WinQuake/cd_win.c.
 
-const cmd = await import("../src/core/cmd.js");
+const cmd = await import("../src/core/cmd.ts");
 const cd_audio = await import("../src/platform/browser/cd_audio.js");
-const snd_dma = await import("../src/core/snd_dma.js");
+const snd_dma = await import("../src/core/snd_dma.ts");
 import { sound_state } from "../src/core/sound_state.ts";
-const sound = await import("../src/core/sound.js");
+const sound = await import("../src/core/sound.ts");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

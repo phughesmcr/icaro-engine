@@ -22,9 +22,9 @@ import {
 } from "./mod_types.ts";
 import { MIPLEVELS } from "./bspfile.ts";
 import { Sys_Error } from "../platform/sys.ts";
-import { COM_HostError, Con_Printf } from "./common.js";
-import { COM_LoadFile } from "./pak.js";
-import { Cvar_RegisterVariable } from "./cvar.js";
+import { COM_HostError, Con_Printf } from "./common.ts";
+import { COM_LoadFile } from "./pak.ts";
+import { Cvar_RegisterVariable } from "./cvar.ts";
 import { Mod_LoadBrushModel } from "./mod_brush.js";
 import { Mod_LoadAliasModel, r_enhancedmodels } from "./mod_alias.js";
 import { Mod_LoadSpriteModel } from "./mod_sprite.js";

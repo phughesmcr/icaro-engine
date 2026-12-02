@@ -12,7 +12,7 @@ import {
   WS_CHANNEL_UNRELIABLE,
   WT_BuildHandshakeReplyFrame,
   WT_HANDSHAKE_REJECT,
-} from "../src/core/net.js";
+} from "../src/core/net.ts";
 import {
   createRateLimiter,
   LOBBY_CREATE,
@@ -57,7 +57,7 @@ import {
   RoomManager_ShutdownAll,
 } from "./room_process_manager.ts";
 import { GD_PAK } from "./game_data.js";
-import { COM_GameDirIsValid } from "../src/core/common.js";
+import { COM_GameDirIsValid } from "../src/core/common.ts";
 
 // Server configuration
 const CONFIG = {
@@ -1106,7 +1106,7 @@ export function proxyGameSocket(
       closeBoth();
       return;
     }
-    // The first byte of a game message is its channel (src/net.js)
+    // The first byte of a game message is its channel (src/net.ts)
     if (
       buffered >= WS_PROXY_UNRELIABLE_BUFFERED && data.byteLength > 0 &&
       new Uint8Array(data, 0, 1)[0] === WS_CHANNEL_UNRELIABLE

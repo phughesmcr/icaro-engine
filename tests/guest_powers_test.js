@@ -11,10 +11,10 @@ import { host_state } from "../src/core/host_state.ts";
 import { qcvm } from "../src/core/progs_state.ts";
 
 await import("../src/render/gl_rsurf.js");
-const common = await import("../src/core/common.js");
-await import("../src/core/pak.js");
-const cmd = await import("../src/core/cmd.js");
-const cvar = await import("../src/core/cvar.js");
+const common = await import("../src/core/common.ts");
+await import("../src/core/pak.ts");
+const cmd = await import("../src/core/cmd.ts");
+const cvar = await import("../src/core/cvar.ts");
 const zone = await import("../src/core/zone.ts");
 await import("../src/core/host.js");
 const host_cmd = await import("../src/core/host_cmd.js");
@@ -27,11 +27,11 @@ const sv_user = await import("../src/core/server/sv_user.js");
 const gl_model = await import("../src/core/gl_model.js");
 const server = await import("../src/core/server/server.ts");
 const client = await import("../src/core/client/client.js");
-const net = await import("../src/core/net.js");
+const net = await import("../src/core/net.ts");
 const { net_state } = await import("../src/core/net_state.ts");
-const net_main = await import("../src/core/net_main.js");
-const net_loop = await import("../src/core/net_loop.js");
-const consolejs = await import("../src/core/console.js");
+const net_main = await import("../src/core/net_main.ts");
+const net_loop = await import("../src/core/net_loop.ts");
+const consolejs = await import("../src/core/console.ts");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

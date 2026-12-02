@@ -3,11 +3,11 @@ import { key_state } from "../src/core/key_state.ts"; // Tests for src/agent.js,
 // ordering, menu text and the egocentric entity list.
 
 await import("../src/render/gl_rsurf.js");
-const cmd = await import("../src/core/cmd.js");
-const cvar = await import("../src/core/cvar.js");
-const con = await import("../src/core/console.js");
+const cmd = await import("../src/core/cmd.ts");
+const cvar = await import("../src/core/cvar.ts");
+const con = await import("../src/core/console.ts");
 const scr = await import("../src/core/client/gl_screen.js");
-const keys = await import("../src/core/keys.js");
+const keys = await import("../src/core/keys.ts");
 const menu = await import("../src/games/quake/menu.js");
 const input = await import("../src/core/client/cl_input.js");
 const client = await import("../src/core/client/client.js");

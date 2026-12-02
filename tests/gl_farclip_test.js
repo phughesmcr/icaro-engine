@@ -5,7 +5,7 @@ await import("../src/render/gl_rsurf.js");
 const gl_rmisc = await import("../src/render/gl_rmisc.js");
 const gl_rmain = await import("../src/render/gl_rmain.js");
 const { r_refdef } = await import("../src/core/render.js");
-const { Cvar_FindVar, Cvar_Set } = await import("../src/core/cvar.js");
+const { Cvar_FindVar, Cvar_Set } = await import("../src/core/cvar.ts");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

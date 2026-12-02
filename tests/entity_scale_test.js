@@ -10,8 +10,8 @@ import { qcvm } from "../src/core/progs_state.ts";
 import { msg_state } from "../src/core/msg_state.ts";
 await import("../src/render/gl_rsurf.js");
 
-const common = await import("../src/core/common.js");
-const net = await import("../src/core/net.js");
+const common = await import("../src/core/common.ts");
+const net = await import("../src/core/net.ts");
 const { MAX_MSGLEN, entity_state_t } = await import(
   "../src/games/quake/quakedef.js"
 );

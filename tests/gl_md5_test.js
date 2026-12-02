@@ -18,7 +18,7 @@ const { r_avertexnormals } = await import("../src/render/anorm_dots.ts");
 const {
   Con_SetPrintFunctions,
 } = await import(
-  "../src/core/common.js"
+  "../src/core/common.ts"
 );
 const {
   COM_AddPack,
@@ -28,7 +28,7 @@ const {
   COM_SetLazyPakSize,
   COM_LAZY_PAK_SIZE,
   COM_SetLooseFileBasePaths,
-} = await import("../src/core/pak.js");
+} = await import("../src/core/pak.ts");
 const { TR_AsDedicated, TR_BindClient } = await import("./render_bind.js");
 TR_BindClient();
 

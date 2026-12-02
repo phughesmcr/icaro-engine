@@ -9,9 +9,9 @@ import {
   MSG_WriteFloat,
   MSG_WriteShort,
   Q_atoi,
-} from "../common.js";
-import { Cmd_AddCommand, Cmd_Argv } from "../cmd.js";
-import { Cvar_RegisterVariable, cvar_t } from "../cvar.js";
+} from "../common.ts";
+import { Cmd_AddCommand, Cmd_Argv } from "../cmd.ts";
+import { Cvar_RegisterVariable, cvar_t } from "../cvar.ts";
 import { clc_delta, clc_move, PE_UPDATE_BACKUP } from "../protocol_defs.ts";
 import { ca_connected, cl, cls, kbutton_t, SIGNONS } from "./client.js";
 import { anglemod } from "../mathlib.ts";
@@ -19,7 +19,7 @@ import { V_StartPitchDrift, V_StopPitchDrift } from "./view.js";
 import { cl_forwardspeed, lookspring, lookstrafe } from "./cl_shared.js";
 import { cl_state } from "./cl_state.ts";
 import { IN_Move, INPUT_RegisterPort } from "../../platform/input_port.ts";
-import { NET_SendUnreliableMessage } from "../net_main.js";
+import { NET_SendUnreliableMessage } from "../net_main.ts";
 import {
   CL_GetServerSequence,
   CL_GetValidSequence,

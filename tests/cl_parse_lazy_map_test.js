@@ -20,7 +20,7 @@ const { SV_SendServerinfo } = await import("../src/core/server/sv_main.js");
 const { client_t, sv, svs } = await import("../src/core/server/server.ts");
 const { server_context } = await import("../src/core/server_context.ts");
 const { quakeGame } = await import("../src/games/quake/game.js");
-const net = await import("../src/core/net.js");
+const net = await import("../src/core/net.ts");
 const { net_state } = await import("../src/core/net_state.ts");
 const {
   MSG_WriteByte,
@@ -28,9 +28,9 @@ const {
   MSG_WriteString,
   SZ_Clear,
   SZ_Alloc,
-} = await import("../src/core/common.js");
-const common = await import("../src/core/common.js");
-const { COM_SetLooseFileBasePath } = await import("../src/core/pak.js");
+} = await import("../src/core/common.ts");
+const common = await import("../src/core/common.ts");
+const { COM_SetLooseFileBasePath } = await import("../src/core/pak.ts");
 const {
   PROTOCOL_ICARO,
   PROTOCOL_VERSION,

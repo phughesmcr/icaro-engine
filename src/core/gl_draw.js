@@ -1,16 +1,16 @@
 // Ported from: WinQuake/gl_draw.c -- GL 2D drawing functions
 // In browser port: uses a canvas 2D overlay context for HUD/menu/console drawing
 
-import { Con_Printf } from "./console.js";
+import { Con_Printf } from "./console.ts";
 import { W_GetLumpName } from "./wad.ts";
 import {
   d_8to24table as vid_d_8to24table,
   VID_GetPixelRatio,
   VID_SetOverlayCanvasGetter,
 } from "../platform/vid_state.ts";
-import { COM_FindFile } from "./pak.js";
-import { Canvas2D_DrawRestorable } from "./canvas2d.js";
-import { Cmd_AddCommand, Cmd_Argc, Cmd_Argv } from "./cmd.js";
+import { COM_FindFile } from "./pak.ts";
+import { Canvas2D_DrawRestorable } from "./canvas2d.ts";
+import { Cmd_AddCommand, Cmd_Argc, Cmd_Argv } from "./cmd.ts";
 import { GLQUAKE_VERSION, VERSION } from "./engine_defs.ts";
 import {
   GL_LINEAR,
@@ -159,7 +159,7 @@ export function Draw_GetCanvasScale(value) {
 /**
  * Draws with a canvas scale until reset with 0. Draw_GetVirtualWidth/Height
  * and the overlay transform follow it, so code laid out from the virtual size
- * (sbar.js, console.js) needs no changes.
+ * (sbar.js, console.ts) needs no changes.
  */
 export function Draw_SetCanvasScale(value) {
   _canvasScale = value > 0 ? Draw_GetCanvasScale(value) : 0;

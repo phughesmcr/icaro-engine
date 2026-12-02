@@ -7,9 +7,9 @@ import { TD_Mount } from "./test_data.js";
 
 await import("../src/render/gl_rsurf.js");
 
-const { Canvas2D_DrawRestorable } = await import("../src/core/canvas2d.js");
+const { Canvas2D_DrawRestorable } = await import("../src/core/canvas2d.ts");
 const draw = await import("../src/core/gl_draw.js");
-const pak = await import("../src/core/pak.js");
+const pak = await import("../src/core/pak.ts");
 const wad = await import("../src/core/wad.ts");
 const { VID_SetPalette, d_8to24table } = await import(
   "../src/platform/browser/vid.js"

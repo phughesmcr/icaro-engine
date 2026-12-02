@@ -17,9 +17,9 @@ import {
   COM_AddPakSequence,
   COM_EnsureFile,
   COM_SetLooseFileBasePaths,
-} from "../../src/core/pak.js";
-import { COM_InitArgv, LOC_Init } from "../../src/core/common.js";
-import { Cbuf_Init, Cmd_Init } from "../../src/core/cmd.js";
+} from "../../src/core/pak.ts";
+import { COM_InitArgv, LOC_Init } from "../../src/core/common.ts";
+import { Cbuf_Init, Cmd_Init } from "../../src/core/cmd.ts";
 import { Host_InitCommands } from "../../src/core/host_cmd.js";
 import { quakeGame } from "../../src/games/quake/game.js";
 import {
@@ -30,7 +30,7 @@ import {
   skill,
   sv_cheats,
 } from "../../src/core/host.js";
-import { Cvar_RegisterVariable } from "../../src/core/cvar.js";
+import { Cvar_RegisterVariable } from "../../src/core/cvar.ts";
 import { Memory_Init } from "../../src/core/zone.ts";
 import { PR_Init } from "../../src/core/pr_edict.js";
 import {

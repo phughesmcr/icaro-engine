@@ -155,7 +155,7 @@ import {
   SURF_DRAWWATER,
 } from "../core/gl_model.js";
 import { GL_CheckAnisotropy } from "./gl_model_upload.js";
-import { COM_Parse } from "../core/common.js";
+import { COM_Parse } from "../core/common.ts";
 import { gl_overbright } from "./glquake.js";
 import { R_MirrorGate } from "./gl_rmirror.js";
 import {

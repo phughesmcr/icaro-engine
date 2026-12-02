@@ -1,13 +1,14 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/keys.c, WinQuake/keys.h -- keyboard input handling
 
-import { Cbuf_AddText } from "./cmd.js";
-import { Cmd_AddCommand, Cmd_Argc, Cmd_Argv } from "./cmd.js";
+import { Cbuf_AddText } from "./cmd.ts";
+import { Cmd_AddCommand, Cmd_Argc, Cmd_Argv } from "./cmd.ts";
 import {
   Con_Printf,
   Con_ResetTabComplete,
   Con_Scroll,
   Con_TabComplete,
-} from "./console.js";
+} from "./console.ts";
 import { Sys_Error } from "../platform/sys.ts";
 import { NET_RegisterPort } from "../platform/net_framing.ts";
 import {
@@ -117,7 +118,7 @@ import {
   Key_StringToKeynum,
   keybindings,
   MAXCMDLINE,
-} from "./key_tables.js";
+} from "./key_tables.ts";
 
 export {
   Key_KeynumToString,

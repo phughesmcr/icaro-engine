@@ -15,10 +15,10 @@ import {
   MSG_WriteAngle,
   MSG_WriteAngle16,
   SZ_Clear,
-} from "../src/core/common.js";
+} from "../src/core/common.ts";
 import { CL_QuantizeAngle, CL_SendMove } from "../src/core/client/cl_input.js";
 import { cl, cls } from "../src/core/client/client.js";
-import { net_drivers } from "../src/core/net.js";
+import { net_drivers } from "../src/core/net.ts";
 import { clc_move } from "../src/games/quake/protocol.js";
 import { SV_ReadClientMove } from "../src/core/server/sv_user.js";
 import { SV_TestState } from "./sv_test_state.js";

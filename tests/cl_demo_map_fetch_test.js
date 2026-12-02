@@ -9,8 +9,8 @@ import { msg_state } from "../src/core/msg_state.ts";
 // the view full screen.
 
 await import("../src/render/gl_rsurf.js");
-const common = await import("../src/core/common.js");
-const consolejs = await import("../src/core/console.js");
+const common = await import("../src/core/common.ts");
+const consolejs = await import("../src/core/console.ts");
 const { CL_ParseServerMessage } = await import(
   "../src/core/client/cl_parse.js"
 );
@@ -27,7 +27,7 @@ const {
   COM_LAZY_PAK_SIZE,
   COM_SetLazyPakSize,
   COM_SetLooseFileBasePath,
-} = await import("../src/core/pak.js");
+} = await import("../src/core/pak.ts");
 const {
   PROTOCOL_VERSION,
   GAME_COOP,

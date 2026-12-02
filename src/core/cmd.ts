@@ -1,3 +1,4 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/cmd.c -- Quake script command processing module
 
 import { CLIENT_OK, SERVER_OK } from "../platform/trust.ts";
@@ -9,8 +10,8 @@ import {
   Cvar_FindVar,
   Cvar_Init,
   Cvar_VariableString,
-} from "./cvar.js";
-import { COM_LoadFileAsString } from "./pak.js";
+} from "./cvar.ts";
+import { COM_LoadFileAsString } from "./pak.ts";
 import { INPUT_RegisterPort } from "../platform/input_port.ts";
 import { STORAGE_RegisterPort } from "../platform/storage_port.ts";
 import { cmd_state } from "./cmd_state.ts";
@@ -25,7 +26,7 @@ import {
   Cmd_Exists,
   Cmd_FromServer,
   Cmd_TokenizeString,
-} from "./cmd_args.js";
+} from "./cmd_args.ts";
 
 export {
   Cmd_Argc,
@@ -55,7 +56,7 @@ const cmd_text = {
 // cmd_alias, cmd_source and cmd_functions are cmd_state's (cmd_state.ts)
 let cmd_wait = false;
 
-// cmd_argc, cmd_argv and cmd_args are cmd_args.js's, with Cmd_TokenizeString
+// cmd_argc, cmd_argv and cmd_args are cmd_args.ts's, with Cmd_TokenizeString
 
 // Deviation (web-only, no C equivalent): text a remote server stuffs into the
 // client (svc_stufftext) is untrusted. In id's C it went straight to
@@ -77,10 +78,10 @@ const CMD_SERVER_MARK = 0x01;
 // server stuffs. No bind, alias, exec, connect or file-writing command has
 // it, nor any that changes state a disconnect can't undo (Arcane
 // Dimensions' gl_texturemode toggle). Any cvar a server changes is neither
-// saved nor kept after disconnect (cvar.js Cvar_RestoreServerChanges).
+// saved nor kept after disconnect (cvar.ts Cvar_RestoreServerChanges).
 
 // cmd_state.cmd_server_text is set while a command from Cbuf_AddServerText
-// runs; cvar.js reads it through Cmd_FromServer (cmd_args.js)
+// runs; cvar.ts reads it through Cmd_FromServer (cmd_args.ts)
 
 // Web-only: the names of the CLIENT_OK commands, in registration order, so
 // SV_ClientCommandAllowed doesn't walk every command for each stringcmd
@@ -280,8 +281,8 @@ export function Cmd_Init(defaultCfg = null) {
 
   // Ironwail calls Cvar_Init from Host_Init, after Cmd_Init. The room
   // server (server/game_server.js) calls Cmd_Init but not Host_Init, so the
-  // cvar commands are registered here to reach both. cvar.js doesn't import
-  // this module (it imports cvar.js), so Cvar_Init registers them through
+  // cvar commands are registered here to reach both. cvar.ts doesn't import
+  // this module (it imports cvar.ts), so Cvar_Init registers them through
   // this slot.
   cmd_state.Cmd_AddCommand = Cmd_AddCommand;
   Cvar_Init();

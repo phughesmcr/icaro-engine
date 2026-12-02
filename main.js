@@ -7,7 +7,7 @@ import {
   Desktop_Init,
   Desktop_IsPresent,
 } from "./src/platform/desktop/adapter.ts";
-import { COM_GameDirArgs, COM_InitArgv } from "./src/core/common.js";
+import { COM_GameDirArgs, COM_InitArgv } from "./src/core/common.ts";
 import {
   Host_Init,
   host_maxfps,
@@ -17,8 +17,8 @@ import { CL_Host_Register } from "./src/core/client/cl_host.js";
 import { quakeGame } from "./src/games/quake/game.js";
 import { quakeClientGame } from "./src/games/quake/cl_game.js";
 import { HostGuard_Create } from "./src/app/host_guard.js";
-import { Cvar_RegisterVariable, Cvar_SetTransient } from "./src/core/cvar.js";
-import { Con_Printf } from "./src/core/console.js";
+import { Cvar_RegisterVariable, Cvar_SetTransient } from "./src/core/cvar.ts";
+import { Con_Printf } from "./src/core/console.ts";
 import {
   URLCfg_Argv,
   URLCfg_BaseDirs,
@@ -28,9 +28,9 @@ import {
   COM_AddGameDirectory,
   COM_AddPakSequence,
   COM_SetLooseFileBasePaths,
-} from "./src/core/pak.js";
-import { Cbuf_AddText } from "./src/core/cmd.js";
-import { NET_LobbyJoinURL, NET_LobbyServer } from "./src/core/net_main.js";
+} from "./src/core/pak.ts";
+import { Cbuf_AddText } from "./src/core/cmd.ts";
+import { NET_LobbyJoinURL, NET_LobbyServer } from "./src/core/net_main.ts";
 import { NET_RegisterBrowserTransports } from "./src/app/net_browser.js";
 import { ca_connected, cl, cls } from "./src/core/client/client.js";
 import { sv } from "./src/core/server/server.ts";

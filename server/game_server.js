@@ -11,14 +11,14 @@ import {
   COM_AddPakSequence,
   COM_EnsureFile,
   COM_SetLooseFileBasePaths,
-} from "../src/core/pak.js";
+} from "../src/core/pak.ts";
 import {
   COM_GameDirArgs,
   COM_GameDirIsValid,
   COM_InitArgv,
   LOC_Init,
-} from "../src/core/common.js";
-import { Cbuf_Execute, Cbuf_Init, Cmd_Init } from "../src/core/cmd.js";
+} from "../src/core/common.ts";
+import { Cbuf_Execute, Cbuf_Init, Cmd_Init } from "../src/core/cmd.ts";
 import { Host_InitCommands } from "../src/core/host_cmd.js";
 import {
   campaign,
@@ -28,7 +28,7 @@ import {
   sv_cheats,
   sys_ticrate,
 } from "../src/core/host.js";
-import { Cvar_RegisterVariable } from "../src/core/cvar.js";
+import { Cvar_RegisterVariable } from "../src/core/cvar.ts";
 import { quakeGame } from "../src/games/quake/game.js";
 import { server_context } from "../src/core/server_context.ts";
 import { Memory_Init } from "../src/core/zone.ts";
@@ -48,8 +48,8 @@ import {
   Mod_SetLoadClientAssets,
   R_InitTextures,
 } from "../src/core/model.js";
-import { NET_Init } from "../src/core/net_main.js";
-import { net_drivers } from "../src/core/net.js";
+import { NET_Init } from "../src/core/net_main.ts";
+import { net_drivers } from "../src/core/net.ts";
 import { net_state } from "../src/core/net_state.ts";
 
 // Import WebTransport server driver
@@ -92,7 +92,7 @@ import {
   WS_SetSocketFreer,
   WS_Shutdown,
 } from "./net_websocket_server.ts";
-import { NET_FreeQSocket, NET_NewQSocket } from "../src/core/net_main.js";
+import { NET_FreeQSocket, NET_NewQSocket } from "../src/core/net_main.ts";
 import {
   DEFAULT_MAX_PLAYERS,
   formatRoomStatusLine,
@@ -242,7 +242,7 @@ export function wsTrustConfig(config) {
 }
 
 /**
- * A -game directory name the browser would take too (common.js
+ * A -game directory name the browser would take too (common.ts
  * COM_GameDirIsValid: one path component, not id1 or a base).
  */
 export function isGameDirName(dir) {

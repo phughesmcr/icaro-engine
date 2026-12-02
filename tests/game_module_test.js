@@ -1,8 +1,8 @@
 // Phase 4A: the host takes Quake's parts from its GameModule (game.js)
 // instead of importing them, and gives each to the engine code that uses it.
 
-const common = await import("../src/core/common.js");
-const cmd = await import("../src/core/cmd.js");
+const common = await import("../src/core/common.ts");
+const cmd = await import("../src/core/cmd.ts");
 const { cmd_state } = await import("../src/core/cmd_state.ts");
 const zone = await import("../src/core/zone.ts");
 const { pr_profile } = await import("../src/core/progs.js");

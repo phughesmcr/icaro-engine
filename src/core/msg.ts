@@ -1,5 +1,5 @@
 // Ported from: WinQuake/common.c -- MESSAGE IO FUNCTIONS
-// Split out of common.js (docs/architecture-plan.md step 12).
+// Split out of common.ts (docs/architecture-plan.md step 12).
 
 import { SZ_GetSpace, SZ_Write } from "./sz.ts";
 import { HOSTHIDDEN_RegisterPort } from "../platform/storage_port.ts";

@@ -26,9 +26,9 @@
 //   only as .lmp (what the rerelease ships), not .png, .tga, .jpg or .pcx.
 
 import * as THREE from "three";
-import { Con_DPrintf, Con_Printf } from "../core/common.js";
+import { Con_DPrintf, Con_Printf } from "../core/common.ts";
 import { r_avertexnormals } from "./anorm_dots.ts";
-import { COM_FindFile } from "../core/pak.js";
+import { COM_FindFile } from "../core/pak.ts";
 import { vid } from "../platform/vid_state.ts";
 import {
   aliashdr_t,
@@ -802,7 +802,7 @@ export function MD5_ParseModel(fname, meshText, animText) {
   };
 }
 
-// COM_StripExtension for the names above (common.js has one; this keeps
+// COM_StripExtension for the names above (common.ts has one; this keeps
 // the parser free of the console)
 function COM_StripMD5Extension(name) {
   const dot = name.lastIndexOf(".");

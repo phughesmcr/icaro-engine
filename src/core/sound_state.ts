@@ -1,14 +1,14 @@
 // The sound globals snd_dma.c defines and sound.h extern's. In C each is a
 // plain global; here they are the fields of one object the sound subsystem
-// (sound.js, snd_dma.js) owns, under the C names, so the code still reads
+// (sound.ts, snd_dma.ts) owns, under the C names, so the code still reads
 // against the reference.
 //
-// This module imports only types, so snd_dma.js, snd_mem.js and the platform
+// This module imports only types, so snd_dma.ts, snd_mem.ts and the platform
 // drivers can import it without changing which modules load, or in which
 // order. The object is plain data, every field initialised here in a fixed
 // order and none behind an accessor.
 
-import type { dma_t } from "./sound.js";
+import type { dma_t } from "./sound.ts";
 
 export interface sound_state_t {
   /** the channels in use: ambients, dynamics, then statics (S_StaticSound) */

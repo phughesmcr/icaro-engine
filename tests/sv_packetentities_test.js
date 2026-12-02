@@ -1,7 +1,7 @@
 // MP-1: packet entities and player info stop gracefully on a full datagram,
 // and the server's stored frame matches what the client rebuilds.
 
-import { sizebuf_t } from "../src/core/common.js";
+import { sizebuf_t } from "../src/core/common.ts";
 import {
   entity_state_t,
   MAX_DATAGRAM,

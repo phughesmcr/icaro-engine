@@ -21,10 +21,10 @@ import { msg_state } from "../src/core/msg_state.ts";
 // Bootstrap the client renderer graph in its established safe import order.
 await import("../src/render/gl_rsurf.js");
 
-const common = await import("../src/core/common.js");
-const net = await import("../src/core/net.js");
-const net_loop = await import("../src/core/net_loop.js");
-const pak = await import("../src/core/pak.js");
+const common = await import("../src/core/common.ts");
+const net = await import("../src/core/net.ts");
+const net_loop = await import("../src/core/net_loop.ts");
+const pak = await import("../src/core/pak.ts");
 const {
   MIN_EDICTS,
   MAX_EDICTS,
@@ -129,7 +129,7 @@ const { Sky_GetSkyBox, Sky_LoadSkyBox } = await import(
 );
 const { V_Init } = await import("../src/core/client/view.js");
 const { CSHIFT_BONUS } = await import("../src/core/client/client.js");
-const { Cvar_FindVar } = await import("../src/core/cvar.js");
+const { Cvar_FindVar } = await import("../src/core/cvar.ts");
 const {
   CL_GetEntityFrame,
   CL_GetPredictedPlayer,
@@ -157,7 +157,7 @@ const { SV_ReadClientMessage } = await import(
   "../src/core/server/sv_user.js"
 );
 const { SV_TestState } = await import("./sv_test_state.js");
-const consolejs = await import("../src/core/console.js");
+const consolejs = await import("../src/core/console.ts");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {
@@ -559,7 +559,7 @@ Deno.test("svc_icaro_ext is skipped by its length, mid-message", () => {
 
 /**
  * Runs SV_ReadClientMessage over one client message holding what `write`
- * puts in, queued on a loopback socket (net_loop.js) as a local client's
+ * puts in, queued on a loopback socket (net_loop.ts) as a local client's
  * would be. Returns [its result, the client].
  */
 function serverRead(write) {

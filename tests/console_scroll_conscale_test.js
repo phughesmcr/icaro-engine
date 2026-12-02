@@ -5,9 +5,9 @@ import { con_state } from "../src/core/con_state.ts"; // Ctrl+Home and PgUp limi
 await import("../src/render/gl_rsurf.js");
 globalThis.window = { devicePixelRatio: 1 }; // gl_draw.js sizes the virtual screen from it
 
-const cmd = await import("../src/core/cmd.js");
-const keys = await import("../src/core/keys.js");
-const con = await import("../src/core/console.js");
+const cmd = await import("../src/core/cmd.ts");
+const keys = await import("../src/core/keys.ts");
+const con = await import("../src/core/console.ts");
 const scr = await import("../src/core/client/gl_screen.js");
 const draw = await import("../src/core/gl_draw.js");
 

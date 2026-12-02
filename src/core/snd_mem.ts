@@ -1,9 +1,10 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/snd_mem.c -- sound caching and WAV loading
 
-import { Con_Printf } from "./console.js";
-import { COM_LoadFile } from "./pak.js";
+import { Con_Printf } from "./console.ts";
+import { COM_LoadFile } from "./pak.ts";
 import { Sys_Error } from "../platform/sys.ts";
-import { loadas8bit, sfxcache_t, wavinfo_t } from "./sound.js";
+import { loadas8bit, sfxcache_t, wavinfo_t } from "./sound.ts";
 import { sound_state } from "./sound_state.ts";
 
 // WAV LOADING

@@ -1,8 +1,8 @@
 // Menu mouse support, the scrolling key-binding menu, scr_showfps/scr_clock
 // formatting and the r_waterwarp contents test
 
-const cmd = await import("../src/core/cmd.js");
-const keys = await import("../src/core/keys.js");
+const cmd = await import("../src/core/cmd.ts");
+const keys = await import("../src/core/keys.ts");
 import { menu_state } from "../src/games/quake/menu_state.ts";
 const menu = await import("../src/games/quake/menu.js");
 const draw = await import("../src/core/gl_draw.js");

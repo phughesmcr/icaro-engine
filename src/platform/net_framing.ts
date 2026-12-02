@@ -2,7 +2,7 @@
 // (docs/architecture-plan.md step 11, P1).
 // Shared by Deno server drivers (server/net_*_server.ts), browser client
 // drivers (src/platform/browser/net_web*.js, net_rtclobby.js), and core
-// networking (src/core/net.js).
+// networking (src/core/net.ts).
 
 import { Sys_Printf } from "./sys.ts";
 
@@ -69,7 +69,7 @@ export const NET_MAXMESSAGE = 64000;
 /**
  * Shared incoming network message buffer (sizebuf_t layout, allocated by
  * NET_Init via SZ_Alloc). Owned here so target-specific drivers write into it
- * without importing core/net.js.
+ * without importing core/net.ts.
  */
 export const net_message: SizeBufLike = {
   allowoverflow: false,
@@ -207,7 +207,7 @@ export const WS_MAX_MESSAGE_BYTES = WS_CHANNEL_BYTES + WT_MAX_FRAME_PAYLOAD;
 
 /**
  * Target-neutral runtime bridge for network drivers (P1).
- * Core (net.js, net_main.js, keys.js) and game (menu.js, cl_reconnect.js)
+ * Core (net.ts, net_main.ts, keys.ts) and game (menu.js, cl_reconnect.js)
  * register callbacks here so browser/Deno drivers never import core or game
  * modules directly.
  */

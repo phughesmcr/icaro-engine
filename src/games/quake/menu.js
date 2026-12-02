@@ -1,10 +1,10 @@
 // Ported from: WinQuake/menu.c, WinQuake/menu.h -- menu system
 
 import { URL_SAFE } from "../../platform/trust.ts";
-import { Cbuf_AddText } from "../../core/cmd.js";
+import { Cbuf_AddText } from "../../core/cmd.ts";
 import { Storage_GetSetting } from "../../platform/storage_port.ts";
-import { Cmd_AddCommand } from "../../core/cmd.js";
-import { Con_Printf, Con_ToggleConsole_f } from "../../core/console.js";
+import { Cmd_AddCommand } from "../../core/cmd.ts";
+import { Con_Printf, Con_ToggleConsole_f } from "../../core/console.ts";
 import {
   K_BACKSPACE,
   K_DEL,
@@ -30,7 +30,7 @@ import {
   Key_SetBinding,
   Key_SetModalYes,
   keybindings,
-} from "../../core/keys.js";
+} from "../../core/keys.ts";
 import { cl_alwaysrun, cl_forwardspeed } from "../../core/client/cl_input.js";
 import {
   cl_color,
@@ -41,14 +41,14 @@ import {
   m_pitch,
   sensitivity,
 } from "../../core/client/cl_main.js";
-import { bgmvolume, volume } from "../../core/sound.js";
+import { bgmvolume, volume } from "../../core/sound.ts";
 import {
   Cvar_FindVar,
   Cvar_RegisterVariable,
   Cvar_Reset,
   Cvar_SetValue,
   Cvar_VariableValue,
-} from "../../core/cvar.js";
+} from "../../core/cvar.ts";
 import {
   advancedPages,
   M_CvarItem_Format,
@@ -81,7 +81,7 @@ import {
   Draw_SetCanvasScale,
 } from "../../core/gl_draw.js";
 import { SAVEGAME_COMMENT_LENGTH } from "./quakedef.js";
-import { COM_FileExists } from "../../core/pak.js";
+import { COM_FileExists } from "../../core/pak.ts";
 import { Sys_PageURL } from "../../platform/sys.ts";
 import { NET_RegisterPort } from "../../platform/net_framing.ts";
 import { Room_ExitRuleValues } from "./room_rules.js";
@@ -3370,7 +3370,7 @@ function M_Credits_Touch(_vx, vy) {
 // QUIT MENU
 
 // Deliberate deviation (web-only input): the quit prompt offers a YES / NO
-// choice like SCR_ModalMessage's (see keys.js Key_BeginModal), so a gamepad
+// choice like SCR_ModalMessage's (see keys.ts Key_BeginModal), so a gamepad
 // or touch can answer it. It starts on NO.
 let m_quit_yes = false;
 const QUIT_YESNO_X = 160; // centre and top of the choice, in menu space

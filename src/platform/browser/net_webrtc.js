@@ -18,7 +18,7 @@
 // prefix since SCTP keeps message boundaries: the hello and reply are the
 // WebTransport handshake payloads without their length prefix (as in
 // net_websocket.js), and every later message is
-// [magic:u8][sequence:u32le][ack:u32le][quake payload] (see src/net.js).
+// [magic:u8][sequence:u32le][ack:u32le][quake payload] (see src/net.ts).
 //
 // Signalling is injected, so this driver knows nothing of the lobby:
 //   RTC_SetSignaller( {

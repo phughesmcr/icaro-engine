@@ -16,14 +16,14 @@ import {
   sizebuf_t,
   SZ_Clear,
   SZ_Write,
-} from "../common.js";
-import { Cbuf_InsertText } from "../cmd.js";
+} from "../common.ts";
+import { Cbuf_InsertText } from "../cmd.ts";
 import {
   Cvar_RegisterVariable,
   Cvar_Set,
   Cvar_SetValue,
   cvar_t,
-} from "../cvar.js";
+} from "../cvar.ts";
 import {
   DATAGRAM_MTU,
   ENTALPHA_DEFAULT,
@@ -160,7 +160,7 @@ import {
   sv,
   svs,
 } from "./server.ts";
-import { hostname } from "../net_main.js";
+import { hostname } from "../net_main.ts";
 import {
   NET_CanSendMessage,
   NET_CanSendUnreliableMessage,
@@ -169,11 +169,11 @@ import {
   NET_SendMessage,
   NET_SendToAll,
   NET_SendUnreliableMessage,
-} from "../net_main.js";
+} from "../net_main.ts";
 import { net_state } from "../net_state.ts";
 import { server_context } from "../server_context.ts";
 import { SV_ClearDatagramMarks, SV_CopyServerDatagram } from "./sv_send.ts";
-import { COM_LoadFile } from "../pak.js";
+import { COM_LoadFile } from "../pak.ts";
 import { DotProduct, VectorAdd, VectorCopy } from "../mathlib.ts";
 import { Mod_ForName, Mod_LeafPVS } from "../model.js";
 import {
@@ -261,7 +261,7 @@ export const sv_aim = new cvar_t("sv_aim", "0.93");
 // Ironwail host.c: read by SV_SpawnServer, so a change applies from the next
 // map. Deviation: registered in SV_Init, not Host_InitLocal, and without
 // Ironwail's Max_Edicts_f callback ("Changes to max_edicts will not take
-// effect until the next time a map is loaded."), as cvar.js has no callbacks.
+// effect until the next time a map is loaded."), as cvar.ts has no callbacks.
 export const max_edicts = new cvar_t("max_edicts", "16384"); //johnfitz //ericw -- changed from 2048 to 8192, removed CVAR_ARCHIVE
 
 export function SV_Init() {

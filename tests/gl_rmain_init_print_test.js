@@ -4,7 +4,7 @@
 await import("../src/render/gl_rsurf.js");
 
 const gl_rmain = await import("../src/render/gl_rmain.js");
-const { Con_SetPrintFunctions } = await import("../src/core/common.js");
+const { Con_SetPrintFunctions } = await import("../src/core/common.ts");
 
 Deno.test("R_Init prints whole lines", () => {
   const printed = [];

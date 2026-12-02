@@ -23,9 +23,9 @@ import {
   MSG_ReadByte,
   MSG_ReadShort,
   Q_atof,
-} from "./common.js";
-import { Cmd_AddCommand, Cmd_Argc, Cmd_Argv } from "./cmd.js";
-import { Cvar_RegisterVariable, cvar_t } from "./cvar.js";
+} from "./common.ts";
+import { Cmd_AddCommand, Cmd_Argc, Cmd_Argv } from "./cmd.ts";
+import { Cvar_RegisterVariable, cvar_t } from "./cvar.ts";
 import { Q_FormatFloat } from "./pr_sprintf.js";
 import { parse_state } from "./parse_state.ts";
 

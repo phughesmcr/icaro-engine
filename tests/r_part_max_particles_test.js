@@ -6,7 +6,7 @@ await import("../src/render/gl_rsurf.js");
 const THREE = await import("three");
 const { cl } = await import("../src/core/client/client.js");
 const glquake = await import("../src/render/glquake.js");
-const common = await import("../src/core/common.js");
+const common = await import("../src/core/common.ts");
 const r_part = await import("../src/render/r_part.js");
 const { TR_BindClient } = await import("./render_bind.js");
 TR_BindClient();

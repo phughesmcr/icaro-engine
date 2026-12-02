@@ -6,7 +6,7 @@
 // world.js, sv_phys.js, sv_user.js, sv_move.ts, sv_main.js, pr_cmds.js,
 // host_cmd.js, host.js), so a call that goes the other way, to host.js or
 // sv_main.js, goes through this object. Core reads the server state here too
-// (net_main.js, net_loop.js, progs.js), which can't import the game layer.
+// (net_main.ts, net_loop.ts, progs.js), which can't import the game layer.
 //
 // Each owner fills its members when its module loads: server.ts sets sv and
 // svs, host.js the Host_ functions, sv_main.js SV_DropClient and

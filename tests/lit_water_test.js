@@ -10,7 +10,7 @@ const gl_rmain = await import("../src/render/gl_rmain.js");
 const gl_model = await import("../src/core/gl_model.js");
 const bspfile = await import("../src/core/bspfile.ts");
 const { cl } = await import("../src/core/client/client.js");
-const { COM_AddPack } = await import("../src/core/pak.js");
+const { COM_AddPack } = await import("../src/core/pak.ts");
 const { writeMap, smallMap } = await import("./synthetic_bsp.js");
 const { TR_BindClient } = await import("./render_bind.js");
 TR_BindClient();

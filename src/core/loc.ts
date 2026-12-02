@@ -1,11 +1,11 @@
 // Ported from: Ironwail Quake/common.c -- LOCALIZATION (2021 rerelease)
-// Split out of common.js (docs/architecture-plan.md step 12).
+// Split out of common.ts (docs/architecture-plan.md step 12).
 
 import { Sys_GetPreferredLanguages } from "../platform/sys.ts";
 import { q_isspace } from "./sz.ts";
 import { Con_DPrintf, Con_Printf } from "./com_args.ts";
-import { Cvar_RegisterVariable, cvar_t } from "./cvar.js";
-import { COM_LoadFile } from "./pak.js";
+import { Cvar_RegisterVariable, cvar_t } from "./cvar.ts";
+import { COM_LoadFile } from "./pak.ts";
 import { unicode_translit_src } from "./unicode_translit.ts";
 
 export interface LocCvar {

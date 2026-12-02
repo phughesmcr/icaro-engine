@@ -46,13 +46,13 @@ import {
   MSG_ReadString,
   MSG_WriteByte,
   SZ_Clear,
-} from "../common.js";
+} from "../common.ts";
 import { Sys_FloatTime } from "../../platform/sys.ts";
-import { COM_EnsureFile, COM_FindFile } from "../pak.js";
+import { COM_EnsureFile, COM_FindFile } from "../pak.ts";
 import { URLCfg_MapPathIsSafe } from "../../platform/sys.ts";
-import { Cbuf_AddServerText, Cbuf_AddText } from "../cmd.js";
-import { Cmd_ExecuteString } from "../cmd.js";
-import { src_command } from "../cmd.js";
+import { Cbuf_AddServerText, Cbuf_AddText } from "../cmd.ts";
+import { Cmd_ExecuteString } from "../cmd.ts";
+import { src_command } from "../cmd.ts";
 import {
   B_ALPHA,
   B_LARGEFRAME,
@@ -257,8 +257,8 @@ import {
 } from "../render.js";
 import { R_ClearLeafEfrags } from "../gl_refrag.js";
 import { Host_EndGame, Host_Error, sv } from "../host.js";
-import { NET_SendMessage } from "../net_main.js";
-import { Loop_IsClientSocket } from "../net_loop.js";
+import { NET_SendMessage } from "../net_main.ts";
+import { Loop_IsClientSocket } from "../net_loop.ts";
 import { CL_DemoFetchFile, CL_GetMessage } from "./cl_demo.js";
 import { cl_shownet } from "./cl_shared.js";
 import { CLR_PrepareRejoin } from "./cl_reconnect.js";
@@ -274,7 +274,7 @@ import {
   S_StartSound,
   S_StaticSound,
   S_StopSound,
-} from "../snd_dma.js";
+} from "../snd_dma.ts";
 import {
   CDAudio_Pause,
   CDAudio_Play,
@@ -1951,7 +1951,7 @@ export function CL_ParseStaticSound(version) { // Ironwail added the argument
 //
 // Deviation (web-only): only the player's own local server is trusted. Lines
 // from a remote host or a demo go to Cbuf_AddServerText, which runs only the
-// commands cmd.js allows and keeps the cvars they change out of the saved
+// commands cmd.ts allows and keeps the cvars they change out of the saved
 // config.
 let cl_stuffcmdbuf = "";
 let cl_stuffcmdbuf_local = false; // whose text cl_stuffcmdbuf holds
@@ -2630,7 +2630,7 @@ function CL_FindReader(protocol, revision) {
 }
 
 // The reader in use. Icaro's until a server says otherwise, as the server
-// writes it. Like the coordinate modes in common.js, it outlives
+// writes it. Like the coordinate modes in common.ts, it outlives
 // CL_ClearState (which zeroes cl.protocol) until the next svc_serverinfo or
 // svc_version.
 let cl_reader = cl_reader_icaro;

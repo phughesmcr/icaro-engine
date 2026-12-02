@@ -1,7 +1,7 @@
 // MSG_WriteCoord rounds to the nearest 1/8 unit (Ironwail's
 // MSG_WriteCoord16 Q_rint) instead of truncating toward zero.
 
-const common = await import("../src/core/common.js");
+const common = await import("../src/core/common.ts");
 
 function writeCoord(f) {
   const sb = new common.sizebuf_t();

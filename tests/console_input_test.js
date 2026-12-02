@@ -1,12 +1,12 @@
 import { key_state } from "../src/core/key_state.ts";
 import { con_state } from "../src/core/con_state.ts"; // Tests for the QuakeSpasm/Ironwail console input: line editing, history,
-// clipboard paste and tab completion (keys.js, console.js).
+// clipboard paste and tab completion (keys.ts, console.ts).
 
-const cmd = await import("../src/core/cmd.js");
-const cvar = await import("../src/core/cvar.js");
-const keys = await import("../src/core/keys.js");
-const con = await import("../src/core/console.js");
-const { COM_AddPack } = await import("../src/core/pak.js");
+const cmd = await import("../src/core/cmd.ts");
+const cvar = await import("../src/core/cvar.ts");
+const keys = await import("../src/core/keys.ts");
+const con = await import("../src/core/console.ts");
+const { COM_AddPack } = await import("../src/core/pak.ts");
 
 const {
   K_ENTER,

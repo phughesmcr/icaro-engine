@@ -19,7 +19,7 @@ import {
   MSG_WriteShort,
   MSG_WriteString,
   SZ_Clear,
-} from "./common.js";
+} from "./common.ts";
 import {
   svc_lightstyle,
   svc_setangle,
@@ -31,7 +31,7 @@ import {
   svc_updatename,
   svc_updatestat,
 } from "./protocol_defs.ts";
-import { Q_atof } from "./common.js";
+import { Q_atof } from "./common.ts";
 import {
   MAX_LIGHTSTYLES,
   SAVEGAME_COMMENT_LENGTH,
@@ -71,7 +71,7 @@ import {
   cvar_t,
   Cvar_VariableString,
   Cvar_VariableValue,
-} from "./cvar.js";
+} from "./cvar.ts";
 import { net_state } from "./net_state.ts";
 import {
   Cbuf_AddText,
@@ -82,7 +82,7 @@ import {
   Cmd_ExecuteString,
   Cmd_ForwardToServer,
   src_command,
-} from "./cmd.js";
+} from "./cmd.ts";
 import {
   SV_DropClient,
   SV_SaveSpawnparms,
@@ -104,13 +104,13 @@ import {
   MAX_DEMOS,
   SIGNONS,
 } from "./client_host.ts";
-import { key_game, Key_ModalActive, MAXCMDLINE } from "./keys.js";
-import { hostname } from "./net_main.js";
+import { key_game, Key_ModalActive, MAXCMDLINE } from "./keys.ts";
+import { hostname } from "./net_main.ts";
 import { SV_LinkEdict } from "./server/world.js";
 import { SV_BroadcastPrintf, SV_ClientPrintf } from "./server/sv_send.ts";
 import { server_context } from "./server_context.ts";
-import { Loop_IsServerSocket } from "./net_loop.js";
-import { COM_EnsureFile, COM_FindFile } from "./pak.js";
+import { Loop_IsServerSocket } from "./net_loop.ts";
+import { COM_EnsureFile, COM_FindFile } from "./pak.ts";
 import { mod_alias } from "./mod_types.ts";
 import { Mod_Extradata, Mod_ForName, Mod_Print } from "./model.js";
 import { host_state } from "./host_state.ts";
@@ -188,7 +188,7 @@ const sv_guestcheats = new cvar_t("sv_guestcheats", "0");
 
 /**
  * Whether client joined over a network driver and isn't privileged: anyone
- * but the player on this machine's loopback connection (net_loop.js).
+ * but the player on this machine's loopback connection (net_loop.ts).
  */
 export function Host_ClientIsGuest(client) {
   return client.privileged === false &&

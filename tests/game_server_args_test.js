@@ -11,7 +11,7 @@ const {
   configError,
   wsTrustConfig,
 } = await import("../server/game_server.js");
-const common = await import("../src/core/common.js");
+const common = await import("../src/core/common.ts");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {
@@ -297,7 +297,7 @@ Deno.test("room options are parsed as clamped integers and applied as cvars befo
     "../src/games/quake/room_rules.js"
   );
   const host = await import("../src/core/host.js");
-  const cvar = await import("../src/core/cvar.js");
+  const cvar = await import("../src/core/cvar.ts");
   const names = ["coop", "teamplay", "skill", "fraglimit", "timelimit"];
 
   const none = parseArgs(["-port", "4500"], createConfig());
@@ -370,7 +370,7 @@ Deno.test("room exit rules reach QuakeC through the cvar list: noexit/samelevel 
   const { Room_ApplyExitRules: applyExitRules } = await import(
     "../src/games/quake/room_rules.js"
   );
-  const cvar = await import("../src/core/cvar.js");
+  const cvar = await import("../src/core/cvar.ts");
   const names = ["noexit", "samelevel"];
 
   const saved = names.map((

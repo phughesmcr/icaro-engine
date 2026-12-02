@@ -7,8 +7,8 @@ import { key_state } from "../src/core/key_state.ts"; // Touch HUD layout profil
 // Bootstrap the renderer's circular module graph in its safe order
 await import("../src/render/gl_rsurf.js");
 
-const cmd = await import("../src/core/cmd.js");
-const cvar = await import("../src/core/cvar.js");
+const cmd = await import("../src/core/cmd.ts");
+const cvar = await import("../src/core/cvar.ts");
 const tl = await import("../src/platform/browser/touch_layout.js");
 const touch = await import("../src/platform/browser/touch.js");
 const editor = await import("../src/platform/browser/touch_editor.js");
@@ -503,7 +503,7 @@ Deno.test("touch_layout lists and switches profiles", () => {
 });
 
 Deno.test("Touch Controls menu: Enter on Edit Layout opens the editor", async () => {
-  const keys = await import("../src/core/keys.js");
+  const keys = await import("../src/core/keys.ts");
   const menu = await import("../src/games/quake/menu.js");
   const hadWindow = "window" in globalThis;
   if (!hadWindow) globalThis.window = { devicePixelRatio: 1 };

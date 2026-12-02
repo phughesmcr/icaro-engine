@@ -1,10 +1,10 @@
 // The command-line and registration globals common.c defines and common.h
 // extern's: argv, the mission-pack flags, com_modified, com_cmdline and the
 // "registered" / "cmdline" cvars. In C each is a plain global; here they are
-// the fields of one object com_args.ts and common.js own, under the C names, so
+// the fields of one object com_args.ts and common.ts own, under the C names, so
 // the code still reads against the reference. COM_InitArgv (com_args.ts) writes
 // the argv fields and the mission-pack flags; COM_Init and
-// COM_CheckRegistered (common.js) the cvars and static_registered; pak.js
+// COM_CheckRegistered (common.ts) the cvars and static_registered; pak.ts
 // com_modified.
 //
 // This module imports only types, so any module can import it without changing
@@ -12,7 +12,7 @@
 // initialised here in a fixed order and none behind an accessor: the menus
 // read the mission-pack flags every frame.
 
-import type { cvar_t } from "./cvar.js";
+import type { cvar_t } from "./cvar.ts";
 
 export interface com_args_state_t {
   com_argc: number;

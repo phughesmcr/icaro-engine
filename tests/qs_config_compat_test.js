@@ -8,11 +8,11 @@ await import("../src/render/gl_rsurf.js");
 globalThis.window = { devicePixelRatio: 1 }; // gl_draw.js sizes the virtual screen from it
 
 const THREE = await import("three");
-const common = await import("../src/core/common.js");
-const cmd = await import("../src/core/cmd.js");
-const cvar = await import("../src/core/cvar.js");
-const consolejs = await import("../src/core/console.js");
-const keys = await import("../src/core/keys.js");
+const common = await import("../src/core/common.ts");
+const cmd = await import("../src/core/cmd.ts");
+const cvar = await import("../src/core/cvar.ts");
+const consolejs = await import("../src/core/console.ts");
+const keys = await import("../src/core/keys.ts");
 const cl_input = await import("../src/core/client/cl_input.js");
 const client = await import("../src/core/client/client.js");
 const draw = await import("../src/core/gl_draw.js");

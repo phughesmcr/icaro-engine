@@ -7,7 +7,7 @@ import {
   COM_EnsureFile,
   COM_LAZY_PAK_SIZE,
   COM_SetLazyPakSize,
-} from "../src/core/pak.js";
+} from "../src/core/pak.ts";
 import { com_args_state } from "../src/core/com_args_state.ts";
 
 const MAP_SIZE = 40000;

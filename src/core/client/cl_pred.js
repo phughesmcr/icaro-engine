@@ -3,9 +3,9 @@
 
 import { SERVER_OK } from "../../platform/trust.ts";
 import { VectorCopy } from "../mathlib.ts";
-import { Q_atof } from "../common.js";
-import { Cvar_RegisterVariable, cvar_t } from "../cvar.js";
-import { Cmd_AddCommand, Cmd_Argc, Cmd_Argv } from "../cmd.js";
+import { Q_atof } from "../common.ts";
+import { Cvar_RegisterVariable, cvar_t } from "../cvar.ts";
+import { Cmd_AddCommand, Cmd_Argc, Cmd_Argv } from "../cmd.ts";
 import {
   movevars,
   player_maxs,

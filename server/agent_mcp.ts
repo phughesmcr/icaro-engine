@@ -106,13 +106,13 @@ export const AGENT_MCP_USAGE = `arguments: [-base ${
  * -gamedir <name>: mounts static/<name> over those, whatever the base
  *   (headless_init's game_dirs). It sets no mission-pack flags.
  *
- * A <name> must pass common.js COM_GameDirIsValid, so no argument can name a
+ * A <name> must pass common.ts COM_GameDirIsValid, so no argument can name a
  * path.
  */
 export async function agent_mcp_parse_args(
   args: string[],
 ): Promise<AgentMcpContent> {
-  const { COM_GameDirIsValid } = await import("../src/core/common.js");
+  const { COM_GameDirIsValid } = await import("../src/core/common.ts");
   const content: AgentMcpContent = { base: null, argv: [], gamedirs: [] };
 
   for (let i = 0; i < args.length; i++) {
@@ -412,9 +412,9 @@ export function agent_mcp_engine(): Promise<Engine> {
     );
     const e: Engine = {
       agent: await import("../src/games/quake/agent.js"),
-      pak: await import("../src/core/pak.js"),
+      pak: await import("../src/core/pak.ts"),
       sys: await import("../src/platform/sys.ts"),
-      cmd: await import("../src/core/cmd.js"),
+      cmd: await import("../src/core/cmd.ts"),
     };
     e.agent.Agent_Attach("lockstep");
     return e;

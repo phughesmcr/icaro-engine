@@ -1,4 +1,4 @@
-// Tests for modernized Web Audio (snd_dma.js) and off-thread AudioWorklet
+// Tests for modernized Web Audio (snd_dma.ts) and off-thread AudioWorklet
 // tracker decoding (bgm_tracker_worklet.js + bgm_tracker.js).
 
 import {
@@ -8,9 +8,9 @@ import {
   BGM_WorkletSupported,
 } from "../src/platform/browser/bgm_tracker.js";
 import { BGM_CreateTrackerProcessorClass } from "../src/platform/browser/bgm_tracker_worklet.js";
-import * as cmd from "../src/core/cmd.js";
-import * as pak from "../src/core/pak.js";
-import * as snd_dma from "../src/core/snd_dma.js";
+import * as cmd from "../src/core/cmd.ts";
+import * as pak from "../src/core/pak.ts";
+import * as snd_dma from "../src/core/snd_dma.ts";
 import { cl } from "../src/core/client/client.js";
 
 function assert(cond, msg) {

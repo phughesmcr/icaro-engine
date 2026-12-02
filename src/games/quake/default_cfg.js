@@ -2,7 +2,7 @@
 //
 // The 2021 re-release's id1/pak0.pak has no default.cfg, though its quake.rc
 // runs "exec default.cfg". Ironwail embeds QuakeSpasm's default.cfg and
-// Cmd_Exec_f runs it when the file is missing; so does cmd.js.
+// Cmd_Exec_f runs it when the file is missing; so does cmd.ts.
 //
 // Deviations: lines this port can't run are left out, since each would print
 // an error at every start:

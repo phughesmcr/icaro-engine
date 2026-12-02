@@ -21,7 +21,7 @@
 // samples.
 
 import { URL_SAFE } from "../platform/trust.ts";
-import { Cvar_RegisterVariable } from "./cvar.js";
+import { Cvar_RegisterVariable } from "./cvar.ts";
 import { Sys_FloatTime } from "../platform/sys.ts";
 import {
   vid,

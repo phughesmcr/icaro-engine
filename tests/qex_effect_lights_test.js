@@ -3,7 +3,7 @@
 // progs that defines them, the server masks them out of the effects byte
 // otherwise, and the client gives quad and pent coloured dlights.
 
-import { sizebuf_t } from "../src/core/common.js";
+import { sizebuf_t } from "../src/core/common.ts";
 import {
   ddef_t,
   DEF_SAVEGLOBAL,

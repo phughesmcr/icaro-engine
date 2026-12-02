@@ -1,5 +1,5 @@
 // svc_stufftext from a remote host is untrusted: only the allowlisted commands
-// in cmd.js run, never a bind, alias, exec, connect or file write, and the
+// in cmd.ts run, never a bind, alias, exec, connect or file write, and the
 // cvars it changes are not saved. Text from the player's own local server (a
 // loopback client of an active server) runs as in id's C. The engine runs
 // headless (server/headless_host.js), so the commands are the real ones.
@@ -20,18 +20,18 @@ import {
   Cmd_Argv,
   Cmd_ExecuteString,
   src_command,
-} from "../src/core/cmd.js";
+} from "../src/core/cmd.ts";
 import {
   MSG_WriteByte,
   MSG_WriteString,
   SZ_Clear,
-} from "../src/core/common.js";
-import { net_message } from "../src/core/net.js";
+} from "../src/core/common.ts";
+import { net_message } from "../src/core/net.ts";
 import { svc_stufftext } from "../src/games/quake/protocol.js";
-import { Cvar_FindVar, Cvar_WriteVariables } from "../src/core/cvar.js";
-import { Con_SetAgentHook } from "../src/core/console.js";
+import { Cvar_FindVar, Cvar_WriteVariables } from "../src/core/cvar.ts";
+import { Con_SetAgentHook } from "../src/core/console.ts";
 import { Host_WriteConfiguration } from "../src/core/host.js";
-import { K_F11, K_F12, keybindings } from "../src/core/keys.js";
+import { K_F11, K_F12, keybindings } from "../src/core/keys.ts";
 import { in_attack } from "../src/core/client/cl_input.js";
 import { Fog_GetState } from "../src/core/gl_fog.js";
 import { sv } from "../src/core/server/server.ts";

@@ -11,7 +11,7 @@ import {
 } from "../server/agent_mcp.ts";
 import { headless_search_paths } from "../server/headless_host.js";
 import { URLCFG_BASE_DIRS } from "../src/platform/browser/url_config.js";
-import { COM_GetLooseFileBasePaths } from "../src/core/pak.js";
+import { COM_GetLooseFileBasePaths } from "../src/core/pak.ts";
 import { GD_BASE_DIR, GD_MAPS, GD_ROOT } from "../server/game_data.js";
 import { mcp_connect, mcp_session } from "./agent_mcp_client.js";
 

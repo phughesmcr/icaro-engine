@@ -6,7 +6,7 @@ import { TD_Mount } from "./test_data.js";
 await import("../src/render/gl_rsurf.js");
 
 const draw = await import("../src/core/gl_draw.js");
-const pak = await import("../src/core/pak.js");
+const pak = await import("../src/core/pak.ts");
 const wad = await import("../src/core/wad.ts");
 
 function assertEqual(actual, expected, message) {

@@ -5,7 +5,7 @@
 // is the engine's, in gl_screen.js. The engine reaches these through Quake's
 // GameClient (cl_game.js).
 
-import { Cvar_RegisterVariable } from "../../core/cvar.js";
+import { Cvar_RegisterVariable } from "../../core/cvar.ts";
 import {
   Draw_GetCanvasScale,
   Draw_SetCanvasScale,

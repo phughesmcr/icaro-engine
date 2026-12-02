@@ -9,11 +9,11 @@ const { V_AddPunchAngles, V_UpdatePunchAngles, V_ResetPunchAngles, v_gunkick } =
   await import("../src/core/client/view.js");
 const { cl } = await import("../src/core/client/client.js");
 const { Cvar_RegisterVariable, Cvar_SetValue } = await import(
-  "../src/core/cvar.js"
+  "../src/core/cvar.ts"
 );
 const { CL_ParseClientdata } = await import("../src/core/client/cl_parse.js");
-const net = await import("../src/core/net.js");
-const common = await import("../src/core/common.js");
+const net = await import("../src/core/net.ts");
+const common = await import("../src/core/common.ts");
 const { SU_PUNCH1 } = await import("../src/games/quake/protocol.js");
 
 function assertNear(actual, expected, message) {

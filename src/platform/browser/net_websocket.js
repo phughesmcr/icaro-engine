@@ -2,7 +2,7 @@
 // New module (no C counterpart): browser WebSocket client connections, for
 // browsers without WebTransport and for HTTP-only proxies such as a
 // Cloudflare Tunnel. It sits beside src/net_webtransport.js in net_drivers and
-// speaks the same handshake and sequencing header (see src/net.js).
+// speaks the same handshake and sequencing header (see src/net.ts).
 //
 // Trade-off: WebSocket runs over one TCP stream, so there are no unreliable
 // datagrams. "Unreliable" messages are sent on the same ordered stream with a

@@ -10,7 +10,7 @@ import { GD_PAK_PATH, GD_PAK_SEQUENCE } from "../server/game_data.js";
  * number of paks mounted; throws when there is none.
  */
 export async function TD_Mount() {
-  const pak = await import("../src/core/pak.js");
+  const pak = await import("../src/core/pak.ts");
   if (GD_PAK_SEQUENCE === true) {
     const count = await pak.COM_AddPakSequence(GD_PAK_PATH);
     if (count === 0) {

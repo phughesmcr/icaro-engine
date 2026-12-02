@@ -20,7 +20,7 @@ import {
 import { R_SetupFog, R_SpriteMaterial } from "./gl_rmain.js";
 import { R_WarmupMeshes } from "./gl_rsurf.js";
 import { R_GetParticleMaterial } from "./r_part.js";
-import { Con_DPrintf } from "../core/common.js";
+import { Con_DPrintf } from "../core/common.ts";
 import { r_state } from "./r_state.ts";
 
 export const R_WARMUP_MAX_WAIT_MS = 1500;

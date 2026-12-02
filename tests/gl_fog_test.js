@@ -1,8 +1,8 @@
 // Tests for src/gl_fog.js (Ironwail gl_fog.c): worldspawn parsing, the fog
 // command's argument forms, fades and the per-frame Three.js fog.
 
-import * as common from "../src/core/common.js";
-import { Cmd_TokenizeString } from "../src/core/cmd.js";
+import * as common from "../src/core/common.ts";
+import { Cmd_TokenizeString } from "../src/core/cmd.ts";
 import { cl } from "../src/core/client/client.js";
 import {
   cl_fog,

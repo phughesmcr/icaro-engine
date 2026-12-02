@@ -2,10 +2,10 @@ import { cmd_state } from "../src/core/cmd_state.ts"; // Ironwail's (johnfitz's)
 // inc, reset, resetall, resetcfg, cvarlist, cmdlist, apropos/find, unalias,
 // unaliasall, "alias name", and the default in a cvar query.
 
-const common = await import("../src/core/common.js");
-const cmd = await import("../src/core/cmd.js");
-const cvar = await import("../src/core/cvar.js");
-const consolejs = await import("../src/core/console.js");
+const common = await import("../src/core/common.ts");
+const cmd = await import("../src/core/cmd.ts");
+const cvar = await import("../src/core/cvar.ts");
+const consolejs = await import("../src/core/console.ts");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {
@@ -23,7 +23,7 @@ function assert(cond, message) {
   }
 }
 
-// Collects Con_Printf output, formatted the way console.js does
+// Collects Con_Printf output, formatted the way console.ts does
 const printed = [];
 common.Con_SetPrintFunctions(
   (fmt, ...args) =>

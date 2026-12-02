@@ -2,7 +2,7 @@ import {
   Con_SetPrintFunctions,
   sizebuf_t,
   SZ_Alloc,
-} from "../src/core/common.js";
+} from "../src/core/common.ts";
 import { edict_t, PR_SetStringsData } from "../src/core/progs.js";
 import {
   DEFAULT_VIEWHEIGHT,

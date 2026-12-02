@@ -1,7 +1,7 @@
 // The nomonsters cvar (Ironwail): latched into sv.nomonsters when a map
 // spawns, and ED_LoadFromFile then frees every monster_* entity as inhibited.
 
-import * as common from "../src/core/common.js";
+import * as common from "../src/core/common.ts";
 import { ev_string, OFS_RETURN, OP_DONE } from "../src/core/pr_comp.js";
 import {
   ED_LoadFromFile,

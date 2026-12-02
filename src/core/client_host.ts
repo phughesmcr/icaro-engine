@@ -8,7 +8,7 @@
 // Host_Init nor CL_Host_Register, so none is installed and it loads no client
 // module. No ClientHost means a dedicated server.
 //
-// This module imports only types, so the host, cmd.js and the client can all
+// This module imports only types, so the host, cmd.ts and the client can all
 // import it without joining a cycle or changing which modules load.
 
 import type { sizebuf_t } from "./sz.ts";

@@ -19,7 +19,7 @@ import {
   MSG_WriteByte,
   Q_atoi,
   SZ_Clear,
-} from "./common.js";
+} from "./common.ts";
 import { svc_disconnect } from "./protocol_defs.ts";
 import { MAX_SCOREBOARD } from "./engine_defs.ts";
 import {
@@ -28,7 +28,7 @@ import {
   Cvar_SetValue,
   cvar_t,
   Cvar_WriteVariables,
-} from "./cvar.js";
+} from "./cvar.ts";
 import {
   Cbuf_AddText,
   Cbuf_Execute,
@@ -36,16 +36,16 @@ import {
   Cbuf_InsertText,
   Cbuf_IsEmpty,
   Cmd_Init,
-} from "./cmd.js";
+} from "./cmd.ts";
 import { Memory_Init } from "./zone.ts";
-import { COM_LoadFile, COM_PreloadLooseConfigs } from "./pak.js";
-import { key_game, Key_Init, Key_WriteBindings } from "./keys.js";
+import { COM_LoadFile, COM_PreloadLooseConfigs } from "./pak.ts";
+import { key_game, Key_Init, Key_WriteBindings } from "./keys.ts";
 import {
   _sprintf,
   Con_DPrintf as RealConDPrintf,
   Con_Init,
   Con_Printf as RealConPrintf,
-} from "./console.js";
+} from "./console.ts";
 import { PR_Init } from "./pr_edict.js";
 import { Mod_ClearAll, Mod_Init, R_InitTextures } from "./model.js";
 import {
@@ -56,7 +56,7 @@ import {
   NET_SendMessage,
   NET_SendToAll,
   NET_Shutdown,
-} from "./net_main.js";
+} from "./net_main.ts";
 import {
   SV_CheckForNewClients,
   SV_ClearDatagram,
@@ -349,7 +349,7 @@ export async function Host_Init(parms, game, clhost = null) {
   }
 
   // Web-only: exec reads synchronously, and loose files are fetched on
-  // demand, so the game directories' loose *.cfg files load first (pak.js)
+  // demand, so the game directories' loose *.cfg files load first (pak.ts)
   await COM_PreloadLooseConfigs();
 
   Cbuf_InsertText("exec quake.rc\n");
@@ -856,7 +856,7 @@ export function Host_Error(error, ...args) {
   throw new Error("Host_Error: " + message);
 }
 
-// common.js can't import this module, so SZ_GetSpace reaches Host_Error
+// common.ts can't import this module, so SZ_GetSpace reaches Host_Error
 // through this hook. Installed at load so the room server, which doesn't run
 // Host_Init, has it too.
 COM_SetHostError(Host_Error);

@@ -1,3 +1,4 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/sound.h -- client sound i/o definitions
 
 // SOUND CONSTANTS

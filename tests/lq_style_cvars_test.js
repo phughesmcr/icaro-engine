@@ -9,10 +9,10 @@ import { vid_state } from "../src/platform/vid_state.ts";
 await import("../src/render/gl_rsurf.js");
 
 const gl_rmisc = await import("../src/render/gl_rmisc.js");
-const common = await import("../src/core/common.js");
-const cmd = await import("../src/core/cmd.js");
-const consolejs = await import("../src/core/console.js");
-const { Cvar_FindVar, Cvar_Set } = await import("../src/core/cvar.js");
+const common = await import("../src/core/common.ts");
+const cmd = await import("../src/core/cmd.ts");
+const consolejs = await import("../src/core/console.ts");
+const { Cvar_FindVar, Cvar_Set } = await import("../src/core/cvar.ts");
 const vid = await import("../src/platform/browser/vid.js");
 const { R_ScaleDivisor, r_scale, VID_DynResFrame, vid_dynres } = await import(
   "../src/core/vid_dynres.js"

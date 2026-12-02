@@ -21,8 +21,8 @@ import {
   COM_StripExtension,
   Con_Printf,
   Q_atoi,
-} from "../core/common.js";
-import { COM_EnsureFile, COM_LoadFileAsString } from "../core/pak.js";
+} from "../core/common.ts";
+import { COM_EnsureFile, COM_LoadFileAsString } from "../core/pak.ts";
 import { r_bound } from "../core/r_bind.ts";
 import { MAX_PARTICLES, r_state } from "./r_state.ts";
 import { com_args_state } from "../core/com_args_state.ts";

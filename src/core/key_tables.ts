@@ -1,8 +1,9 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/keys.c -- the key tables console.c reads: the edit
 // lines, the bindings and the key names (Key_StringToKeynum,
-// Key_KeynumToString). Split out of keys.js, which re-exports them, so
-// console.js can read them without importing keys.js (keys.js imports
-// console.js for Con_Printf, Con_Scroll and tab completion).
+// Key_KeynumToString). Split out of keys.ts, which re-exports them, so
+// console.ts can read them without importing keys.ts (keys.ts imports
+// console.ts for Con_Printf, Con_Scroll and tab completion).
 
 import {
   K_ABUTTON,

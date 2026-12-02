@@ -10,14 +10,14 @@ import {
 } from "../server/headless_host.js";
 import { ca_connected, cl, cls } from "../src/core/client/client.js";
 import { sv, svs } from "../src/core/server/server.ts";
-import { Cbuf_AddText } from "../src/core/cmd.js";
-import { Cvar_FindVar, Cvar_SetValue } from "../src/core/cvar.js";
+import { Cbuf_AddText } from "../src/core/cmd.ts";
+import { Cvar_FindVar, Cvar_SetValue } from "../src/core/cvar.ts";
 import {
   Host_AutoSave,
   Host_AutosaveVisible,
   Host_MaybeOfferContinue,
 } from "../src/core/host_cmd.js";
-import { Key_Event, Key_ModalActive } from "../src/core/keys.js";
+import { Key_Event, Key_ModalActive } from "../src/core/keys.ts";
 import {
   Autosave_EncodeMeta,
   AUTOSAVE_MAX_AGE_MS,

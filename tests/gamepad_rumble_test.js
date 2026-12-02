@@ -4,11 +4,11 @@ import { key_state } from "../src/core/key_state.ts"; // Tests for gamepad rumbl
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../src/render/gl_rsurf.js");
 
-const cmd = await import("../src/core/cmd.js");
-const cvar = await import("../src/core/cvar.js");
-const keys = await import("../src/core/keys.js");
+const cmd = await import("../src/core/cmd.ts");
+const cvar = await import("../src/core/cvar.ts");
+const keys = await import("../src/core/keys.ts");
 const input = await import("../src/platform/browser/in_web.js");
-const snd = await import("../src/core/snd_dma.js");
+const snd = await import("../src/core/snd_dma.ts");
 
 function assert(condition, message) {
   if (!condition) throw new Error(message);

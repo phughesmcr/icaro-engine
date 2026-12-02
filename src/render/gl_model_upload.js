@@ -14,7 +14,7 @@ import {
   TexMgr_AlphaEdgeFix,
 } from "../core/model.js";
 import { d_8to24table, vid, vid_state } from "../platform/vid_state.ts";
-import { Cvar_RegisterVariable, Cvar_SetValue } from "../core/cvar.js";
+import { Cvar_RegisterVariable, Cvar_SetValue } from "../core/cvar.ts";
 import {
   GL_SubdivideSurface as GL_SubdivideSurface_warp,
   GL_Warp_SetLoadmodel,
@@ -25,8 +25,8 @@ import {
 } from "./gl_mesh.js";
 import { Mod_LoadMD5MeshModel as Mod_LoadMD5MeshModel_md5 } from "./gl_md5.js";
 import { r_nolerp_list } from "../core/render.js";
-import { Con_Printf } from "../core/common.js";
-import { Image_FindExternal, Image_LoadExternal } from "../core/image.js";
+import { Con_Printf } from "../core/common.ts";
+import { Image_FindExternal, Image_LoadExternal } from "../core/image.ts";
 import {
   _allGameTextures,
   GL_RegisterTexture,
@@ -315,7 +315,7 @@ const NO_GLOW_MASK = new Uint8Array([0, 0, 0, 0]);
  * skin, whose fullbright layer is a mask (GL_GlowMask).
  *
  * Deliberate deviations from QuakeSpasm:
- * - The images are fetched and decoded after the load (pak.js defers image
+ * - The images are fetched and decoded after the load (pak.ts defers image
  *   files, and the browser decodes png and jpg only asynchronously), so the
  *   8-bit texture shows until they arrive. They are then written into the same
  *   texture objects, so the materials already made with them need no change.

@@ -9,14 +9,14 @@ import {
   STAT_WEAPONFRAME,
   YAW,
 } from "../engine_defs.ts";
-import { MSG_ReadByte, MSG_ReadCoord } from "../common.js";
-import { Cmd_AddCommand, Cmd_Argv } from "../cmd.js";
+import { MSG_ReadByte, MSG_ReadCoord } from "../common.ts";
+import { Cmd_AddCommand, Cmd_Argv } from "../cmd.ts";
 import {
   Cvar_RegisterVariable,
   Cvar_Set,
   cvar_t,
   Cvar_VariableValue,
-} from "../cvar.js";
+} from "../cvar.ts";
 import {
   anglemod,
   AngleVectors,
@@ -75,7 +75,7 @@ const scr_ofsx = new cvar_t("scr_ofsx", "0", false);
 const scr_ofsy = new cvar_t("scr_ofsy", "0", false);
 const scr_ofsz = new cvar_t("scr_ofsz", "0", false);
 
-import { cl_rollangle, cl_rollspeed, V_CalcRoll } from "../v_roll.js";
+import { cl_rollangle, cl_rollspeed, V_CalcRoll } from "../v_roll.ts";
 import { host_state, host_timing } from "../host_state.ts";
 export { cl_rollangle, cl_rollspeed, V_CalcRoll };
 

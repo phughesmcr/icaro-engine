@@ -1,9 +1,9 @@
-// Tests for src/image.js (QuakeSpasm Image_LoadTGA) and src/gl_sky.js
+// Tests for src/image.ts (QuakeSpasm Image_LoadTGA) and src/gl_sky.js
 // (Ironwail skyboxes): targa decoding, the worldspawn "sky" key and loading
 // the six faces. Every image here is synthetic: commercial data must never be
 // committed.
 
-import { Image_LoadImage, Image_LoadTGA } from "../src/core/image.js";
+import { Image_LoadImage, Image_LoadTGA } from "../src/core/image.ts";
 import {
   cubemap_order,
   Sky_ClearAll,
@@ -13,9 +13,9 @@ import {
   Sky_NewMap,
   Sky_SkyCommand_f,
 } from "../src/render/gl_sky.js";
-import { COM_AddPack } from "../src/core/pak.js";
-import { Con_SetPrintFunctions } from "../src/core/common.js";
-import { Cmd_TokenizeString } from "../src/core/cmd.js";
+import { COM_AddPack } from "../src/core/pak.ts";
+import { Con_SetPrintFunctions } from "../src/core/common.ts";
+import { Cmd_TokenizeString } from "../src/core/cmd.ts";
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

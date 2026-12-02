@@ -11,7 +11,7 @@ const { cl_gun_fovscale, R_GunFovScale } = await import(
 const { r_refdef } = await import("../src/core/render.js");
 const { SCR_Init } = await import("../src/core/client/gl_screen.js");
 const { r_waterwarp } = await import("../src/render/glquake.js");
-const { Cvar_FindVar } = await import("../src/core/cvar.js");
+const { Cvar_FindVar } = await import("../src/core/cvar.ts");
 const { TR_BindClient } = await import("./render_bind.js");
 TR_BindClient();
 

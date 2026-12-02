@@ -1,11 +1,11 @@
 // The cvar global cvar.c defines and cvar.h extern's. In C it is a plain
-// global; here it is the field of one object cvar.js owns, under the C name,
+// global; here it is the field of one object cvar.ts owns, under the C name,
 // so the code still reads against the reference.
 //
-// This module imports only types, so cmd.js, cvar.js and console.js can
+// This module imports only types, so cmd.ts, cvar.ts and console.ts can
 // import it without changing which modules load, or in which order.
 
-import type { cvar_t } from "./cvar.js";
+import type { cvar_t } from "./cvar.ts";
 
 export interface cvar_state_t {
   /** the registered cvars, newest first (Cvar_FindVar looks them up by map) */

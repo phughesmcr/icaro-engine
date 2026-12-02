@@ -8,7 +8,7 @@ await import("../src/render/gl_rsurf.js");
 const gl_model = await import("../src/core/gl_model.js");
 const gl_mesh = await import("../src/render/gl_mesh.js");
 const bspfile = await import("../src/core/bspfile.ts");
-const { COM_AddPack } = await import("../src/core/pak.js");
+const { COM_AddPack } = await import("../src/core/pak.ts");
 const { TR_BindClient } = await import("./render_bind.js");
 TR_BindClient();
 

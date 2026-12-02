@@ -3,9 +3,9 @@
 // clock. A seeded headless e1m1 run must end in the same state every time,
 // and a different seed must give a different one.
 
-import { COM_SetLooseFileBasePaths } from "../src/core/pak.js";
-import { COM_InitArgv, LOC_Init } from "../src/core/common.js";
-import { Cbuf_Init, Cmd_Init } from "../src/core/cmd.js";
+import { COM_SetLooseFileBasePaths } from "../src/core/pak.ts";
+import { COM_InitArgv, LOC_Init } from "../src/core/common.ts";
+import { Cbuf_Init, Cmd_Init } from "../src/core/cmd.ts";
 import { Host_InitCommands } from "../src/core/host_cmd.js";
 import { quakeGame } from "../src/games/quake/game.js";
 import {
@@ -16,7 +16,7 @@ import {
   skill,
   sv_cheats,
 } from "../src/core/host.js";
-import { Cvar_RegisterVariable } from "../src/core/cvar.js";
+import { Cvar_RegisterVariable } from "../src/core/cvar.ts";
 import { Memory_Init } from "../src/core/zone.ts";
 import { ED_FindFunction, PR_Init } from "../src/core/pr_edict.js";
 import { PR_ExecuteProgram } from "../src/core/pr_exec.js";

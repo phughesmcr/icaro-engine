@@ -8,12 +8,12 @@ import { msg_state } from "../src/core/msg_state.ts";
 await import("../src/render/gl_rsurf.js");
 
 const rtc = await import("../src/platform/browser/net_webrtc.js");
-const netMain = await import("../src/core/net_main.js");
+const netMain = await import("../src/core/net_main.ts");
 const { NET_RegisterBrowserTransports } = await import(
   "../src/app/net_browser.js"
 );
 NET_RegisterBrowserTransports();
-const net = await import("../src/core/net.js");
+const net = await import("../src/core/net.ts");
 const { net_state } = await import("../src/core/net_state.ts");
 const { svs } = await import("../src/core/server/server.ts");
 const { svc_disconnect, clc_disconnect } = await import(
@@ -1223,9 +1223,9 @@ Deno.test("RTC: a guest whose map download is slow, and whose first rejoin fails
   const { cls, ca_connected, ca_disconnected } = await import(
     "../src/core/client/client.js"
   );
-  const common = await import("../src/core/common.js");
+  const common = await import("../src/core/common.ts");
   const { COM_SetLooseFileBasePath, COM_FindFile } = await import(
-    "../src/core/pak.js"
+    "../src/core/pak.ts"
   );
   // cl_state's cl_main.c calls, as CL_Init sets them
   await (await import("./client_bind.js")).TC_InitClMain();

@@ -6,13 +6,13 @@ import { key_state } from "../src/core/key_state.ts";
 import { input_port, INPUT_RegisterPort } from "../src/platform/input_port.ts";
 await import("../src/render/gl_rsurf.js");
 
-const cmd = await import("../src/core/cmd.js");
-const keys = await import("../src/core/keys.js");
+const cmd = await import("../src/core/cmd.ts");
+const keys = await import("../src/core/keys.ts");
 const cl_input = await import("../src/core/client/cl_input.js");
 const input = await import("../src/platform/browser/in_web.js");
 const touch = await import("../src/platform/browser/touch.js");
 const webxr = await import("../src/platform/browser/webxr.js");
-const sound = await import("../src/core/snd_dma.js");
+const sound = await import("../src/core/snd_dma.ts");
 const { sound_state } = await import("../src/core/sound_state.ts");
 
 function assertEqual(actual, expected, message) {
@@ -1549,7 +1549,7 @@ Deno.test("IN-5: every numpad code maps as WinQuake scantokey does", () => {
 // Residual coverage: XR, touch menu, fullscreen race, touch run speed
 
 await import("../src/core/host.js");
-const cvarModule = await import("../src/core/cvar.js");
+const cvarModule = await import("../src/core/cvar.ts");
 const client = await import("../src/core/client/client.js");
 
 function deferred() {
@@ -2831,7 +2831,7 @@ Deno.test("IN: hiding the page opens the menu in single player only", async () =
   const oldActive = sv.active;
   const oldMax = svs.maxclients;
 
-  // keys.js opens the menu through the GameClient, as CL_Host_Register
+  // keys.ts opens the menu through the GameClient, as CL_Host_Register
   // installs it, so leaving it in place is the real app state
   const { TC_BindClient } = await import("./client_bind.js");
   const agent = await import("../src/games/quake/agent.js");
@@ -3008,7 +3008,7 @@ Deno.test("QuakeSpasm: the mouse back and forward buttons are MOUSE4 and MOUSE5"
 
 Deno.test("QuakeSpasm: in game, pad buttons send the controller keys while they are bound", async () => {
   const { cls, ca_connected } = await import("../src/core/client/client.js");
-  const { Cvar_Set } = await import("../src/core/cvar.js");
+  const { Cvar_Set } = await import("../src/core/cvar.ts");
   const oldDest = key_state.key_dest;
   const oldState = cls.state;
   const savedNav = Object.getOwnPropertyDescriptor(globalThis, "navigator");

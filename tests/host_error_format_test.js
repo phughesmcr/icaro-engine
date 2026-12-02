@@ -12,8 +12,8 @@ const { Host_EndGame, Host_Error } = await import("../src/core/host.js");
 const { Sys_Error, Sys_IsFatalError } = await import("../src/platform/sys.ts");
 await import("../src/platform/browser/sys_browser.js");
 const { cls } = await import("../src/core/client/client.js");
-const net = await import("../src/core/net.js");
-const common = await import("../src/core/common.js");
+const net = await import("../src/core/net.ts");
+const common = await import("../src/core/common.ts");
 const { SND_LARGEENTITY, svc_signonnum, svc_sound } = await import(
   "../src/games/quake/protocol.js"
 );

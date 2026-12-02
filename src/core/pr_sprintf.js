@@ -3,7 +3,7 @@
 // q_snprintf. Not in id's Quake: this backs the sprintf (#627) extension
 // builtin.
 
-import { Con_Printf } from "./common.js";
+import { Con_Printf } from "./common.ts";
 import { PR_GetString } from "./progs.js";
 import { OFS_PARM0 } from "./pr_comp.js";
 import { qcvm } from "./progs_state.ts";

@@ -15,7 +15,7 @@ import {
   MSG_WriteLong,
   MSG_WriteShort,
   MSG_WriteString,
-} from "../common.js";
+} from "../common.ts";
 import {
   anglemod,
   AngleVectors,
@@ -108,8 +108,8 @@ import {
   Cmd_ExecuteString,
   Cmd_FindCommand,
   src_client,
-} from "../cmd.js";
-import { Cvar_FindVar, Cvar_Set, cvar_t, Cvar_VariableValue } from "../cvar.js";
+} from "../cmd.ts";
+import { Cvar_FindVar, Cvar_Set, cvar_t, Cvar_VariableValue } from "../cvar.ts";
 import { SV_ClientCommandAllowed } from "./sv_user.js";
 import {
   FL_FLY,

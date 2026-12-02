@@ -1,9 +1,9 @@
-// Browser remote transport registration for net_main.js (no C counterpart;
+// Browser remote transport registration for net_main.ts (no C counterpart;
 // analogous to WinQuake/net_win.c selecting the platform's driver table).
 // Imported by main.js and browser-transport tests; dedicated servers and
 // headless hosts do not import this module.
 
-import { NET_SetBrowserTransports } from "../core/net_main.js";
+import { NET_SetBrowserTransports } from "../core/net_main.ts";
 import { URLCfg_LobbyServer } from "../platform/browser/url_config.js";
 import { Turnstile_GetToken } from "../platform/browser/turnstile.js";
 import {

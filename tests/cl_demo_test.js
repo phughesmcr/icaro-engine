@@ -2,10 +2,10 @@ import { msg_state } from "../src/core/msg_state.ts";
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../src/render/gl_rsurf.js");
 
-const common = await import("../src/core/common.js");
-const cmd = await import("../src/core/cmd.js");
+const common = await import("../src/core/common.ts");
+const cmd = await import("../src/core/cmd.ts");
 const demo = await import("../src/core/client/cl_demo.js");
-const net = await import("../src/core/net.js");
+const net = await import("../src/core/net.ts");
 const { cl, cls, ca_disconnected } = await import(
   "../src/core/client/client.js"
 );

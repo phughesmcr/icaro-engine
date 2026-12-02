@@ -10,7 +10,7 @@ const gl_model = await import("../src/core/gl_model.js");
 const { TR_AsDedicated, TR_BindClient } = await import("./render_bind.js");
 TR_BindClient();
 const { COM_AddPack, COM_EnsureFile, COM_FindFile } = await import(
-  "../src/core/pak.js"
+  "../src/core/pak.ts"
 );
 const { GD_MAPS } = await import("../server/game_data.js");
 const { TD_Mount } = await import("./test_data.js");

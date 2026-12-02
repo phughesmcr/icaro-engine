@@ -5,7 +5,7 @@
 import { URL_SAFE } from "../platform/trust.ts";
 import * as THREE from "three";
 import { Sys_FloatTime } from "../platform/sys.ts";
-import { Con_Printf } from "../core/common.js";
+import { Con_Printf } from "../core/common.ts";
 import {
   getXRRig,
   isXRActive,
@@ -49,7 +49,7 @@ import {
   vright,
   vup,
 } from "../core/render.js";
-import { Cvar_RegisterVariable, Cvar_SetValue } from "../core/cvar.js";
+import { Cvar_RegisterVariable, Cvar_SetValue } from "../core/cvar.ts";
 import {
   AngleVectors,
   DotProduct,

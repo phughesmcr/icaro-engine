@@ -7,8 +7,8 @@ const gl_model = await import("../src/core/gl_model.js");
 const { cl } = await import("../src/core/client/client.js");
 const { r_wateralpha, r_novis } = await import("../src/render/glquake.js");
 const bspfile = await import("../src/core/bspfile.ts");
-const { COM_AddPack } = await import("../src/core/pak.js");
-const { Con_SetPrintFunctions } = await import("../src/core/common.js");
+const { COM_AddPack } = await import("../src/core/pak.ts");
+const { Con_SetPrintFunctions } = await import("../src/core/common.ts");
 const { TR_BindClient } = await import("./render_bind.js");
 TR_BindClient();
 

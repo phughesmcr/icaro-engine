@@ -112,7 +112,7 @@ export interface QSocket {
   receiveMessage: Uint8Array;
   addr: unknown;
   address: string;
-  // Largest unreliable payload in one datagram, 0 if unknown (src/net.js)
+  // Largest unreliable payload in one datagram, 0 if unknown (src/net.ts)
   maxdatagram: number;
 }
 
@@ -226,7 +226,7 @@ function _disableOutboundDatagrams(
 }
 
 // Callback for socket allocation (injected from game_server.js)
-// This allows using the shared socket pool from net_main.js. The allocator
+// This allows using the shared socket pool from net_main.ts. The allocator
 // receives the number of sockets still waiting in pendingConnections so that
 // it can count them against svs.maxclients (NET-1).
 let _NET_NewQSocket: ((pendingConnections?: number) => QSocket | null) | null =
@@ -962,11 +962,11 @@ async function _readExact(
 
 /**
  * Create a new socket
- * Uses the injected allocator from net_main.js if available (preferred)
+ * Uses the injected allocator from net_main.ts if available (preferred)
  * Otherwise falls back to internal allocation
  */
 function _newQSocket(): QSocket | null {
-  // If we have an external allocator (from net_main.js), use it
+  // If we have an external allocator (from net_main.ts), use it
   if (_NET_NewQSocket !== null) {
     const sock = _NET_NewQSocket(pendingConnections.length);
     if (sock !== null) {
@@ -996,7 +996,7 @@ function _newQSocket(): QSocket | null {
       sendSequence: 0,
       unreliableSendSequence: 0,
       sendMessageLength: 0,
-      // Only the loopback driver uses these (see qsocket_t in src/net.js)
+      // Only the loopback driver uses these (see qsocket_t in src/net.ts)
       sendMessage: new Uint8Array(0),
       receiveSequence: 0,
       unreliableReceiveSequence: 0,

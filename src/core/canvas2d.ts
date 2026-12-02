@@ -1,3 +1,4 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Web-only: no C counterpart.
 //
 // Keeping a 2D canvas's contents across a lost context. The browser may

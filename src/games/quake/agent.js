@@ -51,12 +51,12 @@ import {
   Cbuf_Execute,
   Cmd_ExecuteString,
   src_command,
-} from "../../core/cmd.js";
-import { Cvar_FindVar } from "../../core/cvar.js";
+} from "../../core/cmd.ts";
+import { Cvar_FindVar } from "../../core/cvar.ts";
 import { IN_SetAgentDriven } from "../../platform/input_port.ts";
 import { deathmatch, Host_Frame, skill } from "../../core/host.js";
-import { NET_CanSendMessage } from "../../core/net_main.js";
-import { Con_SetAgentHook } from "../../core/console.js";
+import { NET_CanSendMessage } from "../../core/net_main.ts";
+import { Con_SetAgentHook } from "../../core/console.ts";
 import {
   SCR_SetAgentHook,
   SCR_UpdateScreen,
@@ -98,7 +98,7 @@ import {
   Key_Event,
   key_menu,
   key_message,
-} from "../../core/keys.js";
+} from "../../core/keys.ts";
 import { sv } from "../../core/server/server.ts";
 import { PR_GetString } from "../../core/progs.js";
 import {
@@ -114,7 +114,7 @@ import {
   CONTENTS_WATER,
 } from "../../core/bspfile.ts";
 import { CL_ClampPitch } from "../../core/client/cl_input.js";
-import { COM_EnsureFile } from "../../core/pak.js";
+import { COM_EnsureFile } from "../../core/pak.ts";
 import {
   Nav_Build,
   Nav_FindPath,

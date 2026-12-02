@@ -2,17 +2,17 @@
 // MAX_DATAGRAM and network clients DATAGRAM_MTU; here a network client gets
 // its driver's datagram limit (sock.maxdatagram), clamped.
 
-import "../src/core/common.js"; // load order, as sv_signon_test.js: avoids an import-cycle TDZ
+import "../src/core/common.ts"; // load order, as sv_signon_test.js: avoids an import-cycle TDZ
 import {
   DATAGRAM_MTU,
   MAX_DATAGRAM,
   MAX_DATAGRAM_ID,
   MAX_MSGLEN,
 } from "../src/games/quake/quakedef.js";
-import { NET_MAXMESSAGE, qsocket_t } from "../src/core/net.js";
+import { NET_MAXMESSAGE, qsocket_t } from "../src/core/net.ts";
 import "../src/core/server/server.ts";
 import { SV_ClientDatagramSize } from "../src/core/server/sv_main.js";
-import { LOOP_QUEUE_BYTES } from "../src/core/net_loop.js"; // after sv_main.js: TDZ
+import { LOOP_QUEUE_BYTES } from "../src/core/net_loop.ts"; // after sv_main.js: TDZ
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {
@@ -22,7 +22,7 @@ function assertEqual(actual, expected, message) {
 
 Deno.test("the loopback client gets MAX_DATAGRAM, more than id's 1024", () => {
   const sock = new qsocket_t();
-  sock.address = "LOCAL"; // net_loop.js's server-side socket
+  sock.address = "LOCAL"; // net_loop.ts's server-side socket
   assertEqual(SV_ClientDatagramSize(sock), MAX_DATAGRAM, "local limit");
   if (!(MAX_DATAGRAM > MAX_DATAGRAM_ID)) {
     throw new Error("MAX_DATAGRAM must exceed id's 1024");

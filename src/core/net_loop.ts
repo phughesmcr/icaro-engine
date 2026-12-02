@@ -1,11 +1,12 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/net_loop.c + net_loop.h -- loopback network driver
 
-import { Con_Printf, SZ_Clear, SZ_Write } from "./common.js";
+import { Con_Printf, SZ_Clear, SZ_Write } from "./common.ts";
 import { Sys_Error } from "../platform/sys.ts";
-import { hostcache, hostname, NET_MAXMESSAGE, net_message } from "./net.js";
+import { hostcache, hostname, NET_MAXMESSAGE, net_message } from "./net.ts";
 import { net_state } from "./net_state.ts";
 import { server_context } from "./server_context.ts";
-import { NET_NewQSocket } from "./net_qsocket.js";
+import { NET_NewQSocket } from "./net_qsocket.ts";
 
 let localconnectpending = false;
 let loop_client = null;

@@ -27,8 +27,8 @@ import { cl_state } from "../src/core/client/cl_state.ts";
 import { msg_state } from "../src/core/msg_state.ts";
 const client = await import("../src/core/client/client.js");
 const { cl, cls, CSHIFT_CONTENTS } = client;
-const net = await import("../src/core/net.js");
-const common = await import("../src/core/common.js");
+const net = await import("../src/core/net.ts");
+const common = await import("../src/core/common.ts");
 const {
   SZ_Clear,
   MSG_WriteByte,

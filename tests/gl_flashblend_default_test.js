@@ -6,9 +6,9 @@ await import("../src/render/gl_rsurf.js");
 const { gl_flashblend } = await import("../src/render/glquake.js");
 const { R_CountRenderedDlights } = await import("../src/render/gl_rmain.js");
 const { Cvar_RegisterVariable, Cvar_Reset, Cvar_WriteVariables } = await import(
-  "../src/core/cvar.js"
+  "../src/core/cvar.ts"
 );
-const { Cmd_ExecuteString, src_command } = await import("../src/core/cmd.js");
+const { Cmd_ExecuteString, src_command } = await import("../src/core/cmd.ts");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

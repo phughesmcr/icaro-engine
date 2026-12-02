@@ -2,7 +2,7 @@ import {
   type QSocket,
   WT_QGetMessage,
 } from "../server/net_webtransport_server.ts";
-import { net_message } from "../src/core/net.js";
+import { net_message } from "../src/core/net.ts";
 
 function assertEqual(
   actual: unknown,

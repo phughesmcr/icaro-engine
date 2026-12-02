@@ -1,11 +1,11 @@
 // Ported from: WinQuake/gl_rmisc.c -- GL misc rendering functions
 
 import * as THREE from "three";
-import { Con_Printf } from "../core/common.js";
-import { Cmd_AddCommand } from "../core/cmd.js";
+import { Con_Printf } from "../core/common.ts";
+import { Cmd_AddCommand } from "../core/cmd.ts";
 import { Sys_FloatTime } from "../platform/sys.ts";
 import { r_refdef } from "../core/render.js";
-import { Cvar_RegisterVariable, Cvar_SetValue } from "../core/cvar.js";
+import { Cvar_RegisterVariable, Cvar_SetValue } from "../core/cvar.ts";
 import {
   d_lightstylevalue,
   gl_affinemodels,

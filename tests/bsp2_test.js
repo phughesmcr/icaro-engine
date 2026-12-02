@@ -8,7 +8,7 @@ await import("../src/render/gl_rsurf.js");
 const gl_model = await import("../src/core/gl_model.js");
 const bspfile = await import("../src/core/bspfile.ts");
 const { writeMap, smallMap } = await import("./synthetic_bsp.js");
-const { COM_AddPack } = await import("../src/core/pak.js");
+const { COM_AddPack } = await import("../src/core/pak.ts");
 const { SV_HullPointContents, SV_FindTouchedLeafs } = await import(
   "../src/core/server/world.js"
 );

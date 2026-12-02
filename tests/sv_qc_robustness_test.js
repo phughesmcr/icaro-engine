@@ -3,7 +3,7 @@
 // become a PR_RunError, ED_FieldAtOfs finds .modelindex, unknown map keys go
 // to Con_DPrintf, and SV_Move keeps C's by-value trace semantics.
 
-import * as common from "../src/core/common.js";
+import * as common from "../src/core/common.ts";
 import { server_context } from "../src/core/server_context.ts";
 import { CONTENTS_EMPTY } from "../src/core/bspfile.ts";
 import { PR_InitBuiltins } from "../src/core/server/pr_cmds.js";

@@ -8,8 +8,8 @@ const postprocess = await import("../src/render/gl_postprocess.js");
 const gl_screen = await import("../src/core/client/gl_screen.js");
 const { vid_state } = await import("../src/platform/vid_state.ts");
 import { TC_Set } from "./client_bind.js";
-const console_ = await import("../src/core/console.js");
-const cmd = await import("../src/core/cmd.js");
+const console_ = await import("../src/core/console.ts");
+const cmd = await import("../src/core/cmd.ts");
 const { TR_BindClient } = await import("./render_bind.js");
 TR_BindClient();
 

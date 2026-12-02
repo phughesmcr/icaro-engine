@@ -1,12 +1,13 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/snd_dma.c -- main sound system using Web Audio API
 
 import { URL_SAFE } from "../platform/trust.ts";
-import { Cvar_FindVar, Cvar_RegisterVariable, Cvar_SetValue } from "./cvar.js";
-import { Cmd_AddCommand, Cmd_Argc, Cmd_Argv, Cmd_Exists } from "./cmd.js";
-import { Con_DPrintf, Con_Printf } from "./console.js";
-import { COM_CheckParm, Q_atof } from "./common.js";
-import { COM_GetLooseFileBasePaths } from "./pak.js";
-import { UMX_FindMusic } from "./snd_umx.js";
+import { Cvar_FindVar, Cvar_RegisterVariable, Cvar_SetValue } from "./cvar.ts";
+import { Cmd_AddCommand, Cmd_Argc, Cmd_Argv, Cmd_Exists } from "./cmd.ts";
+import { Con_DPrintf, Con_Printf } from "./console.ts";
+import { COM_CheckParm, Q_atof } from "./common.ts";
+import { COM_GetLooseFileBasePaths } from "./pak.ts";
+import { UMX_FindMusic } from "./snd_umx.ts";
 import { AUDIO_RegisterPort } from "../platform/audio_port.ts";
 import { INPUT_RegisterPort } from "../platform/input_port.ts";
 import {
@@ -26,9 +27,9 @@ import {
   sn,
   sound_nominal_clip_dist,
   volume,
-} from "./sound.js";
+} from "./sound.ts";
 import { sound_state } from "./sound_state.ts";
-import { S_LoadSound } from "./snd_mem.js";
+import { S_LoadSound } from "./snd_mem.ts";
 import { Mod_PointInLeaf } from "./gl_model.js";
 
 // WEB AUDIO STATE
