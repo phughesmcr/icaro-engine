@@ -64,9 +64,10 @@ import { key_state } from "../key_state.ts";
 import { msg_state } from "../msg_state.ts";
 import type { client_t } from "./server.ts";
 
-// host_state.sv_player, host_client and host_client.edict carry "!":
-// SV_RunClients sets them (and svs.clients exists) before anything here runs,
-// and C reads them unchecked.
+// host_state.sv_player, host_client, host_client.edict and svs.clients carry
+// "!": C reads these globals unchecked. SV_RunClients sets the first three;
+// SV_SetIdealPitch (from SV_WriteClientdataToMessage) reads them as they were
+// left.
 
 const MAX_FORWARD = 6;
 
