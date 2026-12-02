@@ -70,9 +70,9 @@ QuakeWorld-style client prediction.
   (`8788`), and `lobby` (`4433`, needs gitignored `server/{cert,key}.pem`).
 - `deno task client-build`: builds gitignored `cloudflare/client/dist/`.
 - `deno task agent-mcp`: stdio MCP server over `server/headless_host.js`.
-- `deno task image-check`: Docker image allowlist/smoke check (CI job 2). Keep
-  Deno version pinned identically in `.tool-versions` and `server/Dockerfile`
-  (`tests/deno_version_pin_test.js`).
+- `deno task image-check`: Docker image allowlist/smoke check (CI,
+  `runtime.yml`). Keep Deno version pinned identically in `.tool-versions` and
+  `server/Dockerfile` (`tests/deno_version_pin_test.js`).
 - Tests cover logic only; rendering, audio, and touch need a browser check. Say
   explicitly if you didn't run one.
 
