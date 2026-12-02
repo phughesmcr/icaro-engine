@@ -18,6 +18,8 @@ seen. Say in the PR or report what you checked this way and what you didn't.
   and certificates, and gives the worktree its own `node_modules`. In the main
   checkout: `npm ci` once, and `deno task fetch-data` if `static/librequake` is
   missing.
+- The linked folders are the main checkout's own data: don't add fixtures to
+  them or delete anything inside them. Put generated test files in `$TMPDIR`.
 - Before any commit, `git status`: data links are gitignored, but check.
 
 ## 2. Automated smoke test first
@@ -57,8 +59,8 @@ fails, that is the first finding; read `tools/browser/out/`.
     brightness, "is it black") without a screenshot.
   - `window.cls`, `window.cl`, `window.renderer` are there for debugging.
 - Wait for "loaded" before judging a frame: the client is signed on and has
-  rendered some frames since (`icaro.observe()` shows the map). Waiting a fixed
-  time instead is how earlier checks misread a loading frame as a bug.
+  rendered some frames since (`icaro.observe()` shows the map), not after a
+  fixed delay.
 - Read errors with `read_console_messages` and failed loads with
   `read_network_requests` after each step, not only at the end.
 - If the pane is hidden, the page runs as a background tab: animation frames
@@ -84,7 +86,8 @@ For a check inside a feature PR: a short list in the PR body under
 
 For a standalone check of `dev`: a docs-only PR with
 `docs/browser-check-<date>.md`, headed by the commit checked, and an index line
-in `docs/README.md`. Sections: Summary, Setup (browser, GPU backend, data,
+in `docs/README.md` (earlier reports, in `docs/archive/`, show the format).
+Sections: Summary, Setup (browser, GPU backend, data,
 commit), one section per area checked (what was done, what was seen, with
 screenshots in `docs/browser-check-<date>/`), Candidate follow-ups (each with
 the files likely involved), and Not verified. Don't fix anything in that PR.

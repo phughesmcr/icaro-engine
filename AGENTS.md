@@ -41,12 +41,13 @@ QuakeWorld-style client prediction.
 - `docs/`: design notes and snapshots (`docs/README.md` indexes them; verify
   claims against current code).
 - `tools/`: offline helpers and `tools/bench/` headless Deno benchmarks (only
-  `tools/fetch_data.js` and `tools/layer_graph.js` are linted/type-checked in
-  CI). `tools/layer_graph.js` enforces the platform/core/render/game layer plan
-  (`docs/architecture-plan.md`), deriving `src/` layers from directory paths (a
-  new `server/` file needs a row in `LAYERS`). Benchmark checksums in
-  `server_bench.js`, `build_bench.js`, `model_bench.js`, and `net_bench.js` must
-  not change unless behaviour intentionally changes.
+  `tools/fetch_data.js`, `tools/layer_graph.js` and `tools/worktree_setup.js`
+  are linted/type-checked in CI). `tools/layer_graph.js` enforces the
+  platform/core/render/game layer plan (`docs/architecture-plan.md`), deriving
+  `src/` layers from directory paths (a new `server/` file needs a row in
+  `LAYERS`). Benchmark checksums in `server_bench.js`, `build_bench.js`,
+  `model_bench.js`, and `net_bench.js` must not change unless behaviour
+  intentionally changes.
 
 ## Commands
 

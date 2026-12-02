@@ -25,20 +25,21 @@ this table with the order you'd merge in, then stop.
 
 ## 2. Before each merge
 
-- **CI.** Merge only on green. If checks are still running, wait with
-  `gh pr checks <n> --watch` in the background. If one failed, skip the PR and
-  say which check failed.
+- **CI.** Merge only on green. Read `gh pr checks <n>` once; don't poll. A PR
+  whose checks are still running waits for the next `/land`: list it. If a
+  check failed, skip the PR and say which.
 - **Conflicts.** Find the session that owns the branch (`list_sessions`, by
   branch or PR). If it is live, message it to merge `origin/dev` in, run
   `deno task ci` and push, and move on to the next PR. Otherwise do it yourself
   in that branch's worktree (or a new one): `git merge origin/dev`, resolve
-  (status-doc notes: keep both sides), `deno task ci`, push, wait for CI.
+  (status-doc notes: keep both sides), `deno task ci`, push. It lands once its
+  new CI run passes.
 - **Docs.** The PR should update the docs it makes stale (AGENTS.md, Git
   workflow). Read its diff, then `rg` the docs for the cvars, commands, files
   and features it changed (`docs/`, `README.md`, `AGENTS.md`, `server/`
   READMEs). If a statement is now wrong or a status line lacks the PR, commit
-  the fix to the PR's branch, push, and wait for CI. Keep the doc's existing
-  style (**Done (#n)** notes).
+  the fix to the PR's branch and push; it lands once CI passes again. Keep the
+  doc's existing style (**Done (#n)** notes).
 
 ## 3. Merge
 

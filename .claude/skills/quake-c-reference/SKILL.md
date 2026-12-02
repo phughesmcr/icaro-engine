@@ -56,7 +56,8 @@ there; otherwise clone it:
 QuakeSpasm, Ironwail and Quakespasm-Spiked move; id's doesn't. Before relying
 on an existing copy of one of the three, `git -C <path> pull -q --ff-only`, and
 cite its commit (`git -C <path> log -1 --format=%h`) in your notes or PR body.
-If you can't fetch a reference, say that your comparison is from memory and
+If `/tmp` isn't writable (a sandbox), use the same names under `$TMPDIR`. If
+you can't fetch a reference, say that your comparison is from memory and
 mark those claims unverified.
 
 ## Compare
