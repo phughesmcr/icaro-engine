@@ -117,7 +117,7 @@ export function Mod_GetNoVis(): number {
   return model_state.uploader !== null ? model_state.uploader.novis() : 0;
 }
 
-export function Mod_GetFullbright() {
+export function Mod_GetFullbright(): number {
   return model_state.uploader !== null ? model_state.uploader.fullbright() : 0;
 }
 

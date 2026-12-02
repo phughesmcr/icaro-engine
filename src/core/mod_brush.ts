@@ -918,11 +918,14 @@ function Mod_CheckWaterVis(): void {
       ) {
         continue;
       }
-      for (let j = 0; j < leaf.nummarksurfaces; j++) {
-        const surf = leaf.firstmarksurface[j];
-        if (surf.flags & (SURF_DRAWWATER | SURF_DRAWTELE)) {
-          contenttype = surf.flags & (SURF_DRAWWATER | SURF_DRAWTELE);
-          break;
+      // Mod_LoadLeafs gave every leaf its slice, so this always passes
+      if (leaf.firstmarksurface !== 0) {
+        for (let j = 0; j < leaf.nummarksurfaces; j++) {
+          const surf = leaf.firstmarksurface[j];
+          if (surf.flags & (SURF_DRAWWATER | SURF_DRAWTELE)) {
+            contenttype = surf.flags & (SURF_DRAWWATER | SURF_DRAWTELE);
+            break;
+          }
         }
       }
 
@@ -1339,7 +1342,7 @@ function Mod_LoadLeafs(
     // In C: leaf->firstmarksurface = loadmodel->marksurfaces + firstmarksurface;
     // This is a pointer into the marksurfaces array (which is an array of msurface_t*)
     // In JS we store the sub-array so leaf.firstmarksurface[j] works like C
-    leaf.firstmarksurface = loadmodel.marksurfaces.slice(
+    leaf.firstmarksurface = loadmodel.marksurfaces!.slice(
       firstmarksurfaceIdx,
       firstmarksurfaceIdx + leaf.nummarksurfaces,
     );

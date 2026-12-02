@@ -281,22 +281,23 @@ function Mod_LoadAllSkins(
       }
 
       const name = loadmodel.name + "_" + i;
+      const gltexture = GL_LoadTexture(
+        name,
+        pheader!.skinwidth,
+        pheader!.skinheight,
+        skin,
+        true,
+        holey,
+        splitFullbright,
+        true,
+      );
       pheader!.gl_texturenum[i][0] =
         pheader!.gl_texturenum[i][1] =
         pheader!.gl_texturenum[i][2] =
         pheader!.gl_texturenum[i][3] =
-          GL_LoadTexture(
-            name,
-            pheader!.skinwidth,
-            pheader!.skinheight,
-            skin,
-            true,
-            holey,
-            splitFullbright,
-            true,
-          );
+          gltexture;
       if (Mod_LoadClientAssets() === true) { // QSS external skins
-        Mod_LoadExternalSkinHook(pheader!.gl_texturenum[i][0], name);
+        Mod_LoadExternalSkinHook(gltexture, name);
       }
 
       pos = skinDataOfs + s;
