@@ -43,14 +43,14 @@ export interface RenderFog {
  * preallocated arrays, passed by reference: the frame is a view, not a copy.
  */
 export interface RenderFrame {
-  // Clock (accessors).
+  // Clock (accessors). Each read of a double allocates: read once a frame.
   readonly time: number; // cl.time
   readonly oldtime: number; // cl.oldtime
   readonly realtime: number; // host.ts realtime (water warp)
   readonly frametime: number; // host_frametime (sound mixing, dlight decay)
 
   // View.
-  readonly refdef: RefDef; // r_refdef itself
+  readonly refdef: RefDef; // r_refdef itself (plain field)
   readonly viewentity: number; // accessor: cl.viewentity
   readonly maxclients: number; // accessor: cl.maxclients (cheat locks, skins)
   readonly viewent: entity_t; // accessor: cl.viewent (replaced by CL_ClearState)
@@ -64,7 +64,7 @@ export interface RenderFrame {
   v_gamma: number; // gamma cvar (view.ts)
   v_contrast: number; // contrast cvar (view.ts)
 
-  // Scene: references to client arrays.
+  // Scene: references to client arrays (plain fields, fixed at import).
   readonly visedicts: (entity_t | null)[]; // capacity MAX_VISEDICTS
   numvisedicts: number; // get/set accessor over cl_state.cl_numvisedicts
   readonly dlights: readonly dlight_t[]; // MAX_DLIGHTS

@@ -1,11 +1,16 @@
 // Not in C. The client's side of the Renderer port (docs/engine-interfaces.md
 // 2.1, 2.2, 2.4): the one RenderFrame, RenderWorld and SoundListener the
 // client owns, allocated once at import and bound by CL_Host_Register. The
-// clock, view entity and world are getters over the canonical client state,
-// so they never go stale and the frame needs no per-frame copy (Golden Rule
-// #4); V_RenderView writes the view fields before renderView. The arrays are
-// getters too: this module sits inside the client's import cycle, and a
-// top-level read of client.ts's exports could run before client.ts has.
+// clock, replaceable client state and world model are getters over the
+// canonical client state, so they never go stale and the frame needs no
+// per-frame copy; V_RenderView writes the view fields before renderView.
+// The clock getters return doubles, so each read allocates a heap number:
+// hot readers (R_TextureAnimation, R_DrawTurbSurface) read it once a frame
+// into a scratch (gl_rsurf.ts R_ReadFrameClock), not per surface. cl.time has
+// writers in cl_main, cl_demo, tests and benches (CL_LerpPoint moves it
+// mid-frame), so a per-frame copy here would go stale. The arrays and the
+// refdef and fog objects are fixed at import and plain fields: Phase 5 removed
+// the import cycle that once made them getters.
 
 import {
   ca_connected,
@@ -47,9 +52,7 @@ export const cl_frame: RenderFrame = {
   get frametime() {
     return host_timing.host_frametime;
   },
-  get refdef() {
-    return r_refdef;
-  },
+  refdef: r_refdef,
   get viewentity() {
     return cl.viewentity;
   },
@@ -69,24 +72,16 @@ export const cl_frame: RenderFrame = {
   v_blend: v_blend,
   v_gamma: 1,
   v_contrast: 1,
-  get visedicts() {
-    return cl_visedicts;
-  },
+  visedicts: cl_visedicts,
   get numvisedicts() {
     return cl_state.cl_numvisedicts;
   },
   set numvisedicts(n) {
     cl_state.cl_numvisedicts = n;
   },
-  get dlights() {
-    return cl_dlights;
-  },
-  get lightstyles() {
-    return cl_lightstyle;
-  },
-  get fog() {
-    return cl_fog;
-  },
+  dlights: cl_dlights,
+  lightstyles: cl_lightstyle,
+  fog: cl_fog,
 };
 
 export const cl_world: RenderWorld = {
@@ -96,15 +91,9 @@ export const cl_world: RenderWorld = {
   get model_precache() {
     return cl.model_precache;
   },
-  get entities() {
-    return cl_entities;
-  },
-  get static_entities() {
-    return cl_static_entities;
-  },
-  get temp_entities() {
-    return cl_temp_entities;
-  },
+  entities: cl_entities,
+  static_entities: cl_static_entities,
+  temp_entities: cl_temp_entities,
 };
 
 /**

@@ -34,6 +34,28 @@ function R_WarpTime(): number {
   return r_bound.r_frame !== null ? r_bound.r_frame.time : 0;
 }
 
+/**
+ * The frame clock the per-surface readers share: [0] cl.time, [1] realtime.
+ * The RenderFrame clock getters return doubles, so every read allocated a heap
+ * number (about 15 KB a frame on lqdm4); R_DrawWorld, R_DrawBrushModel and
+ * R_DrawWaterSurfaces read it once each through R_ReadFrameClock, and
+ * R_TextureAnimationFrame and R_DrawTurbSurface read this scratch. A typed
+ * array element read does not allocate; a module `let` double would.
+ */
+const r_clock = new Float64Array(2);
+
+/** Reads the frame clock into r_clock: once per frame entry, never per surface. */
+export function R_ReadFrameClock(): void {
+  const frame = r_bound.r_frame;
+  if (frame !== null) {
+    r_clock[0] = frame.time;
+    r_clock[1] = frame.realtime;
+  } else {
+    r_clock[0] = 0;
+    r_clock[1] = 0;
+  }
+}
+
 export function R_WaterWarpTime(time: number): number {
   const period = Math.PI * 2;
   const t = time % period;
@@ -410,6 +432,19 @@ let nColinElim = 0;
 // Three.js geometry cache for BSP surfaces
 let worldGroup: THREE.Group | null = null; // world BSP
 
+/**
+ * Marks an object whose local transform is the identity for good (the world
+ * group, its batches and its water and sky meshes; a brush entity's child
+ * meshes, which only follow their group). three.js then skips updateMatrix
+ * for it each frame (1000+ objects on lq_e1m1). matrixWorld still follows the
+ * parent through the scene's force flag, so XR's scene.scale keeps working.
+ * Never use it on an object that is posed (brush entity groups, the camera).
+ */
+function R_SetStatic<T extends THREE.Object3D>(object: T): T {
+  object.matrixAutoUpdate = false;
+  return object;
+}
+
 // PVS visibility using BatchedMesh for efficient rendering
 // instanceVisInfo: Array<{batch: BatchedMesh, instanceId: number, leaves: leaf[]}>
 // Each instance tracks all leaves that contain its surface - visible if ANY leaf is visible
@@ -694,7 +729,7 @@ function R_DrawTurbSurface(
   t: texture_t | null,
   renderGroup: THREE.Group,
 ): void {
-  const geometry = EmitWaterPolysQuake(s, R_WarpTime());
+  const geometry = EmitWaterPolysQuake(s, r_clock[0]);
   if (geometry === null) {
     return;
   }
@@ -721,7 +756,7 @@ function _getWaterMesh(
 ): THREE.Mesh {
   let mesh = s._waterMesh;
   if (!mesh) {
-    mesh = new THREE.Mesh(geometry, material);
+    mesh = R_SetStatic(new THREE.Mesh(geometry, material));
     s._waterMesh = mesh;
   } else {
     if (mesh.geometry !== geometry) mesh.geometry = geometry;
@@ -748,6 +783,18 @@ export function R_TextureAnimation(
   base: texture_t,
   entityFrame = r_state.currententity != null ? r_state.currententity.frame : 0,
 ): texture_t {
+  R_ReadFrameClock();
+  return R_TextureAnimationFrame(base, entityFrame);
+}
+
+/**
+ * R_TextureAnimation on the clock R_ReadFrameClock last read: the per-surface
+ * and per-frame loops call this, after one read for the whole frame.
+ */
+function R_TextureAnimationFrame(
+  base: texture_t,
+  entityFrame = r_state.currententity != null ? r_state.currententity.frame : 0,
+): texture_t {
   let count;
 
   if (entityFrame != null && entityFrame !== 0) {
@@ -760,9 +807,8 @@ export function R_TextureAnimation(
     return base;
   }
 
-  // cl.time needs to be connected
-  const time = r_bound.r_frame !== null ? r_bound.r_frame.time : 0;
-  const reletive = ((time * 10) | 0) % base.anim_total;
+  // r_clock[0] is 0 until a frame is bound
+  const reletive = ((r_clock[0] * 10) | 0) % base.anim_total;
 
   count = 0;
   while (base.anim_min > reletive || base.anim_max <= reletive) {
@@ -783,7 +829,17 @@ export function R_UpdateAnimatedMaterial(
   baseTexture: texture_t,
   entityFrame = 0,
 ): boolean {
-  const animatedTexture = R_TextureAnimation(baseTexture, entityFrame);
+  R_ReadFrameClock();
+  return R_UpdateAnimatedMaterialFrame(material, baseTexture, entityFrame);
+}
+
+/** R_UpdateAnimatedMaterial on the clock R_ReadFrameClock last read. */
+function R_UpdateAnimatedMaterialFrame(
+  material: AnimatedMaterial,
+  baseTexture: texture_t,
+  entityFrame: number,
+): boolean {
+  const animatedTexture = R_TextureAnimationFrame(baseTexture, entityFrame);
   const diffuse =
     animatedTexture != null && animatedTexture.gl_texture != null ?
       animatedTexture.gl_texture :
@@ -1269,9 +1325,10 @@ export function R_DrawSequentialPoly(s: msurface_t): void {
     const renderGroup = currentRenderGroup || worldGroup;
     if (s.polys && renderGroup) {
       // a drawn surface has a texture (Mod_LoadTexinfo)
+      R_ReadFrameClock(); // the engine sends turb surfaces to waterchain
       R_DrawTurbSurface(
         s,
-        R_TextureAnimation(s.texinfo!.texture!),
+        R_TextureAnimationFrame(s.texinfo!.texture!),
         renderGroup,
       );
     }
@@ -1303,7 +1360,8 @@ export function R_RenderBrushPoly(fa: msurface_t): void {
   }
 
   // a drawn surface has a texture (Mod_LoadTexinfo)
-  const t = R_TextureAnimation(fa.texinfo!.texture!);
+  // (the clock is the one R_DrawWorld read for this frame)
+  const t = R_TextureAnimationFrame(fa.texinfo!.texture!);
 
   if (fa.flags & SURF_DRAWTURB) {
     const renderGroup = currentRenderGroup || worldGroup;
@@ -1782,6 +1840,10 @@ export function R_DrawBrushModel(e: RenderEntity): void {
     return;
   }
 
+  // The clock for this entity's texture animation and dlight expiry
+  R_ReadFrameClock();
+  const time = r_clock[0];
+
   // Calculate dynamic lighting for non-instanced brush models.
   const cl = r_bound.r_frame;
   const cl_dlights = cl !== null ? cl.dlights : null;
@@ -1793,7 +1855,7 @@ export function R_DrawBrushModel(e: RenderEntity): void {
     const root = clmodel.nodes![clmodel.hulls[0].firstclipnode];
     for (let k = 0; k < MAX_DLIGHTS; k++) {
       const light = cl_dlights[k];
-      if (light.die < cl.time || light.radius === 0) {
+      if (light.die < time || light.radius === 0) {
         continue;
       }
 
@@ -1891,7 +1953,7 @@ export function R_DrawBrushModel(e: RenderEntity): void {
         const geom = _mergeGLPolys(group.polys, group.normals);
         if (geom == null) continue;
 
-        const t = R_TextureAnimation(group.baseTex);
+        const t = R_TextureAnimationFrame(group.baseTex);
         const diffuse = (t != null && t.gl_texture != null) ?
           t.gl_texture :
           null;
@@ -1914,7 +1976,7 @@ export function R_DrawBrushModel(e: RenderEntity): void {
           _brushMaterialCache.set(matKey, material);
         }
 
-        const mesh = new THREE.Mesh(geom, material);
+        const mesh = R_SetStatic(new THREE.Mesh(geom, material));
         brushGroup.add(mesh);
 
         // Track surfaces with time-based animation for per-frame material updates
@@ -1945,7 +2007,7 @@ export function R_DrawBrushModel(e: RenderEntity): void {
     const children = brushGroup.children;
     for (let a = 0; a < e._brushAnimSurfaces.length; a++) {
       const anim = e._brushAnimSurfaces[a];
-      const t = R_TextureAnimation(anim.baseTex);
+      const t = R_TextureAnimationFrame(anim.baseTex);
       const diffuse = (t && t.gl_texture) ? t.gl_texture : null;
       // the child mesh R_DrawBrushModel built with a world material
       const child = children[anim.childIdx] as
@@ -2159,10 +2221,8 @@ export function R_DrawWorld(): void {
 
   VectorCopy(r_refdef.vieworg, modelorg);
   GL_CheckAnisotropy();
-  R_UpdateWorldTextureAnimations();
-  GL_SetWaterWarpTime(
-    R_WaterWarpTime(r_bound.r_frame !== null ? r_bound.r_frame.realtime : 0),
-  );
+  R_UpdateWorldTextureAnimations(); // reads the frame clock into r_clock
+  GL_SetWaterWarpTime(R_WaterWarpTime(r_clock[1]));
 
   r_state.currenttexture = -1;
 
@@ -2173,7 +2233,7 @@ export function R_DrawWorld(): void {
 
   // create world group if needed
   if (!worldGroup) {
-    worldGroup = new THREE.Group();
+    worldGroup = R_SetStatic(new THREE.Group());
     worldGroup.name = "quake_world";
     if (r_state.scene) r_state.scene.add(worldGroup);
   }
@@ -2506,6 +2566,7 @@ export function R_BlendLightmaps(): void {
 
 export function R_DrawWaterSurfaces(): void {
   const cl_ref = r_bound.r_world;
+  R_ReadFrameClock();
 
   if (!R_AnyLiquidTranslucent() && gl_texsort.value) {
     return;
@@ -2724,7 +2785,7 @@ function R_DrawSkyChain(s: RenderSurface): void {
       // Cache sky mesh on surface, keyed by layer
       let mesh = fa._skyMesh;
       if (!mesh) {
-        mesh = new THREE.Mesh(geometry, solidMaterial);
+        mesh = R_SetStatic(new THREE.Mesh(geometry, solidMaterial));
         fa._skyMesh = mesh;
       } else {
         if (mesh.geometry !== geometry) mesh.geometry = geometry;
@@ -2754,7 +2815,7 @@ function R_DrawSkyChain(s: RenderSurface): void {
       if (geometry) {
         let mesh = fa._skyMesh2;
         if (!mesh) {
-          mesh = new THREE.Mesh(geometry, alphaSkyMaterial);
+          mesh = R_SetStatic(new THREE.Mesh(geometry, alphaSkyMaterial));
           fa._skyMesh2 = mesh;
         } else {
           if (mesh.geometry !== geometry) mesh.geometry = geometry;
@@ -3107,7 +3168,7 @@ function R_BuildWorldMeshes(): void {
   if (!cl_ref || !cl_ref.worldmodel) return;
 
   if (!worldGroup) {
-    worldGroup = new THREE.Group();
+    worldGroup = R_SetStatic(new THREE.Group());
     worldGroup.name = "quake_world";
     if (r_state.scene) r_state.scene.add(worldGroup);
   }
@@ -3150,9 +3211,10 @@ function R_BuildWorldMeshes(): void {
   const identityMatrix = new THREE.Matrix4();
 
   // Second pass: create BatchedMesh for each (texture, lightmap) group
+  R_ReadFrameClock();
   for (const group of batchGroups.values()) {
     const t = group.texture;
-    const animTex = R_TextureAnimation(t, 0);
+    const animTex = R_TextureAnimationFrame(t, 0);
     const diffuse = animTex != null && animTex.gl_texture != null ?
       animTex.gl_texture :
       t.gl_texture;
@@ -3390,6 +3452,7 @@ export function R_InitWorldBatch(
   group: WorldBatchGroup,
 ): void {
   const texName = group.texture.name || "";
+  R_SetStatic(batchedMesh);
   batchedMesh.name = `world_${texName}_lm${group.lmNum}` +
     (group.underwater ? "_underwater" : "");
 
@@ -3417,9 +3480,14 @@ export function R_CreateWorldMaterial(
 }
 
 function R_UpdateWorldTextureAnimations(): void {
+  R_ReadFrameClock();
   for (let i = 0; i < worldAnimatedMeshes.length; i++) {
     const animated = worldAnimatedMeshes[i];
-    R_UpdateAnimatedMaterial(animated.mesh.material, animated.baseTexture, 0);
+    R_UpdateAnimatedMaterialFrame(
+      animated.mesh.material,
+      animated.baseTexture,
+      0,
+    );
   }
 }
 
