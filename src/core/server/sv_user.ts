@@ -46,6 +46,7 @@ import { ON_EPSILON, PITCH, ROLL, YAW } from "../engine_defs.ts";
 import {
   FL_ONGROUND,
   FL_WATERJUMP,
+  MOVE_NOMONSTERS,
   MOVETYPE_NOCLIP,
   MOVETYPE_NONE,
   MOVETYPE_WALK,
@@ -250,7 +251,7 @@ export function SV_UserFriction() {
     vec3_origin,
     vec3_origin,
     stop,
-    true,
+    MOVE_NOMONSTERS,
     host_state.sv_player,
   );
 
