@@ -1,8 +1,22 @@
 # Icaro's own base content
 
-Status (2026-12-02, `dev` at `86bddc9`): design only. Nothing here is built. The
+Status (2026-12-02): steps 1 and 2 are built; the rest is design. The
 maintainer's decisions of 2026-12-02 are below; the questions still open are at
 the end.
+
+- **Step 1 Done (#438)** (builder and the core files): `tools/base/` writes a
+  deterministic pak from `base/` (LibreQuake's palette and licence, `quake.rc`,
+  a generated colormap) with `deno task base-build` into
+  `<data>/icaro/id1/pak0.pak`, 19 KB of the 2 MiB budget. `pak.ts` pins its
+  SHA-256 and exempts it from the modified check. Nothing loads the pak yet.
+- **Step 2 Done (#439)** (console and 2D): Icaro's own 8x8 glyphs as text
+  bitmaps (`base/fonts/small.glyphs`, `tools/base/glyphs.js`), generated
+  `conchars`, `conback`, `backtile`, `disc`, `net` and `turtle`, and a WAD2
+  writer (`tools/base/wad.js`) that puts `gfx.wad` and `gfx/conback.lmp` into
+  the pak: 104 KB of the 2 MiB budget. `deno task base-render <folder>` renders
+  them to PNG. A headless client boots on the base alone; the only boot-time
+  lumps still missing are the HUD's (`Sbar_Init`, step 3), which
+  `tests/base_boot_test.js` lists by name.
 
 Icaro runs no game without someone else's data today. The tests, benchmarks,
 servers and browser smoke test need LibreQuake (`deno task fetch-data`, 116 MB
