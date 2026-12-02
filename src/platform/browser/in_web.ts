@@ -102,8 +102,8 @@ const Cvar_RegisterVariable = (v: CvarDesc): void =>
 const Cbuf_AddText = (t: string): void => input_port.cbufAddText(t);
 const Cmd_AddCommand = (n: string, fn: () => void): void =>
   input_port.cmdAddCommand(n, fn);
-const Con_Printf = (fmt: string, ...args: unknown[]): void =>
-  input_port.conPrintf(fmt, ...args);
+const Con_Printf = (...args: Parameters<typeof input_port.conPrintf>): void =>
+  input_port.conPrintf(...args);
 const CL_ClampPitch = () => input_port.clClampPitch();
 const V_StopPitchDrift = () => input_port.vStopPitchDrift();
 const Host_AutoSave = () => input_port.hostAutoSave();
