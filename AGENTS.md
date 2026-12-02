@@ -151,9 +151,12 @@ QuakeWorld-style client prediction.
   signed; never disable signing.
 - Never rebase a pushed branch: force pushes are blocked. To catch up with
   `dev`, merge `origin/dev` into the branch and push normally.
-- One PR per concern (`--base dev`), then stop. Merge only when asked in chat
-  and CI passes, with the `land` skill (`gh pr merge <n> --merge`: always merge
-  commits; never squash, rebase, or auto-merge).
+- One PR per concern (`--base dev`), then stop. Merge only the PRs the user
+  names in chat (or all open ones, if they say so), with the `land` skill:
+  `gh pr merge <n> --merge` once CI has passed, adding `--auto` while it still
+  runs (GitHub merges when `dev`'s required checks pass). Always merge commits;
+  never squash or rebase, and never enable auto-merge on a PR the user didn't
+  name.
 - Docs ship with the change: a PR updates every doc it makes stale, status
   sections included (`docs/audit/README.md`, a doc's status line, the
   `docs/README.md` index, AGENTS.md, READMEs), with a **Done (#n)** note in the
@@ -175,5 +178,6 @@ QuakeWorld-style client prediction.
 - File renames (`.js` to `.ts`) and directory moves rewrite every importer, so
   they go in their own mechanical PR, opened only while no other agent's PR
   touches `src/`.
-- Do not add unsolicited guardrails, hooks, CI checks, or agent tooling. The one
-  approved exception is a browser smoke job in CI (2026-12-01).
+- Do not add unsolicited guardrails, hooks, CI checks, or agent tooling. The
+  approved exceptions are a browser smoke job in CI (2026-12-01) and `dev`'s
+  required checks, for auto-merge (2026-12-02).
