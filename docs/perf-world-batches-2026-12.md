@@ -17,10 +17,15 @@ map, and WebGPU draw calls rise.
 - **Frame time (low-end, `lqdm4` spin, three interleaved rounds):** 6.0 → 3.2 ms
   on WebGPU and 8.1 → 4.2 ms on WebGL2 (best-of-3 median). The gain, 2.8 and 3.9
   ms, is well over the plan's 1 ms rule and over the base's own variation (up to
-  1 ms on `lqdm4`, quoted from #440's body).
-- **Not free:** WebGPU draw calls rise 20–30% (each instance is a sub-draw and
-  the batches are PVS-wide); the GPU time on `lqdm4` WebGL2 rose in this run;
-  the textures and lightmaps are in memory twice. All are bounded below.
+  1 ms on `lqdm4`, from #440's body). Even the worst prototype round against the
+  best base round gains 2.6 and 3.6 ms.
+- **The go rests on these frame times.** The maintainer's shortcut (fewer than
+  40 objects and lower GPU time settles it) is only half met: the objects fall,
+  but the GPU time did not fall on `lqdm4` on either backend (WebGL2 +0.7 to
+  +1.4 ms, WebGPU +0.08 ms, inside the noise). It did fall on `lq_e1m1` WebGL2.
+- **Not free:** WebGPU draw calls rise 20–30%; the GPU time on `lqdm4` WebGL2
+  rose in this run; the textures and lightmaps are in memory twice. All are
+  bounded below.
 
 ## What the prototype is
 
@@ -63,13 +68,13 @@ and `perf.js`'s `PERF_WORLD_BATCH`.
 ## Deterministic results
 
 Low-end profile (915x412, 4x throttle), spin path, `r_gputime` on (about 165 GPU
-samples a run), one run per arm; the base was run twice (`base`, `base2`) as the
-noise floor. `vis` is `visibleBatchedMeshes` and `objs` `visibleObjects` from
-the census, means over the run. Raw JSON: see "Data".
+samples a run unless noted), one run per arm; the base was run twice (`base`,
+`base2`) as the noise floor. `vis` is `visibleBatchedMeshes` and `objs`
+`visibleObjects` from the census, means over the run. Raw JSON: see "Data".
 
 | Map, backend      | Arm       | vis | objs | Draw calls | GPU median ms | Alloc KB/frame |
 | ----------------- | --------- | --- | ---- | ---------- | ------------- | -------------- |
-| `lq_e1m1`, WebGPU | base      | 171 | 210  | 1347       | 0.62          | 51             |
+| `lq_e1m1`, WebGPU | base      | 171 | 210  | 1347       | 0.63          | 34             |
 |                   | base2     | 171 | 210  | 1347       | 0.61          | 34             |
 |                   | textures  | 68  | 107  | 1499       | 0.62          | 34             |
 |                   | + lightmp | 13  | 52   | 1760       | 0.58          | 34             |
@@ -77,11 +82,11 @@ the census, means over the run. Raw JSON: see "Data".
 |                   | base2     | 221 | 302  | 4798       | 1.11          | 68             |
 |                   | textures  | 119 | 200  | 5255       | 1.13          | 51             |
 |                   | + lightmp | 23  | 104  | 5770       | 1.19          | 34             |
-| `lq_e1m1`, WebGL2 | base      | 171 | 210  | 146        | 3.85          | 68             |
+| `lq_e1m1`, WebGL2 | base      | 171 | 210  | 146        | 3.87          | 68             |
 |                   | base2     | 171 | 210  | 146        | 3.50          | 69             |
 |                   | textures  | 68  | 107  | 80         | 3.26          | 51             |
 |                   | + lightmp | 13  | 52   | 40         | 2.43 (21 smp) | 29             |
-| `lqdm4`, WebGL2   | base      | 221 | 302  | 218        | 5.39          | 103            |
+| `lqdm4`, WebGL2   | base      | 221 | 302  | 218        | 5.70          | 103            |
 |                   | base2     | 221 | 302  | 218        | 4.94          | 69             |
 |                   | textures  | 119 | 200  | 163        | 4.64          | 68             |
 |                   | + lightmp | 23  | 104  | 83         | 6.38 (36 smp) | 98             |
@@ -101,23 +106,28 @@ What to read from it:
 - Objects fall as aimed and WebGL2 draw calls fall with them (218 → 83): WebGL2
   draws a `BatchedMesh` with one multi-draw call, so fewer objects is fewer
   draws.
-- **WebGPU draw calls rise** (4798 → 5770 on `lqdm4`): each `BatchedMesh`
-  instance is a sub-draw and the batch is drawn PVS-wide, so merging batches
-  puts the sub-draws of far more surfaces into one object without removing any.
-  This is step 6.7's problem; 6.6b leaves it as it is.
+- **WebGPU draw calls rise** (4798 → 5770 on `lqdm4`; 1347 → 1760 on `lq_e1m1`).
+  The cause is not shown. The likely one is the same as the triangle rise above:
+  a merged batch spans the whole map, so the whole-batch frustum test no longer
+  culls it and sub-draws are issued for every PVS instance, not just those in
+  view. Each instance is a sub-draw on WebGPU, so merging does not remove any.
+  6.7 (sub-draws by instance order) is the follow-up and may cut them; the cause
+  must be checked first (see Risks, 2).
 - **GPU time did not fall everywhere.** `lq_e1m1` WebGL2 −1.1 to −1.4 ms
-  (3.85/3.50 → 2.43); `lqdm4` WebGL2 **+1.0 to +1.4 ms** (5.39/4.94 → 6.38) and
+  (3.87/3.50 → 2.43); `lqdm4` WebGL2 **+0.7 to +1.4 ms** (5.70/4.94 → 6.38) and
   WebGPU +0.08 ms; combat on WebGPU `lq_e1m1` 0.66 → 0.85 ms and `lqdm4` WebGL2
   5.5–5.8 → 6.2 ms. The level-1 arm (textures only) is lower than the base on
-  both maps, so the added cost is in the lightmap array. Two causes are
+  both maps, so the added cost is in the lightmap array. Three causes are
   plausible and not separated: (a) the prototype re-uploads a whole 64 KB layer
   for every changed block as well as the block's own `DataTexture` (`lqdm4` has
   animated light styles on most frames, and combat adds dynamic lights), and
   Chrome's timer query may include it; (b) a dependent array fetch with a
-  per-fragment layer lookup costs more than a plain sampler. The WebGL2 arm has
-  only 21–36 GPU samples (the frames are short, so fewer are timed), so its GPU
-  medians are weaker than the others. The frame times below are unaffected by
-  this: the low-end profile is CPU-bound.
+  per-fragment layer lookup costs more than a plain sampler; (c) the lost
+  whole-batch frustum cull draws more triangles (above), which the GPU pays for.
+  The WebGL2 level-2 arm has only 21–36 GPU samples against about 165 for the
+  others (why is not checked; the frames being short is a guess), so its GPU
+  medians are weaker. The frame times below are unaffected by this: the low-end
+  profile is CPU-bound.
 - Allocation per frame is the same within the base's own variation (34–68 KB
   between the two base runs on `lq_e1m1`). Not a result.
 
@@ -136,12 +146,14 @@ of three medians:
 
 The gain (2.8 ms WebGPU, 3.9 ms WebGL2 on the best-of-3 median; 2.7 and 4.5 ms
 on p25) is far over the plan's 1 ms rule. No base-against-base run was added to
-these rounds, by the maintainer's cap on the measuring time; the noise floor is
-6.5's: the base varied by up to 1 ms on `lqdm4`. The first, abandoned set of
-runs (one round of base, prototype level 2, level 1 and a second base, spin and
-combat on both maps, GPU on) agrees, with the base's two runs differing by up to
-1.9 ms in the median (WebGL2 `lqdm4` spin 9.3 vs 7.8 ms, WebGPU `lq_e1m1` combat
-5.7 vs 6.9 ms):
+these rounds, by the maintainer's cap on the measuring time. The spread of the
+three per-round medians is the noise floor here: base 6.0–6.6 ms (WebGPU) and
+8.1–8.8 ms (WebGL2), prototype 3.2–3.4 and 4.2–4.5 ms; the ranges do not
+overlap. 6.5's own noise floor (#440's body) was up to 1 ms on `lqdm4`. The
+first, abandoned set of runs (one round of base, prototype level 2, level 1 and
+a second base, spin and combat on both maps, GPU on) agrees, with the base's two
+runs differing by up to 1.5 ms in the median (WebGL2 `lqdm4` spin 9.3 vs 7.8
+ms):
 
 | Map, path, backend       | base (2 runs) | textures | + lightmaps |
 | ------------------------ | ------------- | -------- | ----------- |
@@ -169,11 +181,11 @@ paused clock): 8 views per map (four yaws, `r_lightmap 1`, `r_fullbright 1`,
 0.08% of pixels (max 62), with similar figures at both levels, so it is probably
 the base's own run-to-run variation, not the arrays (not checked by comparing
 the base with itself). A second pass at another clock (103.3 instead of 100.5),
-base against level 2, is in "Texture animation" below.
+base against level 2, is in "Texture animation" below (it proves little).
 
 | Feature                                        | Prototype                                                                                           | What 6.6b needs                                                                                                  |
 | ---------------------------------------------- | --------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| Texture animation                              | Done (layer map rewritten per frame)                                                                | See "Texture animation" below; alternate (`+a`) animation is brush-entity only, so not needed for the world      |
+| Texture animation                              | Implemented (layer map rewritten per frame); not shown exercised                                    | See "Texture animation" below; alternate (`+a`) animation is brush-entity only, so not needed for the world      |
 | Fog, fullbright, `r_lightmap`, `gl_overbright` | Done, pixel-identical                                                                               | Keep the same blend (`GL_CreateWorldArrayMaterial`)                                                              |
 | `.lit` (RGBA lightmaps)                        | Not tried; the array is RGBA either way                                                             | A `.lit` map in the pixel comparison                                                                             |
 | Dynamic lights, light styles                   | Whole-layer re-upload, on top of the block's own                                                    | Drop the per-block upload for blocks only the world batches use; measure the combat path's GPU                   |
@@ -189,17 +201,18 @@ base against level 2, is in "Texture animation" below.
 
 ## Texture animation
 
-The per-frame layer-map update is checked only through a second clock: the same
-views at a frozen `cl.time` of 103.3 (the first pass used 100.5), base against
-level 2, both backends, `lq_e1m1` and `lqdm4`. Every pair is identical (the
-`r_lightmap` view on `lq_e1m1` differs by at most 4 of 255 on 0.00% of pixels,
-as at 100.5), and two `lqdm4` views of the base differ between the two clocks,
-so something animates there and the prototype follows it. It is not shown that
-the animated thing is a world texture rather than water (warp) or a light style,
-and the clock was frozen, not advancing: an advancing animation, with the layer
-map rewritten every frame, was not looked at. 6.6b needs a check of that (a
-screenshot pair on a map with `+0` textures on the world, such as buttons or
-lights, a second apart).
+**Not shown exercised.** The per-frame layer-map update is implemented but no
+check showed it changing a world texture. The only check was a second clock: the
+same views at a frozen `cl.time` of 103.3 against 100.5, base against level 2.
+Every pair is identical, but the two clocks are 2.8 s apart (28 ticks of 0.1 s),
+so a 2- or 4-frame cycle shows the same frame at both, and the pass proves
+nothing for the usual cycle lengths. Two `lqdm4` views of the base differ
+between the clocks, but it is not shown that the animated thing is a world
+texture rather than water (warp) or a light style. Nor was the number of
+animated non-turbulent world surfaces on the test maps counted, and the clock
+was frozen, not advancing. 6.6b needs a count of those surfaces and a screenshot
+pair on a map with `+0` textures on the world (buttons, lights) at clocks that
+fall on different frames.
 
 ## 6.6b design
 
@@ -225,13 +238,16 @@ Files, about 8:
 **Risks, in order:**
 
 1. **GPU time on `lqdm4`.** The prototype's WebGL2 GPU time rose by about 1 ms
-   there (above). Before 6.6b is merged, separate the two causes (skip the array
-   layer upload; time the array fetch against a plain sampler) and, if the fetch
-   is the cost, try a per-size lightmap sub-array or a texture-array-only
-   material for the groups that do not animate. The phone GPU is not measured at
-   all.
-2. **WebGPU draw calls rise** (about 20% on `lqdm4`). Step 6.7 (sub-draws by
-   instance order) is the follow-up, and it needs its own approval.
+   there (above). Before 6.6b is merged, separate the three causes (skip the
+   array layer upload; time the array fetch against a plain sampler; count
+   triangles with the cull restored) and, if the fetch is the cost, try a
+   per-size lightmap sub-array or a texture-array-only material for the groups
+   that do not animate. The phone GPU is not measured at all.
+2. **Lost whole-batch frustum culling.** Draw calls (WebGPU, +20%) and triangles
+   (+7 to +19%) both rise, probably because a merged batch always passes the
+   frustum test. Check the cause first; if it holds, 6.6b should split the big
+   batches by map region (or cull by instance) so the cull works again. Step 6.7
+   (sub-draws by instance order) is the follow-up and needs its own approval.
 3. **Memory.** The prototype keeps the original textures next to the arrays, so
    the pixels exist twice on the CPU (the JS heap after load still fell, 100 →
    89 MB, with 70% fewer geometries). On the GPU the originals are uploaded only
