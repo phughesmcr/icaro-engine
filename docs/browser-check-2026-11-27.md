@@ -82,7 +82,7 @@ protocol 666 demo was available, so 666 wasn't exercised.
   - Many `Unknown command` lines from LibreQuake's cfgs for
     QuakeSpasm/Ironwail/FTE cvars.
   - The browser console shows `LibreQuake in %s\n OPFS` with the format string
-    unformatted (cosmetic; `src/userdata.js:394`).
+    unformatted (cosmetic; `src/platform/browser/userdata.js:394`).
 
 ### FAIL A: the attract demo can't fetch its map on any page load
 
@@ -105,15 +105,15 @@ CL_ParseStartSoundPacket: sound_num 75 not precached
   and got the same console (21). `playdemo demo1` straight afterwards plays fine
   (03), which shows the fetch succeeded within the page. The first
   `playdemo demo3` (`maps/lqdm3.bsp`, a loose file) failed the same way.
-- Cause: in `CL_ParseServerInfo` (`src/cl_parse.js` ~597-615),
+- Cause: in `CL_ParseServerInfo` (`src/core/client/cl_parse.js` ~597-615),
   `COM_EnsureFile(...).then(...)` reconnects only when `cls.netcon.address` is
   set. During demo playback there is no netcon, so a successful fetch takes the
   `else` branch. It prints "Couldn't fetch" and never restarts the demo, and
   playback carries on without a world.
-- Candidate follow-up: `src/cl_parse.js` `CL_ParseServerInfo`. In the demo
-  branch, restart the demo (or `CL_NextDemo`) after `COM_EnsureFile` succeeds.
-  Print "Couldn't fetch" only when the fetch actually failed. Stop parsing the
-  demo until the map is there.
+- Candidate follow-up: `src/core/client/cl_parse.js` `CL_ParseServerInfo`. In
+  the demo branch, restart the demo (or `CL_NextDemo`) after `COM_EnsureFile`
+  succeeds. Print "Couldn't fetch" only when the fetch actually failed. Stop
+  parsing the demo until the map is there.
 
 ## 2. Fence textures (#253): PASS
 
@@ -159,7 +159,7 @@ I measured mean luma of the 3D view only, with
 
 - LibreQuake ships no protocol 666 demo, so I couldn't test 666 in the browser.
   Recording one locally isn't possible either: the server always sends
-  `PROTOCOL_ICARO` (`src/sv_main.js:576`).
+  `PROTOCOL_ICARO` (`src/core/server/sv_main.js:576`).
 - Neither the world nor the demos sent `svc_fog` (41) or `svc_skybox` (37). Fog
   came from the worldspawn `fog` key, and `sky` stayed `""`. No bonus flash
   (`svc_bf`, 40) appeared during demo3's ~35 s (`cl.cshifts[2]` stayed 0). The
@@ -175,21 +175,21 @@ To reproduce: `playdemo demo2` (or any LibreQuake demo) and look at the bottom
 of the view (11).
 
 - The LibreQuake demos run as cutscenes (`cl.intermission = 3`). `Sbar_Draw`
-  returns early during an intermission (`src/sbar.js:944`), but the 3D view
-  stays sized for a status bar, which leaves a black band.
-- `SCR_CalcRefdef` (`src/gl_screen.js` 475-520) handles intermission correctly
-  with `sb_lines = 0`. It only runs when `vid.recalc_refdef` is set, and
-  `CL_Parse_svc_intermission`, `svc_finale` and `svc_cutscene`
-  (`src/cl_parse.js` ~2075, 2081, 2091) have
+  returns early during an intermission (`src/games/quake/sbar.js:944`), but the
+  3D view stays sized for a status bar, which leaves a black band.
+- `SCR_CalcRefdef` (`src/core/client/gl_screen.js` 475-520) handles intermission
+  correctly with `sb_lines = 0`. It only runs when `vid.recalc_refdef` is set,
+  and `CL_Parse_svc_intermission`, `svc_finale` and `svc_cutscene`
+  (`src/core/client/cl_parse.js` ~2075, 2081, 2091) have
   `// vid.recalc_refdef = true; // go to full screen` commented out. The same
   line is commented out after `svc_serverinfo` (~1905). It dates from the first
   commit.
 - End-of-level intermissions probably show the same band (not checked). The id1
   demo, which isn't a cutscene, shows the HUD normally (screenshot 19, not
   committed).
-- Candidate follow-up: `src/cl_parse.js`. Set `recalc_refdef` again at those
-  sites, as WinQuake `cl_parse.c` does. Note that `cl_parse.js` imports no
-  `vid`, and the flag `SCR_UpdateScreen` reads is `gl_screen.js`'s private
+- Candidate follow-up: `src/core/client/cl_parse.js`. Set `recalc_refdef` again
+  at those sites, as WinQuake `cl_parse.c` does. Note that `cl_parse.js` imports
+  no `vid`, and the flag `SCR_UpdateScreen` reads is `gl_screen.js`'s private
   `_vid` (lines 174-192), so the fix needs an exported way to set it.
 
 ## 5. URL config (#276) and game dirs (#277): PASS (one minor)
@@ -218,9 +218,9 @@ Game dirs:
   `Ignoring game "../x" (expected a directory name: up to 32 letters, digits,
   _ and -, not id1 or a base)`.
 - Minor: the intro page still says the link "starts Quake from id Software's own
-  files". `src/intro.js` (`INTRO_ID1_PARAMS = ["game"]`) checks the raw `?game=`
-  parameter, not `url_config.js`'s validated value. Candidate follow-up:
-  `src/intro.js`, use the parsed `urlCfg.game`.
+  files". `src/platform/browser/intro.js` (`INTRO_ID1_PARAMS = ["game"]`) checks
+  the raw `?game=` parameter, not `url_config.js`'s validated value. Candidate
+  follow-up: `src/platform/browser/intro.js`, use the parsed `urlCfg.game`.
 
 ## 6. Agent link: PASS
 
@@ -238,7 +238,8 @@ Game dirs:
 - Observations:
   - While frozen in lockstep, the console stays partly down.
   - Outside lockstep, `icaro.cmd(text)` returns the previous command's output,
-    one call late. Candidate follow-up: `src/agent.js` `Agent_Command`.
+    one call late. Candidate follow-up: `src/games/quake/agent.js`
+    `Agent_Command`.
 
 ## 7. Mobile and touch: PASS (caveats)
 
@@ -248,7 +249,8 @@ Pane mobile preset (375x812, Android Chrome user agent, touch points):
 - First launch shows the full-screen console because of FAIL A (16). ← Back
   reaches the menu, and menu taps (Solo, New Game) work.
 - The touch HUD appears once a touch pointer event arrives (the pane's clicks
-  are mouse events, which switch to mouse mode by design in `src/in_web.js`).
+  are mouse events, which switch to mouse mode by design in
+  `src/platform/browser/in_web.js`).
 - Portrait shows "Rotate your device … Tap to continue" (17).
 - Landscape (812x375) shows pause, SAVE, CON, WPN▶, ◀, FIRE, JUMP and DOWN (18).
   A synthetic touch on FIRE fired (ammo 25 → 24 → 23), at the same refire rate
@@ -274,9 +276,9 @@ showed only this report's screenshots afterwards.
 
 Requested after the first report. I recorded the engine's own console (every
 `Con_Print` call from console init onward) by installing a hook from the page
-with `Con_SetAgentHook` (`src/console.js`); the agent was never attached, so
-nothing else used the hook. Lines printed before the console exists go only to
-the browser console, which I read separately. Icaro has no `condump`.
+with `Con_SetAgentHook` (`src/core/console.js`); the agent was never attached,
+so nothing else used the hook. Lines printed before the console exists go only
+to the browser console, which I read separately. Icaro has no `condump`.
 
 Coverage:
 
@@ -304,12 +306,12 @@ runtime errors (`PR_RunError`), cvar warnings, and protocol or parse errors.
 
 ### Engine bugs or gaps
 
-| Message                                                                                                                                                                                                                     | Count, where                                                                                                                  | Likely file                                                                              |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `Fetching maps/lq_e1m4.bsp...` then `Couldn't fetch maps/lq_e1m4.bsp`, followed by `CL_ParseStartSoundPacket: sound_num N not precached`                                                                                    | Every page load (demo1), and demo3 (`lqdm3.bsp`) on its first play; the sound line repeats hundreds of times per attract loop | FAIL A, `src/cl_parse.js` `CL_ParseServerInfo`                                           |
-| `couldn't exec style_ironwail_modern.cfg`                                                                                                                                                                                   | Every startup (from `default.cfg`'s `lq_style_modern`)                                                                        | `src/cmd.js` `Cmd_Exec_f`, `src/pak.js` loose files                                      |
-| `couldn't exec zoom90.cfg`, `zoom120.cfg`, `dev.cfg`, `style_ironwail_retro.cfg`                                                                                                                                            | When the `zoom90`, `zoom120`, `dev` or `lq_toggle_style` aliases run                                                          | same                                                                                     |
-| Literal `\n` at the end of log lines (`Loading pak files...\n`, `Added packfile pak0.pak (370 files)\n`, `Memory initialized (JavaScript GC mode)\n`, `Loaded custom menu images\n`); `LibreQuake in %s\n OPFS` unformatted | Every startup, browser console                                                                                                | `main.js` 158-229, `src/pak.js` 132-921, `src/zone.js` 50 and 238, `src/userdata.js:394` |
+| Message                                                                                                                                                                                                                     | Count, where                                                                                                                  | Likely file                                                                                                         |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `Fetching maps/lq_e1m4.bsp...` then `Couldn't fetch maps/lq_e1m4.bsp`, followed by `CL_ParseStartSoundPacket: sound_num N not precached`                                                                                    | Every page load (demo1), and demo3 (`lqdm3.bsp`) on its first play; the sound line repeats hundreds of times per attract loop | FAIL A, `src/core/client/cl_parse.js` `CL_ParseServerInfo`                                                          |
+| `couldn't exec style_ironwail_modern.cfg`                                                                                                                                                                                   | Every startup (from `default.cfg`'s `lq_style_modern`)                                                                        | `src/core/cmd.js` `Cmd_Exec_f`, `src/core/pak.js` loose files                                                       |
+| `couldn't exec zoom90.cfg`, `zoom120.cfg`, `dev.cfg`, `style_ironwail_retro.cfg`                                                                                                                                            | When the `zoom90`, `zoom120`, `dev` or `lq_toggle_style` aliases run                                                          | same                                                                                                                |
+| Literal `\n` at the end of log lines (`Loading pak files...\n`, `Added packfile pak0.pak (370 files)\n`, `Memory initialized (JavaScript GC mode)\n`, `Loaded custom menu images\n`); `LibreQuake in %s\n OPFS` unformatted | Every startup, browser console                                                                                                | `main.js` 158-229, `src/core/pak.js` 132-921, `src/core/zone.ts` 50 and 238, `src/platform/browser/userdata.js:394` |
 
 About the loose cfg files:
 
@@ -322,21 +324,21 @@ About the loose cfg files:
   applied. `quake.rc` prints "Zoom90 or Zoom120 for the zoom function" and "Dev
   for development bindings", and those commands do nothing.
 - I didn't check whether Icaro has all five style cvars.
-- The literal `\n` strings in `src/pak.js` 830, 842 and 883 and
-  `src/zone.js:238` are `Con_Printf` calls that can run after the console
+- The literal `\n` strings in `src/core/pak.js` 830, 842 and 883 and
+  `src/core/zone.ts:238` are `Con_Printf` calls that can run after the console
   starts, so they would show a literal `\n` in the game console too. I didn't
   trigger them.
 
 ### LibreQuake data issues
 
-| Message                                                                                                                                   | Count, where                                             | Note                                                                                                |
-| ----------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `Couldn't load sound/player/slimbrn2.wav`                                                                                                 | Once per map load: 57 times over 54 maps, plus each demo | Not in LibreQuake's paks or loose files; its progs precache it                                      |
-| `Couldn't load sound/boss2/death.wav`, `idle.wav`, `pop2.wav`, `sight.wav`                                                                | 3 times each: `dev`, `lq_end`                            | Not in the data                                                                                     |
-| `======OBJECT ERROR in movetarget_f:` / `monster_movetarget: no targetname`, edict 548 `path_corner` at `'1512 1608 584'`, target `pt6_1` | Once: lq_e3m4                                            | QuakeC `objerror` (same text as vanilla `PF_objerror`, `src/pr_cmds.js:202`); the entity is removed |
-| `couldn't exec cam.cfg`                                                                                                                   | When the `cam` alias runs                                | `cam.cfg` isn't in the data, though `quake.rc` advertises "Cam"                                     |
-| `"scr_conalpha" is "-1" (default)`                                                                                                        | Every startup                                            | `default.cfg` line 94 has `scr_conalpha` with no value, which prints the cvar                       |
-| `You receieve 100 health`                                                                                                                 | Once each on 11 maps                                     | LibreQuake progs text (their typo); a normal pickup message                                         |
+| Message                                                                                                                                   | Count, where                                             | Note                                                                                                            |
+| ----------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `Couldn't load sound/player/slimbrn2.wav`                                                                                                 | Once per map load: 57 times over 54 maps, plus each demo | Not in LibreQuake's paks or loose files; its progs precache it                                                  |
+| `Couldn't load sound/boss2/death.wav`, `idle.wav`, `pop2.wav`, `sight.wav`                                                                | 3 times each: `dev`, `lq_end`                            | Not in the data                                                                                                 |
+| `======OBJECT ERROR in movetarget_f:` / `monster_movetarget: no targetname`, edict 548 `path_corner` at `'1512 1608 584'`, target `pt6_1` | Once: lq_e3m4                                            | QuakeC `objerror` (same text as vanilla `PF_objerror`, `src/core/server/pr_cmds.js:202`); the entity is removed |
+| `couldn't exec cam.cfg`                                                                                                                   | When the `cam` alias runs                                | `cam.cfg` isn't in the data, though `quake.rc` advertises "Cam"                                                 |
+| `"scr_conalpha" is "-1" (default)`                                                                                                        | Every startup                                            | `default.cfg` line 94 has `scr_conalpha` with no value, which prints the cvar                                   |
+| `You receieve 100 health`                                                                                                                 | Once each on 11 maps                                     | LibreQuake progs text (their typo); a normal pickup message                                                     |
 
 Unknown commands from LibreQuake's cross-engine cfgs, at every startup:
 
@@ -362,8 +364,8 @@ same):
 - `Monster can't find target at '...'`: 11 times on lq_e1m3, lq_e1m4, lq_e1m5
   and lq_e4m4.
 - `Unstuck.`: once on lqdm11.
-- `'<key>' is not a field` (`src/pr_edict.js:811`), from entity keys the progs
-  don't define:
+- `'<key>' is not a field` (`src/core/pr_edict.js:811`), from entity keys the
+  progs don't define:
   - `mapversion` on 53 maps.
   - `credits` and `credits_` on up to 19 maps.
   - Commented-out `//_sunlight..._color` keys on 13 maps.
@@ -380,15 +382,15 @@ same):
 - `couldn't exec config.cfg` and `couldn't exec autoexec.cfg`: every startup.
   Icaro keeps the config in localStorage, and played origins also print
   `Loaded saved config from localStorage`.
-- `Persistent storage denied.`: once (`src/host_cmd.js:1212`). The pane didn't
-  grant `navigator.storage.persist()`.
+- `Persistent storage denied.`: once (`src/core/host_cmd.js:1212`). The pane
+  didn't grant `navigator.storage.persist()`.
 - `CDAudio_Play: Bad track number 0.` (developer): 15 maps with no CD track
   (start, dev, lq_e1m6, e2m1, e2m6, e2m7, e3m5, e3m7, e4m2, e4m6, e4m7, e4m8,
   lq_end, lqdm11, lqdm13). The current music keeps playing, as in `cd_win.c`.
 - `Warning: N byte signon buffer exceeds standard limit of 7998.` (developer,
-  `src/sv_main.js:2441`): 8 maps. lq_e1m4 11410, lq_e1m5 13178, lq_e2m3 9396,
-  lq_e2m4 15391, lq_e2m5 20347, lq_e3m4 11826, lq_e4m3 11674, lq_e4m5 10416. All
-  are under the QuakeSpasm limit of 63998.
+  `src/sv_main.js:2441` at `bf3915f`): 8 maps. lq_e1m4 11410, lq_e1m5 13178,
+  lq_e2m3 9396, lq_e2m4 15391, lq_e2m5 20347, lq_e3m4 11826, lq_e4m3 11674,
+  lq_e4m5 10416. All are under the QuakeSpasm limit of 63998.
 - Developer information on every map: `N entities inhibited`, the sound precache
   list, `SpawnServer`, `CL_SignonReply`, `maps/*.lit loaded`, `R_WarmupStart`,
   `Programs occupy`.
@@ -418,18 +420,18 @@ not once per check. Errors and notable lines:
 
 ## Candidate follow-ups
 
-| Issue                                                                      | Likely file                               |
-| -------------------------------------------------------------------------- | ----------------------------------------- |
-| FAIL A: demo map fetch never restarts the demo                             | `src/cl_parse.js` `CL_ParseServerInfo`    |
-| FAIL B: black band during cutscene/intermission                            | `src/cl_parse.js` (`recalc_refdef` sites) |
-| Stale HTTP-cached modules in local dev                                     | `sw.js` (`cache: "no-cache"`), dev server |
-| Intro trusts raw `?game=`                                                  | `src/intro.js` `INTRO_ID1_PARAMS`         |
-| `LibreQuake in %s` unformatted in the browser console                      | `src/userdata.js:394`                     |
-| `icaro.cmd` output one call late outside lockstep                          | `src/agent.js` `Agent_Command`            |
-| `lite.zip` missing locally (dev-only)                                      | `tools/fetch_data.js` / docs              |
-| Loose `.cfg` files can't be `exec`ed (LibreQuake style, zoom, dev aliases) | `src/cmd.js` `Cmd_Exec_f`, `src/pak.js`   |
-| Literal `\n` in startup log lines                                          | `main.js`, `src/pak.js`, `src/zone.js`    |
-| DOWN button overlaps the status bar in landscape                           | `src/touch.js`                            |
+| Issue                                                                      | Likely file                                           |
+| -------------------------------------------------------------------------- | ----------------------------------------------------- |
+| FAIL A: demo map fetch never restarts the demo                             | `src/core/client/cl_parse.js` `CL_ParseServerInfo`    |
+| FAIL B: black band during cutscene/intermission                            | `src/core/client/cl_parse.js` (`recalc_refdef` sites) |
+| Stale HTTP-cached modules in local dev                                     | `sw.js` (`cache: "no-cache"`), dev server             |
+| Intro trusts raw `?game=`                                                  | `src/platform/browser/intro.js` `INTRO_ID1_PARAMS`    |
+| `LibreQuake in %s` unformatted in the browser console                      | `src/platform/browser/userdata.js:394`                |
+| `icaro.cmd` output one call late outside lockstep                          | `src/games/quake/agent.js` `Agent_Command`            |
+| `lite.zip` missing locally (dev-only)                                      | `tools/fetch_data.js` / docs                          |
+| Loose `.cfg` files can't be `exec`ed (LibreQuake style, zoom, dev aliases) | `src/core/cmd.js` `Cmd_Exec_f`, `src/core/pak.js`     |
+| Literal `\n` in startup log lines                                          | `main.js`, `src/core/pak.js`, `src/core/zone.ts`      |
+| DOWN button overlaps the status bar in landscape                           | `src/platform/browser/touch.js`                       |
 
 ## Not verified
 

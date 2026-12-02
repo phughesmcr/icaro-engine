@@ -57,11 +57,12 @@ WebGL2 (CEF reports ANGLE on Metal), anisotropic filtering, `WebTransport`,
 | Frames         | about 30/s, maybe throttled (see below)       | about 118/s                           |
 
 Icaro plays tracker music on the main thread
-([bgm_tracker.js](../src/bgm_tracker.js)); there is no AudioWorklet of its own
-to check. Sound was checked only as the context's state and clock: nobody
-listened. Don't read the frame rates as a comparison: why WebView ran at about
-30/s wasn't found, and window throttling wasn't ruled out (a window launched
-from a background shell stayed hidden and its animation frames paused).
+([bgm_tracker.js](../src/platform/browser/bgm_tracker.js)); there is no
+AudioWorklet of its own to check. Sound was checked only as the context's state
+and clock: nobody listened. Don't read the frame rates as a comparison: why
+WebView ran at about 30/s wasn't found, and window throttling wasn't ruled out
+(a window launched from a background shell stayed hidden and its animation
+frames paused).
 
 **Fullscreen.** Deno 2.9.8's `BrowserWindow`
 ([its types](https://github.com/denoland/deno/blob/v2.9.8/cli/tsc/dts/lib.deno.desktop.d.ts))
@@ -126,8 +127,8 @@ also connects to Google on its own; not checked.
 `Deno.args` receives the app's arguments unchanged, run directly or with
 `open App.app --args ...`. The docs don't promise this.
 [desktop/args.js](../desktop/args.js) turns them into the URL parameters
-[url_config.js](../src/url_config.js) already allows, which checks each value
-again:
+[url_config.js](../src/platform/browser/url_config.js) already allows, which
+checks each value again:
 
 | Argument                        | Page URL                          |
 | ------------------------------- | --------------------------------- |
@@ -156,17 +157,18 @@ requests. Measured with LibreQuake's own unpacked paks standing in for id's:
 `lq_e1m1` was played from the disk paks. id's own data was not tried.
 
 It works partly by luck: the intro page looks for paks in `static/` only on a
-local development host ([intro.js](../src/intro.js), `Intro_LocalPaks`), which
-`127.0.0.1` is. The server's limits: a fixed list of game file extensions, no
-`..` or dot files, only the exact `Host` it was opened as (so a web page can't
-reach a player's files by DNS rebinding). It follows symlinks, matches names as
-the file system does (an install with `ID1/PAK0.PAK` needs a case-insensitive
-disk), and any local process can request those files while the app runs.
+local development host ([intro.js](../src/platform/browser/intro.js),
+`Intro_LocalPaks`), which `127.0.0.1` is. The server's limits: a fixed list of
+game file extensions, no `..` or dot files, only the exact `Host` it was opened
+as (so a web page can't reach a player's files by DNS rebinding). It follows
+symlinks, matches names as the file system does (an install with `ID1/PAK0.PAK`
+needs a case-insensitive disk), and any local process can request those files
+while the app runs.
 
 ### A `platform/desktop` file layer
 
-The seam is the store [userdata.js](../src/userdata.js) already has:
-`{ kind, list, get, put, remove }`, with OPFS and IndexedDB behind it.
+The seam is the store [userdata.js](../src/platform/browser/userdata.js) already
+has: `{ kind, list, get, put, remove }`, with OPFS and IndexedDB behind it.
 
 - **Deno side** (`server/` or `desktop/`): owns a data folder in the platform's
   application data directory and, read-only, any Quake folders the player
@@ -203,9 +205,10 @@ server the files on disk it reads from.
 | Same, CEF with `--disable-features=WebRtcHideLocalIpsWithMdns` | connects                                               |
 
 - **WebTransport** works as a platform feature. The engine passes no certificate
-  hashes ([net_webtransport.js](../src/net_webtransport.js)), so it can't join a
-  server with a self-signed certificate. A browser accepts hashes only for
-  short-lived ECDSA certificates; one valid for 10 days was used here.
+  hashes ([net_webtransport.js](../src/platform/browser/net_webtransport.js)),
+  so it can't join a server with a self-signed certificate. A browser accepts
+  hashes only for short-lived ECDSA certificates; one valid for 10 days was used
+  here.
 - **CSP.** The prototype sends `dist/_headers` unchanged, whose `connect-src`
   allows only `https:` and `wss:`. A desktop build needs its own policy for
   plain WebSocket servers and a local lobby.

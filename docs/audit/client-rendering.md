@@ -13,7 +13,13 @@ below that overlap them say so and do not duplicate them.
 ## Status
 
 Checked at `dev` `eac77a1` (2026-11-28), with the notes on findings 2 and 7 at
-`409254d`. The rest of this file is the older snapshot.
+`409254d`, and the notes on findings 3, 7 and 8 since #341 at `a04d782`
+(2026-12-02). The rest of this file is the older snapshot.
+
+- Since #341 the renderer is Three.js 0.187's `WebGPURenderer` with a WebGL2
+  fallback (`src/platform/browser/vid.js`), and the client is a Vite bundle.
+  Findings written against r183's `WebGLRenderer` weren't rechecked against it,
+  apart from the notes below.
 
 - Finding 2: the lightmap path is the default (`gl_flashblend 0`, #326).
   PointLights, and so `gl_dlightcap`, are used only with 1. `README.md`'s
@@ -25,7 +31,9 @@ Checked at `dev` `eac77a1` (2026-11-28), with the notes on findings 2 and 7 at
 - Finding 3: the patches go through `GL_PatchShader`, which throws when its
   anchor is missing, and tests run against the pinned Three.js chunks
   (`tests/three_r183_shaders.js`; #272). That is recommendation (a) for the
-  patches that use it. Recommendations (b) and (c) are open.
+  patches that use it. Recommendations (b) and (c) are open. **Since (#341):**
+  the patches and that test are gone; `src/render/gl_materials.ts` builds TSL
+  node materials instead.
 - Finding 4: `gl_overbright` and `gl_overbright_models` (#269, #272) and
   `r_particles` (#263) are done. Lightmaps are now combined with textures on
   their encoded values, as GLQuake does, so `lightMapIntensity` and the sRGB
@@ -36,9 +44,11 @@ Checked at `dev` `eac77a1` (2026-11-28), with the notes on findings 2 and 7 at
 - Finding 5: pad buttons, shoulders and triggers are bindable keys, and
   `joy_enable` exists (#263). The Keys menu can't capture them, because the pad
   sends keyboard keys in menus. No real controller was tried.
-- Finding 8: tone-mapping exposure is gone. `src/gl_gamma.js` ports QuakeSpasm's
-  gamma and `contrast` pass (#272). It covers the 3D view only, not the HUD or
-  menus, and doesn't run in WebXR. The renderer still sets no `powerPreference`.
+- Finding 8: tone-mapping exposure is gone. `src/render/gl_gamma.js` ports
+  QuakeSpasm's gamma and `contrast` pass (#272). It covers the 3D view only, not
+  the HUD or menus, and doesn't run in WebXR. The renderer still sets no
+  `powerPreference`. **Since (#341):** it asks for `"high-performance"`
+  (`src/platform/browser/vid.js`).
 - Finding 12: the phone-test bugs it lists were fixed (#236).
 - Finding 14: the MCP `screenshot` tool and the `screen` tier were added (#246).
 - Finding 1: `host_maxfps` defaults to 250, and a local server's entities and
@@ -53,7 +63,9 @@ Checked at `dev` `eac77a1` (2026-11-28), with the notes on findings 2 and 7 at
   nipplejs are served from `static/vendor/`. The whole library is still loaded:
   there is no bundle or tree-shaking. Load timing wasn't measured, locally or on
   the deployed site, which needs a client redeploy. This covers the CDN half of
-  item 5 under the "elite" list below.
+  item 5 under the "elite" list below. **Since (#338, #341):** the client is a
+  Vite bundle and Three.js comes from npm, not `static/vendor/`. How much of
+  Three.js the bundle drops wasn't measured.
 - The others weren't rechecked.
 
 ## Verdict
@@ -101,7 +113,7 @@ a big mod map.
 
 ### 1. Default 72 fps cap causes uneven pacing on common displays (High, S)
 
-`_Host_FilterTime` (`src/host.js:836-851`) skips a frame when less than
+`_Host_FilterTime` (`src/core/host.js:836-851`) skips a frame when less than
 1/`host_maxfps` (72 by default, `host.js:179`) has passed since the last run.
 The loop is `setAnimationLoop` (`main.js:301`), one callback per display
 refresh. On a 120 Hz panel (8.3 ms) every second refresh is skipped, so the game
@@ -118,7 +130,7 @@ presets already set it). **Needs browser:** log rAF deltas at 120 and 144 Hz.
 
 ### 2. Dynamic lights are real Three.js PointLights over every lit fragment (High, M)
 
-`R_RenderDlight` (`src/gl_rlight.js:152`) pools `THREE.PointLight`s; with
+`R_RenderDlight` (`src/render/gl_rlight.js:152`) pools `THREE.PointLight`s; with
 `gl_flashblend 1` (default, `glquake.js:231`) up to 64 lights, padded to a
 bucket of 4/8/16/32/64 (`R_PadDlights`, `gl_rmain.js:1959`, 2079), are added to
 the scene. The world and entity materials are Lambert, so every fragment runs
@@ -299,17 +311,17 @@ set; those are the XR performance levers. **Needs a headset.**
 
 ### 14. Agent accessibility: state and gaps (note, do not duplicate #237/#243/#244)
 
-`window.icaro` (`src/agent.js`, 2379 lines) and a headless stdio MCP server
-(`server/agent_mcp.ts`, tools `start`, `step`, `goto`, `turn_to`, `attack`,
-`observe`, `cmd`, `key`, `menu`) are built. Gaps still open after the PRs above:
-the MCP server plays the headless host only, so an MCP client cannot drive or
-see the real browser client (rendering, touch, XR); there is no `screenshot`
-tool and no `screen` tier (only `icaro.screenshot()` data URL); no Streamable
-HTTP transport; no remote browser bridge; options-menu labels for agents are
-missing. A natural step with elite value: expose `window.icaro` as page tools
-(WebMCP, if the browser offers it) so Chrome-based agents use the real renderer,
-and add a rendered-frame tool to the MCP server through the browser path rather
-than adding rendering to Deno.
+`window.icaro` (`src/games/quake/agent.js`, 2379 lines) and a headless stdio MCP
+server (`server/agent_mcp.ts`, tools `start`, `step`, `goto`, `turn_to`,
+`attack`, `observe`, `cmd`, `key`, `menu`) are built. Gaps still open after the
+PRs above: the MCP server plays the headless host only, so an MCP client cannot
+drive or see the real browser client (rendering, touch, XR); there is no
+`screenshot` tool and no `screen` tier (only `icaro.screenshot()` data URL); no
+Streamable HTTP transport; no remote browser bridge; options-menu labels for
+agents are missing. A natural step with elite value: expose `window.icaro` as
+page tools (WebMCP, if the browser offers it) so Chrome-based agents use the
+real renderer, and add a rendered-frame tool to the MCP server through the
+browser path rather than adding rendering to Deno.
 
 ### 15. Lower-severity items
 

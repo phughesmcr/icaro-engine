@@ -66,21 +66,22 @@ drawing until a reload (follow-up 5).
   gitignored `static/` (`pak0.pak`, `pak1.pak`, `hipnotic`, `rogue`, `quoth`,
   `rerelease`). LibreQuake came from `deno task fetch-data` (v0.09-beta,
   `full.zip`). Nothing data-related is committed.
-- Origins: each set ran on a fresh origin. `src/intro.js` `Intro_IsDevHost`
-  accepts only `localhost`, `127.0.0.1` and `[::1]` (not `*.localhost`), so the
-  sets built on id1's `static/pak0.pak` ran there; the rerelease, mg1 and
-  LibreQuake ran on `rr.localhost`, `mg1.localhost` and `lq.localhost`.
+- Origins: each set ran on a fresh origin. `src/platform/browser/intro.js`
+  `Intro_IsDevHost` accepts only `localhost`, `127.0.0.1` and `[::1]` (not
+  `*.localhost`), so the sets built on id1's `static/pak0.pak` ran there; the
+  rerelease, mg1 and LibreQuake ran on `rr.localhost`, `mg1.localhost` and
+  `lq.localhost`.
 - The pane was often hidden, which throttles `requestAnimationFrame` to about 3
-  fps and, through `src/in_web.js`, opens the menu (a web-only deviation). An
-  untracked in-page harness replaced the animation loop with a pump that calls
-  `Host_Frame` between `MessageChannel` yields, and stopped `visibilitychange`
-  and `blur` in the capture phase. Play used the agent API (`window.icaro`) in
-  lockstep: shoot, then `goto` the nearest items, doors and monsters (`attack`),
-  with `god` on; then a teleport onto the three nearest items to check pickup;
-  then `save cbc`, a change of state, `load cbc`, and a comparison of health,
-  armour, ammo, items, kills, secrets, position and time. Door and lift movement
-  was measured from the push entities' origins. The sweep ran `map <name>` for
-  each map and kept what the console printed until signon.
+  fps and, through `src/platform/browser/in_web.js`, opens the menu (a web-only
+  deviation). An untracked in-page harness replaced the animation loop with a
+  pump that calls `Host_Frame` between `MessageChannel` yields, and stopped
+  `visibilitychange` and `blur` in the capture phase. Play used the agent API
+  (`window.icaro`) in lockstep: shoot, then `goto` the nearest items, doors and
+  monsters (`attack`), with `god` on; then a teleport onto the three nearest
+  items to check pickup; then `save cbc`, a change of state, `load cbc`, and a
+  comparison of health, armour, ammo, items, kills, secrets, position and time.
+  Door and lift movement was measured from the push entities' origins. The sweep
+  ran `map <name>` for each map and kept what the console printed until signon.
 - The console was read through `Con_SetAgentHook`, which sees everything the
   game console prints. The console key was checked once (on id1): a synthetic
   Backquote toggles `key_dest` 0, 1, 0.
@@ -90,14 +91,14 @@ drawing until a reload (follow-up 5).
 These print on every start (the last one whenever the harness played) and are
 expected or cosmetic:
 
-| Line                                                             | Why                                                                                                                                                                 |
-| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `couldn't exec config.cfg`, `couldn't exec autoexec.cfg`         | A fresh origin has neither                                                                                                                                          |
-| 404s for `pak2.pak`/`PAK2.PAK` and the game directory's next pak | `COM_AddPakSequence` probes until a pak is missing (browser console only)                                                                                           |
-| 404s for `static/music/trackNN.ogg`/`.mp3`                       | No CD tracks are served (browser console only)                                                                                                                      |
-| `R_InitR_Init: Three.js renderer ready`                          | Missing newline: `src/gl_rmain.js:1862` prints `"R_Init"` without `\n` (follow-up 1)                                                                                |
-| `meshing <model>...`                                             | C parity: GLQuake's `gl_mesh.c` prints it with `Con_Printf`                                                                                                         |
-| `Disabling renderer/network isolation.`                          | Not at startup: the agent's lockstep sets `host_maxfps 72` (`src/agent.js:151`), and `Host_UpdateNetInterval` (`src/host.js`) prints it as QuakeSpasm does; harness |
+| Line                                                             | Why                                                                                                                                                                                  |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `couldn't exec config.cfg`, `couldn't exec autoexec.cfg`         | A fresh origin has neither                                                                                                                                                           |
+| 404s for `pak2.pak`/`PAK2.PAK` and the game directory's next pak | `COM_AddPakSequence` probes until a pak is missing (browser console only)                                                                                                            |
+| 404s for `static/music/trackNN.ogg`/`.mp3`                       | No CD tracks are served (browser console only)                                                                                                                                       |
+| `R_InitR_Init: Three.js renderer ready`                          | Missing newline: `src/render/gl_rmain.js:1862` prints `"R_Init"` without `\n` (follow-up 1)                                                                                          |
+| `meshing <model>...`                                             | C parity: GLQuake's `gl_mesh.c` prints it with `Con_Printf`                                                                                                                          |
+| `Disabling renderer/network isolation.`                          | Not at startup: the agent's lockstep sets `host_maxfps 72` (`src/games/quake/agent.js:151`), and `Host_UpdateNetInterval` (`src/core/host.js`) prints it as QuakeSpasm does; harness |
 
 ## Per content set
 
@@ -113,8 +114,8 @@ expected or cosmetic:
   state exactly.
 - Sweep: all 38 maps (start, e1m1-e4m8, end, dm1-dm6) loaded with nothing
   printed.
-- The main menu opens when the page is hidden (the expected `src/in_web.js`
-  deviation).
+- The main menu opens when the page is hidden (the expected
+  `src/platform/browser/in_web.js` deviation).
 
 ### hipnotic
 
@@ -122,8 +123,8 @@ expected or cosmetic:
 
 - Demos, protocol 15, nothing printed: hipdemo1 (hip1m5), hipdemo2 (hip2m2),
   hipdemo3 (hip3m2), hipdemo4 (hipdm1). hipdemo1 shows `forcetrack -158` because
-  its header line is `" 2\n"` with a leading space; `src/cl_demo.js` parses it
-  as `cl_demo.c` does, so this is C parity.
+  its header line is `" 2\n"` with a leading space; `src/core/client/cl_demo.js`
+  parses it as `cl_demo.c` does, so this is C parity.
 - hip1m1: doors and a train moved, pickups (red armour, nailgun), a secret
   found; save and load identical.
 - Sweep: 18/18 maps clean.
@@ -146,8 +147,8 @@ expected or cosmetic:
 flag). Loaded Quoth's `pak0.pak` to `pak2.pak`.
 
 - The intro page says "This link starts Quake.": `INTRO_GAME_LABELS` in
-  `src/intro.js` has no `quoth` entry (follow-up 2). Startup plays id1's
-  demo1-3, since Quoth's demos aren't in a `demo1`-`demo3` loop.
+  `src/platform/browser/intro.js` has no `quoth` entry (follow-up 2). Startup
+  plays id1's demo1-3, since Quoth's demos aren't in a `demo1`-`demo3` loop.
 - Demos, protocol 15:
   - vongug (kelltest4): `Couldn't load sound/necros/sec_shft.wav` and
     `Couldn't load sound/weapons/click.wav`. Neither file is in Quoth's or id1's
@@ -175,8 +176,8 @@ and `loc_english_mod.txt`.
 - `progs/<name>.mdl uses up to N influences per vertex` prints the first time
   each MD5 replacement model loads: zombie 5, ogre 8, wizard 5, demon 7,
   shambler 7, boss 6, enforcer 5, hknight 5, fish 6, tarbaby 6, oldone 7. From
-  `src/gl_md5.js:1097`, which keeps four weights per vertex as Ironwail does;
-  the line is a developer notice shown to every player (follow-up 3).
+  `src/render/gl_md5.js:1097`, which keeps four weights per vertex as Ironwail
+  does; the line is a developer notice shown to every player (follow-up 3).
 - e1m1: firing took shells from 25 to 24, one kill, four doors moved, shells
   picked up (health was full, so health wasn't taken: correct). Save and load
   identical. No unlocalised `$` string appeared in the console.
@@ -209,16 +210,16 @@ LibreQuake."
 - The pane offered this origin 184 MB of storage (the disk had 121 GB free), and
   Download LibreQuake stopped with "Couldn't get LibreQuake: it needs 365 MB of
   storage and this browser offers the site 183 MB." That message is the intended
-  handling (`src/librequake.js`); the small quota is the pane's. So this run
-  didn't use the download: the harness wrote a stand-in manifest
-  (`librequake/manifest.json`, no files) into the origin's store, and the engine
-  read LibreQuake's paks and loose files from `static/librequake/id1/` over
-  HTTP. The download and stored install were checked in
-  `browser-check-2026-11-27.md`, not here. At a later reload the stand-in
-  manifest was gone (the store empty, `icaro_played` still set) and had to be
-  written again; I didn't look into what removed it.
-- With nothing stored, `COM_PreloadLooseConfigs` (`src/pak.js`) has no listing
-  of loose `.cfg` files (HTTP has none, by design), so `default.cfg`'s
+  handling (`src/platform/browser/librequake.js`); the small quota is the
+  pane's. So this run didn't use the download: the harness wrote a stand-in
+  manifest (`librequake/manifest.json`, no files) into the origin's store, and
+  the engine read LibreQuake's paks and loose files from
+  `static/librequake/id1/` over HTTP. The download and stored install were
+  checked in `browser-check-2026-11-27.md`, not here. At a later reload the
+  stand-in manifest was gone (the store empty, `icaro_played` still set) and had
+  to be written again; I didn't look into what removed it.
+- With nothing stored, `COM_PreloadLooseConfigs` (`src/core/pak.js`) has no
+  listing of loose `.cfg` files (HTTP has none, by design), so `default.cfg`'s
   `exec style_ironwail_modern.cfg` printed `couldn't exec` and the style's cvars
   (`hudstyle 2`, `r_softemu 0`, `r_scale 1`) weren't applied. This is the setup,
   not a regression of PR #281's fix, which reads stored files; it was not
@@ -243,19 +244,20 @@ LibreQuake."
   bar, crosshair, console text and centre prints stopped drawing; the 3D view
   went on. The 2D overlay canvas itself drew a test fill, and a status bar pic
   made from `gfx.wad` there and then drew, but `Draw_String` drew nothing: the
-  charset canvas made once at startup (`src/gl_draw.js`) had gone blank, and the
-  status bar pics made at startup (`src/sbar.js`) presumably had too: I didn't
-  read them back, and the pic I tested may have been made fresh. A reload
-  brought everything back. Chrome can discard the backing store of a 2D canvas
-  in a background page (the `contextlost` event), and nothing in `src/` handles
-  that event for 2D canvases (`src/gl_contextloss.js` covers WebGL only). The
-  cause is likely but not proven (follow-up 5).
+  charset canvas made once at startup (`src/core/gl_draw.js`) had gone blank,
+  and the status bar pics made at startup (`src/games/quake/sbar.js`) presumably
+  had too: I didn't read them back, and the pic I tested may have been made
+  fresh. A reload brought everything back. Chrome can discard the backing store
+  of a 2D canvas in a background page (the `contextlost` event), and nothing in
+  `src/` handles that event for 2D canvases
+  (`src/platform/browser/gl_contextloss.js` covers WebGL only). The cause is
+  likely but not proven (follow-up 5).
 - Five
   `Uncaught TypeError: Cannot read properties of undefined (reading
   'isReady')`
   from `checkMaterialsReady` in `three.module.js` appeared in the browser
   console of that long session. Three.js calls it from `compileAsync`, which
-  only `src/gl_warmup.js` uses; I didn't find which map change caused it
+  only `src/render/gl_warmup.js` uses; I didn't find which map change caused it
   (follow-up 6).
 - `Client LQ Player removed` prints in the game console at every map change, on
   every content set (the harness filtered it on the others). See follow-up 4.
@@ -289,38 +291,38 @@ compared against Ironwail's own output.
 Lines from the engine or the data, by content set, leaving out the startup lines
 above and `Fetching maps/...`.
 
-| Line                                                                                      | Where                          | Source                                                               |
-| ----------------------------------------------------------------------------------------- | ------------------------------ | -------------------------------------------------------------------- |
-| `forcetrack -158`                                                                         | hipnotic hipdemo1              | Demo header `" 2"`; C parity (`src/cl_demo.js`)                      |
-| `Couldn't load sound/necros/sec_shft.wav`, `Couldn't load sound/weapons/click.wav`        | Quoth vongug demo              | Not in the data                                                      |
-| `SERVER ERROR in SelectSpawnPoint ... no info_player_start`, `Host_Error: Program error`  | Quoth `map kellbase1_fan`      | Not a playable map; Quoth's QuakeC                                   |
-| `progs/<name>.mdl uses up to N influences per vertex`                                     | Rerelease and mg1, per model   | `src/gl_md5.js:1097` (follow-up 3)                                   |
-| `Couldn't load sound/horde/nyom.wav`                                                      | mg1 horde1-7                   | Not in the data                                                      |
-| `Texture thordetrime (256 x 8) is not 16 aligned`, `thordetrimf`                          | mg1 horde2                     | QuakeSpasm warns the same                                            |
-| `Client <name> removed`                                                                   | Every set, every map change    | `src/sv_main.js:2077` `Con_Printf`; C has `Sys_Printf` (follow-up 4) |
-| `Couldn't load sound/player/slimbrn2.wav`                                                 | LibreQuake, every map and demo | Not in the data (as in the earlier report)                           |
-| `Couldn't load sound/boss2/{death,idle,sight,pop2}.wav`                                   | LibreQuake `dev`, `lq_end`     | Not in the data                                                      |
-| `======OBJECT ERROR in movetarget_f:` ... `path_corner` edict 548                         | LibreQuake lq_e3m4             | LibreQuake's QuakeC (`objerror`)                                     |
-| `You receieve 100 health`                                                                 | LibreQuake, 11 maps            | LibreQuake's progs text (their typo)                                 |
-| `couldn't exec style_ironwail_modern.cfg`                                                 | LibreQuake startup             | This run's setup (nothing stored); see LibreQuake                    |
-| `"scr_conalpha" is "-1" (default)` and the `Unknown command` lines from LibreQuake's cfgs | LibreQuake startup             | Unchanged from the earlier report                                    |
-| `Uncaught TypeError ... 'isReady'` (browser console)                                      | LibreQuake, long session       | Three.js `compileAsync` (follow-up 6)                                |
+| Line                                                                                      | Where                          | Source                                                                           |
+| ----------------------------------------------------------------------------------------- | ------------------------------ | -------------------------------------------------------------------------------- |
+| `forcetrack -158`                                                                         | hipnotic hipdemo1              | Demo header `" 2"`; C parity (`src/core/client/cl_demo.js`)                      |
+| `Couldn't load sound/necros/sec_shft.wav`, `Couldn't load sound/weapons/click.wav`        | Quoth vongug demo              | Not in the data                                                                  |
+| `SERVER ERROR in SelectSpawnPoint ... no info_player_start`, `Host_Error: Program error`  | Quoth `map kellbase1_fan`      | Not a playable map; Quoth's QuakeC                                               |
+| `progs/<name>.mdl uses up to N influences per vertex`                                     | Rerelease and mg1, per model   | `src/render/gl_md5.js:1097` (follow-up 3)                                        |
+| `Couldn't load sound/horde/nyom.wav`                                                      | mg1 horde1-7                   | Not in the data                                                                  |
+| `Texture thordetrime (256 x 8) is not 16 aligned`, `thordetrimf`                          | mg1 horde2                     | QuakeSpasm warns the same                                                        |
+| `Client <name> removed`                                                                   | Every set, every map change    | `src/core/server/sv_main.js:2077` `Con_Printf`; C has `Sys_Printf` (follow-up 4) |
+| `Couldn't load sound/player/slimbrn2.wav`                                                 | LibreQuake, every map and demo | Not in the data (as in the earlier report)                                       |
+| `Couldn't load sound/boss2/{death,idle,sight,pop2}.wav`                                   | LibreQuake `dev`, `lq_end`     | Not in the data                                                                  |
+| `======OBJECT ERROR in movetarget_f:` ... `path_corner` edict 548                         | LibreQuake lq_e3m4             | LibreQuake's QuakeC (`objerror`)                                                 |
+| `You receieve 100 health`                                                                 | LibreQuake, 11 maps            | LibreQuake's progs text (their typo)                                             |
+| `couldn't exec style_ironwail_modern.cfg`                                                 | LibreQuake startup             | This run's setup (nothing stored); see LibreQuake                                |
+| `"scr_conalpha" is "-1" (default)` and the `Unknown command` lines from LibreQuake's cfgs | LibreQuake startup             | Unchanged from the earlier report                                                |
+| `Uncaught TypeError ... 'isReady'` (browser console)                                      | LibreQuake, long session       | Three.js `compileAsync` (follow-up 6)                                            |
 
 ## Candidate follow-ups
 
 None of these stops a content set from playing. Ranked by how much a player
 would notice:
 
-| # | Finding                                                                                                                                                                                                                                                                                                   | Likely files                                                                     |
-| - | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| 5 | The HUD and all 2D text can vanish in a long session with the page often hidden: the charset canvas made at startup went blank (the status bar pics presumably too) and nothing rebuilds it. Likely Chrome discarding 2D canvas backing stores (`contextlost`), which isn't handled. Needs a reproduction | `src/gl_draw.js` (charset, pic canvases), `src/sbar.js`, `src/gl_contextloss.js` |
-| 6 | `Uncaught TypeError: ... 'isReady'` from Three.js `checkMaterialsReady`, seen five times in one long session                                                                                                                                                                                              | `src/gl_warmup.js` (`R_WarmupRun`, `compileAsync`)                               |
-| 3 | `progs/<name>.mdl uses up to N influences per vertex` shows in the console for most rerelease monsters; a developer notice, so `Con_DPrintf` may fit better (check what Ironwail prints)                                                                                                                  | `src/gl_md5.js:1097`                                                             |
-| 4 | `Client <name> removed` prints in the game console at every map change; id's `host.c:368` uses `Sys_Printf`, which doesn't reach the console. Check whether the browser-hosted rooms rely on it before changing                                                                                           | `src/sv_main.js:2077`                                                            |
-| 2 | The intro page says "This link starts Quake." for `?game=quoth`: `INTRO_GAME_LABELS` has no `quoth` entry                                                                                                                                                                                                 | `src/intro.js`                                                                   |
-| 1 | `R_InitR_Init: Three.js renderer ready`: the `R_Init` print has no newline                                                                                                                                                                                                                                | `src/gl_rmain.js:1862`                                                           |
-| 7 | `.gitignore` has no entry for `static/quoth` or `static/ad`, and its `static/hipnotic/`-style entries (trailing slash) don't match a symlink, so symlinked data dirs in a worktree show as untracked; here only the main checkout's `.git/info/exclude` covered id1, hipnotic, rogue and the rerelease    | `.gitignore`                                                                     |
-| 8 | The agent's `goto` found no path to most targets on mg1's mge1m1 and mge2m1 and on LibreQuake's lq_e1m1, so a minute of agent play covers little there. Not a player-facing bug                                                                                                                           | `src/nav.js`, `src/agent.js`                                                     |
+| # | Finding                                                                                                                                                                                                                                                                                                   | Likely files                                                                                                       |
+| - | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| 5 | The HUD and all 2D text can vanish in a long session with the page often hidden: the charset canvas made at startup went blank (the status bar pics presumably too) and nothing rebuilds it. Likely Chrome discarding 2D canvas backing stores (`contextlost`), which isn't handled. Needs a reproduction | `src/core/gl_draw.js` (charset, pic canvases), `src/games/quake/sbar.js`, `src/platform/browser/gl_contextloss.js` |
+| 6 | `Uncaught TypeError: ... 'isReady'` from Three.js `checkMaterialsReady`, seen five times in one long session                                                                                                                                                                                              | `src/render/gl_warmup.js` (`R_WarmupRun`, `compileAsync`)                                                          |
+| 3 | `progs/<name>.mdl uses up to N influences per vertex` shows in the console for most rerelease monsters; a developer notice, so `Con_DPrintf` may fit better (check what Ironwail prints)                                                                                                                  | `src/render/gl_md5.js:1097`                                                                                        |
+| 4 | `Client <name> removed` prints in the game console at every map change; id's `host.c:368` uses `Sys_Printf`, which doesn't reach the console. Check whether the browser-hosted rooms rely on it before changing                                                                                           | `src/core/server/sv_main.js:2077`                                                                                  |
+| 2 | The intro page says "This link starts Quake." for `?game=quoth`: `INTRO_GAME_LABELS` has no `quoth` entry                                                                                                                                                                                                 | `src/platform/browser/intro.js`                                                                                    |
+| 1 | `R_InitR_Init: Three.js renderer ready`: the `R_Init` print has no newline                                                                                                                                                                                                                                | `src/render/gl_rmain.js:1862`                                                                                      |
+| 7 | `.gitignore` has no entry for `static/quoth` or `static/ad`, and its `static/hipnotic/`-style entries (trailing slash) don't match a symlink, so symlinked data dirs in a worktree show as untracked; here only the main checkout's `.git/info/exclude` covered id1, hipnotic, rogue and the rerelease    | `.gitignore`                                                                                                       |
+| 8 | The agent's `goto` found no path to most targets on mg1's mge1m1 and mge2m1 and on LibreQuake's lq_e1m1, so a minute of agent play covers little there. Not a player-facing bug                                                                                                                           | `src/games/quake/nav.js`, `src/games/quake/agent.js`                                                               |
 
 Data issues, not the engine's (for reference only): Quoth's missing
 `necros/sec_shft.wav` and `weapons/click.wav` and its `kellbase1_fan` map file;

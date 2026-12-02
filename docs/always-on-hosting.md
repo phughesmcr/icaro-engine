@@ -12,7 +12,8 @@ home machine. Nothing was deployed and no account was created.
 > hosted in a player's browser" option from
 > [Other free options](#other-free-options-brief) instead: see
 > [browser-hosted-rooms.md](browser-hosted-rooms.md) for the design,
-> `src/net_webrtc.js` and `src/net_rtclobby.js` for the client, and
+> `src/platform/browser/net_webrtc.js` and
+> `src/platform/browser/net_rtclobby.js` for the client, and
 > `server/lobby_rtc.js` (used by the Deno lobby) and `cloudflare/lobby/` (the
 > Worker and Durable Object) for the signalling lobby. Read the rest as the
 > research behind that choice.
@@ -67,7 +68,7 @@ process per room through `server/room_process_manager.ts`. A room:
   [measured].
 - **Deno APIs:** `Deno.args`, `Deno.exit` and `Deno.stdin` (status lines to the
   lobby on stdout; exit when the lobby's stdin closes); `Deno.readFile`,
-  `Deno.statSync` and `Deno.openSync` in `src/pak.js`; `Deno.serve` and
+  `Deno.statSync` and `Deno.openSync` in `src/core/pak.js`; `Deno.serve` and
   `Deno.upgradeWebSocket` (WebSocket driver); `Deno.QuicEndpoint` and
   `Deno.upgradeWebTransport` under `--unstable-net` (WebTransport driver).
   `src/` itself only touches Deno in `pak.js` and `Sys_IsDeno`.
@@ -90,11 +91,11 @@ Tools added for this (not part of the game or CI, not linted):
 
 - `tools/room_bench.js` starts a real `game_server.js` room and connects
   headless bots over WebSocket through the real client driver
-  (`src/net_websocket.js`). Each bot completes the signon, then sends a
-  `clc_move` at 72 Hz (as `host_maxfps`) with `clc_delta` acks: it runs, turns,
-  strafes, jumps now and then, fires constantly and switches weapons every few
-  seconds. `tools/room_bench_preload.js` is preloaded into the room and reports
-  its memory, CPU time and the wall time of each tick.
+  (`src/platform/browser/net_websocket.js`). Each bot completes the signon, then
+  sends a `clc_move` at 72 Hz (as `host_maxfps`) with `clc_delta` acks: it runs,
+  turns, strafes, jumps now and then, fires constantly and switches weapons
+  every few seconds. `tools/room_bench_preload.js` is preloaded into the room
+  and reports its memory, CPU time and the wall time of each tick.
 - `tools/room_memory_probe.js` runs the room's init stages without networking
   and records memory after a forced GC at each stage.
 
@@ -154,8 +155,8 @@ What the numbers say:
 ### Level changes: `noexit` doesn't reach QuakeC
 
 Since fixed: rooms now register `noexit` and `samelevel` before the map spawns
-(`Room_ApplyExitRules` in `src/room_rules.js`); deathmatch rooms keep their map
-and co-op rooms change level. The findings below are as measured.
+(`Room_ApplyExitRules` in `src/games/quake/room_rules.js`); deathmatch rooms
+keep their map and co-op rooms change level. The findings below are as measured.
 
 In three of the first matrix runs (`start` with 4 bots, e1m1 with 8 and 16), the
 room stopped sending datagrams to every bot partway through. The cause is a
@@ -175,10 +176,10 @@ This is a room bug, not only a bench artifact. `server/game_server.js` sets
 in any room, one player walking into an exit changes the map for everyone. Real
 clients follow the reconnect, so players see a level change rather than a freeze
 [unverified]. `applyGameOptions` (now `Room_ApplyGameOptions` in
-`src/room_rules.js`) already registers the cvars it sets for this reason. A fix
-should register `noexit` the same way. It also needs to decide what co-op rooms
-want, since `noexit 1` blocks exits in co-op too. That fix is separate from this
-document.
+`src/games/quake/room_rules.js`) already registers the cvars it sets for this
+reason. A fix should register `noexit` the same way. It also needs to decide
+what co-op rooms want, since `noexit 1` blocks exits in co-op too. That fix is
+separate from this document.
 
 ### Memory by stage (after a forced GC)
 
@@ -389,9 +390,9 @@ in rooms, once listed here, is done; see "Level changes" above.)
    `wrangler.jsonc`):
    - `/mp/lobby`: accept the WebSocket and speak the existing framed
      `LOBBY_LIST`/`LOBBY_CREATE`/`LOBBY_JOIN` protocol, so
-     `src/net_websocket.js` needs no change. Reuse `parseCreateConfig`, the room
-     id rules and the per-IP limits from `lobby_server.js` by moving them into a
-     module both can import.
+     `src/platform/browser/net_websocket.js` needs no change. Reuse
+     `parseCreateConfig`, the room id rules and the per-IP limits from
+     `lobby_server.js` by moving them into a module both can import.
    - A singleton **lobby DO** holds the room registry (id, map, options, player
      count, owner IP) and the rate limits that today live in memory.
    - `/mp/room/<id>`: route to the **room DO** (`getByName(id)`), which starts
@@ -407,8 +408,8 @@ in rooms, once listed here, is done; see "Level changes" above.)
    refuses `LOBBY_CREATE`. The room config checks (`server/room_config.js`) and
    `createRateLimiter` (`server/lobby_rtc.js`) have since moved to shared
    modules; `parseCreateConfig` is still in `lobby_server.js`._
-6. **Client transport default** (`src/net_main.js`, `NET_UseWebSocket`): off
-   localhost and without `?server=`, the WebTransport default lobby is
+6. **Client transport default** (`src/core/net_main.js`, `NET_UseWebSocket`):
+   off localhost and without `?server=`, the WebTransport default lobby is
    `https://localhost:4433`, which can't work on a public page. Use WebSocket
    there, so players don't need `?transport=ws`. Keep `?transport=wt` and
    `?server=https://...` for a self-hosted lobby. _Done: `NET_ChooseWebSocket`
@@ -587,10 +588,10 @@ either way.
    small typed arrays (each `Float32Array( 3 )` with its own `ArrayBuffer` is
    about 250 bytes, counting the wrappers). The client's own pools are among
    them: `cl_entities`, `cl_static_entities` and `cl_temp_entities`
-   (`src/client.js`) hold 5,377 `entity_t`, each with six vectors. That is about
-   10 MB that a dedicated room never uses [measured count, size estimated].
-   Allocating those pools in `CL_Init` instead of at import would save it in
-   rooms, and change nothing in the browser.
+   (`src/core/client/client.js`) hold 5,377 `entity_t`, each with six vectors.
+   That is about 10 MB that a dedicated room never uses [measured count, size
+   estimated]. Allocating those pools in `CL_Init` instead of at import would
+   save it in rooms, and change nothing in the browser.
 
 With both, a room would be about 50 MB after spawning. Load added about 33 MB
 without a GC at 8 players in the bench, which puts a busy room around 85 MB,

@@ -11,8 +11,8 @@ under a day, M is days, L is weeks.
 ## Status
 
 Checked at `dev` `eac77a1` (2026-11-28), with A1 and A2 rechecked at `da4ea21`,
-and the `innerHTML` and B2 notes at `409254d`. The rest of this file is the
-older snapshot.
+the `innerHTML` and B2 notes at `409254d`, and the A1 and B2 notes since #341 at
+`a04d782` (2026-12-02). The rest of this file is the older snapshot.
 
 - B2: its first step is done (#332, #334). three (minified), nipplejs, zip.js
   and libopenmpt are in `static/vendor/`, the import map points there with
@@ -22,7 +22,11 @@ older snapshot.
   trial is in
   [`../architecture-plan.md`](../architecture-plan.md#deno-bundle-332). This
   bears on O2's note about the CDN modules, but its CSP wasn't rechecked. The
-  deployed site wasn't checked, and needs a client redeploy.
+  deployed site wasn't checked, and needs a client redeploy. **Since (#338,
+  #341):** B2 is done. `deno task client-build` bundled the engine with
+  `deno bundle` (#338), then with Vite 8 (#341, `vite.config.ts`). Three.js
+  0.187 comes from npm; the import map in `index.html` lists only the vendored
+  nipplejs, zip.js and libopenmpt.
 
 - A4 and H5: the `innerHTML` write is gone; `Sys_Error` uses `textContent`
   (#327). The rest of both wasn't rechecked.
@@ -33,13 +37,21 @@ older snapshot.
   At `da4ea21` `deno task layers` counts static import cycles of 61 and 4
   modules, 132 upward imports and 49 imports of browser-only modules by core or
   game code. Its method isn't this audit's, so don't compare the cycle sizes
-  with A1's.
+  with A1's. **Since (#341, #352, #353, #355, #368):** `src/` is in the
+  platform, core, render and game layers. At `a04d782` `deno task layers` counts
+  0 upward imports, 0 imports of browser-only modules by core, render or game
+  code, and one static cycle, of 6 modules in `src/render/`.
+  `server/browser_shim.js` is gone, and `server/game_server.js`'s module graph
+  has no `three`.
 - A2: partly done (#312, the plan's step 2). The unused copies in `glquake.js`,
   the `r_worldentity`, `currententity`, `gldepthmin` and `currenttexture` named
   below among them, are deleted, as are the empty stubs in `render.js`.
   `glquake.js` isn't constants only: it still holds some mutable state and GL
   helpers, `VERTEXSIZE` and `MAXLIGHTMAPS` are still defined in both files, and
-  the duplicate-export test wasn't added.
+  the duplicate-export test wasn't added. Still so at `a04d782`, where both
+  files are in `src/render/` and `src/core/mod_types.ts` and
+  `src/core/bspfile.ts` hold a third copy of `VERTEXSIZE` and `MAXLIGHTMAPS`
+  respectively.
 - B3 and B4: no pak is tracked or deployed, so the client build's SHA-256 pin
   and the service worker's cache-first `pak0.pak` are gone (#270). The community
   maps were removed (#259). The client build also denies `static/librequake/`.
@@ -103,12 +115,12 @@ Evidence: a strongly-connected-component pass over `src/*.js` imports (637
 edges) gives one component of 49 files and one of 4. `common.js` is imported by
 51 modules, `cmd.js` and `sys.js` by 33 and 31, `cvar.js` 31, `quakedef.js` 30.
 The dedicated server, `server/game_server.js:44`, imports `Mod_Init` from
-`src/gl_model.js`, which does `import * as THREE from "three"` (line 7) and
-builds `THREE.DataTexture` at line 716. So `deno.json` maps `three` to
-`server/browser_shim.js` (683 lines of stub classes) so the server can load. The
-`AGENTS.md` warning "if `src/` starts using a new Three.js export, add it to the
-shim or the server breaks" is this cost, paid forever. 18 files import `three`:
-17 `gl_*`/render files plus `webxr.js`, `vid.js`, `r_part.js`.
+`src/gl_model.js` at `2798ac9`, which does `import * as THREE from "three"`
+(line 7) and builds `THREE.DataTexture` at line 716. So `deno.json` maps `three`
+to `server/browser_shim.js` (683 lines of stub classes) so the server can load.
+The `AGENTS.md` warning "if `src/` starts using a new Three.js export, add it to
+the shim or the server breaks" is this cost, paid forever. 18 files import
+`three`: 17 `gl_*`/render files plus `webxr.js`, `vid.js`, `r_part.js`.
 
 Why it matters: any "engine core" cut, a TypeScript port, tree shaking, a lean
 server image, or a game that is not Quake all need this untangled first.
@@ -421,8 +433,8 @@ and compare `performance.memory`/`--v8-flags=--trace-gc` or
 
 ### H4. Dead code and duplication (Low, S to M)
 
-Beyond A2: `src/gl_warmup.js` and `gl_contextloss.js` have tests that stub the
-renderer; `docs/` holds nine status files that `AGENTS.md` itself calls
+Beyond A2: `src/render/gl_warmup.js` and `gl_contextloss.js` have tests that
+stub the renderer; `docs/` holds nine status files that `AGENTS.md` itself calls
 snapshots (`port-review.md` alone is 800+ lines), a recurring merge-conflict
 source (#242 exists to refresh them). Move live status into a short generated
 table (`tools/port_inventory.py` already regenerates tables) and archive the
@@ -433,7 +445,8 @@ covers `cloudflare/client/build.js` only. Add `tools/*.js` to the `check` task.
 
 ### H5. `Sys_Error` HTML injection and other small items (Low, S)
 
-- `src/sys.js:14` interpolates the error text into `innerHTML` (see A4).
+- `src/platform/sys.ts:14` interpolates the error text into `innerHTML` (see
+  A4).
 - `src/` has one `innerHTML` use in total, so the fix is local.
 - Dynamic `import(specifier)` in `touch.js:1314`, `chase.js:42`, `view.js:1057`
   breaks bundlers that cannot see the specifier; fine for `import("./x.js")`,
@@ -503,13 +516,14 @@ should be checked before it is made default.
 
 What changes in this repo:
 
-1. `src/quakedef.js:6` `GAMENAME = "id1"`: LibreQuake's directory is `lq1`;
-   either mount it under `id1` (QuakeSpasm users do) or make the game name data.
-   Mods then resolve against `lq1`, the retail-compat path against `id1`.
+1. `src/games/quake/quakedef.js:6` `GAMENAME = "id1"`: LibreQuake's directory is
+   `lq1`; either mount it under `id1` (QuakeSpasm users do) or make the game
+   name data. Mods then resolve against `lq1`, the retail-compat path against
+   `id1`.
 2. `main.js:135-227` hard-codes `static/pak0.pak`, `pak1.pak` and the retail
    layout. Replace with a manifest-driven mount list (A5), default `lq1` paks,
    retail `id1` paks as an optional mount (BYO paks, #240).
-3. `src/pak.js` itself needs no change for BSD or GPL content; check
+3. `src/core/pak.js` itself needs no change for BSD or GPL content; check
    LibreQuake's pak layout (it ships loose files, the build script `build.py`
    makes `pak0.pak`.. packs) and that `COM_AddPakSequence`'s lazy-range path
    handles multiple paks of 50 MB or more.
@@ -536,9 +550,9 @@ What changes in this repo:
    LibreQuake fixture later. Keep AGENTS.md's "retail data never committed"
    rule; add "LibreQuake only at a pinned release".
 
-Overlap: #240 (BYO paks from browser storage: `main.js`, `src/pak.js`,
-`src/menu.js`, `src/userdata.js`) is the same seam; land it first, and build the
-manifest on top of it.
+Overlap: #240 (BYO paks from browser storage: `main.js`, `src/core/pak.js`,
+`src/games/quake/menu.js`, `src/platform/browser/userdata.js`) is the same seam;
+land it first, and build the manifest on top of it.
 
 ## Other
 
