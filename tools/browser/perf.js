@@ -431,6 +431,10 @@ function mean(samples) {
 async function runOne(context, profile, renderer, path) {
   const problems = [];
   const page = await openPage(context, problems);
+  // 6.6a prototype switch (gl_rsurf.ts R_WorldArrayEnabled)
+  if (process.env.PERF_WORLD_BATCH === "1") {
+    await page.addInitScript("globalThis.__icaroWorldBatch = 1");
+  }
   const cdp = await context.newCDPSession(page);
   await cdp.send("Performance.enable");
   // Before the navigation, so the load is measured under the throttle too

@@ -4,13 +4,20 @@
 // Ironwail Quake/gl_shaders.h keeps on always.
 
 import * as THREE from "three";
-import { GL_RegisterCullMaterial } from "./glquake.ts";
+import {
+  GL_RegisterCullMaterial,
+  GL_RegisterTexture,
+  GL_SetTextureFilter,
+  GL_UnregisterTexture,
+} from "./glquake.ts";
+import { uniformArray } from "three/tsl";
 import { Sys_Error } from "../platform/sys.ts";
 import { Sky_GetSkyBox } from "./gl_sky.ts";
 import {
   GL_CreateSkyBoxMaterial,
   GL_CreateSkyMaterial,
   GL_CreateTurbMaterial,
+  GL_CreateWorldArrayMaterial,
   GL_CreateWorldMaterial,
   GL_SetAlphaSkySpeed,
   GL_SetLightmapOnly,
@@ -2522,6 +2529,10 @@ export function R_UploadLightmapRect(
     theRect.t * BLOCK_WIDTH,
     (theRect.t + theRect.h) * BLOCK_WIDTH,
   );
+  if (_lightmapArray !== null) {
+    _lightmapArray.addLayerUpdate(i);
+    _lightmapArray.needsUpdate = true;
+  }
 
   // WebGPUBackend.copyTextureToTexture is a GPU-to-GPU
   // GPUCommandEncoder.copyTextureToTexture, which fails validation for a
@@ -2575,6 +2586,7 @@ export function R_LightmapsContextRestored(): void {
     const tex = lightmapTextures[i];
     if (tex != null) tex.needsUpdate = true;
   }
+  if (_lightmapArray !== null) _lightmapArray.needsUpdate = true;
 }
 
 VID_RegisterContextRestoredHook(R_LightmapsContextRestored);
@@ -3226,6 +3238,302 @@ export function GL_CreateSurfaceLightmap(surf: msurface_t): void {
 // In Three.js, we create THREE.DataTexture objects for each lightmap atlas.
 
 export const lightmapTextures: THREE.DataTexture[] = [];
+// 6.6a prototype level 2: every lightmap block as a layer of one texture; the
+// block textures above are views of its data, so one write updates both
+let _lightmapArray: THREE.DataArrayTexture | null = null;
+
+// 6.6a prototype: fewer, larger world batches. The surfaces whose textures
+// share a size share texture arrays (one layer per texture, every animation
+// frame included); a vertex attribute (texSlot) names the surface's texture
+// and a uniform array maps the slot to the layer its animation frame is on.
+// One BatchedMesh then draws every surface of a (size, lightmap block,
+// underwater, alpha test) combination, instead of one per texture.
+
+/** One size's texture arrays (R_BuildWorldArrayBatches). */
+interface WorldArrayClass {
+  w: number;
+  h: number;
+  /** every frame texture, in layer order */
+  layers: QuakeTexture[];
+  layerOf: Map<QuakeTexture, number>;
+  /** the base textures; a slot is the index */
+  slots: BatchTexture[];
+  slotOf: Map<BatchTexture, number>;
+  layerMap: ReturnType<typeof uniformArray>;
+  diffuseArray: THREE.DataArrayTexture | null;
+  fullbrightArray: THREE.DataArrayTexture | null;
+}
+
+const _worldArrayClasses: WorldArrayClass[] = [];
+const _worldArrayAnims: {
+  cls: WorldArrayClass;
+  slot: number;
+  base: texture_t;
+}[] = [];
+
+/**
+ * The prototype level the page sets in globalThis.__icaroWorldBatch: 1 merges
+ * by texture size (texture arrays), 2 also merges the lightmap blocks (a
+ * lightmap array with a per-vertex block index).
+ */
+function R_WorldArrayLevel(): number {
+  const v = (globalThis as { __icaroWorldBatch?: number }).__icaroWorldBatch;
+  return v === 1 || v === 2 ? v : 0;
+}
+
+function R_DisposeWorldArrays(): void {
+  for (const cls of _worldArrayClasses) {
+    for (const t of [cls.diffuseArray, cls.fullbrightArray]) {
+      if (t === null) continue;
+      GL_UnregisterTexture(t);
+      t.dispose();
+    }
+  }
+  _worldArrayClasses.length = 0;
+  _worldArrayAnims.length = 0;
+}
+
+type RgbaImage = { data: Uint8Array; width: number; height: number };
+
+/** The RGBA8 pixels of a texture GL_LoadTexture made, else null. */
+function R_TexturePixels(t: QuakeTexture | null): RgbaImage | null {
+  if (t == null) return null;
+  const img = t.image as Partial<RgbaImage> | null;
+  if (img == null || !(img.data instanceof Uint8Array)) return null;
+  if (img.data.length !== img.width! * img.height! * 4) return null;
+  return img as RgbaImage;
+}
+
+/** The textures a base texture's animation shows (itself if it is still). */
+function R_AnimationFrames(base: texture_t): texture_t[] {
+  const frames: texture_t[] = [base];
+  if (base.anim_total === 0) return frames;
+  for (
+    let f = base.anim_next;
+    f != null && f !== base && frames.length < 100;
+    f = f.anim_next
+  ) {
+    frames.push(f);
+  }
+  return frames;
+}
+
+/**
+ * Builds the merged batches for the groups whose textures fit a texture array
+ * and returns the groups left (a frame of another size or without RGBA8
+ * pixels: they keep their own batch).
+ */
+function R_BuildWorldArrayBatches(
+  batchGroups: Map<number, WorldBatchGroup>,
+  identityMatrix: THREE.Matrix4,
+): Map<number, WorldBatchGroup> {
+  const level = R_WorldArrayLevel();
+  const rest = new Map<number, WorldBatchGroup>();
+  const classes = new Map<string, WorldArrayClass>();
+  const merged = new Map<
+    string,
+    {
+      cls: WorldArrayClass;
+      lmNum: number;
+      underwater: boolean;
+      cutout: boolean;
+      totalVerts: number;
+      totalGeoms: number;
+      items: {
+        sd: WorldSurfaceData;
+        slot: number;
+        t: BatchTexture;
+        lm: number;
+      }[];
+    }
+  >();
+
+  for (const [key, group] of batchGroups) {
+    const t = group.texture;
+    const frames = R_AnimationFrames(t);
+    const first = R_TexturePixels(frames[0].gl_texture);
+    let ok = first !== null;
+    for (let i = 0; ok && i < frames.length; i++) {
+      const px = R_TexturePixels(frames[i].gl_texture);
+      ok = px !== null && px.width === first!.width &&
+        px.height === first!.height;
+    }
+    if (!ok) {
+      rest.set(key, group);
+      continue;
+    }
+    const ck = first!.width + "x" + first!.height;
+    let cls = classes.get(ck);
+    if (cls === undefined) {
+      cls = {
+        w: first!.width,
+        h: first!.height,
+        layers: [],
+        layerOf: new Map(),
+        slots: [],
+        slotOf: new Map(),
+        layerMap: uniformArray([0], "float"),
+        diffuseArray: null,
+        fullbrightArray: null,
+      };
+      classes.set(ck, cls);
+    }
+    let slot = cls.slotOf.get(t);
+    if (slot === undefined) {
+      slot = cls.slots.length;
+      cls.slots.push(t);
+      cls.slotOf.set(t, slot);
+      for (const f of frames) {
+        const g = f.gl_texture!;
+        if (!cls.layerOf.has(g)) {
+          cls.layerOf.set(g, cls.layers.length);
+          cls.layers.push(g);
+        }
+      }
+      if (t.anim_total > 0) _pendingAnims.push({ cls, slot, base: t });
+    }
+    const diffuse = R_TextureAnimationFrame(t, 0).gl_texture ?? t.gl_texture;
+    const cutout = R_SurfaceAlphaTest(diffuse) !== 0;
+    const lit = lightmapTextures[group.lmNum] != null;
+    const lmKey = level === 2 ? (lit ? "lit" : "unlit") : group.lmNum;
+    const mk = ck + "|" + lmKey + "|" + group.underwater + "|" + cutout;
+    let m = merged.get(mk);
+    if (m === undefined) {
+      m = {
+        cls,
+        lmNum: group.lmNum,
+        underwater: group.underwater,
+        cutout,
+        totalVerts: 0,
+        totalGeoms: 0,
+        items: [],
+      };
+      merged.set(mk, m);
+    }
+    m.totalVerts += group.totalVerts;
+    m.totalGeoms += group.totalGeoms;
+    for (const sd of group.surfaceData) {
+      m.items.push({ sd, slot, t, lm: group.lmNum });
+    }
+  }
+
+  // the arrays: one layer per frame texture, a fullbright layer to match
+  for (const cls of classes.values()) {
+    const n = cls.layers.length;
+    const layerBytes = cls.w * cls.h * 4;
+    const diffuse = new Uint8Array(layerBytes * n);
+    let fb: Uint8Array | null = null;
+    for (let i = 0; i < n; i++) {
+      diffuse.set(R_TexturePixels(cls.layers[i])!.data, i * layerBytes);
+      const f = R_TexturePixels(cls.layers[i]._fullbright ?? null);
+      if (f !== null && f.width === cls.w && f.height === cls.h) {
+        if (fb === null) fb = new Uint8Array(layerBytes * n);
+        fb.set(f.data, i * layerBytes);
+      }
+    }
+    cls.diffuseArray = R_MakeArrayTexture(diffuse, cls, n, cls.layers[0]);
+    if (fb !== null) {
+      cls.fullbrightArray = R_MakeArrayTexture(fb, cls, n, cls.layers[0]);
+    }
+    cls.layerMap = uniformArray(new Array(cls.slots.length).fill(0), "float");
+    _worldArrayClasses.push(cls);
+  }
+  for (const a of _pendingAnims) _worldArrayAnims.push(a);
+  _pendingAnims.length = 0;
+  for (const a of _worldArrayAnims) {
+    const layer = a.cls.layerOf.get(
+      R_TextureAnimationFrame(a.base, 0).gl_texture!,
+    );
+    a.cls.layerMap.array[a.slot] = layer ?? 0;
+  }
+  for (const cls of classes.values()) {
+    for (let i = 0; i < cls.slots.length; i++) {
+      const t = cls.slots[i];
+      if (t.anim_total > 0) continue;
+      cls.layerMap.array[i] = cls.layerOf.get(t.gl_texture!)!;
+    }
+  }
+
+  for (const [mk, m] of merged) {
+    const lmTex = lightmapTextures[m.lmNum];
+    const lmArray = level === 2 && lmTex != null ? _lightmapArray : null;
+    const material = GL_RegisterCullMaterial(GL_CreateWorldArrayMaterial({
+      diffuseArray: m.cls.diffuseArray!,
+      fullbrightArray: m.cls.fullbrightArray,
+      layerMap: m.cls.layerMap,
+      lightmapTex: lmArray === null ? lmTex : null,
+      lightmapArray: lmArray,
+      underwater: m.underwater,
+      alphaTest: m.cutout ? FENCE_ALPHATEST : 0,
+    }));
+    const batchedMesh = new THREE.BatchedMesh(
+      m.totalGeoms,
+      m.totalVerts,
+      0,
+      material,
+    );
+    R_InitWorldBatch(batchedMesh, {
+      texture: m.items[0].t,
+      lmNum: m.lmNum,
+      underwater: m.underwater,
+      totalVerts: m.totalVerts,
+      totalGeoms: m.totalGeoms,
+      surfaceData: [],
+    });
+    batchedMesh.name = "worldarr_" + mk;
+    for (const item of m.items) {
+      const geoId = batchedMesh.addGeometry(
+        R_WorldSurfaceGeometry(item.sd, item.slot, item.lm),
+      );
+      const instanceId = batchedMesh.addInstance(geoId);
+      batchedMesh.setMatrixAt(instanceId, identityMatrix);
+      instanceVisInfo.push({
+        batch: batchedMesh,
+        batchIndex: worldBatchedMeshes.length,
+        instanceId: instanceId,
+        leaves: item.sd.leaves,
+      });
+      if (item.sd.mirrorGeom != null) {
+        worldMirrors.set(item.sd.surf, {
+          surf: item.sd.surf,
+          geom: item.sd.mirrorGeom,
+          texture: item.t.gl_texture,
+          batch: batchedMesh,
+          instanceId: instanceId,
+        });
+      }
+    }
+    worldGroup!.add(batchedMesh);
+    worldBatchedMeshes.push(batchedMesh);
+  }
+  return rest;
+}
+
+const _pendingAnims: {
+  cls: WorldArrayClass;
+  slot: number;
+  base: texture_t;
+}[] = [];
+
+function R_MakeArrayTexture(
+  data: Uint8Array,
+  cls: WorldArrayClass,
+  layers: number,
+  like: QuakeTexture,
+): THREE.DataArrayTexture {
+  const tex = new THREE.DataArrayTexture(data, cls.w, cls.h, layers);
+  tex.format = THREE.RGBAFormat;
+  tex.type = THREE.UnsignedByteType;
+  GL_SetTextureFilter(tex, like.generateMipmaps);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.generateMipmaps = like.generateMipmaps;
+  if (like.generateMipmaps) tex.anisotropy = like.anisotropy;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  GL_RegisterTexture(tex);
+  return tex;
+}
 
 // R_BuildWorldMeshes
 //
@@ -3285,7 +3593,11 @@ function R_BuildWorldMeshes(): void {
 
   // Second pass: create BatchedMesh for each (texture, lightmap) group
   R_ReadFrameClock();
-  for (const group of batchGroups.values()) {
+  // 6.6a prototype: the groups that fit a texture array go to merged batches
+  const legacyGroups = R_WorldArrayLevel() > 0 ?
+    R_BuildWorldArrayBatches(batchGroups, identityMatrix) :
+    batchGroups;
+  for (const group of legacyGroups.values()) {
     const t = group.texture;
     const animTex = R_TextureAnimationFrame(t, 0);
     const diffuse = animTex != null && animTex.gl_texture != null ?
@@ -3453,6 +3765,8 @@ function R_SurfacePlaneNormal(
 // Scratch BufferGeometry per triangle count for R_WorldSurfaceGeometry; kept
 // across map loads (world polygons have few distinct vertex counts)
 const _worldScratchGeoms = new Map<number, THREE.BufferGeometry>();
+// the same with a texSlot attribute (6.6a texture-array batches)
+const _worldSlotScratchGeoms = new Map<number, THREE.BufferGeometry>();
 
 /**
  * Fills and returns a scratch geometry holding DrawGLPoly's vertices for a
@@ -3463,11 +3777,14 @@ const _worldScratchGeoms = new Map<number, THREE.BufferGeometry>();
  */
 export function R_WorldSurfaceGeometry(
   surfData: { surf: msurface_t },
+  slot = -1,
+  lmPage = 0,
 ): THREE.BufferGeometry {
   const surf = surfData.surf;
   const p = surf.polys!; // R_CollectWorldBatchGroups kept surfaces with polys
   const numTriangles = p.numverts - 2;
-  let geometry = _worldScratchGeoms.get(numTriangles);
+  const scratch = slot >= 0 ? _worldSlotScratchGeoms : _worldScratchGeoms;
+  let geometry = scratch.get(numTriangles);
   if (geometry === undefined) {
     const n = numTriangles * 3;
     geometry = new THREE.BufferGeometry();
@@ -3487,7 +3804,21 @@ export function R_WorldSurfaceGeometry(
       "uv1",
       new THREE.BufferAttribute(new Float32Array(n * 2), 2),
     );
-    _worldScratchGeoms.set(numTriangles, geometry);
+    if (slot >= 0) {
+      geometry.setAttribute(
+        "texSlot",
+        new THREE.BufferAttribute(new Float32Array(n), 1),
+      );
+      geometry.setAttribute(
+        "lmPage",
+        new THREE.BufferAttribute(new Float32Array(n), 1),
+      );
+    }
+    scratch.set(numTriangles, geometry);
+  }
+  if (slot >= 0) {
+    geometry.attributes.texSlot.array.fill(slot);
+    geometry.attributes.lmPage.array.fill(lmPage);
   }
 
   const n = R_SurfacePlaneNormal(surf, _surfNormal);
@@ -3821,6 +4152,12 @@ export function R_UpdateWaterBatches(): void {
 
 function R_UpdateWorldTextureAnimations(): void {
   R_ReadFrameClock();
+  for (let i = 0; i < _worldArrayAnims.length; i++) {
+    const a = _worldArrayAnims[i];
+    const frame = R_TextureAnimationFrame(a.base, 0).gl_texture;
+    const layer = frame != null ? a.cls.layerOf.get(frame) : undefined;
+    if (layer !== undefined) a.cls.layerMap.array[a.slot] = layer;
+  }
   for (let i = 0; i < worldAnimatedMeshes.length; i++) {
     const animated = worldAnimatedMeshes[i];
     R_UpdateAnimatedMaterialFrame(
@@ -3909,6 +4246,7 @@ export function GL_BuildLightmaps(): void {
   _waterBatches.length = 0;
   worldBatchedMeshes.length = 0;
   worldAnimatedMeshes.length = 0;
+  R_DisposeWorldArrays();
 
   // Dispose any other children in worldGroup (water/sky meshes added dynamically)
   if (worldGroup) {
@@ -3983,6 +4321,10 @@ export function GL_BuildLightmaps(): void {
   }
 
   lightmapTextures.length = 0;
+  if (_lightmapArray !== null) {
+    _lightmapArray.dispose();
+    _lightmapArray = null;
+  }
 
   // clear allocation (QuakeSpasm: blocks are added again by AllocBlock)
   last_lightmap_allocated = 0;
@@ -4047,6 +4389,11 @@ export function GL_BuildLightmaps(): void {
     }
   }
 
+  const level2 = R_WorldArrayLevel() === 2 && r_state.lightmap_count > 0;
+  const lmPixels = BLOCK_WIDTH * BLOCK_HEIGHT * 4;
+  const lmShared = level2 ?
+    new Uint8Array(lmPixels * r_state.lightmap_count) :
+    null;
   // upload all lightmaps that were filled as Three.js DataTextures
   for (let i = 0; i < r_state.lightmap_count; i++) {
     lightmap_modified[i] = false;
@@ -4060,7 +4407,9 @@ export function GL_BuildLightmaps(): void {
     // Three.js lightMap is multiplicative, so invert to get brightness.
     // Use RGBA format — LuminanceFormat is not supported in WebGL 2.
     const pixelCount = BLOCK_WIDTH * BLOCK_HEIGHT;
-    const data = new Uint8Array(pixelCount * 4);
+    const data = lmShared !== null ?
+      lmShared.subarray(i * lmPixels, (i + 1) * lmPixels) :
+      new Uint8Array(pixelCount * 4);
     R_LightmapToRGBA(lightmaps[i], data, 0, pixelCount);
 
     const texture = new THREE.DataTexture(
@@ -4079,6 +4428,24 @@ export function GL_BuildLightmaps(): void {
     texture.needsUpdate = true;
 
     lightmapTextures[i] = texture;
+  }
+
+  if (lmShared !== null) {
+    const arr = new THREE.DataArrayTexture(
+      lmShared,
+      BLOCK_WIDTH,
+      BLOCK_HEIGHT,
+      r_state.lightmap_count,
+    );
+    arr.format = THREE.RGBAFormat;
+    arr.type = THREE.UnsignedByteType;
+    arr.minFilter = THREE.LinearFilter;
+    arr.magFilter = THREE.LinearFilter;
+    arr.generateMipmaps = false;
+    arr.flipY = false;
+    arr.colorSpace = THREE.NoColorSpace;
+    arr.needsUpdate = true;
+    _lightmapArray = arr;
   }
 
   // Build cached meshes for all world surfaces (after lightmap textures are ready)

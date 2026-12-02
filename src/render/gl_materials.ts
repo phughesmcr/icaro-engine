@@ -66,6 +66,7 @@ import {
   trunc,
   uint,
   uniform,
+  uniformArray,
   uv,
   varying,
   vec2,
@@ -392,6 +393,85 @@ export function GL_CreateWorldMaterial(
     },
   };
 
+  return material;
+}
+
+export interface WorldArrayMaterialOptions {
+  diffuseArray: THREE.Texture;
+  fullbrightArray: THREE.Texture | null;
+  /** the slot a vertex names (attribute texSlot) -> its current layer */
+  layerMap: UniformArrayNode;
+  lightmapTex?: THREE.Texture | null;
+  /** instead of lightmapTex: the blocks as layers, a vertex names its block (attribute lmPage) */
+  lightmapArray?: THREE.Texture | null;
+  underwater?: boolean;
+  alphaTest?: number;
+}
+
+type UniformArrayNode = ReturnType<typeof uniformArray>;
+
+/**
+ * 6.6a prototype: GL_CreateWorldMaterial for a batch whose surfaces carry a
+ * texSlot vertex attribute and draw their diffuse (and fullbright) texel from
+ * layer layerMap[texSlot] of a texture array. The blend is the same as
+ * GL_CreateWorldMaterial's. layerMap is a uniform array the caller rewrites
+ * when a texture animation advances.
+ */
+export function GL_CreateWorldArrayMaterial(
+  options: WorldArrayMaterialOptions,
+): WorldNodeMaterial {
+  const lightmapTex = options.lightmapTex ?? null;
+  const underwater = options.underwater === true;
+  const lightmapArray = options.lightmapArray ?? null;
+  if (lightmapTex !== null) lightmapTex.channel = 1;
+
+  const material = new MeshBasicNodeMaterial({
+    lightMap: lightmapTex,
+    alphaTest: options.alphaTest ?? 0,
+    fog: true,
+  }) as WorldNodeMaterial;
+  material.lights = false;
+
+  const slot = attribute("texSlot", "float");
+  // a float element is padded to a vec4, and its x is the value
+  const layer = int(
+    (options.layerMap.element(int(slot.add(0.5))) as unknown as Vec4Node).x,
+  );
+  const diffuseTexNode: TexNode = texture(options.diffuseArray, uv())
+    .depth(layer);
+  const diffuseRgb = diffuseTexNode.rgb;
+  const diffuseAlpha = diffuseTexNode.a;
+
+  let lightmapTexNode: TexNode | null = null;
+  let fullbrightTexNode: TexNode | null = null;
+  if (lightmapTex !== null || lightmapArray !== null) {
+    lightmapTexNode = lightmapArray !== null ?
+      texture(lightmapArray, uv(1)).depth(
+        int(attribute("lmPage", "float").add(0.5)),
+      ) :
+      texture(lightmapTex!, uv(1));
+    const encodedTexel = mix(_toSRGB(diffuseRgb), vec3(1.0), _uLightmapOnly);
+    const quakeLight = min(lightmapTexNode.rgb, vec3(1.0)).mul(_uLightmapScale);
+    let fbEncoded: Vec3Node = vec3(0.0) as unknown as Vec3Node;
+    if (options.fullbrightArray !== null) {
+      fullbrightTexNode = texture(options.fullbrightArray, uv()).depth(layer);
+      fbEncoded = _toSRGB(fullbrightTexNode.rgb)
+        .mul(float(1.0).sub(_uLightmapOnly));
+    }
+    const combined = min(
+      encodedTexel.mul(quakeLight).add(fbEncoded),
+      vec3(1.0),
+    );
+    material.colorNode = vec4(_fromSRGB(combined), diffuseAlpha);
+  } else {
+    material.colorNode = vec4(diffuseRgb, diffuseAlpha);
+  }
+
+  if (underwater) material.positionNode = _buildUnderwaterPositionNode();
+
+  // no quakeWorld state: the per-material texture swap does not apply (the
+  // layer map does it)
+  material.userData = { quakeKind: "world" } as WorldNodeMaterial["userData"];
   return material;
 }
 
