@@ -296,7 +296,7 @@ function faceImage(level, pain) {
     for (let i = 0; i < pts.length; i += 2) out.push(mx(pts[i]), pts[i + 1]);
     image.shape(
       (x, y) => inPolygon(x, y, out),
-      (x, y) => y < 8 ? 15 : y < 10 ? 13 : y < 12 ? 11 : 8,
+      (_x, y) => y < 8 ? 15 : y < 10 ? 13 : y < 12 ? 11 : 8,
     );
     image.shape(
       (x, y) => inPolygon(x, y, out) && ((x + y) & 3) === 0,
@@ -340,7 +340,7 @@ function faceImage(level, pain) {
     );
     image.shape(
       (x, y) => inCircle(x, y, lx + dx, 12.6, 2.5),
-      (x, y) => pain ? 254 : y < 12 ? 211 : 214,
+      (_x, y) => pain ? 254 : y < 12 ? 211 : 214,
     );
     if (pain === false) image.set(Math.floor(lx - 1.5) + dx, 11, 245);
   };

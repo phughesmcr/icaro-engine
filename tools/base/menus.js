@@ -126,7 +126,7 @@ function mark(image, x, y, s) {
       const sy = (py - y) / s;
       return inCircle(sx, sy, 16, 6, 5.2);
     },
-    (px, py) => {
+    (_px, py) => {
       const t = Math.floor((py - y) / s - 1);
       return 193 + (t < 0 ? 0 : t > 9 ? 3 : t >> 2) * 2;
     },
@@ -137,7 +137,7 @@ function mark(image, x, y, s) {
       const sy = (py - y) / s;
       return inPolygon(sx, sy, wingL) || inPolygon(sx, sy, wingR);
     },
-    (px, py) => {
+    (_px, py) => {
       const t = Math.floor((py - y) / s - 5);
       return 15 - Math.floor((t < 0 ? 0 : t > 9 ? 9 : t) * 7 / 9);
     },
@@ -164,7 +164,11 @@ function qplaque(glyphs) {
     if (e2) return 33;
     return Dither(x, y, 34, 35, 3 + (y >> 4));
   });
-  mark(image, 0, 6, 1);
+  mark(image, 0, 8, 1);
+  image.rect(5, 28, 22, 1, 195);
+  image.rect(5, 30, 22, 1, 38);
+  image.rect(5, 124, 22, 1, 38);
+  image.rect(5, 126, 22, 1, 195);
   // I C A R O, one letter a row of 16
   const letters = "ICARO";
   const text = Text_Pic(glyphs, letters.split(""), 32, 80, 16, {
@@ -177,7 +181,7 @@ function qplaque(glyphs) {
   for (let y = 0; y < 80; y++) {
     for (let x = 0; x < 32; x++) {
       const c = text.get(x, y);
-      if (c !== TRANSPARENT) image.set(x, 58 + y, c);
+      if (c !== TRANSPARENT) image.set(x, 38 + y, c);
     }
   }
   return Qpic_Make(image);
@@ -190,7 +194,7 @@ function boxCanvas(w, h, variant) {
     for (let x = 0; x < w; x++) {
       const d = Math.min(x, w - 1 - x, y, h - 1 - y);
       let c;
-      if (d === 0) c = 42;
+      if (d === 0) c = 195;
       else if (d === 1) c = 38;
       else if (d === 2) c = 34;
       else c = Dither(x, y, 33, 34, variant === 0 ? 6 : 8);
@@ -249,7 +253,7 @@ function menuplyr() {
   }
   image.shape(
     (x, y) => inPolygon(x, y, wingL) || inPolygon(x, y, wingR),
-    (x, y) => 14 - Math.floor((y - 7) * 7 / 17),
+    (_x, y) => 14 - Math.floor((y - 7) * 7 / 17),
   );
   // legs (the pants range, 96-111, dark to light), then boots
   const pants = (x, y) => {
@@ -294,7 +298,7 @@ function menuplyr() {
     image.shape((x, y) => inCircle(x, y, lx, 11, 3), () => 4);
     image.shape(
       (x, y) => inCircle(x, y, lx, 11, 2.2),
-      (x, y) => y < 11 ? 211 : 214,
+      (_x, y) => y < 11 ? 211 : 214,
     );
   }
   image.set(19, 10, 245);
