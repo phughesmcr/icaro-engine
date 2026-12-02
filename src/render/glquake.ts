@@ -1,4 +1,3 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/glquake.h -- GL definitions and state variables
 
 import { URL_SAFE } from "../platform/trust.ts";
@@ -12,6 +11,76 @@ import {
   GL_NEAREST_MIPMAP_NEAREST,
 } from "../core/gl_texfilter.ts";
 import { gl_texfilter } from "../core/gl_texfilter_state.ts";
+import type { CvarDesc } from "../platform/vid_state.ts";
+import type { entity_t } from "../core/engine_defs.ts";
+import type { aliashdr_t, texture_t } from "../core/mod_types.ts";
+import type { GpuTexture } from "../core/render_port.ts";
+import type { AliasMaterial } from "./gl_materials.ts";
+
+// RENDERER-SIDE SHAPES
+//
+// Fields the renderer hangs on core and three.js objects. Core types its own
+// fields; these extensions name what the render modules add, so a core object
+// reads through them without a core edit. Every field is optional: a plain
+// entity_t or Texture assigns to them.
+
+/**
+ * A texture the uploader built (gl_model_upload.ts, gl_playerskin.ts): the
+ * three.js texture behind core's GpuTexture handle. _fullbright is its
+ * fullbright layer, _cutout marks a fence texture gl_rsurf.ts alpha-tests,
+ * and _paliashdr is the alias header a translated player skin was built for.
+ */
+export type QuakeTexture = THREE.Texture & GpuTexture & {
+  _fullbright?: QuakeTexture | null;
+  _cutout?: boolean;
+  _paliashdr?: aliashdr_t;
+};
+
+/** A three.js object the renderer draws for an entity; _quakeOwner is it. */
+export type QuakeObject3D<T extends THREE.Object3D = THREE.Object3D> = T & {
+  _quakeOwner?: RenderEntity | null;
+};
+
+/** gl_rsurf.ts R_DrawBrushModel: a child mesh of a brush group whose texture animates. */
+export interface BrushAnimSurface {
+  childIdx: number;
+  baseTex: texture_t;
+  lmTex: THREE.Texture | null;
+}
+
+/**
+ * entity_t with the per-entity meshes, geometry and materials the renderer
+ * caches on it (gl_mesh.ts, gl_rmain.ts, gl_rsurf.ts, gl_entalpha.ts).
+ * _clearEntityMeshCache (gl_rmain.ts) resets them.
+ */
+export interface RenderEntity extends entity_t {
+  // gl_mesh.ts R_DrawAliasModel
+  _aliasMesh?: QuakeObject3D<THREE.Mesh> | null;
+  _aliasGeo?: THREE.BufferGeometry | null;
+  _aliasColorArray?: Float32Array | null;
+  _aliasPaliashdr?: aliashdr_t | null;
+  _aliasPosenum?: number;
+  _aliasPose1?: number;
+  _aliasLerpMaterial?: AliasMaterial | null;
+  _playerMaterial?: AliasMaterial | null;
+  _playerSkinTexture?: QuakeTexture | null;
+  _skinRetranslated?: aliashdr_t;
+  // gl_mesh.ts GL_DrawAliasShadow
+  _aliasShadowMesh?: QuakeObject3D<THREE.Mesh> | null;
+  _aliasShadowGeo?: THREE.BufferGeometry | null;
+  _aliasShadowPosArray?: Float32Array | null;
+  _aliasShadowVertCount?: number;
+  // gl_rmain.ts R_DrawViewModel: base material to its depth-hacked clone
+  _viewmodelMaterials?: Map<THREE.Material, THREE.Material> | null;
+  // gl_rmain.ts R_DrawSpriteModel
+  _spriteMesh?: QuakeObject3D<THREE.Mesh> | null;
+  // gl_rsurf.ts R_DrawBrushModel
+  _brushGroup?: QuakeObject3D<THREE.Group> | null;
+  _brushGroupFrame?: number;
+  _brushAnimSurfaces?: BrushAnimSurface[] | null;
+  // gl_entalpha.ts
+  _entalphaApplied?: boolean;
+}
 
 // GL DEFINITIONS AND STATE
 
@@ -35,6 +104,15 @@ export { glpoly_t } from "../core/mod_types.ts";
 // GL VERTEX TYPE
 
 export class glvert_t {
+  declare x: number;
+  declare y: number;
+  declare z: number;
+  declare s: number;
+  declare t: number;
+  declare r: number;
+  declare g: number;
+  declare b: number;
+
   constructor() {
     this.x = 0;
     this.y = 0;
@@ -61,21 +139,41 @@ export const gl_mtexable = false;
 
 // CVARS (placeholder objects matching cvar_t structure)
 
-export const r_norefresh = { name: "r_norefresh", string: "0", value: 0 };
-export const r_drawentities = { name: "r_drawentities", string: "1", value: 1 };
-export const r_drawworld = { name: "r_drawworld", string: "1", value: 1 };
-export const r_drawviewmodel = {
+export const r_norefresh: CvarDesc = {
+  name: "r_norefresh",
+  string: "0",
+  value: 0,
+};
+export const r_drawentities: CvarDesc = {
+  name: "r_drawentities",
+  string: "1",
+  value: 1,
+};
+export const r_drawworld: CvarDesc = {
+  name: "r_drawworld",
+  string: "1",
+  value: 1,
+};
+export const r_drawviewmodel: CvarDesc = {
   name: "r_drawviewmodel",
   string: "1",
   value: 1,
   flags: URL_SAFE,
 };
-export const r_speeds = { name: "r_speeds", string: "0", value: 0 };
+export const r_speeds: CvarDesc = { name: "r_speeds", string: "0", value: 0 };
 // r_waterwarp and cl_gun_fovscale live in render.ts (three-free), so SCR_Init
 // can register them on a host with no renderer.
 export { cl_gun_fovscale, r_waterwarp } from "../core/render.ts";
-export const r_fullbright = { name: "r_fullbright", string: "0", value: 0 };
-export const r_lightmap = { name: "r_lightmap", string: "0", value: 0 };
+export const r_fullbright: CvarDesc = {
+  name: "r_fullbright",
+  string: "0",
+  value: 0,
+};
+export const r_lightmap: CvarDesc = {
+  name: "r_lightmap",
+  string: "0",
+  value: 0,
+};
 /**
  * FitzQuake's overbright lighting (QuakeSpasm gl_rmain.c, registered in
  * gl_rmisc.c R_Init). gl_overbright stores lightmaps at half scale, so light
@@ -85,70 +183,74 @@ export const r_lightmap = { name: "r_lightmap", string: "0", value: 0 };
  * archived, as in QuakeSpasm; 0 gives GLQuake's lighting. Ironwail keeps only
  * gl_overbright_models and always overbrights the world.
  */
-export const gl_overbright = {
+export const gl_overbright: CvarDesc = {
   name: "gl_overbright",
   string: "1",
   value: 1,
   archive: true,
 };
-export const gl_overbright_models = {
+export const gl_overbright_models: CvarDesc = {
   name: "gl_overbright_models",
   string: "1",
   value: 1,
   archive: true,
 };
-export const r_shadows = {
+export const r_shadows: CvarDesc = {
   name: "r_shadows",
   string: "0",
   value: 0,
   flags: URL_SAFE,
 };
-export const r_mirroralpha = {
+export const r_mirroralpha: CvarDesc = {
   name: "r_mirroralpha",
   string: "1",
   value: 1,
   flags: URL_SAFE,
 };
-export const r_wateralpha = {
+export const r_wateralpha: CvarDesc = {
   name: "r_wateralpha",
   string: "1",
   value: 1,
   flags: URL_SAFE,
 };
-export const r_dynamic = {
+export const r_dynamic: CvarDesc = {
   name: "r_dynamic",
   string: "1",
   value: 1,
   archive: true, // QuakeSpasm gl_rmain.c (CVAR_ARCHIVE)
   flags: URL_SAFE,
 };
-export const r_novis = { name: "r_novis", string: "0", value: 0 };
+export const r_novis: CvarDesc = { name: "r_novis", string: "0", value: 0 };
 
-export const gl_clear = { name: "gl_clear", string: "0", value: 0 };
-export const gl_cull = { name: "gl_cull", string: "1", value: 1 };
-export const gl_texsort = { name: "gl_texsort", string: "1", value: 1 };
-export const gl_smoothmodels = {
+export const gl_clear: CvarDesc = { name: "gl_clear", string: "0", value: 0 };
+export const gl_cull: CvarDesc = { name: "gl_cull", string: "1", value: 1 };
+export const gl_texsort: CvarDesc = {
+  name: "gl_texsort",
+  string: "1",
+  value: 1,
+};
+export const gl_smoothmodels: CvarDesc = {
   name: "gl_smoothmodels",
   string: "1",
   value: 1,
 };
-export const gl_affinemodels = {
+export const gl_affinemodels: CvarDesc = {
   name: "gl_affinemodels",
   string: "0",
   value: 0,
 };
-export const gl_polyblend = {
+export const gl_polyblend: CvarDesc = {
   name: "gl_polyblend",
   string: "1",
   value: 1,
   flags: URL_SAFE,
 };
-export const gl_keeptjunctions = {
+export const gl_keeptjunctions: CvarDesc = {
   name: "gl_keeptjunctions",
   string: "0",
   value: 0,
 };
-export const gl_reporttjunctions = {
+export const gl_reporttjunctions: CvarDesc = {
   name: "gl_reporttjunctions",
   string: "0",
   value: 0,
@@ -159,50 +261,50 @@ export const gl_reporttjunctions = {
  * (gl_rlight.ts R_RenderDlights) and leaves the world unlit, as GLQuake, whose
  * default is 1, does. Archived as in QuakeSpasm.
  */
-export const gl_flashblend = {
+export const gl_flashblend: CvarDesc = {
   name: "gl_flashblend",
   string: "0",
   value: 0,
   archive: true,
   flags: URL_SAFE,
 };
-export const gl_nocolors = {
+export const gl_nocolors: CvarDesc = {
   name: "gl_nocolors",
   string: "0",
   value: 0,
   flags: URL_SAFE,
 };
-export const gl_doubleeyes = {
+export const gl_doubleeyes: CvarDesc = {
   name: "gl_doubleeys",
   string: "1",
   value: 1,
   flags: URL_SAFE,
 };
-export const gl_max_size = {
+export const gl_max_size: CvarDesc = {
   name: "gl_max_size",
   string: "1024",
   value: 1024,
   flags: URL_SAFE,
 };
-export const gl_picmip = {
+export const gl_picmip: CvarDesc = {
   name: "gl_picmip",
   string: "0",
   value: 0,
   flags: URL_SAFE,
 };
-export const gl_playermip = {
+export const gl_playermip: CvarDesc = {
   name: "gl_playermip",
   string: "0",
   value: 0,
   flags: URL_SAFE,
 };
-export const gl_finish = { name: "gl_finish", string: "0", value: 0 };
+export const gl_finish: CvarDesc = { name: "gl_finish", string: "0", value: 0 };
 // gl_vidnt.c registers gl_ztrick in VID_Init. It alternates the depth range
 // each frame to skip glClear(GL_DEPTH_BUFFER_BIT) on 1990s cards. Obsolete
 // under WebGL/Three.js: the renderer clears depth itself. Kept registered for
 // config compatibility.
-export const gl_ztrick = { name: "gl_ztrick", string: "1", value: 1 };
-export const gl_subdivide_size = {
+export const gl_ztrick: CvarDesc = { name: "gl_ztrick", string: "1", value: 1 };
+export const gl_subdivide_size: CvarDesc = {
   name: "gl_subdivide_size",
   string: "128",
   value: 128,
@@ -223,7 +325,9 @@ export {
 
 // The GL filter enum as the matching Three.js filter constant. Only the
 // modes[] values reach here (Draw_TextureMode_f rejects any other name).
-export function GL_ThreeFilter(filter) {
+export function GL_ThreeFilter(
+  filter: number,
+): THREE.MinificationTextureFilter {
   switch (filter) {
     case GL_NEAREST:
       return THREE.NearestFilter;
@@ -248,17 +352,24 @@ export function GL_ThreeFilter(filter) {
  * gl_draw.c GL_Upload32: a mipmapped texture gets gl_filter_min / gl_filter_max,
  * any other texture gets gl_filter_max both ways.
  */
-export function GL_SetTextureFilter(texture, mipmap) {
+export function GL_SetTextureFilter(
+  texture: THREE.Texture,
+  mipmap: boolean,
+): void {
   texture.minFilter = GL_ThreeFilter(
     mipmap ? gl_texfilter.gl_filter_min : gl_texfilter.gl_filter_max,
   );
-  texture.magFilter = GL_ThreeFilter(gl_texfilter.gl_filter_max);
+  // gl_filter_max is only ever GL_NEAREST or GL_LINEAR (Draw_TextureMode_f
+  // modes[].maximize), a magnification filter
+  texture.magFilter = GL_ThreeFilter(
+    gl_texfilter.gl_filter_max,
+  ) as THREE.MagnificationTextureFilter;
 }
 
 // Track all game textures for filter updates
-export const _allGameTextures = [];
+export const _allGameTextures: THREE.Texture[] = [];
 
-export function GL_RegisterTexture(texture) {
+export function GL_RegisterTexture(texture: THREE.Texture | null): void {
   if (texture != null && _allGameTextures.includes(texture) === false) {
     _allGameTextures.push(texture);
   }
@@ -273,7 +384,11 @@ export function GL_RegisterTexture(texture) {
 // Returns the shared _scaledSize scratch object.
 const _scaledSize = { width: 0, height: 0 };
 
-export function GL_ScaledTextureSize(width, height, mip = gl_picmip.value) {
+export function GL_ScaledTextureSize(
+  width: number,
+  height: number,
+  mip: number = gl_picmip.value,
+): { width: number; height: number } {
   // JS shifts wrap at 32; past 30 every size floors to 1 anyway.
   const shift = Math.min(30, Math.max(0, mip | 0));
   let scaled_width = width >> shift;
@@ -297,12 +412,12 @@ export function GL_ScaledTextureSize(width, height, mip = gl_picmip.value) {
  * textures split from the result keep matching sizes.
  */
 export function GL_ResampleTexture8(
-  data,
-  inwidth,
-  inheight,
-  outwidth,
-  outheight,
-) {
+  data: ArrayLike<number>,
+  inwidth: number,
+  inheight: number,
+  outwidth: number,
+  outheight: number,
+): Uint8Array {
   const out = new Uint8Array(outwidth * outheight);
   const fracstep = (inwidth * 0x10000 / outwidth) | 0;
 
@@ -329,14 +444,17 @@ export function GL_ResampleTexture8(
 // Weak references: alias material caches live on model headers that can be
 // dropped without disposing their materials, so the registry must not keep
 // them alive.
-const _cullMaterials = new Set();
-const _cullMaterialRefs = new WeakMap();
+const _cullMaterials = new Set<WeakRef<THREE.Material>>();
+const _cullMaterialRefs = new WeakMap<
+  THREE.Material,
+  WeakRef<THREE.Material>
+>();
 let _cullValue = 1;
 // Materials replaced without dispose() leave dead refs behind; sweep them
 // whenever the set doubles, so it stays proportional to live materials.
 let _cullPruneAt = 256;
 
-function _pruneCullMaterials() {
+function _pruneCullMaterials(): void {
   for (const ref of _cullMaterials) {
     if (ref.deref() === undefined) _cullMaterials.delete(ref);
   }
@@ -344,18 +462,20 @@ function _pruneCullMaterials() {
   _cullPruneAt = Math.max(256, _cullMaterials.size * 2);
 }
 
-function _onCullMaterialDispose(event) {
+function _onCullMaterialDispose(event: { target: THREE.Material }): void {
   const ref = _cullMaterialRefs.get(event.target);
   if (ref !== undefined) _cullMaterials.delete(ref);
   _cullMaterialRefs.delete(event.target);
   event.target.removeEventListener("dispose", _onCullMaterialDispose);
 }
 
-export function GL_CullSide() {
+export function GL_CullSide(): THREE.Side {
   return gl_cull.value !== 0 ? THREE.FrontSide : THREE.DoubleSide;
 }
 
-export function GL_RegisterCullMaterial(material) {
+export function GL_RegisterCullMaterial<M extends THREE.Material | null>(
+  material: M,
+): M {
   if (material == null || _cullMaterialRefs.has(material)) return material;
   material.side = GL_CullSide();
   const ref = new WeakRef(material);
@@ -367,7 +487,7 @@ export function GL_RegisterCullMaterial(material) {
 }
 
 // Called once per frame from R_SetupGL; only walks the set when gl_cull changes.
-export function GL_UpdateCull() {
+export function GL_UpdateCull(): void {
   if (gl_cull.value === _cullValue) return;
   _cullValue = gl_cull.value;
 
@@ -384,7 +504,7 @@ export function GL_UpdateCull() {
   }
 }
 
-export function GL_UnregisterTexture(texture) {
+export function GL_UnregisterTexture(texture: THREE.Texture | null): void {
   if (texture == null) return;
   const index = _allGameTextures.indexOf(texture);
   if (index !== -1) _allGameTextures.splice(index, 1);
@@ -395,7 +515,7 @@ export function GL_UnregisterTexture(texture) {
  * mipmap texture objects". As in C, textures without mipmaps keep the filter
  * they were loaded with.
  */
-export function GL_UpdateTextureFiltering() {
+export function GL_UpdateTextureFiltering(): void {
   for (const texture of _allGameTextures) {
     if (texture != null && texture.generateMipmaps === true) {
       GL_SetTextureFilter(texture, true);
@@ -406,10 +526,10 @@ export function GL_UpdateTextureFiltering() {
 
 // THREE.JS HELPER FUNCTIONS
 
-export function GL_DisableMultitexture() {
+export function GL_DisableMultitexture(): void {
   // no-op in Three.js
 }
 
-export function GL_EnableMultitexture() {
+export function GL_EnableMultitexture(): void {
   // no-op in Three.js
 }

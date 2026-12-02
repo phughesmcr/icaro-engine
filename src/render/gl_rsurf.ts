@@ -1,4 +1,3 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/gl_rsurf.c -- surface-related refresh code
 // gl_overbright: QuakeSpasm Quake/r_brush.c (R_BuildLightMap,
 // R_RebuildAllLightmaps) and r_world.c (the world shader's doubling), which
