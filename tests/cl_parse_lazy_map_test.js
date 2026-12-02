@@ -14,14 +14,12 @@ const { cl, cls, ca_connected, ca_disconnected } = await import(
 );
 // The client's lower modules no longer import cl_main.js (CL_Host_Register
 // does); load it and give cl_state its calls as CL_Init would
-const { TC_InitClMain } = await import("./client_bind.js");
+const { TC_BindClient, TC_InitClMain } = await import("./client_bind.js");
 await TC_InitClMain();
 const { SV_SendServerinfo } = await import("../src/games/quake/sv_main.js");
 const { client_t, sv, svs } = await import("../src/games/quake/server.ts");
 const { server_context } = await import("../src/core/server_context.ts");
-const { game_client_state } = await import("../src/core/game_client.ts");
 const { quakeGame } = await import("../src/games/quake/game.js");
-const { quakeClientGame } = await import("../src/games/quake/cl_game.js");
 const net = await import("../src/core/net.js");
 const { net_state } = await import("../src/core/net_state.ts");
 const {
@@ -191,14 +189,13 @@ Deno.test("the client reads SV_SendServerinfo's versioned hello", async () => {
     models: sv.model_precache,
     sounds: sv.sound_precache,
     game: server_context.game,
-    protocolId: game_client_state.protocolId,
   };
   const client = new client_t();
   client.message.data = client.msgbuf;
   client.message.maxsize = client.msgbuf.length;
   try {
     server_context.game = quakeGame;
-    game_client_state.protocolId = quakeClientGame.protocol.id;
+    TC_BindClient(); // Quake's client half, as CL_Host_Register installs it
     svs.maxclients = 3;
     svs.clients = [client];
     sv.edicts = [{ v: { message: -1, sounds: 2 } }];
@@ -228,6 +225,5 @@ Deno.test("the client reads SV_SendServerinfo's versioned hello", async () => {
     sv.model_precache = saved.models;
     sv.sound_precache = saved.sounds;
     server_context.game = saved.game;
-    game_client_state.protocolId = saved.protocolId;
   }
 });

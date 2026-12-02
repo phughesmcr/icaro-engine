@@ -314,7 +314,9 @@ export function SV_SendServerinfo(client) {
   // reads the marker as maxclients and stops with "Bad maxclients (0)".
   MSG_WriteByte(client.message, ICARO_HELLO_MARKER);
   MSG_WriteShort(client.message, ICARO_REVISION);
-  // the game module's profile id ("" with none installed, as in unit tests)
+  // The game module's profile id. With no module installed (only unit tests;
+  // Host_Init and game_server.js install one) the id is deliberately "": the
+  // engine names no game, and a client expects "" only when it has none too.
   const game = server_context.game;
   MSG_WriteString(client.message, game !== null ? game.protocolId : "");
   MSG_WriteByte(client.message, 0); // required capability words: none in use

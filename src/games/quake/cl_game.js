@@ -72,11 +72,6 @@ function V_CalcPowerupCshift(items, cshift) {
 }
 
 /**
- * Quake's GameClient. Every member is a module function bound here once, so
- * the frame loop's calls allocate nothing.
- * @type {import("../../core/game_module.ts").GameClient}
- */
-/**
  * gl_rmain.c R_DrawViewModel's item check (GameClient.hidesViewModel): the
  * view model isn't drawn while invisible
  */
@@ -84,6 +79,11 @@ function V_HidesViewModel(items) {
   return (items & IT_INVISIBILITY) !== 0;
 }
 
+/**
+ * Quake's GameClient. Every member is a module function bound here once, so
+ * the frame loop's calls allocate nothing.
+ * @type {import("../../core/game_module.ts").GameClient}
+ */
 const quakeClient = {
   initMenus: M_Init,
   initScreen: SCR_InitHud,

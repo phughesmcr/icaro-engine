@@ -20,8 +20,6 @@ const { V_SetContentsColor } = await import("../src/games/quake/view.js");
 import { sbar_state } from "../src/games/quake/sbar_state.ts";
 const sbar = await import("../src/games/quake/sbar.js");
 import { TC_BindClient, TC_Set } from "./client_bind.js";
-import { game_client_state } from "../src/core/game_client.ts";
-import { quakeClientGame } from "../src/games/quake/cl_game.js";
 const { Draw_GetVirtualWidth, Draw_GetVirtualHeight } = await import(
   "../src/core/gl_draw.js"
 );
@@ -175,9 +173,7 @@ function writeHello(m, revision, game, required, optional) {
  */
 function expectServerinfoError(write, prefix, check = () => {}) {
   const savedState = cls.state;
-  const restoreId = TC_Set(game_client_state, {
-    protocolId: quakeClientGame.protocol.id,
-  });
+  TC_BindClient(); // Quake's client half, as CL_Host_Register installs it
   try {
     withServerMessage(
       write,
@@ -187,7 +183,6 @@ function expectServerinfoError(write, prefix, check = () => {}) {
   } finally {
     cls.state = savedState;
     CL_SetProtocol(PROTOCOL_ICARO, 0);
-    restoreId();
   }
 }
 
