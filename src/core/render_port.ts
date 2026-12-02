@@ -111,16 +111,42 @@ export interface DebugServerView {
 }
 
 /**
- * Brand for GPU objects core stores. Core looks inside only in Mod_ClearAll
- * (model.ts), which disposes a model's textures and drops a brush texture's
- * fullbright layer.
+ * What the renderer adds to a GPU texture, in its own types (the port can't
+ * name three.js's). src/render/glquake.ts augments this with
+ * `extends THREE.Texture` and the fields the renderer hangs on the texture
+ * (`_cutout`, `_paliashdr`); core never reads them. Unaugmented, GpuTexture is
+ * only the brand below.
+ */
+export interface GpuTextureSlots {
+  /** never set: it keeps the interface non-empty for the linter */
+  readonly _port?: never;
+}
+
+/**
+ * What the renderer adds to an entity_t (the per-entity meshes, geometry and
+ * materials it caches on it), in its own types. src/render/glquake.ts
+ * augments this; core never reads those fields. entity_t extends it, so a
+ * plain entity_t carries them (all optional).
+ */
+export interface EntitySlots {
+  /** never set: it keeps the interface non-empty for the linter */
+  readonly _port?: never;
+}
+
+/**
+ * Brand for GPU objects core stores: the uploader mints it, so a renderer
+ * texture only becomes a handle at the upload sites. Core looks inside only
+ * in Mod_ClearAll (model.ts), which disposes a model's textures and drops a
+ * brush texture's fullbright layer. With src/render/glquake.ts in the
+ * program, the handle is a three.js texture (GpuTextureSlots) the renderer
+ * reads without a cast.
  */
 declare const gpuTexture: unique symbol;
 export type GpuTexture = {
   readonly [gpuTexture]: true;
   dispose(): void;
   _fullbright?: GpuTexture | null;
-};
+} & GpuTextureSlots;
 
 /**
  * Model GPU upload (replaces Mod_SetRendererHooks's 14 hooks). Model loading

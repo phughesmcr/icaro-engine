@@ -1432,7 +1432,7 @@ function R_DrawSpriteModel(e: RenderEntity): void {
   const frame = R_GetSpriteFrame(e);
   if (frame == null) return;
 
-  // a loaded sprite frame's texture is a three texture (GpuTexture bridge)
+  // gl_texturenum is 0 until Mod_LoadSpriteFrame loads it; the cast drops the 0
   const texture = frame.gl_texturenum as QuakeTexture | null;
   if (texture == null) return;
 
@@ -1819,9 +1819,7 @@ function R_Mirror() {
     r_bound.r_world.entities :
     null;
   const alpha = Math.max(0, r_mirroralpha.value);
-  _mirrorHide[0] = cl && cl.viewent ?
-    (cl.viewent as RenderEntity)._aliasMesh :
-    null;
+  _mirrorHide[0] = cl && cl.viewent ? cl.viewent._aliasMesh : null;
 
   // gl_rmain.c: the player is added to the entity list for the reflected
   // view (cl_visedicts[cl_numvisedicts++] = &cl_entities[cl.viewentity]).

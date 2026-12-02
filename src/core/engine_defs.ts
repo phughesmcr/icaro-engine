@@ -4,7 +4,11 @@
 // servers can import it without pulling in Three.js or gl_*.
 
 import type { aliashdr_t, mleaf_t, mnode_t, model_t } from "./mod_types.ts";
-import type { DebugEdict, DebugServerView } from "./render_port.ts";
+import type {
+  DebugEdict,
+  DebugServerView,
+  EntitySlots,
+} from "./render_port.ts";
 import { R_SetDebugServer } from "./r_bind.ts";
 
 export const VERSION = 1.09;
@@ -199,6 +203,12 @@ export class efrag_t {
   entity: entity_t | null = null; // owning entity
   entnext: efrag_t | null = null; // next efrag for same entity
 }
+
+/**
+ * The renderer's fields on an entity (render_port.ts EntitySlots); a type-only
+ * merge, so the class and its JS are unchanged.
+ */
+export interface entity_t extends EntitySlots {}
 
 export class entity_t {
   forcelink = false; // model changed

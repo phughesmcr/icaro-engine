@@ -21,22 +21,66 @@ import type { Node } from "three/webgpu";
 
 // RENDERER-SIDE SHAPES
 //
-// Fields the renderer hangs on core and three.js objects. Core types its own
-// fields; these extensions name what the render modules add, so a core object
-// reads through them without a core edit. Every field is optional: a plain
-// entity_t or Texture assigns to them.
+// Fields the renderer hangs on core and three.js objects. Core declares empty
+// slots for them (render_port.ts GpuTextureSlots and EntitySlots: the port
+// can't name three.js) and this module fills the slots, so GpuTexture and
+// entity_t read as the renderer's types wherever this module is in the
+// program, and nothing in core imports three or src/render/. Every field is
+// optional: a plain entity_t or Texture assigns to them.
+declare module "../core/render_port.ts" {
+  /**
+   * The three.js texture behind core's GpuTexture handle (gl_model_upload.ts,
+   * gl_playerskin.ts). _cutout marks a fence texture gl_rsurf.ts alpha-tests,
+   * and _paliashdr is the alias header a translated player skin was built for.
+   * (_fullbright, its fullbright layer, is on GpuTexture itself.)
+   */
+  interface GpuTextureSlots extends THREE.Texture {
+    _cutout?: boolean;
+    _paliashdr?: aliashdr_t;
+  }
+
+  /**
+   * The per-entity meshes, geometry and materials the renderer caches on an
+   * entity_t (gl_mesh.ts, gl_rmain.ts, gl_rsurf.ts, gl_entalpha.ts).
+   * _clearEntityMeshCache (gl_rmain.ts) resets them.
+   */
+  interface EntitySlots {
+    // gl_mesh.ts R_DrawAliasModel
+    _aliasMesh?:
+      | QuakeObject3D<THREE.Mesh<THREE.BufferGeometry, AliasMaterial>>
+      | null;
+    _aliasGeo?: THREE.BufferGeometry | null;
+    _aliasColorArray?: Float32Array | null;
+    _aliasPaliashdr?: aliashdr_t | null;
+    _aliasPosenum?: number;
+    _aliasPose1?: number;
+    _aliasLerpMaterial?: AliasMaterial | null;
+    _playerMaterial?: AliasMaterial | null;
+    _playerSkinTexture?: GpuTexture | null;
+    _skinRetranslated?: aliashdr_t;
+    // gl_mesh.ts GL_DrawAliasShadow
+    _aliasShadowMesh?: QuakeObject3D<THREE.Mesh> | null;
+    _aliasShadowGeo?: THREE.BufferGeometry | null;
+    _aliasShadowPosArray?: Float32Array | null;
+    _aliasShadowVertCount?: number;
+    // gl_rmain.ts R_DrawViewModel: base material to its depth-hacked clone
+    _viewmodelMaterials?: Map<AliasMaterial, AliasMaterial> | null;
+    // gl_rmain.ts R_DrawSpriteModel
+    _spriteMesh?: QuakeObject3D<THREE.Mesh> | null;
+    // gl_rsurf.ts R_DrawBrushModel
+    _brushGroup?: QuakeObject3D<THREE.Group> | null;
+    _brushGroupFrame?: number;
+    _brushAnimSurfaces?: BrushAnimSurface[] | null;
+    // gl_entalpha.ts
+    _entalphaApplied?: boolean;
+  }
+}
 
 /**
- * A texture the uploader built (gl_model_upload.ts, gl_playerskin.ts): the
- * three.js texture behind core's GpuTexture handle. _fullbright is its
- * fullbright layer, _cutout marks a fence texture gl_rsurf.ts alpha-tests,
- * and _paliashdr is the alias header a translated player skin was built for.
+ * A texture the uploader built: core's GpuTexture, which is a three.js texture
+ * once this module is in the program (GpuTextureSlots above).
  */
-export type QuakeTexture = THREE.Texture & GpuTexture & {
-  _fullbright?: QuakeTexture | null;
-  _cutout?: boolean;
-  _paliashdr?: aliashdr_t;
-};
+export type QuakeTexture = GpuTexture;
 
 /**
  * An alias header as the renderer sees it: md5 is the MD5 replacement mesh
@@ -53,7 +97,7 @@ export type RenderAliasHeader = aliashdr_t & {
   _indexAttr?: THREE.BufferAttribute | null;
   _uvAttr?: THREE.BufferAttribute | null;
   _materialCache?:
-    | Map<QuakeTexture | null, (AliasMaterial | null)[]>
+    | Map<GpuTexture | null, (AliasMaterial | null)[]>
     | null;
 };
 
@@ -75,41 +119,8 @@ export interface BrushAnimSurface {
   lmTex: THREE.Texture | null;
 }
 
-/**
- * entity_t with the per-entity meshes, geometry and materials the renderer
- * caches on it (gl_mesh.ts, gl_rmain.ts, gl_rsurf.ts, gl_entalpha.ts).
- * _clearEntityMeshCache (gl_rmain.ts) resets them.
- */
-export interface RenderEntity extends entity_t {
-  // gl_mesh.ts R_DrawAliasModel
-  _aliasMesh?:
-    | QuakeObject3D<THREE.Mesh<THREE.BufferGeometry, AliasMaterial>>
-    | null;
-  _aliasGeo?: THREE.BufferGeometry | null;
-  _aliasColorArray?: Float32Array | null;
-  _aliasPaliashdr?: aliashdr_t | null;
-  _aliasPosenum?: number;
-  _aliasPose1?: number;
-  _aliasLerpMaterial?: AliasMaterial | null;
-  _playerMaterial?: AliasMaterial | null;
-  _playerSkinTexture?: QuakeTexture | null;
-  _skinRetranslated?: aliashdr_t;
-  // gl_mesh.ts GL_DrawAliasShadow
-  _aliasShadowMesh?: QuakeObject3D<THREE.Mesh> | null;
-  _aliasShadowGeo?: THREE.BufferGeometry | null;
-  _aliasShadowPosArray?: Float32Array | null;
-  _aliasShadowVertCount?: number;
-  // gl_rmain.ts R_DrawViewModel: base material to its depth-hacked clone
-  _viewmodelMaterials?: Map<AliasMaterial, AliasMaterial> | null;
-  // gl_rmain.ts R_DrawSpriteModel
-  _spriteMesh?: QuakeObject3D<THREE.Mesh> | null;
-  // gl_rsurf.ts R_DrawBrushModel
-  _brushGroup?: QuakeObject3D<THREE.Group> | null;
-  _brushGroupFrame?: number;
-  _brushAnimSurfaces?: BrushAnimSurface[] | null;
-  // gl_entalpha.ts
-  _entalphaApplied?: boolean;
-}
+/** entity_t, with the renderer's cached fields (EntitySlots above). */
+export type RenderEntity = entity_t;
 
 // GL DEFINITIONS AND STATE
 

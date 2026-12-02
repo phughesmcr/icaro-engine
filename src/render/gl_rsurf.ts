@@ -635,7 +635,7 @@ function _getWaterMaterial(
 ): MeshBasicNodeMaterial {
   // Use texture + opacity bucket as key
   const opKey = opacity < 1.0 ? 0 : 1;
-  const key = (t && t.gl_texture) ? t.gl_texture as QuakeTexture : null;
+  const key = (t && t.gl_texture) ? t.gl_texture : null;
   const cacheKey = key ? key.id * 2 + opKey : opKey;
 
   let material = _waterMaterialCache.get(cacheKey);
@@ -664,7 +664,7 @@ function _getLitWaterMaterial(
   opacity: number,
 ): MeshBasicNodeMaterial {
   const opKey = opacity < 1.0 ? 0 : 1;
-  const tex = (t && t.gl_texture) ? t.gl_texture as QuakeTexture : null;
+  const tex = (t && t.gl_texture) ? t.gl_texture : null;
   const cacheKey = ((tex !== null ? tex.id + 1 : 0) * MAX_SANITY_LIGHTMAPS +
         lightmapnum) * 2 + opKey;
 
@@ -786,8 +786,8 @@ export function R_UpdateAnimatedMaterial(
   const animatedTexture = R_TextureAnimation(baseTexture, entityFrame);
   const diffuse =
     animatedTexture != null && animatedTexture.gl_texture != null ?
-      animatedTexture.gl_texture as QuakeTexture :
-      baseTexture.gl_texture as QuakeTexture | null;
+      animatedTexture.gl_texture :
+      baseTexture.gl_texture;
 
   if (material.userData?.quakeWorld !== undefined) {
     const fullbright = diffuse != null && diffuse._fullbright != null ?
@@ -1893,7 +1893,7 @@ export function R_DrawBrushModel(e: RenderEntity): void {
 
         const t = R_TextureAnimation(group.baseTex);
         const diffuse = (t != null && t.gl_texture != null) ?
-          t.gl_texture as QuakeTexture :
+          t.gl_texture :
           null;
         const lmTex = group.lmTex;
 
@@ -1946,7 +1946,7 @@ export function R_DrawBrushModel(e: RenderEntity): void {
     for (let a = 0; a < e._brushAnimSurfaces.length; a++) {
       const anim = e._brushAnimSurfaces[a];
       const t = R_TextureAnimation(anim.baseTex);
-      const diffuse = (t && t.gl_texture) ? t.gl_texture as QuakeTexture : null;
+      const diffuse = (t && t.gl_texture) ? t.gl_texture : null;
       // the child mesh R_DrawBrushModel built with a world material
       const child = children[anim.childIdx] as
         | THREE.Mesh<THREE.BufferGeometry, WorldNodeMaterial>
@@ -2676,14 +2676,14 @@ function R_EnsureSkyMaterials(): void {
   // Create or update sky materials from the sky textures (TSL NodeMaterials)
   if (model_state.solidskytexture && !solidSkyMaterial) {
     solidSkyMaterial = GL_CreateSkyMaterial({
-      map: model_state.solidskytexture as QuakeTexture,
+      map: model_state.solidskytexture,
       layer: "solid",
     });
   }
 
   if (model_state.alphaskytexture && !alphaSkyMaterial) {
     alphaSkyMaterial = GL_CreateSkyMaterial({
-      map: model_state.alphaskytexture as QuakeTexture,
+      map: model_state.alphaskytexture,
       layer: "alpha",
     });
   }
@@ -3154,8 +3154,8 @@ function R_BuildWorldMeshes(): void {
     const t = group.texture;
     const animTex = R_TextureAnimation(t, 0);
     const diffuse = animTex != null && animTex.gl_texture != null ?
-      animTex.gl_texture as QuakeTexture :
-      t.gl_texture as QuakeTexture | null;
+      animTex.gl_texture :
+      t.gl_texture;
     const lmTex = lightmapTextures[group.lmNum];
     const material = R_CreateWorldMaterial(diffuse, lmTex, group.underwater);
 
@@ -3192,7 +3192,7 @@ function R_BuildWorldMeshes(): void {
         worldMirrors.set(surfData.surf, {
           surf: surfData.surf,
           geom: surfData.mirrorGeom,
-          texture: t.gl_texture as QuakeTexture | null,
+          texture: t.gl_texture,
           batch: batchedMesh,
           instanceId: instanceId,
         });

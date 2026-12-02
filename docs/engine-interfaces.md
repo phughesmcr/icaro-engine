@@ -520,9 +520,18 @@ export interface DebugServerView {
   fatPVS(org: Float32Array): Uint8Array;
 }
 
-/** Brand for GPU objects core stores but never looks inside. */
+/**
+ * Brand for GPU objects core stores. Core looks inside only in Mod_ClearAll
+ * (dispose, _fullbright). GpuTextureSlots and EntitySlots are empty slots the
+ * renderer fills by `declare module` (src/render/glquake.ts), so it reads its
+ * own fields on GpuTexture and entity_t without casts.
+ */
 declare const gpuTexture: unique symbol;
-export type GpuTexture = { readonly [gpuTexture]: true };
+export type GpuTexture = {
+  readonly [gpuTexture]: true;
+  dispose(): void;
+  _fullbright?: GpuTexture | null;
+} & GpuTextureSlots;
 
 /**
  * Model GPU upload (replaces Mod_SetRendererHooks's 14 hooks). Model loading
