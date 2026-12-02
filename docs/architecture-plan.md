@@ -373,6 +373,40 @@ Phase 5 is done when:
 - `deno task layers` reports no cycle;
 - 5S found no regression, or each one it found is fixed.
 
+### Phase 5 handover, 2026-12-02
+
+Where it stands, at `dev` `0653853`:
+
+- **Merged:** this decision (#375), 5B (#376), 5A (#377: no cycle is left), the
+  two bugs 5S found (#378 menu click, #379 WebGL2 lightmap uploads), 5R1 (#380)
+  and 5R2 (#381).
+- **Running:** 5R3 (`core/client/` and `core/server/`, 20 files).
+- **Next:** 5R4 (`render/`, 22 files: 5A added `gl_frustum.js` and
+  `gl_playerskin.js`), 5R5, 5R6 and 5R7, one at a time, each opened after the
+  one before merges. Then 5T0, then the typing steps.
+
+How the rename PRs work (#380's body has the method):
+
+- `git mv`, a one-off codemod for every reference outside `docs/`, and a first
+  line `// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)`.
+- An importer that is already typed can break when the file it imports becomes
+  TypeScript. The fix is a types-only change at the declaration, in its own
+  commit, listed in the PR body: no casts at call sites and no `@ts-nocheck` on
+  typed files. So far: `cvar_t`'s trailing constructor parameters are optional
+  (#380), and `edict_t` has `declare v: any` (#381). 5T0 replaces both with real
+  types.
+- Each PR records per-file error counts with `@ts-nocheck` removed. Errors so
+  far: 5R1 951 (`snd_dma` 213, `net_main` 99, `pak` 84, `net` 79, `keys` 72,
+  `cvar` 71); 5R2 1,495 (`mod_brush` 272, `pr_exec` 210, `pr_edict` 193,
+  `host_cmd` 175, `gl_draw` 140, `progs` 132).
+- **Sizing the typing steps:** about 500 errors per session at most. The 39 core
+  files alone need about five sessions. Group by subsystem (sound, net,
+  cmd/cvar/console/keys, QuakeC VM, model loaders, host), not by rename PR.
+- The bench files still have comments about "bootstrapping the import cycle",
+  out of date since 5A. A typing step that touches them can fix them.
+- Merge only when the maintainer says so in chat, with `gh pr merge --merge`
+  after CI passes.
+
 ## Target (2026-11, superseded)
 
 ```
