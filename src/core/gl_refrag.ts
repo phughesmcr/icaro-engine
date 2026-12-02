@@ -1,21 +1,32 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/gl_refrag.c -- entity fragment functions
 
 import { CONTENTS_SOLID } from "./bspfile.ts";
-import { efrag_t, ENTSCALE_DECODE } from "./engine_defs.ts";
+import { efrag_t, type entity_t, ENTSCALE_DECODE } from "./engine_defs.ts";
+import type { mleaf_t, mnode_t, model_t, mplane_t } from "./mod_types.ts";
 
 // ENTITY FRAGMENT FUNCTIONS
 
-let r_pefragtopnode = null;
-let lastlink = null;
+let r_pefragtopnode: mnode_t | null = null;
+let lastlink: efrag_t | null = null;
 const r_emins = new Float32Array(3);
 const r_emaxs = new Float32Array(3);
-let r_addent = null;
+let r_addent: entity_t | null = null;
+
+/** The parts of the client's cl the efrag code reads and writes */
+export interface EfragClientState {
+  readonly worldmodel: model_t | null;
+  free_efrags: efrag_t | null;
+}
+
+/** What R_Efrag_SetExternals takes */
+export interface EfragExternals {
+  cl?: EfragClientState;
+}
 
 // External references (set via setters)
-let _cl = null;
+let _cl: EfragClientState | null = null;
 
-export function R_Efrag_SetExternals(externals) {
+export function R_Efrag_SetExternals(externals: EfragExternals) {
   if (externals.cl) _cl = externals.cl;
 }
 
@@ -23,7 +34,11 @@ export function R_Efrag_SetExternals(externals) {
  * Returns 1 if box is entirely on front side of plane,
  * 2 if entirely on back side, or 3 if crossing the plane
  */
-function BOX_ON_PLANE_SIDE(emins, emaxs, p) {
+function BOX_ON_PLANE_SIDE(
+  emins: Float32Array,
+  emaxs: Float32Array,
+  p: mplane_t,
+) {
   const normal = p.normal;
   const dist = p.dist;
 
@@ -109,7 +124,7 @@ function BOX_ON_PLANE_SIDE(emins, emaxs, p) {
  * map, and a leaf list left pointing at efrags CL_ClearState has recycled
  * could link an efrag to itself.
  */
-export function R_ClearLeafEfrags(worldmodel) {
+export function R_ClearLeafEfrags(worldmodel: model_t | null | undefined) {
   if (worldmodel === null || worldmodel === undefined) return;
   if (worldmodel.leafs === null || worldmodel.leafs === undefined) return;
   for (let i = 0; i < worldmodel.numleafs; i++) {
@@ -120,7 +135,7 @@ export function R_ClearLeafEfrags(worldmodel) {
 /**
  * Call when removing an object from the world or moving it to another position
  */
-export function R_RemoveEfrags(ent) {
+export function R_RemoveEfrags(ent: entity_t) {
   if (_cl == null) return;
 
   let ef = ent.efrag;
@@ -132,7 +147,7 @@ export function R_RemoveEfrags(ent) {
       if (leaf.efrags === ef) {
         leaf.efrags = ef.leafnext;
       } else {
-        let prev = leaf.efrags;
+        let prev: efrag_t | null = leaf.efrags;
         while (prev != null && prev.leafnext !== ef) {
           prev = prev.leafnext;
         }
@@ -163,34 +178,35 @@ export function R_RemoveEfrags(ent) {
 // efrags last until the next map, as QuakeSpasm's hunk allocations do.
 const EXTRA_EFRAGS = 128;
 
+// _cl is read unchecked: R_AddEfrags, the only caller, returns while it is null
 function R_GetEfrag() {
-  if (_cl.free_efrags === null) {
-    let head = null;
+  if (_cl!.free_efrags === null) {
+    let head: efrag_t | null = null;
     for (let i = 0; i < EXTRA_EFRAGS; i++) {
       const ef = new efrag_t();
       ef.entnext = head;
       head = ef;
     }
 
-    _cl.free_efrags = head;
+    _cl!.free_efrags = head;
   }
 
-  const ef = _cl.free_efrags;
-  _cl.free_efrags = ef.entnext;
+  const ef = _cl!.free_efrags!; // refilled above when empty
+  _cl!.free_efrags = ef.entnext;
   return ef;
 }
 
-function R_SplitEntityOnNode(node) {
+function R_SplitEntityOnNode(node: mnode_t | mleaf_t | null) {
   if (node == null) return;
   if (node.contents === CONTENTS_SOLID) return;
 
   // Add an efrag if the node is a leaf
   if (node.contents < 0) {
     if (r_pefragtopnode == null) {
-      r_pefragtopnode = node;
+      r_pefragtopnode = node as mnode_t; // C stores the leaf as an mnode_t *
     }
 
-    const leaf = node;
+    const leaf = node as mleaf_t; // contents < 0: a leaf (C casts too)
 
     // Grab an efrag off the free list
     const ef = R_GetEfrag();
@@ -201,7 +217,7 @@ function R_SplitEntityOnNode(node) {
     if (lastlink != null) {
       lastlink.entnext = ef;
     } else {
-      r_addent.efrag = ef;
+      r_addent!.efrag = ef; // set by R_AddEfrags before the walk
     }
 
     lastlink = ef;
@@ -216,27 +232,27 @@ function R_SplitEntityOnNode(node) {
   }
 
   // NODE_MIXED - recurse down the contacted sides
-  const splitplane = node.plane;
+  const splitplane = (node as mnode_t).plane!; // a node has a plane
   const sides = BOX_ON_PLANE_SIDE(r_emins, r_emaxs, splitplane);
 
   if (sides === 3) {
     // Split on this plane
     if (r_pefragtopnode == null) {
-      r_pefragtopnode = node;
+      r_pefragtopnode = node as mnode_t;
     }
   }
 
   // Recurse down the contacted sides
   if (sides & 1) {
-    R_SplitEntityOnNode(node.children[0]);
+    R_SplitEntityOnNode((node as mnode_t).children[0]);
   }
 
   if (sides & 2) {
-    R_SplitEntityOnNode(node.children[1]);
+    R_SplitEntityOnNode((node as mnode_t).children[1]);
   }
 }
 
-export function R_AddEfrags(ent) {
+export function R_AddEfrags(ent: entity_t) {
   if (_cl == null) return;
   if (ent.model == null) return;
 
@@ -264,16 +280,17 @@ export function R_AddEfrags(ent) {
 
 /** Add efrags to the visible entity list */
 export function R_StoreEfrags(
-  ppefrag,
-  cl_visedicts,
-  cl_numvisedicts,
-  MAX_VISEDICTS,
-  r_framecount,
+  ppefrag: efrag_t | null,
+  cl_visedicts: (entity_t | null)[],
+  cl_numvisedicts: number,
+  MAX_VISEDICTS: number,
+  r_framecount: number,
 ) {
   let pefrag = ppefrag;
 
   while (pefrag != null) {
-    const pent = pefrag.entity;
+    const pent = pefrag.entity!; // an efrag on a leaf has its entity
+
     const clmodel = pent.model;
 
     if (

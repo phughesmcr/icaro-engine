@@ -1,4 +1,3 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: Ironwail Quake/gl_fog.c (FitzQuake's global fog), with the
 // skyfog parts of Quake/gl_sky.c
 //
@@ -29,6 +28,8 @@ import { Cmd_AddCommand, Cmd_Argc, Cmd_Argv } from "./cmd.ts";
 import { Cvar_RegisterVariable, cvar_t } from "./cvar.ts";
 import { Q_FormatFloat } from "./pr_sprintf.ts";
 import { parse_state } from "./parse_state.ts";
+import type { model_t } from "./mod_types.ts";
+import type { RenderFog } from "./render_port.ts";
 
 //  GLOBAL FOG
 
@@ -58,11 +59,15 @@ let skyfog = 0.5; // ericw
 let _seenSkyFog = 0.5;
 
 // The client's clock (cl.time through the RenderFrame), bound by Fog_Init.
-/** @type {{ readonly time: number } | null} */
-let _clock = null;
+/** What the fades read of the client: cl.time */
+export interface FogClock {
+  readonly time: number;
+}
+
+let _clock: FogClock | null = null;
 
 /** Binds the clock the fades run against (tests pass `cl`). */
-export function Fog_SetClock(clock) {
+export function Fog_SetClock(clock: FogClock | null) {
   _clock = clock;
 }
 
@@ -83,7 +88,13 @@ export function Fog_GetState() {
 }
 
 /** update internal variables */
-export function Fog_Update(density, red, green, blue, time) {
+export function Fog_Update(
+  density: number,
+  red: number,
+  green: number,
+  blue: number,
+  time: number,
+) {
   const clTime = _clock !== null ? _clock.time : 0;
   // save previous settings for fade
   if (time > 0) {
@@ -122,7 +133,7 @@ export function Fog_ParseServerMessage() {
   Fog_Update(density, red, green, blue, time);
 }
 
-function _g(v) {
+function _g(v: number) {
   return Q_FormatFloat("g", 0, -1, -1, v);
 }
 
@@ -196,7 +207,7 @@ export function Fog_FogCommand_f() {
  */
 const _scanFloat = /\s*([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)/y;
 
-export function Fog_ScanFloats(value, out) {
+export function Fog_ScanFloats(value: string, out: number[]) {
   _scanFloat.lastIndex = 0;
   let n = 0;
   while (n < out.length) {
@@ -213,7 +224,7 @@ export function Fog_ScanFloats(value, out) {
 const _fogScan = [0, 0, 0, 0];
 
 // worldspawn key: a leading '_' and trailing spaces removed
-function _worldspawnKey(token) {
+function _worldspawnKey(token: string) {
   return (token.charAt(0) === "_" ? token.substring(1) : token).replace(
     / +$/,
     "",
@@ -221,7 +232,7 @@ function _worldspawnKey(token) {
 }
 
 /** called at map load */
-export function Fog_ParseWorldspawn(entities) {
+export function Fog_ParseWorldspawn(entities: string | null | undefined) {
   // initially no fog
   fog_density = DEFAULT_DENSITY;
   fog_red = DEFAULT_GRAY;
@@ -279,7 +290,7 @@ export function Fog_ParseWorldspawn(entities) {
 //
 // The worldspawn "skyfog" key overrides r_skyfog for this map. The skybox
 // part ("sky") is Sky_NewMap in gl_sky.ts.
-export function Sky_ParseSkyfog(entities) {
+export function Sky_ParseSkyfog(entities: string | null | undefined) {
   skyfog = r_skyfog.value;
   _seenSkyFog = r_skyfog.value;
 
@@ -364,9 +375,8 @@ export function Fog_GetDensity() {
  * The RenderFrame's fog (docs/engine-interfaces.md 2.6). One object for the
  * client's lifetime: `color` is Fog_GetColor's own array, so the renderer's
  * fog uniforms change values, never identity (#346).
- * @type {import("./render_port.ts").RenderFog}
  */
-export const cl_fog = { density: 0, color: _fogColor, skyfog: 0.5 };
+export const cl_fog: RenderFog = { density: 0, color: _fogColor, skyfog: 0.5 };
 
 /**
  * Ironwail Fog_SetupFrame, steps 1 and 2: the r_skyfog change and this
@@ -389,7 +399,7 @@ export function Fog_FillFrame() {
 //  INIT
 
 /** called whenever a map is loaded */
-export function Fog_NewMap(worldmodel) {
+export function Fog_NewMap(worldmodel: model_t | null | undefined) {
   const entities = worldmodel !== null && worldmodel !== undefined ?
     worldmodel.entities :
     null;
@@ -401,7 +411,7 @@ export function Fog_NewMap(worldmodel) {
  * called when quake initializes. Web port: the client calls it (it was in
  * R_Init) with its clock, so hosts without a renderer keep the fog state.
  */
-export function Fog_Init(clock = null) {
+export function Fog_Init(clock: FogClock | null = null) {
   _clock = clock;
   // SERVER_OK: quakec_mg1/mg3 fog.qc, Copper, Alkaline, progs_dump, AD
   Cmd_AddCommand("fog", Fog_FogCommand_f, SERVER_OK);

@@ -1,4 +1,3 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Not in C. The client's side of the Renderer port (docs/engine-interfaces.md
 // 2.1, 2.2, 2.4): the one RenderFrame, RenderWorld and SoundListener the
 // client owns, allocated once at import and bound by CL_Host_Register. The
@@ -25,12 +24,17 @@ import { r_refdef } from "../render.ts";
 import { cl_fog } from "../gl_fog.ts";
 import { host_timing } from "../host_state.ts";
 import { cl_state } from "./cl_state.ts";
+import type {
+  ParticleSink,
+  RenderFrame,
+  RenderWorld,
+  SoundListener,
+} from "../render_port.ts";
 
 /** RGBA screen blend (view.c v_blend): V_CalcBlend writes it. */
 export const v_blend = new Float32Array(4);
 
-/** @type {import("../render_port.ts").RenderFrame} */
-export const cl_frame = {
+export const cl_frame: RenderFrame = {
   get time() {
     return cl.time;
   },
@@ -85,8 +89,7 @@ export const cl_frame = {
   },
 };
 
-/** @type {import("../render_port.ts").RenderWorld} */
-export const cl_world = {
+export const cl_world: RenderWorld = {
   get worldmodel() {
     return cl.worldmodel;
   },
@@ -108,9 +111,8 @@ export const cl_world = {
  * The sound listener (2.4). updateAudio copies the vectors from the
  * renderer's feedback; with no renderer (headless) they stay zero, as the
  * stub renderer left r_origin, vpn, vright and vup before.
- * @type {import("../render_port.ts").SoundListener}
  */
-export const cl_listener = {
+export const cl_listener: SoundListener = {
   origin: new Float32Array(3),
   forward: new Float32Array(3),
   right: new Float32Array(3),
@@ -130,9 +132,8 @@ export const cl_listener = {
  * The client's particle calls (ParticleSink), forwarded to the renderer's
  * sink. With no renderer (headless) they do nothing, as particles with no
  * frame bound did before the port.
- * @type {import("../render_port.ts").ParticleSink}
  */
-export const cl_particles = {
+export const cl_particles: ParticleSink = {
   runParticleEffect(org, dir, color, count) {
     const r = cl_state.cl_renderer;
     if (r !== null) {
