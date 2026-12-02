@@ -474,9 +474,9 @@ function TE_Build(): void {
   sizeInput.addEventListener("change", () => TL_Save());
   hideButton = TE_Button("Hide", selRow, () => {
     const hidden = !TE_Current(_btn).hidden;
-    if (selCustom >= 0) TL_SetCustom(selCustom, { hidden }, undefined);
+    if (selCustom >= 0) TL_SetCustom(selCustom, { hidden }, true);
     else {
-      TL_SetButton(selId, undefined, undefined, undefined, hidden, undefined);
+      TL_SetButton(selId, undefined, undefined, undefined, hidden, true);
     }
     Touch_Relayout();
     TE_Refresh();
@@ -488,7 +488,7 @@ function TE_Build(): void {
   labelInput.setAttribute("aria-label", "Button label");
   labelInput.addEventListener("input", () => {
     if (selCustom < 0) return;
-    TL_SetCustom(selCustom, { label: labelInput.value }, undefined);
+    TL_SetCustom(selCustom, { label: labelInput.value }, true);
     Touch_Relayout();
   });
   commandInput = TE_Input(customRow, TL_MAX_COMMAND, "12em");
@@ -496,7 +496,7 @@ function TE_Build(): void {
   commandInput.setAttribute("aria-label", "Command");
   commandInput.addEventListener("input", () => {
     if (selCustom < 0) return;
-    TL_SetCustom(selCustom, { command: commandInput.value }, undefined);
+    TL_SetCustom(selCustom, { command: commandInput.value }, true);
     Touch_Relayout();
   });
   TE_Button("Remove", customRow, () => {

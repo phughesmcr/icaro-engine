@@ -1,4 +1,3 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Web-only: no C counterpart (WinQuake/GLQuake never lost its GPU context).
 //
 // WebGL context loss/restore and WebGPU device loss handling. The browser may
@@ -16,21 +15,23 @@
 // window nor document: it uses the renderer and its canvas.
 
 import {
+  type RendererDeviceLostInfo,
+  type RendererLike,
   VID_NotifyContextRestored,
   VID_RegisterContextLoss,
 } from "../vid_state.ts";
 
 let contextLost = false;
-let hookedCanvas = null;
-let hookedRenderer = null;
+let hookedCanvas: NonNullable<RendererLike["domElement"]> | null = null;
+let hookedRenderer: RendererLike | null = null;
 
 // True while the WebGL context or WebGPU device is lost.
-export function GL_ContextLost() {
+export function GL_ContextLost(): boolean {
   return contextLost;
 }
 
 // Marks the context/device lost (used by both WebGL events and WebGPU onDeviceLost).
-export function GL_DeviceLost(info) {
+export function GL_DeviceLost(info?: RendererDeviceLostInfo | null): void {
   if (info != null && info.reason === "destroyed") {
     return; // explicit dispose(), not an unexpected loss
   }
@@ -43,7 +44,7 @@ export function GL_DeviceLost(info) {
 }
 
 // Everything to redo after the context/device is back. Exported so tests can run it.
-export function GL_ContextRestored(r) {
+export function GL_ContextRestored(r: RendererLike | null | undefined): void {
   contextLost = false;
 
   // depthRange is raw GL state on a WebGL backend; a new context starts at
@@ -59,7 +60,7 @@ export function GL_ContextRestored(r) {
   VID_NotifyContextRestored();
 }
 
-export function GL_ContextLoss_Init(r) {
+export function GL_ContextLoss_Init(r: RendererLike | null | undefined): void {
   if (r === null || r === undefined) {
     return; // dedicated server or headless: nothing to lose
   }
@@ -70,7 +71,7 @@ export function GL_ContextLoss_Init(r) {
     const prevHandler = typeof r.onDeviceLost === "function" ?
       r.onDeviceLost :
       null;
-    r.onDeviceLost = function (info) {
+    r.onDeviceLost = function (info: RendererDeviceLostInfo) {
       GL_DeviceLost(info);
       if (prevHandler !== null) {
         prevHandler.call(r, info);
@@ -90,14 +91,17 @@ export function GL_ContextLoss_Init(r) {
   }
   hookedCanvas = canvas;
 
-  canvas.addEventListener("webglcontextlost", function (event) {
-    // Without preventDefault the browser never restores the context.
-    if (event != null && typeof event.preventDefault === "function") {
-      event.preventDefault();
-    }
-    contextLost = true;
-    console.warn("WebGL context lost; drawing paused until it is restored");
-  });
+  canvas.addEventListener(
+    "webglcontextlost",
+    function (event: { preventDefault?: () => void }) {
+      // Without preventDefault the browser never restores the context.
+      if (event != null && typeof event.preventDefault === "function") {
+        event.preventDefault();
+      }
+      contextLost = true;
+      console.warn("WebGL context lost; drawing paused until it is restored");
+    },
+  );
 
   canvas.addEventListener("webglcontextrestored", function () {
     GL_ContextRestored(r);
@@ -106,7 +110,7 @@ export function GL_ContextLoss_Init(r) {
 }
 
 // For tests: forget the hooked canvas/renderer and the lost flag
-export function GL_ContextLoss_Reset() {
+export function GL_ContextLoss_Reset(): void {
   contextLost = false;
   hookedCanvas = null;
   hookedRenderer = null;
