@@ -1,4 +1,4 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
+/// <reference lib="dom" />
 // Icaro Engine: agent interface
 // Web-only addition with no C counterpart. It lets an LLM agent or an RL
 // harness play: compact text observations, an event log, held buttons and
@@ -130,17 +130,142 @@ import {
 import { host_timing } from "../../core/host_state.ts";
 import { qcvm } from "../../core/progs_state.ts";
 import { key_state } from "../../core/key_state.ts";
+import type { Vec3Read } from "../../core/mathlib.ts";
+import type { cvar_t } from "../../core/cvar.ts";
+import type { entity_t } from "../../core/client/client.ts";
+import type { edict_t } from "../../core/progs.ts";
+import type { model_t } from "../../core/mod_types.ts";
+import type { NavEnt, NavGraph } from "./nav.ts";
 
 export const AGENT_TIC = 1 / 72; // one step tic: one 72 Hz game tick
 
+// TYPES
+
+/** 'realtime' leaves the game running; 'lockstep' freezes it between steps. */
+export type AgentMode = "off" | "realtime" | "lockstep";
+
+/** What an observation reports (opts of Agent_Observe and the macros). */
+export interface AgentObserveOpts {
+  /** entities listed (default 10, 0 for none) */
+  ents?: number;
+  /** events since the last observation (default true) */
+  events?: boolean;
+  /** with a local server, add its truth (default true) */
+  truth?: boolean;
+  /** true or the cells across (Agent_Map), false for none */
+  map?: boolean | number;
+  format?: "text" | "json";
+}
+
+/** Agent_Step's action: buttons held for the step, and look changes. */
+export interface AgentAction {
+  /** 'forward,attack' or [ 'forward', 'attack' ] */
+  buttons?: string | string[] | null;
+  /** degrees, + turns left */
+  yaw?: number;
+  /** degrees, + looks down */
+  pitch?: number;
+  /** absolute yaw */
+  face?: number;
+  impulse?: number;
+  /** leave the buttons held after the step */
+  hold?: boolean;
+}
+
+/** Agent_Goto's opts. */
+export interface AgentGotoOpts extends AgentObserveOpts {
+  max_tics?: number;
+  stop_on_damage?: boolean;
+  stop_on_enemy?: boolean;
+}
+
+/** Agent_Attack's opts. */
+export interface AgentAttackOpts extends AgentObserveOpts {
+  max_tics?: number;
+  stop_on_enemy?: boolean;
+}
+
+/** A point for goto: [ x, y, z ] or { x, y, z }. */
+export interface AgentXYZ {
+  x: number;
+  y: number;
+  z: number;
+}
+
+/** One entity line of an observation (Agent_Describe). */
+export interface AgentEntity {
+  id: number;
+  kind: string | null;
+  dist: number;
+  yaw: number;
+  pitch: number;
+  dz: number;
+  visible: boolean | null;
+  hp: number | null;
+  x: number;
+  y: number;
+  z: number;
+}
+
+/** Agent_Entities' list; `more` counts the ones left out. */
+export type AgentEntities = AgentEntity[] & { more?: number };
+
+/** Agent_Map's result. */
+export interface AgentMapView {
+  size: number;
+  cell: number;
+  yaw: number;
+  x: number;
+  y: number;
+  z: number;
+  rows: string[];
+}
+
+/** Agent_Observe with format 'json'. */
+export interface AgentObservation {
+  status: string;
+  ui: string;
+  mode: AgentMode;
+  tics: number;
+  entities: AgentEntities;
+  more: number;
+  events: string[];
+  map: AgentMapView | null;
+}
+
+/** The rl layout (Agent_RLLayout). */
+export interface AgentRLOpts extends Omit<AgentObserveOpts, "map"> {
+  /** map cells across: 0 or odd, 5-41 */
+  map?: number;
+  rays?: number;
+  /** weights over RL_REWARD */
+  reward?: Partial<Record<keyof typeof RL_REWARD, number>>;
+}
+
+interface RLLayout {
+  ents: number;
+  rays: number;
+  map: number;
+  truth: boolean;
+}
+
+/** Agent_RLStep's result. */
+export interface AgentRLResult {
+  obs: Float32Array;
+  reward: number;
+  terminated: boolean;
+  why: string;
+  tics: number;
+}
+
 // STATE
 
-let agent_mode = "off"; // 'off' | 'realtime' | 'lockstep'
+let agent_mode: AgentMode = "off";
 let agent_tics = 0; // tics stepped in lockstep since attach
 
 // Event log: a ring of short text lines with sequence numbers
 const EVENT_MAX = 256;
-const agent_events = new Array(EVENT_MAX).fill("");
+const agent_events: string[] = new Array(EVENT_MAX).fill("");
 let event_seq = 0; // number of events ever pushed
 let event_read = 0; // first event not yet returned by Agent_Observe
 let con_partial = ""; // console text since the last newline
@@ -153,7 +278,7 @@ let prev_intermission = 0;
 let prev_valid = false;
 
 // Buttons held for the current step (names from AGENT_BUTTONS)
-const held_buttons = new Set();
+const held_buttons = new Set<string>();
 const AGENT_KEYNUM = "4095"; // a key number no real key uses, so KeyUp matches our KeyDown
 
 // cvars that lockstep pins, with the values to restore on detach
@@ -161,12 +286,12 @@ const LOCKSTEP_CVARS = [["host_framerate", String(AGENT_TIC)], [
   "host_timescale",
   "0",
 ], ["host_maxfps", "72"]];
-const saved_cvars = new Map();
+const saved_cvars = new Map<string, string>();
 
 // TABLES
 
 // Action button names to the client's +/- commands
-export const AGENT_BUTTONS = {
+export const AGENT_BUTTONS: Record<string, string> = {
   forward: "forward",
   back: "back",
   moveleft: "moveleft",
@@ -186,7 +311,7 @@ export const AGENT_BUTTONS = {
 
 // Model names (without progs/ or maps/ and the extension) to short kinds.
 // id1 only; anything else reports its file name.
-const MODEL_KINDS = {
+const MODEL_KINDS: Record<string, string | undefined> = {
   soldier: "grunt",
   dog: "dog",
   ogre: "ogre",
@@ -256,7 +381,7 @@ const ARMOR_SKINS = ["green_armor", "yellow_armor", "red_armor"];
 const SKIP_MODEL = /^(gib[0-9]|h_|v_|s_|bubble|flame|lavaball_sm)/;
 
 // Brush entity classnames (server truth) to kinds; others are skipped
-const BRUSH_KINDS = {
+const BRUSH_KINDS: Record<string, string | undefined> = {
   func_door: "door",
   func_door_secret: "secret_door",
   func_button: "button",
@@ -267,12 +392,12 @@ const BRUSH_KINDS = {
 };
 
 // Invisible triggers worth reporting from server truth
-const TRIGGER_KINDS = {
+const TRIGGER_KINDS: Record<string, string | undefined> = {
   trigger_changelevel: "exit",
   trigger_teleport: "teleport",
 };
 
-const WEAPON_NAMES = [
+const WEAPON_NAMES: [number, string][] = [
   [IT_AXE, "axe"],
   [IT_SHOTGUN, "shotgun"],
   [IT_SUPER_SHOTGUN, "super_shotgun"],
@@ -284,7 +409,7 @@ const WEAPON_NAMES = [
 ];
 
 // Text labels for menus drawn as pictures (rows in draw order)
-const MENU_NAMES = {
+const MENU_NAMES: Record<number, string | undefined> = {
   [m_none]: "none",
   [m_main]: "main",
   [m_singleplayer]: "singleplayer",
@@ -307,14 +432,14 @@ const MENU_NAMES = {
   [m_advanced]: "advanced",
   [m_advpage]: "advanced_page",
 };
-const MENU_ITEMS = {
+const MENU_ITEMS: Record<number, string[]> = {
   [m_singleplayer]: ["New Game", "Load", "Save"],
   [m_multiplayer]: ["Join a Game", "New Game", "Setup"],
   [m_quit]: ["y = quit", "n = stay"],
 };
 const MAIN_ITEMS = ["Single Player", "Multiplayer", "Options", "Help", "Quit"];
 
-export const AGENT_KEYS = {
+export const AGENT_KEYS: Record<string, number> = {
   enter: K_ENTER,
   escape: K_ESCAPE,
   up: K_UPARROW,
@@ -330,14 +455,14 @@ export const AGENT_KEYS = {
 
 // EVENTS
 
-function Agent_PushEvent(text) {
+function Agent_PushEvent(text: string) {
   agent_events[event_seq % EVENT_MAX] = text;
   event_seq++;
 }
 
 // Quake text: bit 7 picks the gold font, 1 and 2 lead colored lines, 10 is
 // newline. Keep printable ASCII.
-export function Agent_CleanText(txt) {
+export function Agent_CleanText(txt: string): string {
   let out = "";
   for (let i = 0; i < txt.length; i++) {
     let c = txt.charCodeAt(i) & 127;
@@ -359,7 +484,7 @@ export function Agent_CleanText(txt) {
 const AGENT_NOISE =
   /^(meshing |Connecting to local|VERSION [0-9.]+ SERVER|Loading |execing |Unknown command "?(startdemos|demos)|couldn't exec|Client .* removed$|[0-9]+ demo\(s\) in loop$|CL_ParseStartSoundPacket: sound_num [0-9]+ not precached$)/;
 
-function Agent_ConsoleHook(txt) {
+function Agent_ConsoleHook(txt: string) {
   con_partial += Agent_CleanText(txt);
   let nl;
   while ((nl = con_partial.indexOf("\n")) >= 0) {
@@ -376,7 +501,7 @@ function Agent_ConsoleHook(txt) {
   }
 }
 
-function Agent_CenterHook(str) {
+function Agent_CenterHook(str: string) {
   const text = Agent_CleanText(str).split("\n").map((s) => s.trim()).filter((
     s,
   ) => s.length > 0).join(" / ");
@@ -385,7 +510,7 @@ function Agent_CenterHook(str) {
   }
 }
 
-let mapname_model = null;
+let mapname_model: model_t | null = null;
 let mapname = "";
 function Agent_MapName() {
   if (cl.worldmodel === null || cls.state !== ca_connected) {
@@ -457,7 +582,7 @@ function Agent_StatEvents() {
  * Agent_Step calls (main.js stops calling Host_Frame) and pins the frame time
  * to one tic, so each step tic is exactly 1/72 s of game time.
  */
-export function Agent_Attach(mode = "realtime") {
+export function Agent_Attach(mode: string = "realtime"): AgentMode {
   if (mode !== "realtime" && mode !== "lockstep") {
     throw new Error('mode must be "realtime" or "lockstep"');
   }
@@ -484,7 +609,7 @@ export function Agent_Attach(mode = "realtime") {
   return agent_mode;
 }
 
-function Agent_PinCvar(v, value) {
+function Agent_PinCvar(v: cvar_t, value: string) {
   v.string = value;
   v.value = Number.parseFloat(value) || 0;
 }
@@ -540,9 +665,9 @@ function Agent_Tic() {
 
 // Let promises and fetches (map loads) settle. A MessageChannel task is not
 // throttled in background tabs the way setTimeout is.
-let yield_channel = null;
-const yield_waiting = []; // one resolver per posted message, in order
-function Agent_Yield() {
+let yield_channel: MessageChannel | null = null;
+const yield_waiting: (() => void)[] = []; // one resolver per posted message, in order
+function Agent_Yield(): Promise<void> {
   if (typeof MessageChannel === "undefined") {
     return new Promise((resolve) => setTimeout(resolve, 0));
   }
@@ -557,14 +682,14 @@ function Agent_Yield() {
 
   return new Promise((resolve) => {
     yield_waiting.push(resolve);
-    yield_channel.port2.postMessage(0);
+    yield_channel!.port2.postMessage(0); // created above
   });
 }
 
 // The async calls run one at a time, in call order, so two never step the
 // game together (which would break "exactly N tics")
-let agent_queue = Promise.resolve();
-export function Agent_Serial(fn) {
+let agent_queue: Promise<unknown> = Promise.resolve();
+export function Agent_Serial<T>(fn: () => Promise<T> | T): Promise<T> {
   const run = agent_queue.then(fn, fn);
   agent_queue = run.catch(() => {});
   return run;
@@ -577,7 +702,10 @@ const AGENT_WAIT_TICS = 72 * 120;
 
 // Runs frames (lockstep) or waits (realtime) until done() is true, letting
 // fetches settle between frames. Returns done().
-async function Agent_WaitFor(done, timeout_ms = 15000) {
+async function Agent_WaitFor(
+  done: () => boolean,
+  timeout_ms = 15000,
+): Promise<boolean> {
   const start = performance.now();
   let tics = 0;
   while (
@@ -598,7 +726,7 @@ async function Agent_WaitFor(done, timeout_ms = 15000) {
 }
 
 // Wait until a connection or map load in progress has finished
-function Agent_Settle(timeout_ms = 15000) {
+function Agent_Settle(timeout_ms = 15000): Promise<boolean> {
   return Agent_WaitFor(() => Agent_Loading() === false, timeout_ms);
 }
 
@@ -610,7 +738,7 @@ function Agent_Loading() {
 
 // ACTIONS
 
-function Agent_SetButtons(names) {
+function Agent_SetButtons(names: Set<string>) {
   for (const name of held_buttons) {
     if (names.has(name)) continue;
     Cmd_ExecuteString(
@@ -635,8 +763,8 @@ function Agent_ReleaseButtons() {
 }
 
 // Parses 'forward,attack' or [ 'forward', 'attack' ] into a set of names
-function Agent_ParseButtons(buttons) {
-  const names = new Set();
+function Agent_ParseButtons(buttons: unknown): Set<string> {
+  const names = new Set<string>();
   if (buttons === undefined || buttons === null || buttons === "") return names;
   const list = Array.isArray(buttons) ?
     buttons :
@@ -656,7 +784,7 @@ function Agent_ParseButtons(buttons) {
   return names;
 }
 
-function Agent_ApplyLook(action) {
+function Agent_ApplyLook(action: AgentAction) {
   if (typeof action.yaw === "number" && Number.isFinite(action.yaw)) {
     cl.viewangles[YAW] = Agent_AngleMod(cl.viewangles[YAW] + action.yaw);
   }
@@ -670,7 +798,7 @@ function Agent_ApplyLook(action) {
   }
 }
 
-function Agent_AngleMod(a) {
+function Agent_AngleMod(a: number) {
   a %= 360;
   return a < 0 ? a + 360 : a;
 }
@@ -681,11 +809,19 @@ function Agent_AngleMod(a) {
  * `tics` tics (1/72 s each) and released after. Look changes apply at once.
  * Returns the observation text (with the events since the last observation).
  */
-export function Agent_Step(action = {}, tics = 1, opts = {}) {
+export function Agent_Step(
+  action: AgentAction = {},
+  tics = 1,
+  opts: AgentObserveOpts = {},
+): Promise<string | AgentObservation> {
   return Agent_Serial(() => Agent_StepNow(action, tics, opts));
 }
 
-async function Agent_StepNow(action, tics, opts) {
+async function Agent_StepNow(
+  action: AgentAction,
+  tics: number,
+  opts: AgentObserveOpts,
+) {
   if (agent_mode === "off") Agent_Attach("realtime");
   tics = Math.max(0, Math.min(72 * 60, Math.floor(Number(tics) || 0)));
 
@@ -694,8 +830,8 @@ async function Agent_StepNow(action, tics, opts) {
   const names = Agent_ParseButtons(action.buttons);
   Agent_ApplyLook(action);
   if (
-    Number.isInteger(action.impulse) && action.impulse > 0 &&
-    action.impulse < 256
+    Number.isInteger(action.impulse) && action.impulse! > 0 && // isInteger rules out undefined
+    action.impulse! < 256
   ) {
     Cmd_ExecuteString("impulse " + action.impulse, src_command);
   }
@@ -724,7 +860,7 @@ async function Agent_StepNow(action, tics, opts) {
 
 // NAVIGATION AND MACROS
 
-let nav_graph = null; // src/nav.ts walk graph of the current level, or null
+let nav_graph: NavGraph | null = null; // src/nav.ts walk graph of the current level, or null
 
 // Builds the walk graph for the level just loaded (from Agent_StatEvents'
 // level event, so only games with an agent attached pay for it), with the
@@ -750,7 +886,7 @@ function Agent_NavBuild() {
 }
 
 // The current level's walk graph (src/nav.ts), or null
-export function Agent_NavGraph() {
+export function Agent_NavGraph(): NavGraph | null {
   return nav_graph;
 }
 
@@ -775,7 +911,7 @@ const goto_maxs = new Float32Array(3);
 let goto_hasbox = false;
 
 // Holds or releases one agent button, issuing the command only on a change
-function Agent_HoldButton(name, on) {
+function Agent_HoldButton(name: string, on: boolean) {
   if (held_buttons.has(name) === on) return;
   Cmd_ExecuteString(
     (on ? "+" : "-") + AGENT_BUTTONS[name] + " " + AGENT_KEYNUM,
@@ -787,7 +923,7 @@ function Agent_HoldButton(name, on) {
 
 // The player's origin: the server's when it is local (the client's copy
 // lags a frame), else the client entity's
-function Agent_PlayerOrigin(out) {
+function Agent_PlayerOrigin(out: Float32Array) {
   const ed = Agent_Edict(1);
   const src = ed !== null && sv.active === true && cl.viewentity === 1 ?
     ed.v.origin :
@@ -801,7 +937,9 @@ function Agent_PlayerOrigin(out) {
  * Sets goto_goal (and goto_mins/maxs for a brush or trigger) from an entity
  * number or a point. Returns a short label, or throws.
  */
-function Agent_GotoTarget(target) {
+function Agent_GotoTarget(
+  target: number | number[] | Float32Array | AgentXYZ,
+): string {
   goto_hasbox = false;
   const list = Array.isArray(target) || ArrayBuffer.isView(target);
   if (list || (target !== null && typeof target === "object")) {
@@ -828,7 +966,7 @@ function Agent_GotoTarget(target) {
 }
 
 // Updates goto_goal from entity num; false if it is gone
-function Agent_GotoEntityPos(num) {
+function Agent_GotoEntityPos(num: number): boolean {
   const ed = Agent_Edict(num);
   if (ed !== null) {
     const model = PR_GetString(ed.v.model);
@@ -862,7 +1000,7 @@ function Agent_GotoEntityPos(num) {
 
 // An item picked up (or a monster gibbed) frees its edict or clears its model
 // (a trigger has no model to lose, so only targets that had one count)
-function Agent_GotoTargetGone(num, had_model) {
+function Agent_GotoTargetGone(num: number, had_model: boolean): boolean {
   if (num <= 0 || sv.active !== true) return false;
   const ed = Agent_Edict(num);
   return ed === null || (had_model && PR_GetString(ed.v.model) === "");
@@ -907,7 +1045,7 @@ function Agent_GotoPlan() {
 
 // True once the player has reached or passed waypoint k, coming from the
 // previous one (or from where the walk started)
-function Agent_GotoPassed(k) {
+function Agent_GotoPassed(k: number): boolean {
   const wx = goto_pos[k * 3],
     wy = goto_pos[k * 3 + 1],
     wz = goto_pos[k * 3 + 2];
@@ -924,7 +1062,7 @@ function Agent_GotoPassed(k) {
 }
 
 // The graph link into waypoint k (link_to and flags both match), or -1
-function Agent_GotoLink(k) {
+function Agent_GotoLink(k: number): number {
   const g = nav_graph;
   if (g === null || k <= 0 || k >= goto_count) return -1;
   const a = goto_node[k - 1], b = goto_node[k];
@@ -936,8 +1074,8 @@ function Agent_GotoLink(k) {
 
 // The graph entity on the link into waypoint k (link_to and flags both
 // match: two nodes can share a walk and a jump link), else the node's own
-function Agent_GotoLinkEnt(k) {
-  const g = nav_graph;
+function Agent_GotoLinkEnt(k: number): number {
+  const g = nav_graph!; // Agent_GotoLink found a link, so there is a graph
   const l = Agent_GotoLink(k);
   if (l < 0) return -1;
   if (g.link_ent[l] >= 0) return g.link_ent[l];
@@ -948,7 +1086,7 @@ function Agent_GotoLinkEnt(k) {
 
 // The edict for a graph entity record: brush models by name, triggers
 // (whose model InitTrigger cleared) by their box
-function Agent_GraphEntEdict(rec) {
+function Agent_GraphEntEdict(rec: NavEnt): number {
   if (sv.active !== true) return -1;
   const want = rec.model > 0 ? "*" + rec.model : null;
   let by_box = -1;
@@ -976,11 +1114,18 @@ function Agent_GraphEntEdict(rec) {
  * (a door opening) or the level changes.
  */
 const GOTO_AVOID_COST = 1000000;
-const goto_avoid = []; // { e: graph entity, num: edict or -1, x, y, z: its absmin then }
-const goto_avoid_links = []; // graph links a goto was blocked on with nothing to name
-let goto_base_cost = null; // nav_graph.link_cost as built
+interface GotoAvoid {
+  e: number;
+  num: number;
+  x: number;
+  y: number;
+  z: number;
+}
+const goto_avoid: GotoAvoid[] = []; // { e: graph entity, num: edict or -1, x, y, z: its absmin then }
+const goto_avoid_links: number[] = []; // graph links a goto was blocked on with nothing to name
+let goto_base_cost: Float32Array | null = null; // nav_graph.link_cost as built
 
-function Agent_GotoAvoid(e, num) {
+function Agent_GotoAvoid(e: number, num: number) {
   for (const a of goto_avoid) if (a.e === e) return;
   const ed = num > 0 ? Agent_Edict(num) : null;
   goto_avoid.push({
@@ -995,7 +1140,9 @@ function Agent_GotoAvoid(e, num) {
 // Sets the graph's link costs: as built, plus GOTO_AVOID_COST on the links
 // into what is avoided (the links Agent_GotoLinkEnt would blame it for)
 function Agent_GotoApplyAvoid() {
-  const g = nav_graph;
+  // null only with nothing avoided (Agent_NavBuild clears the lists), which
+  // the early return below covers
+  const g = nav_graph!;
   if (goto_base_cost === null) {
     if (goto_avoid.length === 0 && goto_avoid_links.length === 0) return;
     goto_base_cost = g.link_cost.slice();
@@ -1051,19 +1198,20 @@ function Agent_GotoMonsterNear() {
 }
 
 // "blocked by #id door (needs the gold key)" from the graph's own data
-function Agent_GotoBlocked(k) {
+function Agent_GotoBlocked(k: number): string {
   const at = " at " + Math.round(goto_me[0]) + "," + Math.round(goto_me[1]) +
     "," + Math.round(goto_me[2]);
   // A monster in the way (one that doesn't attack: notarget, or asleep)
   const m = Agent_GotoMonsterNear();
   if (m > 0) {
+    // Agent_GotoMonsterNear got m from Agent_Edict, so the edict is there
     const ent = cl_entities[m];
     const kind = ent !== undefined && ent.model !== null ?
       Agent_ModelKind(ent) :
       null;
     return "blocked by #" + m + " " + (kind !== null && kind !== "" ?
       kind :
-      PR_GetString(Agent_Edict(m).v.classname)) +
+      PR_GetString(Agent_Edict(m)!.v.classname)) +
       at + " (kill it, or wait for it to move)";
   }
 
@@ -1079,7 +1227,7 @@ function Agent_GotoBlocked(k) {
       " (the next goto tries another way; or jump, or step and look around)";
   }
 
-  const rec = nav_graph.ents[e];
+  const rec = nav_graph!.ents[e]; // e >= 0: Agent_GotoLinkEnt had a graph
   const num = Agent_GraphEntEdict(rec);
   Agent_GotoAvoid(e, num);
   Agent_GotoApplyAvoid();
@@ -1100,7 +1248,7 @@ function Agent_GotoBlocked(k) {
       const parts = [];
       for (const a of rec.activators) {
         if (a.ent < 0) continue;
-        const an = Agent_GraphEntEdict(nav_graph.ents[a.ent]);
+        const an = Agent_GraphEntEdict(nav_graph!.ents[a.ent]); // same graph as rec
         parts.push(
           (BRUSH_KINDS[a.classname] ?? a.classname) + (an > 0 ? " #" + an : ""),
         );
@@ -1127,11 +1275,17 @@ function Agent_GotoBlocked(k) {
  * damage, new enemy (a monster came into sight: Agent_EnemyScan), died, level
  * changed, no path, or timeout. The observation follows.
  */
-export function Agent_Goto(target, opts = {}) {
+export function Agent_Goto(
+  target: number | number[] | Float32Array | AgentXYZ,
+  opts: AgentGotoOpts = {},
+): Promise<string> {
   return Agent_Serial(() => Agent_GotoNow(target, opts));
 }
 
-async function Agent_GotoNow(target, opts) {
+async function Agent_GotoNow(
+  target: number | number[] | Float32Array | AgentXYZ,
+  opts: AgentGotoOpts,
+) {
   if (agent_mode !== "lockstep") {
     throw new Error('goto needs lockstep mode: attach("lockstep") first');
   }
@@ -1154,7 +1308,7 @@ async function Agent_GotoNow(target, opts) {
   const had_model = target_ed !== null &&
     PR_GetString(target_ed.v.model) !== "";
   const map = Agent_MapName();
-  const finish = (why, tics) =>
+  const finish = (why: string, tics: number) =>
     "goto " + label + ": " + why + " (" + tics + " tics)\n" +
     Agent_Observe(opts);
 
@@ -1343,7 +1497,7 @@ async function Agent_GotoNow(target, opts) {
 // out of view at a corner stops only one macro. Cleared on each level event.
 const enemy_known = new Uint8Array(MAX_EDICTS);
 /** Model name -> whether its kind is a monster (cleared with enemy_known). */
-const enemy_model = new Map();
+const enemy_model = new Map<string, boolean>();
 const enemy_eye = new Float32Array(3);
 const enemy_at = new Float32Array(3);
 const enemy_best_at = new Float32Array(3); // centre of Agent_EnemyScan's result
@@ -1355,8 +1509,8 @@ function Agent_EnemyReset() {
   enemy_model.clear();
 }
 
-function Agent_IsMonsterModel(ent) {
-  const name = ent.model.name;
+function Agent_IsMonsterModel(ent: entity_t): boolean {
+  const name = ent.model!.name; // callers skip entities with no model
   let is = enemy_model.get(name);
   if (is === undefined) {
     const kind = Agent_ModelKind(ent);
@@ -1371,7 +1525,7 @@ function Agent_IsMonsterModel(ent) {
 // only the world. With a local server, brush entities that aren't solid
 // (func_illusionary) don't block. A box holding either end doesn't block, so
 // a player standing inside a door's or lift's box sees through it.
-function Agent_BrushBlocks(a, b, truth) {
+function Agent_BrushBlocks(a: Vec3Read, b: Vec3Read, truth: boolean): boolean {
   for (let i = 1; i < cl.num_entities; i++) {
     const ent = cl_entities[i];
     if (ent === undefined || ent === null || ent.model === null) continue;
@@ -1415,7 +1569,11 @@ function Agent_BrushBlocks(a, b, truth) {
  * entity never reported (the macro's own target), or 0. With a local server
  * and truth, corpses are skipped; without one a corpse looks like a monster.
  */
-function Agent_EnemyScan(mark_only, skip, truth) {
+function Agent_EnemyScan(
+  mark_only: boolean,
+  skip: number,
+  truth: boolean,
+): number {
   const me = cl_entities[cl.viewentity];
   if (me === undefined || me === null) return 0;
   enemy_eye[0] = me.origin[0];
@@ -1459,7 +1617,7 @@ function Agent_EnemyScan(mark_only, skip, truth) {
 }
 
 // The first line's reason for a new-enemy stop: the entity line of #num
-function Agent_EnemyReason(num, truth) {
+function Agent_EnemyReason(num: number, truth: boolean): string {
   los_start.set(enemy_eye); // Agent_Describe measures from los_start
   const ed = truth && sv.active === true ? Agent_Edict(num) : null;
   const hp = ed !== null && (ed.v.flags & FL_MONSTER) !== 0 ?
@@ -1491,7 +1649,7 @@ const aim_at = new Float32Array(3);
 
 // The centre of entity num as the client sees it (aim_at); false if the
 // client has no model for it
-function Agent_AimPoint(num) {
+function Agent_AimPoint(num: number): boolean {
   const ent = cl_entities[num];
   if (ent === undefined || ent === null || ent.model === null) return false;
   // origin plus the middle of the model's bounds (a brush entity's too)
@@ -1525,10 +1683,13 @@ function Agent_AimView() {
  * to the server with the next step. Look changes in this API are immediate
  * (step's yaw and face too), so there is nothing to close a loop on.
  */
-export function Agent_TurnTo(target, opts = {}) {
+export function Agent_TurnTo(
+  target: number | { yaw: number },
+  opts: AgentObserveOpts = {},
+) {
   if (Agent_Ready() === false) throw new Error("turn_to: no game running");
   let label;
-  if (Number.isInteger(target) && target > 0) {
+  if (typeof target === "number" && Number.isInteger(target) && target > 0) {
     if (Agent_AimPoint(target) === false) {
       throw new Error("turn_to: no entity #" + target);
     }
@@ -1559,11 +1720,14 @@ export function Agent_TurnTo(target, opts = {}) {
  * health; without one, an entity that leaves the client's updates is
  * "gone". It doesn't move: goto first, or step between attacks.
  */
-export function Agent_Attack(target, opts = {}) {
+export function Agent_Attack(
+  target: number,
+  opts: AgentAttackOpts = {},
+): Promise<string> {
   return Agent_Serial(() => Agent_AttackNow(target, opts));
 }
 
-async function Agent_AttackNow(target, opts) {
+async function Agent_AttackNow(target: number, opts: AgentAttackOpts) {
   if (agent_mode !== "lockstep") {
     throw new Error('attack needs lockstep mode: attach("lockstep") first');
   }
@@ -1587,7 +1751,7 @@ async function Agent_AttackNow(target, opts) {
   const stop_on_enemy = opts.stop_on_enemy !== false;
   const truth = opts.truth !== false;
   if (stop_on_enemy) Agent_EnemyScan(true, target, truth);
-  const finish = (why, tics) =>
+  const finish = (why: string, tics: number) =>
     "attack #" + target + ": " + why + " (" + tics + " tics)\n" +
     Agent_Observe(opts);
 
@@ -1677,7 +1841,7 @@ const AGENT_LOAD_CMDS =
   /(^|[\s;])(map|changelevel|restart|load|connect|reconnect)(\s|;|$)/;
 
 // True if console text starts a map load or connection
-export function Agent_StartsLoad(text) {
+export function Agent_StartsLoad(text: string): boolean {
   return AGENT_LOAD_CMDS.test(text);
 }
 
@@ -1685,14 +1849,14 @@ export function Agent_StartsLoad(text) {
  * Runs console text (e.g. 'map e1m2' or 'god'), lets it take effect, and
  * returns the console lines it printed.
  */
-export function Agent_Command(text) {
+export function Agent_Command(text: unknown): Promise<string> {
   return Agent_Serial(() => Agent_CommandNow(text));
 }
 
-async function Agent_CommandNow(text) {
+async function Agent_CommandNow(input: unknown) {
   if (agent_mode === "off") Agent_Attach("realtime");
   const first = event_seq;
-  text = String(text);
+  const text = String(input);
   Cbuf_AddText(text + "\n");
   // Run it now in both modes: in realtime, leaving it to the next frame
   // returned before it had run
@@ -1750,11 +1914,11 @@ async function Agent_WaitReply() {
  * Starts a single-player map at a skill (0 easy to 3 nightmare). Host_Map_f
  * closes the console and menu, as in C.
  */
-export function Agent_NewGame(map = "start", skill = 1) {
+export function Agent_NewGame(map = "start", skill = 1): Promise<string> {
   return Agent_Serial(() => Agent_NewGameNow(map, skill));
 }
 
-async function Agent_NewGameNow(map, skill) {
+async function Agent_NewGameNow(map: string, skill: number) {
   if (/^[A-Za-z0-9_]+$/.test(map) === false) throw new Error("bad map name");
   skill = Math.max(0, Math.min(3, Math.floor(Number(skill) || 0)));
   if (agent_mode === "off") Agent_Attach("realtime");
@@ -1783,7 +1947,7 @@ async function Agent_NewGameNow(map, skill) {
  * Presses and releases one key, for menus and the console: a name from
  * AGENT_KEYS or a single character.
  */
-export function Agent_Key(name, count = 1) {
+export function Agent_Key(name: string, count: number = 1): string {
   if (agent_mode === "off") Agent_Attach("realtime");
   let k;
   if (Object.hasOwn(AGENT_KEYS, name)) k = AGENT_KEYS[name];
@@ -1807,7 +1971,7 @@ export function Agent_Key(name, count = 1) {
  * Moves the menu cursor to the row whose label contains `label` and presses
  * enter. Only menus with labels (main, single player, multiplayer).
  */
-export function Agent_MenuSelect(label) {
+export function Agent_MenuSelect(label: unknown): string {
   const items = Agent_MenuItems();
   if (items === null) {
     throw new Error("no labelled menu is open (" + Agent_UIText() + ")");
@@ -1834,7 +1998,7 @@ export function Agent_MenuSelect(label) {
 
 // OBSERVATIONS
 
-function Agent_MenuItems() {
+function Agent_MenuItems(): string[] | null {
   if (key_state.key_dest !== key_menu) return null;
   const ms = M_AgentState();
   if (ms.state === m_main) {
@@ -1879,14 +2043,14 @@ function Agent_Weapon() {
   return String(w);
 }
 
-function Agent_Keys(items) {
+function Agent_Keys(items: number): string {
   const k = [];
   if (items & IT_KEY1) k.push("silver");
   if (items & IT_KEY2) k.push("gold");
   return k.length > 0 ? k.join("+") : "-";
 }
 
-function Agent_Powerups(items) {
+function Agent_Powerups(items: number): string {
   const p = [];
   if (items & IT_QUAD) p.push("quad");
   if (items & IT_INVULNERABILITY) p.push("pent");
@@ -1895,7 +2059,7 @@ function Agent_Powerups(items) {
   return p.join("+");
 }
 
-function Agent_ArmorType(items) {
+function Agent_ArmorType(items: number): string {
   if (items & IT_ARMOR3) return "red";
   if (items & IT_ARMOR2) return "yellow";
   if (items & IT_ARMOR1) return "green";
@@ -1944,12 +2108,12 @@ const los_trace = new trace_t();
 const los_start = new Float32Array(3);
 const los_end = new Float32Array(3);
 
-function Agent_LineOfSight(from, to) {
+function Agent_LineOfSight(from: Vec3Read, to: Vec3Read): boolean {
   return Agent_WorldTrace(from, to) === 1;
 }
 
-function Agent_ModelKind(ent) {
-  const name = ent.model.name;
+function Agent_ModelKind(ent: entity_t): string | null {
+  const name = ent.model!.name; // callers skip entities with no model
   if (name.charCodeAt(0) === 42) return null; // '*': brush entity, kind from the server
   const base = name.replace(/^(progs|maps)\//, "").replace(
     /\.(mdl|spr|bsp)$/,
@@ -1961,9 +2125,9 @@ function Agent_ModelKind(ent) {
 }
 
 // The server's edict for a client entity, when this game runs a local server
-function Agent_Edict(num) {
+function Agent_Edict(num: number): edict_t | null {
   if (sv.active !== true || num >= sv.num_edicts) return null;
-  const ed = sv.edicts[num];
+  const ed = sv.edicts![num]; // an active server has its edicts
   return ed === undefined || ed === null || ed.free === true ? null : ed;
 }
 
@@ -1973,7 +2137,7 @@ function Agent_Edict(num) {
  * With a local server, `truth` adds monster health, brush entity kinds and
  * the level's exits and teleporters.
  */
-export function Agent_Entities(max = 10, truth = true) {
+export function Agent_Entities(max = 10, truth = true): AgentEntities {
   if (Agent_Ready() === false) return [];
   const me = cl_entities[cl.viewentity];
   if (me === undefined || me === null) return [];
@@ -1983,17 +2147,17 @@ export function Agent_Entities(max = 10, truth = true) {
   los_start[1] = me.origin[1];
   los_start[2] = me.origin[2] + 22; // DEFAULT_VIEWHEIGHT
 
-  const list = [];
+  const list: AgentEntities = [];
   for (let i = 1; i < cl.num_entities; i++) {
     if (i === cl.viewentity) continue;
     const ent = cl_entities[i];
     if (ent === undefined || ent === null || ent.model === null) continue;
     if (ent.msgtime !== cl.mtime[0]) continue; // not in the latest update: out of view
-    let kind = Agent_ModelKind(ent);
+    let kind: string | null | undefined = Agent_ModelKind(ent);
     if (kind === "") continue;
 
     const ed = useTruth ? Agent_Edict(i) : null;
-    let hp = null;
+    let hp: number | null = null;
     if (kind === null) {
       // Brush entity: report doors, buttons and lifts at their centre
       if (ed === null) continue;
@@ -2036,7 +2200,13 @@ export function Agent_Entities(max = 10, truth = true) {
   return list;
 }
 
-function Agent_Describe(num, kind, pos, hp, check_los) {
+function Agent_Describe(
+  num: number,
+  kind: string | null,
+  pos: Vec3Read,
+  hp: number | null,
+  check_los: boolean,
+): AgentEntity {
   const dx = pos[0] - los_start[0];
   const dy = pos[1] - los_start[1];
   const dz = pos[2] - los_start[2];
@@ -2060,7 +2230,7 @@ function Agent_Describe(num, kind, pos, hp, check_los) {
   };
 }
 
-function Agent_EntityLine(e) {
+function Agent_EntityLine(e: AgentEntity): string {
   let s = "#" + e.id + " " + e.kind + " " + e.dist + "u yaw" +
     (e.yaw >= 0 ? "+" : "") + e.yaw;
   if (Math.abs(e.pitch) >= 5) {
@@ -2135,7 +2305,7 @@ const G_SLIME = 33; // '!' slime or lava
 const G_NONE = 32; // ' ' nothing to stand on, or not seen
 
 /** Glyph for an entity kind on the map tier; 0 for none. */
-function Agent_MapGlyph(kind) {
+function Agent_MapGlyph(kind: string): number {
   if (MONSTER_KINDS.has(kind)) return 77; // 'M'
   if (kind === "player") return 80; // 'P'
   if (kind === "gold_key" || kind === "silver_key") return 107; // 'k'
@@ -2152,7 +2322,13 @@ function Agent_MapGlyph(kind) {
 }
 
 /** The cell index of world point (x, y), or -1 outside the map. */
-function Agent_MapCell(n, x, y, cos, sin) {
+function Agent_MapCell(
+  n: number,
+  x: number,
+  y: number,
+  cos: number,
+  sin: number,
+): number {
   const R = (n - 1) / 2;
   const dx = x - map_me[0], dy = y - map_me[1];
   const fwd = dx * cos + dy * sin;
@@ -2165,7 +2341,13 @@ function Agent_MapCell(n, x, y, cos, sin) {
 
 // Marks the cells whose sample point lies in the box, flat, where the box
 // spans body height over the cell's floor. Returns how many it marked.
-function Agent_MapBox(n, mins, maxs, glyph, block) {
+function Agent_MapBox(
+  n: number,
+  mins: Vec3Read,
+  maxs: Vec3Read,
+  glyph: number,
+  block: boolean,
+): number {
   let marked = 0;
   for (let i = 0; i < n * n; i++) {
     if (map_x[i] < mins[0] || map_x[i] > maxs[0]) continue;
@@ -2182,7 +2364,7 @@ function Agent_MapBox(n, mins, maxs, glyph, block) {
 
 // Whether a player can see across from cell a to neighbour b: a world trace
 // at the higher of their two heights, so a ledge or a drop isn't a wall
-function Agent_MapOpen(a, b) {
+function Agent_MapOpen(a: number, b: number): boolean {
   const z = Math.max(map_z[a], map_z[b]);
   map_a[0] = map_x[a];
   map_a[1] = map_y[a];
@@ -2204,7 +2386,10 @@ function Agent_MapOpen(a, b) {
  * teleporters too, and brush entities get their kind. Returns null before a
  * level is loaded.
  */
-export function Agent_Map(size = MAP_DEFAULT_SIZE, truth = true) {
+export function Agent_Map(
+  size = MAP_DEFAULT_SIZE,
+  truth = true,
+): AgentMapView | null {
   const n = Agent_MapFill(size, truth);
   if (n === 0) return null;
   const centre = (n * n - 1) / 2;
@@ -2235,7 +2420,7 @@ export function Agent_Map(size = MAP_DEFAULT_SIZE, truth = true) {
  * map_state and map_glyph for an n x n grid and returns n, or 0 before a
  * level is loaded. A cell is drawn if MAP_REACHED is set in map_state.
  */
-function Agent_MapFill(size, truth) {
+function Agent_MapFill(size: number, truth: boolean): number {
   if (Agent_Ready() === false) return 0;
   const me = cl_entities[cl.viewentity];
   const world = cl.worldmodel;
@@ -2293,9 +2478,9 @@ function Agent_MapFill(size, truth) {
       }
 
       if (best !== -1) {
-        map_z[i] = graph.node_pos[best * 3 + 2];
+        map_z[i] = graph!.node_pos[best * 3 + 2]; // best is set only with a graph
         map_state[i] = MAP_NODE;
-        const f = graph.node_flags[best];
+        const f = graph!.node_flags[best];
         if ((f & NAV_NODE_SLIME) !== 0) map_glyph[i] = G_SLIME;
         else if ((f & NAV_NODE_WATER) !== 0) map_glyph[i] = G_WATER;
         else if (best_dz > MAP_STEP) map_glyph[i] = G_HIGH;
@@ -2427,7 +2612,7 @@ function Agent_MapFill(size, truth) {
 
 // The map as text: a header, then the rows with the blank rows above and
 // below and the blank columns on the left cut ('^' still marks you)
-function Agent_MapText(m) {
+function Agent_MapText(m: AgentMapView): string {
   let top = 0, bottom = m.rows.length;
   while (top < bottom && m.rows[top] === "") top++;
   while (bottom > top && m.rows[bottom - 1] === "") bottom--;
@@ -2444,7 +2629,7 @@ function Agent_MapText(m) {
   return s;
 }
 
-export function Agent_EventsSince(seq) {
+export function Agent_EventsSince(seq: number): string[] {
   const out = [];
   for (let i = Math.max(seq, event_seq - EVENT_MAX); i < event_seq; i++) {
     out.push(agent_events[i % EVENT_MAX]);
@@ -2458,10 +2643,23 @@ export function Agent_EventsSince(seq) {
  * format: 'text' | 'json' }. Text is the compact default; json returns an
  * object for programs.
  */
-export function Agent_Observe(opts = {}) {
+export function Agent_Observe(
+  opts: AgentObserveOpts & { format: "json" },
+): AgentObservation;
+export function Agent_Observe(
+  opts?: AgentObserveOpts & { format?: "text" },
+): string;
+export function Agent_Observe(
+  opts?: AgentObserveOpts,
+): string | AgentObservation;
+export function Agent_Observe(
+  opts: AgentObserveOpts = {},
+): string | AgentObservation {
   Agent_StatEvents();
   const max = opts.ents ?? 10;
-  const ents = max > 0 ? Agent_Entities(max, opts.truth !== false) : [];
+  const ents: AgentEntities = max > 0 ?
+    Agent_Entities(max, opts.truth !== false) :
+    [];
   const events = opts.events === false ? [] : Agent_EventsSince(event_read);
   if (opts.events !== false) event_read = event_seq;
   const status = Agent_StatusText();
@@ -2470,7 +2668,7 @@ export function Agent_Observe(opts = {}) {
     (typeof opts.map === "number" && opts.map > 0);
   const map = want_map ?
     Agent_Map(
-      opts.map === true ? MAP_DEFAULT_SIZE : opts.map,
+      typeof opts.map === "number" ? opts.map : MAP_DEFAULT_SIZE,
       opts.truth !== false,
     ) :
     null;
@@ -2497,7 +2695,7 @@ export function Agent_Observe(opts = {}) {
   return s;
 }
 
-const fnv = (h, x) => Math.imul(h ^ x, 16777619) >>> 0;
+const fnv = (h: number, x: number) => Math.imul(h ^ x, 16777619) >>> 0;
 const hash_time = new Float64Array(1);
 const hash_time_bits = new Int32Array(hash_time.buffer);
 
@@ -2507,15 +2705,15 @@ const hash_time_bits = new Int32Array(hash_time.buffer);
  * Two runs from the same seed and actions give the same hash. '' without a
  * local server.
  */
-export function Agent_StateHash() {
+export function Agent_StateHash(): string {
   if (sv.active !== true) return "";
   hash_time[0] = sv.time;
   let h = fnv(fnv(0x811c9dc5, hash_time_bits[0]), hash_time_bits[1]);
-  for (let i = 0; i < qcvm.pr_globals_int.length; i++) {
-    h = fnv(h, qcvm.pr_globals_int[i]);
+  for (let i = 0; i < qcvm.pr_globals_int!.length; i++) { // loaded with the server
+    h = fnv(h, qcvm.pr_globals_int![i]);
   }
   for (let e = 0; e < sv.num_edicts; e++) {
-    const ent = sv.edicts[e];
+    const ent = sv.edicts![e]; // sv.active
     h = fnv(h, ent.free === true ? 1 : 0);
     if (ent.free === true) continue;
     const fields = ent._intView;
@@ -2546,7 +2744,7 @@ const RL_ENT_FIELDS = 8;
 
 // Status fields: name, low, high. Stats are bytes or shorts on the wire.
 // deno-fmt-ignore -- a table reads better in rows
-const RL_STATUS = [
+const RL_STATUS: [string, number, number][] = [
   ["health", -200, 255], ["armor", 0, 255], ["ammo", 0, 255],
   ["shells", 0, 255], ["nails", 0, 255], ["rockets", 0, 255], ["cells", 0, 255],
   ["weapon", 0, 8], // 0 none, 1 axe ... 8 thunderbolt (WEAPON_NAMES order)
@@ -2568,7 +2766,7 @@ const RL_STATUS = [
 
 // Per entity slot, egocentric (forward along your yaw, left, up from the eye)
 // deno-fmt-ignore -- a table reads better in rows
-const RL_ENT = [
+const RL_ENT: [string, number, number][] = [
   ["present", 0, 1], ["class", 0, 16],
   ["forward", -2 * RL_COORD, 2 * RL_COORD], ["left", -2 * RL_COORD, 2 * RL_COORD],
   ["up", -2 * RL_COORD, 2 * RL_COORD], ["dist", 0, 4 * RL_COORD],
@@ -2608,7 +2806,7 @@ for (let i = 0; i < RL_MAP_GLYPHS.length; i++) {
 const RL_TURN = [-24, -12, -6, -3, -1, 0, 1, 3, 6, 12, 24]; // yaw degrees, + left
 const RL_LOOK = [-10, -5, 0, 5, 10]; // pitch degrees, + down
 // deno-fmt-ignore -- a table reads better in rows
-const RL_ACTION = [
+const RL_ACTION: [string, (string | number)[]][] = [
   ["move", ["none", "forward", "back"]],
   ["strafe", ["none", "moveleft", "moveright"]],
   ["turn", RL_TURN],
@@ -2642,12 +2840,12 @@ let rl_count = 0;
 const rl_eye = new Float32Array(3);
 const rl_end = new Float32Array(3);
 /** Model name -> rl class (RL_CLASSES index); 0 for models never listed. */
-const rl_model_class = new Map();
-const rl_buttons = new Set();
+const rl_model_class = new Map<string, number>();
+const rl_buttons = new Set<string>();
 
 // The rl layout for opts { ents, rays, map }: checked, not clamped, so a
 // spec and the vectors it describes always agree
-function Agent_RLLayout(opts) {
+function Agent_RLLayout(opts: AgentRLOpts): RLLayout {
   const ents = opts.ents ?? RL_DEFAULT_ENTS;
   const rays = opts.rays ?? RL_DEFAULT_RAYS;
   const map = opts.map ?? 0;
@@ -2666,7 +2864,7 @@ function Agent_RLLayout(opts) {
   return { ents, rays, map, truth: opts.truth !== false };
 }
 
-function Agent_RLSize(l) {
+function Agent_RLSize(l: RLLayout): number {
   return RL_STATUS.length + l.ents * RL_ENT_FIELDS + l.rays + l.map * l.map;
 }
 
@@ -2677,11 +2875,11 @@ function Agent_RLSize(l) {
  * nvec, and the meaning of each value) and the default reward weights.
  * Adapters build their spaces from it.
  */
-export function Agent_RLSpec(opts = {}) {
+export function Agent_RLSpec(opts: AgentRLOpts = {}) {
   const l = Agent_RLLayout(opts);
   const size = Agent_RLSize(l);
-  const fields = [];
-  const low = [], high = [];
+  const fields: Record<string, unknown>[] = [];
+  const low: number[] = [], high: number[] = [];
   let off = 0;
   for (const [name, lo, hi] of RL_STATUS) {
     fields.push({ name, offset: off++, size: 1 });
@@ -2741,7 +2939,7 @@ export function Agent_RLSpec(opts = {}) {
 
 // Fraction of the way from a to b a hull 0 world trace gets (1: clear; 0
 // from inside a wall). Leaves the trace in los_trace.
-function Agent_WorldTrace(from, to) {
+function Agent_WorldTrace(from: Vec3Read, to: Vec3Read): number {
   if (cl.worldmodel === null || cl.worldmodel.hulls === undefined) return 1;
   los_trace.allsolid = false;
   los_trace.startsolid = false;
@@ -2756,7 +2954,7 @@ function Agent_WorldTrace(from, to) {
   return los_trace.allsolid ? 0 : los_trace.fraction;
 }
 
-function Agent_RLClassOfKind(kind) {
+function Agent_RLClassOfKind(kind: string): number {
   if (MONSTER_KINDS.has(kind)) return 1;
   if (kind === "player") return 2;
   if (WEAPON_KINDS.has(kind)) return 3;
@@ -2778,8 +2976,8 @@ function Agent_RLClassOfKind(kind) {
   return 16;
 }
 
-function Agent_RLModelClass(ent) {
-  const name = ent.model.name;
+function Agent_RLModelClass(ent: entity_t): number {
+  const name = ent.model!.name; // callers skip entities with no model
   let c = rl_model_class.get(name);
   if (c === undefined) {
     const kind = Agent_ModelKind(ent);
@@ -2790,7 +2988,15 @@ function Agent_RLModelClass(ent) {
 }
 
 // Keeps the k nearest offers, sorted by distance
-function Agent_RLOffer(k, id, cls, x, y, z, hp) {
+function Agent_RLOffer(
+  k: number,
+  id: number,
+  cls: number,
+  x: number,
+  y: number,
+  z: number,
+  hp: number,
+) {
   const d = Math.hypot(x - rl_eye[0], y - rl_eye[1], z - rl_eye[2]);
   if (rl_count === k && (k === 0 || d >= rl_d[k - 1])) return;
   let j = rl_count < k ? rl_count++ : k - 1;
@@ -2814,7 +3020,7 @@ function Agent_RLOffer(k, id, cls, x, y, z, hp) {
 
 // The k nearest entities into rl_*: what Agent_Entities lists, without
 // allocating
-function Agent_RLGather(k, use_truth) {
+function Agent_RLGather(k: number, use_truth: boolean) {
   rl_count = 0;
   if (k === 0) return;
   for (let i = 1; i < cl.num_entities; i++) {
@@ -2877,7 +3083,7 @@ function Agent_RLGather(k, use_truth) {
 }
 
 // Fills rl_obs for layout l (zeros before a level is loaded)
-function Agent_RLFill(l) {
+function Agent_RLFill(l: RLLayout): Float32Array {
   const size = Agent_RLSize(l);
   if (rl_obs.length !== size) rl_obs = new Float32Array(size);
   const o = rl_obs;
@@ -2996,12 +3202,12 @@ function Agent_RLFill(l) {
  * its layout), without advancing the game or reading the event log. The
  * array is reused by the next rl call: copy it (slice()) to keep it.
  */
-export function Agent_RLObserve(opts = {}) {
+export function Agent_RLObserve(opts: AgentRLOpts = {}): Float32Array {
   return Agent_RLFill(Agent_RLLayout(opts));
 }
 
 // Sets the buttons, look and impulse of an rl action vector
-function Agent_RLAct(action) {
+function Agent_RLAct(action: ArrayLike<number>) {
   if (action === null || typeof action !== "object") {
     throw new Error("rl: action must be " + RL_ACTION.length + " integers");
   }
@@ -3045,11 +3251,19 @@ function Agent_RLAct(action) {
  * how the episode ended: "died", "level done", "level changed" (to another
  * map) or "level restarted"; "" while it runs. obs is reused (Agent_RLObserve).
  */
-export function Agent_RLStep(action, tics = RL_DEFAULT_TICS, opts = {}) {
+export function Agent_RLStep(
+  action: ArrayLike<number>,
+  tics = RL_DEFAULT_TICS,
+  opts: AgentRLOpts = {},
+): Promise<AgentRLResult> {
   return Agent_Serial(() => Agent_RLStepNow(action, tics, opts));
 }
 
-async function Agent_RLStepNow(action, tics, opts) {
+async function Agent_RLStepNow(
+  action: ArrayLike<number>,
+  tics: number,
+  opts: AgentRLOpts,
+): Promise<AgentRLResult> {
   if (agent_mode !== "lockstep") {
     throw new Error('rl_step needs lockstep mode: attach("lockstep") first');
   }
@@ -3058,7 +3272,8 @@ async function Agent_RLStepNow(action, tics, opts) {
     throw new Error("rl_step: tics must be an integer 0-" + RL_MAX_TICS);
   }
   const w = opts.reward ?? RL_REWARD;
-  const weight = (k) => typeof w[k] === "number" ? w[k] : RL_REWARD[k];
+  const weight = (k: keyof typeof RL_REWARD): number =>
+    typeof w[k] === "number" ? w[k] : RL_REWARD[k];
   if (Agent_Loading()) await Agent_Settle();
   if (Agent_Ready() === false) throw new Error("rl_step: no game running");
   Agent_RLAct(action);
@@ -3124,18 +3339,23 @@ export const SCREEN_MIN = 16;
 export const SCREEN_MAX = 1920;
 
 /** The canvas the screen tier draws into, reused across calls */
-let screen_canvas = null;
-let screen_ctx = null;
+let screen_canvas: HTMLCanvasElement | null = null;
+let screen_ctx: CanvasRenderingContext2D | null = null;
 
 // A size in pixels, clamped, or def when it isn't a number
-function Agent_ScreenClamp(size, def) {
+function Agent_ScreenClamp(size: number, def: number): number {
   if (!Number.isFinite(size)) return def;
   return Math.max(SCREEN_MIN, Math.min(SCREEN_MAX, Math.floor(size)));
 }
 
 // Draws the current view (3D canvas, then the overlay unless null) scaled to
 // w x h into the reused canvas, and returns its context
-function Agent_ScreenDraw(gl_canvas, overlay_canvas, w, h) {
+function Agent_ScreenDraw(
+  gl_canvas: HTMLCanvasElement,
+  overlay_canvas: HTMLCanvasElement | null,
+  w: number,
+  h: number,
+): CanvasRenderingContext2D {
   SCR_UpdateScreen(); // draw now, so the WebGL buffer is still readable
   if (screen_canvas === null) {
     screen_canvas = gl_canvas.ownerDocument.createElement("canvas");
@@ -3143,15 +3363,15 @@ function Agent_ScreenDraw(gl_canvas, overlay_canvas, w, h) {
   }
   if (screen_canvas.width !== w) screen_canvas.width = w;
   if (screen_canvas.height !== h) screen_canvas.height = h;
-  screen_ctx.drawImage(gl_canvas, 0, 0, w, h);
+  screen_ctx!.drawImage(gl_canvas, 0, 0, w, h); // set with the canvas above
   if (overlay_canvas !== null) {
-    screen_ctx.drawImage(overlay_canvas, 0, 0, w, h);
+    screen_ctx!.drawImage(overlay_canvas, 0, 0, w, h);
   }
-  return screen_ctx;
+  return screen_ctx!;
 }
 
 // The height that keeps the view's aspect at width w, clamped like a width
-function Agent_ScreenHeight(gl_canvas, w) {
+function Agent_ScreenHeight(gl_canvas: HTMLCanvasElement, w: number): number {
   return Agent_ScreenClamp(
     Math.round(w * gl_canvas.height / gl_canvas.width),
     w,
@@ -3165,12 +3385,12 @@ function Agent_ScreenHeight(gl_canvas, w) {
  * image. This is for adapters (MCP) that return it as an image.
  */
 export function Agent_Screenshot(
-  gl_canvas,
-  overlay_canvas,
+  gl_canvas: HTMLCanvasElement,
+  overlay_canvas: HTMLCanvasElement | null,
   width = 320,
   type = "image/jpeg",
   quality = 0.7,
-) {
+): string {
   const w = Math.max(32, Agent_ScreenClamp(width, 320));
   Agent_ScreenDraw(
     gl_canvas,
@@ -3178,7 +3398,7 @@ export function Agent_Screenshot(
     w,
     Agent_ScreenHeight(gl_canvas, w),
   );
-  return screen_canvas.toDataURL(type, quality);
+  return screen_canvas!.toDataURL(type, quality); // Agent_ScreenDraw made it
 }
 
 /**
@@ -3189,8 +3409,8 @@ export function Agent_Screenshot(
  * returns a new array (getImageData allocates it).
  */
 export function Agent_ScreenRGBA(
-  gl_canvas,
-  overlay_canvas,
+  gl_canvas: HTMLCanvasElement,
+  overlay_canvas: HTMLCanvasElement | null,
   width = 84,
   height = 0,
 ) {
