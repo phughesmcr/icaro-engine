@@ -1,3 +1,4 @@
+/// <reference lib="dom" />
 // Target-neutral CD/BGM music port (docs/architecture-plan.md step 11, P3).
 // Core sound/cmd/cvar/pak/umx hooks register into audio_port; browser
 // cd_audio.ts registers its playback driver here so cl_parse.ts and other
@@ -21,6 +22,17 @@ export interface SoundCallbacks {
   onUnblockSound?: () => void;
 }
 
+/**
+ * snd_umx.c probe_umx's result: the music in a .umx file's bytes is
+ * bytes.subarray(offset, offset + size), in the format type names ("it",
+ * "s3m", "xm", "mod", "wav" or "mp2").
+ */
+export interface UMXMusic {
+  type: string;
+  offset: number;
+  size: number;
+}
+
 export interface AudioPort {
   conPrintf: (fmt: string, ...args: unknown[]) => void;
   conDPrintf: (fmt: string, ...args: unknown[]) => void;
@@ -34,10 +46,10 @@ export interface AudioPort {
   comCheckParm: (parm: string) => number;
   getLooseFileBasePaths: () => readonly string[];
   bgmvolume: { value: number };
-  getAudioContext: () => unknown;
-  getMasterGain: () => unknown;
+  getAudioContext: () => AudioContext | null;
+  getMasterGain: () => GainNode | null;
   setSoundCallbacks: (cbs: SoundCallbacks) => void;
-  umxFindMusic: (bytes: Uint8Array) => unknown;
+  umxFindMusic: (bytes: Uint8Array) => UMXMusic | null;
 }
 
 export interface AudioDriver {
