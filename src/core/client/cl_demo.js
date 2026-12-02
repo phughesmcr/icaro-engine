@@ -13,7 +13,6 @@ import { svc_disconnect, svc_nop } from "../protocol_defs.ts";
 import { VectorCopy } from "../mathlib.ts";
 import { ca_connected, ca_disconnected, cl, cls, SIGNONS } from "./client.js";
 import { Host_Error } from "../host.js";
-import { Host_Cmd_SetClientHooks } from "../host_cmd.js";
 import { NET_GetMessage } from "../net_main.js";
 import { COM_EnsureFile, COM_FindFile } from "../pak.js";
 import { UD_KeepDemo } from "../../platform/storage_port.ts";
@@ -485,5 +484,3 @@ export function CL_TimeDemo_f() {
   cls.td_startframe = host_timing.host_framecount;
   cls.td_lastframe = -1; // get a new message this frame
 }
-
-Host_Cmd_SetClientHooks({ CL_StopPlayback });

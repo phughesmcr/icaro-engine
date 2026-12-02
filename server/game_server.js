@@ -31,7 +31,6 @@ import {
 import { Cvar_RegisterVariable } from "../src/core/cvar.js";
 import { quakeGame } from "../src/games/quake/game.js";
 import { server_context } from "../src/core/server_context.ts";
-import { ca_dedicated, cls } from "../src/core/client/client.js";
 import { Memory_Init } from "../src/core/zone.ts";
 import { PR_Init } from "../src/core/pr_edict.js";
 import {
@@ -391,8 +390,8 @@ async function Host_Init_Server() {
   Cmd_Init(quakeGame.defaultCfg);
   Host_InitCommands(quakeGame); // Register prespawn, spawn, begin commands
 
-  // Set dedicated server mode - this prevents Host_Map_f from connecting a local client
-  cls.state = ca_dedicated;
+  // Dedicated: no ClientHost (client_host.ts) is installed, so Host_Map_f
+  // connects no local client, and no client module loads
   // No renderer and no client: models load without client assets
   // (docs/engine-interfaces.md 2.2; was r_scene.isDedicated)
   Mod_SetLoadClientAssets(false);

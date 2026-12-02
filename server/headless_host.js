@@ -355,7 +355,7 @@ export async function headless_init(opts = {}) {
 
   // No renderer (decision 4): no draw data, external skins, .lit or MD5
   Mod_SetLoadClientAssets(false);
-  CL_Host_Register({
+  const clhost = CL_Host_Register({
     vid,
     renderer: null,
     // Quake's client half: its menus, HUD and temp entities
@@ -378,7 +378,11 @@ export async function headless_init(opts = {}) {
     },
   });
 
-  await Host_Init({ argv, argc: argv.length, basedir: "" }, quakeGame);
+  await Host_Init(
+    { argv, argc: argv.length, basedir: "" },
+    quakeGame,
+    clhost,
+  );
 
   // quake.rc ends in startdemos; as with +map, the demo loop never starts
   cls.demonum = -1;

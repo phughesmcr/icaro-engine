@@ -79,43 +79,17 @@ import {
 } from "./server/server.ts";
 import { server_context } from "./server_context.ts";
 import { SV_BroadcastPrintf } from "./server/sv_send.ts";
-import { ca_connected, cl, cls } from "./client/client.js";
+import {
+  ca_connected,
+  ca_disconnected,
+  client_host_state,
+} from "./client_host.ts";
+import { game_client_state } from "./game_client.ts";
 import { Host_InitCommands, Host_MaybeOfferContinue } from "./host_cmd.js";
 import { host_state, host_timing } from "./host_state.ts";
 import { qcvm } from "./progs_state.ts";
 import { key_state } from "./key_state.ts";
 import { com_args_state } from "./com_args_state.ts";
-
-// Client host hooks registered by cl_host.js (browser/headless client) so the
-// dedicated server never imports client, renderer, or Three.js modules.
-let _clientHooks = {
-  clearMemory: null,
-  initPreLocal: null,
-  loadWad: null,
-  initMenus: null,
-  initParticles: null,
-  initClient: null,
-  beforeFrame: null,
-  sendCmd: null,
-  accumulateCmd: null,
-  readFromServer: null,
-  isXRActive: null,
-  renderFrame: null,
-  updateAudio: null,
-  endLoadingPlaque: null,
-  disconnect: null,
-  nextDemo: null,
-  onServerShutdown: null,
-  shutdownClient: null,
-};
-
-/**
- * Registers client lifecycle and frame hooks with host.js (called by
- * cl_host.js and client modules).
- */
-export function Host_SetClientHooks(hooks) {
-  _clientHooks = { ..._clientHooks, ...hooks };
-}
 
 // A server can always be started, even if the system started out as a client
 // to a remote system.
@@ -203,12 +177,13 @@ export { SV_BroadcastPrintf, SV_ClientPrintf } from "./server/sv_send.ts";
  */
 export function Host_ClearMemory() {
   Con_DPrintf("Clearing memory\n");
-  if (_clientHooks.clearMemory !== null) _clientHooks.clearMemory();
+  const clhost = client_host_state.host;
+  if (clhost !== null) clhost.clearMemory();
   Mod_ClearAll();
 
   // JS doesn't have hunk memory to free (GC handles it)
 
-  cls.signon = 0;
+  if (clhost !== null) clhost.cls.signon = 0;
 
   // Clear sv and cl structures - in JS we reset key fields
   // sv is reset in SV_SpawnServer via Object.assign
@@ -286,7 +261,9 @@ export function Host_FindMaxClients() {
     svs.clients[i] = new client_t();
   }
 
-  cls.state = 1; // ca_disconnected
+  // C sets ca_dedicated here for -dedicated; with no client there's no cls
+  const clhost = client_host_state.host;
+  if (clhost !== null) clhost.cls.state = ca_disconnected;
 
   if (svs.maxclients > 1) {
     Cvar_SetValue("deathmatch", 1.0);
@@ -300,23 +277,27 @@ export function Host_FindMaxClients() {
 /**
  * game is the game module (GameModule, game_module.ts) the entry point
  * passes: Icaro's addition to the C signature, where the game was linked in.
+ * clhost is the engine client (ClientHost, client_host.ts, which
+ * CL_Host_Register makes), or null for a host with no client.
  * @param {import("./game_module.ts").GameModule} game
+ * @param {import("./client_host.ts").ClientHost | null} clhost
  */
-export async function Host_Init(parms, game) {
+export async function Host_Init(parms, game, clhost = null) {
   host_state.host_parms = parms;
   server_context.game = game;
+  client_host_state.host = clhost;
 
   Memory_Init();
   Cbuf_Init();
   Cmd_Init(game.defaultCfg);
-  if (_clientHooks.initPreLocal !== null) _clientHooks.initPreLocal();
+  if (clhost !== null) clhost.initPreLocal();
   COM_Init(); // registers "registered" and runs COM_CheckRegistered
   Host_InitLocal(game);
 
   Con_Printf("Icaro Engine Version 1.09\n");
   Con_Printf("Exe: icaro-engine (JavaScript/Three.js)\n");
 
-  if (_clientHooks.loadWad !== null) _clientHooks.loadWad();
+  if (clhost !== null) clhost.loadWad();
 
   Key_Init();
   Con_Init();
@@ -324,12 +305,13 @@ export async function Host_Init(parms, game) {
   // Wire up the real console print functions so all modules use the actual console
   Con_SetPrintFunctions(RealConPrintf, RealConDPrintf);
 
-  if (_clientHooks.initMenus !== null) _clientHooks.initMenus();
+  // M_Init: the game client's menus
+  const client = game_client_state.client;
+  if (clhost !== null && client !== null) client.initMenus();
   PR_Init(game.progs);
   Mod_Init();
   NET_Init();
   SV_Init();
-  if (_clientHooks.initParticles !== null) _clientHooks.initParticles();
 
   // Wire up cvar server broadcast callback
   Cvar_SetServerBroadcast(function (msg) {
@@ -355,8 +337,8 @@ export async function Host_Init(parms, game) {
     Con_Printf("Warning: gfx/colormap.lmp not found\n");
   }
 
-  if (_clientHooks.initClient !== null) {
-    await _clientHooks.initClient({
+  if (clhost !== null) {
+    await clhost.initClient({
       host_basepal: host_state.host_basepal,
       host_colormap: host_state.host_colormap,
       getHostTime: () => host_timing.host_time,
@@ -521,7 +503,8 @@ function _Host_Frame_Internal(time) {
   }
 
   // allow mice, external controllers, and touch controls to update
-  if (_clientHooks.beforeFrame !== null) _clientHooks.beforeFrame();
+  const clhost = client_host_state.host;
+  if (clhost !== null) clhost.beforeFrame();
 
   // process console commands
   Cbuf_Execute();
@@ -545,8 +528,8 @@ function _Host_Frame_Internal(time) {
     host_timing.host_netframetime = host_timing.host_frametime;
 
     // if running the server locally, make intentions now
-    if (sv.active && _clientHooks.sendCmd !== null) {
-      _clientHooks.sendCmd();
+    if (sv.active && clhost !== null) {
+      clhost.sendCmd();
     }
 
     // server operations
@@ -559,8 +542,8 @@ function _Host_Frame_Internal(time) {
 
     // if running the server remotely, send intentions now after
     // the incoming messages have been read
-    if (!sv.active && _clientHooks.sendCmd !== null) {
-      _clientHooks.sendCmd();
+    if (!sv.active && clhost !== null) {
+      clhost.sendCmd();
     }
   } else {
     _Host_NetFrame();
@@ -569,8 +552,8 @@ function _Host_Frame_Internal(time) {
   host_timing.host_time += host_timing.host_frametime;
 
   // fetch results from server
-  if (cls.state === ca_connected && _clientHooks.readFromServer !== null) {
-    _clientHooks.readFromServer();
+  if (clhost !== null && clhost.cls.state === ca_connected) {
+    clhost.readFromServer();
   }
 
   // update video
@@ -578,8 +561,8 @@ function _Host_Frame_Internal(time) {
     host_speeds_time1 = Sys_FloatTime();
   }
 
-  if (_clientHooks.renderFrame !== null) {
-    _clientHooks.renderFrame(host_maxfps.value);
+  if (clhost !== null) {
+    clhost.renderFrame(host_maxfps.value);
   }
 
   if (host_speeds.value !== 0) {
@@ -587,8 +570,8 @@ function _Host_Frame_Internal(time) {
   }
 
   // update audio
-  if (_clientHooks.updateAudio !== null) {
-    _clientHooks.updateAudio();
+  if (clhost !== null) {
+    clhost.updateAudio();
   }
 
   if (host_speeds.value !== 0) {
@@ -641,14 +624,22 @@ export function Host_NetTickTime(accum, interval) {
  * the single loop, so it runs as fast as WinQuake's.
  */
 function _Host_IsXRActive() {
-  return _clientHooks.isXRActive !== null && _clientHooks.isXRActive() === true;
+  const clhost = client_host_state.host;
+  return clhost !== null && clhost.isXRActive() === true;
+}
+
+/** cls.timedemo, false with no client */
+function _Host_TimeDemo() {
+  const clhost = client_host_state.host;
+  return clhost !== null && clhost.cls.timedemo === true;
 }
 
 function Host_UpdateNetInterval() {
   const maxfps = host_maxfps.value;
   let interval = 0;
   if (
-    cls.timedemo !== true && (maxfps > 72 || maxfps <= 0 || _Host_IsXRActive())
+    _Host_TimeDemo() === false &&
+    (maxfps > 72 || maxfps <= 0 || _Host_IsXRActive())
   ) {
     interval = HOST_NETINTERVAL;
   }
@@ -683,7 +674,7 @@ export function _Host_FilterTime(time) {
     // QuakeSpasm clamps it to 10 or more)
     // This prevents packets from flooding out and keeps physics consistent
     if (
-      cls.timedemo !== true &&
+      _Host_TimeDemo() === false &&
       host_timing.realtime - oldrealtime < 1.0 / Math.max(10, host_maxfps.value)
     ) {
       return false; // framerate is too high
@@ -752,9 +743,8 @@ export function _Host_NetFrame() {
     host_timing.host_netinterval,
   );
   if (tick === 0) {
-    if (
-      _clientHooks.accumulateCmd !== null && _clientHooks.accumulateCmd()
-    ) {
+    const clhost = client_host_state.host;
+    if (clhost !== null && clhost.accumulateCmd()) {
       host_lookframetime = 0;
     } else {
       host_lookframetime += host_timing.host_frametime;
@@ -806,11 +796,12 @@ export function _Host_NetFrame() {
 
 // CL_SendCmd with host_frametime set to lookframetime
 function _Host_SendCmd(lookframetime) {
-  if (_clientHooks.sendCmd === null) return;
+  const clhost = client_host_state.host;
+  if (clhost === null) return;
   const renderframetime = host_timing.host_frametime;
   host_timing.host_frametime = lookframetime;
   try {
-    _clientHooks.sendCmd();
+    clhost.sendCmd();
   } finally {
     host_timing.host_frametime = renderframetime;
   }
@@ -841,8 +832,9 @@ export function Host_Error(error, ...args) {
   // doesn't end the program (host_guard.js carries on), and a flag left set
   // would make the next Host_Error fatal
   try {
-    if (_clientHooks.endLoadingPlaque !== null) {
-      _clientHooks.endLoadingPlaque(); // reenable screen updates
+    const clhost = client_host_state.host;
+    if (clhost !== null) {
+      clhost.endLoadingPlaque(); // reenable screen updates
     }
 
     Con_Printf("Host_Error: " + message + "\n");
@@ -851,9 +843,11 @@ export function Host_Error(error, ...args) {
       Host_ShutdownServer(false);
     }
 
-    if (_clientHooks.disconnect !== null) _clientHooks.disconnect();
-    cls.demonum = -1;
-    cl.intermission = 0; // johnfitz (QuakeSpasm/Ironwail) -- for errors during intermissions (changelevel with no map found, etc.)
+    if (clhost !== null) {
+      clhost.CL_Disconnect();
+      clhost.cls.demonum = -1;
+      clhost.cl.intermission = 0; // johnfitz (QuakeSpasm/Ironwail) -- for errors during intermissions (changelevel with no map found, etc.)
+    }
   } finally {
     host_error_reentrancy = false;
   }
@@ -883,10 +877,13 @@ export function Host_EndGame(format, ...args) {
     Host_ShutdownServer(false);
   }
 
-  if (cls.demonum !== -1) {
-    if (_clientHooks.nextDemo !== null) _clientHooks.nextDemo();
-  } else {
-    if (_clientHooks.disconnect !== null) _clientHooks.disconnect();
+  const clhost = client_host_state.host;
+  if (clhost !== null) {
+    if (clhost.cls.demonum !== -1) {
+      clhost.CL_NextDemo();
+    } else {
+      clhost.CL_Disconnect();
+    }
   }
 
   // Throw to unwind the call stack back to Host_Frame (like C's longjmp)
@@ -920,8 +917,9 @@ export function Host_ShutdownServer(crash) {
   sv.active = false;
 
   // stop all client sounds immediately
-  if (cls.state === ca_connected && _clientHooks.disconnect !== null) {
-    _clientHooks.disconnect();
+  const clhost = client_host_state.host;
+  if (clhost !== null && clhost.cls.state === ca_connected) {
+    clhost.CL_Disconnect();
   }
 
   // flush any pending messages - like the score!!!
@@ -975,8 +973,8 @@ export function Host_ShutdownServer(crash) {
   Object.assign(sv, new (sv.constructor)());
 
   // Web addition: a room hosted in this browser ends with its server
-  if (_clientHooks.onServerShutdown !== null) {
-    _clientHooks.onServerShutdown();
+  if (clhost !== null) {
+    clhost.onServerShutdown();
   }
 }
 
@@ -1029,8 +1027,9 @@ export function Host_Shutdown() {
   host_state.host_initialized = false;
 
   // Shutdown subsystems in reverse order
-  if (_clientHooks.shutdownClient !== null) {
-    _clientHooks.shutdownClient();
+  const clhost = client_host_state.host;
+  if (clhost !== null) {
+    clhost.shutdownClient();
   }
   NET_Shutdown();
   LOC_Shutdown(); // Ironwail host.c

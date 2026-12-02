@@ -333,7 +333,7 @@ async function main() {
     // The Renderer port (docs/engine-interfaces.md 2.5), plus the three.js
     // camera and scene for WebXR. Not `renderer`: that is vid.js's device.
     const browserRenderer = R_CreateBrowserRenderer();
-    CL_Host_Register({
+    const clhost = CL_Host_Register({
       vid,
       renderer: browserRenderer.renderer,
       // Quake's client half: its menus, HUD and temp entities
@@ -364,7 +364,7 @@ async function main() {
     // value is loaded before the config runs
     Cvar_RegisterVariable(webmcp);
 
-    await Host_Init(parms, quakeGame);
+    await Host_Init(parms, quakeGame, clhost);
     UD_Init();
 
     // Remove loading overlay

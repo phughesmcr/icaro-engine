@@ -1,16 +1,15 @@
 // Client half of WinQuake/host.c and host_cmd.c (step 6, S2/S3).
-// Registers client init, frame, shutdown, and command hooks with host.js and
-// host_cmd.js so dedicated servers (server/game_server.js) do not pull in the
-// client, renderer, or Three.js. Browser-only platform modules are passed in by
-// the entry point (main.js) via CL_Host_Register(), with the game's client
-// half (platform.game: its GameClient and temp entities), which this module
-// never imports.
+// Makes the ClientHost (client_host.ts): the client init, frame, shutdown and
+// command calls host.js, host_cmd.js and cmd.js make, which the entry point
+// passes to Host_Init, so dedicated servers (server/game_server.js) do not
+// pull in the client, renderer, or Three.js. Browser-only platform modules are
+// passed in by the entry point (main.js) via CL_Host_Register(), with the
+// game's client half (platform.game: its GameClient and temp entities), which
+// this module never imports.
 
 import { COM_CheckParm, Con_Printf, Q_atof } from "../common.js";
-import { Cmd_SetClientCallbacks } from "../cmd.js";
 import { Cvar_RegisterVariable } from "../cvar.js";
 import { vid_dprcap, vid_vsync } from "../../platform/vid_state.ts";
-import { clc_stringcmd } from "../protocol_defs.ts";
 import { COM_LoadFile } from "../pak.js";
 import { W_LoadWadFile } from "../wad.ts";
 import { Key_SetExternals } from "../keys.js";
@@ -26,7 +25,7 @@ import {
   NET_QueryRooms,
   NET_RoomURL,
 } from "../net_main.js";
-import { ca_connected, cl, cls, SIGNONS } from "./client.js";
+import { cl, cls, SIGNONS } from "./client.js";
 import {
   cl_color,
   CL_DecayLights,
@@ -78,15 +77,14 @@ import { Fog_Init } from "../gl_fog.js";
 import { vec3_origin, VectorCopy } from "../mathlib.ts";
 import { cl_frame, cl_listener, cl_world } from "./cl_frame.js";
 import { cl_state } from "./cl_state.ts";
-import { Host_SetClientHooks } from "../host.js";
-import { Host_Cmd_SetClientHooks } from "../host_cmd.js";
 import { com_args_state } from "../com_args_state.ts";
 import { game_client_state } from "../game_client.ts";
 
 function noop() {}
 
 /**
- * Registers the client host hooks with host.js and host_cmd.js.
+ * Binds the client to the renderer, sound and the game's client half, and
+ * returns the ClientHost (client_host.ts) the entry point passes to Host_Init.
  * `platform` carries the browser-only modules supplied by main.js (or defaults
  * to no-ops when omitted). `platform.renderer` is the Renderer port
  * (docs/engine-interfaces.md 2.5), or null for a host that draws nothing
@@ -95,6 +93,7 @@ function noop() {}
  * engine calls for menus and the HUD, and protocol.tempEntities parses the
  * game's temp entities. Without one there are no menus, HUD or temp
  * entities.
+ * @returns {import("../client_host.ts").ClientHost}
  */
 export function CL_Host_Register(platform = {}) {
   const vid = platform.vid ?? { width: 640, height: 480, fullbright: 0 };
@@ -155,25 +154,13 @@ export function CL_Host_Register(platform = {}) {
     }) :
     null;
 
-  Host_Cmd_SetClientHooks({
-    cl_color,
+  return {
+    cls,
+    cl,
     cl_name,
-    CL_Disconnect,
-    CL_EstablishConnection,
-    CL_NextDemo,
-    CL_StopPlayback,
-    ...(autosave !== null ?
-      {
-        Autosave_Consume: autosave.Autosave_Consume,
-        Autosave_OfferDecision: autosave.Autosave_OfferDecision,
-        Autosave_ReadMeta: autosave.Autosave_ReadMeta,
-        AUTOSAVE_SLOT: autosave.AUTOSAVE_SLOT,
-        Autosave_WriteMeta: autosave.Autosave_WriteMeta,
-      } :
-      {}),
-  });
+    cl_color,
+    autosave,
 
-  Host_SetClientHooks({
     clearMemory: () => {
       if (renderer !== null) renderer.session.clearMemory(); // D_FlushCaches
     },
@@ -191,11 +178,6 @@ export function CL_Host_Register(platform = {}) {
       } else {
         Con_Printf("Warning: gfx.wad not found in pak\n");
       }
-    },
-
-    initMenus: () => {
-      const client = game_client_state.client;
-      if (client !== null) client.initMenus();
     },
 
     initClient: async ({
@@ -242,12 +224,6 @@ export function CL_Host_Register(platform = {}) {
       if (client !== null) client.initHud();
       CL_Init();
       IN_Init();
-
-      // Wire cmd.js to client state for Cmd_ForwardToServer
-      Cmd_SetClientCallbacks({
-        getClientState: () => ({ cls: cls, ca_connected: ca_connected }),
-        clc_stringcmd: clc_stringcmd,
-      });
 
       // Wire cross-module externals
       Con_SetExternals({
@@ -331,14 +307,6 @@ export function CL_Host_Register(platform = {}) {
       SCR_EndLoadingPlaque();
     },
 
-    disconnect: () => {
-      CL_Disconnect();
-    },
-
-    nextDemo: () => {
-      CL_NextDemo();
-    },
-
     onServerShutdown: () => {
       RTCLobby_ServerShutdown();
     },
@@ -350,5 +318,10 @@ export function CL_Host_Register(platform = {}) {
       if (renderer !== null) renderer.shutdown();
       VID_Shutdown();
     },
-  });
+
+    CL_Disconnect,
+    CL_EstablishConnection,
+    CL_NextDemo,
+    CL_StopPlayback,
+  };
 }

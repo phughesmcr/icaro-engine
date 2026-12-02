@@ -7,6 +7,7 @@ const { Mod_FindName, mod_brush, mod_alias } = await import(
 );
 const { sv } = await import("../src/core/server/server.ts");
 const { cls } = await import("../src/core/client/client.js");
+const { TC_BindClientHost } = await import("./client_host_bind.js");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {
@@ -23,6 +24,8 @@ Deno.test("remote client state changes invalidate map-owned models", () => {
   const oldBrushNeedload = brush.needload;
   const oldAliasType = alias.type;
   const oldAliasNeedload = alias.needload;
+  // Host_ClearMemory clears the signon of the client Host_Init installs
+  const unbind = TC_BindClientHost();
 
   try {
     brush.type = mod_brush;
@@ -45,6 +48,7 @@ Deno.test("remote client state changes invalidate map-owned models", () => {
     assertEqual(brush.needload, false, "local brush cache retention");
     assertEqual(cls.signon, 3, "local host memory retention");
   } finally {
+    unbind();
     sv.active = oldActive;
     cls.signon = oldSignon;
     brush.type = oldBrushType;

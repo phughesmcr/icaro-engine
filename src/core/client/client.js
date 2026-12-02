@@ -15,10 +15,19 @@ import {
 import { INPUT_RegisterPort } from "../../platform/input_port.ts";
 import { packet_entities_t } from "../protocol_defs.ts";
 import { sizebuf_t } from "../common.js";
+import { ca_connected, ca_disconnected, MAX_DEMOS } from "../client_host.ts";
 
 export { dlight_t, efrag_t, entity_t, MAX_DLIGHTS, MAX_VISEDICTS };
 
-export const SIGNONS = 4; // signon messages to receive before connected
+// client.h's connection states, SIGNONS and MAX_DEMOS live in client_host.ts,
+// which the host reads them from without importing the client
+export {
+  ca_connected,
+  ca_dedicated,
+  ca_disconnected,
+  MAX_DEMOS,
+  SIGNONS,
+} from "../client_host.ts";
 
 // Deliberate deviation: the limits below are raised to Ironwail's values
 // (id: MAX_BEAMS 24, MAX_TEMP_ENTITIES 64, MAX_STATIC_ENTITIES 128,
@@ -29,7 +38,6 @@ export const MAX_TEMP_ENTITIES = 256; // lightning bolts, etc
 export const MAX_STATIC_ENTITIES = 4096; // torches, etc
 
 export const MAX_MAPSTRING = 2048;
-export const MAX_DEMOS = 8;
 export const MAX_DEMONAME = 16;
 
 export const NAME_LENGTH = 64;
@@ -40,11 +48,6 @@ export const CSHIFT_DAMAGE = 1;
 export const CSHIFT_BONUS = 2;
 export const CSHIFT_POWERUP = 3;
 export const NUM_CSHIFTS = 4;
-
-// cactive_t -- connection state
-export const ca_dedicated = 0; // a dedicated server with no ability to start a client
-export const ca_disconnected = 1; // full screen console with no connection
-export const ca_connected = 2; // valid netcon, talking to a server
 
 export class usercmd_t {
   constructor() {

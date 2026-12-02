@@ -32,6 +32,7 @@ function assertEqual(actual, expected, message) {
 // Collects Con_Printf output, formatted the way console.js does
 const printed = [];
 const consolejs = await import("../src/core/console.js");
+const { TC_BindClientHost } = await import("./client_host_bind.js");
 common.Con_SetPrintFunctions(
   (fmt, ...args) =>
     printed.push(
@@ -115,6 +116,8 @@ Deno.test("G9: the view* commands step a viewthing through its model frames", ()
   const oldStrings = qcvm.pr_strings_data;
   const oldNumEdicts = server.sv.num_edicts;
   const oldPrecache = client.cl.model_precache[3];
+  // the commands read cl.model_precache through the ClientHost
+  const unbind = TC_BindClientHost();
   try {
     // no edicts: C prints a message and does nothing
     server.sv.num_edicts = 0;
@@ -205,6 +208,7 @@ Deno.test("G9: the view* commands step a viewthing through its model frames", ()
     progs.PR_SetStringsData(oldStrings);
     server.sv.num_edicts = oldNumEdicts;
     client.cl.model_precache[3] = oldPrecache;
+    unbind();
   }
 });
 

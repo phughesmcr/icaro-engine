@@ -9,6 +9,7 @@ await import("../src/render/gl_rsurf.js");
 const view = await import("../src/core/client/view.js");
 const { scr_viewsize } = await import("../src/core/client/gl_screen.js");
 const { CL_Disconnect } = await import("../src/core/client/cl_main.js");
+const { TC_BindClientHost } = await import("./client_host_bind.js");
 const { Chase_Init, Chase_Update } = await import(
   "../src/core/client/chase.js"
 );
@@ -336,6 +337,8 @@ Deno.test("CL_KeepaliveMessage reads queued datagrams and sends a nop", () => {
 Deno.test("CL_KeepaliveMessage errors on a reliable message", () => {
   const queue = [{ reliable: true, bytes: new Uint8Array([svc_print, 0]) }];
 
+  // Host_Error disconnects through the ClientHost Host_Init installs
+  const unbind = TC_BindClientHost({ CL_Disconnect });
   withFakeServer(queue, () => {
     SZ_Clear(net.net_message);
     let thrown = null;
@@ -343,6 +346,8 @@ Deno.test("CL_KeepaliveMessage errors on a reliable message", () => {
       CL_KeepaliveMessage();
     } catch (e) {
       thrown = e;
+    } finally {
+      unbind();
     }
 
     assertEqual(

@@ -100,11 +100,10 @@ import {
 import {
   ca_connected,
   ca_dedicated,
-  cl,
-  cls,
+  client_host_state,
   MAX_DEMOS,
   SIGNONS,
-} from "./client/client.js";
+} from "./client_host.ts";
 import { key_game, Key_ModalActive, MAXCMDLINE } from "./keys.js";
 import { hostname } from "./net_main.js";
 import { SV_LinkEdict } from "./server/world.js";
@@ -121,33 +120,55 @@ import { key_state } from "./key_state.ts";
 import { parse_state } from "./parse_state.ts";
 import { game_client_state } from "./game_client.ts";
 
-// Client and autosave hooks registered by cl_host.js (and client modules) so
-// dedicated servers never import cl_main, cl_demo, or autosave. The screen
-// (the loading plaque, modal prompts) is the game client's
-// (game_client_state.client, null on a dedicated server).
-let _clHooks = {
-  cl_color: { value: 0 },
-  cl_name: { string: "player" },
-  CL_Disconnect: null,
-  CL_EstablishConnection: null,
-  CL_NextDemo: null,
-  CL_StopPlayback: null,
-  Autosave_Consume: null,
-  Autosave_OfferDecision: null,
-  Autosave_ReadMeta: null,
-  AUTOSAVE_SLOT: "autosave",
-  Autosave_WriteMeta: null,
-};
+// The engine client is client_host_state.host (client_host.ts), null on a
+// dedicated server. The screen (the loading plaque, modal prompts) is the
+// game client's (game_client_state.client, null on a dedicated server).
+
+// _cl_name and _cl_color with no client, and the slot autosave.js saves to
+const no_cl_name = { string: "player" };
+const no_cl_color = { value: 0 };
+const AUTOSAVE_SLOT = "autosave";
+
+/** cls.state == ca_dedicated: no client, or one set dedicated (tools, tests) */
+function Host_Dedicated() {
+  const clhost = client_host_state.host;
+  return clhost === null || clhost.cls.state === ca_dedicated;
+}
+
+/** cls.state == ca_connected */
+function Host_ClientConnected() {
+  const clhost = client_host_state.host;
+  return clhost !== null && clhost.cls.state === ca_connected;
+}
+
+/** cls.demoplayback */
+function Host_DemoPlayback() {
+  const clhost = client_host_state.host;
+  return clhost !== null && clhost.cls.demoplayback === true;
+}
+
+/** cl_name, the client's _cl_name cvar */
+function Host_ClName() {
+  const clhost = client_host_state.host;
+  return clhost !== null ? clhost.cl_name : no_cl_name;
+}
+
+/** cl_color, the client's _cl_color cvar */
+function Host_ClColor() {
+  const clhost = client_host_state.host;
+  return clhost !== null ? clhost.cl_color : no_cl_color;
+}
+
+/** The page's autosave (autosave.js), or null */
+function Host_Autosave() {
+  const clhost = client_host_state.host;
+  return clhost !== null ? clhost.autosave : null;
+}
 
 /** gl_screen.c SCR_BeginLoadingPlaque, through the game client if there is one */
 function SCR_BeginLoadingPlaque() {
   const client = game_client_state.client;
   if (client !== null) client.beginLoadingPlaque();
-}
-
-/** Registers client/autosave hooks used by host commands. */
-export function Host_Cmd_SetClientHooks(hooks) {
-  _clHooks = { ..._clHooks, ...hooks };
 }
 
 // Host_InitCommands
@@ -494,7 +515,7 @@ function Host_Quit_f() {
  * Ironwail's cl.mapname (the world model's name without "maps/" and ".bsp"),
  * which this port's client_state_t doesn't keep
  */
-function Host_ClientMapName() {
+function Host_ClientMapName(cl) {
   if (cl.worldmodel === null || cl.worldmodel === undefined) {
     return "";
   }
@@ -509,18 +530,19 @@ function Host_ClientMapName() {
 function Host_Map_f() {
   // Ironwail: with no map name, say what is running instead of starting a
   // server for an empty name
+  const clhost = client_host_state.host;
   if (Cmd_Argc() < 2) {
-    if (cls.state === ca_dedicated) {
+    if (Host_Dedicated()) {
       if (sv.active) {
         Con_Printf("Current map: %s\n", sv.name);
       } else {
         Con_Printf("Server not active\n");
       }
-    } else if (cls.state === ca_connected) {
+    } else if (clhost.cls.state === ca_connected) {
       Con_Printf(
         "Current map: %s ( %s )\n",
-        cl.levelname,
-        Host_ClientMapName(),
+        clhost.cl.levelname,
+        Host_ClientMapName(clhost.cl),
       );
     } else {
       Con_Printf("map <levelname>: start a new server\n");
@@ -556,22 +578,26 @@ function Host_Map_f() {
     return;
   }
 
-  cls.demonum = -1; // stop demo loop in case this fails
+  if (clhost !== null) clhost.cls.demonum = -1; // stop demo loop in case this fails
 
-  if (_clHooks.Autosave_Consume !== null) _clHooks.Autosave_Consume(); // web-only: a new game replaces the autosave's game (autosave.js)
+  const autosave = Host_Autosave();
+  if (autosave !== null) autosave.Autosave_Consume(); // web-only: a new game replaces the autosave's game (autosave.js)
 
-  if (_clHooks.CL_Disconnect !== null) _clHooks.CL_Disconnect();
+  if (clhost !== null) clhost.CL_Disconnect();
   server_context.Host_ShutdownServer(false);
 
   key_state.key_dest = key_game; // remove console or menu
   SCR_BeginLoadingPlaque();
 
-  cls.mapstring = "";
-  for (let i = 0; i < Cmd_Argc(); i++) {
-    cls.mapstring += Cmd_Argv(i) + " ";
-  }
+  if (clhost !== null) {
+    const cls = clhost.cls;
+    cls.mapstring = "";
+    for (let i = 0; i < Cmd_Argc(); i++) {
+      cls.mapstring += Cmd_Argv(i) + " ";
+    }
 
-  cls.mapstring += "\n";
+    cls.mapstring += "\n";
+  }
 
   svs.serverflags = 0; // haven't completed an episode yet
 
@@ -581,7 +607,8 @@ function Host_Map_f() {
     return;
   }
 
-  if (cls.state !== ca_dedicated) {
+  if (Host_Dedicated() === false) {
+    const cls = clhost.cls;
     cls.spawnparms = "";
 
     for (let i = 2; i < Cmd_Argc(); i++) {
@@ -602,7 +629,7 @@ function Host_Changelevel_f() {
     return;
   }
 
-  if (!sv.active || cls.demoplayback) {
+  if (!sv.active || Host_DemoPlayback()) {
     Con_Printf("Only the server may changelevel\n");
     return;
   }
@@ -651,7 +678,7 @@ function Host_Changelevel_f() {
 
 /** Restarts the current server for a dead player */
 function Host_Restart_f() {
-  if (cls.demoplayback || !sv.active) {
+  if (Host_DemoPlayback() || !sv.active) {
     return;
   }
 
@@ -667,19 +694,23 @@ function Host_Restart_f() {
 }
 
 function Host_Reconnect_f() {
-  if (cls.demoplayback) { // cross-map demo playback fix from Baker (QuakeSpasm/Ironwail)
+  if (Host_DemoPlayback()) { // cross-map demo playback fix from Baker (QuakeSpasm/Ironwail)
     return;
   }
 
   SCR_BeginLoadingPlaque();
-  cls.signon = 0; // need new connection messages
+  const clhost = client_host_state.host;
+  if (clhost !== null) clhost.cls.signon = 0; // need new connection messages
 }
 
 function Host_Connect_f() {
-  cls.demonum = -1; // stop demo loop in case this fails
-  if (cls.demoplayback) {
-    if (_clHooks.CL_StopPlayback !== null) _clHooks.CL_StopPlayback();
-    if (_clHooks.CL_Disconnect !== null) _clHooks.CL_Disconnect();
+  const clhost = client_host_state.host;
+  if (clhost !== null) {
+    clhost.cls.demonum = -1; // stop demo loop in case this fails
+    if (clhost.cls.demoplayback) {
+      clhost.CL_StopPlayback();
+      clhost.CL_Disconnect();
+    }
   }
 
   // Use Cmd_Argv(1) to get the server address
@@ -691,7 +722,7 @@ function Host_Connect_f() {
     return;
   }
 
-  if (_clHooks.CL_EstablishConnection === null) {
+  if (clhost === null) {
     Con_Printf("connect: client not initialized\n");
     return;
   }
@@ -701,7 +732,7 @@ function Host_Connect_f() {
   // failed connect is a Host_Error, which never returns here. A connect that
   // failed, or that a disconnect or newer connect gave up, may settle while
   // another game runs, whose signon it must not reset.
-  _clHooks.CL_EstablishConnection(name).then((connected) => {
+  clhost.CL_EstablishConnection(name).then((connected) => {
     if (connected === true) Host_Reconnect_f();
   }).catch((e) => {
     Con_Printf("connect: %s\n", e.message);
@@ -712,7 +743,7 @@ function Host_Name_f() {
   let newName;
 
   if (Cmd_Argc() === 1) {
-    Con_Printf('"name" is "%s"\n', _clHooks.cl_name.string);
+    Con_Printf('"name" is "%s"\n', Host_ClName().string);
     return;
   }
 
@@ -733,13 +764,13 @@ function Host_Name_f() {
 
   if (cmd_state.cmd_source === src_command) {
     // Client-side: update cvar and forward to server
-    if (_clHooks.cl_name.string === newName) {
+    if (Host_ClName().string === newName) {
       return;
     }
 
     Cvar_Set("_cl_name", newName);
 
-    if (cls.state === ca_connected) {
+    if (Host_ClientConnected()) {
       Cmd_ForwardToServer();
     }
 
@@ -778,9 +809,11 @@ function Host_Name_f() {
 
 function Host_Pause_f() {
   // ericw -- demo pause support (QuakeSpasm, inspired by MarkV)
-  if (cls.demoplayback) {
+  const clhost = client_host_state.host;
+  if (clhost !== null && clhost.cls.demoplayback) {
+    const cls = clhost.cls;
     cls.demopaused = cls.demopaused !== true;
-    cl.paused = cls.demopaused;
+    clhost.cl.paused = cls.demopaused;
     return;
   }
 
@@ -849,7 +882,7 @@ function Host_Say(teamonly) {
   let fromServer = false;
 
   if (cmd_state.cmd_source === src_command) {
-    if (cls.state === ca_dedicated) {
+    if (Host_Dedicated()) {
       fromServer = true;
       teamonly = false;
     } else {
@@ -952,8 +985,8 @@ function Host_Tell_f() {
 function Host_Color_f() {
   if (Cmd_Argc() === 1) {
     Con_Printf(
-      '"color" is "' + ((_clHooks.cl_color.value | 0) >> 4) + " " +
-        ((_clHooks.cl_color.value | 0) & 0x0f) + '"\n',
+      '"color" is "' + ((Host_ClColor().value | 0) >> 4) + " " +
+        ((Host_ClColor().value | 0) & 0x0f) + '"\n',
     );
     Con_Printf("color <0-13> [0-13]\n");
     return;
@@ -977,7 +1010,7 @@ function Host_Color_f() {
 
   if (cmd_state.cmd_source === src_command) {
     Cvar_SetValue("_cl_color", playercolor);
-    if (cls.state === ca_connected) {
+    if (Host_ClientConnected()) {
       Cmd_ForwardToServer();
     }
 
@@ -1206,10 +1239,10 @@ function Host_Kick_f() {
   if (i < svs.maxclients) {
     let who;
     if (cmd_state.cmd_source === src_command) {
-      if (cls.state === ca_dedicated) {
+      if (Host_Dedicated()) {
         who = "Console";
       } else {
-        who = _clHooks.cl_name.string;
+        who = Host_ClName().string;
       }
     } else {
       who = save.name;
@@ -1303,12 +1336,17 @@ function Host_SavegameComment() {
   // message (cl.mapname there; saving needs a local server, so sv.name is
   // the same map), and turn CRs and LFs into spaces: a level name with a
   // newline (autumn_sp) would otherwise break the line-based save file.
-  let text = cl.levelname !== "" ? cl.levelname : sv.name;
+  // With no client, cl's zeroed fields
+  const clhost = client_host_state.host;
+  const cl = clhost !== null ? clhost.cl : null;
+  let text = cl !== null && cl.levelname !== "" ? cl.levelname : sv.name;
   text = text.substring(0, 22).replace(/[\r\n]/g, " ");
   while (text.length < 22) text += " ";
 
-  const kills = "kills:" + String(cl.stats[STAT_MONSTERS]).padStart(3, " ") +
-    "/" + String(cl.stats[STAT_TOTALMONSTERS]).padStart(3, " ");
+  const monsters = cl !== null ? cl.stats[STAT_MONSTERS] : 0;
+  const totalmonsters = cl !== null ? cl.stats[STAT_TOTALMONSTERS] : 0;
+  const kills = "kills:" + String(monsters).padStart(3, " ") +
+    "/" + String(totalmonsters).padStart(3, " ");
   text += kills;
 
   // Pad to SAVEGAME_COMMENT_LENGTH
@@ -1356,7 +1394,10 @@ function Host_SaveRefusal() {
   // the loaded game
   if (sv.nomonsters) return 'Can\'t save when using "nomonsters".\n';
 
-  if (cl.intermission !== 0) return "Can't save in intermission.\n";
+  const clhost = client_host_state.host;
+  if (clhost !== null && clhost.cl.intermission !== 0) {
+    return "Can't save in intermission.\n";
+  }
 
   if (svs.maxclients !== 1) return "Can't save multiplayer games.\n";
 
@@ -1442,6 +1483,9 @@ export function Host_AutoSave() {
   if (web_autosave.value === 0) return false;
 
   // a local game in progress: one client, past signon and spawned, not a demo
+  const clhost = client_host_state.host;
+  if (clhost === null) return false;
+  const cls = clhost.cls;
   if (
     cls.state !== ca_connected || cls.signon !== SIGNONS || cls.demoplayback
   ) return false;
@@ -1460,12 +1504,14 @@ export function Host_AutoSave() {
     return false;
   }
 
-  if (Host_WriteSave(_clHooks.AUTOSAVE_SLOT, true) !== true) return false;
+  const autosave = clhost.autosave;
+  const slot = autosave !== null ? autosave.AUTOSAVE_SLOT : AUTOSAVE_SLOT;
+  if (Host_WriteSave(slot, true) !== true) return false;
 
   autosave_last_name = sv.name;
   autosave_last_time = sv.time;
-  if (_clHooks.Autosave_WriteMeta !== null) {
-    _clHooks.Autosave_WriteMeta(Date.now(), sv.name);
+  if (autosave !== null) {
+    autosave.Autosave_WriteMeta(Date.now(), sv.name);
   }
   return true;
 }
@@ -1477,8 +1523,9 @@ export function Host_AutoSave() {
 export function Host_AutosaveVisible() {
   // Only the autosave this page wrote: one left by an earlier page waits
   // for the Continue offer, even if the player switches tabs first
-  if (autosave_last_name !== "" && _clHooks.Autosave_Consume !== null) {
-    _clHooks.Autosave_Consume();
+  const autosave = Host_Autosave();
+  if (autosave_last_name !== "" && autosave !== null) {
+    autosave.Autosave_Consume();
   }
   autosave_last_name = "";
   autosave_last_time = -1;
@@ -1496,26 +1543,24 @@ export function Host_MaybeOfferContinue() {
   offer_frames++;
 
   if (web_autosave.value === 0) return true; // autosave is off: offer nothing
-  if (
-    _clHooks.Autosave_OfferDecision === null ||
-    _clHooks.Autosave_ReadMeta === null
-  ) {
+  const autosave = Host_Autosave();
+  if (autosave === null) {
     return true;
   }
 
   const saveExists =
-    Storage_GetSetting(SAVE_STORAGE_PREFIX + _clHooks.AUTOSAVE_SLOT) !== null;
+    Storage_GetSetting(SAVE_STORAGE_PREFIX + autosave.AUTOSAVE_SLOT) !== null;
 
-  const decision = _clHooks.Autosave_OfferDecision({
+  const decision = autosave.Autosave_OfferDecision({
     search: typeof location !== "undefined" && location !== null ?
       location.search :
       "",
     now: Date.now(),
-    metaText: _clHooks.Autosave_ReadMeta(),
+    metaText: autosave.Autosave_ReadMeta(),
     saveExists: saveExists,
     connected: sv.active === true ||
-      (cls.state === ca_connected && cls.demoplayback !== true), // a title demo is not a game
-    dedicated: cls.state === ca_dedicated,
+      (Host_ClientConnected() && Host_DemoPlayback() === false), // a title demo is not a game
+    dedicated: Host_Dedicated(),
     modalActive: Key_ModalActive(),
     ready: offer_frames > 3, // the config and the title demo have started
   });
@@ -1526,12 +1571,12 @@ export function Host_MaybeOfferContinue() {
   const client = game_client_state.client;
   if (client === null) return true;
   client.modalMessage("Continue your last game?\n", function (yes) {
-    if (_clHooks.Autosave_Consume !== null) _clHooks.Autosave_Consume();
+    autosave.Autosave_Consume();
     if (yes !== true) return;
 
     key_state.key_dest = key_game;
     SCR_BeginLoadingPlaque();
-    Cbuf_AddText("load " + _clHooks.AUTOSAVE_SLOT + "\n");
+    Cbuf_AddText("load " + autosave.AUTOSAVE_SLOT + "\n");
   });
   return true;
 }
@@ -1551,7 +1596,8 @@ function Host_Loadgame_f() {
     Cvar_SetValue(nomonsters.name, 0);
   }
 
-  cls.demonum = -1; // stop demo loop in case this fails
+  const clhost = client_host_state.host;
+  if (clhost !== null) clhost.cls.demonum = -1; // stop demo loop in case this fails
 
   const name = Cmd_Argv(1);
 
@@ -1609,7 +1655,7 @@ function Host_Loadgame_f() {
     return;
   }
 
-  if (_clHooks.CL_Disconnect !== null) _clHooks.CL_Disconnect();
+  if (clhost !== null) clhost.CL_Disconnect();
 
   SV_SpawnServer(mapname);
 
@@ -1664,16 +1710,14 @@ function Host_Loadgame_f() {
     svs.clients[0].spawn_parms[i] = spawn_parms[i];
   }
 
-  if (cls.state !== ca_dedicated) {
-    if (_clHooks.CL_EstablishConnection !== null) {
-      _clHooks.CL_EstablishConnection("local");
-    }
+  if (Host_Dedicated() === false) {
+    clhost.CL_EstablishConnection("local");
     Host_Reconnect_f();
   }
 }
 
 function Host_Startdemos_f() {
-  if (cls.state === ca_dedicated) {
+  if (Host_Dedicated()) {
     if (!sv.active) {
       Cbuf_AddText("map start\n");
     }
@@ -1688,38 +1732,43 @@ function Host_Startdemos_f() {
 
   Con_Printf("%i demo(s) in loop\n", c);
 
+  const clhost = client_host_state.host;
+  const cls = clhost.cls;
+
   for (let i = 1; i < c + 1; i++) {
     cls.demos[i - 1] = Cmd_Argv(i);
   }
 
   if (!sv.active && cls.demonum !== -1 && !cls.demoplayback) {
     cls.demonum = 0;
-    if (_clHooks.CL_NextDemo !== null) _clHooks.CL_NextDemo();
+    clhost.CL_NextDemo();
   } else {
     cls.demonum = -1;
   }
 }
 
 function Host_Demos_f() {
-  if (cls.state === ca_dedicated) {
+  if (Host_Dedicated()) {
     return;
   }
-  if (cls.demonum === -1) {
-    cls.demonum = 1;
+  const clhost = client_host_state.host;
+  if (clhost.cls.demonum === -1) {
+    clhost.cls.demonum = 1;
   }
-  if (_clHooks.CL_Disconnect !== null) _clHooks.CL_Disconnect();
-  if (_clHooks.CL_NextDemo !== null) _clHooks.CL_NextDemo();
+  clhost.CL_Disconnect();
+  clhost.CL_NextDemo();
 }
 
 function Host_Stopdemo_f() {
-  if (cls.state === ca_dedicated) {
+  if (Host_Dedicated()) {
     return;
   }
-  if (!cls.demoplayback) {
+  const clhost = client_host_state.host;
+  if (!clhost.cls.demoplayback) {
     return;
   }
-  if (_clHooks.CL_StopPlayback !== null) _clHooks.CL_StopPlayback();
-  if (_clHooks.CL_Disconnect !== null) _clHooks.CL_Disconnect();
+  clhost.CL_StopPlayback();
+  clhost.CL_Disconnect();
 }
 
 /**
@@ -1760,7 +1809,8 @@ export function Host_Viewmodel_f() {
   }
 
   e.v.frame = 0;
-  cl.model_precache[Math.trunc(e.v.modelindex)] = m;
+  const clhost = client_host_state.host;
+  if (clhost !== null) clhost.cl.model_precache[Math.trunc(e.v.modelindex)] = m;
 }
 
 export function Host_Viewframe_f() {
@@ -1768,7 +1818,7 @@ export function Host_Viewframe_f() {
   if (e === null) {
     return;
   }
-  const m = cl.model_precache[Math.trunc(e.v.modelindex)];
+  const m = Host_ViewthingModel(e);
 
   let f = parseInt(Cmd_Argv(1), 10) || 0; // atoi
   if (f >= m.numframes) {
@@ -1776,6 +1826,15 @@ export function Host_Viewframe_f() {
   }
 
   e.v.frame = f;
+}
+
+// cl.model_precache[e.v.modelindex]; null with no client, which the
+// commands below dereference as C dereferences the empty slot
+function Host_ViewthingModel(e) {
+  const clhost = client_host_state.host;
+  return clhost !== null ?
+    clhost.cl.model_precache[Math.trunc(e.v.modelindex)] :
+    null;
 }
 
 function PrintFrameName(m, frame) {
@@ -1799,7 +1858,7 @@ export function Host_Viewnext_f() {
   if (e === null) {
     return;
   }
-  const m = cl.model_precache[Math.trunc(e.v.modelindex)];
+  const m = Host_ViewthingModel(e);
 
   e.v.frame = e.v.frame + 1;
   if (e.v.frame >= m.numframes) {
@@ -1815,7 +1874,7 @@ export function Host_Viewprev_f() {
     return;
   }
 
-  const m = cl.model_precache[Math.trunc(e.v.modelindex)];
+  const m = Host_ViewthingModel(e);
 
   e.v.frame = e.v.frame - 1;
   if (e.v.frame < 0) {
