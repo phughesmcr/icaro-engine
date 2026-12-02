@@ -57,6 +57,11 @@ three. `deno task serve` runs Vite's dev server on the unbundled modules.
 - **Workers.** The build fails unless Vite emitted `host_tick_worker` and
   `bgm_tracker_worklet` assets, and if the page links an asset that isn't in
   `dist/`.
+- **Engine chunk.** `main.js` loads the engine (`src/app/engine_start.js`, with
+  three.js) by dynamic `import()` after the intro page. Vite adds no preload for
+  that, so the `icaro-engine-preload` plugin in `vite.config.ts` adds
+  `modulepreload` links for it to `dist/index.html`: the browser fetches it with
+  the entry chunk, and the service worker's precache (next item) holds it.
 - **Service worker.** `dist/sw.js` precaches the hashed entry, preload and
   Worker assets in place of `main.js`, and its `CACHE_NAME` gets a 12-character
   build id, so each deploy's caches replace the last one's on activate.

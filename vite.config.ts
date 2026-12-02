@@ -66,6 +66,58 @@ function icaroHtmlRestorePlugin(): Plugin {
 }
 
 /**
+ * main.js loads the engine (src/app/engine_start.js and everything it pulls in,
+ * three.js included) with a dynamic import() so the intro page doesn't wait
+ * for it. Vite adds modulepreload links only for static imports, so this adds
+ * links for the engine chunk and its static imports to the built index.html:
+ * - the browser fetches them while it fetches the entry chunk, not after
+ *   running it;
+ * - cloudflare/client/build.js reads modulepreload links to fill sw.js's SHELL,
+ *   so the install step precaches the engine and offline play still works.
+ */
+function icaroEnginePreloadPlugin(): Plugin {
+  return {
+    name: "icaro-engine-preload",
+    transformIndexHtml: {
+      order: "post",
+      handler(html, ctx) {
+        const bundle = ctx.bundle;
+        if (bundle === undefined) return html;
+        const engine = Object.values(bundle).find((item) =>
+          item.type === "chunk" && item.isDynamicEntry &&
+          item.facadeModuleId !== null &&
+          item.facadeModuleId.replaceAll("\\", "/").endsWith(
+            "src/app/engine_start.js",
+          )
+        );
+        if (engine === undefined || engine.type !== "chunk") {
+          throw new Error("icaro-engine-preload: no engine_start chunk");
+        }
+        const files: string[] = [];
+        const visit = (name: string) => {
+          if (files.includes(name)) return;
+          const chunk = bundle[name];
+          if (chunk === undefined || chunk.type !== "chunk") return;
+          files.push(name);
+          for (const dep of chunk.imports) visit(dep);
+        };
+        visit(engine.fileName);
+        const links = files
+          .filter((file) =>
+            html.includes(`href="./${file}"`) === false &&
+            html.includes(`src="./${file}"`) === false
+          )
+          .map((file) =>
+            `<link rel="modulepreload" crossorigin href="./${file}">`
+          );
+        if (links.length === 0) return html;
+        return html.replace("</head>", `  ${links.join("\n  ")}\n</head>`);
+      },
+    },
+  };
+}
+
+/**
  * Bundles `src/platform/browser/bgm_tracker_worklet.js` as a standalone
  * content-hashed AudioWorklet chunk with sourcemaps and rewrites the URL in
  * `bgm_tracker.ts` during production builds, while keeping unbundled ESM
@@ -122,6 +174,7 @@ export default defineConfig({
   plugins: [
     icaroHtmlPlugin(),
     icaroHtmlRestorePlugin(),
+    icaroEnginePreloadPlugin(),
     icaroAudioWorkletPlugin(),
   ],
   resolve: {

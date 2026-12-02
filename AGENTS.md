@@ -21,7 +21,11 @@ QuakeWorld-style client prediction.
   headers). Only `src/app/` imports `src/render/`; `core/`, `games/` and
   `server/` never do. See "Target, 2026-12" in `docs/architecture-plan.md`.
 - `main.js`, `index.html`, `sw.js`, `manifest.webmanifest`, `static/`: browser
-  entry, service worker, and assets. Vite bundles the client; `three` comes from
+  entry, service worker, and assets. `main.js` is only the intro-page half
+  (desktop bridge, URL parameters, `Intro_Gate`, service worker registration);
+  the engine starts in `src/app/engine_start.js`, which `main.js` imports
+  dynamically so the intro draws before the engine and three.js have loaded
+  (`docs/perf-bundle-2026-12.md`). Vite bundles the client; `three` comes from
   npm (`package.json`, pinned in `package-lock.json`). `index.html` keeps a dev
   import map with SRI hashes for the libraries vendored in `static/vendor/`
   (nipplejs, zip.js, chiptune3), which `vite.config.ts` strips and aliases. Keep

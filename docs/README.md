@@ -15,6 +15,9 @@ numbers quoted with them weren't rechecked, except where a doc says so.
   what has been done since; the five track files are snapshots, each noting
   which of its findings have been addressed. Findings and roadmap items that are
   fully done are cut to one line with the PRs that did them.
+- `perf-bundle-2026-12.md`: what the production client loads before the intro
+  page and the first frame, what three.js tree-shaking drops, and the chunk
+  split that followed (Phase 6, step 6.9). A snapshot.
 - `port-review.md`: a fidelity review of the port against the C source. A
   snapshot.
 - `rerelease-gaps.md`: what blocked the 2021 rerelease content and how each item
