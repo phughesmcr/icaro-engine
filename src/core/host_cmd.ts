@@ -1426,7 +1426,7 @@ function Host_SaveDeadRefusal() {
 function Host_WriteSave(name: string, quiet: boolean): boolean {
   if (quiet === false) Con_Printf("Saving game to %s...\n", name);
 
-  const lines = [];
+  const lines: string[] = [];
 
   lines.push(String(SAVEGAME_VERSION));
   lines.push(Host_SavegameComment());
@@ -1442,7 +1442,7 @@ function Host_WriteSave(name: string, quiet: boolean): boolean {
   // write the light styles
   for (let i = 0; i < MAX_LIGHTSTYLES; i++) {
     if (sv.lightstyles[i] != null) {
-      lines.push(sv.lightstyles[i]);
+      lines.push(sv.lightstyles[i]!); // checked above
     } else {
       lines.push("m");
     }
@@ -1853,6 +1853,9 @@ function PrintFrameName(m: model_t, frame: number): void {
   // calls Sys_Error.
   const hdr = Mod_Extradata(m);
   const pframedesc = hdr.frames[frame];
+  // always true: m.type is mod_alias, so hdr is an aliashdr_t (this narrows
+  // the type; a missing frame still throws here, as it did before)
+  if (!("name" in pframedesc)) return;
 
   Con_Printf("frame %i: %s\n", frame, pframedesc.name);
 }
