@@ -3,10 +3,10 @@
 // "= #0" name remap, and the table's "unimplemented builtin" for numbers past
 // id's #78.
 
-import * as cmd from "../src/core/cmd.js";
+import * as cmd from "../src/core/cmd.ts";
 import { server_context } from "../src/core/server_context.ts";
-import * as common from "../src/core/common.js";
-import { Cvar_RegisterVariable, cvar_t } from "../src/core/cvar.js";
+import * as common from "../src/core/common.ts";
+import { Cvar_RegisterVariable, cvar_t } from "../src/core/cvar.ts";
 import {
   pr_checkextension,
   pr_extbuiltins,

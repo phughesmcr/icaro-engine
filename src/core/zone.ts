@@ -6,7 +6,7 @@
 
 import { Sys_Error } from "../platform/sys.ts";
 import { Con_DPrintf, Con_Printf } from "./com_args.ts";
-import { Cmd_AddCommand } from "./cmd.js";
+import { Cmd_AddCommand } from "./cmd.ts";
 
 // Memory layout in original Quake (for reference):
 //

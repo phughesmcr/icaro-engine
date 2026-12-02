@@ -5,7 +5,7 @@
 // import cycle. cl_main.js and cl_input.js re-export them under their own
 // names; the cl_main.c functions those modules call are cl_state's.
 
-import { cvar_t } from "../cvar.js";
+import { cvar_t } from "../cvar.ts";
 import { URL_SAFE } from "../../platform/trust.ts";
 
 /** cl_main.c cl_shownet: 0, 1 or 2 */

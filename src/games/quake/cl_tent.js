@@ -1,12 +1,12 @@
 // Ported from: WinQuake/cl_tent.c -- client side temporary entities
 
-import { Con_Printf } from "../../core/common.js";
+import { Con_Printf } from "../../core/common.ts";
 import { Host_Error } from "../../core/host.js";
 import {
   MSG_ReadByte,
   MSG_ReadCoord,
   MSG_ReadShort,
-} from "../../core/common.js";
+} from "../../core/common.ts";
 import {
   TE_BEAM,
   TE_EXPLOSION,
@@ -41,7 +41,7 @@ import {
   VectorNormalize,
   VectorSubtract,
 } from "../../core/mathlib.ts";
-import { S_PrecacheSound, S_StartSound } from "../../core/snd_dma.js";
+import { S_PrecacheSound, S_StartSound } from "../../core/snd_dma.ts";
 import { cl_particles } from "../../core/client/cl_frame.js";
 import { cl_state } from "../../core/client/cl_state.ts";
 import { Mod_ForName } from "../../core/gl_model.js";

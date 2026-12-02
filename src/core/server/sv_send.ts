@@ -13,7 +13,7 @@ import {
   MSG_WriteShort,
   MSG_WriteString,
   SZ_Write,
-} from "../common.js";
+} from "../common.ts";
 import { NUM_FOR_EDICT } from "../progs.js";
 import type { edict_t } from "../progs.js";
 import type { sizebuf_t } from "../sz.ts";

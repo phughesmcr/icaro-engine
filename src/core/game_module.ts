@@ -9,7 +9,7 @@
 // createClient and the temp entities) is a separate object, so the dedicated
 // server, which imports the GameModule, loads no client module.
 
-import type { cvar_t } from "./cvar.js";
+import type { cvar_t } from "./cvar.ts";
 import type { Renderer } from "./render_port.ts";
 
 /**
@@ -62,7 +62,7 @@ export interface GameModule {
   readonly protocolId: string;
   /** The game's QuakeC profile, given to PR_Init */
   readonly progs: ProgsProfile;
-  /** default.cfg text for a pak that has none (cmd.js Cmd_Exec_f) */
+  /** default.cfg text for a pak that has none (cmd.ts Cmd_Exec_f) */
   readonly defaultCfg: string | null;
   /** Lobby room rules, or null for a game without rooms */
   readonly roomRules: RoomRules | null;
@@ -82,7 +82,7 @@ export type ClientPic = object | null;
 /**
  * What the engine gives a game's client half: the renderer, the 2D draw
  * functions (gl_draw.js), the menu sounds, pointer lock and the lobby
- * (net_main.js). The client state (cl, cls), the local server's (sv, svs),
+ * (net_main.ts). The client state (cl, cls), the local server's (sv, svs),
  * the screen and the timing are engine modules a game imports.
  */
 export interface ClientServices {
@@ -120,11 +120,11 @@ export interface ClientServices {
   readonly S_LocalSound: (name: string) => void;
   /** Web-only: the platform's pointer lock (in_web.js) */
   readonly IN_RequestPointerLock: () => void;
-  // Web-only: the lobby and browser-hosted rooms (net_main.js), or null for a
+  // Web-only: the lobby and browser-hosted rooms (net_main.ts), or null for a
   // host with no lobby
   readonly NET_MultiplayerAvailable: (() => boolean) | null;
   readonly NET_LobbyServer: (() => string | null) | null;
-  // deno-lint-ignore no-explicit-any -- the lobby's reply is net_main.js's
+  // deno-lint-ignore no-explicit-any -- the lobby's reply is net_main.ts's
   readonly NET_QueryRooms: ((serverUrl: string) => Promise<any>) | null;
   // deno-lint-ignore no-explicit-any -- as above
   readonly NET_CreateRoom: ((...args: any[]) => Promise<any>) | null;
@@ -137,7 +137,7 @@ export interface ClientServices {
     | null;
   readonly NET_CanHostInBrowser: (() => boolean) | null;
   readonly NET_DefaultHostInBrowser: (() => boolean) | null;
-  // deno-lint-ignore no-explicit-any -- net_main.js's room config
+  // deno-lint-ignore no-explicit-any -- net_main.ts's room config
   readonly NET_HostRoom: ((...args: any[]) => Promise<any>) | null;
 }
 
@@ -208,7 +208,7 @@ export interface GameClient {
   hidesViewModel(items: number): boolean;
 
   // The screen, which docs/engine-interfaces.md 2.7 puts on GameClient:
-  // core's keys.js and console.js and host_cmd.js reach it through here
+  // core's keys.ts and console.ts and host_cmd.js reach it through here
   // until the engine half of gl_screen.js moves into core (phase 4D).
   /** SCR_UpdateScreen */
   updateScreen(): void;

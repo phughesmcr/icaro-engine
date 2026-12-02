@@ -21,7 +21,7 @@ const { qsocket_t } = net;
 const { svc_disconnect, clc_disconnect, clc_nop } = await import(
   "../src/games/quake/protocol.js"
 );
-const keys = await import("../src/core/keys.js");
+const keys = await import("../src/core/keys.ts");
 const {
   createFakeWebTransportPair,
   writtenBytes,
@@ -142,7 +142,7 @@ Deno.test("client and server complete the handshake and exchange messages", asyn
 
 Deno.test("MENU-4: an accepted connection clears the Join menu error return", async () => {
   // Set m_return_onerror the way the player does: Join on a room list.
-  const cmd = await import("../src/core/cmd.js");
+  const cmd = await import("../src/core/cmd.ts");
   const menu = await import("../src/games/quake/menu.js");
   const sys = await import("../src/platform/sys.ts");
   const { TC_BindClient } = await import("./client_bind.js");
@@ -161,7 +161,7 @@ Deno.test("MENU-4: an accepted connection clears the Join menu error return", as
     cmd.Cmd_Init();
     menu.M_Init();
     TC_BindClient({
-      // The lobby helpers net_main.js injects, as they behave over WebTransport
+      // The lobby helpers net_main.ts injects, as they behave over WebTransport
       NET_QueryRooms: () =>
         Promise.resolve([{
           id: "AB12",

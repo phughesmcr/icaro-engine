@@ -2,7 +2,7 @@
 // gl_overbright_models: Ironwail Quake/gl_shaders.h (the alias shaders)
 
 import * as THREE from "three";
-import { Con_DPrintf, Con_Printf } from "../core/common.js";
+import { Con_DPrintf, Con_Printf } from "../core/common.ts";
 import { ENTSCALE_DECODE } from "../core/engine_defs.ts";
 import {
   R_GetPlayerSkinTexture,

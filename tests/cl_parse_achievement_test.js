@@ -10,8 +10,8 @@ const { CL_ParseServerMessage } = await import(
   "../src/core/client/cl_parse.js"
 );
 const { cl } = await import("../src/core/client/client.js");
-const net = await import("../src/core/net.js");
-const common = await import("../src/core/common.js");
+const net = await import("../src/core/net.ts");
+const common = await import("../src/core/common.ts");
 const {
   MSG_WriteByte,
   MSG_WriteLong,

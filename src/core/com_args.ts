@@ -1,5 +1,5 @@
 // Ported from: WinQuake/common.c -- argv, mission-pack flags, game-dir args,
-// and console print forwarders (split from common.js, step 12).
+// and console print forwarders (split from common.ts, step 12).
 
 import {
   COM_GameDirIsValid,

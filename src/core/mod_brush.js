@@ -42,15 +42,15 @@ import {
   Mod_SubdivideSurfaceHook,
   readString,
 } from "./mod_shared.js";
-import { Image_FindExternal } from "./image.js";
+import { Image_FindExternal } from "./image.ts";
 import { Sys_Error } from "../platform/sys.ts";
 import {
   COM_HostError,
   COM_StripExtension,
   Con_DPrintf,
   Con_Printf,
-} from "./common.js";
-import { COM_FindFile } from "./pak.js";
+} from "./common.ts";
+import { COM_FindFile } from "./pak.ts";
 import { Length, VectorCopy } from "./mathlib.ts";
 import {
   BSP2VERSION_2PSB,
@@ -485,7 +485,7 @@ function Mod_LoadTextures(fileofs, filelen) {
 // expanded to RGB: it stays one byte a sample and litfile tells the
 // renderer which it is, so maps without a .lit cost nothing extra. A host
 // that loads no client assets (dedicated, headless) does not read the .lit.
-// COM_EnsureFile fetches the .lit with its map (pak.js COM_EnsureLitFile).
+// COM_EnsureFile fetches the .lit with its map (pak.ts COM_EnsureLitFile).
 // Without a good .lit, a BSPX RGBLIGHTING lump is the RGB data, as in
 // Quakespasm-Spiked (litfile then means "lightdata is RGB", whichever
 // source it came from).

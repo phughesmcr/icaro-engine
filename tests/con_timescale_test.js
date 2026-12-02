@@ -10,8 +10,8 @@ const scr = await import("../src/core/client/gl_screen.js");
 const host = await import("../src/core/host.js");
 const { client_static_t, cl } = await import("../src/core/client/client.js");
 import { TC_RestoreState, TC_SetState } from "./client_bind.js";
-const cmd = await import("../src/core/cmd.js");
-const con = await import("../src/core/console.js");
+const cmd = await import("../src/core/cmd.ts");
+const con = await import("../src/core/console.ts");
 
 cmd.Cbuf_Init();
 cmd.Cmd_Init();

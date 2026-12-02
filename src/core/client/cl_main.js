@@ -9,7 +9,7 @@ import {
   MSG_WriteString,
   SZ_Alloc,
   SZ_Clear,
-} from "../common.js";
+} from "../common.ts";
 import {
   NET_AbortConnect,
   NET_CanSendMessage,
@@ -18,7 +18,7 @@ import {
   NET_SendMessage,
   NET_SendUnreliableMessage,
   NET_SetQuietConnect,
-} from "../net_main.js";
+} from "../net_main.ts";
 import {
   CLR_Cancel,
   CLR_CanReconnect,
@@ -32,9 +32,9 @@ import {
   Cvar_RestoreServerChanges,
   cvar_t,
   Cvar_VariableValue,
-} from "../cvar.js";
-import { Cmd_AddCommand } from "../cmd.js";
-import { Cbuf_InsertText } from "../cmd.js";
+} from "../cvar.ts";
+import { Cmd_AddCommand } from "../cmd.ts";
+import { Cbuf_InsertText } from "../cmd.ts";
 import { clc_disconnect, clc_stringcmd, PS_NOLERP } from "../protocol_defs.ts";
 import {
   CL_GetMessage,
@@ -103,8 +103,8 @@ import {
   SCR_CenterPrint,
   SCR_EndLoadingPlaque,
 } from "./gl_screen.js";
-import { S_StopAllSounds } from "../snd_dma.js";
-import { key_menu } from "../keys.js";
+import { S_StopAllSounds } from "../snd_dma.ts";
+import { key_menu } from "../keys.ts";
 import { V_ResetEffects, V_ResetPunchAngles, V_UsePrediction } from "./view.js";
 import { Sys_FloatTime, Sys_PageURL } from "../../platform/sys.ts";
 import {

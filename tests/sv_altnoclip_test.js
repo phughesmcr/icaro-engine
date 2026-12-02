@@ -3,8 +3,8 @@
 // The server sends the cvar to the client as _movevars argument 13 so that
 // NetQuake-physics prediction (pmove.js) does the same.
 
-import { sizebuf_t, SZ_Clear } from "../src/core/common.js";
-import { Cmd_ExecuteString, src_command } from "../src/core/cmd.js";
+import { sizebuf_t, SZ_Clear } from "../src/core/common.ts";
+import { Cmd_ExecuteString, src_command } from "../src/core/cmd.ts";
 import { svc_stufftext } from "../src/games/quake/protocol.js";
 import { sv } from "../src/core/server/server.ts";
 import { edict_t } from "../src/core/progs.js";

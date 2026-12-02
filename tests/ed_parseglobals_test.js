@@ -1,7 +1,7 @@
 // ED_ParseGlobals returns the text after the globals block (Ironwail), so
 // Host_Loadgame_f can go on to parse the edicts from there.
 
-import * as common from "../src/core/common.js";
+import * as common from "../src/core/common.ts";
 import { server_context } from "../src/core/server_context.ts";
 import { ED_ParseGlobals } from "../src/core/pr_edict.js";
 import "../src/core/progs.js";

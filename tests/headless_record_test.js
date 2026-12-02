@@ -9,7 +9,7 @@ import {
   headless_wait_signon,
 } from "../server/headless_host.js";
 import { cl, cls } from "../src/core/client/client.js";
-import { Cbuf_AddText } from "../src/core/cmd.js";
+import { Cbuf_AddText } from "../src/core/cmd.ts";
 import { GD_MAPS } from "../server/game_data.js";
 
 function assert(cond, message) {

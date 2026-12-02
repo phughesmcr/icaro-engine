@@ -1,3 +1,4 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/cvar.c -- dynamic variable tracking
 
 import { INPUT_RegisterPort } from "../platform/input_port.ts";
@@ -25,7 +26,7 @@ import {
 import { Q_atof } from "./sz.ts";
 import { URL_SAFE } from "../platform/trust.ts";
 import { Con_Printf } from "./com_args.ts";
-import { Cmd_Argc, Cmd_Argv, Cmd_Exists, Cmd_FromServer } from "./cmd_args.js";
+import { Cmd_Argc, Cmd_Argv, Cmd_Exists, Cmd_FromServer } from "./cmd_args.ts";
 import { cmd_state } from "./cmd_state.ts";
 import { cvar_state } from "./cvar_state.ts";
 
@@ -133,7 +134,7 @@ export function Cvar_SetCompletion(variable, func) {
 }
 
 // Deviation (web-only, no C equivalent): the cvars a remote server changed
-// through svc_stufftext (cmd.js Cbuf_AddServerText), each with the value it
+// through svc_stufftext (cmd.ts Cbuf_AddServerText), each with the value it
 // had before. A server's value is used but never saved: Cvar_Set skips
 // localStorage, Cvar_WriteVariables writes the player's value, and
 // CL_Disconnect puts the player's values back. A change by the player drops

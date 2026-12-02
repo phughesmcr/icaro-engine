@@ -1,14 +1,14 @@
 // Tests for the sound fixes taken from the Ironwail review: CD music lookup
 // and autoplay retry, ambient silencing, cache rate (pitch) and channel limits.
 
-const cmd = await import("../src/core/cmd.js");
-const cvar = await import("../src/core/cvar.js");
+const cmd = await import("../src/core/cmd.ts");
+const cvar = await import("../src/core/cvar.ts");
 import { sound_state } from "../src/core/sound_state.ts";
-const sound = await import("../src/core/sound.js");
-const snd_dma = await import("../src/core/snd_dma.js");
-const snd_mem = await import("../src/core/snd_mem.js");
+const sound = await import("../src/core/sound.ts");
+const snd_dma = await import("../src/core/snd_dma.ts");
+const snd_mem = await import("../src/core/snd_mem.ts");
 const cd_audio = await import("../src/platform/browser/cd_audio.js");
-const pak = await import("../src/core/pak.js");
+const pak = await import("../src/core/pak.ts");
 const { cl } = await import("../src/core/client/client.js");
 
 function assertEqual(actual, expected, message) {

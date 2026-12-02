@@ -1,3 +1,4 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: QuakeSpasm Quake/snd_umx.c -- Unreal UMX container support
 // (O. Sezer, GPL-2.0-or-later; UPKG parsing partially based on Andy Ward's
 // Unreal Media Ripper). https://github.com/sezero/quakespasm

@@ -6,8 +6,8 @@ await import("../src/render/gl_rsurf.js");
 
 const r_part = await import("../src/render/r_part.js");
 import { sound_state } from "../src/core/sound_state.ts";
-const snd_dma = await import("../src/core/snd_dma.js");
-const cmd = await import("../src/core/cmd.js");
+const snd_dma = await import("../src/core/snd_dma.ts");
+const cmd = await import("../src/core/cmd.ts");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

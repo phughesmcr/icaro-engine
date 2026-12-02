@@ -10,7 +10,7 @@
 // The parameters:
 //   ?game=<dir>          a mission pack (-rogue, -hipnotic, -quoth) or any
 //                        other game directory (-game <dir>) whose name
-//                        common.js COM_GameDirIsValid accepts
+//                        common.ts COM_GameDirIsValid accepts
 //   ?base=<name>         the data layout (static/, rerelease, librequake)
 //   ?particles=<n>       -particles <n>
 //   ?listen[=<n>]        -listen [n]
@@ -24,8 +24,8 @@
 //                        never written to the saved config
 //
 // Not read here: ?room=, ?server= and ?transport= (connection plumbing in
-// sys.js, net_main.js and the net drivers). URLCfg_LobbyServer below is the
-// check net_main.js runs on ?server=, and URLCfg_MapPathIsSafe the one
+// sys.js, net_main.ts and the net drivers). URLCfg_LobbyServer below is the
+// check net_main.ts runs on ?server=, and URLCfg_MapPathIsSafe the one
 // cl_parse.js runs on the map a server names before fetching it.
 //
 // The design is docs/audit/multiplayer-security.md, "URL-param config

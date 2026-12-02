@@ -6,8 +6,8 @@ import {
   COM_InitArgv,
   InsertLinkBefore,
   link_t,
-} from "../src/core/common.js";
-import { COM_AddPack, COM_LoadPackFile } from "../src/core/pak.js";
+} from "../src/core/common.ts";
+import { COM_AddPack, COM_LoadPackFile } from "../src/core/pak.ts";
 import { GD_PAK_PATH } from "../server/game_data.js";
 import { CRC_Init, CRC_ProcessByte } from "../src/core/crc.ts";
 import {
@@ -241,7 +241,7 @@ Deno.test("MOD-2: a modified pak is a Sys_Error on shareware (common.c com_modif
 });
 
 // id1's pak0.pak isn't in the repository, so build a directory with its file
-// count and directory CRC (pak.js PAK0_COUNT 339 and PAK0_CRC 32981, from
+// count and directory CRC (pak.ts PAK0_COUNT 339 and PAK0_CRC 32981, from
 // common.c). Two name bytes of the last entry are chosen to reach the CRC;
 // the names are otherwise empty. A player's own id1 pak0 must not count as
 // modified, or the registered check refuses it.

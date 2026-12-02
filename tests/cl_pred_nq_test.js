@@ -11,7 +11,7 @@ import {
   MSG_ReadAngle16,
   MSG_WriteAngle16,
   SZ_Clear,
-} from "../src/core/common.js";
+} from "../src/core/common.ts";
 import { AngleVectors, DotProduct } from "../src/core/mathlib.ts";
 import { edict_t } from "../src/core/progs.js";
 import { SV_RecursiveHullCheck, trace_t } from "../src/core/server/world.js";

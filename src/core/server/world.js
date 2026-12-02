@@ -12,7 +12,7 @@ import {
   InsertLinkBefore,
   link_t,
   RemoveLink,
-} from "../common.js";
+} from "../common.ts";
 import {
   BoxOnPlaneSide,
   VectorAdd,

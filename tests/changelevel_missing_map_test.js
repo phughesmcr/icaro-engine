@@ -7,11 +7,11 @@ import {
   headless_map,
 } from "../server/headless_host.js";
 import { ca_disconnected, cls } from "../src/core/client/client.js";
-import { Con_SetPrintFunctions } from "../src/core/common.js";
-import { Cbuf_AddText } from "../src/core/cmd.js";
+import { Con_SetPrintFunctions } from "../src/core/common.ts";
+import { Cbuf_AddText } from "../src/core/cmd.ts";
 import { sv } from "../src/core/server/server.ts";
 import { GD_MAPS } from "../server/game_data.js";
-import { _sprintf } from "../src/core/console.js";
+import { _sprintf } from "../src/core/console.ts";
 
 function assert(cond, message) {
   if (cond !== true) {

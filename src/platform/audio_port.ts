@@ -6,7 +6,7 @@
 import { Sys_Printf } from "./sys.ts";
 
 /**
- * Web-only sound callbacks (snd_dma.js S_SetCallbacks): the CD/BGM driver
+ * Web-only sound callbacks (snd_dma.ts S_SetCallbacks): the CD/BGM driver
  * (cd_audio.js) retries autoplay inside a user gesture and pauses the music
  * element the AudioContext doesn't carry while sound is blocked. A missing
  * member leaves that callback as it was.

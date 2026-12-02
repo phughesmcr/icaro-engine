@@ -7,15 +7,15 @@ await import("../src/render/gl_rsurf.js");
 
 const server = await import("../server/net_websocket_server.ts");
 const client = await import("../src/platform/browser/net_websocket.js");
-const netMain = await import("../src/core/net_main.js");
+const netMain = await import("../src/core/net_main.ts");
 const { NET_RegisterBrowserTransports } = await import(
   "../src/app/net_browser.js"
 );
 NET_RegisterBrowserTransports();
-const net = await import("../src/core/net.js");
+const net = await import("../src/core/net.ts");
 const { net_state } = await import("../src/core/net_state.ts");
 const { svs } = await import("../src/core/server/server.ts");
-const keys = await import("../src/core/keys.js");
+const keys = await import("../src/core/keys.ts");
 const { svc_disconnect, clc_disconnect, clc_nop } = await import(
   "../src/games/quake/protocol.js"
 );

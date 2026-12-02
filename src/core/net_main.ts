@@ -1,3 +1,4 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/net_main.c -- network main module
 
 import {
@@ -14,10 +15,10 @@ import {
   Con_Printf,
   Q_atoi,
   SZ_Alloc,
-} from "./common.js";
+} from "./common.ts";
 import { NET_RegisterPort } from "../platform/net_framing.ts";
-import { Cbuf_AddText, Cmd_AddCommand, Cmd_Argc, Cmd_Argv } from "./cmd.js";
-import { Cvar_RegisterVariable, Cvar_Set, cvar_t } from "./cvar.js";
+import { Cbuf_AddText, Cmd_AddCommand, Cmd_Argc, Cmd_Argv } from "./cmd.ts";
+import { Cvar_RegisterVariable, Cvar_Set, cvar_t } from "./cvar.ts";
 import {
   hostcache,
   hostname,
@@ -26,8 +27,8 @@ import {
   net_message,
   PollProcedure,
   qsocket_t,
-} from "./net.js";
-import { NET_FreeQSocket, NET_NewQSocket } from "./net_qsocket.js";
+} from "./net.ts";
+import { NET_FreeQSocket, NET_NewQSocket } from "./net_qsocket.ts";
 import { net_state } from "./net_state.ts";
 import { server_context } from "./server_context.ts";
 
@@ -45,7 +46,7 @@ import {
   Loop_SendMessage,
   Loop_SendUnreliableMessage,
   Loop_Shutdown,
-} from "./net_loop.js";
+} from "./net_loop.ts";
 
 import { MAX_SCOREBOARD } from "./engine_defs.ts";
 import { com_args_state } from "./com_args_state.ts";
@@ -120,7 +121,7 @@ let slistStartTime = 0;
 let slistLastShown = 0;
 
 const net_messagetimeout = new cvar_t("net_messagetimeout", "300");
-// hostname is net.js's (net.h extern's it), with net_message
+// hostname is net.ts's (net.h extern's it), with net_message
 
 let pollProcedureList = null;
 
@@ -879,7 +880,7 @@ export function NET_GetMessage(sock) {
     if (sock.driver) {
       sock.lastMessageTime = net_state.net_time;
       if (ret === 1) {
-        // messagesReceived ++ handled in net.js
+        // messagesReceived ++ handled in net.ts
         // For now just track locally
       }
     }
@@ -1091,7 +1092,7 @@ export function NET_Init() {
   // allocate space for network message buffer
   SZ_Alloc(net_message, NET_MAXMESSAGE);
 
-  // Share the canonical net_message with common.js (MSG_Read* functions)
+  // Share the canonical net_message with common.ts (MSG_Read* functions)
   msg_state.net_message = net_message;
 
   Cvar_RegisterVariable(net_messagetimeout);

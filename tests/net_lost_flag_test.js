@@ -3,9 +3,9 @@
 // from a deliberate disconnect (src/cl_reconnect.js).
 
 await import("../src/render/gl_rsurf.js"); // bootstrap the renderer's module graph
-const net = await import("../src/core/net.js");
+const net = await import("../src/core/net.ts");
 const { NET_GetMessage, NET_SendUnreliableMessage, NET_SendMessage } =
-  await import("../src/core/net_main.js");
+  await import("../src/core/net_main.ts");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

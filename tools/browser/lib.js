@@ -37,7 +37,7 @@ export const ALLOWED_404 = new Map([
   // host the intro page HEADs id1's pak0.pak (userdata.js UD_PakKey) to offer
   // a developer's own Quake data. LibreQuake tests have none.
   ["/static/pak0.pak", "Intro_LocalPaks: no id1 pak0.pak on this host"],
-  // src/core/pak.js COM_AddPakSequence: loads pak0.pak, pak1.pak, ... until
+  // src/core/pak.ts COM_AddPakSequence: loads pak0.pak, pak1.pak, ... until
   // one is missing, then retries that name in upper case. LibreQuake ships
   // pak0 and pak1, so pak2 ends the sequence.
   [

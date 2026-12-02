@@ -14,18 +14,18 @@ import {
   COM_AddPack,
   COM_EnsureFile,
   COM_SetLooseFileBasePaths,
-} from "../src/core/pak.js";
-import { COM_InitArgv, LOC_Init } from "../src/core/common.js";
+} from "../src/core/pak.ts";
+import { COM_InitArgv, LOC_Init } from "../src/core/common.ts";
 import {
   Cbuf_Execute,
   Cbuf_Init,
   Cmd_AddCommand,
   Cmd_FindCommand,
   Cmd_Init,
-} from "../src/core/cmd.js";
+} from "../src/core/cmd.ts";
 import { Host_InitCommands } from "../src/core/host_cmd.js";
 import { campaign, horde, sv_cheats } from "../src/core/host.js";
-import { Cvar_RegisterVariable } from "../src/core/cvar.js";
+import { Cvar_RegisterVariable } from "../src/core/cvar.ts";
 import { server_context } from "../src/core/server_context.ts";
 import { client_host_state } from "../src/core/client_host.ts";
 import { Memory_Init } from "../src/core/zone.ts";
@@ -495,7 +495,7 @@ Deno.test("the stub game test's import graph has no src/games/ module", () => {
       "src/core/host.js",
       "src/core/server/sv_main.js",
       "tests/test_data.js",
-      "src/core/pak.js",
+      "src/core/pak.ts",
       "server/game_data.js",
     ]
   ) {

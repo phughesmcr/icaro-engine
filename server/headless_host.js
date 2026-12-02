@@ -1,5 +1,5 @@
 // Headless single-player host for Deno: the whole engine (Host_Init, a local
-// server, and a client signed on over the loopback driver, net_loop.js) with
+// server, and a client signed on over the loopback driver, net_loop.ts) with
 // no browser, no WebGL and no audio, stepped as fast as the caller likes.
 // Web-only: no C counterpart. A dedicated server (game_server.js) has no
 // client; this keeps the client and turns only its output off.
@@ -19,7 +19,7 @@
 //
 // Client state is then in src/client.js (cl.time, cl.stats, cl_entities) and
 // server state in src/core/server/server.ts (sv, svs). Commands go in with
-// Cbuf_AddText (src/cmd.js) and run on the next frame.
+// Cbuf_AddText (src/cmd.ts) and run on the next frame.
 //
 // What is turned off, and how:
 // - Video: VID_Init runs in headless mode (no WebGLRenderer), and the client
@@ -51,19 +51,19 @@ import {
   COM_GameDirArgs,
   COM_GameDirIsValid,
   COM_InitArgv,
-} from "../src/core/common.js";
+} from "../src/core/common.ts";
 import {
   COM_AddGameDirectory,
   COM_AddPack,
   COM_AddPakSequence,
   COM_FetchPak,
   COM_SetLooseFileBasePaths,
-} from "../src/core/pak.js";
+} from "../src/core/pak.ts";
 import { Host_Frame, Host_Init } from "../src/core/host.js";
 import { CL_Host_Register } from "../src/core/client/cl_host.js";
 import { quakeGame } from "../src/games/quake/game.js";
 import { quakeClientGame } from "../src/games/quake/cl_game.js";
-import { Cbuf_AddText } from "../src/core/cmd.js";
+import { Cbuf_AddText } from "../src/core/cmd.ts";
 import { Mod_SetLoadClientAssets } from "../src/core/model.js";
 import { cls, SIGNONS } from "../src/core/client/client.js";
 import {
@@ -311,7 +311,7 @@ export function headless_search_paths(opts = {}) {
  *   that directory is named id1 (as game_server.js resolves it).
  * opts.argv: extra command-line arguments (com_argv), e.g. ['-nomonsters'].
  *   As in common.c COM_InitFilesystem, -rogue, -hipnotic, -quoth and each
- *   -game <dir> mount <basedir>/<name>, in that order, after id1 (common.js
+ *   -game <dir> mount <basedir>/<name>, in that order, after id1 (common.ts
  *   COM_GameDirArgs). They also set the mission-pack flags (-quoth and
  *   -game quoth set hipnotic, as in QuakeSpasm).
  * opts.game_dirs: further game directories (paths), mounted after those in

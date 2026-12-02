@@ -1,5 +1,5 @@
 // Bring your own data (src/userdata.js): sorting a player's paks by what they
-// hold, and mounting them from a Blob (pak.js COM_OpenBlobPak and
+// hold, and mounting them from a Blob (pak.ts COM_OpenBlobPak and
 // COM_SetUserPaks). Paks here are built in memory: never registered data.
 
 import {
@@ -13,7 +13,7 @@ import {
   COM_SetLazyPakSize,
   COM_SetUserFiles,
   COM_SetUserPaks,
-} from "../src/core/pak.js";
+} from "../src/core/pak.ts";
 import {
   CDAudio_SetStoredTracks,
   CDAudio_TrackURLs,

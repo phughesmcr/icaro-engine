@@ -3,7 +3,7 @@
 // trigger lists, pushers keeping their own solid, recoverable Host_Errors and
 // the room's handling of a frame that throws.
 
-import { sizebuf_t } from "../src/core/common.js";
+import { sizebuf_t } from "../src/core/common.ts";
 import { CONTENTS_EMPTY } from "../src/core/bspfile.ts";
 import { OP_CALL0, OP_DONE } from "../src/core/pr_comp.js";
 import { ED_Free, PR_AllocEdicts } from "../src/core/pr_edict.js";

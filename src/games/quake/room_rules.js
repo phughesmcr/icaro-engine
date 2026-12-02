@@ -13,7 +13,7 @@ import {
   Cvar_FindVar,
   Cvar_RegisterVariable,
   Cvar_SetValue,
-} from "../../core/cvar.js";
+} from "../../core/cvar.ts";
 import {
   coop,
   deathmatch,

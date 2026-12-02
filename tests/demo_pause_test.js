@@ -3,14 +3,14 @@ import { msg_state } from "../src/core/msg_state.ts";
 // during demo playback freezes the demo instead of going to the server
 
 await import("../src/render/gl_rsurf.js");
-const common = await import("../src/core/common.js");
-const cmd = await import("../src/core/cmd.js");
+const common = await import("../src/core/common.ts");
+const cmd = await import("../src/core/cmd.ts");
 const zone = await import("../src/core/zone.ts");
 const host_cmd = await import("../src/core/host_cmd.js");
 const { quakeGame } = await import("../src/games/quake/game.js");
 const client = await import("../src/core/client/client.js");
 const demo = await import("../src/core/client/cl_demo.js");
-const consolejs = await import("../src/core/console.js");
+const consolejs = await import("../src/core/console.ts");
 const { TC_BindClientHost } = await import("./client_host_bind.js");
 // Host_Pause_f reads cls through the ClientHost Host_Init installs
 TC_BindClientHost({ CL_StopPlayback: demo.CL_StopPlayback });

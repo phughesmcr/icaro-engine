@@ -3,9 +3,9 @@
 // resolve "$key" strings (with "{}"/"{N}" placeholders) on the server. The
 // fixture is hand-written, not the commercial file.
 
-import * as common from "../src/core/common.js";
-import { Cvar_Set, Cvar_VariableString } from "../src/core/cvar.js";
-import { COM_AddPack } from "../src/core/pak.js";
+import * as common from "../src/core/common.ts";
+import { Cvar_Set, Cvar_VariableString } from "../src/core/cvar.ts";
+import { COM_AddPack } from "../src/core/pak.ts";
 import { PR_InitBuiltins } from "../src/core/server/pr_cmds.js";
 import { OFS_PARM0 } from "../src/core/pr_comp.js";
 import {

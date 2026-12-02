@@ -160,7 +160,7 @@ so the per-IP limits are unchanged for them.
 | `-map <name>`                                                                     | `start`                             | Starting map                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `-pak <path>`                                                                     | `../static/librequake/id1/pak0.pak` | Path to `pak0.pak`                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `-rogue`, `-hipnotic`, `-quoth`                                                   | off                                 | Mission pack, as WinQuake's flags and QuakeSpasm's `-quoth` (which sets `hipnotic` but loads only `quoth/`): also loads `rogue/pak0.pak`, `hipnotic/pak0.pak` or `quoth/pak0.pak` (and later paks) from the basedir, searched first. The basedir is the `-pak` file's directory, or its parent when that directory is `id1` (as in C and the 2021 rerelease, `-pak ../static/rerelease/id1/pak0.pak`). Browser clients must use the matching `?game=` (and `?base=rerelease`) |
-| `-game <dir>`                                                                     | none                                | The C `-game`: also loads `<basedir>/<dir>/pak0.pak` (and later paks), searched first, e.g. the rerelease's `mg1`. One directory name that `COM_GameDirIsValid` (`src/common.js`) accepts; the last `-game` wins. `-game rogue`, `hipnotic` or `quoth` also sets the mission-pack flags                                                                                                                                                                                       |
+| `-game <dir>`                                                                     | none                                | The C `-game`: also loads `<basedir>/<dir>/pak0.pak` (and later paks), searched first, e.g. the rerelease's `mg1`. One directory name that `COM_GameDirIsValid` (`src/common.ts`) accepts; the last `-game` wins. `-game rogue`, `hipnotic` or `quoth` also sets the mission-pack flags                                                                                                                                                                                       |
 | `-coop <0\|1>`, `-teamplay <n>`, `-skill <n>`, `-fraglimit <n>`, `-timelimit <n>` | off (cvar defaults)                 | The Game Options values the lobby forwards from a room request, set as cvars before the map spawns. Clamped to the menu's ranges (teamplay 0–2, or 0–6 with `-rogue` or `-game rogue`; skill 0–3; fraglimit 0–100; timelimit 0–60); only the options given are set. `-coop 1` turns `deathmatch` off                                                                                                                                                                          |
 | `-cert <path>`                                                                    | `cert.pem`                          | TLS certificate file                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `-key <path>`                                                                     | `key.pem`                           | TLS private key file                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
@@ -250,7 +250,7 @@ works under any prefix:
 
 Trade-off: WebSocket is one ordered TCP stream, so there are no unreliable
 datagrams. Each message starts with a channel byte (reliable or unreliable; see
-`WS_CHANNEL_*` in `../src/net.js`) so both sides keep Quake's split, but a lost
+`WS_CHANNEL_*` in `../src/net.ts`) so both sides keep Quake's split, but a lost
 TCP segment delays every later message (head-of-line blocking): on a lossy link
 the game stutters where WebTransport would drop the odd update. To stop stale
 updates piling up, senders drop unreliable messages while their socket is backed
@@ -398,7 +398,7 @@ deno run '--allow-net=0.0.0.0:8080' --allow-read=static server/game_server.js -n
   - **Sequencing header** (`0x71`, 4-byte sequence, 4-byte ack) with separate
     reliable and datagram receive sequence lanes and transport-level
     acknowledgments for client prediction.
-  - **Connect handshake** (defined in `../src/net.js`): the first reliable frame
+  - **Connect handshake** (defined in `../src/net.ts`): the first reliable frame
     each way. The client sends `"ICARO"` plus a version byte
     (`WT_PROTOCOL_VERSION`, currently 2; it is bumped with every
     `PROTOCOL_ICARO` revision). The server replies `"ICARO"`, its version, a
@@ -621,7 +621,7 @@ prints the state at startup.
 When it is on:
 
 - A `LOBBY_CREATE` without a `turnstile` field gets `LOBBY_VERIFY` (`0x86`),
-  `{ "sitekey": ..., "action": "create_room" }`. The client (`src/net_main.js`,
+  `{ "sitekey": ..., "action": "create_room" }`. The client (`src/net_main.ts`,
   `src/turnstile.js`) shows the widget over the game and sends the request again
   with the token in `turnstile`. The lobby redeems it at Siteverify and creates
   the room only if Cloudflare reports success, the action `create_room` and one

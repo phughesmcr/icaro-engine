@@ -1,9 +1,9 @@
 import { key_state } from "../src/core/key_state.ts"; // Port-inventory gaps G2 (Help screen) and G4 (Game Options frag and time
 // limit rows) against WinQuake/menu.c.
 
-const cmd = await import("../src/core/cmd.js");
-const cvar = await import("../src/core/cvar.js");
-const keys = await import("../src/core/keys.js");
+const cmd = await import("../src/core/cmd.ts");
+const cvar = await import("../src/core/cvar.ts");
+const keys = await import("../src/core/keys.ts");
 import { menu_state } from "../src/games/quake/menu_state.ts";
 const menu = await import("../src/games/quake/menu.js");
 import { TC_BindClient, TC_SetState, TC_StateTest } from "./client_bind.js";

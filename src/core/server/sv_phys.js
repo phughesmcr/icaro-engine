@@ -1,9 +1,9 @@
 // Ported from: WinQuake/sv_phys.c -- server physics
 
 import { Sys_Error } from "../../platform/sys.ts";
-import { Con_DPrintf, Con_Printf } from "../common.js";
-import { cvar_t } from "../cvar.js";
-import { sv_gravity } from "../phys_cvars.js";
+import { Con_DPrintf, Con_Printf } from "../common.ts";
+import { cvar_t } from "../cvar.ts";
+import { sv_gravity } from "../phys_cvars.ts";
 import {
   AngleVectors,
   CrossProduct,
@@ -202,7 +202,7 @@ const _pushrotate_moved_from = [];
 
 // cvars (proper cvar_t instances, registered in sv_main.js SV_Init)
 export const sv_maxvelocity = new cvar_t("sv_maxvelocity", "2000");
-// sv_gravity is defined in ../phys_cvars.js (the client reads it too)
+// sv_gravity is defined in ../phys_cvars.ts (the client reads it too)
 export { sv_gravity };
 export const sv_nostep = new cvar_t("sv_nostep", "0");
 export const sv_friction = new cvar_t("sv_friction", "4", false, true);

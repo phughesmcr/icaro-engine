@@ -1,19 +1,19 @@
 // Client half of WinQuake/host.c and host_cmd.c (step 6, S2/S3).
 // Makes the ClientHost (client_host.ts): the client init, frame, shutdown and
-// command calls host.js, host_cmd.js and cmd.js make, which the entry point
+// command calls host.js, host_cmd.js and cmd.ts make, which the entry point
 // passes to Host_Init, so dedicated servers (server/game_server.js) do not
 // pull in the client, renderer, or Three.js. Browser-only platform modules are
 // passed in by the entry point (main.js) via CL_Host_Register(), with the
 // game's client half (platform.game: its GameClient and temp entities), which
 // this module never imports.
 
-import { COM_CheckParm, Con_Printf, Q_atof } from "../common.js";
-import { Cvar_RegisterVariable } from "../cvar.js";
+import { COM_CheckParm, Con_Printf, Q_atof } from "../common.ts";
+import { Cvar_RegisterVariable } from "../cvar.ts";
 import { vid_dprcap, vid_vsync } from "../../platform/vid_state.ts";
-import { COM_LoadFile } from "../pak.js";
+import { COM_LoadFile } from "../pak.ts";
 import { W_LoadWadFile } from "../wad.ts";
-import { Key_SetExternals } from "../keys.js";
-import { Con_SetExternals } from "../console.js";
+import { Key_SetExternals } from "../keys.ts";
+import { Con_SetExternals } from "../console.ts";
 import {
   NET_CanHostInBrowser,
   NET_CreateRoom,
@@ -24,7 +24,7 @@ import {
   NET_MultiplayerAvailable,
   NET_QueryRooms,
   NET_RoomURL,
-} from "../net_main.js";
+} from "../net_main.ts";
 import { cl, cls, SIGNONS } from "./client.js";
 import {
   cl_color,
@@ -47,7 +47,7 @@ import {
   S_SetListener,
   S_Shutdown,
   S_Update,
-} from "../snd_dma.js";
+} from "../snd_dma.ts";
 import {
   Draw_CachePic,
   Draw_Character,
@@ -121,7 +121,7 @@ export function CL_Host_Register(platform = {}) {
   S_SetListener(cl_listener);
 
   // The game's client half, made once with the engine's services; core's
-  // keys.js and console.js, the client and the screen call it from here.
+  // keys.ts and console.ts, the client and the screen call it from here.
   game_client_state.tempEntities = game !== null ?
     game.protocol.tempEntities :
     null;

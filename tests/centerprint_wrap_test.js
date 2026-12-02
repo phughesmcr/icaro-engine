@@ -3,7 +3,7 @@
 // with scr_usekfont). The expected strings were worked out by hand from
 // Ironwail's C, not taken from the port's output.
 
-const common = await import("../src/core/common.js");
+const common = await import("../src/core/common.ts");
 const draw = await import("../src/core/gl_draw.js");
 const scr = await import("../src/core/client/gl_screen.js");
 import { TC_StateTest } from "./client_bind.js";

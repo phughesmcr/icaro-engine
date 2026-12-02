@@ -9,7 +9,7 @@
 // order and none behind an accessor: NET_GetMessage, NET_CheckNewConnections
 // and the drivers read these fields every frame.
 
-import type { qsocket_t } from "./net.js";
+import type { qsocket_t } from "./net.ts";
 
 export interface net_state_t {
   /** the sockets in use, linked through qsocket_t.next */

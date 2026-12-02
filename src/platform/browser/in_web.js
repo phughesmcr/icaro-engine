@@ -627,7 +627,7 @@ function GP_GameKey(padKey, fallback) {
 }
 
 // Gamepad rumble: Ironwail in_sdl.c, the end of IN_Commands. The strength
-// follows how loud the sound is (snd_dma.js S_UpdateLevels). Web-only
+// follows how loud the sound is (snd_dma.ts S_UpdateLevels). Web-only
 // differences: it goes through the Gamepad API's vibrationActuator (absent in
 // some browsers, where nothing happens), and is sent at most every
 // RUMBLE_INTERVAL_MS rather than every frame. Ironwail's joy_always_active

@@ -3,10 +3,10 @@ import { com_args_state } from "../src/core/com_args_state.ts";
 // a host tab going away telling its players (Host_PageHide, a web addition).
 
 await import("../src/render/gl_rsurf.js");
-const common = await import("../src/core/common.js");
+const common = await import("../src/core/common.ts");
 const host = await import("../src/core/host.js");
-const cvar = await import("../src/core/cvar.js");
-const net = await import("../src/core/net.js");
+const cvar = await import("../src/core/cvar.ts");
+const net = await import("../src/core/net.ts");
 const { net_state } = await import("../src/core/net_state.ts");
 const { svs, sv, client_t } = await import("../src/core/server/server.ts");
 const { svc_disconnect } = await import("../src/games/quake/protocol.js");

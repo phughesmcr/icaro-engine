@@ -1,7 +1,7 @@
 import { menu_state } from "../src/games/quake/menu_state.ts";
 import { key_state } from "../src/core/key_state.ts"; // touch_aimassist (web-only): the Touch Controls slider that sets the local
 // server's sv_aim
-const cvar = await import("../src/core/cvar.js");
+const cvar = await import("../src/core/cvar.ts");
 const touch = await import("../src/platform/browser/touch.js");
 
 function assertEqual(actual, expected, message) {
@@ -79,8 +79,8 @@ Deno.test("touch_aimassist writes sv_aim only when it changes", () => {
 });
 
 Deno.test("the Touch Controls page's last row is the Aim Assist slider", async () => {
-  const cmd = await import("../src/core/cmd.js");
-  const keys = await import("../src/core/keys.js");
+  const cmd = await import("../src/core/cmd.ts");
+  const keys = await import("../src/core/keys.ts");
   const menu = await import("../src/games/quake/menu.js");
 
   const hadWindow = "window" in globalThis;

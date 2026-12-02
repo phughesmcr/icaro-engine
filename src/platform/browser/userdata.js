@@ -2,7 +2,7 @@
 // (id1's pak0.pak and pak1.pak), a mission pack or the 2021 rerelease is
 // copied from a file picker into this browser's storage, on this device only,
 // and mounted at the next start in place of the URL the game would fetch (see
-// COM_SetUserPaks in pak.js). id's data must never be hosted (the site serves
+// COM_SetUserPaks in pak.ts). id's data must never be hosted (the site serves
 // LibreQuake alone), so this is the only way to play it from the public site,
 // and on a phone, which has no static/ folder to copy files into. Saves,
 // configs and demos can be exported and imported too, since a phone has no
@@ -12,7 +12,7 @@
 // write a file there from the page (FileSystemFileHandle.createWritable), else
 // IndexedDB, which keeps a Blob without reading it into memory. Either way a
 // pak is read back through Blob.slice. Nothing here touches window, document
-// or navigator at import time: the server and the tests import pak.js and
+// or navigator at import time: the server and the tests import pak.ts and
 // cl_demo.js, which import this.
 //
 // LibreQuake, the game's standard content (src/librequake.js), is kept in the
@@ -357,7 +357,7 @@ export function UD_OpenStore() {
 
 /**
  * Called by main.js before the paks load: hands the stored paks and loose
- * files to pak.js, the stored CD tracks to cd_audio.js, and adds the stored
+ * files to pak.ts, the stored CD tracks to cd_audio.js, and adds the stored
  * demos as loose files. Never throws: without storage, or with a store it
  * can't read, the game starts with the server's data. store stands in for
  * the browser's in tests.

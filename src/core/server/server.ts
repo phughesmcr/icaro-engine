@@ -9,13 +9,13 @@ import {
   MAX_SOUNDS,
 } from "../engine_defs.ts";
 import { packet_entities_t, PE_UPDATE_BACKUP } from "../protocol_defs.ts";
-import { sizebuf_t } from "../common.js";
+import { sizebuf_t } from "../common.ts";
 import type { edict_t } from "../progs.js";
 import type { model_t } from "../mod_types.ts";
-import type { qsocket_t } from "../net.js";
+import type { qsocket_t } from "../net.ts";
 import "./progdefs.js"; // the QuakeC field layout (pr_profile)
 import { server_context } from "../server_context.ts";
-import { cvar_t } from "../cvar.js";
+import { cvar_t } from "../cvar.ts";
 import { SERVER_OK } from "../../platform/trust.ts";
 import { INPUT_RegisterPort } from "../../platform/input_port.ts";
 import { HOSTHIDDEN_RegisterPort } from "../../platform/storage_port.ts";

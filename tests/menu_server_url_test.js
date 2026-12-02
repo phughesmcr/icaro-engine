@@ -2,9 +2,9 @@ import { key_state } from "../src/core/key_state.ts"; // The web multiplayer men
 // is checked before it reaches the command buffer, it is kept in the page
 // URL, and Start Game sends one room request at a time.
 
-const cmd = await import("../src/core/cmd.js");
-const common = await import("../src/core/common.js");
-const keys = await import("../src/core/keys.js");
+const cmd = await import("../src/core/cmd.ts");
+const common = await import("../src/core/common.ts");
+const keys = await import("../src/core/keys.ts");
 import { menu_state } from "../src/games/quake/menu_state.ts";
 const menu = await import("../src/games/quake/menu.js");
 import { TC_BindClient } from "./client_bind.js";
@@ -285,7 +285,7 @@ function initMenu() {
     common.COM_Init(); // registered cvar, read by the episode list
     keys.Key_Init();
     menu.M_Init();
-    // The lobby helpers net_main.js injects, as they behave over WebTransport
+    // The lobby helpers net_main.ts injects, as they behave over WebTransport
     TC_BindClient({
       NET_CreateRoom: fakeCreateRoom,
       NET_MultiplayerAvailable: () => true,
@@ -407,7 +407,7 @@ Deno.test("a failed Start Game stays on the menu and lets Enter try again", asyn
 });
 
 Deno.test("Start Game sends the Game Options rows in the room request", async () => {
-  const cvar = await import("../src/core/cvar.js");
+  const cvar = await import("../src/core/cvar.ts");
   const host = await import("../src/core/host.js");
   const names = ["coop", "teamplay", "skill", "fraglimit", "timelimit"];
   // The client registers these in Host_InitLocal, which this test doesn't run

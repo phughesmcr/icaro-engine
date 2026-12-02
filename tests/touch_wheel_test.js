@@ -160,7 +160,7 @@ Deno.test("buttons: the bar shrinks to fit a narrow screen", () => {
 });
 
 // DOM-level: tap versus hold on WPN▶
-const cmd = await import("../src/core/cmd.js");
+const cmd = await import("../src/core/cmd.ts");
 const client = await import("../src/core/client/client.js");
 const cl_input = await import("../src/core/client/cl_input.js");
 

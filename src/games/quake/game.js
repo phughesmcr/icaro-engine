@@ -13,7 +13,7 @@ import {
   Cmd_Argv,
   Cmd_ForwardToServer,
   src_command,
-} from "../../core/cmd.js";
+} from "../../core/cmd.ts";
 import { cmd_state } from "../../core/cmd_state.ts";
 import { com_args_state } from "../../core/com_args_state.ts";
 import { GetEdictFieldValue } from "../../core/pr_edict.js";

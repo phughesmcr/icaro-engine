@@ -6,7 +6,7 @@ import {
   COM_FindFile,
   COM_SetLooseFileBasePath,
   COM_SetLooseFileBasePaths,
-} from "../src/core/pak.js";
+} from "../src/core/pak.ts";
 import { com_args_state } from "../src/core/com_args_state.ts";
 
 function assertEqual(actual, expected, message) {

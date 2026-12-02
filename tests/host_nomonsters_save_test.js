@@ -3,16 +3,16 @@
 // loaded game keeps its monsters.
 
 await import("../src/render/gl_rsurf.js");
-const common = await import("../src/core/common.js");
-const cmd = await import("../src/core/cmd.js");
-const cvar = await import("../src/core/cvar.js");
+const common = await import("../src/core/common.ts");
+const cmd = await import("../src/core/cmd.ts");
+const cvar = await import("../src/core/cvar.ts");
 const zone = await import("../src/core/zone.ts");
 const host_cmd = await import("../src/core/host_cmd.js");
 const { quakeGame } = await import("../src/games/quake/game.js");
 const pr_edict = await import("../src/core/pr_edict.js");
 const server = await import("../src/core/server/server.ts");
 const client = await import("../src/core/client/client.js");
-const consolejs = await import("../src/core/console.js");
+const consolejs = await import("../src/core/console.ts");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

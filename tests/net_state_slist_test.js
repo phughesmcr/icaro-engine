@@ -4,12 +4,12 @@
 // network. Its own file because NET_Init registers the commands once per
 // process, and the transport tests rely on it not having run.
 
-const common = await import("../src/core/common.js");
-const consolejs = await import("../src/core/console.js");
-const cmd = await import("../src/core/cmd.js");
+const common = await import("../src/core/common.ts");
+const consolejs = await import("../src/core/console.ts");
+const cmd = await import("../src/core/cmd.ts");
 const sys = await import("../src/platform/sys.ts");
-const net = await import("../src/core/net.js");
-const netMain = await import("../src/core/net_main.js");
+const net = await import("../src/core/net.ts");
+const netMain = await import("../src/core/net_main.ts");
 const { net_state } = await import("../src/core/net_state.ts");
 
 function assertEqual(actual, expected, message) {

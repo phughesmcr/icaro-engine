@@ -1,10 +1,11 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/common.c -- misc functions used in client and server
 // + WinQuake/common.h -- general definitions
 // Facade re-exporting sz.js, msg.js, com_args.js, and loc.js (step 12).
 
 import { Sys_Error } from "../platform/sys.ts";
-import { Cvar_RegisterVariable, Cvar_Set, cvar_t } from "./cvar.js";
-import { COM_LoadFile } from "./pak.js";
+import { Cvar_RegisterVariable, Cvar_Set, cvar_t } from "./cvar.ts";
+import { COM_LoadFile } from "./pak.ts";
 import { Con_Printf } from "./com_args.ts";
 import { com_args_state } from "./com_args_state.ts";
 

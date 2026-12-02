@@ -1,8 +1,9 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/cmd.c -- the parts of the command module that cvar.c
 // calls: the tokenized command line (Cmd_TokenizeString, Cmd_Argc, Cmd_Argv,
-// Cmd_Args), Cmd_Exists and the web-only Cmd_FromServer. Split out of cmd.js,
-// which re-exports them, so cvar.js can call them without importing cmd.js
-// (cmd.js imports cvar.js for Cvar_Init, Cvar_Command and the cvar lookups).
+// Cmd_Args), Cmd_Exists and the web-only Cmd_FromServer. Split out of cmd.ts,
+// which re-exports them, so cvar.ts can call them without importing cmd.ts
+// (cmd.ts imports cvar.ts for Cvar_Init, Cvar_Command and the cvar lookups).
 
 import { COM_Parse } from "./sz.ts";
 import { cmd_state } from "./cmd_state.ts";

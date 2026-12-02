@@ -1,6 +1,6 @@
 import { key_state } from "../src/core/key_state.ts";
-const cmd = await import("../src/core/cmd.js");
-const keys = await import("../src/core/keys.js");
+const cmd = await import("../src/core/cmd.ts");
+const keys = await import("../src/core/keys.ts");
 import { menu_state } from "../src/games/quake/menu_state.ts";
 import { com_args_state } from "../src/core/com_args_state.ts";
 const menu = await import("../src/games/quake/menu.js");
@@ -41,7 +41,7 @@ Deno.test("customize controls binds printable and named keys", () => {
 });
 
 Deno.test("the game options menu offers the registered episodes only when registered", async () => {
-  const common = await import("../src/core/common.js");
+  const common = await import("../src/core/common.ts");
   common.COM_Init(); // creates the registered cvar
   const old = com_args_state.registered.value;
   try {
@@ -63,9 +63,9 @@ Deno.test("the game options menu offers the registered episodes only when regist
 });
 
 Deno.test("touch menus: Touch Controls page, slider taps and Setup rows", async () => {
-  const cvar = await import("../src/core/cvar.js");
+  const cvar = await import("../src/core/cvar.ts");
   const touch = await import("../src/platform/browser/touch.js");
-  const sound = await import("../src/core/sound.js");
+  const sound = await import("../src/core/sound.ts");
   const draw = await import("../src/core/gl_draw.js");
 
   const hadWindow = "window" in globalThis;
@@ -208,9 +208,9 @@ Deno.test("touch menus: Touch Controls page, slider taps and Setup rows", async 
 });
 
 Deno.test("touch taps on dense menus select first, then act; taps just outside a list snap to it", async () => {
-  const cvar = await import("../src/core/cvar.js");
+  const cvar = await import("../src/core/cvar.ts");
   const touch = await import("../src/platform/browser/touch.js");
-  const sound = await import("../src/core/sound.js");
+  const sound = await import("../src/core/sound.ts");
   const draw = await import("../src/core/gl_draw.js");
 
   const hadWindow = "window" in globalThis;
@@ -312,8 +312,8 @@ Deno.test("touch taps on dense menus select first, then act; taps just outside a
 });
 
 Deno.test("the game options menu offers LibreQuake's levels once it is mounted, only those that exist", async () => {
-  const pak = await import("../src/core/pak.js");
-  const common = await import("../src/core/common.js");
+  const pak = await import("../src/core/pak.ts");
+  const common = await import("../src/core/common.ts");
   common.COM_Init();
   com_args_state.registered.value = 1;
   menu.M_Init();

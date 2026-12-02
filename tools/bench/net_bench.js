@@ -17,9 +17,9 @@ import {
   COM_AddPakSequence,
   COM_EnsureFile,
   COM_SetLooseFileBasePaths,
-} from "../../src/core/pak.js";
-import { COM_InitArgv, LOC_Init } from "../../src/core/common.js";
-import { Cbuf_Init, Cmd_Init } from "../../src/core/cmd.js";
+} from "../../src/core/pak.ts";
+import { COM_InitArgv, LOC_Init } from "../../src/core/common.ts";
+import { Cbuf_Init, Cmd_Init } from "../../src/core/cmd.ts";
 import { Host_InitCommands } from "../../src/core/host_cmd.js";
 import { quakeGame } from "../../src/games/quake/game.js";
 import {
@@ -30,7 +30,7 @@ import {
   skill,
   sv_cheats,
 } from "../../src/core/host.js";
-import { Cvar_RegisterVariable } from "../../src/core/cvar.js";
+import { Cvar_RegisterVariable } from "../../src/core/cvar.ts";
 import { Memory_Init } from "../../src/core/zone.ts";
 import { PR_Init } from "../../src/core/pr_edict.js";
 import { PR_ExecuteProgram } from "../../src/core/pr_exec.js";
@@ -53,7 +53,7 @@ import {
   SV_TestEntityPosition,
 } from "../../src/core/server/world.js";
 import { client_t, sv, svs } from "../../src/core/server/server.ts";
-import { MAX_NET_DRIVERS, net_drivers } from "../../src/core/net.js";
+import { MAX_NET_DRIVERS, net_drivers } from "../../src/core/net.ts";
 import {
   Mod_Init,
   Mod_RegisterUploader,
@@ -328,7 +328,7 @@ async function initClient() {
     parse: await import("../../src/core/client/cl_parse.js"),
     client: await import("../../src/core/client/client.js"),
     pred: await import("../../src/core/client/cl_pred.js"),
-    common: await import("../../src/core/common.js"),
+    common: await import("../../src/core/common.ts"),
     protocol: await import("../../src/games/quake/protocol.js"),
   };
   const msg = new C.common.sizebuf_t();

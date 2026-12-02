@@ -7,16 +7,16 @@ import { key_state } from "../src/core/key_state.ts"; // Lobby signaller tests (
 await import("../src/render/gl_rsurf.js");
 
 const rtc = await import("../src/platform/browser/net_webrtc.js");
-const netMain = await import("../src/core/net_main.js");
+const netMain = await import("../src/core/net_main.ts");
 const { NET_RegisterBrowserTransports } = await import(
   "../src/app/net_browser.js"
 );
 NET_RegisterBrowserTransports();
-const net = await import("../src/core/net.js");
+const net = await import("../src/core/net.ts");
 const { net_state } = await import("../src/core/net_state.ts");
 const { sv, svs } = await import("../src/core/server/server.ts");
 const { cvar_t, Cvar_FindVar, Cvar_RegisterVariable, Cvar_Set } = await import(
-  "../src/core/cvar.js"
+  "../src/core/cvar.ts"
 );
 const {
   RTCLobby_Init,
@@ -32,7 +32,7 @@ const { RtcLobby, Lobby_DecodeFrame, Lobby_EncodeFrame } = await import(
   "../server/lobby_rtc.js"
 );
 const clr = await import("../src/core/client/cl_reconnect.js");
-const keys = await import("../src/core/keys.js");
+const keys = await import("../src/core/keys.ts");
 const { FakeRTCPeerConnection } = await import("./fake_webrtc.js");
 const { createFakeWebSocketPair, OPEN } = await import("./fake_websocket.js");
 
@@ -201,7 +201,7 @@ function setup({ maxclients = 2, turnstile = null, iceServers = null } = {}) {
   FakeRTCPeerConnection.instances.length = 0;
 
   const lobbyServer = makeLobbyServer(turnstile, iceServers);
-  RTCLobby_Init(() => LOBBY_URL, () => true); // net_main.js passes its "listening"
+  RTCLobby_Init(() => LOBBY_URL, () => true); // net_main.ts passes its "listening"
   Cvar_Set("noexit", "0");
   Cvar_Set("samelevel", "0");
 

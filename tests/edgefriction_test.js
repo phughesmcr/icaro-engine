@@ -1,9 +1,9 @@
-import { Cmd_ExecuteString, src_command } from "../src/core/cmd.js";
+import { Cmd_ExecuteString, src_command } from "../src/core/cmd.ts";
 import {
   Cvar_FindVar,
   Cvar_RegisterVariable,
   Cvar_Set,
-} from "../src/core/cvar.js";
+} from "../src/core/cvar.ts";
 import { sv_edgefriction } from "../src/core/server/sv_phys.js";
 
 Deno.test("edgefriction console cvar updates the movement setting", () => {

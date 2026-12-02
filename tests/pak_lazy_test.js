@@ -10,7 +10,7 @@ import {
   COM_LAZY_PAK_SIZE,
   COM_PakEntryIsDeferred,
   COM_SetLazyPakSize,
-} from "../src/core/pak.js";
+} from "../src/core/pak.ts";
 import { com_args_state } from "../src/core/com_args_state.ts";
 
 function assertEqual(actual, expected, message) {

@@ -9,8 +9,8 @@ await import("../src/render/gl_rsurf.js");
 
 const gl_model = await import("../src/core/gl_model.js");
 const upload = await import("../src/render/gl_model_upload.js");
-const { Image_FindExternal } = await import("../src/core/image.js");
-const { COM_AddPack } = await import("../src/core/pak.js");
+const { Image_FindExternal } = await import("../src/core/image.ts");
+const { COM_AddPack } = await import("../src/core/pak.ts");
 const { vid } = await import("../src/platform/browser/vid.js");
 const { writeMap, smallMap } = await import("./synthetic_bsp.js");
 const { TR_BindClient } = await import("./render_bind.js");
@@ -240,7 +240,7 @@ Deno.test("a liquid is looked for as #name, with no fullbright layer", async () 
 });
 
 // Runs fn, logging every loose-file request: fetch in the browser,
-// Deno.readFile under Deno (pak.js COM_PreloadLooseFile)
+// Deno.readFile under Deno (pak.ts COM_PreloadLooseFile)
 async function withRequestLog(fn) {
   const realFetch = globalThis.fetch;
   const realReadFile = Deno.readFile;

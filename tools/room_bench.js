@@ -11,7 +11,7 @@
 
 await import("../src/render/gl_rsurf.js"); // the renderer's module graph, in its safe order (as the tests do)
 const client = await import("../src/platform/browser/net_websocket.js");
-const net = await import("../src/core/net.js");
+const net = await import("../src/core/net.ts");
 const { net_state } = await import("../src/core/net_state.ts");
 const { clc_delta, svc_serversequence } = await import(
   "../src/games/quake/protocol.js"

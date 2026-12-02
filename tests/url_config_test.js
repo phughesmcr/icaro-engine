@@ -22,13 +22,13 @@ import {
   Cvar_Set,
   Cvar_SetTransient,
   Cvar_WriteVariables,
-} from "../src/core/cvar.js";
+} from "../src/core/cvar.ts";
 import {
   Cbuf_AddServerText,
   Cbuf_AddText,
   Cbuf_Execute,
   Cbuf_IsEmpty,
-} from "../src/core/cmd.js";
+} from "../src/core/cmd.ts";
 import { Host_SetConfigDoneCallback } from "../src/core/host.js";
 
 function assert(cond, message) {

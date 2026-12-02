@@ -8,10 +8,10 @@ globalThis.window = { devicePixelRatio: 1 }; // gl_draw.js sizes the virtual scr
 const scr = await import("../src/core/client/gl_screen.js");
 import { sbar_state } from "../src/games/quake/sbar_state.ts";
 const sbar = await import("../src/games/quake/sbar.js");
-const common = await import("../src/core/common.js");
-const cmd = await import("../src/core/cmd.js");
-const consolejs = await import("../src/core/console.js");
-const { Cvar_FindVar, Cvar_Set } = await import("../src/core/cvar.js");
+const common = await import("../src/core/common.ts");
+const cmd = await import("../src/core/cmd.ts");
+const consolejs = await import("../src/core/console.ts");
+const { Cvar_FindVar, Cvar_Set } = await import("../src/core/cvar.ts");
 const { cl } = await import("../src/core/client/client.js");
 const { r_refdef } = await import("../src/core/render.js");
 const { vid } = await import("../src/platform/vid_state.ts");

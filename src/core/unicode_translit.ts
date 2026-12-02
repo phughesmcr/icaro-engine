@@ -1,7 +1,7 @@
 // Ported from: Ironwail Quake/unicode_translit.h
 //
 // Single-character and two-character transliterations of Unicode code points
-// to ASCII (based on Unidecode), used by UTF8_ToQuake in common.js. Ironwail
+// to ASCII (based on Unidecode), used by UTF8_ToQuake in common.ts. Ironwail
 // generates the header with a Python script over the Basic Latin, Latin-1
 // Supplement, Latin Extended-A and -B, Cyrillic, Cyrillic Supplementary and
 // General Punctuation blocks; this is the same table as [ code, remap ] pairs.

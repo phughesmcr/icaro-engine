@@ -2,9 +2,9 @@ import { key_state } from "../src/core/key_state.ts"; // MENU-4 (docs/port-revie
 // only the latest reply, survives bad entries, and the Setup menu sends
 // `name` only when it changed (menu.c M_Setup_Key).
 
-const cmd = await import("../src/core/cmd.js");
-const common = await import("../src/core/common.js");
-const keys = await import("../src/core/keys.js");
+const cmd = await import("../src/core/cmd.ts");
+const common = await import("../src/core/common.ts");
+const keys = await import("../src/core/keys.ts");
 import { menu_state } from "../src/games/quake/menu_state.ts";
 const menu = await import("../src/games/quake/menu.js");
 const { cl_name } = await import("../src/core/client/cl_main.js");
@@ -81,7 +81,7 @@ for (const name of Object.keys(executed)) {
 common.COM_Init();
 keys.Key_Init();
 menu.M_Init();
-// The lobby helpers net_main.js injects, as they behave over WebTransport
+// The lobby helpers net_main.ts injects, as they behave over WebTransport
 TC_BindClient({
   NET_QueryRooms: fakeQueryRooms,
   NET_MultiplayerAvailable: () => true,

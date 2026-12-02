@@ -4,7 +4,7 @@
 
 import { CONTENTS_EMPTY } from "../src/core/bspfile.ts";
 import { server_context } from "../src/core/server_context.ts";
-import { sizebuf_t, SZ_Alloc } from "../src/core/common.js";
+import { sizebuf_t, SZ_Alloc } from "../src/core/common.ts";
 import { PR_InitBuiltins } from "../src/core/server/pr_cmds.js";
 import {
   OFS_PARM0,

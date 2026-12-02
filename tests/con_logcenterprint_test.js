@@ -3,8 +3,8 @@ import { msg_state } from "../src/core/msg_state.ts"; // Tests for con_logcenter
 // centerprints echoed to the console between Quake bars.
 
 await import("../src/render/gl_rsurf.js");
-const cmd = await import("../src/core/cmd.js");
-const con = await import("../src/core/console.js");
+const cmd = await import("../src/core/cmd.ts");
+const con = await import("../src/core/console.ts");
 const scr = await import("../src/core/client/gl_screen.js");
 const { GAME_DEATHMATCH, svc_centerprint, svc_finale, svc_cutscene } =
   await import("../src/games/quake/protocol.js");
@@ -13,8 +13,8 @@ const { CL_ParseServerMessage } = await import(
 );
 const { cl: client_cl } = await import("../src/core/client/client.js");
 import { TC_StateTest } from "./client_bind.js";
-const net = await import("../src/core/net.js");
-const common = await import("../src/core/common.js");
+const net = await import("../src/core/net.ts");
+const common = await import("../src/core/common.ts");
 
 globalThis.window = { devicePixelRatio: 1 }; // gl_draw.js sizes the console from it
 cmd.Cbuf_Init();

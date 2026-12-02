@@ -1,7 +1,7 @@
 // The installed client half of the game module (docs/engine-interfaces.md
 // 2.7, as phase 4 decided it in docs/architecture-plan.md). The engine client
 // (cl_*, client.js, view.js, the engine half of gl_screen.js) and core's
-// keys.js and console.js call game code only through the GameClient and the
+// keys.ts and console.ts call game code only through the GameClient and the
 // temp-entity table held here; their types are game_module.ts's.
 //
 // Not in C: Quake's client calls menu.c, sbar.c and cl_tent.c directly.

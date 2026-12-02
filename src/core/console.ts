@@ -1,3 +1,4 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/console.c, WinQuake/console.h -- developer console
 
 import { URL_SAFE } from "../platform/trust.ts";
@@ -17,16 +18,16 @@ import {
   Cmd_Argc,
   Cmd_Argv,
   Cmd_TokenizeString,
-} from "./cmd.js";
-import { Cvar_FindVar, Cvar_RegisterVariable } from "./cvar.js";
+} from "./cmd.ts";
+import { Cvar_FindVar, Cvar_RegisterVariable } from "./cvar.ts";
 import {
   Key_KeynumToString,
   key_lines,
   Key_LineString,
   keybindings,
   MAXCMDLINE,
-} from "./key_tables.js";
-import { COM_ListFiles } from "./pak.js";
+} from "./key_tables.ts";
+import { COM_ListFiles } from "./pak.ts";
 import { con_state } from "./con_state.ts";
 import { key_state } from "./key_state.ts";
 import { game_client_state } from "./game_client.ts";

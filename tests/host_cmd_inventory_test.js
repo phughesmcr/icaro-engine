@@ -5,9 +5,9 @@
 
 import { server_context } from "../src/core/server_context.ts";
 import { qcvm } from "../src/core/progs_state.ts";
-const common = await import("../src/core/common.js");
-const cmd = await import("../src/core/cmd.js");
-const cvar = await import("../src/core/cvar.js");
+const common = await import("../src/core/common.ts");
+const cmd = await import("../src/core/cmd.ts");
+const cvar = await import("../src/core/cvar.ts");
 const progs = await import("../src/core/progs.js");
 const server = await import("../src/core/server/server.ts");
 const client = await import("../src/core/client/client.js");
@@ -29,9 +29,9 @@ function assertEqual(actual, expected, message) {
   }
 }
 
-// Collects Con_Printf output, formatted the way console.js does
+// Collects Con_Printf output, formatted the way console.ts does
 const printed = [];
-const consolejs = await import("../src/core/console.js");
+const consolejs = await import("../src/core/console.ts");
 const { TC_BindClientHost } = await import("./client_host_bind.js");
 common.Con_SetPrintFunctions(
   (fmt, ...args) =>

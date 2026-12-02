@@ -17,17 +17,17 @@ import {
   Cbuf_AddText,
   Cmd_ExecuteString,
   src_command,
-} from "../src/core/cmd.js";
-import { COM_AddPack } from "../src/core/pak.js";
-import { Con_SetAgentHook } from "../src/core/console.js";
+} from "../src/core/cmd.ts";
+import { COM_AddPack } from "../src/core/pak.ts";
+import { Con_SetAgentHook } from "../src/core/console.ts";
 import { MAX_MSGLEN, MAX_SOUNDS } from "../src/games/quake/quakedef.js";
-import { NET_MAXMESSAGE, net_message } from "../src/core/net.js";
+import { NET_MAXMESSAGE, net_message } from "../src/core/net.ts";
 import {
   Loop_GetMessage,
   LOOP_QUEUE_BYTES,
   Loop_SendMessage,
   Loop_SendUnreliableMessage,
-} from "../src/core/net_loop.js";
+} from "../src/core/net_loop.ts";
 import {
   svc_disconnect,
   svc_nop,

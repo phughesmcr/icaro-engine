@@ -1,17 +1,17 @@
 // Ported from: WinQuake/sv_user.c -- server code for moving users
 
 import { Sys_Printf } from "../../platform/sys.ts";
-import { cvar_t } from "../cvar.js";
+import { cvar_t } from "../cvar.ts";
 import {
   Cbuf_InsertText,
   Cmd_ClientNames,
   Cmd_ExecuteString,
   src_client,
-} from "../cmd.js";
-import { key_game } from "../keys.js";
-import { NET_GetMessage } from "../net_main.js";
+} from "../cmd.ts";
+import { key_game } from "../keys.ts";
+import { NET_GetMessage } from "../net_main.ts";
 import { server_context } from "../server_context.ts";
-import { V_CalcRoll as _V_CalcRoll } from "../v_roll.js";
+import { V_CalcRoll as _V_CalcRoll } from "../v_roll.ts";
 import {
   clc_delta,
   clc_disconnect,
@@ -29,7 +29,7 @@ import {
   MSG_ReadFloat,
   MSG_ReadShort,
   MSG_ReadString,
-} from "../common.js";
+} from "../common.ts";
 import {
   AngleVectors,
   DotProduct,
@@ -99,12 +99,12 @@ let onground = false;
 
 let cmd = { forwardmove: 0, sidemove: 0, upmove: 0 };
 
-// key_game is keys.js's and src_client cmd.js's; re-exported here
+// key_game is keys.ts's and src_client cmd.ts's; re-exported here
 
-export { key_game } from "../keys.js";
-export { src_client } from "../cmd.js";
+export { key_game } from "../keys.ts";
+export { src_client } from "../cmd.ts";
 
-// The roll a client's view gets (v_roll.js), a call target tests stub
+// The roll a client's view gets (v_roll.ts), a call target tests stub
 // (SV_User_TestHooks). In C it is a plain call; production binds it once, here.
 let V_CalcRoll = _V_CalcRoll;
 

@@ -10,7 +10,7 @@ const { V_CalcBlend, V_Init, v_blend } = await import(
 const { cl, CSHIFT_CONTENTS, CSHIFT_DAMAGE, NUM_CSHIFTS } = await import(
   "../src/core/client/client.js"
 );
-const { Cvar_SetValue, Cvar_FindVar } = await import("../src/core/cvar.js");
+const { Cvar_SetValue, Cvar_FindVar } = await import("../src/core/cvar.ts");
 
 function assertNear(actual, expected, message) {
   if (Math.abs(actual - expected) > 1e-5) {

@@ -41,7 +41,7 @@ export function Sys_Error(format: string, ...args: unknown[]): never {
 let _conPrintf: PrintFn | null = null;
 let _conDPrintf: PrintFn | null = null;
 
-/** Registers real Con_Printf / Con_DPrintf implementations (console.js). */
+/** Registers real Con_Printf / Con_DPrintf implementations (console.ts). */
 export function Sys_SetConPrintFunctions(
   printf: PrintFn | null,
   dprintf: PrintFn | null,
@@ -88,7 +88,7 @@ export function Sys_GetPreferredLanguages(): readonly string[] {
   return [];
 }
 
-// PATH VALIDATORS (shared by common.js, url_config.js, cl_parse.js)
+// PATH VALIDATORS (shared by common.ts, url_config.js, cl_parse.js)
 
 const MAX_QPATH_LIMIT = 64;
 
@@ -340,7 +340,7 @@ function _isDenoRuntime(): boolean {
 
 /**
  * Not in id's C: fmt with its %s, %d, %i and %f replaced by args, as
- * Sys_Printf prints it (common.js Con_Printf's fallback too).
+ * Sys_Printf prints it (common.ts Con_Printf's fallback too).
  */
 export function Sys_FormatPrintf(
   fmt: unknown,

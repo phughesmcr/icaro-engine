@@ -4,7 +4,7 @@ await import("../src/render/gl_rsurf.js");
 const clientTransport = await import(
   "../src/platform/browser/net_webtransport.js"
 );
-const { qsocket_t, net_message } = await import("../src/core/net.js");
+const { qsocket_t, net_message } = await import("../src/core/net.ts");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

@@ -7,9 +7,9 @@ import { host_timing } from "../src/core/host_state.ts";
 import { key_state } from "../src/core/key_state.ts";
 await import("../src/render/gl_rsurf.js");
 
-const cmd = await import("../src/core/cmd.js");
-const cvar = await import("../src/core/cvar.js");
-const keys = await import("../src/core/keys.js");
+const cmd = await import("../src/core/cmd.ts");
+const cvar = await import("../src/core/cvar.ts");
+const keys = await import("../src/core/keys.ts");
 await import("../src/core/host.js");
 const input = await import("../src/platform/browser/in_web.js");
 const { cl } = await import("../src/core/client/client.js");

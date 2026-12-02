@@ -1,5 +1,5 @@
 // QuakeC's precache_model loads a brush model synchronously, so a lazily
-// opened pak must have fetched it at load (pak.js COM_PakEntryIsDeferred):
+// opened pak must have fetched it at load (pak.ts COM_PakEntryIsDeferred):
 // Arcane Dimensions' maps/ad_brk/rock25.bsp on ad_tears.
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
@@ -12,7 +12,7 @@ const {
   COM_FindFile,
   COM_LAZY_PAK_SIZE,
   COM_SetLazyPakSize,
-} = await import("../src/core/pak.js");
+} = await import("../src/core/pak.ts");
 const { PR_InitBuiltins } = await import("../src/core/server/pr_cmds.js");
 const { OFS_PARM0 } = await import("../src/core/pr_comp.js");
 const progs = await import("../src/core/progs.js");

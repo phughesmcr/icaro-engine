@@ -26,7 +26,7 @@ import {
   HostStall_TickFrame,
 } from "../src/platform/browser/host_hidden.js";
 import { dynres_state } from "../src/core/vid_dynres.js";
-import { sizebuf_t, SZ_Alloc } from "../src/core/common.js";
+import { sizebuf_t, SZ_Alloc } from "../src/core/common.ts";
 import { svc_print } from "../src/games/quake/protocol.js";
 import { svs } from "../src/core/server/server.ts";
 import {

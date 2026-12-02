@@ -1,3 +1,4 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: QuakeSpasm Quake/image.c (Image_LoadTGA) and Ironwail
 // Quake/image.c (Image_LoadImage) -- loading external images
 //
@@ -5,8 +6,8 @@
 // their skyboxes as .tga. External textures (Image_FindExternal,
 // Image_LoadExternal) also take png and jpg, decoded by the browser.
 
-import { Con_Printf } from "./common.js";
-import { COM_EnsureFile, COM_FileExists, COM_FindFile } from "./pak.js";
+import { Con_Printf } from "./common.ts";
+import { COM_EnsureFile, COM_FileExists, COM_FindFile } from "./pak.ts";
 
 /**
  * returns { data, width, height }, data being RGBA top to bottom, or null.

@@ -3,7 +3,7 @@
 import * as THREE from "three";
 import { Sys_Error } from "../platform/sys.ts";
 import { gl_subdivide_size, glpoly_t, VERTEXSIZE } from "./glquake.js";
-import { Con_Printf } from "../core/common.js";
+import { Con_Printf } from "../core/common.ts";
 
 // <float.h> FLT_MAX: the largest finite 32-bit float
 const FLT_MAX = 3.4028234663852886e+38;

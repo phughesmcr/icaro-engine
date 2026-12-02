@@ -2,7 +2,7 @@
 await import("../src/render/gl_rsurf.js");
 
 const { sensitivity } = await import("../src/core/client/cl_main.js");
-const cvar = await import("../src/core/cvar.js");
+const cvar = await import("../src/core/cvar.ts");
 const input = await import("../src/platform/browser/in_web.js");
 
 function assertEqual(actual, expected, message) {

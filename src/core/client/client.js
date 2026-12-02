@@ -14,7 +14,7 @@ import {
 } from "../engine_defs.ts";
 import { INPUT_RegisterPort } from "../../platform/input_port.ts";
 import { packet_entities_t } from "../protocol_defs.ts";
-import { sizebuf_t } from "../common.js";
+import { sizebuf_t } from "../common.ts";
 import { ca_connected, ca_disconnected, MAX_DEMOS } from "../client_host.ts";
 
 export { dlight_t, efrag_t, entity_t, MAX_DLIGHTS, MAX_VISEDICTS };

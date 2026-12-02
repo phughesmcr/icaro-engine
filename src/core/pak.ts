@@ -1,3 +1,4 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // PAK file loader -- new module for browser-based asset loading
 // Quake stores all game data in pak0.pak (and optionally pak1.pak)
 // PAK format: 4-byte magic "PACK", 4-byte directory offset, 4-byte directory length
@@ -457,7 +458,7 @@ export async function COM_PreloadLooseFile(filename, url) {
 
 /**
  * Not in id's common.c, which opens loose files when they are asked for. exec
- * (cmd.js Cmd_Exec_f) reads its script synchronously, as cmd.c does, so the
+ * (cmd.ts Cmd_Exec_f) reads its script synchronously, as cmd.c does, so the
  * loose *.cfg files directly in each loose base path (LibreQuake's
  * style_*.cfg, zoom90.cfg, dev.cfg) are loaded before the first exec: listed
  * from the browser's storage (COM_SetUserFiles; HTTP has no directory

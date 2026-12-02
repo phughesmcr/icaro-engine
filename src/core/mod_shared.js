@@ -8,7 +8,7 @@
 
 import { model_t } from "./mod_types.ts";
 import { Sys_Error } from "../platform/sys.ts";
-import { Con_Printf } from "./common.js";
+import { Con_Printf } from "./common.ts";
 import { model_state } from "./model_state.ts";
 
 // Whether to load client-only assets: external skins and textures, MD5

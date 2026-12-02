@@ -19,7 +19,7 @@ import {
   RL_MAX_TICS,
   RL_REWARD,
 } from "../src/games/quake/agent.js";
-import { Cbuf_AddText } from "../src/core/cmd.js";
+import { Cbuf_AddText } from "../src/core/cmd.ts";
 import { EDICT_NUM, PR_GetString } from "../src/core/progs.js";
 import { sv } from "../src/core/server/server.ts";
 import { SV_LinkEdict } from "../src/core/server/world.js";

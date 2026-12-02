@@ -7,9 +7,9 @@ import { host_state } from "../src/core/host_state.ts";
 import { qcvm } from "../src/core/progs_state.ts";
 
 await import("../src/render/gl_rsurf.js");
-const common = await import("../src/core/common.js");
-await import("../src/core/pak.js");
-const cmd = await import("../src/core/cmd.js");
+const common = await import("../src/core/common.ts");
+await import("../src/core/pak.ts");
+const cmd = await import("../src/core/cmd.ts");
 const zone = await import("../src/core/zone.ts");
 const host = await import("../src/core/host.js");
 const host_cmd = await import("../src/core/host_cmd.js");
@@ -22,7 +22,7 @@ const gl_model = await import("../src/core/gl_model.js");
 const server = await import("../src/core/server/server.ts");
 const client = await import("../src/core/client/client.js");
 const q = await import("../src/games/quake/quakedef.js");
-const consolejs = await import("../src/core/console.js");
+const consolejs = await import("../src/core/console.ts");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

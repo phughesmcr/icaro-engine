@@ -4,7 +4,7 @@ await import("../src/render/gl_rsurf.js");
 const gl_model = await import("../src/core/gl_model.js");
 const glquake = await import("../src/render/glquake.js");
 const { Cvar_FindVar, Cvar_RegisterVariable, Cvar_Set } = await import(
-  "../src/core/cvar.js"
+  "../src/core/cvar.ts"
 );
 const { TR_BindClient } = await import("./render_bind.js");
 TR_BindClient();

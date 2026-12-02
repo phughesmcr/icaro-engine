@@ -1,7 +1,8 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/net_main.c -- the qsocket pool (NET_NewQSocket,
-// NET_FreeQSocket) the drivers call. Split out of net_main.js, which
-// re-exports it, so net_loop.js can call it without importing net_main.js
-// (net_main.js imports net_loop.js to fill the loopback driver's table).
+// NET_FreeQSocket) the drivers call. Split out of net_main.ts, which
+// re-exports it, so net_loop.ts can call it without importing net_main.ts
+// (net_main.ts imports net_loop.ts to fill the loopback driver's table).
 
 import { Sys_Error } from "../platform/sys.ts";
 import { net_state } from "./net_state.ts";

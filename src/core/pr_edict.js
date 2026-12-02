@@ -1,9 +1,9 @@
 // Ported from: WinQuake/pr_edict.c -- entity dictionary
 
 import { Sys_Error } from "../platform/sys.ts";
-import { COM_Parse, Con_DPrintf, Con_Printf, Q_atof } from "./common.js";
-import { Cmd_AddCommand, Cmd_Argv } from "./cmd.js";
-import { Cvar_RegisterVariable, cvar_t } from "./cvar.js";
+import { COM_Parse, Con_DPrintf, Con_Printf, Q_atof } from "./common.ts";
+import { Cmd_AddCommand, Cmd_Argv } from "./cmd.ts";
+import { Cvar_RegisterVariable, cvar_t } from "./cvar.ts";
 import { CRC_Init, CRC_ProcessByte, CRC_Value } from "./crc.ts";
 import {
   ENTALPHA_DEFAULT,

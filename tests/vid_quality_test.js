@@ -14,7 +14,7 @@ const r_part = await import("../src/render/r_part.js");
 const { cl, cl_dlights } = await import("../src/core/client/client.js");
 const { r_origin } = await import("../src/core/render.js");
 const { Cvar_RegisterVariable, Cvar_FindVar, Cvar_Set } = await import(
-  "../src/core/cvar.js"
+  "../src/core/cvar.ts"
 );
 const { R_SetParticleLimit, R_GetParticleLimit } = await import(
   "../src/render/r_part.js"

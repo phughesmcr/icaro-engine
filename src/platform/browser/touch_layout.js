@@ -27,7 +27,7 @@ const TL_MAX_POS = 4000;
 
 // The custom buttons' key numbers for +commands ("+attack 1001"), as
 // keys.c passes a key number, so each button holds its kbutton on its own.
-// Above every real key (keys.js), and never 0 or -1, which KeyUp treats as
+// Above every real key (keys.ts), and never 0 or -1, which KeyUp treats as
 // "release all".
 export const TL_CUSTOM_KEY_BASE = 1000;
 

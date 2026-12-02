@@ -37,17 +37,17 @@ sample("empty");
 
 // Everything game_server.js imports (its main() only runs as the entry point)
 await import("../server/game_server.js");
-const { COM_InitArgv, LOC_Init } = await import("../src/core/common.js");
+const { COM_InitArgv, LOC_Init } = await import("../src/core/common.ts");
 const { COM_AddPakSequence, COM_EnsureFile, COM_SetLazyPakSize } = await import(
-  "../src/core/pak.js"
+  "../src/core/pak.ts"
 );
-const { Cbuf_Init, Cmd_Init } = await import("../src/core/cmd.js");
+const { Cbuf_Init, Cmd_Init } = await import("../src/core/cmd.ts");
 const { Host_InitCommands } = await import("../src/core/host_cmd.js");
 const { quakeGame } = await import("../src/games/quake/game.js");
 const { deathmatch, campaign, horde, sv_cheats } = await import(
   "../src/core/host.js"
 );
-const { Cvar_RegisterVariable } = await import("../src/core/cvar.js");
+const { Cvar_RegisterVariable } = await import("../src/core/cvar.ts");
 const { Memory_Init } = await import("../src/core/zone.ts");
 const { PR_Init } = await import("../src/core/pr_edict.js");
 const { SV_Init, SV_SpawnServer } = await import(
@@ -57,7 +57,7 @@ const { svs, sv, client_t } = await import("../src/core/server/server.ts");
 const { Mod_Init, Mod_SetLoadClientAssets, R_InitTextures } = await import(
   "../src/core/gl_model.js"
 );
-const { NET_Init } = await import("../src/core/net_main.js");
+const { NET_Init } = await import("../src/core/net_main.ts");
 sample("engine modules imported");
 
 const quiet = console.log;

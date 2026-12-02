@@ -1,5 +1,5 @@
-// The trust flags (cvar.js SERVER_OK, CLIENT_OK, URL_SAFE) replaced three
-// name lists: cmd.js cmd_server_allowed (what a remote server's stuffcmd may
+// The trust flags (cvar.ts SERVER_OK, CLIENT_OK, URL_SAFE) replaced three
+// name lists: cmd.ts cmd_server_allowed (what a remote server's stuffcmd may
 // run), sv_user.js SV_ClientCommandAllowed's own list (what a client may
 // send) and url_config.js MENU_CVARS / OWN_CVARS (what a ?cfg. link may set).
 // The old lists are frozen here, as they were before the flags, and a corpus
@@ -15,13 +15,13 @@ import {
   Cmd_ClientNames,
   Cmd_ServerMayRun,
   Cmd_TokenizeString,
-} from "../src/core/cmd.js";
+} from "../src/core/cmd.ts";
 import {
   Cvar_FindVar,
   Cvar_RegisterVariable,
   Cvar_SetTransient,
   cvar_t,
-} from "../src/core/cvar.js";
+} from "../src/core/cvar.ts";
 import { CLIENT_OK, SERVER_OK, URL_SAFE } from "../src/platform/trust.ts";
 import { SV_ClientCommandAllowed } from "../src/core/server/sv_user.js";
 import {
@@ -38,7 +38,7 @@ function assertEqual(actual, expected, message) {
   if (a !== e) throw new Error(message + ": got " + a + ", expected " + e);
 }
 
-// cmd.js cmd_server_allowed, frozen
+// cmd.ts cmd_server_allowed, frozen
 const OLD_SERVER_ALLOWED = Object.freeze([
   "_movevars",
   "reconnect",

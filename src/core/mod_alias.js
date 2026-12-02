@@ -34,8 +34,8 @@ import {
   readString,
 } from "./mod_shared.js";
 import { Sys_Error } from "../platform/sys.ts";
-import { COM_StripExtension, Con_DPrintf, Con_Printf } from "./common.js";
-import { COM_EnsureFile, COM_FileExists, COM_FindFile } from "./pak.js";
+import { COM_StripExtension, Con_DPrintf, Con_Printf } from "./common.ts";
+import { COM_EnsureFile, COM_FileExists, COM_FindFile } from "./pak.ts";
 import { model_state } from "./model_state.ts";
 
 // Alias model globals
@@ -562,7 +562,7 @@ const md5decoder = new TextDecoder("latin1");
  * its place (Mod_EnhancedAliasHeader). A host that loads no client assets
  * (dedicated, headless) never draws, so it does not look.
  *
- * A lazily opened pak (pak.js) defers .md5mesh and .md5anim entries; they
+ * A lazily opened pak (pak.ts) defers .md5mesh and .md5anim entries; they
  * are fetched here with COM_EnsureFile, and the .mdl is drawn until they
  * arrive. The skins (.lmp) are fetched with the pak.
  */

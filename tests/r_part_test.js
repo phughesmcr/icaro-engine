@@ -9,7 +9,7 @@ const {
   Cvar_FindVar,
   Cvar_RegisterVariable,
   Cvar_Set,
-} = await import("../src/core/cvar.js");
+} = await import("../src/core/cvar.ts");
 const {
   R_InitParticles,
   R_SetParticleScene,

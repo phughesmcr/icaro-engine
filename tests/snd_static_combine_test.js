@@ -2,10 +2,10 @@
 // audible static channels of the same sfx add their volumes into one
 // channel "so we don't mix five torches every frame".
 
-const cmd = await import("../src/core/cmd.js");
-const sound = await import("../src/core/sound.js");
-const snd_dma = await import("../src/core/snd_dma.js");
-const pak = await import("../src/core/pak.js");
+const cmd = await import("../src/core/cmd.ts");
+const sound = await import("../src/core/sound.ts");
+const snd_dma = await import("../src/core/snd_dma.ts");
+const pak = await import("../src/core/pak.ts");
 const { cl } = await import("../src/core/client/client.js");
 
 function assertEqual(actual, expected, message) {

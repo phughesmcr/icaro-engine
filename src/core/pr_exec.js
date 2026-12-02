@@ -1,6 +1,6 @@
 // Ported from: WinQuake/pr_exec.c -- QuakeC bytecode interpreter
 
-import { Con_Printf } from "./common.js";
+import { Con_Printf } from "./common.ts";
 import {
   PR_GetString,
   PR_HostError,

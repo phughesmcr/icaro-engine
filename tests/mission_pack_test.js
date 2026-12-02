@@ -1,11 +1,11 @@
 import { key_state } from "../src/core/key_state.ts"; // Mission-pack support (-rogue / -hipnotic): the flags, the game directory
 // search order, the status bar branches and the game options menu lists.
 
-const common = await import("../src/core/common.js");
-const pak = await import("../src/core/pak.js");
-const cmd = await import("../src/core/cmd.js");
-const cvar = await import("../src/core/cvar.js");
-const keys = await import("../src/core/keys.js");
+const common = await import("../src/core/common.ts");
+const pak = await import("../src/core/pak.ts");
+const cmd = await import("../src/core/cmd.ts");
+const cvar = await import("../src/core/cvar.ts");
+const keys = await import("../src/core/keys.ts");
 import { sbar_state } from "../src/games/quake/sbar_state.ts";
 import { com_args_state } from "../src/core/com_args_state.ts";
 const sbar = await import("../src/games/quake/sbar.js");

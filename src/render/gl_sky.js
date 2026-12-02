@@ -8,7 +8,7 @@
 // box on the sky surfaces themselves.
 //
 // Deliberate deviations from Ironwail:
-// - The faces are fetched on demand (pak.js defers .tga files), so the box
+// - The faces are fetched on demand (pak.ts defers .tga files), so the box
 //   appears once they arrive; the scrolling sky shows until then.
 // - Ironwail draws faces that aren't all square and the same size as six
 //   separate box sides. The rerelease add-ons ship only square, same-size
@@ -19,11 +19,11 @@
 
 import { SERVER_OK } from "../platform/trust.ts";
 import * as THREE from "three";
-import { COM_Parse, Con_Printf } from "../core/common.js";
-import { Cmd_AddCommand, Cmd_Argc, Cmd_Argv } from "../core/cmd.js";
-import {} from "../core/cvar.js";
-import { COM_EnsureFile } from "../core/pak.js";
-import { Image_LoadImage } from "../core/image.js";
+import { COM_Parse, Con_Printf } from "../core/common.ts";
+import { Cmd_AddCommand, Cmd_Argc, Cmd_Argv } from "../core/cmd.ts";
+import {} from "../core/cvar.ts";
+import { COM_EnsureFile } from "../core/pak.ts";
+import { Image_LoadImage } from "../core/image.ts";
 import { parse_state } from "../core/parse_state.ts";
 
 const suf = ["rt", "bk", "lf", "ft", "up", "dn"];
