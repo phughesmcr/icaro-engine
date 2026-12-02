@@ -375,20 +375,20 @@ Phase 5 is done when:
 
 ### Phase 5 handover, 2026-12-02
 
-Where it stands, at `dev` `3b75398`:
+Where it stands, at `dev` `6e39163`:
 
 - **Merged:** the renames (#380–#387), this plan's typing steps (#388), and
-  typing waves 1 and 2: 5T0 (#389), 5T1 (#390), 5T5 (#391), 5T2 (#392), 5T3
-  (#393), 5T4 (#394), 5TC (#395), 5T11 (#396), 5T22 (#397), 5T24 (#398).
-- **Running:** wave 3, the client steps 5T6–5T10. 5T23 is merging `dev` before
-  it opens its PR (it waited on 5T22's `turnstile.ts` types). A fix for a
-  fidelity bug 5T11 found is fixed in #400: `SV_CheckBottom` and
+  typing waves 1–3: 5T0 (#389), 5T1 (#390), 5T5 (#391), 5T2 (#392), 5T3 (#393),
+  5T4 (#394), 5TC (#395), 5T11 (#396), 5T22 (#397), 5T24 (#398), 5T23 (#401),
+  5T9 (#402), 5T7 (#403), 5T8 (#404), 5T10 (#405), 5T6 (#406).
+- **Fidelity fix** found by 5T11, in #400: `SV_CheckBottom` and
   `SV_UserFriction` passed JS `true` where C passes 1 (`MOVE_NOMONSTERS`), so
   the port's `type === MOVE_NOMONSTERS` never matched. The bench checksums don't
   change (the benches never reach those cases); new unit tests cover it.
-- **Left after wave 3:** 5T12–5T21, ten steps, in two waves.
+- **Running:** wave 4, 5T12, 5T14, 5T15, 5T16 and 5T21.
+- **Left:** wave 5, 5T13, 5T17, 5T18, 5T19 and 5T20.
 - **Errors** with every `@ts-nocheck` stripped: 10,293 at the renames, 7,198
-  after wave 1, about 4,300 after wave 2.
+  after wave 1, about 4,300 after wave 2, 3,073 after wave 3.
 
 Changes to the table below:
 
@@ -396,7 +396,17 @@ Changes to the table below:
   (from 5T6). Like 5T0, it typed the structs the client steps share before they
   started.
 - **Wave 2** was 5TC, 5T11, 5T22, 5T23 and 5T24, the steps that depend least on
-  the client structs. Wave 3 is 5T6–5T10.
+  the client structs. Wave 3 was 5T6–5T10.
+- **Waves 4 and 5 put producers first.** Wave 4 has the steps the others import:
+  5T16 (`glquake`, `gl_rmain` and `gl_rsurf`, imported across 5T17 and 5T18),
+  5T15 (`menu` and `nav`, imported by 5T13 and 5T14), 5T12 (`pr_cmds`, imported
+  by 5T13) and 5T21 (`vid` and `webxr`, imported by 5T19 and 5T20). 5T14 runs
+  alongside 5T15 and merges `dev` if it needs `menu`'s types.
+- **5T15 also owns** `room_rules` (from 5T13, since `menu` imports it) and
+  `quakedef`, `protocol` and `default_cfg`, which were untyped and in no step.
+- **Wave 5:** 5T19 and 5T20 import each other (`touch` imports `touch_layout`
+  and `wake_lock`; `in_web` imports `touch` and `touch_editor`), so one merges
+  first and the other merges `dev`.
 
 Precedents the typing steps follow (each PR body lists its own):
 
