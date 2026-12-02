@@ -57,8 +57,9 @@ numbers quoted with them weren't rechecked, except where a doc says so.
   console, menus and HUD, loads a map and runs most tests with no LibreQuake or
   id data: what the engine loads and which missing files are fatal, the source
   and licence of each item, the build, the pak rule, the size budget, which
-  tests could move, PR-sized steps and open questions. Design only; nothing is
-  built.
+  tests could move, PR-sized steps, the maintainer's decisions of 2026-12-02
+  (deploying the pak, LibreQuake's palette, no `pop.lmp`, a 2 MiB budget) and
+  the questions still open. Design only; nothing is built.
 - `style-cleanup-plan.md`: the decision to adopt `deno fmt` (two-space indent,
   80 columns) and collapse the C-style comment banners, and the status of each
   tier: 0 to 3 done, tier 4 fixed file by file. The trial results and the
