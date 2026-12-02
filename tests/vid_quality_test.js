@@ -1,24 +1,27 @@
+import { r_state } from "../src/render/r_state.ts";
 // vid_quality presets (web-only), the vid_dprcap pixel-ratio cap, the
 // dlight bucket cap and the particle limit.
 
-await import("../src/core/gl_rsurf.js"); // load the renderer graph first (import cycle)
+await import("../src/render/gl_rsurf.js"); // load the renderer graph first (import cycle)
 const { VID_ComputePixelRatio, vid_dprcap, VID_CheckPixelRatio } = await import(
   "../src/platform/browser/vid.js"
 );
-const gl_rmain = await import("../src/core/gl_rmain.js");
+const gl_rmain = await import("../src/render/gl_rmain.js");
 const THREE = await import("three");
-const glquake = await import("../src/core/glquake.js");
-const gl_rlight = await import("../src/core/gl_rlight.js");
-const r_part = await import("../src/core/r_part.js");
+const glquake = await import("../src/render/glquake.js");
+const gl_rlight = await import("../src/render/gl_rlight.js");
+const r_part = await import("../src/render/r_part.js");
 const { cl, cl_dlights } = await import("../src/games/quake/client.js");
 const { r_origin } = await import("../src/core/render.js");
 const { Cvar_RegisterVariable, Cvar_FindVar, Cvar_Set } = await import(
   "../src/core/cvar.js"
 );
-const { R_SetParticleLimit, R_GetParticleLimit, r_numparticles } = await import(
-  "../src/core/r_part.js"
+const { R_SetParticleLimit, R_GetParticleLimit } = await import(
+  "../src/render/r_part.js"
 );
 const { advancedPages } = await import("../src/games/quake/menu_cvars.js");
+const { TR_BindClient, cl_frame } = await import("./render_bind.js");
+TR_BindClient();
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {
@@ -225,13 +228,21 @@ Deno.test("gl_dlightcap caps the dlight limit", () => {
 Deno.test("R_SetParticleLimit bounds the limit by the pool", () => {
   try {
     R_SetParticleLimit(0);
-    assertEqual(R_GetParticleLimit(), r_numparticles, "zero = whole pool");
+    assertEqual(
+      R_GetParticleLimit(),
+      r_state.r_numparticles,
+      "zero = whole pool",
+    );
     R_SetParticleLimit(2048);
     assertEqual(R_GetParticleLimit(), 2048, "set");
     R_SetParticleLimit(10);
     assertEqual(R_GetParticleLimit(), 512, "floor is the C minimum");
     R_SetParticleLimit(1e9);
-    assertEqual(R_GetParticleLimit(), r_numparticles, "capped at the pool");
+    assertEqual(
+      R_GetParticleLimit(),
+      r_state.r_numparticles,
+      "capped at the pool",
+    );
   } finally {
     R_SetParticleLimit(0);
   }
@@ -308,7 +319,7 @@ Deno.test("particle live count follows the limit, dying particles and R_ClearPar
 
   try {
     r_part.R_InitParticles();
-    r_part.R_SetParticleExternals({ scene: scene });
+    r_part.R_SetParticleScene(scene);
 
     R_SetParticleLimit(2048);
     assertEqual(explodeAndDraw(5, 10), 2048, "allocation stops at the limit");
@@ -384,19 +395,19 @@ Deno.test("R_RenderDlights adds at most the dlight cap of coronas, live", () => 
       scene.children.filter((c) => c instanceof THREE.Sprite).length;
 
     gl_rlight.R_SetDlightLimit(64);
-    gl_rlight.R_RenderDlights(cl, scene);
+    gl_rlight.R_RenderDlights(cl_frame, scene);
     assertEqual(count(), 6, "cap above the count: all drawn");
 
     gl_rlight.R_SetDlightLimit(4);
-    gl_rlight.R_RenderDlights(cl, scene);
+    gl_rlight.R_RenderDlights(cl_frame, scene);
     assertEqual(count(), 4, "cap below the count: min( N, cap )");
 
     gl_rlight.R_SetDlightLimit(2);
-    gl_rlight.R_RenderDlights(cl, scene);
+    gl_rlight.R_RenderDlights(cl_frame, scene);
     assertEqual(count(), 2, "shrinking the cap removes the extras");
 
     gl_rlight.R_SetDlightLimit(64);
-    gl_rlight.R_RenderDlights(cl, scene);
+    gl_rlight.R_RenderDlights(cl_frame, scene);
     assertEqual(count(), 6, "growing it brings them back");
   } finally {
     gl_rlight.R_SetDlightLimit(64);

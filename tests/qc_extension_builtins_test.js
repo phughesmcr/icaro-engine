@@ -4,6 +4,7 @@
 // id's #78.
 
 import * as cmd from "../src/core/cmd.js";
+import { server_context } from "../src/core/server_context.ts";
 import * as common from "../src/core/common.js";
 import { Cvar_RegisterVariable, cvar_t } from "../src/core/cvar.js";
 import {
@@ -14,7 +15,7 @@ import {
   PR_InitProgsBuiltins,
   sv_customstats,
 } from "../src/games/quake/pr_cmds.js";
-import * as server from "../src/games/quake/server.js";
+import * as server from "../src/games/quake/server.ts";
 import {
   OFS_PARM0,
   OFS_PARM1,
@@ -24,41 +25,20 @@ import {
   OP_CALL3,
   OP_DONE,
 } from "../src/core/pr_comp.js";
-import { PR_ExecuteProgram, PR_SetHostError } from "../src/core/pr_exec.js";
+import { PR_ExecuteProgram } from "../src/core/pr_exec.js";
+import { CLIENT_OK } from "../src/platform/trust.ts";
 import {
   PR_AppendString,
-  pr_argc,
-  pr_builtins,
   PR_ClearZoneStrings,
-  pr_functions,
   PR_GetString,
-  pr_global_struct,
-  pr_globals_float,
-  pr_globals_int,
-  pr_numbuiltins,
-  PR_SetArgc,
-  PR_SetBuiltins,
-  PR_SetFunctions,
-  PR_SetGlobalsFloat,
-  PR_SetGlobalsInt,
-  PR_SetGlobalStruct,
-  PR_SetProgs,
   PR_SetStatements,
   PR_SetStringsData,
-  PR_SetStringTempOfs,
-  PR_SetSV,
-  PR_SetXFunction,
-  PR_SetXStatement,
-  pr_statements,
-  pr_string_temp_ofs,
-  pr_strings_data,
-  pr_xfunction,
-  pr_xstatement,
-  progs,
   STRINGTEMP_BUFFERS,
   STRINGTEMP_LENGTH,
-  sv,
 } from "../src/core/progs.js";
+import { qcvm } from "../src/core/progs_state.ts";
+import { host_state } from "../src/games/quake/host_state.ts";
+import { TP_InitPrEdict } from "./pr_bind.js";
 
 const printed = [];
 const dprinted = [];
@@ -81,41 +61,44 @@ function assertEqual(actual, expected, message) {
 // Fresh globals, string table and builtins for one test; returns a restore function
 function setup() {
   const saved = {
-    progs,
-    pr_builtins,
-    pr_numbuiltins,
-    pr_functions,
-    pr_globals_float,
-    pr_globals_int,
-    pr_statements,
-    pr_strings_data,
-    pr_string_temp_ofs,
-    pr_argc,
-    pr_xfunction,
-    pr_xstatement,
+    progs: qcvm.progs,
+    pr_builtins: qcvm.pr_builtins,
+    pr_numbuiltins: qcvm.pr_numbuiltins,
+    pr_functions: qcvm.pr_functions,
+    pr_globals_float: qcvm.pr_globals_float,
+    pr_globals_int: qcvm.pr_globals_int,
+    pr_statements: qcvm.pr_statements,
+    pr_strings_data: qcvm.pr_strings_data,
+    pr_string_temp_ofs: qcvm.pr_string_temp_ofs,
+    pr_argc: qcvm.pr_argc,
+    pr_xfunction: qcvm.pr_xfunction,
+    pr_xstatement: qcvm.pr_xstatement,
   };
 
   const buffer = new ArrayBuffer(64 * 4);
-  PR_SetGlobalsFloat(new Float32Array(buffer));
-  PR_SetGlobalsInt(new Int32Array(buffer));
+  qcvm.pr_globals_float = new Float32Array(buffer);
+  qcvm.pr_globals_int = new Int32Array(buffer);
   PR_SetStringsData(new Uint8Array(1 + STRINGTEMP_BUFFERS * STRINGTEMP_LENGTH));
-  PR_SetStringTempOfs(1);
+  qcvm.pr_string_temp_ofs = 1;
   PR_ClearZoneStrings();
   PR_InitBuiltins();
   printed.length = 0;
+  const restorePrEdict = TP_InitPrEdict();
 
   return () => {
-    PR_SetProgs(saved.progs);
-    PR_SetBuiltins(saved.pr_builtins, saved.pr_numbuiltins);
-    PR_SetFunctions(saved.pr_functions);
-    PR_SetGlobalsFloat(saved.pr_globals_float);
-    PR_SetGlobalsInt(saved.pr_globals_int);
+    restorePrEdict();
+    qcvm.progs = saved.progs;
+    qcvm.pr_builtins = saved.pr_builtins;
+    qcvm.pr_numbuiltins = saved.pr_numbuiltins;
+    qcvm.pr_functions = saved.pr_functions;
+    qcvm.pr_globals_float = saved.pr_globals_float;
+    qcvm.pr_globals_int = saved.pr_globals_int;
     PR_SetStatements(saved.pr_statements);
     PR_SetStringsData(saved.pr_strings_data);
-    PR_SetStringTempOfs(saved.pr_string_temp_ofs);
-    PR_SetArgc(saved.pr_argc);
-    PR_SetXFunction(saved.pr_xfunction);
-    PR_SetXStatement(saved.pr_xstatement);
+    qcvm.pr_string_temp_ofs = saved.pr_string_temp_ofs;
+    qcvm.pr_argc = saved.pr_argc;
+    qcvm.pr_xfunction = saved.pr_xfunction;
+    qcvm.pr_xstatement = saved.pr_xstatement;
     PR_ClearZoneStrings();
   };
 }
@@ -126,24 +109,24 @@ const str = (s) => PR_AppendString(s);
 // Each parameter is a number (float), a string, [ x, y, z ], or { int: n }
 // for an entity or field offset.
 function call(n, ...parms) {
-  PR_SetArgc(parms.length);
+  qcvm.pr_argc = parms.length;
   parms.forEach((p, i) => {
     const o = OFS_PARM0 + i * 3;
     if (typeof p === "string") {
-      pr_globals_int[o] = str(p);
+      qcvm.pr_globals_int[o] = str(p);
     } else if (Array.isArray(p)) {
-      pr_globals_float.set(p, o);
+      qcvm.pr_globals_float.set(p, o);
     } else if (typeof p === "object") {
-      pr_globals_int[o] = p.int; // an entity or a field offset
+      qcvm.pr_globals_int[o] = p.int; // an entity or a field offset
     } else {
-      pr_globals_float[o] = p;
+      qcvm.pr_globals_float[o] = p;
     }
   });
-  pr_builtins[n]();
+  qcvm.pr_builtins[n]();
 }
 
-const retF = () => pr_globals_float[OFS_RETURN];
-const retS = () => PR_GetString(pr_globals_int[OFS_RETURN]);
+const retF = () => qcvm.pr_globals_float[OFS_RETURN];
+const retS = () => PR_GetString(qcvm.pr_globals_int[OFS_RETURN]);
 
 function makeFunction(first_statement, s_name = 0) {
   return {
@@ -201,32 +184,34 @@ Deno.test("Conversion builtins: stof, stov, etos", () => {
     assertEqual(retF(), 0, "stof of junk");
     call(117, "'1 -2.5 3'");
     assertEqual(
-      Array.from(pr_globals_float.subarray(OFS_RETURN, OFS_RETURN + 3)).join(
-        " ",
-      ),
+      Array.from(qcvm.pr_globals_float.subarray(OFS_RETURN, OFS_RETURN + 3))
+        .join(
+          " ",
+        ),
       "0 1 -2.5",
       "stov: COM_Parse makes the quote its own token",
     );
     call(117, "1 2");
     assertEqual(
-      Array.from(pr_globals_float.subarray(OFS_RETURN, OFS_RETURN + 3)).join(
-        " ",
-      ),
+      Array.from(qcvm.pr_globals_float.subarray(OFS_RETURN, OFS_RETURN + 3))
+        .join(
+          " ",
+        ),
       "1 2 0",
       "stov with two tokens",
     );
-    const oldSv = sv;
+    const oldSv = server_context.sv;
     try {
-      PR_SetSV({
+      server_context.sv = {
         edicts: [0, 1, 2, 3].map((index) => ({ index })),
         num_edicts: 4,
-      });
-      pr_globals_int[OFS_PARM0] = 3;
-      PR_SetArgc(1);
-      pr_builtins[65]();
+      };
+      qcvm.pr_globals_int[OFS_PARM0] = 3;
+      qcvm.pr_argc = 1;
+      qcvm.pr_builtins[65]();
       assertEqual(retS(), "entity 3", "etos");
     } finally {
-      PR_SetSV(oldSv);
+      server_context.sv = oldSv;
     }
   } finally {
     restore();
@@ -277,7 +262,7 @@ Deno.test("strzone keeps a string until strunzone, which recycles its block", ()
 
   try {
     call(118, "abc", "de");
-    const a = pr_globals_int[OFS_RETURN];
+    const a = qcvm.pr_globals_int[OFS_RETURN];
     assertEqual(PR_GetString(a), "abcde", "strzone joins its arguments");
 
     // temp strings don't touch it
@@ -290,25 +275,25 @@ Deno.test("strzone keeps a string until strunzone, which recycles its block", ()
       "zoned string survives the temp ring",
     );
 
-    pr_globals_int[OFS_PARM0] = a;
-    PR_SetArgc(1);
-    pr_builtins[119]();
+    qcvm.pr_globals_int[OFS_PARM0] = a;
+    qcvm.pr_argc = 1;
+    qcvm.pr_builtins[119]();
     assertEqual(printed.length, 0, "no warning for a zoned string");
 
     call(118, "xyz");
-    assertEqual(pr_globals_int[OFS_RETURN], a, "freed block reused");
+    assertEqual(qcvm.pr_globals_int[OFS_RETURN], a, "freed block reused");
     assertEqual(PR_GetString(a), "xyz", "reused block holds the new string");
 
     call(118, "a much longer string than before");
-    const b = pr_globals_int[OFS_RETURN];
+    const b = qcvm.pr_globals_int[OFS_RETURN];
     assertEqual(b !== a, true, "a block too small is not reused");
 
-    pr_globals_int[OFS_PARM0] = 0;
-    pr_builtins[119]();
+    qcvm.pr_globals_int[OFS_PARM0] = 0;
+    qcvm.pr_builtins[119]();
     assertEqual(printed.length, 0, "strunzone of the null string is silent");
 
-    pr_globals_int[OFS_PARM0] = str("never zoned");
-    pr_builtins[119]();
+    qcvm.pr_globals_int[OFS_PARM0] = str("never zoned");
+    qcvm.pr_builtins[119]();
     assertEqual(
       printed.some((m) => m.includes("wasn't strzoned")),
       true,
@@ -316,7 +301,7 @@ Deno.test("strzone keeps a string until strunzone, which recycles its block", ()
     );
 
     // growing the string table keeps zoned strings
-    str("z".repeat(pr_strings_data.length + 10));
+    str("z".repeat(qcvm.pr_strings_data.length + 10));
     assertEqual(PR_GetString(a), "xyz", "zoned string survives table growth");
     assertEqual(
       PR_GetString(b),
@@ -325,9 +310,9 @@ Deno.test("strzone keeps a string until strunzone, which recycles its block", ()
     );
 
     printed.length = 0;
-    pr_globals_int[OFS_PARM0] = b;
-    pr_builtins[119]();
-    pr_builtins[119]();
+    qcvm.pr_globals_int[OFS_PARM0] = b;
+    qcvm.pr_builtins[119]();
+    qcvm.pr_builtins[119]();
     assertEqual(
       printed.length,
       1,
@@ -345,7 +330,7 @@ Deno.test("tokenize, argv and argc", () => {
   try {
     call(441, '  say "hello there" 42 ');
     assertEqual(retF(), 3, "tokenize count");
-    pr_builtins[argcNumber]();
+    qcvm.pr_builtins[argcNumber]();
     assertEqual(retF(), 3, "argc");
     call(442, 1);
     assertEqual(retS(), "hello there", "argv 1");
@@ -353,7 +338,7 @@ Deno.test("tokenize, argv and argc", () => {
     assertEqual(retS(), "42", "argv -1 counts from the end");
     call(442, 3);
     assertEqual(
-      pr_globals_int[OFS_RETURN],
+      qcvm.pr_globals_int[OFS_RETURN],
       0,
       "argv past the end is the null string",
     );
@@ -370,9 +355,9 @@ Deno.test("ftoi and itof convert between float and int bits", () => {
 
   try {
     call(1271, -7.9); // ftoi
-    assertEqual(pr_globals_int[OFS_RETURN], -7, "ftoi truncates");
-    pr_globals_int[OFS_PARM0] = 12;
-    pr_builtins[1270](); // itof
+    assertEqual(qcvm.pr_globals_int[OFS_RETURN], -7, "ftoi truncates");
+    qcvm.pr_globals_int[OFS_PARM0] = 12;
+    qcvm.pr_builtins[1270](); // itof
     assertEqual(retF(), 12, "itof");
   } finally {
     restore();
@@ -428,14 +413,14 @@ Deno.test("sprintf formats as C printf", () => {
     call(627, "%s|%5s|%-5s|%.2s|%S", "ab", "ab", "ab", "abc", "q");
     assertEqual(retS(), 'ab|   ab|ab   |ab|"q"', "strings");
     call(627, "%ld %li %lx", 0, 0, 0);
-    pr_globals_int[OFS_PARM0 + 3] = -5;
-    pr_globals_int[OFS_PARM0 + 6] = 7;
-    pr_globals_int[OFS_PARM0 + 9] = -1;
-    pr_builtins[627]();
+    qcvm.pr_globals_int[OFS_PARM0 + 3] = -5;
+    qcvm.pr_globals_int[OFS_PARM0 + 6] = 7;
+    qcvm.pr_globals_int[OFS_PARM0 + 9] = -1;
+    qcvm.pr_builtins[627]();
     assertEqual(retS(), "-5 7 ffffffff", "l reads int arguments");
     call(627, "%5i|%hi", 0, 42);
-    pr_globals_int[OFS_PARM0 + 3] = 42;
-    pr_builtins[627]();
+    qcvm.pr_globals_int[OFS_PARM0 + 3] = 42;
+    qcvm.pr_builtins[627]();
     assertEqual(
       retS(),
       "   42|42",
@@ -488,7 +473,7 @@ Deno.test("finaleFinished returns false", () => {
   const restore = setup();
 
   try {
-    pr_globals_float[OFS_RETURN] = 5;
+    qcvm.pr_globals_float[OFS_RETURN] = 5;
     call(79);
     assertEqual(retF(), 0, "finaleFinished");
   } finally {
@@ -502,24 +487,24 @@ Deno.test("Builtins are reached through OP_CALL with its argument count, and unp
   try {
     // function 1: min( 4, -3, 2 ); function 2 is builtin #94 (min)
     const fn = 30;
-    PR_SetFunctions([
+    qcvm.pr_functions = [
       null,
       makeFunction(0),
       makeFunction(-94),
       makeFunction(-316),
       makeFunction(-1279),
-    ]);
-    PR_SetProgs({ numfunctions: 5 });
+    ];
+    qcvm.progs = { numfunctions: 5 };
     PR_SetStatements([{ op: OP_CALL3, a: fn, b: 0, c: 0 }, {
       op: OP_DONE,
       a: OFS_RETURN,
       b: 0,
       c: 0,
     }]);
-    pr_globals_int[fn] = 2;
-    pr_globals_float[OFS_PARM0] = 4;
-    pr_globals_float[OFS_PARM1] = -3;
-    pr_globals_float[OFS_PARM2] = 2;
+    qcvm.pr_globals_int[fn] = 2;
+    qcvm.pr_globals_float[OFS_PARM0] = 4;
+    qcvm.pr_globals_float[OFS_PARM1] = -3;
+    qcvm.pr_globals_float[OFS_PARM2] = 2;
     PR_ExecuteProgram(1);
     assertEqual(retF(), -3, "min through OP_CALL3");
 
@@ -530,13 +515,14 @@ Deno.test("Builtins are reached through OP_CALL with its argument count, and unp
         b: 0,
         c: 0,
       }]);
-      pr_globals_int[fn] = target;
+      qcvm.pr_globals_int[fn] = target;
       let message = null;
       const sentinel = new Error("sentinel");
-      const old = PR_SetHostError((m) => {
+      const old = server_context.Host_Error;
+      server_context.Host_Error = (m) => {
         message = m;
         throw sentinel;
-      });
+      };
       printed.length = 0;
       try {
         PR_ExecuteProgram(1);
@@ -545,7 +531,7 @@ Deno.test("Builtins are reached through OP_CALL with its argument count, and unp
           throw e;
         }
       } finally {
-        PR_SetHostError(old);
+        server_context.Host_Error = old;
       }
 
       assertEqual(message, "Program error", "function " + target + " errors");
@@ -579,7 +565,7 @@ Deno.test('PR_InitProgsBuiltins binds "= #0" functions by name', () => {
       functions.push(makeFunction(0, str(name)));
     }
     functions[5].locals = 1; // has locals: a real QuakeC function, left alone
-    PR_SetFunctions(functions);
+    qcvm.pr_functions = functions;
 
     PR_InitProgsBuiltins();
 
@@ -594,15 +580,19 @@ Deno.test('PR_InitProgsBuiltins binds "= #0" functions by name', () => {
       "localsound is bound to its slot",
     );
     assertEqual(
-      pr_builtins[80] !== pr_builtins[0],
+      qcvm.pr_builtins[80] !== qcvm.pr_builtins[0],
       true,
       "localsound slot is not PF_Fixme",
     );
     assertEqual(functions[7].first_statement, -1277, "ex_bprint");
-    assertEqual(pr_builtins[1277], pr_builtins[23], "ex_bprint is bprint");
     assertEqual(
-      pr_builtins[-functions[8].first_statement],
-      pr_builtins[80],
+      qcvm.pr_builtins[1277],
+      qcvm.pr_builtins[23],
+      "ex_bprint is bprint",
+    );
+    assertEqual(
+      qcvm.pr_builtins[-functions[8].first_statement],
+      qcvm.pr_builtins[80],
       "ex_localsound is localsound",
     );
   } finally {
@@ -627,8 +617,8 @@ Deno.test("Re-release ex_ builtins bind by name and return 0 as in Ironwail", ()
     for (const name of names) {
       functions.push(makeFunction(0, str(name)));
     }
-    PR_SetFunctions(functions);
-    PR_SetProgs({ numfunctions: functions.length });
+    qcvm.pr_functions = functions;
+    qcvm.progs = { numfunctions: functions.length };
 
     PR_InitProgsBuiltins();
 
@@ -654,10 +644,10 @@ Deno.test("Re-release ex_ builtins bind by name and return 0 as in Ironwail", ()
         b: 0,
         c: 0,
       }]);
-      pr_globals_int[fn] = 2 + i;
-      pr_globals_int[OFS_PARM0] = 1;
-      pr_globals_float[OFS_PARM1] = 64;
-      pr_globals_float[OFS_RETURN] = 5;
+      qcvm.pr_globals_int[fn] = 2 + i;
+      qcvm.pr_globals_int[OFS_PARM0] = 1;
+      qcvm.pr_globals_float[OFS_PARM1] = 64;
+      qcvm.pr_globals_float[OFS_RETURN] = 5;
       printed.length = 0;
       PR_ExecuteProgram(1);
       assertEqual(retF(), 0, names[i] + " returns 0");
@@ -704,41 +694,41 @@ Deno.test("Inverse trig and tan: asin, acos, atan, atan2, tan (#471-#475)", () =
 
 Deno.test("vectorvectors sets v_forward, v_right and v_up from a direction (#432)", () => {
   const restore = setup();
-  const savedGlobals = pr_global_struct;
-  PR_SetGlobalStruct({
+  const savedGlobals = qcvm.pr_global_struct;
+  qcvm.pr_global_struct = {
     v_forward: new Float32Array(3),
     v_right: new Float32Array(3),
     v_up: new Float32Array(3),
-  });
+  };
   const vec = (v) => Array.from(v).join(" ");
 
   try {
     // facing +x: right is -y, up is +z (as makevectors '0 0 0')
     call(432, [3, 0, 0]);
-    assertEqual(vec(pr_global_struct.v_forward), "1 0 0", "forward of +x");
-    assertEqual(vec(pr_global_struct.v_right), "0 -1 0", "right of +x");
-    assertEqual(vec(pr_global_struct.v_up), "0 0 1", "up of +x");
+    assertEqual(vec(qcvm.pr_global_struct.v_forward), "1 0 0", "forward of +x");
+    assertEqual(vec(qcvm.pr_global_struct.v_right), "0 -1 0", "right of +x");
+    assertEqual(vec(qcvm.pr_global_struct.v_up), "0 0 1", "up of +x");
 
     // straight up: right is -y, up = right x forward = -x
     call(432, [0, 0, 5]);
-    assertEqual(vec(pr_global_struct.v_forward), "0 0 1", "forward of +z");
-    assertEqual(vec(pr_global_struct.v_right), "0 -1 0", "right of +z");
-    assertEqual(vec(pr_global_struct.v_up), "-1 0 0", "up of +z");
+    assertEqual(vec(qcvm.pr_global_struct.v_forward), "0 0 1", "forward of +z");
+    assertEqual(vec(qcvm.pr_global_struct.v_right), "0 -1 0", "right of +z");
+    assertEqual(vec(qcvm.pr_global_struct.v_up), "-1 0 0", "up of +z");
 
     // diagonal: right is normalized
     call(432, [1, 1, 0]);
     const h = f32(Math.SQRT1_2);
-    assertEqual(vec(pr_global_struct.v_forward), `${h} ${h} 0`, "forward");
-    assertEqual(vec(pr_global_struct.v_right), `${h} ${-h} 0`, "right");
+    assertEqual(vec(qcvm.pr_global_struct.v_forward), `${h} ${h} 0`, "forward");
+    assertEqual(vec(qcvm.pr_global_struct.v_right), `${h} ${-h} 0`, "right");
 
     // zero: everything zero, and v_right[1] is 0, not -1
-    pr_global_struct.v_right.set([9, 9, 9]);
+    qcvm.pr_global_struct.v_right.set([9, 9, 9]);
     call(432, [0, 0, 0]);
-    assertEqual(vec(pr_global_struct.v_forward), "0 0 0", "forward of 0");
-    assertEqual(vec(pr_global_struct.v_right), "0 0 0", "right of 0");
-    assertEqual(vec(pr_global_struct.v_up), "0 0 0", "up of 0");
+    assertEqual(vec(qcvm.pr_global_struct.v_forward), "0 0 0", "forward of 0");
+    assertEqual(vec(qcvm.pr_global_struct.v_right), "0 0 0", "right of 0");
+    assertEqual(vec(qcvm.pr_global_struct.v_up), "0 0 0", "up of 0");
   } finally {
-    PR_SetGlobalStruct(savedGlobals);
+    qcvm.pr_global_struct = savedGlobals;
     restore();
   }
 });
@@ -852,7 +842,7 @@ Deno.test("tokenize_console splits as tokenize does (#514)", () => {
 
 Deno.test("clientstat registers numeric stats, replacing one by index, and progs load clears them (#232)", () => {
   const restore = setup();
-  PR_SetFunctions([]);
+  qcvm.pr_functions = [];
   PR_InitProgsBuiltins();
 
   try {
@@ -888,12 +878,14 @@ Deno.test("clientstat registers numeric stats, replacing one by index, and progs
 });
 
 cmd.Cmd_Init();
+// the client command list is the CLIENT_OK commands (platform/trust.ts)
+cmd.Cmd_AddCommand("say", () => {}, CLIENT_OK);
 const ran = [];
 cmd.Cmd_AddCommand("zz_qc_command", () => {});
 // starts with "say", so a client may send it
 cmd.Cmd_AddCommand(
   "sayzz_qc",
-  () => ran.push([server.host_client, cmd.Cmd_Argv(1)]),
+  () => ran.push([host_state.host_client, cmd.Cmd_Argv(1)]),
 );
 cmd.Cmd_ExecuteString("alias zz_qc_alias echo", cmd.src_command);
 Cvar_RegisterVariable(new cvar_t("zz_qc_cvar", "1"));
@@ -921,20 +913,20 @@ Deno.test("checkcommand: 1 command, 2 alias, 3 cvar, 0 none, ignoring case for c
 
 Deno.test("clientcommand runs a client's command as that client, and refuses others (#440)", () => {
   const restore = setup();
-  const savedSV = sv;
+  const savedSV = server_context.sv;
   const savedClients = server.svs.clients;
   const savedMax = server.svs.maxclients;
-  const savedHost = server.host_client;
+  const savedHost = host_state.host_client;
   const client = { active: true, name: "Ranger" };
-  PR_SetSV({
+  server_context.sv = {
     edicts: [{ index: 0 }, { index: 1 }, { index: 2 }],
     num_edicts: 3,
     max_edicts: 3,
-  });
+  };
   server.svs.clients = [client];
   server.svs.maxclients = 1;
   const other = { name: "other" };
-  server.set_host_client(other);
+  host_state.host_client = other;
 
   try {
     ran.length = 0;
@@ -942,7 +934,7 @@ Deno.test("clientcommand runs a client's command as that client, and refuses oth
     assertEqual(ran.length, 1, "the command ran");
     assertEqual(ran[0][0], client, "as the client");
     assertEqual(ran[0][1], "hello", "with its arguments");
-    assertEqual(server.host_client, other, "host_client restored");
+    assertEqual(host_state.host_client, other, "host_client restored");
 
     ran.length = 0;
     dprinted.length = 0;
@@ -952,7 +944,7 @@ Deno.test("clientcommand runs a client's command as that client, and refuses oth
       "%s tried to %s\n|Ranger|zz_qc_command",
       "a command a client may not send",
     );
-    assertEqual(server.host_client, other, "host_client restored");
+    assertEqual(host_state.host_client, other, "host_client restored");
 
     for (const ent of [0, 2]) {
       printed.length = 0;
@@ -973,10 +965,10 @@ Deno.test("clientcommand runs a client's command as that client, and refuses oth
     );
     assertEqual(ran.length, 0, "none of those ran");
   } finally {
-    PR_SetSV(savedSV);
+    server_context.sv = savedSV;
     server.svs.clients = savedClients;
     server.svs.maxclients = savedMax;
-    server.set_host_client(savedHost);
+    host_state.host_client = savedHost;
     restore();
   }
 });
@@ -1020,7 +1012,7 @@ Deno.test("checkextension answers true for exactly Ironwail's FTE_QC_CHECKCOMMAN
 
     const claimed = [];
     for (const name of [...pr_extnames, ...PROBED_NAMES]) {
-      pr_globals_float[OFS_RETURN] = 5;
+      qcvm.pr_globals_float[OFS_RETURN] = 5;
       call(99, name);
       if (retF() !== 0) {
         assertEqual(retF(), 1, name + " answers 1");
@@ -1030,13 +1022,13 @@ Deno.test("checkextension answers true for exactly Ironwail's FTE_QC_CHECKCOMMAN
     assertEqual(claimed.join(" "), "FTE_QC_CHECKCOMMAND", "claimed");
 
     // never claims more: every builtin of a claimed extension is implemented
-    const fixme = pr_builtins[0];
+    const fixme = qcvm.pr_builtins[0];
     for (const ext of claimed) {
       const rows = pr_extbuiltins.filter((r) => r[3] === ext);
       assertEqual(rows.length > 0, true, ext + " has builtins");
       for (const [name, func, number] of rows) {
         assertEqual(func !== fixme, true, name + " is implemented");
-        assertEqual(pr_builtins[number], func, name + " is in its slot");
+        assertEqual(qcvm.pr_builtins[number], func, name + " is in its slot");
       }
     }
 
@@ -1057,7 +1049,7 @@ Deno.test("Only Ironwail's CSQC-only builtins stay unimplemented, and pr_checkex
   const restore = setup();
 
   try {
-    const fixme = pr_builtins[0];
+    const fixme = qcvm.pr_builtins[0];
     const unported = pr_extbuiltins.filter((r) => r[1] === fixme).map((r) =>
       r[0]
     );
@@ -1071,7 +1063,7 @@ Deno.test("Only Ironwail's CSQC-only builtins stay unimplemented, and pr_checkex
     );
     for (const [name, func, number] of pr_extbuiltins) {
       if (number !== 0) {
-        assertEqual(pr_builtins[number], func, name + " is #" + number);
+        assertEqual(qcvm.pr_builtins[number], func, name + " is #" + number);
       }
     }
 

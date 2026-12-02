@@ -2,9 +2,9 @@
 // so a pose change doesn't make a new attribute and GL buffer.
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/core/gl_rsurf.js");
+await import("../src/render/gl_rsurf.js");
 
-const gl_mesh = await import("../src/core/gl_mesh.js");
+const gl_mesh = await import("../src/render/gl_mesh.js");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

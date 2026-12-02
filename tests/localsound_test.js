@@ -1,13 +1,16 @@
 // localsound (Ironwail, 2021 re-release builtin #80 and ex_localsound): the
 // server sends svc_localsound to one client, which plays the sound locally.
 
-await import("../src/core/gl_rsurf.js");
+import { qcvm } from "../src/core/progs_state.ts";
+import { server_context } from "../src/core/server_context.ts";
+import { msg_state } from "../src/core/msg_state.ts";
+await import("../src/render/gl_rsurf.js");
 const common = await import("../src/core/common.js");
 const net = await import("../src/core/net.js");
 const { PR_InitBuiltins } = await import("../src/games/quake/pr_cmds.js");
 const { OFS_PARM0, OFS_PARM1 } = await import("../src/core/pr_comp.js");
 const progs = await import("../src/core/progs.js");
-const server = await import("../src/games/quake/server.js");
+const server = await import("../src/games/quake/server.ts");
 const { cl } = await import("../src/games/quake/client.js");
 const { svc_localsound } = await import("../src/games/quake/protocol.js");
 const { CL_ParseServerMessage } = await import(
@@ -38,13 +41,13 @@ common.Con_SetPrintFunctions(
 // Returns the bytes written to each client's message, joined.
 function localsound(entnum, sample, left = null) {
   const saved = {
-    builtins: progs.pr_builtins,
-    numbuiltins: progs.pr_numbuiltins,
-    float: progs.pr_globals_float,
-    int: progs.pr_globals_int,
-    strings: progs.pr_strings_data,
-    progs_sv: progs.sv,
-    progs_svs: progs.svs,
+    builtins: qcvm.pr_builtins,
+    numbuiltins: qcvm.pr_numbuiltins,
+    float: qcvm.pr_globals_float,
+    int: qcvm.pr_globals_int,
+    strings: qcvm.pr_strings_data,
+    progs_sv: server_context.sv,
+    progs_svs: server_context.svs,
     maxclients: server.svs.maxclients,
     clients: server.svs.clients,
     precache: server.sv.sound_precache,
@@ -52,8 +55,8 @@ function localsound(entnum, sample, left = null) {
 
   try {
     const buffer = new ArrayBuffer(64 * 4);
-    progs.PR_SetGlobalsFloat(new Float32Array(buffer));
-    progs.PR_SetGlobalsInt(new Int32Array(buffer));
+    qcvm.pr_globals_float = new Float32Array(buffer);
+    qcvm.pr_globals_int = new Int32Array(buffer);
     progs.PR_SetStringsData(new TextEncoder().encode("\0" + sample + "\0"));
     PR_InitBuiltins();
 
@@ -61,8 +64,8 @@ function localsound(entnum, sample, left = null) {
     for (let i = 0; i < 4; i++) {
       edicts.push({ index: i });
     }
-    progs.PR_SetSV({ edicts, num_edicts: 4 });
-    progs.PR_SetSVS(server.svs);
+    server_context.sv = { edicts, num_edicts: 4 };
+    server_context.svs = server.svs;
 
     server.svs.maxclients = 2;
     server.svs.clients = [new server.client_t(), new server.client_t()];
@@ -77,22 +80,23 @@ function localsound(entnum, sample, left = null) {
     server.sv.sound_precache[1] = "misc/talk.wav";
     server.sv.sound_precache[2] = "items/r_item1.wav";
 
-    progs.pr_globals_int[OFS_PARM0] = entnum;
-    progs.pr_globals_int[OFS_PARM1] = 1;
+    qcvm.pr_globals_int[OFS_PARM0] = entnum;
+    qcvm.pr_globals_int[OFS_PARM1] = 1;
     printed.length = 0;
     const start = server.svs.clients.map((c) => c.message.cursize);
-    progs.pr_builtins[80]();
+    qcvm.pr_builtins[80]();
 
     return server.svs.clients.map((c, i) =>
       Array.from(c.message.data.subarray(start[i], c.message.cursize)).join(",")
     ).join(" | ");
   } finally {
-    progs.PR_SetBuiltins(saved.builtins, saved.numbuiltins);
-    progs.PR_SetGlobalsFloat(saved.float);
-    progs.PR_SetGlobalsInt(saved.int);
+    qcvm.pr_builtins = saved.builtins;
+    qcvm.pr_numbuiltins = saved.numbuiltins;
+    qcvm.pr_globals_float = saved.float;
+    qcvm.pr_globals_int = saved.int;
     progs.PR_SetStringsData(saved.strings);
-    progs.PR_SetSV(saved.progs_sv);
-    progs.PR_SetSVS(saved.progs_svs);
+    server_context.sv = saved.progs_sv;
+    server_context.svs = saved.progs_svs;
     server.svs.maxclients = saved.maxclients;
     server.svs.clients = saved.clients;
     server.sv.sound_precache = saved.precache;
@@ -154,10 +158,10 @@ Deno.test("the client parses svc_localsound and goes on to the next message", ()
     maxsize: net.net_message.maxsize,
     cursize: net.net_message.cursize,
   };
-  const savedCommon = common.net_message;
+  const savedCommon = msg_state.net_message;
   const savedPrecache = cl.sound_precache[2];
   try {
-    common.COM_SetNetMessage(net.net_message);
+    msg_state.net_message = net.net_message;
     net.net_message.data = new Uint8Array(64);
     net.net_message.maxsize = 64;
 
@@ -172,7 +176,7 @@ Deno.test("the client parses svc_localsound and goes on to the next message", ()
     common.MSG_WriteByte(net.net_message, 3);
     printed.length = 0;
     CL_ParseServerMessage();
-    assertEqual(common.msg_readcount, 6, "read both messages");
+    assertEqual(msg_state.msg_readcount, 6, "read both messages");
     assertEqual(
       printed.join(""),
       "CL_ParseLocalSound: sound_num 3 not precached\n",
@@ -183,6 +187,6 @@ Deno.test("the client parses svc_localsound and goes on to the next message", ()
     net.net_message.data = saved.data;
     net.net_message.maxsize = saved.maxsize;
     net.net_message.cursize = saved.cursize;
-    common.COM_SetNetMessage(savedCommon);
+    msg_state.net_message = savedCommon;
   }
 });

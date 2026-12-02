@@ -1,0 +1,31 @@
+// The installed client half of the game module (docs/engine-interfaces.md
+// 2.7, as phase 4 decided it in docs/architecture-plan.md). The engine client
+// (cl_*, client.js, view.js, the engine half of gl_screen.js) and core's
+// keys.js and console.js call game code only through the GameClient and the
+// temp-entity table held here; their types are game_module.ts's.
+//
+// Not in C: Quake's client calls menu.c, sbar.c and cl_tent.c directly.
+//
+// This module imports only types, so any module can import it without joining
+// a cycle or changing which modules load, or in which order.
+
+import type { GameClient, TempEntities } from "./game_module.ts";
+
+export interface game_client_state_t {
+  /** The game's client half, or null before CL_Host_Register */
+  client: GameClient | null;
+  /** The game's temp entities, or null before CL_Host_Register */
+  tempEntities: TempEntities | null;
+  /**
+   * The game profile id the client accepts (ClientGame.protocol.id), or ""
+   * before CL_Host_Register
+   */
+  protocolId: string;
+}
+
+/** The installed game client. CL_Host_Register writes it. */
+export const game_client_state: game_client_state_t = {
+  client: null,
+  tempEntities: null,
+  protocolId: "",
+};

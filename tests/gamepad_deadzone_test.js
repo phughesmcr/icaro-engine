@@ -3,12 +3,14 @@
 // joy_exponent, joy_exponent_move), driven through IN_Move.
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/core/gl_rsurf.js");
+import { host_timing } from "../src/games/quake/host_state.ts";
+import { key_state } from "../src/core/key_state.ts";
+await import("../src/render/gl_rsurf.js");
 
 const cmd = await import("../src/core/cmd.js");
 const cvar = await import("../src/core/cvar.js");
 const keys = await import("../src/core/keys.js");
-const host = await import("../src/games/quake/host.js");
+await import("../src/games/quake/host.js");
 const input = await import("../src/platform/browser/in_web.js");
 const { cl } = await import("../src/games/quake/client.js");
 const { YAW } = await import("../src/games/quake/quakedef.js");
@@ -61,14 +63,14 @@ function withPad(settings, fn) {
     value: () => [pad],
     configurable: true,
   });
-  const oldFrametime = host.host_frametime;
-  const oldDest = keys.key_dest;
+  const oldFrametime = host_timing.host_frametime;
+  const oldDest = key_state.key_dest;
   const oldYaw = cl.viewangles[YAW];
   const saved = {};
 
   try {
-    keys.set_key_dest(keys.key_game);
-    host.set_host_frametime(1);
+    key_state.key_dest = keys.key_game;
+    host_timing.host_frametime = 1;
     for (const name of Object.keys(JOY_CVARS)) {
       saved[name] = cvar.Cvar_FindVar(name).string;
       cvar.Cvar_Set(name, settings[name] ?? JOY_CVARS[name]);
@@ -77,8 +79,8 @@ function withPad(settings, fn) {
     fn();
   } finally {
     for (const name of Object.keys(saved)) cvar.Cvar_Set(name, saved[name]);
-    host.set_host_frametime(oldFrametime);
-    keys.set_key_dest(oldDest);
+    host_timing.host_frametime = oldFrametime;
+    key_state.key_dest = oldDest;
     cl.viewangles[YAW] = oldYaw;
     if (hadGetGamepads) {
       Object.defineProperty(navigator, "getGamepads", hadGetGamepads);

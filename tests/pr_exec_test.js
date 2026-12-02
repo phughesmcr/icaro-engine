@@ -1,35 +1,25 @@
-import {
-  PR_ExecuteProgram,
-  PR_RunError,
-  PR_SetHostError,
-} from "../src/core/pr_exec.js";
-import {
-  pr_global_struct,
-  PR_SetGlobalStruct,
-  PR_SetProgs,
-  PR_SetStatements,
-  PR_SetXStatement,
-  pr_statements,
-  pr_xstatement,
-  progs,
-} from "../src/core/progs.js";
+import { PR_ExecuteProgram, PR_RunError } from "../src/core/pr_exec.js";
+import { server_context } from "../src/core/server_context.ts";
+import { PR_SetStatements } from "../src/core/progs.js";
+import { qcvm } from "../src/core/progs_state.ts";
 
 function expectHostError(action, expectedMessage) {
   const sentinel = new Error("Host_Error sentinel");
   let actualMessage = null;
   let caught = null;
 
-  const oldHostError = PR_SetHostError((message) => {
+  const oldHostError = server_context.Host_Error;
+  server_context.Host_Error = (message) => {
     actualMessage = message;
     throw sentinel;
-  });
+  };
 
   try {
     action();
   } catch (error) {
     caught = error;
   } finally {
-    PR_SetHostError(oldHostError);
+    server_context.Host_Error = oldHostError;
   }
 
   if (caught !== sentinel) {
@@ -41,29 +31,29 @@ function expectHostError(action, expectedMessage) {
 }
 
 Deno.test("QuakeC runtime failures use Host_Error", () => {
-  const oldProgs = progs;
-  const oldGlobalStruct = pr_global_struct;
-  const oldStatements = pr_statements;
-  const oldXStatement = pr_xstatement;
+  const oldProgs = qcvm.progs;
+  const oldGlobalStruct = qcvm.pr_global_struct;
+  const oldStatements = qcvm.pr_statements;
+  const oldXStatement = qcvm.pr_xstatement;
 
   try {
     PR_SetStatements([{ op: 0, a: 0, b: 0, c: 0 }]);
-    PR_SetXStatement(0);
+    qcvm.pr_xstatement = 0;
     expectHostError(
       () => PR_RunError("bad opcode %i", 99),
       "Program error",
     );
 
-    PR_SetProgs({ numfunctions: 1 });
-    PR_SetGlobalStruct({ self: 0 });
+    qcvm.progs = { numfunctions: 1 };
+    qcvm.pr_global_struct = { self: 0 };
     expectHostError(
       () => PR_ExecuteProgram(0),
       "PR_ExecuteProgram: NULL function",
     );
   } finally {
-    PR_SetProgs(oldProgs);
-    PR_SetGlobalStruct(oldGlobalStruct);
+    qcvm.progs = oldProgs;
+    qcvm.pr_global_struct = oldGlobalStruct;
     PR_SetStatements(oldStatements);
-    PR_SetXStatement(oldXStatement);
+    qcvm.pr_xstatement = oldXStatement;
   }
 });

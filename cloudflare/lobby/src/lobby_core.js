@@ -20,8 +20,11 @@ import {
   Lobby_DecodeFrame,
   Lobby_EncodeFrame,
   LOBBY_ERROR,
+  LOBBY_HOST,
+  LOBBY_JOIN,
   LOBBY_LIST,
   LOBBY_ROOMS,
+  LOBBY_TIMED_OUT,
   Lobby_WantsRtcRooms,
   RtcLobby,
 } from "../../../server/lobby_rtc.js";
@@ -111,13 +114,13 @@ export class LobbyCore {
 
   async message(ws, message) {
     const sid = this._sid(ws);
-    if (sid === null) {
-      this._close(ws, 1011, "Unknown session");
-      return;
-    }
     const frame = typeof message === "string" ?
       null :
       Lobby_DecodeFrame(new Uint8Array(message));
+    if (sid === null) {
+      this._refuseUnknown(ws, frame);
+      return;
+    }
     if (frame === null) {
       this._end(sid, 1002, "Malformed lobby frame");
       return;
@@ -127,34 +130,37 @@ export class LobbyCore {
     // A host's or joiner's socket sends everything through handle(),
     // which rate limits it; LIST and CREATE belong to one-request sockets
     const longLived = this.lobby.isLongLived(sid);
-    if (frame.type === LOBBY_LIST && longLived === false) {
+    const listOrCreate = longLived === false &&
+      (frame.type === LOBBY_LIST || frame.type === LOBBY_CREATE);
+    if (
+      listOrCreate &&
+      frame.data.length > this.lobby.maxRequestBytes(frame.type)
+    ) {
+      this._sendError(sid, "Request too large");
+    } else if (listOrCreate && frame.type === LOBBY_LIST) {
       const rooms = Lobby_WantsRtcRooms(frame.data) ?
-        this.lobby.listRooms(now) :
+        this.lobby.listRooms(now, sid) :
         [];
       this._send(sid, LOBBY_ROOMS, _encoder.encode(JSON.stringify(rooms)));
-    } else if (frame.type === LOBBY_CREATE && longLived === false) {
-      this._send(
+    } else if (listOrCreate) {
+      this._sendError(
         sid,
-        LOBBY_ERROR,
-        _encoder.encode(
-          "This lobby can't start rooms. Host one in your browser instead.",
-        ),
+        "This lobby can't start rooms. Host one in your browser instead.",
+      );
+    } else if (longLived) {
+      this._sendFrames(
+        await this.lobby.handleLongLived(sid, frame.type, frame.data, now),
       );
     } else {
       const frames = await this.lobby.handle(sid, frame.type, frame.data, now);
       if (frames === null) {
-        // LOBBY_JOIN for a code that isn't a browser-hosted room's,
-        // or LIST or CREATE on a host's or joiner's socket
-        const message = longLived ?
-          "Not available on this connection" :
-          "Room not found. The game may have ended.";
-        this._send(sid, LOBBY_ERROR, _encoder.encode(message));
+        // LOBBY_JOIN for a code that isn't a browser-hosted room's
+        this._sendError(sid, "Room not found. The game may have ended.");
       } else {
-        for (const out of frames) this._send(out.to, out.type, out.data);
+        this._sendFrames(frames);
       }
     }
 
-    if (this.lobby.sessions.has(sid) === false) return;
     if (this.lobby.isLongLived(sid)) {
       this._save(ws, sid);
       await this._ensureAlarm();
@@ -169,8 +175,8 @@ export class LobbyCore {
     const sid = this._sid(ws);
     if (sid !== null) {
       this.lobby.close(sid);
-      this.sockets.delete(sid);
     }
+    this._forget(ws);
     // 1005 and 1006 are not codes a close() may send
     this._close(
       ws,
@@ -237,16 +243,43 @@ export class LobbyCore {
   }
 
   _sid(ws) {
-    const attachment = ws.deserializeAttachment();
-    if (
-      attachment === null || typeof attachment !== "object" ||
-      typeof attachment.sid !== "string"
-    ) return null;
-    if (this.lobby.sessions.has(attachment.sid) === false) return null;
+    const sid = this._attachedSid(ws);
+    if (sid === null || this.lobby.sessions.has(sid) === false) return null;
     // The handler's ws is the one to send on, whichever object
     // getWebSockets() gave the constructor
-    this.sockets.set(attachment.sid, ws);
-    return attachment.sid;
+    this.sockets.set(sid, ws);
+    return sid;
+  }
+
+  _attachedSid(ws) {
+    const attachment = ws.deserializeAttachment();
+    return attachment !== null && typeof attachment === "object" &&
+        typeof attachment.sid === "string" ?
+      attachment.sid :
+      null;
+  }
+
+  _forget(ws) {
+    const sid = this._attachedSid(ws);
+    if (sid !== null) this.sockets.delete(sid);
+  }
+
+  // A frame on a socket whose session the lobby has dropped (another
+  // request's prune, before the alarm closed the socket). A HOST or JOIN
+  // gets an answer, so the client doesn't wait for one.
+  _refuseUnknown(ws, frame) {
+    const timedOut = frame !== null &&
+      (frame.type === LOBBY_HOST || frame.type === LOBBY_JOIN);
+    if (timedOut) {
+      try {
+        ws.send(
+          Lobby_EncodeFrame(LOBBY_ERROR, _encoder.encode(LOBBY_TIMED_OUT)),
+        );
+      } catch { /* closing */ }
+    }
+    this._forget(ws);
+    if (timedOut) this._close(ws, 1000, "Timed out");
+    else this._close(ws, 1011, "Unknown session");
   }
 
   _save(ws, sid) {
@@ -259,6 +292,14 @@ export class LobbyCore {
     try {
       ws.send(Lobby_EncodeFrame(type, data));
     } catch { /* closing */ }
+  }
+
+  _sendError(sid, message) {
+    this._send(sid, LOBBY_ERROR, _encoder.encode(message));
+  }
+
+  _sendFrames(frames) {
+    for (const out of frames) this._send(out.to, out.type, out.data);
   }
 
   _end(sid, code, reason) {

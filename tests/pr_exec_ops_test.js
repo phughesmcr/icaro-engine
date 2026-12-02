@@ -1,27 +1,8 @@
 import { PR_ExecuteProgram } from "../src/core/pr_exec.js";
 import * as pr_comp from "../src/core/pr_comp.js";
 import { OP_DONE, OP_EQ_S, OP_NE_S } from "../src/core/pr_comp.js";
-import {
-  pr_code,
-  pr_functions,
-  pr_globals_float,
-  pr_globals_int,
-  PR_SetFunctions,
-  PR_SetGlobalsFloat,
-  PR_SetGlobalsInt,
-  PR_SetProgs,
-  PR_SetStatements,
-  PR_SetStringsData,
-  PR_SetTrace,
-  PR_SetXFunction,
-  PR_SetXStatement,
-  pr_statements,
-  pr_strings_data,
-  pr_trace,
-  pr_xfunction,
-  pr_xstatement,
-  progs,
-} from "../src/core/progs.js";
+import { PR_SetStatements, PR_SetStringsData } from "../src/core/progs.js";
+import { qcvm } from "../src/core/progs_state.ts";
 
 // The interpreter switch uses integer literals for its case labels (V8 only
 // builds a jump table for those), each with its OP_ name in a comment. Check
@@ -73,7 +54,7 @@ Deno.test("pr_exec.js case labels match the OP_ constants in pr_comp.js", () => 
 });
 
 Deno.test("PR_SetStatements keeps pr_code in step with pr_statements", () => {
-  const old = pr_statements;
+  const old = qcvm.pr_statements;
   try {
     PR_SetStatements([{ op: 5, a: -3, b: 7, c: 9 }, {
       op: OP_DONE,
@@ -83,15 +64,16 @@ Deno.test("PR_SetStatements keeps pr_code in step with pr_statements", () => {
     }]);
     const want = [5, -3, 7, 9, OP_DONE, 1, 2, 3];
     if (
-      pr_code.length !== want.length || want.some((v, i) => pr_code[i] !== v)
+      qcvm.pr_code.length !== want.length ||
+      want.some((v, i) => qcvm.pr_code[i] !== v)
     ) {
       throw new Error(
-        "pr_code does not mirror the statements: " + Array.from(pr_code),
+        "pr_code does not mirror the statements: " + Array.from(qcvm.pr_code),
       );
     }
 
     PR_SetStatements(null);
-    if (pr_code !== null) {
+    if (qcvm.pr_code !== null) {
       throw new Error("pr_code should be null when the statements are");
     }
   } finally {
@@ -103,15 +85,15 @@ Deno.test("PR_SetStatements keeps pr_code in step with pr_statements", () => {
 // gives the reference result for every pair, including offsets outside the table.
 Deno.test("OP_EQ_S and OP_NE_S compare strings in the table", () => {
   const saved = {
-    progs,
-    pr_functions,
-    pr_strings_data,
-    pr_statements,
-    pr_globals_float,
-    pr_globals_int,
-    pr_trace,
-    pr_xfunction,
-    pr_xstatement,
+    progs: qcvm.progs,
+    pr_functions: qcvm.pr_functions,
+    pr_strings_data: qcvm.pr_strings_data,
+    pr_statements: qcvm.pr_statements,
+    pr_globals_float: qcvm.pr_globals_float,
+    pr_globals_int: qcvm.pr_globals_int,
+    pr_trace: qcvm.pr_trace,
+    pr_xfunction: qcvm.pr_xfunction,
+    pr_xstatement: qcvm.pr_xstatement,
   };
   const text = ["", "a", "ab", "abc", "abd", "b", "\xe9", "e", "abc"];
   const bytes = [];
@@ -144,12 +126,12 @@ Deno.test("OP_EQ_S and OP_NE_S compare strings in the table", () => {
   };
 
   try {
-    PR_SetProgs({ numfunctions: 2 });
-    PR_SetFunctions([null, fn]);
+    qcvm.progs = { numfunctions: 2 };
+    qcvm.pr_functions = [null, fn];
     PR_SetStringsData(new Uint8Array(bytes));
-    PR_SetGlobalsFloat(gf);
-    PR_SetGlobalsInt(gi);
-    PR_SetTrace(false);
+    qcvm.pr_globals_float = gf;
+    qcvm.pr_globals_int = gi;
+    qcvm.pr_trace = false;
     PR_SetStatements([
       { op: OP_EQ_S, a: 30, b: 31, c: 32 },
       { op: OP_NE_S, a: 30, b: 31, c: 33 },
@@ -190,14 +172,14 @@ Deno.test("OP_EQ_S and OP_NE_S compare strings in the table", () => {
       }
     }
   } finally {
-    PR_SetProgs(saved.progs);
-    PR_SetFunctions(saved.pr_functions);
+    qcvm.progs = saved.progs;
+    qcvm.pr_functions = saved.pr_functions;
     PR_SetStringsData(saved.pr_strings_data);
     PR_SetStatements(saved.pr_statements);
-    PR_SetGlobalsFloat(saved.pr_globals_float);
-    PR_SetGlobalsInt(saved.pr_globals_int);
-    PR_SetTrace(saved.pr_trace);
-    PR_SetXFunction(saved.pr_xfunction);
-    PR_SetXStatement(saved.pr_xstatement);
+    qcvm.pr_globals_float = saved.pr_globals_float;
+    qcvm.pr_globals_int = saved.pr_globals_int;
+    qcvm.pr_trace = saved.pr_trace;
+    qcvm.pr_xfunction = saved.pr_xfunction;
+    qcvm.pr_xstatement = saved.pr_xstatement;
   }
 });

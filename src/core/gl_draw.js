@@ -1,7 +1,7 @@
 // Ported from: WinQuake/gl_draw.c -- GL 2D drawing functions
 // In browser port: uses a canvas 2D overlay context for HUD/menu/console drawing
 
-import { con_forcedup, Con_Printf } from "./console.js";
+import { Con_Printf } from "./console.js";
 import { W_GetLumpName } from "./wad.ts";
 import {
   d_8to24table as vid_d_8to24table,
@@ -13,16 +13,15 @@ import { Canvas2D_DrawRestorable } from "./canvas2d.js";
 import { Cmd_AddCommand, Cmd_Argc, Cmd_Argv } from "./cmd.js";
 import { GLQUAKE_VERSION, VERSION } from "./engine_defs.ts";
 import {
-  gl_filter_min,
   GL_LINEAR,
   GL_LINEAR_MIPMAP_LINEAR,
   GL_LINEAR_MIPMAP_NEAREST,
   GL_NEAREST,
   GL_NEAREST_MIPMAP_LINEAR,
   GL_NEAREST_MIPMAP_NEAREST,
-  GL_UpdateTextureFiltering,
-  set_gl_filter,
-} from "./glquake.js";
+} from "./gl_texfilter.js";
+import { gl_texfilter } from "./gl_texfilter_state.ts";
+import { con_state } from "./con_state.ts";
 
 // Cached pics
 const cachepics = {}; // name -> { width, height, data, canvas, texnum }
@@ -46,6 +45,10 @@ let host_basepal = null;
 
 // d_8to24table for palette conversion
 let d_8to24table = null;
+
+// Renderer.textureModeChanged (GL_UpdateTextureFiltering): re-filters the
+// loaded textures after gl_texturemode. Null until the client sets it.
+let _textureModeChanged = null;
 
 // UI SCALING
 //
@@ -275,7 +278,7 @@ export function Draw_TextureMode_f() {
 
   if (Cmd_Argc() === 1) {
     for (i = 0; i < 6; i++) {
-      if (gl_filter_min === modes[i].minimize) {
+      if (gl_texfilter.gl_filter_min === modes[i].minimize) {
         Con_Printf("%s\n", modes[i].name);
         return;
       }
@@ -297,10 +300,12 @@ export function Draw_TextureMode_f() {
     return;
   }
 
-  set_gl_filter(modes[i].minimize, modes[i].maximize);
+  gl_texfilter.gl_filter_min = modes[i].minimize;
+  gl_texfilter.gl_filter_max = modes[i].maximize;
 
-  // change all the existing mipmap texture objects
-  GL_UpdateTextureFiltering();
+  // change all the existing mipmap texture objects (Renderer
+  // .textureModeChanged, set by the client through Draw_SetExternals)
+  if (_textureModeChanged !== null) _textureModeChanged();
 }
 
 /**
@@ -333,6 +338,9 @@ const _vid = {
 let _Sbar_Changed = null;
 
 export function Draw_SetExternals(externals) {
+  if (externals.textureModeChanged !== undefined) {
+    _textureModeChanged = externals.textureModeChanged;
+  }
   if (externals.vid) _realVid = externals.vid;
   if (externals.host_basepal) host_basepal = externals.host_basepal;
   if (externals.d_8to24table) d_8to24table = externals.d_8to24table;
@@ -744,7 +752,7 @@ export function Draw_ConsoleBackground(lines) {
     alpha = lines > y ? 1 : Math.min(1, (1.2 * lines) / y);
   } else {
     // Ironwail Draw_ConsoleBackground
-    alpha = con_forcedup ? 1 : Math.min(1, scr_conalpha.value);
+    alpha = con_state.con_forcedup ? 1 : Math.min(1, scr_conalpha.value);
     if (!(alpha > 0)) return;
   }
 

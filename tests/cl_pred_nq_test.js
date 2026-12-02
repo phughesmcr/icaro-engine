@@ -7,11 +7,9 @@
 
 import { CONTENTS_EMPTY, CONTENTS_SOLID } from "../src/core/bspfile.ts";
 import {
-  COM_SetNetMessage,
   MSG_BeginReading,
   MSG_ReadAngle16,
   MSG_WriteAngle16,
-  net_message,
   SZ_Clear,
 } from "../src/core/common.js";
 import { AngleVectors, DotProduct } from "../src/core/mathlib.ts";
@@ -27,16 +25,11 @@ import {
   SV_CheckVelocity,
   SV_CheckWater,
   sv_edgefriction,
-  SV_SetCallbacks,
-  SV_SetFrametime,
-  SV_SetPlayer,
-  SV_SetState,
   SV_WalkMove,
 } from "../src/games/quake/sv_phys.js";
-import {
-  SV_ClientThink,
-  SV_User_SetCallbacks,
-} from "../src/games/quake/sv_user.js";
+import { SV_ClientThink } from "../src/games/quake/sv_user.js";
+import { sv } from "../src/games/quake/server.ts";
+import { SV_TestState } from "./sv_test_state.js";
 import { movevars, pmove } from "../src/games/quake/pmove.js";
 import {
   cl_nqpmove,
@@ -44,6 +37,8 @@ import {
   player_state_t,
 } from "../src/games/quake/cl_pred.js";
 import { CL_QuantizeAngle } from "../src/games/quake/cl_input.js";
+import { host_state, host_timing } from "../src/games/quake/host_state.ts";
+import { msg_state } from "../src/core/msg_state.ts";
 
 function assertNear(actual, expected, epsilon, message) {
   if (
@@ -200,18 +195,23 @@ function testV_CalcRoll(angles, velocity) {
   return side * sign;
 }
 
-const svState = { time: 0, edicts: [worldEdict], num_edicts: 1 };
 const hostClient = { cmd: { forwardmove: 0, sidemove: 0, upmove: 0 } };
 
-SV_SetState(svState, {}, { self: 0, other: 0, time: 0 });
-SV_SetCallbacks({
-  SV_Move: testSV_Move,
-  SV_PointContents: testSV_PointContents,
-  SV_LinkEdict: () => {},
-  GetEdictFieldValue: () => null,
-  EDICT_TO_PROG: () => 0,
+// The server state and the hand-built hulls every test in this file runs
+// over, set once for the whole file.
+SV_TestState({
+  sv: { time: 0, edicts: [worldEdict], num_edicts: 1 },
+  globals: { self: 0, other: 0, time: 0 },
+  phys: {
+    SV_Move: testSV_Move,
+    SV_PointContents: testSV_PointContents,
+    SV_LinkEdict: () => {},
+    GetEdictFieldValue: () => null,
+    EDICT_TO_PROG: () => 0,
+  },
+  user: { V_CalcRoll: testV_CalcRoll },
+  client: hostClient,
 });
-SV_User_SetCallbacks({ V_CalcRoll: testV_CalcRoll, host_client: hostClient });
 
 // Read an angle back the way SV_ReadClientMove does
 const _anglebuf = {
@@ -222,15 +222,15 @@ const _anglebuf = {
   overflowed: false,
 };
 function netAngle(f) {
-  const old = net_message;
-  COM_SetNetMessage(_anglebuf);
+  const old = msg_state.net_message;
+  msg_state.net_message = _anglebuf;
   try {
     SZ_Clear(_anglebuf);
     MSG_WriteAngle16(_anglebuf, f);
     MSG_BeginReading();
     return MSG_ReadAngle16();
   } finally {
-    COM_SetNetMessage(old);
+    msg_state.net_message = old;
   }
 }
 
@@ -253,8 +253,8 @@ function makePlayer(origin, velocity, viewangles, onground) {
 // One server frame for a client: SV_RunClients, then SV_Physics_Client
 // with id1's PlayerPreThink reduced to the jump (no water in this map).
 function serverFrame(ent, viewangles, move, buttons, dt) {
-  SV_SetFrametime(dt);
-  SV_SetPlayer(ent);
+  host_timing.host_frametime = dt;
+  host_state.sv_player = ent;
 
   for (let i = 0; i < 3; i++) {
     ent.v.v_angle[i] = netAngle(viewangles[i]);
@@ -308,8 +308,8 @@ function runDifferential(name, opts) {
     opts.onground,
   );
   SV_CheckWater(ent); // last frame's waterlevel
-  svState.time = 10;
-  if (opts.teleport) ent.v.teleport_time = svState.time + opts.teleport; // QC: time + 0.7
+  sv.time = 10;
+  if (opts.teleport) ent.v.teleport_time = sv.time + opts.teleport; // QC: time + 0.7
   if (opts.punch) ent.v.punchangle.set(opts.punch);
 
   let from = new player_state_t();
@@ -340,7 +340,7 @@ function runDifferential(name, opts) {
     cmd.buttons = buttons;
 
     serverFrame(ent, opts.viewangles, opts.move, buttons, dt);
-    svState.time += dt; // sv.time advances after SV_Physics
+    sv.time += dt; // sv.time advances after SV_Physics
     CL_PredictUsercmd(from, to, cmd, false, false);
 
     for (let i = 0; i < 3; i++) {

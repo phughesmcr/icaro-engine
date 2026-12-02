@@ -17,7 +17,6 @@ import {
   Cbuf_AddText,
   Cbuf_Execute,
   Cmd_AddCommand,
-  cmd_alias,
   Cmd_Argv,
   Cmd_ExecuteString,
   src_command,
@@ -35,8 +34,9 @@ import { Host_WriteConfiguration } from "../src/games/quake/host.js";
 import { K_F11, K_F12, keybindings } from "../src/core/keys.js";
 import { in_attack } from "../src/games/quake/cl_input.js";
 import { Fog_GetState } from "../src/core/gl_fog.js";
-import { sv } from "../src/games/quake/server.js";
+import { sv } from "../src/games/quake/server.ts";
 import { GD_MAPS } from "../server/game_data.js";
+import { cmd_state } from "../src/core/cmd_state.ts";
 
 function assert(cond, message) {
   if (cond !== true) {
@@ -49,7 +49,7 @@ await headless_init();
 await headless_map(GD_MAPS.level);
 
 function aliasExists(name) {
-  for (let a = cmd_alias; a !== null; a = a.next) {
+  for (let a = cmd_state.cmd_alias; a !== null; a = a.next) {
     if (a.name.toLowerCase() === name) return true;
   }
   return false;

@@ -5,6 +5,7 @@ const {
   server,
   netMain,
   net,
+  net_state,
   svs,
   net_message,
   assert,
@@ -118,7 +119,10 @@ Deno.test("NET-1: a pending socket waits while every client slot is taken, then 
       0,
       "pending queue emptied",
     );
-    assert(net.net_activeSockets === null, "socket returned to the free list");
+    assert(
+      net_state.net_activeSockets === null,
+      "socket returned to the free list",
+    );
   } finally {
     await teardown();
   }
@@ -305,7 +309,7 @@ Deno.test("NET-5: a stale transport close does not touch a reused socket", async
     server.WT_Close(sockA);
     netMain.NET_FreeQSocket(sockA);
     svs.clients[0].active = false;
-    net.set_net_activeconnections(net.net_activeconnections - 1);
+    net_state.net_activeconnections--;
 
     const second = await connectRaw();
     const [sockB] = svCheckForNewClients();
@@ -336,7 +340,7 @@ Deno.test("NET-5: a closing transport leaves a socket that now belongs to anothe
     // socket itself has been handed to someone else.
     const client = await connectRaw();
     assertEqual(server.WT_GetSessionStatsForTest().pending, 1, "socket queued");
-    const sock = net.net_activeSockets;
+    const sock = net_state.net_activeSockets;
     const connA = sock.driverdata;
     const other = { connected: true, pendingMessages: [] };
     sock.driverdata = other;
@@ -358,7 +362,7 @@ Deno.test("NET-5: a closing transport leaves a socket that now belongs to anothe
       "socket not freed from the queue",
     );
     assert(
-      net.net_activeSockets === sock && sock.disconnected === false,
+      net_state.net_activeSockets === sock && sock.disconnected === false,
       "socket not returned to the pool",
     );
 

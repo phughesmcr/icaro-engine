@@ -1,6 +1,7 @@
 // Ported from: WinQuake/cl_input.c -- builds an intended movement command to send to the server
 
-import { PITCH, ROLL, YAW } from "./quakedef.js";
+import { SERVER_OK, URL_SAFE } from "../../platform/trust.ts";
+import { PITCH, ROLL, YAW } from "../../core/engine_defs.ts";
 import {
   Con_Printf,
   MSG_WriteAngle16,
@@ -11,23 +12,30 @@ import {
 } from "../../core/common.js";
 import { Cmd_AddCommand, Cmd_Argv } from "../../core/cmd.js";
 import { Cvar_RegisterVariable, cvar_t } from "../../core/cvar.js";
-import { clc_delta, clc_move, PE_UPDATE_BACKUP } from "./protocol.js";
+import {
+  clc_delta,
+  clc_move,
+  PE_UPDATE_BACKUP,
+} from "../../core/protocol_defs.ts";
 import { ca_connected, cl, cls, kbutton_t, SIGNONS } from "./client.js";
 import { anglemod } from "../../core/mathlib.ts";
-import { host_frametime, host_netframetime, realtime } from "./host.js";
 import { V_StartPitchDrift, V_StopPitchDrift } from "./view.js";
-import { CL_Disconnect, lookspring, lookstrafe } from "./cl_main.js";
+import { cl_forwardspeed, lookspring, lookstrafe } from "./cl_shared.js";
+import { cl_state } from "./cl_state.ts";
 import { IN_Move, INPUT_RegisterPort } from "../../platform/input_port.ts";
 import { NET_SendUnreliableMessage } from "../../core/net_main.js";
 import {
   CL_GetServerSequence,
   CL_GetValidSequence,
+  CL_MoveAngles,
+  CL_QuantizeAngle,
   CL_StoreCommand,
 } from "./cl_pred.js";
-import { isXRActive, XR_GetAimAngles } from "../../platform/vid_state.ts";
+import { host_timing } from "./host_state.ts";
 
-// Pre-allocated array for XR aim angles (Golden Rule #4)
-const _xrAimAngles = new Float32Array(3);
+// cl_input.c's, defined in cl_shared.js and cl_pred.js so the client's lower
+// modules needn't import this one
+export { cl_forwardspeed, CL_MoveAngles, CL_QuantizeAngle };
 
 // Cached buffers for CL_SendMove (Golden Rule #4)
 const _sendmove_data = new Uint8Array(128);
@@ -314,26 +322,85 @@ export function CL_KeyState(key) {
   return val;
 }
 
-export const cl_upspeed = new cvar_t("cl_upspeed", "200");
-export const cl_forwardspeed = new cvar_t("cl_forwardspeed", "200", true);
-export const cl_backspeed = new cvar_t("cl_backspeed", "200", true);
-export const cl_sidespeed = new cvar_t("cl_sidespeed", "350");
+export const cl_upspeed = new cvar_t(
+  "cl_upspeed",
+  "200",
+  false,
+  false,
+  URL_SAFE,
+);
+export const cl_backspeed = new cvar_t(
+  "cl_backspeed",
+  "200",
+  true,
+  false,
+  URL_SAFE,
+);
+export const cl_sidespeed = new cvar_t(
+  "cl_sidespeed",
+  "350",
+  false,
+  false,
+  URL_SAFE,
+);
 
-export const cl_movespeedkey = new cvar_t("cl_movespeedkey", "2.0");
+export const cl_movespeedkey = new cvar_t(
+  "cl_movespeedkey",
+  "2.0",
+  false,
+  false,
+  URL_SAFE,
+);
 // johnfitz -- variable pitch clamping (FitzQuake/QuakeSpasm/Ironwail cl_main.c).
 // Defaults are id's hard-coded 80 / -70; FitzQuake's are 90 / -90.
-export const cl_maxpitch = new cvar_t("cl_maxpitch", "80", true);
-export const cl_minpitch = new cvar_t("cl_minpitch", "-70", true);
+export const cl_maxpitch = new cvar_t(
+  "cl_maxpitch",
+  "80",
+  true,
+  false,
+  URL_SAFE,
+);
+export const cl_minpitch = new cvar_t(
+  "cl_minpitch",
+  "-70",
+  true,
+  false,
+  URL_SAFE,
+);
 
-export const cl_yawspeed = new cvar_t("cl_yawspeed", "140");
-export const cl_pitchspeed = new cvar_t("cl_pitchspeed", "150");
+export const cl_yawspeed = new cvar_t(
+  "cl_yawspeed",
+  "140",
+  false,
+  false,
+  URL_SAFE,
+);
+export const cl_pitchspeed = new cvar_t(
+  "cl_pitchspeed",
+  "150",
+  false,
+  false,
+  URL_SAFE,
+);
 
-export const cl_anglespeedkey = new cvar_t("cl_anglespeedkey", "1.5");
+export const cl_anglespeedkey = new cvar_t(
+  "cl_anglespeedkey",
+  "1.5",
+  false,
+  false,
+  URL_SAFE,
+);
 
 // QuakeSpasm cl_input.c: 1 runs without holding the speed key, which then
 // walks. Deviation: Ironwail defaults it to 1; QuakeSpasm's 0 keeps id's
 // behaviour (the menu's Always Run sets cl_forwardspeed 400 instead).
-export const cl_alwaysrun = new cvar_t("cl_alwaysrun", "0", true);
+export const cl_alwaysrun = new cvar_t(
+  "cl_alwaysrun",
+  "0",
+  true,
+  false,
+  URL_SAFE,
+);
 
 /** Moves the local angle positions */
 export function CL_AdjustAngles() {
@@ -341,9 +408,9 @@ export function CL_AdjustAngles() {
 
   // QuakeSpasm: cl_alwaysrun flips the speed key
   if ((in_speed.state & 1) ^ (cl_alwaysrun.value !== 0 ? 1 : 0)) {
-    speed = host_frametime * cl_anglespeedkey.value;
+    speed = host_timing.host_frametime * cl_anglespeedkey.value;
   } else {
-    speed = host_frametime;
+    speed = host_timing.host_frametime;
   }
 
   if (!(in_strafe.state & 1)) {
@@ -417,18 +484,6 @@ export function CL_BaseMove(cmd) {
 }
 
 /**
- * The angle the server gets back from MSG_WriteAngle16 / MSG_ReadAngle16
- * in clc_move: truncated to 1/65536 of a turn, as a signed short.
- */
-export function CL_QuantizeAngle(f) {
-  let s = ((f * 65536 / 360) | 0) & 65535;
-  if (s > 32767) {
-    s -= 65536;
-  }
-  return s * (360.0 / 65536);
-}
-
-/**
  * Ironwail CL_AccumulateCmd (Spike: split from CL_SendCmd): turns the view
  * on a render frame that runs no network tick, so mouse look follows every
  * frame (host.js _Host_NetFrame). A tick frame turns it in CL_SendCmd.
@@ -466,18 +521,6 @@ export function CL_AccumulateCmd() {
   cmd.upmove = 0;
   IN_Move(cmd);
   return true;
-}
-
-/**
- * The angles CL_SendMove sends: the view angles, or in XR the controller's
- * aim, so weapons fire where it points. The server also moves the player
- * along them, so prediction must use the same ones (IN-3).
- */
-export function CL_MoveAngles() {
-  if (isXRActive() && XR_GetAimAngles(_xrAimAngles)) {
-    return _xrAimAngles;
-  }
-  return cl.viewangles;
 }
 
 export function CL_SendMove(cmd) {
@@ -539,13 +582,13 @@ export function CL_SendMove(cmd) {
   // the wire, and host_timescale (or host_framerate) can make the tick
   // the server runs longer than 255 ms, e.g. a 0.2 s hitch at
   // host_timescale 4. CL_PredictUsercmd splits long moves.
-  _sendmove_predCmd.msec = host_netframetime * 1000;
+  _sendmove_predCmd.msec = host_timing.host_netframetime * 1000;
   _sendmove_predCmd.forwardmove = cmd.forwardmove;
   _sendmove_predCmd.sidemove = cmd.sidemove;
   _sendmove_predCmd.upmove = cmd.upmove;
   _sendmove_predCmd.buttons = bits;
   const netSequence = cls.netcon != null ? (cls.netcon.sendSequence | 0) : -1;
-  CL_StoreCommand(_sendmove_predCmd, realtime, netSequence);
+  CL_StoreCommand(_sendmove_predCmd, host_timing.realtime, netSequence);
 
   if (USE_QW_COMMAND_EXTENSIONS === true) {
     // Request delta compression of entities (QW-style).
@@ -572,7 +615,7 @@ export function CL_SendMove(cmd) {
 
   if (NET_SendUnreliableMessage(cls.netcon, buf) === -1) {
     Con_Printf("CL_SendMove: lost server connection\n");
-    CL_Disconnect();
+    cl_state.CL_Disconnect();
   }
 }
 
@@ -603,7 +646,8 @@ export function CL_InitInput() {
   Cmd_AddCommand("+right", IN_RightDown);
   Cmd_AddCommand("-right", IN_RightUp);
   Cmd_AddCommand("+forward", IN_ForwardDown);
-  Cmd_AddCommand("-forward", IN_ForwardUp);
+  // SERVER_OK: progs_dump cutscene.qc
+  Cmd_AddCommand("-forward", IN_ForwardUp, SERVER_OK);
   Cmd_AddCommand("+back", IN_BackDown);
   Cmd_AddCommand("-back", IN_BackUp);
   Cmd_AddCommand("+lookup", IN_LookupDown);
@@ -611,7 +655,8 @@ export function CL_InitInput() {
   Cmd_AddCommand("+lookdown", IN_LookdownDown);
   Cmd_AddCommand("-lookdown", IN_LookdownUp);
   Cmd_AddCommand("+strafe", IN_StrafeDown);
-  Cmd_AddCommand("-strafe", IN_StrafeUp);
+  // SERVER_OK: progs_dump cutscene.qc
+  Cmd_AddCommand("-strafe", IN_StrafeUp, SERVER_OK);
   Cmd_AddCommand("+moveleft", IN_MoveleftDown);
   Cmd_AddCommand("-moveleft", IN_MoveleftUp);
   Cmd_AddCommand("+moveright", IN_MoverightDown);
@@ -619,7 +664,8 @@ export function CL_InitInput() {
   Cmd_AddCommand("+speed", IN_SpeedDown);
   Cmd_AddCommand("-speed", IN_SpeedUp);
   Cmd_AddCommand("+attack", IN_AttackDown);
-  Cmd_AddCommand("-attack", IN_AttackUp);
+  // SERVER_OK: quakec client.qc PutClientInServer: no firing on respawn
+  Cmd_AddCommand("-attack", IN_AttackUp, SERVER_OK);
   Cmd_AddCommand("+use", IN_UseDown);
   Cmd_AddCommand("-use", IN_UseUp);
   Cmd_AddCommand("+jump", IN_JumpDown);

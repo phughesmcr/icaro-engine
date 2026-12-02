@@ -1,30 +1,31 @@
 // Ported from: WinQuake/cl_demo.c -- demo recording and playback
 
-import { MAX_MSGLEN } from "./quakedef.js";
+import { MAX_MSGLEN } from "../../core/engine_defs.ts";
 import {
   COM_DefaultExtension,
   Con_Printf,
   LittleLong,
   MSG_WriteByte,
-  net_message,
   SZ_Clear,
 } from "../../core/common.js";
 import {
   Cmd_Argc,
   Cmd_Argv,
   Cmd_ExecuteString,
-  cmd_source,
   src_command,
 } from "../../core/cmd.js";
-import { svc_disconnect, svc_nop } from "./protocol.js";
+import { svc_disconnect, svc_nop } from "../../core/protocol_defs.ts";
 import { VectorCopy } from "../../core/mathlib.ts";
 import { ca_connected, ca_disconnected, cl, cls, SIGNONS } from "./client.js";
-import { CL_Disconnect } from "./cl_main.js";
-import { Host_Error, host_framecount, realtime } from "./host.js";
+import { Host_Error } from "./host.js";
 import { Host_Cmd_SetClientHooks } from "./host_cmd.js";
 import { NET_GetMessage } from "../../core/net_main.js";
 import { COM_EnsureFile, COM_FindFile } from "../../core/pak.js";
 import { UD_KeepDemo } from "../../platform/storage_port.ts";
+import { host_timing } from "./host_state.ts";
+import { cl_state } from "./cl_state.ts";
+import { cmd_state } from "../../core/cmd_state.ts";
+import { msg_state } from "../../core/msg_state.ts";
 
 // DEMO CODE
 //
@@ -115,7 +116,7 @@ export function CL_WriteDemoMessage() {
   }
 
   // Write message length (4 bytes, little-endian)
-  _demoWriteView.setInt32(0, net_message.cursize, true);
+  _demoWriteView.setInt32(0, msg_state.net_message.cursize, true);
 
   // Write view angles (3x4 bytes, little-endian float)
   for (let i = 0; i < 3; i++) {
@@ -125,7 +126,11 @@ export function CL_WriteDemoMessage() {
   DemoBuffer_WriteBytes(_demoWriteBytes, 0, 16);
 
   // Write message data
-  DemoBuffer_WriteBytes(net_message.data, 0, net_message.cursize);
+  DemoBuffer_WriteBytes(
+    msg_state.net_message.data,
+    0,
+    msg_state.net_message.cursize,
+  );
 }
 
 /** Handles recording and playback of demos, on top of NET_ code */
@@ -148,14 +153,14 @@ export function CL_GetMessage() {
     // decide if it is time to grab the next message
     if (cls.signon === SIGNONS) { // allways grab until fully connected
       if (cls.timedemo) {
-        if (host_framecount === cls.td_lastframe) {
+        if (host_timing.host_framecount === cls.td_lastframe) {
           return 0; // allready read this frame's message
         }
-        cls.td_lastframe = host_framecount;
+        cls.td_lastframe = host_timing.host_framecount;
         // if this is the second frame, grab the real td_starttime
         // so the bogus time on the first frame doesn't count
-        if (host_framecount === cls.td_startframe + 1) {
-          cls.td_starttime = realtime;
+        if (host_timing.host_framecount === cls.td_startframe + 1) {
+          cls.td_starttime = host_timing.realtime;
         }
       } else if (/* cl.time > 0 && */ cl.time <= cl.mtime[0]) {
         return 0; // don't need another message yet
@@ -209,23 +214,26 @@ export function CL_GetMessage() {
     if (msgsize < 0) {
       Host_Error("Demo message size " + msgsize + " is negative");
     }
-    net_message.cursize = msgsize;
+    // Nothing below repoints net_message before the copy (CL_StopPlayback
+    // returns straight away)
+    const msg = msg_state.net_message;
+    msg.cursize = msgsize;
 
     // read message data
-    if (cls.demopos + net_message.cursize > cls.demodata.length) {
+    if (cls.demopos + msg.cursize > cls.demodata.length) {
       CL_StopPlayback();
       return 0;
     }
 
     // Ensure net_message.data is large enough
-    if (!net_message.data || net_message.data.length < net_message.cursize) {
-      net_message.data = new Uint8Array(MAX_MSGLEN);
+    if (!msg.data || msg.data.length < msg.cursize) {
+      msg.data = new Uint8Array(MAX_MSGLEN);
     }
 
-    for (let i = 0; i < net_message.cursize; i++) {
-      net_message.data[i] = cls.demodata[cls.demopos + i];
+    for (let i = 0; i < msg.cursize; i++) {
+      msg.data[i] = cls.demodata[cls.demopos + i];
     }
-    cls.demopos += net_message.cursize;
+    cls.demopos += msg.cursize;
 
     return 1;
   }
@@ -238,7 +246,10 @@ export function CL_GetMessage() {
       return r;
     }
     // discard nop keepalive message
-    if (net_message.cursize === 1 && net_message.data[0] === svc_nop) {
+    if (
+      msg_state.net_message.cursize === 1 &&
+      msg_state.net_message.data[0] === svc_nop
+    ) {
       Con_Printf("<-- server to client keepalive\n");
     } else {
       break;
@@ -272,10 +283,10 @@ export function CL_DemoFetchFile(filename) {
     demo_holding = false;
     if (success !== true) {
       cls.demonum = -1;
-      CL_Disconnect();
+      cl_state.CL_Disconnect();
     } else if (cls.timedemo) {
       // the hold doesn't count: start timing again from here
-      cls.td_startframe = host_framecount;
+      cls.td_startframe = host_timing.host_framecount;
       cls.td_lastframe = -1;
     }
   });
@@ -283,7 +294,7 @@ export function CL_DemoFetchFile(filename) {
 
 /** stop recording a demo */
 export function CL_Stop_f() {
-  if (cmd_source !== src_command) {
+  if (cmd_state.cmd_source !== src_command) {
     return;
   }
 
@@ -293,8 +304,8 @@ export function CL_Stop_f() {
   }
 
   // write a disconnect message to the demo file
-  SZ_Clear(net_message);
-  MSG_WriteByte(net_message, svc_disconnect);
+  SZ_Clear(msg_state.net_message);
+  MSG_WriteByte(msg_state.net_message, svc_disconnect);
   CL_WriteDemoMessage();
 
   // download the demo file
@@ -324,7 +335,7 @@ export function CL_Stop_f() {
 
 /** record <demoname> <map> [cd track] */
 export function CL_Record_f() {
-  if (cmd_source !== src_command) {
+  if (cmd_state.cmd_source !== src_command) {
     return;
   }
 
@@ -378,7 +389,7 @@ export function CL_Record_f() {
 
 /** play [demoname] */
 export function CL_PlayDemo_f() {
-  if (cmd_source !== src_command) {
+  if (cmd_state.cmd_source !== src_command) {
     return;
   }
 
@@ -388,7 +399,7 @@ export function CL_PlayDemo_f() {
   }
 
   // disconnect from server
-  CL_Disconnect();
+  cl_state.CL_Disconnect();
 
   // open the demo file
   let name = Cmd_Argv(1);
@@ -411,7 +422,7 @@ export function CL_PlayDemo_f() {
 
 /** Play a demo from an ArrayBuffer (browser-specific entry point) */
 export function CL_PlayDemoFromData(data) {
-  CL_Disconnect();
+  cl_state.CL_Disconnect();
   demo_holding = false;
   demo_holdid++;
 
@@ -446,8 +457,8 @@ function CL_FinishTimeDemo() {
   cls.timedemo = false;
 
   // the first frame didn't count
-  const frames = (host_framecount - cls.td_startframe) - 1;
-  let time = realtime - cls.td_starttime;
+  const frames = (host_timing.host_framecount - cls.td_startframe) - 1;
+  let time = host_timing.realtime - cls.td_starttime;
   if (time === 0) {
     time = 1;
   }
@@ -461,7 +472,7 @@ function CL_FinishTimeDemo() {
 
 /** timedemo [demoname] */
 export function CL_TimeDemo_f() {
-  if (cmd_source !== src_command) {
+  if (cmd_state.cmd_source !== src_command) {
     return;
   }
 
@@ -476,7 +487,7 @@ export function CL_TimeDemo_f() {
   // all the loading time doesn't get counted
 
   cls.timedemo = true;
-  cls.td_startframe = host_framecount;
+  cls.td_startframe = host_timing.host_framecount;
   cls.td_lastframe = -1; // get a new message this frame
 }
 

@@ -1,6 +1,7 @@
 // Ported from: QuakeWorld/client/cl_pred.c
 // Client-side prediction for smooth movement with low server tick rates
 
+import { SERVER_OK } from "../../platform/trust.ts";
 import { VectorCopy } from "../../core/mathlib.ts";
 import { Q_atof } from "../../core/common.js";
 import { Cvar_RegisterVariable, cvar_t } from "../../core/cvar.js";
@@ -21,10 +22,49 @@ import {
 } from "./pmove.js";
 import { CONTENTS_EMPTY } from "../../core/bspfile.ts";
 import { cl, cl_entities, packet_entities_t } from "./client.js";
-import { STAT_HEALTH } from "./quakedef.js";
-import { PF_FLY, PF_NOCLIP, PF_TELEPORT, PS_BOX, PS_BSP } from "./protocol.js";
-import { host_netaccum, host_netinterval, realtime, sv } from "./host.js";
-import { CL_MoveAngles, CL_QuantizeAngle } from "./cl_input.js";
+import { STAT_HEALTH } from "../../core/engine_defs.ts";
+import {
+  PF_FLY,
+  PF_NOCLIP,
+  PF_TELEPORT,
+  PS_BOX,
+  PS_BSP,
+} from "../../core/protocol_defs.ts";
+import { sv } from "./host.js";
+import { isXRActive, XR_GetAimAngles } from "../../platform/vid_state.ts";
+import { host_timing } from "./host_state.ts";
+import { cl_state } from "./cl_state.ts";
+
+// Not in C: CL_QuantizeAngle and CL_MoveAngles belong with cl_input.c's
+// CL_SendMove (cl_input.js re-exports them). Prediction must use the same
+// angles, and they live here so this module needn't import cl_input.js,
+// which imports it.
+
+const _xrAimAngles = new Float32Array(3);
+
+/**
+ * The angle the server gets back from MSG_WriteAngle16 / MSG_ReadAngle16
+ * in clc_move: truncated to 1/65536 of a turn, as a signed short.
+ */
+export function CL_QuantizeAngle(f) {
+  let s = ((f * 65536 / 360) | 0) & 65535;
+  if (s > 32767) {
+    s -= 65536;
+  }
+  return s * (360.0 / 65536);
+}
+
+/**
+ * The angles CL_SendMove sends: the view angles, or in XR the controller's
+ * aim, so weapons fire where it points. The server also moves the player
+ * along them, so prediction must use the same ones (IN-3).
+ */
+export function CL_MoveAngles() {
+  if (isXRActive() && XR_GetAimAngles(_xrAimAngles)) {
+    return _xrAimAngles;
+  }
+  return cl.viewangles;
+}
 
 // CVars
 export const cl_nopred = new cvar_t("cl_nopred", "0");
@@ -188,11 +228,6 @@ let has_server_state = false; // Have authoritative local player state for predi
 export const cl_simorg = new Float32Array(3); // Simulated/predicted origin
 export const cl_simvel = new Float32Array(3); // Simulated/predicted velocity
 export const cl_simangles = new Float32Array(3); // Simulated angles
-export let cl_simonground = -1; // Predicted onground state: -1 = in air, >= 0 = on ground
-export function set_cl_simonground(v) {
-  cl_simonground = v;
-}
-export let cl_prediction_active = false; // true once CL_PredictMove has produced valid output
 
 // Estimated latency for timing
 let cls_latency = 0;
@@ -285,7 +320,7 @@ export function CL_AcknowledgeCommand(sequence) {
   incoming_sequence = sequence;
 
   if (frame.senttime > 0) {
-    const observedRTT = realtime - frame.senttime;
+    const observedRTT = host_timing.realtime - frame.senttime;
     if (observedRTT >= 0 && observedRTT < 2.0) {
       if (cls_latency <= 0) {
         cls_latency = observedRTT;
@@ -365,7 +400,7 @@ function _CL_SequenceGTE(sequence, baseline) {
  */
 export function CL_AcknowledgeTransportSequence(
   transportAckSequence,
-  now = realtime,
+  now = host_timing.realtime,
 ) {
   const newestSent = outgoing_sequence - 1;
   if (newestSent < 0) {
@@ -529,9 +564,9 @@ const _splitTemp = [new player_state_t(), new player_state_t()];
  */
 export function CL_SetUpPlayerPrediction(dopred) {
   // Calculate player time - slightly ahead to compensate for latency
-  let playertime = realtime - cls_latency + 0.02;
-  if (playertime > realtime) {
-    playertime = realtime;
+  let playertime = host_timing.realtime - cls_latency + 0.02;
+  if (playertime > host_timing.realtime) {
+    playertime = host_timing.realtime;
   }
 
   let physentsReady = false;
@@ -560,7 +595,7 @@ export function CL_SetUpPlayerPrediction(dopred) {
 
     // For the local player, use our predicted position
     if (j + 1 === cl.viewentity) {
-      if (cl_prediction_active) {
+      if (cl_state.cl_prediction_active) {
         VectorCopy(cl_simorg, pplayer.origin);
         VectorCopy(cl_simvel, pplayer.velocity);
       } else {
@@ -816,7 +851,7 @@ export function CL_SetPlayerInfo(
 
   const pplayer = predicted_players[playernum];
   pplayer.active = true;
-  pplayer.msgtime = realtime - msec * 0.001;
+  pplayer.msgtime = host_timing.realtime - msec * 0.001;
   pplayer.serverSequence = server_sequence;
 
   if (playernum + 1 === cl.viewentity) {
@@ -1036,7 +1071,7 @@ const _partialstate = new player_state_t();
  * With no time to predict, the state is the newest command's.
  */
 function CL_PredictPartialMove(last) {
-  const msec = host_netaccum * 1000;
+  const msec = host_timing.host_netaccum * 1000;
   if (msec <= 0) {
     _partialstate.copyFrom(last.playerstate);
     return;
@@ -1070,9 +1105,10 @@ export function CL_PredictMove() {
 
   // Calculate the time we want to be at. QW writes this to cl.time; the
   // port keeps it separate so cl.time stays in server time (PRED-1).
-  cl_predtime = realtime - cls_latency - cl_pushlatency.value * 0.001;
-  if (cl_predtime > realtime) {
-    cl_predtime = realtime;
+  cl_predtime = host_timing.realtime - cls_latency -
+    cl_pushlatency.value * 0.001;
+  if (cl_predtime > host_timing.realtime) {
+    cl_predtime = host_timing.realtime;
   }
 
   if (cl.intermission !== 0) {
@@ -1104,8 +1140,8 @@ export function CL_PredictMove() {
   ) {
     VectorCopy(from.playerstate.velocity, cl_simvel);
     VectorCopy(from.playerstate.origin, cl_simorg);
-    cl_simonground = from.playerstate.onground ? 0 : -1;
-    cl_prediction_active = true;
+    cl_state.cl_simonground = from.playerstate.onground ? 0 : -1;
+    cl_state.cl_prediction_active = true;
     return;
   }
 
@@ -1142,7 +1178,7 @@ export function CL_PredictMove() {
   // has acknowledged it already (no command to predict), from the
   // acknowledged state, whose command is the newest.
   let partial = false;
-  if (host_netinterval > 0 && i !== UPDATE_BACKUP - 1) {
+  if (host_timing.host_netinterval > 0 && i !== UPDATE_BACKUP - 1) {
     const last = to !== null ? to : from;
     // sequence is -1 in a slot no command has used (after a reset)
     if (last.sequence >= 0 && last.sequence === outgoing_sequence - 1) {
@@ -1157,8 +1193,8 @@ export function CL_PredictMove() {
   if (partial) {
     VectorCopy(_partialstate.velocity, cl_simvel);
     VectorCopy(_partialstate.origin, cl_simorg);
-    cl_simonground = _partialstate.onground ? 0 : -1;
-    cl_prediction_active = true;
+    cl_state.cl_simonground = _partialstate.onground ? 0 : -1;
+    cl_state.cl_prediction_active = true;
     return;
   }
 
@@ -1185,8 +1221,8 @@ export function CL_PredictMove() {
       // Teleported, so don't lerp
       VectorCopy(to.playerstate.velocity, cl_simvel);
       VectorCopy(to.playerstate.origin, cl_simorg);
-      cl_simonground = to.playerstate.onground ? 0 : -1;
-      cl_prediction_active = true;
+      cl_state.cl_simonground = to.playerstate.onground ? 0 : -1;
+      cl_state.cl_prediction_active = true;
       return;
     }
   }
@@ -1200,8 +1236,8 @@ export function CL_PredictMove() {
   }
 
   // Set predicted onground state (use the latest predicted frame)
-  cl_simonground = to.playerstate.onground ? 0 : -1;
-  cl_prediction_active = true;
+  cl_state.cl_simonground = to.playerstate.onground ? 0 : -1;
+  cl_state.cl_prediction_active = true;
 }
 
 /**
@@ -1227,7 +1263,8 @@ export function CL_InitPrediction() {
   Cvar_RegisterVariable(cl_solid_players);
   Cvar_RegisterVariable(cl_predict_players);
   Cvar_RegisterVariable(cl_nqpmove);
-  Cmd_AddCommand("_movevars", CL_Movevars_f);
+  // SERVER_OK: sv_main.js SV_WriteMovevars, every signon (prediction)
+  Cmd_AddCommand("_movevars", CL_Movevars_f, SERVER_OK);
   Pmove_Init();
 }
 
@@ -1249,8 +1286,8 @@ export function CL_ResetPrediction() {
   cl_simorg.fill(0);
   cl_simvel.fill(0);
   cl_simangles.fill(0);
-  cl_simonground = -1;
-  cl_prediction_active = false;
+  cl_state.cl_simonground = -1;
+  cl_state.cl_prediction_active = false;
 
   for (let i = 0; i < UPDATE_BACKUP; i++) {
     frames[i].sequence = -1;

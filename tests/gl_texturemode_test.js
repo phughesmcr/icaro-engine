@@ -1,14 +1,22 @@
 // gl_draw.c Draw_TextureMode_f: the gl_texturemode console command.
 
 import { TD_Mount } from "./test_data.js";
+import { gl_texfilter } from "../src/core/gl_texfilter_state.ts";
+import { com_args_state } from "../src/core/com_args_state.ts";
 
 // Bootstrap the renderer's circular module graph in its safe order.
-await import("../src/core/gl_rsurf.js");
+await import("../src/render/gl_rsurf.js");
 
 const gl_draw = await import("../src/core/gl_draw.js");
-const glquake = await import("../src/core/glquake.js");
+const glquake = await import("../src/render/glquake.js");
 const cmd = await import("../src/core/cmd.js");
 const THREE = await import("three");
+const { TR_BindClient } = await import("./render_bind.js");
+TR_BindClient();
+// CL_Host_Register hands gl_texturemode the renderer's textureModeChanged
+gl_draw.Draw_SetExternals({
+  textureModeChanged: glquake.GL_UpdateTextureFiltering,
+});
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {
@@ -32,8 +40,8 @@ function run(text) {
 
 function withRegistry(fn) {
   const oldRegistry = glquake._allGameTextures.slice();
-  const oldMin = glquake.gl_filter_min;
-  const oldMax = glquake.gl_filter_max;
+  const oldMin = gl_texfilter.gl_filter_min;
+  const oldMax = gl_texfilter.gl_filter_max;
   try {
     glquake._allGameTextures.length = 0;
     fn();
@@ -43,17 +51,18 @@ function withRegistry(fn) {
       glquake._allGameTextures.length,
       ...oldRegistry,
     );
-    glquake.set_gl_filter(oldMin, oldMax);
+    gl_texfilter.gl_filter_min = oldMin;
+    gl_texfilter.gl_filter_max = oldMax;
   }
 }
 
 Deno.test("gl_texturemode defaults to GL_LINEAR_MIPMAP_NEAREST like gl_draw.c", () => {
   assertEqual(
-    glquake.gl_filter_min,
+    gl_texfilter.gl_filter_min,
     glquake.GL_LINEAR_MIPMAP_NEAREST,
     "gl_filter_min",
   );
-  assertEqual(glquake.gl_filter_max, glquake.GL_LINEAR, "gl_filter_max");
+  assertEqual(gl_texfilter.gl_filter_max, glquake.GL_LINEAR, "gl_filter_max");
 });
 
 Deno.test("each gl_texturemode name maps to its Three.js filters", () => {
@@ -122,12 +131,12 @@ Deno.test("gl_texturemode ignores a bad filter name and the old 0/1 values", () 
     for (const bad of ["GL_BOGUS", "0", "1"]) {
       run(`gl_texturemode ${bad}`);
       assertEqual(
-        glquake.gl_filter_min,
+        gl_texfilter.gl_filter_min,
         glquake.GL_NEAREST,
         `${bad} keeps min`,
       );
       assertEqual(
-        glquake.gl_filter_max,
+        gl_texfilter.gl_filter_max,
         glquake.GL_NEAREST,
         `${bad} keeps max`,
       );
@@ -137,7 +146,7 @@ Deno.test("gl_texturemode ignores a bad filter name and the old 0/1 values", () 
     // no argument only prints the current mode
     run("gl_texturemode");
     assertEqual(
-      glquake.gl_filter_min,
+      gl_texfilter.gl_filter_min,
       glquake.GL_NEAREST,
       "query keeps the mode",
     );
@@ -149,12 +158,12 @@ Deno.test("gl_texturemode ignores a bad filter name and the old 0/1 values", () 
 // included (Mod_LoadAllSkins uploads them with mipmap true).
 Deno.test("gl_texturemode re-filters a loaded alias model skin", async () => {
   await import("../src/core/pak.js");
-  const common = await import("../src/core/common.js");
+  await import("../src/core/common.js");
   const gl_model = await import("../src/core/gl_model.js");
   const oldRegistry = glquake._allGameTextures.slice();
-  const oldMin = glquake.gl_filter_min;
-  const oldMax = glquake.gl_filter_max;
-  const wasModified = common.com_modified;
+  const oldMin = gl_texfilter.gl_filter_min;
+  const oldMax = gl_texfilter.gl_filter_max;
+  const wasModified = com_args_state.com_modified;
 
   try {
     glquake._allGameTextures.length = 0;
@@ -191,8 +200,9 @@ Deno.test("gl_texturemode re-filters a loaded alias model skin", async () => {
       glquake._allGameTextures.length,
       ...oldRegistry,
     );
-    glquake.set_gl_filter(oldMin, oldMax);
-    common.COM_SetModified(wasModified);
+    gl_texfilter.gl_filter_min = oldMin;
+    gl_texfilter.gl_filter_max = oldMax;
+    com_args_state.com_modified = wasModified;
   }
 });
 

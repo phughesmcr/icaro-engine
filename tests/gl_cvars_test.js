@@ -5,7 +5,7 @@
 import * as THREE from "three";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/core/gl_rsurf.js");
+await import("../src/render/gl_rsurf.js");
 
 const {
   gl_picmip,
@@ -16,10 +16,12 @@ const {
   GL_ResampleTexture8,
   GL_RegisterCullMaterial,
   GL_UpdateCull,
-} = await import("../src/core/glquake.js");
-const gl_rmisc = await import("../src/core/gl_rmisc.js");
-const { mod_alias } = await import("../src/core/gl_rmain.js");
+} = await import("../src/render/glquake.js");
+const gl_rmisc = await import("../src/render/gl_rmisc.js");
+const { mod_alias } = await import("../src/render/gl_rmain.js");
 const { cl, cl_entities } = await import("../src/games/quake/client.js");
+const { TR_BindClient } = await import("./render_bind.js");
+TR_BindClient();
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

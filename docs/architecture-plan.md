@@ -43,7 +43,250 @@ fields. It fits `docs/style-cleanup-plan.md`: tiers 0–3 are done, and tier 4 (
 idioms, fixed file by file when a PR already edits the file) never rides in a
 move or split commit.
 
-## Target
+## Target, 2026-12
+
+This section supersedes the target below where the two differ. The sections
+after it are the history and measurements behind the first two steps.
+
+Why it changed: the product is now a general-purpose indie engine based on
+modern Quake engines, with Quake as its first game module and its test suite
+(`docs/vision.md`). Measured at `dev` `791098b` (2026-12-01), after #341:
+
+- **`games/quake/` is not a game layer.** It holds the host, server, physics and
+  client. Only the HUD, menus, progdefs, temp entities, default.cfg and room
+  rules are really Quake's.
+- **The renderer is in `core/`.** 23 core files import `three`. It reads client
+  state through `r_scene` (`engine_defs.ts`): `r_scene.cl`, typed `unknown`, is
+  read 86 times in 11 files. It also reaches the server (`SV_FatPVS`). Upward
+  imports are 0 because about 12 `*_SetHooks` / `*_SetCallbacks` setters carry
+  the calls at run time.
+- **State is module globals.** 171 `export let` in 37 files and 43 `set_*`
+  setters; 49 test files call setters. This keeps the engine to one copy per
+  page (#344 put a second copy at about 60 MB).
+- **Cycles inside layers.** 10 client modules, 7 server and host modules, and 6
+  renderer modules.
+
+Layers, with imports pointing downward only:
+
+| Layer          | Holds                                                                                                                                                                                |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `platform/`    | Engine-agnostic I/O ports and drivers: browser, desktop, server.                                                                                                                     |
+| `core/`        | Common, file system, cmd and cvar, QuakeC VM, net channel, model data, host loop, server simulation, client. Defines the `Renderer` port and the frame types. Never imports `three`. |
+| `render/`      | The three.js implementation of the `Renderer` port, model GPU upload, particles.                                                                                                     |
+| `games/quake/` | Quake's `GameModule`: HUD, menus, progdefs and QuakeC profile, temp entities, default.cfg, room rules, protocol extensions.                                                          |
+| `app/`         | Composition roots. The browser passes a `render/` renderer to the host; the dedicated server and headless hosts pass none.                                                           |
+
+The client calls the renderer only through the port it is handed, so nothing in
+`core/` or `games/` imports `render/`, and the server can't reach `three` by the
+layer rule alone.
+
+Phases. Each step is one PR by one agent session; renames and directory moves
+are separate mechanical PRs, opened while no other PR touches `src/`.
+
+1. **In parallel:**
+   - a browser smoke test in CI (both renderers, fails on console or WebGPU
+     validation errors) and a local performance harness with a low-end profile;
+   - one trust model: `SERVER_OK`, `CLIENT_OK` and `URL_SAFE` flags at command
+     and cvar registration, replacing the separate allowlists;
+   - one lobby core shared by the Deno and Cloudflare lobbies;
+   - `docs/engine-interfaces.md`: `RenderFrame`, the render session, the
+     `Renderer` port and the `GameModule` interface, from a count of what
+     crosses each seam.
+2. **After the smoke test and the interface doc:** the renderer behind the port
+   (removes `r_scene.cl`, `R_SetScene`, `R_SetViewHooks`,
+   `R_SetDebugServerHooks`) in parallel with untangling the server cycle into
+   owned state; then one mechanical PR that creates `src/render/` and renames
+   the reworked files to TypeScript.
+3. **State ownership and typed boundaries**, one subsystem at a time (detail
+   below).
+4. **Engine and game split:** host, server and client move to `core/`;
+   `games/quake/` exports one `GameModule`; a stub game boots headless with no
+   Quake imports.
+5. **Low-end performance**, driven by the harness's numbers.
+
+Phase 2 is done: #352, #353 and #355. Phase 3 is done apart from its cycles
+(#357–#363; see "Phase 3, decided" for which step takes each one). Phase 4 is
+decided below. Phase 5 is an outline, to be re-planned after phase 4.
+
+### Phase 3, decided 2026-12-01
+
+Measured at `dev` `aa25f69`:
+
+- **Exported state:** 156 `export let` in 38 files and 43 `set_*` setters. 54
+  test files call the setters; `set_key_dest` alone has 101 calls.
+- **Private state:** 881 private module-level `let`, nearly all of it real state
+  rather than scratch buffers, plus 87 exported singleton objects.
+- **Types:** type-checking the 112 remaining `.js` files under `src/` reports
+  about 7,350 errors. That is a lower bound: implicit `any` isn't reported in
+  JavaScript.
+
+Decisions:
+
+- **Ownership, not several engines in one process.**
+  - Each subsystem's exported variables move into one state object it owns, and
+    its setters are deleted. Private module `let`s stay in their modules.
+  - Several engines in one JavaScript realm would need about 1,100 bindings and
+    the 87 singletons threaded through an instance context. Nothing needs that:
+    - rooms run in containers, since a Workers isolate is ruled out by memory
+      (`docs/always-on-hosting.md`);
+    - a browser-hosted room's engine already runs in its own Worker
+      (`docs/browser-hosted-rooms.md`).
+  - So more than one engine means one engine per Worker or process.
+- **TypeScript at the boundaries.**
+  - State objects, ports and the `GameModule` types are strict `.ts`.
+  - Ported internal files stay `.js` until phase 4 moves them or a session
+    rewrites them.
+  - Full conversion would take 15 to 20 sessions run one after another, each
+    with a rename PR run alone.
+
+Sessions, one PR each, in this order. Two may run at once only when their source
+and test files are disjoint (3B with 3F).
+
+| Step | Subsystem                   | Exported `let` / setters                                                            | Notes                                                             |
+| ---- | --------------------------- | ----------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| 3A   | Host, server and QuakeC VM  | `progs.js` 24 (including `sv`, `svs`), `server.ts` 9, `sv_phys` 5, `host` 4, others | Phase 4 needs it first.                                           |
+| 3B   | Net                         | `net.js` 13 / 13                                                                    | About 70 setter calls in tests.                                   |
+| 3C   | Console, keys, cmd and cvar | `keys` 10, `console` 7, `cmd` 3, `cvar` 1                                           | `set_key_dest` ×101; cycles `cmd`–`cvar` and `console`–`keys`.    |
+| 3D   | Client and UI               | `gl_screen` 4, `menu` 2, `cl_pred` 2, `sbar`, `client`, `cl_parse`, `cl_frame`      | The 10-module client cycle.                                       |
+| 3E   | Sound and the rest of core  | `sound` 5, `msg` 5, `com_args` 7, `model` 4, `common` 3, `wad` 3, others            |                                                                   |
+| 3F   | Renderer state              | `gl_rmain` 16 / 9, `gl_rsurf` 3, `glquake` 2, `gl_rlight` 2, `vid` 3                | Includes the per-particle reads of the frame time in `r_part.js`. |
+
+Rules for every phase 3 PR:
+
+- **Hot paths read plain data fields:** no getters, and reads hoisted out of
+  loops. #353's `R_MarkLeaves` ran about four times slower on a getter read per
+  leaf; the checksums didn't catch it, the `world_bench` timing did.
+- **Timing gate:** the benches in `tools/bench/` (build, load, model, net,
+  server, world) are timed against `dev`, and none may be more than 5% slower.
+  The checksums must not change. `render_bench` fails on `dev` too
+  (`conchars not found`), so it's left out until it is fixed.
+- **Tests write through the state object.** The setters are deleted in the same
+  PR, and the state-object fields keep the C reference names.
+- **Left for phase 4:** the remaining hook setters (`Host_SetClientHooks`,
+  `Host_Cmd_SetClientHooks`, `Cmd_SetClientCallbacks`, `Cmd_SetDefaultCfg`,
+  `S_SetCallbacks`). `R_SetDebugServerHooks` stays, as
+  `docs/engine-interfaces.md` 3.2 records. Phase 4 below sorts each one: only
+  some become `GameModule` pieces.
+
+Phase 3 is done when:
+
+- `export let` is at 0, except C-parity cases listed in `AGENTS.md`;
+- `set_*` setters are at 0;
+- no cycle is left inside the subsystems it touched;
+- the bench timings are within 5% of `dev`.
+
+Where it ended, at `dev` `d15bc53` (#357–#363): `export let` and `set_*` setters
+are at 0 in `src/`, and every step met the timing gate. The cycles are not done.
+Seven remain inside layers, and phase 4 assigns them:
+
+- the 10-module client cycle: phase 4B;
+- `cmd`–`cvar`, `console`–`keys`, `net_loop`–`net_main`, `pr_edict`–`pr_exec`
+  and the 4-module model cycle: phase 4F;
+- the 6-module renderer cycle: phase 5.
+
+### Phase 4, decided 2026-12-01
+
+Measured at `dev` `d15bc53`:
+
+- **What moves.** 26 engine files in `games/quake/` hold about 25,000 lines: the
+  host, server, client, `pr_cmds`, `pmove` and `protocol`. 179 files import
+  them, 140 of them tests.
+- **Engine files that import the game.**
+  - Engine files use 39 game constants from `quakedef.js`: `STAT_*`, `IT_*`,
+    `RIT_*` and `HIT_*`. Nearly all of them are in three places: `cl_parse` (the
+    stats layout), `view` (powerup colour shifts) and `host_cmd` (`give`).
+  - The rest of what `quakedef.js` supplies is `engine_defs.ts` limits, which it
+    re-exports.
+  - `cl_host`, `cl_main`, `cl_parse` and `view` import `menu`, `sbar` or
+    `gl_screen`.
+  - `cl_main` and `cl_parse` import `cl_tent`, `host` imports `default_cfg`, and
+    `sv_move` imports `progdefs`.
+- **The client cycle.** It mixes engine modules (`cl_*`, `view`) with game ones
+  (`menu`, `sbar`, `gl_screen`, `cl_tent`). Moving files before cutting those
+  edges would add core-to-game imports, which the layer ratchet rejects.
+- **QuakeC fields.** The server and client code read 66 entity fields and about
+  28 globals directly. So a game can't bring an empty field set, as the stub in
+  `docs/engine-interfaces.md` 2.7 assumes.
+
+Decisions:
+
+- **Game constants.**
+  - The stats layout (`STAT_*`, `MAX_CL_STATS`) becomes core protocol, as in
+    QuakeSpasm.
+  - Item bits (`IT_*`, `RIT_*`, `HIT_*`) stay in the game:
+    - `give` becomes a command the game registers;
+    - the powerup colour shifts become a `GameClient` hook.
+  - Moving the whole clientdata format into the game's protocol profile waits
+    for step 4 of the protocol migration (`docs/protocol-design.md`).
+- **The QuakeC field layout moves to core.** It is the engine's QuakeC ABI
+  (`progdefs.h` in id's tree), and every Quake mod shares it. The game's `progs`
+  profile keeps the header CRC, builtins and extensions. This corrects the stub
+  in `docs/engine-interfaces.md` 2.7, whose empty `createEntvars` couldn't load
+  a map.
+- **Where the unplaced files go.**
+  - To core: `pmove`, `v_roll`, and the engine half of `protocol.js` (the svc
+    and clc numbers and the protocol versions).
+  - To the game: the temp-entity table.
+  - `gl_screen.js` splits. The console, centre print, loading plaque and modal
+    prompts go to core; the HUD and intermission stay in the game.
+  - `agent.js` and `nav.js` stay in `games/quake/`, because what they observe is
+    Quake's.
+- **Stub acceptance.**
+  - A test boots the engine headless with a stub game module and no `src/games/`
+    modules loaded.
+  - It loads a LibreQuake map with a minimal `progs.dat` that the test builds:
+    the core field layout and no game code.
+  - It runs a few frames. Reaching the console alone would prove little.
+- **Layout.**
+  - The client goes to `src/core/client/` and the server to `src/core/server/`;
+    the host files go into `src/core/`.
+  - Files stay `.js`: renaming them would surface the type errors counted above.
+  - "No Quake imports" is enforced by the layer ratchet: core importing a game
+    is an upward edge. The stub test also checks that no `src/games/` module was
+    loaded.
+
+The remaining hook setters:
+
+| Becomes                                                                     | Setters                                                                                                                                                                                                                                                                                                                                                     |
+| --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A `GameModule` or `GameClient` member                                       | `Cmd_SetDefaultCfg`, `PR_RegisterProfile` (the game's part), `M_SetExternals`, `SCR_SetExternals`, `Sbar_SetExternals`; the menu and screen members of `Key_SetExternals`, `Con_SetExternals` and `Host_Cmd_SetClientHooks`                                                                                                                                 |
+| One typed `ClientHost` port, so the dedicated server never loads the client | `Host_SetClientHooks`, the engine members of `Host_Cmd_SetClientHooks`, `Cmd_SetClientCallbacks`                                                                                                                                                                                                                                                            |
+| Still injected, with a type                                                 | `S_SetCallbacks`, `S_SetListener` (becomes `SoundListener`), `Mod_SetLoadClientAssets`, `Mod_SetExtraFlags`, `Draw_SetExternals`, `Cvar_SetServerBroadcast`, `COM_SetHostError`, `Con_SetPrintFunctions`, `Sys_SetConPrintFunctions`, `Con_SetAgentHook`, `SCR_SetAgentHook`, `Host_SetConfigDoneCallback`, `R_Efrag_SetExternals`, `R_SetDebugServerHooks` |
+
+This follows `docs/engine-interfaces.md` 2.7, where the phase 3 note above was
+wrong: `Host_SetClientHooks` is engine client machinery, not a `GameModule`
+piece.
+
+The order is to cut the edges in place first, then move the files in one PR,
+then add the stub. Sessions, one PR each:
+
+| Step | Work                                                                                                                                                                                                                                                                                                      | Runs                     |
+| ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
+| 4A   | The game module's server side, with no moves. `core/game_module.ts` types and `games/quake/game.js` (`quakeGame`); the host takes the module from the entry points; replaces `Cmd_SetDefaultCfg`, the five `PR_RegisterProfile` calls and the direct `room_rules` imports; `give` becomes a game command. | With 4B                  |
+| 4B   | The game module's client side, with no moves. `createQuakeClient(services)` returns the `GameClient`; the engine client calls only it and `protocol.tempEntities`; `gl_screen.js` splits; the powerup hook; breaks the 10-module client cycle. Browser check.                                             | With 4A                  |
+| 4C   | `quakedef.js` and `protocol.js` split into engine and game halves. Engine files import limits and the stats layout from core.                                                                                                                                                                             | After 4A and 4B; with 4F |
+| 4D   | The move: 26 files into `core/`, `core/client/` and `core/server/`, with every importer, `tools/layer_graph.js`, `tools/` paths and `AGENTS.md`. Mechanical. Browser check.                                                                                                                               | Alone                    |
+| 4E   | The `ClientHost` port, `SoundListener`, the stub game test, and the corrections to `docs/engine-interfaces.md` 2.7. Browser check.                                                                                                                                                                        | After 4D                 |
+| 4F   | The core cycles: `cmd`–`cvar`, `console`–`keys`, `net_loop`–`net_main`, `pr_edict`–`pr_exec`, and the model cycle.                                                                                                                                                                                        | With 4C (disjoint files) |
+
+- 4A and 4B share only `main.js` and `host_cmd.js`. Each brief names the blocks
+  it owns in those files.
+- Every phase 3 rule still applies, including the timing gate, the unchanged
+  checksums and the C reference names.
+- Browser checks run on WebGPU and WebGL2, with LibreQuake, `rogue`, `hipnotic`
+  and the rerelease.
+
+Phase 4 is done when:
+
+- no `core/` module imports a `games/` module, and none is in the stub test's
+  import graph;
+- the dedicated server's import graph has no client module;
+- the stub test boots, loads a map and runs frames;
+- Quake, the mission packs, Quoth, the rerelease and LibreQuake behave as
+  before;
+- the cycles assigned to 4B and 4F are gone.
+
+## Target (2026-11, superseded)
 
 ```
 entry points   main.js, server/game_server.js, server/headless_host.js,

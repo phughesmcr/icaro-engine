@@ -2,14 +2,10 @@
 
 import {
   ClearLink,
-  cmdline,
   COM_Init,
   COM_InitArgv,
-  com_modified,
-  COM_SetModified,
   InsertLinkBefore,
   link_t,
-  registered,
 } from "../src/core/common.js";
 import { COM_AddPack, COM_LoadPackFile } from "../src/core/pak.js";
 import { GD_PAK_PATH } from "../server/game_data.js";
@@ -20,22 +16,15 @@ import {
   OFS_PARM2,
   OFS_RETURN,
 } from "../src/core/pr_comp.js";
-import {
-  pr_builtins,
-  PR_GetString,
-  pr_globals_int,
-  PR_SetGlobalsInt,
-  PR_SetStringsData,
-  PR_SetSV,
-  pr_strings_data,
-  pr_strings_size,
-  sv as progs_sv,
-} from "../src/core/progs.js";
+import { PR_GetString, PR_SetStringsData } from "../src/core/progs.js";
 import { PF_Format5_1f, PR_InitBuiltins } from "../src/games/quake/pr_cmds.js";
 import { ED_Free, ED_NewString, PR_AllocEdicts } from "../src/core/pr_edict.js";
 import { PR_strcmp } from "../src/core/pr_exec.js";
-import { host_frametime as sv_phys_frametime } from "../src/games/quake/sv_phys.js";
-import { set_host_frametime } from "../src/games/quake/host.js";
+import "../src/games/quake/sv_phys.js";
+import "../src/games/quake/host.js";
+import { server_context } from "../src/core/server_context.ts";
+import { qcvm } from "../src/core/progs_state.ts";
+import { com_args_state } from "../src/core/com_args_state.ts";
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {
@@ -47,20 +36,14 @@ function assertEqual(actual, expected, message) {
   }
 }
 
-Deno.test("SP-5: set_host_frametime reaches the physics time step", () => {
-  set_host_frametime(0.1);
-  assertEqual(sv_phys_frametime, 0.1, "sv_phys host_frametime");
-  set_host_frametime(0);
-});
-
 Deno.test("SP-9: ED_Free unlinks the edict from the area node list", () => {
-  const oldSV = progs_sv;
+  const oldSV = server_context.sv;
   const edicts = PR_AllocEdicts(4, 105);
   const head = new link_t();
   ClearLink(head);
 
   try {
-    PR_SetSV({ time: 5, num_edicts: 4, max_edicts: 4, edicts });
+    server_context.sv = { time: 5, num_edicts: 4, max_edicts: 4, edicts };
     InsertLinkBefore(edicts[2].area, head);
     assertEqual(head.next, edicts[2].area, "linked before free");
 
@@ -70,68 +53,68 @@ Deno.test("SP-9: ED_Free unlinks the edict from the area node list", () => {
     assertEqual(edicts[2].free, true, "edict freed");
     ED_Free(edicts[3]); // never linked: must not throw
   } finally {
-    PR_SetSV(oldSV);
+    server_context.sv = oldSV;
   }
 });
 
 Deno.test("MOD-1: find() with an empty string matches an empty field", () => {
-  const oldSV = progs_sv;
-  const oldStrings = pr_strings_data;
-  const oldGlobals = pr_globals_int;
+  const oldSV = server_context.sv;
+  const oldStrings = qcvm.pr_strings_data;
+  const oldGlobals = qcvm.pr_globals_int;
   const field = 100;
   const edicts = PR_AllocEdicts(4, 105);
 
   try {
     PR_InitBuiltins();
-    PR_SetSV({ time: 0, num_edicts: 4, max_edicts: 4, edicts });
+    server_context.sv = { time: 0, num_edicts: 4, max_edicts: 4, edicts };
     PR_SetStringsData(new TextEncoder().encode("\0targ\0"));
-    PR_SetGlobalsInt(new Int32Array(32));
+    qcvm.pr_globals_int = new Int32Array(32);
     edicts[1]._fieldAccessor.setInt32(field, 1); // "targ"
     edicts[2]._fieldAccessor.setInt32(field, 0); // ""
 
-    pr_globals_int[OFS_PARM0] = 0; // world
-    pr_globals_int[OFS_PARM1] = field;
-    pr_globals_int[OFS_PARM2] = 0; // ""
-    pr_builtins[18](); // PF_Find
-    assertEqual(pr_globals_int[OFS_RETURN], 2, "empty search");
+    qcvm.pr_globals_int[OFS_PARM0] = 0; // world
+    qcvm.pr_globals_int[OFS_PARM1] = field;
+    qcvm.pr_globals_int[OFS_PARM2] = 0; // ""
+    qcvm.pr_builtins[18](); // PF_Find
+    assertEqual(qcvm.pr_globals_int[OFS_RETURN], 2, "empty search");
 
-    pr_globals_int[OFS_PARM2] = 1; // "targ"
-    pr_builtins[18]();
-    assertEqual(pr_globals_int[OFS_RETURN], 1, "named search");
+    qcvm.pr_globals_int[OFS_PARM2] = 1; // "targ"
+    qcvm.pr_builtins[18]();
+    assertEqual(qcvm.pr_globals_int[OFS_RETURN], 1, "named search");
   } finally {
-    PR_SetSV(oldSV);
+    server_context.sv = oldSV;
     PR_SetStringsData(oldStrings);
-    PR_SetGlobalsInt(oldGlobals);
+    qcvm.pr_globals_int = oldGlobals;
   }
 });
 
 Deno.test("MOD-3: ED_NewString keeps bytes >= 0x80 as single bytes", () => {
-  const oldStrings = pr_strings_data;
+  const oldStrings = qcvm.pr_strings_data;
 
   try {
     PR_SetStringsData(new Uint8Array([0]));
     const gold = "\xc7\xef\xec\xe4\\nx";
     const ofs = ED_NewString(gold);
     assertEqual(PR_GetString(ofs), "\xc7\xef\xec\xe4\nx", "round trip");
-    assertEqual(pr_strings_size, 1 + 6 + 1, "one byte per character");
+    assertEqual(qcvm.pr_strings_size, 1 + 6 + 1, "one byte per character");
   } finally {
     PR_SetStringsData(oldStrings);
   }
 });
 
 Deno.test("ED_NewString grows the string table geometrically and keeps earlier offsets", () => {
-  const oldStrings = pr_strings_data;
+  const oldStrings = qcvm.pr_strings_data;
 
   try {
     PR_SetStringsData(new Uint8Array([0, 0x41, 0]));
     const offsets = [];
     let reallocations = 0;
-    let buffer = pr_strings_data;
+    let buffer = qcvm.pr_strings_data;
     for (let i = 0; i < 1000; i++) {
       offsets.push(ED_NewString("str" + i));
-      if (pr_strings_data !== buffer) {
+      if (qcvm.pr_strings_data !== buffer) {
         reallocations++;
-        buffer = pr_strings_data;
+        buffer = qcvm.pr_strings_data;
       }
     }
 
@@ -150,7 +133,7 @@ Deno.test("ED_NewString grows the string table geometrically and keeps earlier o
       "reallocations are logarithmic, got " + reallocations,
     );
     assertEqual(
-      PR_GetString(pr_strings_size),
+      PR_GetString(qcvm.pr_strings_size),
       "",
       "spare capacity reads as empty",
     );
@@ -202,14 +185,18 @@ Deno.test("MOD-2: COM_CheckRegistered sets registered from gfx/pop.lmp", () => {
 
   try {
     COM_Init(); // shareware: no pop.lmp
-    assertEqual(registered.value, 0, "shareware");
+    assertEqual(com_args_state.registered.value, 0, "shareware");
 
     COM_AddPack(pack);
     pack.files = [{ name: "gfx/pop.lmp", filepos: 0, filelen: 256 }];
     COM_InitArgv(["quake", "-game", "x"]);
     COM_Init();
-    assertEqual(registered.value, 1, "registered");
-    assertEqual(cmdline.string, "quake -game x ", "cmdline cvar");
+    assertEqual(com_args_state.registered.value, 1, "registered");
+    assertEqual(
+      com_args_state.cmdline.string,
+      "quake -game x ",
+      "cmdline cvar",
+    );
 
     data[21] ^= 1;
     let threw = false;
@@ -228,7 +215,7 @@ Deno.test("MOD-2: COM_CheckRegistered sets registered from gfx/pop.lmp", () => {
 
 Deno.test("MOD-2: a modified pak is a Sys_Error on shareware (common.c com_modified)", () => {
   try {
-    COM_SetModified(false);
+    com_args_state.com_modified = false;
     COM_Init(); // shareware (no gfx/pop.lmp), unmodified: fine
 
     // any pak that isn't the id1 pak0.pak sets com_modified
@@ -238,7 +225,7 @@ Deno.test("MOD-2: a modified pak is a Sys_Error on shareware (common.c com_modif
     view.setInt32(4, 12, true);
     view.setInt32(8, 64, true);
     COM_LoadPackFile("mod.pak", buf);
-    assertEqual(com_modified, true, "mod pak sets com_modified");
+    assertEqual(com_args_state.com_modified, true, "mod pak sets com_modified");
 
     let threw = false;
     try {
@@ -249,7 +236,7 @@ Deno.test("MOD-2: a modified pak is a Sys_Error on shareware (common.c com_modif
 
     assertEqual(threw, true, "shareware + modified is a Sys_Error");
   } finally {
-    COM_SetModified(false);
+    com_args_state.com_modified = false;
   }
 });
 
@@ -282,12 +269,16 @@ Deno.test("MOD-2: a pak with id1 pak0's directory is not modified", () => {
     }
   }
   assertEqual(found, true, "a directory with the CRC exists");
-  COM_SetModified(false);
+  com_args_state.com_modified = false;
   try {
     COM_LoadPackFile("pak0.pak", buf.buffer);
-    assertEqual(com_modified, false, "pak0.pak count and directory CRC");
+    assertEqual(
+      com_args_state.com_modified,
+      false,
+      "pak0.pak count and directory CRC",
+    );
   } finally {
-    COM_SetModified(false);
+    com_args_state.com_modified = false;
   }
 });
 
@@ -295,11 +286,15 @@ Deno.test("MOD-2: a pak with id1 pak0's directory is not modified", () => {
 // is shown from the other side: the data's pak0.pak (LibreQuake) has its
 // own directory, so it counts as modified, as in Quake.
 Deno.test("MOD-2: LibreQuake's pak0.pak is not id1's (com_modified)", () => {
-  COM_SetModified(false);
+  com_args_state.com_modified = false;
   try {
     COM_LoadPackFile("pak0.pak", Deno.readFileSync(GD_PAK_PATH).buffer);
-    assertEqual(com_modified, true, "pak0.pak count and directory CRC");
+    assertEqual(
+      com_args_state.com_modified,
+      true,
+      "pak0.pak count and directory CRC",
+    );
   } finally {
-    COM_SetModified(false);
+    com_args_state.com_modified = false;
   }
 });

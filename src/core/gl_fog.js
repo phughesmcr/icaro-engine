@@ -6,21 +6,19 @@
 // stuffcmd( "fog ..." ) from QuakeC, so this follows FitzQuake/Ironwail.
 // See docs/port-review.md section 7.
 //
-// Three.js draws the fog: Fog_SetupFrame sets scene.fog to a THREE.FogExp2
-// while the fog is on, and to null while it is off, so a map without fog
-// keeps the shaders it had before. Every world, alias, sprite, particle and
-// water material is a MeshBasic/MeshLambert/Points material and picks it up.
-// The sky materials opt out (fog: false) and use Fog_PatchSkyShader instead,
-// a flat mix towards the fog colour as in Ironwail's sky shaders.
+// This module is the client-side fog state (docs/engine-interfaces.md 2.6,
+// decision 3) and does not import three: Fog_FillFrame resolves this frame's
+// density, colour and sky fog into cl_fog, the RenderFrame's fog, and the
+// renderer applies it (gl_rmain.js R_SetupFog). Fog_Init binds the client's
+// clock; until then the fades run against time 0, as with no client before.
 // The rerelease QuakeC sets fog with stuffcmd, which reaches the client's
 // command buffer. svc_fog (Fog_ParseServerMessage) comes only from FitzQuake
 // 666 and RMQ 999 demos.
 // Volumetric fog (r_vfog) is a stub in Ironwail and is left out.
 
-import * as THREE from "three";
+import { SERVER_OK } from "../platform/trust.ts";
 import {
   COM_Parse,
-  com_token,
   Con_Printf,
   MSG_ReadByte,
   MSG_ReadShort,
@@ -28,14 +26,8 @@ import {
 } from "./common.js";
 import { Cmd_AddCommand, Cmd_Argc, Cmd_Argv } from "./cmd.js";
 import { Cvar_RegisterVariable, cvar_t } from "./cvar.js";
-import { r_scene } from "./engine_defs.ts";
-import {
-  GL_GetSceneFogNode,
-  GL_GetSkyFog,
-  GL_SetSceneFog,
-  GL_SetSkyFog,
-} from "./gl_materials.ts";
 import { Q_FormatFloat } from "./pr_sprintf.js";
+import { parse_state } from "./parse_state.ts";
 
 //  GLOBAL FOG
 
@@ -56,12 +48,22 @@ let fade_time = 0; // duration of fade
 let fade_done = 0; // time when fade will be done
 
 // gl_sky.c
-export const r_skyfog = new cvar_t("r_skyfog", "0.5");
+// SERVER_OK: Copper, Alkaline, progs_dump fog.qc; AD globalfog.qc
+export const r_skyfog = new cvar_t("r_skyfog", "0.5", false, false, SERVER_OK);
 let skyfog = 0.5; // ericw
 // r_skyfog's value when it last applied. Ironwail's cvar callback
 // (R_SetSkyfog_f) overrides the worldspawn's skyfog when the cvar is set;
-// this port's cvars have no callbacks, so Fog_SetupFrame applies a change.
+// this port's cvars have no callbacks, so Fog_FillFrame applies a change.
 let _seenSkyFog = 0.5;
+
+// The client's clock (cl.time through the RenderFrame), bound by Fog_Init.
+/** @type {{ readonly time: number } | null} */
+let _clock = null;
+
+/** Binds the clock the fades run against (tests pass `cl`). */
+export function Fog_SetClock(clock) {
+  _clock = clock;
+}
 
 export function Fog_GetState() {
   return {
@@ -81,12 +83,12 @@ export function Fog_GetState() {
 
 /** update internal variables */
 export function Fog_Update(density, red, green, blue, time) {
-  const cl = r_scene.cl;
+  const clTime = _clock !== null ? _clock.time : 0;
   // save previous settings for fade
   if (time > 0) {
     // check for a fade in progress
-    if (cl !== null && fade_done > cl.time) {
-      const f = (fade_done - cl.time) / fade_time;
+    if (_clock !== null && fade_done > clTime) {
+      const f = (fade_done - clTime) / fade_time;
       old_density = f * old_density + (1.0 - f) * fog_density;
       old_red = f * old_red + (1.0 - f) * fog_red;
       old_green = f * old_green + (1.0 - f) * fog_green;
@@ -104,7 +106,7 @@ export function Fog_Update(density, red, green, blue, time) {
   fog_green = green;
   fog_blue = blue;
   fade_time = time;
-  fade_done = (cl !== null ? cl.time : 0) + time;
+  fade_done = clTime + time;
 }
 
 /** handle an SVC_FOG message from server */
@@ -241,7 +243,7 @@ export function Fog_ParseWorldspawn(entities) {
   if (data === null) {
     return; // error
   }
-  if (com_token.charAt(0) !== "{") {
+  if (parse_state.com_token.charAt(0) !== "{") {
     return; // error
   }
   while (true) {
@@ -249,10 +251,10 @@ export function Fog_ParseWorldspawn(entities) {
     if (data === null) {
       return; // error
     }
-    if (com_token.charAt(0) === "}") {
+    if (parse_state.com_token.charAt(0) === "}") {
       break; // end of worldspawn
     }
-    const key = _worldspawnKey(com_token);
+    const key = _worldspawnKey(parse_state.com_token);
     data = COM_Parse(data);
     if (data === null) {
       return; // error
@@ -263,7 +265,7 @@ export function Fog_ParseWorldspawn(entities) {
       _fogScan[1] = fog_red;
       _fogScan[2] = fog_green;
       _fogScan[3] = fog_blue;
-      Fog_ScanFloats(com_token, _fogScan);
+      Fog_ScanFloats(parse_state.com_token, _fogScan);
       fog_density = _fogScan[0];
       fog_red = _fogScan[1];
       fog_green = _fogScan[2];
@@ -288,7 +290,7 @@ export function Sky_ParseSkyfog(entities) {
   if (data === null) {
     return; // error
   }
-  if (com_token.charAt(0) !== "{") {
+  if (parse_state.com_token.charAt(0) !== "{") {
     return; // error
   }
   while (true) {
@@ -296,17 +298,17 @@ export function Sky_ParseSkyfog(entities) {
     if (data === null) {
       return; // error
     }
-    if (com_token.charAt(0) === "}") {
+    if (parse_state.com_token.charAt(0) === "}") {
       break; // end of worldspawn
     }
-    const key = _worldspawnKey(com_token);
+    const key = _worldspawnKey(parse_state.com_token);
     data = COM_Parse(data);
     if (data === null) {
       return; // error
     }
 
     if (key === "skyfog") {
-      const v = parseFloat(com_token); // atof
+      const v = parseFloat(parse_state.com_token); // atof
       skyfog = Number.isNaN(v) ? 0 : v;
     }
   }
@@ -319,7 +321,7 @@ const _fogColor = new Float32Array(4);
 
 export function Fog_GetColor() {
   const c = _fogColor;
-  const clTime = r_scene.cl !== null ? r_scene.cl.time : 0;
+  const clTime = _clock !== null ? _clock.time : 0;
 
   if (fade_done > clTime) {
     const f = (fade_done - clTime) / fade_time;
@@ -348,7 +350,7 @@ export function Fog_GetColor() {
 
 /** returns current density of fog */
 export function Fog_GetDensity() {
-  const clTime = r_scene.cl !== null ? r_scene.cl.time : 0;
+  const clTime = _clock !== null ? _clock.time : 0;
   if (fade_done > clTime) {
     const f = (fade_done - clTime) / fade_time;
     return f * old_density + (1.0 - f) * fog_density;
@@ -357,66 +359,30 @@ export function Fog_GetDensity() {
   return fog_density;
 }
 
-// Fog_SetupFrame
-//
-// called at the beginning of each frame
-//
-// Ironwail's shaders compute exp2( -Fog.w * dist * dist ) with
-// Fog.w = ( density * DensityScale )^2, DensityScale = sqrt( log2( e ) ) * 0.85 / 64,
-// which is exp( -( density * 0.85 / 64 )^2 * dist^2 ) over the radial distance.
-// The 0.85 compensates for that distance being radial. Three.js's FogExp2 is
-// exp( -( fog.density * depth )^2 ) over the planar view depth. Deliberate
-// deviation from Ironwail: the fog density here is density / 64, FitzQuake's
-// GL_EXP2 fog (GL_FOG_DENSITY = density / 64) over the planar depth, so the
-// centre of the view is about 1 / 0.85 denser than Ironwail's and the edges
-// of a wide view a little thinner. In WebXR the scene is scaled to metres
-// (scene.scale is 1 / XR_SCALE), so the density is divided by that scale.
-// scene.fog holds the colour and density; three draws scene.fogNode instead
-// (GL_GetSceneFogNode), which blends in display space as Ironwail does.
-// Sky materials opt out of the scene fog (fog: false) and blend toward
-// GL_SetSkyFog in display space (gl_materials.ts), matching Ironwail's
-// r_skyfog.
-let _threeFog = null;
+/**
+ * The RenderFrame's fog (docs/engine-interfaces.md 2.6). One object for the
+ * client's lifetime: `color` is Fog_GetColor's own array, so the renderer's
+ * fog uniforms change values, never identity (#346).
+ * @type {import("./render_port.ts").RenderFog}
+ */
+export const cl_fog = { density: 0, color: _fogColor, skyfog: 0.5 };
 
-export function Fog_SetupFrame(scene) {
+/**
+ * Ironwail Fog_SetupFrame, steps 1 and 2: the r_skyfog change and this
+ * frame's density and colour, into cl_fog. V_RenderView calls it before
+ * renderView, and CL_ParseServerInfo before the warm-up, so the warm-up
+ * compiles with the first frame's fog. The renderer applies cl_fog
+ * (gl_rmain.js R_SetupFog: GL_SetSkyFog and the scene's FogExp2).
+ */
+export function Fog_FillFrame() {
   if (r_skyfog.value !== _seenSkyFog) {
     _seenSkyFog = r_skyfog.value;
     skyfog = r_skyfog.value; // R_SetSkyfog_f
   }
 
-  const density = Fog_GetDensity();
-  const c = Fog_GetColor();
-
-  GL_SetSkyFog(
-    c[0],
-    c[1],
-    c[2],
-    density > 0 ? Math.min(Math.max(skyfog, 0), 1) : 0,
-  );
-
-  if (scene === null) {
-    return;
-  }
-
-  // The scene keeps its fog node with density 0 while the fog is off. A fog
-  // node coming or going changes every render object's cache key, so three
-  // rebuilds them, a shader compile each, and three r187 can do that in the
-  // middle of a render: it frees a shared uniform buffer that draws already
-  // queued still use (WebGPU "used in submit while destroyed").
-  if (_threeFog === null) {
-    _threeFog = new THREE.FogExp2(0x000000, 0);
-  }
-  _threeFog.color.setRGB(c[0], c[1], c[2], THREE.SRGBColorSpace);
-  _threeFog.density = density > 0 ? density / 64 / scene.scale.x : 0;
-  GL_SetSceneFog(c[0], c[1], c[2], _threeFog.density);
-  if (scene.fog !== _threeFog) {
-    scene.fog = _threeFog;
-    scene.fogNode = GL_GetSceneFogNode();
-  }
-}
-
-export function Fog_GetSkyFog() {
-  return GL_GetSkyFog();
+  cl_fog.density = Fog_GetDensity();
+  Fog_GetColor(); // fills cl_fog.color
+  cl_fog.skyfog = skyfog;
 }
 
 //  INIT
@@ -430,9 +396,14 @@ export function Fog_NewMap(worldmodel) {
   Fog_ParseWorldspawn(entities); // for global fog
 }
 
-/** called when quake initializes */
-export function Fog_Init() {
-  Cmd_AddCommand("fog", Fog_FogCommand_f);
+/**
+ * called when quake initializes. Web port: the client calls it (it was in
+ * R_Init) with its clock, so hosts without a renderer keep the fog state.
+ */
+export function Fog_Init(clock = null) {
+  _clock = clock;
+  // SERVER_OK: quakec_mg1/mg3 fog.qc, Copper, Alkaline, progs_dump, AD
+  Cmd_AddCommand("fog", Fog_FogCommand_f, SERVER_OK);
   Cvar_RegisterVariable(r_skyfog); // gl_sky.c Sky_Init
 
   // set up global fog

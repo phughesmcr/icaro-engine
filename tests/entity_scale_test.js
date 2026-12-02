@@ -5,7 +5,10 @@
 // parser. The 666/999 U_SCALE and B_SCALE reads are in protocol_icaro_test.js.
 
 // Bootstrap the client renderer graph in its established safe import order.
-await import("../src/core/gl_rsurf.js");
+import { server_context } from "../src/core/server_context.ts";
+import { qcvm } from "../src/core/progs_state.ts";
+import { msg_state } from "../src/core/msg_state.ts";
+await import("../src/render/gl_rsurf.js");
 
 const common = await import("../src/core/common.js");
 const net = await import("../src/core/net.js");
@@ -37,9 +40,8 @@ const { CL_GetEntityFrame, CL_ResetPrediction } = await import(
 const { PR_AllocEdicts, pr_extfields } = await import(
   "../src/core/pr_edict.js"
 );
-const { PR_SetSV, PR_SetStringsData, pr_strings_data, sv: progs_sv } =
-  await import("../src/core/progs.js");
-const { client_t, sv, svs } = await import("../src/games/quake/server.js");
+const { PR_SetStringsData } = await import("../src/core/progs.js");
+const { client_t, sv, svs } = await import("../src/games/quake/server.ts");
 const {
   SV_EntScale,
   SV_SendServerinfo,
@@ -47,6 +49,7 @@ const {
   SV_WritePlayersToClient,
   SV_WriteStaticScale,
 } = await import("../src/games/quake/sv_main.js");
+const { quakeGame } = await import("../src/games/quake/game.js");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {
@@ -85,7 +88,7 @@ function clientParse(optional, write, check) {
     data: net.net_message.data,
     maxsize: net.net_message.maxsize,
     cursize: net.net_message.cursize,
-    common: common.net_message,
+    common: msg_state.net_message,
     protocol: cl.protocol,
     signon: cls.signon,
     num_statics: cl.num_statics,
@@ -93,7 +96,7 @@ function clientParse(optional, write, check) {
   };
 
   try {
-    common.COM_SetNetMessage(net.net_message);
+    msg_state.net_message = net.net_message;
     net.net_message.data = new Uint8Array(net.NET_MAXMESSAGE);
     net.net_message.maxsize = net.NET_MAXMESSAGE;
     common.SZ_Clear(net.net_message);
@@ -105,7 +108,7 @@ function clientParse(optional, write, check) {
     write(net.net_message);
     CL_ParseServerMessage();
     assertEqual(
-      common.msg_readcount,
+      msg_state.msg_readcount,
       net.net_message.cursize,
       "client read the whole message",
     );
@@ -114,7 +117,7 @@ function clientParse(optional, write, check) {
     net.net_message.data = saved.data;
     net.net_message.maxsize = saved.maxsize;
     net.net_message.cursize = saved.cursize;
-    common.COM_SetNetMessage(saved.common);
+    msg_state.net_message = saved.common;
     CL_SetProtocol(PROTOCOL_ICARO, 0);
     cl.protocol = saved.protocol;
     cls.signon = saved.signon;
@@ -198,6 +201,7 @@ Deno.test("the hello sets ICAP_OPT_ENTSCALE only for a progs with scale", () => 
     edicts: sv.edicts,
     models: sv.model_precache,
     sounds: sv.sound_precache,
+    game: server_context.game,
   };
   // the optional word count, and the word if there is one
   const hello = () => {
@@ -215,6 +219,7 @@ Deno.test("the hello sets ICAP_OPT_ENTSCALE only for a progs with scale", () => 
     ];
   };
   try {
+    server_context.game = quakeGame; // the hello's "quake" profile
     svs.maxclients = 4;
     sv.edicts = [{ v: { message: -1, sounds: 0 } }];
     sv.model_precache = [null, "maps/x.bsp"];
@@ -233,23 +238,24 @@ Deno.test("the hello sets ICAP_OPT_ENTSCALE only for a progs with scale", () => 
     sv.edicts = saved.edicts;
     sv.model_precache = saved.models;
     sv.sound_precache = saved.sounds;
+    server_context.game = saved.game;
   }
 });
 
 // Save and restore the server state SV_Write*ToClient reads
 function withServer(fn) {
   const saved = Object.assign({}, sv);
-  const oldProgsSV = progs_sv;
+  const oldProgsSV = server_context.sv;
   const oldClients = svs.clients;
   const oldMaxclients = svs.maxclients;
-  const oldStrings = pr_strings_data;
+  const oldStrings = qcvm.pr_strings_data;
   try {
     // offset 0 is a one-letter string, so v.model = 0 names a model
     PR_SetStringsData(new Uint8Array([0x61, 0]));
     return fn();
   } finally {
     Object.assign(sv, saved);
-    PR_SetSV(oldProgsSV);
+    server_context.sv = oldProgsSV;
     svs.clients = oldClients;
     svs.maxclients = oldMaxclients;
     PR_SetStringsData(oldStrings);
@@ -260,7 +266,7 @@ function withServer(fn) {
 // the given scale field values, all visible
 function writeEntities(scales, playerScale) {
   const edicts = PR_AllocEdicts(8, 105);
-  PR_SetSV({ max_edicts: 8, num_edicts: 8, edicts });
+  server_context.sv = { max_edicts: 8, num_edicts: 8, edicts };
   sv.num_edicts = 8;
   sv.time = 1;
   sv.model_precache = ["", "maps/x.bsp", "progs/a.mdl", "progs/player.mdl"];

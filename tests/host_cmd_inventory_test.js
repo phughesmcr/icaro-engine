@@ -3,11 +3,13 @@
 // against WinQuake's view.c, sv_phys.c, sv_user.c, host_cmd.c, zone.c and
 // host.c.
 
+import { server_context } from "../src/core/server_context.ts";
+import { qcvm } from "../src/core/progs_state.ts";
 const common = await import("../src/core/common.js");
 const cmd = await import("../src/core/cmd.js");
 const cvar = await import("../src/core/cvar.js");
 const progs = await import("../src/core/progs.js");
-const server = await import("../src/games/quake/server.js");
+const server = await import("../src/games/quake/server.ts");
 const client = await import("../src/games/quake/client.js");
 const zone = await import("../src/core/zone.ts");
 const view = await import("../src/games/quake/view.js");
@@ -15,6 +17,7 @@ const sv_phys = await import("../src/games/quake/sv_phys.js");
 const gl_model = await import("../src/core/gl_model.js");
 const host = await import("../src/games/quake/host.js");
 const host_cmd = await import("../src/games/quake/host_cmd.js");
+const { quakeGame } = await import("../src/games/quake/game.js");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {
@@ -46,7 +49,7 @@ function output(fn) {
 cmd.Cbuf_Init();
 cmd.Cmd_Init();
 zone.Memory_Init();
-host_cmd.Host_InitCommands();
+host_cmd.Host_InitCommands(quakeGame);
 
 Deno.test("G5: crosshair defaults to 0 and is archived (view.c)", () => {
   assertEqual(view.crosshair.string, "0", "default");
@@ -108,8 +111,8 @@ Deno.test("G9: version, flush and mcache are registered as in C", () => {
 });
 
 Deno.test("G9: the view* commands step a viewthing through its model frames", () => {
-  const oldProgsSV = progs.sv;
-  const oldStrings = progs.pr_strings_data;
+  const oldProgsSV = server_context.sv;
+  const oldStrings = qcvm.pr_strings_data;
   const oldNumEdicts = server.sv.num_edicts;
   const oldPrecache = client.cl.model_precache[3];
   try {
@@ -125,7 +128,7 @@ Deno.test("G9: the view* commands step a viewthing through its model frames", ()
     const edicts = [{ v: { classname: 1 } }, {
       v: { classname: 8, modelindex: 3, frame: 0 },
     }];
-    progs.PR_SetSV({ edicts: edicts, max_edicts: 2 });
+    server_context.sv = { edicts: edicts, max_edicts: 2 };
     server.sv.num_edicts = 2;
     const frames = ["stand1", "stand2", "run1"].map((name) => ({ name: name }));
     client.cl.model_precache[3] = {
@@ -198,7 +201,7 @@ Deno.test("G9: the view* commands step a viewthing through its model frames", ()
     );
     assertEqual(thing.v.frame, 1, "frame still steps");
   } finally {
-    progs.PR_SetSV(oldProgsSV);
+    server_context.sv = oldProgsSV;
     progs.PR_SetStringsData(oldStrings);
     server.sv.num_edicts = oldNumEdicts;
     client.cl.model_precache[3] = oldPrecache;

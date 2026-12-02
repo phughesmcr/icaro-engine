@@ -1,13 +1,17 @@
-// XR-3: while an XR session is presenting, R_SetupFrame takes r_origin, the
-// view leaf and the contents colour from the previous frame's head, as C
-// takes them from the camera. Outside a session it is unchanged.
+import { r_state } from "../src/render/r_state.ts";
+// XR-3: while an XR session is presenting, R_BeginView (C's R_SetupFrame
+// view-leaf half) takes r_origin, the view leaf and the contents colour from
+// the previous frame's head, as C takes them from the camera. Outside a
+// session it is unchanged.
 
-await import("../src/core/gl_rsurf.js");
+await import("../src/render/gl_rsurf.js");
 
-const gl_rmain = await import("../src/core/gl_rmain.js");
+const gl_rmain = await import("../src/render/gl_rmain.js");
 const webxr = await import("../src/platform/browser/webxr.js");
 const render = await import("../src/core/render.js");
 const { cl } = await import("../src/games/quake/client.js");
+const { TR_BindClient } = await import("./render_bind.js");
+TR_BindClient();
 
 const S = webxr.XR_SCALE;
 
@@ -28,7 +32,7 @@ class FakeGroup {
   }
 }
 
-Deno.test("XR-3: R_SetupFrame uses the head for r_origin and the view leaf only while presenting", () => {
+Deno.test("XR-3: R_BeginView uses the head for r_origin and the view leaf only while presenting", () => {
   const listeners = {};
   const cameras = [];
   const fake = {
@@ -71,6 +75,7 @@ Deno.test("XR-3: R_SetupFrame uses the head for r_origin and the view leaf only 
   };
 
   const savedModel = cl.worldmodel;
+  const savedWorldEntity = r_state.r_worldentity;
   const savedOrg = Float32Array.from(render.r_refdef.vieworg);
   const savedAngles = Float32Array.from(render.r_refdef.viewangles);
 
@@ -78,18 +83,19 @@ Deno.test("XR-3: R_SetupFrame uses the head for r_origin and the view leaf only 
 
   try {
     cl.worldmodel = worldmodel;
+    gl_rmain.R_NewMap(); // the world entity R_BeginView checks
     render.r_refdef.vieworg.set([64, 32, 0]);
     render.r_refdef.viewangles.set([0, 0, 0]);
 
     // Desktop: the body
-    gl_rmain.R_SetupFrame();
+    gl_rmain.R_BeginView(render.r_refdef.vieworg);
     assert(
       render.r_origin[0] === 64 && render.r_origin[1] === 32 &&
         render.r_origin[2] === 0,
       "desktop r_origin is vieworg",
     );
     assert(
-      gl_rmain.r_viewleaf === emptyLeaf,
+      r_state.r_viewleaf === emptyLeaf,
       "desktop view leaf is the body's",
     );
 
@@ -125,15 +131,15 @@ Deno.test("XR-3: R_SetupFrame uses the head for r_origin and the view leaf only 
     fire("sessionstart");
 
     // Presenting but no pose yet: still the body
-    gl_rmain.R_SetupFrame();
+    gl_rmain.R_BeginView(render.r_refdef.vieworg);
     assert(render.r_origin[0] === 64, "no pose yet: r_origin is vieworg");
-    assert(gl_rmain.r_viewleaf === emptyLeaf, "no pose yet: body leaf");
+    assert(r_state.r_viewleaf === emptyLeaf, "no pose yet: body leaf");
 
     // R_SetupGL has posed the rig and the eyes are known
     gl_rmain.R_SetupXRFrustum();
 
     // The next frame uses that head
-    gl_rmain.R_SetupFrame();
+    gl_rmain.R_BeginView(render.r_refdef.vieworg);
     assert(
       Math.abs(render.r_origin[0] - (64 + S)) < 1e-3,
       `head x: ${render.r_origin[0]}`,
@@ -143,17 +149,17 @@ Deno.test("XR-3: R_SetupFrame uses the head for r_origin and the view leaf only 
         Math.abs(render.r_origin[2]) < 1e-3,
       "head y and z",
     );
-    assert(gl_rmain.r_viewleaf === waterLeaf, "view leaf is the head's");
+    assert(r_state.r_viewleaf === waterLeaf, "view leaf is the head's");
 
     // A teleport (view origin jump) drops the stale head for that frame
     render.r_refdef.vieworg.set([64 + 1000, 32, 0]);
-    gl_rmain.R_SetupFrame();
+    gl_rmain.R_BeginView(render.r_refdef.vieworg);
     assert(
       render.r_origin[0] === 64 + 1000,
       "after a jump r_origin is vieworg",
     );
     gl_rmain.R_SetupXRFrustum();
-    gl_rmain.R_SetupFrame();
+    gl_rmain.R_BeginView(render.r_refdef.vieworg);
     assert(
       Math.abs(render.r_origin[0] - (64 + S)) < 1e-3,
       "re-recorded head is used again",
@@ -161,20 +167,20 @@ Deno.test("XR-3: R_SetupFrame uses the head for r_origin and the view leaf only 
 
     // A new map does the same
     gl_rmain.R_NewMap();
-    gl_rmain.R_SetupFrame();
+    gl_rmain.R_BeginView(render.r_refdef.vieworg);
     assert(render.r_origin[0] === 1064, "after R_NewMap r_origin is vieworg");
     render.r_refdef.vieworg.set([64, 32, 0]);
 
     // Session over: the body again, and no stale head next session
     fire("sessionend");
-    gl_rmain.R_SetupFrame();
+    gl_rmain.R_BeginView(render.r_refdef.vieworg);
     assert(render.r_origin[0] === 64, "after the session r_origin is vieworg");
     assert(
-      gl_rmain.r_viewleaf === emptyLeaf,
+      r_state.r_viewleaf === emptyLeaf,
       "after the session the body leaf",
     );
     fire("sessionstart");
-    gl_rmain.R_SetupFrame();
+    gl_rmain.R_BeginView(render.r_refdef.vieworg);
     assert(
       render.r_origin[0] === 64,
       "a new session starts without the old head",
@@ -182,6 +188,7 @@ Deno.test("XR-3: R_SetupFrame uses the head for r_origin and the view leaf only 
   } finally {
     if (webxr.isXRActive()) fire("sessionend");
     cl.worldmodel = savedModel;
+    r_state.r_worldentity = savedWorldEntity;
     render.r_refdef.vieworg.set(savedOrg);
     render.r_refdef.viewangles.set(savedAngles);
     webxr.XR_SetTestOverrides();

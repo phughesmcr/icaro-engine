@@ -5,7 +5,7 @@
 // of the command buffer, as in cmd.c.
 
 // Bootstrap the client graph in its established safe import order.
-await import("../src/core/gl_rsurf.js");
+await import("../src/render/gl_rsurf.js");
 
 const common = await import("../src/core/common.js");
 const cmd = await import("../src/core/cmd.js");

@@ -2,13 +2,15 @@
 // (0 falls back to r_wateralpha) and the worldspawn _wateralpha keys.
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-const gl_rsurf = await import("../src/core/gl_rsurf.js");
+const gl_rsurf = await import("../src/render/gl_rsurf.js");
 const gl_model = await import("../src/core/gl_model.js");
 const { cl } = await import("../src/games/quake/client.js");
-const { r_wateralpha, r_novis } = await import("../src/core/glquake.js");
+const { r_wateralpha, r_novis } = await import("../src/render/glquake.js");
 const bspfile = await import("../src/core/bspfile.ts");
 const { COM_AddPack } = await import("../src/core/pak.js");
 const { Con_SetPrintFunctions } = await import("../src/core/common.js");
+const { TR_BindClient } = await import("./render_bind.js");
+TR_BindClient();
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

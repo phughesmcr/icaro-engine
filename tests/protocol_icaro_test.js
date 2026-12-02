@@ -13,12 +13,17 @@
 // FitzQuake 666 and RMQ 999 (Ironwail's demos), which the client only reads.
 
 import { TD_Mount } from "./test_data.js";
+import { server_context } from "../src/core/server_context.ts";
+import { qcvm } from "../src/core/progs_state.ts";
+import { host_state } from "../src/games/quake/host_state.ts";
+import { msg_state } from "../src/core/msg_state.ts";
 
 // Bootstrap the client renderer graph in its established safe import order.
-await import("../src/core/gl_rsurf.js");
+await import("../src/render/gl_rsurf.js");
 
 const common = await import("../src/core/common.js");
 const net = await import("../src/core/net.js");
+const net_loop = await import("../src/core/net_loop.js");
 const pak = await import("../src/core/pak.js");
 const {
   MIN_EDICTS,
@@ -119,7 +124,9 @@ const { CL_ParseServerMessage, CL_SetProtocol, cl_icaro } = await import(
 );
 const { LERP_FINISH } = await import("../src/core/render.js");
 const { Fog_GetState, Fog_Update } = await import("../src/core/gl_fog.js");
-const { Sky_GetSkyBox, Sky_LoadSkyBox } = await import("../src/core/gl_sky.js");
+const { Sky_GetSkyBox, Sky_LoadSkyBox } = await import(
+  "../src/render/gl_sky.js"
+);
 const { V_Init } = await import("../src/games/quake/view.js");
 const { CSHIFT_BONUS } = await import("../src/games/quake/client.js");
 const { Cvar_FindVar } = await import("../src/core/cvar.js");
@@ -131,25 +138,13 @@ const {
 } = await import("../src/games/quake/cl_pred.js");
 const { cl_shownet } = await import("../src/games/quake/cl_main.js");
 const {
-  PR_SetSV,
-  PR_SetSVS,
-  PR_SetHostError,
-  sv: progs_sv,
-  svs: progs_svs,
   edict_t,
-  progs,
-  pr_fielddefs,
-  pr_global_struct,
-  pr_strings_data,
-  PR_SetProgs,
-  PR_SetFieldDefs,
-  PR_SetGlobalStruct,
   PR_SetStringsData,
 } = await import("../src/core/progs.js");
 const { PR_AllocEdicts, ED_Alloc, ED_Free } = await import(
   "../src/core/pr_edict.js"
 );
-const { sv, svs } = await import("../src/games/quake/server.js");
+const { sv, svs } = await import("../src/games/quake/server.ts");
 const {
   SV_EmitPacketEntities,
   SV_WritePlayersToClient,
@@ -157,11 +152,11 @@ const {
   SV_WriteClientdataToMessage,
   max_edicts,
 } = await import("../src/games/quake/sv_main.js");
-const sv_phys = await import("../src/games/quake/sv_phys.js");
-const { sv_player, SV_SetPlayer } = sv_phys;
-const { SV_ReadClientMessage, SV_User_SetCallbacks } = await import(
+await import("../src/games/quake/sv_phys.js");
+const { SV_ReadClientMessage } = await import(
   "../src/games/quake/sv_user.js"
 );
+const { SV_TestState } = await import("./sv_test_state.js");
 const consolejs = await import("../src/core/console.js");
 
 function assertEqual(actual, expected, message) {
@@ -201,7 +196,7 @@ function clientParse(
     data: net.net_message.data,
     maxsize: net.net_message.maxsize,
     cursize: net.net_message.cursize,
-    common: common.net_message,
+    common: msg_state.net_message,
     protocol: cl.protocol,
     signon: cls.signon,
     num_entities: cl.num_entities,
@@ -212,7 +207,7 @@ function clientParse(
   };
 
   try {
-    common.COM_SetNetMessage(net.net_message);
+    msg_state.net_message = net.net_message;
     net.net_message.data = new Uint8Array(net.NET_MAXMESSAGE);
     net.net_message.maxsize = net.NET_MAXMESSAGE;
     common.SZ_Clear(net.net_message);
@@ -224,7 +219,7 @@ function clientParse(
     write(net.net_message);
     CL_ParseServerMessage();
     assertEqual(
-      common.msg_readcount,
+      msg_state.msg_readcount,
       net.net_message.cursize,
       "client read the whole message",
     );
@@ -233,7 +228,7 @@ function clientParse(
     net.net_message.data = saved.data;
     net.net_message.maxsize = saved.maxsize;
     net.net_message.cursize = saved.cursize;
-    common.COM_SetNetMessage(saved.common);
+    msg_state.net_message = saved.common;
     CL_SetProtocol(PROTOCOL_ICARO, 0);
     cl.protocol = saved.protocol;
     cls.signon = saved.signon;
@@ -266,9 +261,9 @@ Deno.test("MSG_WriteCoord sends int32 eighths that read back past +-4096", () =>
   for (const f of cases) common.MSG_WriteCoord(msg, f);
   assertEqual(msg.cursize, cases.length * 4, "four bytes per coord");
 
-  const saved = common.net_message;
+  const saved = msg_state.net_message;
   try {
-    common.COM_SetNetMessage(msg);
+    msg_state.net_message = msg;
     common.MSG_BeginReading();
     for (const f of cases) {
       assertEqual(common.MSG_ReadCoord(), f, `coord ${f}`);
@@ -278,14 +273,16 @@ Deno.test("MSG_WriteCoord sends int32 eighths that read back past +-4096", () =>
     common.SZ_Clear(msg);
     common.MSG_WriteCoord16(msg, -4096);
     common.MSG_WriteCoord16(msg, 4095.875);
-    common.MSG_SetCoordModes(common.MSG_COORD_16, common.MSG_ANGLE_8);
+    msg_state.msg_coordmode = common.MSG_COORD_16;
+    msg_state.msg_anglemode = common.MSG_ANGLE_8;
     common.MSG_BeginReading();
     assertEqual(common.MSG_ReadCoord(), -4096, "short coord");
     assertEqual(common.MSG_ReadCoord(), 4095.875, "short coord");
-    assertEqual(common.msg_readcount, 4, "two bytes per short coord");
+    assertEqual(msg_state.msg_readcount, 4, "two bytes per short coord");
   } finally {
-    common.MSG_SetCoordModes(common.MSG_COORD_INT32_8, common.MSG_ANGLE_8);
-    common.COM_SetNetMessage(saved);
+    msg_state.msg_coordmode = common.MSG_COORD_INT32_8;
+    msg_state.msg_anglemode = common.MSG_ANGLE_8;
+    msg_state.net_message = saved;
   }
 });
 
@@ -358,19 +355,27 @@ Deno.test("CL_SetProtocol refuses an unknown protocol and keeps the reader", () 
     if (CL_SetProtocol(PROTOCOL_VERSION, 0) !== true) {
       throw new Error("protocol 15 refused");
     }
-    assertEqual(common.msg_coordmode, common.MSG_COORD_16, "15: short coords");
+    assertEqual(
+      msg_state.msg_coordmode,
+      common.MSG_COORD_16,
+      "15: short coords",
+    );
     assertEqual(CL_SetProtocol(1234, 0), false, "unknown protocol");
     assertEqual(cl.protocol, PROTOCOL_VERSION, "cl.protocol unchanged");
-    assertEqual(common.msg_coordmode, common.MSG_COORD_16, "modes unchanged");
+    assertEqual(
+      msg_state.msg_coordmode,
+      common.MSG_COORD_16,
+      "modes unchanged",
+    );
     if (CL_SetProtocol(PROTOCOL_ICARO, 0) !== true) {
       throw new Error("PROTOCOL_ICARO refused");
     }
     assertEqual(
-      common.msg_coordmode,
+      msg_state.msg_coordmode,
       common.MSG_COORD_INT32_8,
       "Icaro: int32 eighths",
     );
-    assertEqual(common.msg_anglemode, common.MSG_ANGLE_8, "byte angles");
+    assertEqual(msg_state.msg_anglemode, common.MSG_ANGLE_8, "byte angles");
   } finally {
     CL_SetProtocol(PROTOCOL_ICARO, 0);
     cl.protocol = savedProtocol;
@@ -554,37 +559,50 @@ Deno.test("svc_icaro_ext is skipped by its length, mid-message", () => {
 
 /**
  * Runs SV_ReadClientMessage over one client message holding what `write`
- * puts in. Returns [its result, the client].
+ * puts in, queued on a loopback socket (net_loop.js) as a local client's
+ * would be. Returns [its result, the client].
  */
 function serverRead(write) {
   const saved = {
     data: net.net_message.data,
     maxsize: net.net_message.maxsize,
     cursize: net.net_message.cursize,
-    common: common.net_message,
+    common: msg_state.net_message,
+    QGetMessage: net.net_drivers[0].QGetMessage,
   };
-  const savedState = [sv_phys.sv, sv_phys.svs, sv_phys.pr_global_struct];
-  const client = { active: true, netconnection: {}, delta_sequence: 0 };
-  let pending = 1;
+  const sock = {
+    driver: 0,
+    disconnected: false,
+    driverdata: null,
+    receiveMessage: new Uint8Array(net_loop.LOOP_QUEUE_BYTES),
+    receiveMessageLength: 0,
+  };
+  const outgoing = {
+    data: new Uint8Array(net.NET_MAXMESSAGE),
+    maxsize: net.NET_MAXMESSAGE,
+    cursize: 0,
+    allowoverflow: false,
+    overflowed: false,
+  };
+  write(outgoing);
+  net_loop.Loop_SendMessage({ driverdata: sock }, outgoing);
+  const client = { active: true, netconnection: sock, delta_sequence: 0 };
+  const restoreServer = SV_TestState({ client });
   try {
-    sv_phys.SV_SetState(sv, svs, savedState[2]); // for sv.time
-    common.COM_SetNetMessage(net.net_message);
+    // NET_Init sets this; these tests don't run it
+    net.net_drivers[0].QGetMessage = net_loop.Loop_GetMessage;
+    msg_state.net_message = net.net_message;
     net.net_message.data = new Uint8Array(net.NET_MAXMESSAGE);
     net.net_message.maxsize = net.NET_MAXMESSAGE;
     common.SZ_Clear(net.net_message);
-    write(net.net_message);
-    SV_User_SetCallbacks({
-      host_client: client,
-      NET_GetMessage: () => pending--,
-    });
     return [SV_ReadClientMessage(), client];
   } finally {
+    net.net_drivers[0].QGetMessage = saved.QGetMessage;
     net.net_message.data = saved.data;
     net.net_message.maxsize = saved.maxsize;
     net.net_message.cursize = saved.cursize;
-    common.COM_SetNetMessage(saved.common);
-    SV_User_SetCallbacks({ host_client: null });
-    sv_phys.SV_SetState(...savedState);
+    msg_state.net_message = saved.common;
+    restoreServer();
   }
 }
 
@@ -742,8 +760,16 @@ Deno.test("PROTOCOL_RMQ's flags pick Ironwail's coordinate and angle modes", () 
   try {
     for (const [protocol, flags, coordmode, anglemode] of cases) {
       assertEqual(CL_SetProtocol(protocol, flags), true, `${protocol} read`);
-      assertEqual(C.msg_coordmode, coordmode, `${protocol}/${flags} coords`);
-      assertEqual(C.msg_anglemode, anglemode, `${protocol}/${flags} angles`);
+      assertEqual(
+        msg_state.msg_coordmode,
+        coordmode,
+        `${protocol}/${flags} coords`,
+      );
+      assertEqual(
+        msg_state.msg_anglemode,
+        anglemode,
+        `${protocol}/${flags} angles`,
+      );
     }
   } finally {
     CL_SetProtocol(PROTOCOL_ICARO, 0);
@@ -1096,16 +1122,16 @@ function fillPacket(p, alpha) {
 }
 
 function withServerEdicts(fn) {
-  const oldSV = progs_sv;
+  const oldSV = server_context.sv;
   try {
-    PR_SetSV({
+    server_context.sv = {
       max_edicts: MAX_EDICTS,
       num_edicts: MAX_EDICTS,
       edicts: PR_AllocEdicts(64, 105),
-    });
+    };
     fn();
   } finally {
-    PR_SetSV(oldSV);
+    server_context.sv = oldSV;
   }
 }
 
@@ -1233,8 +1259,8 @@ Deno.test("packet entities send frames above 255 with PE_FRAME2", () => {
 });
 
 Deno.test("ED_Alloc grows sv.edicts past its initial size and ED_Free resets alpha", () => {
-  const oldSV = progs_sv;
-  const oldSVS = progs_svs;
+  const oldSV = server_context.sv;
+  const oldSVS = server_context.svs;
   try {
     const s = {
       max_edicts: 2000,
@@ -1242,8 +1268,8 @@ Deno.test("ED_Alloc grows sv.edicts past its initial size and ED_Free resets alp
       time: 0,
       edicts: PR_AllocEdicts(8, 105),
     };
-    PR_SetSV(s);
-    PR_SetSVS({ maxclients: 1 });
+    server_context.sv = s;
+    server_context.svs = { maxclients: 1 };
     let last = null;
     for (let i = 0; i < 1030; i++) last = ED_Alloc();
     assertEqual(s.num_edicts, 1032, "num_edicts after 1030 allocations");
@@ -1264,15 +1290,16 @@ Deno.test("ED_Alloc grows sv.edicts past its initial size and ED_Free resets alp
     s.max_edicts = s.num_edicts;
     assertEqual(ED_Alloc(), last, "the freed edict is reused first");
     let error = null;
-    const oldHostError = PR_SetHostError((m) => {
+    const oldHostError = server_context.Host_Error;
+    server_context.Host_Error = (m) => {
       throw new Error(m);
-    });
+    };
     try {
       ED_Alloc();
     } catch (e) {
       error = e;
     } finally {
-      PR_SetHostError(oldHostError);
+      server_context.Host_Error = oldHostError;
     }
 
     if (
@@ -1283,8 +1310,8 @@ Deno.test("ED_Alloc grows sv.edicts past its initial size and ED_Free resets alp
       );
     }
   } finally {
-    PR_SetSV(oldSV);
-    PR_SetSVS(oldSVS);
+    server_context.sv = oldSV;
+    server_context.svs = oldSVS;
   }
 });
 
@@ -1299,7 +1326,7 @@ Deno.test("max_edicts is Ironwail's cvar, with its default and bounds", () => {
 // sounds, clientdata and playerinfo
 
 Deno.test("svc_sound uses SND_LARGEENTITY and SND_LARGESOUND past 8191 and 255", () => {
-  const oldProgsSV = progs_sv;
+  const oldProgsSV = server_context.sv;
   const oldPrecache = sv.sound_precache;
   const oldNum = sv.num_edicts;
   const oldMax = sv.max_edicts;
@@ -1312,7 +1339,7 @@ Deno.test("svc_sound uses SND_LARGEENTITY and SND_LARGESOUND past 8191 and 255",
   const savedClPrecache = cl.sound_precache[1300];
 
   try {
-    PR_SetSV(sv);
+    server_context.sv = sv;
     sv.num_edicts = 9001;
     sv.max_edicts = MAX_EDICTS;
     // SV_StartSound's lookup stops at the first empty slot
@@ -1344,7 +1371,7 @@ Deno.test("svc_sound uses SND_LARGEENTITY and SND_LARGESOUND past 8191 and 255",
       "parsed sound",
     );
   } finally {
-    PR_SetSV(oldProgsSV);
+    server_context.sv = oldProgsSV;
     sv.sound_precache = oldPrecache;
     sv.num_edicts = oldNum;
     sv.max_edicts = oldMax;
@@ -1426,28 +1453,28 @@ Deno.test("svc_playerinfo carries a short model index and wide coords", () => {
 // table, serverflags 0 (as sv_main_test.js sets up)
 function withClientdataProgs(ent, fn) {
   const saved = {
-    progs,
-    fielddefs: pr_fielddefs,
-    globals: pr_global_struct,
-    strings: pr_strings_data,
-    player: sv_player,
+    progs: qcvm.progs,
+    fielddefs: qcvm.pr_fielddefs,
+    globals: qcvm.pr_global_struct,
+    strings: qcvm.pr_strings_data,
+    player: host_state.sv_player,
     precache: sv.model_precache,
   };
   try {
-    PR_SetProgs({ numfielddefs: 0 });
-    PR_SetFieldDefs([]);
+    qcvm.progs = { numfielddefs: 0 };
+    qcvm.pr_fielddefs = [];
     PR_SetStringsData(new TextEncoder().encode("\0"));
-    PR_SetGlobalStruct({ serverflags: 0 });
+    qcvm.pr_global_struct = { serverflags: 0 };
     sv.model_precache = [""];
-    SV_SetPlayer(ent);
+    host_state.sv_player = ent;
     fn();
   } finally {
-    PR_SetProgs(saved.progs);
-    PR_SetFieldDefs(saved.fielddefs);
-    PR_SetGlobalStruct(saved.globals);
+    qcvm.progs = saved.progs;
+    qcvm.pr_fielddefs = saved.fielddefs;
+    qcvm.pr_global_struct = saved.globals;
     PR_SetStringsData(saved.strings);
     sv.model_precache = saved.precache;
-    SV_SetPlayer(saved.player);
+    host_state.sv_player = saved.player;
   }
 }
 
@@ -1610,7 +1637,7 @@ async function demoParses(name, protocol, flags) {
     data: net.net_message.data,
     maxsize: net.net_message.maxsize,
     cursize: net.net_message.cursize,
-    common: common.net_message,
+    common: msg_state.net_message,
     demoplayback: cls.demoplayback,
     demonum: cls.demonum,
     message: {
@@ -1630,7 +1657,7 @@ async function demoParses(name, protocol, flags) {
   let messages = 0;
   let ended = null;
   try {
-    common.COM_SetNetMessage(net.net_message);
+    msg_state.net_message = net.net_message;
     net.net_message.data = new Uint8Array(65536);
     net.net_message.maxsize = 65536;
     cls.demoplayback = true;
@@ -1659,7 +1686,7 @@ async function demoParses(name, protocol, flags) {
       }
 
       assertEqual(
-        common.msg_readcount,
+        msg_state.msg_readcount,
         msg.length,
         `message ${messages} read length`,
       );
@@ -1670,7 +1697,7 @@ async function demoParses(name, protocol, flags) {
     net.net_message.data = saved.data;
     net.net_message.maxsize = saved.maxsize;
     net.net_message.cursize = saved.cursize;
-    common.COM_SetNetMessage(saved.common);
+    msg_state.net_message = saved.common;
     cls.demoplayback = saved.demoplayback;
     cls.demonum = saved.demonum;
     Object.assign(cls.message, saved.message);

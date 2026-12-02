@@ -14,22 +14,23 @@ import {
   MSG_WriteShort,
   MSG_WriteString,
   sizebuf_t,
-  standard_quake,
   SZ_Clear,
   SZ_Write,
 } from "../../core/common.js";
-import { Cbuf_InsertText, Cmd_ExecuteString } from "../../core/cmd.js";
+import { Cbuf_InsertText } from "../../core/cmd.js";
 import {
   Cvar_RegisterVariable,
   Cvar_Set,
   Cvar_SetValue,
   cvar_t,
 } from "../../core/cvar.js";
-import { R_SetDebugServerHooks } from "../../core/engine_defs.ts";
-import "./progdefs.js";
-import "./pr_cmds.js";
 import {
   DATAGRAM_MTU,
+  ENTALPHA_DEFAULT,
+  ENTALPHA_ENCODE,
+  ENTALPHA_ZERO,
+  ENTSCALE_DEFAULT,
+  ENTSCALE_ENCODE,
   MAX_DATAGRAM,
   MAX_DATAGRAM_ID,
   MAX_EDICTS,
@@ -37,8 +38,10 @@ import {
   MAX_MSGLEN,
   MAX_SOUNDS,
   MIN_EDICTS,
+  R_SetDebugServerHooks,
   STAT_PING,
-} from "./quakedef.js";
+} from "../../core/engine_defs.ts";
+import "./progdefs.js";
 import {
   CM_ANGLE1,
   CM_ANGLE2,
@@ -48,21 +51,13 @@ import {
   CM_IMPULSE,
   CM_SIDE,
   CM_UP,
-  DEFAULT_SOUND_PACKET_ATTENUATION,
-  DEFAULT_SOUND_PACKET_VOLUME,
   DEFAULT_VIEWHEIGHT,
-  ENTALPHA_DEFAULT,
-  ENTALPHA_ENCODE,
-  ENTALPHA_ZERO,
-  ENTSCALE_DEFAULT,
-  ENTSCALE_ENCODE,
   GAME_COOP,
   GAME_DEATHMATCH,
   ICAP_OPT_ENTSCALE,
   ICARO_EXT_ENTSCALE,
   ICARO_EXT_HEADER_BYTES,
   ICARO_EXT_STATICSCALE,
-  ICARO_GAME_QUAKE,
   ICARO_HELLO_MARKER,
   ICARO_REVISION,
   MAX_PACKET_ENTITIES,
@@ -102,10 +97,6 @@ import {
   PS_BOX,
   PS_BSP,
   PS_NOLERP,
-  SND_ATTENUATION,
-  SND_LARGEENTITY,
-  SND_LARGESOUND,
-  SND_VOLUME,
   SU_ARMOR,
   SU_EXTEND1,
   SU_EXTEND2,
@@ -126,10 +117,8 @@ import {
   svc_deltapacketentities,
   svc_disconnect,
   svc_icaro_ext,
-  svc_localsound,
   svc_nop,
   svc_packetentities,
-  svc_particle,
   svc_playerinfo,
   svc_print,
   svc_serverinfo,
@@ -137,7 +126,6 @@ import {
   svc_setangle,
   svc_setview,
   svc_signonnum,
-  svc_sound,
   svc_spawnbaseline,
   svc_stufftext,
   svc_time,
@@ -145,14 +133,13 @@ import {
   svc_updatefrags,
   svc_updatename,
   svc_updatestat,
-} from "./protocol.js";
+} from "../../core/protocol_defs.ts";
 import {
   client_t,
   coop,
   deathmatch,
   EF_MUZZLEFLASH,
   FL_ONGROUND,
-  host_client,
   MAX_SIGNON_BUFFERS,
   MOVETYPE_FLY,
   MOVETYPE_NOCLIP,
@@ -164,7 +151,6 @@ import {
   PRESPAWN_FLUSH,
   PRESPAWN_SIGNONBUFS,
   PRESPAWN_SIGNONMSG,
-  set_host_client,
   skill,
   SOLID_BBOX,
   SOLID_BSP,
@@ -173,28 +159,20 @@ import {
   ss_loading,
   sv,
   svs,
-} from "./server.js";
+} from "./server.ts";
 import { hostname } from "../../core/net_main.js";
 import {
   NET_CanSendMessage,
   NET_CanSendUnreliableMessage,
   NET_CheckNewConnections,
   NET_Close,
-  NET_GetMessage,
   NET_SendMessage,
   NET_SendToAll,
   NET_SendUnreliableMessage,
 } from "../../core/net_main.js";
-import {
-  net_activeconnections,
-  set_net_activeconnections,
-} from "../../core/net.js";
-import {
-  Host_ClearMemory,
-  Host_Error,
-  realtime,
-  set_host_frametime,
-} from "./host.js";
+import { net_state } from "../../core/net_state.ts";
+import { server_context } from "../../core/server_context.ts";
+import { SV_ClearDatagramMarks, SV_CopyServerDatagram } from "./sv_send.ts";
 import { COM_LoadFile } from "../../core/pak.js";
 import { DotProduct, VectorAdd, VectorCopy } from "../../core/mathlib.ts";
 import { Mod_ForName, Mod_LeafPVS } from "../../core/model.js";
@@ -205,10 +183,8 @@ import {
   GetEdictFieldValue,
   nomonsters,
   PR_AllocEdicts,
-  pr_effects_mask,
   pr_extfields,
   PR_LoadProgs,
-  PR_SetCurrentSkill,
   PR_SetDeathmatch,
 } from "../../core/pr_edict.js";
 import {
@@ -216,25 +192,10 @@ import {
   EDICT_TO_PROG,
   MAX_ENT_LEAFS,
   NEXT_EDICT,
-  NUM_FOR_EDICT,
-  pr_crc,
   PR_GetString,
-  pr_global_struct,
-  PR_RegisterProfile,
-  PR_SetSV,
-  PR_SetSVS,
-  pr_strings_data,
-  pr_strings_size,
   PROG_TO_EDICT,
-  progs,
 } from "../../core/progs.js";
-import {
-  SV_ClearWorld,
-  SV_LinkEdict,
-  SV_Move,
-  SV_PointContents,
-  SV_TestEntityPosition,
-} from "./world.js";
+import { SV_ClearWorld } from "./world.js";
 import {
   sv_accelerate,
   sv_edgefriction,
@@ -246,19 +207,21 @@ import {
   sv_maxvelocity,
   sv_nostep,
   SV_Physics,
-  sv_player,
-  SV_SetCallbacks,
-  SV_SetState,
   sv_stopspeed,
 } from "./sv_phys.js";
-import { PR_ExecuteProgram, PR_SetHostError } from "../../core/pr_exec.js";
-import {
-  sv_altnoclip,
-  SV_SetIdealPitch,
-  SV_User_SetCallbacks,
-} from "./sv_user.js";
-import { V_CalcRoll } from "./v_roll.js";
-import { key_dest } from "../../core/keys.js";
+import { PR_ExecuteProgram } from "../../core/pr_exec.js";
+import { sv_altnoclip, SV_SetIdealPitch } from "./sv_user.js";
+import { host_state, host_timing } from "./host_state.ts";
+import { qcvm } from "../../core/progs_state.ts";
+import { com_args_state } from "../../core/com_args_state.ts";
+
+// Moved to sv_send.ts; re-exported under their old home
+export {
+  SV_CopyServerDatagram,
+  SV_LocalSound,
+  SV_StartParticle,
+  SV_StartSound,
+} from "./sv_send.ts";
 
 // Module-level state
 
@@ -301,10 +264,7 @@ export const sv_aim = new cvar_t("sv_aim", "0.93");
 // effect until the next time a map is loaded."), as cvar.js has no callbacks.
 export const max_edicts = new cvar_t("max_edicts", "16384"); //johnfitz //ericw -- changed from 2048 to 8192, removed CVAR_ARCHIVE
 
-export let current_skill = 0;
-
 export function SV_Init() {
-  PR_SetHostError(Host_Error);
   Cvar_RegisterVariable(sv_maxvelocity);
   Cvar_RegisterVariable(sv_gravity);
   Cvar_RegisterVariable(sv_friction);
@@ -323,271 +283,19 @@ export function SV_Init() {
   for (let i = 0; i < MAX_MODELS; i++) {
     localmodels[i] = "*" + i;
   }
-
-  // Wire up sv_user.js callbacks
-  SV_User_SetCallbacks({
-    V_CalcRoll,
-    SV_DropClient,
-    NET_GetMessage,
-    Cbuf_InsertText,
-    Cmd_ExecuteString,
-    set_host_client,
-    get_key_dest: () => key_dest,
-  });
 }
 
 R_SetDebugServerHooks({
   getSv: () => sv,
-  getSvPlayer: () => sv_player,
+  getSvPlayer: () => host_state.sv_player,
   SV_FatPVS,
 });
 
-PR_RegisterProfile({
-  reserveSignonSpace: SV_ReserveSignonSpace,
-});
+// pr_edict.js ED_LoadFromFile reserves signon space through server_context
+server_context.SV_ReserveSignonSpace = SV_ReserveSignonSpace;
 
-// EVENT MESSAGES
-
-// SV_MarkDatagram
-//
-// Not in C (PROTO-1, a deliberate deviation). id copies sv.datagram into a
-// client's datagram whole or not at all (sv_main.c:738-739). Here sv.datagram
-// holds up to MAX_DATAGRAM bytes, more than a network client's datagram
-// (SV_ClientDatagramSize), so on a busy frame a remote player would lose every
-// sound and particle of that frame. SV_StartParticle and SV_StartSound mark
-// where each of their messages starts and ends, and SV_CopyServerDatagram
-// copies whole chunks between marks while they fit. QuakeC's MSG_BROADCAST
-// writes (PF_WriteByte and the rest) have no boundaries the engine can see, so
-// the bytes between two marks are one chunk, copied whole or not at all.
-const SV_MAX_DATAGRAM_MARKS = 512; // two per message; the smallest is 17 bytes
-const sv_datagram_marks = new Uint16Array(SV_MAX_DATAGRAM_MARKS);
-let sv_datagram_nummarks = 0;
-
-function SV_MarkDatagram() {
-  const pos = sv.datagram.cursize;
-
-  if (sv_datagram_nummarks > 0) {
-    const last = sv_datagram_marks[sv_datagram_nummarks - 1];
-    if (pos === last) {
-      return;
-    }
-    // sv.datagram was cleared since the last mark (an overflow in
-    // SZ_GetSpace): those marks are stale
-    if (pos < last) {
-      sv_datagram_nummarks = 0;
-    }
-  }
-
-  // when the table is full the rest of the frame is one chunk
-  if (pos > 0 && sv_datagram_nummarks < SV_MAX_DATAGRAM_MARKS) {
-    sv_datagram_marks[sv_datagram_nummarks++] = pos;
-  }
-}
-
-/**
- * Not in C: sv_main.c:738-739 inline, plus the PROTO-1 partial copy (see
- * SV_MarkDatagram). If sv.datagram fits in msg it is copied whole, as in id.
- * Otherwise the longest run of whole chunks from its start that fits is
- * copied, so the frame's first sounds and particles still reach the client.
- */
-export function SV_CopyServerDatagram(msg) {
-  const datagram = sv.datagram;
-
-  // copy the server datagram if there is space
-  if (msg.cursize + datagram.cursize < msg.maxsize) {
-    SZ_Write(msg, datagram.data, datagram.cursize);
-    return;
-  }
-
-  // An overflow cleared sv.datagram, or cursize was reset without
-  // SV_ClearDatagram: the marks can't be trusted, so id's all-or-nothing
-  if (
-    datagram.overflowed || sv_datagram_nummarks === 0 ||
-    sv_datagram_marks[sv_datagram_nummarks - 1] > datagram.cursize
-  ) {
-    return;
-  }
-
-  let end = 0;
-  for (let i = 0; i < sv_datagram_nummarks; i++) {
-    const mark = sv_datagram_marks[i];
-    if (msg.cursize + mark >= msg.maxsize) { // id's strict < above
-      break;
-    }
-    end = mark;
-  }
-
-  if (end > 0) {
-    SZ_Write(msg, datagram.data, end);
-  }
-}
-
-/** Make sure the event gets sent to all clients */
-export function SV_StartParticle(org, dir, color, count) {
-  // C checks MAX_DATAGRAM-16, the size of the message with 2-byte coords.
-  // PROTOCOL_ICARO's coords are 4 bytes, so the message is 18.
-  if (sv.datagram.cursize > MAX_DATAGRAM - 18) {
-    return;
-  }
-  SV_MarkDatagram(); // PROTO-1: message boundary, not in C
-  MSG_WriteByte(sv.datagram, svc_particle);
-  MSG_WriteCoord(sv.datagram, org[0]);
-  MSG_WriteCoord(sv.datagram, org[1]);
-  MSG_WriteCoord(sv.datagram, org[2]);
-  for (let i = 0; i < 3; i++) {
-    let v = (dir[i] * 16) | 0;
-    if (v > 127) {
-      v = 127;
-    } else if (v < -128) {
-      v = -128;
-    }
-    MSG_WriteChar(sv.datagram, v);
-  }
-
-  MSG_WriteByte(sv.datagram, count);
-  MSG_WriteByte(sv.datagram, color);
-  SV_MarkDatagram(); // PROTO-1
-}
-
-/**
- * Each entity can have eight independant sound sources, like voice,
- * weapon, feet, etc.
- *
- * Channel 0 is an auto-allocate channel, the others override anything
- * allready running on that entity/channel pair.
- *
- * An attenuation of 0 will play full volume everywhere in the level.
- * Larger attenuations will drop off. (max 4 attenuation)
- */
-export function SV_StartSound(entity, channel, sample, volume, attenuation) {
-  // C calls Sys_Error for these. Like Ironwail, Host_Error: a bad QuakeC
-  // sound() call ends the map, not the program.
-
-  if (volume < 0 || volume > 255) {
-    Host_Error("SV_StartSound: volume = " + volume);
-  }
-
-  if (attenuation < 0 || attenuation > 4) {
-    Host_Error("SV_StartSound: attenuation = " + attenuation);
-  }
-
-  if (channel < 0 || channel > 7) {
-    Host_Error("SV_StartSound: channel = " + channel);
-  }
-
-  // Ironwail's MAX_DATAGRAM-21, the largest svc_sound (C: -16)
-  if (sv.datagram.cursize > MAX_DATAGRAM - 21) {
-    return;
-  }
-
-  // find precache number for sound
-  let sound_num;
-  for (
-    sound_num = 1;
-    sound_num < MAX_SOUNDS && sv.sound_precache[sound_num];
-    sound_num++
-  ) {
-    if (sample === sv.sound_precache[sound_num]) {
-      break;
-    }
-  }
-
-  if (sound_num === MAX_SOUNDS || sv.sound_precache[sound_num] == null) {
-    Con_Printf("SV_StartSound: " + sample + " not precacheed\n");
-    return;
-  }
-
-  // NUM_FOR_EDICT -- entity index in edicts array
-  const ent = NUM_FOR_EDICT(entity);
-
-  let field_mask = 0;
-  if (volume !== DEFAULT_SOUND_PACKET_VOLUME) {
-    field_mask |= SND_VOLUME;
-  }
-  if (attenuation !== DEFAULT_SOUND_PACKET_ATTENUATION) {
-    field_mask |= SND_ATTENUATION;
-  }
-
-  //johnfitz -- PROTOCOL_FITZQUAKE (Ironwail sv_main.c): entity numbers
-  // past 8191 and sound numbers past 255 don't fit NetQuake's fields
-  if (ent >= 8192) {
-    field_mask |= SND_LARGEENTITY;
-  }
-  if (sound_num >= 256 || channel >= 8) {
-    field_mask |= SND_LARGESOUND;
-  }
-  //johnfitz
-
-  // directed messages go only to the entity they are targeted on
-  SV_MarkDatagram(); // PROTO-1: message boundary, not in C
-  MSG_WriteByte(sv.datagram, svc_sound);
-  MSG_WriteByte(sv.datagram, field_mask);
-  if (field_mask & SND_VOLUME) {
-    MSG_WriteByte(sv.datagram, volume);
-  }
-  if (field_mask & SND_ATTENUATION) {
-    MSG_WriteByte(sv.datagram, (attenuation * 64) | 0);
-  }
-
-  //johnfitz -- PROTOCOL_FITZQUAKE
-  if (field_mask & SND_LARGEENTITY) {
-    MSG_WriteShort(sv.datagram, ent);
-    MSG_WriteByte(sv.datagram, channel);
-  } else {
-    MSG_WriteShort(sv.datagram, (ent << 3) | channel);
-  }
-  if (field_mask & SND_LARGESOUND) {
-    MSG_WriteShort(sv.datagram, sound_num);
-  } else {
-    MSG_WriteByte(sv.datagram, sound_num);
-  }
-  //johnfitz
-  for (let i = 0; i < 3; i++) {
-    MSG_WriteCoord(
-      sv.datagram,
-      entity.v.origin[i] + 0.5 * (entity.v.mins[i] + entity.v.maxs[i]),
-    );
-  }
-  SV_MarkDatagram(); // PROTO-1
-}
-
-// SV_LocalSound - for 2021 rerelease
-//
-// Ported from Ironwail's sv_main.c.
-export function SV_LocalSound(client, sample) {
-  let sound_num;
-  for (
-    sound_num = 1;
-    sound_num < MAX_SOUNDS && sv.sound_precache[sound_num];
-    sound_num++
-  ) {
-    if (sample === sv.sound_precache[sound_num]) {
-      break;
-    }
-  }
-
-  if (sound_num === MAX_SOUNDS || sv.sound_precache[sound_num] == null) {
-    Con_Printf("SV_LocalSound: %s not precached\n", sample);
-    return;
-  }
-
-  let field_mask = 0;
-  if (sound_num >= 256) {
-    field_mask = SND_LARGESOUND;
-  }
-
-  if (client.message.cursize > client.message.maxsize - 4) {
-    return;
-  }
-
-  MSG_WriteByte(client.message, svc_localsound);
-  MSG_WriteByte(client.message, field_mask);
-  if (field_mask & SND_LARGESOUND) {
-    MSG_WriteShort(client.message, sound_num);
-  } else {
-    MSG_WriteByte(client.message, sound_num);
-  }
-}
+// sv_user.js SV_RunClients drops a client through server_context
+server_context.SV_DropClient = SV_DropClient;
 
 // CLIENT SPAWNING
 
@@ -597,7 +305,7 @@ export function SV_LocalSound(client, sample) {
  */
 export function SV_SendServerinfo(client) {
   MSG_WriteByte(client.message, svc_print);
-  const message = "\x02\nVERSION 1.09 SERVER (" + pr_crc + " CRC)";
+  const message = "\x02\nVERSION 1.09 SERVER (" + qcvm.pr_crc + " CRC)";
   MSG_WriteString(client.message, message);
 
   MSG_WriteByte(client.message, svc_serverinfo);
@@ -606,7 +314,11 @@ export function SV_SendServerinfo(client) {
   // reads the marker as maxclients and stops with "Bad maxclients (0)".
   MSG_WriteByte(client.message, ICARO_HELLO_MARKER);
   MSG_WriteShort(client.message, ICARO_REVISION);
-  MSG_WriteString(client.message, ICARO_GAME_QUAKE);
+  // The game module's profile id. With no module installed (only unit tests;
+  // Host_Init and game_server.js install one) the id is deliberately "": the
+  // engine names no game, and a client expects "" only when it has none too.
+  const game = server_context.game;
+  MSG_WriteString(client.message, game !== null ? game.protocolId : "");
   MSG_WriteByte(client.message, 0); // required capability words: none in use
   // optional capability words: ICAP_OPT_ENTSCALE when the progs has "scale"
   if (SV_EntScaleInUse()) {
@@ -768,9 +480,9 @@ export function SV_ConnectClient(clientnum) {
     }
   } else {
     // call the progs to get default spawn parms for the new client
-    PR_ExecuteProgram(pr_global_struct.SetNewParms);
+    PR_ExecuteProgram(qcvm.pr_global_struct.SetNewParms);
     for (let i = 0; i < NUM_SPAWN_PARMS; i++) {
-      client.spawn_parms[i] = pr_global_struct["parm" + (i + 1)];
+      client.spawn_parms[i] = qcvm.pr_global_struct["parm" + (i + 1)];
     }
   }
 
@@ -799,7 +511,7 @@ export function SV_CheckForNewClients() {
     svs.clients[i].netconnection = ret;
     SV_ConnectClient(i);
 
-    set_net_activeconnections(net_activeconnections + 1);
+    net_state.net_activeconnections++;
   }
 }
 
@@ -808,7 +520,7 @@ export function SV_CheckForNewClients() {
 export function SV_ClearDatagram() {
   SZ_Clear(sv.datagram);
   sv.datagram.overflowed = false;
-  sv_datagram_nummarks = 0; // PROTO-1
+  SV_ClearDatagramMarks(); // PROTO-1
 }
 
 export function SV_SendClientMessages() {
@@ -821,7 +533,7 @@ export function SV_SendClientMessages() {
   // build individual updates
   for (let i = 0; i < svs.maxclients; i++) {
     const client = svs.clients[i];
-    set_host_client(client);
+    host_state.host_client = client;
 
     if (!client.active) {
       continue;
@@ -838,7 +550,7 @@ export function SV_SendClientMessages() {
       // some other message data (name changes, etc) may accumulate
       // between signon stages
       if (!client.sendsignon) {
-        if (realtime - client.last_message > 5) {
+        if (host_timing.realtime - client.last_message > 5) {
           SV_SendNop(client);
         }
         continue; // don't send out non-signon messages
@@ -891,7 +603,7 @@ export function SV_SendClientMessages() {
           SV_DropClient(true);
         }
         SZ_Clear(client.message);
-        client.last_message = realtime;
+        client.last_message = host_timing.realtime;
         if (client.sendsignon === PRESPAWN_FLUSH) {
           client.sendsignon = PRESPAWN_DONE;
         }
@@ -1354,7 +1066,8 @@ export function SV_EmitPacketEntities(client, to, msg) {
  * offset is outside the strings in use, or the first byte is the terminator.
  */
 function SV_StringIsEmpty(ofs) {
-  return ofs < 0 || ofs >= pr_strings_size || pr_strings_data[ofs] === 0;
+  return ofs < 0 || ofs >= qcvm.pr_strings_size ||
+    qcvm.pr_strings_data[ofs] === 0;
 }
 
 // SV_BuildEntityCandidates
@@ -1406,6 +1119,7 @@ export function SV_WriteEntitiesToClient(client, clent, pvs, msg) {
     SV_BuildEntityCandidates();
   }
 
+  const effects_mask = qcvm.pr_effects_mask;
   for (let c = 0; c < sv_ec_count; c++) {
     const e = sv_ec_nums[c];
     const ent = sv_ec_ents[c];
@@ -1432,7 +1146,7 @@ export function SV_WriteEntitiesToClient(client, clent, pvs, msg) {
 
     // Ironwail: qcvm->effects_mask drops the 2021 rerelease light bits
     // for a progs that doesn't define them
-    const effects = (ent.v.effects | 0) & pr_effects_mask;
+    const effects = (ent.v.effects | 0) & effects_mask;
 
     //don't send invisible entities unless they have effects
     if (ent.alpha === ENTALPHA_ZERO && effects === 0) {
@@ -1622,7 +1336,8 @@ export function SV_WriteClientdataToMessage(ent, msg) {
     items = (ent.v.items | 0) | (value << 23);
   } else {
     const serverflags =
-      (pr_global_struct !== null ? pr_global_struct.serverflags : 0) | 0;
+      (qcvm.pr_global_struct !== null ? qcvm.pr_global_struct.serverflags : 0) |
+      0;
     items = (ent.v.items | 0) | (serverflags << 28);
   }
 
@@ -1725,7 +1440,7 @@ export function SV_WriteClientdataToMessage(ent, msg) {
   MSG_WriteByte(msg, ent.v.ammo_rockets);
   MSG_WriteByte(msg, ent.v.ammo_cells);
 
-  if (standard_quake) {
+  if (com_args_state.standard_quake) {
     MSG_WriteByte(msg, ent.v.weapon);
   } else {
     // Mission pack (Rogue/Hipnotic): send weapon as bit index
@@ -1899,7 +1614,7 @@ export function SV_WritePlayersToClient(_client, clent, pvs, msg) {
     }
 
     // Ironwail's qcvm->effects_mask, as for the packet entities
-    const effects = (ent.v.effects | 0) & pr_effects_mask;
+    const effects = (ent.v.effects | 0) & qcvm.pr_effects_mask;
     if (effects !== 0) {
       pflags |= PF_EFFECTS;
     }
@@ -2158,7 +1873,7 @@ function SV_SendNop(client) {
   if (NET_SendUnreliableMessage(client.netconnection, _sendNopMsg) === -1) {
     SV_DropClient(true);
   }
-  client.last_message = realtime;
+  client.last_message = host_timing.realtime;
 }
 
 function SV_CleanupEnts() {
@@ -2178,7 +1893,7 @@ function SV_CleanupEnts() {
  * if (crash = true), don't bother sending signoffs
  */
 export function SV_DropClient(crash) {
-  const client = host_client;
+  const client = host_state.host_client;
   if (client == null) {
     return;
   }
@@ -2199,10 +1914,10 @@ export function SV_DropClient(crash) {
   if (client.edict != null && client.spawned) {
     // call the prog function for removing a client
     // this will set the body to a dead frame, among other things
-    const saveSelf = pr_global_struct.self;
-    pr_global_struct.self = EDICT_TO_PROG(client.edict);
-    PR_ExecuteProgram(pr_global_struct.ClientDisconnect);
-    pr_global_struct.self = saveSelf;
+    const saveSelf = qcvm.pr_global_struct.self;
+    qcvm.pr_global_struct.self = EDICT_TO_PROG(client.edict);
+    PR_ExecuteProgram(qcvm.pr_global_struct.ClientDisconnect);
+    qcvm.pr_global_struct.self = saveSelf;
     sv_ec_valid = false; // QuakeC may have changed any entity; rebuilt per client until the frame ends
   }
 
@@ -2223,7 +1938,7 @@ export function SV_DropClient(crash) {
   client.old_frags = -999999;
   client.spawned = false;
 
-  set_net_activeconnections(net_activeconnections - 1);
+  net_state.net_activeconnections--;
 
   // send notification to all clients
   for (let i = 0; i < svs.maxclients; i++) {
@@ -2278,7 +1993,7 @@ function SV_SendReconnect() {
  * transition to another level
  */
 export function SV_SaveSpawnparms() {
-  svs.serverflags = pr_global_struct.serverflags;
+  svs.serverflags = qcvm.pr_global_struct.serverflags;
 
   for (let i = 0; i < svs.maxclients; i++) {
     const client = svs.clients[i];
@@ -2287,10 +2002,10 @@ export function SV_SaveSpawnparms() {
     }
 
     // call the progs to get default spawn parms for the new client
-    pr_global_struct.self = EDICT_TO_PROG(client.edict);
-    PR_ExecuteProgram(pr_global_struct.SetChangeParms);
+    qcvm.pr_global_struct.self = EDICT_TO_PROG(client.edict);
+    PR_ExecuteProgram(qcvm.pr_global_struct.SetChangeParms);
     for (let j = 0; j < NUM_SPAWN_PARMS; j++) {
-      client.spawn_parms[j] = pr_global_struct["parm" + (j + 1)];
+      client.spawn_parms[j] = qcvm.pr_global_struct["parm" + (j + 1)];
     }
   }
 }
@@ -2307,7 +2022,7 @@ export const SIGNON_SIZE = 31500;
 // SV_AddSignonBuffer -- Ironwail
 function SV_AddSignonBuffer() {
   if (sv.num_signon_buffers >= MAX_SIGNON_BUFFERS) {
-    Host_Error("SV_AddSignonBuffer overflow\n");
+    server_context.Host_Error("SV_AddSignonBuffer overflow\n");
   }
 
   const sb = new sizebuf_t();
@@ -2400,26 +2115,25 @@ export function SV_SpawnServer(server) {
   if (coop.value) {
     Cvar_SetValue("deathmatch", 0);
   }
-  current_skill = (skill.value + 0.5) | 0;
-  if (current_skill < 0) {
-    current_skill = 0;
+  server_context.current_skill = (skill.value + 0.5) | 0;
+  if (server_context.current_skill < 0) {
+    server_context.current_skill = 0;
   }
-  if (current_skill > 3) {
-    current_skill = 3;
+  if (server_context.current_skill > 3) {
+    server_context.current_skill = 3;
   }
 
-  Cvar_SetValue("skill", current_skill);
-  PR_SetCurrentSkill(current_skill);
+  Cvar_SetValue("skill", server_context.current_skill);
 
   // set up the new server
-  Host_ClearMemory();
+  server_context.Host_ClearMemory();
 
   // clear the server struct
   Object.assign(sv, new (sv.constructor)());
 
   // Ensure progs.js has references to the canonical server objects
-  PR_SetSV(sv);
-  PR_SetSVS(svs);
+  server_context.sv = sv;
+  server_context.svs = svs;
 
   sv.name = server;
   sv.modelname = "maps/" + server + ".bsp";
@@ -2427,22 +2141,6 @@ export function SV_SpawnServer(server) {
   // load progs to get entity field count
   const progsData = COM_LoadFile("progs.dat");
   PR_LoadProgs(progsData);
-
-  // Wire up sv_phys.js with server state and cross-module callbacks
-  // (must be after PR_LoadProgs so pr_global_struct is valid)
-  SV_SetState(sv, svs, pr_global_struct);
-  SV_SetCallbacks({
-    SV_Move,
-    SV_TestEntityPosition,
-    SV_LinkEdict,
-    SV_PointContents,
-    SV_StartSound,
-    PR_ExecuteProgram,
-    EDICT_TO_PROG,
-    PROG_TO_EDICT,
-    NEXT_EDICT,
-    GetEdictFieldValue,
-  });
 
   // allocate server memory
   sv.max_edicts = Math.min(
@@ -2453,7 +2151,7 @@ export function SV_SpawnServer(server) {
   // Allocate edicts array using entityfields from loaded progs. Unlike C,
   // only the first SV_INITIAL_EDICTS: EDICT_NUM and ED_Alloc grow the
   // array up to sv.max_edicts (progs.js ED_GrowEdicts).
-  const entityfields = progs ? progs.entityfields : 105; // 105 is default for standard Quake
+  const entityfields = qcvm.progs ? qcvm.progs.entityfields : 105; // 105 is default for standard Quake
   sv.edicts = PR_AllocEdicts(
     Math.min(SV_INITIAL_EDICTS, sv.max_edicts),
     entityfields,
@@ -2462,7 +2160,7 @@ export function SV_SpawnServer(server) {
   // set up sizebuf data pointers
   sv.datagram.maxsize = MAX_DATAGRAM;
   sv.datagram.cursize = 0;
-  sv_datagram_nummarks = 0; // PROTO-1
+  SV_ClearDatagramMarks(); // PROTO-1
   sv.datagram.data = sv.datagram_buf;
   sv.datagram.allowoverflow = true; // unreliable messages can be dropped
 
@@ -2509,7 +2207,7 @@ export function SV_SpawnServer(server) {
   // model_precache and localmodels on a map with MAX_MODELS or more
   // submodels. A Host_Error instead (deliberate deviation).
   if (sv.worldmodel.numsubmodels > MAX_MODELS - 1) {
-    Host_Error(
+    server_context.Host_Error(
       "SV_SpawnServer: too many submodels (%d, max = %d)",
       sv.worldmodel.numsubmodels,
       MAX_MODELS - 1,
@@ -2533,17 +2231,17 @@ export function SV_SpawnServer(server) {
     ent.v.movetype = MOVETYPE_PUSH;
 
     if (coop.value) {
-      pr_global_struct.coop = coop.value;
+      qcvm.pr_global_struct.coop = coop.value;
     } else {
-      pr_global_struct.deathmatch = deathmatch.value;
+      qcvm.pr_global_struct.deathmatch = deathmatch.value;
     }
 
-    pr_global_struct.mapname = ED_NewString(sv.name);
+    qcvm.pr_global_struct.mapname = ED_NewString(sv.name);
   }
 
   // serverflags are for cross level information (sigils)
-  if (pr_global_struct) {
-    pr_global_struct.serverflags = svs.serverflags;
+  if (qcvm.pr_global_struct) {
+    qcvm.pr_global_struct.serverflags = svs.serverflags;
   }
 
   if (sv.worldmodel && sv.worldmodel.entities) {
@@ -2560,7 +2258,7 @@ export function SV_SpawnServer(server) {
   SV_SnapshotMovevars();
 
   // run two frames to allow everything to settle
-  set_host_frametime(0.1);
+  host_timing.host_frametime = 0.1;
   SV_Physics();
   SV_Physics();
 
@@ -2591,9 +2289,9 @@ export function SV_SpawnServer(server) {
 
   // send serverinfo to all connected clients
   for (let i = 0; i < svs.maxclients; i++) {
-    set_host_client(svs.clients[i]);
-    if (host_client.active) {
-      SV_SendServerinfo(host_client);
+    host_state.host_client = svs.clients[i];
+    if (host_state.host_client.active) {
+      SV_SendServerinfo(host_state.host_client);
     }
   }
 

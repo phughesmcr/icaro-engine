@@ -3,19 +3,7 @@ import {
   sizebuf_t,
   SZ_Alloc,
 } from "../src/core/common.js";
-import {
-  edict_t,
-  pr_fielddefs,
-  pr_global_struct,
-  PR_SetFieldDefs,
-  PR_SetGlobalStruct,
-  PR_SetProgs,
-  PR_SetStringsData,
-  PR_SetSV,
-  pr_strings_data,
-  progs,
-  sv as progs_sv,
-} from "../src/core/progs.js";
+import { edict_t, PR_SetStringsData } from "../src/core/progs.js";
 import {
   DEFAULT_VIEWHEIGHT,
   SU_ITEMS,
@@ -23,24 +11,18 @@ import {
   svc_clientdata,
   svc_sound,
 } from "../src/games/quake/protocol.js";
-import {
-  client_t,
-  host_client,
-  set_host_client,
-  sv,
-  svs,
-} from "../src/games/quake/server.js";
-import {
-  net_activeconnections,
-  set_net_activeconnections,
-} from "../src/core/net.js";
+import { client_t, sv, svs } from "../src/games/quake/server.ts";
+import { net_state } from "../src/core/net_state.ts";
 import { GetEdictFieldValue } from "../src/core/pr_edict.js";
-import { sv_player, SV_SetPlayer } from "../src/games/quake/sv_phys.js";
+import "../src/games/quake/sv_phys.js";
 import {
   SV_DropClient,
   SV_StartSound,
   SV_WriteClientdataToMessage,
 } from "../src/games/quake/sv_main.js";
+import { server_context } from "../src/core/server_context.ts";
+import { host_state } from "../src/games/quake/host_state.ts";
+import { qcvm } from "../src/core/progs_state.ts";
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {
@@ -49,7 +31,7 @@ function assertEqual(actual, expected, message) {
 }
 
 Deno.test("SV_StartSound encodes the source edict index", () => {
-  const oldProgsSV = progs_sv;
+  const oldProgsSV = server_context.sv;
   const oldNumEdicts = sv.num_edicts;
   const oldMaxEdicts = sv.max_edicts;
   const oldSound1 = sv.sound_precache[1];
@@ -61,7 +43,7 @@ Deno.test("SV_StartSound encodes the source edict index", () => {
   const oldDatagramOverflowed = sv.datagram.overflowed;
 
   try {
-    PR_SetSV(sv);
+    server_context.sv = sv;
     sv.num_edicts = 8;
     sv.max_edicts = 600;
     sv.sound_precache[1] = "test/entity.wav";
@@ -84,7 +66,7 @@ Deno.test("SV_StartSound encodes the source edict index", () => {
     assertEqual(packedChannel & 7, 3, "encoded sound channel");
     assertEqual(data[4], 1, "sound precache index");
   } finally {
-    PR_SetSV(oldProgsSV);
+    server_context.sv = oldProgsSV;
     sv.num_edicts = oldNumEdicts;
     sv.max_edicts = oldMaxEdicts;
     sv.sound_precache[1] = oldSound1;
@@ -100,7 +82,7 @@ Deno.test("SV_StartSound encodes the source edict index", () => {
 function writeAndReadItems(ent) {
   const msg = new sizebuf_t();
   SZ_Alloc(msg, 64);
-  SV_SetPlayer(ent);
+  host_state.sv_player = ent;
   SV_WriteClientdataToMessage(ent, msg);
 
   const view = new DataView(msg.data.buffer, msg.data.byteOffset, msg.cursize);
@@ -111,11 +93,11 @@ function writeAndReadItems(ent) {
 }
 
 Deno.test("SV_WriteClientdataToMessage packs an optional items2 field", () => {
-  const oldProgs = progs;
-  const oldFieldDefs = pr_fielddefs;
-  const oldGlobalStruct = pr_global_struct;
-  const oldStringsData = pr_strings_data;
-  const oldPlayer = sv_player;
+  const oldProgs = qcvm.progs;
+  const oldFieldDefs = qcvm.pr_fielddefs;
+  const oldGlobalStruct = qcvm.pr_global_struct;
+  const oldStringsData = qcvm.pr_strings_data;
+  const oldPlayer = host_state.sv_player;
   const items2Offset = 105;
   const ent = new edict_t(1, items2Offset + 1);
 
@@ -123,10 +105,10 @@ Deno.test("SV_WriteClientdataToMessage packs an optional items2 field", () => {
   ent.v.view_ofs[2] = DEFAULT_VIEWHEIGHT;
 
   try {
-    PR_SetProgs({ numfielddefs: 1 });
-    PR_SetFieldDefs([{ ofs: items2Offset, s_name: 1 }]);
+    qcvm.progs = { numfielddefs: 1 };
+    qcvm.pr_fielddefs = [{ ofs: items2Offset, s_name: 1 }];
     PR_SetStringsData(new TextEncoder().encode("\0items2\0"));
-    PR_SetGlobalStruct({ serverflags: 5 });
+    qcvm.pr_global_struct = { serverflags: 5 };
 
     GetEdictFieldValue(ent, "__items2_initial_evict_a");
     GetEdictFieldValue(ent, "__items2_initial_evict_b");
@@ -138,8 +120,8 @@ Deno.test("SV_WriteClientdataToMessage packs an optional items2 field", () => {
 
     GetEdictFieldValue(ent, "__items2_present_evict_a");
     GetEdictFieldValue(ent, "__items2_present_evict_b");
-    PR_SetProgs({ numfielddefs: 0 });
-    PR_SetFieldDefs([]);
+    qcvm.progs = { numfielddefs: 0 };
+    qcvm.pr_fielddefs = [];
     assertEqual(
       writeAndReadItems(ent),
       0x50123456,
@@ -148,19 +130,19 @@ Deno.test("SV_WriteClientdataToMessage packs an optional items2 field", () => {
   } finally {
     GetEdictFieldValue(ent, "__items2_absent_evict_a");
     GetEdictFieldValue(ent, "__items2_absent_evict_b");
-    PR_SetProgs(oldProgs);
-    PR_SetFieldDefs(oldFieldDefs);
-    PR_SetGlobalStruct(oldGlobalStruct);
+    qcvm.progs = oldProgs;
+    qcvm.pr_fielddefs = oldFieldDefs;
+    qcvm.pr_global_struct = oldGlobalStruct;
     PR_SetStringsData(oldStringsData);
-    SV_SetPlayer(oldPlayer);
+    host_state.sv_player = oldPlayer;
   }
 });
 
 Deno.test("SV_DropClient logs the removal with Sys_Printf, as WinQuake's host.c does", () => {
-  const oldHostClient = host_client;
+  const oldHostClient = host_state.host_client;
   const oldClients = svs.clients;
   const oldMaxclients = svs.maxclients;
-  const oldConnections = net_activeconnections;
+  const oldConnections = net_state.net_activeconnections;
   const oldLog = console.log;
   const logged = [];
   const printed = [];
@@ -171,8 +153,8 @@ Deno.test("SV_DropClient logs the removal with Sys_Printf, as WinQuake's host.c 
     client.name = "100%s";
     svs.clients = [client];
     svs.maxclients = 1;
-    set_host_client(client);
-    set_net_activeconnections(1);
+    host_state.host_client = client;
+    net_state.net_activeconnections = 1;
     Con_SetPrintFunctions((fmt) => printed.push(String(fmt)), () => {});
     console.log = (line) => logged.push(line);
 
@@ -182,8 +164,8 @@ Deno.test("SV_DropClient logs the removal with Sys_Printf, as WinQuake's host.c 
     Con_SetPrintFunctions(null, null);
     svs.clients = oldClients;
     svs.maxclients = oldMaxclients;
-    set_host_client(oldHostClient);
-    set_net_activeconnections(oldConnections);
+    host_state.host_client = oldHostClient;
+    net_state.net_activeconnections = oldConnections;
   }
 
   assertEqual(logged.join("|"), "Client 100%s removed\n", "system log");

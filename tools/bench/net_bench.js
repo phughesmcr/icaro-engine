@@ -21,6 +21,7 @@ import {
 import { COM_InitArgv, LOC_Init } from "../../src/core/common.js";
 import { Cbuf_Init, Cmd_Init } from "../../src/core/cmd.js";
 import { Host_InitCommands } from "../../src/games/quake/host_cmd.js";
+import { quakeGame } from "../../src/games/quake/game.js";
 import {
   campaign,
   coop,
@@ -37,7 +38,6 @@ import {
   EDICT_NUM,
   EDICT_TO_PROG,
   PR_GetString,
-  pr_global_struct,
 } from "../../src/core/progs.js";
 import {
   SV_ClearDatagram,
@@ -46,22 +46,17 @@ import {
   SV_SendClientMessages,
   SV_SpawnServer,
 } from "../../src/games/quake/sv_main.js";
-import { SV_Physics, SV_SetFrametime } from "../../src/games/quake/sv_phys.js";
+import { SV_Physics } from "../../src/games/quake/sv_phys.js";
 import { SV_RunClients } from "../../src/games/quake/sv_user.js";
 import {
   SV_LinkEdict,
   SV_TestEntityPosition,
 } from "../../src/games/quake/world.js";
-import {
-  client_t,
-  set_host_client,
-  sv,
-  svs,
-} from "../../src/games/quake/server.js";
+import { client_t, sv, svs } from "../../src/games/quake/server.ts";
 import { MAX_NET_DRIVERS, net_drivers } from "../../src/core/net.js";
 import {
   Mod_Init,
-  Mod_SetRendererHooks,
+  Mod_RegisterUploader,
   R_InitTextures,
 } from "../../src/core/gl_model.js";
 import {
@@ -70,6 +65,9 @@ import {
   GD_ID1_DIR,
   GD_PAK_PATH,
 } from "../../server/game_data.js";
+import { host_state, host_timing } from "../../src/games/quake/host_state.ts";
+import { qcvm } from "../../src/core/progs_state.ts";
+import { msg_state } from "../../src/core/msg_state.ts";
 
 const args = Deno.args;
 const CLIENT = !args.includes("-noclient");
@@ -115,9 +113,9 @@ console.log = () => {};
 COM_InitArgv(["bench", ...gameFlags]);
 Memory_Init();
 Cbuf_Init();
-Cmd_Init();
-Host_InitCommands();
-PR_Init();
+Cmd_Init(quakeGame.defaultCfg);
+Host_InitCommands(quakeGame);
+PR_Init(quakeGame.progs);
 Mod_Init();
 R_InitTextures();
 SV_Init();
@@ -295,15 +293,15 @@ function connectClients() {
       impulse: 0,
       msec: 0,
     };
-    set_host_client(client);
+    host_state.host_client = client;
     const ent = client.edict;
     ent.clearFields();
     ent.v.colormap = i + 1;
     ent.v.team = (i & 3) + 1;
-    pr_global_struct.time = sv.time;
-    pr_global_struct.self = EDICT_TO_PROG(ent);
-    PR_ExecuteProgram(pr_global_struct.ClientConnect);
-    PR_ExecuteProgram(pr_global_struct.PutClientInServer);
+    qcvm.pr_global_struct.time = sv.time;
+    qcvm.pr_global_struct.self = EDICT_TO_PROG(ent);
+    PR_ExecuteProgram(qcvm.pr_global_struct.ClientConnect);
+    PR_ExecuteProgram(qcvm.pr_global_struct.PutClientInServer);
   }
 }
 
@@ -325,7 +323,7 @@ function driveClients(frame) {
 // Client half: parse the datagrams client 0 was sent, then replay commands
 let C = null;
 async function initClient() {
-  await import("../../src/core/gl_rsurf.js"); // the client graph's safe import order
+  await import("../../src/render/gl_rsurf.js"); // the client graph's safe import order
   C = {
     parse: await import("../../src/games/quake/cl_parse.js"),
     client: await import("../../src/games/quake/client.js"),
@@ -337,7 +335,7 @@ async function initClient() {
   msg.data = new Uint8Array(65536);
   msg.maxsize = 65536;
   C.msg = msg;
-  C.common.COM_SetNetMessage(msg);
+  msg_state.net_message = msg;
   C.pred.CL_InitPrediction(); // cvars and the pmove box hull
 }
 
@@ -345,7 +343,7 @@ if (CLIENT) {
   await initClient();
   // Keep server spawns CPU-only so Three.js DataTexture UUID generation
   // doesn't consume Math.random() from the seeded PRNG during SV_SpawnServer.
-  Mod_SetRendererHooks(null);
+  Mod_RegisterUploader(null);
 }
 
 const PRED_CALLS = Number(arg("-predcalls", "2000"));
@@ -499,7 +497,7 @@ for (const spec of MAPS) {
     if (sv.active !== true) {
       throw new Error("could not spawn " + map);
     }
-    SV_SetFrametime(0.1);
+    host_timing.host_frametime = 0.1;
 
     connectClients();
     placeClients();

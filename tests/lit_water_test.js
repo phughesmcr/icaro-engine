@@ -1,16 +1,19 @@
+import { r_state } from "../src/render/r_state.ts";
 // Lit water (QuakeSpasm/Ironwail Mod_LoadFaces haslitwater, r_litwater): a
 // liquid face without TEX_SPECIAL keeps its extents and gets a lightmap, and
 // is drawn with it while r_litwater is on. Every map here is synthetic:
 // commercial data must never be committed.
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-const gl_rsurf = await import("../src/core/gl_rsurf.js");
-const gl_rmain = await import("../src/core/gl_rmain.js");
+const gl_rsurf = await import("../src/render/gl_rsurf.js");
+const gl_rmain = await import("../src/render/gl_rmain.js");
 const gl_model = await import("../src/core/gl_model.js");
 const bspfile = await import("../src/core/bspfile.ts");
 const { cl } = await import("../src/games/quake/client.js");
 const { COM_AddPack } = await import("../src/core/pak.js");
 const { writeMap, smallMap } = await import("./synthetic_bsp.js");
+const { TR_BindClient } = await import("./render_bind.js");
+TR_BindClient();
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {
@@ -106,7 +109,7 @@ Deno.test("r_litwater draws lit water with its lightmap, else fullbright", () =>
   const oldWorldmodel = cl.worldmodel;
   const oldModels = cl.model_precache.slice();
   const oldLitWater = gl_rsurf.r_litwater.value;
-  const oldFrame = gl_rmain.r_framecount;
+  const oldFrame = r_state.r_framecount;
   const mod = loadMap(liquidMap());
   const water = mod.surfaces[0];
   const slime = mod.surfaces[1];
@@ -183,6 +186,6 @@ Deno.test("r_litwater draws lit water with its lightmap, else fullbright", () =>
     cl.worldmodel = oldWorldmodel;
     cl.model_precache.splice(0, cl.model_precache.length, ...oldModels);
     gl_rsurf.GL_BuildLightmaps();
-    gl_rmain.set_r_framecount(oldFrame);
+    r_state.r_framecount = oldFrame;
   }
 });

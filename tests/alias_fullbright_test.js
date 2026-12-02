@@ -2,14 +2,16 @@
 // fullbright palette entries keep their colour in the skin and show unlit
 // through AliasMaterial's TSL NodeMaterial graph.
 
-await import("../src/core/gl_rsurf.js");
+await import("../src/render/gl_rsurf.js");
 
 const THREE = await import("three");
 const gl_model = await import("../src/core/gl_model.js");
-const gl_mesh = await import("../src/core/gl_mesh.js");
+const gl_mesh = await import("../src/render/gl_mesh.js");
 const { entity_t } = await import("../src/games/quake/client.js");
 const { COM_AddPack } = await import("../src/core/pak.js");
 const { d_8to24table, vid } = await import("../src/platform/browser/vid.js");
+const { TR_BindClient } = await import("./render_bind.js");
+TR_BindClient();
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

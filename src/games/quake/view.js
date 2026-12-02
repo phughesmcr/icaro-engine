@@ -1,17 +1,14 @@
 // Ported from: WinQuake/view.c -- player eye positioning
 
+import { SERVER_OK, URL_SAFE } from "../../platform/trust.ts";
 import {
-  IT_INVISIBILITY,
-  IT_INVULNERABILITY,
-  IT_QUAD,
-  IT_SUIT,
   PITCH,
   ROLL,
   STAT_HEALTH,
   STAT_WEAPON,
   STAT_WEAPONFRAME,
   YAW,
-} from "./quakedef.js";
+} from "../../core/engine_defs.ts";
 import { MSG_ReadByte, MSG_ReadCoord } from "../../core/common.js";
 import { Cmd_AddCommand, Cmd_Argv } from "../../core/cmd.js";
 import {
@@ -30,9 +27,8 @@ import {
   VectorNormalize,
   VectorSubtract,
 } from "../../core/mathlib.ts";
-import { host_frametime, sv } from "./host.js";
-import { noclip_anglehack } from "./host_cmd.js";
-import { r_refdef, R_SetViewHooks } from "../../core/render.js";
+import { sv } from "./host.js";
+import { r_refdef } from "../../core/render.js";
 import {
   cl,
   cl_entities,
@@ -43,25 +39,24 @@ import {
   CSHIFT_POWERUP,
   NUM_CSHIFTS,
 } from "./client.js";
-import { cl_forwardspeed } from "./cl_input.js";
-import { R_RenderView } from "../../core/gl_rmain.js";
-import { R_PushDlights } from "../../core/gl_rlight.js";
-import { con_forcedup } from "../../core/console.js";
-import { scr_viewsize } from "./gl_screen.js";
+import { cl_forwardspeed } from "./cl_shared.js";
+import { Fog_FillFrame } from "../../core/gl_fog.js";
+import { con_state } from "../../core/con_state.ts";
+import { scr_viewsize } from "./scr_state.ts";
+import { game_client_state } from "../../core/game_client.ts";
 import {
   CL_GetPredictedPlayer,
   CL_GetValidSequence,
   cl_nopred,
-  cl_prediction_active,
   cl_simangles,
-  cl_simonground,
   cl_simorg,
   cl_simvel,
 } from "./cl_pred.js";
-import { PF_NOCLIP } from "./protocol.js";
+import { PF_NOCLIP } from "../../core/protocol_defs.ts";
 import { isXRActive } from "../../platform/vid_state.ts";
 import { INPUT_RegisterPort } from "../../platform/input_port.ts";
-import { v_blend } from "../../core/glquake.js";
+import { cl_frame, v_blend } from "./cl_frame.js";
+import { cl_state } from "./cl_state.ts";
 
 export { v_blend };
 
@@ -81,15 +76,16 @@ const scr_ofsy = new cvar_t("scr_ofsy", "0", false);
 const scr_ofsz = new cvar_t("scr_ofsz", "0", false);
 
 import { cl_rollangle, cl_rollspeed, V_CalcRoll } from "./v_roll.js";
+import { host_state, host_timing } from "./host_state.ts";
 export { cl_rollangle, cl_rollspeed, V_CalcRoll };
 
-const cl_bob = new cvar_t("cl_bob", "0.02", false);
-const cl_bobcycle = new cvar_t("cl_bobcycle", "0.6", false);
-const cl_bobup = new cvar_t("cl_bobup", "0.5", false);
+const cl_bob = new cvar_t("cl_bob", "0.02", false, false, URL_SAFE);
+const cl_bobcycle = new cvar_t("cl_bobcycle", "0.6", false, false, URL_SAFE);
+const cl_bobup = new cvar_t("cl_bobup", "0.5", false, false, URL_SAFE);
 
-const v_kicktime = new cvar_t("v_kicktime", "0.5", false);
-const v_kickroll = new cvar_t("v_kickroll", "0.6", false);
-const v_kickpitch = new cvar_t("v_kickpitch", "0.6", false);
+const v_kicktime = new cvar_t("v_kicktime", "0.5", false, false, URL_SAFE);
+const v_kickroll = new cvar_t("v_kickroll", "0.6", false, false, URL_SAFE);
+const v_kickpitch = new cvar_t("v_kickpitch", "0.6", false, false, URL_SAFE);
 
 const v_iyaw_cycle = new cvar_t("v_iyaw_cycle", "2", false);
 const v_iroll_cycle = new cvar_t("v_iroll_cycle", "0.5", false);
@@ -98,33 +94,47 @@ const v_iyaw_level = new cvar_t("v_iyaw_level", "0.3", false);
 const v_iroll_level = new cvar_t("v_iroll_level", "0.1", false);
 const v_ipitch_level = new cvar_t("v_ipitch_level", "0.3", false);
 
-const v_idlescale = new cvar_t("v_idlescale", "0", false);
+const v_idlescale = new cvar_t("v_idlescale", "0", false, false, URL_SAFE);
 
-export const crosshair = new cvar_t("crosshair", "0", true); // view.c: "0", archived
+export const crosshair = new cvar_t("crosshair", "0", true, false, URL_SAFE); // view.c: "0", archived
 export const cl_crossx = new cvar_t("cl_crossx", "0", false);
 export const cl_crossy = new cvar_t("cl_crossy", "0", false);
 
-const gl_cshiftpercent = new cvar_t("gl_cshiftpercent", "100", false);
+const gl_cshiftpercent = new cvar_t(
+  "gl_cshiftpercent",
+  "100",
+  false,
+  false,
+  URL_SAFE,
+);
 // QuakeSpasm: per-type percentages, applied on top of gl_cshiftpercent
 const gl_cshiftpercent_contents = new cvar_t(
   "gl_cshiftpercent_contents",
   "100",
   false,
+  false,
+  URL_SAFE,
 );
 const gl_cshiftpercent_damage = new cvar_t(
   "gl_cshiftpercent_damage",
   "100",
   false,
+  false,
+  URL_SAFE,
 );
 const gl_cshiftpercent_bonus = new cvar_t(
   "gl_cshiftpercent_bonus",
   "100",
   false,
+  false,
+  URL_SAFE,
 );
 const gl_cshiftpercent_powerup = new cvar_t(
   "gl_cshiftpercent_powerup",
   "100",
   false,
+  false,
+  URL_SAFE,
 );
 // indexed by CSHIFT_CONTENTS, CSHIFT_DAMAGE, CSHIFT_BONUS, CSHIFT_POWERUP
 const cshiftpercent_cvars = [
@@ -136,10 +146,16 @@ const cshiftpercent_cvars = [
 
 // FitzQuake/Ironwail v_gunkick: 0 no kick, 1 id's kick, 2 kick lerped
 // between server updates. Ironwail defaults to 2; 1 keeps id's behaviour.
-export const v_gunkick = new cvar_t("v_gunkick", "1", true); //johnfitz
+export const v_gunkick = new cvar_t("v_gunkick", "1", true, false, URL_SAFE); //johnfitz
 // QuakeSpasm/Ironwail (from MarkV): 1 keeps id's gun position fudging below.
 // Deviation: they default it to 0, which drops the fudge; 1 keeps id's view.
-export const r_viewmodel_quake = new cvar_t("r_viewmodel_quake", "1", true);
+export const r_viewmodel_quake = new cvar_t(
+  "r_viewmodel_quake",
+  "1",
+  true,
+  false,
+  URL_SAFE,
+);
 
 //johnfitz -- copied from cl.punchangle. 0 is current, 1 is previous value.
 // Never the same unless the map just loaded. v_punchtime is Ironwail's
@@ -176,7 +192,7 @@ const _calcrefdef_angles = new Float32Array(3);
  */
 export function V_UsePrediction() {
   return (sv.active === false) && (cls.demoplayback === false) &&
-    (cl_nopred.value === 0) && cl_prediction_active;
+    (cl_nopred.value === 0) && cl_state.cl_prediction_active;
 }
 
 // V_CalcBob
@@ -222,11 +238,11 @@ export function V_CalcBob() {
   }
 
   // QuakeWorld: when in air, keep returning old bob value
-  if (cl_simonground === -1) {
+  if (cl_state.cl_simonground === -1) {
     return _bob;
   }
 
-  _bobtime += host_frametime;
+  _bobtime += host_timing.host_frametime;
   let cycle = _bobtime -
     ((_bobtime / cl_bobcycle.value) | 0) * cl_bobcycle.value;
   cycle /= cl_bobcycle.value;
@@ -250,8 +266,14 @@ export function V_CalcBob() {
   return _bob;
 }
 
-const v_centermove = new cvar_t("v_centermove", "0.15", false);
-const v_centerspeed = new cvar_t("v_centerspeed", "500");
+const v_centermove = new cvar_t("v_centermove", "0.15", false, false, URL_SAFE);
+const v_centerspeed = new cvar_t(
+  "v_centerspeed",
+  "500",
+  false,
+  false,
+  URL_SAFE,
+);
 
 export function V_StartPitchDrift() {
   if (cl.laststop === cl.time) {
@@ -333,7 +355,7 @@ export function V_StopPitchDrift() {
  * lookspring is non 0, or when
  */
 function V_DriftPitch() {
-  if (noclip_anglehack || !cl.onground || cls.demoplayback) {
+  if (host_state.noclip_anglehack || !cl.onground || cls.demoplayback) {
     cl.driftmove = 0;
     cl.pitchvel = 0;
     return;
@@ -344,7 +366,7 @@ function V_DriftPitch() {
     if (Math.abs(cl.cmd.forwardmove) < cl_forwardspeed.value) {
       cl.driftmove = 0;
     } else {
-      cl.driftmove += host_frametime;
+      cl.driftmove += host_timing.host_frametime;
     }
 
     if (cl.driftmove > v_centermove.value) {
@@ -361,8 +383,8 @@ function V_DriftPitch() {
     return;
   }
 
-  let move = host_frametime * cl.pitchvel;
-  cl.pitchvel += host_frametime * v_centerspeed.value;
+  let move = host_timing.host_frametime * cl.pitchvel;
+  cl.pitchvel += host_timing.host_frametime * v_centerspeed.value;
 
   if (delta > 0) {
     if (move > delta) {
@@ -388,9 +410,9 @@ export const cshift_water = { destcolor: [130, 80, 50], percent: 128 };
 export const cshift_slime = { destcolor: [0, 25, 5], percent: 150 };
 export const cshift_lava = { destcolor: [255, 80, 0], percent: 150 };
 
-export const v_gamma = new cvar_t("gamma", "1", true);
+export const v_gamma = new cvar_t("gamma", "1", true, false, URL_SAFE);
 /** QuakeSpasm gl_vidsdl.c vid_contrast; gl_gamma.js applies both. */
-export const v_contrast = new cvar_t("contrast", "1", true);
+export const v_contrast = new cvar_t("contrast", "1", true, false, URL_SAFE);
 
 const gammatable = new Uint8Array(256);
 
@@ -547,27 +569,14 @@ export function V_SetContentsColor(contents) {
   }
 }
 
+/**
+ * view.c V_CalcPowerupCshift. The item bits' tints are the game's
+ * (GameClient.powerupCshift; Quake: cl_game.js).
+ */
 function V_CalcPowerupCshift() {
-  if (cl.items & IT_QUAD) {
-    cl.cshifts[CSHIFT_POWERUP].destcolor[0] = 0;
-    cl.cshifts[CSHIFT_POWERUP].destcolor[1] = 0;
-    cl.cshifts[CSHIFT_POWERUP].destcolor[2] = 255;
-    cl.cshifts[CSHIFT_POWERUP].percent = 30;
-  } else if (cl.items & IT_SUIT) {
-    cl.cshifts[CSHIFT_POWERUP].destcolor[0] = 0;
-    cl.cshifts[CSHIFT_POWERUP].destcolor[1] = 255;
-    cl.cshifts[CSHIFT_POWERUP].destcolor[2] = 0;
-    cl.cshifts[CSHIFT_POWERUP].percent = 20;
-  } else if (cl.items & IT_INVISIBILITY) {
-    cl.cshifts[CSHIFT_POWERUP].destcolor[0] = 100;
-    cl.cshifts[CSHIFT_POWERUP].destcolor[1] = 100;
-    cl.cshifts[CSHIFT_POWERUP].destcolor[2] = 100;
-    cl.cshifts[CSHIFT_POWERUP].percent = 100;
-  } else if (cl.items & IT_INVULNERABILITY) {
-    cl.cshifts[CSHIFT_POWERUP].destcolor[0] = 255;
-    cl.cshifts[CSHIFT_POWERUP].destcolor[1] = 255;
-    cl.cshifts[CSHIFT_POWERUP].destcolor[2] = 0;
-    cl.cshifts[CSHIFT_POWERUP].percent = 30;
+  const client = game_client_state.client;
+  if (client !== null) {
+    client.powerupCshift(cl.items, cl.cshifts[CSHIFT_POWERUP]);
   } else {
     cl.cshifts[CSHIFT_POWERUP].percent = 0;
   }
@@ -630,13 +639,13 @@ export function V_UpdatePalette() {
   }
 
   // drop the damage value
-  cl.cshifts[CSHIFT_DAMAGE].percent -= host_frametime * 150;
+  cl.cshifts[CSHIFT_DAMAGE].percent -= host_timing.host_frametime * 150;
   if (cl.cshifts[CSHIFT_DAMAGE].percent <= 0) {
     cl.cshifts[CSHIFT_DAMAGE].percent = 0;
   }
 
   // drop the bonus value
-  cl.cshifts[CSHIFT_BONUS].percent -= host_frametime * 100;
+  cl.cshifts[CSHIFT_BONUS].percent -= host_timing.host_frametime * 100;
   if (cl.cshifts[CSHIFT_BONUS].percent <= 0) {
     cl.cshifts[CSHIFT_BONUS].percent = 0;
   }
@@ -681,7 +690,7 @@ function CalcGunAngle() {
   if (pitch < -10) {
     pitch = -10;
   }
-  const move = host_frametime * 20;
+  const move = host_timing.host_frametime * 20;
   if (yaw > _gun_oldyaw) {
     if (_gun_oldyaw + move < yaw) {
       yaw = _gun_oldyaw + move;
@@ -769,7 +778,7 @@ export function V_CalcViewRoll() {
       r_refdef.viewangles[PITCH] += v_dmg_time / v_kicktime.value * v_dmg_pitch;
     }
 
-    v_dmg_time -= host_frametime;
+    v_dmg_time -= host_timing.host_frametime;
   }
 
   if (xr === false && cl.stats[STAT_HEALTH] <= 0) {
@@ -817,7 +826,7 @@ let _oldz = 0;
  * process runs the server, else PF_NOCLIP from its last svc_playerinfo.
  */
 function V_InNoclip() {
-  if (noclip_anglehack) {
+  if (host_state.noclip_anglehack) {
     return true;
   }
 
@@ -935,7 +944,9 @@ export function V_CalcRefdef() {
   // no smoothing in noclip, where FL_ONGROUND stays set and flying up
   // lagged the view. Ironwail tests noclip_anglehack, which is only set
   // where the server runs, so also check the view player's PF_NOCLIP.
-  const onGround = usePrediction ? (cl_simonground !== -1) : cl.onground;
+  const onGround = usePrediction ?
+    (cl_state.cl_simonground !== -1) :
+    cl.onground;
   if (V_InNoclip() === false && onGround && playerorg[2] - _oldz > 0) {
     let steptime = cl.time - cl.oldtime;
     if (steptime < 0) {
@@ -961,11 +972,24 @@ export function V_CalcRefdef() {
 }
 
 /**
+ * gl_rmain.c R_DrawViewModel's client-side gates (decision 7): no viewmodel
+ * in chase view, while the game's items hide it (Quake: invisibility,
+ * GameClient.hidesViewModel), or once dead. The renderer reads the
+ * answer from RenderFrame.drawviewmodel.
+ */
+export function V_DrawViewModel() {
+  const client = game_client_state.client;
+  return Cvar_VariableValue("chase_active") === 0 &&
+    (client === null || !client.hidesViewModel(cl.items)) &&
+    cl.stats[STAT_HEALTH] > 0;
+}
+
+/**
  * The player's clipping box goes from (-16 -16 -24) to (16 16 32) from
  * the entity origin, so any view position inside that will be valid
  */
 export function V_RenderView() {
-  if (con_forcedup) {
+  if (con_state.con_forcedup) {
     return;
   }
 
@@ -985,13 +1009,36 @@ export function V_RenderView() {
     }
   }
 
-  R_PushDlights(cl);
-  R_RenderView();
+  if (cl_state.cl_renderer === null) return;
+
+  // The renderer reads these from the frame, not from client state
+  // (docs/engine-interfaces.md 2.1)
+  cl_frame.drawviewmodel = V_DrawViewModel();
+  cl_frame.v_gamma = v_gamma.value;
+  cl_frame.v_contrast = v_contrast.value;
+  Fog_FillFrame();
+
+  // gl_rmain.c R_SetupFrame finds the view leaf and calls V_SetContentsColor
+  // and V_CalcBlend; through the port the renderer returns the leaf's
+  // contents and the client runs them. 0 means R_RenderView will return
+  // early (r_norefresh, no world), which left the blend alone before too.
+  // Deviation (engine-interfaces 4.5): the two calls now run before
+  // R_AnimateLight and the r_framecount increment, not after.
+  const contents = cl_state.cl_renderer.beginView(r_refdef.vieworg);
+  if (contents !== 0) {
+    V_SetContentsColor(contents);
+    V_CalcBlend();
+  }
+
+  // R_PushDlights then R_RenderView, which returns early on refused frames
+  cl_state.cl_renderer.renderView(cl_frame);
 }
 
 export function V_Init() {
-  Cmd_AddCommand("v_cshift", V_cshift_f);
-  Cmd_AddCommand("bf", V_BonusFlash_f);
+  // SERVER_OK: AD, Copper t_void.qc, Alkaline and progs_dump cshift.qc
+  Cmd_AddCommand("v_cshift", V_cshift_f, SERVER_OK);
+  // SERVER_OK: quakec items.qc and every mod: bonus flash on pickup
+  Cmd_AddCommand("bf", V_BonusFlash_f, SERVER_OK);
   Cmd_AddCommand("centerview", V_StartPitchDrift);
 
   Cvar_RegisterVariable(lcd_x);
@@ -1042,12 +1089,5 @@ export function V_Init() {
     _Chase_Update = mod.Chase_Update;
   });
 }
-
-R_SetViewHooks({
-  v_gamma,
-  v_contrast,
-  V_CalcBlend,
-  V_SetContentsColor,
-});
 
 INPUT_RegisterPort({ vStopPitchDrift: V_StopPitchDrift });

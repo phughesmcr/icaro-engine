@@ -7,13 +7,16 @@ import {
   _Host_FilterTime,
   _Host_NetFrame,
   host_maxfps,
-  host_netframetime,
   host_timescale,
 } from "../src/games/quake/host.js";
 import {
   CL_GetFrame,
   CL_GetOutgoingSequence,
 } from "../src/games/quake/cl_pred.js";
+import { host_timing } from "../src/games/quake/host_state.ts";
+// cl_main.js registers the input port; the client's lower modules no longer
+// import it (CL_Host_Register does)
+import "../src/games/quake/cl_main.js";
 
 function assertNear(actual, expected, epsilon, message) {
   if (
@@ -70,12 +73,14 @@ Deno.test("a timescaled hitch is predicted for its whole length, past 255 ms", (
   withConnected(() => {
     setCvar(host_timescale, 4);
     const msec = sendFrame(0.25); // Ironwail adds at most 0.2 real seconds
-    if (host_netframetime <= 0.5) {
-      throw new Error(`tick ${host_netframetime}: expected a long scaled tick`);
+    if (host_timing.host_netframetime <= 0.5) {
+      throw new Error(
+        `tick ${host_timing.host_netframetime}: expected a long scaled tick`,
+      );
     }
     assertNear(
       msec,
-      host_netframetime * 1000,
+      host_timing.host_netframetime * 1000,
       1e-6,
       "prediction runs the tick the server runs",
     );

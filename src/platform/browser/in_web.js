@@ -1,6 +1,7 @@
 // Ported from: WinQuake/in_win.c, WinQuake/input.h -- browser input system
 // Adapted for web: uses Pointer Lock API for mouse, DOM keyboard events
 
+import { URL_SAFE } from "../trust.ts";
 import {
   input_port,
   INPUT_RegisterDriver,
@@ -263,6 +264,7 @@ const in_rawmouse = {
   string: "0",
   value: 0,
   archive: true,
+  flags: URL_SAFE,
 };
 // Set once the browser rejects unadjustedMovement: later locks don't ask
 let rawMouseUnsupported = false;
@@ -845,11 +847,21 @@ function GP_Poll(cmd) {
 }
 
 // cvars (matching in_win.c)
-const m_filter = { name: "m_filter", string: "0", value: 0 };
+const m_filter = { name: "m_filter", string: "0", value: 0, flags: URL_SAFE };
 // Gamepad look tuning (standard mapping right stick).
 // Defaults keep yaw/pitch even and slower than the prior hardcoded multiplier.
-const gp_look_yaw = { name: "gp_look_yaw", string: "1", value: 1 };
-const gp_look_pitch = { name: "gp_look_pitch", string: "1", value: 1 };
+const gp_look_yaw = {
+  name: "gp_look_yaw",
+  string: "1",
+  value: 1,
+  flags: URL_SAFE,
+};
+const gp_look_pitch = {
+  name: "gp_look_pitch",
+  string: "1",
+  value: 1,
+  flags: URL_SAFE,
+};
 // Stick deadzones and response curve, named as in Ironwail's in_sdl.c. The
 // defaults keep the port's old feel (per-axis deadzones of 0.15 move and
 // 0.12 look, linear response); Ironwail's are 0.175, outer 0.02 and
@@ -859,36 +871,42 @@ const joy_deadzone_look = {
   string: "0.12",
   value: 0.12,
   archive: true,
+  flags: URL_SAFE,
 };
 const joy_deadzone_move = {
   name: "joy_deadzone_move",
   string: "0.15",
   value: 0.15,
   archive: true,
+  flags: URL_SAFE,
 };
 const joy_outer_threshold_look = {
   name: "joy_outer_threshold_look",
   string: "0",
   value: 0,
   archive: true,
+  flags: URL_SAFE,
 };
 const joy_outer_threshold_move = {
   name: "joy_outer_threshold_move",
   string: "0",
   value: 0,
   archive: true,
+  flags: URL_SAFE,
 };
 const joy_exponent = {
   name: "joy_exponent",
   string: "1",
   value: 1,
   archive: true,
+  flags: URL_SAFE,
 };
 const joy_exponent_move = {
   name: "joy_exponent_move",
   string: "1",
   value: 1,
   archive: true,
+  flags: URL_SAFE,
 };
 // QuakeSpasm in_sdl.c (Ironwail dropped it): 0 ignores the gamepad
 const joy_enable = {
@@ -910,6 +928,7 @@ const xr_snapturn = {
   string: "0",
   value: 0,
   archive: true,
+  flags: URL_SAFE,
 };
 // XR smooth-turn rate at full stick deflection, degrees per second (was a fixed 2 * cl_yawspeed, 280 at its default of 140)
 const xr_turnspeed = {
@@ -917,6 +936,7 @@ const xr_turnspeed = {
   string: "280",
   value: 280,
   archive: true,
+  flags: URL_SAFE,
 };
 
 let in_initialized = false;

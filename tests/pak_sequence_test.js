@@ -1,6 +1,5 @@
 // COM_AddPakSequence: pak0.pak, pak1.pak, ... as COM_AddGameDirectory loads them
 
-import { com_modified, COM_SetModified } from "../src/core/common.js";
 import {
   COM_AddPakSequence,
   COM_EnsureFile,
@@ -8,6 +7,7 @@ import {
   COM_SetLooseFileBasePath,
   COM_SetLooseFileBasePaths,
 } from "../src/core/pak.js";
+import { com_args_state } from "../src/core/com_args_state.ts";
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {
@@ -43,7 +43,7 @@ function readText(name) {
 
 Deno.test("COM_AddPakSequence loads pak0 then pak1, pak1 first in the search path, and stops at a gap", async () => {
   const dir = await Deno.makeTempDir();
-  const wasModified = com_modified;
+  const wasModified = com_args_state.com_modified;
   try {
     await Deno.writeFile(
       dir + "/pak0.pak",
@@ -67,14 +67,14 @@ Deno.test("COM_AddPakSequence loads pak0 then pak1, pak1 first in the search pat
     assertEqual(readText("pakseq/a.txt"), "registered", "pak1 overrides pak0");
     assertEqual(readText("pakseq/b.txt"), null, "pak3 not loaded");
   } finally {
-    COM_SetModified(wasModified); // test paks are not the original pak0
+    com_args_state.com_modified = wasModified; // test paks are not the original pak0
     await Deno.remove(dir, { recursive: true });
   }
 });
 
 Deno.test("COM_AddPakSequence treats a pak1 that is not a PACK (e.g. an index.html fallback) as missing", async () => {
   const dir = await Deno.makeTempDir();
-  const wasModified = com_modified;
+  const wasModified = com_args_state.com_modified;
   try {
     await Deno.writeFile(dir + "/pak0.pak", makePak("pakseq/d.txt", "pak0"));
     await Deno.writeFile(
@@ -88,14 +88,14 @@ Deno.test("COM_AddPakSequence treats a pak1 that is not a PACK (e.g. an index.ht
     );
     assertEqual(readText("pakseq/d.txt"), "pak0", "pak0 loaded");
   } finally {
-    COM_SetModified(wasModified);
+    com_args_state.com_modified = wasModified;
     await Deno.remove(dir, { recursive: true });
   }
 });
 
 Deno.test("COM_AddPakSequence loads a URL not named pak0.pak on its own", async () => {
   const dir = await Deno.makeTempDir();
-  const wasModified = com_modified;
+  const wasModified = com_args_state.com_modified;
   try {
     await Deno.writeFile(
       dir + "/quake.pak",
@@ -113,7 +113,7 @@ Deno.test("COM_AddPakSequence loads a URL not named pak0.pak on its own", async 
     assertEqual(readText("pakseq/e.txt"), "other name", "quake.pak loaded");
     assertEqual(readText("pakseq/f.txt"), null, "no sequence probe");
   } finally {
-    COM_SetModified(wasModified);
+    com_args_state.com_modified = wasModified;
     await Deno.remove(dir, { recursive: true });
   }
 });
@@ -135,7 +135,7 @@ Deno.test("COM_AddPakSequence returns 0 when pak0 is missing", async () => {
 
 Deno.test("COM_AddPakSequence finds upper-case PAK0.PAK and PAK1.PAK, as copied from a Windows install", async () => {
   const dir = await Deno.makeTempDir();
-  const wasModified = com_modified;
+  const wasModified = com_args_state.com_modified;
   try {
     await Deno.writeFile(
       dir + "/PAK0.PAK",
@@ -152,7 +152,7 @@ Deno.test("COM_AddPakSequence finds upper-case PAK0.PAK and PAK1.PAK, as copied 
     );
     assertEqual(readText("pakseq/upper1.txt"), "upper pak1", "pak1 loaded");
   } finally {
-    COM_SetModified(wasModified);
+    com_args_state.com_modified = wasModified;
     await Deno.remove(dir, { recursive: true });
   }
 });

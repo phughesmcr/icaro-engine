@@ -1,5 +1,5 @@
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/core/gl_rsurf.js");
+await import("../src/render/gl_rsurf.js");
 
 const { sensitivity } = await import("../src/games/quake/cl_main.js");
 const cvar = await import("../src/core/cvar.js");

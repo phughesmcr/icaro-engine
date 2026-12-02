@@ -1,7 +1,8 @@
-// Ctrl+Home and PgUp limit the console backscroll by the console's height
+import { key_state } from "../src/core/key_state.ts";
+import { con_state } from "../src/core/con_state.ts"; // Ctrl+Home and PgUp limit the console backscroll by the console's height
 // on its own canvas (scr_conscale), not the automatic UI scale's screen.
 
-await import("../src/core/gl_rsurf.js");
+await import("../src/render/gl_rsurf.js");
 globalThis.window = { devicePixelRatio: 1 }; // gl_draw.js sizes the virtual screen from it
 
 const cmd = await import("../src/core/cmd.js");
@@ -35,16 +36,16 @@ con.Con_SetExternals({
 // 240-line screen, 30 text rows); scr_conscale 1 gives 480 lines, 60 rows.
 function withConsole(conscale, fn) {
   const oldScale = scr.scr_conscale.value;
-  const oldDest = keys.key_dest;
+  const oldDest = key_state.key_dest;
   try {
     scr.scr_conscale.value = conscale;
-    keys.set_key_dest(keys.key_console);
-    con.Con_SetBackscroll(0);
+    key_state.key_dest = keys.key_console;
+    con_state.con_backscroll = 0;
     fn();
   } finally {
     scr.scr_conscale.value = oldScale;
-    keys.set_key_dest(oldDest);
-    con.Con_SetBackscroll(0);
+    key_state.key_dest = oldDest;
+    con_state.con_backscroll = 0;
     keys.Key_Event(keys.K_CTRL, false);
   }
 }
@@ -59,7 +60,11 @@ function ctrlHome() {
 Deno.test("Ctrl+Home stops at the top on the automatic scale", () => {
   withConsole(0, () => {
     ctrlHome();
-    assertEqual(con.Con_GetBackscroll(), con.con_totallines - 30 - 1, "top");
+    assertEqual(
+      con_state.con_backscroll,
+      con_state.con_totallines - 30 - 1,
+      "top",
+    );
   });
 });
 
@@ -67,16 +72,16 @@ Deno.test("Ctrl+Home and PgUp stop at the top on the console canvas", () => {
   withConsole(1, () => {
     ctrlHome();
     assertEqual(
-      con.Con_GetBackscroll(),
-      con.con_totallines - 60 - 1,
+      con_state.con_backscroll,
+      con_state.con_totallines - 60 - 1,
       "Ctrl+Home: 60 rows fit",
     );
 
     keys.Key_Event(keys.K_PGUP, true);
     keys.Key_Event(keys.K_PGUP, false);
     assertEqual(
-      con.Con_GetBackscroll(),
-      con.con_totallines - 60 - 1,
+      con_state.con_backscroll,
+      con_state.con_totallines - 60 - 1,
       "PgUp clamps to the same top",
     );
   });

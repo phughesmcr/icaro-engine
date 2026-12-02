@@ -1,8 +1,9 @@
+import { msg_state } from "../src/core/msg_state.ts";
 // Host_Error, Host_EndGame and Sys_Error take printf-style arguments, as in
 // C. A lone message is left as it is, whatever % it holds.
 
 // Bootstrap the client renderer graph in its established safe import order.
-await import("../src/core/gl_rsurf.js");
+await import("../src/render/gl_rsurf.js");
 
 const { CL_ParseServerMessage } = await import(
   "../src/games/quake/cl_parse.js"
@@ -52,12 +53,12 @@ function parseServerMessage(write) {
     data: net.net_message.data,
     maxsize: net.net_message.maxsize,
     cursize: net.net_message.cursize,
-    common: common.net_message,
+    common: msg_state.net_message,
     state: cls.state,
     signon: cls.signon,
   };
   try {
-    common.COM_SetNetMessage(net.net_message); // Host_Init does this
+    msg_state.net_message = net.net_message; // Host_Init does this
     net.net_message.data = new Uint8Array(64);
     net.net_message.maxsize = 64;
     common.SZ_Clear(net.net_message);
@@ -68,7 +69,7 @@ function parseServerMessage(write) {
     net.net_message.data = saved.data;
     net.net_message.maxsize = saved.maxsize;
     net.net_message.cursize = saved.cursize;
-    common.COM_SetNetMessage(saved.common);
+    msg_state.net_message = saved.common;
     cls.state = saved.state;
     cls.signon = saved.signon;
   }

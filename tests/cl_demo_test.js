@@ -1,5 +1,6 @@
+import { msg_state } from "../src/core/msg_state.ts";
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/core/gl_rsurf.js");
+await import("../src/render/gl_rsurf.js");
 
 const common = await import("../src/core/common.js");
 const cmd = await import("../src/core/cmd.js");
@@ -29,7 +30,7 @@ function assertNear(actual, expected, message) {
 Deno.test("demo recording writes each received non-keepalive message", async () => {
   const driver = net.net_drivers[7];
   const oldGetMessage = driver.QGetMessage;
-  const oldCommonNetMessage = common.net_message;
+  const oldCommonNetMessage = msg_state.net_message;
   const oldNetData = net.net_message.data;
   const oldNetMaxsize = net.net_message.maxsize;
   const oldNetCursize = net.net_message.cursize;
@@ -70,7 +71,7 @@ Deno.test("demo recording writes each received non-keepalive message", async () 
 
   try {
     common.SZ_Alloc(net.net_message, 256);
-    common.COM_SetNetMessage(net.net_message);
+    msg_state.net_message = net.net_message;
     cls.state = ca_disconnected;
     cls.demoplayback = false;
     cls.netcon = {
@@ -149,7 +150,7 @@ Deno.test("demo recording writes each received non-keepalive message", async () 
     net.net_message.data = oldNetData;
     net.net_message.maxsize = oldNetMaxsize;
     net.net_message.cursize = oldNetCursize;
-    common.COM_SetNetMessage(oldCommonNetMessage);
+    msg_state.net_message = oldCommonNetMessage;
     cls.state = oldState;
     cls.netcon = oldNetcon;
     cls.demoplayback = oldPlayback;

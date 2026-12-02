@@ -1,9 +1,12 @@
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/core/gl_rsurf.js");
+await import("../src/render/gl_rsurf.js");
 
 const cmd = await import("../src/core/cmd.js");
 const keys = await import("../src/core/keys.js");
+import { menu_state } from "../src/games/quake/menu_state.ts";
 const menu = await import("../src/games/quake/menu.js");
+import { key_state } from "../src/core/key_state.ts";
+import { TC_BindClient } from "./client_bind.js";
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {
@@ -36,7 +39,7 @@ Deno.test("load menu discovers and opens browser save slots", () => {
     value: { devicePixelRatio: 1 },
   });
 
-  let keyDestination = keys.key_game;
+  key_state.key_dest = keys.key_game;
   let loadedSlot = null;
   const glyphs = [];
 
@@ -47,11 +50,7 @@ Deno.test("load menu discovers and opens browser save slots", () => {
       loadedSlot = cmd.Cmd_Argv(1);
     });
     menu.M_Init();
-    menu.M_SetExternals({
-      key_dest_set: (value) => {
-        keyDestination = value;
-      },
-      key_dest_get: () => keyDestination,
+    TC_BindClient({
       Draw_CachePic: () => ({ width: 0, height: 0 }),
       Draw_Character: (x, y, code) => {
         if (y === 52 && x >= 16 && x < 16 + 39 * 8) {
@@ -59,13 +58,12 @@ Deno.test("load menu discovers and opens browser save slots", () => {
         }
       },
       S_LocalSound: () => {},
-      SCR_BeginLoadingPlaque: () => {},
       IN_RequestPointerLock: () => {},
     });
 
     cmd.Cmd_ExecuteString("menu_load");
-    assertEqual(menu.m_state, menu.m_load, "load menu state");
-    assertEqual(keyDestination, keys.key_menu, "load menu key destination");
+    assertEqual(menu_state.m_state, menu.m_load, "load menu state");
+    assertEqual(key_state.key_dest, keys.key_menu, "load menu key destination");
     menu.M_Draw();
     const drawnComment = String.fromCharCode(...glyphs.slice(0, 39));
     assertEqual(drawnComment, comment.replace(/_/g, " "), "save comment text");
@@ -73,8 +71,8 @@ Deno.test("load menu discovers and opens browser save slots", () => {
     menu.M_Keydown(keys.K_ENTER);
     cmd.Cbuf_Execute();
     assertEqual(loadedSlot, "s0", "selected save slot");
-    assertEqual(menu.m_state, menu.m_none, "closed load menu state");
-    assertEqual(keyDestination, keys.key_game, "game key destination");
+    assertEqual(menu_state.m_state, menu.m_none, "closed load menu state");
+    assertEqual(key_state.key_dest, keys.key_game, "game key destination");
   } finally {
     if (oldStorageDescriptor === undefined) {
       delete globalThis.localStorage;

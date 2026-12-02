@@ -14,15 +14,13 @@ import {
 } from "../src/games/quake/protocol.js";
 import {
   client_t,
-  host_client,
   PRESPAWN_DONE,
   PRESPAWN_FLUSH,
   PRESPAWN_SIGNONBUFS,
   PRESPAWN_SIGNONMSG,
-  set_host_client,
   sv,
   svs,
-} from "../src/games/quake/server.js";
+} from "../src/games/quake/server.ts";
 import {
   SIGNON_SIZE,
   SV_CheckMovevars,
@@ -37,21 +35,11 @@ import {
   OFS_PARM2,
   OFS_PARM3,
 } from "../src/core/pr_comp.js";
-import {
-  pr_builtins,
-  pr_global_struct,
-  pr_globals_float,
-  pr_globals_int,
-  pr_numbuiltins,
-  PR_SetBuiltins,
-  PR_SetGlobalsFloat,
-  PR_SetGlobalsInt,
-  PR_SetGlobalStruct,
-  PR_SetStringsData,
-  PR_SetSV,
-  pr_strings_data,
-  sv as progs_sv,
-} from "../src/core/progs.js";
+import { PR_SetStringsData } from "../src/core/progs.js";
+import { host_state } from "../src/games/quake/host_state.ts";
+import { qcvm } from "../src/core/progs_state.ts";
+import { server_context } from "../src/core/server_context.ts";
+import { quakeGame } from "../src/games/quake/game.js";
 
 function assert(cond, message) {
   if (!cond) {
@@ -137,7 +125,7 @@ function withClient(fn) {
   const savedDriver = net.net_drivers[FAKE_DRIVER];
   const savedMaxclients = svs.maxclients;
   const savedClients = svs.clients;
-  const savedHostClient = host_client;
+  const savedHostClient = host_state.host_client;
   const rd = sv.reliable_datagram;
   const savedRd = { data: rd.data, maxsize: rd.maxsize, cursize: rd.cursize };
   const savedEdicts = sv.edicts;
@@ -176,7 +164,7 @@ function withClient(fn) {
     net.net_drivers[FAKE_DRIVER] = savedDriver;
     svs.maxclients = savedMaxclients;
     svs.clients = savedClients;
-    set_host_client(savedHostClient);
+    host_state.host_client = savedHostClient;
     rd.data = savedRd.data;
     rd.maxsize = savedRd.maxsize;
     rd.cursize = savedRd.cursize;
@@ -338,32 +326,32 @@ Deno.test("PRESPAWN_FLUSH (SV_SendServerinfo, Host_Spawn_f) flushes once", () =>
 const PF_AMBIENTSOUND = 74;
 
 Deno.test("PF_ambientsound reserves signon space before writing", () => {
-  const oldBuiltins = pr_builtins;
-  const oldNumBuiltins = pr_numbuiltins;
-  const oldGlobalStruct = pr_global_struct;
-  const oldGlobalsFloat = pr_globals_float;
-  const oldGlobalsInt = pr_globals_int;
-  const oldStrings = pr_strings_data;
-  const oldProgsSV = progs_sv;
+  const oldBuiltins = qcvm.pr_builtins;
+  const oldNumBuiltins = qcvm.pr_numbuiltins;
+  const oldGlobalStruct = qcvm.pr_global_struct;
+  const oldGlobalsFloat = qcvm.pr_globals_float;
+  const oldGlobalsInt = qcvm.pr_globals_int;
+  const oldStrings = qcvm.pr_strings_data;
+  const oldProgsSV = server_context.sv;
   const oldPrecache = sv.sound_precache;
 
   try {
     const buffer = new ArrayBuffer(64 * 4);
-    PR_SetGlobalStruct({});
-    PR_SetGlobalsFloat(new Float32Array(buffer));
-    PR_SetGlobalsInt(new Int32Array(buffer));
+    qcvm.pr_global_struct = {};
+    qcvm.pr_globals_float = new Float32Array(buffer);
+    qcvm.pr_globals_int = new Int32Array(buffer);
     PR_InitBuiltins();
-    PR_SetSV(sv);
+    server_context.sv = sv;
     PR_SetStringsData(new TextEncoder().encode("\0ambience/wind2.wav\0"));
     sv.sound_precache = ["", "ambience/wind2.wav"];
 
     withSignon(() => {
       SZ_Write(sv.signon, filler(SIGNON_SIZE - 16, 1), SIGNON_SIZE - 16);
-      pr_globals_float.set([64, 128, 32], OFS_PARM0);
-      pr_globals_int[OFS_PARM1] = 1;
-      pr_globals_float[OFS_PARM2] = 1;
-      pr_globals_float[OFS_PARM3] = 3;
-      pr_builtins[PF_AMBIENTSOUND]();
+      qcvm.pr_globals_float.set([64, 128, 32], OFS_PARM0);
+      qcvm.pr_globals_int[OFS_PARM1] = 1;
+      qcvm.pr_globals_float[OFS_PARM2] = 1;
+      qcvm.pr_globals_float[OFS_PARM3] = 3;
+      qcvm.pr_builtins[PF_AMBIENTSOUND]();
 
       assert(
         sv.num_signon_buffers === 2,
@@ -379,12 +367,13 @@ Deno.test("PF_ambientsound reserves signon space before writing", () => {
       );
     });
   } finally {
-    PR_SetBuiltins(oldBuiltins, oldNumBuiltins);
-    PR_SetGlobalStruct(oldGlobalStruct);
-    PR_SetGlobalsFloat(oldGlobalsFloat);
-    PR_SetGlobalsInt(oldGlobalsInt);
+    qcvm.pr_builtins = oldBuiltins;
+    qcvm.pr_numbuiltins = oldNumBuiltins;
+    qcvm.pr_global_struct = oldGlobalStruct;
+    qcvm.pr_globals_float = oldGlobalsFloat;
+    qcvm.pr_globals_int = oldGlobalsInt;
     PR_SetStringsData(oldStrings);
-    PR_SetSV(oldProgsSV);
+    server_context.sv = oldProgsSV;
     sv.sound_precache = oldPrecache;
   }
 });
@@ -397,7 +386,9 @@ Deno.test("SV_SendServerinfo opens with the versioned hello", () => {
   const savedEdicts = sv.edicts;
   const savedModels = sv.model_precache;
   const savedSounds = sv.sound_precache;
+  const savedGame = server_context.game;
   try {
+    server_context.game = quakeGame; // the game module supplies the profile
     const client = new client_t();
     client.message.data = client.msgbuf;
     client.message.maxsize = MAX_MSGLEN;
@@ -440,5 +431,6 @@ Deno.test("SV_SendServerinfo opens with the versioned hello", () => {
     sv.edicts = savedEdicts;
     sv.model_precache = savedModels;
     sv.sound_precache = savedSounds;
+    server_context.game = savedGame;
   }
 });

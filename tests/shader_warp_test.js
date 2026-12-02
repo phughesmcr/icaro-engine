@@ -1,14 +1,17 @@
+import { r_state } from "../src/render/r_state.ts";
 // Water turbulence and the sky scroll run in TSL NodeMaterials
 // (gl_materials.ts). These check that the TSL materials wire the shared
 // uniforms, that the turbulence expression matches gl_warp.c turbsin, and that
 // drawing a water surface sets the wrapped turbulence clock without CPU UV
 // uploads.
 
-const gl_rsurf = await import("../src/core/gl_rsurf.js");
-const gl_rmain = await import("../src/core/gl_rmain.js");
-const gl_materials = await import("../src/core/gl_materials.ts");
+const gl_rsurf = await import("../src/render/gl_rsurf.js");
+const gl_rmain = await import("../src/render/gl_rmain.js");
+const gl_materials = await import("../src/render/gl_materials.ts");
 const THREE = await import("three");
 const { cl } = await import("../src/games/quake/client.js");
+const { TR_BindClient } = await import("./render_bind.js");
+TR_BindClient();
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {
@@ -36,7 +39,7 @@ function turbTslS(os, ot, time) {
 }
 
 Deno.test("the turbulence expression matches EmitWaterPolys and turbsin", async () => {
-  const { turbsin } = await import("../src/core/gl_warp.js");
+  const { turbsin } = await import("../src/render/gl_warp.js");
   const TURBSCALE = 256.0 / (2 * Math.PI);
 
   for (const os of [0, 13.5, -200, 1024.25]) {
@@ -87,7 +90,7 @@ Deno.test("drawing a water surface sets the wrapped turbulence clock", () => {
   const oldTime = cl.time;
   const oldWorldmodel = cl.worldmodel;
   const oldModels = cl.model_precache.slice();
-  const oldFrame = gl_rmain.r_framecount;
+  const oldFrame = r_state.r_framecount;
   const geometry = {
     attributes: { uv: { needsUpdate: false } },
     morphAttributes: {},
@@ -146,6 +149,6 @@ Deno.test("drawing a water surface sets the wrapped turbulence clock", () => {
     cl.time = oldTime;
     cl.worldmodel = oldWorldmodel;
     cl.model_precache.splice(0, cl.model_precache.length, ...oldModels);
-    gl_rmain.set_r_framecount(oldFrame);
+    r_state.r_framecount = oldFrame;
   }
 });

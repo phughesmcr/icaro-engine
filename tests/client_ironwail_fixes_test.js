@@ -1,9 +1,10 @@
+import { msg_state } from "../src/core/msg_state.ts";
 // Client fixes taken from Ironwail/QuakeSpasm: the cl_bobcycle 0 guard, the
 // CL_Disconnect reset, the chase camera wall trace, CL_KeepaliveMessage, and
 // the single definition of MAX_DLIGHTS / MAX_VISEDICTS.
 
 // Bootstrap the client renderer graph in its established safe import order.
-await import("../src/core/gl_rsurf.js");
+await import("../src/render/gl_rsurf.js");
 
 const view = await import("../src/games/quake/view.js");
 const { scr_viewsize } = await import("../src/games/quake/gl_screen.js");
@@ -14,16 +15,21 @@ const { Chase_Init, Chase_Update } = await import(
 const { CL_KeepaliveMessage } = await import("../src/games/quake/cl_parse.js");
 const client = await import("../src/games/quake/client.js");
 const { cl, cls, ca_connected, ca_disconnected } = client;
-const { sv } = await import("../src/games/quake/server.js");
+const { sv } = await import("../src/games/quake/server.ts");
 const { r_refdef } = await import("../src/core/render.js");
 const { Cvar_FindVar, Cvar_Set } = await import("../src/core/cvar.js");
 const { CONTENTS_EMPTY, CONTENTS_SOLID } = await import(
   "../src/core/bspfile.ts"
 );
-const gl_rmain = await import("../src/core/gl_rmain.js");
-const gl_rlight = await import("../src/core/gl_rlight.js");
+const gl_rmain = await import("../src/render/gl_rmain.js");
+const gl_rlight = await import("../src/render/gl_rlight.js");
 const net = await import("../src/core/net.js");
-const { SZ_Alloc, SZ_Clear, SZ_Write, COM_SetNetMessage } = await import(
+const { net_state } = await import("../src/core/net_state.ts");
+const {
+  SZ_Alloc,
+  SZ_Clear,
+  SZ_Write,
+} = await import(
   "../src/core/common.js"
 );
 const common = await import("../src/core/common.js");
@@ -212,8 +218,8 @@ Deno.test("Chase_Update stops the camera at a wall", async () => {
 function withFakeServer(queue, fn) {
   const FAKE_DRIVER = net.MAX_NET_DRIVERS - 1;
   const savedDriver = net.net_drivers[FAKE_DRIVER];
-  const savedActive = net.net_activeSockets;
-  const savedFree = net.net_freeSockets;
+  const savedActive = net_state.net_activeSockets;
+  const savedFree = net_state.net_freeSockets;
   const saved = {
     state: cls.state,
     netcon: cls.netcon,
@@ -226,7 +232,7 @@ function withFakeServer(queue, fn) {
     maxsize: net.net_message.maxsize,
     cursize: net.net_message.cursize,
   };
-  const savedCommonMessage = common.net_message;
+  const savedCommonMessage = msg_state.net_message;
   const savedClientMessage = {
     data: cls.message.data,
     maxsize: cls.message.maxsize,
@@ -264,7 +270,7 @@ function withFakeServer(queue, fn) {
     sock.driver = FAKE_DRIVER;
     sock.lastMessageTime = 1e9;
     sock.next = null;
-    net.set_net_activeSockets(sock);
+    net_state.net_activeSockets = sock;
 
     cls.state = ca_connected;
     cls.netcon = sock;
@@ -273,7 +279,7 @@ function withFakeServer(queue, fn) {
     sv.active = false;
     SZ_Alloc(cls.message, 1024);
 
-    COM_SetNetMessage(net.net_message);
+    msg_state.net_message = net.net_message;
     net.net_message.data = new Uint8Array(1024);
     net.net_message.maxsize = 1024;
 
@@ -282,8 +288,8 @@ function withFakeServer(queue, fn) {
   } finally {
     performance.now = savedNow;
     net.net_drivers[FAKE_DRIVER] = savedDriver;
-    net.set_net_activeSockets(savedActive);
-    net.set_net_freeSockets(savedFree);
+    net_state.net_activeSockets = savedActive;
+    net_state.net_freeSockets = savedFree;
     cls.state = saved.state;
     cls.netcon = saved.netcon;
     cls.demoplayback = saved.demoplayback;
@@ -295,7 +301,7 @@ function withFakeServer(queue, fn) {
     net.net_message.data = savedMessage.data;
     net.net_message.maxsize = savedMessage.maxsize;
     net.net_message.cursize = savedMessage.cursize;
-    COM_SetNetMessage(savedCommonMessage);
+    msg_state.net_message = savedCommonMessage;
   }
 }
 
@@ -405,11 +411,11 @@ Deno.test("svc_clientdata stops pitch drift during signon", () => {
       maxsize: net.net_message.maxsize,
       cursize: net.net_message.cursize,
     },
-    commonMessage: common.net_message,
+    commonMessage: msg_state.net_message,
   };
 
   try {
-    COM_SetNetMessage(net.net_message);
+    msg_state.net_message = net.net_message;
     net.net_message.data = new Uint8Array(64);
     net.net_message.maxsize = 64;
 
@@ -451,7 +457,7 @@ Deno.test("svc_clientdata stops pitch drift during signon", () => {
     net.net_message.data = saved.message.data;
     net.net_message.maxsize = saved.message.maxsize;
     net.net_message.cursize = saved.message.cursize;
-    COM_SetNetMessage(saved.commonMessage);
+    msg_state.net_message = saved.commonMessage;
   }
 });
 

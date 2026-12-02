@@ -1,27 +1,22 @@
 // Ported from: WinQuake/gl_screen.c -- GL screen management
 // Master for refresh, status bar, console, chat, notify, etc
+//
+// The engine's half of gl_screen.c: the refdef, console, centre print,
+// loading plaque and modal prompts. The game draws the HUD, intermission and
+// menus through its GameClient (Quake: cl_game.js, with the HUD's half of
+// gl_screen.c in gl_screen_hud.js).
 
+import { SERVER_OK, URL_SAFE } from "../../platform/trust.ts";
 import {
   Con_CheckResize,
   Con_ClearNotify,
   Con_DrawConsole,
   Con_DrawNotify,
-  con_initialized,
-  con_linewidth,
   Con_Printf,
   Con_SetExternals,
-  Con_SetForcedup,
 } from "../../core/console.js";
-import { GAME_DEATHMATCH } from "./protocol.js";
+import { GAME_DEATHMATCH } from "../../core/protocol_defs.ts";
 import { COM_WordWrap } from "../../core/common.js";
-import {
-  Sbar_Changed,
-  Sbar_Draw,
-  Sbar_FinaleOverlay,
-  Sbar_IntermissionOverlay,
-  set_sb_lines as Sbar_set_sb_lines,
-} from "./sbar.js";
-import { M_Draw } from "./menu.js";
 import {
   Draw_BeginFrame,
   Draw_CachePic,
@@ -48,53 +43,76 @@ import { Cmd_AddCommand } from "../../core/cmd.js";
 import {
   Key_BeginModal,
   key_console,
-  key_dest,
   key_game,
   key_message,
   Key_ModalYes,
   Key_SetExternals,
 } from "../../core/keys.js";
-import {
-  host_frametime,
-  Host_SetClientHooks,
-  host_timescale,
-  realtime,
-} from "./host.js";
-import { Host_Cmd_SetClientHooks } from "./host_cmd.js";
+import { host_timescale } from "./host.js";
 import {
   GL_ContextLoss_Init,
   GL_ContextLost,
-  renderer,
+  vid,
+  vid_state,
 } from "../../platform/vid_state.ts";
-import { r_refdef as _r_refdef_canonical } from "../../core/render.js";
-import { r_framecount } from "../../core/glquake.js";
-import { R_WarpScreen, R_WaterWarp_Init } from "../../core/gl_screenwarp.js";
-import { R_GammaCorrect } from "../../core/gl_gamma.js";
+import {
+  cl_gun_fovscale,
+  r_refdef as _r_refdef,
+  r_waterwarp,
+} from "../../core/render.js";
+import { S_StopAllSounds } from "../../core/snd_dma.js";
+import { cl, cls } from "./client.js";
+import { V_RenderView, V_UpdatePalette } from "./view.js";
+import { game_client_state } from "../../core/game_client.ts";
+import { cl_frame } from "./cl_frame.js";
+import { cl_state } from "./cl_state.ts";
+import { scr_state, scr_viewsize } from "./scr_state.ts";
+import { host_timing } from "./host_state.ts";
+import { con_state } from "../../core/con_state.ts";
+import { key_state } from "../../core/key_state.ts";
+
+export { scr_viewsize };
+
 // GL SCREEN STATE
 
-export let scr_con_current = 0;
 let scr_conlines = 0; // lines of console to display
 
 let oldfov = 0;
 let oldscreensize = 0;
-let oldsbaralpha = 1;
-let oldsbarscale = 0;
-let oldhudstyle = 0;
 let oldconscale = 0; // console canvas scale scr_con_current was last measured in
 
-export const scr_viewsize = {
-  name: "viewsize",
-  string: "100",
-  value: 100,
-  archive: true,
+const scr_fov = { name: "fov", string: "90", value: 90, flags: URL_SAFE };
+const scr_conspeed = {
+  name: "scr_conspeed",
+  string: "300",
+  value: 300,
+  flags: URL_SAFE,
 };
-const scr_fov = { name: "fov", string: "90", value: 90 };
-const scr_conspeed = { name: "scr_conspeed", string: "300", value: 300 };
-const scr_centertime = { name: "scr_centertime", string: "2", value: 2 };
+const scr_centertime = {
+  name: "scr_centertime",
+  string: "2",
+  value: 2,
+  flags: URL_SAFE,
+};
 const scr_showram = { name: "showram", string: "1", value: 1 };
-const scr_showturtle = { name: "showturtle", string: "0", value: 0 };
-const scr_showpause = { name: "showpause", string: "1", value: 1 };
-const scr_printspeed = { name: "scr_printspeed", string: "8", value: 8 };
+const scr_showturtle = {
+  name: "showturtle",
+  string: "0",
+  value: 0,
+  flags: URL_SAFE,
+};
+const scr_showpause = {
+  name: "showpause",
+  string: "1",
+  value: 1,
+  flags: URL_SAFE,
+};
+const scr_printspeed = {
+  name: "scr_printspeed",
+  string: "8",
+  value: 8,
+  flags: URL_SAFE,
+};
 const gl_triplebuffer = {
   name: "gl_triplebuffer",
   string: "1",
@@ -102,67 +120,33 @@ const gl_triplebuffer = {
   archive: true,
 };
 // FitzQuake/QuakeSpasm cvars (QS gl_screen.c)
-export const scr_showfps = { name: "scr_showfps", string: "0", value: 0 };
-export const scr_clock = { name: "scr_clock", string: "0", value: 0 };
-// QuakeSpasm and Ironwail default scr_sbaralpha to 0.75: below 1 the status
-// bar is translucent and drawn over a full-height view (SCR_CalcRefdef). Icaro
-// took the same default (it used to be 1); 1 keeps the opaque WinQuake bar
-// with the view shrunk above it.
-export const scr_sbaralpha = {
-  name: "scr_sbaralpha",
-  string: "0.75",
-  value: 0.75,
-  archive: true,
-};
-// Ironwail gl_screen.c scr_hudstyle, named "hudstyle": 0 classic, 1 modern
-// with the ammo counts at the bottom centre, 2 modern with them at the right,
-// 3 QuakeWorld. Deviation: Ironwail defaults it to 2; 0 keeps the classic
-// status bar. 3 draws the classic bar here (the QW layout isn't ported).
-export const scr_hudstyle = {
-  name: "hudstyle",
+export const scr_showfps = {
+  name: "scr_showfps",
   string: "0",
   value: 0,
-  archive: true,
+  flags: URL_SAFE,
 };
-export const HUD_CLASSIC = 0;
-export const HUD_MODERN_CENTERAMMO = 1;
-export const HUD_MODERN_SIDEAMMO = 2;
-export const HUD_QUAKEWORLD = 3;
-
-/** Ironwail SCR_HUDStyle_f: hudstyle as a style, CLAMP (0, val, 3). */
-export function SCR_HudStyle() {
-  const val = Math.trunc(scr_hudstyle.value);
-  if (!(val > 0)) return HUD_CLASSIC;
-  return val < HUD_QUAKEWORLD ? val : HUD_QUAKEWORLD;
-}
-
-/** Whether the modern HUD (hudstyle 1 or 2) draws instead of the status bar */
-export function SCR_ModernHud() {
-  const style = SCR_HudStyle();
-  return style === HUD_MODERN_CENTERAMMO || style === HUD_MODERN_SIDEAMMO;
-}
-
-// FitzQuake/Ironwail HUD scales, in physical pixels per 320x200 pixel.
-// Deviation: Ironwail defaults them to 1; 0 here keeps the automatic UI scale.
-export const scr_sbarscale = {
-  name: "scr_sbarscale",
+export const scr_clock = {
+  name: "scr_clock",
   string: "0",
   value: 0,
-  archive: true,
+  flags: URL_SAFE,
 };
 export const scr_conscale = {
   name: "scr_conscale",
   string: "0",
   value: 0,
   archive: true,
+  flags: URL_SAFE,
 };
-// FitzQuake/Ironwail CANVAS_CROSSHAIR scale. Deviation as for the two above:
+// FitzQuake/Ironwail CANVAS_CROSSHAIR scale. Deviation as for scr_conscale:
 // Ironwail defaults it to 1; 0 here draws the crosshair at the UI scale.
 export const scr_crosshairscale = {
   name: "scr_crosshairscale",
   string: "0",
   value: 0,
   archive: true,
+  flags: URL_SAFE,
 };
 // FitzQuake/Ironwail (console.c): 1 logs centerprints to the console, 2 also
 // in deathmatch. Deviation: QuakeSpasm and Ironwail default to 1; the default
@@ -171,12 +155,11 @@ export const con_logcenterprint = {
   name: "con_logcenterprint",
   string: "0",
   value: 0,
+  flags: URL_SAFE,
 }; //johnfitz
 // 2021 re-release (Ironwail gl_screen.c); its quake.rc sets it to 1. In
 // Ironwail it word-wraps centerprints (SCR_CenterPrint).
 export const scr_usekfont = { name: "scr_usekfont", string: "0", value: 0 };
-
-export let scr_initialized = false;
 
 let scr_net = null;
 let scr_turtle = null;
@@ -188,8 +171,6 @@ let sb_lines = 0;
 
 const scr_vrect = { x: 0, y: 0, width: 0, height: 0 };
 
-export let scr_disabled_for_loading = false;
-export let scr_drawloading = false;
 let scr_disabled_time = 0;
 
 const block_drawing = false;
@@ -211,9 +192,8 @@ let scr_drawdialog = false;
 // SIGNONS constant
 const SIGNONS = 4;
 
-// EXTERNAL REFERENCES
-
-let _realVid = { width: 640, height: 480, numpages: 2, recalc_refdef: false };
+// The virtual screen the console and HUD are laid out on (the UI canvas), with
+// vid's page count and refdef flag
 const _vid = {
   get width() {
     return Draw_GetVirtualWidth();
@@ -222,47 +202,19 @@ const _vid = {
     return Draw_GetVirtualHeight();
   },
   get numpages() {
-    return _realVid.numpages;
+    return vid.numpages;
   },
   set numpages(v) {
-    _realVid.numpages = v;
+    vid.numpages = v;
   },
   get recalc_refdef() {
-    return _realVid.recalc_refdef;
+    return vid.recalc_refdef;
   },
   set recalc_refdef(v) {
-    _realVid.recalc_refdef = v;
+    vid.recalc_refdef = v;
   },
 };
-let _cls = { state: 0, signon: 0, demoplayback: false };
-let _cl = {
-  intermission: 0,
-  paused: false,
-  worldmodel: null,
-  time: 0,
-  last_received_message: 0,
-};
-let _r_refdef = null; // deferred: set in SCR_Init to avoid circular dep in Deno
-let _V_RenderView = null;
-let _V_UpdatePalette = null;
-let _GL_BeginRendering = null;
-let _GL_EndRendering = null;
-let _S_StopAllSounds = null;
 const _r_cache_thrash = false;
-
-export function SCR_SetExternals(externals) {
-  if (externals.vid) _realVid = externals.vid;
-  if (externals.cls) _cls = externals.cls;
-  if (externals.cl) _cl = externals.cl;
-  if (externals.r_refdef) _r_refdef = externals.r_refdef;
-  if (externals.V_RenderView) _V_RenderView = externals.V_RenderView;
-  if (externals.V_UpdatePalette) _V_UpdatePalette = externals.V_UpdatePalette;
-  if (externals.GL_BeginRendering) {
-    _GL_BeginRendering = externals.GL_BeginRendering;
-  }
-  if (externals.GL_EndRendering) _GL_EndRendering = externals.GL_EndRendering;
-  if (externals.S_StopAllSounds) _S_StopAllSounds = externals.S_StopAllSounds;
-}
 
 // SCR_CenterPrint
 //
@@ -298,7 +250,7 @@ export function SCR_CenterPrint(str) {
   scr_centerstring = COM_WordWrap(str, 1024, cols);
   scr_center_linewidth = cols > 40 ? cols : 40;
   scr_centertime_off = scr_centertime.value;
-  scr_centertime_start = _cl.time;
+  scr_centertime_start = cl.time;
 
   // count the number of lines for centering
   scr_center_lines = 1;
@@ -325,7 +277,7 @@ let con_lastcenterstring = ""; //johnfitz
 // wider than the console. Includes a newline, unless len >= con_linewidth.
 export function Con_Quakebar(len) {
   len = Math.min(len, 40);
-  len = Math.min(len, con_linewidth);
+  len = Math.min(len, con_state.con_linewidth);
 
   let bar = "\x1d";
   for (let i = 1; i < len - 1; i++) {
@@ -333,7 +285,7 @@ export function Con_Quakebar(len) {
   }
   bar += "\x1f";
 
-  if (len < con_linewidth) {
+  if (len < con_state.con_linewidth) {
     bar += "\n";
   }
 
@@ -342,7 +294,7 @@ export function Con_Quakebar(len) {
 
 // Con_CenterPrintf -- pad each line with spaces to make it appear centered
 function Con_CenterPrintf(linewidth, msg) {
-  linewidth = Math.min(linewidth, con_linewidth);
+  linewidth = Math.min(linewidth, con_state.con_linewidth);
   for (let src = 0; src < msg.length;) {
     let end = msg.indexOf("\n", src);
     if (end === -1) end = msg.length;
@@ -363,7 +315,7 @@ export function Con_LogCenterPrint(str) {
     return; // ignore duplicates
   }
 
-  if (_cl.gametype === GAME_DEATHMATCH && con_logcenterprint.value !== 2) {
+  if (cl.gametype === GAME_DEATHMATCH && con_logcenterprint.value !== 2) {
     return; // don't log in deathmatch
   }
 
@@ -387,9 +339,9 @@ function SCR_DrawCenterString() {
   let remaining;
 
   // the finale prints the characters one at a time
-  if (_cl.intermission) {
+  if (cl.intermission) {
     remaining = Math.floor(
-      scr_printspeed.value * (_cl.time - scr_centertime_start),
+      scr_printspeed.value * (cl.time - scr_centertime_start),
     );
   } else {
     remaining = 9999;
@@ -447,17 +399,17 @@ function SCR_CheckDrawCenterString() {
     scr_erase_lines = scr_center_lines;
   }
 
-  scr_centertime_off -= host_frametime;
+  scr_centertime_off -= host_timing.host_frametime;
 
-  if (scr_centertime_off <= 0 && !_cl.intermission) {
+  if (scr_centertime_off <= 0 && !cl.intermission) {
     return;
   }
-  if (key_dest !== key_game) {
+  if (key_state.key_dest !== key_game) {
     return;
   }
   // Deviation (FitzQuake/Ironwail): not in id's C. The timer above keeps
   // running while paused, as in Ironwail; only the drawing stops.
-  if (_cl.paused) { //johnfitz -- don't show centerprint during a pause
+  if (cl.paused) { //johnfitz -- don't show centerprint during a pause
     return;
   }
 
@@ -496,7 +448,8 @@ export function SCR_CalcRefdef() {
   _r_refdef.vrectScale = Draw_GetUIScale();
 
   // force the status bar to redraw
-  Sbar_Changed();
+  const client = game_client_state.client;
+  if (client !== null) client.hudChanged();
 
   // bound viewsize
   if (scr_viewsize.value < 30) {
@@ -516,38 +469,14 @@ export function SCR_CalcRefdef() {
 
   // intermission is always full screen
   let size;
-  if (_cl.intermission) {
+  if (cl.intermission) {
     size = 120;
   } else {
     size = scr_viewsize.value;
   }
 
-  if (size >= 120) {
-    sb_lines = 0; // no status bar at all
-  } else if (size >= 110) {
-    sb_lines = 24; // no inventory
-  } else {
-    sb_lines = 24 + 16 + 8;
-  }
-  Sbar_set_sb_lines(sb_lines);
-
-  // QS SCR_CalcRefdef: a translucent status bar takes no lines from the
-  // view, which extends under it. The status bar keeps its own lines
-  // (sbar.js still needs them to choose what to draw); this copy sizes the
-  // view and SCR_TileClear.
-  if (scr_sbaralpha.value < 1) {
-    sb_lines = 0;
-  }
-  // Ironwail SCR_CalcRefdef: the modern HUD is drawn over the view
-  if (SCR_ModernHud()) {
-    sb_lines = 0;
-  }
-
-  // Ironwail SCR_CalcRefdef: the status bar is sb_lines * scr_sbarscale
-  // physical pixels tall; convert that to the UI-scale units used here
-  sb_lines = Math.floor(
-    sb_lines * Draw_GetCanvasScale(scr_sbarscale.value) / _r_refdef.vrectScale,
-  );
+  // The game's status bar lines (Quake: gl_screen_hud.js SCR_HudLines)
+  sb_lines = client !== null ? client.hudLines(size, _r_refdef.vrectScale) : 0;
 
   let full = false;
   if (scr_viewsize.value >= 100.0) {
@@ -557,11 +486,10 @@ export function SCR_CalcRefdef() {
     size = scr_viewsize.value;
   }
 
-  if (_cl.intermission) {
+  if (cl.intermission) {
     full = true;
     size = 100;
     sb_lines = 0;
-    Sbar_set_sb_lines(sb_lines);
   }
 
   size /= 100.0;
@@ -618,17 +546,15 @@ function SCR_SizeDown_f() {
 }
 
 export function SCR_Init() {
-  if (_r_refdef === null) _r_refdef = _r_refdef_canonical;
   Key_SetExternals({
     scr_conscale,
-    SCR_UpdateScreen,
     Draw_GetVirtualWidth,
     Draw_GetVirtualHeight,
     Draw_SetCanvasScale,
   });
   Con_SetExternals({ Draw_GetVirtualWidth, Draw_GetVirtualHeight });
 
-  GL_ContextLoss_Init(renderer); // web-only: context loss and restore
+  GL_ContextLoss_Init(vid_state.renderer); // web-only: context loss and restore
 
   Cvar_RegisterVariable(scr_fov);
   Cvar_RegisterVariable(scr_viewsize);
@@ -642,24 +568,26 @@ export function SCR_Init() {
   Cvar_RegisterVariable(gl_triplebuffer);
   Cvar_RegisterVariable(scr_showfps);
   Cvar_RegisterVariable(scr_clock);
-  Cvar_RegisterVariable(scr_sbaralpha);
-  Cvar_RegisterVariable(scr_sbarscale);
-  Cvar_RegisterVariable(scr_hudstyle);
+  // The game's HUD cvars (Quake: scr_sbaralpha, scr_sbarscale, hudstyle)
+  const client = game_client_state.client;
+  if (client !== null) client.initScreen();
   Cvar_RegisterVariable(scr_conscale);
   Cvar_RegisterVariable(scr_crosshairscale);
   Cvar_RegisterVariable(scr_conalpha); // Ironwail registers it in Draw_Init
   Cvar_RegisterVariable(scr_usekfont); // 2021 re-release
-  R_WaterWarp_Init();
+  Cvar_RegisterVariable(r_waterwarp);
+  Cvar_RegisterVariable(cl_gun_fovscale); // Ironwail: SCR_Init
 
   // register our commands
   Cmd_AddCommand("screenshot", SCR_ScreenShot_f);
-  Cmd_AddCommand("sizeup", SCR_SizeUp_f);
-  Cmd_AddCommand("sizedown", SCR_SizeDown_f);
+  // SERVER_OK: progs_dump cutscene.qc
+  Cmd_AddCommand("sizeup", SCR_SizeUp_f, SERVER_OK);
+  Cmd_AddCommand("sizedown", SCR_SizeDown_f, SERVER_OK);
 
   scr_net = Draw_PicFromWad("net");
   scr_turtle = Draw_PicFromWad("turtle");
 
-  scr_initialized = true;
+  scr_state.scr_initialized = true;
 }
 
 function SCR_DrawRam() {
@@ -678,7 +606,7 @@ function SCR_DrawTurtle() {
     return;
   }
 
-  if (host_frametime < 0.1) {
+  if (host_timing.host_frametime < 0.1) {
     turtle_count = 0;
     return;
   }
@@ -692,10 +620,10 @@ function SCR_DrawTurtle() {
 }
 
 function SCR_DrawNet() {
-  if (realtime - _cl.last_received_message < 0.3) {
+  if (host_timing.realtime - cl.last_received_message < 0.3) {
     return;
   }
-  if (_cls.demoplayback) {
+  if (cls.demoplayback) {
     return;
   }
 
@@ -716,7 +644,7 @@ function SCR_DrawNet() {
  *   (svc_cutscene) reaches this branch and drew it over the cutscene.
  */
 export function SCR_DrawCrosshair() {
-  if (Cvar_VariableValue("crosshair") === 0 || _cl.intermission !== 0) {
+  if (Cvar_VariableValue("crosshair") === 0 || cl.intermission !== 0) {
     return;
   }
 
@@ -747,7 +675,7 @@ function SCR_DrawPause() {
     return;
   }
 
-  if (!_cl.paused) {
+  if (!cl.paused) {
     return;
   }
 
@@ -762,7 +690,7 @@ function SCR_DrawPause() {
 }
 
 export function SCR_DrawLoading() {
-  if (!scr_drawloading) {
+  if (!scr_state.scr_drawloading) {
     return;
   }
 
@@ -780,18 +708,18 @@ export function SCR_DrawLoading() {
 export function SCR_SetUpToDrawConsole() {
   Con_CheckResize();
 
-  if (scr_drawloading) {
+  if (scr_state.scr_drawloading) {
     return; // never a console with loading plaque
   }
 
   // decide on the height of the console
-  const forcedup = !_cl.worldmodel || _cls.signon !== SIGNONS;
-  Con_SetForcedup(forcedup);
+  const forcedup = !cl.worldmodel || cls.signon !== SIGNONS;
+  con_state.con_forcedup = forcedup;
 
   if (forcedup) {
     scr_conlines = _vid.height; // full screen
-    scr_con_current = scr_conlines;
-  } else if (key_dest === key_console) {
+    scr_state.scr_con_current = scr_conlines;
+  } else if (key_state.key_dest === key_console) {
     scr_conlines = _vid.height / 2; // half screen
   } else {
     scr_conlines = 0; // none visible
@@ -801,20 +729,25 @@ export function SCR_SetUpToDrawConsole() {
   // console slides at the same speed at any timescale
   const timescale = host_timescale.value > 0 ? host_timescale.value : 1;
 
-  if (scr_conlines < scr_con_current) {
-    scr_con_current -= scr_conspeed.value * host_frametime / timescale; //johnfitz -- timescale
-    if (scr_conlines > scr_con_current) {
-      scr_con_current = scr_conlines;
+  if (scr_conlines < scr_state.scr_con_current) {
+    scr_state.scr_con_current -= scr_conspeed.value *
+      host_timing.host_frametime /
+      timescale; //johnfitz -- timescale
+    if (scr_conlines > scr_state.scr_con_current) {
+      scr_state.scr_con_current = scr_conlines;
     }
-  } else if (scr_conlines > scr_con_current) {
-    scr_con_current += scr_conspeed.value * host_frametime / timescale; //johnfitz -- timescale
-    if (scr_conlines < scr_con_current) {
-      scr_con_current = scr_conlines;
+  } else if (scr_conlines > scr_state.scr_con_current) {
+    scr_state.scr_con_current += scr_conspeed.value *
+      host_timing.host_frametime /
+      timescale; //johnfitz -- timescale
+    if (scr_conlines < scr_state.scr_con_current) {
+      scr_state.scr_con_current = scr_conlines;
     }
   }
 
   if (clearconsole++ < _vid.numpages) {
-    Sbar_Changed();
+    const client = game_client_state.client;
+    if (client !== null) client.hudChanged();
   } else if (clearnotify++ < _vid.numpages) {
     // nothing
   } else {
@@ -822,22 +755,12 @@ export function SCR_SetUpToDrawConsole() {
   }
 }
 
-/** Sbar_Draw on the status bar canvas (Ironwail CANVAS_SBAR, scr_sbarscale) */
-function SCR_DrawSbar() {
-  Draw_SetCanvasScale(scr_sbarscale.value);
-  try {
-    Sbar_Draw();
-  } finally {
-    Draw_SetCanvasScale(0);
-  }
-}
-
 function SCR_DrawConsole() {
-  if (scr_con_current) {
-    Con_DrawConsole(scr_con_current, true);
+  if (scr_state.scr_con_current) {
+    Con_DrawConsole(scr_state.scr_con_current, true);
     clearconsole = 0;
   } else {
-    if (key_dest === key_game || key_dest === key_message) {
+    if (key_state.key_dest === key_game || key_state.key_dest === key_message) {
       Con_DrawNotify(); // only draw notify in game
     }
   }
@@ -849,7 +772,7 @@ function SCR_DrawConsole() {
  * once Key_Event sees 'y', 'n' or escape.
  */
 export function SCR_ModalMessage(text, callback) {
-  if (_cls.state === 0) { // ca_dedicated
+  if (cls.state === 0) { // ca_dedicated
     callback(true);
     return;
   }
@@ -929,7 +852,7 @@ const YESNO_HIT_WIDTH = 64; // each choice's tap box, either side of x
 
 function SCR_DrawYesNoLabel(x, y, label, selected) {
   if (selected) {
-    Draw_Character(x - 12, y, 12 + (Math.floor(realtime * 4) & 1));
+    Draw_Character(x - 12, y, 12 + (Math.floor(host_timing.realtime * 4) & 1));
   }
 
   for (let i = 0; i < label.length; i++) {
@@ -1001,11 +924,14 @@ let fps_string = "";
 let fps_string_value = -1;
 
 function SCR_DrawFPS() {
-  const elapsed_time = realtime - fps_oldtime;
+  const r_framecount = cl_state.cl_renderer !== null ?
+    cl_state.cl_renderer.feedback.r_framecount :
+    0;
+  const elapsed_time = host_timing.realtime - fps_oldtime;
   const frames = r_framecount - fps_oldframecount;
 
   if (elapsed_time < 0 || frames < 0) {
-    fps_oldtime = realtime;
+    fps_oldtime = host_timing.realtime;
     fps_oldframecount = r_framecount;
     return;
   }
@@ -1013,7 +939,7 @@ function SCR_DrawFPS() {
   // update value every 3/4 second
   if (elapsed_time > 0.75) {
     fps_lastfps = frames / elapsed_time;
-    fps_oldtime = realtime;
+    fps_oldtime = host_timing.realtime;
     fps_oldframecount = r_framecount;
   }
 
@@ -1039,10 +965,10 @@ function SCR_DrawClock() {
     return;
   }
 
-  const seconds = Math.trunc(_cl.time);
+  const seconds = Math.trunc(cl.time);
   if (seconds !== clock_seconds) {
     clock_seconds = seconds;
-    clock_string = SCR_FormatClock(_cl.time);
+    clock_string = SCR_FormatClock(cl.time);
   }
 
   SCR_DrawBottomRight(clock_string, 0);
@@ -1089,12 +1015,12 @@ function SCR_ScreenShot_f() {
 }
 
 function SCR_DoScreenShot() {
-  if (renderer == null) {
+  if (vid_state.renderer == null) {
     Con_Printf("Screenshot: renderer not initialized\n");
     return;
   }
 
-  const canvas = renderer.domElement;
+  const canvas = vid_state.renderer.domElement;
 
   try {
     // toDataURL is synchronous — reads the buffer before it's cleared
@@ -1112,31 +1038,32 @@ function SCR_DoScreenShot() {
 }
 
 export function SCR_BeginLoadingPlaque() {
-  if (_S_StopAllSounds) _S_StopAllSounds(true);
+  S_StopAllSounds(true);
 
-  if (_cls.state !== 2) { // ca_connected
+  if (cls.state !== 2) { // ca_connected
     return;
   }
-  if (_cls.signon !== SIGNONS) {
+  if (cls.signon !== SIGNONS) {
     return;
   }
 
   // redraw with no console and the loading plaque
   Con_ClearNotify();
   scr_centertime_off = 0;
-  scr_con_current = 0;
+  scr_state.scr_con_current = 0;
 
-  scr_drawloading = true;
-  Sbar_Changed();
+  scr_state.scr_drawloading = true;
+  const client = game_client_state.client;
+  if (client !== null) client.hudChanged();
   SCR_UpdateScreen();
-  scr_drawloading = false;
+  scr_state.scr_drawloading = false;
 
-  scr_disabled_for_loading = true;
-  scr_disabled_time = realtime;
+  scr_state.scr_disabled_for_loading = true;
+  scr_disabled_time = host_timing.realtime;
 }
 
 export function SCR_EndLoadingPlaque() {
-  scr_disabled_for_loading = false;
+  scr_state.scr_disabled_for_loading = false;
   Con_ClearNotify();
 }
 
@@ -1154,16 +1081,16 @@ export function SCR_UpdateScreen() {
 
   _vid.numpages = 2 + gl_triplebuffer.value;
 
-  if (scr_disabled_for_loading) {
-    if (realtime - scr_disabled_time > 60) {
-      scr_disabled_for_loading = false;
+  if (scr_state.scr_disabled_for_loading) {
+    if (host_timing.realtime - scr_disabled_time > 60) {
+      scr_state.scr_disabled_for_loading = false;
       Con_Printf("load failed.\n");
     } else {
       return;
     }
   }
 
-  if (!scr_initialized || !con_initialized) {
+  if (!scr_state.scr_initialized || !con_state.con_initialized) {
     return; // not initialized yet
   }
 
@@ -1172,8 +1099,10 @@ export function SCR_UpdateScreen() {
     return;
   }
 
-  // GL_BeginRendering
-  if (_GL_BeginRendering) _GL_BeginRendering();
+  // GL_BeginRendering (gl_vidnt.c): clear the colour buffer so no earlier
+  // frame shows through
+  const device = vid_state.renderer;
+  if (device !== null) device.clear(true, false, false);
 
   // Clear 2D overlay
   Draw_BeginFrame();
@@ -1189,20 +1118,10 @@ export function SCR_UpdateScreen() {
     _vid.recalc_refdef = true;
   }
 
-  // QS: scr_sbaralpha has a callback that recalculates the refdef
-  if (oldsbaralpha !== scr_sbaralpha.value) {
-    oldsbaralpha = scr_sbaralpha.value;
-    _vid.recalc_refdef = true;
-  }
-
-  if (oldsbarscale !== scr_sbarscale.value) {
-    oldsbarscale = scr_sbarscale.value;
-    _vid.recalc_refdef = true;
-  }
-
-  // Ironwail: SCR_HUDStyle_f invalidates the refdef
-  if (oldhudstyle !== scr_hudstyle.value) {
-    oldhudstyle = scr_hudstyle.value;
+  // The game's HUD settings that size the view (Quake: scr_sbaralpha,
+  // scr_sbarscale, hudstyle)
+  const client = game_client_state.client;
+  if (client !== null && client.hudLayoutChanged()) {
     _vid.recalc_refdef = true;
   }
 
@@ -1216,7 +1135,8 @@ export function SCR_UpdateScreen() {
   // is kept in its units, so rescale it when that scale changes.
   const conscale = Draw_GetCanvasScale(scr_conscale.value);
   if (oldconscale > 0 && conscale !== oldconscale) {
-    scr_con_current = scr_con_current * oldconscale / conscale;
+    scr_state.scr_con_current = scr_state.scr_con_current * oldconscale /
+      conscale;
   }
   oldconscale = conscale;
 
@@ -1227,13 +1147,16 @@ export function SCR_UpdateScreen() {
     Draw_SetCanvasScale(0);
   }
 
-  if (_V_RenderView) _V_RenderView();
+  // With no renderer (the headless host, decision 4) the view is not
+  // computed at all: V_CalcRefdef writes client state (cl.viewent, the pitch
+  // drift) that would change what agents send.
+  if (cl_state.cl_renderer !== null) {
+    V_RenderView();
 
-  // Fitz/QS r_waterwarp 1: warp the 3D view while underwater
-  R_WarpScreen(_cl.time);
-
-  // QuakeSpasm GLSLGamma_GammaCorrect: gamma and contrast on the finished view
-  R_GammaCorrect();
+    // R_WarpScreen (Fitz/QS r_waterwarp 1), then R_GammaCorrect (QuakeSpasm
+    // GLSLGamma_GammaCorrect) on the finished view
+    cl_state.cl_renderer.endFrame(cl_frame);
+  }
 
   GL_Set2D();
 
@@ -1241,16 +1164,16 @@ export function SCR_UpdateScreen() {
   SCR_TileClear();
 
   if (scr_drawdialog) {
-    SCR_DrawSbar();
+    if (client !== null) client.drawHud();
     Draw_FadeScreen();
     SCR_DrawNotifyString();
-  } else if (scr_drawloading) {
+  } else if (scr_state.scr_drawloading) {
     SCR_DrawLoading();
-    SCR_DrawSbar();
-  } else if (_cl.intermission === 1 && key_dest === key_game) {
-    Sbar_IntermissionOverlay();
-  } else if (_cl.intermission === 2 && key_dest === key_game) {
-    Sbar_FinaleOverlay();
+    if (client !== null) client.drawHud();
+  } else if (cl.intermission === 1 && key_state.key_dest === key_game) {
+    if (client !== null) client.drawIntermission();
+  } else if (cl.intermission === 2 && key_state.key_dest === key_game) {
+    if (client !== null) client.drawFinale();
     SCR_CheckDrawCenterString();
   } else {
     SCR_DrawCrosshair();
@@ -1260,7 +1183,7 @@ export function SCR_UpdateScreen() {
     SCR_DrawTurtle();
     SCR_DrawPause();
     SCR_CheckDrawCenterString();
-    SCR_DrawSbar();
+    if (client !== null) client.drawHud();
     SCR_DrawFPS(); //johnfitz
     SCR_DrawClock(); //johnfitz
     Draw_SetCanvasScale(scr_conscale.value);
@@ -1269,13 +1192,12 @@ export function SCR_UpdateScreen() {
     } finally {
       Draw_SetCanvasScale(0);
     }
-    M_Draw();
+    if (client !== null) client.drawMenu();
   }
 
-  if (_V_UpdatePalette) _V_UpdatePalette();
+  V_UpdatePalette();
 
-  // GL_EndRendering
-  if (_GL_EndRendering) _GL_EndRendering();
+  // GL_EndRendering: three.js presents at the end of the frame
 
   // Capture screenshot after render, while draw buffer is still valid
   if (_screenshotPending) {
@@ -1283,6 +1205,3 @@ export function SCR_UpdateScreen() {
     SCR_DoScreenShot();
   }
 }
-
-Host_Cmd_SetClientHooks({ SCR_BeginLoadingPlaque, SCR_ModalMessage });
-Host_SetClientHooks({ endLoadingPlaque: SCR_EndLoadingPlaque });

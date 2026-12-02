@@ -1,12 +1,17 @@
+import { r_state } from "../src/render/r_state.ts";
 // Bootstrap the renderer's existing circular module graph in its safe order.
-const gl_rsurf = await import("../src/core/gl_rsurf.js");
-const gl_rmain = await import("../src/core/gl_rmain.js");
+const gl_rsurf = await import("../src/render/gl_rsurf.js");
+await import("../src/render/gl_rmain.js");
 const { cl } = await import("../src/games/quake/client.js");
 const loss = await import("../src/platform/browser/gl_contextloss.js");
-const postprocess = await import("../src/core/gl_postprocess.js");
+const postprocess = await import("../src/render/gl_postprocess.js");
 const gl_screen = await import("../src/games/quake/gl_screen.js");
+const { vid_state } = await import("../src/platform/vid_state.ts");
+import { TC_Set } from "./client_bind.js";
 const console_ = await import("../src/core/console.js");
 const cmd = await import("../src/core/cmd.js");
+const { TR_BindClient } = await import("./render_bind.js");
+TR_BindClient();
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {
@@ -61,7 +66,7 @@ function makeSurface() {
 
 Deno.test("context loss pauses drawing; restore re-sends the lightmaps", () => {
   const warn = console.warn;
-  const oldFrame = gl_rmain.r_framecount;
+  const oldFrame = r_state.r_framecount;
   const oldModel = cl.model_precache[1];
   const oldNext = cl.model_precache[2];
   const oldWorldmodel = cl.worldmodel;
@@ -136,7 +141,7 @@ Deno.test("context loss pauses drawing; restore re-sends the lightmaps", () => {
     cl.model_precache[2] = oldNext;
     cl.worldmodel = oldWorldmodel;
     gl_rsurf.GL_BuildLightmaps();
-    gl_rmain.set_r_framecount(oldFrame);
+    r_state.r_framecount = oldFrame;
   }
 });
 
@@ -170,10 +175,13 @@ Deno.test("SCR_UpdateScreen draws nothing while the context is lost", () => {
   console_.Con_Init();
   gl_screen.SCR_Init();
 
+  // SCR_UpdateScreen's GL_BeginRendering clears the renderer's colour buffer
   let begun = 0;
-  gl_screen.SCR_SetExternals({
-    GL_BeginRendering() {
-      begun++;
+  const restoreRenderer = TC_Set(vid_state, {
+    renderer: {
+      clear() {
+        begun++;
+      },
     },
   });
 
@@ -204,6 +212,7 @@ Deno.test("SCR_UpdateScreen draws nothing while the context is lost", () => {
     assertEqual(begun, 1, "the frame starts again once restored");
   } finally {
     console.warn = warn;
+    restoreRenderer();
     loss.GL_ContextLoss_Reset();
     if (!hadWindow) delete globalThis.window;
   }

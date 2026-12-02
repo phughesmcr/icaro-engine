@@ -4,13 +4,9 @@
 // builtin.
 
 import { Con_Printf } from "./common.js";
-import {
-  pr_argc,
-  PR_GetString,
-  pr_globals_float,
-  pr_globals_int,
-} from "./progs.js";
+import { PR_GetString } from "./progs.js";
 import { OFS_PARM0 } from "./pr_comp.js";
+import { qcvm } from "./progs_state.ts";
 
 const PRINTF_ALTERNATE = 1;
 const PRINTF_ZEROPAD = 2;
@@ -258,19 +254,25 @@ export function PF_sprintf_internal(s, firstarg, outbuflen) {
   const max = outbuflen - 1;
 
   const GETARG_FLOAT = (a) =>
-    (a >= firstarg && a < pr_argc) ? pr_globals_float[OFS_PARM0 + 3 * a] : 0;
+    (a >= firstarg && a < qcvm.pr_argc) ?
+      qcvm.pr_globals_float[OFS_PARM0 + 3 * a] :
+      0;
   const GETARG_INT = (a) =>
-    (a >= firstarg && a < pr_argc) ? pr_globals_int[OFS_PARM0 + 3 * a] : 0;
+    (a >= firstarg && a < qcvm.pr_argc) ?
+      qcvm.pr_globals_int[OFS_PARM0 + 3 * a] :
+      0;
   const GETARG_STRING = (a) =>
-    (a >= firstarg && a < pr_argc) ?
-      PR_GetString(pr_globals_int[OFS_PARM0 + 3 * a]) :
+    (a >= firstarg && a < qcvm.pr_argc) ?
+      PR_GetString(qcvm.pr_globals_int[OFS_PARM0 + 3 * a]) :
       "";
   const GETARG_VECTOR = (a, j) =>
-    (a >= firstarg && a < pr_argc) ?
-      pr_globals_float[OFS_PARM0 + 3 * a + j] :
+    (a >= firstarg && a < qcvm.pr_argc) ?
+      qcvm.pr_globals_float[OFS_PARM0 + 3 * a + j] :
       0;
   const GETARG_INTVECTOR = (a, j) =>
-    (a >= firstarg && a < pr_argc) ? pr_globals_int[OFS_PARM0 + 3 * a + j] : 0;
+    (a >= firstarg && a < qcvm.pr_argc) ?
+      qcvm.pr_globals_int[OFS_PARM0 + 3 * a + j] :
+      0;
 
   // strtol at i: [ value, index after the digits ]
   const strtol = () => {

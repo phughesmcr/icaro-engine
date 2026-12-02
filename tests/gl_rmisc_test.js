@@ -1,17 +1,19 @@
+import { cl_state } from "../src/games/quake/cl_state.ts";
+import { r_state } from "../src/render/r_state.ts";
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/core/gl_rsurf.js");
+await import("../src/render/gl_rsurf.js");
 
-const gl_rmain = await import("../src/core/gl_rmain.js");
-const gl_rmisc = await import("../src/core/gl_rmisc.js");
-const gl_rsurf = await import("../src/core/gl_rsurf.js");
+const gl_rmain = await import("../src/render/gl_rmain.js");
+const gl_rmisc = await import("../src/render/gl_rmisc.js");
+const gl_rsurf = await import("../src/render/gl_rsurf.js");
 const {
   cl,
   cl_static_entities,
   cl_visedicts,
-  cl_numvisedicts,
-  set_cl_numvisedicts,
 } = await import("../src/games/quake/client.js");
 const { SPR_SINGLE } = await import("../src/core/gl_model.js");
+const { TR_BindClient, cl_world } = await import("./render_bind.js");
+TR_BindClient();
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {
@@ -20,17 +22,17 @@ function assertEqual(actual, expected, message) {
 }
 
 function captureRendererState() {
-  const worldEntity = gl_rmain.r_worldentity;
+  const worldEntity = r_state.r_worldentity;
   return {
-    frame: gl_rmain.r_framecount,
-    visFrame: gl_rmain.r_visframecount,
-    viewLeaf: gl_rmain.r_viewleaf,
-    oldViewLeaf: gl_rmain.r_oldviewleaf,
+    frame: r_state.r_framecount,
+    visFrame: r_state.r_visframecount,
+    viewLeaf: r_state.r_viewleaf,
+    oldViewLeaf: r_state.r_oldviewleaf,
     worldEntity: worldEntity,
     worldEntityDescriptors: worldEntity != null ?
       Object.getOwnPropertyDescriptors(worldEntity) :
       null,
-    mirrorTextureNum: gl_rmain.mirrortexturenum,
+    mirrorTextureNum: r_state.mirrortexturenum,
   };
 }
 
@@ -41,18 +43,18 @@ function restoreRendererState(state) {
     }
     Object.defineProperties(state.worldEntity, state.worldEntityDescriptors);
   }
-  gl_rmain.set_r_worldentity(state.worldEntity);
-  gl_rmain.set_r_framecount(state.frame);
-  gl_rmain.set_r_visframecount(state.visFrame);
-  gl_rmain.set_r_viewleaf(state.viewLeaf);
-  gl_rmain.set_r_oldviewleaf(state.oldViewLeaf);
-  gl_rmain.set_mirrortexturenum(state.mirrorTextureNum);
+  r_state.r_worldentity = state.worldEntity;
+  r_state.r_framecount = state.frame;
+  r_state.r_visframecount = state.visFrame;
+  r_state.r_viewleaf = state.viewLeaf;
+  r_state.r_oldviewleaf = state.oldViewLeaf;
+  r_state.mirrortexturenum = state.mirrorTextureNum;
 }
 
 Deno.test("map setup runs the canonical renderer reset", () => {
   const rendererState = captureRendererState();
   const oldLightstyles = gl_rmain.d_lightstylevalue.slice();
-  const oldSkyTextureNum = gl_rsurf.skytexturenum;
+  const oldSkyTextureNum = r_state.skytexturenum;
   const oldWorldmodel = cl.worldmodel;
   const oldModels = cl.model_precache.slice();
   const efrag = {};
@@ -73,16 +75,16 @@ Deno.test("map setup runs the canonical renderer reset", () => {
   try {
     cl.worldmodel = worldmodel;
     cl.model_precache.fill(null);
-    gl_rmain.set_r_framecount(99);
-    gl_rmain.set_r_viewleaf({});
-    gl_rmain.set_r_oldviewleaf({});
+    r_state.r_framecount = 99;
+    r_state.r_viewleaf = {};
+    r_state.r_oldviewleaf = {};
 
-    const result = gl_rmisc.R_NewMap(cl);
-    const worldEntity = gl_rmain.r_worldentity;
+    const result = gl_rmisc.R_NewMap(cl_world);
+    const worldEntity = r_state.r_worldentity;
 
-    assertEqual(gl_rmain.r_framecount, 1, "renderer frame reset");
-    assertEqual(gl_rmain.r_viewleaf, null, "view leaf reset");
-    assertEqual(gl_rmain.r_oldviewleaf, null, "old view leaf reset");
+    assertEqual(r_state.r_framecount, 1, "renderer frame reset");
+    assertEqual(r_state.r_viewleaf, null, "view leaf reset");
+    assertEqual(r_state.r_oldviewleaf, null, "old view leaf reset");
     assertEqual(worldmodel.leafs[0].efrags, null, "world efrag reset");
     if (rendererState.worldEntity != null) {
       assertEqual(
@@ -94,7 +96,7 @@ Deno.test("map setup runs the canonical renderer reset", () => {
     assertEqual(worldEntity.model, worldmodel, "world entity model");
     assertEqual(result.worldEntity, worldEntity, "published world entity");
     assertEqual(result.mirrortexturenum, 1, "published mirror texture index");
-    assertEqual(gl_rmain.mirrortexturenum, 1, "renderer mirror texture index");
+    assertEqual(r_state.mirrortexturenum, 1, "renderer mirror texture index");
     assertEqual(
       worldmodel.textures[1].texturechain,
       null,
@@ -110,10 +112,10 @@ Deno.test("map setup runs the canonical renderer reset", () => {
       textures: [{ name: "stone", texturechain: {} }],
     };
     cl.worldmodel = nextWorldmodel;
-    const nextResult = gl_rmisc.R_NewMap(cl);
+    const nextResult = gl_rmisc.R_NewMap(cl_world);
 
     assertEqual(
-      gl_rmain.r_worldentity,
+      r_state.r_worldentity,
       worldEntity,
       "stable world entity identity",
     );
@@ -138,7 +140,7 @@ Deno.test("map setup runs the canonical renderer reset", () => {
       -1,
       "published missing mirror index",
     );
-    assertEqual(gl_rmain.mirrortexturenum, -1, "renderer missing mirror index");
+    assertEqual(r_state.mirrortexturenum, -1, "renderer missing mirror index");
   } finally {
     restoreRendererState(rendererState);
     cl.worldmodel = oldWorldmodel;
@@ -146,7 +148,7 @@ Deno.test("map setup runs the canonical renderer reset", () => {
       cl.model_precache[i] = oldModels[i];
     }
     gl_rmain.d_lightstylevalue.set(oldLightstyles);
-    gl_rsurf.set_skytexturenum(oldSkyTextureNum);
+    r_state.skytexturenum = oldSkyTextureNum;
   }
 });
 
@@ -259,7 +261,7 @@ Deno.test("map teardown clears persistent entity mesh caches", () => {
 Deno.test("map teardown retains owners after entities leave the PVS", () => {
   const rendererState = captureRendererState();
   const oldVisedicts = cl_visedicts.slice();
-  const oldNumVisedicts = cl_numvisedicts;
+  const oldNumVisedicts = cl_state.cl_numvisedicts;
   const oldWorldmodel = cl.worldmodel;
   const oldModels = cl.model_precache.slice();
   const texture = {};
@@ -299,7 +301,7 @@ Deno.test("map teardown retains owners after entities leave the PVS", () => {
   try {
     cl_visedicts.fill(null);
     cl_visedicts[0] = entity;
-    set_cl_numvisedicts(1);
+    cl_state.cl_numvisedicts = 1;
     gl_rmain.R_DrawEntitiesOnList();
     const mesh = entity._spriteMesh;
     if (mesh == null) throw new Error("sprite owner fixture was not rendered");
@@ -309,7 +311,7 @@ Deno.test("map teardown retains owners after entities leave the PVS", () => {
 
     // Simulate CL_ClearState replacing the entity after it left the PVS.
     cl_visedicts[0] = null;
-    set_cl_numvisedicts(0);
+    cl_state.cl_numvisedicts = 0;
     entity._spriteMesh._quakeOwner = null;
     cl.worldmodel = worldmodel;
     cl.model_precache.fill(null);
@@ -323,7 +325,7 @@ Deno.test("map teardown retains owners after entities leave the PVS", () => {
     for (let i = 0; i < oldVisedicts.length; i++) {
       cl_visedicts[i] = oldVisedicts[i];
     }
-    set_cl_numvisedicts(oldNumVisedicts);
+    cl_state.cl_numvisedicts = oldNumVisedicts;
     cl.worldmodel = oldWorldmodel;
     for (let i = 0; i < oldModels.length; i++) {
       cl.model_precache[i] = oldModels[i];
@@ -333,8 +335,8 @@ Deno.test("map teardown retains owners after entities leave the PVS", () => {
 
 Deno.test("map teardown invalidates cached brush entity groups", () => {
   const rendererState = captureRendererState();
-  const oldFrame = gl_rmain.r_framecount;
-  const oldBrushPolys = gl_rmain.c_brush_polys;
+  const oldFrame = r_state.r_framecount;
+  const oldBrushPolys = r_state.c_brush_polys;
   const oldModels = cl.model_precache.slice();
   const poly = {
     numverts: 3,
@@ -428,8 +430,8 @@ Deno.test("map teardown invalidates cached brush entity groups", () => {
     for (let i = 0; i < oldModels.length; i++) {
       cl.model_precache[i] = oldModels[i];
     }
-    gl_rmain.set_r_framecount(oldFrame);
-    gl_rmain.set_c_brush_polys(oldBrushPolys);
+    r_state.r_framecount = oldFrame;
+    r_state.c_brush_polys = oldBrushPolys;
   }
 });
 

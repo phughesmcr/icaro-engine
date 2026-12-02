@@ -5,11 +5,13 @@
 // load as before.
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-const gl_rsurf = await import("../src/core/gl_rsurf.js");
+const gl_rsurf = await import("../src/render/gl_rsurf.js");
 const gl_model = await import("../src/core/gl_model.js");
 const bspfile = await import("../src/core/bspfile.ts");
 const { COM_AddPack } = await import("../src/core/pak.js");
 const { d_8to24table, vid } = await import("../src/platform/browser/vid.js");
+const { TR_BindClient } = await import("./render_bind.js");
+TR_BindClient();
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

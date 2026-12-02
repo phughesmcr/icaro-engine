@@ -4,13 +4,15 @@
 // settles when the test says.
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/core/gl_rsurf.js");
+await import("../src/render/gl_rsurf.js");
 
 const common = await import("../src/core/common.js");
 const cmd = await import("../src/core/cmd.js");
 const zone = await import("../src/core/zone.ts");
 const host_cmd = await import("../src/games/quake/host_cmd.js");
+const { quakeGame } = await import("../src/games/quake/game.js");
 const net = await import("../src/core/net.js");
+const { net_state } = await import("../src/core/net_state.ts");
 const netMain = await import("../src/core/net_main.js");
 const { NET_RegisterBrowserTransports } = await import(
   "../src/app/net_browser.js"
@@ -18,7 +20,7 @@ const { NET_RegisterBrowserTransports } = await import(
 NET_RegisterBrowserTransports();
 const clr = await import("../src/games/quake/cl_reconnect.js");
 const { WS_Connect } = await import("../src/platform/browser/net_websocket.js");
-const { svs } = await import("../src/games/quake/server.js");
+const { svs } = await import("../src/games/quake/server.ts");
 const { cls, ca_connected, ca_disconnected } = await import(
   "../src/games/quake/client.js"
 );
@@ -32,14 +34,14 @@ common.Con_SetPrintFunctions((str) => printed.push(str), () => {});
 zone.Memory_Init();
 cmd.Cbuf_Init();
 cmd.Cmd_Init();
-host_cmd.Host_InitCommands();
+host_cmd.Host_InitCommands(quakeGame);
 netMain.NET_Init();
 svs.maxclients = 4; // room for the sockets the tests hand out
 for (let i = 0; i < 8; i++) {
   const sock = new net.qsocket_t();
-  sock.next = net.net_freeSockets;
+  sock.next = net_state.net_freeSockets;
   sock.disconnected = true;
-  net.set_net_freeSockets(sock);
+  net_state.net_freeSockets = sock;
 }
 cls.state = ca_disconnected;
 common.SZ_Alloc(cls.message, 1024); // CL_Init

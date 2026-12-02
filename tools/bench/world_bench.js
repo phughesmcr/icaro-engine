@@ -29,6 +29,7 @@ import {
   GD_ID1_DIR,
   GD_PAK_PATH,
 } from "../../server/game_data.js";
+import { r_state } from "../../src/render/r_state.ts";
 
 const args = Deno.args;
 function arg(name, def) {
@@ -48,8 +49,20 @@ const realLog = console.log;
 globalThis.__ICARO_QUIET_LOGS = true;
 console.log = () => {};
 
-const gl_rsurf = await import("../../src/core/gl_rsurf.js");
-const gl_rmain = await import("../../src/core/gl_rmain.js");
+const gl_rsurf = await import("../../src/render/gl_rsurf.js");
+const gl_rmain = await import("../../src/render/gl_rmain.js");
+// What CL_Host_Register and Renderer.init do (docs/engine-interfaces.md 2.1,
+// 2.2): bind the client's frame and world, register the model uploader
+const { R_BindScene } = await import("../../src/core/r_bind.ts");
+const { cl_frame, cl_world } = await import(
+  "../../src/games/quake/cl_frame.js"
+);
+const { GL_ModelUploader } = await import(
+  "../../src/render/gl_model_upload.js"
+);
+const { Mod_RegisterUploader } = await import("../../src/core/model.js");
+R_BindScene(cl_frame, cl_world);
+Mod_RegisterUploader(GL_ModelUploader);
 
 COM_InitArgv(["bench"]);
 Memory_Init();
@@ -135,11 +148,11 @@ for (const map of MAPS) {
       angles[1] = yaw;
       AngleVectors(angles, vpn, vright, vup);
       gl_rmain.R_SetFrustum();
-      gl_rmain.set_r_viewleaf(leaf);
-      gl_rmain.set_r_oldviewleaf(null);
+      r_state.r_viewleaf = leaf;
+      r_state.r_oldviewleaf = null;
       gl_rsurf.R_MarkLeaves();
       gl_rmain.modelorg.set(r_origin);
-      gl_rmain.inc_r_framecount();
+      ++r_state.r_framecount;
       gl_rsurf.R_RecursiveWorldNode(world.nodes[0]);
       views++;
       for (let i = 0; i < world.numtextures; i++) {
@@ -165,12 +178,12 @@ for (const map of MAPS) {
   const mark = [], walk = [], vis = [];
   for (let run = 0; run < RUNS; run++) {
     mark.push(time((i) => {
-      gl_rmain.set_r_viewleaf(spots[i % spots.length]);
-      gl_rmain.set_r_oldviewleaf(null);
+      r_state.r_viewleaf = spots[i % spots.length];
+      r_state.r_oldviewleaf = null;
       gl_rsurf.R_MarkLeaves();
     }));
-    gl_rmain.set_r_viewleaf(spots[0]);
-    gl_rmain.set_r_oldviewleaf(null);
+    r_state.r_viewleaf = spots[0];
+    r_state.r_oldviewleaf = null;
     gl_rsurf.R_MarkLeaves();
     vis.push(
       time(() =>
@@ -178,13 +191,13 @@ for (const map of MAPS) {
           visInfo,
           batches,
           counts,
-          gl_rmain.r_visframecount,
+          r_state.r_visframecount,
         )
       ),
     );
 
     walk.push(time(() => {
-      gl_rmain.inc_r_framecount();
+      ++r_state.r_framecount;
       gl_rsurf.R_RecursiveWorldNode(world.nodes[0]);
     }));
   }

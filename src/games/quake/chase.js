@@ -1,6 +1,7 @@
 // Ported from: WinQuake/chase.c -- chase camera code
 
-import { PITCH } from "./quakedef.js";
+import { URL_SAFE } from "../../platform/trust.ts";
+import { PITCH } from "../../core/engine_defs.ts";
 import { Cvar_RegisterVariable, cvar_t } from "../../core/cvar.js";
 import {
   AngleVectors,
@@ -11,14 +12,30 @@ import {
   VectorSubtract,
 } from "../../core/mathlib.ts";
 import { cl } from "./client.js";
-import { r_refdef, R_SetViewHooks } from "../../core/render.js";
+import { r_refdef } from "../../core/render.js";
 
-export const chase_back = new cvar_t("chase_back", "100");
-export const chase_up = new cvar_t("chase_up", "16");
-export const chase_right = new cvar_t("chase_right", "0");
-export const chase_active = new cvar_t("chase_active", "0");
-
-R_SetViewHooks({ chase_active });
+export const chase_back = new cvar_t(
+  "chase_back",
+  "100",
+  false,
+  false,
+  URL_SAFE,
+);
+export const chase_up = new cvar_t("chase_up", "16", false, false, URL_SAFE);
+export const chase_right = new cvar_t(
+  "chase_right",
+  "0",
+  false,
+  false,
+  URL_SAFE,
+);
+export const chase_active = new cvar_t(
+  "chase_active",
+  "0",
+  false,
+  false,
+  URL_SAFE,
+);
 
 const chase_dest = new Float32Array(3);
 
@@ -29,7 +46,7 @@ const _chase_right = new Float32Array(3);
 const _chase_dest = new Float32Array(3);
 const _chase_stop = new Float32Array(3);
 
-// Lazy-loaded collision imports (avoids circular dependency through world.js -> server.js -> menu.js -> keys.js)
+// Lazy-loaded collision imports (avoids circular dependency through world.js -> server.ts -> menu.js -> keys.js)
 let _SV_RecursiveHullCheck = null;
 let _trace_t = null;
 let _chase_trace = null;

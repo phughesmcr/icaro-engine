@@ -1,10 +1,11 @@
+import { msg_state } from "../src/core/msg_state.ts";
 // WebRTC driver tests (src/net_webrtc.js): a joiner and a host, both roles of
 // the one driver in this process, connected through in-memory peer
 // connections (tests/fake_webrtc.js) and a fake lobby that relays signals.
 // Nothing here runs a real RTCPeerConnection.
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/core/gl_rsurf.js");
+await import("../src/render/gl_rsurf.js");
 
 const rtc = await import("../src/platform/browser/net_webrtc.js");
 const netMain = await import("../src/core/net_main.js");
@@ -13,7 +14,8 @@ const { NET_RegisterBrowserTransports } = await import(
 );
 NET_RegisterBrowserTransports();
 const net = await import("../src/core/net.js");
-const { svs } = await import("../src/games/quake/server.js");
+const { net_state } = await import("../src/core/net_state.ts");
+const { svs } = await import("../src/games/quake/server.ts");
 const { svc_disconnect, clc_disconnect } = await import(
   "../src/games/quake/protocol.js"
 );
@@ -139,12 +141,12 @@ function setup({ maxclients = 2, sockets = 8 } = {}) {
     data: net_message.data,
     maxsize: net_message.maxsize,
     cursize: net_message.cursize,
-    numdrivers: net.net_numdrivers,
+    numdrivers: net_state.net_numdrivers,
     drivers: net.net_drivers.slice(0, 2),
-    activeconnections: net.net_activeconnections,
+    activeconnections: net_state.net_activeconnections,
   };
 
-  net.set_net_activeSockets(null);
+  net_state.net_activeSockets = null;
   let free = null;
   for (let i = 0; i < sockets; i++) {
     const s = new net.qsocket_t();
@@ -153,8 +155,8 @@ function setup({ maxclients = 2, sockets = 8 } = {}) {
     free = s;
   }
 
-  net.set_net_freeSockets(free);
-  net.set_net_activeconnections(0);
+  net_state.net_freeSockets = free;
+  net_state.net_activeconnections = 0;
 
   svs.maxclients = maxclients;
   svs.clients = [];
@@ -166,14 +168,14 @@ function setup({ maxclients = 2, sockets = 8 } = {}) {
   net_message.maxsize = net.NET_MAXMESSAGE;
   net_message.cursize = 0;
 
-  net.set_net_numdrivers(2);
+  net_state.net_numdrivers = 2;
   net.net_drivers[0] = { initialized: false };
   net.net_drivers[1] = {
     initialized: true,
     CheckNewConnections: rtc.RTC_CheckNewConnections,
   };
   rtc.RTC_SetDriverLevel(RTC_LEVEL);
-  netMain.set_listening(true);
+  net_state.listening = true;
   rtc.RTC_Listen(true);
   FakeRTCPeerConnection.instances.length = 0;
 
@@ -185,14 +187,14 @@ function setup({ maxclients = 2, sockets = 8 } = {}) {
     // Let the fakes' delivery and close timers run out
     await delay(30);
 
-    netMain.set_listening(false);
-    net.set_net_driverlevel(0);
-    net.set_net_numdrivers(saved.numdrivers);
+    net_state.listening = false;
+    net_state.net_driverlevel = 0;
+    net_state.net_numdrivers = saved.numdrivers;
     net.net_drivers[0] = saved.drivers[0];
     net.net_drivers[1] = saved.drivers[1];
-    net.set_net_activeconnections(saved.activeconnections);
-    net.set_net_activeSockets(null);
-    net.set_net_freeSockets(null);
+    net_state.net_activeconnections = saved.activeconnections;
+    net_state.net_activeSockets = null;
+    net_state.net_freeSockets = null;
     svs.maxclients = saved.maxclients;
     svs.clients = saved.clients;
     net_message.data = saved.data;
@@ -219,7 +221,7 @@ function svCheckForNewClients() {
 
     svs.clients[i].active = true;
     svs.clients[i].netconnection = ret;
-    net.set_net_activeconnections(net.net_activeconnections + 1);
+    net_state.net_activeconnections++;
     accepted.push(ret);
   }
 
@@ -228,7 +230,7 @@ function svCheckForNewClients() {
 
 function freeSocketCount() {
   let n = 0;
-  for (let s = net.net_freeSockets; s != null; s = s.next) n++;
+  for (let s = net_state.net_freeSockets; s != null; s = s.next) n++;
   return n;
 }
 
@@ -300,7 +302,7 @@ Deno.test("RTC: joiner and host handshake, signal, and exchange reliable and unr
   try {
     // A hello arrives in an event callback: the socket must still get
     // this driver's level, not whatever the last driver loop left
-    net.set_net_driverlevel(0);
+    net_state.net_driverlevel = 0;
 
     const { sock, serverSock, lobby } = await connect();
 
@@ -1037,7 +1039,7 @@ Deno.test("RTC: a joiner close lets the host see the disconnect, and a reconnect
     rtc.RTC_Close(serverSock);
     netMain.NET_FreeQSocket(serverSock);
     svs.clients[0].active = false;
-    net.set_net_activeconnections(0);
+    net_state.net_activeconnections = 0;
 
     lobby.log.length = 0;
     const sock2 = await reconnect;
@@ -1225,6 +1227,8 @@ Deno.test("RTC: a guest whose map download is slow, and whose first rejoin fails
   const { COM_SetLooseFileBasePath, COM_FindFile } = await import(
     "../src/core/pak.js"
   );
+  // cl_state's cl_main.c calls, as CL_Init sets them
+  await (await import("./client_bind.js")).TC_InitClMain();
   const clr = await import("../src/games/quake/cl_reconnect.js");
   const { PROTOCOL_VERSION, svc_serverinfo } = await import(
     "../src/games/quake/protocol.js"
@@ -1246,7 +1250,7 @@ Deno.test("RTC: a guest whose map download is slow, and whose first rejoin fails
     demonum: cls.demonum,
     data: cls.message.data,
     maxsize: cls.message.maxsize,
-    commonMessage: common.net_message,
+    commonMessage: msg_state.net_message,
     readFile: Deno.readFile,
   };
 
@@ -1295,7 +1299,7 @@ Deno.test("RTC: a guest whose map download is slow, and whose first rejoin fails
     cls.demonum = -1;
     common.SZ_Alloc(cls.message, 1024);
     COM_SetLooseFileBasePath("__slow_rejoin_base/");
-    common.COM_SetNetMessage(net_message);
+    msg_state.net_message = net_message;
     common.SZ_Clear(net_message);
     common.MSG_WriteByte(net_message, svc_serverinfo);
     common.MSG_WriteLong(net_message, PROTOCOL_VERSION);
@@ -1332,7 +1336,7 @@ Deno.test("RTC: a guest whose map download is slow, and whose first rejoin fails
       rtc.RTC_Close(serverSock);
       netMain.NET_FreeQSocket(serverSock);
       svs.clients[0].active = false;
-      net.set_net_activeconnections(0);
+      net_state.net_activeconnections = 0;
 
       await delay(HANDSHAKE_MS + 50);
       assertEqual(fetchDone, false, "still fetching past the timeout");
@@ -1371,7 +1375,7 @@ Deno.test("RTC: a guest whose map download is slow, and whose first rejoin fails
     FakeRTCPeerConnection.neverLink = 0;
     Deno.readFile = saved.readFile;
     COM_SetLooseFileBasePath("static/");
-    common.COM_SetNetMessage(saved.commonMessage);
+    msg_state.net_message = saved.commonMessage;
     cls.state = saved.state;
     cls.netcon = saved.netcon;
     cls.signon = saved.signon;

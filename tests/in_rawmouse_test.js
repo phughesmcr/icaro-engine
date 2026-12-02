@@ -1,9 +1,9 @@
-// Tests for in_rawmouse: pointer lock with unadjustedMovement, the retry
+import { key_state } from "../src/core/key_state.ts"; // Tests for in_rawmouse: pointer lock with unadjustedMovement, the retry
 // without it where the browser rejects the option, and that the rejection
 // doesn't count towards the fullscreen fallback (pointerLockUnavailable).
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/core/gl_rsurf.js");
+await import("../src/render/gl_rsurf.js");
 
 const cmd = await import("../src/core/cmd.js");
 const cvar = await import("../src/core/cvar.js");
@@ -116,7 +116,7 @@ async function withFakeDom(lockResult, fn) {
 
   try {
     input.IN_Init(body);
-    keys.set_key_dest(keys.key_game);
+    key_state.key_dest = keys.key_game;
     await fn({
       doc,
       body,

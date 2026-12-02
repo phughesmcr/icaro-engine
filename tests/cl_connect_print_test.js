@@ -2,12 +2,13 @@
 // CL_EstablishConnection (cl_main.js) is its only source here.
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/core/gl_rsurf.js");
+await import("../src/render/gl_rsurf.js");
 
 const common = await import("../src/core/common.js");
 const cmd = await import("../src/core/cmd.js");
 const zone = await import("../src/core/zone.ts");
 const host_cmd = await import("../src/games/quake/host_cmd.js");
+const { quakeGame } = await import("../src/games/quake/game.js");
 const netMain = await import("../src/core/net_main.js");
 const { NET_RegisterBrowserTransports } = await import(
   "../src/app/net_browser.js"
@@ -29,7 +30,7 @@ common.Con_SetPrintFunctions(capture, () => {});
 zone.Memory_Init();
 cmd.Cbuf_Init();
 cmd.Cmd_Init();
-host_cmd.Host_InitCommands();
+host_cmd.Host_InitCommands(quakeGame);
 netMain.NET_Init();
 cls.state = ca_disconnected;
 

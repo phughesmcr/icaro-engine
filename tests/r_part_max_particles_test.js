@@ -1,14 +1,18 @@
+import { r_state } from "../src/render/r_state.ts";
+import { com_args_state } from "../src/core/com_args_state.ts";
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/core/gl_rsurf.js");
+await import("../src/render/gl_rsurf.js");
 
 const THREE = await import("three");
 const { cl } = await import("../src/games/quake/client.js");
-const glquake = await import("../src/core/glquake.js");
+const glquake = await import("../src/render/glquake.js");
 const common = await import("../src/core/common.js");
-const r_part = await import("../src/core/r_part.js");
+const r_part = await import("../src/render/r_part.js");
+const { TR_BindClient } = await import("./render_bind.js");
+TR_BindClient();
 const {
   R_InitParticles,
-  R_SetParticleExternals,
+  R_SetParticleScene,
   R_ClearParticles,
   R_ParticleExplosion,
   R_DrawParticles,
@@ -29,7 +33,7 @@ Deno.test("the particle pool holds Ironwail's 16384 particles", () => {
 
   try {
     R_InitParticles();
-    R_SetParticleExternals({ scene: scene });
+    R_SetParticleScene(scene);
     cl.time = 10;
     cl.oldtime = 10;
 
@@ -85,7 +89,7 @@ Deno.test("R_MarkParticleUpload uploads only the live particles", () => {
 // Fills the pool with explosions (1024 particles each), draws once and
 // returns the points mesh, or null if nothing was drawn
 function fillAndDraw(scene) {
-  R_SetParticleExternals({ scene: scene });
+  R_SetParticleScene(scene);
   cl.time = 10;
   cl.oldtime = 10;
   const org = new Float32Array(3);
@@ -95,7 +99,7 @@ function fillAndDraw(scene) {
 }
 
 Deno.test("-particles sizes the pool like r_part.c R_InitParticles", () => {
-  const oldArgv = common.com_argv;
+  const oldArgv = com_args_state.com_argv;
   const oldTime = cl.time;
   const oldOldtime = cl.oldtime;
   const oldTextures = glquake._allGameTextures.slice();
@@ -105,7 +109,7 @@ Deno.test("-particles sizes the pool like r_part.c R_InitParticles", () => {
     common.COM_InitArgv(["quake"]);
     R_InitParticles();
     const small = fillAndDraw(new THREE.Scene());
-    assertEqual(r_part.r_numparticles, 16384, "default size");
+    assertEqual(r_state.r_numparticles, 16384, "default size");
     assertEqual(
       small.count,
       16384,
@@ -115,7 +119,7 @@ Deno.test("-particles sizes the pool like r_part.c R_InitParticles", () => {
     // Below ABSOLUTE_MIN_PARTICLES: raised to 512
     common.COM_InitArgv(["quake", "-particles", "100"]);
     R_InitParticles();
-    assertEqual(r_part.r_numparticles, 512, "clamped to the minimum");
+    assertEqual(r_state.r_numparticles, 512, "clamped to the minimum");
     assertEqual(small.parent, null, "the old mesh left the scene");
     const scene512 = new THREE.Scene();
     const mesh512 = fillAndDraw(scene512);
@@ -131,7 +135,7 @@ Deno.test("-particles sizes the pool like r_part.c R_InitParticles", () => {
     common.COM_InitArgv(["quake", "-particles", "20000"]);
     R_InitParticles();
     const big = fillAndDraw(new THREE.Scene());
-    assertEqual(r_part.r_numparticles, 20000, "no maximum");
+    assertEqual(r_state.r_numparticles, 20000, "no maximum");
     assertEqual(big.count, 20000, "pool fills at 20000");
     assertEqual(
       big.userData.positionAttribute.array.length,
@@ -156,7 +160,7 @@ Deno.test("-particles sizes the pool like r_part.c R_InitParticles", () => {
     // Ironwail: no number after -particles keeps the default
     common.COM_InitArgv(["quake", "-particles"]);
     R_InitParticles();
-    assertEqual(r_part.r_numparticles, 16384, "trailing -particles");
+    assertEqual(r_state.r_numparticles, 16384, "trailing -particles");
   } finally {
     common.COM_InitArgv(oldArgv);
     R_InitParticles();

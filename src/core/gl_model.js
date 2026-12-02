@@ -102,7 +102,6 @@ export {
 } from "./mod_types.ts";
 
 export {
-  alphaskytexture,
   GL_CheckAnisotropy,
   GL_LoadTexture,
   gl_texture_anisotropy,
@@ -112,16 +111,17 @@ export {
   Mod_Extradata,
   Mod_FindName,
   Mod_ForName,
-  Mod_HasRendererHooks,
+  Mod_HasUploader,
   Mod_Init,
   Mod_LeafPVS,
+  Mod_LoadClientAssets,
   Mod_LoadModel,
   Mod_PointInLeaf,
   Mod_Print,
-  Mod_SetRendererHooks,
+  Mod_RegisterUploader,
+  Mod_SetLoadClientAssets,
   Mod_TouchModel,
   R_InitTextures,
-  solidskytexture,
   TexMgr_AlphaEdgeFix,
 } from "./model.js";
 
@@ -135,7 +135,6 @@ export {
   Mod_LoadMD5Replacement,
   Mod_SetExtraFlags,
   nameInList,
-  pheader,
   poseverts,
   r_enhancedmodels,
   stverts,

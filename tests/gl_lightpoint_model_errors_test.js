@@ -1,18 +1,21 @@
+import { r_state } from "../src/render/r_state.ts";
 // QuakeSpasm/Ironwail fixes in the GL model loader and renderer: model load
 // errors that drop to the console instead of killing the page or room,
 // R_LightPoint's trace (deep BSPs, sample-less surfaces, 8192 units, the
 // raised retry start), and water turbulence that stops with cl.time.
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-const gl_rsurf = await import("../src/core/gl_rsurf.js");
+const gl_rsurf = await import("../src/render/gl_rsurf.js");
 
-const gl_rmain = await import("../src/core/gl_rmain.js");
+const gl_rmain = await import("../src/render/gl_rmain.js");
 const gl_model = await import("../src/core/gl_model.js");
-const gl_rlight = await import("../src/core/gl_rlight.js");
-const glquake = await import("../src/core/glquake.js");
+const gl_rlight = await import("../src/render/gl_rlight.js");
+const glquake = await import("../src/render/glquake.js");
 const bspfile = await import("../src/core/bspfile.ts");
 const { cl } = await import("../src/games/quake/client.js");
 const { COM_AddPack } = await import("../src/core/pak.js");
+const { TR_BindClient } = await import("./render_bind.js");
+TR_BindClient();
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {
@@ -331,12 +334,12 @@ Deno.test("R_LightPoint ofs starts the trace above the point", () => {
 // Water turbulence clock
 
 Deno.test("water turbulence follows cl.time, so it stops while paused", async () => {
-  const { GL_GetTurbTime } = await import("../src/core/gl_materials.ts");
+  const { GL_GetTurbTime } = await import("../src/render/gl_materials.ts");
   const THREE = await import("three");
   const oldWorldmodel = cl.worldmodel;
   const oldModels = cl.model_precache.slice();
   const oldTime = cl.time;
-  const oldFrame = gl_rmain.r_framecount;
+  const oldFrame = r_state.r_framecount;
   const geometry = {
     attributes: { uv: { needsUpdate: false } },
     morphAttributes: {},
@@ -395,6 +398,6 @@ Deno.test("water turbulence follows cl.time, so it stops while paused", async ()
     cl.worldmodel = oldWorldmodel;
     cl.model_precache.splice(0, cl.model_precache.length, ...oldModels);
     cl.time = oldTime;
-    gl_rmain.set_r_framecount(oldFrame);
+    r_state.r_framecount = oldFrame;
   }
 });

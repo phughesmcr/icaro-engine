@@ -5,16 +5,17 @@
 
 import * as common from "../src/core/common.js";
 import { MSG_WriteByte, sizebuf_t, SZ_Alloc } from "../src/core/common.js";
-import { edict_t, PR_SetSV, sv as progs_sv } from "../src/core/progs.js";
+import { edict_t } from "../src/core/progs.js";
 import { svc_particle, svc_sound } from "../src/games/quake/protocol.js";
 import { MAX_DATAGRAM } from "../src/games/quake/quakedef.js";
-import { sv } from "../src/games/quake/server.js";
+import { sv } from "../src/games/quake/server.ts";
 import {
   SV_ClearDatagram,
   SV_CopyServerDatagram,
   SV_StartParticle,
   SV_StartSound,
 } from "../src/games/quake/sv_main.js";
+import { server_context } from "../src/core/server_context.ts";
 
 const SOUND_SIZE = 17; // svc_sound, mask, ent/channel, sound, 3 int32 coords
 const PARTICLE_SIZE = 18; // svc_particle, 3 int32 coords, dir, count, color
@@ -35,7 +36,7 @@ function withServer(body) {
   common.Con_SetPrintFunctions((fmt) => printed.push(fmt), () => {});
 
   const saved = {
-    progs_sv,
+    progs_sv: server_context.sv,
     num_edicts: sv.num_edicts,
     max_edicts: sv.max_edicts,
     sound1: sv.sound_precache[1],
@@ -48,7 +49,7 @@ function withServer(body) {
   };
 
   try {
-    PR_SetSV(sv);
+    server_context.sv = sv;
     sv.num_edicts = 8;
     sv.max_edicts = 600;
     sv.sound_precache[1] = "test/a.wav";
@@ -61,7 +62,7 @@ function withServer(body) {
     body(new edict_t(7, 105), printed);
   } finally {
     SV_ClearDatagram();
-    PR_SetSV(saved.progs_sv);
+    server_context.sv = saved.progs_sv;
     sv.num_edicts = saved.num_edicts;
     sv.max_edicts = saved.max_edicts;
     sv.sound_precache[1] = saved.sound1;

@@ -1,8 +1,9 @@
+import { msg_state } from "../src/core/msg_state.ts";
 // v_gunkick (FitzQuake/Ironwail): 0 no weapon kick, 1 id's kick, 2 the kick
 // lerped over 0.1 s from the previous server punchangle.
 
 // Bootstrap the client renderer graph in its established safe import order.
-await import("../src/core/gl_rsurf.js");
+await import("../src/render/gl_rsurf.js");
 
 const { V_AddPunchAngles, V_UpdatePunchAngles, V_ResetPunchAngles, v_gunkick } =
   await import("../src/games/quake/view.js");
@@ -78,11 +79,11 @@ Deno.test("svc_clientdata feeds the lerped kick and V_ResetPunchAngles clears it
       maxsize: net.net_message.maxsize,
       cursize: net.net_message.cursize,
     },
-    commonMessage: common.net_message,
+    commonMessage: msg_state.net_message,
   };
   try {
     V_ResetPunchAngles();
-    common.COM_SetNetMessage(net.net_message);
+    msg_state.net_message = net.net_message;
     net.net_message.data = new Uint8Array(64);
     net.net_message.maxsize = 64;
     // punchangle[0] = -4, then items, health, ammo, four ammo counts, weapon
@@ -112,7 +113,7 @@ Deno.test("svc_clientdata feeds the lerped kick and V_ResetPunchAngles clears it
     net.net_message.data = saved.message.data;
     net.net_message.maxsize = saved.message.maxsize;
     net.net_message.cursize = saved.message.cursize;
-    common.COM_SetNetMessage(saved.commonMessage);
+    msg_state.net_message = saved.commonMessage;
     V_ResetPunchAngles();
   }
 });

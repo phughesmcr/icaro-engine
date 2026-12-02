@@ -3,6 +3,7 @@
 
 const cmd = await import("../src/core/cmd.js");
 const cvar = await import("../src/core/cvar.js");
+import { sound_state } from "../src/core/sound_state.ts";
 const sound = await import("../src/core/sound.js");
 const snd_dma = await import("../src/core/snd_dma.js");
 const snd_mem = await import("../src/core/snd_mem.js");
@@ -162,7 +163,7 @@ function withSound(fn) {
 Deno.test("sounds are cached at 11025 Hz whatever the device rate, so pitch is exact", () => {
   withSound(() => {
     assertEqual(
-      sound.shm.speed,
+      sound_state.shm.speed,
       11025,
       "shm->speed is WinQuake's 11025, not the 48000 device rate",
     );
@@ -201,7 +202,7 @@ Deno.test("channel limits: 8 dynamic channels as in WinQuake, 1024 in all as in 
 
   withSound(() => {
     assertEqual(
-      sound.total_channels,
+      sound_state.total_channels,
       sound.NUM_AMBIENTS + 8,
       "statics start after 8 dynamic channels",
     );
@@ -213,7 +214,7 @@ Deno.test("channel limits: 8 dynamic channels as in WinQuake, 1024 in all as in 
       snd_dma.S_StaticSound(sfx, origin, 255, 1);
     }
     assertEqual(
-      sound.total_channels,
+      sound_state.total_channels,
       sound.NUM_AMBIENTS + 8 + 200,
       "statics kept",
     );
@@ -234,15 +235,22 @@ Deno.test("channel limits: 8 dynamic channels as in WinQuake, 1024 in all as in 
 // AMBIENTS
 
 Deno.test("ambient_level 0 stops the ambient loops, and they come back at their old level", () => {
-  const oldWorld = cl.worldmodel;
   const oldLevel = cvar.Cvar_VariableString("ambient_level");
   const leaf = {
     contents: -1,
     ambient_sound_level: new Uint8Array([255, 0, 0, 0]),
   };
-  cl.worldmodel = { nodes: [leaf] };
-  snd_dma.S_SetCallbacks({ getHostFrametime: () => 1 });
   const v = new Float32Array(3);
+  // the client's SoundListener (cl_frame.js), with a one-leaf world
+  snd_dma.S_SetListener({
+    origin: v,
+    forward: v,
+    right: v,
+    up: v,
+    viewentity: 0,
+    worldmodel: { nodes: [leaf] },
+    frametime: 1,
+  });
 
   try {
     withSound(() => {
@@ -283,8 +291,7 @@ Deno.test("ambient_level 0 stops the ambient loops, and they come back at their 
     });
   } finally {
     cvar.Cvar_Set("ambient_level", oldLevel);
-    cl.worldmodel = oldWorld;
-    snd_dma.S_SetCallbacks({ getHostFrametime: () => 0 });
+    snd_dma.S_SetListener(null);
   }
 });
 

@@ -5,7 +5,7 @@
 // has a real local server.
 
 // Bootstrap the client renderer graph in its established safe import order.
-await import("../src/core/gl_rsurf.js");
+await import("../src/render/gl_rsurf.js");
 
 const {
   CL_EntityNum,
@@ -17,15 +17,23 @@ const { CL_TEntSRand, CL_TEntRand, CL_UpdateTEnts } = await import(
   "../src/games/quake/cl_tent.js"
 );
 const { V_SetContentsColor } = await import("../src/games/quake/view.js");
+import { sbar_state } from "../src/games/quake/sbar_state.ts";
 const sbar = await import("../src/games/quake/sbar.js");
+import { TC_BindClient, TC_Set } from "./client_bind.js";
 const { Draw_GetVirtualWidth, Draw_GetVirtualHeight } = await import(
   "../src/core/gl_draw.js"
 );
+import { cl_state } from "../src/games/quake/cl_state.ts";
+import { msg_state } from "../src/core/msg_state.ts";
 const client = await import("../src/games/quake/client.js");
 const { cl, cls, CSHIFT_CONTENTS } = client;
 const net = await import("../src/core/net.js");
 const common = await import("../src/core/common.js");
-const { SZ_Clear, MSG_WriteByte, MSG_WriteString, COM_SetNetMessage } = common;
+const {
+  SZ_Clear,
+  MSG_WriteByte,
+  MSG_WriteString,
+} = common;
 const {
   svc_lightstyle,
   svc_updatestat,
@@ -67,9 +75,9 @@ function withServerMessage(write, fn) {
     maxsize: net.net_message.maxsize,
     cursize: net.net_message.cursize,
   };
-  const savedCommon = common.net_message;
+  const savedCommon = msg_state.net_message;
   try {
-    COM_SetNetMessage(net.net_message); // Host_Init does this
+    msg_state.net_message = net.net_message; // Host_Init does this
     net.net_message.data = new Uint8Array(1024);
     net.net_message.maxsize = 1024;
     SZ_Clear(net.net_message);
@@ -79,7 +87,7 @@ function withServerMessage(write, fn) {
     net.net_message.data = saved.data;
     net.net_message.maxsize = saved.maxsize;
     net.net_message.cursize = saved.cursize;
-    COM_SetNetMessage(savedCommon);
+    msg_state.net_message = savedCommon;
   }
 }
 
@@ -165,6 +173,7 @@ function writeHello(m, revision, game, required, optional) {
  */
 function expectServerinfoError(write, prefix, check = () => {}) {
   const savedState = cls.state;
+  TC_BindClient(); // Quake's client half, as CL_Host_Register installs it
   try {
     withServerMessage(
       write,
@@ -289,7 +298,7 @@ Deno.test("CL_UpdateTEnts rolls a beam the same way while cl.time stands still",
     b.end.set([0, 0, 100]);
 
     const rolls = () => {
-      client.set_cl_numvisedicts(0);
+      cl_state.cl_numvisedicts = 0;
       CL_UpdateTEnts();
       return [0, 1, 2, 3].map((i) => client.cl_temp_entities[i].angles[2]).join(
         ",",
@@ -306,7 +315,7 @@ Deno.test("CL_UpdateTEnts rolls a beam the same way while cl.time stands still",
     b.endtime = saved.endtime;
     cl.time = saved.time;
     cl.viewentity = saved.viewentity;
-    client.set_cl_numvisedicts(0);
+    cl_state.cl_numvisedicts = 0;
   }
 });
 
@@ -329,9 +338,10 @@ Deno.test("intermission screen is centred and the status bar is hidden", () => {
   };
   const hadWindow = "window" in globalThis; // gl_draw's virtual size reads it
   if (!hadWindow) globalThis.window = { devicePixelRatio: 1 };
+  let restoreCl = () => {};
   try {
-    sbar.Sbar_SetExternals({
-      cl: fakeCl,
+    restoreCl = TC_Set(cl, fakeCl);
+    TC_BindClient({
       Draw_Pic: record,
       Draw_TransPic: record,
       Draw_Character: () => pics.push({ name: "char" }),
@@ -353,12 +363,13 @@ Deno.test("intermission screen is centred and the status bar is hidden", () => {
     );
 
     pics.length = 0;
-    sbar.set_sb_lines(48);
+    sbar_state.sb_lines = 48;
     sbar.Sbar_Draw();
     assertEqual(pics.length, 0, "Sbar_Draw draws nothing during intermission");
   } finally {
-    sbar.set_sb_lines(0);
-    sbar.Sbar_SetExternals({ cl });
+    sbar_state.sb_lines = 0;
+    restoreCl();
+    TC_BindClient();
     if (!hadWindow) delete globalThis.window;
   }
 });

@@ -3,6 +3,7 @@
 // reuses a freed edict, and a missing progs.dat.
 
 import * as common from "../src/core/common.js";
+import { server_context } from "../src/core/server_context.ts";
 import {
   ev_field,
   ev_float,
@@ -20,27 +21,8 @@ import {
   PR_GlobalStringNoContents,
   PR_LoadProgs,
 } from "../src/core/pr_edict.js";
-import {
-  pr_fielddefs,
-  pr_functions,
-  pr_globaldefs,
-  pr_globals,
-  pr_globals_int,
-  PR_SetFieldDefs,
-  PR_SetFunctions,
-  PR_SetGlobalDefs,
-  PR_SetGlobals,
-  PR_SetGlobalsInt,
-  PR_SetHostError,
-  PR_SetProgs,
-  PR_SetStringsData,
-  PR_SetSV,
-  PR_SetSVS,
-  pr_strings_data,
-  progs,
-  sv,
-  svs,
-} from "../src/core/progs.js";
+import { PR_SetStringsData } from "../src/core/progs.js";
+import { qcvm } from "../src/core/progs_state.ts";
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {
@@ -63,14 +45,14 @@ const S_FN = 17;
 // function, then restores the VM. fn gets what was printed.
 function withVM(fn) {
   const saved = {
-    progs,
-    pr_fielddefs,
-    pr_functions,
-    pr_globaldefs,
-    pr_globals,
-    pr_globals_int,
-    pr_strings_data,
-    sv,
+    progs: qcvm.progs,
+    pr_fielddefs: qcvm.pr_fielddefs,
+    pr_functions: qcvm.pr_functions,
+    pr_globaldefs: qcvm.pr_globaldefs,
+    pr_globals: qcvm.pr_globals,
+    pr_globals_int: qcvm.pr_globals_int,
+    pr_strings_data: qcvm.pr_strings_data,
+    sv: server_context.sv,
   };
   const printed = [];
   common.Con_SetPrintFunctions(
@@ -79,25 +61,25 @@ function withVM(fn) {
   );
   try {
     PR_SetStringsData(new TextEncoder().encode(STRINGS));
-    PR_SetProgs({ numfielddefs: 3, numglobaldefs: 1, numfunctions: 2 });
-    PR_SetFieldDefs([
+    qcvm.progs = { numfielddefs: 3, numglobaldefs: 1, numfunctions: 2 };
+    qcvm.pr_fielddefs = [
       { type: 0, ofs: 0, s_name: 0 },
       { type: ev_vector, ofs: 1, s_name: S_ANGLES },
       { type: ev_vector, ofs: 4, s_name: S_ORIGIN },
-    ]);
-    PR_SetGlobalDefs([{ type: ev_float, ofs: 28, s_name: S_G }]);
-    PR_SetFunctions([{ s_name: 0 }, { s_name: S_FN }]);
-    PR_SetGlobals({ getFloat: () => 2 });
+    ];
+    qcvm.pr_globaldefs = [{ type: ev_float, ofs: 28, s_name: S_G }];
+    qcvm.pr_functions = [{ s_name: 0 }, { s_name: S_FN }];
+    qcvm.pr_globals = { getFloat: () => 2 };
     fn(printed);
   } finally {
     PR_SetStringsData(saved.pr_strings_data);
-    PR_SetProgs(saved.progs);
-    PR_SetFieldDefs(saved.pr_fielddefs);
-    PR_SetFunctions(saved.pr_functions);
-    PR_SetGlobalDefs(saved.pr_globaldefs);
-    PR_SetGlobals(saved.pr_globals);
-    PR_SetGlobalsInt(saved.pr_globals_int);
-    PR_SetSV(saved.sv);
+    qcvm.progs = saved.progs;
+    qcvm.pr_fielddefs = saved.pr_fielddefs;
+    qcvm.pr_functions = saved.pr_functions;
+    qcvm.pr_globaldefs = saved.pr_globaldefs;
+    qcvm.pr_globals = saved.pr_globals;
+    qcvm.pr_globals_int = saved.pr_globals_int;
+    server_context.sv = saved.sv;
     common.Con_SetPrintFunctions(null, null);
   }
 }
@@ -153,7 +135,7 @@ Deno.test("ED_ParseEpair finds field and function names or returns false", () =>
     );
     assertEqual(ed._fieldAccessor.getInt32(0), 1, "function number");
     // a field value is the global that holds the field's offset
-    PR_SetGlobalsInt(new Int32Array([0, 0, 0, 0, 123]));
+    qcvm.pr_globals_int = new Int32Array([0, 0, 0, 0, 123]);
     assertEqual(
       ED_ParseEpair(ed._fieldAccessor, { type: ev_field, ofs: 1 }, "origin"),
       true,
@@ -170,12 +152,13 @@ Deno.test("ED_ParseEpair finds field and function names or returns false", () =>
 
 Deno.test("ED_ParseGlobals raises a Host_Error when a known global fails to parse", () => {
   withVM(() => {
-    PR_SetGlobalDefs([{ type: ev_function, ofs: 0, s_name: S_G }]);
+    qcvm.pr_globaldefs = [{ type: ev_function, ofs: 0, s_name: S_G }];
     const errors = [];
-    const oldHostError = PR_SetHostError((message) => {
+    const oldHostError = server_context.Host_Error;
+    server_context.Host_Error = (message) => {
       errors.push(message);
       throw new Error("host error");
-    });
+    };
     try {
       try {
         ED_ParseGlobals('"g" "nope" }');
@@ -184,7 +167,7 @@ Deno.test("ED_ParseGlobals raises a Host_Error when a known global fails to pars
       }
       assertEqual(errors.join("|"), "ED_ParseGlobals: parse error", "error");
     } finally {
-      PR_SetHostError(oldHostError);
+      server_context.Host_Error = oldHostError;
     }
   });
 });
@@ -192,7 +175,7 @@ Deno.test("ED_ParseGlobals raises a Host_Error when a known global fails to pars
 Deno.test('ED_ParseEdict turns "angle" into a yaw and leaves the next key alone', () => {
   withVM(() => {
     const edicts = PR_AllocEdicts(2, 8);
-    PR_SetSV({ edicts });
+    server_context.sv = { edicts };
     const ent = edicts[1];
     ED_ParseEdict('"angle" "90" "origin" "1 2 3" }', ent);
     const f = (ofs) => ent._fieldAccessor.getFloat(ofs);
@@ -209,9 +192,9 @@ Deno.test("ED_Alloc reuses a freed edict only after half a second", () => {
   withVM(() => {
     const edicts = PR_AllocEdicts(8, 8);
     const fake = { edicts, num_edicts: 4, max_edicts: 8, time: 10 };
-    PR_SetSV(fake);
-    const oldSvs = svs;
-    PR_SetSVS({ maxclients: 1 });
+    server_context.sv = fake;
+    const oldSvs = server_context.svs;
+    server_context.svs = { maxclients: 1 };
     try {
       edicts[2].free = true;
       edicts[2].freetime = 9.8; // too recent
@@ -223,7 +206,7 @@ Deno.test("ED_Alloc reuses a freed edict only after half a second", () => {
       assertEqual(ED_Alloc(), edicts[4], "appended");
       assertEqual(fake.num_edicts, 5, "grown");
     } finally {
-      PR_SetSVS(oldSvs);
+      server_context.svs = oldSvs;
     }
   });
 });

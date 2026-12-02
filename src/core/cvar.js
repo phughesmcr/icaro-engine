@@ -23,14 +23,11 @@ import {
 // Cvar_RegisterVariable(host_framerate);
 
 import { Q_atof } from "./sz.ts";
+import { URL_SAFE } from "../platform/trust.ts";
 import { Con_Printf } from "./com_args.ts";
-import {
-  Cmd_AddCommand,
-  Cmd_Argc,
-  Cmd_Argv,
-  Cmd_Exists,
-  Cmd_FromServer,
-} from "./cmd.js";
+import { Cmd_Argc, Cmd_Argv, Cmd_Exists, Cmd_FromServer } from "./cmd_args.js";
+import { cmd_state } from "./cmd_state.ts";
+import { cvar_state } from "./cvar_state.ts";
 
 // Callback for broadcasting server cvar changes (injected to avoid circular deps)
 let _serverBroadcast = null;
@@ -63,11 +60,12 @@ function Cvar_LoadFromStorage(name) {
 }
 
 export class cvar_t {
-  constructor(name, string, archive, server) {
+  constructor(name, string, archive, server, flags) {
     this.name = name;
     this.string = string || "";
     this.archive = archive || false; // set to true to cause it to be saved to vars.rc
     this.server = server || false; // notifies players when changed
+    this.flags = flags === undefined ? 0 : flags; // platform/trust.ts
     this.value = Q_atof(this.string);
     this.default_string = null; // johnfitz: the value "reset" restores, set by Cvar_RegisterVariable
     // Quakespasm-Spiked's CVAR_USERDEFINED: made by set or seta (Cvar_Create)
@@ -78,7 +76,7 @@ export class cvar_t {
   }
 }
 
-export let cvar_vars = null; // read by the console's tab completion
+// cvar_vars is cvar_state's (cvar_state.ts)
 
 // Name lookup for Cvar_FindVar, which runs for every console command and
 // QuakeC cvar() call. C walks the cvar_vars list; this map holds the same
@@ -114,7 +112,7 @@ export function Cvar_CompleteVariable(partial) {
   }
 
   // check functions
-  let _var = cvar_vars;
+  let _var = cvar_state.cvar_vars;
   while (_var) {
     if (_var.name.substring(0, len) === partial) {
       return _var.name;
@@ -199,13 +197,20 @@ export function Cvar_Set(var_name, value) {
 
 /**
  * Web-only: sets a cvar for this page load without saving it (a URL
- * parameter's value; see cvar_url_saved). The saved config keeps the value
+ * parameter's value; see cvar_url_saved). Only a cvar with the URL_SAFE
+ * flag; any other is refused. The saved config keeps the value
  * the cvar had before, until the player changes the cvar themselves.
  */
 export function Cvar_SetTransient(var_name, value) {
   const _var = Cvar_FindVar(var_name);
   if (_var === null) {
     Con_Printf("Cvar_SetTransient: variable " + var_name + " not found\n");
+    return;
+  }
+  // only a URL_SAFE cvar (platform/trust.ts): a cvar without the flag is
+  // refused even if url_config.js passed its value
+  if ((_var.flags & URL_SAFE) === 0) {
+    Con_Printf("Cvar_SetTransient: " + var_name + " is not URL_SAFE\n");
     return;
   }
 
@@ -232,6 +237,10 @@ export function Cvar_SetValue(var_name, value) {
 
 /** Adds a freestanding variable to the variable list. */
 export function Cvar_RegisterVariable(variable) {
+  // web-only: a cvar defined as an object literal may leave out its trust
+  // flags, which means untrusted (platform/trust.ts)
+  if (variable.flags === undefined) variable.flags = 0;
+
   // first check to see if it has already been defined
   const existing = Cvar_FindVar(variable.name);
   if (existing !== null && existing.userdefined === true) {
@@ -285,16 +294,16 @@ export function Cvar_RegisterVariable(variable) {
 
 // link the variable in
 function Cvar_Link(variable) {
-  variable.next = cvar_vars;
-  cvar_vars = variable;
+  variable.next = cvar_state.cvar_vars;
+  cvar_state.cvar_vars = variable;
   cvar_map.set(variable.name, variable);
 }
 
 function Cvar_Unlink(variable) {
-  if (cvar_vars === variable) {
-    cvar_vars = variable.next;
+  if (cvar_state.cvar_vars === variable) {
+    cvar_state.cvar_vars = variable.next;
   } else {
-    let prev = cvar_vars;
+    let prev = cvar_state.cvar_vars;
     while (prev !== null && prev.next !== variable) {
       prev = prev.next;
     }
@@ -397,7 +406,7 @@ export function Cvar_Command() {
  */
 export function Cvar_WriteVariables() {
   const lines = [];
-  let _var = cvar_vars;
+  let _var = cvar_state.cvar_vars;
   while (_var) {
     if (_var.archive) {
       // Quakespasm-Spiked: a cvar made by set or seta exists only once seta
@@ -432,7 +441,7 @@ export function Cvar_Reset(name) {
 // cvar_vars sorted by name: Ironwail keeps its list in that order
 function Cvar_SortedList() {
   const list = [];
-  for (let _var = cvar_vars; _var !== null; _var = _var.next) {
+  for (let _var = cvar_state.cvar_vars; _var !== null; _var = _var.next) {
     list.push(_var);
   }
   return list.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
@@ -593,16 +602,16 @@ function Cvar_ResetCfg_f() {
 //
 // Registers the cvar commands (Ironwail; id's cvar.c has none)
 export function Cvar_Init() {
-  Cmd_AddCommand("cvarlist", Cvar_List_f);
-  Cmd_AddCommand("toggle", Cvar_Toggle_f);
-  Cmd_AddCommand("cycle", Cvar_Cycle_f);
-  Cmd_AddCommand("cycleback", Cvar_Cycle_f);
-  Cmd_AddCommand("inc", Cvar_Inc_f);
-  Cmd_AddCommand("reset", Cvar_Reset_f);
-  Cmd_AddCommand("resetall", Cvar_ResetAll_f);
-  Cmd_AddCommand("resetcfg", Cvar_ResetCfg_f);
-  Cmd_AddCommand("set", Cvar_Set_f); // Quakespasm-Spiked
-  Cmd_AddCommand("seta", Cvar_Set_f); // Quakespasm-Spiked
+  cmd_state.Cmd_AddCommand("cvarlist", Cvar_List_f);
+  cmd_state.Cmd_AddCommand("toggle", Cvar_Toggle_f);
+  cmd_state.Cmd_AddCommand("cycle", Cvar_Cycle_f);
+  cmd_state.Cmd_AddCommand("cycleback", Cvar_Cycle_f);
+  cmd_state.Cmd_AddCommand("inc", Cvar_Inc_f);
+  cmd_state.Cmd_AddCommand("reset", Cvar_Reset_f);
+  cmd_state.Cmd_AddCommand("resetall", Cvar_ResetAll_f);
+  cmd_state.Cmd_AddCommand("resetcfg", Cvar_ResetCfg_f);
+  cmd_state.Cmd_AddCommand("set", Cvar_Set_f); // Quakespasm-Spiked
+  cmd_state.Cmd_AddCommand("seta", Cvar_Set_f); // Quakespasm-Spiked
 }
 
 INPUT_RegisterPort({

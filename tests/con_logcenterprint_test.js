@@ -1,7 +1,8 @@
-// Tests for con_logcenterprint (johnfitz/Ironwail Con_LogCenterPrint):
+import { con_state } from "../src/core/con_state.ts";
+import { msg_state } from "../src/core/msg_state.ts"; // Tests for con_logcenterprint (johnfitz/Ironwail Con_LogCenterPrint):
 // centerprints echoed to the console between Quake bars.
 
-await import("../src/core/gl_rsurf.js");
+await import("../src/render/gl_rsurf.js");
 const cmd = await import("../src/core/cmd.js");
 const con = await import("../src/core/console.js");
 const scr = await import("../src/games/quake/gl_screen.js");
@@ -11,6 +12,7 @@ const { CL_ParseServerMessage } = await import(
   "../src/games/quake/cl_parse.js"
 );
 const { cl: client_cl } = await import("../src/games/quake/client.js");
+import { TC_StateTest } from "./client_bind.js";
 const net = await import("../src/core/net.js");
 const common = await import("../src/core/common.js");
 
@@ -44,20 +46,26 @@ function count(haystack, needle) {
   return haystack.split(needle).length - 1;
 }
 
-const cl = {
-  intermission: 0,
-  paused: false,
-  worldmodel: null,
-  time: 0,
-  gametype: 0,
+// gl_screen.js reads client.js's cl
+const FILE_STATE = {
+  cl: {
+    intermission: 0,
+    paused: false,
+    worldmodel: null,
+    time: 0,
+    gametype: 0,
+  },
 };
-scr.SCR_SetExternals({ cl });
+
+// Every test runs with FILE_STATE set and restores it after
+const stateTest = (name, fn) => TC_StateTest(name, FILE_STATE, fn);
+const cl = client_cl;
 
 // Bars and centring use min( 40, con_linewidth ); the test console is 38 wide
-const W = Math.min(40, con.con_linewidth);
+const W = Math.min(40, con_state.con_linewidth);
 const BAR = "\x1d" + "\x1e".repeat(W - 2) + "\x1f";
 
-Deno.test("con_logcenterprint 0 keeps id behaviour: nothing is logged", () => {
+stateTest("con_logcenterprint 0 keeps id behaviour: nothing is logged", () => {
   scr.con_logcenterprint.value = 0;
   scr.Con_ClearLastCenterString();
   con.Con_Clear_f();
@@ -67,44 +75,47 @@ Deno.test("con_logcenterprint 0 keeps id behaviour: nothing is logged", () => {
   }
 });
 
-Deno.test("con_logcenterprint 1 logs centred lines between bars, once per string", () => {
-  try {
-    scr.con_logcenterprint.value = 1;
-    cl.gametype = 0;
-    scr.Con_ClearLastCenterString();
-    con.Con_Clear_f();
+stateTest(
+  "con_logcenterprint 1 logs centred lines between bars, once per string",
+  () => {
+    try {
+      scr.con_logcenterprint.value = 1;
+      cl.gametype = 0;
+      scr.Con_ClearLastCenterString();
+      con.Con_Clear_f();
 
-    scr.Con_LogCenterPrint("You got the\nSilver Key");
-    let text = consoleText();
-    if (count(text, BAR) !== 2) {
-      throw new Error(`expected 2 bars, got:\n${text}`);
-    }
-    if (!text.includes("\n" + " ".repeat((W - 11) >> 1) + "You got the\n")) {
-      throw new Error(`first line not centred:\n${text}`);
-    }
-    if (!text.includes("\n" + " ".repeat((W - 10) >> 1) + "Silver Key\n")) {
-      throw new Error(`second line not centred:\n${text}`);
-    }
+      scr.Con_LogCenterPrint("You got the\nSilver Key");
+      let text = consoleText();
+      if (count(text, BAR) !== 2) {
+        throw new Error(`expected 2 bars, got:\n${text}`);
+      }
+      if (!text.includes("\n" + " ".repeat((W - 11) >> 1) + "You got the\n")) {
+        throw new Error(`first line not centred:\n${text}`);
+      }
+      if (!text.includes("\n" + " ".repeat((W - 10) >> 1) + "Silver Key\n")) {
+        throw new Error(`second line not centred:\n${text}`);
+      }
 
-    // duplicate ignored
-    scr.Con_LogCenterPrint("You got the\nSilver Key");
-    text = consoleText();
-    if (count(text, "Silver Key") !== 1) {
-      throw new Error("duplicate centerprint logged");
-    }
+      // duplicate ignored
+      scr.Con_LogCenterPrint("You got the\nSilver Key");
+      text = consoleText();
+      if (count(text, "Silver Key") !== 1) {
+        throw new Error("duplicate centerprint logged");
+      }
 
-    // a new server clears the last string, so it logs again
-    scr.Con_ClearLastCenterString();
-    scr.Con_LogCenterPrint("You got the\nSilver Key");
-    if (count(consoleText(), "Silver Key") !== 2) {
-      throw new Error("not logged after reset");
+      // a new server clears the last string, so it logs again
+      scr.Con_ClearLastCenterString();
+      scr.Con_LogCenterPrint("You got the\nSilver Key");
+      if (count(consoleText(), "Silver Key") !== 2) {
+        throw new Error("not logged after reset");
+      }
+    } finally {
+      scr.con_logcenterprint.value = 0;
     }
-  } finally {
-    scr.con_logcenterprint.value = 0;
-  }
-});
+  },
+);
 
-Deno.test("con_logcenterprint skips deathmatch unless set to 2", () => {
+stateTest("con_logcenterprint skips deathmatch unless set to 2", () => {
   try {
     cl.gametype = GAME_DEATHMATCH;
     scr.Con_ClearLastCenterString();
@@ -127,49 +138,55 @@ Deno.test("con_logcenterprint skips deathmatch unless set to 2", () => {
   }
 });
 
-Deno.test("Con_Quakebar caps the bar at 40 columns and the console width", () => {
-  // no newline when the bar fills the console line
-  const bar = scr.Con_Quakebar(60);
-  if (bar !== BAR + (W < con.con_linewidth ? "\n" : "")) {
-    throw new Error(`unexpected bar ${JSON.stringify(bar)}`);
-  }
-  const short = scr.Con_Quakebar(5);
-  if (short !== "\x1d\x1e\x1e\x1e\x1f\n") {
-    throw new Error(`unexpected short bar ${JSON.stringify(short)}`);
-  }
-});
-
-Deno.test("an empty centerprint logs one blank line, a trailing newline adds none", () => {
-  try {
-    scr.con_logcenterprint.value = 1;
-    cl.gametype = 0;
-    scr.Con_ClearLastCenterString();
-    con.Con_Clear_f();
-
-    // QuakeC clears the centerprint with ""; Ironwail logs it as "\n".
-    // Right after a reset "" matches the cleared last string, so log text first.
-    scr.Con_LogCenterPrint("First");
-    con.Con_Clear_f();
-    scr.Con_LogCenterPrint("");
-    let text = consoleText();
-    if (!text.includes(BAR + "\n\n" + BAR)) {
-      throw new Error(`no blank line between bars:\n${text}`);
+stateTest(
+  "Con_Quakebar caps the bar at 40 columns and the console width",
+  () => {
+    // no newline when the bar fills the console line
+    const bar = scr.Con_Quakebar(60);
+    if (bar !== BAR + (W < con_state.con_linewidth ? "\n" : "")) {
+      throw new Error(`unexpected bar ${JSON.stringify(bar)}`);
     }
-
-    con.Con_Clear_f();
-    scr.Con_LogCenterPrint("Hello\n");
-    text = consoleText();
-    if (
-      !text.includes(BAR + "\n" + " ".repeat((W - 5) >> 1) + "Hello\n" + BAR)
-    ) {
-      throw new Error(`trailing newline not handled:\n${text}`);
+    const short = scr.Con_Quakebar(5);
+    if (short !== "\x1d\x1e\x1e\x1e\x1f\n") {
+      throw new Error(`unexpected short bar ${JSON.stringify(short)}`);
     }
-  } finally {
-    scr.con_logcenterprint.value = 0;
-  }
-});
+  },
+);
 
-Deno.test("con_logcenterprint 0 still records the last string", () => {
+stateTest(
+  "an empty centerprint logs one blank line, a trailing newline adds none",
+  () => {
+    try {
+      scr.con_logcenterprint.value = 1;
+      cl.gametype = 0;
+      scr.Con_ClearLastCenterString();
+      con.Con_Clear_f();
+
+      // QuakeC clears the centerprint with ""; Ironwail logs it as "\n".
+      // Right after a reset "" matches the cleared last string, so log text first.
+      scr.Con_LogCenterPrint("First");
+      con.Con_Clear_f();
+      scr.Con_LogCenterPrint("");
+      let text = consoleText();
+      if (!text.includes(BAR + "\n\n" + BAR)) {
+        throw new Error(`no blank line between bars:\n${text}`);
+      }
+
+      con.Con_Clear_f();
+      scr.Con_LogCenterPrint("Hello\n");
+      text = consoleText();
+      if (
+        !text.includes(BAR + "\n" + " ".repeat((W - 5) >> 1) + "Hello\n" + BAR)
+      ) {
+        throw new Error(`trailing newline not handled:\n${text}`);
+      }
+    } finally {
+      scr.con_logcenterprint.value = 0;
+    }
+  },
+);
+
+stateTest("con_logcenterprint 0 still records the last string", () => {
   try {
     cl.gametype = 0;
     scr.Con_ClearLastCenterString();
@@ -187,7 +204,7 @@ Deno.test("con_logcenterprint 0 still records the last string", () => {
   }
 });
 
-Deno.test("logging clears the notify lines", () => {
+stateTest("logging clears the notify lines", () => {
   try {
     scr.con_logcenterprint.value = 1;
     cl.gametype = 0;
@@ -212,13 +229,13 @@ Deno.test("logging clears the notify lines", () => {
   }
 });
 
-Deno.test("svc_centerprint, svc_finale and svc_cutscene are logged", () => {
+stateTest("svc_centerprint, svc_finale and svc_cutscene are logged", () => {
   const saved = {
     data: net.net_message.data,
     maxsize: net.net_message.maxsize,
     cursize: net.net_message.cursize,
   };
-  const savedCommon = common.net_message;
+  const savedCommon = msg_state.net_message;
   const savedIntermission = client_cl.intermission;
   try {
     scr.con_logcenterprint.value = 1;
@@ -226,7 +243,7 @@ Deno.test("svc_centerprint, svc_finale and svc_cutscene are logged", () => {
     scr.Con_ClearLastCenterString();
     con.Con_Clear_f();
 
-    common.COM_SetNetMessage(net.net_message); // Host_Init does this
+    msg_state.net_message = net.net_message; // Host_Init does this
     net.net_message.data = new Uint8Array(1024);
     net.net_message.maxsize = 1024;
     common.SZ_Clear(net.net_message);
@@ -250,6 +267,6 @@ Deno.test("svc_centerprint, svc_finale and svc_cutscene are logged", () => {
     net.net_message.data = saved.data;
     net.net_message.maxsize = saved.maxsize;
     net.net_message.cursize = saved.cursize;
-    common.COM_SetNetMessage(savedCommon);
+    msg_state.net_message = savedCommon;
   }
 });

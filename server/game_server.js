@@ -13,7 +13,6 @@ import {
   COM_SetLooseFileBasePaths,
 } from "../src/core/pak.js";
 import {
-  com_argv,
   COM_GameDirArgs,
   COM_GameDirIsValid,
   COM_InitArgv,
@@ -30,10 +29,8 @@ import {
   sys_ticrate,
 } from "../src/games/quake/host.js";
 import { Cvar_RegisterVariable } from "../src/core/cvar.js";
-import {
-  Room_ApplyExitRules,
-  Room_ApplyGameOptions,
-} from "../src/games/quake/room_rules.js";
+import { quakeGame } from "../src/games/quake/game.js";
+import { server_context } from "../src/core/server_context.ts";
 import { ca_dedicated, cls } from "../src/games/quake/client.js";
 import { Memory_Init } from "../src/core/zone.ts";
 import { PR_Init } from "../src/core/pr_edict.js";
@@ -44,16 +41,17 @@ import {
   SV_SendClientMessages,
   SV_SpawnServer,
 } from "../src/games/quake/sv_main.js";
-import { SV_Physics, SV_SetFrametime } from "../src/games/quake/sv_phys.js";
+import { SV_Physics } from "../src/games/quake/sv_phys.js";
 import { SV_RunClients } from "../src/games/quake/sv_user.js";
-import { client_t, sv, svs } from "../src/games/quake/server.js";
-import { Mod_Init, R_InitTextures } from "../src/core/model.js";
-import { NET_Init, set_listening } from "../src/core/net_main.js";
+import { client_t, sv, svs } from "../src/games/quake/server.ts";
 import {
-  net_drivers,
-  set_net_driverlevel,
-  set_net_numdrivers,
-} from "../src/core/net.js";
+  Mod_Init,
+  Mod_SetLoadClientAssets,
+  R_InitTextures,
+} from "../src/core/model.js";
+import { NET_Init } from "../src/core/net_main.js";
+import { net_drivers } from "../src/core/net.js";
+import { net_state } from "../src/core/net_state.ts";
 
 // Import WebTransport server driver
 import {
@@ -103,6 +101,8 @@ import {
   MAX_PLAYERS_LIMIT,
 } from "./room_process_manager.ts";
 import { GD_MAPS, GD_PAK } from "./game_data.js";
+import { host_timing } from "../src/games/quake/host_state.ts";
+import { com_args_state } from "../src/core/com_args_state.ts";
 
 // Server configuration
 export function createConfig() {
@@ -383,15 +383,19 @@ async function Host_Init_Server() {
 
   // Only the game arguments go to COM_InitArgv (see gameArgv)
   COM_InitArgv(gameArgv(CONFIG));
+  server_context.game = quakeGame;
 
   // Initialize subsystems in order (from host.js)
   Memory_Init();
   Cbuf_Init();
-  Cmd_Init();
-  Host_InitCommands(); // Register prespawn, spawn, begin commands
+  Cmd_Init(quakeGame.defaultCfg);
+  Host_InitCommands(quakeGame); // Register prespawn, spawn, begin commands
 
   // Set dedicated server mode - this prevents Host_Map_f from connecting a local client
   cls.state = ca_dedicated;
+  // No renderer and no client: models load without client assets
+  // (docs/engine-interfaces.md 2.2; was r_scene.isDedicated)
+  Mod_SetLoadClientAssets(false);
 
   // Set max clients BEFORE NET_Init so socket pool is properly sized
   svs.maxclients = CONFIG.maxClients;
@@ -423,12 +427,12 @@ async function Host_Init_Server() {
   NET_Init();
 
   // Enable listening mode (dedicated server accepts connections)
-  set_listening(true);
+  net_state.listening = true;
 
   // Register server WebTransport driver (driver 1). With -nowt it is never
   // initialized, so the net loops skip it; it still replaces the client
   // driver NET_Init put in this slot.
-  set_net_numdrivers(2);
+  net_state.net_numdrivers = 2;
   net_drivers[1] = {
     name: "WebTransport Server",
     initialized: false,
@@ -455,7 +459,7 @@ async function Host_Init_Server() {
   }
 
   // Set driver level to 1 (WebTransport) for server operations
-  set_net_driverlevel(1);
+  net_state.net_driverlevel = 1;
   WT_SetDriverLevel(1);
 
   // Pass the socket allocator and freer to the WebTransport driver so it uses
@@ -476,7 +480,7 @@ async function Host_Init_Server() {
       keyFile: CONFIG.keyFile,
       ...wsTrustConfig(CONFIG),
     });
-    set_net_numdrivers(3);
+    net_state.net_numdrivers = 3;
     net_drivers[2] = {
       name: "WebSocket Server",
       initialized: false,
@@ -505,7 +509,7 @@ async function Host_Init_Server() {
   }
 
   // Initialize server systems
-  PR_Init();
+  PR_Init(quakeGame.progs);
   Mod_Init();
   R_InitTextures();
   SV_Init();
@@ -529,7 +533,10 @@ async function Host_Init_Server() {
     throw new Error("Failed to load " + CONFIG.pakPath);
   }
 
-  const gameDirs = gameDirectories(CONFIG.pakPath, COM_GameDirArgs(com_argv));
+  const gameDirs = gameDirectories(
+    CONFIG.pakPath,
+    COM_GameDirArgs(com_args_state.com_argv),
+  );
   for (const dir of gameDirs) {
     if (await COM_AddGameDirectory(dir) === 0) {
       throw new Error("The game directory " + dir + " needs its pak0.pak");
@@ -577,8 +584,11 @@ async function Host_Init_Server() {
   if (await COM_EnsureFile("maps/" + CONFIG.defaultMap + ".bsp") !== true) {
     throw new Error("Map not found: maps/" + CONFIG.defaultMap + ".bsp");
   }
-  Room_ApplyGameOptions(CONFIG.gameOptions);
-  Room_ApplyExitRules(CONFIG.gameOptions);
+  const roomRules = quakeGame.roomRules;
+  if (roomRules !== null) {
+    roomRules.applyGameOptions(CONFIG.gameOptions);
+    roomRules.applyExitRules(CONFIG.gameOptions);
+  }
   SV_SpawnServer(CONFIG.defaultMap);
   if (sv.active !== true) {
     throw new Error("Could not spawn map " + CONFIG.defaultMap);
@@ -625,7 +635,7 @@ function Host_ServerFrame() {
   realtime += host_frametime;
 
   // Set frametime for physics modules
-  SV_SetFrametime(host_frametime);
+  host_timing.host_frametime = host_frametime;
 
   // Heartbeat logging — runs before sv.active check so we can detect
   // whether the game loop is alive even when the server is inactive

@@ -3,9 +3,12 @@
 // gl_rdebug.js and vid.js VID_SetScaleDivisor).
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/core/gl_rsurf.js");
+import { host_state } from "../src/games/quake/host_state.ts";
+import { r_bound } from "../src/core/r_bind.ts";
+import { vid_state } from "../src/platform/vid_state.ts";
+await import("../src/render/gl_rsurf.js");
 
-const gl_rmisc = await import("../src/core/gl_rmisc.js");
+const gl_rmisc = await import("../src/render/gl_rmisc.js");
 const common = await import("../src/core/common.js");
 const cmd = await import("../src/core/cmd.js");
 const consolejs = await import("../src/core/console.js");
@@ -14,26 +17,27 @@ const vid = await import("../src/platform/browser/vid.js");
 const { R_ScaleDivisor, r_scale, VID_DynResFrame, vid_dynres } = await import(
   "../src/core/vid_dynres.js"
 );
-const softemu = await import("../src/core/gl_softemu.js");
-const pp = await import("../src/core/gl_postprocess.js");
+const softemu = await import("../src/render/gl_softemu.js");
+const pp = await import("../src/render/gl_postprocess.js");
 const { R_BBoxColor, R_ShowTrisMode } = await import(
-  "../src/core/gl_rdebug.js"
+  "../src/render/gl_rdebug.js"
 );
 const { R_GammaCorrect, R_PostprocessOwnsBlend } = await import(
-  "../src/core/gl_gamma.js"
+  "../src/render/gl_gamma.js"
 );
-const { v_contrast, v_gamma } = await import("../src/games/quake/view.js");
-const { gl_polyblend, v_blend } = await import(
-  "../src/core/glquake.js"
-);
+await import("../src/games/quake/view.js");
+const { gl_polyblend } = await import("../src/render/glquake.js");
 const { mod_alias, mod_brush, mod_sprite } = await import(
   "../src/core/mod_types.ts"
 );
-const { r_scene } = await import("../src/core/engine_defs.ts");
 await import("../src/games/quake/sv_main.js");
-const { sv_player, SV_SetPlayer } = await import(
+await import(
   "../src/games/quake/sv_phys.js"
 );
+// The renderer reads the blend, gamma and contrast from the bound frame
+const { TR_BindClient, cl_frame } = await import("./render_bind.js");
+TR_BindClient();
+const v_blend = cl_frame.v_blend;
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {
@@ -144,19 +148,21 @@ Deno.test("r_scale divides the drawing buffer with ?scale= and vid_dynres", () =
     r_scale.value = 4;
     VID_DynResFrame(72, false);
     assertEqual(calls.length, 1, "resized once");
-    if (!near(vid.vid_renderscale, 0.125)) throw new Error("0.5 / 4");
+    if (!near(vid_state.vid_renderscale, 0.125)) throw new Error("0.5 / 4");
     if (!near(calls[0], 2 * 0.125)) throw new Error(`pixel ratio ${calls}`);
     VID_DynResFrame(72, false);
     assertEqual(calls.length, 1, "no resize while unchanged");
 
     vid.VID_SetDynamicScale(0.5);
-    if (!near(vid.vid_renderscale, 0.0625)) throw new Error("times dynres");
+    if (!near(vid_state.vid_renderscale, 0.0625)) {
+      throw new Error("times dynres");
+    }
 
     vid.VID_SetDynamicScale(1);
     r_scale.value = 16; // clamped to maxscale
     VID_DynResFrame(72, true);
-    if (!near(vid.vid_renderscale, 0.125)) {
-      throw new Error(`clamped: ${vid.vid_renderscale}`);
+    if (!near(vid_state.vid_renderscale, 0.125)) {
+      throw new Error(`clamped: ${vid_state.vid_renderscale}`);
     }
   } finally {
     vid.VID_SetTestRenderer(null, 1);
@@ -269,8 +275,8 @@ Deno.test("r_showtris and r_showbboxes: Ironwail's modes and colours", () => {
 
 Deno.test("r_softemu: the pass palettizes and takes over the view blend", () => {
   const oldSoftemu = softemu.r_softemu.value;
-  const oldGamma = v_gamma.value;
-  const oldContrast = v_contrast.value;
+  const oldGamma = cl_frame.v_gamma;
+  const oldContrast = cl_frame.v_contrast;
   const oldBlend = Array.from(v_blend);
   const oldPolyblend = gl_polyblend.value;
   const renders = [];
@@ -292,8 +298,8 @@ Deno.test("r_softemu: the pass palettizes and takes over the view blend", () => 
   };
   try {
     vid.VID_SetTestRenderer(r, 1);
-    v_gamma.value = 1;
-    v_contrast.value = 1;
+    cl_frame.v_gamma = 1;
+    cl_frame.v_contrast = 1;
     softemu.r_softemu.value = 0;
     assertEqual(R_PostprocessOwnsBlend(), false, "off: R_PolyBlend draws");
 
@@ -330,27 +336,27 @@ Deno.test("r_softemu: the pass palettizes and takes over the view blend", () => 
     vid.VID_SetTestRenderer(null, 1);
     pp.R_PostprocessContextRestored();
     softemu.r_softemu.value = oldSoftemu;
-    v_gamma.value = oldGamma;
-    v_contrast.value = oldContrast;
+    cl_frame.v_gamma = oldGamma;
+    cl_frame.v_contrast = oldContrast;
     v_blend.set(oldBlend);
     gl_polyblend.value = oldPolyblend;
   }
 });
 
-Deno.test("sv_main registers getSvPlayer debug hook backed by sv_phys.sv_player", () => {
-  const prev = sv_player;
+Deno.test("sv_main registers a DebugServerView backed by sv_phys.sv_player", () => {
+  const prev = host_state.sv_player;
   const fakePlayer = {
     free: false,
     v: { origin: [0, 0, 0], view_ofs: [0, 0, 22] },
   };
   try {
-    SV_SetPlayer(fakePlayer);
+    host_state.sv_player = fakePlayer;
     assertEqual(
-      r_scene.getSvPlayer(),
+      r_bound.r_debugserver.player(),
       fakePlayer,
-      "r_scene.getSvPlayer returns active sv_player without ReferenceError",
+      "the DebugServerView returns the active sv_player",
     );
   } finally {
-    SV_SetPlayer(prev);
+    host_state.sv_player = prev;
   }
 });

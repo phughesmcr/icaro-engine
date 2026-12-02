@@ -2,6 +2,7 @@
 
 // SOUND CONSTANTS
 
+import { URL_SAFE } from "../platform/trust.ts";
 export const DEFAULT_SOUND_PACKET_VOLUME = 255;
 export const DEFAULT_SOUND_PACKET_ATTENUATION = 1.0;
 
@@ -102,11 +103,8 @@ for (let i = 0; i < MAX_CHANNELS; i++) {
   channels[i] = new channel_t();
 }
 
-export let total_channels = 0;
-
 export const fakedma = false;
 export const fakedma_updates = 0;
-export let paintedtime = 0;
 
 export const listener_origin = new Float32Array(3);
 export const listener_forward = new Float32Array(3);
@@ -114,7 +112,6 @@ export const listener_right = new Float32Array(3);
 export const listener_up = new Float32Array(3);
 
 export const sn = new dma_t();
-export let shm = null; // volatile dma_t * -- points to sn when initialized
 
 export const sound_nominal_clip_dist = 1000.0;
 
@@ -125,30 +122,15 @@ export const bgmvolume = {
   string: "1",
   value: 1,
   archive: true,
+  flags: URL_SAFE,
 };
 export const volume = {
   name: "volume",
   string: "0.7",
   value: 0.7,
   archive: true,
+  flags: URL_SAFE,
 };
 
-export let snd_initialized = false;
-export let snd_blocked = 0;
-
-// Setters for mutable globals
-export function Sound_SetTotalChannels(val) {
-  total_channels = val;
-}
-export function Sound_SetPaintedtime(val) {
-  paintedtime = val;
-}
-export function Sound_SetShm(val) {
-  shm = val;
-}
-export function Sound_SetInitialized(val) {
-  snd_initialized = val;
-}
-export function Sound_SetBlocked(val) {
-  snd_blocked = val;
-}
+// total_channels, paintedtime, shm, snd_initialized and snd_blocked are the
+// fields of sound_state (sound_state.ts).

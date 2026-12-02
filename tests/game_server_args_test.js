@@ -1,3 +1,4 @@
+import { com_args_state } from "../src/core/com_args_state.ts";
 // game_server.js command line: -rogue / -hipnotic / -quoth / -game parsing
 // and the game directories they add (common.c COM_InitFilesystem).
 
@@ -66,7 +67,11 @@ Deno.test("parseArgs collects -rogue, -hipnotic and -quoth alongside other flags
 Deno.test("parsed game arguments reach COM_InitArgv as in Host_Init_Server", () => {
   const flags = (args) => {
     common.COM_InitArgv(gameArgv(parseArgs(args, createConfig())));
-    return [common.rogue, common.hipnotic, common.standard_quake].join();
+    return [
+      com_args_state.rogue,
+      com_args_state.hipnotic,
+      com_args_state.standard_quake,
+    ].join();
   };
   try {
     assertEqual(
@@ -75,7 +80,7 @@ Deno.test("parsed game arguments reach COM_InitArgv as in Host_Init_Server", () 
       "hipnotic set",
     );
     assertEqual(
-      common.com_argv.join(" "),
+      com_args_state.com_argv.join(" "),
       "game_server -hipnotic",
       "-port stays out of com_argv",
     );

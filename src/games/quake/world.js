@@ -5,8 +5,7 @@
 // line of sight checks trace->crosscontent, but bullets don't
 
 import { Sys_Error } from "../../platform/sys.ts";
-import { PR_RegisterProfile } from "../../core/progs.js";
-import { Host_Error } from "./host.js";
+import { server_context } from "../../core/server_context.ts";
 import {
   ClearLink,
   Con_DPrintf,
@@ -28,7 +27,7 @@ import {
   SOLID_NOT,
   SOLID_TRIGGER,
   sv,
-} from "./server.js";
+} from "./server.ts";
 import {
   CONTENTS_CURRENT_0,
   CONTENTS_CURRENT_DOWN,
@@ -36,13 +35,10 @@ import {
   CONTENTS_SOLID,
   CONTENTS_WATER,
 } from "../../core/bspfile.ts";
-import { MAX_EDICTS } from "./quakedef.js";
+import { MAX_EDICTS } from "../../core/engine_defs.ts";
 import { PR_ExecuteProgram } from "../../core/pr_exec.js";
-import {
-  EDICT_TO_PROG,
-  pr_global_struct,
-  PROG_TO_EDICT,
-} from "../../core/progs.js";
+import { EDICT_TO_PROG, PROG_TO_EDICT } from "../../core/progs.js";
+import { qcvm } from "../../core/progs_state.ts";
 
 // Pre-allocated scratch vectors for SV_RecursiveHullCheck (indexed by recursion depth).
 // Grow this pool on demand because valid BSP hulls can be deeper than the common case.
@@ -212,13 +208,13 @@ export function SV_HullForEntity(ent, mins, maxs, offset) {
     // C calls Sys_Error for both of these. Like Ironwail, Host_Error:
     // they are QuakeC or map errors, so end the map, not the program.
     if (ent.v.movetype !== MOVETYPE_PUSH) {
-      Host_Error("SOLID_BSP without MOVETYPE_PUSH");
+      server_context.Host_Error("SOLID_BSP without MOVETYPE_PUSH");
     }
 
     const model = sv.models[ent.v.modelindex | 0];
 
     if (!model || model.type !== 0) { // mod_brush = 0
-      Host_Error("MOVETYPE_PUSH with a non bsp model");
+      server_context.Host_Error("MOVETYPE_PUSH with a non bsp model");
     }
 
     const size = hull_size;
@@ -441,14 +437,14 @@ export function SV_TouchLinks(ent) {
         continue;
       }
 
-      const old_self = pr_global_struct.self;
-      const old_other = pr_global_struct.other;
-      pr_global_struct.self = EDICT_TO_PROG(touch);
-      pr_global_struct.other = EDICT_TO_PROG(ent);
-      pr_global_struct.time = sv.time;
+      const old_self = qcvm.pr_global_struct.self;
+      const old_other = qcvm.pr_global_struct.other;
+      qcvm.pr_global_struct.self = EDICT_TO_PROG(touch);
+      qcvm.pr_global_struct.other = EDICT_TO_PROG(ent);
+      qcvm.pr_global_struct.time = sv.time;
       PR_ExecuteProgram(touch.v.touch);
-      pr_global_struct.self = old_self;
-      pr_global_struct.other = old_other;
+      qcvm.pr_global_struct.self = old_self;
+      qcvm.pr_global_struct.other = old_other;
     }
   } finally {
     // free this call's slots (Hunk_FreeToLowMark)
@@ -1333,4 +1329,5 @@ export function SV_MoveInto(start, mins, maxs, end, type, passedict, trace) {
   return clip.trace;
 }
 
-PR_RegisterProfile({ unlinkEdict: SV_UnlinkEdict });
+// pr_edict.js ED_Free unlinks through server_context
+server_context.SV_UnlinkEdict = SV_UnlinkEdict;

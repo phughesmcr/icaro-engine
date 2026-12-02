@@ -5,6 +5,7 @@
     "npm:@modelcontextprotocol/server@2.4.0": "2.4.0",
     "npm:@types/three@0.187.0": "0.187.0",
     "npm:electron@45.5.0": "45.5.0",
+    "npm:playwright@1.65.1": "1.65.1",
     "npm:three@0.187.0": "0.187.0",
     "npm:vite@8.4.0": "8.4.0",
     "npm:zod@4.6.7": "4.6.7"
@@ -313,6 +314,17 @@
     "picomatch@4.0.7": {
       "integrity": "sha512-qcJu88Q2IWqJsDD529JKMdwGm/dvInW4HvQnRwiH9JtihJvzGOscDtHE3x1pBKeUOTysQ8kVmLnJ2kJu7yhcGA=="
     },
+    "playwright-core@1.65.1": {
+      "integrity": "sha512-hqPpz7blSMPxWVdoeE1yiBSzXsKiVOd2k+kjCvmUywD2GPO2Dd9HfcWnq9NN0GHbNZDFgZ9JfBFr+X5/BLo0qw==",
+      "bin": true
+    },
+    "playwright@1.65.1": {
+      "integrity": "sha512-vJ1FuoOrNwOKHUIVEvSt3jT1L+wjjDpwhwIstKtfvTh8XIG4FG4bIFuvNdMxi81LGfAhUgUZleVFaOLY4RIUUw==",
+      "dependencies": [
+        "playwright-core"
+      ],
+      "bin": true
+    },
     "postcss@8.5.34": {
       "integrity": "sha512-P1Qzj0XXZjMda74C7qiVnBG90UKNbyNUAOeQRBW8X63RsIMV57gevRqjnkELdwtZ/S2/uQFksJhmwuN8xShLPw==",
       "dependencies": [
@@ -412,6 +424,7 @@
     "packageJson": {
       "dependencies": [
         "npm:electron@45.5.0",
+        "npm:playwright@1.65.1",
         "npm:three@0.187.0",
         "npm:vite@8.4.0"
       ]

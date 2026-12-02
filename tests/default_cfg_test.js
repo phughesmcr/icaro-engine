@@ -3,7 +3,7 @@
 // in a pak (shareware or registered id1) still runs as before.
 
 // Bootstrap the client graph in its established safe import order.
-await import("../src/core/gl_rsurf.js");
+await import("../src/render/gl_rsurf.js");
 
 const common = await import("../src/core/common.js");
 const cmd = await import("../src/core/cmd.js");
@@ -14,6 +14,7 @@ const { CL_InitInput, in_mlook } = await import(
   "../src/games/quake/cl_input.js"
 );
 const { COM_AddPack, COM_FindFile } = await import("../src/core/pak.js");
+const { quakeGame } = await import("../src/games/quake/game.js");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {
@@ -35,7 +36,7 @@ common.Con_SetPrintFunctions(
 );
 
 cmd.Cbuf_Init();
-cmd.Cmd_Init();
+cmd.Cmd_Init(quakeGame.defaultCfg); // as Host_Init does
 keys.Key_Init();
 CL_InitInput();
 

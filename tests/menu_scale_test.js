@@ -1,14 +1,16 @@
-// scr_menuscale: the menu is drawn on its own canvas (Ironwail CANVAS_MENU)
+import { key_state } from "../src/core/key_state.ts"; // scr_menuscale: the menu is drawn on its own canvas (Ironwail CANVAS_MENU)
 // and the mouse maps through the same scale. SCR_ModalMessage's YES/NO stays
 // on the automatic UI scale.
 
-await import("../src/core/gl_rsurf.js");
+await import("../src/render/gl_rsurf.js");
 globalThis.window = { devicePixelRatio: 1 }; // gl_draw.js sizes the virtual screen from it
 
 const cmd = await import("../src/core/cmd.js");
 const cvar = await import("../src/core/cvar.js");
 const keys = await import("../src/core/keys.js");
+import { menu_state } from "../src/games/quake/menu_state.ts";
 const menu = await import("../src/games/quake/menu.js");
+import { TC_BindClient, TC_RestoreState, TC_SetState } from "./client_bind.js";
 const draw = await import("../src/core/gl_draw.js");
 const screen = await import("../src/games/quake/gl_screen.js");
 
@@ -22,10 +24,7 @@ cmd.Cbuf_Init();
 cmd.Cmd_Init();
 keys.Key_Init();
 menu.M_Init();
-menu.M_SetExternals({
-  key_dest_set: keys.set_key_dest,
-  key_dest_get: () => keys.key_dest,
-});
+TC_BindClient();
 
 // gl_draw's default video is 640x480 at devicePixelRatio 1, and the element
 // is the same size. The automatic UI scale is 2 (a 320x240 screen);
@@ -40,7 +39,7 @@ function withScale(value, fn) {
     fn();
   } finally {
     cvar.Cvar_Set("scr_menuscale", old);
-    keys.set_key_dest(keys.key_game);
+    key_state.key_dest = keys.key_game;
   }
 }
 
@@ -49,7 +48,7 @@ function clickMain(x, y) {
   cmd.Cmd_ExecuteString("menu_main");
   menu.M_MouseButton(x, y, W, H);
   menu.M_Keydown(keys.K_MOUSE1);
-  return menu.m_state;
+  return menu_state.m_state;
 }
 
 Deno.test("scr_menuscale is registered, archived and automatic by default", () => {
@@ -125,7 +124,7 @@ Deno.test("the modal YES/NO is hit on the automatic scale", () => {
 
 Deno.test("the menu is drawn on the menu canvas", () => {
   const drawn = [];
-  menu.M_SetExternals({
+  TC_BindClient({
     Draw_CachePic: () => ({ width: 100, height: 20 }),
     Draw_TransPic: (x, y) => drawn.push([x, y]),
     Draw_Pic: () => {},
@@ -150,7 +149,7 @@ Deno.test("the menu is drawn on the menu canvas", () => {
 });
 
 Deno.test("a touch on the modal YES answers it at any menu scale", () => {
-  menu.M_SetExternals({ realtime_get: () => 100 });
+  TC_SetState({ host_timing: { realtime: 100 } });
 
   withScale(1, () => {
     cmd.Cmd_ExecuteString("menu_main");
@@ -177,7 +176,7 @@ Deno.test("a touch on the modal YES answers it at any menu scale", () => {
         keys.Key_Event(keys.K_ESCAPE, false);
       }
 
-      menu.M_SetExternals({ realtime_get: () => 0 });
+      TC_RestoreState();
     }
   });
 });

@@ -191,7 +191,9 @@ so the per-IP limits are unchanged for them.
   from the Cloudflare lobby. The client's WebRTC driver is `src/net_webrtc.js`
   and its lobby signaller `src/net_rtclobby.js`; Start Game's _Host on: This
   browser_ hosts such a room and Join Game takes its code (see
-  `docs/browser-hosted-rooms.md`).
+  `docs/browser-hosted-rooms.md`). Over WebTransport, a `LOBBY_JOIN` of such a
+  code only says to join over WebSocket, or that there is no such room; misses
+  count toward the same per-IP limit as WebSocket joins.
 - **Direct console connection:** In the Icaro Engine console, connect directly
   to a `game_server.js` instance:
 
@@ -500,7 +502,9 @@ deno run '--allow-net=0.0.0.0:8080' --allow-read=static server/game_server.js -n
   (`__ICARO_QUIET_LOGS`)
 - `deno.json` — Maps `"three"` to `browser_shim.js`, and the MCP SDK and zod for
   `agent_mcp.ts`, when running from `server/` (the root `deno.json` has the same
-  map; keep the two in step). Its lockfile is the root `deno.lock`
+  map; keep the two in step). Its lockfile is `server/deno.lock`, separate from
+  the root `deno.lock` because the root config also resolves the `package.json`
+  dev dependencies; sharing one lockfile made each config rewrite it
 - `Dockerfile` — The game-room image (see [Container Image](#container-image))
 
 **Tests & utilities:**

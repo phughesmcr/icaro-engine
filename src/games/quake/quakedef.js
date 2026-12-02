@@ -1,32 +1,15 @@
 // Ported from: WinQuake/quakedef.h -- primary header for client
-
-import {
-  DATAGRAM_MTU,
-  entity_state_t,
-  GLQUAKE_VERSION,
-  MAX_DATAGRAM,
-  MAX_DATAGRAM_ID,
-  MAX_EDICTS,
-  MAX_LIGHTSTYLES,
-  MAX_MODELS,
-  MAX_MSGLEN,
-  MAX_OSPATH,
-  MAX_QPATH,
-  MAX_SCOREBOARD,
-  MAX_SCOREBOARDNAME,
-  MAX_SOUNDS,
-  MIN_EDICTS,
-  ON_EPSILON,
-  PITCH,
-  ROLL,
-  VERSION,
-  YAW,
-} from "../../core/engine_defs.ts";
+// The game half of quakedef.h: Quake's default game directory and item bits
+// (IT_*, RIT_*, HIT_*). The engine half (limits, the stats layout,
+// quakeparms_t) is src/core/engine_defs.ts; packet_entities_t is in
+// src/core/protocol_defs.ts. Both are re-exported here for game code and
+// tests; engine files import them from core.
 
 export {
   DATAGRAM_MTU,
   entity_state_t,
   GLQUAKE_VERSION,
+  MAX_CL_STATS,
   MAX_DATAGRAM,
   MAX_DATAGRAM_ID,
   MAX_EDICTS,
@@ -38,38 +21,36 @@ export {
   MAX_SCOREBOARD,
   MAX_SCOREBOARDNAME,
   MAX_SOUNDS,
+  MAX_STYLESTRING,
   MIN_EDICTS,
   ON_EPSILON,
   PITCH,
+  quakeparms_t,
   ROLL,
+  SAVEGAME_COMMENT_LENGTH,
+  SOUND_CHANNELS,
+  STAT_ACTIVEWEAPON,
+  STAT_AMMO,
+  STAT_ARMOR,
+  STAT_CELLS,
+  STAT_FRAGS,
+  STAT_HEALTH,
+  STAT_MONSTERS,
+  STAT_NAILS,
+  STAT_PING,
+  STAT_ROCKETS,
+  STAT_SECRETS,
+  STAT_SHELLS,
+  STAT_TOTALMONSTERS,
+  STAT_TOTALSECRETS,
+  STAT_WEAPON,
+  STAT_WEAPONFRAME,
   VERSION,
   YAW,
-};
+} from "../../core/engine_defs.ts";
+export { packet_entities_t } from "../../core/protocol_defs.ts";
 
 export const GAMENAME = "id1"; // directory to look in by default
-
-export const SAVEGAME_COMMENT_LENGTH = 39;
-
-export const MAX_STYLESTRING = 64;
-
-// stats are integers communicated to the client by the server
-export const MAX_CL_STATS = 32;
-export const STAT_HEALTH = 0;
-export const STAT_FRAGS = 1;
-export const STAT_WEAPON = 2;
-export const STAT_AMMO = 3;
-export const STAT_ARMOR = 4;
-export const STAT_WEAPONFRAME = 5;
-export const STAT_SHELLS = 6;
-export const STAT_NAILS = 7;
-export const STAT_ROCKETS = 8;
-export const STAT_CELLS = 9;
-export const STAT_ACTIVEWEAPON = 10;
-export const STAT_TOTALSECRETS = 11;
-export const STAT_TOTALMONSTERS = 12;
-export const STAT_SECRETS = 13; // bumped on client side by svc_foundsecret
-export const STAT_MONSTERS = 14; // bumped by svc_killedmonster
-export const STAT_PING = 15; // client round-trip time in milliseconds
 
 // stock defines
 
@@ -133,38 +114,3 @@ export const HIT_MJOLNIR = 1 << HIT_MJOLNIR_BIT;
 export const HIT_LASER_CANNON = 1 << HIT_LASER_CANNON_BIT;
 export const HIT_WETSUIT = 1 << (23 + 2);
 export const HIT_EMPATHY_SHIELDS = 1 << (23 + 3);
-
-export const SOUND_CHANNELS = 8;
-
-// packet_entities_t - QW-style delta compressed entity snapshot
-// Ported from: QW/client/protocol.h. QW preallocates MAX_PACKET_ENTITIES
-// states; this grows on demand, since the cap is the edict limit and each
-// client keeps PE_UPDATE_BACKUP of these on the server.
-export class packet_entities_t {
-  constructor() {
-    this.num_entities = 0;
-    this.entities = [];
-  }
-
-  // entities[ i ], allocating the states up to it on first use
-  state(i) {
-    const entities = this.entities;
-    while (entities.length <= i) {
-      entities.push(new entity_state_t());
-    }
-    return entities[i];
-  }
-}
-
-// the host system specifies the base of the directory tree, the
-// command line parms passed to the program, and the amount of memory
-// available for the program to use
-
-export class quakeparms_t {
-  constructor() {
-    this.basedir = "";
-    this.cachedir = "";
-    this.argc = 0;
-    this.argv = [];
-  }
-}

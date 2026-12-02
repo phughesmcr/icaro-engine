@@ -12,6 +12,7 @@
 // mirror still apply on top.
 
 import { Storage_GetSetting, Storage_SetSetting } from "../storage_port.ts";
+import { tl_state } from "./touch_layout_state.ts";
 
 const STORAGE_KEY = "icaro_touch_layouts";
 
@@ -61,11 +62,6 @@ export const TL_HIDE_ONLY = [
 const CUSTOM_CX = 240;
 const CUSTOM_CY = 110;
 const CUSTOM_SIZE = 52;
-
-/**
- * Bumped on every change, so touch.js knows to lay the buttons out again.
- */
-export let tl_version = 0;
 
 let store = null; // { active, profiles: [{ name, buttons, custom }] }
 
@@ -217,7 +213,7 @@ export function TL_Store() {
 /** Replaces the layout set (tests, and TL_Parse results) */
 export function TL_SetStore(s) {
   store = s;
-  tl_version++;
+  tl_state.tl_version++;
 }
 
 /** Writes the layout set to storage */
@@ -237,7 +233,7 @@ export function TL_Save() {
 }
 
 function TL_Changed() {
-  tl_version++;
+  tl_state.tl_version++;
   TL_Save();
 }
 
@@ -398,7 +394,7 @@ export function TL_SetButton(id, cx, cy, size, hidden, save) {
     );
   }
   p.buttons[id] = o;
-  if (save === false) tl_version++;
+  if (save === false) tl_state.tl_version++;
   else TL_Changed();
 }
 
@@ -415,7 +411,7 @@ export function TL_MoveButton(id, cx, cy) {
   }
   o.cx = TL_Clamp(cx, 0, TL_MAX_POS, o.cx);
   o.cy = TL_Clamp(cy, 0, TL_MAX_POS, o.cy);
-  tl_version++;
+  tl_state.tl_version++;
 }
 
 /** Moves custom button i during a drag, in place; not saved */
@@ -424,7 +420,7 @@ export function TL_MoveCustom(i, cx, cy) {
   if (c === undefined) return;
   c.cx = TL_Clamp(cx, 0, TL_MAX_POS, c.cx);
   c.cy = TL_Clamp(cy, 0, TL_MAX_POS, c.cy);
-  tl_version++;
+  tl_state.tl_version++;
 }
 
 /** Changes custom button i of the active profile; undefined fields stay */
@@ -441,7 +437,7 @@ export function TL_SetCustom(i, fields, save) {
     hidden: fields.hidden !== undefined ? fields.hidden : c.hidden,
   });
   p.custom[i] = next;
-  if (save === false) tl_version++;
+  if (save === false) tl_state.tl_version++;
   else TL_Changed();
 }
 

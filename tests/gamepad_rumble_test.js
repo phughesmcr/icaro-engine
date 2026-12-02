@@ -1,8 +1,8 @@
-// Tests for gamepad rumble (Ironwail in_sdl.c IN_Commands and snd_mix.c
+import { key_state } from "../src/core/key_state.ts"; // Tests for gamepad rumble (Ironwail in_sdl.c IN_Commands and snd_mix.c
 // S_UpdateLevels): the level meter, and when the pad is told to vibrate.
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/core/gl_rsurf.js");
+await import("../src/render/gl_rsurf.js");
 
 const cmd = await import("../src/core/cmd.js");
 const cvar = await import("../src/core/cvar.js");
@@ -151,7 +151,7 @@ let clock = 1000;
 function withPadAndSound(fn) {
   const oldWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
   const oldPads = Object.getOwnPropertyDescriptor(navigator, "getGamepads");
-  const oldDest = keys.key_dest;
+  const oldDest = key_state.key_dest;
   const oldNow = performance.now;
 
   Object.defineProperty(globalThis, "window", {
@@ -178,7 +178,7 @@ function withPadAndSound(fn) {
     const volume = cvar.Cvar_FindVar("volume");
     savedVolume = volume.string;
     cvar.Cvar_Set("volume", "0.7");
-    keys.set_key_dest(keys.key_game);
+    key_state.key_dest = keys.key_game;
     const ctx = FakeContext.last;
     // one frame: 60 ms of audio and wall clock
     const frame = () => {
@@ -203,7 +203,7 @@ function withPadAndSound(fn) {
     if (savedVolume !== null) cvar.Cvar_Set("volume", savedVolume);
     snd.S_Shutdown();
     performance.now = oldNow;
-    keys.set_key_dest(oldDest);
+    key_state.key_dest = oldDest;
     if (oldPads) Object.defineProperty(navigator, "getGamepads", oldPads);
     else delete navigator.getGamepads;
     if (oldWindow) Object.defineProperty(globalThis, "window", oldWindow);

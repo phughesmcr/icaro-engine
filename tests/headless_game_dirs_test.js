@@ -9,14 +9,15 @@ import {
   headless_search_paths,
 } from "../server/headless_host.js";
 import { COM_EnsureFile, COM_LoadFileAsString } from "../src/core/pak.js";
-import { host_colormap } from "../src/games/quake/host.js";
-import { sv } from "../src/games/quake/server.js";
+import "../src/games/quake/host.js";
+import { sv } from "../src/games/quake/server.ts";
 import {
   GD_ID1_DIR,
   GD_MAPS,
   GD_PAK_PATH,
   GD_PAK_SEQUENCE,
 } from "../server/game_data.js";
+import { host_state } from "../src/games/quake/host_state.ts";
 
 function assert(cond, message) {
   if (cond !== true) {
@@ -216,10 +217,10 @@ await headless_init({
 });
 
 Deno.test("headless game dirs: mounted before Host_Init", () => {
-  assert(host_colormap !== null, "no colormap loaded");
+  assert(host_state.host_colormap !== null, "no colormap loaded");
   assert(
-    host_colormap.length === FIXTURE_COLORMAP.length &&
-      host_colormap.every((v, i) => v === FIXTURE_COLORMAP[i]),
+    host_state.host_colormap.length === FIXTURE_COLORMAP.length &&
+      host_state.host_colormap.every((v, i) => v === FIXTURE_COLORMAP[i]),
     "Host_Init loaded id1's colormap, not the -game directory's",
   );
 });

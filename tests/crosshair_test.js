@@ -2,13 +2,20 @@
 // is drawn at the centre of scr_vrect, ignores cl_crossx/cl_crossy and shows
 // during demo playback.
 
-await import("../src/core/gl_rsurf.js");
+await import("../src/render/gl_rsurf.js");
 globalThis.window = { devicePixelRatio: 1 }; // gl_draw.js sizes the virtual screen from it
 
 const draw = await import("../src/core/gl_draw.js");
 const scr = await import("../src/games/quake/gl_screen.js");
 const view = await import("../src/games/quake/view.js");
 const cvar = await import("../src/core/cvar.js");
+const sbar = await import("../src/games/quake/sbar.js");
+const client = await import("../src/games/quake/client.js");
+const { r_refdef } = await import("../src/core/render.js");
+import { TC_BindClient, TC_Set } from "./client_bind.js";
+
+// SCR_CalcRefdef asks the GameClient for the status bar lines
+TC_BindClient();
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {
@@ -39,29 +46,31 @@ for (const v of [view.crosshair, view.cl_crossx, view.cl_crossy]) {
   if (cvar.Cvar_FindVar(v.name) === null) cvar.Cvar_RegisterVariable(v);
 }
 
+// Draws the crosshair with these fields of client.js's cl and cls
 function crosshairAt(cl, cls) {
-  scr.SCR_SetExternals({ cl, cls });
-  drawn.length = 0;
-  scr.SCR_DrawCrosshair();
+  const restoreCl = TC_Set(client.cl, cl);
+  const restoreCls = TC_Set(client.cls, cls);
+  try {
+    drawn.length = 0;
+    scr.SCR_DrawCrosshair();
+  } finally {
+    restoreCls();
+    restoreCl();
+  }
   return drawn.map(([text, x, y]) => text + "@" + x + "," + y).join(" ");
 }
 
 Deno.test("G5: the crosshair is centred on scr_vrect, ignores cl_crossx/y and shows in demos", () => {
-  const r_refdef = {
-    vrect: { x: 0, y: 0, width: 0, height: 0 },
-    vrectScale: 1,
-    fov_x: 0,
-    fov_y: 0,
-  };
   const cl = { intermission: 0, paused: false, worldmodel: null, time: 0 };
   const cls = { state: 2, signon: 4, demoplayback: false };
-  scr.SCR_SetExternals({ r_refdef, cl });
+  const restoreCl = TC_Set(client.cl, cl);
+  const restoreRefdef = TC_Set(r_refdef, { vrectScale: 1 });
 
   const old = [view.crosshair, view.cl_crossx, view.cl_crossy].map((v) =>
     v.string
   );
-  const oldAlpha = scr.scr_sbaralpha.value;
-  scr.scr_sbaralpha.value = 1; // an opaque bar takes lines from the view
+  const oldAlpha = sbar.scr_sbaralpha.value;
+  sbar.scr_sbaralpha.value = 1; // an opaque bar takes lines from the view
   try {
     cvar.Cvar_Set("crosshair", "0");
     assertEqual(crosshairAt(cl, cls), "", "crosshair 0 draws nothing");
@@ -114,34 +123,27 @@ Deno.test("G5: the crosshair is centred on scr_vrect, ignores cl_crossx/y and sh
       "hidden during intermission (FitzQuake)",
     );
   } finally {
-    scr.scr_sbaralpha.value = oldAlpha;
+    sbar.scr_sbaralpha.value = oldAlpha;
     cvar.Cvar_Set("crosshair", old[0]);
     cvar.Cvar_Set("cl_crossx", old[1]);
     cvar.Cvar_Set("cl_crossy", old[2]);
-    scr.SCR_SetExternals({
-      cl: { intermission: 0, paused: false, worldmodel: null, time: 0 },
-      cls: { state: 0, signon: 0, demoplayback: false },
-    });
+    restoreRefdef();
+    restoreCl();
   }
 });
 
 Deno.test("Ironwail scr_crosshairscale draws on its own canvas, centred as before", () => {
-  const r_refdef = {
-    vrect: { x: 0, y: 0, width: 0, height: 0 },
-    vrectScale: 1,
-    fov_x: 0,
-    fov_y: 0,
-  };
   const cl = { intermission: 0, paused: false, worldmodel: null, time: 0 };
   const cls = { state: 2, signon: 4, demoplayback: false };
-  scr.SCR_SetExternals({ r_refdef, cl });
+  const restoreCl = TC_Set(client.cl, cl);
+  const restoreRefdef = TC_Set(r_refdef, { vrectScale: 1 });
   if (cvar.Cvar_FindVar("scr_crosshairscale") === null) {
     cvar.Cvar_RegisterVariable(scr.scr_crosshairscale);
   }
 
   const oldCrosshair = view.crosshair.string;
-  const oldAlpha = scr.scr_sbaralpha.value;
-  scr.scr_sbaralpha.value = 1; // an opaque bar takes lines from the view
+  const oldAlpha = sbar.scr_sbaralpha.value;
+  sbar.scr_sbaralpha.value = 1; // an opaque bar takes lines from the view
   try {
     cvar.Cvar_Set("crosshair", "1");
     scr.SCR_CalcRefdef();
@@ -158,12 +160,10 @@ Deno.test("Ironwail scr_crosshairscale draws on its own canvas, centred as befor
     assertEqual(crosshairAt(cl, cls), "+@156,92", "scale 3 clamps to 2");
     assertEqual(draw.Draw_GetVirtualWidth(), 320, "canvas scale reset");
   } finally {
-    scr.scr_sbaralpha.value = oldAlpha;
+    sbar.scr_sbaralpha.value = oldAlpha;
     cvar.Cvar_Set("scr_crosshairscale", "0");
     cvar.Cvar_Set("crosshair", oldCrosshair);
-    scr.SCR_SetExternals({
-      cl: { intermission: 0, paused: false, worldmodel: null, time: 0 },
-      cls: { state: 0, signon: 0, demoplayback: false },
-    });
+    restoreRefdef();
+    restoreCl();
   }
 });

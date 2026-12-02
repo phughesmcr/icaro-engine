@@ -14,6 +14,8 @@ import {
   Host_SetConfigDoneCallback,
 } from "./src/games/quake/host.js";
 import { CL_Host_Register } from "./src/games/quake/cl_host.js";
+import { quakeGame } from "./src/games/quake/game.js";
+import { quakeClientGame } from "./src/games/quake/cl_game.js";
 import { HostGuard_Create } from "./src/app/host_guard.js";
 import { Cvar_RegisterVariable, Cvar_SetTransient } from "./src/core/cvar.js";
 import { Con_Printf } from "./src/core/console.js";
@@ -31,11 +33,10 @@ import { Cbuf_AddText } from "./src/core/cmd.js";
 import { NET_LobbyJoinURL, NET_LobbyServer } from "./src/core/net_main.js";
 import { NET_RegisterBrowserTransports } from "./src/app/net_browser.js";
 import { ca_connected, cl, cls } from "./src/games/quake/client.js";
-import { sv } from "./src/games/quake/server.js";
-import { camera, scene } from "./src/core/gl_rmain.js";
+import { sv } from "./src/games/quake/server.ts";
+import { R_CreateBrowserRenderer } from "./src/app/render_browser.js";
 import {
   d_8to24table,
-  renderer,
   vid,
   VID_Init,
   VID_SetRendererOverride,
@@ -44,7 +45,6 @@ import {
 import {
   VID_StartFrameLoop,
   VID_UncappedInterval,
-  vid_vsync,
 } from "./src/platform/browser/vid_vsync.js";
 import {
   Draw_CachePicFromPNG,
@@ -100,6 +100,7 @@ import {
   Agent_Step,
   Agent_TurnTo,
 } from "./src/games/quake/agent.js";
+import { vid_state } from "./src/platform/vid_state.ts";
 
 // web-only: set up before the game can rewrite the page's URL
 PWA_InitLaunchQueue(
@@ -187,10 +188,14 @@ function Agent_ExposeAPI() {
     key: (name, count = 1) => Agent_Key(name, count),
     menu: (label) => Agent_MenuSelect(label),
     screenshot: (width = 320) =>
-      Agent_Screenshot(renderer.domElement, Draw_GetOverlayCanvas(), width),
+      Agent_Screenshot(
+        vid_state.renderer.domElement,
+        Draw_GetOverlayCanvas(),
+        width,
+      ),
     screen_rgba: (width = 84, height = 0, overlay = true) =>
       Agent_ScreenRGBA(
-        renderer.domElement,
+        vid_state.renderer.domElement,
         overlay === true ? Draw_GetOverlayCanvas() : null,
         width,
         height,
@@ -325,13 +330,17 @@ async function main() {
 
     // Register browser remote transports and client host before Host_Init
     NET_RegisterBrowserTransports();
+    // The Renderer port (docs/engine-interfaces.md 2.5), plus the three.js
+    // camera and scene for WebXR. Not `renderer`: that is vid.js's device.
+    const browserRenderer = R_CreateBrowserRenderer();
     CL_Host_Register({
       vid,
-      getRenderer: () => renderer,
+      renderer: browserRenderer.renderer,
+      // Quake's client half: its menus, HUD and temp entities
+      game: quakeClientGame,
       getPaletteTable: () => d_8to24table,
       VID_Init,
       VID_Shutdown,
-      vid_vsync,
       IN_Init,
       IN_Commands,
       IN_UpdateTouch,
@@ -355,7 +364,7 @@ async function main() {
     // value is loaded before the config runs
     Cvar_RegisterVariable(webmcp);
 
-    await Host_Init(parms);
+    await Host_Init(parms, quakeGame);
     UD_Init();
 
     // Remove loading overlay
@@ -391,7 +400,7 @@ async function main() {
     }
 
     // Initialize WebXR (creates rig, offers VR session — must be after Host_Init)
-    XR_Init(scene);
+    XR_Init(browserRenderer.scene);
 
     Agent_ExposeAPI();
     WebMCP_Frame();
@@ -405,9 +414,13 @@ async function main() {
     window.cls = cls;
     window.cl = cl;
     window.sv = sv;
-    window.scene = scene;
-    Object.defineProperty(window, "camera", { get: () => camera });
-    Object.defineProperty(window, "renderer", { get: () => renderer });
+    window.scene = browserRenderer.scene;
+    Object.defineProperty(window, "camera", {
+      get: () => browserRenderer.camera,
+    });
+    Object.defineProperty(window, "renderer", {
+      get: () => vid_state.renderer,
+    });
 
     let oldtime = performance.now() / 1000;
 
@@ -440,7 +453,7 @@ async function main() {
     };
     const loopFrame = HostHidden_Init(frame);
     VID_StartFrameLoop(
-      renderer,
+      vid_state.renderer,
       loopFrame,
       () => VID_UncappedInterval(host_maxfps.value, cls.timedemo === true),
     );

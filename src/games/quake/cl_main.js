@@ -1,6 +1,7 @@
 // Ported from: WinQuake/cl_main.c -- client main loop
 
-import { MAX_LIGHTSTYLES } from "./quakedef.js";
+import { SERVER_OK, URL_SAFE } from "../../platform/trust.ts";
+import { MAX_LIGHTSTYLES } from "../../core/engine_defs.ts";
 import {
   Con_DPrintf,
   Con_Printf,
@@ -34,7 +35,11 @@ import {
 } from "../../core/cvar.js";
 import { Cmd_AddCommand } from "../../core/cmd.js";
 import { Cbuf_InsertText } from "../../core/cmd.js";
-import { clc_disconnect, clc_stringcmd, PS_NOLERP } from "./protocol.js";
+import {
+  clc_disconnect,
+  clc_stringcmd,
+  PS_NOLERP,
+} from "../../core/protocol_defs.ts";
 import {
   CL_GetMessage,
   CL_PlayDemo_f,
@@ -61,7 +66,6 @@ import {
   cl_entities,
   CL_INITIAL_ENTITIES,
   cl_lightstyle,
-  cl_numvisedicts,
   cl_temp_entities,
   cl_visedicts,
   cls,
@@ -75,7 +79,6 @@ import {
   MAX_TEMP_ENTITIES,
   MAX_VISEDICTS,
   NUM_CSHIFTS,
-  set_cl_numvisedicts,
   SIGNONS,
   usercmd_t,
 } from "./client.js";
@@ -90,21 +93,19 @@ import {
   LERP_RESETANIM,
   LERP_RESETANIM2,
   LERP_RESETMOVE,
-  R_EntityParticles,
   r_lerpmodels,
   r_lerpmove,
   R_RemoveEfrags,
-  R_RocketTrail,
 } from "../../core/render.js";
-import { CL_InitTEnts, CL_UpdateTEnts } from "./cl_tent.js";
+import { cl_particles } from "./cl_frame.js";
+import { cl_state } from "./cl_state.ts";
+import { game_client_state } from "../../core/game_client.ts";
+import { cl_shownet, lookspring, lookstrafe } from "./cl_shared.js";
 import {
   Host_ClearMemory,
   Host_Error,
-  host_frametime,
-  host_netinterval,
   Host_SetClientHooks,
   Host_ShutdownServer,
-  realtime,
   sv,
 } from "./host.js";
 import { Host_Cmd_SetClientHooks } from "./host_cmd.js";
@@ -113,10 +114,8 @@ import {
   SCR_CenterPrint,
   SCR_EndLoadingPlaque,
 } from "./gl_screen.js";
-import { R_WarmupCancel, R_WarmupWhenReady } from "../../core/gl_warmup.js";
 import { S_StopAllSounds } from "../../core/snd_dma.js";
-import { M_ConnectionError, M_ShouldReturnOnError } from "./menu.js";
-import { key_menu, set_key_dest } from "../../core/keys.js";
+import { key_menu } from "../../core/keys.js";
 import { V_ResetEffects, V_ResetPunchAngles, V_UsePrediction } from "./view.js";
 import { Sys_FloatTime, Sys_PageURL } from "../../platform/sys.ts";
 import {
@@ -132,7 +131,6 @@ import {
   cl_simangles,
   cl_simorg,
   cl_simvel,
-  set_cl_simonground,
 } from "./cl_pred.js";
 
 // Re-export prediction state for view.js to use
@@ -145,17 +143,20 @@ export { cl_nopred, cl_simangles, cl_simorg, cl_simvel };
 export const cl_name = new cvar_t("_cl_name", "player", true);
 export const cl_color = new cvar_t("_cl_color", "0", true);
 
-export const cl_shownet = new cvar_t("cl_shownet", "0"); // can be 0, 1, or 2
 export const cl_nolerp = new cvar_t("cl_nolerp", "0");
 
-export const lookspring = new cvar_t("lookspring", "0", true);
-export const lookstrafe = new cvar_t("lookstrafe", "0", true);
-export const sensitivity = new cvar_t("sensitivity", "3", true);
+export const sensitivity = new cvar_t(
+  "sensitivity",
+  "3",
+  true,
+  false,
+  URL_SAFE,
+);
 
-export const m_pitch = new cvar_t("m_pitch", "0.022", true);
-export const m_yaw = new cvar_t("m_yaw", "0.022", true);
-export const m_forward = new cvar_t("m_forward", "1", true);
-export const m_side = new cvar_t("m_side", "0.8", true);
+export const m_pitch = new cvar_t("m_pitch", "0.022", true, false, URL_SAFE);
+export const m_yaw = new cvar_t("m_yaw", "0.022", true, false, URL_SAFE);
+export const m_forward = new cvar_t("m_forward", "1", true, false, URL_SAFE);
+export const m_side = new cvar_t("m_side", "0.8", true, false, URL_SAFE);
 
 export function CL_ClearState() {
   if (sv.active === false) {
@@ -284,7 +285,10 @@ export function CL_Disconnect(retry = false) {
   NET_SetQuietConnect(false);
   NET_AbortConnect();
 
-  R_WarmupCancel(); // web-only: no held plaque callback outlives the connection
+  // web-only: no held plaque callback outlives the connection
+  if (cl_state.cl_renderer !== null) {
+    cl_state.cl_renderer.session.cancelWarmup();
+  }
   Cvar_RestoreServerChanges(); // web-only: a remote server's cvars don't stay
 
   // Deviation (web-only, no C equivalent; see cl_reconnect.js): tell a lost
@@ -453,7 +457,7 @@ export async function CL_EstablishConnection(host, quiet = false) {
     // Return to menu if we should
     if (M_ShouldReturnOnError()) {
       M_ConnectionError(error.message || "Connection failed");
-      set_key_dest(key_menu);
+      key_state.key_dest = key_menu;
     }
 
     return false;
@@ -480,7 +484,7 @@ export async function CL_EstablishConnection(host, quiet = false) {
     // Return to menu if we should
     if (M_ShouldReturnOnError()) {
       M_ConnectionError("Connection refused");
-      set_key_dest(key_menu);
+      key_state.key_dest = key_menu;
     }
 
     return false;
@@ -542,8 +546,13 @@ export function CL_SignonReply() {
       break;
 
     case 4:
-      // web-only: wait (briefly) for the level's shaders to compile
-      R_WarmupWhenReady(SCR_EndLoadingPlaque); // allow normal screen updates
+      // web-only: wait (briefly) for the level's shaders to compile; with
+      // no renderer there is nothing to compile
+      if (cl_state.cl_renderer !== null) {
+        cl_state.cl_renderer.session.whenWarm(SCR_EndLoadingPlaque); // allow normal screen updates
+      } else {
+        SCR_EndLoadingPlaque();
+      }
       break;
   }
 }
@@ -691,7 +700,7 @@ export function CL_LerpPoint() {
   // renderer/network isolation draws frames between its ticks
   if (
     f === 0 || cl_nolerp.value !== 0 || cls.timedemo ||
-    (sv.active && host_netinterval === 0)
+    (sv.active && host_timing.host_netinterval === 0)
   ) {
     cl.time = cl.mtime[0];
     return 1;
@@ -785,7 +794,7 @@ function CL_LinkPacketEntities(frac) {
     if (s1.effects & 0x0001) { // EF_BRIGHTFIELD
       // Need entity origin — use cl_entities entry which has previous frame's origin
       const bfEnt = cl_entities[s1.number];
-      R_EntityParticles(bfEnt);
+      cl_particles.entityParticles(bfEnt);
     }
 
     if (s1.effects & 0x0004) { // EF_BRIGHTLIGHT
@@ -827,7 +836,7 @@ function CL_LinkPacketEntities(frac) {
     CL_QexEffectLights(s1.effects, s1.number, s1.origin);
 
     // create a new entity
-    if (cl_numvisedicts >= MAX_VISEDICTS) {
+    if (cl_state.cl_numvisedicts >= MAX_VISEDICTS) {
       break; // object list is full
     }
 
@@ -976,31 +985,31 @@ function CL_LinkPacketEntities(frac) {
 
       if (!skipTrail) {
         if (model.flags & 0x01) { // EF_ROCKET
-          R_RocketTrail(_peOldorg, ent.origin, 0);
+          cl_particles.rocketTrail(_peOldorg, ent.origin, 0);
           const dl = CL_AllocDlight(s1.number);
           VectorCopy(ent.origin, dl.origin);
           dl.radius = 200;
           dl.die = cl.time + 0.01;
         } else if (model.flags & 0x02) { // EF_GRENADE
-          R_RocketTrail(_peOldorg, ent.origin, 1);
+          cl_particles.rocketTrail(_peOldorg, ent.origin, 1);
         } else if (model.flags & 0x04) { // EF_GIB
-          R_RocketTrail(_peOldorg, ent.origin, 2);
+          cl_particles.rocketTrail(_peOldorg, ent.origin, 2);
         } else if (model.flags & 0x10) { // EF_TRACER
-          R_RocketTrail(_peOldorg, ent.origin, 3);
+          cl_particles.rocketTrail(_peOldorg, ent.origin, 3);
         } else if (model.flags & 0x20) { // EF_ZOMGIB
-          R_RocketTrail(_peOldorg, ent.origin, 4);
+          cl_particles.rocketTrail(_peOldorg, ent.origin, 4);
         } else if (model.flags & 0x40) { // EF_TRACER2
-          R_RocketTrail(_peOldorg, ent.origin, 5);
+          cl_particles.rocketTrail(_peOldorg, ent.origin, 5);
         } else if (model.flags & 0x80) { // EF_TRACER3
-          R_RocketTrail(_peOldorg, ent.origin, 6);
+          cl_particles.rocketTrail(_peOldorg, ent.origin, 6);
         }
       }
     }
 
     ent.forcelink = false;
 
-    cl_visedicts[cl_numvisedicts] = ent;
-    set_cl_numvisedicts(cl_numvisedicts + 1);
+    cl_visedicts[cl_state.cl_numvisedicts] = ent;
+    cl_state.cl_numvisedicts++;
   }
 }
 
@@ -1174,12 +1183,12 @@ function CL_LinkPlayers(frac) {
 
     // object list is full. QW breaks here; continue so a view entity in
     // a later slot is still filled in for R_Mirror.
-    if (cl_numvisedicts >= MAX_VISEDICTS) {
+    if (cl_state.cl_numvisedicts >= MAX_VISEDICTS) {
       continue;
     }
 
-    cl_visedicts[cl_numvisedicts] = ent;
-    set_cl_numvisedicts(cl_numvisedicts + 1);
+    cl_visedicts[cl_state.cl_numvisedicts] = ent;
+    cl_state.cl_numvisedicts++;
   }
 }
 
@@ -1194,7 +1203,7 @@ export function CL_RelinkEntities() {
   // determine partial update time
   const frac = CL_LerpPoint();
 
-  set_cl_numvisedicts(0);
+  cl_state.cl_numvisedicts = 0;
 
   // interpolate player info
   for (let i = 0; i < 3; i++) {
@@ -1307,7 +1316,7 @@ export function CL_RelinkEntities() {
     }
 
     if (ent.effects & 0x0001) { // EF_BRIGHTFIELD
-      R_EntityParticles(ent);
+      cl_particles.entityParticles(ent);
     }
 
     if (ent.effects & 0x0002) { // EF_MUZZLEFLASH
@@ -1356,23 +1365,23 @@ export function CL_RelinkEntities() {
     // Ported from WinQuake/cl_main.c:587-606
     if (ent.model != null) {
       if (ent.model.flags & 0x04) { // EF_GIB
-        R_RocketTrail(_relinkOldorg, ent.origin, 2);
+        cl_particles.rocketTrail(_relinkOldorg, ent.origin, 2);
       } else if (ent.model.flags & 0x20) { // EF_ZOMGIB
-        R_RocketTrail(_relinkOldorg, ent.origin, 4);
+        cl_particles.rocketTrail(_relinkOldorg, ent.origin, 4);
       } else if (ent.model.flags & 0x10) { // EF_TRACER
-        R_RocketTrail(_relinkOldorg, ent.origin, 3);
+        cl_particles.rocketTrail(_relinkOldorg, ent.origin, 3);
       } else if (ent.model.flags & 0x40) { // EF_TRACER2
-        R_RocketTrail(_relinkOldorg, ent.origin, 5);
+        cl_particles.rocketTrail(_relinkOldorg, ent.origin, 5);
       } else if (ent.model.flags & 0x01) { // EF_ROCKET
-        R_RocketTrail(_relinkOldorg, ent.origin, 0);
+        cl_particles.rocketTrail(_relinkOldorg, ent.origin, 0);
         const dl = CL_AllocDlight(i);
         VectorCopy(ent.origin, dl.origin);
         dl.radius = 200;
         dl.die = cl.time + 0.01;
       } else if (ent.model.flags & 0x02) { // EF_GRENADE
-        R_RocketTrail(_relinkOldorg, ent.origin, 1);
+        cl_particles.rocketTrail(_relinkOldorg, ent.origin, 1);
       } else if (ent.model.flags & 0x80) { // EF_TRACER3
-        R_RocketTrail(_relinkOldorg, ent.origin, 6);
+        cl_particles.rocketTrail(_relinkOldorg, ent.origin, 6);
       }
     }
 
@@ -1382,9 +1391,9 @@ export function CL_RelinkEntities() {
       continue;
     }
 
-    if (cl_numvisedicts < MAX_VISEDICTS) {
-      cl_visedicts[cl_numvisedicts] = ent;
-      set_cl_numvisedicts(cl_numvisedicts + 1);
+    if (cl_state.cl_numvisedicts < MAX_VISEDICTS) {
+      cl_visedicts[cl_state.cl_numvisedicts] = ent;
+      cl_state.cl_numvisedicts++;
     }
   }
 
@@ -1397,7 +1406,7 @@ export function CL_RelinkEntities() {
 /** Read all incoming data from the server */
 export function CL_ReadFromServer() {
   cl.oldtime = cl.time;
-  cl.time += host_frametime;
+  cl.time += host_timing.host_frametime;
 
   let ret;
   do {
@@ -1422,7 +1431,7 @@ export function CL_ReadFromServer() {
       break;
     }
 
-    cl.last_received_message = realtime;
+    cl.last_received_message = host_timing.realtime;
     CL_ParseServerMessage();
   } while (ret && cls.state === ca_connected);
 
@@ -1444,7 +1453,7 @@ export function CL_ReadFromServer() {
     // When prediction is not running, copy NQ velocity to cl_simvel
     // so V_CalcBob and V_CalcRoll still work for weapon view bobbing
     VectorCopy(cl.velocity, cl_simvel);
-    set_cl_simonground(cl.onground ? 0 : -1);
+    cl_state.cl_simonground = cl.onground ? 0 : -1;
   }
 
   return 0;
@@ -1492,6 +1501,11 @@ export function CL_SendCmd() {
 export function CL_Init() {
   SZ_Alloc(cls.message, 1024);
 
+  // for cl_input.js, cl_demo.js and cl_parse.js, which don't import this one
+  cl_state.CL_Disconnect = CL_Disconnect;
+  cl_state.CL_ClearState = CL_ClearState;
+  cl_state.CL_SignonReply = CL_SignonReply;
+
   // Web-only: reconnect after a lost connection (cl_reconnect.js)
   CLR_Init({
     connect: async (host) => {
@@ -1514,7 +1528,7 @@ export function CL_Init() {
     giveUp: (reason) => {
       Con_Printf("%s\n", reason);
       M_ConnectionError(reason);
-      set_key_dest(key_menu);
+      key_state.key_dest = key_menu;
     },
     now: () => Date.now(),
     setTimer: (fn, ms) => setTimeout(fn, ms),
@@ -1528,6 +1542,10 @@ export function CL_Init() {
   // register our commands
   Cvar_RegisterVariable(cl_name);
   Cvar_RegisterVariable(cl_color);
+  // Deviation: QS registers these in gl_rmisc.c R_Init. CL_RelinkEntities
+  // reads them, and the headless host has no renderer to register them.
+  Cvar_RegisterVariable(r_lerpmodels);
+  Cvar_RegisterVariable(r_lerpmove);
   Cvar_RegisterVariable(cl_upspeed);
   Cvar_RegisterVariable(cl_forwardspeed);
   Cvar_RegisterVariable(cl_backspeed);
@@ -1549,7 +1567,8 @@ export function CL_Init() {
   Cvar_RegisterVariable(m_side);
 
   Cmd_AddCommand("entities", CL_PrintEntities_f);
-  Cmd_AddCommand("disconnect", CL_Disconnect_f);
+  // SERVER_OK: quakec_rogue and quakec_ctf teamplay.qc: team-change kick
+  Cmd_AddCommand("disconnect", CL_Disconnect_f, SERVER_OK);
   Cmd_AddCommand("record", CL_Record_f);
   Cmd_AddCommand("stop", CL_Stop_f);
   Cmd_AddCommand("playdemo", CL_PlayDemo_f);
@@ -1562,7 +1581,32 @@ function CL_InitInput() {
   CL_InitInput_impl();
 }
 
-// CL_InitTEnts: imported from cl_tent.js
+// The game's temp entities (protocol.tempEntities; Quake: cl_tent.js) and
+// menus (its GameClient; Quake: menu.js). None before CL_Host_Register.
+
+/** cl_tent.c CL_InitTEnts */
+function CL_InitTEnts() {
+  const te = game_client_state.tempEntities;
+  if (te !== null) te.init();
+}
+
+/** cl_tent.c CL_UpdateTEnts */
+function CL_UpdateTEnts() {
+  const te = game_client_state.tempEntities;
+  if (te !== null) te.update();
+}
+
+/** Web-only menu.js M_ShouldReturnOnError */
+function M_ShouldReturnOnError() {
+  const client = game_client_state.client;
+  return client !== null && client.shouldReturnOnError();
+}
+
+/** Web-only menu.js M_ConnectionError */
+function M_ConnectionError(reason) {
+  const client = game_client_state.client;
+  if (client !== null) client.connectionError(reason);
+}
 
 // CL_StopPlayback and CL_Stop_f: imported from cl_demo.js
 
@@ -1582,6 +1626,8 @@ import {
   cl_yawspeed,
 } from "./cl_input.js";
 import { IN_Move, INPUT_RegisterPort } from "../../platform/input_port.ts";
+import { host_timing } from "./host_state.ts";
+import { key_state } from "../../core/key_state.ts";
 
 // Wire cl_main hooks into host.js and host_cmd.js so tests that load cl_main
 // without CL_Host_Register() still resolve client commands and disconnects.
@@ -1598,6 +1644,10 @@ Host_SetClientHooks({
   sendCmd: CL_SendCmd,
   readFromServer: CL_ReadFromServer,
 });
+
+// cl_main.c's cvars, defined in cl_shared.js so the client's lower modules
+// needn't import this one
+export { cl_shownet, lookspring, lookstrafe };
 
 INPUT_RegisterPort({
   lookstrafe,

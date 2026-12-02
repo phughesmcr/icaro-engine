@@ -1,0 +1,542 @@
+// Ported from: WinQuake/gl_rlight.c -- dynamic lighting
+
+import * as THREE from "three";
+import {
+  DotProduct,
+  Length,
+  VectorCopy,
+  VectorSubtract,
+} from "../core/mathlib.ts";
+import { dlight_t, MAX_DLIGHTS, MAX_LIGHTSTYLES } from "../core/engine_defs.ts";
+import { d_lightstylevalue, gl_flashblend, MAXLIGHTMAPS } from "./glquake.js";
+import { GL_CreateDlightCoronaMaterial } from "./gl_materials.ts";
+import { r_origin } from "../core/render.js";
+import { r_state } from "./r_state.ts";
+import { r_bound } from "../core/r_bind.ts";
+
+// canonical definitions in engine_defs.js
+export { dlight_t, MAX_DLIGHTS };
+
+// Surface flags
+export const SURF_DRAWTILED = 0x20;
+
+// Plane types for axial optimization
+const PLANE_X = 0;
+const PLANE_Y = 1;
+const PLANE_Z = 2;
+
+// Scratch vectors for RecursiveLightPoint, indexed by the number of planes
+// the trace has crossed. Most maps need fewer than 32; a deeper BSP grows
+// the pool the first time it gets there (_getLightMid).
+const _lightMidPool = [];
+for (let i = 0; i < 32; i++) _lightMidPool[i] = new Float32Array(3);
+
+function _getLightMid(depth) {
+  let mid = _lightMidPool[depth];
+  if (mid === undefined) {
+    while (_lightMidPool.length <= depth) {
+      _lightMidPool.push(new Float32Array(3));
+    }
+    mid = _lightMidPool[depth];
+  }
+
+  return mid;
+}
+
+export function R_AnimateLight(cl, cl_lightstyle) {
+  // light animations
+  // 'm' is normal light, 'a' is no light, 'z' is double bright
+  const i = (cl.time * 10) | 0;
+  for (let j = 0; j < MAX_LIGHTSTYLES; j++) {
+    if (!cl_lightstyle[j] || !cl_lightstyle[j].length) {
+      d_lightstylevalue[j] = 256;
+      continue;
+    }
+
+    const k_index = i % cl_lightstyle[j].length;
+    let k = cl_lightstyle[j].map.charCodeAt(k_index) - 97; // 'a' = 97
+    k = k * 22;
+    d_lightstylevalue[j] = k;
+  }
+}
+
+// DYNAMIC LIGHTS BLEND RENDERING
+
+// Blends into the frame's v_blend (the client's one array, V_CalcBlend's
+// output), as C's AddLightBlend writes view.c's v_blend.
+export function AddLightBlend(r, g, b, a2) {
+  if (r_bound.r_frame === null) return;
+  const v_blend = r_bound.r_frame.v_blend;
+  let a;
+
+  v_blend[3] = a = v_blend[3] + a2 * (1 - v_blend[3]);
+
+  const a2f = a2 / a;
+
+  v_blend[0] = v_blend[0] * (1 - a2f) + r * a2f;
+  v_blend[1] = v_blend[1] * (1 - a2f) + g * a2f;
+  v_blend[2] = v_blend[2] * (1 - a2f) + b * a2f;
+}
+
+// R_RenderDlight
+//
+// Renders a dynamic light using Three.js PointLight.
+
+// Reusable vector for distance check
+const _dlightV = new Float32Array(3);
+
+// Reusable vectors for R_LightPoint
+const _lightPointStart = new Float32Array(3);
+const _lightPointEnd = new Float32Array(3);
+
+// R_LightPoint's trace length. id has 2048; QuakeSpasm and Ironwail 8192.
+const LIGHTPOINT_MAXDIST = 8192;
+
+// Trace state for RecursiveLightPoint, set by R_LightPoint (Ironwail passes
+// rayorg and maxdist as arguments). A lightmapped surface without samples
+// pulls _lightMaxDist in to just past itself; a lit surface found beyond
+// that reads as black.
+let _lightRayOrg = _lightPointStart;
+let _lightMaxDist = LIGHTPOINT_MAXDIST;
+
+// QuakeSpasm lightcolor ("lit support via lordhavoc"): the colour R_LightPoint
+// found, r, g and b on the scale of its return value. All three equal it
+// without a .lit.
+export const lightcolor = new Float32Array(3);
+
+// Pool of lightweight additive corona sprites for gl_flashblend 1 (zero
+// PointLights and zero shader bucket recompilations).
+const _dlightCoronaPool = [];
+
+// Default warm orange of GLQuake's flashblend corona for uncoloured dlights.
+const DLIGHT_FLASHBLEND_COLOR = 0xffaa44;
+
+function _getDlightCorona(index) {
+  if (_dlightCoronaPool[index] != null) return _dlightCoronaPool[index];
+
+  const material = GL_CreateDlightCoronaMaterial(DLIGHT_FLASHBLEND_COLOR);
+  const sprite = new THREE.Sprite(material);
+  sprite.frustumCulled = false;
+  _dlightCoronaPool[index] = sprite;
+  return sprite;
+}
+
+// Reach of a dynamic light: R_AddDynamicLights stops where rad - dist
+// falls to minlight.
+export function R_DlightDistance(light) {
+  return light.radius - light.minlight;
+}
+
+export function R_RenderDlight(light, dlightIndex) {
+  const rad = light.radius * 0.35;
+
+  VectorSubtract(light.origin, r_origin, _dlightV);
+  if (Length(_dlightV) < rad) {
+    // view is inside the dlight - add screen blend
+    AddLightBlend(1, 0.5, 0, light.radius * 0.0003);
+  }
+
+  const corona = _getDlightCorona(dlightIndex);
+  corona.position.set(light.origin[0], light.origin[1], light.origin[2]);
+  const diameter = rad * 2;
+  corona.scale.set(diameter, diameter, 1);
+
+  // Coloured dlights (2021 rerelease powerup glows) use their own colour;
+  // white dlights keep GLQuake's orange corona tint.
+  const tint = corona.material.userData.uTint.value;
+  const color = light.color;
+  if (color[0] === 1 && color[1] === 1 && color[2] === 1) {
+    tint.setHex(DLIGHT_FLASHBLEND_COLOR, THREE.SRGBColorSpace);
+  } else {
+    tint.setRGB(color[0], color[1], color[2], THREE.SRGBColorSpace);
+  }
+
+  return corona;
+}
+
+// R_RenderDlights
+//
+// Updates lightweight additive dlight coronas when gl_flashblend 1 is set,
+// without creating PointLights or recompiling scene shaders.
+
+let _dlightLimit = MAX_DLIGHTS;
+
+export function R_SetDlightLimit(n) {
+  _dlightLimit = n;
+}
+
+/** `frame` is the RenderFrame: its clock and dlights. */
+export function R_RenderDlights(frame, scene) {
+  if (gl_flashblend.value === 0) {
+    R_RemoveDlights();
+    return;
+  }
+
+  r_state.r_dlightframecount = r_state.r_framecount + 1;
+
+  let rendered = 0;
+
+  const cl_dlights = frame.dlights;
+
+  for (let i = 0; i < MAX_DLIGHTS; i++) {
+    const l = cl_dlights[i];
+    const pooled = _dlightCoronaPool[i];
+
+    const isActive = l != null && l.die >= frame.time && l.radius > 0 &&
+      R_DlightDistance(l) > 0 && rendered < _dlightLimit;
+
+    if (isActive) {
+      rendered++;
+
+      const corona = R_RenderDlight(l, i);
+      if (scene != null && corona.parent == null) {
+        scene.add(corona);
+      }
+    } else if (pooled != null && pooled.parent != null) {
+      pooled.parent.remove(pooled);
+    }
+  }
+}
+
+// Not in C: removes every pooled dlight corona from its scene.
+export function R_RemoveDlights() {
+  for (let i = 0; i < _dlightCoronaPool.length; i++) {
+    const sprite = _dlightCoronaPool[i];
+    if (sprite != null && sprite.parent != null) {
+      sprite.parent.remove(sprite);
+    }
+  }
+}
+
+// DYNAMIC LIGHTS
+
+/**
+ * Deliberate deviation, from QuakeSpasm: takes the light's index rather than
+ * its bit, and sets that bit in the surface's dlightbits word array, so more
+ * than 32 lights (MAX_DLIGHTS) can be told apart. Also QuakeSpasm's
+ * ("johnfitz -- rewritten to use LordHavoc's lighting speedup"): of a node's
+ * surfaces, only those whose nearest point is within the light's radius are
+ * marked, so R_BuildLightMap doesn't rebuild the rest. id marks them all.
+ */
+export function R_MarkLights(light, num, node, surfaces) {
+  if (node.contents < 0) {
+    return;
+  }
+
+  const splitplane = node.plane;
+  const dist = DotProduct(light.origin, splitplane.normal) - splitplane.dist;
+
+  if (dist > light.radius) {
+    R_MarkLights(light, num, node.children[0], surfaces);
+    return;
+  }
+
+  if (dist < -light.radius) {
+    R_MarkLights(light, num, node.children[1], surfaces);
+    return;
+  }
+
+  const maxdist = light.radius * light.radius;
+  // mark the polygons
+  const word = num >> 5;
+  const bit = 1 << (num & 31);
+  const surfStart = node.firstsurface;
+  const dlightframecount = r_state.r_dlightframecount;
+  for (let i = 0; i < node.numsurfaces; i++) {
+    const surf = surfaces[surfStart + i];
+    if (!surf) continue;
+
+    // clamp center of light to corner and check brightness
+    const normal = surf.plane.normal;
+    const ix = light.origin[0] - normal[0] * dist;
+    const iy = light.origin[1] - normal[1] * dist;
+    const iz = light.origin[2] - normal[2] * dist;
+    const sv = surf.texinfo.vecs[0];
+    const tv = surf.texinfo.vecs[1];
+    // C's s and t are ints, so both assignments truncate (`| 0`)
+    let l = ix * sv[0] + iy * sv[1] + iz * sv[2] + sv[3] -
+      surf.texturemins[0];
+    let s = (l + 0.5) | 0;
+    if (s < 0) s = 0;
+    else if (s > surf.extents[0]) s = surf.extents[0];
+    s = (l - s) | 0;
+    l = ix * tv[0] + iy * tv[1] + iz * tv[2] + tv[3] - surf.texturemins[1];
+    let t = (l + 0.5) | 0;
+    if (t < 0) t = 0;
+    else if (t > surf.extents[1]) t = surf.extents[1];
+    t = (l - t) | 0;
+    // compare to minimum light
+    if (s * s + t * t + dist * dist >= maxdist) continue;
+
+    if (surf.dlightframe !== dlightframecount) {
+      // QuakeSpasm only sets the light's own word here, which leaves
+      // last frame's bits in the other words; clear them all.
+      surf.dlightbits.fill(0);
+      surf.dlightframe = dlightframecount;
+    }
+
+    surf.dlightbits[word] |= bit;
+  }
+
+  R_MarkLights(light, num, node.children[0], surfaces);
+  R_MarkLights(light, num, node.children[1], surfaces);
+}
+
+/** `frame` gives the clock and dlights, `world` the worldmodel. */
+export function R_PushDlights(frame, world) {
+  if (gl_flashblend.value) {
+    return;
+  }
+
+  r_state.r_dlightframecount = r_state.r_framecount + 1; // because the count hasn't
+  //  advanced yet for this frame
+
+  const worldmodel = world.worldmodel;
+  if (!worldmodel || !worldmodel.nodes) {
+    return;
+  }
+
+  const cl_dlights = frame.dlights;
+
+  for (let i = 0; i < MAX_DLIGHTS; i++) {
+    const l = cl_dlights[i];
+    if (!l) continue;
+    if (l.die < frame.time || !l.radius) {
+      continue;
+    }
+    R_MarkLights(l, i, worldmodel.nodes[0], worldmodel.surfaces);
+  }
+}
+
+// LIGHT SAMPLING
+
+export const lightspot = new Float32Array(3);
+
+// RecursiveLightPoint
+
+// Not exported: it reads the trace state that only R_LightPoint resets.
+function RecursiveLightPoint(node, start, end, surfaces, depth = 0) {
+  if (!node || node.contents < 0) {
+    return -1; // didn't hit anything
+  }
+
+  // calculate mid point
+  const plane = node.plane;
+  if (!plane) return -1;
+
+  // Optimize for axial planes (very common in Quake maps)
+  let front, back;
+  switch (plane.type) {
+    case PLANE_X:
+      front = start[0] - plane.dist;
+      back = end[0] - plane.dist;
+      break;
+    case PLANE_Y:
+      front = start[1] - plane.dist;
+      back = end[1] - plane.dist;
+      break;
+    case PLANE_Z:
+      front = start[2] - plane.dist;
+      back = end[2] - plane.dist;
+      break;
+    default:
+      front = DotProduct(start, plane.normal) - plane.dist;
+      back = DotProduct(end, plane.normal) - plane.dist;
+      break;
+  }
+
+  const side = front < 0 ? 1 : 0;
+
+  if ((back < 0) === (front < 0)) {
+    return RecursiveLightPoint(
+      node.children[side],
+      start,
+      end,
+      surfaces,
+      depth,
+    );
+  }
+
+  const frac = front / (front - back);
+  // Use pre-allocated scratch vector from pool (indexed by recursion depth)
+  const mid = _getLightMid(depth);
+  mid[0] = start[0] + (end[0] - start[0]) * frac;
+  mid[1] = start[1] + (end[1] - start[1]) * frac;
+  mid[2] = start[2] + (end[2] - start[2]) * frac;
+
+  // go down front side
+  let r = RecursiveLightPoint(
+    node.children[side],
+    start,
+    mid,
+    surfaces,
+    depth + 1,
+  );
+  if (r >= 0) {
+    return r; // hit something
+  }
+
+  if ((back < 0) === (front < 0)) {
+    return -1; // didn't hit anything
+  }
+
+  // check for impact on this node
+  VectorCopy(mid, lightspot);
+  r_state.lightplane = plane;
+
+  const surfStart = node.firstsurface;
+  for (let i = 0; i < node.numsurfaces; i++) {
+    const surf = surfaces[surfStart + i];
+    if (!surf) continue;
+
+    if (surf.flags & SURF_DRAWTILED) {
+      continue; // no lightmaps
+    }
+
+    const tex = surf.texinfo;
+
+    // r_light.c RecursiveLightPoint declares s, t, ds and dt as int, so the
+    // assignment truncates toward zero (`| 0`), as Ironwail's (int) casts do.
+    const s = (DotProduct(mid, tex.vecs[0]) + tex.vecs[0][3]) | 0;
+    const t = (DotProduct(mid, tex.vecs[1]) + tex.vecs[1][3]) | 0;
+
+    if (s < surf.texturemins[0] || t < surf.texturemins[1]) {
+      continue;
+    }
+
+    const ds = s - surf.texturemins[0];
+    const dt = t - surf.texturemins[1];
+
+    if (ds > surf.extents[0] || dt > surf.extents[1]) {
+      continue;
+    }
+
+    // Deliberate deviation (QuakeSpasm/Ironwail RecursiveLightPoint): id
+    // returns black at the first lightmapped surface without samples.
+    // Overlapping surfaces with mixed lighting data made models pitch
+    // black in lit areas, so look on for a lit surface within 8 units.
+    const sp = surf.plane;
+    const sfront = DotProduct(_lightRayOrg, sp.normal) - sp.dist;
+    const sback = DotProduct(end, sp.normal) - sp.dist;
+    const dx = end[0] - _lightRayOrg[0];
+    const dy = end[1] - _lightRayOrg[1];
+    const dz = end[2] - _lightRayOrg[2];
+    const dist = sfront / (sfront - sback) *
+      Math.sqrt(dx * dx + dy * dy + dz * dz);
+
+    if (!surf.samples) {
+      _lightMaxDist = Math.min(_lightMaxDist, dist + 8);
+      continue;
+    }
+
+    if (dist >= _lightMaxDist) {
+      return 0;
+    }
+
+    const ds4 = ds >> 4;
+    const dt4 = dt >> 4;
+
+    const lightmap = surf.samples;
+    r = 0;
+    if (lightmap && surf.rgbsamples === true) {
+      // QuakeSpasm (lit support via lordhavoc): *3 for colour. id's
+      // point sample, not QuakeSpasm's bilinear filter, as for mono.
+      let lightmapOffset = (surf.sampleOffset || 0) +
+        (dt4 * ((surf.extents[0] >> 4) + 1) + ds4) * 3;
+      let g = 0;
+      let b = 0;
+
+      for (
+        let maps = 0;
+        maps < MAXLIGHTMAPS && surf.styles[maps] !== 255;
+        maps++
+      ) {
+        const scale = d_lightstylevalue[surf.styles[maps]];
+        r += lightmap[lightmapOffset] * scale;
+        g += lightmap[lightmapOffset + 1] * scale;
+        b += lightmap[lightmapOffset + 2] * scale;
+        lightmapOffset += ((surf.extents[0] >> 4) + 1) *
+          ((surf.extents[1] >> 4) + 1) * 3;
+      }
+
+      r >>= 8;
+      g >>= 8;
+      b >>= 8;
+      lightcolor[0] = r;
+      lightcolor[1] = g;
+      lightcolor[2] = b;
+      // QuakeSpasm R_LightPoint returns the mean of the three
+      return ((r + g + b) / 3) | 0;
+    } else if (lightmap) {
+      let lightmapOffset = (surf.sampleOffset || 0) +
+        dt4 * ((surf.extents[0] >> 4) + 1) + ds4;
+
+      for (
+        let maps = 0;
+        maps < MAXLIGHTMAPS && surf.styles[maps] !== 255;
+        maps++
+      ) {
+        const scale = d_lightstylevalue[surf.styles[maps]];
+        r += lightmap[lightmapOffset] * scale;
+        lightmapOffset += ((surf.extents[0] >> 4) + 1) *
+          ((surf.extents[1] >> 4) + 1);
+      }
+
+      r >>= 8;
+    }
+
+    lightcolor[0] = lightcolor[1] = lightcolor[2] = r;
+    return r;
+  }
+
+  // go down back side
+  return RecursiveLightPoint(
+    node.children[side ? 0 : 1],
+    mid,
+    end,
+    surfaces,
+    depth + 1,
+  );
+}
+
+// R_LightPoint
+
+// ofs (Ironwail): start the trace this far above p. R_SetupAliasLighting
+// retries with ofs = model maxs[2] * 0.5 when the first trace is black, for
+// models whose origin is just below the floor.
+// `cl` is anything with the worldmodel (the RenderWorld, or client.js cl).
+export function R_LightPoint(p, cl, ofs = 0) {
+  if (!cl.worldmodel || !cl.worldmodel.lightdata) {
+    lightcolor[0] = lightcolor[1] = lightcolor[2] = 255;
+    return 255;
+  }
+
+  lightcolor[0] = lightcolor[1] = lightcolor[2] = 0;
+
+  const start = _lightPointStart;
+  start[0] = p[0];
+  start[1] = p[1];
+  start[2] = p[2] + ofs;
+
+  // Deliberate deviation (QuakeSpasm/Ironwail): trace 8192 units, not 2048
+  const end = _lightPointEnd;
+  end[0] = start[0];
+  end[1] = start[1];
+  end[2] = start[2] - LIGHTPOINT_MAXDIST;
+
+  _lightRayOrg = start;
+  _lightMaxDist = LIGHTPOINT_MAXDIST;
+
+  let r = RecursiveLightPoint(
+    cl.worldmodel.nodes[0],
+    start,
+    end,
+    cl.worldmodel.surfaces,
+  );
+
+  if (r === -1) {
+    r = 0;
+  }
+
+  return r;
+}

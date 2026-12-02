@@ -1,11 +1,14 @@
-// MENU-4 (docs/port-review.md section 14): the Join Game room list keeps
+import { key_state } from "../src/core/key_state.ts"; // MENU-4 (docs/port-review.md section 14): the Join Game room list keeps
 // only the latest reply, survives bad entries, and the Setup menu sends
 // `name` only when it changed (menu.c M_Setup_Key).
 
 const cmd = await import("../src/core/cmd.js");
 const common = await import("../src/core/common.js");
 const keys = await import("../src/core/keys.js");
+import { menu_state } from "../src/games/quake/menu_state.ts";
 const menu = await import("../src/games/quake/menu.js");
+const { cl_name } = await import("../src/games/quake/cl_main.js");
+import { TC_BindClient, TC_StateTest } from "./client_bind.js";
 const sys = await import("../src/platform/sys.ts");
 
 function assertEqual(actual, expected, message) {
@@ -65,8 +68,6 @@ function fakeQueryRooms(serverUrl) {
   return d.promise;
 }
 
-const cl_name = { name: "_cl_name", string: "player" };
-
 cmd.Cbuf_Init();
 cmd.Cmd_Init();
 for (const name of Object.keys(executed)) {
@@ -81,21 +82,20 @@ common.COM_Init();
 keys.Key_Init();
 menu.M_Init();
 // The lobby helpers net_main.js injects, as they behave over WebTransport
-menu.M_SetExternals({
+TC_BindClient({
   NET_QueryRooms: fakeQueryRooms,
   NET_MultiplayerAvailable: () => true,
   NET_LobbyServer: () => sys.Sys_LobbyURL(),
   NET_LobbyJoinURL: (lobby, roomId) => sys.Sys_ConnectURL(lobby, roomId, null),
-  cl_name: cl_name,
-  key_dest_set: keys.set_key_dest,
-  key_dest_get: () => keys.key_dest,
   Draw_CachePic: () => ({ width: 0, height: 0 }),
   Draw_Character: (_x, _y, num) => {
     drawn += String.fromCharCode(num & 127);
   },
-  realtime_get: () => 0,
-  host_time_get: () => 0,
 });
+const FILE_STATE = { host_timing: { realtime: 0, host_time: 0 } };
+
+// Every test runs with FILE_STATE set and restores it after
+const stateTest = (name, fn) => TC_StateTest(name, FILE_STATE, fn);
 
 function reset() {
   cmd.Cbuf_Init();
@@ -142,88 +142,101 @@ function joinSelected() {
 
 // Room list: stale replies
 
-Deno.test("an older room list reply that finishes last is dropped", async () => {
-  await withGlobals(joinGlobals(), async () => {
-    try {
-      reset();
-      cmd.Cmd_ExecuteString("menu_lanconfig");
-      menu.M_Keydown(32); // Space: refresh while the first fetch runs
-      assertEqual(queryCalls.length, 2, "two fetches");
+stateTest(
+  "an older room list reply that finishes last is dropped",
+  async () => {
+    await withGlobals(joinGlobals(), async () => {
+      try {
+        reset();
+        cmd.Cmd_ExecuteString("menu_lanconfig");
+        menu.M_Keydown(32); // Space: refresh while the first fetch runs
+        assertEqual(queryCalls.length, 2, "two fetches");
 
-      // The newer reply arrives first.
-      queryCalls[1].d.resolve(rooms("NEW1"));
-      await settle();
-      assertEqual(
-        drawMenu().includes("Searching"),
-        false,
-        "newest reply shown",
-      );
+        // The newer reply arrives first.
+        queryCalls[1].d.resolve(rooms("NEW1"));
+        await settle();
+        assertEqual(
+          drawMenu().includes("Searching"),
+          false,
+          "newest reply shown",
+        );
 
-      // The older one arrives later and must not replace it.
-      queryCalls[0].d.resolve(rooms("OLD1", "OLD2"));
-      await settle();
-      assertEqual(joinSelected(), "NEW1", "joined the newest list");
-    } finally {
-      keys.set_key_dest(keys.key_game);
-    }
-  });
-});
+        // The older one arrives later and must not replace it.
+        queryCalls[0].d.resolve(rooms("OLD1", "OLD2"));
+        await settle();
+        assertEqual(joinSelected(), "NEW1", "joined the newest list");
+      } finally {
+        key_state.key_dest = keys.key_game;
+      }
+    });
+  },
+);
 
-Deno.test("Searching stays up until the latest reply, and an older error is dropped", async () => {
-  await withGlobals(joinGlobals(), async () => {
-    try {
-      reset();
-      cmd.Cmd_ExecuteString("menu_lanconfig");
-      menu.M_Keydown(32);
+stateTest(
+  "Searching stays up until the latest reply, and an older error is dropped",
+  async () => {
+    await withGlobals(joinGlobals(), async () => {
+      try {
+        reset();
+        cmd.Cmd_ExecuteString("menu_lanconfig");
+        menu.M_Keydown(32);
 
-      queryCalls[0].d.reject(new Error("old failure"));
-      await settle();
-      const text = drawMenu();
-      assertEqual(
-        text.includes("Searching"),
-        true,
-        "still searching after the older reply",
-      );
-      assertEqual(text.includes("old failure"), false, "older error not shown");
+        queryCalls[0].d.reject(new Error("old failure"));
+        await settle();
+        const text = drawMenu();
+        assertEqual(
+          text.includes("Searching"),
+          true,
+          "still searching after the older reply",
+        );
+        assertEqual(
+          text.includes("old failure"),
+          false,
+          "older error not shown",
+        );
 
-      queryCalls[1].d.resolve(rooms("ROOM1"));
-      await settle();
-      assertEqual(
-        drawMenu().includes("Searching"),
-        false,
-        "searching ends with the latest reply",
-      );
-      assertEqual(joinSelected(), "ROOM1", "latest list live");
-    } finally {
-      keys.set_key_dest(keys.key_game);
-    }
-  });
-});
+        queryCalls[1].d.resolve(rooms("ROOM1"));
+        await settle();
+        assertEqual(
+          drawMenu().includes("Searching"),
+          false,
+          "searching ends with the latest reply",
+        );
+        assertEqual(joinSelected(), "ROOM1", "latest list live");
+      } finally {
+        key_state.key_dest = keys.key_game;
+      }
+    });
+  },
+);
 
 // Room list: cursor and bad entries
 
-Deno.test("a refresh that returns a shorter list clamps the cursor", async () => {
-  await withGlobals(joinGlobals(), async () => {
-    try {
-      reset();
-      cmd.Cmd_ExecuteString("menu_lanconfig");
-      queryCalls[0].d.resolve(rooms("A1", "A2", "A3"));
-      await settle();
-      menu.M_Keydown(keys.K_DOWNARROW);
-      menu.M_Keydown(keys.K_DOWNARROW); // cursor on A3
+stateTest(
+  "a refresh that returns a shorter list clamps the cursor",
+  async () => {
+    await withGlobals(joinGlobals(), async () => {
+      try {
+        reset();
+        cmd.Cmd_ExecuteString("menu_lanconfig");
+        queryCalls[0].d.resolve(rooms("A1", "A2", "A3"));
+        await settle();
+        menu.M_Keydown(keys.K_DOWNARROW);
+        menu.M_Keydown(keys.K_DOWNARROW); // cursor on A3
 
-      menu.M_Keydown(32);
-      queryCalls[1].d.resolve(rooms("B1"));
-      await settle();
-      drawMenu();
-      assertEqual(joinSelected(), "B1", "Enter joins the one room left");
-    } finally {
-      keys.set_key_dest(keys.key_game);
-    }
-  });
-});
+        menu.M_Keydown(32);
+        queryCalls[1].d.resolve(rooms("B1"));
+        await settle();
+        drawMenu();
+        assertEqual(joinSelected(), "B1", "Enter joins the one room left");
+      } finally {
+        key_state.key_dest = keys.key_game;
+      }
+    });
+  },
+);
 
-Deno.test("null and malformed room entries are skipped", async () => {
+stateTest("null and malformed room entries are skipped", async () => {
   await withGlobals(joinGlobals(), async () => {
     try {
       reset();
@@ -243,12 +256,12 @@ Deno.test("null and malformed room entries are skipped", async () => {
       assertEqual(text.includes("NOMAP"), false, "room with no map skipped");
       assertEqual(joinSelected(), "GOOD", "cursor on the valid room");
     } finally {
-      keys.set_key_dest(keys.key_game);
+      key_state.key_dest = keys.key_game;
     }
   });
 });
 
-Deno.test("a reply that is not an array is an empty list", async () => {
+stateTest("a reply that is not an array is an empty list", async () => {
   await withGlobals(joinGlobals(), async () => {
     try {
       reset();
@@ -258,42 +271,45 @@ Deno.test("a reply that is not an array is an empty list", async () => {
       assertEqual(drawMenu().includes("No games found"), true, "no games");
       assertEqual(joinSelected(), null, "nothing to join");
     } finally {
-      keys.set_key_dest(keys.key_game);
+      key_state.key_dest = keys.key_game;
     }
   });
 });
 
 // Return state
 
-Deno.test("Join sets the error return, and M_ClearReturnOnError clears it as a connect does", async () => {
-  await withGlobals(joinGlobals(), async () => {
-    try {
-      reset();
-      cmd.Cmd_ExecuteString("menu_lanconfig");
-      queryCalls[0].d.resolve(rooms("R1"));
-      await settle();
-      assertEqual(joinSelected(), "R1", "joined");
-      assertEqual(menu.M_ShouldReturnOnError(), true, "set on Join");
+stateTest(
+  "Join sets the error return, and M_ClearReturnOnError clears it as a connect does",
+  async () => {
+    await withGlobals(joinGlobals(), async () => {
+      try {
+        reset();
+        cmd.Cmd_ExecuteString("menu_lanconfig");
+        queryCalls[0].d.resolve(rooms("R1"));
+        await settle();
+        assertEqual(joinSelected(), "R1", "joined");
+        assertEqual(menu.M_ShouldReturnOnError(), true, "set on Join");
 
-      menu.M_ClearReturnOnError();
-      assertEqual(
-        menu.M_ShouldReturnOnError(),
-        false,
-        "cleared once connected",
-      );
+        menu.M_ClearReturnOnError();
+        assertEqual(
+          menu.M_ShouldReturnOnError(),
+          false,
+          "cleared once connected",
+        );
 
-      // A later failed console connect falls back to Multiplayer, not the room list.
-      menu.M_ConnectionError("Connection refused");
-      assertEqual(menu.m_state, menu.m_multiplayer, "multiplayer menu");
-    } finally {
-      keys.set_key_dest(keys.key_game);
-    }
-  });
-});
+        // A later failed console connect falls back to Multiplayer, not the room list.
+        menu.M_ConnectionError("Connection refused");
+        assertEqual(menu_state.m_state, menu.m_multiplayer, "multiplayer menu");
+      } finally {
+        key_state.key_dest = keys.key_game;
+      }
+    });
+  },
+);
 
 // Setup: Accept sends name only when it changed (menu.c:797-798)
 
-Deno.test("Setup Accept sends name only when it changed", () => {
+stateTest("Setup Accept sends name only when it changed", () => {
   const saved = cl_name.string;
   try {
     reset();
@@ -303,7 +319,7 @@ Deno.test("Setup Accept sends name only when it changed", () => {
     cmd.Cbuf_Execute();
     assertEqual(executed.name.length, 0, "unchanged name not sent");
     assertEqual(executed.color.length, 0, "unchanged colours not sent");
-    assertEqual(menu.m_state, menu.m_multiplayer, "back to multiplayer");
+    assertEqual(menu_state.m_state, menu.m_multiplayer, "back to multiplayer");
 
     cmd.Cmd_ExecuteString("menu_setup");
     menu.M_Keydown(keys.K_UPARROW);
@@ -319,6 +335,6 @@ Deno.test("Setup Accept sends name only when it changed", () => {
     assertEqual(executed.name[0][0], "rangers", "new name");
   } finally {
     cl_name.string = saved;
-    keys.set_key_dest(keys.key_game);
+    key_state.key_dest = keys.key_game;
   }
 });

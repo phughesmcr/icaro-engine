@@ -18,15 +18,16 @@
 //   await headless_init({ game_dirs: ['/path/to/quoth'] });
 //
 // Client state is then in src/client.js (cl.time, cl.stats, cl_entities) and
-// server state in src/server.js (sv, svs). Commands go in with Cbuf_AddText
-// (src/cmd.js) and run on the next frame.
+// server state in src/games/quake/server.ts (sv, svs). Commands go in with
+// Cbuf_AddText (src/cmd.js) and run on the next frame.
 //
 // What is turned off, and how:
-// - Video: VID_Init runs in headless mode (no WebGLRenderer), and
-//   V_RenderView (view refdef plus the 3D pass) is replaced with a no-op
-//   through SCR_SetExternals, so r_refdef is not updated. The 2D pass
-//   (console, status bar, menus) still runs, into a fake 2D context that
-//   ignores every call.
+// - Video: VID_Init runs in headless mode (no WebGLRenderer), and the client
+//   is registered with no Renderer (docs/engine-interfaces.md 2.5, decision
+//   4): SCR_UpdateScreen skips V_RenderView (view refdef plus the 3D pass),
+//   so r_refdef is not updated, and models load without GPU data or client
+//   assets (Mod_SetLoadClientAssets). The 2D pass (console, status bar,
+//   menus) still runs, into a fake 2D context that ignores every call.
 // - Sound: S_Init finds no AudioContext, so sound stays off.
 // - Input: the browser listeners go on fake elements and never fire.
 // - Storage: localStorage is replaced with an in-memory one, so a run never
@@ -58,18 +59,15 @@ import {
   COM_FetchPak,
   COM_SetLooseFileBasePaths,
 } from "../src/core/pak.js";
-import {
-  Host_Frame,
-  host_framecount,
-  Host_Init,
-} from "../src/games/quake/host.js";
+import { Host_Frame, Host_Init } from "../src/games/quake/host.js";
 import { CL_Host_Register } from "../src/games/quake/cl_host.js";
+import { quakeGame } from "../src/games/quake/game.js";
+import { quakeClientGame } from "../src/games/quake/cl_game.js";
 import { Cbuf_AddText } from "../src/core/cmd.js";
-import { SCR_SetExternals } from "../src/games/quake/gl_screen.js";
+import { Mod_SetLoadClientAssets } from "../src/core/model.js";
 import { cls, SIGNONS } from "../src/games/quake/client.js";
 import {
   d_8to24table,
-  renderer,
   vid,
   VID_Init,
   VID_Shutdown,
@@ -89,6 +87,7 @@ import {
   Autosave_WriteMeta,
 } from "../src/platform/browser/autosave.js";
 import { GD_PAK_PATH, GD_PAK_SEQUENCE } from "./game_data.js";
+import { host_timing } from "../src/games/quake/host_state.ts";
 
 // One host frame per 72 Hz game tick. The margin keeps a frame whose summed
 // realtime came out a rounding error short of 1/72 from being skipped (with
@@ -354,9 +353,13 @@ export async function headless_init(opts = {}) {
 
   COM_SetLooseFileBasePaths(loose_dirs);
 
+  // No renderer (decision 4): no draw data, external skins, .lit or MD5
+  Mod_SetLoadClientAssets(false);
   CL_Host_Register({
     vid,
-    getRenderer: () => renderer,
+    renderer: null,
+    // Quake's client half: its menus, HUD and temp entities
+    game: quakeClientGame,
     getPaletteTable: () => d_8to24table,
     VID_Init: (palette, gammaparm) =>
       VID_Init(palette, gammaparm, { headless: true }),
@@ -375,10 +378,7 @@ export async function headless_init(opts = {}) {
     },
   });
 
-  await Host_Init({ argv, argc: argv.length, basedir: "" });
-
-  // The 3D view would draw into stubs every frame; skip it
-  SCR_SetExternals({ V_RenderView: noop });
+  await Host_Init({ argv, argc: argv.length, basedir: "" }, quakeGame);
 
   // quake.rc ends in startdemos; as with +map, the demo loop never starts
   cls.demonum = -1;
@@ -390,9 +390,9 @@ export async function headless_init(opts = {}) {
  * 1/host_maxfps); the time still counts toward the next frame.
  */
 export function headless_frame(dt = HEADLESS_FRAMETIME) {
-  const before = host_framecount;
+  const before = host_timing.host_framecount;
   Host_Frame(dt);
-  return host_framecount !== before;
+  return host_timing.host_framecount !== before;
 }
 
 const _nextTask = () => new Promise((resolve) => setTimeout(resolve, 0));

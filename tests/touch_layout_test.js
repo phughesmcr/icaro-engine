@@ -1,16 +1,22 @@
-// Touch HUD layout profiles (touch_layout.js), the touch controls placing
+import { menu_state } from "../src/games/quake/menu_state.ts";
+import { cmd_state } from "../src/core/cmd_state.ts";
+import { tl_state } from "../src/platform/browser/touch_layout_state.ts";
+import { key_state } from "../src/core/key_state.ts"; // Touch HUD layout profiles (touch_layout.js), the touch controls placing
 // buttons from them (touch.js), and the layout editor (touch_editor.js)
 
 // Bootstrap the renderer's circular module graph in its safe order
-await import("../src/core/gl_rsurf.js");
+await import("../src/render/gl_rsurf.js");
 
 const cmd = await import("../src/core/cmd.js");
 const cvar = await import("../src/core/cvar.js");
 const tl = await import("../src/platform/browser/touch_layout.js");
 const touch = await import("../src/platform/browser/touch.js");
 const editor = await import("../src/platform/browser/touch_editor.js");
+import { sbar_state } from "../src/games/quake/sbar_state.ts";
 const sbar = await import("../src/games/quake/sbar.js");
-const scr = await import("../src/games/quake/gl_screen.js");
+const { cl } = await import("../src/games/quake/client.js");
+const { vid } = await import("../src/platform/vid_state.ts");
+import { TC_Set } from "./client_bind.js";
 const draw = await import("../src/core/gl_draw.js");
 
 // Keep the tests off Deno's own localStorage, which persists on disk
@@ -98,9 +104,9 @@ Deno.test("layouts: buttons, custom buttons and profiles", () => {
 
   tl.TL_Button("touch-jump", b);
   assertEqual(b.cx + "," + b.cy + "," + b.size, "48,48,64", "JUMP default");
-  const v = tl.tl_version;
+  const v = tl_state.tl_version;
   tl.TL_SetButton("touch-jump", 70, undefined, 80, undefined, false);
-  assertEqual(tl.tl_version > v, true, "a change bumps the version");
+  assertEqual(tl_state.tl_version > v, true, "a change bumps the version");
   tl.TL_Button("touch-jump", b);
   assertEqual(b.cx + "," + b.cy + "," + b.size, "70,48,80", "JUMP moved");
   tl.TL_SetButton("touch-console", 1, 2, 3, true);
@@ -510,7 +516,7 @@ Deno.test("Touch Controls menu: Enter on Edit Layout opens the editor", async ()
     // Stands in for TE_Init's command, so the test sees what the row runs
     let opened = 0;
     cmd.Cmd_AddCommand("touch_editlayout", () => {});
-    let node = cmd.cmd_functions;
+    let node = cmd_state.cmd_functions;
     while (node.name !== "touch_editlayout") node = node.next;
     node.fn = () => opened++;
 
@@ -520,7 +526,7 @@ Deno.test("Touch Controls menu: Enter on Edit Layout opens the editor", async ()
       menu.M_Keydown(keys.K_DOWNARROW);
     }
     menu.M_Keydown(keys.K_ENTER);
-    assertEqual(menu.m_state, menu.m_touch, "Touch Controls open");
+    assertEqual(menu_state.m_state, menu.m_touch, "Touch Controls open");
 
     // The row's index, from the table's source (other rows may come and go)
     const text = await Deno.readTextFile(
@@ -542,7 +548,7 @@ Deno.test("Touch Controls menu: Enter on Edit Layout opens the editor", async ()
     cmd.Cbuf_Execute();
     assertEqual(opened, 1, "Enter opens it");
   } finally {
-    keys.set_key_dest(keys.key_game);
+    key_state.key_dest = keys.key_game;
     if (!hadWindow) delete globalThis.window;
   }
 });
@@ -671,8 +677,12 @@ Deno.test("HUD: the least lift that clears every rectangle", () => {
 });
 
 // The fake screen at w x h, pixel ratio 2 (a touch screen's cap), for the
-// HUD sweep: sbar.js and gl_draw.js size the HUD from vid
-const hudVid = { width: 640, height: 480, numpages: 1 };
+// HUD sweep: sbar.js and gl_draw.js size the HUD from vid (sbar.js reads
+// vid_state's), 640x480 for the other HUD tests
+const hudVid = vid;
+hudVid.width = 640;
+hudVid.height = 480;
+hudVid.numpages = 1;
 function hudScreen(w, h) {
   hudVid.width = w;
   hudVid.height = h;
@@ -716,16 +726,19 @@ Deno.test("HUD: no default button covers it, on phones and tablets", () => {
     setup();
     tl.TL_SetStore(tl.TL_Parse(null));
     if (cvar.Cvar_FindVar("hudstyle") === null) {
-      cvar.Cvar_RegisterVariable(scr.scr_hudstyle);
+      cvar.Cvar_RegisterVariable(sbar.scr_hudstyle);
     }
-    const sbcl = { intermission: 0, gametype: 0, items: 0, stats: [] };
-    sbcl.stats = new Array(32).fill(0);
-    sbcl.stats[0] = 100; // STAT_HEALTH, so no scoreboard
-    sbar.Sbar_SetExternals({ cl: sbcl, vid: hudVid });
+    const restoreCl = TC_Set(cl, {
+      intermission: 0,
+      gametype: 0,
+      items: 0,
+      stats: new Array(32).fill(0),
+    });
+    cl.stats[0] = 100; // STAT_HEALTH, so no scoreboard
     draw.Draw_SetExternals({ vid: hudVid });
-    const oldStyle = scr.scr_hudstyle.string;
-    const oldScale = scr.scr_sbarscale.value;
-    const oldLines = sbar.sb_lines;
+    const oldStyle = sbar.scr_hudstyle.string;
+    const oldScale = sbar.scr_sbarscale.value;
+    const oldLines = sbar_state.sb_lines;
     const oldMirror = touch.touch_lefthanded.string;
     let inset = INSETS[0];
     globalThis.getComputedStyle = () => ({
@@ -736,7 +749,7 @@ Deno.test("HUD: no default button covers it, on phones and tablets", () => {
     const lifts = [];
     try {
       touch.Touch_Enable();
-      sbar.set_sb_lines(48);
+      sbar_state.sb_lines = 48;
       for (const [vw, vh] of [...PHONES, ...TABLETS]) {
         for (const style of ["0", "1", "2"]) {
           for (const sbarscale of [0, 3]) { // automatic, LibreQuake's
@@ -747,7 +760,7 @@ Deno.test("HUD: no default button covers it, on phones and tablets", () => {
                   (mirror === "1" ? " mirrored" : "");
                 hudScreen(vw, vh);
                 cvar.Cvar_Set("hudstyle", style);
-                scr.scr_sbarscale.value = sbarscale;
+                sbar.scr_sbarscale.value = sbarscale;
                 cvar.Cvar_Set("touch_lefthanded", mirror);
                 touch.Touch_Frame();
                 const side = mirror === "1" ? "left" : "right";
@@ -798,8 +811,9 @@ Deno.test("HUD: no default button covers it, on phones and tablets", () => {
       delete globalThis.getComputedStyle;
       cvar.Cvar_Set("hudstyle", oldStyle);
       cvar.Cvar_Set("touch_lefthanded", oldMirror);
-      scr.scr_sbarscale.value = oldScale;
-      sbar.set_sb_lines(oldLines);
+      sbar.scr_sbarscale.value = oldScale;
+      sbar_state.sb_lines = oldLines;
+      restoreCl();
       hudScreen(640, 480);
       windowTarget.devicePixelRatio = undefined;
       tl.TL_SetStore(tl.TL_Parse(null));
@@ -813,12 +827,12 @@ Deno.test("HUD: Touch_Layout lifts default buttons, not moved ones", () => {
   withFakeDom(() => {
     setup();
     tl.TL_SetStore(tl.TL_Parse(null));
-    const oldLines = sbar.sb_lines;
+    const oldLines = sbar_state.sb_lines;
     try {
       touch.Touch_Enable();
       // The fake screen is 640x480 at ratio 1: UI scale 2, so the bar fills
       // the bottom edge, 96 px tall
-      sbar.set_sb_lines(48);
+      sbar_state.sb_lines = 48;
       tl.TL_MoveButton("touch-fire", 100, 30); // the player put FIRE low
       tl.TL_SetButton("touch-weapon-prev", undefined, undefined, 50); // resized
       tl.TL_Save();
@@ -858,7 +872,7 @@ Deno.test("HUD: Touch_Layout lifts default buttons, not moved ones", () => {
       // No bar (viewsize 120): back down
       editor.TE_Close();
       tl.TL_ResetButtons();
-      sbar.set_sb_lines(0);
+      sbar_state.sb_lines = 0;
       touch.Touch_Frame();
       assertEqual(
         byId("touch-jump").style.bottom,
@@ -867,7 +881,7 @@ Deno.test("HUD: Touch_Layout lifts default buttons, not moved ones", () => {
       );
     } finally {
       editor.TE_Close();
-      sbar.set_sb_lines(oldLines);
+      sbar_state.sb_lines = oldLines;
       tl.TL_SetStore(tl.TL_Parse(null));
       touch.Touch_Frame();
       touch.Touch_Disable();

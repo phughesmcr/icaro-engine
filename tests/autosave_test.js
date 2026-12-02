@@ -9,7 +9,7 @@ import {
   headless_wait_signon,
 } from "../server/headless_host.js";
 import { ca_connected, cl, cls } from "../src/games/quake/client.js";
-import { sv, svs } from "../src/games/quake/server.js";
+import { sv, svs } from "../src/games/quake/server.ts";
 import { Cbuf_AddText } from "../src/core/cmd.js";
 import { Cvar_FindVar, Cvar_SetValue } from "../src/core/cvar.js";
 import {

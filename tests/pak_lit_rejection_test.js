@@ -2,13 +2,13 @@
 // the .lit fetch must never surface as an unhandled rejection, even when the
 // map's own load throws first (not in id's C; web-only fetch).
 
-import { com_modified, COM_SetModified } from "../src/core/common.js";
 import {
   COM_AddPakSequence,
   COM_EnsureFile,
   COM_LAZY_PAK_SIZE,
   COM_SetLazyPakSize,
 } from "../src/core/pak.js";
+import { com_args_state } from "../src/core/com_args_state.ts";
 
 const MAP_SIZE = 40000;
 const LIT_SIZE = 1000;
@@ -85,7 +85,7 @@ function stubFetch(pakurl, body, failing) {
 }
 
 async function run(name, failing, check) {
-  const wasModified = com_modified;
+  const wasModified = com_args_state.com_modified;
   const realFetch = globalThis.fetch;
   const unhandled = [];
   const onUnhandled = (ev) => {
@@ -111,7 +111,7 @@ async function run(name, failing, check) {
     globalThis.removeEventListener("unhandledrejection", onUnhandled);
     COM_SetLazyPakSize(COM_LAZY_PAK_SIZE);
     globalThis.fetch = realFetch;
-    COM_SetModified(wasModified);
+    com_args_state.com_modified = wasModified;
   }
 }
 

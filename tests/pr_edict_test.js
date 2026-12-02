@@ -1,14 +1,10 @@
 import { ED_Alloc, PR_AllocEdicts } from "../src/core/pr_edict.js";
-import {
-  PR_SetSV,
-  PR_SetSVS,
-  sv as progs_sv,
-  svs as progs_svs,
-} from "../src/core/progs.js";
+import "../src/core/progs.js";
+import { server_context } from "../src/core/server_context.ts";
 
 Deno.test("ED_Alloc never reuses reserved client edicts", () => {
-  const oldSV = progs_sv;
-  const oldSVS = progs_svs;
+  const oldSV = server_context.sv;
+  const oldSVS = server_context.svs;
   const server = {
     max_edicts: 10,
     num_edicts: 6,
@@ -23,8 +19,8 @@ Deno.test("ED_Alloc never reuses reserved client edicts", () => {
   server.edicts[5].freetime = 0;
 
   try {
-    PR_SetSV(server);
-    PR_SetSVS(serverStatic);
+    server_context.sv = server;
+    server_context.svs = serverStatic;
 
     const allocated = ED_Alloc();
     if (allocated.index !== 5) {
@@ -40,7 +36,7 @@ Deno.test("ED_Alloc never reuses reserved client edicts", () => {
       throw new Error(`expected 6 edicts, got ${server.num_edicts}`);
     }
   } finally {
-    PR_SetSV(oldSV);
-    PR_SetSVS(oldSVS);
+    server_context.sv = oldSV;
+    server_context.svs = oldSVS;
   }
 });

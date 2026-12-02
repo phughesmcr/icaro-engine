@@ -2,12 +2,14 @@
 // R_RenderDlights added out of the scene; C draws nothing at 0.
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/core/gl_rsurf.js");
+await import("../src/render/gl_rsurf.js");
 
-const glquake = await import("../src/core/glquake.js");
-const gl_rlight = await import("../src/core/gl_rlight.js");
+const glquake = await import("../src/render/glquake.js");
+const gl_rlight = await import("../src/render/gl_rlight.js");
 const THREE = await import("three");
 const { cl, cl_dlights } = await import("../src/games/quake/client.js");
+const { TR_BindClient, cl_frame } = await import("./render_bind.js");
+TR_BindClient();
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {
@@ -42,7 +44,7 @@ Deno.test("gl_flashblend 0 removes the dlight coronas left by gl_flashblend 1", 
     }
 
     glquake.gl_flashblend.value = 1;
-    gl_rlight.R_RenderDlights(cl, scene);
+    gl_rlight.R_RenderDlights(cl_frame, scene);
     assertEqual(dlightCoronas(scene), 3, "coronas drawn with gl_flashblend 1");
     assertEqual(
       scene.children.some((c) => c instanceof THREE.PointLight),
@@ -51,7 +53,7 @@ Deno.test("gl_flashblend 0 removes the dlight coronas left by gl_flashblend 1", 
     );
 
     glquake.gl_flashblend.value = 0;
-    gl_rlight.R_RenderDlights(cl, scene);
+    gl_rlight.R_RenderDlights(cl_frame, scene);
     assertEqual(
       dlightCoronas(scene),
       0,
@@ -59,7 +61,7 @@ Deno.test("gl_flashblend 0 removes the dlight coronas left by gl_flashblend 1", 
     );
 
     glquake.gl_flashblend.value = 1;
-    gl_rlight.R_RenderDlights(cl, scene);
+    gl_rlight.R_RenderDlights(cl_frame, scene);
     assertEqual(dlightCoronas(scene), 3, "coronas back with gl_flashblend 1");
   } finally {
     for (const light of cl_dlights) {
@@ -67,7 +69,7 @@ Deno.test("gl_flashblend 0 removes the dlight coronas left by gl_flashblend 1", 
       light.radius = 0;
     }
 
-    gl_rlight.R_RenderDlights(cl, scene);
+    gl_rlight.R_RenderDlights(cl_frame, scene);
     glquake.gl_flashblend.value = oldFlashblend;
     cl.time = oldTime;
     cl_dlights.forEach((light, i) => {

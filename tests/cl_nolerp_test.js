@@ -1,12 +1,13 @@
 // MP-5: MOVETYPE_STEP entities (PS_NOLERP) snap to each packet instead of
 // lerping, like NQ's U_NOLERP.
+import { cl_state } from "../src/games/quake/cl_state.ts";
 
 // Bootstrap the client renderer graph in its established safe import order.
-await import("../src/core/gl_rsurf.js");
+await import("../src/render/gl_rsurf.js");
 
 const { CL_RelinkEntities } = await import("../src/games/quake/cl_main.js");
 const { cl, cls, cl_entities } = await import("../src/games/quake/client.js");
-const { sv } = await import("../src/games/quake/server.js");
+const { sv } = await import("../src/games/quake/server.ts");
 const { PS_NOLERP, PS_BOX } = await import("../src/games/quake/protocol.js");
 const {
   CL_ResetPrediction,
@@ -171,7 +172,7 @@ Deno.test("CL_LinkPlayers fills in the view entity without drawing it", async ()
         `view entity origin: expected the server's 100, got ${ent.origin[0]}`,
       );
     }
-    if (client.cl_numvisedicts !== 0) {
+    if (cl_state.cl_numvisedicts !== 0) {
       throw new Error("view entity added to cl_visedicts");
     }
 
@@ -180,7 +181,7 @@ Deno.test("CL_LinkPlayers fills in the view entity without drawing it", async ()
     serverFrame(2, 1);
     CL_RelinkEntities();
     Cvar_Set("chase_active", "0");
-    if (client.cl_numvisedicts !== 1 || client.cl_visedicts[0] !== ent) {
+    if (cl_state.cl_numvisedicts !== 1 || client.cl_visedicts[0] !== ent) {
       throw new Error("chase: view entity not in cl_visedicts");
     }
     if (ent.origin[0] !== 50) {

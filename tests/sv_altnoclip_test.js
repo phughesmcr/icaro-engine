@@ -6,22 +6,15 @@
 import { sizebuf_t, SZ_Clear } from "../src/core/common.js";
 import { Cmd_ExecuteString, src_command } from "../src/core/cmd.js";
 import { svc_stufftext } from "../src/games/quake/protocol.js";
-import { sv } from "../src/games/quake/server.js";
+import { sv } from "../src/games/quake/server.ts";
 import { edict_t } from "../src/core/progs.js";
 import {
   MOVETYPE_NOCLIP,
   sv_maxspeed,
   SV_Physics_Noclip,
-  SV_SetCallbacks,
-  SV_SetFrametime,
-  SV_SetPlayer,
-  SV_SetState,
 } from "../src/games/quake/sv_phys.js";
-import {
-  sv_altnoclip,
-  SV_ClientThink,
-  SV_User_SetCallbacks,
-} from "../src/games/quake/sv_user.js";
+import { sv_altnoclip, SV_ClientThink } from "../src/games/quake/sv_user.js";
+import { SV_TestState } from "./sv_test_state.js";
 import {
   SV_CheckMovevars,
   SV_WriteMovevars,
@@ -33,6 +26,7 @@ import {
   pmove,
 } from "../src/games/quake/pmove.js";
 import { CL_InitPrediction } from "../src/games/quake/cl_pred.js";
+import { host_state, host_timing } from "../src/games/quake/host_state.ts";
 
 function assert(cond, message) {
   if (!cond) {
@@ -49,16 +43,17 @@ function assertNear(actual, expected, epsilon, message) {
 }
 
 // Server side: SV_ClientThink then SV_Physics_Client's MOVETYPE_NOCLIP case
-const svState = { time: 10, edicts: [], num_edicts: 1 };
 const hostClient = { cmd: { forwardmove: 0, sidemove: 0, upmove: 0 } };
 
+/** Returns the function that restores the server state */
 function setupServer() {
-  SV_SetState(svState, {}, { self: 0, other: 0, time: 0 });
-  SV_SetCallbacks({
-    SV_LinkEdict: () => {},
-    EDICT_TO_PROG: () => 0,
+  return SV_TestState({
+    sv: { time: 10, edicts: [], num_edicts: 1 },
+    globals: { self: 0, other: 0, time: 0 },
+    phys: { SV_LinkEdict: () => {}, EDICT_TO_PROG: () => 0 },
+    user: { V_CalcRoll: () => 0 },
+    client: hostClient,
   });
-  SV_User_SetCallbacks({ V_CalcRoll: () => 0, host_client: hostClient });
 }
 
 function makeNoclipPlayer(origin) {
@@ -74,8 +69,8 @@ function makeNoclipPlayer(origin) {
 // The view angles used below are multiples of 360 / 65536 degrees, so the
 // MSG_WriteAngle16 round trip and CL_QuantizeAngle leave them unchanged.
 function serverFrame(ent, viewangles, move, dt) {
-  SV_SetFrametime(dt);
-  SV_SetPlayer(ent);
+  host_timing.host_frametime = dt;
+  host_state.sv_player = ent;
   ent.v.v_angle.set(viewangles);
   hostClient.cmd.forwardmove = move[0];
   hostClient.cmd.sidemove = move[1];
@@ -112,12 +107,13 @@ function clientFrame(origin, velocity, viewangles, move, dt) {
 function withAltnoclip(value, fn) {
   const oldCvar = sv_altnoclip.value;
   const oldMovevar = movevars.altnoclip;
+  const restore = setupServer();
   try {
     sv_altnoclip.value = value;
     movevars.altnoclip = value;
-    setupServer();
     fn();
   } finally {
+    restore();
     sv_altnoclip.value = oldCvar;
     movevars.altnoclip = oldMovevar;
   }

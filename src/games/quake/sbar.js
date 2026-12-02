@@ -2,8 +2,7 @@
 // The modern HUD (hudstyle 1 and 2) is ported from Ironwail Quake/sbar.c.
 
 import { Cmd_AddCommand } from "../../core/cmd.js";
-import { realtime, skill, teamplay } from "./host.js";
-import { Con_Printf } from "../../core/console.js";
+import { skill, teamplay } from "./host.js";
 import {
   Draw_GetCanvasScale,
   Draw_GetOverlayCanvas,
@@ -15,15 +14,9 @@ import {
   Draw_SetExternals,
 } from "../../core/gl_draw.js";
 import { COM_SkipPath, COM_StripExtension } from "../../core/common.js";
-import {
-  HUD_MODERN_CENTERAMMO,
-  HUD_MODERN_SIDEAMMO,
-  SCR_HudStyle,
-  scr_sbaralpha,
-  scr_sbarscale,
-  scr_viewsize,
-} from "./gl_screen.js";
-import { VID_GetPixelRatio } from "../../platform/vid_state.ts";
+import { scr_viewsize } from "./scr_state.ts";
+import { vid, VID_GetPixelRatio } from "../../platform/vid_state.ts";
+import { URL_SAFE } from "../../platform/trust.ts";
 import { INPUT_RegisterPort } from "../../platform/input_port.ts";
 import { CL_GetDisplayPing } from "./cl_pred.js";
 import {
@@ -67,6 +60,11 @@ import {
   STAT_TOTALMONSTERS,
   STAT_TOTALSECRETS,
 } from "./quakedef.js";
+import { host_timing } from "./host_state.ts";
+import { sbar_state } from "./sbar_state.ts";
+import { cl } from "./client.js";
+import { com_args_state } from "../../core/com_args_state.ts";
+import { qc_services } from "./qc_services.ts";
 
 // STATUS BAR CONSTANTS
 
@@ -74,6 +72,60 @@ export const SBAR_HEIGHT = 24;
 const STAT_MINUS = 10; // num frame for '-' stats digit
 
 const GAME_DEATHMATCH = 1;
+
+// HUD CVARS
+//
+// gl_screen.c has these in Ironwail; they moved here with the HUD when
+// gl_screen.js split (phase 4B). gl_screen_hud.js registers them.
+
+// QuakeSpasm and Ironwail default scr_sbaralpha to 0.75: below 1 the status
+// bar is translucent and drawn over a full-height view (SCR_CalcRefdef). Icaro
+// took the same default (it used to be 1); 1 keeps the opaque WinQuake bar
+// with the view shrunk above it.
+export const scr_sbaralpha = {
+  name: "scr_sbaralpha",
+  string: "0.75",
+  value: 0.75,
+  archive: true,
+  flags: URL_SAFE,
+};
+// Ironwail gl_screen.c scr_hudstyle, named "hudstyle": 0 classic, 1 modern
+// with the ammo counts at the bottom centre, 2 modern with them at the right,
+// 3 QuakeWorld. Deviation: Ironwail defaults it to 2; 0 keeps the classic
+// status bar. 3 draws the classic bar here (the QW layout isn't ported).
+export const scr_hudstyle = {
+  name: "hudstyle",
+  string: "0",
+  value: 0,
+  archive: true,
+};
+export const HUD_CLASSIC = 0;
+export const HUD_MODERN_CENTERAMMO = 1;
+export const HUD_MODERN_SIDEAMMO = 2;
+export const HUD_QUAKEWORLD = 3;
+
+/** Ironwail SCR_HUDStyle_f: hudstyle as a style, CLAMP (0, val, 3). */
+export function SCR_HudStyle() {
+  const val = Math.trunc(scr_hudstyle.value);
+  if (!(val > 0)) return HUD_CLASSIC;
+  return val < HUD_QUAKEWORLD ? val : HUD_QUAKEWORLD;
+}
+
+/** Whether the modern HUD (hudstyle 1 or 2) draws instead of the status bar */
+export function SCR_ModernHud() {
+  const style = SCR_HudStyle();
+  return style === HUD_MODERN_CENTERAMMO || style === HUD_MODERN_SIDEAMMO;
+}
+
+// FitzQuake/Ironwail HUD scale, in physical pixels per 320x200 pixel.
+// Deviation: Ironwail defaults it to 1; 0 here keeps the automatic UI scale.
+export const scr_sbarscale = {
+  name: "scr_sbarscale",
+  string: "0",
+  value: 0,
+  archive: true,
+  flags: URL_SAFE,
+};
 
 // STATUS BAR STATE
 
@@ -109,10 +161,6 @@ let sb_face_invuln = null;
 let sb_face_invis_invuln = null;
 
 let sb_showscores = false;
-export let sb_lines = 0; // scan lines to draw
-export function set_sb_lines(v) {
-  sb_lines = v;
-}
 
 // Rogue mission pack
 const rsb_invbar = new Array(2).fill(null);
@@ -136,21 +184,7 @@ const hsb_items = new Array(2).fill(null);
 const fragsort = new Array(MAX_SCOREBOARD).fill(0);
 let scoreboardlines = 0;
 
-// EXTERNAL REFERENCES
-
-let _cl = {
-  stats: new Int32Array(32),
-  items: 0,
-  gametype: 0,
-  scores: [],
-  time: 0,
-  faceanimtime: 0,
-  maxclients: 16,
-  levelname: "",
-  item_gettime: new Float32Array(32),
-  viewentity: 0,
-};
-let _realVid = { width: 640, height: 480, numpages: 1 };
+// The virtual screen the status bar is laid out on (the UI canvas)
 const _vid = {
   get width() {
     return Draw_GetVirtualWidth();
@@ -158,33 +192,7 @@ const _vid = {
   get height() {
     return Draw_GetVirtualHeight();
   },
-  get numpages() {
-    return _realVid.numpages;
-  },
 };
-let _Draw_Pic = null;
-let _Draw_TransPic = null;
-let _Draw_Character = null;
-let _Draw_String = null;
-let _Draw_Fill = null;
-let _Draw_PicFromWad = null;
-let _Draw_CachePic = null;
-let _hipnotic = false;
-let _rogue = false;
-
-export function Sbar_SetExternals(externals) {
-  if (externals.cl) _cl = externals.cl;
-  if (externals.vid) _realVid = externals.vid;
-  if (externals.Draw_Pic) _Draw_Pic = externals.Draw_Pic;
-  if (externals.Draw_TransPic) _Draw_TransPic = externals.Draw_TransPic;
-  if (externals.Draw_Character) _Draw_Character = externals.Draw_Character;
-  if (externals.Draw_String) _Draw_String = externals.Draw_String;
-  if (externals.Draw_Fill) _Draw_Fill = externals.Draw_Fill;
-  if (externals.Draw_PicFromWad) _Draw_PicFromWad = externals.Draw_PicFromWad;
-  if (externals.Draw_CachePic) _Draw_CachePic = externals.Draw_CachePic;
-  if (externals.hipnotic !== undefined) _hipnotic = externals.hipnotic;
-  if (externals.rogue !== undefined) _rogue = externals.rogue;
-}
 
 // Sbar_ShowScores / Sbar_DontShowScores
 //
@@ -206,140 +214,160 @@ export function Sbar_Changed() {
 
 export function Sbar_Init() {
   Draw_SetExternals({ Sbar_Changed });
-  if (!_Draw_PicFromWad) {
-    Con_Printf("Sbar_Init: Draw_PicFromWad not available yet\n");
-    return;
-  }
 
   for (let i = 0; i < 10; i++) {
-    sb_nums[0][i] = _Draw_PicFromWad("num_" + i);
-    sb_nums[1][i] = _Draw_PicFromWad("anum_" + i);
+    sb_nums[0][i] = qc_services.Draw_PicFromWad("num_" + i);
+    sb_nums[1][i] = qc_services.Draw_PicFromWad("anum_" + i);
   }
 
-  sb_nums[0][10] = _Draw_PicFromWad("num_minus");
-  sb_nums[1][10] = _Draw_PicFromWad("anum_minus");
+  sb_nums[0][10] = qc_services.Draw_PicFromWad("num_minus");
+  sb_nums[1][10] = qc_services.Draw_PicFromWad("anum_minus");
 
-  sb_colon = _Draw_PicFromWad("num_colon");
-  sb_slash = _Draw_PicFromWad("num_slash");
+  sb_colon = qc_services.Draw_PicFromWad("num_colon");
+  sb_slash = qc_services.Draw_PicFromWad("num_slash");
 
-  sb_weapons[0][0] = _Draw_PicFromWad("inv_shotgun");
-  sb_weapons[0][1] = _Draw_PicFromWad("inv_sshotgun");
-  sb_weapons[0][2] = _Draw_PicFromWad("inv_nailgun");
-  sb_weapons[0][3] = _Draw_PicFromWad("inv_snailgun");
-  sb_weapons[0][4] = _Draw_PicFromWad("inv_rlaunch");
-  sb_weapons[0][5] = _Draw_PicFromWad("inv_srlaunch");
-  sb_weapons[0][6] = _Draw_PicFromWad("inv_lightng");
+  sb_weapons[0][0] = qc_services.Draw_PicFromWad("inv_shotgun");
+  sb_weapons[0][1] = qc_services.Draw_PicFromWad("inv_sshotgun");
+  sb_weapons[0][2] = qc_services.Draw_PicFromWad("inv_nailgun");
+  sb_weapons[0][3] = qc_services.Draw_PicFromWad("inv_snailgun");
+  sb_weapons[0][4] = qc_services.Draw_PicFromWad("inv_rlaunch");
+  sb_weapons[0][5] = qc_services.Draw_PicFromWad("inv_srlaunch");
+  sb_weapons[0][6] = qc_services.Draw_PicFromWad("inv_lightng");
 
-  sb_weapons[1][0] = _Draw_PicFromWad("inv2_shotgun");
-  sb_weapons[1][1] = _Draw_PicFromWad("inv2_sshotgun");
-  sb_weapons[1][2] = _Draw_PicFromWad("inv2_nailgun");
-  sb_weapons[1][3] = _Draw_PicFromWad("inv2_snailgun");
-  sb_weapons[1][4] = _Draw_PicFromWad("inv2_rlaunch");
-  sb_weapons[1][5] = _Draw_PicFromWad("inv2_srlaunch");
-  sb_weapons[1][6] = _Draw_PicFromWad("inv2_lightng");
+  sb_weapons[1][0] = qc_services.Draw_PicFromWad("inv2_shotgun");
+  sb_weapons[1][1] = qc_services.Draw_PicFromWad("inv2_sshotgun");
+  sb_weapons[1][2] = qc_services.Draw_PicFromWad("inv2_nailgun");
+  sb_weapons[1][3] = qc_services.Draw_PicFromWad("inv2_snailgun");
+  sb_weapons[1][4] = qc_services.Draw_PicFromWad("inv2_rlaunch");
+  sb_weapons[1][5] = qc_services.Draw_PicFromWad("inv2_srlaunch");
+  sb_weapons[1][6] = qc_services.Draw_PicFromWad("inv2_lightng");
 
   for (let i = 0; i < 5; i++) {
-    sb_weapons[2 + i][0] = _Draw_PicFromWad("inva" + (i + 1) + "_shotgun");
-    sb_weapons[2 + i][1] = _Draw_PicFromWad("inva" + (i + 1) + "_sshotgun");
-    sb_weapons[2 + i][2] = _Draw_PicFromWad("inva" + (i + 1) + "_nailgun");
-    sb_weapons[2 + i][3] = _Draw_PicFromWad("inva" + (i + 1) + "_snailgun");
-    sb_weapons[2 + i][4] = _Draw_PicFromWad("inva" + (i + 1) + "_rlaunch");
-    sb_weapons[2 + i][5] = _Draw_PicFromWad("inva" + (i + 1) + "_srlaunch");
-    sb_weapons[2 + i][6] = _Draw_PicFromWad("inva" + (i + 1) + "_lightng");
+    sb_weapons[2 + i][0] = qc_services.Draw_PicFromWad(
+      "inva" + (i + 1) + "_shotgun",
+    );
+    sb_weapons[2 + i][1] = qc_services.Draw_PicFromWad(
+      "inva" + (i + 1) + "_sshotgun",
+    );
+    sb_weapons[2 + i][2] = qc_services.Draw_PicFromWad(
+      "inva" + (i + 1) + "_nailgun",
+    );
+    sb_weapons[2 + i][3] = qc_services.Draw_PicFromWad(
+      "inva" + (i + 1) + "_snailgun",
+    );
+    sb_weapons[2 + i][4] = qc_services.Draw_PicFromWad(
+      "inva" + (i + 1) + "_rlaunch",
+    );
+    sb_weapons[2 + i][5] = qc_services.Draw_PicFromWad(
+      "inva" + (i + 1) + "_srlaunch",
+    );
+    sb_weapons[2 + i][6] = qc_services.Draw_PicFromWad(
+      "inva" + (i + 1) + "_lightng",
+    );
   }
 
-  sb_ammo[0] = _Draw_PicFromWad("sb_shells");
-  sb_ammo[1] = _Draw_PicFromWad("sb_nails");
-  sb_ammo[2] = _Draw_PicFromWad("sb_rocket");
-  sb_ammo[3] = _Draw_PicFromWad("sb_cells");
+  sb_ammo[0] = qc_services.Draw_PicFromWad("sb_shells");
+  sb_ammo[1] = qc_services.Draw_PicFromWad("sb_nails");
+  sb_ammo[2] = qc_services.Draw_PicFromWad("sb_rocket");
+  sb_ammo[3] = qc_services.Draw_PicFromWad("sb_cells");
 
-  sb_armor[0] = _Draw_PicFromWad("sb_armor1");
-  sb_armor[1] = _Draw_PicFromWad("sb_armor2");
-  sb_armor[2] = _Draw_PicFromWad("sb_armor3");
+  sb_armor[0] = qc_services.Draw_PicFromWad("sb_armor1");
+  sb_armor[1] = qc_services.Draw_PicFromWad("sb_armor2");
+  sb_armor[2] = qc_services.Draw_PicFromWad("sb_armor3");
 
   // Draw_Init loads this as draw_disc; sbar.c draws it over the armour icon
-  sb_disc = _Draw_PicFromWad("disc");
+  sb_disc = qc_services.Draw_PicFromWad("disc");
 
-  sb_items[0] = _Draw_PicFromWad("sb_key1");
-  sb_items[1] = _Draw_PicFromWad("sb_key2");
-  sb_items[2] = _Draw_PicFromWad("sb_invis");
-  sb_items[3] = _Draw_PicFromWad("sb_invuln");
-  sb_items[4] = _Draw_PicFromWad("sb_suit");
-  sb_items[5] = _Draw_PicFromWad("sb_quad");
+  sb_items[0] = qc_services.Draw_PicFromWad("sb_key1");
+  sb_items[1] = qc_services.Draw_PicFromWad("sb_key2");
+  sb_items[2] = qc_services.Draw_PicFromWad("sb_invis");
+  sb_items[3] = qc_services.Draw_PicFromWad("sb_invuln");
+  sb_items[4] = qc_services.Draw_PicFromWad("sb_suit");
+  sb_items[5] = qc_services.Draw_PicFromWad("sb_quad");
 
-  sb_sigil[0] = _Draw_PicFromWad("sb_sigil1");
-  sb_sigil[1] = _Draw_PicFromWad("sb_sigil2");
-  sb_sigil[2] = _Draw_PicFromWad("sb_sigil3");
-  sb_sigil[3] = _Draw_PicFromWad("sb_sigil4");
+  sb_sigil[0] = qc_services.Draw_PicFromWad("sb_sigil1");
+  sb_sigil[1] = qc_services.Draw_PicFromWad("sb_sigil2");
+  sb_sigil[2] = qc_services.Draw_PicFromWad("sb_sigil3");
+  sb_sigil[3] = qc_services.Draw_PicFromWad("sb_sigil4");
 
-  sb_faces[4][0] = _Draw_PicFromWad("face1");
-  sb_faces[4][1] = _Draw_PicFromWad("face_p1");
-  sb_faces[3][0] = _Draw_PicFromWad("face2");
-  sb_faces[3][1] = _Draw_PicFromWad("face_p2");
-  sb_faces[2][0] = _Draw_PicFromWad("face3");
-  sb_faces[2][1] = _Draw_PicFromWad("face_p3");
-  sb_faces[1][0] = _Draw_PicFromWad("face4");
-  sb_faces[1][1] = _Draw_PicFromWad("face_p4");
-  sb_faces[0][0] = _Draw_PicFromWad("face5");
-  sb_faces[0][1] = _Draw_PicFromWad("face_p5");
+  sb_faces[4][0] = qc_services.Draw_PicFromWad("face1");
+  sb_faces[4][1] = qc_services.Draw_PicFromWad("face_p1");
+  sb_faces[3][0] = qc_services.Draw_PicFromWad("face2");
+  sb_faces[3][1] = qc_services.Draw_PicFromWad("face_p2");
+  sb_faces[2][0] = qc_services.Draw_PicFromWad("face3");
+  sb_faces[2][1] = qc_services.Draw_PicFromWad("face_p3");
+  sb_faces[1][0] = qc_services.Draw_PicFromWad("face4");
+  sb_faces[1][1] = qc_services.Draw_PicFromWad("face_p4");
+  sb_faces[0][0] = qc_services.Draw_PicFromWad("face5");
+  sb_faces[0][1] = qc_services.Draw_PicFromWad("face_p5");
 
-  sb_face_invis = _Draw_PicFromWad("face_invis");
-  sb_face_invuln = _Draw_PicFromWad("face_invul2");
-  sb_face_invis_invuln = _Draw_PicFromWad("face_inv2");
-  sb_face_quad = _Draw_PicFromWad("face_quad");
+  sb_face_invis = qc_services.Draw_PicFromWad("face_invis");
+  sb_face_invuln = qc_services.Draw_PicFromWad("face_invul2");
+  sb_face_invis_invuln = qc_services.Draw_PicFromWad("face_inv2");
+  sb_face_quad = qc_services.Draw_PicFromWad("face_quad");
 
   Cmd_AddCommand("+showscores", Sbar_ShowScores);
   Cmd_AddCommand("-showscores", Sbar_DontShowScores);
 
-  sb_sbar = _Draw_PicFromWad("sbar");
-  sb_ibar = _Draw_PicFromWad("ibar");
-  sb_scorebar = _Draw_PicFromWad("scorebar");
+  sb_sbar = qc_services.Draw_PicFromWad("sbar");
+  sb_ibar = qc_services.Draw_PicFromWad("ibar");
+  sb_scorebar = qc_services.Draw_PicFromWad("scorebar");
 
   //MED 01/04/97 added new hipnotic weapons
-  if (_hipnotic) {
-    hsb_weapons[0][0] = _Draw_PicFromWad("inv_laser");
-    hsb_weapons[0][1] = _Draw_PicFromWad("inv_mjolnir");
-    hsb_weapons[0][2] = _Draw_PicFromWad("inv_gren_prox");
-    hsb_weapons[0][3] = _Draw_PicFromWad("inv_prox_gren");
-    hsb_weapons[0][4] = _Draw_PicFromWad("inv_prox");
+  if (com_args_state.hipnotic) {
+    hsb_weapons[0][0] = qc_services.Draw_PicFromWad("inv_laser");
+    hsb_weapons[0][1] = qc_services.Draw_PicFromWad("inv_mjolnir");
+    hsb_weapons[0][2] = qc_services.Draw_PicFromWad("inv_gren_prox");
+    hsb_weapons[0][3] = qc_services.Draw_PicFromWad("inv_prox_gren");
+    hsb_weapons[0][4] = qc_services.Draw_PicFromWad("inv_prox");
 
-    hsb_weapons[1][0] = _Draw_PicFromWad("inv2_laser");
-    hsb_weapons[1][1] = _Draw_PicFromWad("inv2_mjolnir");
-    hsb_weapons[1][2] = _Draw_PicFromWad("inv2_gren_prox");
-    hsb_weapons[1][3] = _Draw_PicFromWad("inv2_prox_gren");
-    hsb_weapons[1][4] = _Draw_PicFromWad("inv2_prox");
+    hsb_weapons[1][0] = qc_services.Draw_PicFromWad("inv2_laser");
+    hsb_weapons[1][1] = qc_services.Draw_PicFromWad("inv2_mjolnir");
+    hsb_weapons[1][2] = qc_services.Draw_PicFromWad("inv2_gren_prox");
+    hsb_weapons[1][3] = qc_services.Draw_PicFromWad("inv2_prox_gren");
+    hsb_weapons[1][4] = qc_services.Draw_PicFromWad("inv2_prox");
 
     for (let i = 0; i < 5; i++) {
-      hsb_weapons[2 + i][0] = _Draw_PicFromWad("inva" + (i + 1) + "_laser");
-      hsb_weapons[2 + i][1] = _Draw_PicFromWad("inva" + (i + 1) + "_mjolnir");
-      hsb_weapons[2 + i][2] = _Draw_PicFromWad("inva" + (i + 1) + "_gren_prox");
-      hsb_weapons[2 + i][3] = _Draw_PicFromWad("inva" + (i + 1) + "_prox_gren");
-      hsb_weapons[2 + i][4] = _Draw_PicFromWad("inva" + (i + 1) + "_prox");
+      hsb_weapons[2 + i][0] = qc_services.Draw_PicFromWad(
+        "inva" + (i + 1) + "_laser",
+      );
+      hsb_weapons[2 + i][1] = qc_services.Draw_PicFromWad(
+        "inva" + (i + 1) + "_mjolnir",
+      );
+      hsb_weapons[2 + i][2] = qc_services.Draw_PicFromWad(
+        "inva" + (i + 1) + "_gren_prox",
+      );
+      hsb_weapons[2 + i][3] = qc_services.Draw_PicFromWad(
+        "inva" + (i + 1) + "_prox_gren",
+      );
+      hsb_weapons[2 + i][4] = qc_services.Draw_PicFromWad(
+        "inva" + (i + 1) + "_prox",
+      );
     }
 
-    hsb_items[0] = _Draw_PicFromWad("sb_wsuit");
-    hsb_items[1] = _Draw_PicFromWad("sb_eshld");
+    hsb_items[0] = qc_services.Draw_PicFromWad("sb_wsuit");
+    hsb_items[1] = qc_services.Draw_PicFromWad("sb_eshld");
   }
 
-  if (_rogue) {
-    rsb_invbar[0] = _Draw_PicFromWad("r_invbar1");
-    rsb_invbar[1] = _Draw_PicFromWad("r_invbar2");
+  if (com_args_state.rogue) {
+    rsb_invbar[0] = qc_services.Draw_PicFromWad("r_invbar1");
+    rsb_invbar[1] = qc_services.Draw_PicFromWad("r_invbar2");
 
-    rsb_weapons[0] = _Draw_PicFromWad("r_lava");
-    rsb_weapons[1] = _Draw_PicFromWad("r_superlava");
-    rsb_weapons[2] = _Draw_PicFromWad("r_gren");
-    rsb_weapons[3] = _Draw_PicFromWad("r_multirock");
-    rsb_weapons[4] = _Draw_PicFromWad("r_plasma");
+    rsb_weapons[0] = qc_services.Draw_PicFromWad("r_lava");
+    rsb_weapons[1] = qc_services.Draw_PicFromWad("r_superlava");
+    rsb_weapons[2] = qc_services.Draw_PicFromWad("r_gren");
+    rsb_weapons[3] = qc_services.Draw_PicFromWad("r_multirock");
+    rsb_weapons[4] = qc_services.Draw_PicFromWad("r_plasma");
 
-    rsb_items[0] = _Draw_PicFromWad("r_shield1");
-    rsb_items[1] = _Draw_PicFromWad("r_agrav1");
+    rsb_items[0] = qc_services.Draw_PicFromWad("r_shield1");
+    rsb_items[1] = qc_services.Draw_PicFromWad("r_agrav1");
 
     // PGM 01/19/97 - team color border
-    rsb_teambord = _Draw_PicFromWad("r_teambord");
+    rsb_teambord = qc_services.Draw_PicFromWad("r_teambord");
 
-    rsb_ammo[0] = _Draw_PicFromWad("r_ammolava");
-    rsb_ammo[1] = _Draw_PicFromWad("r_ammomulti");
-    rsb_ammo[2] = _Draw_PicFromWad("r_ammoplasma");
+    rsb_ammo[0] = qc_services.Draw_PicFromWad("r_ammolava");
+    rsb_ammo[1] = qc_services.Draw_PicFromWad("r_ammomulti");
+    rsb_ammo[2] = qc_services.Draw_PicFromWad("r_ammoplasma");
   }
 }
 
@@ -348,12 +376,12 @@ export function Sbar_Init() {
 // drawing routines are relative to the status bar location
 
 function Sbar_DrawPic(x, y, pic) {
-  if (!_Draw_Pic || !pic) return;
+  if (!pic) return;
 
-  if (_cl.gametype === GAME_DEATHMATCH) {
-    _Draw_Pic(x, y + (_vid.height - SBAR_HEIGHT), pic);
+  if (cl.gametype === GAME_DEATHMATCH) {
+    qc_services.Draw_Pic(x, y + (_vid.height - SBAR_HEIGHT), pic);
   } else {
-    _Draw_Pic(
+    qc_services.Draw_Pic(
       x + ((_vid.width - 320) >> 1),
       y + (_vid.height - SBAR_HEIGHT),
       pic,
@@ -383,12 +411,10 @@ function Sbar_DrawPicAlpha(x, y, pic, alpha) {
 
 /** Draws one solid graphics character */
 function Sbar_DrawCharacter(x, y, num) {
-  if (!_Draw_Character) return;
-
-  if (_cl.gametype === GAME_DEATHMATCH) {
-    _Draw_Character(x + 4, y + _vid.height - SBAR_HEIGHT, num);
+  if (cl.gametype === GAME_DEATHMATCH) {
+    qc_services.Draw_Character(x + 4, y + _vid.height - SBAR_HEIGHT, num);
   } else {
-    _Draw_Character(
+    qc_services.Draw_Character(
       x + ((_vid.width - 320) >> 1) + 4,
       y + _vid.height - SBAR_HEIGHT,
       num,
@@ -397,11 +423,9 @@ function Sbar_DrawCharacter(x, y, num) {
 }
 
 function Sbar_DrawString(x, y, str) {
-  if (!_Draw_Character) return;
-
-  if (_cl.gametype === GAME_DEATHMATCH) {
+  if (cl.gametype === GAME_DEATHMATCH) {
     for (let i = 0; i < str.length; i++) {
-      _Draw_Character(
+      qc_services.Draw_Character(
         x + i * 8,
         y + _vid.height - SBAR_HEIGHT,
         str.charCodeAt(i),
@@ -409,7 +433,7 @@ function Sbar_DrawString(x, y, str) {
     }
   } else {
     for (let i = 0; i < str.length; i++) {
-      _Draw_Character(
+      qc_services.Draw_Character(
         x + ((_vid.width - 320) >> 1) + i * 8,
         y + _vid.height - SBAR_HEIGHT,
         str.charCodeAt(i),
@@ -448,8 +472,8 @@ function Sbar_DrawNumWith(drawPic, x, y, num, digits, color) {
 }
 
 function Sbar_DrawInventory() {
-  if (_rogue) {
-    if (_cl.stats[STAT_ACTIVEWEAPON] >= RIT_LAVA_NAILGUN) {
+  if (com_args_state.rogue) {
+    if (cl.stats[STAT_ACTIVEWEAPON] >= RIT_LAVA_NAILGUN) {
       Sbar_DrawPicAlpha(0, -24, rsb_invbar[0], scr_sbaralpha.value); //johnfitz -- scr_sbaralpha
     } else {
       Sbar_DrawPicAlpha(0, -24, rsb_invbar[1], scr_sbaralpha.value); //johnfitz -- scr_sbaralpha
@@ -464,11 +488,11 @@ function Sbar_DrawInventory() {
 
   // weapons
   for (let i = 0; i < 7; i++) {
-    if (_cl.items & (IT_SHOTGUN << i)) {
-      const time = _cl.item_gettime[i];
-      flashon = Math.floor((_cl.time - time) * 10);
+    if (cl.items & (IT_SHOTGUN << i)) {
+      const time = cl.item_gettime[i];
+      flashon = Math.floor((cl.time - time) * 10);
       if (flashon >= 10) {
-        if (_cl.stats[STAT_ACTIVEWEAPON] === (IT_SHOTGUN << i)) {
+        if (cl.stats[STAT_ACTIVEWEAPON] === (IT_SHOTGUN << i)) {
           flashon = 1;
         } else {
           flashon = 0;
@@ -487,14 +511,14 @@ function Sbar_DrawInventory() {
 
   // MED 01/04/97
   // hipnotic weapons
-  if (_hipnotic) {
+  if (com_args_state.hipnotic) {
     let grenadeflashing = 0;
     for (let i = 0; i < 4; i++) {
-      if (_cl.items & (1 << hipweapons[i])) {
-        const time = _cl.item_gettime[hipweapons[i]];
-        flashon = Math.floor((_cl.time - time) * 10);
+      if (cl.items & (1 << hipweapons[i])) {
+        const time = cl.item_gettime[hipweapons[i]];
+        flashon = Math.floor((cl.time - time) * 10);
         if (flashon >= 10) {
-          if (_cl.stats[STAT_ACTIVEWEAPON] === (1 << hipweapons[i])) {
+          if (cl.stats[STAT_ACTIVEWEAPON] === (1 << hipweapons[i])) {
             flashon = 1;
           } else {
             flashon = 0;
@@ -505,14 +529,14 @@ function Sbar_DrawInventory() {
 
         // check grenade launcher
         if (i === 2) {
-          if (_cl.items & HIT_PROXIMITY_GUN) {
+          if (cl.items & HIT_PROXIMITY_GUN) {
             if (flashon) {
               grenadeflashing = 1;
               Sbar_DrawPic(96, -16, hsb_weapons[flashon][2]);
             }
           }
         } else if (i === 3) {
-          if (_cl.items & (IT_SHOTGUN << 4)) {
+          if (cl.items & (IT_SHOTGUN << 4)) {
             if (flashon && !grenadeflashing) {
               Sbar_DrawPic(96, -16, hsb_weapons[flashon][3]);
             } else if (!grenadeflashing) {
@@ -532,11 +556,11 @@ function Sbar_DrawInventory() {
     }
   }
 
-  if (_rogue) {
+  if (com_args_state.rogue) {
     // check for powered up weapon.
-    if (_cl.stats[STAT_ACTIVEWEAPON] >= RIT_LAVA_NAILGUN) {
+    if (cl.stats[STAT_ACTIVEWEAPON] >= RIT_LAVA_NAILGUN) {
       for (let i = 0; i < 5; i++) {
-        if (_cl.stats[STAT_ACTIVEWEAPON] === (RIT_LAVA_NAILGUN << i)) {
+        if (cl.stats[STAT_ACTIVEWEAPON] === (RIT_LAVA_NAILGUN << i)) {
           Sbar_DrawPic((i + 2) * 24, -16, rsb_weapons[i]);
         }
       }
@@ -545,7 +569,7 @@ function Sbar_DrawInventory() {
 
   // ammo counts
   for (let i = 0; i < 4; i++) {
-    const num = String(_cl.stats[STAT_SHELLS + i]).padStart(3, " ");
+    const num = String(cl.stats[STAT_SHELLS + i]).padStart(3, " ");
     if (num[0] !== " ") {
       Sbar_DrawCharacter((6 * i + 1) * 8 - 2, -24, 18 + num.charCodeAt(0) - 48);
     }
@@ -562,19 +586,19 @@ function Sbar_DrawInventory() {
   flashon = 0;
   // items
   for (let i = 0; i < 6; i++) {
-    if (_cl.items & (1 << (17 + i))) {
-      const time = _cl.item_gettime[17 + i];
-      if (time !== 0 && time > _cl.time - 2 && flashon) {
+    if (cl.items & (1 << (17 + i))) {
+      const time = cl.item_gettime[17 + i];
+      if (time !== 0 && time > cl.time - 2 && flashon) {
         // flash frame
         sb_updates = 0;
       } else {
         //MED 01/04/97 changed keys
-        if (!_hipnotic || (i > 1)) {
+        if (!com_args_state.hipnotic || (i > 1)) {
           Sbar_DrawPic(192 + i * 16, -16, sb_items[i]);
         }
       }
 
-      if (time !== 0 && time > _cl.time - 2) {
+      if (time !== 0 && time > cl.time - 2) {
         sb_updates = 0;
       }
     }
@@ -582,37 +606,37 @@ function Sbar_DrawInventory() {
 
   //MED 01/04/97 added hipnotic items
   // hipnotic items
-  if (_hipnotic) {
+  if (com_args_state.hipnotic) {
     for (let i = 0; i < 2; i++) {
-      if (_cl.items & (1 << (24 + i))) {
-        const time = _cl.item_gettime[24 + i];
-        if (time !== 0 && time > _cl.time - 2 && flashon) {
+      if (cl.items & (1 << (24 + i))) {
+        const time = cl.item_gettime[24 + i];
+        if (time !== 0 && time > cl.time - 2 && flashon) {
           // flash frame
           sb_updates = 0;
         } else {
           Sbar_DrawPic(288 + i * 16, -16, hsb_items[i]);
         }
 
-        if (time !== 0 && time > _cl.time - 2) {
+        if (time !== 0 && time > cl.time - 2) {
           sb_updates = 0;
         }
       }
     }
   }
 
-  if (_rogue) {
+  if (com_args_state.rogue) {
     // new rogue items
     for (let i = 0; i < 2; i++) {
-      if (_cl.items & (1 << (29 + i))) {
-        const time = _cl.item_gettime[29 + i];
-        if (time !== 0 && time > _cl.time - 2 && flashon) {
+      if (cl.items & (1 << (29 + i))) {
+        const time = cl.item_gettime[29 + i];
+        if (time !== 0 && time > cl.time - 2 && flashon) {
           // flash frame
           sb_updates = 0;
         } else {
           Sbar_DrawPic(288 + i * 16, -16, rsb_items[i]);
         }
 
-        if (time !== 0 && time > _cl.time - 2) {
+        if (time !== 0 && time > cl.time - 2) {
           sb_updates = 0;
         }
       }
@@ -620,16 +644,16 @@ function Sbar_DrawInventory() {
   } else {
     // sigils
     for (let i = 0; i < 4; i++) {
-      if (_cl.items & (1 << (28 + i))) {
-        const time = _cl.item_gettime[28 + i];
-        if (time !== 0 && time > _cl.time - 2 && flashon) {
+      if (cl.items & (1 << (28 + i))) {
+        const time = cl.item_gettime[28 + i];
+        if (time !== 0 && time > cl.time - 2 && flashon) {
           // flash frame
           sb_updates = 0;
         } else {
           Sbar_DrawPic(320 - 32 + i * 8, -16, sb_sigil[i]);
         }
 
-        if (time !== 0 && time > _cl.time - 2) {
+        if (time !== 0 && time > cl.time - 2) {
           sb_updates = 0;
         }
       }
@@ -638,7 +662,7 @@ function Sbar_DrawInventory() {
 }
 
 function Sbar_DrawFrags() {
-  if (_cl.scores == null) return;
+  if (cl.scores == null) return;
 
   Sbar_SortFrags();
 
@@ -647,7 +671,7 @@ function Sbar_DrawFrags() {
 
   let x = 23;
   let xofs;
-  if (_cl.gametype === GAME_DEATHMATCH) {
+  if (cl.gametype === GAME_DEATHMATCH) {
     xofs = 0;
   } else {
     xofs = (_vid.width - 320) >> 1;
@@ -656,7 +680,7 @@ function Sbar_DrawFrags() {
 
   for (let i = 0; i < l; i++) {
     const k = fragsort[i];
-    const s = _cl.scores[k];
+    const s = cl.scores[k];
     if (s == null || s.name == null || s.name.length === 0) {
       continue;
     }
@@ -667,10 +691,8 @@ function Sbar_DrawFrags() {
     top = Sbar_ColorForMap(top);
     bottom = Sbar_ColorForMap(bottom);
 
-    if (_Draw_Fill != null) {
-      _Draw_Fill(xofs + x * 8 + 10, y, 28, 4, top);
-      _Draw_Fill(xofs + x * 8 + 10, y + 4, 28, 3, bottom);
-    }
+    qc_services.Draw_Fill(xofs + x * 8 + 10, y, 28, 4, top);
+    qc_services.Draw_Fill(xofs + x * 8 + 10, y + 4, 28, 3, bottom);
 
     // draw number
     const f = s.frags;
@@ -680,7 +702,7 @@ function Sbar_DrawFrags() {
     Sbar_DrawCharacter((x + 2) * 8, -24, num.charCodeAt(1));
     Sbar_DrawCharacter((x + 3) * 8, -24, num.charCodeAt(2));
 
-    if (k === _cl.viewentity - 1) {
+    if (k === cl.viewentity - 1) {
       Sbar_DrawCharacter(x * 8 + 2, -24, 16);
       Sbar_DrawCharacter((x + 4) * 8 - 4, -24, 17);
     }
@@ -692,12 +714,12 @@ function Sbar_DrawFrags() {
 function Sbar_SortFrags() {
   // sort by frags
   scoreboardlines = 0;
-  const maxclients = _cl.maxclients || 16;
+  const maxclients = cl.maxclients || 16;
 
   for (let i = 0; i < maxclients; i++) {
     if (
-      _cl.scores && _cl.scores[i] && _cl.scores[i].name &&
-      _cl.scores[i].name.length > 0
+      cl.scores && cl.scores[i] && cl.scores[i].name &&
+      cl.scores[i].name.length > 0
     ) {
       fragsort[scoreboardlines] = i;
       scoreboardlines++;
@@ -707,7 +729,7 @@ function Sbar_SortFrags() {
   // bubble sort by frags (descending)
   for (let i = 0; i < scoreboardlines; i++) {
     for (let j = 0; j < scoreboardlines - 1 - i; j++) {
-      if (_cl.scores[fragsort[j]].frags < _cl.scores[fragsort[j + 1]].frags) {
+      if (cl.scores[fragsort[j]].frags < cl.scores[fragsort[j + 1]].frags) {
         const k = fragsort[j];
         fragsort[j] = fragsort[j + 1];
         fragsort[j + 1] = k;
@@ -725,11 +747,11 @@ function Sbar_ColorForMap(m) {
 // scroll the string inside a glscissor region
 function Sbar_DrawScrollString(x, y, width, str) {
   // Sbar_DrawString centres the 320-wide bar outside deathmatch; clip the same way
-  const xofs = _cl.gametype === GAME_DEATHMATCH ? 0 : (_vid.width - 320) >> 1;
+  const xofs = cl.gametype === GAME_DEATHMATCH ? 0 : (_vid.width - 320) >> 1;
   Draw_SetClipRect(x + xofs, 0, width, _vid.height);
 
   const len = str.length * 8 + 40;
-  const ofs = Math.floor(realtime * 30) % len;
+  const ofs = Math.floor(host_timing.realtime * 30) % len;
   Sbar_DrawString(x - ofs, y, str);
   // Ironwail draws three '/' with Sbar_DrawCharacter, which has no +4 there;
   // the port's keeps id's +4, so draw them as a string to line up
@@ -791,11 +813,11 @@ let solo_title = "";
 // The Time field is gone, as in QuakeSpasm and Ironwail; scr_clock shows it.
 export function Sbar_SoloScoreboard() {
   if (
-    _cl.stats[STAT_MONSTERS] !== solo_monsters ||
-    _cl.stats[STAT_TOTALMONSTERS] !== solo_totalmonsters
+    cl.stats[STAT_MONSTERS] !== solo_monsters ||
+    cl.stats[STAT_TOTALMONSTERS] !== solo_totalmonsters
   ) {
-    solo_monsters = _cl.stats[STAT_MONSTERS];
-    solo_totalmonsters = _cl.stats[STAT_TOTALMONSTERS];
+    solo_monsters = cl.stats[STAT_MONSTERS];
+    solo_totalmonsters = cl.stats[STAT_TOTALMONSTERS];
     solo_kills = "Kills: " + solo_monsters + "/" + solo_totalmonsters;
   }
 
@@ -803,11 +825,11 @@ export function Sbar_SoloScoreboard() {
   Sbar_DrawString(8, 12, solo_kills);
 
   if (
-    _cl.stats[STAT_SECRETS] !== solo_secrets ||
-    _cl.stats[STAT_TOTALSECRETS] !== solo_totalsecrets
+    cl.stats[STAT_SECRETS] !== solo_secrets ||
+    cl.stats[STAT_TOTALSECRETS] !== solo_totalsecrets
   ) {
-    solo_secrets = _cl.stats[STAT_SECRETS];
-    solo_totalsecrets = _cl.stats[STAT_TOTALSECRETS];
+    solo_secrets = cl.stats[STAT_SECRETS];
+    solo_totalsecrets = cl.stats[STAT_TOTALSECRETS];
     solo_secretsstr = "Secrets: " + solo_secrets + "/" + solo_totalsecrets;
   }
 
@@ -829,9 +851,9 @@ export function Sbar_SoloScoreboard() {
 
   // cl.mapname (Ironwail CL_ParseServerInfo) isn't kept by the port's client
   // state; derive it from the world model's name the same way
-  const worldmodel = _cl.worldmodel;
-  if (_cl.levelname !== solo_levelname || worldmodel !== solo_worldmodel) {
-    solo_levelname = _cl.levelname;
+  const worldmodel = cl.worldmodel;
+  if (cl.levelname !== solo_levelname || worldmodel !== solo_worldmodel) {
+    solo_levelname = cl.levelname;
     solo_worldmodel = worldmodel;
     const mapname = worldmodel !== null ?
       COM_StripExtension(COM_SkipPath(worldmodel.name)) :
@@ -854,7 +876,7 @@ export function Sbar_SoloScoreboard() {
 
 function Sbar_DrawScoreboard() {
   Sbar_SoloScoreboard();
-  if (_cl.gametype === GAME_DEATHMATCH) {
+  if (cl.gametype === GAME_DEATHMATCH) {
     Sbar_DeathmatchOverlay();
   }
 }
@@ -866,12 +888,12 @@ function Sbar_DrawFace() {
   // PGM 01/19/97 - team color drawing
   // PGM 03/02/97 - fixed so color swatch only appears in CTF modes
   if (
-    _rogue &&
-    (_cl.maxclients !== 1) &&
+    com_args_state.rogue &&
+    (cl.maxclients !== 1) &&
     (teamplay.value > 3) &&
     (teamplay.value < 7)
   ) {
-    const s = _cl.scores[_cl.viewentity - 1];
+    const s = cl.scores[cl.viewentity - 1];
     // draw background
     let top = s.colors & 0xf0;
     let bottom = (s.colors & 15) << 4;
@@ -879,17 +901,15 @@ function Sbar_DrawFace() {
     bottom = Sbar_ColorForMap(bottom);
 
     let xofs;
-    if (_cl.gametype === GAME_DEATHMATCH) {
+    if (cl.gametype === GAME_DEATHMATCH) {
       xofs = 113;
     } else {
       xofs = ((_vid.width - 320) >> 1) + 113;
     }
 
     Sbar_DrawPic(112, 0, rsb_teambord);
-    if (_Draw_Fill != null) {
-      _Draw_Fill(xofs, _vid.height - SBAR_HEIGHT + 3, 22, 9, top);
-      _Draw_Fill(xofs, _vid.height - SBAR_HEIGHT + 12, 22, 9, bottom);
-    }
+    qc_services.Draw_Fill(xofs, _vid.height - SBAR_HEIGHT + 3, 22, 9, top);
+    qc_services.Draw_Fill(xofs, _vid.height - SBAR_HEIGHT + 12, 22, 9, bottom);
 
     // draw number
     f = s.frags;
@@ -921,23 +941,23 @@ function Sbar_DrawFace() {
 /** Ironwail Sbar_FacePic: the face for the current items and health */
 function Sbar_FacePic() {
   if (
-    (_cl.items & (IT_INVISIBILITY | IT_INVULNERABILITY)) ===
+    (cl.items & (IT_INVISIBILITY | IT_INVULNERABILITY)) ===
       (IT_INVISIBILITY | IT_INVULNERABILITY)
   ) {
     return sb_face_invis_invuln;
   }
-  if (_cl.items & IT_QUAD) return sb_face_quad;
-  if (_cl.items & IT_INVISIBILITY) return sb_face_invis;
-  if (_cl.items & IT_INVULNERABILITY) return sb_face_invuln;
+  if (cl.items & IT_QUAD) return sb_face_quad;
+  if (cl.items & IT_INVISIBILITY) return sb_face_invis;
+  if (cl.items & IT_INVULNERABILITY) return sb_face_invuln;
 
-  const health = _cl.stats[STAT_HEALTH];
+  const health = cl.stats[STAT_HEALTH];
   let f = health >= 100 ? 4 : Math.floor(health / 20);
   if (f < 0) f = 0;
   if (f > 4) f = 4;
 
   // pain animation
   let anim = 0;
-  if (_cl.time <= _cl.faceanimtime) {
+  if (cl.time <= cl.faceanimtime) {
     anim = 1;
     sb_updates = 0; // make sure the anim gets drawn over
   }
@@ -946,42 +966,42 @@ function Sbar_FacePic() {
 
 /** Ironwail Sbar_ArmorPic: the armour icon, the disc when invulnerable */
 function Sbar_ArmorPic() {
-  if ((_cl.items & IT_INVULNERABILITY) !== 0) return sb_disc;
-  if (_rogue) {
-    if ((_cl.items & RIT_ARMOR3) !== 0) return sb_armor[2];
-    if ((_cl.items & RIT_ARMOR2) !== 0) return sb_armor[1];
-    if ((_cl.items & RIT_ARMOR1) !== 0) return sb_armor[0];
+  if ((cl.items & IT_INVULNERABILITY) !== 0) return sb_disc;
+  if (com_args_state.rogue) {
+    if ((cl.items & RIT_ARMOR3) !== 0) return sb_armor[2];
+    if ((cl.items & RIT_ARMOR2) !== 0) return sb_armor[1];
+    if ((cl.items & RIT_ARMOR1) !== 0) return sb_armor[0];
   } else {
-    if ((_cl.items & IT_ARMOR3) !== 0) return sb_armor[2];
-    if ((_cl.items & IT_ARMOR2) !== 0) return sb_armor[1];
-    if ((_cl.items & IT_ARMOR1) !== 0) return sb_armor[0];
+    if ((cl.items & IT_ARMOR3) !== 0) return sb_armor[2];
+    if ((cl.items & IT_ARMOR2) !== 0) return sb_armor[1];
+    if ((cl.items & IT_ARMOR1) !== 0) return sb_armor[0];
   }
   return null;
 }
 
 /** Ironwail Sbar_AmmoPic: the icon of the current ammo type */
 function Sbar_AmmoPic() {
-  if (_rogue) {
-    if ((_cl.items & RIT_SHELLS) !== 0) return sb_ammo[0];
-    if ((_cl.items & RIT_NAILS) !== 0) return sb_ammo[1];
-    if ((_cl.items & RIT_ROCKETS) !== 0) return sb_ammo[2];
-    if ((_cl.items & RIT_CELLS) !== 0) return sb_ammo[3];
-    if ((_cl.items & RIT_LAVA_NAILS) !== 0) return rsb_ammo[0];
-    if ((_cl.items & RIT_PLASMA_AMMO) !== 0) return rsb_ammo[1];
-    if ((_cl.items & RIT_MULTI_ROCKETS) !== 0) return rsb_ammo[2];
+  if (com_args_state.rogue) {
+    if ((cl.items & RIT_SHELLS) !== 0) return sb_ammo[0];
+    if ((cl.items & RIT_NAILS) !== 0) return sb_ammo[1];
+    if ((cl.items & RIT_ROCKETS) !== 0) return sb_ammo[2];
+    if ((cl.items & RIT_CELLS) !== 0) return sb_ammo[3];
+    if ((cl.items & RIT_LAVA_NAILS) !== 0) return rsb_ammo[0];
+    if ((cl.items & RIT_PLASMA_AMMO) !== 0) return rsb_ammo[1];
+    if ((cl.items & RIT_MULTI_ROCKETS) !== 0) return rsb_ammo[2];
   } else {
-    if ((_cl.items & IT_SHELLS) !== 0) return sb_ammo[0];
-    if ((_cl.items & IT_NAILS) !== 0) return sb_ammo[1];
-    if ((_cl.items & IT_ROCKETS) !== 0) return sb_ammo[2];
-    if ((_cl.items & IT_CELLS) !== 0) return sb_ammo[3];
+    if ((cl.items & IT_SHELLS) !== 0) return sb_ammo[0];
+    if ((cl.items & IT_NAILS) !== 0) return sb_ammo[1];
+    if ((cl.items & IT_ROCKETS) !== 0) return sb_ammo[2];
+    if ((cl.items & IT_CELLS) !== 0) return sb_ammo[3];
   }
   return null;
 }
 
 /** Ironwail Sbar_InventoryBarPic */
 function Sbar_InventoryBarPic() {
-  if (_rogue) {
-    return rsb_invbar[_cl.stats[STAT_ACTIVEWEAPON] < RIT_LAVA_NAILGUN ? 1 : 0];
+  if (com_args_state.rogue) {
+    return rsb_invbar[cl.stats[STAT_ACTIVEWEAPON] < RIT_LAVA_NAILGUN ? 1 : 0];
   }
   return sb_ibar;
 }
@@ -1012,21 +1032,20 @@ function Sbar2_SetCanvas() {
   Draw_SetCanvasScale(
     Sbar2_CanvasScale(
       scr_sbarscale.value,
-      Math.floor(_realVid.width * dpr),
-      Math.floor(_realVid.height * dpr),
+      Math.floor(vid.width * dpr),
+      Math.floor(vid.height * dpr),
       Draw_GetCanvasScale(0),
     ),
   );
 }
 
 function Sbar2_DrawPic(x, y, pic) {
-  if (_Draw_Pic === null || pic == null) return;
-  _Draw_Pic(x, y + 24, pic);
+  if (pic == null) return;
+  qc_services.Draw_Pic(x, y + 24, pic);
 }
 
 function Sbar2_DrawCharacter(x, y, num) {
-  if (_Draw_Character === null) return;
-  _Draw_Character(x, y + 24, num);
+  qc_services.Draw_Character(x, y + 24, num);
 }
 
 function Sbar2_DrawString(x, y, str) {
@@ -1070,7 +1089,7 @@ function Sbar2_DrawSubPic(x, y, w, h, pic, s, t, sw, th, alpha) {
 
 /** Ironwail's weapon flash frame: 0 owned, 1 active, 2-6 just picked up */
 function Sbar2_FlashFrame(time, active) {
-  const flashon = Math.floor((_cl.time - time) * 10);
+  const flashon = Math.floor((cl.time - time) * 10);
   if (flashon >= 10) return active ? 1 : 0;
   return (flashon % 5) + 2;
 }
@@ -1086,16 +1105,16 @@ function Sbar2_DrawInventory(style) {
     const ROW_HEIGHT = 16;
     const x = right + 1;
     let y = Math.floor((bottom - 148) * 0.5 + ROW_HEIGHT * 7 * 0.5 + 0.5);
-    if (_hipnotic) y += 12; // move down a bit to accomodate the extra weapons
+    if (com_args_state.hipnotic) y += 12; // move down a bit to accomodate the extra weapons
 
     for (let i = 0; i < 7; i++) {
-      if ((_cl.items & (IT_SHOTGUN << i)) === 0) continue;
-      let active = _cl.stats[STAT_ACTIVEWEAPON] === (IT_SHOTGUN << i);
-      const flashon = Sbar2_FlashFrame(_cl.item_gettime[i], active);
+      if ((cl.items & (IT_SHOTGUN << i)) === 0) continue;
+      let active = cl.stats[STAT_ACTIVEWEAPON] === (IT_SHOTGUN << i);
+      const flashon = Sbar2_FlashFrame(cl.item_gettime[i], active);
       let pic;
       if (
-        _rogue && i >= 2 &&
-        _cl.stats[STAT_ACTIVEWEAPON] === (RIT_LAVA_NAILGUN << (i - 2))
+        com_args_state.rogue && i >= 2 &&
+        cl.stats[STAT_ACTIVEWEAPON] === (RIT_LAVA_NAILGUN << (i - 2))
       ) {
         pic = rsb_weapons[i - 2]; // powered up weapon
         active = true;
@@ -1106,24 +1125,24 @@ function Sbar2_DrawInventory(style) {
       if (flashon > 1) sb_updates = 0; // force update to remove flash
     }
 
-    if (_hipnotic) {
+    if (com_args_state.hipnotic) {
       let grenadeflashing = false;
       for (let i = 0; i < 4; i++) {
-        if ((_cl.items & (1 << hipweapons[i])) === 0) continue;
-        const active = _cl.stats[STAT_ACTIVEWEAPON] === (1 << hipweapons[i]);
+        if ((cl.items & (1 << hipweapons[i])) === 0) continue;
+        const active = cl.stats[STAT_ACTIVEWEAPON] === (1 << hipweapons[i]);
         const flashon = Sbar2_FlashFrame(
-          _cl.item_gettime[hipweapons[i]],
+          cl.item_gettime[hipweapons[i]],
           active,
         );
         const wx = x - (active ? 24 : 18);
         if (i === 2) {
           // check grenade launcher
-          if ((_cl.items & HIT_PROXIMITY_GUN) !== 0 && flashon !== 0) {
+          if ((cl.items & HIT_PROXIMITY_GUN) !== 0 && flashon !== 0) {
             grenadeflashing = true;
             Sbar2_DrawPic(wx, y - ROW_HEIGHT * 4, hsb_weapons[flashon][2]);
           }
         } else if (i === 3) {
-          if ((_cl.items & (IT_SHOTGUN << 4)) !== 0) {
+          if ((cl.items & (IT_SHOTGUN << 4)) !== 0) {
             if (!grenadeflashing) {
               Sbar2_DrawPic(
                 wx,
@@ -1168,7 +1187,7 @@ function Sbar2_DrawInventory(style) {
         Sbar2_DrawSmallNum(
           x + 11 + ITEM_WIDTH * (i & 1),
           y - 10 * (i >> 1),
-          _cl.stats[STAT_SHELLS + i],
+          cl.stats[STAT_SHELLS + i],
         );
       }
     } else {
@@ -1188,7 +1207,7 @@ function Sbar2_DrawInventory(style) {
         scr_sbaralpha.value,
       );
       for (let i = 0; i < 4; i++) {
-        Sbar2_DrawSmallNum(x + 10 + 48 * i, y - 24, _cl.stats[STAT_SHELLS + i]);
+        Sbar2_DrawSmallNum(x + 10 + 48 * i, y - 24, cl.stats[STAT_SHELLS + i]);
       }
     }
   }
@@ -1205,9 +1224,9 @@ function Sbar2_DrawInventory(style) {
   }
 
   // hipnotic keys
-  if (_hipnotic) {
+  if (com_args_state.hipnotic) {
     for (let i = 0; i < 2; i++) {
-      if ((_cl.items & (IT_KEY1 << i)) !== 0 && sb_items[i] !== null) {
+      if ((cl.items & (IT_KEY1 << i)) !== 0 && sb_items[i] !== null) {
         Sbar2_DrawPic(x, y + 6, sb_items[i]);
         y -= sb_items[i].height;
       }
@@ -1220,40 +1239,40 @@ function Sbar2_DrawInventory(style) {
       x = SBAR2_MARGIN_X + 4;
       y = bottom - SBAR2_MARGIN_Y - 66;
       if (
-        (_cl.items & IT_INVULNERABILITY) !== 0 || _cl.stats[STAT_ARMOR] > 0
+        (cl.items & IT_INVULNERABILITY) !== 0 || cl.stats[STAT_ARMOR] > 0
       ) {
         y -= 24; // armor row is visible, move starting position above it
       }
     }
-    if ((_cl.items & (1 << (17 + i))) !== 0) {
-      const time = _cl.item_gettime[17 + i];
+    if ((cl.items & (1 << (17 + i))) !== 0) {
+      const time = cl.item_gettime[17 + i];
       //MED 01/04/97 changed keys
-      if (!_hipnotic || i > 1) {
+      if (!com_args_state.hipnotic || i > 1) {
         Sbar2_DrawPic(x, y, sb_items[i]);
         y -= 16;
       }
-      if (time !== 0 && time > _cl.time - 2) sb_updates = 0;
+      if (time !== 0 && time > cl.time - 2) sb_updates = 0;
     }
   }
 
   if (full) {
-    if (_hipnotic) {
+    if (com_args_state.hipnotic) {
       for (let i = 0; i < 2; i++) {
-        if ((_cl.items & (1 << (24 + i))) !== 0) {
-          const time = _cl.item_gettime[24 + i];
+        if ((cl.items & (1 << (24 + i))) !== 0) {
+          const time = cl.item_gettime[24 + i];
           Sbar2_DrawPic(x, y, hsb_items[i]);
           y -= 16;
-          if (time !== 0 && time > _cl.time - 2) sb_updates = 0;
+          if (time !== 0 && time > cl.time - 2) sb_updates = 0;
         }
       }
     }
-    if (_rogue) {
+    if (com_args_state.rogue) {
       for (let i = 0; i < 2; i++) {
-        if ((_cl.items & (1 << (29 + i))) !== 0) {
-          const time = _cl.item_gettime[29 + i];
+        if ((cl.items & (1 << (29 + i))) !== 0) {
+          const time = cl.item_gettime[29 + i];
           Sbar2_DrawPic(x, y, rsb_items[i]);
           y -= 16;
-          if (time !== 0 && time > _cl.time - 2) sb_updates = 0;
+          if (time !== 0 && time > cl.time - 2) sb_updates = 0;
         }
       }
     }
@@ -1262,7 +1281,7 @@ function Sbar2_DrawInventory(style) {
 
 /** Ironwail Sbar_DrawFrags2: the frag list down the left side */
 function Sbar2_DrawFrags() {
-  if (_cl.scores == null) return;
+  if (cl.scores == null) return;
   Sbar_SortFrags();
 
   const x = 0;
@@ -1271,13 +1290,23 @@ function Sbar2_DrawFrags() {
   if (y < 40) y = 40;
 
   for (let i = 0; i < scoreboardlines; i++, y += 8) {
-    const s = _cl.scores[fragsort[i]];
+    const s = cl.scores[fragsort[i]];
     if (s == null || s.name == null || s.name.length === 0) continue;
 
-    if (_Draw_Fill !== null) {
-      _Draw_Fill(x + 6, y + 1, 28, 4, Sbar_ColorForMap(s.colors & 0xf0));
-      _Draw_Fill(x + 6, y + 5, 28, 3, Sbar_ColorForMap((s.colors & 15) << 4));
-    }
+    qc_services.Draw_Fill(
+      x + 6,
+      y + 1,
+      28,
+      4,
+      Sbar_ColorForMap(s.colors & 0xf0),
+    );
+    qc_services.Draw_Fill(
+      x + 6,
+      y + 5,
+      28,
+      3,
+      Sbar_ColorForMap((s.colors & 15) << 4),
+    );
 
     // "%3i"
     const f = Math.trunc(s.frags);
@@ -1295,7 +1324,7 @@ function Sbar2_DrawFrags() {
     }
 
     // brackets
-    if (fragsort[i] === _cl.viewentity - 1) {
+    if (fragsort[i] === cl.viewentity - 1) {
       Sbar2_DrawCharacter(x + 2, y - 24, 16);
       Sbar2_DrawCharacter(x + 28, y - 24, 17);
     }
@@ -1311,17 +1340,17 @@ function Sbar2_DrawFrags() {
  * cl.spawntime, so a level start doesn't show them as Ironwail's does.
  */
 function Sbar_DrawSigils(style) {
-  if (_rogue || (_cl.items & (15 << 28)) === 0) return;
-  if (_cl.stats[STAT_HEALTH] <= 0) return;
+  if (com_args_state.rogue || (cl.items & (15 << 28)) === 0) return;
+  if (cl.stats[STAT_HEALTH] <= 0) return;
 
   let t = 0;
   for (let i = 0; i < 4; i++) {
-    if ((_cl.items & (1 << (28 + i))) !== 0) {
-      const gettime = _cl.item_gettime[28 + i];
+    if ((cl.items & (1 << (28 + i))) !== 0) {
+      const gettime = cl.item_gettime[28 + i];
       if (gettime > t) t = gettime;
     }
   }
-  if (!sb_showscores && (_cl.time - t > 3 || scr_viewsize.value >= 120)) {
+  if (!sb_showscores && (cl.time - t > 3 || scr_viewsize.value >= 120)) {
     return;
   }
 
@@ -1344,8 +1373,8 @@ function Sbar_DrawSigils(style) {
   );
 
   for (let i = 0; i < 4; i++) {
-    if ((_cl.items & (1 << (28 + i))) === 0) continue;
-    let a = _cl.time - _cl.item_gettime[28 + i];
+    if ((cl.items & (1 << (28 + i))) === 0) continue;
+    let a = cl.time - cl.item_gettime[28 + i];
     if (a < 0) a = 0;
     if (a >= 1) {
       a = 1;
@@ -1358,13 +1387,13 @@ function Sbar_DrawSigils(style) {
 
 /** Sbar_DrawPicAlpha on the classic canvas, centred whatever the game type */
 function Sbar2_DrawPicAlpha(x, y, pic, alpha) {
-  if (_Draw_Pic === null || pic == null) return;
+  if (pic == null) return;
   const canvas = Draw_GetOverlayCanvas();
   if (canvas === null) return;
   const ctx = canvas.getContext("2d");
   const oldAlpha = ctx.globalAlpha;
   ctx.globalAlpha = alpha > 0 ? alpha : 0;
-  _Draw_Pic(
+  qc_services.Draw_Pic(
     x + ((_vid.width - 320) >> 1),
     y + _vid.height - SBAR_HEIGHT,
     pic,
@@ -1402,16 +1431,16 @@ function Sbar_FootprintRect(n, k, x, y, w, h) {
 export function Sbar_GetFootprint() {
   let n = 0;
   const dpr = VID_GetPixelRatio();
-  const physW = Math.floor(_realVid.width * dpr);
-  const physH = Math.floor(_realVid.height * dpr);
+  const physW = Math.floor(vid.width * dpr);
+  const physH = Math.floor(vid.height * dpr);
   const style = SCR_HudStyle();
   const modern = style === HUD_MODERN_CENTERAMMO ||
     style === HUD_MODERN_SIDEAMMO;
-  const scores = sb_showscores || _cl.stats[STAT_HEALTH] <= 0;
+  const scores = sb_showscores || cl.stats[STAT_HEALTH] <= 0;
 
   if (
-    _cl.intermission || scr_viewsize.value >= 120 ||
-    (!modern && sb_lines === 0)
+    cl.intermission || scr_viewsize.value >= 120 ||
+    (!modern && sbar_state.sb_lines === 0)
   ) {
     return Sbar_FootprintEnd(0);
   }
@@ -1421,8 +1450,8 @@ export function Sbar_GetFootprint() {
     const scale = Draw_GetCanvasScale(scr_sbarscale.value);
     const w = Math.ceil(physW / scale);
     const h = Math.ceil(physH / scale);
-    const lines = modern || sb_showscores ? SBAR_HEIGHT : sb_lines;
-    const x = _cl.gametype === GAME_DEATHMATCH ? 0 : (w - 320) >> 1;
+    const lines = modern || sb_showscores ? SBAR_HEIGHT : sbar_state.sb_lines;
+    const x = cl.gametype === GAME_DEATHMATCH ? 0 : (w - 320) >> 1;
     n = Sbar_FootprintRect(n, scale / dpr, x, h - lines, 320, lines);
   } else {
     // CANVAS_SBAR2, as Sbar2_Draw lays it out
@@ -1447,8 +1476,8 @@ export function Sbar_GetFootprint() {
         n = Sbar_FootprintRect(n, k, x, bottom - 9, 192, 9);
       }
       let y = Math.floor((bottom - 148) * 0.5 + 16 * 7 * 0.5 + 0.5);
-      if (_hipnotic) y += 12;
-      const rows = _hipnotic ? 11 : 7;
+      if (com_args_state.hipnotic) y += 12;
+      const rows = com_args_state.hipnotic ? 11 : 7;
       // Sbar2_DrawPic's +24: row i is drawn at y - 16 * i + 24
       const y0 = y + 24 - 16 * (rows - 1);
       n = Sbar_FootprintRect(n, k, right - 24, y0, 24, 16 * rows);
@@ -1470,16 +1499,16 @@ function Sbar_FootprintEnd(n) {
 
 /** Ironwail Sbar_Draw, modern branch: hudstyle 1 and 2 */
 function Sbar2_Draw(style) {
-  if (sb_showscores || _cl.stats[STAT_HEALTH] <= 0) {
+  if (sb_showscores || cl.stats[STAT_HEALTH] <= 0) {
     Sbar_DrawPicAlpha(0, 0, sb_scorebar, scr_sbaralpha.value); //johnfitz -- scr_sbaralpha
     Sbar_DrawScoreboard();
     sb_updates = 0;
   } else if (scr_viewsize.value < 120) {
     Sbar2_SetCanvas();
 
-    const invuln = (_cl.items & IT_INVULNERABILITY) !== 0;
-    const armor = invuln ? 666 : _cl.stats[STAT_ARMOR];
-    const health = _cl.stats[STAT_HEALTH];
+    const invuln = (cl.items & IT_INVULNERABILITY) !== 0;
+    const armor = invuln ? 666 : cl.stats[STAT_ARMOR];
+    const health = cl.stats[STAT_HEALTH];
 
     let x = SBAR2_MARGIN_X;
     const y = _vid.height - SBAR2_MARGIN_Y - 48;
@@ -1504,11 +1533,11 @@ function Sbar2_Draw(style) {
       Sbar2_DrawPic(x, y, pic);
       x -= 32;
     }
-    const ammo = _cl.stats[STAT_AMMO];
+    const ammo = cl.stats[STAT_AMMO];
     Sbar_DrawNumWith(Sbar2_DrawPic, x - 48, y, ammo, 3, ammo <= 10 ? 1 : 0);
 
     Sbar2_DrawInventory(style);
-    if (_cl.maxclients !== 1) Sbar2_DrawFrags();
+    if (cl.maxclients !== 1) Sbar2_DrawFrags();
     Draw_SetCanvasScale(scr_sbarscale.value); // back to CANVAS_SBAR
   }
 
@@ -1522,7 +1551,7 @@ export function Sbar_Draw() {
   // Deviation (FitzQuake/Ironwail): id's C has no such check. Intermission
   // 3 (svc_cutscene) reaches Sbar_Draw through SCR_UpdateScreen's else
   // branch and drew the status bar over the cutscene.
-  if (_cl.intermission) {
+  if (cl.intermission) {
     return; //johnfitz -- never draw sbar during intermission
   }
 
@@ -1530,46 +1559,46 @@ export function Sbar_Draw() {
   const style = SCR_HudStyle();
   if (style === HUD_MODERN_CENTERAMMO || style === HUD_MODERN_SIDEAMMO) {
     Sbar2_Draw(style);
-    if (_cl.gametype === GAME_DEATHMATCH) Sbar_DrawPing();
+    if (cl.gametype === GAME_DEATHMATCH) Sbar_DrawPing();
     return;
   }
 
-  if (sb_lines > 24) {
+  if (sbar_state.sb_lines > 24) {
     Sbar_DrawInventory();
-    if (_cl.maxclients !== 1) {
+    if (cl.maxclients !== 1) {
       Sbar_DrawFrags();
     }
   }
 
-  if (sb_showscores || _cl.stats[STAT_HEALTH] <= 0) {
+  if (sb_showscores || cl.stats[STAT_HEALTH] <= 0) {
     Sbar_DrawPicAlpha(0, 0, sb_scorebar, scr_sbaralpha.value); //johnfitz -- scr_sbaralpha
     Sbar_DrawScoreboard();
     sb_updates = 0;
-  } else if (sb_lines > 0) {
+  } else if (sbar_state.sb_lines > 0) {
     Sbar_DrawPicAlpha(0, 0, sb_sbar, scr_sbaralpha.value); //johnfitz -- scr_sbaralpha
 
     // keys (hipnotic only)
     //MED 01/04/97 moved keys here so they would not be overwritten
-    if (_hipnotic) {
-      if (_cl.items & IT_KEY1) {
+    if (com_args_state.hipnotic) {
+      if (cl.items & IT_KEY1) {
         Sbar_DrawPic(209, 3, sb_items[0]);
       }
-      if (_cl.items & IT_KEY2) {
+      if (cl.items & IT_KEY2) {
         Sbar_DrawPic(209, 12, sb_items[1]);
       }
     }
 
     // armor
-    if ((_cl.items & IT_INVULNERABILITY) !== 0) {
+    if ((cl.items & IT_INVULNERABILITY) !== 0) {
       Sbar_DrawNum(24, 0, 666, 3, 1);
       Sbar_DrawPic(0, 0, sb_disc);
     } else {
       Sbar_DrawNum(
         24,
         0,
-        _cl.stats[STAT_ARMOR],
+        cl.stats[STAT_ARMOR],
         3,
-        _cl.stats[STAT_ARMOR] <= 25 ? 1 : 0,
+        cl.stats[STAT_ARMOR] <= 25 ? 1 : 0,
       );
       const pic = Sbar_ArmorPic();
       if (pic !== null) Sbar_DrawPic(0, 0, pic);
@@ -1582,9 +1611,9 @@ export function Sbar_Draw() {
     Sbar_DrawNum(
       136,
       0,
-      _cl.stats[STAT_HEALTH],
+      cl.stats[STAT_HEALTH],
       3,
-      _cl.stats[STAT_HEALTH] <= 25 ? 1 : 0,
+      cl.stats[STAT_HEALTH] <= 25 ? 1 : 0,
     );
 
     // ammo icon
@@ -1595,20 +1624,20 @@ export function Sbar_Draw() {
     Sbar_DrawNum(
       248,
       0,
-      _cl.stats[STAT_AMMO],
+      cl.stats[STAT_AMMO],
       3,
-      _cl.stats[STAT_AMMO] <= 10 ? 1 : 0,
+      cl.stats[STAT_AMMO] <= 10 ? 1 : 0,
     );
   }
 
   if (_vid.width > 320) {
-    if (_cl.gametype === GAME_DEATHMATCH) {
+    if (cl.gametype === GAME_DEATHMATCH) {
       Sbar_MiniDeathmatchOverlay();
     }
   }
 
   // Draw ping in deathmatch
-  if (_cl.gametype === GAME_DEATHMATCH) {
+  if (cl.gametype === GAME_DEATHMATCH) {
     Sbar_DrawPing();
   }
 }
@@ -1622,11 +1651,9 @@ export function Sbar_Draw() {
  * that reads the reply: about 12 ms at a 72 Hz send rate and 60 fps.
  */
 function Sbar_DrawPing() {
-  if (_Draw_Character == null) return;
-
-  let pingMs = CL_GetDisplayPing(realtime);
+  let pingMs = CL_GetDisplayPing(host_timing.realtime);
   if (pingMs === -1) {
-    pingMs = _cl.stats[STAT_PING];
+    pingMs = cl.stats[STAT_PING];
   }
   const str = pingMs + "ms";
 
@@ -1635,17 +1662,15 @@ function Sbar_DrawPing() {
   const y = 8;
 
   for (let i = 0; i < str.length; i++) {
-    _Draw_Character(x + i * 8, y, str.charCodeAt(i));
+    qc_services.Draw_Character(x + i * 8, y, str.charCodeAt(i));
   }
 }
 
 function Sbar_DeathmatchOverlay() {
-  if (_Draw_Character == null || _Draw_Fill == null) return;
-
-  const pic = _Draw_CachePic != null ? _Draw_CachePic("gfx/ranking.lmp") : null;
+  const pic = qc_services.Draw_CachePic("gfx/ranking.lmp");
   if (pic != null) {
     // M_DrawPic centers on 320x200
-    _Draw_Pic(
+    qc_services.Draw_Pic(
       ((320 - pic.width) / 2) + ((_vid.width - 320) >> 1),
       8 + ((_vid.height - 200) >> 1),
       pic,
@@ -1662,7 +1687,7 @@ function Sbar_DeathmatchOverlay() {
   let y = 40;
   for (let i = 0; i < l; i++) {
     const k = fragsort[i];
-    const s = _cl.scores[k];
+    const s = cl.scores[k];
     if (s == null || s.name == null || s.name.length === 0) {
       continue;
     }
@@ -1673,24 +1698,24 @@ function Sbar_DeathmatchOverlay() {
     top = Sbar_ColorForMap(top);
     bottom = Sbar_ColorForMap(bottom);
 
-    _Draw_Fill(x, y, 40, 4, top);
-    _Draw_Fill(x, y + 4, 40, 4, bottom);
+    qc_services.Draw_Fill(x, y, 40, 4, top);
+    qc_services.Draw_Fill(x, y + 4, 40, 4, bottom);
 
     // draw number
     const f = s.frags;
     const num = String(f).padStart(3, " ");
 
-    _Draw_Character(x + 8, y, num.charCodeAt(0));
-    _Draw_Character(x + 16, y, num.charCodeAt(1));
-    _Draw_Character(x + 24, y, num.charCodeAt(2));
+    qc_services.Draw_Character(x + 8, y, num.charCodeAt(0));
+    qc_services.Draw_Character(x + 16, y, num.charCodeAt(1));
+    qc_services.Draw_Character(x + 24, y, num.charCodeAt(2));
 
-    if (k === _cl.viewentity - 1) {
-      _Draw_Character(x - 8, y, 12);
+    if (k === cl.viewentity - 1) {
+      qc_services.Draw_Character(x - 8, y, 12);
     }
 
     // draw name
     for (let j = 0; j < s.name.length; j++) {
-      _Draw_Character(x + 64 + j * 8, y, s.name.charCodeAt(j));
+      qc_services.Draw_Character(x + 64 + j * 8, y, s.name.charCodeAt(j));
     }
 
     y += 10;
@@ -1698,18 +1723,16 @@ function Sbar_DeathmatchOverlay() {
 }
 
 export function Sbar_MiniDeathmatchOverlay() {
-  if (_vid.width < 512 || sb_lines === 0) {
+  if (_vid.width < 512 || sbar_state.sb_lines === 0) {
     return;
   }
-
-  if (_Draw_Character == null || _Draw_Fill == null) return;
 
   // scores
   Sbar_SortFrags();
 
   // draw the text
-  let y = _vid.height - sb_lines;
-  const numlines = Math.floor(sb_lines / 8);
+  let y = _vid.height - sbar_state.sb_lines;
+  const numlines = Math.floor(sbar_state.sb_lines / 8);
   if (numlines < 3) {
     return;
   }
@@ -1717,7 +1740,7 @@ export function Sbar_MiniDeathmatchOverlay() {
   // find us
   let i;
   for (i = 0; i < scoreboardlines; i++) {
-    if (fragsort[i] === _cl.viewentity - 1) {
+    if (fragsort[i] === cl.viewentity - 1) {
       break;
     }
   }
@@ -1739,7 +1762,7 @@ export function Sbar_MiniDeathmatchOverlay() {
   const x = 324;
   for (; i < scoreboardlines && y < _vid.height - 8; i++) {
     const k = fragsort[i];
-    const s = _cl.scores[k];
+    const s = cl.scores[k];
     if (s == null || s.name == null || s.name.length === 0) {
       continue;
     }
@@ -1750,25 +1773,25 @@ export function Sbar_MiniDeathmatchOverlay() {
     top = Sbar_ColorForMap(top);
     bottom = Sbar_ColorForMap(bottom);
 
-    _Draw_Fill(x, y + 1, 40, 3, top);
-    _Draw_Fill(x, y + 4, 40, 4, bottom);
+    qc_services.Draw_Fill(x, y + 1, 40, 3, top);
+    qc_services.Draw_Fill(x, y + 4, 40, 4, bottom);
 
     // draw number
     const f = s.frags;
     const num = String(f).padStart(3, " ");
 
-    _Draw_Character(x + 8, y, num.charCodeAt(0));
-    _Draw_Character(x + 16, y, num.charCodeAt(1));
-    _Draw_Character(x + 24, y, num.charCodeAt(2));
+    qc_services.Draw_Character(x + 8, y, num.charCodeAt(0));
+    qc_services.Draw_Character(x + 16, y, num.charCodeAt(1));
+    qc_services.Draw_Character(x + 24, y, num.charCodeAt(2));
 
-    if (k === _cl.viewentity - 1) {
-      _Draw_Character(x, y, 16);
-      _Draw_Character(x + 32, y, 17);
+    if (k === cl.viewentity - 1) {
+      qc_services.Draw_Character(x, y, 16);
+      qc_services.Draw_Character(x + 32, y, 17);
     }
 
     // draw name
     for (let j = 0; j < s.name.length; j++) {
-      _Draw_Character(x + 48 + j * 8, y, s.name.charCodeAt(j));
+      qc_services.Draw_Character(x + 48 + j * 8, y, s.name.charCodeAt(j));
     }
 
     y += 8;
@@ -1777,8 +1800,6 @@ export function Sbar_MiniDeathmatchOverlay() {
 
 /** Draw large numbers for intermission screen */
 function Sbar_IntermissionNumber(x, y, num, digits, color) {
-  if (!_Draw_TransPic) return;
-
   const str = String(Math.abs(num));
   let ptr = 0;
 
@@ -1799,16 +1820,14 @@ function Sbar_IntermissionNumber(x, y, num, digits, color) {
     }
 
     if (sb_nums[color] && sb_nums[color][frame]) {
-      _Draw_TransPic(x, y, sb_nums[color][frame]);
+      qc_services.Draw_TransPic(x, y, sb_nums[color][frame]);
     }
     x += 24;
   }
 }
 
 export function Sbar_IntermissionOverlay() {
-  if (!_Draw_TransPic || !_Draw_CachePic) return;
-
-  if (_cl.gametype === GAME_DEATHMATCH) {
+  if (cl.gametype === GAME_DEATHMATCH) {
     Sbar_DeathmatchOverlay();
     return;
   }
@@ -1819,45 +1838,49 @@ export function Sbar_IntermissionOverlay() {
   const xofs = (_vid.width - 320) >> 1;
   const yofs = (_vid.height - 200) >> 1;
 
-  const pic_complete = _Draw_CachePic("gfx/complete.lmp");
+  const pic_complete = qc_services.Draw_CachePic("gfx/complete.lmp");
   if (pic_complete) {
-    _Draw_Pic(xofs + 64, yofs + 24, pic_complete);
+    qc_services.Draw_Pic(xofs + 64, yofs + 24, pic_complete);
   }
 
-  const pic_inter = _Draw_CachePic("gfx/inter.lmp");
+  const pic_inter = qc_services.Draw_CachePic("gfx/inter.lmp");
   if (pic_inter) {
-    _Draw_TransPic(xofs + 0, yofs + 56, pic_inter);
+    qc_services.Draw_TransPic(xofs + 0, yofs + 56, pic_inter);
   }
 
   // time
-  const dig = Math.floor(_cl.completed_time / 60);
+  const dig = Math.floor(cl.completed_time / 60);
   Sbar_IntermissionNumber(xofs + 160, yofs + 64, dig, 3, 0);
-  const num = Math.floor(_cl.completed_time) - dig * 60;
+  const num = Math.floor(cl.completed_time) - dig * 60;
   if (sb_colon) {
-    _Draw_TransPic(xofs + 234, yofs + 64, sb_colon);
+    qc_services.Draw_TransPic(xofs + 234, yofs + 64, sb_colon);
   }
   if (sb_nums[0][Math.floor(num / 10)]) {
-    _Draw_TransPic(xofs + 246, yofs + 64, sb_nums[0][Math.floor(num / 10)]);
+    qc_services.Draw_TransPic(
+      xofs + 246,
+      yofs + 64,
+      sb_nums[0][Math.floor(num / 10)],
+    );
   }
   if (sb_nums[0][num % 10]) {
-    _Draw_TransPic(xofs + 266, yofs + 64, sb_nums[0][num % 10]);
+    qc_services.Draw_TransPic(xofs + 266, yofs + 64, sb_nums[0][num % 10]);
   }
 
   // secrets
   Sbar_IntermissionNumber(
     xofs + 160,
     yofs + 104,
-    _cl.stats[STAT_SECRETS],
+    cl.stats[STAT_SECRETS],
     3,
     0,
   );
   if (sb_slash) {
-    _Draw_TransPic(xofs + 232, yofs + 104, sb_slash);
+    qc_services.Draw_TransPic(xofs + 232, yofs + 104, sb_slash);
   }
   Sbar_IntermissionNumber(
     xofs + 240,
     yofs + 104,
-    _cl.stats[STAT_TOTALSECRETS],
+    cl.stats[STAT_TOTALSECRETS],
     3,
     0,
   );
@@ -1866,28 +1889,26 @@ export function Sbar_IntermissionOverlay() {
   Sbar_IntermissionNumber(
     xofs + 160,
     yofs + 144,
-    _cl.stats[STAT_MONSTERS],
+    cl.stats[STAT_MONSTERS],
     3,
     0,
   );
   if (sb_slash) {
-    _Draw_TransPic(xofs + 232, yofs + 144, sb_slash);
+    qc_services.Draw_TransPic(xofs + 232, yofs + 144, sb_slash);
   }
   Sbar_IntermissionNumber(
     xofs + 240,
     yofs + 144,
-    _cl.stats[STAT_TOTALMONSTERS],
+    cl.stats[STAT_TOTALMONSTERS],
     3,
     0,
   );
 }
 
 export function Sbar_FinaleOverlay() {
-  if (!_Draw_TransPic || !_Draw_CachePic) return;
-
-  const pic = _Draw_CachePic("gfx/finale.lmp");
+  const pic = qc_services.Draw_CachePic("gfx/finale.lmp");
   if (pic) {
-    _Draw_TransPic((_vid.width - pic.width) / 2, 16, pic);
+    qc_services.Draw_TransPic((_vid.width - pic.width) / 2, 16, pic);
   }
 }
 

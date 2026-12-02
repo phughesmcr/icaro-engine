@@ -1,7 +1,7 @@
 // HUD ping measured on the client (CL_CalcPing / CL_GetDisplayPing), the
 // QW way: senttime of a command to the arrival of the transport ack for it.
 
-import { realtime } from "../src/games/quake/host.js";
+import "../src/games/quake/host.js";
 import {
   CL_AcknowledgeCommand,
   CL_AcknowledgeTransportSequence,
@@ -11,6 +11,7 @@ import {
   CL_ResetPrediction,
   CL_StoreCommand,
 } from "../src/games/quake/cl_pred.js";
+import { host_timing } from "../src/games/quake/host_state.ts";
 
 function idleCmd() {
   return {
@@ -34,9 +35,9 @@ Deno.test("CL_CalcPing: averages senttime to transport ack, QW SV_CalcPing style
   try {
     const cmd = idleCmd();
     // realtime is the ack's arrival time
-    CL_StoreCommand(cmd, realtime - 0.050, 10); // sequence 0
-    CL_StoreCommand(cmd, realtime - 0.040, 11); // sequence 1
-    CL_StoreCommand(cmd, realtime - 0.030, 12); // sequence 2
+    CL_StoreCommand(cmd, host_timing.realtime - 0.050, 10); // sequence 0
+    CL_StoreCommand(cmd, host_timing.realtime - 0.040, 11); // sequence 1
+    CL_StoreCommand(cmd, host_timing.realtime - 0.030, 12); // sequence 2
     assertEquals(CL_CalcPing(), -1, "no ack yet");
 
     // The ack names packet 11: command 1 is the newest it covers
@@ -46,18 +47,22 @@ Deno.test("CL_CalcPing: averages senttime to transport ack, QW SV_CalcPing style
       -1,
       "command 0 was superseded, never stamped",
     );
-    assertEquals(CL_GetFrame(1).receivedtime, realtime, "command 1 stamped");
+    assertEquals(
+      CL_GetFrame(1).receivedtime,
+      host_timing.realtime,
+      "command 1 stamped",
+    );
     assertEquals(CL_CalcPing(), 40, "one sample");
 
     // A later datagram acking the same packet doesn't restamp it
-    CL_GetFrame(1).receivedtime = realtime - 0.001;
+    CL_GetFrame(1).receivedtime = host_timing.realtime - 0.001;
     CL_AcknowledgeTransportSequence(11);
     assertEquals(
       CL_GetFrame(1).receivedtime,
-      realtime - 0.001,
+      host_timing.realtime - 0.001,
       "not restamped",
     );
-    CL_GetFrame(1).receivedtime = realtime;
+    CL_GetFrame(1).receivedtime = host_timing.realtime;
 
     CL_AcknowledgeTransportSequence(12);
     assertEquals(CL_CalcPing(), 35, "average of 40 and 30 ms");
@@ -70,13 +75,13 @@ Deno.test("CL_CalcPing: QW odd-latency samples are ignored", () => {
   CL_ResetPrediction();
   try {
     const cmd = idleCmd();
-    CL_StoreCommand(cmd, realtime - 2, 0); // sequence 0 counts as acknowledged
-    CL_StoreCommand(cmd, realtime - 1.5, 1);
+    CL_StoreCommand(cmd, host_timing.realtime - 2, 0); // sequence 0 counts as acknowledged
+    CL_StoreCommand(cmd, host_timing.realtime - 1.5, 1);
     CL_AcknowledgeTransportSequence(1);
-    assertEquals(CL_GetFrame(1).receivedtime, realtime, "stamped");
+    assertEquals(CL_GetFrame(1).receivedtime, host_timing.realtime, "stamped");
     assertEquals(CL_CalcPing(), -1, "over 1 s is dropped");
 
-    CL_StoreCommand(cmd, realtime - 0.020, 2);
+    CL_StoreCommand(cmd, host_timing.realtime - 0.020, 2);
     CL_AcknowledgeTransportSequence(2);
     assertEquals(CL_CalcPing(), 20, "only the sane sample");
   } finally {
@@ -90,8 +95,8 @@ Deno.test("CL_CalcPing: the guessed-ack fallback gives no sample", () => {
   CL_ResetPrediction();
   try {
     const cmd = idleCmd();
-    CL_StoreCommand(cmd, realtime - 0.2, -1);
-    CL_StoreCommand(cmd, realtime - 0.1, -1);
+    CL_StoreCommand(cmd, host_timing.realtime - 0.2, -1);
+    CL_StoreCommand(cmd, host_timing.realtime - 0.1, -1);
     CL_AcknowledgeCommand(1);
     assertEquals(CL_GetFrame(1).sequence, 1, "command 1 stored");
 
@@ -106,8 +111,8 @@ Deno.test("CL_ResetPrediction clears the measurement and the HUD value", () => {
   CL_ResetPrediction();
   try {
     // sequence 0 counts as acknowledged from the start
-    CL_StoreCommand(idleCmd(), realtime - 0.025, 0);
-    CL_StoreCommand(idleCmd(), realtime - 0.025, 1);
+    CL_StoreCommand(idleCmd(), host_timing.realtime - 0.025, 0);
+    CL_StoreCommand(idleCmd(), host_timing.realtime - 0.025, 1);
     CL_AcknowledgeTransportSequence(1);
     assertEquals(CL_GetDisplayPing(10), 25, "measured");
 

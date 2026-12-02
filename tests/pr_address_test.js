@@ -1,40 +1,23 @@
-import { PR_ExecuteProgram, PR_SetHostError } from "../src/core/pr_exec.js";
+import { PR_ExecuteProgram } from "../src/core/pr_exec.js";
+import { server_context } from "../src/core/server_context.ts";
 import { OP_ADDRESS, OP_DONE } from "../src/core/pr_comp.js";
-import { ss_active, ss_loading } from "../src/games/quake/server.js";
-import {
-  pr_functions,
-  pr_globals_float,
-  pr_globals_int,
-  PR_SetFunctions,
-  PR_SetGlobalsFloat,
-  PR_SetGlobalsInt,
-  PR_SetProgs,
-  PR_SetStatements,
-  PR_SetStringsData,
-  PR_SetSV,
-  PR_SetTrace,
-  PR_SetXFunction,
-  PR_SetXStatement,
-  pr_statements,
-  pr_strings_data,
-  pr_trace,
-  pr_xfunction,
-  pr_xstatement,
-  progs,
-  sv,
-} from "../src/core/progs.js";
+import { ss_active, ss_loading } from "../src/games/quake/server.ts";
+import { PR_SetStatements, PR_SetStringsData } from "../src/core/progs.js";
+import { qcvm } from "../src/core/progs_state.ts";
+import { TP_InitPrEdict } from "./pr_bind.js";
 
 Deno.test("OP_ADDRESS rejects assignments to the active world entity", () => {
-  const oldProgs = progs;
-  const oldFunctions = pr_functions;
-  const oldStringsData = pr_strings_data;
-  const oldStatements = pr_statements;
-  const oldGlobalsFloat = pr_globals_float;
-  const oldGlobalsInt = pr_globals_int;
-  const oldTrace = pr_trace;
-  const oldXFunction = pr_xfunction;
-  const oldXStatement = pr_xstatement;
-  const oldSV = sv;
+  const oldProgs = qcvm.progs;
+  const oldFunctions = qcvm.pr_functions;
+  const oldStringsData = qcvm.pr_strings_data;
+  const oldStatements = qcvm.pr_statements;
+  const oldGlobalsFloat = qcvm.pr_globals_float;
+  const oldGlobalsInt = qcvm.pr_globals_int;
+  const oldTrace = qcvm.pr_trace;
+  const oldXFunction = qcvm.pr_xfunction;
+  const oldXStatement = qcvm.pr_xstatement;
+  const oldSV = server_context.sv;
+  const restorePrEdict = TP_InitPrEdict();
 
   const globalsBuffer = new ArrayBuffer(64 * 4);
   const globalsFloat = new Float32Array(globalsBuffer);
@@ -60,16 +43,16 @@ Deno.test("OP_ADDRESS rejects assignments to the active world entity", () => {
   globalsInt[fieldGlobal] = 7;
 
   try {
-    PR_SetProgs({ numfunctions: 2 });
-    PR_SetFunctions([null, testFunction]);
+    qcvm.progs = { numfunctions: 2 };
+    qcvm.pr_functions = [null, testFunction];
     PR_SetStringsData(new Uint8Array([0]));
     PR_SetStatements([
       { op: OP_ADDRESS, a: entityGlobal, b: fieldGlobal, c: addressGlobal },
       { op: OP_DONE, a: 0, b: 0, c: 0 },
     ]);
-    PR_SetGlobalsFloat(globalsFloat);
-    PR_SetGlobalsInt(globalsInt);
-    PR_SetSV(server);
+    qcvm.pr_globals_float = globalsFloat;
+    qcvm.pr_globals_int = globalsInt;
+    server_context.sv = server;
 
     PR_ExecuteProgram(1);
     if (globalsInt[addressGlobal] !== 7) {
@@ -89,17 +72,18 @@ Deno.test("OP_ADDRESS rejects assignments to the active world entity", () => {
     const sentinel = new Error("Host_Error sentinel");
     let hostMessage = null;
     let caught = null;
-    const oldHostError = PR_SetHostError((message) => {
+    const oldHostError = server_context.Host_Error;
+    server_context.Host_Error = (message) => {
       hostMessage = message;
       throw sentinel;
-    });
+    };
 
     try {
       PR_ExecuteProgram(1);
     } catch (error) {
       caught = error;
     } finally {
-      PR_SetHostError(oldHostError);
+      server_context.Host_Error = oldHostError;
     }
 
     if (caught !== sentinel) {
@@ -112,15 +96,16 @@ Deno.test("OP_ADDRESS rejects assignments to the active world entity", () => {
       throw new Error("active world address was written before the error");
     }
   } finally {
-    PR_SetProgs(oldProgs);
-    PR_SetFunctions(oldFunctions);
+    qcvm.progs = oldProgs;
+    qcvm.pr_functions = oldFunctions;
     PR_SetStringsData(oldStringsData);
     PR_SetStatements(oldStatements);
-    PR_SetGlobalsFloat(oldGlobalsFloat);
-    PR_SetGlobalsInt(oldGlobalsInt);
-    PR_SetTrace(oldTrace);
-    PR_SetXFunction(oldXFunction);
-    PR_SetXStatement(oldXStatement);
-    PR_SetSV(oldSV);
+    qcvm.pr_globals_float = oldGlobalsFloat;
+    qcvm.pr_globals_int = oldGlobalsInt;
+    qcvm.pr_trace = oldTrace;
+    qcvm.pr_xfunction = oldXFunction;
+    qcvm.pr_xstatement = oldXStatement;
+    server_context.sv = oldSV;
+    restorePrEdict();
   }
 });

@@ -21,6 +21,7 @@ import {
 import { COM_InitArgv, LOC_Init } from "../../src/core/common.js";
 import { Cbuf_Init, Cmd_Init } from "../../src/core/cmd.js";
 import { Host_InitCommands } from "../../src/games/quake/host_cmd.js";
+import { quakeGame } from "../../src/games/quake/game.js";
 import {
   campaign,
   coop,
@@ -37,9 +38,9 @@ import {
   SV_Init,
   SV_SpawnServer,
 } from "../../src/games/quake/sv_main.js";
-import { SV_Physics, SV_SetFrametime } from "../../src/games/quake/sv_phys.js";
+import { SV_Physics } from "../../src/games/quake/sv_phys.js";
 import { SV_Move } from "../../src/games/quake/world.js";
-import { sv } from "../../src/games/quake/server.js";
+import { sv } from "../../src/games/quake/server.ts";
 import { Mod_Init, R_InitTextures } from "../../src/core/gl_model.js";
 import { ca_dedicated, cls } from "../../src/games/quake/client.js";
 import {
@@ -48,6 +49,7 @@ import {
   GD_ID1_DIR,
   GD_PAK_PATH,
 } from "../../server/game_data.js";
+import { host_timing } from "../../src/games/quake/host_state.ts";
 
 const args = Deno.args;
 function arg(name, def) {
@@ -97,9 +99,9 @@ console.log = () => {};
 COM_InitArgv(["bench", ...gameFlags]);
 Memory_Init();
 Cbuf_Init();
-Cmd_Init();
-Host_InitCommands();
-PR_Init();
+Cmd_Init(quakeGame.defaultCfg);
+Host_InitCommands(quakeGame);
+PR_Init(quakeGame.progs);
 Mod_Init();
 R_InitTextures();
 SV_Init();
@@ -170,7 +172,7 @@ for (const map of MAPS) {
       throw new Error("could not spawn " + map);
     }
 
-    SV_SetFrametime(0.1);
+    host_timing.host_frametime = 0.1;
     t = performance.now();
     for (let f = 0; f < FRAMES; f++) {
       SV_ClearDatagram();

@@ -2,16 +2,10 @@
 
 import { Con_Printf, SZ_Clear, SZ_Write } from "./common.js";
 import { Sys_Error } from "../platform/sys.ts";
-import {
-  hostcache,
-  net_activeconnections,
-  net_driverlevel,
-  NET_MAXMESSAGE,
-  net_message,
-  net_server,
-  set_hostCacheCount,
-} from "./net.js";
-import { hostname, NET_NewQSocket } from "./net_main.js";
+import { hostcache, hostname, NET_MAXMESSAGE, net_message } from "./net.js";
+import { net_state } from "./net_state.ts";
+import { server_context } from "./server_context.ts";
+import { NET_NewQSocket } from "./net_qsocket.js";
 
 let localconnectpending = false;
 let loop_client = null;
@@ -47,21 +41,21 @@ export function Loop_Listen(_state) {
 }
 
 export function Loop_SearchForHosts(_xmit) {
-  const { sv, svs } = net_server;
+  const { sv, svs } = server_context;
   if (sv === null || !sv.active) {
     return;
   }
 
-  set_hostCacheCount(1);
+  net_state.hostCacheCount = 1;
   if (hostname.string === "UNNAMED") {
     hostcache[0].name = "local";
   } else {
     hostcache[0].name = hostname.string;
   }
   hostcache[0].map = sv.name;
-  hostcache[0].users = net_activeconnections;
+  hostcache[0].users = net_state.net_activeconnections;
   hostcache[0].maxusers = svs !== null ? svs.maxclients : 0;
-  hostcache[0].driver = net_driverlevel;
+  hostcache[0].driver = net_state.net_driverlevel;
   hostcache[0].cname = "local";
 }
 

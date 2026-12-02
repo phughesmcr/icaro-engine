@@ -3,10 +3,13 @@
 // returns null when it is too small to split.
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/core/gl_rsurf.js");
+await import("../src/render/gl_rsurf.js");
 const gl_model = await import("../src/core/gl_model.js");
+const { model_state } = await import("../src/core/model_state.ts");
 const bspfile = await import("../src/core/bspfile.ts");
 const { COM_AddPack } = await import("../src/core/pak.js");
+const { TR_BindClient } = await import("./render_bind.js");
+TR_BindClient();
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {
@@ -99,17 +102,23 @@ function loadSkyBsp(name, width, height) {
 
 Deno.test("a sky texture of another size is split at its own size", () => {
   loadSkyBsp("maps/__sky_wide.bsp", 512, 64);
-  if (gl_model.solidskytexture === null || gl_model.alphaskytexture === null) {
+  if (
+    model_state.solidskytexture === null || model_state.alphaskytexture === null
+  ) {
     throw new Error("no sky textures");
   }
   assertEqual(
-    gl_model.solidskytexture.image.width,
+    model_state.solidskytexture.image.width,
     256,
     "solid layer is the right half",
   );
-  assertEqual(gl_model.solidskytexture.image.height, 64, "solid layer height");
   assertEqual(
-    gl_model.alphaskytexture.image.width,
+    model_state.solidskytexture.image.height,
+    64,
+    "solid layer height",
+  );
+  assertEqual(
+    model_state.alphaskytexture.image.width,
     256,
     "alpha layer is the left half",
   );
@@ -117,12 +126,12 @@ Deno.test("a sky texture of another size is split at its own size", () => {
 
 Deno.test("a sky texture too small to split loads no sky", () => {
   loadSkyBsp("maps/__sky_ok.bsp", 256, 128);
-  if (gl_model.solidskytexture === null) {
+  if (model_state.solidskytexture === null) {
     throw new Error("the 256 x 128 sky did not load");
   }
 
   gl_model.Mod_ClearAll(); // as Host_ClearMemory does before each map
   loadSkyBsp("maps/__sky_tiny.bsp", 1, 16);
-  assertEqual(gl_model.solidskytexture, null, "no solid sky");
-  assertEqual(gl_model.alphaskytexture, null, "no alpha sky");
+  assertEqual(model_state.solidskytexture, null, "no solid sky");
+  assertEqual(model_state.alphaskytexture, null, "no alpha sky");
 });

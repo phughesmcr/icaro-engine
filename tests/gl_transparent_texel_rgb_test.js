@@ -2,10 +2,12 @@
 // transparent texel (palette 255 with alpha on) keeps the palette's RGB and
 // gets alpha 0 instead of black (TEX-2, gl_model.js half).
 
-await import("../src/core/gl_rsurf.js");
+await import("../src/render/gl_rsurf.js");
 
 const gl_model = await import("../src/core/gl_model.js");
 const { d_8to24table } = await import("../src/platform/browser/vid.js");
+const { TR_BindClient } = await import("./render_bind.js");
+TR_BindClient();
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

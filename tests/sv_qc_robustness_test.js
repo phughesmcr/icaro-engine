@@ -4,6 +4,7 @@
 // to Con_DPrintf, and SV_Move keeps C's by-value trace semantics.
 
 import * as common from "../src/core/common.js";
+import { server_context } from "../src/core/server_context.ts";
 import { CONTENTS_EMPTY } from "../src/core/bspfile.ts";
 import { PR_InitBuiltins } from "../src/games/quake/pr_cmds.js";
 import {
@@ -24,41 +25,17 @@ import {
   ED_ParseEpair,
   PR_AllocEdicts,
 } from "../src/core/pr_edict.js";
-import { PR_ExecuteProgram, PR_SetHostError } from "../src/core/pr_exec.js";
-import {
-  pr_builtins,
-  pr_fielddefs,
-  pr_functions,
-  pr_global_struct,
-  pr_globals_float,
-  pr_globals_int,
-  pr_numbuiltins,
-  PR_SetBuiltins,
-  PR_SetFieldDefs,
-  PR_SetFunctions,
-  PR_SetGlobalsFloat,
-  PR_SetGlobalsInt,
-  PR_SetGlobalStruct,
-  PR_SetProgs,
-  PR_SetStatements,
-  PR_SetStringsData,
-  PR_SetSV,
-  PR_SetXFunction,
-  PR_SetXStatement,
-  pr_statements,
-  pr_strings_data,
-  pr_xfunction,
-  pr_xstatement,
-  progs,
-  sv as progs_sv,
-} from "../src/core/progs.js";
-import { SOLID_BBOX, ss_active, sv } from "../src/games/quake/server.js";
+import { PR_ExecuteProgram } from "../src/core/pr_exec.js";
+import { PR_SetStatements, PR_SetStringsData } from "../src/core/progs.js";
+import { SOLID_BBOX, ss_active, sv } from "../src/games/quake/server.ts";
 import {
   MOVE_NORMAL,
   SV_ClearWorld,
   SV_LinkEdict,
   SV_Move,
 } from "../src/games/quake/world.js";
+import { qcvm } from "../src/core/progs_state.ts";
+import { TP_InitPrEdict } from "./pr_bind.js";
 
 const PF_OBJERROR = 11;
 
@@ -82,36 +59,39 @@ common.Con_SetPrintFunctions(
 // Saves the VM and server state a test changes; returns a restore function.
 function saveVM() {
   const saved = {
-    progs,
-    pr_builtins,
-    pr_numbuiltins,
-    pr_fielddefs,
-    pr_functions,
-    pr_global_struct,
-    pr_globals_float,
-    pr_globals_int,
-    pr_statements,
-    pr_strings_data,
-    pr_xfunction,
-    pr_xstatement,
-    progs_sv,
+    progs: qcvm.progs,
+    pr_builtins: qcvm.pr_builtins,
+    pr_numbuiltins: qcvm.pr_numbuiltins,
+    pr_fielddefs: qcvm.pr_fielddefs,
+    pr_functions: qcvm.pr_functions,
+    pr_global_struct: qcvm.pr_global_struct,
+    pr_globals_float: qcvm.pr_globals_float,
+    pr_globals_int: qcvm.pr_globals_int,
+    pr_statements: qcvm.pr_statements,
+    pr_strings_data: qcvm.pr_strings_data,
+    pr_xfunction: qcvm.pr_xfunction,
+    pr_xstatement: qcvm.pr_xstatement,
+    progs_sv: server_context.sv,
     svFields: Object.assign({}, sv),
   };
+  const restorePrEdict = TP_InitPrEdict();
 
   return () => {
-    PR_SetProgs(saved.progs);
-    PR_SetBuiltins(saved.pr_builtins, saved.pr_numbuiltins);
-    PR_SetFieldDefs(saved.pr_fielddefs);
-    PR_SetFunctions(saved.pr_functions);
-    PR_SetGlobalStruct(saved.pr_global_struct);
-    PR_SetGlobalsFloat(saved.pr_globals_float);
-    PR_SetGlobalsInt(saved.pr_globals_int);
+    restorePrEdict();
+    qcvm.progs = saved.progs;
+    qcvm.pr_builtins = saved.pr_builtins;
+    qcvm.pr_numbuiltins = saved.pr_numbuiltins;
+    qcvm.pr_fielddefs = saved.pr_fielddefs;
+    qcvm.pr_functions = saved.pr_functions;
+    qcvm.pr_global_struct = saved.pr_global_struct;
+    qcvm.pr_globals_float = saved.pr_globals_float;
+    qcvm.pr_globals_int = saved.pr_globals_int;
     PR_SetStatements(saved.pr_statements);
     PR_SetStringsData(saved.pr_strings_data);
-    PR_SetXFunction(saved.pr_xfunction);
-    PR_SetXStatement(saved.pr_xstatement);
+    qcvm.pr_xfunction = saved.pr_xfunction;
+    qcvm.pr_xstatement = saved.pr_xstatement;
     Object.assign(sv, saved.svFields);
-    PR_SetSV(saved.progs_sv);
+    server_context.sv = saved.progs_sv;
   };
 }
 
@@ -138,14 +118,14 @@ function setupWorld(numEdicts) {
   sv.models[1] = worldmodel;
   sv.worldmodel = worldmodel;
   sv.time = 1;
-  PR_SetSV(sv);
+  server_context.sv = sv;
   SV_ClearWorld();
 }
 
 function setupGlobals() {
   const buffer = new ArrayBuffer(128 * 4);
-  PR_SetGlobalsFloat(new Float32Array(buffer));
-  PR_SetGlobalsInt(new Int32Array(buffer));
+  qcvm.pr_globals_float = new Float32Array(buffer);
+  qcvm.pr_globals_int = new Int32Array(buffer);
   PR_SetStringsData(new TextEncoder().encode("\0test_fn\0"));
 }
 
@@ -153,10 +133,11 @@ function setupGlobals() {
 function hostErrorOf(action) {
   const sentinel = new Error("Host_Error sentinel");
   let message = null;
-  const old = PR_SetHostError((m) => {
+  const old = server_context.Host_Error;
+  server_context.Host_Error = (m) => {
     message = m;
     throw sentinel;
-  });
+  };
 
   try {
     action();
@@ -165,7 +146,7 @@ function hostErrorOf(action) {
       throw e;
     }
   } finally {
-    PR_SetHostError(old);
+    server_context.Host_Error = old;
   }
 
   return message;
@@ -190,14 +171,14 @@ Deno.test("PF_objerror frees self without ending the level", () => {
   try {
     setupWorld(4);
     setupGlobals();
-    PR_SetProgs({ numfielddefs: 0, numfunctions: 2 });
-    PR_SetFieldDefs([]);
-    PR_SetGlobalStruct({ self: 2 });
-    PR_SetXFunction(makeFunction(0));
+    qcvm.progs = { numfielddefs: 0, numfunctions: 2 };
+    qcvm.pr_fielddefs = [];
+    qcvm.pr_global_struct = { self: 2 };
+    qcvm.pr_xfunction = makeFunction(0);
     PR_InitBuiltins();
-    pr_globals_int[OFS_PARM0] = 1; // "test_fn"
+    qcvm.pr_globals_int[OFS_PARM0] = 1; // "test_fn"
 
-    const message = hostErrorOf(() => pr_builtins[PF_OBJERROR]());
+    const message = hostErrorOf(() => qcvm.pr_builtins[PF_OBJERROR]());
     assertEqual(message, null, "objerror raised Host_Error");
     assertEqual(sv.edicts[2].free, true, "self freed");
   } finally {
@@ -232,8 +213,8 @@ Deno.test("ED_FieldAtOfs skips the null fielddef and finds .modelindex at offset
     const nullDef = { type: 0, ofs: 0, s_name: 0 };
     const modelindex = { type: ev_float, ofs: 0, s_name: 1 };
     const origin = { type: ev_float, ofs: 1, s_name: 2 };
-    PR_SetProgs({ numfielddefs: 3 });
-    PR_SetFieldDefs([nullDef, modelindex, origin]);
+    qcvm.progs = { numfielddefs: 3 };
+    qcvm.pr_fielddefs = [nullDef, modelindex, origin];
 
     assertEqual(ED_FieldAtOfs(0), modelindex, "offset 0");
     assertEqual(ED_FieldAtOfs(1), origin, "offset 1");
@@ -249,12 +230,12 @@ Deno.test("ED_ParseEdict reports unknown keys only to developers, and never sky,
   try {
     setupWorld(2);
     PR_SetStringsData(new TextEncoder().encode("\0classname\0"));
-    PR_SetProgs({ numfielddefs: 2 });
-    PR_SetFieldDefs([{ type: 0, ofs: 0, s_name: 0 }, {
+    qcvm.progs = { numfielddefs: 2 };
+    qcvm.pr_fielddefs = [{ type: 0, ofs: 0, s_name: 0 }, {
       type: ev_string,
       ofs: 3,
       s_name: 1,
-    }]);
+    }];
 
     printed.length = 0;
     dprinted.length = 0;
@@ -281,10 +262,10 @@ Deno.test("A bad edict number in an edict opcode is a PR_RunError, not a TypeErr
   try {
     setupWorld(4);
     setupGlobals();
-    PR_SetGlobalStruct({ self: 0, time: 0 });
+    qcvm.pr_global_struct = { self: 0, time: 0 };
     sv.state = ss_active;
-    PR_SetFunctions([null, makeFunction(0)]);
-    PR_SetProgs({ numfunctions: 2 });
+    qcvm.pr_functions = [null, makeFunction(0)];
+    qcvm.progs = { numfunctions: 2 };
 
     const ENT = 40, FLD = 41, OUT = 42;
     const programs = [
@@ -296,15 +277,15 @@ Deno.test("A bad edict number in an edict opcode is a PR_RunError, not a TypeErr
 
     for (const [op, a, b, c] of programs) {
       PR_SetStatements([{ op, a, b, c }, { op: OP_DONE, a: 0, b: 0, c: 0 }]);
-      pr_globals_int[ENT] = op === OP_STOREP_F ? (99 << 16) | 5 : 99;
-      pr_globals_int[FLD] = 5;
+      qcvm.pr_globals_int[ENT] = op === OP_STOREP_F ? (99 << 16) | 5 : 99;
+      qcvm.pr_globals_int[FLD] = 5;
       assertEqual(
         hostErrorOf(() => PR_ExecuteProgram(1)),
         "Program error",
         "op " + op,
       );
 
-      pr_globals_int[ENT] = op === OP_STOREP_F ? (2 << 16) | 5 : 2;
+      qcvm.pr_globals_int[ENT] = op === OP_STOREP_F ? (2 << 16) | 5 : 2;
       assertEqual(
         hostErrorOf(() => PR_ExecuteProgram(1)),
         null,
@@ -318,7 +299,7 @@ Deno.test("A bad edict number in an edict opcode is a PR_RunError, not a TypeErr
       b: 0,
       c: 0,
     }]);
-    pr_global_struct.self = 99;
+    qcvm.pr_global_struct.self = 99;
     assertEqual(
       hostErrorOf(() => PR_ExecuteProgram(1)),
       "Program error",
@@ -329,16 +310,17 @@ Deno.test("A bad edict number in an edict opcode is a PR_RunError, not a TypeErr
     const builtins = [null, () => {
       throw new TypeError("from a builtin");
     }];
-    PR_SetBuiltins(builtins, 2);
-    PR_SetFunctions([null, makeFunction(0), makeFunction(-1)]);
-    PR_SetProgs({ numfunctions: 3 });
+    qcvm.pr_builtins = builtins;
+    qcvm.pr_numbuiltins = 2;
+    qcvm.pr_functions = [null, makeFunction(0), makeFunction(-1)];
+    qcvm.progs = { numfunctions: 3 };
     PR_SetStatements([{ op: OP_CALL0, a: ENT, b: 0, c: 0 }, {
       op: OP_DONE,
       a: 0,
       b: 0,
       c: 0,
     }]);
-    pr_globals_int[ENT] = 2;
+    qcvm.pr_globals_int[ENT] = 2;
     let caught = null;
     try {
       hostErrorOf(() => PR_ExecuteProgram(1));
@@ -363,10 +345,10 @@ Deno.test("An edict past the allocated ones but below max_edicts reads as zeroed
     setupWorld(4);
     sv.max_edicts = 64; // C allocates all 64; sv.edicts holds 4
     setupGlobals();
-    PR_SetGlobalStruct({ self: 0, time: 0 });
+    qcvm.pr_global_struct = { self: 0, time: 0 };
     sv.state = ss_active;
-    PR_SetFunctions([null, makeFunction(0)]);
-    PR_SetProgs({ numfunctions: 2 });
+    qcvm.pr_functions = [null, makeFunction(0)];
+    qcvm.progs = { numfunctions: 2 };
 
     const ENT = 40, FLD = 41, OUT = 42;
     for (const op of [OP_LOAD_F, OP_LOAD_V, OP_ADDRESS]) {
@@ -376,36 +358,40 @@ Deno.test("An edict past the allocated ones but below max_edicts reads as zeroed
         b: 0,
         c: 0,
       }]);
-      pr_globals_int[FLD] = 5;
-      pr_globals_float.fill(7, OUT, OUT + 3);
+      qcvm.pr_globals_int[FLD] = 5;
+      qcvm.pr_globals_float.fill(7, OUT, OUT + 3);
 
-      pr_globals_int[ENT] = 20;
+      qcvm.pr_globals_int[ENT] = 20;
       assertEqual(
         hostErrorOf(() => PR_ExecuteProgram(1)),
         null,
         "op " + op + " below max_edicts",
       );
       if (op === OP_ADDRESS) {
-        assertEqual(pr_globals_int[OUT], (20 << 16) | 5, "address of edict 20");
+        assertEqual(
+          qcvm.pr_globals_int[OUT],
+          (20 << 16) | 5,
+          "address of edict 20",
+        );
       } else {
         assertEqual(
-          pr_globals_float[OUT],
+          qcvm.pr_globals_float[OUT],
           0,
           "op " + op + " reads a zeroed field",
         );
       }
       if (op === OP_LOAD_V) {
-        assertEqual(pr_globals_float[OUT + 2], 0, "vector reads zeroed");
+        assertEqual(qcvm.pr_globals_float[OUT + 2], 0, "vector reads zeroed");
       }
       assertEqual(sv.edicts[20].index, 20, "edict 20 allocated");
 
-      pr_globals_int[ENT] = 64;
+      qcvm.pr_globals_int[ENT] = 64;
       assertEqual(
         hostErrorOf(() => PR_ExecuteProgram(1)),
         "Program error",
         "op " + op + " at max_edicts",
       );
-      pr_globals_int[ENT] = -1;
+      qcvm.pr_globals_int[ENT] = -1;
       assertEqual(
         hostErrorOf(() => PR_ExecuteProgram(1)),
         "Program error",
@@ -419,8 +405,8 @@ Deno.test("An edict past the allocated ones but below max_edicts reads as zeroed
       { op: OP_STOREP_F, a: 43, b: OUT, c: 0 },
       { op: OP_DONE, a: 0, b: 0, c: 0 },
     ]);
-    pr_globals_int[ENT] = 30;
-    pr_globals_float[43] = 12.5;
+    qcvm.pr_globals_int[ENT] = 30;
+    qcvm.pr_globals_float[43] = 12.5;
     assertEqual(
       hostErrorOf(() => PR_ExecuteProgram(1)),
       null,
@@ -435,13 +421,13 @@ Deno.test("An edict past the allocated ones but below max_edicts reads as zeroed
       b: 0,
       c: 0,
     }]);
-    pr_global_struct.self = 50;
+    qcvm.pr_global_struct.self = 50;
     assertEqual(
       hostErrorOf(() => PR_ExecuteProgram(1)),
       null,
       "OP_STATE below max_edicts",
     );
-    pr_global_struct.self = 64;
+    qcvm.pr_global_struct.self = 64;
     assertEqual(
       hostErrorOf(() => PR_ExecuteProgram(1)),
       "Program error",

@@ -8,29 +8,9 @@ import { CONTENTS_EMPTY } from "../src/core/bspfile.ts";
 import { OP_CALL0, OP_DONE } from "../src/core/pr_comp.js";
 import { ED_Free, PR_AllocEdicts } from "../src/core/pr_edict.js";
 import {
-  EDICT_TO_PROG,
   MAX_ENT_LEAFS,
-  NEXT_EDICT,
-  pr_builtins,
-  pr_functions,
-  pr_global_struct,
-  pr_globals_float,
-  pr_globals_int,
-  pr_numbuiltins,
-  PR_SetBuiltins,
-  PR_SetFunctions,
-  PR_SetGlobalsFloat,
-  PR_SetGlobalsInt,
-  PR_SetGlobalStruct,
-  PR_SetProgs,
   PR_SetStatements,
   PR_SetStringsData,
-  PR_SetSV,
-  pr_statements,
-  pr_strings_data,
-  PROG_TO_EDICT,
-  progs,
-  sv as progs_sv,
 } from "../src/core/progs.js";
 import {
   client_t,
@@ -45,7 +25,7 @@ import {
   SOLID_TRIGGER,
   sv,
   svs,
-} from "../src/games/quake/server.js";
+} from "../src/games/quake/server.ts";
 import {
   SV_FatPVS,
   SV_StartSound,
@@ -56,20 +36,16 @@ import {
   SV_ClearWorld,
   SV_HullForEntity,
   SV_LinkEdict,
-  SV_Move,
-  SV_TestEntityPosition,
 } from "../src/games/quake/world.js";
-import {
-  SV_PushMove,
-  SV_PushRotate,
-  SV_SetCallbacks,
-  SV_SetState,
-} from "../src/games/quake/sv_phys.js";
+import { SV_PushMove, SV_PushRotate } from "../src/games/quake/sv_phys.js";
+import { SV_TestState } from "./sv_test_state.js";
 import { MAX_EDICTS } from "../src/games/quake/quakedef.js";
 import {
   MAX_PACKET_ENTITIES,
   PE_ENT_MASK,
 } from "../src/games/quake/protocol.js";
+import { server_context } from "../src/core/server_context.ts";
+import { qcvm } from "../src/core/progs_state.ts";
 
 const { Room_RunFrame } = await import("../server/game_server.js");
 
@@ -90,7 +66,7 @@ function makeMsg(size) {
 // replaces them all).
 function withSavedServer(fn) {
   const saved = Object.assign({}, sv);
-  const oldProgsSV = progs_sv;
+  const oldProgsSV = server_context.sv;
   const oldClients = svs.clients;
   const oldMaxclients = svs.maxclients;
 
@@ -98,7 +74,7 @@ function withSavedServer(fn) {
     return fn();
   } finally {
     Object.assign(sv, saved);
-    PR_SetSV(oldProgsSV);
+    server_context.sv = oldProgsSV;
     svs.clients = oldClients;
     svs.maxclients = oldMaxclients;
   }
@@ -127,7 +103,7 @@ function setupWorld(numEdicts) {
   sv.models[1] = worldmodel;
   sv.worldmodel = worldmodel;
   sv.time = 1;
-  PR_SetSV(sv);
+  server_context.sv = sv;
   SV_ClearWorld();
   return sv.edicts;
 }
@@ -143,14 +119,14 @@ function setBox(ent, origin, size) {
 // QuakeC functions 1..n that each call JS callback i, through a builtin:
 // function i is "builtin_i(); done", function n + i is builtin #i.
 function withTouchFunctions(callbacks, fn) {
-  const oldProgs = progs;
-  const oldFunctions = pr_functions;
-  const oldStatements = pr_statements;
-  const oldGlobalStruct = pr_global_struct;
-  const oldGlobalsFloat = pr_globals_float;
-  const oldGlobalsInt = pr_globals_int;
-  const oldBuiltins = pr_builtins;
-  const oldNumBuiltins = pr_numbuiltins;
+  const oldProgs = qcvm.progs;
+  const oldFunctions = qcvm.pr_functions;
+  const oldStatements = qcvm.pr_statements;
+  const oldGlobalStruct = qcvm.pr_global_struct;
+  const oldGlobalsFloat = qcvm.pr_globals_float;
+  const oldGlobalsInt = qcvm.pr_globals_int;
+  const oldBuiltins = qcvm.pr_builtins;
+  const oldNumBuiltins = qcvm.pr_numbuiltins;
 
   const n = callbacks.length;
   const buffer = new ArrayBuffer(128 * 4);
@@ -191,22 +167,24 @@ function withTouchFunctions(callbacks, fn) {
   }
 
   try {
-    PR_SetProgs({ numfunctions: functions.length });
-    PR_SetFunctions(functions);
+    qcvm.progs = { numfunctions: functions.length };
+    qcvm.pr_functions = functions;
     PR_SetStatements(statements);
-    PR_SetGlobalStruct({ self: 0, other: 0, time: 0 });
-    PR_SetGlobalsFloat(new Float32Array(buffer));
-    PR_SetGlobalsInt(globalsInt);
-    PR_SetBuiltins(builtins, builtins.length);
+    qcvm.pr_global_struct = { self: 0, other: 0, time: 0 };
+    qcvm.pr_globals_float = new Float32Array(buffer);
+    qcvm.pr_globals_int = globalsInt;
+    qcvm.pr_builtins = builtins;
+    qcvm.pr_numbuiltins = builtins.length;
     fn();
   } finally {
-    PR_SetProgs(oldProgs);
-    PR_SetFunctions(oldFunctions);
+    qcvm.progs = oldProgs;
+    qcvm.pr_functions = oldFunctions;
     PR_SetStatements(oldStatements);
-    PR_SetGlobalStruct(oldGlobalStruct);
-    PR_SetGlobalsFloat(oldGlobalsFloat);
-    PR_SetGlobalsInt(oldGlobalsInt);
-    PR_SetBuiltins(oldBuiltins, oldNumBuiltins);
+    qcvm.pr_global_struct = oldGlobalStruct;
+    qcvm.pr_globals_float = oldGlobalsFloat;
+    qcvm.pr_globals_int = oldGlobalsInt;
+    qcvm.pr_builtins = oldBuiltins;
+    qcvm.pr_numbuiltins = oldNumBuiltins;
   }
 }
 
@@ -220,7 +198,7 @@ function makeTrigger(ent, origin, size, touchFunction) {
 Deno.test("SV_WriteEntitiesToClient sends an entity in MAX_ENT_LEAFS leafs even if none is visible", () => {
   withSavedServer(() => {
     const edicts = PR_AllocEdicts(8, 105);
-    PR_SetSV({ max_edicts: 8, num_edicts: 8, edicts });
+    server_context.sv = { max_edicts: 8, num_edicts: 8, edicts };
     sv.num_edicts = 8;
     sv.model_precache = ["", "maps/x.bsp", "progs/a.mdl"];
     svs.maxclients = 1;
@@ -257,7 +235,7 @@ Deno.test("SV_WriteEntitiesToClient sends an entity in MAX_ENT_LEAFS leafs even 
 // PR_GetString reads pr_strings_data: give offset 0 a one-letter string, so
 // v.model = 0 is a non-empty model name
 function withStrings(fn) {
-  const oldData = pr_strings_data;
+  const oldData = qcvm.pr_strings_data;
   try {
     PR_SetStringsData(new Uint8Array([0x61, 0]));
     return fn();
@@ -420,7 +398,7 @@ Deno.test("SV_TouchLinks keeps its list across a nested SV_TouchLinks", () => {
       // a's or b's touch relinks a monster onto the far trigger, which
       // runs a nested SV_TouchLinks with its own list
       () => {
-        touched.push("near:" + pr_global_struct.self);
+        touched.push("near:" + qcvm.pr_global_struct.self);
         if (touched.length === 1) {
           SV_LinkEdict(monster, true);
         }
@@ -449,68 +427,64 @@ Deno.test("SV_TouchLinks keeps its list across a nested SV_TouchLinks", () => {
 Deno.test("SV_PushMove and SV_PushRotate leave a pusher with its own solid", () => {
   withSavedServer(() => {
     const edicts = setupWorld(8);
-    // wire sv_phys.js to the world as SV_SpawnServer does
-    SV_SetState(sv, svs, { self: 0, other: 0, time: 0 });
-    SV_SetCallbacks({
-      SV_Move,
-      SV_TestEntityPosition,
-      SV_LinkEdict,
-      EDICT_TO_PROG,
-      PROG_TO_EDICT,
-      NEXT_EDICT,
-    });
-    const pusher = edicts[1];
-    const rider = edicts[2];
+    // the physics calls the real world; only the globals are a stub
+    const restore = SV_TestState({ globals: { self: 0, other: 0, time: 0 } });
+    try {
+      const pusher = edicts[1];
+      const rider = edicts[2];
 
-    for (
-      const [name, push] of [["SV_PushMove", SV_PushMove], [
-        "SV_PushRotate",
-        SV_PushRotate,
-      ]]
-    ) {
       for (
-        const [solid, expectPushed] of [[SOLID_TRIGGER, false], [
-          SOLID_NOT,
-          false,
-        ], [SOLID_BBOX, true]]
+        const [name, push] of [["SV_PushMove", SV_PushMove], [
+          "SV_PushRotate",
+          SV_PushRotate,
+        ]]
       ) {
-        setBox(pusher, [0, 0, 0], 8);
-        pusher.v.angles.fill(0);
-        pusher.v.solid = solid;
-        pusher.v.movetype = MOVETYPE_NONE; // not skipped as a pusher is
-        pusher.v.velocity.fill(0);
-        pusher.v.avelocity.fill(0);
-        if (push === SV_PushMove) {
-          pusher.v.velocity[0] = 100; // 10 units in x
-        } else {
-          pusher.v.avelocity[1] = 900; // 90 degrees of yaw
+        for (
+          const [solid, expectPushed] of [[SOLID_TRIGGER, false], [
+            SOLID_NOT,
+            false,
+          ], [SOLID_BBOX, true]]
+        ) {
+          setBox(pusher, [0, 0, 0], 8);
+          pusher.v.angles.fill(0);
+          pusher.v.solid = solid;
+          pusher.v.movetype = MOVETYPE_NONE; // not skipped as a pusher is
+          pusher.v.velocity.fill(0);
+          pusher.v.avelocity.fill(0);
+          if (push === SV_PushMove) {
+            pusher.v.velocity[0] = 100; // 10 units in x
+          } else {
+            pusher.v.avelocity[1] = 900; // 90 degrees of yaw
+          }
+          pusher.v.ltime = 0;
+          SV_LinkEdict(pusher, false);
+
+          // off the rotation axis, so a rotation moves it too
+          setBox(rider, [20, 0, 40], 8);
+          rider.v.solid = SOLID_SLIDEBOX;
+          rider.v.movetype = MOVETYPE_WALK;
+          rider.v.flags = FL_ONGROUND;
+          rider.v.groundentity = pusher.index;
+          SV_LinkEdict(rider, false);
+
+          push(pusher, 0.1);
+
+          const moved = Math.abs(rider.v.origin[0] - 20) > 1 ||
+            Math.abs(rider.v.origin[1]) > 1;
+          assert(
+            pusher.v.solid === solid,
+            `${name}: pusher solid ${solid} became ${pusher.v.solid}`,
+          );
+          assert(
+            moved === expectPushed,
+            `${name} solid ${solid}: rider at ${rider.v.origin[0]} ${
+              rider.v.origin[1]
+            }`,
+          );
         }
-        pusher.v.ltime = 0;
-        SV_LinkEdict(pusher, false);
-
-        // off the rotation axis, so a rotation moves it too
-        setBox(rider, [20, 0, 40], 8);
-        rider.v.solid = SOLID_SLIDEBOX;
-        rider.v.movetype = MOVETYPE_WALK;
-        rider.v.flags = FL_ONGROUND;
-        rider.v.groundentity = pusher.index;
-        SV_LinkEdict(rider, false);
-
-        push(pusher, 0.1);
-
-        const moved = Math.abs(rider.v.origin[0] - 20) > 1 ||
-          Math.abs(rider.v.origin[1]) > 1;
-        assert(
-          pusher.v.solid === solid,
-          `${name}: pusher solid ${solid} became ${pusher.v.solid}`,
-        );
-        assert(
-          moved === expectPushed,
-          `${name} solid ${solid}: rider at ${rider.v.origin[0]} ${
-            rider.v.origin[1]
-          }`,
-        );
       }
+    } finally {
+      restore();
     }
   });
 });

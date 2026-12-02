@@ -1,9 +1,10 @@
+import { msg_state } from "../src/core/msg_state.ts";
 // The lazy map fetch in CL_ParseServerInfo (web-only): a client that joins a
 // server whose map it doesn't have must drop the connection while it fetches
 // the map, not sign on as a player with no world.
 
 // Bootstrap the client renderer graph in its established safe import order.
-await import("../src/core/gl_rsurf.js");
+await import("../src/render/gl_rsurf.js");
 
 const { CL_ParseServerMessage, cl_icaro } = await import(
   "../src/games/quake/cl_parse.js"
@@ -11,16 +12,22 @@ const { CL_ParseServerMessage, cl_icaro } = await import(
 const { cl, cls, ca_connected, ca_disconnected } = await import(
   "../src/games/quake/client.js"
 );
+// The client's lower modules no longer import cl_main.js (CL_Host_Register
+// does); load it and give cl_state its calls as CL_Init would
+const { TC_BindClient, TC_InitClMain } = await import("./client_bind.js");
+await TC_InitClMain();
 const { SV_SendServerinfo } = await import("../src/games/quake/sv_main.js");
-const { client_t, sv, svs } = await import("../src/games/quake/server.js");
+const { client_t, sv, svs } = await import("../src/games/quake/server.ts");
+const { server_context } = await import("../src/core/server_context.ts");
+const { quakeGame } = await import("../src/games/quake/game.js");
 const net = await import("../src/core/net.js");
+const { net_state } = await import("../src/core/net_state.ts");
 const {
   MSG_WriteByte,
   MSG_WriteLong,
   MSG_WriteString,
   SZ_Clear,
   SZ_Alloc,
-  COM_SetNetMessage,
 } = await import("../src/core/common.js");
 const common = await import("../src/core/common.js");
 const { COM_SetLooseFileBasePath } = await import("../src/core/pak.js");
@@ -47,8 +54,8 @@ function assertEqual(actual, expected, message) {
 async function lazyMapCase(write, check) {
   const FAKE_DRIVER = net.MAX_NET_DRIVERS - 1;
   const savedDriver = net.net_drivers[FAKE_DRIVER];
-  const savedActive = net.net_activeSockets;
-  const savedFree = net.net_freeSockets;
+  const savedActive = net_state.net_activeSockets;
+  const savedFree = net_state.net_freeSockets;
   const saved = {
     state: cls.state,
     netcon: cls.netcon,
@@ -61,7 +68,7 @@ async function lazyMapCase(write, check) {
     maxsize: net.net_message.maxsize,
     cursize: net.net_message.cursize,
   };
-  const savedCommonMessage = common.net_message;
+  const savedCommonMessage = msg_state.net_message;
   const savedClientMessage = {
     data: cls.message.data,
     maxsize: cls.message.maxsize,
@@ -87,7 +94,7 @@ async function lazyMapCase(write, check) {
     sock.driver = FAKE_DRIVER;
     sock.address = "wts://127.0.0.1:4434";
     sock.next = null;
-    net.set_net_activeSockets(sock);
+    net_state.net_activeSockets = sock;
 
     // Connected to a remote server, as Host_Connect_f leaves it.
     cls.state = ca_connected;
@@ -98,7 +105,7 @@ async function lazyMapCase(write, check) {
     SZ_Alloc(cls.message, 1024); // CL_Init allocates it
     COM_SetLooseFileBasePath(tempDir + "/");
 
-    COM_SetNetMessage(net.net_message); // Host_Init does this
+    msg_state.net_message = net.net_message; // Host_Init does this
     net.net_message.data = new Uint8Array(1024);
     net.net_message.maxsize = 1024;
     SZ_Clear(net.net_message);
@@ -131,8 +138,8 @@ async function lazyMapCase(write, check) {
     await new Promise((resolve) => setTimeout(resolve, 50));
   } finally {
     net.net_drivers[FAKE_DRIVER] = savedDriver;
-    net.set_net_activeSockets(savedActive);
-    net.set_net_freeSockets(savedFree);
+    net_state.net_activeSockets = savedActive;
+    net_state.net_freeSockets = savedFree;
     cls.state = saved.state;
     cls.netcon = saved.netcon;
     cls.signon = saved.signon;
@@ -144,7 +151,7 @@ async function lazyMapCase(write, check) {
     net.net_message.data = savedMessage.data;
     net.net_message.maxsize = savedMessage.maxsize;
     net.net_message.cursize = savedMessage.cursize;
-    COM_SetNetMessage(savedCommonMessage);
+    msg_state.net_message = savedCommonMessage;
     COM_SetLooseFileBasePath("static/");
     await Deno.remove(tempDir, { recursive: true });
   }
@@ -181,11 +188,14 @@ Deno.test("the client reads SV_SendServerinfo's versioned hello", async () => {
     edicts: sv.edicts,
     models: sv.model_precache,
     sounds: sv.sound_precache,
+    game: server_context.game,
   };
   const client = new client_t();
   client.message.data = client.msgbuf;
   client.message.maxsize = client.msgbuf.length;
   try {
+    server_context.game = quakeGame;
+    TC_BindClient(); // Quake's client half, as CL_Host_Register installs it
     svs.maxclients = 3;
     svs.clients = [client];
     sv.edicts = [{ v: { message: -1, sounds: 2 } }];
@@ -214,5 +224,6 @@ Deno.test("the client reads SV_SendServerinfo's versioned hello", async () => {
     sv.edicts = saved.edicts;
     sv.model_precache = saved.models;
     sv.sound_precache = saved.sounds;
+    server_context.game = saved.game;
   }
 });

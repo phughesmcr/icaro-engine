@@ -102,6 +102,21 @@ function BOX_ON_PLANE_SIDE(emins, emaxs, p) {
 }
 
 /**
+ * gl_rmisc.c R_NewMap: "clear out efrags in case the level hasn't been
+ * reloaded". Split out so a client with no renderer (the headless host) still
+ * clears them: Mod_ForName keeps the world model across a reload of the same
+ * map, and a leaf list left pointing at efrags CL_ClearState has recycled
+ * could link an efrag to itself.
+ */
+export function R_ClearLeafEfrags(worldmodel) {
+  if (worldmodel === null || worldmodel === undefined) return;
+  if (worldmodel.leafs === null || worldmodel.leafs === undefined) return;
+  for (let i = 0; i < worldmodel.numleafs; i++) {
+    worldmodel.leafs[i].efrags = null;
+  }
+}
+
+/**
  * Call when removing an object from the world or moving it to another position
  */
 export function R_RemoveEfrags(ent) {

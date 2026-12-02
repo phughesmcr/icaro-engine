@@ -35,7 +35,7 @@ import {
   svc_packetentities,
   svc_playerinfo,
 } from "../src/games/quake/protocol.js";
-import { PR_SetSV, sv as progs_sv } from "../src/core/progs.js";
+import "../src/core/progs.js";
 import { PR_AllocEdicts } from "../src/core/pr_edict.js";
 import {
   MOVETYPE_STEP,
@@ -45,12 +45,13 @@ import {
   SOLID_SLIDEBOX,
   sv,
   svs,
-} from "../src/games/quake/server.js";
+} from "../src/games/quake/server.ts";
 import {
   SV_EmitPacketEntities,
   SV_SetStateSolid,
   SV_WritePlayersToClient,
 } from "../src/games/quake/sv_main.js";
+import { server_context } from "../src/core/server_context.ts";
 
 function assert(cond, message) {
   if (!cond) {
@@ -199,7 +200,7 @@ function range(start, count) {
 }
 
 function withServer(fn) {
-  const oldSV = progs_sv;
+  const oldSV = server_context.sv;
   const server = {
     max_edicts: 1024,
     num_edicts: 1024,
@@ -207,10 +208,10 @@ function withServer(fn) {
   };
 
   try {
-    PR_SetSV(server);
+    server_context.sv = server;
     fn(server.edicts.map((e) => e.baseline));
   } finally {
-    PR_SetSV(oldSV);
+    server_context.sv = oldSV;
   }
 }
 
@@ -644,7 +645,7 @@ function solidEdict(edicts, n, solid, mins, maxs) {
 
 Deno.test("SV_SetStateSolid follows v.solid and the SV_ClipToLinks filters", () => {
   withServer(() => {
-    const edicts = progs_sv.edicts;
+    const edicts = server_context.sv.edicts;
     const player = edicts[1];
     const s = new entity_state_t();
 
@@ -687,7 +688,7 @@ Deno.test("SV_SetStateSolid follows v.solid and the SV_ClipToLinks filters", () 
 
 Deno.test("PE_SOLID is sent only on change, carries the box, and clears", () => {
   withServer((baselines) => {
-    const edicts = progs_sv.edicts;
+    const edicts = server_context.sv.edicts;
     const player = edicts[1];
     // Chthon (boss.qc): a box too big for byte encoding
     const boss = solidEdict(edicts, 30, SOLID_SLIDEBOX, [-128, -128, -24], [

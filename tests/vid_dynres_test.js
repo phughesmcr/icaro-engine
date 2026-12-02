@@ -2,7 +2,7 @@
 // frame times: no renderer, no browser.
 
 // vid.js alone hits a pre-existing import cycle (render.js vrect_t TDZ)
-await import("../src/core/gl_rsurf.js");
+await import("../src/render/gl_rsurf.js");
 const {
   DynRes_Expected,
   DynRes_NewState,
@@ -12,6 +12,7 @@ const {
   DYNRES_UP_DELAY,
   DYNRES_UP_DELAY_MAX,
 } = await import("../src/core/vid_dynres.js");
+const { vid_state } = await import("../src/platform/vid_state.ts");
 
 /**
  * Feeds frames for `seconds`. `interval` is a number or a function of the
@@ -204,14 +205,16 @@ Deno.test("VID_SetDynamicScale multiplies ?scale= and skips XR", async () => {
   const vid = await import("../src/platform/browser/vid.js");
   withRenderer(0.5, (r, calls) => {
     vid.VID_SetDynamicScale(0.7);
-    if (!near(vid.vid_renderscale, 0.35)) throw new Error("product");
+    if (!near(vid_state.vid_renderscale, 0.35)) throw new Error("product");
     if (calls.length !== 1 || !near(calls[0], 2 * 0.35)) {
       throw new Error(`setPixelRatio ${calls}`);
     }
     r.xr.isPresenting = true;
     vid.VID_SetDynamicScale(1);
     if (calls.length !== 1) throw new Error("XR presenting: left alone");
-    if (!near(vid.vid_renderscale, 0.5)) throw new Error("scale still kept");
+    if (!near(vid_state.vid_renderscale, 0.5)) {
+      throw new Error("scale still kept");
+    }
   });
 });
 

@@ -15,11 +15,22 @@ import {
   cls,
   SIGNONS,
 } from "../src/games/quake/client.js";
-import { sv, svs } from "../src/games/quake/server.js";
-import { Cbuf_AddText } from "../src/core/cmd.js";
-import { key_dest, key_game } from "../src/core/keys.js";
-import { STAT_HEALTH } from "../src/games/quake/quakedef.js";
+import { sv, svs } from "../src/games/quake/server.ts";
+import { Cbuf_AddText, Cmd_Exists } from "../src/core/cmd.js";
+import { key_game } from "../src/core/keys.js";
+import { IT_QUAD, STAT_HEALTH } from "../src/games/quake/quakedef.js";
 import { GD_MAPS } from "../server/game_data.js";
+import { key_state } from "../src/core/key_state.ts";
+import { Cvar_FindVar } from "../src/core/cvar.js";
+import { game_client_state } from "../src/core/game_client.ts";
+import { createQuakeClient } from "../src/games/quake/cl_game.js";
+import { quakeTempEntities } from "../src/games/quake/cl_tent.js";
+import { cl_state } from "../src/games/quake/cl_state.ts";
+import {
+  CL_ClearState,
+  CL_Disconnect,
+  CL_SignonReply,
+} from "../src/games/quake/cl_main.js";
 
 function assert(cond, message) {
   if (cond !== true) {
@@ -45,6 +56,40 @@ function playerOrigin() {
   return [ent.origin[0], ent.origin[1], ent.origin[2]];
 }
 
+Deno.test("headless: CL_Host_Register installs Quake's GameClient", () => {
+  // the game's client half (docs/engine-interfaces.md 2.7): menus, HUD and
+  // temp entities reach the engine only through these
+  assert(
+    game_client_state.client === createQuakeClient({}),
+    "game_client_state.client is not Quake's GameClient",
+  );
+  assert(
+    game_client_state.tempEntities === quakeTempEntities,
+    "game_client_state.tempEntities is not cl_tent.js's",
+  );
+  // CL_Init gave cl_state the cl_main.c calls the client's lower modules make
+  assert(cl_state.CL_Disconnect === CL_Disconnect, "CL_Disconnect");
+  assert(cl_state.CL_ClearState === CL_ClearState, "CL_ClearState");
+  assert(cl_state.CL_SignonReply === CL_SignonReply, "CL_SignonReply");
+  // initMenus, initScreen and initHud ran in Host_Init
+  for (const name of ["menu_main", "menu_quit", "+showscores"]) {
+    assert(Cmd_Exists(name), name + " not registered");
+  }
+  for (const name of ["hudstyle", "scr_sbaralpha", "scr_sbarscale"]) {
+    assert(Cvar_FindVar(name) !== null, name + " not registered");
+  }
+
+  // view.js's powerup colour shift comes from the game
+  const cshift = { destcolor: [0, 0, 0], percent: 0 };
+  game_client_state.client.powerupCshift(IT_QUAD, cshift);
+  assert(
+    cshift.destcolor.join() === "0,0,255" && cshift.percent === 30,
+    "quad cshift " + JSON.stringify(cshift),
+  );
+  game_client_state.client.powerupCshift(0, cshift);
+  assert(cshift.percent === 0, "no powerup, no cshift");
+});
+
 Deno.test("headless: map e1m1 signs a loopback client on", async () => {
   const frames = await headless_map(GD_MAPS.level);
 
@@ -67,8 +112,8 @@ Deno.test("headless: map e1m1 signs a loopback client on", async () => {
     "client world model",
   );
   assert(
-    key_dest === key_game,
-    "key_dest " + key_dest + ": the server would not run physics",
+    key_state.key_dest === key_game,
+    "key_dest " + key_state.key_dest + ": the server would not run physics",
   );
 });
 

@@ -3,22 +3,30 @@
 // map, reconnect and demo message sizes.
 
 import { TD_Mount } from "./test_data.js";
+import { host_state } from "../src/games/quake/host_state.ts";
+import { msg_state } from "../src/core/msg_state.ts";
+import { parse_state } from "../src/core/parse_state.ts";
 
-await import("../src/core/gl_rsurf.js");
+await import("../src/render/gl_rsurf.js");
 const common = await import("../src/core/common.js");
 await import("../src/core/pak.js");
 const cmd = await import("../src/core/cmd.js");
 const zone = await import("../src/core/zone.ts");
 const host = await import("../src/games/quake/host.js");
 const host_cmd = await import("../src/games/quake/host_cmd.js");
+const { quakeGame } = await import("../src/games/quake/game.js");
 const pr_edict = await import("../src/core/pr_edict.js");
 const progs = await import("../src/core/progs.js");
 const sv_main = await import("../src/games/quake/sv_main.js");
-const sv_phys = await import("../src/games/quake/sv_phys.js");
+await import("../src/games/quake/sv_phys.js");
 const gl_model = await import("../src/core/gl_model.js");
-const server = await import("../src/games/quake/server.js");
+const server = await import("../src/games/quake/server.ts");
 const client = await import("../src/games/quake/client.js");
 const demo = await import("../src/games/quake/cl_demo.js");
+// The client's lower modules no longer import cl_main.js (CL_Host_Register
+// does); load it and give cl_state its calls as CL_Init would
+const { TC_InitClMain } = await import("./client_bind.js");
+await TC_InitClMain();
 const { svc_setangle } = await import("../src/games/quake/protocol.js");
 const consolejs = await import("../src/core/console.js");
 
@@ -67,7 +75,7 @@ function output(fn) {
 zone.Memory_Init();
 cmd.Cbuf_Init();
 cmd.Cmd_Init();
-host_cmd.Host_InitCommands();
+host_cmd.Host_InitCommands(quakeGame);
 
 // a command that records its arguments
 const ran = [];
@@ -129,7 +137,7 @@ Deno.test("COM_Parse: a colon splits only at the start of a token, and /* */ is 
   while (true) {
     data = common.COM_Parse(data);
     if (data === null) break;
-    tokens.push(common.com_token);
+    tokens.push(parse_state.com_token);
   }
 
   assertEqual(
@@ -241,11 +249,11 @@ Deno.test("map with no argument prints usage instead of starting a server (Ironw
 });
 
 Deno.test("a demo message with a negative or oversized length is a Host_Error, not a Sys_Error", () => {
-  const oldMessage = common.net_message;
+  const oldMessage = msg_state.net_message;
   const message = new common.sizebuf_t();
   message.data = new Uint8Array(16);
   message.maxsize = 16;
-  common.COM_SetNetMessage(message);
+  msg_state.net_message = message;
   try {
     for (const size of [-1, 0x7fffffff]) {
       const data = new Uint8Array(32);
@@ -265,7 +273,7 @@ Deno.test("a demo message with a negative or oversized length is a Host_Error, n
       assertEqual(client.cls.demoplayback, false, "playback stopped");
     }
   } finally {
-    common.COM_SetNetMessage(oldMessage);
+    msg_state.net_message = oldMessage;
     client.cls.demoplayback = false;
     client.cls.demodata = null;
     client.cls.state = client.ca_disconnected;
@@ -312,7 +320,7 @@ Deno.test("savegame: map strips .bsp, the comment has no newlines, a } in a stri
     server.svs.maxclientslimit = 1;
     server.svs.clients = [new server.client_t()];
     output(() => {
-      pr_edict.PR_Init();
+      pr_edict.PR_Init(quakeGame.progs);
       gl_model.Mod_Init();
       sv_main.SV_Init();
       cmd.Cmd_ExecuteString("map start.bsp", cmd.src_command);
@@ -378,15 +386,15 @@ Deno.test("savegame: map strips .bsp, the comment has no newlines, a } in a stri
     c.message.allowoverflow = true;
     c.edict = progs.EDICT_NUM(1);
     c.netconnection = { connecttime: 0 };
-    server.set_host_client(c);
-    sv_phys.SV_SetPlayer(c.edict);
+    host_state.host_client = c;
+    host_state.sv_player = c.edict;
     cmd.Cmd_ExecuteString("spawn", cmd.src_client);
     const bytes = Array.from(c.message.data.subarray(0, c.message.cursize))
       .join(",");
     const want = [svc_setangle, 21, 64, 0].join(","); // 30 and 90 degrees
     assertEqual(bytes.includes(want), true, "svc_setangle from v_angle");
   } finally {
-    server.set_host_client(null);
+    host_state.host_client = null;
     host.Host_ShutdownServer(false);
     client.cls.state = oldState;
     if (oldNavStorage === undefined) {

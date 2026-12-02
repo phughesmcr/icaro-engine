@@ -1,15 +1,17 @@
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/core/gl_rsurf.js");
+await import("../src/render/gl_rsurf.js");
 
-const glquake = await import("../src/core/glquake.js");
-const gl_rlight = await import("../src/core/gl_rlight.js");
-const gl_materials = await import("../src/core/gl_materials.ts");
-const r_part = await import("../src/core/r_part.js");
+const glquake = await import("../src/render/glquake.js");
+const gl_rlight = await import("../src/render/gl_rlight.js");
+const gl_materials = await import("../src/render/gl_materials.ts");
+const r_part = await import("../src/render/r_part.js");
 const view = await import("../src/games/quake/view.js");
 const THREE = await import("three");
 const { cl, cls, cl_dlights } = await import("../src/games/quake/client.js");
-const { sv } = await import("../src/games/quake/server.js");
+const { sv } = await import("../src/games/quake/server.ts");
 const { r_origin } = await import("../src/core/render.js");
+const { TR_BindClient, cl_frame } = await import("./render_bind.js");
+TR_BindClient();
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {
@@ -52,7 +54,7 @@ Deno.test("dynamic light corona scale comes from radius, not time left, with zer
     light.minlight = 32;
 
     light.die = 10.1;
-    gl_rlight.R_RenderDlights(cl, scene);
+    gl_rlight.R_RenderDlights(cl_frame, scene);
     assertEqual(scene.children.length, 1, "corona attached");
     const corona = scene.children[0];
     assertEqual(corona instanceof THREE.Sprite, true, "additive corona sprite");
@@ -64,15 +66,15 @@ Deno.test("dynamic light corona scale comes from radius, not time left, with zer
     );
 
     light.die = 10.5;
-    gl_rlight.R_RenderDlights(cl, scene);
+    gl_rlight.R_RenderDlights(cl_frame, scene);
     assertNear(corona.scale.x, shortLivedScale, "scale independent of die");
 
     light.radius = 100;
-    gl_rlight.R_RenderDlights(cl, scene);
+    gl_rlight.R_RenderDlights(cl_frame, scene);
     assertNear(corona.scale.x, shortLivedScale / 2, "scale halves with radius");
 
     light.radius = 30;
-    gl_rlight.R_RenderDlights(cl, scene);
+    gl_rlight.R_RenderDlights(cl_frame, scene);
     assertEqual(
       scene.children.length,
       0,
@@ -88,7 +90,7 @@ Deno.test("dynamic light corona scale comes from radius, not time left, with zer
       light.minlight = oldLights[i].minlight;
       light.origin.set(oldLights[i].origin);
     });
-    gl_rlight.R_RenderDlights(cl, scene);
+    gl_rlight.R_RenderDlights(cl_frame, scene);
   }
 });
 

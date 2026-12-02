@@ -3,7 +3,8 @@
 import { Con_Printf } from "./console.js";
 import { COM_LoadFile } from "./pak.js";
 import { Sys_Error } from "../platform/sys.ts";
-import { loadas8bit, sfxcache_t, shm, wavinfo_t } from "./sound.js";
+import { loadas8bit, sfxcache_t, wavinfo_t } from "./sound.js";
+import { sound_state } from "./sound_state.ts";
 
 // WAV LOADING
 
@@ -192,7 +193,7 @@ function ResampleSfx(sfx, inrate, inwidth, data) {
     return;
   }
 
-  const stepscale = inrate / shm.speed; // this is usually 0.5, 1, or 2
+  const stepscale = inrate / sound_state.shm.speed; // this is usually 0.5, 1, or 2
 
   const outcount = Math.floor(sc.length / stepscale);
   sc.length = outcount;
@@ -200,7 +201,7 @@ function ResampleSfx(sfx, inrate, inwidth, data) {
     sc.loopstart = Math.floor(sc.loopstart / stepscale);
   }
 
-  sc.speed = shm.speed;
+  sc.speed = sound_state.shm.speed;
   if (loadas8bit.value) {
     sc.width = 1;
   } else {
@@ -280,12 +281,12 @@ export function S_LoadSound(s) {
     return null;
   }
 
-  if (!shm) {
+  if (!sound_state.shm) {
     Con_Printf("S_LoadSound: sound system not initialized\n");
     return null;
   }
 
-  const stepscale = info.rate / shm.speed;
+  const stepscale = info.rate / sound_state.shm.speed;
   let len = Math.floor(info.samples / stepscale);
   len = len * info.width * info.channels;
 

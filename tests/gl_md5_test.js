@@ -1,20 +1,23 @@
+import { com_args_state } from "../src/core/com_args_state.ts";
 // MD5 replacement models (Ironwail r_enhancedmodels): .md5mesh/.md5anim
 // parsing, skinning, the Quake frame to MD5 pose mapping, .lmp skins, and
 // when the .mdl is drawn instead. Every model here is synthetic: commercial
 // data must never be committed.
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/core/gl_rsurf.js");
+await import("../src/render/gl_rsurf.js");
 
 const gl_model = await import("../src/core/gl_model.js");
-const gl_mesh = await import("../src/core/gl_mesh.js");
-const gl_md5 = await import("../src/core/gl_md5.js");
-const { cl, cls, ca_dedicated, cl_entities } = await import(
+const gl_mesh = await import("../src/render/gl_mesh.js");
+const gl_md5 = await import("../src/render/gl_md5.js");
+const { cl, cl_entities } = await import(
   "../src/games/quake/client.js"
 );
-const gl_rmisc = await import("../src/core/gl_rmisc.js");
-const { r_avertexnormals } = await import("../src/core/anorm_dots.ts");
-const { COM_SetModified, com_modified, Con_SetPrintFunctions } = await import(
+const gl_rmisc = await import("../src/render/gl_rmisc.js");
+const { r_avertexnormals } = await import("../src/render/anorm_dots.ts");
+const {
+  Con_SetPrintFunctions,
+} = await import(
   "../src/core/common.js"
 );
 const {
@@ -26,6 +29,8 @@ const {
   COM_LAZY_PAK_SIZE,
   COM_SetLooseFileBasePaths,
 } = await import("../src/core/pak.js");
+const { TR_AsDedicated, TR_BindClient } = await import("./render_bind.js");
+TR_BindClient();
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {
@@ -199,21 +204,17 @@ function addModel(opts = {}) {
   return name;
 }
 
-// Runs fn (sync or async) with r_enhancedmodels at value and a client (not
-// dedicated) state
+// Runs fn (sync or async) with r_enhancedmodels at value
 async function withEnhanced(value, fn) {
   const oldValue = gl_model.r_enhancedmodels.value;
   const oldString = gl_model.r_enhancedmodels.string;
-  const oldState = cls.state;
   gl_model.r_enhancedmodels.value = value;
   gl_model.r_enhancedmodels.string = String(value);
-  if (cls.state === ca_dedicated) cls.state = 0;
   try {
     return await fn();
   } finally {
     gl_model.r_enhancedmodels.value = oldValue;
     gl_model.r_enhancedmodels.string = oldString;
-    cls.state = oldState;
   }
 }
 
@@ -464,16 +465,13 @@ Deno.test("an .md5mesh in a lower search path than the .mdl is not used", () =>
   }));
 
 Deno.test("a dedicated server never loads MD5s", () => {
-  const oldState = cls.state;
-  cls.state = ca_dedicated;
-  try {
+  // game_server.js: Mod_SetLoadClientAssets(false), no uploader
+  TR_AsDedicated(() => {
     const name = addModel();
     const mod = gl_model.Mod_ForName(name + ".mdl", true);
     assertEqual(mod.md5hdr, null, "no md5hdr");
     assertEqual(mod.md5state, gl_model.MD5_DONE, "not looked for again");
-  } finally {
-    cls.state = oldState;
-  }
+  });
 });
 
 // Drawing
@@ -679,7 +677,7 @@ Deno.test("a lazy pak fetches the .md5mesh and .md5anim when the model loads", (
 Deno.test("a failed MD5 fetch leaves the .mdl", () => lazyTest(true));
 
 async function lazyTest(fail) {
-  const wasModified = com_modified;
+  const wasModified = com_args_state.com_modified;
   const realFetch = globalThis.fetch;
   const log = [];
   const name = "progs/__md5_lazy" + (fail ? "_fail" : "");
@@ -742,6 +740,6 @@ async function lazyTest(fail) {
     COM_SetLazyPakSize(COM_LAZY_PAK_SIZE);
     COM_SetLooseFileBasePaths(["static/"]);
     globalThis.fetch = realFetch;
-    COM_SetModified(wasModified); // test paks are not the original pak0
+    com_args_state.com_modified = wasModified; // test paks are not the original pak0
   }
 }

@@ -2,6 +2,9 @@
 
 import { MAX_DATAGRAM } from "./engine_defs.ts";
 import { SZ_Clear, SZ_Write } from "./common.js";
+import { server_context } from "./server_context.ts";
+import { net_state } from "./net_state.ts";
+import { cvar_t } from "./cvar.js";
 import {
   NET_MAXMESSAGE,
   net_message,
@@ -195,23 +198,12 @@ export class PollProcedure {
   }
 }
 
-// Network globals
+// Network globals. The mutable ones (net_activeSockets, net_time,
+// net_driverlevel and the rest) are fields of net_state (net_state.ts).
 
-export let net_activeSockets = null;
-export let net_freeSockets = null;
-export let net_numsockets = 0;
+// net_main.c defines it and net.h extern's it; registered by NET_Init
+export const hostname = new cvar_t("hostname", "UNNAMED");
 
-export function set_net_activeSockets(v) {
-  net_activeSockets = v;
-}
-export function set_net_freeSockets(v) {
-  net_freeSockets = v;
-}
-export function set_net_numsockets(v) {
-  net_numsockets = v;
-}
-
-export let net_numdrivers = 0;
 export const net_drivers = new Array(MAX_NET_DRIVERS);
 for (let i = 0; i < MAX_NET_DRIVERS; i++) {
   net_drivers[i] = new net_driver_t();
@@ -223,25 +215,6 @@ for (let i = 0; i < MAX_NET_DRIVERS; i++) {
   net_landrivers[i] = new net_landriver_t();
 }
 
-export let DEFAULTnet_hostport = 26000;
-export let net_hostport = 26000;
-
-export function set_DEFAULTnet_hostport(v) {
-  DEFAULTnet_hostport = v;
-}
-export function set_net_hostport(v) {
-  net_hostport = v;
-}
-
-export let net_driverlevel = 0;
-export function set_net_driverlevel(v) {
-  net_driverlevel = v;
-}
-
-export function set_net_numdrivers(v) {
-  net_numdrivers = v;
-}
-
 export const serialAvailable = false;
 export const ipxAvailable = false;
 export const tcpipAvailable = false;
@@ -249,56 +222,20 @@ export const tcpipAvailable = false;
 export const my_ipx_address = "";
 export const my_tcpip_address = "";
 
-export let net_time = 0;
-export function set_net_time(v) {
-  net_time = v;
-}
-
-export let net_activeconnections = 0;
-export function set_net_activeconnections(v) {
-  net_activeconnections = v;
-}
-
 export const messagesSent = 0;
 export const messagesReceived = 0;
 export const unreliableMessagesSent = 0;
 export const unreliableMessagesReceived = 0;
-
-export let hostCacheCount = 0;
-export function set_hostCacheCount(v) {
-  hostCacheCount = v;
-}
 
 export const hostcache = new Array(HOSTCACHESIZE);
 for (let i = 0; i < HOSTCACHESIZE; i++) {
   hostcache[i] = new hostcache_t();
 }
 
-export let slistInProgress = false;
-export let slistSilent = false;
-export let slistLocal = true;
-
-export function set_slistInProgress(v) {
-  slistInProgress = v;
-}
-export function set_slistSilent(v) {
-  slistSilent = v;
-}
-export function set_slistLocal(v) {
-  slistLocal = v;
-}
-
-export const net_server = { sv: null, svs: null };
-
-/** Registers the game layer's server state for net_main and net_loop (G6). */
-export function NET_SetServerState(sv, svs) {
-  net_server.sv = sv;
-  net_server.svs = svs;
-}
-
 NET_RegisterPort({
-  getDriverLevel: () => net_driverlevel,
-  getServer: () => net_server,
+  getDriverLevel: () => net_state.net_driverlevel,
+  // server.ts fills server_context's sv and svs
+  getServer: () => server_context,
   szClear: SZ_Clear,
   szWrite: SZ_Write,
 });

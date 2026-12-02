@@ -5,6 +5,7 @@
 // mod_alias.js build these structs at module load, so this module has to
 // evaluate before them.
 
+import { URL_SAFE } from "../platform/trust.ts";
 import { type efrag_t, MAX_DLIGHTS } from "./engine_defs.ts";
 import {
   MAX_MAP_HULLS,
@@ -89,16 +90,19 @@ export const r_lavaalpha: CvarDesc = {
   name: "r_lavaalpha",
   string: "0",
   value: 0,
+  flags: URL_SAFE,
 };
 export const r_slimealpha: CvarDesc = {
   name: "r_slimealpha",
   string: "0",
   value: 0,
+  flags: URL_SAFE,
 };
 export const r_telealpha: CvarDesc = {
   name: "r_telealpha",
   string: "0",
   value: 0,
+  flags: URL_SAFE,
 };
 
 // Plane sides

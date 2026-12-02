@@ -29,6 +29,7 @@ import {
   GD_ID1_DIR,
   GD_PAK_PATH,
 } from "../../server/game_data.js";
+import { r_state } from "../../src/render/r_state.ts";
 
 const args = Deno.args;
 function arg(name, def) {
@@ -69,9 +70,21 @@ globalThis.__ICARO_QUIET_LOGS = true;
 console.log = () => {};
 globalThis.window = globalThis.window ?? { devicePixelRatio: 1 };
 
-const gl_rsurf = await import("../../src/core/gl_rsurf.js"); // bootstraps the renderer's import cycle
+const gl_rsurf = await import("../../src/render/gl_rsurf.js"); // bootstraps the renderer's import cycle
 const { cl } = await import("../../src/games/quake/client.js");
-const gl_rmain = await import("../../src/core/gl_rmain.js");
+const gl_rmain = await import("../../src/render/gl_rmain.js");
+// What CL_Host_Register and Renderer.init do (docs/engine-interfaces.md 2.1,
+// 2.2): bind the client's frame and world, register the model uploader
+const { R_BindScene } = await import("../../src/core/r_bind.ts");
+const { cl_frame, cl_world } = await import(
+  "../../src/games/quake/cl_frame.js"
+);
+const { GL_ModelUploader } = await import(
+  "../../src/render/gl_model_upload.js"
+);
+const { Mod_RegisterUploader } = await import("../../src/core/model.js");
+R_BindScene(cl_frame, cl_world);
+Mod_RegisterUploader(GL_ModelUploader);
 
 COM_InitArgv(["bench", ...gameFlags]);
 Memory_Init();
@@ -117,7 +130,7 @@ function hashBuild() {
   for (const t of gl_rsurf.lightmapTextures) h = hashArray(h, t.image.data);
   let verts = 0;
   for (
-    const b of gl_rmain.scene.children.find((c) => c.name === "quake_world")
+    const b of r_state.scene.children.find((c) => c.name === "quake_world")
       .children
   ) {
     h = hashBytes(h, enc.encode(b.name));

@@ -2,13 +2,15 @@
 // corona Sprites capped by gl_dlightcap, with zero PointLights and zero
 // shader-bucket padding.
 
-await import("../src/core/gl_rsurf.js");
+await import("../src/render/gl_rsurf.js");
 
-const glquake = await import("../src/core/glquake.js");
-const gl_rmain = await import("../src/core/gl_rmain.js");
-const gl_rlight = await import("../src/core/gl_rlight.js");
+const glquake = await import("../src/render/glquake.js");
+const gl_rmain = await import("../src/render/gl_rmain.js");
+const gl_rlight = await import("../src/render/gl_rlight.js");
 const THREE = await import("three");
 const { cl, cl_dlights } = await import("../src/games/quake/client.js");
+const { TR_BindClient, cl_frame } = await import("./render_bind.js");
+TR_BindClient();
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {
@@ -58,7 +60,7 @@ Deno.test("R_RenderDlights uses additive coronas with zero PointLights and no fi
       light.origin.set([1000, 1000, 1000]);
     }
 
-    gl_rlight.R_RenderDlights(cl, scene);
+    gl_rlight.R_RenderDlights(cl_frame, scene);
 
     let sprites = 0;
     let pointLights = 0;
@@ -84,7 +86,7 @@ Deno.test("R_RenderDlights uses additive coronas with zero PointLights and no fi
     // A light that has died is not counted
     render(2);
     cl_dlights[1].die = 9;
-    gl_rlight.R_RenderDlights(cl, scene);
+    gl_rlight.R_RenderDlights(cl_frame, scene);
     assertEqual(scene.children.length, 1, "dead corona detached");
     assertEqual(gl_rmain.R_CountRenderedDlights(), 1, "dead light not counted");
 
@@ -95,7 +97,7 @@ Deno.test("R_RenderDlights uses additive coronas with zero PointLights and no fi
       0,
       "no count without flashblend",
     );
-    gl_rlight.R_RenderDlights(cl, scene);
+    gl_rlight.R_RenderDlights(cl_frame, scene);
     assertEqual(scene.children.length, 0, "coronas removed without flashblend");
   } finally {
     glquake.gl_flashblend.value = 1;
@@ -105,7 +107,7 @@ Deno.test("R_RenderDlights uses additive coronas with zero PointLights and no fi
       light.radius = 0;
     }
 
-    gl_rlight.R_RenderDlights(cl, scene);
+    gl_rlight.R_RenderDlights(cl_frame, scene);
 
     glquake.gl_flashblend.value = oldFlashblend;
     cl.time = oldTime;

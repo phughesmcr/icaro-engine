@@ -1001,6 +1001,74 @@ Deno.test("serveLobbySocket keeps a host's and a joiner's sockets open and relay
   });
 });
 
+Deno.test("pruneRtcSessions closes a silent host that another request dropped first", async () => {
+  await captureConsoleLogAsync(async () => {
+    const host = lobbyClient("10.9.0.1");
+    try {
+      host.send(0x04, { public: true });
+      await waitUntil(() => host.replies.length === 2, "hosted");
+
+      host.send(0x01, { rtc: true });
+      await waitUntil(() => host.replies.length === 3, "refusal");
+      assert.equal(host.replies[2].body, "Not available on this connection");
+
+      // What another client's LIST does, once the heartbeats are late
+      rtcLobby.listRooms(
+        Date.now() + RTC_LOBBY_LIMITS.heartbeatTimeoutMs + 1000,
+      );
+      assert.equal(rtcLobby.hasRoom(host.replies[0].body.id), false);
+      assert.equal(host.pair.client.readyState, WS_OPEN, "not closed yet");
+
+      pruneRtcSessions();
+      await waitUntil(
+        () => host.pair.client.readyState === WS_CLOSED,
+        "silent host closed",
+      );
+    } finally {
+      host.pair.client.close();
+      pruneRtcSessions();
+    }
+    assert.equal(rtcLobby.sessions.size, 0, "no sessions");
+  });
+});
+
+Deno.test("a JOIN of a browser room over WebTransport counts toward the missed-join limit", async () => {
+  await captureConsoleLogAsync(async () => {
+    const host = lobbyClient("10.9.0.2");
+    const join = async (code, ip) => {
+      const reply = await handleLobbyRequest(
+        { type: 0x02, data: encoder.encode(code) },
+        ip,
+        ip + ":1",
+      );
+      return new TextDecoder().decode(reply.data);
+    };
+    try {
+      host.send(0x04, {});
+      await waitUntil(() => host.replies.length === 2, "hosted");
+      const room = host.replies[0].body;
+
+      for (let i = 0; i < RTC_LOBBY_LIMITS.joinMissesPerIpPerWindow; i++) {
+        assert.equal(
+          await join("ZZZZZZZZ", "10.9.0.3"),
+          "Room not found. The game may have ended.",
+        );
+      }
+      assert.equal(
+        await join(room.id, "10.9.0.3"),
+        "Too many attempts. Wait a minute and try again.",
+      );
+      assert.equal(
+        await join(room.id, "10.9.0.4"),
+        "This room is hosted in a browser. Join it over WebSocket.",
+      );
+    } finally {
+      host.pair.client.close();
+      await waitUntil(() => rtcLobby.sessions.size === 0, "sessions gone");
+    }
+  });
+});
+
 Deno.test("serveLobbySocket closes an unknown browser room's JOIN, and pruneRtcSessions a silent host", async () => {
   await captureConsoleLogAsync(async () => {
     const missing = lobbyClient("10.0.0.4");

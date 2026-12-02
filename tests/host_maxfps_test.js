@@ -3,19 +3,14 @@
 
 import { CONTENTS_EMPTY, CONTENTS_SOLID } from "../src/core/bspfile.ts";
 import { ca_connected, cl, cls, SIGNONS } from "../src/games/quake/client.js";
+import { cl_state } from "../src/games/quake/cl_state.ts";
 import {
   _Host_FilterTime,
   _Host_NetFrame,
-  host_frametime,
   host_maxfps,
-  host_netaccum,
-  host_netframetime,
   HOST_NETINTERVAL,
-  host_netinterval,
   HOST_NETTICK_SLACK,
   Host_NetTickTime,
-  set_host_netaccum,
-  set_host_netinterval,
 } from "../src/games/quake/host.js";
 import {
   CL_AccumulateCmd,
@@ -27,13 +22,16 @@ import {
 import {
   CL_AcknowledgeCommand,
   CL_InitPrediction,
-  cl_prediction_active,
   CL_PredictMove,
   CL_ResetPrediction,
   CL_SetServerState,
   cl_simorg,
   CL_StoreCommand,
 } from "../src/games/quake/cl_pred.js";
+import { host_timing } from "../src/games/quake/host_state.ts";
+// cl_main.js registers the input port; the client's lower modules no longer
+// import it (CL_Host_Register does)
+import "../src/games/quake/cl_main.js";
 
 const I = HOST_NETINTERVAL;
 
@@ -175,7 +173,7 @@ Deno.test("_Host_FilterTime at host_maxfps 72 (a saved WinQuake value) matches W
         if (ran !== expected) {
           throw new Error(`${hz} Hz: frame ran ${ran}, WinQuake ${expected}`);
         }
-        if (host_netinterval !== 0) {
+        if (host_timing.host_netinterval !== 0) {
           throw new Error("isolation turned on at host_maxfps 72");
         }
       }
@@ -193,7 +191,7 @@ Deno.test("the default host_maxfps draws every display frame and ticks the game 
     for (const hz of [60, 72, 90, 120, 144, 165, 240]) {
       _Host_FilterTime(1);
       _Host_NetFrame(); // settle the carry after the long frame
-      if (host_netinterval !== I) {
+      if (host_timing.host_netinterval !== I) {
         throw new Error(`${hz} Hz: isolation is off`);
       }
       const seconds = 10;
@@ -204,17 +202,26 @@ Deno.test("the default host_maxfps draws every display frame and ticks the game 
       for (const dt of times) {
         if (_Host_FilterTime(dt) !== true) continue;
         frames++;
-        const before = host_netaccum;
+        const before = host_timing.host_netaccum;
         _Host_NetFrame();
-        const tick = before + dt - host_netaccum;
+        const tick = before + dt - host_timing.host_netaccum;
         if (tick > 1e-9) {
           ticks++;
-          ticked += host_netframetime;
-          assertNear(host_netframetime, tick, 1e-9, `${hz} Hz tick length`);
+          ticked += host_timing.host_netframetime;
+          assertNear(
+            host_timing.host_netframetime,
+            tick,
+            1e-9,
+            `${hz} Hz tick length`,
+          );
           // at 72 Hz or faster each tick is one 1/72 s server frame, give or
           // take the jitter a catch-up tick absorbs
-          if (hz >= 72 && Math.abs(host_netframetime - I) > 0.0007) {
-            throw new Error(`${hz} Hz: tick of ${host_netframetime * 1000} ms`);
+          if (
+            hz >= 72 && Math.abs(host_timing.host_netframetime - I) > 0.0007
+          ) {
+            throw new Error(
+              `${hz} Hz: tick of ${host_timing.host_netframetime * 1000} ms`,
+            );
           }
         }
       }
@@ -237,7 +244,7 @@ Deno.test("a saved host_maxfps of 72 or below keeps the single loop", () => {
   for (const saved of [72, 60, 30]) {
     withMaxfps(saved, () => {
       _Host_FilterTime(1);
-      if (host_netinterval !== 0) {
+      if (host_timing.host_netinterval !== 0) {
         throw new Error(`host_maxfps ${saved} isolated`);
       }
     });
@@ -256,7 +263,7 @@ Deno.test("_Host_FilterTime renders up to host_maxfps once isolated", () => {
   ) {
     withMaxfps(maxfps, () => {
       _Host_FilterTime(1);
-      if (host_netinterval !== I) {
+      if (host_timing.host_netinterval !== I) {
         throw new Error(`host_maxfps ${maxfps} did not isolate`);
       }
       let frames = 0;
@@ -283,15 +290,15 @@ Deno.test("_Host_NetFrame sends one interval per tick and caps a hitch at 0.1", 
     let ticks = 0;
     for (const dt of frameTimes(144, 0, 1)) {
       _Host_FilterTime(dt);
-      const before = host_netaccum;
-      const renderframetime = host_frametime;
+      const before = host_timing.host_netaccum;
+      const renderframetime = host_timing.host_frametime;
       _Host_NetFrame();
-      if (host_netaccum < before) {
+      if (host_timing.host_netaccum < before) {
         ticks++;
-        assertNear(host_netframetime, I, 1e-12, "tick length");
+        assertNear(host_timing.host_netframetime, I, 1e-12, "tick length");
       }
 
-      if (host_frametime !== renderframetime) {
+      if (host_timing.host_frametime !== renderframetime) {
         throw new Error("host_frametime changed by the network frame");
       }
     }
@@ -302,9 +309,9 @@ Deno.test("_Host_NetFrame sends one interval per tick and caps a hitch at 0.1", 
 
     _Host_FilterTime(0.25); // a hitch: Ironwail adds at most 0.2
     _Host_NetFrame();
-    assertNear(host_netframetime, 0.1, 0, "hitch tick");
-    if (host_netaccum > I + 1e-12) {
-      throw new Error(`carry ${host_netaccum} after the hitch`);
+    assertNear(host_timing.host_netframetime, 0.1, 0, "hitch tick");
+    if (host_timing.host_netaccum > I + 1e-12) {
+      throw new Error(`carry ${host_timing.host_netaccum} after the hitch`);
     }
   });
 });
@@ -329,7 +336,7 @@ function turnFor(mlook) {
     _Host_FilterTime(1);
     for (const dt of frameTimes(144, 0, 1)) {
       _Host_FilterTime(dt);
-      elapsed += host_frametime;
+      elapsed += host_timing.host_frametime;
       const yaw = cl.viewangles[1];
       cl.movemessages = 0; // CL_SendMove drops the first two: nothing is sent
       _Host_NetFrame();
@@ -454,11 +461,11 @@ function withIsolatedPrediction(fn) {
     cl.viewentity = 1;
     cl.stats[0] = 100; // STAT_HEALTH
     cl.viewangles.fill(0);
-    set_host_netinterval(I);
+    host_timing.host_netinterval = I;
     fn();
   } finally {
-    set_host_netinterval(0);
-    set_host_netaccum(0);
+    host_timing.host_netinterval = 0;
+    host_timing.host_netaccum = 0;
     CL_ResetPrediction();
     cl.worldmodel = oldWorld;
     cl.viewentity = oldView;
@@ -477,7 +484,7 @@ function setupCommands(n) {
 }
 
 function predictAt(accum) {
-  set_host_netaccum(accum);
+  host_timing.host_netaccum = accum;
   CL_PredictMove();
   return cl_simorg[0];
 }
@@ -539,9 +546,9 @@ Deno.test("isolated prediction leaves the view alone before any command is store
       true,
     );
     predictAt(I / 2);
-    if (cl_prediction_active !== false || cl_simorg[0] !== 0) {
+    if (cl_state.cl_prediction_active !== false || cl_simorg[0] !== 0) {
       throw new Error(
-        `predicted from an unused frame: active ${cl_prediction_active}, x ${
+        `predicted from an unused frame: active ${cl_state.cl_prediction_active}, x ${
           cl_simorg[0]
         }`,
       );
@@ -552,7 +559,7 @@ Deno.test("isolated prediction leaves the view alone before any command is store
 Deno.test("prediction ignores host_netaccum while isolation is off", () => {
   withIsolatedPrediction(() => {
     setupCommands(4);
-    set_host_netinterval(0);
+    host_timing.host_netinterval = 0;
     const a = predictAt(0);
     const b = predictAt(I / 2);
     assertNear(b, a, 0, "single loop view");

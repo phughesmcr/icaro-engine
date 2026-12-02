@@ -48,7 +48,7 @@ import {
 } from "../../core/cmd.js";
 import { Cvar_FindVar } from "../../core/cvar.js";
 import { IN_SetAgentDriven } from "../../platform/input_port.ts";
-import { deathmatch, Host_Frame, host_framecount, skill } from "./host.js";
+import { deathmatch, Host_Frame, skill } from "./host.js";
 import { NET_CanSendMessage } from "../../core/net_main.js";
 import { Con_SetAgentHook } from "../../core/console.js";
 import { SCR_SetAgentHook, SCR_UpdateScreen } from "./gl_screen.js";
@@ -86,13 +86,12 @@ import {
   K_TAB,
   K_UPARROW,
   key_console,
-  key_dest,
   Key_Event,
   key_menu,
   key_message,
 } from "../../core/keys.js";
-import { sv } from "./server.js";
-import { PR_GetString, pr_globals_int } from "../../core/progs.js";
+import { sv } from "./server.ts";
+import { PR_GetString } from "../../core/progs.js";
 import {
   SV_HullPointContents,
   SV_RecursiveHullCheck,
@@ -118,6 +117,9 @@ import {
   NAV_NODE_SLIME,
   NAV_NODE_WATER,
 } from "./nav.js";
+import { host_timing } from "./host_state.ts";
+import { qcvm } from "../../core/progs_state.ts";
+import { key_state } from "../../core/key_state.ts";
 
 export const AGENT_TIC = 1 / 72; // one step tic: one 72 Hz game tick
 
@@ -1689,8 +1691,8 @@ async function Agent_CommandNow(text) {
     // One frame lets it take effect (an impulse rides on the next move)
     if (agent_mode === "lockstep") Agent_Tic();
     else {
-      const frame = host_framecount;
-      await Agent_WaitFor(() => host_framecount !== frame, 1000);
+      const frame = host_timing.host_framecount;
+      await Agent_WaitFor(() => host_timing.host_framecount !== frame, 1000);
     }
     await Agent_WaitReply();
   }
@@ -1730,8 +1732,8 @@ async function Agent_WaitReply() {
   if (Agent_Forwarding() === false) return;
   await Agent_WaitFor(() => Agent_Forwarding() === false, 1000);
   if (sv.active === true) return;
-  const frame = host_framecount;
-  await Agent_WaitFor(() => host_framecount - frame >= 2, 1000);
+  const frame = host_timing.host_framecount;
+  await Agent_WaitFor(() => host_timing.host_framecount - frame >= 2, 1000);
 }
 
 /**
@@ -1823,7 +1825,7 @@ export function Agent_MenuSelect(label) {
 // OBSERVATIONS
 
 function Agent_MenuItems() {
-  if (key_dest !== key_menu) return null;
+  if (key_state.key_dest !== key_menu) return null;
   const ms = M_AgentState();
   if (ms.state === m_main) {
     return ms.in_game ? ["Continue", ...MAIN_ITEMS] : MAIN_ITEMS;
@@ -1833,7 +1835,7 @@ function Agent_MenuItems() {
 
 // One line describing what has keyboard focus
 export function Agent_UIText() {
-  if (key_dest === key_menu) {
+  if (key_state.key_dest === key_menu) {
     const ms = M_AgentState();
     const items = Agent_MenuItems();
     let s = "ui=menu:" + (MENU_NAMES[ms.state] ?? ms.state);
@@ -1845,10 +1847,10 @@ export function Agent_UIText() {
     return s + " (keys: up/down/enter/escape)";
   }
 
-  if (key_dest === key_console) {
+  if (key_state.key_dest === key_console) {
     return "ui=console (escape closes; or use icaro.cmd)";
   }
-  if (key_dest === key_message) return "ui=chat";
+  if (key_state.key_dest === key_message) return "ui=chat";
   return "ui=game";
 }
 
@@ -2499,8 +2501,8 @@ export function Agent_StateHash() {
   if (sv.active !== true) return "";
   hash_time[0] = sv.time;
   let h = fnv(fnv(0x811c9dc5, hash_time_bits[0]), hash_time_bits[1]);
-  for (let i = 0; i < pr_globals_int.length; i++) {
-    h = fnv(h, pr_globals_int[i]);
+  for (let i = 0; i < qcvm.pr_globals_int.length; i++) {
+    h = fnv(h, qcvm.pr_globals_int[i]);
   }
   for (let e = 0; e < sv.num_edicts; e++) {
     const ent = sv.edicts[e];

@@ -2,28 +2,18 @@ import { CONTENTS_EMPTY } from "../src/core/bspfile.ts";
 import { PR_InitBuiltins } from "../src/games/quake/pr_cmds.js";
 import { OFS_PARM0, OFS_RETURN } from "../src/core/pr_comp.js";
 import { PR_AllocEdicts } from "../src/core/pr_edict.js";
-import {
-  pr_builtins,
-  pr_global_struct,
-  pr_globals_float,
-  pr_globals_int,
-  pr_numbuiltins,
-  PR_SetBuiltins,
-  PR_SetGlobalsFloat,
-  PR_SetGlobalsInt,
-  PR_SetGlobalStruct,
-  PR_SetSV,
-  sv as progs_sv,
-} from "../src/core/progs.js";
+import "../src/core/progs.js";
 import {
   MOVETYPE_PUSH,
   SOLID_BBOX,
   SOLID_BSP,
   sv,
   teamplay,
-} from "../src/games/quake/server.js";
+} from "../src/games/quake/server.ts";
 import { sv_aim } from "../src/games/quake/sv_main.js";
 import { SV_ClearWorld, SV_LinkEdict } from "../src/games/quake/world.js";
+import { qcvm } from "../src/core/progs_state.ts";
+import { server_context } from "../src/core/server_context.ts";
 
 function assertNear(actual, expected, epsilon, message) {
   if (
@@ -43,12 +33,12 @@ function configureTarget(ent, origin, team) {
 }
 
 Deno.test("PF_aim filters teammates with the engine teamplay cvar", () => {
-  const oldBuiltins = pr_builtins;
-  const oldNumBuiltins = pr_numbuiltins;
-  const oldGlobalStruct = pr_global_struct;
-  const oldGlobalsFloat = pr_globals_float;
-  const oldGlobalsInt = pr_globals_int;
-  const oldProgsSV = progs_sv;
+  const oldBuiltins = qcvm.pr_builtins;
+  const oldNumBuiltins = qcvm.pr_numbuiltins;
+  const oldGlobalStruct = qcvm.pr_global_struct;
+  const oldGlobalsFloat = qcvm.pr_globals_float;
+  const oldGlobalsInt = qcvm.pr_globals_int;
+  const oldProgsSV = server_context.sv;
   const oldEdicts = sv.edicts;
   const oldNumEdicts = sv.num_edicts;
   const oldMaxEdicts = sv.max_edicts;
@@ -87,7 +77,7 @@ Deno.test("PF_aim filters teammates with the engine teamplay cvar", () => {
     sv.models = new Array(256).fill(null);
     sv.models[1] = worldmodel;
     sv.worldmodel = worldmodel;
-    PR_SetSV(sv);
+    server_context.sv = sv;
 
     const world = sv.edicts[0];
     const shooter = sv.edicts[1];
@@ -104,9 +94,9 @@ Deno.test("PF_aim filters teammates with the engine teamplay cvar", () => {
     SV_LinkEdict(teammate, false);
     SV_LinkEdict(enemy, false);
 
-    PR_SetGlobalStruct(qcGlobals);
-    PR_SetGlobalsFloat(globalsFloat);
-    PR_SetGlobalsInt(globalsInt);
+    qcvm.pr_global_struct = qcGlobals;
+    qcvm.pr_globals_float = globalsFloat;
+    qcvm.pr_globals_int = globalsInt;
     globalsInt[OFS_PARM0] = 1;
     PR_InitBuiltins();
     sv_aim.string = "0.9";
@@ -115,7 +105,7 @@ Deno.test("PF_aim filters teammates with the engine teamplay cvar", () => {
     teamplay.string = "1";
     teamplay.value = 1;
     qcGlobals.teamplay = 0;
-    pr_builtins[44]();
+    qcvm.pr_builtins[44]();
     assertNear(globalsFloat[OFS_RETURN], 0.89442719, 0.000001, "team aim X");
     assertNear(globalsFloat[OFS_RETURN + 1], 0, 0.000001, "team aim Y");
     assertNear(globalsFloat[OFS_RETURN + 2], 0.4472136, 0.000001, "team aim Z");
@@ -125,16 +115,17 @@ Deno.test("PF_aim filters teammates with the engine teamplay cvar", () => {
     qcGlobals.teamplay = 1;
     globalsFloat.fill(0, OFS_RETURN, OFS_RETURN + 3);
     globalsInt[OFS_PARM0] = 1;
-    pr_builtins[44]();
+    qcvm.pr_builtins[44]();
     assertNear(globalsFloat[OFS_RETURN], 1, 0.000001, "free aim X");
     assertNear(globalsFloat[OFS_RETURN + 1], 0, 0.000001, "free aim Y");
     assertNear(globalsFloat[OFS_RETURN + 2], 0, 0.000001, "free aim Z");
   } finally {
-    PR_SetBuiltins(oldBuiltins, oldNumBuiltins);
-    PR_SetGlobalStruct(oldGlobalStruct);
-    PR_SetGlobalsFloat(oldGlobalsFloat);
-    PR_SetGlobalsInt(oldGlobalsInt);
-    PR_SetSV(oldProgsSV);
+    qcvm.pr_builtins = oldBuiltins;
+    qcvm.pr_numbuiltins = oldNumBuiltins;
+    qcvm.pr_global_struct = oldGlobalStruct;
+    qcvm.pr_globals_float = oldGlobalsFloat;
+    qcvm.pr_globals_int = oldGlobalsInt;
+    server_context.sv = oldProgsSV;
     sv.edicts = oldEdicts;
     sv.num_edicts = oldNumEdicts;
     sv.max_edicts = oldMaxEdicts;

@@ -3,12 +3,14 @@
 // commercial data must never be committed.
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/core/gl_rsurf.js");
+await import("../src/render/gl_rsurf.js");
 
 const gl_model = await import("../src/core/gl_model.js");
-const { cls, ca_dedicated } = await import("../src/games/quake/client.js");
+await import("../src/games/quake/client.js");
 const { COM_AddPack } = await import("../src/core/pak.js");
 const { writeMap, smallMap } = await import("./synthetic_bsp.js");
+const { TR_AsDedicated, TR_BindClient } = await import("./render_bind.js");
+TR_BindClient();
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {
@@ -188,14 +190,11 @@ Deno.test("a BSP without a BSPX table, or with an empty one, loads as before", (
 });
 
 Deno.test("a dedicated server does not read RGBLIGHTING", () => {
-  const oldState = cls.state;
-  try {
-    cls.state = ca_dedicated;
+  // game_server.js: Mod_SetLoadClientAssets(false), no uploader
+  TR_AsDedicated(() => {
     assertMono(
       loadBytes(mapWith([["RGBLIGHTING", rgbLighting(LIGHT_LEN)]])),
       "dedicated",
     );
-  } finally {
-    cls.state = oldState;
-  }
+  });
 });

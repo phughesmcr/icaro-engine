@@ -2,9 +2,9 @@
 // registers the cvar, which can happen only once per module instance.
 
 // gl_rsurf.js first, as in gl_rmain_dlight_pad_test.js
-await import("../src/core/gl_rsurf.js");
-const { gl_flashblend } = await import("../src/core/glquake.js");
-const { R_CountRenderedDlights } = await import("../src/core/gl_rmain.js");
+await import("../src/render/gl_rsurf.js");
+const { gl_flashblend } = await import("../src/render/glquake.js");
+const { R_CountRenderedDlights } = await import("../src/render/gl_rmain.js");
 const { Cvar_RegisterVariable, Cvar_Reset, Cvar_WriteVariables } = await import(
   "../src/core/cvar.js"
 );

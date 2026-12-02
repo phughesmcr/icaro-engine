@@ -2,10 +2,10 @@
 // (snd_win.c S_BlockSound / S_UnblockSound, gl_vidnt.c AppActivate).
 
 // Bootstrap the renderer's circular module graph in its safe order.
-await import("../src/core/gl_rsurf.js");
+await import("../src/render/gl_rsurf.js");
 
-const r_part = await import("../src/core/r_part.js");
-const sound = await import("../src/core/sound.js");
+const r_part = await import("../src/render/r_part.js");
+import { sound_state } from "../src/core/sound_state.ts";
 const snd_dma = await import("../src/core/snd_dma.js");
 const cmd = await import("../src/core/cmd.js");
 
@@ -82,7 +82,7 @@ Deno.test("S_BlockSound suspends on the first block and resumes on the last unbl
 
     snd_dma.S_BlockSound();
     snd_dma.S_BlockSound();
-    assertEqual(sound.snd_blocked, 2, "counted");
+    assertEqual(sound_state.snd_blocked, 2, "counted");
     assertEqual(calls.join(","), "suspend", "suspended once");
 
     snd_dma.S_UnlockAudio();
@@ -91,7 +91,7 @@ Deno.test("S_BlockSound suspends on the first block and resumes on the last unbl
     snd_dma.S_UnblockSound();
     assertEqual(calls.join(","), "suspend", "still blocked once");
     snd_dma.S_UnblockSound();
-    assertEqual(sound.snd_blocked, 0, "unblocked");
+    assertEqual(sound_state.snd_blocked, 0, "unblocked");
     assertEqual(calls.join(","), "suspend,resume", "resumed");
 
     // a context created while blocked starts suspended
@@ -120,7 +120,7 @@ Deno.test("S_BlockSound suspends on the first block and resumes on the last unbl
     FakeAudioContext.lazy = false;
 
     snd_dma.S_Shutdown();
-    sound.Sound_SetBlocked(0);
+    sound_state.snd_blocked = 0;
     if (hadWindow) globalThis.window = oldWindow;
     else delete globalThis.window;
   }

@@ -1,8 +1,9 @@
+import { r_state } from "../src/render/r_state.ts";
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/core/gl_rsurf.js");
+await import("../src/render/gl_rsurf.js");
 
-const gl_rmisc = await import("../src/core/gl_rmisc.js");
-const gl_rmain = await import("../src/core/gl_rmain.js");
+const gl_rmisc = await import("../src/render/gl_rmisc.js");
+const gl_rmain = await import("../src/render/gl_rmain.js");
 const { r_refdef } = await import("../src/core/render.js");
 const { Cvar_FindVar, Cvar_Set } = await import("../src/core/cvar.js");
 
@@ -30,12 +31,12 @@ Deno.test("R_SetupGL takes the far plane from gl_farclip", () => {
 
   try {
     gl_rmain.R_SetupGL();
-    assertEqual(gl_rmain.camera.near, 4, "near on creation");
-    assertEqual(gl_rmain.camera.far, 4096, "far on creation");
+    assertEqual(r_state.camera.near, 4, "near on creation");
+    assertEqual(r_state.camera.far, 4096, "far on creation");
 
     Cvar_Set("gl_farclip", "65536");
     gl_rmain.R_SetupGL();
-    assertEqual(gl_rmain.camera.far, 65536, "far after gl_farclip 65536");
+    assertEqual(r_state.camera.far, 65536, "far after gl_farclip 65536");
   } finally {
     Cvar_Set("gl_farclip", oldString);
   }

@@ -1,0 +1,87 @@
+// Not in C. The running server's state and the host services it calls up
+// into (docs/engine-interfaces.md 3.3, decision 2).
+//
+// In C these are globals of host.c and sv_main.c that every server file
+// reaches by extern. Here the server modules import downward only (server.ts,
+// world.js, sv_phys.js, sv_user.js, sv_move.ts, sv_main.js, pr_cmds.js,
+// host_cmd.js, host.js), so a call that goes the other way, to host.js or
+// sv_main.js, goes through this object. Core reads the server state here too
+// (net_main.js, net_loop.js, progs.js), which can't import the game layer.
+//
+// Each owner fills its members when its module loads: server.ts sets sv and
+// svs, host.js the Host_ functions, sv_main.js SV_DropClient and
+// SV_ReserveSignonSpace, world.js SV_UnlinkEdict, pr_cmds.js PF_changeyaw.
+// Until then the defaults below raise an error, except the two pr_edict.js
+// calls, which do nothing until the server loads. Tests swap a member and
+// restore it in finally.
+
+import { COM_HostError } from "./sz.ts";
+import type { GameModule } from "./game_module.ts";
+import { Sys_Error } from "../platform/sys.ts";
+
+/** The server state core reads: server_t and server_static_t (server.ts). */
+// deno-lint-ignore no-explicit-any
+type ServerState = any;
+
+export interface ServerContext {
+  /**
+   * Not in C: the game module the host runs (game_module.ts), or null before
+   * Host_Init (or the dedicated server's Host_Init_Server) sets it
+   */
+  game: GameModule | null;
+  /** server_t, the local server (server.ts) */
+  sv: ServerState;
+  /** server_static_t, persistent server info (server.ts) */
+  svs: ServerState;
+  /**
+   * host.c: the skill the current level was spawned at, which can differ from
+   * the skill cvar the user changes meanwhile (SV_SpawnServer sets it,
+   * ED_LoadFromFile reads it)
+   */
+  current_skill: number;
+  /** host.c: shuts down the server and client and unwinds to Host_Frame */
+  Host_Error(error: string, ...args: unknown[]): never;
+  /** host.c: frees the map's memory before a new one loads */
+  Host_ClearMemory(): void;
+  /** host.c: the quit command's shutdown */
+  Host_Shutdown(): void;
+  /** host.c: ends the local server, telling its clients */
+  Host_ShutdownServer(crash: boolean): void;
+  /** host.c in C, sv_main.js here: drops host_client */
+  SV_DropClient(crash: boolean): void;
+  /** world.c: unlinks an edict from the areanodes (pr_edict.js ED_Free) */
+  // deno-lint-ignore no-explicit-any
+  SV_UnlinkEdict(ed: any): void;
+  /**
+   * Ironwail sv_main.c: room in the signon buffer for a spawn function's
+   * writes (pr_edict.js ED_LoadFromFile)
+   */
+  SV_ReserveSignonSpace(numbytes: number): void;
+  /** pr_cmds.c: the changeyaw builtin, which sv_move.c calls directly */
+  PF_changeyaw(): void;
+}
+
+function _notRegistered(name: string): never {
+  Sys_Error(name + ": not registered");
+}
+
+export const server_context: ServerContext = {
+  game: null,
+  sv: null,
+  svs: null,
+  current_skill: 0,
+  // COM_HostError calls host.js's Host_Error once it has loaded, and
+  // otherwise throws a Host_Error-shaped Error (unit tests)
+  Host_Error(error: string, ...args: unknown[]): never {
+    return COM_HostError(
+      args.length === 0 ? String(error) : [error, ...args].join(" "),
+    );
+  },
+  Host_ClearMemory: () => _notRegistered("Host_ClearMemory"),
+  Host_Shutdown: () => _notRegistered("Host_Shutdown"),
+  Host_ShutdownServer: () => _notRegistered("Host_ShutdownServer"),
+  SV_DropClient: () => _notRegistered("SV_DropClient"),
+  SV_UnlinkEdict: () => {},
+  SV_ReserveSignonSpace: () => {},
+  PF_changeyaw: () => _notRegistered("PF_changeyaw"),
+};

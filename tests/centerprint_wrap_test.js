@@ -6,12 +6,16 @@
 const common = await import("../src/core/common.js");
 const draw = await import("../src/core/gl_draw.js");
 const scr = await import("../src/games/quake/gl_screen.js");
+import { TC_StateTest } from "./client_bind.js";
 
 globalThis.window ??= { devicePixelRatio: 1 }; // gl_draw.js sizes the UI from it
 
-scr.SCR_SetExternals({
+const FILE_STATE = {
   cl: { intermission: 0, paused: false, worldmodel: null, time: 0 },
-});
+};
+
+// Every test runs with FILE_STATE set and restores it after
+const stateTest = (name, fn) => TC_StateTest(name, FILE_STATE, fn);
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {
@@ -35,7 +39,7 @@ function useScreen(width, height) {
   };
 }
 
-Deno.test("COM_WordWrap wraps at word boundaries as Ironwail does", () => {
+stateTest("COM_WordWrap wraps at word boundaries as Ironwail does", () => {
   const wrap = (s, cols) => common.COM_WordWrap(s, 1024, cols);
 
   // a word pushed to the next line keeps the space before it
@@ -59,41 +63,47 @@ Deno.test("COM_WordWrap wraps at word boundaries as Ironwail does", () => {
   assertEqual(wrap("", 10), "", "empty string");
 });
 
-Deno.test("COM_WordWrap copies unwrapped when maxcols <= 0, and caps at dstsize - 1", () => {
-  const long = "x".repeat(2000);
-  assertEqual(common.COM_WordWrap("a\n", 1024, 0), "a\n", "plain copy");
-  assertEqual(
-    common.COM_WordWrap(long, 1024, 0),
-    long.substring(0, 1023),
-    "plain copy cut to 1023",
-  );
+stateTest(
+  "COM_WordWrap copies unwrapped when maxcols <= 0, and caps at dstsize - 1",
+  () => {
+    const long = "x".repeat(2000);
+    assertEqual(common.COM_WordWrap("a\n", 1024, 0), "a\n", "plain copy");
+    assertEqual(
+      common.COM_WordWrap(long, 1024, 0),
+      long.substring(0, 1023),
+      "plain copy cut to 1023",
+    );
 
-  // 20 lines of 50 plus their newlines make 1020; 3 more chars fill 1023
-  const wrapped = common.COM_WordWrap(long, 1024, 50);
-  assertEqual(wrapped.length, 1023, "wrapped copy cut to 1023");
-  assertEqual(wrapped.split("\n").length, 21, "21 lines");
-  assertEqual(wrapped.endsWith("\nxxx"), true, "last line cut short");
-});
+    // 20 lines of 50 plus their newlines make 1020; 3 more chars fill 1023
+    const wrapped = common.COM_WordWrap(long, 1024, 50);
+    assertEqual(wrapped.length, 1023, "wrapped copy cut to 1023");
+    assertEqual(wrapped.split("\n").length, 21, "21 lines");
+    assertEqual(wrapped.endsWith("\nxxx"), true, "last line cut short");
+  },
+);
 
-Deno.test("SCR_GetCenterPrintWrapLimit is 40 to 50 columns, a quarter of the way to the screen width", () => {
-  for (
-    const [width, height, cols] of [
-      [320, 200, 40],
-      [400, 300, 42], // LERP( 320, 400, 0.25 ) = 340
-      [640, 480, 50],
-      [4000, 480, 50], // clamped at 400
-    ]
-  ) {
-    const restore = useScreen(width, height);
-    try {
-      assertEqual(scr.SCR_GetCenterPrintWrapLimit(), cols, `${width} wide`);
-    } finally {
-      restore();
+stateTest(
+  "SCR_GetCenterPrintWrapLimit is 40 to 50 columns, a quarter of the way to the screen width",
+  () => {
+    for (
+      const [width, height, cols] of [
+        [320, 200, 40],
+        [400, 300, 42], // LERP( 320, 400, 0.25 ) = 340
+        [640, 480, 50],
+        [4000, 480, 50], // clamped at 400
+      ]
+    ) {
+      const restore = useScreen(width, height);
+      try {
+        assertEqual(scr.SCR_GetCenterPrintWrapLimit(), cols, `${width} wide`);
+      } finally {
+        restore();
+      }
     }
-  }
-});
+  },
+);
 
-Deno.test("SCR_CenterPrint wraps only when scr_usekfont is set", () => {
+stateTest("SCR_CenterPrint wraps only when scr_usekfont is set", () => {
   const restore = useScreen(320, 200); // 40 columns
   const saved = scr.scr_usekfont.value;
   const text = "You need the gold key to open this door, " +

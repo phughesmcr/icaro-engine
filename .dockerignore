@@ -11,6 +11,10 @@
 !tools/
 tools/*
 !tools/fetch_data.js
+# server/deno.lock records the repository root's package.json, which the image
+# lacks, so Deno would rewrite it at build and room start, and the image's
+# files are read-only to the deno user.
+server/deno.lock
 
 # TLS files and env files, even inside the allowlisted directories
 # (server/README.md generates server/cert.pem and server/key.pem).

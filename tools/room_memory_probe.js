@@ -43,6 +43,7 @@ const { COM_AddPakSequence, COM_EnsureFile, COM_SetLazyPakSize } = await import(
 );
 const { Cbuf_Init, Cmd_Init } = await import("../src/core/cmd.js");
 const { Host_InitCommands } = await import("../src/games/quake/host_cmd.js");
+const { quakeGame } = await import("../src/games/quake/game.js");
 const { deathmatch, campaign, horde, sv_cheats } = await import(
   "../src/games/quake/host.js"
 );
@@ -53,7 +54,7 @@ const { PR_Init } = await import("../src/core/pr_edict.js");
 const { SV_Init, SV_SpawnServer } = await import(
   "../src/games/quake/sv_main.js"
 );
-const { svs, sv, client_t } = await import("../src/games/quake/server.js");
+const { svs, sv, client_t } = await import("../src/games/quake/server.ts");
 const { Mod_Init, R_InitTextures } = await import("../src/core/gl_model.js");
 const { NET_Init } = await import("../src/core/net_main.js");
 sample("engine modules imported");
@@ -63,15 +64,15 @@ console.log = () => {};
 COM_InitArgv(["game_server"]);
 Memory_Init();
 Cbuf_Init();
-Cmd_Init();
-Host_InitCommands();
+Cmd_Init(quakeGame.defaultCfg);
+Host_InitCommands(quakeGame);
 cls.state = ca_dedicated;
 svs.maxclients = 16;
 svs.maxclientslimit = 16;
 svs.clients = [];
 for (let i = 0; i < 16; i++) svs.clients[i] = new client_t();
 NET_Init();
-PR_Init();
+PR_Init(quakeGame.progs);
 Mod_Init();
 R_InitTextures();
 SV_Init();

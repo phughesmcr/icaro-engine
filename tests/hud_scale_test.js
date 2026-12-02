@@ -2,11 +2,18 @@
 // gl_draw.js canvas scales and the status bar lines SCR_CalcRefdef leaves
 // for the status bar.
 
-await import("../src/core/gl_rsurf.js");
+await import("../src/render/gl_rsurf.js");
 globalThis.window = { devicePixelRatio: 1 }; // gl_draw.js sizes the virtual screen from it
 
 const draw = await import("../src/core/gl_draw.js");
 const scr = await import("../src/games/quake/gl_screen.js");
+const sbar = await import("../src/games/quake/sbar.js");
+const { cl } = await import("../src/games/quake/client.js");
+const { r_refdef } = await import("../src/core/render.js");
+import { TC_BindClient, TC_Set } from "./client_bind.js";
+
+// SCR_CalcRefdef asks the GameClient for the status bar lines
+TC_BindClient();
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {
@@ -76,21 +83,18 @@ Deno.test("Draw_SetCanvasScale sizes the virtual screen and the overlay transfor
 });
 
 Deno.test("SCR_CalcRefdef leaves room for the scaled status bar", () => {
-  const r_refdef = {
-    vrect: { x: 0, y: 0, width: 0, height: 0 },
-    vrectScale: 1,
-    fov_x: 0,
-    fov_y: 0,
-  };
-  scr.SCR_SetExternals({
-    r_refdef,
-    cl: { intermission: 0, paused: false, worldmodel: null, time: 0 },
+  const restoreCl = TC_Set(cl, {
+    intermission: 0,
+    paused: false,
+    worldmodel: null,
+    time: 0,
   });
+  const restoreRefdef = TC_Set(r_refdef, { vrectScale: 1 });
 
-  const saved = scr.scr_sbarscale.value;
-  const savedAlpha = scr.scr_sbaralpha.value;
+  const saved = sbar.scr_sbarscale.value;
+  const savedAlpha = sbar.scr_sbaralpha.value;
   try {
-    scr.scr_sbaralpha.value = 1; // an opaque bar takes lines from the view
+    sbar.scr_sbaralpha.value = 1; // an opaque bar takes lines from the view
     // viewsize 100: a 48-line status bar, in 2x UI units
     for (
       const [value, height] of [[0, 240 - 48], [1, 240 - 24], [1.5, 240 - 36], [
@@ -98,7 +102,7 @@ Deno.test("SCR_CalcRefdef leaves room for the scaled status bar", () => {
         240 - 48,
       ], [4, 240 - 48]]
     ) {
-      scr.scr_sbarscale.value = value;
+      sbar.scr_sbarscale.value = value;
       scr.SCR_CalcRefdef();
       assertEqual(
         r_refdef.vrect.height,
@@ -108,19 +112,19 @@ Deno.test("SCR_CalcRefdef leaves room for the scaled status bar", () => {
     }
 
     // A translucent status bar or the intermission takes no lines at any scale
-    scr.scr_sbarscale.value = 1;
-    scr.scr_sbaralpha.value = 0.5;
+    sbar.scr_sbarscale.value = 1;
+    sbar.scr_sbaralpha.value = 0.5;
     scr.SCR_CalcRefdef();
     assertEqual(r_refdef.vrect.height, 240, "translucent status bar");
-    scr.scr_sbaralpha.value = 1;
+    sbar.scr_sbaralpha.value = 1;
 
-    scr.SCR_SetExternals({
-      cl: { intermission: 1, paused: false, worldmodel: null, time: 0 },
-    });
+    cl.intermission = 1;
     scr.SCR_CalcRefdef();
     assertEqual(r_refdef.vrect.height, 240, "intermission");
   } finally {
-    scr.scr_sbarscale.value = saved;
-    scr.scr_sbaralpha.value = savedAlpha;
+    sbar.scr_sbarscale.value = saved;
+    sbar.scr_sbaralpha.value = savedAlpha;
+    restoreRefdef();
+    restoreCl();
   }
 });

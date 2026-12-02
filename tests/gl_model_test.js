@@ -1,10 +1,13 @@
+import { gl_texfilter } from "../src/core/gl_texfilter_state.ts";
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/core/gl_rsurf.js");
+await import("../src/render/gl_rsurf.js");
 
 const gl_model = await import("../src/core/gl_model.js");
-const glquake = await import("../src/core/glquake.js");
-const gl_rsurf = await import("../src/core/gl_rsurf.js");
+const glquake = await import("../src/render/glquake.js");
+const gl_rsurf = await import("../src/render/gl_rsurf.js");
 const THREE = await import("three");
+const { TR_BindClient } = await import("./render_bind.js");
+TR_BindClient();
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {
@@ -32,8 +35,8 @@ Deno.test("model clearing disposes only map-owned Three textures", () => {
   const spriteDescriptors = Object.getOwnPropertyDescriptors(sprite);
   const aliasDescriptors = Object.getOwnPropertyDescriptors(alias);
   const oldRegistry = glquake._allGameTextures.slice();
-  const oldFilterMin = glquake.gl_filter_min;
-  const oldFilterMax = glquake.gl_filter_max;
+  const oldFilterMin = gl_texfilter.gl_filter_min;
+  const oldFilterMax = gl_texfilter.gl_filter_max;
   const base = makeTexture("brush base");
   const fullbright = makeTexture("brush fullbright");
   const spriteTexture = makeTexture("sprite");
@@ -107,7 +110,8 @@ Deno.test("model clearing disposes only map-owned Three textures", () => {
       "particle registry retention",
     );
 
-    glquake.set_gl_filter(glquake.GL_LINEAR_MIPMAP_LINEAR, glquake.GL_LINEAR);
+    gl_texfilter.gl_filter_min = glquake.GL_LINEAR_MIPMAP_LINEAR;
+    gl_texfilter.gl_filter_max = glquake.GL_LINEAR;
     glquake.GL_UpdateTextureFiltering();
     assertEqual(aliasTexture.needsUpdate, true, "alias filtering update");
     assertEqual(
@@ -141,7 +145,8 @@ Deno.test("model clearing disposes only map-owned Three textures", () => {
       glquake._allGameTextures.length,
       ...oldRegistry,
     );
-    glquake.set_gl_filter(oldFilterMin, oldFilterMax);
+    gl_texfilter.gl_filter_min = oldFilterMin;
+    gl_texfilter.gl_filter_max = oldFilterMax;
   }
 });
 
