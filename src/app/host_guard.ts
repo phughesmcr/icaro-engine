@@ -1,4 +1,3 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Web-only addition: no C equivalent.
 //
 // Keeps the browser's frame loop alive when something other than Quake's own
@@ -41,21 +40,35 @@ export const HOSTGUARD_CLEAN_FRAMES = 72;
 /** How soon the same message may be logged again (ms). */
 export const HOSTGUARD_LOG_REPEAT_MS = 10000;
 
-function HostGuard_FrameCount() {
+function HostGuard_FrameCount(): number {
   return host_timing.host_framecount;
 }
 
-function HostGuard_Now() {
+function HostGuard_Now(): number {
   return performance.now();
 }
 
 /** A thrown value as text. Anything can be thrown, so this can't throw. */
-function HostGuard_Describe(error) {
+function HostGuard_Describe(error: unknown): string {
   try {
     return String(error);
   } catch {
     return "unprintable exception";
   }
+}
+
+/** The engine functions HostGuard_Create uses; tests replace them */
+export interface hostguard_externals_t {
+  /** Host_Frame */
+  frame?: (time: number) => void;
+  /** host_framecount: rises with each completed frame */
+  framecount?: () => number;
+  /** Host_Error */
+  hostError?: (error: string) => void;
+  /** Con_SafePrintf */
+  print?: (fmt: string, ...args: unknown[]) => void;
+  /** performance.now() */
+  now?: () => number;
 }
 
 /**
@@ -64,7 +77,9 @@ function HostGuard_Describe(error) {
  * ended the game. externals replaces the engine functions in tests: frame,
  * framecount (rises with each completed frame), hostError, print and now.
  */
-export function HostGuard_Create(externals = {}) {
+export function HostGuard_Create(
+  externals: hostguard_externals_t = {},
+): (time: number) => boolean {
   const run = externals.frame ?? Host_Frame;
   const framecount = externals.framecount ?? HostGuard_FrameCount;
   const hostError = externals.hostError ?? Host_Error;
@@ -77,10 +92,10 @@ export function HostGuard_Create(externals = {}) {
   let clean = 0;
   let tripped = false;
   let halted = false;
-  let logged_message = null;
+  let logged_message: string | null = null;
   let logged_time = 0;
 
-  function say(text) {
+  function say(text: string): void {
     try {
       print("%s", text);
     } catch (e) {
@@ -88,12 +103,12 @@ export function HostGuard_Create(externals = {}) {
     }
   }
 
-  function halt(error) {
+  function halt(error: unknown): never {
     halted = true;
     throw error;
   }
 
-  function cutOff(message) {
+  function cutOff(message: string): void {
     tripped = true;
     say(
       "Host_Frame failed " + failures + " times: ending the game\n",
@@ -111,7 +126,7 @@ export function HostGuard_Create(externals = {}) {
     }
   }
 
-  function failed(error) {
+  function failed(error: unknown): void {
     clean = 0;
     if (tripped === true) return;
     failures++;
@@ -129,7 +144,7 @@ export function HostGuard_Create(externals = {}) {
     if (failures >= HOSTGUARD_MAX_FAILURES) cutOff(message);
   }
 
-  return function HostGuard_Frame(time) {
+  return function HostGuard_Frame(time: number): boolean {
     if (halted === true) return false;
     const before = framecount();
     try {

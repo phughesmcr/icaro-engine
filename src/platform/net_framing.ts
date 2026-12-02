@@ -56,7 +56,7 @@ export interface HandshakeReply {
 
 export interface WTCertHash {
   algorithm: "sha-256";
-  value: Uint8Array;
+  value: Uint8Array<ArrayBuffer>;
 }
 
 export type WTCertHashInput =
@@ -302,7 +302,7 @@ const WT_HEX_COLON = /^[0-9a-fA-F]{2}(?::[0-9a-fA-F]{2}){31}$/;
 const WT_BASE64_32 = /^[A-Za-z0-9+/]{43}=?$/;
 const WT_BASE64URL_32 = /^[A-Za-z0-9_-]{43}=?$/;
 
-function _WT_DecodeCertHashString(raw: string): Uint8Array {
+function _WT_DecodeCertHashString(raw: string): Uint8Array<ArrayBuffer> {
   const s = raw.trim();
   if (WT_HEX_64.test(s) || WT_HEX_COLON.test(s)) {
     const hex = s.includes(":") ? s.replaceAll(":", "") : s;
@@ -367,7 +367,7 @@ export function WT_ParseCertHash(entry: WTCertHashInput): WTCertHash {
     throw new Error("Invalid WebTransport certificate hash entry");
   }
 
-  let bytes: Uint8Array;
+  let bytes: Uint8Array<ArrayBuffer>;
   if (rawValue instanceof Uint8Array) {
     if (rawValue.byteLength !== WT_CERT_HASH_BYTES) {
       throw new Error(

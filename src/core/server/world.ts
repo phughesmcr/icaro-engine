@@ -112,9 +112,7 @@ class moveclip_t {
   declare start: Vec3Read | null;
   declare end: Vec3Read | null;
   declare trace: trace_t;
-  // C passes true (1, MOVE_NOMONSTERS) from SV_CheckBottom; sv_move.ts
-  // passes the boolean, which the === tests below don't match
-  declare type: number | boolean;
+  declare type: number;
   declare passedict: edict_t | null;
 
   constructor() {
@@ -1439,7 +1437,7 @@ export function SV_Move(
   mins: Vec3Read,
   maxs: Vec3Read,
   end: Vec3Read,
-  type: number | boolean,
+  type: number,
   passedict: edict_t | null,
 ): trace_t {
   // C returns the trace by value, and callers keep it across later SV_Move
@@ -1457,7 +1455,7 @@ export function SV_MoveInto(
   mins: Vec3Read,
   maxs: Vec3Read,
   end: Vec3Read,
-  type: number | boolean,
+  type: number,
   passedict: edict_t | null,
   trace: trace_t,
 ): trace_t {
