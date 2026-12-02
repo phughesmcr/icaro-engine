@@ -55,6 +55,8 @@ the `innerHTML` and B2 notes at `409254d`, and the A1 and B2 notes since #341 at
 - B3 and B4: no pak is tracked or deployed, so the client build's SHA-256 pin
   and the service worker's cache-first `pak0.pak` are gone (#270). The community
   maps were removed (#259). The client build also denies `static/librequake/`.
+- B1: the spike was done (#340) and the desktop host built on Electron (#341);
+  `desktop/args.js` parses its own command line.
 - L1: `THIRD_PARTY.md` was added (#257). SPDX headers and "or later" are open.
 - L2: done (#259, #270; id's artwork was replaced too, #267).
 - L3: done, but not as proposed (#264, #265, #266, #268, #270, #271). There is
@@ -62,6 +64,8 @@ the `innerHTML` and B2 notes at `409254d`, and the A1 and B2 notes since #341 at
   release from R2 into its own storage, under `static/librequake/id1`; CI fails
   on any tracked pak; and the game-room image fetches LibreQuake while building.
   See `../librequake-content.md`.
+- Findings that are fully done were cut to one line each at `3ab989a`
+  (2026-12-02); `git show 3ab989a:docs/audit/architecture.md` has the full text.
 - The other findings weren't rechecked.
 
 ## Summary
@@ -242,69 +246,16 @@ QuakeSpasm on every platform, and BYO paks (#240) are one more mount source.
 
 ### B1. Deno Desktop exists and fits, with caveats (High for the direction, M)
 
-Verified from docs.deno.com (runtime/desktop, backends, CLI reference):
-`deno
-desktop` ships in Deno 2.9.0 and later (pinned here: 2.9.8,
-`.tool-versions`). It compiles a project into one binary per platform bundling
-code, the Deno runtime and a web engine; the app opens a window onto a local
-`Deno.serve()` server. Backends: OS webview (default: WKWebView, WebView2,
-WebKitGTK; smallest; no DevTools; WebGPU and Web Audio vary), CEF
-(`--backend cef` or `"desktop": {"backend": "cef"}` in `deno.json`; same
-rendering on all three OSs; about 150 MB for the framework; DevTools,
-autoUpdate, tray; WebGPU and WebRTC named as supported), and `raw` (no web
-engine). Cross-compilation with `--target`/`--all-targets`;
-`--include`/`--exclude`; icons; `Deno.autoUpdate()` with `latest.json` and
-binary diffs; permissions given at compile time are baked in. The docs state no
-experimental label.
-
-Not covered by the docs, so unknown until spiked: how command-line arguments
-reach the app (needed for `-hipnotic`, `-game`, `-basedir`), WebGL support per
-backend, WebTransport and `--unstable-net` QUIC servers inside a compiled app,
-gamepad and WebXR, size of the whole bundle, and how `static/` data lives beside
-the binary instead of inside it.
-
-Fit with this repo: it is the natural host for `server/game_server.js` plus the
-static client in one process, which is the "client + server" executable. Use
-CEF, not the OS webview: Icaro needs identical WebGL2, WebRTC and gamepad
-behaviour, and WebKitGTK/WKWebView differences are the exact mobile-Safari class
-of bug the project already fights.
-
-Recommendation: a one-day spike, `tools/desktop_spike/`, to answer the unknowns
-above with a `Deno.serve` file server over `static/`+`src/`, `--backend cef`,
-and `Deno.args` forwarded into `COM_InitArgv`. Decide only after it. Command
-line parity (`-hipnotic`, `-game`, `-listen`) should read from the `Host` port
-(A4), so web (`?game=`), desktop (`Deno.args`) and the server flags share one
-parser.
+**Done, but not as proposed (#340, #341):** the spike's verdict was not to ship
+on Deno 2.9.8 (`../desktop-spike.md`); the desktop host is Electron
+(`desktop/`). Open: one command-line parser shared by web, desktop and the
+servers through the `Host` port (A4); `desktop/args.js` has its own.
 
 ### B2. No bundle step; CDN import map (Medium, M)
 
-Evidence: `index.html:135-149` maps `three` and `three/addons/` to
-`cdn.jsdelivr.net/npm/three@0.183.0/...` and `nipplejs@1.0.4`, with SRI hashes
-for three's two build files and nipplejs only (not the `addons/`; `src/` does
-not import addons today). Modules load unbundled: 90 `src/` files plus
-`main.js`, so a cold load is on the order of 100 requests (HTTP/2 hides some of
-it). The service worker (`sw.js`) caches the CDN URLs and pak0 cache-first, and
-everything else network-first. The desktop executable cannot depend on a CDN,
-and offline first launch already fails today because the CDN is the single point
-of failure for the first visit.
-
-Recommendation: do not adopt Vite yet. The project needs one output file set,
-not a dev server framework. Order:
-
-1. S: vendor `three` and `nipplejs` into the repo (or `npm:` specifiers locked
-   in `deno.lock`, which already pins npm packages for the MCP server) and drop
-   the CDN. Update `sw.js` cache keys and the `cloudflare/client` allowlist.
-2. M: add `deno task bundle` using `deno bundle` (or esbuild) producing
-   `dist/main.[hash].js` with `three` tree-shaken (18 `import * as THREE` files;
-   check the namespace imports shake) and sourcemaps. Keep `deno task serve` on
-   unbundled sources for dev.
-3. Reconsider Vite only for HMR on the UI, or if a TypeScript-to-bundle path
-   needs plugins `deno bundle` lacks. Deno Desktop's docs list Vite SSR support,
-   so the door stays open.
-
-Overlap: #238 (CSP nonce in `cloudflare/client/`). A nonce needs a per-response
-rewrite of inline scripts; a bundled single module plus a hash-based CSP is
-simpler and also works in the desktop app. Align before #238 merges.
+**Done (#332, #334, #338, #341):** see the status above. The client is a Vite
+bundle (`vite.config.ts`), Three.js comes from npm, and the import map lists
+only the vendored nipplejs, zip.js and libopenmpt.
 
 ### B3. `cloudflare/client/` deploy (Low, S)
 
@@ -493,66 +444,14 @@ Icaro" note. Do this before the desktop build, which makes redistribution real.
 
 ### L2. Shareware pak and community maps (Medium, S)
 
-`static/pak0.pak` (18 MB, committed) is id's shareware data. It may be
-redistributed only whole and unmodified under id's shareware terms, which are
-not GPL; the repo's license file does not say so. `static/maps/` holds 7
-community BSPs tracked in git without license files. Both are separate from the
-GPL claim and should be listed in `THIRD_PARTY.md` with their terms; a hosted
-game must not imply the GPL covers them. Once LibreQuake is default, the
-shareware pak can become a compatibility-test fixture only (see below).
+**Done (#259, #267, #270):** the community maps were removed, the shareware pak
+is no longer tracked, and id's artwork was replaced.
 
 ### L3. LibreQuake as the default content (High for the direction, M)
 
-Facts (github.com/lavenderdotpet/LibreQuake, checked 2026-11-26): latest release
-`v0.09-beta`; assets `lite.zip` (56 MB), `full.zip` (116 MB), `mod.zip`,
-`server.zip` (71 MB), `dev.zip` (22 MB). The game directory in the repo is
-`lq1/` (it can be pasted as `id1/`). Licensing, from
-`docs/README-IMPORTANT-LICENCE-INFO`: models, textures and sounds are BSD
-3-clause; QuakeC, `progs.dat` and `pop.lmp` are GPL v2. The BSD terms need the
-copyright notice and disclaimer reproduced in binary distributions and forbid
-using the project's name for endorsement. GitHub reports the repo licence as
-"other". The project is beta; completeness and any missing episode content
-should be checked before it is made default.
-
-What changes in this repo:
-
-1. `src/games/quake/quakedef.js:6` `GAMENAME = "id1"`: LibreQuake's directory is
-   `lq1`; either mount it under `id1` (QuakeSpasm users do) or make the game
-   name data. Mods then resolve against `lq1`, the retail-compat path against
-   `id1`.
-2. `main.js:135-227` hard-codes `static/pak0.pak`, `pak1.pak` and the retail
-   layout. Replace with a manifest-driven mount list (A5), default `lq1` paks,
-   retail `id1` paks as an optional mount (BYO paks, #240).
-3. `src/core/pak.js` itself needs no change for BSD or GPL content; check
-   LibreQuake's pak layout (it ships loose files, the build script `build.py`
-   makes `pak0.pak`.. packs) and that `COM_AddPakSequence`'s lazy-range path
-   handles multiple paks of 50 MB or more.
-4. `cloudflare/client/build.js`: `CLIENT_SHAREWARE_PAK` and its SHA-256 become a
-   list of allowed paks (LibreQuake's pak hashes and a notice file). The deny
-   list keeps `id1` out; if LibreQuake mounts as `id1` the deny rule must be
-   reworked to match by hash rather than folder name, or LibreQuake must use
-   `lq1`. Prefer `lq1` and keep `id1` denied.
-5. `.github/workflows/ci.yml` "No registered data" step allows only
-   `static/pak0.pak`; it needs the same list, plus a check that LibreQuake's
-   notice (`CREDITS`, BSD text) is tracked next to the paks.
-6. `server/Dockerfile` and `.dockerignore`: allowlist `deno.json`, `server/`,
-   `src/`, `static/pak0.pak`; swap to the LibreQuake pak, and update
-   `tools/check_container_image.sh`. The image already refuses other paks, so
-   this is a one-list change. `server.zip` (71 MB) is probably the right asset,
-   with no client art.
-7. Size: tracking a 56 to 116 MB pak in git bloats clones (repo pack is 12 MB
-   now). Prefer a release asset fetched by a pinned URL and SHA-256 at build
-   time (like the container check) over committing it; Workers static assets cap
-   a file at 25 MiB, so a LibreQuake pak needs R2 or a split, which also matters
-   for `CLIENT_MAX_FILE_BYTES`.
-8. Tests (`pak_*_test.js`, `headless_client_test.js` and others) read
-   `static/pak0.pak`; keep that file as a retail-compat fixture and add a
-   LibreQuake fixture later. Keep AGENTS.md's "retail data never committed"
-   rule; add "LibreQuake only at a pinned release".
-
-Overlap: #240 (BYO paks from browser storage: `main.js`, `src/core/pak.js`,
-`src/games/quake/menu.js`, `src/platform/browser/userdata.js`) is the same seam;
-land it first, and build the manifest on top of it.
+**Done, but not as proposed (#264, #265, #266, #268, #270, #271):** see the
+status above, `../librequake-content.md`, and `THIRD_PARTY.md` for LibreQuake's
+licences.
 
 ## Other
 

@@ -66,6 +66,9 @@ Checked at `dev` `eac77a1` (2026-11-28), with the notes on findings 2 and 7 at
   item 5 under the "elite" list below. **Since (#338, #341):** the client is a
   Vite bundle and Three.js comes from npm, not `static/vendor/`. How much of
   Three.js the bundle drops wasn't measured.
+- Findings that are fully done were cut to one line each at `3ab989a`
+  (2026-12-02); `git show 3ab989a:docs/audit/client-rendering.md` has the full
+  text.
 - The others weren't rechecked.
 
 ## Verdict
@@ -113,20 +116,9 @@ a big mod map.
 
 ### 1. Default 72 fps cap causes uneven pacing on common displays (High, S)
 
-`_Host_FilterTime` (`src/core/host.js:836-851`) skips a frame when less than
-1/`host_maxfps` (72 by default, `host.js:179`) has passed since the last run.
-The loop is `setAnimationLoop` (`main.js:301`), one callback per display
-refresh. On a 120 Hz panel (8.3 ms) every second refresh is skipped, so the game
-runs at 60 fps with a 16.7 ms cadence; on 90 Hz it runs at 45; on 165 Hz about
-55. Only 60, 72 and 144 Hz come out right. This is what a "really good desktop
-Chrome" player sees first. The `host_netinterval` branch (`host.js:848`) is
-already a render accumulator, and `Host_NetTickTime` gives a render step, so the
-fix exists in part.
-
-Recommendation: draw on every rAF by default and keep the 72 Hz client tic
-separate from rendering (interpolate between tics), as Ironwail does with
-`host_maxfps` above 72. Keep the cap as an option for phones (the quality
-presets already set it). **Needs browser:** log rAF deltas at 120 and 144 Hz.
+**Done (#279):** `host_maxfps` defaults to 250, and a local server's entities
+and view lerp between ticks; measured in a browser at 120 Hz only, and a saved
+72 still wins.
 
 ### 2. Dynamic lights are real Three.js PointLights over every lit fragment (High, M)
 
@@ -304,7 +296,7 @@ can be DOM/CSS or SVG with real text rendering. **Needs a phone.**
 
 `webxr.js` (798 lines): HUD quad rendered after the world only while presenting,
 30 Hz uploads, `antialias: false` (so no multisample XR target,
-`docs/threejs-review.md` #135), controller weapon alignment
+`docs/archive/threejs-review.md` #135), controller weapon alignment
 (`gl_rmain.js:853-861`). The design review says it was never verified on a
 headset. Foveation, `XRWebGLLayer` framebuffer scale and hand tracking are not
 set; those are the XR performance levers. **Needs a headset.**
@@ -334,8 +326,8 @@ browser path rather than adding rendering to Deno.
   (`gl_rsurf.js:225`). Warp/water grouping (water 10 calls against 0.8 grouped
   on e1m1 in `world_bench`) is a ready draw-call saving: group warp surfaces by
   texture as sky is.
-- `docs/threejs-review.md` lists as not done: brush entity group re-adds and
-  shutdown disposal. Not re-checked here.
+- `docs/archive/threejs-review.md` lists as not done: brush entity group re-adds
+  and shutdown disposal. Not re-checked here.
 
 ## What would make it "elite Three.js" (social-worthy)
 
