@@ -68,7 +68,7 @@ function icaroHtmlRestorePlugin(): Plugin {
 /**
  * Bundles `src/platform/browser/bgm_tracker_worklet.js` as a standalone
  * content-hashed AudioWorklet chunk with sourcemaps and rewrites the URL in
- * `bgm_tracker.js` during production builds, while keeping unbundled ESM
+ * `bgm_tracker.ts` during production builds, while keeping unbundled ESM
  * working under the dev server and Deno tests.
  */
 function icaroAudioWorkletPlugin(): Plugin {
@@ -92,7 +92,7 @@ function icaroAudioWorkletPlugin(): Plugin {
       if (!isBuild || workletRefId === null) return null;
       if (
         !id.replaceAll("\\", "/").endsWith(
-          "src/platform/browser/bgm_tracker.js",
+          "src/platform/browser/bgm_tracker.ts",
         )
       ) {
         return null;

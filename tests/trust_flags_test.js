@@ -1,7 +1,7 @@
 // The trust flags (cvar.ts SERVER_OK, CLIENT_OK, URL_SAFE) replaced three
 // name lists: cmd.ts cmd_server_allowed (what a remote server's stuffcmd may
 // run), sv_user.ts SV_ClientCommandAllowed's own list (what a client may
-// send) and url_config.js MENU_CVARS / OWN_CVARS (what a ?cfg. link may set).
+// send) and url_config.ts MENU_CVARS / OWN_CVARS (what a ?cfg. link may set).
 // The old lists are frozen here, as they were before the flags, and a corpus
 // runs through the old predicate and the new path: both must accept and
 // refuse the same. The engine runs headless (server/headless_host.js), so the
@@ -28,7 +28,7 @@ import {
   URLCFG_CVARS,
   URLCfg_Parse,
   URLCfg_ParseCvarValue,
-} from "../src/platform/browser/url_config.js";
+} from "../src/platform/browser/url_config.ts";
 import { cmd_state } from "../src/core/cmd_state.ts";
 import { cvar_state } from "../src/core/cvar_state.ts";
 
@@ -80,7 +80,7 @@ const OLD_CLIENT_PREFIXES = Object.freeze([
   "ban",
 ]);
 
-// url_config.js MENU_CVARS and the keys of OWN_CVARS, frozen
+// url_config.ts MENU_CVARS and the keys of OWN_CVARS, frozen
 // deno-fmt-ignore
 const OLD_URL_CVARS = Object.freeze([
   "scr_sbarscale", "scr_conscale", "scr_menuscale", "scr_sbaralpha",
@@ -280,19 +280,19 @@ Deno.test("a client's stringcmd is allowed exactly when id's list allowed it", (
   }
 });
 
-Deno.test("URL_SAFE cvars and url_config.js value checks are the same names", () => {
+Deno.test("URL_SAFE cvars and url_config.ts value checks are the same names", () => {
   const checks = Object.keys(URLCFG_CVARS).sort();
   const flaggedNames = flagged(URL_SAFE);
   const noFlag = checks.filter((n) => !flaggedNames.includes(n));
   const noCheck = flaggedNames.filter((n) => !checks.includes(n));
-  assertEqual(noFlag, [], "a url_config.js value check without URL_SAFE");
-  assertEqual(noCheck, [], "a URL_SAFE cvar without a url_config.js check");
+  assertEqual(noFlag, [], "a url_config.ts value check without URL_SAFE");
+  assertEqual(noCheck, [], "a URL_SAFE cvar without a url_config.ts check");
   assertEqual(checks, [...OLD_URL_CVARS].sort(), "the old url_config names");
 });
 
 Deno.test("webmcp keeps its own gate, outside the trust flags", () => {
-  // webmcp.js registers its cvar only in a browser: read the definition
-  const webmcp = literalsOf("../src/platform/browser/webmcp.js").get("webmcp");
+  // webmcp.ts registers its cvar only in a browser: read the definition
+  const webmcp = literalsOf("../src/platform/browser/webmcp.ts").get("webmcp");
   assertEqual(webmcp !== undefined, true, "webmcp cvar found");
   assertEqual(/flags:/.test(webmcp), false, "webmcp has no trust flag");
 });

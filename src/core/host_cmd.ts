@@ -125,7 +125,7 @@ import { game_client_state } from "./game_client.ts";
 // dedicated server. The screen (the loading plaque, modal prompts) is the
 // game client's (game_client_state.client, null on a dedicated server).
 
-// _cl_name and _cl_color with no client, and the slot autosave.js saves to
+// _cl_name and _cl_color with no client, and the slot autosave.ts saves to
 const no_cl_name = { string: "player" };
 const no_cl_color = { value: 0 };
 const AUTOSAVE_SLOT = "autosave";
@@ -160,7 +160,7 @@ function Host_ClColor() {
   return clhost !== null ? clhost.cl_color : no_cl_color;
 }
 
-/** The page's autosave (autosave.js), or null */
+/** The page's autosave (autosave.ts), or null */
 function Host_Autosave() {
   const clhost = client_host_state.host;
   return clhost !== null ? clhost.autosave : null;
@@ -582,7 +582,7 @@ function Host_Map_f() {
   if (clhost !== null) clhost.cls.demonum = -1; // stop demo loop in case this fails
 
   const autosave = Host_Autosave();
-  if (autosave !== null) autosave.Autosave_Consume(); // web-only: a new game replaces the autosave's game (autosave.js)
+  if (autosave !== null) autosave.Autosave_Consume(); // web-only: a new game replaces the autosave's game (autosave.ts)
 
   if (clhost !== null) clhost.CL_Disconnect();
   server_context.Host_ShutdownServer(false);
@@ -1470,7 +1470,7 @@ function Host_WriteSave(name, quiet) {
 
 // Host_AutoSave
 //
-// Web-only deviation (mobile roadmap Tier 2 item 14, rules in autosave.js): iOS
+// Web-only deviation (mobile roadmap Tier 2 item 14, rules in autosave.ts): iOS
 // discards background tabs, so in_web.ts calls this when the page is hidden
 // (visibilitychange, pagehide). A local single-player game in progress is saved
 // into the reserved slot "autosave", which the s0-s11 menu slots never touch.
@@ -1519,7 +1519,7 @@ export function Host_AutoSave() {
 
 /**
  * The page is visible again, so the game in memory is the live one: nothing to
- * recover if it is discarded later than this (autosave.js rules).
+ * recover if it is discarded later than this (autosave.ts rules).
  */
 export function Host_AutosaveVisible() {
   // Only the autosave this page wrote: one left by an earlier page waits
@@ -1537,7 +1537,7 @@ export function Host_AutosaveVisible() {
 // Web-only. Called once per frame by Host_Frame until it returns true. On the
 // first page load after an autosave it asks, with the engine's YES/NO prompt
 // (SCR_ModalMessage, which takes touch taps), whether to continue. Yes loads
-// the autosave; either answer consumes it. Rules: autosave.js.
+// the autosave; either answer consumes it. Rules: autosave.ts.
 let offer_frames = 0;
 
 export function Host_MaybeOfferContinue() {

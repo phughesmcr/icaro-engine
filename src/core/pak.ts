@@ -311,7 +311,7 @@ export function COM_SetLooseFileBasePaths(basePaths) {
   looseFileBasePaths = basePaths.slice();
 }
 
-/** The loose-file base paths, highest priority first (cd_audio.js music) */
+/** The loose-file base paths, highest priority first (cd_audio.ts music) */
 export function COM_GetLooseFileBasePaths() {
   return looseFileBasePaths.slice();
 }
@@ -704,7 +704,7 @@ function COM_RangeReader(url) {
 }
 
 // pak_reader_t over a Blob: a pak the player copied into the browser's
-// storage (see src/userdata.js). Blob.slice reads only the bytes asked for.
+// storage (see src/userdata.ts). Blob.slice reads only the bytes asked for.
 function COM_BlobReader(blob) {
   const read = async (pos, len) => {
     if (len === 0) return new Uint8Array(0);
@@ -753,7 +753,7 @@ export async function COM_OpenBlobPak(blob, filename, onProgress) {
 }
 
 // Paks the player copied into the browser's storage, by the lower-case URL
-// COM_AddPakSequence would otherwise fetch (src/userdata.js UD_MountPaks)
+// COM_AddPakSequence would otherwise fetch (src/userdata.ts UD_MountPaks)
 let com_userpaks = new Map();
 
 /**

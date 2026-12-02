@@ -1,6 +1,6 @@
 // Fetches LibreQuake, the game data tests, benchmarks and the servers run on,
 // into a gitignored folder (web-only, no C source). The release is the one
-// the browser downloads, pinned in src/librequake.js's LQ_RELEASES (version,
+// the browser downloads, pinned in src/librequake.ts's LQ_RELEASES (version,
 // size and SHA-256), and the files land where ?base=librequake fetches them:
 //
 //   static/librequake/v0.09-beta/full.zip   the release zip, kept
@@ -27,8 +27,8 @@ import {
   LQ_DOWNLOAD_BASE,
   LQ_Extract,
   LQ_RELEASES,
-} from "../src/platform/browser/librequake.js";
-import { UD_LQ_PREFIX } from "../src/platform/browser/userdata.js";
+} from "../src/platform/browser/librequake.ts";
+import { UD_LQ_PREFIX } from "../src/platform/browser/userdata.ts";
 
 /** Where GitHub serves a release's assets (redirects to release-assets). */
 export const FD_RELEASE_URL =
@@ -101,7 +101,7 @@ async function download(release, path, doFetch, log) {
   await Deno.rename(part, path);
 }
 
-/** A store (src/userdata.js's interface, put only) that writes to dir. */
+/** A store (src/userdata.ts's interface, put only) that writes to dir. */
 function directoryStore(dir) {
   return {
     put: async (key, blob) => {
@@ -157,7 +157,7 @@ export async function FetchData_Run(opts = {}) {
       await Deno.remove(zipPath);
       throw new Error(
         release.file + " doesn't match the SHA-256 and size pinned in " +
-          "src/librequake.js (LQ_RELEASES); deleted",
+          "src/librequake.ts (LQ_RELEASES); deleted",
       );
     }
   }

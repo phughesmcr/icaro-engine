@@ -1,7 +1,7 @@
 // Target-neutral storage, settings, host-hidden, and URL-config ports
 // (docs/architecture-plan.md step 11, P5).
-// Decouples core and game modules from browser-only userdata.js, autosave.js,
-// host_hidden.ts, url_config.js, and raw localStorage globals, and provides
+// Decouples core and game modules from browser-only userdata.ts, autosave.ts,
+// host_hidden.ts, url_config.ts, and raw localStorage globals, and provides
 // clean seams for browser, Deno, and desktop backends.
 
 import { Sys_Printf } from "./sys.ts";
@@ -164,7 +164,7 @@ export function Storage_ListSettings(): string[] {
   return Storage_ListSettingKeys();
 }
 
-// USERDATA PORT (core hooks for userdata.js + driver hook for cl_demo.ts)
+// USERDATA PORT (core hooks for userdata.ts + driver hook for cl_demo.ts)
 
 export const storage_port: StoragePort = {
   comAddVirtualFile: (_name: string, _data: Uint8Array | ArrayBuffer) => {},
@@ -260,7 +260,7 @@ export function HOSTHIDDEN_RegisterPort(hooks: Partial<HostHiddenPort>): void {
   }
 }
 
-// URL CONFIG MENU-CVAR PAGES PORT (menu_cvars.ts -> url_config.js)
+// URL CONFIG MENU-CVAR PAGES PORT (menu_cvars.ts -> url_config.ts)
 
 let _urlMenuPages: readonly unknown[] | null = null;
 const _urlMenuPageListeners: ((pages: readonly unknown[]) => void)[] = [];

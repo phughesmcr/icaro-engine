@@ -1,7 +1,7 @@
 // @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Web-only addition: no C equivalent.
 //
-// Keeps a room hosted in this browser (net_rtclobby.js) running while its
+// Keeps a room hosted in this browser (net_rtclobby.ts) running while its
 // tab is hidden, or shown but starved of animation frames. The frame loop is
 // requestAnimationFrame (main.js), which stops in a hidden tab, so the
 // listen server stops and every joiner sees a frozen game. Measured in
@@ -233,7 +233,7 @@ export function HostHidden_Init(frame) {
 }
 
 /**
- * net_rtclobby.js: a room hosted here was listed (true) or has ended
+ * net_rtclobby.ts: a room hosted here was listed (true) or has ended
  * (false).
  */
 export function HostHidden_SetHosting(on) {

@@ -56,7 +56,7 @@ import {
 import {
   URLCfg_Parse,
   URLCfg_Renderer,
-} from "../src/platform/browser/url_config.js";
+} from "../src/platform/browser/url_config.ts";
 import { VID_ParseRenderer } from "../src/platform/browser/vid.ts";
 
 function assert(cond, msg) {

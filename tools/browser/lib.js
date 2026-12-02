@@ -33,8 +33,8 @@ const LQ_ZIP = "static/librequake/v0.09-beta/full.zip";
  * as a console error, and any other 404 fails the run.
  */
 export const ALLOWED_404 = new Map([
-  // src/platform/browser/intro.js Intro_LocalPaks: on a local development
-  // host the intro page HEADs id1's pak0.pak (userdata.js UD_PakKey) to offer
+  // src/platform/browser/intro.ts Intro_LocalPaks: on a local development
+  // host the intro page HEADs id1's pak0.pak (userdata.ts UD_PakKey) to offer
   // a developer's own Quake data. LibreQuake tests have none.
   ["/static/pak0.pak", "Intro_LocalPaks: no id1 pak0.pak on this host"],
   // src/core/pak.ts COM_AddPakSequence: loads pak0.pak, pak1.pak, ... until
@@ -226,7 +226,7 @@ export async function openPage(context, problems) {
     const failure = request.failure()?.errorText ?? "";
     // Two kinds of abort are expected: closing the page (closePage) aborts
     // its pending loads, and a media element (the CD-track <audio>,
-    // cd_audio.js) cancels and reissues its own loads as it buffers
+    // cd_audio.ts) cancels and reissues its own loads as it buffers
     if (
       failure === "net::ERR_ABORTED" &&
       (closing.has(page) || request.resourceType() === "media")

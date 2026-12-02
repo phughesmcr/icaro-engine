@@ -85,7 +85,7 @@ import {
   Autosave_ReadMeta,
   AUTOSAVE_SLOT,
   Autosave_WriteMeta,
-} from "../src/platform/browser/autosave.js";
+} from "../src/platform/browser/autosave.ts";
 import { GD_PAK_PATH, GD_PAK_SEQUENCE } from "./game_data.js";
 import { host_timing } from "../src/core/host_state.ts";
 

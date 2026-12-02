@@ -11,7 +11,7 @@ import {
 import {
   LQ_DOWNLOAD_BASE,
   LQ_RELEASES,
-} from "../src/platform/browser/librequake.js";
+} from "../src/platform/browser/librequake.ts";
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

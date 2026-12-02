@@ -1,7 +1,7 @@
 // Wire framing constants/helpers and target-neutral network driver port
 // (docs/architecture-plan.md step 11, P1).
 // Shared by Deno server drivers (server/net_*_server.ts), browser client
-// drivers (src/platform/browser/net_web*.js, net_rtclobby.js), and core
+// drivers (src/platform/browser/net_web*.js, net_rtclobby.ts), and core
 // networking (src/core/net.ts).
 
 import { Sys_Printf } from "./sys.ts";
@@ -79,7 +79,7 @@ export const net_message: SizeBufLike = {
   cursize: 0,
 };
 
-// WebTransport wire protocol (shared by net_webtransport.js and
+// WebTransport wire protocol (shared by net_webtransport.ts and
 // server/net_webtransport_server.ts)
 //
 // Reliable stream frames: [length:u16le][payload]
@@ -195,7 +195,7 @@ export function WT_ParseHandshakeReply(
   };
 }
 
-// WebSocket wire protocol (shared by net_websocket.js and
+// WebSocket wire protocol (shared by net_websocket.ts and
 // server/net_websocket_server.ts)
 export const WS_CHANNEL_RELIABLE = 0;
 export const WS_CHANNEL_UNRELIABLE = 1;

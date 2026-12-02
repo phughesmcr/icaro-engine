@@ -1,4 +1,4 @@
-import { key_state } from "../src/core/key_state.ts"; // Lifecycle tests for the browser driver (src/net_webtransport.js), connected
+import { key_state } from "../src/core/key_state.ts"; // Lifecycle tests for the browser driver (src/net_webtransport.ts), connected
 // to the real server driver through in-memory WebTransport pairs.
 
 const {
@@ -16,7 +16,7 @@ const {
   message,
   svs,
 } = await import("./webtransport_test_env.js");
-const client = await import("../src/platform/browser/net_webtransport.js");
+const client = await import("../src/platform/browser/net_webtransport.ts");
 const { qsocket_t } = net;
 const { svc_disconnect, clc_disconnect, clc_nop } = await import(
   "../src/games/quake/protocol.ts"

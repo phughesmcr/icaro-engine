@@ -189,8 +189,8 @@ so the per-IP limits are unchanged for them.
   `cloudflare/lobby/`): a host registers with `LOBBY_HOST` and keeps its lobby
   socket open, joiners `LOBBY_JOIN` its 8-character code, and the lobby relays
   their signals. The lobby gives these clients STUN only; TURN credentials come
-  from the Cloudflare lobby. The client's WebRTC driver is `src/net_webrtc.js`
-  and its lobby signaller `src/net_rtclobby.js`; Start Game's _Host on: This
+  from the Cloudflare lobby. The client's WebRTC driver is `src/net_webrtc.ts`
+  and its lobby signaller `src/net_rtclobby.ts`; Start Game's _Host on: This
   browser_ hosts such a room and Join Game takes its code (see
   `docs/browser-hosted-rooms.md`). Over WebTransport, a `LOBBY_JOIN` of such a
   code only says to join over WebSocket, or that there is no such room; misses
@@ -222,7 +222,7 @@ choose otherwise:
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `?transport=ws`         | Use WebSocket even where WebTransport exists                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `?transport=wt`         | Use WebTransport (when the browser has it)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| `?server=wss://host/mp` | The lobby. A `ws://` or `wss://` URL implies WebSocket; an `https://` or `wts://` lobby is converted (`https` becomes `wss`). Only a plain host (and port), or for `ws`/`wss` a path of plain segments, is accepted: anything else is refused rather than quoted into a `connect` command (`Sys_ParseLobbyURL` in `src/sys.js`). The host must be a public DNS name, or this machine or a private network (`localhost`, `127.x`, `10.x`, `172.16-31.x`, `192.168.x`, `[::1]`), and plain `ws://` works only for those (`URLCfg_LobbyServer` in `src/url_config.js`) |
+| `?server=wss://host/mp` | The lobby. A `ws://` or `wss://` URL implies WebSocket; an `https://` or `wts://` lobby is converted (`https` becomes `wss`). Only a plain host (and port), or for `ws`/`wss` a path of plain segments, is accepted: anything else is refused rather than quoted into a `connect` command (`Sys_ParseLobbyURL` in `src/sys.js`). The host must be a public DNS name, or this machine or a private network (`localhost`, `127.x`, `10.x`, `172.16-31.x`, `192.168.x`, `[::1]`), and plain `ws://` works only for those (`URLCfg_LobbyServer` in `src/url_config.ts`) |
 
 Without `?server=`, a WebSocket client on a `localhost` page uses
 `ws://127.0.0.1:4433` (`deno task lobby`); a page on any other host uses
@@ -622,7 +622,7 @@ When it is on:
 
 - A `LOBBY_CREATE` without a `turnstile` field gets `LOBBY_VERIFY` (`0x86`),
   `{ "sitekey": ..., "action": "create_room" }`. The client (`src/net_main.ts`,
-  `src/turnstile.js`) shows the widget over the game and sends the request again
+  `src/turnstile.ts`) shows the widget over the game and sends the request again
   with the token in `turnstile`. The lobby redeems it at Siteverify and creates
   the room only if Cloudflare reports success, the action `create_room` and one
   of `TURNSTILE_HOSTNAMES`. Tokens are single-use, so each room needs a new one.
@@ -631,7 +631,7 @@ When it is on:
 - `LOBBY_JOIN` for an expired 6-character room code no longer re-creates the
   room, since a join carries no token. The player gets "Room not found".
 - `LOBBY_HOST` (a room hosted in a browser) needs a token the same way. The
-  hosting tab (`src/net_rtclobby.js`) shows the widget over its running game,
+  hosting tab (`src/net_rtclobby.ts`) shows the widget over its running game,
   then registers again with the token.
 
 Listing and joining live rooms need no token.

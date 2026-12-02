@@ -7,7 +7,7 @@ import { sound_state } from "../src/core/sound_state.ts";
 const sound = await import("../src/core/sound.ts");
 const snd_dma = await import("../src/core/snd_dma.ts");
 const snd_mem = await import("../src/core/snd_mem.ts");
-const cd_audio = await import("../src/platform/browser/cd_audio.js");
+const cd_audio = await import("../src/platform/browser/cd_audio.ts");
 const pak = await import("../src/core/pak.ts");
 const { cl } = await import("../src/core/client/client.ts");
 

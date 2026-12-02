@@ -1,5 +1,6 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Tracker music (mod, s3m, xm, it, and the modules inside a umx) for the
-// background music player in cd_audio.js. QuakeSpasm streams these through
+// background music player in cd_audio.ts. QuakeSpasm streams these through
 // libxmp, mikmod or modplug (snd_xmp.c, snd_mikmod.c, snd_modplug.c) into its
 // raw sample buffer; this port decodes them with libopenmpt and plays the
 // rendered chunks through Web Audio.

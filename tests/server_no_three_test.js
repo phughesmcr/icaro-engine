@@ -1,5 +1,5 @@
 // Verifies the server cut (docs/architecture-plan.md steps 3-6 and 16):
-// server/game_server.js, server/lobby_server.js, and src/librequake.js (the
+// server/game_server.js, server/lobby_server.js, and src/librequake.ts (the
 // fetch-data graph) must not pull in "three" or any gl_* renderer module, and
 // server/browser_shim.js stays retired.
 
@@ -45,14 +45,14 @@ Deno.test("server/game_server.js reaches zero three and zero gl_* modules", () =
   }
 });
 
-Deno.test("server/lobby_server.js and src/platform/browser/librequake.js reach zero three modules", () => {
+Deno.test("server/lobby_server.js and src/platform/browser/librequake.ts reach zero three modules", () => {
   const result = analyse();
   const threeSet = new Set(result.three);
 
   for (
     const entry of [
       "server/lobby_server.js",
-      "src/platform/browser/librequake.js",
+      "src/platform/browser/librequake.ts",
     ]
   ) {
     const reached = reachableFrom(result.edges, entry);

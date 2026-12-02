@@ -1,3 +1,4 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Progressive WebMCP adapter (Chrome 152+ standard `document.modelContext`).
 // Registers Icaro's structured agent tools (window.icaro) so in-browser AI
 // agents can discover and invoke them via JSON schemas without DOM scraping.
@@ -6,7 +7,7 @@
 // Opt-in: nothing is registered until the player sets the archived `webmcp`
 // cvar to 1 (console or saved config). main.js registers the cvar and calls
 // WebMCP_Sync every frame, so changing it registers or removes the tools
-// live. A URL can't set it (it has no URL_SAFE flag and no url_config.js
+// live. A URL can't set it (it has no URL_SAFE flag and no url_config.ts
 // value check) and nor can a remote server (it has no SERVER_OK flag; see
 // platform/trust.ts): icaro_cmd runs any console command, so only the player
 // may turn this on.

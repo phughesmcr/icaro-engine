@@ -1,3 +1,4 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Cloudflare Turnstile widget for lobby room requests. Web-only addition,
 // with no C counterpart.
 //

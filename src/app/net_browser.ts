@@ -5,8 +5,8 @@
 // headless hosts do not import this module.
 
 import { NET_SetBrowserTransports } from "../core/net_main.ts";
-import { URLCfg_LobbyServer } from "../platform/browser/url_config.js";
-import { Turnstile_GetToken } from "../platform/browser/turnstile.js";
+import { URLCfg_LobbyServer } from "../platform/browser/url_config.ts";
+import { Turnstile_GetToken } from "../platform/browser/turnstile.ts";
 import {
   WT_CanSendMessage,
   WT_CanSendUnreliableMessage,
@@ -22,7 +22,7 @@ import {
   WT_SearchForHosts,
   WT_SendUnreliableMessage,
   WT_Shutdown,
-} from "../platform/browser/net_webtransport.js";
+} from "../platform/browser/net_webtransport.ts";
 import {
   WS_CanSendMessage,
   WS_CanSendUnreliableMessage,
@@ -45,13 +45,13 @@ import {
   WS_ServerBase,
   WS_Shutdown,
   WS_ToWebSocketURL,
-} from "../platform/browser/net_websocket.js";
+} from "../platform/browser/net_websocket.ts";
 import {
   RTCLobby_CanHost,
   RTCLobby_HostRoom,
   RTCLobby_Init,
   RTCLOBBY_ROOM_CODE,
-} from "../platform/browser/net_rtclobby.js";
+} from "../platform/browser/net_rtclobby.ts";
 import {
   RTC_AbortConnect,
   RTC_CanSendMessage,
@@ -68,7 +68,7 @@ import {
   RTC_SendUnreliableMessage,
   RTC_SetDriverLevel,
   RTC_Shutdown,
-} from "../platform/browser/net_webrtc.js";
+} from "../platform/browser/net_webrtc.ts";
 
 /**
  * Registers the browser's remote transport drivers (WebTransport, WebSocket,

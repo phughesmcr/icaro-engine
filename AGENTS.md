@@ -129,7 +129,7 @@ QuakeWorld-style client prediction.
 ## Game data
 
 - LibreQuake is the default content (fetched via `deno task fetch-data` for
-  tests/servers, downloaded behind `src/intro.js` on first browser run).
+  tests/servers, downloaded behind `src/intro.ts` on first browser run).
 - Never commit or publicly deploy `.pak` files, id/commercial data (`pak0.pak`,
   `pak1.pak`, `hipnotic`, `rogue`, `rerelease`, `id1`, `mg1`, `mg3`, `dopa`,
   `ctf`), or `static/music/`. CI fails if any `.pak` is tracked.

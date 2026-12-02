@@ -679,7 +679,7 @@ export function NET_LobbyJoinURL(serverUrl, roomId) {
   if (serverUrl === null) return null;
 
   // A room hosted in a browser: the WebRTC driver joins it through the
-  // lobby (src/net_rtclobby.js)
+  // lobby (src/net_rtclobby.ts)
   if (
     _browser.rtc !== null &&
     _browser.rtc.roomCodePattern.test(String(roomId))
@@ -716,7 +716,7 @@ export function NET_RtcLobbyURL() {
 
 // NET_CanHostInBrowser / NET_HostRoom
 //
-// Web addition: host a room in this browser (src/net_rtclobby.js). The caller
+// Web addition: host a room in this browser (src/net_rtclobby.ts). The caller
 // starts the listen server; NET_HostRoom registers it with the lobby once its
 // map is up.
 export function NET_CanHostInBrowser() {

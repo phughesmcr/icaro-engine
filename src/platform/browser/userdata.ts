@@ -1,3 +1,4 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Bring your own data (web-only, no C source). A player's own copy of Quake
 // (id1's pak0.pak and pak1.pak), a mission pack or the 2021 rerelease is
 // copied from a file picker into this browser's storage, on this device only,
@@ -15,7 +16,7 @@
 // or navigator at import time: the server and the tests import pak.ts and
 // cl_demo.ts, which import this.
 //
-// LibreQuake, the game's standard content (src/librequake.js), is kept in the
+// LibreQuake, the game's standard content (src/librequake.ts), is kept in the
 // same store: its files under the URLs ?base=librequake fetches
 // (static/librequake/id1/...), mounted only once its manifest is stored.
 
@@ -29,7 +30,7 @@ import {
   Storage_SetSetting,
 } from "../storage_port.ts";
 import { key_menu } from "../input_port.ts";
-import { CDAudio_SetStoredTracks } from "./cd_audio.js";
+import { CDAudio_SetStoredTracks } from "./cd_audio.ts";
 
 const COM_AddVirtualFile = (name, data) =>
   storage_port.comAddVirtualFile(name, data);
@@ -57,7 +58,7 @@ const DEMO_PREFIX = "demos/";
 /** Store keys of LibreQuake's files: the URLs ?base=librequake fetches. */
 export const UD_LQ_PREFIX = "static/librequake/id1/";
 /**
- * Store key of LibreQuake's manifest, written last by src/librequake.js: its
+ * Store key of LibreQuake's manifest, written last by src/librequake.ts: its
  * files are mounted only when it is there.
  */
 export const UD_LQ_MANIFEST = "librequake/manifest.json";
@@ -65,7 +66,7 @@ export const UD_LQ_MANIFEST = "librequake/manifest.json";
 export const UD_LQ_PARTS = "librequake/download/";
 
 /**
- * localStorage key of the content a person last picked to play (src/intro.js
+ * localStorage key of the content a person last picked to play (src/intro.ts
  * Intro_Decide): "librequake" or "id1". Set only by a click.
  */
 export const UD_CHOICE_KEY = "icaro_content";
@@ -171,7 +172,7 @@ export async function UD_ReadPakNames(blob) {
  * The games a set of stored keys can start, each { label, query } with the
  * query string for main.js. A rerelease add-on needs the rerelease's id1.
  * id's own data is ?base=id1, since a launch without ?base plays the content
- * the intro last started (src/intro.js). Quake and the mission packs need
+ * the intro last started (src/intro.ts). Quake and the mission packs need
  * id1's pak0.pak (every mission pack loads id1 under its own files), so
  * without it only LibreQuake and the rerelease are offered.
  */
@@ -357,7 +358,7 @@ export function UD_OpenStore() {
 
 /**
  * Called by main.js before the paks load: hands the stored paks and loose
- * files to pak.ts, the stored CD tracks to cd_audio.js, and adds the stored
+ * files to pak.ts, the stored CD tracks to cd_audio.ts, and adds the stored
  * demos as loose files. Never throws: without storage, or with a store it
  * can't read, the game starts with the server's data. store stands in for
  * the browser's in tests.
@@ -661,7 +662,7 @@ async function UD_Fill(body, status) {
   play.className = "ud-row";
   for (const opt of UD_PlayOptions(keys)) {
     UD_Button(opt.label, play, () => {
-      // a plain launch plays this from now on (src/intro.js)
+      // a plain launch plays this from now on (src/intro.ts)
       const base = new URLSearchParams(opt.query).get("base");
       if (base === "librequake" || base === "id1") UD_RememberChoice(base);
       // keep the other parameters (lobby, quality...) but the game's own

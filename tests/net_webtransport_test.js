@@ -2,7 +2,7 @@
 await import("../src/render/gl_rsurf.ts");
 
 const clientTransport = await import(
-  "../src/platform/browser/net_webtransport.js"
+  "../src/platform/browser/net_webtransport.ts"
 );
 const { qsocket_t, net_message } = await import("../src/core/net.ts");
 

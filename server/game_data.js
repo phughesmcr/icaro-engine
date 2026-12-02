@@ -8,7 +8,7 @@
 // panel, as before, and nothing here changes how it loads.
 //
 // The data is LibreQuake (docs/librequake-content.md), the full release
-// pinned in src/librequake.js: its id1 paks and loose maps, unpacked into the
+// pinned in src/librequake.ts: its id1 paks and loose maps, unpacked into the
 // gitignored static/librequake/id1/ by `deno task fetch-data`.
 
 /** What the data is, for text that names it (the agent MCP server's). */

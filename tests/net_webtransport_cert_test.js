@@ -1,5 +1,5 @@
 // Tests for trusted WebTransport serverCertificateHashes (net_framing.ts +
-// net_webtransport.js) and verification that url_config.js never accepts cert
+// net_webtransport.ts) and verification that url_config.ts never accepts cert
 // hashes from untrusted URL parameters.
 
 import {
@@ -13,8 +13,8 @@ import {
   WT_Init,
   WT_QueryRooms,
   WT_Shutdown,
-} from "../src/platform/browser/net_webtransport.js";
-import { URLCfg_Parse } from "../src/platform/browser/url_config.js";
+} from "../src/platform/browser/net_webtransport.ts";
+import { URLCfg_Parse } from "../src/platform/browser/url_config.ts";
 
 function assert(cond, msg) {
   if (!cond) throw new Error(msg);
@@ -204,7 +204,7 @@ Deno.test("WT cert hashes: passed to WebTransport constructor only when configur
   }
 });
 
-Deno.test("url_config.js never accepts certificate hashes from untrusted URLs", () => {
+Deno.test("url_config.ts never accepts certificate hashes from untrusted URLs", () => {
   try {
     WT_SetTrustedCertHashes(null);
     const search = `?certhash=${SAMPLE_HEX}&cert_hash=${SAMPLE_HEX}` +

@@ -1,11 +1,12 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // LibreQuake as the game's standard content (web-only, no C source).
 // LibreQuake (https://github.com/lavenderdotpet/LibreQuake) is a free
 // replacement for id1's data: art and maps under the BSD 3-clause licence,
 // QuakeC under the GPL-2. Its paks are too big for the client Worker's
 // static assets (25 MiB a file), so a pinned release's zip is downloaded
-// once, when a person asks for it on the intro page (src/intro.js), checked
+// once, when a person asks for it on the intro page (src/intro.ts), checked
 // against its SHA-256, unpacked with zip.js and kept in the browser's storage
-// (src/userdata.js's store) under the URLs ?base=librequake would fetch.
+// (src/userdata.ts's store) under the URLs ?base=librequake would fetch.
 // docs/librequake-content.md covers the choices: hosting, full or lite,
 // resume, quota and the CSP.
 //
@@ -18,7 +19,7 @@ import {
   UD_LQ_PARTS,
   UD_LQ_PREFIX,
   UD_OpenStore,
-} from "./userdata.js";
+} from "./userdata.ts";
 
 /**
  * Where the release zips are served from: the one setting to change when the

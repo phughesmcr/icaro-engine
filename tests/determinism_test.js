@@ -175,7 +175,7 @@ async function runSeeded(seed) {
     const spawns = svs.spawncount;
     SV_SpawnServer(GD_MAPS.level);
     assert(sv.active === true, "could not spawn " + GD_MAPS.level);
-    // net_rtclobby.js tells a spawn by it
+    // net_rtclobby.ts tells a spawn by it
     assert(svs.spawncount === spawns + 1, "spawncount counts the spawn");
 
     host_timing.host_frametime = 0.1;

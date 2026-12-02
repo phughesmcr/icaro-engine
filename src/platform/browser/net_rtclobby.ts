@@ -1,8 +1,9 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Web addition: the client side of the lobby for rooms hosted in browsers
 // (docs/browser-hosted-rooms.md). The lobby is server/lobby_rtc.js, served by
 // the Deno lobby's WebSocket listener and by cloudflare/lobby/.
 //
-// It is the WebRTC driver's signaller (src/net_webrtc.js):
+// It is the WebRTC driver's signaller (src/net_webrtc.ts):
 //   - joining: `connect rtc:<CODE>` asks join( code ), which opens a lobby
 //     socket, sends LOBBY_JOIN and waits for the room and its ICE servers.
 //     The driver's offer, answer and candidates then go through that
@@ -14,11 +15,11 @@
 //     closes) when Host_ShutdownServer calls RTCLobby_ServerShutdown.
 //
 // Lobby frames are [type:1][length:2 LE][data], one per WebSocket message,
-// as in src/net_websocket.js.
+// as in src/net_websocket.ts.
 
 import { net_port } from "../net_framing.ts";
-import { RTC_HandleSignal, RTC_SetSignaller } from "./net_webrtc.js";
-import { Turnstile_Cancel, Turnstile_GetToken } from "./turnstile.js";
+import { RTC_HandleSignal, RTC_SetSignaller } from "./net_webrtc.ts";
+import { Turnstile_Cancel, Turnstile_GetToken } from "./turnstile.ts";
 import { HostHidden_SetHosting } from "./host_hidden.ts";
 
 const Con_Printf = (...args) => net_port.conPrintf(...args);
@@ -41,7 +42,7 @@ export const RTCLOBBY_ROOM_CODE = /^[A-HJ-NP-Z2-9]{8}$/;
 
 // How the lobby's LOBBY_ERROR for a missing room begins (server/lobby_rtc.js
 // _join and _signal): the room's host has left, so a reconnect to it gives up
-// (net_webrtc.js). tests/net_rtclobby_test.js checks it against the lobby.
+// (net_webrtc.ts). tests/net_rtclobby_test.js checks it against the lobby.
 export const RTCLOBBY_ROOM_GONE = "Room not found";
 
 // STUN only, until the lobby sends its list
@@ -68,7 +69,7 @@ let host_armed = false; // the hosted room's map has spawned
 let rules_set = false; // the hosted room set noexit/samelevel
 let host_verifying = false; // the host is waiting on the Turnstile widget
 
-// Where a host gets a Turnstile token (src/turnstile.js); tests replace it
+// Where a host gets a Turnstile token (src/turnstile.ts); tests replace it
 let rtclobby_turnstile_token = Turnstile_GetToken;
 
 export function RTCLobby_SetTurnstileTokenSource(getToken) {

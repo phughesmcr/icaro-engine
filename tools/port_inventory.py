@@ -7,7 +7,7 @@ Usage:
 <WinQuake dir> is the WinQuake/ folder of id-Software/Quake. Without
 --platform it scans CORE_FILES: the GLQuake build's object list
 (Makefile.linuxi386 GLQUAKE_OBJS) minus the platform drivers, plus
-cd_audio.c, which src/cd_audio.js cites. With --platform it scans
+cd_audio.c, which src/cd_audio.ts cites. With --platform it scans
 PLATFORM_FILES (the Win32 GLQuake drivers) for cvars and commands only.
 
 For each C item it reports whether src/, server/ or main.js has a same-named
