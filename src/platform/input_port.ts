@@ -16,6 +16,31 @@ export interface KButtonLike {
   state: number;
 }
 
+/** The slice of client_state_t the browser input modules read and write */
+export interface InputClientLike {
+  viewangles: Float32Array;
+  items: number;
+  stats: ArrayLike<number>;
+  intermission: number;
+  worldmodel: unknown;
+}
+
+/** The slice of client_static_t they read */
+export interface InputClientStaticLike {
+  state: number;
+  demoplayback: boolean;
+}
+
+/** The slice of server_t they read */
+export interface InputServerLike {
+  active: boolean;
+}
+
+/** The slice of server_static_t they read */
+export interface InputServerStaticLike {
+  maxclients: number;
+}
+
 export interface InputPort {
   // keys
   keyEvent: (key: number, down: boolean) => void;
@@ -41,11 +66,11 @@ export interface InputPort {
   sGetHiFreqLevel: () => number;
   sGetLoFreqLevel: () => number;
   // client / server / host
-  cl: unknown;
-  cls: unknown;
+  cl: InputClientLike | null;
+  cls: InputClientStaticLike | null;
   ca_connected: number;
-  sv: unknown;
-  svs: unknown;
+  sv: InputServerLike | null;
+  svs: InputServerStaticLike | null;
   getHostFrametime: () => number;
   hostAutoSave: () => void;
   hostAutosaveVisible: () => void;
@@ -88,7 +113,8 @@ export interface InputPort {
 }
 
 export interface InputDriver {
-  move: (cmd: unknown) => void;
+  // a method, so IN_Move can take the usercmd fields it reads
+  move(cmd: unknown): void;
   setAgentDriven: (flag: boolean) => void;
   touchExitFullscreen: () => void;
   touchMenuShown: () => boolean;
