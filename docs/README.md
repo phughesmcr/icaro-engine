@@ -68,6 +68,11 @@ numbers quoted with them weren't rechecked, except where a doc says so.
   (frame time on `lq_e1m1`, `lqdm2` and `lqdm4`, both backends, both profiles;
   where the time goes; bench checksums; the harness's limits) and the raw data
   paths. A snapshot; Phase 6's steps are in `architecture-plan.md`.
+- `perf-world-batches-2026-12.md`: step 6.6a's prototype of fewer, larger world
+  batches (texture arrays and a lightmap array) and its measurements on
+  `lq_e1m1` and `lqdm4` (objects, draw calls, GPU and frame time, a pixel check
+  against the base), the go/no-go and the 6.6b design. A snapshot on `dev`
+  `9530f25`; the prototype is on a branch, not merged.
 - `architecture-plan.md`: a staged plan to split `src/` into platform, core and
   game layers with downward imports only: the file-by-file assignment, the edges
   that break the rule, the cut that keeps the renderer out of the dedicated
