@@ -143,6 +143,8 @@ QuakeWorld-style client prediction.
   `feat/<topic>`.
 - Short imperative commit subjects (no prefix, no trailing period). Commits are
   signed; never disable signing.
+- Never rebase a pushed branch: force pushes are blocked. To catch up with
+  `dev`, merge `origin/dev` into the branch and push normally.
 - One PR per concern (`--base dev`), then stop. Merge only when asked in chat
   and CI passes, using `gh pr merge <n> --merge` (always merge commits; never
   squash, rebase, or auto-merge).
