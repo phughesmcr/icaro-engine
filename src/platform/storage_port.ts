@@ -64,12 +64,26 @@ export interface DynResStateLike {
   probeAt: number;
 }
 
+/** What HostHidden_TellJoiners reads of a client_t (server.ts). */
+export interface HostHiddenClientLike {
+  active: boolean;
+  spawned: boolean;
+  netconnection: { driver: number } | null;
+  message: SizeBufLike;
+}
+
+/** What HostHidden_TellJoiners reads of svs (server.ts server_static_t). */
+export interface HostHiddenServerLike {
+  maxclients: number;
+  clients: HostHiddenClientLike[] | null;
+}
+
 export interface HostHiddenPort {
   conPrintf: (fmt: string, ...args: unknown[]) => void;
   msgWriteByte: (sb: SizeBufLike, c: number) => void;
   msgWriteString: (sb: SizeBufLike, s: string | null | undefined) => void;
   svcPrint: number;
-  svs: unknown;
+  svs: HostHiddenServerLike | null;
   dynresResetTiming: (st: DynResStateLike) => void;
   dynresState: DynResStateLike;
   dynresSteps: readonly number[];
