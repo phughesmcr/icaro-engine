@@ -5,6 +5,7 @@
 import * as THREE from "three";
 import { MeshBasicNodeMaterial, type WebGPURenderer } from "three/webgpu";
 import {
+  type RendererLike,
   VID_GetOverlayCanvas,
   VID_RegisterXR,
   vid_state,
@@ -41,7 +42,15 @@ const _aimForward = new THREE.Vector3();
 const _eyeWorld = new Float32Array(16); // XR_SetupFrusta: eye → world (meters)
 
 /** What webxr.ts uses of the renderer vid.ts creates. */
-export type XRRenderer = Pick<WebGPURenderer, "xr" | "render" | "initTexture">;
+export type XRRenderer = Pick<RendererLike, "xr" | "render" | "initTexture">;
+
+// The XR slot of the port's RendererLike, in three's types (the port can't
+// name them): what WebGPURenderer.xr is.
+declare module "../vid_state.ts" {
+  interface RendererSlots {
+    xr: WebGPURenderer["xr"];
+  }
+}
 
 /** XR_SetTestOverrides's stand-ins; a missing one restores the real one. */
 export interface XRTestOverrides {
@@ -84,18 +93,14 @@ let _rendererOverride: XRRenderer | null = null;
 let _overlayCanvasOverride: HTMLCanvasElement | null = null;
 let _nowOverride: (() => number) | null = null; // test clock, in seconds
 let T: typeof THREE = THREE; // THREE, or a test stub
-// The renderer, or a test stub. Port boundary: vid.ts puts a WebGPURenderer
-// in vid_state.renderer, typed there as the port's RendererLike, which names
-// none of three's XR types: its xr.setReferenceSpaceType/setSession,
-// getContext, backend, getViewport and onDeviceLost differ from
-// WebGPURenderer's, so it comes back out as unknown until RendererLike is
-// aligned (after 5T18). It is null only before VID_Init (and headless),
-// when XR_Init returns at its R() == null check and nothing else here runs:
-// the rest needs a session, or runs from XR_Init's listeners.
+// The renderer, or a test stub. vid.ts puts a WebGPURenderer in
+// vid_state.renderer, typed there as the port's RendererLike, whose xr slot
+// the augmentation above gives three's XRManager. It is null only before
+// VID_Init (and headless), when XR_Init returns at its R() == null check and
+// nothing else here runs: the rest needs a session, or runs from XR_Init's
+// listeners.
 function R(): XRRenderer {
-  return _rendererOverride != null ?
-    _rendererOverride :
-    vid_state.renderer as unknown as XRRenderer;
+  return _rendererOverride != null ? _rendererOverride : vid_state.renderer!;
 }
 
 let xrSessionActive = false;

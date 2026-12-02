@@ -50,7 +50,7 @@ import { GL_ModelUpload_Init } from "./gl_model_upload.ts";
 import { R_ReadPointFile_f } from "./r_part.ts";
 import { Sky_Init, Sky_NewMap } from "./gl_sky.ts";
 import { R_ClearLeafEfrags } from "../core/gl_refrag.ts";
-import { vid_state } from "../platform/vid_state.ts";
+import { type RendererContextLike, vid_state } from "../platform/vid_state.ts";
 import { r_state } from "./r_state.ts";
 import { r_bound } from "../core/r_bind.ts";
 import type { entity_t } from "../core/engine_defs.ts";
@@ -118,7 +118,7 @@ export function R_TimeRefresh_f(): void {
   // glFinish() when running on a WebGL backend.
   const gl =
     vid_state.renderer && typeof vid_state.renderer.getContext === "function" ?
-      vid_state.renderer.getContext() :
+      vid_state.renderer.getContext() as RendererContextLike | null :
       null;
   const pixel = new Uint8Array(4);
   const finish = () => {
