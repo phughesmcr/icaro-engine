@@ -294,8 +294,11 @@ performance content. What carries over:
 - **The Phase 3 rules**, which Phase 6 inherits: no getters or allocations on
   hot paths, bench checksums unchanged, C reference names kept, the 5% timing
   gate with interleaved A/B runs. The `cl_frame` getters (above) are a measured
-  breach; their header says they are getters because the module sits in the
-  client's import cycle, which Phase 5 removed, so the reason should be checked.
+  breach; their header said they are getters because the module sits in the
+  client's import cycle, which Phase 5 removed. Checked and done (#435, Phase 6
+  step 6.4): `deno task layers` reports no cycles, so the plain fields are
+  fields now; the clock getters stay accessors because `cl.time` has several
+  writers, and the renderer reads the clock once per frame instead.
 - **`render_bench`** is still broken (`conchars not found`), so the 2D hot path
   has no timing gate.
 - **Phase 5 follow-ups** (from #426's list): align `RendererLike` with three's
