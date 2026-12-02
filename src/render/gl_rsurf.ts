@@ -744,7 +744,7 @@ function _getLitWaterMaterial(
   const opKey = opacity < 1.0 ? 0 : 1;
   const tex = (t && t.gl_texture) ? t.gl_texture : null;
   const cacheKey = (((tex !== null ? tex.id + 1 : 0) * MAX_SANITY_LIGHTMAPS +
-          lightmapnum) * 2 + opKey) * 2 + (batched ? 1 : 0);
+            lightmapnum) * 2 + opKey) * 2 + (batched ? 1 : 0);
 
   let material = _litWaterMaterialCache.get(cacheKey);
   if (material === undefined) {

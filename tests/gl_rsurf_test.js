@@ -1055,7 +1055,11 @@ Deno.test("R_CollectWaterBatchGroups groups liquids by texture, skipping the res
   const water = groups.find((g) => g.texture.name === "*water1");
   const lava = groups.find((g) => g.texture.name === "*lava1");
   assertEqual(water.surfaceData.length, 3, "water surfaces (0, 2, 4)");
-  assertEqual(lava.surfaceData.length, 2, "lava surfaces (1, 3); 5 is not turb");
+  assertEqual(
+    lava.surfaceData.length,
+    2,
+    "lava surfaces (1, 3); 5 is not turb",
+  );
   assertEqual(water.totalVerts, 3 * 2 * 3, "two triangles a quad");
   assertEqual(water.lmNum, -1, "TEX_SPECIAL liquid is an unlit group");
   assertEqual(surfaces[5].polys !== null, true, "sanity");
