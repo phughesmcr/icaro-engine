@@ -25,17 +25,18 @@ Checked at `dev` `409254d` (2026-11-28), with the notes on #337–#371 at
 The body is the snapshot, with a **Done** note after each item that has merged
 since. An item without one is open or wasn't rechecked. Each PR's limits are in
 its body. This status was checked by reading the code; browser results are those
-of the PRs and of `../browser-check-2026-11-27.md`,
-`../browser-check-content-2026-11-27.md` and `../browser-check-2026-11-28.md`
-(#315), and weren't rerun. The last ran at `3c2e5e0`: it covers parts of
-#293–#312, some only with injected, generated or faked inputs, and its Not
-verified section lists gaps. It predates #314, #316–#319, #321, #322, #324–#327
-and #329–#335; its status lines say what became of its follow-ups.
+of the PRs and of `../archive/browser-check-2026-11-27.md`,
+`../archive/browser-check-content-2026-11-27.md` and
+`../archive/browser-check-2026-11-28.md` (#315), and weren't rerun. The last ran
+at `3c2e5e0`: it covers parts of #293–#312, some only with injected, generated
+or faked inputs, and its Not verified section lists gaps. It predates #314,
+#316–#319, #321, #322, #324–#327 and #329–#335; its status lines say what became
+of its follow-ups.
 
 #329–#335 reach the deployed client only with a client redeploy. On 2026-11-29
 the maintainer redeployed both Workers from `dev` `62e731c` (#329–#338) and
-[tested the live site](../live-test-2026-11-29.md): offline start, and a room
-between a desktop and a phone on mobile data, with the hidden host, guest
+[tested the live site](../archive/live-test-2026-11-29.md): offline start, and a
+room between a desktop and a phone on mobile data, with the hidden host, guest
 limits, rejoin and `disconnect` during a rejoin working. TURN use wasn't
 checked. #331's dedicated-server part and #333's headless part run under Deno
 from the checkout (or a rebuilt room image).
@@ -68,7 +69,7 @@ Fixes outside the roadmap:
   model over 32 KiB directly in `maps/` and not named `b_*.bsp` still fails from
   a pak read by HTTP Range or from a Blob.
 - #317 retries a client's rejoin after it leaves to download a map (section 2,
-  and follow-up 1 in `../browser-check-2026-11-28.md`).
+  and follow-up 1 in `../archive/browser-check-2026-11-28.md`).
 - #318 gives `Host_Error`, `Host_EndGame` and `Sys_Error` C-style format
   arguments, so two messages no longer print a literal `%i` and
   `SV_SpawnServer`'s too-many-submodels error gets its numbers; a message with
@@ -214,24 +215,24 @@ days, L a week or more.
 
 - A browser smoke pass on each content set: load, render, a minute of play, save
   and load, a demo. **browser** **Mostly done (#283, #306):**
-  `../browser-check-2026-11-27.md` covers LibreQuake, its download and stored
-  install included, with some checks on retail id1 and Arcane Dimensions.
-  `../browser-check-content-2026-11-27.md` ran retail id1, hipnotic, rogue,
-  Quoth, the rerelease's id1, mg1 and LibreQuake: a minute of agent play with
-  `god` on, save and load, any bundled demos (mg1 ships none) and a map sweep.
-  All passed; one Quoth map file with no player start stops with a `Host_Error`
-  from Quoth's QuakeC. It used the desktop app's browser pane with a harness. It
-  didn't check protocol 666, the rerelease's other game directories,
-  multiplayer, real input, audio or another browser, and compared nothing with
-  Ironwail. Of its candidate follow-ups, #310 fixed five small ones (1 to 4 and
-  7; no browser check) and #309 the shader warm-up's `isReady` error (6; shown
-  in the app's pane with an injected disposal). #311 addresses the blank 2D
-  canvases (5) by redrawing them on `contextrestored`, but only a simulated loss
-  was tested: a real one was never reproduced in Chrome. Agent pathing (8) is
-  open. The report wasn't rerun. `../browser-check-2026-11-28.md` (#315) later
-  checked parts of #293–#312 at `3c2e5e0`, mostly on LibreQuake, with its demos,
-  save and load, and a short stretch of play; it didn't load retail id1 or the
-  mission packs.
+  `../archive/browser-check-2026-11-27.md` covers LibreQuake, its download and
+  stored install included, with some checks on retail id1 and Arcane Dimensions.
+  `../archive/browser-check-content-2026-11-27.md` ran retail id1, hipnotic,
+  rogue, Quoth, the rerelease's id1, mg1 and LibreQuake: a minute of agent play
+  with `god` on, save and load, any bundled demos (mg1 ships none) and a map
+  sweep. All passed; one Quoth map file with no player start stops with a
+  `Host_Error` from Quoth's QuakeC. It used the desktop app's browser pane with
+  a harness. It didn't check protocol 666, the rerelease's other game
+  directories, multiplayer, real input, audio or another browser, and compared
+  nothing with Ironwail. Of its candidate follow-ups, #310 fixed five small ones
+  (1 to 4 and 7; no browser check) and #309 the shader warm-up's `isReady` error
+  (6; shown in the app's pane with an injected disposal). #311 addresses the
+  blank 2D canvases (5) by redrawing them on `contextrestored`, but only a
+  simulated loss was tested: a real one was never reproduced in Chrome. Agent
+  pathing (8) is open. The report wasn't rerun.
+  `../archive/browser-check-2026-11-28.md` (#315) later checked parts of
+  #293–#312 at `3c2e5e0`, mostly on LibreQuake, with its demos, save and load,
+  and a short stretch of play; it didn't load retail id1 or the mission packs.
 - Let `headless_host` mount game directories before `Host_Init`
   (`opts.game_dirs`), so mission packs and mods can be scripted and tested
   through MCP. Today it mounts one pak. S, **run**. Overlaps #237, #243, #244,
@@ -315,7 +316,8 @@ days, L a week or more.
     map has 135 lightmapped liquid faces, so it has lit water, and both engines
     draw its other 210, which have no lightmap, black (before dynamic lights and
     fog). The pool is mostly dimly lit faces. Ironwail wasn't run, and nothing
-    was compared on screen (follow-up 5 in `../browser-check-2026-11-28.md`).
+    was compared on screen (follow-up 5 in
+    `../archive/browser-check-2026-11-28.md`).
   - **Done (#293):** 2PSB, and BSPX's `RGBLIGHTING` lump only; other BSPX lumps
     are ignored. Tested with synthetic maps. #315's check drew a generated
     `RGBLIGHTING` fixture in a browser; no real `RGBLIGHTING` or 2PSB map was
@@ -422,22 +424,22 @@ days, L a week or more.
 - **Done (#317), outside the audit:** after a client leaves a remote server to
   download its map, it rejoins with up to 6 attempts instead of one. #315's
   check had a room guest stay dropped; that natural failure wasn't reproduced,
-  and its cause is unknown. See follow-up 1 in `../browser-check-2026-11-28.md`.
-  Two things #317 listed as unfixed are since fixed, neither shown to be the
-  cause. **Done (#329):** a room host gives a joiner 25 s from its offer to send
-  its hello, not 10 s, the same as the joiner's connect deadline, which starts
-  first. The joiner's 10 s wait for the reply is unchanged. The cost: a joiner
-  that gives up or never says hello holds one of the room's 8 handshaking slots
-  for up to 25 s. The host's browser must run the new client. **Done (#330):** a
-  disconnect cancels a connect in flight, and one that comes while a retry is
-  connecting also ends the retries (`playdemo`, `map` and `load` disconnect
-  too). WebRTC is aborted at once. WebTransport and WebSocket attempts run to
-  their own deadline and a late socket is closed, so a server may briefly give
-  it a slot. Both were checked with Deno tests and fakes only: no browser or
-  live room. **Done (#337):** `Host_Connect_f` runs `Host_Reconnect_f` only when
-  `CL_EstablishConnection` resolves `true`, so a connect that fails or is given
-  up no longer raises the loading plaque or zeroes `cls.signon`. Deno tests
-  only.
+  and its cause is unknown. See follow-up 1 in
+  `../archive/browser-check-2026-11-28.md`. Two things #317 listed as unfixed
+  are since fixed, neither shown to be the cause. **Done (#329):** a room host
+  gives a joiner 25 s from its offer to send its hello, not 10 s, the same as
+  the joiner's connect deadline, which starts first. The joiner's 10 s wait for
+  the reply is unchanged. The cost: a joiner that gives up or never says hello
+  holds one of the room's 8 handshaking slots for up to 25 s. The host's browser
+  must run the new client. **Done (#330):** a disconnect cancels a connect in
+  flight, and one that comes while a retry is connecting also ends the retries
+  (`playdemo`, `map` and `load` disconnect too). WebRTC is aborted at once.
+  WebTransport and WebSocket attempts run to their own deadline and a late
+  socket is closed, so a server may briefly give it a slot. Both were checked
+  with Deno tests and fakes only: no browser or live room. **Done (#337):**
+  `Host_Connect_f` runs `Host_Reconnect_f` only when `CL_EstablishConnection`
+  resolves `true`, so a connect that fails or is given up no longer raises the
+  loading plaque or zeroes `cls.signon`. Deno tests only.
 - TURN credentials last 6 hours, and non-browser clients skip the Origin check.
   S, **read**. **Partly done (#297, #302):** they last 3 hours (finding S5 in
   `multiplayer-security.md` asked for 1 or less), and a live host gets fresh

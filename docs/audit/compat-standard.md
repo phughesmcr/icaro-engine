@@ -23,8 +23,8 @@ not inspected (#235 and #238 were not in the list I was given and `gh` shows
 
 Checked at `dev` `eac77a1` (2026-11-28), with the browser notes on findings 7
 and 9 updated at `2e5ee79`, and finding 6's at `8123741`, from
-`../browser-check-2026-11-28.md` (#315, run at `3c2e5e0`), and the notes on
-findings 4 and 9 at `409254d`. The rest of this file is the older snapshot.
+`../archive/browser-check-2026-11-28.md` (#315, run at `3c2e5e0`), and the notes
+on findings 4 and 9 at `409254d`. The rest of this file is the older snapshot.
 
 - Finding 3: Ironwail's builtin set and its `checkextension` answer are ported
   (#255), with `pr_checkextension` (default 1). The Quakespasm-Spiked tier
@@ -36,9 +36,9 @@ findings 4 and 9 at `409254d`. The rest of this file is the older snapshot.
   by its PR on one LibreQuake lite map. #315's check compared 0 and 1 on
   `lq_e0m1`, and saw a `lq_e1m1` pool near black with 1. A later comparison of
   the code and map data, with no PR, found that the port matches Ironwail there
-  (follow-up 5 in `../browser-check-2026-11-28.md`'s status; Ironwail wasn't
-  run, and nothing was compared on screen). This changes the matrix's lit water
-  row to yes.
+  (follow-up 5 in `../archive/browser-check-2026-11-28.md`'s status; Ironwail
+  wasn't run, and nothing was compared on screen). This changes the matrix's lit
+  water row to yes.
 - Finding 4: `headless_host` mounts game directories (#252). `?game=` takes any
   safe directory name and `-quoth` exists (#277). The headless host mounts
   several `-game` directories; a URL names one and the servers take one. Since

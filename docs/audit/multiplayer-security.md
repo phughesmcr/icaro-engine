@@ -24,11 +24,11 @@ deadline included) and S8 notes at `409254d`, and the S1 note since #348 at
 - Netcode, reconnect: browser-hosted rooms are retried too (#239). Since #317 a
   client that leaves a remote server to download its map rejoins with the same
   bounded retries, not one `connect`. #315's check
-  (`../browser-check-2026-11-28.md`) had a room guest stay dropped after 2 of 5
-  `changelevel`s that needed a download, between two tabs of one pane over a
-  local lobby. #317 didn't reproduce that natural failure and its cause is
-  unknown; it showed a retry getting in after an injected one. No real network
-  was tried.
+  (`../archive/browser-check-2026-11-28.md`) had a room guest stay dropped after
+  2 of 5 `changelevel`s that needed a download, between two tabs of one pane
+  over a local lobby. #317 didn't reproduce that natural failure and its cause
+  is unknown; it showed a retry getting in after an injected one. No real
+  network was tried.
 - Netcode, connect: since #330 a disconnect cancels a connect in flight and ends
   the retries. WebRTC is aborted at once; WebTransport and WebSocket run to
   their own deadline, and a late socket is closed. Since #329 a room host waits
@@ -51,7 +51,7 @@ deadline included) and S8 notes at `409254d`, and the S1 note since #348 at
   pane). #321 addresses it: the Worker ticks a shown host too, and runs frames
   while its animation loop is stalled (outside WebXR). Tried in the app's pane
   with synthetic throttling only, not with real occlusion in a normal browser;
-  its other limits are in `../browser-check-2026-11-28.md`, follow-up 4.
+  its other limits are in `../archive/browser-check-2026-11-28.md`, follow-up 4.
 - S4: done (#294). Guests can't `kick` or `pause`, cheats need
   `sv_guestcheats 1` (never in deathmatch), and chat and name changes are
   limited as in QuakeWorld, not by the token bucket suggested below. #315's
