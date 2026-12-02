@@ -11,7 +11,8 @@ site deployed and verified; on 2026-11-27 a range request for `full.zip` on
 `lite.zip` answered 200 with its own. The download itself wasn't rerun in a
 browser for this status. The repository ships no pak: id's shareware
 `static/pak0.pak` was removed, and the tests, benchmarks, servers and game-room
-image run LibreQuake too (`deno task fetch-data`, `server/game_data.js`).
+image run LibreQuake too (`deno task fetch-data`, `server/game_data.js`; local
+data lives in the data folder outside the repository, `server/data_dir.js`).
 
 [LibreQuake](https://github.com/lavenderdotpet/LibreQuake) is a free replacement
 for id1's data: art and maps under the BSD 3-clause licence, QuakeC under the
@@ -25,9 +26,9 @@ serves no id pak.
 `main.js` waits on `Intro_Gate` before it loads any game data. Nothing
 pak-related is fetched until a person presses a button, so crawlers, link
 previews and other bots that load the page never download a pak or the zip (on a
-local development host the gate may send a HEAD for `static/`'s id1 paks and for
-its LibreQuake; see below). `sw.js` caches no pak: LibreQuake and a player's own
-data live in the browser's storage.
+local development host the gate may send a HEAD for the id1 paks and for
+LibreQuake that the dev server finds in the data folder; see below). `sw.js`
+caches no pak: LibreQuake and a player's own data live in the browser's storage.
 
 What a launch starts (`Intro_Want`):
 
@@ -46,14 +47,16 @@ What a launch starts (`Intro_Want`):
 "Stored" also covers a developer's own paks: on a local development host
 (`localhost`, `127.0.0.1` or `[::1]`, never another), when no id1 pak is stored
 and the URL names no base or `?base=id1`, the gate sends a HEAD for
-`static/pak0.pak` and then `static/pak1.pak` (`Intro_LocalPaks`, 2 s timeout). A
-pak there counts as id's data; an HTML answer or an error doesn't.
+`static/pak0.pak` and then `static/pak1.pak` (`Intro_LocalPaks`, 2 s timeout;
+the dev server answers them from `id1/` in the data folder). A pak there counts
+as id's data; an HTML answer or an error doesn't.
 
 "Installed" likewise covers LibreQuake served by the development server: on such
 a host, when LibreQuake isn't stored and the URL names no base or
 `?base=librequake`, the gate sends a HEAD for `static/librequake/id1/pak0.pak`
-(`Intro_LocalLibreQuake`, same rules), which `deno task fetch-data` or
-`deno task worktree-setup` put there. If it is served, the game reads LibreQuake
+(`Intro_LocalLibreQuake`, same rules), which the dev server answers from
+`librequake/id1/pak0.pak` in the data folder (`$ICARO_DATA`, else `~/.quake/`),
+where `deno task fetch-data` puts it. If it is served, the game reads LibreQuake
 from there by URL, as it does when nothing is stored, and nothing is downloaded
 into the browser. Storage is per origin and each dev-server port is a new
 origin, so without this every new port (each worktree's preview, with
@@ -158,9 +161,10 @@ so the zips and unpacked files never reach the static assets, and `sw.js` passes
 `static/librequake/` through without caching (the store already keeps it).
 
 For local testing, put `full.zip` and `lite.zip` in
-`static/librequake/v0.09-beta/` and run `deno task serve`; Vite's dev server
-honours `Range`. `deno task fetch-data` puts `full.zip` there, checked against
-its pin, and unpacks it into `static/librequake/id1/` for the tests and servers
+`~/.quake/librequake/v0.09-beta/` and run `deno task serve`; Vite's dev server
+answers `/static/librequake/v0.09-beta/` from there and honours `Range`.
+`deno task fetch-data` puts `full.zip` there, checked against its pin, and
+unpacks it into `~/.quake/librequake/id1/` for the tests and servers
 (`--variant lite` replaces that with lite's).
 
 ## Content Security Policy

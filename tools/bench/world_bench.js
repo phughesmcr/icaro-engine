@@ -26,6 +26,7 @@ import { r_origin, r_refdef, vpn, vright, vup } from "../../src/core/render.ts";
 import { AngleVectors } from "../../src/core/mathlib.ts";
 import {
   GD_BENCH_MAPS,
+  GD_DATA_DIR,
   GD_ID1_DIR,
   GD_PAK_PATH,
 } from "../../server/game_data.js";
@@ -42,9 +43,8 @@ const RUNS = Number(arg("-runs", "7"));
 const MAPS = arg("-maps", GD_BENCH_MAPS.world.join(",")).split(",");
 const JSON_OUT = args.includes("-json");
 
-const root = decodeURIComponent(
-  new URL("../../static/", import.meta.url).pathname,
-);
+// id1's loose files, which static/ itself was in the browser's layout
+const looseRoot = GD_DATA_DIR + "id1/";
 const realLog = console.log;
 globalThis.__ICARO_QUIET_LOGS = true;
 console.log = () => {};
@@ -74,7 +74,10 @@ if (await COM_AddPakSequence(GD_PAK_PATH) === 0) {
   throw new Error(GD_PAK_PATH + " missing");
 }
 LOC_Init();
-COM_SetLooseFileBasePaths([...(GD_ID1_DIR !== root ? [GD_ID1_DIR] : []), root]);
+COM_SetLooseFileBasePaths([
+  ...(GD_ID1_DIR !== looseRoot ? [GD_ID1_DIR] : []),
+  looseRoot,
+]);
 
 function median(a) {
   const s = [...a].sort((x, y) => x - y);

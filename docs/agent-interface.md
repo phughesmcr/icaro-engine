@@ -87,12 +87,13 @@ Parts of phases 2 and 3 are built too (status checked against the code at `dev`
   replays a seeded action log (moving, firing, a console command) against the
   process's first game and gets the same hash.
 - MCP content: with no arguments the server mounts the repository's LibreQuake
-  (`server/game_data.js`). Arguments choose other local data under `static/`.
-  They belong to the process, not to `start`, because content mounts before
-  `Host_Init`, which runs once; to change content, restart the server.
+  (`server/game_data.js`). Arguments choose other local data in the data folder
+  (`$ICARO_DATA`, else `~/.quake/`; `server/data_dir.js`). They belong to the
+  process, not to `start`, because content mounts before `Host_Init`, which runs
+  once; to change content, restart the server.
   - `-base id1|rerelease|librequake`: as the browser's `?base=`. `id1` mounts
-    `static/pak*.pak`, or `static/id1/` when there is no `static/pak0.pak`, with
-    game directories in `static/`. The other two keep them in `static/<base>/`.
+    `<data>/id1/pak*.pak`, with game directories in `<data>/`. The other two
+    keep them in `<data>/<base>/` (`rerelease/id1/`, `librequake/id1/`).
   - `-rogue`, `-hipnotic`, `-quoth` and `-game <name>` (repeatable): common.c's
     game directories under the base, with their mission-pack flags. The mission
     packs are id's, so they need `-base id1` or `rerelease`.
@@ -107,7 +108,7 @@ Parts of phases 2 and 3 are built too (status checked against the code at `dev`
 
   ```
   deno task agent-mcp -base id1 -hipnotic
-  claude mcp add icaro-mg1 -- deno run --no-prompt --allow-read=static server/agent_mcp.ts -base rerelease -game mg1
+  claude mcp add icaro-mg1 -- deno run --no-prompt --allow-read --allow-env=ICARO_DATA,HOME,USERPROFILE server/agent_mcp.ts -base rerelease -game mg1
   ```
 - Determinism: `Sys_SetRandomSeed` and `Sys_SetClockOverride` in
   `src/platform/sys.ts` seed the gameplay randomness and override the clock,

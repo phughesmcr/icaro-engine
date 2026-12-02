@@ -16,6 +16,7 @@ const {
   COM_SetLooseFileBasePaths,
   COM_SetUserFiles,
 } = await import("../src/core/pak.ts");
+const { GD_ID1_DIR } = await import("../server/game_data.js");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {
@@ -148,7 +149,7 @@ Deno.test("Deno loads loose *.cfg files from disk", async () => {
   }
 });
 
-const LQ_ID1 = "static/librequake/id1/";
+const LQ_ID1 = GD_ID1_DIR;
 const haveLibreQuake = (() => {
   try {
     return Deno.statSync(LQ_ID1 + "style_ironwail_modern.cfg").isFile;

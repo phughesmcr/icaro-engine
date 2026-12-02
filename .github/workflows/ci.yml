@@ -44,10 +44,14 @@ jobs:
       - name: Format
         run: deno fmt --check
 
-      # LibreQuake (deno task fetch-data, into the gitignored
-      # static/librequake/). The release zip is cached under the SHA-256
-      # pinned in src/librequake.ts (LQ_RELEASES); the fetch checks it either
-      # way and unpacks it.
+      # The game data folder (server/data_dir.js), outside the workspace so
+      # that deno fmt doesn't read LibreQuake's docs. LibreQuake (deno task
+      # fetch-data) goes into its librequake/. The release zip is cached under
+      # the SHA-256 pinned in src/librequake.ts (LQ_RELEASES); the fetch checks
+      # it either way and unpacks it.
+      - name: Game data folder
+        run: echo "ICARO_DATA=$RUNNER_TEMP/icaro-data" >> "$GITHUB_ENV"
+
       - name: LibreQuake pin
         id: librequake
         run: |
@@ -56,13 +60,13 @@ jobs:
 
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: static/librequake/v0.09-beta/full.zip
+          path: ${{ runner.temp }}/icaro-data/librequake/v0.09-beta/full.zip
           key: librequake-${{ steps.librequake.outputs.sha256 }}
 
       - name: Fetch LibreQuake
         run: deno task fetch-data
 
-      # Tests read LibreQuake from static/librequake/id1/ (fetched above).
+      # Tests read LibreQuake from $ICARO_DATA/librequake/id1/ (fetched above).
       - name: Test
         run: deno task test
 

@@ -8,6 +8,7 @@ import { STORAGE_RegisterPort } from "../platform/storage_port.ts";
 import { Con_Printf } from "./com_args.ts";
 import { CRC_Init, CRC_ProcessByte } from "./crc.ts";
 import { com_args_state } from "./com_args_state.ts";
+import { SHA256_Hex } from "./sha256.ts";
 
 const MAX_FILES_IN_PACK = 2048;
 
@@ -32,6 +33,18 @@ export type com_progress_t = (fraction: number) => void;
 // the shareware/registered id1 pak0.pak (common.c)
 const PAK0_COUNT = 339;
 const PAK0_CRC = 32981;
+
+/**
+ * Not in id's common.c. Icaro's own base pak (docs/base-content.md), built by
+ * `deno task base-build` from base/: its size and SHA-256, pinned here and by
+ * tests/base_build_test.js, which fails when the sources change and these
+ * don't. COM_LoadPackFile recognises the pak by this content, never by its
+ * name or path, so a renamed third-party pak can't claim it. Whoever changes
+ * base/ updates both values.
+ */
+export const BASE_PAK_SIZE = 19324;
+export const BASE_PAK_SHA256 =
+  "f801f7451174dfcdac082ac5c35643114a92669f4df8fe5f02bc7b0dac96ce5a";
 
 class packfile_t {
   declare name: string;
@@ -134,9 +147,15 @@ export function COM_LoadPackFile(
   const dirofs = view.getInt32(4, true);
   const dirlen = view.getInt32(8, true);
 
+  // Hashing a pak that can't be Icaro's would cost every load, so the size
+  // goes first. A lazily opened pak (COM_OpenLazyPack) is never exempt.
+  const own = buffer.byteLength === BASE_PAK_SIZE &&
+    SHA256_Hex(new Uint8Array(buffer)) === BASE_PAK_SHA256;
+
   const pack = COM_LoadPackDirectory(
     filename,
     new Uint8Array(buffer, dirofs, dirlen),
+    own,
   );
   pack.data = buffer;
   return pack;
@@ -148,7 +167,11 @@ export function COM_LoadPackFile(
  * needs the rest of the file in memory. The caller sets pack.data or
  * pack.reader.
  */
-function COM_LoadPackDirectory(filename: string, dir: Uint8Array): pack_t {
+function COM_LoadPackDirectory(
+  filename: string,
+  dir: Uint8Array,
+  own = false,
+): pack_t {
   const dirlen = dir.byteLength;
   const view = new DataView(dir.buffer, dir.byteOffset, dirlen);
 
@@ -158,17 +181,24 @@ function COM_LoadPackDirectory(filename: string, dir: Uint8Array): pack_t {
     Sys_Error(filename + " has too many files (" + numpackfiles + ")");
   }
 
-  if (numpackfiles !== PAK0_COUNT) {
-    com_args_state.com_modified = true; // not the original file
-  }
+  // Deliberate deviation from id's common.c, which sets com_modified for any
+  // pak but id's own pak0 (so COM_CheckRegistered then demands pop.lmp).
+  // Icaro's own base pak (BASE_PAK_SHA256, recognised by its content) is not
+  // a modified game: it ships no pop.lmp and `registered` stays 0. Any other
+  // pak is still checked as before, whatever it is named.
+  if (own === false) {
+    if (numpackfiles !== PAK0_COUNT) {
+      com_args_state.com_modified = true; // not the original file
+    }
 
-  // crc the directory to check for modifications
-  let crc = CRC_Init();
-  for (let i = 0; i < dirlen; i++) {
-    crc = CRC_ProcessByte(crc, dir[i]);
-  }
-  if (crc !== PAK0_CRC) {
-    com_args_state.com_modified = true;
+    // crc the directory to check for modifications
+    let crc = CRC_Init();
+    for (let i = 0; i < dirlen; i++) {
+      crc = CRC_ProcessByte(crc, dir[i]);
+    }
+    if (crc !== PAK0_CRC) {
+      com_args_state.com_modified = true;
+    }
   }
 
   const pack = new pack_t();

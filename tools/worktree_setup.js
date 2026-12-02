@@ -1,10 +1,11 @@
 // Sets up a git worktree of this repository to run, test and browser-check it:
 // `deno task worktree-setup`, from the worktree's root. Idempotent.
 //
-// - Links the main checkout's gitignored game data (`static/librequake`, id1,
-//   mission packs, the rerelease, zips) and `server/*.pem` into the worktree.
-//   Links, not copies: the data runs to gigabytes. Every link is checked
-//   against this worktree's .gitignore and removed if git would track it.
+// - Links the main checkout's gitignored `server/*.pem` into the worktree.
+//   Every link is checked against this worktree's .gitignore and removed if git
+//   would track it. Game data is not linked: it lives outside the repository,
+//   in the data folder every checkout reads ($ICARO_DATA, else ~/.quake;
+//   server/data_dir.js), so a worktree needs nothing copied for it.
 // - Gives the worktree its own `node_modules`. When the main checkout's
 //   installed packages match the worktree's package-lock.json, it is a copy of
 //   them (`cp -c`, a copy-on-write clone on APFS, so it is fast and takes no
@@ -53,17 +54,15 @@ async function exists(path) {
 
 /**
  * Picks the entries to link from `git ls-files --others --ignored
- * --exclude-standard --directory -- static server` run in the main checkout:
- * each top-level entry of `static/` and each `server/*.pem`.
+ * --exclude-standard --directory -- server` run in the main checkout: each
+ * `server/*.pem`.
  */
 export function selectLinkEntries(lines) {
   const out = [];
   for (const raw of lines) {
     const line = raw.trim().replace(/\/$/, "");
     if (line === "") continue;
-    if (/^static\/[^/]+$/.test(line) || /^server\/[^/]+\.pem$/.test(line)) {
-      out.push(line);
-    }
+    if (/^server\/[^/]+\.pem$/.test(line)) out.push(line);
   }
   return out;
 }
@@ -89,7 +88,6 @@ async function main() {
     "--exclude-standard",
     "--directory",
     "--",
-    "static",
     "server",
   ], mainRoot);
   let linked = 0;
@@ -112,7 +110,7 @@ async function main() {
     console.log(`linked  ${entry}`);
     linked++;
   }
-  if (linked === 0) console.log("data and certificates already in place");
+  if (linked === 0) console.log("certificates already in place");
 
   const modules = join(here, "node_modules");
   const lock = await readText(join(here, "package-lock.json"));

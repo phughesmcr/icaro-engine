@@ -50,14 +50,25 @@ that two branches adding entries rarely touch the same lines:
   which the BSD 3-clause licence asks a redistribution to reproduce;
   `tools/check_container_image.sh` fails if one is missing. The tests,
   benchmarks and servers use the same files, which `deno task fetch-data`
-  (`tools/fetch_data.js`) puts in the gitignored `static/librequake/`. Nothing
-  of it is in this repository or the deployed client
+  (`tools/fetch_data.js`) puts in `librequake/` of the data folder outside the
+  repository (`$ICARO_DATA`, else `~/.quake/`). Nothing of it is in this
+  repository or the deployed client
   ([docs/librequake-content.md](docs/librequake-content.md) covers hosting).
   Licence: models, textures, sounds and maps under the BSD 3-clause licence
   (`docs/COPYING` in the zip); the QuakeC, `progs.dat` and `pop.lmp` under the
   GPL-2 (`docs/misc-docs/COPYING`), as the zip's
   `docs/README-IMPORTANT-LICENCE-INFO` says. Source:
   [lavenderdotpet/LibreQuake](https://github.com/lavenderdotpet/LibreQuake).
+- **LibreQuake's `gfx/palette.lmp`, in `base/gfx/`.** Committed (768 bytes,
+  SHA-256 `6b20b5bc4ea965ef1852b05670d043ca16148a0ecad4e63028121c8aebc268fe`)
+  and written into Icaro's own base pak by `deno task base-build`
+  ([docs/base-content.md](docs/base-content.md)). It is byte-identical to id's
+  palette, which Quake content (textures, skins, fullbright and colour ranges)
+  assumes. Licence: BSD 3-clause, whose text is `base/docs/librequake-copying`
+  (LibreQuake's `docs/COPYING`) and ships in the pak as
+  `docs/librequake-copying`. Source:
+  [lavenderdotpet/LibreQuake](https://github.com/lavenderdotpet/LibreQuake),
+  v0.09-beta, `id1/pak0.pak`.
 
 ## Images, icons and fonts
 

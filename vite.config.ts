@@ -1,6 +1,16 @@
-import { relative, resolve } from "node:path";
+import { createReadStream } from "node:fs";
+import { readdir, stat } from "node:fs/promises";
+import type { IncomingMessage, ServerResponse } from "node:http";
+import { dirname, extname, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig, type Plugin } from "vite";
+import {
+  Desktop_IsAllowedGameFile,
+  Desktop_ParseRange,
+  Desktop_SafePath,
+} from "./desktop/files.js";
+import { DataDir_Get } from "./server/data_dir.js";
+import { DataDir_Candidates } from "./server/data_files.js";
 
 const rootDir = fileURLToPath(new URL("./", import.meta.url));
 const distAssetsDir = resolve(rootDir, "cloudflare/client/dist/assets");
@@ -117,6 +127,123 @@ function icaroEnginePreloadPlugin(): Plugin {
   };
 }
 
+/** The path of a file, or of the file of the same name in another case. */
+async function findFile(path: string): Promise<string | null> {
+  try {
+    if ((await stat(path)).isFile()) return path;
+  } catch { /* try the other cases */ }
+  try {
+    const dir = dirname(path);
+    const want = path.slice(dir.length + 1).toLowerCase();
+    const name = (await readdir(dir)).find((n) => n.toLowerCase() === want);
+    if (name === undefined) return null;
+    const found = resolve(dir, name);
+    return (await stat(found)).isFile() ? found : null;
+  } catch {
+    return null;
+  }
+}
+
+const GAME_CONTENT_TYPES: Record<string, string> = {
+  ".json": "application/json",
+  ".txt": "text/plain; charset=utf-8",
+  ".zip": "application/zip",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".ogg": "audio/ogg",
+  ".mp3": "audio/mpeg",
+  ".wav": "audio/wav",
+};
+
+/**
+ * Serves the browser's /static/<game>/... URLs from the game data folder
+ * outside the repository (server/data_dir.js: $ICARO_DATA, else ~/.quake) in
+ * the dev and preview servers, so the page, src/core/pak.ts and sw.js keep
+ * their URLs. DataDir_Candidates maps them (id1's paks and loose files to
+ * <data>/id1/, game directories and ?base= folders to <data>/<name>/). Only
+ * game file extensions (and .zip) are served, GET and HEAD only, with HTTP
+ * Range as the engine's pak reads need. What the data folder lacks falls
+ * through to Vite, which serves the repository's own static/ files (icons,
+ * splash, vendor).
+ */
+function icaroGameDataPlugin(): Plugin {
+  let data: string | null = null;
+  try {
+    data = DataDir_Get();
+  } catch (e) {
+    console.warn("icaro-game-data: " + (e as Error).message);
+  }
+  const handler = async (
+    req: IncomingMessage,
+    res: ServerResponse,
+    next: () => void,
+  ) => {
+    try {
+      if (data === null || (req.method !== "GET" && req.method !== "HEAD")) {
+        return next();
+      }
+      const pathname = (req.url ?? "").split("?")[0];
+      if (pathname.startsWith("/static/") === false) return next();
+      const path = Desktop_SafePath(pathname);
+      if (path === null) return next();
+      const rest = path.slice("static/".length);
+      if (
+        Desktop_IsAllowedGameFile(rest) === false &&
+        /\.zip$/i.test(rest) === false
+      ) return next();
+      let file: string | null = null;
+      for (const candidate of DataDir_Candidates(rest, data)) {
+        file = await findFile(candidate);
+        if (file !== null) break;
+      }
+      if (file === null) return next();
+
+      const size = (await stat(file)).size;
+      const range = Desktop_ParseRange(
+        req.headers.range === undefined ? null : String(req.headers.range),
+        size,
+      );
+      res.setHeader("accept-ranges", "bytes");
+      res.setHeader("cache-control", "no-cache");
+      res.setHeader(
+        "content-type",
+        GAME_CONTENT_TYPES[extname(file).toLowerCase()] ??
+          "application/octet-stream",
+      );
+      if (range === false) {
+        res.statusCode = 416;
+        res.setHeader("content-range", "bytes */" + size);
+        res.end();
+        return;
+      }
+      const start = range === null ? 0 : range.start;
+      const end = range === null ? size - 1 : range.end;
+      if (range !== null) {
+        res.statusCode = 206;
+        res.setHeader("content-range", `bytes ${start}-${end}/${size}`);
+      }
+      res.setHeader("content-length", String(end - start + 1));
+      if (req.method === "HEAD" || size === 0) {
+        res.end();
+        return;
+      }
+      createReadStream(file, { start, end }).on("error", () => res.destroy())
+        .pipe(res);
+    } catch {
+      next();
+    }
+  };
+  return {
+    name: "icaro-game-data",
+    configureServer(server) {
+      server.middlewares.use(handler);
+    },
+    configurePreviewServer(server) {
+      server.middlewares.use(handler);
+    },
+  };
+}
+
 /**
  * Bundles `src/platform/browser/bgm_tracker_worklet.js` as a standalone
  * content-hashed AudioWorklet chunk with sourcemaps and rewrites the URL in
@@ -176,6 +303,7 @@ export default defineConfig({
     icaroHtmlRestorePlugin(),
     icaroEnginePreloadPlugin(),
     icaroAudioWorkletPlugin(),
+    icaroGameDataPlugin(),
   ],
   resolve: {
     alias: [

@@ -14,7 +14,7 @@
 // pack's gfx.wad is the one loaded:
 //
 //   await headless_init({ argv: ['-hipnotic'], pak_sequence: true });
-//   await headless_init({ base: 'static/rerelease', argv: ['-game', 'mg1'] });
+//   await headless_init({ base: '/home/me/.quake/rerelease', argv: ['-game', 'mg1'] });
 //   await headless_init({ game_dirs: ['/path/to/quoth'] });
 //
 // Client state is then in src/client.ts (cl.time, cl.stats, cl_entities) and
@@ -86,7 +86,7 @@ import {
   AUTOSAVE_SLOT,
   Autosave_WriteMeta,
 } from "../src/platform/browser/autosave.ts";
-import { GD_PAK_PATH, GD_PAK_SEQUENCE } from "./game_data.js";
+import { GD_DATA_DIR, GD_PAK_PATH, GD_PAK_SEQUENCE } from "./game_data.js";
 import { host_timing } from "../src/core/host_state.ts";
 
 // One host frame per 72 Hz game tick. The margin keeps a frame whose summed
@@ -94,9 +94,8 @@ import { host_timing } from "../src/core/host_state.ts";
 // host_maxfps 72 or below) or from running no tick (above 72).
 export const HEADLESS_FRAMETIME = 1 / 72 + 1e-9;
 
-const STATIC_DIR = decodeURIComponent(
-  new URL("../static/", import.meta.url).pathname,
-);
+// The browser's static/ (id1's loose files) is the data folder's id1/ here
+const STATIC_DIR = GD_DATA_DIR + "id1/";
 
 let headless_initialized = false;
 
@@ -283,7 +282,7 @@ export function headless_search_paths(opts = {}) {
   }
 
   // Loose files: the game directories (last mounted first), then next to
-  // the pak, then static/ when the pak is in another layout
+  // the pak, then the data folder's id1/ when the pak is in another layout
   const loose_dirs = [
     ...gameDirs.toReversed().map((dir) => dir + "/"),
     pak.slice(0, pak.lastIndexOf("/") + 1),
@@ -305,7 +304,7 @@ export function headless_search_paths(opts = {}) {
  *   mounted too, as the browser does). It defaults to GD_PAK_SEQUENCE for
  *   the default pak.
  * opts.base: a basedir holding id1/ and the game directories, such as
- *   'static/rerelease' (the 2021 rerelease's layout; main.js's ?base=). The
+ *   <data>/rerelease (the 2021 rerelease's layout; main.js's ?base=). The
  *   pak then defaults to <base>/id1/pak0.pak, with pak_sequence defaulting to
  *   true. Without it, the basedir is the pak's directory, or its parent when
  *   that directory is named id1 (as game_server.js resolves it).
@@ -321,7 +320,8 @@ export function headless_search_paths(opts = {}) {
  * of them are mounted before Host_Init, which loads gfx.wad, the palette and
  * quake.rc from the search path. Loose files (maps not in a pak, .lit files)
  * are looked up in the game directories, last mounted first, then next to the
- * id1 pak, then in static/ when opts.base is set (as main.js does).
+ * id1 pak, then in the data folder's id1/ when opts.base is set (as main.js does with
+ * static/).
  */
 export async function headless_init(opts = {}) {
   if (headless_initialized === true) {

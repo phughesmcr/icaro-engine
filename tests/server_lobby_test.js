@@ -20,6 +20,7 @@ import {
 } from "../server/lobby_server.js";
 import { RTC_LOBBY_LIMITS } from "../server/lobby_rtc.js";
 import { WS_ClientAddress } from "../server/client_address.ts";
+import { GD_PAK } from "../server/game_data.js";
 import {
   CLOSED as WS_CLOSED,
   createFakeWebSocketPair,
@@ -582,7 +583,7 @@ Deno.test({
     } finally {
       RoomManager_ShutdownAll();
       RoomManager_SetConfig({
-        pakPath: "../static/librequake/id1/pak0.pak",
+        pakPath: GD_PAK,
         gameFlags: [],
         gameDir: null,
       });

@@ -70,7 +70,12 @@ import {
 } from "../src/core/model.ts";
 import { qcvm } from "../src/core/progs_state.ts";
 import { host_timing } from "../src/core/host_state.ts";
-import { GD_ID1_DIR, GD_MAPS, GD_PAK_PATH } from "../server/game_data.js";
+import {
+  GD_DATA_DIR,
+  GD_ID1_DIR,
+  GD_MAPS,
+  GD_PAK_PATH,
+} from "../server/game_data.js";
 import { TD_Mount } from "./test_data.js";
 
 function assert(cond, message) {
@@ -310,7 +315,7 @@ Deno.test({
 
       await TD_Mount();
       LOC_Init();
-      const staticDir = ROOT + "static/";
+      const staticDir = GD_DATA_DIR + "id1/"; // id1's loose files
       COM_SetLooseFileBasePaths([
         ...(GD_ID1_DIR !== staticDir ? [GD_ID1_DIR] : []),
         staticDir,

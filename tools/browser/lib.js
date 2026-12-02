@@ -3,9 +3,12 @@
 // Deno: `deno task smoke` and `deno task perf` start Node.
 //
 // The page is the Vite dev server with LibreQuake from `deno task fetch-data`
-// in the gitignored static/librequake/. Each run starts its own Vite from
-// this checkout on a free 127.0.0.1 port (so it never tests another
-// worktree's server); ICARO_URL=http://127.0.0.1:8137 uses a running
+// in the game data folder (server/data_dir.js: $ICARO_DATA, else ~/.quake),
+// which Vite serves as /static/librequake/. The run's Vite is given a data
+// folder holding only LibreQuake (a temp folder linking <data>/librequake), so
+// the intro page doesn't find a developer's own Quake data and the run is the
+// same on every machine. Each run starts its own Vite from this checkout on a
+// free 127.0.0.1 port (so it never tests another worktree's server); ICARO_URL=http://127.0.0.1:8137 uses a running
 // `deno task serve` instead. On this local host the intro page counts the
 // server's LibreQuake as installed (intro.ts Intro_LocalLibreQuake), so the
 // game reads it from the server by URL and nothing is downloaded into the
@@ -31,14 +34,20 @@ import { gzipSync } from "node:zlib";
 
 import { chromium } from "playwright";
 
+import { DataDir_Get } from "../../server/data_dir.js";
+
 export const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const HOST = "127.0.0.1";
 
 /** The server's origin, set by startServer. */
 export let ORIGIN = "";
 
-/** LibreQuake's first pak, which `deno task fetch-data` unpacks for the game. */
-const LQ_PAK = "static/librequake/id1/pak0.pak";
+/**
+ * LibreQuake's first pak, which `deno task fetch-data` unpacks for the game,
+ * in the data folder.
+ */
+const LQ_DIR = DataDir_Get() + "librequake";
+const LQ_PAK = LQ_DIR + "/id1/pak0.pak";
 
 /**
  * Requests that are allowed to fail with a 404, by exact path. Each is a probe
@@ -65,7 +74,7 @@ export const ALLOWED_404 = new Map([
 
 /** Fails with a message when LibreQuake hasn't been fetched. */
 export function requireLibreQuake() {
-  if (existsSync(ROOT + LQ_PAK) === false) {
+  if (existsSync(LQ_PAK) === false) {
     throw new Error(
       `${LQ_PAK} is missing: run \`deno task fetch-data\` first`,
     );
@@ -134,6 +143,9 @@ export async function startServer({ production = false } = {}) {
     SERVER.buildMs = Date.now() - started;
     SERVER.assets = listAssets(join(outDir, "assets"));
   }
+  // a data folder with LibreQuake alone (see the top of this file)
+  const dataDir = mkdtempSync(join(tmpdir(), "icaro-data-"));
+  symlinkSync(LQ_DIR, join(dataDir, "librequake"));
   const port = await freePort();
   ORIGIN = `http://${HOST}:${port}`;
   const args = production ?
@@ -151,6 +163,7 @@ export async function startServer({ production = false } = {}) {
     [vite, "--host", HOST, "--port", String(port), "--strictPort"];
   const child = spawn(process.execPath, args, {
     cwd: ROOT,
+    env: { ...process.env, ICARO_DATA: dataDir },
     stdio: ["ignore", "pipe", "pipe"],
   });
   let output = "";
@@ -158,6 +171,11 @@ export async function startServer({ production = false } = {}) {
   child.stderr.on("data", (d) => output += d);
   const stop = () => {
     child.kill();
+    // the link first, so removing the folder can't reach the real data
+    try {
+      unlinkSync(join(dataDir, "librequake"));
+      rmSync(dataDir, { recursive: true, force: true });
+    } catch { /* already gone */ }
     if (outDir !== null) {
       // the links first, so removing the folder can't reach the checkout
       for (const name of ["static", "manifest.webmanifest", "sw.js"]) {

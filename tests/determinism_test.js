@@ -42,7 +42,7 @@ import {
   Sys_SetClockOverride,
   Sys_SetRandomSeed,
 } from "../src/platform/sys.ts";
-import { GD_ID1_DIR, GD_MAPS } from "../server/game_data.js";
+import { GD_DATA_DIR, GD_ID1_DIR, GD_MAPS } from "../server/game_data.js";
 import { TD_Mount } from "./test_data.js";
 import { qcvm } from "../src/core/progs_state.ts";
 import { host_timing } from "../src/core/host_state.ts";
@@ -81,9 +81,8 @@ function initEngine() {
       Cvar_RegisterVariable(horde);
       Cvar_RegisterVariable(sv_cheats);
 
-      const root = decodeURIComponent(
-        new URL("../static/", import.meta.url).pathname,
-      );
+      // id1's loose files (the browser's static/)
+      const root = GD_DATA_DIR + "id1/";
       await TD_Mount();
       LOC_Init();
       COM_SetLooseFileBasePaths([

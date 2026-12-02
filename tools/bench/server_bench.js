@@ -4,8 +4,8 @@
 //   deno run --allow-read tools/bench/server_bench.js [-frames N] [-traces N] [-runs N] [-maps a,b] [-json]
 //       [-base rerelease] [-hipnotic | -rogue | -game <dir>] [-dedicated]
 //
-// -base rerelease mounts static/rerelease/id1 instead of static/ (as
-// ?base=rerelease does in the client); -hipnotic, -rogue and -game mount that
+// -base rerelease mounts <data>/rerelease/id1 instead of LibreQuake (as
+// ?base=rerelease does in the client; <data> is server/data_dir.js's folder); -hipnotic, -rogue and -game mount that
 // game directory on top, as game_server.js does. The gitignored data must be
 // present for these.
 //
@@ -49,6 +49,7 @@ import {
 import {
   GD_BASE_DIR,
   GD_BENCH_MAPS,
+  GD_DATA_DIR,
   GD_ID1_DIR,
   GD_PAK_PATH,
 } from "../../server/game_data.js";
@@ -73,9 +74,10 @@ if (args.includes("-dedicated")) {
   Mod_SetLoadClientAssets(false);
 }
 
-const root = decodeURIComponent(
-  new URL("../../static/", import.meta.url).pathname,
-);
+// the game data folder (server/data_dir.js), which -base names a folder of
+const root = GD_DATA_DIR;
+// id1's loose files, which static/ itself was in the browser's layout
+const looseRoot = GD_DATA_DIR + "id1/";
 const BASE = arg("-base", null);
 // without -base, the repository's data (server/game_data.js)
 const basedir = BASE !== null ? root + BASE + "/" : GD_BASE_DIR;
@@ -125,8 +127,8 @@ for (const dir of gameDirs) {
 LOC_Init();
 COM_SetLooseFileBasePaths([
   ...gameDirs.toReversed().map((d) => d + "/"),
-  ...(id1dir !== root ? [id1dir] : []),
-  root,
+  ...(id1dir !== looseRoot ? [id1dir] : []),
+  looseRoot,
 ]);
 
 function median(a) {

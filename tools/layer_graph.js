@@ -60,6 +60,8 @@ export const LAYERS = {
   "main.js": "app",
   "server/agent_mcp.ts": "app",
   // Not in the plan: the default game data config for servers and tests.
+  "server/data_dir.js": "app",
+  "server/data_files.js": "app",
   "server/game_data.js": "app",
   "server/game_server.js": "app",
   "server/headless_host.js": "app",
