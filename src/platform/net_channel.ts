@@ -82,7 +82,7 @@ export function NetChannel_InitSocketSequence(
 }
 
 /** Builds a client hello, length-prefixed for streams or bare for message transports. */
-export function NetChannel_BuildHello(framed = false): Uint8Array {
+export function NetChannel_BuildHello(framed = false): Uint8Array<ArrayBuffer> {
   const frame = WT_BuildHelloFrame();
   return framed ? frame : frame.subarray(2);
 }
@@ -92,13 +92,15 @@ export function NetChannel_BuildHandshakeReply(
   status: number,
   reason = "",
   framed = false,
-): Uint8Array {
+): Uint8Array<ArrayBuffer> {
   const frame = WT_BuildHandshakeReplyFrame(status, reason);
   return framed ? frame : frame.subarray(2);
 }
 
 /** Builds an accept reply frame or bare payload. */
-export function NetChannel_BuildAcceptReply(framed = false): Uint8Array {
+export function NetChannel_BuildAcceptReply(
+  framed = false,
+): Uint8Array<ArrayBuffer> {
   return NetChannel_BuildHandshakeReply(WT_HANDSHAKE_ACCEPT, "", framed);
 }
 
@@ -106,7 +108,7 @@ export function NetChannel_BuildAcceptReply(framed = false): Uint8Array {
 export function NetChannel_BuildRejectReply(
   reason: string,
   framed = false,
-): Uint8Array {
+): Uint8Array<ArrayBuffer> {
   return NetChannel_BuildHandshakeReply(WT_HANDSHAKE_REJECT, reason, framed);
 }
 

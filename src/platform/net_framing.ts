@@ -66,6 +66,19 @@ export type WTCertHashInput =
     value: Uint8Array | ArrayBuffer | string;
   };
 
+/** server_t as the WebRTC lobby reads it (net_rtclobby.ts) */
+export interface NetServerLike {
+  active: boolean;
+  name: string;
+}
+
+/** server_static_t as the WebRTC lobby reads it (net_rtclobby.ts) */
+export interface NetServerStaticLike {
+  maxclients: number;
+  spawncount: number;
+  clients: { active: boolean }[] | null;
+}
+
 export interface NetPort {
   conPrintf: (fmt: string, ...args: unknown[]) => void;
   conDPrintf: (fmt: string, ...args: unknown[]) => void;
@@ -80,7 +93,10 @@ export interface NetPort {
   webSocketFallbackAvailable: () => boolean;
   clcDisconnect: number;
   cvarSet: (name: string, val: string) => void;
-  getServer: () => { sv: unknown; svs: unknown };
+  getServer: () => {
+    sv: NetServerLike | null;
+    svs: NetServerStaticLike | null;
+  };
   setKeyDestMenu: () => void;
   clearReturnOnError: () => void;
   connectionError: (msg: string, opts?: unknown) => void;
@@ -135,7 +151,7 @@ const WT_HANDSHAKE_MAGIC = [0x49, 0x43, 0x41, 0x52, 0x4f] as const; // "ICARO"
 const WT_HANDSHAKE_MAGIC_BYTES = 5;
 const WT_HANDSHAKE_MAX_REASON = 200;
 
-function _WT_FrameBytes(payload: Uint8Array): Uint8Array {
+function _WT_FrameBytes(payload: Uint8Array): Uint8Array<ArrayBuffer> {
   const frame = new Uint8Array(2 + payload.length);
   frame[0] = payload.length & 0xff;
   frame[1] = (payload.length >> 8) & 0xff;
@@ -160,7 +176,7 @@ function _WT_HasHandshakeMagic(
 }
 
 /** Client hello, already framed for the reliable stream. */
-export function WT_BuildHelloFrame(): Uint8Array {
+export function WT_BuildHelloFrame(): Uint8Array<ArrayBuffer> {
   const payload = new Uint8Array(WT_HANDSHAKE_MAGIC_BYTES + 1);
   payload.set(WT_HANDSHAKE_MAGIC, 0);
   payload[WT_HANDSHAKE_MAGIC_BYTES] = WT_PROTOCOL_VERSION;
@@ -189,7 +205,7 @@ export function WT_ParseHello(
 export function WT_BuildHandshakeReplyFrame(
   status: number,
   reason = "",
-): Uint8Array {
+): Uint8Array<ArrayBuffer> {
   let reasonBytes = new TextEncoder().encode(reason);
   if (reasonBytes.length > WT_HANDSHAKE_MAX_REASON) {
     reasonBytes = reasonBytes.subarray(0, WT_HANDSHAKE_MAX_REASON);

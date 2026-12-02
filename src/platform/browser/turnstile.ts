@@ -1,4 +1,4 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
+/// <reference lib="dom" />
 // Cloudflare Turnstile widget for lobby room requests. Web-only addition,
 // with no C counterpart.
 //
@@ -16,14 +16,51 @@ const TURNSTILE_SCRIPT_URL =
 // Above the touch controls (touch.ts, z-index up to 202)
 const TURNSTILE_Z_INDEX = 300;
 
-let turnstile_script = null; // Promise of window.turnstile, once loading starts
-let turnstile_active = null; // The widget on screen: { overlay, box, widgetId, finish }
+/** The options api.js's turnstile.render takes, as used here */
+interface turnstile_render_options_t {
+  sitekey: string;
+  action: string;
+  theme: "dark";
+  callback: (token: string) => void;
+  "error-callback": () => void;
+  "expired-callback": () => void;
+  "timeout-callback": () => void;
+}
+
+/** The part of api.js's window.turnstile used here */
+interface turnstile_api_t {
+  /** the widget's id, or undefined if it didn't render */
+  render(
+    container: HTMLElement,
+    options: turnstile_render_options_t,
+  ): string | undefined;
+  remove(widgetId: string | undefined): void;
+}
+
+declare global {
+  interface Window {
+    /** set by Cloudflare's api.js once it loads */
+    turnstile?: turnstile_api_t;
+  }
+}
+
+/** One request's widget on screen */
+interface turnstile_request_t {
+  overlay: HTMLDivElement;
+  box: HTMLDivElement;
+  widgetId: string | null | undefined;
+  /** a null error resolves the request with token */
+  finish: (error: Error | null, token?: string) => void;
+}
+
+let turnstile_script: Promise<turnstile_api_t> | null = null; // Promise of window.turnstile, once loading starts
+let turnstile_active: turnstile_request_t | null = null; // The widget on screen
 
 /** Load Cloudflare's api.js once, for explicit rendering. */
-function _Turnstile_LoadScript() {
+function _Turnstile_LoadScript(): Promise<turnstile_api_t> {
   if (turnstile_script !== null) return turnstile_script;
 
-  turnstile_script = new Promise((resolve, reject) => {
+  turnstile_script = new Promise<turnstile_api_t>((resolve, reject) => {
     if (window.turnstile != null) {
       resolve(window.turnstile);
       return;
@@ -49,7 +86,9 @@ function _Turnstile_LoadScript() {
   return turnstile_script;
 }
 
-function _Turnstile_BuildOverlay(onCancel) {
+function _Turnstile_BuildOverlay(
+  onCancel: () => void,
+): { overlay: HTMLDivElement; box: HTMLDivElement } {
   const overlay = document.createElement("div");
   overlay.style.cssText = "position: fixed; inset: 0; z-index: " +
     TURNSTILE_Z_INDEX + ";" +
@@ -79,32 +118,36 @@ function _Turnstile_BuildOverlay(onCancel) {
  * Show the widget for sitekey and action. Resolves to its token; rejects if
  * the widget fails, expires or times out, or Turnstile_Cancel is called.
  */
-export function Turnstile_GetToken(sitekey, action) {
+export function Turnstile_GetToken(
+  sitekey: string,
+  action: string,
+): Promise<string> {
   Turnstile_Cancel();
 
-  return new Promise((resolve, reject) => {
-    const state = { overlay: null, box: null, widgetId: null, finish: null };
-
-    state.finish = (error, token) => {
-      if (turnstile_active !== state) return;
-      turnstile_active = null;
-
-      if (state.widgetId !== null && window.turnstile != null) {
-        try {
-          window.turnstile.remove(state.widgetId);
-        } catch { /* already gone */ }
-      }
-
-      state.overlay.remove();
-      if (error !== null) reject(error);
-      else resolve(token);
-    };
-
+  return new Promise<string>((resolve, reject) => {
     const built = _Turnstile_BuildOverlay(() =>
       state.finish(new Error("Verification cancelled"))
     );
-    state.overlay = built.overlay;
-    state.box = built.box;
+    const state: turnstile_request_t = {
+      overlay: built.overlay,
+      box: built.box,
+      widgetId: null,
+      finish: (error, token) => {
+        if (turnstile_active !== state) return;
+        turnstile_active = null;
+
+        if (state.widgetId !== null && window.turnstile != null) {
+          try {
+            window.turnstile.remove(state.widgetId);
+          } catch { /* already gone */ }
+        }
+
+        state.overlay.remove();
+        if (error !== null) reject(error);
+        // A null error comes only from the widget's callback, with its token
+        else resolve(token!);
+      },
+    };
     turnstile_active = state;
 
     // The widget needs the mouse
@@ -119,7 +162,7 @@ export function Turnstile_GetToken(sitekey, action) {
 
     _Turnstile_LoadScript().then((turnstile) => {
       if (turnstile_active !== state) return;
-      let widgetId;
+      let widgetId: string | undefined;
       try {
         widgetId = turnstile.render(state.box, {
           sitekey,
