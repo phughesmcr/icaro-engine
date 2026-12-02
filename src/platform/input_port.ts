@@ -41,6 +41,14 @@ export interface InputServerStaticLike {
   maxclients: number;
 }
 
+/** A rectangle of the HUD's footprint, in CSS pixels from the canvas top left */
+export interface FootprintRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
 export interface InputPort {
   // keys
   keyEvent: (key: number, down: boolean) => void;
@@ -84,7 +92,7 @@ export interface InputPort {
     h: number,
     fromTouch?: boolean,
   ) => void;
-  sbarGetFootprint: () => unknown[];
+  sbarGetFootprint: () => FootprintRect[];
   vStopPitchDrift: () => void;
   movevars: { maxspeed: number };
   // cl_input
