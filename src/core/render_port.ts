@@ -238,6 +238,11 @@ export interface RenderFeedback {
   readonly vright: Float32Array; // [3]
   readonly vup: Float32Array; // [3]
   readonly r_framecount: number; // 3D frames drawn (scr_showfps)
+  /** r_gputime: 0 off, 1 timing, 2 on but this device can't time the GPU */
+  readonly gpu_status: number;
+  /** Frames with a GPU time, and the sum of those times in ms (only grow). */
+  readonly gpu_samples: number;
+  readonly gpu_total_ms: number;
 }
 
 /** The port the host and client call. core/ defines it; render/ implements it. */

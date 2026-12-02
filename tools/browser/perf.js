@@ -18,6 +18,9 @@
 //   PERF_DPR=2                  the high-end profile's device pixel ratio
 //   PERF_FRAMES=480             frames per revolution (spin path)
 //   PERF_STAMPS=1               also write every frame's time (frameMs)
+//   PERF_GPU=0                  skip the GPU time pass (gpu is null)
+//   PERF_GPU_SAMPLES=50         GPU values the GPU pass stops at (default 50,
+//                               after at most 8 passes over the path)
 //   PERF_OUT=path.json          output file (default: out/perf-<time>.json)
 
 import { execFileSync } from "node:child_process";
@@ -58,6 +61,9 @@ const PATHS = list(process.env.PERF_PATHS, "spin,demo,combat");
 const COMBAT_MAPS = list(process.env.PERF_COMBAT_MAPS, "lq_e1m1");
 const DEMOS = list(process.env.PERF_DEMOS, "demo3");
 const FRAMES = Number(process.env.PERF_FRAMES ?? 480);
+const GPU_PASS = process.env.PERF_GPU !== "0";
+const GPU_SAMPLES = Number(process.env.PERF_GPU_SAMPLES ?? 50);
+const GPU_MAX_PASSES = 8;
 const MODE = process.argv.includes("--prod") ?
   "prod" :
   (process.env.PERF_MODE ?? "dev");
@@ -145,11 +151,13 @@ function census() {
 // time, and is the same under the CPU throttle. `yaw0` is the spawn yaw, so
 // every pass starts and ends at the same angle. With `sampleEvery` > 0 it
 // also takes a scene census every that many frames.
-function spin({ frames, yaw0, sampleEvery }) {
+function spin({ frames, yaw0, sampleEvery, gpu }) {
   const cl = globalThis.cl;
   const renderer = globalThis.renderer;
   const stamps = new Float64Array(frames + 1);
   const samples = [];
+  const gpuMs = [];
+  let gpuSamples = gpu ? globalThis.gpu_time.samples : 0;
   let drawCalls = 0;
   let triangles = 0;
   let firstEngineFrame = 0;
@@ -157,6 +165,10 @@ function spin({ frames, yaw0, sampleEvery }) {
   return new Promise((resolve) => {
     const tick = (timestamp) => {
       stamps[i] = timestamp;
+      if (gpu && globalThis.gpu_time.samples !== gpuSamples) {
+        gpuSamples = globalThis.gpu_time.samples;
+        gpuMs.push(globalThis.gpu_time.last_ms);
+      }
       if (i > 0) {
         drawCalls += renderer.info.render.drawCalls;
         triangles += renderer.info.render.triangles;
@@ -172,6 +184,8 @@ function spin({ frames, yaw0, sampleEvery }) {
           drawCalls: drawCalls / frames,
           triangles: triangles / frames,
           samples,
+          gpuMs,
+          gpuStatus: globalThis.gpu_time?.status ?? 0,
         });
         return;
       }
@@ -188,9 +202,11 @@ function spin({ frames, yaw0, sampleEvery }) {
 // frame, so the path is the same whatever the frame rate or the throttle) and
 // records from the first frame the demo advances to the last frame before it
 // ends (cls.timedemo goes false).
-async function demo({ name, sampleEvery }) {
+async function demo({ name, sampleEvery, gpu }) {
   const cls = globalThis.cls;
   const renderer = globalThis.renderer;
+  const gpuMs = [];
+  let gpuSamples = gpu ? globalThis.gpu_time.samples : 0;
   await globalThis.icaro.cmd("timedemo " + name);
   const stamps = [];
   const samples = [];
@@ -218,6 +234,8 @@ async function demo({ name, sampleEvery }) {
             drawCalls: drawCalls / n,
             triangles: triangles / n,
             samples,
+            gpuMs,
+            gpuStatus: globalThis.gpu_time?.status ?? 0,
           });
           return;
         }
@@ -235,6 +253,10 @@ async function demo({ name, sampleEvery }) {
             samples.push(globalThis.__perfCensus());
           }
           stamps.push(timestamp);
+          if (gpu && globalThis.gpu_time.samples !== gpuSamples) {
+            gpuSamples = globalThis.gpu_time.samples;
+            gpuMs.push(globalThis.gpu_time.last_ms);
+          }
         }
       }
       if (startPos < 0 && cls.timedemo === true) startPos = cls.demopos;
@@ -291,6 +313,29 @@ function stats(stamps) {
     worstMs: round(sorted[sorted.length - 1]),
     meanMs: round(mean),
     fps: round(1000 / mean),
+  };
+}
+
+// The GPU pass: per-frame GPU ms from the engine's r_gputime (a value arrives
+// a few frames after its frame, and frames drawn while a read-back is out
+// have none), and the last pass's own frame times, which show what timing
+// costs.
+// null when the device can't time the GPU (r_gputime's status 2) or no value
+// arrived.
+function gpuStats(run) {
+  if (run === null || run.gpuStatus === 2 || run.gpuMs.length === 0) {
+    return null;
+  }
+  const sorted = [...run.gpuMs].sort((a, b) => a - b);
+  const at = (q) =>
+    sorted[Math.min(sorted.length - 1, Math.ceil(q * sorted.length) - 1)];
+  return {
+    samples: sorted.length,
+    medianMs: round(at(0.5), 3),
+    p95Ms: round(at(0.95), 3),
+    meanMs: round(sorted.reduce((a, b) => a + b, 0) / sorted.length, 3),
+    passes: run.passes,
+    frameMedianMs: stats(run.stamps).medianMs,
   };
 }
 
@@ -371,12 +416,14 @@ function mean(samples) {
 
 /**
  * One run: a fresh page (and so a fresh renderer) on `renderer`, loaded under
- * the profile's CPU throttle, then three passes over the same path:
+ * the profile's CPU throttle, then these passes over the same path:
  *
  * 1. warm-up: shader and pipeline compiles; not recorded;
  * 2. timed: frame times and main-thread time from CDP Performance, nothing
  *    else running on the page;
- * 3. census: a V8 GC trace and a scene census every CENSUS_EVERY frames
+ * 3. gpu: r_gputime 1 and the path again, repeated until PERF_GPU_SAMPLES
+ *    GPU frame times have come in (the timed pass runs with r_gputime 0);
+ * 4. census: a V8 GC trace and a scene census every CENSUS_EVERY frames
  *    (tracing and walking the scene cost time, so this pass isn't timed).
  *
  * `path` is { kind: "spin", map } or { kind: "demo", demo }.
@@ -422,14 +469,14 @@ async function runOne(context, profile, renderer, path) {
   let pass;
   let sceneAtStart = null;
   if (path.kind === "demo") {
-    pass = (sampleEvery) =>
-      page.evaluate(demo, { name: path.demo, sampleEvery });
+    pass = (sampleEvery, gpu = false) =>
+      page.evaluate(demo, { name: path.demo, sampleEvery, gpu });
   } else {
     const yaw0 = await page.evaluate(() => globalThis.cl.viewangles[1]);
     sceneAtStart = await page.evaluate(() => globalThis.__perfCensus());
-    const spinPass = (sampleEvery) =>
-      page.evaluate(spin, { frames: FRAMES, yaw0, sampleEvery });
-    pass = path.kind === "spin" ? spinPass : async (sampleEvery) => {
+    const spinPass = (sampleEvery, gpu = false) =>
+      page.evaluate(spin, { frames: FRAMES, yaw0, sampleEvery, gpu });
+    pass = path.kind === "spin" ? spinPass : async (sampleEvery, gpu) => {
       // All weapons and 100 rockets, the rocket launcher in hand, fire held:
       // rockets, explosions (dynamic lights, particles), smoke trails and
       // whatever they hit, while the view turns
@@ -445,7 +492,7 @@ async function runOne(context, profile, renderer, path) {
         await page.evaluate((c) => globalThis.icaro.cmd(c), c);
       }
       try {
-        return await spinPass(sampleEvery);
+        return await spinPass(sampleEvery, gpu);
       } finally {
         for (const c of ["-attack", "host_framerate 0"]) {
           await page.evaluate((c) => globalThis.icaro.cmd(c), c);
@@ -458,6 +505,29 @@ async function runOne(context, profile, renderer, path) {
   const m0 = await metrics(cdp);
   const run = await pass(0);
   const m1 = await metrics(cdp);
+  // GPU time: its own pass, after the timed one (which runs with r_gputime 0,
+  // so its frame times stay comparable with runs from before the cvar) and
+  // before the traced one (after a CDP trace the read-backs come far less
+  // often)
+  // The engine reads a value back a few frames after its frame (WebGL2 polls
+  // with 1 ms timers, which an uncapped frame loop starves), so one pass can
+  // yield few: repeat it until there are enough
+  let gpuRun = null;
+  if (GPU_PASS) {
+    await page.evaluate(() => globalThis.icaro.cmd("r_gputime 1"));
+    gpuRun = { gpuMs: [], gpuStatus: 0, stamps: [], passes: 0 };
+    while (
+      gpuRun.passes < GPU_MAX_PASSES && gpuRun.gpuMs.length < GPU_SAMPLES
+    ) {
+      const p = await pass(0, true);
+      gpuRun.gpuMs.push(...p.gpuMs);
+      gpuRun.gpuStatus = p.gpuStatus;
+      gpuRun.stamps = p.stamps; // the last pass's frame times
+      gpuRun.passes++;
+      if (p.gpuStatus === 2) break;
+    }
+    await page.evaluate(() => globalThis.icaro.cmd("r_gputime 0"));
+  }
   const traced = await tracedGc(cdp, () => pass(CENSUS_EVERY));
   const heapAfterRun = await heapAfterGc(cdp);
   const info = await page.evaluate(describe);
@@ -493,6 +563,7 @@ async function runOne(context, profile, renderer, path) {
         1,
       ),
     },
+    gpu: gpuStats(gpuRun),
     heap: { afterLoadGcMB: heapAfterLoad, afterRunGcMB: heapAfterRun },
     load: {
       ms: loaded.ms,
@@ -606,16 +677,26 @@ const report = {
     frameTime: "interval between consecutive requestAnimationFrame " +
       "timestamps with vsync and the frame-rate limit off and host_maxfps 0: " +
       "wall-clock time per frame, CPU and GPU (a GPU-bound frame holds the " +
-      "next one back)",
+      "next one back); GPU time on its own is in gpu",
+    gpu: "a pass of the same path with r_gputime 1, after the timed one " +
+      "(which runs with it off), repeated until PERF_GPU_SAMPLES values or 8 " +
+      "passes: the GPU's time inside the frame's render passes " +
+      "(WebGPU timestamp queries, WebGL2 EXT_disjoint_timer_query_webgl2), " +
+      "one value per frame the engine could read back (a few frames pass " +
+      "before a value arrives, and frames drawn meanwhile have none), as " +
+      "median, p95 and mean of those values; frameMedianMs is the median " +
+      "frame time of that pass, so it shows what timing costs. Excludes the " +
+      "2D overlay canvas, copies outside passes and the compositor. null " +
+      "when the device can't time the GPU",
     main: "CDP Performance.getMetrics deltas over the timed pass, per " +
       "frame: TaskDuration (all main-thread tasks), ScriptDuration, " +
       "LayoutDuration, RecalcStyleDuration; under the CPU throttle, so " +
       "scaled by it",
-    gc: "a third pass with a V8 trace (devtools.timeline,v8): MinorGC and " +
+    gc: "the census pass, a V8 trace (devtools.timeline,v8): MinorGC and " +
       "MajorGC events; freedKBPerFrame is what they freed, a rough lower " +
       "bound for what the engine allocated",
     heap: "JSHeapUsedSize after HeapProfiler.collectGarbage, after the " +
-      "load and after the three passes; excludes pak ArrayBuffers and GPU " +
+      "load and after the passes; excludes pak ArrayBuffers and GPU " +
       "memory",
     load: "navigation to 'map signed on and 30 frames drawn' (demo: an " +
       "attract demo playing and 120 frames drawn), under the profile's " +

@@ -76,8 +76,9 @@ backends run on SwiftShader at 640×360.
 
 ## Performance harness: `deno task perf`
 
-Local only; it needs a real GPU. It measures `lq_e1m1`, `lqdm2` and `lqdm4` (the
-heavy map, see below) on WebGPU and WebGL2, for two profiles, on three paths:
+Local only; it needs a real GPU. It also reports the GPU's own frame time (see
+"GPU time" below). It measures `lq_e1m1`, `lqdm2` and `lqdm4` (the heavy map,
+see below) on WebGPU and WebGL2, for two profiles, on three paths:
 
 | Profile    | Viewport               | Device pixel ratio            | CPU               |
 | ---------- | ---------------------- | ----------------------------- | ----------------- |
@@ -93,18 +94,24 @@ heavy map, see below) on WebGPU and WebGL2, for two profiles, on three paths:
 **The low-end profile is an approximation, not a real device.** CDP's CPU
 throttle slows only the page's main thread: not the GPU, the GPU process or the
 compositor. The GPU is still this machine's. Treat its numbers as a relative
-signal between commits, not as what a phone would do.
+signal between commits, not as what a phone would do. (The `gpu` fields show how
+much of a frame the GPU's own work is, on this machine.)
 
 ### Method
 
 Each run opens a fresh page (so a fresh renderer) on one backend, with the CPU
 throttle already on, loads the map (or the attract demo, then `timedemo`), sets
-`god`, `notarget` and `host_maxfps 0`, and makes three passes over the path:
+`god`, `notarget` and `host_maxfps 0`, and makes these passes over the path:
 
 1. **Warm-up:** shader and pipeline compiles. Not recorded.
 2. **Timed:** frame times, and main-thread time from CDP
    `Performance.getMetrics` before and after. Nothing else runs on the page.
-3. **Census:** a V8 trace of the GC events and a scene census every 30 frames.
+3. **GPU:** `r_gputime 1`, then the same path again (repeated until there are
+   enough values), collecting the GPU's frame time (below). Timing queries cost
+   a little, so frame times are only taken from the timed pass, which runs with
+   `r_gputime 0`. It comes before the census pass because after a CDP trace the
+   engine gets far fewer read-backs.
+4. **Census:** a V8 trace of the GC events and a scene census every 30 frames.
    Tracing and walking the scene cost time, so this pass is **not** timed.
 
 Frame time is the interval between consecutive `requestAnimationFrame`
@@ -114,6 +121,40 @@ wall-clock time per frame, so it includes GPU time when the GPU holds the next
 frame back. The demo path has a few hitches (single frames of 0.1 to 1.8 s at
 the 4× throttle, even after the warm-up pass; the cause is not known): read its
 median and p95, not its worst frame or its mean.
+
+### GPU time
+
+The engine's `r_gputime` cvar (`src/render/gl_gputime.ts`; 0 by default) times
+the GPU with three r187's timer queries: WebGPU `timestamp-query` and WebGL2
+`EXT_disjoint_timer_query_webgl2`. With it on, `scr_showfps`'s corner shows
+`N.NN ms gpu`, averaged over the same 3/4 second window as the fps, on the line
+above it. Without a timer query on the device it shows `gpu n/a` and prints a
+message once. With it off nothing is queried or resolved.
+
+What it measures: the GPU's time inside the frame's render passes, summed (the
+clear, world, blend, warp and gamma passes). It is not the whole frame's GPU
+cost: it leaves out the 2D overlay canvas (HUD, menu and console, drawn on a
+separate canvas), copies outside passes and the compositor, and Chrome rounds
+timer queries (values come in about 0.01 ms steps). It is the GPU's busy time,
+not the frame's latency, and it is not comparable between the two backends
+(different drivers, different pass structure; see the PR that added it).
+
+Timing is on for one frame at a time: a value arrives a few frames after its
+frame, and frames drawn while a read-back is still out aren't timed (roughly one
+in two to three is). The harness records one value per arrival.
+
+The `gpu` field of a result, from the GPU pass:
+
+| Field                         | Meaning                                                                                |
+| ----------------------------- | -------------------------------------------------------------------------------------- |
+| `samples`                     | Frames with a GPU time                                                                 |
+| `medianMs`, `p95Ms`, `meanMs` | The GPU's frame time over those samples                                                |
+| `passes`                      | Passes over the path it took to get the samples                                        |
+| `frameMedianMs`               | Median frame time of the last GPU pass: what turning `r_gputime` on costs, not a speed |
+
+`gpu` is `null` when the device can't time the GPU (as on a machine where Chrome
+has no `timestamp-query`), and with `PERF_GPU=0`. The page exposes the counters
+as `gpu_time` (`status`, `samples`, `total_ms`, `last_ms`).
 
 ### Production bundle
 
@@ -136,21 +177,22 @@ working directory; the folder is created). A report has `startedAt`, `commit`,
 `method` (what each field means), `profiles` and `results`: one per profile,
 backend and path. Each result has:
 
-| Field                                                                   | Meaning                                                                                                                                                                                                            |
-| ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `profile`, `renderer`, `path`, `map`, `demo`                            | What was run (`demo` is null off the demo path; the demo's map is `map`).                                                                                                                                          |
-| `frames`, `medianMs`, `p95Ms`, `worstMs`, `meanMs`, `fps`               | Frame times of the timed pass.                                                                                                                                                                                     |
-| `engineFrames`                                                          | Frames three.js rendered in the timed pass: more than `frames` means the page drew frames the loop didn't see.                                                                                                     |
-| `drawCalls`, `triangles`                                                | Average per frame from `renderer.info`. Draw calls are not comparable across backends: WebGPU issues one per merged `BatchedMesh` range, WebGL2 one `multiDraw` per batch.                                         |
-| `main.taskMs`, `main.scriptMs`, `main.layoutMs`, `main.styleMs`         | Main-thread time per frame of the timed pass: `TaskDuration` (all tasks), `ScriptDuration`, `LayoutDuration`, `RecalcStyleDuration`. Under the CPU throttle, so scaled by it.                                      |
-| `gc.frames`, `gc.minor`, `gc.major`, `gc.ms`, `gc.freedKBPerFrame`      | The census pass's V8 `MinorGC` (scavenge) and `MajorGC` events: counts, total time, and bytes freed per frame (a lower bound for what the page allocated, and the heap's own noise).                               |
-| `heap.afterLoadGcMB`, `heap.afterRunGcMB`                               | JS heap in use (`JSHeapUsedSize`) after `HeapProfiler.collectGarbage`, after the load and after the three passes. Excludes pak `ArrayBuffer`s and GPU memory. On the demo path the load includes the attract demo. |
-| `load.ms`, `load.requests`, `load.transferMB`                           | Navigation to "map signed on and 30 frames drawn" (demo: attract demo playing and 120 frames drawn), under the profile's throttle; the page's finished requests and their body and header bytes.                   |
-| `census`                                                                | Scene census at the spawn point (spin, combat) or the first frame (demo); see below.                                                                                                                               |
-| `censusMean`, `censusPeak`                                              | Field-wise mean and maximum of the census pass's samples.                                                                                                                                                          |
-| `frameMs`                                                               | Every frame's time, with `PERF_STAMPS=1` only.                                                                                                                                                                     |
-| `backend`, `adapter`, `devicePixelRatio`, `pixelRatio`, `drawingBuffer` | What drew the frames; `backend` is what ran, so a fallback shows.                                                                                                                                                  |
-| `problems`                                                              | Console errors, page errors, failed requests and WebGPU errors, as in the smoke test. Any makes the run exit 1.                                                                                                    |
+| Field                                                                   | Meaning                                                                                                                                                                                                      |
+| ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `profile`, `renderer`, `path`, `map`, `demo`                            | What was run (`demo` is null off the demo path; the demo's map is `map`).                                                                                                                                    |
+| `frames`, `medianMs`, `p95Ms`, `worstMs`, `meanMs`, `fps`               | Frame times of the timed pass.                                                                                                                                                                               |
+| `engineFrames`                                                          | Frames three.js rendered in the timed pass: more than `frames` means the page drew frames the loop didn't see.                                                                                               |
+| `drawCalls`, `triangles`                                                | Average per frame from `renderer.info`. Draw calls are not comparable across backends: WebGPU issues one per merged `BatchedMesh` range, WebGL2 one `multiDraw` per batch.                                   |
+| `gpu`                                                                   | The GPU's time per frame in the GPU pass; see "GPU time".                                                                                                                                                    |
+| `main.taskMs`, `main.scriptMs`, `main.layoutMs`, `main.styleMs`         | Main-thread time per frame of the timed pass: `TaskDuration` (all tasks), `ScriptDuration`, `LayoutDuration`, `RecalcStyleDuration`. Under the CPU throttle, so scaled by it.                                |
+| `gc.frames`, `gc.minor`, `gc.major`, `gc.ms`, `gc.freedKBPerFrame`      | The census pass's V8 `MinorGC` (scavenge) and `MajorGC` events: counts, total time, and bytes freed per frame (a lower bound for what the page allocated, and the heap's own noise).                         |
+| `heap.afterLoadGcMB`, `heap.afterRunGcMB`                               | JS heap in use (`JSHeapUsedSize`) after `HeapProfiler.collectGarbage`, after the load and after the passes. Excludes pak `ArrayBuffer`s and GPU memory. On the demo path the load includes the attract demo. |
+| `load.ms`, `load.requests`, `load.transferMB`                           | Navigation to "map signed on and 30 frames drawn" (demo: attract demo playing and 120 frames drawn), under the profile's throttle; the page's finished requests and their body and header bytes.             |
+| `census`                                                                | Scene census at the spawn point (spin, combat) or the first frame (demo); see below.                                                                                                                         |
+| `censusMean`, `censusPeak`                                              | Field-wise mean and maximum of the census pass's samples.                                                                                                                                                    |
+| `frameMs`                                                               | Every frame's time, with `PERF_STAMPS=1` only.                                                                                                                                                               |
+| `backend`, `adapter`, `devicePixelRatio`, `pixelRatio`, `drawingBuffer` | What drew the frames; `backend` is what ran, so a fallback shows.                                                                                                                                            |
+| `problems`                                                              | Console errors, page errors, failed requests and WebGPU errors, as in the smoke test. Any makes the run exit 1.                                                                                              |
 
 Census fields: `objects` (every object in the scene graph), `visibleObjects`,
 `batchedMeshes` and `visibleBatchedMeshes` (the world's `BatchedMesh`es, and
@@ -182,6 +224,7 @@ Environment variables (comma-separated where plural):
 | `PERF_DPR`                                      | `2`                    | The high-end profile's device pixel ratio           |
 | `PERF_FRAMES`                                   | `480`                  | Frames per revolution (spin and combat)             |
 | `PERF_STAMPS`                                   | off                    | `1` adds `frameMs` to each result                   |
+| `PERF_GPU`                                      | on                     | `0` skips the GPU pass (`gpu` is `null`)            |
 | `PERF_OUT`                                      | `out/perf-<time>.json` | Output file                                         |
 | `HEADED`, `CHANNEL`, `SWIFTSHADER`, `ICARO_URL` | as for the smoke test  |                                                     |
 
