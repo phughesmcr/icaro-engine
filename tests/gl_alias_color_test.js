@@ -3,10 +3,10 @@
 // DynamicDrawUsage uploads), binding pose1 and normal1 attributes directly
 // from shared pose templates.
 
-await import("../src/render/gl_rsurf.js");
+await import("../src/render/gl_rsurf.ts");
 
-const gl_mesh = await import("../src/render/gl_mesh.js");
-const glquake = await import("../src/render/glquake.js");
+const gl_mesh = await import("../src/render/gl_mesh.ts");
+const glquake = await import("../src/render/glquake.ts");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

@@ -1,5 +1,5 @@
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/render/gl_rsurf.js");
+await import("../src/render/gl_rsurf.ts");
 
 const { sensitivity } = await import("../src/core/client/cl_main.ts");
 const cvar = await import("../src/core/cvar.ts");

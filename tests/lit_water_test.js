@@ -5,8 +5,8 @@ import { r_state } from "../src/render/r_state.ts";
 // commercial data must never be committed.
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-const gl_rsurf = await import("../src/render/gl_rsurf.js");
-const gl_rmain = await import("../src/render/gl_rmain.js");
+const gl_rsurf = await import("../src/render/gl_rsurf.ts");
+const gl_rmain = await import("../src/render/gl_rmain.ts");
 const gl_model = await import("../src/core/gl_model.ts");
 const bspfile = await import("../src/core/bspfile.ts");
 const { cl } = await import("../src/core/client/client.ts");

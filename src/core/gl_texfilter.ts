@@ -3,7 +3,7 @@
 // filter state itself, gl_filter_min and gl_filter_max, is in
 // gl_texfilter_state.ts. Three-free, so gl_draw.ts and menu.js need no
 // renderer import (docs/engine-interfaces.md 3.1, 2D); the renderer maps
-// these values to its own filters (glquake.js GL_ThreeFilter).
+// these values to its own filters (glquake.ts GL_ThreeFilter).
 
 export const GL_NEAREST = 0x2600;
 export const GL_LINEAR = 0x2601;

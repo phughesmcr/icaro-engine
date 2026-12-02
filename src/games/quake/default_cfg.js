@@ -8,7 +8,7 @@
 // an error at every start:
 //   "scr_autoscale" (no such cvar here),
 //   and the F11 zoom_in alias and bind (no togglezoom command here).
-// "contrast 1.2" is left out too: the gamma pass (gl_gamma.js) covers only
+// "contrast 1.2" is left out too: the gamma pass (gl_gamma.ts) covers only
 // the 3D view, where QuakeSpasm's covers the HUD as well, so it would split
 // the two.
 

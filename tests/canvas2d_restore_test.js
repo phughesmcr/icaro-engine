@@ -5,7 +5,7 @@
 
 import { TD_Mount } from "./test_data.js";
 
-await import("../src/render/gl_rsurf.js");
+await import("../src/render/gl_rsurf.ts");
 
 const { Canvas2D_DrawRestorable } = await import("../src/core/canvas2d.ts");
 const draw = await import("../src/core/gl_draw.ts");

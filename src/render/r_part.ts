@@ -1,3 +1,4 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/r_part.c -- particle system
 
 import { URL_SAFE } from "../platform/trust.ts";
@@ -9,7 +10,7 @@ import {
 } from "../core/mathlib.ts";
 import { r_avertexnormals } from "./anorm_dots.ts";
 import { d_8to24table, isXRActive, XR_SCALE } from "../platform/vid_state.ts";
-import { GL_RegisterTexture } from "./glquake.js";
+import { GL_RegisterTexture } from "./glquake.ts";
 import {
   GL_CreateParticleMaterial,
   GL_SetParticleMaterialSize,
@@ -35,7 +36,7 @@ const ABSOLUTE_MIN_PARTICLES = 512; // no fewer than this no matter what's on th
 
 // Web-only, no C equivalent: a runtime limit on live particles, at most the
 // pool's size (r_state.r_numparticles). R_SetParticleLimit sets it from the
-// r_particlecap cvar (gl_rmain.js, vid_quality presets). It only stops new
+// r_particlecap cvar (gl_rmain.ts, vid_quality presets). It only stops new
 // particles from being allocated; the pool is not resized.
 let particleLimit = Infinity;
 let particleLive = 0;
@@ -107,7 +108,7 @@ let particleSquareTexture = null;
  * Deviation: QuakeSpasm's 1 is its own 32x32 antialiased circle; here 1 is
  * id's 8x8 dot, so the default looks as id's did. Other values draw the dot
  * (QuakeSpasm keeps whichever texture was last chosen). Registered in
- * gl_rmain.js R_Init.
+ * gl_rmain.ts R_Init.
  */
 export const r_particles = {
   name: "r_particles",
@@ -756,7 +757,7 @@ export function R_MarkParticleUpload(attribute, count) {
 
 /**
  * Web-only: lazy creation of the instanced Sprite billboard mesh, moved out
- * of R_DrawParticles so gl_warmup.js can reach the material before frame 1.
+ * of R_DrawParticles so gl_warmup.ts can reach the material before frame 1.
  */
 function R_EnsureParticleMesh() {
   if (pointsMesh === null) {
@@ -782,7 +783,7 @@ function R_EnsureParticleMesh() {
   }
 }
 
-// Web-only (gl_warmup.js): the material R_DrawParticles draws with
+// Web-only (gl_warmup.ts): the material R_DrawParticles draws with
 export function R_GetParticleMaterial() {
   R_EnsureParticleMesh();
   return pointsMaterial;

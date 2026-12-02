@@ -5,7 +5,7 @@
 
 // Bootstrap the client renderer graph in its established safe import order.
 import { host_timing } from "../src/core/host_state.ts";
-await import("../src/render/gl_rsurf.js");
+await import("../src/render/gl_rsurf.ts");
 
 const { CL_LerpPoint, CL_RelinkEntities } = await import(
   "../src/core/client/cl_main.ts"

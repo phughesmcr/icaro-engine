@@ -1,6 +1,7 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: QuakeSpasm Quake/gl_rmain.c (GLSLGamma_GammaCorrect) and
 // Ironwail Quake/gl_shaders.h (postprocess_fragment_shader) and gl_rmain.c
-// (R_Postprocess); r_softemu's palette table is gl_softemu.js
+// (R_Postprocess); r_softemu's palette table is gl_softemu.ts
 //
 // gamma and contrast (QuakeSpasm gl_vidsdl.c vid_gamma and vid_contrast).
 // GLQuake's gamma cvar did nothing: VID_ShiftPalette (gl_vidnt.c) is an empty
@@ -12,7 +13,7 @@
 //
 // Uses TSL NodeMaterials (gl_materials.ts) so the pass runs natively on both
 // WebGPU (WGSL) and WebGL2 (GLSL) via WebGPURenderer. The view comes from
-// gl_postprocess.js's target, and this pass is the one that draws it to the
+// gl_postprocess.ts's target, and this pass is the one that draws it to the
 // canvas (as is, when only r_waterwarp wanted the target).
 
 import * as THREE from "three";
@@ -21,7 +22,7 @@ import {
   VID_RegisterContextRestoredHook,
   vid_state,
 } from "../platform/vid_state.ts";
-import { gl_polyblend, r_waterwarp } from "./glquake.js";
+import { gl_polyblend, r_waterwarp } from "./glquake.ts";
 import {
   GL_CreateGammaMaterial,
   GL_CreateGammaUniforms,
@@ -32,12 +33,12 @@ import {
   R_SoftEmuLookupTable,
   SOFTEMU_FINE,
   SOFTEMU_NOISESCALE,
-} from "./gl_softemu.js";
+} from "./gl_softemu.ts";
 import {
   R_PostprocessPending,
   R_PostprocessPresented,
   R_PostprocessSource,
-} from "./gl_postprocess.js";
+} from "./gl_postprocess.ts";
 import { r_bound } from "../core/r_bind.ts";
 
 // Created on first use
@@ -92,7 +93,7 @@ export function R_GammaContextRestored() {
 }
 
 /**
- * Whether R_RenderView should draw the view off-screen (gl_postprocess.js)
+ * Whether R_RenderView should draw the view off-screen (gl_postprocess.ts)
  * for this frame: Ironwail GL_NeedsPostprocess (gamma, contrast or
  * r_softemu), or r_waterwarp 1, whose warp waits on R_MarkLeaves to know if
  * the eye is in a liquid. Never in WebXR.
@@ -118,7 +119,7 @@ export function R_PostprocessOwnsBlend() {
 /**
  * QuakeSpasm GLSLGamma_GammaCorrect. Called by SCR_UpdateScreen once the 3D
  * view is finished (after R_WarpScreen): draws the view from
- * gl_postprocess.js's target to the canvas through the gamma/softemu TSL
+ * gl_postprocess.ts's target to the canvas through the gamma/softemu TSL
  * NodeMaterial, in the viewport R_SetupGL left set. With gamma and contrast
  * at 1 and no r_softemu the pass draws the view as is.
  */

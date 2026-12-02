@@ -2,10 +2,10 @@
 // R_RenderDlights added out of the scene; C draws nothing at 0.
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/render/gl_rsurf.js");
+await import("../src/render/gl_rsurf.ts");
 
-const glquake = await import("../src/render/glquake.js");
-const gl_rlight = await import("../src/render/gl_rlight.js");
+const glquake = await import("../src/render/glquake.ts");
+const gl_rlight = await import("../src/render/gl_rlight.ts");
 const THREE = await import("three");
 const { cl, cl_dlights } = await import("../src/core/client/client.ts");
 const { TR_BindClient, cl_frame } = await import("./render_bind.js");

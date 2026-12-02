@@ -1,10 +1,10 @@
 import { r_state } from "../src/render/r_state.ts";
 // Bootstrap the renderer's existing circular module graph in its safe order.
-const gl_rsurf = await import("../src/render/gl_rsurf.js");
-await import("../src/render/gl_rmain.js");
+const gl_rsurf = await import("../src/render/gl_rsurf.ts");
+await import("../src/render/gl_rmain.ts");
 const { cl } = await import("../src/core/client/client.ts");
 const loss = await import("../src/platform/browser/gl_contextloss.js");
-const postprocess = await import("../src/render/gl_postprocess.js");
+const postprocess = await import("../src/render/gl_postprocess.ts");
 const gl_screen = await import("../src/core/client/gl_screen.ts");
 const { vid_state } = await import("../src/platform/vid_state.ts");
 import { TC_Set } from "./client_bind.js";

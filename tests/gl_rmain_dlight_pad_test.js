@@ -2,11 +2,11 @@
 // corona Sprites capped by gl_dlightcap, with zero PointLights and zero
 // shader-bucket padding.
 
-await import("../src/render/gl_rsurf.js");
+await import("../src/render/gl_rsurf.ts");
 
-const glquake = await import("../src/render/glquake.js");
-const gl_rmain = await import("../src/render/gl_rmain.js");
-const gl_rlight = await import("../src/render/gl_rlight.js");
+const glquake = await import("../src/render/glquake.ts");
+const gl_rmain = await import("../src/render/gl_rmain.ts");
+const gl_rlight = await import("../src/render/gl_rlight.ts");
 const THREE = await import("three");
 const { cl, cl_dlights } = await import("../src/core/client/client.ts");
 const { TR_BindClient, cl_frame } = await import("./render_bind.js");

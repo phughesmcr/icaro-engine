@@ -1,9 +1,9 @@
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/render/gl_rsurf.js");
+await import("../src/render/gl_rsurf.ts");
 
 const THREE = await import("three");
 const { cl } = await import("../src/core/client/client.ts");
-const glquake = await import("../src/render/glquake.js");
+const glquake = await import("../src/render/glquake.ts");
 const { sv_gravity } = await import("../src/core/server/sv_phys.ts");
 const {
   Cvar_FindVar,
@@ -16,7 +16,7 @@ const {
   R_ClearParticles,
   R_RocketTrail,
   R_DrawParticles,
-} = await import("../src/render/r_part.js");
+} = await import("../src/render/r_part.ts");
 const { TR_BindClient } = await import("./render_bind.js");
 TR_BindClient();
 

@@ -47,11 +47,11 @@ const realLog = console.log;
 globalThis.__ICARO_QUIET_LOGS = true;
 console.log = () => {};
 globalThis.window = globalThis.window ?? { devicePixelRatio: 1 };
-await import("../../src/render/gl_rsurf.js"); // bootstraps the import cycle
-const { MD5_SkinPose } = await import("../../src/render/gl_md5.js");
+await import("../../src/render/gl_rsurf.ts"); // bootstraps the import cycle
+const { MD5_SkinPose } = await import("../../src/render/gl_md5.ts");
 // Renderer.init registers the model uploader (docs/engine-interfaces.md 2.2)
 const { GL_ModelUploader } = await import(
-  "../../src/render/gl_model_upload.js"
+  "../../src/render/gl_model_upload.ts"
 );
 const { Mod_RegisterUploader } = await import("../../src/core/model.ts");
 Mod_RegisterUploader(GL_ModelUploader);

@@ -1,14 +1,14 @@
 // Ironwail's r_scale, r_softemu, r_showtris and r_showbboxes, which
-// LibreQuake's style_ironwail_*.cfg and dev.cfg set (see gl_softemu.js,
-// gl_rdebug.js and vid.js VID_SetScaleDivisor).
+// LibreQuake's style_ironwail_*.cfg and dev.cfg set (see gl_softemu.ts,
+// gl_rdebug.ts and vid.js VID_SetScaleDivisor).
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
 import { host_state } from "../src/core/host_state.ts";
 import { r_bound } from "../src/core/r_bind.ts";
 import { vid_state } from "../src/platform/vid_state.ts";
-await import("../src/render/gl_rsurf.js");
+await import("../src/render/gl_rsurf.ts");
 
-const gl_rmisc = await import("../src/render/gl_rmisc.js");
+const gl_rmisc = await import("../src/render/gl_rmisc.ts");
 const common = await import("../src/core/common.ts");
 const cmd = await import("../src/core/cmd.ts");
 const consolejs = await import("../src/core/console.ts");
@@ -17,16 +17,16 @@ const vid = await import("../src/platform/browser/vid.js");
 const { R_ScaleDivisor, r_scale, VID_DynResFrame, vid_dynres } = await import(
   "../src/core/vid_dynres.ts"
 );
-const softemu = await import("../src/render/gl_softemu.js");
-const pp = await import("../src/render/gl_postprocess.js");
+const softemu = await import("../src/render/gl_softemu.ts");
+const pp = await import("../src/render/gl_postprocess.ts");
 const { R_BBoxColor, R_ShowTrisMode } = await import(
-  "../src/render/gl_rdebug.js"
+  "../src/render/gl_rdebug.ts"
 );
 const { R_GammaCorrect, R_PostprocessOwnsBlend } = await import(
-  "../src/render/gl_gamma.js"
+  "../src/render/gl_gamma.ts"
 );
 await import("../src/core/client/view.ts");
-const { gl_polyblend } = await import("../src/render/glquake.js");
+const { gl_polyblend } = await import("../src/render/glquake.ts");
 const { mod_alias, mod_brush, mod_sprite } = await import(
   "../src/core/mod_types.ts"
 );

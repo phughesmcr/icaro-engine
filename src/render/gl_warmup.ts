@@ -1,3 +1,4 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Web-only (no C source): compile the level's GPU pipelines behind the loading
 // plaque using Three.js r187 WebGPURenderer.compileAsync().
 //
@@ -17,9 +18,9 @@ import {
   isXRActive,
   vid_state,
 } from "../platform/vid_state.ts";
-import { R_SetupFog, R_SpriteMaterial } from "./gl_rmain.js";
-import { R_WarmupMeshes } from "./gl_rsurf.js";
-import { R_GetParticleMaterial } from "./r_part.js";
+import { R_SetupFog, R_SpriteMaterial } from "./gl_rmain.ts";
+import { R_WarmupMeshes } from "./gl_rsurf.ts";
+import { R_GetParticleMaterial } from "./r_part.ts";
 import { Con_DPrintf } from "../core/common.ts";
 import { r_state } from "./r_state.ts";
 
@@ -200,7 +201,7 @@ export function R_WarmupStart(cl, fog = null) {
   });
 }
 
-// Tests only: stand in for the renderer and scene (vid.js and gl_rmain.js
+// Tests only: stand in for the renderer and scene (vid.js and gl_rmain.ts
 // own the real ones, which need a browser); null restores them.
 export function R_WarmupSetTest(hooks) {
   _test = hooks;

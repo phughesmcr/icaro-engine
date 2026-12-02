@@ -19,7 +19,7 @@ import { host_state } from "../src/core/host_state.ts";
 import { msg_state } from "../src/core/msg_state.ts";
 
 // Bootstrap the client renderer graph in its established safe import order.
-await import("../src/render/gl_rsurf.js");
+await import("../src/render/gl_rsurf.ts");
 
 const common = await import("../src/core/common.ts");
 const net = await import("../src/core/net.ts");
@@ -125,7 +125,7 @@ const { CL_ParseServerMessage, CL_SetProtocol, cl_icaro } = await import(
 const { LERP_FINISH } = await import("../src/core/render.ts");
 const { Fog_GetState, Fog_Update } = await import("../src/core/gl_fog.ts");
 const { Sky_GetSkyBox, Sky_LoadSkyBox } = await import(
-  "../src/render/gl_sky.js"
+  "../src/render/gl_sky.ts"
 );
 const { V_Init } = await import("../src/core/client/view.ts");
 const { CSHIFT_BONUS } = await import("../src/core/client/client.ts");

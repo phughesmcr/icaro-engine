@@ -1,3 +1,4 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: Ironwail Quake/gl_texmgr.c (r_softemu, r_softemu_metric,
 // GLPalette_UpdateLookupTable, GLPalette_Postprocess) and Quake/gl_shaders.h
 // (palette_init_compute_shader, NOISE_FUNCTIONS, postprocess_fragment_shader)
@@ -7,7 +8,7 @@
 // looked up in a 128x128x128 table of nearest palette entries (drawn into a
 // 2048x1024 RenderTarget by a TSL NodeMaterial so it runs natively on both
 // WebGPU and WebGL2); the view blend, contrast and gamma are then applied to
-// the palette colour in gl_gamma.js.
+// the palette colour in gl_gamma.ts.
 
 import * as THREE from "three";
 import { RenderTarget } from "three/webgpu";

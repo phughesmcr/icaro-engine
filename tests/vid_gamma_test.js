@@ -1,10 +1,10 @@
 // Check_Gamma (gl_vidnt.c) bakes pow( ( c + 1 ) / 256, vid_gamma ) into the
 // palette. The gamma and contrast cvars are QuakeSpasm's post-process
-// (gl_gamma.js): pow( colour * contrast, gamma ) on the finished view.
+// (gl_gamma.ts): pow( colour * contrast, gamma ) on the finished view.
 
 // vid.js alone hits a pre-existing import cycle (render.ts vrect_t TDZ);
 // load the renderer graph in its safe order first.
-await import("../src/render/gl_rsurf.js");
+await import("../src/render/gl_rsurf.ts");
 
 const { Check_Gamma, Check_Gamma_Palette } = await import(
   "../src/platform/browser/vid.js"
@@ -16,16 +16,16 @@ const {
   R_GammaCorrect,
   R_GammaValue,
   R_PostprocessWanted,
-} = await import("../src/render/gl_gamma.js");
+} = await import("../src/render/gl_gamma.ts");
 const {
   R_PostprocessBeginView,
   R_PostprocessContextRestored,
   R_PostprocessEndView,
   R_PostprocessPending,
   R_PostprocessSource,
-} = await import("../src/render/gl_postprocess.js");
+} = await import("../src/render/gl_postprocess.ts");
 const { v_contrast } = await import("../src/core/client/view.ts");
-const { r_waterwarp } = await import("../src/render/glquake.js");
+const { r_waterwarp } = await import("../src/render/glquake.ts");
 // The renderer reads gamma and contrast from the frame, which V_RenderView
 // fills from the cvars; these tests write the frame directly.
 const { TR_BindClient, cl_frame } = await import("./render_bind.js");

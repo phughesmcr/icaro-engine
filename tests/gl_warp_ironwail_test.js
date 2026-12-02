@@ -1,7 +1,7 @@
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/render/gl_rsurf.js");
+await import("../src/render/gl_rsurf.ts");
 
-const gl_warp = await import("../src/render/gl_warp.js");
+const gl_warp = await import("../src/render/gl_warp.ts");
 const { Con_SetPrintFunctions } = await import("../src/core/common.ts");
 
 // Runs fn and returns what it printed through Con_Printf

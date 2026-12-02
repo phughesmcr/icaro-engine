@@ -3,7 +3,7 @@
 // centred above, scrolling when it is wider than the bar.
 
 import { host_timing } from "../src/core/host_state.ts";
-await import("../src/render/gl_rsurf.js");
+await import("../src/render/gl_rsurf.ts");
 globalThis.window = { devicePixelRatio: 1 }; // gl_draw.ts sizes the virtual screen from it
 
 const sbar = await import("../src/games/quake/sbar.js");

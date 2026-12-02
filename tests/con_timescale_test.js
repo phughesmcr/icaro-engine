@@ -2,7 +2,7 @@
 // SCR_SetUpToDrawConsole) and the declared cls.demopaused field.
 
 import { host_timing } from "../src/core/host_state.ts";
-await import("../src/render/gl_rsurf.js");
+await import("../src/render/gl_rsurf.ts");
 globalThis.window = { devicePixelRatio: 1 }; // gl_draw.ts sizes the virtual screen from it
 
 import { scr_state } from "../src/core/client/scr_state.ts";

@@ -1,12 +1,13 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/gl_rsurf.c -- surface-related refresh code
 // gl_overbright: QuakeSpasm Quake/r_brush.c (R_BuildLightMap,
 // R_RebuildAllLightmaps) and r_world.c (the world shader's doubling), which
 // Ironwail Quake/gl_shaders.h keeps on always.
 
 import * as THREE from "three";
-import { GL_RegisterCullMaterial } from "./glquake.js";
+import { GL_RegisterCullMaterial } from "./glquake.ts";
 import { Sys_Error } from "../platform/sys.ts";
-import { Sky_GetSkyBox } from "./gl_sky.js";
+import { Sky_GetSkyBox } from "./gl_sky.ts";
 import {
   GL_CreateSkyBoxMaterial,
   GL_CreateSkyMaterial,
@@ -41,7 +42,7 @@ export function R_WaterWarpTime(time) {
 }
 
 /**
- * r_litwater (QuakeSpasm/Ironwail gl_rmain.c, registered in gl_rmisc.js): when
+ * r_litwater (QuakeSpasm/Ironwail gl_rmain.c, registered in gl_rmisc.ts): when
  * the map has lit water (model_t haslitwater), its lightmapped liquid faces
  * are drawn with their lightmaps, as Ironwail's WORLDSHADER_WATER does: the
  * texture coordinates warp, the lightmap's don't. With 0, or on a map whose
@@ -110,11 +111,11 @@ function createQuakeLightmapMaterial(
 }
 import { MAX_DLIGHTS, MAX_MODELS, MAX_VISEDICTS } from "../core/engine_defs.ts";
 import { R_StoreEfrags } from "../core/gl_refrag.ts";
-import { R_MarkLights } from "./gl_rlight.js";
+import { R_MarkLights } from "./gl_rlight.ts";
 import { r_origin, r_refdef } from "../core/render.ts";
-// gl_rmain.c globals from their owners, not gl_rmain.js, which imports this
-// module: the cvars and glquake.h constants from glquake.js, frustum culling
-// and modelorg from gl_frustum.js
+// gl_rmain.c globals from their owners, not gl_rmain.ts, which imports this
+// module: the cvars and glquake.h constants from glquake.ts, frustum culling
+// and modelorg from gl_frustum.ts
 import {
   d_lightstylevalue,
   gl_flashblend,
@@ -128,8 +129,8 @@ import {
   r_novis,
   r_wateralpha,
   VERTEXSIZE,
-} from "./glquake.js";
-import { modelorg, R_CullBox } from "./gl_frustum.js";
+} from "./glquake.ts";
+import { modelorg, R_CullBox } from "./gl_frustum.ts";
 import { PLANE_X, PLANE_Y, PLANE_Z } from "../core/bspfile.ts";
 import {
   SURF_DRAWSKY,
@@ -154,10 +155,10 @@ import {
   SURF_DRAWTELE,
   SURF_DRAWWATER,
 } from "../core/gl_model.ts";
-import { GL_CheckAnisotropy } from "./gl_model_upload.js";
+import { GL_CheckAnisotropy } from "./gl_model_upload.ts";
 import { COM_Parse } from "../core/common.ts";
-import { gl_overbright } from "./glquake.js";
-import { R_MirrorGate } from "./gl_rmirror.js";
+import { gl_overbright } from "./glquake.ts";
+import { R_MirrorGate } from "./gl_rmirror.ts";
 import {
   isXRActive,
   VID_RegisterContextRestoredHook,
@@ -372,7 +373,7 @@ const _brushPlaneNormal = new Float32Array(3);
 //
 // QS reparses the worldspawn in R_NewMap and its cvar callbacks override the
 // map's values when a cvar is set. This port's cvars have no callbacks and
-// R_NewMap is in gl_rmisc.js, so the values are parsed lazily after
+// R_NewMap is in gl_rmisc.ts, so the values are parsed lazily after
 // GL_BuildLightmaps (which R_NewMap calls) and a cvar is applied once its value
 // changes.
 //
@@ -921,7 +922,7 @@ export function DrawGLWaterPoly(p, planeNormal) {
 // EmitWaterPolysQuake
 //
 // Builds water geometry with warped UVs in Quake coordinate space.
-// Unlike gl_warp.js version, keeps coordinates in Quake space to match
+// Unlike gl_warp.ts version, keeps coordinates in Quake space to match
 // the world geometry and camera setup.
 
 function EmitWaterPolysQuake(fa, time) {
@@ -966,7 +967,7 @@ function EmitWaterPolysQuake(fa, time) {
         uvArr.push(os, ot); // unwarped s/t; the shader adds the turbulence
         if (lmArr !== null) {
           // BuildSurfaceDisplayList's lightmap coordinates: os/ot are the
-          // texture's s/t without the vecs[3] offset (gl_warp.js
+          // texture's s/t without the vecs[3] offset (gl_warp.ts
           // SubdividePolygon, as in C)
           lmArr.push(
             (os + fa.texinfo.vecs[0][3] - fa.texturemins[0] +
@@ -2505,7 +2506,7 @@ function R_DrawSkyChain(s) {
 
   R_EnsureSkyMaterials();
 
-  // Skybox (gl_sky.js): drawn on the sky surfaces in place of both layers
+  // Skybox (gl_sky.ts): drawn on the sky surfaces in place of both layers
   const sky = Sky_GetSkyBox();
   const solidMaterial = sky !== null ?
     R_SkyBoxMaterial(sky.cubemap) :
@@ -2577,11 +2578,11 @@ function R_DrawSkyChain(s) {
 
 // R_WarmupMeshes
 //
-// Web-only (gl_warmup.js). Three.js builds a water or sky program the first
+// Web-only (gl_warmup.ts). Three.js builds a water or sky program the first
 // time one is drawn, and the world's sky and water meshes only exist once a
 // frame has drawn them. This returns one throwaway mesh per material the
 // level's textures will use, with the geometry attributes the real meshes
-// have, so gl_warmup.js can compile their programs behind the loading
+// have, so gl_warmup.ts can compile their programs behind the loading
 // plaque. The meshes are never added to the scene. The water materials are
 // the ones DrawGLWaterPoly will use (cached by texture); the sky ones are
 // the ones R_DrawSkyChain will use.

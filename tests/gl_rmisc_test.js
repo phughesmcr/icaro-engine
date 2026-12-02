@@ -1,11 +1,11 @@
 import { cl_state } from "../src/core/client/cl_state.ts";
 import { r_state } from "../src/render/r_state.ts";
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/render/gl_rsurf.js");
+await import("../src/render/gl_rsurf.ts");
 
-const gl_rmain = await import("../src/render/gl_rmain.js");
-const gl_rmisc = await import("../src/render/gl_rmisc.js");
-const gl_rsurf = await import("../src/render/gl_rsurf.js");
+const gl_rmain = await import("../src/render/gl_rmain.ts");
+const gl_rmisc = await import("../src/render/gl_rmisc.ts");
+const gl_rsurf = await import("../src/render/gl_rsurf.ts");
 const {
   cl,
   cl_static_entities,

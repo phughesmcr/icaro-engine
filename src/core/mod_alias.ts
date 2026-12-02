@@ -2,7 +2,7 @@
 // Ported from: WinQuake/gl_model.c (ALIAS MODELS), with Mod_SetExtraFlags
 // and the MD5 replacement lookup from QuakeSpasm/Ironwail gl_model.c
 // Parses a .mdl into an aliashdr_t. Skins, display lists and MD5 meshes are
-// made through gl_model_upload.js; this module does not import three.
+// made through gl_model_upload.ts; this module does not import three.
 // Split out of gl_model.ts, which re-exports its public names.
 
 import {
@@ -222,7 +222,7 @@ function Mod_FloodFillSkin(skin, skinwidth, skinheight) {
 
 // Deliberate deviation (QuakeSpasm, gl_fullbrights 1): GLQuake has no
 // fullbright pass on alias models, so glowing eyes and lights went dark in
-// shade. Each skin also gets a fullbright mask (gl_mesh.js AliasMaterial).
+// shade. Each skin also gets a fullbright mask (gl_mesh.ts AliasMaterial).
 function Mod_LoadAllSkins(buf, numskins, offset) {
   const loadmodel = model_state.loadmodel;
   if (numskins < 1 || numskins > MAX_SKINS) {
@@ -234,7 +234,7 @@ function Mod_LoadAllSkins(buf, numskins, offset) {
   // no palette (the Deno server never runs VID_Init): no masks to make
   const splitFullbright = Mod_GetFullbright() > 0;
   // MF_HOLEY (QuakeSpasm/Ironwail TEXPREF_ALPHA): index 255 is transparent;
-  // gl_mesh.js alpha-tests these skins
+  // gl_mesh.ts alpha-tests these skins
   const holey = (loadmodel.flags & MF_HOLEY) !== 0;
 
   let pos = offset;
@@ -398,7 +398,7 @@ export function Mod_LoadAliasModel(mod, buffer) {
     Sys_Error("model " + mod.name + " has no triangles");
   }
   // Deliberate deviation (QuakeSpasm): the C has no check, and the
-  // triangles array (and gl_mesh.js's BuildTris buffers) hold MAXALIASTRIS
+  // triangles array (and gl_mesh.ts's BuildTris buffers) hold MAXALIASTRIS
   if (pheader.numtris > MAXALIASTRIS) {
     Sys_Error("model " + mod.name + " has too many triangles");
   }
@@ -532,7 +532,7 @@ export function Mod_LoadAliasModel(mod, buffer) {
 
 /**
  * Deliberate deviation, from Ironwail (gl_model.c): draw the 2021 rerelease's
- * MD5 replacement models (gl_md5.js) where there is one. Ironwail defaults it
+ * MD5 replacement models (gl_md5.ts) where there is one. Ironwail defaults it
  * to 1, and so does this port: only rerelease data has .md5mesh files, so it
  * changes nothing for the original game. Ironwail reloads every alias model
  * when it changes; here the .mdl is always loaded and the choice is made when
@@ -679,7 +679,7 @@ export function nameInList(list, name) {
 //
 // Ported from: QuakeSpasm gl_model.c (only MOD_NOLERP: r_noshadow_list and
 // the fullbright hack are not ported). QS reruns it from a cvar callback when
-// r_nolerp_list changes; this port's cvars have no callbacks, so gl_mesh.js
+// r_nolerp_list changes; this port's cvars have no callbacks, so gl_mesh.ts
 // R_SetupAliasFrame reruns it when the list string differs from the one the
 // flags were built from.
 export function Mod_SetExtraFlags(mod) {

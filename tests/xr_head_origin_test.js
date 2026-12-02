@@ -4,9 +4,9 @@ import { r_state } from "../src/render/r_state.ts";
 // the previous frame's head, as C takes them from the camera. Outside a
 // session it is unchanged.
 
-await import("../src/render/gl_rsurf.js");
+await import("../src/render/gl_rsurf.ts");
 
-const gl_rmain = await import("../src/render/gl_rmain.js");
+const gl_rmain = await import("../src/render/gl_rmain.ts");
 const webxr = await import("../src/platform/browser/webxr.js");
 const render = await import("../src/core/render.ts");
 const { cl } = await import("../src/core/client/client.ts");

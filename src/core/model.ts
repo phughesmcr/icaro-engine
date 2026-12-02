@@ -7,7 +7,7 @@
 // on the same machine.
 // Split out of gl_model.ts, which re-exports it. The loaders live in
 // mod_brush.ts, mod_alias.ts and mod_sprite.ts; texture and GPU work in
-// gl_model_upload.js.
+// gl_model_upload.ts.
 
 import { URL_SAFE } from "../platform/trust.ts";
 import {
@@ -115,7 +115,7 @@ export const gl_texture_anisotropy = {
 
 /**
  * TexMgr_AlphaEdgeFix (Ironwail/QuakeSpasm gl_texmgr.c): "eliminate pink
- * edges". Pure RGBA pixel operation, shared by gl_model_upload.js and tests.
+ * edges". Pure RGBA pixel operation, shared by gl_model_upload.ts and tests.
  */
 export function TexMgr_AlphaEdgeFix(data, width, height) {
   let n = 0;

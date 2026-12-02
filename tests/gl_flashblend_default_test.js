@@ -1,10 +1,10 @@
 // gl_flashblend's default and the player's saved value. Its own file: it
 // registers the cvar, which can happen only once per module instance.
 
-// gl_rsurf.js first, as in gl_rmain_dlight_pad_test.js
-await import("../src/render/gl_rsurf.js");
-const { gl_flashblend } = await import("../src/render/glquake.js");
-const { R_CountRenderedDlights } = await import("../src/render/gl_rmain.js");
+// gl_rsurf.ts first, as in gl_rmain_dlight_pad_test.js
+await import("../src/render/gl_rsurf.ts");
+const { gl_flashblend } = await import("../src/render/glquake.ts");
+const { R_CountRenderedDlights } = await import("../src/render/gl_rmain.ts");
 const { Cvar_RegisterVariable, Cvar_Reset, Cvar_WriteVariables } = await import(
   "../src/core/cvar.ts"
 );

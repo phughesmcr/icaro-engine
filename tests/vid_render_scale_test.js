@@ -2,10 +2,10 @@
 
 // vid.js alone hits a pre-existing import cycle (render.ts vrect_t TDZ);
 // load the renderer graph in its safe order first.
-await import("../src/render/gl_rsurf.js");
+await import("../src/render/gl_rsurf.ts");
 
 const { VID_ParseRenderScale } = await import("../src/platform/browser/vid.js");
-const { R_VrectToViewport } = await import("../src/render/gl_rmain.js");
+const { R_VrectToViewport } = await import("../src/render/gl_rmain.ts");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

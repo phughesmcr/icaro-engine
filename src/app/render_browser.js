@@ -3,7 +3,7 @@
 // main.js. Dedicated and headless hosts don't import it, so they never load
 // three.js through the client.
 
-import { createThreeRenderer } from "../render/three_renderer.js";
+import { createThreeRenderer } from "../render/three_renderer.ts";
 
 /** { renderer, camera, scene }: the port, and the camera and scene for XR. */
 export function R_CreateBrowserRenderer() {

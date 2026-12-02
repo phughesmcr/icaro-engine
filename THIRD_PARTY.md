@@ -107,8 +107,8 @@ rg -il 'ironwail|quakespasm|fitzquake|johnfitz' src server main.js
   (its README says "Code: GPL v2"). Source:
   [mrdoob/three-quake](https://github.com/mrdoob/three-quake).
 - **Ironwail, Andrei Drexler and its other authors.** Fixes, limits and whole
-  features: the headers of `gl_fog.ts`, `gl_sky.js`, `gl_md5.js`,
-  `gl_entalpha.js`, `gl_screenwarp.js`, `gl_gamma.js`, `image.ts`,
+  features: the headers of `gl_fog.ts`, `gl_sky.ts`, `gl_md5.ts`,
+  `gl_entalpha.ts`, `gl_screenwarp.ts`, `gl_gamma.ts`, `image.ts`,
   `pr_sprintf.ts`, `default_cfg.js` and `unicode_translit.js` cite it, as do
   comments elsewhere. Licence:
   [GPL version 2 or later](https://github.com/andrei-drexler/ironwail/blob/3fa96fe3a2119b17c7be4f7b747ea3e7c3c455aa/Quake/gl_fog.c#L1-L23)
@@ -116,7 +116,7 @@ rg -il 'ironwail|quakespasm|fitzquake|johnfitz' src server main.js
   [LICENSE.txt](https://github.com/andrei-drexler/ironwail/blob/3fa96fe3a2119b17c7be4f7b747ea3e7c3c455aa/LICENSE.txt)).
   Source: [andrei-drexler/ironwail](https://github.com/andrei-drexler/ironwail).
 - **QuakeSpasm, and FitzQuake before it.** `image.ts` ports its TGA loader,
-  `gl_gamma.js` its gamma and contrast shader, `default_cfg.js` carries its
+  `gl_gamma.ts` its gamma and contrast shader, `default_cfg.js` carries its
   `default.cfg` (by way of Ironwail), and comments elsewhere cite its changes
   and FitzQuake's (John Fitzgibbons), some of which credit MarkV. Licence:
   [GPL version 2 or later](https://github.com/sezero/quakespasm/blob/13f16f2b28f288ba29a0222c28bcf1e41d60cc5a/Quake/image.c#L1-L21)

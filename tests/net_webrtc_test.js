@@ -5,7 +5,7 @@ import { msg_state } from "../src/core/msg_state.ts";
 // Nothing here runs a real RTCPeerConnection.
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/render/gl_rsurf.js");
+await import("../src/render/gl_rsurf.ts");
 
 const rtc = await import("../src/platform/browser/net_webrtc.js");
 const netMain = await import("../src/core/net_main.ts");

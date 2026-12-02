@@ -5,10 +5,10 @@ import { gl_texfilter } from "../src/core/gl_texfilter_state.ts";
 import { com_args_state } from "../src/core/com_args_state.ts";
 
 // Bootstrap the renderer's circular module graph in its safe order.
-await import("../src/render/gl_rsurf.js");
+await import("../src/render/gl_rsurf.ts");
 
 const gl_draw = await import("../src/core/gl_draw.ts");
-const glquake = await import("../src/render/glquake.js");
+const glquake = await import("../src/render/glquake.ts");
 const cmd = await import("../src/core/cmd.ts");
 const THREE = await import("three");
 const { TR_BindClient } = await import("./render_bind.js");

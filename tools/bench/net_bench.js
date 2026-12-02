@@ -323,7 +323,7 @@ function driveClients(frame) {
 // Client half: parse the datagrams client 0 was sent, then replay commands
 let C = null;
 async function initClient() {
-  await import("../../src/render/gl_rsurf.js"); // the client graph's safe import order
+  await import("../../src/render/gl_rsurf.ts"); // the client graph's safe import order
   C = {
     parse: await import("../../src/core/client/cl_parse.ts"),
     client: await import("../../src/core/client/client.ts"),

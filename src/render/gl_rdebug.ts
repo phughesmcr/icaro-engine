@@ -1,3 +1,4 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: Ironwail Quake/gl_rmain.c (R_ShowTris, R_ShowBoundingBoxes,
 // R_EmitWireBox, R_EmitWirePoint) -- johnfitz's debug views
 //
@@ -21,8 +22,8 @@
 
 import * as THREE from "three";
 import { LineBasicNodeMaterial } from "three/webgpu";
-import { r_drawentities } from "./glquake.js";
-import { R_CullBox } from "./gl_frustum.js";
+import { r_drawentities } from "./glquake.ts";
+import { R_CullBox } from "./gl_frustum.ts";
 import { MAX_ENT_LEAFS } from "../core/progs.ts";
 import { mod_alias, mod_brush, mod_sprite } from "../core/mod_types.ts";
 import { GL_CreateShowTrisMaterial } from "./gl_materials.ts";

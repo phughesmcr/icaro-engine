@@ -1,3 +1,4 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: Ironwail Quake/gl_model.c (MD5 models, "for compat with the
 // rerelease and NOT doom3": MD5_*, MD5Anim_*, Mod_LoadMD5Skins and
 // Mod_LoadMD5MeshModel) and Quake/r_alias.c (drawing them).
@@ -10,7 +11,7 @@
 // than what is drawn:
 // - Ironwail skins on the GPU, blending the two poses' bone matrices. Here
 //   each pose is skinned on the CPU once, the first time it is drawn, and
-//   cached as a pose template the .mdl path uses (gl_mesh.js
+//   cached as a pose template the .mdl path uses (gl_mesh.ts
 //   GL_DrawAliasFrame), so r_lerpmodels, .lit tint, entity alpha, fog, the
 //   colormap and shadows work unchanged. Skinning is linear in the bone
 //   matrices, so blending the two skinned poses gives the same vertices as
@@ -910,7 +911,7 @@ export function MD5_NearestNormal(x, y, z) {
 }
 
 /**
- * GL_AliasCullSphere (gl_mesh.js) for an MD5: one model-space sphere around
+ * GL_AliasCullSphere (gl_mesh.ts) for an MD5: one model-space sphere around
  * every vertex of every pose.
  */
 function MD5_CullSphere(hdr) {
@@ -1108,7 +1109,7 @@ export function Mod_LoadMD5MeshModel(mod, meshText, animText) {
 }
 
 /**
- * GL_DrawAliasFrame (gl_mesh.js) for an MD5: the template of one pose, made
+ * GL_DrawAliasFrame (gl_mesh.ts) for an MD5: the template of one pose, made
  * the first time the pose is drawn and cached, so drawing allocates nothing.
  * Every pose shares the uvs and the index.
  */
@@ -1121,7 +1122,7 @@ export function GL_DrawMD5Frame(hdr, posenum) {
   if (cached !== undefined) return cached;
 
   if (hdr._indexAttr == null) {
-    // gl_mesh.js turns the .mdl's triangles round for Three's
+    // gl_mesh.ts turns the .mdl's triangles round for Three's
     // counter-clockwise front faces; the MD5's wind as the .mdl's
     const indexes = md5.indexes;
     const turned = md5.numverts > 65535 ?

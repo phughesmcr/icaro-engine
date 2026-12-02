@@ -2,8 +2,8 @@
 // gl_rmain.c, gl_rsurf.c, gl_rlight.c and r_part.c define. In C each is a
 // plain global; here they are the fields of one object the renderer owns,
 // under the C names, so the code still reads against the reference. Before
-// this object, r_framecount and mirrortexturenum had a copy in glquake.js and
-// a re-export with its own setters in gl_rmain.js; this is the one copy.
+// this object, r_framecount and mirrortexturenum had a copy in glquake.ts and
+// a re-export with its own setters in gl_rmain.ts; this is the one copy.
 //
 // This module imports only types, so any renderer module can import it
 // without joining the gl_rmain/gl_rsurf/gl_rmisc import cycle. The object is
@@ -17,7 +17,7 @@ import type { mleaf_t, mplane_t } from "../core/mod_types.ts";
 
 /**
  * r_part.c MAX_PARTICLES: the default particle pool size. R_InitParticles
- * (r_part.js) resets r_state.r_numparticles to it unless -particles is given.
+ * (r_part.ts) resets r_state.r_numparticles to it unless -particles is given.
  */
 // Deliberate deviation, from Ironwail (r_part.c): id's limit is 2048, and
 // one R_ParticleExplosion takes 1024 of them, so two explosions at once used

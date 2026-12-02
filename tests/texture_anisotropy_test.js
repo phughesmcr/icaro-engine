@@ -1,8 +1,8 @@
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/render/gl_rsurf.js");
+await import("../src/render/gl_rsurf.ts");
 
 const gl_model = await import("../src/core/gl_model.ts");
-const glquake = await import("../src/render/glquake.js");
+const glquake = await import("../src/render/glquake.ts");
 const { Cvar_FindVar, Cvar_RegisterVariable, Cvar_Set } = await import(
   "../src/core/cvar.ts"
 );

@@ -2,11 +2,11 @@
 // fullbright palette entries keep their colour in the skin and show unlit
 // through AliasMaterial's TSL NodeMaterial graph.
 
-await import("../src/render/gl_rsurf.js");
+await import("../src/render/gl_rsurf.ts");
 
 const THREE = await import("three");
 const gl_model = await import("../src/core/gl_model.ts");
-const gl_mesh = await import("../src/render/gl_mesh.js");
+const gl_mesh = await import("../src/render/gl_mesh.ts");
 const { entity_t } = await import("../src/core/client/client.ts");
 const { COM_AddPack } = await import("../src/core/pak.ts");
 const { d_8to24table, vid } = await import("../src/platform/browser/vid.js");

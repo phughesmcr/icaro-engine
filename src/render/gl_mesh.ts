@@ -1,3 +1,4 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/gl_mesh.c -- triangle model functions (alias models)
 // gl_overbright_models: Ironwail Quake/gl_shaders.h (the alias shaders)
 
@@ -7,15 +8,15 @@ import { ENTSCALE_DECODE } from "../core/engine_defs.ts";
 import {
   R_GetPlayerSkinTexture,
   R_RetranslatePlayerSkin,
-} from "./gl_playerskin.js";
-import { GL_DrawMD5Frame } from "./gl_md5.js";
+} from "./gl_playerskin.ts";
+import { GL_DrawMD5Frame } from "./gl_md5.ts";
 import {
   cl_gun_fovscale,
   gl_doubleeyes,
   gl_nocolors,
   gl_overbright_models,
   GL_RegisterCullMaterial,
-} from "./glquake.js";
+} from "./glquake.ts";
 import {
   AliasMaterial,
   GL_CreateAliasMaterial,
@@ -560,7 +561,7 @@ export class lerpdata_t {
   }
 }
 
-// The lerpdata of the entity R_DrawAliasModel drew last; gl_rmain.js hands
+// The lerpdata of the entity R_DrawAliasModel drew last; gl_rmain.ts hands
 // it to GL_DrawAliasShadow for the same entity (QS passes it on the stack).
 export const alias_lerpdata = new lerpdata_t();
 
@@ -803,7 +804,7 @@ export function R_GetAliasMaterial(
           hasLighting,
         }),
       );
-      // MF_HOLEY isn't applied here: R_TranslatePlayerSkin (gl_playerskin.js)
+      // MF_HOLEY isn't applied here: R_TranslatePlayerSkin (gl_playerskin.ts)
       // builds the translated skin fully opaque
       entity._playerSkinTexture = playerSkinTexture;
     }

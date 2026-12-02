@@ -1,8 +1,8 @@
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/render/gl_rsurf.js");
+await import("../src/render/gl_rsurf.ts");
 
-const gl_rmisc = await import("../src/render/gl_rmisc.js");
-const { mod_alias, mod_sprite } = await import("../src/render/gl_rmain.js");
+const gl_rmisc = await import("../src/render/gl_rmisc.ts");
+const { mod_alias, mod_sprite } = await import("../src/render/gl_rmain.ts");
 const { cl, cl_entities } = await import("../src/core/client/client.ts");
 const { TR_BindClient } = await import("./render_bind.js");
 TR_BindClient();

@@ -3,7 +3,7 @@
 
 import { TD_Mount } from "./test_data.js";
 
-await import("../src/render/gl_rsurf.js");
+await import("../src/render/gl_rsurf.ts");
 
 const draw = await import("../src/core/gl_draw.ts");
 const pak = await import("../src/core/pak.ts");

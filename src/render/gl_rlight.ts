@@ -1,3 +1,4 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/gl_rlight.c -- dynamic lighting
 
 import * as THREE from "three";
@@ -8,7 +9,7 @@ import {
   VectorSubtract,
 } from "../core/mathlib.ts";
 import { dlight_t, MAX_DLIGHTS, MAX_LIGHTSTYLES } from "../core/engine_defs.ts";
-import { d_lightstylevalue, gl_flashblend, MAXLIGHTMAPS } from "./glquake.js";
+import { d_lightstylevalue, gl_flashblend, MAXLIGHTMAPS } from "./glquake.ts";
 import { GL_CreateDlightCoronaMaterial } from "./gl_materials.ts";
 import { r_origin } from "../core/render.ts";
 import { r_state } from "./r_state.ts";

@@ -3,10 +3,10 @@
 // lump bounds, and PVS rows sized from the loaded model's leaf count.
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/render/gl_rsurf.js");
+await import("../src/render/gl_rsurf.ts");
 
 const gl_model = await import("../src/core/gl_model.ts");
-const gl_mesh = await import("../src/render/gl_mesh.js");
+const gl_mesh = await import("../src/render/gl_mesh.ts");
 const bspfile = await import("../src/core/bspfile.ts");
 const { COM_AddPack } = await import("../src/core/pak.ts");
 const { TR_BindClient } = await import("./render_bind.js");
@@ -543,14 +543,14 @@ Deno.test("alias cull sphere holds every pose, not just the first", () => {
 
 // Limits
 
-Deno.test("alias model limits match QuakeSpasm and gl_mesh.js", () => {
+Deno.test("alias model limits match QuakeSpasm and gl_mesh.ts", () => {
   assertEqual(gl_model.MAXALIASVERTS, 2400, "MAXALIASVERTS");
   assertEqual(gl_model.MAXALIASFRAMES, 1024, "MAXALIASFRAMES");
   assertEqual(gl_model.MAXALIASTRIS, 4096, "MAXALIASTRIS");
   assertEqual(
     gl_mesh.MAXALIASTRIS,
     gl_model.MAXALIASTRIS,
-    "gl_mesh.js copy of MAXALIASTRIS",
+    "gl_mesh.ts copy of MAXALIASTRIS",
   );
   assertEqual(gl_model.MAX_SURFACE_EXTENTS, 2000, "surface extents");
 });

@@ -1,7 +1,7 @@
 // Tests for Con_SetNotifyTop: the notify lines start below the touch controls'
 // top buttons (a deviation from the C, which draws them from row 0)
 
-await import("../src/render/gl_rsurf.js");
+await import("../src/render/gl_rsurf.ts");
 const cmd = await import("../src/core/cmd.ts");
 const con = await import("../src/core/console.ts");
 const { Draw_GetVirtualHeight } = await import("../src/core/gl_draw.ts");

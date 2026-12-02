@@ -1,3 +1,4 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/glquake.h -- GL definitions and state variables
 
 import { URL_SAFE } from "../platform/trust.ts";
@@ -51,7 +52,7 @@ export const glv = new glvert_t();
 // RENDER STATE VARIABLES
 
 // glquake.h's render state is r_state (r_state.ts), apart from what lives
-// with the code that writes it, mostly gl_rmain.js and render.ts (r_refdef,
+// with the code that writes it, mostly gl_rmain.ts and render.ts (r_refdef,
 // r_origin, vpn, vright, vup).
 
 export const d_lightstylevalue = new Int32Array(256);
@@ -79,8 +80,8 @@ export const r_lightmap = { name: "r_lightmap", string: "0", value: 0 };
  * FitzQuake's overbright lighting (QuakeSpasm gl_rmain.c, registered in
  * gl_rmisc.c R_Init). gl_overbright stores lightmaps at half scale, so light
  * above GLQuake's 128-sample clamp survives, and doubles them in the world
- * shader (gl_rsurf.js). gl_overbright_models doubles alias model light
- * (gl_rmain.js R_SetupAliasLighting, gl_mesh.js). Both default to 1 and are
+ * shader (gl_rsurf.ts). gl_overbright_models doubles alias model light
+ * (gl_rmain.ts R_SetupAliasLighting, gl_mesh.ts). Both default to 1 and are
  * archived, as in QuakeSpasm; 0 gives GLQuake's lighting. Ironwail keeps only
  * gl_overbright_models and always overbrights the world.
  */
@@ -155,7 +156,7 @@ export const gl_reporttjunctions = {
 /**
  * 0 (the default, as in QuakeSpasm; Ironwail has no such cvar) adds dynamic
  * lights to the lightmaps. 1 draws GLQuake's additive coronas instead
- * (gl_rlight.js R_RenderDlights) and leaves the world unlit, as GLQuake, whose
+ * (gl_rlight.ts R_RenderDlights) and leaves the world unlit, as GLQuake, whose
  * default is 1, does. Archived as in QuakeSpasm.
  */
 export const gl_flashblend = {
@@ -210,7 +211,7 @@ export const gl_subdivide_size = {
 
 // gl_draw.c gl_filter_min / gl_filter_max live in the three-free
 // gl_texfilter.ts (docs/engine-interfaces.md 3.1, 2D); re-exported here for
-// the renderer modules and tests that read them through glquake.js.
+// the renderer modules and tests that read them through glquake.ts.
 export {
   GL_LINEAR,
   GL_LINEAR_MIPMAP_LINEAR,

@@ -1,5 +1,5 @@
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/render/gl_rsurf.js");
+await import("../src/render/gl_rsurf.ts");
 
 const cmd = await import("../src/core/cmd.ts");
 const keys = await import("../src/core/keys.ts");

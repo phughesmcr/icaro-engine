@@ -5,7 +5,7 @@ import { key_state } from "../src/core/key_state.ts"; // Touch HUD layout profil
 // buttons from them (touch.js), and the layout editor (touch_editor.js)
 
 // Bootstrap the renderer's circular module graph in its safe order
-await import("../src/render/gl_rsurf.js");
+await import("../src/render/gl_rsurf.ts");
 
 const cmd = await import("../src/core/cmd.ts");
 const cvar = await import("../src/core/cvar.ts");

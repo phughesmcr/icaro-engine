@@ -848,7 +848,7 @@ function CL_LinkPacketEntities(frac) {
 
       // No LERP_RESETANIM here (QS sets it at a model change): the
       // loop in CL_RelinkEntities clears ent.model whenever a packet
-      // arrives, so this runs for every packet. gl_mesh.js
+      // arrives, so this runs for every packet. gl_mesh.ts
       // R_SetupAliasFrame resets the lerp when the model really changes.
     }
 

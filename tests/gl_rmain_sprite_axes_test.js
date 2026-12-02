@@ -1,7 +1,7 @@
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/render/gl_rsurf.js");
+await import("../src/render/gl_rsurf.ts");
 
-const gl_rmain = await import("../src/render/gl_rmain.js");
+const gl_rmain = await import("../src/render/gl_rmain.ts");
 const gl_model = await import("../src/core/gl_model.ts");
 const { r_origin, vpn, vright, vup } = await import("../src/core/render.ts");
 

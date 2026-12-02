@@ -1,7 +1,7 @@
 // Draw_Fill caches one colour string per palette index. The palette is
 // rewritten in place (gamma shifts), so the cache must follow its values.
 
-await import("../src/render/gl_rsurf.js"); // bootstraps the renderer's import cycle
+await import("../src/render/gl_rsurf.ts"); // bootstraps the renderer's import cycle
 
 const draw = await import("../src/core/gl_draw.ts");
 

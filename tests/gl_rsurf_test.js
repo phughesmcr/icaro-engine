@@ -2,9 +2,9 @@ import { host_timing } from "../src/core/host_state.ts";
 import { r_state } from "../src/render/r_state.ts";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-const gl_rsurf = await import("../src/render/gl_rsurf.js");
+const gl_rsurf = await import("../src/render/gl_rsurf.ts");
 
-const gl_rmain = await import("../src/render/gl_rmain.js");
+const gl_rmain = await import("../src/render/gl_rmain.ts");
 const { cl } = await import("../src/core/client/client.ts");
 const gl_materials = await import("../src/render/gl_materials.ts");
 const THREE = await import("three");
@@ -397,7 +397,7 @@ function makeBlockSizedSurface() {
 // when gl_texsort is 0 (R_BlendLightmaps returns early then), so light styles
 // keep animating on the world.
 Deno.test("gl_texsort 0 still uploads changed lightmaps", async () => {
-  const { gl_texsort } = await import("../src/render/glquake.js");
+  const { gl_texsort } = await import("../src/render/glquake.ts");
   const oldTexsort = gl_texsort.value;
   const oldFrame = r_state.r_framecount;
   const oldModel = cl.model_precache[1];
@@ -513,7 +513,7 @@ Deno.test("lightmap blocks grow past MAX_LIGHTMAPS at map load", () => {
 });
 
 Deno.test("grown lightmap blocks upload changed rows and r_fullbright rebuilds", async () => {
-  const { r_fullbright } = await import("../src/render/glquake.js");
+  const { r_fullbright } = await import("../src/render/glquake.ts");
   const oldFrame = r_state.r_framecount;
   const oldModel = cl.model_precache[1];
   const oldNext = cl.model_precache[2];

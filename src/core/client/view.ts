@@ -412,7 +412,7 @@ export const cshift_slime = { destcolor: [0, 25, 5], percent: 150 };
 export const cshift_lava = { destcolor: [255, 80, 0], percent: 150 };
 
 export const v_gamma = new cvar_t("gamma", "1", true, false, URL_SAFE);
-/** QuakeSpasm gl_vidsdl.c vid_contrast; gl_gamma.js applies both. */
+/** QuakeSpasm gl_vidsdl.c vid_contrast; gl_gamma.ts applies both. */
 export const v_contrast = new cvar_t("contrast", "1", true, false, URL_SAFE);
 
 const gammatable = new Uint8Array(256);

@@ -2,7 +2,7 @@ import { key_state } from "../src/core/key_state.ts"; // Tests for gamepad rumbl
 // S_UpdateLevels): the level meter, and when the pad is told to vibrate.
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/render/gl_rsurf.js");
+await import("../src/render/gl_rsurf.ts");
 
 const cmd = await import("../src/core/cmd.ts");
 const cvar = await import("../src/core/cvar.ts");

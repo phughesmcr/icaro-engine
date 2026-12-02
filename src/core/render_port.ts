@@ -1,6 +1,6 @@
 // The Renderer port (docs/engine-interfaces.md, sections 2.1 to 2.4). Types
 // only: core/ defines the port and the client fills it; the three.js
-// implementation (src/render/three_renderer.js) reads only these types. The
+// implementation (src/render/three_renderer.ts) reads only these types. The
 // types are structural, so the client's own objects satisfy them without core
 // importing game code.
 
