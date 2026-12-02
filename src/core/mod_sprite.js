@@ -12,7 +12,7 @@ import {
   SPR_SINGLE,
   SPRITE_VERSION,
 } from "./mod_types.ts";
-import { GL_LoadTexture } from "./model.js";
+import { GL_LoadTexture } from "./mod_shared.js";
 import { model_state } from "./model_state.ts";
 import { Sys_Error } from "../platform/sys.ts";
 

@@ -41,7 +41,7 @@ import {
   Mod_LoadExternalTextureHook,
   Mod_SubdivideSurfaceHook,
   readString,
-} from "./model.js";
+} from "./mod_shared.js";
 import { Image_FindExternal } from "./image.js";
 import { Sys_Error } from "../platform/sys.ts";
 import {

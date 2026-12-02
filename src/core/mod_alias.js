@@ -32,7 +32,7 @@ import {
   Mod_LoadMD5MeshModelHook,
   Mod_MakeAliasModelDisplayListsHook,
   readString,
-} from "./model.js";
+} from "./mod_shared.js";
 import { Sys_Error } from "../platform/sys.ts";
 import { COM_StripExtension, Con_DPrintf, Con_Printf } from "./common.js";
 import { COM_EnsureFile, COM_FileExists, COM_FindFile } from "./pak.js";
