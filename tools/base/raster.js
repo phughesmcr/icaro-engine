@@ -1,0 +1,103 @@
+// Small deterministic drawing helpers for the base's generated art (web-only
+// tooling). Everything is integer or plain IEEE arithmetic (+, -, *, /): no
+// sin, cos, pow, exp or sqrt, whose results may differ
+// between platforms and V8 versions, so the pak's pinned SHA-256 holds
+// everywhere. Images are 8-bit palette indices.
+
+/** The index qpics treat as transparent (Quake's 255) */
+export const TRANSPARENT = 255;
+
+/** A width x height image of palette indices, filled with one index */
+export class Image {
+  constructor(width, height, fill) {
+    this.width = width;
+    this.height = height;
+    this.data = new Uint8Array(width * height).fill(fill);
+  }
+
+  /** Sets a pixel; coordinates outside the image are ignored */
+  set(x, y, c) {
+    if (x < 0 || y < 0 || x >= this.width || y >= this.height) return;
+    this.data[y * this.width + x] = c;
+  }
+
+  get(x, y) {
+    return this.data[y * this.width + x];
+  }
+
+  /** Fills x0 <= x < x1, y0 <= y < y1 */
+  rect(x0, y0, x1, y1, c) {
+    for (let y = y0; y < y1; y++) {
+      for (let x = x0; x < x1; x++) this.set(x, y, c);
+    }
+  }
+
+  /**
+   * Calls pick(x, y) for every pixel whose centre is inside the shape that
+   * inside(px, py) describes (px, py are the pixel centre); pick returns an
+   * index, or -1 to leave the pixel alone.
+   */
+  shape(inside, pick) {
+    for (let y = 0; y < this.height; y++) {
+      for (let x = 0; x < this.width; x++) {
+        if (inside(x + 0.5, y + 0.5) === false) continue;
+        const c = pick(x, y);
+        if (c >= 0) this.data[y * this.width + x] = c;
+      }
+    }
+  }
+}
+
+/** True when (x, y) is inside the circle at (cx, cy) of radius r */
+export function inCircle(x, y, cx, cy, r) {
+  const dx = x - cx;
+  const dy = y - cy;
+  return dx * dx + dy * dy <= r * r;
+}
+
+/**
+ * Even-odd point in polygon; pts is [x0, y0, x1, y1, ...]. Uses only
+ * comparisons, subtraction, multiplication and division.
+ */
+export function inPolygon(x, y, pts) {
+  let inside = false;
+  const n = pts.length / 2;
+  for (let i = 0, j = n - 1; i < n; j = i++) {
+    const xi = pts[i * 2], yi = pts[i * 2 + 1];
+    const xj = pts[j * 2], yj = pts[j * 2 + 1];
+    if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) {
+      inside = !inside;
+    }
+  }
+  return inside;
+}
+
+/** An integer hash of a position and a seed, 0 to 2^32 - 1 */
+export function Hash2(x, y, seed) {
+  let h = Math.imul(x | 0, 0x27d4eb2d) ^ Math.imul(y | 0, 0x165667b1) ^
+    Math.imul(seed | 0, 0x9e3779b1);
+  h = Math.imul(h ^ (h >>> 15), 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  return (h ^ (h >>> 16)) >>> 0;
+}
+
+/** 4x4 ordered-dither thresholds, 0 to 15 */
+const BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+
+/**
+ * Picks between two palette indices lo and hi for a fraction t16 (0 to 16) of
+ * hi, with ordered dithering at (x, y).
+ */
+export function Dither(x, y, lo, hi, t16) {
+  return BAYER4[(y & 3) * 4 + (x & 3)] < t16 ? hi : lo;
+}
+
+/** A qpic lump: int32 width, int32 height (little-endian), then the indices */
+export function Qpic_Make(image) {
+  const out = new Uint8Array(8 + image.data.length);
+  const view = new DataView(out.buffer);
+  view.setInt32(0, image.width, true);
+  view.setInt32(4, image.height, true);
+  out.set(image.data, 8);
+  return out;
+}

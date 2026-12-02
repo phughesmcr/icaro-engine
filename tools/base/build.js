@@ -4,6 +4,7 @@
 // I/O), so tests, tools and the Vite plugin can all import it.
 
 import { Colormap_Build } from "./colormap.js";
+import { Gfx_Build } from "./gfx.js";
 import { Pak_Write } from "./pak.js";
 
 /**
@@ -30,15 +31,34 @@ export const BASE_COPIED_FILES = [
 ];
 
 /**
+ * The sources a generator reads, which are not in the pak themselves: the
+ * console font's glyphs (tools/base/glyphs.js), from which conchars and the
+ * text on conback are built. Like BASE_COPIED_FILES, each must exist and
+ * nothing else may.
+ */
+export const BASE_GENERATOR_SOURCES = [
+  "fonts/small.glyphs",
+];
+
+/**
  * sources: a Map from path under base/ (forward slashes) to Uint8Array.
- * Returns the pak's bytes: BASE_COPIED_FILES as they are, and gfx/colormap.lmp
- * generated from the palette. Throws when a source is missing or unexpected, or
- * the pak is over BASE_PAK_BUDGET.
+ * Returns the pak's bytes: BASE_COPIED_FILES as they are, gfx/colormap.lmp
+ * generated from the palette, and the 2D art (Gfx_Build): gfx.wad and the
+ * loose gfx/*.lmp files. Throws when a source is missing or unexpected, or the
+ * pak is over BASE_PAK_BUDGET.
  */
 export function Base_Build(sources) {
   for (const name of sources.keys()) {
-    if (BASE_COPIED_FILES.includes(name) === false) {
+    if (
+      BASE_COPIED_FILES.includes(name) === false &&
+      BASE_GENERATOR_SOURCES.includes(name) === false
+    ) {
       throw new Error("Base_Build: unexpected source " + name);
+    }
+  }
+  for (const name of BASE_GENERATOR_SOURCES) {
+    if (sources.has(name) === false) {
+      throw new Error("Base_Build: missing " + name);
     }
   }
 
@@ -54,6 +74,12 @@ export function Base_Build(sources) {
     throw new Error("Base_Build: gfx/palette.lmp must be 768 bytes");
   }
   entries.push({ name: "gfx/colormap.lmp", data: Colormap_Build(palette) });
+
+  const gfx = Gfx_Build(
+    new TextDecoder().decode(sources.get("fonts/small.glyphs")),
+  );
+  entries.push({ name: "gfx.wad", data: gfx.wad });
+  for (const lmp of gfx.lmps) entries.push(lmp);
 
   const pak = Pak_Write(entries);
   if (pak.byteLength > BASE_PAK_BUDGET) {

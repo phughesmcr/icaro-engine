@@ -49,7 +49,11 @@ QuakeWorld-style client prediction.
   (`deno task
   base-build`). `src/core/pak.ts` pins the built pak's size and
   SHA-256; change `base/` and the pin together (`tests/base_build_test.js` fails
-  otherwise).
+  otherwise). The art is generated: `base/fonts/small.glyphs` holds Icaro's own
+  8x8 glyphs as `#`/`.` text bitmaps (`tools/base/glyphs.js`), and
+  `tools/base/gfx.js` builds `gfx.wad` and `gfx/conback.lmp` from them. Its
+  generators use only `+ - * /`, comparisons and integer hashing (no `sin`,
+  `pow`, `sqrt`; see `raster.js`), so the pinned hash holds on every platform.
 - `tools/`: offline helpers and `tools/bench/` headless Deno benchmarks (only
   `tools/base/`, `tools/fetch_data.js`, `tools/layer_graph.js` and
   `tools/worktree_setup.js` are linted/type-checked in CI).
@@ -78,6 +82,9 @@ QuakeWorld-style client prediction.
 - `deno task base-build`: builds Icaro's own base pak from `base/` into
   `<data folder>/icaro/id1/pak0.pak` (no network; same bytes every time; prints
   its size and SHA-256).
+- `deno task base-render <folder>`: renders the base's `conchars`, `conback` and
+  small pics to PNG files in `<folder>` through its palette, to look at. Never
+  commit them.
 - `deno task serve`: Vite dev server on `http://127.0.0.1:8137/` (supports HTTP
   Range; run `npm ci` once first). `deno task dev` is the same on Vite's own
   port, `5173`. `.claude/launch.json` defines `static` (Vite on `8137`, or a
