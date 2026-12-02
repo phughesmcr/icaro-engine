@@ -1,4 +1,4 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
+/// <reference lib="dom" />
 // Touch controls for mobile devices
 //
 // In game: a floating move stick on the left (nipplejs), drag-to-look on the
@@ -9,6 +9,8 @@
 // In menus and the console: tap-to-select, drag for arrow keys, and a small
 // bar with Back and an on-screen keyboard button.
 
+// @ts-types="./nipplejs.d.ts"
+import type { JoystickManager, NippleJS } from "nipplejs";
 import {
   input_port,
   INPUT_RegisterDriver,
@@ -19,9 +21,11 @@ import {
   K_LEFTARROW,
   K_RIGHTARROW,
   K_UPARROW,
+  type KButtonLike,
   makeCvarDesc,
 } from "../input_port.ts";
 import { Storage_HasSetting } from "../storage_port.ts";
+import type { CvarDesc } from "../vid_state.ts";
 import { VID_IsTouchPrimary } from "./vid.ts";
 import {
   TL_Active,
@@ -38,14 +42,17 @@ import {
 import { WakeLock_Hold, WakeLock_Release } from "./wake_lock.ts";
 import { tl_state } from "./touch_layout_state.ts";
 
-const Key_Event = (key, down) => input_port.keyEvent(key, down);
+const Key_Event = (key: number, down: boolean) =>
+  input_port.keyEvent(key, down);
 const S_UnlockAudio = () => input_port.sUnlockAudio();
 const Sbar_GetFootprint = () => input_port.sbarGetFootprint();
-const Cvar_FindVar = (name) => input_port.cvarFindVar(name);
-const Cvar_RegisterVariable = (v) => input_port.cvarRegisterVariable(v);
-const Cvar_SetValue = (name, val) => input_port.cvarSetValue(name, val);
-const Cbuf_AddText = (text) => input_port.cbufAddText(text);
-const Con_SetNotifyTop = (top) => input_port.conSetNotifyTop(top);
+const Cvar_FindVar = (name: string) => input_port.cvarFindVar(name);
+const Cvar_RegisterVariable = (v: CvarDesc) =>
+  input_port.cvarRegisterVariable(v);
+const Cvar_SetValue = (name: string, val: number) =>
+  input_port.cvarSetValue(name, val);
+const Cbuf_AddText = (text: string) => input_port.cbufAddText(text);
+const Con_SetNotifyTop = (top: number) => input_port.conSetNotifyTop(top);
 
 // CVARS (archived, set from the Touch Controls menu)
 
@@ -80,7 +87,7 @@ export const touch_look_screen = makeCvarDesc("touch_look_screen", "1", true);
 // Drag look acceleration: fast flicks turn further than slow drags; 0 = off
 export const touch_look_accel = makeCvarDesc("touch_look_accel", "0", true);
 
-export function Touch_RegisterCvars() {
+export function Touch_RegisterCvars(): void {
   Cvar_RegisterVariable(touch_aimassist);
   Cvar_RegisterVariable(touch_sensitivity);
   Cvar_RegisterVariable(touch_gyro);
@@ -112,12 +119,25 @@ const LOOK_MIN_DT = 0.004; // seconds: touch events closer than this are batched
 
 // STATE
 
+// UI elements. Each is null until Touch_CreateUI (Touch_Init) makes it, and
+// every use is behind Touch_Init's `initialized` (or its own null check), so
+// they are typed as present: `null!` is C's unchecked pointer (NO_EL).
+const NO_EL: HTMLElement = null!;
+
 let enabled = false;
 let initialized = false;
-let menuOverlay = null;
+let menuOverlay: HTMLElement = NO_EL;
 let menuShown = false; // the menu overlay takes taps (Touch_ShowMenu)
-let menuTouchCallback = null;
-let menuSurfaceGetter = null; // returns the element the menu is drawn into
+/** (x, y, surface width, surface height, fromTouch) */
+type MenuTouchCallback = (
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  fromTouch: boolean,
+) => void;
+let menuTouchCallback: MenuTouchCallback | null = null;
+let menuSurfaceGetter: (() => HTMLElement | null) | null = null; // returns the element the menu is drawn into
 let fullscreenActivated = false;
 let fullscreenPending = false;
 
@@ -125,25 +145,25 @@ let fullscreenPending = false;
 const JOYSTICK_SIZE = 120; // px, at touch_size 1
 const JOYSTICK_DEADZONE = 0.15; // fraction of the radius
 const JOYSTICK_FULL = 0.9; // deflection that gives full speed (the thumb rarely reaches the rim)
-let nipplejs = null;
-let nippleLoad = null;
-let stickManager = null;
+let nipplejs: NippleJS | null = null;
+let nippleLoad: Promise<void> | null = null;
+let stickManager: JoystickManager | null = null;
 
 // Look area (drag to look)
-let lookTouch = null;
+let lookTouch: number | null = null;
 const lastLookPos = { x: 0, y: 0, t: 0 };
 let lookScale = 1; // Touch_LookScreenScale, set when an aiming touch starts
 
 // Menu touch (tap to select, drag to send arrow keys)
 const MENU_DRAG_STEP = 24; // px of drag per arrow key
-let menuTouch = null;
+let menuTouch: number | null = null;
 let menuDragging = false;
 let menuDragAxis = 0; // 0 = undecided, 1 = horizontal, 2 = vertical
 const menuTouchStart = { x: 0, y: 0 };
 const menuTouchStep = { x: 0, y: 0 };
 
 // "Rotate your device" prompt (portrait, in game). Dismissed for the session.
-let portraitPrompt = null;
+let portraitPrompt: HTMLElement = NO_EL;
 let portraitDismissed = false;
 
 // Accumulated values for IN_Move
@@ -161,7 +181,14 @@ const _lookDelta = { yaw: 0, pitch: 0 };
 let gyroListening = false;
 let gyroPermission = "unknown"; // 'unknown' | 'pending' | 'granted' | 'denied'
 let gyroLastTime = -1;
-const gyroFilter = { x: 0, y: 0, outX: 0, outY: 0 }; // Gyro_Filter state
+/** Gyro_Filter's state and result */
+export interface GyroFilter {
+  x: number;
+  y: number;
+  outX: number;
+  outY: number;
+}
+const gyroFilter: GyroFilter = { x: 0, y: 0, outX: 0, outY: 0 }; // Gyro_Filter state
 
 // Layout inputs last applied (re-laid out when a cvar changes)
 let layoutKey = "";
@@ -170,57 +197,102 @@ let stickScale = -1; // touch_size and opacity the stick was built for
 let stickOpacity = -1;
 let stickMirror = false; // touch_lefthanded the stick was built for
 let editing = false; // touch_editor.ts is open: show every button, take no input
-const _tlButton = { cx: 0, cy: 0, size: 0, hidden: false }; // TL_Button's out
+/** A button's centre, size and hidden flag (TL_Button's out) */
+export interface ButtonState {
+  cx: number;
+  cy: number;
+  size: number;
+  hidden: boolean;
+}
+const _tlButton: ButtonState = { cx: 0, cy: 0, size: 0, hidden: false }; // TL_Button's out
+
+/** A button the layout editor can pick (Touch_EditTargets) */
+export interface EditTarget {
+  id: string;
+  el: HTMLElement;
+  custom: number;
+}
 
 // The HUD the layout was fitted to (Touch_MeasureHud): the screen size and
 // Sbar_GetFootprint's rectangles, as numbers to compare each frame
 const HUD_RECTS = 4;
 const hudSeen = new Float64Array(2 + HUD_RECTS * 4);
-const hudEdges = []; // TL_HudEdges of each rectangle
+const hudEdges: { near: number; far: number; bottom: number; top: number }[] =
+  []; // TL_HudEdges of each rectangle
 for (let i = 0; i < HUD_RECTS; i++) {
   hudEdges.push({ near: 0, far: 0, bottom: 0, top: 0 });
 }
-const liftButtons = []; // the default buttons, as TL_HudLift takes them
+const liftButtons: { x: number; y: number; size: number }[] = []; // the default buttons, as TL_HudLift takes them
 for (let i = 0; i < TL_MOVABLE.length; i++) {
   liftButtons.push({ x: 0, y: 0, size: 0 });
 }
 // How far the HUD lifted the buttons still at their default centre (px)
 let defaultLift = 0;
 const _hudRect = { x: 0, y: 0, w: 0, h: 0 }; // a footprint rectangle
-let insetProbe = null; // reads the safe-area insets for the lift
+let insetProbe: HTMLElement = NO_EL; // reads the safe-area insets for the lift
 let insetLeft = 0;
 let insetRight = 0;
 let insetBottom = 0;
 
 // UI elements
-let overlay = null;
-let moveZone = null;
-let lookArea = null;
-let pauseButton = null;
-let sysBar = null;
-let backButton = null;
-let keyboardButton = null;
-let keyboardInput = null;
+let overlay: HTMLElement = NO_EL;
+let moveZone: HTMLElement = NO_EL;
+let lookArea: HTMLElement = NO_EL;
+let pauseButton: HTMLElement = NO_EL;
+let sysBar: HTMLElement = NO_EL;
+let backButton: HTMLElement = NO_EL;
+let keyboardButton: HTMLElement = NO_EL;
+let keyboardInput: HTMLInputElement = null!; // (see NO_EL)
 
 /**
  * Hold buttons write kbutton state directly (not via Key_Event) and aim while
  * held: dragging a finger that started on FIRE or JUMP turns the view, so the
  * player can shoot and look with one thumb. Each tracks the touches on it.
  */
-const holdButtons = [];
+interface HoldButton {
+  id: string;
+  label: string;
+  getButton: () => KButtonLike;
+  color: string;
+  el: HTMLElement;
+  touches: Set<number>;
+  lastPos: Map<number, { x: number; y: number; t: number }>;
+}
+const holdButtons: HoldButton[] = [];
+
+/** The bar buttons' names in barVisible */
+type BarKey = "save" | "load" | "console" | "chat";
+
+interface TapButton {
+  id: string;
+  label: string;
+  command: string;
+  el: HTMLElement;
+  touches?: undefined; // (Touch_Layout tells a hold button by its touches)
+}
+
+/** A tap button in the row beside the menu button */
+interface BarButton extends TapButton {
+  bar: BarKey;
+}
 
 // Tap buttons send a console command
-const tapButtons = [];
+const tapButtons: TapButton[] = [];
 
 // getButton returns the kbutton: cl_input.ts is part of an import cycle with
 // this module, so its exports can't be read while this module loads
-function makeHoldButton(id, label, getButton, color) {
-  const b = {
+function makeHoldButton(
+  id: string,
+  label: string,
+  getButton: () => KButtonLike,
+  color: string,
+): HoldButton {
+  const b: HoldButton = {
     id,
     label,
     getButton,
     color,
-    el: null,
+    el: NO_EL,
     touches: new Set(),
     lastPos: new Map(),
   };
@@ -240,17 +312,17 @@ const jumpButton = makeHoldButton(
   () => input_port.in_jump,
   "110, 160, 255",
 );
-const weaponNextButton = {
+const weaponNextButton: TapButton = {
   id: "touch-weapon-next",
   label: "WPN▶",
   command: "impulse 10\n",
-  el: null,
+  el: NO_EL,
 };
-const weaponPrevButton = {
+const weaponPrevButton: TapButton = {
   id: "touch-weapon-prev",
   label: "◀",
   command: "impulse 12\n",
-  el: null,
+  el: NO_EL,
 };
 tapButtons.push(weaponNextButton, weaponPrevButton);
 
@@ -265,41 +337,56 @@ const downButton = makeHoldButton(
 // Small buttons in a row beside the menu button. They are shown only when
 // Touch_ButtonsVisible says so. The commands are the C ones (save, load,
 // toggleconsole, messagemode); the buttons are a web-only addition.
-const saveButton = {
+const saveButton: BarButton = {
   id: "touch-quicksave",
   label: "SAVE",
   command: "save quick\n",
-  el: null,
+  el: NO_EL,
   bar: "save",
 };
-const loadButton = {
+const loadButton: BarButton = {
   id: "touch-quickload",
   label: "LOAD",
   command: "load quick\n",
-  el: null,
+  el: NO_EL,
   bar: "load",
 };
-const consoleButton = {
+const consoleButton: BarButton = {
   id: "touch-console",
   label: "CON",
   command: "toggleconsole\n",
-  el: null,
+  el: NO_EL,
   bar: "console",
 };
-const chatButton = {
+const chatButton: BarButton = {
   id: "touch-chat",
   label: "CHAT",
   command: "messagemode\n",
-  el: null,
+  el: NO_EL,
   bar: "chat",
 };
-const barButtons = [saveButton, loadButton, consoleButton, chatButton];
+const barButtons: BarButton[] = [
+  saveButton,
+  loadButton,
+  consoleButton,
+  chatButton,
+];
 tapButtons.push(...barButtons);
 
 // The player's own buttons (touch_layout.ts profiles), web-only: each runs a
 // command like a key binding, a +command held while the finger stays on it.
 // Rebuilt by Touch_SyncCustom when the profile changes.
-const customButtons = [];
+interface CustomButton {
+  id: string;
+  el: HTMLElement;
+  key: number;
+  command: string;
+  down: string;
+  up: string;
+  held: boolean;
+  touches: Set<number>;
+}
+const customButtons: CustomButton[] = [];
 
 // Weapon wheel (web-only: held WPN▶ opens it, the impulses it sends are the
 // C ones, impulse 1-8)
@@ -308,20 +395,30 @@ const WHEEL_RING = 92; // px from the wheel centre to a slot centre, at touch_si
 const WHEEL_SLOT = 54; // px, slot diameter
 const WHEEL_INNER = 30; // px, no slot selected closer to the centre than this
 const WHEEL_OUTER = 190; // px, nor farther than this
+/** A weapon wheel slot: whether the player has it, and ammo for it */
+export interface WheelWeapon {
+  owned: boolean;
+  ammo: boolean;
+}
 const WHEEL_NAMES = ["AXE", "SG", "SSG", "NG", "SNG", "GL", "RL", "LG"];
-const wheelWeapons = [];
+const wheelWeapons: WheelWeapon[] = [];
 for (let i = 0; i < 8; i++) wheelWeapons.push({ owned: false, ammo: false });
-const wheelSlotEls = [];
-let wheelEl = null;
+const wheelSlotEls: HTMLElement[] = [];
+let wheelEl: HTMLElement = NO_EL;
 let wheelTouch = -1; // identifier of the finger on WPN▶, or -1
-let wheelTimer = 0;
+let wheelTimer: ReturnType<typeof setTimeout> | 0 = 0;
 let wheelOpen = false;
-let wheelSelected = null; // 1-8 or null
+let wheelSelected: number | null = null; // 1-8 or null
 const wheelCentre = { x: 0, y: 0 };
 
 // What the quick buttons need (set by Touch_Frame)
 const QUICK_SAVE_KEY = "quake_save_quick"; // host_cmd.ts: SAVE_STORAGE_PREFIX + 'quick'
-const barVisible = { save: false, load: false, console: false, chat: false };
+const barVisible: Record<BarKey, boolean> = {
+  save: false,
+  load: false,
+  console: false,
+  chat: false,
+};
 let barKey = -1;
 let quickSaveExists = false;
 let quickSaveChecked = 0;
@@ -331,7 +428,7 @@ let quickSaveChecked = 0;
  * tablets with a trackpad return false; in_web.ts switches to touch controls
  * when they are actually touched.
  */
-export function Touch_IsMobile() {
+export function Touch_IsMobile(): boolean {
   if (typeof matchMedia === "function") {
     return VID_IsTouchPrimary((query) => matchMedia(query));
   }
@@ -343,7 +440,7 @@ export function Touch_IsMobile() {
 }
 
 /** True if the device has a touchscreen at all */
-export function Touch_IsTouchCapable() {
+export function Touch_IsTouchCapable(): boolean {
   if (typeof navigator !== "undefined" && navigator.maxTouchPoints > 0) {
     return true;
   }
@@ -352,7 +449,7 @@ export function Touch_IsTouchCapable() {
 
 // UI CREATION
 
-function makeDiv(id, css) {
+function makeDiv(id: string | null, css: string): HTMLElement {
   const el = document.createElement("div");
   if (id) el.id = id;
   el.style.cssText = css;
@@ -395,7 +492,7 @@ const SYS_BUTTON_CSS = `
 	justify-content: center;
 `;
 
-function Touch_CreateUI(container) {
+function Touch_CreateUI(container: HTMLElement): void {
   overlay = makeDiv(
     "touch-controls",
     `
@@ -527,7 +624,7 @@ function Touch_Layout() {
   // The action side is the right side unless mirrored
   const near = mirror ? "left" : "right";
   const far = mirror ? "right" : "left";
-  const inset = (side) => `env(safe-area-inset-${side}, 0px)`;
+  const inset = (side: string) => `env(safe-area-inset-${side}, 0px)`;
 
   moveZone.style[far] = "0";
   moveZone.style[near] = "";
@@ -579,7 +676,14 @@ function Touch_Layout() {
   // Circle centred (cx, cy) px from the near and bottom edges, raised lift
   // px. Hidden ones show faintly while the layout editor is open, so they can
   // be brought back.
-  const place = (el, cx, cy, size, hidden, lift) => {
+  const place = (
+    el: HTMLElement,
+    cx: number,
+    cy: number,
+    size: number,
+    hidden: boolean,
+    lift: number,
+  ) => {
     const s = size * scale;
     let x = cx * scale;
     let y = cy * scale + lift;
@@ -675,7 +779,7 @@ function Touch_Layout() {
 // screen resized or turned, the HUD style, viewsize or scr_sbarscale
 // changed, a deathmatch began or ended, the scoreboard opened. Runs every
 // frame, so it allocates nothing.
-function Touch_MeasureHud() {
+function Touch_MeasureHud(): boolean {
   if (typeof window === "undefined") return false;
   const vw = window.innerWidth > 0 ? window.innerWidth : 0;
   const vh = window.innerHeight > 0 ? window.innerHeight : 0;
@@ -694,7 +798,7 @@ function Touch_MeasureHud() {
 }
 
 // Stores v in hudSeen[i]; true if it differed
-function Touch_SeenSet(i, v) {
+function Touch_SeenSet(i: number, v: number): boolean {
   if (hudSeen[i] === v) return false;
   hudSeen[i] = v;
   return true;
@@ -720,7 +824,12 @@ function Touch_ReadInsets() {
 
 // The bar's button scale: touch_size, shrunk so `count` buttons starting
 // `start` px in fit `width` with a 12 px margin, but never below 0.5
-export function Touch_BarScale(size, start, width, count) {
+export function Touch_BarScale(
+  size: number,
+  start: number,
+  width: number,
+  count: number,
+): number {
   if (count <= 0 || width <= 0) return size;
   const fit = (width - start - 12 - 6 * (count - 1)) / (44 * count);
   return Math.max(Math.min(size, fit), 0.5);
@@ -767,7 +876,7 @@ function Touch_LayoutBar() {
 
 // A bar button shows when the game wants it and the layout doesn't hide it.
 // The layout editor shows all four, so each can be hidden or brought back.
-function Touch_BarShown(b) {
+function Touch_BarShown(b: BarButton): boolean {
   if (editing) return true;
   return barVisible[b.bar] !== false && !TL_Hidden(b.id);
 }
@@ -791,7 +900,7 @@ function Touch_UpdateNotifyTop() {
   Con_SetNotifyTop(bottom > 0 ? bottom + 4 : 0);
 }
 
-function Touch_SetButtonPressed(b, pressed) {
+function Touch_SetButtonPressed(b: HoldButton, pressed: boolean): void {
   if (b.el === null) return;
   b.el.style.background = pressed ?
     `rgba(${b.color}, 0.35)` :
@@ -799,7 +908,7 @@ function Touch_SetButtonPressed(b, pressed) {
 }
 
 /** Create fullscreen touch area for menu tap-to-select */
-function Touch_CreateMenuUI(container) {
+function Touch_CreateMenuUI(container: HTMLElement): void {
   menuOverlay = makeDiv(
     "touch-menu-controls",
     `
@@ -833,7 +942,7 @@ function Touch_CreateMenuUI(container) {
  * dismiss; it stays dismissed for the session, since foldables and tablets
  * near square may never leave "portrait" by the innerHeight > innerWidth test.
  */
-function Touch_CreatePortraitPrompt(container) {
+function Touch_CreatePortraitPrompt(container: HTMLElement): void {
   portraitPrompt = makeDiv(
     "touch-portrait",
     `
@@ -909,7 +1018,7 @@ function Touch_OnResize() {
  * where there is no keyboard to press Escape or type with. The keyboard button
  * focuses an off-screen text field, whose input is forwarded as Quake keys.
  */
-function Touch_CreateSysBar(container) {
+function Touch_CreateSysBar(container: HTMLElement): void {
   sysBar = makeDiv(
     "touch-sysbar",
     `
@@ -975,7 +1084,10 @@ function Touch_CreateSysBar(container) {
 // from the input event and the field is emptied after each one. Enter and
 // Backspace on an empty field only arrive as keydown.
 
-function onKeyboardInput(e) {
+/** The "input" event as the on-screen keyboard fires it (an InputEvent) */
+type KeyboardInputEvent = Event & { inputType?: string; data?: string | null };
+
+function onKeyboardInput(e: KeyboardInputEvent): void {
   const type = e.inputType || "";
   if (type.startsWith("delete")) {
     pressKey(K_BACKSPACE);
@@ -992,7 +1104,7 @@ function onKeyboardInput(e) {
   keyboardInput.value = "";
 }
 
-function onKeyboardKeyDown(e) {
+function onKeyboardKeyDown(e: KeyboardEvent): void {
   if (e.key === "Enter") {
     e.preventDefault();
     pressKey(K_ENTER);
@@ -1034,7 +1146,7 @@ function Touch_HideKeyboard() {
 // axis moved: up/down moves the cursor, left/right adjusts sliders and
 // options. menu.ts only takes taps, so drags go through Key_Event.
 
-function findTouch(list, id) {
+function findTouch(list: TouchList, id: number): Touch | null {
   for (let i = 0; i < list.length; i++) {
     if (list[i].identifier === id) return list[i];
   }
@@ -1042,12 +1154,12 @@ function findTouch(list, id) {
   return null;
 }
 
-function pressKey(key) {
+function pressKey(key: number): void {
   Key_Event(key, true);
   Key_Event(key, false);
 }
 
-function onMenuTouchStart(e) {
+function onMenuTouchStart(e: TouchEvent): void {
   e.preventDefault();
 
   // Unlock audio on first user gesture
@@ -1065,7 +1177,7 @@ function onMenuTouchStart(e) {
   menuTouchStep.y = touch.clientY;
 }
 
-function onMenuTouchMove(e) {
+function onMenuTouchMove(e: TouchEvent): void {
   e.preventDefault();
 
   if (menuTouch === null) return;
@@ -1103,7 +1215,7 @@ function onMenuTouchMove(e) {
   }
 }
 
-function onMenuTouchEnd(e) {
+function onMenuTouchEnd(e: TouchEvent): void {
   e.preventDefault();
 
   Menu_HandleTouchEnd(e);
@@ -1113,7 +1225,7 @@ function onMenuTouchEnd(e) {
   if (e.type === "touchend") Gyro_RequestPermission();
 }
 
-function Menu_HandleTouchEnd(e) {
+function Menu_HandleTouchEnd(e: TouchEvent): void {
   if (menuTouch === null) return;
   const touch = findTouch(e.changedTouches, menuTouch);
   if (touch === null) return;
@@ -1148,7 +1260,7 @@ function Menu_HandleTouchEnd(e) {
 
 // GAME TOUCH HANDLERS
 
-function haptic(ms) {
+function haptic(ms: number): void {
   if (!touch_haptics.value || typeof navigator === "undefined") return;
   if (typeof navigator.vibrate !== "function") return; // iOS has none
   // Chrome logs an error for vibrate before the first real tap
@@ -1162,7 +1274,7 @@ function haptic(ms) {
  * How much more each pixel of drag turns on this screen: 1 on a phone, more
  * on a tablet, so the same fraction of the screen turns as far.
  */
-export function Touch_LookScreenScale(width, height) {
+export function Touch_LookScreenScale(width: number, height: number): number {
   const side = Math.min(width, height);
   if (!(side > LOOK_SCREEN_REF)) return 1;
   return Math.min(side / LOOK_SCREEN_REF, LOOK_SCREEN_MAX);
@@ -1180,7 +1292,12 @@ function Touch_UpdateLookScale() {
  * The acceleration gain for a drag of (dx, dy) reference pixels over dt
  * seconds: 1 + accel * speed / LOOK_ACCEL_SPEED, at most LOOK_ACCEL_MAX.
  */
-export function Touch_LookGain(dx, dy, dt, accel) {
+export function Touch_LookGain(
+  dx: number,
+  dy: number,
+  dt: number,
+  accel: number,
+): number {
   if (accel <= 0) return 1;
   // (a missing timestamp counts as the shortest gap)
   const speed = Math.hypot(dx, dy) / (dt > LOOK_MIN_DT ? dt : LOOK_MIN_DT);
@@ -1188,7 +1305,7 @@ export function Touch_LookGain(dx, dy, dt, accel) {
 }
 
 /** Turns the view for a drag of (dx, dy) CSS pixels over dt seconds. */
-function addLook(dx, dy, dt) {
+function addLook(dx: number, dy: number, dt: number): void {
   dx *= lookScale;
   dy *= lookScale;
   const k = LOOK_DEGREES_PER_PX * touch_sensitivity.value *
@@ -1197,7 +1314,7 @@ function addLook(dx, dy, dt) {
   lookPitch += dy * k;
 }
 
-function onLookTouchStart(e) {
+function onLookTouchStart(e: TouchEvent): void {
   e.preventDefault();
   S_UnlockAudio();
 
@@ -1211,7 +1328,7 @@ function onLookTouchStart(e) {
   }
 }
 
-function onLookTouchMove(e) {
+function onLookTouchMove(e: TouchEvent): void {
   e.preventDefault();
 
   const touch = lookTouch !== null ?
@@ -1229,7 +1346,7 @@ function onLookTouchMove(e) {
   lastLookPos.t = e.timeStamp;
 }
 
-function onLookTouchEnd(e) {
+function onLookTouchEnd(e: TouchEvent): void {
   e.preventDefault();
 
   if (lookTouch !== null && findTouch(e.changedTouches, lookTouch) !== null) {
@@ -1240,13 +1357,13 @@ function onLookTouchEnd(e) {
 
 // touchend is a user activation (touchstart is not in Chrome): fullscreen
 // and the iOS motion permission prompt can only be requested from it
-function onGameTouchEnd(e) {
+function onGameTouchEnd(e: TouchEvent): void {
   if (e.type !== "touchend") return;
   Touch_RequestFullscreen();
   Gyro_Update(true);
 }
 
-function onHoldTouchStart(b, e) {
+function onHoldTouchStart(b: HoldButton, e: TouchEvent): void {
   e.preventDefault();
   S_UnlockAudio();
 
@@ -1267,7 +1384,7 @@ function onHoldTouchStart(b, e) {
   }
 }
 
-function onHoldTouchMove(b, e) {
+function onHoldTouchMove(b: HoldButton, e: TouchEvent): void {
   e.preventDefault();
 
   for (const touch of e.changedTouches) {
@@ -1284,7 +1401,7 @@ function onHoldTouchMove(b, e) {
   }
 }
 
-function onHoldTouchEnd(b, e) {
+function onHoldTouchEnd(b: HoldButton, e: TouchEvent): void {
   e.preventDefault();
 
   for (const touch of e.changedTouches) {
@@ -1296,7 +1413,7 @@ function onHoldTouchEnd(b, e) {
   onGameTouchEnd(e);
 }
 
-function Touch_ReleaseHold(b) {
+function Touch_ReleaseHold(b: HoldButton): void {
   const kbutton = b.getButton();
   if (kbutton.state & 1) {
     kbutton.state &= ~1; // up
@@ -1308,7 +1425,7 @@ function Touch_ReleaseHold(b) {
   Touch_SetButtonPressed(b, false);
 }
 
-function onTapTouchStart(b, e) {
+function onTapTouchStart(b: TapButton, e: TouchEvent): void {
   e.preventDefault();
   S_UnlockAudio();
   Cbuf_AddText(b.command);
@@ -1316,7 +1433,7 @@ function onTapTouchStart(b, e) {
   b.el.style.background = "rgba(255, 255, 255, 0.3)";
 }
 
-function onTapTouchEnd(b, e) {
+function onTapTouchEnd(b: TapButton, e: TouchEvent): void {
   e.preventDefault();
   if (!e.targetTouches || e.targetTouches.length === 0) {
     b.el.style.background = "rgba(0, 0, 0, 0.25)";
@@ -1336,7 +1453,12 @@ function onTapTouchEnd(b, e) {
  * Slot 1 is straight up and the slots follow clockwise, 45 degrees apart.
  * Returns 1-8, or null inside the dead zone or beyond outer.
  */
-export function Touch_WheelSlotAt(dx, dy, inner, outer) {
+export function Touch_WheelSlotAt(
+  dx: number,
+  dy: number,
+  inner: number,
+  outer: number,
+): number | null {
   const d = Math.hypot(dx, dy);
   if (d < inner || d > outer) return null;
 
@@ -1350,7 +1472,11 @@ export function Touch_WheelSlotAt(dx, dy, inner, outer) {
  * Fill out[ 0..7 ] (slot - 1) with { owned, ammo } from cl.items and cl.stats.
  * The axe needs no ammo. Mission-pack weapons are not covered.
  */
-export function Touch_WheelWeapons(items, stats, out) {
+export function Touch_WheelWeapons(
+  items: number,
+  stats: ArrayLike<number>,
+  out: WheelWeapon[],
+): WheelWeapon[] {
   const itemBits = input_port.wheelItemBits;
   const ammoStats = input_port.wheelAmmoStats;
   for (let i = 0; i < 8; i++) {
@@ -1365,13 +1491,19 @@ export function Touch_WheelWeapons(items, stats, out) {
  * The slot (1-8) under the finger, or null when it is off the ring or the
  * weapon there isn't owned (so releasing there cancels).
  */
-export function Touch_WheelSelect(dx, dy, inner, outer, weapons) {
+export function Touch_WheelSelect(
+  dx: number,
+  dy: number,
+  inner: number,
+  outer: number,
+  weapons: readonly WheelWeapon[],
+): number | null {
   const slot = Touch_WheelSlotAt(dx, dy, inner, outer);
   if (slot === null || weapons[slot - 1].owned === false) return null;
   return slot;
 }
 
-function Touch_WheelScale() {
+function Touch_WheelScale(): number {
   return Math.min(Math.max(touch_size.value || 1, 0.5), 2);
 }
 
@@ -1443,7 +1575,7 @@ function Touch_WheelClose() {
   }
 }
 
-function onWheelTouchStart(e) {
+function onWheelTouchStart(e: TouchEvent): void {
   e.preventDefault();
   S_UnlockAudio();
   if (wheelTouch !== -1) return; // one finger at a time
@@ -1457,7 +1589,7 @@ function onWheelTouchStart(e) {
   }, WHEEL_HOLD_MS);
 }
 
-function onWheelTouchMove(e) {
+function onWheelTouchMove(e: TouchEvent): void {
   e.preventDefault();
   if (wheelOpen === false) return;
 
@@ -1480,7 +1612,7 @@ function onWheelTouchMove(e) {
   }
 }
 
-function onWheelTouchEnd(e) {
+function onWheelTouchEnd(e: TouchEvent): void {
   e.preventDefault();
   if (findTouch(e.changedTouches, wheelTouch) === null) return;
 
@@ -1494,22 +1626,31 @@ function onWheelTouchEnd(e) {
   onGameTouchEnd(e);
 }
 
-function onWheelTouchCancel(e) {
+function onWheelTouchCancel(e: TouchEvent): void {
   e.preventDefault();
   if (findTouch(e.changedTouches, wheelTouch) === null) return;
   Touch_WheelClose();
 }
 
-function onPauseTouchStart(e) {
+function onPauseTouchStart(e: TouchEvent): void {
   e.preventDefault();
   pressKey(K_ESCAPE);
 }
 
 // Listener table, so Enable/Disable add and remove the same functions
-const gameListeners = [];
+interface GameListener {
+  el: HTMLElement;
+  type: "touchstart" | "touchmove" | "touchend" | "touchcancel";
+  fn: (e: TouchEvent) => void;
+}
+const gameListeners: GameListener[] = [];
 
-function Touch_BuildListeners() {
-  const add = (el, type, fn) => gameListeners.push({ el, type, fn });
+function Touch_BuildListeners(): void {
+  const add = (
+    el: HTMLElement,
+    type: GameListener["type"],
+    fn: (e: TouchEvent) => void,
+  ) => gameListeners.push({ el, type, fn });
 
   add(lookArea, "touchstart", onLookTouchStart);
   add(lookArea, "touchmove", onLookTouchMove);
@@ -1519,7 +1660,7 @@ function Touch_BuildListeners() {
   // The stick itself uses pointer events (nipplejs). Its touch events are
   // cancelled so no compatibility mousedown reaches the canvas (that would
   // be +attack), and touchend asks for fullscreen and the gyro permission.
-  const cancel = (e) => e.preventDefault();
+  const cancel = (e: TouchEvent) => e.preventDefault();
   add(moveZone, "touchstart", (e) => {
     cancel(e);
     S_UnlockAudio();
@@ -1559,7 +1700,7 @@ function Touch_BuildListeners() {
 
 // Load nipplejs on demand (bundled as a separate chunk by Vite, or resolved
 // through the page's import map in unbundled dev).
-function Stick_Load() {
+function Stick_Load(): Promise<void> {
   if (nippleLoad !== null) return nippleLoad;
 
   nippleLoad = import("nipplejs").then((mod) => {
@@ -1577,7 +1718,7 @@ function Stick_Load() {
   return nippleLoad;
 }
 
-function Stick_Create() {
+function Stick_Create(): void {
   if (nipplejs === null || moveZone === null || stickManager !== null) return;
 
   const scale = Math.min(Math.max(touch_size.value || 1, 0.5), 2);
@@ -1608,7 +1749,7 @@ function Stick_Create() {
   });
 }
 
-function Stick_Destroy() {
+function Stick_Destroy(): void {
   if (stickManager === null) return;
   stickManager.destroy(); // emits no 'end' for a stick still held
   stickManager = null;
@@ -1623,7 +1764,7 @@ function Stick_Destroy() {
  * cl_forwardspeed) lands mid-throw and run speed (cl_movespeedkey x) at full
  * deflection, with no jump between them. `run` only flags full deflection.
  */
-export function Touch_SetJoystick(x, y) {
+export function Touch_SetJoystick(x: number, y: number): void {
   const mag = Math.sqrt(x * x + y * y);
 
   if (mag < JOYSTICK_DEADZONE) {
@@ -1645,7 +1786,7 @@ export function Touch_SetJoystick(x, y) {
   moveForward = -y * scale;
 }
 
-function Touch_ResetJoystick() {
+function Touch_ResetJoystick(): void {
   moveForward = 0;
   moveRight = 0;
   moveRun = false;
@@ -1655,7 +1796,7 @@ function Touch_ResetJoystick() {
  * Release FIRE/JUMP if touch is holding them, reset the stick and look
  * tracking. Called by Touch_Disable and on focus loss.
  */
-export function Touch_ReleaseButtons() {
+export function Touch_ReleaseButtons(): void {
   for (const b of holdButtons) Touch_ReleaseHold(b);
   for (const b of customButtons) Touch_ReleaseCustom(b);
   Touch_WheelClose();
@@ -1677,7 +1818,7 @@ export function Touch_ReleaseButtons() {
 // the phone is tilted back still turns. touch_gyro_sensitivity 1 maps a real
 // degree to a view degree.
 
-function onDeviceMotion(e) {
+function onDeviceMotion(e: DeviceMotionEvent): void {
   if (!enabled) return;
 
   const r = e.rotationRate;
@@ -1734,7 +1875,7 @@ function onDeviceMotion(e) {
 }
 
 /** A finger is aiming: on the look area or on a hold button (they aim too). */
-function Touch_Aiming() {
+function Touch_Aiming(): boolean {
   if (lookTouch !== null) return true;
   for (const b of holdButtons) {
     if (b.touches.size > 0) return true;
@@ -1746,7 +1887,11 @@ function Touch_Aiming() {
  * Whether touch_gyro's mode turns the view now: 1 always, 2 while a finger is
  * aiming, 3 while FIRE is held.
  */
-export function Gyro_ModeActive(mode, aiming, firing) {
+export function Gyro_ModeActive(
+  mode: number,
+  aiming: boolean,
+  firing: boolean,
+): boolean {
   if (mode === 1) return true;
   if (mode === 2) return aiming;
   if (mode === 3) return firing;
@@ -1760,7 +1905,14 @@ export function Gyro_ModeActive(mode, aiming, firing) {
  * rate is scaled by speed / deadzone (JoyShockMapper's "tightening"), so slow
  * drift fades out without a jump at the edge.
  */
-export function Gyro_Filter(f, yaw, pitch, dt, deadzone, smooth) {
+export function Gyro_Filter(
+  f: GyroFilter,
+  yaw: number,
+  pitch: number,
+  dt: number,
+  deadzone: number,
+  smooth: number,
+): void {
   if (smooth > 0) {
     const a = 1 - Math.exp(-dt / smooth);
     f.x += (yaw - f.x) * a;
@@ -1779,7 +1931,17 @@ export function Gyro_Filter(f, yaw, pitch, dt, deadzone, smooth) {
   f.outY = f.y * k;
 }
 
-function Gyro_ScreenAngle() {
+/** DeviceMotionEvent, with the permission request only iOS Safari adds */
+interface MotionEventClass {
+  prototype: DeviceMotionEvent;
+  requestPermission?: () => Promise<string>;
+}
+
+function Gyro_MotionEvent(): MotionEventClass | null {
+  return typeof DeviceMotionEvent !== "undefined" ? DeviceMotionEvent : null;
+}
+
+function Gyro_ScreenAngle(): number {
   if (
     typeof screen !== "undefined" && screen.orientation &&
     typeof screen.orientation.angle === "number"
@@ -1797,7 +1959,7 @@ function Gyro_ScreenAngle() {
  * fromGesture: we are inside a user activation, so iOS may show its motion
  * permission prompt now (it refuses outside one).
  */
-function Gyro_Update(fromGesture) {
+function Gyro_Update(fromGesture: boolean): void {
   const want = enabled && touch_gyro.value !== 0;
 
   if (!want) {
@@ -1807,9 +1969,7 @@ function Gyro_Update(fromGesture) {
 
   if (gyroListening || typeof window === "undefined") return;
 
-  const DME = typeof DeviceMotionEvent !== "undefined" ?
-    DeviceMotionEvent :
-    null;
+  const DME = Gyro_MotionEvent();
   if (DME === null) return;
 
   if (
@@ -1827,12 +1987,10 @@ function Gyro_Update(fromGesture) {
  * inside a user activation (touchend). Gyro_Update starts listening once it is
  * granted and the game controls are up.
  */
-function Gyro_RequestPermission() {
+function Gyro_RequestPermission(): void {
   if (touch_gyro.value === 0 || gyroPermission !== "unknown") return;
 
-  const DME = typeof DeviceMotionEvent !== "undefined" ?
-    DeviceMotionEvent :
-    null;
+  const DME = Gyro_MotionEvent();
   if (DME === null || typeof DME.requestPermission !== "function") return;
 
   gyroPermission = "pending";
@@ -1849,7 +2007,7 @@ function Gyro_RequestPermission() {
   });
 }
 
-function Gyro_Start() {
+function Gyro_Start(): void {
   if (gyroListening) return;
   gyroListening = true;
   gyroLastTime = -1;
@@ -1858,7 +2016,7 @@ function Gyro_Start() {
   window.addEventListener("devicemotion", onDeviceMotion);
 }
 
-function Gyro_Stop() {
+function Gyro_Stop(): void {
   if (!gyroListening) return;
   gyroListening = false;
   window.removeEventListener("devicemotion", onDeviceMotion);
@@ -1868,7 +2026,7 @@ function Gyro_Stop() {
  * Called every frame: re-lays out the controls and starts or stops the gyro
  * when the touch cvars change (from the menu or the console)
  */
-export function Touch_Frame() {
+export function Touch_Frame(): void {
   if (!initialized) return;
 
   const key = touch_size.string + "|" + touch_opacity.string + "|" +
@@ -1908,7 +2066,7 @@ const AIM_ASSIST_DEFAULT = 2;
 let aimAssistApplied = AIM_ASSIST_DEFAULT;
 
 /** touch_aimassist's value as a level, rounded and clamped */
-export function Touch_AimAssistLevel(v) {
+export function Touch_AimAssistLevel(v: number): number {
   const level = Math.round(v);
   if (level < 0) return 0;
   if (level >= AIM_ASSIST_CONES.length) return AIM_ASSIST_CONES.length - 1;
@@ -1916,7 +2074,7 @@ export function Touch_AimAssistLevel(v) {
 }
 
 /** sv_aim for a touch_aimassist level */
-export function Touch_AimAssistCone(level) {
+export function Touch_AimAssistCone(level: number): number {
   return AIM_ASSIST_CONES[Touch_AimAssistLevel(level)];
 }
 
@@ -1925,7 +2083,7 @@ export function Touch_AimAssistCone(level) {
  * Called every client frame, in touch mode or not: the menu row is on every
  * device, and any mouse movement leaves touch mode.
  */
-export function Touch_AimAssistFrame() {
+export function Touch_AimAssistFrame(): void {
   const level = Touch_AimAssistLevel(touch_aimassist.value);
   if (level === aimAssistApplied) return;
   if (Cvar_FindVar("sv_aim") === null) return;
@@ -1939,11 +2097,11 @@ export function Touch_AimAssistFrame() {
  * slot to exist; chat is for games with other players. Fills out and returns it.
  */
 export function Touch_ButtonsVisible(
-  singleplayer,
-  multiplayer,
-  quickSave,
-  out,
-) {
+  singleplayer: boolean,
+  multiplayer: boolean,
+  quickSave: boolean,
+  out: Record<BarKey, boolean>,
+): Record<BarKey, boolean> {
   out.save = singleplayer;
   out.load = singleplayer && quickSave;
   out.console = singleplayer || multiplayer;
@@ -1953,14 +2111,14 @@ export function Touch_ButtonsVisible(
 
 // Whether the quick slot is in persistent settings. Checks presence rather
 // than reading the (large) save, and only twice a second.
-function Touch_CheckQuickSave() {
+function Touch_CheckQuickSave(): void {
   const now = Date.now();
   if (now - quickSaveChecked < 500 && now >= quickSaveChecked) return;
   quickSaveChecked = now;
   quickSaveExists = Storage_HasSetting(QUICK_SAVE_KEY);
 }
 
-function Touch_UpdateBar() {
+function Touch_UpdateBar(): void {
   const cl = input_port.cl;
   const cls = input_port.cls;
   const sv = input_port.sv;
@@ -1989,15 +2147,31 @@ function Touch_UpdateBar() {
   }
 }
 
+/** Safari's prefixed fullscreen API, which lib.dom no longer declares */
+interface WebkitDocument extends Document {
+  webkitFullscreenElement?: Element | null;
+  webkitExitFullscreen?: () => Promise<void>;
+}
+
+interface WebkitElement extends HTMLElement {
+  webkitRequestFullscreen?: () => Promise<void>;
+}
+
+function Touch_WebkitDoc(): WebkitDocument {
+  return document;
+}
+
 // Reset when the user leaves fullscreen, so the next tap can enter it again
-function onFullscreenChange() {
-  if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+function onFullscreenChange(): void {
+  if (
+    !document.fullscreenElement && !Touch_WebkitDoc().webkitFullscreenElement
+  ) {
     fullscreenActivated = false;
   }
 }
 
 /** Request fullscreen and lock to landscape orientation on mobile */
-export async function Touch_RequestFullscreen() {
+export async function Touch_RequestFullscreen(): Promise<void> {
   if (fullscreenActivated || fullscreenPending) return;
 
   // Meta Quest browser has no page fullscreen (as in in_web.ts)
@@ -2006,7 +2180,9 @@ export async function Touch_RequestFullscreen() {
     /OculusBrowser|Quest/i.test(navigator.userAgent || "")
   ) return;
 
-  if (document.fullscreenElement || document.webkitFullscreenElement) {
+  if (
+    document.fullscreenElement || Touch_WebkitDoc().webkitFullscreenElement
+  ) {
     fullscreenActivated = true;
     return;
   }
@@ -2015,7 +2191,7 @@ export async function Touch_RequestFullscreen() {
 
   try {
     // Request fullscreen
-    const container = document.documentElement;
+    const container: WebkitElement = document.documentElement;
     if (container.requestFullscreen) {
       await container.requestFullscreen();
     } else if (container.webkitRequestFullscreen) {
@@ -2028,7 +2204,10 @@ export async function Touch_RequestFullscreen() {
         await screen.orientation.lock("landscape");
       } catch (e) {
         // Orientation lock may not be supported or allowed
-        console.log("Could not lock orientation:", e.message);
+        console.log(
+          "Could not lock orientation:",
+          e instanceof Error ? e.message : e,
+        );
       }
     }
 
@@ -2036,23 +2215,28 @@ export async function Touch_RequestFullscreen() {
     // (fullscreenchange already ran): only latch the state that is true now
     fullscreenActivated =
       !container.requestFullscreen && !container.webkitRequestFullscreen ||
-      !!(document.fullscreenElement || document.webkitFullscreenElement);
+      !!(document.fullscreenElement ||
+        Touch_WebkitDoc().webkitFullscreenElement);
   } catch (e) {
-    console.log("Could not enter fullscreen:", e.message);
+    console.log(
+      "Could not enter fullscreen:",
+      e instanceof Error ? e.message : e,
+    );
   } finally {
     fullscreenPending = false;
   }
 }
 
 /** Exit fullscreen mode */
-export async function Touch_ExitFullscreen() {
-  if (!document.fullscreenElement && !document.webkitFullscreenElement) return;
+export async function Touch_ExitFullscreen(): Promise<void> {
+  const webkit = Touch_WebkitDoc();
+  if (!document.fullscreenElement && !webkit.webkitFullscreenElement) return;
 
   try {
     if (document.exitFullscreen) {
       await document.exitFullscreen();
-    } else if (document.webkitExitFullscreen) {
-      await document.webkitExitFullscreen();
+    } else if (webkit.webkitExitFullscreen) {
+      await webkit.webkitExitFullscreen();
     }
 
     // Unlock orientation
@@ -2062,12 +2246,15 @@ export async function Touch_ExitFullscreen() {
 
     fullscreenActivated = false;
   } catch (e) {
-    console.log("Could not exit fullscreen:", e.message);
+    console.log(
+      "Could not exit fullscreen:",
+      e instanceof Error ? e.message : e,
+    );
   }
 }
 
 /** Initialize touch controls */
-export function Touch_Init(container) {
+export function Touch_Init(container?: HTMLElement | null): void {
   if (initialized) return;
 
   Touch_CreateUI(container || document.body);
@@ -2088,7 +2275,7 @@ export function Touch_Init(container) {
 }
 
 /** Enable touch controls (show UI, add listeners) */
-export function Touch_Enable() {
+export function Touch_Enable(): void {
   if (!initialized) return;
   if (enabled) return;
 
@@ -2115,7 +2302,7 @@ export function Touch_Enable() {
 }
 
 /** Disable touch controls (hide UI, remove listeners) */
-export function Touch_Disable() {
+export function Touch_Disable(): void {
   if (!initialized || !enabled) return;
 
   enabled = false;
@@ -2140,7 +2327,7 @@ export function Touch_Disable() {
 
 // body.touch-playing hides the ENTER VR button (index.html), which would
 // cover the status bar in portrait
-function Touch_SetPlayingClass(on) {
+function Touch_SetPlayingClass(on: boolean): void {
   if (typeof document === "undefined") return;
   const body = document.body;
   // Tests stub document.body without classList
@@ -2150,12 +2337,16 @@ function Touch_SetPlayingClass(on) {
   body.classList.toggle("touch-playing", on);
 }
 
-export function Touch_IsEnabled() {
+export function Touch_IsEnabled(): boolean {
   return enabled;
 }
 
 /** Returns normalized movement input from joystick */
-export function Touch_GetMoveInput() {
+export function Touch_GetMoveInput(): {
+  forward: number;
+  right: number;
+  run: boolean;
+} {
   _moveInput.forward = moveForward;
   _moveInput.right = moveRight;
   _moveInput.run = moveRun;
@@ -2166,7 +2357,7 @@ export function Touch_GetMoveInput() {
  * Returns the view change from drag look and gyro since the last call, in
  * degrees (yaw: + turns left, pitch: + looks down), and clears it
  */
-export function Touch_GetLookDelta() {
+export function Touch_GetLookDelta(): { yaw: number; pitch: number } {
   _lookDelta.yaw = lookYaw;
   _lookDelta.pitch = lookPitch;
   lookYaw = 0;
@@ -2175,7 +2366,7 @@ export function Touch_GetLookDelta() {
 }
 
 /** Show menu touch overlay (and the Back / keyboard bar) */
-export function Touch_ShowMenu() {
+export function Touch_ShowMenu(): void {
   if (!initialized || !menuOverlay) return;
 
   menuOverlay.style.display = "block";
@@ -2184,7 +2375,7 @@ export function Touch_ShowMenu() {
 }
 
 /** Hide menu touch overlay */
-export function Touch_HideMenu() {
+export function Touch_HideMenu(): void {
   if (!initialized || !menuOverlay) return;
 
   menuOverlay.style.display = "none";
@@ -2195,19 +2386,19 @@ export function Touch_HideMenu() {
  * True while the menu overlay is up, so menu input comes from taps
  * (menu.ts sizes and confirms its rows for fingers then)
  */
-export function Touch_MenuShown() {
+export function Touch_MenuShown(): boolean {
   return menuShown;
 }
 
 // Touch_ShowSysBar / Touch_HideSysBar
 //
 // The Back / keyboard bar on its own, for the console and chat
-export function Touch_ShowSysBar() {
+export function Touch_ShowSysBar(): void {
   if (!initialized || !sysBar) return;
   sysBar.style.display = "flex";
 }
 
-export function Touch_HideSysBar() {
+export function Touch_HideSysBar(): void {
   if (!initialized || !sysBar) return;
   sysBar.style.display = "none";
   Touch_HideKeyboard();
@@ -2219,7 +2410,10 @@ export function Touch_HideSysBar() {
  * relative to the element returned by getSurface (the canvas the menu is drawn
  * into); the last argument says the tap came from a finger
  */
-export function Touch_SetMenuCallback(callback, getSurface) {
+export function Touch_SetMenuCallback(
+  callback: MenuTouchCallback | null,
+  getSurface?: (() => HTMLElement | null) | null,
+): void {
   menuTouchCallback = callback;
   menuSurfaceGetter = getSurface || null;
 }
@@ -2230,7 +2424,7 @@ export function Touch_SetMenuCallback(callback, getSurface) {
 // through the functions below.
 
 /** The built-in button (hold or tap) with element id id, or null */
-function Touch_ButtonById(id) {
+function Touch_ButtonById(id: string): HoldButton | TapButton | null {
   switch (id) {
     case "touch-fire":
       return fireButton;
@@ -2246,7 +2440,7 @@ function Touch_ButtonById(id) {
   return null;
 }
 
-function onCustomTouchStart(b, e) {
+function onCustomTouchStart(b: CustomButton, e: TouchEvent): void {
   e.preventDefault();
   if (!enabled || editing) return;
   S_UnlockAudio();
@@ -2262,7 +2456,7 @@ function onCustomTouchStart(b, e) {
   }
 }
 
-function onCustomTouchEnd(b, e) {
+function onCustomTouchEnd(b: CustomButton, e: TouchEvent): void {
   e.preventDefault();
   for (const touch of e.changedTouches) b.touches.delete(touch.identifier);
   if (b.touches.size === 0) Touch_ReleaseCustom(b);
@@ -2270,7 +2464,7 @@ function onCustomTouchEnd(b, e) {
 }
 
 /** Lets go of a custom button: runs its -command if it was held */
-function Touch_ReleaseCustom(b) {
+function Touch_ReleaseCustom(b: CustomButton): void {
   b.touches.clear();
   if (b.el !== null) b.el.style.background = "rgba(0, 0, 0, 0.25)";
   if (!b.held) return;
@@ -2283,19 +2477,19 @@ function Touch_ReleaseCustom(b) {
  * label and the commands it runs. A button whose command changed lets go
  * first, so a +command is never left down.
  */
-function Touch_SyncCustom() {
+function Touch_SyncCustom(): void {
   if (overlay === null) return;
   const custom = TL_Active().custom;
 
   while (customButtons.length > custom.length) {
-    const b = customButtons.pop();
+    const b = customButtons.pop()!; // (the loop condition: not empty)
     Touch_ReleaseCustom(b);
     b.el.remove();
   }
 
   while (customButtons.length < custom.length) {
     const i = customButtons.length;
-    const b = {
+    const b: CustomButton = {
       id: "touch-custom-" + (i + 1),
       el: makeDiv("touch-custom-" + (i + 1), BUTTON_CSS),
       key: TL_CUSTOM_KEY_BASE + i + 1,
@@ -2336,21 +2530,21 @@ function Touch_SyncCustom() {
 }
 
 /** Lays the controls out again now (the layout editor, after a change) */
-export function Touch_Relayout() {
+export function Touch_Relayout(): void {
   Touch_Layout();
 }
 
 /** True once the touch controls exist (the layout editor needs them) */
-export function Touch_IsInitialized() {
+export function Touch_IsInitialized(): boolean {
   return initialized;
 }
 
 /** touch_size as Touch_Layout uses it, and whether the layout is mirrored */
-export function Touch_LayoutScale() {
+export function Touch_LayoutScale(): number {
   return Math.min(Math.max(touch_size.value || 1, 0.5), 2);
 }
 
-export function Touch_LayoutMirrored() {
+export function Touch_LayoutMirrored(): boolean {
   return touch_lefthanded.value !== 0;
 }
 
@@ -2360,7 +2554,10 @@ export function Touch_LayoutMirrored() {
  * cy. The layout editor drags from here, so a lifted button doesn't jump
  * down when picked up. Returns out.
  */
-export function Touch_ShownButton(id, out) {
+export function Touch_ShownButton(
+  id: string,
+  out: ButtonState,
+): ButtonState {
   TL_Button(id, out);
   if (TL_AtDefault(id, out.cx, out.cy)) {
     out.cy += defaultLift / Touch_LayoutScale();
@@ -2373,7 +2570,7 @@ export function Touch_ShownButton(id, out) {
  * included, and let go of anything held. The controls take no input while it
  * is open. On close the overlay goes back to what Touch_Enable/Disable set.
  */
-export function Touch_SetEditing(on) {
+export function Touch_SetEditing(on: boolean): void {
   if (!initialized || editing === on) return;
   editing = on;
   Touch_ReleaseButtons();
@@ -2385,7 +2582,7 @@ export function Touch_SetEditing(on) {
  * The buttons the layout editor can pick, as { id, el, custom } (custom: the
  * index in the profile's custom list, or -1). Fills and returns out.
  */
-export function Touch_EditTargets(out) {
+export function Touch_EditTargets(out: EditTarget[]): EditTarget[] {
   out.length = 0;
   for (const b of barButtons) out.push({ id: b.id, el: b.el, custom: -1 });
   for (const d of TL_MOVABLE) {

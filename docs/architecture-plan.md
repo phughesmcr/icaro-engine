@@ -430,8 +430,7 @@ Precedents the typing steps follow (each PR body lists its own):
   PR body. Two sessions that need each other's files are ordered: one merges
   first and the other merges `dev` into its branch.
 - **Vendored libraries** with no usable types get a small `.d.ts` next to their
-  user (`libopenmpt.d.ts`, `zipjs.d.ts`, #398). `touch.ts` (nipplejs) will need
-  the same.
+  user (`libopenmpt.d.ts`, `zipjs.d.ts`, #398, `nipplejs.d.ts`).
 - **Bench noise.** With five sessions on one machine, timings come from
   interleaved A/B runs against an `origin/dev` export. Single cold samples
   (`load1`, `first`) swing more than 5%; the gate uses medians or geomeans.
