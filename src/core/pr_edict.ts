@@ -1,4 +1,3 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/pr_edict.c -- entity dictionary
 
 import { Sys_Error } from "../platform/sys.ts";
@@ -28,6 +27,7 @@ import {
   MAX_PARMS,
   PROG_VERSION,
 } from "./pr_comp.ts";
+import type { ProgsProfile } from "./game_module.ts";
 import {
   ED_GrowEdicts,
   EDICT_NUM,
@@ -55,7 +55,7 @@ import { parse_state } from "./parse_state.ts";
 const MAX_FIELD_LEN = 64;
 const GEFV_CACHESIZE = 2;
 
-const gefvCache = [
+const gefvCache: { pcache: ddef_t | null; field: string }[] = [
   { pcache: null, field: "" },
   { pcache: null, field: "" },
 ];
@@ -84,14 +84,14 @@ const SPAWNFLAG_NOT_DEATHMATCH = 2048;
 const MOVETYPE_STEP = 4;
 
 // deathmatch cvar reference (stub)
-let deathmatch = { value: 0 };
+let deathmatch: { value: number } = { value: 0 };
 
-export function PR_SetDeathmatch(dm) {
+export function PR_SetDeathmatch(dm: { value: number }): void {
   deathmatch = dm;
 }
 
 /** Sets everything to NULL */
-export function ED_ClearEdict(e) {
+export function ED_ClearEdict(e: edict_t): void {
   e.clearFields();
   e.free = false;
 }
@@ -107,8 +107,8 @@ export const pr_extfields = { alpha: -1, scale: -1 };
  * instead of being removed and recreated, which can cause interpolated
  * angles and bad trails.
  */
-export function ED_Alloc() {
-  let i;
+export function ED_Alloc(): edict_t {
+  let i: number;
 
   // skip clients + world entity
   for (
@@ -144,7 +144,7 @@ export function ED_Alloc() {
 }
 
 /** Marks the edict as free */
-export function ED_Free(ed) {
+export function ED_Free(ed: edict_t): void {
   server_context.SV_UnlinkEdict(ed); // unlink from world bsp
 
   ed.free = true;
@@ -169,9 +169,9 @@ export function ED_Free(ed) {
   ed.freetime = server_context.sv.time;
 }
 
-export function ED_GlobalAtOfs(ofs) {
-  for (let i = 0; i < qcvm.progs.numglobaldefs; i++) {
-    const def = qcvm.pr_globaldefs[i];
+export function ED_GlobalAtOfs(ofs: number): ddef_t | null {
+  for (let i = 0; i < qcvm.progs!.numglobaldefs; i++) {
+    const def = qcvm.pr_globaldefs![i];
     if (def.ofs === ofs) {
       return def;
     }
@@ -180,12 +180,12 @@ export function ED_GlobalAtOfs(ofs) {
   return null;
 }
 
-export function ED_FieldAtOfs(ofs) {
+export function ED_FieldAtOfs(ofs: number): ddef_t | null {
   // Deviation from id's C, which started at 0: fielddef 0 is the null def
   // with ofs 0, so .modelindex (also ofs 0) was never found. Ironwail
   // commit fe459b4 starts at 1.
-  for (let i = 1; i < qcvm.progs.numfielddefs; i++) {
-    const def = qcvm.pr_fielddefs[i];
+  for (let i = 1; i < qcvm.progs!.numfielddefs; i++) {
+    const def = qcvm.pr_fielddefs![i];
     if (def.ofs === ofs) {
       return def;
     }
@@ -199,12 +199,21 @@ export function ED_FieldAtOfs(ofs) {
 // def winning as in the scan, and the index is rebuilt when PR_LoadProgs
 // swaps the table. (Without it every entity key and spawn function paid a
 // scan of the whole table, building a string per def.)
-let fieldIndex = null, fieldIndexDefs = null, fieldIndexCount = 0;
-let globalIndex = null, globalIndexDefs = null, globalIndexCount = 0;
-let functionIndex = null, functionIndexDefs = null, functionIndexCount = 0;
+let fieldIndex: Map<string, number> | null = null,
+  fieldIndexDefs: ddef_t[] | null = null,
+  fieldIndexCount = 0;
+let globalIndex: Map<string, number> | null = null,
+  globalIndexDefs: ddef_t[] | null = null,
+  globalIndexCount = 0;
+let functionIndex: Map<string, number> | null = null,
+  functionIndexDefs: dfunction_t[] | null = null,
+  functionIndexCount = 0;
 
-function ED_BuildIndex(defs, count) {
-  const index = new Map();
+function ED_BuildIndex(
+  defs: readonly { s_name: number }[],
+  count: number,
+): Map<string, number> {
+  const index = new Map<string, number>();
   for (let i = 0; i < count; i++) {
     const name = PR_GetString(defs[i].s_name);
     if (!index.has(name)) {
@@ -215,59 +224,71 @@ function ED_BuildIndex(defs, count) {
   return index;
 }
 
-export function ED_FindField(name) {
+export function ED_FindField(name: string): ddef_t | null {
   if (
     fieldIndex === null || fieldIndexDefs !== qcvm.pr_fielddefs ||
-    fieldIndexCount !== qcvm.progs.numfielddefs
+    fieldIndexCount !== qcvm.progs!.numfielddefs
   ) {
-    fieldIndex = ED_BuildIndex(qcvm.pr_fielddefs, qcvm.progs.numfielddefs);
+    fieldIndex = ED_BuildIndex(qcvm.pr_fielddefs!, qcvm.progs!.numfielddefs);
     fieldIndexDefs = qcvm.pr_fielddefs;
-    fieldIndexCount = qcvm.progs.numfielddefs;
+    fieldIndexCount = qcvm.progs!.numfielddefs;
   }
 
   const i = fieldIndex.get(name);
-  return i !== undefined ? qcvm.pr_fielddefs[i] : null;
+  return i !== undefined ? qcvm.pr_fielddefs![i] : null;
 }
 
-export function ED_FindGlobal(name) {
+export function ED_FindGlobal(name: string): ddef_t | null {
   if (
     globalIndex === null || globalIndexDefs !== qcvm.pr_globaldefs ||
-    globalIndexCount !== qcvm.progs.numglobaldefs
+    globalIndexCount !== qcvm.progs!.numglobaldefs
   ) {
-    globalIndex = ED_BuildIndex(qcvm.pr_globaldefs, qcvm.progs.numglobaldefs);
+    globalIndex = ED_BuildIndex(qcvm.pr_globaldefs!, qcvm.progs!.numglobaldefs);
     globalIndexDefs = qcvm.pr_globaldefs;
-    globalIndexCount = qcvm.progs.numglobaldefs;
+    globalIndexCount = qcvm.progs!.numglobaldefs;
   }
 
   const i = globalIndex.get(name);
-  return i !== undefined ? qcvm.pr_globaldefs[i] : null;
+  return i !== undefined ? qcvm.pr_globaldefs![i] : null;
 }
 
 /** Not in the C: the index of the function in pr_functions, or -1. */
-function ED_FindFunctionIndex(name) {
+function ED_FindFunctionIndex(name: string): number {
   if (
     functionIndex === null || functionIndexDefs !== qcvm.pr_functions ||
-    functionIndexCount !== qcvm.progs.numfunctions
+    functionIndexCount !== qcvm.progs!.numfunctions
   ) {
-    functionIndex = ED_BuildIndex(qcvm.pr_functions, qcvm.progs.numfunctions);
+    functionIndex = ED_BuildIndex(qcvm.pr_functions!, qcvm.progs!.numfunctions);
     functionIndexDefs = qcvm.pr_functions;
-    functionIndexCount = qcvm.progs.numfunctions;
+    functionIndexCount = qcvm.progs!.numfunctions;
   }
 
   const i = functionIndex.get(name);
   return i !== undefined ? i : -1;
 }
 
-export function ED_FindFunction(name) {
+export function ED_FindFunction(name: string): dfunction_t | null {
   const i = ED_FindFunctionIndex(name);
-  return i >= 0 ? qcvm.pr_functions[i] : null;
+  return i >= 0 ? qcvm.pr_functions![i] : null;
 }
 
 // GetEdictFieldValue
 let gefvCache_rep = 0;
 
-export function GetEdictFieldValue(ed, field) {
-  let def = null;
+/**
+ * GetEdictFieldValue's result. C returns an eval_t * into the edict's fields;
+ * here it is the edict's field accessor and the field's offset in it.
+ */
+export interface eval_ptr_t {
+  accessor: EdictFieldAccessor;
+  ofs: number;
+}
+
+export function GetEdictFieldValue(
+  ed: edict_t,
+  field: string,
+): eval_ptr_t | null {
+  let def: ddef_t | null = null;
 
   for (let i = 0; i < GEFV_CACHESIZE; i++) {
     if (field === gefvCache[i].field) {
@@ -295,7 +316,11 @@ export function GetEdictFieldValue(ed, field) {
 }
 
 /** Returns a string describing *data in a type specific manner */
-export function PR_ValueString(type, accessor, ofs) {
+export function PR_ValueString(
+  type: number,
+  accessor: EdictFieldAccessor,
+  ofs: number,
+): string {
   type &= ~DEF_SAVEGLOBAL;
 
   switch (type) {
@@ -304,12 +329,12 @@ export function PR_ValueString(type, accessor, ofs) {
     case ev_entity:
       return "entity " + accessor.getInt32(ofs);
     case ev_function: {
-      const f = qcvm.pr_functions[accessor.getInt32(ofs)];
+      const f = qcvm.pr_functions![accessor.getInt32(ofs)];
       return PR_GetString(f.s_name) + "()";
     }
 
     case ev_field: {
-      const def = ED_FieldAtOfs(accessor.getInt32(ofs));
+      const def = ED_FieldAtOfs(accessor.getInt32(ofs))!;
       return "." + PR_GetString(def.s_name);
     }
 
@@ -336,7 +361,11 @@ export function PR_ValueString(type, accessor, ofs) {
  * Returns a string describing *data in a type specific manner
  * Easier to parse than PR_ValueString
  */
-export function PR_UglyValueString(type, accessor, ofs) {
+export function PR_UglyValueString(
+  type: number,
+  accessor: EdictFieldAccessor,
+  ofs: number,
+): string {
   type &= ~DEF_SAVEGLOBAL;
 
   switch (type) {
@@ -345,12 +374,12 @@ export function PR_UglyValueString(type, accessor, ofs) {
     case ev_entity:
       return "" + accessor.getInt32(ofs);
     case ev_function: {
-      const f = qcvm.pr_functions[accessor.getInt32(ofs)];
+      const f = qcvm.pr_functions![accessor.getInt32(ofs)];
       return PR_GetString(f.s_name);
     }
 
     case ev_field: {
-      const def = ED_FieldAtOfs(accessor.getInt32(ofs));
+      const def = ED_FieldAtOfs(accessor.getInt32(ofs))!;
       return PR_GetString(def.s_name);
     }
 
@@ -372,14 +401,14 @@ export function PR_UglyValueString(type, accessor, ofs) {
  * Returns a string with a description and the contents of a global,
  * padded to 20 field width
  */
-export function PR_GlobalString(ofs) {
+export function PR_GlobalString(ofs: number): string {
   const def = ED_GlobalAtOfs(ofs);
-  let line;
+  let line: string;
 
   if (def === null) {
     line = ofs + "(???)";
   } else {
-    const s = PR_ValueString(def.type, qcvm.pr_globals, ofs);
+    const s = PR_ValueString(def.type, qcvm.pr_globals!, ofs);
     line = ofs + "(" + PR_GetString(def.s_name) + ")" + s;
   }
 
@@ -391,9 +420,9 @@ export function PR_GlobalString(ofs) {
   return line;
 }
 
-export function PR_GlobalStringNoContents(ofs) {
+export function PR_GlobalStringNoContents(ofs: number): string {
   const def = ED_GlobalAtOfs(ofs);
-  let line;
+  let line: string;
 
   if (def === null) {
     line = ofs + "(???)";
@@ -410,7 +439,7 @@ export function PR_GlobalStringNoContents(ofs) {
 }
 
 /** For debugging */
-export function ED_Print(ed) {
+export function ED_Print(ed: edict_t): void {
   if (ed.free) {
     Con_Printf("FREE\n");
     return;
@@ -418,8 +447,8 @@ export function ED_Print(ed) {
 
   Con_Printf("\nEDICT %i:\n", NUM_FOR_EDICT(ed));
 
-  for (let i = 1; i < qcvm.progs.numfielddefs; i++) {
-    const d = qcvm.pr_fielddefs[i];
+  for (let i = 1; i < qcvm.progs!.numfielddefs; i++) {
+    const d = qcvm.pr_fielddefs![i];
     const name = PR_GetString(d.s_name);
     if (name.length >= 2 && name[name.length - 2] === "_") {
       continue; // skip _x, _y, _z vars
@@ -452,7 +481,7 @@ export function ED_Print(ed) {
 }
 
 /** For savegames */
-export function ED_Write(lines, ed) {
+export function ED_Write(lines: string[], ed: edict_t): void {
   lines.push("{");
 
   if (ed.free) {
@@ -460,8 +489,8 @@ export function ED_Write(lines, ed) {
     return;
   }
 
-  for (let i = 1; i < qcvm.progs.numfielddefs; i++) {
-    const d = qcvm.pr_fielddefs[i];
+  for (let i = 1; i < qcvm.progs!.numfielddefs; i++) {
+    const d = qcvm.pr_fielddefs![i];
     const name = PR_GetString(d.s_name);
     if (name.length >= 2 && name[name.length - 2] === "_") {
       continue; // skip _x, _y, _z vars
@@ -496,12 +525,12 @@ export function ED_Write(lines, ed) {
   lines.push("}");
 }
 
-export function ED_PrintNum(ent) {
+export function ED_PrintNum(ent: number): void {
   ED_Print(EDICT_NUM(ent));
 }
 
 /** For debugging, prints a single edict */
-function ED_PrintEdict_f() {
+function ED_PrintEdict_f(): void {
   const i = parseInt(Cmd_Argv(1)) || 0;
   if (i >= server_context.sv.num_edicts) {
     Con_Printf("Bad edict number\n");
@@ -512,7 +541,7 @@ function ED_PrintEdict_f() {
 }
 
 /** For debugging, prints all the entities in the current server */
-export function ED_PrintEdicts() {
+export function ED_PrintEdicts(): void {
   Con_Printf("%i entities\n", server_context.sv.num_edicts);
   for (let i = 0; i < server_context.sv.num_edicts; i++) {
     ED_PrintNum(i);
@@ -520,7 +549,7 @@ export function ED_PrintEdicts() {
 }
 
 /** For debugging */
-export function ED_Count() {
+export function ED_Count(): void {
   let active = 0, models = 0, solid = 0, step = 0;
 
   for (let i = 0; i < server_context.sv.num_edicts; i++) {
@@ -551,11 +580,11 @@ export function ED_Count() {
 //
 // FIXME: need to tag constants, doesn't really work
 
-export function ED_WriteGlobals(lines) {
+export function ED_WriteGlobals(lines: string[]): void {
   lines.push("{");
 
-  for (let i = 0; i < qcvm.progs.numglobaldefs; i++) {
-    const def = qcvm.pr_globaldefs[i];
+  for (let i = 0; i < qcvm.progs!.numglobaldefs; i++) {
+    const def = qcvm.pr_globaldefs![i];
     let type = def.type;
 
     if (!(def.type & DEF_SAVEGLOBAL)) {
@@ -569,7 +598,7 @@ export function ED_WriteGlobals(lines) {
 
     const name = PR_GetString(def.s_name);
     lines.push(
-      '"' + name + '" "' + PR_UglyValueString(type, qcvm.pr_globals, def.ofs) +
+      '"' + name + '" "' + PR_UglyValueString(type, qcvm.pr_globals!, def.ofs) +
         '"',
     );
   }
@@ -581,7 +610,7 @@ export function ED_WriteGlobals(lines) {
  * Returns the text after the closing brace, as Ironwail's does (id's returns
  * nothing; Host_Loadgame_f needs it to go on to the edicts).
  */
-export function ED_ParseGlobals(data) {
+export function ED_ParseGlobals(data: string | null): string | null {
   while (true) {
     // parse key
     data = COM_Parse(data);
@@ -610,7 +639,7 @@ export function ED_ParseGlobals(data) {
       continue;
     }
 
-    if (!ED_ParseEpair(qcvm.pr_globals, key, parse_state.com_token)) {
+    if (!ED_ParseEpair(qcvm.pr_globals!, key, parse_state.com_token)) {
       PR_HostError("ED_ParseGlobals: parse error"); // Host_Error as in id
     }
   }
@@ -622,9 +651,9 @@ export function ED_ParseGlobals(data) {
  * Returns an offset into the string table for a newly allocated string.
  * Handles backslash-n escape sequences.
  */
-export function ED_NewString(string) {
+export function ED_NewString(string: string): number {
   // Use array + join() instead of string concatenation to avoid O(n²) allocations
-  const chars = [];
+  const chars: string[] = [];
 
   for (let i = 0; i < string.length; i++) {
     if (string[i] === "\\" && i < string.length - 1) {
@@ -646,7 +675,11 @@ export function ED_NewString(string) {
  * Can parse either fields or globals
  * returns false if error
  */
-export function ED_ParseEpair(accessor, key, s) {
+export function ED_ParseEpair(
+  accessor: EdictFieldAccessor,
+  key: ddef_t,
+  s: string,
+): boolean {
   const ofs = key.ofs;
 
   switch (key.type & ~DEF_SAVEGLOBAL) {
@@ -678,7 +711,7 @@ export function ED_ParseEpair(accessor, key, s) {
         return false;
       }
 
-      accessor.setInt32(ofs, qcvm.pr_globals_int[def.ofs]);
+      accessor.setInt32(ofs, qcvm.pr_globals_int![def.ofs]);
       break;
     }
 
@@ -705,7 +738,10 @@ export function ED_ParseEpair(accessor, key, s) {
  * ed should be a properly initialized empty edict.
  * Used for initial level load and for savegames.
  */
-export function ED_ParseEdict(data, ent) {
+export function ED_ParseEdict(
+  data: string | null,
+  ent: edict_t,
+): string | null {
   let init = false;
 
   // clear it
@@ -802,8 +838,8 @@ export function ED_ParseEdict(data, ent) {
  * Used for both fresh maps and savegame loads. A fresh map would also need
  * to call ED_CallSpawnFunctions () to let the objects initialize themselves.
  */
-export function ED_LoadFromFile(data) {
-  let ent = null;
+export function ED_LoadFromFile(data: string | null): void {
+  let ent: edict_t | null = null;
   let inhibit = 0;
   const current_skill = server_context.current_skill;
   qcvm.pr_global_struct.time = server_context.sv.time;
@@ -888,7 +924,7 @@ export function ED_LoadFromFile(data) {
 }
 
 /** Loads progs.dat from the provided ArrayBuffer */
-export function PR_LoadProgs(fileData) {
+export function PR_LoadProgs(fileData: ArrayBuffer | null): void {
   // flush the non-C variable lookup cache
   for (let i = 0; i < GEFV_CACHESIZE; i++) {
     gefvCache[i].field = "";
@@ -973,7 +1009,7 @@ export function PR_LoadProgs(fileData) {
   qcvm.pr_string_temp_ofs = header.numstrings;
 
   // Parse statements
-  const statements = [];
+  const statements: dstatement_t[] = [];
   offset = header.ofs_statements;
   for (let i = 0; i < header.numstatements; i++) {
     const st = new dstatement_t();
@@ -991,7 +1027,7 @@ export function PR_LoadProgs(fileData) {
   PR_SetStatements(statements);
 
   // Parse functions
-  const functions = [];
+  const functions: dfunction_t[] = [];
   offset = header.ofs_functions;
   for (let i = 0; i < header.numfunctions; i++) {
     const f = new dfunction_t();
@@ -1025,7 +1061,7 @@ export function PR_LoadProgs(fileData) {
   }
 
   // Parse globaldefs
-  const globaldefs = [];
+  const globaldefs: ddef_t[] = [];
   offset = header.ofs_globaldefs;
   for (let i = 0; i < header.numglobaldefs; i++) {
     const def = new ddef_t();
@@ -1041,7 +1077,7 @@ export function PR_LoadProgs(fileData) {
   qcvm.pr_globaldefs = globaldefs;
 
   // Parse fielddefs
-  const fielddefs = [];
+  const fielddefs: ddef_t[] = [];
   offset = header.ofs_fielddefs;
   for (let i = 0; i < header.numfielddefs; i++) {
     const def = new ddef_t();
@@ -1104,10 +1140,10 @@ export function PR_LoadProgs(fileData) {
 }
 
 /** Ironwail pr_edict.c */
-function PR_HasGlobal(name, value) {
+function PR_HasGlobal(name: string, value: number): boolean {
   const g = ED_FindGlobal(name);
   return g !== null && (g.type & ~DEF_SAVEGLOBAL) === ev_float &&
-    qcvm.pr_globals.getFloat(g.ofs) === value;
+    qcvm.pr_globals!.getFloat(g.ofs) === value;
 }
 
 /**
@@ -1116,7 +1152,7 @@ function PR_HasGlobal(name, value) {
  * depending on the result, in order to avoid conflicts (e.g. Arcane Dimensions
  * uses bit 32 for its explosions)
  */
-export function PR_FindSupportedEffects() {
+export function PR_FindSupportedEffects(): number {
   const quad = pr_profile.qexQuadLight;
   const penta = pr_profile.qexPentaLight;
   const candle = pr_profile.qexCandleLight;
@@ -1126,15 +1162,15 @@ export function PR_FindSupportedEffects() {
   return isqex ? -1 : -1 & ~(quad | penta | candle);
 }
 
-function PR_Profile_f() {
+function PR_Profile_f(): void {
   let num = 0;
 
   do {
     let max = 0;
-    let best = null;
+    let best: dfunction_t | null = null;
 
-    for (let i = 0; i < qcvm.progs.numfunctions; i++) {
-      const f = qcvm.pr_functions[i];
+    for (let i = 0; i < qcvm.progs!.numfunctions; i++) {
+      const f = qcvm.pr_functions![i];
       if (f.profile > max) {
         max = f.profile;
         best = f;
@@ -1158,9 +1194,8 @@ function PR_Profile_f() {
  * progs is the game's QuakeC profile (GameModule.progs, game_module.ts): its
  * header CRC, builtins and extension cvar. Icaro's addition to the C
  * signature, which had them at link time.
- * @param {import("./game_module.ts").ProgsProfile} progs
  */
-export function PR_Init(progs) {
+export function PR_Init(progs: ProgsProfile): void {
   pr_profile.headerCrc = progs.headerCrc;
   pr_profile.initBuiltins = progs.initBuiltins;
   pr_profile.initProgsBuiltins = progs.initProgsBuiltins;
@@ -1202,8 +1237,11 @@ export function PR_Init(progs) {
  * Called by server init (not in original C - we need this because
  * JS doesn't have pointer arithmetic over a flat memory block).
  */
-export function PR_AllocEdicts(maxEdicts, entityfields) {
-  const edicts = [];
+export function PR_AllocEdicts(
+  maxEdicts: number,
+  entityfields: number,
+): edict_t[] {
+  const edicts: edict_t[] = [];
   for (let i = 0; i < maxEdicts; i++) {
     edicts.push(new edict_t(i, entityfields));
   }

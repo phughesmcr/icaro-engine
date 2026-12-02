@@ -1,4 +1,3 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/pr_exec.c -- QuakeC bytecode interpreter
 
 import { Con_Printf } from "./common.ts";
@@ -19,6 +18,7 @@ import {
   OP_STORE_F,
   OP_STORE_FNC,
 } from "./pr_comp.ts";
+import type { dfunction_t, dstatement_t } from "./pr_comp.ts";
 import { qcvm } from "./progs_state.ts";
 import { server_context } from "./server_context.ts";
 // Deliberate deviation from id (32 and 2048): Ironwail/QuakeSpasm's limits
@@ -26,7 +26,13 @@ import { server_context } from "./server_context.ts";
 const MAX_STACK_DEPTH = 1024;
 const LOCALSTACK_SIZE = 16384;
 
-const pr_stack = new Array(MAX_STACK_DEPTH);
+/** prstack_t: a caller's statement and function, saved by PR_EnterFunction */
+interface prstack_t {
+  s: number;
+  f: dfunction_t | null;
+}
+
+const pr_stack: prstack_t[] = new Array(MAX_STACK_DEPTH);
 for (let i = 0; i < MAX_STACK_DEPTH; i++) {
   pr_stack[i] = { s: 0, f: null };
 }
@@ -109,7 +115,7 @@ const pr_opnames = [
   "BITOR",
 ];
 
-export function PR_PrintStatement(s) {
+export function PR_PrintStatement(s: dstatement_t): void {
   let line = "";
 
   if (s.op < pr_opnames.length) {
@@ -145,7 +151,7 @@ export function PR_PrintStatement(s) {
  * strcmp() for OP_NE_S. C only guarantees the sign of the result, so this
  * returns -1, 0 or 1 from the first differing byte.
  */
-export function PR_strcmp(a, b) {
+export function PR_strcmp(a: string, b: string): number {
   const n = Math.min(a.length, b.length);
   for (let i = 0; i < n; i++) {
     const d = a.charCodeAt(i) - b.charCodeAt(i);
@@ -160,7 +166,7 @@ export function PR_strcmp(a, b) {
   return a.length < b.length ? -1 : 1;
 }
 
-export function PR_StackTrace() {
+export function PR_StackTrace(): void {
   if (pr_depth === 0) {
     Con_Printf("<NO STACK>\n");
     return;
@@ -180,14 +186,14 @@ export function PR_StackTrace() {
 }
 
 /** Aborts the currently executing function */
-export function PR_RunError(error, ...args) {
+export function PR_RunError(error: string, ...args: unknown[]): never {
   let message = error;
   // Simple sprintf-like formatting
   for (const arg of args) {
     message = message.replace(/%[disf]/, String(arg));
   }
 
-  PR_PrintStatement(qcvm.pr_statements[qcvm.pr_xstatement]);
+  PR_PrintStatement(qcvm.pr_statements![qcvm.pr_xstatement]);
   PR_StackTrace();
   Con_Printf("%s\n", message);
 
@@ -201,7 +207,7 @@ export function PR_RunError(error, ...args) {
 // The interpretation main loop
 
 /** Returns the new program statement counter */
-export function PR_EnterFunction(f) {
+export function PR_EnterFunction(f: dfunction_t): number {
   pr_stack[pr_depth].s = qcvm.pr_xstatement;
   pr_stack[pr_depth].f = qcvm.pr_xfunction;
   pr_depth++;
@@ -216,7 +222,7 @@ export function PR_EnterFunction(f) {
     PR_RunError("PR_ExecuteProgram: locals stack overflow\n");
   }
 
-  const gi = qcvm.pr_globals_int;
+  const gi = qcvm.pr_globals_int!;
   for (let i = 0; i < c; i++) {
     localstack[localstack_used + i] = gi[f.parm_start + i];
   }
@@ -235,21 +241,21 @@ export function PR_EnterFunction(f) {
   return f.first_statement - 1; // offset the s++
 }
 
-export function PR_LeaveFunction() {
+export function PR_LeaveFunction(): number {
   // id has Sys_Error; Host_Error is Ironwail's (deliberate deviation)
   if (pr_depth <= 0) {
     PR_HostError("prog stack underflow");
   }
 
   // restore locals from the stack
-  const xf = qcvm.pr_xfunction;
+  const xf = qcvm.pr_xfunction!;
   const c = xf.locals;
   localstack_used -= c;
   if (localstack_used < 0) {
     PR_RunError("PR_ExecuteProgram: locals stack underflow\n");
   }
 
-  const gi = qcvm.pr_globals_int;
+  const gi = qcvm.pr_globals_int!;
   const parm_start = xf.parm_start;
   for (let i = 0; i < c; i++) {
     gi[parm_start + i] = localstack[localstack_used + i];
@@ -274,7 +280,7 @@ export function PR_LeaveFunction() {
  * writes pr_xstatement only where something reads it (a call, an error, this
  * check), so its catch block stores the counter before running the check.
  */
-export function PR_ExecuteProgram(fnum) {
+export function PR_ExecuteProgram(fnum: number): void {
   PR_ExecuteProgram_Loop(fnum);
 }
 
@@ -283,13 +289,13 @@ export function PR_ExecuteProgram(fnum) {
  * opcode with an edict number outside sv.edicts, abort it with PR_RunError.
  * Any other TypeError (from a builtin, say) is left for the caller to rethrow.
  */
-function PR_CheckBadEdict() {
-  const st = qcvm.pr_statements[qcvm.pr_xstatement];
+function PR_CheckBadEdict(): void {
+  const st = qcvm.pr_statements![qcvm.pr_xstatement];
   if (st === undefined) {
     return;
   }
 
-  let n;
+  let n: number;
   switch (st.op) {
     case 30: // OP_ADDRESS
     case 24: // OP_LOAD_F
@@ -298,7 +304,7 @@ function PR_CheckBadEdict() {
     case 27: // OP_LOAD_ENT
     case 26: // OP_LOAD_S
     case 29: // OP_LOAD_FNC
-      n = qcvm.pr_globals_int[st.a];
+      n = qcvm.pr_globals_int![st.a];
       break;
 
     case 37: // OP_STOREP_F
@@ -307,7 +313,7 @@ function PR_CheckBadEdict() {
     case 41: // OP_STOREP_FLD
     case 39: // OP_STOREP_S
     case 42: // OP_STOREP_FNC
-      n = (qcvm.pr_globals_int[st.b] >> 16) & 0xFFFF;
+      n = (qcvm.pr_globals_int![st.b] >> 16) & 0xFFFF;
       break;
 
     case 60: // OP_STATE
@@ -323,18 +329,18 @@ function PR_CheckBadEdict() {
   }
 }
 
-function PR_ExecuteProgram_Loop(fnum) {
-  let s;
-  let runaway;
+function PR_ExecuteProgram_Loop(fnum: number): void {
+  let s: number;
+  let runaway: number;
 
-  if (fnum === 0 || fnum >= qcvm.progs.numfunctions) {
+  if (fnum === 0 || fnum >= qcvm.progs!.numfunctions) {
     if (qcvm.pr_global_struct.self !== 0) {
       qcvm.ED_Print(PROG_TO_EDICT(qcvm.pr_global_struct.self));
     }
     PR_HostError("PR_ExecuteProgram: NULL function");
   }
 
-  const f = qcvm.pr_functions[fnum];
+  const f = qcvm.pr_functions![fnum];
 
   // Deliberate deviation from id (100000): Ironwail/QuakeSpasm's 0x1000000
   // statements before "runaway loop error", for mods with big loops
@@ -350,15 +356,15 @@ function PR_ExecuteProgram_Loop(fnum) {
   // None of these change while a program runs: PR_LoadProgs and
   // SV_SpawnServer, which replace them, can't run from QuakeC. pr_trace and
   // pr_xfunction can, so trace and xf are re-read where they may change.
-  const gf = qcvm.pr_globals_float;
-  const gi = qcvm.pr_globals_int;
-  const code = qcvm.pr_code;
+  const gf = qcvm.pr_globals_float!;
+  const gi = qcvm.pr_globals_int!;
+  const code = qcvm.pr_code!;
   const pr_global_struct = qcvm.pr_global_struct;
-  const pr_functions = qcvm.pr_functions;
-  const pr_builtins = qcvm.pr_builtins;
+  const pr_functions = qcvm.pr_functions!;
+  const pr_builtins = qcvm.pr_builtins!;
   const pr_numbuiltins = qcvm.pr_numbuiltins;
   const sv = server_context.sv;
-  let xf = qcvm.pr_xfunction; // pr_xfunction, which only PR_EnterFunction and PR_LeaveFunction change
+  let xf = qcvm.pr_xfunction!; // pr_xfunction, which only PR_EnterFunction and PR_LeaveFunction change
   // pr_trace, which only the traceon and traceoff builtins change (and a
   // nested PR_ExecuteProgram, which clears it), so it's re-read after a builtin
   let trace = false;
@@ -383,7 +389,7 @@ function PR_ExecuteProgram_Loop(fnum) {
 
       if (trace) {
         qcvm.pr_xstatement = s;
-        PR_PrintStatement(qcvm.pr_statements[s]);
+        PR_PrintStatement(qcvm.pr_statements![s]);
       }
 
       // The case labels are integer literals, not the OP_ constants, so V8
@@ -468,7 +474,7 @@ function PR_ExecuteProgram_Loop(fnum) {
             0;
           break;
         case 46: // OP_NOT_S
-          gf[stC] = (gi[stA] === 0 || qcvm.pr_strings_data[gi[stA]] === 0) ?
+          gf[stC] = (gi[stA] === 0 || qcvm.pr_strings_data![gi[stA]] === 0) ?
             1 :
             0;
           break;
@@ -645,7 +651,7 @@ function PR_ExecuteProgram_Loop(fnum) {
           }
 
           s = PR_EnterFunction(newf);
-          xf = qcvm.pr_xfunction;
+          xf = qcvm.pr_xfunction!;
           break;
         }
 
@@ -659,7 +665,7 @@ function PR_ExecuteProgram_Loop(fnum) {
           if (pr_depth === exitdepth) {
             return; // all done
           }
-          xf = qcvm.pr_xfunction;
+          xf = qcvm.pr_xfunction!;
           break;
 
         case 60: { // OP_STATE
