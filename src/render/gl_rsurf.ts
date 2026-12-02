@@ -3812,6 +3812,10 @@ export function R_UpdateWaterBatches(): void {
       GL_WaterAlphaForSurface(batch.surf),
     );
     if (batch.mesh.material !== material) batch.mesh.material = material;
+    // A translucent batch draws its instances back to front, as the old
+    // per-surface meshes were sorted: the layers write depth, so a near face
+    // drawn first would hide the far one. An opaque batch skips the sort.
+    batch.mesh.sortObjects = material.transparent;
   }
 }
 

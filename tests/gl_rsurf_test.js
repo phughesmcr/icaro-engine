@@ -1140,12 +1140,14 @@ Deno.test("world liquids draw as batches whose material follows the alpha cvars"
     gl_rsurf.R_UpdateWaterBatches();
     assertEqual(water.material.transparent, true, "r_wateralpha 0.5");
     assertEqual(water.material.opacity, 0.5, "water opacity");
+    assertEqual(water.sortObjects, true, "translucent layers sort");
     assertEqual(lava.material.opacity, 0.25, "r_lavaalpha 0.25");
     const translucent = water.material;
 
     gl_rmain.r_wateralpha.value = 1;
     gl_rsurf.R_UpdateWaterBatches();
     assertEqual(water.material.transparent, false, "r_wateralpha 1");
+    assertEqual(water.sortObjects, false, "opaque batch skips the sort");
     gl_rmain.r_wateralpha.value = 0.5;
     gl_rsurf.R_UpdateWaterBatches();
     assertEqual(water.material, translucent, "the cached material is reused");

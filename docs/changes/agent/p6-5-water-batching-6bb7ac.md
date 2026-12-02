@@ -4,13 +4,13 @@
   each, in a `quake_water` group beside `quake_world` so the `build_bench` hash
   is unchanged. PVS visibility drives them like the other world batches, and
   `R_UpdateWaterBatches` picks each batch's material from the liquid alpha cvars
-  once a frame. Brush-entity water still uses one `Mesh` per surface through
-  `EmitWaterPolysQuake`. On `lqdm4` at low-end the frame median falls about
-  1.2–2 ms (WebGPU 7.6 to 5.7 ms, WebGL2 9.7 to 8.5 on the spin path), and its
-  meshes fall from 171 to 75. World water no longer allocates geometry per
-  surface. The warp had already moved to the GPU before this step. Deliberate
-  deviation: the batches are FrontSide with the world's winding, so a paired
-  water face is blended once, as GLQuake's facing test does, where the old
-  per-surface `DoubleSide` meshes blended it twice at alpha below 1. Left for
-  6.6 and 6.7: sky is still unbatched, and on WebGPU each visible water instance
-  is still its own sub-draw.
+  once a frame; a translucent batch sorts its instances back to front. Brush-
+  entity water still uses one `Mesh` per surface through `EmitWaterPolysQuake`.
+  On `lqdm4` at low-end the frame time falls 1.2–1.5 ms on the best of ten runs
+  (1.4–2.0 ms at the lower quartile) on both backends, and its meshes fall from
+  171 to 75; `lq_e1m1`, which has few liquid surfaces, is within the noise. The
+  warp had already moved to the GPU before this step, so the per-frame geometry
+  rebuild the plan describes no longer existed. Left for 6.6 and 6.7: sky is
+  still unbatched, and on WebGPU each visible water instance is still its own
+  sub-draw (`lqdm4` draw calls rose from 4445 to 4779 there; they fell from 309
+  to 218 on WebGL2).
