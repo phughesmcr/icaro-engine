@@ -41,12 +41,13 @@ QuakeWorld-style client prediction.
 - `docs/`: design notes and snapshots (`docs/README.md` indexes them; verify
   claims against current code).
 - `tools/`: offline helpers and `tools/bench/` headless Deno benchmarks (only
-  `tools/fetch_data.js` and `tools/layer_graph.js` are linted/type-checked in
-  CI). `tools/layer_graph.js` enforces the platform/core/render/game layer plan
-  (`docs/architecture-plan.md`), deriving `src/` layers from directory paths (a
-  new `server/` file needs a row in `LAYERS`). Benchmark checksums in
-  `server_bench.js`, `build_bench.js`, `model_bench.js`, and `net_bench.js` must
-  not change unless behaviour intentionally changes.
+  `tools/fetch_data.js`, `tools/layer_graph.js` and `tools/worktree_setup.js`
+  are linted/type-checked in CI). `tools/layer_graph.js` enforces the
+  platform/core/render/game layer plan (`docs/architecture-plan.md`), deriving
+  `src/` layers from directory paths (a new `server/` file needs a row in
+  `LAYERS`). Benchmark checksums in `server_bench.js`, `build_bench.js`,
+  `model_bench.js`, and `net_bench.js` must not change unless behaviour
+  intentionally changes.
 
 ## Commands
 
@@ -66,15 +67,19 @@ QuakeWorld-style client prediction.
   into gitignored `static/librequake/`.
 - `deno task serve`: Vite dev server on `http://127.0.0.1:8137/` (supports HTTP
   Range; run `npm ci` once first). `deno task dev` is the same on Vite's own
-  port, `5173`. `.claude/launch.json` defines `static`, `client-worker`
-  (`8788`), and `lobby` (`4433`, needs gitignored `server/{cert,key}.pem`).
+  port, `5173`. `.claude/launch.json` defines `static` (Vite on `8137`, or a
+  free port if it is taken), `client-worker` (`8788`), and `lobby` (`4433`,
+  needs gitignored `server/{cert,key}.pem`).
+- `deno task worktree-setup`: run once in a new worktree. Links the main
+  checkout's gitignored game data and certificates, and gives the worktree its
+  own `node_modules`. Does nothing in the main checkout.
 - `deno task client-build`: builds gitignored `cloudflare/client/dist/`.
 - `deno task agent-mcp`: stdio MCP server over `server/headless_host.js`.
 - `deno task image-check`: Docker image allowlist/smoke check (CI job 2). Keep
   Deno version pinned identically in `.tool-versions` and `server/Dockerfile`
   (`tests/deno_version_pin_test.js`).
-- Tests cover logic only; rendering, audio, and touch need a browser check. Say
-  explicitly if you didn't run one.
+- Tests cover logic only; rendering, audio, and touch need a browser check (the
+  `icaro-browser-check` skill). Say explicitly if you didn't run one.
 
 ## Compatibility and fidelity
 
@@ -147,13 +152,26 @@ QuakeWorld-style client prediction.
 - Never rebase a pushed branch: force pushes are blocked. To catch up with
   `dev`, merge `origin/dev` into the branch and push normally.
 - One PR per concern (`--base dev`), then stop. Merge only when asked in chat
-  and CI passes, using `gh pr merge <n> --merge` (always merge commits; never
-  squash, rebase, or auto-merge).
-- Leave status docs (`docs/rerelease-gaps.md`, `docs/port-review.md`, etc.)
-  alone in feature PRs to avoid merge conflicts.
-- PR body states why, findings fixed/skipped, verification (test count, lint),
-  and what was not verified. Respect disjoint file ownership across parallel
-  agents.
+  and CI passes, with the `land` skill (`gh pr merge <n> --merge`: always merge
+  commits; never squash, rebase, or auto-merge).
+- Docs ship with the change: a PR updates every doc it makes stale, status
+  sections included (`docs/audit/README.md`, a doc's status line, the
+  `docs/README.md` index, AGENTS.md, READMEs), with a **Done (#n)** note in the
+  existing style (push the number once the PR is open). When status docs
+  conflict with `dev`, merge `origin/dev` in and keep both sides' notes.
+- Before opening a PR:
+  - `git fetch origin dev`; if `origin/dev` isn't an ancestor of `HEAD`, merge
+    it in.
+  - `git diff --stat origin/dev...HEAD` and `git status`: no paks, `*.pem`,
+    `.claude/` scratch, or files another session owns.
+  - `NO_COLOR=1 deno task ci` passes; note the test count.
+- Open it with `gh pr create --base dev --body-file <unique file in $TMPDIR>`.
+  The body covers **Why** (the problem, and the reference file and function
+  restored: id's C, QuakeSpasm or Ironwail), **Changes** (each finding fixed or
+  not, with the reason), **Verification** (test count, lint/check, browser or
+  manual checks), **Not verified** (browser rendering, real phone/headset, live
+  QUIC, registered data, whichever apply) and **Left out** (files you don't own,
+  follow-ups). Report the URL and stop.
 - File renames (`.js` to `.ts`) and directory moves rewrite every importer, so
   they go in their own mechanical PR, opened only while no other agent's PR
   touches `src/`.
