@@ -66,6 +66,9 @@ Checked at `dev` `eac77a1` (2026-11-28), with the notes on findings 2 and 7 at
   item 5 under the "elite" list below. **Since (#338, #341):** the client is a
   Vite bundle and Three.js comes from npm, not `static/vendor/`. How much of
   Three.js the bundle drops wasn't measured.
+- Findings that are fully done were cut to one line each at `3ab989a`
+  (2026-12-02); `git show 3ab989a:docs/audit/client-rendering.md` has the full
+  text.
 - The others weren't rechecked.
 
 ## Verdict

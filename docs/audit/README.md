@@ -24,8 +24,10 @@ Checked at `dev` `409254d` (2026-11-28), with the notes on #337–#371 at
 
 The body is the snapshot, with a **Done** note after each item that has merged
 since. An item without one is open or wasn't rechecked. Each PR's limits are in
-its body. This status was checked by reading the code; browser results are those
-of the PRs and of `../archive/browser-check-2026-11-27.md`,
+its body. Items that are fully done were cut to one line each at `3ab989a`
+(2026-12-02); `git show 3ab989a:docs/audit/README.md` has the full text. This
+status was checked by reading the code; browser results are those of the PRs and
+of `../archive/browser-check-2026-11-27.md`,
 `../archive/browser-check-content-2026-11-27.md` and
 `../archive/browser-check-2026-11-28.md` (#315), and weren't rerun. The last ran
 at `3c2e5e0`: it covers parts of #293–#312, some only with injected, generated
@@ -366,7 +368,7 @@ days, L a week or more.
   long frames weren't tried, and two slow windows on an earlier build are
   unexplained.
 - **Done (#317, #329, #330, #337), outside the audit:** reconnect after a map
-  download retries up to 6 times, a room host waits 25 s for a joiner's hello, a
+  download gets up to 6 attempts, a room host waits 25 s for a joiner's hello, a
   disconnect cancels a connect in flight, and a failed connect no longer raises
   the loading plaque. Deno tests with fakes only; #315's dropped guest wasn't
   reproduced and its cause is unknown (follow-up 1 in
@@ -437,10 +439,11 @@ days, L a week or more.
 ### 5. Mobile
 
 - Touch, the wake lock and gamepad buttons. **Done (#247, #248, #263, #287,
-  #291, #304):** the pad's buttons and triggers have bindable key names (the
-  Keys menu can't capture them), hosting shares touch play's wake lock
-  (`src/platform/browser/wake_lock.js`), and the touch buttons stay clear of the
-  HUD. No real controller or device was tried.
+  #291):** the pad's buttons and triggers have bindable key names (the Keys menu
+  can't capture them), and the touch buttons stay clear of the HUD. Hosting
+  shares touch play's wake lock since #304
+  (`src/platform/browser/wake_lock.js`), which is only partly done (section 2).
+  No real controller or device was tried.
 
 ### 6. Three.js
 

@@ -77,6 +77,9 @@ on findings 4 and 9 at `409254d`. The rest of this file is the older snapshot.
   each protocol has its own handler table (#274). The 666 and 999 readers handle
   37 and 40 to 44. The 15 reader and Icaro's revision 1 reader don't; revision
   0, kept for old Icaro demos, reads 42 as `svc_playerinfo`.
+- Findings that are fully done were cut to one line each at `3ab989a`
+  (2026-12-02); `git show 3ab989a:docs/audit/compat-standard.md` has the full
+  text.
 - The others weren't rechecked.
 
 ## Summary

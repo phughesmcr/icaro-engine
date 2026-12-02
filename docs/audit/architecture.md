@@ -55,6 +55,8 @@ the `innerHTML` and B2 notes at `409254d`, and the A1 and B2 notes since #341 at
 - B3 and B4: no pak is tracked or deployed, so the client build's SHA-256 pin
   and the service worker's cache-first `pak0.pak` are gone (#270). The community
   maps were removed (#259). The client build also denies `static/librequake/`.
+- B1: the spike was done (#340) and the desktop host built on Electron (#341);
+  `desktop/args.js` parses its own command line.
 - L1: `THIRD_PARTY.md` was added (#257). SPDX headers and "or later" are open.
 - L2: done (#259, #270; id's artwork was replaced too, #267).
 - L3: done, but not as proposed (#264, #265, #266, #268, #270, #271). There is
@@ -62,6 +64,8 @@ the `innerHTML` and B2 notes at `409254d`, and the A1 and B2 notes since #341 at
   release from R2 into its own storage, under `static/librequake/id1`; CI fails
   on any tracked pak; and the game-room image fetches LibreQuake while building.
   See `../librequake-content.md`.
+- Findings that are fully done were cut to one line each at `3ab989a`
+  (2026-12-02); `git show 3ab989a:docs/audit/architecture.md` has the full text.
 - The other findings weren't rechecked.
 
 ## Summary
@@ -244,7 +248,8 @@ QuakeSpasm on every platform, and BYO paks (#240) are one more mount source.
 
 **Done, but not as proposed (#340, #341):** the spike's verdict was not to ship
 on Deno 2.9.8 (`../desktop-spike.md`); the desktop host is Electron
-(`desktop/`).
+(`desktop/`). Open: one command-line parser shared by web, desktop and the
+servers through the `Host` port (A4); `desktop/args.js` has its own.
 
 ### B2. No bundle step; CDN import map (Medium, M)
 
