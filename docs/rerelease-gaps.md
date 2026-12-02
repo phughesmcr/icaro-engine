@@ -35,10 +35,10 @@ claim.
 
 The findings come from four sources:
 
-- **The rerelease data.** The 2021 paks in a local `static/rerelease/`
-  (gitignored, never committed) were read with throwaway scripts. They gave map
-  versions, entity and model counts, `.lit` headers, the progs builtin tables,
-  demo protocols, and formats.
+- **The rerelease data.** The 2021 paks in a local `~/.quake/rerelease/`
+  (outside the repository, never committed) were read with throwaway scripts.
+  They gave map versions, entity and model counts, `.lit` headers, the progs
+  builtin tables, demo protocols, and formats.
 - **id's published rerelease QuakeC**
   ([id-Software/quake-rerelease-qc](https://github.com/id-Software/quake-rerelease-qc)),
   which shows what each progs calls.
@@ -119,7 +119,7 @@ a week or more.
 
 ## Headless spawn
 
-`static/rerelease/<game>/pak0.pak` was loaded on the Deno server code with a
+`~/.quake/rerelease/<game>/pak0.pak` was loaded on the Deno server code with a
 throwaway script, not committed. For each map it ran `SV_SpawnServer` and then
 100 frames of `SV_Physics` at 0.05 s, with `svs.maxclients` 1 and no client
 connected. The BSP2 maps were rerun the same way on the #126 branch, over id1's

@@ -50,8 +50,9 @@ that two branches adding entries rarely touch the same lines:
   which the BSD 3-clause licence asks a redistribution to reproduce;
   `tools/check_container_image.sh` fails if one is missing. The tests,
   benchmarks and servers use the same files, which `deno task fetch-data`
-  (`tools/fetch_data.js`) puts in the gitignored `static/librequake/`. Nothing
-  of it is in this repository or the deployed client
+  (`tools/fetch_data.js`) puts in `librequake/` of the data folder outside the
+  repository (`$ICARO_DATA`, else `~/.quake/`). Nothing of it is in this
+  repository or the deployed client
   ([docs/librequake-content.md](docs/librequake-content.md) covers hosting).
   Licence: models, textures, sounds and maps under the BSD 3-clause licence
   (`docs/COPYING` in the zip); the QuakeC, `progs.dat` and `pop.lmp` under the
