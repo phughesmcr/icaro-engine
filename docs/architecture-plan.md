@@ -109,7 +109,7 @@ Phase 2 is done: #352, #353 and #355. Phase 3 is done apart from its cycles
 (#357–#363; see "Phase 3, decided" for which step takes each one). Phase 4 is
 done (see "Phase 5, decided"). Phase 5 is done, checked at `dev` `d92d4b9` (see
 "Phase 5 handover"). Phase 6 is decided (see "Phase 6, decided 2026-12-02");
-Wave A (steps 6.0, 6.1, 6.2 and 6.9) is running.
+Wave A's steps 6.0, 6.1, 6.2 and 6.9 are done (#427–#430), and 6.3 is running.
 
 ### Phase 3, decided 2026-12-01
 
@@ -437,6 +437,11 @@ Follow-ups, each a small PR (none blocks Phase 6):
 
 - Align `RendererLike` (`vid_state.ts`) with three's `WebGPURenderer` and drop
   the two `as unknown as RendererLike` casts in `vid.ts` and `webxr.ts` (#412).
+  **Done (#430)**, as Phase 6 step 6.2: method syntax and three's parameter and
+  return types, `onDeviceLost` and `xr` required, and `webxr.ts` types the
+  port's `xr` slot as three's `XRManager` through a `declare module`
+  augmentation of `RendererSlots`. Three narrowings of `getContext()` (unknown
+  in three) remain, in `gl_rmain.ts`, `gl_rmisc.ts` and `gl_contextloss.ts`.
 - A port-declared texture and entity extension type in core could replace the
   renderer's bridge casts (`as QuakeTexture`, `as RenderEntity`), 13 in
   `gl_rsurf`/`gl_rmain` (#417) and the few listed in #420 and #424.
@@ -595,6 +600,28 @@ Where to start, if the maintainer wants the shortest path to a visible win: 6.0
 and 6.4 (cheap, low risk), then 6.5 (water, `lqdm4`'s second cost), and the 6.6a
 prototype to find out whether the half-frame ceiling is real. Everything marked
 "estimate" should be re-set from the 6.0 numbers before its step starts.
+
+Progress:
+
+- **6.0 Done (#429).** `deno task perf` reports main-thread task and script
+  time, GC counts, JS heap after a forced GC, load time under the CPU throttle
+  and a scene census. It runs a `combat` path (dynamic lights, particles) and a
+  LibreQuake `timedemo` path as well as the spin, and has a production-bundle
+  mode (`--prod`: `vite build` into a temp folder, served with `vite preview`).
+  A relative `PERF_OUT` works. Fields and flags are in
+  `tools/browser/README.md`.
+- **6.1 Done (#427).** `render_bench` mounts the repository's pak, loads
+  `gfx.wad` and the palette, and gives `Draw_Init` stub canvases, so its 2D rows
+  draw for real (each row fails if no draw call reaches the canvas). The
+  "bootstraps the import cycle" imports of `gl_rsurf.ts` are gone from
+  `model_bench`, `net_bench` and `render_bench`; `build_bench` and `world_bench`
+  still import it for `GL_BuildLightmaps` and the world walk.
+- **6.2 Done (#430).** See the Phase 5 follow-ups above.
+- **6.9 Done (#428).** `main.js` holds only the intro half and imports the
+  engine (`src/app/engine_start.js`) dynamically, so the intro page needs 25 KB
+  gzip of JavaScript instead of 596 KB. The bytes before the first game frame
+  are unchanged, so the −20% estimate was not met. `libopenmpt` was already
+  lazy. Findings and the deferrals left out are in `perf-bundle-2026-12.md`.
 
 ## Target (2026-11, superseded)
 

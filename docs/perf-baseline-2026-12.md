@@ -276,9 +276,11 @@ Android; the only phone test so far was a Galaxy S25 Ultra, in
 - `deno task perf` with a **relative `PERF_OUT`** crashes after the runs:
   `mkdirSync('/browser/out/')`, because the directory is built from `file://` +
   the path. The results are lost. Use an absolute path, or fix `perf.js`.
+  **Fixed (#429).**
 - `tools/bench/render_bench.js` still prints `W_GetLumpinfo: conchars not found`
   (known; the 2D rows are a smoke test only). Its and the other benches' header
-  comments still say "bootstraps the import cycle".
+  comments still say "bootstraps the import cycle". **Fixed (#427)**: its 2D
+  rows draw for real, and the stale bootstrap imports are gone.
 - `tools/browser/out/` is gitignored, so the raw JSON of a run is lost unless
   `PERF_OUT` points somewhere durable.
 
