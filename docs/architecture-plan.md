@@ -107,8 +107,8 @@ are separate mechanical PRs, opened while no other PR touches `src/`.
 
 Phase 2 is done: #352, #353 and #355. Phase 3 is done apart from its cycles
 (#357–#363; see "Phase 3, decided" for which step takes each one). Phase 4 is
-done apart from its browser check (see "Phase 5, decided"). Phase 5 is decided
-below. Phase 6 is an outline, to be re-planned after phase 5.
+done (see "Phase 5, decided"). Phase 5 is decided below. Phase 6 is an outline,
+to be re-planned after phase 5.
 
 ### Phase 3, decided 2026-12-01
 
@@ -300,9 +300,18 @@ Phase 4 measured at `dev` `10df189` (after #370 and #374):
 - One static cycle is left: the 6-module renderer cycle (`gl_mesh`,
   `gl_model_upload`, `gl_rdebug`, `gl_rmain`, `gl_rmisc`, `gl_rsurf`), which
   this phase takes.
-- Not verified: "Quake, the mission packs, Quoth, the rerelease and LibreQuake
-  behave as before". #370 and #374 left the browser check to the coordinator,
-  and CI's smoke test covers LibreQuake only. Step 5S runs it.
+- "Quake, the mission packs, Quoth, the rerelease and LibreQuake behave as
+  before": #370 and #374 left the browser check to the coordinator, and CI's
+  smoke test covers LibreQuake only. Step 5S ran it at `10df189`: id1, `rogue`,
+  `hipnotic`, Quoth, the rerelease and LibreQuake each played a demo, opened the
+  menus, started a new game, drew the HUD and picked up items, on WebGPU and
+  WebGL2. It found no regression. It found two older bugs, both present before
+  #370 (`496c176`):
+  - on WebGL2, every lightmap update upload fails with
+    `GL_INVALID_FRAMEBUFFER_OPERATION` (`R_UploadLightmapRect` in `gl_rsurf.js`,
+    since 63d309f);
+  - a mouse click on the main menu can leave its cursor broken until the mouse
+    hovers a row again.
 
 What is left of the steps:
 
@@ -349,7 +358,7 @@ Sessions, one PR each (5S opens none):
 | 5R1   | Rename core: `canvas2d`, `cmd`, `cmd_args`, `common`, `console`, `cvar`, `image`, `key_tables`, `keys`, `net`, `net_loop`, `net_main`, `net_qsocket`, `pak`, `phys_cvars`, `snd_dma`, `snd_mem`, `snd_umx`, `sound`, `v_roll`.                 | Alone, after 5A and 5B |
 | 5R2   | Rename core: `gl_draw`, `gl_fog`, `gl_model`, `gl_refrag`, `gl_texfilter`, `host`, `host_cmd`, `mod_alias`, `mod_brush`, `mod_shared`, `mod_sprite`, `model`, `pr_comp`, `pr_edict`, `pr_exec`, `pr_sprintf`, `progs`, `render`, `vid_dynres`. | Alone, after 5R1       |
 | 5R3   | Rename `core/client/` (14) and `core/server/` (6).                                                                                                                                                                                             | Alone, after 5R2       |
-| 5R4   | Rename `render/` (20).                                                                                                                                                                                                                         | Alone, after 5R3       |
+| 5R4   | Rename `render/` (22).                                                                                                                                                                                                                         | Alone, after 5R3       |
 | 5R5   | Rename `games/quake/` (13) and `app/` (3).                                                                                                                                                                                                     | Alone, after 5R4       |
 | 5R6   | Rename platform input, video and host: `gl_contextloss`, `host_hidden`, `in_web`, `pwa_launch`, `sys_browser`, `touch`, `touch_editor`, `touch_layout`, `vid`, `vid_vsync`, `wake_lock`, `webxr`.                                              | Alone, after 5R5       |
 | 5R7   | Rename platform net, audio, storage and content: `autosave`, `bgm_tracker`, `cd_audio`, `intro`, `librequake`, `net_rtclobby`, `net_webrtc`, `net_websocket`, `net_webtransport`, `turnstile`, `url_config`, `userdata`, `webmcp`.             | Alone, after 5R6       |
