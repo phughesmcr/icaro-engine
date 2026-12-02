@@ -68,7 +68,11 @@ jobs:
           deno-version-file: .tool-versions
           cache: true
 
-      # The same cached LibreQuake zip as the check job (ci.yml)
+      # The same game data folder and cached LibreQuake zip as the check job
+      # (ci.yml)
+      - name: Game data folder
+        run: echo "ICARO_DATA=$RUNNER_TEMP/icaro-data" >> "$GITHUB_ENV"
+
       - name: LibreQuake pin
         id: librequake
         run: |
@@ -77,7 +81,7 @@ jobs:
 
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: static/librequake/v0.09-beta/full.zip
+          path: ${{ runner.temp }}/icaro-data/librequake/v0.09-beta/full.zip
           key: librequake-${{ steps.librequake.outputs.sha256 }}
 
       - name: Fetch LibreQuake

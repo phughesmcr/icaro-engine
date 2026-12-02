@@ -8,14 +8,24 @@
 // panel, as before, and nothing here changes how it loads.
 //
 // The data is LibreQuake (docs/librequake-content.md), the full release
-// pinned in src/librequake.ts: its id1 paks and loose maps, unpacked into the
-// gitignored static/librequake/id1/ by `deno task fetch-data`.
+// pinned in src/librequake.ts: its id1 paks and loose maps, unpacked into
+// <data>/librequake/id1/ by `deno task fetch-data`, where <data> is the game
+// data folder outside the repository (data_dir.js: $ICARO_DATA, else ~/.quake).
+// Running anything here needs --allow-env=ICARO_DATA,HOME,USERPROFILE.
+
+import { DataDir_Get } from "./data_dir.js";
 
 /** What the data is, for text that names it (the agent MCP server's). */
 export const GD_TITLE = "LibreQuake";
 
-/** The id1 pak, relative to the repository root (deno tasks, -pak). */
-export const GD_PAK = "static/librequake/id1/pak0.pak";
+/**
+ * The game data folder (data_dir.js), a file system path ending in a slash:
+ * LibreQuake is <data>/librequake/, id's own data <data>/id1/, and so on.
+ */
+export const GD_DATA_DIR = DataDir_Get();
+
+/** The id1 pak, a file system path (the servers' -pak). */
+export const GD_PAK = GD_DATA_DIR + "librequake/id1/pak0.pak";
 
 /**
  * True when pak1.pak, pak2.pak... beside GD_PAK belong to the data and are
@@ -24,13 +34,16 @@ export const GD_PAK = "static/librequake/id1/pak0.pak";
  */
 export const GD_PAK_SEQUENCE = true;
 
-/** The repository root, as a file system path ending in a slash. */
+/**
+ * The repository root, as a file system path ending in a slash. Not where
+ * game data is: that is GD_DATA_DIR.
+ */
 export const GD_ROOT = decodeURIComponent(
   new URL("../", import.meta.url).pathname,
 );
 
-/** GD_PAK as a file system path. */
-export const GD_PAK_PATH = GD_ROOT + GD_PAK;
+/** GD_PAK, under the name the tests and benchmarks use. */
+export const GD_PAK_PATH = GD_PAK;
 
 /** The directory holding GD_PAK (id1's), a file system path with a slash. */
 export const GD_ID1_DIR = GD_PAK_PATH.slice(
@@ -42,7 +55,7 @@ export const GD_ID1_DIR = GD_PAK_PATH.slice(
  * The basedir holding the data (common.c's basedir, which id1/ is in), as a
  * file system path ending in a slash.
  */
-export const GD_BASE_DIR = GD_ROOT + "static/librequake/";
+export const GD_BASE_DIR = GD_DATA_DIR + "librequake/";
 
 /**
  * Maps by role, for code that needs a level of some kind rather than a

@@ -1,16 +1,18 @@
 // Fetches LibreQuake, the game data tests, benchmarks and the servers run on,
-// into a gitignored folder (web-only, no C source). The release is the one
+// into the game data folder outside the repository (server/data_dir.js:
+// $ICARO_DATA, else ~/.quake; web-only, no C source). The release is the one
 // the browser downloads, pinned in src/librequake.ts's LQ_RELEASES (version,
-// size and SHA-256), and the files land where ?base=librequake fetches them:
+// size and SHA-256), and the files land where ?base=librequake fetches them
+// (the dev server maps /static/librequake/ onto <data>/librequake/):
 //
-//   static/librequake/v0.09-beta/full.zip   the release zip, kept
-//   static/librequake/id1/                   its id1 folder, unpacked
-//   static/librequake/fetch.json             what was unpacked (written last)
+//   <data>/librequake/v0.09-beta/full.zip   the release zip, kept
+//   <data>/librequake/id1/                   its id1 folder, unpacked
+//   <data>/librequake/fetch.json             what was unpacked (written last)
 //
-//   deno task fetch-data                     (full, into static/librequake)
+//   deno task fetch-data                     (full, into <data>/librequake)
 //   deno run --allow-net=github.com,release-assets.githubusercontent.com \
-//     --allow-read=<dir> --allow-write=<dir> tools/fetch_data.js \
-//     [--variant full|lite] [--out <dir>] [--print-sha]
+//     --allow-read --allow-write --allow-env=ICARO_DATA,HOME,USERPROFILE \
+//     tools/fetch_data.js [--variant full|lite] [--out <dir>] [--print-sha]
 //
 // A zip whose size or SHA-256 differs from the pin is deleted and refused.
 // Entries are stored as the browser stores them (LQ_EntryPath: lower-cased,
@@ -29,20 +31,25 @@ import {
   LQ_RELEASES,
 } from "../src/platform/browser/librequake.ts";
 import { UD_LQ_PREFIX } from "../src/platform/browser/userdata.ts";
+import { DataDir_Get } from "../server/data_dir.js";
 
 /** Where GitHub serves a release's assets (redirects to release-assets). */
 export const FD_RELEASE_URL =
   "https://github.com/lavenderdotpet/LibreQuake/releases/download/";
 
-/** The folder the repository's tools read: static/librequake/. */
-export const FD_DEFAULT_OUT = decodeURIComponent(
-  new URL("../static/librequake/", import.meta.url).pathname,
-);
+/**
+ * The folder the repository's tools read: <data>/librequake/. A function, so
+ * --print-sha (CI's cache key) needs no environment permission.
+ */
+export function FetchData_DefaultOut() {
+  return DataDir_Get() + "librequake/";
+}
 
 /** The file that records the unpacked release, beside id1/. */
 export const FD_MARKER = "fetch.json";
 
-// UD_LQ_PREFIX is static/librequake/id1/; LQ_Extract's keys start with it
+// UD_LQ_PREFIX is the browser's static/librequake/id1/; LQ_Extract's keys
+// start with it
 const ID1 = "id1";
 
 function join(dir, name) {
@@ -120,13 +127,13 @@ function directoryStore(dir) {
 /**
  * Makes out hold the release: its zip under LQ_DOWNLOAD_BASE's folder name,
  * its id1 folder, and the fetch.json marker. opts: { release (default
- * LQ_RELEASES.full), out (default static/librequake/), fetch, log }.
+ * LQ_RELEASES.full), out (default <data>/librequake/), fetch, log }.
  * Returns "current" when nothing needed doing, else "unpacked". Throws on a
  * bad hash (the zip is deleted) or an id1 folder it didn't write.
  */
 export async function FetchData_Run(opts = {}) {
   const release = opts.release ?? LQ_RELEASES.full;
-  const out = opts.out ?? FD_DEFAULT_OUT;
+  const out = opts.out ?? FetchData_DefaultOut();
   const doFetch = opts.fetch ?? globalThis.fetch;
   const log = opts.log ?? ((text) => console.error(text));
 
@@ -147,7 +154,7 @@ export async function FetchData_Run(opts = {}) {
     return "current";
   }
 
-  // static/librequake/v0.09-beta/: the folder the browser downloads from
+  // <data>/librequake/v0.09-beta/: the folder the browser downloads from
   const zipDir = join(out, LQ_DOWNLOAD_BASE.split("/").at(-2));
   const zipPath = join(zipDir, release.file);
   await Deno.mkdir(zipDir, { recursive: true });
@@ -193,7 +200,7 @@ export async function FetchData_Run(opts = {}) {
 }
 
 function parseArgs(args) {
-  const opts = { variant: "full", out: FD_DEFAULT_OUT, printSha: false };
+  const opts = { variant: "full", out: null, printSha: false };
   for (let i = 0; i < args.length; i++) {
     const a = args[i];
     if (a === "--variant" && i + 1 < args.length) opts.variant = args[++i];
@@ -214,7 +221,7 @@ if (import.meta.main) {
     if (opts.printSha) {
       console.log(release.sha256);
     } else {
-      await FetchData_Run({ release, out: opts.out });
+      await FetchData_Run({ release, out: opts.out ?? undefined });
     }
   } catch (e) {
     console.error("fetch-data: " + e.message);

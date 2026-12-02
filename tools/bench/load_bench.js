@@ -20,6 +20,7 @@ import {
 } from "../../src/core/gl_model.ts";
 import {
   GD_BENCH_MAPS,
+  GD_DATA_DIR,
   GD_ID1_DIR,
   GD_PAK_PATH,
 } from "../../server/game_data.js";
@@ -27,9 +28,8 @@ import {
 const args = Deno.args;
 const i = args.indexOf("-runs");
 const RUNS = i >= 0 ? Number(args[i + 1]) : 15;
-const root = decodeURIComponent(
-  new URL("../../static/", import.meta.url).pathname,
-);
+// id1's loose files, which static/ itself was in the browser's layout
+const looseRoot = GD_DATA_DIR + "id1/";
 const realLog = console.log;
 globalThis.__ICARO_QUIET_LOGS = true;
 console.log = () => {};
@@ -40,7 +40,10 @@ Cmd_Init();
 Mod_Init();
 R_InitTextures();
 await COM_AddPakSequence(GD_PAK_PATH);
-COM_SetLooseFileBasePaths([...(GD_ID1_DIR !== root ? [GD_ID1_DIR] : []), root]);
+COM_SetLooseFileBasePaths([
+  ...(GD_ID1_DIR !== looseRoot ? [GD_ID1_DIR] : []),
+  looseRoot,
+]);
 
 const names = [
   ...GD_BENCH_MAPS.load,

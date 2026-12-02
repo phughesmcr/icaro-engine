@@ -99,14 +99,14 @@ import {
   GAME_OPTION_RANGES,
   MAX_PLAYERS_LIMIT,
 } from "./room_process_manager.ts";
-import { GD_MAPS, GD_PAK } from "./game_data.js";
+import { GD_DATA_DIR, GD_MAPS, GD_PAK } from "./game_data.js";
 import { host_timing } from "../src/core/host_state.ts";
 import { com_args_state } from "../src/core/com_args_state.ts";
 
 // Server configuration
 export function createConfig() {
   return {
-    pakPath: "../" + GD_PAK, // relative to server/, as before
+    pakPath: GD_PAK,
     port: 4433,
     certFile: "cert.pem",
     keyFile: "key.pem",
@@ -274,8 +274,8 @@ export function gameArgv(config) {
  * common.c COM_InitFilesystem: <basedir>/<name> for each name, after id1, in
  * COM_GameDirArgs order (rogue, hipnotic, quoth, then -game). When the -pak file is in a directory named
  * id1 (as in C, and the rerelease's rerelease/id1/pak0.pak), basedir is its
- * parent (LibreQuake's static/librequake/id1/pak0.pak gives
- * static/librequake/); otherwise it is the directory holding the -pak file.
+ * parent (LibreQuake's <data>/librequake/id1/pak0.pak gives
+ * <data>/librequake/); otherwise it is the directory holding the -pak file.
  * Either separator is accepted so a Windows-style path works too.
  */
 export function gameDirectories(pakPath, names) {
@@ -548,13 +548,15 @@ async function Host_Init_Server() {
   LOC_Init();
 
   // Base paths for on-demand loose file loading (custom maps not in PAK):
-  // the game directories, then id1's when it is not static/ itself, then static/
+  // the game directories, then the pak's own directory when it is not the
+  // basedir, then the data folder's id1/ (a player's loose maps, as static/
+  // was)
   COM_SetLooseFileBasePaths([
     ...gameDirs.reverse().map((dir) => dir + "/"),
     ...(gameBaseDirectory(CONFIG.pakPath) !== pakDirectory(CONFIG.pakPath) ?
       [pakDirectory(CONFIG.pakPath) + "/"] :
       []),
-    decodeURIComponent(new URL("../static/", import.meta.url).pathname),
+    GD_DATA_DIR + "id1/",
   ]);
 
   // Start listening for connections. The WebSocket listener starts first, so

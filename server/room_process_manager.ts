@@ -12,7 +12,8 @@ import {
   Room_SanitizeHostName,
   Room_SanitizeMapName,
 } from "./room_config.js";
-import { GD_PAK } from "./game_data.js";
+import { DATA_ENV } from "./data_dir.js";
+import { GD_DATA_DIR, GD_PAK } from "./game_data.js";
 import { COM_GameDirIsValid } from "../src/core/common.ts";
 
 // Port range for room servers (main lobby is on 4433)
@@ -86,7 +87,7 @@ const usedPorts = new Set<number>();
 // Configuration (set by main server)
 let certFile = "cert.pem";
 let keyFile = "key.pem";
-let pakPath = "../" + GD_PAK;
+let pakPath = GD_PAK;
 let denoPath = Deno.execPath();
 let gameFlags: string[] = []; // -rogue, -hipnotic, -quoth: passed to every room
 let gameDir: string | null = null; // -game <dir>, passed to every room
@@ -433,7 +434,6 @@ export async function RoomManager_CreateRoom(config: {
       new URL("./game_server.js", import.meta.url),
     );
     const denoJsonPath = fromFileUrl(new URL("../deno.json", import.meta.url));
-    const staticDir = fromFileUrl(new URL("../static/", import.meta.url));
 
     const absPak = absolutePath(pakPath);
     const absCert = absolutePath(certFile);
@@ -450,7 +450,14 @@ export async function RoomManager_CreateRoom(config: {
     const gameDirs = gameNames.map((name) => basedir + "/" + name);
     // The pak's own directory too: the pak sequence (pak1.pak...) and loose
     // maps, .lit files and the like (game_server.js's loose-file base path).
-    const readPaths = [staticDir, pakDir, absPak, absCert, absKey, ...gameDirs];
+    const readPaths = [
+      GD_DATA_DIR,
+      pakDir,
+      absPak,
+      absCert,
+      absKey,
+      ...gameDirs,
+    ];
     if (readPaths.some((p) => p.includes(","))) {
       throw new Error("paths passed to --allow-read must not contain commas");
     }
@@ -459,14 +466,16 @@ export async function RoomManager_CreateRoom(config: {
     // scoped to what the room needs: listen on its own UDP port (IPv6 and
     // IPv4, see quic_listen.ts), and on the same TCP port on 127.0.0.1
     // for the lobby's WebSocket proxy, read the pak and its directory, the
-    // TLS files, loose files under static/ and the game directories (in the
-    // pak's basedir, which may be outside static/).
+    // TLS files, loose files in the data folder's id1/ and the game
+    // directories (in the pak's basedir, which may be outside the data
+    // folder). The room reads ICARO_DATA (data_dir.js) and nothing else.
     const command = new Deno.Command(denoPath, {
       args: [
         "run",
         "--allow-net=[::]:" + port + ",0.0.0.0:" + port +
         (wsEnabled ? ",127.0.0.1:" + port : ""),
         "--allow-read=" + readPaths.join(","),
+        "--allow-env=" + DATA_ENV,
         "--unstable-net",
         "--config",
         denoJsonPath,
@@ -493,6 +502,8 @@ export async function RoomManager_CreateRoom(config: {
         ...(gameDir !== null ? ["-game", gameDir] : []),
         ...(wsEnabled ? ["-wsport", String(port)] : []),
       ],
+      // the room resolves the same data folder as this process
+      env: { [DATA_ENV]: GD_DATA_DIR },
       stdin: "piped",
       stdout: "piped",
       stderr: "piped",
