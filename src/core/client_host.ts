@@ -4,8 +4,9 @@
 // cl_demo.c and client.h's cls and cl directly, and a dedicated server has a
 // cls whose state is ca_dedicated. Here the browser and headless entry points
 // make the port (CL_Host_Register, client/cl_host.js) and pass it to
-// Host_Init; the dedicated server (server/game_server.js) passes none, so it
-// loads no client module. No ClientHost means a dedicated server.
+// Host_Init; the dedicated server (server/game_server.js) calls neither
+// Host_Init nor CL_Host_Register, so none is installed and it loads no client
+// module. No ClientHost means a dedicated server.
 //
 // This module imports only types, so the host, cmd.js and the client can all
 // import it without joining a cycle or changing which modules load.
