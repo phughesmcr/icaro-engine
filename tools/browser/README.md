@@ -135,9 +135,8 @@ What it measures: the GPU's time inside the frame's render passes, summed (the
 clear, world, blend, warp and gamma passes). It is not the whole frame's GPU
 cost: it leaves out the 2D overlay canvas (HUD, menu and console, drawn on a
 separate canvas), copies outside passes and the compositor, and Chrome rounds
-timer queries (values come in about 0.01 ms steps). It is the GPU's busy time,
-not the frame's latency, and it is not comparable between the two backends
-(different drivers, different pass structure; see the PR that added it).
+timer queries (values come in about 0.01 ms steps). It is not the frame's
+latency, and it is not comparable between the two backends.
 
 Timing is on for one frame at a time: a value arrives a few frames after its
 frame, and frames drawn while a read-back is still out aren't timed (roughly one
@@ -156,17 +155,24 @@ The `gpu` field of a result, from the GPU pass:
 has no `timestamp-query`), and with `PERF_GPU=0`. The page exposes the counters
 as `gpu_time` (`status`, `samples`, `total_ms`, `last_ms`).
 
-Read the values with two caveats:
+Read the values with these caveats:
 
-- GPU clocks scale with load. The harness runs uncapped, so the GPU is at full
-  clocks and the value is the best case; the same frame reads several times
-  higher at `host_maxfps 60`, where the GPU idles between frames and clocks
-  down. Under the low-end profile's 4x CPU throttle the GPU idles even more, so
-  low-end WebGPU values (a fraction of a ms) understate real-device cost. Use
-  the high-end profile for GPU numbers, and compare runs on the same machine.
-- SwiftShader (`SWIFTSHADER=1`) does report timer values on both backends, but
-  they don't track the frame (about 22 ms GPU for a 9 ms frame in a trial).
-  Don't use them.
+- Compare them between runs on one machine, not between backends or machines.
+  The sum of the passes can exceed the frame's wall-clock time (high-end on the
+  dev Mac: WebGL `lq_e1m1` about 5 ms GPU against a 3 ms frame, WebGPU about 2.5
+  ms against 1.1 ms), so it is not a busy fraction of the frame. The cause isn't
+  established (overlapping passes, timer intervals that include waiting, or
+  timed frames costing more than untimed ones).
+- The same frame reads higher when the frame rate is capped: WebGPU `lq_e1m1`
+  read about 1.6 ms uncapped and 6.8 ms at `host_maxfps 60`. The harness runs
+  uncapped.
+- The low-end profile draws 915x412 at DPR 1, about 14 times fewer pixels than
+  high-end, and its CPU throttle leaves the GPU idle. Its WebGPU values are a
+  fraction of a ms and its WebGL values 3.5 to 6.4 ms; neither is a model of a
+  real low-end GPU.
+- SwiftShader (`SWIFTSHADER=1`) reports timer values on both backends, but they
+  don't track the frame (about 22 ms GPU for a 9 ms frame in a trial). Don't use
+  them.
 
 ### Production bundle
 
