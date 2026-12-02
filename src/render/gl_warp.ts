@@ -168,16 +168,15 @@ export function SubdividePolygon(numverts: number, verts: Float32Array): void {
 
   // No more subdivision needed - create a polygon
   // C reads warpface unchecked: GL_SubdivideSurface set it
-  const face = warpface!;
   const poly = new glpoly_t();
-  poly.next = face.polys;
-  face.polys = poly;
+  poly.next = warpface!.polys;
+  warpface!.polys = poly;
   poly.numverts = numverts;
-  // one array per vertex (glpoly_t.verts is the flat form or this one)
-  const polyverts: Float32Array[] = [];
-  poly.verts = polyverts;
-  // texinfo is set by Mod_LoadFaces before the surface is subdivided
-  const texinfo = face.texinfo!;
+  // glpoly_t starts with the one-array-per-vertex form this fills
+  const polyverts = poly.verts;
+  if (Array.isArray(polyverts) === false) {
+    Sys_Error("SubdividePolygon: glpoly_t.verts is not per-vertex");
+  }
   for (let i = 0; i < numverts; i++) {
     const vOff = i * 3;
     const vert = new Float32Array(VERTEXSIZE);
@@ -185,7 +184,8 @@ export function SubdividePolygon(numverts: number, verts: Float32Array): void {
     vert[1] = verts[vOff + 1];
     vert[2] = verts[vOff + 2];
     const x = verts[vOff], y = verts[vOff + 1], z = verts[vOff + 2];
-    const vec0 = texinfo.vecs[0], vec1 = texinfo.vecs[1];
+    // texinfo is set by Mod_LoadFaces before the surface is subdivided
+    const vec0 = warpface!.texinfo!.vecs[0], vec1 = warpface!.texinfo!.vecs[1];
     const s = x * vec0[0] + y * vec0[1] + z * vec0[2];
     const t = x * vec1[0] + y * vec1[1] + z * vec1[2];
     vert[3] = s;
@@ -201,23 +201,19 @@ export function SubdividePolygon(numverts: number, verts: Float32Array): void {
  */
 export function GL_SubdivideSurface(fa: msurface_t): void {
   warpface = fa;
-  // C reads loadmodel and its tables unchecked: Mod_LoadFaces sets them first
-  const lm = loadmodel!;
-  const surfedges = lm.surfedges!;
-  const vertexes = lm.vertexes!;
-  const edges = lm.edges!;
 
   // convert edges back to a normal polygon
   const verts: number[] = [];
   let numverts = 0;
   for (let i = 0; i < fa.numedges; i++) {
-    const lindex = surfedges[fa.firstedge + i];
+    // C reads loadmodel and its tables unchecked: Mod_LoadFaces sets them first
+    const lindex = loadmodel!.surfedges![fa.firstedge + i];
 
     let vec: Float32Array;
     if (lindex > 0) {
-      vec = vertexes[edges[lindex].v[0]].position;
+      vec = loadmodel!.vertexes![loadmodel!.edges![lindex].v[0]].position;
     } else {
-      vec = vertexes[edges[-lindex].v[1]].position;
+      vec = loadmodel!.vertexes![loadmodel!.edges![-lindex].v[1]].position;
     }
 
     verts.push(vec[0], vec[1], vec[2]);
