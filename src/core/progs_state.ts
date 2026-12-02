@@ -11,6 +11,10 @@
 // pr_statements and pr_strings_data are written through PR_SetStatements and
 // PR_SetStringsData (progs.js), which keep pr_code and pr_strings_size in step
 // with them. Every other field is written directly.
+//
+// The last three fields are call slots, not C state: pr_edict.c functions
+// that pr_exec.c calls on its trace and error paths. PR_Init fills them, so
+// pr_exec.js need not import pr_edict.js, which imports it.
 
 import type {
   ddef_t,
@@ -18,7 +22,7 @@ import type {
   dprograms_t,
   dstatement_t,
 } from "./pr_comp.js";
-import type { EdictFieldAccessor } from "./progs.js";
+import type { edict_t, EdictFieldAccessor } from "./progs.js";
 
 /** A QuakeC builtin: reads its parms from, and returns into, pr_globals. */
 export type builtin_t = () => void;
@@ -77,6 +81,23 @@ export interface qcvm_t {
    * defines them (PR_FindSupportedEffects).
    */
   pr_effects_mask: number;
+  /**
+   * pr_edict.c PR_GlobalString, for pr_exec.c's PR_PrintStatement (trace and
+   * run-time errors). pr_exec.js doesn't import pr_edict.js, which imports
+   * it; set by PR_Init.
+   */
+  PR_GlobalString: (ofs: number) => string;
+  /** pr_edict.c PR_GlobalStringNoContents, as PR_GlobalString */
+  PR_GlobalStringNoContents: (ofs: number) => string;
+  /**
+   * pr_edict.c ED_Print, for PR_ExecuteProgram's NULL function error; set
+   * by PR_Init
+   */
+  ED_Print: (ed: edict_t) => void;
+}
+
+function PR_NotInitialised(): never {
+  throw new Error("pr_edict.js: PR_Init has not run");
 }
 
 /** The QuakeC VM (Ironwail's qcvm; WinQuake's progs.h globals). */
@@ -103,4 +124,7 @@ export const qcvm: qcvm_t = {
   pr_xfunction: null,
   pr_xstatement: 0,
   pr_effects_mask: -1,
+  PR_GlobalString: PR_NotInitialised,
+  PR_GlobalStringNoContents: PR_NotInitialised,
+  ED_Print: PR_NotInitialised,
 };
