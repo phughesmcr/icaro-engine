@@ -12,7 +12,7 @@ export interface CvarValueRef {
 }
 
 export interface KButtonLike {
-  down: number[];
+  down: ArrayLike<number>;
   state: number;
 }
 

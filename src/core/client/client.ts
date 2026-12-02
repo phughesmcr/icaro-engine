@@ -1,4 +1,3 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/client.h -- client structures and definitions
 
 import {
@@ -16,6 +15,9 @@ import {
 import { INPUT_RegisterPort } from "../../platform/input_port.ts";
 import { packet_entities_t } from "../protocol_defs.ts";
 import { sizebuf_t } from "../common.ts";
+import type { model_t } from "../mod_types.ts";
+import type { qsocket_t } from "../net.ts";
+import type { sfx_t } from "../sound.ts";
 import { ca_connected, ca_disconnected, MAX_DEMOS } from "../client_host.ts";
 
 export { dlight_t, efrag_t, entity_t, MAX_DLIGHTS, MAX_VISEDICTS };
@@ -51,6 +53,11 @@ export const CSHIFT_POWERUP = 3;
 export const NUM_CSHIFTS = 4;
 
 export class usercmd_t {
+  declare viewangles: Float32Array;
+  declare forwardmove: number;
+  declare sidemove: number;
+  declare upmove: number;
+
   constructor() {
     this.viewangles = new Float32Array(3);
 
@@ -62,6 +69,9 @@ export class usercmd_t {
 }
 
 export class lightstyle_t {
+  declare length: number;
+  declare map: string;
+
   constructor() {
     this.length = 0;
     this.map = "";
@@ -69,6 +79,12 @@ export class lightstyle_t {
 }
 
 export class scoreboard_t {
+  declare name: string;
+  declare entertime: number;
+  declare frags: number;
+  declare colors: number;
+  declare translations: Uint8Array;
+
   constructor() {
     this.name = "";
     this.entertime = 0;
@@ -79,6 +95,9 @@ export class scoreboard_t {
 }
 
 export class cshift_t {
+  declare destcolor: Int32Array;
+  declare _percent: Int32Array;
+
   constructor() {
     this.destcolor = new Int32Array(3);
     // C: int percent. Stored in an Int32Array so every write truncates
@@ -87,16 +106,22 @@ export class cshift_t {
     this._percent = new Int32Array(1); // 0-256
   }
 
-  get percent() {
+  get percent(): number {
     return this._percent[0];
   }
 
-  set percent(value) {
+  set percent(value: number) {
     this._percent[0] = value;
   }
 }
 
 export class beam_t {
+  declare entity: number;
+  declare model: model_t | null;
+  declare endtime: number;
+  declare start: Float32Array;
+  declare end: Float32Array;
+
   constructor() {
     this.entity = 0;
     this.model = null;
@@ -107,6 +132,9 @@ export class beam_t {
 }
 
 export class kbutton_t {
+  declare down: Int32Array;
+  declare state: number;
+
   constructor() {
     this.down = new Int32Array(2); // key nums holding it down
     this.state = 0; // low bit is down state
@@ -120,6 +148,28 @@ export { packet_entities_t };
 // the client_static_t structure is persistant through an arbitrary number
 // of server connections
 export class client_static_t {
+  /** ca_dedicated, ca_disconnected or ca_connected (client_host.ts) */
+  declare state: number;
+  declare mapstring: string;
+  declare spawnparms: string;
+  declare demonum: number;
+  declare demos: string[];
+  declare demorecording: boolean;
+  declare demoplayback: boolean;
+  declare timedemo: boolean;
+  declare demopaused: boolean;
+  declare forcetrack: number;
+  /** C: FILE *demofile. Port: true while recording (CL_Record_f), else null */
+  declare demofile: boolean | null;
+  declare demodata: Uint8Array | null;
+  declare demopos: number;
+  declare td_lastframe: number;
+  declare td_startframe: number;
+  declare td_starttime: number;
+  declare signon: number;
+  declare netcon: qsocket_t | null;
+  declare message: sizebuf_t;
+
   constructor() {
     this.state = ca_disconnected;
 
@@ -155,6 +205,55 @@ export class client_static_t {
 // the client_state_t structure is wiped completely at every
 // server signon
 export class client_state_t {
+  declare movemessages: number;
+  declare cmd: usercmd_t;
+  declare stats: Int32Array;
+  declare items: number;
+  declare item_gettime: Float32Array;
+  declare faceanimtime: number;
+  declare cshifts: cshift_t[];
+  declare prev_cshifts: cshift_t[];
+  declare mviewangles: [Float32Array, Float32Array];
+  declare viewangles: Float32Array;
+  declare setangles: Float32Array;
+  declare mvelocity: [Float32Array, Float32Array];
+  declare velocity: Float32Array;
+  declare punchangle: Float32Array;
+  declare idealpitch: number;
+  declare pitchvel: number;
+  declare nodrift: boolean;
+  declare driftmove: number;
+  declare laststop: number;
+  declare viewheight: number;
+  declare crouch: number;
+  /** C qboolean: CL_Clear sets false, svc_setpause stores the byte read */
+  declare paused: boolean | number;
+  declare onground: boolean;
+  declare inwater: boolean;
+  /** 0, or 1 intermission, 2 finale, 3 cutscene */
+  declare intermission: number;
+  declare completed_time: number;
+  declare mtime: Float64Array;
+  declare time: number;
+  declare oldtime: number;
+  declare last_received_message: number;
+  declare model_precache: (model_t | null)[];
+  declare sound_precache: (sfx_t | null)[];
+  declare levelname: string;
+  declare viewentity: number;
+  declare maxclients: number;
+  declare gametype: number;
+  declare protocol: number;
+  declare worldmodel: model_t | null;
+  declare free_efrags: efrag_t | null;
+  declare num_entities: number;
+  declare num_statics: number;
+  declare viewent: entity_t;
+  declare cdtrack: number;
+  declare looptrack: number;
+  /** [cl.maxclients], allocated by CL_ParseServerInfo */
+  declare scores: scoreboard_t[] | null;
+
   constructor() {
     this.movemessages = 0; // since connecting to this server
     this.cmd = new usercmd_t(); // last command sent to the server
@@ -245,16 +344,16 @@ export const cls = new client_static_t();
 export const cl = new client_state_t();
 
 // FIXME: put these on hunk?
-export const cl_efrags = [];
+export const cl_efrags: efrag_t[] = [];
 for (let i = 0; i < MAX_EFRAGS; i++) cl_efrags.push(new efrag_t());
 
 // Not in C, which holds MAX_EDICTS entities: with MAX_EDICTS at 32000 the
 // array starts at CL_INITIAL_ENTITIES and CL_EnsureEntities grows it when a
 // higher entity number arrives (CL_EntityNum, packet entities).
 export const CL_INITIAL_ENTITIES = 1024;
-export const cl_entities = [];
+export const cl_entities: entity_t[] = [];
 
-export function CL_EnsureEntities(count) {
+export function CL_EnsureEntities(count: number): void {
   if (count > MAX_EDICTS) {
     count = MAX_EDICTS;
   }
@@ -267,28 +366,30 @@ export function CL_EnsureEntities(count) {
 
 CL_EnsureEntities(CL_INITIAL_ENTITIES);
 
-export const cl_static_entities = [];
+export const cl_static_entities: entity_t[] = [];
 for (let i = 0; i < MAX_STATIC_ENTITIES; i++) {
   cl_static_entities.push(new entity_t());
 }
 
-export const cl_lightstyle = [];
+export const cl_lightstyle: lightstyle_t[] = [];
 for (let i = 0; i < MAX_LIGHTSTYLES; i++) {
   cl_lightstyle.push(new lightstyle_t());
 }
 
-export const cl_dlights = [];
+export const cl_dlights: dlight_t[] = [];
 for (let i = 0; i < MAX_DLIGHTS; i++) cl_dlights.push(new dlight_t());
 
-export const cl_temp_entities = [];
+export const cl_temp_entities: entity_t[] = [];
 for (let i = 0; i < MAX_TEMP_ENTITIES; i++) {
   cl_temp_entities.push(new entity_t());
 }
 
-export const cl_beams = [];
+export const cl_beams: beam_t[] = [];
 for (let i = 0; i < MAX_BEAMS; i++) cl_beams.push(new beam_t());
 
-export const cl_visedicts = new Array(MAX_VISEDICTS).fill(null);
+export const cl_visedicts: (entity_t | null)[] = new Array(MAX_VISEDICTS).fill(
+  null,
+);
 
 INPUT_RegisterPort({
   cl,
