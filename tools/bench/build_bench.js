@@ -70,9 +70,9 @@ globalThis.__ICARO_QUIET_LOGS = true;
 console.log = () => {};
 globalThis.window = globalThis.window ?? { devicePixelRatio: 1 };
 
-const gl_rsurf = await import("../../src/render/gl_rsurf.js"); // bootstraps the renderer's import cycle
+const gl_rsurf = await import("../../src/render/gl_rsurf.ts"); // bootstraps the renderer's import cycle
 const { cl } = await import("../../src/core/client/client.ts");
-const gl_rmain = await import("../../src/render/gl_rmain.js");
+const gl_rmain = await import("../../src/render/gl_rmain.ts");
 // What CL_Host_Register and Renderer.init do (docs/engine-interfaces.md 2.1,
 // 2.2): bind the client's frame and world, register the model uploader
 const { R_BindScene } = await import("../../src/core/r_bind.ts");
@@ -80,7 +80,7 @@ const { cl_frame, cl_world } = await import(
   "../../src/core/client/cl_frame.ts"
 );
 const { GL_ModelUploader } = await import(
-  "../../src/render/gl_model_upload.js"
+  "../../src/render/gl_model_upload.ts"
 );
 const { Mod_RegisterUploader } = await import("../../src/core/model.ts");
 R_BindScene(cl_frame, cl_world);

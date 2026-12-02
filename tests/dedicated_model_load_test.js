@@ -5,7 +5,7 @@
 // load must still give the drawing data.
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/render/gl_rsurf.js");
+await import("../src/render/gl_rsurf.ts");
 const gl_model = await import("../src/core/gl_model.ts");
 const { TR_AsDedicated, TR_BindClient } = await import("./render_bind.js");
 TR_BindClient();

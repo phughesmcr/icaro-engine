@@ -305,7 +305,7 @@ await headless_init();
 // The headless host has no renderer (docs/engine-interfaces.md decision 4),
 // so the renderer's cvars and commands (R_Init) are registered here, as the
 // browser client's Renderer.init does.
-await (await import("../src/render/three_renderer.js")).createThreeRenderer()
+await (await import("../src/render/three_renderer.ts")).createThreeRenderer()
   .renderer.init();
 // the startup configs queued by Host_Init run first (they hold a wait)
 for (let i = 0; i < 10 && !Cbuf_IsEmpty(); i++) headless_frame();

@@ -7,7 +7,7 @@
 // call over several runs, so changes can be compared on the same machine.
 
 globalThis.window = { devicePixelRatio: 1 };
-await import("../../src/render/gl_rsurf.js"); // bootstraps the renderer's import cycle
+await import("../../src/render/gl_rsurf.ts"); // bootstraps the renderer's import cycle
 
 const THREE = await import("three");
 const { cl } = await import("../../src/core/client/client.ts");
@@ -18,7 +18,7 @@ const {
   R_RocketTrail,
   R_ParticleExplosion,
   R_DrawParticles,
-} = await import("../../src/render/r_part.js");
+} = await import("../../src/render/r_part.ts");
 const draw = await import("../../src/core/gl_draw.ts");
 // What CL_Host_Register does through Renderer.bind: particles read the clock
 // from the client's frame

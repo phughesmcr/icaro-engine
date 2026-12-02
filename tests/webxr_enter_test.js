@@ -3,7 +3,7 @@
 // clobbered by a late session from the other.
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/render/gl_rsurf.js");
+await import("../src/render/gl_rsurf.ts");
 
 const webxr = await import("../src/platform/browser/webxr.js");
 

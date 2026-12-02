@@ -3,7 +3,7 @@
 import { cl_state } from "../src/core/client/cl_state.ts";
 
 // Bootstrap the client renderer graph in its established safe import order.
-await import("../src/render/gl_rsurf.js");
+await import("../src/render/gl_rsurf.ts");
 
 const { CL_RelinkEntities } = await import("../src/core/client/cl_main.ts");
 const { cl, cls, cl_entities } = await import("../src/core/client/client.ts");

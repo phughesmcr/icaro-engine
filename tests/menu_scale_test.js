@@ -2,7 +2,7 @@ import { key_state } from "../src/core/key_state.ts"; // scr_menuscale: the menu
 // and the mouse maps through the same scale. SCR_ModalMessage's YES/NO stays
 // on the automatic UI scale.
 
-await import("../src/render/gl_rsurf.js");
+await import("../src/render/gl_rsurf.ts");
 globalThis.window = { devicePixelRatio: 1 }; // gl_draw.ts sizes the virtual screen from it
 
 const cmd = await import("../src/core/cmd.ts");

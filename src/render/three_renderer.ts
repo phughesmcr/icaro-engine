@@ -1,23 +1,24 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Not in C. The three.js implementation of the Renderer port
 // (docs/engine-interfaces.md 2.1 to 2.5): one object over the existing
 // renderer modules, which the client reaches only through the port. Only
 // src/app/render_browser.js imports this module.
 
 import { R_BindScene, r_bound, R_SetDebugServer } from "../core/r_bind.ts";
-import { R_BeginView, R_CheckQuality, R_RenderView } from "./gl_rmain.js";
+import { R_BeginView, R_CheckQuality, R_RenderView } from "./gl_rmain.ts";
 import {
   D_FlushCaches,
   R_Init,
   R_NewMap,
   R_TranslatePlayerSkin,
-} from "./gl_rmisc.js";
-import { R_PushDlights } from "./gl_rlight.js";
+} from "./gl_rmisc.ts";
+import { R_PushDlights } from "./gl_rlight.ts";
 import {
   R_WarmupCancel,
   R_WarmupStart,
   R_WarmupWhenReady,
-} from "./gl_warmup.js";
-import { Sky_LoadSkyBox } from "./gl_sky.js";
+} from "./gl_warmup.ts";
+import { Sky_LoadSkyBox } from "./gl_sky.ts";
 import {
   R_BlobExplosion,
   R_ClearParticles,
@@ -28,12 +29,12 @@ import {
   R_RocketTrail,
   R_RunParticleEffect,
   R_TeleportSplash,
-} from "./r_part.js";
+} from "./r_part.ts";
 import { r_origin, vpn, vright, vup } from "../core/render.ts";
-import { GL_UpdateTextureFiltering } from "./glquake.js";
-import { GL_ModelUploader } from "./gl_model_upload.js";
-import { R_WarpScreen } from "./gl_screenwarp.js";
-import { R_GammaCorrect } from "./gl_gamma.js";
+import { GL_UpdateTextureFiltering } from "./glquake.ts";
+import { GL_ModelUploader } from "./gl_model_upload.ts";
+import { R_WarpScreen } from "./gl_screenwarp.ts";
+import { R_GammaCorrect } from "./gl_gamma.ts";
 import { DynRes_Held, VID_DynResFrame } from "../core/vid_dynres.ts";
 import { isXRActive, vid_vsync } from "../platform/vid_state.ts";
 import { r_state } from "./r_state.ts";

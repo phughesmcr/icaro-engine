@@ -33,7 +33,7 @@ import { qcvm } from "../src/core/progs_state.ts";
 import { server_context } from "../src/core/server_context.ts";
 
 // Bootstrap the client renderer graph in its established safe import order.
-await import("../src/render/gl_rsurf.js");
+await import("../src/render/gl_rsurf.ts");
 const { CL_AllocDlight, CL_QexEffectLights, CL_RelinkEntities } = await import(
   "../src/core/client/cl_main.ts"
 );

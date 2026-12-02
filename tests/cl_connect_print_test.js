@@ -2,7 +2,7 @@
 // CL_EstablishConnection (cl_main.ts) is its only source here.
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/render/gl_rsurf.js");
+await import("../src/render/gl_rsurf.ts");
 
 const common = await import("../src/core/common.ts");
 const cmd = await import("../src/core/cmd.ts");

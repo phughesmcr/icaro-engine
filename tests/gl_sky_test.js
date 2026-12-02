@@ -1,4 +1,4 @@
-// Tests for src/image.ts (QuakeSpasm Image_LoadTGA) and src/gl_sky.js
+// Tests for src/image.ts (QuakeSpasm Image_LoadTGA) and src/gl_sky.ts
 // (Ironwail skyboxes): targa decoding, the worldspawn "sky" key and loading
 // the six faces. Every image here is synthetic: commercial data must never be
 // committed.
@@ -12,7 +12,7 @@ import {
   Sky_LoadSkyBoxFaces,
   Sky_NewMap,
   Sky_SkyCommand_f,
-} from "../src/render/gl_sky.js";
+} from "../src/render/gl_sky.ts";
 import { COM_AddPack } from "../src/core/pak.ts";
 import { Con_SetPrintFunctions } from "../src/core/common.ts";
 import { Cmd_TokenizeString } from "../src/core/cmd.ts";

@@ -1,10 +1,10 @@
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/render/gl_rsurf.js");
+await import("../src/render/gl_rsurf.ts");
 
-const glquake = await import("../src/render/glquake.js");
-const gl_rlight = await import("../src/render/gl_rlight.js");
+const glquake = await import("../src/render/glquake.ts");
+const gl_rlight = await import("../src/render/gl_rlight.ts");
 const gl_materials = await import("../src/render/gl_materials.ts");
-const r_part = await import("../src/render/r_part.js");
+const r_part = await import("../src/render/r_part.ts");
 const view = await import("../src/core/client/view.ts");
 const THREE = await import("three");
 const { cl, cls, cl_dlights } = await import("../src/core/client/client.ts");

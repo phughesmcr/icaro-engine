@@ -6,7 +6,7 @@
 import { qcvm } from "../src/core/progs_state.ts";
 import { server_context } from "../src/core/server_context.ts";
 import { com_args_state } from "../src/core/com_args_state.ts";
-await import("../src/render/gl_rsurf.js");
+await import("../src/render/gl_rsurf.ts");
 const {
   COM_AddPakSequence,
   COM_FindFile,

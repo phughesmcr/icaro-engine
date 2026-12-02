@@ -1,10 +1,11 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/gl_model.c and gl_draw.c (GL_LoadTexture,
 // R_InitTextures), QuakeSpasm/Ironwail gl_texmgr.c (TexMgr_AlphaEdgeFix,
 // gl_texture_anisotropy) and gl_sky.c (Sky_LoadTexture, via R_InitSky)
 // The renderer side of model loading, split out of gl_model.ts so the
 // loaders (mod_brush.ts, mod_alias.ts, mod_sprite.ts) don't import three:
-// Three.js textures, the sky layers, warp polygons (gl_warp.js), alias
-// display lists (gl_mesh.js) and MD5 meshes (gl_md5.js). gl_model.ts
+// Three.js textures, the sky layers, warp polygons (gl_warp.ts), alias
+// display lists (gl_mesh.ts) and MD5 meshes (gl_md5.ts). gl_model.ts
 // re-exports the names its importers use.
 
 import * as THREE from "three";
@@ -19,11 +20,11 @@ import {
   GL_SubdivideSurface as GL_SubdivideSurface_warp,
   GL_Warp_SetLoadmodel,
   R_InitSky as R_InitSky_warp,
-} from "./gl_warp.js";
+} from "./gl_warp.ts";
 import {
   GL_MakeAliasModelDisplayLists as GL_MakeAliasModelDisplayLists_mesh,
-} from "./gl_mesh.js";
-import { Mod_LoadMD5MeshModel as Mod_LoadMD5MeshModel_md5 } from "./gl_md5.js";
+} from "./gl_mesh.ts";
+import { Mod_LoadMD5MeshModel as Mod_LoadMD5MeshModel_md5 } from "./gl_md5.ts";
 import { r_nolerp_list } from "../core/render.ts";
 import { Con_Printf } from "../core/common.ts";
 import { Image_FindExternal, Image_LoadExternal } from "../core/image.ts";
@@ -36,7 +37,7 @@ import {
   gl_subdivide_size,
   GL_UnregisterTexture,
   r_novis,
-} from "./glquake.js";
+} from "./glquake.ts";
 import { model_state } from "../core/model_state.ts";
 
 // GL_LoadTexture: 8-bit paletted pixels -> THREE.DataTexture. Unlike GLQuake it
@@ -52,7 +53,7 @@ import { model_state } from "../core/model_state.ts";
 // drawn with the fullbright texture as an emissive map).
 // fence marks a world cutout ('{') texture, passed with alpha set (Ironwail's
 // TEXPREF_ALPHA): index 255 is transparent, TexMgr_AlphaEdgeFix recolours
-// those texels, and texture._cutout tells gl_rsurf.js to alpha-test it. As in
+// those texels, and texture._cutout tells gl_rsurf.ts to alpha-test it. As in
 // TexMgr_LoadImage8's "detect false alpha cases", a fence texture with no
 // index 255 texel loads opaque.
 
@@ -207,7 +208,7 @@ export function GL_MakeAliasModelDisplayLists(mod, hdr) {
   GL_MakeAliasModelDisplayLists_mesh(mod, hdr);
 }
 
-// gl_md5.js parses the rerelease's MD5 replacement and builds its GPU data
+// gl_md5.ts parses the rerelease's MD5 replacement and builds its GPU data
 export function Mod_LoadMD5MeshModel(mod, meshText, animText) {
   return Mod_LoadMD5MeshModel_md5(mod, meshText, animText);
 }
@@ -216,7 +217,7 @@ export function R_InitSky(tx) {
   const loadmodel = model_state.loadmodel;
   // QuakeSpasm Sky_LoadTexture: the solid layer is the right half and the
   // alpha layer the left half, at whatever size the texture is (id assumed
-  // 256x128). gl_warp.js R_InitSky warns for other sizes and returns null
+  // 256x128). gl_warp.ts R_InitSky warns for other sizes and returns null
   // when the texture is too small to split (width < 2 or height < 1).
   // tx.pixels starts at the mip level 0 data, so the offset is 0.
   const mt = {
@@ -245,7 +246,7 @@ export function R_InitSky(tx) {
 // for mipmapped textures. The default, 1, is off, as in GLQuake. QS clamps the
 // cvar to [1, the driver's maximum] in a callback (TexMgr_Anisotropy_f) and
 // re-filters every mipmapped texture; this port's cvars have no callbacks,
-// so GL_CheckAnisotropy does it when the value changes (gl_rsurf.js
+// so GL_CheckAnisotropy does it when the value changes (gl_rsurf.ts
 // R_DrawWorld calls it each frame). Three.js only applies anisotropy to
 // textures whose min filter is *_MIPMAP_LINEAR and mag filter isn't
 // GL_NEAREST, so it shows only with such a gl_texturemode.
@@ -437,7 +438,7 @@ function GL_SetTextureImage(texture, data, width, height) {
 
 /**
  * An alias skin's fullbright mask from a _glow or _luma image. The alias
- * shader (gl_mesh.js AliasMaterial) shows the skin unlit by the mask's alpha,
+ * shader (gl_mesh.ts AliasMaterial) shows the skin unlit by the mask's alpha,
  * where QSS adds the glow image's colour to the lit skin, so the alpha is the
  * glow's brightest channel: the skin glows where the glow image is bright.
  * Deliberate deviation: a glow colour unlike the skin's is not shown.

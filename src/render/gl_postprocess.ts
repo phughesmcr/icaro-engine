@@ -1,5 +1,6 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Web-only: the off-screen targets behind the full-screen passes
-// (gl_screenwarp.js r_waterwarp, gl_gamma.js gamma/contrast/r_softemu).
+// (gl_screenwarp.ts r_waterwarp, gl_gamma.ts gamma/contrast/r_softemu).
 //
 // QuakeSpasm (GLSLGamma_GammaCorrect) and Ironwail (R_WarpScaleView,
 // R_Postprocess) copy the finished view out of the back buffer with

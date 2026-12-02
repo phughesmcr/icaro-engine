@@ -2,10 +2,10 @@
 // first R_LightPoint trace from an alias model's origin is pitch black.
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/render/gl_rsurf.js");
+await import("../src/render/gl_rsurf.ts");
 
-const gl_rmain = await import("../src/render/gl_rmain.js");
-const glquake = await import("../src/render/glquake.js");
+const gl_rmain = await import("../src/render/gl_rmain.ts");
+const glquake = await import("../src/render/glquake.ts");
 const { cl } = await import("../src/core/client/client.ts");
 const { TR_BindClient } = await import("./render_bind.js");
 TR_BindClient();

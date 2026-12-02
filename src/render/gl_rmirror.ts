@@ -1,3 +1,4 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Mirror surfaces -- Three.js port of GLQuake's R_Mirror (gl_rmain.c) and
 // R_MirrorChain (gl_rsurf.c).
 //

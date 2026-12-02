@@ -1,5 +1,5 @@
 // Bootstrap the client renderer graph in its established safe import order.
-await import("../src/render/gl_rsurf.js");
+await import("../src/render/gl_rsurf.ts");
 
 const { CL_ClearState } = await import("../src/core/client/cl_main.ts");
 const { Mod_FindName, mod_brush, mod_alias } = await import(

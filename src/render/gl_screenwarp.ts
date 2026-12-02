@@ -1,3 +1,4 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: ironwail Quake/gl_rmain.c (R_SetupView water_warp, R_WarpScaleView)
 // and Quake/gl_shaders.h (warpscale_fragment_shader)
 //
@@ -6,7 +7,7 @@
 // NodeMaterial (gl_materials.ts) so it runs on both WebGPU and WebGL2.
 
 import * as THREE from "three";
-import { r_waterwarp } from "./glquake.js";
+import { r_waterwarp } from "./glquake.ts";
 import {
   CONTENTS_LAVA,
   CONTENTS_SLIME,
@@ -19,7 +20,7 @@ import {
   R_PostprocessSource,
   R_PostprocessWarpDone,
   R_PostprocessWarped,
-} from "./gl_postprocess.js";
+} from "./gl_postprocess.ts";
 import { r_state } from "./r_state.ts";
 import { vid_state } from "../platform/vid_state.ts";
 
@@ -46,7 +47,7 @@ export function R_WaterWarpActive(value, contents) {
 
 /**
  * r_waterwarp asks for the screen warp (value in (0, 1]). R_RenderView then
- * draws the view off-screen (gl_postprocess.js), as whether the eye is in a
+ * draws the view off-screen (gl_postprocess.ts), as whether the eye is in a
  * liquid is only known once R_MarkLeaves has run.
  */
 export function R_WaterWarpEnabled(value) {
@@ -67,7 +68,7 @@ function R_WarpCreate() {
 /**
  * Called by SCR_UpdateScreen right after V_RenderView. Warps the 3D view
  * rendered this frame when R_WaterWarpActive says so. time is cl.time, as in
- * Ironwail R_WarpScaleView. The view is in gl_postprocess.js's target (none
+ * Ironwail R_WarpScaleView. The view is in gl_postprocess.ts's target (none
  * in WebXR, whose stereo view has no single viewport to warp).
  */
 export function R_WarpScreen(time) {

@@ -2,7 +2,7 @@ import { key_state } from "../src/core/key_state.ts"; // Tests for src/agent.js,
 // console and centerprint events, held buttons, lockstep cvars, call
 // ordering, menu text and the egocentric entity list.
 
-await import("../src/render/gl_rsurf.js");
+await import("../src/render/gl_rsurf.ts");
 const cmd = await import("../src/core/cmd.ts");
 const cvar = await import("../src/core/cvar.ts");
 const con = await import("../src/core/console.ts");

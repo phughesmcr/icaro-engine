@@ -2,22 +2,22 @@ import { r_state } from "../src/render/r_state.ts";
 // vid_quality presets (web-only), the vid_dprcap pixel-ratio cap, the
 // dlight bucket cap and the particle limit.
 
-await import("../src/render/gl_rsurf.js"); // load the renderer graph first (import cycle)
+await import("../src/render/gl_rsurf.ts"); // load the renderer graph first (import cycle)
 const { VID_ComputePixelRatio, vid_dprcap, VID_CheckPixelRatio } = await import(
   "../src/platform/browser/vid.js"
 );
-const gl_rmain = await import("../src/render/gl_rmain.js");
+const gl_rmain = await import("../src/render/gl_rmain.ts");
 const THREE = await import("three");
-const glquake = await import("../src/render/glquake.js");
-const gl_rlight = await import("../src/render/gl_rlight.js");
-const r_part = await import("../src/render/r_part.js");
+const glquake = await import("../src/render/glquake.ts");
+const gl_rlight = await import("../src/render/gl_rlight.ts");
+const r_part = await import("../src/render/r_part.ts");
 const { cl, cl_dlights } = await import("../src/core/client/client.ts");
 const { r_origin } = await import("../src/core/render.ts");
 const { Cvar_RegisterVariable, Cvar_FindVar, Cvar_Set } = await import(
   "../src/core/cvar.ts"
 );
 const { R_SetParticleLimit, R_GetParticleLimit } = await import(
-  "../src/render/r_part.js"
+  "../src/render/r_part.ts"
 );
 const { advancedPages } = await import("../src/games/quake/menu_cvars.js");
 const { TR_BindClient, cl_frame } = await import("./render_bind.js");

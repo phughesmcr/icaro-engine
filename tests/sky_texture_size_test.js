@@ -1,9 +1,9 @@
-// gl_model.ts R_InitSky hands the sky texture's size and name to gl_warp.js
+// gl_model.ts R_InitSky hands the sky texture's size and name to gl_warp.ts
 // R_InitSky (QuakeSpasm Sky_LoadTexture), which splits it at any size and
 // returns null when it is too small to split.
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/render/gl_rsurf.js");
+await import("../src/render/gl_rsurf.ts");
 const gl_model = await import("../src/core/gl_model.ts");
 const { model_state } = await import("../src/core/model_state.ts");
 const bspfile = await import("../src/core/bspfile.ts");

@@ -1,3 +1,4 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/gl_rmisc.c -- GL misc rendering functions
 
 import * as THREE from "three";
@@ -38,28 +39,28 @@ import {
   r_shadows,
   r_speeds,
   r_wateralpha,
-} from "./glquake.js";
+} from "./glquake.ts";
 import {
   R_BeginView,
   R_Init as R_Init_rmain,
   R_NewMap as R_NewMap_rmain,
   R_RenderView,
-} from "./gl_rmain.js";
-import { r_litwater } from "./gl_rsurf.js";
-import { GL_ModelUpload_Init } from "./gl_model_upload.js";
-import { R_ReadPointFile_f } from "./r_part.js";
-import { Sky_Init, Sky_NewMap } from "./gl_sky.js";
+} from "./gl_rmain.ts";
+import { r_litwater } from "./gl_rsurf.ts";
+import { GL_ModelUpload_Init } from "./gl_model_upload.ts";
+import { R_ReadPointFile_f } from "./r_part.ts";
+import { Sky_Init, Sky_NewMap } from "./gl_sky.ts";
 import { R_ClearLeafEfrags } from "../core/gl_refrag.ts";
 import { vid_state } from "../platform/vid_state.ts";
 import { r_state } from "./r_state.ts";
 import { r_bound } from "../core/r_bind.ts";
-// R_TranslatePlayerSkin lives in gl_playerskin.js, which gl_mesh.js imports
+// R_TranslatePlayerSkin lives in gl_playerskin.ts, which gl_mesh.ts imports
 // without importing this module
 export {
   R_GetPlayerSkinTexture,
   R_RetranslatePlayerSkin,
   R_TranslatePlayerSkin,
-} from "./gl_playerskin.js";
+} from "./gl_playerskin.ts";
 
 // R_InitParticleTexture
 //
@@ -160,7 +161,7 @@ export function R_Init() {
   Cvar_RegisterVariable(r_norefresh);
   Cvar_RegisterVariable(r_lightmap);
   Cvar_RegisterVariable(r_fullbright);
-  // johnfitz (QuakeSpasm gl_rmisc.c R_Init); gl_rsurf.js polls
+  // johnfitz (QuakeSpasm gl_rmisc.c R_Init); gl_rsurf.ts polls
   // gl_overbright for R_RebuildAllLightmaps instead of a cvar callback
   Cvar_RegisterVariable(gl_overbright);
   Cvar_RegisterVariable(gl_overbright_models);
@@ -250,7 +251,7 @@ export function R_NewMap(cl) {
     }
   }
 
-  // Set sky texture number in gl_rsurf.js for DrawTextureChains
+  // Set sky texture number in gl_rsurf.ts for DrawTextureChains
   r_state.skytexturenum = skyTexNum;
   r_state.mirrortexturenum = mirrorTexNum;
 

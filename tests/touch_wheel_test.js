@@ -1,7 +1,7 @@
 // Weapon wheel geometry and the overlay-button rule (port-roadmap items 11, 12)
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/render/gl_rsurf.js");
+await import("../src/render/gl_rsurf.ts");
 
 const touch = await import("../src/platform/browser/touch.js");
 const q = await import("../src/games/quake/quakedef.js");

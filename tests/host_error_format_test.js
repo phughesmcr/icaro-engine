@@ -3,7 +3,7 @@ import { msg_state } from "../src/core/msg_state.ts";
 // C. A lone message is left as it is, whatever % it holds.
 
 // Bootstrap the client renderer graph in its established safe import order.
-await import("../src/render/gl_rsurf.js");
+await import("../src/render/gl_rsurf.ts");
 
 const { CL_ParseServerMessage } = await import(
   "../src/core/client/cl_parse.ts"

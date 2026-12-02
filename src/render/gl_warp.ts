@@ -1,8 +1,9 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/gl_warp.c -- sky and water polygons
 
 import * as THREE from "three";
 import { Sys_Error } from "../platform/sys.ts";
-import { gl_subdivide_size, glpoly_t, VERTEXSIZE } from "./glquake.js";
+import { gl_subdivide_size, glpoly_t, VERTEXSIZE } from "./glquake.ts";
 import { Con_Printf } from "../core/common.ts";
 
 // <float.h> FLT_MAX: the largest finite 32-bit float

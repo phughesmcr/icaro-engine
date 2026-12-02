@@ -4,7 +4,7 @@
 // settles when the test says.
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/render/gl_rsurf.js");
+await import("../src/render/gl_rsurf.ts");
 
 const common = await import("../src/core/common.ts");
 const cmd = await import("../src/core/cmd.ts");

@@ -4,7 +4,7 @@
 import { qcvm } from "../src/core/progs_state.ts";
 import { server_context } from "../src/core/server_context.ts";
 import { msg_state } from "../src/core/msg_state.ts";
-await import("../src/render/gl_rsurf.js");
+await import("../src/render/gl_rsurf.ts");
 const common = await import("../src/core/common.ts");
 const net = await import("../src/core/net.ts");
 const { PR_InitBuiltins } = await import("../src/core/server/pr_cmds.ts");

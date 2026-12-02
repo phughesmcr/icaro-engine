@@ -210,7 +210,7 @@ export function GL_GetSkyFog(): THREE.Vector4 {
   return _uSkyFog.value;
 }
 
-// Scene fog (gl_rmain.js R_SetupFog sets scene.fogNode to this). three's own
+// Scene fog (gl_rmain.ts R_SetupFog sets scene.fogNode to this). three's own
 // FogExp2 node mixes in the linear working space, before the output
 // conversion. Ironwail and GLQuake mix in display space, as dev's
 // WebGLRenderer did (fog_fragment after colorspace_fragment), so the mix is
@@ -876,7 +876,7 @@ export class AliasMaterial extends MeshBasicNodeMaterial {
     super.copy(source);
     if (source instanceof AliasMaterial) {
       // Share the source's uniform/texture nodes so transparent clones
-      // (gl_entalpha.js) automatically observe per-frame pose lerp, skin
+      // (gl_entalpha.ts) automatically observe per-frame pose lerp, skin
       // animation, and GPU lighting updates made on the entity's material.
       this._diffuseTexNode = source._diffuseTexNode;
       this._fullbrightTexNode = source._fullbrightTexNode;
@@ -953,7 +953,7 @@ export type ParticleNodeMaterial = SpriteNodeMaterial & {
 
 /**
  * Creates a TSL SpriteNodeMaterial for instanced Quake particle billboards
- * (r_part.js). Using instanced THREE.Sprite quads with uv() instead of
+ * (r_part.ts). Using instanced THREE.Sprite quads with uv() instead of
  * PointsNodeMaterial + pointUV avoids WebGPU's 1px point-primitive cap and
  * invalid WGSL gl_PointCoord emission while running identically on WebGPU
  * and WebGL2:
@@ -1133,7 +1133,7 @@ export function GL_CreateGammaMaterial(
 
   material.vertexNode = vec4(positionLocal.xy, 0.0, 1.0);
 
-  // The view target (gl_postprocess.js) holds linear colour, and the canvas
+  // The view target (gl_postprocess.ts) holds linear colour, and the canvas
   // output encodes to sRGB. QuakeSpasm and Ironwail work on the back buffer's
   // display values, so encode first and decode the result.
   const fragFn = Fn(() => {
@@ -1324,7 +1324,7 @@ export type ScreenWarpMaterial = NodeMaterial & {
 
 /**
  * Creates a TSL NodeMaterial for Ironwail's underwater screen warp
- * (gl_screenwarp.js).
+ * (gl_screenwarp.ts).
  */
 export function GL_CreateScreenWarpMaterial(
   warpAmp = 1 / 256,
@@ -1374,7 +1374,7 @@ export type MirrorNodeMaterial = MeshBasicNodeMaterial & {
 
 /**
  * Creates a TSL MeshBasicNodeMaterial for GLQuake's mirror overlay pass
- * (gl_rmirror.js): mixes projective reflection with the mirror surface texture
+ * (gl_rmirror.ts): mixes projective reflection with the mirror surface texture
  * in display space.
  */
 export function GL_CreateMirrorMaterial(
@@ -1427,7 +1427,7 @@ export type ShowTrisMaterial = NodeMaterial & {
 
 /**
  * Creates a TSL NodeMaterial for Ironwail's r_showtris wireframe overlay
- * (gl_rdebug.js). Supports both unindexed BatchedMesh (via vertexIndex
+ * (gl_rdebug.ts). Supports both unindexed BatchedMesh (via vertexIndex
  * barycentric edges) and indexed meshes (via wireframe mode).
  */
 export function GL_CreateShowTrisMaterial(

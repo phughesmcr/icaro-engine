@@ -1,3 +1,4 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: Ironwail gl_rmain.c / r_brush.c / r_alias.c -- entity alpha
 //
 // FitzQuake added an alpha field to entities (protocol.js ENTALPHA_*);
@@ -6,14 +7,14 @@
 // on func_illusionary, func_wall and similar brush entities.
 //
 // The port draws a brush entity as a cached THREE.Group whose meshes share
-// materials from gl_rsurf.js's material cache. R_EntAlpha_Apply runs after
-// gl_rsurf.js R_DrawBrushModel and swaps each mesh's material for a
+// materials from gl_rsurf.ts's material cache. R_EntAlpha_Apply runs after
+// gl_rsurf.ts R_DrawBrushModel and swaps each mesh's material for a
 // transparent clone keyed by (base material, alpha byte), and swaps the base
-// back when the entity turns opaque again. gl_rsurf.js is left untouched.
+// back when the entity turns opaque again. gl_rsurf.ts is left untouched.
 //
 // Alias models (Ironwail r_alias.c R_DrawAliasModel, ENTALPHA_DECODE into
 // the instance alpha): R_EntAlpha_ApplyMesh swaps the one mesh's material
-// the same way, after gl_mesh.js R_DrawAliasModel has set it. Ironwail
+// the same way, after gl_mesh.ts R_DrawAliasModel has set it. Ironwail
 // draws a translucent alias model without depth writes and without back
 // face culling (GLS_NO_ZWRITE, ~GLS_CULL_BACK), so those clones are double
 // sided. The view model gets the alpha svc_clientdata's SU_WEAPONALPHA
@@ -21,7 +22,7 @@
 //
 // Sprites ignore alpha, as in Ironwail: r_sprite.c draws every sprite in the
 // opaque pass (GLS_BLEND_OPAQUE) whatever its alpha. Like every other entity,
-// a sprite at ENTALPHA_ZERO is not drawn (gl_rmain.js R_DrawEntitiesOnList,
+// a sprite at ENTALPHA_ZERO is not drawn (gl_rmain.ts R_DrawEntitiesOnList,
 // as Ironwail's R_SortEntities drops it).
 
 import * as THREE from "three";
@@ -30,7 +31,7 @@ import {
   ENTALPHA_DEFAULT,
   ENTALPHA_ONE,
 } from "../core/engine_defs.ts";
-import { GL_RegisterCullMaterial } from "./glquake.js";
+import { GL_RegisterCullMaterial } from "./glquake.ts";
 
 // base material -> Map( alpha byte -> transparent clone )
 const _clonesByBase = new WeakMap();
@@ -83,7 +84,7 @@ function _alphaClone(base, alpha, double) {
   return clone;
 }
 
-/** Called once per drawn brush entity, after gl_rsurf.js R_DrawBrushModel. */
+/** Called once per drawn brush entity, after gl_rsurf.ts R_DrawBrushModel. */
 export function R_EntAlpha_Apply(e) {
   const group = e._brushGroup;
   if (group == null) return;
@@ -121,7 +122,7 @@ function _cloneAlphaTest(base, clone) {
   return base.alphaTest * clone.opacity;
 }
 
-// gl_mesh.js changes some alias materials in place: an entity's
+// gl_mesh.ts changes some alias materials in place: an entity's
 // r_lerpmodels material (R_GetAliasLerpMaterial) takes the map, fullbright
 // mask, alphaTest and vertexColors of whichever cached skin it follows. A
 // clone made earlier would keep the old skin, so copy them across when they
@@ -147,7 +148,7 @@ function _syncClone(clone, base) {
 
 /**
  * Called once per drawn alias entity (the view model included), after
- * gl_mesh.js R_DrawAliasModel has set the mesh's material for this frame.
+ * gl_mesh.ts R_DrawAliasModel has set the mesh's material for this frame.
  */
 export function R_EntAlpha_ApplyMesh(e, mesh) {
   const alpha = e.alpha;
@@ -172,7 +173,7 @@ export function R_EntAlpha_ApplyMesh(e, mesh) {
   e._entalphaApplied = blended;
 }
 
-// True for a transparent clone made here (gl_rmain.js R_DrawViewModel uses
+// True for a transparent clone made here (gl_rmain.ts R_DrawViewModel uses
 // it as is instead of cloning it again for the depth range hack).
 export function R_EntAlpha_IsClone(material) {
   return _baseByClone.has(material);

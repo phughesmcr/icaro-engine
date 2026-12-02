@@ -4,7 +4,7 @@ import { msg_state } from "../src/core/msg_state.ts";
 // the single definition of MAX_DLIGHTS / MAX_VISEDICTS.
 
 // Bootstrap the client renderer graph in its established safe import order.
-await import("../src/render/gl_rsurf.js");
+await import("../src/render/gl_rsurf.ts");
 
 const view = await import("../src/core/client/view.ts");
 const { scr_viewsize } = await import("../src/core/client/gl_screen.ts");
@@ -22,8 +22,8 @@ const { Cvar_FindVar, Cvar_Set } = await import("../src/core/cvar.ts");
 const { CONTENTS_EMPTY, CONTENTS_SOLID } = await import(
   "../src/core/bspfile.ts"
 );
-const gl_rmain = await import("../src/render/gl_rmain.js");
-const gl_rlight = await import("../src/render/gl_rlight.js");
+const gl_rmain = await import("../src/render/gl_rmain.ts");
+const gl_rlight = await import("../src/render/gl_rlight.ts");
 const net = await import("../src/core/net.ts");
 const { net_state } = await import("../src/core/net_state.ts");
 const {

@@ -2,7 +2,7 @@
 // filter state the gl_texturemode command sets (Draw_TextureMode_f in
 // gl_draw.ts) and the menu reads. Three-free, so gl_draw.ts and menu.js need
 // no renderer import (docs/engine-interfaces.md 3.1, 2D); the renderer maps
-// these values to its own filters (glquake.js GL_ThreeFilter) when
+// these values to its own filters (glquake.ts GL_ThreeFilter) when
 // Renderer.textureModeChanged runs. The GL enum values are in
 // gl_texfilter.ts.
 

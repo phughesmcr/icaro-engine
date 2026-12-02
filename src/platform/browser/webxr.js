@@ -15,7 +15,7 @@ export { XR_SCALE };
 // Floor to eye height of a standing Quake player: hull mins[2] (-24) to the
 // default view height (+22). With a 'local-floor' reference space the XR
 // origin is on the floor, so the camera and controllers are lowered by this
-// much and the rig position (vieworg, set by gl_rmain.js) stays at eye level.
+// much and the rig position (vieworg, set by gl_rmain.ts) stays at eye level.
 const XR_FLOOR_TO_EYE = 46;
 
 // 2D overlay (menu, console, HUD) quad in front of the headset, in meters

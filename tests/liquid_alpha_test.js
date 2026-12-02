@@ -2,10 +2,10 @@
 // (0 falls back to r_wateralpha) and the worldspawn _wateralpha keys.
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-const gl_rsurf = await import("../src/render/gl_rsurf.js");
+const gl_rsurf = await import("../src/render/gl_rsurf.ts");
 const gl_model = await import("../src/core/gl_model.ts");
 const { cl } = await import("../src/core/client/client.ts");
-const { r_wateralpha, r_novis } = await import("../src/render/glquake.js");
+const { r_wateralpha, r_novis } = await import("../src/render/glquake.ts");
 const bspfile = await import("../src/core/bspfile.ts");
 const { COM_AddPack } = await import("../src/core/pak.ts");
 const { Con_SetPrintFunctions } = await import("../src/core/common.ts");

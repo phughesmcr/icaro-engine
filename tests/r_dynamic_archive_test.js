@@ -1,7 +1,7 @@
 // r_dynamic is archived, as in QuakeSpasm. Its own file: it registers the
 // cvar, which can happen only once per module instance.
 
-const { r_dynamic } = await import("../src/render/glquake.js");
+const { r_dynamic } = await import("../src/render/glquake.ts");
 const { Cvar_RegisterVariable, Cvar_WriteVariables } = await import(
   "../src/core/cvar.ts"
 );

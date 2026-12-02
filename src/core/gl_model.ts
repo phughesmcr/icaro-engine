@@ -8,7 +8,7 @@
 //   mod_brush.ts        BRUSHMODEL LOADING (Mod_LoadBrushModel)
 //   mod_alias.ts        ALIAS MODELS (Mod_LoadAliasModel, MD5 replacements)
 //   mod_sprite.ts       SPRITE MODELS (Mod_LoadSpriteModel)
-//   gl_model_upload.js  Three.js textures, sky layers and the gl_warp,
+//   gl_model_upload.ts  Three.js textures, sky layers and the gl_warp,
 //                       gl_mesh and gl_md5 calls the loaders make
 // mod_types.js comes first: model.ts and mod_alias.ts build its structs at
 // module load.

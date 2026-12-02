@@ -4,7 +4,7 @@
 import { host_timing } from "../src/core/host_state.ts";
 import { key_state } from "../src/core/key_state.ts";
 import { input_port, INPUT_RegisterPort } from "../src/platform/input_port.ts";
-await import("../src/render/gl_rsurf.js");
+await import("../src/render/gl_rsurf.ts");
 
 const cmd = await import("../src/core/cmd.ts");
 const keys = await import("../src/core/keys.ts");

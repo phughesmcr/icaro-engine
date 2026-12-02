@@ -7,7 +7,7 @@ import { host_state } from "../src/core/host_state.ts";
 import { msg_state } from "../src/core/msg_state.ts";
 import { parse_state } from "../src/core/parse_state.ts";
 
-await import("../src/render/gl_rsurf.js");
+await import("../src/render/gl_rsurf.ts");
 const common = await import("../src/core/common.ts");
 await import("../src/core/pak.ts");
 const cmd = await import("../src/core/cmd.ts");

@@ -1,3 +1,4 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/gl_rmain.c -- main GL renderer
 // + WinQuake/glquake.h -- GL definitions
 // gl_overbright_models: Ironwail Quake/r_alias.c (R_SetupAliasLighting)
@@ -27,18 +28,18 @@ import {
   GL_SetSceneFog,
   GL_SetSkyFog,
 } from "./gl_materials.ts";
-import { R_PostprocessOwnsBlend, R_PostprocessWanted } from "./gl_gamma.js";
+import { R_PostprocessOwnsBlend, R_PostprocessWanted } from "./gl_gamma.ts";
 import {
   R_PostprocessBeginView,
   R_PostprocessEndView,
-} from "./gl_postprocess.js";
-import { r_softemu, r_softemu_metric } from "./gl_softemu.js";
+} from "./gl_postprocess.ts";
+import { r_softemu, r_softemu_metric } from "./gl_softemu.ts";
 import {
   r_showbboxes,
   R_ShowBoundingBoxes,
   R_ShowTris,
   r_showtris,
-} from "./gl_rdebug.js";
+} from "./gl_rdebug.ts";
 import { VID_DynResInit } from "../core/vid_dynres.ts";
 import {
   entity_t,
@@ -69,13 +70,13 @@ import {
   R_DrawWorld as R_DrawWorld_impl,
   R_GetMirrorItems,
   R_MarkLeaves as R_MarkLeaves_impl,
-} from "./gl_rsurf.js";
-import { R_MirrorCleanup, R_MirrorGate, R_MirrorPass } from "./gl_rmirror.js";
+} from "./gl_rsurf.ts";
+import { R_MirrorCleanup, R_MirrorGate, R_MirrorPass } from "./gl_rmirror.ts";
 import {
   R_EntAlpha_Apply,
   R_EntAlpha_ApplyMesh,
   R_EntAlpha_IsClone,
-} from "./gl_entalpha.js";
+} from "./gl_entalpha.ts";
 import {
   CONTENTS_EMPTY,
   PLANE_ANYZ,
@@ -97,7 +98,7 @@ import {
   R_CullBoxViews,
   R_SetupXRFrustum,
   SignbitsForPlane,
-} from "./gl_frustum.js";
+} from "./gl_frustum.ts";
 import {
   Mod_EnhancedAliasHeader,
   Mod_PointInLeaf,
@@ -116,12 +117,12 @@ import {
   R_LightPoint,
   R_RenderDlights as R_RenderDlights_impl,
   R_SetDlightLimit,
-} from "./gl_rlight.js";
+} from "./gl_rlight.ts";
 import {
   alias_lerpdata,
   GL_DrawAliasShadow,
   R_DrawAliasModel as R_DrawAliasModel_mesh,
-} from "./gl_mesh.js";
+} from "./gl_mesh.ts";
 import { r_avertexnormal_dots } from "./anorm_dots.ts";
 import {
   R_ClearParticles,
@@ -130,7 +131,7 @@ import {
   r_particles,
   R_SetParticleLimit,
   R_SetParticleScene,
-} from "./r_part.js";
+} from "./r_part.ts";
 import {
   d_lightstylevalue,
   gl_affinemodels,
@@ -163,7 +164,7 @@ import {
   r_speeds,
   r_wateralpha,
   r_waterwarp,
-} from "./glquake.js";
+} from "./glquake.ts";
 import { r_bound } from "../core/r_bind.ts";
 import { r_state } from "./r_state.ts";
 export { GL_BuildLightmaps_rsurf as GL_BuildLightmaps };
@@ -251,8 +252,8 @@ export const MAXLIGHTMAPS = 4;
 
 export const r_entorigin = new Float32Array(3);
 
-// frustum planes, modelorg and R_CullBox live in gl_frustum.js, which
-// gl_rsurf.js and gl_rdebug.js import without importing this module
+// frustum planes, modelorg and R_CullBox live in gl_frustum.ts, which
+// gl_rsurf.ts and gl_rdebug.ts import without importing this module
 export {
   frustum,
   modelorg,
@@ -269,14 +270,14 @@ export const playertextures = 0; // up to 16 color translated skins
 
 export const r_world_matrix = new Float32Array(16);
 
-// d_lightstylevalue is owned by glquake.js and re-exported here for importers
-// of gl_rmain.js; gl_rsurf.js imports it from glquake.js directly.
+// d_lightstylevalue is owned by glquake.ts and re-exported here for importers
+// of gl_rmain.ts; gl_rsurf.ts imports it from glquake.ts directly.
 export { d_lightstylevalue };
 
 // Cvars
 
-// Most cvars are defined in glquake.js and imported+re-exported above.
-// They are registered in gl_rmisc.js R_Init().
+// Most cvars are defined in glquake.ts and imported+re-exported above.
+// They are registered in gl_rmisc.ts R_Init().
 
 // R_SetFrustum
 
@@ -819,7 +820,7 @@ export function R_DrawViewModel() {
     // touching raw gl.depthRange().
     const baseMaterial = mesh.material;
     if (R_EntAlpha_IsClone(baseMaterial)) {
-      // SU_WEAPONALPHA: gl_entalpha.js's clone is already transparent
+      // SU_WEAPONALPHA: gl_entalpha.ts's clone is already transparent
     } else if (baseMaterial === r_state.currententity._aliasLerpMaterial) {
       // Per-entity TSL AliasMaterial: mark transparent directly
       baseMaterial.transparent = true;
@@ -846,7 +847,7 @@ export function R_DrawViewModel() {
   }
 }
 
-// R_DrawAliasModel (stub -- full implementation requires gl_mesh.js)
+// R_DrawAliasModel (stub -- full implementation requires gl_mesh.ts)
 
 // Track entity meshes currently in the scene for efficient add/remove
 const _entityMeshesInScene = new Set();
@@ -942,7 +943,7 @@ const _post_viewsize = new Int32Array(2);
 
 /**
  * Web-only: the size in drawing-buffer pixels of the viewport R_SetupGL will
- * set, into _post_viewsize, for gl_postprocess.js's view target. Three.js
+ * set, into _post_viewsize, for gl_postprocess.ts's view target. Three.js
  * floors the viewport's width and height times the pixel ratio.
  */
 function R_ViewBufferSize() {
@@ -1012,7 +1013,7 @@ export function R_AliasLightPoint(e) {
 }
 
 // QuakeSpasm r_alias.c lightcolor ("replaces float shadelight for lit
-// support"): the shade R_SetupAliasLighting leaves for gl_mesh.js, r, g and b
+// support"): the shade R_SetupAliasLighting leaves for gl_mesh.ts, r, g and b
 // on shadelight's final scale. A double, as id's float shadelight is here.
 export const shadecolor = new Float64Array(3);
 
@@ -1041,7 +1042,7 @@ function R_ShadeColorFloor(shadelight, floor) {
  *
  * gl_overbright_models (on by default, as in QuakeSpasm) swaps id's clamps for
  * QuakeSpasm's: the three channels may sum to 288 (96 each), the flame hack is
- * skipped, and gl_mesh.js doubles the shade after clamping it to 1 (QuakeSpasm
+ * skipped, and gl_mesh.ts doubles the shade after clamping it to 1 (QuakeSpasm
  * and Ironwail r_alias.c R_SetupAliasLighting and the alias shader).
  */
 export function R_SetupAliasLighting(e) {
@@ -1085,7 +1086,7 @@ export function R_SetupAliasLighting(e) {
   const overbright = gl_overbright_models.value !== 0;
   if (overbright) {
     // QuakeSpasm/Ironwail r_alias.c: clamp lighting so it doesn't overbright
-    // as much (96). It takes the place of id's two clamps; gl_mesh.js then
+    // as much (96). It takes the place of id's two clamps; gl_mesh.ts then
     // doubles the shade.
     const sum = shadecolor[0] + shadecolor[1] + shadecolor[2];
     if (sum > 288) {
@@ -1177,7 +1178,7 @@ function R_DrawAliasModel(e) {
     _shadevector,
   );
   if (mesh != null) {
-    R_EntAlpha_ApplyMesh(e, mesh); //johnfitz -- entity alpha (gl_entalpha.js)
+    R_EntAlpha_ApplyMesh(e, mesh); //johnfitz -- entity alpha (gl_entalpha.ts)
     mesh._quakeOwner = e;
     _entityMeshCacheOwners.add(e);
   }
@@ -1219,11 +1220,11 @@ function R_DrawAliasModel(e) {
   r_state.c_alias_polys++;
 }
 
-// R_DrawBrushModel (stub -- full implementation in gl_rsurf.js)
+// R_DrawBrushModel (stub -- full implementation in gl_rsurf.ts)
 
 function R_DrawBrushModel(e) {
   R_DrawBrushModel_rsurf(e);
-  R_EntAlpha_Apply(e); //johnfitz -- entity alpha (gl_entalpha.js)
+  R_EntAlpha_Apply(e); //johnfitz -- entity alpha (gl_entalpha.ts)
 }
 
 // R_DrawSpriteModel
@@ -1473,7 +1474,7 @@ export function R_PolyBlend() {
     return;
   }
 
-  // r_softemu: gl_gamma.js blends the palette instead (Ironwail
+  // r_softemu: gl_gamma.ts blends the palette instead (Ironwail
   // R_WarpScaleView's "&& !softemu")
   if (R_PostprocessOwnsBlend()) {
     return;
@@ -1503,7 +1504,7 @@ export function R_PolyBlend() {
 
     const geometry = new THREE.PlaneGeometry(2, 2);
     // toneMapped: false draws R_PolyBlend's glColor4fv( v_blend ) as is, as
-    // GLQuake does. (The gamma cvar is gl_gamma.js's pass, which runs after.)
+    // GLQuake does. (The gamma cvar is gl_gamma.ts's pass, which runs after.)
     const material = GL_CreatePolyBlendMaterial();
     polyBlendMesh = new THREE.Mesh(geometry, material);
     polyBlendScene.add(polyBlendMesh);
@@ -1656,7 +1657,7 @@ export function R_RenderView() {
   }
 
   // Web-only: with a full-screen pass to run, draw the view off-screen
-  // (gl_postprocess.js); R_GammaCorrect draws it to the canvas
+  // (gl_postprocess.ts); R_GammaCorrect draws it to the canvas
   if (vid_state.renderer !== null && R_PostprocessWanted()) {
     R_ViewBufferSize();
     R_PostprocessBeginView(
@@ -1732,7 +1733,7 @@ export function R_RenderView() {
 //
 // Otherwise the scene is rendered again from the reflected viewpoint into a
 // render target and the mirror surface is redrawn mixing that image with its
-// texture at r_mirroralpha (see gl_rmirror.js). Not done under WebXR.
+// texture at r_mirroralpha (see gl_rmirror.ts). Not done under WebXR.
 
 function R_Mirror() {
   if (r_state.mirror === false) {

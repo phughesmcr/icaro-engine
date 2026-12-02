@@ -114,7 +114,7 @@ QuakeWorld-style client prediction.
   throw `Error` directly, and restore cvars in `finally`.
 - **Module-export globals**: write via owning `set_*` setters; check for
   duplicated copies across files (e.g. `host_frametime` in `host.ts` and
-  `sv_phys.ts`) and duplicated state (`glquake.js` vs `gl_rmain.js`).
+  `sv_phys.ts`) and duplicated state (`glquake.ts` vs `gl_rmain.ts`).
 - **Import cycles**: top-level `new Class()` across cycles throws TDZ errors;
   use hoisted functions or lazy init.
 - **No DOM at import time**: `src/` modules reached by `server/` or `tests/`

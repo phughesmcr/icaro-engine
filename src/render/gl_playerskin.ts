@@ -1,10 +1,11 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/gl_rmisc.c -- R_TranslatePlayerSkin
-// Split out of gl_rmisc.js so gl_mesh.js can read and retranslate player
-// skins without importing gl_rmisc.js, which imports gl_rmain.js (the
-// renderer import cycle). gl_rmisc.js re-exports everything here.
+// Split out of gl_rmisc.ts so gl_mesh.ts can read and retranslate player
+// skins without importing gl_rmisc.ts, which imports gl_rmain.ts (the
+// renderer import cycle). gl_rmisc.ts re-exports everything here.
 
 import * as THREE from "three";
-import { gl_max_size, gl_playermip } from "./glquake.js";
+import { gl_max_size, gl_playermip } from "./glquake.ts";
 import { mod_alias } from "../core/mod_types.ts";
 import { Mod_EnhancedAliasHeader } from "../core/gl_model.ts";
 import { d_8to24table } from "../platform/vid_state.ts";
@@ -14,7 +15,7 @@ import { r_bound } from "../core/r_bind.ts";
 //
 // Translates a skin texture by the per-player color lookup.
 // For Three.js, builds a new texture with translated colors.
-// Stores the result in _playerSkinTextures[playernum] for gl_mesh.js to use.
+// Stores the result in _playerSkinTextures[playernum] for gl_mesh.ts to use.
 
 const MAX_SCOREBOARD = 16;
 const _playerSkinTextures = new Array(MAX_SCOREBOARD).fill(null);
@@ -23,11 +24,11 @@ export function R_GetPlayerSkinTexture(playernum) {
   return _playerSkinTextures[playernum];
 }
 
-// The colours each slot was last translated with, so gl_mesh.js can
+// The colours each slot was last translated with, so gl_mesh.ts can
 // translate again for a new model header without reading the scoreboard.
 const _playerSkinColors = new Uint8Array(MAX_SCOREBOARD);
 
-/** gl_mesh.js: translate again with the slot's last colours (new header). */
+/** gl_mesh.ts: translate again with the slot's last colours (new header). */
 export function R_RetranslatePlayerSkin(playernum) {
   R_TranslatePlayerSkin(playernum, _playerSkinColors[playernum]);
 }
@@ -153,7 +154,7 @@ export function R_TranslatePlayerSkin(playernum, colors) {
   texture.minFilter = THREE.LinearFilter;
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.needsUpdate = true;
-  // gl_mesh.js retranslates when the drawn header changes (an MD5 arriving
+  // gl_mesh.ts retranslates when the drawn header changes (an MD5 arriving
   // or r_enhancedmodels toggled), as Ironwail's R_ENHANCEDMODELS_f does
   texture._paliashdr = paliashdr;
 

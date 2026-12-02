@@ -6,7 +6,7 @@ import { TD_Mount } from "./test_data.js";
 import { host_state } from "../src/core/host_state.ts";
 import { qcvm } from "../src/core/progs_state.ts";
 
-await import("../src/render/gl_rsurf.js");
+await import("../src/render/gl_rsurf.ts");
 const common = await import("../src/core/common.ts");
 await import("../src/core/pak.ts");
 const cmd = await import("../src/core/cmd.ts");

@@ -3,7 +3,7 @@ import { msg_state } from "../src/core/msg_state.ts";
 // lerped over 0.1 s from the previous server punchangle.
 
 // Bootstrap the client renderer graph in its established safe import order.
-await import("../src/render/gl_rsurf.js");
+await import("../src/render/gl_rsurf.ts");
 
 const { V_AddPunchAngles, V_UpdatePunchAngles, V_ResetPunchAngles, v_gunkick } =
   await import("../src/core/client/view.ts");

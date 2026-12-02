@@ -35,8 +35,8 @@ export const TOP_RANGE = 16; // soldier uniform colors
 export const BOTTOM_RANGE = 96;
 
 // Deliberate deviation, from QuakeSpasm/Ironwail (gl_rmain.c): not in id's
-// Quake. Plain objects, as glquake.js's cvars are, so importers in an import
-// cycle never meet a class in its TDZ; gl_rmain.js R_Init registers them.
+// Quake. Plain objects, as glquake.ts's cvars are, so importers in an import
+// cycle never meet a class in its TDZ; gl_rmain.ts R_Init registers them.
 // QS and Ironwail default r_lerpmodels and r_lerpmove to 1 (Ironwail
 // archives them); here they default to 0, so the game looks as id's does
 // until a player turns them on.

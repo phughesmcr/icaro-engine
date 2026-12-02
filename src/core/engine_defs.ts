@@ -86,7 +86,7 @@ export class quakeparms_t {
 
 // Deliberate deviation: 64 as in QuakeSpasm/Ironwail (id: 32). msurface_t
 // dlightbits is a word array sized from this (mod_types.ts), so lights 32 and
-// up get their own bits (gl_rlight.js R_MarkLights).
+// up get their own bits (gl_rlight.ts R_MarkLights).
 export const MAX_DLIGHTS = 64;
 // Deliberate deviation: raised to Ironwail's value (id: 256).
 export const MAX_VISEDICTS = 16384;
@@ -267,7 +267,7 @@ export interface DebugServerHooks {
 }
 
 /**
- * Registers the local server for r_showbboxes (gl_rdebug.js) as a
+ * Registers the local server for r_showbboxes (gl_rdebug.ts) as a
  * DebugServerView (docs/engine-interfaces.md 2.2): the renderer sees the
  * server only through it. sv_main.ts calls this once at import. Edicts are
  * the server's own objects, not wrappers, so the view allocates nothing.

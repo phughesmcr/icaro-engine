@@ -13,7 +13,7 @@ import {
 } from "../src/platform/browser/vid_vsync.js";
 // vid.js alone hits a pre-existing import cycle (render.ts vrect_t TDZ), as in
 // vid_dynres_test.js
-await import("../src/render/gl_rsurf.js");
+await import("../src/render/gl_rsurf.ts");
 const { DynRes_Held } = await import("../src/core/vid_dynres.ts");
 
 function assertEqual(actual, expected, msg) {

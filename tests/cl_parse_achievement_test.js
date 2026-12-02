@@ -4,7 +4,7 @@ import { msg_state } from "../src/core/msg_state.ts";
 // of stopping with "Illegible server message".
 
 // Bootstrap the client renderer graph in its established safe import order.
-await import("../src/render/gl_rsurf.js");
+await import("../src/render/gl_rsurf.ts");
 
 const { CL_ParseServerMessage } = await import(
   "../src/core/client/cl_parse.ts"

@@ -2,7 +2,7 @@
 // Ported from: QuakeSpasm Quake/image.c (Image_LoadTGA) and Ironwail
 // Quake/image.c (Image_LoadImage) -- loading external images
 //
-// The skyboxes (gl_sky.js) read targa only: the 2021 rerelease add-ons ship
+// The skyboxes (gl_sky.ts) read targa only: the 2021 rerelease add-ons ship
 // their skyboxes as .tga. External textures (Image_FindExternal,
 // Image_LoadExternal) also take png and jpg, decoded by the browser.
 
@@ -28,7 +28,7 @@ export function Image_LoadImage(name) {
 }
 
 // External textures (mod_brush.ts Mod_LoadTextures, mod_alias.ts skins,
-// through gl_model_upload.js GL_LoadExternalTexture)
+// through gl_model_upload.ts GL_LoadExternalTexture)
 
 /**
  * Ironwail image.c Image_LoadImage's order for the formats a browser can

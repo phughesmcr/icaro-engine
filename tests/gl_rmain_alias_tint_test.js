@@ -4,10 +4,10 @@
 // synthetic: commercial data must never be committed.
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/render/gl_rsurf.js");
+await import("../src/render/gl_rsurf.ts");
 
-const gl_rmain = await import("../src/render/gl_rmain.js");
-const glquake = await import("../src/render/glquake.js");
+const gl_rmain = await import("../src/render/gl_rmain.ts");
+const glquake = await import("../src/render/glquake.ts");
 const { cl, cl_dlights, MAX_DLIGHTS } = await import(
   "../src/core/client/client.ts"
 );
@@ -210,7 +210,7 @@ Deno.test("R_SetupAliasLighting: without a .lit the shade is id's shadelight exa
       maxclients: opts.player ? 4 : 1,
       dlights,
     }, () => {
-      // each dlight's add, computed as gl_rmain.js does
+      // each dlight's add, computed as gl_rmain.ts does
       const adds = dlights.map((_d, i) => {
         const dist = [0, 0, 0];
         VectorSubtract(e.origin, cl_dlights[i].origin, dist);

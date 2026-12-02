@@ -330,7 +330,7 @@ export async function VID_Init(
   vid_state.renderer.sortObjects = false; // we sort manually via BSP front-to-back
 
   // LinearToneMapping at exposure 1 changes nothing. The gamma and contrast
-  // cvars are QuakeSpasm's post-process (gl_gamma.js), not an exposure.
+  // cvars are QuakeSpasm's post-process (gl_gamma.ts), not an exposure.
   vid_state.renderer.toneMapping = THREE.LinearToneMapping;
   vid_state.renderer.toneMappingExposure = 1.0;
 
@@ -409,7 +409,7 @@ export function VID_Shutdown() {
 //
 // Flushes the given rectangles from the view buffer to the screen.
 // In Three.js, the actual rendering is handled by renderer.render() in
-// gl_rmain.js, so this is largely a no-op.
+// gl_rmain.ts, so this is largely a no-op.
 
 export function VID_Update(_rects) {
   // Three.js handles buffer swaps internally via renderer.render()

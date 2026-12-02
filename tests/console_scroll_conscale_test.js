@@ -2,7 +2,7 @@ import { key_state } from "../src/core/key_state.ts";
 import { con_state } from "../src/core/con_state.ts"; // Ctrl+Home and PgUp limit the console backscroll by the console's height
 // on its own canvas (scr_conscale), not the automatic UI scale's screen.
 
-await import("../src/render/gl_rsurf.js");
+await import("../src/render/gl_rsurf.ts");
 globalThis.window = { devicePixelRatio: 1 }; // gl_draw.ts sizes the virtual screen from it
 
 const cmd = await import("../src/core/cmd.ts");

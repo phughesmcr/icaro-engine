@@ -1,7 +1,7 @@
 // @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/gl_model.c (SPRITE MODELS)
 // Parses a .spr into an msprite_t. Frame textures are made through
-// gl_model_upload.js; this module does not import three.
+// gl_model_upload.ts; this module does not import three.
 // Split out of gl_model.ts.
 
 import {

@@ -10,7 +10,7 @@
 // This module is the client-side fog state (docs/engine-interfaces.md 2.6,
 // decision 3) and does not import three: Fog_FillFrame resolves this frame's
 // density, colour and sky fog into cl_fog, the RenderFrame's fog, and the
-// renderer applies it (gl_rmain.js R_SetupFog). Fog_Init binds the client's
+// renderer applies it (gl_rmain.ts R_SetupFog). Fog_Init binds the client's
 // clock; until then the fades run against time 0, as with no client before.
 // The rerelease QuakeC sets fog with stuffcmd, which reaches the client's
 // command buffer. svc_fog (Fog_ParseServerMessage) comes only from FitzQuake
@@ -278,7 +278,7 @@ export function Fog_ParseWorldspawn(entities) {
 // Sky_NewMap (gl_sky.c), the skyfog part
 //
 // The worldspawn "skyfog" key overrides r_skyfog for this map. The skybox
-// part ("sky") is Sky_NewMap in gl_sky.js.
+// part ("sky") is Sky_NewMap in gl_sky.ts.
 export function Sky_ParseSkyfog(entities) {
   skyfog = r_skyfog.value;
   _seenSkyFog = r_skyfog.value;
@@ -373,7 +373,7 @@ export const cl_fog = { density: 0, color: _fogColor, skyfog: 0.5 };
  * frame's density and colour, into cl_fog. V_RenderView calls it before
  * renderView, and CL_ParseServerInfo before the warm-up, so the warm-up
  * compiles with the first frame's fog. The renderer applies cl_fog
- * (gl_rmain.js R_SetupFog: GL_SetSkyFog and the scene's FogExp2).
+ * (gl_rmain.ts R_SetupFog: GL_SetSkyFog and the scene's FogExp2).
  */
 export function Fog_FillFrame() {
   if (r_skyfog.value !== _seenSkyFog) {

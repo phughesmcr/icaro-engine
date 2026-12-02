@@ -8,7 +8,7 @@ import { msg_state } from "../src/core/msg_state.ts";
 // and svc_serverinfo (WinQuake cl_parse.c CL_ParseServerMessage), which takes
 // the view full screen.
 
-await import("../src/render/gl_rsurf.js");
+await import("../src/render/gl_rsurf.ts");
 const common = await import("../src/core/common.ts");
 const consolejs = await import("../src/core/console.ts");
 const { CL_ParseServerMessage } = await import(

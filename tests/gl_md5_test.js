@@ -5,15 +5,15 @@ import { com_args_state } from "../src/core/com_args_state.ts";
 // data must never be committed.
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/render/gl_rsurf.js");
+await import("../src/render/gl_rsurf.ts");
 
 const gl_model = await import("../src/core/gl_model.ts");
-const gl_mesh = await import("../src/render/gl_mesh.js");
-const gl_md5 = await import("../src/render/gl_md5.js");
+const gl_mesh = await import("../src/render/gl_mesh.ts");
+const gl_md5 = await import("../src/render/gl_md5.ts");
 const { cl, cl_entities } = await import(
   "../src/core/client/client.ts"
 );
-const gl_rmisc = await import("../src/render/gl_rmisc.js");
+const gl_rmisc = await import("../src/render/gl_rmisc.ts");
 const { r_avertexnormals } = await import("../src/render/anorm_dots.ts");
 const {
   Con_SetPrintFunctions,

@@ -1,10 +1,10 @@
 import { r_state } from "../src/render/r_state.ts";
 // Bootstrap the renderer's existing circular module graph in its safe order.
-const gl_rsurf = await import("../src/render/gl_rsurf.js");
+const gl_rsurf = await import("../src/render/gl_rsurf.ts");
 
-const glquake = await import("../src/render/glquake.js");
-const gl_rmain = await import("../src/render/gl_rmain.js");
-const gl_rlight = await import("../src/render/gl_rlight.js");
+const glquake = await import("../src/render/glquake.ts");
+const gl_rmain = await import("../src/render/gl_rmain.ts");
+const gl_rlight = await import("../src/render/gl_rlight.ts");
 const view = await import("../src/core/client/view.ts");
 const THREE = await import("three");
 const { cl, cl_dlights } = await import("../src/core/client/client.ts");

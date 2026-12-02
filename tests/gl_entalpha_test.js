@@ -1,11 +1,11 @@
-// gl_entalpha.js R_EntAlpha_ApplyMesh: alias model alpha (Ironwail r_alias.c)
+// gl_entalpha.ts R_EntAlpha_ApplyMesh: alias model alpha (Ironwail r_alias.c)
 // swaps the mesh's material for a cached transparent clone, keeps that
-// clone in step with a per-entity material gl_mesh.js changes in place
+// clone in step with a per-entity material gl_mesh.ts changes in place
 // (the r_lerpmodels material), and swaps the base back when opaque.
 
 const THREE = await import("three");
 const { R_EntAlpha_ApplyMesh, R_EntAlpha_IsClone } = await import(
-  "../src/render/gl_entalpha.js"
+  "../src/render/gl_entalpha.ts"
 );
 const { ENTALPHA_DEFAULT, ENTALPHA_ONE, ENTALPHA_ENCODE, ENTALPHA_DECODE } =
   await import("../src/games/quake/protocol.js");
@@ -79,7 +79,7 @@ Deno.test("R_EntAlpha_ApplyMesh blends alias models and follows in-place skin ch
     throw new Error("clone's userData should be its own object");
   }
 
-  // gl_mesh.js sets the base again next frame: the same clone comes back
+  // gl_mesh.ts sets the base again next frame: the same clone comes back
   mesh.material = base;
   R_EntAlpha_ApplyMesh(e, mesh);
   assertEqual(mesh.material, clone, "cached clone reused");
@@ -111,7 +111,7 @@ Deno.test("R_EntAlpha_ApplyMesh blends alias models and follows in-place skin ch
     "recompile after the skin change",
   );
 
-  // opaque again, with the clone still on the mesh (no gl_mesh.js reset)
+  // opaque again, with the clone still on the mesh (no gl_mesh.ts reset)
   e.alpha = ENTALPHA_ONE;
   R_EntAlpha_ApplyMesh(e, mesh);
   assertEqual(mesh.material, base, "opaque swaps the base back");
