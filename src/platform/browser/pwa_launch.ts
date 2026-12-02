@@ -1,9 +1,24 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Web-only (no C equivalent): what an installed app does when it is launched
 // again while it is already open. manifest.webmanifest asks for
 // "focus-existing", so the browser focuses the open window and leaves the
 // page alone; this module then decides whether to load the launched URL.
 // Chromium only: where window.launchQueue is missing, nothing happens.
+
+/** What Chromium's window.launchQueue hands the consumer. */
+export interface PWALaunchParams {
+  targetURL: string;
+}
+
+/** The slice of window used here (launchQueue is Chromium only). */
+export interface PWALaunchWindow {
+  location: { href: string; assign(url: string): void };
+  performance?: {
+    getEntriesByType(type: string): { type?: string }[];
+  };
+  launchQueue?: {
+    setConsumer?: (consumer: (params: PWALaunchParams) => void) => void;
+  };
+}
 
 /**
  * The URL to load for a launch of targetURL while the page is at currentURL,
@@ -15,8 +30,12 @@
  * URL while playing; with no game (the server ended it, say) the address can
  * still name the room, and the link loads it again.
  */
-export function PWA_LaunchURL(targetURL, currentURL, playing) {
-  let target, current;
+export function PWA_LaunchURL(
+  targetURL: string,
+  currentURL: string,
+  playing: boolean,
+): string | null {
+  let target: URL, current: URL;
   try {
     target = new URL(targetURL);
     current = new URL(currentURL);
@@ -43,10 +62,10 @@ export function PWA_LaunchURL(targetURL, currentURL, playing) {
  * may have rewritten the address since.
  */
 export function PWA_InitLaunchQueue(
-  win,
-  isPlaying,
-  pageURL = win.location.href,
-) {
+  win: PWALaunchWindow,
+  isPlaying: () => boolean,
+  pageURL: string = win.location.href,
+): void {
   if (typeof win.launchQueue?.setConsumer !== "function") return;
 
   // A reloaded page may be handed the launch it already acted on (unverified),
@@ -55,7 +74,7 @@ export function PWA_InitLaunchQueue(
     "reload";
 
   let first = true;
-  win.launchQueue.setConsumer((params) => {
+  win.launchQueue.setConsumer((params: PWALaunchParams): void => {
     const opening = first && (reloaded || params.targetURL === pageURL);
     first = false;
     if (opening) return;
