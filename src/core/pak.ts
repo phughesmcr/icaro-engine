@@ -11,6 +11,21 @@ import { com_args_state } from "./com_args_state.ts";
 
 const MAX_FILES_IN_PACK = 2048;
 
+/**
+ * Not in C: e.message for a caught value, read as plain JavaScript reads it:
+ * a null or undefined value throws a TypeError (so a rejection with no value
+ * still escapes the catch that reads it), anything else without a message
+ * gives undefined.
+ */
+export function COM_ErrorMessage(e: unknown): unknown {
+  if (e === null || e === undefined) {
+    throw new TypeError(
+      "Cannot read properties of " + e + " (reading 'message')",
+    );
+  }
+  return typeof e === "object" && "message" in e ? e.message : undefined;
+}
+
 /** A pak load's progress, 0 to 1 */
 export type com_progress_t = (fraction: number) => void;
 
@@ -460,7 +475,7 @@ async function COM_EnsureOneFile(filename: string): Promise<boolean> {
         "Failed to fetch %s from %s: %s\n",
         file.name,
         found.pack.filename,
-        e instanceof Error ? e.message : String(e),
+        COM_ErrorMessage(e),
       );
       return false;
     }
@@ -825,7 +840,7 @@ export async function COM_OpenBlobPak(
     Con_Printf(
       "Couldn't read %s: %s\n",
       filename,
-      e instanceof Error ? e.message : String(e),
+      COM_ErrorMessage(e),
     );
     return null;
   }
@@ -985,7 +1000,7 @@ export async function COM_FetchPak(
       if (!(optional && e instanceof Deno.errors.NotFound)) {
         Con_Printf(
           "Failed to load " + url + ": " +
-            (e instanceof Error ? e.message : String(e)) + "\n",
+            COM_ErrorMessage(e) + "\n",
         );
       }
       return null;
@@ -1033,7 +1048,7 @@ export async function COM_FetchPak(
       } catch (e) {
         Con_Printf(
           "Failed to fetch " + url + ": " +
-            (e instanceof Error ? e.message : String(e)) + "\n",
+            COM_ErrorMessage(e) + "\n",
         );
         return null;
       }

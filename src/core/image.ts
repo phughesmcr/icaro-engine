@@ -6,7 +6,12 @@
 // Image_LoadExternal) also take png and jpg, decoded by the browser.
 
 import { Con_Printf } from "./common.ts";
-import { COM_EnsureFile, COM_FileExists, COM_FindFile } from "./pak.ts";
+import {
+  COM_EnsureFile,
+  COM_ErrorMessage,
+  COM_FileExists,
+  COM_FindFile,
+} from "./pak.ts";
 
 /**
  * The part of a browser's OffscreenCanvasRenderingContext2D used here. Deno's
@@ -154,7 +159,7 @@ async function Image_DecodeBrowser(
   } catch (e) {
     Con_Printf(
       "Couldn't decode " + filename + ": " +
-        (e instanceof Error ? e.message : String(e)) + "\n",
+        COM_ErrorMessage(e) + "\n",
     );
     return null;
   } finally {

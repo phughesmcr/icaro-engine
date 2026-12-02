@@ -38,7 +38,11 @@ import {
   Cmd_Init,
 } from "./cmd.ts";
 import { Memory_Init } from "./zone.ts";
-import { COM_LoadFile, COM_PreloadLooseConfigs } from "./pak.ts";
+import {
+  COM_ErrorMessage,
+  COM_LoadFile,
+  COM_PreloadLooseConfigs,
+} from "./pak.ts";
 import { key_game, Key_Init, Key_WriteBindings } from "./keys.ts";
 import {
   _sprintf,
@@ -467,10 +471,12 @@ function _Host_Frame(time: number): void {
   } catch (e) {
     // Host_Error and Host_EndGame throw to recover (like C's longjmp).
     // Catch and continue to next frame.
-    const message = e instanceof Error ? e.message : "";
-    if (message.startsWith("Host_Error:")) {
+    const message = COM_ErrorMessage(e);
+    if (typeof message === "string" && message.startsWith("Host_Error:")) {
       Con_Printf("%s\n", message);
-    } else if (message.startsWith("Host_EndGame:")) {
+    } else if (
+      typeof message === "string" && message.startsWith("Host_EndGame:")
+    ) {
       // Normal game end (demo finished, disconnect, etc.) - no need to log
     } else {
       // Unexpected error - re-throw
