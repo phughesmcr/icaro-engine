@@ -231,7 +231,10 @@ export class glpoly_t {
   chain: glpoly_t | null = null;
   numverts = 0;
   flags = 0; // for SURF_UNDERWATER
-  verts: Float32Array[] = []; // array of Float32Array(VERTEXSIZE) -- variable sized (xyz s1t1 s2t2)
+  // VERTEXSIZE floats a vertex (xyz s1t1 s2t2): one flat array from
+  // gl_rsurf.ts BuildSurfaceDisplayList, or one array per vertex from
+  // gl_warp.ts SubdividePolygon
+  verts: Float32Array | Float32Array[] = [];
 }
 
 // Bytes of typed-array storage per msurface_t slab slot, in the order

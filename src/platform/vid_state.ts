@@ -144,12 +144,22 @@ export interface ContextLossDriver {
   isLost: () => boolean;
 }
 
+/**
+ * The WebXR rig R_SetupGL places at the view origin each frame (a
+ * THREE.Group in the browser driver, kept out of the scene).
+ */
+export interface XRRigLike {
+  position: { set(x: number, y: number, z: number): unknown };
+  quaternion: { setFromRotationMatrix(m: unknown): unknown };
+  updateMatrixWorld(force?: boolean): void;
+}
+
 // Methods, not function-typed properties: their parameters are checked
 // bivariantly, so webxr.ts can register functions that take three's types
 // (Vector3, Camera, ...), which this target-neutral port can't name.
 export interface XRDriver {
   isXRActive(): boolean;
-  getXRRig(): unknown;
+  getXRRig(): XRRigLike | null;
   XR_GetControllerWorldPose(outPos: unknown, outQuat: unknown): boolean;
   XR_GetHeadOrigin(out: Float32Array | number[]): boolean;
   XR_GetAimAngles(outAngles: Float32Array | number[]): boolean;
@@ -410,7 +420,7 @@ export function isXRActive(): boolean {
   return _xrDriver.isXRActive();
 }
 
-export function getXRRig(): unknown {
+export function getXRRig(): XRRigLike | null {
   return _xrDriver.getXRRig();
 }
 
