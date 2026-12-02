@@ -1,4 +1,3 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/pr_cmds.c -- QuakeC built-in functions
 
 import { SV_BroadcastPrintf } from "./sv_send.ts";
@@ -91,6 +90,8 @@ import {
   SV_PointContents,
   trace_t,
 } from "./world.ts";
+import type { leaftree_t } from "./world.ts";
+import type { model_t } from "../mod_types.ts";
 import {
   SV_CheckBottom,
   SV_movestep,
@@ -131,16 +132,19 @@ import {
   svc_spawnstaticsound,
   svc_stufftext,
 } from "../protocol_defs.ts";
-import { qcvm } from "../progs_state.ts";
+import { type builtin_t, qcvm } from "../progs_state.ts";
 import { server_context } from "../server_context.ts";
 import { host_state } from "../host_state.ts";
 import { parse_state } from "../parse_state.ts";
 
 // BUILT-IN FUNCTIONS
 
+// svs.clients, qcvm.pr_xfunction and qcvm.pr_functions carry "!": a builtin
+// runs only from loaded progs on a running server, and C reads them unchecked.
+
 // Ironwail pr_cmds.c PF_GetStringArg: argument idx after the format string,
 // localized
-function PF_GetStringArg(idx, offset) {
+function PF_GetStringArg(idx: number, offset: number): string {
   idx += offset;
   if (idx < 0 || idx >= qcvm.pr_argc) {
     return "";
@@ -151,7 +155,7 @@ function PF_GetStringArg(idx, offset) {
 // Ironwail's PF_VarString: resolves 2021 rerelease "$key" strings, and fills
 // "{}"/"{N}" placeholders in a localized format string with the arguments that
 // follow it. With no localization loaded it only concatenates, as WinQuake.
-function PF_VarString(first) {
+function PF_VarString(first: number): string {
   if (first >= qcvm.pr_argc) {
     return "";
   }
@@ -180,7 +184,7 @@ function PF_error() {
   const s = PF_VarString(0);
   Con_Printf(
     "======SERVER ERROR in %s:\n%s\n",
-    PR_GetString(qcvm.pr_xfunction.s_name),
+    PR_GetString(qcvm.pr_xfunction!.s_name),
     s,
   );
   const ed = PROG_TO_EDICT(qcvm.pr_global_struct.self);
@@ -199,7 +203,7 @@ function PF_objerror() {
   const s = PF_VarString(0);
   Con_Printf(
     "======OBJECT ERROR in %s:\n%s\n",
-    PR_GetString(qcvm.pr_xfunction.s_name),
+    PR_GetString(qcvm.pr_xfunction!.s_name),
     s,
   );
   const ed = PROG_TO_EDICT(qcvm.pr_global_struct.self);
@@ -317,7 +321,7 @@ function PF_sprint() {
     return;
   }
 
-  const client = svs.clients[entnum - 1];
+  const client = svs.clients![entnum - 1];
   if (client) {
     MSG_WriteByte(client.message, svc_print);
     MSG_WriteString(client.message, s);
@@ -338,7 +342,7 @@ function PF_centerprint() {
     return;
   }
 
-  const client = svs.clients[entnum - 1];
+  const client = svs.clients![entnum - 1];
   if (client) {
     MSG_WriteByte(client.message, svc_centerprint);
     MSG_WriteString(client.message, s);
@@ -582,8 +586,8 @@ function PF_traceline() {
 //
 // Returns a client (or object that has a client enemy) that would be a
 // valid target.
-let checkpvs = null;
-let traceline_trace = null; // PF_traceline's scratch trace_t, made on first use
+let checkpvs: Uint8Array | null = null;
+let traceline_trace: trace_t | null = null; // PF_traceline's scratch trace_t, made on first use
 
 // Scratch vectors for builtins (Golden Rule #4). None of these builtins runs
 // QuakeC while its scratch is live, except PF_walkmove, whose SV_movestep
@@ -609,10 +613,14 @@ const aim_bestdir = new Float32Array(3);
 // x, y, z and the leaf index; NaN never matches, so an empty slot misses.
 let leafmemo_key = new Float32Array(0);
 let leafmemo_leaf = new Int32Array(0);
-let leafmemo_tree = null; // the SV_LeafTree the memo's leaves belong to
+let leafmemo_tree: leaftree_t | null = null; // the SV_LeafTree the memo's leaves belong to
 
 // Mod_PointInLeaf( p, model )._leafIndex, remembering the answer for entnum
-export function PF_LeafIndexForPoint(p, model, entnum) {
+export function PF_LeafIndexForPoint(
+  p: ArrayLike<number>,
+  model: model_t,
+  entnum: number,
+): number {
   const tree = SV_LeafTree(model);
   if (tree === null) {
     return Mod_PointInLeaf(p, model)._leafIndex;
@@ -653,7 +661,7 @@ export function PF_LeafIndexForPoint(p, model, entnum) {
   return ~node;
 }
 
-function PF_newcheckclient(check) {
+function PF_newcheckclient(check: number): number {
   // cycle to the next one
   if (check < 1) {
     check = 1;
@@ -757,7 +765,7 @@ function PF_stuffcmd() {
   }
 
   const str = G_STRING(OFS_PARM1);
-  const client = svs.clients[entnum - 1];
+  const client = svs.clients![entnum - 1];
   if (client) {
     MSG_WriteByte(client.message, svc_stufftext);
     MSG_WriteString(client.message, str);
@@ -828,7 +836,7 @@ function PF_dprint() {
 }
 
 // C printf "%5.1f": one decimal, right-aligned in a 5-character field
-export function PF_Format5_1f(v) {
+export function PF_Format5_1f(v: number): string {
   return v.toFixed(1).padStart(5, " ");
 }
 
@@ -899,7 +907,7 @@ function PF_Find() {
   RETURN_EDICT(server_context.sv.edicts[0]);
 }
 
-function PR_CheckEmptyString(s) {
+function PR_CheckEmptyString(s: string | null): void {
   if (s == null || s.length === 0 || s.charCodeAt(0) <= 32) {
     PR_RunError("Bad string");
   }
@@ -1028,7 +1036,8 @@ function PF_droptofloor() {
     VectorCopy(trace.endpos, ent.v.origin);
     SV_LinkEdict(ent, false);
     ent.v.flags = (ent.v.flags | 0) | FL_ONGROUND;
-    ent.v.groundentity = EDICT_TO_PROG(trace.ent);
+    // the trace hit something (fraction < 1), so it has an ent; C reads it
+    ent.v.groundentity = EDICT_TO_PROG(trace.ent!);
     G_FLOAT_SET(OFS_RETURN, 1);
   }
 }
@@ -1057,7 +1066,7 @@ function PF_lightstyle() {
   }
 
   for (let j = 0; j < svs.maxclients; j++) {
-    const client = svs.clients[j];
+    const client = svs.clients![j];
     if (!client) continue;
     if (client.active || client.spawned) {
       MSG_WriteChar(client.message, svc_lightstyle);
@@ -1248,7 +1257,7 @@ function WriteDest() {
         return null;
       }
 
-      const client = svs.clients[entnum - 1];
+      const client = svs.clients![entnum - 1];
       return client.message;
     }
 
@@ -1342,7 +1351,7 @@ function PF_setspawnparms() {
   }
 
   // copy spawn parms out of the client_t
-  const client = svs.clients[i - 1];
+  const client = svs.clients![i - 1];
   for (let j = 0; j < 16; j++) { // NUM_SPAWN_PARMS = 16
     qcvm.pr_global_struct["parm" + (j + 1)] = client.spawn_parms[j];
   }
@@ -1371,16 +1380,16 @@ function SV_MoveToGoal() {
 // with "Bad builtin call number".
 
 // Ironwail's Con_Warning and Con_DWarning
-function PF_Warning(msg) {
+function PF_Warning(msg: string): void {
   Con_Printf("%s", "Warning: " + msg);
 }
 
-function PF_DWarning(msg) {
+function PF_DWarning(msg: string): void {
   Con_DPrintf("%s", "Warning: " + msg);
 }
 
 // C's atof: like parseFloat, but 0 where nothing parses
-function PF_atof(s) {
+function PF_atof(s: string): number {
   const f = parseFloat(s);
   return Number.isNaN(f) ? 0 : f;
 }
@@ -1421,7 +1430,7 @@ function PF_localsound() {
     return;
   }
 
-  SV_LocalSound(svs.clients[entnum - 1], sample);
+  SV_LocalSound(svs.clients![entnum - 1], sample);
 }
 
 /**
@@ -1456,7 +1465,7 @@ export const pr_extnames = [
 const FTE_QC_CHECKCOMMAND = 3;
 
 /** Returns the known extension's index, or 0 for an unrecognized name. */
-export function PR_FindExtensionByName(name) {
+export function PR_FindExtensionByName(name: string): number {
   for (let i = 1; i < pr_extnames.length; i++) {
     if (name === pr_extnames[i]) {
       return i;
@@ -1675,7 +1684,7 @@ function PF_strunzone() {
 
 // should be just \n and 32-127, but we don't actually support any actual
 // unicode and we don't really want to make things worse.
-function qc_isascii(u) {
+function qc_isascii(u: number): boolean {
   return u < 256;
 }
 
@@ -1714,7 +1723,7 @@ function PF_chr2str() {
 }
 
 // part of PF_strconv
-function chrconv_number(i, base, conv) {
+function chrconv_number(i: number, base: number, conv: number): number {
   i -= base;
   switch (conv) {
     default:
@@ -1739,7 +1748,7 @@ function chrconv_number(i, base, conv) {
 }
 
 // part of PF_strconv
-function chrconv_punct(i, base, conv) {
+function chrconv_punct(i: number, base: number, conv: number): number {
   i -= base;
   switch (conv) {
     default:
@@ -1756,7 +1765,14 @@ function chrconv_punct(i, base, conv) {
 }
 
 // part of PF_strconv
-function chrchar_alpha(i, basec, baset, convc, convt, charnum) {
+function chrchar_alpha(
+  i: number,
+  basec: number,
+  baset: number,
+  convc: number,
+  convt: number,
+  charnum: number,
+): number {
   // convert case and colour seperatly...
 
   i -= baset + basec;
@@ -1848,13 +1864,13 @@ function PF_strconv() {
 
 // string tokenizing (gah)
 const MAXQCTOKENS = 64;
-const qctoken = [];
+const qctoken: string[] = [];
 
 function PF_ArgC() {
   G_FLOAT_SET(OFS_RETURN, qctoken.length);
 }
 
-function tokenizeqc(str) {
+function tokenizeqc(str: string): number {
   qctoken.length = 0;
   let pos = 0;
   while (qctoken.length < MAXQCTOKENS) {
@@ -1918,7 +1934,7 @@ function PF_stof() {
 }
 
 function PF_stov() {
-  let s = G_STRING(OFS_PARM0);
+  let s: string | null = G_STRING(OFS_PARM0);
   const v = G_VECTOR(OFS_RETURN);
   for (let i = 0; i < 3; i++) {
     s = COM_Parse(s);
@@ -1943,8 +1959,16 @@ function PF_itof() {
 // is 32 (MAX_CL_STATS in quakedef.ts).
 const MAX_CL_STATS_EXT = 256;
 
-// Ironwail's etype_t ev_ext_integer (pr_comp.h)
-const ev_ext_integer = 8;
+// Ironwail's etype_t ev_ext_integer (pr_comp.h). Typed number so that
+// PR_CustomStat's switch leaves type a number for Ironwail's ev_string test.
+const ev_ext_integer: number = 8;
+
+/** One clientstat registration (Ironwail's sv.customstats entry). */
+export interface customstat_t {
+  idx: number;
+  type: number;
+  fld: number;
+}
 
 /**
  * Ironwail's sv.customstats: the stats clientstat registered, as
@@ -1955,9 +1979,9 @@ const ev_ext_integer = 8;
  * Registering them keeps mods that call clientstat from worldspawn (Arcane
  * Dimensions, Copper) running, as they do on Ironwail.
  */
-export const sv_customstats = [];
+export const sv_customstats: customstat_t[] = [];
 
-function PR_CustomStat(idx, type) {
+function PR_CustomStat(idx: number, type: number): customstat_t | null {
   if (idx < 0 || idx >= MAX_CL_STATS_EXT) {
     return null;
   }
@@ -2034,9 +2058,9 @@ function PF_clientcommand() {
   const ed = G_EDICT(OFS_PARM0);
   const str = G_STRING(OFS_PARM1);
   const i = NUM_FOR_EDICT(ed) - 1;
-  if (i >= 0 && i < svs.maxclients && svs.clients[i].active) {
+  if (i >= 0 && i < svs.maxclients && svs.clients![i].active) {
     const ohc = host_state.host_client;
-    host_state.host_client = svs.clients[i];
+    host_state.host_client = svs.clients![i];
     if (SV_ClientCommandAllowed(str)) {
       Cmd_ExecuteString(str, src_client);
     } else {
@@ -2236,7 +2260,15 @@ const pr_builtin_names = [
 // of the table, in this order. The CSQC-only rows (#316-#352) have no server
 // builtin in Ironwail either, so they stay PF_Fixme: calling them is
 // "unimplemented builtin", as there.
-export const pr_extbuiltins = [
+/** A pr_extbuiltins row: name, builtin, number (0: none), extension tag. */
+export type pr_extbuiltin_t = [
+  name: string,
+  func: builtin_t,
+  number: number,
+  ext: string | null,
+];
+
+export const pr_extbuiltins: pr_extbuiltin_t[] = [
   ["sin", PF_Sin, 60, "DP_QC_SINCOSSQRTPOW"], // float(float angle)
   ["cos", PF_Cos, 61, "DP_QC_SINCOSSQRTPOW"], // float(float angle)
   ["sqrt", PF_Sqrt, 62, "DP_QC_SINCOSSQRTPOW"], // float(float value)
@@ -2308,14 +2340,14 @@ export const pr_extbuiltins = [
 const MAX_BUILTINS = 1280;
 
 // name -> builtin number, for every builtin (id's and the extensions)
-const pr_builtin_numbers = new Map();
+const pr_builtin_numbers = new Map<string, number>();
 
 const pr_builtin_table = (function () {
   const table = new Array(MAX_BUILTINS).fill(PF_Fixme);
   for (let i = 0; i < pr_builtin.length; i++) {
     table[i] = pr_builtin[i];
     if (pr_builtin_names[i]) {
-      pr_builtin_numbers.set(pr_builtin_names[i], i);
+      pr_builtin_numbers.set(pr_builtin_names[i]!, i); // checked above
     }
   }
 
@@ -2335,7 +2367,7 @@ const pr_builtin_table = (function () {
   // the numberless slots above keep Ironwail's numbers.
   pr_builtin_numbers.set(
     "ex_finaleFinished",
-    pr_builtin_numbers.get("ex_finalefinished"),
+    pr_builtin_numbers.get("ex_finalefinished")!, // a pr_extbuiltins row
   );
 
   return table;
@@ -2349,9 +2381,9 @@ const pr_builtin_table = (function () {
  * (they live in the string table that PR_LoadProgs replaces), tokens and the
  * clientstat registrations.
  */
-export function PR_InitProgsBuiltins() {
-  for (let i = 0; i < qcvm.pr_functions.length; i++) {
-    const func = qcvm.pr_functions[i];
+export function PR_InitProgsBuiltins(): void {
+  for (let i = 0; i < qcvm.pr_functions!.length; i++) {
+    const func = qcvm.pr_functions![i];
     if (
       func.first_statement !== 0 || func.parm_start !== 0 || func.locals !== 0
     ) {
@@ -2370,7 +2402,7 @@ export function PR_InitProgsBuiltins() {
 }
 
 /** Registers the builtin function table. Called during PR_Init. */
-export function PR_InitBuiltins() {
+export function PR_InitBuiltins(): void {
   qcvm.pr_builtins = pr_builtin_table;
   qcvm.pr_numbuiltins = MAX_BUILTINS;
 }
