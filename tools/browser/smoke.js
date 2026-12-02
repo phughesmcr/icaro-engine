@@ -213,8 +213,8 @@ const stopServer = await startServer();
 const browser = await launchBrowser({ headless: process.env.HEADED !== "1" });
 let failed = false;
 try {
-  // One context for every page, so LibreQuake installs into its IndexedDB
-  // once (the first page's intro page); the service worker is blocked so
+  // One context for every page, so the intro page's Play button is pressed
+  // once (the first page without a ?map=); the service worker is blocked so
   // nothing is served from its cache
   const context = await browser.newContext({
     serviceWorkers: "block",
