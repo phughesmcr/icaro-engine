@@ -9,6 +9,8 @@
 // checked; here every read is bounds-checked against the buffer, and a read
 // past the end sees zeros, as the C memsets its buffers before reading.
 
+import type { UMXMusic } from "../platform/audio_port.ts";
+
 const UPKG_HDR_TAG = 0x9e2a83c1;
 const UPKG_HDR_SIZE = 64;
 
@@ -32,14 +34,6 @@ export const UMX_TYPES: readonly string[] = [
 /** A read position in the file's bytes, which UMX_GetFCI advances */
 export interface UMXCursor {
   pos: number;
-}
-
-/** The music in a umx: data.subarray(offset, offset + size) */
-export interface UMXMusic {
-  /** one of UMX_TYPES */
-  type: string;
-  offset: number;
-  size: number;
 }
 
 /** struct upkg_hdr: the fields read from the package header */
