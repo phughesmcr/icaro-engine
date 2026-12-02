@@ -1,4 +1,3 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/menu.c, WinQuake/menu.h -- menu system
 
 import { URL_SAFE } from "../../platform/trust.ts";
@@ -48,6 +47,7 @@ import {
   Cvar_RegisterVariable,
   Cvar_Reset,
   Cvar_SetValue,
+  type cvar_t,
   Cvar_VariableValue,
 } from "../../core/cvar.ts";
 import {
@@ -58,6 +58,7 @@ import {
   M_CvarItem_IsSlider,
   M_CvarItem_Step,
   M_CvarWhen_Applies,
+  type MenuCvarItem,
 } from "./menu_cvars.ts";
 import {
   SCR_BeginLoadingPlaque,
@@ -94,6 +95,7 @@ import { cl, cls } from "../../core/client/client.ts";
 import { host_timing } from "../../core/host_state.ts";
 import { qc_services } from "./qc_services.ts";
 import { com_args_state } from "../../core/com_args_state.ts";
+import type { ClientPic } from "../../core/game_module.ts";
 
 // MENU STATES
 
@@ -135,8 +137,18 @@ let m_save_demonum = 0;
 // transport's default), which is null when ?server= is not a valid address.
 const M_BAD_LOBBY_REASON = "Invalid ?server= lobby address";
 
+/** A lobby room in the Join Game list (M_ValidRooms) */
+interface MenuRoom {
+  id: string;
+  name: string;
+  map: string;
+  playerCount: number;
+  maxPlayers: number;
+  transport?: string;
+}
+
 // Room list state
-let slist_rooms = []; // Array of {id, name, map, playerCount, maxPlayers}
+let slist_rooms: MenuRoom[] = [];
 let slist_cursor = 0;
 let slist_fetching = false;
 let slist_error = "";
@@ -212,8 +224,8 @@ async function M_FetchRooms() {
 
 // Keep the room entries M_LanConfig_Draw and Join can use; the lobby reply is
 // parsed JSON, so anything else (null, a string, a missing field) is skipped.
-function M_ValidRooms(reply) {
-  const valid = [];
+function M_ValidRooms(reply: unknown): MenuRoom[] {
+  const valid: MenuRoom[] = [];
   if (Array.isArray(reply) === false) return valid;
 
   for (const room of reply) {
@@ -500,6 +512,19 @@ const LQ_EPISODES = [
   },
 ];
 
+/** A level of the game options menu (menu.c level_t) */
+interface MenuLevel {
+  name: string;
+  description: string;
+}
+
+/** An episode of the game options menu (menu.c episode_t) */
+interface MenuEpisode {
+  description: string;
+  firstLevel: number;
+  levels: number;
+}
+
 // The levels and episodes (in the shapes of levels[] and episodes[]) of the
 // LibreQuake that is mounted, or null while it is not. Maps in its paks are
 // checked by name, so the lite release (the start map and episode 0) offers
@@ -508,7 +533,7 @@ const LQ_EPISODES = [
 // lq_e1m1. Both answers are kept until the game options menu opens again
 // (M_Menu_GameOptions_f), since the menu draws ask every frame and
 // COM_FileExists walks every pak's directory.
-let m_lq = null;
+let m_lq: { levels: MenuLevel[]; episodes: MenuEpisode[] } | null = null;
 let m_lq_checked = false;
 
 function M_LibreQuake() {
@@ -518,8 +543,8 @@ function M_LibreQuake() {
   if (COM_FileExists("maps/lq_e0m1.bsp") < 0) return null;
 
   const full = COM_FileExists("maps/lq_e1m1.bsp") >= 0;
-  const lqlevels = [];
-  const lqepisodes = [];
+  const lqlevels: MenuLevel[] = [];
+  const lqepisodes: MenuEpisode[] = [];
   for (const group of LQ_EPISODES) {
     const firstLevel = lqlevels.length;
     for (const [name, description] of group.levels) {
@@ -590,7 +615,7 @@ export function M_NumEpisodes() {
  * If m_return_onerror is set, returns to the saved menu state with error message.
  * Otherwise falls back to the Multiplayer menu (e.g., for URL-based joins).
  */
-export function M_ConnectionError(reason) {
+export function M_ConnectionError(reason: string) {
   m_return_reason = reason || "Connection failed";
 
   if (m_return_onerror) {
@@ -685,14 +710,14 @@ function getKeyDest() {
   return key_state.key_dest;
 }
 
-function setKeyDest(val) {
+function setKeyDest(val: number) {
   key_state.key_dest = val;
 }
 
 // DRAWING HELPERS
 
 /** Draws one solid graphics character */
-function M_DrawCharacter(cx, line, num) {
+function M_DrawCharacter(cx: number, line: number, num: number) {
   qc_services.Draw_Character(
     cx + ((_vid.width - 320) >> 1),
     line + ((_vid.height - 200) >> 1),
@@ -700,21 +725,21 @@ function M_DrawCharacter(cx, line, num) {
   );
 }
 
-function M_Print(cx, cy, str) {
+function M_Print(cx: number, cy: number, str: string) {
   for (let i = 0; i < str.length; i++) {
     M_DrawCharacter(cx, cy, str.charCodeAt(i) + 128);
     cx += 8;
   }
 }
 
-function M_PrintWhite(cx, cy, str) {
+function M_PrintWhite(cx: number, cy: number, str: string) {
   for (let i = 0; i < str.length; i++) {
     M_DrawCharacter(cx, cy, str.charCodeAt(i));
     cx += 8;
   }
 }
 
-function M_DrawTransPic(x, y, pic) {
+function M_DrawTransPic(x: number, y: number, pic: ClientPic) {
   if (pic) {
     qc_services.Draw_TransPic(
       x + ((_vid.width - 320) >> 1),
@@ -724,7 +749,13 @@ function M_DrawTransPic(x, y, pic) {
   }
 }
 
-function M_DrawSubPic(x, y, pic, srcY, srcH) {
+function M_DrawSubPic(
+  x: number,
+  y: number,
+  pic: ClientPic,
+  srcY: number,
+  srcH: number,
+) {
   if (pic) {
     qc_services.Draw_SubPic(
       x + ((_vid.width - 320) >> 1),
@@ -736,7 +767,7 @@ function M_DrawSubPic(x, y, pic, srcY, srcH) {
   }
 }
 
-function M_DrawPic(x, y, pic) {
+function M_DrawPic(x: number, y: number, pic: ClientPic) {
   if (pic) {
     qc_services.Draw_Pic(
       x + ((_vid.width - 320) >> 1),
@@ -748,7 +779,7 @@ function M_DrawPic(x, y, pic) {
 
 export { M_DrawPic as M_DrawPic_export };
 
-function M_DrawTransPicTranslate(x, y, pic) {
+function M_DrawTransPicTranslate(x: number, y: number, pic: ClientPic) {
   if (pic != null) {
     qc_services.Draw_TransPicTranslate(
       x + ((_vid.width - 320) >> 1),
@@ -759,7 +790,7 @@ function M_DrawTransPicTranslate(x, y, pic) {
   }
 }
 
-function M_DrawTextBox(x, y, width, lines) {
+function M_DrawTextBox(x: number, y: number, width: number, lines: number) {
   let cx, cy, n;
   let p;
 
@@ -820,7 +851,7 @@ const BOTTOM_RANGE = 96;
 const identityTable = new Uint8Array(256);
 const translationTable = new Uint8Array(256);
 
-function M_BuildTranslationTable(top, bottom) {
+function M_BuildTranslationTable(top: number, bottom: number) {
   for (let j = 0; j < 256; j++) {
     identityTable[j] = j;
   }
@@ -931,7 +962,7 @@ function M_Main_Draw() {
   );
 }
 
-function M_Main_Key(key) {
+function M_Main_Key(key: number) {
   const inGame = M_InGame();
   const itemCount = inGame ? MAIN_ITEMS + 1 : MAIN_ITEMS;
 
@@ -1037,7 +1068,7 @@ function M_SinglePlayer_NewGame() {
   Cbuf_AddText("map start\n");
 }
 
-function M_SinglePlayer_Key(key) {
+function M_SinglePlayer_Key(key: number) {
   switch (key) {
     case K_ESCAPE:
       M_Menu_Main_f();
@@ -1095,8 +1126,8 @@ let load_cursor = 0;
 const MAX_SAVEGAMES = 12;
 const SAVE_STORAGE_PREFIX = "quake_save_";
 
-const m_filenames = [];
-const loadable = [];
+const m_filenames: string[] = [];
+const loadable: boolean[] = [];
 for (let i = 0; i < MAX_SAVEGAMES; i++) {
   m_filenames[i] = "--- UNUSED SLOT ---";
   loadable[i] = false;
@@ -1178,7 +1209,7 @@ function M_Save_Draw() {
   );
 }
 
-function M_Load_Key(k) {
+function M_Load_Key(k: number) {
   switch (k) {
     case K_ESCAPE:
       M_Menu_SinglePlayer_f();
@@ -1213,7 +1244,7 @@ function M_Load_Key(k) {
   }
 }
 
-function M_Save_Key(k) {
+function M_Save_Key(k: number) {
   switch (k) {
     case K_ESCAPE:
       M_Menu_SinglePlayer_f();
@@ -1273,7 +1304,7 @@ function M_MultiPlayer_Draw() {
   }
 }
 
-function M_MultiPlayer_Key(key) {
+function M_MultiPlayer_Key(key: number) {
   switch (key) {
     case K_ESCAPE:
       M_Menu_Main_f();
@@ -1390,7 +1421,7 @@ function M_LanConfig_Draw() {
   }
 }
 
-function M_LanConfig_Key(key) {
+function M_LanConfig_Key(key: number) {
   switch (key) {
     case K_ESCAPE:
       M_Menu_MultiPlayer_f();
@@ -1477,7 +1508,7 @@ function M_LanConfig_JoinCode() {
   M_LanConfig_Join(slist_code);
 }
 
-function M_LanConfig_Join(roomId) {
+function M_LanConfig_Join(roomId: string) {
   // Always join through the lobby using room ID.
   // This avoids connecting to stale room-port data from an old room list.
   // NET_LobbyJoinURL checks the lobby and encodes the id, so neither
@@ -1674,7 +1705,7 @@ function M_GameOptions_Draw() {
   );
 }
 
-function M_NetStart_Change(dir) {
+function M_NetStart_Change(dir: number) {
   switch (gameoptions_cursor) {
     case 1: // Max players
       // menu.c also shows a "see techinfo.txt" box when the cap is hit.
@@ -1797,6 +1828,11 @@ function M_GameOptionValues() {
   };
 }
 
+/** net_rtclobby.ts rejects a host with an Error that may be cancelled */
+interface HostRoomError extends Error {
+  cancelled?: boolean;
+}
+
 /**
  * Web addition: Start Game with Host on "This browser". Starts a listen server
  * as menu.c's begin game does, with listen 1 and the room's exit rules
@@ -1804,7 +1840,7 @@ function M_GameOptionValues() {
  * the map is up (src/net_rtclobby.ts), which resets the exit rules when the
  * room ends.
  */
-function M_HostInBrowser(mapName) {
+function M_HostInBrowser(mapName: string) {
   if (M_CanHostInBrowser() === false) {
     m_return_reason = M_HOST_HERE_REASON;
     return;
@@ -1831,7 +1867,8 @@ function M_HostInBrowser(mapName) {
   setKeyDest(key_game);
   menu_state.m_state = m_none;
 
-  qc_services.NET_HostRoom(
+  // M_CanHostInBrowser checked NET_HostRoom above
+  qc_services.NET_HostRoom!(
     {
       map: mapName,
       hostName: cl_name.string,
@@ -1849,7 +1886,7 @@ function M_HostInBrowser(mapName) {
     SCR_CenterPrint("Room code: " + room.id);
     // The address to share
     history.replaceState(null, "", Sys_PageURL(room.id));
-  }).catch((e) => {
+  }).catch((e: HostRoomError) => {
     // A newer Start Game, or the game ending first, isn't a failure
     if (e instanceof Error && e.cancelled === true) return;
     Con_Printf(
@@ -1877,20 +1914,20 @@ function M_CancelCreateRoom() {
 }
 
 // True when the reply for token should still be acted on.
-function M_CreateRoomCurrent(token) {
+function M_CreateRoomCurrent(token: number) {
   return m_createroom_pending === true && token === m_createroom_token &&
     menu_state.m_state === m_gameoptions && getKeyDest() !== key_game;
 }
 
 // A reply that came after the player left the menu by a path that didn't
 // cancel the request (the console, another menu command): release Enter.
-function M_CreateRoomStale(token) {
+function M_CreateRoomStale(token: number) {
   if (token === m_createroom_token) {
     m_createroom_pending = false;
   }
 }
 
-function M_CreateRoomFailed(reason) {
+function M_CreateRoomFailed(reason: string) {
   Con_Printf("Failed to create room: " + reason + "\n");
   m_createroom_pending = false;
   m_return_reason = reason;
@@ -1898,7 +1935,7 @@ function M_CreateRoomFailed(reason) {
   // never wired, so the menu has never ended the plaque (open question)
 }
 
-function M_GameOptions_Key(key) {
+function M_GameOptions_Key(key: number) {
   switch (key) {
     case K_ESCAPE:
       M_CancelCreateRoom();
@@ -2070,7 +2107,7 @@ function M_GameOptions_Key(key) {
 
 const SLIDER_RANGE = 10;
 
-function M_DrawSlider(x, y, range) {
+function M_DrawSlider(x: number, y: number, range: number) {
   if (range < 0) {
     range = 0;
   }
@@ -2086,7 +2123,7 @@ function M_DrawSlider(x, y, range) {
   M_DrawCharacter(x + Math.floor((SLIDER_RANGE - 1) * 8 * range), y, 131);
 }
 
-function M_DrawCheckbox(x, y, on) {
+function M_DrawCheckbox(x: number, y: number, on: number | boolean) {
   if (on) {
     M_Print(x, y, "on");
   } else {
@@ -2094,7 +2131,7 @@ function M_DrawCheckbox(x, y, on) {
   }
 }
 
-function M_AdjustSliders(dir) {
+function M_AdjustSliders(dir: number) {
   qc_services.S_LocalSound("misc/menu3.wav");
 
   switch (m_options_cursor) {
@@ -2273,7 +2310,7 @@ function M_Options_Draw() {
   );
 }
 
-function M_Options_Key(key) {
+function M_Options_Key(key: number) {
   switch (key) {
     case K_ESCAPE:
       M_Menu_Main_f();
@@ -2344,6 +2381,70 @@ function M_Options_Key(key) {
 }
 
 // TOUCH CONTROLS MENU
+
+/** A Touch Controls slider: cvar, range and step */
+interface TouchSlider {
+  label: string;
+  cvar: string;
+  min: number;
+  max: number;
+  step: number;
+  names?: undefined;
+  get?: undefined;
+  set?: undefined;
+  link?: undefined;
+}
+
+/** A Touch Controls choice: the cvar steps through the names, wrapping */
+interface TouchChoice {
+  label: string;
+  cvar: string;
+  names: readonly string[];
+  min?: undefined;
+  get?: undefined;
+  set?: undefined;
+  link?: undefined;
+}
+
+/** A Touch Controls toggle: the cvar flips between 0 and 1 */
+interface TouchToggle {
+  label: string;
+  cvar: string;
+  min?: undefined;
+  names?: undefined;
+  get?: undefined;
+  set?: undefined;
+  link?: undefined;
+}
+
+/** A Touch Controls toggle stored another way than a cvar */
+interface TouchSetting {
+  label: string;
+  cvar?: undefined;
+  min?: undefined;
+  names?: undefined;
+  get: () => boolean;
+  set: () => void;
+  link?: undefined;
+}
+
+/** A Touch Controls row that opens something: no value */
+interface TouchLink {
+  label: string;
+  cvar?: undefined;
+  min?: undefined;
+  names?: undefined;
+  get?: undefined;
+  set: () => void;
+  link: true;
+}
+
+type TouchItem =
+  | TouchSlider
+  | TouchChoice
+  | TouchToggle
+  | TouchSetting
+  | TouchLink;
 
 // Sliders: cvar, range and step. Toggles: cvar flipped between 0 and 1, or
 // get/set for settings stored another way.
@@ -2424,11 +2525,11 @@ const touchItems = [
     max: 4,
     step: 1,
   },
-];
+] satisfies TouchItem[];
 const TOUCH_ITEMS = touchItems.length;
 
 /** The Touch Controls row that sets cvar, or -1 (for tests). */
-export function M_TouchRow(cvar) {
+export function M_TouchRow(cvar: string) {
   return touchItems.findIndex((item) => item.cvar === cvar);
 }
 const TOUCH_TOP = 48;
@@ -2440,23 +2541,23 @@ function M_Menu_Touch_f() {
   menu_state.m_entersound = true;
 }
 
-function M_TouchItem_IsSlider(item) {
+function M_TouchItem_IsSlider(item: TouchItem): item is TouchSlider {
   return item.min !== undefined;
 }
 
-function M_TouchItem_Fraction(item) {
+function M_TouchItem_Fraction(item: TouchSlider): number {
   return (Cvar_VariableValue(item.cvar) - item.min) / (item.max - item.min);
 }
 
 // Set a slider to a fraction of its range, snapped to its step
-function M_TouchItem_SetFraction(item, r) {
+function M_TouchItem_SetFraction(item: TouchSlider, r: number) {
   r = Math.min(Math.max(r, 0), 1);
   const steps = Math.round(r * (item.max - item.min) / item.step);
   const v = item.min + steps * item.step;
   Cvar_SetValue(item.cvar, Math.round(v * 100) / 100);
 }
 
-function M_TouchItem_Adjust(item, dir) {
+function M_TouchItem_Adjust(item: TouchItem, dir: number) {
   qc_services.S_LocalSound("misc/menu3.wav");
 
   if (M_TouchItem_IsSlider(item)) {
@@ -2508,7 +2609,7 @@ function M_Touch_Draw() {
   );
 }
 
-function M_Touch_Key(key) {
+function M_Touch_Key(key: number) {
   switch (key) {
     case K_ESCAPE:
       M_Menu_Options_f();
@@ -2565,11 +2666,11 @@ let ADV_MAX = 0;
 for (const page of advancedPages) {
   ADV_MAX = Math.max(ADV_MAX, page.items.length + 1);
 }
-const adv_items = new Array(ADV_MAX).fill(null);
-const adv_vars = new Array(ADV_MAX).fill(null);
+const adv_items: (MenuCvarItem | null)[] = new Array(ADV_MAX).fill(null);
+const adv_vars: (cvar_t | null)[] = new Array(ADV_MAX).fill(null);
 // The value each row's text was made for, so the text is made only on a change
 const adv_shown_value = new Float64Array(ADV_MAX);
-const adv_shown_text = new Array(ADV_MAX).fill("");
+const adv_shown_text: string[] = new Array(ADV_MAX).fill("");
 let adv_count = 0;
 let adv_page = 0;
 let adv_cursor = 0;
@@ -2615,7 +2716,7 @@ function M_Menu_Advanced_f() {
 
 // The pages leave out the Quake plaque, as the Keys menu does: their
 // labels reach x 16, where the plaque is drawn
-function M_Advanced_DrawHeader(title, plaque) {
+function M_Advanced_DrawHeader(title: string, plaque: boolean) {
   if (plaque === true) {
     M_DrawTransPic(16, 4, qc_services.Draw_CachePic("gfx/qplaque.lmp"));
   }
@@ -2639,7 +2740,7 @@ function M_Advanced_Draw() {
   );
 }
 
-function M_Advanced_Key(key) {
+function M_Advanced_Key(key: number) {
   const count = adv_page_count;
 
   switch (key) {
@@ -2663,7 +2764,7 @@ function M_Advanced_Key(key) {
 
 // Opens page i with the rows whose cvars are registered (in_web.ts's are
 // only registered in the browser) and that apply now
-function M_AdvPage_Open(i) {
+function M_AdvPage_Open(i: number) {
   const items = advancedPages[i].items;
   const remote = M_Advanced_Remote();
   const multiplayer = M_Advanced_Multiplayer();
@@ -2705,7 +2806,7 @@ function M_AdvPage_AutoScroll() {
 }
 
 // Scroll by rows, keeping the cursor on screen (as M_Keys_Scroll)
-function M_AdvPage_Scroll(rows) {
+function M_AdvPage_Scroll(rows: number) {
   adv_scroll = Math.min(
     Math.max(adv_scroll + rows, 0),
     Math.max(adv_count - ADV_VIEWSIZE, 0),
@@ -2744,7 +2845,7 @@ function M_AdvPage_Draw() {
 
     M_Print(ADV_LABEL_RIGHT - item.label.length * 8, y, item.label);
 
-    const value = adv_vars[i].value;
+    const value = adv_vars[i]!.value; // a row with an item has its cvar
     if (adv_shown_value[i] !== value) {
       adv_shown_value[i] = value;
       adv_shown_text[i] = M_CvarItem_Format(item, value);
@@ -2774,7 +2875,7 @@ function M_AdvPage_Draw() {
   }
 }
 
-function M_AdvPage_Adjust(dir) {
+function M_AdvPage_Adjust(dir: number) {
   const item = adv_items[adv_cursor];
   if (item === null) {
     return;
@@ -2783,7 +2884,7 @@ function M_AdvPage_Adjust(dir) {
   qc_services.S_LocalSound("misc/menu3.wav");
   Cvar_SetValue(
     item.cvar,
-    M_CvarItem_Step(item, adv_vars[adv_cursor].value, dir),
+    M_CvarItem_Step(item, adv_vars[adv_cursor]!.value, dir), // as item
   );
 }
 
@@ -2793,12 +2894,12 @@ function M_AdvPage_Reset() {
   qc_services.S_LocalSound("misc/menu3.wav");
   for (let i = 0; i < adv_count; i++) {
     if (adv_vars[i] !== null) {
-      Cvar_Reset(adv_vars[i].name);
+      Cvar_Reset(adv_vars[i]!.name); // checked above
     }
   }
 }
 
-function M_AdvPage_Key(key) {
+function M_AdvPage_Key(key: number) {
   switch (key) {
     case K_ESCAPE:
       M_Menu_Advanced_f();
@@ -2832,7 +2933,7 @@ function M_AdvPage_Key(key) {
 // Advanced page: tap or click on row i. A tap on a slider sets it there;
 // elsewhere on the row it acts as Enter (sliders step up, choices and
 // toggles step and wrap, the last row resets the page).
-function M_AdvPage_Touch(vx, i) {
+function M_AdvPage_Touch(vx: number, i: number) {
   const item = adv_items[i];
   adv_cursor = i;
 
@@ -2900,7 +3001,7 @@ const KEYS_VIEWSIZE = 18;
  * (command) characters, so "impulse 1" would also find "impulse 10" and
  * "impulse 12"; Ironwail (Key_GetKeysForCommand) compares the whole binding.
  */
-function M_FindKeysForCommand(command) {
+function M_FindKeysForCommand(command: string) {
   const twokeys = [-1, -1];
   let count = 0;
 
@@ -2922,7 +3023,7 @@ function M_FindKeysForCommand(command) {
 }
 
 /** Unbinds all keys for a command (whole-binding match, as in Ironwail) */
-function M_UnbindCommand(command) {
+function M_UnbindCommand(command: string) {
   for (let j = 0; j < 256; j++) {
     const b = keybindings[j];
     if (b == null) {
@@ -2951,7 +3052,7 @@ function M_Keys_AutoScroll() {
 
 // Ironwail M_List_Key wheel scrolling (3 rows) and M_List_UpdateMouseSelection:
 // the row under the mouse takes the cursor, else the cursor stays on screen
-function M_Keys_Scroll(rows) {
+function M_Keys_Scroll(rows: number) {
   m_keys_scroll = Math.min(
     Math.max(m_keys_scroll + rows, 0),
     NUMCOMMANDS - KEYS_VIEWSIZE,
@@ -3020,7 +3121,7 @@ function M_Keys_Draw() {
   }
 }
 
-function M_DrawEllipsisBar(x, y, cols) {
+function M_DrawEllipsisBar(x: number, y: number, cols: number) {
   while (cols > 0) {
     M_DrawCharacter(x, y, 46 | 128); // '.'
     cols -= 2;
@@ -3028,7 +3129,7 @@ function M_DrawEllipsisBar(x, y, cols) {
   }
 }
 
-function M_Keys_Key(key) {
+function M_Keys_Key(key: number) {
   if (bind_grab) {
     // Grabbed a key
     bind_grab_key = key;
@@ -3157,7 +3258,7 @@ function M_Setup_Draw() {
   }
 }
 
-function M_Setup_Key(key) {
+function M_Setup_Key(key: number) {
   switch (key) {
     case K_ESCAPE:
       M_Menu_MultiPlayer_f();
@@ -3287,7 +3388,7 @@ function M_Help_Draw() {
   M_DrawPic(0, 0, qc_services.Draw_CachePic("gfx/help" + help_page + ".lmp"));
 }
 
-function M_Help_Key(key) {
+function M_Help_Key(key: number) {
   switch (key) {
     case K_ESCAPE:
       M_Menu_Main_f();
@@ -3348,7 +3449,7 @@ function M_Credits_Draw() {
   M_Print(16, 180, " github.com/phughesmcr/icaro-engine\n");
 }
 
-function M_Credits_Key(key) {
+function M_Credits_Key(key: number) {
   switch (key) {
     case K_ESCAPE:
       M_Menu_Options_f(); // reached from the Options menu
@@ -3359,7 +3460,7 @@ function M_Credits_Key(key) {
   }
 }
 
-function M_Credits_Touch(_vx, vy) {
+function M_Credits_Touch(_vx: number, vy: number) {
   if (vy >= 172) {
     M_OpenCreditsSource();
     return;
@@ -3409,7 +3510,7 @@ function M_Quit_Yes() {
   M_Menu_Main_f();
 }
 
-function M_Quit_Key(key) {
+function M_Quit_Key(key: number) {
   switch (key) {
     case K_ESCAPE:
     case 110: // 'n'
@@ -3453,7 +3554,7 @@ function M_Video_Draw() {
   M_Print(16, 32, "Video settings not available in browser");
 }
 
-function M_Video_Key(key) {
+function M_Video_Key(key: number) {
   if (key === K_ESCAPE) {
     M_Menu_Options_f();
   }
@@ -3500,7 +3601,7 @@ export function M_Init() {
  * every level and close the menu), and so is a key while it is being bound
  * or is still held from being bound, so the repeat doesn't move the cursor.
  */
-export function M_KeyRepeats(key) {
+export function M_KeyRepeats(key: number) {
   if (bind_grab || key === bind_grab_key) {
     return false;
   }
@@ -3509,7 +3610,7 @@ export function M_KeyRepeats(key) {
     key === K_LEFTARROW || key === K_RIGHTARROW;
 }
 
-export function M_Keydown(key) {
+export function M_Keydown(key: number) {
   // Ironwail M_Keydown: mouse keys only work with ui_mouse, except while
   // binding a key (they are bound then). The wheel and MOUSE2 map to the
   // keys each menu already handles: Ironwail scrolls its list menus with the
@@ -3733,7 +3834,7 @@ let m_sy = 0;
  * false when the point is not finite (a zero or missing surface size), so a
  * bad position can't reach a menu cursor.
  */
-function M_ToMenuSpace(x, y, w, h) {
+function M_ToMenuSpace(x: number, y: number, w: number, h: number) {
   m_sx = (x / w) * _vid.width;
   m_sy = (y / h) * _vid.height;
 
@@ -3750,7 +3851,13 @@ function M_ToMenuSpace(x, y, w, h) {
 
 // Row of an evenly spaced list under menu y, or -1. Within slack units
 // above or below the list, the nearest end row.
-function M_RowAt(vy, top, height, count, slack = 0) {
+function M_RowAt(
+  vy: number,
+  top: number,
+  height: number,
+  count: number,
+  slack = 0,
+) {
   if (count <= 0) {
     return -1;
   }
@@ -3765,7 +3872,7 @@ function M_RowAt(vy, top, height, count, slack = 0) {
 }
 
 // Row of a cursor table (setup, game options) under menu y, or -1
-function M_TableRowAt(vy, table, count) {
+function M_TableRowAt(vy: number, table: readonly number[], count: number) {
   for (let i = 0; i < count; i++) {
     if (vy >= table[i] - 4 && vy < table[i] + 12) {
       return i;
@@ -3782,7 +3889,7 @@ const LAN_MAX_VISIBLE = 8; // rooms M_LanConfig_Draw shows
  * Rows are the values the menu's cursor takes. slack (menu units) lets a tap
  * just above or below an evenly spaced list take its end row.
  */
-export function M_MenuRowAt(vx, vy, slack = 0) {
+export function M_MenuRowAt(vx: number, vy: number, slack = 0) {
   // NaN fails every comparison below, so it would come back as a NaN row
   if (!Number.isFinite(vx) || !Number.isFinite(vy) || vx < 0 || vx > 320) {
     return -1;
@@ -3916,7 +4023,7 @@ function M_UpdateHover() {
  * pointer is not locked: x, y are relative to the element the menu is drawn
  * into, which is w x h CSS pixels.
  */
-export function M_Mousemove(x, y, w, h) {
+export function M_Mousemove(x: number, y: number, w: number, h: number) {
   if (!M_ToMenuSpace(x, y, w, h)) {
     // Forget the last position too, so a MOUSE1 that follows doesn't click
     m_mouse_valid = false;
@@ -3945,7 +4052,7 @@ export function M_Mousemove(x, y, w, h) {
  * button key in a menu (Ironwail's in_sdl.c calls M_Mousemove on button
  * events). Only a K_MOUSE1 sent this way clicks at the mouse position.
  */
-export function M_MouseButton(x, y, w, h) {
+export function M_MouseButton(x: number, y: number, w: number, h: number) {
   M_Mousemove(x, y, w, h);
   m_mouse_click = true;
 }
@@ -3956,12 +4063,12 @@ export function M_MouseButton(x, y, w, h) {
  * fromTouch is true when touch.ts passes a finger tap (see M_MenuClick).
  */
 export function M_TouchInput(
-  touchX,
-  touchY,
-  screenWidth,
-  screenHeight,
+  touchX: number,
+  touchY: number,
+  screenWidth: number,
+  screenHeight: number,
   fromTouch = false,
-) {
+): void {
   // If no menu is shown (e.g. during demo playback), show the menu
   if (menu_state.m_state === m_none) {
     M_ToggleMenu_f();
@@ -3998,7 +4105,7 @@ export function M_TouchInput(
 }
 
 /** A tap or MOUSE1 at a point in menu space. touch is true for a finger tap. */
-function M_MenuClick(vx, vy, touch = false) {
+function M_MenuClick(vx: number, vy: number, touch = false) {
   // Keys menu: the "more" rows above and below the list scroll it a page
   // (touch has no wheel)
   if (menu_state.m_state === m_keys && vx >= 0 && vx <= 320) {
@@ -4202,7 +4309,7 @@ function M_IsDenseList() {
 // on the cursor row, return false. Not while the keys menu waits for a key
 // to bind, and not in a room list long enough to scroll: the list follows
 // the cursor, so the second tap would land on another room.
-function M_TouchSelectFirst(row) {
+function M_TouchSelectFirst(row: number) {
   if (bind_grab) {
     return false;
   }
@@ -4248,12 +4355,12 @@ function M_TouchSelectFirst(row) {
 // 72px. Taps from the left cap on map to a position along it.
 const SLIDER_TAP_LEFT = 208;
 
-function M_SliderTapFraction(vx) {
+function M_SliderTapFraction(vx: number) {
   return Math.min(Math.max((vx - 220) / ((SLIDER_RANGE - 1) * 8), 0), 1);
 }
 
 // Set an Options slider (rows 4 to 8) from a fraction of its range
-function M_Options_SetSlider(item, r) {
+function M_Options_SetSlider(item: number, r: number) {
   qc_services.S_LocalSound("misc/menu3.wav");
 
   switch (item) {
@@ -4276,7 +4383,7 @@ function M_Options_SetSlider(item, r) {
 }
 
 // Touch Controls menu: tap or click on row i
-function M_Touch_Touch(vx, i) {
+function M_Touch_Touch(vx: number, i: number) {
   const item = touchItems[i];
   m_touch_cursor = i;
 
@@ -4290,7 +4397,7 @@ function M_Touch_Touch(vx, i) {
 
 // Quit menu touch: a tap on YES or NO answers. Taps right after the menu
 // opens are ignored, so a double tap on "Quit" can't confirm it.
-function M_Quit_Touch(vx, vy) {
+function M_Quit_Touch(vx: number, vy: number) {
   if (host_timing.realtime - m_modal_time < MODAL_TOUCH_DELAY) {
     return;
   }

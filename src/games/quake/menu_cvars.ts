@@ -1,4 +1,3 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Web-only addition, no Quake equivalent: the table and value stepping
 // behind the Options menu's Advanced pages (menu.ts M_Advanced_*). Phone and
 // tablet players have no console, so these pages expose the player-facing
@@ -7,6 +6,55 @@
 // stepping and clamping can be tested on their own.
 
 import { URLCfg_RegisterMenuPages } from "../../platform/storage_port.ts";
+
+/** Where a page or row applies (M_CvarWhen_Applies); absent: always */
+export type MenuCvarWhen = "local" | "single";
+
+/** A slider row: values snap to the grid from min */
+export interface MenuCvarSlider {
+  readonly label: string;
+  readonly cvar: string;
+  readonly when?: MenuCvarWhen;
+  readonly min: number;
+  readonly max: number;
+  readonly step: number;
+  /** shown instead of 0 */
+  readonly zero?: string;
+  readonly values?: undefined;
+  readonly names?: undefined;
+}
+
+/** A choice row: stepped in order, wrapping */
+export interface MenuCvarChoice {
+  readonly label: string;
+  readonly cvar: string;
+  readonly when?: MenuCvarWhen;
+  readonly min?: undefined;
+  readonly values: readonly number[];
+  /** shown for the values, by index */
+  readonly names?: readonly string[];
+}
+
+/** A toggle row: 0 and 1 */
+export interface MenuCvarToggle {
+  readonly label: string;
+  readonly cvar: string;
+  readonly when?: MenuCvarWhen;
+  readonly min?: undefined;
+  readonly values?: undefined;
+}
+
+/** A row of an Advanced page */
+export type MenuCvarItem = MenuCvarSlider | MenuCvarChoice | MenuCvarToggle;
+
+/** An Advanced page */
+export interface MenuCvarPage {
+  readonly title: string;
+  /** shown under the title */
+  readonly note?: string;
+  readonly when?: MenuCvarWhen;
+  readonly items: readonly MenuCvarItem[];
+}
 
 /**
  * Each row names a cvar and how it changes:
@@ -22,7 +70,7 @@ const OFF_ON_SMOOTH = ["off", "on", "smooth"];
 
 // A table kept in rows: deno fmt would split each menu row
 // deno-fmt-ignore
-export const advancedPages = [
+export const advancedPages: MenuCvarPage[] = [
 	{
 		title: 'Display & HUD',
 		items: [
@@ -249,9 +297,13 @@ export const advancedPages = [
 //   count, so the title screen can set up the next local game.
 // - 'single': GLQuake forces the cvar off in multiplayer (connected with
 //   cl.maxclients > 1), so it is hidden then.
-export const ADV_WHEN = ["local", "single"];
+export const ADV_WHEN: readonly MenuCvarWhen[] = ["local", "single"];
 
-export function M_CvarWhen_Applies(when, remote, multiplayer) {
+export function M_CvarWhen_Applies(
+  when: MenuCvarWhen | undefined,
+  remote: boolean,
+  multiplayer: boolean,
+): boolean {
   if (when === "local") {
     return remote === false;
   }
@@ -261,16 +313,20 @@ export function M_CvarWhen_Applies(when, remote, multiplayer) {
   return true;
 }
 
-export function M_CvarItem_IsSlider(item) {
+export function M_CvarItem_IsSlider(
+  item: MenuCvarItem,
+): item is MenuCvarSlider {
   return item.min !== undefined;
 }
 
-export function M_CvarItem_IsChoice(item) {
+export function M_CvarItem_IsChoice(
+  item: MenuCvarItem,
+): item is MenuCvarChoice {
   return item.values !== undefined;
 }
 
 // Drops float noise from step arithmetic (0.1 * 3 = 0.30000000000000004)
-function M_CvarRound(v) {
+function M_CvarRound(v: number): number {
   return Math.round(v * 1e6) / 1e6;
 }
 
@@ -278,7 +334,7 @@ function M_CvarRound(v) {
  * A slider value clamped to the range and snapped to the step grid from min,
  * so console values off the grid or out of range land on a reachable step.
  */
-export function M_CvarItem_Snap(item, v) {
+export function M_CvarItem_Snap(item: MenuCvarSlider, v: number): number {
   if (!(v >= item.min)) { // also catches NaN
     return item.min;
   }
@@ -291,7 +347,7 @@ export function M_CvarItem_Snap(item, v) {
 }
 
 // Index of the choice nearest v (the first, on a tie)
-function M_CvarItem_ChoiceIndex(item, v) {
+function M_CvarItem_ChoiceIndex(item: MenuCvarChoice, v: number): number {
   let best = 0;
   for (let i = 1; i < item.values.length; i++) {
     if (Math.abs(item.values[i] - v) < Math.abs(item.values[best] - v)) {
@@ -307,7 +363,11 @@ function M_CvarItem_ChoiceIndex(item, v) {
  * ends; choices and toggles wrap, so a tap (which only steps up) reaches every
  * value.
  */
-export function M_CvarItem_Step(item, v, dir) {
+export function M_CvarItem_Step(
+  item: MenuCvarItem,
+  v: number,
+  dir: number,
+): number {
   if (M_CvarItem_IsSlider(item)) {
     return M_CvarItem_Snap(item, v + dir * item.step);
   }
@@ -322,12 +382,18 @@ export function M_CvarItem_Step(item, v, dir) {
 }
 
 // Slider position of v, 0 to 1
-export function M_CvarItem_Fraction(item, v) {
+export function M_CvarItem_Fraction(
+  item: MenuCvarSlider,
+  v: number,
+): number {
   return (M_CvarItem_Snap(item, v) - item.min) / (item.max - item.min);
 }
 
 // Slider value at fraction r of the track, snapped to a step
-export function M_CvarItem_FromFraction(item, r) {
+export function M_CvarItem_FromFraction(
+  item: MenuCvarSlider,
+  r: number,
+): number {
   r = r < 0 ? 0 : (r > 1 ? 1 : r);
   return M_CvarItem_Snap(item, item.min + r * (item.max - item.min));
 }
@@ -336,7 +402,7 @@ export function M_CvarItem_FromFraction(item, r) {
  * The text shown for value v: on/off for toggles, the choice's name, or the
  * number (to 4 decimals, so cl_bob's 0.005 steps show).
  */
-export function M_CvarItem_Format(item, v) {
+export function M_CvarItem_Format(item: MenuCvarItem, v: number): string {
   if (M_CvarItem_IsChoice(item)) {
     const i = M_CvarItem_ChoiceIndex(item, v);
     if (item.values[i] === v && item.names !== undefined) {
