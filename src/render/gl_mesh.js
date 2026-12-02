@@ -4,7 +4,10 @@
 import * as THREE from "three";
 import { Con_DPrintf, Con_Printf } from "../core/common.js";
 import { ENTSCALE_DECODE } from "../core/engine_defs.ts";
-import { R_GetPlayerSkinTexture, R_RetranslatePlayerSkin } from "./gl_rmisc.js";
+import {
+  R_GetPlayerSkinTexture,
+  R_RetranslatePlayerSkin,
+} from "./gl_playerskin.js";
 import { GL_DrawMD5Frame } from "./gl_md5.js";
 import {
   cl_gun_fovscale,
@@ -800,7 +803,7 @@ export function R_GetAliasMaterial(
           hasLighting,
         }),
       );
-      // MF_HOLEY isn't applied here: R_TranslatePlayerSkin (gl_rmisc.js)
+      // MF_HOLEY isn't applied here: R_TranslatePlayerSkin (gl_playerskin.js)
       // builds the translated skin fully opaque
       entity._playerSkinTexture = playerSkinTexture;
     }

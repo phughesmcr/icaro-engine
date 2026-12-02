@@ -19,7 +19,6 @@ import {
   XR_ResetHeadOrigin,
   XR_SCALE,
   XR_SetCamera,
-  XR_SetupFrusta,
 } from "../platform/vid_state.ts";
 import {
   GL_CreatePolyBlendMaterial,
@@ -53,7 +52,6 @@ import {
 import { Cvar_RegisterVariable, Cvar_SetValue } from "../core/cvar.js";
 import {
   AngleVectors,
-  BoxOnPlaneSide,
   DotProduct,
   Length,
   M_PI,
@@ -92,6 +90,14 @@ import {
   MAX_VISEDICTS,
 } from "../core/engine_defs.ts";
 import { mplane_t } from "../core/mod_types.ts";
+import {
+  frustum,
+  modelorg,
+  R_CullBox,
+  R_CullBoxViews,
+  R_SetupXRFrustum,
+  SignbitsForPlane,
+} from "./gl_frustum.js";
 import {
   Mod_EnhancedAliasHeader,
   Mod_PointInLeaf,
@@ -243,32 +249,18 @@ export const MAXLIGHTMAPS = 4;
 // Globals from gl_rmain.c (the mutable ones, r_worldentity, currententity,
 // r_viewleaf and the rest, are fields of r_state in r_state.ts)
 
-export const modelorg = new Float32Array(3);
 export const r_entorigin = new Float32Array(3);
 
-// frustum planes (4 planes for view frustum; mplane_t owned by mod_types.js)
-export { mplane_t };
-
-export const frustum = [
-  new mplane_t(),
-  new mplane_t(),
-  new mplane_t(),
-  new mplane_t(),
-];
-
-// WebXR: one frustum per eye, built from the headset pose by
-// R_SetupXRFrustum. Four views covers stereo and quad-view headsets.
-const MAX_XR_VIEWS = 4;
-const r_xrfrustum = [];
-for (let v = 0; v < MAX_XR_VIEWS; v++) {
-  r_xrfrustum.push([
-    new mplane_t(),
-    new mplane_t(),
-    new mplane_t(),
-    new mplane_t(),
-  ]);
-}
-let r_xrviews = -1; // -1: not in XR, R_CullBox uses frustum[]
+// frustum planes, modelorg and R_CullBox live in gl_frustum.js, which
+// gl_rsurf.js and gl_rdebug.js import without importing this module
+export {
+  frustum,
+  modelorg,
+  mplane_t,
+  R_CullBox,
+  R_CullBoxViews,
+  R_SetupXRFrustum,
+};
 
 export const cnttextures = [-1, -1]; // cached
 
@@ -277,96 +269,14 @@ export const playertextures = 0; // up to 16 color translated skins
 
 export const r_world_matrix = new Float32Array(16);
 
-// d_lightstylevalue is imported from glquake.js and re-exported here so
-// gl_rsurf.js keeps its existing dependency without adding a gl_rlight cycle.
+// d_lightstylevalue is owned by glquake.js and re-exported here for importers
+// of gl_rmain.js; gl_rsurf.js imports it from glquake.js directly.
 export { d_lightstylevalue };
 
 // Cvars
 
 // Most cvars are defined in glquake.js and imported+re-exported above.
 // They are registered in gl_rmisc.js R_Init().
-
-// R_CullBox
-//
-// Returns true if the box is completely outside the frustum
-
-export function R_CullBox(mins, maxs) {
-  // WebXR: the headset's eyes, not the body (see R_SetupXRFrustum)
-  if (r_xrviews >= 0) {
-    return R_CullBoxViews(mins, maxs, r_xrfrustum, r_xrviews);
-  }
-
-  for (let i = 0; i < 4; i++) {
-    if (BoxOnPlaneSide(mins, maxs, frustum[i]) === 2) {
-      return true;
-    }
-  }
-
-  return false;
-}
-
-// Web addition for WebXR: true if the box is outside each of the first
-// numviews four-plane frusta in views, so a box any eye can see is kept.
-// With no views (no headset pose yet) nothing is culled.
-export function R_CullBoxViews(mins, maxs, views, numviews) {
-  for (let v = 0; v < numviews; v++) {
-    const planes = views[v];
-    let outside = false;
-    for (let i = 0; i < 4; i++) {
-      if (BoxOnPlaneSide(mins, maxs, planes[i]) === 2) {
-        outside = true;
-        break;
-      }
-    }
-
-    if (outside === false) {
-      return false;
-    }
-  }
-
-  return numviews > 0;
-}
-
-// R_SetupXRFrustum
-//
-// Web addition for WebXR (XR-1). R_SetFrustum builds frustum[] from
-// r_refdef.viewangles, the body's view, as GLQuake does for its one camera.
-// In XR the headset looks around on its own, and culling BSP nodes and brush
-// models with the body's frustum dropped sky, water, doors and torches the
-// head could see. Runs after R_SetupGL has posed the XR rig, and points
-// R_CullBox at one frustum per eye. Outside XR it leaves R_CullBox on
-// frustum[], unchanged.
-
-export function R_SetupXRFrustum() {
-  if (isXRActive() === false) {
-    r_xrviews = -1;
-    return;
-  }
-
-  r_xrviews = XR_SetupFrusta(r_xrfrustum);
-
-  for (let v = 0; v < r_xrviews; v++) {
-    for (let i = 0; i < 4; i++) {
-      const p = r_xrfrustum[v][i];
-      p.type = PLANE_ANYZ;
-      p.signbits = SignbitsForPlane(p);
-    }
-  }
-}
-
-// SignbitsForPlane
-
-function SignbitsForPlane(out) {
-  // for fast box on planeside test
-  let bits = 0;
-  for (let j = 0; j < 3; j++) {
-    if (out.normal[j] < 0) {
-      bits |= 1 << j;
-    }
-  }
-
-  return bits;
-}
 
 // R_SetFrustum
 

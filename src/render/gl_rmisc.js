@@ -40,21 +40,26 @@ import {
   r_wateralpha,
 } from "./glquake.js";
 import {
-  mod_alias,
   R_BeginView,
   R_Init as R_Init_rmain,
   R_NewMap as R_NewMap_rmain,
   R_RenderView,
 } from "./gl_rmain.js";
 import { r_litwater } from "./gl_rsurf.js";
-import { Mod_EnhancedAliasHeader } from "../core/gl_model.js";
 import { GL_ModelUpload_Init } from "./gl_model_upload.js";
 import { R_ReadPointFile_f } from "./r_part.js";
 import { Sky_Init, Sky_NewMap } from "./gl_sky.js";
 import { R_ClearLeafEfrags } from "../core/gl_refrag.js";
-import { d_8to24table, vid_state } from "../platform/vid_state.ts";
+import { vid_state } from "../platform/vid_state.ts";
 import { r_state } from "./r_state.ts";
 import { r_bound } from "../core/r_bind.ts";
+// R_TranslatePlayerSkin lives in gl_playerskin.js, which gl_mesh.js imports
+// without importing this module
+export {
+  R_GetPlayerSkinTexture,
+  R_RetranslatePlayerSkin,
+  R_TranslatePlayerSkin,
+} from "./gl_playerskin.js";
 
 // R_InitParticleTexture
 //
@@ -213,156 +218,6 @@ export function R_Init() {
   R_Init_rmain();
 
   return { particleTexture: particleTex };
-}
-
-// R_TranslatePlayerSkin
-//
-// Translates a skin texture by the per-player color lookup.
-// For Three.js, builds a new texture with translated colors.
-// Stores the result in _playerSkinTextures[playernum] for gl_mesh.js to use.
-
-const MAX_SCOREBOARD = 16;
-const _playerSkinTextures = new Array(MAX_SCOREBOARD).fill(null);
-
-export function R_GetPlayerSkinTexture(playernum) {
-  return _playerSkinTextures[playernum];
-}
-
-// The colours each slot was last translated with, so gl_mesh.js can
-// translate again for a new model header without reading the scoreboard.
-const _playerSkinColors = new Uint8Array(MAX_SCOREBOARD);
-
-/** gl_mesh.js: translate again with the slot's last colours (new header). */
-export function R_RetranslatePlayerSkin(playernum) {
-  R_TranslatePlayerSkin(playernum, _playerSkinColors[playernum]);
-}
-
-/**
- * RenderSession.translatePlayerSkin. `colors` is cl.scores[playernum].colors,
- * which the client passes in (the renderer no longer reads the scoreboard).
- */
-export function R_TranslatePlayerSkin(playernum, colors) {
-  const cl_entities = r_bound.r_world !== null ?
-    r_bound.r_world.entities :
-    null;
-  if (cl_entities === null) {
-    return;
-  }
-  _playerSkinColors[playernum] = colors;
-
-  const top = colors & 0xf0;
-  const bottom = (colors & 15) << 4;
-
-  const translate = new Uint8Array(256);
-  for (let i = 0; i < 256; i++) {
-    translate[i] = i;
-  }
-
-  const TOP_RANGE = 16;
-  const BOTTOM_RANGE = 96;
-
-  for (let i = 0; i < 16; i++) {
-    if (top < 128) { // the artists made some backwards ranges. sigh.
-      translate[TOP_RANGE + i] = top + i;
-    } else {
-      translate[TOP_RANGE + i] = top + 15 - i;
-    }
-
-    if (bottom < 128) {
-      translate[BOTTOM_RANGE + i] = bottom + i;
-    } else {
-      translate[BOTTOM_RANGE + i] = bottom + 15 - i;
-    }
-  }
-
-  // locate the original skin pixels
-  const entity = cl_entities[1 + playernum];
-  if (entity == null || entity.model == null) {
-    return; // player doesn't have a model yet
-  }
-
-  const model = entity.model;
-  if (model.type !== mod_alias) {
-    return; // only translate skins on alias models
-  }
-
-  // the skin of the header that is drawn: the .mdl's or its MD5's
-  const paliashdr = model.cache != null ? Mod_EnhancedAliasHeader(model) : null;
-  if (paliashdr == null || paliashdr.numskins === 0) {
-    return; // an MD5 can have no skin files
-  }
-
-  const skinnum = (entity.skinnum >= 0 && entity.skinnum < paliashdr.numskins) ?
-    entity.skinnum :
-    0;
-  const original = paliashdr.texels[skinnum];
-  if (original == null) {
-    return;
-  }
-
-  const inwidth = paliashdr.skinwidth;
-  const inheight = paliashdr.skinheight;
-
-  // Build translated 32-bit pixels
-  const translate32 = new Uint32Array(256);
-  for (let i = 0; i < 256; i++) {
-    translate32[i] = d_8to24table[translate[i]];
-  }
-
-  // gl_rmisc.c clamps to gl_max_size (capped at 512x256) and then shifts by
-  // gl_playermip. It starts from 512x256 and stretches smaller skins up; the
-  // port starts from the skin size and only ever shrinks.
-  let scaled_width = Math.min(
-    inwidth,
-    gl_max_size.value < 512 ? gl_max_size.value : 512,
-  );
-  let scaled_height = Math.min(
-    inheight,
-    gl_max_size.value < 256 ? gl_max_size.value : 256,
-  );
-
-  // allow users to crunch sizes down even more if they want
-  const playermip = Math.max(0, gl_playermip.value | 0);
-  scaled_width = Math.max(1, (scaled_width | 0) >> playermip);
-  scaled_height = Math.max(1, (scaled_height | 0) >> playermip);
-
-  const pixels = new Uint8Array(scaled_width * scaled_height * 4);
-  const fracstep = (inwidth * 0x10000 / scaled_width) | 0;
-
-  for (let i = 0; i < scaled_height; i++) {
-    const inrow_offset = inwidth * ((i * inheight / scaled_height) | 0);
-    let frac = fracstep >> 1;
-    for (let j = 0; j < scaled_width; j++) {
-      const rgba = translate32[original[inrow_offset + (frac >> 16)]];
-      const pixIdx = (i * scaled_width + j) * 4;
-      pixels[pixIdx] = rgba & 0xff;
-      pixels[pixIdx + 1] = (rgba >> 8) & 0xff;
-      pixels[pixIdx + 2] = (rgba >> 16) & 0xff;
-      pixels[pixIdx + 3] = 255;
-      frac += fracstep;
-    }
-  }
-
-  // Dispose previous translated texture for this player
-  if (_playerSkinTextures[playernum] != null) {
-    _playerSkinTextures[playernum].dispose();
-  }
-
-  const texture = new THREE.DataTexture(
-    pixels,
-    scaled_width,
-    scaled_height,
-    THREE.RGBAFormat,
-  );
-  texture.magFilter = THREE.LinearFilter;
-  texture.minFilter = THREE.LinearFilter;
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.needsUpdate = true;
-  // gl_mesh.js retranslates when the drawn header changes (an MD5 arriving
-  // or r_enhancedmodels toggled), as Ironwail's R_ENHANCEDMODELS_f does
-  texture._paliashdr = paliashdr;
-
-  _playerSkinTextures[playernum] = texture;
 }
 
 /** RenderSession.newMap: `cl` is the client's RenderWorld. */

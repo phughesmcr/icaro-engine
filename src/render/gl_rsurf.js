@@ -112,30 +112,32 @@ import { MAX_DLIGHTS, MAX_MODELS, MAX_VISEDICTS } from "../core/engine_defs.ts";
 import { R_StoreEfrags } from "../core/gl_refrag.js";
 import { R_MarkLights } from "./gl_rlight.js";
 import { r_origin, r_refdef } from "../core/render.js";
+// gl_rmain.c globals from their owners, not gl_rmain.js, which imports this
+// module: the cvars and glquake.h constants from glquake.js, frustum culling
+// and modelorg from gl_frustum.js
 import {
   d_lightstylevalue,
   gl_flashblend,
   gl_keeptjunctions,
   gl_texsort,
   MAXLIGHTMAPS,
-  modelorg,
-  PLANE_X,
-  PLANE_Y,
-  PLANE_Z,
-  R_CullBox,
   r_dynamic,
   r_fullbright,
   r_lightmap,
   r_mirroralpha,
   r_novis,
   r_wateralpha,
+  VERTEXSIZE,
+} from "./glquake.js";
+import { modelorg, R_CullBox } from "./gl_frustum.js";
+import { PLANE_X, PLANE_Y, PLANE_Z } from "../core/bspfile.ts";
+import {
   SURF_DRAWSKY,
   SURF_DRAWTILED,
   SURF_DRAWTURB,
   SURF_PLANEBACK,
   SURF_UNDERWATER,
-  VERTEXSIZE,
-} from "./gl_rmain.js";
+} from "../core/mod_types.ts";
 import {
   DotProduct,
   VectorAdd,
