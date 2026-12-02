@@ -14,6 +14,7 @@
 import type { PerspectiveCamera, Scene } from "three";
 import type { entity_t } from "../core/engine_defs.ts";
 import type { mleaf_t, mplane_t } from "../core/mod_types.ts";
+import type { RenderEntity } from "./glquake.ts";
 
 /**
  * r_part.c MAX_PARTICLES: the default particle pool size. R_InitParticles
@@ -37,7 +38,7 @@ export interface r_state_t {
   /** compatability */
   r_cache_thrash: boolean;
   /** the entity being drawn */
-  currententity: entity_t | null;
+  currententity: RenderEntity | null;
   /** bumped when going to a new PVS */
   r_visframecount: number;
   /** used for dlight push checking (glquake.h) */
