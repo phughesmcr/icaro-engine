@@ -52,6 +52,13 @@ numbers quoted with them weren't rechecked, except where a doc says so.
 - `librequake-content.md`: LibreQuake as the browser's standard content: the
   intro page and its gate, full or lite, resumable download and hash check,
   quota, hosting the zips, and the CSP. Its status line says what is built.
+- `base-content.md`: design for a small basedir of Icaro's own (`?base=icaro`, a
+  pak built from sources in the repository), so the engine boots, shows its
+  console, menus and HUD, loads a map and runs most tests with no LibreQuake or
+  id data: what the engine loads and which missing files are fatal, the source
+  and licence of each item, the build, the pak rule, the size budget, which
+  tests could move, PR-sized steps and open questions. Design only; nothing is
+  built.
 - `style-cleanup-plan.md`: the decision to adopt `deno fmt` (two-space indent,
   80 columns) and collapse the C-style comment banners, and the status of each
   tier: 0 to 3 done, tier 4 fixed file by file. The trial results and the
