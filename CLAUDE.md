@@ -16,5 +16,5 @@ code in this repository.
   scripts, or new agent/skill files unless explicitly asked.
 - If a tool call is blocked by a permission classifier, `no verdict`, or site
   permissions, stop retrying that tool immediately and report the block once.
-- Use the `quake-c-reference` skill when a change to vanilla-Quake code needs
-  the original C source.
+- Use the `quake-c-reference` skill when a change to ported engine code needs
+  its reference C source (id's Quake, QuakeSpasm or Ironwail).
