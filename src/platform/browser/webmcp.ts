@@ -1,4 +1,4 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
+/// <reference lib="dom" />
 // Progressive WebMCP adapter (Chrome 152+ standard `document.modelContext`).
 // Registers Icaro's structured agent tools (window.icaro) so in-browser AI
 // agents can discover and invoke them via JSON schemas without DOM scraping.
@@ -23,6 +23,67 @@ export const webmcp = {
   archive: true,
 };
 
+/** A tool's arguments as the WebMCP host passes them (checked before use) */
+export interface WebMCP_Args {
+  readonly [key: string]: unknown;
+}
+
+/** The observation options _extractOpts copies from a tool's arguments */
+export interface WebMCP_Opts {
+  ents?: number;
+  map?: number;
+  max_tics?: number;
+  stop_on_enemy?: boolean;
+}
+
+/**
+ * The agent API (window.icaro, agent.ts) as these tools call it. Every method
+ * is optional: a tool checks for its method and fails without it.
+ */
+export interface WebMCP_Api {
+  new_game?(map: unknown, skill: unknown): unknown;
+  step?(action: unknown, tics: unknown, opts: WebMCP_Opts): unknown;
+  goto?(target: number | unknown[], opts: WebMCP_Opts): unknown;
+  turn_to?(
+    target: number | { yaw: number; pitch?: number },
+    opts: WebMCP_Opts,
+  ): unknown;
+  attack?(id: number, opts: WebMCP_Opts): unknown;
+  observe?(opts: WebMCP_Opts): unknown;
+  cmd?(text: string): unknown;
+  screenshot?(width: unknown): unknown;
+}
+
+/** One tool descriptor, as WebMCP_BuildTools makes it */
+export interface WebMCP_Tool {
+  name: string;
+  description: string;
+  inputSchema: object;
+  execute: (rawArgs: unknown) => Promise<unknown>;
+}
+
+/** The WebMCP draft's document.modelContext, as far as this module uses it */
+export interface WebMCP_ModelContext {
+  registerTool?(
+    tool: WebMCP_Tool,
+    options: { signal: AbortSignal },
+  ): PromiseLike<unknown> | null | undefined;
+  /** The older draft's removal by name */
+  unregisterTool?(name: string): void;
+}
+
+/** A document that may have the WebMCP host (tests pass a stand-in) */
+export interface WebMCP_Document {
+  readonly modelContext?: WebMCP_ModelContext | null;
+}
+
+declare global {
+  interface Document {
+    /** WebMCP (Chrome 152+), not yet in TypeScript's DOM lib */
+    readonly modelContext?: WebMCP_ModelContext | null;
+  }
+}
+
 export const WEBMCP_TOOL_NAMES = Object.freeze([
   "icaro_new_game",
   "icaro_step",
@@ -34,8 +95,8 @@ export const WEBMCP_TOOL_NAMES = Object.freeze([
   "icaro_screenshot",
 ]);
 
-function _extractOpts(args) {
-  const opts = {};
+function _extractOpts(args: WebMCP_Args): WebMCP_Opts {
+  const opts: WebMCP_Opts = {};
   if (typeof args.ents === "number") opts.ents = args.ents;
   if (typeof args.map === "number") opts.map = args.map;
   if (typeof args.max_tics === "number") opts.max_tics = args.max_tics;
@@ -45,9 +106,16 @@ function _extractOpts(args) {
   return opts;
 }
 
-function _safeExecute(fn) {
-  return async (rawArgs) => {
-    const args = rawArgs !== null && typeof rawArgs === "object" ? rawArgs : {};
+/** Whether a tool's raw arguments are an object to read fields from */
+function _isArgs(rawArgs: unknown): rawArgs is WebMCP_Args {
+  return rawArgs !== null && typeof rawArgs === "object";
+}
+
+function _safeExecute(
+  fn: (args: WebMCP_Args) => unknown,
+): (rawArgs: unknown) => Promise<unknown> {
+  return async (rawArgs: unknown) => {
+    const args: WebMCP_Args = _isArgs(rawArgs) ? rawArgs : {};
     try {
       return await fn(args);
     } catch (error) {
@@ -60,7 +128,7 @@ function _safeExecute(fn) {
 }
 
 /** Builds the WebMCP tool descriptors bound to an Icaro agent API instance. */
-export function WebMCP_BuildTools(api) {
+export function WebMCP_BuildTools(api: WebMCP_Api): WebMCP_Tool[] {
   return [
     {
       name: "icaro_new_game",
@@ -311,9 +379,9 @@ export function WebMCP_BuildTools(api) {
 
 // The registration WebMCP_Init made: the signal its tools were registered
 // with (aborting it removes them), the host, and the names it accepted
-let webmcp_controller = null;
-let webmcp_context = null;
-let webmcp_names = [];
+let webmcp_controller: AbortController | null = null;
+let webmcp_context: WebMCP_ModelContext | null = null;
+let webmcp_names: string[] = [];
 // Whether the tools were last asked for (WebMCP_Sync acts on a change only)
 let webmcp_applied = false;
 
@@ -327,7 +395,10 @@ function WebMCP_IgnoreRejection() {
  * module registered before. Each tool is registered with an AbortSignal that
  * WebMCP_Shutdown aborts.
  */
-export function WebMCP_Init(api, doc = globalThis.document) {
+export function WebMCP_Init(
+  api: WebMCP_Api | null | undefined,
+  doc: WebMCP_Document | null | undefined = globalThis.document,
+): { registered: number; supported: boolean } {
   WebMCP_Shutdown();
   webmcp_applied = true;
   const modelContext = doc?.modelContext;
@@ -341,7 +412,7 @@ export function WebMCP_Init(api, doc = globalThis.document) {
 
   const controller = new AbortController();
   const tools = WebMCP_BuildTools(api);
-  const names = [];
+  const names: string[] = [];
   for (const tool of tools) {
     try {
       // The draft's registerTool returns a promise: a host that refuses the
@@ -371,15 +442,16 @@ export function WebMCP_Init(api, doc = globalThis.document) {
  * draft's way) and, where the host also has the older unregisterTool(name),
  * calls that too. Returns how many tools it removed.
  */
-export function WebMCP_Shutdown() {
+export function WebMCP_Shutdown(): number {
   webmcp_applied = false;
   if (webmcp_controller === null) return 0;
   const removed = webmcp_names.length;
   webmcp_controller.abort();
-  if (typeof webmcp_context.unregisterTool === "function") {
+  const context = webmcp_context!; // set with webmcp_controller
+  if (typeof context.unregisterTool === "function") {
     for (const name of webmcp_names) {
       try {
-        webmcp_context.unregisterTool(name);
+        context.unregisterTool(name);
       } catch {
         // already removed by the abort
       }
@@ -392,7 +464,7 @@ export function WebMCP_Shutdown() {
 }
 
 /** Whether WebMCP_Init's tools are registered now */
-export function WebMCP_Registered() {
+export function WebMCP_Registered(): boolean {
   return webmcp_controller !== null;
 }
 
@@ -403,7 +475,11 @@ export function WebMCP_Registered() {
  * otherwise { enabled, registered, supported } for a console message
  * (registered is the count removed when enabled is false).
  */
-export function WebMCP_Sync(api, enabled, doc = globalThis.document) {
+export function WebMCP_Sync(
+  api: WebMCP_Api | null | undefined,
+  enabled: boolean,
+  doc: WebMCP_Document | null | undefined = globalThis.document,
+): { enabled: boolean; registered: number; supported: boolean } | null {
   if (enabled === webmcp_applied) return null;
   if (enabled === true) {
     const result = WebMCP_Init(api, doc);

@@ -1,4 +1,5 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
+/// <reference lib="dom" />
+/// <reference lib="dom.asynciterable" />
 // Bring your own data (web-only, no C source). A player's own copy of Quake
 // (id1's pak0.pak and pak1.pak), a mission pack or the 2021 rerelease is
 // copied from a file picker into this browser's storage, on this device only,
@@ -28,17 +29,23 @@ import {
   storage_port,
   STORAGE_RegisterUserdata,
   Storage_SetSetting,
+  type StorageStore,
+  type StorageStoreItem,
 } from "../storage_port.ts";
 import { key_menu } from "../input_port.ts";
 import { CDAudio_SetStoredTracks } from "./cd_audio.ts";
 
-const COM_AddVirtualFile = (name, data) =>
+const COM_AddVirtualFile = (name: string, data: Uint8Array) =>
   storage_port.comAddVirtualFile(name, data);
-const COM_SetUserFiles = (files) => storage_port.comSetUserFiles(files);
-const COM_SetUserPaks = (paks) => storage_port.comSetUserPaks(paks);
-const Con_Printf = (...args) => storage_port.conPrintf(...args);
-const Cbuf_AddText = (text) => storage_port.cbufAddText(text);
-const Cmd_AddCommand = (name, fn) => storage_port.cmdAddCommand(name, fn);
+const COM_SetUserFiles = (files: Map<string, Blob>) =>
+  storage_port.comSetUserFiles(files);
+const COM_SetUserPaks = (paks: Map<string, Blob>) =>
+  storage_port.comSetUserPaks(paks);
+const Con_Printf = (...args: [string, ...unknown[]]) =>
+  storage_port.conPrintf(...args);
+const Cbuf_AddText = (text: string) => storage_port.cbufAddText(text);
+const Cmd_AddCommand = (name: string, fn: () => void) =>
+  storage_port.cmdAddCommand(name, fn);
 const Key_WriteBindings = () => storage_port.keyWriteBindings();
 const Cvar_WriteVariables = () => storage_port.cvarWriteVariables();
 
@@ -71,8 +78,45 @@ export const UD_LQ_PARTS = "librequake/download/";
  */
 export const UD_CHOICE_KEY = "icaro_content";
 
+/**
+ * `e?.[key]` as JavaScript reads it from a caught value (a catch variable is
+ * `unknown`): undefined for null, undefined and primitives.
+ */
+export function UD_ErrorField(e: unknown, key: "message" | "name"): unknown {
+  return (typeof e === "object" && e !== null) || typeof e === "function" ?
+    Reflect.get(e, key) :
+    undefined;
+}
+
+/**
+ * `e[key]` as JavaScript reads it from a caught value: null and undefined
+ * throw the TypeError the plain read would.
+ */
+export function UD_ErrorProp(e: unknown, key: "message" | "name"): unknown {
+  if (e === null || e === undefined) {
+    throw new TypeError(
+      "Cannot read properties of " + e + " (reading '" + key + "')",
+    );
+  }
+  return UD_ErrorField(e, key);
+}
+
+/** What UD_ClassifyPak makes of a pak */
+export interface UD_PakClass {
+  /** the game directory under static/ ("id1/pak0" for id1's pak0.pak) */
+  dir: string;
+  label: string;
+}
+
+/** A game UD_PlayOptions offers */
+export interface UD_PlayOption {
+  label: string;
+  /** the query string main.js starts it with */
+  query: string;
+}
+
 /** Remembers the content a person picked; storage refused is no error. */
-export function UD_RememberChoice(base) {
+export function UD_RememberChoice(base: string): void {
   Storage_SetSetting(UD_CHOICE_KEY, base);
 }
 
@@ -87,7 +131,7 @@ const UD_TRACK_FILE = /\/music\/track\d{2,}\.(ogg|mp3)$/;
  * Every 2021 rerelease pak has a bots/ directory and no original pak does.
  * Order matters: the rogue pak has ctf1.bsp too.
  */
-export function UD_ClassifyPak(names) {
+export function UD_ClassifyPak(names: ReadonlySet<string>): UD_PakClass | null {
   let rerelease = false;
   for (const n of names) {
     if (n.startsWith("bots/")) {
@@ -96,7 +140,7 @@ export function UD_ClassifyPak(names) {
     }
   }
 
-  const has = (n) => names.has(n);
+  const has = (n: string) => names.has(n);
   if (has("mapdb.json")) {
     return { dir: "rerelease/id1", label: "Quake (2021 rerelease)" };
   }
@@ -136,7 +180,7 @@ export function UD_ClassifyPak(names) {
 }
 
 /** The store key, and so the URL main.js fetches, of a pak in dir. */
-export function UD_PakKey(dir) {
+export function UD_PakKey(dir: string): string {
   if (dir === "id1/pak0") return "static/pak0.pak";
   const name = dir === "id1" ? "pak1.pak" : "pak0.pak";
   return "static/" + (dir === "id1" ? "" : dir + "/") + name;
@@ -146,7 +190,7 @@ export function UD_PakKey(dir) {
  * The names in a pak's directory, read from a Blob without reading the rest,
  * as a Set of lower-case names; null when the Blob is not a pak.
  */
-export async function UD_ReadPakNames(blob) {
+export async function UD_ReadPakNames(blob: Blob): Promise<Set<string> | null> {
   if (blob.size < 12) return null;
   const header = new DataView(await blob.slice(0, 12).arrayBuffer());
   if (header.getUint32(0, false) !== 0x5041434B) return null; // "PACK"
@@ -157,7 +201,7 @@ export async function UD_ReadPakNames(blob) {
   const dir = new Uint8Array(
     await blob.slice(dirofs, dirofs + dirlen).arrayBuffer(),
   );
-  const names = new Set();
+  const names = new Set<string>();
   for (let i = 0; i + 64 <= dir.length; i += 64) {
     let name = "";
     for (let j = 0; j < 56 && dir[i + j] !== 0; j++) {
@@ -176,9 +220,9 @@ export async function UD_ReadPakNames(blob) {
  * id1's pak0.pak (every mission pack loads id1 under its own files), so
  * without it only LibreQuake and the rerelease are offered.
  */
-export function UD_PlayOptions(keys) {
-  const has = (dir) => keys.has(UD_PakKey(dir));
-  const out = [];
+export function UD_PlayOptions(keys: ReadonlySet<string>): UD_PlayOption[] {
+  const has = (dir: string) => keys.has(UD_PakKey(dir));
+  const out: UD_PlayOption[] = [];
   if (keys.has(UD_LQ_MANIFEST)) {
     out.push({ label: "LibreQuake", query: "?base=librequake" });
   }
@@ -196,7 +240,7 @@ export function UD_PlayOptions(keys) {
   }
   if (!has("rerelease/id1")) return out;
   out.push({ label: "Quake (2021 rerelease)", query: "?base=rerelease" });
-  const addons = [
+  const addons: [string, string][] = [
     ["hipnotic", "Scourge of Armagon (rerelease)"],
     ["rogue", "Dissolution of Eternity (rerelease)"],
     ["mg1", "Dimension of the Machine"],
@@ -216,7 +260,7 @@ export function UD_PlayOptions(keys) {
  * The slot name a .sav file imports to (its base name), or null when the
  * name can't be a slot or the text isn't a version 5 save.
  */
-export function UD_SaveSlot(filename, text) {
+export function UD_SaveSlot(filename: string, text: string): string | null {
   const m = /^([A-Za-z0-9_-]{1,32})\.sav$/i.exec(filename);
   if (m === null) return null;
   const first = text.split("\n", 1)[0].trim();
@@ -225,14 +269,15 @@ export function UD_SaveSlot(filename, text) {
 }
 
 /** A demo's file name, made safe for a playdemo command line. */
-export function UD_DemoName(filename) {
-  const base = filename.split(/[\\/]/).pop().toLowerCase();
+export function UD_DemoName(filename: string): string {
+  // split returns at least one piece, so pop has one to give
+  const base = filename.split(/[\\/]/).pop()!.toLowerCase();
   const safe = base.replace(/[^a-z0-9_.-]/g, "_");
   return safe.endsWith(".dem") ? safe : safe + ".dem";
 }
 
 // OPFS store, or null when this browser can't write a file from the page
-async function UD_OpenOpfs() {
+async function UD_OpenOpfs(): Promise<StorageStore | null> {
   const storage = globalThis.navigator?.storage;
   if (typeof storage?.getDirectory !== "function") return null;
   const handle = globalThis.FileSystemFileHandle;
@@ -240,12 +285,12 @@ async function UD_OpenOpfs() {
 
   const root = await storage.getDirectory();
   const dir = await root.getDirectoryHandle(OPFS_DIR, { create: true });
-  const fname = (key) => encodeURIComponent(key);
+  const fname = (key: string) => encodeURIComponent(key);
 
   return {
     kind: "OPFS",
     list: async () => {
-      const out = [];
+      const out: StorageStoreItem[] = [];
       for await (const [name, h] of dir.entries()) {
         if (h.kind !== "file") continue;
         const file = await h.getFile();
@@ -253,14 +298,14 @@ async function UD_OpenOpfs() {
       }
       return out;
     },
-    get: async (key) => {
+    get: async (key: string) => {
       try {
         return await (await dir.getFileHandle(fname(key))).getFile();
       } catch {
         return null;
       }
     },
-    put: async (key, blob) => {
+    put: async (key: string, blob: Blob) => {
       let existed = true;
       try {
         await dir.getFileHandle(fname(key));
@@ -277,11 +322,11 @@ async function UD_OpenOpfs() {
         throw e;
       }
     },
-    remove: (key) => dir.removeEntry(fname(key)).catch(() => {}),
+    remove: (key: string) => dir.removeEntry(fname(key)).catch(() => {}),
   };
 }
 
-function UD_Request(req) {
+function UD_Request<T>(req: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
@@ -289,20 +334,20 @@ function UD_Request(req) {
 }
 
 // IndexedDB store, or null without IndexedDB
-async function UD_OpenIdb() {
+async function UD_OpenIdb(): Promise<StorageStore | null> {
   const idb = globalThis.indexedDB;
   if (idb === undefined || idb === null) return null;
   const open = idb.open(IDB_NAME, 1);
   open.onupgradeneeded = () => open.result.createObjectStore(IDB_STORE);
   const db = await UD_Request(open);
-  const store = (mode) =>
+  const store = (mode: IDBTransactionMode) =>
     db.transaction(IDB_STORE, mode).objectStore(IDB_STORE);
 
   return {
     kind: "IndexedDB",
     list: () =>
-      new Promise((resolve, reject) => {
-        const out = [];
+      new Promise<StorageStoreItem[]>((resolve, reject) => {
+        const out: StorageStoreItem[] = [];
         const req = store("readonly").openCursor();
         req.onsuccess = () => {
           const cursor = req.result;
@@ -315,36 +360,38 @@ async function UD_OpenIdb() {
         };
         req.onerror = () => reject(req.error);
       }),
-    get: async (key) => (await UD_Request(store("readonly").get(key))) ?? null,
-    put: async (key, blob) => {
+    get: async (key: string) =>
+      (await UD_Request(store("readonly").get(key))) ?? null,
+    put: async (key: string, blob: Blob) => {
       await UD_Request(store("readwrite").put(blob, key));
     },
-    remove: async (key) => {
+    remove: async (key: string) => {
       await UD_Request(store("readwrite").delete(key));
     },
   };
 }
 
-let ud_store = null; // the open store, once UD_OpenStore has run
-let ud_storePromise = null;
+let ud_store: StorageStore | null = null; // the open store, once UD_OpenStore has run
+let ud_storePromise: Promise<StorageStore | null> | null = null;
 let ud_storeVersion = -1;
 
 /** Opens the store (custom host store, OPFS, else IndexedDB); resolves to null without one. */
-export function UD_OpenStore() {
+export function UD_OpenStore(): Promise<StorageStore | null> {
   const version = Storage_GetStoreOpenerVersion();
   if (ud_storePromise === null || ud_storeVersion !== version) {
     ud_storeVersion = version;
     const customOpener = Storage_GetStoreOpener();
-    const openers = customOpener !== null ?
-      [customOpener, UD_OpenOpfs, UD_OpenIdb] :
-      [UD_OpenOpfs, UD_OpenIdb];
+    const openers: (() => Promise<StorageStore | null>)[] =
+      customOpener !== null ?
+        [customOpener, UD_OpenOpfs, UD_OpenIdb] :
+        [UD_OpenOpfs, UD_OpenIdb];
     ud_storePromise = (async () => {
       for (const open of openers) {
         try {
           const store = await open();
           if (store !== null) return store;
         } catch (e) {
-          Con_Printf("Game data: %s\n", e.message);
+          Con_Printf("Game data: %s\n", UD_ErrorProp(e, "message"));
         }
       }
       return null;
@@ -363,16 +410,18 @@ export function UD_OpenStore() {
  * can't read, the game starts with the server's data. store stands in for
  * the browser's in tests.
  */
-export async function UD_MountPaks(store = undefined) {
+export async function UD_MountPaks(
+  store: StorageStore | null | undefined = undefined,
+): Promise<void> {
   try {
     if (store === undefined) store = await UD_OpenStore();
     if (store === null) return;
     const items = await store.list();
     // LibreQuake's files count only once all of them are in (the manifest)
-    const lq = items.some((i) => i.key === UD_LQ_MANIFEST);
-    const paks = new Map();
-    const files = new Map();
-    const tracks = new Map();
+    const lq = items.some((i: StorageStoreItem) => i.key === UD_LQ_MANIFEST);
+    const paks = new Map<string, Blob>();
+    const files = new Map<string, Blob>();
+    const tracks = new Map<string, string>();
     let own = 0;
     for (const { key } of items) {
       const isLq = key.startsWith(UD_LQ_PREFIX);
@@ -408,7 +457,10 @@ export async function UD_MountPaks(store = undefined) {
     }
     if (lq) Con_Printf("LibreQuake in %s\n", store.kind);
   } catch (e) {
-    Con_Printf("Couldn't read your game data: %s\n", e.message);
+    Con_Printf(
+      "Couldn't read your game data: %s\n",
+      UD_ErrorProp(e, "message"),
+    );
   }
 }
 
@@ -417,20 +469,23 @@ export async function UD_MountPaks(store = undefined) {
  * finds it while the game runs, and in the store, if there is one, for the
  * next start. The headless host has no store.
  */
-export function UD_KeepDemo(name, data) {
+export function UD_KeepDemo(
+  name: string,
+  data: Uint8Array<ArrayBuffer>,
+): void {
   // stored under a name safe to quote (which the panel's Play uses), and
   // found now under the recorded one too
   const demo = UD_DemoName(name);
   COM_AddVirtualFile(name, data);
   COM_AddVirtualFile(demo, data);
   if (ud_store === null) return;
-  ud_store.put(DEMO_PREFIX + demo, new Blob([data])).catch((e) =>
+  ud_store.put(DEMO_PREFIX + demo, new Blob([data])).catch((e: Error) =>
     Con_Printf("Couldn't keep %s: %s\n", demo, e.message)
   );
 }
 
 // Free space the browser will give this origin, or Infinity if it won't say
-async function UD_FreeSpace() {
+async function UD_FreeSpace(): Promise<number> {
   try {
     const est = await navigator.storage.estimate();
     if (typeof est.quota !== "number") return Infinity;
@@ -447,9 +502,11 @@ async function UD_FreeSpace() {
  * demos. Returns one line per file saying what happened, and whether a pak
  * was added (which needs a restart).
  */
-export async function UD_Import(files) {
+export async function UD_Import(
+  files: Iterable<File>,
+): Promise<{ lines: string[]; paks: number }> {
   const store = await UD_OpenStore();
-  const lines = [];
+  const lines: string[] = [];
   let paks = 0;
   for (const file of files) {
     const lower = file.name.toLowerCase();
@@ -505,7 +562,7 @@ export async function UD_Import(files) {
       paks++;
       lines.push(file.name + ": " + what.label);
     } catch (e) {
-      lines.push(file.name + ": " + e.message);
+      lines.push(file.name + ": " + UD_ErrorProp(e, "message"));
     }
   }
 
@@ -520,14 +577,17 @@ export async function UD_Import(files) {
  * Hands a file to the player: the share sheet where the browser can share
  * that file (phones), else a download. Returns how.
  */
-export async function UD_Export(name, data) {
+export async function UD_Export(
+  name: string,
+  data: BlobPart,
+): Promise<string> {
   const file = new File([data], name, { type: "application/octet-stream" });
   if (navigator.canShare?.({ files: [file] }) === true) {
     try {
       await navigator.share({ files: [file] });
       return "shared";
     } catch (e) {
-      if (e.name === "AbortError") return "cancelled";
+      if (UD_ErrorProp(e, "name") === "AbortError") return "cancelled";
     }
   }
   const url = URL.createObjectURL(file);
@@ -559,23 +619,31 @@ const UD_STYLE = `
 .ud-status { white-space: pre-wrap; color: #cfc; }
 `;
 
-let ud_panel = null;
+let ud_panel: HTMLDivElement | null = null;
 
-function UD_El(tag, text, parent) {
+function UD_El<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  text: string | null,
+  parent: Node | null,
+): HTMLElementTagNameMap[K] {
   const el = document.createElement(tag);
   if (text !== null) el.textContent = text;
   if (parent !== null) parent.appendChild(el);
   return el;
 }
 
-function UD_Button(text, parent, onClick) {
+function UD_Button(
+  text: string,
+  parent: Node,
+  onClick: () => void,
+): HTMLButtonElement {
   const b = UD_El("button", text, parent);
   b.type = "button";
   b.addEventListener("click", onClick);
   return b;
 }
 
-function UD_Size(bytes) {
+function UD_Size(bytes: number): string {
   if (bytes < 1024 * 1024) return Math.ceil(bytes / 1024) + " KB";
   return (bytes / (1024 * 1024)).toFixed(1) + " MB";
 }
@@ -583,13 +651,16 @@ function UD_Size(bytes) {
 // While the panel is open, keys aimed anywhere else (focus falls to <body>
 // when a clicked button is rebuilt) go no further than the window: the
 // game's handlers are on document. Escape closes the panel from anywhere.
-function UD_KeyGuard(e) {
-  if (ud_panel === null || ud_panel.contains(e.target)) return;
+function UD_KeyGuard(e: KeyboardEvent): void {
+  const target = e.target;
+  if (
+    ud_panel === null || (target instanceof Node && ud_panel.contains(target))
+  ) return;
   e.stopPropagation();
   if (e.type === "keydown" && e.key === "Escape") UD_Close();
 }
 
-function UD_Close() {
+function UD_Close(): void {
   if (ud_panel === null) return;
   ud_panel.remove();
   ud_panel = null;
@@ -598,20 +669,20 @@ function UD_Close() {
 }
 
 // Closes the panel and the menu behind it, for a command that starts play
-function UD_CloseAndRun(text) {
+function UD_CloseAndRun(text: string): void {
   UD_Close();
   if (storage_port.getKeyDest() === key_menu) Cbuf_AddText("togglemenu\n");
   Cbuf_AddText(text);
 }
 
-async function UD_Fill(body, status) {
+async function UD_Fill(body: HTMLElement, status: HTMLElement): Promise<void> {
   body.replaceChildren();
   const store = await UD_OpenStore();
   const items = store !== null ? await store.list() : [];
   items.sort((a, b) => a.key < b.key ? -1 : 1);
   const keys = new Set(items.map((i) => i.key));
 
-  const isLq = (key) =>
+  const isLq = (key: string) =>
     key.startsWith(UD_LQ_PREFIX) || key.startsWith("librequake/");
   const lqItems = items.filter((i) => isLq(i.key));
   if (lqItems.length > 0) {
@@ -627,8 +698,9 @@ async function UD_Fill(body, status) {
     );
     UD_Button("Remove", row, async () => {
       // the manifest first, so a removal cut short leaves nothing mounted
-      await store.remove(UD_LQ_MANIFEST);
-      for (const item of lqItems) await store.remove(item.key);
+      // items is empty without a store
+      await store!.remove(UD_LQ_MANIFEST);
+      for (const item of lqItems) await store!.remove(item.key);
       status.textContent = "Removed LibreQuake. Restart the game to stop " +
         "using it.";
       UD_Fill(body, status);
@@ -649,7 +721,7 @@ async function UD_Fill(body, status) {
     row.className = "ud-row";
     UD_El("span", item.key.slice(7) + " (" + UD_Size(item.size) + ")", row);
     UD_Button("Remove", row, async () => {
-      await store.remove(item.key);
+      await store!.remove(item.key); // items is empty without a store
       status.textContent = "Removed " + item.key.slice(7) +
         ". Restart the game to stop using it.";
       UD_Fill(body, status);
@@ -714,12 +786,12 @@ async function UD_Fill(body, status) {
     UD_El("span", name + " (" + UD_Size(item.size) + ")", row);
     UD_Button("Play", row, () => UD_CloseAndRun('playdemo "' + name + '"\n'));
     UD_Button("Export", row, async () => {
-      const blob = await store.get(item.key);
+      const blob = await store!.get(item.key); // items is empty without a store
       if (blob === null) return;
       status.textContent = name + " " + await UD_Export(name, blob);
     });
     UD_Button("Remove", row, async () => {
-      await store.remove(item.key);
+      await store!.remove(item.key); // items is empty without a store
       UD_Fill(body, status);
     });
   }
@@ -741,7 +813,7 @@ async function UD_Fill(body, status) {
 }
 
 /** Opens the Game data panel (the menu_gamedata command). */
-export function UD_OpenPanel() {
+export function UD_OpenPanel(): void {
   if (ud_panel !== null || typeof document === "undefined") return;
 
   if (document.getElementById("ud-style") === null) {
@@ -773,7 +845,9 @@ export function UD_OpenPanel() {
   ) {
     panel.addEventListener(type, (e) => {
       e.stopPropagation();
-      if (type === "keydown" && e.key === "Escape") UD_Close();
+      if (
+        type === "keydown" && e instanceof KeyboardEvent && e.key === "Escape"
+      ) UD_Close();
     });
   }
 
@@ -806,7 +880,7 @@ export function UD_OpenPanel() {
   const body = UD_El("div", null, panel);
 
   input.addEventListener("change", async () => {
-    const files = [...input.files];
+    const files = [...input.files!]; // a file input always has a FileList
     input.value = "";
     if (files.length === 0) return;
     add.disabled = true;
@@ -823,7 +897,7 @@ export function UD_OpenPanel() {
 }
 
 /** Registers menu_gamedata (main.js, after Host_Init). */
-export function UD_Init() {
+export function UD_Init(): void {
   Cmd_AddCommand("menu_gamedata", UD_OpenPanel);
   UD_OpenStore();
 }
