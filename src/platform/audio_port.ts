@@ -5,6 +5,21 @@
 
 import { Sys_Printf } from "./sys.ts";
 
+/**
+ * Web-only sound callbacks (snd_dma.js S_SetCallbacks): the CD/BGM driver
+ * (cd_audio.js) retries autoplay inside a user gesture and pauses the music
+ * element the AudioContext doesn't carry while sound is blocked. A missing
+ * member leaves that callback as it was.
+ */
+export interface SoundCallbacks {
+  /** S_UnlockAudio, inside a user gesture */
+  onUnlockAudio?: () => void;
+  /** S_BlockSound */
+  onBlockSound?: () => void;
+  /** S_UnblockSound */
+  onUnblockSound?: () => void;
+}
+
 export interface AudioPort {
   conPrintf: (fmt: string, ...args: unknown[]) => void;
   conDPrintf: (fmt: string, ...args: unknown[]) => void;
@@ -20,7 +35,7 @@ export interface AudioPort {
   bgmvolume: { value: number };
   getAudioContext: () => unknown;
   getMasterGain: () => unknown;
-  setSoundCallbacks: (cbs: unknown) => void;
+  setSoundCallbacks: (cbs: SoundCallbacks) => void;
   umxFindMusic: (bytes: Uint8Array) => unknown;
 }
 
@@ -49,7 +64,7 @@ export const audio_port: AudioPort = {
   bgmvolume: { value: 1 },
   getAudioContext: () => null,
   getMasterGain: () => null,
-  setSoundCallbacks: (_cbs: unknown) => {},
+  setSoundCallbacks: (_cbs: SoundCallbacks) => {},
   umxFindMusic: (_bytes: Uint8Array) => null,
 };
 

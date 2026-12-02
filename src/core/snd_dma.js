@@ -193,22 +193,30 @@ export function S_Startup() {
   sound_started = true;
 }
 
-/** Binds the client's SoundListener (2.4), or null to unbind (tests). */
+/**
+ * Binds the client's SoundListener (2.4), or null to unbind (tests).
+ * CL_Host_Register injects it; a host with no client leaves it null.
+ * @param {import("./render_port.ts").SoundListener | null} listener
+ */
 export function S_SetListener(listener) {
   _listener = listener;
 }
 
-/** The platform audio port's callbacks (audio unlock, block, unblock). */
+/**
+ * The platform audio port's callbacks (audio unlock, block, unblock), which
+ * the CD/BGM driver injects through audio_port.setSoundCallbacks.
+ * @param {import("../platform/audio_port.ts").SoundCallbacks} callbacks
+ */
 export function S_SetCallbacks(callbacks) {
-  if (callbacks.onUnlockAudio) {
+  if (callbacks.onUnlockAudio !== undefined) {
     _onUnlockAudio = callbacks.onUnlockAudio;
   }
 
-  if (callbacks.onBlockSound) {
+  if (callbacks.onBlockSound !== undefined) {
     _onBlockSound = callbacks.onBlockSound;
   }
 
-  if (callbacks.onUnblockSound) {
+  if (callbacks.onUnblockSound !== undefined) {
     _onUnblockSound = callbacks.onUnblockSound;
   }
 }
