@@ -1,4 +1,4 @@
-// src/agent.js map tier over the headless host (through server/agent_mcp.ts):
+// src/agent.ts map tier over the headless host (through server/agent_mcp.ts):
 // the egocentric ASCII grid on LibreQuake's lq_e1m1 and lq_e1m2. A seeded
 // start makes each run the same game.
 
@@ -9,15 +9,15 @@ import {
   Agent_StateHash,
   MAP_DEFAULT_SIZE,
   MAP_MAX_SIZE,
-} from "../src/games/quake/agent.js";
+} from "../src/games/quake/agent.ts";
 import { cl, cl_entities } from "../src/core/client/client.ts";
-import { Agent_NavGraph } from "../src/games/quake/agent.js";
+import { Agent_NavGraph } from "../src/games/quake/agent.ts";
 import {
   NAV_NODE_BUTTON,
   NAV_NODE_EXIT,
   NAV_NODE_TELEPORT,
-} from "../src/games/quake/nav.js";
-import { YAW } from "../src/games/quake/quakedef.js";
+} from "../src/games/quake/nav.ts";
+import { YAW } from "../src/games/quake/quakedef.ts";
 import { GD_MAPS } from "../server/game_data.js";
 
 function assert(cond, message) {

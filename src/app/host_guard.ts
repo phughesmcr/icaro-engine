@@ -1,3 +1,4 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Web-only addition: no C equivalent.
 //
 // Keeps the browser's frame loop alive when something other than Quake's own

@@ -202,7 +202,7 @@ Deno.test("agent_mcp content: the tool texts name the content and its maps", asy
   }
 });
 
-// The host runs once per process (and agent.js keeps a MessageChannel open),
+// The host runs once per process (and agent.ts keeps a MessageChannel open),
 // so this is the file's only engine test, and it runs last
 Deno.test({
   name: "agent_mcp content: -base librequake starts a headless game",

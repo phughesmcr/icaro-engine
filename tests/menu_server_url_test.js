@@ -6,7 +6,7 @@ const cmd = await import("../src/core/cmd.ts");
 const common = await import("../src/core/common.ts");
 const keys = await import("../src/core/keys.ts");
 import { menu_state } from "../src/games/quake/menu_state.ts";
-const menu = await import("../src/games/quake/menu.js");
+const menu = await import("../src/games/quake/menu.ts");
 import { TC_BindClient } from "./client_bind.js";
 const sys = await import("../src/platform/sys.ts");
 

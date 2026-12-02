@@ -1,4 +1,4 @@
-// PROTOCOL_ICARO (1015, protocol.js): the wider fields the 2021 rerelease
+// PROTOCOL_ICARO (1015, protocol.ts): the wider fields the 2021 rerelease
 // maps need, written by the server and read back by the real client parser.
 // - coords are int32 eighths, so maps past +-4096 survive;
 // - model indexes are shorts (MAX_MODELS 4096) in packet entities,
@@ -38,7 +38,7 @@ const {
   STAT_WEAPON,
   STAT_WEAPONFRAME,
   packet_entities_t,
-} = await import("../src/games/quake/quakedef.js");
+} = await import("../src/games/quake/quakedef.ts");
 const {
   PROTOCOL_VERSION,
   PROTOCOL_ICARO,
@@ -116,7 +116,7 @@ const {
   ENTALPHA_DECODE,
   ENTALPHA_TOSAVE,
   ENTSCALE_DEFAULT,
-} = await import("../src/games/quake/protocol.js");
+} = await import("../src/games/quake/protocol.ts");
 const { cl, cls, cl_entities, cl_static_entities, scoreboard_t, SIGNONS } =
   await import("../src/core/client/client.ts");
 const { CL_ParseServerMessage, CL_SetProtocol, cl_icaro } = await import(

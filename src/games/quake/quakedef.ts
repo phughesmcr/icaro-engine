@@ -1,3 +1,4 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/quakedef.h -- primary header for client
 // The game half of quakedef.h: Quake's default game directory and item bits
 // (IT_*, RIT_*, HIT_*). The engine half (limits, the stats layout,

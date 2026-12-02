@@ -34,7 +34,7 @@ const TOOL_NAMES = [
   "screenshot",
 ];
 
-// agent.js keeps a MessageChannel open for its yields, and the host runs
+// agent.ts keeps a MessageChannel open for its yields, and the host runs
 // once per process, so the engine tests share it and skip the sanitizers
 const ENGINE_TEST = { sanitizeResources: false, sanitizeOps: false };
 
@@ -225,7 +225,7 @@ Deno.test({
     await call("start", { map: GD_MAPS.level, skill: 1 });
     await call("step", { tics: 50, ents: 0 });
     // Sent together: observe must wait for the new game. start does work
-    // outside src/agent.js's own queue (the map check, the disconnect).
+    // outside src/agent.ts's own queue (the map check, the disconnect).
     const [started, seen] = await Promise.all([
       call("start", { map: GD_MAPS.level, skill: 1 }),
       call("observe", { ents: 0 }),

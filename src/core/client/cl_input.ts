@@ -61,7 +61,7 @@ const _accumulate_cmd = {
   upmove: 0,
 };
 
-// Icaro servers parse QuakeWorld-style clc_delta requests (protocol.js: 96,
+// Icaro servers parse QuakeWorld-style clc_delta requests (protocol.ts: 96,
 // where QW uses 5).
 const USE_QW_COMMAND_EXTENSIONS = true;
 

@@ -1,4 +1,4 @@
-// Phase 4A: the host takes Quake's parts from its GameModule (game.js)
+// Phase 4A: the host takes Quake's parts from its GameModule (game.ts)
 // instead of importing them, and gives each to the engine code that uses it.
 
 const common = await import("../src/core/common.ts");
@@ -8,10 +8,10 @@ const zone = await import("../src/core/zone.ts");
 const { pr_profile } = await import("../src/core/progs.ts");
 const pr_edict = await import("../src/core/pr_edict.ts");
 const host_cmd = await import("../src/core/host_cmd.ts");
-const { quakeGame } = await import("../src/games/quake/game.js");
+const { quakeGame } = await import("../src/games/quake/game.ts");
 const { PROGHEADER_CRC } = await import("../src/core/server/progdefs.ts");
-const { default_cfg } = await import("../src/games/quake/default_cfg.js");
-const room_rules = await import("../src/games/quake/room_rules.js");
+const { default_cfg } = await import("../src/games/quake/default_cfg.ts");
+const room_rules = await import("../src/games/quake/room_rules.ts");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

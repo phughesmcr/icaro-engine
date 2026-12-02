@@ -31,7 +31,7 @@ export function Sys_Error(format: string, ...args: unknown[]): never {
   }
 
   // Web addition: marked, so a catch that keeps the engine going
-  // (host_guard.js) can let this one through
+  // (host_guard.ts) can let this one through
   const fatal = new Error(error) as SysFatalError;
   fatal.sysError = true;
   throw fatal;

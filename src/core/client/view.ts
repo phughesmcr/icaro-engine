@@ -572,7 +572,7 @@ export function V_SetContentsColor(contents) {
 
 /**
  * view.c V_CalcPowerupCshift. The item bits' tints are the game's
- * (GameClient.powerupCshift; Quake: cl_game.js).
+ * (GameClient.powerupCshift; Quake: cl_game.ts).
  */
 function V_CalcPowerupCshift() {
   const client = game_client_state.client;

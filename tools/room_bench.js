@@ -14,7 +14,7 @@ const client = await import("../src/platform/browser/net_websocket.js");
 const net = await import("../src/core/net.ts");
 const { net_state } = await import("../src/core/net_state.ts");
 const { clc_delta, svc_serversequence } = await import(
-  "../src/games/quake/protocol.js"
+  "../src/games/quake/protocol.ts"
 );
 const { svs } = await import("../src/core/server/server.ts");
 const { GD_MAPS, GD_PAK } = await import("../server/game_data.js");

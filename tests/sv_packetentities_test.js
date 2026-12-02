@@ -8,7 +8,7 @@ import {
   MAX_DATAGRAM_ID,
   MAX_EDICTS,
   packet_entities_t,
-} from "../src/games/quake/quakedef.js";
+} from "../src/games/quake/quakedef.ts";
 import {
   MAX_PACKET_ENTITIES,
   PE_ALPHA,
@@ -34,7 +34,7 @@ import {
   svc_deltapacketentities,
   svc_packetentities,
   svc_playerinfo,
-} from "../src/games/quake/protocol.js";
+} from "../src/games/quake/protocol.ts";
 import "../src/core/progs.ts";
 import { PR_AllocEdicts } from "../src/core/pr_edict.ts";
 import {

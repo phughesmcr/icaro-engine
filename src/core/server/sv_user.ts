@@ -675,7 +675,7 @@ export function SV_ReadClientMessage() {
           break;
 
         case clc_icaro_ext: {
-          // Not in C: an Icaro extension (protocol.js). Revision 1 defines
+          // Not in C: an Icaro extension (protocol.ts). Revision 1 defines
           // no ids, so each one is skipped by its length. A length past the
           // end of the message is a bad client.
           MSG_ReadShort(); // id

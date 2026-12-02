@@ -14,9 +14,9 @@ import {
   Host_SetConfigDoneCallback,
 } from "./src/core/host.ts";
 import { CL_Host_Register } from "./src/core/client/cl_host.ts";
-import { quakeGame } from "./src/games/quake/game.js";
-import { quakeClientGame } from "./src/games/quake/cl_game.js";
-import { HostGuard_Create } from "./src/app/host_guard.js";
+import { quakeGame } from "./src/games/quake/game.ts";
+import { quakeClientGame } from "./src/games/quake/cl_game.ts";
+import { HostGuard_Create } from "./src/app/host_guard.ts";
 import { Cvar_RegisterVariable, Cvar_SetTransient } from "./src/core/cvar.ts";
 import { Con_Printf } from "./src/core/console.ts";
 import {
@@ -31,10 +31,10 @@ import {
 } from "./src/core/pak.ts";
 import { Cbuf_AddText } from "./src/core/cmd.ts";
 import { NET_LobbyJoinURL, NET_LobbyServer } from "./src/core/net_main.ts";
-import { NET_RegisterBrowserTransports } from "./src/app/net_browser.js";
+import { NET_RegisterBrowserTransports } from "./src/app/net_browser.ts";
 import { ca_connected, cl, cls } from "./src/core/client/client.ts";
 import { sv } from "./src/core/server/server.ts";
-import { R_CreateBrowserRenderer } from "./src/app/render_browser.js";
+import { R_CreateBrowserRenderer } from "./src/app/render_browser.ts";
 import {
   d_8to24table,
   vid,
@@ -99,7 +99,7 @@ import {
   Agent_Screenshot,
   Agent_Step,
   Agent_TurnTo,
-} from "./src/games/quake/agent.js";
+} from "./src/games/quake/agent.ts";
 import { vid_state } from "./src/platform/vid_state.ts";
 
 // web-only: set up before the game can rewrite the page's URL
@@ -431,7 +431,7 @@ async function main() {
     // from an uncapped loop (src/vid_vsync.js). While a room's host tab is
     // hidden, or its animation frames stall, src/host_hidden.js runs the same
     // function from a Worker's ticks, so all of them share one clock.
-    // timestamp is in ms; returns false when it ran no frame. host_guard.js
+    // timestamp is in ms; returns false when it ran no frame. host_guard.ts
     // keeps a throw from ending any of them.
     const guardedHostFrame = HostGuard_Create();
     const frame = function (timestamp) {
@@ -446,7 +446,7 @@ async function main() {
       // Before the lockstep check, so the webmcp cvar applies in lockstep too
       WebMCP_Frame();
 
-      // In lockstep the agent runs the frames (src/agent.js Agent_Step)
+      // In lockstep the agent runs the frames (src/agent.ts Agent_Step)
       if (Agent_Lockstep()) return false;
 
       return guardedHostFrame(time);

@@ -13,7 +13,7 @@ const { cl, cls, cl_entities, entity_t } = await import(
   "../src/core/client/client.ts"
 );
 const { sv } = await import("../src/core/server/server.ts");
-const { PS_NOLERP, PS_BOX } = await import("../src/games/quake/protocol.js");
+const { PS_NOLERP, PS_BOX } = await import("../src/games/quake/protocol.ts");
 const {
   CL_ResetPrediction,
   CL_SetValidSequence,
@@ -166,7 +166,7 @@ Deno.test("LERP_RESETANIM, LERP_RESETANIM2 and model changes stop the blend", ()
     assertEq(ld.pose1, 1, "third frame lerps from pose1");
     assertNear(ld.blend, 0, "third frame lerps");
 
-    // a new model under the entity (view.ts, cl_tent.js set e.model directly)
+    // a new model under the entity (view.ts, cl_tent.ts set e.model directly)
     const hdr2 = makeHdr();
     frame(e, hdr2, 1, 11.0, ld);
     assertEq(ld.pose1, 1, "new model pose1");

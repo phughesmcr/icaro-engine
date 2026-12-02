@@ -96,7 +96,7 @@ export const WT_PACKET_HEADER_BYTES = 9; // [magic:u8][sequence:u32][acknowledge
 // plus the sequencing header.
 export const WT_MAX_FRAME_PAYLOAD = NET_MAXMESSAGE + WT_PACKET_HEADER_BYTES;
 
-// Bumped with every PROTOCOL_ICARO revision (protocol.js), so a stale client
+// Bumped with every PROTOCOL_ICARO revision (protocol.ts), so a stale client
 // is turned away here, before the hello: 2 is revision 1, the versioned hello.
 export const WT_PROTOCOL_VERSION = 2;
 export const WT_HANDSHAKE_ACCEPT = 0;
@@ -207,7 +207,7 @@ export const WS_MAX_MESSAGE_BYTES = WS_CHANNEL_BYTES + WT_MAX_FRAME_PAYLOAD;
 
 /**
  * Target-neutral runtime bridge for network drivers (P1).
- * Core (net.ts, net_main.ts, keys.ts) and game (menu.js, cl_reconnect.ts)
+ * Core (net.ts, net_main.ts, keys.ts) and game (menu.ts, cl_reconnect.ts)
  * register callbacks here so browser/Deno drivers never import core or game
  * modules directly.
  */

@@ -35,7 +35,7 @@ const {
 );
 const common = await import("../src/core/common.ts");
 const { svc_nop, svc_time, svc_print, clc_nop, PF_NOCLIP } = await import(
-  "../src/games/quake/protocol.js"
+  "../src/games/quake/protocol.ts"
 );
 const { CL_ParseClientdata } = await import("../src/core/client/cl_parse.ts");
 const { CL_SetPlayerInfo, CL_GetPredictedPlayer } = await import(

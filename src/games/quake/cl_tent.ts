@@ -1,3 +1,4 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/cl_tent.c -- client side temporary entities
 
 import { Con_Printf } from "../../core/common.ts";
@@ -22,7 +23,7 @@ import {
   TE_TAREXPLOSION,
   TE_TELEPORT,
   TE_WIZSPIKE,
-} from "./protocol.js";
+} from "./protocol.ts";
 import {
   cl,
   cl_beams,

@@ -9,7 +9,7 @@ await import("../src/render/gl_rsurf.ts");
 const rtc = await import("../src/platform/browser/net_webrtc.js");
 const netMain = await import("../src/core/net_main.ts");
 const { NET_RegisterBrowserTransports } = await import(
-  "../src/app/net_browser.js"
+  "../src/app/net_browser.ts"
 );
 NET_RegisterBrowserTransports();
 const net = await import("../src/core/net.ts");

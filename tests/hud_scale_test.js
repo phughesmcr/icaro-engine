@@ -7,7 +7,7 @@ globalThis.window = { devicePixelRatio: 1 }; // gl_draw.ts sizes the virtual scr
 
 const draw = await import("../src/core/gl_draw.ts");
 const scr = await import("../src/core/client/gl_screen.ts");
-const sbar = await import("../src/games/quake/sbar.js");
+const sbar = await import("../src/games/quake/sbar.ts");
 const { cl } = await import("../src/core/client/client.ts");
 const { r_refdef } = await import("../src/core/render.ts");
 import { TC_BindClient, TC_Set } from "./client_bind.js";

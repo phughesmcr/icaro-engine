@@ -668,7 +668,7 @@ function Touch_Layout() {
   }
 }
 
-// Copies the screen size and the HUD's footprint (sbar.js
+// Copies the screen size and the HUD's footprint (sbar.ts
 // Sbar_GetFootprint, CSS px from the canvas's top left, which is the
 // screen's) into hudSeen; true if any changed since the last call: the
 // screen resized or turned, the HUD style, viewsize or scr_sbarscale
@@ -1031,7 +1031,7 @@ function Touch_HideKeyboard() {
 // A tap (released without dragging) selects the menu item under the finger.
 // Dragging sends arrow keys, one per MENU_DRAG_STEP pixels along the first
 // axis moved: up/down moves the cursor, left/right adjusts sliders and
-// options. menu.js only takes taps, so drags go through Key_Event.
+// options. menu.ts only takes taps, so drags go through Key_Event.
 
 function findTouch(list, id) {
   for (let i = 0; i < list.length; i++) {
@@ -1902,7 +1902,7 @@ const AIM_ASSIST_DEFAULT = 2;
 // The level last written to sv_aim. Starting at the default means a player
 // who never moves the slider keeps sv_aim as the console or a config set it,
 // and a saved level other than the default is applied on the first frame.
-// The Local game page's Autoaim row (menu_cvars.js) writes sv_aim too; the
+// The Local game page's Autoaim row (menu_cvars.ts) writes sv_aim too; the
 // one changed last wins, as with a console sv_aim.
 let aimAssistApplied = AIM_ASSIST_DEFAULT;
 
@@ -2192,7 +2192,7 @@ export function Touch_HideMenu() {
 
 /**
  * True while the menu overlay is up, so menu input comes from taps
- * (menu.js sizes and confirms its rows for fingers then)
+ * (menu.ts sizes and confirms its rows for fingers then)
  */
 export function Touch_MenuShown() {
   return menuShown;

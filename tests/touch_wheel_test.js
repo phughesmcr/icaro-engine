@@ -4,7 +4,7 @@
 await import("../src/render/gl_rsurf.ts");
 
 const touch = await import("../src/platform/browser/touch.js");
-const q = await import("../src/games/quake/quakedef.js");
+const q = await import("../src/games/quake/quakedef.ts");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

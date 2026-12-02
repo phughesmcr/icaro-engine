@@ -9,7 +9,7 @@ const cvar = await import("../src/core/cvar.ts");
 const net = await import("../src/core/net.ts");
 const { net_state } = await import("../src/core/net_state.ts");
 const { svs, sv, client_t } = await import("../src/core/server/server.ts");
-const { svc_disconnect } = await import("../src/games/quake/protocol.js");
+const { svc_disconnect } = await import("../src/games/quake/protocol.ts");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

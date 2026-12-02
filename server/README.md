@@ -492,7 +492,7 @@ deno run '--allow-net=0.0.0.0:8080' --allow-read=static server/game_server.js -n
   play; its header shows how to start a map and step frames
 - `agent_mcp.ts` — MCP server (stdio, on the official MCP TypeScript SDK,
   `@modelcontextprotocol/server`) for agents: plays headless through
-  `headless_host.js` and exposes `../src/agent.js` as tools (`start`, `step`,
+  `headless_host.js` and exposes `../src/agent.ts` as tools (`start`, `step`,
   `goto`, `turn_to`, `attack`, `observe`, `rl_spec`, `rl_step`, `cmd`, `key`,
   `menu`, and `screenshot`, which always errors here: no renderer); `start`
   takes a `seed` for reproducible runs. `deno task agent-mcp` from the

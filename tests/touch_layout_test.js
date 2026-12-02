@@ -13,7 +13,7 @@ const tl = await import("../src/platform/browser/touch_layout.js");
 const touch = await import("../src/platform/browser/touch.js");
 const editor = await import("../src/platform/browser/touch_editor.js");
 import { sbar_state } from "../src/games/quake/sbar_state.ts";
-const sbar = await import("../src/games/quake/sbar.js");
+const sbar = await import("../src/games/quake/sbar.ts");
 const { cl } = await import("../src/core/client/client.ts");
 const { vid } = await import("../src/platform/vid_state.ts");
 import { TC_Set } from "./client_bind.js";
@@ -504,7 +504,7 @@ Deno.test("touch_layout lists and switches profiles", () => {
 
 Deno.test("Touch Controls menu: Enter on Edit Layout opens the editor", async () => {
   const keys = await import("../src/core/keys.ts");
-  const menu = await import("../src/games/quake/menu.js");
+  const menu = await import("../src/games/quake/menu.ts");
   const hadWindow = "window" in globalThis;
   if (!hadWindow) globalThis.window = { devicePixelRatio: 1 };
   try {
@@ -530,7 +530,7 @@ Deno.test("Touch Controls menu: Enter on Edit Layout opens the editor", async ()
 
     // The row's index, from the table's source (other rows may come and go)
     const text = await Deno.readTextFile(
-      new URL("../src/games/quake/menu.js", import.meta.url),
+      new URL("../src/games/quake/menu.ts", import.meta.url),
     );
     const table = text.slice(text.indexOf("const touchItems = ["));
     const labels = table.slice(0, table.indexOf("];")).match(/label: "[^"]*"/g);
@@ -622,7 +622,7 @@ Deno.test("layout editor: a mirrored layout drags the other way", () => {
 
 // THE HUD
 //
-// The default buttons keep off the HUD: sbar.js's Sbar_GetFootprint, read
+// The default buttons keep off the HUD: sbar.ts's Sbar_GetFootprint, read
 // through TL_HudEdges and TL_HudLift by Touch_Layout.
 
 const edges = (near, far, bottom, top) => ({ near, far, bottom, top });
@@ -677,7 +677,7 @@ Deno.test("HUD: the least lift that clears every rectangle", () => {
 });
 
 // The fake screen at w x h, pixel ratio 2 (a touch screen's cap), for the
-// HUD sweep: sbar.js and gl_draw.ts size the HUD from vid (sbar.js reads
+// HUD sweep: sbar.ts and gl_draw.ts size the HUD from vid (sbar.ts reads
 // vid_state's), 640x480 for the other HUD tests
 const hudVid = vid;
 hudVid.width = 640;

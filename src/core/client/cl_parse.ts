@@ -514,7 +514,7 @@ export function CL_KeepaliveMessage() {
 
 /**
  * Reads the rest of PROTOCOL_ICARO's versioned hello after the marker
- * (protocol.js) into cl_icaro, and returns its revision. A revision, game
+ * (protocol.ts) into cl_icaro, and returns its revision. A revision, game
  * profile or required capability bit this client can't read is a Host_Error
  * that names it. Unknown optional bits are kept but don't matter: they only
  * gate svc_icaro_ext ids, which the client skips.
@@ -570,7 +570,7 @@ export function CL_ParseServerInfo() {
   // the failure checks below, leaving the client half-connected with no
   // world. Host_Error drops back to the console instead.
   // Fitz/Ironwail accept several protocols; Icaro accepts NetQuake 15 (the
-  // shareware attract demos) and its own PROTOCOL_ICARO (protocol.js)
+  // shareware attract demos) and its own PROTOCOL_ICARO (protocol.ts)
   let i = MSG_ReadLong();
   if (CL_FindReader(i, ICARO_REVISION) === null) {
     Host_Error(
@@ -598,7 +598,7 @@ export function CL_ParseServerInfo() {
       );
     }
   } else if (i === PROTOCOL_ICARO) {
-    // Not in C: the versioned hello (protocol.js). A byte of 1 or more where
+    // Not in C: the versioned hello (protocol.ts). A byte of 1 or more where
     // the 0 marker goes is maxclients from a revision 0 stream: an Icaro demo
     // recorded before the hello.
     const marker = MSG_ReadByte();
@@ -766,7 +766,7 @@ export function CL_ParseServerInfo() {
  *
  * Deviation: QW packs the entity number and the high bits into one short.
  * Icaro's word is the entity number (and PE_REMOVE) alone, and the bits
- * follow in one or two bytes (see PE_* in protocol.js). The model index is a
+ * follow in one or two bytes (see PE_* in protocol.ts). The model index is a
  * short, PE_ALPHA adds an alpha byte at the end and PE_FRAME2 the frame's
  * high byte after it (Ironwail U_ALPHA and U_FRAME2).
  */
@@ -829,7 +829,7 @@ function CL_ParseDelta(from, to, word) {
     to.angles[2] = MSG_ReadAngle();
   }
 
-  // prediction info, delta'd (see PE_SOLID in protocol.js)
+  // prediction info, delta'd (see PE_SOLID in protocol.ts)
   if (bits & PE_SOLID) {
     to.solid = MSG_ReadByte();
     if (to.solid & PS_BOX) {
@@ -1494,7 +1494,7 @@ function CL_ParseUpdateFitz(bits) {
 const VERSION_NETQUAKE = 1;
 /** FitzQuake's svc_spawnbaseline2, svc_spawnstatic2, svc_spawnstaticsound2 */
 const VERSION_FITZ = 2;
-/** PROTOCOL_ICARO's wide layouts (protocol.js). Not in C. */
+/** PROTOCOL_ICARO's wide layouts (protocol.ts). Not in C. */
 const VERSION_ICARO = 3;
 
 /** PROTOCOL_ICARO's baselines: Fitz's B_* fields, always present, no byte */
@@ -1503,7 +1503,7 @@ const B_ICARO = B_LARGEMODEL | B_LARGEFRAME | B_ALPHA;
 /**
  * Ironwail added the version argument. Version 2 (FitzQuake) starts with a
  * byte of B_* bits; PROTOCOL_ICARO always has a short model index and frame
- * and an alpha byte (protocol.js); id's layout has none of them. B_SCALE
+ * and an alpha byte (protocol.ts); id's layout has none of them. B_SCALE
  * (QuakeSpasm) is valid only in 999 streams with PRFL_EDICTSCALE, but like
  * QuakeSpasm and QSS the byte is read whenever the bit is set.
  */
@@ -1663,7 +1663,7 @@ export function CL_ParseClientdata(bits, version = VERSION_NETQUAKE) {
   }
 
   //johnfitz -- PROTOCOL_FITZQUAKE (Icaro sends only the last two; see
-  // SU_EXTEND1 in protocol.js)
+  // SU_EXTEND1 in protocol.ts)
   if (bits & SU_WEAPON2) {
     cl.stats[STAT_WEAPON] |= MSG_ReadByte() << 8;
   }
@@ -1741,7 +1741,7 @@ function CL_ParsePlayerInfo() {
   origin[1] = MSG_ReadCoord();
   origin[2] = MSG_ReadCoord();
 
-  const frame = MSG_ReadShort() & 0xFFFF; // QW: a byte (protocol.js)
+  const frame = MSG_ReadShort() & 0xFFFF; // QW: a byte (protocol.ts)
 
   // Read optional msec
   let msec = 0;
@@ -2305,7 +2305,7 @@ function CL_Parse_svc_deltapacketentities(_cmd) {
 }
 
 /**
- * svc_icaro_ext (protocol.js): an optional extension. Revision 1 defines no
+ * svc_icaro_ext (protocol.ts): an optional extension. Revision 1 defines no
  * ids, so each one is skipped by its length; a handler for a known id will
  * run first, and what it leaves of the length is skipped after it. A length
  * past the end of the message is a Host_Error.
@@ -2338,7 +2338,7 @@ function CL_Parse_svc_icaro_ext(_cmd) {
   }
 }
 
-// Entity scale under PROTOCOL_ICARO (ICARO_EXT_ENTSCALE in protocol.js): the
+// Entity scale under PROTOCOL_ICARO (ICARO_EXT_ENTSCALE in protocol.ts): the
 // ENTSCALE_* byte of each entity number for the latest datagram. Entities
 // not in cl_entscale_nums have ENTSCALE_DEFAULT; the list lets a reset touch
 // only the entries a datagram set. CL_RelinkEntities copies them to
@@ -2485,7 +2485,7 @@ function CL_SetCoordModesFromFlags(flags) {
   msg_state.msg_anglemode = anglemode;
 }
 
-/** PROTOCOL_ICARO: int32 eighths and byte angles (protocol.js) */
+/** PROTOCOL_ICARO: int32 eighths and byte angles (protocol.ts) */
 function CL_SetCoordModesIcaro(_flags) {
   msg_state.msg_coordmode = MSG_COORD_INT32_8;
   msg_state.msg_anglemode = MSG_ANGLE_8;
@@ -2545,7 +2545,7 @@ const cl_reader_rmq = {
   handlers: cl_handlers_fitz,
 };
 
-/** PROTOCOL_ICARO's wide layouts (protocol.js), in every revision */
+/** PROTOCOL_ICARO's wide layouts (protocol.ts), in every revision */
 function CL_IcaroHandlers() {
   return [
     ...CL_SharedHandlers(),
@@ -2577,7 +2577,7 @@ const cl_reader_icaro_rev0 = {
 
 /**
  * PROTOCOL_ICARO revision 1, the one the server sends: Icaro's svcs in the
- * engine layer (96 to 127, protocol.js), with the svc_icaro_ext escape. The
+ * engine layer (96 to 127, protocol.ts), with the svc_icaro_ext escape. The
  * server never sends fast updates, so 128 to 255 are illegible
  * (docs/protocol-design.md, "Two layers").
  */
@@ -2639,7 +2639,7 @@ let cl_reader = cl_reader_icaro;
 let cl_protocolflags = 0;
 
 /**
- * What the last PROTOCOL_ICARO hello declared (protocol.js): the revision,
+ * What the last PROTOCOL_ICARO hello declared (protocol.ts): the revision,
  * the game profile id, and the required and optional capability words
  * (unsigned, word 0 first). Meaningful while cl.protocol is PROTOCOL_ICARO;
  * revision 0 streams have no words.

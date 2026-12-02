@@ -16,7 +16,7 @@ import {
   STRINGTEMP_LENGTH,
 } from "../src/core/progs.ts";
 import { svs } from "../src/core/server/server.ts";
-import { svc_centerprint, svc_print } from "../src/games/quake/protocol.js";
+import { svc_centerprint, svc_print } from "../src/games/quake/protocol.ts";
 import { qcvm } from "../src/core/progs_state.ts";
 import { server_context } from "../src/core/server_context.ts";
 

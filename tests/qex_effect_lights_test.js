@@ -24,7 +24,7 @@ import {
   sv,
   svs,
 } from "../src/core/server/server.ts";
-import { ENTALPHA_ZERO } from "../src/games/quake/protocol.js";
+import { ENTALPHA_ZERO } from "../src/games/quake/protocol.ts";
 import {
   SV_WriteEntitiesToClient,
   SV_WritePlayersToClient,

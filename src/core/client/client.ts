@@ -113,7 +113,7 @@ export class kbutton_t {
   }
 }
 
-// packet_entities_t lives in quakedef.js, next to entity_state_t, so the
+// packet_entities_t lives in quakedef.ts, next to entity_state_t, so the
 // server's client_frame_t can share it
 export { packet_entities_t };
 

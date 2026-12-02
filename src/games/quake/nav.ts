@@ -1,3 +1,4 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Navigation graph for agents: walkable points sampled from a map's BSP,
 // linked where the player can walk or drop between them, with A* queries.
 //
@@ -5,7 +6,7 @@
 // rerelease's bot .nav files are commercial data and cover only id1), so
 // the graph is generated here from the loaded world model. It runs offline
 // (tools/nav/nav_build.js, under Deno) and at map load in agent games
-// (src/agent.js builds it on the level event, and its goto follows it).
+// (src/agent.ts builds it on the level event, and its goto follows it).
 // Nothing here touches window or document.
 //
 // How the graph is built (Nav_Build):

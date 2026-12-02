@@ -310,8 +310,8 @@ export function SV_SendServerinfo(client) {
   MSG_WriteString(client.message, message);
 
   MSG_WriteByte(client.message, svc_serverinfo);
-  MSG_WriteLong(client.message, PROTOCOL_ICARO); // C: PROTOCOL_VERSION (see protocol.js)
-  // Not in C: the versioned hello (protocol.js). A client from before it
+  MSG_WriteLong(client.message, PROTOCOL_ICARO); // C: PROTOCOL_VERSION (see protocol.ts)
+  // Not in C: the versioned hello (protocol.ts). A client from before it
   // reads the marker as maxclients and stops with "Bad maxclients (0)".
   MSG_WriteByte(client.message, ICARO_HELLO_MARKER);
   MSG_WriteShort(client.message, ICARO_REVISION);
@@ -783,7 +783,7 @@ function SV_WriteDelta(from, to, msg, force) {
     return; // nothing to send!
   }
 
-  // the entity number, then the bits (see PE_* in protocol.js)
+  // the entity number, then the bits (see PE_* in protocol.ts)
   MSG_WriteShort(msg, to.number);
   MSG_WriteByte(msg, bits & 0xFF);
   if (bits & PE_MOREBITS) {
@@ -1211,7 +1211,7 @@ let sv_scale_count = 0;
  * Not in C: whether this server's stream carries entity scale, which is
  * QuakeSpasm's U_SCALE and B_SCALE (sent for any progs under protocol 666
  * or 999). Icaro sends it in svc_icaro_ext messages, under the optional
- * capability ICAP_OPT_ENTSCALE (protocol.js), and only for a progs that
+ * capability ICAP_OPT_ENTSCALE (protocol.ts), and only for a progs that
  * declares the "scale" field, so other streams don't change.
  */
 export function SV_EntScaleInUse() {
@@ -1231,7 +1231,7 @@ export function SV_EntScale(ent) {
 }
 
 /**
- * Writes ICARO_EXT_ENTSCALE (protocol.js) with the scales collected for this
+ * Writes ICARO_EXT_ENTSCALE (protocol.ts) with the scales collected for this
  * datagram, then empties the list. Entries that don't fit are left out (the
  * client draws those at the default scale for this frame); room is kept for
  * an empty svc_packetentities after it.
@@ -1373,7 +1373,7 @@ export function SV_WriteClientdataToMessage(ent, msg) {
   bits |= SU_WEAPON;
 
   //johnfitz -- PROTOCOL_FITZQUAKE (Ironwail; Icaro sends only these, see
-  // SU_EXTEND1 in protocol.js)
+  // SU_EXTEND1 in protocol.ts)
   SV_UpdateEntAlpha(ent);
   if ((bits & SU_WEAPONFRAME) && ((ent.v.weaponframe | 0) & 0xFF00)) {
     bits |= SU_WEAPONFRAME2;
@@ -2074,7 +2074,7 @@ function SV_CreateBaseline() {
 
     // add to the message
     //
-    // PROTOCOL_ICARO's baseline (protocol.js): a short model index, a
+    // PROTOCOL_ICARO's baseline (protocol.ts): a short model index, a
     // short frame (Ironwail B_LARGEFRAME), 4-byte coords and an alpha
     // byte. svc + entnum + model + frame + colormap, skin + 3 coords and
     // angles + alpha.
@@ -2165,7 +2165,7 @@ export function SV_SpawnServer(server) {
   sv.datagram.data = sv.datagram_buf;
   sv.datagram.allowoverflow = true; // unreliable messages can be dropped
 
-  sv.reliable_datagram.maxsize = MAX_DATAGRAM_ID; // id's size, see quakedef.js
+  sv.reliable_datagram.maxsize = MAX_DATAGRAM_ID; // id's size, see quakedef.ts
   sv.reliable_datagram.cursize = 0;
   sv.reliable_datagram.data = sv.reliable_datagram_buf;
   sv.reliable_datagram.allowoverflow = true; // will be copied to client reliables

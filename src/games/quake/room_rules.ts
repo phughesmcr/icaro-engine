@@ -1,7 +1,8 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Web addition: the game rules a multiplayer room applies before its map
 // spawns. server/game_server.js uses them for lobby rooms. A room hosted in a
 // browser (docs/browser-hosted-rooms.md) takes its exit rules from
-// Room_ExitRuleValues (M_HostInBrowser in menu.js) and its game options from
+// Room_ExitRuleValues (M_HostInBrowser in menu.ts) and its game options from
 // the menu's cvars, so both kinds of room behave alike.
 // Moved here from server/game_server.js.
 //

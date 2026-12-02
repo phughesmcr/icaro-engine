@@ -4,7 +4,7 @@ Web-only addition, no C counterpart. It starts the agent MCP server
 (server/agent_mcp.ts) as a child process and drives its rl tier over MCP's
 stdio JSON-RPC: rl_spec gives the spaces, start resets, rl_step steps. The
 rl tier itself (observation layout, actions, reward, episode ends) is the
-"RL TIER" section of src/agent.js.
+"RL TIER" section of src/agent.ts.
 
 From the repository root (the server always starts there, whatever the
 working directory, since it reads static/librequake/id1/, LibreQuake's data,

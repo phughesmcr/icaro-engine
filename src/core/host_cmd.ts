@@ -198,7 +198,7 @@ export function Host_ClientIsGuest(client) {
 
 /**
  * The cheat commands' check: host_cmd.c's, then Icaro's guest rule. Exported
- * for the game's cheat commands (game.js give).
+ * for the game's cheat commands (game.ts give).
  */
 export function Host_CheatAllowed() {
   if (

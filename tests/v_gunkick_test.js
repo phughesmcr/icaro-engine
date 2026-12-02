@@ -14,7 +14,7 @@ const { Cvar_RegisterVariable, Cvar_SetValue } = await import(
 const { CL_ParseClientdata } = await import("../src/core/client/cl_parse.ts");
 const net = await import("../src/core/net.ts");
 const common = await import("../src/core/common.ts");
-const { SU_PUNCH1 } = await import("../src/games/quake/protocol.js");
+const { SU_PUNCH1 } = await import("../src/games/quake/protocol.ts");
 
 function assertNear(actual, expected, message) {
   if (Math.abs(actual - expected) > 1e-4) {

@@ -3,7 +3,7 @@
 // sends a prespawning client one buffer per message, then svc_signonnum 2.
 
 import { sizebuf_t, SZ_Write } from "../src/core/common.ts";
-import { MAX_MSGLEN } from "../src/games/quake/quakedef.js";
+import { MAX_MSGLEN } from "../src/games/quake/quakedef.ts";
 import * as net from "../src/core/net.ts";
 import {
   ICARO_REVISION,
@@ -11,7 +11,7 @@ import {
   svc_print,
   svc_serverinfo,
   svc_signonnum,
-} from "../src/games/quake/protocol.js";
+} from "../src/games/quake/protocol.ts";
 import {
   client_t,
   PRESPAWN_DONE,
@@ -39,7 +39,7 @@ import { PR_SetStringsData } from "../src/core/progs.ts";
 import { host_state } from "../src/core/host_state.ts";
 import { qcvm } from "../src/core/progs_state.ts";
 import { server_context } from "../src/core/server_context.ts";
-import { quakeGame } from "../src/games/quake/game.js";
+import { quakeGame } from "../src/games/quake/game.ts";
 
 function assert(cond, message) {
   if (!cond) {

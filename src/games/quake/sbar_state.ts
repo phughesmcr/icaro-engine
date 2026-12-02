@@ -1,8 +1,8 @@
 // The status bar global sbar.c defines and screen.h extern's. In C it is a
-// plain global; here it is a field of an object sbar.js owns, under the C
+// plain global; here it is a field of an object sbar.ts owns, under the C
 // name, so the code still reads against the reference.
 //
-// This module imports nothing, so sbar.js, gl_screen.ts (which writes it in
+// This module imports nothing, so sbar.ts, gl_screen.ts (which writes it in
 // SCR_CalcRefdef) and the tests can all import it without joining the client
 // import cycle. The object is plain data with no accessor.
 

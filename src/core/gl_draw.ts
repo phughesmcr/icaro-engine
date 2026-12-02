@@ -160,7 +160,7 @@ export function Draw_GetCanvasScale(value) {
 /**
  * Draws with a canvas scale until reset with 0. Draw_GetVirtualWidth/Height
  * and the overlay transform follow it, so code laid out from the virtual size
- * (sbar.js, console.ts) needs no changes.
+ * (sbar.ts, console.ts) needs no changes.
  */
 export function Draw_SetCanvasScale(value) {
   _canvasScale = value > 0 ? Draw_GetCanvasScale(value) : 0;

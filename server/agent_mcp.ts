@@ -1,5 +1,5 @@
 // MCP server for agents: plays Quake headless (server/headless_host.js) and
-// exposes the agent API of src/agent.js (window.icaro in the browser) as MCP
+// exposes the agent API of src/agent.ts (window.icaro in the browser) as MCP
 // tools, so Claude Code and other MCP clients can play without a browser.
 // Web-only addition: no C counterpart. The design is
 // docs/agent-interface.md ("MCP server on Deno").
@@ -56,18 +56,18 @@ export const SERVER_INFO = { name: "icaro-engine", version: "0.2.0" };
 // same on every seeded start)
 const CLOCK_BASE = 1;
 
-// Highest goto max_tics: GOTO_MAX_TICS in src/agent.js. The engine loads on
+// Highest goto max_tics: GOTO_MAX_TICS in src/agent.ts. The engine loads on
 // the first call, so it can't be read here; tests/agent_goto_test.js checks
 // that the two agree.
 const GOTO_MAX_TICS = 8640;
 const GOTO_DEFAULT_TICS = 72 * 30;
 
-// attack's max_tics: ATTACK_MAX_TICS and ATTACK_DEFAULT_TICS in src/agent.js
+// attack's max_tics: ATTACK_MAX_TICS and ATTACK_DEFAULT_TICS in src/agent.ts
 // (tests/agent_attack_test.js checks that they agree)
 const ATTACK_MAX_TICS = 4320;
 const ATTACK_DEFAULT_TICS = 72 * 10;
 
-// Largest map tier: MAP_MAX_SIZE in src/agent.js (tests/agent_map_test.js
+// Largest map tier: MAP_MAX_SIZE in src/agent.ts (tests/agent_map_test.js
 // checks that the two agree)
 const MAP_MAX_SIZE = 41;
 
@@ -333,7 +333,7 @@ const ATTACK_ARGS = z.strictObject({
 });
 
 // rl limits: RL_MAX_ENTS, RL_MAX_RAYS, RL_MAX_TICS and RL_DEFAULT_TICS in
-// src/agent.js (tests/agent_rl_test.js checks that they agree)
+// src/agent.ts (tests/agent_rl_test.js checks that they agree)
 const RL_MAX_ENTS = 64;
 const RL_MAX_RAYS = 128;
 const RL_MAX_TICS = 72 * 60;
@@ -411,7 +411,7 @@ export function agent_mcp_engine(): Promise<Engine> {
       agent_mcp_headless_options(chosen, root_pak),
     );
     const e: Engine = {
-      agent: await import("../src/games/quake/agent.js"),
+      agent: await import("../src/games/quake/agent.ts"),
       pak: await import("../src/core/pak.ts"),
       sys: await import("../src/platform/sys.ts"),
       cmd: await import("../src/core/cmd.ts"),
@@ -422,7 +422,7 @@ export function agent_mcp_engine(): Promise<Engine> {
   return engine;
 }
 
-// The browser hints in agent.js's text name window.icaro calls
+// The browser hints in agent.ts's text name window.icaro calls
 function mcp_text(text: string): string {
   return text.replaceAll('icaro.new_game("lq_e1m1", 1)', "the start tool")
     .replaceAll("icaro.cmd", "the cmd tool");
@@ -765,7 +765,7 @@ if (import.meta.main) {
   process.stdin.on("end", () => {
     agent_mcp_drain().then(() => input.end());
   });
-  // agent.js's MessageChannel keeps the event loop alive: exit once the
+  // agent.ts's MessageChannel keeps the event loop alive: exit once the
   // connection is closed and stdout has flushed
   agent_mcp_serve(input, process.stdout, () => {
     process.stdout.write("", () => Deno.exit(0));

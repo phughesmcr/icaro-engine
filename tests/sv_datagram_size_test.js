@@ -8,7 +8,7 @@ import {
   MAX_DATAGRAM,
   MAX_DATAGRAM_ID,
   MAX_MSGLEN,
-} from "../src/games/quake/quakedef.js";
+} from "../src/games/quake/quakedef.ts";
 import { NET_MAXMESSAGE, qsocket_t } from "../src/core/net.ts";
 import "../src/core/server/server.ts";
 import { SV_ClientDatagramSize } from "../src/core/server/sv_main.ts";

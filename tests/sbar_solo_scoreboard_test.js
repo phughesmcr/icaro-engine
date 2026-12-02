@@ -1,4 +1,4 @@
-// Tests for the Ironwail solo scoreboard layout (sbar.js Sbar_SoloScoreboard):
+// Tests for the Ironwail solo scoreboard layout (sbar.ts Sbar_SoloScoreboard):
 // kills and secrets either side, the skill between them, and the level title
 // centred above, scrolling when it is wider than the bar.
 
@@ -6,7 +6,7 @@ import { host_timing } from "../src/core/host_state.ts";
 await import("../src/render/gl_rsurf.ts");
 globalThis.window = { devicePixelRatio: 1 }; // gl_draw.ts sizes the virtual screen from it
 
-const sbar = await import("../src/games/quake/sbar.js");
+const sbar = await import("../src/games/quake/sbar.ts");
 const { cl } = await import("../src/core/client/client.ts");
 import { TC_BindClient, TC_StateTest } from "./client_bind.js";
 const host = await import("../src/core/host.ts");
@@ -14,7 +14,7 @@ const { Draw_GetVirtualWidth, Draw_GetVirtualHeight } = await import(
   "../src/core/gl_draw.ts"
 );
 const { STAT_MONSTERS, STAT_TOTALMONSTERS, STAT_SECRETS, STAT_TOTALSECRETS } =
-  await import("../src/games/quake/quakedef.js");
+  await import("../src/games/quake/quakedef.ts");
 
 // Characters drawn, keyed by screen y then x
 const drawn = [];

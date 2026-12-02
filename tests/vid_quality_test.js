@@ -19,7 +19,7 @@ const { Cvar_RegisterVariable, Cvar_FindVar, Cvar_Set } = await import(
 const { R_SetParticleLimit, R_GetParticleLimit } = await import(
   "../src/render/r_part.ts"
 );
-const { advancedPages } = await import("../src/games/quake/menu_cvars.js");
+const { advancedPages } = await import("../src/games/quake/menu_cvars.ts");
 const { TR_BindClient, cl_frame } = await import("./render_bind.js");
 TR_BindClient();
 

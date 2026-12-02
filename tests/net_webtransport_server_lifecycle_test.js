@@ -21,7 +21,7 @@ const {
   packetSequence,
 } = await import("./webtransport_test_env.js");
 const { svc_disconnect, clc_nop, clc_disconnect } = await import(
-  "../src/games/quake/protocol.js"
+  "../src/games/quake/protocol.ts"
 );
 const { writtenBytes, splitFrames, frame, sequencedPacket, delay, waitFor } =
   await import("./fake_webtransport.js");

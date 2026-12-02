@@ -18,13 +18,13 @@ import {
 import { sv, svs } from "../src/core/server/server.ts";
 import { Cbuf_AddText, Cmd_Exists } from "../src/core/cmd.ts";
 import { key_game } from "../src/core/keys.ts";
-import { IT_QUAD, STAT_HEALTH } from "../src/games/quake/quakedef.js";
+import { IT_QUAD, STAT_HEALTH } from "../src/games/quake/quakedef.ts";
 import { GD_MAPS } from "../server/game_data.js";
 import { key_state } from "../src/core/key_state.ts";
 import { Cvar_FindVar } from "../src/core/cvar.ts";
 import { game_client_state } from "../src/core/game_client.ts";
-import { createQuakeClient } from "../src/games/quake/cl_game.js";
-import { quakeTempEntities } from "../src/games/quake/cl_tent.js";
+import { createQuakeClient } from "../src/games/quake/cl_game.ts";
+import { quakeTempEntities } from "../src/games/quake/cl_tent.ts";
 import { cl_state } from "../src/core/client/cl_state.ts";
 import {
   CL_ClearState,
@@ -65,7 +65,7 @@ Deno.test("headless: CL_Host_Register installs Quake's GameClient", () => {
   );
   assert(
     game_client_state.tempEntities === quakeTempEntities,
-    "game_client_state.tempEntities is not cl_tent.js's",
+    "game_client_state.tempEntities is not cl_tent.ts's",
   );
   // CL_Init gave cl_state the cl_main.c calls the client's lower modules make
   assert(cl_state.CL_Disconnect === CL_Disconnect, "CL_Disconnect");

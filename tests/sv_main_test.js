@@ -10,7 +10,7 @@ import {
   SU_WEAPON,
   svc_clientdata,
   svc_sound,
-} from "../src/games/quake/protocol.js";
+} from "../src/games/quake/protocol.ts";
 import { client_t, sv, svs } from "../src/core/server/server.ts";
 import { net_state } from "../src/core/net_state.ts";
 import { GetEdictFieldValue } from "../src/core/pr_edict.ts";

@@ -10,14 +10,14 @@ await import("../src/render/gl_rsurf.ts");
 const rtc = await import("../src/platform/browser/net_webrtc.js");
 const netMain = await import("../src/core/net_main.ts");
 const { NET_RegisterBrowserTransports } = await import(
-  "../src/app/net_browser.js"
+  "../src/app/net_browser.ts"
 );
 NET_RegisterBrowserTransports();
 const net = await import("../src/core/net.ts");
 const { net_state } = await import("../src/core/net_state.ts");
 const { svs } = await import("../src/core/server/server.ts");
 const { svc_disconnect, clc_disconnect } = await import(
-  "../src/games/quake/protocol.js"
+  "../src/games/quake/protocol.ts"
 );
 const {
   FakeRTCPeerConnection,
@@ -1231,7 +1231,7 @@ Deno.test("RTC: a guest whose map download is slow, and whose first rejoin fails
   await (await import("./client_bind.js")).TC_InitClMain();
   const clr = await import("../src/core/client/cl_reconnect.ts");
   const { PROTOCOL_VERSION, svc_serverinfo } = await import(
-    "../src/games/quake/protocol.js"
+    "../src/games/quake/protocol.ts"
   );
 
   const MAP = "maps/__slow_rejoin.bsp";

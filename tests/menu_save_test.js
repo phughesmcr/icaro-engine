@@ -4,7 +4,7 @@ await import("../src/render/gl_rsurf.ts");
 const cmd = await import("../src/core/cmd.ts");
 const keys = await import("../src/core/keys.ts");
 import { menu_state } from "../src/games/quake/menu_state.ts";
-const menu = await import("../src/games/quake/menu.js");
+const menu = await import("../src/games/quake/menu.ts");
 import { key_state } from "../src/core/key_state.ts";
 import { TC_BindClient } from "./client_bind.js";
 

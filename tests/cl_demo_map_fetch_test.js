@@ -36,7 +36,7 @@ const {
   svc_intermission,
   svc_finale,
   svc_cutscene,
-} = await import("../src/games/quake/protocol.js");
+} = await import("../src/games/quake/protocol.ts");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

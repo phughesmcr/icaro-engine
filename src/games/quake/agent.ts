@@ -1,3 +1,4 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Icaro Engine: agent interface
 // Web-only addition with no C counterpart. It lets an LLM agent or an RL
 // harness play: compact text observations, an event log, held buttons and
@@ -45,7 +46,7 @@ import {
   STAT_TOTALMONSTERS,
   STAT_TOTALSECRETS,
   YAW,
-} from "./quakedef.js";
+} from "./quakedef.ts";
 import {
   Cbuf_AddText,
   Cbuf_Execute,
@@ -84,7 +85,7 @@ import {
   m_slist,
   m_touch,
   m_video,
-} from "./menu.js";
+} from "./menu.ts";
 import {
   K_BACKSPACE,
   K_DOWNARROW,
@@ -125,7 +126,7 @@ import {
   NAV_LINK_SWIM,
   NAV_NODE_SLIME,
   NAV_NODE_WATER,
-} from "./nav.js";
+} from "./nav.ts";
 import { host_timing } from "../../core/host_state.ts";
 import { qcvm } from "../../core/progs_state.ts";
 import { key_state } from "../../core/key_state.ts";
@@ -723,7 +724,7 @@ async function Agent_StepNow(action, tics, opts) {
 
 // NAVIGATION AND MACROS
 
-let nav_graph = null; // src/nav.js walk graph of the current level, or null
+let nav_graph = null; // src/nav.ts walk graph of the current level, or null
 
 // Builds the walk graph for the level just loaded (from Agent_StatEvents'
 // level event, so only games with an agent attached pay for it), with the
@@ -748,7 +749,7 @@ function Agent_NavBuild() {
   }
 }
 
-// The current level's walk graph (src/nav.js), or null
+// The current level's walk graph (src/nav.ts), or null
 export function Agent_NavGraph() {
   return nav_graph;
 }
@@ -1120,7 +1121,7 @@ function Agent_GotoBlocked(k) {
 
 /**
  * Walks to an entity (#id, as in observations) or a point along the level's
- * walk graph (src/nav.js), one lockstep tic at a time. opts: { max_tics (30 s),
+ * walk graph (src/nav.ts), one lockstep tic at a time. opts: { max_tics (30 s),
  * stop_on_damage (true), stop_on_enemy (true), ents, map }. The first line of
  * the result says how it ended: arrived, blocked (with what to try), took
  * damage, new enemy (a monster came into sight: Agent_EnemyScan), died, level
@@ -2195,7 +2196,7 @@ function Agent_MapOpen(a, b) {
 /**
  * The map tier: an n x n ASCII grid of 32-unit cells around the player,
  * egocentric (you are '^' at the centre, facing up; left is left). Floors
- * come from the walk graph (src/nav.js), walls and liquids from the world's
+ * come from the walk graph (src/nav.ts), walls and liquids from the world's
  * hull 0, and doors, lifts and walls from brush entities' boxes. Only cells
  * a flood from your cell reaches (through cells open at body height, with no
  * wall between) are drawn, so rooms behind walls stay hidden. Entities in

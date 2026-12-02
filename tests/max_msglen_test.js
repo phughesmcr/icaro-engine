@@ -20,7 +20,7 @@ import {
 } from "../src/core/cmd.ts";
 import { COM_AddPack } from "../src/core/pak.ts";
 import { Con_SetAgentHook } from "../src/core/console.ts";
-import { MAX_MSGLEN, MAX_SOUNDS } from "../src/games/quake/quakedef.js";
+import { MAX_MSGLEN, MAX_SOUNDS } from "../src/games/quake/quakedef.ts";
 import { NET_MAXMESSAGE, net_message } from "../src/core/net.ts";
 import {
   Loop_GetMessage,
@@ -32,7 +32,7 @@ import {
   svc_disconnect,
   svc_nop,
   svc_print,
-} from "../src/games/quake/protocol.js";
+} from "../src/games/quake/protocol.ts";
 import { GD_MAPS } from "../server/game_data.js";
 
 function assert(cond, message) {

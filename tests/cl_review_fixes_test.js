@@ -14,11 +14,11 @@ const {
   cl_icaro,
 } = await import("../src/core/client/cl_parse.ts");
 const { CL_TEntSRand, CL_TEntRand, CL_UpdateTEnts } = await import(
-  "../src/games/quake/cl_tent.js"
+  "../src/games/quake/cl_tent.ts"
 );
 const { V_SetContentsColor } = await import("../src/core/client/view.ts");
 import { sbar_state } from "../src/games/quake/sbar_state.ts";
-const sbar = await import("../src/games/quake/sbar.js");
+const sbar = await import("../src/games/quake/sbar.ts");
 import { TC_BindClient, TC_Set } from "./client_bind.js";
 const { Draw_GetVirtualWidth, Draw_GetVirtualHeight } = await import(
   "../src/core/gl_draw.ts"
@@ -40,7 +40,7 @@ const {
   svc_serverinfo,
   PROTOCOL_ICARO,
   PROTOCOL_VERSION,
-} = await import("../src/games/quake/protocol.js");
+} = await import("../src/games/quake/protocol.ts");
 const { MSG_WriteLong, MSG_WriteShort } = common;
 const { CONTENTS_SKY, CONTENTS_WATER, CONTENTS_EMPTY } = await import(
   "../src/core/bspfile.ts"
@@ -151,7 +151,7 @@ Deno.test("a bad serverinfo is a Host_Error, not a half-connected client", () =>
 });
 
 /**
- * Writes PROTOCOL_ICARO's versioned hello (protocol.js), then a maxclients of
+ * Writes PROTOCOL_ICARO's versioned hello (protocol.ts), then a maxclients of
  * 0, so a client that reads the whole hello stops at "Bad maxclients (0)"
  */
 function writeHello(m, revision, game, required, optional) {

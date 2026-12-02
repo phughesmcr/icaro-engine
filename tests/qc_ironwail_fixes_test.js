@@ -23,7 +23,7 @@ import {
   STRINGTEMP_BUFFERS,
   STRINGTEMP_LENGTH,
 } from "../src/core/progs.ts";
-import { MAX_LIGHTSTYLES } from "../src/games/quake/quakedef.js";
+import { MAX_LIGHTSTYLES } from "../src/games/quake/quakedef.ts";
 import {
   MOVETYPE_PUSH,
   SOLID_BSP,

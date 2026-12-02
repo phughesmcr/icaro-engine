@@ -1,12 +1,12 @@
 // The services the engine gave Quake's client half (createQuakeClient,
-// cl_game.js): the 2D draw functions, the menu sounds, pointer lock and the
-// lobby that menu.js and sbar.js call. Not in C, where menu.c and sbar.c call
+// cl_game.ts): the 2D draw functions, the menu sounds, pointer lock and the
+// lobby that menu.ts and sbar.ts call. Not in C, where menu.c and sbar.c call
 // draw.h and sound.h directly.
 //
-// This module imports only a type, so menu.js, sbar.js and tests can import
+// This module imports only a type, so menu.ts, sbar.ts and tests can import
 // it without changing which modules load, or in which order. Until a client
 // is created every draw and sound member is a no-op, as a host with no screen
-// needs, and the lobby is null (menu.js then says multiplayer is unavailable).
+// needs, and the lobby is null (menu.ts then says multiplayer is unavailable).
 
 import type { ClientServices } from "../../core/game_module.ts";
 

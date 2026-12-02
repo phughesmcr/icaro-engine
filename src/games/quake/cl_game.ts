@@ -1,3 +1,4 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Quake's client half: the GameClient (docs/engine-interfaces.md 2.7) that
 // the engine client calls for the menus, the HUD, intermission and the
 // powerup colour shifts. Not in C, where the client calls menu.c, sbar.c and
@@ -8,7 +9,7 @@ import {
   IT_INVULNERABILITY,
   IT_QUAD,
   IT_SUIT,
-} from "./quakedef.js";
+} from "./quakedef.ts";
 import {
   M_ConnectionError,
   M_Draw,
@@ -18,19 +19,19 @@ import {
   M_Menu_Main_f,
   M_ShouldReturnOnError,
   M_ToggleMenu_f,
-} from "./menu.js";
+} from "./menu.ts";
 import {
   Sbar_Changed,
   Sbar_FinaleOverlay,
   Sbar_Init,
   Sbar_IntermissionOverlay,
-} from "./sbar.js";
+} from "./sbar.ts";
 import {
   SCR_DrawSbar,
   SCR_HudLayoutChanged,
   SCR_HudLines,
   SCR_InitHud,
-} from "./gl_screen_hud.js";
+} from "./gl_screen_hud.ts";
 import {
   SCR_BeginLoadingPlaque,
   SCR_EndLoadingPlaque,
@@ -38,8 +39,8 @@ import {
   SCR_UpdateScreen,
 } from "../../core/client/gl_screen.ts";
 import { qc_services } from "./qc_services.ts";
-import { quakeTempEntities } from "./cl_tent.js";
-import { ICARO_GAME_QUAKE } from "./protocol.js";
+import { quakeTempEntities } from "./cl_tent.ts";
+import { ICARO_GAME_QUAKE } from "./protocol.ts";
 
 /**
  * view.c V_CalcPowerupCshift's item checks: the powerup colour shift for the
@@ -124,7 +125,7 @@ export function createQuakeClient(services) {
 
 /**
  * Quake's client half, which main.js and server/headless_host.js pass to
- * CL_Host_Register next to quakeGame (game.js), which the dedicated server
+ * CL_Host_Register next to quakeGame (game.ts), which the dedicated server
  * also loads.
  * @type {import("../../core/game_module.ts").ClientGame}
  */

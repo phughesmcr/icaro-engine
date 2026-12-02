@@ -61,8 +61,8 @@ import {
 } from "../src/core/pak.ts";
 import { Host_Frame, Host_Init } from "../src/core/host.ts";
 import { CL_Host_Register } from "../src/core/client/cl_host.ts";
-import { quakeGame } from "../src/games/quake/game.js";
-import { quakeClientGame } from "../src/games/quake/cl_game.js";
+import { quakeGame } from "../src/games/quake/game.ts";
+import { quakeClientGame } from "../src/games/quake/cl_game.ts";
 import { Cbuf_AddText } from "../src/core/cmd.ts";
 import { Mod_SetLoadClientAssets } from "../src/core/model.ts";
 import { cls, SIGNONS } from "../src/core/client/client.ts";

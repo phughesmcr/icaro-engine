@@ -97,7 +97,7 @@ QuakeWorld-style client prediction.
   with QW `pmove` (`pmove.ts`, `cl_pred.ts`). Fix prediction mismatches on the
   client side.
 - Compatibility targets: protocols 15, 666, 999 (for demos). `PROTOCOL_ICARO`
-  (`protocol.js`) is Icaro-to-Icaro only; update client and server together.
+  (`protocol.ts`) is Icaro-to-Icaro only; update client and server together.
 - URL parameters and remote `stuffcmd` are untrusted: URL params use an explicit
   safe allowlist; remote `stuffcmd` is filtered and never saved.
 

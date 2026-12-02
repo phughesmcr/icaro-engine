@@ -1,3 +1,4 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Browser remote transport registration for net_main.ts (no C counterpart;
 // analogous to WinQuake/net_win.c selecting the platform's driver table).
 // Imported by main.js and browser-transport tests; dedicated servers and
