@@ -2448,7 +2448,7 @@ type TouchItem =
 
 // Sliders: cvar, range and step. Toggles: cvar flipped between 0 and 1, or
 // get/set for settings stored another way.
-const touchItems: TouchItem[] = [
+const touchItems = [
   {
     label: "            Look Speed",
     cvar: "touch_sensitivity",
@@ -2525,7 +2525,7 @@ const touchItems: TouchItem[] = [
     max: 4,
     step: 1,
   },
-];
+] satisfies TouchItem[];
 const TOUCH_ITEMS = touchItems.length;
 
 /** The Touch Controls row that sets cvar, or -1 (for tests). */

@@ -45,6 +45,8 @@ import {
   SV_RecursiveHullCheck,
   trace_t,
 } from "../../core/server/world.ts";
+import type { hull_t, model_t, msurface_t } from "../../core/mod_types.ts";
+import type { Vec3Read } from "../../core/mathlib.ts";
 import {
   CONTENTS_LAVA,
   CONTENTS_SLIME,
@@ -101,7 +103,131 @@ const SURF_DRAWTURB = 0x10;
 const CLIP_STATIC = 0; // blocks moves and fits (func_wall)
 const CLIP_MOVER = 1; // a floor only: ignored when a trace starts inside it
 
-const DEFAULT_OPTS = {
+/** Nav_Build options; any left out take DEFAULT_OPTS */
+export interface NavOpts {
+  grid?: number;
+  maxdrop?: number;
+  jump?: number;
+  skill?: number;
+  deathmatch?: boolean;
+}
+
+/** Nav_Build options with the defaults filled in */
+export interface NavOptsFull {
+  grid: number;
+  maxdrop: number;
+  jump: number;
+  skill: number;
+  deathmatch: boolean;
+}
+
+/** How a door or plat is opened (door_opens) */
+export type NavOpens =
+  | "trigger_or_shoot"
+  | "trigger"
+  | "shoot"
+  | "gold_key"
+  | "silver_key"
+  | "touch";
+
+/** An entity that targets a door or plat */
+export interface NavActivator {
+  classname: string;
+  /** its index in NavGraph.ents, or -1 */
+  ent: number;
+  message: string | null;
+  /** its brush submodel (*n), or -1 */
+  model: number;
+}
+
+/** An entity of the map the graph marks (NAV_CLASSES) */
+export interface NavEnt {
+  classname: string;
+  targetname: string | null;
+  target: string | null;
+  /** brush submodel (*n), or -1 */
+  model: number;
+  origin: number[];
+  /** the submodel's box in map position; null without one */
+  mins: number[] | null;
+  maxs: number[] | null;
+  opens: NavOpens | null;
+  activators: NavActivator[];
+  map: string | null;
+  message: string | null;
+  /** func_plat: how far it lowers */
+  drop?: number;
+  /** info_teleport_destination: where the player lands */
+  dest?: number[];
+  /** the nodes it marks (mark_order classes only) */
+  nodes?: number;
+  /** trigger_teleport: the node at its destination, or -1; unset if it has no target */
+  dest_node?: number;
+}
+
+/** The path a query returns, overwritten by the next query on its graph */
+export interface NavPath {
+  count: number;
+  cost: number;
+  node: Int32Array;
+  /** xyz triples */
+  pos: Float32Array;
+  /** the link flags used to reach each waypoint */
+  flags: Uint16Array;
+}
+
+/** A walk graph (Nav_Build); links and cells are CSR arrays */
+export interface NavGraph {
+  name: string;
+  grid: number;
+  opts: NavOptsFull;
+  node_count: number;
+  node_pos: Float32Array;
+  node_flags: Uint8Array;
+  node_ent: Int16Array;
+  link_count: number;
+  link_start: Int32Array;
+  link_to: Int32Array;
+  link_flags: Uint16Array;
+  link_ent: Int16Array;
+  link_cost: Float32Array;
+  ents: NavEnt[];
+  cell_x0: number;
+  cell_y0: number;
+  cell_w: number;
+  cell_h: number;
+  cell_start: Int32Array;
+  cell_nodes: Int32Array;
+  worldmodel: model_t;
+  build_ms: number;
+  traces: number;
+  _g: Float32Array;
+  _parent: Int32Array;
+  _plink: Int32Array;
+  _stamp: Uint32Array;
+  _closed: Uint32Array;
+  _gen: number;
+  _heap_node: Int32Array;
+  _heap_f: Float32Array;
+  path: NavPath;
+}
+
+/** An entity lump entry: its keys and values */
+type NavLumpEnt = Record<string, string>;
+
+/** A brush entity's clipping hull, as the traces test it */
+interface NavClip {
+  ent: number;
+  kind: number;
+  headnode: number;
+  offset: Float32Array;
+  emins: Float32Array;
+  emaxs: Float32Array;
+  blocks_fit: boolean;
+  plat_low: boolean;
+}
+
+const DEFAULT_OPTS: NavOptsFull = {
   grid: 32, // sample spacing, units
   maxdrop: 256, // longest drop linked (fall damage starts near 270)
   jump: 40, // highest jump linked (a standing jump peaks near 45); 0 for none
@@ -111,6 +237,8 @@ const DEFAULT_OPTS = {
 
 // TRACES (build time)
 
+// TypeScript keeps a narrowed tr.startsolid across nav_trace() calls, so a
+// check after an earlier "=== true" one reads it as a plain boolean
 const tr = new trace_t();
 const tr_sub = new trace_t();
 const t_start = new Float32Array(3);
@@ -119,13 +247,14 @@ const t_start_l = new Float32Array(3);
 const t_end_l = new Float32Array(3);
 const t_point = new Float32Array(3);
 
-// Build context: set by Nav_Build for the traces below
-let b_hull1 = null;
-let b_hull0 = null;
-let b_clips = [];
+// Build context: set by Nav_Build for the traces below, which run only
+// inside it (so they read the hulls with !)
+let b_hull1: hull_t | null = null;
+let b_hull0: hull_t | null = null;
+let b_clips: NavClip[] = [];
 let trace_hit_clip = -1; // clip the last trace stopped on, -1 for the world
 
-function trace_reset(t, end) {
+function trace_reset(t: trace_t, end: Vec3Read): void {
   t.allsolid = true;
   t.startsolid = false;
   t.inopen = false;
@@ -145,12 +274,12 @@ function trace_reset(t, end) {
 // (movers too when movers is true). The result is in tr; trace_hit_clip
 // says what it stopped on. Like SV_Move with MOVE_NOMONSTERS, but on
 // submodel hulls straight from the world model, so no server is needed.
-function nav_trace(movers) {
+function nav_trace(movers: boolean): void {
   trace_reset(tr, t_end);
   trace_hit_clip = -1;
   SV_RecursiveHullCheck(
-    b_hull1,
-    b_hull1.firstclipnode,
+    b_hull1!,
+    b_hull1!.firstclipnode,
     0,
     1,
     t_start,
@@ -186,7 +315,7 @@ function nav_trace(movers) {
 
     trace_reset(tr_sub, t_end_l);
     SV_RecursiveHullCheck(
-      b_hull1,
+      b_hull1!,
       c.headnode,
       0,
       1,
@@ -222,9 +351,9 @@ function nav_trace(movers) {
 
 // True if the player box fits at p: not in the world, a func_wall or a
 // lowered plat
-function nav_fits(p) {
+function nav_fits(p: Vec3Read): boolean {
   if (
-    SV_HullPointContents(b_hull1, b_hull1.firstclipnode, p) === CONTENTS_SOLID
+    SV_HullPointContents(b_hull1!, b_hull1!.firstclipnode, p) === CONTENTS_SOLID
   ) {
     return false;
   }
@@ -243,7 +372,9 @@ function nav_fits(p) {
     t_point[0] = p[0] - c.offset[0];
     t_point[1] = p[1] - c.offset[1];
     t_point[2] = p[2] - c.offset[2];
-    if (SV_HullPointContents(b_hull1, c.headnode, t_point) === CONTENTS_SOLID) {
+    if (
+      SV_HullPointContents(b_hull1!, c.headnode, t_point) === CONTENTS_SOLID
+    ) {
       return false;
     }
   }
@@ -251,28 +382,30 @@ function nav_fits(p) {
   return true;
 }
 
-function point_contents0(x, y, z) {
+function point_contents0(x: number, y: number, z: number): number {
   t_point[0] = x;
   t_point[1] = y;
   t_point[2] = z;
-  return SV_HullPointContents(b_hull0, b_hull0.firstclipnode, t_point);
+  return SV_HullPointContents(b_hull0!, b_hull0!.firstclipnode, t_point);
 }
 
-function is_liquid(c) {
+function is_liquid(c: number): boolean {
   return c <= CONTENTS_WATER && c !== CONTENTS_SOLID;
 }
 
 // ENTITY LUMP
 
 // The entity lump as a list of key/value objects (ED_ParseEdict's input)
-function parse_entities(text) {
-  const out = [];
+function parse_entities(text: string | null | undefined): NavLumpEnt[] {
+  const out: NavLumpEnt[] = [];
   if (text === null || text === undefined) {
     return out;
   }
 
   const re = /"([^"]*)"|([{}])/g;
-  let cur = null, key = null, m;
+  let cur: NavLumpEnt | null = null,
+    key: string | null = null,
+    m: RegExpExecArray | null;
   while ((m = re.exec(text)) !== null) {
     if (m[2] === "{") {
       cur = {};
@@ -296,7 +429,7 @@ function parse_entities(text) {
 }
 
 // ED_LoadFromFile's skill and deathmatch filter
-function entity_spawns(e, opts) {
+function entity_spawns(e: NavLumpEnt, opts: NavOptsFull): boolean {
   const sf = e.spawnflags !== undefined ? (parseInt(e.spawnflags) | 0) : 0;
   if (opts.deathmatch === true) {
     return (sf & SPAWNFLAG_NOT_DEATHMATCH) === 0;
@@ -310,7 +443,7 @@ function entity_spawns(e, opts) {
   return (sf & SPAWNFLAG_NOT_HARD) === 0;
 }
 
-function parse_vec(s) {
+function parse_vec(s: string | undefined): number[] {
   const v = [0, 0, 0];
   if (s === undefined) {
     return v;
@@ -323,7 +456,7 @@ function parse_vec(s) {
 }
 
 // How a door or plat is opened, from doors.qc and plats.qc spawn functions
-function door_opens(e) {
+function door_opens(e: NavLumpEnt): NavOpens {
   const sf = e.spawnflags !== undefined ? (parseInt(e.spawnflags) | 0) : 0;
   if (e.classname === "func_door_secret") {
     if (e.targetname !== undefined) {
@@ -361,13 +494,19 @@ const NAV_CLASSES = new Set([
 // BUILD
 
 // Vertices of surface s in the xy plane, into xs/ys; returns the count
-function surface_polygon(model, s, xs, ys) {
+function surface_polygon(
+  model: model_t,
+  s: msurface_t,
+  xs: Float64Array,
+  ys: Float64Array,
+): number {
   const n = s.numedges;
   for (let i = 0; i < n; i++) {
-    const lindex = model.surfedges[s.firstedge + i];
+    // a loaded brush model: the lumps are set
+    const lindex = model.surfedges![s.firstedge + i];
     const v = lindex > 0 ?
-      model.vertexes[model.edges[lindex].v[0]] :
-      model.vertexes[model.edges[-lindex].v[1]];
+      model.vertexes![model.edges![lindex].v[0]] :
+      model.vertexes![model.edges![-lindex].v[1]];
     xs[i] = v.position[0];
     ys[i] = v.position[1];
   }
@@ -376,7 +515,13 @@ function surface_polygon(model, s, xs, ys) {
 }
 
 // Point in a convex polygon (either winding), edges included
-function in_polygon(xs, ys, n, x, y) {
+function in_polygon(
+  xs: Float64Array,
+  ys: Float64Array,
+  n: number,
+  x: number,
+  y: number,
+): boolean {
   let pos = false, neg = false;
   for (let i = 0, j = n - 1; i < n; j = i++) {
     const c = (xs[i] - xs[j]) * (y - ys[j]) - (ys[i] - ys[j]) * (x - xs[j]);
@@ -425,7 +570,10 @@ const NUDGES = [
  * cl.worldmodel). opts: grid (32), maxdrop (256), jump (40), skill (1),
  * deathmatch (false).
  */
-export function Nav_Build(worldmodel, opts = {}) {
+export function Nav_Build(
+  worldmodel: model_t,
+  opts: NavOpts = {},
+): NavGraph {
   const t0 = performance.now();
   const o = { ...DEFAULT_OPTS, ...opts };
   const G = o.grid;
@@ -436,16 +584,16 @@ export function Nav_Build(worldmodel, opts = {}) {
 
   // entities
   const lump = parse_entities(worldmodel.entities);
-  const ents = [];
-  const by_targetname = new Map();
-  const lump_to_ent = new Map();
+  const ents: NavEnt[] = [];
+  const by_targetname = new Map<string, number[]>();
+  const lump_to_ent = new Map<number, number>();
   for (let i = 0; i < lump.length; i++) {
     const e = lump[i];
     if (NAV_CLASSES.has(e.classname) !== true || entity_spawns(e, o) !== true) {
       continue;
     }
 
-    const rec = {
+    const rec: NavEnt = {
       classname: e.classname,
       targetname: e.targetname !== undefined ? e.targetname : null,
       target: e.target !== undefined ? e.target : null,
@@ -461,7 +609,7 @@ export function Nav_Build(worldmodel, opts = {}) {
 
     if (e.model !== undefined && e.model.charAt(0) === "*") {
       const n = parseInt(e.model.slice(1));
-      const sm = worldmodel.submodels[n];
+      const sm = worldmodel.submodels![n]; // a loaded brush model
       if (n > 0 && sm !== undefined) {
         rec.model = n;
         rec.mins = [
@@ -493,7 +641,7 @@ export function Nav_Build(worldmodel, opts = {}) {
       // (a height of 0 counts as unset, as in the QuakeC's if ( self.height ))
       const h = e.height !== undefined && Number(e.height) !== 0 ?
         Number(e.height) :
-        (rec.maxs[2] - rec.mins[2]) - 8;
+        (rec.maxs![2] - rec.mins![2]) - 8; // a plat has a submodel (above)
       rec.drop = h;
     }
 
@@ -518,7 +666,7 @@ export function Nav_Build(worldmodel, opts = {}) {
       if (by_targetname.has(rec.targetname) !== true) {
         by_targetname.set(rec.targetname, []);
       }
-      by_targetname.get(rec.targetname).push(ents.length);
+      by_targetname.get(rec.targetname)!.push(ents.length); // set above
     }
 
     ents.push(rec);
@@ -554,9 +702,14 @@ export function Nav_Build(worldmodel, opts = {}) {
   }
 
   // clipping hulls of brush entities
-  function add_clip(ent, kind, dz, blocks_fit) {
+  function add_clip(
+    ent: number,
+    kind: number,
+    dz: number,
+    blocks_fit: boolean,
+  ): void {
     const rec = ents[ent];
-    const sm = worldmodel.submodels[rec.model];
+    const sm = worldmodel.submodels![rec.model];
     const offset = new Float32Array([
       rec.origin[0],
       rec.origin[1],
@@ -589,7 +742,7 @@ export function Nav_Build(worldmodel, opts = {}) {
       add_clip(i, CLIP_MOVER, 0, false);
     } else if (c === "func_plat") {
       add_clip(i, CLIP_MOVER, 0, false);
-      add_clip(i, CLIP_MOVER, -ents[i].drop, true);
+      add_clip(i, CLIP_MOVER, -ents[i].drop!, true); // set for every plat
     }
   }
 
@@ -598,12 +751,16 @@ export function Nav_Build(worldmodel, opts = {}) {
   const gx0 = Math.floor(wmins[0] / G) - 1, gy0 = Math.floor(wmins[1] / G) - 1;
   const gw = Math.floor(wmaxs[0] / G) + 2 - gx0,
     gh = Math.floor(wmaxs[1] / G) + 2 - gy0;
-  const cells = new Map(); // cell -> node indices
-  const px = [], py = [], pz = [], pcell = [], pclip = [];
+  const cells = new Map<number, number[]>(); // cell -> node indices
+  const px: number[] = [],
+    py: number[] = [],
+    pz: number[] = [],
+    pcell: number[] = [],
+    pclip: number[] = [];
   const xs = new Float64Array(64), ys = new Float64Array(64);
 
-  function sample_surface(s, clip) {
-    const plane = s.plane;
+  function sample_surface(s: msurface_t, clip: NavClip | null): void {
+    const plane = s.plane!; // every loaded surface has one
     let nz = plane.normal[2];
     if ((s.flags & SURF_PLANEBACK) !== 0) {
       nz = -nz;
@@ -712,16 +869,19 @@ export function Nav_Build(worldmodel, opts = {}) {
   }
 
   for (let i = 0; i < worldmodel.nummodelsurfaces; i++) {
-    sample_surface(worldmodel.surfaces[worldmodel.firstmodelsurface + i], null);
+    sample_surface(
+      worldmodel.surfaces![worldmodel.firstmodelsurface + i],
+      null,
+    );
   }
 
   for (const c of b_clips) {
     if (c.kind !== CLIP_MOVER) {
       continue;
     }
-    const sm = worldmodel.submodels[ents[c.ent].model];
+    const sm = worldmodel.submodels![ents[c.ent].model];
     for (let i = 0; i < sm.numfaces; i++) {
-      sample_surface(worldmodel.surfaces[sm.firstface + i], c);
+      sample_surface(worldmodel.surfaces![sm.firstface + i], c);
     }
   }
 
@@ -753,7 +913,12 @@ export function Nav_Build(worldmodel, opts = {}) {
   }
 
   // entity marks on nodes
-  function box_touches(i, mins, maxs, grow) {
+  function box_touches(
+    i: number,
+    mins: Vec3Read,
+    maxs: Vec3Read,
+    grow: number,
+  ): boolean {
     for (let k = 0; k < 3; k++) {
       const p = node_pos[i * 3 + k];
       if (
@@ -768,13 +933,13 @@ export function Nav_Build(worldmodel, opts = {}) {
   }
 
   // True if node i stands on the top of brush entity e
-  function stands_on(i, e) {
+  function stands_on(i: number, e: number): boolean {
     return pclip[i] !== -1 && b_clips[pclip[i]].ent === e;
   }
 
   // True if the player can walk from node i into the box (within reach):
   // a clear trace to the nearest origin where the player box touches it
-  function can_reach(i, mins, maxs) {
+  function can_reach(i: number, mins: Vec3Read, maxs: Vec3Read): boolean {
     for (let k = 0; k < 3; k++) {
       const p = node_pos[i * 3 + k];
       const lo = mins[k] - PLAYER_MAXS[k], hi = maxs[k] - PLAYER_MINS[k];
@@ -795,7 +960,7 @@ export function Nav_Build(worldmodel, opts = {}) {
   // [ classname, flag, reach ]: reach also marks nodes a grid step away
   // that can walk into it (slipgates and buttons sit in wall openings)
   const node_tele = new Int16Array(N); // the teleporter a TELEPORT node is in
-  const mark_order = [
+  const mark_order: [string, number, boolean][] = [
     ["func_button", NAV_NODE_BUTTON, true],
     ["func_door", NAV_NODE_DOOR, false],
     ["func_door_secret", NAV_NODE_DOOR, false],
@@ -815,10 +980,11 @@ export function Nav_Build(worldmodel, opts = {}) {
         continue;
       }
       for (let i = 0; i < N; i++) {
+        // these classes are brush entities: mins and maxs are set
         if (
-          box_touches(i, rec.mins, rec.maxs, 0) !== true &&
-          (reach !== true || box_touches(i, rec.mins, rec.maxs, G) !== true ||
-            can_reach(i, rec.mins, rec.maxs) !== true)
+          box_touches(i, rec.mins!, rec.maxs!, 0) !== true &&
+          (reach !== true || box_touches(i, rec.mins!, rec.maxs!, G) !== true ||
+            can_reach(i, rec.mins!, rec.maxs!) !== true)
         ) {
           continue;
         }
@@ -831,14 +997,14 @@ export function Nav_Build(worldmodel, opts = {}) {
         if (flag === NAV_NODE_TELEPORT) {
           node_tele[i] = e;
         }
-        rec.nodes++;
+        rec.nodes!++; // zeroed above
       }
     }
   }
 
   // The graph without links, so Nav_NearestNode can place teleport
   // destinations
-  const graph = {
+  const graph: NavGraph = {
     name: worldmodel.name,
     grid: G,
     opts: o,
@@ -847,18 +1013,18 @@ export function Nav_Build(worldmodel, opts = {}) {
     node_flags,
     node_ent,
     link_count: 0,
-    link_start: null,
-    link_to: null,
-    link_flags: null,
-    link_ent: null,
-    link_cost: null,
+    link_start: new Int32Array(0),
+    link_to: new Int32Array(0),
+    link_flags: new Uint16Array(0),
+    link_ent: new Int16Array(0),
+    link_cost: new Float32Array(0),
     ents,
     cell_x0: gx0,
     cell_y0: gy0,
     cell_w: gw,
     cell_h: gh,
-    cell_start: null,
-    cell_nodes: null,
+    cell_start: new Int32Array(0),
+    cell_nodes: new Int32Array(0),
     worldmodel,
     build_ms: 0,
     traces: 0,
@@ -868,8 +1034,8 @@ export function Nav_Build(worldmodel, opts = {}) {
     _stamp: new Uint32Array(N),
     _closed: new Uint32Array(N),
     _gen: 0,
-    _heap_node: null,
-    _heap_f: null,
+    _heap_node: new Int32Array(0),
+    _heap_f: new Float32Array(0),
     path: {
       count: 0,
       cost: 0,
@@ -881,7 +1047,7 @@ export function Nav_Build(worldmodel, opts = {}) {
   build_cells(graph, pcell);
 
   // Teleport destinations, and the triggers a walk can pass through
-  const sweep_trig = [];
+  const sweep_trig: number[] = [];
   for (let e = 0; e < ents.length; e++) {
     const rec = ents[e];
     if (rec.classname === "trigger_changelevel") {
@@ -900,14 +1066,18 @@ export function Nav_Build(worldmodel, opts = {}) {
     if (dl === undefined || ents[dl[0]].dest === undefined) {
       continue;
     }
-    rec.dest_node = Nav_NearestNode(graph, ents[dl[0]].dest, 128);
+    rec.dest_node = Nav_NearestNode(graph, ents[dl[0]].dest!, 128); // checked above
     if (rec.dest_node >= 0) {
       sweep_trig.push(e);
     }
   }
 
   // links
-  const lfrom = [], lto = [], lflags = [], lent = [], lcost = [];
+  const lfrom: number[] = [],
+    lto: number[] = [],
+    lflags: number[] = [],
+    lent: number[] = [],
+    lcost: number[] = [];
   const pa = new Float32Array(3);
   let traces = 0;
   let walk_ent = -1; // the trigger walk() last touched
@@ -916,7 +1086,12 @@ export function Nav_Build(worldmodel, opts = {}) {
   // -2 if it touches a teleporter (walk_ent) on the way. movers false
   // walks as if every door and plat had moved away; maxdrop is the
   // longest fall allowed.
-  function walk(a, b, movers, maxdrop) {
+  function walk(
+    a: number,
+    b: number,
+    movers: boolean,
+    maxdrop: number,
+  ): number {
     const ax = node_pos[a * 3],
       ay = node_pos[a * 3 + 1],
       az = node_pos[a * 3 + 2];
@@ -954,7 +1129,7 @@ export function Nav_Build(worldmodel, opts = {}) {
       t_end[2] = uz;
       nav_trace(false);
       traces++;
-      if (tr.startsolid === true || tr.fraction < 1) {
+      if (tr.startsolid || tr.fraction < 1) {
         return -1;
       }
 
@@ -965,7 +1140,7 @@ export function Nav_Build(worldmodel, opts = {}) {
       nav_trace(movers);
       traces++;
       if (
-        tr.startsolid === true || tr.fraction === 1 ||
+        tr.startsolid || tr.fraction === 1 ||
         tr.plane.normal[2] <= FLOOR_Z
       ) {
         return -1;
@@ -980,10 +1155,11 @@ export function Nav_Build(worldmodel, opts = {}) {
         y1 = Math.max(pa[1], ty) + PLAYER_MAXS[1];
       for (const e of sweep_trig) {
         const r = ents[e];
+        // triggers are brush entities: mins and maxs are set
         if (
-          x1 < r.mins[0] || x0 > r.maxs[0] || y1 < r.mins[1] ||
-          y0 > r.maxs[1] || uz + PLAYER_MAXS[2] < r.mins[2] ||
-          nz + PLAYER_MINS[2] > r.maxs[2]
+          x1 < r.mins![0] || x0 > r.maxs![0] || y1 < r.mins![1] ||
+          y0 > r.maxs![1] || uz + PLAYER_MAXS[2] < r.mins![2] ||
+          nz + PLAYER_MINS[2] > r.maxs![2]
         ) {
           continue;
         }
@@ -1024,7 +1200,7 @@ export function Nav_Build(worldmodel, opts = {}) {
   // column above a is open and liquid up to near b's floor, so the player
   // can swim up and climb out (a water jump, sv_user.c / CheckWaterJump);
   // then the move across at b's height is clear. Link flags, or -1
-  function swim(a, b) {
+  function swim(a: number, b: number): number {
     const ax = node_pos[a * 3],
       ay = node_pos[a * 3 + 1],
       az = node_pos[a * 3 + 2];
@@ -1050,7 +1226,7 @@ export function Nav_Build(worldmodel, opts = {}) {
     t_end[1] = by;
     nav_trace(false);
     traces++;
-    if (tr.startsolid === true || tr.fraction < 1) {
+    if (tr.startsolid || tr.fraction < 1) {
       return -1;
     }
     return NAV_LINK_SWIM;
@@ -1061,7 +1237,7 @@ export function Nav_Build(worldmodel, opts = {}) {
   // sv_gravity 800 peaks near 45). Covers ledges and short gaps. Where
   // the ceiling is low, crossing just above b's height is tried too.
   // Link flags, or -1
-  function jump(a, b) {
+  function jump(a: number, b: number): number {
     const az = node_pos[a * 3 + 2], bz = node_pos[b * 3 + 2];
     if (bz > az + o.jump - 2) {
       return -1;
@@ -1077,7 +1253,7 @@ export function Nav_Build(worldmodel, opts = {}) {
 
   // Whether a jump's box (up to top) touches a teleporter or exit trigger:
   // such jumps aren't linked, as walk() alone handles those triggers
-  function jump_trig(a, b, top) {
+  function jump_trig(a: number, b: number, top: number): boolean {
     const ax = node_pos[a * 3], ay = node_pos[a * 3 + 1];
     const bx = node_pos[b * 3], by = node_pos[b * 3 + 1];
     const z0 = Math.min(node_pos[a * 3 + 2], node_pos[b * 3 + 2]) +
@@ -1089,9 +1265,10 @@ export function Nav_Build(worldmodel, opts = {}) {
       y1 = Math.max(ay, by) + PLAYER_MAXS[1];
     for (const e of sweep_trig) {
       const r = ents[e];
+      // as in walk(): mins and maxs are set
       if (
-        x1 < r.mins[0] || x0 > r.maxs[0] || y1 < r.mins[1] || y0 > r.maxs[1] ||
-        z1 < r.mins[2] || z0 > r.maxs[2]
+        x1 < r.mins![0] || x0 > r.maxs![0] || y1 < r.mins![1] ||
+        y0 > r.maxs![1] || z1 < r.mins![2] || z0 > r.maxs![2]
       ) {
         continue;
       }
@@ -1101,7 +1278,7 @@ export function Nav_Build(worldmodel, opts = {}) {
     return false;
   }
 
-  function jump_at(a, b, top) {
+  function jump_at(a: number, b: number, top: number): boolean {
     const ax = node_pos[a * 3],
       ay = node_pos[a * 3 + 1],
       az = node_pos[a * 3 + 2];
@@ -1124,7 +1301,7 @@ export function Nav_Build(worldmodel, opts = {}) {
     t_end[1] = by;
     nav_trace(false);
     traces++;
-    if (tr.startsolid === true || tr.fraction < 1) {
+    if (tr.startsolid || tr.fraction < 1) {
       return false;
     }
     t_start[0] = bx;
@@ -1132,11 +1309,17 @@ export function Nav_Build(worldmodel, opts = {}) {
     t_end[2] = bz - 1;
     nav_trace(true);
     traces++;
-    return tr.startsolid !== true && tr.fraction < 1 &&
+    return !tr.startsolid && tr.fraction < 1 &&
       Math.abs(tr.endpos[2] - bz) <= 1;
   }
 
-  function add_link(a, b, flags, ent, cost) {
+  function add_link(
+    a: number,
+    b: number,
+    flags: number,
+    ent: number,
+    cost: number,
+  ): void {
     lfrom.push(a);
     lto.push(b);
     lflags.push(flags);
@@ -1144,14 +1327,14 @@ export function Nav_Build(worldmodel, opts = {}) {
     lcost.push(cost);
   }
 
-  function dist(a, b) {
+  function dist(a: number, b: number): number {
     const dx = node_pos[b * 3] - node_pos[a * 3];
     const dy = node_pos[b * 3 + 1] - node_pos[a * 3 + 1];
     const dz = node_pos[b * 3 + 2] - node_pos[a * 3 + 2];
     return Math.sqrt(dx * dx + dy * dy + dz * dz);
   }
 
-  const doors = [];
+  const doors: number[] = [];
   for (let e = 0; e < ents.length; e++) {
     if (
       ents[e].classname === "func_door" ||
@@ -1161,16 +1344,18 @@ export function Nav_Build(worldmodel, opts = {}) {
     }
   }
 
-  const tele_seen = new Set();
+  const tele_seen = new Set<number>();
   for (let a = 0; a < N; a++) {
     // a node in a teleporter leads only to its destination
     // (one whose destination has no node walks on as usual)
+    // dest_node is unset on a teleporter with no target: undefined >= 0 is
+    // false, so the ! below only quiets the type
     if (
       (node_flags[a] & NAV_NODE_TELEPORT) !== 0 &&
-      ents[node_tele[a]].dest_node >= 0
+      ents[node_tele[a]].dest_node! >= 0
     ) {
       const te = node_tele[a];
-      add_link(a, ents[te].dest_node, NAV_LINK_TELEPORT, te, 16);
+      add_link(a, ents[te].dest_node!, NAV_LINK_TELEPORT, te, 16);
       continue;
     }
 
@@ -1217,12 +1402,13 @@ export function Nav_Build(worldmodel, opts = {}) {
           if (flags === -2) {
             // walked or fell into a teleporter
             if (
-              tele_seen.has(walk_ent) !== true && ents[walk_ent].dest_node >= 0
+              tele_seen.has(walk_ent) !== true &&
+              ents[walk_ent].dest_node! >= 0 // as above
             ) {
               tele_seen.add(walk_ent);
               add_link(
                 a,
-                ents[walk_ent].dest_node,
+                ents[walk_ent].dest_node!,
                 NAV_LINK_TELEPORT,
                 walk_ent,
                 16,
@@ -1253,9 +1439,10 @@ export function Nav_Build(worldmodel, opts = {}) {
           // through a door's closed position (either end's box touches it)
           for (const d of doors) {
             const r = ents[d];
+            // doors are brush entities: mins and maxs are set
             if (
-              box_touches(a, r.mins, r.maxs, 0) === true ||
-              box_touches(b, r.mins, r.maxs, 0) === true
+              box_touches(a, r.mins!, r.maxs!, 0) === true ||
+              box_touches(b, r.mins!, r.maxs!, 0) === true
             ) {
               if (stands_on(a, d) === true || stands_on(b, d) === true) {
                 continue;
@@ -1307,7 +1494,7 @@ export function Nav_Build(worldmodel, opts = {}) {
       continue;
     }
     const e = b_clips[pclip[a]].ent;
-    for (const b of cells.get(pcell[a])) {
+    for (const b of cells.get(pcell[a])!) { // a's own cell
       if (
         b === a || pclip[b] === -1 || b_clips[pclip[b]].ent !== e ||
         b_clips[pclip[b]].plat_low !== true
@@ -1360,7 +1547,7 @@ export function Nav_Build(worldmodel, opts = {}) {
 }
 
 // Spatial index: nodes by grid cell (CSR)
-function build_cells(graph, pcell) {
+function build_cells(graph: NavGraph, pcell: number[]): void {
   const ncells = graph.cell_w * graph.cell_h;
   const start = new Int32Array(ncells + 1);
   for (let i = 0; i < pcell.length; i++) {
@@ -1388,7 +1575,7 @@ const los_start = new Float32Array(3);
 const los_end = new Float32Array(3);
 
 // Line of sight (hull 0) from p to node i in graph's world
-function node_visible(graph, p, i) {
+function node_visible(graph: NavGraph, p: Vec3Read, i: number): boolean {
   const hull = graph.worldmodel.hulls[0];
   los_start[0] = p[0];
   los_start[1] = p[1];
@@ -1420,7 +1607,11 @@ function node_visible(graph, p, i) {
  * too) within maxdist units, preferring nodes in line of sight and at the
  * same height. -1 if there is none.
  */
-export function Nav_NearestNode(graph, p, maxdist = 256) {
+export function Nav_NearestNode(
+  graph: NavGraph,
+  p: Vec3Read,
+  maxdist = 256,
+): number {
   const G = graph.grid;
   const cx = Math.round(p[0] / G) - graph.cell_x0;
   const cy = Math.round(p[1] / G) - graph.cell_y0;
@@ -1482,7 +1673,7 @@ export function Nav_NearestNode(graph, p, maxdist = 256) {
 
 // Straight-line distance. Teleport links (cost 16) make it overestimate,
 // so a path that could use a teleporter may not be the shortest
-function heuristic(graph, a, b) {
+function heuristic(graph: NavGraph, a: number, b: number): number {
   const pos = graph.node_pos;
   const dx = pos[b * 3] - pos[a * 3],
     dy = pos[b * 3 + 1] - pos[a * 3 + 1],
@@ -1495,7 +1686,11 @@ function heuristic(graph, a, b) {
  * pos as xyz triples, and flags: the link flags used to reach each waypoint)
  * or null. graph.path is overwritten by the next query: copy what you keep.
  */
-export function Nav_FindPathNodes(graph, start, goal) {
+export function Nav_FindPathNodes(
+  graph: NavGraph,
+  start: number,
+  goal: number,
+): NavPath | null {
   if (
     start < 0 || goal < 0 || start >= graph.node_count ||
     goal >= graph.node_count
@@ -1608,7 +1803,11 @@ export function Nav_FindPathNodes(graph, start, goal) {
  * A path from point from to point to (player origins), through the nodes
  * nearest each. Returns graph.path (see Nav_FindPathNodes) or null.
  */
-export function Nav_FindPath(graph, from, to) {
+export function Nav_FindPath(
+  graph: NavGraph,
+  from: Vec3Read,
+  to: Vec3Read,
+): NavPath | null {
   const a = Nav_NearestNode(graph, from);
   if (a < 0) {
     return null;
@@ -1624,13 +1823,13 @@ export function Nav_FindPath(graph, from, to) {
  * Connected components with links taken as two-way; for diagnostics. Returns
  * an Int32Array of component ids (allocates).
  */
-export function Nav_Components(graph) {
+export function Nav_Components(graph: NavGraph): Int32Array {
   const N = graph.node_count;
   const parent = new Int32Array(N);
   for (let i = 0; i < N; i++) {
     parent[i] = i;
   }
-  const find = (i) => {
+  const find = (i: number): number => {
     while (parent[i] !== i) {
       parent[i] = parent[parent[i]];
       i = parent[i];
