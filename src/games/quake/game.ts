@@ -1,4 +1,3 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Quake's GameModule (src/core/game_module.ts): what the engine gets from
 // Quake. The entry points (main.js, server/game_server.js,
 // server/headless_host.js) pass it to the host. Not in C, where these were
@@ -17,7 +16,7 @@ import {
 } from "../../core/cmd.ts";
 import { cmd_state } from "../../core/cmd_state.ts";
 import { com_args_state } from "../../core/com_args_state.ts";
-import { GetEdictFieldValue } from "../../core/pr_edict.ts";
+import { type eval_ptr_t, GetEdictFieldValue } from "../../core/pr_edict.ts";
 import {
   HIT_LASER_CANNON,
   HIT_MJOLNIR,
@@ -53,9 +52,9 @@ import {
 } from "./room_rules.ts";
 import { Host_CheatAllowed } from "../../core/host_cmd.ts";
 import { host_state } from "../../core/host_state.ts";
+import type { GameModule } from "../../core/game_module.ts";
 
-/** @type {import("../../core/game_module.ts").GameModule} */
-export const quakeGame = {
+export const quakeGame: GameModule = {
   name: "quake",
   protocolId: ICARO_GAME_QUAKE,
   progs: {
@@ -85,10 +84,12 @@ function Host_Give_f() {
     return;
   }
 
+  // C reads sv_player unchecked; give is only reached from a client's command.
+  const sv_player = host_state.sv_player!;
   const t = Cmd_Argv(1);
   const v = parseInt(Cmd_Argv(2)) || 0; // atoi
   const c0 = t.charAt(0);
-  let val;
+  let val: eval_ptr_t | null;
 
   switch (c0) {
     case "0":
@@ -105,25 +106,25 @@ function Host_Give_f() {
       if (com_args_state.hipnotic) {
         if (c0 === "6") {
           if (t.charAt(1) === "a") {
-            host_state.sv_player.v.items = (host_state.sv_player.v.items | 0) |
+            sv_player.v.items = (sv_player.v.items | 0) |
               HIT_PROXIMITY_GUN;
           } else {
-            host_state.sv_player.v.items = (host_state.sv_player.v.items | 0) |
+            sv_player.v.items = (sv_player.v.items | 0) |
               IT_GRENADE_LAUNCHER;
           }
         } else if (c0 === "9") {
-          host_state.sv_player.v.items = (host_state.sv_player.v.items | 0) |
+          sv_player.v.items = (sv_player.v.items | 0) |
             HIT_LASER_CANNON;
         } else if (c0 === "0") {
-          host_state.sv_player.v.items = (host_state.sv_player.v.items | 0) |
+          sv_player.v.items = (sv_player.v.items | 0) |
             HIT_MJOLNIR;
         } else if (c0 >= "2") {
-          host_state.sv_player.v.items = (host_state.sv_player.v.items | 0) |
+          sv_player.v.items = (sv_player.v.items | 0) |
             (IT_SHOTGUN << (t.charCodeAt(0) - 50));
         }
       } else {
         if (c0 >= "2") {
-          host_state.sv_player.v.items = (host_state.sv_player.v.items | 0) |
+          sv_player.v.items = (sv_player.v.items | 0) |
             (IT_SHOTGUN << (t.charCodeAt(0) - 50));
         }
       }
@@ -132,37 +133,37 @@ function Host_Give_f() {
 
     case "s":
       if (com_args_state.rogue) {
-        val = GetEdictFieldValue(host_state.sv_player, "ammo_shells1");
+        val = GetEdictFieldValue(sv_player, "ammo_shells1");
         if (val) {
           val.accessor.setFloat(val.ofs, v);
         }
       }
 
-      host_state.sv_player.v.ammo_shells = v;
+      sv_player.v.ammo_shells = v;
       break;
 
     case "n":
       if (com_args_state.rogue) {
-        val = GetEdictFieldValue(host_state.sv_player, "ammo_nails1");
+        val = GetEdictFieldValue(sv_player, "ammo_nails1");
         if (val) {
           val.accessor.setFloat(val.ofs, v);
-          if (host_state.sv_player.v.weapon <= IT_LIGHTNING) {
-            host_state.sv_player.v.ammo_nails = v;
+          if (sv_player.v.weapon <= IT_LIGHTNING) {
+            sv_player.v.ammo_nails = v;
           }
         }
       } else {
-        host_state.sv_player.v.ammo_nails = v;
+        sv_player.v.ammo_nails = v;
       }
 
       break;
 
     case "l":
       if (com_args_state.rogue) {
-        val = GetEdictFieldValue(host_state.sv_player, "ammo_lava_nails");
+        val = GetEdictFieldValue(sv_player, "ammo_lava_nails");
         if (val) {
           val.accessor.setFloat(val.ofs, v);
-          if (host_state.sv_player.v.weapon > IT_LIGHTNING) {
-            host_state.sv_player.v.ammo_nails = v;
+          if (sv_player.v.weapon > IT_LIGHTNING) {
+            sv_player.v.ammo_nails = v;
           }
         }
       }
@@ -171,26 +172,26 @@ function Host_Give_f() {
 
     case "r":
       if (com_args_state.rogue) {
-        val = GetEdictFieldValue(host_state.sv_player, "ammo_rockets1");
+        val = GetEdictFieldValue(sv_player, "ammo_rockets1");
         if (val) {
           val.accessor.setFloat(val.ofs, v);
-          if (host_state.sv_player.v.weapon <= IT_LIGHTNING) {
-            host_state.sv_player.v.ammo_rockets = v;
+          if (sv_player.v.weapon <= IT_LIGHTNING) {
+            sv_player.v.ammo_rockets = v;
           }
         }
       } else {
-        host_state.sv_player.v.ammo_rockets = v;
+        sv_player.v.ammo_rockets = v;
       }
 
       break;
 
     case "m":
       if (com_args_state.rogue) {
-        val = GetEdictFieldValue(host_state.sv_player, "ammo_multi_rockets");
+        val = GetEdictFieldValue(sv_player, "ammo_multi_rockets");
         if (val) {
           val.accessor.setFloat(val.ofs, v);
-          if (host_state.sv_player.v.weapon > IT_LIGHTNING) {
-            host_state.sv_player.v.ammo_rockets = v;
+          if (sv_player.v.weapon > IT_LIGHTNING) {
+            sv_player.v.ammo_rockets = v;
           }
         }
       }
@@ -198,31 +199,31 @@ function Host_Give_f() {
       break;
 
     case "h":
-      host_state.sv_player.v.health = v;
+      sv_player.v.health = v;
       break;
 
     case "c":
       if (com_args_state.rogue) {
-        val = GetEdictFieldValue(host_state.sv_player, "ammo_cells1");
+        val = GetEdictFieldValue(sv_player, "ammo_cells1");
         if (val) {
           val.accessor.setFloat(val.ofs, v);
-          if (host_state.sv_player.v.weapon <= IT_LIGHTNING) {
-            host_state.sv_player.v.ammo_cells = v;
+          if (sv_player.v.weapon <= IT_LIGHTNING) {
+            sv_player.v.ammo_cells = v;
           }
         }
       } else {
-        host_state.sv_player.v.ammo_cells = v;
+        sv_player.v.ammo_cells = v;
       }
 
       break;
 
     case "p":
       if (com_args_state.rogue) {
-        val = GetEdictFieldValue(host_state.sv_player, "ammo_plasma");
+        val = GetEdictFieldValue(sv_player, "ammo_plasma");
         if (val) {
           val.accessor.setFloat(val.ofs, v);
-          if (host_state.sv_player.v.weapon > IT_LIGHTNING) {
-            host_state.sv_player.v.ammo_cells = v;
+          if (sv_player.v.weapon > IT_LIGHTNING) {
+            sv_player.v.ammo_cells = v;
           }
         }
       }
@@ -242,50 +243,50 @@ function Host_Give_f() {
   }
 
   // johnfitz -- update currentammo to match new ammo (so statusbar updates correctly)
-  switch (host_state.sv_player.v.weapon | 0) {
+  switch (sv_player.v.weapon | 0) {
     case IT_SHOTGUN:
     case IT_SUPER_SHOTGUN:
-      host_state.sv_player.v.currentammo = host_state.sv_player.v.ammo_shells;
+      sv_player.v.currentammo = sv_player.v.ammo_shells;
       break;
     case IT_NAILGUN:
     case IT_SUPER_NAILGUN:
     case RIT_LAVA_SUPER_NAILGUN:
-      host_state.sv_player.v.currentammo = host_state.sv_player.v.ammo_nails;
+      sv_player.v.currentammo = sv_player.v.ammo_nails;
       break;
     case IT_GRENADE_LAUNCHER:
     case IT_ROCKET_LAUNCHER:
     case RIT_MULTI_GRENADE:
     case RIT_MULTI_ROCKET:
-      host_state.sv_player.v.currentammo = host_state.sv_player.v.ammo_rockets;
+      sv_player.v.currentammo = sv_player.v.ammo_rockets;
       break;
     case IT_LIGHTNING:
     case HIT_LASER_CANNON:
     case HIT_MJOLNIR:
-      host_state.sv_player.v.currentammo = host_state.sv_player.v.ammo_cells;
+      sv_player.v.currentammo = sv_player.v.ammo_cells;
       break;
     case RIT_LAVA_NAILGUN: // same as IT_AXE
       if (com_args_state.rogue) {
-        host_state.sv_player.v.currentammo = host_state.sv_player.v.ammo_nails;
+        sv_player.v.currentammo = sv_player.v.ammo_nails;
       }
       break;
     case RIT_PLASMA_GUN: // same as HIT_PROXIMITY_GUN
       if (com_args_state.rogue) {
-        host_state.sv_player.v.currentammo = host_state.sv_player.v.ammo_cells;
+        sv_player.v.currentammo = sv_player.v.ammo_cells;
       }
       if (com_args_state.hipnotic) {
-        host_state.sv_player.v.currentammo =
-          host_state.sv_player.v.ammo_rockets;
+        sv_player.v.currentammo = sv_player.v.ammo_rockets;
       }
       break;
   }
 }
 
 // johnfitz: "give a" replaces the armour type, as picking up armour does
-function Host_GiveArmor(armortype, value, item) {
-  const items = host_state.sv_player.v.items | 0;
-  host_state.sv_player.v.armortype = armortype;
-  host_state.sv_player.v.armorvalue = value;
-  host_state.sv_player.v.items = items -
+function Host_GiveArmor(armortype: number, value: number, item: number) {
+  const sv_player = host_state.sv_player!; // as in Host_Give_f
+  const items = sv_player.v.items | 0;
+  sv_player.v.armortype = armortype;
+  sv_player.v.armorvalue = value;
+  sv_player.v.items = items -
     (items & (IT_ARMOR1 | IT_ARMOR2 | IT_ARMOR3)) +
     item;
 }
