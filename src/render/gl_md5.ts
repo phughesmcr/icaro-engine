@@ -1,4 +1,3 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: Ironwail Quake/gl_model.c (MD5 models, "for compat with the
 // rerelease and NOT doom3": MD5_*, MD5Anim_*, Mod_LoadMD5Skins and
 // Mod_LoadMD5MeshModel) and Quake/r_alias.c (drawing them).

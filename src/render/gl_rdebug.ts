@@ -1,4 +1,3 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: Ironwail Quake/gl_rmain.c (R_ShowTris, R_ShowBoundingBoxes,
 // R_EmitWireBox, R_EmitWirePoint) -- johnfitz's debug views
 //
@@ -27,6 +26,8 @@ import { R_CullBox } from "./gl_frustum.ts";
 import { MAX_ENT_LEAFS } from "../core/progs.ts";
 import { mod_alias, mod_brush, mod_sprite } from "../core/mod_types.ts";
 import { GL_CreateShowTrisMaterial } from "./gl_materials.ts";
+import type { ShowTrisMaterial } from "./gl_materials.ts";
+import type { DebugEdict } from "../core/render_port.ts";
 import { vid_state } from "../platform/vid_state.ts";
 import { r_bound } from "../core/r_bind.ts";
 
@@ -40,7 +41,7 @@ export const r_showtris = { name: "r_showtris", string: "0", value: 0 };
 export const r_showbboxes = { name: "r_showbboxes", string: "0", value: 0 };
 
 /** Ironwail R_ShowTris: whether r_showtris draws this frame. */
-export function R_ShowTrisMode(value, maxclients) {
+export function R_ShowTrisMode(value: number, maxclients: number): 0 | 1 | 2 {
   if (value < 1 || value > 2 || maxclients > 1) return 0;
   return value === 1 ? 1 : 2;
 }
@@ -49,7 +50,11 @@ export function R_ShowTrisMode(value, maxclients) {
  * Ironwail R_ShowBoundingBoxes: the box colour, as its little-endian RGBA
  * uint32 (red in the low byte). modeltype is the edict's model type, or -1.
  */
-export function R_BBoxColor(showbboxes, modeltype, health) {
+export function R_BBoxColor(
+  showbboxes: number,
+  modeltype: number,
+  health: number,
+): number {
   if (showbboxes > 0) {
     if (health > 0) return 0x7f0000ff;
     if (modeltype === mod_brush) return 0x7fff8080;
@@ -66,10 +71,18 @@ export function R_BBoxColor(showbboxes, modeltype, health) {
 // unindexed geometry draws filled with only the pixels next to an edge kept
 // (via vertexIndex barycentric edges in TSL); indexed geometry (alias models)
 // uses ordinary wireframe lines.
-let _trisMaterial = null; // [ through walls, depth tested ]
+// ShowTrisMaterial is a NodeMaterial, whose type lacks the wireframe flag
+type TrisMaterial = ShowTrisMaterial & { wireframe: boolean };
+let _trisMaterial: TrisMaterial[] | null = null; // [ through walls, depth tested ]
 
 /** Per draw: edge pixels for unindexed geometry, lines for indexed. */
-function R_TrisBeforeRender(_renderer, _scene, _camera, geometry) {
+function R_TrisBeforeRender(
+  this: TrisMaterial,
+  _renderer: unknown,
+  _scene: unknown,
+  _camera: unknown,
+  geometry: THREE.BufferGeometry,
+): void {
   const edges = geometry.index === null ? 1 : 0;
   this.wireframe = edges === 0;
   if (this.userData.uEdges.value !== edges) {
@@ -77,20 +90,27 @@ function R_TrisBeforeRender(_renderer, _scene, _camera, geometry) {
   }
 }
 
-function R_TrisCreate() {
-  _trisMaterial = [];
+function R_TrisCreate(): TrisMaterial[] {
+  const materials: TrisMaterial[] = [];
   for (let i = 0; i < 2; i++) {
-    const material = GL_CreateShowTrisMaterial(i === 1, i === 1 ? 0.0005 : 0);
+    const material = GL_CreateShowTrisMaterial(
+      i === 1,
+      i === 1 ? 0.0005 : 0,
+    ) as TrisMaterial;
     material.onBeforeRender = R_TrisBeforeRender;
-    _trisMaterial.push(material);
+    materials.push(material);
   }
+  return materials;
 }
 
 /**
  * Ironwail R_ShowTris, called by R_RenderView once the scene is drawn: draws
  * the scene again in white lines.
  */
-export function R_ShowTris(scene, camera) {
+export function R_ShowTris(
+  scene: THREE.Scene | null,
+  camera: THREE.Camera | null,
+): void {
   const cl = r_bound.r_frame;
   const mode = R_ShowTrisMode(
     r_showtris.value,
@@ -102,7 +122,7 @@ export function R_ShowTris(scene, camera) {
   ) {
     return;
   }
-  if (_trisMaterial === null) R_TrisCreate();
+  if (_trisMaterial === null) _trisMaterial = R_TrisCreate();
 
   const background = scene.background;
   scene.background = null;
@@ -115,10 +135,10 @@ export function R_ShowTris(scene, camera) {
 // r_showbboxes: one line list, refilled each frame. Grows (and only then
 // allocates) when a map has more boxes in view than it holds.
 const BOX_VERTS = 24; // 12 edges
-let _bboxScene = null;
-let _bboxLines = null;
-let _bboxPositions = null;
-let _bboxColors = null;
+let _bboxScene: THREE.Scene | null = null;
+let _bboxLines: THREE.LineSegments | null = null;
+let _bboxPositions = new Float32Array(0);
+let _bboxColors = new Float32Array(0);
 let _bboxCapacity = 0; // boxes
 let _bboxVerts = 0;
 const _bboxMins = new Float32Array(3);
@@ -134,7 +154,7 @@ for (let i = 0; i < 256; i++) {
     Math.pow((s + 0.055) / 1.055, 2.4);
 }
 
-function R_BBoxAlloc(boxes) {
+function R_BBoxAlloc(boxes: number): void {
   _bboxCapacity = boxes;
   _bboxPositions = new Float32Array(boxes * BOX_VERTS * 3);
   _bboxColors = new Float32Array(boxes * BOX_VERTS * 4);
@@ -170,7 +190,15 @@ function R_BBoxAlloc(boxes) {
   }
 }
 
-function R_EmitLine(ax, ay, az, bx, by, bz, color) {
+function R_EmitLine(
+  ax: number,
+  ay: number,
+  az: number,
+  bx: number,
+  by: number,
+  bz: number,
+  color: number,
+): void {
   const p = _bboxVerts * 3;
   _bboxPositions[p] = ax;
   _bboxPositions[p + 1] = ay;
@@ -193,7 +221,7 @@ function R_EmitLine(ax, ay, az, bx, by, bz, color) {
 }
 
 /** Ironwail R_EmitWirePoint: a 16-unit cross for a point entity. */
-function R_EmitWirePoint(org, color) {
+function R_EmitWirePoint(org: Float32Array, color: number): void {
   const x = org[0];
   const y = org[1];
   const z = org[2];
@@ -232,7 +260,11 @@ const BOXIDX = [
 const _boxCorners = new Float32Array(24);
 
 /** Ironwail R_EmitWireBox: the 12 edges of an axis-aligned box. */
-function R_EmitWireBox(mins, maxs, color) {
+function R_EmitWireBox(
+  mins: Float32Array,
+  maxs: Float32Array,
+  color: number,
+): void {
   for (let i = 0; i < 8; i++) {
     _boxCorners[i * 3] = (i & 1) !== 0 ? mins[0] : maxs[0];
     _boxCorners[i * 3 + 1] = (i & 2) !== 0 ? mins[1] : maxs[1];
@@ -253,7 +285,7 @@ function R_EmitWireBox(mins, maxs, color) {
   }
 }
 
-function R_EdictInPVS(ed, pvs) {
+function R_EdictInPVS(ed: DebugEdict, pvs: Uint8Array): boolean {
   if (ed.num_leafs === 0 || ed.num_leafs >= MAX_ENT_LEAFS) return true;
   for (let i = 0; i < ed.num_leafs; i++) {
     const leafnum = ed.leafnums[i];
@@ -266,7 +298,7 @@ function R_EdictInPVS(ed, pvs) {
  * Ironwail R_ShowBoundingBoxes, called by R_RenderView once the scene is
  * drawn: the local server's entity boxes, over everything.
  */
-export function R_ShowBoundingBoxes(camera) {
+export function R_ShowBoundingBoxes(camera: THREE.Camera | null): void {
   const cl = r_bound.r_frame;
   // the local server, through the DebugServerView sv_main.ts registers
   const sv = r_bound.r_debugserver;
@@ -281,7 +313,7 @@ export function R_ShowBoundingBoxes(camera) {
   }
   if (_bboxLines === null) R_BBoxAlloc(256);
 
-  let pvs = null;
+  let pvs: Uint8Array | null = null;
   const sv_player = sv.player();
   if (mode >= 2 && sv_player !== null) {
     for (let i = 0; i < 3; i++) {
@@ -337,7 +369,7 @@ export function R_ShowBoundingBoxes(camera) {
   }
 
   if (_bboxVerts === 0) return;
-  const geometry = _bboxLines.geometry;
+  const geometry = _bboxLines!.geometry; // R_BBoxAlloc above set it
   geometry.setDrawRange(0, _bboxVerts);
   geometry.attributes.position.needsUpdate = true;
   geometry.attributes.color.needsUpdate = true;

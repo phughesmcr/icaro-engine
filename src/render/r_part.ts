@@ -1,4 +1,3 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/r_part.c -- particle system
 
 import { URL_SAFE } from "../platform/trust.ts";
