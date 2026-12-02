@@ -5,6 +5,6 @@
   `SkyTextures` for `R_InitSky`; `gl_warmup` exports `WarmupTestHooks`. The lazy
   effect passes (`gl_gamma`, `gl_softemu`, `gl_screenwarp`) hold their objects
   in one nullable record or return them from their create function, so no member
-  is nullable once the pass exists. `three_renderer.ts` keeps one self-expiring
-  `@ts-expect-error` on `models: GL_ModelUploader` until 5T17 types
-  `gl_model_upload.ts`; remove it there.
+  is nullable once the pass exists. `three_renderer.ts` has no
+  `@ts-expect-error`: `models: GL_ModelUploader` type-checks now that 5T17 typed
+  `gl_model_upload.ts`.
