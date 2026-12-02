@@ -9,6 +9,8 @@ const { cl } = await import("../src/core/client/client.ts");
 const gl_materials = await import("../src/render/gl_materials.ts");
 const THREE = await import("three");
 const { SURF_DRAWWATER } = await import("../src/core/gl_model.ts");
+const mod_types = await import("../src/core/mod_types.ts");
+const { SURF_DRAWTURB } = mod_types;
 const { TR_BindClient } = await import("./render_bind.js");
 TR_BindClient();
 
@@ -996,6 +998,173 @@ Deno.test("rebuilding lightmaps disposes water geometry no longer in the scene",
     gl_rsurf.GL_BuildLightmaps();
     cl.worldmodel = oldWorldmodel;
     cl.model_precache.splice(0, cl.model_precache.length, ...oldModels);
+    r_state.r_framecount = oldFrame;
+  }
+});
+
+// 6.5: the world's liquids are batched by texture, not one Mesh per surface.
+function waterBatchWorld(count, flagsOf) {
+  const texture = (name, id) => ({
+    name: name,
+    anim_total: 0,
+    gl_texture: { id: id },
+  });
+  const textures = [texture("*water1", 880001), texture("*lava1", 880002)];
+  const leaf = { contents: -1, visframe: 0 };
+  const surfaces = [];
+  for (let i = 0; i < count; i++) {
+    const tex = textures[i % 2];
+    surfaces.push({
+      flags: flagsOf(i),
+      polys: {
+        numverts: 4,
+        next: null,
+        verts: [
+          [0, 0, i, 0, 0],
+          [64, 0, i, 64, 0],
+          [64, 64, i, 64, 64],
+          [0, 64, i, 0, 64],
+        ],
+      },
+      texinfo: { texture: tex, vecs: [[1, 0, 0, 0], [0, 1, 0, 0]] },
+      texturemins: [0, 0],
+      light_s: 0,
+      light_t: 0,
+      lightmaptexturenum: 0,
+    });
+  }
+  const worldmodel = {
+    firstmodelsurface: 0,
+    nummodelsurfaces: count,
+    numsurfaces: count,
+    surfaces: surfaces,
+  };
+  const surfaceToLeaves = new Map(surfaces.map((s) => [s, [leaf]]));
+  return { worldmodel, surfaceToLeaves, surfaces, leaf };
+}
+
+Deno.test("R_CollectWaterBatchGroups groups liquids by texture, skipping the rest", () => {
+  const { worldmodel, surfaceToLeaves, surfaces } = waterBatchWorld(
+    6,
+    (i) => i === 5 ? 0 : gl_rmain.SURF_DRAWTURB | gl_rmain.SURF_DRAWTILED,
+  );
+  const groups = [
+    ...gl_rsurf.R_CollectWaterBatchGroups(worldmodel, surfaceToLeaves).values(),
+  ];
+  assertEqual(groups.length, 2, "one group a liquid texture");
+  const water = groups.find((g) => g.texture.name === "*water1");
+  const lava = groups.find((g) => g.texture.name === "*lava1");
+  assertEqual(water.surfaceData.length, 3, "water surfaces (0, 2, 4)");
+  assertEqual(lava.surfaceData.length, 2, "lava surfaces (1, 3); 5 is not turb");
+  assertEqual(water.totalVerts, 3 * 2 * 3, "two triangles a quad");
+  assertEqual(water.lmNum, -1, "TEX_SPECIAL liquid is an unlit group");
+  assertEqual(surfaces[5].polys !== null, true, "sanity");
+
+  // lit liquids split by lightmap block
+  const lit = waterBatchWorld(4, () => gl_rmain.SURF_DRAWTURB);
+  lit.surfaces[2].lightmaptexturenum = 1;
+  lit.surfaces[3].lightmaptexturenum = 1;
+  const litGroups = gl_rsurf.R_CollectWaterBatchGroups(
+    lit.worldmodel,
+    lit.surfaceToLeaves,
+  );
+  assertEqual(litGroups.size, 4, "two textures by two lightmap blocks");
+  for (const g of litGroups.values()) {
+    assertEqual(g.lmNum >= 0, true, "lit group has its block");
+  }
+});
+
+Deno.test("R_WaterSurfaceGeometry uses DrawGLPoly's winding and the unwarped s/t", () => {
+  const { surfaces } = waterBatchWorld(
+    1,
+    () => gl_rmain.SURF_DRAWTURB | gl_rmain.SURF_DRAWTILED,
+  );
+  const g = gl_rsurf.R_WaterSurfaceGeometry(surfaces[0], false);
+  const pos = g.attributes.position.array;
+  const uv = g.attributes.uv.array;
+  assertEqual(pos.length, 2 * 3 * 3, "two triangles");
+  assertEqual(g.attributes.uv1, undefined, "no lightmap coordinates unlit");
+  // fan 0, i+2, i+1: (0,0) (64,64) (64,0), then (0,0) (0,64) (64,64)
+  const xy = [0, 0, 64, 64, 64, 0, 0, 0, 0, 64, 64, 64];
+  for (let i = 0; i < 6; i++) {
+    assertEqual(pos[i * 3], xy[i * 2], "x " + i);
+    assertEqual(pos[i * 3 + 1], xy[i * 2 + 1], "y " + i);
+    assertEqual(uv[i * 2], xy[i * 2], "s " + i);
+    assertEqual(uv[i * 2 + 1], xy[i * 2 + 1], "t " + i);
+  }
+  // front facing for three.js: counter-clockwise seen from +z
+  const cross = (pos[3] - pos[0]) * (pos[7] - pos[1]) -
+    (pos[4] - pos[1]) * (pos[6] - pos[0]);
+  assertEqual(cross < 0, true, "this fan's face looks down, as the poly's");
+});
+
+Deno.test("world liquids draw as batches whose material follows the alpha cvars", () => {
+  const oldWorldmodel = cl.worldmodel;
+  const oldModels = cl.model_precache.slice();
+  const oldWaterAlpha = gl_rmain.r_wateralpha.value;
+  const oldLavaAlpha = mod_types.r_lavaalpha.value;
+  const oldFrame = r_state.r_framecount;
+  const { worldmodel, surfaces, leaf } = waterBatchWorld(
+    4,
+    (i) =>
+      SURF_DRAWTURB | gl_rmain.SURF_DRAWTILED |
+      (i % 2 === 0 ? SURF_DRAWWATER : mod_types.SURF_DRAWLAVA),
+  );
+  leaf.firstmarksurface = surfaces;
+  leaf.nummarksurfaces = surfaces.length;
+  worldmodel.numleafs = 1;
+  worldmodel.leafs = [null, leaf];
+  // water- and lava-vised, so the alpha cvars apply
+  worldmodel.contentstransparent = SURF_DRAWWATER | mod_types.SURF_DRAWLAVA;
+
+  try {
+    cl.worldmodel = worldmodel;
+    cl.model_precache.fill(null);
+    gl_rsurf.GL_BuildLightmaps();
+    const batches = gl_rsurf.R_WaterBatchMeshes();
+    assertEqual(batches.length, 2, "a batch a liquid texture");
+    for (const s of surfaces) assertEqual(s._waterBatched, true, "batched");
+    const water = batches.find((b) => b.name === "water_*water1");
+    const lava = batches.find((b) => b.name === "water_*lava1");
+    assertEqual(water.material.side, THREE.FrontSide, "front faces only");
+    assertEqual(water.material.transparent, false, "opaque by default");
+    assertEqual(water.parent.name, "quake_water", "not in the hashed group");
+    assertEqual(water.sortObjects, false, "no sort");
+
+    gl_rmain.r_wateralpha.value = 0.5;
+    mod_types.r_lavaalpha.value = 0.25;
+    gl_rsurf.R_UpdateWaterBatches();
+    assertEqual(water.material.transparent, true, "r_wateralpha 0.5");
+    assertEqual(water.material.opacity, 0.5, "water opacity");
+    assertEqual(lava.material.opacity, 0.25, "r_lavaalpha 0.25");
+    const translucent = water.material;
+
+    gl_rmain.r_wateralpha.value = 1;
+    gl_rsurf.R_UpdateWaterBatches();
+    assertEqual(water.material.transparent, false, "r_wateralpha 1");
+    gl_rmain.r_wateralpha.value = 0.5;
+    gl_rsurf.R_UpdateWaterBatches();
+    assertEqual(water.material, translucent, "the cached material is reused");
+
+    // the PVS shows or hides a batch whole
+    leaf.visframe = 7;
+    gl_rsurf.R_SetWorldBatchVisibility(
+      [],
+      batches,
+      new Uint32Array(batches.length),
+      7,
+    );
+    assertEqual(water.visible, false, "no instance in the PVS");
+
+    // the surface's draw call leaves no Mesh of its own
+    gl_rsurf.R_DrawSequentialPoly(surfaces[0]);
+    assertEqual(surfaces[0]._waterMesh, undefined, "no per-surface mesh");
+  } finally {
+    gl_rsurf.GL_BuildLightmaps();
+    cl.worldmodel = oldWorldmodel;
+    cl.model_precache.splice(0, cl.model_precache.length, ...oldModels);
+    gl_rmain.r_wateralpha.value = oldWaterAlpha;
+    mod_types.r_lavaalpha.value = oldLavaAlpha;
     r_state.r_framecount = oldFrame;
   }
 });

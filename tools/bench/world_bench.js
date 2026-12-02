@@ -131,12 +131,21 @@ for (const map of MAPS) {
     if (world.leafs[li].contents !== -2) spots.push(world.leafs[li]);
   }
 
+  // The world's liquids as R_BuildWaterBatches groups them: one draw call a
+  // group with a surface in the PVS
+  const waterBatches = [
+    ...gl_rsurf.R_CollectWaterBatchGroups(world, surfaceToLeaves).values(),
+  ];
+
   // open frustum so the walk is not cut by the (unset) view planes
   // Draw-call estimate: one view per leaf spot and yaw, a 90 degree frustum.
-  // water_now: one Mesh per visible water surface; water_groups: one per
-  // water texture. sky_now: two per visible sky surface; sky_groups: 2.
+  // water_now: one Mesh per visible water surface (before 6.5); water_groups:
+  // one per water texture with a visible surface (the walk's chains);
+  // water_batched: the water batches with a surface in the PVS (a draw call
+  // each, as R_UpdateWaterBatches leaves them). sky_now: two per visible sky surface; sky_groups: 2.
   const angles = new Float32Array(3);
   let views = 0, waterNow = 0, waterGroups = 0, skyNow = 0, skyGroups = 0;
+  let waterBatched = 0;
   r_refdef.fov_x = 90;
   r_refdef.fov_y = 90;
   for (const leaf of spots) {
@@ -155,6 +164,12 @@ for (const map of MAPS) {
       ++r_state.r_framecount;
       gl_rsurf.R_RecursiveWorldNode(world.nodes[0]);
       views++;
+      for (const group of waterBatches) {
+        const hit = group.surfaceData.some((d) =>
+          d.leaves.some((l) => l.visframe === r_state.r_visframecount)
+        );
+        if (hit) waterBatched++;
+      }
       for (let i = 0; i < world.numtextures; i++) {
         const t = world.textures[i];
         if (
@@ -213,6 +228,8 @@ for (const map of MAPS) {
     views,
     water_calls_now: +(waterNow / views).toFixed(1),
     water_calls_grouped: +(waterGroups / views).toFixed(1),
+    water_calls_batched: +(waterBatched / views).toFixed(1),
+    water_batches: waterBatches.length,
     sky_calls_now: +(skyNow / views).toFixed(1),
     sky_calls_grouped: +(skyGroups / views).toFixed(1),
     sky_surfaces: sky,

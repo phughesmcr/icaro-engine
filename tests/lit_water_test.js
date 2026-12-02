@@ -1,3 +1,4 @@
+import * as THREE from "three";
 import { r_state } from "../src/render/r_state.ts";
 // Lit water (QuakeSpasm/Ironwail Mod_LoadFaces haslitwater, r_litwater): a
 // liquid face without TEX_SPECIAL keeps its extents and gets a lightmap, and
@@ -123,24 +124,40 @@ Deno.test("r_litwater draws lit water with its lightmap, else fullbright", () =>
     assertEqual(water.lightmaptexturenum >= 0, true, "lit water lightmap");
     assertEqual(gl_rsurf.R_IsLitTurb(slime), false, "slime");
 
-    gl_rsurf.r_litwater.value = 1;
-    gl_rsurf.R_DrawSequentialPoly(water);
+    // the world's liquids are drawn by one batch per (texture, lit lightmap)
+    const batches = gl_rsurf.R_WaterBatchMeshes();
+    assertEqual(batches.length, 2, "a batch each for the water and the slime");
+    const waterBatch = batches.find((b) => b.name.startsWith("water_*water1"));
+    const slimeBatch = batches.find((b) => b.name.startsWith("water_*slime0"));
+    if (waterBatch === undefined || slimeBatch === undefined) {
+      throw new Error("batches: " + batches.map((b) => b.name).join(", "));
+    }
+    assertEqual(water._waterBatched, true, "water is batched");
     assertEqual(
-      water._waterMesh.material.userData.quakeKind,
+      slimeBatch.name.includes("_lm"),
+      false,
+      "TEX_SPECIAL slime is an unlit group",
+    );
+
+    gl_rsurf.r_litwater.value = 1;
+    gl_rsurf.R_UpdateWaterBatches();
+    assertEqual(
+      waterBatch.material.userData.quakeKind,
       "turb-lit",
       "lit material",
     );
     assertEqual(
-      water._waterMesh.material.lightMap !== null,
+      waterBatch.material.lightMap !== null,
       true,
       "lit material has lightMap",
     );
-    const uv1 = water._waterMesh.geometry.attributes.uv1;
+    assertEqual(waterBatch.material.side, THREE.FrontSide, "front faces only");
+    const uv1 = waterBatch.geometry.attributes.uv1;
     if (uv1 === undefined) throw new Error("lit water geometry has no uv1");
     // BuildSurfaceDisplayList's formula, with s = x + 24 and t = y - 40:
     // (s - texturemins + light_s*16 + 8) / (BLOCK_WIDTH*16)
     assertEqual(water.texturemins[0], 16, "texturemins with the offset");
-    const pos = water._waterMesh.geometry.attributes.position;
+    const pos = waterBatch.geometry.attributes.position;
     for (let i = 0; i < uv1.array.length / 2; i++) {
       const s = (pos.array[i * 3] + 24 - water.texturemins[0] +
         water.light_s * 16 + 8) / (gl_rsurf.BLOCK_WIDTH * 16);
@@ -157,26 +174,25 @@ Deno.test("r_litwater draws lit water with its lightmap, else fullbright", () =>
       }
     }
 
-    gl_rsurf.R_DrawSequentialPoly(slime);
     assertEqual(
-      slime._waterMesh.material.userData.quakeKind,
+      slimeBatch.material.userData.quakeKind,
       "turb",
       "TEX_SPECIAL stays fullbright",
     );
 
     gl_rsurf.r_litwater.value = 0;
-    gl_rsurf.R_DrawSequentialPoly(water);
+    gl_rsurf.R_UpdateWaterBatches();
     assertEqual(
-      water._waterMesh.material.userData.quakeKind,
+      waterBatch.material.userData.quakeKind,
       "turb",
       "r_litwater 0",
     );
 
     gl_rsurf.r_litwater.value = 1;
     mod.haslitwater = false;
-    gl_rsurf.R_DrawSequentialPoly(water);
+    gl_rsurf.R_UpdateWaterBatches();
     assertEqual(
-      water._waterMesh.material.userData.quakeKind,
+      waterBatch.material.userData.quakeKind,
       "turb",
       "a map without lit water",
     );
