@@ -1,4 +1,3 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/net_main.c -- network main module
 
 import {
@@ -22,12 +21,14 @@ import { Cvar_RegisterVariable, Cvar_Set, cvar_t } from "./cvar.ts";
 import {
   hostcache,
   hostname,
+  type net_driver_t,
   net_drivers,
   NET_MAXMESSAGE,
   net_message,
   PollProcedure,
   qsocket_t,
 } from "./net.ts";
+import type { SizeBufLike } from "../platform/net_framing.ts";
 import { NET_FreeQSocket, NET_NewQSocket } from "./net_qsocket.ts";
 import { net_state } from "./net_state.ts";
 import { server_context } from "./server_context.ts";
@@ -59,7 +60,73 @@ import { msg_state } from "./msg_state.ts";
 // Browser remote transports and lobby helpers registered by the browser entry
 // (src/net_browser.ts). Dedicated servers and headless runs leave this empty
 // and register only their own drivers (or use loopback alone).
-let _browser = {
+/** The function table a browser transport fills its net_drivers slot with */
+export type net_driver_table_t = Partial<net_driver_t>;
+
+/** A lobby's room record (its id, and the port of a room on a server) */
+export interface net_room_t {
+  id: string | number;
+  port?: number | string | null;
+}
+
+/** Settings for a new room; NET_CreateRoom adds the Turnstile token */
+export type net_room_config_t = Record<string, unknown>;
+
+/** WebTransport's remote driver and lobby calls (net_webtransport.ts) */
+export interface net_wt_transport_t {
+  available: () => boolean;
+  driver: net_driver_table_t;
+  queryRooms: (serverUrl: string) => Promise<unknown>;
+  createRoom: (
+    serverUrl: string,
+    config: net_room_config_t,
+  ) => Promise<unknown>;
+}
+
+/** WebSocket's remote driver and lobby calls (net_websocket.ts) */
+export interface net_ws_transport_t extends net_wt_transport_t {
+  isWebSocketURL?: (url: string) => boolean;
+  toWebSocketURL: (url: string) => string;
+  defaultServer: () => string;
+  pageIsLocal: () => boolean;
+  serverBase: (serverUrl: string) => string;
+  lobbyURL: (serverUrl: string) => string | null;
+  roomURL: (serverUrl: string, roomId: string) => string;
+}
+
+/** WebRTC's driver and browser-hosted rooms (net_webrtc.ts, net_rtclobby.ts) */
+export interface net_rtc_transport_t {
+  available: () => boolean;
+  driver: net_driver_table_t;
+  setDriverLevel: (level: number) => void;
+  isRoomAddress: (host: string | null) => boolean;
+  abortConnect?: () => void;
+  initLobby: (
+    lobbyUrl: () => string | null,
+    listening: () => boolean,
+  ) => void;
+  canHost: () => boolean;
+  hostRoom: (
+    config: net_room_config_t,
+    spawnCount: number,
+    exitRules: boolean,
+  ) => Promise<unknown>;
+  roomCodePattern: RegExp;
+}
+
+/** What the browser entry registers (net_browser.ts) */
+export interface net_browser_transports_t {
+  wt: net_wt_transport_t | null;
+  ws: net_ws_transport_t | null;
+  rtc: net_rtc_transport_t | null;
+  /** URLCfg_LobbyServer: the checked lobby address, or null */
+  lobbyServerCheck: ((server: string) => string | null) | null;
+  getTurnstileToken:
+    | ((sitekey: string, action: string) => Promise<string>)
+    | null;
+}
+
+let _browser: net_browser_transports_t = {
   wt: null,
   ws: null,
   rtc: null,
@@ -71,7 +138,9 @@ let _browser = {
  * Registers browser remote transports (WebTransport, WebSocket, WebRTC) and
  * lobby/Turnstile hooks. Call before NET_Init() in browser entries.
  */
-export function NET_SetBrowserTransports(config) {
+export function NET_SetBrowserTransports(
+  config: Partial<net_browser_transports_t> | null | undefined,
+): void {
   _browser = {
     wt: config?.wt ?? null,
     ws: config?.ws ?? null,
@@ -91,10 +160,10 @@ let net_rtcdriverlevel = -1;
 // the player's back (cl_reconnect.ts): the drivers then skip the menu pages
 // they show on failure, because the caller retries or reports for itself.
 let net_quietconnect = false;
-export function NET_SetQuietConnect(quiet) {
+export function NET_SetQuietConnect(quiet: boolean): void {
   net_quietconnect = quiet;
 }
-export function NET_QuietConnect() {
+export function NET_QuietConnect(): boolean {
   return net_quietconnect;
 }
 
@@ -102,7 +171,7 @@ export function NET_QuietConnect() {
 // is aborted here. WebTransport and WebSocket connects run on to their own
 // deadline, and CL_EstablishConnection closes a socket that still arrives.
 let net_connectgeneration = 0;
-export function NET_AbortConnect() {
+export function NET_AbortConnect(): void {
   net_connectgeneration++;
   if (_browser.rtc !== null && _browser.rtc.abortConnect !== undefined) {
     _browser.rtc.abortConnect();
@@ -113,7 +182,7 @@ export function NET_AbortConnect() {
 // transport at all (UDP blocked, no QUIC route) and left the failure for
 // NET_Connect to retry over WebSocket; NET_Connect clears it.
 let net_wt_unreachable = false;
-export function NET_SetTransportUnreachable(value) {
+export function NET_SetTransportUnreachable(value: boolean): void {
   net_wt_unreachable = value;
 }
 
@@ -123,11 +192,11 @@ let slistLastShown = 0;
 const net_messagetimeout = new cvar_t("net_messagetimeout", "300");
 // hostname is net.ts's (net.h extern's it), with net_message
 
-let pollProcedureList = null;
+let pollProcedureList: PollProcedure | null = null;
 
 // macros from C: sfunc = net_drivers[sock.driver], dfunc = net_drivers[net_driverlevel]
 
-export function SetNetTime() {
+export function SetNetTime(): number {
   net_state.net_time = Sys_FloatTime();
   return net_state.net_time;
 }
@@ -240,7 +309,7 @@ function PrintSlistTrailer() {
   }
 }
 
-export function NET_Slist_f() {
+export function NET_Slist_f(): void {
   if (net_state.slistInProgress) {
     return;
   }
@@ -314,10 +383,12 @@ const slistPollProcedure = new PollProcedure(null, 0.0, Slist_Poll);
  * Web-only (no C counterpart). A send that fails is a lost connection only when
  * the driver has given up on it; a message too large fails without that.
  */
-function NET_ConnectionDead(sock) {
+function NET_ConnectionDead(sock: qsocket_t): boolean {
   const conn = sock.driverdata;
-  return conn == null || conn.connected === false ||
-    (conn.error !== undefined && conn.error !== null);
+  if (conn == null) return true;
+  if (typeof conn !== "object") return false;
+  return ("connected" in conn && conn.connected === false) ||
+    ("error" in conn && conn.error !== undefined && conn.error !== null);
 }
 
 /**
@@ -325,12 +396,12 @@ function NET_ConnectionDead(sock) {
  * retried over WebSocket: the WebSocket driver is ready and the page didn't
  * force WebTransport with ?transport=wt.
  */
-export function NET_WebSocketFallbackAvailable() {
+export function NET_WebSocketFallbackAvailable(): boolean {
   return _NET_DriverReady(net_wsdriverlevel) &&
     _NET_PageParam("transport") !== "wt";
 }
 
-function _NET_IsWebSocketURL(url) {
+function _NET_IsWebSocketURL(url: string): boolean {
   if (_browser.ws !== null && _browser.ws.isWebSocketURL !== undefined) {
     return _browser.ws.isWebSocketURL(url);
   }
@@ -344,7 +415,10 @@ function _NET_IsWebSocketURL(url) {
  * over wss:// before giving up. NET_UseWebSocket only chooses a transport up
  * front, so this is the only place a failed WebTransport falls back.
  */
-function NET_WebSocketFallback(promise, host) {
+function NET_WebSocketFallback(
+  promise: Promise<qsocket_t | null>,
+  host: string,
+): Promise<qsocket_t | null> {
   const generation = net_connectgeneration;
   return promise.then((sock) => {
     if (sock || net_wt_unreachable === false) {
@@ -366,7 +440,9 @@ function NET_WebSocketFallback(promise, host) {
  * Connects to a host. For local connections, this is synchronous.
  * For remote connections (WebTransport or WebSocket), this returns a Promise.
  */
-export function NET_Connect(host) {
+export function NET_Connect(
+  host: string | null,
+): qsocket_t | null | Promise<qsocket_t | null> {
   SetNetTime();
 
   if (host && host.length === 0) {
@@ -478,13 +554,13 @@ export function NET_Connect(host) {
 // lobby, https://localhost:4433, can't work for a public page, and WebTransport
 // doesn't reach a lobby behind Cloudflare (docs/always-on-hosting.md).
 
-function _NET_PageParam(name) {
+function _NET_PageParam(name: string): string | null {
   const loc = globalThis.location;
   if (loc == null || typeof loc.search !== "string") return null;
   return new URLSearchParams(loc.search).get(name);
 }
 
-function _NET_DriverReady(level) {
+function _NET_DriverReady(level: number): boolean {
   return level >= 0 && level < net_state.net_numdrivers &&
     net_drivers[level].initialized === true;
 }
@@ -496,12 +572,12 @@ function _NET_DriverReady(level) {
  * counts as absent, as in NET_LobbyServer.
  */
 export function NET_ChooseWebSocket(
-  wtReady,
-  wsReady,
-  transport,
-  server,
-  pageIsLocal,
-) {
+  wtReady: boolean,
+  wsReady: boolean,
+  transport: string | null,
+  server: string | null,
+  pageIsLocal: boolean,
+): boolean {
   if (wtReady === false) return true;
   if (wsReady === false) return false;
 
@@ -514,7 +590,7 @@ export function NET_ChooseWebSocket(
 }
 
 /** True when remote connections should use the WebSocket driver. */
-export function NET_UseWebSocket() {
+export function NET_UseWebSocket(): boolean {
   return NET_ChooseWebSocket(
     _NET_DriverReady(net_wtdriverlevel),
     _NET_DriverReady(net_wsdriverlevel),
@@ -528,7 +604,7 @@ export function NET_UseWebSocket() {
  * True when the browser has a remote transport at all: WebTransport or
  * WebSocket for lobby rooms, or WebRTC for rooms hosted in browsers.
  */
-export function NET_MultiplayerAvailable() {
+export function NET_MultiplayerAvailable(): boolean {
   return _NET_DriverReady(net_wtdriverlevel) ||
     _NET_DriverReady(net_wsdriverlevel) ||
     _NET_DriverReady(net_rtcdriverlevel);
@@ -539,7 +615,7 @@ export function NET_MultiplayerAvailable() {
  * default. Null when ?server= is not a valid lobby address (callers
  * refuse to connect rather than fall back to a default).
  */
-export function NET_LobbyServer() {
+export function NET_LobbyServer(): string | null {
   const server = _NET_PageParam("server");
   if (server !== null && server.length > 0) {
     return _browser.lobbyServerCheck !== null ?
@@ -554,21 +630,24 @@ export function NET_LobbyServer() {
 }
 
 // A WebSocket connect address built on a checked lobby, or null.
-function _NET_WebSocketConnectURL(serverUrl, build) {
+function _NET_WebSocketConnectURL(
+  serverUrl: string,
+  build: (lobby: string) => string,
+): string | null {
   const lobby = Sys_ParseLobbyURL(serverUrl);
   if (lobby === null) return null;
   const url = build(lobby);
   return Sys_CommandArgIsSafe(url) ? url : null;
 }
 
-function _NET_ServerUsesWebSocket(serverUrl) {
+function _NET_ServerUsesWebSocket(serverUrl: string): boolean {
   return _NET_IsWebSocketURL(serverUrl) || NET_UseWebSocket();
 }
 
 // NET_QueryRooms / NET_CreateRoom
 //
 // The lobby's room list, and a new room, over the chosen transport.
-export function NET_QueryRooms(serverUrl) {
+export function NET_QueryRooms(serverUrl: string): Promise<unknown> {
   if (_NET_ServerUsesWebSocket(serverUrl)) {
     if (_browser.ws === null) {
       return Promise.reject(new Error("WebSocket transport not registered"));
@@ -581,7 +660,10 @@ export function NET_QueryRooms(serverUrl) {
   return _browser.wt.queryRooms(serverUrl);
 }
 
-function _NET_CreateRoomOnce(serverUrl, config) {
+function _NET_CreateRoomOnce(
+  serverUrl: string,
+  config: net_room_config_t,
+): Promise<unknown> {
   if (_NET_ServerUsesWebSocket(serverUrl)) {
     if (_browser.ws === null) {
       return Promise.reject(new Error("WebSocket transport not registered"));
@@ -595,13 +677,20 @@ function _NET_CreateRoomOnce(serverUrl, config) {
 }
 
 // Where NET_CreateRoom gets a Turnstile token; tests replace it
-let net_turnstile_token_override = null;
+let net_turnstile_token_override: net_browser_transports_t[
+  "getTurnstileToken"
+] = null;
 
-export function NET_SetTurnstileTokenSource(getToken) {
+export function NET_SetTurnstileTokenSource(
+  getToken: net_browser_transports_t["getTurnstileToken"],
+): void {
   net_turnstile_token_override = getToken !== null ? getToken : null;
 }
 
-function _NET_GetTurnstileToken(sitekey, action) {
+function _NET_GetTurnstileToken(
+  sitekey: string,
+  action: string,
+): Promise<string> {
   const fn = net_turnstile_token_override ?? _browser.getTurnstileToken;
   if (fn === null) {
     return Promise.reject(new Error("Turnstile verification is not available"));
@@ -609,17 +698,27 @@ function _NET_GetTurnstileToken(sitekey, action) {
   return fn(sitekey, action);
 }
 
+/** NET_LobbyVerifyError's error: the Turnstile challenge to answer */
+export interface net_verify_error_t extends Error {
+  turnstile: { sitekey: string; action: string };
+}
+
+function _NET_IsVerifyError(e: unknown): e is net_verify_error_t {
+  return e !== null && typeof e === "object" && "turnstile" in e &&
+    e.turnstile !== undefined;
+}
+
 // A lobby that checks room creation answers a first request with
 // LOBBY_VERIFY (server/turnstile.js): show the widget, then ask once more
 // with its token.
-export async function NET_CreateRoom(serverUrl, config) {
+export async function NET_CreateRoom(
+  serverUrl: string,
+  config: net_room_config_t,
+): Promise<unknown> {
   try {
     return await _NET_CreateRoomOnce(serverUrl, config);
   } catch (error) {
-    if (
-      error === null || typeof error !== "object" ||
-      error.turnstile === undefined
-    ) throw error;
+    if (_NET_IsVerifyError(error) === false) throw error;
     const token = await _NET_GetTurnstileToken(
       error.turnstile.sitekey,
       error.turnstile.action,
@@ -632,10 +731,7 @@ export async function NET_CreateRoom(serverUrl, config) {
       });
     } catch (retryError) {
       // The lobby refused the token it asked for
-      if (
-        retryError !== null && typeof retryError === "object" &&
-        retryError.turnstile !== undefined
-      ) {
+      if (_NET_IsVerifyError(retryError)) {
         throw new Error("Verification failed. Try again.");
       }
       throw retryError;
@@ -647,7 +743,9 @@ export async function NET_CreateRoom(serverUrl, config) {
  * The error for a LOBBY_VERIFY reply to a room request: its `turnstile` is
  * { sitekey, action }, for NET_CreateRoom.
  */
-export function NET_LobbyVerifyError(data) {
+export function NET_LobbyVerifyError(
+  data: Uint8Array,
+): net_verify_error_t | Error {
   let challenge = null;
 
   try {
@@ -664,8 +762,10 @@ export function NET_LobbyVerifyError(data) {
     return new Error("Invalid verification request from server");
   }
 
-  const error = new Error("Verification required");
-  error.turnstile = { sitekey: challenge.sitekey, action: challenge.action };
+  const error: net_verify_error_t = Object.assign(
+    new Error("Verification required"),
+    { turnstile: { sitekey: challenge.sitekey, action: challenge.action } },
+  );
   return error;
 }
 
@@ -675,7 +775,10 @@ export function NET_LobbyVerifyError(data) {
  * command, so the lobby is checked and the room id encoded: null when either
  * could end the quoted argument (see Sys_ConnectURL).
  */
-export function NET_LobbyJoinURL(serverUrl, roomId) {
+export function NET_LobbyJoinURL(
+  serverUrl: string | null,
+  roomId: string | number,
+): string | null {
   if (serverUrl === null) return null;
 
   // A room hosted in a browser: the WebRTC driver joins it through the
@@ -688,11 +791,12 @@ export function NET_LobbyJoinURL(serverUrl, roomId) {
   }
 
   if (_NET_ServerUsesWebSocket(serverUrl)) {
-    if (_browser.ws === null) return null;
+    const ws = _browser.ws;
+    if (ws === null) return null;
     return _NET_WebSocketConnectURL(serverUrl, (lobby) => {
       const params = new URLSearchParams();
       params.set("room", String(roomId));
-      return _browser.ws.serverBase(lobby) + "?" + params.toString();
+      return ws.serverBase(lobby) + "?" + params.toString();
     });
   }
 
@@ -705,7 +809,7 @@ export function NET_LobbyJoinURL(serverUrl, roomId) {
  * lobby has, so this is null when the page reaches its lobby over
  * WebTransport.
  */
-export function NET_RtcLobbyURL() {
+export function NET_RtcLobbyURL(): string | null {
   if (_browser.ws === null) return null;
   const server = NET_LobbyServer();
   if (server === null || _NET_ServerUsesWebSocket(server) === false) {
@@ -719,7 +823,7 @@ export function NET_RtcLobbyURL() {
 // Web addition: host a room in this browser (src/net_rtclobby.ts). The caller
 // starts the listen server; NET_HostRoom registers it with the lobby once its
 // map is up.
-export function NET_CanHostInBrowser() {
+export function NET_CanHostInBrowser(): boolean {
   return _NET_DriverReady(net_rtcdriverlevel) &&
     _browser.rtc !== null &&
     _browser.rtc.canHost() === true;
@@ -733,14 +837,18 @@ export function NET_CanHostInBrowser() {
  * start rooms on a server, so "Lobby server" would fail there. An empty
  * ?server= counts as absent, as in NET_LobbyServer.
  */
-export function NET_ChooseHostInBrowser(canHost, server, pageIsLocal) {
+export function NET_ChooseHostInBrowser(
+  canHost: boolean,
+  server: string | null,
+  pageIsLocal: boolean,
+): boolean {
   if (canHost === false) return false;
   if (server !== null && server.length > 0) return false;
   return pageIsLocal === false;
 }
 
 /** Start Game's first Host on choice: true for "This browser". */
-export function NET_DefaultHostInBrowser() {
+export function NET_DefaultHostInBrowser(): boolean {
   return NET_ChooseHostInBrowser(
     NET_CanHostInBrowser(),
     _NET_PageParam("server"),
@@ -748,7 +856,11 @@ export function NET_DefaultHostInBrowser() {
   );
 }
 
-export function NET_HostRoom(config, spawnCount, exitRules) {
+export function NET_HostRoom(
+  config: net_room_config_t,
+  spawnCount: number,
+  exitRules: boolean,
+): Promise<unknown> {
   if (_browser.rtc === null) {
     return Promise.reject(new Error("WebRTC hosting not available"));
   }
@@ -760,14 +872,18 @@ export function NET_HostRoom(config, spawnCount, exitRules) {
  * WebTransport, the lobby's /room/<id> proxy path for WebSocket. Null when
  * the lobby, room id or port is not safe to quote into a `connect` command.
  */
-export function NET_RoomURL(serverUrl, room) {
+export function NET_RoomURL(
+  serverUrl: string | null,
+  room: net_room_t,
+): string | null {
   if (serverUrl === null) return null;
 
   if (_NET_ServerUsesWebSocket(serverUrl)) {
-    if (_browser.ws === null) return null;
+    const ws = _browser.ws;
+    if (ws === null) return null;
     return _NET_WebSocketConnectURL(
       serverUrl,
-      (lobby) => _browser.ws.roomURL(lobby, String(room.id)),
+      (lobby) => ws.roomURL(lobby, String(room.id)),
     );
   }
 
@@ -778,7 +894,7 @@ export function NET_RoomURL(serverUrl, room) {
   return Sys_ConnectURL(serverUrl, null, Number(room.port));
 }
 
-export function NET_CheckNewConnections() {
+export function NET_CheckNewConnections(): qsocket_t | null {
   SetNetTime();
 
   // SV_CheckForNewClients calls Sys_Error when it gets a connection with no
@@ -806,7 +922,7 @@ export function NET_CheckNewConnections() {
   return null;
 }
 
-function NET_HasFreeClientSlot() {
+function NET_HasFreeClientSlot(): boolean {
   const svs = server_context.svs;
   if (svs === null || svs.clients == null) {
     return true;
@@ -822,7 +938,7 @@ function NET_HasFreeClientSlot() {
   return false;
 }
 
-export function NET_Close(sock) {
+export function NET_Close(sock: qsocket_t | null): void {
   if (!sock) {
     return;
   }
@@ -847,7 +963,7 @@ export function NET_Close(sock) {
  * returns 2 if an unreliable message was received
  * returns -1 if connection is invalid
  */
-export function NET_GetMessage(sock) {
+export function NET_GetMessage(sock: qsocket_t | null): number {
   if (!sock) {
     return -1;
   }
@@ -896,7 +1012,10 @@ export function NET_GetMessage(sock) {
  * returns 1 if the message was sent properly
  * returns -1 if the connection died
  */
-export function NET_SendMessage(sock, data) {
+export function NET_SendMessage(
+  sock: qsocket_t | null,
+  data: SizeBufLike,
+): number {
   if (!sock) {
     return -1;
   }
@@ -915,7 +1034,10 @@ export function NET_SendMessage(sock, data) {
   return r;
 }
 
-export function NET_SendUnreliableMessage(sock, data) {
+export function NET_SendUnreliableMessage(
+  sock: qsocket_t | null,
+  data: SizeBufLike,
+): number {
   if (!sock) {
     return -1;
   }
@@ -938,7 +1060,7 @@ export function NET_SendUnreliableMessage(sock, data) {
  * Returns true or false if the given qsocket can currently accept a
  * message to be transmitted.
  */
-export function NET_CanSendMessage(sock) {
+export function NET_CanSendMessage(sock: qsocket_t | null): boolean {
   if (!sock) {
     return false;
   }
@@ -958,7 +1080,9 @@ export function NET_CanSendMessage(sock) {
  * Returns true or false if the given qsocket can currently accept an
  * unreliable message to be transmitted.
  */
-export function NET_CanSendUnreliableMessage(sock) {
+export function NET_CanSendUnreliableMessage(
+  sock: qsocket_t | null,
+): boolean {
   if (!sock) {
     return false;
   }
@@ -975,7 +1099,7 @@ export function NET_CanSendUnreliableMessage(sock) {
 }
 
 /** This is a reliable *blocking* send to all attached clients. */
-export function NET_SendToAll(data, blocktime) {
+export function NET_SendToAll(data: SizeBufLike, blocktime: number): number {
   const start = Sys_FloatTime();
   let count = 0;
   // The C leaves these uninitialized, so a slot with no netconnection,
@@ -1049,7 +1173,7 @@ export function NET_SendToAll(data, blocktime) {
   return count;
 }
 
-export function NET_Init() {
+export function NET_Init(): void {
   let i = COM_CheckParm("-port");
   if (i === 0) {
     i = COM_CheckParm("-udpport");
@@ -1164,7 +1288,7 @@ export function NET_Init() {
   Con_Printf("NET_Init complete\n");
 }
 
-export function NET_Shutdown() {
+export function NET_Shutdown(): void {
   SetNetTime();
 
   let sock = net_state.net_activeSockets;
@@ -1185,7 +1309,7 @@ export function NET_Shutdown() {
   }
 }
 
-export function NET_Poll() {
+export function NET_Poll(): void {
   SetNetTime();
 
   let pp = pollProcedureList;
@@ -1199,7 +1323,10 @@ export function NET_Poll() {
   }
 }
 
-export function SchedulePollProcedure(proc, timeOffset) {
+export function SchedulePollProcedure(
+  proc: PollProcedure,
+  timeOffset: number,
+): void {
   proc.nextTime = Sys_FloatTime() + timeOffset;
 
   let pp = pollProcedureList;

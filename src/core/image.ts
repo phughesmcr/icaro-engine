@@ -1,4 +1,3 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: QuakeSpasm Quake/image.c (Image_LoadTGA) and Ironwail
 // Quake/image.c (Image_LoadImage) -- loading external images
 //
@@ -10,6 +9,27 @@ import { Con_Printf } from "./common.ts";
 import { COM_EnsureFile, COM_FileExists, COM_FindFile } from "./pak.ts";
 
 /**
+ * The part of a browser's OffscreenCanvasRenderingContext2D used here. Deno's
+ * lib types OffscreenCanvas's "2d" context as null (Deno has none).
+ */
+interface image_ctx2d_t {
+  drawImage(image: ImageBitmap, dx: number, dy: number): void;
+  getImageData(
+    sx: number,
+    sy: number,
+    sw: number,
+    sh: number,
+  ): { data: Uint8ClampedArray };
+}
+
+/** A decoded image: data is RGBA, top row first */
+export interface image_t {
+  data: Uint8Array;
+  width: number;
+  height: number;
+}
+
+/**
  * returns { data, width, height }, data being RGBA top to bottom, or null.
  *
  * Ironwail tries name.png, .tga and .jpg (through stb_image), then .pcx and
@@ -17,7 +37,7 @@ import { COM_EnsureFile, COM_FileExists, COM_FindFile } from "./pak.ts";
  * asynchronously, and each name tried and missing is a loose-file request
  * (COM_EnsureFile). The caller makes sure the file has been fetched.
  */
-export function Image_LoadImage(name) {
+export function Image_LoadImage(name: string): image_t | null {
   const loadfilename = name + ".tga";
   const file = COM_FindFile(loadfilename);
   if (file === null) {
@@ -46,7 +66,7 @@ export const IMAGE_EXTENSIONS = [".png", ".tga", ".jpg"];
  * server (static/textures/) or among the player's imported loose files, is
  * therefore not found: replacements go in a pak.
  */
-export function Image_FindExternal(name) {
+export function Image_FindExternal(name: string): string | null {
   for (let i = 0; i < IMAGE_EXTENSIONS.length; i++) {
     const filename = name + IMAGE_EXTENSIONS[i];
     if (COM_FileExists(filename) >= 0) {
@@ -63,7 +83,9 @@ export function Image_FindExternal(name) {
  * top row first, or null. A .tga is read by Image_LoadTGA; .png and .jpg by
  * the browser (Image_DecodeBrowser), so not under Deno.
  */
-export async function Image_LoadExternal(filename) {
+export async function Image_LoadExternal(
+  filename: string,
+): Promise<image_t | null> {
   if (await COM_EnsureFile(filename) === false) {
     return null;
   }
@@ -92,7 +114,11 @@ export async function Image_LoadExternal(filename) {
  * (Deno). The canvas stores premultiplied colour, so a half-transparent
  * texel's colour may come back off by a step.
  */
-async function Image_DecodeBrowser(buf, type, filename) {
+async function Image_DecodeBrowser(
+  buf: Uint8Array,
+  type: string,
+  filename: string,
+): Promise<image_t | null> {
   if (
     typeof createImageBitmap !== "function" ||
     typeof OffscreenCanvas !== "function"
@@ -100,14 +126,24 @@ async function Image_DecodeBrowser(buf, type, filename) {
     return null;
   }
 
-  let bitmap = null;
+  let bitmap: ImageBitmap | null = null;
   try {
-    bitmap = await createImageBitmap(new Blob([buf], { type: type }), {
+    // a Blob takes a view of an ArrayBuffer (a pak's or a fetched file's,
+    // never shared memory)
+    const ab = buf.buffer;
+    if (!(ab instanceof ArrayBuffer)) throw new Error("shared memory");
+    const view = new Uint8Array(ab, buf.byteOffset, buf.byteLength);
+    bitmap = await createImageBitmap(new Blob([view], { type: type }), {
       premultiplyAlpha: "none",
       colorSpaceConversion: "none",
     });
     const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
-    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    // the lib gap above: a browser returns its 2D context here
+    const ctx = canvas.getContext("2d", {
+      willReadFrequently: true,
+    }) as image_ctx2d_t | null;
+    // reported by the catch below, as the null dereference was
+    if (ctx === null) throw new Error("no 2d context");
     ctx.drawImage(bitmap, 0, 0);
     const pixels = ctx.getImageData(0, 0, bitmap.width, bitmap.height);
     return {
@@ -116,7 +152,10 @@ async function Image_DecodeBrowser(buf, type, filename) {
       height: bitmap.height,
     };
   } catch (e) {
-    Con_Printf("Couldn't decode " + filename + ": " + e.message + "\n");
+    Con_Printf(
+      "Couldn't decode " + filename + ": " +
+        (e instanceof Error ? e.message : String(e)) + "\n",
+    );
     return null;
   } finally {
     if (bitmap !== null) bitmap.close();
@@ -136,7 +175,10 @@ async function Image_DecodeBrowser(buf, type, filename) {
  * Ironwail (stb_image) does. Reads past the end of the file give 0 rather
  * than C's EOF.
  */
-export function Image_LoadTGA(buf, loadfilename = "") {
+export function Image_LoadTGA(
+  buf: Uint8Array,
+  loadfilename = "",
+): image_t | null {
   if (buf.length < 18) {
     Con_Printf("Image_LoadTGA: " + loadfilename + " is too short\n");
     return null;

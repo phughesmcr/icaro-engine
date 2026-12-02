@@ -1,4 +1,3 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/host.c -- coordinates spawning and killing of local servers
 
 import { URL_SAFE } from "../platform/trust.ts";
@@ -72,6 +71,7 @@ import {
   coop,
   deathmatch,
   fraglimit,
+  server_t,
   skill,
   sv,
   svs,
@@ -84,10 +84,12 @@ import {
   ca_connected,
   ca_disconnected,
   client_host_state,
+  type ClientHost,
 } from "./client_host.ts";
+import type { GameModule } from "./game_module.ts";
 import { game_client_state } from "./game_client.ts";
 import { Host_InitCommands, Host_MaybeOfferContinue } from "./host_cmd.ts";
-import { host_state, host_timing } from "./host_state.ts";
+import { host_state, host_timing, type quakeparms_t } from "./host_state.ts";
 import { qcvm } from "./progs_state.ts";
 import { key_state } from "./key_state.ts";
 import { com_args_state } from "./com_args_state.ts";
@@ -191,8 +193,7 @@ export function Host_ClearMemory() {
   // cl is reset in CL_ClearState
 }
 
-/** @param {import("./game_module.ts").GameModule} game */
-function Host_InitLocal(game) {
+function Host_InitLocal(game: GameModule): void {
   Host_InitCommands(game);
 
   Cvar_RegisterVariable(host_framerate);
@@ -280,10 +281,12 @@ export function Host_FindMaxClients() {
  * passes: Icaro's addition to the C signature, where the game was linked in.
  * clhost is the engine client (ClientHost, client_host.ts, which
  * CL_Host_Register makes), or null for a host with no client.
- * @param {import("./game_module.ts").GameModule} game
- * @param {import("./client_host.ts").ClientHost | null} clhost
  */
-export async function Host_Init(parms, game, clhost = null) {
+export async function Host_Init(
+  parms: quakeparms_t,
+  game: GameModule,
+  clhost: ClientHost | null = null,
+): Promise<void> {
   host_state.host_parms = parms;
   server_context.game = game;
   client_host_state.host = clhost;
@@ -424,7 +427,7 @@ export function Host_ServerFrame() {
 let serverprofile_timetotal = 0;
 let serverprofile_timecount = 0;
 
-export function Host_Frame(time) {
+export function Host_Frame(time: number): void {
   if (serverprofile.value === 0) {
     _Host_Frame(time);
     return;
@@ -447,8 +450,9 @@ export function Host_Frame(time) {
   serverprofile_timecount = 0;
   serverprofile_timetotal = 0;
   let c = 0;
-  for (let i = 0; i < svs.maxclients; i++) {
-    if (svs.clients[i].active) {
+  const clients = svs.clients;
+  for (let i = 0; clients !== null && i < svs.maxclients; i++) {
+    if (clients[i].active) {
       c++;
     }
   }
@@ -457,15 +461,16 @@ export function Host_Frame(time) {
 }
 
 // host.c _Host_Frame; the try/catch stands in for its setjmp(host_abortserver)
-function _Host_Frame(time) {
+function _Host_Frame(time: number): void {
   try {
     _Host_Frame_Internal(time);
   } catch (e) {
     // Host_Error and Host_EndGame throw to recover (like C's longjmp).
     // Catch and continue to next frame.
-    if (e.message && e.message.startsWith("Host_Error:")) {
-      Con_Printf("%s\n", e.message);
-    } else if (e.message && e.message.startsWith("Host_EndGame:")) {
+    const message = e instanceof Error ? e.message : "";
+    if (message.startsWith("Host_Error:")) {
+      Con_Printf("%s\n", message);
+    } else if (message.startsWith("Host_EndGame:")) {
       // Normal game end (demo finished, disconnect, etc.) - no need to log
     } else {
       // Unexpected error - re-throw
@@ -482,7 +487,7 @@ let host_speeds_time3 = 0;
 let autosave_offer_done = false;
 
 /** Web-only: run once by the first frame that empties the command buffer */
-let host_configdone = null;
+let host_configdone: (() => void) | null = null;
 
 /**
  * Web-only: calls callback once the startup command text (quake.rc, the
@@ -490,11 +495,13 @@ let host_configdone = null;
  * end of the first frame that leaves the command buffer empty. A `wait` in a
  * config only delays it.
  */
-export function Host_SetConfigDoneCallback(callback) {
+export function Host_SetConfigDoneCallback(
+  callback: (() => void) | null,
+): void {
   host_configdone = callback;
 }
 
-function _Host_Frame_Internal(time) {
+function _Host_Frame_Internal(time: number): void {
   // keep the random time dependent
   // Math.random() is already random in JS
 
@@ -610,7 +617,7 @@ function _Host_Frame_Internal(time) {
 // interval. The total of all ticks plus accum is always the total frame time.
 export const HOST_NETTICK_SLACK = 0.001;
 
-export function Host_NetTickTime(accum, interval) {
+export function Host_NetTickTime(accum: number, interval: number): number {
   if (accum < interval - HOST_NETTICK_SLACK) {
     return 0;
   }
@@ -665,7 +672,7 @@ function Host_UpdateNetInterval() {
  * Returns false if the time is too short to run a frame
  * (exported for tests)
  */
-export function _Host_FilterTime(time) {
+export function _Host_FilterTime(time: number): boolean {
   host_timing.realtime += time;
 
   Host_UpdateNetInterval();
@@ -796,7 +803,7 @@ export function _Host_NetFrame() {
 }
 
 // CL_SendCmd with host_frametime set to lookframetime
-function _Host_SendCmd(lookframetime) {
+function _Host_SendCmd(lookframetime: number): void {
   const clhost = client_host_state.host;
   if (clhost === null) return;
   const renderframetime = host_timing.host_frametime;
@@ -811,7 +818,7 @@ function _Host_SendCmd(lookframetime) {
 // The vsprintf of Host_Error and Host_EndGame. Deviation from C: a message
 // with no arguments is left as it is, because callers join map, model and
 // player names into it, and a % in one isn't a conversion.
-function _Host_FormatMessage(format, args) {
+function _Host_FormatMessage(format: string, args: unknown[]): string {
   return args.length === 0 ? String(format) : _sprintf(format, ...args);
 }
 
@@ -820,7 +827,7 @@ function _Host_FormatMessage(format, args) {
 // This shuts down both the client and server
 let host_error_reentrancy = false;
 
-export function Host_Error(error, ...args) {
+export function Host_Error(error: string, ...args: unknown[]): never {
   const message = _Host_FormatMessage(error, args);
 
   if (host_error_reentrancy) {
@@ -869,7 +876,7 @@ server_context.Host_Shutdown = Host_Shutdown;
 server_context.Host_ShutdownServer = Host_ShutdownServer;
 
 /** End the current game */
-export function Host_EndGame(format, ...args) {
+export function Host_EndGame(format: string, ...args: unknown[]): never {
   const message = _Host_FormatMessage(format, args);
 
   Con_DPrintf("Host_EndGame: %s\n", message);
@@ -910,7 +917,7 @@ const _shutdownMsg = {
 // each send once.
 let host_shutdown_nowait = false;
 
-export function Host_ShutdownServer(crash) {
+export function Host_ShutdownServer(crash: boolean): void {
   if (sv.active === false) {
     return;
   }
@@ -925,11 +932,12 @@ export function Host_ShutdownServer(crash) {
 
   // flush any pending messages - like the score!!!
   const start = Sys_FloatTime();
+  const clients = svs.clients;
   let count;
   do {
     count = 0;
-    for (let i = 0; i < svs.maxclients; i++) {
-      host_state.host_client = svs.clients[i];
+    for (let i = 0; clients !== null && i < svs.maxclients; i++) {
+      host_state.host_client = clients[i];
       if (
         host_state.host_client.active &&
         host_state.host_client.message.cursize > 0
@@ -963,15 +971,15 @@ export function Host_ShutdownServer(crash) {
   }
 
   // drop all active clients
-  for (let i = 0; i < svs.maxclients; i++) {
-    if (svs.clients[i] != null && svs.clients[i].active) {
-      host_state.host_client = svs.clients[i];
+  for (let i = 0; clients !== null && i < svs.maxclients; i++) {
+    if (clients[i] != null && clients[i].active) {
+      host_state.host_client = clients[i];
       SV_DropClient(crash);
     }
   }
 
   // clear structures
-  Object.assign(sv, new (sv.constructor)());
+  Object.assign(sv, new server_t());
 
   // Web addition: a room hosted in this browser ends with its server
   if (clhost !== null) {
