@@ -5,10 +5,10 @@
 // everything back, for the test's finally.
 
 import "../src/core/progs.js";
-import { sv, svs } from "../src/games/quake/server.ts";
-import { SV_Phys_TestHooks } from "../src/games/quake/sv_phys.js";
-import { SV_User_TestHooks } from "../src/games/quake/sv_user.js";
-import { host_state, host_timing } from "../src/games/quake/host_state.ts";
+import { sv, svs } from "../src/core/server/server.ts";
+import { SV_Phys_TestHooks } from "../src/core/server/sv_phys.js";
+import { SV_User_TestHooks } from "../src/core/server/sv_user.js";
+import { host_state, host_timing } from "../src/core/host_state.ts";
 import { qcvm } from "../src/core/progs_state.ts";
 
 function assignSaved(target, fields) {

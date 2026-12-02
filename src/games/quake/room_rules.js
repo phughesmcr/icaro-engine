@@ -23,7 +23,7 @@ import {
   skill,
   teamplay,
   timelimit,
-} from "./host.js";
+} from "../../core/host.js";
 
 /**
  * menu.c M_GameOptions_Key sets coop, teamplay, skill, fraglimit and timelimit

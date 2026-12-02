@@ -296,7 +296,7 @@ Deno.test("room options are parsed as clamped integers and applied as cvars befo
   const { Room_ApplyGameOptions: applyGameOptions } = await import(
     "../src/games/quake/room_rules.js"
   );
-  const host = await import("../src/games/quake/host.js");
+  const host = await import("../src/core/host.js");
   const cvar = await import("../src/core/cvar.js");
   const names = ["coop", "teamplay", "skill", "fraglimit", "timelimit"];
 

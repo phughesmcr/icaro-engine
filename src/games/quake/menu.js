@@ -31,7 +31,7 @@ import {
   Key_SetModalYes,
   keybindings,
 } from "../../core/keys.js";
-import { cl_alwaysrun, cl_forwardspeed } from "./cl_input.js";
+import { cl_alwaysrun, cl_forwardspeed } from "../../core/client/cl_input.js";
 import {
   cl_color,
   cl_name,
@@ -40,7 +40,7 @@ import {
   lookstrafe,
   m_pitch,
   sensitivity,
-} from "./cl_main.js";
+} from "../../core/client/cl_main.js";
 import { bgmvolume, volume } from "../../core/sound.js";
 import {
   Cvar_FindVar,
@@ -65,10 +65,10 @@ import {
   SCR_ModalMessage,
   SCR_ModalYesNoAt,
   SCR_YesNoHit,
-} from "./gl_screen.js";
-import { v_gamma } from "./view.js";
+} from "../../core/client/gl_screen.js";
+import { v_gamma } from "../../core/client/view.js";
 import { GL_LINEAR } from "../../core/gl_texfilter.js";
-import { coop, skill, sv, svs, teamplay } from "./server.ts";
+import { coop, skill, sv, svs, teamplay } from "../../core/server/server.ts";
 import {
   INPUT_RegisterPort,
   Touch_ExitFullscreen,
@@ -88,9 +88,9 @@ import { Room_ExitRuleValues } from "./room_rules.js";
 import { gl_texfilter } from "../../core/gl_texfilter_state.ts";
 import { key_state } from "../../core/key_state.ts";
 import { menu_state } from "./menu_state.ts";
-import { scr_state, scr_viewsize } from "./scr_state.ts";
-import { cl, cls } from "./client.js";
-import { host_timing } from "./host_state.ts";
+import { scr_state, scr_viewsize } from "../../core/client/scr_state.ts";
+import { cl, cls } from "../../core/client/client.js";
+import { host_timing } from "../../core/host_state.ts";
 import { qc_services } from "./qc_services.ts";
 import { com_args_state } from "../../core/com_args_state.ts";
 

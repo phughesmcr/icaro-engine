@@ -13,9 +13,10 @@ QuakeWorld-style client prediction.
 
 - `src/`: layered engine shared by browser and Deno server (`src/platform/`
   neutral ports, `src/platform/browser/` browser drivers, `src/core/` engine
-  core (no `three`), `src/render/` the three.js renderer behind the `Renderer`
-  port (`src/core/render_port.ts`), `src/games/quake/` Quake game modules,
-  `src/app/` composition helpers; names mirror C files plus web/modern
+  core (no `three`; the host files at its root, the client in `client/`, the
+  server in `server/`), `src/render/` the three.js renderer behind the
+  `Renderer` port (`src/core/render_port.ts`), `src/games/quake/` Quake game
+  modules, `src/app/` composition helpers; names mirror C files plus web/modern
   additions, and Ironwail/QuakeSpasm ports cite their reference in file
   headers). Only `src/app/` imports `src/render/`; `core/`, `games/` and
   `server/` never do. See "Target, 2026-12" in `docs/architecture-plan.md`.

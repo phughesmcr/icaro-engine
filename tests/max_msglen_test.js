@@ -10,9 +10,9 @@ import {
   headless_map,
   headless_wait_signon,
 } from "../server/headless_host.js";
-import { cls, SIGNONS } from "../src/games/quake/client.js";
-import { sv, svs } from "../src/games/quake/server.ts";
-import { SV_SendServerinfo } from "../src/games/quake/sv_main.js";
+import { cls, SIGNONS } from "../src/core/client/client.js";
+import { sv, svs } from "../src/core/server/server.ts";
+import { SV_SendServerinfo } from "../src/core/server/sv_main.js";
 import {
   Cbuf_AddText,
   Cmd_ExecuteString,

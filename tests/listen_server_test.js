@@ -4,11 +4,11 @@ import { com_args_state } from "../src/core/com_args_state.ts";
 
 await import("../src/render/gl_rsurf.js");
 const common = await import("../src/core/common.js");
-const host = await import("../src/games/quake/host.js");
+const host = await import("../src/core/host.js");
 const cvar = await import("../src/core/cvar.js");
 const net = await import("../src/core/net.js");
 const { net_state } = await import("../src/core/net_state.ts");
-const { svs, sv, client_t } = await import("../src/games/quake/server.ts");
+const { svs, sv, client_t } = await import("../src/core/server/server.ts");
 const { svc_disconnect } = await import("../src/games/quake/protocol.js");
 
 function assertEqual(actual, expected, message) {

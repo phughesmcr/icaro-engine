@@ -1,17 +1,17 @@
 // Ported from: WinQuake/sv_user.c -- server code for moving users
 
 import { Sys_Printf } from "../../platform/sys.ts";
-import { cvar_t } from "../../core/cvar.js";
+import { cvar_t } from "../cvar.js";
 import {
   Cbuf_InsertText,
   Cmd_ClientNames,
   Cmd_ExecuteString,
   src_client,
-} from "../../core/cmd.js";
-import { key_game } from "../../core/keys.js";
-import { NET_GetMessage } from "../../core/net_main.js";
-import { server_context } from "../../core/server_context.ts";
-import { V_CalcRoll as _V_CalcRoll } from "./v_roll.js";
+} from "../cmd.js";
+import { key_game } from "../keys.js";
+import { NET_GetMessage } from "../net_main.js";
+import { server_context } from "../server_context.ts";
+import { V_CalcRoll as _V_CalcRoll } from "../v_roll.js";
 import {
   clc_delta,
   clc_disconnect,
@@ -19,7 +19,7 @@ import {
   clc_move,
   clc_nop,
   clc_stringcmd,
-} from "../../core/protocol_defs.ts";
+} from "../protocol_defs.ts";
 import {
   Con_DPrintf,
   MSG_BeginReading,
@@ -29,7 +29,7 @@ import {
   MSG_ReadFloat,
   MSG_ReadShort,
   MSG_ReadString,
-} from "../../core/common.js";
+} from "../common.js";
 import {
   AngleVectors,
   DotProduct,
@@ -40,8 +40,8 @@ import {
   VectorCopy,
   VectorNormalize,
   VectorScale,
-} from "../../core/mathlib.ts";
-import { ON_EPSILON, PITCH, ROLL, YAW } from "../../core/engine_defs.ts";
+} from "../mathlib.ts";
+import { ON_EPSILON, PITCH, ROLL, YAW } from "../engine_defs.ts";
 import {
   FL_ONGROUND,
   FL_WATERJUMP,
@@ -58,9 +58,9 @@ import {
   sv_stopspeed,
   svs,
 } from "./sv_phys.js";
-import { host_state, host_timing } from "./host_state.ts";
-import { key_state } from "../../core/key_state.ts";
-import { msg_state } from "../../core/msg_state.ts";
+import { host_state, host_timing } from "../host_state.ts";
+import { key_state } from "../key_state.ts";
+import { msg_state } from "../msg_state.ts";
 
 const MAX_FORWARD = 6;
 
@@ -101,8 +101,8 @@ let cmd = { forwardmove: 0, sidemove: 0, upmove: 0 };
 
 // key_game is keys.js's and src_client cmd.js's; re-exported here
 
-export { key_game } from "../../core/keys.js";
-export { src_client } from "../../core/cmd.js";
+export { key_game } from "../keys.js";
+export { src_client } from "../cmd.js";
 
 // The roll a client's view gets (v_roll.js), a call target tests stub
 // (SV_User_TestHooks). In C it is a plain call; production binds it once, here.

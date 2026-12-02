@@ -9,9 +9,9 @@ import {
   Agent_Tics,
 } from "../src/games/quake/agent.js";
 import { headless_frame } from "../server/headless_host.js";
-import "../src/games/quake/host.js";
+import "../src/core/host.js";
 import { GD_MAPS } from "../server/game_data.js";
-import { host_timing } from "../src/games/quake/host_state.ts";
+import { host_timing } from "../src/core/host_state.ts";
 
 function assert(cond, message) {
   if (cond !== true) {

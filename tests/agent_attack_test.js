@@ -8,7 +8,7 @@ import {
   ATTACK_DEFAULT_TICS,
   ATTACK_MAX_TICS,
 } from "../src/games/quake/agent.js";
-import { cl } from "../src/games/quake/client.js";
+import { cl } from "../src/core/client/client.js";
 import { STAT_SHELLS } from "../src/games/quake/quakedef.js";
 import { GD_MAPS } from "../server/game_data.js";
 

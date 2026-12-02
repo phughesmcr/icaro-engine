@@ -2,9 +2,9 @@
 await import("../src/render/gl_rsurf.js");
 
 const THREE = await import("three");
-const { cl } = await import("../src/games/quake/client.js");
+const { cl } = await import("../src/core/client/client.js");
 const glquake = await import("../src/render/glquake.js");
-const { sv_gravity } = await import("../src/games/quake/sv_phys.js");
+const { sv_gravity } = await import("../src/core/server/sv_phys.js");
 const {
   Cvar_FindVar,
   Cvar_RegisterVariable,

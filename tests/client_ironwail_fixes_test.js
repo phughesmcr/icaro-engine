@@ -6,16 +6,16 @@ import { msg_state } from "../src/core/msg_state.ts";
 // Bootstrap the client renderer graph in its established safe import order.
 await import("../src/render/gl_rsurf.js");
 
-const view = await import("../src/games/quake/view.js");
-const { scr_viewsize } = await import("../src/games/quake/gl_screen.js");
-const { CL_Disconnect } = await import("../src/games/quake/cl_main.js");
+const view = await import("../src/core/client/view.js");
+const { scr_viewsize } = await import("../src/core/client/gl_screen.js");
+const { CL_Disconnect } = await import("../src/core/client/cl_main.js");
 const { Chase_Init, Chase_Update } = await import(
-  "../src/games/quake/chase.js"
+  "../src/core/client/chase.js"
 );
-const { CL_KeepaliveMessage } = await import("../src/games/quake/cl_parse.js");
-const client = await import("../src/games/quake/client.js");
+const { CL_KeepaliveMessage } = await import("../src/core/client/cl_parse.js");
+const client = await import("../src/core/client/client.js");
 const { cl, cls, ca_connected, ca_disconnected } = client;
-const { sv } = await import("../src/games/quake/server.ts");
+const { sv } = await import("../src/core/server/server.ts");
 const { r_refdef } = await import("../src/core/render.js");
 const { Cvar_FindVar, Cvar_Set } = await import("../src/core/cvar.js");
 const { CONTENTS_EMPTY, CONTENTS_SOLID } = await import(
@@ -36,9 +36,9 @@ const common = await import("../src/core/common.js");
 const { svc_nop, svc_time, svc_print, clc_nop, PF_NOCLIP } = await import(
   "../src/games/quake/protocol.js"
 );
-const { CL_ParseClientdata } = await import("../src/games/quake/cl_parse.js");
+const { CL_ParseClientdata } = await import("../src/core/client/cl_parse.js");
 const { CL_SetPlayerInfo, CL_GetPredictedPlayer } = await import(
-  "../src/games/quake/cl_pred.js"
+  "../src/core/client/cl_pred.js"
 );
 const { R_AddEfrags, R_Efrag_SetExternals } = await import(
   "../src/core/gl_refrag.js"
@@ -175,7 +175,7 @@ function wallHull(wallx) {
 Deno.test("Chase_Update stops the camera at a wall", async () => {
   Chase_Init();
   // Chase_Init loads world.js lazily; let that import settle
-  await import("../src/games/quake/world.js");
+  await import("../src/core/server/world.js");
   await new Promise((resolve) => setTimeout(resolve, 0));
 
   const saved = {

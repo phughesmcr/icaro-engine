@@ -7,7 +7,7 @@ await import("../src/render/gl_rsurf.js");
 const common = await import("../src/core/common.js");
 const cmd = await import("../src/core/cmd.js");
 const zone = await import("../src/core/zone.ts");
-const host_cmd = await import("../src/games/quake/host_cmd.js");
+const host_cmd = await import("../src/core/host_cmd.js");
 const { quakeGame } = await import("../src/games/quake/game.js");
 const netMain = await import("../src/core/net_main.js");
 const { NET_RegisterBrowserTransports } = await import(
@@ -15,9 +15,9 @@ const { NET_RegisterBrowserTransports } = await import(
 );
 NET_RegisterBrowserTransports();
 const consolejs = await import("../src/core/console.js");
-const { cls, ca_disconnected } = await import("../src/games/quake/client.js");
+const { cls, ca_disconnected } = await import("../src/core/client/client.js");
 const { CL_Disconnect, CL_EstablishConnection } = await import(
-  "../src/games/quake/cl_main.js"
+  "../src/core/client/cl_main.js"
 );
 
 const printed = [];

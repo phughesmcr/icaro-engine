@@ -3,7 +3,7 @@ import {
   PM_HullPointContents,
   PM_PlayerMove,
   pmove,
-} from "../src/games/quake/pmove.js";
+} from "../src/core/client/pmove.js";
 
 function assertNear(actual, expected, epsilon, message) {
   if (

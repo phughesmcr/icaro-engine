@@ -13,10 +13,10 @@ const {
   COM_LAZY_PAK_SIZE,
   COM_SetLazyPakSize,
 } = await import("../src/core/pak.js");
-const { PR_InitBuiltins } = await import("../src/games/quake/pr_cmds.js");
+const { PR_InitBuiltins } = await import("../src/core/server/pr_cmds.js");
 const { OFS_PARM0 } = await import("../src/core/pr_comp.js");
 const progs = await import("../src/core/progs.js");
-const { sv, ss_loading } = await import("../src/games/quake/server.ts");
+const { sv, ss_loading } = await import("../src/core/server/server.ts");
 const { TD_Mount } = await import("./test_data.js");
 
 const PF_PRECACHE_MODEL = 20;

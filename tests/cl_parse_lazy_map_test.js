@@ -7,17 +7,17 @@ import { msg_state } from "../src/core/msg_state.ts";
 await import("../src/render/gl_rsurf.js");
 
 const { CL_ParseServerMessage, cl_icaro } = await import(
-  "../src/games/quake/cl_parse.js"
+  "../src/core/client/cl_parse.js"
 );
 const { cl, cls, ca_connected, ca_disconnected } = await import(
-  "../src/games/quake/client.js"
+  "../src/core/client/client.js"
 );
 // The client's lower modules no longer import cl_main.js (CL_Host_Register
 // does); load it and give cl_state its calls as CL_Init would
 const { TC_BindClient, TC_InitClMain } = await import("./client_bind.js");
 await TC_InitClMain();
-const { SV_SendServerinfo } = await import("../src/games/quake/sv_main.js");
-const { client_t, sv, svs } = await import("../src/games/quake/server.ts");
+const { SV_SendServerinfo } = await import("../src/core/server/sv_main.js");
+const { client_t, sv, svs } = await import("../src/core/server/server.ts");
 const { server_context } = await import("../src/core/server_context.ts");
 const { quakeGame } = await import("../src/games/quake/game.js");
 const net = await import("../src/core/net.js");

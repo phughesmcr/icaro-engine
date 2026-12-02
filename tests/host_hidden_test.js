@@ -28,7 +28,7 @@ import {
 import { dynres_state } from "../src/core/vid_dynres.js";
 import { sizebuf_t, SZ_Alloc } from "../src/core/common.js";
 import { svc_print } from "../src/games/quake/protocol.js";
-import { svs } from "../src/games/quake/server.ts";
+import { svs } from "../src/core/server/server.ts";
 import {
   WakeLock_IsHeldFor,
   WakeLock_SetPlatform,

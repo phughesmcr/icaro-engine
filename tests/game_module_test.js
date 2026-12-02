@@ -7,9 +7,9 @@ const { cmd_state } = await import("../src/core/cmd_state.ts");
 const zone = await import("../src/core/zone.ts");
 const { pr_profile } = await import("../src/core/progs.js");
 const pr_edict = await import("../src/core/pr_edict.js");
-const host_cmd = await import("../src/games/quake/host_cmd.js");
+const host_cmd = await import("../src/core/host_cmd.js");
 const { quakeGame } = await import("../src/games/quake/game.js");
-const { PROGHEADER_CRC } = await import("../src/games/quake/progdefs.js");
+const { PROGHEADER_CRC } = await import("../src/core/server/progdefs.js");
 const { default_cfg } = await import("../src/games/quake/default_cfg.js");
 const room_rules = await import("../src/games/quake/room_rules.js");
 

@@ -12,7 +12,7 @@ const gl_model = await import("../src/core/gl_model.js");
 const gl_rlight = await import("../src/render/gl_rlight.js");
 const glquake = await import("../src/render/glquake.js");
 const bspfile = await import("../src/core/bspfile.ts");
-const { cl } = await import("../src/games/quake/client.js");
+const { cl } = await import("../src/core/client/client.js");
 const { COM_AddPack } = await import("../src/core/pak.js");
 const { TR_BindClient } = await import("./render_bind.js");
 TR_BindClient();

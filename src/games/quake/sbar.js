@@ -2,7 +2,7 @@
 // The modern HUD (hudstyle 1 and 2) is ported from Ironwail Quake/sbar.c.
 
 import { Cmd_AddCommand } from "../../core/cmd.js";
-import { skill, teamplay } from "./host.js";
+import { skill, teamplay } from "../../core/host.js";
 import {
   Draw_GetCanvasScale,
   Draw_GetOverlayCanvas,
@@ -14,11 +14,11 @@ import {
   Draw_SetExternals,
 } from "../../core/gl_draw.js";
 import { COM_SkipPath, COM_StripExtension } from "../../core/common.js";
-import { scr_viewsize } from "./scr_state.ts";
+import { scr_viewsize } from "../../core/client/scr_state.ts";
 import { vid, VID_GetPixelRatio } from "../../platform/vid_state.ts";
 import { URL_SAFE } from "../../platform/trust.ts";
 import { INPUT_RegisterPort } from "../../platform/input_port.ts";
-import { CL_GetDisplayPing } from "./cl_pred.js";
+import { CL_GetDisplayPing } from "../../core/client/cl_pred.js";
 import {
   HIT_LASER_CANNON_BIT,
   HIT_MJOLNIR_BIT,
@@ -60,9 +60,9 @@ import {
   STAT_TOTALMONSTERS,
   STAT_TOTALSECRETS,
 } from "./quakedef.js";
-import { host_timing } from "./host_state.ts";
+import { host_timing } from "../../core/host_state.ts";
 import { sbar_state } from "./sbar_state.ts";
-import { cl } from "./client.js";
+import { cl } from "../../core/client/client.js";
 import { com_args_state } from "../../core/com_args_state.ts";
 import { qc_services } from "./qc_services.ts";
 

@@ -15,7 +15,7 @@ const { NET_RegisterBrowserTransports } = await import(
 NET_RegisterBrowserTransports();
 const net = await import("../src/core/net.js");
 const { net_state } = await import("../src/core/net_state.ts");
-const { svs } = await import("../src/games/quake/server.ts");
+const { svs } = await import("../src/core/server/server.ts");
 const { svc_disconnect, clc_disconnect } = await import(
   "../src/games/quake/protocol.js"
 );
@@ -1218,10 +1218,10 @@ Deno.test("RTC: bad addresses, no lobby, and NET_Connect routing", async () => {
 // and a retry gets the guest back in.
 Deno.test("RTC: a guest whose map download is slow, and whose first rejoin fails, still gets in", async () => {
   const { CL_ParseServerMessage } = await import(
-    "../src/games/quake/cl_parse.js"
+    "../src/core/client/cl_parse.js"
   );
   const { cls, ca_connected, ca_disconnected } = await import(
-    "../src/games/quake/client.js"
+    "../src/core/client/client.js"
   );
   const common = await import("../src/core/common.js");
   const { COM_SetLooseFileBasePath, COM_FindFile } = await import(
@@ -1229,7 +1229,7 @@ Deno.test("RTC: a guest whose map download is slow, and whose first rejoin fails
   );
   // cl_state's cl_main.c calls, as CL_Init sets them
   await (await import("./client_bind.js")).TC_InitClMain();
-  const clr = await import("../src/games/quake/cl_reconnect.js");
+  const clr = await import("../src/core/client/cl_reconnect.js");
   const { PROTOCOL_VERSION, svc_serverinfo } = await import(
     "../src/games/quake/protocol.js"
   );

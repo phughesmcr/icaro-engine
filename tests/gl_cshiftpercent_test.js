@@ -5,10 +5,10 @@
 await import("../src/render/gl_rsurf.js");
 
 const { V_CalcBlend, V_Init, v_blend } = await import(
-  "../src/games/quake/view.js"
+  "../src/core/client/view.js"
 );
 const { cl, CSHIFT_CONTENTS, CSHIFT_DAMAGE, NUM_CSHIFTS } = await import(
-  "../src/games/quake/client.js"
+  "../src/core/client/client.js"
 );
 const { Cvar_SetValue, Cvar_FindVar } = await import("../src/core/cvar.js");
 

@@ -11,17 +11,17 @@ import {
   svc_clientdata,
   svc_sound,
 } from "../src/games/quake/protocol.js";
-import { client_t, sv, svs } from "../src/games/quake/server.ts";
+import { client_t, sv, svs } from "../src/core/server/server.ts";
 import { net_state } from "../src/core/net_state.ts";
 import { GetEdictFieldValue } from "../src/core/pr_edict.js";
-import "../src/games/quake/sv_phys.js";
+import "../src/core/server/sv_phys.js";
 import {
   SV_DropClient,
   SV_StartSound,
   SV_WriteClientdataToMessage,
-} from "../src/games/quake/sv_main.js";
+} from "../src/core/server/sv_main.js";
 import { server_context } from "../src/core/server_context.ts";
-import { host_state } from "../src/games/quake/host_state.ts";
+import { host_state } from "../src/core/host_state.ts";
 import { qcvm } from "../src/core/progs_state.ts";
 
 function assertEqual(actual, expected, message) {

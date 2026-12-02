@@ -6,11 +6,11 @@ await import("../src/render/gl_rsurf.js");
 const cmd = await import("../src/core/cmd.js");
 const cvar = await import("../src/core/cvar.js");
 const con = await import("../src/core/console.js");
-const scr = await import("../src/games/quake/gl_screen.js");
+const scr = await import("../src/core/client/gl_screen.js");
 const keys = await import("../src/core/keys.js");
 const menu = await import("../src/games/quake/menu.js");
-const input = await import("../src/games/quake/cl_input.js");
-const client = await import("../src/games/quake/client.js");
+const input = await import("../src/core/client/cl_input.js");
+const client = await import("../src/core/client/client.js");
 const agent = await import("../src/games/quake/agent.js");
 import { TC_BindClient, TC_RestoreState, TC_SetState } from "./client_bind.js";
 

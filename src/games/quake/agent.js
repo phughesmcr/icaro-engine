@@ -5,7 +5,13 @@
 // steps it. The design is in docs/agent-interface.md. main.js exposes it as
 // window.icaro. Nothing here touches window or document at import time.
 
-import { ca_connected, cl, cl_entities, cls, SIGNONS } from "./client.js";
+import {
+  ca_connected,
+  cl,
+  cl_entities,
+  cls,
+  SIGNONS,
+} from "../../core/client/client.js";
 import {
   IT_ARMOR1,
   IT_ARMOR2,
@@ -48,10 +54,13 @@ import {
 } from "../../core/cmd.js";
 import { Cvar_FindVar } from "../../core/cvar.js";
 import { IN_SetAgentDriven } from "../../platform/input_port.ts";
-import { deathmatch, Host_Frame, skill } from "./host.js";
+import { deathmatch, Host_Frame, skill } from "../../core/host.js";
 import { NET_CanSendMessage } from "../../core/net_main.js";
 import { Con_SetAgentHook } from "../../core/console.js";
-import { SCR_SetAgentHook, SCR_UpdateScreen } from "./gl_screen.js";
+import {
+  SCR_SetAgentHook,
+  SCR_UpdateScreen,
+} from "../../core/client/gl_screen.js";
 import {
   m_advanced,
   m_advpage,
@@ -90,13 +99,13 @@ import {
   key_menu,
   key_message,
 } from "../../core/keys.js";
-import { sv } from "./server.ts";
+import { sv } from "../../core/server/server.ts";
 import { PR_GetString } from "../../core/progs.js";
 import {
   SV_HullPointContents,
   SV_RecursiveHullCheck,
   trace_t,
-} from "./world.js";
+} from "../../core/server/world.js";
 import {
   CONTENTS_LAVA,
   CONTENTS_SKY,
@@ -104,7 +113,7 @@ import {
   CONTENTS_SOLID,
   CONTENTS_WATER,
 } from "../../core/bspfile.ts";
-import { CL_ClampPitch } from "./cl_input.js";
+import { CL_ClampPitch } from "../../core/client/cl_input.js";
 import { COM_EnsureFile } from "../../core/pak.js";
 import {
   Nav_Build,
@@ -117,7 +126,7 @@ import {
   NAV_NODE_SLIME,
   NAV_NODE_WATER,
 } from "./nav.js";
-import { host_timing } from "./host_state.ts";
+import { host_timing } from "../../core/host_state.ts";
 import { qcvm } from "../../core/progs_state.ts";
 import { key_state } from "../../core/key_state.ts";
 

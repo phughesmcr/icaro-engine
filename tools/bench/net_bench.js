@@ -20,7 +20,7 @@ import {
 } from "../../src/core/pak.js";
 import { COM_InitArgv, LOC_Init } from "../../src/core/common.js";
 import { Cbuf_Init, Cmd_Init } from "../../src/core/cmd.js";
-import { Host_InitCommands } from "../../src/games/quake/host_cmd.js";
+import { Host_InitCommands } from "../../src/core/host_cmd.js";
 import { quakeGame } from "../../src/games/quake/game.js";
 import {
   campaign,
@@ -29,7 +29,7 @@ import {
   horde,
   skill,
   sv_cheats,
-} from "../../src/games/quake/host.js";
+} from "../../src/core/host.js";
 import { Cvar_RegisterVariable } from "../../src/core/cvar.js";
 import { Memory_Init } from "../../src/core/zone.ts";
 import { PR_Init } from "../../src/core/pr_edict.js";
@@ -45,14 +45,14 @@ import {
   SV_Init,
   SV_SendClientMessages,
   SV_SpawnServer,
-} from "../../src/games/quake/sv_main.js";
-import { SV_Physics } from "../../src/games/quake/sv_phys.js";
-import { SV_RunClients } from "../../src/games/quake/sv_user.js";
+} from "../../src/core/server/sv_main.js";
+import { SV_Physics } from "../../src/core/server/sv_phys.js";
+import { SV_RunClients } from "../../src/core/server/sv_user.js";
 import {
   SV_LinkEdict,
   SV_TestEntityPosition,
-} from "../../src/games/quake/world.js";
-import { client_t, sv, svs } from "../../src/games/quake/server.ts";
+} from "../../src/core/server/world.js";
+import { client_t, sv, svs } from "../../src/core/server/server.ts";
 import { MAX_NET_DRIVERS, net_drivers } from "../../src/core/net.js";
 import {
   Mod_Init,
@@ -65,7 +65,7 @@ import {
   GD_ID1_DIR,
   GD_PAK_PATH,
 } from "../../server/game_data.js";
-import { host_state, host_timing } from "../../src/games/quake/host_state.ts";
+import { host_state, host_timing } from "../../src/core/host_state.ts";
 import { qcvm } from "../../src/core/progs_state.ts";
 import { msg_state } from "../../src/core/msg_state.ts";
 
@@ -325,9 +325,9 @@ let C = null;
 async function initClient() {
   await import("../../src/render/gl_rsurf.js"); // the client graph's safe import order
   C = {
-    parse: await import("../../src/games/quake/cl_parse.js"),
-    client: await import("../../src/games/quake/client.js"),
-    pred: await import("../../src/games/quake/cl_pred.js"),
+    parse: await import("../../src/core/client/cl_parse.js"),
+    client: await import("../../src/core/client/client.js"),
+    pred: await import("../../src/core/client/cl_pred.js"),
     common: await import("../../src/core/common.js"),
     protocol: await import("../../src/games/quake/protocol.js"),
   };

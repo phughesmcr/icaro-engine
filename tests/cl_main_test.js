@@ -1,12 +1,12 @@
 // Bootstrap the client renderer graph in its established safe import order.
 await import("../src/render/gl_rsurf.js");
 
-const { CL_ClearState } = await import("../src/games/quake/cl_main.js");
+const { CL_ClearState } = await import("../src/core/client/cl_main.js");
 const { Mod_FindName, mod_brush, mod_alias } = await import(
   "../src/core/gl_model.js"
 );
-const { sv } = await import("../src/games/quake/server.ts");
-const { cls } = await import("../src/games/quake/client.js");
+const { sv } = await import("../src/core/server/server.ts");
+const { cls } = await import("../src/core/client/client.js");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

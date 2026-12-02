@@ -14,7 +14,7 @@ const { NET_RegisterBrowserTransports } = await import(
 NET_RegisterBrowserTransports();
 const net = await import("../src/core/net.js");
 const { net_state } = await import("../src/core/net_state.ts");
-const { sv, svs } = await import("../src/games/quake/server.ts");
+const { sv, svs } = await import("../src/core/server/server.ts");
 const { cvar_t, Cvar_FindVar, Cvar_RegisterVariable, Cvar_Set } = await import(
   "../src/core/cvar.js"
 );
@@ -31,7 +31,7 @@ const {
 const { RtcLobby, Lobby_DecodeFrame, Lobby_EncodeFrame } = await import(
   "../server/lobby_rtc.js"
 );
-const clr = await import("../src/games/quake/cl_reconnect.js");
+const clr = await import("../src/core/client/cl_reconnect.js");
 const keys = await import("../src/core/keys.js");
 const { FakeRTCPeerConnection } = await import("./fake_webrtc.js");
 const { createFakeWebSocketPair, OPEN } = await import("./fake_websocket.js");

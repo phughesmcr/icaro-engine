@@ -45,12 +45,12 @@ import {
   SOLID_SLIDEBOX,
   sv,
   svs,
-} from "../src/games/quake/server.ts";
+} from "../src/core/server/server.ts";
 import {
   SV_EmitPacketEntities,
   SV_SetStateSolid,
   SV_WritePlayersToClient,
-} from "../src/games/quake/sv_main.js";
+} from "../src/core/server/sv_main.js";
 import { server_context } from "../src/core/server_context.ts";
 
 function assert(cond, message) {

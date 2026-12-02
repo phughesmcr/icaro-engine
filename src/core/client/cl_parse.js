@@ -22,7 +22,7 @@ import {
   STAT_SHELLS,
   STAT_WEAPON,
   STAT_WEAPONFRAME,
-} from "../../core/engine_defs.ts";
+} from "../engine_defs.ts";
 import {
   Con_DPrintf,
   Con_Printf,
@@ -46,13 +46,13 @@ import {
   MSG_ReadString,
   MSG_WriteByte,
   SZ_Clear,
-} from "../../core/common.js";
+} from "../common.js";
 import { Sys_FloatTime } from "../../platform/sys.ts";
-import { COM_EnsureFile, COM_FindFile } from "../../core/pak.js";
+import { COM_EnsureFile, COM_FindFile } from "../pak.js";
 import { URLCfg_MapPathIsSafe } from "../../platform/sys.ts";
-import { Cbuf_AddServerText, Cbuf_AddText } from "../../core/cmd.js";
-import { Cmd_ExecuteString } from "../../core/cmd.js";
-import { src_command } from "../../core/cmd.js";
+import { Cbuf_AddServerText, Cbuf_AddText } from "../cmd.js";
+import { Cmd_ExecuteString } from "../cmd.js";
+import { src_command } from "../cmd.js";
 import {
   B_ALPHA,
   B_LARGEFRAME,
@@ -212,7 +212,7 @@ import {
   U_ORIGIN3,
   U_SCALE,
   U_SKIN,
-} from "../../core/protocol_defs.ts";
+} from "../protocol_defs.ts";
 import {
   cl,
   CL_EnsureEntities,
@@ -224,13 +224,13 @@ import {
   scoreboard_t,
   SIGNONS,
 } from "./client.js";
-import { VectorCopy } from "../../core/mathlib.ts";
+import { VectorCopy } from "../mathlib.ts";
 import {
   V_ParseDamage,
   V_StopPitchDrift,
   V_UpdatePunchAngles,
 } from "./view.js";
-import { Mod_ForName } from "../../core/gl_model.js";
+import { Mod_ForName } from "../gl_model.js";
 import {
   CL_AcknowledgeCommand,
   CL_AcknowledgeTransportSequence,
@@ -254,27 +254,27 @@ import {
   LERP_RESETMOVE,
   R_AddEfrags,
   R_RemoveEfrags,
-} from "../../core/render.js";
-import { R_ClearLeafEfrags } from "../../core/gl_refrag.js";
-import { Host_EndGame, Host_Error, sv } from "./host.js";
-import { NET_SendMessage } from "../../core/net_main.js";
-import { Loop_IsClientSocket } from "../../core/net_loop.js";
+} from "../render.js";
+import { R_ClearLeafEfrags } from "../gl_refrag.js";
+import { Host_EndGame, Host_Error, sv } from "../host.js";
+import { NET_SendMessage } from "../net_main.js";
+import { Loop_IsClientSocket } from "../net_loop.js";
 import { CL_DemoFetchFile, CL_GetMessage } from "./cl_demo.js";
 import { cl_shownet } from "./cl_shared.js";
 import { CLR_PrepareRejoin } from "./cl_reconnect.js";
-import { game_client_state } from "../../core/game_client.ts";
+import { game_client_state } from "../game_client.ts";
 import {
   Fog_FillFrame,
   Fog_NewMap,
   Fog_ParseServerMessage,
-} from "../../core/gl_fog.js";
+} from "../gl_fog.js";
 import {
   S_LocalSound,
   S_PrecacheSound,
   S_StartSound,
   S_StaticSound,
   S_StopSound,
-} from "../../core/snd_dma.js";
+} from "../snd_dma.js";
 import {
   CDAudio_Pause,
   CDAudio_Play,
@@ -285,9 +285,9 @@ import {
   Con_LogCenterPrint,
   SCR_CenterPrint,
 } from "./gl_screen.js";
-import { host_state, host_timing } from "./host_state.ts";
-import { com_args_state } from "../../core/com_args_state.ts";
-import { msg_state } from "../../core/msg_state.ts";
+import { host_state, host_timing } from "../host_state.ts";
+import { com_args_state } from "../com_args_state.ts";
+import { msg_state } from "../msg_state.ts";
 
 export const svc_strings = [
   "svc_bad",

@@ -9,7 +9,7 @@ const snd_dma = await import("../src/core/snd_dma.js");
 const snd_mem = await import("../src/core/snd_mem.js");
 const cd_audio = await import("../src/platform/browser/cd_audio.js");
 const pak = await import("../src/core/pak.js");
-const { cl } = await import("../src/games/quake/client.js");
+const { cl } = await import("../src/core/client/client.js");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

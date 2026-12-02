@@ -11,7 +11,7 @@ import { BGM_CreateTrackerProcessorClass } from "../src/platform/browser/bgm_tra
 import * as cmd from "../src/core/cmd.js";
 import * as pak from "../src/core/pak.js";
 import * as snd_dma from "../src/core/snd_dma.js";
-import { cl } from "../src/games/quake/client.js";
+import { cl } from "../src/core/client/client.js";
 
 function assert(cond, msg) {
   if (!cond) throw new Error(msg);

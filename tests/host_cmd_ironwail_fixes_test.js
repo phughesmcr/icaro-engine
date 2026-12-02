@@ -3,7 +3,7 @@
 // map, reconnect and demo message sizes.
 
 import { TD_Mount } from "./test_data.js";
-import { host_state } from "../src/games/quake/host_state.ts";
+import { host_state } from "../src/core/host_state.ts";
 import { msg_state } from "../src/core/msg_state.ts";
 import { parse_state } from "../src/core/parse_state.ts";
 
@@ -12,17 +12,17 @@ const common = await import("../src/core/common.js");
 await import("../src/core/pak.js");
 const cmd = await import("../src/core/cmd.js");
 const zone = await import("../src/core/zone.ts");
-const host = await import("../src/games/quake/host.js");
-const host_cmd = await import("../src/games/quake/host_cmd.js");
+const host = await import("../src/core/host.js");
+const host_cmd = await import("../src/core/host_cmd.js");
 const { quakeGame } = await import("../src/games/quake/game.js");
 const pr_edict = await import("../src/core/pr_edict.js");
 const progs = await import("../src/core/progs.js");
-const sv_main = await import("../src/games/quake/sv_main.js");
-await import("../src/games/quake/sv_phys.js");
+const sv_main = await import("../src/core/server/sv_main.js");
+await import("../src/core/server/sv_phys.js");
 const gl_model = await import("../src/core/gl_model.js");
-const server = await import("../src/games/quake/server.ts");
-const client = await import("../src/games/quake/client.js");
-const demo = await import("../src/games/quake/cl_demo.js");
+const server = await import("../src/core/server/server.ts");
+const client = await import("../src/core/client/client.js");
+const demo = await import("../src/core/client/cl_demo.js");
 // The client's lower modules no longer import cl_main.js (CL_Host_Register
 // does); load it and give cl_state its calls as CL_Init would
 const { TC_InitClMain } = await import("./client_bind.js");

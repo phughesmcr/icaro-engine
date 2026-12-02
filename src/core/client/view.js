@@ -8,15 +8,15 @@ import {
   STAT_WEAPON,
   STAT_WEAPONFRAME,
   YAW,
-} from "../../core/engine_defs.ts";
-import { MSG_ReadByte, MSG_ReadCoord } from "../../core/common.js";
-import { Cmd_AddCommand, Cmd_Argv } from "../../core/cmd.js";
+} from "../engine_defs.ts";
+import { MSG_ReadByte, MSG_ReadCoord } from "../common.js";
+import { Cmd_AddCommand, Cmd_Argv } from "../cmd.js";
 import {
   Cvar_RegisterVariable,
   Cvar_Set,
   cvar_t,
   Cvar_VariableValue,
-} from "../../core/cvar.js";
+} from "../cvar.js";
 import {
   anglemod,
   AngleVectors,
@@ -26,9 +26,9 @@ import {
   VectorCopy,
   VectorNormalize,
   VectorSubtract,
-} from "../../core/mathlib.ts";
-import { sv } from "./host.js";
-import { r_refdef } from "../../core/render.js";
+} from "../mathlib.ts";
+import { sv } from "../host.js";
+import { r_refdef } from "../render.js";
 import {
   cl,
   cl_entities,
@@ -40,10 +40,10 @@ import {
   NUM_CSHIFTS,
 } from "./client.js";
 import { cl_forwardspeed } from "./cl_shared.js";
-import { Fog_FillFrame } from "../../core/gl_fog.js";
-import { con_state } from "../../core/con_state.ts";
+import { Fog_FillFrame } from "../gl_fog.js";
+import { con_state } from "../con_state.ts";
 import { scr_viewsize } from "./scr_state.ts";
-import { game_client_state } from "../../core/game_client.ts";
+import { game_client_state } from "../game_client.ts";
 import {
   CL_GetPredictedPlayer,
   CL_GetValidSequence,
@@ -52,7 +52,7 @@ import {
   cl_simorg,
   cl_simvel,
 } from "./cl_pred.js";
-import { PF_NOCLIP } from "../../core/protocol_defs.ts";
+import { PF_NOCLIP } from "../protocol_defs.ts";
 import { isXRActive } from "../../platform/vid_state.ts";
 import { INPUT_RegisterPort } from "../../platform/input_port.ts";
 import { cl_frame, v_blend } from "./cl_frame.js";
@@ -75,8 +75,8 @@ const scr_ofsx = new cvar_t("scr_ofsx", "0", false);
 const scr_ofsy = new cvar_t("scr_ofsy", "0", false);
 const scr_ofsz = new cvar_t("scr_ofsz", "0", false);
 
-import { cl_rollangle, cl_rollspeed, V_CalcRoll } from "./v_roll.js";
-import { host_state, host_timing } from "./host_state.ts";
+import { cl_rollangle, cl_rollspeed, V_CalcRoll } from "../v_roll.js";
+import { host_state, host_timing } from "../host_state.ts";
 export { cl_rollangle, cl_rollspeed, V_CalcRoll };
 
 const cl_bob = new cvar_t("cl_bob", "0.02", false, false, URL_SAFE);

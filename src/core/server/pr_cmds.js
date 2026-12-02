@@ -15,7 +15,7 @@ import {
   MSG_WriteLong,
   MSG_WriteShort,
   MSG_WriteString,
-} from "../../core/common.js";
+} from "../common.js";
 import {
   anglemod,
   AngleVectors,
@@ -30,13 +30,13 @@ import {
   VectorNormalize,
   VectorScale,
   VectorSubtract,
-} from "../../core/mathlib.ts";
+} from "../mathlib.ts";
 import {
   ENTALPHA_ZERO,
   MAX_LIGHTSTYLES,
   MAX_MODELS,
   MAX_SOUNDS,
-} from "../../core/engine_defs.ts";
+} from "../engine_defs.ts";
 import {
   ev_entity,
   ev_float,
@@ -48,7 +48,7 @@ import {
   OFS_PARM3,
   OFS_PARM4,
   OFS_RETURN,
-} from "../../core/pr_comp.js";
+} from "../pr_comp.js";
 import {
   EDICT_NUM,
   EDICT_TO_PROG,
@@ -70,8 +70,8 @@ import {
   PROG_TO_EDICT,
   RETURN_EDICT,
   STRINGTEMP_LENGTH,
-} from "../../core/progs.js";
-import { PF_sprintf_internal, Q_FloatToInt } from "../../core/pr_sprintf.js";
+} from "../progs.js";
+import { PF_sprintf_internal, Q_FloatToInt } from "../pr_sprintf.js";
 import { Sys_Random } from "../../platform/sys.ts";
 import {
   ED_Alloc,
@@ -79,8 +79,8 @@ import {
   ED_Print,
   ED_PrintEdicts,
   ED_PrintNum,
-} from "../../core/pr_edict.js";
-import { PR_HostError, PR_RunError } from "../../core/pr_exec.js";
+} from "../pr_edict.js";
+import { PR_HostError, PR_RunError } from "../pr_exec.js";
 import {
   SV_LeafTree,
   SV_LinkEdict,
@@ -108,13 +108,8 @@ import {
   Cmd_ExecuteString,
   Cmd_FindCommand,
   src_client,
-} from "../../core/cmd.js";
-import {
-  Cvar_FindVar,
-  Cvar_Set,
-  cvar_t,
-  Cvar_VariableValue,
-} from "../../core/cvar.js";
+} from "../cmd.js";
+import { Cvar_FindVar, Cvar_Set, cvar_t, Cvar_VariableValue } from "../cvar.js";
 import { SV_ClientCommandAllowed } from "./sv_user.js";
 import {
   FL_FLY,
@@ -125,7 +120,7 @@ import {
   svs,
   teamplay,
 } from "./server.ts";
-import { Mod_ForName, Mod_LeafPVS, Mod_PointInLeaf } from "../../core/model.js";
+import { Mod_ForName, Mod_LeafPVS, Mod_PointInLeaf } from "../model.js";
 import {
   svc_centerprint,
   svc_lightstyle,
@@ -133,11 +128,11 @@ import {
   svc_spawnstatic,
   svc_spawnstaticsound,
   svc_stufftext,
-} from "../../core/protocol_defs.ts";
-import { qcvm } from "../../core/progs_state.ts";
-import { server_context } from "../../core/server_context.ts";
-import { host_state } from "./host_state.ts";
-import { parse_state } from "../../core/parse_state.ts";
+} from "../protocol_defs.ts";
+import { qcvm } from "../progs_state.ts";
+import { server_context } from "../server_context.ts";
+import { host_state } from "../host_state.ts";
+import { parse_state } from "../parse_state.ts";
 
 // BUILT-IN FUNCTIONS
 

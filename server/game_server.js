@@ -19,7 +19,7 @@ import {
   LOC_Init,
 } from "../src/core/common.js";
 import { Cbuf_Execute, Cbuf_Init, Cmd_Init } from "../src/core/cmd.js";
-import { Host_InitCommands } from "../src/games/quake/host_cmd.js";
+import { Host_InitCommands } from "../src/core/host_cmd.js";
 import {
   campaign,
   deathmatch,
@@ -27,11 +27,11 @@ import {
   Host_ShutdownServer,
   sv_cheats,
   sys_ticrate,
-} from "../src/games/quake/host.js";
+} from "../src/core/host.js";
 import { Cvar_RegisterVariable } from "../src/core/cvar.js";
 import { quakeGame } from "../src/games/quake/game.js";
 import { server_context } from "../src/core/server_context.ts";
-import { ca_dedicated, cls } from "../src/games/quake/client.js";
+import { ca_dedicated, cls } from "../src/core/client/client.js";
 import { Memory_Init } from "../src/core/zone.ts";
 import { PR_Init } from "../src/core/pr_edict.js";
 import {
@@ -40,10 +40,10 @@ import {
   SV_Init,
   SV_SendClientMessages,
   SV_SpawnServer,
-} from "../src/games/quake/sv_main.js";
-import { SV_Physics } from "../src/games/quake/sv_phys.js";
-import { SV_RunClients } from "../src/games/quake/sv_user.js";
-import { client_t, sv, svs } from "../src/games/quake/server.ts";
+} from "../src/core/server/sv_main.js";
+import { SV_Physics } from "../src/core/server/sv_phys.js";
+import { SV_RunClients } from "../src/core/server/sv_user.js";
+import { client_t, sv, svs } from "../src/core/server/server.ts";
 import {
   Mod_Init,
   Mod_SetLoadClientAssets,
@@ -101,7 +101,7 @@ import {
   MAX_PLAYERS_LIMIT,
 } from "./room_process_manager.ts";
 import { GD_MAPS, GD_PAK } from "./game_data.js";
-import { host_timing } from "../src/games/quake/host_state.ts";
+import { host_timing } from "../src/core/host_state.ts";
 import { com_args_state } from "../src/core/com_args_state.ts";
 
 // Server configuration

@@ -6,12 +6,12 @@ import { msg_state } from "../src/core/msg_state.ts";
 await import("../src/render/gl_rsurf.js");
 
 const { CL_ParseServerMessage } = await import(
-  "../src/games/quake/cl_parse.js"
+  "../src/core/client/cl_parse.js"
 );
-const { Host_EndGame, Host_Error } = await import("../src/games/quake/host.js");
+const { Host_EndGame, Host_Error } = await import("../src/core/host.js");
 const { Sys_Error, Sys_IsFatalError } = await import("../src/platform/sys.ts");
 await import("../src/platform/browser/sys_browser.js");
-const { cls } = await import("../src/games/quake/client.js");
+const { cls } = await import("../src/core/client/client.js");
 const net = await import("../src/core/net.js");
 const common = await import("../src/core/common.js");
 const { SND_LARGEENTITY, svc_signonnum, svc_sound } = await import(

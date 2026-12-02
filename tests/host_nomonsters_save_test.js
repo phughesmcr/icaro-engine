@@ -7,11 +7,11 @@ const common = await import("../src/core/common.js");
 const cmd = await import("../src/core/cmd.js");
 const cvar = await import("../src/core/cvar.js");
 const zone = await import("../src/core/zone.ts");
-const host_cmd = await import("../src/games/quake/host_cmd.js");
+const host_cmd = await import("../src/core/host_cmd.js");
 const { quakeGame } = await import("../src/games/quake/game.js");
 const pr_edict = await import("../src/core/pr_edict.js");
-const server = await import("../src/games/quake/server.ts");
-const client = await import("../src/games/quake/client.js");
+const server = await import("../src/core/server/server.ts");
+const client = await import("../src/core/client/client.js");
 const consolejs = await import("../src/core/console.js");
 
 function assertEqual(actual, expected, message) {

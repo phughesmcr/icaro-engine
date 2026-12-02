@@ -10,9 +10,9 @@ const bspfile = await import("../src/core/bspfile.ts");
 const { writeMap, smallMap } = await import("./synthetic_bsp.js");
 const { COM_AddPack } = await import("../src/core/pak.js");
 const { SV_HullPointContents, SV_FindTouchedLeafs } = await import(
-  "../src/games/quake/world.js"
+  "../src/core/server/world.js"
 );
-const { PM_HullPointContents } = await import("../src/games/quake/pmove.js");
+const { PM_HullPointContents } = await import("../src/core/client/pmove.js");
 const { edict_t } = await import("../src/core/progs.js");
 
 function assertEqual(actual, expected, message) {

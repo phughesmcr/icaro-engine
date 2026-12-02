@@ -14,8 +14,8 @@ import {
   PR_InitBuiltins,
   PR_InitProgsBuiltins,
   sv_customstats,
-} from "../src/games/quake/pr_cmds.js";
-import * as server from "../src/games/quake/server.ts";
+} from "../src/core/server/pr_cmds.js";
+import * as server from "../src/core/server/server.ts";
 import {
   OFS_PARM0,
   OFS_PARM1,
@@ -37,7 +37,7 @@ import {
   STRINGTEMP_LENGTH,
 } from "../src/core/progs.js";
 import { qcvm } from "../src/core/progs_state.ts";
-import { host_state } from "../src/games/quake/host_state.ts";
+import { host_state } from "../src/core/host_state.ts";
 import { TP_InitPrEdict } from "./pr_bind.js";
 
 const printed = [];

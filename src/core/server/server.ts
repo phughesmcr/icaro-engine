@@ -7,18 +7,15 @@ import {
   MAX_MODELS,
   MAX_MSGLEN,
   MAX_SOUNDS,
-} from "../../core/engine_defs.ts";
-import {
-  packet_entities_t,
-  PE_UPDATE_BACKUP,
-} from "../../core/protocol_defs.ts";
-import { sizebuf_t } from "../../core/common.js";
-import type { edict_t } from "../../core/progs.js";
-import type { model_t } from "../../core/mod_types.ts";
-import type { qsocket_t } from "../../core/net.js";
+} from "../engine_defs.ts";
+import { packet_entities_t, PE_UPDATE_BACKUP } from "../protocol_defs.ts";
+import { sizebuf_t } from "../common.js";
+import type { edict_t } from "../progs.js";
+import type { model_t } from "../mod_types.ts";
+import type { qsocket_t } from "../net.js";
 import "./progdefs.js"; // the QuakeC field layout (pr_profile)
-import { server_context } from "../../core/server_context.ts";
-import { cvar_t } from "../../core/cvar.js";
+import { server_context } from "../server_context.ts";
+import { cvar_t } from "../cvar.js";
 import { SERVER_OK } from "../../platform/trust.ts";
 import { INPUT_RegisterPort } from "../../platform/input_port.ts";
 import { HOSTHIDDEN_RegisterPort } from "../../platform/storage_port.ts";

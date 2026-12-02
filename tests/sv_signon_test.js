@@ -20,15 +20,15 @@ import {
   PRESPAWN_SIGNONMSG,
   sv,
   svs,
-} from "../src/games/quake/server.ts";
+} from "../src/core/server/server.ts";
 import {
   SIGNON_SIZE,
   SV_CheckMovevars,
   SV_ReserveSignonSpace,
   SV_SendClientMessages,
   SV_SendServerinfo,
-} from "../src/games/quake/sv_main.js";
-import { PR_InitBuiltins } from "../src/games/quake/pr_cmds.js";
+} from "../src/core/server/sv_main.js";
+import { PR_InitBuiltins } from "../src/core/server/pr_cmds.js";
 import {
   OFS_PARM0,
   OFS_PARM1,
@@ -36,7 +36,7 @@ import {
   OFS_PARM3,
 } from "../src/core/pr_comp.js";
 import { PR_SetStringsData } from "../src/core/progs.js";
-import { host_state } from "../src/games/quake/host_state.ts";
+import { host_state } from "../src/core/host_state.ts";
 import { qcvm } from "../src/core/progs_state.ts";
 import { server_context } from "../src/core/server_context.ts";
 import { quakeGame } from "../src/games/quake/game.js";

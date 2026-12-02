@@ -14,7 +14,7 @@ import {
 } from "../src/core/common.js";
 import { AngleVectors, DotProduct } from "../src/core/mathlib.ts";
 import { edict_t } from "../src/core/progs.js";
-import { SV_RecursiveHullCheck, trace_t } from "../src/games/quake/world.js";
+import { SV_RecursiveHullCheck, trace_t } from "../src/core/server/world.js";
 import {
   FL_JUMPRELEASED,
   FL_ONGROUND,
@@ -26,18 +26,18 @@ import {
   SV_CheckWater,
   sv_edgefriction,
   SV_WalkMove,
-} from "../src/games/quake/sv_phys.js";
-import { SV_ClientThink } from "../src/games/quake/sv_user.js";
-import { sv } from "../src/games/quake/server.ts";
+} from "../src/core/server/sv_phys.js";
+import { SV_ClientThink } from "../src/core/server/sv_user.js";
+import { sv } from "../src/core/server/server.ts";
 import { SV_TestState } from "./sv_test_state.js";
-import { movevars, pmove } from "../src/games/quake/pmove.js";
+import { movevars, pmove } from "../src/core/client/pmove.js";
 import {
   cl_nqpmove,
   CL_PredictUsercmd,
   player_state_t,
-} from "../src/games/quake/cl_pred.js";
-import { CL_QuantizeAngle } from "../src/games/quake/cl_input.js";
-import { host_state, host_timing } from "../src/games/quake/host_state.ts";
+} from "../src/core/client/cl_pred.js";
+import { CL_QuantizeAngle } from "../src/core/client/cl_input.js";
+import { host_state, host_timing } from "../src/core/host_state.ts";
 import { msg_state } from "../src/core/msg_state.ts";
 
 function assertNear(actual, expected, epsilon, message) {

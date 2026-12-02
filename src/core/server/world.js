@@ -5,20 +5,20 @@
 // line of sight checks trace->crosscontent, but bullets don't
 
 import { Sys_Error } from "../../platform/sys.ts";
-import { server_context } from "../../core/server_context.ts";
+import { server_context } from "../server_context.ts";
 import {
   ClearLink,
   Con_DPrintf,
   InsertLinkBefore,
   link_t,
   RemoveLink,
-} from "../../core/common.js";
+} from "../common.js";
 import {
   BoxOnPlaneSide,
   VectorAdd,
   VectorCopy,
   VectorSubtract,
-} from "../../core/mathlib.ts";
+} from "../mathlib.ts";
 import {
   FL_ITEM,
   FL_MONSTER,
@@ -34,11 +34,11 @@ import {
   CONTENTS_EMPTY,
   CONTENTS_SOLID,
   CONTENTS_WATER,
-} from "../../core/bspfile.ts";
-import { MAX_EDICTS } from "../../core/engine_defs.ts";
-import { PR_ExecuteProgram } from "../../core/pr_exec.js";
-import { EDICT_TO_PROG, PROG_TO_EDICT } from "../../core/progs.js";
-import { qcvm } from "../../core/progs_state.ts";
+} from "../bspfile.ts";
+import { MAX_EDICTS } from "../engine_defs.ts";
+import { PR_ExecuteProgram } from "../pr_exec.js";
+import { EDICT_TO_PROG, PROG_TO_EDICT } from "../progs.js";
+import { qcvm } from "../progs_state.ts";
 
 // Pre-allocated scratch vectors for SV_RecursiveHullCheck (indexed by recursion depth).
 // Grow this pool on demand because valid BSP hulls can be deeper than the common case.

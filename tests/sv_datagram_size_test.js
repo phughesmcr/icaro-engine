@@ -10,8 +10,8 @@ import {
   MAX_MSGLEN,
 } from "../src/games/quake/quakedef.js";
 import { NET_MAXMESSAGE, qsocket_t } from "../src/core/net.js";
-import "../src/games/quake/server.ts";
-import { SV_ClientDatagramSize } from "../src/games/quake/sv_main.js";
+import "../src/core/server/server.ts";
+import { SV_ClientDatagramSize } from "../src/core/server/sv_main.js";
 import { LOOP_QUEUE_BYTES } from "../src/core/net_loop.js"; // after sv_main.js: TDZ
 
 function assertEqual(actual, expected, message) {
