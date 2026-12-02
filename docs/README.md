@@ -1,12 +1,14 @@
 # docs
 
 Design notes, reviews and research. Most are snapshots taken at a past revision:
-check their claims against the code before relying on them. Each PR updates the
-status sections its change makes stale (see AGENTS.md, Git workflow). Their
-`src/` paths were moved to the layered layout (#341, #352–#370) at `a04d782`;
-line numbers quoted with them weren't rechecked, except where a doc says so.
+check their claims against the code before relying on them. Their status
+sections are updated from the notes in `changes/` (see its README). Their `src/`
+paths were moved to the layered layout (#341, #352–#370) at `a04d782`; line
+numbers quoted with them weren't rechecked, except where a doc says so.
 
 - `vision.md`: the project's goals and direction. Kept current, not a snapshot.
+- `changes/`: change notes, one per PR branch, waiting to be folded into the
+  status sections below; its README says what counts as a status section.
 - `audit/`: the November 2026 audit against `vision.md`: runtime and standard
   compatibility, rendering, multiplayer security and architecture.
   `audit/README.md` has the decisions, the roadmap and a status section saying
