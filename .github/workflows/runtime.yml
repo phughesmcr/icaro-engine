@@ -1,0 +1,95 @@
+name: Runtime checks
+
+# The browser smoke test and the game-room image check. They take minutes and
+# can't be affected by a change that only touches docs, Markdown or Claude
+# Code's project files, so those changes skip this workflow (a PR's changes
+# must all match for it to be skipped). ci.yml runs on every change.
+on:
+  pull_request:
+    branches: [dev, main]
+    paths-ignore: ["docs/**", "**.md", ".claude/**"]
+  push:
+    branches: [dev, main]
+    paths-ignore: ["docs/**", "**.md", ".claude/**"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: runtime-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Browser smoke test (tools/browser/smoke.js): headless Chromium from
+  # Playwright loads LibreQuake maps from the Vite dev server, changes map and
+  # turns fog on and off, and fails on any console error, page error or
+  # WebGPU validation error. The runner has no GPU, so both backends run on
+  # SwiftShader (SWIFTSHADER=1 in tools/browser/lib.js).
+  browser-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version-file: .tool-versions
+          cache: true
+
+      # The same cached LibreQuake zip as the check job (ci.yml)
+      - name: LibreQuake pin
+        id: librequake
+        run: |
+          sha256=$(deno run --no-prompt tools/fetch_data.js --print-sha)
+          echo "sha256=$sha256" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: static/librequake/v0.09-beta/full.zip
+          key: librequake-${{ steps.librequake.outputs.sha256 }}
+
+      - name: Fetch LibreQuake
+        run: deno task fetch-data
+
+      # package-lock.json pins Vite and Playwright
+      - name: Install Node packages
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      # The full Chromium (the smoke test runs its new headless mode). The
+      # runner image already has the system libraries Chromium needs (it ships
+      # Google Chrome); --with-deps fetched them again from apt, which took
+      # 14 s to 5 min depending on the mirror.
+      - name: Install Chromium
+        run: npx playwright install --no-shell chromium
+
+      # Both backends; on SwiftShader WebGPU gets a real (software) adapter,
+      # and a fallback to WebGL2 fails the run
+      - name: Browser smoke test
+        run: deno task smoke
+        env:
+          SWIFTSHADER: "1"
+
+      - name: Upload failure screenshots
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: browser-smoke
+          path: tools/browser/out/
+          if-no-files-found: ignore
+
+  # The game-room image (server/Dockerfile) must hold no .pak but the two of
+  # LibreQuake that it fetches itself while building (so it needs no cached
+  # zip): registered and rerelease data must never reach an image. Docker is
+  # preinstalled on the runner. Nothing is pushed.
+  container-image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check the game-room image
+        run: sh tools/check_container_image.sh

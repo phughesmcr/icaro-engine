@@ -3,9 +3,17 @@
   "configurations": [
     {
       "name": "static",
-      "runtimeExecutable": "deno",
-      "runtimeArgs": ["task", "serve"],
-      "port": 8137
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "node_modules/vite/bin/vite.js",
+        "--host",
+        "127.0.0.1",
+        "--port",
+        "8137",
+        "--strictPort"
+      ],
+      "port": 8137,
+      "autoPort": true
     },
     {
       "name": "lobby",
