@@ -122,14 +122,14 @@ function background(image) {
       image.set(x, y, c);
     }
   }
-  image.rect(6, 6, w - 12, 1, 195);
-  image.rect(6, h - 7, w - 12, 1, 195);
-  image.rect(6, 6, 1, h - 12, 195);
-  image.rect(w - 7, 6, 1, h - 12, 195);
-  image.rect(8, 8, w - 16, 1, 38);
-  image.rect(8, h - 9, w - 16, 1, 33);
-  image.rect(8, 8, 1, h - 16, 38);
-  image.rect(w - 9, 8, 1, h - 16, 33);
+  image.fill(6, 6, w - 12, 1, 195);
+  image.fill(6, h - 7, w - 12, 1, 195);
+  image.fill(6, 6, 1, h - 12, 195);
+  image.fill(w - 7, 6, 1, h - 12, 195);
+  image.fill(8, 8, w - 16, 1, 38);
+  image.fill(8, h - 9, w - 16, 1, 33);
+  image.fill(8, 8, 1, h - 16, 38);
+  image.fill(w - 9, 8, 1, h - 16, 33);
 }
 
 /** The six pages: an array of { name, data } ("gfx/help0.lmp"...) */
@@ -161,7 +161,7 @@ export function Help_Build(glyphs, conchars) {
       }
     }
     const rule = Text_Width(glyphs, heading, 3) + 24;
-    image.rect(160 - (rule >> 1), 50, rule, 1, 195);
+    image.fill(160 - (rule >> 1), 50, rule, 1, 195);
 
     let y = 64;
     for (const line of lines) {

@@ -183,7 +183,15 @@ Deno.test("base: the pak holds the core files", () => {
     "gfx/palette.lmp",
     "quake.rc",
   ];
-  assertEqual(names.join(","), want.join(","), "directory, sorted");
+  // plus the loose menu, screen and help pictures (base_menus_test.js lists
+  // them all): they are the only other files, and all under gfx/
+  const core = names.filter((n) => want.includes(n));
+  assertEqual(core.join(","), want.join(","), "core files, sorted");
+  for (const n of names) {
+    if (want.includes(n)) continue;
+    assertEqual(/^gfx\/[a-z0-9_]+\.lmp$/.test(n), true, "extra file " + n);
+  }
+  assertEqual(names.length, want.length + 29 + 6 + 6, "directory size");
   for (const name of BASE_COPIED_FILES) {
     assertEqual(names.includes(name), true, name);
   }

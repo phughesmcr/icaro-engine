@@ -82,7 +82,7 @@ function menudot(frame) {
     return 192 + (t < 0 ? 0 : t > 7 ? 7 : t) + (x < 8 ? 0 : 1);
   });
   // the coin's edge shows as a darker core while it is thin
-  if (frame === 3) image.rect(7, 5, 2, 10, 197);
+  if (frame === 3) image.fill(7, 5, 2, 10, 197);
   return Qpic_Make(image);
 }
 
@@ -165,10 +165,10 @@ function qplaque(glyphs) {
     return Dither(x, y, 34, 35, 3 + (y >> 4));
   });
   mark(image, 0, 8, 1);
-  image.rect(5, 28, 22, 1, 195);
-  image.rect(5, 30, 22, 1, 38);
-  image.rect(5, 124, 22, 1, 38);
-  image.rect(5, 126, 22, 1, 195);
+  image.fill(5, 28, 22, 1, 195);
+  image.fill(5, 30, 22, 1, 38);
+  image.fill(5, 124, 22, 1, 38);
+  image.fill(5, 126, 22, 1, 195);
   // I C A R O, one letter a row of 16
   const letters = "ICARO";
   const text = Text_Pic(glyphs, letters.split(""), 32, 80, 16, {
@@ -262,10 +262,10 @@ function menuplyr() {
   };
   image.shape((x, y) => y >= 38 && y < 52 && x >= 14 && x < 23, pants);
   image.shape((x, y) => y >= 38 && y < 52 && x >= 25 && x < 34, pants);
-  image.rect(12, 51, 11, 4, 4); // boots
-  image.rect(25, 51, 11, 4, 4);
-  image.rect(12, 51, 11, 1, 9);
-  image.rect(25, 51, 11, 1, 9);
+  image.fill(12, 51, 11, 4, 4); // boots
+  image.fill(25, 51, 11, 4, 4);
+  image.fill(12, 51, 11, 1, 9);
+  image.fill(25, 51, 11, 1, 9);
   // the torso and arms (the shirt range, 16-31)
   const shirt = (x, y) => {
     const s = Math.floor((x - 9) * 11 / 30);
@@ -280,8 +280,8 @@ function menuplyr() {
     (x, y) => inPolygon(x, y, [33, 17, 40, 19, 39, 34, 34, 33]),
     shirt,
   );
-  image.rect(13, 36, 22, 3, 3); // belt
-  image.rect(22, 36, 4, 3, 111);
+  image.fill(13, 36, 22, 3, 3); // belt
+  image.fill(22, 36, 4, 3, 111);
   // hands
   image.shape((x, y) => inCircle(x, y, 9.5, 36, 2.6), () => 121);
   image.shape((x, y) => inCircle(x, y, 38.5, 36, 2.6), () => 121);
@@ -293,7 +293,7 @@ function menuplyr() {
       return 125 - Math.floor((x - 17) * 5 / 14);
     },
   );
-  image.rect(17, 8, 15, 1, 84);
+  image.fill(17, 8, 15, 1, 84);
   for (const lx of [20.6, 27.4]) {
     image.shape((x, y) => inCircle(x, y, lx, 11, 3), () => 4);
     image.shape(
@@ -303,7 +303,7 @@ function menuplyr() {
   }
   image.set(19, 10, 245);
   image.set(26, 10, 245);
-  image.rect(21, 15, 6, 1, 66);
+  image.fill(21, 15, 6, 1, 66);
   image.set(20, 14, 66);
   image.set(27, 14, 66);
   outlined(image, 1);

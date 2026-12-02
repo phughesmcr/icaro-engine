@@ -1,9 +1,9 @@
-// Icaro's base pak alone (docs/base-content.md, steps 1-2): a headless client
+// Icaro's base pak alone (docs/base-content.md, steps 1-3): a headless client
 // boots on it and reaches the console, with no LibreQuake or id data. Tier 1
-// (pop-less pak, palette, colormap, gfx.wad, conchars, conback, quake.rc) and
-// the 2D lumps of step 2 (disc, backtile, net, turtle) must load with nothing
-// missing. What still is missing is named exactly below and removed as steps 3
-// and 4 add it; any other warning or Sys_Error fails.
+// (pop-less pak, palette, colormap, gfx.wad, conchars, conback, quake.rc), the
+// 2D lumps of step 2 (disc, backtile, net, turtle) and the pictures of step 3
+// (the HUD Sbar_Init loads) must load with nothing missing: any warning or
+// Sys_Error fails. Sounds are step 4 and are not exercised here.
 
 import { fileURLToPath } from "node:url";
 import { headless_frame, headless_init } from "../server/headless_host.js";
@@ -26,55 +26,6 @@ function assertEqual(actual, expected, message) {
       }`,
     );
   }
-}
-
-/**
- * The gfx.wad lumps Sbar_Init (src/games/quake/sbar.ts) loads at boot, which
- * step 3 ("Menus and HUD") adds. Until then each is reported once as a
- * Sys_Error ("W_GetLumpinfo: <name> not found") and once as a console line
- * ("Draw_PicFromWad: <name> not found"). Step 3 empties this list.
- */
-function pendingHudLumps() {
-  const names = [];
-  for (let i = 0; i < 10; i++) names.push("num_" + i, "anum_" + i);
-  names.push("num_minus", "anum_minus", "num_colon", "num_slash");
-  const weapons = [
-    "shotgun",
-    "sshotgun",
-    "nailgun",
-    "snailgun",
-    "rlaunch",
-    "srlaunch",
-    "lightng",
-  ];
-  for (
-    const prefix of ["inv", "inv2", "inva1", "inva2", "inva3", "inva4", "inva5"]
-  ) {
-    for (const w of weapons) names.push(prefix + "_" + w);
-  }
-  names.push(
-    "sb_shells",
-    "sb_nails",
-    "sb_rocket",
-    "sb_cells",
-    "sb_armor1",
-    "sb_armor2",
-    "sb_armor3",
-    "sb_key1",
-    "sb_key2",
-    "sb_invis",
-    "sb_invuln",
-    "sb_suit",
-    "sb_quad",
-    "sb_sigil1",
-    "sb_sigil2",
-    "sb_sigil3",
-    "sb_sigil4",
-  );
-  for (let i = 1; i <= 5; i++) names.push("face" + i, "face_p" + i);
-  names.push("face_invis", "face_invul2", "face_inv2", "face_quad");
-  names.push("sbar", "ibar", "scorebar");
-  return names;
 }
 
 // Lines that name a problem, in the engine's own words
@@ -125,36 +76,45 @@ Deno.test("base boot: the capture is live", () => {
   assertEqual(con_state.con_initialized, true, "the console is up");
 });
 
-Deno.test("base boot: tiers 1 and 2 load with nothing missing but the named HUD lumps", () => {
-  const pending = pendingHudLumps();
-  assertEqual(pending.length, 107, "pending lumps");
+Deno.test("base boot: tiers 1 to 3 load with nothing missing", () => {
+  assertEqual(sysErrors.join("\n"), "", "Sys_Errors");
 
-  const fromSys = sysErrors.map((e) => {
-    const m = /^W_GetLumpinfo: (\S+) not found$/.exec(e);
-    if (m === null) throw new Error("unexpected Sys_Error: " + e);
-    return m[1];
-  });
-  assertEqual(
-    fromSys.slice().sort().join(" "),
-    pending.slice().sort().join(" "),
-    "Sys_Errors are exactly the pending HUD lumps",
-  );
-
-  const fromLines = [];
+  const problems = [];
   for (const line of lines) {
     if (
       PROBLEM.test(line) === false || HEADLESS_ONLY.test(line) ||
       PLAYER_FILES.test(line)
     ) continue;
-    const m = /^Draw_PicFromWad: (\S+) not found\n$/.exec(line);
-    if (m === null) throw new Error("unexpected console line: " + line);
-    fromLines.push(m[1]);
+    problems.push(line);
   }
-  assertEqual(
-    fromLines.sort().join(" "),
-    pending.slice().sort().join(" "),
-    "console warnings are exactly the pending HUD lumps",
-  );
+  assertEqual(problems.join(""), "", "console warnings");
+});
+
+Deno.test("base boot: the HUD lumps are there with the engine's sizes", () => {
+  const sizes = {
+    sbar: [320, 24],
+    ibar: [320, 24],
+    scorebar: [320, 24],
+    num_0: [24, 24],
+    num_minus: [24, 24],
+    anum_9: [24, 24],
+    face1: [24, 24],
+    face_p5: [24, 24],
+    face_quad: [24, 24],
+    sb_armor3: [24, 24],
+    sb_shells: [24, 24],
+    inv_shotgun: [24, 16],
+    inva5_rlaunch: [24, 16],
+    inv2_lightng: [48, 16],
+    sb_key1: [16, 16],
+    sb_quad: [16, 16],
+    sb_sigil4: [8, 16],
+  };
+  for (const [name, [w, h]] of Object.entries(sizes)) {
+    const pic = Draw_PicFromWad(name);
+    if (pic === null) throw new Error(name + " did not load");
+    assertEqual(pic.width + "x" + pic.height, w + "x" + h, name);
+  }
 });
 
 Deno.test("base boot: the lumps of step 2 are there and have the engine's shapes", () => {

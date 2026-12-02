@@ -72,6 +72,7 @@ function glyphText(code, rows, label = "") {
 // The committed source, and all of it, as a Map of codes to rows
 const sources = Base_ReadSources(BASE_DIR);
 const GLYPH_TEXT = new TextDecoder().decode(sources.get("fonts/small.glyphs"));
+const PALETTE = sources.get("gfx/palette.lmp");
 
 Deno.test("glyphs: a grid parses to its bits, in decimal or hex, with a label", () => {
   const text = "; a comment\n\n" + glyphText("0x41", A_ROWS, "A") +
@@ -448,13 +449,13 @@ function qpic(bytes) {
   return { width, height, data: bytes.subarray(8) };
 }
 
-Deno.test("gfx: gfx.wad holds exactly conchars and the four pics, with the engine's sizes", () => {
-  const gfx = Gfx_Build(GLYPH_TEXT);
-  assertEqual(
-    entryNames(gfx.wad).join(),
-    "backtile,conchars,disc,net,turtle",
-    "lumps",
-  );
+Deno.test("gfx: gfx.wad holds conchars and the four pics, with the engine's sizes", () => {
+  const gfx = Gfx_Build(GLYPH_TEXT, PALETTE);
+  // the HUD lumps of step 3 are in it too (base_menus_test.js)
+  const names = entryNames(gfx.wad);
+  for (const name of ["backtile", "conchars", "disc", "net", "turtle"]) {
+    assertEqual(names.includes(name), true, name + " is in gfx.wad");
+  }
   W_LoadWadFile(gfx.wad.slice().buffer);
   assertEqual(W_GetLumpinfo("conchars").size, 16384, "conchars");
 
@@ -472,18 +473,15 @@ Deno.test("gfx: gfx.wad holds exactly conchars and the four pics, with the engin
     assertEqual(new Set(pic.data).size > 2, true, name + " has detail");
   }
 
-  assertEqual(
-    gfx.lmps.map((l) => l.name).join(),
-    "gfx/conback.lmp",
-    "loose files",
-  );
+  // the menu, screen and help pictures follow it (base_menus_test.js)
+  assertEqual(gfx.lmps[0].name, "gfx/conback.lmp", "first loose file");
   const conback = qpic(gfx.lmps[0].data);
   assertEqual(conback.width + "x" + conback.height, "320x200", "conback");
   assertEqual(conback.data.includes(255), false, "conback is opaque");
 });
 
 Deno.test("gfx: the pics use transparency where they should", () => {
-  const gfx = Gfx_Build(GLYPH_TEXT);
+  const gfx = Gfx_Build(GLYPH_TEXT, PALETTE);
   W_LoadWadFile(gfx.wad.slice().buffer);
   const pic = (name) => {
     const v = W_GetLumpName(name);
@@ -515,8 +513,8 @@ Deno.test("gfx: the pics use transparency where they should", () => {
 });
 
 Deno.test("gfx: two builds are byte-identical", () => {
-  const a = Gfx_Build(GLYPH_TEXT);
-  const b = Gfx_Build(GLYPH_TEXT);
+  const a = Gfx_Build(GLYPH_TEXT, PALETTE);
+  const b = Gfx_Build(GLYPH_TEXT, PALETTE);
   assertEqual(sameBytes(a.wad, b.wad), true, "gfx.wad");
   assertEqual(sameBytes(a.conchars, b.conchars), true, "conchars");
   assertEqual(sameBytes(a.lmps[0].data, b.lmps[0].data), true, "conback");
@@ -566,11 +564,26 @@ Deno.test("png: Png_Encode writes a valid PNG", async () => {
   assertEqual(sameBytes(raw.slice(14, 26), rgb.slice(12, 24)), true, "row 1");
 });
 
-Deno.test("png: Render_Art renders conchars, conback and the pics", async () => {
+Deno.test("png: Render_Art renders every picture sheet", async () => {
   const files = await Render_Art(sources);
   assertEqual(
     Object.keys(files).sort().join(),
-    "conback.png,conchars.png,pics.png",
+    [
+      "conback.png",
+      "conchars.png",
+      "faces.png",
+      "help0.png",
+      "help1.png",
+      "help2.png",
+      "help3.png",
+      "help4.png",
+      "help5.png",
+      "hud-bars.png",
+      "hud-icons.png",
+      "hud-numbers.png",
+      "menus.png",
+      "pics.png",
+    ].join(),
     "files",
   );
   const dims = (png) => {

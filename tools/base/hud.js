@@ -145,9 +145,9 @@ function barBackground(image) {
       image.set(x, y, c);
     }
   }
-  image.rect(0, 0, image.width, 1, 45); // the lit top edge
-  image.rect(0, 1, image.width, 1, 41);
-  image.rect(0, image.height - 1, image.width, 1, 32);
+  image.fill(0, 0, image.width, 1, 45); // the lit top edge
+  image.fill(0, 1, image.width, 1, 41);
+  image.fill(0, image.height - 1, image.width, 1, 32);
 }
 
 /** A sunk panel: dark inside, dark top and left edges, a lit bottom and right */
@@ -157,10 +157,10 @@ function sunk(image, x, y, w, h) {
       image.set(x + i, y + j, Dither(i + x, j + y, 32, 33, 6));
     }
   }
-  image.rect(x, y, w, 1, 32);
-  image.rect(x, y, 1, h, 32);
-  image.rect(x, y + h - 1, w, 1, 39);
-  image.rect(x + w - 1, y, 1, h, 39);
+  image.fill(x, y, w, 1, 32);
+  image.fill(x, y, 1, h, 32);
+  image.fill(x, y + h - 1, w, 1, 39);
+  image.fill(x + w - 1, y, 1, h, 39);
 }
 
 /** A small gold diamond */
@@ -183,9 +183,9 @@ function sbarLump() {
   sunk(image, 137, 1, 73, 23); // health: number at 136
   sunk(image, 223, 1, 97, 23); // ammo: icon at 224, number at 248
   // the face's frame (the face is drawn over 112-136)
-  image.rect(110, 2, 1, 22, 32);
-  image.rect(111, 2, 1, 22, 39);
-  image.rect(136, 2, 1, 22, 32);
+  image.fill(110, 2, 1, 22, 32);
+  image.fill(111, 2, 1, 22, 39);
+  image.fill(136, 2, 1, 22, 32);
   diamond(image, 104, 12);
   diamond(image, 216, 12);
   return Qpic_Make(image);
@@ -195,26 +195,26 @@ function sbarLump() {
 function miniAmmo(image, i, x) {
   switch (i) {
     case 0: // shells
-      image.rect(x, 2, 3, 4, 231);
-      image.rect(x, 5, 3, 2, 109);
-      image.rect(x + 4, 2, 3, 4, 231);
-      image.rect(x + 4, 5, 3, 2, 109);
+      image.fill(x, 2, 3, 4, 231);
+      image.fill(x, 5, 3, 2, 109);
+      image.fill(x + 4, 2, 3, 4, 231);
+      image.fill(x + 4, 5, 3, 2, 109);
       break;
     case 1: // nails
       for (let k = 0; k < 3; k++) {
-        image.rect(x + k * 3, 2, 1, 5, 12);
-        image.rect(x + k * 3 - 1, 2, 3, 1, 15);
+        image.fill(x + k * 3, 2, 1, 5, 12);
+        image.fill(x + k * 3 - 1, 2, 3, 1, 15);
       }
       break;
     case 2: // rockets
-      image.rect(x + 2, 3, 3, 4, 9);
-      image.rect(x + 3, 1, 1, 2, 233);
-      image.rect(x + 1, 6, 5, 1, 233);
+      image.fill(x + 2, 3, 3, 4, 9);
+      image.fill(x + 3, 1, 1, 2, 233);
+      image.fill(x + 1, 6, 5, 1, 233);
       break;
     default: // cells
-      image.rect(x + 1, 2, 5, 5, 211);
-      image.rect(x + 2, 1, 3, 1, 193);
-      image.rect(x + 3, 3, 1, 3, 111);
+      image.fill(x + 1, 2, 5, 5, 211);
+      image.fill(x + 2, 1, 3, 1, 193);
+      image.fill(x + 3, 3, 1, 3, 111);
   }
 }
 
@@ -325,8 +325,8 @@ function faceImage(level, pain) {
       y > 4,
     () => 17,
   );
-  image.rect(cx - 7, 9, 15, 1, 19); // the cap's band
-  image.rect(cx - 7, 10, 15, 1, 20);
+  image.fill(cx - 7, 9, 15, 1, 19); // the cap's band
+  image.fill(cx - 7, 10, 15, 1, 20);
   image.set(cx - 1, 6, 111); // Icaro's sun on the cap
   image.set(cx, 6, 111);
   image.set(cx - 1, 7, 109);
@@ -354,26 +354,27 @@ function faceImage(level, pain) {
   // the mouth, by health level (and open when hurt)
   const mouth = 66;
   if (pain) {
-    image.rect(cx - 2, 18, 5, 3, 1);
-    image.rect(cx - 1, 20, 3, 1, 249);
+    const m = level === 0 ? 2 : 1;
+    image.fill(cx - m, 18, 2 * m + 1, 3, 1);
+    image.fill(cx - m + 1, 20, 2 * m - 1, 1, 249);
   } else if (level === 0) {
     image.set(cx - 3, 18, mouth);
-    image.rect(cx - 2, 19, 5, 1, mouth);
+    image.fill(cx - 2, 19, 5, 1, mouth);
     image.set(cx + 3, 18, mouth);
   } else if (level === 1) {
-    image.rect(cx - 3, 19, 7, 1, mouth);
+    image.fill(cx - 3, 19, 7, 1, mouth);
   } else if (level === 2) {
-    image.rect(cx - 2, 19, 5, 1, mouth);
+    image.fill(cx - 2, 19, 5, 1, mouth);
     image.set(cx - 3, 20, mouth);
     image.set(cx + 3, 20, mouth);
   } else if (level === 3) {
-    image.rect(cx - 3, 19, 7, 2, 1);
-    image.rect(cx - 2, 19, 5, 1, 12);
+    image.fill(cx - 3, 19, 7, 2, 1);
+    image.fill(cx - 2, 19, 5, 1, 12);
   } else {
-    image.rect(cx - 3, 18, 7, 3, 1);
-    image.rect(cx - 2, 18, 1, 1, 12);
-    image.rect(cx, 18, 1, 1, 12);
-    image.rect(cx + 2, 18, 1, 1, 12);
+    image.fill(cx - 3, 18, 7, 3, 1);
+    image.fill(cx - 2, 18, 1, 1, 12);
+    image.fill(cx, 18, 1, 1, 12);
+    image.fill(cx + 2, 18, 1, 1, 12);
   }
 
   // damage: a scratch, a bruise, blood, cracked lenses
@@ -389,29 +390,28 @@ function faceImage(level, pain) {
       image.set(cx + 5 - k, 10 + k, 254); // a cracked right lens
       image.set(cx - 7 + k, 14 - k, 254); // and the left
     }
-    image.rect(cx + 2, 19, 1, 3, 249);
-    image.rect(cx + 5, 17, 2, 2, 248);
+    image.fill(cx + 2, 19, 1, 3, 249);
+    image.fill(cx + 5, 17, 2, 2, 248);
   }
   return image;
 }
 
-/** The face, as a ghost: only the edges, in a checkerboard of dashes */
+/** The face, as a hologram: scanlines of the figure with bright edges */
 function ghost(image) {
   const out = new Image(24, 24, 0);
+  const inFace = (x, y) => {
+    if (x < 0 || y < 0 || x >= 24 || y >= 24) return false;
+    return image.get(x, y) !== Dither(x, y, 33, 34, 5 + (y >> 2));
+  };
   for (let y = 0; y < 24; y++) {
     for (let x = 0; x < 24; x++) {
-      out.set(x, y, Dither(x, y, 33, 34, 5 + (y >> 2)));
-    }
-  }
-  for (let y = 1; y < 23; y++) {
-    for (let x = 1; x < 23; x++) {
-      const c = image.get(x, y);
-      if (
-        image.get(x + 1, y) !== c || image.get(x, y + 1) !== c ||
-        image.get(x - 1, y) !== c || image.get(x, y - 1) !== c
-      ) {
-        if (((x + y) & 1) === 0) out.set(x, y, 10);
+      let c = Dither(x, y, 33, 34, 5 + (y >> 2));
+      if (inFace(x, y)) {
+        const edge = !inFace(x - 1, y) || !inFace(x + 1, y) ||
+          !inFace(x, y - 1) || !inFace(x, y + 1);
+        c = edge ? 15 : (y & 1) === 0 ? 11 : 5;
       }
+      out.set(x, y, c);
     }
   }
   return out;
