@@ -77,6 +77,10 @@ export interface WebMCP_Document {
   readonly modelContext?: WebMCP_ModelContext | null;
 }
 
+// The WebMCP draft (W3C Web Machine Learning Community Group,
+// https://webmachinelearning.github.io/webmcp/) adds document.modelContext;
+// TypeScript's DOM lib doesn't have it yet. Optional and readonly, declared
+// only here, the one file that reads it.
 declare global {
   interface Document {
     /** WebMCP (Chrome 152+), not yet in TypeScript's DOM lib */
