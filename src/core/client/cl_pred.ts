@@ -1,9 +1,9 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: QuakeWorld/client/cl_pred.c
 // Client-side prediction for smooth movement with low server tick rates
 
 import { SERVER_OK } from "../../platform/trust.ts";
 import { VectorCopy } from "../mathlib.ts";
+import type { Vec3Read } from "../mathlib.ts";
 import { Q_atof } from "../common.ts";
 import { Cvar_RegisterVariable, cvar_t } from "../cvar.ts";
 import { Cmd_AddCommand, Cmd_Argc, Cmd_Argv } from "../cmd.ts";
@@ -21,6 +21,7 @@ import {
   pmove,
   Pmove_Init,
 } from "./pmove.ts";
+import type { pm_usercmd_t } from "./pmove.ts";
 import { CONTENTS_EMPTY } from "../bspfile.ts";
 import { cl, cl_entities, packet_entities_t } from "./client.ts";
 import { STAT_HEALTH } from "../engine_defs.ts";
@@ -47,7 +48,7 @@ const _xrAimAngles = new Float32Array(3);
  * The angle the server gets back from MSG_WriteAngle16 / MSG_ReadAngle16
  * in clc_move: truncated to 1/65536 of a turn, as a signed short.
  */
-export function CL_QuantizeAngle(f) {
+export function CL_QuantizeAngle(f: number): number {
   let s = ((f * 65536 / 360) | 0) & 65535;
   if (s > 32767) {
     s -= 65536;
@@ -60,7 +61,7 @@ export function CL_QuantizeAngle(f) {
  * aim, so weapons fire where it points. The server also moves the player
  * along them, so prediction must use the same ones (IN-3).
  */
-export function CL_MoveAngles() {
+export function CL_MoveAngles(): Float32Array {
   if (isXRActive() && XR_GetAimAngles(_xrAimAngles)) {
     return _xrAimAngles;
   }
@@ -80,8 +81,31 @@ export const cl_nqpmove = new cvar_t("cl_nqpmove", "1");
 export const PF_DEAD = 1 << 9; // Don't block movement any more
 export const PF_GIB = 1 << 10; // Offset the view height differently
 
+/** QW usercmd_t as svc_playerinfo carries it: pmove's fields and the impulse */
+export interface player_usercmd_t extends pm_usercmd_t {
+  impulse: number;
+}
+
 // Predicted player structure (for other players)
 class predicted_player_t {
+  declare active: boolean;
+  declare origin: Float32Array;
+  declare velocity: Float32Array;
+  declare state_origin: Float32Array;
+  declare state_velocity: Float32Array;
+  declare angles: Float32Array;
+  declare modelindex: number;
+  declare msgtime: number;
+  declare frame: number;
+  declare flags: number;
+  declare skin: number;
+  declare effects: number;
+  declare weaponframe: number;
+  declare alpha: number;
+  declare msec: number;
+  declare serverSequence: number;
+  declare cmd: player_usercmd_t;
+
   constructor() {
     this.active = false;
     this.origin = new Float32Array(3); // Predicted origin (output, for rendering)
@@ -116,7 +140,7 @@ class predicted_player_t {
 
 // Array of predicted players (indices 1-maxclients are players)
 const MAX_CLIENTS = 16;
-const predicted_players = [];
+const predicted_players: predicted_player_t[] = [];
 for (let i = 0; i < MAX_CLIENTS; i++) {
   predicted_players.push(new predicted_player_t());
 }
@@ -127,6 +151,20 @@ const UPDATE_MASK = UPDATE_BACKUP - 1;
 
 // Player state for prediction
 export class player_state_t {
+  declare origin: Float32Array;
+  declare velocity: Float32Array;
+  declare viewangles: Float32Array;
+  declare onground: boolean;
+  declare oldbuttons: number;
+  declare waterjumptime: number;
+  declare weaponframe: number;
+  declare waterlevel: number;
+  declare watertype: number;
+  declare roll: number;
+  declare movedir: Float32Array;
+  declare teleporttime: number;
+  declare punchangle: Float32Array;
+
   constructor() {
     this.origin = new Float32Array(3);
     this.velocity = new Float32Array(3);
@@ -144,7 +182,7 @@ export class player_state_t {
     this.punchangle = new Float32Array(3);
   }
 
-  copyFrom(other) {
+  copyFrom(other: player_state_t) {
     VectorCopy(other.origin, this.origin);
     VectorCopy(other.velocity, this.velocity);
     VectorCopy(other.viewangles, this.viewangles);
@@ -179,6 +217,13 @@ export class player_state_t {
 
 // Frame structure - stores command and resulting state for prediction
 export class frame_t {
+  declare cmd: pm_usercmd_t;
+  declare sequence: number;
+  declare netsequence: number;
+  declare senttime: number;
+  declare receivedtime: number;
+  declare playerstate: player_state_t;
+
   constructor() {
     this.cmd = {
       msec: 0,
@@ -199,6 +244,10 @@ export class frame_t {
 // Entity frame structure - stores packet entity snapshots from server
 // Separate from prediction frames because they use different sequence namespaces
 class entity_frame_t {
+  declare packet_entities: packet_entities_t;
+  declare invalid: boolean;
+  declare server_sequence: number;
+
   constructor() {
     this.packet_entities = new packet_entities_t();
     this.invalid = false; // set if parse error
@@ -207,13 +256,13 @@ class entity_frame_t {
 }
 
 // Prediction frame buffer (indexed by client outgoing_sequence)
-const frames = [];
+const frames: frame_t[] = [];
 for (let i = 0; i < UPDATE_BACKUP; i++) {
   frames.push(new frame_t());
 }
 
 // Entity frame buffer (indexed by server_sequence)
-const entity_frames = [];
+const entity_frames: entity_frame_t[] = [];
 for (let i = 0; i < UPDATE_BACKUP; i++) {
   entity_frames.push(new entity_frame_t());
 }
@@ -245,7 +294,7 @@ let cl_last_ping_request = 0;
 let cl_predtime = 0;
 
 /** Called when we receive server updates to estimate latency */
-export function CL_SetLatency(latency) {
+export function CL_SetLatency(latency: number) {
   cls_latency = latency;
 }
 
@@ -266,7 +315,7 @@ export function CL_GetIncomingSequence() {
  * Called when we receive valid entity/player data from server.
  * Set to 0 to invalidate (e.g., on error or disconnect).
  */
-export function CL_SetValidSequence(seq) {
+export function CL_SetValidSequence(seq: number) {
   validsequence = seq;
 }
 
@@ -276,7 +325,7 @@ export function CL_GetValidSequence() {
 }
 
 /** Access the prediction frame buffer (indexed by client outgoing_sequence). */
-export function CL_GetFrame(seq) {
+export function CL_GetFrame(seq: number): frame_t {
   return frames[seq & UPDATE_MASK];
 }
 
@@ -284,7 +333,7 @@ export function CL_GetFrame(seq) {
  * Access the entity frame buffer (indexed by server_sequence).
  * Separate from prediction frames to avoid namespace conflicts.
  */
-export function CL_GetEntityFrame(seq) {
+export function CL_GetEntityFrame(seq: number): entity_frame_t {
   return entity_frames[seq & UPDATE_MASK];
 }
 
@@ -294,12 +343,12 @@ export function CL_GetEntityFrame(seq) {
 export function CL_GetServerSequence() {
   return server_sequence;
 }
-export function CL_SetServerSequence(seq) {
+export function CL_SetServerSequence(seq: number) {
   server_sequence = seq;
 }
 
 /** Called when server acknowledges a command */
-export function CL_AcknowledgeCommand(sequence) {
+export function CL_AcknowledgeCommand(sequence: number) {
   const newestSent = outgoing_sequence - 1;
   if (newestSent < 0) {
     return;
@@ -381,7 +430,7 @@ export function CL_CalcPing() {
  * its ping times (QW/client/sbar.c). Until the first sample it keeps trying
  * every call.
  */
-export function CL_GetDisplayPing(now) {
+export function CL_GetDisplayPing(now: number): number {
   if (cl_displayping === -1 || now - cl_last_ping_request > 2) {
     cl_last_ping_request = now;
     cl_displayping = CL_CalcPing();
@@ -390,7 +439,7 @@ export function CL_GetDisplayPing(now) {
   return cl_displayping;
 }
 
-function _CL_SequenceGTE(sequence, baseline) {
+function _CL_SequenceGTE(sequence: number, baseline: number): boolean {
   return ((sequence - baseline) | 0) >= 0;
 }
 
@@ -400,8 +449,8 @@ function _CL_SequenceGTE(sequence, baseline) {
  * time (realtime; tests pass their own clock).
  */
 export function CL_AcknowledgeTransportSequence(
-  transportAckSequence,
-  now = host_timing.realtime,
+  transportAckSequence: number,
+  now: number = host_timing.realtime,
 ) {
   const newestSent = outgoing_sequence - 1;
   if (newestSent < 0) {
@@ -440,7 +489,7 @@ export function CL_AcknowledgeTransportSequence(
  * that were sent more than RTT ago.
  * Returns the sequence number, or -1 if not found.
  */
-export function CL_FindAcknowledgedSequence(currentTime) {
+export function CL_FindAcknowledgedSequence(currentTime: number): number {
   // Conservative ack estimate:
   // 1) only consider commands old enough to have likely completed a round trip
   // 2) never regress
@@ -511,7 +560,11 @@ export function CL_FindAcknowledgedSequence(currentTime) {
 }
 
 /** Store a command for prediction replay */
-export function CL_StoreCommand(cmd, senttime, netsequence = -1) {
+export function CL_StoreCommand(
+  cmd: pm_usercmd_t,
+  senttime: number,
+  netsequence: number = -1,
+): number {
   const sequence = outgoing_sequence;
   const framenum = outgoing_sequence & UPDATE_MASK;
   const frame = frames[framenum];
@@ -563,7 +616,7 @@ const _splitTemp = [new player_state_t(), new player_state_t()];
  * pmove (it also includes the player being predicted), and it also works on
  * a listen server, where CL_PredictMove never runs.
  */
-export function CL_SetUpPlayerPrediction(dopred) {
+export function CL_SetUpPlayerPrediction(dopred: boolean) {
   // Calculate player time - slightly ahead to compensate for latency
   let playertime = host_timing.realtime - cls_latency + 0.02;
   if (playertime > host_timing.realtime) {
@@ -770,7 +823,7 @@ function CL_SetupPMove() {
  * Ported from QuakeWorld cl_ents.c. QW uses the positions from
  * CL_SetUpPlayerPrediction(false), i.e. the server positions.
  */
-function CL_SetSolidPlayers(playernum) {
+function CL_SetSolidPlayers(playernum: number) {
   if (cl_solid_players.value === 0) {
     return;
   }
@@ -814,7 +867,9 @@ function CL_SetSolidPlayers(playernum) {
  * Get the predicted position for a player (for rendering).
  * Returns null if player is not active.
  */
-export function CL_GetPredictedPlayer(playernum) {
+export function CL_GetPredictedPlayer(
+  playernum: number,
+): predicted_player_t | null {
   if (playernum < 0 || playernum >= MAX_CLIENTS) {
     return null;
   }
@@ -832,19 +887,19 @@ export function CL_GetPredictedPlayer(playernum) {
  * This stores the QuakeWorld-style player info for prediction.
  */
 export function CL_SetPlayerInfo(
-  playernum,
-  origin,
-  velocity,
-  frame,
-  flags,
-  skin,
-  effects,
-  weaponframe,
-  msec,
-  cmd,
-  modelindex,
-  teleport,
-  alpha = 0,
+  playernum: number,
+  origin: Vec3Read,
+  velocity: Vec3Read,
+  frame: number,
+  flags: number,
+  skin: number,
+  effects: number,
+  weaponframe: number,
+  msec: number,
+  cmd: player_usercmd_t | null,
+  modelindex: number | null,
+  teleport: number,
+  alpha: number = 0,
 ) {
   if (playernum < 0 || playernum >= MAX_CLIENTS) {
     return;
@@ -932,7 +987,13 @@ export function CL_SetPlayerInfo(
  *
  * dead defaults to the local player's health, as in QW.
  */
-export function CL_PredictUsercmd(from, to, cmd, spectator, dead) {
+export function CL_PredictUsercmd(
+  from: player_state_t,
+  to: player_state_t,
+  cmd: pm_usercmd_t,
+  spectator: boolean,
+  dead?: boolean,
+) {
   if (dead === undefined) {
     dead = cl.stats[STAT_HEALTH] <= 0;
   }
@@ -955,7 +1016,15 @@ export function CL_PredictUsercmd(from, to, cmd, spectator, dead) {
   }
 }
 
-function CL_PredictUsercmdStep(from, to, cmd, msec, spectator, dead, nq) {
+function CL_PredictUsercmdStep(
+  from: player_state_t,
+  to: player_state_t,
+  cmd: pm_usercmd_t,
+  msec: number,
+  spectator: boolean,
+  dead: boolean,
+  nq: boolean,
+) {
   VectorCopy(from.origin, pmove.origin);
   VectorCopy(cmd.angles, pmove.angles);
   VectorCopy(from.velocity, pmove.velocity);
@@ -1071,7 +1140,7 @@ const _partialstate = new player_state_t();
  * covers that same time, so the view runs on into it rather than snapping.
  * With no time to predict, the state is the newest command's.
  */
-function CL_PredictPartialMove(last) {
+function CL_PredictPartialMove(last: frame_t) {
   const msec = host_timing.host_netaccum * 1000;
   if (msec <= 0) {
     _partialstate.copyFrom(last.playerstate);
@@ -1245,7 +1314,11 @@ export function CL_PredictMove() {
  * Called when we receive authoritative state from server
  * Updates the acknowledged frame's player state
  */
-export function CL_SetServerState(origin, velocity, onground) {
+export function CL_SetServerState(
+  origin: Vec3Read,
+  velocity: Vec3Read,
+  onground: boolean,
+) {
   const frame = frames[incoming_sequence & UPDATE_MASK];
   VectorCopy(origin, frame.playerstate.origin);
   VectorCopy(velocity, frame.playerstate.velocity);
