@@ -1,4 +1,3 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Client half of WinQuake/host.c and host_cmd.c (step 6, S2/S3).
 // Makes the ClientHost (client_host.ts): the client init, frame, shutdown and
 // command calls host.ts, host_cmd.ts and cmd.ts make, which the entry point
@@ -80,8 +79,43 @@ import { cl_frame, cl_listener, cl_world } from "./cl_frame.ts";
 import { cl_state } from "./cl_state.ts";
 import { com_args_state } from "../com_args_state.ts";
 import { game_client_state } from "../game_client.ts";
+import type { DrawVid } from "../gl_draw.ts";
+import type { ClientAutosave, ClientHost } from "../client_host.ts";
+import type { ClientGame } from "../game_module.ts";
+import type { Renderer } from "../render_port.ts";
 
 function noop() {}
+
+/**
+ * The browser-only modules an entry point passes to CL_Host_Register. Each
+ * one left out defaults to a no-op (or null).
+ */
+export interface ClientPlatform {
+  /** vid_state.ts vid, or a host's own size */
+  vid?: DrawVid;
+  /** The Renderer port, or null for a host that draws nothing */
+  renderer?: Renderer | null;
+  /** The game's client half */
+  game?: ClientGame | null;
+  /** vid_state.ts d_8to24table, once VID_Init has filled it */
+  getPaletteTable?: () => Uint32Array | null;
+  VID_Init?: (
+    palette: Uint8Array | null,
+    gammaparm: number | null,
+  ) => Promise<void> | void;
+  VID_Shutdown?: () => void;
+  IN_Init?: () => void;
+  IN_Commands?: () => void;
+  IN_UpdateTouch?: () => void;
+  IN_RequestPointerLock?: () => void;
+  IN_Shutdown?: () => void;
+  CDAudio_Init?: () => void;
+  CDAudio_Update?: () => void;
+  CDAudio_Shutdown?: () => void;
+  isXRActive?: () => boolean;
+  RTCLobby_ServerShutdown?: () => void;
+  autosave?: ClientAutosave | null;
+}
 
 /**
  * Binds the client to the renderer, sound and the game's client half, and
@@ -94,9 +128,8 @@ function noop() {}
  * engine calls for menus and the HUD, and protocol.tempEntities parses the
  * game's temp entities. Without one there are no menus, HUD or temp
  * entities.
- * @returns {import("../client_host.ts").ClientHost}
  */
-export function CL_Host_Register(platform = {}) {
+export function CL_Host_Register(platform: ClientPlatform = {}): ClientHost {
   const vid = platform.vid ?? { width: 640, height: 480, fullbright: 0 };
   const getPaletteTable = platform.getPaletteTable ?? (() => null);
   const VID_Init = platform.VID_Init ?? noop;

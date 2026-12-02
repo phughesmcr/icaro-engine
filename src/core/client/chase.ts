@@ -1,4 +1,3 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/chase.c -- chase camera code
 
 import { URL_SAFE } from "../../platform/trust.ts";
@@ -66,7 +65,11 @@ export function Chase_Reset() {
   // start position 12 units behind head
 }
 
-function TraceLine(start, end, impact) {
+function TraceLine(
+  start: Float32Array,
+  end: Float32Array,
+  impact: Float32Array,
+) {
   // Use BSP collision if available (ported from chase.c)
   if (cl.worldmodel != null && cl.worldmodel.hulls != null) {
     // Reset trace

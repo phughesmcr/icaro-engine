@@ -10,6 +10,7 @@
 // server, which imports the GameModule, loads no client module.
 
 import type { cvar_t } from "./cvar.ts";
+import type { qpic_t } from "./gl_draw.ts";
 import type { Renderer } from "./render_port.ts";
 
 /**
@@ -73,11 +74,8 @@ export interface GameModule {
   initCommands(): void;
 }
 
-/**
- * A 2D picture the draw functions take (gl_draw.ts qpic_t, or a game's own
- * stand-in in tests).
- */
-export type ClientPic = object | null;
+/** A 2D picture the draw functions take: gl_draw.ts qpic_t */
+export type ClientPic = qpic_t | null;
 
 /**
  * What the engine gives a game's client half: the renderer, the 2D draw

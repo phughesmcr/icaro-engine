@@ -1,4 +1,4 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
+/// <reference lib="dom" />
 // Ported from: WinQuake/gl_screen.c -- GL screen management
 // Master for refresh, status bar, console, chat, notify, etc
 //
@@ -18,6 +18,8 @@ import {
 } from "../console.ts";
 import { GAME_DEATHMATCH } from "../protocol_defs.ts";
 import { COM_WordWrap } from "../common.ts";
+import { COM_ErrorMessage } from "../pak.ts";
+
 import {
   Draw_BeginFrame,
   Draw_CachePic,
@@ -32,6 +34,7 @@ import {
   Draw_SetCanvasScale,
   Draw_TileClear,
   GL_Set2D,
+  type qpic_t,
   scr_conalpha,
 } from "../gl_draw.ts";
 import {
@@ -162,8 +165,8 @@ export const con_logcenterprint = {
 // Ironwail it word-wraps centerprints (SCR_CenterPrint).
 export const scr_usekfont = { name: "scr_usekfont", string: "0", value: 0 };
 
-let scr_net = null;
-let scr_turtle = null;
+let scr_net: qpic_t | null = null;
+let scr_turtle: qpic_t | null = null;
 
 let clearconsole = 0;
 let clearnotify = 0;
@@ -223,8 +226,8 @@ const _r_cache_thrash = false;
 // for a few moments
 
 // Web-only: src/agent.ts sees centerprints (null when no agent is attached)
-let scr_agent_hook = null;
-export function SCR_SetAgentHook(fn) {
+let scr_agent_hook: ((str: string) => void) | null = null;
+export function SCR_SetAgentHook(fn: ((str: string) => void) | null) {
   scr_agent_hook = fn;
 }
 
@@ -243,7 +246,7 @@ export function SCR_GetCenterPrintWrapLimit() {
   return Math.trunc(width) >> 3;
 }
 
-export function SCR_CenterPrint(str) {
+export function SCR_CenterPrint(str: string) {
   if (scr_agent_hook !== null) scr_agent_hook(str);
 
   // 2021 rerelease (Ironwail): word-wrap when scr_usekfont is set
@@ -276,7 +279,7 @@ let con_lastcenterstring = ""; //johnfitz
 
 // Con_Quakebar -- johnfitz -- returns a bar of the desired length, but never
 // wider than the console. Includes a newline, unless len >= con_linewidth.
-export function Con_Quakebar(len) {
+export function Con_Quakebar(len: number) {
   len = Math.min(len, 40);
   len = Math.min(len, con_state.con_linewidth);
 
@@ -294,7 +297,7 @@ export function Con_Quakebar(len) {
 }
 
 // Con_CenterPrintf -- pad each line with spaces to make it appear centered
-function Con_CenterPrintf(linewidth, msg) {
+function Con_CenterPrintf(linewidth: number, msg: string) {
   linewidth = Math.min(linewidth, con_state.con_linewidth);
   for (let src = 0; src < msg.length;) {
     let end = msg.indexOf("\n", src);
@@ -311,7 +314,7 @@ function Con_CenterPrintf(linewidth, msg) {
 }
 
 // Con_LogCenterPrint -- johnfitz -- echo centerprint message to the console
-export function Con_LogCenterPrint(str) {
+export function Con_LogCenterPrint(str: string) {
   if (str === con_lastcenterstring) {
     return; // ignore duplicates
   }
@@ -417,7 +420,7 @@ function SCR_CheckDrawCenterString() {
   SCR_DrawCenterString();
 }
 
-function CalcFov(fov_x, width, height) {
+function CalcFov(fov_x: number, width: number, height: number) {
   if (fov_x < 1 || fov_x > 179) {
     fov_x = 90;
   }
@@ -429,7 +432,7 @@ function CalcFov(fov_x, width, height) {
 }
 
 /** Inverse of CalcFov - given vertical FOV, calculate horizontal FOV */
-function CalcFovX(fov_y, width, height) {
+function CalcFovX(fov_y: number, width: number, height: number) {
   if (fov_y < 1 || fov_y > 179) {
     fov_y = 90;
   }
@@ -772,7 +775,10 @@ function SCR_DrawConsole() {
  * keypress. C blocks and returns the answer; here the answer goes to callback
  * once Key_Event sees 'y', 'n' or escape.
  */
-export function SCR_ModalMessage(text, callback) {
+export function SCR_ModalMessage(
+  text: string,
+  callback: (yes: boolean) => void,
+) {
   if (cls.state === 0) { // ca_dedicated
     callback(true);
     return;
@@ -845,13 +851,18 @@ function SCR_ModalYesNoTop() {
  * Which choice of SCR_ModalMessage's YES / NO row is at a point in _vid
  * pixels: 1 for YES, 0 for NO, -1 for neither
  */
-export function SCR_ModalYesNoAt(x, y) {
+export function SCR_ModalYesNoAt(x: number, y: number) {
   return SCR_YesNoHit(x, y, _vid.width >> 1, SCR_ModalYesNoTop());
 }
 
 const YESNO_HIT_WIDTH = 64; // each choice's tap box, either side of x
 
-function SCR_DrawYesNoLabel(x, y, label, selected) {
+function SCR_DrawYesNoLabel(
+  x: number,
+  y: number,
+  label: string,
+  selected: boolean,
+) {
   if (selected) {
     Draw_Character(x - 12, y, 12 + (Math.floor(host_timing.realtime * 4) & 1));
   }
@@ -867,7 +878,7 @@ function SCR_DrawYesNoLabel(x, y, label, selected) {
  * cursor and white text on the selected one. x is the centre of the row and
  * y its top, in _vid pixels.
  */
-export function SCR_DrawYesNo(x, y, yes) {
+export function SCR_DrawYesNo(x: number, y: number, yes: boolean) {
   SCR_DrawYesNoLabel(x - 44, y, "YES", yes);
   SCR_DrawYesNoLabel(x + 24, y, "NO", !yes);
 }
@@ -877,7 +888,7 @@ export function SCR_DrawYesNo(x, y, yes) {
  * the point x, y (same units): 1 for YES, 0 for NO, -1 for neither. Each
  * choice's tap box is a little larger than its text.
  */
-export function SCR_YesNoHit(x, y, rowx, rowy) {
+export function SCR_YesNoHit(x: number, y: number, rowx: number, rowy: number) {
   if (y < rowy - 8 || y >= rowy + 16) {
     return -1;
   }
@@ -894,11 +905,11 @@ export function SCR_YesNoHit(x, y, rowx, rowy) {
 //
 // The strings QS's SCR_DrawFPS ("%4.0f fps") and SCR_DrawClock ("%i:%i%i")
 // print
-export function SCR_FormatFPS(fps) {
+export function SCR_FormatFPS(fps: number) {
   return String(Math.round(fps)).padStart(4, " ") + " fps";
 }
 
-export function SCR_FormatClock(time) {
+export function SCR_FormatClock(time: number) {
   const minutes = Math.trunc(time / 60);
   const seconds = Math.trunc(time) % 60;
   return minutes + ":" + Math.trunc(seconds / 10) + (seconds % 10);
@@ -906,7 +917,7 @@ export function SCR_FormatClock(time) {
 
 // Draws str right-aligned against the bottom-right corner of the screen,
 // line lines up from the bottom (QS draws on CANVAS_BOTTOMRIGHT)
-function SCR_DrawBottomRight(str, line) {
+function SCR_DrawBottomRight(str: string, line: number) {
   const x = _vid.width - str.length * 8;
   const y = _vid.height - 8 - line * 8;
   for (let i = 0; i < str.length; i++) {
@@ -1025,7 +1036,8 @@ function SCR_DoScreenShot() {
 
   try {
     // toDataURL is synchronous — reads the buffer before it's cleared
-    const dataURL = canvas.toDataURL("image/png");
+    // unchecked as before: a renderer without a canvas lands in the catch
+    const dataURL = canvas!.toDataURL!("image/png");
 
     const link = document.createElement("a");
     link.download = "quake_screenshot.png";
@@ -1034,7 +1046,7 @@ function SCR_DoScreenShot() {
 
     Con_Printf("Screenshot saved\n");
   } catch (e) {
-    Con_Printf("Screenshot failed: " + e.message + "\n");
+    Con_Printf("Screenshot failed: " + COM_ErrorMessage(e) + "\n");
   }
 }
 
