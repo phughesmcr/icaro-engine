@@ -107,6 +107,10 @@ export class EdictFieldAccessor {
 
 // edict_t - entity dictionary entry
 export class edict_t {
+  // Type only (no emitted JS): a .ts class doesn't infer fields from its
+  // constructor, and typed importers read `v`. It was `any` as .js.
+  // deno-lint-ignore no-explicit-any -- entvars_t, typed in phase 5 step 5T
+  declare v: any;
 
   constructor(index, entityfields) {
     this.index = index; // entity number (replaces pointer arithmetic)
