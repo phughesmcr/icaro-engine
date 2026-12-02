@@ -19,16 +19,16 @@ import {
   cls,
   SIGNONS,
 } from "./client.js";
-import { sv_gravity } from "./sv_phys.js";
-import { r_refdef } from "../../core/render.js";
-import { cl_fog } from "../../core/gl_fog.js";
-import { host_timing } from "./host_state.ts";
+import { sv_gravity } from "../server/sv_phys.js";
+import { r_refdef } from "../render.js";
+import { cl_fog } from "../gl_fog.js";
+import { host_timing } from "../host_state.ts";
 import { cl_state } from "./cl_state.ts";
 
 /** RGBA screen blend (view.c v_blend): V_CalcBlend writes it. */
 export const v_blend = new Float32Array(4);
 
-/** @type {import("../../core/render_port.ts").RenderFrame} */
+/** @type {import("../render_port.ts").RenderFrame} */
 export const cl_frame = {
   get time() {
     return cl.time;
@@ -84,7 +84,7 @@ export const cl_frame = {
   },
 };
 
-/** @type {import("../../core/render_port.ts").RenderWorld} */
+/** @type {import("../render_port.ts").RenderWorld} */
 export const cl_world = {
   get worldmodel() {
     return cl.worldmodel;
@@ -107,7 +107,7 @@ export const cl_world = {
  * The sound listener (2.4). updateAudio copies the vectors from the
  * renderer's feedback; with no renderer (headless) they stay zero, as the
  * stub renderer left r_origin, vpn, vright and vup before.
- * @type {import("../../core/render_port.ts").SoundListener}
+ * @type {import("../render_port.ts").SoundListener}
  */
 export const cl_listener = {
   origin: new Float32Array(3),
@@ -129,7 +129,7 @@ export const cl_listener = {
  * The client's particle calls (ParticleSink), forwarded to the renderer's
  * sink. With no renderer (headless) they do nothing, as particles with no
  * frame bound did before the port.
- * @type {import("../../core/render_port.ts").ParticleSink}
+ * @type {import("../render_port.ts").ParticleSink}
  */
 export const cl_particles = {
   runParticleEffect(org, dir, color, count) {

@@ -8,7 +8,7 @@ export const server = await import("../server/net_webtransport_server.ts");
 export const netMain = await import("../src/core/net_main.js");
 export const net = await import("../src/core/net.js");
 export const { net_state } = await import("../src/core/net_state.ts");
-export const { svs } = await import("../src/games/quake/server.ts");
+export const { svs } = await import("../src/core/server/server.ts");
 const { createFakeWebTransportPair, delay, waitFor } = await import(
   "./fake_webtransport.js"
 );

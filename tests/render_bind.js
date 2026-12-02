@@ -6,7 +6,7 @@
 
 const { R_BindScene } = await import("../src/core/r_bind.ts");
 const { cl_frame, cl_world } = await import(
-  "../src/games/quake/cl_frame.js"
+  "../src/core/client/cl_frame.js"
 );
 const { GL_ModelUploader } = await import("../src/render/gl_model_upload.js");
 const { Mod_RegisterUploader, Mod_SetLoadClientAssets } = await import(

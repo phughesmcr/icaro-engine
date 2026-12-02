@@ -2,10 +2,10 @@
 // Client-side prediction for smooth movement with low server tick rates
 
 import { SERVER_OK } from "../../platform/trust.ts";
-import { VectorCopy } from "../../core/mathlib.ts";
-import { Q_atof } from "../../core/common.js";
-import { Cvar_RegisterVariable, cvar_t } from "../../core/cvar.js";
-import { Cmd_AddCommand, Cmd_Argc, Cmd_Argv } from "../../core/cmd.js";
+import { VectorCopy } from "../mathlib.ts";
+import { Q_atof } from "../common.js";
+import { Cvar_RegisterVariable, cvar_t } from "../cvar.js";
+import { Cmd_AddCommand, Cmd_Argc, Cmd_Argv } from "../cmd.js";
 import {
   movevars,
   player_maxs,
@@ -20,19 +20,19 @@ import {
   pmove,
   Pmove_Init,
 } from "./pmove.js";
-import { CONTENTS_EMPTY } from "../../core/bspfile.ts";
+import { CONTENTS_EMPTY } from "../bspfile.ts";
 import { cl, cl_entities, packet_entities_t } from "./client.js";
-import { STAT_HEALTH } from "../../core/engine_defs.ts";
+import { STAT_HEALTH } from "../engine_defs.ts";
 import {
   PF_FLY,
   PF_NOCLIP,
   PF_TELEPORT,
   PS_BOX,
   PS_BSP,
-} from "../../core/protocol_defs.ts";
-import { sv } from "./host.js";
+} from "../protocol_defs.ts";
+import { sv } from "../host.js";
 import { isXRActive, XR_GetAimAngles } from "../../platform/vid_state.ts";
-import { host_timing } from "./host_state.ts";
+import { host_timing } from "../host_state.ts";
 import { cl_state } from "./cl_state.ts";
 
 // Not in C: CL_QuantizeAngle and CL_MoveAngles belong with cl_input.c's

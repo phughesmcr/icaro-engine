@@ -2,14 +2,14 @@
 // kills and secrets either side, the skill between them, and the level title
 // centred above, scrolling when it is wider than the bar.
 
-import { host_timing } from "../src/games/quake/host_state.ts";
+import { host_timing } from "../src/core/host_state.ts";
 await import("../src/render/gl_rsurf.js");
 globalThis.window = { devicePixelRatio: 1 }; // gl_draw.js sizes the virtual screen from it
 
 const sbar = await import("../src/games/quake/sbar.js");
-const { cl } = await import("../src/games/quake/client.js");
+const { cl } = await import("../src/core/client/client.js");
 import { TC_BindClient, TC_StateTest } from "./client_bind.js";
-const host = await import("../src/games/quake/host.js");
+const host = await import("../src/core/host.js");
 const { Draw_GetVirtualWidth, Draw_GetVirtualHeight } = await import(
   "../src/core/gl_draw.js"
 );

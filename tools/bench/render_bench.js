@@ -10,7 +10,7 @@ globalThis.window = { devicePixelRatio: 1 };
 await import("../../src/render/gl_rsurf.js"); // bootstraps the renderer's import cycle
 
 const THREE = await import("three");
-const { cl } = await import("../../src/games/quake/client.js");
+const { cl } = await import("../../src/core/client/client.js");
 const {
   R_InitParticles,
   R_SetParticleScene,
@@ -24,7 +24,7 @@ const draw = await import("../../src/core/gl_draw.js");
 // from the client's frame
 const { R_BindScene } = await import("../../src/core/r_bind.ts");
 const { cl_frame, cl_world } = await import(
-  "../../src/games/quake/cl_frame.js"
+  "../../src/core/client/cl_frame.js"
 );
 R_BindScene(cl_frame, cl_world);
 

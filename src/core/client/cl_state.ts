@@ -12,7 +12,7 @@
 // initialised here in a fixed order and none behind an accessor: the entity
 // loops read cl_numvisedicts for every entity they add.
 
-import type { Renderer } from "../../core/render_port.ts";
+import type { Renderer } from "../render_port.ts";
 
 export interface cl_state_t {
   /**

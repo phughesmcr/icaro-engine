@@ -6,15 +6,15 @@
 // half (platform.game: its GameClient and temp entities), which this module
 // never imports.
 
-import { COM_CheckParm, Con_Printf, Q_atof } from "../../core/common.js";
-import { Cmd_SetClientCallbacks } from "../../core/cmd.js";
-import { Cvar_RegisterVariable } from "../../core/cvar.js";
+import { COM_CheckParm, Con_Printf, Q_atof } from "../common.js";
+import { Cmd_SetClientCallbacks } from "../cmd.js";
+import { Cvar_RegisterVariable } from "../cvar.js";
 import { vid_dprcap, vid_vsync } from "../../platform/vid_state.ts";
-import { clc_stringcmd } from "../../core/protocol_defs.ts";
-import { COM_LoadFile } from "../../core/pak.js";
-import { W_LoadWadFile } from "../../core/wad.ts";
-import { Key_SetExternals } from "../../core/keys.js";
-import { Con_SetExternals } from "../../core/console.js";
+import { clc_stringcmd } from "../protocol_defs.ts";
+import { COM_LoadFile } from "../pak.js";
+import { W_LoadWadFile } from "../wad.ts";
+import { Key_SetExternals } from "../keys.js";
+import { Con_SetExternals } from "../console.js";
 import {
   NET_CanHostInBrowser,
   NET_CreateRoom,
@@ -25,7 +25,7 @@ import {
   NET_MultiplayerAvailable,
   NET_QueryRooms,
   NET_RoomURL,
-} from "../../core/net_main.js";
+} from "../net_main.js";
 import { ca_connected, cl, cls, SIGNONS } from "./client.js";
 import {
   cl_color,
@@ -48,7 +48,7 @@ import {
   S_SetListener,
   S_Shutdown,
   S_Update,
-} from "../../core/snd_dma.js";
+} from "../snd_dma.js";
 import {
   Draw_CachePic,
   Draw_Character,
@@ -66,22 +66,22 @@ import {
   Draw_SubPic,
   Draw_TransPic,
   Draw_TransPicTranslate,
-} from "../../core/gl_draw.js";
+} from "../gl_draw.js";
 import {
   scr_conscale,
   SCR_EndLoadingPlaque,
   SCR_Init,
   SCR_UpdateScreen,
 } from "./gl_screen.js";
-import { R_Efrag_SetExternals } from "../../core/gl_refrag.js";
-import { Fog_Init } from "../../core/gl_fog.js";
-import { vec3_origin, VectorCopy } from "../../core/mathlib.ts";
+import { R_Efrag_SetExternals } from "../gl_refrag.js";
+import { Fog_Init } from "../gl_fog.js";
+import { vec3_origin, VectorCopy } from "../mathlib.ts";
 import { cl_frame, cl_listener, cl_world } from "./cl_frame.js";
 import { cl_state } from "./cl_state.ts";
-import { Host_SetClientHooks } from "./host.js";
-import { Host_Cmd_SetClientHooks } from "./host_cmd.js";
-import { com_args_state } from "../../core/com_args_state.ts";
-import { game_client_state } from "../../core/game_client.ts";
+import { Host_SetClientHooks } from "../host.js";
+import { Host_Cmd_SetClientHooks } from "../host_cmd.js";
+import { com_args_state } from "../com_args_state.ts";
+import { game_client_state } from "../game_client.ts";
 
 function noop() {}
 

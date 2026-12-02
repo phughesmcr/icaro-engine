@@ -29,7 +29,7 @@ import {
   Cbuf_Execute,
   Cbuf_IsEmpty,
 } from "../src/core/cmd.js";
-import { Host_SetConfigDoneCallback } from "../src/games/quake/host.js";
+import { Host_SetConfigDoneCallback } from "../src/core/host.js";
 
 function assert(cond, message) {
   if (cond !== true) throw new Error(message);

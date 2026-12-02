@@ -21,8 +21,8 @@ import {
 } from "../src/games/quake/agent.js";
 import { Cbuf_AddText } from "../src/core/cmd.js";
 import { EDICT_NUM, PR_GetString } from "../src/core/progs.js";
-import { sv } from "../src/games/quake/server.ts";
-import { SV_LinkEdict } from "../src/games/quake/world.js";
+import { sv } from "../src/core/server/server.ts";
+import { SV_LinkEdict } from "../src/core/server/world.js";
 import { GD_MAPS } from "../server/game_data.js";
 
 function assert(cond, message) {

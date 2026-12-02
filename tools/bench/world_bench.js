@@ -21,7 +21,7 @@ import {
   Mod_Init,
   R_InitTextures,
 } from "../../src/core/gl_model.js";
-import { cl } from "../../src/games/quake/client.js";
+import { cl } from "../../src/core/client/client.js";
 import { r_origin, r_refdef, vpn, vright, vup } from "../../src/core/render.js";
 import { AngleVectors } from "../../src/core/mathlib.ts";
 import {
@@ -55,7 +55,7 @@ const gl_rmain = await import("../../src/render/gl_rmain.js");
 // 2.2): bind the client's frame and world, register the model uploader
 const { R_BindScene } = await import("../../src/core/r_bind.ts");
 const { cl_frame, cl_world } = await import(
-  "../../src/games/quake/cl_frame.js"
+  "../../src/core/client/cl_frame.js"
 );
 const { GL_ModelUploader } = await import(
   "../../src/render/gl_model_upload.js"

@@ -6,7 +6,7 @@
 await import("../src/render/gl_rsurf.js");
 
 const gl_mesh = await import("../src/render/gl_mesh.js");
-const { cl, entity_t } = await import("../src/games/quake/client.js");
+const { cl, entity_t } = await import("../src/core/client/client.js");
 const { TR_BindClient } = await import("./render_bind.js");
 TR_BindClient();
 

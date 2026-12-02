@@ -37,12 +37,12 @@ import {
   RIT_MULTI_ROCKET,
   RIT_PLASMA_GUN,
 } from "./quakedef.js";
-import { PROGHEADER_CRC } from "./progdefs.js";
+import { PROGHEADER_CRC } from "../../core/server/progdefs.js";
 import {
   pr_checkextension,
   PR_InitBuiltins,
   PR_InitProgsBuiltins,
-} from "./pr_cmds.js";
+} from "../../core/server/pr_cmds.js";
 import { default_cfg } from "./default_cfg.js";
 import { ICARO_GAME_QUAKE } from "./protocol.js";
 import {
@@ -50,8 +50,8 @@ import {
   Room_ApplyGameOptions,
   Room_ExitRuleValues,
 } from "./room_rules.js";
-import { Host_CheatAllowed } from "./host_cmd.js";
-import { host_state } from "./host_state.ts";
+import { Host_CheatAllowed } from "../../core/host_cmd.js";
+import { host_state } from "../../core/host_state.ts";
 
 /** @type {import("../../core/game_module.ts").GameModule} */
 export const quakeGame = {

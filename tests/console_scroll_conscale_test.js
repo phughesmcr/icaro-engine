@@ -8,7 +8,7 @@ globalThis.window = { devicePixelRatio: 1 }; // gl_draw.js sizes the virtual scr
 const cmd = await import("../src/core/cmd.js");
 const keys = await import("../src/core/keys.js");
 const con = await import("../src/core/console.js");
-const scr = await import("../src/games/quake/gl_screen.js");
+const scr = await import("../src/core/client/gl_screen.js");
 const draw = await import("../src/core/gl_draw.js");
 
 function assertEqual(actual, expected, message) {

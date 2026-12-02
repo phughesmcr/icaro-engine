@@ -8,7 +8,7 @@ import {
   headless_map,
   headless_wait_signon,
 } from "../server/headless_host.js";
-import { cl, cls } from "../src/games/quake/client.js";
+import { cl, cls } from "../src/core/client/client.js";
 import { Cbuf_AddText } from "../src/core/cmd.js";
 import { GD_MAPS } from "../server/game_data.js";
 

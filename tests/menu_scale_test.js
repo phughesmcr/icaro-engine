@@ -12,7 +12,7 @@ import { menu_state } from "../src/games/quake/menu_state.ts";
 const menu = await import("../src/games/quake/menu.js");
 import { TC_BindClient, TC_RestoreState, TC_SetState } from "./client_bind.js";
 const draw = await import("../src/core/gl_draw.js");
-const screen = await import("../src/games/quake/gl_screen.js");
+const screen = await import("../src/core/client/gl_screen.js");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

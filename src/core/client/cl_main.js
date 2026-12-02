@@ -1,7 +1,7 @@
 // Ported from: WinQuake/cl_main.c -- client main loop
 
 import { SERVER_OK, URL_SAFE } from "../../platform/trust.ts";
-import { MAX_LIGHTSTYLES } from "../../core/engine_defs.ts";
+import { MAX_LIGHTSTYLES } from "../engine_defs.ts";
 import {
   Con_DPrintf,
   Con_Printf,
@@ -9,7 +9,7 @@ import {
   MSG_WriteString,
   SZ_Alloc,
   SZ_Clear,
-} from "../../core/common.js";
+} from "../common.js";
 import {
   NET_AbortConnect,
   NET_CanSendMessage,
@@ -18,7 +18,7 @@ import {
   NET_SendMessage,
   NET_SendUnreliableMessage,
   NET_SetQuietConnect,
-} from "../../core/net_main.js";
+} from "../net_main.js";
 import {
   CLR_Cancel,
   CLR_CanReconnect,
@@ -32,14 +32,10 @@ import {
   Cvar_RestoreServerChanges,
   cvar_t,
   Cvar_VariableValue,
-} from "../../core/cvar.js";
-import { Cmd_AddCommand } from "../../core/cmd.js";
-import { Cbuf_InsertText } from "../../core/cmd.js";
-import {
-  clc_disconnect,
-  clc_stringcmd,
-  PS_NOLERP,
-} from "../../core/protocol_defs.ts";
+} from "../cvar.js";
+import { Cmd_AddCommand } from "../cmd.js";
+import { Cbuf_InsertText } from "../cmd.js";
+import { clc_disconnect, clc_stringcmd, PS_NOLERP } from "../protocol_defs.ts";
 import {
   CL_GetMessage,
   CL_PlayDemo_f,
@@ -82,12 +78,7 @@ import {
   SIGNONS,
   usercmd_t,
 } from "./client.js";
-import {
-  anglemod,
-  AngleVectors,
-  VectorCopy,
-  VectorMA,
-} from "../../core/mathlib.ts";
+import { anglemod, AngleVectors, VectorCopy, VectorMA } from "../mathlib.ts";
 import {
   LERP_MOVESTEP,
   LERP_RESETANIM,
@@ -96,10 +87,10 @@ import {
   r_lerpmodels,
   r_lerpmove,
   R_RemoveEfrags,
-} from "../../core/render.js";
+} from "../render.js";
 import { cl_particles } from "./cl_frame.js";
 import { cl_state } from "./cl_state.ts";
-import { game_client_state } from "../../core/game_client.ts";
+import { game_client_state } from "../game_client.ts";
 import { cl_shownet, lookspring, lookstrafe } from "./cl_shared.js";
 import {
   Host_ClearMemory,
@@ -107,15 +98,15 @@ import {
   Host_SetClientHooks,
   Host_ShutdownServer,
   sv,
-} from "./host.js";
-import { Host_Cmd_SetClientHooks } from "./host_cmd.js";
+} from "../host.js";
+import { Host_Cmd_SetClientHooks } from "../host_cmd.js";
 import {
   SCR_BeginLoadingPlaque,
   SCR_CenterPrint,
   SCR_EndLoadingPlaque,
 } from "./gl_screen.js";
-import { S_StopAllSounds } from "../../core/snd_dma.js";
-import { key_menu } from "../../core/keys.js";
+import { S_StopAllSounds } from "../snd_dma.js";
+import { key_menu } from "../keys.js";
 import { V_ResetEffects, V_ResetPunchAngles, V_UsePrediction } from "./view.js";
 import { Sys_FloatTime, Sys_PageURL } from "../../platform/sys.ts";
 import {
@@ -1626,8 +1617,8 @@ import {
   cl_yawspeed,
 } from "./cl_input.js";
 import { IN_Move, INPUT_RegisterPort } from "../../platform/input_port.ts";
-import { host_timing } from "./host_state.ts";
-import { key_state } from "../../core/key_state.ts";
+import { host_timing } from "../host_state.ts";
+import { key_state } from "../key_state.ts";
 
 // Wire cl_main hooks into host.js and host_cmd.js so tests that load cl_main
 // without CL_Host_Register() still resolve client commands and disconnects.

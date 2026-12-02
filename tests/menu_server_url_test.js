@@ -408,7 +408,7 @@ Deno.test("a failed Start Game stays on the menu and lets Enter try again", asyn
 
 Deno.test("Start Game sends the Game Options rows in the room request", async () => {
   const cvar = await import("../src/core/cvar.js");
-  const host = await import("../src/games/quake/host.js");
+  const host = await import("../src/core/host.js");
   const names = ["coop", "teamplay", "skill", "fraglimit", "timelimit"];
   // The client registers these in Host_InitLocal, which this test doesn't run
   for (const n of names) {

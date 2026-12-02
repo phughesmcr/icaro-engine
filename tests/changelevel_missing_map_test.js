@@ -6,10 +6,10 @@ import {
   headless_init,
   headless_map,
 } from "../server/headless_host.js";
-import { ca_disconnected, cls } from "../src/games/quake/client.js";
+import { ca_disconnected, cls } from "../src/core/client/client.js";
 import { Con_SetPrintFunctions } from "../src/core/common.js";
 import { Cbuf_AddText } from "../src/core/cmd.js";
-import { sv } from "../src/games/quake/server.ts";
+import { sv } from "../src/core/server/server.ts";
 import { GD_MAPS } from "../server/game_data.js";
 import { _sprintf } from "../src/core/console.js";
 

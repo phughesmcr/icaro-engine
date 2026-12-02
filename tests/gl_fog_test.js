@@ -3,7 +3,7 @@
 
 import * as common from "../src/core/common.js";
 import { Cmd_TokenizeString } from "../src/core/cmd.js";
-import { cl } from "../src/games/quake/client.js";
+import { cl } from "../src/core/client/client.js";
 import {
   cl_fog,
   Fog_FillFrame,

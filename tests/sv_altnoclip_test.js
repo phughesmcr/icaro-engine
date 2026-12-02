@@ -6,27 +6,27 @@
 import { sizebuf_t, SZ_Clear } from "../src/core/common.js";
 import { Cmd_ExecuteString, src_command } from "../src/core/cmd.js";
 import { svc_stufftext } from "../src/games/quake/protocol.js";
-import { sv } from "../src/games/quake/server.ts";
+import { sv } from "../src/core/server/server.ts";
 import { edict_t } from "../src/core/progs.js";
 import {
   MOVETYPE_NOCLIP,
   sv_maxspeed,
   SV_Physics_Noclip,
-} from "../src/games/quake/sv_phys.js";
-import { sv_altnoclip, SV_ClientThink } from "../src/games/quake/sv_user.js";
+} from "../src/core/server/sv_phys.js";
+import { sv_altnoclip, SV_ClientThink } from "../src/core/server/sv_user.js";
 import { SV_TestState } from "./sv_test_state.js";
 import {
   SV_CheckMovevars,
   SV_WriteMovevars,
-} from "../src/games/quake/sv_main.js";
+} from "../src/core/server/sv_main.js";
 import {
   movevars,
   PlayerMove,
   PM_MOVETYPE_NOCLIP,
   pmove,
-} from "../src/games/quake/pmove.js";
-import { CL_InitPrediction } from "../src/games/quake/cl_pred.js";
-import { host_state, host_timing } from "../src/games/quake/host_state.ts";
+} from "../src/core/client/pmove.js";
+import { CL_InitPrediction } from "../src/core/client/cl_pred.js";
+import { host_state, host_timing } from "../src/core/host_state.ts";
 
 function assert(cond, message) {
   if (!cond) {

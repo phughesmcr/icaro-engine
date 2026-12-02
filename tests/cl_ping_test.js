@@ -1,7 +1,7 @@
 // HUD ping measured on the client (CL_CalcPing / CL_GetDisplayPing), the
 // QW way: senttime of a command to the arrival of the transport ack for it.
 
-import "../src/games/quake/host.js";
+import "../src/core/host.js";
 import {
   CL_AcknowledgeCommand,
   CL_AcknowledgeTransportSequence,
@@ -10,8 +10,8 @@ import {
   CL_GetFrame,
   CL_ResetPrediction,
   CL_StoreCommand,
-} from "../src/games/quake/cl_pred.js";
-import { host_timing } from "../src/games/quake/host_state.ts";
+} from "../src/core/client/cl_pred.js";
+import { host_timing } from "../src/core/host_state.ts";
 
 function idleCmd() {
   return {

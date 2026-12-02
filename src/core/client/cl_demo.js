@@ -1,31 +1,26 @@
 // Ported from: WinQuake/cl_demo.c -- demo recording and playback
 
-import { MAX_MSGLEN } from "../../core/engine_defs.ts";
+import { MAX_MSGLEN } from "../engine_defs.ts";
 import {
   COM_DefaultExtension,
   Con_Printf,
   LittleLong,
   MSG_WriteByte,
   SZ_Clear,
-} from "../../core/common.js";
-import {
-  Cmd_Argc,
-  Cmd_Argv,
-  Cmd_ExecuteString,
-  src_command,
-} from "../../core/cmd.js";
-import { svc_disconnect, svc_nop } from "../../core/protocol_defs.ts";
-import { VectorCopy } from "../../core/mathlib.ts";
+} from "../common.js";
+import { Cmd_Argc, Cmd_Argv, Cmd_ExecuteString, src_command } from "../cmd.js";
+import { svc_disconnect, svc_nop } from "../protocol_defs.ts";
+import { VectorCopy } from "../mathlib.ts";
 import { ca_connected, ca_disconnected, cl, cls, SIGNONS } from "./client.js";
-import { Host_Error } from "./host.js";
-import { Host_Cmd_SetClientHooks } from "./host_cmd.js";
-import { NET_GetMessage } from "../../core/net_main.js";
-import { COM_EnsureFile, COM_FindFile } from "../../core/pak.js";
+import { Host_Error } from "../host.js";
+import { Host_Cmd_SetClientHooks } from "../host_cmd.js";
+import { NET_GetMessage } from "../net_main.js";
+import { COM_EnsureFile, COM_FindFile } from "../pak.js";
 import { UD_KeepDemo } from "../../platform/storage_port.ts";
-import { host_timing } from "./host_state.ts";
+import { host_timing } from "../host_state.ts";
 import { cl_state } from "./cl_state.ts";
-import { cmd_state } from "../../core/cmd_state.ts";
-import { msg_state } from "../../core/msg_state.ts";
+import { cmd_state } from "../cmd_state.ts";
+import { msg_state } from "../msg_state.ts";
 
 // DEMO CODE
 //

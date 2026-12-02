@@ -3,8 +3,8 @@ import {
   SV_AddGravity,
   sv_gravity,
   SV_Phys_TestHooks,
-} from "../src/games/quake/sv_phys.js";
-import { host_timing } from "../src/games/quake/host_state.ts";
+} from "../src/core/server/sv_phys.js";
+import { host_timing } from "../src/core/host_state.ts";
 
 function assertNear(actual, expected, epsilon, message) {
   if (

@@ -6,7 +6,7 @@
 import * as common from "../src/core/common.js";
 import { server_context } from "../src/core/server_context.ts";
 import { CONTENTS_EMPTY } from "../src/core/bspfile.ts";
-import { PR_InitBuiltins } from "../src/games/quake/pr_cmds.js";
+import { PR_InitBuiltins } from "../src/core/server/pr_cmds.js";
 import {
   ev_float,
   ev_string,
@@ -27,13 +27,13 @@ import {
 } from "../src/core/pr_edict.js";
 import { PR_ExecuteProgram } from "../src/core/pr_exec.js";
 import { PR_SetStatements, PR_SetStringsData } from "../src/core/progs.js";
-import { SOLID_BBOX, ss_active, sv } from "../src/games/quake/server.ts";
+import { SOLID_BBOX, ss_active, sv } from "../src/core/server/server.ts";
 import {
   MOVE_NORMAL,
   SV_ClearWorld,
   SV_LinkEdict,
   SV_Move,
-} from "../src/games/quake/world.js";
+} from "../src/core/server/world.js";
 import { qcvm } from "../src/core/progs_state.ts";
 import { TP_InitPrEdict } from "./pr_bind.js";
 

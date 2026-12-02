@@ -1,12 +1,12 @@
 // Ported from: WinQuake/host_cmd.c
 
-import { CLIENT_OK, SERVER_OK } from "../../platform/trust.ts";
-import { Sys_FloatTime, Sys_Printf } from "../../platform/sys.ts";
-import { INPUT_RegisterPort } from "../../platform/input_port.ts";
+import { CLIENT_OK, SERVER_OK } from "../platform/trust.ts";
+import { Sys_FloatTime, Sys_Printf } from "../platform/sys.ts";
+import { INPUT_RegisterPort } from "../platform/input_port.ts";
 import {
   Storage_GetSetting,
   Storage_SetSetting,
-} from "../../platform/storage_port.ts";
+} from "../platform/storage_port.ts";
 import {
   COM_Parse,
   COM_StripExtension,
@@ -19,7 +19,7 @@ import {
   MSG_WriteShort,
   MSG_WriteString,
   SZ_Clear,
-} from "../../core/common.js";
+} from "./common.js";
 import {
   svc_lightstyle,
   svc_setangle,
@@ -30,8 +30,8 @@ import {
   svc_updatefrags,
   svc_updatename,
   svc_updatestat,
-} from "../../core/protocol_defs.ts";
-import { Q_atof } from "../../core/common.js";
+} from "./protocol_defs.ts";
+import { Q_atof } from "./common.js";
 import {
   MAX_LIGHTSTYLES,
   SAVEGAME_COMMENT_LENGTH,
@@ -40,14 +40,14 @@ import {
   STAT_TOTALMONSTERS,
   STAT_TOTALSECRETS,
   VERSION,
-} from "../../core/engine_defs.ts";
+} from "./engine_defs.ts";
 import {
   EDICT_NUM,
   EDICT_TO_PROG,
   NUM_FOR_EDICT,
   PR_GetString,
-} from "../../core/progs.js";
-import { PR_ExecuteProgram } from "../../core/pr_exec.js";
+} from "./progs.js";
+import { PR_ExecuteProgram } from "./pr_exec.js";
 import {
   ED_NewString,
   ED_ParseEdict,
@@ -55,14 +55,14 @@ import {
   ED_Write,
   ED_WriteGlobals,
   nomonsters,
-} from "../../core/pr_edict.js";
+} from "./pr_edict.js";
 import {
   FL_GODMODE,
   FL_NOTARGET,
   MOVETYPE_FLY,
   MOVETYPE_NOCLIP,
   MOVETYPE_WALK,
-} from "./sv_phys.js";
+} from "./server/sv_phys.js";
 import {
   Cvar_FindVar,
   Cvar_RegisterVariable,
@@ -71,8 +71,8 @@ import {
   cvar_t,
   Cvar_VariableString,
   Cvar_VariableValue,
-} from "../../core/cvar.js";
-import { net_state } from "../../core/net_state.ts";
+} from "./cvar.js";
+import { net_state } from "./net_state.ts";
 import {
   Cbuf_AddText,
   Cmd_AddCommand,
@@ -82,13 +82,13 @@ import {
   Cmd_ExecuteString,
   Cmd_ForwardToServer,
   src_command,
-} from "../../core/cmd.js";
+} from "./cmd.js";
 import {
   SV_DropClient,
   SV_SaveSpawnparms,
   SV_SpawnServer,
   SV_WriteClientdataToMessage,
-} from "./sv_main.js";
+} from "./server/sv_main.js";
 import {
   NUM_PING_TIMES,
   NUM_SPAWN_PARMS,
@@ -96,7 +96,7 @@ import {
   PRESPAWN_SIGNONBUFS,
   sv,
   svs,
-} from "./server.ts";
+} from "./server/server.ts";
 import {
   ca_connected,
   ca_dedicated,
@@ -104,22 +104,22 @@ import {
   cls,
   MAX_DEMOS,
   SIGNONS,
-} from "./client.js";
-import { key_game, Key_ModalActive, MAXCMDLINE } from "../../core/keys.js";
-import { hostname } from "../../core/net_main.js";
-import { SV_LinkEdict } from "./world.js";
-import { SV_BroadcastPrintf, SV_ClientPrintf } from "./sv_send.ts";
-import { server_context } from "../../core/server_context.ts";
-import { Loop_IsServerSocket } from "../../core/net_loop.js";
-import { COM_EnsureFile, COM_FindFile } from "../../core/pak.js";
-import { mod_alias } from "../../core/mod_types.ts";
-import { Mod_Extradata, Mod_ForName, Mod_Print } from "../../core/model.js";
+} from "./client/client.js";
+import { key_game, Key_ModalActive, MAXCMDLINE } from "./keys.js";
+import { hostname } from "./net_main.js";
+import { SV_LinkEdict } from "./server/world.js";
+import { SV_BroadcastPrintf, SV_ClientPrintf } from "./server/sv_send.ts";
+import { server_context } from "./server_context.ts";
+import { Loop_IsServerSocket } from "./net_loop.js";
+import { COM_EnsureFile, COM_FindFile } from "./pak.js";
+import { mod_alias } from "./mod_types.ts";
+import { Mod_Extradata, Mod_ForName, Mod_Print } from "./model.js";
 import { host_state } from "./host_state.ts";
-import { qcvm } from "../../core/progs_state.ts";
-import { cmd_state } from "../../core/cmd_state.ts";
-import { key_state } from "../../core/key_state.ts";
-import { parse_state } from "../../core/parse_state.ts";
-import { game_client_state } from "../../core/game_client.ts";
+import { qcvm } from "./progs_state.ts";
+import { cmd_state } from "./cmd_state.ts";
+import { key_state } from "./key_state.ts";
+import { parse_state } from "./parse_state.ts";
+import { game_client_state } from "./game_client.ts";
 
 // Client and autosave hooks registered by cl_host.js (and client modules) so
 // dedicated servers never import cl_main, cl_demo, or autosave. The screen
@@ -352,7 +352,7 @@ export function Host_ColorFlooded(client) {
 /**
  * Registers the host's commands, and the game's (GameModule.initCommands)
  * where host_cmd.c registered give.
- * @param {import("../../core/game_module.ts").GameModule} game
+ * @param {import("./game_module.ts").GameModule} game
  */
 export function Host_InitCommands(game) {
   if (Cvar_FindVar(web_autosave.name) === null) {

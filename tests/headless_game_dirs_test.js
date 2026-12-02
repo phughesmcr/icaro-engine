@@ -9,15 +9,15 @@ import {
   headless_search_paths,
 } from "../server/headless_host.js";
 import { COM_EnsureFile, COM_LoadFileAsString } from "../src/core/pak.js";
-import "../src/games/quake/host.js";
-import { sv } from "../src/games/quake/server.ts";
+import "../src/core/host.js";
+import { sv } from "../src/core/server/server.ts";
 import {
   GD_ID1_DIR,
   GD_MAPS,
   GD_PAK_PATH,
   GD_PAK_SEQUENCE,
 } from "../server/game_data.js";
-import { host_state } from "../src/games/quake/host_state.ts";
+import { host_state } from "../src/core/host_state.ts";
 
 function assert(cond, message) {
   if (cond !== true) {

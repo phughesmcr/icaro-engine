@@ -8,18 +8,18 @@ await import("../src/render/gl_rsurf.js");
 const { R_SetupAliasFrame, R_SetupEntityTransform, lerpdata_t } = await import(
   "../src/render/gl_mesh.js"
 );
-const { CL_RelinkEntities } = await import("../src/games/quake/cl_main.js");
+const { CL_RelinkEntities } = await import("../src/core/client/cl_main.js");
 const { cl, cls, cl_entities, entity_t } = await import(
-  "../src/games/quake/client.js"
+  "../src/core/client/client.js"
 );
-const { sv } = await import("../src/games/quake/server.ts");
+const { sv } = await import("../src/core/server/server.ts");
 const { PS_NOLERP, PS_BOX } = await import("../src/games/quake/protocol.js");
 const {
   CL_ResetPrediction,
   CL_SetValidSequence,
   CL_SetServerSequence,
   CL_GetEntityFrame,
-} = await import("../src/games/quake/cl_pred.js");
+} = await import("../src/core/client/cl_pred.js");
 const {
   r_lerpmodels,
   r_lerpmove,
@@ -502,9 +502,9 @@ Deno.test("CL_RelinkEntities (NQ) resets the lerp on teleport and removal", () =
   }));
 
 Deno.test("CL_EntityNum and CL_NoLerpMuzzleFlash set the reset flags", async () => {
-  const { CL_EntityNum } = await import("../src/games/quake/cl_parse.js");
+  const { CL_EntityNum } = await import("../src/core/client/cl_parse.js");
   const { CL_NoLerpMuzzleFlash } = await import(
-    "../src/games/quake/cl_main.js"
+    "../src/core/client/cl_main.js"
   );
   const old = saveClient();
   const oldView = cl.viewent.lerpflags;

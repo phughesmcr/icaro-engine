@@ -15,7 +15,7 @@
 import { TD_Mount } from "./test_data.js";
 import { server_context } from "../src/core/server_context.ts";
 import { qcvm } from "../src/core/progs_state.ts";
-import { host_state } from "../src/games/quake/host_state.ts";
+import { host_state } from "../src/core/host_state.ts";
 import { msg_state } from "../src/core/msg_state.ts";
 
 // Bootstrap the client renderer graph in its established safe import order.
@@ -118,25 +118,25 @@ const {
   ENTSCALE_DEFAULT,
 } = await import("../src/games/quake/protocol.js");
 const { cl, cls, cl_entities, cl_static_entities, scoreboard_t, SIGNONS } =
-  await import("../src/games/quake/client.js");
+  await import("../src/core/client/client.js");
 const { CL_ParseServerMessage, CL_SetProtocol, cl_icaro } = await import(
-  "../src/games/quake/cl_parse.js"
+  "../src/core/client/cl_parse.js"
 );
 const { LERP_FINISH } = await import("../src/core/render.js");
 const { Fog_GetState, Fog_Update } = await import("../src/core/gl_fog.js");
 const { Sky_GetSkyBox, Sky_LoadSkyBox } = await import(
   "../src/render/gl_sky.js"
 );
-const { V_Init } = await import("../src/games/quake/view.js");
-const { CSHIFT_BONUS } = await import("../src/games/quake/client.js");
+const { V_Init } = await import("../src/core/client/view.js");
+const { CSHIFT_BONUS } = await import("../src/core/client/client.js");
 const { Cvar_FindVar } = await import("../src/core/cvar.js");
 const {
   CL_GetEntityFrame,
   CL_GetPredictedPlayer,
   CL_GetServerSequence,
   CL_ResetPrediction,
-} = await import("../src/games/quake/cl_pred.js");
-const { cl_shownet } = await import("../src/games/quake/cl_main.js");
+} = await import("../src/core/client/cl_pred.js");
+const { cl_shownet } = await import("../src/core/client/cl_main.js");
 const {
   edict_t,
   PR_SetStringsData,
@@ -144,17 +144,17 @@ const {
 const { PR_AllocEdicts, ED_Alloc, ED_Free } = await import(
   "../src/core/pr_edict.js"
 );
-const { sv, svs } = await import("../src/games/quake/server.ts");
+const { sv, svs } = await import("../src/core/server/server.ts");
 const {
   SV_EmitPacketEntities,
   SV_WritePlayersToClient,
   SV_StartSound,
   SV_WriteClientdataToMessage,
   max_edicts,
-} = await import("../src/games/quake/sv_main.js");
-await import("../src/games/quake/sv_phys.js");
+} = await import("../src/core/server/sv_main.js");
+await import("../src/core/server/sv_phys.js");
 const { SV_ReadClientMessage } = await import(
-  "../src/games/quake/sv_user.js"
+  "../src/core/server/sv_user.js"
 );
 const { SV_TestState } = await import("./sv_test_state.js");
 const consolejs = await import("../src/core/console.js");

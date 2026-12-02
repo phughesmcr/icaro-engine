@@ -6,7 +6,7 @@
 import { COM_SetLooseFileBasePaths } from "../src/core/pak.js";
 import { COM_InitArgv, LOC_Init } from "../src/core/common.js";
 import { Cbuf_Init, Cmd_Init } from "../src/core/cmd.js";
-import { Host_InitCommands } from "../src/games/quake/host_cmd.js";
+import { Host_InitCommands } from "../src/core/host_cmd.js";
 import { quakeGame } from "../src/games/quake/game.js";
 import {
   campaign,
@@ -15,7 +15,7 @@ import {
   horde,
   skill,
   sv_cheats,
-} from "../src/games/quake/host.js";
+} from "../src/core/host.js";
 import { Cvar_RegisterVariable } from "../src/core/cvar.js";
 import { Memory_Init } from "../src/core/zone.ts";
 import { ED_FindFunction, PR_Init } from "../src/core/pr_edict.js";
@@ -31,9 +31,9 @@ import {
   SV_ClearDatagram,
   SV_Init,
   SV_SpawnServer,
-} from "../src/games/quake/sv_main.js";
-import { SV_Physics } from "../src/games/quake/sv_phys.js";
-import { FL_MONSTER, sv, svs } from "../src/games/quake/server.ts";
+} from "../src/core/server/sv_main.js";
+import { SV_Physics } from "../src/core/server/sv_phys.js";
+import { FL_MONSTER, sv, svs } from "../src/core/server/server.ts";
 import { Mod_Init, R_InitTextures } from "../src/core/gl_model.js";
 import {
   Sys_DoubleTime,
@@ -45,7 +45,7 @@ import {
 import { GD_ID1_DIR, GD_MAPS } from "../server/game_data.js";
 import { TD_Mount } from "./test_data.js";
 import { qcvm } from "../src/core/progs_state.ts";
-import { host_timing } from "../src/games/quake/host_state.ts";
+import { host_timing } from "../src/core/host_state.ts";
 
 const FRAMES = 300; // 30 seconds of game time at 0.1 s per frame
 

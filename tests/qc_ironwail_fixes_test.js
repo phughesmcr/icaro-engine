@@ -5,7 +5,7 @@
 import { CONTENTS_EMPTY } from "../src/core/bspfile.ts";
 import { server_context } from "../src/core/server_context.ts";
 import { sizebuf_t, SZ_Alloc } from "../src/core/common.js";
-import { PR_InitBuiltins } from "../src/games/quake/pr_cmds.js";
+import { PR_InitBuiltins } from "../src/core/server/pr_cmds.js";
 import {
   OFS_PARM0,
   OFS_PARM1,
@@ -30,8 +30,8 @@ import {
   ss_active,
   sv,
   svs,
-} from "../src/games/quake/server.ts";
-import { SV_ClearWorld } from "../src/games/quake/world.js";
+} from "../src/core/server/server.ts";
+import { SV_ClearWorld } from "../src/core/server/world.js";
 import { qcvm } from "../src/core/progs_state.ts";
 
 const PF_SOUND = 8;

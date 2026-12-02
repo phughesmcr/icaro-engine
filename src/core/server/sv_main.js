@@ -16,14 +16,14 @@ import {
   sizebuf_t,
   SZ_Clear,
   SZ_Write,
-} from "../../core/common.js";
-import { Cbuf_InsertText } from "../../core/cmd.js";
+} from "../common.js";
+import { Cbuf_InsertText } from "../cmd.js";
 import {
   Cvar_RegisterVariable,
   Cvar_Set,
   Cvar_SetValue,
   cvar_t,
-} from "../../core/cvar.js";
+} from "../cvar.js";
 import {
   DATAGRAM_MTU,
   ENTALPHA_DEFAULT,
@@ -40,7 +40,7 @@ import {
   MIN_EDICTS,
   R_SetDebugServerHooks,
   STAT_PING,
-} from "../../core/engine_defs.ts";
+} from "../engine_defs.ts";
 import "./progdefs.js";
 import {
   CM_ANGLE1,
@@ -133,7 +133,7 @@ import {
   svc_updatefrags,
   svc_updatename,
   svc_updatestat,
-} from "../../core/protocol_defs.ts";
+} from "../protocol_defs.ts";
 import {
   client_t,
   coop,
@@ -160,7 +160,7 @@ import {
   sv,
   svs,
 } from "./server.ts";
-import { hostname } from "../../core/net_main.js";
+import { hostname } from "../net_main.js";
 import {
   NET_CanSendMessage,
   NET_CanSendUnreliableMessage,
@@ -169,13 +169,13 @@ import {
   NET_SendMessage,
   NET_SendToAll,
   NET_SendUnreliableMessage,
-} from "../../core/net_main.js";
-import { net_state } from "../../core/net_state.ts";
-import { server_context } from "../../core/server_context.ts";
+} from "../net_main.js";
+import { net_state } from "../net_state.ts";
+import { server_context } from "../server_context.ts";
 import { SV_ClearDatagramMarks, SV_CopyServerDatagram } from "./sv_send.ts";
-import { COM_LoadFile } from "../../core/pak.js";
-import { DotProduct, VectorAdd, VectorCopy } from "../../core/mathlib.ts";
-import { Mod_ForName, Mod_LeafPVS } from "../../core/model.js";
+import { COM_LoadFile } from "../pak.js";
+import { DotProduct, VectorAdd, VectorCopy } from "../mathlib.ts";
+import { Mod_ForName, Mod_LeafPVS } from "../model.js";
 import {
   ED_ClearEdict,
   ED_LoadFromFile,
@@ -186,7 +186,7 @@ import {
   pr_extfields,
   PR_LoadProgs,
   PR_SetDeathmatch,
-} from "../../core/pr_edict.js";
+} from "../pr_edict.js";
 import {
   EDICT_NUM,
   EDICT_TO_PROG,
@@ -194,7 +194,7 @@ import {
   NEXT_EDICT,
   PR_GetString,
   PROG_TO_EDICT,
-} from "../../core/progs.js";
+} from "../progs.js";
 import { SV_ClearWorld } from "./world.js";
 import {
   sv_accelerate,
@@ -209,11 +209,11 @@ import {
   SV_Physics,
   sv_stopspeed,
 } from "./sv_phys.js";
-import { PR_ExecuteProgram } from "../../core/pr_exec.js";
+import { PR_ExecuteProgram } from "../pr_exec.js";
 import { sv_altnoclip, SV_SetIdealPitch } from "./sv_user.js";
-import { host_state, host_timing } from "./host_state.ts";
-import { qcvm } from "../../core/progs_state.ts";
-import { com_args_state } from "../../core/com_args_state.ts";
+import { host_state, host_timing } from "../host_state.ts";
+import { qcvm } from "../progs_state.ts";
+import { com_args_state } from "../com_args_state.ts";
 
 // Moved to sv_send.ts; re-exported under their old home
 export {

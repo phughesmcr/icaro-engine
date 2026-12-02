@@ -15,7 +15,7 @@ import {
   VectorNormalize,
   VectorScale,
   VectorSubtract,
-} from "../../core/mathlib.ts";
+} from "../mathlib.ts";
 import {
   CONTENTS_CURRENT_0,
   CONTENTS_CURRENT_DOWN,
@@ -23,7 +23,7 @@ import {
   CONTENTS_SLIME,
   CONTENTS_SOLID,
   CONTENTS_WATER,
-} from "../../core/bspfile.ts";
+} from "../bspfile.ts";
 
 // Movement constants
 const STEPSIZE = 18;

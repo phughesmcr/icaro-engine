@@ -14,8 +14,8 @@ import {
   cl_entities,
   cls,
   SIGNONS,
-} from "../src/games/quake/client.js";
-import { sv, svs } from "../src/games/quake/server.ts";
+} from "../src/core/client/client.js";
+import { sv, svs } from "../src/core/server/server.ts";
 import { Cbuf_AddText, Cmd_Exists } from "../src/core/cmd.js";
 import { key_game } from "../src/core/keys.js";
 import { IT_QUAD, STAT_HEALTH } from "../src/games/quake/quakedef.js";
@@ -25,12 +25,12 @@ import { Cvar_FindVar } from "../src/core/cvar.js";
 import { game_client_state } from "../src/core/game_client.ts";
 import { createQuakeClient } from "../src/games/quake/cl_game.js";
 import { quakeTempEntities } from "../src/games/quake/cl_tent.js";
-import { cl_state } from "../src/games/quake/cl_state.ts";
+import { cl_state } from "../src/core/client/cl_state.ts";
 import {
   CL_ClearState,
   CL_Disconnect,
   CL_SignonReply,
-} from "../src/games/quake/cl_main.js";
+} from "../src/core/client/cl_main.js";
 
 function assert(cond, message) {
   if (cond !== true) {

@@ -23,7 +23,7 @@ import {
   cvar_t,
 } from "../src/core/cvar.js";
 import { CLIENT_OK, SERVER_OK, URL_SAFE } from "../src/platform/trust.ts";
-import { SV_ClientCommandAllowed } from "../src/games/quake/sv_user.js";
+import { SV_ClientCommandAllowed } from "../src/core/server/sv_user.js";
 import {
   URLCFG_CVARS,
   URLCfg_Parse,

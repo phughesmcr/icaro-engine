@@ -25,19 +25,19 @@ import {
   SOLID_TRIGGER,
   sv,
   svs,
-} from "../src/games/quake/server.ts";
+} from "../src/core/server/server.ts";
 import {
   SV_FatPVS,
   SV_StartSound,
   SV_WriteEntitiesToClient,
   SV_WritePlayersToClient,
-} from "../src/games/quake/sv_main.js";
+} from "../src/core/server/sv_main.js";
 import {
   SV_ClearWorld,
   SV_HullForEntity,
   SV_LinkEdict,
-} from "../src/games/quake/world.js";
-import { SV_PushMove, SV_PushRotate } from "../src/games/quake/sv_phys.js";
+} from "../src/core/server/world.js";
+import { SV_PushMove, SV_PushRotate } from "../src/core/server/sv_phys.js";
 import { SV_TestState } from "./sv_test_state.js";
 import { MAX_EDICTS } from "../src/games/quake/quakedef.js";
 import {

@@ -11,7 +11,7 @@ const gl_model = await import("../src/core/gl_model.js");
 const gl_mesh = await import("../src/render/gl_mesh.js");
 const gl_md5 = await import("../src/render/gl_md5.js");
 const { cl, cl_entities } = await import(
-  "../src/games/quake/client.js"
+  "../src/core/client/client.js"
 );
 const gl_rmisc = await import("../src/render/gl_rmisc.js");
 const { r_avertexnormals } = await import("../src/render/anorm_dots.ts");

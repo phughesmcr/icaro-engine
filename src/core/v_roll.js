@@ -2,9 +2,9 @@
 // Shared by the client view and server player movement (sv_user.js) so the
 // dedicated server does not import view.js or the renderer.
 
-import { URL_SAFE } from "../../platform/trust.ts";
-import { cvar_t } from "../../core/cvar.js";
-import { AngleVectors, DotProduct } from "../../core/mathlib.ts";
+import { URL_SAFE } from "../platform/trust.ts";
+import { cvar_t } from "./cvar.js";
+import { AngleVectors, DotProduct } from "./mathlib.ts";
 
 export const cl_rollspeed = new cvar_t(
   "cl_rollspeed",

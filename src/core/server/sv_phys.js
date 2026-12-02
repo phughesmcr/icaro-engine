@@ -1,8 +1,8 @@
 // Ported from: WinQuake/sv_phys.c -- server physics
 
 import { Sys_Error } from "../../platform/sys.ts";
-import { Con_DPrintf, Con_Printf } from "../../core/common.js";
-import { cvar_t } from "../../core/cvar.js";
+import { Con_DPrintf, Con_Printf } from "../common.js";
+import { cvar_t } from "../cvar.js";
 import {
   AngleVectors,
   CrossProduct,
@@ -13,17 +13,17 @@ import {
   VectorMA,
   VectorScale,
   VectorSubtract,
-} from "../../core/mathlib.ts";
+} from "../mathlib.ts";
 import "./progdefs.js";
-import { MAX_EDICTS } from "../../core/engine_defs.ts";
+import { MAX_EDICTS } from "../engine_defs.ts";
 import {
   EDICT_TO_PROG as _EDICT_TO_PROG,
   NEXT_EDICT,
   PR_GetString,
   PROG_TO_EDICT,
-} from "../../core/progs.js";
-import { PR_ExecuteProgram } from "../../core/pr_exec.js";
-import { GetEdictFieldValue as _GetEdictFieldValue } from "../../core/pr_edict.js";
+} from "../progs.js";
+import { PR_ExecuteProgram } from "../pr_exec.js";
+import { GetEdictFieldValue as _GetEdictFieldValue } from "../pr_edict.js";
 import { sv, svs } from "./server.ts";
 import {
   SV_LinkEdict as _SV_LinkEdict,
@@ -32,8 +32,8 @@ import {
   SV_TestEntityPosition,
 } from "./world.js";
 import { SV_StartSound } from "./sv_send.ts";
-import { host_state, host_timing } from "./host_state.ts";
-import { qcvm } from "../../core/progs_state.ts";
+import { host_state, host_timing } from "../host_state.ts";
+import { qcvm } from "../progs_state.ts";
 
 // pushmove objects do not obey gravity, and do not interact with each other or
 // trigger fields, but block normal movement and push normal objects when they move.
@@ -219,8 +219,8 @@ export const sv_freezenonclients = new cvar_t("sv_freezenonclients", "0");
 export { sv, svs } from "./server.ts";
 
 // Re-exported for the modules that import them from this one.
-export { NEXT_EDICT, PROG_TO_EDICT } from "../../core/progs.js";
-export { PR_ExecuteProgram } from "../../core/pr_exec.js";
+export { NEXT_EDICT, PROG_TO_EDICT } from "../progs.js";
+export { PR_ExecuteProgram } from "../pr_exec.js";
 export { SV_TestEntityPosition } from "./world.js";
 export { SV_StartSound } from "./sv_send.ts";
 

@@ -8,13 +8,13 @@ import { MSG_WriteByte, sizebuf_t, SZ_Alloc } from "../src/core/common.js";
 import { edict_t } from "../src/core/progs.js";
 import { svc_particle, svc_sound } from "../src/games/quake/protocol.js";
 import { MAX_DATAGRAM } from "../src/games/quake/quakedef.js";
-import { sv } from "../src/games/quake/server.ts";
+import { sv } from "../src/core/server/server.ts";
 import {
   SV_ClearDatagram,
   SV_CopyServerDatagram,
   SV_StartParticle,
   SV_StartSound,
-} from "../src/games/quake/sv_main.js";
+} from "../src/core/server/sv_main.js";
 import { server_context } from "../src/core/server_context.ts";
 
 const SOUND_SIZE = 17; // svc_sound, mask, ent/channel, sound, 3 int32 coords

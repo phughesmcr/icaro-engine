@@ -6,8 +6,8 @@ import {
   vec3_origin,
   VectorAdd,
   VectorCopy,
-} from "../../core/mathlib.ts";
-import { YAW } from "../../core/engine_defs.ts";
+} from "../mathlib.ts";
+import { YAW } from "../engine_defs.ts";
 import { Sys_Random } from "../../platform/sys.ts";
 import {
   CONTENTS_EMPTY,
@@ -23,11 +23,11 @@ import {
   SV_PointContents,
 } from "./sv_phys.js";
 import { SV_MoveInto, trace_t } from "./world.js";
-import { G_FLOAT, G_FLOAT_SET } from "../../core/progs.js";
-import { server_context } from "../../core/server_context.ts";
-import type { edict_t } from "../../core/progs.js";
+import { G_FLOAT, G_FLOAT_SET } from "../progs.js";
+import { server_context } from "../server_context.ts";
+import type { edict_t } from "../progs.js";
 import type { globalvars_t } from "./progdefs.js";
-import { qcvm } from "../../core/progs_state.ts";
+import { qcvm } from "../progs_state.ts";
 
 const STEPSIZE = 18;
 

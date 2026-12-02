@@ -2,7 +2,7 @@
 await import("../src/render/gl_rsurf.js");
 
 const cmd = await import("../src/core/cmd.js");
-const { CL_Init } = await import("../src/games/quake/cl_main.js");
+const { CL_Init } = await import("../src/core/client/cl_main.js");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

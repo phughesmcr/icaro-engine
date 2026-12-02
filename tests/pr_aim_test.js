@@ -1,5 +1,5 @@
 import { CONTENTS_EMPTY } from "../src/core/bspfile.ts";
-import { PR_InitBuiltins } from "../src/games/quake/pr_cmds.js";
+import { PR_InitBuiltins } from "../src/core/server/pr_cmds.js";
 import { OFS_PARM0, OFS_RETURN } from "../src/core/pr_comp.js";
 import { PR_AllocEdicts } from "../src/core/pr_edict.js";
 import "../src/core/progs.js";
@@ -9,9 +9,9 @@ import {
   SOLID_BSP,
   sv,
   teamplay,
-} from "../src/games/quake/server.ts";
-import { sv_aim } from "../src/games/quake/sv_main.js";
-import { SV_ClearWorld, SV_LinkEdict } from "../src/games/quake/world.js";
+} from "../src/core/server/server.ts";
+import { sv_aim } from "../src/core/server/sv_main.js";
+import { SV_ClearWorld, SV_LinkEdict } from "../src/core/server/world.js";
 import { qcvm } from "../src/core/progs_state.ts";
 import { server_context } from "../src/core/server_context.ts";
 

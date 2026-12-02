@@ -9,7 +9,7 @@ await import("../src/render/gl_rsurf.js");
 const gl_rmain = await import("../src/render/gl_rmain.js");
 const glquake = await import("../src/render/glquake.js");
 const { cl, cl_dlights, MAX_DLIGHTS } = await import(
-  "../src/games/quake/client.js"
+  "../src/core/client/client.js"
 );
 const { r_avertexnormal_dots } = await import("../src/render/anorm_dots.ts");
 const { VectorSubtract, Length } = await import("../src/core/mathlib.ts");

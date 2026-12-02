@@ -1,8 +1,8 @@
 // Ported from: WinQuake/chase.c -- chase camera code
 
 import { URL_SAFE } from "../../platform/trust.ts";
-import { PITCH } from "../../core/engine_defs.ts";
-import { Cvar_RegisterVariable, cvar_t } from "../../core/cvar.js";
+import { PITCH } from "../engine_defs.ts";
+import { Cvar_RegisterVariable, cvar_t } from "../cvar.js";
 import {
   AngleVectors,
   DotProduct,
@@ -10,9 +10,9 @@ import {
   VectorCopy,
   VectorMA,
   VectorSubtract,
-} from "../../core/mathlib.ts";
+} from "../mathlib.ts";
 import { cl } from "./client.js";
-import { r_refdef } from "../../core/render.js";
+import { r_refdef } from "../render.js";
 
 export const chase_back = new cvar_t(
   "chase_back",
@@ -58,7 +58,7 @@ export function Chase_Init() {
   Cvar_RegisterVariable(chase_active);
 
   // Lazy-load collision detection to avoid circular dependency
-  import("./world.js").then((world) => {
+  import("../server/world.js").then((world) => {
     _SV_RecursiveHullCheck = world.SV_RecursiveHullCheck;
     _trace_t = world.trace_t;
     _chase_trace = new world.trace_t();

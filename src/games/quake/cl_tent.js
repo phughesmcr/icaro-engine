@@ -1,7 +1,7 @@
 // Ported from: WinQuake/cl_tent.c -- client side temporary entities
 
 import { Con_Printf } from "../../core/common.js";
-import { Host_Error } from "./host.js";
+import { Host_Error } from "../../core/host.js";
 import {
   MSG_ReadByte,
   MSG_ReadCoord,
@@ -32,8 +32,8 @@ import {
   MAX_BEAMS,
   MAX_TEMP_ENTITIES,
   MAX_VISEDICTS,
-} from "./client.js";
-import { CL_AllocDlight } from "./cl_main.js";
+} from "../../core/client/client.js";
+import { CL_AllocDlight } from "../../core/client/cl_main.js";
 import {
   M_PI,
   vec3_origin,
@@ -42,8 +42,8 @@ import {
   VectorSubtract,
 } from "../../core/mathlib.ts";
 import { S_PrecacheSound, S_StartSound } from "../../core/snd_dma.js";
-import { cl_particles } from "./cl_frame.js";
-import { cl_state } from "./cl_state.ts";
+import { cl_particles } from "../../core/client/cl_frame.js";
+import { cl_state } from "../../core/client/cl_state.ts";
 import { Mod_ForName } from "../../core/gl_model.js";
 
 let num_temp_entities = 0;

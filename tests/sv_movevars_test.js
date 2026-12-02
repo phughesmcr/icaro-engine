@@ -3,12 +3,12 @@
 
 import { sizebuf_t, SZ_Clear } from "../src/core/common.js";
 import { svc_stufftext } from "../src/games/quake/protocol.js";
-import { sv } from "../src/games/quake/server.ts";
-import { sv_edgefriction, sv_maxvelocity } from "../src/games/quake/sv_phys.js";
+import { sv } from "../src/core/server/server.ts";
+import { sv_edgefriction, sv_maxvelocity } from "../src/core/server/sv_phys.js";
 import {
   SV_CheckMovevars,
   SV_WriteMovevars,
-} from "../src/games/quake/sv_main.js";
+} from "../src/core/server/sv_main.js";
 
 function assert(cond, message) {
   if (!cond) {

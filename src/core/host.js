@@ -1,12 +1,12 @@
 // Ported from: WinQuake/host.c -- coordinates spawning and killing of local servers
 
-import { URL_SAFE } from "../../platform/trust.ts";
-import { Sys_Error, Sys_FloatTime, Sys_Printf } from "../../platform/sys.ts";
-import { INPUT_RegisterPort } from "../../platform/input_port.ts";
+import { URL_SAFE } from "../platform/trust.ts";
+import { Sys_Error, Sys_FloatTime, Sys_Printf } from "../platform/sys.ts";
+import { INPUT_RegisterPort } from "../platform/input_port.ts";
 import {
   Storage_GetSetting,
   Storage_SetSetting,
-} from "../../platform/storage_port.ts";
+} from "../platform/storage_port.ts";
 import {
   COM_CheckParm,
   COM_Init,
@@ -19,16 +19,16 @@ import {
   MSG_WriteByte,
   Q_atoi,
   SZ_Clear,
-} from "../../core/common.js";
-import { svc_disconnect } from "../../core/protocol_defs.ts";
-import { MAX_SCOREBOARD } from "../../core/engine_defs.ts";
+} from "./common.js";
+import { svc_disconnect } from "./protocol_defs.ts";
+import { MAX_SCOREBOARD } from "./engine_defs.ts";
 import {
   Cvar_RegisterVariable,
   Cvar_SetServerBroadcast,
   Cvar_SetValue,
   cvar_t,
   Cvar_WriteVariables,
-} from "../../core/cvar.js";
+} from "./cvar.js";
 import {
   Cbuf_AddText,
   Cbuf_Execute,
@@ -36,18 +36,18 @@ import {
   Cbuf_InsertText,
   Cbuf_IsEmpty,
   Cmd_Init,
-} from "../../core/cmd.js";
-import { Memory_Init } from "../../core/zone.ts";
-import { COM_LoadFile, COM_PreloadLooseConfigs } from "../../core/pak.js";
-import { key_game, Key_Init, Key_WriteBindings } from "../../core/keys.js";
+} from "./cmd.js";
+import { Memory_Init } from "./zone.ts";
+import { COM_LoadFile, COM_PreloadLooseConfigs } from "./pak.js";
+import { key_game, Key_Init, Key_WriteBindings } from "./keys.js";
 import {
   _sprintf,
   Con_DPrintf as RealConDPrintf,
   Con_Init,
   Con_Printf as RealConPrintf,
-} from "../../core/console.js";
-import { PR_Init } from "../../core/pr_edict.js";
-import { Mod_ClearAll, Mod_Init, R_InitTextures } from "../../core/model.js";
+} from "./console.js";
+import { PR_Init } from "./pr_edict.js";
+import { Mod_ClearAll, Mod_Init, R_InitTextures } from "./model.js";
 import {
   NET_CanSendMessage,
   NET_GetMessage,
@@ -56,16 +56,16 @@ import {
   NET_SendMessage,
   NET_SendToAll,
   NET_Shutdown,
-} from "../../core/net_main.js";
+} from "./net_main.js";
 import {
   SV_CheckForNewClients,
   SV_ClearDatagram,
   SV_DropClient,
   SV_Init,
   SV_SendClientMessages,
-} from "./sv_main.js";
-import { SV_RunClients } from "./sv_user.js";
-import { SV_Physics } from "./sv_phys.js";
+} from "./server/sv_main.js";
+import { SV_RunClients } from "./server/sv_user.js";
+import { SV_Physics } from "./server/sv_phys.js";
 import {
   client_t,
   coop,
@@ -76,15 +76,15 @@ import {
   svs,
   teamplay,
   timelimit,
-} from "./server.ts";
-import { server_context } from "../../core/server_context.ts";
-import { SV_BroadcastPrintf } from "./sv_send.ts";
-import { ca_connected, cl, cls } from "./client.js";
+} from "./server/server.ts";
+import { server_context } from "./server_context.ts";
+import { SV_BroadcastPrintf } from "./server/sv_send.ts";
+import { ca_connected, cl, cls } from "./client/client.js";
 import { Host_InitCommands, Host_MaybeOfferContinue } from "./host_cmd.js";
 import { host_state, host_timing } from "./host_state.ts";
-import { qcvm } from "../../core/progs_state.ts";
-import { key_state } from "../../core/key_state.ts";
-import { com_args_state } from "../../core/com_args_state.ts";
+import { qcvm } from "./progs_state.ts";
+import { key_state } from "./key_state.ts";
+import { com_args_state } from "./com_args_state.ts";
 
 // Client host hooks registered by cl_host.js (browser/headless client) so the
 // dedicated server never imports client, renderer, or Three.js modules.
@@ -193,9 +193,9 @@ export {
   sv,
   teamplay,
   timelimit,
-} from "./server.ts";
+} from "./server/server.ts";
 // Host.c's, moved to sv_send.ts so the server needn't import this module
-export { SV_BroadcastPrintf, SV_ClientPrintf } from "./sv_send.ts";
+export { SV_BroadcastPrintf, SV_ClientPrintf } from "./server/sv_send.ts";
 
 /**
  * This clears all the memory used by both the client and server, but does
@@ -215,7 +215,7 @@ export function Host_ClearMemory() {
   // cl is reset in CL_ClearState
 }
 
-/** @param {import("../../core/game_module.ts").GameModule} game */
+/** @param {import("./game_module.ts").GameModule} game */
 function Host_InitLocal(game) {
   Host_InitCommands(game);
 
@@ -300,7 +300,7 @@ export function Host_FindMaxClients() {
 /**
  * game is the game module (GameModule, game_module.ts) the entry point
  * passes: Icaro's addition to the C signature, where the game was linked in.
- * @param {import("../../core/game_module.ts").GameModule} game
+ * @param {import("./game_module.ts").GameModule} game
  */
 export async function Host_Init(parms, game) {
   host_state.host_parms = parms;

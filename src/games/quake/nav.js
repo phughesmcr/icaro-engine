@@ -44,7 +44,7 @@ import {
   SV_HullPointContents,
   SV_RecursiveHullCheck,
   trace_t,
-} from "./world.js";
+} from "../../core/server/world.js";
 import {
   CONTENTS_LAVA,
   CONTENTS_SLIME,

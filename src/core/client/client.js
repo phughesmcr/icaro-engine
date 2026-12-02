@@ -11,10 +11,10 @@ import {
   MAX_MODELS,
   MAX_SOUNDS,
   MAX_VISEDICTS,
-} from "../../core/engine_defs.ts";
+} from "../engine_defs.ts";
 import { INPUT_RegisterPort } from "../../platform/input_port.ts";
-import { packet_entities_t } from "../../core/protocol_defs.ts";
-import { sizebuf_t } from "../../core/common.js";
+import { packet_entities_t } from "../protocol_defs.ts";
+import { sizebuf_t } from "../common.js";
 
 export { dlight_t, efrag_t, entity_t, MAX_DLIGHTS, MAX_VISEDICTS };
 

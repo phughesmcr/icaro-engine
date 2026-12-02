@@ -1,11 +1,11 @@
-import { host_timing } from "../src/games/quake/host_state.ts";
+import { host_timing } from "../src/core/host_state.ts";
 import { r_state } from "../src/render/r_state.ts";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
 const gl_rsurf = await import("../src/render/gl_rsurf.js");
 
 const gl_rmain = await import("../src/render/gl_rmain.js");
-const { cl } = await import("../src/games/quake/client.js");
+const { cl } = await import("../src/core/client/client.js");
 const gl_materials = await import("../src/render/gl_materials.ts");
 const THREE = await import("three");
 const { SURF_DRAWWATER } = await import("../src/core/gl_model.js");
@@ -736,7 +736,7 @@ Deno.test("R_WorldSurfaceGeometry matches DrawGLPoly", () => {
 // gl_rsurf.c DrawGLWaterPoly reads realtime each frame; R_DrawWorld feeds it
 // to the TSL uniform.
 Deno.test("R_DrawWorld advances the underwater warp time from realtime", async () => {
-  const host = await import("../src/games/quake/host.js");
+  const host = await import("../src/core/host.js");
   const oldWorldmodel = cl.worldmodel;
   const oldWorldentity = r_state.r_worldentity;
   const oldValue = gl_materials.GL_GetWaterWarpTime();

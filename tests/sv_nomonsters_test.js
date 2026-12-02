@@ -9,7 +9,7 @@ import {
   PR_AllocEdicts,
 } from "../src/core/pr_edict.js";
 import { PR_SetStatements, PR_SetStringsData } from "../src/core/progs.js";
-import { sv, svs } from "../src/games/quake/server.ts";
+import { sv, svs } from "../src/core/server/server.ts";
 import { qcvm } from "../src/core/progs_state.ts";
 import { server_context } from "../src/core/server_context.ts";
 

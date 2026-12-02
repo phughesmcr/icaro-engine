@@ -21,7 +21,7 @@ import {
 import { COM_InitArgv } from "../../src/core/common.js";
 import { Memory_Init } from "../../src/core/zone.ts";
 import { Mod_ForName, Mod_Init } from "../../src/core/gl_model.js";
-import { ca_dedicated, cls } from "../../src/games/quake/client.js";
+import { ca_dedicated, cls } from "../../src/core/client/client.js";
 import {
   Nav_Build,
   Nav_Components,

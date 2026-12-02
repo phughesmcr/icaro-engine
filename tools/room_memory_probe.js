@@ -42,19 +42,19 @@ const { COM_AddPakSequence, COM_EnsureFile, COM_SetLazyPakSize } = await import(
   "../src/core/pak.js"
 );
 const { Cbuf_Init, Cmd_Init } = await import("../src/core/cmd.js");
-const { Host_InitCommands } = await import("../src/games/quake/host_cmd.js");
+const { Host_InitCommands } = await import("../src/core/host_cmd.js");
 const { quakeGame } = await import("../src/games/quake/game.js");
 const { deathmatch, campaign, horde, sv_cheats } = await import(
-  "../src/games/quake/host.js"
+  "../src/core/host.js"
 );
 const { Cvar_RegisterVariable } = await import("../src/core/cvar.js");
-const { cls, ca_dedicated } = await import("../src/games/quake/client.js");
+const { cls, ca_dedicated } = await import("../src/core/client/client.js");
 const { Memory_Init } = await import("../src/core/zone.ts");
 const { PR_Init } = await import("../src/core/pr_edict.js");
 const { SV_Init, SV_SpawnServer } = await import(
-  "../src/games/quake/sv_main.js"
+  "../src/core/server/sv_main.js"
 );
-const { svs, sv, client_t } = await import("../src/games/quake/server.ts");
+const { svs, sv, client_t } = await import("../src/core/server/server.ts");
 const { Mod_Init, R_InitTextures } = await import("../src/core/gl_model.js");
 const { NET_Init } = await import("../src/core/net_main.js");
 sample("engine modules imported");

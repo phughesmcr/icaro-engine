@@ -36,7 +36,7 @@ import {
   SCR_EndLoadingPlaque,
   SCR_ModalMessage,
   SCR_UpdateScreen,
-} from "./gl_screen.js";
+} from "../../core/client/gl_screen.js";
 import { qc_services } from "./qc_services.ts";
 import { quakeTempEntities } from "./cl_tent.js";
 import { ICARO_GAME_QUAKE } from "./protocol.js";

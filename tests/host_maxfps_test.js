@@ -2,8 +2,8 @@
 // command prediction runs between ticks (cl_pred.js)
 
 import { CONTENTS_EMPTY, CONTENTS_SOLID } from "../src/core/bspfile.ts";
-import { ca_connected, cl, cls, SIGNONS } from "../src/games/quake/client.js";
-import { cl_state } from "../src/games/quake/cl_state.ts";
+import { ca_connected, cl, cls, SIGNONS } from "../src/core/client/client.js";
+import { cl_state } from "../src/core/client/cl_state.ts";
 import {
   _Host_FilterTime,
   _Host_NetFrame,
@@ -11,14 +11,14 @@ import {
   HOST_NETINTERVAL,
   HOST_NETTICK_SLACK,
   Host_NetTickTime,
-} from "../src/games/quake/host.js";
+} from "../src/core/host.js";
 import {
   CL_AccumulateCmd,
   cl_yawspeed,
   in_mlook,
   in_right,
   in_strafe,
-} from "../src/games/quake/cl_input.js";
+} from "../src/core/client/cl_input.js";
 import {
   CL_AcknowledgeCommand,
   CL_InitPrediction,
@@ -27,11 +27,11 @@ import {
   CL_SetServerState,
   cl_simorg,
   CL_StoreCommand,
-} from "../src/games/quake/cl_pred.js";
-import { host_timing } from "../src/games/quake/host_state.ts";
+} from "../src/core/client/cl_pred.js";
+import { host_timing } from "../src/core/host_state.ts";
 // cl_main.js registers the input port; the client's lower modules no longer
 // import it (CL_Host_Register does)
-import "../src/games/quake/cl_main.js";
+import "../src/core/client/cl_main.js";
 
 const I = HOST_NETINTERVAL;
 

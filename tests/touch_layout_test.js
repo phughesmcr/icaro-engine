@@ -14,7 +14,7 @@ const touch = await import("../src/platform/browser/touch.js");
 const editor = await import("../src/platform/browser/touch_editor.js");
 import { sbar_state } from "../src/games/quake/sbar_state.ts";
 const sbar = await import("../src/games/quake/sbar.js");
-const { cl } = await import("../src/games/quake/client.js");
+const { cl } = await import("../src/core/client/client.js");
 const { vid } = await import("../src/platform/vid_state.ts");
 import { TC_Set } from "./client_bind.js";
 const draw = await import("../src/core/gl_draw.js");
@@ -554,7 +554,7 @@ Deno.test("Touch Controls menu: Enter on Edit Layout opens the editor", async ()
 });
 
 Deno.test("held buttons let go when hidden or when the editor opens", async () => {
-  const ci = await import("../src/games/quake/cl_input.js");
+  const ci = await import("../src/core/client/cl_input.js");
   withFakeDom(() => {
     setup();
     tl.TL_SetStore(tl.TL_Parse(null));

@@ -1,7 +1,7 @@
 import { PR_ExecuteProgram } from "../src/core/pr_exec.js";
 import { server_context } from "../src/core/server_context.ts";
 import { OP_ADDRESS, OP_DONE } from "../src/core/pr_comp.js";
-import { ss_active, ss_loading } from "../src/games/quake/server.ts";
+import { ss_active, ss_loading } from "../src/core/server/server.ts";
 import { PR_SetStatements, PR_SetStringsData } from "../src/core/progs.js";
 import { qcvm } from "../src/core/progs_state.ts";
 import { TP_InitPrEdict } from "./pr_bind.js";

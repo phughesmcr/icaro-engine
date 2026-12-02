@@ -6,10 +6,10 @@ await import("../src/render/gl_rsurf.js");
 const common = await import("../src/core/common.js");
 const cmd = await import("../src/core/cmd.js");
 const zone = await import("../src/core/zone.ts");
-const host_cmd = await import("../src/games/quake/host_cmd.js");
+const host_cmd = await import("../src/core/host_cmd.js");
 const { quakeGame } = await import("../src/games/quake/game.js");
-const client = await import("../src/games/quake/client.js");
-const demo = await import("../src/games/quake/cl_demo.js");
+const client = await import("../src/core/client/client.js");
+const demo = await import("../src/core/client/cl_demo.js");
 const consolejs = await import("../src/core/console.js");
 
 function assertEqual(actual, expected, message) {

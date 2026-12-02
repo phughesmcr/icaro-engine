@@ -24,7 +24,7 @@ const {
   R_PostprocessPending,
   R_PostprocessSource,
 } = await import("../src/render/gl_postprocess.js");
-const { v_contrast } = await import("../src/games/quake/view.js");
+const { v_contrast } = await import("../src/core/client/view.js");
 const { r_waterwarp } = await import("../src/render/glquake.js");
 // The renderer reads gamma and contrast from the frame, which V_RenderView
 // fills from the cvars; these tests write the frame directly.

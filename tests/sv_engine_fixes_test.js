@@ -17,11 +17,11 @@ import {
   OFS_RETURN,
 } from "../src/core/pr_comp.js";
 import { PR_GetString, PR_SetStringsData } from "../src/core/progs.js";
-import { PF_Format5_1f, PR_InitBuiltins } from "../src/games/quake/pr_cmds.js";
+import { PF_Format5_1f, PR_InitBuiltins } from "../src/core/server/pr_cmds.js";
 import { ED_Free, ED_NewString, PR_AllocEdicts } from "../src/core/pr_edict.js";
 import { PR_strcmp } from "../src/core/pr_exec.js";
-import "../src/games/quake/sv_phys.js";
-import "../src/games/quake/host.js";
+import "../src/core/server/sv_phys.js";
+import "../src/core/host.js";
 import { server_context } from "../src/core/server_context.ts";
 import { qcvm } from "../src/core/progs_state.ts";
 import { com_args_state } from "../src/core/com_args_state.ts";

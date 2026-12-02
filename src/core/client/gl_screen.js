@@ -14,9 +14,9 @@ import {
   Con_DrawNotify,
   Con_Printf,
   Con_SetExternals,
-} from "../../core/console.js";
-import { GAME_DEATHMATCH } from "../../core/protocol_defs.ts";
-import { COM_WordWrap } from "../../core/common.js";
+} from "../console.js";
+import { GAME_DEATHMATCH } from "../protocol_defs.ts";
+import { COM_WordWrap } from "../common.js";
 import {
   Draw_BeginFrame,
   Draw_CachePic,
@@ -32,14 +32,14 @@ import {
   Draw_TileClear,
   GL_Set2D,
   scr_conalpha,
-} from "../../core/gl_draw.js";
+} from "../gl_draw.js";
 import {
   Cvar_RegisterVariable,
   Cvar_Set,
   Cvar_SetValue,
   Cvar_VariableValue,
-} from "../../core/cvar.js";
-import { Cmd_AddCommand } from "../../core/cmd.js";
+} from "../cvar.js";
+import { Cmd_AddCommand } from "../cmd.js";
 import {
   Key_BeginModal,
   key_console,
@@ -47,8 +47,8 @@ import {
   key_message,
   Key_ModalYes,
   Key_SetExternals,
-} from "../../core/keys.js";
-import { host_timescale } from "./host.js";
+} from "../keys.js";
+import { host_timescale } from "../host.js";
 import {
   GL_ContextLoss_Init,
   GL_ContextLost,
@@ -59,17 +59,17 @@ import {
   cl_gun_fovscale,
   r_refdef as _r_refdef,
   r_waterwarp,
-} from "../../core/render.js";
-import { S_StopAllSounds } from "../../core/snd_dma.js";
+} from "../render.js";
+import { S_StopAllSounds } from "../snd_dma.js";
 import { cl, cls } from "./client.js";
 import { V_RenderView, V_UpdatePalette } from "./view.js";
-import { game_client_state } from "../../core/game_client.ts";
+import { game_client_state } from "../game_client.ts";
 import { cl_frame } from "./cl_frame.js";
 import { cl_state } from "./cl_state.ts";
 import { scr_state, scr_viewsize } from "./scr_state.ts";
-import { host_timing } from "./host_state.ts";
-import { con_state } from "../../core/con_state.ts";
-import { key_state } from "../../core/key_state.ts";
+import { host_timing } from "../host_state.ts";
+import { con_state } from "../con_state.ts";
+import { key_state } from "../key_state.ts";
 
 export { scr_viewsize };
 

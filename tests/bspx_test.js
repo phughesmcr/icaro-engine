@@ -6,7 +6,7 @@
 await import("../src/render/gl_rsurf.js");
 
 const gl_model = await import("../src/core/gl_model.js");
-await import("../src/games/quake/client.js");
+await import("../src/core/client/client.js");
 const { COM_AddPack } = await import("../src/core/pak.js");
 const { writeMap, smallMap } = await import("./synthetic_bsp.js");
 const { TR_AsDedicated, TR_BindClient } = await import("./render_bind.js");

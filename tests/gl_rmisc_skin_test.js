@@ -3,7 +3,7 @@ await import("../src/render/gl_rsurf.js");
 
 const gl_rmisc = await import("../src/render/gl_rmisc.js");
 const { mod_alias, mod_sprite } = await import("../src/render/gl_rmain.js");
-const { cl, cl_entities } = await import("../src/games/quake/client.js");
+const { cl, cl_entities } = await import("../src/core/client/client.js");
 const { TR_BindClient } = await import("./render_bind.js");
 TR_BindClient();
 

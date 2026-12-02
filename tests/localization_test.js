@@ -6,7 +6,7 @@
 import * as common from "../src/core/common.js";
 import { Cvar_Set, Cvar_VariableString } from "../src/core/cvar.js";
 import { COM_AddPack } from "../src/core/pak.js";
-import { PR_InitBuiltins } from "../src/games/quake/pr_cmds.js";
+import { PR_InitBuiltins } from "../src/core/server/pr_cmds.js";
 import { OFS_PARM0 } from "../src/core/pr_comp.js";
 import {
   PR_AppendString,
@@ -15,7 +15,7 @@ import {
   STRINGTEMP_BUFFERS,
   STRINGTEMP_LENGTH,
 } from "../src/core/progs.js";
-import { svs } from "../src/games/quake/server.ts";
+import { svs } from "../src/core/server/server.ts";
 import { svc_centerprint, svc_print } from "../src/games/quake/protocol.js";
 import { qcvm } from "../src/core/progs_state.ts";
 import { server_context } from "../src/core/server_context.ts";

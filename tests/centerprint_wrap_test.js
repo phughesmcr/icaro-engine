@@ -5,7 +5,7 @@
 
 const common = await import("../src/core/common.js");
 const draw = await import("../src/core/gl_draw.js");
-const scr = await import("../src/games/quake/gl_screen.js");
+const scr = await import("../src/core/client/gl_screen.js");
 import { TC_StateTest } from "./client_bind.js";
 
 globalThis.window ??= { devicePixelRatio: 1 }; // gl_draw.js sizes the UI from it

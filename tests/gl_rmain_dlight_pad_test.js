@@ -8,7 +8,7 @@ const glquake = await import("../src/render/glquake.js");
 const gl_rmain = await import("../src/render/gl_rmain.js");
 const gl_rlight = await import("../src/render/gl_rlight.js");
 const THREE = await import("three");
-const { cl, cl_dlights } = await import("../src/games/quake/client.js");
+const { cl, cl_dlights } = await import("../src/core/client/client.js");
 const { TR_BindClient, cl_frame } = await import("./render_bind.js");
 TR_BindClient();
 

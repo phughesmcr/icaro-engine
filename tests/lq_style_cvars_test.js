@@ -3,7 +3,7 @@
 // gl_rdebug.js and vid.js VID_SetScaleDivisor).
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-import { host_state } from "../src/games/quake/host_state.ts";
+import { host_state } from "../src/core/host_state.ts";
 import { r_bound } from "../src/core/r_bind.ts";
 import { vid_state } from "../src/platform/vid_state.ts";
 await import("../src/render/gl_rsurf.js");
@@ -25,14 +25,14 @@ const { R_BBoxColor, R_ShowTrisMode } = await import(
 const { R_GammaCorrect, R_PostprocessOwnsBlend } = await import(
   "../src/render/gl_gamma.js"
 );
-await import("../src/games/quake/view.js");
+await import("../src/core/client/view.js");
 const { gl_polyblend } = await import("../src/render/glquake.js");
 const { mod_alias, mod_brush, mod_sprite } = await import(
   "../src/core/mod_types.ts"
 );
-await import("../src/games/quake/sv_main.js");
+await import("../src/core/server/sv_main.js");
 await import(
-  "../src/games/quake/sv_phys.js"
+  "../src/core/server/sv_phys.js"
 );
 // The renderer reads the blend, gamma and contrast from the bound frame
 const { TR_BindClient, cl_frame } = await import("./render_bind.js");
