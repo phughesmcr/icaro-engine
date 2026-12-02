@@ -14,6 +14,7 @@ import { COM_GameDirIsValid } from "../src/platform/sys.ts";
 import {
   Base_Build,
   BASE_COPIED_FILES,
+  BASE_GENERATOR_SOURCES,
   BASE_PAK_BUDGET,
   BASE_PAK_PATH,
 } from "../tools/base/build.js";
@@ -129,12 +130,56 @@ Deno.test("base: the build refuses an over-budget pak or a stray source", () => 
   assertEqual(threw, true, "unexpected source");
 });
 
+Deno.test("base: a generator's source is required, and the glyph source is not copied", () => {
+  const sources = Base_ReadSources(BASE_DIR);
+  assertEqual(BASE_GENERATOR_SOURCES.join(), "fonts/small.glyphs", "sources");
+  for (const name of BASE_GENERATOR_SOURCES) {
+    assertEqual(sources.has(name), true, name + " is committed");
+    assertEqual(
+      BASE_COPIED_FILES.includes(name),
+      false,
+      name + " is not copied",
+    );
+  }
+  assertEqual(
+    directory(build()).includes("fonts/small.glyphs"),
+    false,
+    "not in the pak",
+  );
+
+  const without = new Map(sources);
+  without.delete("fonts/small.glyphs");
+  let threw = false;
+  try {
+    Base_Build(without);
+  } catch (e) {
+    threw = /missing fonts\/small.glyphs/.test(e.message);
+  }
+  assertEqual(threw, true, "missing glyph source");
+
+  // a bad glyph source fails the build with the parser's message
+  const bad = new Map(sources);
+  bad.set(
+    "fonts/small.glyphs",
+    new TextEncoder().encode("glyph 65\n.###....\n"),
+  );
+  threw = false;
+  try {
+    Base_Build(bad);
+  } catch (e) {
+    threw = /has 1 rows, not 8/.test(e.message);
+  }
+  assertEqual(threw, true, "bad glyph source");
+});
+
 Deno.test("base: the pak holds the core files", () => {
   const pak = build();
   const names = directory(pak);
   const want = [
     "docs/librequake-copying",
+    "gfx.wad",
     "gfx/colormap.lmp",
+    "gfx/conback.lmp",
     "gfx/palette.lmp",
     "quake.rc",
   ];
@@ -148,6 +193,8 @@ Deno.test("base: the pak holds the core files", () => {
   const sizes = new Map(pack.files.map((f) => [f.name, f.filelen]));
   assertEqual(sizes.get("gfx/palette.lmp"), 768, "palette.lmp size");
   assertEqual(sizes.get("gfx/colormap.lmp"), 16384, "colormap.lmp size");
+  assertEqual(sizes.get("gfx/conback.lmp"), 8 + 320 * 200, "conback.lmp size");
+  assertEqual(sizes.get("gfx.wad") > 16384, true, "gfx.wad holds conchars");
 
   const rc = new TextDecoder().decode(
     new Uint8Array(

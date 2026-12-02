@@ -384,7 +384,9 @@ question 2) before step 6.
    and check file lists.
 2. **Console and 2D** (about 15 files). The glyph format and `conchars`,
    `conback`, `backtile`, `disc`, `net`, `turtle`, `gfx.wad` writer; a headless
-   client boot test on the base (tiers 1 and 2 with no missing-file warnings).
+   client boot test on the base (tier 1, and the 2D lumps of tier 2, with no
+   missing-file warnings; the HUD lumps `Sbar_Init` loads at boot are step 3's,
+   so the test names them and fails on anything else).
 3. **Menus and HUD** (about 15 files). The large font, menu and screen pics, the
    HUD lumps, intermission pics, help page; the manifest test extended to every
    name in tier 2.

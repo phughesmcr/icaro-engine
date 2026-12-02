@@ -86,6 +86,12 @@ All shipped in the repository and the client. None of them is id Software's art.
   Icaro adds above Quake's rows while in a game, in plain block letters drawn
   for Icaro. Icaro's own, under the repository's licence. The other menu rows
   and graphics come from the loaded game data.
+- **The base pak's console art: `base/fonts/small.glyphs`, `tools/base/`.**
+  Icaro's own 8x8 console font (printable ASCII, drawn as text bitmaps for this
+  repository, not traced from or copied from id's, LibreQuake's or any other
+  font) and the code that draws `conchars`' other glyphs, `conback`, `backtile`,
+  `disc`, `net` and `turtle` ([docs/base-content.md](docs/base-content.md)).
+  Icaro's own, under the repository's licence ([LICENSE](LICENSE)).
 - **Screenshots: `static/screenshots/`.** Icaro playing LibreQuake, for the web
   app manifest. The captures are Icaro's; the art they show is LibreQuake's,
   under the BSD 3-clause licence (see LibreQuake under Game data), apart from
