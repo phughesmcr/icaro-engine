@@ -77,6 +77,7 @@ export function Base_Build(sources) {
 
   const gfx = Gfx_Build(
     new TextDecoder().decode(sources.get("fonts/small.glyphs")),
+    palette,
   );
   entries.push({ name: "gfx.wad", data: gfx.wad });
   for (const lmp of gfx.lmps) entries.push(lmp);
