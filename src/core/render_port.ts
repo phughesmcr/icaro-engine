@@ -110,9 +110,17 @@ export interface DebugServerView {
   fatPVS(org: Float32Array): Uint8Array;
 }
 
-/** Brand for GPU objects core stores but never looks inside. */
+/**
+ * Brand for GPU objects core stores. Core looks inside only in Mod_ClearAll
+ * (model.ts), which disposes a model's textures and drops a brush texture's
+ * fullbright layer.
+ */
 declare const gpuTexture: unique symbol;
-export type GpuTexture = { readonly [gpuTexture]: true };
+export type GpuTexture = {
+  readonly [gpuTexture]: true;
+  dispose(): void;
+  _fullbright?: GpuTexture | null;
+};
 
 /**
  * Model GPU upload (replaces Mod_SetRendererHooks's 14 hooks). Model loading
@@ -151,7 +159,7 @@ export interface ModelUploader {
   checkAnisotropy(maxAnisotropy: number): void;
   // renderer cvars the loader reads
   novis(): number; // r_novis
-  fullbright(): boolean; // vid.fullbright
+  fullbright(): number; // vid.fullbright, the first fullbright palette index
   nolerpList(): string; // r_nolerp_list
 }
 

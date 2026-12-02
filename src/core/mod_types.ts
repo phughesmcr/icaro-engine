@@ -14,6 +14,7 @@ import {
   NUM_AMBIENTS,
 } from "./bspfile.ts";
 import type { CvarDesc } from "../platform/vid_state.ts";
+import type { GpuTexture } from "./render_port.ts";
 
 // modelgen.h constants
 
@@ -196,6 +197,9 @@ export class texture_t {
   alternate_anims: texture_t | null = null; // bmodels in frame 1 use these
   offsets = new Uint32Array(MIPLEVELS); // four mip maps stored
   pixels: Uint8Array | null = null; // raw pixel data
+  // Not in C: the renderer's texture (GL_LoadTexture in Mod_LoadTextures, or
+  // the uploader's createFallbackTexture). Sky textures leave it unset.
+  declare gl_texture: GpuTexture | null;
 }
 
 export class medge_t {
@@ -351,7 +355,8 @@ export class mleaf_t {
   compressed_vis_offset = 0;
   efrags: efrag_t | null = null;
 
-  firstmarksurface = 0; // index into marksurfaces array
+  // C: a pointer into marksurfaces; Mod_LoadLeafs stores the leaf's slice
+  firstmarksurface: msurface_t[] | 0 = 0;
   nummarksurfaces = 0;
   key = 0; // BSP sequence number for leaf's contents
   ambient_sound_level: Uint8Array;
@@ -398,7 +403,7 @@ export class mspriteframe_t {
   down = 0;
   left = 0;
   right = 0;
-  gl_texturenum = 0;
+  gl_texturenum: GpuTexture | null | 0 = 0; // 0 until Mod_LoadSpriteFrame
 }
 
 export class mspritegroup_t {
@@ -455,6 +460,12 @@ export class maliasframedesc_t {
   name = "";
 }
 
+/** A decoded pose vertex (trivertx_t), for the renderer's display lists */
+export interface posevert_t {
+  v: number[];
+  lightnormalindex: number;
+}
+
 export class aliashdr_t {
   ident = 0;
   version = 0;
@@ -473,12 +484,19 @@ export class aliashdr_t {
   size = 0;
 
   numposes = 0;
-  poseverts = 0;
+  // the C's pose vertex count; Mod_LoadAliasModel replaces it with the
+  // decoded vertices of each pose for the renderer's display lists
+  poseverts: number | posevert_t[][] = 0;
   posedata: trivertx_t[][] | null = null; // array of trivertx_t arrays
   commands: number[] | null = null; // gl command list with embedded s/t
-  gl_texturenum: [number, number, number, number][] = []; // [MAX_SKINS][4]
+  // [MAX_SKINS][4]; unloaded slots hold 0, as in the C (gl_mesh.ts)
+  gl_texturenum: (GpuTexture | null | 0)[][] = [];
   texels: (number | Uint8Array | null)[] = []; // [MAX_SKINS] - only for player skins
   frames: maliasframedesc_t[] = [];
+  // Not in C: the loader's stverts and triangles, set by Mod_LoadAliasModel
+  // only when a renderer will build the display lists
+  declare stverts?: stvert_t[];
+  declare triangles?: mtriangle_t[];
 
   constructor() {
     // Initialize gl_texturenum as 2D array
@@ -563,7 +581,7 @@ export class model_t {
   clipnodes: dclipnode_t[] | null = null;
 
   nummarksurfaces = 0;
-  marksurfaces: number[] | Int32Array | null = null; // array of indices into surfaces
+  marksurfaces: msurface_t[] | null = null;
 
   hulls: hull_t[] = [];
 
@@ -579,8 +597,8 @@ export class model_t {
   contentstransparent = 0; // SURF_DRAW* liquids the vis sees through (Mod_CheckWaterVis)
 
   // additional model data
-  cache: { data: unknown } = { data: null }; // cache_user_t equivalent
-  _threeTextures = new Set<unknown>();
+  cache: { data: aliashdr_t | msprite_t | null } = { data: null }; // cache_user_t equivalent
+  _threeTextures = new Set<GpuTexture>();
 
   constructor() {
     for (let i = 0; i < MAX_MAP_HULLS; i++) {

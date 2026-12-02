@@ -1,4 +1,3 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/gl_model.c (the model cache: Mod_Init, Mod_ClearAll,
 // Mod_LoadModel, Mod_ForName, Mod_Print; Mod_FindName, the PVS helpers and
 // what the loaders share are in mod_shared.ts, which this module re-exports)
@@ -30,6 +29,8 @@ import { Mod_LoadBrushModel } from "./mod_brush.ts";
 import { Mod_LoadAliasModel, r_enhancedmodels } from "./mod_alias.ts";
 import { Mod_LoadSpriteModel } from "./mod_sprite.ts";
 import { model_state } from "./model_state.ts";
+import type { mleaf_t, mnode_t, model_t } from "./mod_types.ts";
+import type { ModelUploader } from "./render_port.ts";
 import {
   GL_CheckAnisotropy,
   GL_LoadTexture,
@@ -84,7 +85,7 @@ let _modInitialized = false;
  * Registers the renderer's GPU upload and mesh-building calls with the model
  * loader (Renderer.init). Passing null resets to pure CPU mode.
  */
-export function Mod_RegisterUploader(uploader) {
+export function Mod_RegisterUploader(uploader: ModelUploader | null): void {
   if (uploader === model_state.uploader) return;
   model_state.uploader = uploader;
   if (uploader === null) return;
@@ -117,7 +118,11 @@ export const gl_texture_anisotropy = {
  * TexMgr_AlphaEdgeFix (Ironwail/QuakeSpasm gl_texmgr.c): "eliminate pink
  * edges". Pure RGBA pixel operation, shared by gl_model_upload.ts and tests.
  */
-export function TexMgr_AlphaEdgeFix(data, width, height) {
+export function TexMgr_AlphaEdgeFix(
+  data: Uint8Array,
+  width: number,
+  height: number,
+): void {
   let n = 0;
   let c0 = 0;
   let c1 = 0;
@@ -168,7 +173,7 @@ export function TexMgr_AlphaEdgeFix(data, width, height) {
 
 // R_InitTextures (CPU fallback descriptor; attaches GPU texture via hook)
 
-export function R_InitTextures() {
+export function R_InitTextures(): texture_t {
   if (model_state.r_notexture_mip !== null) {
     if (
       model_state.r_notexture_mip.gl_texture === null &&
@@ -214,7 +219,7 @@ export function R_InitTextures() {
 
 // Mod_Init
 
-export function Mod_Init() {
+export function Mod_Init(): void {
   _modInitialized = true;
   if (model_state.uploader !== null) {
     model_state.uploader.initCvars();
@@ -231,7 +236,9 @@ export function Mod_Init() {
 //
 // Caches the data if needed
 
-export function Mod_Extradata(mod) {
+export function Mod_Extradata(
+  mod: model_t,
+): NonNullable<model_t["cache"]["data"]> {
   const r = mod.cache.data;
   if (r) {
     return r;
@@ -247,12 +254,15 @@ export function Mod_Extradata(mod) {
 
 // Mod_PointInLeaf
 
-export function Mod_PointInLeaf(p, model) {
+export function Mod_PointInLeaf(
+  p: ArrayLike<number>,
+  model: model_t | null,
+): mleaf_t {
   if (!model || !model.nodes) {
     Sys_Error("Mod_PointInLeaf: bad model");
   }
 
-  let node = model.nodes[0];
+  let node: mnode_t | mleaf_t = model.nodes[0];
 
   while (true) {
     if (node.contents < 0) {
@@ -260,23 +270,23 @@ export function Mod_PointInLeaf(p, model) {
       // In C: return (mleaf_t *)node
       // In JS: nodes and leafs are separate arrays, so leafs
       // are pointed to via children as negative indices
-      return node;
+      return node as mleaf_t;
     }
 
-    const plane = node.plane;
+    const plane = (node as mnode_t).plane!;
     const n = plane.normal;
     const d = p[0] * n[0] + p[1] * n[1] + p[2] * n[2] - plane.dist;
     if (d > 0) {
-      node = node.children[0];
+      node = (node as mnode_t).children[0]!;
     } else {
-      node = node.children[1];
+      node = (node as mnode_t).children[1]!;
     }
   }
 }
 
 // Mod_ClearAll
 
-export function Mod_ClearAll() {
+export function Mod_ClearAll(): void {
   const disposedTextures = new Set();
   for (let i = 0; i < model_state.mod_numknown; i++) {
     const mod = mod_known[i];
@@ -313,7 +323,7 @@ export function Mod_ClearAll() {
 
 // Mod_TouchModel
 
-export function Mod_TouchModel(name) {
+export function Mod_TouchModel(name: string): void {
   const mod = Mod_FindName(name);
 
   if (!mod.needload) {
@@ -328,7 +338,9 @@ export function Mod_TouchModel(name) {
 //
 // Loads a model into the cache
 
-export function Mod_LoadModel(mod, crash) {
+export function Mod_LoadModel(mod: model_t, crash: true): model_t;
+export function Mod_LoadModel(mod: model_t, crash: boolean): model_t | null;
+export function Mod_LoadModel(mod: model_t, crash: boolean): model_t | null {
   if (!mod.needload) {
     if (mod.type === mod_alias) {
       const d = mod.cache.data;
@@ -380,7 +392,9 @@ export function Mod_LoadModel(mod, crash) {
 //
 // Loads in a model for the given name
 
-export function Mod_ForName(name, crash) {
+export function Mod_ForName(name: string, crash: true): model_t;
+export function Mod_ForName(name: string, crash: boolean): model_t | null;
+export function Mod_ForName(name: string, crash: boolean): model_t | null {
   const mod = Mod_FindName(name);
 
   return Mod_LoadModel(mod, crash);
@@ -388,7 +402,7 @@ export function Mod_ForName(name, crash) {
 
 // Mod_Print
 
-export function Mod_Print() {
+export function Mod_Print(): void {
   Con_Printf("Cached models:\n");
   for (let i = 0; i < model_state.mod_numknown; i++) {
     const mod = mod_known[i];

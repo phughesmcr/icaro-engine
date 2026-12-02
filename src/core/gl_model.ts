@@ -1,4 +1,3 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/gl_model.c + gl_model.h + modelgen.h + spritegn.h
 // Facade: the model code is split by the C file's sections, and this module
 // re-exports the names its importers use, so they need not change.
