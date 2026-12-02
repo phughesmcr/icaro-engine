@@ -148,6 +148,34 @@ Deno.test("hovering moves the cursor and MOUSE1 selects the hovered row", () => 
   });
 });
 
+// in_web.js once dropped the surface size on its way to the menu, so the
+// menu saw x / undefined = NaN and set m_main_cursor to NaN: clicks opened
+// nothing and Down, Up and Enter stopped working until the next good hover.
+Deno.test("a mouse position without a surface size leaves the cursor alone", () => {
+  withMenu((move) => {
+    cmd.Cmd_ExecuteString("menu_main");
+    assertEqual(menu.M_MenuRowAt(NaN, NaN), -1, "NaN point hits no row");
+    assertEqual(menu.M_MenuRowAt(100, NaN), -1, "NaN y hits no row");
+
+    move(100, 32 + 1 * 20 + 10); // cursor on Multiplayer
+    menu.M_Mousemove(400, 300, undefined, undefined);
+    menu.M_Mousemove(400, 300, 0, 0);
+    menu.M_MouseButton(400, 300, 1024, undefined);
+    menu.M_Keydown(keys.K_MOUSE1);
+    assertEqual(menu_state.m_state, menu.m_main, "the bad click opens nothing");
+    menu.M_TouchInput(400, 300, 1024, undefined);
+    assertEqual(menu_state.m_state, menu.m_main, "the bad tap opens nothing");
+
+    menu.M_Keydown(keys.K_DOWNARROW);
+    menu.M_Keydown(keys.K_ENTER);
+    assertEqual(
+      menu_state.m_state,
+      menu.m_options,
+      "Down and Enter still move from Multiplayer to Options",
+    );
+  });
+});
+
 Deno.test("ui_mouse 0 ignores the mouse in menus", () => {
   withMenu((move, press) => {
     cmd.Cmd_ExecuteString("menu_main");

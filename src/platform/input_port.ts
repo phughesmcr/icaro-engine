@@ -50,9 +50,15 @@ export interface InputPort {
   hostAutoSave: () => void;
   hostAutosaveVisible: () => boolean;
   // menu / sbar / view / pmove
-  mMouseButton: (x: number, y: number, button: number) => void;
-  mMousemove: (x: number, y: number) => void;
-  mTouchInput: (x: number, y: number) => void;
+  mMouseButton: (x: number, y: number, w: number, h: number) => void;
+  mMousemove: (x: number, y: number, w: number, h: number) => void;
+  mTouchInput: (
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    fromTouch?: boolean,
+  ) => void;
   sbarGetFootprint: () => unknown[];
   vStopPitchDrift: () => void;
   movevars: { maxspeed: number };
@@ -244,9 +250,15 @@ export const input_port: InputPort = {
   hostAutoSave: () => {},
   hostAutosaveVisible: () => false,
   // menu / sbar / view / pmove
-  mMouseButton: (_x: number, _y: number, _button: number) => {},
-  mMousemove: (_x: number, _y: number) => {},
-  mTouchInput: (_x: number, _y: number) => {},
+  mMouseButton: (_x: number, _y: number, _w: number, _h: number) => {},
+  mMousemove: (_x: number, _y: number, _w: number, _h: number) => {},
+  mTouchInput: (
+    _x: number,
+    _y: number,
+    _w: number,
+    _h: number,
+    _fromTouch?: boolean,
+  ) => {},
   sbarGetFootprint: () => [],
   vStopPitchDrift: () => {},
   movevars: { maxspeed: 320 },
