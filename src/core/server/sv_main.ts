@@ -1,4 +1,3 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/sv_main.c -- server main program
 
 import { Sys_Error, Sys_Printf } from "../../platform/sys.ts";
@@ -215,6 +214,13 @@ import { sv_altnoclip, SV_SetIdealPitch } from "./sv_user.ts";
 import { host_state, host_timing } from "../host_state.ts";
 import { qcvm } from "../progs_state.ts";
 import { com_args_state } from "../com_args_state.ts";
+import type { edict_t } from "../progs.ts";
+import type { entity_state_t } from "../engine_defs.ts";
+import type { packet_entities_t } from "../protocol_defs.ts";
+import type { server_t } from "./server.ts";
+import type { mleaf_t, mnode_t, model_t } from "../mod_types.ts";
+import type { qsocket_t } from "../net.ts";
+import type { Vec3Read } from "../mathlib.ts";
 
 // Moved to sv_send.ts; re-exported under their old home
 export {
@@ -249,7 +255,7 @@ let fatpvs = new Uint8Array(0);
  * Not in C. Grows fatpvs to hold the PVS of the given world model; it never
  * shrinks, so it allocates only when a map has more leafs than any before it.
  */
-export function SV_AllocFatPVS(worldmodel) {
+export function SV_AllocFatPVS(worldmodel: model_t): void {
   const bytes = (worldmodel.numleafs + 31) >> 3;
   if (bytes > fatpvs.length) {
     fatpvs = new Uint8Array(bytes);
@@ -304,7 +310,7 @@ server_context.SV_DropClient = SV_DropClient;
  * Sends the first message from the server to a connected client.
  * This will be sent on the initial connection and upon each server load.
  */
-export function SV_SendServerinfo(client) {
+export function SV_SendServerinfo(client: client_t): void {
   MSG_WriteByte(client.message, svc_print);
   const message = "\x02\nVERSION 1.09 SERVER (" + qcvm.pr_crc + " CRC)";
   MSG_WriteString(client.message, message);
@@ -337,7 +343,7 @@ export function SV_SendServerinfo(client) {
   }
 
   // world message
-  const worldEdict = sv.edicts[0];
+  const worldEdict = sv.edicts![0];
   MSG_WriteString(
     client.message,
     worldEdict && worldEdict.v ? PR_GetString(worldEdict.v.message) : "",
@@ -357,12 +363,12 @@ export function SV_SendServerinfo(client) {
 
   // send music
   MSG_WriteByte(client.message, svc_cdtrack);
-  MSG_WriteByte(client.message, sv.edicts[0].v.sounds);
-  MSG_WriteByte(client.message, sv.edicts[0].v.sounds);
+  MSG_WriteByte(client.message, sv.edicts![0].v.sounds);
+  MSG_WriteByte(client.message, sv.edicts![0].v.sounds);
 
   // set view
   MSG_WriteByte(client.message, svc_setview);
-  const clientnum = svs.clients.indexOf(client);
+  const clientnum = svs.clients!.indexOf(client);
   MSG_WriteShort(client.message, clientnum + 1);
 
   // send movevars for client-side prediction (matches QW sv_user.c:98-108)
@@ -381,7 +387,7 @@ export function SV_SendServerinfo(client) {
  * edgefriction, sv_maxvelocity and sv_altnoclip for pmove.ts's
  * NetQuake-physics mode.
  */
-export function SV_WriteMovevars(msg) {
+export function SV_WriteMovevars(msg: sizebuf_t): void {
   MSG_WriteByte(msg, svc_stufftext);
   MSG_WriteString(
     msg,
@@ -443,10 +449,10 @@ export function SV_CheckMovevars() {
  * Initializes a client_t for a new net connection. This will only be called
  * once for a player each game, not once for each level change.
  */
-export function SV_ConnectClient(clientnum) {
-  const client = svs.clients[clientnum];
+export function SV_ConnectClient(clientnum: number): void {
+  const client = svs.clients![clientnum];
 
-  Con_DPrintf("Client " + client.netconnection.address + " connected\n");
+  Con_DPrintf("Client " + client.netconnection!.address + " connected\n");
 
   const edictnum = clientnum + 1;
 
@@ -500,7 +506,7 @@ export function SV_CheckForNewClients() {
     // init a new client structure
     let i;
     for (i = 0; i < svs.maxclients; i++) {
-      if (!svs.clients[i].active) {
+      if (!svs.clients![i].active) {
         break;
       }
     }
@@ -509,7 +515,7 @@ export function SV_CheckForNewClients() {
       Sys_Error("Host_CheckForNewClients: no free clients");
     }
 
-    svs.clients[i].netconnection = ret;
+    svs.clients![i].netconnection = ret;
     SV_ConnectClient(i);
 
     net_state.net_activeconnections++;
@@ -533,7 +539,7 @@ export function SV_SendClientMessages() {
 
   // build individual updates
   for (let i = 0; i < svs.maxclients; i++) {
-    const client = svs.clients[i];
+    const client = svs.clients![i];
     host_state.host_client = client;
 
     if (!client.active) {
@@ -623,11 +629,11 @@ function SV_UpdateToReliableMessages() {
 
   // check for changes to be sent over the reliable streams
   for (let i = 0; i < svs.maxclients; i++) {
-    const hclient = svs.clients[i];
+    const hclient = svs.clients![i];
 
     if (hclient.edict && hclient.old_frags !== hclient.edict.v.frags) {
       for (let j = 0; j < svs.maxclients; j++) {
-        const client = svs.clients[j];
+        const client = svs.clients![j];
         if (!client.active) {
           continue;
         }
@@ -641,7 +647,7 @@ function SV_UpdateToReliableMessages() {
   }
 
   for (let j = 0; j < svs.maxclients; j++) {
-    const client = svs.clients[j];
+    const client = svs.clients![j];
     if (!client.active) {
       continue;
     }
@@ -662,12 +668,12 @@ function SV_UpdateToReliableMessages() {
 // crosses a waterline.
 
 /** Recursively accumulates PVS bits from leafs within 8 units of the point. */
-function SV_AddToFatPVS(org, node) {
+function SV_AddToFatPVS(org: Vec3Read, node: mnode_t | mleaf_t): void {
   while (true) {
     // if this is a leaf, accumulate the pvs bits
     if (node.contents < 0) {
       if (node.contents !== CONTENTS_SOLID) {
-        const pvs = Mod_LeafPVS(node, sv.worldmodel);
+        const pvs = Mod_LeafPVS(node as mleaf_t, sv.worldmodel!);
         for (let i = 0; i < fatbytes; i++) {
           fatpvs[i] |= pvs[i];
         }
@@ -676,17 +682,17 @@ function SV_AddToFatPVS(org, node) {
       return;
     }
 
-    const plane = node.plane;
+    const plane = (node as mnode_t).plane!;
     const d = DotProduct(org, plane.normal) - plane.dist;
 
     if (d > 8) {
-      node = node.children[0];
+      node = (node as mnode_t).children[0]!;
     } else if (d < -8) {
-      node = node.children[1];
+      node = (node as mnode_t).children[1]!;
     } else {
       // go down both sides
-      SV_AddToFatPVS(org, node.children[0]);
-      node = node.children[1];
+      SV_AddToFatPVS(org, (node as mnode_t).children[0]!);
+      node = (node as mnode_t).children[1]!;
     }
   }
 }
@@ -695,11 +701,11 @@ function SV_AddToFatPVS(org, node) {
  * Calculates a PVS that is the inclusive or of all leafs within 8 pixels of the
  * given point.
  */
-export function SV_FatPVS(org) {
-  SV_AllocFatPVS(sv.worldmodel); // no-op unless the map is new and bigger
-  fatbytes = (sv.worldmodel.numleafs + 31) >> 3;
+export function SV_FatPVS(org: Vec3Read): Uint8Array {
+  SV_AllocFatPVS(sv.worldmodel!); // no-op unless the map is new and bigger
+  fatbytes = (sv.worldmodel!.numleafs + 31) >> 3;
   fatpvs.fill(0, 0, fatbytes);
-  SV_AddToFatPVS(org, sv.worldmodel.nodes[0]);
+  SV_AddToFatPVS(org, sv.worldmodel!.nodes![0]);
   return fatpvs;
 }
 
@@ -708,7 +714,12 @@ export function SV_FatPVS(org) {
  * Can delta from either a baseline or a previous packet_entity.
  * Ported from: QW/server/sv_ents.c
  */
-function SV_WriteDelta(from, to, msg, force) {
+function SV_WriteDelta(
+  from: entity_state_t,
+  to: entity_state_t,
+  msg: sizebuf_t,
+  force: boolean,
+): void {
   // send an update
   let bits = 0;
 
@@ -842,7 +853,7 @@ function SV_WriteDelta(from, to, msg, force) {
   }
 }
 
-function SV_SameBox(a, b) {
+function SV_SameBox(a: entity_state_t, b: entity_state_t): boolean {
   return a.mins[0] === b.mins[0] && a.mins[1] === b.mins[1] &&
     a.mins[2] === b.mins[2] &&
     a.maxs[0] === b.maxs[0] && a.maxs[1] === b.maxs[1] &&
@@ -862,7 +873,11 @@ function SV_SameBox(a, b) {
  * to learn a monster's size, and setsize boxes don't follow from the model
  * (misc_explobox is 0..32 x 0..64, Chthon is 256 wide and 280 tall).
  */
-export function SV_SetStateSolid(state, ent, clent) {
+export function SV_SetStateSolid(
+  state: entity_state_t,
+  ent: edict_t,
+  clent: edict_t,
+): void {
   let solid = 0;
   const s = ent.v.solid;
   const clprog = EDICT_TO_PROG(clent);
@@ -924,8 +939,12 @@ const PE_NUM_END = MAX_EDICTS;
  * Writes a delta update of a packet_entities_t to the message.
  * Ported from: QW/server/sv_ents.c
  */
-export function SV_EmitPacketEntities(client, to, msg) {
-  let from;
+export function SV_EmitPacketEntities(
+  client: client_t,
+  to: packet_entities_t,
+  msg: sizebuf_t,
+): void {
+  let from: packet_entities_t | null;
   let oldmax;
 
   // QW SV_EmitPacketEntities: the frame to delta from must still be in the
@@ -988,16 +1007,16 @@ export function SV_EmitPacketEntities(client, to, msg) {
       to.entities[newindex].number;
     const oldnum = oldindex >= oldmax ?
       PE_NUM_END :
-      from.entities[oldindex].number;
+      from!.entities[oldindex].number;
 
     if (newnum === oldnum) {
       if (newnum < cursor) {
         // deferred: the client keeps what it has
-        to.state(outindex++).copyFrom(from.entities[oldindex]);
+        to.state(outindex++).copyFrom(from!.entities[oldindex]);
       } else {
         // delta update from old position
         SV_WriteDelta(
-          from.entities[oldindex],
+          from!.entities[oldindex],
           to.entities[newindex],
           msg,
           false,
@@ -1034,7 +1053,7 @@ export function SV_EmitPacketEntities(client, to, msg) {
       safeold = oldindex;
       safenum = Math.min(
         newindex >= newcount ? PE_NUM_END : to.entities[newindex].number,
-        oldindex >= oldmax ? PE_NUM_END : from.entities[oldindex].number,
+        oldindex >= oldmax ? PE_NUM_END : from!.entities[oldindex].number,
       );
     }
   }
@@ -1050,7 +1069,7 @@ export function SV_EmitPacketEntities(client, to, msg) {
     msg.cursize = safesize;
     let n = safeout;
     for (let j = safeold; j < oldmax; j++, n++) {
-      to.state(n).copyFrom(from.entities[j]);
+      to.state(n).copyFrom(from!.entities[j]);
     }
     to.num_entities = n;
     client.pe_cursor = safenum < PE_NUM_END ? safenum : 0;
@@ -1066,9 +1085,9 @@ export function SV_EmitPacketEntities(client, to, msg) {
  * Not in C. PR_GetString( ofs ) === '' without building the string: the
  * offset is outside the strings in use, or the first byte is the terminator.
  */
-function SV_StringIsEmpty(ofs) {
+function SV_StringIsEmpty(ofs: number): boolean {
   return ofs < 0 || ofs >= qcvm.pr_strings_size ||
-    qcvm.pr_strings_data[ofs] === 0;
+    qcvm.pr_strings_data![ofs] === 0;
 }
 
 // SV_BuildEntityCandidates
@@ -1078,8 +1097,8 @@ function SV_StringIsEmpty(ofs) {
 // SV_SendClientMessages builds the list once for all of them. Nothing it reads
 // changes while the messages are built, except when SV_DropClient runs QuakeC;
 // it then clears sv_ec_valid so the list is rebuilt for the clients after it.
-const sv_ec_ents = [];
-const sv_ec_nums = [];
+const sv_ec_ents: edict_t[] = [];
+const sv_ec_nums: number[] = [];
 let sv_ec_count = 0;
 let sv_ec_valid = false;
 
@@ -1107,7 +1126,12 @@ function SV_BuildEntityCandidates() {
  * Encodes the current state of the world as a svc_packetentities message.
  * Ported from: QW/server/sv_ents.c
  */
-export function SV_WriteEntitiesToClient(client, clent, pvs, msg) {
+export function SV_WriteEntitiesToClient(
+  client: client_t,
+  clent: edict_t,
+  pvs: Uint8Array,
+  msg: sizebuf_t,
+): void {
   // this is the frame we are creating
   const frame = client.frames[client.outgoing_sequence & PE_UPDATE_MASK];
 
@@ -1223,7 +1247,7 @@ export function SV_EntScaleInUse() {
  * "scale" field, or ENTSCALE_DEFAULT when the progs lacks it. QuakeSpasm
  * stores it in ent->scale; nothing else here reads it, so it isn't kept.
  */
-export function SV_EntScale(ent) {
+export function SV_EntScale(ent: edict_t): number {
   if (pr_extfields.scale < 0) {
     return ENTSCALE_DEFAULT;
   }
@@ -1236,7 +1260,7 @@ export function SV_EntScale(ent) {
  * client draws those at the default scale for this frame); room is kept for
  * an empty svc_packetentities after it.
  */
-function SV_WriteEntScale(msg) {
+function SV_WriteEntScale(msg: sizebuf_t): void {
   const room = msg.maxsize - msg.cursize - ICARO_EXT_HEADER_BYTES -
     MIN_PACKETENTITIES_BYTES;
   let count = sv_scale_count;
@@ -1261,16 +1285,16 @@ function SV_WriteEntScale(msg) {
  * ICARO_EXT_STATICSCALE right after the svc_spawnstatic, when it isn't the
  * default; a client without ICAP_OPT_ENTSCALE skips it.
  */
-export function SV_WriteStaticScale(ent) {
+export function SV_WriteStaticScale(ent: edict_t): void {
   const scale = SV_EntScale(ent);
   if (scale === ENTSCALE_DEFAULT) {
     return;
   }
   SV_ReserveSignonSpace(ICARO_EXT_HEADER_BYTES + 1);
-  MSG_WriteByte(sv.signon, svc_icaro_ext);
-  MSG_WriteShort(sv.signon, ICARO_EXT_STATICSCALE);
-  MSG_WriteShort(sv.signon, 1);
-  MSG_WriteByte(sv.signon, scale);
+  MSG_WriteByte(sv.signon!, svc_icaro_ext);
+  MSG_WriteShort(sv.signon!, ICARO_EXT_STATICSCALE);
+  MSG_WriteShort(sv.signon!, 1);
+  MSG_WriteByte(sv.signon!, scale);
 }
 
 /**
@@ -1280,7 +1304,7 @@ export function SV_WriteStaticScale(ent) {
  * and SV_WriteClientdataToMessage call this too. Ironwail's clientdata reads
  * the alpha from the previous frame's SV_WriteEntitiesToClient.
  */
-function SV_UpdateEntAlpha(ent) {
+function SV_UpdateEntAlpha(ent: edict_t): void {
   if (pr_extfields.alpha >= 0) {
     ent.alpha = ENTALPHA_ENCODE(
       ent._fieldAccessor.getFloat(pr_extfields.alpha),
@@ -1288,7 +1312,10 @@ function SV_UpdateEntAlpha(ent) {
   }
 }
 
-export function SV_WriteClientdataToMessage(ent, msg) {
+export function SV_WriteClientdataToMessage(
+  ent: edict_t,
+  msg: sizebuf_t,
+): void {
   // send a damage message
   if (ent.v.dmg_take || ent.v.dmg_save) {
     const other = PROG_TO_EDICT(ent.v.dmg_inflictor);
@@ -1463,8 +1490,36 @@ export function SV_WriteClientdataToMessage(ent, msg) {
   //johnfitz
 }
 
+/** The usercmd_t fields MSG_WriteDeltaUsercmd reads (client.ts owns the class) */
+interface usercmd_like_t {
+  msec: number;
+  angles: ArrayLike<number>;
+  forwardmove: number;
+  sidemove: number;
+  upmove: number;
+  buttons: number;
+  impulse: number;
+}
+
+/**
+ * client_t plus lastcmd, which sv_user.ts SV_ReadClientMove adds the first
+ * time it reads a move (client_t does not declare it)
+ */
+type client_lastcmd_t = client_t & {
+  lastcmd?: {
+    forwardmove: number;
+    sidemove: number;
+    upmove: number;
+    angles: ArrayLike<number>;
+  } | null;
+};
+
 /** QuakeWorld-style delta compression for usercmd_t */
-function MSG_WriteDeltaUsercmd(buf, from, cmd) {
+function MSG_WriteDeltaUsercmd(
+  buf: sizebuf_t,
+  from: usercmd_like_t,
+  cmd: usercmd_like_t,
+): void {
   let bits = 0;
 
   if (cmd.angles[0] !== from.angles[0]) {
@@ -1546,7 +1601,12 @@ const _playerCmd = {
 let sv_playermodel = 0;
 
 /** QuakeWorld-style player info for client-side prediction */
-export function SV_WritePlayersToClient(_client, clent, pvs, msg) {
+export function SV_WritePlayersToClient(
+  _client: client_t,
+  clent: edict_t,
+  pvs: Uint8Array,
+  msg: sizebuf_t,
+): void {
   // Find player model index if not cached
   if (sv_playermodel === 0) {
     sv_playermodel = SV_ModelIndex("progs/player.mdl");
@@ -1555,7 +1615,7 @@ export function SV_WritePlayersToClient(_client, clent, pvs, msg) {
   sv_scale_count = 0; // the scale list starts here (SV_WriteEntScale)
 
   for (let j = 0; j < svs.maxclients; j++) {
-    const cl = svs.clients[j];
+    const cl = svs.clients![j] as client_lastcmd_t;
     if (cl.active === false || cl.spawned === false) {
       continue;
     }
@@ -1776,7 +1836,7 @@ const _sendReconnectMsg = {
  * unconditionally; a larger message than the path takes still goes out, on
  * the driver's reliable fallback.
  */
-export function SV_ClientDatagramSize(sock) {
+export function SV_ClientDatagramSize(sock: qsocket_t): number {
   // johnfitz -- if client is nonlocal, use smaller max size so packets aren't fragmented
   if (sock.address === "LOCAL") {
     return MAX_DATAGRAM;
@@ -1790,7 +1850,7 @@ export function SV_ClientDatagramSize(sock) {
   return Math.min(DATAGRAM_MTU, Math.max(MAX_DATAGRAM_ID, Math.floor(size)));
 }
 
-function SV_SendClientDatagram(client) {
+function SV_SendClientDatagram(client: client_t): boolean {
   // QW-style send gating: if transport is choked/backed up, skip building
   // expensive per-frame datagrams and try again next frame.
   if (!NET_CanSendUnreliableMessage(client.netconnection)) {
@@ -1804,7 +1864,7 @@ function SV_SendClientDatagram(client) {
   // playerinfo and packet entity writers stop at msg.maxsize and defer the
   // rest; sv.datagram is appended below, whole if it fits, else as many of
   // its first messages as fit (SV_CopyServerDatagram, PROTO-1).
-  _scdMsg.maxsize = SV_ClientDatagramSize(client.netconnection);
+  _scdMsg.maxsize = SV_ClientDatagramSize(client.netconnection!);
 
   MSG_WriteByte(_scdMsg, svc_time);
   MSG_WriteFloat(_scdMsg, sv.time);
@@ -1813,7 +1873,7 @@ function SV_SendClientDatagram(client) {
   MSG_WriteByte(_scdMsg, svc_serversequence);
   MSG_WriteLong(_scdMsg, client.outgoing_sequence);
 
-  SV_WriteClientdataToMessage(client.edict, _scdMsg);
+  SV_WriteClientdataToMessage(client.edict!, _scdMsg);
 
   // Send ping stat (average of recent ping samples, in milliseconds)
   if (client.num_pings > 0) {
@@ -1833,12 +1893,12 @@ function SV_SendClientDatagram(client) {
   }
 
   // Send player info for other players (QuakeWorld-style prediction)
-  VectorAdd(client.edict.v.origin, client.edict.v.view_ofs, _scdOrg);
+  VectorAdd(client.edict!.v.origin, client.edict!.v.view_ofs, _scdOrg);
   const pvs = SV_FatPVS(_scdOrg);
-  SV_WritePlayersToClient(client, client.edict, pvs, _scdMsg);
+  SV_WritePlayersToClient(client, client.edict!, pvs, _scdMsg);
 
   // QW-style delta-compressed entity updates
-  SV_WriteEntitiesToClient(client, client.edict, pvs, _scdMsg);
+  SV_WriteEntitiesToClient(client, client.edict!, pvs, _scdMsg);
 
   // copy the server datagram if there is space
   SV_CopyServerDatagram(_scdMsg);
@@ -1865,7 +1925,7 @@ function SV_SendClientDatagram(client) {
  * Send a nop message without trashing or sending the accumulated client
  * message buffer
  */
-function SV_SendNop(client) {
+function SV_SendNop(client: client_t): void {
   // Use cached buffer instead of allocating per-call
   _sendNopMsg.cursize = 0;
 
@@ -1893,14 +1953,14 @@ function SV_CleanupEnts() {
  * Called when the player is getting totally kicked off the host
  * if (crash = true), don't bother sending signoffs
  */
-export function SV_DropClient(crash) {
+export function SV_DropClient(crash: boolean): void {
   const client = host_state.host_client;
   if (client == null) {
     return;
   }
 
   // Get the client index for notifications
-  const clientnum = svs.clients.indexOf(client);
+  const clientnum = svs.clients!.indexOf(client);
 
   if (!crash) {
     // send any final messages (only if connection didn't crash)
@@ -1943,7 +2003,7 @@ export function SV_DropClient(crash) {
 
   // send notification to all clients
   for (let i = 0; i < svs.maxclients; i++) {
-    const other = svs.clients[i];
+    const other = svs.clients![i];
     if (!other.active) {
       continue;
     }
@@ -1962,7 +2022,7 @@ export function SV_DropClient(crash) {
   }
 }
 
-export function SV_ModelIndex(name) {
+export function SV_ModelIndex(name: string): number {
   if (!name || name.length === 0) {
     return 0;
   }
@@ -1997,13 +2057,13 @@ export function SV_SaveSpawnparms() {
   svs.serverflags = qcvm.pr_global_struct.serverflags;
 
   for (let i = 0; i < svs.maxclients; i++) {
-    const client = svs.clients[i];
+    const client = svs.clients![i];
     if (!client.active) {
       continue;
     }
 
     // call the progs to get default spawn parms for the new client
-    qcvm.pr_global_struct.self = EDICT_TO_PROG(client.edict);
+    qcvm.pr_global_struct.self = EDICT_TO_PROG(client.edict!);
     PR_ExecuteProgram(qcvm.pr_global_struct.SetChangeParms);
     for (let j = 0; j < NUM_SPAWN_PARMS; j++) {
       client.spawn_parms[j] = qcvm.pr_global_struct["parm" + (j + 1)];
@@ -2037,8 +2097,8 @@ function SV_AddSignonBuffer() {
 //
 // Starts a new signon buffer when the current one can't take numbytes more,
 // so that no message is split across two buffers.
-export function SV_ReserveSignonSpace(numbytes) {
-  if (sv.signon.cursize + numbytes > sv.signon.maxsize) {
+export function SV_ReserveSignonSpace(numbytes: number): void {
+  if (sv.signon!.cursize + numbytes > sv.signon!.maxsize) {
     SV_AddSignonBuffer();
   }
 }
@@ -2079,23 +2139,23 @@ function SV_CreateBaseline() {
     // byte. svc + entnum + model + frame + colormap, skin + 3 coords and
     // angles + alpha.
     SV_ReserveSignonSpace(1 + 2 + 2 + 2 + 2 + 3 * (4 + 1) + 1);
-    MSG_WriteByte(sv.signon, svc_spawnbaseline);
-    MSG_WriteShort(sv.signon, entnum);
+    MSG_WriteByte(sv.signon!, svc_spawnbaseline);
+    MSG_WriteShort(sv.signon!, entnum);
 
-    MSG_WriteShort(sv.signon, svent.baseline.modelindex);
-    MSG_WriteShort(sv.signon, svent.baseline.frame);
-    MSG_WriteByte(sv.signon, svent.baseline.colormap);
-    MSG_WriteByte(sv.signon, svent.baseline.skin);
+    MSG_WriteShort(sv.signon!, svent.baseline.modelindex);
+    MSG_WriteShort(sv.signon!, svent.baseline.frame);
+    MSG_WriteByte(sv.signon!, svent.baseline.colormap);
+    MSG_WriteByte(sv.signon!, svent.baseline.skin);
     for (let i = 0; i < 3; i++) {
-      MSG_WriteCoord(sv.signon, svent.baseline.origin[i]);
-      MSG_WriteAngle(sv.signon, svent.baseline.angles[i]);
+      MSG_WriteCoord(sv.signon!, svent.baseline.origin[i]);
+      MSG_WriteAngle(sv.signon!, svent.baseline.angles[i]);
     }
-    MSG_WriteByte(sv.signon, svent.baseline.alpha);
+    MSG_WriteByte(sv.signon!, svent.baseline.alpha);
   }
 }
 
 /** This is called at the start of each level */
-export function SV_SpawnServer(server) {
+export function SV_SpawnServer(server: string): void {
   // let's not have any servers with no name
   if (hostname.string.length === 0) {
     Cvar_Set("hostname", "UNNAMED");
@@ -2130,7 +2190,7 @@ export function SV_SpawnServer(server) {
   server_context.Host_ClearMemory();
 
   // clear the server struct
-  Object.assign(sv, new (sv.constructor)());
+  Object.assign(sv, new (sv.constructor as typeof server_t)());
 
   // Ensure progs.ts has references to the canonical server objects
   server_context.sv = sv;
@@ -2176,7 +2236,7 @@ export function SV_SpawnServer(server) {
   sv.num_edicts = svs.maxclients + 1;
   for (let i = 0; i < svs.maxclients; i++) {
     const ent = EDICT_NUM(i + 1);
-    svs.clients[i].edict = ent;
+    svs.clients![i].edict = ent;
   }
 
   sv.state = ss_loading;
@@ -2290,7 +2350,7 @@ export function SV_SpawnServer(server) {
 
   // send serverinfo to all connected clients
   for (let i = 0; i < svs.maxclients; i++) {
-    host_state.host_client = svs.clients[i];
+    host_state.host_client = svs.clients![i];
     if (host_state.host_client.active) {
       SV_SendServerinfo(host_state.host_client);
     }

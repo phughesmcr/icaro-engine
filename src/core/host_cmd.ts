@@ -2048,7 +2048,7 @@ function Host_Spawn_f() {
   MSG_WriteAngle(host_state.host_client!.message, 0);
 
   SV_WriteClientdataToMessage(
-    host_state.sv_player,
+    host_state.sv_player!,
     host_state.host_client!.message,
   );
 
