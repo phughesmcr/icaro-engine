@@ -57,8 +57,10 @@ Run `git fetch --prune origin` first. Remove only what is merged into
 `origin/dev` and has no live session or uncommitted work. List anything else
 and leave it.
 
-- **Remote branches** of the PRs you merged: `git push origin --delete <b>`.
-  Other remote branches merged into `origin/dev`
+- **Remote branches:** GitHub deletes a PR's branch when it merges (the repo's
+  "Automatically delete head branches" setting), and the fetch above prunes
+  it. If one is still there, `git push origin --delete <b>`. Other remote
+  branches merged into `origin/dev`
   (`git branch -r --merged origin/dev`, minus `dev` and `main`): list them and
   delete only on the user's yes.
 - **Worktrees:** for each in `git worktree list`, if its branch is merged, its
