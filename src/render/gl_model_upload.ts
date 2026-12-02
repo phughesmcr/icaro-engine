@@ -48,11 +48,11 @@ import type { GpuTexture, ModelUploader } from "../core/render_port.ts";
 import type { QuakeTexture } from "./glquake.ts";
 
 /**
- * Bridge: a three.js texture is core's GpuTexture handle (a brand with no
- * runtime form) once it is a QuakeTexture.
+ * Mints core's GpuTexture handle (a brand with no runtime form) from a
+ * three.js texture; the one cast the uploader needs.
  */
 function _asQuakeTexture(texture: THREE.Texture): QuakeTexture {
-  return texture as unknown as QuakeTexture;
+  return texture as QuakeTexture;
 }
 
 // GL_LoadTexture: 8-bit paletted pixels -> THREE.DataTexture. Unlike GLQuake it
@@ -266,7 +266,7 @@ export function R_InitSky(tx: texture_t): void {
 
 /** ModelUploader.unregisterTexture: core hands back the handle it was given. */
 function GL_UnregisterGpuTexture(texture: GpuTexture): void {
-  GL_UnregisterTexture(texture as unknown as THREE.Texture);
+  GL_UnregisterTexture(texture);
 }
 
 // gl_texture_anisotropy

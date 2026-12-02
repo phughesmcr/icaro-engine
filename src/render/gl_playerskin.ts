@@ -152,7 +152,7 @@ export function R_TranslatePlayerSkin(playernum: number, colors: number): void {
     scaled_width,
     scaled_height,
     THREE.RGBAFormat,
-  ) as unknown as QuakeTexture; // bridge: three texture to core's GpuTexture brand
+  ) as unknown as QuakeTexture; // mints the GpuTexture brand (render_port.ts)
   texture.magFilter = THREE.LinearFilter;
   texture.minFilter = THREE.LinearFilter;
   texture.colorSpace = THREE.SRGBColorSpace;

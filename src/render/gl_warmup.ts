@@ -81,8 +81,8 @@ function R_WarmupExtras(worldmodel: model_t, live: FogScene): FogScene {
     );
     geometry.setIndex([0, 1, 2, 0, 2, 3]);
     _sprite = {
-      // bridge cast: R_SpriteMaterial takes a QuakeTexture, whose brand
-      // (render_port.ts GpuTexture) only the uploader gives
+      // mints the GpuTexture brand (render_port.ts), which only the
+      // uploader gives; R_SpriteMaterial takes a QuakeTexture
       texture: new THREE.DataTexture(
         new Uint8Array(4),
         1,

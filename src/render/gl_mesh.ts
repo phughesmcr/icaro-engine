@@ -812,10 +812,9 @@ function R_GetAliasSkinTexture(
     paliashdr.gl_texturenum[0];
   if (!skinGroup) return null;
   // Select animated frame if skin group is an array
-  // (the uploader's textures are QuakeTextures: GpuTexture is its core handle)
-  return (Array.isArray(skinGroup) ?
+  return Array.isArray(skinGroup) ?
     (skinGroup[anim] || skinGroup[0]) :
-    skinGroup) as QuakeTexture | 0 | null;
+    skinGroup;
 }
 
 /**
