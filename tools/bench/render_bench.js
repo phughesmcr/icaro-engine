@@ -1,5 +1,7 @@
 // CPU-side benchmark of the client's per-frame render paths: particles, the
-// rocket trail, and the 2D overlay draw calls into a stub canvas context.
+// rocket trail, and the 2D overlay draw calls into a stub canvas context. The
+// 2D rows run on the repository's real gfx.wad and palette (server/game_data.js,
+// run deno task fetch-data first), so the charset and pics are really built.
 //
 //   deno run --allow-read tools/bench/render_bench.js [-runs N] [-json]
 //
@@ -7,7 +9,6 @@
 // call over several runs, so changes can be compared on the same machine.
 
 globalThis.window = { devicePixelRatio: 1 };
-await import("../../src/render/gl_rsurf.ts"); // bootstraps the renderer's import cycle
 
 const THREE = await import("three");
 const { cl } = await import("../../src/core/client/client.ts");
@@ -120,47 +121,89 @@ bench("alloc/free churn: trail + draw (4 rockets)", 500, (i) => {
 //--------------------------------------------------------------------- 2D layer
 
 let calls = 0;
-const ctx = new Proxy({}, {
-  get(t, k) {
-    if (k in t) return t[k];
-    return () => {
-      calls++;
-    };
-  },
-  set(t, k, v) {
-    t[k] = v;
-    return true;
-  },
-});
-ctx.drawImage = () => {
-  calls++;
-};
-ctx.fillRect = () => {
-  calls++;
-};
-ctx.createPattern = () => ({ pattern: true });
-const fakeCanvas = { width: 1280, height: 960, getContext: () => ctx };
-try {
-  draw.Draw_Init(fakeCanvas);
-} catch { /* no WAD here */ }
-// A grey-ramp palette so Draw_Fill takes its palette path
-const pal = new Uint8Array(768);
-for (let i = 0; i < 768; i++) pal[i] = (i / 3) | 0;
-draw.Draw_SetExternals({ host_basepal: pal });
-globalThis.__benchCalls = () => calls;
+// A stub canvas whose 2D context counts the draw calls it is given
+function stubCanvas() {
+  const ctx = new Proxy({}, {
+    get(t, k) {
+      if (k in t) return t[k];
+      return () => {
+        calls++;
+      };
+    },
+    set(t, k, v) {
+      t[k] = v;
+      return true;
+    },
+  });
+  ctx.drawImage = () => {
+    calls++;
+  };
+  ctx.fillRect = () => {
+    calls++;
+  };
+  ctx.createPattern = () => ({ pattern: true });
+  ctx.createImageData = (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) });
+  ctx.putImageData = () => {};
+  return {
+    width: 1280,
+    height: 960,
+    style: {},
+    getContext: () => ctx,
+    addEventListener() {},
+  };
+}
+// Draw_Init makes the charset, conback and WAD pic canvases with
+// document.createElement
+globalThis.document = { createElement: () => stubCanvas() };
 
-bench("Draw_BeginFrame", 20000, () => draw.Draw_BeginFrame());
-bench(
+// The charset and pics come from gfx.wad, the palette from gfx/palette.lmp,
+// as Host_Init loads them (server/game_data.js names the data)
+const { GD_PAK_PATH } = await import("../../server/game_data.js");
+const { COM_AddPakSequence, COM_LoadFile } = await import(
+  "../../src/core/pak.ts"
+);
+const { W_LoadWadFile } = await import("../../src/core/wad.ts");
+const { VID_SetPalette } = await import("../../src/platform/vid_state.ts");
+const realLog = console.log;
+console.log = () => {};
+const paks = await COM_AddPakSequence(GD_PAK_PATH);
+console.log = realLog;
+if (paks === 0) {
+  throw new Error(GD_PAK_PATH + " missing: run deno task fetch-data");
+}
+const wadData = COM_LoadFile("gfx.wad");
+const palData = COM_LoadFile("gfx/palette.lmp");
+if (wadData === null || palData === null) {
+  throw new Error("gfx.wad or gfx/palette.lmp not in the pak");
+}
+W_LoadWadFile(wadData);
+const pal = new Uint8Array(palData);
+VID_SetPalette(pal);
+draw.Draw_SetExternals({ host_basepal: pal });
+const overlay = stubCanvas();
+draw.Draw_Init(overlay);
+
+// Each 2D row must reach the canvas: a bench that draws nothing times a no-op
+function bench2d(name, iters, fn) {
+  const before = calls;
+  bench(name, iters, fn);
+  if (calls === before) {
+    throw new Error(name + ": no draw calls reached the canvas");
+  }
+}
+
+bench2d("Draw_BeginFrame", 20000, () => draw.Draw_BeginFrame());
+bench2d(
   "Draw_String 40 chars",
   20000,
   () => draw.Draw_String(0, 0, "the quick brown fox jumps over the lazy dog!"),
 );
-bench(
+bench2d(
   "Draw_Fill (palette colour)",
   100000,
   (i) => draw.Draw_Fill(0, 0, 8, 8, i & 255),
 );
-bench("Draw_TileClear x4 (viewsize < 100)", 50000, () => {
+bench2d("Draw_TileClear x4 (viewsize < 100)", 50000, () => {
   draw.Draw_TileClear(0, 0, 320, 20);
   draw.Draw_TileClear(0, 220, 320, 20);
   draw.Draw_TileClear(0, 20, 20, 200);

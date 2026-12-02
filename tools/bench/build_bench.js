@@ -70,7 +70,7 @@ globalThis.__ICARO_QUIET_LOGS = true;
 console.log = () => {};
 globalThis.window = globalThis.window ?? { devicePixelRatio: 1 };
 
-const gl_rsurf = await import("../../src/render/gl_rsurf.ts"); // bootstraps the renderer's import cycle
+const gl_rsurf = await import("../../src/render/gl_rsurf.ts");
 const { cl } = await import("../../src/core/client/client.ts");
 const gl_rmain = await import("../../src/render/gl_rmain.ts");
 // What CL_Host_Register and Renderer.init do (docs/engine-interfaces.md 2.1,
