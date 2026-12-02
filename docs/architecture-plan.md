@@ -375,35 +375,77 @@ Phase 5 is done when:
 
 ### Phase 5 handover, 2026-12-02
 
-Where it stands, at `dev` `0653853`:
+Where it stands, at `dev` `ad9c723`:
 
 - **Merged:** this decision (#375), 5B (#376), 5A (#377: no cycle is left), the
-  two bugs 5S found (#378 menu click, #379 WebGL2 lightmap uploads), 5R1 (#380)
-  and 5R2 (#381).
-- **Running:** 5R3 (`core/client/` and `core/server/`, 20 files).
-- **Next:** 5R4 (`render/`, 22 files: 5A added `gl_frustum.js` and
-  `gl_playerskin.js`), 5R5, 5R6 and 5R7, one at a time, each opened after the
-  one before merges. Then 5T0, then the typing steps.
+  two bugs 5S found (#378 menu click, #379 WebGL2 lightmap uploads), and all
+  seven renames: 5R1 (#380), 5R2 (#381), 5R3 (#383), 5R4 (#384), 5R5 (#385), 5R6
+  (#386) and 5R7 (#387).
+- `src/` has no `.js` file left apart from the two loaded by URL
+  (`host_tick_worker.js`, `bgm_tracker_worklet.js`). 122 `.ts` files carry
+  `// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)`.
+- **Next:** 5T0, then the typing steps below, in waves.
 
-How the rename PRs work (#380's body has the method):
+How the rename PRs worked (#380's body has the method):
 
-- `git mv`, a one-off codemod for every reference outside `docs/`, and a first
-  line `// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)`.
+- `git mv`, a one-off codemod for every reference outside `docs/`, and the
+  `@ts-nocheck` first line.
 - An importer that is already typed can break when the file it imports becomes
-  TypeScript. The fix is a types-only change at the declaration, in its own
-  commit, listed in the PR body: no casts at call sites and no `@ts-nocheck` on
-  typed files. So far: `cvar_t`'s trailing constructor parameters are optional
-  (#380), and `edict_t` has `declare v: any` (#381). 5T0 replaces both with real
-  types.
-- Each PR records per-file error counts with `@ts-nocheck` removed. Errors so
-  far: 5R1 951 (`snd_dma` 213, `net_main` 99, `pak` 84, `net` 79, `keys` 72,
-  `cvar` 71); 5R2 1,495 (`mod_brush` 272, `pr_exec` 210, `pr_edict` 193,
-  `host_cmd` 175, `gl_draw` 140, `progs` 132).
-- **Sizing the typing steps:** about 500 errors per session at most. The 39 core
-  files alone need about five sessions. Group by subsystem (sound, net,
-  cmd/cvar/console/keys, QuakeC VM, model loaders, host), not by rename PR.
+  TypeScript. The fix was a types-only change at the declaration: `cvar_t`'s
+  trailing constructor parameters are optional (#380), and `edict_t` has
+  `declare v: any` (#381). 5T0 replaces both with real types.
+- `deno task check` doesn't list `src/platform/browser/` or `src/games/`
+  directly; their files are checked only through `main.js`'s graph. 5T0 adds
+  them.
+- Each rename PR's body has the per-file error counts with `@ts-nocheck`
+  removed: 10,293 in total. The steps below use them.
+
+### Phase 5 typing steps, decided 2026-12-02
+
+Each step removes `@ts-nocheck` from its files and fixes their errors under the
+strict settings, with at most about 500 errors and 20 files. Counts are from the
+rename PRs; 5T0 should lower the others.
+
+| Step | Files (errors)                                                                                                                                                      | Total |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
+| 5T0  | `progdefs` 270, `progs` 132, `cvar` 71, `net_qsocket` 27; the `check` task in `deno.json`; replaces the `cvar_t` and `edict_t.v` placeholders                       | 500   |
+| 5T1  | QuakeC VM: `pr_exec` 210, `pr_edict` 193, `pr_sprintf` 48, `pr_comp` 30                                                                                             | 481   |
+| 5T2  | Sound: `snd_dma` 213, `cd_audio` 132, `snd_mem` 64, `sound` 39, `snd_umx` 20                                                                                        | 468   |
+| 5T3  | Net core, file system, host: `net_main` 99, `pak` 84, `net` 79, `host` 54, `net_loop` 35, `vid_dynres` 13, `image` 10                                               | 374   |
+| 5T4  | Commands, console, keys: `host_cmd` 175, `keys` 72, `console` 66, `cmd` 46, `v_roll`, `key_tables`, `cmd_args`, `common`, `canvas2d`, `phys_cvars`                  | 379   |
+| 5T5  | Model loaders: `mod_brush` 272, `mod_alias` 65, `mod_shared` 37, `model` 29, `mod_sprite` 11, `gl_model`, `gl_texfilter`                                            | 414   |
+| 5T6  | Core draw and screen: `gl_draw` 140, `gl_screen` 109, `gl_refrag` 34, `chase` 27, `cl_frame` 27, `gl_fog` 26, `render` 26, `cl_host` 25, `cl_shared`                | 414   |
+| 5T7  | `cl_main` 480                                                                                                                                                       | 480   |
+| 5T8  | `cl_parse` 412, `cl_input` 82                                                                                                                                       | 494   |
+| 5T9  | Prediction: `pmove` 269, `cl_pred` 200                                                                                                                              | 469   |
+| 5T10 | View and demos: `view` 258, `cl_demo` 102, `client` 97                                                                                                              | 457   |
+| 5T11 | Server: `world` 179, `sv_main` 143, `sv_phys` 81                                                                                                                    | 403   |
+| 5T12 | `sv_user` 122, `cl_reconnect` 72, `pr_cmds` 71                                                                                                                      | 265   |
+| 5T13 | Agent and game module: `agent` 411, `game` 51, `room_rules` 10                                                                                                      | 472   |
+| 5T14 | HUD: `sbar` 337, `cl_tent` 73, `cl_game`, `gl_screen_hud`                                                                                                           | 416   |
+| 5T15 | Menus and nav: `nav` 241, `menu` 214, `menu_cvars` 19                                                                                                               | 474   |
+| 5T16 | World render: `gl_rsurf` 242, `gl_rmain` 101, `gl_rlight` 36, `glquake` 29, `gl_frustum`, `gl_rmisc`                                                                | 423   |
+| 5T17 | Model render, particles: `gl_mesh` 83, `gl_md5` 74, `r_part` 51, `gl_rdebug` 47, `gl_model_upload` 40, `gl_entalpha`, `gl_playerskin`                               | 312   |
+| 5T18 | Effects, post-processing: `gl_rmirror` 74, `gl_warmup` 53, `gl_softemu` 34, `gl_postprocess` 28, `gl_gamma`, `gl_sky`, `gl_warp`, `gl_screenwarp`, `three_renderer` | 274   |
+| 5T19 | Touch: `touch` 399, `touch_editor` 92                                                                                                                               | 491   |
+| 5T20 | Input: `in_web` 248, `touch_layout` 108, `wake_lock`, `gl_contextloss`, `pwa_launch`, `sys_browser`                                                                 | 394   |
+| 5T21 | Video, XR, hidden-tab host: `webxr` 125, `host_hidden` 60, `vid` 56, `vid_vsync` 32                                                                                 | 273   |
+| 5T22 | WebRTC: `net_webrtc` 243, `net_rtclobby` 122, `turnstile` 42                                                                                                        | 407   |
+| 5T23 | Socket drivers, app: `net_webtransport` 187, `net_websocket` 142, `host_guard`, `net_browser`, `render_browser`                                                     | 343   |
+| 5T24 | Music, storage, content: `bgm_tracker` 167, `userdata` 95, `intro` 47, `librequake` 47, `webmcp` 30, `url_config` 22, `autosave` 8                                  | 416   |
+
+- **5T0 runs alone first.** Then 5T1–5T24 run in waves of about five, so that
+  the bench timings on one machine stay meaningful.
+- **Disjoint files.** A step changes only its own files, including the types
+  they export. A step that needs a change in another step's file reports it to
+  the coordinator, which schedules it.
+- **Every phase 3 rule applies**: hot paths read plain fields, the timing gate,
+  unchanged checksums and the C reference names. A step that changes only types
+  still runs the benches, since a type fix can change code.
+- **Each step:** `deno task ci`, `deno task layers`, `deno task smoke` on both
+  renderers, and one PR whose body says what wasn't verified.
 - The bench files still have comments about "bootstrapping the import cycle",
-  out of date since 5A. A typing step that touches them can fix them.
+  out of date since 5A. A step that touches them can fix them.
 - Merge only when the maintainer says so in chat, with `gh pr merge --merge`
   after CI passes.
 
