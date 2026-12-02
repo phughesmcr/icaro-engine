@@ -13,9 +13,21 @@
 // the intro page's "Play LibreQuake" button, which openGame presses.
 
 import { spawn } from "node:child_process";
-import { existsSync } from "node:fs";
+import {
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  unlinkSync,
+} from "node:fs";
 import { createServer } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { gzipSync } from "node:zlib";
 
 import { chromium } from "playwright";
 
@@ -61,41 +73,145 @@ export function requireLibreQuake() {
 }
 
 /**
+ * What startServer started, for a report: { mode: "dev" | "prod" | "external",
+ * outDir, buildMs, assets }. For "prod", outDir is the temp folder `vite
+ * build` wrote and `assets` lists its scripts, styles and wasm with raw and
+ * gzip sizes.
+ */
+export const SERVER = {
+  mode: "dev",
+  outDir: null,
+  buildMs: null,
+  assets: [],
+};
+
+/**
  * Starts Vite from this checkout on a free port, or uses ICARO_URL. Sets
  * ORIGIN and returns a function that stops the server it started.
+ *
+ * `production: true` runs `vite build` into a new temp folder (build options
+ * on the command line: vite.config.ts is not edited for this), then serves it
+ * with `vite preview`. The build holds only what Vite bundles, so the files
+ * the page loads by URL (static/, the manifest, sw.js) are linked in from the
+ * checkout, as the client Worker's build copies them (cloudflare/client/
+ * build.js). The temp folder is removed when the returned function is called.
  */
-export async function startServer() {
+export async function startServer({ production = false } = {}) {
   if (process.env.ICARO_URL !== undefined) {
     ORIGIN = new URL(process.env.ICARO_URL).origin;
     if (await serverUp() === false) {
       throw new Error(`ICARO_URL: nothing answers at ${ORIGIN}`);
     }
     console.log(`using the server at ${ORIGIN}`);
+    SERVER.mode = "external";
     return () => {};
   }
   const vite = ROOT + "node_modules/vite/bin/vite.js";
   if (existsSync(vite) === false) {
     throw new Error("Vite is missing: run `npm ci` first");
   }
+  let outDir = null;
+  if (production) {
+    outDir = mkdtempSync(join(tmpdir(), "icaro-perf-dist-"));
+    const started = Date.now();
+    console.log(`vite build -> ${outDir}`);
+    await run(process.execPath, [
+      vite,
+      "build",
+      "--outDir",
+      outDir,
+      "--emptyOutDir",
+      "--sourcemap",
+      "false",
+      "--logLevel",
+      "warn",
+    ]);
+    for (const name of ["static", "manifest.webmanifest", "sw.js"]) {
+      symlinkSync(ROOT + name, join(outDir, name));
+    }
+    SERVER.mode = "prod";
+    SERVER.outDir = outDir;
+    SERVER.buildMs = Date.now() - started;
+    SERVER.assets = listAssets(join(outDir, "assets"));
+  }
   const port = await freePort();
   ORIGIN = `http://${HOST}:${port}`;
-  const child = spawn(
-    process.execPath,
-    [vite, "--host", HOST, "--port", String(port), "--strictPort"],
-    { cwd: ROOT, stdio: ["ignore", "pipe", "pipe"] },
-  );
+  const args = production ?
+    [
+      vite,
+      "preview",
+      "--outDir",
+      outDir,
+      "--host",
+      HOST,
+      "--port",
+      String(port),
+      "--strictPort",
+    ] :
+    [vite, "--host", HOST, "--port", String(port), "--strictPort"];
+  const child = spawn(process.execPath, args, {
+    cwd: ROOT,
+    stdio: ["ignore", "pipe", "pipe"],
+  });
   let output = "";
   child.stdout.on("data", (d) => output += d);
   child.stderr.on("data", (d) => output += d);
+  const stop = () => {
+    child.kill();
+    if (outDir !== null) {
+      // the links first, so removing the folder can't reach the checkout
+      for (const name of ["static", "manifest.webmanifest", "sw.js"]) {
+        try {
+          unlinkSync(join(outDir, name));
+        } catch { /* already gone */ }
+      }
+      rmSync(outDir, { recursive: true, force: true });
+    }
+  };
   const deadline = Date.now() + 30_000;
   while (await serverUp() === false) {
     if (child.exitCode !== null || Date.now() > deadline) {
-      child.kill();
+      stop();
       throw new Error("Vite didn't start:\n" + output);
     }
     await sleep(250);
   }
-  return () => child.kill();
+  return stop;
+}
+
+/** Runs a command to completion; rejects with its output on failure. */
+function run(command, args) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(command, args, {
+      cwd: ROOT,
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    let output = "";
+    child.stdout.on("data", (d) => output += d);
+    child.stderr.on("data", (d) => output += d);
+    child.on("error", reject);
+    child.on("exit", (code) => {
+      if (code === 0) resolve(output);
+      else reject(new Error(`${args[1]} exited ${code}:\n${output}`));
+    });
+  });
+}
+
+/** The built scripts, styles and wasm under `dir`, with raw and gzip bytes. */
+function listAssets(dir) {
+  const assets = [];
+  for (const name of readdirSync(dir).sort()) {
+    if (/\.(js|css|wasm)$/.test(name) === false) continue;
+    const file = join(dir, name);
+    if (statSync(file).isFile() === false) continue;
+    const bytes = readFileSync(file);
+    assets.push({
+      name,
+      bytes: bytes.length,
+      gzipBytes: gzipSync(bytes).length,
+    });
+  }
+  return assets;
 }
 
 function freePort() {

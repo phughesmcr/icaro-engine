@@ -76,42 +76,116 @@ backends run on SwiftShader at 640×360.
 
 ## Performance harness: `deno task perf`
 
-Local only; it needs a real GPU. It measures frame times on `lq_e1m1`, `lqdm2`
-and `lqdm4` (the heavy map, see below), on WebGPU and WebGL2, for two profiles:
+Local only; it needs a real GPU. It measures `lq_e1m1`, `lqdm2` and `lqdm4` (the
+heavy map, see below) on WebGPU and WebGL2, for two profiles, on three paths:
 
 | Profile    | Viewport               | Device pixel ratio            | CPU               |
 | ---------- | ---------------------- | ----------------------------- | ----------------- |
 | `high-end` | 1440×900               | 2 (`PERF_DPR`), `?dpr=native` | as is             |
 | `low-end`  | 915×412, mobile, touch | 1, `?dpr=1`                   | 4× throttle (CDP) |
 
+| Path     | What it does                                                                                                                                                                                                                                                                                                                           |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `spin`   | At the map's spawn point (`god`, `notarget`) the camera turns one yaw revolution every 480 frames (`PERF_FRAMES`). A static view: no combat, no dynamic lights, no particles.                                                                                                                                                          |
+| `combat` | The same spin on `lq_e1m1` (`PERF_COMBAT_MAPS`) with `impulse 9` (all weapons), `impulse 7` (rocket launcher) and `+attack` held, at `host_framerate` 1/72 (one tic a frame, so the same number of rockets are fired at any frame rate): rockets, explosions (dynamic lights, particles), smoke trails and what they hit.              |
+| `demo`   | A demo shipped in LibreQuake's `pak0.pak` (`demo1` to `demo3`; `PERF_DEMOS`, default `demo3`, a deathmatch on `lqdm3`) played as `timedemo`: one demo message per drawn frame, so the path is the same at any frame rate. It has moving entities (55 to 839 per demo) but **no particles** in any frame sampled (`demo1` every frame). |
+
 **The low-end profile is an approximation, not a real device.** CDP's CPU
 throttle slows only the page's main thread: not the GPU, the GPU process or the
 compositor. The GPU is still this machine's. Treat its numbers as a relative
 signal between commits, not as what a phone would do.
 
-Method:
+### Method
 
-- **Path:** at the spawn point (`god`, `notarget`), the camera turns one yaw
-  revolution every 480 frames (`PERF_FRAMES`). The angle comes from the frame
-  count, not the clock, so the path is the same under the throttle. The first
-  revolution warms up (shader and pipeline compiles) and isn't timed; the second
-  is.
-- **Frame time:** the interval between consecutive `requestAnimationFrame`
-  timestamps, with Chromium's vsync and frame-rate limit off
-  (`--disable-gpu-vsync --disable-frame-rate-limit`) and `host_maxfps 0`. It is
-  wall-clock time per frame, so it includes GPU time when the GPU holds the next
-  frame back. It reports the median, p95, worst and mean.
-- **JSON:** `tools/browser/out/perf-<time>.json` (or `PERF_OUT`), with the
-  commit, whether `src/` had local changes, the Chromium version, the GPU
-  adapter string, the viewport, the actual drawing-buffer size and pixel ratio,
-  and the average draw calls and triangles per frame.
+Each run opens a fresh page (so a fresh renderer) on one backend, with the CPU
+throttle already on, loads the map (or the attract demo, then `timedemo`), sets
+`god`, `notarget` and `host_maxfps 0`, and makes three passes over the path:
 
-Numbers vary between runs on the same machine: on an M4 Pro the high-end medians
-moved by up to 1 ms between two runs. To compare two commits, run each more than
-once and compare like with like (same machine, same power state).
+1. **Warm-up:** shader and pipeline compiles. Not recorded.
+2. **Timed:** frame times, and main-thread time from CDP
+   `Performance.getMetrics` before and after. Nothing else runs on the page.
+3. **Census:** a V8 trace of the GC events and a scene census every 30 frames.
+   Tracing and walking the scene cost time, so this pass is **not** timed.
 
-Options: `PERF_MAPS`, `PERF_RENDERERS`, `PERF_PROFILES` (comma-separated),
-`PERF_DPR`, `PERF_FRAMES`, `PERF_OUT`.
+Frame time is the interval between consecutive `requestAnimationFrame`
+timestamps, with Chromium's vsync and frame-rate limit off
+(`--disable-gpu-vsync --disable-frame-rate-limit`) and `host_maxfps 0`. It is
+wall-clock time per frame, so it includes GPU time when the GPU holds the next
+frame back. The demo path has a few hitches (single frames of 0.1 to 1.8 s at
+the 4× throttle, even after the warm-up pass; the cause is not known): read its
+median and p95, not its worst frame or its mean.
+
+### Production bundle
+
+`deno task perf --prod` (or `PERF_MODE=prod`) runs `vite build` into a new
+folder in the system temp directory (`--outDir`, `--sourcemap false`; the build
+options are on the command line, so `vite.config.ts` is read as it is), links
+`static/`, `manifest.webmanifest` and `sw.js` into it (the page loads them by
+URL; the Worker's build copies them, `cloudflare/client/build.js`), and serves
+it with `vite preview` on a free port. The folder is removed when the run ends.
+`ICARO_URL` overrides this: the harness then tests that server, whatever it
+serves. The report's `server.mode` says which it was, and for `prod` lists the
+scripts, styles and wasm with raw and gzip sizes (`server.assets`) and the build
+time (`server.buildMs`).
+
+### JSON
+
+`tools/browser/out/perf-<time>.json`, or `PERF_OUT` (absolute or relative to the
+working directory; the folder is created). A report has `startedAt`, `commit`,
+`dirty` (local changes in `src/` or `main.js`), `browser`, `machine`, `server`,
+`method` (what each field means), `profiles` and `results`: one per profile,
+backend and path. Each result has:
+
+| Field                                                                   | Meaning                                                                                                                                                                                                            |
+| ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `profile`, `renderer`, `path`, `map`, `demo`                            | What was run (`demo` is null off the demo path; the demo's map is `map`).                                                                                                                                          |
+| `frames`, `medianMs`, `p95Ms`, `worstMs`, `meanMs`, `fps`               | Frame times of the timed pass.                                                                                                                                                                                     |
+| `engineFrames`                                                          | Frames three.js rendered in the timed pass: more than `frames` means the page drew frames the loop didn't see.                                                                                                     |
+| `drawCalls`, `triangles`                                                | Average per frame from `renderer.info`. Draw calls are not comparable across backends: WebGPU issues one per merged `BatchedMesh` range, WebGL2 one `multiDraw` per batch.                                         |
+| `main.taskMs`, `main.scriptMs`, `main.layoutMs`, `main.styleMs`         | Main-thread time per frame of the timed pass: `TaskDuration` (all tasks), `ScriptDuration`, `LayoutDuration`, `RecalcStyleDuration`. Under the CPU throttle, so scaled by it.                                      |
+| `gc.frames`, `gc.minor`, `gc.major`, `gc.ms`, `gc.freedKBPerFrame`      | The census pass's V8 `MinorGC` (scavenge) and `MajorGC` events: counts, total time, and bytes freed per frame (a lower bound for what the page allocated, and the heap's own noise).                               |
+| `heap.afterLoadGcMB`, `heap.afterRunGcMB`                               | JS heap in use (`JSHeapUsedSize`) after `HeapProfiler.collectGarbage`, after the load and after the three passes. Excludes pak `ArrayBuffer`s and GPU memory. On the demo path the load includes the attract demo. |
+| `load.ms`, `load.requests`, `load.transferMB`                           | Navigation to "map signed on and 30 frames drawn" (demo: attract demo playing and 120 frames drawn), under the profile's throttle; the page's finished requests and their body and header bytes.                   |
+| `census`                                                                | Scene census at the spawn point (spin, combat) or the first frame (demo); see below.                                                                                                                               |
+| `censusMean`, `censusPeak`                                              | Field-wise mean and maximum of the census pass's samples.                                                                                                                                                          |
+| `frameMs`                                                               | Every frame's time, with `PERF_STAMPS=1` only.                                                                                                                                                                     |
+| `backend`, `adapter`, `devicePixelRatio`, `pixelRatio`, `drawingBuffer` | What drew the frames; `backend` is what ran, so a fallback shows.                                                                                                                                                  |
+| `problems`                                                              | Console errors, page errors, failed requests and WebGPU errors, as in the smoke test. Any makes the run exit 1.                                                                                                    |
+
+Census fields: `objects` (every object in the scene graph), `visibleObjects`,
+`batchedMeshes` and `visibleBatchedMeshes` (the world's `BatchedMesh`es, and
+those `R_SetWorldBatchVisibility` leaves visible), `meshes` and `visibleMeshes`
+(plain `Mesh`es: entities, water, sky), `sprites`, `lights`, `particles` (the
+live count of `r_part.ts`'s one `Sprite`), `entities` (`cl.num_entities`),
+`drawCalls` and `triangles` (the last frame's), `geometries` and `textures`
+(`renderer.info.memory`). "Visible" means the object and all its ancestors are.
+The census doesn't see dynamic lights (`cl_dlights` isn't exposed to the page).
+
+Numbers vary between runs on the same machine, and more when other work runs on
+it: on an M4 Pro the high-end medians moved by up to 1 ms between two runs. To
+compare two commits, run each more than once, interleaved, and compare like with
+like (same machine, same power state, nothing else running).
+
+### Options
+
+Environment variables (comma-separated where plural):
+
+| Variable                                        | Default                | Meaning                                             |
+| ----------------------------------------------- | ---------------------- | --------------------------------------------------- |
+| `PERF_MAPS`                                     | `lq_e1m1,lqdm2,lqdm4`  | Maps for the spin path                              |
+| `PERF_COMBAT_MAPS`                              | `lq_e1m1`              | Maps for the combat path                            |
+| `PERF_DEMOS`                                    | `demo3`                | Demos for the demo path (`demo1`, `demo2`, `demo3`) |
+| `PERF_PATHS`                                    | `spin,demo,combat`     | Paths to run                                        |
+| `PERF_RENDERERS`                                | `webgpu,webgl`         | Backends                                            |
+| `PERF_PROFILES`                                 | `high-end,low-end`     | Profiles                                            |
+| `PERF_MODE`                                     | `dev`                  | `dev` (Vite dev server) or `prod` (see above)       |
+| `PERF_DPR`                                      | `2`                    | The high-end profile's device pixel ratio           |
+| `PERF_FRAMES`                                   | `480`                  | Frames per revolution (spin and combat)             |
+| `PERF_STAMPS`                                   | off                    | `1` adds `frameMs` to each result                   |
+| `PERF_OUT`                                      | `out/perf-<time>.json` | Output file                                         |
+| `HEADED`, `CHANNEL`, `SWIFTSHADER`, `ICARO_URL` | as for the smoke test  |                                                     |
+
+Flag: `--prod`, the same as `PERF_MODE=prod` (`deno task perf --prod`).
 
 **Heavy map:** `lqdm4`, picked from a survey of all 56 LibreQuake maps
 (`PERF_PROFILES=high-end PERF_RENDERERS=webgpu PERF_FRAMES=120`, every map in
