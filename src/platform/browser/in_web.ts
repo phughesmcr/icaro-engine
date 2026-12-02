@@ -1,3 +1,4 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/in_win.c, WinQuake/input.h -- browser input system
 // Adapted for web: uses Pointer Lock API for mouse, DOM keyboard events
 
@@ -77,15 +78,15 @@ import {
   Touch_SetMenuCallback,
   Touch_ShowMenu,
   Touch_ShowSysBar,
-} from "./touch.js";
-import { TE_Init } from "./touch_editor.js";
+} from "./touch.ts";
+import { TE_Init } from "./touch_editor.ts";
 import {
   isXRActive,
   XR_PollInput,
   XR_SetSessionEndCallback,
   XR_UpdateHUD,
   xrInput,
-} from "./webxr.js";
+} from "./webxr.ts";
 
 const PITCH = 0;
 const YAW = 1;
@@ -1943,7 +1944,7 @@ export function IN_XR_Buttons() {
 
 /**
  * Release everything the XR controllers hold. Called when the XR session ends
- * (webxr.js) and on focus loss.
+ * (webxr.ts) and on focus loss.
  */
 function IN_XR_ReleaseAll(sendKeyUps = true) {
   for (const slot in _xrKeys) {

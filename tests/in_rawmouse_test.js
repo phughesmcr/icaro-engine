@@ -8,7 +8,7 @@ await import("../src/render/gl_rsurf.ts");
 const cmd = await import("../src/core/cmd.ts");
 const cvar = await import("../src/core/cvar.ts");
 const keys = await import("../src/core/keys.ts");
-const input = await import("../src/platform/browser/in_web.js");
+const input = await import("../src/platform/browser/in_web.ts");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

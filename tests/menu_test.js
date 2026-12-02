@@ -64,7 +64,7 @@ Deno.test("the game options menu offers the registered episodes only when regist
 
 Deno.test("touch menus: Touch Controls page, slider taps and Setup rows", async () => {
   const cvar = await import("../src/core/cvar.ts");
-  const touch = await import("../src/platform/browser/touch.js");
+  const touch = await import("../src/platform/browser/touch.ts");
   const sound = await import("../src/core/sound.ts");
   const draw = await import("../src/core/gl_draw.ts");
 
@@ -209,7 +209,7 @@ Deno.test("touch menus: Touch Controls page, slider taps and Setup rows", async 
 
 Deno.test("touch taps on dense menus select first, then act; taps just outside a list snap to it", async () => {
   const cvar = await import("../src/core/cvar.ts");
-  const touch = await import("../src/platform/browser/touch.js");
+  const touch = await import("../src/platform/browser/touch.ts");
   const sound = await import("../src/core/sound.ts");
   const draw = await import("../src/core/gl_draw.ts");
 

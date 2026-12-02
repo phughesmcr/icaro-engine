@@ -148,7 +148,7 @@ Deno.test("layer check fails on new, gone, unassigned and stale", () => {
 Deno.test("layer graph derives src/ layers from directory paths for .js and .ts", () => {
   const cases = [
     ["src/platform/sys.ts", "platform"],
-    ["src/platform/browser/vid.js", "browser"],
+    ["src/platform/browser/vid.ts", "browser"],
     ["src/platform/deno/sys_server.ts", "deno"],
     ["src/platform/desktop/host.ts", "desktop"],
     ["src/core/mathlib.ts", "core"],

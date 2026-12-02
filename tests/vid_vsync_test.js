@@ -1,5 +1,5 @@
 // vid_vsync: which scheduler drives frames, the uncapped loop's pacing, and
-// the loop itself with a stand-in renderer and document (vid_vsync.js)
+// the loop itself with a stand-in renderer and document (vid_vsync.ts)
 
 import {
   VID_FrameMode,
@@ -10,8 +10,8 @@ import {
   vid_vsync,
   VSYNC_RAF,
   VSYNC_UNCAPPED,
-} from "../src/platform/browser/vid_vsync.js";
-// vid.js alone hits a pre-existing import cycle (render.ts vrect_t TDZ), as in
+} from "../src/platform/browser/vid_vsync.ts";
+// vid.ts alone hits a pre-existing import cycle (render.ts vrect_t TDZ), as in
 // vid_dynres_test.js
 await import("../src/render/gl_rsurf.ts");
 const { DynRes_Held } = await import("../src/core/vid_dynres.ts");

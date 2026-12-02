@@ -112,7 +112,7 @@ export const advancedPages = [
 	},
 	{
 		// The client's movement and turn speeds. Strafe, turn and look speed
-		// also scale the gamepad sticks (in_web.js GP_Poll); swim up and the
+		// also scale the gamepad sticks (in_web.ts GP_Poll); swim up and the
 		// two run multipliers act on keys only, except that the run
 		// multiplier also scales the touch stick past its run threshold.
 		title: 'Movement',

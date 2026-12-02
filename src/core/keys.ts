@@ -564,7 +564,7 @@ export function PasteToConsole(text) {
 /**
  * Clipboard paste in the browser.
  *
- * Ctrl+V and Shift+Ins reach Key_Console, but Cmd+V never does: in_web.js leaves
+ * Ctrl+V and Shift+Ins reach Key_Console, but Cmd+V never does: in_web.ts leaves
  * Cmd shortcuts to the browser. Both make the browser fire a paste event (the
  * console doesn't prevent the default action), and that event carries the text
  * without asking for permission, so it is the main route. It is listened for

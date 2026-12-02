@@ -1,3 +1,4 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // WebXR support for Icaro Engine
 // Provides VR rendering via Three.js WebXR integration
 
@@ -57,7 +58,7 @@ let xrOffset = null; // child of xrRig holding camera and controllers (floor off
 const controllers = [null, null]; // targetRay (pointer) spaces for input slots 0 and 1
 let aimController = null; // controller used for aiming: the right hand if present
 let _scene = null; // scene reference for scale toggling
-let _onSessionEnd = null; // in_web.js releases held XR buttons
+let _onSessionEnd = null; // in_web.ts releases held XR buttons
 let _enterButton = null; // "ENTER VR" button, shown while no session is active
 
 // 2D overlay quad. It lives in its own scene, drawn after the world by
@@ -72,7 +73,7 @@ let hudUploadTime = -Infinity; // seconds; -Infinity forces the next upload
 let blendMesh = null; // R_PolyBlend's v_blend quad, drawn before the HUD quad
 let blendOffset = null; // THREE.Matrix4: head space → blend quad
 
-// Input state — polled each frame by XR_PollInput(), consumed by in_web.js
+// Input state — polled each frame by XR_PollInput(), consumed by in_web.ts
 export const xrInput = {
   moveX: 0, // left thumbstick X (-1 to 1)
   moveY: 0, // left thumbstick Y (-1 to 1, negative = forward)
@@ -486,7 +487,7 @@ export function XR_UpdateHUD() {
 // that holds only the quad puts it on top.
 //
 // Rendering twice into the XR framebuffer in one frame is safe here because
-// vid.js creates the renderer with antialias: false. The XR render target
+// vid.ts creates the renderer with antialias: false. The XR render target
 // then has no samples, so r183's multisample resolve at the end of render()
 // (which invalidates the colour attachment) does not run. The HUD scene has
 // no background and autoClear is false, so the second render clears nothing.

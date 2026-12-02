@@ -12,7 +12,7 @@ const {
   R_WARMUP_MAX_WAIT_MS,
 } = await import("../src/render/gl_warmup.ts");
 const { GL_DeviceLost, GL_ContextLoss_Reset } = await import(
-  "../src/platform/browser/gl_contextloss.js"
+  "../src/platform/browser/gl_contextloss.ts"
 );
 const THREE = await import("three");
 

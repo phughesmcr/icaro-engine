@@ -1,4 +1,4 @@
-// Input handling tests for in_web.js / touch.js (port-review IN-1, IN-2, IN-4, IN-5)
+// Input handling tests for in_web.ts / touch.ts (port-review IN-1, IN-2, IN-4, IN-5)
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
 import { host_timing } from "../src/core/host_state.ts";
@@ -9,9 +9,9 @@ await import("../src/render/gl_rsurf.ts");
 const cmd = await import("../src/core/cmd.ts");
 const keys = await import("../src/core/keys.ts");
 const cl_input = await import("../src/core/client/cl_input.ts");
-const input = await import("../src/platform/browser/in_web.js");
-const touch = await import("../src/platform/browser/touch.js");
-const webxr = await import("../src/platform/browser/webxr.js");
+const input = await import("../src/platform/browser/in_web.ts");
+const touch = await import("../src/platform/browser/touch.ts");
+const webxr = await import("../src/platform/browser/webxr.ts");
 const sound = await import("../src/core/snd_dma.ts");
 const { sound_state } = await import("../src/core/sound_state.ts");
 
@@ -97,7 +97,7 @@ function run() {
   return out;
 }
 
-// One fake DOM for the whole file: touch.js creates its UI only once per module
+// One fake DOM for the whole file: touch.ts creates its UI only once per module
 const documentTarget = makeElement("DOCUMENT");
 const body = makeElement("BODY");
 documentTarget.body = body;
@@ -450,7 +450,7 @@ Deno.test("IN-2: touchscreen laptop starts with the mouse and switches per point
 });
 
 // The menu needs the surface size to map a point to its 320x200 space. The
-// in_web.js shims once dropped it (and the finger flag), so the menu got
+// in_web.ts shims once dropped it (and the finger flag), so the menu got
 // y / undefined = NaN and the main-menu cursor broke on any hover or click.
 Deno.test("menu mouse and touch positions reach the menu with the surface size", () => {
   const calls = [];

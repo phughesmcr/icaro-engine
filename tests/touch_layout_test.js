@@ -1,17 +1,17 @@
 import { menu_state } from "../src/games/quake/menu_state.ts";
 import { cmd_state } from "../src/core/cmd_state.ts";
 import { tl_state } from "../src/platform/browser/touch_layout_state.ts";
-import { key_state } from "../src/core/key_state.ts"; // Touch HUD layout profiles (touch_layout.js), the touch controls placing
-// buttons from them (touch.js), and the layout editor (touch_editor.js)
+import { key_state } from "../src/core/key_state.ts"; // Touch HUD layout profiles (touch_layout.ts), the touch controls placing
+// buttons from them (touch.ts), and the layout editor (touch_editor.ts)
 
 // Bootstrap the renderer's circular module graph in its safe order
 await import("../src/render/gl_rsurf.ts");
 
 const cmd = await import("../src/core/cmd.ts");
 const cvar = await import("../src/core/cvar.ts");
-const tl = await import("../src/platform/browser/touch_layout.js");
-const touch = await import("../src/platform/browser/touch.js");
-const editor = await import("../src/platform/browser/touch_editor.js");
+const tl = await import("../src/platform/browser/touch_layout.ts");
+const touch = await import("../src/platform/browser/touch.ts");
+const editor = await import("../src/platform/browser/touch_editor.ts");
 import { sbar_state } from "../src/games/quake/sbar_state.ts";
 const sbar = await import("../src/games/quake/sbar.ts");
 const { cl } = await import("../src/core/client/client.ts");

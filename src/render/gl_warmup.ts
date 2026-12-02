@@ -201,7 +201,7 @@ export function R_WarmupStart(cl, fog = null) {
   });
 }
 
-// Tests only: stand in for the renderer and scene (vid.js and gl_rmain.ts
+// Tests only: stand in for the renderer and scene (vid.ts and gl_rmain.ts
 // own the real ones, which need a browser); null restores them.
 export function R_WarmupSetTest(hooks) {
   _test = hooks;

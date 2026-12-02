@@ -6,8 +6,8 @@
 // caught inside Host_Frame (host.ts, C's longjmp to host_abortserver). Any
 // other exception is a bug that would crash WinQuake; here it would end the
 // loop with the page still up and nothing said: Three.js asks for the next
-// animation frame only after the callback returns, and vid_vsync.js's
-// uncapped loop and host_hidden.js's timer queue their next frame after it
+// animation frame only after the callback returns, and vid_vsync.ts's
+// uncapped loop and host_hidden.ts's timer queue their next frame after it
 // too. main.js runs Host_Frame through this guard, so all of them are covered.
 //
 // What happens when a frame throws (an Icaro deviation):

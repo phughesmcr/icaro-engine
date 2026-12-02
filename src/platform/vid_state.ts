@@ -1,6 +1,6 @@
 // Target-neutral video, WebXR, and WebGL context-loss state and driver port
 // (docs/architecture-plan.md step 11, P4).
-// Browser implementations (vid.js, vid_vsync.js, webxr.js, gl_contextloss.js)
+// Browser implementations (vid.ts, vid_vsync.ts, webxr.ts, gl_contextloss.ts)
 // register into this module so core and game modules never import browser-only
 // files directly.
 
@@ -211,13 +211,13 @@ export const vid_vsync: CvarDesc = {
 };
 
 export interface vid_state_t {
-  /** the live renderer (vid.js creates it), or null before VID_Init */
+  /** the live renderer (vid.ts creates it), or null before VID_Init */
   renderer: RendererLike | null;
-  /** the canvas's render scale (vid.js VID_UpdateRenderScale) */
+  /** the canvas's render scale (vid.ts VID_UpdateRenderScale) */
   vid_renderscale: number;
 }
 
-/** The video driver's live state; vid.js writes it, the rest read it. */
+/** The video driver's live state; vid.ts writes it, the rest read it. */
 export const vid_state: vid_state_t = {
   renderer: null,
   vid_renderscale: 1,
@@ -262,7 +262,7 @@ export function VID_MaxScale(physicalHeight: number): number {
   return Math.max(4, Math.floor(physicalHeight / 240));
 }
 
-// Video driver callbacks registered by platform/browser/vid.js
+// Video driver callbacks registered by platform/browser/vid.ts
 const _vidDriver: VidDriver = {
   getPixelRatio: () => 1,
   checkPixelRatio: () => {},
@@ -305,7 +305,7 @@ export function VID_PhysicalHeight(): number {
   return Math.floor(vid.height * VID_GetPixelRatio());
 }
 
-// Overlay canvas getter registered by gl_draw.ts so webxr.js / in_web.js do
+// Overlay canvas getter registered by gl_draw.ts so webxr.ts / in_web.ts do
 // not import gl_draw.ts directly.
 let _getOverlayCanvas: () => unknown = () => null;
 
@@ -317,7 +317,7 @@ export function VID_GetOverlayCanvas(): unknown {
   return _getOverlayCanvas();
 }
 
-// WebGL/WebGPU context-loss driver registered by gl_contextloss.js, and restore
+// WebGL/WebGPU context-loss driver registered by gl_contextloss.ts, and restore
 // hooks registered by renderer modules (gl_rsurf, gl_screenwarp, gl_gamma).
 const _contextLossDriver: ContextLossDriver = {
   init: (_r: RendererLike | null) => {},
@@ -352,7 +352,7 @@ export function GL_ContextLost(): boolean {
   return _contextLossDriver.isLost();
 }
 
-// WebXR state & driver hooks registered by webxr.js
+// WebXR state & driver hooks registered by webxr.ts
 export const XR_SCALE = 30;
 
 const _xrDriver: XRDriver = {

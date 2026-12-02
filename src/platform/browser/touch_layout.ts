@@ -1,12 +1,13 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Touch HUD layouts: saved profiles of where the touch buttons sit, how big
 // they are, which are hidden, and the player's own command buttons.
 //
-// Web-only, no C counterpart. touch.js places its buttons from the active
-// profile, and touch_editor.js edits it. Profiles live in localStorage as
+// Web-only, no C counterpart. touch.ts places its buttons from the active
+// profile, and touch_editor.ts edits it. Profiles live in localStorage as
 // JSON; whatever is read back is checked and clamped, and a bad copy falls
 // back to the defaults instead of throwing.
 //
-// Positions use touch.js's layout units: px at touch_size 1, the centre
+// Positions use touch.ts's layout units: px at touch_size 1, the centre
 // measured from the bottom edge and from the action-side edge (the right, or
 // the left when touch_lefthanded mirrors the layout). touch_size and the
 // mirror still apply on top.

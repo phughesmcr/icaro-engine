@@ -3,7 +3,7 @@ await import("../src/render/gl_rsurf.ts");
 
 const { sensitivity } = await import("../src/core/client/cl_main.ts");
 const cvar = await import("../src/core/cvar.ts");
-const input = await import("../src/platform/browser/in_web.js");
+const input = await import("../src/platform/browser/in_web.ts");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

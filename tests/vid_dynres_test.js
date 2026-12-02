@@ -1,7 +1,7 @@
 // Dynamic resolution controller (src/vid_dynres.ts), driven with synthetic
 // frame times: no renderer, no browser.
 
-// vid.js alone hits a pre-existing import cycle (render.ts vrect_t TDZ)
+// vid.ts alone hits a pre-existing import cycle (render.ts vrect_t TDZ)
 await import("../src/render/gl_rsurf.ts");
 const {
   DynRes_Expected,
@@ -173,7 +173,7 @@ Deno.test("a reset keeps the level, the back-off and the refresh interval", () =
   if (DynRes_Sample(st, clock.t + 5, 72) !== -1) throw new Error("sampled");
 });
 
-const { VID_SetTestRenderer } = await import("../src/platform/browser/vid.js");
+const { VID_SetTestRenderer } = await import("../src/platform/browser/vid.ts");
 const { VID_DynResFrame, dynres_state, vid_dynres } = await import(
   "../src/core/vid_dynres.ts"
 );
@@ -202,7 +202,7 @@ function withRenderer(basescale, fn) {
 }
 
 Deno.test("VID_SetDynamicScale multiplies ?scale= and skips XR", async () => {
-  const vid = await import("../src/platform/browser/vid.js");
+  const vid = await import("../src/platform/browser/vid.ts");
   withRenderer(0.5, (r, calls) => {
     vid.VID_SetDynamicScale(0.7);
     if (!near(vid_state.vid_renderscale, 0.35)) throw new Error("product");
@@ -219,7 +219,7 @@ Deno.test("VID_SetDynamicScale multiplies ?scale= and skips XR", async () => {
 });
 
 Deno.test("VID_DynResFrame puts the full scale back when off or held", async () => {
-  const vid = await import("../src/platform/browser/vid.js");
+  const vid = await import("../src/platform/browser/vid.ts");
   withRenderer(1, (_r, calls) => {
     vid_dynres.value = 0;
     VID_DynResFrame(72, false);

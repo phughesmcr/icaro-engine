@@ -1,3 +1,4 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Web-only (no C equivalent): what an installed app does when it is launched
 // again while it is already open. manifest.webmanifest asks for
 // "focus-existing", so the browser focuses the open window and leaves the

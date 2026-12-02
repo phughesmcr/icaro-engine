@@ -12,7 +12,7 @@ import { INPUT_RegisterDriver } from "../input_port.ts";
 const TURNSTILE_SCRIPT_URL =
   "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
 
-// Above the touch controls (touch.js, z-index up to 202)
+// Above the touch controls (touch.ts, z-index up to 202)
 const TURNSTILE_Z_INDEX = 300;
 
 let turnstile_script = null; // Promise of window.turnstile, once loading starts

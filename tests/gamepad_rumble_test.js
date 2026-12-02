@@ -7,7 +7,7 @@ await import("../src/render/gl_rsurf.ts");
 const cmd = await import("../src/core/cmd.ts");
 const cvar = await import("../src/core/cvar.ts");
 const keys = await import("../src/core/keys.ts");
-const input = await import("../src/platform/browser/in_web.js");
+const input = await import("../src/platform/browser/in_web.ts");
 const snd = await import("../src/core/snd_dma.ts");
 
 function assert(condition, message) {
@@ -102,7 +102,7 @@ cmd.Cmd_Init();
 // the fake page, kept for the handlers that read document
 let fakeDocument = null;
 
-// IN_Init registers in_web.js's cvars and lets IN_Commands run; do it once
+// IN_Init registers in_web.ts's cvars and lets IN_Commands run; do it once
 // against a fake DOM
 {
   const saved = {};

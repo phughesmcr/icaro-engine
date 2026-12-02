@@ -5,7 +5,7 @@
 //
 // gamma and contrast (QuakeSpasm gl_vidsdl.c vid_gamma and vid_contrast).
 // GLQuake's gamma cvar did nothing: VID_ShiftPalette (gl_vidnt.c) is an empty
-// stub, and the only gamma is Check_Gamma's, baked into the palette (vid.js).
+// stub, and the only gamma is Check_Gamma's, baked into the palette (vid.ts).
 // QuakeSpasm 0.92 and Ironwail apply both cvars to the finished frame with a
 // shader: pow( colour * contrast, gamma ), contrast clamped to [1, 2], and
 // nothing done while both are 1. Check_Gamma's palette curve stays under it,
@@ -85,7 +85,7 @@ function R_GammaCreate() {
 }
 
 /**
- * Web-only (see gl_contextloss.js). The palette table is rebuilt after a GPU
+ * Web-only (see gl_contextloss.ts). The palette table is rebuilt after a GPU
  * context/device restore.
  */
 export function R_GammaContextRestored() {

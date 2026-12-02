@@ -1,3 +1,4 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/vid.h -- video driver defs (browser/Three.js)
 
 import * as THREE from "three";
@@ -446,7 +447,7 @@ export function VID_HandlePause(_pause) {
 // GLQuake bakes a gamma curve into the palette once, at VID_Init:
 // pow( ( c + 1 ) / 256, vid_gamma ). vid_gamma is 1 on 3Dfx cards and 0.7 on
 // everything else, or the -gamma command-line value (read by Host_Init and
-// passed in, so vid.js needn't import common.ts). The port takes the non-3Dfx
+// passed in, so vid.ts needn't import common.ts). The port takes the non-3Dfx
 // path. Like the C it rewrites the palette in place, so host_basepal
 // (Draw_Fill, 2D pics) sees the corrected colours too.
 

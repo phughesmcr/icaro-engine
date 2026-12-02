@@ -1,4 +1,4 @@
-// Tests for the host's backup frame driver (src/host_hidden.js): which ticker
+// Tests for the host's backup frame driver (src/host_hidden.ts): which ticker
 // runs, when its ticks run frames (a hidden tab, or a shown one whose
 // animation loop stalls), the wake lock it holds while hosting, the flush on
 // hide and the fallback to the page's timer.
@@ -24,7 +24,7 @@ import {
   HostStall_RetryDelay,
   HostStall_TickDue,
   HostStall_TickFrame,
-} from "../src/platform/browser/host_hidden.js";
+} from "../src/platform/browser/host_hidden.ts";
 import { dynres_state } from "../src/core/vid_dynres.ts";
 import { sizebuf_t, SZ_Alloc } from "../src/core/common.ts";
 import { svc_print } from "../src/games/quake/protocol.ts";
@@ -32,7 +32,7 @@ import { svs } from "../src/core/server/server.ts";
 import {
   WakeLock_IsHeldFor,
   WakeLock_SetPlatform,
-} from "../src/platform/browser/wake_lock.js";
+} from "../src/platform/browser/wake_lock.ts";
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

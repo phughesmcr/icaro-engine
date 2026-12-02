@@ -10,7 +10,7 @@ const { CL_ParseServerMessage } = await import(
 );
 const { Host_EndGame, Host_Error } = await import("../src/core/host.ts");
 const { Sys_Error, Sys_IsFatalError } = await import("../src/platform/sys.ts");
-await import("../src/platform/browser/sys_browser.js");
+await import("../src/platform/browser/sys_browser.ts");
 const { cls } = await import("../src/core/client/client.ts");
 const net = await import("../src/core/net.ts");
 const common = await import("../src/core/common.ts");

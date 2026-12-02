@@ -12,7 +12,7 @@ const draw = await import("../src/core/gl_draw.ts");
 const pak = await import("../src/core/pak.ts");
 const wad = await import("../src/core/wad.ts");
 const { VID_SetPalette, d_8to24table } = await import(
-  "../src/platform/browser/vid.js"
+  "../src/platform/browser/vid.ts"
 );
 
 function assertEqual(actual, expected, message) {

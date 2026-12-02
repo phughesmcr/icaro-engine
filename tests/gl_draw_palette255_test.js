@@ -4,7 +4,7 @@
 
 await import("../src/render/gl_rsurf.ts");
 
-const { VID_SetPalette } = await import("../src/platform/browser/vid.js");
+const { VID_SetPalette } = await import("../src/platform/browser/vid.ts");
 const { GL_LoadTexture } = await import("../src/render/gl_model_upload.ts");
 const { TR_BindClient } = await import("./render_bind.js");
 TR_BindClient();

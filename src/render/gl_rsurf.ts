@@ -2244,7 +2244,7 @@ export function R_UploadLightmapRect(i, theRect, r) {
 }
 
 /**
- * Web-only (see gl_contextloss.js). After a WebGL context restore every lightmap
+ * Web-only (see gl_contextloss.ts). After a WebGL context restore every lightmap
  * texture must be uploaded again from scratch. Three.js does that on its own
  * from the texture's image data, but that data is only current for rows
  * R_UploadLightmapRect has already converted: rows changed while the context

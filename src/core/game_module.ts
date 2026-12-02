@@ -118,7 +118,7 @@ export interface ClientServices {
   readonly Draw_ConsoleBackground: (lines: number) => void;
   /** S_LocalSound */
   readonly S_LocalSound: (name: string) => void;
-  /** Web-only: the platform's pointer lock (in_web.js) */
+  /** Web-only: the platform's pointer lock (in_web.ts) */
   readonly IN_RequestPointerLock: () => void;
   // Web-only: the lobby and browser-hosted rooms (net_main.ts), or null for a
   // host with no lobby

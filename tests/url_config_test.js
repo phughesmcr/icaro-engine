@@ -314,7 +314,7 @@ Deno.test("every URLCFG_CVARS name is a registered client cvar", () => {
   const missing = [];
   for (const name of Object.keys(URLCFG_CVARS)) {
     const v = Cvar_FindVar(name);
-    // in_web.js, touch.js and webxr.js register theirs only in a browser
+    // in_web.ts, touch.ts and webxr.ts register theirs only in a browser
     if (v === null) {
       if (/^(joy_|gp_|xr_|in_rawmouse$|m_filter$)/.test(name)) continue;
       missing.push(name);

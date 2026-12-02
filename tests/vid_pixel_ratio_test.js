@@ -6,7 +6,7 @@ const {
   VID_ComputePixelRatio,
   VID_GetPixelRatio,
   VID_ResetPixelRatio,
-} = await import("../src/platform/browser/vid.js");
+} = await import("../src/platform/browser/vid.ts");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

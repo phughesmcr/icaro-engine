@@ -9,7 +9,7 @@ const gl_model = await import("../src/core/gl_model.ts");
 const gl_mesh = await import("../src/render/gl_mesh.ts");
 const { entity_t } = await import("../src/core/client/client.ts");
 const { COM_AddPack } = await import("../src/core/pak.ts");
-const { d_8to24table, vid } = await import("../src/platform/browser/vid.js");
+const { d_8to24table, vid } = await import("../src/platform/browser/vid.ts");
 const { TR_BindClient } = await import("./render_bind.js");
 TR_BindClient();
 

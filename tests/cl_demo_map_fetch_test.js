@@ -20,7 +20,7 @@ const demo = await import("../src/core/client/cl_demo.ts");
 const { TC_InitClMain } = await import("./client_bind.js");
 await TC_InitClMain();
 const { cls } = await import("../src/core/client/client.ts");
-const { vid } = await import("../src/platform/browser/vid.js");
+const { vid } = await import("../src/platform/browser/vid.ts");
 const {
   COM_AddPakSequence,
   COM_FindFile,

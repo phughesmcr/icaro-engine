@@ -1,7 +1,8 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Web-only addition: no C equivalent.
 //
 // One Screen Wake Lock for every feature that wants the screen kept on: touch
-// play (touch.js) and hosting a room in this browser (host_hidden.js). Each
+// play (touch.ts) and hosting a room in this browser (host_hidden.ts). Each
 // holds it under its own reason, and the lock is released when the last
 // reason goes. The browser releases the lock whenever the page is hidden, so
 // it is asked for again when the page comes back.

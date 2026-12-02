@@ -2,14 +2,14 @@
 // palette. The gamma and contrast cvars are QuakeSpasm's post-process
 // (gl_gamma.ts): pow( colour * contrast, gamma ) on the finished view.
 
-// vid.js alone hits a pre-existing import cycle (render.ts vrect_t TDZ);
+// vid.ts alone hits a pre-existing import cycle (render.ts vrect_t TDZ);
 // load the renderer graph in its safe order first.
 await import("../src/render/gl_rsurf.ts");
 
 const { Check_Gamma, Check_Gamma_Palette } = await import(
-  "../src/platform/browser/vid.js"
+  "../src/platform/browser/vid.ts"
 );
-const { VID_SetTestRenderer } = await import("../src/platform/browser/vid.js");
+const { VID_SetTestRenderer } = await import("../src/platform/browser/vid.ts");
 const {
   R_ContrastValue,
   R_GammaActive,

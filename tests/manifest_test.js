@@ -60,7 +60,7 @@ Deno.test("main.js takes the launches the manifest leaves to the page", async ()
   assert(/^PWA_InitLaunchQueue\(\s*window,/m.test(main), "no consumer");
 
   const mode = manifest.launch_handler.client_mode;
-  // focus-existing needs pwa_launch.js's launchQueue consumer, or a tapped
+  // focus-existing needs pwa_launch.ts's launchQueue consumer, or a tapped
   // room link would only focus the running game
   assert(mode[0] === "focus-existing", `client_mode ${mode}`);
 });
