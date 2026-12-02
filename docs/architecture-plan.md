@@ -102,11 +102,13 @@ are separate mechanical PRs, opened while no other PR touches `src/`.
 4. **Engine and game split:** host, server and client move to `core/`;
    `games/quake/` exports one `GameModule`; a stub game boots headless with no
    Quake imports.
-5. **Low-end performance**, driven by the harness's numbers.
+5. **TypeScript and the renderer cycle** (decided below).
+6. **Low-end performance**, driven by the harness's numbers.
 
 Phase 2 is done: #352, #353 and #355. Phase 3 is done apart from its cycles
 (#357–#363; see "Phase 3, decided" for which step takes each one). Phase 4 is
-decided below. Phase 5 is an outline, to be re-planned after phase 4.
+done apart from its browser check (see "Phase 5, decided"). Phase 5 is decided
+below. Phase 6 is an outline, to be re-planned after phase 5.
 
 ### Phase 3, decided 2026-12-01
 
@@ -285,6 +287,82 @@ Phase 4 is done when:
 - Quake, the mission packs, Quoth, the rerelease and LibreQuake behave as
   before;
 - the cycles assigned to 4B and 4F are gone.
+
+### Phase 5, decided 2026-12-02
+
+Phase 4 measured at `dev` `10df189` (after #370 and #374):
+
+- `deno task layers` reports 0 upward, 0 target and 0 across pairs.
+- `tests/stub_game_test.js` spawns a LibreQuake map and runs ten frames with no
+  `src/games/` module loaded. CI runs it, since CI fetches LibreQuake.
+- `tests/dedicated_server_graph_test.js` finds no client module in
+  `server/game_server.js`'s graph.
+- One static cycle is left: the 6-module renderer cycle (`gl_mesh`,
+  `gl_model_upload`, `gl_rdebug`, `gl_rmain`, `gl_rmisc`, `gl_rsurf`), which
+  this phase takes.
+- Not verified: "Quake, the mission packs, Quoth, the rerelease and LibreQuake
+  behave as before". #370 and #374 left the browser check to the coordinator,
+  and CI's smoke test covers LibreQuake only. Step 5S runs it.
+
+What is left of the steps:
+
+- **Step 13 is done.** The injected copies are gone: `host_frametime`,
+  `host_client` and `sv_player` live once in `host_state.ts`, and
+  `pr_global_struct` in `progs_state.ts`. The calls back up to the host go
+  through `server_context.ts`. Open question 9 is settled with it.
+- **Step 16 is done.** `server/browser_shim.js` is deleted, and
+  `tests/server_no_three_test.js` keeps it so. Only stale mentions remain (step
+  5B). Open question 5 is settled.
+- **Open questions 7, 8 and 10 are settled.** The moves used a codemod (4D).
+  `PLANE_ANYZ` has one copy, the C value 5 in `bspfile.ts`. `gl_model.js` was
+  split by #280.
+- **Step 15 is what remains.** 122 `.js` files are left in `src/`, against 53
+  `.ts`. Checking them as JavaScript reports about 6,550 errors, a lower bound,
+  since implicit `any` isn't reported in JavaScript.
+
+Decisions:
+
+- **Rename to `.ts`**, not `// @ts-check` in place.
+- **Rename first, type after.** Each rename PR is mechanical: it renames its
+  files, rewrites every importer, and adds `// @ts-nocheck` with a reason to
+  each renamed file, so `deno task ci` stays green. Renames run one at a time,
+  each with no other PR touching `src/` open. Each rename PR records the
+  per-file error count with `@ts-nocheck` removed, for sizing the typing steps.
+- **Typing steps remove `@ts-nocheck`** under the strict settings `.ts` files
+  already use. They run in parallel on disjoint files after all the renames
+  merge. 5T0 types the shared structs and runs first; the others may not edit
+  its files.
+- **Rename PRs exceed the 20-file limit** through their importers. The limit
+  applies to the files renamed, at most about 20 per PR.
+- Workers and worklets loaded by URL (`host_tick_worker.js`,
+  `bgm_tracker_worklet.js`) stay `.js` unless the build is shown to handle them.
+- Every phase 3 rule applies to the typing steps: hot paths read plain fields,
+  the timing gate, unchanged checksums and the C reference names.
+
+Sessions, one PR each (5S opens none):
+
+| Step  | Work                                                                                                                                                                                                                                           | Runs                   |
+| ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
+| 5S    | Phase 4's browser check: id1, `rogue`, `hipnotic`, Quoth and the rerelease, on WebGPU and WebGL2. Read-only.                                                                                                                                   | Now                    |
+| 5A    | The renderer cycle. Browser check.                                                                                                                                                                                                             | Now                    |
+| 5B    | Stale shim mentions: `server/README.md`, `THIRD_PARTY.md`, and comments in `webxr.js`, `in_web_input_test.js` and `webxr_render_test.js`.                                                                                                      | Now                    |
+| 5R1   | Rename core: `canvas2d`, `cmd`, `cmd_args`, `common`, `console`, `cvar`, `image`, `key_tables`, `keys`, `net`, `net_loop`, `net_main`, `net_qsocket`, `pak`, `phys_cvars`, `snd_dma`, `snd_mem`, `snd_umx`, `sound`, `v_roll`.                 | Alone, after 5A and 5B |
+| 5R2   | Rename core: `gl_draw`, `gl_fog`, `gl_model`, `gl_refrag`, `gl_texfilter`, `host`, `host_cmd`, `mod_alias`, `mod_brush`, `mod_shared`, `mod_sprite`, `model`, `pr_comp`, `pr_edict`, `pr_exec`, `pr_sprintf`, `progs`, `render`, `vid_dynres`. | Alone, after 5R1       |
+| 5R3   | Rename `core/client/` (14) and `core/server/` (6).                                                                                                                                                                                             | Alone, after 5R2       |
+| 5R4   | Rename `render/` (20).                                                                                                                                                                                                                         | Alone, after 5R3       |
+| 5R5   | Rename `games/quake/` (13) and `app/` (3).                                                                                                                                                                                                     | Alone, after 5R4       |
+| 5R6   | Rename platform input, video and host: `gl_contextloss`, `host_hidden`, `in_web`, `pwa_launch`, `sys_browser`, `touch`, `touch_editor`, `touch_layout`, `vid`, `vid_vsync`, `wake_lock`, `webxr`.                                              | Alone, after 5R5       |
+| 5R7   | Rename platform net, audio, storage and content: `autosave`, `bgm_tracker`, `cd_audio`, `intro`, `librequake`, `net_rtclobby`, `net_webrtc`, `net_websocket`, `net_webtransport`, `turnstile`, `url_config`, `userdata`, `webmcp`.             | Alone, after 5R6       |
+| 5T0   | Type the shared structs other files depend on (`edict_t`, `client_t`, `cvar_t`, `qsocket_t`, `entity_t` and the like), the state objects, and `server_context.ts`'s `any`. Owns those files and the `check` task in `deno.json`.               | After 5R7              |
+| 5T1–7 | Type one rename group each, re-split by the recorded error counts so that no step is too large for one session.                                                                                                                                | Together, after 5T0    |
+
+Phase 5 is done when:
+
+- no `.js` file is left in `src/` apart from the URL-loaded workers and
+  worklets;
+- no `@ts-nocheck` is left in `src/`;
+- `deno task layers` reports no cycle;
+- 5S found no regression, or each one it found is fixed.
 
 ## Target (2026-11, superseded)
 
