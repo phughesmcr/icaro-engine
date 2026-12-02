@@ -1,3 +1,4 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/pr_exec.c -- QuakeC bytecode interpreter
 
 import { Con_Printf } from "./common.ts";
@@ -7,7 +8,7 @@ import {
   pr_profile,
   PR_strcmp_ofs,
   PROG_TO_EDICT,
-} from "./progs.js";
+} from "./progs.ts";
 import {
   OFS_PARM0,
   OFS_RETURN,
@@ -17,7 +18,7 @@ import {
   OP_IFNOT,
   OP_STORE_F,
   OP_STORE_FNC,
-} from "./pr_comp.js";
+} from "./pr_comp.ts";
 import { qcvm } from "./progs_state.ts";
 import { server_context } from "./server_context.ts";
 // Deliberate deviation from id (32 and 2048): Ironwail/QuakeSpasm's limits
@@ -35,7 +36,7 @@ let pr_depth = 0;
 const localstack = new Int32Array(LOCALSTACK_SIZE);
 let localstack_used = 0;
 
-// PR_HostError lives in progs.js; re-exported for callers
+// PR_HostError lives in progs.ts; re-exported for callers
 // that import them from here.
 export { PR_HostError };
 
@@ -388,7 +389,7 @@ function PR_ExecuteProgram_Loop(fnum) {
       // The case labels are integer literals, not the OP_ constants, so V8
       // compiles the switch to a jump table. An imported constant is not a
       // literal to it and turns the switch into a chain of comparisons.
-      // tests/pr_exec_ops_test.js checks each label against pr_comp.js.
+      // tests/pr_exec_ops_test.js checks each label against pr_comp.ts.
       switch (code[o]) {
         case 6: // OP_ADD_F
           gf[stC] = gf[stA] + gf[stB];

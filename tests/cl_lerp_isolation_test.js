@@ -12,7 +12,7 @@ const { CL_LerpPoint, CL_RelinkEntities } = await import(
 );
 const { cl, cls, cl_entities } = await import("../src/core/client/client.js");
 const { sv } = await import("../src/core/server/server.ts");
-const { HOST_NETINTERVAL } = await import("../src/core/host.js");
+const { HOST_NETINTERVAL } = await import("../src/core/host.ts");
 const {
   CL_GetEntityFrame,
   CL_ResetPrediction,

@@ -28,9 +28,9 @@ const {
   LERP_RESETANIM,
   LERP_RESETANIM2,
   LERP_RESETMOVE,
-} = await import("../src/core/render.js");
+} = await import("../src/core/render.ts");
 const { MOD_NOLERP, nameInList, mod_alias } = await import(
-  "../src/core/gl_model.js"
+  "../src/core/gl_model.ts"
 );
 const { TR_BindClient } = await import("./render_bind.js");
 TR_BindClient();

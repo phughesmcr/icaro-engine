@@ -9,7 +9,7 @@
 // behind an accessor: the frame loop and the physics read them every frame.
 
 import type { client_t } from "./server/server.ts";
-import type { edict_t } from "./progs.js";
+import type { edict_t } from "./progs.ts";
 
 /** quakedef.h quakeparms_t, as Host_Init's caller fills it */
 export interface quakeparms_t {
@@ -28,7 +28,7 @@ export interface host_timing_t {
   host_framecount: number;
   /**
    * Renderer/network isolation (QuakeSpasm/Ironwail host_netinterval; see
-   * host.js): the tick length, or 0 when off (WinQuake's single loop)
+   * host.ts): the tick length, or 0 when off (WinQuake's single loop)
    */
   host_netinterval: number;
   /**

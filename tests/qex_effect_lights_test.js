@@ -9,12 +9,12 @@ import {
   DEF_SAVEGLOBAL,
   ev_float,
   ev_string,
-} from "../src/core/pr_comp.js";
+} from "../src/core/pr_comp.ts";
 import {
   PR_AllocEdicts,
   PR_FindSupportedEffects,
-} from "../src/core/pr_edict.js";
-import { EdictFieldAccessor, PR_SetStringsData } from "../src/core/progs.js";
+} from "../src/core/pr_edict.ts";
+import { EdictFieldAccessor, PR_SetStringsData } from "../src/core/progs.ts";
 import {
   client_t,
   EF_DIMLIGHT,

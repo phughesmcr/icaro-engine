@@ -1,3 +1,4 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/render.h -- public interface to refresh functions
 
 import { URL_SAFE } from "../platform/trust.ts";
@@ -136,5 +137,5 @@ export const vpn = new Float32Array(3); // view plane normal (forward)
 export const vright = new Float32Array(3); // view right vector
 export const vup = new Float32Array(3); // view up vector
 
-// R_AddEfrags and R_RemoveEfrags implemented in gl_refrag.js
-export { R_AddEfrags, R_RemoveEfrags, R_StoreEfrags } from "./gl_refrag.js";
+// R_AddEfrags and R_RemoveEfrags implemented in gl_refrag.ts
+export { R_AddEfrags, R_RemoveEfrags, R_StoreEfrags } from "./gl_refrag.ts";

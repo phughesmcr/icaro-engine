@@ -1,3 +1,4 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/host_cmd.c
 
 import { CLIENT_OK, SERVER_OK } from "../platform/trust.ts";
@@ -46,8 +47,8 @@ import {
   EDICT_TO_PROG,
   NUM_FOR_EDICT,
   PR_GetString,
-} from "./progs.js";
-import { PR_ExecuteProgram } from "./pr_exec.js";
+} from "./progs.ts";
+import { PR_ExecuteProgram } from "./pr_exec.ts";
 import {
   ED_NewString,
   ED_ParseEdict,
@@ -55,7 +56,7 @@ import {
   ED_Write,
   ED_WriteGlobals,
   nomonsters,
-} from "./pr_edict.js";
+} from "./pr_edict.ts";
 import {
   FL_GODMODE,
   FL_NOTARGET,
@@ -112,7 +113,7 @@ import { server_context } from "./server_context.ts";
 import { Loop_IsServerSocket } from "./net_loop.ts";
 import { COM_EnsureFile, COM_FindFile } from "./pak.ts";
 import { mod_alias } from "./mod_types.ts";
-import { Mod_Extradata, Mod_ForName, Mod_Print } from "./model.js";
+import { Mod_Extradata, Mod_ForName, Mod_Print } from "./model.ts";
 import { host_state } from "./host_state.ts";
 import { qcvm } from "./progs_state.ts";
 import { cmd_state } from "./cmd_state.ts";
@@ -298,7 +299,7 @@ export function Host_ChatFlooded(client) {
   }
 
   if (Host_ServerPaused() === false && net_state.net_time < client.lockedtill) {
-    // host.js SV_ClientPrintf formats only %s
+    // host.ts SV_ClientPrintf formats only %s
     const left = (client.lockedtill - net_state.net_time) | 0;
     SV_ClientPrintf("You can't talk for %s more seconds\n", String(left));
     return true;

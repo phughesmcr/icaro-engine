@@ -39,7 +39,7 @@ import {
   R_ShowTris,
   r_showtris,
 } from "./gl_rdebug.js";
-import { VID_DynResInit } from "../core/vid_dynres.js";
+import { VID_DynResInit } from "../core/vid_dynres.ts";
 import {
   entity_t,
   r_nolerp_list,
@@ -48,7 +48,7 @@ import {
   vpn,
   vright,
   vup,
-} from "../core/render.js";
+} from "../core/render.ts";
 import { Cvar_RegisterVariable, Cvar_SetValue } from "../core/cvar.ts";
 import {
   AngleVectors,
@@ -107,7 +107,7 @@ import {
   SPR_VP_PARALLEL,
   SPR_VP_PARALLEL_ORIENTED,
   SPR_VP_PARALLEL_UPRIGHT,
-} from "../core/gl_model.js";
+} from "../core/gl_model.ts";
 import {
   lightcolor,
   lightspot,
@@ -1524,7 +1524,7 @@ export function R_PolyBlend() {
 // R_SetupFog
 //
 // Ironwail Fog_SetupFrame, step 3: applies the frame's resolved fog
-// (gl_fog.js Fog_FillFrame fills it client-side).
+// (gl_fog.ts Fog_FillFrame fills it client-side).
 //
 // Ironwail's shaders compute exp2( -Fog.w * dist * dist ) with
 // Fog.w = ( density * DensityScale )^2, DensityScale = sqrt( log2( e ) ) * 0.85 / 64,
@@ -1943,7 +1943,7 @@ function R_AnimateLight() {
   }
 }
 
-// Mod_PointInLeaf: imported from gl_model.js
+// Mod_PointInLeaf: imported from gl_model.ts
 
 function R_MarkLeaves() {
   R_MarkLeaves_impl();

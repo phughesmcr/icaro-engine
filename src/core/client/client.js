@@ -33,7 +33,7 @@ export {
 // (id: MAX_BEAMS 24, MAX_TEMP_ENTITIES 64, MAX_STATIC_ENTITIES 128,
 // MAX_VISEDICTS 256) so larger maps don't drop entities.
 export const MAX_BEAMS = 32;
-export const MAX_EFRAGS = 640; // more are allocated on demand (gl_refrag.js R_GetEfrag)
+export const MAX_EFRAGS = 640; // more are allocated on demand (gl_refrag.ts R_GetEfrag)
 export const MAX_TEMP_ENTITIES = 256; // lightning bolts, etc
 export const MAX_STATIC_ENTITIES = 4096; // torches, etc
 
@@ -135,7 +135,7 @@ export class client_static_t {
     this.demorecording = false;
     this.demoplayback = false;
     this.timedemo = false;
-    this.demopaused = false; // Ironwail client.h: demo playback paused (cl_demo.js, host_cmd.js)
+    this.demopaused = false; // Ironwail client.h: demo playback paused (cl_demo.js, host_cmd.ts)
     this.forcetrack = -1; // -1 = use normal cd track
     this.demofile = null; // ArrayBuffer or file handle
     this.demodata = null; // Uint8Array for demo file data

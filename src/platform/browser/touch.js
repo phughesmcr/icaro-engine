@@ -319,7 +319,7 @@ let wheelSelected = null; // 1-8 or null
 const wheelCentre = { x: 0, y: 0 };
 
 // What the quick buttons need (set by Touch_Frame)
-const QUICK_SAVE_KEY = "quake_save_quick"; // host_cmd.js: SAVE_STORAGE_PREFIX + 'quick'
+const QUICK_SAVE_KEY = "quake_save_quick"; // host_cmd.ts: SAVE_STORAGE_PREFIX + 'quick'
 const barVisible = { save: false, load: false, console: false, chat: false };
 let barKey = -1;
 let quickSaveExists = false;

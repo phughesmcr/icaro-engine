@@ -1,18 +1,18 @@
-// What PR_Init does for pr_exec.js, for tests that run QuakeC without it:
-// give qcvm the pr_edict.js calls pr_exec.js makes on its trace and error
+// What PR_Init does for pr_exec.ts, for tests that run QuakeC without it:
+// give qcvm the pr_edict.ts calls pr_exec.ts makes on its trace and error
 // paths (PR_PrintStatement's PR_GlobalString and PR_GlobalStringNoContents,
-// the NULL function error's ED_Print). pr_exec.js doesn't import
-// pr_edict.js, so they are call slots PR_Init fills.
+// the NULL function error's ED_Print). pr_exec.ts doesn't import
+// pr_edict.ts, so they are call slots PR_Init fills.
 
 import {
   ED_Print,
   PR_GlobalString,
   PR_GlobalStringNoContents,
-} from "../src/core/pr_edict.js";
+} from "../src/core/pr_edict.ts";
 import { qcvm } from "../src/core/progs_state.ts";
 
 /**
- * Fills qcvm's pr_edict.js call slots as PR_Init does, and returns a
+ * Fills qcvm's pr_edict.ts call slots as PR_Init does, and returns a
  * function that puts the old ones back (call it in `finally`).
  */
 export function TP_InitPrEdict() {

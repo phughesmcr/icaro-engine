@@ -9,7 +9,7 @@ import {
   headless_search_paths,
 } from "../server/headless_host.js";
 import { COM_EnsureFile, COM_LoadFileAsString } from "../src/core/pak.ts";
-import "../src/core/host.js";
+import "../src/core/host.ts";
 import { sv } from "../src/core/server/server.ts";
 import {
   GD_ID1_DIR,

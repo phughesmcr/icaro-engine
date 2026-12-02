@@ -6,7 +6,7 @@ await import("../src/render/gl_rsurf.js");
 const common = await import("../src/core/common.ts");
 const cmd = await import("../src/core/cmd.ts");
 const zone = await import("../src/core/zone.ts");
-const host_cmd = await import("../src/core/host_cmd.js");
+const host_cmd = await import("../src/core/host_cmd.ts");
 const { quakeGame } = await import("../src/games/quake/game.js");
 const client = await import("../src/core/client/client.js");
 const demo = await import("../src/core/client/cl_demo.js");

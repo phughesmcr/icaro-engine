@@ -1,5 +1,5 @@
 import { PF_LeafIndexForPoint } from "../src/core/server/pr_cmds.js";
-import { Mod_PointInLeaf } from "../src/core/gl_model.js";
+import { Mod_PointInLeaf } from "../src/core/gl_model.ts";
 import {
   SV_FindTouchedLeafs,
   SV_FindTouchedLeafs_flat,

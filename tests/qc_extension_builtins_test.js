@@ -24,8 +24,8 @@ import {
   OP_CALL1,
   OP_CALL3,
   OP_DONE,
-} from "../src/core/pr_comp.js";
-import { PR_ExecuteProgram } from "../src/core/pr_exec.js";
+} from "../src/core/pr_comp.ts";
+import { PR_ExecuteProgram } from "../src/core/pr_exec.ts";
 import { CLIENT_OK } from "../src/platform/trust.ts";
 import {
   PR_AppendString,
@@ -35,7 +35,7 @@ import {
   PR_SetStringsData,
   STRINGTEMP_BUFFERS,
   STRINGTEMP_LENGTH,
-} from "../src/core/progs.js";
+} from "../src/core/progs.ts";
 import { qcvm } from "../src/core/progs_state.ts";
 import { host_state } from "../src/core/host_state.ts";
 import { TP_InitPrEdict } from "./pr_bind.js";

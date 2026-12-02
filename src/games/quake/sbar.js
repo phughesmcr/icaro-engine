@@ -2,7 +2,7 @@
 // The modern HUD (hudstyle 1 and 2) is ported from Ironwail Quake/sbar.c.
 
 import { Cmd_AddCommand } from "../../core/cmd.ts";
-import { skill, teamplay } from "../../core/host.js";
+import { skill, teamplay } from "../../core/host.ts";
 import {
   Draw_GetCanvasScale,
   Draw_GetOverlayCanvas,
@@ -12,7 +12,7 @@ import {
   Draw_SetCanvasScale,
   Draw_SetClipRect,
   Draw_SetExternals,
-} from "../../core/gl_draw.js";
+} from "../../core/gl_draw.ts";
 import { COM_SkipPath, COM_StripExtension } from "../../core/common.ts";
 import { scr_viewsize } from "../../core/client/scr_state.ts";
 import { vid, VID_GetPixelRatio } from "../../platform/vid_state.ts";
@@ -149,7 +149,7 @@ for (let i = 0; i < 7; i++) sb_weapons[i] = new Array(8).fill(null);
 const sb_ammo = new Array(4).fill(null);
 const sb_sigil = new Array(4).fill(null);
 const sb_armor = new Array(3).fill(null);
-let sb_disc = null; // draw_disc, which gl_draw.js keeps private
+let sb_disc = null; // draw_disc, which gl_draw.ts keeps private
 const sb_items = new Array(32).fill(null);
 
 const sb_faces = [];

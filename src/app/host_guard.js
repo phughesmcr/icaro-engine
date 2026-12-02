@@ -2,7 +2,7 @@
 //
 // Keeps the browser's frame loop alive when something other than Quake's own
 // error handling throws inside a frame. Host_Error and Host_EndGame are
-// caught inside Host_Frame (host.js, C's longjmp to host_abortserver). Any
+// caught inside Host_Frame (host.ts, C's longjmp to host_abortserver). Any
 // other exception is a bug that would crash WinQuake; here it would end the
 // loop with the page still up and nothing said: Three.js asks for the next
 // animation frame only after the callback returns, and vid_vsync.js's
@@ -27,7 +27,7 @@
 //   so it is rethrown and no more frames run.
 
 import { Con_SafePrintf } from "../core/console.ts";
-import { Host_Error, Host_Frame } from "../core/host.js";
+import { Host_Error, Host_Frame } from "../core/host.ts";
 import { Sys_IsFatalError } from "../platform/sys.ts";
 import { host_timing } from "../core/host_state.ts";
 

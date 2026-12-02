@@ -23,13 +23,13 @@ import {
   Cmd_FindCommand,
   Cmd_Init,
 } from "../src/core/cmd.ts";
-import { Host_InitCommands } from "../src/core/host_cmd.js";
-import { campaign, horde, sv_cheats } from "../src/core/host.js";
+import { Host_InitCommands } from "../src/core/host_cmd.ts";
+import { campaign, horde, sv_cheats } from "../src/core/host.ts";
 import { Cvar_RegisterVariable } from "../src/core/cvar.ts";
 import { server_context } from "../src/core/server_context.ts";
 import { client_host_state } from "../src/core/client_host.ts";
 import { Memory_Init } from "../src/core/zone.ts";
-import { PR_Init } from "../src/core/pr_edict.js";
+import { PR_Init } from "../src/core/pr_edict.ts";
 import {
   PR_InitBuiltins,
   PR_InitProgsBuiltins,
@@ -62,12 +62,12 @@ import {
   OP_DONE,
   OP_STORE_S,
   PROG_VERSION,
-} from "../src/core/pr_comp.js";
+} from "../src/core/pr_comp.ts";
 import {
   Mod_Init,
   Mod_SetLoadClientAssets,
   R_InitTextures,
-} from "../src/core/model.js";
+} from "../src/core/model.ts";
 import { qcvm } from "../src/core/progs_state.ts";
 import { host_timing } from "../src/core/host_state.ts";
 import { GD_ID1_DIR, GD_MAPS, GD_PAK_PATH } from "../server/game_data.js";
@@ -492,7 +492,7 @@ Deno.test("the stub game test's import graph has no src/games/ module", () => {
   // helper's own imports
   for (
     const f of [
-      "src/core/host.js",
+      "src/core/host.ts",
       "src/core/server/sv_main.js",
       "tests/test_data.js",
       "src/core/pak.ts",

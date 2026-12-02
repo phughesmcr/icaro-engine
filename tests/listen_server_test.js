@@ -4,7 +4,7 @@ import { com_args_state } from "../src/core/com_args_state.ts";
 
 await import("../src/render/gl_rsurf.js");
 const common = await import("../src/core/common.ts");
-const host = await import("../src/core/host.js");
+const host = await import("../src/core/host.ts");
 const cvar = await import("../src/core/cvar.ts");
 const net = await import("../src/core/net.ts");
 const { net_state } = await import("../src/core/net_state.ts");

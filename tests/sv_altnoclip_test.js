@@ -7,7 +7,7 @@ import { sizebuf_t, SZ_Clear } from "../src/core/common.ts";
 import { Cmd_ExecuteString, src_command } from "../src/core/cmd.ts";
 import { svc_stufftext } from "../src/games/quake/protocol.js";
 import { sv } from "../src/core/server/server.ts";
-import { edict_t } from "../src/core/progs.js";
+import { edict_t } from "../src/core/progs.ts";
 import {
   MOVETYPE_NOCLIP,
   sv_maxspeed,

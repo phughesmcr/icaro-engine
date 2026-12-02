@@ -23,7 +23,7 @@ import * as THREE from "three";
 import { LineBasicNodeMaterial } from "three/webgpu";
 import { r_drawentities } from "./glquake.js";
 import { R_CullBox } from "./gl_frustum.js";
-import { MAX_ENT_LEAFS } from "../core/progs.js";
+import { MAX_ENT_LEAFS } from "../core/progs.ts";
 import { mod_alias, mod_brush, mod_sprite } from "../core/mod_types.ts";
 import { GL_CreateShowTrisMaterial } from "./gl_materials.ts";
 import { vid_state } from "../platform/vid_state.ts";

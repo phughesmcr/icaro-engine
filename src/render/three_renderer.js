@@ -29,12 +29,12 @@ import {
   R_RunParticleEffect,
   R_TeleportSplash,
 } from "./r_part.js";
-import { r_origin, vpn, vright, vup } from "../core/render.js";
+import { r_origin, vpn, vright, vup } from "../core/render.ts";
 import { GL_UpdateTextureFiltering } from "./glquake.js";
 import { GL_ModelUploader } from "./gl_model_upload.js";
 import { R_WarpScreen } from "./gl_screenwarp.js";
 import { R_GammaCorrect } from "./gl_gamma.js";
-import { DynRes_Held, VID_DynResFrame } from "../core/vid_dynres.js";
+import { DynRes_Held, VID_DynResFrame } from "../core/vid_dynres.ts";
 import { isXRActive, vid_vsync } from "../platform/vid_state.ts";
 import { r_state } from "./r_state.ts";
 

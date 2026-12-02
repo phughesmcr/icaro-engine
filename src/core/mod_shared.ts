@@ -1,9 +1,10 @@
-// Ported from: WinQuake/gl_model.c -- what the model cache (model.js) and the
-// per-format loaders (mod_brush.js, mod_alias.js, mod_sprite.js) share: the
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
+// Ported from: WinQuake/gl_model.c -- what the model cache (model.ts) and the
+// per-format loaders (mod_brush.ts, mod_alias.ts, mod_sprite.ts) share: the
 // known-model table (Mod_FindName), the PVS rows (Mod_AllocVisBuffers,
 // Mod_DecompressVis, Mod_LeafPVS), the calls into the renderer's
-// ModelUploader, the client-asset flag and readString. Split out of model.js,
-// which re-exports them, so the loaders need not import model.js (it imports
+// ModelUploader, the client-asset flag and readString. Split out of model.ts,
+// which re-exports them, so the loaders need not import model.ts (it imports
 // them, to call the loader for each format).
 
 import { model_t } from "./mod_types.ts";

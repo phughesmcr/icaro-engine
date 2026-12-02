@@ -2,13 +2,13 @@
 // spawns, and ED_LoadFromFile then frees every monster_* entity as inhibited.
 
 import * as common from "../src/core/common.ts";
-import { ev_string, OFS_RETURN, OP_DONE } from "../src/core/pr_comp.js";
+import { ev_string, OFS_RETURN, OP_DONE } from "../src/core/pr_comp.ts";
 import {
   ED_LoadFromFile,
   nomonsters,
   PR_AllocEdicts,
-} from "../src/core/pr_edict.js";
-import { PR_SetStatements, PR_SetStringsData } from "../src/core/progs.js";
+} from "../src/core/pr_edict.ts";
+import { PR_SetStatements, PR_SetStringsData } from "../src/core/progs.ts";
 import { sv, svs } from "../src/core/server/server.ts";
 import { qcvm } from "../src/core/progs_state.ts";
 import { server_context } from "../src/core/server_context.ts";

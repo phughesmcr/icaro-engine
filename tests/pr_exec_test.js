@@ -1,6 +1,6 @@
-import { PR_ExecuteProgram, PR_RunError } from "../src/core/pr_exec.js";
+import { PR_ExecuteProgram, PR_RunError } from "../src/core/pr_exec.ts";
 import { server_context } from "../src/core/server_context.ts";
-import { PR_SetStatements } from "../src/core/progs.js";
+import { PR_SetStatements } from "../src/core/progs.ts";
 import { qcvm } from "../src/core/progs_state.ts";
 
 function expectHostError(action, expectedMessage) {

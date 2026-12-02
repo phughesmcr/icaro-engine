@@ -1,3 +1,4 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: Ironwail Quake/gl_fog.c (FitzQuake's global fog), with the
 // skyfog parts of Quake/gl_sky.c
 //
@@ -26,7 +27,7 @@ import {
 } from "./common.ts";
 import { Cmd_AddCommand, Cmd_Argc, Cmd_Argv } from "./cmd.ts";
 import { Cvar_RegisterVariable, cvar_t } from "./cvar.ts";
-import { Q_FormatFloat } from "./pr_sprintf.js";
+import { Q_FormatFloat } from "./pr_sprintf.ts";
 import { parse_state } from "./parse_state.ts";
 
 //  GLOBAL FOG

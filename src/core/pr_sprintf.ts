@@ -1,11 +1,12 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: Ironwail Quake/pr_cmds.c (PF_sprintf_internal, from
 // DarkPlaces' VM_sprintf), plus the C printf conversions it hands to
 // q_snprintf. Not in id's Quake: this backs the sprintf (#627) extension
 // builtin.
 
 import { Con_Printf } from "./common.ts";
-import { PR_GetString } from "./progs.js";
-import { OFS_PARM0 } from "./pr_comp.js";
+import { PR_GetString } from "./progs.ts";
+import { OFS_PARM0 } from "./pr_comp.ts";
 import { qcvm } from "./progs_state.ts";
 
 const PRINTF_ALTERNATE = 1;

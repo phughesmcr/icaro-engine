@@ -66,7 +66,7 @@ Deno.test("touch menus: Touch Controls page, slider taps and Setup rows", async 
   const cvar = await import("../src/core/cvar.ts");
   const touch = await import("../src/platform/browser/touch.js");
   const sound = await import("../src/core/sound.ts");
-  const draw = await import("../src/core/gl_draw.js");
+  const draw = await import("../src/core/gl_draw.ts");
 
   const hadWindow = "window" in globalThis;
   if (!hadWindow) globalThis.window = { devicePixelRatio: 1 };
@@ -211,7 +211,7 @@ Deno.test("touch taps on dense menus select first, then act; taps just outside a
   const cvar = await import("../src/core/cvar.ts");
   const touch = await import("../src/platform/browser/touch.js");
   const sound = await import("../src/core/sound.ts");
-  const draw = await import("../src/core/gl_draw.js");
+  const draw = await import("../src/core/gl_draw.ts");
 
   const hadWindow = "window" in globalThis;
   if (!hadWindow) globalThis.window = { devicePixelRatio: 1 };

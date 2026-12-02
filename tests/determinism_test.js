@@ -6,7 +6,7 @@
 import { COM_SetLooseFileBasePaths } from "../src/core/pak.ts";
 import { COM_InitArgv, LOC_Init } from "../src/core/common.ts";
 import { Cbuf_Init, Cmd_Init } from "../src/core/cmd.ts";
-import { Host_InitCommands } from "../src/core/host_cmd.js";
+import { Host_InitCommands } from "../src/core/host_cmd.ts";
 import { quakeGame } from "../src/games/quake/game.js";
 import {
   campaign,
@@ -15,18 +15,18 @@ import {
   horde,
   skill,
   sv_cheats,
-} from "../src/core/host.js";
+} from "../src/core/host.ts";
 import { Cvar_RegisterVariable } from "../src/core/cvar.ts";
 import { Memory_Init } from "../src/core/zone.ts";
-import { ED_FindFunction, PR_Init } from "../src/core/pr_edict.js";
-import { PR_ExecuteProgram } from "../src/core/pr_exec.js";
+import { ED_FindFunction, PR_Init } from "../src/core/pr_edict.ts";
+import { PR_ExecuteProgram } from "../src/core/pr_exec.ts";
 import {
   OFS_PARM0,
   OFS_PARM1,
   OFS_PARM2,
   OFS_PARM3,
-} from "../src/core/pr_comp.js";
-import { EDICT_TO_PROG } from "../src/core/progs.js";
+} from "../src/core/pr_comp.ts";
+import { EDICT_TO_PROG } from "../src/core/progs.ts";
 import {
   SV_ClearDatagram,
   SV_Init,
@@ -34,7 +34,7 @@ import {
 } from "../src/core/server/sv_main.js";
 import { SV_Physics } from "../src/core/server/sv_phys.js";
 import { FL_MONSTER, sv, svs } from "../src/core/server/server.ts";
-import { Mod_Init, R_InitTextures } from "../src/core/gl_model.js";
+import { Mod_Init, R_InitTextures } from "../src/core/gl_model.ts";
 import {
   Sys_DoubleTime,
   Sys_FloatTime,

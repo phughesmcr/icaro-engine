@@ -9,7 +9,7 @@ import { com_args_state } from "../src/core/com_args_state.ts";
 const gl_rsurf = await import("../src/render/gl_rsurf.js");
 
 await import("../src/render/gl_rmain.js");
-const gl_model = await import("../src/core/gl_model.js");
+const gl_model = await import("../src/core/gl_model.ts");
 const gl_rlight = await import("../src/render/gl_rlight.js");
 const glquake = await import("../src/render/glquake.js");
 const { cl, cl_dlights } = await import(

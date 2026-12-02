@@ -7,7 +7,7 @@ await import("../src/render/gl_rsurf.js");
 
 const gl_rmain = await import("../src/render/gl_rmain.js");
 const webxr = await import("../src/platform/browser/webxr.js");
-const render = await import("../src/core/render.js");
+const render = await import("../src/core/render.ts");
 const { AngleVectors } = await import("../src/core/mathlib.ts");
 const glquake = await import("../src/render/glquake.js");
 const { TR_BindClient, cl_frame } = await import("./render_bind.js");

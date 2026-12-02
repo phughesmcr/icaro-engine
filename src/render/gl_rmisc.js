@@ -4,7 +4,7 @@ import * as THREE from "three";
 import { Con_Printf } from "../core/common.ts";
 import { Cmd_AddCommand } from "../core/cmd.ts";
 import { Sys_FloatTime } from "../platform/sys.ts";
-import { r_refdef } from "../core/render.js";
+import { r_refdef } from "../core/render.ts";
 import { Cvar_RegisterVariable, Cvar_SetValue } from "../core/cvar.ts";
 import {
   d_lightstylevalue,
@@ -49,7 +49,7 @@ import { r_litwater } from "./gl_rsurf.js";
 import { GL_ModelUpload_Init } from "./gl_model_upload.js";
 import { R_ReadPointFile_f } from "./r_part.js";
 import { Sky_Init, Sky_NewMap } from "./gl_sky.js";
-import { R_ClearLeafEfrags } from "../core/gl_refrag.js";
+import { R_ClearLeafEfrags } from "../core/gl_refrag.ts";
 import { vid_state } from "../platform/vid_state.ts";
 import { r_state } from "./r_state.ts";
 import { r_bound } from "../core/r_bind.ts";

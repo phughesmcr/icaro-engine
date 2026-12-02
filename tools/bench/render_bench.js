@@ -19,7 +19,7 @@ const {
   R_ParticleExplosion,
   R_DrawParticles,
 } = await import("../../src/render/r_part.js");
-const draw = await import("../../src/core/gl_draw.js");
+const draw = await import("../../src/core/gl_draw.ts");
 // What CL_Host_Register does through Renderer.bind: particles read the clock
 // from the client's frame
 const { R_BindScene } = await import("../../src/core/r_bind.ts");

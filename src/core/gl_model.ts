@@ -1,15 +1,16 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/gl_model.c + gl_model.h + modelgen.h + spritegn.h
 // Facade: the model code is split by the C file's sections, and this module
 // re-exports the names its importers use, so they need not change.
 //   mod_types.js        constants and structs (gl_model.h, modelgen.h,
 //                       spritegn.h)
-//   model.js            the model cache: Mod_Init, Mod_ForName, PVS helpers
-//   mod_brush.js        BRUSHMODEL LOADING (Mod_LoadBrushModel)
-//   mod_alias.js        ALIAS MODELS (Mod_LoadAliasModel, MD5 replacements)
-//   mod_sprite.js       SPRITE MODELS (Mod_LoadSpriteModel)
+//   model.ts            the model cache: Mod_Init, Mod_ForName, PVS helpers
+//   mod_brush.ts        BRUSHMODEL LOADING (Mod_LoadBrushModel)
+//   mod_alias.ts        ALIAS MODELS (Mod_LoadAliasModel, MD5 replacements)
+//   mod_sprite.ts       SPRITE MODELS (Mod_LoadSpriteModel)
 //   gl_model_upload.js  Three.js textures, sky layers and the gl_warp,
 //                       gl_mesh and gl_md5 calls the loaders make
-// mod_types.js comes first: model.js and mod_alias.js build its structs at
+// mod_types.js comes first: model.ts and mod_alias.ts build its structs at
 // module load.
 
 export {
@@ -123,9 +124,9 @@ export {
   Mod_TouchModel,
   R_InitTextures,
   TexMgr_AlphaEdgeFix,
-} from "./model.js";
+} from "./model.ts";
 
-export { Mod_LiquidFlagFromName, RadiusFromBounds } from "./mod_brush.js";
+export { Mod_LiquidFlagFromName, RadiusFromBounds } from "./mod_brush.ts";
 
 export {
   MD5_DONE,
@@ -139,4 +140,4 @@ export {
   r_enhancedmodels,
   stverts,
   triangles,
-} from "./mod_alias.js";
+} from "./mod_alias.ts";

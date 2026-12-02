@@ -48,7 +48,7 @@ import {
   OFS_PARM3,
   OFS_PARM4,
   OFS_RETURN,
-} from "../pr_comp.js";
+} from "../pr_comp.ts";
 import {
   EDICT_NUM,
   EDICT_TO_PROG,
@@ -70,8 +70,8 @@ import {
   PROG_TO_EDICT,
   RETURN_EDICT,
   STRINGTEMP_LENGTH,
-} from "../progs.js";
-import { PF_sprintf_internal, Q_FloatToInt } from "../pr_sprintf.js";
+} from "../progs.ts";
+import { PF_sprintf_internal, Q_FloatToInt } from "../pr_sprintf.ts";
 import { Sys_Random } from "../../platform/sys.ts";
 import {
   ED_Alloc,
@@ -79,8 +79,8 @@ import {
   ED_Print,
   ED_PrintEdicts,
   ED_PrintNum,
-} from "../pr_edict.js";
-import { PR_HostError, PR_RunError } from "../pr_exec.js";
+} from "../pr_edict.ts";
+import { PR_HostError, PR_RunError } from "../pr_exec.ts";
 import {
   SV_LeafTree,
   SV_LinkEdict,
@@ -120,7 +120,7 @@ import {
   svs,
   teamplay,
 } from "./server.ts";
-import { Mod_ForName, Mod_LeafPVS, Mod_PointInLeaf } from "../model.js";
+import { Mod_ForName, Mod_LeafPVS, Mod_PointInLeaf } from "../model.ts";
 import {
   svc_centerprint,
   svc_lightstyle,

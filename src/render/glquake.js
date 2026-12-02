@@ -9,7 +9,7 @@ import {
   GL_NEAREST,
   GL_NEAREST_MIPMAP_LINEAR,
   GL_NEAREST_MIPMAP_NEAREST,
-} from "../core/gl_texfilter.js";
+} from "../core/gl_texfilter.ts";
 import { gl_texfilter } from "../core/gl_texfilter_state.ts";
 
 // GL DEFINITIONS AND STATE
@@ -51,7 +51,7 @@ export const glv = new glvert_t();
 // RENDER STATE VARIABLES
 
 // glquake.h's render state is r_state (r_state.ts), apart from what lives
-// with the code that writes it, mostly gl_rmain.js and render.js (r_refdef,
+// with the code that writes it, mostly gl_rmain.js and render.ts (r_refdef,
 // r_origin, vpn, vright, vup).
 
 export const d_lightstylevalue = new Int32Array(256);
@@ -70,9 +70,9 @@ export const r_drawviewmodel = {
   flags: URL_SAFE,
 };
 export const r_speeds = { name: "r_speeds", string: "0", value: 0 };
-// r_waterwarp and cl_gun_fovscale live in render.js (three-free), so SCR_Init
+// r_waterwarp and cl_gun_fovscale live in render.ts (three-free), so SCR_Init
 // can register them on a host with no renderer.
-export { cl_gun_fovscale, r_waterwarp } from "../core/render.js";
+export { cl_gun_fovscale, r_waterwarp } from "../core/render.ts";
 export const r_fullbright = { name: "r_fullbright", string: "0", value: 0 };
 export const r_lightmap = { name: "r_lightmap", string: "0", value: 0 };
 /**
@@ -209,7 +209,7 @@ export const gl_subdivide_size = {
 };
 
 // gl_draw.c gl_filter_min / gl_filter_max live in the three-free
-// gl_texfilter.js (docs/engine-interfaces.md 3.1, 2D); re-exported here for
+// gl_texfilter.ts (docs/engine-interfaces.md 3.1, 2D); re-exported here for
 // the renderer modules and tests that read them through glquake.js.
 export {
   GL_LINEAR,
@@ -218,7 +218,7 @@ export {
   GL_NEAREST,
   GL_NEAREST_MIPMAP_LINEAR,
   GL_NEAREST_MIPMAP_NEAREST,
-} from "../core/gl_texfilter.js";
+} from "../core/gl_texfilter.ts";
 
 // The GL filter enum as the matching Three.js filter constant. Only the
 // modes[] values reach here (Draw_TextureMode_f rejects any other name).

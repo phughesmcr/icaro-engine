@@ -36,8 +36,8 @@ import {
   CONTENTS_WATER,
 } from "../bspfile.ts";
 import { MAX_EDICTS } from "../engine_defs.ts";
-import { PR_ExecuteProgram } from "../pr_exec.js";
-import { EDICT_TO_PROG, PROG_TO_EDICT } from "../progs.js";
+import { PR_ExecuteProgram } from "../pr_exec.ts";
+import { EDICT_TO_PROG, PROG_TO_EDICT } from "../progs.ts";
 import { qcvm } from "../progs_state.ts";
 
 // Pre-allocated scratch vectors for SV_RecursiveHullCheck (indexed by recursion depth).
@@ -1329,5 +1329,5 @@ export function SV_MoveInto(start, mins, maxs, end, type, passedict, trace) {
   return clip.trace;
 }
 
-// pr_edict.js ED_Free unlinks through server_context
+// pr_edict.ts ED_Free unlinks through server_context
 server_context.SV_UnlinkEdict = SV_UnlinkEdict;

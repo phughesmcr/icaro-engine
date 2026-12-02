@@ -174,7 +174,7 @@ function VID_ApplyRenderScale() {
 
 /**
  * Web-only, no C equivalent: sets the dynamic resolution step (src/
- * vid_dynres.js), a fraction of ?scale= and r_scale.
+ * vid_dynres.ts), a fraction of ?scale= and r_scale.
  */
 export function VID_SetDynamicScale(scale) {
   vid_dynscale = scale;
@@ -316,7 +316,7 @@ export async function VID_Init(
   await vid_state.renderer.init();
 
   // Web-only: ?scale= renders the 3D view below screen resolution (see
-  // VID_ParseRenderScale). The 2D overlay canvas in gl_draw.js keeps the
+  // VID_ParseRenderScale). The 2D overlay canvas in gl_draw.ts keeps the
   // same VID_GetPixelRatio, so menus and the HUD stay sharp.
   vid_basescale = VID_ParseRenderScale(search);
   vid_state.vid_renderscale = vid_basescale * vid_dynscale / vid_scalediv;

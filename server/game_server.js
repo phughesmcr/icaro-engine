@@ -19,7 +19,7 @@ import {
   LOC_Init,
 } from "../src/core/common.ts";
 import { Cbuf_Execute, Cbuf_Init, Cmd_Init } from "../src/core/cmd.ts";
-import { Host_InitCommands } from "../src/core/host_cmd.js";
+import { Host_InitCommands } from "../src/core/host_cmd.ts";
 import {
   campaign,
   deathmatch,
@@ -27,12 +27,12 @@ import {
   Host_ShutdownServer,
   sv_cheats,
   sys_ticrate,
-} from "../src/core/host.js";
+} from "../src/core/host.ts";
 import { Cvar_RegisterVariable } from "../src/core/cvar.ts";
 import { quakeGame } from "../src/games/quake/game.js";
 import { server_context } from "../src/core/server_context.ts";
 import { Memory_Init } from "../src/core/zone.ts";
-import { PR_Init } from "../src/core/pr_edict.js";
+import { PR_Init } from "../src/core/pr_edict.ts";
 import {
   SV_CheckForNewClients,
   SV_ClearDatagram,
@@ -47,7 +47,7 @@ import {
   Mod_Init,
   Mod_SetLoadClientAssets,
   R_InitTextures,
-} from "../src/core/model.js";
+} from "../src/core/model.ts";
 import { NET_Init } from "../src/core/net_main.ts";
 import { net_drivers } from "../src/core/net.ts";
 import { net_state } from "../src/core/net_state.ts";
@@ -384,7 +384,7 @@ async function Host_Init_Server() {
   COM_InitArgv(gameArgv(CONFIG));
   server_context.game = quakeGame;
 
-  // Initialize subsystems in order (from host.js)
+  // Initialize subsystems in order (from host.ts)
   Memory_Init();
   Cbuf_Init();
   Cmd_Init(quakeGame.defaultCfg);

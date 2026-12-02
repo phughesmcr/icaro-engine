@@ -1,12 +1,12 @@
 // gl_draw.c gl_filter_min / gl_filter_max (extern in glquake.h): the texture
 // filter state the gl_texturemode command sets (Draw_TextureMode_f in
-// gl_draw.js) and the menu reads. Three-free, so gl_draw.js and menu.js need
+// gl_draw.ts) and the menu reads. Three-free, so gl_draw.ts and menu.js need
 // no renderer import (docs/engine-interfaces.md 3.1, 2D); the renderer maps
 // these values to its own filters (glquake.js GL_ThreeFilter) when
 // Renderer.textureModeChanged runs. The GL enum values are in
-// gl_texfilter.js.
+// gl_texfilter.ts.
 
-import { GL_LINEAR, GL_LINEAR_MIPMAP_NEAREST } from "./gl_texfilter.js";
+import { GL_LINEAR, GL_LINEAR_MIPMAP_NEAREST } from "./gl_texfilter.ts";
 
 export interface gl_texfilter_t {
   gl_filter_min: number;

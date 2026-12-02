@@ -1,3 +1,4 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/pr_edict.c -- entity dictionary
 
 import { Sys_Error } from "../platform/sys.ts";
@@ -26,7 +27,7 @@ import {
   ev_void,
   MAX_PARMS,
   PROG_VERSION,
-} from "./pr_comp.js";
+} from "./pr_comp.ts";
 import {
   ED_GrowEdicts,
   EDICT_NUM,
@@ -43,8 +44,8 @@ import {
   STRINGTEMP_BUFFERS,
   STRINGTEMP_LENGTH,
   type_size,
-} from "./progs.js";
-import { PR_ExecuteProgram } from "./pr_exec.js";
+} from "./progs.ts";
+import { PR_ExecuteProgram } from "./pr_exec.ts";
 import { qcvm } from "./progs_state.ts";
 import { server_context } from "./server_context.ts";
 import { parse_state } from "./parse_state.ts";
@@ -1165,7 +1166,7 @@ export function PR_Init(progs) {
   pr_profile.initProgsBuiltins = progs.initProgsBuiltins;
   pr_profile.checkextensionCvar = progs.checkextensionCvar;
 
-  // pr_exec.js calls these through qcvm (it doesn't import this module)
+  // pr_exec.ts calls these through qcvm (it doesn't import this module)
   qcvm.PR_GlobalString = PR_GlobalString;
   qcvm.PR_GlobalStringNoContents = PR_GlobalStringNoContents;
   qcvm.ED_Print = ED_Print;

@@ -177,7 +177,7 @@ export function Cbuf_InsertText(text) {
   }
 }
 
-/** Web-only: true when no command text is waiting (host.js, startup configs) */
+/** Web-only: true when no command text is waiting (host.ts, startup configs) */
 export function Cbuf_IsEmpty() {
   return cmd_text.cursize === 0;
 }

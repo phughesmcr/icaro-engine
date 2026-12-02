@@ -39,7 +39,7 @@ cmd.Cmd_Init();
 keys.Key_SetHistoryStorage(null);
 keys.Key_Init();
 keys.Key_SetExternals({ cls: { state: 2, demoplayback: false, signon: 0 } }); // no SCR_UpdateScreen on Enter
-globalThis.window = { devicePixelRatio: 1 }; // gl_draw.js sizes the console from it
+globalThis.window = { devicePixelRatio: 1 }; // gl_draw.ts sizes the console from it
 con.Con_Init();
 
 // Console output, read back by drawing the console

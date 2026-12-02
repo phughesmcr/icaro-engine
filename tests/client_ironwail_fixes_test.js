@@ -17,7 +17,7 @@ const { CL_KeepaliveMessage } = await import("../src/core/client/cl_parse.js");
 const client = await import("../src/core/client/client.js");
 const { cl, cls, ca_connected, ca_disconnected } = client;
 const { sv } = await import("../src/core/server/server.ts");
-const { r_refdef } = await import("../src/core/render.js");
+const { r_refdef } = await import("../src/core/render.ts");
 const { Cvar_FindVar, Cvar_Set } = await import("../src/core/cvar.ts");
 const { CONTENTS_EMPTY, CONTENTS_SOLID } = await import(
   "../src/core/bspfile.ts"
@@ -42,7 +42,7 @@ const { CL_SetPlayerInfo, CL_GetPredictedPlayer } = await import(
   "../src/core/client/cl_pred.js"
 );
 const { R_AddEfrags, R_Efrag_SetExternals } = await import(
-  "../src/core/gl_refrag.js"
+  "../src/core/gl_refrag.ts"
 );
 
 function assertEqual(actual, expected, message) {

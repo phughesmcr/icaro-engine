@@ -23,9 +23,9 @@ import {
   SV_PointContents,
 } from "./sv_phys.js";
 import { SV_MoveInto, trace_t } from "./world.js";
-import { G_FLOAT, G_FLOAT_SET } from "../progs.js";
+import { G_FLOAT, G_FLOAT_SET } from "../progs.ts";
 import { server_context } from "../server_context.ts";
-import type { edict_t } from "../progs.js";
+import type { edict_t } from "../progs.ts";
 import type { globalvars_t } from "./progdefs.js";
 import { qcvm } from "../progs_state.ts";
 
@@ -449,7 +449,7 @@ export function SV_CloseEnough(ent: edict_t, goal: edict_t, dist: number) {
 }
 
 export function SV_MoveToGoal() {
-  // progs.js leaves pr_global_struct untyped (null until PR_LoadProgs); the
+  // progs.ts leaves pr_global_struct untyped (null until PR_LoadProgs); the
   // game's profile fills it with a globalvars_t.
   const globals = qcvm.pr_global_struct as unknown as globalvars_t;
   const ent = PROG_TO_EDICT(globals.self);

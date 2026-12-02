@@ -1,3 +1,4 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/gl_draw.c -- GL 2D drawing functions
 // In browser port: uses a canvas 2D overlay context for HUD/menu/console drawing
 
@@ -19,7 +20,7 @@ import {
   GL_NEAREST,
   GL_NEAREST_MIPMAP_LINEAR,
   GL_NEAREST_MIPMAP_NEAREST,
-} from "./gl_texfilter.js";
+} from "./gl_texfilter.ts";
 import { gl_texfilter } from "./gl_texfilter_state.ts";
 import { con_state } from "./con_state.ts";
 

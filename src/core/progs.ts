@@ -1,9 +1,10 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/progs.h -- program execution definitions
 
 import { link_t } from "./common.ts";
 import { Sys_Error } from "../platform/sys.ts";
 import { entity_state_t } from "./engine_defs.ts";
-import { OFS_RETURN } from "./pr_comp.js";
+import { OFS_RETURN } from "./pr_comp.ts";
 import { server_context } from "./server_context.ts";
 import { qcvm } from "./progs_state.ts";
 
@@ -106,6 +107,7 @@ export class EdictFieldAccessor {
 
 // edict_t - entity dictionary entry
 export class edict_t {
+
   constructor(index, entityfields) {
     this.index = index; // entity number (replaces pointer arithmetic)
     this.free = false;
@@ -200,8 +202,8 @@ export function PR_SetStatements(s) {
   qcvm.pr_code = code;
 }
 
-// Host_Error lives in host.js, above core; the VM raises it through
-// server_context (server_context.ts), which host.js fills. Kept in progs.js so
+// Host_Error lives in host.ts, above core; the VM raises it through
+// server_context (server_context.ts), which host.ts fills. Kept in progs.ts so
 // EDICT_NUM and NUM_FOR_EDICT can use it.
 export function PR_HostError(error) {
   server_context.Host_Error(error);

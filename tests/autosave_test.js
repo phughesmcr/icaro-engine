@@ -1,4 +1,4 @@
-// Autosave on hide (src/autosave.js, host_cmd.js Host_AutoSave and
+// Autosave on hide (src/autosave.js, host_cmd.ts Host_AutoSave and
 // Host_MaybeOfferContinue): when to save, when to offer Continue, and the
 // save slot round trip on the headless host.
 
@@ -16,7 +16,7 @@ import {
   Host_AutoSave,
   Host_AutosaveVisible,
   Host_MaybeOfferContinue,
-} from "../src/core/host_cmd.js";
+} from "../src/core/host_cmd.ts";
 import { Key_Event, Key_ModalActive } from "../src/core/keys.ts";
 import {
   Autosave_EncodeMeta,

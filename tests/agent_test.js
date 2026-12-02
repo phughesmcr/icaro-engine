@@ -14,7 +14,7 @@ const client = await import("../src/core/client/client.js");
 const agent = await import("../src/games/quake/agent.js");
 import { TC_BindClient, TC_RestoreState, TC_SetState } from "./client_bind.js";
 
-globalThis.window = { devicePixelRatio: 1 }; // gl_draw.js sizes the console from it
+globalThis.window = { devicePixelRatio: 1 }; // gl_draw.ts sizes the console from it
 cmd.Cbuf_Init();
 cmd.Cmd_Init();
 con.Con_Init();

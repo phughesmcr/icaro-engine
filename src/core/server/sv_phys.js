@@ -22,9 +22,9 @@ import {
   NEXT_EDICT,
   PR_GetString,
   PROG_TO_EDICT,
-} from "../progs.js";
-import { PR_ExecuteProgram } from "../pr_exec.js";
-import { GetEdictFieldValue as _GetEdictFieldValue } from "../pr_edict.js";
+} from "../progs.ts";
+import { PR_ExecuteProgram } from "../pr_exec.ts";
+import { GetEdictFieldValue as _GetEdictFieldValue } from "../pr_edict.ts";
 import { sv, svs } from "./server.ts";
 import {
   SV_LinkEdict as _SV_LinkEdict,
@@ -221,8 +221,8 @@ export const sv_freezenonclients = new cvar_t("sv_freezenonclients", "0");
 export { sv, svs } from "./server.ts";
 
 // Re-exported for the modules that import them from this one.
-export { NEXT_EDICT, PROG_TO_EDICT } from "../progs.js";
-export { PR_ExecuteProgram } from "../pr_exec.js";
+export { NEXT_EDICT, PROG_TO_EDICT } from "../progs.ts";
+export { PR_ExecuteProgram } from "../pr_exec.ts";
 export { SV_TestEntityPosition } from "./world.js";
 export { SV_StartSound } from "./sv_send.ts";
 

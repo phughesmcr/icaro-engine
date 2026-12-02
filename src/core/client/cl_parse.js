@@ -230,7 +230,7 @@ import {
   V_StopPitchDrift,
   V_UpdatePunchAngles,
 } from "./view.js";
-import { Mod_ForName } from "../gl_model.js";
+import { Mod_ForName } from "../gl_model.ts";
 import {
   CL_AcknowledgeCommand,
   CL_AcknowledgeTransportSequence,
@@ -254,9 +254,9 @@ import {
   LERP_RESETMOVE,
   R_AddEfrags,
   R_RemoveEfrags,
-} from "../render.js";
-import { R_ClearLeafEfrags } from "../gl_refrag.js";
-import { Host_EndGame, Host_Error, sv } from "../host.js";
+} from "../render.ts";
+import { R_ClearLeafEfrags } from "../gl_refrag.ts";
+import { Host_EndGame, Host_Error, sv } from "../host.ts";
 import { NET_SendMessage } from "../net_main.ts";
 import { Loop_IsClientSocket } from "../net_loop.ts";
 import { CL_DemoFetchFile, CL_GetMessage } from "./cl_demo.js";
@@ -267,7 +267,7 @@ import {
   Fog_FillFrame,
   Fog_NewMap,
   Fog_ParseServerMessage,
-} from "../gl_fog.js";
+} from "../gl_fog.ts";
 import {
   S_LocalSound,
   S_PrecacheSound,
@@ -1273,7 +1273,7 @@ export function CL_ParseUpdate(bits) {
  * Ironwail's CL_ParseUpdate under PROTOCOL_FITZQUAKE and PROTOCOL_RMQ: the
  * U_EXTEND1 and U_EXTEND2 bytes, and alpha, scale, a second frame and model
  * byte and the lerp finish time after the angles. The model is looked up
- * after U_MODEL2, as in Ironwail. Not ported: ST_FRAMETIME (gl_model.js has
+ * after U_MODEL2, as in Ironwail. Not ported: ST_FRAMETIME (gl_model.ts has
  * no such synctype).
  */
 function CL_ParseUpdateFitz(bits) {
@@ -1873,7 +1873,7 @@ function CL_TranslatePlayerSkin(slot) {
 // r_part.c R_ParseParticleEffect, client-side since the Renderer port: the
 // client reads the message and hands the effect to the renderer. Every read
 // runs with no renderer too, so the message stays in step. Module scratch
-// replaces the two Float32Arrays render.js allocated per call (Golden Rule #4).
+// replaces the two Float32Arrays render.ts allocated per call (Golden Rule #4).
 const _ppeOrg = new Float32Array(3);
 const _ppeDir = new Float32Array(3);
 

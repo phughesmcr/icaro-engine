@@ -1,9 +1,9 @@
 // sv_freezenonclients (Ironwail): SV_Physics runs only the world and the
 // client slots, and sv.time stands still. Default 0 keeps id's behaviour.
 
-import { OFS_RETURN, OP_CALL0, OP_DONE } from "../src/core/pr_comp.js";
-import { PR_AllocEdicts } from "../src/core/pr_edict.js";
-import { PR_SetStatements } from "../src/core/progs.js";
+import { OFS_RETURN, OP_CALL0, OP_DONE } from "../src/core/pr_comp.ts";
+import { PR_AllocEdicts } from "../src/core/pr_edict.ts";
+import { PR_SetStatements } from "../src/core/progs.ts";
 import {
   MOVETYPE_NONE,
   sv as server_sv,

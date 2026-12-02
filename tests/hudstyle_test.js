@@ -3,7 +3,7 @@
 // and the modern HUD's canvas scale (sbar.js Sbar2_CanvasScale).
 
 await import("../src/render/gl_rsurf.js");
-globalThis.window = { devicePixelRatio: 1 }; // gl_draw.js sizes the virtual screen from it
+globalThis.window = { devicePixelRatio: 1 }; // gl_draw.ts sizes the virtual screen from it
 
 const scr = await import("../src/core/client/gl_screen.js");
 import { sbar_state } from "../src/games/quake/sbar_state.ts";
@@ -13,7 +13,7 @@ const cmd = await import("../src/core/cmd.ts");
 const consolejs = await import("../src/core/console.ts");
 const { Cvar_FindVar, Cvar_Set } = await import("../src/core/cvar.ts");
 const { cl } = await import("../src/core/client/client.js");
-const { r_refdef } = await import("../src/core/render.js");
+const { r_refdef } = await import("../src/core/render.ts");
 const { vid } = await import("../src/platform/vid_state.ts");
 import { TC_BindClient, TC_Set } from "./client_bind.js";
 

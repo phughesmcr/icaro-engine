@@ -8,7 +8,7 @@ await import("../src/render/gl_rsurf.js");
 const { cl_gun_fovscale, R_GunFovScale } = await import(
   "../src/render/gl_mesh.js"
 );
-const { r_refdef } = await import("../src/core/render.js");
+const { r_refdef } = await import("../src/core/render.ts");
 const { SCR_Init } = await import("../src/core/client/gl_screen.js");
 const { r_waterwarp } = await import("../src/render/glquake.js");
 const { Cvar_FindVar } = await import("../src/core/cvar.ts");

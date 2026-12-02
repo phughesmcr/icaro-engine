@@ -9,7 +9,7 @@ const view = await import("../src/core/client/view.js");
 const THREE = await import("three");
 const { cl, cls, cl_dlights } = await import("../src/core/client/client.js");
 const { sv } = await import("../src/core/server/server.ts");
-const { r_origin } = await import("../src/core/render.js");
+const { r_origin } = await import("../src/core/render.ts");
 const { TR_BindClient, cl_frame } = await import("./render_bind.js");
 TR_BindClient();
 

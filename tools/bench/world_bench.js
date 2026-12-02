@@ -20,9 +20,9 @@ import {
   Mod_ForName,
   Mod_Init,
   R_InitTextures,
-} from "../../src/core/gl_model.js";
+} from "../../src/core/gl_model.ts";
 import { cl } from "../../src/core/client/client.js";
-import { r_origin, r_refdef, vpn, vright, vup } from "../../src/core/render.js";
+import { r_origin, r_refdef, vpn, vright, vup } from "../../src/core/render.ts";
 import { AngleVectors } from "../../src/core/mathlib.ts";
 import {
   GD_BENCH_MAPS,
@@ -60,7 +60,7 @@ const { cl_frame, cl_world } = await import(
 const { GL_ModelUploader } = await import(
   "../../src/render/gl_model_upload.js"
 );
-const { Mod_RegisterUploader } = await import("../../src/core/model.js");
+const { Mod_RegisterUploader } = await import("../../src/core/model.ts");
 R_BindScene(cl_frame, cl_world);
 Mod_RegisterUploader(GL_ModelUploader);
 

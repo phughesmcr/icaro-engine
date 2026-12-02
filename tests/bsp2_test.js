@@ -5,7 +5,7 @@
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../src/render/gl_rsurf.js");
 
-const gl_model = await import("../src/core/gl_model.js");
+const gl_model = await import("../src/core/gl_model.ts");
 const bspfile = await import("../src/core/bspfile.ts");
 const { writeMap, smallMap } = await import("./synthetic_bsp.js");
 const { COM_AddPack } = await import("../src/core/pak.ts");
@@ -13,7 +13,7 @@ const { SV_HullPointContents, SV_FindTouchedLeafs } = await import(
   "../src/core/server/world.js"
 );
 const { PM_HullPointContents } = await import("../src/core/client/pmove.js");
-const { edict_t } = await import("../src/core/progs.js");
+const { edict_t } = await import("../src/core/progs.ts");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

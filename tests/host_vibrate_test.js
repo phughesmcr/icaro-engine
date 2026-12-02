@@ -5,7 +5,7 @@ const common = await import("../src/core/common.ts");
 const cmd = await import("../src/core/cmd.ts");
 const consolejs = await import("../src/core/console.ts");
 const zone = await import("../src/core/zone.ts");
-const host_cmd = await import("../src/core/host_cmd.js");
+const host_cmd = await import("../src/core/host_cmd.ts");
 const { quakeGame } = await import("../src/games/quake/game.js");
 
 function assertEqual(actual, expected, message) {

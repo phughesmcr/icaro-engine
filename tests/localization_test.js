@@ -7,14 +7,14 @@ import * as common from "../src/core/common.ts";
 import { Cvar_Set, Cvar_VariableString } from "../src/core/cvar.ts";
 import { COM_AddPack } from "../src/core/pak.ts";
 import { PR_InitBuiltins } from "../src/core/server/pr_cmds.js";
-import { OFS_PARM0 } from "../src/core/pr_comp.js";
+import { OFS_PARM0 } from "../src/core/pr_comp.ts";
 import {
   PR_AppendString,
   PR_ClearZoneStrings,
   PR_SetStringsData,
   STRINGTEMP_BUFFERS,
   STRINGTEMP_LENGTH,
-} from "../src/core/progs.js";
+} from "../src/core/progs.ts";
 import { svs } from "../src/core/server/server.ts";
 import { svc_centerprint, svc_print } from "../src/games/quake/protocol.js";
 import { qcvm } from "../src/core/progs_state.ts";

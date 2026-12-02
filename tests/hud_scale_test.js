@@ -1,15 +1,15 @@
 // Tests for the Ironwail HUD scale cvars (scr_sbarscale, scr_conscale):
-// gl_draw.js canvas scales and the status bar lines SCR_CalcRefdef leaves
+// gl_draw.ts canvas scales and the status bar lines SCR_CalcRefdef leaves
 // for the status bar.
 
 await import("../src/render/gl_rsurf.js");
-globalThis.window = { devicePixelRatio: 1 }; // gl_draw.js sizes the virtual screen from it
+globalThis.window = { devicePixelRatio: 1 }; // gl_draw.ts sizes the virtual screen from it
 
-const draw = await import("../src/core/gl_draw.js");
+const draw = await import("../src/core/gl_draw.ts");
 const scr = await import("../src/core/client/gl_screen.js");
 const sbar = await import("../src/games/quake/sbar.js");
 const { cl } = await import("../src/core/client/client.js");
-const { r_refdef } = await import("../src/core/render.js");
+const { r_refdef } = await import("../src/core/render.ts");
 import { TC_BindClient, TC_Set } from "./client_bind.js";
 
 // SCR_CalcRefdef asks the GameClient for the status bar lines

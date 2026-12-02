@@ -1,8 +1,9 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/gl_model.c (BRUSHMODEL LOADING), with BSP2 from
 // Ironwail gl_model.c
 // Parses a .bsp into model_t data. Textures, sky layers and warp polygons
 // are made through gl_model_upload.js; this module does not import three.
-// Split out of gl_model.js, which re-exports Mod_LiquidFlagFromName and
+// Split out of gl_model.ts, which re-exports Mod_LiquidFlagFromName and
 // RadiusFromBounds.
 
 import {
@@ -41,7 +42,7 @@ import {
   Mod_LoadExternalTextureHook,
   Mod_SubdivideSurfaceHook,
   readString,
-} from "./mod_shared.js";
+} from "./mod_shared.ts";
 import { Image_FindExternal } from "./image.ts";
 import { Sys_Error } from "../platform/sys.ts";
 import {

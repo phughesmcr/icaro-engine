@@ -15,13 +15,13 @@ import {
   OFS_PARM1,
   OFS_PARM2,
   OFS_RETURN,
-} from "../src/core/pr_comp.js";
-import { PR_GetString, PR_SetStringsData } from "../src/core/progs.js";
+} from "../src/core/pr_comp.ts";
+import { PR_GetString, PR_SetStringsData } from "../src/core/progs.ts";
 import { PF_Format5_1f, PR_InitBuiltins } from "../src/core/server/pr_cmds.js";
-import { ED_Free, ED_NewString, PR_AllocEdicts } from "../src/core/pr_edict.js";
-import { PR_strcmp } from "../src/core/pr_exec.js";
+import { ED_Free, ED_NewString, PR_AllocEdicts } from "../src/core/pr_edict.ts";
+import { PR_strcmp } from "../src/core/pr_exec.ts";
 import "../src/core/server/sv_phys.js";
-import "../src/core/host.js";
+import "../src/core/host.ts";
 import { server_context } from "../src/core/server_context.ts";
 import { qcvm } from "../src/core/progs_state.ts";
 import { com_args_state } from "../src/core/com_args_state.ts";

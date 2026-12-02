@@ -12,7 +12,7 @@ import {
   VectorSubtract,
 } from "../mathlib.ts";
 import { cl } from "./client.js";
-import { r_refdef } from "../render.js";
+import { r_refdef } from "../render.ts";
 import { PM_RecursiveHullCheck, pmtrace_t } from "./pmove.js";
 
 export const chase_back = new cvar_t(

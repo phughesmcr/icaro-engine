@@ -9,7 +9,7 @@ import {
   Host_Error,
   Host_Shutdown,
   Host_ShutdownServer,
-} from "../src/core/host.js";
+} from "../src/core/host.ts";
 import { SV_DropClient } from "../src/core/server/sv_main.js";
 import { sv, svs } from "../src/core/server/server.ts";
 import { SV_RunClients } from "../src/core/server/sv_user.js";

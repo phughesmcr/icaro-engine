@@ -5,7 +5,7 @@
 
 import * as common from "../src/core/common.ts";
 import { MSG_WriteByte, sizebuf_t, SZ_Alloc } from "../src/core/common.ts";
-import { edict_t } from "../src/core/progs.js";
+import { edict_t } from "../src/core/progs.ts";
 import { svc_particle, svc_sound } from "../src/games/quake/protocol.js";
 import { MAX_DATAGRAM } from "../src/games/quake/quakedef.js";
 import { sv } from "../src/core/server/server.ts";

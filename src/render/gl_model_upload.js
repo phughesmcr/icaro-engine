@@ -1,10 +1,10 @@
 // Ported from: WinQuake/gl_model.c and gl_draw.c (GL_LoadTexture,
 // R_InitTextures), QuakeSpasm/Ironwail gl_texmgr.c (TexMgr_AlphaEdgeFix,
 // gl_texture_anisotropy) and gl_sky.c (Sky_LoadTexture, via R_InitSky)
-// The renderer side of model loading, split out of gl_model.js so the
-// loaders (mod_brush.js, mod_alias.js, mod_sprite.js) don't import three:
+// The renderer side of model loading, split out of gl_model.ts so the
+// loaders (mod_brush.ts, mod_alias.ts, mod_sprite.ts) don't import three:
 // Three.js textures, the sky layers, warp polygons (gl_warp.js), alias
-// display lists (gl_mesh.js) and MD5 meshes (gl_md5.js). gl_model.js
+// display lists (gl_mesh.js) and MD5 meshes (gl_md5.js). gl_model.ts
 // re-exports the names its importers use.
 
 import * as THREE from "three";
@@ -12,7 +12,7 @@ import {
   gl_texture_anisotropy,
   Mod_RegisterUploader,
   TexMgr_AlphaEdgeFix,
-} from "../core/model.js";
+} from "../core/model.ts";
 import { d_8to24table, vid, vid_state } from "../platform/vid_state.ts";
 import { Cvar_RegisterVariable, Cvar_SetValue } from "../core/cvar.ts";
 import {
@@ -24,7 +24,7 @@ import {
   GL_MakeAliasModelDisplayLists as GL_MakeAliasModelDisplayLists_mesh,
 } from "./gl_mesh.js";
 import { Mod_LoadMD5MeshModel as Mod_LoadMD5MeshModel_md5 } from "./gl_md5.js";
-import { r_nolerp_list } from "../core/render.js";
+import { r_nolerp_list } from "../core/render.ts";
 import { Con_Printf } from "../core/common.ts";
 import { Image_FindExternal, Image_LoadExternal } from "../core/image.ts";
 import {
@@ -297,8 +297,8 @@ export function GL_CheckAnisotropy(maxAnisotropy = GL_MaxAnisotropy()) {
 
 // External textures: QuakeSpasm gl_model.c Mod_LoadTextures loads the found
 // image with TexMgr_LoadImage in place of the 8-bit one, and its _glow or
-// _luma image as the fullbright layer (tx->fullbright). mod_brush.js chooses
-// the files for world textures, mod_alias.js for skins (QSS naming).
+// _luma image as the fullbright layer (tx->fullbright). mod_brush.ts chooses
+// the files for world textures, mod_alias.ts for skins (QSS naming).
 
 // The installs still running (GL_WaitExternalTextures)
 const pendingExternal = new Set();
@@ -451,7 +451,7 @@ export function GL_GlowMask(data) {
   return mask;
 }
 
-// Attach GPU texture to model.js's fallback r_notexture_mip descriptor
+// Attach GPU texture to model.ts's fallback r_notexture_mip descriptor
 
 function GL_CreateFallbackTexture(fallback) {
   const rgba = new Uint8Array(16 * 16 * 4);
@@ -500,7 +500,7 @@ export const GL_ModelUploader = {
 };
 
 /**
- * Registers GL_ModelUploader with model.js (R_Init, through Renderer.init).
+ * Registers GL_ModelUploader with model.ts (R_Init, through Renderer.init).
  * Not at import: only a host with a renderer has an uploader, so the
  * dedicated and headless hosts load models CPU-only.
  */

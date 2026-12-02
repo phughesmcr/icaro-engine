@@ -8,7 +8,7 @@ import {
   _Host_NetFrame,
   host_maxfps,
   host_timescale,
-} from "../src/core/host.js";
+} from "../src/core/host.ts";
 import {
   CL_GetFrame,
   CL_GetOutgoingSequence,

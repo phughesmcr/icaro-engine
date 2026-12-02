@@ -9,7 +9,7 @@ import { Cvar_RegisterVariable } from "../../core/cvar.ts";
 import {
   Draw_GetCanvasScale,
   Draw_SetCanvasScale,
-} from "../../core/gl_draw.js";
+} from "../../core/gl_draw.ts";
 import {
   Sbar_Draw,
   scr_hudstyle,

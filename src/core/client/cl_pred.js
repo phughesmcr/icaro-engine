@@ -30,7 +30,7 @@ import {
   PS_BOX,
   PS_BSP,
 } from "../protocol_defs.ts";
-import { sv } from "../host.js";
+import { sv } from "../host.ts";
 import { isXRActive, XR_GetAimAngles } from "../../platform/vid_state.ts";
 import { host_timing } from "../host_state.ts";
 import { cl_state } from "./cl_state.ts";
@@ -1060,7 +1060,7 @@ const _partialcmd = {
 const _partialstate = new player_state_t();
 
 /**
- * Renderer/network isolation (host.js): render frames run between the 72 Hz
+ * Renderer/network isolation (host.ts): render frames run between the 72 Hz
  * commands, and without this the view would stay on the last command's
  * state until the next one. Not in QW, which sends a command every frame.
  *

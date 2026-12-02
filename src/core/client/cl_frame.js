@@ -20,8 +20,8 @@ import {
   SIGNONS,
 } from "./client.js";
 import { sv_gravity } from "../phys_cvars.ts";
-import { r_refdef } from "../render.js";
-import { cl_fog } from "../gl_fog.js";
+import { r_refdef } from "../render.ts";
+import { cl_fog } from "../gl_fog.ts";
 import { host_timing } from "../host_state.ts";
 import { cl_state } from "./cl_state.ts";
 

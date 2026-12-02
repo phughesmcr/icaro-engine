@@ -31,16 +31,16 @@ const {
 } = await import("../src/games/quake/protocol.js");
 const client = await import("../src/core/client/client.js");
 const { cl, cls, cl_static_entities, SIGNONS } = client;
-const render = await import("../src/core/render.js");
+const render = await import("../src/core/render.ts");
 const { CL_EntityScale, CL_ParseServerMessage, CL_SetProtocol, cl_icaro } =
   await import("../src/core/client/cl_parse.js");
 const { CL_GetEntityFrame, CL_ResetPrediction } = await import(
   "../src/core/client/cl_pred.js"
 );
 const { PR_AllocEdicts, pr_extfields } = await import(
-  "../src/core/pr_edict.js"
+  "../src/core/pr_edict.ts"
 );
-const { PR_SetStringsData } = await import("../src/core/progs.js");
+const { PR_SetStringsData } = await import("../src/core/progs.ts");
 const { client_t, sv, svs } = await import("../src/core/server/server.ts");
 const {
   SV_EntScale,

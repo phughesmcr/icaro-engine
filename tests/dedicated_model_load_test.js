@@ -1,4 +1,4 @@
-// gl_model.js skips drawing data when there is no model uploader and client
+// gl_model.ts skips drawing data when there is no model uploader and client
 // assets are off (the Deno game server): alias display lists, texels, RGBA
 // textures and warp polygons.
 // A dedicated load must still give everything the server reads; a client
@@ -6,7 +6,7 @@
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../src/render/gl_rsurf.js");
-const gl_model = await import("../src/core/gl_model.js");
+const gl_model = await import("../src/core/gl_model.ts");
 const { TR_AsDedicated, TR_BindClient } = await import("./render_bind.js");
 TR_BindClient();
 const { COM_AddPack, COM_EnsureFile, COM_FindFile } = await import(

@@ -1,6 +1,6 @@
 // VID_ParseRenderScale: the web-only ?scale= option for weak GPUs.
 
-// vid.js alone hits a pre-existing import cycle (render.js vrect_t TDZ);
+// vid.js alone hits a pre-existing import cycle (render.ts vrect_t TDZ);
 // load the renderer graph in its safe order first.
 await import("../src/render/gl_rsurf.js");
 

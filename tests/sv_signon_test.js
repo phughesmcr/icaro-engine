@@ -34,8 +34,8 @@ import {
   OFS_PARM1,
   OFS_PARM2,
   OFS_PARM3,
-} from "../src/core/pr_comp.js";
-import { PR_SetStringsData } from "../src/core/progs.js";
+} from "../src/core/pr_comp.ts";
+import { PR_SetStringsData } from "../src/core/progs.ts";
 import { host_state } from "../src/core/host_state.ts";
 import { qcvm } from "../src/core/progs_state.ts";
 import { server_context } from "../src/core/server_context.ts";

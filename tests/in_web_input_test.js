@@ -1548,7 +1548,7 @@ Deno.test("IN-5: every numpad code maps as WinQuake scantokey does", () => {
 
 // Residual coverage: XR, touch menu, fullscreen race, touch run speed
 
-await import("../src/core/host.js");
+await import("../src/core/host.ts");
 const cvarModule = await import("../src/core/cvar.ts");
 const client = await import("../src/core/client/client.js");
 

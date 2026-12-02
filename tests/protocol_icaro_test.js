@@ -122,8 +122,8 @@ const { cl, cls, cl_entities, cl_static_entities, scoreboard_t, SIGNONS } =
 const { CL_ParseServerMessage, CL_SetProtocol, cl_icaro } = await import(
   "../src/core/client/cl_parse.js"
 );
-const { LERP_FINISH } = await import("../src/core/render.js");
-const { Fog_GetState, Fog_Update } = await import("../src/core/gl_fog.js");
+const { LERP_FINISH } = await import("../src/core/render.ts");
+const { Fog_GetState, Fog_Update } = await import("../src/core/gl_fog.ts");
 const { Sky_GetSkyBox, Sky_LoadSkyBox } = await import(
   "../src/render/gl_sky.js"
 );
@@ -140,9 +140,9 @@ const { cl_shownet } = await import("../src/core/client/cl_main.js");
 const {
   edict_t,
   PR_SetStringsData,
-} = await import("../src/core/progs.js");
+} = await import("../src/core/progs.ts");
 const { PR_AllocEdicts, ED_Alloc, ED_Free } = await import(
-  "../src/core/pr_edict.js"
+  "../src/core/pr_edict.ts"
 );
 const { sv, svs } = await import("../src/core/server/server.ts");
 const {

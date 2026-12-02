@@ -14,8 +14,8 @@ const {
   COM_SetLazyPakSize,
 } = await import("../src/core/pak.ts");
 const { PR_InitBuiltins } = await import("../src/core/server/pr_cmds.js");
-const { OFS_PARM0 } = await import("../src/core/pr_comp.js");
-const progs = await import("../src/core/progs.js");
+const { OFS_PARM0 } = await import("../src/core/pr_comp.ts");
+const progs = await import("../src/core/progs.ts");
 const { sv, ss_loading } = await import("../src/core/server/server.ts");
 const { TD_Mount } = await import("./test_data.js");
 

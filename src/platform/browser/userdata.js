@@ -41,10 +41,10 @@ const Cmd_AddCommand = (name, fn) => storage_port.cmdAddCommand(name, fn);
 const Key_WriteBindings = () => storage_port.keyWriteBindings();
 const Cvar_WriteVariables = () => storage_port.cvarWriteVariables();
 
-// localStorage keys of host_cmd.js (saves) and host.js (config)
+// localStorage keys of host_cmd.ts (saves) and host.ts (config)
 const SAVE_STORAGE_PREFIX = "quake_save_";
 const CONFIG_STORAGE_KEY = "quake_config";
-const SAVEGAME_VERSION = "5"; // host_cmd.js
+const SAVEGAME_VERSION = "5"; // host_cmd.ts
 
 const OPFS_DIR = "icaro-userdata";
 const IDB_NAME = "icaro-userdata";
@@ -509,7 +509,7 @@ export async function UD_Import(files) {
   }
 
   if (paks > 0) {
-    // the same request host_cmd.js makes after the first save
+    // the same request host_cmd.ts makes after the first save
     navigator.storage?.persist?.().catch(() => {});
   }
   return { lines: lines, paks: paks };
@@ -695,7 +695,7 @@ async function UD_Fill(body, status) {
 
   UD_El("h3", "Config", body);
   UD_Button("Export config.cfg", body, async () => {
-    // what Host_WriteConfiguration keeps (host.js)
+    // what Host_WriteConfiguration keeps (host.ts)
     const text = Key_WriteBindings() + Cvar_WriteVariables();
     Storage_SetSetting(CONFIG_STORAGE_KEY, text);
     status.textContent = "config.cfg " + await UD_Export("config.cfg", text);

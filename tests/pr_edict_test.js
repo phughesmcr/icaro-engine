@@ -1,5 +1,5 @@
-import { ED_Alloc, PR_AllocEdicts } from "../src/core/pr_edict.js";
-import "../src/core/progs.js";
+import { ED_Alloc, PR_AllocEdicts } from "../src/core/pr_edict.ts";
+import "../src/core/progs.ts";
 import { server_context } from "../src/core/server_context.ts";
 
 Deno.test("ED_Alloc never reuses reserved client edicts", () => {

@@ -7,7 +7,7 @@ import { com_args_state } from "../src/core/com_args_state.ts";
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../src/render/gl_rsurf.js");
 
-const gl_model = await import("../src/core/gl_model.js");
+const gl_model = await import("../src/core/gl_model.ts");
 const gl_mesh = await import("../src/render/gl_mesh.js");
 const gl_md5 = await import("../src/render/gl_md5.js");
 const { cl, cl_entities } = await import(

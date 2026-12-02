@@ -1,10 +1,10 @@
 // Test helper, not a test. Sets the server state the physics and client-move
 // code read (server.ts sv, svs, host_client, sv_player and host_frametime;
-// progs.js pr_global_struct) and the call targets tests stub
+// progs.ts pr_global_struct) and the call targets tests stub
 // (SV_Phys_TestHooks, SV_User_TestHooks), and returns a function that puts
 // everything back, for the test's finally.
 
-import "../src/core/progs.js";
+import "../src/core/progs.ts";
 import { sv, svs } from "../src/core/server/server.ts";
 import { SV_Phys_TestHooks } from "../src/core/server/sv_phys.js";
 import { SV_User_TestHooks } from "../src/core/server/sv_user.js";

@@ -3,13 +3,13 @@ import { con_state } from "../src/core/con_state.ts"; // Ctrl+Home and PgUp limi
 // on its own canvas (scr_conscale), not the automatic UI scale's screen.
 
 await import("../src/render/gl_rsurf.js");
-globalThis.window = { devicePixelRatio: 1 }; // gl_draw.js sizes the virtual screen from it
+globalThis.window = { devicePixelRatio: 1 }; // gl_draw.ts sizes the virtual screen from it
 
 const cmd = await import("../src/core/cmd.ts");
 const keys = await import("../src/core/keys.ts");
 const con = await import("../src/core/console.ts");
 const scr = await import("../src/core/client/gl_screen.js");
-const draw = await import("../src/core/gl_draw.js");
+const draw = await import("../src/core/gl_draw.ts");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

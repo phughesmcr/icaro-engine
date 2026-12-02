@@ -7,7 +7,7 @@ await import("../src/render/gl_rsurf.js");
 const common = await import("../src/core/common.ts");
 const cmd = await import("../src/core/cmd.ts");
 const zone = await import("../src/core/zone.ts");
-const host_cmd = await import("../src/core/host_cmd.js");
+const host_cmd = await import("../src/core/host_cmd.ts");
 const { quakeGame } = await import("../src/games/quake/game.js");
 const netMain = await import("../src/core/net_main.ts");
 const { NET_RegisterBrowserTransports } = await import(
@@ -34,7 +34,7 @@ cmd.Cmd_Init();
 host_cmd.Host_InitCommands(quakeGame);
 netMain.NET_Init();
 cls.state = ca_disconnected;
-// The client host_cmd.js's connect reaches (Host_Init installs it)
+// The client host_cmd.ts's connect reaches (Host_Init installs it)
 TC_BindClientHost({ CL_Disconnect, CL_EstablishConnection });
 
 // An unparseable ws:// address: the WebSocket driver's connect is async, like

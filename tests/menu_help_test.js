@@ -7,7 +7,7 @@ const keys = await import("../src/core/keys.ts");
 import { menu_state } from "../src/games/quake/menu_state.ts";
 const menu = await import("../src/games/quake/menu.js");
 import { TC_BindClient, TC_SetState, TC_StateTest } from "./client_bind.js";
-const host = await import("../src/core/host.js");
+const host = await import("../src/core/host.ts");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {
@@ -27,7 +27,7 @@ menu.M_Init();
 const drawn = [];
 const pic = (name) => ({ name: name, width: 320, height: 200 });
 // as menu.c coordinates: undo the port's centring of the 320x200 menu
-const gl_draw = await import("../src/core/gl_draw.js");
+const gl_draw = await import("../src/core/gl_draw.ts");
 const mx = (x) => x - ((gl_draw.Draw_GetVirtualWidth() - 320) >> 1);
 const my = (y) => y - ((gl_draw.Draw_GetVirtualHeight() - 200) >> 1);
 const record = (x, y, p) => drawn.push(p.name + "@" + mx(x) + "," + my(y));
@@ -67,7 +67,7 @@ stateTest(
   "G2: the main menu fourth item and the help command open the Help pages",
   () => {
     const hadWindow = "window" in globalThis;
-    if (!hadWindow) globalThis.window = { devicePixelRatio: 1 }; // gl_draw.js sizes the 2D screen from it
+    if (!hadWindow) globalThis.window = { devicePixelRatio: 1 }; // gl_draw.ts sizes the 2D screen from it
     try {
       cmd.Cmd_ExecuteString("menu_main");
       const rows = draw();

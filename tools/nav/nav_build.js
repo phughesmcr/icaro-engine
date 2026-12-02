@@ -24,7 +24,7 @@ import {
   Mod_ForName,
   Mod_Init,
   Mod_SetLoadClientAssets,
-} from "../../src/core/gl_model.js";
+} from "../../src/core/gl_model.ts";
 import {
   Nav_Build,
   Nav_Components,

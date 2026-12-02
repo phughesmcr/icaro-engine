@@ -20,7 +20,7 @@ import {
 } from "../../src/core/pak.ts";
 import { COM_InitArgv, LOC_Init } from "../../src/core/common.ts";
 import { Cbuf_Init, Cmd_Init } from "../../src/core/cmd.ts";
-import { Host_InitCommands } from "../../src/core/host_cmd.js";
+import { Host_InitCommands } from "../../src/core/host_cmd.ts";
 import { quakeGame } from "../../src/games/quake/game.js";
 import {
   campaign,
@@ -29,16 +29,16 @@ import {
   horde,
   skill,
   sv_cheats,
-} from "../../src/core/host.js";
+} from "../../src/core/host.ts";
 import { Cvar_RegisterVariable } from "../../src/core/cvar.ts";
 import { Memory_Init } from "../../src/core/zone.ts";
-import { PR_Init } from "../../src/core/pr_edict.js";
-import { PR_ExecuteProgram } from "../../src/core/pr_exec.js";
+import { PR_Init } from "../../src/core/pr_edict.ts";
+import { PR_ExecuteProgram } from "../../src/core/pr_exec.ts";
 import {
   EDICT_NUM,
   EDICT_TO_PROG,
   PR_GetString,
-} from "../../src/core/progs.js";
+} from "../../src/core/progs.ts";
 import {
   SV_ClearDatagram,
   SV_FatPVS,
@@ -58,7 +58,7 @@ import {
   Mod_Init,
   Mod_RegisterUploader,
   R_InitTextures,
-} from "../../src/core/gl_model.js";
+} from "../../src/core/gl_model.ts";
 import {
   GD_BASE_DIR,
   GD_BENCH_MAPS,

@@ -6,7 +6,7 @@
 import * as THREE from "three";
 import { gl_max_size, gl_playermip } from "./glquake.js";
 import { mod_alias } from "../core/mod_types.ts";
-import { Mod_EnhancedAliasHeader } from "../core/gl_model.js";
+import { Mod_EnhancedAliasHeader } from "../core/gl_model.ts";
 import { d_8to24table } from "../platform/vid_state.ts";
 import { r_bound } from "../core/r_bind.ts";
 
