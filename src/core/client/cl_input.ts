@@ -1,4 +1,3 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/cl_input.c -- builds an intended movement command to send to the server
 
 import { SERVER_OK, URL_SAFE } from "../../platform/trust.ts";
@@ -14,7 +13,14 @@ import {
 import { Cmd_AddCommand, Cmd_Argv } from "../cmd.ts";
 import { Cvar_RegisterVariable, cvar_t } from "../cvar.ts";
 import { clc_delta, clc_move, PE_UPDATE_BACKUP } from "../protocol_defs.ts";
-import { ca_connected, cl, cls, kbutton_t, SIGNONS } from "./client.ts";
+import {
+  ca_connected,
+  cl,
+  cls,
+  kbutton_t,
+  SIGNONS,
+  type usercmd_t,
+} from "./client.ts";
 import { anglemod } from "../mathlib.ts";
 import { V_StartPitchDrift, V_StopPitchDrift } from "./view.ts";
 import { cl_forwardspeed, lookspring, lookstrafe } from "./cl_shared.ts";
@@ -100,7 +106,7 @@ export const in_down = new kbutton_t();
 
 let in_impulse = 0;
 
-function KeyDown(b) {
+function KeyDown(b: kbutton_t): void {
   const c = Cmd_Argv(1);
   let k;
   if (c.length) {
@@ -128,7 +134,7 @@ function KeyDown(b) {
   b.state |= 1 + 2; // down + impulse down
 }
 
-function KeyUp(b) {
+function KeyUp(b: kbutton_t): void {
   const c = Cmd_Argv(1);
   let k;
   if (c.length) {
@@ -278,7 +284,7 @@ function IN_Impulse() {
  * 0 if held then released, and
  * 1.0 if held for the entire time
  */
-export function CL_KeyState(key) {
+export function CL_KeyState(key: kbutton_t): number {
   let val;
   const impulsedown = key.state & 2;
   const impulseup = key.state & 4;
@@ -444,7 +450,7 @@ export function CL_AdjustAngles() {
 }
 
 /** Send the intended movement message to the server */
-export function CL_BaseMove(cmd) {
+export function CL_BaseMove(cmd: usercmd_t): void {
   if (cls.signon !== SIGNONS) {
     return;
   }
@@ -520,7 +526,7 @@ export function CL_AccumulateCmd() {
   return true;
 }
 
-export function CL_SendMove(cmd) {
+export function CL_SendMove(cmd: usercmd_t): void {
   const buf = _sendmove_buf;
   buf.cursize = 0;
   buf.overflowed = false;
