@@ -61,7 +61,7 @@ function Cvar_LoadFromStorage(name) {
 }
 
 export class cvar_t {
-  constructor(name, string, archive, server, flags) {
+  constructor(name, string, archive?, server?, flags?) {
     this.name = name;
     this.string = string || "";
     this.archive = archive || false; // set to true to cause it to be saved to vars.rc
