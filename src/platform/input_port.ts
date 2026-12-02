@@ -48,7 +48,7 @@ export interface InputPort {
   svs: unknown;
   getHostFrametime: () => number;
   hostAutoSave: () => void;
-  hostAutosaveVisible: () => boolean;
+  hostAutosaveVisible: () => void;
   // menu / sbar / view / pmove
   mMouseButton: (x: number, y: number, w: number, h: number) => void;
   mMousemove: (x: number, y: number, w: number, h: number) => void;

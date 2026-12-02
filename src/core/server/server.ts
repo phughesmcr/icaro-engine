@@ -61,7 +61,8 @@ export class server_static_t {
 
 export class server_t {
   declare active: boolean;
-  declare paused: boolean;
+  /** false at spawn; Host_Pause_f toggles it with ^ 1, as C does its qboolean */
+  declare paused: boolean | number;
   declare loadgame: boolean;
   declare nomonsters: boolean;
   declare time: number;
