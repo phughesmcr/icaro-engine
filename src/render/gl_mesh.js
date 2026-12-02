@@ -803,7 +803,7 @@ export function R_GetAliasMaterial(
           hasLighting,
         }),
       );
-      // MF_HOLEY isn't applied here: R_TranslatePlayerSkin (gl_rmisc.js)
+      // MF_HOLEY isn't applied here: R_TranslatePlayerSkin (gl_playerskin.js)
       // builds the translated skin fully opaque
       entity._playerSkinTexture = playerSkinTexture;
     }
