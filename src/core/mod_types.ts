@@ -490,8 +490,11 @@ export class aliashdr_t {
   // the C's pose vertex count; Mod_LoadAliasModel replaces it with the
   // decoded vertices of each pose for the renderer's display lists
   poseverts: number | posevert_t[][] = 0;
-  posedata: trivertx_t[][] | null = null; // array of trivertx_t arrays
-  commands: number[] | null = null; // gl command list with embedded s/t
+  // array of trivertx_t arrays; the renderer fills it with the decoded
+  // posevert_t vertexes of Mod_LoadAliasModel (gl_mesh.ts)
+  posedata: (trivertx_t | posevert_t)[][] | null = null;
+  // gl command list with embedded s/t (gl_mesh.ts stores an Int32Array)
+  commands: Int32Array | number[] | null = null;
   // [MAX_SKINS][4]; unloaded slots hold 0, as in the C (gl_mesh.ts)
   gl_texturenum: (GpuTexture | null | 0)[][] = [];
   texels: (number | Uint8Array | null)[] = []; // [MAX_SKINS] - only for player skins
