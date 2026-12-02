@@ -1,4 +1,4 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
+/// <reference lib="dom" />
 // Ported from: WinQuake/vid.h -- video driver defs (browser/Three.js)
 
 import * as THREE from "three";
@@ -7,6 +7,7 @@ import { Sys_Printf } from "../sys.ts";
 import {
   d_8to16table,
   d_8to24table,
+  type RendererLike,
   vid,
   VID_CBITS,
   vid_dprcap,
@@ -46,7 +47,7 @@ export const vid_menukeyfn = null;
 // The Three.js renderer (WebGPURenderer with automatic WebGL2 fallback) is
 // vid_state.renderer (vid_state.ts), so target-neutral modules can read it.
 
-let canvas = null; // HTMLCanvasElement
+let canvas: HTMLCanvasElement | null = null;
 
 // VID_GetPixelRatio
 //
@@ -66,7 +67,9 @@ export const VID_TOUCH_DPR_CAP = 2;
  * with a stylus (Galaxy S25 Ultra) reports one, but nothing there can hover.
  * match(query) is window.matchMedia(query).
  */
-export function VID_IsTouchPrimary(match) {
+export function VID_IsTouchPrimary(
+  match: (query: string) => { matches: boolean },
+): boolean {
   return match("(pointer: coarse)").matches === true &&
     !(match("(any-pointer: fine)").matches === true &&
       match("(any-hover: hover)").matches === true);
@@ -74,7 +77,7 @@ export function VID_IsTouchPrimary(match) {
 
 // Returns the ?dpr= override: a number, 'native', or null when absent/invalid.
 // The URL is read in url_config.ts.
-export function VID_ParsePixelRatio(search) {
+export function VID_ParsePixelRatio(search: string): number | "native" | null {
   return URLCfg_PixelRatio(new URLSearchParams(search));
 }
 
@@ -82,7 +85,12 @@ let _appliedDprCap = 0;
 
 // Pure part of VID_GetPixelRatio. override is VID_ParsePixelRatio's result;
 // cap is vid_dprcap's value (0 = none).
-export function VID_ComputePixelRatio(dpr, override, touchPrimary, cap = 0) {
+export function VID_ComputePixelRatio(
+  dpr: number,
+  override: number | "native" | null,
+  touchPrimary: boolean,
+  cap = 0,
+): number {
   if (typeof override === "number") return override;
   if (!(dpr > 0)) dpr = 1;
   if (override === "native") return dpr;
@@ -93,7 +101,7 @@ export function VID_ComputePixelRatio(dpr, override, touchPrimary, cap = 0) {
 // Applies a changed vid_dprcap: a 'resize' event reaches VID_Resize and
 // gl_draw's overlay canvas, which both re-read VID_GetPixelRatio. Called
 // once a frame; it only compares numbers.
-export function VID_CheckPixelRatio() {
+export function VID_CheckPixelRatio(): void {
   if (vid_dprcap.value === _appliedDprCap) return;
   _appliedDprCap = vid_dprcap.value;
   if (
@@ -104,12 +112,12 @@ export function VID_CheckPixelRatio() {
   }
 }
 
-let _dprOverride = undefined; // undefined = not read yet
+let _dprOverride: number | "native" | null | undefined = undefined; // undefined = not read yet
 let _dprTouchPrimary = false;
 
 // The override and pointer type are fixed for the page's lifetime, so read
 // them once; this runs several times a frame (gl_draw's virtual size getters).
-export function VID_GetPixelRatio() {
+export function VID_GetPixelRatio(): number {
   if (_dprOverride === undefined) {
     _dprOverride = VID_ParsePixelRatio(
       window.location !== undefined && window.location !== null ?
@@ -129,7 +137,7 @@ export function VID_GetPixelRatio() {
 }
 
 // Forget the cached override and pointer check (tests).
-export function VID_ResetPixelRatio() {
+export function VID_ResetPixelRatio(): void {
   _dprOverride = undefined;
   _dprTouchPrimary = false;
 }
@@ -151,7 +159,7 @@ let vid_dynscale = 1; // vid_dynres step
 let vid_scalediv = 1; // r_scale
 
 /** Tests only: a stub renderer and ?scale=, without VID_Init. */
-export function VID_SetTestRenderer(r, basescale) {
+export function VID_SetTestRenderer(r: RendererLike, basescale: number): void {
   vid_state.renderer = r;
   vid_basescale = basescale;
   vid_dynscale = 1;
@@ -177,7 +185,7 @@ function VID_ApplyRenderScale() {
  * Web-only, no C equivalent: sets the dynamic resolution step (src/
  * vid_dynres.ts), a fraction of ?scale= and r_scale.
  */
-export function VID_SetDynamicScale(scale) {
+export function VID_SetDynamicScale(scale: number): void {
   vid_dynscale = scale;
   VID_ApplyRenderScale();
 }
@@ -190,14 +198,14 @@ export function VID_SetDynamicScale(scale) {
  * the browser stretches with image-rendering: pixelated. The divisor is
  * multiplied with ?scale= and vid_dynres rather than replacing them.
  */
-export function VID_SetScaleDivisor(divisor) {
+export function VID_SetScaleDivisor(divisor: number): void {
   if (divisor === vid_scalediv) return;
   vid_scalediv = divisor;
   VID_ApplyRenderScale();
 }
 
 /** The screen's height in device pixels (Ironwail's vid.height). */
-export function VID_PhysicalHeight() {
+export function VID_PhysicalHeight(): number {
   return Math.floor(vid.height * VID_GetPixelRatio());
 }
 
@@ -210,14 +218,14 @@ function VID_SetPixelated() {
 }
 
 // The ?scale= render scale, read in url_config.ts
-export function VID_ParseRenderScale(search) {
+export function VID_ParseRenderScale(search: string): number {
   return URLCfg_RenderScale(new URLSearchParams(search));
 }
 
-let _rendererOverride = null;
+let _rendererOverride: "webgpu" | "webgl" | null = null;
 
 /** Host-supplied renderer override ('webgpu', 'webgl', or null for auto). */
-export function VID_SetRendererOverride(backend) {
+export function VID_SetRendererOverride(backend: string | null): void {
   if (backend === "webgpu" || backend === "webgl") {
     _rendererOverride = backend;
   } else {
@@ -226,7 +234,7 @@ export function VID_SetRendererOverride(backend) {
 }
 
 // The ?renderer= backend override ('webgpu', 'webgl', or null for auto)
-export function VID_ParseRenderer(search) {
+export function VID_ParseRenderer(search: string): string | null {
   return URLCfg_Renderer(new URLSearchParams(search));
 }
 
@@ -241,10 +249,13 @@ export function VID_ParseRenderer(search) {
 // ?renderer=webgl is requested).
 
 export async function VID_Init(
-  palette,
-  gammaparm = null,
-  { headless = false, forceWebGL = null } = {},
-) {
+  palette: Uint8Array | null,
+  gammaparm: number | null = null,
+  { headless = false, forceWebGL = null }: {
+    headless?: boolean;
+    forceWebGL?: boolean | null;
+  } = {},
+): Promise<void> {
   Sys_Printf("VID_Init");
 
   _appliedDprCap = vid_dprcap.value;
@@ -304,7 +315,9 @@ export async function VID_Init(
     preferredRenderer === "webgl";
 
   // create Three.js WebGPURenderer (automatic WebGL2 fallback when WebGPU is
-  // unavailable or ?renderer=webgl is requested)
+  // unavailable or ?renderer=webgl is requested). Port boundary: RendererLike
+  // describes what core and render read of it, and three's own types
+  // (getContext, backend, xr) don't fit that shape, so it goes in as unknown.
   vid_state.renderer = new WebGPURenderer({
     canvas: canvas,
     antialias: false, // Quake didn't have AA
@@ -313,8 +326,9 @@ export async function VID_Init(
     stencil: false,
     powerPreference: "high-performance",
     forceWebGL: useWebGL,
-  });
-  await vid_state.renderer.init();
+  }) as unknown as RendererLike;
+  // set: WebGPURenderer has init; the port leaves it optional for stubs
+  await vid_state.renderer.init!();
 
   // Web-only: ?scale= renders the 3D view below screen resolution (see
   // VID_ParseRenderScale). The 2D overlay canvas in gl_draw.ts keeps the
@@ -368,7 +382,10 @@ export async function VID_Init(
 // setSize/setPixelRatio are skipped; the sessionend listener calls this
 // again so canvas, vid and renderer agree afterwards.
 
-export function VID_Resize(r = vid_state.renderer, c = canvas) {
+export function VID_Resize(
+  r: RendererLike | null = vid_state.renderer,
+  c: HTMLCanvasElement | null = canvas,
+): void {
   if (r === null || c === null) return;
   if (r.xr != null && r.xr.isPresenting === true) return;
 
@@ -392,7 +409,7 @@ export function VID_Resize(r = vid_state.renderer, c = canvas) {
 //
 // Called at shutdown.
 
-export function VID_Shutdown() {
+export function VID_Shutdown(): void {
   Sys_Printf("VID_Shutdown");
 
   if (vid_state.renderer) {
@@ -412,7 +429,7 @@ export function VID_Shutdown() {
 // In Three.js, the actual rendering is handled by renderer.render() in
 // gl_rmain.ts, so this is largely a no-op.
 
-export function VID_Update(_rects) {
+export function VID_Update(_rects: unknown): void {
   // Three.js handles buffer swaps internally via renderer.render()
 }
 
@@ -421,7 +438,10 @@ export function VID_Update(_rects) {
 // Sets the mode; only used by the Quake engine for resetting to mode 0
 // (the base mode) on memory allocation failures.
 
-export function VID_SetMode(_modenum, palette) {
+export function VID_SetMode(
+  _modenum: number,
+  palette: Uint8Array | null,
+): number {
   // In browser, we only have one "mode" - the canvas size
   if (palette) {
     VID_SetPalette(palette);
@@ -437,7 +457,7 @@ export function VID_SetMode(_modenum, palette) {
 // Called only on Win32, when pause happens, so the mouse can be released.
 // In browser, we use Pointer Lock API instead.
 
-export function VID_HandlePause(_pause) {
+export function VID_HandlePause(_pause: boolean): void {
   // Browser: Pointer Lock API handles this naturally
   // When paused, we can exit pointer lock if desired
 }
@@ -452,9 +472,12 @@ export function VID_HandlePause(_pause) {
 // (Draw_Fill, 2D pics) sees the corrected colours too.
 
 let vid_gamma = 1.0;
-const _gamma_checked = new WeakSet(); // palettes already corrected
+const _gamma_checked = new WeakSet<Uint8Array>(); // palettes already corrected
 
-export function Check_Gamma_Palette(pal, gamma) {
+export function Check_Gamma_Palette(
+  pal: Uint8Array,
+  gamma: number,
+): Uint8Array {
   for (let i = 0; i < 768; i++) {
     const f = Math.pow((pal[i] + 1) / 256.0, gamma);
     let inf = Math.floor(f * 255 + 0.5);
@@ -470,7 +493,10 @@ export function Check_Gamma_Palette(pal, gamma) {
   return pal;
 }
 
-export function Check_Gamma(pal, gammaparm = null) {
+export function Check_Gamma(
+  pal: Uint8Array,
+  gammaparm: number | null = null,
+): void {
   // C runs this once per VID_Init on a freshly loaded palette; guard so a
   // second call can't apply the curve twice to the same array.
   if (_gamma_checked.has(pal)) return;
