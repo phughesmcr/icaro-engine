@@ -1,3 +1,4 @@
+/// <reference lib="dom" />
 // Ported from: WinQuake/keys.c, WinQuake/keys.h -- keyboard input handling
 
 import { Cbuf_AddText } from "./cmd.ts";
@@ -604,27 +605,15 @@ let key_paste_events = 0;
 
 /** The parts of a browser paste event Key_PasteEvent reads */
 interface KeyPasteEvent {
-  target: { isContentEditable?: boolean; tagName?: string } | null;
+  /** an element, when the paste lands in one */
+  target:
+    | (EventTarget & { isContentEditable?: boolean; tagName?: string })
+    | null;
   clipboardData: { getData(format: string): string } | null;
   preventDefault(): void;
 }
 
-/** The parts of the browser document Key_InitPaste uses */
-interface KeyPasteDocument {
-  addEventListener(
-    type: "paste",
-    listener: (event: KeyPasteEvent) => void,
-  ): void;
-}
-
-// Web-only: the browser globals, which core is checked without; undefined in
-// Deno and workers
-declare const document: KeyPasteDocument | undefined;
-declare const navigator:
-  | { clipboard?: { readText(): Promise<string> } | null }
-  | undefined;
-
-let key_paste_document: KeyPasteDocument | null = null;
+let key_paste_document: Document | null = null;
 
 function Key_ConsoleActive(): boolean {
   return key_state.key_dest === key_console ||

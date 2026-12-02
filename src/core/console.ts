@@ -1,3 +1,4 @@
+/// <reference lib="dom" />
 // Ported from: WinQuake/console.c, WinQuake/console.h -- developer console
 
 import { URL_SAFE } from "../platform/trust.ts";
@@ -85,10 +86,6 @@ export interface ConExternals {
   S_LocalSound?: (name: string) => void;
   scr_disabled_for_loading?: boolean;
 }
-
-// Web-only: the browser window, which core is checked without; undefined in
-// Deno and workers
-declare const window: { innerHeight: number } | undefined;
 
 let _cls: ConClientStatic = { state: 0, signon: 0 };
 let _realVid: ConVid = { width: 640, height: 480 };

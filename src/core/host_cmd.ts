@@ -1,3 +1,4 @@
+/// <reference lib="dom" />
 // Ported from: WinQuake/host_cmd.c
 
 import { CLIENT_OK, SERVER_OK } from "../platform/trust.ts";
@@ -834,7 +835,7 @@ function Host_Pause_f() {
   if (Cvar_VariableValue("pausable") === 0) {
     SV_ClientPrintf("Pause not allowed.\n");
   } else {
-    sv.paused = sv.paused ^ 1;
+    sv.paused = sv.paused ? 0 : 1; // C: sv.paused ^= 1
 
     if (sv.paused) {
       SV_BroadcastPrintf(
@@ -1295,18 +1296,6 @@ const SAVE_STORAGE_PREFIX = "quake_save_";
 // evict for sites that aren't installed. Ask for persistent storage once, after
 // the first user-initiated save, never at boot (some browsers prompt).
 let persist_requested = false;
-
-// Web-only: core is checked without the DOM library, and navigator.storage is
-// undefined in Deno and missing in some browsers
-declare const navigator:
-  | {
-    storage?: {
-      persist(): Promise<boolean>;
-      persisted?(): Promise<boolean>;
-    } | null;
-  }
-  | undefined
-  | null;
 
 function Host_RequestPersistentStorage() {
   if (persist_requested === true) return;

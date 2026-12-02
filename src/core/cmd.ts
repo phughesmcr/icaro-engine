@@ -253,7 +253,7 @@ export function Cbuf_Execute(): void {
  * default.cfg (GameModule.defaultCfg, G6), run by "exec default.cfg" when no
  * pak has one; Icaro's addition to the C signature.
  */
-export function Cmd_Init(defaultCfg: string | null = null): void {
+export function Cmd_Init(defaultCfg: string | null = null) {
   _defaultCfg = defaultCfg;
 
   // register our commands
