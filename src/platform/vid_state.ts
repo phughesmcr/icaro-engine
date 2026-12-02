@@ -38,29 +38,49 @@ export interface RendererSizeLike {
   y: number;
 }
 
+// Methods, not function-typed properties, below and in RendererLike: their
+// parameters are checked bivariantly, so three's WebGPURenderer (whose
+// methods take Object3D, Camera, Texture, Vector4...) assigns to the port
+// without the port naming three's types. Members mirror three r187's
+// declarations (Renderer.d.ts, XRManager.d.ts); `unknown` and `string` stand for a
+// three or WebXR type the port can't name.
 export interface RendererXRLike {
   enabled: boolean;
-  isPresenting: boolean;
-  setReferenceSpaceType: (type: string) => void;
-  setSession: (session: unknown) => Promise<void>;
-  getSession: () => unknown;
-  getController: (index: number) => unknown;
-  getCamera: () => unknown;
-  addEventListener?: (type: string, listener: () => void) => void;
+  readonly isPresenting: boolean;
+  setReferenceSpaceType(type: string): void;
+  setSession(session: unknown): Promise<void>;
+  getSession(): unknown;
+  getController(index: number): unknown;
+  getCamera(): unknown;
+  addEventListener(type: string, listener: () => void): void;
+}
+
+/**
+ * Types a module that can name three's classes fills in for the port, by
+ * augmenting this interface (webxr.ts adds `xr`: the port can't import
+ * `three`). Unaugmented, RendererLike keeps the neutral type.
+ */
+export interface RendererSlots {
+  /** never set: it keeps the interface non-empty for the linter */
+  readonly _port?: never;
 }
 
 export interface RendererBackendLike {
-  isWebGPUBackend?: boolean;
-  isWebGLBackend?: boolean;
+  /** three's Backend base declares it, so the port isn't a weak type to it */
+  readonly domElement?: unknown;
+  readonly isWebGPUBackend?: boolean;
+  readonly isWebGLBackend?: boolean;
 }
 
+/** three's DeviceLostInfo, as Renderer.onDeviceLost receives it. */
 export interface RendererDeviceLostInfo {
-  api?: string;
-  message?: string;
-  reason?: string;
-  originalEvent?: unknown;
+  api: "WebGL" | "WebGPU";
+  message: string;
+  reason: string | null;
+  originalEvent: unknown;
 }
 
+/** What the WebGL2 backend's getContext() returns, once narrowed. */
 export interface RendererContextLike {
   depthRange?: (zNear: number, zFar: number) => void;
   finish?: () => void;
@@ -79,7 +99,7 @@ export interface RendererContextLike {
 }
 
 export interface RendererLike {
-  domElement?: {
+  domElement: {
     addEventListener?: (
       type: string,
       listener: (event: { preventDefault?: () => void }) => void,
@@ -89,54 +109,55 @@ export interface RendererLike {
     style?: { imageRendering?: string };
     /** HTMLCanvasElement.toDataURL (the screenshot command) */
     toDataURL?: (type: string) => string;
-  } | null;
+  };
 
-  xr?: RendererXRLike | null;
-  backend?: RendererBackendLike | null;
-  onDeviceLost?: ((info: RendererDeviceLostInfo) => void) | null;
+  xr: RendererSlots extends { xr: infer X } ? X : RendererXRLike;
+  backend: RendererBackendLike;
+  onDeviceLost: (info: RendererDeviceLostInfo) => void;
   autoClear: boolean;
   sortObjects: boolean;
   outputColorSpace: string;
   toneMapping: number;
   toneMappingExposure: number;
-  init?: () => Promise<unknown>;
-  render: (scene: unknown, camera: unknown) => void;
-  compileAsync?: (
+  init(): Promise<unknown>;
+  render(scene: unknown, camera: unknown): void;
+  compileAsync(
     scene: unknown,
     camera: unknown,
     targetScene?: unknown,
-  ) => Promise<unknown>;
-  clear: (color?: boolean, depth?: boolean, stencil?: boolean) => void;
-  setClearColor: (color: number, alpha?: number) => void;
-  setSize: (width: number, height: number, updateStyle?: boolean) => void;
-  setPixelRatio: (value: number) => void;
-  getPixelRatio: () => number;
-  setViewport: (
+  ): Promise<unknown>;
+  clear(color?: boolean, depth?: boolean, stencil?: boolean): void;
+  setClearColor(color: number, alpha?: number): void;
+  setSize(width: number, height: number, updateStyle?: boolean): void;
+  setPixelRatio(value: number): void;
+  getPixelRatio(): number;
+  setViewport(
     x: number,
     y: number,
     width: number,
     height: number,
     minDepth?: number,
     maxDepth?: number,
-  ) => void;
-  getViewport: (target: RendererViewportLike) => RendererViewportLike;
-  getCurrentViewport?: (target: RendererViewportLike) => RendererViewportLike;
-  getDrawingBufferSize: (target: RendererSizeLike) => RendererSizeLike;
-  getRenderTarget: () => unknown;
-  setRenderTarget: (target: unknown) => void;
-  copyFramebufferToTexture: (texture: unknown, position?: unknown) => void;
-  copyTextureToTexture: (
+  ): void;
+  getViewport(target: RendererViewportLike): RendererViewportLike;
+  getCurrentViewport?(target: RendererViewportLike): RendererViewportLike;
+  getDrawingBufferSize(target: RendererSizeLike): RendererSizeLike;
+  getRenderTarget(): unknown;
+  setRenderTarget(target: unknown): void;
+  copyFramebufferToTexture(texture: unknown, position?: unknown): void;
+  copyTextureToTexture(
     srcTexture: unknown,
     dstTexture: unknown,
     srcRegion?: unknown,
     dstPosition?: unknown,
-  ) => void;
-  getMaxAnisotropy?: () => number;
+  ): void;
+  getMaxAnisotropy(): number;
   capabilities?: { getMaxAnisotropy?: () => number };
-  getContext?: () => RendererContextLike | null;
-  initTexture?: (texture: unknown) => void;
-  setAnimationLoop?: (callback: ((time: number) => void) | null) => void;
-  dispose: () => void;
+  /** unknown in three: narrow it to RendererContextLike at the call */
+  getContext(): unknown;
+  initTexture(texture: unknown): void;
+  setAnimationLoop(callback: ((time: number) => void) | null): Promise<void>;
+  dispose(): Promise<void>;
 }
 
 export interface ContextLossDriver {

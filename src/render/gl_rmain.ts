@@ -97,7 +97,11 @@ import type {
   mspritegroup_t,
 } from "../core/mod_types.ts";
 import type { RenderFog } from "../core/render_port.ts";
-import type { CvarDesc, vrect_t } from "../platform/vid_state.ts";
+import type {
+  CvarDesc,
+  RendererContextLike,
+  vrect_t,
+} from "../platform/vid_state.ts";
 import type { MeshBasicNodeMaterial } from "three/webgpu";
 import type {
   FogScene,
@@ -1708,7 +1712,7 @@ export function R_RenderView(): void {
   // glFinish blocks until the GPU is done when on a WebGL backend.
   if (gl_finish.value && vid_state.renderer !== null) {
     const gl = typeof vid_state.renderer.getContext === "function" ?
-      vid_state.renderer.getContext() :
+      vid_state.renderer.getContext() as RendererContextLike | null :
       null;
     if (gl !== null && typeof gl.finish === "function") {
       gl.finish();
