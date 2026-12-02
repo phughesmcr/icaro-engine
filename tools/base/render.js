@@ -1,10 +1,12 @@
 // deno task base-render <folder>: renders the base's 2D art to PNG files in
-// <folder>, through the base's palette, so a person can look at it: conchars
+// <folder>, through the base's palette, so a person can look at it, and its
+// sounds to WAV files, so a person can play them (afplay <folder>/*.wav; named
+// by their path in the pak: misc_menu1.wav): conchars
 // (x4), conback (x3), the console pics (pics.png), the menu, screen and
 // intermission pics (menus.png), the status bars, numbers, icons and faces
 // (hud-*.png, faces.png) and the six help pages (help0.png-help5.png, x2).
-// Transparent pixels show as a dark blue. The PNGs are for looking at, never
-// committed.
+// Transparent pixels show as a dark blue. The files are for looking at and
+// listening to, never committed.
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -12,6 +14,7 @@ import { Base_ReadSources } from "./sources.js";
 import { Gfx_Build } from "./gfx.js";
 import { WEAPON_NAMES } from "./icons.js";
 import { Png_Encode, Png_Expand } from "./png.js";
+import { Sound_Build } from "./sound.js";
 
 const BG = [24, 24, 40];
 
@@ -206,6 +209,19 @@ export async function Render_Art(sources) {
   return out;
 }
 
+/**
+ * The base's sounds as they are in the pak, and { "<dir>_<name>.wav": bytes }:
+ * sound/misc/menu1.wav is misc_menu1.wav, so one folder holds them all and
+ * plays with afplay.
+ */
+export function Render_Sounds(sources) {
+  const out = {};
+  for (const wav of Sound_Build(sources)) {
+    out[wav.name.slice("sound/".length).replace("/", "_")] = wav.data;
+  }
+  return out;
+}
+
 if (import.meta.main) {
   const dir = Deno.args[0];
   if (dir === undefined) {
@@ -216,7 +232,7 @@ if (import.meta.main) {
     fileURLToPath(new URL("../../base", import.meta.url)),
   );
   mkdirSync(dir, { recursive: true });
-  const files = await Render_Art(sources);
+  const files = { ...(await Render_Art(sources)), ...Render_Sounds(sources) };
   for (const [name, bytes] of Object.entries(files)) {
     writeFileSync(dir + "/" + name, bytes);
     console.log("Wrote " + dir + "/" + name + " (" + bytes.length + " bytes)");

@@ -1,0 +1,26 @@
+{
+  "duration": 0.32,
+  "peak": 0.85,
+  "layers": [
+    {
+      "wave": "saw",
+      "freq": [1100, 180],
+      "sweep": "fast",
+      "length": 0.3,
+      "gain": 0.5,
+      "lowpass": 2800,
+      "vibrato": { "rate": 30, "depth": 80 },
+      "env": [[0, 1], [1, 0]],
+      "curve": 2
+    },
+    {
+      "wave": "noise",
+      "length": 0.15,
+      "gain": 0.3,
+      "highpass": 1200,
+      "seed": 41,
+      "env": [[0, 1], [1, 0]],
+      "curve": 2
+    }
+  ]
+}

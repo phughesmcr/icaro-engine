@@ -1,0 +1,29 @@
+{
+  "duration": 1.25,
+  "loop": true,
+  "peak": 0.55,
+  "layers": [
+    {
+      "wave": "noise",
+      "lowpass": 900,
+      "highpass": 120,
+      "seed": 1,
+      "tremolo": { "rate": 1.9, "depth": 0.55 }
+    },
+    {
+      "wave": "noise",
+      "lowpass": 2600,
+      "highpass": 1200,
+      "seed": 5,
+      "gain": 0.25,
+      "tremolo": { "rate": 6.2, "depth": 0.8, "phase": 0.3 }
+    },
+    {
+      "wave": "sine",
+      "freq": 420,
+      "gain": 0.12,
+      "vibrato": { "rate": 5, "depth": 60 },
+      "tremolo": { "rate": 9, "depth": 1 }
+    }
+  ]
+}

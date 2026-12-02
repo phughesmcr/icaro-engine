@@ -3,13 +3,17 @@
 // (pop-less pak, palette, colormap, gfx.wad, conchars, conback, quake.rc), the
 // 2D lumps of step 2 (disc, backtile, net, turtle) and the pictures of step 3
 // (the HUD Sbar_Init loads) must load with nothing missing: any warning or
-// Sys_Error fails. Sounds are step 4 and are not exercised here.
+// Sys_Error fails. The sounds of tiers 1 to 3 (step 4) are found through the
+// booted engine's own search path and read with its GetWavinfo; headless has no
+// Web Audio, so none is played.
 
 import { fileURLToPath } from "node:url";
 import { headless_frame, headless_init } from "../server/headless_host.js";
 import { Con_SetAgentHook } from "../src/core/console.ts";
 import { con_state } from "../src/core/con_state.ts";
 import { COM_FindFile } from "../src/core/pak.ts";
+import { GetWavinfo } from "../src/core/snd_mem.ts";
+import { BASE_SOUND_NAMES } from "../tools/base/sound.js";
 import { W_GetLumpName } from "../src/core/wad.ts";
 import { Draw_PicFromWad } from "../src/core/gl_draw.ts";
 import { Sys_SetErrorDisplay } from "../src/platform/sys.ts";
@@ -34,8 +38,7 @@ const PROBLEM = /not found|couldn't|can't|cannot|failed|warning|missing|error/i;
 // The player's own files: quake.rc execs them, and they are not base content
 const PLAYER_FILES = /^couldn't exec (config|autoexec)\.cfg\n$/;
 
-// Headless has no Web Audio: S_Init says so, whatever the base holds. Sounds
-// are step 4, and are not exercised here.
+// Headless has no Web Audio: S_Init says so, whatever the base holds
 const HEADLESS_ONLY = /^Failed to initialize Web Audio API/;
 
 const lines = [];
@@ -155,4 +158,28 @@ Deno.test("base boot: the lumps of step 2 are there and have the engine's shapes
   Draw_PicFromWad("disc");
   Draw_PicFromWad("net");
   assertEqual(lines.length, before, "no new console lines");
+});
+
+Deno.test("base boot: every tier 1 and 2 sound is found and read by the engine", () => {
+  // tier 1: talk, water1, wind2; tier 2: menu1-3; tier 3: the temporary
+  // entities' sounds (cl_tent.ts). A sound missing from the base fails here by
+  // name, as the engine would warn "Couldn't load" when first playing it.
+  for (const name of BASE_SOUND_NAMES) {
+    const file = COM_FindFile(name);
+    if (file === null) throw new Error(name + " is missing from the base");
+    const wav = new Uint8Array(
+      file.data.buffer,
+      file.data.byteOffset,
+      file.size,
+    );
+    const info = GetWavinfo(name, wav, file.size);
+    assertEqual(
+      info.rate + "/" + info.width + "/" + info.channels,
+      "11025/1/1",
+      name,
+    );
+    assertEqual(info.samples > 0, true, name + " has samples");
+    const loops = name.startsWith("sound/ambience/");
+    assertEqual(info.loopstart >= 0, loops, name + " loops only if ambient");
+  }
 });

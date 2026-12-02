@@ -1,0 +1,30 @@
+{
+  "duration": 0.3,
+  "peak": 0.9,
+  "layers": [
+    {
+      "wave": "sine",
+      "freq": [150, 55],
+      "sweep": "fast",
+      "length": 0.3,
+      "env": [[0, 1], [1, 0]],
+      "curve": 2
+    },
+    {
+      "wave": "square",
+      "freq": [330, 240],
+      "length": 0.12,
+      "gain": 0.35,
+      "lowpass": 1800,
+      "env": [[0, 1], [1, 0]]
+    },
+    {
+      "wave": "noise",
+      "length": 0.06,
+      "gain": 0.5,
+      "lowpass": 2000,
+      "seed": 51,
+      "env": [[0, 1], [1, 0]]
+    }
+  ]
+}

@@ -185,9 +185,9 @@ Deno.test("menus: the loose files are every tier-2 picture and conback", () => {
   }
 });
 
-Deno.test("menus: the menu sounds are step 4's, not in the pictures", () => {
-  // misc/menu1-3.wav come with the sounds (docs/base-content.md, step 4), and
-  // mainmenu_ext comes from static/mainmenu.png
+Deno.test("menus: the menu sounds are not in the pictures", () => {
+  // misc/menu1-3.wav are sounds (base_sounds_test.js), and mainmenu_ext comes
+  // from static/mainmenu.png
   for (const name of loose.keys()) {
     assertEqual(/sound|menu[123]|mainmenu_ext/.test(name), false, name);
   }
