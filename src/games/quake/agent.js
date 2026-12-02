@@ -54,7 +54,7 @@ import {
 } from "../../core/cmd.ts";
 import { Cvar_FindVar } from "../../core/cvar.ts";
 import { IN_SetAgentDriven } from "../../platform/input_port.ts";
-import { deathmatch, Host_Frame, skill } from "../../core/host.js";
+import { deathmatch, Host_Frame, skill } from "../../core/host.ts";
 import { NET_CanSendMessage } from "../../core/net_main.ts";
 import { Con_SetAgentHook } from "../../core/console.ts";
 import {
@@ -100,7 +100,7 @@ import {
   key_message,
 } from "../../core/keys.ts";
 import { sv } from "../../core/server/server.ts";
-import { PR_GetString } from "../../core/progs.js";
+import { PR_GetString } from "../../core/progs.ts";
 import {
   SV_HullPointContents,
   SV_RecursiveHullCheck,

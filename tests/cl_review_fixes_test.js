@@ -21,7 +21,7 @@ import { sbar_state } from "../src/games/quake/sbar_state.ts";
 const sbar = await import("../src/games/quake/sbar.js");
 import { TC_BindClient, TC_Set } from "./client_bind.js";
 const { Draw_GetVirtualWidth, Draw_GetVirtualHeight } = await import(
-  "../src/core/gl_draw.js"
+  "../src/core/gl_draw.ts"
 );
 import { cl_state } from "../src/core/client/cl_state.ts";
 import { msg_state } from "../src/core/msg_state.ts";

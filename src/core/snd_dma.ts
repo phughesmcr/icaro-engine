@@ -30,7 +30,7 @@ import {
 } from "./sound.ts";
 import { sound_state } from "./sound_state.ts";
 import { S_LoadSound } from "./snd_mem.ts";
-import { Mod_PointInLeaf } from "./gl_model.js";
+import { Mod_PointInLeaf } from "./gl_model.ts";
 
 // WEB AUDIO STATE
 

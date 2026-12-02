@@ -51,7 +51,7 @@ export const r_litwater = { name: "r_litwater", string: "1", value: 1 };
 
 /**
  * A liquid face with a lightmap: SURF_DRAWTURB without SURF_DRAWTILED
- * (mod_brush.js Mod_LoadFaces, from QuakeSpasm/Ironwail)
+ * (mod_brush.ts Mod_LoadFaces, from QuakeSpasm/Ironwail)
  */
 export function R_IsLitTurb(s) {
   return (s.flags & (SURF_DRAWTURB | SURF_DRAWTILED)) === SURF_DRAWTURB;
@@ -85,7 +85,7 @@ function R_SkyBoxMaterial(cubemap) {
 export const FENCE_ALPHATEST = 0.666;
 
 /**
- * The alphaTest for a world or brush material drawn with diffuse: gl_model.js
+ * The alphaTest for a world or brush material drawn with diffuse: gl_model.ts
  * GL_LoadTexture sets _cutout on a fence texture that has transparent texels.
  */
 export function R_SurfaceAlphaTest(diffuse) {
@@ -109,9 +109,9 @@ function createQuakeLightmapMaterial(
   return GL_RegisterCullMaterial(material);
 }
 import { MAX_DLIGHTS, MAX_MODELS, MAX_VISEDICTS } from "../core/engine_defs.ts";
-import { R_StoreEfrags } from "../core/gl_refrag.js";
+import { R_StoreEfrags } from "../core/gl_refrag.ts";
 import { R_MarkLights } from "./gl_rlight.js";
-import { r_origin, r_refdef } from "../core/render.js";
+import { r_origin, r_refdef } from "../core/render.ts";
 // gl_rmain.c globals from their owners, not gl_rmain.js, which imports this
 // module: the cvars and glquake.h constants from glquake.js, frustum culling
 // and modelorg from gl_frustum.js
@@ -153,7 +153,7 @@ import {
   SURF_DRAWSLIME,
   SURF_DRAWTELE,
   SURF_DRAWWATER,
-} from "../core/gl_model.js";
+} from "../core/gl_model.ts";
 import { GL_CheckAnisotropy } from "./gl_model_upload.js";
 import { COM_Parse } from "../core/common.ts";
 import { gl_overbright } from "./glquake.js";
@@ -174,7 +174,7 @@ export const BLOCK_WIDTH = 128;
 export const BLOCK_HEIGHT = 128;
 // Deliberate deviation, from QuakeSpasm r_brush.c: GLQuake had a fixed 64
 // blocks and Sys_Error'd "AllocBlock: full" past them, which maps with many
-// large surfaces hit now that extents go to 2000 (gl_model.js). AllocBlock
+// large surfaces hit now that extents go to 2000 (gl_model.ts). AllocBlock
 // adds blocks on demand up to MAX_SANITY_LIGHTMAPS. MAX_LIGHTMAPS is only how
 // many blocks are allocated at start-up, so id-sized maps allocate none.
 export const MAX_LIGHTMAPS = 64;
@@ -221,7 +221,7 @@ export function R_LightmapByte(t, overbright) {
 
 // Deliberate deviation: GLQuake's 18*18 only fits 256-unit extents (WinQuake's
 // limit), not GLQuake's own 512, and writes past it were dropped. Size it for
-// one whole lightmap block as QuakeSpasm does: 2000-unit extents (gl_model.js
+// one whole lightmap block as QuakeSpasm does: 2000-unit extents (gl_model.ts
 // MAX_SURFACE_EXTENTS) give at most 126x126 luxels. GL_BuildLightmaps makes
 // it three times bigger (r, g, b a luxel) the first time a map has a .lit.
 let blocklights = new Uint32Array(BLOCK_WIDTH * BLOCK_HEIGHT);
@@ -3446,6 +3446,6 @@ export function GL_BuildLightmaps() {
 
 // Stub for external dependency
 
-// Mod_LeafPVS: imported from gl_model.js at top of file
+// Mod_LeafPVS: imported from gl_model.ts at top of file
 
 // cl is imported from client.js at the top of this file

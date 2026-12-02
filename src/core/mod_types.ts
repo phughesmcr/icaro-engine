@@ -1,8 +1,8 @@
 // Ported from: WinQuake/gl_model.h + modelgen.h + spritegn.h
 // Model constants and the in-memory model structures (m*_t, aliashdr_t,
-// msprite_t, model_t), split out of gl_model.js, which re-exports them.
-// Imports nothing from the loaders or the model cache: model.js and
-// mod_alias.js build these structs at module load, so this module has to
+// msprite_t, model_t), split out of gl_model.ts, which re-exports them.
+// Imports nothing from the loaders or the model cache: model.ts and
+// mod_alias.ts build these structs at module load, so this module has to
 // evaluate before them.
 
 import { URL_SAFE } from "../platform/trust.ts";

@@ -19,7 +19,7 @@ import {
   Mod_ForName,
   Mod_Init,
   R_InitTextures,
-} from "../../src/core/gl_model.js";
+} from "../../src/core/gl_model.ts";
 import {
   GD_BASE_DIR,
   GD_ID1_DIR,
@@ -53,7 +53,7 @@ const { MD5_SkinPose } = await import("../../src/render/gl_md5.js");
 const { GL_ModelUploader } = await import(
   "../../src/render/gl_model_upload.js"
 );
-const { Mod_RegisterUploader } = await import("../../src/core/model.js");
+const { Mod_RegisterUploader } = await import("../../src/core/model.ts");
 Mod_RegisterUploader(GL_ModelUploader);
 
 COM_InitArgv(["bench"]);

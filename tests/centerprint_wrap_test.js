@@ -4,11 +4,11 @@
 // Ironwail's C, not taken from the port's output.
 
 const common = await import("../src/core/common.ts");
-const draw = await import("../src/core/gl_draw.js");
+const draw = await import("../src/core/gl_draw.ts");
 const scr = await import("../src/core/client/gl_screen.js");
 import { TC_StateTest } from "./client_bind.js";
 
-globalThis.window ??= { devicePixelRatio: 1 }; // gl_draw.js sizes the UI from it
+globalThis.window ??= { devicePixelRatio: 1 }; // gl_draw.ts sizes the UI from it
 
 const FILE_STATE = {
   cl: { intermission: 0, paused: false, worldmodel: null, time: 0 },

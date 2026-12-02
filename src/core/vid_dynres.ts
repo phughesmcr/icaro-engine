@@ -1,3 +1,4 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Dynamic resolution (web-only, no C equivalent). With vid_dynres 1, the 3D
 // view's drawing buffer shrinks in coarse steps while frames come slower than
 // they should, and grows back when they keep up, so a phone that can't hold

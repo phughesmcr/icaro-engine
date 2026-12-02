@@ -42,20 +42,20 @@ const { COM_AddPakSequence, COM_EnsureFile, COM_SetLazyPakSize } = await import(
   "../src/core/pak.ts"
 );
 const { Cbuf_Init, Cmd_Init } = await import("../src/core/cmd.ts");
-const { Host_InitCommands } = await import("../src/core/host_cmd.js");
+const { Host_InitCommands } = await import("../src/core/host_cmd.ts");
 const { quakeGame } = await import("../src/games/quake/game.js");
 const { deathmatch, campaign, horde, sv_cheats } = await import(
-  "../src/core/host.js"
+  "../src/core/host.ts"
 );
 const { Cvar_RegisterVariable } = await import("../src/core/cvar.ts");
 const { Memory_Init } = await import("../src/core/zone.ts");
-const { PR_Init } = await import("../src/core/pr_edict.js");
+const { PR_Init } = await import("../src/core/pr_edict.ts");
 const { SV_Init, SV_SpawnServer } = await import(
   "../src/core/server/sv_main.js"
 );
 const { svs, sv, client_t } = await import("../src/core/server/server.ts");
 const { Mod_Init, Mod_SetLoadClientAssets, R_InitTextures } = await import(
-  "../src/core/gl_model.js"
+  "../src/core/gl_model.ts"
 );
 const { NET_Init } = await import("../src/core/net_main.ts");
 sample("engine modules imported");

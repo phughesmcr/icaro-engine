@@ -4,14 +4,14 @@
 
 import { host_timing } from "../src/core/host_state.ts";
 await import("../src/render/gl_rsurf.js");
-globalThis.window = { devicePixelRatio: 1 }; // gl_draw.js sizes the virtual screen from it
+globalThis.window = { devicePixelRatio: 1 }; // gl_draw.ts sizes the virtual screen from it
 
 const sbar = await import("../src/games/quake/sbar.js");
 const { cl } = await import("../src/core/client/client.js");
 import { TC_BindClient, TC_StateTest } from "./client_bind.js";
-const host = await import("../src/core/host.js");
+const host = await import("../src/core/host.ts");
 const { Draw_GetVirtualWidth, Draw_GetVirtualHeight } = await import(
-  "../src/core/gl_draw.js"
+  "../src/core/gl_draw.ts"
 );
 const { STAT_MONSTERS, STAT_TOTALMONSTERS, STAT_SECRETS, STAT_TOTALSECRETS } =
   await import("../src/games/quake/quakedef.js");
@@ -145,7 +145,7 @@ stateTest(
   "Sbar_DrawScrollString clips to the bar and keeps save/restore balanced",
   async () => {
     const { Draw_Init, Draw_SetClipRect, Draw_ResetClipping } = await import(
-      "../src/core/gl_draw.js"
+      "../src/core/gl_draw.ts"
     );
     const calls = [];
     const ctx = {

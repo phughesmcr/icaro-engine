@@ -5,13 +5,13 @@
 
 import { sizebuf_t } from "../src/core/common.ts";
 import { CONTENTS_EMPTY } from "../src/core/bspfile.ts";
-import { OP_CALL0, OP_DONE } from "../src/core/pr_comp.js";
-import { ED_Free, PR_AllocEdicts } from "../src/core/pr_edict.js";
+import { OP_CALL0, OP_DONE } from "../src/core/pr_comp.ts";
+import { ED_Free, PR_AllocEdicts } from "../src/core/pr_edict.ts";
 import {
   MAX_ENT_LEAFS,
   PR_SetStatements,
   PR_SetStringsData,
-} from "../src/core/progs.js";
+} from "../src/core/progs.ts";
 import {
   client_t,
   FL_ONGROUND,
@@ -305,7 +305,7 @@ Deno.test("SV_FatPVS is sized from the world model, not a fixed MAX_MAP_LEAFS", 
       sv.worldmodel = { numleafs, leafs: [{}], nodes: [leaf] };
       const pvs = SV_FatPVS(new Float32Array(3));
       const fatbytes = (numleafs + 31) >> 3;
-      // The bits come from Mod_LeafPVS, whose buffer gl_model.js still
+      // The bits come from Mod_LeafPVS, whose buffer gl_model.ts still
       // sizes from MAX_MAP_LEAFS, so only check fatpvs' own size here.
       assert(
         pvs.length >= fatbytes,

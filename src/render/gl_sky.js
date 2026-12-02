@@ -2,7 +2,7 @@
 // Sky_NewMap, Sky_SkyCommand_f, Sky_ClearAll)
 //
 // Not in WinQuake: id's GLQuake draws only the scrolling sky (gl_warp.c).
-// The skyfog part of Sky_NewMap is Sky_ParseSkyfog in gl_fog.js, and the
+// The skyfog part of Sky_NewMap is Sky_ParseSkyfog in gl_fog.ts, and the
 // scrolling sky is drawn by R_DrawSkyChain in gl_rsurf.js, which also draws
 // the box: Ironwail's cubemap path (R_DrawBrushModels_SkyCubemap) samples the
 // box on the sky surfaces themselves.
@@ -261,7 +261,7 @@ export function Sky_SkyCommand_f() {
   }
 }
 
-/** The skybox part: r_skyfog is registered by Fog_Init (gl_fog.js) */
+/** The skybox part: r_skyfog is registered by Fog_Init (gl_fog.ts) */
 export function Sky_Init() {
   // SERVER_OK: AD targets.qc, Alkaline misc.qc: skybox changes
   Cmd_AddCommand("sky", Sky_SkyCommand_f, SERVER_OK);

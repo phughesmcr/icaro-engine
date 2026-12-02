@@ -17,7 +17,7 @@ const sbar = await import("../src/games/quake/sbar.js");
 const { cl } = await import("../src/core/client/client.js");
 const { vid } = await import("../src/platform/vid_state.ts");
 import { TC_Set } from "./client_bind.js";
-const draw = await import("../src/core/gl_draw.js");
+const draw = await import("../src/core/gl_draw.ts");
 
 // Keep the tests off Deno's own localStorage, which persists on disk
 const memoryStorage = new Map();
@@ -677,7 +677,7 @@ Deno.test("HUD: the least lift that clears every rectangle", () => {
 });
 
 // The fake screen at w x h, pixel ratio 2 (a touch screen's cap), for the
-// HUD sweep: sbar.js and gl_draw.js size the HUD from vid (sbar.js reads
+// HUD sweep: sbar.js and gl_draw.ts size the HUD from vid (sbar.js reads
 // vid_state's), 640x480 for the other HUD tests
 const hudVid = vid;
 hudVid.width = 640;

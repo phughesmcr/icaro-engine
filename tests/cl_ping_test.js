@@ -1,7 +1,7 @@
 // HUD ping measured on the client (CL_CalcPing / CL_GetDisplayPing), the
 // QW way: senttime of a command to the arrival of the transport ack for it.
 
-import "../src/core/host.js";
+import "../src/core/host.ts";
 import {
   CL_AcknowledgeCommand,
   CL_AcknowledgeTransportSequence,

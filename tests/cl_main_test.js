@@ -3,7 +3,7 @@ await import("../src/render/gl_rsurf.js");
 
 const { CL_ClearState } = await import("../src/core/client/cl_main.js");
 const { Mod_FindName, mod_brush, mod_alias } = await import(
-  "../src/core/gl_model.js"
+  "../src/core/gl_model.ts"
 );
 const { sv } = await import("../src/core/server/server.ts");
 const { cls } = await import("../src/core/client/client.js");

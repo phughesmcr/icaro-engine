@@ -67,7 +67,7 @@ import {
   SCR_YesNoHit,
 } from "../../core/client/gl_screen.js";
 import { v_gamma } from "../../core/client/view.js";
-import { GL_LINEAR } from "../../core/gl_texfilter.js";
+import { GL_LINEAR } from "../../core/gl_texfilter.ts";
 import { coop, skill, sv, svs, teamplay } from "../../core/server/server.ts";
 import {
   INPUT_RegisterPort,
@@ -79,7 +79,7 @@ import {
   Draw_GetVirtualHeight,
   Draw_GetVirtualWidth,
   Draw_SetCanvasScale,
-} from "../../core/gl_draw.js";
+} from "../../core/gl_draw.ts";
 import { SAVEGAME_COMMENT_LENGTH } from "./quakedef.js";
 import { COM_FileExists } from "../../core/pak.ts";
 import { Sys_PageURL } from "../../platform/sys.ts";

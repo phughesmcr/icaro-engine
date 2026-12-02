@@ -87,7 +87,7 @@ import {
   r_lerpmodels,
   r_lerpmove,
   R_RemoveEfrags,
-} from "../render.js";
+} from "../render.ts";
 import { cl_particles } from "./cl_frame.js";
 import { cl_state } from "./cl_state.ts";
 import { game_client_state } from "../game_client.ts";
@@ -97,7 +97,7 @@ import {
   Host_Error,
   Host_ShutdownServer,
   sv,
-} from "../host.js";
+} from "../host.ts";
 import {
   SCR_BeginLoadingPlaque,
   SCR_CenterPrint,

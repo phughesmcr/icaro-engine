@@ -8,7 +8,7 @@ import { r_state } from "../src/render/r_state.ts";
 const gl_rsurf = await import("../src/render/gl_rsurf.js");
 
 const gl_rmain = await import("../src/render/gl_rmain.js");
-const gl_model = await import("../src/core/gl_model.js");
+const gl_model = await import("../src/core/gl_model.ts");
 const gl_rlight = await import("../src/render/gl_rlight.js");
 const glquake = await import("../src/render/glquake.js");
 const bspfile = await import("../src/core/bspfile.ts");

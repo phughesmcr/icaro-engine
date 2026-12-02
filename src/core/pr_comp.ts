@@ -1,3 +1,4 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/pr_comp.h -- defs shared with qcc
 
 // type definitions (C: typedef int func_t; typedef int string_t;)

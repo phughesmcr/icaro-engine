@@ -15,7 +15,7 @@
 // A browser can also all but stop requestAnimationFrame while the page still
 // says it is visible, with no visibilitychange: the desktop app's browser pane
 // ran about 2 a second for 40 s (docs/archive/browser-check-2026-11-28.md). As in
-// WinQuake, a frame adds at most 0.1 s of game time (host.js
+// WinQuake, a frame adds at most 0.1 s of game time (host.ts
 // _Host_FilterTime), so below 10 frames a second the server's clock falls
 // behind and the whole room plays in slow motion. So the ticker runs all the
 // while a room is hosted, and while the tab is shown its ticks watch the

@@ -1,4 +1,4 @@
-import { edict_t } from "../src/core/progs.js";
+import { edict_t } from "../src/core/progs.ts";
 import {
   SV_AddGravity,
   sv_gravity,

@@ -35,8 +35,8 @@ import {
   svc_packetentities,
   svc_playerinfo,
 } from "../src/games/quake/protocol.js";
-import "../src/core/progs.js";
-import { PR_AllocEdicts } from "../src/core/pr_edict.js";
+import "../src/core/progs.ts";
+import { PR_AllocEdicts } from "../src/core/pr_edict.ts";
 import {
   MOVETYPE_STEP,
   SOLID_BBOX,

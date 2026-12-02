@@ -13,11 +13,11 @@ import type { cvar_t } from "./cvar.ts";
 import type { Renderer } from "./render_port.ts";
 
 /**
- * The game's part of the QuakeC VM profile (pr_profile in progs.js, G3): the
+ * The game's part of the QuakeC VM profile (pr_profile in progs.ts, G3): the
  * header CRC, builtins and extensions. The rest is the engine's: the field
  * layout (entvars_t and globalvars_t, the QuakeC ABI every Quake mod shares,
  * which progdefs.js registers until it moves to core) and the server calls
- * pr_edict.js and sv_move.ts make through server_context.ts. Differs from the
+ * pr_edict.ts and sv_move.ts make through server_context.ts. Differs from the
  * 2.7 sketch, as the Phase 4 decisions say.
  */
 export interface ProgsProfile {
@@ -74,14 +74,14 @@ export interface GameModule {
 }
 
 /**
- * A 2D picture the draw functions take (gl_draw.js qpic_t, or a game's own
+ * A 2D picture the draw functions take (gl_draw.ts qpic_t, or a game's own
  * stand-in in tests).
  */
 export type ClientPic = object | null;
 
 /**
  * What the engine gives a game's client half: the renderer, the 2D draw
- * functions (gl_draw.js), the menu sounds, pointer lock and the lobby
+ * functions (gl_draw.ts), the menu sounds, pointer lock and the lobby
  * (net_main.ts). The client state (cl, cls), the local server's (sv, svs),
  * the screen and the timing are engine modules a game imports.
  */
@@ -208,7 +208,7 @@ export interface GameClient {
   hidesViewModel(items: number): boolean;
 
   // The screen, which docs/engine-interfaces.md 2.7 puts on GameClient:
-  // core's keys.ts and console.ts and host_cmd.js reach it through here
+  // core's keys.ts and console.ts and host_cmd.ts reach it through here
   // until the engine half of gl_screen.js moves into core (phase 4D).
   /** SCR_UpdateScreen */
   updateScreen(): void;

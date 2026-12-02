@@ -3,15 +3,15 @@
 // during demo playback.
 
 await import("../src/render/gl_rsurf.js");
-globalThis.window = { devicePixelRatio: 1 }; // gl_draw.js sizes the virtual screen from it
+globalThis.window = { devicePixelRatio: 1 }; // gl_draw.ts sizes the virtual screen from it
 
-const draw = await import("../src/core/gl_draw.js");
+const draw = await import("../src/core/gl_draw.ts");
 const scr = await import("../src/core/client/gl_screen.js");
 const view = await import("../src/core/client/view.js");
 const cvar = await import("../src/core/cvar.ts");
 const sbar = await import("../src/games/quake/sbar.js");
 const client = await import("../src/core/client/client.js");
-const { r_refdef } = await import("../src/core/render.js");
+const { r_refdef } = await import("../src/core/render.ts");
 import { TC_BindClient, TC_Set } from "./client_bind.js";
 
 // SCR_CalcRefdef asks the GameClient for the status bar lines

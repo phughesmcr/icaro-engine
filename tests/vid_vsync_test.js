@@ -11,10 +11,10 @@ import {
   VSYNC_RAF,
   VSYNC_UNCAPPED,
 } from "../src/platform/browser/vid_vsync.js";
-// vid.js alone hits a pre-existing import cycle (render.js vrect_t TDZ), as in
+// vid.js alone hits a pre-existing import cycle (render.ts vrect_t TDZ), as in
 // vid_dynres_test.js
 await import("../src/render/gl_rsurf.js");
-const { DynRes_Held } = await import("../src/core/vid_dynres.js");
+const { DynRes_Held } = await import("../src/core/vid_dynres.ts");
 
 function assertEqual(actual, expected, msg) {
   if (actual !== expected) {
@@ -50,7 +50,7 @@ Deno.test("vid_vsync: uncapped frames are paced by host_maxfps", () => {
   assertNear(VID_UncappedInterval(250, false), 4, "250 fps");
   assertNear(VID_UncappedInterval(120, false), 1000 / 120, "120 fps");
   assertNear(VID_UncappedInterval(60, false), 1000 / 60, "60 fps");
-  // 0 (no cap) and caps above it stop at 1000 fps, as host.js does
+  // 0 (no cap) and caps above it stop at 1000 fps, as host.ts does
   assertNear(VID_UncappedInterval(0, false), 1, "no cap");
   assertNear(VID_UncappedInterval(5000, false), 1, "over 1000");
   // a timedemo runs as fast as it can, as in _Host_FilterTime

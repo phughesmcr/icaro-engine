@@ -5,7 +5,7 @@
 // a null cmd and throw, which stopped the host's frame loop.
 
 import { client_t } from "../src/core/server/server.ts";
-import { edict_t } from "../src/core/progs.js";
+import { edict_t } from "../src/core/progs.ts";
 import { MOVETYPE_WALK } from "../src/core/server/sv_phys.js";
 import { SV_ClientThink } from "../src/core/server/sv_user.js";
 import { SV_TestState } from "./sv_test_state.js";

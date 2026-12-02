@@ -1,6 +1,6 @@
 // Client half of WinQuake/host.c and host_cmd.c (step 6, S2/S3).
 // Makes the ClientHost (client_host.ts): the client init, frame, shutdown and
-// command calls host.js, host_cmd.js and cmd.ts make, which the entry point
+// command calls host.ts, host_cmd.ts and cmd.ts make, which the entry point
 // passes to Host_Init, so dedicated servers (server/game_server.js) do not
 // pull in the client, renderer, or Three.js. Browser-only platform modules are
 // passed in by the entry point (main.js) via CL_Host_Register(), with the
@@ -65,15 +65,15 @@ import {
   Draw_SubPic,
   Draw_TransPic,
   Draw_TransPicTranslate,
-} from "../gl_draw.js";
+} from "../gl_draw.ts";
 import {
   scr_conscale,
   SCR_EndLoadingPlaque,
   SCR_Init,
   SCR_UpdateScreen,
 } from "./gl_screen.js";
-import { R_Efrag_SetExternals } from "../gl_refrag.js";
-import { Fog_Init } from "../gl_fog.js";
+import { R_Efrag_SetExternals } from "../gl_refrag.ts";
+import { Fog_Init } from "../gl_fog.ts";
 import { vec3_origin, VectorCopy } from "../mathlib.ts";
 import { cl_frame, cl_listener, cl_world } from "./cl_frame.js";
 import { cl_state } from "./cl_state.ts";

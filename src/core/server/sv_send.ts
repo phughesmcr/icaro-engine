@@ -1,9 +1,9 @@
 // Ported from: WinQuake/sv_main.c (event messages: SV_StartParticle,
 // SV_StartSound), Ironwail sv_main.c (SV_LocalSound) and WinQuake/host.c
 // (SV_ClientPrintf, SV_BroadcastPrintf). QuakeWorld keeps these in
-// QW/server/sv_send.c; they are here, apart from sv_main.js and host.js, so
-// sv_phys.js, pr_cmds.js and host_cmd.js can import them without an import
-// cycle. sv_main.js and host.js re-export them under their old homes.
+// QW/server/sv_send.c; they are here, apart from sv_main.js and host.ts, so
+// sv_phys.js, pr_cmds.js and host_cmd.ts can import them without an import
+// cycle. sv_main.js and host.ts re-export them under their old homes.
 
 import {
   Con_Printf,
@@ -14,8 +14,8 @@ import {
   MSG_WriteString,
   SZ_Write,
 } from "../common.ts";
-import { NUM_FOR_EDICT } from "../progs.js";
-import type { edict_t } from "../progs.js";
+import { NUM_FOR_EDICT } from "../progs.ts";
+import type { edict_t } from "../progs.ts";
 import type { sizebuf_t } from "../sz.ts";
 import { server_context } from "../server_context.ts";
 import { MAX_DATAGRAM, MAX_SOUNDS } from "../engine_defs.ts";

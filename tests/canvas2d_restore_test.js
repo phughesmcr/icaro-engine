@@ -8,7 +8,7 @@ import { TD_Mount } from "./test_data.js";
 await import("../src/render/gl_rsurf.js");
 
 const { Canvas2D_DrawRestorable } = await import("../src/core/canvas2d.ts");
-const draw = await import("../src/core/gl_draw.js");
+const draw = await import("../src/core/gl_draw.ts");
 const pak = await import("../src/core/pak.ts");
 const wad = await import("../src/core/wad.ts");
 const { VID_SetPalette, d_8to24table } = await import(
@@ -63,7 +63,7 @@ async function withFakeDocument(fn) {
   const made = [];
   const savedDocument = globalThis.document;
   const hadWindow = globalThis.window !== undefined;
-  if (!hadWindow) globalThis.window = { devicePixelRatio: 1 }; // gl_draw.js sizes the UI from it
+  if (!hadWindow) globalThis.window = { devicePixelRatio: 1 }; // gl_draw.ts sizes the UI from it
   globalThis.document = {
     createElement() {
       const canvas = fakeCanvas();

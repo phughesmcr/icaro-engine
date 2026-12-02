@@ -9,7 +9,7 @@
 // that are never shown and costs CPU and battery without a smoother picture.
 // What it is good for is what it is used for in QuakeSpasm: timedemo and
 // other benchmarks, which run at the engine's speed instead of the display's.
-// The game ticks at 72 Hz either way (host.js host_netinterval).
+// The game ticks at 72 Hz either way (host.ts host_netinterval).
 //
 // Deviations: the default is 1 (QuakeSpasm and Ironwail default to 0), as the
 // browser has always synced frames to the display. Ironwail's swap intervals
@@ -25,10 +25,10 @@ export const VSYNC_RAF = 0;
 export const VSYNC_UNCAPPED = 1;
 
 // The fastest the uncapped loop asks for frames when host_maxfps is 0. It
-// matches host.js, whose frames are at least 1 ms long (_Host_FilterTime) and
+// matches host.ts, whose frames are at least 1 ms long (_Host_FilterTime) and
 // whose render cap stops at 1000 fps.
 const VSYNC_MAX_FPS = 1000;
-// A wait shorter than this runs the frame at once: host.js runs a tick up to
+// A wait shorter than this runs the frame at once: host.ts runs a tick up to
 // HOST_NETTICK_SLACK (1 ms) early, and timers aren't finer than that
 export const VSYNC_MIN_WAIT = 1;
 

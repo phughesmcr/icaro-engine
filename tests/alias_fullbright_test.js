@@ -5,7 +5,7 @@
 await import("../src/render/gl_rsurf.js");
 
 const THREE = await import("three");
-const gl_model = await import("../src/core/gl_model.js");
+const gl_model = await import("../src/core/gl_model.ts");
 const gl_mesh = await import("../src/render/gl_mesh.js");
 const { entity_t } = await import("../src/core/client/client.js");
 const { COM_AddPack } = await import("../src/core/pak.ts");

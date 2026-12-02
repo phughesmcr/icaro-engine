@@ -1,3 +1,4 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/host.c -- coordinates spawning and killing of local servers
 
 import { URL_SAFE } from "../platform/trust.ts";
@@ -46,8 +47,8 @@ import {
   Con_Init,
   Con_Printf as RealConPrintf,
 } from "./console.ts";
-import { PR_Init } from "./pr_edict.js";
-import { Mod_ClearAll, Mod_Init, R_InitTextures } from "./model.js";
+import { PR_Init } from "./pr_edict.ts";
+import { Mod_ClearAll, Mod_Init, R_InitTextures } from "./model.ts";
 import {
   NET_CanSendMessage,
   NET_GetMessage,
@@ -85,7 +86,7 @@ import {
   client_host_state,
 } from "./client_host.ts";
 import { game_client_state } from "./game_client.ts";
-import { Host_InitCommands, Host_MaybeOfferContinue } from "./host_cmd.js";
+import { Host_InitCommands, Host_MaybeOfferContinue } from "./host_cmd.ts";
 import { host_state, host_timing } from "./host_state.ts";
 import { qcvm } from "./progs_state.ts";
 import { key_state } from "./key_state.ts";

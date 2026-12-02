@@ -222,7 +222,7 @@ export function SZ_Clear(buf: SizeBufLike): void {
   buf.cursize = 0;
 }
 
-// Host_Error lives in host.js, which installs it via COM_SetHostError.
+// Host_Error lives in host.ts, which installs it via COM_SetHostError.
 let _hostError: ((msg: string) => never) | null = null;
 
 export function COM_SetHostError(fn: ((msg: string) => never) | null): void {
@@ -231,7 +231,7 @@ export function COM_SetHostError(fn: ((msg: string) => never) | null): void {
 
 /**
  * Raises a non-fatal Host_Error via the registered hook, or throws a
- * Host_Error-shaped Error if host.js has not been loaded (unit tests).
+ * Host_Error-shaped Error if host.ts has not been loaded (unit tests).
  */
 export function COM_HostError(msg: string): never {
   if (_hostError !== null) {

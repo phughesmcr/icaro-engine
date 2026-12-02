@@ -9,7 +9,7 @@ import {
   ev_float,
   ev_function,
   ev_vector,
-} from "../src/core/pr_comp.js";
+} from "../src/core/pr_comp.ts";
 import {
   ED_Alloc,
   ED_ParseEdict,
@@ -20,8 +20,8 @@ import {
   PR_GlobalString,
   PR_GlobalStringNoContents,
   PR_LoadProgs,
-} from "../src/core/pr_edict.js";
-import { PR_SetStringsData } from "../src/core/progs.js";
+} from "../src/core/pr_edict.ts";
+import { PR_SetStringsData } from "../src/core/progs.ts";
 import { qcvm } from "../src/core/progs_state.ts";
 
 function assertEqual(actual, expected, message) {

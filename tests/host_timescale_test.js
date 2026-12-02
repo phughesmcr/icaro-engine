@@ -7,7 +7,7 @@ import {
   host_maxfps,
   HOST_NETINTERVAL,
   host_timescale,
-} from "../src/core/host.js";
+} from "../src/core/host.ts";
 import { host_timing } from "../src/core/host_state.ts";
 
 function assertNear(actual, expected, epsilon, message) {

@@ -1,4 +1,4 @@
-// host_maxfps: renderer/network isolation timing (host.js) and the partial
+// host_maxfps: renderer/network isolation timing (host.ts) and the partial
 // command prediction runs between ticks (cl_pred.js)
 
 import { CONTENTS_EMPTY, CONTENTS_SOLID } from "../src/core/bspfile.ts";
@@ -11,7 +11,7 @@ import {
   HOST_NETINTERVAL,
   HOST_NETTICK_SLACK,
   Host_NetTickTime,
-} from "../src/core/host.js";
+} from "../src/core/host.ts";
 import {
   CL_AccumulateCmd,
   cl_yawspeed,
@@ -57,7 +57,7 @@ function frameTimes(hz, jitter, seconds) {
   return out;
 }
 
-// Runs the network tick the way host.js _Host_NetFrame does
+// Runs the network tick the way host.ts _Host_NetFrame does
 function runTicks(times) {
   let accum = 0;
   let total = 0;

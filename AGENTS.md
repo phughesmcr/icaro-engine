@@ -113,7 +113,7 @@ QuakeWorld-style client prediction.
   `THIRD_PARTY.md`). Relative imports with `.js`/`.ts`. Tests use `Deno.test`,
   throw `Error` directly, and restore cvars in `finally`.
 - **Module-export globals**: write via owning `set_*` setters; check for
-  duplicated copies across files (e.g. `host_frametime` in `host.js` and
+  duplicated copies across files (e.g. `host_frametime` in `host.ts` and
   `sv_phys.js`) and duplicated state (`glquake.js` vs `gl_rmain.js`).
 - **Import cycles**: top-level `new Class()` across cycles throws TDZ errors;
   use hoisted functions or lazy init.

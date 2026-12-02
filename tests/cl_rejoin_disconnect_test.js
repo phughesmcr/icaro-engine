@@ -9,7 +9,7 @@ await import("../src/render/gl_rsurf.js");
 const common = await import("../src/core/common.ts");
 const cmd = await import("../src/core/cmd.ts");
 const zone = await import("../src/core/zone.ts");
-const host_cmd = await import("../src/core/host_cmd.js");
+const host_cmd = await import("../src/core/host_cmd.ts");
 const { quakeGame } = await import("../src/games/quake/game.js");
 const net = await import("../src/core/net.ts");
 const { net_state } = await import("../src/core/net_state.ts");
@@ -189,7 +189,7 @@ Deno.test("rejoin: a retry that is not interrupted still connects", async () => 
   });
 });
 
-// host_cmd.js Host_Connect_f: Host_Reconnect_f (cls.signon = 0) only follows a
+// host_cmd.ts Host_Connect_f: Host_Reconnect_f (cls.signon = 0) only follows a
 // connect that connected. A given-up connect can settle while a new game runs.
 Deno.test("connect: a connect given up leaves the next game's signon", async () => {
   await withPendingDriver(async (env) => {

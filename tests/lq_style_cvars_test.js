@@ -15,7 +15,7 @@ const consolejs = await import("../src/core/console.ts");
 const { Cvar_FindVar, Cvar_Set } = await import("../src/core/cvar.ts");
 const vid = await import("../src/platform/browser/vid.js");
 const { R_ScaleDivisor, r_scale, VID_DynResFrame, vid_dynres } = await import(
-  "../src/core/vid_dynres.js"
+  "../src/core/vid_dynres.ts"
 );
 const softemu = await import("../src/render/gl_softemu.js");
 const pp = await import("../src/render/gl_postprocess.js");

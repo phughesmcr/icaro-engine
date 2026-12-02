@@ -5,7 +5,7 @@ import { con_state } from "../src/core/con_state.ts"; // QuakeSpasm-family confi
 
 // Bootstrap the client graph in its established safe import order.
 await import("../src/render/gl_rsurf.js");
-globalThis.window = { devicePixelRatio: 1 }; // gl_draw.js sizes the virtual screen from it
+globalThis.window = { devicePixelRatio: 1 }; // gl_draw.ts sizes the virtual screen from it
 
 const THREE = await import("three");
 const common = await import("../src/core/common.ts");
@@ -15,7 +15,7 @@ const consolejs = await import("../src/core/console.ts");
 const keys = await import("../src/core/keys.ts");
 const cl_input = await import("../src/core/client/cl_input.js");
 const client = await import("../src/core/client/client.js");
-const draw = await import("../src/core/gl_draw.js");
+const draw = await import("../src/core/gl_draw.ts");
 const glquake = await import("../src/render/glquake.js");
 const part = await import("../src/render/r_part.js");
 const { TR_BindClient } = await import("./render_bind.js");

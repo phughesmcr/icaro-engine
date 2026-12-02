@@ -12,7 +12,7 @@ import type {
   texture_t,
 } from "./mod_types.ts";
 
-/** Structural view of `refdef_t` (render.js); `r_refdef` satisfies it. */
+/** Structural view of `refdef_t` (render.ts); `r_refdef` satisfies it. */
 export interface RefDef {
   readonly vrect: { x: number; y: number; width: number; height: number };
   vrectScale: number;
@@ -46,7 +46,7 @@ export interface RenderFrame {
   // Clock (accessors).
   readonly time: number; // cl.time
   readonly oldtime: number; // cl.oldtime
-  readonly realtime: number; // host.js realtime (water warp)
+  readonly realtime: number; // host.ts realtime (water warp)
   readonly frametime: number; // host_frametime (sound mixing, dlight decay)
 
   // View.

@@ -12,7 +12,7 @@ const sbar = await import("../src/games/quake/sbar.js");
 const gl_screen = await import("../src/core/client/gl_screen.js");
 import { menu_state } from "../src/games/quake/menu_state.ts";
 const menu = await import("../src/games/quake/menu.js");
-const draw = await import("../src/core/gl_draw.js");
+const draw = await import("../src/core/gl_draw.ts");
 const { cl, cls } = await import("../src/core/client/client.js");
 const { sv } = await import("../src/core/server/server.ts");
 const { host_timing } = await import("../src/core/host_state.ts");

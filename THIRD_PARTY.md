@@ -107,9 +107,9 @@ rg -il 'ironwail|quakespasm|fitzquake|johnfitz' src server main.js
   (its README says "Code: GPL v2"). Source:
   [mrdoob/three-quake](https://github.com/mrdoob/three-quake).
 - **Ironwail, Andrei Drexler and its other authors.** Fixes, limits and whole
-  features: the headers of `gl_fog.js`, `gl_sky.js`, `gl_md5.js`,
+  features: the headers of `gl_fog.ts`, `gl_sky.js`, `gl_md5.js`,
   `gl_entalpha.js`, `gl_screenwarp.js`, `gl_gamma.js`, `image.ts`,
-  `pr_sprintf.js`, `default_cfg.js` and `unicode_translit.js` cite it, as do
+  `pr_sprintf.ts`, `default_cfg.js` and `unicode_translit.js` cite it, as do
   comments elsewhere. Licence:
   [GPL version 2 or later](https://github.com/andrei-drexler/ironwail/blob/3fa96fe3a2119b17c7be4f7b747ea3e7c3c455aa/Quake/gl_fog.c#L1-L23)
   (file headers;
@@ -130,13 +130,13 @@ rg -il 'ironwail|quakespasm|fitzquake|johnfitz' src server main.js
   [GPL version 2 or later](https://github.com/sezero/quakespasm/blob/13f16f2b28f288ba29a0222c28bcf1e41d60cc5a/Quake/snd_umx.c#L1-L22)
   (file header). Source:
   [sezero/quakespasm](https://github.com/sezero/quakespasm).
-- **Quakespasm-Spiked, Spike.** `gl_model.js` cites it for two features (holey
+- **Quakespasm-Spiked, Spike.** `gl_model.ts` cites it for two features (holey
   alias skins and the water visibility check), and `world.js` credits Spike for
   a fix taken by way of Ironwail. Licence:
   [GPL version 2 or later](https://github.com/Shpoike/Quakespasm/blob/4c0c55f7830715cf8670f586c7be01ebce262d23/Quake/gl_model.c#L1-L22)
   (file headers). Source:
   [Shpoike/Quakespasm](https://github.com/Shpoike/Quakespasm).
-- **DarkPlaces `sprintf`.** `pr_sprintf.js` ports Ironwail's
+- **DarkPlaces `sprintf`.** `pr_sprintf.ts` ports Ironwail's
   `PF_sprintf_internal`, which its header traces to DarkPlaces' `VM_sprintf`.
   Licence: DarkPlaces'
   [`prvm_cmds.c`](https://github.com/DarkPlacesEngine/darkplaces/blob/6d754e4372fea51fd97689231ecd2ebcbb4c9ad7/prvm_cmds.c#L1-L6)

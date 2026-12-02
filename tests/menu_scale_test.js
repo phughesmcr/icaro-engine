@@ -3,7 +3,7 @@ import { key_state } from "../src/core/key_state.ts"; // scr_menuscale: the menu
 // on the automatic UI scale.
 
 await import("../src/render/gl_rsurf.js");
-globalThis.window = { devicePixelRatio: 1 }; // gl_draw.js sizes the virtual screen from it
+globalThis.window = { devicePixelRatio: 1 }; // gl_draw.ts sizes the virtual screen from it
 
 const cmd = await import("../src/core/cmd.ts");
 const cvar = await import("../src/core/cvar.ts");
@@ -11,7 +11,7 @@ const keys = await import("../src/core/keys.ts");
 import { menu_state } from "../src/games/quake/menu_state.ts";
 const menu = await import("../src/games/quake/menu.js");
 import { TC_BindClient, TC_RestoreState, TC_SetState } from "./client_bind.js";
-const draw = await import("../src/core/gl_draw.js");
+const draw = await import("../src/core/gl_draw.ts");
 const screen = await import("../src/core/client/gl_screen.js");
 
 function assertEqual(actual, expected, message) {

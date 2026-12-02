@@ -27,7 +27,7 @@ export function Image_LoadImage(name) {
   return Image_LoadTGA(file.data.subarray(0, file.size), loadfilename);
 }
 
-// External textures (mod_brush.js Mod_LoadTextures, mod_alias.js skins,
+// External textures (mod_brush.ts Mod_LoadTextures, mod_alias.ts skins,
 // through gl_model_upload.js GL_LoadExternalTexture)
 
 /**

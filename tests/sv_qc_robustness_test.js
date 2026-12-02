@@ -18,15 +18,15 @@ import {
   OP_LOAD_V,
   OP_STATE,
   OP_STOREP_F,
-} from "../src/core/pr_comp.js";
+} from "../src/core/pr_comp.ts";
 import {
   ED_FieldAtOfs,
   ED_ParseEdict,
   ED_ParseEpair,
   PR_AllocEdicts,
-} from "../src/core/pr_edict.js";
-import { PR_ExecuteProgram } from "../src/core/pr_exec.js";
-import { PR_SetStatements, PR_SetStringsData } from "../src/core/progs.js";
+} from "../src/core/pr_edict.ts";
+import { PR_ExecuteProgram } from "../src/core/pr_exec.ts";
+import { PR_SetStatements, PR_SetStringsData } from "../src/core/progs.ts";
 import { SOLID_BBOX, ss_active, sv } from "../src/core/server/server.ts";
 import {
   MOVE_NORMAL,

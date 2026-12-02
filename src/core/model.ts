@@ -1,11 +1,12 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/gl_model.c (the model cache: Mod_Init, Mod_ClearAll,
 // Mod_LoadModel, Mod_ForName, Mod_Print; Mod_FindName, the PVS helpers and
-// what the loaders share are in mod_shared.js, which this module re-exports)
+// what the loaders share are in mod_shared.ts, which this module re-exports)
 // models.c -- model loading and caching
 // models are the only shared resource between a client and server running
 // on the same machine.
-// Split out of gl_model.js, which re-exports it. The loaders live in
-// mod_brush.js, mod_alias.js and mod_sprite.js; texture and GPU work in
+// Split out of gl_model.ts, which re-exports it. The loaders live in
+// mod_brush.ts, mod_alias.ts and mod_sprite.ts; texture and GPU work in
 // gl_model_upload.js.
 
 import { URL_SAFE } from "../platform/trust.ts";
@@ -25,9 +26,9 @@ import { Sys_Error } from "../platform/sys.ts";
 import { COM_HostError, Con_Printf } from "./common.ts";
 import { COM_LoadFile } from "./pak.ts";
 import { Cvar_RegisterVariable } from "./cvar.ts";
-import { Mod_LoadBrushModel } from "./mod_brush.js";
-import { Mod_LoadAliasModel, r_enhancedmodels } from "./mod_alias.js";
-import { Mod_LoadSpriteModel } from "./mod_sprite.js";
+import { Mod_LoadBrushModel } from "./mod_brush.ts";
+import { Mod_LoadAliasModel, r_enhancedmodels } from "./mod_alias.ts";
+import { Mod_LoadSpriteModel } from "./mod_sprite.ts";
 import { model_state } from "./model_state.ts";
 import {
   GL_CheckAnisotropy,
@@ -51,7 +52,7 @@ import {
   Mod_SetLoadClientAssets,
   Mod_SubdivideSurfaceHook,
   readString,
-} from "./mod_shared.js";
+} from "./mod_shared.ts";
 
 export {
   GL_CheckAnisotropy,
@@ -76,7 +77,7 @@ export {
 };
 
 // The renderer's ModelUploader is model_state.uploader; the loaders call it
-// through mod_shared.js
+// through mod_shared.ts
 let _modInitialized = false;
 
 /**

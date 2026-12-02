@@ -10,7 +10,7 @@ const { cl_frame, cl_world } = await import(
 );
 const { GL_ModelUploader } = await import("../src/render/gl_model_upload.js");
 const { Mod_RegisterUploader, Mod_SetLoadClientAssets } = await import(
-  "../src/core/model.js"
+  "../src/core/model.ts"
 );
 
 /** Binds cl_frame and cl_world and registers GL_ModelUploader. */

@@ -16,7 +16,7 @@ import { TC_StateTest } from "./client_bind.js";
 const net = await import("../src/core/net.ts");
 const common = await import("../src/core/common.ts");
 
-globalThis.window = { devicePixelRatio: 1 }; // gl_draw.js sizes the console from it
+globalThis.window = { devicePixelRatio: 1 }; // gl_draw.ts sizes the console from it
 cmd.Cbuf_Init();
 cmd.Cmd_Init();
 con.Con_Init();

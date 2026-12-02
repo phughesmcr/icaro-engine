@@ -137,7 +137,7 @@ async function R_WarmupRun(r, s, view, extras, generation) {
  * compiling the pipelines the level's first frames will need via
  * renderer.compileAsync(). `cl` is the RenderWorld (anything with the
  * worldmodel); `fog` is the first frame's fog, which the client has already
- * resolved (gl_fog.js Fog_FillFrame), or null to leave the scene's as is.
+ * resolved (gl_fog.ts Fog_FillFrame), or null to leave the scene's as is.
  */
 export function R_WarmupStart(cl, fog = null) {
   // a new map drops the previous one's pending plaque callback: the new

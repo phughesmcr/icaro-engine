@@ -62,7 +62,7 @@ async function consoleCommand(page, text, { closes = false } = {}) {
   await waitForConsole(page, false);
 }
 
-/** The fog density the `fog` command reports (gl_fog.js Fog_FogCommand). */
+/** The fog density the `fog` command reports (gl_fog.ts Fog_FogCommand). */
 async function fogDensity(page) {
   const text = await page.evaluate(() => globalThis.icaro.cmd("fog"));
   // The last one: the output can also hold an earlier `fog` typed into the

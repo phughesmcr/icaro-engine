@@ -305,8 +305,8 @@ export function VID_PhysicalHeight(): number {
   return Math.floor(vid.height * VID_GetPixelRatio());
 }
 
-// Overlay canvas getter registered by gl_draw.js so webxr.js / in_web.js do
-// not import gl_draw.js directly.
+// Overlay canvas getter registered by gl_draw.ts so webxr.js / in_web.js do
+// not import gl_draw.ts directly.
 let _getOverlayCanvas: () => unknown = () => null;
 
 export function VID_SetOverlayCanvasGetter(fn: () => unknown): void {

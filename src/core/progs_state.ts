@@ -4,25 +4,25 @@
 // the fields keep WinQuake's names, so the code still reads against id's C.
 //
 // One plain data object, every field initialised here in a fixed order and
-// none behind an accessor: the interpreter (pr_exec.js) and the builtins read
+// none behind an accessor: the interpreter (pr_exec.ts) and the builtins read
 // these fields on every call, so they must stay monomorphic loads. Hot loops
 // read a field into a local once, where the C reads the global.
 //
 // pr_statements and pr_strings_data are written through PR_SetStatements and
-// PR_SetStringsData (progs.js), which keep pr_code and pr_strings_size in step
+// PR_SetStringsData (progs.ts), which keep pr_code and pr_strings_size in step
 // with them. Every other field is written directly.
 //
 // The last three fields are call slots, not C state: pr_edict.c functions
 // that pr_exec.c calls on its trace and error paths. PR_Init fills them, so
-// pr_exec.js need not import pr_edict.js, which imports it.
+// pr_exec.ts need not import pr_edict.ts, which imports it.
 
 import type {
   ddef_t,
   dfunction_t,
   dprograms_t,
   dstatement_t,
-} from "./pr_comp.js";
-import type { edict_t, EdictFieldAccessor } from "./progs.js";
+} from "./pr_comp.ts";
+import type { edict_t, EdictFieldAccessor } from "./progs.ts";
 
 /** A QuakeC builtin: reads its parms from, and returns into, pr_globals. */
 export type builtin_t = () => void;
@@ -66,7 +66,7 @@ export interface qcvm_t {
   pr_crc: number;
   /**
    * Offset of the PR_SetTempString ring in pr_strings_data (Ironwail's
-   * pr_string_temp buffers; see progs.js).
+   * pr_string_temp buffers; see progs.ts).
    */
   pr_string_temp_ofs: number;
   pr_builtins: builtin_t[] | null;
@@ -83,7 +83,7 @@ export interface qcvm_t {
   pr_effects_mask: number;
   /**
    * pr_edict.c PR_GlobalString, for pr_exec.c's PR_PrintStatement (trace and
-   * run-time errors). pr_exec.js doesn't import pr_edict.js, which imports
+   * run-time errors). pr_exec.ts doesn't import pr_edict.ts, which imports
    * it; set by PR_Init.
    */
   PR_GlobalString: (ofs: number) => string;
@@ -97,7 +97,7 @@ export interface qcvm_t {
 }
 
 function PR_NotInitialised(): never {
-  throw new Error("pr_edict.js: PR_Init has not run");
+  throw new Error("pr_edict.ts: PR_Init has not run");
 }
 
 /** The QuakeC VM (Ironwail's qcvm; WinQuake's progs.h globals). */

@@ -1,5 +1,5 @@
-// A ClientHost (src/core/client_host.ts) for tests that run host.js,
-// host_cmd.js and cmd.ts against the engine client without Host_Init: the
+// A ClientHost (src/core/client_host.ts) for tests that run host.ts,
+// host_cmd.ts and cmd.ts against the engine client without Host_Init: the
 // client's cls and cl, with every call a no-op. A test passes the client
 // calls it exercises (CL_SendCmd, CL_EstablishConnection, ...) in
 // `overrides`, as cl_main.js and cl_demo.js registered them at load before

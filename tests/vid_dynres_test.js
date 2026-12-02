@@ -1,7 +1,7 @@
-// Dynamic resolution controller (src/vid_dynres.js), driven with synthetic
+// Dynamic resolution controller (src/vid_dynres.ts), driven with synthetic
 // frame times: no renderer, no browser.
 
-// vid.js alone hits a pre-existing import cycle (render.js vrect_t TDZ)
+// vid.js alone hits a pre-existing import cycle (render.ts vrect_t TDZ)
 await import("../src/render/gl_rsurf.js");
 const {
   DynRes_Expected,
@@ -11,7 +11,7 @@ const {
   DYNRES_STEPS,
   DYNRES_UP_DELAY,
   DYNRES_UP_DELAY_MAX,
-} = await import("../src/core/vid_dynres.js");
+} = await import("../src/core/vid_dynres.ts");
 const { vid_state } = await import("../src/platform/vid_state.ts");
 
 /**
@@ -175,7 +175,7 @@ Deno.test("a reset keeps the level, the back-off and the refresh interval", () =
 
 const { VID_SetTestRenderer } = await import("../src/platform/browser/vid.js");
 const { VID_DynResFrame, dynres_state, vid_dynres } = await import(
-  "../src/core/vid_dynres.js"
+  "../src/core/vid_dynres.ts"
 );
 
 /** A renderer stub that records setPixelRatio, with a DPR 2 window. */

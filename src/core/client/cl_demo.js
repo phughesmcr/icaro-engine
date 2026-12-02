@@ -12,7 +12,7 @@ import { Cmd_Argc, Cmd_Argv, Cmd_ExecuteString, src_command } from "../cmd.ts";
 import { svc_disconnect, svc_nop } from "../protocol_defs.ts";
 import { VectorCopy } from "../mathlib.ts";
 import { ca_connected, ca_disconnected, cl, cls, SIGNONS } from "./client.js";
-import { Host_Error } from "../host.js";
+import { Host_Error } from "../host.ts";
 import { NET_GetMessage } from "../net_main.ts";
 import { COM_EnsureFile, COM_FindFile } from "../pak.ts";
 import { UD_KeepDemo } from "../../platform/storage_port.ts";

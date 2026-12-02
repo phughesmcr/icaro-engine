@@ -8,7 +8,7 @@ const gl_rmain = await import("../src/render/gl_rmain.js");
 const { cl } = await import("../src/core/client/client.js");
 const gl_materials = await import("../src/render/gl_materials.ts");
 const THREE = await import("three");
-const { SURF_DRAWWATER } = await import("../src/core/gl_model.js");
+const { SURF_DRAWWATER } = await import("../src/core/gl_model.ts");
 const { TR_BindClient } = await import("./render_bind.js");
 TR_BindClient();
 
@@ -757,7 +757,7 @@ Deno.test("R_WorldSurfaceGeometry matches DrawGLPoly", () => {
 // gl_rsurf.c DrawGLWaterPoly reads realtime each frame; R_DrawWorld feeds it
 // to the TSL uniform.
 Deno.test("R_DrawWorld advances the underwater warp time from realtime", async () => {
-  const host = await import("../src/core/host.js");
+  const host = await import("../src/core/host.ts");
   const oldWorldmodel = cl.worldmodel;
   const oldWorldentity = r_state.r_worldentity;
   const oldValue = gl_materials.GL_GetWaterWarpTime();

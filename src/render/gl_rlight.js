@@ -10,7 +10,7 @@ import {
 import { dlight_t, MAX_DLIGHTS, MAX_LIGHTSTYLES } from "../core/engine_defs.ts";
 import { d_lightstylevalue, gl_flashblend, MAXLIGHTMAPS } from "./glquake.js";
 import { GL_CreateDlightCoronaMaterial } from "./gl_materials.ts";
-import { r_origin } from "../core/render.js";
+import { r_origin } from "../core/render.ts";
 import { r_state } from "./r_state.ts";
 import { r_bound } from "../core/r_bind.ts";
 

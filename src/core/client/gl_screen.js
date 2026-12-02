@@ -32,7 +32,7 @@ import {
   Draw_TileClear,
   GL_Set2D,
   scr_conalpha,
-} from "../gl_draw.js";
+} from "../gl_draw.ts";
 import {
   Cvar_RegisterVariable,
   Cvar_Set,
@@ -48,7 +48,7 @@ import {
   Key_ModalYes,
   Key_SetExternals,
 } from "../keys.ts";
-import { host_timescale } from "../host.js";
+import { host_timescale } from "../host.ts";
 import {
   GL_ContextLoss_Init,
   GL_ContextLost,
@@ -59,7 +59,7 @@ import {
   cl_gun_fovscale,
   r_refdef as _r_refdef,
   r_waterwarp,
-} from "../render.js";
+} from "../render.ts";
 import { S_StopAllSounds } from "../snd_dma.ts";
 import { cl, cls } from "./client.js";
 import { V_RenderView, V_UpdatePalette } from "./view.js";

@@ -3,7 +3,7 @@
 
 await import("../src/render/gl_rsurf.js"); // bootstraps the renderer's import cycle
 
-const draw = await import("../src/core/gl_draw.js");
+const draw = await import("../src/core/gl_draw.ts");
 
 Deno.test("Draw_Fill sets the palette colour and follows in-place palette changes", () => {
   const styles = [];

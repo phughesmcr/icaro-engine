@@ -1,4 +1,4 @@
-// Tests for src/gl_fog.js (Ironwail gl_fog.c): worldspawn parsing, the fog
+// Tests for src/gl_fog.ts (Ironwail gl_fog.c): worldspawn parsing, the fog
 // command's argument forms, fades and the per-frame Three.js fog.
 
 import * as common from "../src/core/common.ts";
@@ -17,7 +17,7 @@ import {
   Fog_SetClock,
   r_skyfog,
   Sky_ParseSkyfog,
-} from "../src/core/gl_fog.js";
+} from "../src/core/gl_fog.ts";
 import { GL_GetSkyFog } from "../src/render/gl_materials.ts";
 
 // Bootstrap the renderer's circular module graph in its safe order.

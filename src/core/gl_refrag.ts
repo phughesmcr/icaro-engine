@@ -1,3 +1,4 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/gl_refrag.c -- entity fragment functions
 
 import { CONTENTS_SOLID } from "./bspfile.ts";

@@ -1,8 +1,8 @@
 import { CONTENTS_EMPTY } from "../src/core/bspfile.ts";
 import { PR_InitBuiltins } from "../src/core/server/pr_cmds.js";
-import { OFS_PARM0, OFS_RETURN } from "../src/core/pr_comp.js";
-import { PR_AllocEdicts } from "../src/core/pr_edict.js";
-import "../src/core/progs.js";
+import { OFS_PARM0, OFS_RETURN } from "../src/core/pr_comp.ts";
+import { PR_AllocEdicts } from "../src/core/pr_edict.ts";
+import "../src/core/progs.ts";
 import {
   MOVETYPE_PUSH,
   SOLID_BBOX,

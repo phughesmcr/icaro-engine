@@ -16,15 +16,15 @@ await import("../src/core/pak.ts");
 const cmd = await import("../src/core/cmd.ts");
 const cvar = await import("../src/core/cvar.ts");
 const zone = await import("../src/core/zone.ts");
-await import("../src/core/host.js");
-const host_cmd = await import("../src/core/host_cmd.js");
+await import("../src/core/host.ts");
+const host_cmd = await import("../src/core/host_cmd.ts");
 const { quakeGame } = await import("../src/games/quake/game.js");
-const pr_edict = await import("../src/core/pr_edict.js");
-const progs = await import("../src/core/progs.js");
+const pr_edict = await import("../src/core/pr_edict.ts");
+const progs = await import("../src/core/progs.ts");
 const sv_main = await import("../src/core/server/sv_main.js");
 const sv_phys = await import("../src/core/server/sv_phys.js");
 const sv_user = await import("../src/core/server/sv_user.js");
-const gl_model = await import("../src/core/gl_model.js");
+const gl_model = await import("../src/core/gl_model.ts");
 const server = await import("../src/core/server/server.ts");
 const client = await import("../src/core/client/client.js");
 const net = await import("../src/core/net.ts");
@@ -228,7 +228,7 @@ Deno.test("the host can still kick a guest from the console", async () => {
 
 Deno.test("a guest can't pause; the loopback player can", async () => {
   await setup();
-  // host.js registers pausable in Host_InitLocal, which this test skips
+  // host.ts registers pausable in Host_InitLocal, which this test skips
   if (cvar.Cvar_FindVar("pausable") === null) {
     cvar.Cvar_RegisterVariable(new cvar.cvar_t("pausable", "1"));
   }

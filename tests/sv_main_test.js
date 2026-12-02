@@ -3,7 +3,7 @@ import {
   sizebuf_t,
   SZ_Alloc,
 } from "../src/core/common.ts";
-import { edict_t, PR_SetStringsData } from "../src/core/progs.js";
+import { edict_t, PR_SetStringsData } from "../src/core/progs.ts";
 import {
   DEFAULT_VIEWHEIGHT,
   SU_ITEMS,
@@ -13,7 +13,7 @@ import {
 } from "../src/games/quake/protocol.js";
 import { client_t, sv, svs } from "../src/core/server/server.ts";
 import { net_state } from "../src/core/net_state.ts";
-import { GetEdictFieldValue } from "../src/core/pr_edict.js";
+import { GetEdictFieldValue } from "../src/core/pr_edict.ts";
 import "../src/core/server/sv_phys.js";
 import {
   SV_DropClient,

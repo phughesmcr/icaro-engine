@@ -3,11 +3,11 @@
 
 import { host_timing } from "../src/core/host_state.ts";
 await import("../src/render/gl_rsurf.js");
-globalThis.window = { devicePixelRatio: 1 }; // gl_draw.js sizes the virtual screen from it
+globalThis.window = { devicePixelRatio: 1 }; // gl_draw.ts sizes the virtual screen from it
 
 import { scr_state } from "../src/core/client/scr_state.ts";
 const scr = await import("../src/core/client/gl_screen.js");
-const host = await import("../src/core/host.js");
+const host = await import("../src/core/host.ts");
 const { client_static_t, cl } = await import("../src/core/client/client.js");
 import { TC_RestoreState, TC_SetState } from "./client_bind.js";
 const cmd = await import("../src/core/cmd.ts");
@@ -32,7 +32,7 @@ Deno.test("the console slides at the same speed at any host_timescale", () => {
   const savedScale = host.host_timescale.value;
   const savedFrametime = host_timing.host_frametime;
   try {
-    // host_frametime is real time * host_timescale (host.js _Host_FilterTime)
+    // host_frametime is real time * host_timescale (host.ts _Host_FilterTime)
     for (const timescale of [0, 0.5, 2]) {
       // No world: the console is forced fully down
       cl.worldmodel = null;

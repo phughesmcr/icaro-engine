@@ -10,7 +10,7 @@ import {
 } from "../engine_defs.ts";
 import { packet_entities_t, PE_UPDATE_BACKUP } from "../protocol_defs.ts";
 import { sizebuf_t } from "../common.ts";
-import type { edict_t } from "../progs.js";
+import type { edict_t } from "../progs.ts";
 import type { model_t } from "../mod_types.ts";
 import type { qsocket_t } from "../net.ts";
 import "./progdefs.js"; // the QuakeC field layout (pr_profile)
@@ -206,7 +206,7 @@ export class client_t {
     this.localtime = 0; // server time of last message (for PF_MSEC)
 
     // Flood protection, from QW's client_t (QW/server/server.h) and its name
-    // spam check (QW/server/sv_main.c SV_ExtractFromUserinfo). host_cmd.js
+    // spam check (QW/server/sv_main.c SV_ExtractFromUserinfo). host_cmd.ts
     // Host_ChatFlooded, Host_NameFlooded and Host_ColorFlooded use them.
     this.whensaid = new Float64Array(10); // realtime of recent chat lines
     this.whensaidhead = 0;
@@ -300,7 +300,7 @@ export const SPAWNFLAG_NOT_HARD = 1024;
 export const SPAWNFLAG_NOT_DEATHMATCH = 2048;
 
 // Extern cvars. C defines them in host.c and extern's them in server.h; they
-// live here so the server modules needn't import host.js, which registers
+// live here so the server modules needn't import host.ts, which registers
 // them (Host_InitLocal) and re-exports them under the same names.
 
 export const fraglimit = new cvar_t("fraglimit", "0", false, true);

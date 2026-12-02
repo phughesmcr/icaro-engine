@@ -116,8 +116,8 @@ Deno.test("the dedicated server's import graph has no client module", () => {
   // The walk itself works: it reaches the host and the server
   for (
     const f of [
-      "src/core/host.js",
-      "src/core/host_cmd.js",
+      "src/core/host.ts",
+      "src/core/host_cmd.ts",
       "src/core/server/sv_main.js",
       "src/core/server/world.js",
       "src/games/quake/game.js",
@@ -166,9 +166,9 @@ Deno.test("the dedicated server graph check catches an injected client import", 
     ],
     // a dynamic import() deep in the host, reached through the walk
     [
-      "src/core/host.js",
+      "src/core/host.ts",
       'export const v = () => import("./client/view.js");',
-      "src/core/host.js -> src/core/client/view.js",
+      "src/core/host.ts -> src/core/client/view.js",
     ],
   ];
   for (const [file, extra, tail] of controls) {

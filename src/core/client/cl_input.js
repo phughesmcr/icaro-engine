@@ -482,7 +482,7 @@ export function CL_BaseMove(cmd) {
 /**
  * Ironwail CL_AccumulateCmd (Spike: split from CL_SendCmd): turns the view
  * on a render frame that runs no network tick, so mouse look follows every
- * frame (host.js _Host_NetFrame). A tick frame turns it in CL_SendCmd.
+ * frame (host.ts _Host_NetFrame). A tick frame turns it in CL_SendCmd.
  *
  * Ironwail adds IN_Move's moves to cl.pendingcmd, which CL_SendCmd sends.
  * Here CL_SendCmd is unchanged and samples the sticks and touch joystick
@@ -490,7 +490,7 @@ export function CL_BaseMove(cmd) {
  * Ironwail does would multiply stick speed by the frames per tick. Mouse
  * motion that moves rather than turns (+strafe, lookstrafe, or no +mlook)
  * can't be told apart from those, so then nothing turns until the tick:
- * CL_SendCmd gets the whole mouse delta, as in WinQuake, and host.js gives
+ * CL_SendCmd gets the whole mouse delta, as in WinQuake, and host.ts gives
  * it the time since the view last turned for keyboard and stick turning.
  *
  * Returns true if the view turned.

@@ -5,7 +5,7 @@ import { TD_Mount } from "./test_data.js";
 
 await import("../src/render/gl_rsurf.js");
 
-const draw = await import("../src/core/gl_draw.js");
+const draw = await import("../src/core/gl_draw.ts");
 const pak = await import("../src/core/pak.ts");
 const wad = await import("../src/core/wad.ts");
 

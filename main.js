@@ -12,7 +12,7 @@ import {
   Host_Init,
   host_maxfps,
   Host_SetConfigDoneCallback,
-} from "./src/core/host.js";
+} from "./src/core/host.ts";
 import { CL_Host_Register } from "./src/core/client/cl_host.js";
 import { quakeGame } from "./src/games/quake/game.js";
 import { quakeClientGame } from "./src/games/quake/cl_game.js";
@@ -49,7 +49,7 @@ import {
 import {
   Draw_CachePicFromPNG,
   Draw_GetOverlayCanvas,
-} from "./src/core/gl_draw.js";
+} from "./src/core/gl_draw.ts";
 import "./src/platform/browser/gl_contextloss.js";
 import { isXRActive, XR_Init } from "./src/platform/browser/webxr.js";
 import {

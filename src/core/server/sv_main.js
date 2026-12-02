@@ -175,7 +175,7 @@ import { server_context } from "../server_context.ts";
 import { SV_ClearDatagramMarks, SV_CopyServerDatagram } from "./sv_send.ts";
 import { COM_LoadFile } from "../pak.ts";
 import { DotProduct, VectorAdd, VectorCopy } from "../mathlib.ts";
-import { Mod_ForName, Mod_LeafPVS } from "../model.js";
+import { Mod_ForName, Mod_LeafPVS } from "../model.ts";
 import {
   ED_ClearEdict,
   ED_LoadFromFile,
@@ -186,7 +186,7 @@ import {
   pr_extfields,
   PR_LoadProgs,
   PR_SetDeathmatch,
-} from "../pr_edict.js";
+} from "../pr_edict.ts";
 import {
   EDICT_NUM,
   EDICT_TO_PROG,
@@ -194,7 +194,7 @@ import {
   NEXT_EDICT,
   PR_GetString,
   PROG_TO_EDICT,
-} from "../progs.js";
+} from "../progs.ts";
 import { SV_ClearWorld } from "./world.js";
 import {
   sv_accelerate,
@@ -209,7 +209,7 @@ import {
   SV_Physics,
   sv_stopspeed,
 } from "./sv_phys.js";
-import { PR_ExecuteProgram } from "../pr_exec.js";
+import { PR_ExecuteProgram } from "../pr_exec.ts";
 import { sv_altnoclip, SV_SetIdealPitch } from "./sv_user.js";
 import { host_state, host_timing } from "../host_state.ts";
 import { qcvm } from "../progs_state.ts";
@@ -226,7 +226,7 @@ export {
 // Module-level state
 
 // The edicts SV_SpawnServer allocates up front; more are added on demand
-// (progs.js ED_GrowEdicts). Not in C, which allocates sv.max_edicts.
+// (progs.ts ED_GrowEdicts). Not in C, which allocates sv.max_edicts.
 const SV_INITIAL_EDICTS = 1024;
 
 const localmodels = new Array(MAX_MODELS);
@@ -291,7 +291,7 @@ R_SetDebugServerHooks({
   SV_FatPVS,
 });
 
-// pr_edict.js ED_LoadFromFile reserves signon space through server_context
+// pr_edict.ts ED_LoadFromFile reserves signon space through server_context
 server_context.SV_ReserveSignonSpace = SV_ReserveSignonSpace;
 
 // sv_user.js SV_RunClients drops a client through server_context
@@ -2131,7 +2131,7 @@ export function SV_SpawnServer(server) {
   // clear the server struct
   Object.assign(sv, new (sv.constructor)());
 
-  // Ensure progs.js has references to the canonical server objects
+  // Ensure progs.ts has references to the canonical server objects
   server_context.sv = sv;
   server_context.svs = svs;
 
@@ -2150,7 +2150,7 @@ export function SV_SpawnServer(server) {
 
   // Allocate edicts array using entityfields from loaded progs. Unlike C,
   // only the first SV_INITIAL_EDICTS: EDICT_NUM and ED_Alloc grow the
-  // array up to sv.max_edicts (progs.js ED_GrowEdicts).
+  // array up to sv.max_edicts (progs.ts ED_GrowEdicts).
   const entityfields = qcvm.progs ? qcvm.progs.entityfields : 105; // 105 is default for standard Quake
   sv.edicts = PR_AllocEdicts(
     Math.min(SV_INITIAL_EDICTS, sv.max_edicts),

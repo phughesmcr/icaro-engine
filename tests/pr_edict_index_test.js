@@ -2,9 +2,9 @@ import {
   ED_FindField,
   ED_FindFunction,
   ED_FindGlobal,
-} from "../src/core/pr_edict.js";
-import * as pr from "../src/core/progs.js";
-import { ddef_t, dfunction_t, dprograms_t } from "../src/core/pr_comp.js";
+} from "../src/core/pr_edict.ts";
+import * as pr from "../src/core/progs.ts";
+import { ddef_t, dfunction_t, dprograms_t } from "../src/core/pr_comp.ts";
 import { qcvm } from "../src/core/progs_state.ts";
 
 // String table: "\0alpha\0beta\0alpha\0"

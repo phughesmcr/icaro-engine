@@ -11,7 +11,7 @@ const {
   cl_static_entities,
   cl_visedicts,
 } = await import("../src/core/client/client.js");
-const { SPR_SINGLE } = await import("../src/core/gl_model.js");
+const { SPR_SINGLE } = await import("../src/core/gl_model.ts");
 const { TR_BindClient, cl_world } = await import("./render_bind.js");
 TR_BindClient();
 

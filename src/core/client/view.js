@@ -27,8 +27,8 @@ import {
   VectorNormalize,
   VectorSubtract,
 } from "../mathlib.ts";
-import { sv } from "../host.js";
-import { r_refdef } from "../render.js";
+import { sv } from "../host.ts";
+import { r_refdef } from "../render.ts";
 import {
   cl,
   cl_entities,
@@ -40,7 +40,7 @@ import {
   NUM_CSHIFTS,
 } from "./client.js";
 import { cl_forwardspeed } from "./cl_shared.js";
-import { Fog_FillFrame } from "../gl_fog.js";
+import { Fog_FillFrame } from "../gl_fog.ts";
 import { con_state } from "../con_state.ts";
 import { scr_viewsize } from "./scr_state.ts";
 import { game_client_state } from "../game_client.ts";
@@ -167,7 +167,7 @@ let v_dmg_time = 0;
 let v_dmg_roll = 0;
 let v_dmg_pitch = 0;
 
-// r_refdef is imported from render.js (the canonical source)
+// r_refdef is imported from render.ts (the canonical source)
 // Re-export for backwards compat with modules that import from view.js
 export { r_refdef };
 

@@ -97,7 +97,7 @@ RTCLobby_SetTimeouts({
 
 const LOBBY_URL = "ws://lobby.test/lobby";
 
-// The exit rules RTCLobby_HostRoom resets; host.js registers them in a page
+// The exit rules RTCLobby_HostRoom resets; host.ts registers them in a page
 for (const name of ["noexit", "samelevel"]) {
   if (Cvar_FindVar(name) === null) Cvar_RegisterVariable(new cvar_t(name, "0"));
 }

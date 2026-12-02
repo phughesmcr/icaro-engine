@@ -1,8 +1,9 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/gl_model.c (ALIAS MODELS), with Mod_SetExtraFlags
 // and the MD5 replacement lookup from QuakeSpasm/Ironwail gl_model.c
 // Parses a .mdl into an aliashdr_t. Skins, display lists and MD5 meshes are
 // made through gl_model_upload.js; this module does not import three.
-// Split out of gl_model.js, which re-exports its public names.
+// Split out of gl_model.ts, which re-exports its public names.
 
 import {
   ALIAS_BASE_SIZE_RATIO,
@@ -32,7 +33,7 @@ import {
   Mod_LoadMD5MeshModelHook,
   Mod_MakeAliasModelDisplayListsHook,
   readString,
-} from "./mod_shared.js";
+} from "./mod_shared.ts";
 import { Sys_Error } from "../platform/sys.ts";
 import { COM_StripExtension, Con_DPrintf, Con_Printf } from "./common.ts";
 import { COM_EnsureFile, COM_FileExists, COM_FindFile } from "./pak.ts";

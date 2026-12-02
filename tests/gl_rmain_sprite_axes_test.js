@@ -2,8 +2,8 @@
 await import("../src/render/gl_rsurf.js");
 
 const gl_rmain = await import("../src/render/gl_rmain.js");
-const gl_model = await import("../src/core/gl_model.js");
-const { r_origin, vpn, vright, vup } = await import("../src/core/render.js");
+const gl_model = await import("../src/core/gl_model.ts");
+const { r_origin, vpn, vright, vup } = await import("../src/core/render.ts");
 
 function assertNear(actual, expected, message, epsilon = 1e-5) {
   if (

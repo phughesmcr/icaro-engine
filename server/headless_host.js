@@ -36,7 +36,7 @@
 //
 // Waiting for a level: the map, changelevel, load and connect commands fetch
 // a file that isn't mounted yet with COM_EnsureFile and re-issue themselves
-// when the promise resolves (host_cmd.js, cl_parse.js). A file in the mounted
+// when the promise resolves (host_cmd.ts, cl_parse.js). A file in the mounted
 // pak is found at once, so such a map signs on within a few frames, but the
 // caller must still yield to the event loop between frames while a level
 // loads, or those promises never run. headless_map and headless_wait_signon
@@ -59,12 +59,12 @@ import {
   COM_FetchPak,
   COM_SetLooseFileBasePaths,
 } from "../src/core/pak.ts";
-import { Host_Frame, Host_Init } from "../src/core/host.js";
+import { Host_Frame, Host_Init } from "../src/core/host.ts";
 import { CL_Host_Register } from "../src/core/client/cl_host.js";
 import { quakeGame } from "../src/games/quake/game.js";
 import { quakeClientGame } from "../src/games/quake/cl_game.js";
 import { Cbuf_AddText } from "../src/core/cmd.ts";
-import { Mod_SetLoadClientAssets } from "../src/core/model.js";
+import { Mod_SetLoadClientAssets } from "../src/core/model.ts";
 import { cls, SIGNONS } from "../src/core/client/client.js";
 import {
   d_8to24table,

@@ -13,8 +13,8 @@ import {
   OFS_PARM3,
   OFS_PARM4,
   OFS_RETURN,
-} from "../src/core/pr_comp.js";
-import { PR_AllocEdicts } from "../src/core/pr_edict.js";
+} from "../src/core/pr_comp.ts";
+import { PR_AllocEdicts } from "../src/core/pr_edict.ts";
 import {
   EDICT_NUM,
   NUM_FOR_EDICT,
@@ -22,7 +22,7 @@ import {
   PR_SetStringsData,
   STRINGTEMP_BUFFERS,
   STRINGTEMP_LENGTH,
-} from "../src/core/progs.js";
+} from "../src/core/progs.ts";
 import { MAX_LIGHTSTYLES } from "../src/games/quake/quakedef.js";
 import {
   MOVETYPE_PUSH,

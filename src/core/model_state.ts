@@ -1,8 +1,8 @@
 // The model-loading globals gl_model.c defines (loadmodel) and the texture
 // globals gl_rmain.c and gl_warp.c keep for it (r_notexture_mip and the two
 // sky layers). In C each is a plain global; here they are the fields of one
-// object the model loader (model.js, mod_shared.js, mod_brush.js,
-// mod_alias.js) owns, under the C names, so the code still reads against the
+// object the model loader (model.ts, mod_shared.ts, mod_brush.ts,
+// mod_alias.ts) owns, under the C names, so the code still reads against the
 // reference. mod_numknown is gl_model.c's; uploader is web-only.
 //
 // This module imports only types, so the loaders and the renderer can import
@@ -26,7 +26,7 @@ export interface model_state_t {
   solidskytexture: GpuTexture | null;
   /** the sky's front, alpha-blended layer (R_InitSky) */
   alphaskytexture: GpuTexture | null;
-  /** models in mod_known (mod_shared.js) in use; Mod_FindName adds them */
+  /** models in mod_known (mod_shared.ts) in use; Mod_FindName adds them */
   mod_numknown: number;
   /**
    * Web-only: the renderer's ModelUploader (docs/engine-interfaces.md 2.2),

@@ -17,7 +17,7 @@ import {
   Mod_ForName,
   Mod_Init,
   R_InitTextures,
-} from "../../src/core/gl_model.js";
+} from "../../src/core/gl_model.ts";
 import {
   GD_BENCH_MAPS,
   GD_ID1_DIR,

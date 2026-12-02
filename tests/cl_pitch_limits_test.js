@@ -10,7 +10,7 @@ await import("../src/render/gl_rsurf.js");
 const cmd = await import("../src/core/cmd.ts");
 const cvar = await import("../src/core/cvar.ts");
 const keys = await import("../src/core/keys.ts");
-await import("../src/core/host.js");
+await import("../src/core/host.ts");
 const cl_input = await import("../src/core/client/cl_input.js");
 const input = await import("../src/platform/browser/in_web.js");
 const { cl } = await import("../src/core/client/client.js");

@@ -10,7 +10,7 @@ const { GD_MAPS } = await import("../server/game_data.js");
 const { TD_Mount } = await import("./test_data.js");
 const { COM_InitArgv } = await import("../src/core/common.ts");
 const { Memory_Init } = await import("../src/core/zone.ts");
-const { Mod_Init, Mod_ForName } = await import("../src/core/gl_model.js");
+const { Mod_Init, Mod_ForName } = await import("../src/core/gl_model.ts");
 const { cls, ca_dedicated } = await import("../src/core/client/client.js");
 
 function assert(cond, message) {

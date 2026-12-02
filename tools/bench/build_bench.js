@@ -22,7 +22,7 @@ import {
   Mod_ForName,
   Mod_Init,
   R_InitTextures,
-} from "../../src/core/gl_model.js";
+} from "../../src/core/gl_model.ts";
 import {
   GD_BASE_DIR,
   GD_BENCH_MAPS,
@@ -82,7 +82,7 @@ const { cl_frame, cl_world } = await import(
 const { GL_ModelUploader } = await import(
   "../../src/render/gl_model_upload.js"
 );
-const { Mod_RegisterUploader } = await import("../../src/core/model.js");
+const { Mod_RegisterUploader } = await import("../../src/core/model.ts");
 R_BindScene(cl_frame, cl_world);
 Mod_RegisterUploader(GL_ModelUploader);
 
