@@ -84,8 +84,6 @@ const renderer: Renderer = {
     // the renderer cvars and commands, and builds the scene and camera.
     R_Init();
   },
-  // @ts-expect-error: self-expiring, until 5T17 types gl_model_upload.ts (its
-  // loadTexture returns a DataTexture, not the GpuTexture brand)
   models: GL_ModelUploader,
   session,
   particles,
