@@ -109,6 +109,24 @@ import {
   key_message,
 } from "../platform/input_port.ts";
 import { key_state } from "./key_state.ts";
+import {
+  CMDLINES,
+  Key_KeynumToString,
+  key_lines,
+  Key_LineString,
+  Key_StringToKeynum,
+  keybindings,
+  MAXCMDLINE,
+} from "./key_tables.js";
+
+export {
+  Key_KeynumToString,
+  key_lines,
+  Key_LineString,
+  Key_StringToKeynum,
+  keybindings,
+  MAXCMDLINE,
+};
 import { game_client_state } from "./game_client.ts";
 import { con_state } from "./con_state.ts";
 
@@ -206,15 +224,6 @@ export {
 
 // KEY STATE
 
-export const MAXCMDLINE = 256;
-const CMDLINES = 32;
-
-// key_lines[CMDLINES][MAXCMDLINE]
-export const key_lines = [];
-for (let i = 0; i < CMDLINES; i++) {
-  key_lines[i] = new Array(MAXCMDLINE).fill(0);
-}
-
 // key_linepos, shift_down, key_lastpress, key_insert, edit_line,
 // history_line, key_dest and key_count are key_state's (key_state.ts)
 
@@ -254,116 +263,11 @@ function Key_EndModal(yes) {
   callback(yes);
 }
 
-export const keybindings = new Array(256).fill(null);
 const consolekeys = new Array(256).fill(false);
 const menubound = new Array(256).fill(false);
 const keyshift = new Array(256).fill(0);
 export const key_repeats = new Array(256).fill(0);
 const keydown = new Array(256).fill(false);
-
-// KEYNAME TABLE
-
-const keynames = [
-  { name: "TAB", keynum: K_TAB },
-  { name: "ENTER", keynum: K_ENTER },
-  { name: "ESCAPE", keynum: K_ESCAPE },
-  { name: "SPACE", keynum: K_SPACE },
-  { name: "BACKSPACE", keynum: K_BACKSPACE },
-  { name: "UPARROW", keynum: K_UPARROW },
-  { name: "DOWNARROW", keynum: K_DOWNARROW },
-  { name: "LEFTARROW", keynum: K_LEFTARROW },
-  { name: "RIGHTARROW", keynum: K_RIGHTARROW },
-
-  { name: "ALT", keynum: K_ALT },
-  { name: "CTRL", keynum: K_CTRL },
-  { name: "SHIFT", keynum: K_SHIFT },
-
-  { name: "F1", keynum: K_F1 },
-  { name: "F2", keynum: K_F2 },
-  { name: "F3", keynum: K_F3 },
-  { name: "F4", keynum: K_F4 },
-  { name: "F5", keynum: K_F5 },
-  { name: "F6", keynum: K_F6 },
-  { name: "F7", keynum: K_F7 },
-  { name: "F8", keynum: K_F8 },
-  { name: "F9", keynum: K_F9 },
-  { name: "F10", keynum: K_F10 },
-  { name: "F11", keynum: K_F11 },
-  { name: "F12", keynum: K_F12 },
-
-  { name: "INS", keynum: K_INS },
-  { name: "DEL", keynum: K_DEL },
-  { name: "PGDN", keynum: K_PGDN },
-  { name: "PGUP", keynum: K_PGUP },
-  { name: "HOME", keynum: K_HOME },
-  { name: "END", keynum: K_END },
-
-  { name: "MOUSE1", keynum: K_MOUSE1 },
-  { name: "MOUSE2", keynum: K_MOUSE2 },
-  { name: "MOUSE3", keynum: K_MOUSE3 },
-  { name: "MOUSE4", keynum: K_MOUSE4 }, // QuakeSpasm
-  { name: "MOUSE5", keynum: K_MOUSE5 }, // QuakeSpasm
-
-  { name: "PRINTSCREEN", keynum: K_PRINTSCREEN }, // Ironwail
-
-  { name: "JOY1", keynum: K_JOY1 },
-  { name: "JOY2", keynum: K_JOY2 },
-  { name: "JOY3", keynum: K_JOY3 },
-  { name: "JOY4", keynum: K_JOY4 },
-
-  { name: "AUX1", keynum: K_AUX1 },
-  { name: "AUX2", keynum: K_AUX2 },
-  { name: "AUX3", keynum: K_AUX3 },
-  { name: "AUX4", keynum: K_AUX4 },
-  { name: "AUX5", keynum: K_AUX5 },
-  { name: "AUX6", keynum: K_AUX6 },
-  { name: "AUX7", keynum: K_AUX7 },
-  { name: "AUX8", keynum: K_AUX8 },
-  { name: "AUX9", keynum: K_AUX9 },
-  { name: "AUX10", keynum: K_AUX10 },
-  { name: "AUX11", keynum: K_AUX11 },
-  { name: "AUX12", keynum: K_AUX12 },
-  { name: "AUX13", keynum: K_AUX13 },
-  { name: "AUX14", keynum: K_AUX14 },
-  { name: "AUX15", keynum: K_AUX15 },
-  { name: "AUX16", keynum: K_AUX16 },
-  { name: "AUX17", keynum: K_AUX17 },
-  { name: "AUX18", keynum: K_AUX18 },
-  { name: "AUX19", keynum: K_AUX19 },
-  { name: "AUX20", keynum: K_AUX20 },
-  { name: "AUX21", keynum: K_AUX21 },
-  { name: "AUX22", keynum: K_AUX22 },
-  { name: "AUX23", keynum: K_AUX23 },
-  { name: "AUX24", keynum: K_AUX24 },
-  { name: "AUX25", keynum: K_AUX25 },
-  { name: "AUX26", keynum: K_AUX26 },
-  { name: "AUX27", keynum: K_AUX27 },
-  { name: "AUX28", keynum: K_AUX28 },
-  { name: "AUX29", keynum: K_AUX29 },
-  { name: "AUX30", keynum: K_AUX30 },
-  { name: "AUX31", keynum: K_AUX31 },
-  { name: "AUX32", keynum: K_AUX32 },
-
-  { name: "PAUSE", keynum: K_PAUSE },
-
-  { name: "MWHEELUP", keynum: K_MWHEELUP },
-  { name: "MWHEELDOWN", keynum: K_MWHEELDOWN },
-
-  { name: "SEMICOLON", keynum: 59 }, // ';' - because a raw semicolon separates commands
-
-  // QuakeSpasm: game controller buttons. The d-pad sends the arrow keys, as
-  // in QuakeSpasm (Ironwail's DPAD_* names are not ported).
-  { name: "LTHUMB", keynum: K_LTHUMB },
-  { name: "RTHUMB", keynum: K_RTHUMB },
-  { name: "LSHOULDER", keynum: K_LSHOULDER },
-  { name: "RSHOULDER", keynum: K_RSHOULDER },
-  { name: "ABUTTON", keynum: K_ABUTTON },
-  { name: "BBUTTON", keynum: K_BBUTTON },
-  { name: "XBUTTON", keynum: K_XBUTTON },
-  { name: "YBUTTON", keynum: K_YBUTTON },
-  { name: "LTRIGGER", keynum: K_LTRIGGER },
-  { name: "RTRIGGER", keynum: K_RTRIGGER },
-];
 
 // LINE TYPING INTO THE CONSOLE
 
@@ -428,15 +332,6 @@ function Key_LineLength(line) {
     len++;
   }
   return len;
-}
-
-// The characters of line from start up to its terminator
-export function Key_LineString(line, start) {
-  let s = "";
-  for (let i = start; i < MAXCMDLINE && line[i] !== 0; i++) {
-    s += String.fromCharCode(line[i]);
-  }
-  return s;
 }
 
 // strcpy() between key_lines entries; returns the length copied
@@ -1104,51 +999,6 @@ function Key_Message(key) {
   }
 
   key_state.chat_buffer += String.fromCharCode(key);
-}
-
-/**
- * Returns a key number to be used to index keybindings[] by looking at
- * the given string. Single ascii characters return themselves, while
- * the K_* names are matched up.
- */
-export function Key_StringToKeynum(str) {
-  if (!str || str.length === 0) {
-    return -1;
-  }
-
-  if (str.length === 1) {
-    return str.charCodeAt(0);
-  }
-
-  for (let i = 0; i < keynames.length; i++) {
-    if (str.toLowerCase() === keynames[i].name.toLowerCase()) {
-      return keynames[i].keynum;
-    }
-  }
-
-  return -1;
-}
-
-/**
- * Returns a string (either a single ascii char, or a K_* name) for the
- * given keynum.
- */
-export function Key_KeynumToString(keynum) {
-  if (keynum === -1) {
-    return "<KEY NOT FOUND>";
-  }
-
-  if (keynum > 32 && keynum < 127) {
-    return String.fromCharCode(keynum);
-  }
-
-  for (let i = 0; i < keynames.length; i++) {
-    if (keynum === keynames[i].keynum) {
-      return keynames[i].name;
-    }
-  }
-
-  return "<UNKNOWN KEYNUM>";
 }
 
 export function Key_SetBinding(keynum, binding) {

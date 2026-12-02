@@ -35,6 +35,7 @@ import {
   SV_Move,
 } from "../src/games/quake/world.js";
 import { qcvm } from "../src/core/progs_state.ts";
+import { TP_InitPrEdict } from "./pr_bind.js";
 
 const PF_OBJERROR = 11;
 
@@ -73,8 +74,10 @@ function saveVM() {
     progs_sv: server_context.sv,
     svFields: Object.assign({}, sv),
   };
+  const restorePrEdict = TP_InitPrEdict();
 
   return () => {
+    restorePrEdict();
     qcvm.progs = saved.progs;
     qcvm.pr_builtins = saved.pr_builtins;
     qcvm.pr_numbuiltins = saved.pr_numbuiltins;

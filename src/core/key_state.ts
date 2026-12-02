@@ -3,11 +3,10 @@
 // global; here they are the fields of one object keys.js owns, under the C
 // names, so the code still reads against the reference.
 //
-// This module imports nothing, so console.js and keys.js (which import each
-// other) and the game modules can all import it without joining that cycle
-// or changing which modules load, or in which order. The object is plain
-// data, every field initialised here in a fixed order and none behind an
-// accessor. Key_Event's handlers (the menu, console and chat) change key_dest
+// This module imports nothing, so console.js, keys.js and the game modules
+// can all import it without changing which modules load, or in which order.
+// The object is plain data, every field initialised here in a fixed order
+// and none behind an accessor. Key_Event's handlers (the menu, console and chat) change key_dest
 // mid-event, so code that calls them reads key_dest afresh each time.
 
 export interface key_state_t {

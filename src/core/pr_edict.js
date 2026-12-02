@@ -1165,6 +1165,11 @@ export function PR_Init(progs) {
   pr_profile.initProgsBuiltins = progs.initProgsBuiltins;
   pr_profile.checkextensionCvar = progs.checkextensionCvar;
 
+  // pr_exec.js calls these through qcvm (it doesn't import this module)
+  qcvm.PR_GlobalString = PR_GlobalString;
+  qcvm.PR_GlobalStringNoContents = PR_GlobalStringNoContents;
+  qcvm.ED_Print = ED_Print;
+
   Cmd_AddCommand("edict", ED_PrintEdict_f);
   Cmd_AddCommand("edicts", ED_PrintEdicts);
   Cmd_AddCommand("edictcount", ED_Count);

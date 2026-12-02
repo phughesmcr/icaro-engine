@@ -1,5 +1,6 @@
 // Ported from: WinQuake/gl_model.c (the model cache: Mod_Init, Mod_ClearAll,
-// Mod_FindName, Mod_LoadModel, Mod_ForName, the PVS helpers, Mod_Print)
+// Mod_LoadModel, Mod_ForName, Mod_Print; Mod_FindName, the PVS helpers and
+// what the loaders share are in mod_shared.js, which this module re-exports)
 // models.c -- model loading and caching
 // models are the only shared resource between a client and server running
 // on the same machine.
@@ -14,7 +15,6 @@ import {
   mod_alias,
   mod_brush,
   mod_sprite,
-  model_t,
   r_lavaalpha,
   r_slimealpha,
   r_telealpha,
@@ -29,13 +29,54 @@ import { Mod_LoadBrushModel } from "./mod_brush.js";
 import { Mod_LoadAliasModel, r_enhancedmodels } from "./mod_alias.js";
 import { Mod_LoadSpriteModel } from "./mod_sprite.js";
 import { model_state } from "./model_state.ts";
+import {
+  GL_CheckAnisotropy,
+  GL_LoadTexture,
+  Mod_AllocVisBuffers,
+  Mod_DecompressVis,
+  Mod_FindName,
+  Mod_GetFullbright,
+  Mod_GetNoLerpList,
+  Mod_GetNoVis,
+  Mod_HasUploader,
+  Mod_InitNoVis,
+  Mod_InitSkyHook,
+  mod_known,
+  Mod_LeafPVS,
+  Mod_LoadClientAssets,
+  Mod_LoadExternalSkinHook,
+  Mod_LoadExternalTextureHook,
+  Mod_LoadMD5MeshModelHook,
+  Mod_MakeAliasModelDisplayListsHook,
+  Mod_SetLoadClientAssets,
+  Mod_SubdivideSurfaceHook,
+  readString,
+} from "./mod_shared.js";
 
-// The renderer's ModelUploader (docs/engine-interfaces.md 2.2), registered by
-// Renderer.init. Dedicated servers, the headless host and tests without a
-// renderer leave it null, so model loading builds pure CPU data without
-// pulling three or gl_* modules.
-/** @type {import("./render_port.ts").ModelUploader | null} */
-let _uploader = null;
+export {
+  GL_CheckAnisotropy,
+  GL_LoadTexture,
+  Mod_AllocVisBuffers,
+  Mod_DecompressVis,
+  Mod_FindName,
+  Mod_GetFullbright,
+  Mod_GetNoLerpList,
+  Mod_GetNoVis,
+  Mod_HasUploader,
+  Mod_InitSkyHook,
+  Mod_LeafPVS,
+  Mod_LoadClientAssets,
+  Mod_LoadExternalSkinHook,
+  Mod_LoadExternalTextureHook,
+  Mod_LoadMD5MeshModelHook,
+  Mod_MakeAliasModelDisplayListsHook,
+  Mod_SetLoadClientAssets,
+  Mod_SubdivideSurfaceHook,
+  readString,
+};
+
+// The renderer's ModelUploader is model_state.uploader; the loaders call it
+// through mod_shared.js
 let _modInitialized = false;
 
 /**
@@ -43,8 +84,8 @@ let _modInitialized = false;
  * loader (Renderer.init). Passing null resets to pure CPU mode.
  */
 export function Mod_RegisterUploader(uploader) {
-  if (uploader === _uploader) return;
-  _uploader = uploader;
+  if (uploader === model_state.uploader) return;
+  model_state.uploader = uploader;
   if (uploader === null) return;
 
   if (_modInitialized === true) {
@@ -56,24 +97,6 @@ export function Mod_RegisterUploader(uploader) {
   ) {
     uploader.createFallbackTexture(model_state.r_notexture_mip);
   }
-}
-
-/** Whether a renderer will draw what loads: build draw data (was !isDedicated). */
-export function Mod_HasUploader() {
-  return _uploader !== null;
-}
-
-// Whether to load client-only assets: external skins and textures, MD5
-// replacements, .lit files. The dedicated and headless hosts set it false
-// before Host_Init (was isDedicated, cls.state === ca_dedicated).
-let _loadClientAssets = true;
-
-export function Mod_SetLoadClientAssets(load) {
-  _loadClientAssets = load;
-}
-
-export function Mod_LoadClientAssets() {
-  return _loadClientAssets;
 }
 
 // The sky textures (set by R_InitSky during level load when a renderer is
@@ -88,80 +111,6 @@ export const gl_texture_anisotropy = {
   archive: true,
   flags: URL_SAFE,
 };
-
-/** Delegates to the registered renderer's GL_LoadTexture, or null on CPU-only. */
-export function GL_LoadTexture(
-  name,
-  width,
-  height,
-  data,
-  mipmap,
-  alpha,
-  splitFullbright,
-  keepBase = false,
-  fence = false,
-) {
-  if (_uploader === null) return null;
-  return _uploader.loadTexture(
-    name,
-    width,
-    height,
-    data,
-    mipmap,
-    alpha,
-    splitFullbright,
-    keepBase,
-    fence,
-  );
-}
-
-/** Delegates to the registered renderer's GL_CheckAnisotropy. */
-export function GL_CheckAnisotropy(maxAnisotropy) {
-  if (_uploader === null) return;
-  _uploader.checkAnisotropy(maxAnisotropy);
-}
-
-export function Mod_LoadExternalTextureHook(texture, base, glow, mask) {
-  if (_uploader === null || texture === null) return;
-  _uploader.loadExternalTexture(texture, base, glow, mask);
-}
-
-export function Mod_LoadExternalSkinHook(texture, name) {
-  if (_uploader === null || texture === null) return;
-  _uploader.loadExternalSkin(texture, name);
-}
-
-export function Mod_SubdivideSurfaceHook(s) {
-  if (_uploader === null) return;
-  _uploader.subdivideSurface(s);
-}
-
-export function Mod_MakeAliasModelDisplayListsHook(mod, hdr) {
-  if (_uploader === null) return;
-  _uploader.makeAliasModelDisplayLists(mod, hdr);
-}
-
-export function Mod_LoadMD5MeshModelHook(mod, meshText, animText) {
-  if (_uploader === null) return null;
-  return _uploader.loadMD5MeshModel(mod, meshText, animText);
-}
-
-export function Mod_InitSkyHook(tx) {
-  if (_uploader === null) return;
-  _uploader.initSky(tx);
-}
-
-export function Mod_GetNoVis() {
-  return _uploader !== null ? _uploader.novis() : 0;
-}
-
-export function Mod_GetFullbright() {
-  return _uploader !== null ? _uploader.fullbright() : 0;
-}
-
-export function Mod_GetNoLerpList() {
-  return _uploader !== null ? _uploader.nolerpList() : "";
-}
 
 /**
  * TexMgr_AlphaEdgeFix (Ironwail/QuakeSpasm gl_texmgr.c): "eliminate pink
@@ -221,9 +170,10 @@ export function TexMgr_AlphaEdgeFix(data, width, height) {
 export function R_InitTextures() {
   if (model_state.r_notexture_mip !== null) {
     if (
-      model_state.r_notexture_mip.gl_texture === null && _uploader !== null
+      model_state.r_notexture_mip.gl_texture === null &&
+      model_state.uploader !== null
     ) {
-      _uploader.createFallbackTexture(model_state.r_notexture_mip);
+      model_state.uploader.createFallbackTexture(model_state.r_notexture_mip);
     }
     return model_state.r_notexture_mip;
   }
@@ -253,64 +203,27 @@ export function R_InitTextures() {
   }
 
   fallback.gl_texture = null;
-  if (_uploader !== null) {
-    _uploader.createFallbackTexture(fallback);
+  if (model_state.uploader !== null) {
+    model_state.uploader.createFallbackTexture(fallback);
   }
 
   model_state.r_notexture_mip = fallback;
   return model_state.r_notexture_mip;
 }
 
-// Deliberate deviation (QuakeSpasm Mod_NoVisPVS / Mod_DecompressVis): the C
-// sizes both PVS rows at MAX_MAP_LEAFS/8. Here they grow to fit the loaded
-// model's leaf count in Mod_LoadLeafs (Mod_AllocVisBuffers), never per frame.
-let mod_novis = new Uint8Array(0);
-
-// Deliberate deviation: 2048 (id: 512; Ironwail's is 4096). mg3/secret2 alone has
-// 525 brush submodels. Only the first 512 are allocated up front; Mod_FindName
-// adds the rest on demand.
-const MAX_MOD_KNOWN = 2048;
-const mod_known = [];
-let mod_numknown = 0;
-
-// Initialize mod_known array
-for (let i = 0; i < 512; i++) {
-  mod_known[i] = new model_t();
-}
-
-// Decompressed visibility buffer (reused; sized by Mod_AllocVisBuffers)
-let decompressed = new Uint8Array(0);
-
 // Mod_Init
 
 export function Mod_Init() {
   _modInitialized = true;
-  if (_uploader !== null) {
-    _uploader.initCvars();
+  if (model_state.uploader !== null) {
+    model_state.uploader.initCvars();
   }
   Cvar_RegisterVariable(gl_texture_anisotropy);
   Cvar_RegisterVariable(r_lavaalpha);
   Cvar_RegisterVariable(r_slimealpha);
   Cvar_RegisterVariable(r_telealpha);
   Cvar_RegisterVariable(r_enhancedmodels);
-  mod_novis.fill(0xff);
-}
-
-// Mod_AllocVisBuffers
-//
-// Grows mod_novis and decompressed to hold one PVS row for numleafs leafs.
-// The rows only grow, so a row handed out for an earlier model stays valid
-// in length. Called at load time from Mod_LoadLeafs.
-
-export function Mod_AllocVisBuffers(numleafs) {
-  const row = (numleafs + 7) >> 3;
-  if (row > decompressed.length) {
-    decompressed = new Uint8Array(row);
-  }
-  if (row > mod_novis.length) {
-    mod_novis = new Uint8Array(row);
-    mod_novis.fill(0xff);
-  }
+  Mod_InitNoVis();
 }
 
 // Mod_Extradata
@@ -360,114 +273,17 @@ export function Mod_PointInLeaf(p, model) {
   }
 }
 
-// Mod_DecompressVis
-//
-// numleafs sizes the row. It defaults to model.numleafs as in the C;
-// Mod_CheckWaterVis passes the visleafs count (see there).
-
-export function Mod_DecompressVis(
-  _in,
-  inOffset,
-  model,
-  numleafs = model.numleafs,
-) {
-  const row = (numleafs + 7) >> 3;
-  let outIdx = 0;
-
-  if (row > decompressed.length) {
-    Mod_AllocVisBuffers(numleafs); // model built without Mod_LoadLeafs
-  }
-
-  if (_in === null) {
-    // no vis info, so make all visible
-    for (let i = 0; i < row; i++) {
-      decompressed[i] = 0xff;
-    }
-    return decompressed;
-  }
-
-  let pos = inOffset;
-  const inend = _in.length;
-
-  while (outIdx < row) {
-    // Deliberate deviation: C reads on past the end of the vis lump. A
-    // typed array returns undefined there and this loop never advanced,
-    // so truncated vis data hung the client and server. Stop at the end
-    // of the data and leave the rest of the row not visible.
-    if (pos >= inend) {
-      if (model.viswarn !== true) {
-        model.viswarn = true;
-        Con_Printf(
-          'Mod_DecompressVis: input underrun on model "' + model.name + '"\n',
-        );
-      }
-
-      decompressed.fill(0, outIdx, row);
-      break;
-    }
-
-    if (_in[pos]) {
-      decompressed[outIdx] = _in[pos];
-      outIdx++;
-      pos++;
-      continue;
-    }
-
-    // a zero run past the end of the data counts as an empty run
-    let c = pos + 1 < inend ? _in[pos + 1] : 0;
-    pos += 2;
-
-    // QuakeSpasm clamps a run past the end of the row so it can't write
-    // past the buffer. Deliberate deviation: QuakeSpasm and Ironwail
-    // clamp silently (their overrun warning can't be reached after the
-    // clamp); the port warns once, as the vis data is bad.
-    if (c > row - outIdx) {
-      if (model.viswarn !== true) {
-        model.viswarn = true;
-        Con_Printf(
-          'Mod_DecompressVis: output overrun on model "' + model.name + '"\n',
-        );
-      }
-
-      c = row - outIdx;
-    }
-
-    for (let j = 0; j < c; j++) {
-      decompressed[outIdx] = 0;
-      outIdx++;
-    }
-  }
-
-  return decompressed;
-}
-
-// Mod_LeafPVS
-
-export function Mod_LeafPVS(leaf, model) {
-  if (leaf === model.leafs[0]) {
-    if (((model.numleafs + 7) >> 3) > mod_novis.length) {
-      Mod_AllocVisBuffers(model.numleafs); // model built without Mod_LoadLeafs
-    }
-    return mod_novis;
-  }
-  return Mod_DecompressVis(
-    leaf.compressed_vis,
-    leaf.compressed_vis_offset,
-    model,
-  );
-}
-
 // Mod_ClearAll
 
 export function Mod_ClearAll() {
   const disposedTextures = new Set();
-  for (let i = 0; i < mod_numknown; i++) {
+  for (let i = 0; i < model_state.mod_numknown; i++) {
     const mod = mod_known[i];
     if (mod.type === mod_alias) continue;
 
     for (const texture of mod._threeTextures) {
-      if (_uploader !== null) {
-        _uploader.unregisterTexture(texture);
+      if (model_state.uploader !== null) {
+        model_state.uploader.unregisterTexture(texture);
       }
       if (disposedTextures.has(texture) === false) {
         disposedTextures.add(texture);
@@ -492,36 +308,6 @@ export function Mod_ClearAll() {
 
   model_state.solidskytexture = null;
   model_state.alphaskytexture = null;
-}
-
-// Mod_FindName
-
-export function Mod_FindName(name) {
-  if (!name || name.length === 0) {
-    Sys_Error("Mod_ForName: NULL name");
-  }
-
-  // search the currently loaded models
-  let i;
-  for (i = 0; i < mod_numknown; i++) {
-    if (mod_known[i].name === name) {
-      break;
-    }
-  }
-
-  if (i === mod_numknown) {
-    if (mod_numknown === MAX_MOD_KNOWN) {
-      Sys_Error("mod_numknown == MAX_MOD_KNOWN");
-    }
-    if (i === mod_known.length) {
-      mod_known.push(new model_t());
-    }
-    mod_known[i].name = name;
-    mod_known[i].needload = true;
-    mod_numknown++;
-  }
-
-  return mod_known[i];
 }
 
 // Mod_TouchModel
@@ -599,24 +385,11 @@ export function Mod_ForName(name, crash) {
   return Mod_LoadModel(mod, crash);
 }
 
-// Helper: read a null-terminated string from Uint8Array
-
-export function readString(bytes, offset, maxLen) {
-  let s = "";
-  for (let i = 0; i < maxLen; i++) {
-    const c = bytes[offset + i];
-    if (c === 0) break;
-    s += String.fromCharCode(c);
-  }
-
-  return s;
-}
-
 // Mod_Print
 
 export function Mod_Print() {
   Con_Printf("Cached models:\n");
-  for (let i = 0; i < mod_numknown; i++) {
+  for (let i = 0; i < model_state.mod_numknown; i++) {
     const mod = mod_known[i];
     Con_Printf(
       "  " + (mod.cache.data ? "[cached]" : "[empty]") + " : " + mod.name +

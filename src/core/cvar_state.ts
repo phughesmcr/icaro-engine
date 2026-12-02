@@ -2,9 +2,8 @@
 // global; here it is the field of one object cvar.js owns, under the C name,
 // so the code still reads against the reference.
 //
-// This module imports only types, so cmd.js and cvar.js (which import each
-// other) and console.js can import it without joining that cycle or changing
-// which modules load, or in which order.
+// This module imports only types, so cmd.js, cvar.js and console.js can
+// import it without changing which modules load, or in which order.
 
 import type { cvar_t } from "./cvar.js";
 

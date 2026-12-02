@@ -1,7 +1,7 @@
 // Ported from: WinQuake/cmd.c -- Quake script command processing module
 
 import { CLIENT_OK, SERVER_OK } from "../platform/trust.ts";
-import { COM_Parse, SZ_Alloc, SZ_Clear, SZ_Print, SZ_Write } from "./sz.ts";
+import { SZ_Alloc, SZ_Clear, SZ_Print, SZ_Write } from "./sz.ts";
 import { MSG_WriteByte } from "./msg.ts";
 import { Con_DPrintf, Con_Printf } from "./com_args.ts";
 import {
@@ -16,12 +16,27 @@ import { STORAGE_RegisterPort } from "../platform/storage_port.ts";
 import { cmd_state } from "./cmd_state.ts";
 import { cvar_state } from "./cvar_state.ts";
 import { com_args_state } from "./com_args_state.ts";
-import { parse_state } from "./parse_state.ts";
+import {
+  Cmd_Argc,
+  Cmd_Args,
+  Cmd_Argv,
+  Cmd_Exists,
+  Cmd_FromServer,
+  Cmd_TokenizeString,
+} from "./cmd_args.js";
+
+export {
+  Cmd_Argc,
+  Cmd_Args,
+  Cmd_Argv,
+  Cmd_Exists,
+  Cmd_FromServer,
+  Cmd_TokenizeString,
+};
 
 // COMMAND BUFFER
 
 const MAX_ALIAS_NAME = 32;
-const MAX_ARGS = 80;
 
 // Command source types
 export const src_client = 0; // came in over a net connection as a clc_stringcmd
@@ -38,9 +53,7 @@ const cmd_text = {
 // cmd_alias, cmd_source and cmd_functions are cmd_state's (cmd_state.ts)
 let cmd_wait = false;
 
-let cmd_argc = 0;
-const cmd_argv = new Array(MAX_ARGS).fill("");
-let cmd_args = null;
+// cmd_argc, cmd_argv and cmd_args are cmd_args.js's, with Cmd_TokenizeString
 
 // Deviation (web-only, no C equivalent): text a remote server stuffs into the
 // client (svc_stufftext) is untrusted. In id's C it went straight to
@@ -64,13 +77,8 @@ const CMD_SERVER_MARK = 0x01;
 // Dimensions' gl_texturemode toggle). Any cvar a server changes is neither
 // saved nor kept after disconnect (cvar.js Cvar_RestoreServerChanges).
 
-// Set while a command from Cbuf_AddServerText runs; cvar.js reads it
-let cmd_server_text = false;
-
-/** Web-only: whether the command running now came from a remote server */
-export function Cmd_FromServer() {
-  return cmd_server_text;
-}
+// cmd_state.cmd_server_text is set while a command from Cbuf_AddServerText
+// runs; cvar.js reads it through Cmd_FromServer (cmd_args.js)
 
 // Web-only: the names of the CLIENT_OK commands, in registration order, so
 // SV_ClientCommandAllowed doesn't walk every command for each stringcmd
@@ -241,11 +249,11 @@ export function Cbuf_Execute() {
     }
 
     // execute the command line
-    cmd_server_text = server;
+    cmd_state.cmd_server_text = server;
     try {
       Cmd_ExecuteString(line, src_command);
     } finally {
-      cmd_server_text = false;
+      cmd_state.cmd_server_text = false;
     }
 
     if (cmd_wait) {
@@ -285,61 +293,11 @@ export function Cmd_Init(defaultCfg = null) {
 
   // Ironwail calls Cvar_Init from Host_Init, after Cmd_Init. The room
   // server (server/game_server.js) calls Cmd_Init but not Host_Init, so the
-  // cvar commands are registered here to reach both.
+  // cvar commands are registered here to reach both. cvar.js doesn't import
+  // this module (it imports cvar.js), so Cvar_Init registers them through
+  // this slot.
+  cmd_state.Cmd_AddCommand = Cmd_AddCommand;
   Cvar_Init();
-}
-
-export function Cmd_Argc() {
-  return cmd_argc;
-}
-
-export function Cmd_Argv(arg) {
-  if (arg < 0 || arg >= cmd_argc) {
-    return "";
-  }
-  return cmd_argv[arg];
-}
-
-export function Cmd_Args() {
-  return cmd_args;
-}
-
-/** Parses the given string into command line tokens. */
-export function Cmd_TokenizeString(text) {
-  // clear the args from the last string
-  cmd_argc = 0;
-  cmd_args = null;
-
-  let pos = 0;
-
-  while (true) {
-    // skip whitespace up to a \n
-    while (
-      pos < text.length && text.charCodeAt(pos) <= 32 &&
-      text.charAt(pos) !== "\n"
-    ) {
-      pos++;
-    }
-
-    if (pos >= text.length || text.charAt(pos) === "\n") {
-      // a newline separates commands in the buffer
-      break;
-    }
-
-    if (cmd_argc === 1) {
-      cmd_args = text.substring(pos);
-    }
-
-    const remaining = COM_Parse(text.substring(pos));
-    if (remaining === null) return;
-
-    pos = text.length - (remaining ? remaining.length : 0);
-
-    if (cmd_argc < MAX_ARGS) {
-      cmd_argv[cmd_argc] = parse_state.com_token;
-      cmd_argc++;
-    }
-  }
 }
 
 /**
@@ -394,18 +352,6 @@ export function Cmd_ServerMayRun(name) {
 
   const v = Cvar_FindVar(lower);
   return v !== null && (v.flags & SERVER_OK) !== 0;
-}
-
-export function Cmd_Exists(cmd_name) {
-  let cmd = cmd_state.cmd_functions;
-  while (cmd) {
-    if (cmd.name === cmd_name) {
-      return true;
-    }
-    cmd = cmd.next;
-  }
-
-  return false;
 }
 
 /**
@@ -472,7 +418,8 @@ export function Cmd_ExecuteString(text, src) {
 
   // web-only: a remote server runs only the allowed commands, never an alias
   if (
-    cmd_server_text === true && Cmd_ServerMayRun(cmd_argv[0]) === false
+    cmd_state.cmd_server_text === true &&
+    Cmd_ServerMayRun(Cmd_Argv(0)) === false
   ) {
     Con_DPrintf("Server tried to %s\n", text);
     return;
@@ -481,7 +428,7 @@ export function Cmd_ExecuteString(text, src) {
   // check functions
   let cmd = cmd_state.cmd_functions;
   while (cmd) {
-    if (cmd_argv[0].toLowerCase() === cmd.name.toLowerCase()) {
+    if (Cmd_Argv(0).toLowerCase() === cmd.name.toLowerCase()) {
       cmd.fn();
       return;
     }
@@ -499,9 +446,9 @@ export function Cmd_ExecuteString(text, src) {
   }
 
   // check alias
-  let a = cmd_server_text === true ? null : cmd_state.cmd_alias;
+  let a = cmd_state.cmd_server_text === true ? null : cmd_state.cmd_alias;
   while (a) {
-    if (cmd_argv[0].toLowerCase() === a.name.toLowerCase()) {
+    if (Cmd_Argv(0).toLowerCase() === a.name.toLowerCase()) {
       Cbuf_InsertText(a.value);
       return;
     }

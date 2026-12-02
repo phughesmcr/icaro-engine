@@ -4,6 +4,7 @@ import { OP_ADDRESS, OP_DONE } from "../src/core/pr_comp.js";
 import { ss_active, ss_loading } from "../src/games/quake/server.ts";
 import { PR_SetStatements, PR_SetStringsData } from "../src/core/progs.js";
 import { qcvm } from "../src/core/progs_state.ts";
+import { TP_InitPrEdict } from "./pr_bind.js";
 
 Deno.test("OP_ADDRESS rejects assignments to the active world entity", () => {
   const oldProgs = qcvm.progs;
@@ -16,6 +17,7 @@ Deno.test("OP_ADDRESS rejects assignments to the active world entity", () => {
   const oldXFunction = qcvm.pr_xfunction;
   const oldXStatement = qcvm.pr_xstatement;
   const oldSV = server_context.sv;
+  const restorePrEdict = TP_InitPrEdict();
 
   const globalsBuffer = new ArrayBuffer(64 * 4);
   const globalsFloat = new Float32Array(globalsBuffer);
@@ -104,5 +106,6 @@ Deno.test("OP_ADDRESS rejects assignments to the active world entity", () => {
     qcvm.pr_xfunction = oldXFunction;
     qcvm.pr_xstatement = oldXStatement;
     server_context.sv = oldSV;
+    restorePrEdict();
   }
 });

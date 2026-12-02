@@ -1,7 +1,6 @@
 // Ported from: WinQuake/pr_exec.c -- QuakeC bytecode interpreter
 
 import { Con_Printf } from "./common.js";
-import { PR_GlobalString, PR_GlobalStringNoContents } from "./pr_edict.js";
 import {
   PR_GetString,
   PR_HostError,
@@ -19,7 +18,6 @@ import {
   OP_STORE_F,
   OP_STORE_FNC,
 } from "./pr_comp.js";
-import { ED_Print } from "./pr_edict.js";
 import { qcvm } from "./progs_state.ts";
 import { server_context } from "./server_context.ts";
 // Deliberate deviation from id (32 and 2048): Ironwail/QuakeSpasm's limits
@@ -121,21 +119,21 @@ export function PR_PrintStatement(s) {
   }
 
   if (s.op === OP_IF || s.op === OP_IFNOT) {
-    line += PR_GlobalString(s.a) + "branch " + s.b;
+    line += qcvm.PR_GlobalString(s.a) + "branch " + s.b;
   } else if (s.op === OP_GOTO) {
     line += "branch " + s.a;
   } else if (s.op >= OP_STORE_F && s.op <= OP_STORE_FNC) {
-    line += PR_GlobalString(s.a);
-    line += PR_GlobalStringNoContents(s.b);
+    line += qcvm.PR_GlobalString(s.a);
+    line += qcvm.PR_GlobalStringNoContents(s.b);
   } else {
     if (s.a !== 0) {
-      line += PR_GlobalString(s.a);
+      line += qcvm.PR_GlobalString(s.a);
     }
     if (s.b !== 0) {
-      line += PR_GlobalString(s.b);
+      line += qcvm.PR_GlobalString(s.b);
     }
     if (s.c !== 0) {
-      line += PR_GlobalStringNoContents(s.c);
+      line += qcvm.PR_GlobalStringNoContents(s.c);
     }
   }
 
@@ -330,7 +328,7 @@ function PR_ExecuteProgram_Loop(fnum) {
 
   if (fnum === 0 || fnum >= qcvm.progs.numfunctions) {
     if (qcvm.pr_global_struct.self !== 0) {
-      ED_Print(PROG_TO_EDICT(qcvm.pr_global_struct.self));
+      qcvm.ED_Print(PROG_TO_EDICT(qcvm.pr_global_struct.self));
     }
     PR_HostError("PR_ExecuteProgram: NULL function");
   }
