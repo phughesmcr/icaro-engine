@@ -1,7 +1,9 @@
 // Ported from: WinQuake/cl_parse.c -- parse a message received from the server
 
 import {
+  ENTALPHA_DEFAULT,
   entity_state_t,
+  ENTSCALE_DEFAULT,
   MAX_CL_STATS,
   MAX_EDICTS,
   MAX_LIGHTSTYLES,
@@ -20,7 +22,7 @@ import {
   STAT_SHELLS,
   STAT_WEAPON,
   STAT_WEAPONFRAME,
-} from "./quakedef.js";
+} from "../../core/engine_defs.ts";
 import {
   Con_DPrintf,
   Con_Printf,
@@ -68,13 +70,10 @@ import {
   DEFAULT_SOUND_PACKET_ATTENUATION,
   DEFAULT_SOUND_PACKET_VOLUME,
   DEFAULT_VIEWHEIGHT,
-  ENTALPHA_DEFAULT,
-  ENTSCALE_DEFAULT,
   ICAP_OPT_ENTSCALE,
   ICAP_REQUIRED_KNOWN,
   ICARO_EXT_ENTSCALE,
   ICARO_EXT_STATICSCALE,
-  ICARO_GAME_QUAKE,
   ICARO_HELLO_MARKER,
   ICARO_REVISION,
   MAX_PACKET_ENTITIES,
@@ -213,7 +212,7 @@ import {
   U_ORIGIN3,
   U_SCALE,
   U_SKIN,
-} from "./protocol.js";
+} from "../../core/protocol_defs.ts";
 import {
   cl,
   CL_EnsureEntities,
@@ -529,7 +528,7 @@ function CL_ParseIcaroHello() {
   }
 
   const game = MSG_ReadString();
-  if (game !== ICARO_GAME_QUAKE) {
+  if (game !== game_client_state.protocolId) {
     Host_Error("This client can't play " + game);
   }
   cl_icaro.game = game;
@@ -581,7 +580,7 @@ export function CL_ParseServerInfo() {
   let protocolflags = 0;
   let revision = ICARO_REVISION;
   let legacyMaxclients = null;
-  cl_icaro.game = ICARO_GAME_QUAKE;
+  cl_icaro.game = game_client_state.protocolId;
   cl_icaro.required.length = 0;
   cl_icaro.optional.length = 0;
   CL_ResetEntScale();
@@ -2646,7 +2645,7 @@ let cl_protocolflags = 0;
  */
 export const cl_icaro = {
   revision: ICARO_REVISION,
-  game: ICARO_GAME_QUAKE,
+  game: "", // the installed game's (game_client_state.protocolId) once read
   required: [],
   optional: [],
 };

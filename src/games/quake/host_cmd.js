@@ -30,7 +30,7 @@ import {
   svc_updatefrags,
   svc_updatename,
   svc_updatestat,
-} from "./protocol.js";
+} from "../../core/protocol_defs.ts";
 import { Q_atof } from "../../core/common.js";
 import {
   MAX_LIGHTSTYLES,
@@ -40,7 +40,7 @@ import {
   STAT_TOTALMONSTERS,
   STAT_TOTALSECRETS,
   VERSION,
-} from "./quakedef.js";
+} from "../../core/engine_defs.ts";
 import {
   EDICT_NUM,
   EDICT_TO_PROG,

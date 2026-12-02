@@ -15,7 +15,7 @@ import {
   VectorSubtract,
 } from "../../core/mathlib.ts";
 import "./progdefs.js";
-import { MAX_EDICTS } from "./quakedef.js";
+import { MAX_EDICTS } from "../../core/engine_defs.ts";
 import {
   EDICT_TO_PROG as _EDICT_TO_PROG,
   NEXT_EDICT,

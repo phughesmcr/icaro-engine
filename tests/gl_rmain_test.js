@@ -9,6 +9,8 @@ const cvar = await import("../src/core/cvar.js");
 const { cl } = await import("../src/games/quake/client.js");
 const view = await import("../src/games/quake/view.js");
 const { TR_BindClient, cl_frame } = await import("./render_bind.js");
+const { game_client_state } = await import("../src/core/game_client.ts");
+const { createQuakeClient } = await import("../src/games/quake/cl_game.js");
 TR_BindClient();
 
 function assertEqual(actual, expected, message) {
@@ -33,6 +35,7 @@ Deno.test("viewmodel uses the registered chase camera cvar", () => {
   const oldHealth = cl.stats[0];
   const oldViewent = cl.viewent;
   const oldCurrententity = r_state.currententity;
+  const oldClient = game_client_state.client;
   let modelReads = 0;
 
   try {
@@ -62,6 +65,10 @@ Deno.test("viewmodel uses the registered chase camera cvar", () => {
     assertEqual(modelReads, 1, "first-person viewmodel lookup");
 
     cl.items = 524288; // IT_INVISIBILITY
+    // the item check is the game's (GameClient.hidesViewModel)
+    game_client_state.client = null;
+    assertEqual(view.V_DrawViewModel(), true, "no game client: items ignored");
+    game_client_state.client = createQuakeClient({});
     assertEqual(view.V_DrawViewModel(), false, "invisible");
     cl.items = 0;
     cl.stats[0] = 0;
@@ -75,5 +82,6 @@ Deno.test("viewmodel uses the registered chase camera cvar", () => {
     cl.stats[0] = oldHealth;
     cl.viewent = oldViewent;
     r_state.currententity = oldCurrententity;
+    game_client_state.client = oldClient;
   }
 });

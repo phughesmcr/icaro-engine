@@ -4,18 +4,16 @@ import {
   dlight_t,
   efrag_t,
   entity_t,
-  MAX_DLIGHTS,
-  MAX_VISEDICTS,
-} from "../../core/engine_defs.ts";
-import { INPUT_RegisterPort } from "../../platform/input_port.ts";
-import {
   MAX_CL_STATS,
+  MAX_DLIGHTS,
   MAX_EDICTS,
   MAX_LIGHTSTYLES,
   MAX_MODELS,
   MAX_SOUNDS,
-  packet_entities_t,
-} from "./quakedef.js";
+  MAX_VISEDICTS,
+} from "../../core/engine_defs.ts";
+import { INPUT_RegisterPort } from "../../platform/input_port.ts";
+import { packet_entities_t } from "../../core/protocol_defs.ts";
 import { sizebuf_t } from "../../core/common.js";
 
 export { dlight_t, efrag_t, entity_t, MAX_DLIGHTS, MAX_VISEDICTS };

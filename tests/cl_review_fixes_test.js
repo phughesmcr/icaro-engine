@@ -173,6 +173,7 @@ function writeHello(m, revision, game, required, optional) {
  */
 function expectServerinfoError(write, prefix, check = () => {}) {
   const savedState = cls.state;
+  TC_BindClient(); // Quake's client half, as CL_Host_Register installs it
   try {
     withServerMessage(
       write,

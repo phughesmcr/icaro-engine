@@ -15,7 +15,7 @@ import {
   Con_Printf,
   Con_SetExternals,
 } from "../../core/console.js";
-import { GAME_DEATHMATCH } from "./protocol.js";
+import { GAME_DEATHMATCH } from "../../core/protocol_defs.ts";
 import { COM_WordWrap } from "../../core/common.js";
 import {
   Draw_BeginFrame,

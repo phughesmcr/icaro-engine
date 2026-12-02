@@ -30,6 +30,7 @@ import {
 } from "../src/games/quake/host.js";
 import { Cvar_RegisterVariable } from "../src/core/cvar.js";
 import { quakeGame } from "../src/games/quake/game.js";
+import { server_context } from "../src/core/server_context.ts";
 import { ca_dedicated, cls } from "../src/games/quake/client.js";
 import { Memory_Init } from "../src/core/zone.ts";
 import { PR_Init } from "../src/core/pr_edict.js";
@@ -382,6 +383,7 @@ async function Host_Init_Server() {
 
   // Only the game arguments go to COM_InitArgv (see gameArgv)
   COM_InitArgv(gameArgv(CONFIG));
+  server_context.game = quakeGame;
 
   // Initialize subsystems in order (from host.js)
   Memory_Init();

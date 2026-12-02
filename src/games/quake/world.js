@@ -35,7 +35,7 @@ import {
   CONTENTS_SOLID,
   CONTENTS_WATER,
 } from "../../core/bspfile.ts";
-import { MAX_EDICTS } from "./quakedef.js";
+import { MAX_EDICTS } from "../../core/engine_defs.ts";
 import { PR_ExecuteProgram } from "../../core/pr_exec.js";
 import { EDICT_TO_PROG, PROG_TO_EDICT } from "../../core/progs.js";
 import { qcvm } from "../../core/progs_state.ts";

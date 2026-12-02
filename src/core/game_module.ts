@@ -54,6 +54,12 @@ export interface RoomRules {
 export interface GameModule {
   /** "quake" */
   readonly name: string;
+  /**
+   * Not in C: the game profile id the server sends in PROTOCOL_ICARO's hello
+   * (docs/protocol-design.md, "The hello"). It names the game's message set,
+   * not its directory, so Quake's mods share Quake's.
+   */
+  readonly protocolId: string;
   /** The game's QuakeC profile, given to PR_Init */
   readonly progs: ProgsProfile;
   /** default.cfg text for a pak that has none (cmd.js Cmd_Exec_f) */
@@ -195,6 +201,11 @@ export interface GameClient {
    * for the item bits `items`.
    */
   powerupCshift(items: number, cshift: ClientCshift): void;
+  /**
+   * gl_rmain.c R_DrawViewModel's item check: whether the item bits `items`
+   * hide the view model (Quake: invisibility). Called every frame.
+   */
+  hidesViewModel(items: number): boolean;
 
   // The screen, which docs/engine-interfaces.md 2.7 puts on GameClient:
   // core's keys.js and console.js and host_cmd.js reach it through here
@@ -227,5 +238,12 @@ export interface TempEntities {
  */
 export interface ClientGame {
   createClient: ((services: ClientServices) => GameClient) | null;
-  readonly protocol: { readonly tempEntities: TempEntities };
+  readonly protocol: {
+    /**
+     * The game profile id the client accepts in PROTOCOL_ICARO's hello, the
+     * server's GameModule.protocolId
+     */
+    readonly id: string;
+    readonly tempEntities: TempEntities;
+  };
 }

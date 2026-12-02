@@ -18,7 +18,7 @@ import { NUM_FOR_EDICT } from "../../core/progs.js";
 import type { edict_t } from "../../core/progs.js";
 import type { sizebuf_t } from "../../core/sz.ts";
 import { server_context } from "../../core/server_context.ts";
-import { MAX_DATAGRAM, MAX_SOUNDS } from "./quakedef.js";
+import { MAX_DATAGRAM, MAX_SOUNDS } from "../../core/engine_defs.ts";
 import {
   DEFAULT_SOUND_PACKET_ATTENUATION,
   DEFAULT_SOUND_PACKET_VOLUME,
@@ -30,7 +30,7 @@ import {
   svc_particle,
   svc_print,
   svc_sound,
-} from "./protocol.js";
+} from "../../core/protocol_defs.ts";
 import { sv, svs } from "./server.ts";
 import type { client_t } from "./server.ts";
 import { host_state } from "./host_state.ts";

@@ -16,10 +16,16 @@ export interface game_client_state_t {
   client: GameClient | null;
   /** The game's temp entities, or null before CL_Host_Register */
   tempEntities: TempEntities | null;
+  /**
+   * The game profile id the client accepts (ClientGame.protocol.id), or ""
+   * before CL_Host_Register
+   */
+  protocolId: string;
 }
 
 /** The installed game client. CL_Host_Register writes it. */
 export const game_client_state: game_client_state_t = {
   client: null,
   tempEntities: null,
+  protocolId: "",
 };

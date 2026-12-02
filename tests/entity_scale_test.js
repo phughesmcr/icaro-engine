@@ -49,6 +49,7 @@ const {
   SV_WritePlayersToClient,
   SV_WriteStaticScale,
 } = await import("../src/games/quake/sv_main.js");
+const { quakeGame } = await import("../src/games/quake/game.js");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {
@@ -200,6 +201,7 @@ Deno.test("the hello sets ICAP_OPT_ENTSCALE only for a progs with scale", () => 
     edicts: sv.edicts,
     models: sv.model_precache,
     sounds: sv.sound_precache,
+    game: server_context.game,
   };
   // the optional word count, and the word if there is one
   const hello = () => {
@@ -217,6 +219,7 @@ Deno.test("the hello sets ICAP_OPT_ENTSCALE only for a progs with scale", () => 
     ];
   };
   try {
+    server_context.game = quakeGame; // the hello's "quake" profile
     svs.maxclients = 4;
     sv.edicts = [{ v: { message: -1, sounds: 0 } }];
     sv.model_precache = [null, "maps/x.bsp"];
@@ -235,6 +238,7 @@ Deno.test("the hello sets ICAP_OPT_ENTSCALE only for a progs with scale", () => 
     sv.edicts = saved.edicts;
     sv.model_precache = saved.models;
     sv.sound_precache = saved.sounds;
+    server_context.game = saved.game;
   }
 });
 

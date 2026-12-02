@@ -44,6 +44,7 @@ import {
   PR_InitProgsBuiltins,
 } from "./pr_cmds.js";
 import { default_cfg } from "./default_cfg.js";
+import { ICARO_GAME_QUAKE } from "./protocol.js";
 import {
   Room_ApplyExitRules,
   Room_ApplyGameOptions,
@@ -55,6 +56,7 @@ import { host_state } from "./host_state.ts";
 /** @type {import("../../core/game_module.ts").GameModule} */
 export const quakeGame = {
   name: "quake",
+  protocolId: ICARO_GAME_QUAKE,
   progs: {
     headerCrc: PROGHEADER_CRC,
     initBuiltins: PR_InitBuiltins,

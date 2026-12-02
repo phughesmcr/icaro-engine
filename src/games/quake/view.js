@@ -2,14 +2,13 @@
 
 import { SERVER_OK, URL_SAFE } from "../../platform/trust.ts";
 import {
-  IT_INVISIBILITY,
   PITCH,
   ROLL,
   STAT_HEALTH,
   STAT_WEAPON,
   STAT_WEAPONFRAME,
   YAW,
-} from "./quakedef.js";
+} from "../../core/engine_defs.ts";
 import { MSG_ReadByte, MSG_ReadCoord } from "../../core/common.js";
 import { Cmd_AddCommand, Cmd_Argv } from "../../core/cmd.js";
 import {
@@ -53,7 +52,7 @@ import {
   cl_simorg,
   cl_simvel,
 } from "./cl_pred.js";
-import { PF_NOCLIP } from "./protocol.js";
+import { PF_NOCLIP } from "../../core/protocol_defs.ts";
 import { isXRActive } from "../../platform/vid_state.ts";
 import { INPUT_RegisterPort } from "../../platform/input_port.ts";
 import { cl_frame, v_blend } from "./cl_frame.js";
@@ -974,12 +973,14 @@ export function V_CalcRefdef() {
 
 /**
  * gl_rmain.c R_DrawViewModel's client-side gates (decision 7): no viewmodel
- * in chase view, while invisible, or once dead. The renderer reads the
+ * in chase view, while the game's items hide it (Quake: invisibility,
+ * GameClient.hidesViewModel), or once dead. The renderer reads the
  * answer from RenderFrame.drawviewmodel.
  */
 export function V_DrawViewModel() {
+  const client = game_client_state.client;
   return Cvar_VariableValue("chase_active") === 0 &&
-    (cl.items & IT_INVISIBILITY) === 0 &&
+    (client === null || !client.hidesViewModel(cl.items)) &&
     cl.stats[STAT_HEALTH] > 0;
 }
 

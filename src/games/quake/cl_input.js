@@ -1,7 +1,7 @@
 // Ported from: WinQuake/cl_input.c -- builds an intended movement command to send to the server
 
 import { SERVER_OK, URL_SAFE } from "../../platform/trust.ts";
-import { PITCH, ROLL, YAW } from "./quakedef.js";
+import { PITCH, ROLL, YAW } from "../../core/engine_defs.ts";
 import {
   Con_Printf,
   MSG_WriteAngle16,
@@ -12,7 +12,11 @@ import {
 } from "../../core/common.js";
 import { Cmd_AddCommand, Cmd_Argv } from "../../core/cmd.js";
 import { Cvar_RegisterVariable, cvar_t } from "../../core/cvar.js";
-import { clc_delta, clc_move, PE_UPDATE_BACKUP } from "./protocol.js";
+import {
+  clc_delta,
+  clc_move,
+  PE_UPDATE_BACKUP,
+} from "../../core/protocol_defs.ts";
 import { ca_connected, cl, cls, kbutton_t, SIGNONS } from "./client.js";
 import { anglemod } from "../../core/mathlib.ts";
 import { V_StartPitchDrift, V_StopPitchDrift } from "./view.js";

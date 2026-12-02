@@ -19,7 +19,7 @@ import {
   clc_move,
   clc_nop,
   clc_stringcmd,
-} from "./protocol.js";
+} from "../../core/protocol_defs.ts";
 import {
   Con_DPrintf,
   MSG_BeginReading,
@@ -41,7 +41,7 @@ import {
   VectorNormalize,
   VectorScale,
 } from "../../core/mathlib.ts";
-import { ON_EPSILON, PITCH, ROLL, YAW } from "./quakedef.js";
+import { ON_EPSILON, PITCH, ROLL, YAW } from "../../core/engine_defs.ts";
 import {
   FL_ONGROUND,
   FL_WATERJUMP,

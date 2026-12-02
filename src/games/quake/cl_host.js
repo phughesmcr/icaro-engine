@@ -10,7 +10,7 @@ import { COM_CheckParm, Con_Printf, Q_atof } from "../../core/common.js";
 import { Cmd_SetClientCallbacks } from "../../core/cmd.js";
 import { Cvar_RegisterVariable } from "../../core/cvar.js";
 import { vid_dprcap, vid_vsync } from "../../platform/vid_state.ts";
-import { clc_stringcmd } from "./protocol.js";
+import { clc_stringcmd } from "../../core/protocol_defs.ts";
 import { COM_LoadFile } from "../../core/pak.js";
 import { W_LoadWadFile } from "../../core/wad.ts";
 import { Key_SetExternals } from "../../core/keys.js";
@@ -126,6 +126,7 @@ export function CL_Host_Register(platform = {}) {
   game_client_state.tempEntities = game !== null ?
     game.protocol.tempEntities :
     null;
+  game_client_state.protocolId = game !== null ? game.protocol.id : "";
   game_client_state.client = game !== null && game.createClient !== null ?
     game.createClient({
       renderer,

@@ -22,8 +22,14 @@ import {
 } from "./pmove.js";
 import { CONTENTS_EMPTY } from "../../core/bspfile.ts";
 import { cl, cl_entities, packet_entities_t } from "./client.js";
-import { STAT_HEALTH } from "./quakedef.js";
-import { PF_FLY, PF_NOCLIP, PF_TELEPORT, PS_BOX, PS_BSP } from "./protocol.js";
+import { STAT_HEALTH } from "../../core/engine_defs.ts";
+import {
+  PF_FLY,
+  PF_NOCLIP,
+  PF_TELEPORT,
+  PS_BOX,
+  PS_BSP,
+} from "../../core/protocol_defs.ts";
 import { sv } from "./host.js";
 import { isXRActive, XR_GetAimAngles } from "../../platform/vid_state.ts";
 import { host_timing } from "./host_state.ts";

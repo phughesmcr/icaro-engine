@@ -39,6 +39,7 @@ import {
 } from "./gl_screen.js";
 import { qc_services } from "./qc_services.ts";
 import { quakeTempEntities } from "./cl_tent.js";
+import { ICARO_GAME_QUAKE } from "./protocol.js";
 
 /**
  * view.c V_CalcPowerupCshift's item checks: the powerup colour shift for the
@@ -71,6 +72,14 @@ function V_CalcPowerupCshift(items, cshift) {
 }
 
 /**
+ * gl_rmain.c R_DrawViewModel's item check (GameClient.hidesViewModel): the
+ * view model isn't drawn while invisible
+ */
+function V_HidesViewModel(items) {
+  return (items & IT_INVISIBILITY) !== 0;
+}
+
+/**
  * Quake's GameClient. Every member is a module function bound here once, so
  * the frame loop's calls allocate nothing.
  * @type {import("../../core/game_module.ts").GameClient}
@@ -93,6 +102,7 @@ const quakeClient = {
   drawFinale: Sbar_FinaleOverlay,
   drawMenu: M_Draw,
   powerupCshift: V_CalcPowerupCshift,
+  hidesViewModel: V_HidesViewModel,
   updateScreen: SCR_UpdateScreen,
   beginLoadingPlaque: SCR_BeginLoadingPlaque,
   endLoadingPlaque: SCR_EndLoadingPlaque,
@@ -120,5 +130,5 @@ export function createQuakeClient(services) {
  */
 export const quakeClientGame = {
   createClient: createQuakeClient,
-  protocol: { tempEntities: quakeTempEntities },
+  protocol: { id: ICARO_GAME_QUAKE, tempEntities: quakeTempEntities },
 };
