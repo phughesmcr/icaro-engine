@@ -1,8 +1,8 @@
 # LibreQuake as the standard content
 
-Status (checked at `dev` `3603119`, 2026-11-27): built. `src/intro.js` (the
-intro page), `src/librequake.js` (download, check, unpack) and the hooks in
-`main.js`, `src/userdata.js`, `src/pak.js`, `src/cd_audio.js` and `sw.js`. The
+Status (checked at `dev` `3603119`, 2026-11-27): built. `src/platform/browser/intro.js` (the
+intro page), `src/platform/browser/librequake.js` (download, check, unpack) and the hooks in
+`main.js`, `src/platform/browser/userdata.js`, `src/core/pak.js`, `src/platform/browser/cd_audio.js` and `sw.js`. The
 release zips are served from R2 by `cloudflare/librequake/` (see Hosting). The
 maintainer reports the live site deployed and verified; on 2026-11-27 a range
 request for `full.zip` on `quake.anglezarke.games` answered 206 with its pinned
@@ -96,7 +96,7 @@ player's own paks.
 
 ## Storage and quota
 
-The store is `src/userdata.js`'s (OPFS, or IndexedDB where OPFS is missing).
+The store is `src/platform/browser/userdata.js`'s (OPFS, or IndexedDB where OPFS is missing).
 Before the download, `navigator.storage.estimate()` must show room for the rest
 of the zip plus the unpacked files (full: 365 MB in all); if it doesn't, the
 page says how much is needed and nothing is fetched. A `QuotaExceededError`
@@ -118,7 +118,7 @@ with a 302 to `release-assets.githubusercontent.com` without an
 Chromium browser on 2026-11-26). The client Worker's static assets can't hold
 the zips either (25 MiB a file).
 
-The download URL is one constant, `LQ_DOWNLOAD_BASE` in `src/librequake.js`,
+The download URL is one constant, `LQ_DOWNLOAD_BASE` in `src/platform/browser/librequake.js`,
 relative to the page: `static/librequake/v0.09-beta/`, then `full.zip` or
 `lite.zip`. The game's own origin serves that path from an R2 bucket through the
 Worker in `cloudflare/librequake/` (its README gives the bucket, upload and

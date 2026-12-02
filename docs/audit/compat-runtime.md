@@ -129,7 +129,7 @@ findings are gaps and risks, not failures of the content that was available.
 
 ### 2. Only protocol 15 (demos) and Icaro's 1015 exist; no 666 or 999 (medium, by reading)
 
-- Evidence: `src/protocol.js:3-26` defines `PROTOCOL_VERSION = 15` and
+- Evidence: `src/core/protocol_defs.ts:3-26` defines `PROTOCOL_VERSION = 15` and
   `PROTOCOL_ICARO = 1015` only. Nothing in `src/` mentions FitzQuake's 666 or
   RMQ's 999 as a protocol the client reads.
 - Impact: demos recorded by QuakeSpasm, Ironwail or Quakespasm-based tools
@@ -145,7 +145,7 @@ findings are gaps and risks, not failures of the content that was available.
 ### 3. `-quoth` is not a recognised flag (low, by reading)
 
 - Evidence: `COM_InitArgv` handles `-rogue` and `-hipnotic`
-  (`src/common.js:777`) and the servers handle those plus `-game`
+  (`src/core/common.js:777`) and the servers handle those plus `-game`
   (`server/game_server.js:164-167`). `-game quoth` works as a plain game
   directory on the game server. (Correction: the browser's `?game=quoth` is
   ignored, because `main.js` accepts only its fixed list.) QuakeSpasm and
@@ -196,7 +196,7 @@ findings are gaps and risks, not failures of the content that was available.
   once per process, on the first mg3 map that loads the model (`map1` or `hub`).
   It is printed without `developer`.
 - Impact: the model falls back to the `.mdl`, so a visible difference is
-  possible. Not seen in a browser. The warning comes from `src/gl_md5.js`.
+  possible. Not seen in a browser. The warning comes from `src/render/gl_md5.js`.
 - Effort: S to read what Ironwail does with the same pair of files
   (`gl_model.c`, `Mod_LoadMD5Anim`); it may also warn there. Reference:
   Ironwail.
@@ -205,9 +205,9 @@ findings are gaps and risks, not failures of the content that was available.
 
 - Evidence (by running): without audio, replayed sounds print
   `CL_ParseStartSoundPacket: sound_num N not precached` (after `load` and in
-  demos). `src/agent.js:346` already filters this one line. `CL_Stop_f`
+  demos). `src/games/quake/agent.js:346` already filters this one line. `CL_Stop_f`
   downloads the demo through `document.createElement("a").click()`
-  (`src/cl_demo.js:253-263`), so `record` and `stop` throw
+  (`src/core/client/cl_demo.js:253-263`), so `record` and `stop` throw
   `a.click is not a
   function` in the headless host.
 - Effort: S for both. Fix: give `fakeElement` a `click`, and either keep the
@@ -219,7 +219,7 @@ findings are gaps and risks, not failures of the content that was available.
   `Warning: N byte signon buffer exceeds
   standard limit of 7998` on 1 retail
   map (`e2m6`, 8109 bytes), many mission pack and mg1 maps, and 14 of 20 mg3
-  maps (up to 26131 bytes on `map8`). Source: `src/sv_main.js:2436-2441`.
+  maps (up to 26131 bytes on `map8`). Source: `src/core/server/sv_main.js:2436-2441`.
 - Impact: none for Icaro's own client and server (the buffer is not limited to
   8000 bytes here). It matters if a second engine ever joins; the goals say it
   does not need to. The retail `e2m6` hit means vanilla NetQuake clients would
@@ -261,7 +261,7 @@ findings are gaps and risks, not failures of the content that was available.
   page on GitHub.
 - **Quoth** (2.x): `-game quoth` with `quoth/pak0.pak` (maps, `progs.dat`),
   loose `.lit` files, and a map from a Quoth-based mod. It needs QuakeC
-  extension builtins (`checkextension` exists, `src/pr_cmds.js:1404`; the
+  extension builtins (`checkextension` exists, `src/core/server/pr_cmds.js:1404`; the
   extensions list it reports and the builtin numbers should be diffed against
   QuakeSpasm's). Test: spawn all maps of one Quoth mod, then watch the console
   for "unimplemented builtin" lines.

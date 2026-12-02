@@ -3,7 +3,7 @@
 Design notes, 2026-11-25, against `dev` at `11e5cbd`. Status, 2026-11-26: the
 WebRTC driver, the listen-server rules, the lobby (Deno, and the Cloudflare
 Worker, which the maintainer has deployed), the client's lobby signaller
-(`src/net_rtclobby.js`) and the menus are built and unit tested. See PR 5 below
+(`src/platform/browser/net_rtclobby.js`) and the menus are built and unit tested. See PR 5 below
 for what a browser has been checked for. Since then (checked at `dev`
 `694b2cc`): on a page that isn't local and has no `?server=`, Start Game's _Host
 on_ starts at "This browser" (#235, `NET_DefaultHostInBrowser`; not checked on
@@ -26,7 +26,7 @@ checks a join link's `?server=` and the world model's path the host sends
 froze a room once in a live two-player test, and wasn't reproduced). The lobby
 changes in #297 and #302 need a redeploy (for #302, the client first or with
 it), and weren't checked on the deployed lobby. At `dev` `2e5ee79` (2026-11-28):
-`src/host_guard.js` keeps the browser's frame loop running after an unexpected
+`src/app/host_guard.js` keeps the browser's frame loop running after an unexpected
 throw, and ends the room with `Host_Error` if frames keep failing (#314; not
 tried with a hosted room and a guest); and a joiner that leaves to download the
 server's map rejoins with the reconnect's bounded retries, 6 attempts in all,
@@ -105,7 +105,7 @@ Tags, as in [always-on-hosting.md](always-on-hosting.md):
 3. **Connection:** once the data channels open, the joiner's engine runs the
    usual `ICARO` hello. The host's WebRTC driver hands the new socket to
    `NET_CheckNewConnections`, and `SV_CheckForNewClients` connects the client as
-   for any network player [code: `src/sv_main.js:625`].
+   for any network player [code: `src/core/server/sv_main.js:625`].
 4. **During play:** game traffic goes peer to peer, or through TURN when NAT
    blocks a direct path. The lobby only sees the host's heartbeat.
 
@@ -116,7 +116,7 @@ Three candidates.
 **A. The main thread, as the C's listen server does (v1).** The engine already
 runs a full server in the tab for single player. The host's own client connects
 through loopback, and it skips prediction and lerp under `sv.active` [code:
-`src/cl_pred.js:1153`, `src/cl_main.js:601`].
+`src/core/client/cl_pred.js:1153`, `src/core/client/cl_main.js:601`].
 
 - The frame loop is `renderer.setAnimationLoop` (rAF) [code: `main.js`]. A
   hidden tab stops it, so the server stops, and every joiner times out.
@@ -125,7 +125,7 @@ through loopback, and it skips prediction and lerp under `sv.active` [code:
   tier [docs]
   ([Chrome 88 throttling](https://developer.chrome.com/blog/timer-throttling-in-chrome-88)).
 - A Worker's timer does rescue it in desktop Chrome [measured; see "Hidden host"
-  below]: `src/host_hidden.js` runs the frame loop from a Worker's 20 Hz ticks
+  below]: `src/platform/browser/host_hidden.js` runs the frame loop from a Worker's 20 Hz ticks
   while the host's tab is hidden, and since #321 also while it is shown but its
   animation loop has stalled (outside WebXR). It also holds a Screen Wake Lock
   while hosting, warns the host, and tells joiners when the host's tab is
@@ -194,7 +194,7 @@ the driver, not rewriting it.
 
 - A C listen server ticks once per host frame. Here that is up to 72 Hz
   (`host_maxfps`), and isolation runs the network at `HOST_NETINTERVAL`, also
-  1/72 s [code: `src/host.js:134`, `Host_UpdateNetInterval`].
+  1/72 s [code: `src/core/host.js:134`, `Host_UpdateNetInterval`].
 - Forcing the server to 20 Hz on the main thread would make the host's own view
   step at 20 Hz, since the host doesn't lerp under `sv.active`. So v1 keeps the
   C's per-frame server tick.
@@ -216,9 +216,9 @@ the driver, not rewriting it.
 
 ## Transport
 
-A new `src/net_webrtc.js` implements both roles: joining as a client, and
+A new `src/platform/browser/net_webrtc.js` implements both roles: joining as a client, and
 listening as a host. It is registered in `NET_Init` after the WebSocket driver,
-behind a `typeof RTCPeerConnection` guard [code: `src/net_main.js` `NET_Init`].
+behind a `typeof RTCPeerConnection` guard [code: `src/core/net_main.js` `NET_Init`].
 
 - **Channels:** each peer connection gets two data channels.
   - `reliable` (ordered, reliable) carries `QSendMessage`.
@@ -229,7 +229,7 @@ behind a `typeof RTCPeerConnection` guard [code: `src/net_main.js` `NET_Init`].
 - **Framing:** one data-channel message is one game packet, with no length
   prefix, since SCTP keeps message boundaries.
   - The packet is the existing `[0x71][seq u32][ack u32][payload]`, with the
-    sequence and ack rules of the WebSocket driver [code: `src/net.js`].
+    sequence and ack rules of the WebSocket driver [code: `src/core/net.js`].
   - The `ICARO` hello and the handshake reply go first, on the reliable channel,
     as `net_websocket.js` sends them.
 - **Datagram size:** set `sock.maxdatagram` to 1,191 bytes (1,200 less the
@@ -244,7 +244,7 @@ behind a `typeof RTCPeerConnection` guard [code: `src/net_main.js` `NET_Init`].
   room code. It must never be `LOCAL`, which `SV_ClientDatagramSize` treats as
   loopback [code].
 - **Selection:** `NET_Connect` takes a new `rtc:<ROOMCODE>` host form, next to
-  its WebTransport and WebSocket branches [code: `src/net_main.js`
+  its WebTransport and WebSocket branches [code: `src/core/net_main.js`
   `NET_Connect`].
 - **Server-side slots:** the host driver allocates through
   `NET_NewQSocket( pending )`, counting its own pending peers as the server
@@ -258,7 +258,7 @@ behind a `typeof RTCPeerConnection` guard [code: `src/net_main.js` `NET_Init`].
     joiner's own connect deadline, so a joiner still trying isn't dropped.
   - The server drivers do the same at the byte level; the engine has no per-peer
     limits of its own [code].
-- **Shared code:** the hello, handshake and sequence helpers in `src/net.js` are
+- **Shared code:** the hello, handshake and sequence helpers in `src/core/net.js` are
   already shared. The host-side accept logic (`_onHello`'s checks and replies)
   is ported from `server/net_websocket_server.ts`. That driver is TypeScript and
   Deno-only, so the browser can't import it.
@@ -315,7 +315,7 @@ behind a `typeof RTCPeerConnection` guard [code: `src/net_main.js` `NET_Init`].
 
   Lobby sockets become long-lived for hosts and for joiners until they connect.
   List and create requests still open one socket each [code:
-  `src/net_websocket.js` lobby helpers]; `src/net_rtclobby.js` holds the
+  `src/platform/browser/net_websocket.js` lobby helpers]; `src/platform/browser/net_rtclobby.js` holds the
   long-lived ones.
 - **Room record:**
   `{ id, transport: 'rtc', map, maxPlayers, players,
@@ -371,14 +371,14 @@ behind a `typeof RTCPeerConnection` guard [code: `src/net_main.js` `NET_Init`].
   `Host_FindMaxClients`. In the C, `-listen [n]` sets `maxclients` and the slot
   count to `n` (8 if omitted, capped at `MAX_SCOREBOARD`) and sets
   `deathmatch 1` [C: `WinQuake/host.c`]. The port restores that, and `main.js`
-  passes `?listen=N` as `-listen N` [code: `src/host.js:271`, `main.js:133`];
+  passes `?listen=N` as `-listen N` [code: `src/core/host.js:271`, `main.js:133`];
   without it a tab has one slot.
   - The listen flag changes start-up defaults (`maxclients` N, `deathmatch 1`).
     Single player still works, because the menu's new game runs `maxplayers 1`,
-    which drops `listen` and sets `deathmatch 0` [code: `src/menu.js:971`,
-    `MaxPlayers_f` in `src/net_main.js`].
+    which drops `listen` and sets `deathmatch 0` [code: `src/games/quake/menu.js:971`,
+    `MaxPlayers_f` in `src/core/net_main.js`].
   - Slots can't grow after start-up, so Start Game's _Max players_ is capped at
-    `svs.maxclientslimit` [code: `src/menu.js:1695`]. To host more players, open
+    `svs.maxclientslimit` [code: `src/games/quake/menu.js:1695`]. To host more players, open
     the page with `?listen=N`. Loading every page with `-listen 16` would avoid
     that but start every player in deathmatch mode, which the C never does
     without the flag.
@@ -386,12 +386,12 @@ behind a `typeof RTCPeerConnection` guard [code: `src/net_main.js` `NET_Init`].
   - `game_server.js` applies `noexit`/`samelevel` and the game options before
     spawning [code]. A deathmatch room keeps its map: exits kill, and an
     intermission reloads the same map.
-  - Done in PR 3: both functions moved to `src/room_rules.js`, which marks the
+  - Done in PR 3: both functions moved to `src/games/quake/room_rules.js`, which marks the
     room defaults as a deviation from the C. `M_HostInBrowser` sets the same
     exit rules (`Room_ExitRuleValues`) before `map` [code].
 - **Menu:** Start Game sent every game to `_NET_CreateRoom`; the local
   `listen`/`maxplayers`/`map` path ran only when no lobby existed. PR 5 added
-  the _Host on_ and _Listed_ rows (`M_HostInBrowser` in `src/menu.js`) and Join
+  the _Host on_ and _Listed_ rows (`M_HostInBrowser` in `src/games/quake/menu.js`) and Join
   Game's _Room code_ field. `NET_MultiplayerAvailable` counts the WebRTC driver
   too (`tests/net_multiplayer_available_test.js`).
 - **Ending the game:** when the host quits or hits `Host_Error`,
@@ -405,7 +405,7 @@ behind a `typeof RTCPeerConnection` guard [code: `src/net_main.js` `NET_Init`].
     back-forward cache, not only on close.
   - Data sent then may not flush.
   - So joiners rely on the data channel's `close` event. The fallback,
-    `net_messagetimeout`, defaults to 300 s [code: `src/net_main.js:69`], which
+    `net_messagetimeout`, defaults to 300 s [code: `src/core/net_main.js:69`], which
     is too long to wait. Neither the lobby nor the closed lobby socket tells
     joiners anything, since game traffic is peer to peer.
 
@@ -476,7 +476,7 @@ covered and its frames stopped. Not measured: Firefox, Safari, and any phone.
 Phones are expected to freeze the page and its Workers when the screen locks or
 the browser goes to the background [unverified]; the wake lock keeps the screen
 from locking by itself, and joiners say "Waiting for the host" after 3 s without
-a message (`src/cl_reconnect.js`).
+a message (`src/core/client/cl_reconnect.js`).
 
 **A shown host short of animation frames** (#321; the table above predates it).
 A [browser check](browser-check-2026-11-28.md#hidden-host-304) saw the desktop
@@ -511,12 +511,12 @@ Paste each run's _Copy results_ JSON into this section.
 ## PRs, in order
 
 1. **The spike page and its results**, written into this doc.
-2. **`src/net_webrtc.js`** with both roles, and tests against a fake
+2. **`src/platform/browser/net_webrtc.js`** with both roles, and tests against a fake
    `RTCPeerConnection`/`RTCDataChannel` pair (in the style of
    `tests/fake_webtransport.js`): handshake, sequencing, caps, close.
 3. **Listen-server rules:** `-listen` from `?listen=N`, the shared
    `applyGameOptions`/`applyExitRules` (now `Room_ApplyGameOptions` and
-   `Room_ApplyExitRules` in `src/room_rules.js`), the C's per-frame snapshot
+   `Room_ApplyExitRules` in `src/games/quake/room_rules.js`), the C's per-frame snapshot
    rate, and shutdown on errors and tab close.
 4. **The lobby module, its Deno use and the Durable Object:** the shared state
    machine with tests, `lobby_server.js` using it, and `cloudflare/` with the
@@ -527,11 +527,11 @@ Paste each run's _Copy results_ JSON into this section.
    `cloudflare/lobby/README.md`, "Abuse limits"). It serves
    `quake.anglezarke.games/mp/lobby`, the game page's default lobby.
 5. **Menus:** _Host in this browser_, _Join by code_, and a room list that shows
-   both kinds of room. Built as `src/net_rtclobby.js` (the driver's signaller: a
+   both kinds of room. Built as `src/platform/browser/net_rtclobby.js` (the driver's signaller: a
    joiner's lobby socket lasts only until the host accepts it; a host registers
    once its map is up, heartbeats when its player count changes and every 30 s,
    and its room ends with `Host_ShutdownServer`) and Start Game's _Host on_ and
-   _Listed_ rows and Join Game's _Room code_ field in `src/menu.js`. Hosting in
+   _Listed_ rows and Join Game's _Room code_ field in `src/games/quake/menu.js`. Hosting in
    the browser needs a WebSocket lobby, which a page that isn't local uses by
    default (a local page with both drivers needs `?server=ws://…` or `wss://…`,
    or `?transport=ws`); the room's exit rules are set only for it and reset when
@@ -553,7 +553,7 @@ Paste each run's _Copy results_ JSON into this section.
    move (entity origins read in each tab, with the joiner moved next to the
    host, since the two spawned out of each other's view).
 
-   Reconnect (#239): `src/cl_reconnect.js` retries `rtc:<code>` addresses as it
+   Reconnect (#239): `src/core/client/cl_reconnect.js` retries `rtc:<code>` addresses as it
    does lobby rooms. Each retry joins the room by code through the lobby again
    and offers the host a new peer connection, with no menu page on a quiet
    retry's failure. When the lobby answers "Room not found" (the host has left),

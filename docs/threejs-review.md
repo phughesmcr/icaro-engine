@@ -127,22 +127,22 @@ only on change (10), and the rest of 13. All were judged low value.
 Later work on `dev`, checked against the code at `c0ea1d7` (2026-11-26), not in
 a browser:
 
-- **#158** (merged): finding 16. `R_BlendLightmaps` (`src/gl_rsurf.js`) no
+- **#158** (merged): finding 16. `R_BlendLightmaps` (`src/render/gl_rsurf.js`) no
   longer returns early with `gl_texsort 0`, so lightmaps update. TEX-1 in
   `port-review.md` also disputes the finding's reading of C: there
   `R_DrawSequentialPoly` uploads the changed rows itself. The C was not
   rechecked for this note.
-- **#214** (merged): 15's context loss. `src/gl_contextloss.js` skips drawing
+- **#214** (merged): 15's context loss. `src/platform/browser/gl_contextloss.js` skips drawing
   while the context is lost, and on restore rebuilds the lightmaps and
   screenwarp and resets `depthRange`.
-- **#215** (merged): finding 12. `R_WarmupStart` (`src/gl_warmup.js`), called
-  after `R_NewMap` (`src/cl_parse.js:582`), runs `compileAsync` for the dlight
+- **#215** (merged): finding 12. `R_WarmupStart` (`src/render/gl_warmup.js`), called
+  after `R_NewMap` (`src/core/client/cl_parse.js:582`), runs `compileAsync` for the dlight
   buckets, with stand-ins for water, sky, sprites and particles, and holds the
   loading plaque for a capped time. Alias materials, the mirror pass and the
   render-target passes are not warmed, and XR is skipped.
 - **#181** and **#212** (merged): finding 9's remark on full DPR. Touch-primary
   devices are capped at 2, `?dpr=` overrides, and `vid_quality` presets can set
-  `vid_dprcap` (`src/vid.js` `VID_ComputePixelRatio`).
+  `vid_dprcap` (`src/platform/browser/vid.js` `VID_ComputePixelRatio`).
 
 Since then, checked against the code at `dev` `da4ea21` (2026-11-28):
 
@@ -211,7 +211,7 @@ and shadow geometries, and call `setIndex` only when `geometry.index` differs.
 
 ### 2. Water and sky geometry leak on map change (medium)
 
-The geometries are created in `src/gl_rsurf.js` `EmitWaterPolysQuake` and
+The geometries are created in `src/render/gl_rsurf.js` `EmitWaterPolysQuake` and
 `EmitSkyPolysQuake`, and cached on the surface as `fa._waterGeoCache`,
 `_skyGeoCache` and `_skyGeoCache2` (from about lines 1028 and 1118).
 
@@ -233,8 +233,8 @@ set in `GL_BuildLightmaps`.
 
 ### 3. Triple clear per frame (medium)
 
-The code involved is at `src/gl_rmain.js:1551` at `223a180`, `src/host.js:259`
-and `src/gl_rmain.js:766-778`.
+The code involved is at `src/gl_rmain.js:1551` at `223a180`, `src/core/host.js:259`
+and `src/render/gl_rmain.js:766-778`.
 
 `scene.background = new THREE.Color( 0x000000 )` is the cause. In r183
 `WebGLBackground.render`, a Color background sets `forceClear = true`, and it
@@ -267,8 +267,8 @@ the background while `renderer.xr.isPresenting`, or test in a headset.
 
 ### 4. VR HUD drawn under particles and translucent entities (medium, XR only)
 
-The HUD is set up in `src/webxr.js:388` and `:398` at `223a180`. The particle
-mesh is removed and re-added in `src/r_part.js:904` and `:928`.
+The HUD is set up in `src/platform/browser/webxr.js:388` and `:398` at `223a180`. The particle
+mesh is removed and re-added in `src/render/r_part.js:904` and `:928`.
 
 `hudMesh.renderOrder = 10000` with `depthTest: false` is meant to draw last, but
 `vid.js:298` sets `renderer.sortObjects = false`. r183 sorts render lists only
@@ -287,7 +287,7 @@ at the end of `R_RenderView`, only while XR is presenting. Do not enable
 ### 5. Viewmodel material cloned every 100 ms (medium)
 
 The code is at `src/gl_rmain.js:709-713` at `223a180`, together with
-`src/gl_mesh.js:867-869`.
+`src/render/gl_mesh.js:867-869`.
 
 With the default `r_lerpmodels 0`, the gun takes the clone path:
 `currententity._viewmodelMaterial = baseMaterial.clone()` whenever
@@ -311,7 +311,7 @@ the churn by itself.
 
 ### 6. Per-vertex CPU lighting and colour upload per entity per frame (medium, unmeasured)
 
-The code is at `src/gl_mesh.js:1124-1174`.
+The code is at `src/render/gl_mesh.js:1124-1174`.
 
 Every alias entity loops over all its vertices each frame, doing a shade-table
 lookup and writing R=G=B into a `Float32Array`. It then sets
@@ -330,7 +330,7 @@ Shade values must stay as they are in C.
 
 ### 7. World `BatchedMesh` sorts every frame (medium, unmeasured)
 
-The code is at `src/gl_rsurf.js:3145` (`R_InitWorldBatch`).
+The code is at `src/render/gl_rsurf.js:3145` (`R_InitWorldBatch`).
 
 `batchedMesh.sortObjects` is never set, and its default in r183
 (`BatchedMesh.js:221`) is `true`. The renderer-level `sortObjects = false` does
@@ -364,7 +364,7 @@ Related observations:
 
 ### 8. `R_SetFrustum` allocations at fov other than 90 (medium)
 
-The code is at `src/gl_rmain.js:447-468`, which calls `src/mathlib.js`
+The code is at `src/render/gl_rmain.js:447-468`, which calls `src/core/mathlib.ts`
 `RotatePointAroundVector` and `PerpendicularVector`.
 
 For any fov other than 90, `R_SetFrustum` calls `RotatePointAroundVector` 4
@@ -377,7 +377,7 @@ and the C signatures stay the same.
 
 ### 9. Resize ignores DPR changes (low-medium)
 
-The code is at `src/vid.js:306-308` and `333-351`.
+The code is at `src/platform/browser/vid.js:306-308` and `333-351`.
 
 `setPixelRatio` is called only once, at init. A browser zoom, or moving the
 window to a monitor with a different DPR, leaves the WebGL buffer at the old
@@ -400,7 +400,7 @@ The r183 manual's `responsive` page bears on this in two ways:
 
 ### 10. XR HUD texture upload every frame (low-medium)
 
-The code is at `src/webxr.js:430-476`.
+The code is at `src/platform/browser/webxr.js:430-476`.
 
 `XR_UpdateHUD` sets `hudTexture.needsUpdate` and calls `initTexture` every XR
 frame, at 72-120 Hz. That uploads the whole window-size times DPR overlay canvas
@@ -415,7 +415,7 @@ changed.
 
 ### 11. Canvas2D overlay redrawn every frame (low-medium, unmeasured)
 
-The code is at `src/gl_draw.js:540-591`.
+The code is at `src/core/gl_draw.js:540-591`.
 
 `Draw_BeginFrame` clears the whole overlay every frame, and an open console
 issues about 2000 `drawImage` calls, one per glyph. MDN's "Optimizing canvas"
@@ -443,7 +443,7 @@ exact r183 signature is unverified.
 
 ### 13. Replaced geometry and attributes not disposed (low)
 
-These are in `src/gl_mesh.js`:
+These are in `src/render/gl_mesh.js`:
 
 - **Shadow geometry (1366-1374 at `223a180`):** a new shadow `BufferGeometry`
   replaces the old one when the vertex count changes, without
@@ -455,7 +455,7 @@ Both are bounded by model switches and swept partly at map change.
 
 ### 14. Four identical materials per non-animated skin (low)
 
-The code is at `src/gl_mesh.js:867-869`.
+The code is at `src/render/gl_mesh.js:867-869`.
 
 `anim` comes from `cl.time` whether or not the skin group is animated. C does
 `anim = (int)(cl.time*10) & 3` too (`gl_rmain.c:550`), but only to pick
@@ -478,7 +478,7 @@ of finding 5.
 - **Per-frame Set** (`src/gl_rsurf.js:2011` at `223a180`):
   `_waterMeshesThisFrame = new Set()` runs every frame. Allocate it once and
   call `.clear()`.
-- **Brush entity groups** (`src/gl_rsurf.js:2062-2068`, re-added at
+- **Brush entity groups** (`src/render/gl_rsurf.js:2062-2068`, re-added at
   `1889-1890`): the groups are removed from the scene and re-added every frame.
   Toggling `visible` would avoid the `children` splices.
 - **Particle allocations:**

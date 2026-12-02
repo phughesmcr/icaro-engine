@@ -17,9 +17,9 @@ It lists gaps only. It fixes nothing.
   (2026-11-26). The first scan was at `06d4414` (after #31–#33). The
   hand-written analysis (reasons, ranked gaps, parm and platform notes) was only
   spot-updated since, not re-reviewed. PR #280 has since split
-  `src/gl_model.js`, so this doc's `src/gl_model.js` locations and line numbers
-  are out of date: the code is in `src/model.js`, `src/mod_*.js` and
-  `src/gl_model_upload.js`.
+  `src/core/gl_model.js`, so this doc's `src/core/gl_model.js` locations and line numbers
+  are out of date: the code is in `src/core/model.js`, `src/core/mod_*.js` and
+  `src/render/gl_model_upload.js`.
 - C: [id-Software/Quake](https://github.com/id-Software/Quake) `WinQuake/` at
   `bf4ac42`, the same tree `docs/port-review.md` used.
 - Script: [`tools/port_inventory.py`](../tools/port_inventory.py) (Python 3,
@@ -34,7 +34,7 @@ It lists gaps only. It fixes nothing.
 
 **Files.** The scan covers the GLQuake build's object list (`Makefile.linuxi386`
 `GLQUAKE_OBJS`) minus the platform drivers, plus `cd_audio.c`, because
-`src/cd_audio.js` cites it. That makes 45 files: `cl_*`, `chase`, `cmd`,
+`src/platform/browser/cd_audio.js` cites it. That makes 45 files: `cl_*`, `chase`, `cmd`,
 `common`, `console`, `crc`, `cvar`, `gl_*` (not `gl_vid*` or `gl_test`),
 `host*`, `keys`, `menu`, `mathlib`, `net_loop`, `net_main`, `pr_*`, `r_part`,
 `sbar`, `sv_*`, `zone`, `view`, `wad`, `world`, `snd_dma`, `snd_mem` and
@@ -110,9 +110,9 @@ JS line numbers point at the named code in the current tree, except those marked
     (`gl_rsurf.c:779`, also `:394` and `:575`). That moves each vertex by up to
     8 units: `8*sin(y*0.05+realtime)*sin(z*0.05+realtime)` (`gl_rsurf.c:593`).
 - **JS:**
-  - The flag is set (`src/gl_model.js:2347`), and `DrawGLWaterPoly` is ported
-    (`src/gl_rsurf.js:1018`), but nothing calls it.
-  - `R_RenderBrushPoly` and `R_DrawSequentialPoly` (`src/gl_rsurf.js:1220`,
+  - The flag is set (`src/core/gl_model.js:2347`), and `DrawGLWaterPoly` is ported
+    (`src/render/gl_rsurf.js:1018`), but nothing calls it.
+  - `R_RenderBrushPoly` and `R_DrawSequentialPoly` (`src/render/gl_rsurf.js:1220`,
     `:1185`) draw those surfaces as normal lightmapped polys.
 - **Seen:** in GLQuake, geometry under water, slime or lava sways. In the port
   it is still. This affects most maps.
@@ -135,7 +135,7 @@ JS line numbers point at the named code in the current tree, except those marked
   `M_Menu_Help_f`. That screen pages through `gfx/help0.lmp`–`help5.lmp` with
   the arrow keys (`menu.c:349`, `:1535-1575`, `:3016`).
 - **JS:** both open `M_Menu_Credits_f` instead (`src/menu.js:812` at `06d4414`;
-  the function is now at `src/menu.js:3191`). That is a hand-drawn text box that
+  the function is now at `src/games/quake/menu.js:3191`). That is a hand-drawn text box that
   links to the GitHub repo. `m_help` is declared but has no handler. No comment
   explains the change.
 - **Seen:** players lose the in-game controls and help pages that ship in
@@ -144,7 +144,7 @@ JS line numbers point at the named code in the current tree, except those marked
   the deviation in `port-review.md` §7.
 
 - **Status: fixed.** Main menu row 4 and `help` open `M_Menu_Help_f` again
-  (`src/menu.js`). The main menu draws the PAK's `gfx/mainmenu.lmp`, which reads
+  (`src/games/quake/menu.js`). The main menu draws the PAK's `gfx/mainmenu.lmp`, which reads
   HELP. The custom `static/mainmenu.png` supplies only the in-game Continue row.
   The credits screen moved to a new last row of the Options menu (a port
   addition), and `menu_credits` still opens it. On touch, a tap turns the page.
@@ -172,10 +172,10 @@ JS line numbers point at the named code in the current tree, except those marked
   comment it and note it in `port-review.md` §7.
 
 - **Status: fixed.** `gl_texturemode` is the C command again
-  (`Draw_TextureMode_f`, `src/gl_draw.js`), with C's default
+  (`Draw_TextureMode_f`, `src/core/gl_draw.js`), with C's default
   `GL_LINEAR_MIPMAP_NEAREST`.
   - Each mode maps to the matching Three.js min/mag filter (`GL_ThreeFilter`,
-    `src/glquake.js`).
+    `src/render/glquake.js`).
   - As in C, the command re-filters only mipmapped textures. New textures take
     the current mode, and a texture without mipmaps uses `gl_filter_max` both
     ways.
@@ -215,7 +215,7 @@ JS line numbers point at the named code in the current tree, except those marked
   `SCR_UpdateScreen` draws `+` at the centre of `scr_vrect`, including during
   demos (`gl_screen.c:906`).
 - **JS:**
-  - The default is `'1'` and the cvar is not archived (`src/view.js:71` at
+  - The default is `'1'` and the cvar is not archived (`src/core/client/view.js:71` at
     `06d4414`).
   - The crosshair is drawn at the centre of the screen and offset by
     `cl_crossx`/`cl_crossy`. In C those two only affect the software renderer
@@ -225,7 +225,7 @@ JS line numbers point at the named code in the current tree, except those marked
   remembered across sessions.
 
 - **Status: fixed.** `crosshair` defaults to `"0"` and is archived.
-  `SCR_DrawCrosshair` (`src/gl_screen.js`) draws it at the centre of
+  `SCR_DrawCrosshair` (`src/core/client/gl_screen.js`) draws it at the centre of
   `scr_vrect`, during demos too, and doesn't read `cl_crossx`/`cl_crossy`. Their
   Crosshair X/Y rows left the Advanced Options page. Two FitzQuake/Ironwail
   deviations stay, commented there: the glyph is centred on that point (C puts
@@ -239,7 +239,7 @@ JS line numbers point at the named code in the current tree, except those marked
   The HUD, menus and console are laid out on a 640-wide virtual screen (640×360
   at 16:9) stretched to the window.
 - **JS:**
-  - `src/gl_draw.js:79-125` uses an integer scale of `floor(height / 240)`, with
+  - `src/core/gl_draw.js:79-125` uses an integer scale of `floor(height / 240)`, with
     a minimum virtual width of 320. At 1080p that gives about 480×270 (scale 4,
     against C's 3), so 2D elements are about 1.3× larger than in GLQuake.
   - `scr_conheight` and `uiscale+`/`uiscale-` adjust it, and there is no
@@ -250,15 +250,15 @@ JS line numbers point at the named code in the current tree, except those marked
 - **Status: adjustable.** Ironwail's `scr_sbarscale`, `scr_conscale` and
   `scr_menuscale` (default 0, the automatic scale above) set the status bar,
   console and menu scales separately. A non-zero value is clamped to between 1
-  and `width / 320` and may be fractional (`src/gl_draw.js:160-172`; applied at
-  `src/gl_screen.js:719` and `:1109`, and in `src/menu.js:505`). The default
+  and `width / 320` and may be fractional (`src/core/gl_draw.js:160-172`; applied at
+  `src/core/client/gl_screen.js:719` and `:1109`, and in `src/games/quake/menu.js:505`). The default
   layout is unchanged.
 
 ### G7 · No version string on the console background — **low**
 
 - **C:** `Draw_Init` stamps `(gl 1.00) 1.09` onto `gfx/conback.lmp`, in the
   bottom-right corner (`gl_draw.c:410-419`, `Draw_CharToConback`).
-- **JS:** `_loadConback` (`src/gl_draw.js`) used the picture unchanged.
+- **JS:** `_loadConback` (`src/core/gl_draw.js`) used the picture unchanged.
 
 - **Status: fixed.** `Draw_CharToConback` is ported, and `_loadConback` stamps
   `(gl 1.00) 1.09` with it (`Draw_ConbackVersion`, the C block from
@@ -270,8 +270,8 @@ JS line numbers point at the named code in the current tree, except those marked
 - **C:** these three cvars are declared `server` (`sv_phys.c:42`, `:44`;
   `sv_user.c:167`). `Cvar_Set` therefore broadcasts
   `"sv_gravity" changed to "200"` to every player (`cvar.c:123-127`).
-- **JS:** the broadcast exists (`src/cvar.js:136`) and the other server cvars
-  use it (`src/host.js:185-190`). These three are created without the flag
+- **JS:** the broadcast exists (`src/core/cvar.js:136`) and the other server cvars
+  use it (`src/core/host.js:185-190`). These three are created without the flag
   (`src/sv_phys.js:189-194` at `06d4414`).
 - **Seen:** players aren't told when the host or QuakeC changes gravity or
   speed. This is separate from port-review's "movevars sent once" note (Part 2),
@@ -284,9 +284,9 @@ JS line numbers point at the named code in the current tree, except those marked
 
 - **`version`:** `Host_Version_f` (`host_cmd.c:949`, `:1896`). Typing `version`
   gives "Unknown command".
-- **`mcache`:** the function exists (`Mod_Print`, `src/gl_model.js:3543`) but is
+- **`mcache`:** the function exists (`Mod_Print`, `src/core/gl_model.js:3543`) but is
   never registered (C: `host_cmd.c:1924`).
-- **`flush`:** `Cache_Flush` (`src/zone.js:159`) exists but is never registered
+- **`flush`:** `Cache_Flush` (`src/core/zone.ts:159`) exists but is never registered
   (C: `zone.c:814`). Under GC it would do nothing, so registering it only avoids
   "Unknown command".
 - **`viewmodel`, `viewframe`, `viewnext`, `viewprev`:** these step through the
@@ -300,12 +300,12 @@ JS line numbers point at the named code in the current tree, except those marked
   - `flush` is registered in `Cache_Init` as in C. Nothing in the port allocates
     from that cache, so it is a near no-op, kept so configs and players get the
     C command.
-  - The four view* commands are ported (`src/host_cmd.js`). Like C they need a
+  - The four view* commands are ported (`src/core/host_cmd.js`). Like C they need a
     local game. `PrintFrameName` skips non-alias models, where C reads garbage.
 
 ### G10 · Inert debug cvars and parms — **low**
 
-- **`host_speeds` and `serverprofile`:** registered (`src/host.js:180`, `:183`)
+- **`host_speeds` and `serverprofile`:** registered (`src/core/host.js:180`, `:183`)
   but never read. In C they print per-frame timings (`host.c:697-720`,
   `:736-762`).
 - **`-particles <n>`:** was ignored. `MAX_PARTICLES` was fixed at 2048, the same
@@ -315,7 +315,7 @@ JS line numbers point at the named code in the current tree, except those marked
   each frame, and `serverprofile` the 1000-frame average, as in `host.c`. Both
   run in `Host_Frame` only (the browser and `server/headless_host.js` call it);
   the room server has its own frame loop (`server/game_server.js`).
-  `MAX_PARTICLES` is now 16384 (`src/r_part.js:25`), a deliberate deviation from
+  `MAX_PARTICLES` is now 16384 (`src/render/r_part.js:25`), a deliberate deviation from
   C's 2048 taken from Ironwail. `-particles <n>` sizes the pool in
   `R_InitParticles`, as in C and Ironwail: at least 512, no maximum, and the
   default when no number follows (Ironwail's check). The browser passes it from
@@ -360,10 +360,10 @@ All (a):
     `vid_describe*`/`vid_nummodes` commands: the video-mode menu is omitted
     (port-review §7).
   - `_windowed_mouse`: replaced by pointer lock.
-  - `gl_ztrick`: registered and commented obsolete (`src/glquake.js:238`).
+  - `gl_ztrick`: registered and commented obsolete (`src/render/glquake.js:238`).
 - **`in_win.c`:**
   - the 19 `joy*` cvars and `joyadvancedupdate`: replaced by the Gamepad API in
-    `src/in_web.js`, with six of Ironwail's tuning cvars instead
+    `src/platform/browser/in_web.js`, with six of Ironwail's tuning cvars instead
     (`joy_deadzone_move`/`_look`, `joy_outer_threshold_move`/`_look`,
     `joy_exponent` and `joy_exponent_move`) and its rumble strength cvar,
     `joy_rumble` (`src/in_web.js:703-745`, at `8474098`). #263 added
@@ -374,7 +374,7 @@ All (a):
   - `force_centerview` is registered with the handler `IN_ForceCenterView`.
 - **`net_dgrm.c`:** `net_stats`, `test`, `test2` and `ban` (`BAN_TEST`): UDP
   datagram diagnostics and IP bans, with no WebTransport counterpart. The `ban`
-  string in `src/sv_user.js` is the client-command allow-list, as in C
+  string in `src/core/server/sv_user.js` is the client-command allow-list, as in C
   `sv_user.c`.
 - **`cd_win.c`:** `cd` is ported.
 
@@ -396,14 +396,14 @@ current one, so most of those rows now match.
 | -------- | ------------------------------- | ---------------- | ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | function | `RedBookToSector`               | `cd_audio.c:245` | missing                                               | DOS MSCDEX driver code; `cd_audio.js` plays music files instead                                                              |
 | function | `CDAudio_Reset`                 | `cd_audio.c:258` | missing                                               | DOS MSCDEX driver code; `cd_audio.js` plays music files instead                                                              |
-| function | `CDAudio_Eject`                 | `cd_audio.c:282` | mentioned (`src/cd_audio.js`)                         | DOS MSCDEX driver code; `cd_audio.js` plays music files instead                                                              |
+| function | `CDAudio_Eject`                 | `cd_audio.c:282` | mentioned (`src/platform/browser/cd_audio.js`)                         | DOS MSCDEX driver code; `cd_audio.js` plays music files instead                                                              |
 | function | `CDAudio_GetAudioTrackInfo`     | `cd_audio.c:306` | missing                                               | DOS MSCDEX driver code; `cd_audio.js` plays music files instead                                                              |
 | function | `CDAudio_GetAudioDiskInfo`      | `cd_audio.c:343` | missing                                               | DOS MSCDEX driver code; `cd_audio.js` plays music files instead                                                              |
 | function | `CDAudio_GetAudioStatus`        | `cd_audio.c:393` | missing                                               | DOS MSCDEX driver code; `cd_audio.js` plays music files instead                                                              |
 | function | `CDAudio_MediaChange`           | `cd_audio.c:421` | missing                                               | DOS MSCDEX driver code; `cd_audio.js` plays music files instead                                                              |
 | function | `CDAudio_SetVolume`             | `cd_audio.c:449` | missing                                               | DOS MSCDEX driver code; `cd_audio.js` plays music files instead                                                              |
 | function | `CopyString`                    | `cmd.c:332`      | missing                                               | C string/memory helpers; JS strings and typed arrays                                                                         |
-| function | `Q_memset`                      | `common.c:138`   | mentioned (`src/snd_dma.js`)                          | C string/memory helpers; JS strings and typed arrays                                                                         |
+| function | `Q_memset`                      | `common.c:138`   | mentioned (`src/core/snd_dma.js`)                          | C string/memory helpers; JS strings and typed arrays                                                                         |
 | function | `Q_memcpy`                      | `common.c:154`   | missing                                               | C string/memory helpers; JS strings and typed arrays                                                                         |
 | function | `Q_memcmp`                      | `common.c:169`   | missing                                               | C string/memory helpers; JS strings and typed arrays                                                                         |
 | function | `Q_strcpy`                      | `common.c:180`   | missing                                               | C string/memory helpers; JS strings and typed arrays                                                                         |
@@ -413,17 +413,17 @@ current one, so most of those rows now match.
 | function | `Q_strcat`                      | `common.c:219`   | missing                                               | C string/memory helpers; JS strings and typed arrays                                                                         |
 | function | `Q_strcmp`                      | `common.c:225`   | missing                                               | C string/memory helpers; JS strings and typed arrays                                                                         |
 | function | `Q_strncmp`                     | `common.c:240`   | missing                                               | C string/memory helpers; JS strings and typed arrays                                                                         |
-| function | `Q_strcasecmp`                  | `common.c:287`   | mentioned (`src/cd_audio.js`)                         | C string/memory helpers; JS strings and typed arrays                                                                         |
+| function | `Q_strcasecmp`                  | `common.c:287`   | mentioned (`src/platform/browser/cd_audio.js`)                         | C string/memory helpers; JS strings and typed arrays                                                                         |
 | function | `ShortSwap`                     | `common.c:443`   | missing                                               | byte-order helpers; DataView little-endian reads                                                                             |
 | function | `ShortNoSwap`                   | `common.c:453`   | missing                                               | byte-order helpers; DataView little-endian reads                                                                             |
 | function | `LongSwap`                      | `common.c:458`   | missing                                               | byte-order helpers; DataView little-endian reads                                                                             |
 | function | `LongNoSwap`                    | `common.c:470`   | missing                                               | byte-order helpers; DataView little-endian reads                                                                             |
 | function | `FloatSwap`                     | `common.c:475`   | missing                                               | byte-order helpers; DataView little-endian reads                                                                             |
 | function | `FloatNoSwap`                   | `common.c:492`   | missing                                               | byte-order helpers; DataView little-endian reads                                                                             |
-| command  | `path`                          | `common.c:1153`  | mentioned (`src/agent.js`)                            | filesystem/search paths; replaced by fetch + `pak.js` (server: `-pak`), `?game=` replaces `-game`                            |
-| function | `va`                            | `common.c:1169`  | mentioned (`src/cvar.js`)                             | C string/memory helpers; JS strings and typed arrays                                                                         |
+| command  | `path`                          | `common.c:1153`  | mentioned (`src/games/quake/agent.js`)                            | filesystem/search paths; replaced by fetch + `pak.js` (server: `-pak`), `?game=` replaces `-game`                            |
+| function | `va`                            | `common.c:1169`  | mentioned (`src/core/cvar.js`)                             | C string/memory helpers; JS strings and typed arrays                                                                         |
 | function | `COM_Path_f`                    | `common.c:1258`  | missing                                               | filesystem/search paths; replaced by fetch + `pak.js` (server: `-pak`), `?game=` replaces `-game`                            |
-| function | `COM_WriteFile`                 | `common.c:1281`  | mentioned (`src/gl_rmisc.js`)                         | filesystem/search paths; replaced by fetch + `pak.js` (server: `-pak`), `?game=` replaces `-game`                            |
+| function | `COM_WriteFile`                 | `common.c:1281`  | mentioned (`src/render/gl_rmisc.js`)                         | filesystem/search paths; replaced by fetch + `pak.js` (server: `-pak`), `?game=` replaces `-game`                            |
 | function | `COM_CreatePath`                | `common.c:1308`  | missing                                               | filesystem/search paths; replaced by fetch + `pak.js` (server: `-pak`), `?game=` replaces `-game`                            |
 | function | `COM_CopyFile`                  | `common.c:1332`  | missing                                               | filesystem/search paths; replaced by fetch + `pak.js` (server: `-pak`), `?game=` replaces `-game`                            |
 | function | `COM_OpenFile`                  | `common.c:1485`  | missing                                               | filesystem/search paths; replaced by fetch + `pak.js` (server: `-pak`), `?game=` replaces `-game`                            |
@@ -439,28 +439,28 @@ current one, so most of those rows now match.
 | function | `Scrap_AllocBlock`              | `gl_draw.c:109`  | missing                                               | GL texture upload/atlas plumbing; Three.js textures, `GL_ResampleTexture8` covers picmip                                     |
 | function | `Scrap_Upload`                  | `gl_draw.c:152`  | missing                                               | GL texture upload/atlas plumbing; Three.js textures, `GL_ResampleTexture8` covers picmip                                     |
 | function | `Draw_AlphaPic`                 | `gl_draw.c:568`  | missing                                               | its one use (`Draw_ConsoleBackground` fade) is done with canvas `globalAlpha`                                                |
-| function | `GL_Set2D`                      | `gl_draw.c:836`  | stub (`src/gl_draw.js`)                               | GL state; canvas 2D / Three.js (commented in code)                                                                           |
-| function | `GL_ResampleTexture`            | `gl_draw.c:882`  | mentioned (`src/glquake.js`)                          | GL texture upload/atlas plumbing; Three.js textures, `GL_ResampleTexture8` covers picmip                                     |
+| function | `GL_Set2D`                      | `gl_draw.c:836`  | stub (`src/core/gl_draw.js`)                               | GL state; canvas 2D / Three.js (commented in code)                                                                           |
+| function | `GL_ResampleTexture`            | `gl_draw.c:882`  | mentioned (`src/render/glquake.js`)                          | GL texture upload/atlas plumbing; Three.js textures, `GL_ResampleTexture8` covers picmip                                     |
 | function | `GL_Resample8BitTexture`        | `gl_draw.c:912`  | missing                                               | GL texture upload/atlas plumbing; Three.js textures, `GL_ResampleTexture8` covers picmip                                     |
 | function | `GL_MipMap`                     | `gl_draw.c:945`  | missing                                               | GL texture upload/atlas plumbing; Three.js textures, `GL_ResampleTexture8` covers picmip                                     |
 | function | `GL_MipMap8Bit`                 | `gl_draw.c:972`  | missing                                               | GL texture upload/atlas plumbing; Three.js textures, `GL_ResampleTexture8` covers picmip                                     |
-| function | `GL_Upload32`                   | `gl_draw.c:1004` | stub (`src/gl_draw.js`)                               | GL texture upload/atlas plumbing; Three.js textures, `GL_ResampleTexture8` covers picmip                                     |
+| function | `GL_Upload32`                   | `gl_draw.c:1004` | stub (`src/core/gl_draw.js`)                               | GL texture upload/atlas plumbing; Three.js textures, `GL_ResampleTexture8` covers picmip                                     |
 | function | `GL_Upload8_EXT`                | `gl_draw.c:1089` | missing                                               | GL texture upload/atlas plumbing; Three.js textures, `GL_ResampleTexture8` covers picmip                                     |
 | function | `GL_LoadPicTexture`             | `gl_draw.c:1278` | missing                                               | GL texture upload/atlas plumbing; Three.js textures, `GL_ResampleTexture8` covers picmip                                     |
 | function | `GL_SelectTexture`              | `gl_draw.c:1287` | missing                                               | GL texture upload/atlas plumbing; Three.js textures, `GL_ResampleTexture8` covers picmip                                     |
-| cvar     | `gl_smoothmodels`               | `gl_rmain.c:92`  | differs (`src/glquake.js`): C reads it, JS never does | GL hints with no WebGL equivalent; commented obsolete (`gl_rmisc.js`)                                                        |
-| cvar     | `gl_affinemodels`               | `gl_rmain.c:93`  | differs (`src/glquake.js`): C reads it, JS never does | GL hints with no WebGL equivalent; commented obsolete (`gl_rmisc.js`)                                                        |
-| function | `R_RotateForEntity`             | `gl_rmain.c:122` | mentioned (`src/gl_mesh.js`)                          | Three.js camera and mesh transforms (same near/far 4/4096, same rotation order; Hor+ FOV is listed in port-review §7)        |
+| cvar     | `gl_smoothmodels`               | `gl_rmain.c:92`  | differs (`src/render/glquake.js`): C reads it, JS never does | GL hints with no WebGL equivalent; commented obsolete (`gl_rmisc.js`)                                                        |
+| cvar     | `gl_affinemodels`               | `gl_rmain.c:93`  | differs (`src/render/glquake.js`): C reads it, JS never does | GL hints with no WebGL equivalent; commented obsolete (`gl_rmisc.js`)                                                        |
+| function | `R_RotateForEntity`             | `gl_rmain.c:122` | mentioned (`src/render/gl_mesh.js`)                          | Three.js camera and mesh transforms (same near/far 4/4096, same rotation order; Hor+ FOV is listed in port-review §7)        |
 | function | `MYgluPerspective`              | `gl_rmain.c:844` | missing                                               | Three.js camera and mesh transforms (same near/far 4/4096, same rotation order; Hor+ FOV is listed in port-review §7)        |
-| function | `R_Envmap_f`                    | `gl_rmisc.c:106` | mentioned (`src/gl_rmisc.js`)                         | removed on purpose in #33 (developer tool that writes files)                                                                 |
-| command  | `envmap`                        | `gl_rmisc.c:177` | mentioned (`src/gl_rmisc.js`)                         | removed on purpose in #33 (developer tool that writes files)                                                                 |
-| function | `GL_DisableMultitexture`        | `gl_rsurf.c:286` | stub (`src/glquake.js`)                               | GL state; canvas 2D / Three.js (commented in code)                                                                           |
-| function | `GL_EnableMultitexture`         | `gl_rsurf.c:295` | stub (`src/glquake.js`)                               | GL state; canvas 2D / Three.js (commented in code)                                                                           |
-| function | `EmitWaterPolys`                | `gl_warp.c:194`  | mentioned (`src/gl_rsurf.js`)                         | ported as `EmitWaterPolysQuake`/`EmitSkyPolysQuake` (same turbsin, scale and sky speeds)                                     |
-| function | `EmitSkyPolys`                  | `gl_warp.c:231`  | mentioned (`src/gl_rsurf.js`)                         | ported as `EmitWaterPolysQuake`/`EmitSkyPolysQuake` (same turbsin, scale and sky speeds)                                     |
+| function | `R_Envmap_f`                    | `gl_rmisc.c:106` | mentioned (`src/render/gl_rmisc.js`)                         | removed on purpose in #33 (developer tool that writes files)                                                                 |
+| command  | `envmap`                        | `gl_rmisc.c:177` | mentioned (`src/render/gl_rmisc.js`)                         | removed on purpose in #33 (developer tool that writes files)                                                                 |
+| function | `GL_DisableMultitexture`        | `gl_rsurf.c:286` | stub (`src/render/glquake.js`)                               | GL state; canvas 2D / Three.js (commented in code)                                                                           |
+| function | `GL_EnableMultitexture`         | `gl_rsurf.c:295` | stub (`src/render/glquake.js`)                               | GL state; canvas 2D / Three.js (commented in code)                                                                           |
+| function | `EmitWaterPolys`                | `gl_warp.c:194`  | mentioned (`src/render/gl_rsurf.js`)                         | ported as `EmitWaterPolysQuake`/`EmitSkyPolysQuake` (same turbsin, scale and sky speeds)                                     |
+| function | `EmitSkyPolys`                  | `gl_warp.c:231`  | mentioned (`src/render/gl_rsurf.js`)                         | ported as `EmitWaterPolysQuake`/`EmitSkyPolysQuake` (same turbsin, scale and sky speeds)                                     |
 | function | `EmitBothSkyLayers`             | `gl_warp.c:274`  | missing                                               | ported as `EmitWaterPolysQuake`/`EmitSkyPolysQuake` (same turbsin, scale and sky speeds)                                     |
 | function | `Host_ClientCommands`           | `host.c:322`     | missing                                               | inlined into `PF_stuffcmd`, its only caller                                                                                  |
-| function | `Host_FilterTime`               | `host.c:501`     | mentioned (`src/cl_pred.js`)                          | `_Host_FilterTime` (`src/host.js:836`); with `host_maxfps` above 72 or 0 it caps render frames instead (QuakeSpasm/Ironwail) |
+| function | `Host_FilterTime`               | `host.c:501`     | mentioned (`src/core/client/cl_pred.js`)                          | `_Host_FilterTime` (`src/core/host.js:836`); with `host_maxfps` above 72 or 0 it caps render frames instead (QuakeSpasm/Ironwail) |
 | function | `Host_GetConsoleCommands`       | `host.c:532`     | missing                                               | dedicated-server stdin console; room servers are lobby-managed and only watch stdin for EOF (`server/game_server.js`)        |
 | function | `Host_InitVCR`                  | `host.c:772`     | missing                                               | VCR demo recorder (`-record`/`-playback`) for network debugging                                                              |
 | function | `BOPS_Error`                    | `mathlib.c:174`  | missing                                               | assembly helper for `BoxOnPlaneSide`                                                                                         |
@@ -480,10 +480,10 @@ current one, so most of those rows now match.
 | function | `M_ServerList_Draw`             | `menu.c:2914`    | missing                                               | transport menus; replaced by the WebTransport room list (`M_Menu_LanConfig_f`/`M_FetchRooms`), see port-review §7            |
 | function | `M_ServerList_Key`              | `menu.c:2955`    | missing                                               | transport menus; replaced by the WebTransport room list (`M_Menu_LanConfig_f`/`M_FetchRooms`), see port-review §7            |
 | function | `M_ConfigureNetSubsystem`       | `menu.c:3219`    | missing                                               | transport menus; replaced by the WebTransport room list (`M_Menu_LanConfig_f`/`M_FetchRooms`), see port-review §7            |
-| function | `Loop_Init`                     | `net_loop.c:29`  | stub (`src/net_loop.js`)                              | trivial in C too; `Loop_Init` always succeeds because the browser is never dedicated (commented)                             |
-| function | `Loop_Shutdown`                 | `net_loop.c:37`  | stub (`src/net_loop.js`)                              | trivial in C too; `Loop_Init` always succeeds because the browser is never dedicated (commented)                             |
-| function | `Loop_Listen`                   | `net_loop.c:42`  | stub (`src/net_loop.js`)                              | trivial in C too; `Loop_Init` always succeeds because the browser is never dedicated (commented)                             |
-| function | `Loop_CanSendUnreliableMessage` | `net_loop.c:228` | stub (`src/net_loop.js`)                              | trivial in C too; `Loop_Init` always succeeds because the browser is never dedicated (commented)                             |
+| function | `Loop_Init`                     | `net_loop.c:29`  | stub (`src/core/net_loop.js`)                              | trivial in C too; `Loop_Init` always succeeds because the browser is never dedicated (commented)                             |
+| function | `Loop_Shutdown`                 | `net_loop.c:37`  | stub (`src/core/net_loop.js`)                              | trivial in C too; `Loop_Init` always succeeds because the browser is never dedicated (commented)                             |
+| function | `Loop_Listen`                   | `net_loop.c:42`  | stub (`src/core/net_loop.js`)                              | trivial in C too; `Loop_Init` always succeeds because the browser is never dedicated (commented)                             |
+| function | `Loop_CanSendUnreliableMessage` | `net_loop.c:228` | stub (`src/core/net_loop.js`)                              | trivial in C too; `Loop_Init` always succeeds because the browser is never dedicated (commented)                             |
 | cvar     | `_config_com_port`              | `net_main.c:70`  | missing                                               | serial/modem settings                                                                                                        |
 | cvar     | `_config_com_irq`               | `net_main.c:71`  | missing                                               | serial/modem settings                                                                                                        |
 | cvar     | `_config_com_baud`              | `net_main.c:72`  | missing                                               | serial/modem settings                                                                                                        |
@@ -494,15 +494,15 @@ current one, so most of those rows now match.
 | cvar     | `_config_modem_hangup`          | `net_main.c:77`  | missing                                               | serial/modem settings                                                                                                        |
 | function | `SetMinMaxSize`                 | `pr_cmds.c:132`  | missing                                               | inlined into `PF_setsize`; its `rotate` path is disabled in C (`rotate = false`)                                             |
 | function | `Sbar_DrawTransPic`             | `sbar.c:273`     | missing                                               | its one use (`Sbar_DrawNum`) calls `Sbar_DrawPic`; same blending under GL                                                    |
-| function | `Sbar_itoa`                     | `sbar.c:314`     | mentioned (`src/sbar.js`)                             | inlined into `Sbar_DrawNum` (commented)                                                                                      |
+| function | `Sbar_itoa`                     | `sbar.c:314`     | mentioned (`src/games/quake/sbar.js`)                             | inlined into `Sbar_DrawNum` (commented)                                                                                      |
 | cvar     | `_snd_mixahead`                 | `snd_dma.c:82`   | missing                                               | DMA mix-ahead; Web Audio schedules its own                                                                                   |
-| function | `GetSoundtime`                  | `snd_dma.c:810`  | mentioned (`src/snd_dma.js`)                          | DMA mixing; Web Audio (port-review §7)                                                                                       |
-| function | `S_Update_`                     | `snd_dma.c:856`  | mentioned (`src/snd_dma.js`)                          | DMA mixing; Web Audio (port-review §7)                                                                                       |
+| function | `GetSoundtime`                  | `snd_dma.c:810`  | mentioned (`src/core/snd_dma.js`)                          | DMA mixing; Web Audio (port-review §7)                                                                                       |
+| function | `S_Update_`                     | `snd_dma.c:856`  | mentioned (`src/core/snd_dma.js`)                          | DMA mixing; Web Audio (port-review §7)                                                                                       |
 | function | `Z_ClearZone`                   | `zone.c:74`      | missing                                               | zone/hunk/cache allocator; garbage collection                                                                                |
-| function | `Z_Free`                        | `zone.c:99`      | stub (`src/zone.js`)                                  | zone/hunk/cache allocator; garbage collection                                                                                |
+| function | `Z_Free`                        | `zone.c:99`      | stub (`src/core/zone.ts`)                                  | zone/hunk/cache allocator; garbage collection                                                                                |
 | function | `Z_TagMalloc`                   | `zone.c:155`     | missing                                               | zone/hunk/cache allocator; garbage collection                                                                                |
 | function | `Z_CheckHeap`                   | `zone.c:247`     | missing                                               | zone/hunk/cache allocator; garbage collection                                                                                |
-| function | `Hunk_Check`                    | `zone.c:293`     | stub (`src/zone.js`)                                  | zone/hunk/cache allocator; garbage collection                                                                                |
+| function | `Hunk_Check`                    | `zone.c:293`     | stub (`src/core/zone.ts`)                                  | zone/hunk/cache allocator; garbage collection                                                                                |
 | function | `Cache_Move`                    | `zone.c:575`     | missing                                               | zone/hunk/cache allocator; garbage collection                                                                                |
 | function | `Cache_FreeLow`                 | `zone.c:606`     | missing                                               | zone/hunk/cache allocator; garbage collection                                                                                |
 | function | `Cache_FreeHigh`                | `zone.c:628`     | missing                                               | zone/hunk/cache allocator; garbage collection                                                                                |
@@ -514,48 +514,48 @@ current one, so most of those rows now match.
 
 | Kind     | C name                    | C source          | JS status                      | Reason                                                                                 |
 | -------- | ------------------------- | ----------------- | ------------------------------ | -------------------------------------------------------------------------------------- |
-| function | `Draw_CharToConback`      | `gl_draw.c:276`   | defined (`src/gl_draw.js`)     | fixed: G7, ported to `src/gl_draw.js`                                                  |
-| function | `Draw_TextureMode_f`      | `gl_draw.c:320`   | defined (`src/gl_draw.js`)     | fixed: G3, ported to `src/gl_draw.js`                                                  |
-| command  | `gl_texturemode`          | `gl_draw.c:390`   | registered (`src/gl_draw.js`)  | fixed: G3, the C command again (`src/gl_draw.js`)                                      |
-| function | `DrawGLWaterPolyLightmap` | `gl_rsurf.c:617`  | mentioned (`src/gl_rsurf.js`)  | fixed: G1, folded into the underwater world material (`src/gl_rsurf.js`)               |
-| cvar     | `host_speeds`             | `host.c:58`       | registered (`src/host.js`)     | fixed: G10, read in `Host_Frame`                                                       |
-| cvar     | `serverprofile`           | `host.c:61`       | registered (`src/host.js`)     | fixed: G10, read in `Host_Frame`                                                       |
-| cvar     | `fraglimit`               | `host.c:63`       | registered (`src/host.js`)     | fixed: G4, the Game Options rows are back (QuakeC reads them through `cvar()` in both) |
-| cvar     | `timelimit`               | `host.c:64`       | registered (`src/host.js`)     | fixed: G4, the Game Options rows are back (QuakeC reads them through `cvar()` in both) |
-| function | `Host_Version_f`          | `host_cmd.c:949`  | defined (`src/host_cmd.js`)    | fixed: G9 `version` command                                                            |
-| function | `FindViewthing`           | `host_cmd.c:1670` | defined (`src/host_cmd.js`)    | fixed: G9 viewthing model-inspection commands                                          |
-| function | `Host_Viewmodel_f`        | `host_cmd.c:1690` | defined (`src/host_cmd.js`)    | fixed: G9 viewthing model-inspection commands                                          |
-| function | `Host_Viewframe_f`        | `host_cmd.c:1715` | defined (`src/host_cmd.js`)    | fixed: G9 viewthing model-inspection commands                                          |
-| function | `PrintFrameName`          | `host_cmd.c:1734` | defined (`src/host_cmd.js`)    | fixed: G9 viewthing model-inspection commands                                          |
-| function | `Host_Viewnext_f`         | `host_cmd.c:1752` | defined (`src/host_cmd.js`)    | fixed: G9 viewthing model-inspection commands                                          |
-| function | `Host_Viewprev_f`         | `host_cmd.c:1774` | defined (`src/host_cmd.js`)    | fixed: G9 viewthing model-inspection commands                                          |
-| command  | `version`                 | `host_cmd.c:1896` | registered (`src/host_cmd.js`) | fixed: G9 `version` command                                                            |
-| command  | `viewmodel`               | `host_cmd.c:1919` | registered (`src/host_cmd.js`) | fixed: G9 viewthing model-inspection commands                                          |
-| command  | `viewframe`               | `host_cmd.c:1920` | registered (`src/host_cmd.js`) | fixed: G9 viewthing model-inspection commands                                          |
-| command  | `viewnext`                | `host_cmd.c:1921` | registered (`src/host_cmd.js`) | fixed: G9 viewthing model-inspection commands                                          |
-| command  | `viewprev`                | `host_cmd.c:1922` | registered (`src/host_cmd.js`) | fixed: G9 viewthing model-inspection commands                                          |
-| command  | `mcache`                  | `host_cmd.c:1924` | registered (`src/host_cmd.js`) | fixed: G9 `mcache` runs `Mod_Print`                                                    |
-| function | `M_Menu_Help_f`           | `menu.c:1535`     | defined (`src/menu.js`)        | fixed: G2                                                                              |
-| function | `M_Help_Draw`             | `menu.c:1545`     | defined (`src/menu.js`)        | fixed: G2                                                                              |
-| function | `M_Help_Key`              | `menu.c:1551`     | defined (`src/menu.js`)        | fixed: G2                                                                              |
-| command  | `help`                    | `menu.c:3016`     | registered (`src/menu.js`)     | fixed: G2                                                                              |
-| cvar     | `sv_friction`             | `sv_phys.c:42`    | registered (`src/sv_phys.js`)  | fixed: G8 server flag                                                                  |
-| cvar     | `sv_gravity`              | `sv_phys.c:44`    | registered (`src/sv_phys.js`)  | fixed: G8 server flag                                                                  |
-| cvar     | `sv_maxspeed`             | `sv_user.c:167`   | registered (`src/sv_phys.js`)  | fixed: G8 server flag                                                                  |
-| cvar     | `crosshair`               | `view.c:61`       | registered (`src/view.js`)     | fixed: G5 default and archive flag                                                     |
-| command  | `flush`                   | `zone.c:814`      | registered (`src/zone.js`)     | fixed: G9 `flush` registered (near no-op under GC)                                     |
+| function | `Draw_CharToConback`      | `gl_draw.c:276`   | defined (`src/core/gl_draw.js`)     | fixed: G7, ported to `src/core/gl_draw.js`                                                  |
+| function | `Draw_TextureMode_f`      | `gl_draw.c:320`   | defined (`src/core/gl_draw.js`)     | fixed: G3, ported to `src/core/gl_draw.js`                                                  |
+| command  | `gl_texturemode`          | `gl_draw.c:390`   | registered (`src/core/gl_draw.js`)  | fixed: G3, the C command again (`src/core/gl_draw.js`)                                      |
+| function | `DrawGLWaterPolyLightmap` | `gl_rsurf.c:617`  | mentioned (`src/render/gl_rsurf.js`)  | fixed: G1, folded into the underwater world material (`src/render/gl_rsurf.js`)               |
+| cvar     | `host_speeds`             | `host.c:58`       | registered (`src/core/host.js`)     | fixed: G10, read in `Host_Frame`                                                       |
+| cvar     | `serverprofile`           | `host.c:61`       | registered (`src/core/host.js`)     | fixed: G10, read in `Host_Frame`                                                       |
+| cvar     | `fraglimit`               | `host.c:63`       | registered (`src/core/host.js`)     | fixed: G4, the Game Options rows are back (QuakeC reads them through `cvar()` in both) |
+| cvar     | `timelimit`               | `host.c:64`       | registered (`src/core/host.js`)     | fixed: G4, the Game Options rows are back (QuakeC reads them through `cvar()` in both) |
+| function | `Host_Version_f`          | `host_cmd.c:949`  | defined (`src/core/host_cmd.js`)    | fixed: G9 `version` command                                                            |
+| function | `FindViewthing`           | `host_cmd.c:1670` | defined (`src/core/host_cmd.js`)    | fixed: G9 viewthing model-inspection commands                                          |
+| function | `Host_Viewmodel_f`        | `host_cmd.c:1690` | defined (`src/core/host_cmd.js`)    | fixed: G9 viewthing model-inspection commands                                          |
+| function | `Host_Viewframe_f`        | `host_cmd.c:1715` | defined (`src/core/host_cmd.js`)    | fixed: G9 viewthing model-inspection commands                                          |
+| function | `PrintFrameName`          | `host_cmd.c:1734` | defined (`src/core/host_cmd.js`)    | fixed: G9 viewthing model-inspection commands                                          |
+| function | `Host_Viewnext_f`         | `host_cmd.c:1752` | defined (`src/core/host_cmd.js`)    | fixed: G9 viewthing model-inspection commands                                          |
+| function | `Host_Viewprev_f`         | `host_cmd.c:1774` | defined (`src/core/host_cmd.js`)    | fixed: G9 viewthing model-inspection commands                                          |
+| command  | `version`                 | `host_cmd.c:1896` | registered (`src/core/host_cmd.js`) | fixed: G9 `version` command                                                            |
+| command  | `viewmodel`               | `host_cmd.c:1919` | registered (`src/core/host_cmd.js`) | fixed: G9 viewthing model-inspection commands                                          |
+| command  | `viewframe`               | `host_cmd.c:1920` | registered (`src/core/host_cmd.js`) | fixed: G9 viewthing model-inspection commands                                          |
+| command  | `viewnext`                | `host_cmd.c:1921` | registered (`src/core/host_cmd.js`) | fixed: G9 viewthing model-inspection commands                                          |
+| command  | `viewprev`                | `host_cmd.c:1922` | registered (`src/core/host_cmd.js`) | fixed: G9 viewthing model-inspection commands                                          |
+| command  | `mcache`                  | `host_cmd.c:1924` | registered (`src/core/host_cmd.js`) | fixed: G9 `mcache` runs `Mod_Print`                                                    |
+| function | `M_Menu_Help_f`           | `menu.c:1535`     | defined (`src/games/quake/menu.js`)        | fixed: G2                                                                              |
+| function | `M_Help_Draw`             | `menu.c:1545`     | defined (`src/games/quake/menu.js`)        | fixed: G2                                                                              |
+| function | `M_Help_Key`              | `menu.c:1551`     | defined (`src/games/quake/menu.js`)        | fixed: G2                                                                              |
+| command  | `help`                    | `menu.c:3016`     | registered (`src/games/quake/menu.js`)     | fixed: G2                                                                              |
+| cvar     | `sv_friction`             | `sv_phys.c:42`    | registered (`src/core/server/sv_phys.js`)  | fixed: G8 server flag                                                                  |
+| cvar     | `sv_gravity`              | `sv_phys.c:44`    | registered (`src/core/server/sv_phys.js`)  | fixed: G8 server flag                                                                  |
+| cvar     | `sv_maxspeed`             | `sv_user.c:167`   | registered (`src/core/server/sv_phys.js`)  | fixed: G8 server flag                                                                  |
+| cvar     | `crosshair`               | `view.c:61`       | registered (`src/core/client/view.js`)     | fixed: G5 default and archive flag                                                     |
+| command  | `flush`                   | `zone.c:814`      | registered (`src/core/zone.ts`)     | fixed: G9 `flush` registered (near no-op under GC)                                     |
 
 ### (c) Dead or empty in C too: 57
 
 | Kind     | C name                  | C source          | JS status                                          | Reason                                                                            |
 | -------- | ----------------------- | ----------------- | -------------------------------------------------- | --------------------------------------------------------------------------------- |
-| function | `Chase_Reset`           | `chase.c:44`      | stub (`src/chase.js`)                              | empty in C too                                                                    |
+| function | `Chase_Reset`           | `chase.c:44`      | stub (`src/core/client/chase.js`)                              | empty in C too                                                                    |
 | function | `SetPal`                | `cl_main.c:275`   | missing                                            | body is `#if 0`                                                                   |
 | function | `memsearch`             | `common.c:1183`   | missing                                            | no callers in C                                                                   |
 | function | `Draw_DebugChar`        | `gl_draw.c:559`   | missing                                            | no callers in C                                                                   |
-| function | `Draw_EndDisc`          | `gl_draw.c:825`   | stub (`src/gl_draw.js`)                            | empty in C too                                                                    |
-| function | `D_FlushCaches`         | `gl_rmisc.c:451`  | stub (`src/gl_rmisc.js`)                           | empty in C too                                                                    |
-| function | `SCR_BringDownConsole`  | `gl_screen.c:773` | mentioned (`src/cl_main.js`)                       | only call is commented out in C (`cl_main.c:105`); JS keeps the same comment      |
+| function | `Draw_EndDisc`          | `gl_draw.c:825`   | stub (`src/core/gl_draw.js`)                            | empty in C too                                                                    |
+| function | `D_FlushCaches`         | `gl_rmisc.c:451`  | stub (`src/render/gl_rmisc.js`)                           | empty in C too                                                                    |
+| function | `SCR_BringDownConsole`  | `gl_screen.c:773` | mentioned (`src/core/client/cl_main.js`)                       | only call is commented out in C (`cl_main.c:105`); JS keeps the same comment      |
 | function | `LoadPCX`               | `gl_warp.c:376`   | missing                                            | `defined(QUAKE2)` (not defined in the GLQuake build)                              |
 | function | `fgetLittleShort`       | `gl_warp.c:460`   | missing                                            | `defined(QUAKE2)` (not defined in the GLQuake build)                              |
 | function | `fgetLittleLong`        | `gl_warp.c:470`   | missing                                            | `defined(QUAKE2)` (not defined in the GLQuake build)                              |
@@ -566,7 +566,7 @@ current one, so most of those rows now match.
 | function | `R_ClearSkyBox`         | `gl_warp.c:927`   | missing                                            | `defined(QUAKE2)` (not defined in the GLQuake build)                              |
 | function | `MakeSkyVec`            | `gl_warp.c:939`   | missing                                            | `defined(QUAKE2)` (not defined in the GLQuake build)                              |
 | function | `R_DrawSkyBox`          | `gl_warp.c:982`   | missing                                            | `defined(QUAKE2)` (not defined in the GLQuake build)                              |
-| cvar     | `developer`             | `host.c:71`       | differs (`src/host.js`): default C='1' JS='0'      | `defined(QUAKE2)` (not defined in the GLQuake build)                              |
+| cvar     | `developer`             | `host.c:71`       | differs (`src/core/host.js`): default C='1' JS='0'      | `defined(QUAKE2)` (not defined in the GLQuake build)                              |
 | function | `_Host_ServerFrame`     | `host.c:554`      | missing                                            | `defined(FPS_20)` (not defined in the GLQuake build)                              |
 | function | `SaveGamestate`         | `host_cmd.c:710`  | missing                                            | `defined(QUAKE2)` (not defined in the GLQuake build)                              |
 | function | `LoadGamestate`         | `host_cmd.c:761`  | missing                                            | `defined(QUAKE2)` (not defined in the GLQuake build)                              |
@@ -591,17 +591,17 @@ current one, so most of those rows now match.
 | function | `R_DarkFieldParticles`  | `r_part.c:68`     | missing                                            | `defined(QUAKE2)` (not defined in the GLQuake build)                              |
 | function | `Sbar_UpdateScoreboard` | `sbar.c:426`      | missing                                            | only caller is inside `#if 0`                                                     |
 | cvar     | `bgmbuffer`             | `snd_dma.c:77`    | missing                                            | registered but never read in C                                                    |
-| function | `S_AmbientOff`          | `snd_dma.c:100`   | stub (`src/snd_dma.js`)                            | only toggle `snd_ambient`; nothing in C calls them                                |
-| function | `S_AmbientOn`           | `snd_dma.c:106`   | stub (`src/snd_dma.js`)                            | only toggle `snd_ambient`; nothing in C calls them                                |
-| function | `S_ClearPrecache`       | `snd_dma.c:1004`  | stub (`src/snd_dma.js`)                            | empty in C too                                                                    |
-| function | `S_BeginPrecaching`     | `snd_dma.c:1009`  | stub (`src/snd_dma.js`)                            | empty in C too                                                                    |
-| function | `S_EndPrecaching`       | `snd_dma.c:1014`  | stub (`src/snd_dma.js`)                            | empty in C too                                                                    |
+| function | `S_AmbientOff`          | `snd_dma.c:100`   | stub (`src/core/snd_dma.js`)                            | only toggle `snd_ambient`; nothing in C calls them                                |
+| function | `S_AmbientOn`           | `snd_dma.c:106`   | stub (`src/core/snd_dma.js`)                            | only toggle `snd_ambient`; nothing in C calls them                                |
+| function | `S_ClearPrecache`       | `snd_dma.c:1004`  | stub (`src/core/snd_dma.js`)                            | empty in C too                                                                    |
+| function | `S_BeginPrecaching`     | `snd_dma.c:1009`  | stub (`src/core/snd_dma.js`)                            | empty in C too                                                                    |
+| function | `S_EndPrecaching`       | `snd_dma.c:1014`  | stub (`src/core/snd_dma.js`)                            | empty in C too                                                                    |
 | function | `DumpChunks`            | `snd_mem.c:227`   | missing                                            | no callers in C                                                                   |
 | function | `SV_Trace_Toss`         | `sv_phys.c:1568`  | missing                                            | `defined(QUAKE2)` (not defined in the GLQuake build)                              |
-| cvar     | `lcd_x`                 | `view.c:34`       | differs (`src/view.js`): C reads it, JS never does | stereo-glasses code that writes `vid.buffer`; inert under GL                      |
-| cvar     | `lcd_yaw`               | `view.c:35`       | differs (`src/view.js`): C reads it, JS never does | stereo-glasses code that writes `vid.buffer`; inert under GL                      |
-| cvar     | `cl_crossx`             | `view.c:62`       | differs (`src/view.js`): C reads it, JS never does | read only by the software renderer's crosshair (`view.c:1056`, `#ifndef GLQUAKE`) |
-| cvar     | `cl_crossy`             | `view.c:63`       | differs (`src/view.js`): C reads it, JS never does | read only by the software renderer's crosshair (`view.c:1056`, `#ifndef GLQUAKE`) |
+| cvar     | `lcd_x`                 | `view.c:34`       | differs (`src/core/client/view.js`): C reads it, JS never does | stereo-glasses code that writes `vid.buffer`; inert under GL                      |
+| cvar     | `lcd_yaw`               | `view.c:35`       | differs (`src/core/client/view.js`): C reads it, JS never does | stereo-glasses code that writes `vid.buffer`; inert under GL                      |
+| cvar     | `cl_crossx`             | `view.c:62`       | differs (`src/core/client/view.js`): C reads it, JS never does | read only by the software renderer's crosshair (`view.c:1056`, `#ifndef GLQUAKE`) |
+| cvar     | `cl_crossy`             | `view.c:63`       | differs (`src/core/client/view.js`): C reads it, JS never does | read only by the software renderer's crosshair (`view.c:1056`, `#ifndef GLQUAKE`) |
 | function | `Z_Print`               | `zone.c:219`      | missing                                            | no callers in C                                                                   |
 | function | `Hunk_Print`            | `zone.c:315`      | missing                                            | no callers in C                                                                   |
 | function | `Cache_Print`           | `zone.c:772`      | missing                                            | no callers in C                                                                   |

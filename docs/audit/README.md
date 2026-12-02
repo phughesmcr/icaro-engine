@@ -46,7 +46,7 @@ Fixes outside the roadmap:
   live two-player test, when the host threw on a null one as the guest joined.
   That failure wasn't reproduced.
 - #314 guards the browser's frame loop, which had no `try` around `Host_Frame`.
-  `main.js` now runs it through `src/host_guard.js`. A throw that `Host_Frame`
+  `main.js` now runs it through `src/app/host_guard.js`. A throw that `Host_Frame`
   doesn't catch itself is logged to the browser's console and the game's (a
   repeat of the last logged message only after 10 s), and the next frame runs;
   the frame that threw is left half run. After 30 failed frames, with no run of
@@ -113,11 +113,11 @@ Each map was started at skill 1 with a loopback client and run for 10 seconds of
 game time, one host per content set unless noted. **run**
 
 - **Every message over 8000 bytes fails: one fix unblocks AD and a LibreQuake
-  demo.** Icaro keeps id's `MAX_MSGLEN` of 8000 (`src/quakedef.js:18`) and
-  `NET_MAXMESSAGE` of 8192 (`src/net.js:10`); QuakeSpasm uses 64000 and 65536.
+  demo.** Icaro keeps id's `MAX_MSGLEN` of 8000 (`src/core/engine_defs.ts:18`) and
+  `NET_MAXMESSAGE` of 8192 (`src/core/net.js:10`); QuakeSpasm uses 64000 and 65536.
   - AD: all 21 of its maps tried after `start` fail to sign on with
     `SZ_GetSpace: overflow`, because the precache list in `SV_SendServerinfo`
-    (`src/sv_main.js`) doesn't fit. With the two limits raised in a scratch
+    (`src/core/server/sv_main.js`) doesn't fit. With the two limits raised in a scratch
     copy, all 25 AD maps tried (each in its own process) load and run clean.
   - LibreQuake: `demo2.dem` stops at once with `Demo message > MAX_MSGLEN` (one
     message is 9748 bytes); with the limits raised it plays.
@@ -172,7 +172,7 @@ The maintainer decided these on 26 November 2026.
    variants and `PEXT`/`PEXT2` bits). The other option, 999 plus FTE's
    extensions as Quakespasm-Spiked does, was not chosen.
 2. **`stuffcmd` trust: as proposed.** A host can run any console command on
-   joiners (`src/cl_parse.js:1470` → `Cbuf_AddText`), and bindings and archived
+   joiners (`src/core/client/cl_parse.js:1470` → `Cbuf_AddText`), and bindings and archived
    cvars persist to the next session. Hosts are players now, so this is High.
    Your own local server is trusted fully. A remote host's text goes through an
    allowlist, and nothing it sets is persisted. Build the allowlist from id's
@@ -254,7 +254,7 @@ days, L a week or more.
 ### 1. Single-player Quake and mods in desktop Chrome
 
 - **Fence textures.** World textures load with `alpha` false
-  (`src/gl_model.js:1453`), so `{` textures aren't transparent. S, **read**
+  (`src/core/gl_model.js:1453`), so `{` textures aren't transparent. S, **read**
   (checked again for this summary), **browser** to confirm. **Done (#253)**,
   checked in a browser on rerelease maps; no Quoth or AD map was tried.
 - **Game directories in the browser.** `?game=` accepts only a fixed list
@@ -271,21 +271,21 @@ days, L a week or more.
   Quoth or mod data was run in #277; the browser check ran Arcane Dimensions,
   and #306 later loaded 11 of Quoth's 12 maps in a browser.
 - **Protocol dispatch and the 666 and 999 demo readers**, after decision 1. M,
-  **read**. **Done (#274, #278):** `src/cl_parse.js` has a reader per protocol.
+  **read**. **Done (#274, #278):** `src/core/client/cl_parse.js` has a reader per protocol.
   LibreQuake's `demo3` (999) parses in a test. No 666 demo was available, so
   666, like svcs 37 and 40 to 44, is covered by hand-built messages only. Entity
   scale, dropped then, is applied since #299.
-- **QuakeC extensions.** `checkextension` returns 0 (`src/pr_cmds.js:1404`);
+- **QuakeC extensions.** `checkextension` returns 0 (`src/core/server/pr_cmds.js:1404`);
   Ironwail's `str2chr`, `chr2str`, `strconv`, `checkcommand`, `vectorvectors`,
   `clientcommand`, trig and `tokenize_console` are missing. M, **read**. **Done
   (#255):** Ironwail's set; `checkextension` answers true only for
   `FTE_QC_CHECKCOMMAND`. No mod was run, and `clientstat` values aren't sent.
 - **Frame pacing.** With the default `host_maxfps` 72, render frames are skipped
-  below 1/72 s (`src/host.js:836`), which is uneven on 90, 120 and 165 Hz
+  below 1/72 s (`src/core/host.js:836`), which is uneven on 90, 120 and 165 Hz
   displays. The fix must keep physics at 72 Hz, because NetQuake physics depends
   on frame rate. The QuakeSpasm-style split of render and tick
   (`host_netinterval`) is already there: `Host_UpdateNetInterval`
-  (`src/host.js:811`) turns it on when `host_maxfps` is above 72 or 0, so the
+  (`src/core/host.js:811`) turns it on when `host_maxfps` is above 72 or 0, so the
   fix may be a default change. S, **read**, **browser** to confirm. **Done
   (#279):** `host_maxfps` defaults to 250, so isolation is on, with physics at
   72 Hz, and a local server's entities and view lerp between ticks. The PR
@@ -360,7 +360,7 @@ days, L a week or more.
   down, so guests are disconnected. A dedicated room server exits
   (`Room_RunFrame`, then `Deno.exit(1)`) on a QuakeC exit to a missing map, with
   `ctf4`→`idctf1` the example. In a deathmatch room, `noexit 1` and
-  `samelevel 2` (`src/room_rules.js`) keep id1's QuakeC on its map; whether the
+  `samelevel 2` (`src/games/quake/room_rules.js`) keep id1's QuakeC on its map; whether the
   CTF progs honour them wasn't checked, so whether `ctf4` gets there in such a
   room is unknown. A headless Deno test covers the error; no browser, live room
   or dedicated server run. Dopa's progs name `mg1_rune1.mdl` to `mg1_rune6.mdl`,
@@ -372,7 +372,7 @@ days, L a week or more.
 ### 2. Multiplayer
 
 - `stuffcmd` trust (decision 2): the allowlist and no persistence for a remote
-  host. High, M. **Done (#258)** (`cmd_server_allowed` in `src/cmd.js`). Not
+  host. High, M. **Done (#258)** (`cmd_server_allowed` in `src/core/cmd.js`). Not
   tried in a live room.
 - Guests have too much power: `kick` outside deathmatch (whether a guest can
   kick the host was **not run**), `pause`, coop cheats gated only by
@@ -445,10 +445,10 @@ days, L a week or more.
   accepted, and other files a host can name, such as skyboxes and MD5 meshes,
   aren't checked this way. Not tried on a deployed site, or with a bad map name
   in a live room.
-- URL config: a new `src/url_config.js` with a typed allowlist (`?cfg.<cvar>=…`,
+- URL config: a new `src/platform/browser/url_config.js` with a typed allowlist (`?cfg.<cvar>=…`,
   `?bind.<key>=+action`), applied with `Cvar_Set` and never saved.
   `multiplayer-security.md` has the classification. M. **Done (#276)**, without
-  `?bind.`, on purpose: `src/url_config.js`'s header says URL parameters never
+  `?bind.`, on purpose: `src/platform/browser/url_config.js`'s header says URL parameters never
   bind keys. Values last for the page load and aren't saved. #284 made the intro
   page validate `?game=` the same way.
 - Permanent servers: not now (decision 4).
@@ -481,8 +481,8 @@ days, L a week or more.
   open. **Since (#335):** `r_dynamic` is archived, as in QuakeSpasm and Ironwail
   (not in id's WinQuake; the references as #335 cites them), so turning Dynamic
   lights off now lasts across sessions. #335 also removed the unused
-  `R_AddDynamicLights` stub in `src/gl_rlight.js`; the real one, in
-  `src/gl_rsurf.js`, is unchanged. Deno tests, no browser check.
+  `R_AddDynamicLights` stub in `src/render/gl_rlight.js`; the real one, in
+  `src/render/gl_rsurf.js`, is unchanged. Deno tests, no browser check.
 - Load Three.js minified and vendored instead of unminified from jsDelivr; this
   also unblocks the desktop and offline builds. S–M, **read**. **Done (#332,
   #334):** `static/vendor/` holds the published builds of Three.js 0.183.0
@@ -511,12 +511,12 @@ days, L a week or more.
 ### 5. Mobile
 
 - In progress in #247 and #248 (touch). The wake lock above. Gamepad buttons are
-  hard-coded (`src/in_web.js:610`) and triggers can't be bound. S. **Done:**
+  hard-coded (`src/platform/browser/in_web.js:610`) and triggers can't be bound. S. **Done:**
   #247 and #248 merged, and #263 gave the pad's buttons and triggers bindable
   key names. The Keys menu still can't capture them, because the pad sends
   keyboard keys in menus; bind them from the console or a config. No real
   controller was tried. Touch play takes a screen wake lock, as it did at the
-  audit's revision; since #304 hosting shares it (`src/wake_lock.js`), and a
+  audit's revision; since #304 hosting shares it (`src/platform/browser/wake_lock.js`), and a
   hidden host tab keeps running in desktop Chrome (section 2; no phone was
   tried). The default touch buttons now stay clear of the status bar and the
   modern HUD (#287, #291); no real device was tried.
@@ -531,7 +531,7 @@ days, L a week or more.
 
 - One 49-module import cycle, which pulls the renderer into the server and needs
   the 683-line `server/browser_shim.js`. Split `gl_model.js` first. L, **run**
-  (counted). **Split done (#280):** `src/gl_model.js` re-exports the model
+  (counted). **Split done (#280):** `src/core/gl_model.js` re-exports the model
   cache, loader and upload modules, and of those only `gl_model_upload.js`
   imports `three`. **Layer checker done (#295):** the plan's step 1
   (`tools/layer_graph.js`), with a test that fails on a new import against the
@@ -556,7 +556,7 @@ days, L a week or more.
 - TypeScript: no `@ts-check` today. Convert leaf modules first, after the cycle
   is cut. L.
 - CI has no build or browser step. M.
-- `src/sys.js:14` writes error text into `innerHTML`. S, **read**. **Done
+- `src/platform/sys.ts:14` writes error text into `innerHTML`. S, **read**. **Done
   (#327):** `Sys_Error` sets a `<pre>`'s `textContent`, and `src/`, `main.js`,
   `index.html`, `sw.js` and `static/` now have no `innerHTML`. A Deno test, and
   the PR called it directly with markup in the desktop app's browser pane. Not

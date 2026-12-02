@@ -36,7 +36,7 @@ Checked at `dev` `eac77a1` (2026-11-28), with the notes on findings 2 and 7 at
 - Finding 5: pad buttons, shoulders and triggers are bindable keys, and
   `joy_enable` exists (#263). The Keys menu can't capture them, because the pad
   sends keyboard keys in menus. No real controller was tried.
-- Finding 8: tone-mapping exposure is gone. `src/gl_gamma.js` ports QuakeSpasm's
+- Finding 8: tone-mapping exposure is gone. `src/render/gl_gamma.js` ports QuakeSpasm's
   gamma and `contrast` pass (#272). It covers the 3D view only, not the HUD or
   menus, and doesn't run in WebXR. The renderer still sets no `powerPreference`.
 - Finding 12: the phone-test bugs it lists were fixed (#236).
@@ -101,7 +101,7 @@ a big mod map.
 
 ### 1. Default 72 fps cap causes uneven pacing on common displays (High, S)
 
-`_Host_FilterTime` (`src/host.js:836-851`) skips a frame when less than
+`_Host_FilterTime` (`src/core/host.js:836-851`) skips a frame when less than
 1/`host_maxfps` (72 by default, `host.js:179`) has passed since the last run.
 The loop is `setAnimationLoop` (`main.js:301`), one callback per display
 refresh. On a 120 Hz panel (8.3 ms) every second refresh is skipped, so the game
@@ -118,7 +118,7 @@ presets already set it). **Needs browser:** log rAF deltas at 120 and 144 Hz.
 
 ### 2. Dynamic lights are real Three.js PointLights over every lit fragment (High, M)
 
-`R_RenderDlight` (`src/gl_rlight.js:152`) pools `THREE.PointLight`s; with
+`R_RenderDlight` (`src/render/gl_rlight.js:152`) pools `THREE.PointLight`s; with
 `gl_flashblend 1` (default, `glquake.js:231`) up to 64 lights, padded to a
 bucket of 4/8/16/32/64 (`R_PadDlights`, `gl_rmain.js:1959`, 2079), are added to
 the scene. The world and entity materials are Lambert, so every fragment runs
@@ -299,7 +299,7 @@ set; those are the XR performance levers. **Needs a headset.**
 
 ### 14. Agent accessibility: state and gaps (note, do not duplicate #237/#243/#244)
 
-`window.icaro` (`src/agent.js`, 2379 lines) and a headless stdio MCP server
+`window.icaro` (`src/games/quake/agent.js`, 2379 lines) and a headless stdio MCP server
 (`server/agent_mcp.ts`, tools `start`, `step`, `goto`, `turn_to`, `attack`,
 `observe`, `cmd`, `key`, `menu`) are built. Gaps still open after the PRs above:
 the MCP server plays the headless host only, so an MCP client cannot drive or

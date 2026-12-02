@@ -123,7 +123,7 @@ Later changes (up to `dev` `eac77a1`), none checked on a phone:
   full-height view, and `hudstyle` selects Ironwail's modern HUD (#290). A saved
   value, or one the content's configs set, wins.
 - Hosting a room takes the same screen wake lock as touch play
-  (`src/wake_lock.js`), and a Worker's ticks keep the room running while the
+  (`src/platform/browser/wake_lock.js`), and a Worker's ticks keep the room running while the
   host's tab is hidden (#304). That was measured in desktop Chrome only. A phone
   is expected to freeze the hidden page and its Workers; joiners then see
   "Waiting for the host…".
@@ -156,7 +156,7 @@ or the C-faithful defaults. Any item that adds behaviour the C lacks is marked
 
 ## What already exists
 
-- `src/touch.js`:
+- `src/platform/browser/touch.js`:
   - floating nipplejs move stick and drag-to-look;
   - FIRE and JUMP hold buttons that also aim while held;
   - weapon next/prev and a pause/menu button;
@@ -169,12 +169,12 @@ or the C-faithful defaults. Any item that adds behaviour the C lacks is marked
   - fullscreen and landscape lock on the first tap;
   - menu tap-to-select and drag-for-arrows;
   - a sys bar with Back and an on-screen keyboard.
-- `src/in_web.js`: standard-mapping gamepad with Ironwail `joy_*` deadzone and
+- `src/platform/browser/in_web.js`: standard-mapping gamepad with Ironwail `joy_*` deadzone and
   curve cvars, and visibility handling that blocks sound and clears input.
-- `src/snd_dma.js`: audio unlock on gesture, and block/unblock on visibility.
+- `src/core/snd_dma.js`: audio unlock on gesture, and block/unblock on visibility.
 - `host_maxfps` 72 cap. The `setAnimationLoop` callback returns early between
   frames.
-- `src/pak.js`: lazy HTTP Range reads for paks over 64 MB.
+- `src/core/pak.js`: lazy HTTP Range reads for paks over 64 MB.
 - `manifest.webmanifest`: display fullscreen, landscape, and a 512 icon.
   `index.html` sets Apple web-app tags and `viewport-fit=cover`.
 - `?room=` survives in the URL, so a reload rejoins a multiplayer room as a new
@@ -184,14 +184,14 @@ or the C-faithful defaults. Any item that adds behaviour the C lacks is marked
 
 | #  | Bug                                                                                                                                                                                                                                                                                                                                                     | Evidence                                                                             | Effort     |
 | -- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ---------- |
-| B1 | After a call, Siri or an alarm, iOS leaves the AudioContext `interrupted`. `S_UnlockAudio` resumes only `suspended`, so taps never bring sound back. Only a hide/show cycle does (`S_UnblockSound` handles every state). No `statechange` listener. Code confirmed; the iOS state is assumed.                                                           | `src/snd_dma.js:233`, `:277`                                                         | S          |
-| B2 | A dropped connection (iOS freezes a background page, or Wi-Fi changes to cellular) calls `Host_Error` and drops the player to the menu. There is no rejoin. `pagehide` sends `clc_disconnect` and has no `pageshow` counterpart. Code confirmed; iOS socket behaviour assumed.                                                                          | `src/cl_main.js:1418`, `src/net_websocket.js:243`, `src/net_webtransport.js:257`     | M          |
-| B3 | List menus (Options, Load/Save, Touch Controls, Advanced) use 8-unit rows, about 11-12 CSS px on phones: `_uiScale = floor( physH / 240 )` gives 3 at 740x360 DPR 2. `M_RowAt` maps a tap to the exact row, so a slightly-off tap selects the neighbour. The Main, Single Player and Multiplayer menus use 20-unit rows (about 30 CSS px) and are fine. | `src/gl_draw.js:129`, `src/menu.js:3657-3678`                                        | M          |
-| B4 | Move-stick speed ramps to 1x, then jumps to 2x (`cl_movespeedkey`) at the run threshold. There is no steady fast walk, and a slight overshoot lurches.                                                                                                                                                                                                  | `src/touch.js:1013-1032`                                                             | S          |
-| B5 | The touch overlay stays up while a gamepad (Backbone, Kishi) drives, covering the HUD. Only a mouse pointer switches touch mode off (`handlePointerDown`/`handlePointerMove`); gamepad input doesn't, and there is no `gamepadconnected` listener.                                                                                                      | `src/in_web.js:1339-1365`, `:383`                                                    | S          |
-| B6 | No WebGL context-loss handling. If the browser drops the context, the screen goes black until a reload. Lightmaps, the screenwarp framebuffer and `depthRange` state need re-upload on restore. Code confirmed; how often mobile browsers drop the context is assumed.                                                                                  | none in `src/`. `src/vid.js:211`, `src/gl_rsurf.js:2458`, `src/gl_screenwarp.js:165` | M          |
-| B7 | Portrait plays without a prompt. Orientation lock is only requested with fullscreen, which iPhone Safari tabs are believed not to support (unverified). FOV is vert-locked at 4:3 (`fov_y` ≈ 73.7°), so a 375x812 portrait view gets about 38° horizontal FOV.                                                                                          | `src/gl_screen.js:478-479`, `src/touch.js:1346`                                      | S (prompt) |
-| B8 | Nit: `touch_size` clamps to 2 but the menu slider stops at 1.6.                                                                                                                                                                                                                                                                                         | `src/touch.js:311`, `src/menu.js:2197`                                               | S          |
+| B1 | After a call, Siri or an alarm, iOS leaves the AudioContext `interrupted`. `S_UnlockAudio` resumes only `suspended`, so taps never bring sound back. Only a hide/show cycle does (`S_UnblockSound` handles every state). No `statechange` listener. Code confirmed; the iOS state is assumed.                                                           | `src/core/snd_dma.js:233`, `:277`                                                         | S          |
+| B2 | A dropped connection (iOS freezes a background page, or Wi-Fi changes to cellular) calls `Host_Error` and drops the player to the menu. There is no rejoin. `pagehide` sends `clc_disconnect` and has no `pageshow` counterpart. Code confirmed; iOS socket behaviour assumed.                                                                          | `src/core/client/cl_main.js:1418`, `src/platform/browser/net_websocket.js:243`, `src/platform/browser/net_webtransport.js:257`     | M          |
+| B3 | List menus (Options, Load/Save, Touch Controls, Advanced) use 8-unit rows, about 11-12 CSS px on phones: `_uiScale = floor( physH / 240 )` gives 3 at 740x360 DPR 2. `M_RowAt` maps a tap to the exact row, so a slightly-off tap selects the neighbour. The Main, Single Player and Multiplayer menus use 20-unit rows (about 30 CSS px) and are fine. | `src/core/gl_draw.js:129`, `src/games/quake/menu.js:3657-3678`                                        | M          |
+| B4 | Move-stick speed ramps to 1x, then jumps to 2x (`cl_movespeedkey`) at the run threshold. There is no steady fast walk, and a slight overshoot lurches.                                                                                                                                                                                                  | `src/platform/browser/touch.js:1013-1032`                                                             | S          |
+| B5 | The touch overlay stays up while a gamepad (Backbone, Kishi) drives, covering the HUD. Only a mouse pointer switches touch mode off (`handlePointerDown`/`handlePointerMove`); gamepad input doesn't, and there is no `gamepadconnected` listener.                                                                                                      | `src/platform/browser/in_web.js:1339-1365`, `:383`                                                    | S          |
+| B6 | No WebGL context-loss handling. If the browser drops the context, the screen goes black until a reload. Lightmaps, the screenwarp framebuffer and `depthRange` state need re-upload on restore. Code confirmed; how often mobile browsers drop the context is assumed.                                                                                  | none in `src/`. `src/platform/browser/vid.js:211`, `src/render/gl_rsurf.js:2458`, `src/render/gl_screenwarp.js:165` | M          |
+| B7 | Portrait plays without a prompt. Orientation lock is only requested with fullscreen, which iPhone Safari tabs are believed not to support (unverified). FOV is vert-locked at 4:3 (`fov_y` ≈ 73.7°), so a 375x812 portrait view gets about 38° horizontal FOV.                                                                                          | `src/core/client/gl_screen.js:478-479`, `src/platform/browser/touch.js:1346`                                      | S (prompt) |
+| B8 | Nit: `touch_size` clamps to 2 but the menu slider stops at 1.6.                                                                                                                                                                                                                                                                                         | `src/platform/browser/touch.js:311`, `src/games/quake/menu.js:2197`                                               | S          |
 
 ## Gaps confirmed absent (grep of `src/`, `main.js`)
 
@@ -204,7 +204,7 @@ or the C-faithful defaults. Any item that adds behaviour the C lacks is marked
 - AudioContext `statechange`;
 - file picker or drag-and-drop for paks;
 - automatic rejoin after a dropped connection (the C `reconnect` command exists,
-  `src/host_cmd.js:66`, but only resets the signon).
+  `src/core/host_cmd.js:66`, but only resets the signon).
 
 ## Roadmap, ranked by impact over effort
 
@@ -218,7 +218,7 @@ or the C-faithful defaults. Any item that adds behaviour the C lacks is marked
    notification. Deviation.
 3. **Cap DPR on touch devices.** Set `min( devicePixelRatio, 2 )` by default
    with a cvar, and apply the same cap to the 2D overlay canvas
-   (`src/vid.js:224`, `:286`, `src/gl_draw.js:607`). A DPR-3 phone currently
+   (`src/platform/browser/vid.js:224`, `:286`, `src/core/gl_draw.js:607`). A DPR-3 phone currently
    renders about 3M pixels per frame. This is likely the biggest battery and
    thermal cost. Deviation, like `?scale=`.
 4. **Hide touch controls when a gamepad connects (B5)** and show them on the
@@ -227,7 +227,7 @@ or the C-faithful defaults. Any item that adds behaviour the C lacks is marked
 5. **Smooth the stick (B4).** Make speed continuous up to the run speed, or
    expose `cl_movespeedkey` in the touch menu.
 6. **Call `navigator.storage.persist()`** on the first save. Configs and saves
-   live only in localStorage (`src/cvar.js:33`, `src/host_cmd.js:1426`).
+   live only in localStorage (`src/core/cvar.js:33`, `src/core/host_cmd.js:1426`).
    Safari's 7-day script-storage cap can delete them for non-installed sites
    (unverified; https://webkit.org/blog/10218/).
 7. **Portrait prompt (B7).** Show a "rotate your phone" overlay in portrait
@@ -247,7 +247,7 @@ or the C-faithful defaults. Any item that adds behaviour the C lacks is marked
    requests, so cache a lazy pak whole or add a Range-from-cache handler.
 10. **Touch-sized menus (B3).** Snap taps to the nearest item and add a
     touch-only scale for the 8-unit list menus. Lowering `scr_conheight` barely
-    helps: it is floored at 200 (`src/gl_draw.js:160`).
+    helps: it is floored at 200 (`src/core/gl_draw.js:160`).
 11. **Direct weapon select.** Add a hold-to-open weapon wheel on the WPN button,
     or tap the status-bar weapon icons. Today only `impulse 10` and `impulse 12`
     cycle. The 2021 rerelease (per a Nintendo Life update article) and Quad
@@ -267,10 +267,10 @@ or the C-faithful defaults. Any item that adds behaviour the C lacks is marked
 15. **Context-loss recovery (B6).**
 16. **Warm up shaders after map load.** Call `renderer.compileAsync` behind the
     loading screen, including the padded dlight buckets. The comment at
-    `src/gl_rmain.js:1967` measured 20-250 ms hitches the first time each dlight
+    `src/render/gl_rmain.js:1967` measured 20-250 ms hitches the first time each dlight
     bucket appears.
 17. **Quality and battery presets:** one cvar setting DPR cap, `host_maxfps` (30
-    or 60), dlight bucket cap (`R_DlightBucket`, `src/gl_rmain.js:1999`),
+    or 60), dlight bucket cap (`R_DlightBucket`, `src/render/gl_rmain.js:1999`),
     particle count and anisotropy. Shown in the menu. Deviation.
 
 ### Tier 3: differentiators (L)
@@ -314,7 +314,7 @@ or the C-faithful defaults. Any item that adds behaviour the C lacks is marked
 
 - **iOS WebTransport.** Safari 26.4 added WebTransport per WebKit's 26.4
   features post, but the platform list is unconfirmed. Older iPhones should fall
-  back to WebSocket automatically (`NET_UseWebSocket`, `src/net_main.js:546`).
+  back to WebSocket automatically (`NET_UseWebSocket`, `src/core/net_main.js:546`).
 - **Fullscreen and orientation lock on iPhone.** The element Fullscreen API and
   orientation lock are believed unavailable in iPhone Safari, so Add to Home
   Screen is the only way to remove browser chrome.
@@ -322,7 +322,7 @@ or the C-faithful defaults. Any item that adds behaviour the C lacks is marked
 - **QUIC connection migration** across a Wi-Fi to cellular change in browser
   WebTransport: no source found.
 - **Audio unlock.** iOS may accept the audio unlock only on `touchend` (today
-  `src/in_web.js:1372` unlocks on `touchstart`).
+  `src/platform/browser/in_web.js:1372` unlocks on `touchstart`).
 - **Context loss.** Whether iOS drops the WebGL context in background or under
   memory pressure, and how often.
 

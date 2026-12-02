@@ -111,8 +111,8 @@ fixes applied:
   as missing, with no error. With both quotes accepted, it finds the same 119
   cvars, 80 cvar objects and 153 commands before and after formatting.
 - Table files grow a lot because each array entry gets its own line:
-  `src/anorm_dots.js` (+4,112 lines), `src/progdefs.js` (+516) and
-  `src/menu_cvars.js` (+334).
+  `src/render/anorm_dots.ts` (+4,112 lines), `src/core/server/progdefs.js` (+516) and
+  `src/games/quake/menu_cvars.js` (+334).
 - The formatter leaves comments alone: banners survive as they are, just
   re-indented.
 - Lines over 80 characters in `src/` drop from 2,108 (counting a tab as one)
@@ -136,11 +136,11 @@ Done (#217):
    modes) is byte-identical on the current code and on a copy formatted with the
    settings above.
 3. Six tables keep their rows under a `// deno-fmt-ignore` line:
-   `r_avertexnormal_dots` (`src/anorm_dots.js`), `crctable` (`src/crc.js`),
-   `turbsin` (`src/gl_warp.js`), `pop` (`src/common.js`), its test copy
+   `r_avertexnormal_dots` (`src/render/anorm_dots.ts`), `crctable` (`src/core/crc.ts`),
+   `turbsin` (`src/render/gl_warp.js`), `pop` (`src/core/common.js`), its test copy
    `popShorts` (`tests/sv_engine_fixes_test.js`) and `advancedPages`
-   (`src/menu_cvars.js`). Without the markers they grow by 4,112, 219, 204, 43,
-   23 and 344 lines. `src/progdefs.js` has no marker: it grows because one-line
+   (`src/games/quake/menu_cvars.js`). Without the markers they grow by 4,112, 219, 204, 43,
+   23 and 344 lines. `src/core/server/progdefs.js` has no marker: it grows because one-line
    getters and setters get one statement per line, which is ordinary code
    formatting, and its `globalvars_t_fields` rows stay one per line anyway.
 4. `tools/fmt_ast_check.js <base-ref> [<file>...]` compares each changed
@@ -291,7 +291,7 @@ change behaviour or mirror the C on purpose. `!x` is not `x === null` when `x`
 can be `0`, `''` or `undefined`. Fix them file by file, when a PR is already
 editing that file and its tests cover the change.
 
-Pilot results (#225): `src/pr_edict.js`. `cmd.js`, `cvar.js` and `common.js`
+Pilot results (#225): `src/core/pr_edict.js`. `cmd.js`, `cvar.js` and `common.js`
 have only 4 to 8 `!` operators each.
 
 - `!`: 10 of 16 became `=== null`. Each value is an object or `null` (`fileData`

@@ -12,8 +12,8 @@ Reference source read: QuakeSpasm `sezero/quakespasm` (QS), Quakespasm-Spiked
 progs_dump (`progs-dump-dev/progs_dump`), LibreQuake
 (`lavenderdotpet/LibreQuake`, v0.09-beta release, main at 2026-11-25).
 
-Open PRs touching this track: #240 (BYO paks) edits `src/cl_demo.js`,
-`src/pak.js`, `main.js`, `src/menu.js`, adds `src/userdata.js`. It overlaps
+Open PRs touching this track: #240 (BYO paks) edits `src/core/client/cl_demo.js`,
+`src/core/pak.js`, `main.js`, `src/games/quake/menu.js`, adds `src/platform/browser/userdata.js`. It overlaps
 findings 1 (demos), 4 (game directories) and 8. #235, #238 and #241 to #243 were
 not inspected (#235 and #238 were not in the list I was given and `gh` shows
 #238 as merged); #243 and #244 are the RL tier and look unrelated.
@@ -81,7 +81,7 @@ findings 4 and 9 at `409254d`. The rest of this file is the older snapshot.
 ## Summary
 
 - The client reads only protocol 15 and Icaro's private 1015. A demo or server
-  speaking 666 or 999 stops at `Host_Error` (`src/cl_parse.js:462`). This is the
+  speaking 666 or 999 stops at `Host_Error` (`src/core/client/cl_parse.js:462`). This is the
   biggest mod-ecosystem gap that is not a missing feature: community demos and
   any 666/999 attract loop fail.
 - QC-written messages are not the problem they look like. Every
@@ -106,11 +106,11 @@ L a week or more.
 
 ### 1. Client accepts only protocols 15 and 1015 (High, M)
 
-- Icaro: `src/cl_parse.js:460-469` (`CL_ParseServerInfo`) and `:1560-1571`
+- Icaro: `src/core/client/cl_parse.js:460-469` (`CL_ParseServerInfo`) and `:1560-1571`
   (`svc_version`) throw on anything but `PROTOCOL_VERSION` 15 and
-  `PROTOCOL_ICARO` 1015 (`src/protocol.js:3,26`). `CL_ParseUpdate` (fast update)
+  `PROTOCOL_ICARO` 1015 (`src/core/protocol_defs.ts:3,26`). `CL_ParseUpdate` (fast update)
   is the NetQuake form only; the Fitz bits `U_EXTEND1`, `U_ALPHA`, `U_FRAME2`,
-  `U_MODEL2`, `U_LERPFINISH`, `U_SCALE` are not defined in `src/protocol.js`
+  `U_MODEL2`, `U_LERPFINISH`, `U_SCALE` are not defined in `src/core/protocol_defs.ts`
   (only `SU_EXTEND1/2`, `SU_WEAPONFRAME2` and `SU_WEAPONALPHA` are, lines
   65-68).
 - Reference: IW `protocol.h` (`PROTOCOL_FITZQUAKE 666`, `PROTOCOL_RMQ 999`, the
@@ -129,13 +129,13 @@ L a week or more.
   `protocolflags` word (`PRFL_SHORTANGLE`, `FLOATANGLE`, `24BITCOORD`,
   `FLOATCOORD`, `EDICTSCALE`, `ALPHASANITY`, `INT32COORD`), and U_TRANS
   (Nehahra) is optional. `MSG_ReadCoord`/`MSG_ReadAngle` already switch on a
-  flag (`MSG_SetCoord32`, `src/cl_parse.js:469`); generalise it to the RMQ
+  flag (`MSG_SetCoord32`, `src/core/client/cl_parse.js:469`); generalise it to the RMQ
   flags. Overlap: #240 touches `cl_demo.js` (saves demos to browser storage); no
   conflict in `cl_parse.js`.
 
 ### 2. Wire-number and layout collisions in 1015 (High for any shared dispatch, S to fix)
 
-- Icaro: `svc_playerinfo = 42` (`src/protocol.js:162`) is Fitz
+- Icaro: `svc_playerinfo = 42` (`src/core/protocol_defs.ts:162`) is Fitz
   `svc_spawnbaseline2` (42); 43 and 44 are Fitz `svc_spawnstatic2` and
   `svc_spawnstaticsound2`, unused in Icaro.
   `svc_packetentities/deltapacketentities/serversequence` are 47/48/49
@@ -143,8 +143,8 @@ L a week or more.
   `svc_rawprint` (already noted in `docs/rerelease-gaps.md`). `svc_achievement`
   52 and `svc_localsound` 56 match IW (`:132,135`).
 - Fitz 37 (`svc_skybox`), 40 (`svc_bf`), 41 (`svc_fog`), 42 to 44 fall to
-  "Illegible server message" (`src/cl_parse.js:1543`). `bf` works as a stufftext
-  command (`src/view.js:1011`), so only the raw svc is missing.
+  "Illegible server message" (`src/core/client/cl_parse.js:1543`). `bf` works as a stufftext
+  command (`src/core/client/view.js:1011`), so only the raw svc is missing.
 - Impact: a 666/999 demo parser cannot share Icaro's switch (`:1546-1787`)
   without a protocol check, and the 1015 numbers will confuse any future tool
   that decodes both. QC rarely writes 37 to 44 by hand, so mod risk is low.
@@ -154,7 +154,7 @@ L a week or more.
 
 ### 3. QC extension builtins and `checkextension` (High, M)
 
-- Icaro: `src/pr_cmds.js:1404` `PF_checkextension` returns 0 for every name
+- Icaro: `src/core/server/pr_cmds.js:1404` `PF_checkextension` returns 0 for every name
   (documented deviation at `:1394-1403`). `PF_Fixme` rows that IW implements
   (`:1854-1891`): `str2chr` 222, `chr2str` 223, `strconv` 224, `clientstat` 232,
   `checkcommand` 294, `vectorvectors` 432, `clientcommand` 440, `asin`/`acos`/
@@ -181,7 +181,7 @@ L a week or more.
   (that is what QS and IW do for all but one name), so AD runs at "QS parity"; I
   did not run AD to confirm its fallbacks. progs_dump's `defs.qc` uses only id
   builtins plus `SVC_SETVIEWPORT` (5), `SVC_SETVIEWANGLES` (10) and
-  `SVC_CUTSCENE` (34), all handled (`src/cl_parse.js:1546-1787`). LibreQuake's
+  `SVC_CUTSCENE` (34), all handled (`src/core/client/cl_parse.js:1546-1787`). LibreQuake's
   NQ progs use only id builtins and `stof` #81 (`qcsrc/defs.qc`).
 - Quoth and Copper QC were not read (not found on GitHub in this pass).
 - Recommendation, in order: (a) implement the IW set above (all small; IW is the
@@ -196,8 +196,8 @@ L a week or more.
 - Icaro: `main.js:60-61` has `MISSION_PACKS = ["rogue","hipnotic"]` and
   `GAME_DIRS = ["mg1","mg3","dopa","ctf"]`; `main.js:118-129` ignores any other
   `?game=` value; `main.js:198-217` loads at most one directory beyond id1 and
-  fails if it has no `pak0.pak`. `src/common.js:777-779` knows `-rogue` and
-  `-hipnotic` only; `src/common.js:696` says there is no `-game` or `-path`.
+  fails if it has no `pak0.pak`. `src/core/common.js:777-779` knows `-rogue` and
+  `-hipnotic` only; `src/core/common.js:696` says there is no `-game` or `-path`.
   `grep -ri quoth` finds nothing in `src/`, `server/`, `docs/`. Loose files in a
   mod directory are fetched per file from a configured base path
   (`COM_SetLooseFileBasePaths`, `main.js:220-221`), not discovered.
@@ -222,18 +222,18 @@ L a week or more.
 
 ### 5. Entity scale, lerp finish and the Fitz entity bits (Medium, M)
 
-- Icaro: no `scale` in `src/sv_main.js`, `src/protocol.js` or the renderers; the
+- Icaro: no `scale` in `src/core/server/sv_main.js`, `src/core/protocol_defs.ts` or the renderers; the
   server reads only `alpha`, `items2`, `gravity` and the ammo extras
-  (`GetEdictFieldValue` uses in `src/sv_main.js:1489`, `src/sv_phys.js:535`,
-  `src/pr_edict.js:797,1128`). Packet entities carry alpha (the `PE_*` layout,
-  `src/protocol.js:176-215`) but not scale or lerpfinish.
+  (`GetEdictFieldValue` uses in `src/core/server/sv_main.js:1489`, `src/core/server/sv_phys.js:535`,
+  `src/core/pr_edict.js:797,1128`). Packet entities carry alpha (the `PE_*` layout,
+  `src/core/protocol_defs.ts:176-215`) but not scale or lerpfinish.
 - Reference: IW `sv_main.c` `SV_WriteEntitiesToClient` (`U_SCALE` when
   `PRFL_EDICTSCALE`; `U_LERPFINISH`), `cl_parse.c` `CL_ParseUpdate`; QSS the
   same plus `DP_ENT_SCALE`. AD declares `DP_ENT_SCALE`/`DP_ENT_ALPHA`/
   `DP_ENT_COLORMOD` via its extension list; whether AD sets `.scale` without
   `checkextension` is unverified.
 - Effect: `.scale` set by a mod does nothing. `U_LERPFINISH` is how IW
-  interpolates movers; Icaro has `r_lerpmove` (`src/render.js:25-42`) and its
+  interpolates movers; Icaro has `r_lerpmove` (`src/core/render.js:25-42`) and its
   own step-lerp, so the visible loss is small.
 - Recommendation: if the Icaro wire grows an entity-extras byte (see strategy),
   add scale and colormod there; and honour them in 666/999 demos.
@@ -241,10 +241,10 @@ L a week or more.
 ### 6. Fence textures, lit water and render-side compatibility (Medium, S to M)
 
 - Icaro: no handling of `{` (fence) world textures was found in
-  `src/gl_model.js` or `src/gl_rsurf.js` (searched for `fence`, `alphaTest`,
-  name checks; the only `alphaTest` is the sky layer, `src/gl_rsurf.js:2524`).
+  `src/core/gl_model.js` or `src/render/gl_rsurf.js` (searched for `fence`, `alphaTest`,
+  name checks; the only `alphaTest` is the sky layer, `src/render/gl_rsurf.js:2524`).
   `r_litwater` is absent (also reported in `docs/audit/client-rendering.md`).
-  `.lit` is done (`src/gl_model.js:1565-1612`).
+  `.lit` is done (`src/core/gl_model.js:1565-1612`).
 - Reference: IW `gl_model.c` `Mod_TextureType` (`texname[0] == '{'` returns
   `TEXTYPE_CUTOUT`), `haslitwater` in `Mod_LoadFaces`.
 - Effect: fence textures in Quoth, AD and most modern maps would render as
@@ -256,8 +256,8 @@ L a week or more.
 
 ### 7. BSP variants and BSPX lumps (Medium, M each)
 
-- Icaro: BSP29 and BSP2 only (`src/gl_model.js:2589-2603`,
-  `src/bspfile.js:38-42`; RMQ `2PSB` explicitly unsupported). No BSPX parsing
+- Icaro: BSP29 and BSP2 only (`src/core/gl_model.js:2589-2603`,
+  `src/core/bspfile.ts:38-42`; RMQ `2PSB` explicitly unsupported). No BSPX parsing
   (no `BSPX`, `RGBLIGHTING`, `LIGHTING_E5BGR9`, `DECOUPLED_LM`, `LMSHIFT`
   anywhere in `src/`).
 - Reference: IW `Mod_LoadBrushModel` accepts `BSP2VERSION_2PSB` (`gl_model.c` at
@@ -278,12 +278,12 @@ L a week or more.
 
 ### 8. Raw `svc_fog`, `svc_skybox`, hand-written layout risks (Low to Medium, S)
 
-- Icaro: `src/gl_fog.js:15` says `svc_fog` is not ported (the rerelease QC uses
+- Icaro: `src/core/gl_fog.js:15` says `svc_fog` is not ported (the rerelease QC uses
   `stuffcmd "fog"`); same for 37 and 40-44. AD's `globalfog.qc` and `fog.qc` in
   progs_dump use stuffcmd, which works.
 - 1015 layout changes that bite QC hand-writers: `svc_spawnstaticsound` takes a
-  short sample (`src/protocol.js:21-24`), `svc_spawnbaseline`/`svc_spawnstatic`
-  end with alpha and have shorts (`src/cl_parse.js:1101-1115`), `svc_clientdata`
+  short sample (`src/core/protocol_defs.ts:21-24`), `svc_spawnbaseline`/`svc_spawnstatic`
+  end with alpha and have shorts (`src/core/client/cl_parse.js:1101-1115`), `svc_clientdata`
   uses Fitz bits. AD and progs_dump only define `SVC_SPAWNSTATICSOUND` (29) and
   do not write it (searched; defined in `defs.qc` and `defscustom.qc`, no call).
   Nothing in the three QC trees writes a coordinate with `WriteShort`.
@@ -295,8 +295,8 @@ L a week or more.
 ### 9. Music, sound and external assets (Low, S to M)
 
 - Icaro: CD tracks play `music/trackNN.ogg` or `.mp3` through an HTML audio
-  element (`src/cd_audio.js:53-55`); sound effects load `.wav` only
-  (`src/snd_dma.js:994,1006`). Music is done; tracker (`.xm`, `.it`, `.mod`),
+  element (`src/platform/browser/cd_audio.js:53-55`); sound effects load `.wav` only
+  (`src/core/snd_dma.js:994,1006`). Music is done; tracker (`.xm`, `.it`, `.mod`),
   FLAC and Opus music are not.
 - Reference: QS/IW `bgmusic.c` `music_handlers` (mp3, ogg, opus, flac, wav, mod,
   xm, it, s3m, umx) and `snd_codec.c`.
@@ -309,12 +309,12 @@ L a week or more.
 ### 10. Savegames, demos, configs (Low, S each)
 
 - Saves: Icaro writes the NetQuake text format version 5
-  (`src/host_cmd.js:1189`, `:1320`), the same as QS and IW, so `.sav` files
+  (`src/core/host_cmd.js:1189`, `:1320`), the same as QS and IW, so `.sav` files
   should load across them for vanilla progs (not tested). KEX/rerelease JSON
   saves are not read; IW has `json.c` for some of that; not verified which.
 - Demos: Icaro writes NQ demos; its own 1015 demos from older builds no longer
-  play (`src/protocol.js:21-24`). See finding 1.
-- Config order: `src/host.js:544` runs `exec quake.rc`, then hard-codes WASD,
+  play (`src/core/protocol_defs.ts:21-24`). See finding 1.
+- Config order: `src/core/host.js:544` runs `exec quake.rc`, then hard-codes WASD,
   `MOUSE1` and `cl_forwardspeed 400` (`:546-556`), then the localStorage config.
   The comment says user config can override, which is true only for the last
   step. A mod's `quake.rc` (LibreQuake runs `exec default.cfg`, `config.cfg`,
@@ -362,7 +362,7 @@ prediction (below).
 | Lit water                       | yes             | yes            | yes             | no                                        |
 | Fence (`{`) textures            | yes             | yes            | yes             | no (?)                                    |
 | External textures (tga/png)     | yes             | yes            | yes             | ? (not checked)                           |
-| Sprites                         | yes             | yes            | yes             | yes (`src/gl_model.js:105-110`)           |
+| Sprites                         | yes             | yes            | yes             | yes (`src/core/gl_model.js:105-110`)           |
 | MD3, IQM                        | no              | yes            | no              | no                                        |
 | MD5 replacements                | no              | no             | yes             | yes (#146)                                |
 | Music ogg/mp3                   | yes             | yes            | yes             | yes                                       |
@@ -371,7 +371,7 @@ prediction (below).
 | Fog, skybox                     | yes             | yes            | yes             | yes (#134, #144)                          |
 | Entity alpha                    | yes             | yes            | yes             | yes                                       |
 | Entity scale                    | yes             | yes            | no?             | no                                        |
-| MAX_EDICTS / MODELS / SOUNDS    | 32000/4096/2048 | larger         | 32000/4096/2048 | 32000/4096/2048 (`src/quakedef.js:44-47`) |
+| MAX_EDICTS / MODELS / SOUNDS    | 32000/4096/2048 | larger         | 32000/4096/2048 | 32000/4096/2048 (`src/core/engine_defs.ts:44-47`) |
 
 Limits: Icaro matches Fitz and IW; QSS goes higher through its own protocol.
 
@@ -416,9 +416,9 @@ B. Adopt 999 plus FTE extension negotiation as QSS does.
   has working code (`sv_main.c`, `cl_parse.c`, `common.c` use
   `PEXT2_REPLACEMENTDELTAS`; `PEXT2_SUPPORTED_SERVER` in `protocol.h`). Demos
   from QSS would play. Cost L to XL: Icaro's `PE_*` and `svc_playerinfo` layouts
-  (`src/protocol.js:155-215`, `src/sv_main.js:1352-1460`, `:1796`) are replaced
+  (`src/core/protocol_defs.ts:155-215`, `src/core/server/sv_main.js:1352-1460`, `:1796`) are replaced
   by FTE's `UF_*` deltas and `PREDINFO` stats; `clc_move` gains the FTE form
-  (`src/cl_input.js:484`); the handshake must carry the extension words (QSS
+  (`src/core/client/cl_input.js:484`); the handshake must carry the extension words (QSS
   puts them in `CCREQ_CONNECT`; Icaro's transports have no such packet, so it
   would go in the lobby/WebTransport hello).
 - Risks: FTE's format is large and still evolving; the spec lives in QSS and
@@ -446,7 +446,7 @@ C. A versioned Icaro protocol with capability bits.
 1. Add a per-protocol dispatch table in `cl_parse.js` and make `cl.protocol` in
    {15, 666, 999, 1015}. Implement 666 and 999 readers for demos only (finding
    1). The Icaro server keeps sending 1015.
-2. Define 1015's capability word now (hello message in `src/sv_main.js:576`),
+2. Define 1015's capability word now (hello message in `src/core/server/sv_main.js:576`),
    with today's features as bits. Renumber the private svcs (42, 47-49) into a
    reserved range when the first non-compatible change forces a bump; until
    then, protocol-gated dispatch removes the collision risk.
