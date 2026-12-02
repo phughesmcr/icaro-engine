@@ -114,12 +114,12 @@ Evidence: a strongly-connected-component pass over `src/*.js` imports (637
 edges) gives one component of 49 files and one of 4. `common.js` is imported by
 51 modules, `cmd.js` and `sys.js` by 33 and 31, `cvar.js` 31, `quakedef.js` 30.
 The dedicated server, `server/game_server.js:44`, imports `Mod_Init` from
-`src/core/gl_model.js`, which does `import * as THREE from "three"` (line 7) and
-builds `THREE.DataTexture` at line 716. So `deno.json` maps `three` to
-`server/browser_shim.js` (683 lines of stub classes) so the server can load. The
-`AGENTS.md` warning "if `src/` starts using a new Three.js export, add it to the
-shim or the server breaks" is this cost, paid forever. 18 files import `three`:
-17 `gl_*`/render files plus `webxr.js`, `vid.js`, `r_part.js`.
+`src/gl_model.js` at `2798ac9`, which does `import * as THREE from "three"`
+(line 7) and builds `THREE.DataTexture` at line 716. So `deno.json` maps `three`
+to `server/browser_shim.js` (683 lines of stub classes) so the server can load.
+The `AGENTS.md` warning "if `src/` starts using a new Three.js export, add it to
+the shim or the server breaks" is this cost, paid forever. 18 files import
+`three`: 17 `gl_*`/render files plus `webxr.js`, `vid.js`, `r_part.js`.
 
 Why it matters: any "engine core" cut, a TypeScript port, tree shaking, a lean
 server image, or a game that is not Quake all need this untangled first.

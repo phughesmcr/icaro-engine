@@ -245,9 +245,9 @@ L a week or more.
 ### 6. Fence textures, lit water and render-side compatibility (Medium, S to M)
 
 - Icaro: no handling of `{` (fence) world textures was found in
-  `src/core/gl_model.js` or `src/render/gl_rsurf.js` (searched for `fence`,
+  `src/gl_model.js` or `src/gl_rsurf.js` at `2798ac9` (searched for `fence`,
   `alphaTest`, name checks; the only `alphaTest` is the sky layer,
-  `src/render/gl_rsurf.js:2524`). `r_litwater` is absent (also reported in
+  `src/gl_rsurf.js:2524` at `2798ac9`). `r_litwater` is absent (also reported in
   `docs/audit/client-rendering.md`). `.lit` is done (`src/gl_model.js:1565-1612`
   at `2798ac9`).
 - Reference: IW `gl_model.c` `Mod_TextureType` (`texname[0] == '{'` returns
@@ -369,7 +369,7 @@ prediction (below).
 | Lit water                       | yes             | yes            | yes             | no                                                |
 | Fence (`{`) textures            | yes             | yes            | yes             | no (?)                                            |
 | External textures (tga/png)     | yes             | yes            | yes             | ? (not checked)                                   |
-| Sprites                         | yes             | yes            | yes             | yes (`src/core/gl_model.js:105-110`)              |
+| Sprites                         | yes             | yes            | yes             | yes (`src/core/mod_types.ts:48-51`)               |
 | MD3, IQM                        | no              | yes            | no              | no                                                |
 | MD5 replacements                | no              | no             | yes             | yes (#146)                                        |
 | Music ogg/mp3                   | yes             | yes            | yes             | yes                                               |
