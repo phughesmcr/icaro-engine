@@ -1,4 +1,3 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/cl_main.c -- client main loop
 
 import { SERVER_OK, URL_SAFE } from "../../platform/trust.ts";
@@ -20,6 +19,8 @@ import {
   NET_SendUnreliableMessage,
   NET_SetQuietConnect,
 } from "../net_main.ts";
+import type { qsocket_t } from "../net.ts";
+import { COM_ErrorMessage } from "../pak.ts";
 import {
   CLR_Cancel,
   CLR_CanReconnect,
@@ -364,7 +365,7 @@ export function CL_Disconnect_f() {
 //
 // Host should be either "local" or a net address to be passed on
 // For remote connections, this handles async WebTransport connections.
-export async function CL_EstablishConnection(host, quiet = false) {
+export async function CL_EstablishConnection(host: string, quiet = false) {
   if (cls.state === ca_dedicated) {
     return false;
   }
@@ -392,7 +393,7 @@ export async function CL_EstablishConnection(host, quiet = false) {
     history.replaceState(null, "", Sys_PageURL(null));
   }
 
-  let connected_sock = null;
+  let connected_sock: qsocket_t | null = null;
 
   // Web-only: WinQuake prints nothing here. Every connect passes through, so
   // this is the one place that prints it.
@@ -407,9 +408,9 @@ export async function CL_EstablishConnection(host, quiet = false) {
       // are 25 s each, and a WebTransport that can't open is retried over
       // WebSocket (NET_WebSocketFallback), so both must fit.
       const CONNECTION_TIMEOUT_MS = 60000;
-      let timer = null;
+      let timer: ReturnType<typeof setTimeout> | null = null;
       let timedOut = false;
-      const timeoutPromise = new Promise((_, reject) => {
+      const timeoutPromise = new Promise<never>((_, reject) => {
         timer = setTimeout(() => {
           timedOut = true;
           reject(new Error("Connection timed out after 60 seconds"));
@@ -425,7 +426,8 @@ export async function CL_EstablishConnection(host, quiet = false) {
       try {
         connected_sock = await Promise.race([result, timeoutPromise]);
       } finally {
-        clearTimeout(timer);
+        // the Promise executor above runs synchronously, so timer is set
+        clearTimeout(timer!);
       }
     } else {
       // Sync connection (loopback)
@@ -438,7 +440,8 @@ export async function CL_EstablishConnection(host, quiet = false) {
     NET_SetQuietConnect(false);
 
     // Connection failed with error
-    Con_Printf("CL_Connect: %s\n", error.message || "connection failed");
+    const message = COM_ErrorMessage(error);
+    Con_Printf("CL_Connect: %s\n", message || "connection failed");
 
     if (quiet === true) {
       return false;
@@ -446,7 +449,11 @@ export async function CL_EstablishConnection(host, quiet = false) {
 
     // Return to menu if we should
     if (M_ShouldReturnOnError()) {
-      M_ConnectionError(error.message || "Connection failed");
+      M_ConnectionError(
+        typeof message === "string" && message !== "" ?
+          message :
+          "Connection failed",
+      );
       key_state.key_dest = key_menu;
     }
 
@@ -591,7 +598,7 @@ function CL_PrintEntities_f() {
   }
 }
 
-export function CL_AllocDlight(key) {
+export function CL_AllocDlight(key: number): dlight_t {
   // first look for an exact key match
   if (key) {
     for (let i = 0; i < MAX_DLIGHTS; i++) {
@@ -641,7 +648,11 @@ export function CL_AllocDlight(key) {
  * entities. The server sends these bits only for a progs that defines them
  * (PR_FindSupportedEffects). EF_QEX_CANDLELIGHT gets no light, as in Ironwail.
  */
-export function CL_QexEffectLights(effects, key, origin) {
+export function CL_QexEffectLights(
+  effects: number,
+  key: number,
+  origin: Float32Array,
+): void {
   if (effects & 0x0010) { // EF_QEX_QUADLIGHT
     const dl = CL_AllocDlight(key);
     VectorCopy(origin, dl.origin);
@@ -726,7 +737,7 @@ export function CL_LerpPoint() {
  * frames, on the gun when it is the view entity's flash. Shared by the NQ
  * relink and the QW player and packet-entity paths.
  */
-export function CL_NoLerpMuzzleFlash(num) {
+export function CL_NoLerpMuzzleFlash(num: number): void {
   if (num === cl.viewentity) {
     cl.viewent.lerpflags |= LERP_RESETANIM | LERP_RESETANIM2; //no lerping for two frames
   } else {
@@ -751,7 +762,7 @@ const _peUv = new Float32Array(3);
 let _peCurSeq = 0;
 let _pePrevSeq = 0;
 
-function CL_LinkPacketEntities(frac) {
+function CL_LinkPacketEntities(frac: number): void {
   const seq = CL_GetServerSequence();
   if (CL_GetValidSequence() === 0) {
     return;
@@ -1023,7 +1034,7 @@ const _lpUv = new Float32Array(3);
  * the newest server origin. A move over 100 units on an axis is a teleport,
  * as in CL_RelinkEntities.
  */
-function CL_LerpViewOrigin(ent, frac) {
+function CL_LerpViewOrigin(ent: entity_t, frac: number): void {
   let f = frac;
   for (let j = 0; j < 3; j++) {
     const d = ent.msg_origins[0][j] - ent.msg_origins[1][j];
@@ -1035,7 +1046,7 @@ function CL_LerpViewOrigin(ent, frac) {
   }
 }
 
-function CL_LinkPlayers(frac) {
+function CL_LinkPlayers(frac: number): void {
   const usePrediction = V_UsePrediction();
   const chase = Cvar_VariableValue("chase_active") !== 0;
 
@@ -1498,7 +1509,7 @@ export function CL_Init() {
 
   // Web-only: reconnect after a lost connection (cl_reconnect.ts)
   CLR_Init({
-    connect: async (host) => {
+    connect: async (host: string) => {
       const ok = await CL_EstablishConnection(host, true);
       if (ok === true) {
         SCR_BeginLoadingPlaque(); // as Host_Reconnect_f does after a connect
@@ -1509,20 +1520,20 @@ export function CL_Init() {
       !sv.active && !cls.demoplayback && cls.state !== ca_dedicated,
     isHidden: () =>
       typeof document !== "undefined" && document.visibilityState === "hidden",
-    print: (str) => Con_Printf("%s", str),
-    notify: (str) => SCR_CenterPrint(str),
+    print: (str: string) => Con_Printf("%s", str),
+    notify: (str: string) => SCR_CenterPrint(str),
     messageAge: () =>
       cls.signon === SIGNONS && cls.netcon != null ?
         Sys_FloatTime() - cls.netcon.lastMessageTime :
         -1,
-    giveUp: (reason) => {
+    giveUp: (reason: string) => {
       Con_Printf("%s\n", reason);
       M_ConnectionError(reason);
       key_state.key_dest = key_menu;
     },
     now: () => Date.now(),
-    setTimer: (fn, ms) => setTimeout(fn, ms),
-    clearTimer: (id) => clearTimeout(id),
+    setTimer: (fn: () => void, ms: number) => setTimeout(fn, ms),
+    clearTimer: (id: ReturnType<typeof setTimeout>) => clearTimeout(id),
   });
 
   CL_InitInput();
@@ -1593,7 +1604,7 @@ function M_ShouldReturnOnError() {
 }
 
 /** Web-only menu.ts M_ConnectionError */
-function M_ConnectionError(reason) {
+function M_ConnectionError(reason: string): void {
   const client = game_client_state.client;
   if (client !== null) client.connectionError(reason);
 }

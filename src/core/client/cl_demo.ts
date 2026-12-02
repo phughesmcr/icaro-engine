@@ -1,4 +1,4 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
+/// <reference lib="dom" />
 // Ported from: WinQuake/cl_demo.c -- demo recording and playback
 
 import { MAX_MSGLEN } from "../engine_defs.ts";
@@ -65,40 +65,46 @@ export function CL_StopPlayback() {
 // Dumps the current net message, prefixed by the length and view angles
 
 // Demo recording buffer state
-let demo_buffer = null; // Uint8Array
+let demo_buffer: Uint8Array | null = null;
 let demo_buffer_pos = 0;
 let demo_name = "";
 
-function DemoBuffer_Init(name) {
+function DemoBuffer_Init(name: string): void {
   demo_buffer = new Uint8Array(65536);
   demo_buffer_pos = 0;
   demo_name = name;
 }
 
-function DemoBuffer_Grow(needed) {
-  if (demo_buffer_pos + needed <= demo_buffer.length) return;
+// The DemoBuffer_ writers run only while recording, after DemoBuffer_Init (C
+// writes to cls.demofile unchecked), so they read demo_buffer with `!`.
+function DemoBuffer_Grow(needed: number): void {
+  if (demo_buffer_pos + needed <= demo_buffer!.length) return;
 
-  let newSize = demo_buffer.length;
+  let newSize = demo_buffer!.length;
   while (newSize < demo_buffer_pos + needed) {
     newSize *= 2;
   }
 
   const newBuf = new Uint8Array(newSize);
-  newBuf.set(demo_buffer);
+  newBuf.set(demo_buffer!);
   demo_buffer = newBuf;
 }
 
-function DemoBuffer_WriteBytes(data, offset, length) {
+function DemoBuffer_WriteBytes(
+  data: ArrayLike<number>,
+  offset: number,
+  length: number,
+): void {
   DemoBuffer_Grow(length);
   for (let i = 0; i < length; i++) {
-    demo_buffer[demo_buffer_pos++] = data[offset + i];
+    demo_buffer![demo_buffer_pos++] = data[offset + i];
   }
 }
 
-function DemoBuffer_WriteString(str) {
+function DemoBuffer_WriteString(str: string): void {
   DemoBuffer_Grow(str.length);
   for (let i = 0; i < str.length; i++) {
-    demo_buffer[demo_buffer_pos++] = str.charCodeAt(i);
+    demo_buffer![demo_buffer_pos++] = str.charCodeAt(i);
   }
 }
 
@@ -263,7 +269,7 @@ export function CL_GetMessage() {
  * message again. A failed fetch ends playback and the demo loop, as id's
  * Host_Error does for a model that isn't there.
  */
-export function CL_DemoFetchFile(filename) {
+export function CL_DemoFetchFile(filename: string): void {
   cls.demopos = demo_msgstart;
   demo_holding = true;
   const id = ++demo_holdid;
@@ -416,7 +422,7 @@ export function CL_PlayDemo_f() {
 }
 
 /** Play a demo from an ArrayBuffer (browser-specific entry point) */
-export function CL_PlayDemoFromData(data) {
+export function CL_PlayDemoFromData(data: ArrayBuffer): void {
   cl_state.CL_Disconnect();
   demo_holding = false;
   demo_holdid++;

@@ -1,4 +1,3 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/view.c -- player eye positioning
 
 import { SERVER_OK, URL_SAFE } from "../../platform/trust.ts";
@@ -28,6 +27,7 @@ import {
   VectorNormalize,
   VectorSubtract,
 } from "../mathlib.ts";
+import type { Vec3Read, Vec3Write } from "../mathlib.ts";
 import { sv } from "../host.ts";
 import { r_refdef } from "../render.ts";
 import {
@@ -62,7 +62,7 @@ import { cl_state } from "./cl_state.ts";
 export { v_blend };
 
 // Lazy-loaded Chase_Update (avoids circular dependency: in_web.ts → view.ts → chase.ts → client.ts)
-let _Chase_Update = null;
+let _Chase_Update: (() => void) | null = null;
 
 // The view is allowed to move slightly from it's true position for bobbing,
 // but if it exceeds 8 pixels linear distance (spherical, not box), the list of
@@ -233,10 +233,8 @@ export function V_CalcBob() {
     return bob;
   }
 
-  // QuakeWorld: return 0 if spectator
-  if (cl.spectator) {
-    return 0;
-  }
+  // QuakeWorld returns 0 here for spectators. NetQuake has no client-side
+  // spectator state (cl.spectator was never written), so the check is gone.
 
   // QuakeWorld: when in air, keep returning old bob value
   if (cl_state.cl_simonground === -1) {
@@ -305,7 +303,7 @@ export function V_UpdatePunchAngles() {
 }
 
 /** The weapon kick from Ironwail's V_CalcRefdef (johnfitz v_gunkick) */
-export function V_AddPunchAngles(angles) {
+export function V_AddPunchAngles(angles: Vec3Write): void {
   if (v_gunkick.value === 1) { // original quake kick
     VectorAdd(angles, cl.punchangle, angles);
   } else if (v_gunkick.value === 2) { // lerped kick
@@ -417,7 +415,7 @@ export const v_contrast = new cvar_t("contrast", "1", true, false, URL_SAFE);
 
 const gammatable = new Uint8Array(256);
 
-function BuildGammaTable(g) {
+function BuildGammaTable(g: number): void {
   if (g === 1.0) {
     for (let i = 0; i < 256; i++) {
       gammatable[i] = i;
@@ -538,7 +536,7 @@ const CONTENTS_SLIME = -4;
 const CONTENTS_LAVA = -5;
 const CONTENTS_SKY = -6;
 
-export function V_SetContentsColor(contents) {
+export function V_SetContentsColor(contents: number): void {
   switch (contents) {
     case CONTENTS_EMPTY:
     case CONTENTS_SOLID:
@@ -661,7 +659,7 @@ export function V_UpdatePalette() {
 
 // VIEW RENDERING
 
-function angledelta(a) {
+function angledelta(a: number): number {
   let result = anglemod(a);
   if (result > 180) {
     result -= 360;
@@ -726,7 +724,7 @@ function CalcGunAngle() {
     Math.sin(cl.time * v_iyaw_cycle.value) * v_iyaw_level.value;
 }
 
-function V_BoundOffsets(playerorg) {
+function V_BoundOffsets(playerorg: Vec3Read): void {
   // absolutely bound refresh reletive to entity clipping hull
   // so the view can never be inside a solid wall
 

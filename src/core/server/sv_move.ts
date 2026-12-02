@@ -17,6 +17,8 @@ import {
   FL_ONGROUND,
   FL_PARTIALGROUND,
   FL_SWIM,
+  MOVE_NOMONSTERS,
+  MOVE_NORMAL,
   PROG_TO_EDICT,
   sv,
   SV_LinkEdict,
@@ -115,7 +117,7 @@ export function SV_CheckBottom(ent: edict_t) {
     vec3_origin,
     vec3_origin,
     stop,
-    true,
+    MOVE_NOMONSTERS,
     ent,
     scratch,
   );
@@ -137,7 +139,7 @@ export function SV_CheckBottom(ent: edict_t) {
         vec3_origin,
         vec3_origin,
         stop,
-        true,
+        MOVE_NOMONSTERS,
         ent,
         scratch,
       );
@@ -198,7 +200,7 @@ export function SV_movestep(
         ent.v.mins,
         ent.v.maxs,
         neworg,
-        false,
+        MOVE_NORMAL,
         ent,
         scratch,
       );
@@ -236,7 +238,7 @@ export function SV_movestep(
     ent.v.mins,
     ent.v.maxs,
     end,
-    false,
+    MOVE_NORMAL,
     ent,
     scratch,
   );
@@ -252,7 +254,7 @@ export function SV_movestep(
       ent.v.mins,
       ent.v.maxs,
       end,
-      false,
+      MOVE_NORMAL,
       ent,
       scratch,
     );

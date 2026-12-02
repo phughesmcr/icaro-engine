@@ -1,4 +1,3 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: QuakeWorld/client/pmove.c and pmovetst.c
 // Shared player movement physics for client-side prediction
 // This code runs identically on both client and server
@@ -17,6 +16,8 @@ import {
   VectorScale,
   VectorSubtract,
 } from "../mathlib.ts";
+import type { Vec3Read, Vec3Write } from "../mathlib.ts";
+import type { model_t } from "../mod_types.ts";
 import {
   CONTENTS_CURRENT_0,
   CONTENTS_CURRENT_DOWN,
@@ -42,13 +43,13 @@ const _pm_flymove_original_velocity = new Float32Array(3);
 const _pm_flymove_primal_velocity = new Float32Array(3);
 const _pm_flymove_end = new Float32Array(3);
 const _pm_flymove_dir = new Float32Array(3);
-const _pm_flymove_planes = [];
+const _pm_flymove_planes: Float32Array[] = [];
 for (let i = 0; i < MAX_CLIP_PLANES; i++) {
   _pm_flymove_planes[i] = new Float32Array(3);
 }
 
 // PM_RecursiveHullCheck's `mid` is recursive: one scratch vector per depth
-const _pm_hullmid_pool = [];
+const _pm_hullmid_pool: Float32Array[] = [];
 const _pm_testpos_mins = new Float32Array(3);
 const _pm_testpos_maxs = new Float32Array(3);
 const _pm_testpos_test = new Float32Array(3);
@@ -107,8 +108,23 @@ export const PM_MOVETYPE_WALK = 3;
 export const PM_MOVETYPE_FLY = 5;
 export const PM_MOVETYPE_NOCLIP = 8;
 
+/** QW pmplane_t: a trace's impact plane */
+export interface pmplane_t {
+  normal: Float32Array;
+  dist: number;
+}
+
 // Trace result structure
 export class pmtrace_t {
+  declare allsolid: boolean; // if true, plane is not valid
+  declare startsolid: boolean; // if true, the initial point was in a solid area
+  declare inopen: boolean;
+  declare inwater: boolean;
+  declare fraction: number; // time completed, 1.0 = didn't hit anything
+  declare endpos: Float32Array; // final position
+  declare plane: pmplane_t; // surface normal at impact
+  declare ent: number; // physents index, or -1
+
   constructor() {
     this.allsolid = false;
     this.startsolid = false;
@@ -134,6 +150,12 @@ const _pm_point_end_l = new Float32Array(3);
 
 // Physics entity (world + other players/entities to collide with)
 export class physent_t {
+  declare origin: Float32Array;
+  declare model: model_t | null; // only for bsp models
+  declare mins: Float32Array; // only for non-bsp models
+  declare maxs: Float32Array;
+  declare info: number; // for client or server to identify
+
   constructor() {
     this.origin = new Float32Array(3);
     this.model = null; // BSP model for collision
@@ -143,8 +165,44 @@ export class physent_t {
   }
 }
 
+/** QW usercmd_t as pmove reads it */
+export interface pm_usercmd_t {
+  msec: number;
+  angles: Float32Array;
+  forwardmove: number;
+  sidemove: number;
+  upmove: number;
+  buttons: number;
+}
+
+/** QW playermove_t, plus the NetQuake-physics edict state */
+export interface playermove_t {
+  sequence: number;
+  origin: Float32Array;
+  angles: Float32Array;
+  velocity: Float32Array;
+  oldbuttons: number;
+  waterjumptime: number;
+  dead: boolean;
+  spectator: boolean;
+  nqphysics: boolean;
+  movetype: number;
+  onground: boolean;
+  waterlevel: number;
+  watertype: number;
+  roll: number;
+  movedir: Float32Array;
+  teleporttime: number;
+  punchangle: Float32Array;
+  numphysent: number;
+  physents: physent_t[];
+  cmd: pm_usercmd_t;
+  numtouch: number;
+  touchindex: number[];
+}
+
 // Main player move state
-export const pmove = {
+export const pmove: playermove_t = {
   sequence: 0,
 
   // Player state
@@ -217,8 +275,40 @@ export function PM_GetWaterType() {
   return watertype;
 }
 
+/** a clipnode as the box hull's objects and mod_types.ts dclipnode_t hold it */
+interface pm_clipnode_like_t {
+  planenum: number;
+  children: ArrayLike<number>;
+}
+
+/** a plane as the box hull's objects and mod_types.ts mplane_t hold it */
+interface pm_plane_like_t {
+  normal: ArrayLike<number>;
+  dist: number;
+  type: number;
+}
+
+/**
+ * hull_t as pmove traces it: a loaded model's hull_t, or the box hull, whose
+ * clipnodes and planes are plain objects.
+ */
+export interface pm_hull_t {
+  clipnodes: pm_clipnode_like_t[] | null;
+  planes: pm_plane_like_t[] | null;
+  firstclipnode: number;
+  lastclipnode: number;
+}
+
+/** the box hull, whose clipnodes PM_InitBoxHull rewrites */
+interface pm_box_hull_t {
+  clipnodes: { planenum: number; children: number[] }[];
+  planes: { type: number; normal: Float32Array; dist: number }[];
+  firstclipnode: number;
+  lastclipnode: number;
+}
+
 // Box hull for non-BSP collision (other players)
-const box_hull = {
+const box_hull: pm_box_hull_t = {
   clipnodes: [],
   planes: [],
   firstclipnode: 0,
@@ -258,7 +348,7 @@ export function PM_InitBoxHull() {
  * To keep everything totally uniform, bounding boxes are turned into small
  * BSP trees instead of being compared directly.
  */
-export function PM_HullForBox(mins, maxs) {
+export function PM_HullForBox(mins: Vec3Read, maxs: Vec3Read): pm_box_hull_t {
   box_hull.planes[0].dist = maxs[0];
   box_hull.planes[1].dist = mins[0];
   box_hull.planes[2].dist = maxs[1];
@@ -288,7 +378,14 @@ export function PM_HullForBox(mins, maxs) {
 // traces; pmove.ts can't import it, as the cycle it is in with cl_pred.ts
 // fails with a TDZ error.)
 class pm_hull_flat_t {
-  constructor(count) {
+  declare planes: pm_plane_like_t[] | null;
+  declare child0: Int32Array;
+  declare child1: Int32Array;
+  declare type: Int8Array;
+  declare normal: Float32Array;
+  declare dist: Float64Array;
+
+  constructor(count: number) {
     this.planes = null;
     this.child0 = new Int32Array(count);
     this.child1 = new Int32Array(count);
@@ -298,14 +395,14 @@ class pm_hull_flat_t {
   }
 }
 
-const pm_hull_flats = new WeakMap(); // clipnodes array -> pm_hull_flat_t
+const pm_hull_flats = new WeakMap<pm_clipnode_like_t[], pm_hull_flat_t>(); // clipnodes array -> pm_hull_flat_t
 const box_flat = new pm_hull_flat_t(6);
 for (let i = 0; i < 6; i++) {
   box_flat.normal[i * 3 + (i >> 1)] = 1;
   box_flat.type[i] = i >> 1;
 }
 
-function pm_hull_flat(hull) {
+function pm_hull_flat(hull: pm_hull_t): pm_hull_flat_t {
   if (hull === box_hull) {
     // PM_InitBoxHull may have been run since: take its tree
     for (let i = 0; i < 6; i++) {
@@ -315,7 +412,8 @@ function pm_hull_flat(hull) {
     return box_flat;
   }
 
-  const clipnodes = hull.clipnodes;
+  // a traced hull has its clipnodes and planes loaded, as C assumes
+  const clipnodes = hull.clipnodes!;
   let f = pm_hull_flats.get(clipnodes);
   if (
     f !== undefined && f.planes === hull.planes &&
@@ -332,7 +430,7 @@ function pm_hull_flat(hull) {
     if (node === undefined || node === null) {
       continue; // not a node (unfilled slot); the bounds check rejects it
     }
-    const plane = hull.planes[node.planenum];
+    const plane = hull.planes![node.planenum];
     f.child0[i] = node.children[0];
     f.child1[i] = node.children[1];
     f.type[i] = plane.type;
@@ -347,7 +445,13 @@ function pm_hull_flat(hull) {
 }
 
 // PM_HullPointContents
-function pm_hull_point_contents(f, firstclipnode, lastclipnode, num, p) {
+function pm_hull_point_contents(
+  f: pm_hull_flat_t,
+  firstclipnode: number,
+  lastclipnode: number,
+  num: number,
+  p: Vec3Read,
+): number {
   const p0 = p[0], p1 = p[1], p2 = p[2];
   const type = f.type, dist = f.dist, normal = f.normal;
 
@@ -380,7 +484,11 @@ function pm_hull_point_contents(f, firstclipnode, lastclipnode, num, p) {
   return num;
 }
 
-export function PM_HullPointContents(hull, num, p) {
+export function PM_HullPointContents(
+  hull: pm_hull_t,
+  num: number,
+  p: Vec3Read,
+): number {
   return pm_hull_point_contents(
     pm_hull_flat(hull),
     hull.firstclipnode,
@@ -390,7 +498,7 @@ export function PM_HullPointContents(hull, num, p) {
   );
 }
 
-export function PM_PointContents(p) {
+export function PM_PointContents(p: Vec3Read): number {
   if (pmove.numphysent === 0 || pmove.physents[0].model == null) {
     return CONTENTS_EMPTY;
   }
@@ -404,17 +512,17 @@ export function PM_PointContents(p) {
 // The C recurses for every branch; the cases that end in a tail call (both
 // points on one side, passing the node) loop here instead.
 function pm_recursive_hull_check(
-  f,
-  firstclipnode,
-  lastclipnode,
-  num,
-  p1f,
-  p2f,
-  p1,
-  p2,
-  trace,
-  depth,
-) {
+  f: pm_hull_flat_t,
+  firstclipnode: number,
+  lastclipnode: number,
+  num: number,
+  p1f: number,
+  p2f: number,
+  p1: Vec3Read,
+  p2: Vec3Read,
+  trace: pmtrace_t,
+  depth: number,
+): boolean {
   const type = f.type, dist = f.dist, normal = f.normal;
 
   while (true) {
@@ -564,7 +672,15 @@ function pm_recursive_hull_check(
   }
 }
 
-export function PM_RecursiveHullCheck(hull, num, p1f, p2f, p1, p2, trace) {
+export function PM_RecursiveHullCheck(
+  hull: pm_hull_t,
+  num: number,
+  p1f: number,
+  p2f: number,
+  p1: Vec3Read,
+  p2: Vec3Read,
+  trace: pmtrace_t,
+): boolean {
   return pm_recursive_hull_check(
     pm_hull_flat(hull),
     hull.firstclipnode,
@@ -580,7 +696,7 @@ export function PM_RecursiveHullCheck(hull, num, p1f, p2f, p1, p2, trace) {
 }
 
 /** Returns false if the given player position is not valid (in solid) */
-export function PM_TestPlayerPosition(pos) {
+export function PM_TestPlayerPosition(pos: Vec3Read): boolean {
   for (let i = 0; i < pmove.numphysent; i++) {
     const pe = pmove.physents[i];
 
@@ -608,7 +724,7 @@ export function PM_TestPlayerPosition(pos) {
 }
 
 /** Trace player from start to end, returns trace result */
-export function PM_PlayerMove(start, end) {
+export function PM_PlayerMove(start: Vec3Read, end: Vec3Read): pmtrace_t {
   const total = _pm_move_total;
   total.allsolid = false;
   total.startsolid = false;
@@ -702,7 +818,7 @@ export function PM_PlayerMove(start, end) {
  * QuakeC traceline ( ..., TRUE, ... ) in CheckWaterJump. Non-BSP physents
  * (player boxes) are skipped, as MOVE_NOMONSTERS skips non-SOLID_BSP edicts.
  */
-export function PM_NQ_PointMove(start, end) {
+export function PM_NQ_PointMove(start: Vec3Read, end: Vec3Read): pmtrace_t {
   const total = _pm_point_total;
   total.allsolid = false;
   total.startsolid = false;
@@ -776,7 +892,12 @@ export function PM_NQ_PointMove(start, end) {
  * Slide off of the impacting object
  * returns the blocked flags (1 = floor, 2 = step / wall)
  */
-function PM_ClipVelocity(inv, normal, out, overbounce) {
+function PM_ClipVelocity(
+  inv: Vec3Read,
+  normal: Vec3Read,
+  out: Vec3Write,
+  overbounce: number,
+): number {
   let blocked = 0;
   if (normal[2] > 0) {
     blocked |= 1; // floor
@@ -965,7 +1086,7 @@ function PM_Friction() {
   vel[2] = vel[2] * newspeed;
 }
 
-function PM_Accelerate(wishdir, wishspeed, accel) {
+function PM_Accelerate(wishdir: Vec3Read, wishspeed: number, accel: number) {
   if (pmove.dead) {
     return;
   }
@@ -989,7 +1110,11 @@ function PM_Accelerate(wishdir, wishspeed, accel) {
   }
 }
 
-function PM_AirAccelerate(wishdir, wishspeed, accel) {
+function PM_AirAccelerate(
+  wishdir: Vec3Read,
+  wishspeed: number,
+  accel: number,
+) {
   if (pmove.dead) {
     return;
   }
@@ -1451,7 +1576,7 @@ const _nq_start = new Float32Array(3);
 const _nq_stop = new Float32Array(3);
 const _nq_point = new Float32Array(3);
 const _nq_flatforward = new Float32Array(3);
-const _nq_planes = [];
+const _nq_planes: Float32Array[] = [];
 for (let i = 0; i < MAX_CLIP_PLANES; i++) {
   _nq_planes[i] = new Float32Array(3);
 }
@@ -1477,7 +1602,7 @@ const _nq_side = new Float32Array(3);
  * player's angles by up to 4 * cl_rollangle while strafing. The roll
  * tilts the right vector, so it changes strafe acceleration slightly.
  */
-function PM_NQ_CalcRoll(angles, velocity) {
+function PM_NQ_CalcRoll(angles: Vec3Read, velocity: Vec3Read): number {
   AngleVectors(angles, forward, right, up);
   let side = DotProduct(velocity, right);
   const sign = side < 0 ? -1 : 1;
@@ -1832,7 +1957,7 @@ function PM_NQ_CheckWater() {
 }
 
 // SV_PointContents (WinQuake world.c): world hull 0, currents become water
-function PM_NQ_PointContents(p) {
+function PM_NQ_PointContents(p: Vec3Read): number {
   const cont = PM_PointContents(p);
   if (cont <= CONTENTS_CURRENT_0 && cont >= CONTENTS_CURRENT_DOWN) {
     return CONTENTS_WATER;
@@ -1846,7 +1971,7 @@ function PM_NQ_PointContents(p) {
  * physent sets FL_ONGROUND, and the last vertical-plane hit is saved for
  * SV_WallFriction when savestep is true.
  */
-function PM_NQ_FlyMove(time, savestep) {
+function PM_NQ_FlyMove(time: number, savestep: boolean): number {
   const numbumps = 4;
   let blocked = 0;
 
@@ -1965,7 +2090,7 @@ function PM_NQ_FlyMove(time, savestep) {
  * SV_PushEntity (WinQuake sv_phys.c) for the player: trace the hull by
  * push and take the end position, even when the trace starts in solid.
  */
-function PM_NQ_PushEntity(push) {
+function PM_NQ_PushEntity(push: Vec3Read): pmtrace_t {
   VectorAdd(pmove.origin, push, _nq_end);
   const trace = PM_PlayerMove(pmove.origin, _nq_end);
   VectorCopy(trace.endpos, pmove.origin);
@@ -1995,7 +2120,7 @@ function PM_NQ_WallFriction() {
 }
 
 /** SV_TryUnstick (WinQuake sv_phys.c) */
-function PM_NQ_TryUnstick(oldvel) {
+function PM_NQ_TryUnstick(oldvel: Vec3Read): number {
   const oldorg = _nq_unstick_oldorg;
   const dir = _nq_unstick_dir;
   VectorCopy(pmove.origin, oldorg);
@@ -2248,7 +2373,10 @@ function PM_NQ_PlayerMove() {
  * (other players): standing on a BSP physent within one unit, and not
  * moving up fast (the PM_CatagorizePosition test).
  */
-export function PM_NQ_CheckGround(origin, velocity) {
+export function PM_NQ_CheckGround(
+  origin: Vec3Read,
+  velocity: Vec3Read,
+): boolean {
   if (velocity[2] > 180) {
     return false;
   }
