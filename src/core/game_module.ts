@@ -127,7 +127,7 @@ export interface ClientServices {
   // deno-lint-ignore no-explicit-any -- as above
   readonly NET_CreateRoom: ((...args: any[]) => Promise<any>) | null;
   readonly NET_LobbyJoinURL:
-    | ((serverUrl: string, roomId: string) => string | null)
+    | ((serverUrl: string | null, roomId: string) => string | null)
     | null;
   readonly NET_RoomURL:
     // deno-lint-ignore no-explicit-any -- a lobby room record

@@ -1,4 +1,3 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: ironwail Quake/default_cfg.h (QuakeSpasm's Misc/qs_pak/default.cfg)
 //
 // The 2021 re-release's id1/pak0.pak has no default.cfg, though its quake.rc

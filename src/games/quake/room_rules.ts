@@ -1,4 +1,3 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Web addition: the game rules a multiplayer room applies before its map
 // spawns. server/game_server.js uses them for lobby rooms. A room hosted in a
 // browser (docs/browser-hosted-rooms.md) takes its exit rules from
@@ -14,7 +13,9 @@ import {
   Cvar_FindVar,
   Cvar_RegisterVariable,
   Cvar_SetValue,
+  type cvar_t,
 } from "../../core/cvar.ts";
+import type { RoomOptions } from "../../core/game_module.ts";
 import {
   coop,
   deathmatch,
@@ -26,6 +27,15 @@ import {
   timelimit,
 } from "../../core/host.ts";
 
+/** The options Room_ApplyGameOptions applies, in order */
+const ROOM_GAME_OPTIONS: readonly (keyof RoomOptions)[] = [
+  "coop",
+  "teamplay",
+  "skill",
+  "fraglimit",
+  "timelimit",
+];
+
 /**
  * menu.c M_GameOptions_Key sets coop, teamplay, skill, fraglimit and timelimit
  * before "map". Same here. Only the options given are touched; with none, the
@@ -33,12 +43,18 @@ import {
  * registered (Host_InitLocal never runs there), so register them first or
  * Cvar_SetValue finds nothing.
  */
-export function Room_ApplyGameOptions(options) {
-  const cvars = { coop, teamplay, skill, fraglimit, timelimit };
-  for (const name of Object.keys(cvars)) {
+export function Room_ApplyGameOptions(options: RoomOptions): void {
+  const cvars: Record<keyof RoomOptions, cvar_t> = {
+    coop,
+    teamplay,
+    skill,
+    fraglimit,
+    timelimit,
+  };
+  for (const name of ROOM_GAME_OPTIONS) {
     if (Object.hasOwn(options, name) === false) continue;
     if (Cvar_FindVar(name) === null) Cvar_RegisterVariable(cvars[name]);
-    Cvar_SetValue(name, options[name]);
+    Cvar_SetValue(name, options[name]!); // given: hasOwn above
   }
 
   // SV_SpawnServer zeroes deathmatch when coop is set, but only through the
@@ -50,7 +66,9 @@ export function Room_ApplyGameOptions(options) {
 }
 
 /** The noexit and samelevel values Room_ApplyExitRules sets. */
-export function Room_ExitRuleValues(options) {
+export function Room_ExitRuleValues(
+  options: RoomOptions,
+): { noexit: number; samelevel: number } {
   const coopRoom = options.coop === 1;
   return { noexit: coopRoom ? 0 : 1, samelevel: coopRoom ? 0 : 2 };
 }
@@ -65,14 +83,14 @@ export function Room_ExitRuleValues(options) {
  * goes through the cvar list; the dedicated room never registers them in
  * Host_InitLocal, so register them first.
  */
-export function Room_ApplyExitRules(options) {
+export function Room_ApplyExitRules(options: RoomOptions): void {
   const coopRoom = options.coop === 1;
   const rules = Room_ExitRuleValues(options);
   for (
     const [cvar, value] of [[noexit, rules.noexit], [
       samelevel,
       rules.samelevel,
-    ]]
+    ]] satisfies [cvar_t, number][]
   ) {
     if (Cvar_FindVar(cvar.name) === null) Cvar_RegisterVariable(cvar);
     Cvar_SetValue(cvar.name, value);
