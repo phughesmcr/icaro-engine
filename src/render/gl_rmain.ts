@@ -1102,8 +1102,9 @@ export function R_SetupAliasLighting(
 
   // add dynamic lights to ambient/shade (gl_rmain.c:482-497)
   if (cl_dlights !== null) {
+    const time = cl.time; // a getter: one read, not one per light
     for (let lnum = 0; lnum < MAX_DLIGHTS; lnum++) {
-      if (cl_dlights[lnum].die >= cl.time) {
+      if (cl_dlights[lnum].die >= time) {
         VectorSubtract(e.origin, cl_dlights[lnum].origin, _dlightDist);
         const add = cl_dlights[lnum].radius - Length(_dlightDist);
 
@@ -2039,11 +2040,12 @@ export function R_CountRenderedDlights(): number {
   }
   const cl_dlights = cl.dlights;
 
+  const time = cl.time; // a getter: one read, not one per light
   let count = 0;
   for (let i = 0; i < MAX_DLIGHTS; i++) {
     const l = cl_dlights[i];
     if (
-      l != null && l.die >= cl.time && l.radius > 0 && R_DlightDistance(l) > 0
+      l != null && l.die >= time && l.radius > 0 && R_DlightDistance(l) > 0
     ) {
       count++;
     }

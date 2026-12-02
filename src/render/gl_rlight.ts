@@ -203,12 +203,13 @@ export function R_RenderDlights(
   let rendered = 0;
 
   const cl_dlights = frame.dlights;
+  const time = frame.time; // a getter: one read, not one per light
 
   for (let i = 0; i < MAX_DLIGHTS; i++) {
     const l = cl_dlights[i];
     const pooled = _dlightCoronaPool[i];
 
-    const isActive = l != null && l.die >= frame.time && l.radius > 0 &&
+    const isActive = l != null && l.die >= time && l.radius > 0 &&
       R_DlightDistance(l) > 0 && rendered < _dlightLimit;
 
     if (isActive) {
@@ -335,11 +336,12 @@ export function R_PushDlights(
   }
 
   const cl_dlights = frame.dlights;
+  const time = frame.time; // a getter: one read, not one per light
 
   for (let i = 0; i < MAX_DLIGHTS; i++) {
     const l = cl_dlights[i];
     if (!l) continue;
-    if (l.die < frame.time || !l.radius) {
+    if (l.die < time || !l.radius) {
       continue;
     }
     // a world with nodes has surfaces (Mod_LoadBrushModel)
