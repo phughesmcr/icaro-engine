@@ -53,6 +53,8 @@ import { R_ClearLeafEfrags } from "../core/gl_refrag.ts";
 import { vid_state } from "../platform/vid_state.ts";
 import { r_state } from "./r_state.ts";
 import { r_bound } from "../core/r_bind.ts";
+import type { entity_t } from "../core/engine_defs.ts";
+import type { RenderWorld } from "../core/render_port.ts";
 // R_TranslatePlayerSkin lives in gl_playerskin.ts, which gl_mesh.ts imports
 // without importing this module
 export {
@@ -77,7 +79,7 @@ const dottexture = [
   [0, 0, 0, 0, 0, 0, 0, 0],
 ];
 
-export function R_InitParticleTexture() {
+export function R_InitParticleTexture(): THREE.DataTexture {
   // particle texture
   const data = new Uint8Array(8 * 8 * 4);
 
@@ -103,7 +105,7 @@ export function R_InitParticleTexture() {
  * For program optimization: renders 128 frames spinning the view through
  * 360 degrees and reports the time taken.
  */
-export function R_TimeRefresh_f() {
+export function R_TimeRefresh_f(): void {
   const cl = r_bound.r_world;
   // R_RenderView draws nothing without a world or with r_norefresh set, so
   // the timing would be meaningless (gl_rmisc.c prints it anyway).
@@ -123,7 +125,8 @@ export function R_TimeRefresh_f() {
     if (gl === null) return;
     if (typeof gl.finish === "function") gl.finish();
     if (typeof gl.readPixels === "function") {
-      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+      // a context with readPixels is WebGL's, which has both enums
+      gl.readPixels(0, 0, 1, 1, gl.RGBA!, gl.UNSIGNED_BYTE!, pixel);
     }
   };
 
@@ -147,7 +150,7 @@ export function R_TimeRefresh_f() {
   );
 }
 
-export function R_Init() {
+export function R_Init(): { particleTexture: THREE.DataTexture } {
   GL_ModelUpload_Init();
   // Register commands
   Cmd_AddCommand("timerefresh", R_TimeRefresh_f);
@@ -221,7 +224,11 @@ export function R_Init() {
 }
 
 /** RenderSession.newMap: `cl` is the client's RenderWorld. */
-export function R_NewMap(cl) {
+export function R_NewMap(cl: RenderWorld): {
+  worldEntity: entity_t | null;
+  skytexturenum: number;
+  mirrortexturenum: number;
+} {
   // Initialize light style values
   for (let i = 0; i < 256; i++) {
     d_lightstylevalue[i] = 264; // normal light value
@@ -240,13 +247,14 @@ export function R_NewMap(cl) {
       if (!cl.worldmodel.textures[i]) {
         continue;
       }
-      if (cl.worldmodel.textures[i].name.substring(0, 3) === "sky") {
+      // textures[i] is not null: checked above
+      if (cl.worldmodel.textures[i]!.name.substring(0, 3) === "sky") {
         skyTexNum = i;
       }
-      if (cl.worldmodel.textures[i].name.substring(0, 10) === "window02_1") {
+      if (cl.worldmodel.textures[i]!.name.substring(0, 10) === "window02_1") {
         mirrorTexNum = i;
       }
-      cl.worldmodel.textures[i].texturechain = null;
+      cl.worldmodel.textures[i]!.texturechain = null;
     }
   }
 
@@ -270,6 +278,6 @@ export function R_NewMap(cl) {
 }
 
 /** No-op in GL renderer */
-export function D_FlushCaches() {
+export function D_FlushCaches(): void {
   // no-op
 }

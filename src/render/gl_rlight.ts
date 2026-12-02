@@ -4,6 +4,7 @@ import * as THREE from "three";
 import {
   DotProduct,
   Length,
+  type Vec3Read,
   VectorCopy,
   VectorSubtract,
 } from "../core/mathlib.ts";
@@ -13,6 +14,17 @@ import { GL_CreateDlightCoronaMaterial } from "./gl_materials.ts";
 import { r_origin } from "../core/render.ts";
 import { r_state } from "./r_state.ts";
 import { r_bound } from "../core/r_bind.ts";
+import type {
+  mleaf_t,
+  mnode_t,
+  model_t,
+  msurface_t,
+} from "../core/mod_types.ts";
+import type {
+  LightStyle,
+  RenderFrame,
+  RenderWorld,
+} from "../core/render_port.ts";
 
 // canonical definitions in engine_defs.js
 export { dlight_t, MAX_DLIGHTS };
@@ -28,10 +40,10 @@ const PLANE_Z = 2;
 // Scratch vectors for RecursiveLightPoint, indexed by the number of planes
 // the trace has crossed. Most maps need fewer than 32; a deeper BSP grows
 // the pool the first time it gets there (_getLightMid).
-const _lightMidPool = [];
+const _lightMidPool: Float32Array[] = [];
 for (let i = 0; i < 32; i++) _lightMidPool[i] = new Float32Array(3);
 
-function _getLightMid(depth) {
+function _getLightMid(depth: number): Float32Array {
   let mid = _lightMidPool[depth];
   if (mid === undefined) {
     while (_lightMidPool.length <= depth) {
@@ -43,7 +55,10 @@ function _getLightMid(depth) {
   return mid;
 }
 
-export function R_AnimateLight(cl, cl_lightstyle) {
+export function R_AnimateLight(
+  cl: { time: number },
+  cl_lightstyle: readonly LightStyle[],
+): void {
   // light animations
   // 'm' is normal light, 'a' is no light, 'z' is double bright
   const i = (cl.time * 10) | 0;
@@ -64,10 +79,15 @@ export function R_AnimateLight(cl, cl_lightstyle) {
 
 // Blends into the frame's v_blend (the client's one array, V_CalcBlend's
 // output), as C's AddLightBlend writes view.c's v_blend.
-export function AddLightBlend(r, g, b, a2) {
+export function AddLightBlend(
+  r: number,
+  g: number,
+  b: number,
+  a2: number,
+): void {
   if (r_bound.r_frame === null) return;
   const v_blend = r_bound.r_frame.v_blend;
-  let a;
+  let a: number;
 
   v_blend[3] = a = v_blend[3] + a2 * (1 - v_blend[3]);
 
@@ -106,12 +126,12 @@ export const lightcolor = new Float32Array(3);
 
 // Pool of lightweight additive corona sprites for gl_flashblend 1 (zero
 // PointLights and zero shader bucket recompilations).
-const _dlightCoronaPool = [];
+const _dlightCoronaPool: THREE.Sprite[] = [];
 
 // Default warm orange of GLQuake's flashblend corona for uncoloured dlights.
 const DLIGHT_FLASHBLEND_COLOR = 0xffaa44;
 
-function _getDlightCorona(index) {
+function _getDlightCorona(index: number): THREE.Sprite {
   if (_dlightCoronaPool[index] != null) return _dlightCoronaPool[index];
 
   const material = GL_CreateDlightCoronaMaterial(DLIGHT_FLASHBLEND_COLOR);
@@ -123,11 +143,14 @@ function _getDlightCorona(index) {
 
 // Reach of a dynamic light: R_AddDynamicLights stops where rad - dist
 // falls to minlight.
-export function R_DlightDistance(light) {
+export function R_DlightDistance(light: dlight_t): number {
   return light.radius - light.minlight;
 }
 
-export function R_RenderDlight(light, dlightIndex) {
+export function R_RenderDlight(
+  light: dlight_t,
+  dlightIndex: number,
+): THREE.Sprite {
   const rad = light.radius * 0.35;
 
   VectorSubtract(light.origin, r_origin, _dlightV);
@@ -161,12 +184,15 @@ export function R_RenderDlight(light, dlightIndex) {
 
 let _dlightLimit = MAX_DLIGHTS;
 
-export function R_SetDlightLimit(n) {
+export function R_SetDlightLimit(n: number): void {
   _dlightLimit = n;
 }
 
 /** `frame` is the RenderFrame: its clock and dlights. */
-export function R_RenderDlights(frame, scene) {
+export function R_RenderDlights(
+  frame: RenderFrame,
+  scene: THREE.Scene | null,
+): void {
   if (gl_flashblend.value === 0) {
     R_RemoveDlights();
     return;
@@ -199,7 +225,7 @@ export function R_RenderDlights(frame, scene) {
 }
 
 // Not in C: removes every pooled dlight corona from its scene.
-export function R_RemoveDlights() {
+export function R_RemoveDlights(): void {
   for (let i = 0; i < _dlightCoronaPool.length; i++) {
     const sprite = _dlightCoronaPool[i];
     if (sprite != null && sprite.parent != null) {
@@ -218,21 +244,28 @@ export function R_RemoveDlights() {
  * surfaces, only those whose nearest point is within the light's radius are
  * marked, so R_BuildLightMap doesn't rebuild the rest. id marks them all.
  */
-export function R_MarkLights(light, num, node, surfaces) {
+export function R_MarkLights(
+  light: dlight_t,
+  num: number,
+  node: mnode_t | mleaf_t,
+  surfaces: msurface_t[],
+): void {
   if (node.contents < 0) {
     return;
   }
 
-  const splitplane = node.plane;
+  // contents >= 0: a node, with a plane (C passes leaves as mnode_t * too)
+  const splitplane = (node as mnode_t).plane!;
   const dist = DotProduct(light.origin, splitplane.normal) - splitplane.dist;
 
+  // a node's children are never NULL (Mod_LoadNodes)
   if (dist > light.radius) {
-    R_MarkLights(light, num, node.children[0], surfaces);
+    R_MarkLights(light, num, (node as mnode_t).children[0]!, surfaces);
     return;
   }
 
   if (dist < -light.radius) {
-    R_MarkLights(light, num, node.children[1], surfaces);
+    R_MarkLights(light, num, (node as mnode_t).children[1]!, surfaces);
     return;
   }
 
@@ -240,19 +273,19 @@ export function R_MarkLights(light, num, node, surfaces) {
   // mark the polygons
   const word = num >> 5;
   const bit = 1 << (num & 31);
-  const surfStart = node.firstsurface;
+  const surfStart = (node as mnode_t).firstsurface;
   const dlightframecount = r_state.r_dlightframecount;
-  for (let i = 0; i < node.numsurfaces; i++) {
+  for (let i = 0; i < (node as mnode_t).numsurfaces; i++) {
     const surf = surfaces[surfStart + i];
     if (!surf) continue;
 
     // clamp center of light to corner and check brightness
-    const normal = surf.plane.normal;
+    const normal = surf.plane!.normal; // every BSP face has a plane
     const ix = light.origin[0] - normal[0] * dist;
     const iy = light.origin[1] - normal[1] * dist;
     const iz = light.origin[2] - normal[2] * dist;
-    const sv = surf.texinfo.vecs[0];
-    const tv = surf.texinfo.vecs[1];
+    const sv = surf.texinfo!.vecs[0]; // and a texinfo (Mod_LoadFaces)
+    const tv = surf.texinfo!.vecs[1];
     // C's s and t are ints, so both assignments truncate (`| 0`)
     let l = ix * sv[0] + iy * sv[1] + iz * sv[2] + sv[3] -
       surf.texturemins[0];
@@ -278,12 +311,12 @@ export function R_MarkLights(light, num, node, surfaces) {
     surf.dlightbits[word] |= bit;
   }
 
-  R_MarkLights(light, num, node.children[0], surfaces);
-  R_MarkLights(light, num, node.children[1], surfaces);
+  R_MarkLights(light, num, (node as mnode_t).children[0]!, surfaces);
+  R_MarkLights(light, num, (node as mnode_t).children[1]!, surfaces);
 }
 
 /** `frame` gives the clock and dlights, `world` the worldmodel. */
-export function R_PushDlights(frame, world) {
+export function R_PushDlights(frame: RenderFrame, world: RenderWorld): void {
   if (gl_flashblend.value) {
     return;
   }
@@ -304,7 +337,8 @@ export function R_PushDlights(frame, world) {
     if (l.die < frame.time || !l.radius) {
       continue;
     }
-    R_MarkLights(l, i, worldmodel.nodes[0], worldmodel.surfaces);
+    // a world with nodes has surfaces (Mod_LoadBrushModel)
+    R_MarkLights(l, i, worldmodel.nodes[0], worldmodel.surfaces!);
   }
 }
 
@@ -315,13 +349,20 @@ export const lightspot = new Float32Array(3);
 // RecursiveLightPoint
 
 // Not exported: it reads the trace state that only R_LightPoint resets.
-function RecursiveLightPoint(node, start, end, surfaces, depth = 0) {
+function RecursiveLightPoint(
+  node: mnode_t | mleaf_t | null,
+  start: Vec3Read,
+  end: Vec3Read,
+  surfaces: msurface_t[],
+  depth = 0,
+): number {
   if (!node || node.contents < 0) {
     return -1; // didn't hit anything
   }
 
   // calculate mid point
-  const plane = node.plane;
+  // contents >= 0: a node (C reads node->plane unchecked)
+  const plane = (node as mnode_t).plane;
   if (!plane) return -1;
 
   // Optimize for axial planes (very common in Quake maps)
@@ -349,7 +390,7 @@ function RecursiveLightPoint(node, start, end, surfaces, depth = 0) {
 
   if ((back < 0) === (front < 0)) {
     return RecursiveLightPoint(
-      node.children[side],
+      (node as mnode_t).children[side],
       start,
       end,
       surfaces,
@@ -365,8 +406,8 @@ function RecursiveLightPoint(node, start, end, surfaces, depth = 0) {
   mid[2] = start[2] + (end[2] - start[2]) * frac;
 
   // go down front side
-  let r = RecursiveLightPoint(
-    node.children[side],
+  let r: number = RecursiveLightPoint(
+    (node as mnode_t).children[side],
     start,
     mid,
     surfaces,
@@ -384,8 +425,8 @@ function RecursiveLightPoint(node, start, end, surfaces, depth = 0) {
   VectorCopy(mid, lightspot);
   r_state.lightplane = plane;
 
-  const surfStart = node.firstsurface;
-  for (let i = 0; i < node.numsurfaces; i++) {
+  const surfStart = (node as mnode_t).firstsurface;
+  for (let i = 0; i < (node as mnode_t).numsurfaces; i++) {
     const surf = surfaces[surfStart + i];
     if (!surf) continue;
 
@@ -393,7 +434,7 @@ function RecursiveLightPoint(node, start, end, surfaces, depth = 0) {
       continue; // no lightmaps
     }
 
-    const tex = surf.texinfo;
+    const tex = surf.texinfo!; // every BSP face has a texinfo
 
     // r_light.c RecursiveLightPoint declares s, t, ds and dt as int, so the
     // assignment truncates toward zero (`| 0`), as Ironwail's (int) casts do.
@@ -415,7 +456,7 @@ function RecursiveLightPoint(node, start, end, surfaces, depth = 0) {
     // returns black at the first lightmapped surface without samples.
     // Overlapping surfaces with mixed lighting data made models pitch
     // black in lit areas, so look on for a lit surface within 8 units.
-    const sp = surf.plane;
+    const sp = surf.plane!; // and a plane (Mod_LoadFaces)
     const sfront = DotProduct(_lightRayOrg, sp.normal) - sp.dist;
     const sback = DotProduct(end, sp.normal) - sp.dist;
     const dx = end[0] - _lightRayOrg[0];
@@ -491,7 +532,7 @@ function RecursiveLightPoint(node, start, end, surfaces, depth = 0) {
 
   // go down back side
   return RecursiveLightPoint(
-    node.children[side ? 0 : 1],
+    (node as mnode_t).children[side ? 0 : 1],
     mid,
     end,
     surfaces,
@@ -505,7 +546,11 @@ function RecursiveLightPoint(node, start, end, surfaces, depth = 0) {
 // retries with ofs = model maxs[2] * 0.5 when the first trace is black, for
 // models whose origin is just below the floor.
 // `cl` is anything with the worldmodel (the RenderWorld, or client.ts cl).
-export function R_LightPoint(p, cl, ofs = 0) {
+export function R_LightPoint(
+  p: Vec3Read,
+  cl: { readonly worldmodel: model_t | null },
+  ofs = 0,
+): number {
   if (!cl.worldmodel || !cl.worldmodel.lightdata) {
     lightcolor[0] = lightcolor[1] = lightcolor[2] = 255;
     return 255;
@@ -528,10 +573,11 @@ export function R_LightPoint(p, cl, ofs = 0) {
   _lightMaxDist = LIGHTPOINT_MAXDIST;
 
   let r = RecursiveLightPoint(
-    cl.worldmodel.nodes[0],
+    // a world with lightdata is a loaded brush model: nodes and surfaces
+    cl.worldmodel.nodes![0],
     start,
     end,
-    cl.worldmodel.surfaces,
+    cl.worldmodel.surfaces!,
   );
 
   if (r === -1) {
