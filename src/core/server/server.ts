@@ -177,6 +177,18 @@ export class client_t {
   declare outgoing_sequence: number;
   declare pe_cursor: number;
   declare frames: client_frame_t[];
+  /**
+   * Web-only: the last move read, for SV_WritePlayersToClient. sv_user.ts
+   * SV_ReadClientMove adds it on the client's first clc_move.
+   */
+  declare lastcmd?: {
+    angles: Float32Array;
+    forwardmove: number;
+    sidemove: number;
+    upmove: number;
+    buttons: number;
+    impulse: number;
+  } | null;
 
   constructor() {
     this.active = false; // false = client is free
