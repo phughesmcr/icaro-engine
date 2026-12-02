@@ -1,10 +1,12 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/progs.h -- program execution definitions
 
 import { link_t } from "./common.ts";
 import { Sys_Error } from "../platform/sys.ts";
 import { entity_state_t } from "./engine_defs.ts";
 import { OFS_RETURN } from "./pr_comp.ts";
+import type { dstatement_t } from "./pr_comp.ts";
+import type { cvar_t } from "./cvar.ts";
+import type { entvars_t, globalvars_t } from "./server/progdefs.ts";
 import { server_context } from "./server_context.ts";
 import { qcvm } from "./progs_state.ts";
 
@@ -14,7 +16,28 @@ import { qcvm } from "./progs_state.ts";
  * the engine's field layout (createEntvars, createGlobalvars) when it loads,
  * until it moves to core; the rest are the engine's defaults.
  */
-export const pr_profile = {
+export interface pr_profile_t {
+  /** progdefs.h PROGHEADER_CRC: the header CRC a progs.dat must carry */
+  headerCrc: number;
+  /** builds an edict's entvars_t over its fields (progdefs.ts) */
+  createEntvars: ((fields: EdictFieldAccessor) => entvars_t) | null;
+  /** builds pr_global_struct over pr_globals (progdefs.ts) */
+  createGlobalvars: ((globals: EdictFieldAccessor) => globalvars_t) | null;
+  /** pr_cmds.c: installs the builtin table (PR_Init) */
+  initBuiltins: (() => void) | null;
+  /** Per-progs builtin setup after a progs.dat loads (PR_LoadProgs) */
+  initProgsBuiltins: (() => void) | null;
+  /** pr_checkextension, registered by PR_Init when not null */
+  checkextensionCvar: cvar_t | null;
+  /** "%5.1f" for ED_Print and friends */
+  format5_1f: (v: number) => string;
+  ss_active: number;
+  qexQuadLight: number;
+  qexPentaLight: number;
+  qexCandleLight: number;
+}
+
+export const pr_profile: pr_profile_t = {
   headerCrc: 0,
   createEntvars: null,
   createGlobalvars: null,
@@ -22,7 +45,7 @@ export const pr_profile = {
   initProgsBuiltins: null,
   checkextensionCvar: null,
   // "%5.1f", as pr_cmds.ts PF_Format5_1f
-  format5_1f: (v) => {
+  format5_1f: (v: number): string => {
     const s = v.toFixed(1);
     return s.length < 5 ? " ".repeat(5 - s.length) + s : s;
   },
@@ -41,40 +64,48 @@ export const MAX_ENT_LEAFS = 16;
 // EdictFieldAccessor - provides typed access to an ArrayBuffer region
 // Used for both pr_globals and per-edict field data.
 export class EdictFieldAccessor {
-  constructor(buffer, byteOffset, length) {
-    // buffer: ArrayBuffer
-    // byteOffset: starting byte offset
-    // length: number of 32-bit slots
+  _buffer: ArrayBuffer;
+  /** starting byte offset in _buffer */
+  _byteOffset: number;
+  /** number of 32-bit slots */
+  _length: number;
+  _floatView: Float32Array;
+  _intView: Int32Array;
+  /** lazily allocated cache of getVector views, by slot */
+  _vectors: (Float32Array | null)[] | null;
+
+  constructor(buffer: ArrayBuffer, byteOffset: number, length: number) {
     this._buffer = buffer;
     this._byteOffset = byteOffset;
     this._length = length;
     this._floatView = new Float32Array(buffer, byteOffset, length);
     this._intView = new Int32Array(buffer, byteOffset, length);
-    this._vectors = null; // lazily allocated cache of getVector views, by slot
+    this._vectors = null;
   }
 
-  getFloat(ofs) {
+  getFloat(ofs: number): number {
     return this._floatView[ofs];
   }
 
-  setFloat(ofs, v) {
+  setFloat(ofs: number, v: number): void {
     this._floatView[ofs] = v;
   }
 
-  getInt32(ofs) {
+  getInt32(ofs: number): number {
     return this._intView[ofs];
   }
 
-  setInt32(ofs, v) {
+  setInt32(ofs: number, v: number): void {
     this._intView[ofs] = v;
   }
 
-  getVector(ofs) {
+  getVector(ofs: number): Float32Array {
     // The view aliases the same bytes every time, so build it once per slot
     // instead of allocating a typed array on every field read.
     let vectors = this._vectors;
     if (vectors === null) {
-      vectors = this._vectors = new Array(this._length).fill(null);
+      vectors = this._vectors = new Array<Float32Array | null>(this._length)
+        .fill(null);
     }
 
     let v = vectors[ofs];
@@ -86,37 +117,54 @@ export class EdictFieldAccessor {
     return v;
   }
 
-  setVector(ofs, v) {
+  setVector(ofs: number, v: ArrayLike<number>): void {
     this._floatView[ofs] = v[0];
     this._floatView[ofs + 1] = v[1];
     this._floatView[ofs + 2] = v[2];
   }
 
   // Clear a range of slots to zero
-  clear(startOfs, count) {
+  clear(startOfs: number, count: number): void {
     for (let i = 0; i < count; i++) {
       this._intView[startOfs + i] = 0;
     }
   }
 
   // Clear all slots
-  clearAll() {
+  clearAll(): void {
     this._intView.fill(0);
   }
 }
 
 // edict_t - entity dictionary entry
 export class edict_t {
-  // Type only (no emitted JS): a .ts class doesn't infer fields from its
-  // constructor, and typed importers read `v`. It was `any` as .js.
-  // deno-lint-ignore no-explicit-any -- entvars_t, typed in phase 5 step 5T
-  declare v: any;
+  /** entity number (replaces pointer arithmetic) */
+  index: number;
+  free: boolean;
+  /** linked to a division node or leaf */
+  area: link_t;
+  num_leafs: number;
+  leafnums: Int32Array;
+  baseline: entity_state_t;
+  /** sv.time when the object was freed */
+  freetime: number;
+  /** johnfitz -- ENTALPHA_* byte, from the "alpha" key or field */
+  alpha: number;
+  _fieldBuffer: ArrayBuffer;
+  _fieldAccessor: EdictFieldAccessor;
+  /** the accessor's views, for the interpreter's field opcodes */
+  _intView: Int32Array;
+  _floatView: Float32Array;
+  /** C exported fields from progs (entvars_t) */
+  v: entvars_t;
+  /** slots of field data, for clearing and ED_GrowEdicts */
+  _entityfields: number;
 
-  constructor(index, entityfields) {
-    this.index = index; // entity number (replaces pointer arithmetic)
+  constructor(index: number, entityfields: number) {
+    this.index = index;
     this.free = false;
 
-    this.area = new link_t(); // linked to a division node or leaf
+    this.area = new link_t();
 
     this.num_leafs = 0;
     // Deliberate deviation (Ironwail edict_t): int leaf numbers, since
@@ -125,9 +173,9 @@ export class edict_t {
 
     this.baseline = new entity_state_t();
 
-    this.freetime = 0.0; // sv.time when the object was freed
+    this.freetime = 0.0;
 
-    this.alpha = 0; // johnfitz -- ENTALPHA_* byte, from the "alpha" key or field (Ironwail edict_t)
+    this.alpha = 0; // Ironwail edict_t
 
     // Allocate field data backing buffer
     // entityfields is the number of int/float slots for the v (entvars) fields
@@ -138,21 +186,22 @@ export class edict_t {
       0,
       entityfields,
     );
-    // The accessor's views, for the interpreter's field opcodes
     this._intView = this._fieldAccessor._intView;
     this._floatView = this._fieldAccessor._floatView;
 
-    // C exported fields from progs (entvars_t, via registered game profile)
-    this.v = pr_profile.createEntvars !== null ?
-      pr_profile.createEntvars(this._fieldAccessor) :
-      null;
+    // C exported fields from progs (entvars_t). progdefs.ts sets
+    // createEntvars when it loads; null is left only for an edict built
+    // without it (unit tests that never read v).
+    const createEntvars = pr_profile.createEntvars;
+    this.v = createEntvars !== null ?
+      createEntvars(this._fieldAccessor) :
+      null as unknown as entvars_t;
 
-    // Store entityfields count for clearing
     this._entityfields = entityfields;
   }
 
   // Clear entity variable fields (memset &e->v to 0)
-  clearFields() {
+  clearFields(): void {
     this._fieldAccessor.clearAll();
   }
 }
@@ -178,7 +227,7 @@ let pr_string_tempindex = 0; // C: static byte pr_string_tempindex
 export const type_size = [1, 1, 1, 3, 1, 1, 1, 1];
 
 /** Sets the string table and the count of its bytes in use. */
-export function PR_SetStringsData(d) {
+export function PR_SetStringsData(d: Uint8Array | null): void {
   qcvm.pr_strings_data = d;
   qcvm.pr_strings_size = d != null ? d.length : 0;
 }
@@ -187,7 +236,7 @@ export function PR_SetStringsData(d) {
  * Sets pr_statements and builds pr_code, the flat copy of it the interpreter
  * reads, so the two always match.
  */
-export function PR_SetStatements(s) {
+export function PR_SetStatements(s: dstatement_t[] | null): void {
   qcvm.pr_statements = s;
   if (s === null || s === undefined) {
     qcvm.pr_code = null;
@@ -209,7 +258,7 @@ export function PR_SetStatements(s) {
 // Host_Error lives in host.ts, above core; the VM raises it through
 // server_context (server_context.ts), which host.ts fills. Kept in progs.ts so
 // EDICT_NUM and NUM_FOR_EDICT can use it.
-export function PR_HostError(error) {
+export function PR_HostError(error: string): never {
   server_context.Host_Error(error);
   Sys_Error("PR_HostError: Host_Error returned");
 }
@@ -217,12 +266,12 @@ export function PR_HostError(error) {
 // Write a string into the next pr_string_temp buffer (STRINGTEMP_LENGTH bytes
 // with its NUL) and return its offset into pr_strings_data. Mirrors Ironwail's
 // PR_GetTempString: pre-increment a byte index, so the first buffer used is 1.
-export function PR_SetTempString(str) {
+export function PR_SetTempString(str: string): number {
   pr_string_tempindex = (pr_string_tempindex + 1) & 0xff;
   const ofs = qcvm.pr_string_temp_ofs +
     ((STRINGTEMP_BUFFERS - 1) & pr_string_tempindex) * STRINGTEMP_LENGTH;
 
-  const data = qcvm.pr_strings_data;
+  const data = qcvm.pr_strings_data!;
   const len = Math.min(str.length, STRINGTEMP_LENGTH - 1); // leave room for the NUL
   for (let i = 0; i < len; i++) {
     data[ofs + i] = str.charCodeAt(i);
@@ -238,10 +287,10 @@ export function PR_SetTempString(str) {
 // strzone calls reuse, so a mod that zones strings every frame doesn't grow
 // the string table without bound. PR_LoadProgs clears both lists, because it
 // replaces the string table.
-const pr_zone_live = new Map(); // offset -> block size in bytes, with the NUL
-const pr_zone_free = []; // { ofs, size }
+const pr_zone_live = new Map<number, number>(); // offset -> block size in bytes, with the NUL
+const pr_zone_free: { ofs: number; size: number }[] = [];
 
-export function PR_ZoneString(str) {
+export function PR_ZoneString(str: string): number {
   const need = str.length + 1;
 
   // best fit among the freed blocks
@@ -261,7 +310,7 @@ export function PR_ZoneString(str) {
 
   const block = pr_zone_free[best];
   pr_zone_free.splice(best, 1);
-  const data = qcvm.pr_strings_data;
+  const data = qcvm.pr_strings_data!;
   for (let i = 0; i < str.length; i++) {
     data[block.ofs + i] = str.charCodeAt(i) & 0xff;
   }
@@ -271,7 +320,7 @@ export function PR_ZoneString(str) {
 }
 
 // Returns false if ofs is not a live zoned string
-export function PR_UnzoneString(ofs) {
+export function PR_UnzoneString(ofs: number): boolean {
   const size = pr_zone_live.get(ofs);
   if (size === undefined) {
     return false;
@@ -279,11 +328,11 @@ export function PR_UnzoneString(ofs) {
 
   pr_zone_live.delete(ofs);
   pr_zone_free.push({ ofs, size });
-  qcvm.pr_strings_data[ofs] = 0; // a stale reference now reads as ""
+  qcvm.pr_strings_data![ofs] = 0; // a stale reference now reads as ""
   return true;
 }
 
-export function PR_ClearZoneStrings() {
+export function PR_ClearZoneStrings(): void {
   pr_zone_live.clear();
   pr_zone_free.length = 0;
 }
@@ -292,11 +341,11 @@ export function PR_ClearZoneStrings() {
 // PR_GetString decodes it) and return its offset. This stands in for C's
 // Hunk_Alloc in ED_NewString. Capacity doubles, so spawning a map's entities
 // reallocates the table a few times rather than once per string.
-export function PR_AppendString(str) {
+export function PR_AppendString(str: string): number {
   const ofs = qcvm.pr_strings_size;
   const end = ofs + str.length + 1;
 
-  let data = qcvm.pr_strings_data;
+  let data = qcvm.pr_strings_data!;
   if (end > data.length) {
     const grown = new Uint8Array(Math.max(end, data.length * 2));
     grown.set(data.subarray(0, ofs));
@@ -315,34 +364,37 @@ export function PR_AppendString(str) {
 // Global access helper macros (ported as functions)
 // These match the C macros: G_FLOAT, G_INT, G_VECTOR, G_STRING, etc.
 
-export function G_FLOAT(o) {
-  return qcvm.pr_globals_float[o];
+// The pr_globals views are null only before PR_LoadProgs, which sets them
+// before any QuakeC runs.
+
+export function G_FLOAT(o: number): number {
+  return qcvm.pr_globals_float![o];
 }
 
-export function G_FLOAT_SET(o, v) {
-  qcvm.pr_globals_float[o] = v;
+export function G_FLOAT_SET(o: number, v: number): void {
+  qcvm.pr_globals_float![o] = v;
 }
 
-export function G_INT(o) {
-  return qcvm.pr_globals_int[o];
+export function G_INT(o: number): number {
+  return qcvm.pr_globals_int![o];
 }
 
-export function G_INT_SET(o, v) {
-  qcvm.pr_globals_int[o] = v;
+export function G_INT_SET(o: number, v: number): void {
+  qcvm.pr_globals_int![o] = v;
 }
 
 // The views G_VECTOR has made, by slot, for the pr_globals_float they were made
 // on. A view aliases the same bytes every time, so builtins that read a
 // vector parameter get the one view instead of allocating a typed array per
 // call, as EdictFieldAccessor.getVector does.
-let g_vector_views = null;
-let g_vector_floats = null;
+let g_vector_views: (Float32Array | null)[] = [];
+let g_vector_floats: Float32Array | null = null;
 
-export function G_VECTOR(o) {
-  const floats = qcvm.pr_globals_float;
+export function G_VECTOR(o: number): Float32Array {
+  const floats = qcvm.pr_globals_float!;
   if (g_vector_floats !== floats) {
     g_vector_floats = floats;
-    g_vector_views = new Array(floats.length).fill(null);
+    g_vector_views = new Array<Float32Array | null>(floats.length).fill(null);
   }
 
   let v = g_vector_views[o];
@@ -354,20 +406,20 @@ export function G_VECTOR(o) {
   return v;
 }
 
-export function G_STRING(o) {
-  return PR_GetString(qcvm.pr_globals_int[o]);
+export function G_STRING(o: number): string {
+  return PR_GetString(qcvm.pr_globals_int![o]);
 }
 
-export function G_FUNCTION(o) {
-  return qcvm.pr_globals_int[o];
+export function G_FUNCTION(o: number): number {
+  return qcvm.pr_globals_int![o];
 }
 
 // String table helpers
 
-export function PR_GetString(ofs) {
+export function PR_GetString(ofs: number): string {
   // Bound by the bytes in use, not the buffer: PR_AppendString leaves zeroed
   // spare capacity past pr_strings_size.
-  const data = qcvm.pr_strings_data;
+  const data = qcvm.pr_strings_data!;
   const size = qcvm.pr_strings_size;
   if (ofs < 0 || ofs >= size) return "";
 
@@ -386,12 +438,12 @@ export function PR_GetString(ofs) {
  * outside the table reads as "", and so does a string with no NUL before the end
  * of the table, as in PR_GetString.
  */
-export function PR_strcmp_ofs(a, b) {
+export function PR_strcmp_ofs(a: number, b: number): number {
   if (a === b) {
     return 0;
   }
 
-  const data = qcvm.pr_strings_data;
+  const data = qcvm.pr_strings_data!;
   const size = qcvm.pr_strings_size;
   if (!(a >= 0 && a < size)) a = size;
   if (!(b >= 0 && b < size)) b = size;
@@ -414,7 +466,7 @@ export function PR_strcmp_ofs(a, b) {
 
 // sv is server.ts's server_t, which core reaches through server_context.
 
-export function EDICT_NUM(n) {
+export function EDICT_NUM(n: number): edict_t {
   const sv = server_context.sv;
   // id has Sys_Error; Host_Error is Ironwail's (deliberate deviation)
   if (n < 0 || n >= sv.max_edicts) {
@@ -435,7 +487,7 @@ export function EDICT_NUM(n) {
  * sv.max_edicts. ED_Alloc keeps one edict past sv.num_edicts, so NEXT_EDICT
  * of the last edict is a free one, as with C's fixed array.
  */
-export function ED_GrowEdicts(count) {
+export function ED_GrowEdicts(count: number): void {
   const sv = server_context.sv;
   const edicts = sv.edicts;
   if (count > sv.max_edicts) {
@@ -447,7 +499,7 @@ export function ED_GrowEdicts(count) {
   }
 }
 
-export function NUM_FOR_EDICT(e) {
+export function NUM_FOR_EDICT(e: edict_t): number {
   const n = e.index;
 
   // id has Sys_Error; Host_Error is Ironwail's (deliberate deviation)
@@ -458,11 +510,11 @@ export function NUM_FOR_EDICT(e) {
   return n;
 }
 
-export function NEXT_EDICT(e) {
+export function NEXT_EDICT(e: edict_t): edict_t {
   return server_context.sv.edicts[e.index + 1];
 }
 
-export function EDICT_TO_PROG(e) {
+export function EDICT_TO_PROG(e: edict_t): number {
   return e.index;
 }
 
@@ -474,7 +526,7 @@ export function EDICT_TO_PROG(e) {
  * Numbers outside [0, sv.max_edicts) still return undefined: C reads past the
  * array there, and PR_ExecuteProgram turns the TypeError into a PR_RunError.
  */
-export function PROG_TO_EDICT(e) {
+export function PROG_TO_EDICT(e: number): edict_t {
   const edicts = server_context.sv.edicts;
   const ed = edicts[e];
   if (
@@ -491,40 +543,40 @@ export function PROG_TO_EDICT(e) {
 // Edict field access helpers (match C macros)
 // E_FLOAT, E_INT, E_VECTOR, E_STRING
 
-export function E_FLOAT(e, o) {
+export function E_FLOAT(e: edict_t, o: number): number {
   return e._fieldAccessor.getFloat(o);
 }
 
-export function E_FLOAT_SET(e, o, v) {
+export function E_FLOAT_SET(e: edict_t, o: number, v: number): void {
   e._fieldAccessor.setFloat(o, v);
 }
 
-export function E_INT(e, o) {
+export function E_INT(e: edict_t, o: number): number {
   return e._fieldAccessor.getInt32(o);
 }
 
-export function E_INT_SET(e, o, v) {
+export function E_INT_SET(e: edict_t, o: number, v: number): void {
   e._fieldAccessor.setInt32(o, v);
 }
 
-export function E_VECTOR(e, o) {
+export function E_VECTOR(e: edict_t, o: number): Float32Array {
   return e._fieldAccessor.getVector(o);
 }
 
-export function E_STRING(e, o) {
+export function E_STRING(e: edict_t, o: number): string {
   return PR_GetString(e._fieldAccessor.getInt32(o));
 }
 
 // G_EDICT, G_EDICTNUM - read edict from globals
 
-export function G_EDICT(o) {
-  return PROG_TO_EDICT(qcvm.pr_globals_int[o]);
+export function G_EDICT(o: number): edict_t {
+  return PROG_TO_EDICT(qcvm.pr_globals_int![o]);
 }
 
-export function G_EDICTNUM(o) {
+export function G_EDICTNUM(o: number): number {
   return NUM_FOR_EDICT(G_EDICT(o));
 }
 
-export function RETURN_EDICT(e) {
-  qcvm.pr_globals_int[OFS_RETURN] = EDICT_TO_PROG(e);
+export function RETURN_EDICT(e: edict_t): void {
+  qcvm.pr_globals_int![OFS_RETURN] = EDICT_TO_PROG(e);
 }

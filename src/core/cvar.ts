@@ -1,7 +1,7 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/cvar.c -- dynamic variable tracking
 
 import { INPUT_RegisterPort } from "../platform/input_port.ts";
+import type { CvarDesc } from "../platform/vid_state.ts";
 import {
   Storage_GetSetting,
   Storage_HasSettings,
@@ -31,9 +31,9 @@ import { cmd_state } from "./cmd_state.ts";
 import { cvar_state } from "./cvar_state.ts";
 
 // Callback for broadcasting server cvar changes (injected to avoid circular deps)
-let _serverBroadcast = null;
+let _serverBroadcast: ((msg: string) => void) | null = null;
 
-export function Cvar_SetServerBroadcast(fn) {
+export function Cvar_SetServerBroadcast(fn: (msg: string) => void): void {
   _serverBroadcast = fn;
 }
 
@@ -41,7 +41,7 @@ export function Cvar_SetServerBroadcast(fn) {
 const CVAR_STORAGE_PREFIX = "quake_cvar_";
 
 // Save a cvar to persistent settings
-function Cvar_SaveToStorage(_var) {
+function Cvar_SaveToStorage(_var: cvar_t): void {
   if (Storage_HasSettings() === false) return;
 
   if (
@@ -55,25 +55,62 @@ function Cvar_SaveToStorage(_var) {
 }
 
 // Load a cvar from persistent settings (returns null if not found)
-function Cvar_LoadFromStorage(name) {
+function Cvar_LoadFromStorage(name: string): string | null {
   if (Storage_HasSettings() === false) return null;
   return Storage_GetSetting(CVAR_STORAGE_PREFIX + name);
 }
 
+/**
+ * Ironwail's cvarcallback-style tab completion: lists the cvar's values that
+ * start with partial (Cvar_SetCompletion).
+ */
+export type cvar_completion_t = (variable: cvar_t, partial: string) => void;
+
+/**
+ * A console variable. Cvar_RegisterVariable also takes a plain CvarDesc
+ * (platform/vid_state.ts), which becomes a cvar_t when it is registered. A
+ * CvarDesc may leave out the optional fields below, and registration leaves
+ * them out too: every reader takes a missing one as false (or no completion).
+ * Fields are declared in the order the constructor assigns them.
+ */
 export class cvar_t {
-  constructor(name, string, archive?, server?, flags?) {
+  name: string;
+  string: string;
+  /** set to true to cause it to be saved to vars.rc */
+  archive?: boolean;
+  /** notifies players when changed */
+  server?: boolean;
+  /** platform/trust.ts: SERVER_OK, URL_SAFE */
+  flags: number;
+  value: number;
+  /** johnfitz: the value "reset" restores, set by Cvar_RegisterVariable */
+  default_string: string | null;
+  /** Quakespasm-Spiked's CVAR_USERDEFINED: made by set or seta (Cvar_Create) */
+  userdefined?: boolean;
+  /** Quakespasm-Spiked's CVAR_SETA: seta archived it, so the config says seta */
+  seta?: boolean;
+  next: cvar_t | null;
+  /** Ironwail: console tab completion of values (Cvar_SetCompletion) */
+  completion?: cvar_completion_t | null;
+
+  constructor(
+    name: string,
+    string: string,
+    archive = false,
+    server = false,
+    flags = 0,
+  ) {
     this.name = name;
     this.string = string || "";
-    this.archive = archive || false; // set to true to cause it to be saved to vars.rc
-    this.server = server || false; // notifies players when changed
-    this.flags = flags === undefined ? 0 : flags; // platform/trust.ts
+    this.archive = archive;
+    this.server = server;
+    this.flags = flags;
     this.value = Q_atof(this.string);
-    this.default_string = null; // johnfitz: the value "reset" restores, set by Cvar_RegisterVariable
-    // Quakespasm-Spiked's CVAR_USERDEFINED: made by set or seta (Cvar_Create)
+    this.default_string = null;
     this.userdefined = false;
-    // Quakespasm-Spiked's CVAR_SETA: seta archived it, so the config says seta
     this.seta = false;
     this.next = null;
+    this.completion = null;
   }
 }
 
@@ -82,14 +119,14 @@ export class cvar_t {
 // Name lookup for Cvar_FindVar, which runs for every console command and
 // QuakeC cvar() call. C walks the cvar_vars list; this map holds the same
 // cvars.
-const cvar_map = new Map();
+const cvar_map = new Map<string, cvar_t>();
 
-export function Cvar_FindVar(var_name) {
+export function Cvar_FindVar(var_name: string): cvar_t | null {
   const _var = cvar_map.get(var_name);
   return _var === undefined ? null : _var;
 }
 
-export function Cvar_VariableValue(var_name) {
+export function Cvar_VariableValue(var_name: string): number {
   const _var = Cvar_FindVar(var_name);
   if (!_var) {
     return 0;
@@ -97,7 +134,7 @@ export function Cvar_VariableValue(var_name) {
   return Q_atof(_var.string);
 }
 
-export function Cvar_VariableString(var_name) {
+export function Cvar_VariableString(var_name: string): string {
   const _var = Cvar_FindVar(var_name);
   if (!_var) {
     return "";
@@ -105,7 +142,7 @@ export function Cvar_VariableString(var_name) {
   return _var.string;
 }
 
-export function Cvar_CompleteVariable(partial) {
+export function Cvar_CompleteVariable(partial: string): string | null {
   const len = partial.length;
 
   if (len === 0) {
@@ -129,7 +166,10 @@ export function Cvar_CompleteVariable(partial) {
  * completion. It is called as func( var, partial ) and adds each value with
  * Con_AddToTabList. Not in id's cvar.c.
  */
-export function Cvar_SetCompletion(variable, func) {
+export function Cvar_SetCompletion(
+  variable: cvar_t,
+  func: cvar_completion_t,
+): void {
   variable.completion = func;
 }
 
@@ -139,19 +179,21 @@ export function Cvar_SetCompletion(variable, func) {
 // localStorage, Cvar_WriteVariables writes the player's value, and
 // CL_Disconnect puts the player's values back. A change by the player drops
 // the entry, so the player's own value is saved as usual.
-const cvar_server_saved = new Map();
+const cvar_server_saved = new Map<string, string>();
 
 // Web-only: the cvars a URL parameter set for this page load (main.js,
 // ?cfg.<cvar>= in url_config.ts), each with the player's value from before.
 // As with a server's value, the URL's value is used but never saved, and a
 // change by the player drops the entry. Unlike a server's, it stays after a
 // disconnect: it lasts until the page is closed.
-const cvar_url_saved = new Map();
+const cvar_url_saved = new Map<string, string>();
 
 /** Web-only: puts back every cvar a remote server changed (CL_Disconnect) */
-export function Cvar_RestoreServerChanges() {
+export function Cvar_RestoreServerChanges(): void {
   for (const [name, string] of cvar_server_saved) {
+    // never null: a registered cvar stays registered (Cvar_Unlink relinks)
     const _var = Cvar_FindVar(name);
+    if (_var === null) continue;
     _var.string = string;
     _var.value = Q_atof(string);
   }
@@ -159,7 +201,7 @@ export function Cvar_RestoreServerChanges() {
   cvar_server_saved.clear();
 }
 
-export function Cvar_Set(var_name, value) {
+export function Cvar_Set(var_name: string, value: string): void {
   const _var = Cvar_FindVar(var_name);
   if (!_var) {
     // there is an error in C code if this happens
@@ -202,7 +244,7 @@ export function Cvar_Set(var_name, value) {
  * flag; any other is refused. The saved config keeps the value
  * the cvar had before, until the player changes the cvar themselves.
  */
-export function Cvar_SetTransient(var_name, value) {
+export function Cvar_SetTransient(var_name: string, value: string): void {
   const _var = Cvar_FindVar(var_name);
   if (_var === null) {
     Con_Printf("Cvar_SetTransient: variable " + var_name + " not found\n");
@@ -225,7 +267,7 @@ export function Cvar_SetTransient(var_name, value) {
   _var.value = Q_atof(_var.string);
 }
 
-export function Cvar_SetValue(var_name, value) {
+export function Cvar_SetValue(var_name: string, value: number): void {
   // Match original Quake behavior (va("%f", value)) and avoid scientific
   // notation strings that Q_atof cannot parse correctly.
   if (Number.isFinite(value) === true) {
@@ -237,9 +279,11 @@ export function Cvar_SetValue(var_name, value) {
 }
 
 /** Adds a freestanding variable to the variable list. */
-export function Cvar_RegisterVariable(variable) {
-  // web-only: a cvar defined as an object literal may leave out its trust
-  // flags, which means untrusted (platform/trust.ts)
+export function Cvar_RegisterVariable(desc: CvarDesc): void {
+  // web-only: a cvar defined as a plain CvarDesc becomes a cvar_t here: the
+  // fields below fill in what cvar_t requires and a CvarDesc may leave out.
+  // Its trust flags default to untrusted (platform/trust.ts).
+  const variable = desc as cvar_t;
   if (variable.flags === undefined) variable.flags = 0;
 
   // first check to see if it has already been defined
@@ -294,13 +338,13 @@ export function Cvar_RegisterVariable(variable) {
 }
 
 // link the variable in
-function Cvar_Link(variable) {
+function Cvar_Link(variable: cvar_t): void {
   variable.next = cvar_state.cvar_vars;
   cvar_state.cvar_vars = variable;
   cvar_map.set(variable.name, variable);
 }
 
-function Cvar_Unlink(variable) {
+function Cvar_Unlink(variable: cvar_t): void {
   if (cvar_state.cvar_vars === variable) {
     cvar_state.cvar_vars = variable.next;
   } else {
@@ -319,7 +363,7 @@ function Cvar_Unlink(variable) {
  * already exist, otherwise does nothing. Returns null if the name is a
  * command (Quakespasm-Spiked's callers don't check for that; this port's do).
  */
-export function Cvar_Create(name, value) {
+export function Cvar_Create(name: string, value: string): cvar_t | null {
   const existing = Cvar_FindVar(name);
   if (existing !== null) {
     return existing; // already exists.
@@ -340,7 +384,7 @@ export function Cvar_Create(name, value) {
  * a value only, as Quakespasm-Spiked does. Its setfl is not ported: the
  * userinfo and serverinfo flags it sets don't exist here.
  */
-function Cvar_Set_f() {
+function Cvar_Set_f(): void {
   // q2: set name value flags
   // dp: set name value description
   // fte: set name some freeform value with spaces or whatever //description
@@ -373,7 +417,7 @@ function Cvar_Set_f() {
 }
 
 /** Handles variable inspection and changing from the console */
-export function Cvar_Command() {
+export function Cvar_Command(): boolean {
   const v = Cvar_FindVar(Cmd_Argv(0));
   if (!v) {
     return false;
@@ -405,8 +449,8 @@ export function Cvar_Command() {
  * Writes lines containing "set variable value" for all variables
  * with the archive flag set to true.
  */
-export function Cvar_WriteVariables() {
-  const lines = [];
+export function Cvar_WriteVariables(): string {
+  const lines: string[] = [];
   let _var = cvar_state.cvar_vars;
   while (_var) {
     if (_var.archive) {
@@ -430,18 +474,19 @@ export function Cvar_WriteVariables() {
 }
 
 // Cvar_Reset -- johnfitz
-export function Cvar_Reset(name) {
+export function Cvar_Reset(name: string): void {
   const _var = Cvar_FindVar(name);
   if (_var === null) {
     Con_Printf('variable "' + name + '" not found\n');
-  } else {
+  } else if (_var.default_string !== null) {
+    // default_string is set for every registered cvar
     Cvar_Set(_var.name, _var.default_string);
   }
 }
 
 // cvar_vars sorted by name: Ironwail keeps its list in that order
-function Cvar_SortedList() {
-  const list = [];
+function Cvar_SortedList(): cvar_t[] {
+  const list: cvar_t[] = [];
   for (let _var = cvar_state.cvar_vars; _var !== null; _var = _var.next) {
     list.push(_var);
   }
@@ -449,7 +494,7 @@ function Cvar_SortedList() {
 }
 
 // Cvar_List_f -- johnfitz
-function Cvar_List_f() {
+function Cvar_List_f(): void {
   const partial = Cmd_Argc() > 1 ? Cmd_Argv(1) : null;
 
   let count = 0;
@@ -471,7 +516,7 @@ function Cvar_List_f() {
 }
 
 // Cvar_Inc_f -- johnfitz
-function Cvar_Inc_f() {
+function Cvar_Inc_f(): void {
   switch (Cmd_Argc()) {
     default:
     case 1:
@@ -490,7 +535,7 @@ function Cvar_Inc_f() {
 }
 
 // Cvar_Toggle_f -- johnfitz
-function Cvar_Toggle_f() {
+function Cvar_Toggle_f(): void {
   switch (Cmd_Argc()) {
     default:
     case 1:
@@ -514,7 +559,7 @@ function Cvar_Toggle_f() {
 // strings.
 const CVAR_FLOAT_PREFIX = /^\s*[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?/;
 
-function Cvar_HasValue(_var, value) {
+function Cvar_HasValue(_var: cvar_t, value: string): boolean {
   const m = CVAR_FLOAT_PREFIX.exec(value);
   if (m !== null) {
     return Math.fround(parseFloat(m[0])) === Math.fround(_var.value);
@@ -525,7 +570,7 @@ function Cvar_HasValue(_var, value) {
 // Cvar_Cycle_f -- johnfitz
 //
 // cycle and cycleback
-function Cvar_Cycle_f() {
+function Cvar_Cycle_f(): void {
   const argc = Cmd_Argc();
   if (argc < 3) {
     Con_Printf(
@@ -569,7 +614,7 @@ function Cvar_Cycle_f() {
 }
 
 // Cvar_Reset_f -- johnfitz
-function Cvar_Reset_f() {
+function Cvar_Reset_f(): void {
   switch (Cmd_Argc()) {
     default:
     case 1:
@@ -582,7 +627,7 @@ function Cvar_Reset_f() {
 }
 
 // Cvar_ResetAll_f -- johnfitz
-function Cvar_ResetAll_f() {
+function Cvar_ResetAll_f(): void {
   for (const _var of Cvar_SortedList()) {
     Cvar_Reset(_var.name);
   }
@@ -591,7 +636,7 @@ function Cvar_ResetAll_f() {
 // Cvar_ResetCfg_f -- QuakeSpasm
 //
 // Resets the archived cvars, the ones a config saves
-function Cvar_ResetCfg_f() {
+function Cvar_ResetCfg_f(): void {
   for (const _var of Cvar_SortedList()) {
     if (_var.archive) {
       Cvar_Reset(_var.name);
@@ -602,7 +647,7 @@ function Cvar_ResetCfg_f() {
 // Cvar_Init -- johnfitz
 //
 // Registers the cvar commands (Ironwail; id's cvar.c has none)
-export function Cvar_Init() {
+export function Cvar_Init(): void {
   cmd_state.Cmd_AddCommand("cvarlist", Cvar_List_f);
   cmd_state.Cmd_AddCommand("toggle", Cvar_Toggle_f);
   cmd_state.Cmd_AddCommand("cycle", Cvar_Cycle_f);
