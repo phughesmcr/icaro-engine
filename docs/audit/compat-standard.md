@@ -107,52 +107,14 @@ L a week or more.
 
 ### 1. Client accepts only protocols 15 and 1015 (High, M)
 
-- Icaro: `src/core/client/cl_parse.js:460-469` (`CL_ParseServerInfo`) and
-  `:1560-1571` (`svc_version`) throw on anything but `PROTOCOL_VERSION` 15 and
-  `PROTOCOL_ICARO` 1015 (`src/core/protocol_defs.ts:3,26`). `CL_ParseUpdate`
-  (fast update) is the NetQuake form only; the Fitz bits `U_EXTEND1`, `U_ALPHA`,
-  `U_FRAME2`, `U_MODEL2`, `U_LERPFINISH`, `U_SCALE` are not defined in
-  `src/core/protocol_defs.ts` (only `SU_EXTEND1/2`, `SU_WEAPONFRAME2` and
-  `SU_WEAPONALPHA` are, lines 65-68).
-- Reference: IW `protocol.h` (`PROTOCOL_FITZQUAKE 666`, `PROTOCOL_RMQ 999`, the
-  `U_*`, `SU_*`, `B_*`, `SND_*`, `PRFL_*` tables) and `cl_parse.c`
-  `CL_ParseServerInfo`, `CL_ParseUpdate`, `CL_ParseBaseline`,
-  `CL_ParseStaticSound`. QS has the same set. IW's server default is 999
-  (`sv_main.c`, `sv_protocol = PROTOCOL_RMQ`); QS's default is 666 (not
-  re-checked).
-- Effect: no 666/999 demo plays (`playdemo`, and the attract loop of any pak
-  whose `demo1-3.dem` are 666/999). Whether LibreQuake's `demo1.dem` to
-  `demo3.dem` are 15 or newer is not verified (binary assets, not downloaded);
-  if they are 666/999, boot hits the `Host_Error` through `startdemos`.
-- Recommendation: add a client-only `cl.protocol` dispatch for 666 and 999 that
-  covers the NQ-style message set (no packet entities). Needs: per-protocol
-  `CL_ParseUpdate`/baseline/static/staticsound/clientdata layouts, the RMQ
-  `protocolflags` word (`PRFL_SHORTANGLE`, `FLOATANGLE`, `24BITCOORD`,
-  `FLOATCOORD`, `EDICTSCALE`, `ALPHASANITY`, `INT32COORD`), and U_TRANS
-  (Nehahra) is optional. `MSG_ReadCoord`/`MSG_ReadAngle` already switch on a
-  flag (`MSG_SetCoord32`, `src/core/client/cl_parse.js:469`); generalise it to
-  the RMQ flags. Overlap: #240 touches `cl_demo.js` (saves demos to browser
-  storage); no conflict in `cl_parse.js`.
+**Done (#274, #278):** the client reads protocols 666 and 999, demos included;
+no 666 demo was run.
 
 ### 2. Wire-number and layout collisions in 1015 (High for any shared dispatch, S to fix)
 
-- Icaro: `svc_playerinfo = 42` (`src/core/protocol_defs.ts:162`) is Fitz
-  `svc_spawnbaseline2` (42); 43 and 44 are Fitz `svc_spawnstatic2` and
-  `svc_spawnstaticsound2`, unused in Icaro.
-  `svc_packetentities/deltapacketentities/serversequence` are 47/48/49
-  (`:208-210`), which are KEX/IW `svc_updatesocial`, `svc_updateplinfo`,
-  `svc_rawprint` (already noted in `docs/rerelease-gaps.md`). `svc_achievement`
-  52 and `svc_localsound` 56 match IW (`:132,135`).
-- Fitz 37 (`svc_skybox`), 40 (`svc_bf`), 41 (`svc_fog`), 42 to 44 fall to
-  "Illegible server message" (`src/core/client/cl_parse.js:1543`). `bf` works as
-  a stufftext command (`src/core/client/view.js:1011`), so only the raw svc is
-  missing.
-- Impact: a 666/999 demo parser cannot share Icaro's switch (`:1546-1787`)
-  without a protocol check, and the 1015 numbers will confuse any future tool
-  that decodes both. QC rarely writes 37 to 44 by hand, so mod risk is low.
-- Recommendation: dispatch by `cl.protocol` (a small table per protocol) rather
-  than renumber now. When the Icaro standard is defined, move its private svcs
-  to a reserved high range (see strategy).
+**Done (#274, #288):** each protocol has its own handler table, and Icaro's svcs
+moved to 96 to 99 behind a versioned hello; revision 0, kept for old Icaro
+demos, still reads 42 as `svc_playerinfo`.
 
 ### 3. QC extension builtins and `checkextension` (High, M)
 

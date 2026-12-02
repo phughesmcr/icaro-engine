@@ -112,49 +112,17 @@ findings are gaps and risks, not failures of the content that was available.
 
 ### 1. Mission packs and game directories cannot be run through the headless host (medium)
 
-- Evidence (by running). `headless_init` mounts one pak and no game directory
-  (`server/headless_host.js:207-243`). Calling `COM_AddGameDirectory` after it
-  returns (the obvious workaround) fails every Hipnotic and Rogue map's status
-  bar: 37 and 13 distinct `Sys_Error: W_GetLumpinfo: inv_laser not found`,
-  `r_lava not found` and similar lines, because `gfx.wad` was already loaded by
-  `Host_Init`. The first, wrong, rerelease run in `docs/rerelease-gaps.md` ("The
-  mission-pack flags were not set") has the same gap. My driver's order
-  (directories first, then `Host_Init`) fixes it.
-- Impact: the agent API, `server/agent_mcp.ts` and any scripted test cannot load
-  hipnotic, rogue, mg1, mg3, dopa, ctf, Quoth or LibreQuake. This also bears on
-  #237 and #243 (agent API), which should not assume id1 only.
-- Effort: S. Fix: `headless_init` accepts `opts.game_dirs` (and `opts.base`) and
-  calls `COM_AddGameDirectory` for each before `Host_Init`, then the loose-file
-  paths as `tools/bench/server_bench.js:111-117` does. Reference:
-  `server/game_server.js:495-520` (the order the real servers use).
+**Done (#252, #325):** `headless_init` takes `game_dirs` and mounts them before
+`Host_Init`, and the MCP server takes content arguments.
 
 ### 2. Only protocol 15 (demos) and Icaro's 1015 exist; no 666 or 999 (medium, by reading)
 
-- Evidence: `src/core/protocol_defs.ts:3-26` defines `PROTOCOL_VERSION = 15` and
-  `PROTOCOL_ICARO = 1015` only. Nothing in `src/` mentions FitzQuake's 666 or
-  RMQ's 999 as a protocol the client reads.
-- Impact: demos recorded by QuakeSpasm, Ironwail or Quakespasm-based tools
-  (including most community speed-run demos) will not play. With "only Icaro
-  servers must interoperate" this is by design for the network. For demos and
-  for mods whose QuakeC reads `sv.protocol` it is a visible gap. The port's own
-  header says demos recorded by earlier Icaro builds no longer play, so any demo
-  format change needs a version tag.
-- Effort: M for read-only 666 and 999 demo playback (client parse paths exist
-  for the extension bits; the framing and `svc_` tables differ). Reference:
-  Ironwail `protocol.h`, `cl_parse.c`.
+**Done (#278):** the client reads 666 and 999 demos; no 666 demo was run.
 
 ### 3. `-quoth` is not a recognised flag (low, by reading)
 
-- Evidence: `COM_InitArgv` handles `-rogue` and `-hipnotic` (`src/common.js:777`
-  at `2798ac9`) and the servers handle those plus `-game`
-  (`server/game_server.js:164-167`). `-game quoth` works as a plain game
-  directory on the game server. (Correction: the browser's `?game=quoth` is
-  ignored, because `main.js` accepts only its fixed list.) QuakeSpasm and
-  Ironwail also accept `-quoth` as a shortcut.
-- Impact: only convenience and command-line parity. Quoth itself was not run (no
-  data); what a test needs is under "Content not present".
-- Effort: S. Fix: map `-quoth` to `-game quoth` in `COM_InitArgv` and
-  `game_server.js`. Reference: Ironwail `common.c` (`COM_InitFilesystem`).
+**Done (#277):** `-quoth` is recognised; see the status above for the browser
+check with Quoth's data.
 
 ### 4. Dopa progs cannot start four id1 maps without mg1's rune model (low)
 

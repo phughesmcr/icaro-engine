@@ -113,20 +113,9 @@ a big mod map.
 
 ### 1. Default 72 fps cap causes uneven pacing on common displays (High, S)
 
-`_Host_FilterTime` (`src/core/host.js:836-851`) skips a frame when less than
-1/`host_maxfps` (72 by default, `host.js:179`) has passed since the last run.
-The loop is `setAnimationLoop` (`main.js:301`), one callback per display
-refresh. On a 120 Hz panel (8.3 ms) every second refresh is skipped, so the game
-runs at 60 fps with a 16.7 ms cadence; on 90 Hz it runs at 45; on 165 Hz about
-55. Only 60, 72 and 144 Hz come out right. This is what a "really good desktop
-Chrome" player sees first. The `host_netinterval` branch (`host.js:848`) is
-already a render accumulator, and `Host_NetTickTime` gives a render step, so the
-fix exists in part.
-
-Recommendation: draw on every rAF by default and keep the 72 Hz client tic
-separate from rendering (interpolate between tics), as Ironwail does with
-`host_maxfps` above 72. Keep the cap as an option for phones (the quality
-presets already set it). **Needs browser:** log rAF deltas at 120 and 144 Hz.
+**Done (#279):** `host_maxfps` defaults to 250, and a local server's entities
+and view lerp between ticks; measured in a browser at 120 Hz only, and a saved
+72 still wins.
 
 ### 2. Dynamic lights are real Three.js PointLights over every lit fragment (High, M)
 

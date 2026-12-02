@@ -233,22 +233,13 @@ days, L a week or more.
   `../archive/browser-check-2026-11-28.md` (#315) later checked parts of
   #293–#312 at `3c2e5e0`, mostly on LibreQuake, with its demos, save and load,
   and a short stretch of play; it didn't load retail id1 or the mission packs.
-- Let `headless_host` mount game directories before `Host_Init`
-  (`opts.game_dirs`), so mission packs and mods can be scripted and tested
-  through MCP. Today it mounts one pak. S, **run**. Overlaps #237, #243, #244,
-  #246. **Done (#252)** in `headless_host` (`opts.base`, the game flags,
-  `opts.game_dirs`). **Done (#325)** for the MCP server: its process takes
-  `-base`, `-rogue`, `-hipnotic`, `-quoth`, `-game` and `-gamedir`, and refuses
-  anything else (`../agent-interface.md`). The PR reports starting LibreQuake
-  and local id1, rerelease, mission-pack, Quoth and Arcane Dimensions content by
-  hand over stdio, and playing none past the first second; not tried:
-  `-base id1` on real data laid out as `static/pak0.pak` (a path test only). The
-  exit on a bad argument has no automated test.
-- Raise `MAX_MSGLEN` to 64000 and `NET_MAXMESSAGE` to 65536, as QuakeSpasm does,
-  through every net driver and the signon buffers. Unblocks every AD map and
-  LibreQuake's `demo2`. S–M, **run**. **Done (#262)**, with `NET_MAXMESSAGE` at
-  64000 and `SIGNON_SIZE` at 31500. Not tried in a browser or over a real
-  network.
+- `headless_host` mounts game directories before `Host_Init`, and the MCP server
+  takes `-base`, `-rogue`, `-hipnotic`, `-quoth`, `-game` and `-gamedir`
+  (`../agent-interface.md`). **Done (#252, #325)**; no content was played past
+  its first second over MCP.
+- Raise the message and signon limits as QuakeSpasm does. **Done (#262):**
+  `MAX_MSGLEN` and `NET_MAXMESSAGE` 64000, `SIGNON_SIZE` 31500; not tried in a
+  browser or over a real network.
 - The 999 reader comes first among the demo readers: LibreQuake's `demo3` needs
   it. **Done (#278).**
 - An allocation gate: a test that runs `Host_Frame` many times and fails if a
@@ -257,11 +248,8 @@ days, L a week or more.
 
 ### 1. Single-player Quake and mods in desktop Chrome
 
-- **Fence textures.** World textures load with `alpha` false
-  (`src/gl_model.js:1453` at `2798ac9`), so `{` textures aren't transparent. S,
-  **read** (checked again for this summary), **browser** to confirm. **Done
-  (#253)**, checked in a browser on rerelease maps; no Quoth or AD map was
-  tried.
+- **Fence textures.** **Done (#253)**, checked in a browser on rerelease maps;
+  no Quoth or AD map was tried.
 - **Game directories in the browser.** `?game=` accepts only a fixed list
   (`main.js`). Accept any safe directory name, add `-quoth`, multiple `-game`
   and `lq1`. Only the game server takes any `-game`
@@ -275,28 +263,15 @@ days, L a week or more.
   take one. There is no `lq1` directory. A directory needs a `pak0.pak`. No
   Quoth or mod data was run in #277; the browser check ran Arcane Dimensions,
   and #306 later loaded 11 of Quoth's 12 maps in a browser.
-- **Protocol dispatch and the 666 and 999 demo readers**, after decision 1. M,
-  **read**. **Done (#274, #278):** `src/core/client/cl_parse.js` has a reader
-  per protocol. LibreQuake's `demo3` (999) parses in a test. No 666 demo was
-  available, so 666, like svcs 37 and 40 to 44, is covered by hand-built
-  messages only. Entity scale, dropped then, is applied since #299.
-- **QuakeC extensions.** `checkextension` returns 0
-  (`src/core/server/pr_cmds.js:1404`); Ironwail's `str2chr`, `chr2str`,
-  `strconv`, `checkcommand`, `vectorvectors`, `clientcommand`, trig and
-  `tokenize_console` are missing. M, **read**. **Done (#255):** Ironwail's set;
-  `checkextension` answers true only for `FTE_QC_CHECKCOMMAND`. No mod was run,
+- **Protocol dispatch and the 666 and 999 demo readers.** **Done (#274, #278):**
+  a reader per protocol in `src/core/client/cl_parse.js`; LibreQuake's `demo3`
+  (999) parses in a test, and 666 is covered by hand-built messages only.
+- **QuakeC extensions.** **Done (#255):** Ironwail's builtin set, and
+  `checkextension` answers true only for `FTE_QC_CHECKCOMMAND`; no mod was run,
   and `clientstat` values aren't sent.
-- **Frame pacing.** With the default `host_maxfps` 72, render frames are skipped
-  below 1/72 s (`src/core/host.js:836`), which is uneven on 90, 120 and 165 Hz
-  displays. The fix must keep physics at 72 Hz, because NetQuake physics depends
-  on frame rate. The QuakeSpasm-style split of render and tick
-  (`host_netinterval`) is already there: `Host_UpdateNetInterval`
-  (`src/core/host.js:811`) turns it on when `host_maxfps` is above 72 or 0, so
-  the fix may be a default change. S, **read**, **browser** to confirm. **Done
-  (#279):** `host_maxfps` defaults to 250, so isolation is on, with physics at
-  72 Hz, and a local server's entities and view lerp between ticks. The PR
-  measured it in a browser at 120 Hz only. A saved `host_maxfps 72` still wins,
-  until the player changes it.
+- **Frame pacing.** **Done (#279):** `host_maxfps` defaults to 250 with physics
+  at 72 Hz, and a local server's entities and view lerp between ticks; measured
+  in a browser at 120 Hz only, and a saved `host_maxfps 72` still wins.
 - Each M: entity `scale` and lerp-finish, lit water, `gl_overbright`, 2PSB and
   BSPX, FLAC, Opus and tracker music, external texture replacement,
   `r_particles`, `vid_vsync`. **read** **Mostly done,** with the limits below.
@@ -308,35 +283,22 @@ days, L a week or more.
     on Icaro's wire, for alias models and sprites. Brush models aren't scaled. A
     browser check used patched LibreQuake progs; no 666 or 999 demo with scale,
     and no multiplayer over a real network, was tried.
-  - **Done (#303):** lit water (`r_litwater`, default 1). Checked in a browser
-    on one LibreQuake lite map; not on retail maps, with a light changing on a
-    liquid, or with `gl_texsort 0`. #315's check later compared 0 and 1 on
-    `lq_e0m1`, and saw a `lq_e1m1` pool near black with 1. A later comparison of
-    the code and map data, with no PR, found that the port matches Ironwail: the
-    map has 135 lightmapped liquid faces, so it has lit water, and both engines
-    draw its other 210, which have no lightmap, black (before dynamic lights and
-    fog). The pool is mostly dimly lit faces. Ironwail wasn't run, and nothing
-    was compared on screen (follow-up 5 in
+  - **Done (#303):** lit water (`r_litwater`, default 1), checked in a browser
+    on LibreQuake maps only. A near-black `lq_e1m1` pool in #315's check matches
+    Ironwail by a code and map-data comparison, not on screen (follow-up 5 in
     `../archive/browser-check-2026-11-28.md`).
   - **Done (#293):** 2PSB, and BSPX's `RGBLIGHTING` lump only; other BSPX lumps
     are ignored. Tested with synthetic maps. #315's check drew a generated
     `RGBLIGHTING` fixture in a browser; no real `RGBLIGHTING` or 2PSB map was
     loaded there.
-  - **Done (#300, #301):** FLAC, Opus, WAV and tracker music, and the client
-    build's CSP allows the WebAssembly the tracker player needs. A browser check
-    used generated files and nobody listened; Safari, Firefox, mobile and the
-    player under the built CSP weren't tried. The CSP change needs a client
-    rebuild and redeploy. Stored and offline tracks are still only `.ogg` and
-    `.mp3`, and music inside paks isn't played.
-  - **Done (#305):** external world textures and alias skins, from paks only (no
-    loose files); sky isn't replaced. The PR's browser check used virtual files,
-    not a real texture pack, and checked alias skins' load-time hook only in a
-    Deno test. #315's check later used a fixture pak, model skin included, and
-    Arcane Dimensions' real pack for five world textures on one map (upload data
-    compared, no screenshot); no real model skin was tried.
+  - **Done (#300, #301):** FLAC, Opus, WAV and tracker music, with the
+    WebAssembly the tracker player needs allowed by the client build's CSP.
+    Nobody listened; stored and offline tracks are still `.ogg` and `.mp3` only,
+    and music inside paks isn't played.
+  - **Done (#305):** external world textures and alias skins, from paks only;
+    sky isn't replaced, and no real model skin was tried.
   - **Done (#298):** `vid_vsync`, default 1 (QuakeSpasm and Ironwail default to
-    0). 0 helps benchmarking more than play. Checked at 120 Hz only; not in
-    Safari, Firefox or WebXR.
+    0); checked at 120 Hz only.
 - Small items: `ctfscores` unknown on ctf maps; `ctf4` exits to a missing
   `idctf1`; dopa can't start four id1 boss maps without mg1's rune model; an
   `ogre_rocket.md5anim` bone warning; headless `stop` throws. S each, **run**.
@@ -379,31 +341,13 @@ days, L a week or more.
 ### 2. Multiplayer
 
 - `stuffcmd` trust (decision 2): the allowlist and no persistence for a remote
-  host. High, M. **Done (#258)**. Not tried in a live room. **Since (#348):**
-  the allowlist is the `SERVER_OK` flag on each command and cvar
-  (`src/platform/trust.ts`), and client commands and `?cfg.` links use
-  `CLIENT_OK` and `URL_SAFE` the same way; an equivalence test pins the sets to
-  the old lists.
-- Guests have too much power: `kick` outside deathmatch (whether a guest can
-  kick the host was **not run**), `pause`, coop cheats gated only by
-  `deathmatch`, and no rate limit on chat or name changes. M, **read**. **Done
-  (#294):** a guest is any client that is neither privileged nor loopback, so
-  every network client. Guests can't `kick` or `pause`, or use `god`,
-  `notarget`, `fly`, `noclip` or `give` unless the host sets `sv_guestcheats 1`
-  (never in deathmatch). Chat has QuakeWorld's flood protection and name changes
-  its limit. The PR reports a test in which, at `3603119`, a coop guest could
-  kick the host. The PR didn't try a live room or a browser. #315's check later
-  tried the limits in a room between two tabs of one pane over a local lobby,
-  with the host tab's hidden state faked: they held, and in deathmatch a guest's
-  `kick` and cheats are refused with no message, by id's gate. The alias bypass,
-  `floodprot`, `floodprotmsg`, `say_team` and `tell` weren't tried. That left
-  `color` without a rate limit, and a guest's `status` printing every player's
-  address (with the port, in lobby rooms). **Done (#322):** a guest's `color`
-  commands get the name changes' limit (six in a 5 s window, counted apart,
-  repeats included, none while paused), and in a guest's `status` the other
-  players' address lines read `hidden`. Deno tests only: no live room or browser
-  check. Mods that force team colours back with `stuffcmd color` weren't tried;
-  by the code a guest's forced revert counts toward the limit too.
+  host. **Done (#258, #348):** the `SERVER_OK` flag on each command and cvar
+  (`src/platform/trust.ts`); not tried in a live room.
+- Guests have too much power. **Done (#294, #322):** guests can't `kick`,
+  `pause` or cheat unless the host sets `sv_guestcheats 1` (never in
+  deathmatch); chat, name and `color` changes are rate-limited, and a guest's
+  `status` hides other players' addresses. Deno tests and one two-tab room over
+  a local lobby; no live room.
 - A phone host dies when its tab is hidden; nothing takes a wake lock. Add one,
   warn the host, and pair it with #239's reconnect. M, **read**, **browser**.
   **Partly done (#304):** while a room's host tab is hidden (outside WebXR), a
@@ -421,25 +365,12 @@ days, L a week or more.
   the timer fallback while visible, WebXR and, in a browser, its pacing around
   long frames weren't tried, and two slow windows on an earlier build are
   unexplained.
-- **Done (#317), outside the audit:** after a client leaves a remote server to
-  download its map, it rejoins with up to 6 attempts instead of one. #315's
-  check had a room guest stay dropped; that natural failure wasn't reproduced,
-  and its cause is unknown. See follow-up 1 in
-  `../archive/browser-check-2026-11-28.md`. Two things #317 listed as unfixed
-  are since fixed, neither shown to be the cause. **Done (#329):** a room host
-  gives a joiner 25 s from its offer to send its hello, not 10 s, the same as
-  the joiner's connect deadline, which starts first. The joiner's 10 s wait for
-  the reply is unchanged. The cost: a joiner that gives up or never says hello
-  holds one of the room's 8 handshaking slots for up to 25 s. The host's browser
-  must run the new client. **Done (#330):** a disconnect cancels a connect in
-  flight, and one that comes while a retry is connecting also ends the retries
-  (`playdemo`, `map` and `load` disconnect too). WebRTC is aborted at once.
-  WebTransport and WebSocket attempts run to their own deadline and a late
-  socket is closed, so a server may briefly give it a slot. Both were checked
-  with Deno tests and fakes only: no browser or live room. **Done (#337):**
-  `Host_Connect_f` runs `Host_Reconnect_f` only when `CL_EstablishConnection`
-  resolves `true`, so a connect that fails or is given up no longer raises the
-  loading plaque or zeroes `cls.signon`. Deno tests only.
+- **Done (#317, #329, #330, #337), outside the audit:** reconnect after a map
+  download retries up to 6 times, a room host waits 25 s for a joiner's hello, a
+  disconnect cancels a connect in flight, and a failed connect no longer raises
+  the loading plaque. Deno tests with fakes only; #315's dropped guest wasn't
+  reproduced and its cause is unknown (follow-up 1 in
+  `../archive/browser-check-2026-11-28.md`).
 - TURN credentials last 6 hours, and non-browser clients skip the Origin check.
   S, **read**. **Partly done (#297, #302):** they last 3 hours (finding S5 in
   `multiplayer-security.md` asked for 1 or less), and a live host gets fresh
@@ -457,12 +388,8 @@ days, L a week or more.
   accepted, and other files a host can name, such as skyboxes and MD5 meshes,
   aren't checked this way. Not tried on a deployed site, or with a bad map name
   in a live room.
-- URL config: a new `src/platform/browser/url_config.js` with a typed allowlist
-  (`?cfg.<cvar>=…`, `?bind.<key>=+action`), applied with `Cvar_Set` and never
-  saved. `multiplayer-security.md` has the classification. M. **Done (#276)**,
-  without `?bind.`, on purpose: `src/platform/browser/url_config.js`'s header
-  says URL parameters never bind keys. Values last for the page load and aren't
-  saved. #284 made the intro page validate `?game=` the same way.
+- URL config with a typed allowlist (`?cfg.<cvar>=…`), never saved. **Done
+  (#276)**, without `?bind.` on purpose (`src/platform/browser/url_config.js`).
 - Permanent servers: not now (decision 4).
 
 ### 3. Performance
@@ -495,26 +422,10 @@ days, L a week or more.
   lights off now lasts across sessions. #335 also removed the unused
   `R_AddDynamicLights` stub in `src/render/gl_rlight.js`; the real one, in
   `src/render/gl_rsurf.js`, is unchanged. Deno tests, no browser check.
-- Load Three.js minified and vendored instead of unminified from jsDelivr; this
-  also unblocks the desktop and offline builds. S–M, **read**. **Done (#332,
-  #334):** `static/vendor/` holds the published builds of Three.js 0.183.0
-  (minified), nipplejs 1.0.4, zip.js 2.25.0 and libopenmpt (from chiptune3
-  0.8.10), with licence texts and a SHA-256 record, and `index.html`'s import
-  map loads them with integrity hashes. The page, the service worker and the
-  client build's CSP no longer use jsDelivr; under Deno, zip.js still comes from
-  it. `CACHE_NAME` wasn't bumped, so what an older worker cached from jsDelivr
-  stays in the browser, unused. JS at the menu fell from 4.8 MB to 3.5 MB
-  decoded (#332's figures), but bytes on the wire from the uncompressed dev
-  server rose, as jsDelivr had compressed Three.js; the deployed Worker's
-  compression wasn't measured. The PRs ran the desktop app's browser pane on
-  `deno task serve`, which sends no CSP (details and gaps in their bodies). The
-  deployed CSP and `.mjs` and `.wasm` content types, a real touch device and
-  audible tracker music weren't checked. No bundle yet; #332's `deno bundle`
-  findings are in `../architecture-plan.md`. The desktop and offline builds
-  weren't tried. **Since (#338, #341):** #338 bundled the engine with
-  `deno bundle`, and #341 replaced that with a Vite bundle and took Three.js
-  0.187 from npm, so `static/vendor/` no longer holds Three.js; nipplejs, zip.js
-  and libopenmpt stay there.
+- Load Three.js and the other libraries without jsDelivr. **Done (#332, #334,
+  #338, #341):** the client is a Vite bundle with Three.js 0.187 from npm, and
+  nipplejs, zip.js and libopenmpt are vendored in `static/vendor/`. `CACHE_NAME`
+  wasn't bumped, and the deployed CSP and compression weren't checked.
 - CPU cost per frame is well under 1 ms in the headless benchmarks, so frame
   time is bound by the GPU, the driver or pacing. **run**
 
@@ -525,27 +436,18 @@ days, L a week or more.
 
 ### 5. Mobile
 
-- In progress in #247 and #248 (touch). The wake lock above. Gamepad buttons are
-  hard-coded (`src/platform/browser/in_web.js:610`) and triggers can't be bound.
-  S. **Done:** #247 and #248 merged, and #263 gave the pad's buttons and
-  triggers bindable key names. The Keys menu still can't capture them, because
-  the pad sends keyboard keys in menus; bind them from the console or a config.
-  No real controller was tried. Touch play takes a screen wake lock, as it did
-  at the audit's revision; since #304 hosting shares it
-  (`src/platform/browser/wake_lock.js`), and a hidden host tab keeps running in
-  desktop Chrome (section 2; no phone was tried). The default touch buttons now
-  stay clear of the status bar and the modern HUD (#287, #291); no real device
-  was tried.
+- Touch, the wake lock and gamepad buttons. **Done (#247, #248, #263, #287,
+  #291, #304):** the pad's buttons and triggers have bindable key names (the
+  Keys menu can't capture them), hosting shares touch play's wake lock
+  (`src/platform/browser/wake_lock.js`), and the touch buttons stay clear of the
+  HUD. No real controller or device was tried.
 
 ### 6. Three.js
 
-- About 40 string patches over built-in materials (`onBeforeCompile`), which
-  `WebGPURenderer` doesn't support. Move to one TSL `NodeMaterial`, with a test
-  that fails when a Three.js upgrade breaks a patch. L, **read**. **Done
-  (#341):** the renderer is Three.js 0.187's `WebGPURenderer` with a WebGL2
-  fallback, and `src/render/gl_materials.ts` builds TSL node materials in place
-  of every `onBeforeCompile` and `GL_PatchShader` patch, so there are no string
-  patches left to test.
+- About 40 string patches over built-in materials, which `WebGPURenderer`
+  doesn't support. **Done (#341):** `src/render/gl_materials.ts` builds TSL node
+  materials for the 0.187 `WebGPURenderer` with a WebGL2 fallback, so no string
+  patches are left.
 
 ### Platform and architecture (cross-cutting)
 
@@ -576,11 +478,8 @@ days, L a week or more.
   works. **read** (docs). **Done (#340):** the spike's verdict is not to ship on
   Deno 2.9.8 (`../desktop-spike.md`). The desktop host is Electron instead
   (`desktop/`, #341).
-- A bundle step: vendor `three` and `nipplejs`, then `deno bundle`; Vite isn't
-  needed yet. Align with #238's CSP nonce. M. **Partly done (#332, #334):** the
-  libraries are vendored (section 3). The `deno bundle` step isn't built; see
-  `../architecture-plan.md`, "TypeScript and a bundle step". **Done (#338,
-  #341):** `deno task client-build` bundled with `deno bundle` (#338), then with
+- A bundle step. **Done (#332, #334, #338, #341):** the libraries were vendored,
+  then `deno task client-build` bundled with `deno bundle` (#338) and then with
   Vite 8 (#341, `vite.config.ts`).
 - TypeScript: no `@ts-check` today. Convert leaf modules first, after the cycle
   is cut. L. **Partly done:** at `a04d782`, 52 of the 173 files in `src/` are
@@ -588,16 +487,11 @@ days, L a week or more.
 - CI has no build or browser step. M. **Done (#341, #349):** CI runs `npm ci`
   and `deno task client-build` (#341), and a headless Chromium smoke test of
   both renderers (`deno task smoke`, #349).
-- `src/platform/sys.ts:14` writes error text into `innerHTML`. S, **read**.
-  **Done (#327):** `Sys_Error` sets a `<pre>`'s `textContent`, and `src/`,
-  `main.js`, `index.html`, `sw.js` and `static/` now have no `innerHTML`. A Deno
-  test, and the PR called it directly with markup in the desktop app's browser
-  pane. Not tried on the deployed client or under its CSP, or with a `Sys_Error`
-  raised by real game or server data. The client needs a redeploy for this.
-- LibreQuake on first run (decision 3): an introductory page that gates every
-  pak fetch, the pinned download, and an established zip library. M. **Done
-  (#264, #265, #266, #268, #270, #271):** see `../librequake-content.md`. The
-  repository now tracks no pak.
+- `Sys_Error` wrote error text into `innerHTML`. **Done (#327):** it sets a
+  `<pre>`'s `textContent` (`src/platform/browser/sys_browser.js`), and the
+  client has no `innerHTML`; not tried on the deployed client or under its CSP.
+- LibreQuake on first run (decision 3). **Done (#264, #265, #266, #268, #270,
+  #271):** see `../librequake-content.md`; the repository tracks no pak.
 - `THIRD_PARTY.md` (decision 5). S. **Done (#257).**
 
 ## Open PRs this overlaps
