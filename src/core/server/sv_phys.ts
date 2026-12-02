@@ -1,4 +1,3 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/sv_phys.c -- server physics
 
 import { Sys_Error } from "../../platform/sys.ts";
@@ -36,6 +35,9 @@ import {
 import { SV_StartSound } from "./sv_send.ts";
 import { host_state, host_timing } from "../host_state.ts";
 import { qcvm } from "../progs_state.ts";
+import type { edict_t } from "../progs.ts";
+import type { trace_t } from "./world.ts";
+import type { Vec3Read, Vec3Write } from "../mathlib.ts";
 
 // pushmove objects do not obey gravity, and do not interact with each other or
 // trigger fields, but block normal movement and push normal objects when they move.
@@ -112,7 +114,7 @@ const _flymove_primal_velocity = new Float32Array(3);
 const _flymove_new_velocity = new Float32Array(3);
 const _flymove_dir = new Float32Array(3);
 const _flymove_end = new Float32Array(3);
-const _flymove_planes = [];
+const _flymove_planes: Float32Array[] = [];
 for (let i = 0; i < MAX_CLIP_PLANES; i++) {
   _flymove_planes[i] = new Float32Array(3);
 }
@@ -128,11 +130,11 @@ const _pushmove_entorig = new Float32Array(3);
 const _pushmove_pushorig = new Float32Array(3);
 // moved_from grows on demand (_movedFrom) rather than holding MAX_EDICTS
 // (32000) vectors from the start
-const _pushmove_moved_edict = new Array(MAX_EDICTS);
-const _pushmove_moved_from = [];
+const _pushmove_moved_edict: (edict_t | null)[] = new Array(MAX_EDICTS);
+const _pushmove_moved_from: Float32Array[] = [];
 
 // moved_from[ i ], allocated on first use
-function _movedFrom(moved_from, i) {
+function _movedFrom(moved_from: Float32Array[], i: number): Float32Array {
   while (moved_from.length <= i) {
     moved_from.push(new Float32Array(3));
   }
@@ -171,7 +173,7 @@ const _walkmove_steptrace = SV_AllocStepTrace();
 
 // Same shape as world.ts trace_t, written out from when this module could
 // load before world.ts (an import cycle, now gone).
-function SV_AllocStepTrace() {
+function SV_AllocStepTrace(): trace_t {
   return {
     allsolid: false,
     startsolid: false,
@@ -198,8 +200,8 @@ const _pushrotate_org2 = new Float32Array(3);
 const _pushrotate_forward = new Float32Array(3);
 const _pushrotate_right = new Float32Array(3);
 const _pushrotate_up = new Float32Array(3);
-const _pushrotate_moved_edict = new Array(MAX_EDICTS);
-const _pushrotate_moved_from = [];
+const _pushrotate_moved_edict: (edict_t | null)[] = new Array(MAX_EDICTS);
+const _pushrotate_moved_from: Float32Array[] = [];
 
 // cvars (proper cvar_t instances, registered in sv_main.ts SV_Init)
 export const sv_maxvelocity = new cvar_t("sv_maxvelocity", "2000");
@@ -232,48 +234,63 @@ export { SV_StartSound } from "./sv_send.ts";
 // to world.ts and the progs module, here. They are private, so only
 // SV_Phys_TestHooks can rebind them; sv_phys.ts, sv_move.ts and sv_user.ts call
 // them through the functions below, which keep the C names and arity.
-let sv_move_fn = _SV_Move;
-let sv_linkedict_fn = _SV_LinkEdict;
-let sv_pointcontents_fn = _SV_PointContents;
-let edict_to_prog_fn = _EDICT_TO_PROG;
-let getedictfieldvalue_fn = _GetEdictFieldValue;
+let sv_move_fn: typeof _SV_Move = _SV_Move;
+let sv_linkedict_fn: typeof _SV_LinkEdict = _SV_LinkEdict;
+let sv_pointcontents_fn: typeof _SV_PointContents = _SV_PointContents;
+let edict_to_prog_fn: typeof _EDICT_TO_PROG = _EDICT_TO_PROG;
+let getedictfieldvalue_fn: typeof _GetEdictFieldValue = _GetEdictFieldValue;
 
 /** world.c SV_Move, through the test seam */
-export function SV_Move(start, mins, maxs, end, type, passedict) {
+export function SV_Move(
+  start: Vec3Read,
+  mins: Vec3Read,
+  maxs: Vec3Read,
+  end: Vec3Read,
+  type: number | boolean,
+  passedict: edict_t | null,
+): trace_t {
   return sv_move_fn(start, mins, maxs, end, type, passedict);
 }
 
 /** world.c SV_LinkEdict, through the test seam */
-export function SV_LinkEdict(ent, touch_triggers) {
+export function SV_LinkEdict(ent: edict_t, touch_triggers: boolean): void {
   return sv_linkedict_fn(ent, touch_triggers);
 }
 
 /** world.c SV_PointContents, through the test seam */
-export function SV_PointContents(p) {
+export function SV_PointContents(p: Vec3Read): number {
   return sv_pointcontents_fn(p);
 }
 
 /** progs.h EDICT_TO_PROG, through the test seam */
-export function EDICT_TO_PROG(e) {
+export function EDICT_TO_PROG(e: edict_t): number {
   return edict_to_prog_fn(e);
 }
 
 /** pr_edict.c GetEdictFieldValue, through the test seam */
-export function GetEdictFieldValue(ed, field) {
+export function GetEdictFieldValue(
+  ed: edict_t,
+  field: string,
+): ReturnType<typeof _GetEdictFieldValue> {
   return getedictfieldvalue_fn(ed, field);
+}
+
+/** The call targets SV_Phys_TestHooks can replace */
+export interface sv_phys_hooks_t {
+  SV_Move?: typeof _SV_Move;
+  SV_LinkEdict?: typeof _SV_LinkEdict;
+  SV_PointContents?: typeof _SV_PointContents;
+  EDICT_TO_PROG?: typeof _EDICT_TO_PROG;
+  GetEdictFieldValue?: typeof _GetEdictFieldValue;
 }
 
 /**
  * Test-only: replaces the named call targets above (the ones tests stub) and
  * returns the ones it replaced, for the test to pass back in its finally.
  * Production code never calls it.
- * @param {{
- *   SV_Move?: Function, SV_LinkEdict?: Function, SV_PointContents?: Function,
- *   EDICT_TO_PROG?: Function, GetEdictFieldValue?: Function,
- * }} hooks
  */
-export function SV_Phys_TestHooks(hooks) {
-  const prev = {};
+export function SV_Phys_TestHooks(hooks: sv_phys_hooks_t): sv_phys_hooks_t {
+  const prev: sv_phys_hooks_t = {};
   if (hooks.SV_Move !== undefined) {
     prev.SV_Move = sv_move_fn;
     sv_move_fn = hooks.SV_Move;
@@ -297,15 +314,15 @@ export function SV_Phys_TestHooks(hooks) {
   return prev;
 }
 
-function IS_NAN(x) {
+function IS_NAN(x: number): boolean {
   return isNaN(x);
 }
 
-export function SV_CheckAllEnts() {
+export function SV_CheckAllEnts(): void {
   let check;
 
   // see if any solid entities are inside the final position
-  check = NEXT_EDICT(sv.edicts[0]);
+  check = NEXT_EDICT(sv.edicts![0]);
   for (let e = 1; e < sv.num_edicts; e++, check = NEXT_EDICT(check)) {
     if (check.free) {
       continue;
@@ -325,7 +342,7 @@ export function SV_CheckAllEnts() {
   }
 }
 
-export function SV_CheckVelocity(ent) {
+export function SV_CheckVelocity(ent: edict_t): void {
   // bound velocity
   for (let i = 0; i < 3; i++) {
     if (IS_NAN(ent.v.velocity[i])) {
@@ -352,7 +369,7 @@ export function SV_CheckVelocity(ent) {
  * in a frame. Not used for pushmove objects, because they must be exact.
  * Returns false if the entity removed itself.
  */
-export function SV_RunThink(ent) {
+export function SV_RunThink(ent: edict_t): boolean {
   let thinktime;
 
   thinktime = ent.v.nextthink;
@@ -368,13 +385,13 @@ export function SV_RunThink(ent) {
   ent.v.nextthink = 0;
   qcvm.pr_global_struct.time = thinktime;
   qcvm.pr_global_struct.self = EDICT_TO_PROG(ent);
-  qcvm.pr_global_struct.other = EDICT_TO_PROG(sv.edicts[0]);
+  qcvm.pr_global_struct.other = EDICT_TO_PROG(sv.edicts![0]);
   PR_ExecuteProgram(ent.v.think);
   return !ent.free;
 }
 
 /** Two entities have touched, so run their touch functions */
-export function SV_Impact(e1, e2) {
+export function SV_Impact(e1: edict_t, e2: edict_t): void {
   const old_self = qcvm.pr_global_struct.self;
   const old_other = qcvm.pr_global_struct.other;
 
@@ -399,7 +416,12 @@ export function SV_Impact(e1, e2) {
  * Slide off of the impacting object
  * returns the blocked flags (1 = floor, 2 = step / wall)
  */
-export function ClipVelocity(_in, normal, out, overbounce) {
+export function ClipVelocity(
+  _in: Vec3Read,
+  normal: Vec3Read,
+  out: Vec3Write,
+  overbounce: number,
+): number {
   let blocked = 0;
 
   if (normal[2] > 0) {
@@ -430,7 +452,11 @@ export function ClipVelocity(_in, normal, out, overbounce) {
  * 4 = dead stop
  * If steptrace is not null, the trace of any vertical wall hit will be stored
  */
-export function SV_FlyMove(ent, time, steptrace) {
+export function SV_FlyMove(
+  ent: edict_t,
+  time: number,
+  steptrace: trace_t | null,
+): number {
   const numbumps = 4;
 
   let blocked = 0;
@@ -575,7 +601,7 @@ export function SV_FlyMove(ent, time, steptrace) {
   return blocked;
 }
 
-export function SV_AddGravity(ent) {
+export function SV_AddGravity(ent: edict_t): void {
   let ent_gravity;
 
   const val = GetEdictFieldValue != null ?
@@ -595,7 +621,7 @@ export function SV_AddGravity(ent) {
 // PUSHMOVE
 
 /** Does not change the entities velocity at all */
-export function SV_PushEntity(ent, push) {
+export function SV_PushEntity(ent: edict_t, push: Vec3Read): trace_t {
   // Use cached buffer instead of allocating per-call
   const end = _pushentity_end;
 
@@ -646,7 +672,7 @@ export function SV_PushEntity(ent, push) {
  * Handles rotating brush entities (doors, platforms with avelocity)
  * QUAKE2 feature
  */
-export function SV_PushRotate(pusher, movetime) {
+export function SV_PushRotate(pusher: edict_t, movetime: number): void {
   // Use cached buffers instead of allocating per-call
   const amove = _pushrotate_amove;
   const a = _pushrotate_a;
@@ -692,7 +718,7 @@ export function SV_PushRotate(pusher, movetime) {
 
   // See if any solid entities are inside the final position
   let num_moved = 0;
-  let check = NEXT_EDICT(sv.edicts[0]);
+  let check = NEXT_EDICT(sv.edicts![0]);
   for (let e = 1; e < sv.num_edicts; e++, check = NEXT_EDICT(check)) {
     if (check.free) {
       continue;
@@ -789,9 +815,13 @@ export function SV_PushRotate(pusher, movetime) {
 
       // Move back any entities we already moved
       for (let i = 0; i < num_moved; i++) {
-        VectorCopy(moved_from[i], moved_edict[i].v.origin);
-        VectorSubtract(moved_edict[i].v.angles, amove, moved_edict[i].v.angles);
-        SV_LinkEdict(moved_edict[i], false);
+        VectorCopy(moved_from[i], moved_edict[i]!.v.origin);
+        VectorSubtract(
+          moved_edict[i]!.v.angles,
+          amove,
+          moved_edict[i]!.v.angles,
+        );
+        SV_LinkEdict(moved_edict[i]!, false);
       }
       return;
     } else {
@@ -801,7 +831,7 @@ export function SV_PushRotate(pusher, movetime) {
   }
 }
 
-export function SV_PushMove(pusher, movetime) {
+export function SV_PushMove(pusher: edict_t, movetime: number): void {
   // Use cached buffers to avoid per-call allocations (Golden Rule #4)
   const mins = _pushmove_mins;
   const maxs = _pushmove_maxs;
@@ -834,7 +864,7 @@ export function SV_PushMove(pusher, movetime) {
 
   // see if any solid entities are inside the final position
   let num_moved = 0;
-  let check = NEXT_EDICT(sv.edicts[0]);
+  let check = NEXT_EDICT(sv.edicts![0]);
   for (let e = 1; e < sv.num_edicts; e++, check = NEXT_EDICT(check)) {
     if (check.free) {
       continue;
@@ -927,8 +957,8 @@ export function SV_PushMove(pusher, movetime) {
 
       // move back any entities we already moved
       for (let i = 0; i < num_moved; i++) {
-        VectorCopy(moved_from[i], moved_edict[i].v.origin);
-        SV_LinkEdict(moved_edict[i], false);
+        VectorCopy(moved_from[i], moved_edict[i]!.v.origin);
+        SV_LinkEdict(moved_edict[i]!, false);
       }
 
       return;
@@ -936,11 +966,11 @@ export function SV_PushMove(pusher, movetime) {
   }
 }
 
-export function SV_Physics_Pusher(ent) {
+export function SV_Physics_Pusher(ent: edict_t): void {
   const oldltime = ent.v.ltime;
 
   const thinktime = ent.v.nextthink;
-  let movetime;
+  let movetime: number;
   if (thinktime < ent.v.ltime + host_timing.host_frametime) {
     movetime = thinktime - ent.v.ltime;
     if (movetime < 0) {
@@ -966,7 +996,7 @@ export function SV_Physics_Pusher(ent) {
     ent.v.nextthink = 0;
     qcvm.pr_global_struct.time = sv.time;
     qcvm.pr_global_struct.self = EDICT_TO_PROG(ent);
-    qcvm.pr_global_struct.other = EDICT_TO_PROG(sv.edicts[0]);
+    qcvm.pr_global_struct.other = EDICT_TO_PROG(sv.edicts![0]);
     PR_ExecuteProgram(ent.v.think);
     if (ent.free) {
       return;
@@ -980,7 +1010,7 @@ export function SV_Physics_Pusher(ent) {
  * This is a big hack to try and fix the rare case of getting stuck in the world
  * clipping hull.
  */
-export function SV_CheckStuck(ent) {
+export function SV_CheckStuck(ent: edict_t): void {
   const org = _checkstuck_org;
 
   if (!SV_TestEntityPosition(ent)) {
@@ -1015,7 +1045,7 @@ export function SV_CheckStuck(ent) {
   Con_DPrintf("player is stuck.\n");
 }
 
-export function SV_CheckWater(ent) {
+export function SV_CheckWater(ent: edict_t): boolean {
   const point = _checkwater_point;
 
   point[0] = ent.v.origin[0];
@@ -1043,7 +1073,7 @@ export function SV_CheckWater(ent) {
   return ent.v.waterlevel > 1;
 }
 
-function SV_WallFriction(ent, trace) {
+function SV_WallFriction(ent: edict_t, trace: trace_t): void {
   const forward = _wallfriction_forward;
   const right = _wallfriction_right;
   const up = _wallfriction_up;
@@ -1075,7 +1105,7 @@ function SV_WallFriction(ent, trace) {
  *
  * This is a hack, but in the interest of good gameplay...
  */
-export function SV_TryUnstick(ent, oldvel) {
+export function SV_TryUnstick(ent: edict_t, oldvel: Vec3Read): number {
   const oldorg = _tryunstick_oldorg;
   const dir = _tryunstick_dir;
   const steptrace = _tryunstick_steptrace;
@@ -1144,7 +1174,7 @@ export function SV_TryUnstick(ent, oldvel) {
 }
 
 /** Only used by players */
-export function SV_WalkMove(ent) {
+export function SV_WalkMove(ent: edict_t): void {
   const upmove = _walkmove_upmove;
   const downmove = _walkmove_downmove;
   const oldorg = _walkmove_oldorg;
@@ -1184,7 +1214,7 @@ export function SV_WalkMove(ent) {
     return;
   }
 
-  if ((host_state.sv_player.v.flags | 0) & FL_WATERJUMP) {
+  if ((host_state.sv_player!.v.flags | 0) & FL_WATERJUMP) {
     return;
   }
 
@@ -1231,7 +1261,7 @@ export function SV_WalkMove(ent) {
   if (downtrace.plane.normal[2] > 0.7) {
     if (ent.v.solid === SOLID_BSP) {
       ent.v.flags = (ent.v.flags | 0) | FL_ONGROUND;
-      ent.v.groundentity = EDICT_TO_PROG(downtrace.ent);
+      ent.v.groundentity = EDICT_TO_PROG(downtrace.ent!);
     }
   } else {
     // if the push down didn't end up on good ground, use the move without
@@ -1243,8 +1273,8 @@ export function SV_WalkMove(ent) {
 }
 
 /** Player character actions */
-export function SV_Physics_Client(ent, num) {
-  if (!svs.clients[num - 1].active) {
+export function SV_Physics_Client(ent: edict_t, num: number): void {
+  if (!svs.clients![num - 1].active) {
     return; // unconnected slot
   }
 
@@ -1312,13 +1342,13 @@ export function SV_Physics_Client(ent, num) {
 }
 
 /** Non moving objects can only think */
-export function SV_Physics_None(ent) {
+export function SV_Physics_None(ent: edict_t): void {
   // regular thinking
   SV_RunThink(ent);
 }
 
 /** Entities that are "stuck" to another entity (QUAKE2 feature) */
-export function SV_Physics_Follow(ent) {
+export function SV_Physics_Follow(ent: edict_t): void {
   // regular thinking
   SV_RunThink(ent);
 
@@ -1332,7 +1362,7 @@ export function SV_Physics_Follow(ent) {
 }
 
 /** A moving object that doesn't obey physics */
-export function SV_Physics_Noclip(ent) {
+export function SV_Physics_Noclip(ent: edict_t): void {
   // regular thinking
   if (!SV_RunThink(ent)) {
     return;
@@ -1356,7 +1386,7 @@ export function SV_Physics_Noclip(ent) {
 
 // TOSS / BOUNCE
 
-export function SV_CheckWaterTransition(ent) {
+export function SV_CheckWaterTransition(ent: edict_t): void {
   const cont = SV_PointContents(ent.v.origin);
 
   if (ent.v.watertype === 0) {
@@ -1386,7 +1416,7 @@ export function SV_CheckWaterTransition(ent) {
 }
 
 /** Toss, bounce, and fly movement. When onground, do nothing. */
-export function SV_Physics_Toss(ent) {
+export function SV_Physics_Toss(ent: edict_t): void {
   const move = _toss_move;
 
   // regular thinking
@@ -1440,7 +1470,7 @@ export function SV_Physics_Toss(ent) {
   if (trace.plane.normal[2] > 0.7) {
     if (ent.v.velocity[2] < 60 || ent.v.movetype !== MOVETYPE_BOUNCE) {
       ent.v.flags = (ent.v.flags | 0) | FL_ONGROUND;
-      ent.v.groundentity = EDICT_TO_PROG(trace.ent);
+      ent.v.groundentity = EDICT_TO_PROG(trace.ent!);
       VectorCopy(vec3_origin, ent.v.velocity);
       VectorCopy(vec3_origin, ent.v.avelocity);
     }
@@ -1459,7 +1489,7 @@ export function SV_Physics_Toss(ent) {
  * This is also used for objects that have become still on the ground, but
  * will fall if the floor is pulled out from under them.
  */
-export function SV_Physics_Step(ent) {
+export function SV_Physics_Step(ent: edict_t): void {
   let hitsound;
 
   // freefall if not onground
@@ -1489,10 +1519,10 @@ export function SV_Physics_Step(ent) {
   SV_CheckWaterTransition(ent);
 }
 
-export function SV_Physics() {
+export function SV_Physics(): void {
   // let the progs know that a new frame has started
-  qcvm.pr_global_struct.self = EDICT_TO_PROG(sv.edicts[0]);
-  qcvm.pr_global_struct.other = EDICT_TO_PROG(sv.edicts[0]);
+  qcvm.pr_global_struct.self = EDICT_TO_PROG(sv.edicts![0]);
+  qcvm.pr_global_struct.other = EDICT_TO_PROG(sv.edicts![0]);
   qcvm.pr_global_struct.time = sv.time;
   PR_ExecuteProgram(qcvm.pr_global_struct.StartFrame);
 
@@ -1503,7 +1533,7 @@ export function SV_Physics() {
     svs.maxclients + 1 :
     sv.num_edicts;
 
-  let ent = sv.edicts[0];
+  let ent = sv.edicts![0];
   for (let i = 0; i < entity_cap; i++, ent = NEXT_EDICT(ent)) {
     if (ent.free) {
       continue;

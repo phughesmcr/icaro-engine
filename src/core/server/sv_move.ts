@@ -296,7 +296,7 @@ export function SV_movestep(
     ent.v.flags = (ent.v.flags | 0) & ~FL_PARTIALGROUND;
   }
 
-  ent.v.groundentity = EDICT_TO_PROG(trace.ent);
+  ent.v.groundentity = EDICT_TO_PROG(trace.ent!);
 
   // the move is ok
   if (relink) {

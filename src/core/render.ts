@@ -1,4 +1,3 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/render.h -- public interface to refresh functions
 
 import { URL_SAFE } from "../platform/trust.ts";
@@ -13,7 +12,7 @@ import {
   LERP_RESETMOVE,
   R_SetDebugServerHooks,
 } from "./engine_defs.ts";
-import { vrect_t } from "../platform/vid_state.ts";
+import { type CvarDesc, vrect_t } from "../platform/vid_state.ts";
 
 export {
   dlight_t,
@@ -45,21 +44,21 @@ export const BOTTOM_RANGE = 96;
 //                   muzzle flashes.
 //   r_lerpmove 1:   blend MOVETYPE_STEP entities (monsters) between the
 //                   positions the server sends every think (0.1 s).
-export const r_lerpmodels = {
+export const r_lerpmodels: CvarDesc = {
   name: "r_lerpmodels",
   string: "0",
   value: 0,
   archive: true,
   flags: URL_SAFE,
 };
-export const r_lerpmove = {
+export const r_lerpmove: CvarDesc = {
   name: "r_lerpmove",
   string: "0",
   value: 0,
   archive: true,
   flags: URL_SAFE,
 };
-export const r_nolerp_list = {
+export const r_nolerp_list: CvarDesc = {
   name: "r_nolerp_list",
   string:
     "progs/flame.mdl,progs/flame2.mdl,progs/braztall.mdl,progs/brazshrt.mdl,progs/longtrch.mdl,progs/flame_pyre.mdl,progs/v_saw.mdl,progs/v_xfist.mdl,progs/h2stuff/newfire.mdl",
@@ -71,6 +70,33 @@ export const r_nolerp_list = {
 // !!! if this is changed, it must be changed in asm_draw.h too !!!
 
 export class refdef_t {
+  declare vrect: vrect_t;
+  declare vrectScale: number;
+  declare aliasvrect: vrect_t;
+  declare vrectright: number;
+  declare vrectbottom: number;
+  declare aliasvrectright: number;
+  declare aliasvrectbottom: number;
+  declare vrectrightedge: number;
+  declare fvrectx: number;
+  declare fvrecty: number;
+  declare fvrectx_adj: number;
+  declare fvrecty_adj: number;
+  declare vrect_x_adj_shift20: number;
+  declare vrectright_adj_shift20: number;
+  declare fvrectright_adj: number;
+  declare fvrectbottom_adj: number;
+  declare fvrectright: number;
+  declare fvrectbottom: number;
+  declare horizontalFieldOfView: number;
+  declare xOrigin: number;
+  declare yOrigin: number;
+  declare vieworg: Float32Array;
+  declare viewangles: Float32Array;
+  declare fov_x: number;
+  declare fov_y: number;
+  declare ambientlight: number;
+
   constructor() {
     this.vrect = new vrect_t(); // subwindow in video for refresh
     this.vrectScale = 1; // backing pixels per virtual 2D coordinate
@@ -114,7 +140,7 @@ export const r_refdef = new refdef_t();
 // keeps GLQuake's unwarped view. Deviation: registered by the client, not
 // the renderer, so a host with no renderer still accepts cfgs that set it
 // (docs/engine-interfaces.md 4.5).
-export const r_waterwarp = {
+export const r_waterwarp: CvarDesc = {
   name: "r_waterwarp",
   string: "0",
   value: 0,
@@ -123,7 +149,7 @@ export const r_waterwarp = {
 };
 
 // Ironwail registers it in SCR_Init, as SCR_Init does here.
-export const cl_gun_fovscale = {
+export const cl_gun_fovscale: CvarDesc = {
   name: "cl_gun_fovscale",
   string: "0",
   value: 0,

@@ -1,4 +1,3 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/world.c + world.h -- world query functions
 
 // entities never clip against themselves, or their owner
@@ -40,10 +39,13 @@ import { MAX_EDICTS } from "../engine_defs.ts";
 import { PR_ExecuteProgram } from "../pr_exec.ts";
 import { EDICT_TO_PROG, PROG_TO_EDICT } from "../progs.ts";
 import { qcvm } from "../progs_state.ts";
+import type { edict_t } from "../progs.ts";
+import type { mleaf_t, mnode_t, model_t } from "../mod_types.ts";
+import type { Vec3Read, Vec3Write } from "../mathlib.ts";
 
 // Pre-allocated scratch vectors for SV_RecursiveHullCheck (indexed by recursion depth).
 // Grow this pool on demand because valid BSP hulls can be deeper than the common case.
-const _hullMidPool = [];
+const _hullMidPool: Float32Array[] = [];
 for (let i = 0; i < 32; i++) _hullMidPool[i] = new Float32Array(3);
 
 // entvars_t slots read straight from an edict's typed arrays ( edict_t
@@ -62,6 +64,9 @@ const EV_OWNER = 95;
 // world.h types
 
 export class plane_t {
+  declare normal: Float32Array;
+  declare dist: number;
+
   constructor() {
     this.normal = new Float32Array(3);
     this.dist = 0;
@@ -69,6 +74,15 @@ export class plane_t {
 }
 
 export class trace_t {
+  declare allsolid: boolean;
+  declare startsolid: boolean;
+  declare inopen: boolean;
+  declare inwater: boolean;
+  declare fraction: number;
+  declare endpos: Float32Array;
+  declare plane: plane_t;
+  declare ent: edict_t | null;
+
   constructor() {
     this.allsolid = false; // if true, plane is not valid
     this.startsolid = false; // if true, the initial point was in a solid area
@@ -89,6 +103,20 @@ export const MOVE_MISSILE = 2;
 // moveclip_t - internal structure for SV_Move
 
 class moveclip_t {
+  declare boxmins: Float32Array;
+  declare boxmaxs: Float32Array;
+  declare mins: Vec3Read | null;
+  declare maxs: Vec3Read | null;
+  declare mins2: Float32Array;
+  declare maxs2: Float32Array;
+  declare start: Vec3Read | null;
+  declare end: Vec3Read | null;
+  declare trace: trace_t;
+  // C passes true (1, MOVE_NOMONSTERS) from SV_CheckBottom; sv_move.ts
+  // passes the boolean, which the === tests below don't match
+  declare type: number | boolean;
+  declare passedict: edict_t | null;
+
   constructor() {
     this.boxmins = new Float32Array(3); // enclose the test object along entire move
     this.boxmaxs = new Float32Array(3);
@@ -106,8 +134,34 @@ class moveclip_t {
 
 // HULL BOXES
 
+/** a clipnode as the box hull's objects and mod_types.ts dclipnode_t hold it */
+interface clipnode_like_t {
+  planenum: number;
+  children: ArrayLike<number>;
+}
+
+/** a plane as the box hull's objects and mod_types.ts mplane_t hold it */
+interface plane_like_t {
+  normal: ArrayLike<number>;
+  dist: number;
+  type: number;
+}
+
+/**
+ * hull_t as SV_HullForEntity returns it: a loaded model's hull_t, or the box
+ * hull, whose clipnodes and planes are plain objects.
+ */
+export interface hull_like_t {
+  clipnodes: clipnode_like_t[] | null;
+  planes: plane_like_t[] | null;
+  firstclipnode: number;
+  lastclipnode: number;
+  clip_mins: Float32Array;
+  clip_maxs: Float32Array;
+}
+
 // box_hull and supporting structures for SV_HullForBox
-const box_hull = {
+const box_hull: hull_like_t = {
   clipnodes: null,
   planes: null,
   firstclipnode: 0,
@@ -116,7 +170,9 @@ const box_hull = {
   clip_maxs: new Float32Array(3),
 };
 
-const box_clipnodes = new Array(6);
+const box_clipnodes: { planenum: number; children: number[] }[] = new Array(
+  6,
+);
 for (let i = 0; i < 6; i++) {
   box_clipnodes[i] = {
     planenum: 0,
@@ -124,7 +180,8 @@ for (let i = 0; i < 6; i++) {
   };
 }
 
-const box_planes = new Array(6);
+const box_planes: { normal: Float32Array; dist: number; type: number }[] =
+  new Array(6);
 for (let i = 0; i < 6; i++) {
   box_planes[i] = {
     normal: new Float32Array(3),
@@ -137,7 +194,7 @@ for (let i = 0; i < 6; i++) {
  * Set up the planes and clipnodes so that the six floats of a bounding box
  * can just be stored out and get a proper hull_t structure.
  */
-export function SV_InitBoxHull() {
+export function SV_InitBoxHull(): void {
   box_hull.clipnodes = box_clipnodes;
   box_hull.planes = box_planes;
   box_hull.firstclipnode = 0;
@@ -169,7 +226,10 @@ export function SV_InitBoxHull() {
  * To keep everything totally uniform, bounding boxes are turned into small
  * BSP trees instead of being compared directly.
  */
-export function SV_HullForBox(mins, maxs) {
+export function SV_HullForBox(
+  mins: Vec3Read,
+  maxs: Vec3Read,
+): hull_like_t {
   box_planes[0].dist = maxs[0];
   box_planes[1].dist = mins[0];
   box_planes[2].dist = maxs[1];
@@ -200,8 +260,13 @@ const hull_size = new Float32Array(3);
 const hull_hullmins = new Float32Array(3);
 const hull_hullmaxs = new Float32Array(3);
 
-export function SV_HullForEntity(ent, mins, maxs, offset) {
-  let hull;
+export function SV_HullForEntity(
+  ent: edict_t,
+  mins: Vec3Read,
+  maxs: Vec3Read,
+  offset: Vec3Write,
+): hull_like_t {
+  let hull: hull_like_t;
 
   // decide which clipping hull to use, based on the size
   if (ent.v.solid === SOLID_BSP) {
@@ -251,6 +316,12 @@ const AREA_DEPTH = 4;
 const AREA_NODES = 32;
 
 class areanode_t {
+  declare axis: number;
+  declare dist: number;
+  declare children: (areanode_t | null)[];
+  declare trigger_edicts: link_t;
+  declare solid_edicts: link_t;
+
   constructor() {
     this.axis = -1; // -1 = leaf node
     this.dist = 0;
@@ -260,14 +331,18 @@ class areanode_t {
   }
 }
 
-const sv_areanodes = new Array(AREA_NODES);
+const sv_areanodes: areanode_t[] = new Array(AREA_NODES);
 for (let i = 0; i < AREA_NODES; i++) {
   sv_areanodes[i] = new areanode_t();
 }
 
 let sv_numareanodes = 0;
 
-function SV_CreateAreaNode(depth, mins, maxs) {
+function SV_CreateAreaNode(
+  depth: number,
+  mins: Vec3Read,
+  maxs: Vec3Read,
+): areanode_t {
   const anode = sv_areanodes[sv_numareanodes];
   sv_numareanodes++;
 
@@ -309,7 +384,7 @@ function SV_CreateAreaNode(depth, mins, maxs) {
   return anode;
 }
 
-export function SV_ClearWorld() {
+export function SV_ClearWorld(): void {
   SV_InitBoxHull();
 
   for (let i = 0; i < AREA_NODES; i++) {
@@ -328,7 +403,7 @@ export function SV_ClearWorld() {
   }
 }
 
-export function SV_UnlinkEdict(ent) {
+export function SV_UnlinkEdict(ent: edict_t): void {
   if (!ent.area.prev || ent.area.prev === ent.area) {
     return; // not linked in anywhere
   }
@@ -337,19 +412,28 @@ export function SV_UnlinkEdict(ent) {
   ent.area.next = ent.area;
 }
 
+/** link_t with the edict SV_LinkEdict sets on it (EDICT_FROM_AREA) */
+interface area_link_t extends link_t {
+  _owner?: edict_t;
+}
+
 /**
  * Not in C: Ironwail's (from Spike). Appends to touch_list the triggers at or
  * below node that touch ent, without running QuakeC, so the area lists can't
  * change under the walk. Mirrors the tests of C's SV_TouchLinks.
  */
-function SV_AreaTriggerEdicts(ent, node, listspace) {
+function SV_AreaTriggerEdicts(
+  ent: edict_t,
+  node: areanode_t,
+  listspace: number,
+): void {
   // the entvars are read straight from the edicts' typed arrays: this is the
   // walk every SV_LinkEdict makes, and the v.* accessors cost more than the tests
   const ef = ent._floatView;
 
   // touch linked edicts
   for (
-    let l = node.trigger_edicts.next;
+    let l: area_link_t = node.trigger_edicts.next;
     l !== node.trigger_edicts;
     l = l.next
   ) {
@@ -385,10 +469,10 @@ function SV_AreaTriggerEdicts(ent, node, listspace) {
   }
 
   if (ef[EV_ABSMAX + node.axis] > node.dist) {
-    SV_AreaTriggerEdicts(ent, node.children[0], listspace);
+    SV_AreaTriggerEdicts(ent, node.children[0]!, listspace);
   }
   if (ef[EV_ABSMIN + node.axis] < node.dist) {
-    SV_AreaTriggerEdicts(ent, node.children[1], listspace);
+    SV_AreaTriggerEdicts(ent, node.children[1]!, listspace);
   }
 }
 
@@ -396,7 +480,7 @@ function SV_AreaTriggerEdicts(ent, node, listspace) {
 // entity and so reenter SV_TouchLinks; each call uses the slots from
 // touch_count up (Ironwail takes a fresh hunk block per call). Sized for
 // one full call, it grows only if nested calls need more.
-const touch_list = new Array(MAX_EDICTS).fill(null);
+const touch_list: (edict_t | null)[] = new Array(MAX_EDICTS).fill(null);
 let touch_count = 0;
 let touch_base = 0;
 
@@ -407,7 +491,7 @@ let touch_base = 0;
  * again before calling its touch function, since an earlier touch may have
  * removed or moved it.
  */
-export function SV_TouchLinks(ent) {
+export function SV_TouchLinks(ent: edict_t): void {
   const old_base = touch_base;
   const start = touch_count;
   touch_base = start;
@@ -417,7 +501,7 @@ export function SV_TouchLinks(ent) {
     const end = touch_count;
 
     for (let i = start; i < end; i++) {
-      const touch = touch_list[i];
+      const touch = touch_list[i]!;
 
       // re-validate in case a touch function had side effects that
       // make edicts later in the list no longer touch
@@ -455,7 +539,10 @@ export function SV_TouchLinks(ent) {
   }
 }
 
-export function SV_FindTouchedLeafs(ent, node) {
+export function SV_FindTouchedLeafs(
+  ent: edict_t,
+  node: mnode_t | mleaf_t | null,
+): void {
   SV_FindTouchedLeafs_r(ent, node, ent.v.absmin, ent.v.absmax);
 }
 
@@ -469,7 +556,13 @@ export function SV_FindTouchedLeafs(ent, node) {
 // chasing node, plane and children objects. Not in C. Built on first use for
 // each model, and null when the model's root is a leaf.
 class leaftree_t {
-  constructor(nodecount) {
+  declare plane: Float64Array;
+  declare type: Int32Array;
+  declare signbits: Int32Array;
+  declare child: Int32Array;
+  declare solid: Uint8Array;
+
+  constructor(nodecount: number) {
     this.plane = new Float64Array(nodecount * 4);
     this.type = new Int32Array(nodecount);
     this.signbits = new Int32Array(nodecount);
@@ -478,12 +571,14 @@ class leaftree_t {
   }
 }
 
-let leaftree_model = null;
-let leaftree_root = null;
-let leaftree = null;
+export type { leaftree_t };
 
-export function SV_LeafTree(model) {
-  const root = model.nodes[0];
+let leaftree_model: model_t | null = null;
+let leaftree_root: mnode_t | null = null;
+let leaftree: leaftree_t | null = null;
+
+export function SV_LeafTree(model: model_t): leaftree_t | null {
+  const root = model.nodes![0];
   if (model === leaftree_model && root === leaftree_root) {
     return leaftree;
   }
@@ -495,17 +590,17 @@ export function SV_LeafTree(model) {
     return null;
   }
 
-  const nodes = [root];
-  const ids = new Map([[root, 0]]);
-  const leafs = [];
+  const nodes: mnode_t[] = [root];
+  const ids = new Map<mnode_t | mleaf_t, number>([[root, 0]]);
+  const leafs: mleaf_t[] = [];
 
   // number the nodes breadth first
   for (let i = 0; i < nodes.length; i++) {
     for (let side = 0; side < 2; side++) {
-      const c = nodes[i].children[side];
+      const c = nodes[i].children[side]!;
       if (c.contents >= 0 && !ids.has(c)) {
         ids.set(c, nodes.length);
-        nodes.push(c);
+        nodes.push(c as mnode_t); // contents >= 0: a node
       }
     }
   }
@@ -514,7 +609,7 @@ export function SV_LeafTree(model) {
   let maxleaf = -1;
   for (let i = 0; i < nodes.length; i++) {
     const node = nodes[i];
-    const plane = node.plane;
+    const plane = node.plane!;
     tree.plane[i * 4] = plane.normal[0];
     tree.plane[i * 4 + 1] = plane.normal[1];
     tree.plane[i * 4 + 2] = plane.normal[2];
@@ -523,13 +618,16 @@ export function SV_LeafTree(model) {
     tree.signbits[i] = plane.signbits;
 
     for (let side = 0; side < 2; side++) {
-      const c = node.children[side];
+      const c = node.children[side]!;
       if (c.contents < 0) {
-        tree.child[i * 2 + side] = ~c._leafIndex;
-        leafs.push(c);
-        if (c._leafIndex > maxleaf) maxleaf = c._leafIndex;
+        // contents < 0: a leaf
+        tree.child[i * 2 + side] = ~(c as mleaf_t)._leafIndex;
+        leafs.push(c as mleaf_t);
+        if ((c as mleaf_t)._leafIndex > maxleaf) {
+          maxleaf = (c as mleaf_t)._leafIndex;
+        }
       } else {
-        tree.child[i * 2 + side] = ids.get(c);
+        tree.child[i * 2 + side] = ids.get(c)!;
       }
     }
   }
@@ -545,11 +643,17 @@ export function SV_LeafTree(model) {
 
 // SV_FindTouchedLeafs( ent, sv.worldmodel.nodes[ 0 ] ) over the flat tree.
 // node is a node number from SV_LeafTree; BoxOnPlaneSide is open coded.
-export function SV_FindTouchedLeafs_flat(ent, tree, node, absmin, absmax) {
+export function SV_FindTouchedLeafs_flat(
+  ent: edict_t,
+  tree: leaftree_t,
+  node: number,
+  absmin: Vec3Read,
+  absmax: Vec3Read,
+): void {
   const o = node << 2;
   const type = tree.type[node];
   const pdist = tree.plane[o + 3];
-  let sides;
+  let sides: number;
 
   if (type < 3) {
     // fast axial cases
@@ -603,7 +707,12 @@ export function SV_FindTouchedLeafs_flat(ent, tree, node, absmin, absmax) {
   }
 }
 
-function SV_FindTouchedLeafs_r(ent, node, absmin, absmax) {
+function SV_FindTouchedLeafs_r(
+  ent: edict_t,
+  node: mnode_t | mleaf_t | null,
+  absmin: Vec3Read,
+  absmax: Vec3Read,
+): void {
   if (!node) {
     return;
   }
@@ -621,7 +730,9 @@ function SV_FindTouchedLeafs_r(ent, node, absmin, absmax) {
     // leaf = (mleaf_t *)node
     // C: leafnum = leaf - sv.worldmodel->leafs - 1
     // The -1 is because leafs[0] is the solid leaf and PVS bit 0 = leafs[1]
-    const leafnum = (node._leafIndex !== undefined ? node._leafIndex : 0) - 1;
+    const leafnum = ((node as mleaf_t)._leafIndex !== undefined ?
+      (node as mleaf_t)._leafIndex :
+      0) - 1;
 
     ent.leafnums[ent.num_leafs] = leafnum;
     ent.num_leafs++;
@@ -629,25 +740,25 @@ function SV_FindTouchedLeafs_r(ent, node, absmin, absmax) {
   }
 
   // NODE_MIXED
-  const splitplane = node.plane;
+  const splitplane = (node as mnode_t).plane!;
   const sides = BoxOnPlaneSide(absmin, absmax, splitplane);
 
   // recurse down the contacted sides
   if (sides & 1) {
-    SV_FindTouchedLeafs_r(ent, node.children[0], absmin, absmax);
+    SV_FindTouchedLeafs_r(ent, (node as mnode_t).children[0], absmin, absmax);
   }
 
   if (sides & 2) {
-    SV_FindTouchedLeafs_r(ent, node.children[1], absmin, absmax);
+    SV_FindTouchedLeafs_r(ent, (node as mnode_t).children[1], absmin, absmax);
   }
 }
 
-export function SV_LinkEdict(ent, touch_triggers) {
+export function SV_LinkEdict(ent: edict_t, touch_triggers: boolean): void {
   if (ent.area.prev && ent.area.prev !== ent.area) {
     SV_UnlinkEdict(ent); // unlink from old position
   }
 
-  if (ent === sv.edicts[0]) {
+  if (ent === sv.edicts![0]) {
     return; // don't add the world
   }
 
@@ -699,9 +810,9 @@ export function SV_LinkEdict(ent, touch_triggers) {
       break;
     }
     if (ent.v.absmin[node.axis] > node.dist) {
-      node = node.children[0];
+      node = node.children[0]!;
     } else if (ent.v.absmax[node.axis] < node.dist) {
-      node = node.children[1];
+      node = node.children[1]!;
     } else {
       break; // crosses the node
     }
@@ -709,7 +820,7 @@ export function SV_LinkEdict(ent, touch_triggers) {
 
   // link it in
   // We use _owner on the link to reference back to the edict (EDICT_FROM_AREA)
-  ent.area._owner = ent;
+  (ent.area as area_link_t)._owner = ent;
   if (ent.v.solid === SOLID_TRIGGER) {
     InsertLinkBefore(ent.area, node.trigger_edicts);
   } else {
@@ -734,7 +845,14 @@ export function SV_LinkEdict(ent, touch_triggers) {
 // clipnodes and planes are not changed once loaded. The box hull is the exception:
 // SV_HullForBox writes its distances into box_flat.dist directly.
 class hull_flat_t {
-  constructor(count) {
+  declare planes: plane_like_t[] | null;
+  declare child0: Int32Array;
+  declare child1: Int32Array;
+  declare type: Int8Array;
+  declare normal: Float32Array;
+  declare dist: Float64Array;
+
+  constructor(count: number) {
     this.planes = null;
     this.child0 = new Int32Array(count);
     this.child1 = new Int32Array(count);
@@ -744,11 +862,16 @@ class hull_flat_t {
   }
 }
 
-const hull_flats = new WeakMap(); // clipnodes array -> hull_flat_t
+const hull_flats = new WeakMap<clipnode_like_t[], hull_flat_t>(); // clipnodes array -> hull_flat_t
 const box_flat = new hull_flat_t(6);
 
-function hull_flat_fill(f, hull, i, node) {
-  const plane = hull.planes[node.planenum];
+function hull_flat_fill(
+  f: hull_flat_t,
+  hull: hull_like_t,
+  i: number,
+  node: clipnode_like_t,
+): void {
+  const plane = hull.planes![node.planenum];
   f.child0[i] = node.children[0];
   f.child1[i] = node.children[1];
   f.type[i] = plane.type;
@@ -758,8 +881,8 @@ function hull_flat_fill(f, hull, i, node) {
   f.dist[i] = plane.dist;
 }
 
-function hull_flat(hull) {
-  const clipnodes = hull.clipnodes;
+function hull_flat(hull: hull_like_t): hull_flat_t {
+  const clipnodes = hull.clipnodes!;
   if (clipnodes === box_clipnodes) {
     return box_flat;
   }
@@ -788,7 +911,13 @@ function hull_flat(hull) {
 }
 
 // SV_HullPointContents
-function hull_point_contents(f, firstclipnode, lastclipnode, num, p) {
+function hull_point_contents(
+  f: hull_flat_t,
+  firstclipnode: number,
+  lastclipnode: number,
+  num: number,
+  p: Vec3Read,
+): number {
   const p0 = p[0], p1 = p[1], p2 = p[2];
   const type = f.type, dist = f.dist, normal = f.normal;
 
@@ -798,7 +927,7 @@ function hull_point_contents(f, firstclipnode, lastclipnode, num, p) {
     }
 
     const t = type[num];
-    let d;
+    let d: number;
     if (t === 0) {
       d = p0 - dist[num];
     } else if (t === 1) {
@@ -819,7 +948,11 @@ function hull_point_contents(f, firstclipnode, lastclipnode, num, p) {
   return num;
 }
 
-export function SV_HullPointContents(hull, num, p) {
+export function SV_HullPointContents(
+  hull: hull_like_t,
+  num: number,
+  p: Vec3Read,
+): number {
   return hull_point_contents(
     hull_flat(hull),
     hull.firstclipnode,
@@ -829,7 +962,7 @@ export function SV_HullPointContents(hull, num, p) {
   );
 }
 
-export function SV_PointContents(p) {
+export function SV_PointContents(p: Vec3Read): number {
   if (!sv.worldmodel || !sv.worldmodel.hulls) {
     return CONTENTS_EMPTY;
   }
@@ -841,7 +974,7 @@ export function SV_PointContents(p) {
   return cont;
 }
 
-export function SV_TruePointContents(p) {
+export function SV_TruePointContents(p: Vec3Read): number {
   if (!sv.worldmodel || !sv.worldmodel.hulls) {
     return CONTENTS_EMPTY;
   }
@@ -850,7 +983,7 @@ export function SV_TruePointContents(p) {
 }
 
 /** This could be a lot more efficient... */
-export function SV_TestEntityPosition(ent) {
+export function SV_TestEntityPosition(ent: edict_t): edict_t | null {
   const trace = SV_Move(
     ent.v.origin,
     ent.v.mins,
@@ -861,7 +994,7 @@ export function SV_TestEntityPosition(ent) {
   );
 
   if (trace.startsolid) {
-    return sv.edicts[0];
+    return sv.edicts![0];
   }
 
   return null;
@@ -877,17 +1010,17 @@ const DIST_EPSILON = 0.03125;
 // The C recurses for every branch; the cases that end in a tail call (both
 // points on one side, passing the node) loop here instead.
 function hull_recursive_check(
-  f,
-  firstclipnode,
-  lastclipnode,
-  num,
-  p1f,
-  p2f,
-  p1,
-  p2,
-  trace,
-  depth,
-) {
+  f: hull_flat_t,
+  firstclipnode: number,
+  lastclipnode: number,
+  num: number,
+  p1f: number,
+  p2f: number,
+  p1: Vec3Read,
+  p2: Vec3Read,
+  trace: trace_t,
+  depth: number,
+): boolean {
   const type = f.type, dist = f.dist, normal = f.normal;
 
   while (true) {
@@ -914,7 +1047,7 @@ function hull_recursive_check(
     // find the point distances
     const ty = type[num];
     const pd = dist[num];
-    let t1, t2;
+    let t1: number, t2: number;
     if (ty < 3) {
       t1 = p1[ty] - pd;
       t2 = p2[ty] - pd;
@@ -937,7 +1070,7 @@ function hull_recursive_check(
     }
 
     // put the crosspoint DIST_EPSILON pixels on the near side
-    let frac;
+    let frac: number;
     if (t1 < 0) {
       frac = (t1 + DIST_EPSILON) / (t1 - t2);
     } else {
@@ -1045,15 +1178,15 @@ function hull_recursive_check(
 }
 
 export function SV_RecursiveHullCheck(
-  hull,
-  num,
-  p1f,
-  p2f,
-  p1,
-  p2,
-  trace,
+  hull: hull_like_t,
+  num: number,
+  p1f: number,
+  p2f: number,
+  p1: Vec3Read,
+  p2: Vec3Read,
+  trace: trace_t,
   depth = 0,
-) {
+): boolean {
   return hull_recursive_check(
     hull_flat(hull),
     hull.firstclipnode,
@@ -1079,7 +1212,14 @@ const clip_offset = new Float32Array(3);
 const clip_start_l = new Float32Array(3);
 const clip_end_l = new Float32Array(3);
 
-export function SV_ClipMoveToEntity(ent, start, mins, maxs, end, trace) {
+export function SV_ClipMoveToEntity(
+  ent: edict_t,
+  start: Vec3Read,
+  mins: Vec3Read,
+  maxs: Vec3Read,
+  end: Vec3Read,
+  trace: trace_t,
+): trace_t {
   // fill in a default trace (C: memset to 0, then these)
   trace.allsolid = true;
   trace.startsolid = false;
@@ -1123,7 +1263,7 @@ export function SV_ClipMoveToEntity(ent, start, mins, maxs, end, trace) {
 const clip_touch_trace = new trace_t();
 
 // C's struct assignment ( a = b ) for trace_t
-function TraceCopy(src, dst) {
+function TraceCopy(src: trace_t, dst: trace_t): void {
   dst.allsolid = src.allsolid;
   dst.startsolid = src.startsolid;
   dst.inopen = src.inopen;
@@ -1136,7 +1276,7 @@ function TraceCopy(src, dst) {
 }
 
 /** Mins and maxs enclose the entire area swept by the move */
-function SV_ClipToLinks(node, clip) {
+function SV_ClipToLinks(node: areanode_t, clip: moveclip_t): void {
   // entvars are read straight from the edicts' typed arrays, as in
   // SV_AreaTriggerEdicts
   const passedict = clip.passedict;
@@ -1145,7 +1285,7 @@ function SV_ClipToLinks(node, clip) {
   const boxmaxs = clip.boxmaxs;
 
   // touch linked edicts
-  let l = node.solid_edicts.next;
+  let l: area_link_t = node.solid_edicts.next;
   while (l !== node.solid_edicts) {
     const next = l.next;
     const touch = l._owner; // EDICT_FROM_AREA(l)
@@ -1188,7 +1328,7 @@ function SV_ClipToLinks(node, clip) {
       continue;
     }
 
-    if (passedict && pf[EV_SIZE] && !tf[EV_SIZE]) {
+    if (passedict && pf![EV_SIZE] && !tf[EV_SIZE]) {
       l = next;
       continue; // points never interact
     }
@@ -1219,19 +1359,19 @@ function SV_ClipToLinks(node, clip) {
     if ((tf[EV_FLAGS] | 0) & FL_MONSTER) {
       SV_ClipMoveToEntity(
         touch,
-        clip.start,
+        clip.start!,
         clip.mins2,
         clip.maxs2,
-        clip.end,
+        clip.end!,
         trace,
       );
     } else {
       SV_ClipMoveToEntity(
         touch,
-        clip.start,
-        clip.mins,
-        clip.maxs,
-        clip.end,
+        clip.start!,
+        clip.mins!,
+        clip.maxs!,
+        clip.end!,
         trace,
       );
     }
@@ -1263,14 +1403,21 @@ function SV_ClipToLinks(node, clip) {
   }
 
   if (boxmaxs[node.axis] > node.dist) {
-    SV_ClipToLinks(node.children[0], clip);
+    SV_ClipToLinks(node.children[0]!, clip);
   }
   if (boxmins[node.axis] < node.dist) {
-    SV_ClipToLinks(node.children[1], clip);
+    SV_ClipToLinks(node.children[1]!, clip);
   }
 }
 
-function SV_MoveBounds(start, mins, maxs, end, boxmins, boxmaxs) {
+function SV_MoveBounds(
+  start: Vec3Read,
+  mins: Vec3Read,
+  maxs: Vec3Read,
+  end: Vec3Read,
+  boxmins: Vec3Write,
+  boxmaxs: Vec3Write,
+): void {
   for (let i = 0; i < 3; i++) {
     if (end[i] > start[i]) {
       boxmins[i] = start[i] + mins[i] - 1;
@@ -1287,7 +1434,14 @@ function SV_MoveBounds(start, mins, maxs, end, boxmins, boxmaxs) {
 // SV_Move never runs QuakeC, so one moveclip_t serves every call
 const sv_move_clip = new moveclip_t();
 
-export function SV_Move(start, mins, maxs, end, type, passedict) {
+export function SV_Move(
+  start: Vec3Read,
+  mins: Vec3Read,
+  maxs: Vec3Read,
+  end: Vec3Read,
+  type: number | boolean,
+  passedict: edict_t | null,
+): trace_t {
   // C returns the trace by value, and callers keep it across later SV_Move
   // calls, so this one trace_t is still new each call.
   return SV_MoveInto(start, mins, maxs, end, type, passedict, new trace_t());
@@ -1298,11 +1452,26 @@ export function SV_Move(start, mins, maxs, end, type, passedict) {
  * the trace before their next SV_Move and before anything that can run QuakeC,
  * and so can reuse one scratch trace_t instead of allocating one per move.
  */
-export function SV_MoveInto(start, mins, maxs, end, type, passedict, trace) {
+export function SV_MoveInto(
+  start: Vec3Read,
+  mins: Vec3Read,
+  maxs: Vec3Read,
+  end: Vec3Read,
+  type: number | boolean,
+  passedict: edict_t | null,
+  trace: trace_t,
+): trace_t {
   const clip = sv_move_clip;
 
   // clip to world
-  clip.trace = SV_ClipMoveToEntity(sv.edicts[0], start, mins, maxs, end, trace);
+  clip.trace = SV_ClipMoveToEntity(
+    sv.edicts![0],
+    start,
+    mins,
+    maxs,
+    end,
+    trace,
+  );
 
   clip.start = start;
   clip.end = end;

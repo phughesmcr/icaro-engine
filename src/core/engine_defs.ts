@@ -252,6 +252,8 @@ export class entity_t {
   previousangles = new Float32Array(3); // transform lerping
   currentangles = new Float32Array(3); // transform lerping
   _lerphdr: aliashdr_t | null = null; // aliashdr the poses above index (port-only guard)
+  /** cl_entities index, set by CL_EnsureEntities (C: ent - cl_entities) */
+  declare _entityIndex?: number;
 }
 
 /** What sv_main.ts registers: its live server objects and SV_FatPVS. */

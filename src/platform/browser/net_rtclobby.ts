@@ -1,4 +1,4 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
+/// <reference lib="dom" />
 // Web addition: the client side of the lobby for rooms hosted in browsers
 // (docs/browser-hosted-rooms.md). The lobby is server/lobby_rtc.js, served by
 // the Deno lobby's WebSocket listener and by cloudflare/lobby/.
@@ -17,14 +17,57 @@
 // Lobby frames are [type:1][length:2 LE][data], one per WebSocket message,
 // as in src/net_websocket.ts.
 
-import { net_port } from "../net_framing.ts";
-import { RTC_HandleSignal, RTC_SetSignaller } from "./net_webrtc.ts";
+import { net_port, type NetPort } from "../net_framing.ts";
+import {
+  RTC_HandleSignal,
+  type rtc_lobby_error_t,
+  RTC_SetSignaller,
+  type rtc_signaller_t,
+} from "./net_webrtc.ts";
 import { Turnstile_Cancel, Turnstile_GetToken } from "./turnstile.ts";
 import { HostHidden_SetHosting } from "./host_hidden.ts";
 
-const Con_Printf = (...args) => net_port.conPrintf(...args);
-const Con_DPrintf = (...args) => net_port.conDPrintf(...args);
-const Cvar_Set = (name, val) => net_port.cvarSet(name, val);
+const Con_Printf = (...args: Parameters<NetPort["conPrintf"]>) =>
+  net_port.conPrintf(...args);
+const Con_DPrintf = (...args: Parameters<NetPort["conDPrintf"]>) =>
+  net_port.conDPrintf(...args);
+const Cvar_Set = (name: string, val: string) => net_port.cvarSet(name, val);
+
+/** The lobby's record of a room (server/lobby_rtc.js); id is its code */
+export interface rtclobby_room_t {
+  readonly [key: string]: unknown;
+  id: string;
+}
+
+/** One lobby WebSocket: a host's room, or a joiner's connect */
+interface rtclobby_session_t {
+  socket: WebSocket;
+  role: "host" | "joiner";
+  /** the room's code, once known */
+  code: string | null;
+  room: rtclobby_room_t | null;
+  iceServers: RTCIceServer[] | null;
+  closed: boolean;
+  ending: boolean;
+  /** host: the lobby socket closed by itself */
+  onLost: (() => void) | null;
+}
+
+/** What a LOBBY_HOST request carries */
+interface rtclobby_host_request_t {
+  map: string;
+  maxPlayers: number;
+  hostName: unknown;
+  public: boolean;
+  options?: unknown;
+  turnstile?: string;
+}
+
+/** A Turnstile token source: Turnstile_GetToken, or a test's */
+type rtclobby_token_source_t = (
+  sitekey: string,
+  action: string,
+) => Promise<string>;
 
 // Frame types, as in server/lobby_rtc.js
 const LOBBY_JOIN = 0x02;
@@ -46,7 +89,7 @@ export const RTCLOBBY_ROOM_CODE = /^[A-HJ-NP-Z2-9]{8}$/;
 export const RTCLOBBY_ROOM_GONE = "Room not found";
 
 // STUN only, until the lobby sends its list
-const RTCLOBBY_DEFAULT_ICE_SERVERS = [{
+const RTCLOBBY_DEFAULT_ICE_SERVERS: RTCIceServer[] = [{
   urls: ["stun:stun.cloudflare.com:3478"],
 }];
 
@@ -58,27 +101,34 @@ let RTCLOBBY_HEARTBEAT_MS = 30000; // the lobby drops a host silent for 90 s
 const _encoder = new TextEncoder();
 const _decoder = new TextDecoder();
 
-let rtclobby_url = null; // () => the lobby's WebSocket URL, or null
-let rtclobby_listening = null; // () => true while the server accepts players
-let host_session = null; // the hosted room's lobby session
+let rtclobby_url: (() => string | null) | null = null; // () => the lobby's WebSocket URL, or null
+let rtclobby_listening: (() => boolean) | null = null; // () => true while the server accepts players
+let host_session: rtclobby_session_t | null = null; // the hosted room's lobby session
 let host_token = 0; // bumped to cancel a HostRoom in progress
-let host_timer = null;
-let join_session = null; // a join in progress
+let host_timer: ReturnType<typeof setInterval> | null = null;
+let join_session: rtclobby_session_t | null = null; // a join in progress
 let join_token = 0; // bumped by each join, so a superseded one gives way
 let host_armed = false; // the hosted room's map has spawned
 let rules_set = false; // the hosted room set noexit/samelevel
 let host_verifying = false; // the host is waiting on the Turnstile widget
 
 // Where a host gets a Turnstile token (src/turnstile.ts); tests replace it
-let rtclobby_turnstile_token = Turnstile_GetToken;
+let rtclobby_turnstile_token: rtclobby_token_source_t = Turnstile_GetToken;
 
-export function RTCLobby_SetTurnstileTokenSource(getToken) {
+export function RTCLobby_SetTurnstileTokenSource(
+  getToken: rtclobby_token_source_t | null,
+) {
   rtclobby_turnstile_token = getToken !== null ? getToken : Turnstile_GetToken;
 }
 
 /** Test hook: shorter timers. */
 export function RTCLobby_SetTimeouts(
-  { requestMs, spawnMs, pollMs, heartbeatMs } = {},
+  { requestMs, spawnMs, pollMs, heartbeatMs }: {
+    requestMs?: number;
+    spawnMs?: number;
+    pollMs?: number;
+    heartbeatMs?: number;
+  } = {},
 ) {
   if (requestMs !== undefined) RTCLOBBY_REQUEST_TIMEOUT_MS = requestMs;
   if (spawnMs !== undefined) RTCLOBBY_SPAWN_TIMEOUT_MS = spawnMs;
@@ -86,7 +136,7 @@ export function RTCLobby_SetTimeouts(
   if (heartbeatMs !== undefined) RTCLOBBY_HEARTBEAT_MS = heartbeatMs;
 }
 
-function _RTCLobby_Frame(type, value) {
+function _RTCLobby_Frame(type: number, value: unknown): Uint8Array {
   const data = typeof value === "string" ?
     _encoder.encode(value) :
     _encoder.encode(JSON.stringify(value));
@@ -98,7 +148,8 @@ function _RTCLobby_Frame(type, value) {
   return frame;
 }
 
-function _RTCLobby_Decode(message) {
+// value is the parsed JSON (LOBBY_ERROR's text), checked where it is read
+function _RTCLobby_Decode(message: unknown) {
   if ((message instanceof ArrayBuffer) === false) return null;
   const bytes = new Uint8Array(message);
   if (bytes.length < 3 || bytes.length !== 3 + (bytes[1] | (bytes[2] << 8))) {
@@ -114,30 +165,34 @@ function _RTCLobby_Decode(message) {
 }
 
 // An error the lobby (or reaching it) gave: the driver shows its text
-function _RTCLobby_Error(message) {
-  const error = new Error(message);
+function _RTCLobby_Error(message: string): rtc_lobby_error_t {
+  const error: rtc_lobby_error_t = new Error(message);
   error.lobby = true;
   return error;
 }
 
 // A host given up for something newer (another Start Game, or the server
 // stopping): not a failure to report
-function _RTCLobby_Cancelled() {
+function _RTCLobby_Cancelled(): rtc_lobby_error_t {
   const error = _RTCLobby_Error("Hosting was cancelled");
   error.cancelled = true;
   return error;
 }
 
-function _RTCLobby_Send(session, type, value) {
+function _RTCLobby_Send(
+  session: rtclobby_session_t,
+  type: number,
+  value: unknown,
+) {
   if (session.closed === true) return;
   try {
     session.socket.send(_RTCLobby_Frame(type, value));
   } catch (error) {
-    Con_DPrintf("Lobby send failed: " + error.message + "\n");
+    Con_DPrintf("Lobby send failed: " + (error as Error).message + "\n");
   }
 }
 
-function _RTCLobby_Close(session) {
+function _RTCLobby_Close(session: rtclobby_session_t | null) {
   if (session === null || session.closed === true) return;
   session.closed = true;
   session.ending = true;
@@ -154,18 +209,27 @@ function _RTCLobby_Close(session) {
  * wants a Turnstile token first (LOBBY_VERIFY) rejects with an error whose
  * `turnstile` is { sitekey, action }.
  */
-function _RTCLobby_Request(url, role, type, value) {
+function _RTCLobby_Request(
+  url: string,
+  role: "host" | "joiner",
+  type: number,
+  value: unknown,
+): Promise<rtclobby_session_t> {
   return new Promise((resolve, reject) => {
-    let socket;
+    let socket: WebSocket;
     try {
       socket = new WebSocket(url);
     } catch (error) {
-      reject(_RTCLobby_Error("Could not reach the lobby: " + error.message));
+      reject(
+        _RTCLobby_Error(
+          "Could not reach the lobby: " + (error as Error).message,
+        ),
+      );
       return;
     }
 
     socket.binaryType = "arraybuffer";
-    const session = {
+    const session: rtclobby_session_t = {
       socket,
       role,
       code: null,
@@ -177,7 +241,11 @@ function _RTCLobby_Request(url, role, type, value) {
     };
     let settled = false;
 
-    const fail = (message, turnstile, roomGone = false) => {
+    const fail = (
+      message: string,
+      turnstile?: { sitekey: string; action: string },
+      roomGone = false,
+    ) => {
       if (settled === true) return;
       settled = true;
       clearTimeout(timer);
@@ -263,7 +331,10 @@ function _RTCLobby_Request(url, role, type, value) {
  * connections already open keep the servers they started with. True if the
  * frame was a LOBBY_ICE (an empty or malformed one keeps the old servers).
  */
-function _RTCLobby_TakeLateIce(session, frame) {
+function _RTCLobby_TakeLateIce(
+  session: rtclobby_session_t,
+  frame: NonNullable<ReturnType<typeof _RTCLobby_Decode>>,
+): boolean {
   if (frame.type !== LOBBY_ICE) return false;
   if (
     session.role === "host" && Array.isArray(frame.value) &&
@@ -275,7 +346,7 @@ function _RTCLobby_TakeLateIce(session, frame) {
 }
 
 // The WebRTC driver's signaller
-const rtclobby_signaller = {
+const rtclobby_signaller: rtc_signaller_t = {
   send(to, kind, data) {
     // A joiner addresses the room's code; a host, its joiners' peer ids.
     // A joiner's late candidates, after leave(), go nowhere.
@@ -296,7 +367,7 @@ const rtclobby_signaller = {
   },
 
   // Before a joiner's offer: find the room through the lobby
-  async join(code) {
+  async join(code: string): Promise<rtclobby_session_t> {
     const url = rtclobby_url !== null ? rtclobby_url() : null;
     if (url === null) {
       throw _RTCLobby_Error("Rooms hosted in browsers need a WebSocket lobby");
@@ -318,7 +389,7 @@ const rtclobby_signaller = {
   },
 
   // After the host accepted the joiner, or the connect failed
-  leave(session) {
+  leave(session: rtclobby_session_t | null | undefined) {
     if (session === null || session === undefined) return;
     _RTCLobby_Close(session);
     if (join_session === session) join_session = null;
@@ -330,7 +401,10 @@ const rtclobby_signaller = {
  * null when the page's lobby isn't reached over WebSocket); listening() says
  * whether the server accepts remote players.
  */
-export function RTCLobby_Init(lobbyUrl, listening) {
+export function RTCLobby_Init(
+  lobbyUrl: () => string | null,
+  listening: () => boolean,
+) {
   rtclobby_url = lobbyUrl;
   rtclobby_listening = listening;
   RTC_SetSignaller(rtclobby_signaller);
@@ -349,11 +423,11 @@ export function RTCLobby_Init(lobbyUrl, listening) {
 }
 
 /** True if hosting in this browser can work here: a WebSocket lobby. */
-export function RTCLobby_CanHost() {
+export function RTCLobby_CanHost(): boolean {
   return rtclobby_url !== null && rtclobby_url() !== null;
 }
 
-function _RTCLobby_PlayerCount() {
+function _RTCLobby_PlayerCount(): number {
   const { svs } = net_port.getServer();
   if (svs === null || svs.clients == null) return 0;
   let players = 0;
@@ -363,8 +437,8 @@ function _RTCLobby_PlayerCount() {
   return players;
 }
 
-function _RTCLobby_Wait(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
+function _RTCLobby_Wait(ms: number): Promise<void> {
+  return new Promise<void>((resolve) => setTimeout(resolve, ms));
 }
 
 /**
@@ -375,7 +449,11 @@ function _RTCLobby_Wait(ms) {
  * config: { map, hostName, public, options }; maxPlayers comes from the server.
  * exitRules: the caller set the room's noexit/samelevel, to undo at the end.
  */
-export async function RTCLobby_HostRoom(config, spawnCount, exitRules) {
+export async function RTCLobby_HostRoom(
+  config: Record<string, unknown>,
+  spawnCount: number,
+  exitRules: boolean,
+): Promise<rtclobby_room_t> {
   const token = ++host_token;
   _RTCLobby_EndHost();
   host_armed = false;
@@ -421,11 +499,14 @@ export async function RTCLobby_HostRoom(config, spawnCount, exitRules) {
     await _RTCLobby_Wait(RTCLOBBY_POLL_MS);
   }
 
-  // From here Host_ShutdownServer ends this room, lobby or not
+  // From here Host_ShutdownServer ends this room, lobby or not. The awaits
+  // below can clear host_armed (RTCLobby_ServerShutdown), but TypeScript
+  // keeps this assignment's narrowing across them, so the later checks read
+  // it as a boolean.
   host_armed = true;
 
   const { sv, svs } = net_port.getServer();
-  const request = {
+  const request: rtclobby_host_request_t = {
     map: sv !== null ? sv.name : "",
     maxPlayers: svs !== null ? svs.maxclients : 0,
     hostName: config.hostName,
@@ -438,18 +519,19 @@ export async function RTCLobby_HostRoom(config, spawnCount, exitRules) {
     session = await _RTCLobby_RequestHost(url, request, token);
   } catch (error) {
     // Superseded while the lobby answered: a cancel, whatever it said
-    if (token !== host_token || host_armed === false) {
+    if (token !== host_token || (host_armed as boolean) === false) {
       throw _RTCLobby_Cancelled();
     }
     throw error;
   }
-  if (token !== host_token || host_armed === false) {
+  if (token !== host_token || (host_armed as boolean) === false) {
     // The server stopped while the lobby answered
     _RTCLobby_Close(session);
     throw _RTCLobby_Cancelled();
   }
 
-  session.code = session.room.id;
+  // A request resolves only once the lobby has sent the room
+  session.code = session.room!.id;
   session.onLost = () => {
     Con_Printf(
       "Lost the lobby: new players can't join room %s\n",
@@ -477,7 +559,7 @@ export async function RTCLobby_HostRoom(config, spawnCount, exitRules) {
     _RTCLobby_Send(session, LOBBY_HEARTBEAT, { players });
   }, RTCLOBBY_POLL_MS);
 
-  return session.room;
+  return session.room!;
 }
 
 /**
@@ -486,18 +568,26 @@ export async function RTCLobby_HostRoom(config, spawnCount, exitRules) {
  * more with its token, as NET_CreateRoom does for lobby rooms. token is the
  * HostRoom's, to notice a cancel while the widget is up.
  */
-async function _RTCLobby_RequestHost(url, request, token) {
-  let challenge;
+async function _RTCLobby_RequestHost(
+  url: string,
+  request: rtclobby_host_request_t,
+  token: number,
+): Promise<rtclobby_session_t> {
+  let challenge: { sitekey: string; action: string };
   try {
     return await _RTCLobby_Request(url, "host", LOBBY_HOST, request);
   } catch (error) {
-    if (error.turnstile === undefined) throw error;
-    challenge = error.turnstile;
+    // _RTCLobby_Request rejects with _RTCLobby_Error's errors
+    const lobbyError = error as rtc_lobby_error_t;
+    if (lobbyError.turnstile === undefined) throw error;
+    challenge = lobbyError.turnstile;
   }
 
+  // The awaits below can clear host_armed; TypeScript keeps this check's
+  // narrowing across them, so the later checks read it as a boolean
   if (token !== host_token || host_armed === false) throw _RTCLobby_Cancelled();
 
-  let verified;
+  let verified: string;
   host_verifying = true;
   try {
     verified = await rtclobby_turnstile_token(
@@ -506,7 +596,7 @@ async function _RTCLobby_RequestHost(url, request, token) {
     );
   } catch (error) {
     // The server stopping, or a newer Start Game, removes the widget
-    if (token !== host_token || host_armed === false) {
+    if (token !== host_token || (host_armed as boolean) === false) {
       throw _RTCLobby_Cancelled();
     }
     throw _RTCLobby_Error(
@@ -516,7 +606,9 @@ async function _RTCLobby_RequestHost(url, request, token) {
     host_verifying = false;
   }
 
-  if (token !== host_token || host_armed === false) throw _RTCLobby_Cancelled();
+  if (token !== host_token || (host_armed as boolean) === false) {
+    throw _RTCLobby_Cancelled();
+  }
 
   try {
     return await _RTCLobby_Request(url, "host", LOBBY_HOST, {
@@ -525,7 +617,7 @@ async function _RTCLobby_RequestHost(url, request, token) {
     });
   } catch (error) {
     // The lobby refused the token it asked for
-    if (error.turnstile !== undefined) {
+    if ((error as rtc_lobby_error_t).turnstile !== undefined) {
       throw _RTCLobby_Error("Verification failed. Try again.");
     }
     throw error;

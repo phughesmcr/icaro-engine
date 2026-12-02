@@ -1,4 +1,3 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // The intro page (web-only, no C source): main.js waits on Intro_Gate before
 // it loads any game data. Nothing pak-related is fetched until a person
 // presses a button here, so crawlers, link previews and other bots that
@@ -16,20 +15,68 @@
 // written by a click here or in the Game data panel, so a bot loading the
 // page fresh still stops here. docs/librequake-content.md has the details.
 
-import { Storage_GetSetting, Storage_SetSetting } from "../storage_port.ts";
+/// <reference lib="dom" />
+
+import {
+  Storage_GetSetting,
+  Storage_SetSetting,
+  type StorageStore,
+} from "../storage_port.ts";
 import {
   LQ_Error,
   LQ_Install,
   LQ_Installed,
+  type LQ_InstallOpts,
+  type LQ_Release,
   LQ_RELEASES,
 } from "./librequake.ts";
 import { URLCfg_Game } from "./url_config.ts";
 import {
   UD_CHOICE_KEY,
+  UD_ErrorField,
   UD_OpenStore,
   UD_PakKey,
   UD_RememberChoice,
 } from "./userdata.ts";
+
+/** Whether static/ serves id1's paks (Intro_LocalPaks) */
+export interface Intro_Paks {
+  readonly pak0: boolean;
+  readonly pak1: boolean;
+}
+
+/** The content a launch wants (Intro_Want) */
+export interface Intro_Wanted {
+  readonly base: string | null;
+  readonly named: boolean;
+  readonly missing?: boolean;
+}
+
+/** Intro_Decide's inputs */
+export interface Intro_DecideArgs {
+  readonly params: URLSearchParams;
+  readonly played: boolean;
+  readonly choice: string | null;
+  readonly installed: boolean;
+  readonly id1?: boolean;
+}
+
+/** Intro_Decide's answer: start at once, or ask */
+export type Intro_Decision =
+  | { readonly start: string | null }
+  | { readonly ask: Intro_Wanted };
+
+/** The browser as Intro_Gate uses it; tests pass their own */
+export interface Intro_Env {
+  readonly document: Document;
+  get(key: string): string | null;
+  set(key: string, value: string): void;
+  remember(base: string): void;
+  openStore(): Promise<StorageStore | null>;
+  readonly localPaks?: (() => Promise<Intro_Paks>) | undefined;
+  install(release: LQ_Release, opts: LQ_InstallOpts): Promise<unknown>;
+  persist(): unknown;
+}
 
 /** localStorage key set once a person has pressed Play on this device. */
 export const INTRO_PLAYED_KEY = "icaro_played";
@@ -47,7 +94,7 @@ const INTRO_LOCAL_TIMEOUT_MS = 2000;
 const INTRO_DEV_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
 /** Whether hostname (location.hostname) is a local development host. */
-export function Intro_IsDevHost(hostname) {
+export function Intro_IsDevHost(hostname: string): boolean {
   return INTRO_DEV_HOSTS.has(hostname);
 }
 
@@ -58,11 +105,14 @@ export function Intro_IsDevHost(hostname) {
  * that is HTML (a server's fallback page) doesn't count. Any other host gets
  * { pak0: false, pak1: false } without a request.
  */
-export async function Intro_LocalPaks(hostname, doFetch = globalThis.fetch) {
+export async function Intro_LocalPaks(
+  hostname: string,
+  doFetch: typeof fetch = globalThis.fetch,
+): Promise<Intro_Paks> {
   if (Intro_IsDevHost(hostname) === false || typeof doFetch !== "function") {
     return { pak0: false, pak1: false };
   }
-  const served = async (path) => {
+  const served = async (path: string): Promise<boolean> => {
     try {
       const response = await doFetch(path, {
         method: "HEAD",
@@ -83,7 +133,7 @@ export async function Intro_LocalPaks(hostname, doFetch = globalThis.fetch) {
   return { pak0, pak1 };
 }
 
-const INTRO_GAME_LABELS = {
+const INTRO_GAME_LABELS: Readonly<Record<string, string>> = {
   hipnotic: "Scourge of Armagon",
   rogue: "Dissolution of Eternity",
   quoth: "Quoth",
@@ -104,7 +154,11 @@ const INTRO_GAME_LABELS = {
  * with none stored falls back to LibreQuake as if the person had picked
  * nothing.
  */
-export function Intro_Want(params, choice, id1 = false) {
+export function Intro_Want(
+  params: URLSearchParams,
+  choice: string | null,
+  id1 = false,
+): Intro_Wanted {
   const base = params.get("base");
   if (base !== null && base !== "id1") return { base, named: true };
   if (base === "id1" || URLCfg_Game(params.get("game")) !== null) {
@@ -124,7 +178,9 @@ export function Intro_Want(params, choice, id1 = false) {
  * this device before (played) and the content is there without a download,
  * and a URL that asked for id's data it can't have always shows its page.
  */
-export function Intro_Decide({ params, played, choice, installed, id1 }) {
+export function Intro_Decide(
+  { params, played, choice, installed, id1 }: Intro_DecideArgs,
+): Intro_Decision {
   const want = Intro_Want(params, choice, id1 === true);
   const download = want.base === "librequake" && installed === false;
   if (played && download === false && want.missing !== true) {
@@ -134,7 +190,7 @@ export function Intro_Decide({ params, played, choice, installed, id1 }) {
 }
 
 /** What a URL that names its content starts, in words. */
-export function Intro_Describe(params) {
+export function Intro_Describe(params: URLSearchParams): string {
   const game = URLCfg_Game(params.get("game"));
   const label = game !== null && Object.hasOwn(INTRO_GAME_LABELS, game.dir) ?
     INTRO_GAME_LABELS[game.dir] :
@@ -171,12 +227,12 @@ const INTRO_STYLE = `
 #intro .intro-status { min-height: 1.45em; white-space: pre-wrap; }
 `;
 
-function Intro_MB(bytes) {
+function Intro_MB(bytes: number): string {
   return (bytes / 1e6).toFixed(bytes < 1e7 ? 1 : 0) + " MB";
 }
 
 /** The persistent settings, store and installer, as Intro_Gate uses them. */
-function Intro_BrowserEnv() {
+function Intro_BrowserEnv(): Intro_Env {
   return {
     document: globalThis.document,
     get: (key) => Storage_GetSetting(key),
@@ -197,8 +253,11 @@ function Intro_BrowserEnv() {
  * or at once when Intro_Decide says the page can be skipped. env stands in
  * for the browser in tests.
  */
-export async function Intro_Gate(params, env = Intro_BrowserEnv()) {
-  let store = null;
+export async function Intro_Gate(
+  params: URLSearchParams,
+  env: Intro_Env = Intro_BrowserEnv(),
+): Promise<string | null> {
+  let store: StorageStore | null = null;
   try {
     store = await env.openStore();
   } catch {
@@ -249,7 +308,12 @@ export async function Intro_Gate(params, env = Intro_BrowserEnv()) {
   );
 }
 
-function Intro_El(doc, tag, text, parent) {
+function Intro_El<K extends keyof HTMLElementTagNameMap>(
+  doc: Document,
+  tag: K,
+  text: string | null,
+  parent: Node | null,
+): HTMLElementTagNameMap[K] {
   const el = doc.createElement(tag);
   if (text !== null) el.textContent = text;
   if (parent !== null) parent.appendChild(el);
@@ -257,9 +321,17 @@ function Intro_El(doc, tag, text, parent) {
 }
 
 // The page itself; resolves with the base to start once a person picks
-function Intro_Show(env, params, want, store, installed, id1, registered) {
+function Intro_Show(
+  env: Intro_Env,
+  params: URLSearchParams,
+  want: Intro_Wanted,
+  store: StorageStore | null,
+  installed: boolean,
+  id1: boolean,
+  registered: boolean,
+): Promise<string | null> {
   const doc = env.document;
-  return new Promise((resolve) => {
+  return new Promise<string | null>((resolve) => {
     if (doc.getElementById("intro-style") === null) {
       const style = Intro_El(doc, "style", INTRO_STYLE, doc.head);
       style.id = "intro-style";
@@ -309,7 +381,7 @@ function Intro_Show(env, params, want, store, installed, id1, registered) {
     const status = Intro_El(doc, "p", null, box);
     status.className = "intro-status";
     status.setAttribute("aria-live", "polite");
-    let controller = null;
+    let controller: AbortController | null = null;
     const cancel = Intro_El(doc, "button", "Pause download", box);
     cancel.type = "button";
     cancel.hidden = true;
@@ -324,15 +396,15 @@ function Intro_Show(env, params, want, store, installed, id1, registered) {
       box,
     ).className = "intro-small";
 
-    const buttons = [];
-    const finish = (base) => {
+    const buttons: HTMLButtonElement[] = [];
+    const finish = (base: string | null) => {
       env.set(INTRO_PLAYED_KEY, "1");
       if (want.named === false) env.remember(base === null ? "id1" : base);
       page.remove();
       resolve(base);
     };
 
-    const button = (label, main, onClick) => {
+    const button = (label: string, main: boolean, onClick: () => void) => {
       const b = Intro_El(doc, "button", label, actions);
       b.type = "button";
       if (main) b.className = "intro-main";
@@ -341,7 +413,7 @@ function Intro_Show(env, params, want, store, installed, id1, registered) {
       return b;
     };
 
-    const download = async (release) => {
+    const download = async (release: LQ_Release) => {
       for (const b of buttons) b.disabled = true;
       env.persist();
       controller = new AbortController();
@@ -377,7 +449,7 @@ function Intro_Show(env, params, want, store, installed, id1, registered) {
       } catch (e) {
         cancel.hidden = true;
         for (const b of buttons) b.disabled = false;
-        if (e?.name === "AbortError") {
+        if (UD_ErrorField(e, "name") === "AbortError") {
           status.textContent = "Paused. Press the download button again to " +
             "carry on where it stopped.";
         } else if (e instanceof LQ_Error) {
@@ -385,7 +457,7 @@ function Intro_Show(env, params, want, store, installed, id1, registered) {
             ". Press the download button again to retry.";
         } else {
           status.textContent = "Couldn't get LibreQuake: " +
-            (e?.message ?? String(e)) +
+            (UD_ErrorField(e, "message") ?? String(e)) +
             ". Press the download button again to retry.";
         }
       }

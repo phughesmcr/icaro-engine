@@ -40,8 +40,8 @@ export interface StoragePort {
 }
 
 export interface UserdataDriver {
-  keepDemo: (name: string, data: Uint8Array) => void;
-  openStore: (() => Promise<StorageStore>) | null;
+  keepDemo: (name: string, data: Uint8Array<ArrayBuffer>) => void;
+  openStore: (() => Promise<StorageStore | null>) | null;
 }
 
 /** The dynamic resolution controller's state (vid_dynres.ts DynRes_NewState) */
@@ -205,7 +205,7 @@ export function STORAGE_RegisterPort(hooks: Partial<StoragePort>): void {
 }
 
 const _userdataDriver: UserdataDriver = {
-  keepDemo: (name: string, data: Uint8Array) => {
+  keepDemo: (name: string, data: Uint8Array<ArrayBuffer>) => {
     const demo = name.endsWith(".dem") ? name : name + ".dem";
     storage_port.comAddVirtualFile(name, data);
     storage_port.comAddVirtualFile(demo, data);
@@ -223,7 +223,10 @@ export function STORAGE_RegisterUserdata(
 }
 
 /** Keeps a recorded demo via the registered userdata store (if any). */
-export function UD_KeepDemo(name: string, data: Uint8Array): void {
+export function UD_KeepDemo(
+  name: string,
+  data: Uint8Array<ArrayBuffer>,
+): void {
   _userdataDriver.keepDemo(name, data);
 }
 
@@ -288,22 +291,52 @@ export function HOSTHIDDEN_RegisterPort(hooks: Partial<HostHiddenPort>): void {
 
 // URL CONFIG MENU-CVAR PAGES PORT (menu_cvars.ts -> url_config.ts)
 
-let _urlMenuPages: readonly unknown[] | null = null;
-const _urlMenuPageListeners: ((pages: readonly unknown[]) => void)[] = [];
+/**
+ * A row of the Options menu's Advanced pages (menu_cvars.ts), as url_config.ts
+ * reads it: a slider (min and max), a choice (values) or a toggle (neither).
+ */
+export type URLCfgMenuRow =
+  | {
+    readonly cvar: string;
+    readonly min: number;
+    readonly max: number;
+    readonly values?: undefined;
+  }
+  | {
+    readonly cvar: string;
+    readonly min?: undefined;
+    readonly values: readonly number[];
+  }
+  | {
+    readonly cvar: string;
+    readonly min?: undefined;
+    readonly values?: undefined;
+  };
 
-export function URLCfg_RegisterMenuPages(pages: readonly unknown[]): void {
+/** A page of the Options menu's Advanced pages (menu_cvars.ts) */
+export interface URLCfgMenuPage {
+  readonly items: readonly URLCfgMenuRow[];
+}
+
+let _urlMenuPages: readonly URLCfgMenuPage[] | null = null;
+const _urlMenuPageListeners: ((pages: readonly URLCfgMenuPage[]) => void)[] =
+  [];
+
+export function URLCfg_RegisterMenuPages(
+  pages: readonly URLCfgMenuPage[],
+): void {
   _urlMenuPages = pages;
   for (let i = 0; i < _urlMenuPageListeners.length; i++) {
     _urlMenuPageListeners[i](pages);
   }
 }
 
-export function URLCfg_GetMenuPages(): readonly unknown[] | null {
+export function URLCfg_GetMenuPages(): readonly URLCfgMenuPage[] | null {
   return _urlMenuPages;
 }
 
 export function URLCfg_OnMenuPages(
-  listener: (pages: readonly unknown[]) => void,
+  listener: (pages: readonly URLCfgMenuPage[]) => void,
 ): void {
   _urlMenuPageListeners.push(listener);
   if (_urlMenuPages !== null) {
