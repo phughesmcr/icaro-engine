@@ -8,8 +8,8 @@ const cmd = await import("../src/core/cmd.ts");
 const zone = await import("../src/core/zone.ts");
 const host_cmd = await import("../src/core/host_cmd.ts");
 const { quakeGame } = await import("../src/games/quake/game.js");
-const client = await import("../src/core/client/client.js");
-const demo = await import("../src/core/client/cl_demo.js");
+const client = await import("../src/core/client/client.ts");
+const demo = await import("../src/core/client/cl_demo.ts");
 const consolejs = await import("../src/core/console.ts");
 const { TC_BindClientHost } = await import("./client_host_bind.js");
 // Host_Pause_f reads cls through the ClientHost Host_Init installs

@@ -9,7 +9,7 @@ import {
   PM_InitBoxHull,
   PM_RecursiveHullCheck,
   pmtrace_t,
-} from "../src/core/client/pmove.js";
+} from "../src/core/client/pmove.ts";
 
 // the object-tree walk PM_HullPointContents flattened
 function ref_contents(hull, num, p) {

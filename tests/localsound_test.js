@@ -7,14 +7,14 @@ import { msg_state } from "../src/core/msg_state.ts";
 await import("../src/render/gl_rsurf.js");
 const common = await import("../src/core/common.ts");
 const net = await import("../src/core/net.ts");
-const { PR_InitBuiltins } = await import("../src/core/server/pr_cmds.js");
+const { PR_InitBuiltins } = await import("../src/core/server/pr_cmds.ts");
 const { OFS_PARM0, OFS_PARM1 } = await import("../src/core/pr_comp.ts");
 const progs = await import("../src/core/progs.ts");
 const server = await import("../src/core/server/server.ts");
-const { cl } = await import("../src/core/client/client.js");
+const { cl } = await import("../src/core/client/client.ts");
 const { svc_localsound } = await import("../src/games/quake/protocol.js");
 const { CL_ParseServerMessage } = await import(
-  "../src/core/client/cl_parse.js"
+  "../src/core/client/cl_parse.ts"
 );
 const consolejs = await import("../src/core/console.ts");
 

@@ -1,3 +1,4 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Not in C. The client's side of the Renderer port (docs/engine-interfaces.md
 // 2.1, 2.2, 2.4): the one RenderFrame, RenderWorld and SoundListener the
 // client owns, allocated once at import and bound by CL_Host_Register. The
@@ -5,7 +6,7 @@
 // so they never go stale and the frame needs no per-frame copy (Golden Rule
 // #4); V_RenderView writes the view fields before renderView. The arrays are
 // getters too: this module sits inside the client's import cycle, and a
-// top-level read of client.js's exports could run before client.js has.
+// top-level read of client.ts's exports could run before client.ts has.
 
 import {
   ca_connected,
@@ -18,7 +19,7 @@ import {
   cl_visedicts,
   cls,
   SIGNONS,
-} from "./client.js";
+} from "./client.ts";
 import { sv_gravity } from "../phys_cvars.ts";
 import { r_refdef } from "../render.ts";
 import { cl_fog } from "../gl_fog.ts";

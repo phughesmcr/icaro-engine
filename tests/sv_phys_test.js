@@ -3,7 +3,7 @@ import {
   SV_AddGravity,
   sv_gravity,
   SV_Phys_TestHooks,
-} from "../src/core/server/sv_phys.js";
+} from "../src/core/server/sv_phys.ts";
 import { host_timing } from "../src/core/host_state.ts";
 
 function assertNear(actual, expected, epsilon, message) {

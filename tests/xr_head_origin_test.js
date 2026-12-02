@@ -9,7 +9,7 @@ await import("../src/render/gl_rsurf.js");
 const gl_rmain = await import("../src/render/gl_rmain.js");
 const webxr = await import("../src/platform/browser/webxr.js");
 const render = await import("../src/core/render.ts");
-const { cl } = await import("../src/core/client/client.js");
+const { cl } = await import("../src/core/client/client.ts");
 const { TR_BindClient } = await import("./render_bind.js");
 TR_BindClient();
 

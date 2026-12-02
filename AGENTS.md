@@ -93,8 +93,8 @@ QuakeWorld-style client prediction.
   QuakeC builtins/fields. Note deliberate deviations in a comment and PR body.
   Code that still mirrors C keeps its reference names and cites the file in its
   header; before deleting odd/dead code, verify it isn't C-parity.
-- Server runs NetQuake physics (`sv_phys.js`, `sv_user.js`); client predicts
-  with QW `pmove` (`pmove.js`, `cl_pred.js`). Fix prediction mismatches on the
+- Server runs NetQuake physics (`sv_phys.ts`, `sv_user.ts`); client predicts
+  with QW `pmove` (`pmove.ts`, `cl_pred.ts`). Fix prediction mismatches on the
   client side.
 - Compatibility targets: protocols 15, 666, 999 (for demos). `PROTOCOL_ICARO`
   (`protocol.js`) is Icaro-to-Icaro only; update client and server together.
@@ -114,7 +114,7 @@ QuakeWorld-style client prediction.
   throw `Error` directly, and restore cvars in `finally`.
 - **Module-export globals**: write via owning `set_*` setters; check for
   duplicated copies across files (e.g. `host_frametime` in `host.ts` and
-  `sv_phys.js`) and duplicated state (`glquake.js` vs `gl_rmain.js`).
+  `sv_phys.ts`) and duplicated state (`glquake.js` vs `gl_rmain.js`).
 - **Import cycles**: top-level `new Class()` across cycles throws TDZ errors;
   use hoisted functions or lazy init.
 - **No DOM at import time**: `src/` modules reached by `server/` or `tests/`

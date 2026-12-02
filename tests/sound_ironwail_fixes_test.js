@@ -9,7 +9,7 @@ const snd_dma = await import("../src/core/snd_dma.ts");
 const snd_mem = await import("../src/core/snd_mem.ts");
 const cd_audio = await import("../src/platform/browser/cd_audio.js");
 const pak = await import("../src/core/pak.ts");
-const { cl } = await import("../src/core/client/client.js");
+const { cl } = await import("../src/core/client/client.ts");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {
@@ -241,7 +241,7 @@ Deno.test("ambient_level 0 stops the ambient loops, and they come back at their 
     ambient_sound_level: new Uint8Array([255, 0, 0, 0]),
   };
   const v = new Float32Array(3);
-  // the client's SoundListener (cl_frame.js), with a one-leaf world
+  // the client's SoundListener (cl_frame.ts), with a one-leaf world
   snd_dma.S_SetListener({
     origin: v,
     forward: v,

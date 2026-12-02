@@ -547,7 +547,7 @@ function _WS_ClearRoomFromUrl() {
 }
 
 function _WS_FailConnect(reason, quiet = NET_QuietConnect()) {
-  // Web-only: a silent reconnect attempt (cl_reconnect.js) reports for itself.
+  // Web-only: a silent reconnect attempt (cl_reconnect.ts) reports for itself.
   // quiet is the attempt's, read when it started.
   if (quiet === true) return null;
 

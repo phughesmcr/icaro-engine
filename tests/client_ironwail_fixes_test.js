@@ -6,15 +6,15 @@ import { msg_state } from "../src/core/msg_state.ts";
 // Bootstrap the client renderer graph in its established safe import order.
 await import("../src/render/gl_rsurf.js");
 
-const view = await import("../src/core/client/view.js");
-const { scr_viewsize } = await import("../src/core/client/gl_screen.js");
-const { CL_Disconnect } = await import("../src/core/client/cl_main.js");
+const view = await import("../src/core/client/view.ts");
+const { scr_viewsize } = await import("../src/core/client/gl_screen.ts");
+const { CL_Disconnect } = await import("../src/core/client/cl_main.ts");
 const { TC_BindClientHost } = await import("./client_host_bind.js");
 const { Chase_Init, Chase_Update } = await import(
-  "../src/core/client/chase.js"
+  "../src/core/client/chase.ts"
 );
-const { CL_KeepaliveMessage } = await import("../src/core/client/cl_parse.js");
-const client = await import("../src/core/client/client.js");
+const { CL_KeepaliveMessage } = await import("../src/core/client/cl_parse.ts");
+const client = await import("../src/core/client/client.ts");
 const { cl, cls, ca_connected, ca_disconnected } = client;
 const { sv } = await import("../src/core/server/server.ts");
 const { r_refdef } = await import("../src/core/render.ts");
@@ -37,9 +37,9 @@ const common = await import("../src/core/common.ts");
 const { svc_nop, svc_time, svc_print, clc_nop, PF_NOCLIP } = await import(
   "../src/games/quake/protocol.js"
 );
-const { CL_ParseClientdata } = await import("../src/core/client/cl_parse.js");
+const { CL_ParseClientdata } = await import("../src/core/client/cl_parse.ts");
 const { CL_SetPlayerInfo, CL_GetPredictedPlayer } = await import(
-  "../src/core/client/cl_pred.js"
+  "../src/core/client/cl_pred.ts"
 );
 const { R_AddEfrags, R_Efrag_SetExternals } = await import(
   "../src/core/gl_refrag.ts"

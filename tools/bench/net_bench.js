@@ -45,13 +45,13 @@ import {
   SV_Init,
   SV_SendClientMessages,
   SV_SpawnServer,
-} from "../../src/core/server/sv_main.js";
-import { SV_Physics } from "../../src/core/server/sv_phys.js";
-import { SV_RunClients } from "../../src/core/server/sv_user.js";
+} from "../../src/core/server/sv_main.ts";
+import { SV_Physics } from "../../src/core/server/sv_phys.ts";
+import { SV_RunClients } from "../../src/core/server/sv_user.ts";
 import {
   SV_LinkEdict,
   SV_TestEntityPosition,
-} from "../../src/core/server/world.js";
+} from "../../src/core/server/world.ts";
 import { client_t, sv, svs } from "../../src/core/server/server.ts";
 import { MAX_NET_DRIVERS, net_drivers } from "../../src/core/net.ts";
 import {
@@ -325,9 +325,9 @@ let C = null;
 async function initClient() {
   await import("../../src/render/gl_rsurf.js"); // the client graph's safe import order
   C = {
-    parse: await import("../../src/core/client/cl_parse.js"),
-    client: await import("../../src/core/client/client.js"),
-    pred: await import("../../src/core/client/cl_pred.js"),
+    parse: await import("../../src/core/client/cl_parse.ts"),
+    client: await import("../../src/core/client/client.ts"),
+    pred: await import("../../src/core/client/cl_pred.ts"),
     common: await import("../../src/core/common.ts"),
     protocol: await import("../../src/games/quake/protocol.js"),
   };

@@ -26,7 +26,7 @@
 // Not read here: ?room=, ?server= and ?transport= (connection plumbing in
 // sys.js, net_main.ts and the net drivers). URLCfg_LobbyServer below is the
 // check net_main.ts runs on ?server=, and URLCfg_MapPathIsSafe the one
-// cl_parse.js runs on the map a server names before fetching it.
+// cl_parse.ts runs on the map a server names before fetching it.
 //
 // The design is docs/audit/multiplayer-security.md, "URL-param config
 // design". Deliberate departures from it: no ?bind.<key>= (AGENTS.md: URL

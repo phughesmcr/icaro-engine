@@ -6,7 +6,7 @@
 import * as common from "../src/core/common.ts";
 import { server_context } from "../src/core/server_context.ts";
 import { CONTENTS_EMPTY } from "../src/core/bspfile.ts";
-import { PR_InitBuiltins } from "../src/core/server/pr_cmds.js";
+import { PR_InitBuiltins } from "../src/core/server/pr_cmds.ts";
 import {
   ev_float,
   ev_string,
@@ -33,7 +33,7 @@ import {
   SV_ClearWorld,
   SV_LinkEdict,
   SV_Move,
-} from "../src/core/server/world.js";
+} from "../src/core/server/world.ts";
 import { qcvm } from "../src/core/progs_state.ts";
 import { TP_InitPrEdict } from "./pr_bind.js";
 

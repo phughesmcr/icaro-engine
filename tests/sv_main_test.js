@@ -14,12 +14,12 @@ import {
 import { client_t, sv, svs } from "../src/core/server/server.ts";
 import { net_state } from "../src/core/net_state.ts";
 import { GetEdictFieldValue } from "../src/core/pr_edict.ts";
-import "../src/core/server/sv_phys.js";
+import "../src/core/server/sv_phys.ts";
 import {
   SV_DropClient,
   SV_StartSound,
   SV_WriteClientdataToMessage,
-} from "../src/core/server/sv_main.js";
+} from "../src/core/server/sv_main.ts";
 import { server_context } from "../src/core/server_context.ts";
 import { host_state } from "../src/core/host_state.ts";
 import { qcvm } from "../src/core/progs_state.ts";

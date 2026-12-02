@@ -2,7 +2,7 @@
 // 255 ms byte, so prediction runs the same time host_timescale gives the
 // server after a hitch.
 
-import { ca_connected, cl, cls, SIGNONS } from "../src/core/client/client.js";
+import { ca_connected, cl, cls, SIGNONS } from "../src/core/client/client.ts";
 import {
   _Host_FilterTime,
   _Host_NetFrame,
@@ -12,11 +12,11 @@ import {
 import {
   CL_GetFrame,
   CL_GetOutgoingSequence,
-} from "../src/core/client/cl_pred.js";
+} from "../src/core/client/cl_pred.ts";
 import { host_timing } from "../src/core/host_state.ts";
-// cl_main.js registers the input port; the client's lower modules no longer
+// cl_main.ts registers the input port; the client's lower modules no longer
 // import it (CL_Host_Register does)
-import { CL_SendCmd } from "../src/core/client/cl_main.js";
+import { CL_SendCmd } from "../src/core/client/cl_main.ts";
 import { TC_BindClientHost } from "./client_host_bind.js";
 
 function assertNear(actual, expected, epsilon, message) {

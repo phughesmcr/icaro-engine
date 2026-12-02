@@ -3,7 +3,7 @@
 // the coordinate and angle encodings Ironwail takes from cl.protocolflags. In
 // C each is a plain global; here they are the fields of one object msg.ts
 // owns, under the C names, so the code still reads against the reference.
-// NET_Init points net_message at its buffer; CL_SetProtocol (cl_parse.js)
+// NET_Init points net_message at its buffer; CL_SetProtocol (cl_parse.ts)
 // sets the coord and angle modes.
 //
 // Its one run-time import is net_framing.ts, for the buffer net_message

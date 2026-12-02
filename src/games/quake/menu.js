@@ -31,7 +31,7 @@ import {
   Key_SetModalYes,
   keybindings,
 } from "../../core/keys.ts";
-import { cl_alwaysrun, cl_forwardspeed } from "../../core/client/cl_input.js";
+import { cl_alwaysrun, cl_forwardspeed } from "../../core/client/cl_input.ts";
 import {
   cl_color,
   cl_name,
@@ -40,7 +40,7 @@ import {
   lookstrafe,
   m_pitch,
   sensitivity,
-} from "../../core/client/cl_main.js";
+} from "../../core/client/cl_main.ts";
 import { bgmvolume, volume } from "../../core/sound.ts";
 import {
   Cvar_FindVar,
@@ -65,8 +65,8 @@ import {
   SCR_ModalMessage,
   SCR_ModalYesNoAt,
   SCR_YesNoHit,
-} from "../../core/client/gl_screen.js";
-import { v_gamma } from "../../core/client/view.js";
+} from "../../core/client/gl_screen.ts";
+import { v_gamma } from "../../core/client/view.ts";
 import { GL_LINEAR } from "../../core/gl_texfilter.ts";
 import { coop, skill, sv, svs, teamplay } from "../../core/server/server.ts";
 import {
@@ -89,7 +89,7 @@ import { gl_texfilter } from "../../core/gl_texfilter_state.ts";
 import { key_state } from "../../core/key_state.ts";
 import { menu_state } from "./menu_state.ts";
 import { scr_state, scr_viewsize } from "../../core/client/scr_state.ts";
-import { cl, cls } from "../../core/client/client.js";
+import { cl, cls } from "../../core/client/client.ts";
 import { host_timing } from "../../core/host_state.ts";
 import { qc_services } from "./qc_services.ts";
 import { com_args_state } from "../../core/com_args_state.ts";
@@ -645,7 +645,7 @@ const _vid = {
 
 // Ironwail (gl_screen.c) menu scale, in physical pixels per 320x200 pixel.
 // Deviation: Ironwail defaults it to 1; 0 here keeps the automatic UI
-// scale, as scr_sbarscale and scr_conscale do (gl_screen.js).
+// scale, as scr_sbarscale and scr_conscale do (gl_screen.ts).
 export const scr_menuscale = {
   name: "scr_menuscale",
   string: "0",
@@ -875,7 +875,7 @@ const MAIN_ITEMS = 5;
 
 // Check if we're currently playing (not watching demos)
 function M_InGame() {
-  // ca_connected = 2 in client.js
+  // ca_connected = 2 in client.ts
   // Don't show Continue during demo playback - only when actually playing
   if (cls.demoplayback) {
     return false;

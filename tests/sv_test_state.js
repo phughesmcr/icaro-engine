@@ -6,8 +6,8 @@
 
 import "../src/core/progs.ts";
 import { sv, svs } from "../src/core/server/server.ts";
-import { SV_Phys_TestHooks } from "../src/core/server/sv_phys.js";
-import { SV_User_TestHooks } from "../src/core/server/sv_user.js";
+import { SV_Phys_TestHooks } from "../src/core/server/sv_phys.ts";
+import { SV_User_TestHooks } from "../src/core/server/sv_user.ts";
 import { host_state, host_timing } from "../src/core/host_state.ts";
 import { qcvm } from "../src/core/progs_state.ts";
 

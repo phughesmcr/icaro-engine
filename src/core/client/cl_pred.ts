@@ -1,3 +1,4 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: QuakeWorld/client/cl_pred.c
 // Client-side prediction for smooth movement with low server tick rates
 
@@ -19,9 +20,9 @@ import {
   PM_NQ_CheckGround,
   pmove,
   Pmove_Init,
-} from "./pmove.js";
+} from "./pmove.ts";
 import { CONTENTS_EMPTY } from "../bspfile.ts";
-import { cl, cl_entities, packet_entities_t } from "./client.js";
+import { cl, cl_entities, packet_entities_t } from "./client.ts";
 import { STAT_HEALTH } from "../engine_defs.ts";
 import {
   PF_FLY,
@@ -36,8 +37,8 @@ import { host_timing } from "../host_state.ts";
 import { cl_state } from "./cl_state.ts";
 
 // Not in C: CL_QuantizeAngle and CL_MoveAngles belong with cl_input.c's
-// CL_SendMove (cl_input.js re-exports them). Prediction must use the same
-// angles, and they live here so this module needn't import cl_input.js,
+// CL_SendMove (cl_input.ts re-exports them). Prediction must use the same
+// angles, and they live here so this module needn't import cl_input.ts,
 // which imports it.
 
 const _xrAimAngles = new Float32Array(3);
@@ -72,7 +73,7 @@ export const cl_pushlatency = new cvar_t("pushlatency", "-999");
 export const cl_solid_players = new cvar_t("cl_solid_players", "1");
 export const cl_predict_players = new cvar_t("cl_predict_players", "1");
 // 1 = predict with pmove's NetQuake-physics mode, which mirrors what the
-// server runs (sv_user.js / sv_phys.js). 0 = original QuakeWorld pmove.
+// server runs (sv_user.ts / sv_phys.ts). 0 = original QuakeWorld pmove.
 export const cl_nqpmove = new cvar_t("cl_nqpmove", "1");
 
 // Player flags from QuakeWorld protocol
@@ -134,7 +135,7 @@ export class player_state_t {
     this.oldbuttons = 0;
     this.waterjumptime = 0;
     this.weaponframe = 0;
-    // NetQuake-physics edict state (see pmove.js PM_NQ_PlayerMove)
+    // NetQuake-physics edict state (see pmove.ts PM_NQ_PlayerMove)
     this.waterlevel = -1; // -1 = unknown, recomputed from origin
     this.watertype = CONTENTS_EMPTY;
     this.roll = 0;
@@ -682,7 +683,7 @@ function CL_SetPhysentsWorld() {
  *
  * QW guesses from the model (hull 1 has a non-zero headnode) because its
  * server never sets U_SOLID. Here the server sends each entity's solidity
- * with PE_SOLID (sv_main.js SV_SetStateSolid): PS_BSP for SOLID_BSP brush
+ * with PE_SOLID (sv_main.ts SV_SetStateSolid): PS_BSP for SOLID_BSP brush
  * entities, which collide with the model's hulls as in QW, and PS_BOX with
  * the entity's v.mins/v.maxs for SOLID_BBOX and SOLID_SLIDEBOX (monsters,
  * exploding boxes). Corpses are SOLID_NOT, so they are not sent as solid.
@@ -1263,7 +1264,7 @@ export function CL_InitPrediction() {
   Cvar_RegisterVariable(cl_solid_players);
   Cvar_RegisterVariable(cl_predict_players);
   Cvar_RegisterVariable(cl_nqpmove);
-  // SERVER_OK: sv_main.js SV_WriteMovevars, every signon (prediction)
+  // SERVER_OK: sv_main.ts SV_WriteMovevars, every signon (prediction)
   Cmd_AddCommand("_movevars", CL_Movevars_f, SERVER_OK);
   Pmove_Init();
 }

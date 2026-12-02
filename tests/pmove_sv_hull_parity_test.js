@@ -1,5 +1,5 @@
-// PM_RecursiveHullCheck (client, pmove.js) and SV_RecursiveHullCheck
-// (server, world.js) must trace the same: chase.js uses the PM walk where
+// PM_RecursiveHullCheck (client, pmove.ts) and SV_RecursiveHullCheck
+// (server, world.ts) must trace the same: chase.ts uses the PM walk where
 // chase.c used the SV one. The random hulls only have in-range nodes, so the
 // one known difference (SV Sys_Errors on a bad node, PM logs and goes on) is
 // not exercised.
@@ -9,10 +9,10 @@ import {
   CONTENTS_SOLID,
   CONTENTS_WATER,
 } from "../src/core/bspfile.ts";
-import { PM_RecursiveHullCheck, pmtrace_t } from "../src/core/client/pmove.js";
+import { PM_RecursiveHullCheck, pmtrace_t } from "../src/core/client/pmove.ts";
 
 const { SV_RecursiveHullCheck, trace_t } = await import(
-  "../src/core/server/world.js"
+  "../src/core/server/world.ts"
 );
 
 // same generator as tests/pmove_flat_hull_test.js
@@ -75,7 +75,7 @@ Deno.test("PM_RecursiveHullCheck matches SV_RecursiveHullCheck on random hulls",
         p1[k] = (rnd() - 0.5) * 600;
         p2[k] = (rnd() - 0.5) * 600;
       }
-      // chase.js starts with allsolid false, SV_Move with allsolid true
+      // chase.ts starts with allsolid false, SV_Move with allsolid true
       for (const start_allsolid of [false, true]) {
         reset(pm, start_allsolid, p2);
         reset(sv, start_allsolid, p2);

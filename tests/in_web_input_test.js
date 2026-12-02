@@ -8,7 +8,7 @@ await import("../src/render/gl_rsurf.js");
 
 const cmd = await import("../src/core/cmd.ts");
 const keys = await import("../src/core/keys.ts");
-const cl_input = await import("../src/core/client/cl_input.js");
+const cl_input = await import("../src/core/client/cl_input.ts");
 const input = await import("../src/platform/browser/in_web.js");
 const touch = await import("../src/platform/browser/touch.js");
 const webxr = await import("../src/platform/browser/webxr.js");
@@ -1550,7 +1550,7 @@ Deno.test("IN-5: every numpad code maps as WinQuake scantokey does", () => {
 
 await import("../src/core/host.ts");
 const cvarModule = await import("../src/core/cvar.ts");
-const client = await import("../src/core/client/client.js");
+const client = await import("../src/core/client/client.ts");
 
 function deferred() {
   let resolve, reject;
@@ -2552,7 +2552,7 @@ Deno.test("IN: browser Back sends Escape once the guard is armed, and keeps the 
         assertEqual(key_state.key_dest, keys.key_game, "Back sends Escape");
         assertEqual(h.index, 2, "and returns to the guard entry");
 
-        // cl_main.js / menu.js write the room into the current entry
+        // cl_main.ts / menu.js write the room into the current entry
         h.replaceState(null, "", "index.html?room=abc");
         back();
         assertEqual(
@@ -2638,7 +2638,7 @@ Deno.test("IN: browser Back sends Escape once the guard is armed, and keeps the 
 });
 
 Deno.test("IN-4: touch joystick run speed in IN_Move", async () => {
-  const { movevars } = await import("../src/core/client/pmove.js");
+  const { movevars } = await import("../src/core/client/pmove.ts");
   const oldFwd = cl_input.cl_forwardspeed.value;
 
   withFakeDom(() => {
@@ -2716,8 +2716,8 @@ Deno.test("IN-4: touch joystick run speed in IN_Move", async () => {
 });
 
 Deno.test("IN-2: gamepad stick input hides the touch overlay until the next touch", async () => {
-  const { cls } = await import("../src/core/client/client.js");
-  const { ca_connected } = await import("../src/core/client/client.js");
+  const { cls } = await import("../src/core/client/client.ts");
+  const { ca_connected } = await import("../src/core/client/client.ts");
   const oldDest = key_state.key_dest;
   const oldState = cls.state;
   const oldDemo = cls.demoplayback;
@@ -2823,7 +2823,7 @@ Deno.test("IN-2: gamepad stick input hides the touch overlay until the next touc
 });
 
 Deno.test("IN: hiding the page opens the menu in single player only", async () => {
-  const { cls, ca_connected } = await import("../src/core/client/client.js");
+  const { cls, ca_connected } = await import("../src/core/client/client.ts");
   const { sv, svs } = await import("../src/core/server/server.ts");
   const oldDest = key_state.key_dest;
   const oldState = cls.state;
@@ -3007,7 +3007,7 @@ Deno.test("QuakeSpasm: the mouse back and forward buttons are MOUSE4 and MOUSE5"
 });
 
 Deno.test("QuakeSpasm: in game, pad buttons send the controller keys while they are bound", async () => {
-  const { cls, ca_connected } = await import("../src/core/client/client.js");
+  const { cls, ca_connected } = await import("../src/core/client/client.ts");
   const { Cvar_Set } = await import("../src/core/cvar.ts");
   const oldDest = key_state.key_dest;
   const oldState = cls.state;

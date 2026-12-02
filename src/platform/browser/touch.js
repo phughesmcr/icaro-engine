@@ -211,7 +211,7 @@ const holdButtons = [];
 // Tap buttons send a console command
 const tapButtons = [];
 
-// getButton returns the kbutton: cl_input.js is part of an import cycle with
+// getButton returns the kbutton: cl_input.ts is part of an import cycle with
 // this module, so its exports can't be read while this module loads
 function makeHoldButton(id, label, getButton, color) {
   const b = {

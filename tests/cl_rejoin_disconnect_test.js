@@ -1,6 +1,6 @@
-// A disconnect while a reconnect's connect is in flight (cl_reconnect.js): the
+// A disconnect while a reconnect's connect is in flight (cl_reconnect.ts): the
 // socket that arrives afterwards is closed, not adopted. Runs the real
-// CL_EstablishConnection (cl_main.js) over a WebSocket driver whose Connect
+// CL_EstablishConnection (cl_main.ts) over a WebSocket driver whose Connect
 // settles when the test says.
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
@@ -18,14 +18,14 @@ const { NET_RegisterBrowserTransports } = await import(
   "../src/app/net_browser.js"
 );
 NET_RegisterBrowserTransports();
-const clr = await import("../src/core/client/cl_reconnect.js");
+const clr = await import("../src/core/client/cl_reconnect.ts");
 const { WS_Connect } = await import("../src/platform/browser/net_websocket.js");
 const { svs } = await import("../src/core/server/server.ts");
 const { cls, ca_connected, ca_disconnected } = await import(
-  "../src/core/client/client.js"
+  "../src/core/client/client.ts"
 );
 const { CL_Disconnect, CL_Disconnect_f, CL_EstablishConnection } = await import(
-  "../src/core/client/cl_main.js"
+  "../src/core/client/cl_main.ts"
 );
 const { TC_BindClientHost } = await import("./client_host_bind.js");
 // Host_Connect_f reaches the client through the ClientHost Host_Init installs

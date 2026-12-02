@@ -6,7 +6,7 @@
 import * as common from "../src/core/common.ts";
 import { Cvar_Set, Cvar_VariableString } from "../src/core/cvar.ts";
 import { COM_AddPack } from "../src/core/pak.ts";
-import { PR_InitBuiltins } from "../src/core/server/pr_cmds.js";
+import { PR_InitBuiltins } from "../src/core/server/pr_cmds.ts";
 import { OFS_PARM0 } from "../src/core/pr_comp.ts";
 import {
   PR_AppendString,

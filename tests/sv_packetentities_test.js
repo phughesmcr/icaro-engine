@@ -50,7 +50,7 @@ import {
   SV_EmitPacketEntities,
   SV_SetStateSolid,
   SV_WritePlayersToClient,
-} from "../src/core/server/sv_main.js";
+} from "../src/core/server/sv_main.ts";
 import { server_context } from "../src/core/server_context.ts";
 
 function assert(cond, message) {
@@ -91,7 +91,7 @@ function fillPacket(p, numbers, seed) {
   }
 }
 
-// Mirror of cl_parse.js CL_ParsePacketEntities / CL_ParseDelta
+// Mirror of cl_parse.ts CL_ParsePacketEntities / CL_ParseDelta
 function decode(msg, oldp, baselines) {
   let pos = 0;
   const byte = () => msg.data[pos++];

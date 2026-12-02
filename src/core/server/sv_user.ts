@@ -1,3 +1,4 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/sv_user.c -- server code for moving users
 
 import { Sys_Printf } from "../../platform/sys.ts";
@@ -57,7 +58,7 @@ import {
   SV_Move,
   sv_stopspeed,
   svs,
-} from "./sv_phys.js";
+} from "./sv_phys.ts";
 import { host_state, host_timing } from "../host_state.ts";
 import { key_state } from "../key_state.ts";
 import { msg_state } from "../msg_state.ts";

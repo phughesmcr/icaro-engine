@@ -8,7 +8,7 @@ globalThis.window = { devicePixelRatio: 1 }; // gl_draw.ts sizes the virtual scr
 const cmd = await import("../src/core/cmd.ts");
 const keys = await import("../src/core/keys.ts");
 const con = await import("../src/core/console.ts");
-const scr = await import("../src/core/client/gl_screen.js");
+const scr = await import("../src/core/client/gl_screen.ts");
 const draw = await import("../src/core/gl_draw.ts");
 
 function assertEqual(actual, expected, message) {

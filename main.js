@@ -13,7 +13,7 @@ import {
   host_maxfps,
   Host_SetConfigDoneCallback,
 } from "./src/core/host.ts";
-import { CL_Host_Register } from "./src/core/client/cl_host.js";
+import { CL_Host_Register } from "./src/core/client/cl_host.ts";
 import { quakeGame } from "./src/games/quake/game.js";
 import { quakeClientGame } from "./src/games/quake/cl_game.js";
 import { HostGuard_Create } from "./src/app/host_guard.js";
@@ -32,7 +32,7 @@ import {
 import { Cbuf_AddText } from "./src/core/cmd.ts";
 import { NET_LobbyJoinURL, NET_LobbyServer } from "./src/core/net_main.ts";
 import { NET_RegisterBrowserTransports } from "./src/app/net_browser.js";
-import { ca_connected, cl, cls } from "./src/core/client/client.js";
+import { ca_connected, cl, cls } from "./src/core/client/client.ts";
 import { sv } from "./src/core/server/server.ts";
 import { R_CreateBrowserRenderer } from "./src/app/render_browser.js";
 import {

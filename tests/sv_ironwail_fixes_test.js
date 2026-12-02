@@ -31,13 +31,13 @@ import {
   SV_StartSound,
   SV_WriteEntitiesToClient,
   SV_WritePlayersToClient,
-} from "../src/core/server/sv_main.js";
+} from "../src/core/server/sv_main.ts";
 import {
   SV_ClearWorld,
   SV_HullForEntity,
   SV_LinkEdict,
-} from "../src/core/server/world.js";
-import { SV_PushMove, SV_PushRotate } from "../src/core/server/sv_phys.js";
+} from "../src/core/server/world.ts";
+import { SV_PushMove, SV_PushRotate } from "../src/core/server/sv_phys.ts";
 import { SV_TestState } from "./sv_test_state.js";
 import { MAX_EDICTS } from "../src/games/quake/quakedef.js";
 import {

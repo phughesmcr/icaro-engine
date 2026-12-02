@@ -439,7 +439,7 @@ function requestFullscreen() {
 // on the marked entry: we press Escape (menu in game, back a level in menus,
 // as the gamepad's B/Back buttons do) and go forward to the guard again.
 // history.forward() restores the guard entry as it was, including any room
-// URL that replaceState wrote into it (cl_main.js, menu.js). Its own popstate
+// URL that replaceState wrote into it (cl_main.ts, menu.js). Its own popstate
 // carries no marker and is ignored.
 //
 // Two marked entries sit under the guard, so a second Back that arrives before

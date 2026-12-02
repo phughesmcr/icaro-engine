@@ -6,7 +6,7 @@ const cmd = await import("../src/core/cmd.ts");
 const sound = await import("../src/core/sound.ts");
 const snd_dma = await import("../src/core/snd_dma.ts");
 const pak = await import("../src/core/pak.ts");
-const { cl } = await import("../src/core/client/client.js");
+const { cl } = await import("../src/core/client/client.ts");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

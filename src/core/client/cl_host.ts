@@ -1,3 +1,4 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Client half of WinQuake/host.c and host_cmd.c (step 6, S2/S3).
 // Makes the ClientHost (client_host.ts): the client init, frame, shutdown and
 // command calls host.ts, host_cmd.ts and cmd.ts make, which the entry point
@@ -25,7 +26,7 @@ import {
   NET_QueryRooms,
   NET_RoomURL,
 } from "../net_main.ts";
-import { cl, cls, SIGNONS } from "./client.js";
+import { cl, cls, SIGNONS } from "./client.ts";
 import {
   cl_color,
   CL_DecayLights,
@@ -36,11 +37,11 @@ import {
   CL_NextDemo,
   CL_ReadFromServer,
   CL_SendCmd,
-} from "./cl_main.js";
-import { CL_AccumulateCmd } from "./cl_input.js";
-import { CL_StopPlayback } from "./cl_demo.js";
-import { V_Init } from "./view.js";
-import { Chase_Init } from "./chase.js";
+} from "./cl_main.ts";
+import { CL_AccumulateCmd } from "./cl_input.ts";
+import { CL_StopPlayback } from "./cl_demo.ts";
+import { V_Init } from "./view.ts";
+import { Chase_Init } from "./chase.ts";
 import {
   S_Init,
   S_LocalSound,
@@ -71,11 +72,11 @@ import {
   SCR_EndLoadingPlaque,
   SCR_Init,
   SCR_UpdateScreen,
-} from "./gl_screen.js";
+} from "./gl_screen.ts";
 import { R_Efrag_SetExternals } from "../gl_refrag.ts";
 import { Fog_Init } from "../gl_fog.ts";
 import { vec3_origin, VectorCopy } from "../mathlib.ts";
-import { cl_frame, cl_listener, cl_world } from "./cl_frame.js";
+import { cl_frame, cl_listener, cl_world } from "./cl_frame.ts";
 import { cl_state } from "./cl_state.ts";
 import { com_args_state } from "../com_args_state.ts";
 import { game_client_state } from "../game_client.ts";

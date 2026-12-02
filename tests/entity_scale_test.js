@@ -29,13 +29,13 @@ const {
   svc_spawnstatic,
   svc_version,
 } = await import("../src/games/quake/protocol.js");
-const client = await import("../src/core/client/client.js");
+const client = await import("../src/core/client/client.ts");
 const { cl, cls, cl_static_entities, SIGNONS } = client;
 const render = await import("../src/core/render.ts");
 const { CL_EntityScale, CL_ParseServerMessage, CL_SetProtocol, cl_icaro } =
-  await import("../src/core/client/cl_parse.js");
+  await import("../src/core/client/cl_parse.ts");
 const { CL_GetEntityFrame, CL_ResetPrediction } = await import(
-  "../src/core/client/cl_pred.js"
+  "../src/core/client/cl_pred.ts"
 );
 const { PR_AllocEdicts, pr_extfields } = await import(
   "../src/core/pr_edict.ts"
@@ -48,7 +48,7 @@ const {
   SV_WriteEntitiesToClient,
   SV_WritePlayersToClient,
   SV_WriteStaticScale,
-} = await import("../src/core/server/sv_main.js");
+} = await import("../src/core/server/sv_main.ts");
 const { quakeGame } = await import("../src/games/quake/game.js");
 
 function assertEqual(actual, expected, message) {

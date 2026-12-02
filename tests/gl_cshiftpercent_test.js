@@ -5,10 +5,10 @@
 await import("../src/render/gl_rsurf.js");
 
 const { V_CalcBlend, V_Init, v_blend } = await import(
-  "../src/core/client/view.js"
+  "../src/core/client/view.ts"
 );
 const { cl, CSHIFT_CONTENTS, CSHIFT_DAMAGE, NUM_CSHIFTS } = await import(
-  "../src/core/client/client.js"
+  "../src/core/client/client.ts"
 );
 const { Cvar_SetValue, Cvar_FindVar } = await import("../src/core/cvar.ts");
 

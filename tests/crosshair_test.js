@@ -6,11 +6,11 @@ await import("../src/render/gl_rsurf.js");
 globalThis.window = { devicePixelRatio: 1 }; // gl_draw.ts sizes the virtual screen from it
 
 const draw = await import("../src/core/gl_draw.ts");
-const scr = await import("../src/core/client/gl_screen.js");
-const view = await import("../src/core/client/view.js");
+const scr = await import("../src/core/client/gl_screen.ts");
+const view = await import("../src/core/client/view.ts");
 const cvar = await import("../src/core/cvar.ts");
 const sbar = await import("../src/games/quake/sbar.js");
-const client = await import("../src/core/client/client.js");
+const client = await import("../src/core/client/client.ts");
 const { r_refdef } = await import("../src/core/render.ts");
 import { TC_BindClient, TC_Set } from "./client_bind.js";
 
@@ -46,7 +46,7 @@ for (const v of [view.crosshair, view.cl_crossx, view.cl_crossy]) {
   if (cvar.Cvar_FindVar(v.name) === null) cvar.Cvar_RegisterVariable(v);
 }
 
-// Draws the crosshair with these fields of client.js's cl and cls
+// Draws the crosshair with these fields of client.ts's cl and cls
 function crosshairAt(cl, cls) {
   const restoreCl = TC_Set(client.cl, cl);
   const restoreCls = TC_Set(client.cls, cls);

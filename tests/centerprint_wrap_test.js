@@ -5,7 +5,7 @@
 
 const common = await import("../src/core/common.ts");
 const draw = await import("../src/core/gl_draw.ts");
-const scr = await import("../src/core/client/gl_screen.js");
+const scr = await import("../src/core/client/gl_screen.ts");
 import { TC_StateTest } from "./client_bind.js";
 
 globalThis.window ??= { devicePixelRatio: 1 }; // gl_draw.ts sizes the UI from it

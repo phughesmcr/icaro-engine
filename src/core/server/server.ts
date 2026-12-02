@@ -13,7 +13,7 @@ import { sizebuf_t } from "../common.ts";
 import type { edict_t } from "../progs.ts";
 import type { model_t } from "../mod_types.ts";
 import type { qsocket_t } from "../net.ts";
-import "./progdefs.js"; // the QuakeC field layout (pr_profile)
+import "./progdefs.ts"; // the QuakeC field layout (pr_profile)
 import { server_context } from "../server_context.ts";
 import { cvar_t } from "../cvar.ts";
 import { SERVER_OK } from "../../platform/trust.ts";

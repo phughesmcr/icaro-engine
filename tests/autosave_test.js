@@ -8,7 +8,7 @@ import {
   headless_map,
   headless_wait_signon,
 } from "../server/headless_host.js";
-import { ca_connected, cl, cls } from "../src/core/client/client.js";
+import { ca_connected, cl, cls } from "../src/core/client/client.ts";
 import { sv, svs } from "../src/core/server/server.ts";
 import { Cbuf_AddText } from "../src/core/cmd.ts";
 import { Cvar_FindVar, Cvar_SetValue } from "../src/core/cvar.ts";

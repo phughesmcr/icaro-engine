@@ -25,14 +25,14 @@ const { R_BBoxColor, R_ShowTrisMode } = await import(
 const { R_GammaCorrect, R_PostprocessOwnsBlend } = await import(
   "../src/render/gl_gamma.js"
 );
-await import("../src/core/client/view.js");
+await import("../src/core/client/view.ts");
 const { gl_polyblend } = await import("../src/render/glquake.js");
 const { mod_alias, mod_brush, mod_sprite } = await import(
   "../src/core/mod_types.ts"
 );
-await import("../src/core/server/sv_main.js");
+await import("../src/core/server/sv_main.ts");
 await import(
-  "../src/core/server/sv_phys.js"
+  "../src/core/server/sv_phys.ts"
 );
 // The renderer reads the blend, gamma and contrast from the bound frame
 const { TR_BindClient, cl_frame } = await import("./render_bind.js");

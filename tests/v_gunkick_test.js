@@ -6,12 +6,12 @@ import { msg_state } from "../src/core/msg_state.ts";
 await import("../src/render/gl_rsurf.js");
 
 const { V_AddPunchAngles, V_UpdatePunchAngles, V_ResetPunchAngles, v_gunkick } =
-  await import("../src/core/client/view.js");
-const { cl } = await import("../src/core/client/client.js");
+  await import("../src/core/client/view.ts");
+const { cl } = await import("../src/core/client/client.ts");
 const { Cvar_RegisterVariable, Cvar_SetValue } = await import(
   "../src/core/cvar.ts"
 );
-const { CL_ParseClientdata } = await import("../src/core/client/cl_parse.js");
+const { CL_ParseClientdata } = await import("../src/core/client/cl_parse.ts");
 const net = await import("../src/core/net.ts");
 const common = await import("../src/core/common.ts");
 const { SU_PUNCH1 } = await import("../src/games/quake/protocol.js");

@@ -729,7 +729,7 @@ export function Draw_TransPicTranslate(x, y, pic, translation) {
  * FitzQuake/Ironwail (johnfitz): the console background's alpha, 1 while the
  * console is forced up. Deviation: Ironwail defaults it to 0.5; the default
  * here, -1 (any value below 0), keeps id's fade by console height, which no
- * single alpha reproduces. Registered in gl_screen.js SCR_Init.
+ * single alpha reproduces. Registered in gl_screen.ts SCR_Init.
  */
 export const scr_conalpha = {
   name: "scr_conalpha",

@@ -9,7 +9,7 @@ import {
   sv as server_sv,
   svs as server_svs,
 } from "../src/core/server/server.ts";
-import { sv_freezenonclients, SV_Physics } from "../src/core/server/sv_phys.js";
+import { sv_freezenonclients, SV_Physics } from "../src/core/server/sv_phys.ts";
 import { SV_TestState } from "./sv_test_state.js";
 import { qcvm } from "../src/core/progs_state.ts";
 import { server_context } from "../src/core/server_context.ts";

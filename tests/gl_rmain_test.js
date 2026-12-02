@@ -4,10 +4,10 @@ await import("../src/render/gl_rsurf.js");
 
 const gl_rmain = await import("../src/render/gl_rmain.js");
 const glquake = await import("../src/render/glquake.js");
-const chase = await import("../src/core/client/chase.js");
+const chase = await import("../src/core/client/chase.ts");
 const cvar = await import("../src/core/cvar.ts");
-const { cl } = await import("../src/core/client/client.js");
-const view = await import("../src/core/client/view.js");
+const { cl } = await import("../src/core/client/client.ts");
+const view = await import("../src/core/client/view.ts");
 const { TR_BindClient, cl_frame } = await import("./render_bind.js");
 const { game_client_state } = await import("../src/core/game_client.ts");
 const { createQuakeClient } = await import("../src/games/quake/cl_game.js");

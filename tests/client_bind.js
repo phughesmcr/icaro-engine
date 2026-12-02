@@ -2,7 +2,7 @@
 // (docs/engine-interfaces.md 2.7): make Quake's GameClient with the services
 // a test needs and install it, with Quake's temp entities and profile id,
 // where the engine calls them. Before the GameClient, tests handed menu.js, sbar.js and
-// gl_screen.js their engine state through M_SetExternals, Sbar_SetExternals
+// gl_screen.ts their engine state through M_SetExternals, Sbar_SetExternals
 // and SCR_SetExternals; they now set that state (cl, cls, sv, host_timing)
 // directly, with TC_Set.
 
@@ -13,7 +13,7 @@ import {
 } from "../src/games/quake/cl_game.js";
 import { quakeTempEntities } from "../src/games/quake/cl_tent.js";
 import { qc_services } from "../src/games/quake/qc_services.ts";
-import { cl, cls } from "../src/core/client/client.js";
+import { cl, cls } from "../src/core/client/client.ts";
 import { sv } from "../src/core/server/server.ts";
 import { host_timing } from "../src/core/host_state.ts";
 import { cl_state } from "../src/core/client/cl_state.ts";
@@ -50,7 +50,7 @@ export function TC_Set(obj, fields) {
 const saved = [];
 
 /**
- * Sets fields of client.js's cl and cls, server.ts's sv and host_timing
+ * Sets fields of client.ts's cl and cls, server.ts's sv and host_timing
  * (`{ cl: {...}, cls: {...}, sv: {...}, host_timing: {...} }`), as the
  * removed setters' cl, cls, sv and realtime_get members did, until
  * TC_RestoreState.
@@ -79,11 +79,11 @@ export function TC_RestoreState() {
 }
 
 /**
- * Loads cl_main.js (it registers the input port) and gives cl_state the
+ * Loads cl_main.ts (it registers the input port) and gives cl_state the
  * cl_main.c calls CL_Init would, for tests that run no Host_Init.
  */
 export async function TC_InitClMain() {
-  const m = await import("../src/core/client/cl_main.js");
+  const m = await import("../src/core/client/cl_main.ts");
   cl_state.CL_Disconnect = m.CL_Disconnect;
   cl_state.CL_ClearState = m.CL_ClearState;
   cl_state.CL_SignonReply = m.CL_SignonReply;

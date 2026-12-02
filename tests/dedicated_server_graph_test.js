@@ -118,8 +118,8 @@ Deno.test("the dedicated server's import graph has no client module", () => {
     const f of [
       "src/core/host.ts",
       "src/core/host_cmd.ts",
-      "src/core/server/sv_main.js",
-      "src/core/server/world.js",
+      "src/core/server/sv_main.ts",
+      "src/core/server/world.ts",
       "src/games/quake/game.js",
     ]
   ) {
@@ -155,20 +155,20 @@ Deno.test("the dedicated server graph check catches an injected client import", 
     // a static import in the entry point
     [
       "server/game_server.js",
-      'import { cls } from "../src/core/client/client.js";',
-      "server/game_server.js -> src/core/client/client.js",
+      'import { cls } from "../src/core/client/client.ts";',
+      "server/game_server.js -> src/core/client/client.ts",
     ],
     // a dynamic import() in the entry point
     [
       "server/game_server.js",
-      'const m = await import("../src/core/client/cl_main.js");',
-      "server/game_server.js -> src/core/client/cl_main.js",
+      'const m = await import("../src/core/client/cl_main.ts");',
+      "server/game_server.js -> src/core/client/cl_main.ts",
     ],
     // a dynamic import() deep in the host, reached through the walk
     [
       "src/core/host.ts",
-      'export const v = () => import("./client/view.js");',
-      "src/core/host.ts -> src/core/client/view.js",
+      'export const v = () => import("./client/view.ts");',
+      "src/core/host.ts -> src/core/client/view.ts",
     ],
   ];
   for (const [file, extra, tail] of controls) {

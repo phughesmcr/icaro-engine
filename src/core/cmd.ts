@@ -65,7 +65,7 @@ let cmd_wait = false;
 // Cbuf_Execute carries the mark to every ';'-separated command of the line,
 // and Cmd_ExecuteString runs a marked command only if Cmd_ServerMayRun
 // allows it (the SERVER_OK flag). Text from the player's own local server is
-// not marked and runs as in C (cl_parse.js CL_ParseStuffText decides). The
+// not marked and runs as in C (cl_parse.ts CL_ParseStuffText decides). The
 // byte is whitespace to COM_Parse, so a stray one changes no tokens.
 const CMD_SERVER_MARK = 0x01;
 
@@ -94,7 +94,7 @@ const cmd_by_lower = new Map();
 
 /**
  * Web-only: the names of the commands registered with CLIENT_OK (read-only;
- * sv_user.js SV_ClientCommandAllowed matches them as prefixes)
+ * sv_user.ts SV_ClientCommandAllowed matches them as prefixes)
  */
 export function Cmd_ClientNames() {
   return cmd_client_names;

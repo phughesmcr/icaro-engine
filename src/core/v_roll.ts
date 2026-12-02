@@ -1,7 +1,7 @@
 // @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/view.c (V_CalcRoll, cl_rollspeed, cl_rollangle)
-// Shared by the client view and server player movement (sv_user.js) so the
-// dedicated server does not import view.js or the renderer.
+// Shared by the client view and server player movement (sv_user.ts) so the
+// dedicated server does not import view.ts or the renderer.
 
 import { URL_SAFE } from "../platform/trust.ts";
 import { cvar_t } from "./cvar.ts";

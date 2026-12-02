@@ -209,7 +209,7 @@ export function R_Init() {
 
   const particleTex = R_InitParticleTexture();
 
-  // Fog_Init (Ironwail gl_rmisc.c R_Init) moved to the client (cl_host.js
+  // Fog_Init (Ironwail gl_rmisc.c R_Init) moved to the client (cl_host.ts
   // initClient): fog is client state the frame carries, and the headless
   // host, which has no renderer, still parses svc_fog and the fog command.
   Sky_Init(); // johnfitz

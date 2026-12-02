@@ -7,7 +7,7 @@ await import("../src/render/gl_rsurf.js");
 globalThis.window = { devicePixelRatio: 1 }; // gl_draw.ts sizes the virtual screen from it
 
 const sbar = await import("../src/games/quake/sbar.js");
-const { cl } = await import("../src/core/client/client.js");
+const { cl } = await import("../src/core/client/client.ts");
 import { TC_BindClient, TC_StateTest } from "./client_bind.js";
 const host = await import("../src/core/host.ts");
 const { Draw_GetVirtualWidth, Draw_GetVirtualHeight } = await import(

@@ -1,12 +1,12 @@
 // Bootstrap the client renderer graph in its established safe import order.
 await import("../src/render/gl_rsurf.js");
 
-const { CL_ClearState } = await import("../src/core/client/cl_main.js");
+const { CL_ClearState } = await import("../src/core/client/cl_main.ts");
 const { Mod_FindName, mod_brush, mod_alias } = await import(
   "../src/core/gl_model.ts"
 );
 const { sv } = await import("../src/core/server/server.ts");
-const { cls } = await import("../src/core/client/client.js");
+const { cls } = await import("../src/core/client/client.ts");
 const { TC_BindClientHost } = await import("./client_host_bind.js");
 
 function assertEqual(actual, expected, message) {

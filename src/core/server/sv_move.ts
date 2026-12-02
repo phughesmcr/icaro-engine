@@ -21,12 +21,12 @@ import {
   sv,
   SV_LinkEdict,
   SV_PointContents,
-} from "./sv_phys.js";
-import { SV_MoveInto, trace_t } from "./world.js";
+} from "./sv_phys.ts";
+import { SV_MoveInto, trace_t } from "./world.ts";
 import { G_FLOAT, G_FLOAT_SET } from "../progs.ts";
 import { server_context } from "../server_context.ts";
 import type { edict_t } from "../progs.ts";
-import type { globalvars_t } from "./progdefs.js";
+import type { globalvars_t } from "./progdefs.ts";
 import { qcvm } from "../progs_state.ts";
 
 const STEPSIZE = 18;
@@ -40,7 +40,7 @@ const _checkbottom_start = new Float32Array(3);
 const _checkbottom_stop = new Float32Array(3);
 
 // Scratch traces for SV_CheckBottom and SV_movestep (Golden Rule #4), made on
-// first use (from when this module could load before world.js). Each use
+// first use (from when this module could load before world.ts). Each use
 // finishes with its trace before its next SV_Move and before anything that
 // can run QuakeC ( SV_LinkEdict, a touch function ), so one trace_t each is
 // enough. SV_movestep reads its trace after calling SV_CheckBottom, hence two.
@@ -314,7 +314,7 @@ export function SV_StepDirection(ent: edict_t, yaw: number, dist: number) {
   const oldorigin = _stepdir_oldorigin;
 
   ent.v.ideal_yaw = yaw;
-  server_context.PF_changeyaw(); // pr_cmds.js
+  server_context.PF_changeyaw(); // pr_cmds.ts
 
   const yawRad = yaw * M_PI * 2 / 360;
   move[0] = Math.cos(yawRad) * dist;

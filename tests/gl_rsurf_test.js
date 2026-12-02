@@ -5,7 +5,7 @@ import { r_state } from "../src/render/r_state.ts";
 const gl_rsurf = await import("../src/render/gl_rsurf.js");
 
 const gl_rmain = await import("../src/render/gl_rmain.js");
-const { cl } = await import("../src/core/client/client.js");
+const { cl } = await import("../src/core/client/client.ts");
 const gl_materials = await import("../src/render/gl_materials.ts");
 const THREE = await import("three");
 const { SURF_DRAWWATER } = await import("../src/core/gl_model.ts");

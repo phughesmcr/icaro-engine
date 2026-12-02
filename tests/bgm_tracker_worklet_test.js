@@ -11,7 +11,7 @@ import { BGM_CreateTrackerProcessorClass } from "../src/platform/browser/bgm_tra
 import * as cmd from "../src/core/cmd.ts";
 import * as pak from "../src/core/pak.ts";
 import * as snd_dma from "../src/core/snd_dma.ts";
-import { cl } from "../src/core/client/client.js";
+import { cl } from "../src/core/client/client.ts";
 
 function assert(cond, msg) {
   if (!cond) throw new Error(msg);

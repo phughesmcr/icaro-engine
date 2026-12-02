@@ -31,7 +31,7 @@ const {
 const { RtcLobby, Lobby_DecodeFrame, Lobby_EncodeFrame } = await import(
   "../server/lobby_rtc.js"
 );
-const clr = await import("../src/core/client/cl_reconnect.js");
+const clr = await import("../src/core/client/cl_reconnect.ts");
 const keys = await import("../src/core/keys.ts");
 const { FakeRTCPeerConnection } = await import("./fake_webrtc.js");
 const { createFakeWebSocketPair, OPEN } = await import("./fake_websocket.js");
@@ -277,7 +277,7 @@ async function hostAndJoin() {
   return { room, address, sock, serverSock };
 }
 
-// The reconnect controller (src/cl_reconnect.js) with a connect that runs the
+// The reconnect controller (src/cl_reconnect.ts) with a connect that runs the
 // driver quietly, as CL_EstablishConnection( host, true ) does, and timers the
 // test fires by hand
 function makeReconnect() {

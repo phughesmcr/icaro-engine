@@ -16,11 +16,11 @@ const host_cmd = await import("../src/core/host_cmd.ts");
 const { quakeGame } = await import("../src/games/quake/game.js");
 const pr_edict = await import("../src/core/pr_edict.ts");
 const progs = await import("../src/core/progs.ts");
-const sv_main = await import("../src/core/server/sv_main.js");
-const sv_phys = await import("../src/core/server/sv_phys.js");
+const sv_main = await import("../src/core/server/sv_main.ts");
+const sv_phys = await import("../src/core/server/sv_phys.ts");
 const gl_model = await import("../src/core/gl_model.ts");
 const server = await import("../src/core/server/server.ts");
-const client = await import("../src/core/client/client.js");
+const client = await import("../src/core/client/client.ts");
 const q = await import("../src/games/quake/quakedef.js");
 const consolejs = await import("../src/core/console.ts");
 

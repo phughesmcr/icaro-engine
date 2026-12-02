@@ -1,3 +1,4 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/chase.c -- chase camera code
 
 import { URL_SAFE } from "../../platform/trust.ts";
@@ -11,9 +12,9 @@ import {
   VectorMA,
   VectorSubtract,
 } from "../mathlib.ts";
-import { cl } from "./client.js";
+import { cl } from "./client.ts";
 import { r_refdef } from "../render.ts";
-import { PM_RecursiveHullCheck, pmtrace_t } from "./pmove.js";
+import { PM_RecursiveHullCheck, pmtrace_t } from "./pmove.ts";
 
 export const chase_back = new cvar_t(
   "chase_back",
@@ -48,7 +49,7 @@ const _chase_dest = new Float32Array(3);
 const _chase_stop = new Float32Array(3);
 
 // chase.c traces with SV_RecursiveHullCheck; the client has no server, so
-// this uses pmove.js's PM_RecursiveHullCheck, the same walk (QW pmovetst.c).
+// this uses pmove.ts's PM_RecursiveHullCheck, the same walk (QW pmovetst.c).
 // It differs only on a bad node number (SV calls Sys_Error, PM logs and
 // treats the node as empty) and lacks SV's "backup past 0" Con_DPrintf.
 const _chase_trace = new pmtrace_t();

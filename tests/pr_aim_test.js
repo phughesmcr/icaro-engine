@@ -1,5 +1,5 @@
 import { CONTENTS_EMPTY } from "../src/core/bspfile.ts";
-import { PR_InitBuiltins } from "../src/core/server/pr_cmds.js";
+import { PR_InitBuiltins } from "../src/core/server/pr_cmds.ts";
 import { OFS_PARM0, OFS_RETURN } from "../src/core/pr_comp.ts";
 import { PR_AllocEdicts } from "../src/core/pr_edict.ts";
 import "../src/core/progs.ts";
@@ -10,8 +10,8 @@ import {
   sv,
   teamplay,
 } from "../src/core/server/server.ts";
-import { sv_aim } from "../src/core/server/sv_main.js";
-import { SV_ClearWorld, SV_LinkEdict } from "../src/core/server/world.js";
+import { sv_aim } from "../src/core/server/sv_main.ts";
+import { SV_ClearWorld, SV_LinkEdict } from "../src/core/server/world.ts";
 import { qcvm } from "../src/core/progs_state.ts";
 import { server_context } from "../src/core/server_context.ts";
 

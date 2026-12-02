@@ -8,9 +8,9 @@ await import("../src/render/gl_rsurf.js");
 const { R_SetupAliasFrame, R_SetupEntityTransform, lerpdata_t } = await import(
   "../src/render/gl_mesh.js"
 );
-const { CL_RelinkEntities } = await import("../src/core/client/cl_main.js");
+const { CL_RelinkEntities } = await import("../src/core/client/cl_main.ts");
 const { cl, cls, cl_entities, entity_t } = await import(
-  "../src/core/client/client.js"
+  "../src/core/client/client.ts"
 );
 const { sv } = await import("../src/core/server/server.ts");
 const { PS_NOLERP, PS_BOX } = await import("../src/games/quake/protocol.js");
@@ -19,7 +19,7 @@ const {
   CL_SetValidSequence,
   CL_SetServerSequence,
   CL_GetEntityFrame,
-} = await import("../src/core/client/cl_pred.js");
+} = await import("../src/core/client/cl_pred.ts");
 const {
   r_lerpmodels,
   r_lerpmove,
@@ -166,7 +166,7 @@ Deno.test("LERP_RESETANIM, LERP_RESETANIM2 and model changes stop the blend", ()
     assertEq(ld.pose1, 1, "third frame lerps from pose1");
     assertNear(ld.blend, 0, "third frame lerps");
 
-    // a new model under the entity (view.js, cl_tent.js set e.model directly)
+    // a new model under the entity (view.ts, cl_tent.js set e.model directly)
     const hdr2 = makeHdr();
     frame(e, hdr2, 1, 11.0, ld);
     assertEq(ld.pose1, 1, "new model pose1");
@@ -502,9 +502,9 @@ Deno.test("CL_RelinkEntities (NQ) resets the lerp on teleport and removal", () =
   }));
 
 Deno.test("CL_EntityNum and CL_NoLerpMuzzleFlash set the reset flags", async () => {
-  const { CL_EntityNum } = await import("../src/core/client/cl_parse.js");
+  const { CL_EntityNum } = await import("../src/core/client/cl_parse.ts");
   const { CL_NoLerpMuzzleFlash } = await import(
-    "../src/core/client/cl_main.js"
+    "../src/core/client/cl_main.ts"
   );
   const old = saveClient();
   const oldView = cl.viewent.lerpflags;

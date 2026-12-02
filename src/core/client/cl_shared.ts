@@ -1,8 +1,9 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Not in C: the cl_main.c and cl_input.c cvars that the client's lower
-// modules (cl_input.js, cl_parse.js, view.js) use. In C they are extern'd in
+// modules (cl_input.ts, cl_parse.ts, view.ts) use. In C they are extern'd in
 // client.h. Here they live in this leaf, so those modules don't import
-// cl_main.js or cl_input.js, which import them: the client's modules form no
-// import cycle. cl_main.js and cl_input.js re-export them under their own
+// cl_main.ts or cl_input.ts, which import them: the client's modules form no
+// import cycle. cl_main.ts and cl_input.ts re-export them under their own
 // names; the cl_main.c functions those modules call are cl_state's.
 
 import { cvar_t } from "../cvar.ts";

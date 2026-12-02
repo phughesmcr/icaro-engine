@@ -1,3 +1,4 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/gl_screen.c -- GL screen management
 // Master for refresh, status bar, console, chat, notify, etc
 //
@@ -61,10 +62,10 @@ import {
   r_waterwarp,
 } from "../render.ts";
 import { S_StopAllSounds } from "../snd_dma.ts";
-import { cl, cls } from "./client.js";
-import { V_RenderView, V_UpdatePalette } from "./view.js";
+import { cl, cls } from "./client.ts";
+import { V_RenderView, V_UpdatePalette } from "./view.ts";
 import { game_client_state } from "../game_client.ts";
-import { cl_frame } from "./cl_frame.js";
+import { cl_frame } from "./cl_frame.ts";
 import { cl_state } from "./cl_state.ts";
 import { scr_state, scr_viewsize } from "./scr_state.ts";
 import { host_timing } from "../host_state.ts";

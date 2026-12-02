@@ -1,3 +1,4 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/sv_main.c -- server main program
 
 import { Sys_Error, Sys_Printf } from "../../platform/sys.ts";
@@ -41,7 +42,7 @@ import {
   R_SetDebugServerHooks,
   STAT_PING,
 } from "../engine_defs.ts";
-import "./progdefs.js";
+import "./progdefs.ts";
 import {
   CM_ANGLE1,
   CM_ANGLE2,
@@ -195,7 +196,7 @@ import {
   PR_GetString,
   PROG_TO_EDICT,
 } from "../progs.ts";
-import { SV_ClearWorld } from "./world.js";
+import { SV_ClearWorld } from "./world.ts";
 import {
   sv_accelerate,
   sv_edgefriction,
@@ -208,9 +209,9 @@ import {
   sv_nostep,
   SV_Physics,
   sv_stopspeed,
-} from "./sv_phys.js";
+} from "./sv_phys.ts";
 import { PR_ExecuteProgram } from "../pr_exec.ts";
-import { sv_altnoclip, SV_SetIdealPitch } from "./sv_user.js";
+import { sv_altnoclip, SV_SetIdealPitch } from "./sv_user.ts";
 import { host_state, host_timing } from "../host_state.ts";
 import { qcvm } from "../progs_state.ts";
 import { com_args_state } from "../com_args_state.ts";
@@ -255,7 +256,7 @@ export function SV_AllocFatPVS(worldmodel) {
   }
 }
 
-// sv_aim is only used in sv_main.js (not a physics cvar shared with sv_phys/sv_user)
+// sv_aim is only used in sv_main.ts (not a physics cvar shared with sv_phys/sv_user)
 export const sv_aim = new cvar_t("sv_aim", "0.93");
 
 // Ironwail host.c: read by SV_SpawnServer, so a change applies from the next
@@ -294,7 +295,7 @@ R_SetDebugServerHooks({
 // pr_edict.ts ED_LoadFromFile reserves signon space through server_context
 server_context.SV_ReserveSignonSpace = SV_ReserveSignonSpace;
 
-// sv_user.js SV_RunClients drops a client through server_context
+// sv_user.ts SV_RunClients drops a client through server_context
 server_context.SV_DropClient = SV_DropClient;
 
 // CLIENT SPAWNING
@@ -377,7 +378,7 @@ export function SV_SendServerinfo(client) {
 /**
  * Writes the _movevars stufftext that feeds client-side prediction. Not in
  * NetQuake: it carries the values QuakeWorld sends in svc_serverdata, then
- * edgefriction, sv_maxvelocity and sv_altnoclip for pmove.js's
+ * edgefriction, sv_maxvelocity and sv_altnoclip for pmove.ts's
  * NetQuake-physics mode.
  */
 export function SV_WriteMovevars(msg) {
@@ -1638,7 +1639,7 @@ export function SV_WritePlayersToClient(_client, clent, pvs, msg) {
       if (ent.v.weaponframe !== 0) {
         pflags |= PF_WEAPONFRAME;
       }
-      // for prediction (pmove.js PM_NQ_PlayerMove)
+      // for prediction (pmove.ts PM_NQ_PlayerMove)
       if (ent.v.movetype === MOVETYPE_NOCLIP) {
         pflags |= PF_NOCLIP;
       } else if (ent.v.movetype === MOVETYPE_FLY) {

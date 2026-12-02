@@ -13,7 +13,7 @@ const gl_model = await import("../src/core/gl_model.ts");
 const gl_rlight = await import("../src/render/gl_rlight.js");
 const glquake = await import("../src/render/glquake.js");
 const { cl, cl_dlights } = await import(
-  "../src/core/client/client.js"
+  "../src/core/client/client.ts"
 );
 const {
   COM_AddPack,

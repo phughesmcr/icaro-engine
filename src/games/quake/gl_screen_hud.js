@@ -2,7 +2,7 @@
 // part of the screen: how many lines the status bar takes from the view, the
 // HUD cvars' registration, and the status bar's canvas. The rest of
 // gl_screen.c (the console, centre print, loading plaque and modal prompts)
-// is the engine's, in gl_screen.js. The engine reaches these through Quake's
+// is the engine's, in gl_screen.ts. The engine reaches these through Quake's
 // GameClient (cl_game.js).
 
 import { Cvar_RegisterVariable } from "../../core/cvar.ts";

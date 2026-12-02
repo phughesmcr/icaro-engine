@@ -8,9 +8,9 @@ import { host_timing } from "../src/core/host_state.ts";
 await import("../src/render/gl_rsurf.js");
 
 const { CL_LerpPoint, CL_RelinkEntities } = await import(
-  "../src/core/client/cl_main.js"
+  "../src/core/client/cl_main.ts"
 );
-const { cl, cls, cl_entities } = await import("../src/core/client/client.js");
+const { cl, cls, cl_entities } = await import("../src/core/client/client.ts");
 const { sv } = await import("../src/core/server/server.ts");
 const { HOST_NETINTERVAL } = await import("../src/core/host.ts");
 const {
@@ -19,7 +19,7 @@ const {
   CL_SetPlayerInfo,
   CL_SetServerSequence,
   CL_SetValidSequence,
-} = await import("../src/core/client/cl_pred.js");
+} = await import("../src/core/client/cl_pred.ts");
 const { Cvar_FindVar, Cvar_RegisterVariable } = await import(
   "../src/core/cvar.ts"
 );

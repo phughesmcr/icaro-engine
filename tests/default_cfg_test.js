@@ -11,7 +11,7 @@ const cvar = await import("../src/core/cvar.ts");
 const consolejs = await import("../src/core/console.ts");
 const keys = await import("../src/core/keys.ts");
 const { CL_InitInput, in_mlook } = await import(
-  "../src/core/client/cl_input.js"
+  "../src/core/client/cl_input.ts"
 );
 const { COM_AddPack, COM_FindFile } = await import("../src/core/pak.ts");
 const { quakeGame } = await import("../src/games/quake/game.js");

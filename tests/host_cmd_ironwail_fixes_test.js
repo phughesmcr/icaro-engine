@@ -17,20 +17,20 @@ const host_cmd = await import("../src/core/host_cmd.ts");
 const { quakeGame } = await import("../src/games/quake/game.js");
 const pr_edict = await import("../src/core/pr_edict.ts");
 const progs = await import("../src/core/progs.ts");
-const sv_main = await import("../src/core/server/sv_main.js");
-await import("../src/core/server/sv_phys.js");
+const sv_main = await import("../src/core/server/sv_main.ts");
+await import("../src/core/server/sv_phys.ts");
 const gl_model = await import("../src/core/gl_model.ts");
 const server = await import("../src/core/server/server.ts");
-const client = await import("../src/core/client/client.js");
-const demo = await import("../src/core/client/cl_demo.js");
-// The client's lower modules no longer import cl_main.js (CL_Host_Register
+const client = await import("../src/core/client/client.ts");
+const demo = await import("../src/core/client/cl_demo.ts");
+// The client's lower modules no longer import cl_main.ts (CL_Host_Register
 // does); load it and give cl_state its calls as CL_Init would
 const { TC_InitClMain } = await import("./client_bind.js");
 await TC_InitClMain();
 // The host and its commands reach the client through the ClientHost
 // Host_Init installs
 const { TC_BindClientHost } = await import("./client_host_bind.js");
-const cl_main = await import("../src/core/client/cl_main.js");
+const cl_main = await import("../src/core/client/cl_main.ts");
 TC_BindClientHost({
   CL_Disconnect: cl_main.CL_Disconnect,
   CL_EstablishConnection: cl_main.CL_EstablishConnection,

@@ -3,7 +3,7 @@
 // test brings the server up as server/game_server.js's Host_Init_Server
 // does, minus the network, with no ClientHost (src/core/client_host.ts), so
 // it is a dedicated server. The stub's progs.dat is built here in memory:
-// the engine's field layout (entvars_t and globalvars_t from progdefs.js),
+// the engine's field layout (entvars_t and globalvars_t from progdefs.ts),
 // empty functions for every entry point the server calls, a worldspawn and a
 // StartFrame that counts frames. A second test walks this file's import
 // graph and fails if it reaches src/games/.
@@ -33,21 +33,21 @@ import { PR_Init } from "../src/core/pr_edict.ts";
 import {
   PR_InitBuiltins,
   PR_InitProgsBuiltins,
-} from "../src/core/server/pr_cmds.js";
+} from "../src/core/server/pr_cmds.ts";
 import {
   SV_ClearDatagram,
   SV_Init,
   SV_SendClientMessages,
   SV_SpawnServer,
-} from "../src/core/server/sv_main.js";
-import { SV_Physics } from "../src/core/server/sv_phys.js";
-import { SV_RunClients } from "../src/core/server/sv_user.js";
+} from "../src/core/server/sv_main.ts";
+import { SV_Physics } from "../src/core/server/sv_phys.ts";
+import { SV_RunClients } from "../src/core/server/sv_user.ts";
 import { client_t, sv, svs } from "../src/core/server/server.ts";
 import {
   ENTVARS_COUNT,
   entvars_t_fields,
   globalvars_t_fields,
-} from "../src/core/server/progdefs.js";
+} from "../src/core/server/progdefs.ts";
 import {
   ev_entity,
   ev_float,
@@ -82,7 +82,7 @@ function assert(cond, message) {
 const ROOT = decodeURIComponent(new URL("../", import.meta.url).pathname);
 const SELF = "tests/stub_game_test.js";
 
-// Not progdefs.js's PROGHEADER_CRC, so a progs.dat built for Quake's
+// Not progdefs.ts's PROGHEADER_CRC, so a progs.dat built for Quake's
 // profile would be refused: the check PR_LoadProgs makes is the stub's
 const STUB_CRC = 0x5eb0;
 
@@ -92,7 +92,7 @@ const stubGame = {
   protocolId: "stub",
   progs: {
     headerCrc: STUB_CRC,
-    // The engine's builtin table (pr_cmds.js, core), whose numbers are the
+    // The engine's builtin table (pr_cmds.ts, core), whose numbers are the
     // QuakeC ABI. The stub calls one builtin: precache_model (#20).
     initBuiltins: PR_InitBuiltins,
     initProgsBuiltins: PR_InitProgsBuiltins,
@@ -493,7 +493,7 @@ Deno.test("the stub game test's import graph has no src/games/ module", () => {
   for (
     const f of [
       "src/core/host.ts",
-      "src/core/server/sv_main.js",
+      "src/core/server/sv_main.ts",
       "tests/test_data.js",
       "src/core/pak.ts",
       "server/game_data.js",

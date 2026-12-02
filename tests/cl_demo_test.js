@@ -4,10 +4,10 @@ await import("../src/render/gl_rsurf.js");
 
 const common = await import("../src/core/common.ts");
 const cmd = await import("../src/core/cmd.ts");
-const demo = await import("../src/core/client/cl_demo.js");
+const demo = await import("../src/core/client/cl_demo.ts");
 const net = await import("../src/core/net.ts");
 const { cl, cls, ca_disconnected } = await import(
-  "../src/core/client/client.js"
+  "../src/core/client/client.ts"
 );
 const { svc_nop, svc_disconnect } = await import(
   "../src/games/quake/protocol.js"

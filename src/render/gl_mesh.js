@@ -611,7 +611,7 @@ export function R_SetupAliasFrame(e, paliashdr, frame, lerpdata) {
     posenum = 0;
   }
 
-  // Not in QS: something that sets e.model directly (view.js, cl_tent.js)
+  // Not in QS: something that sets e.model directly (view.ts, cl_tent.js)
   // doesn't set LERP_RESETANIM, and the stored poses would index the old
   // model. Don't lerp across a model change, as QS's model-change sites do.
   if (e._lerphdr !== paliashdr) {
@@ -901,7 +901,7 @@ export { cl_gun_fovscale };
 
 // Ironwail r_alias.c R_DrawAliasModel_Real: fovscale for the view model.
 // Ironwail reads r_refdef.basefov, the fov cvar before the "Hor+" widening.
-// The port keeps fov_y = CalcFov( fov, 4, 3 ) (gl_screen.js SCR_CalcRefdef),
+// The port keeps fov_y = CalcFov( fov, 4, 3 ) (gl_screen.ts SCR_CalcRefdef),
 // so tan( basefov / 2 ) = tan( fov_y / 2 ) * 4 / 3, and basefov > 90 exactly
 // when that is above 1.
 export function R_GunFovScale() {

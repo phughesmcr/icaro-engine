@@ -3,7 +3,7 @@
 // host_cmd.c and cmd.c call or read of the client. In C they reach cl_main.c,
 // cl_demo.c and client.h's cls and cl directly, and a dedicated server has a
 // cls whose state is ca_dedicated. Here the browser and headless entry points
-// make the port (CL_Host_Register, client/cl_host.js) and pass it to
+// make the port (CL_Host_Register, client/cl_host.ts) and pass it to
 // Host_Init; the dedicated server (server/game_server.js) calls neither
 // Host_Init nor CL_Host_Register, so none is installed and it loads no client
 // module. No ClientHost means a dedicated server.
@@ -14,7 +14,7 @@
 import type { sizebuf_t } from "./sz.ts";
 import type { model_t } from "./mod_types.ts";
 
-// client.h cactive_t, the connection state (client.js re-exports them)
+// client.h cactive_t, the connection state (client.ts re-exports them)
 export const ca_dedicated = 0; // a dedicated server with no ability to start a client
 export const ca_disconnected = 1; // full screen console with no connection
 export const ca_connected = 2; // valid netcon, talking to a server

@@ -64,9 +64,9 @@ import {
   SV_DropClient,
   SV_Init,
   SV_SendClientMessages,
-} from "./server/sv_main.js";
-import { SV_RunClients } from "./server/sv_user.js";
-import { SV_Physics } from "./server/sv_phys.js";
+} from "./server/sv_main.ts";
+import { SV_RunClients } from "./server/sv_user.ts";
+import { SV_Physics } from "./server/sv_phys.ts";
 import {
   client_t,
   coop,

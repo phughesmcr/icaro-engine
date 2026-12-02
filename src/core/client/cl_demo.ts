@@ -1,3 +1,4 @@
+// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/cl_demo.c -- demo recording and playback
 
 import { MAX_MSGLEN } from "../engine_defs.ts";
@@ -11,7 +12,7 @@ import {
 import { Cmd_Argc, Cmd_Argv, Cmd_ExecuteString, src_command } from "../cmd.ts";
 import { svc_disconnect, svc_nop } from "../protocol_defs.ts";
 import { VectorCopy } from "../mathlib.ts";
-import { ca_connected, ca_disconnected, cl, cls, SIGNONS } from "./client.js";
+import { ca_connected, ca_disconnected, cl, cls, SIGNONS } from "./client.ts";
 import { Host_Error } from "../host.ts";
 import { NET_GetMessage } from "../net_main.ts";
 import { COM_EnsureFile, COM_FindFile } from "../pak.ts";

@@ -14,7 +14,7 @@ import {
   SV_CopyServerDatagram,
   SV_StartParticle,
   SV_StartSound,
-} from "../src/core/server/sv_main.js";
+} from "../src/core/server/sv_main.ts";
 import { server_context } from "../src/core/server_context.ts";
 
 const SOUND_SIZE = 17; // svc_sound, mask, ent/channel, sound, 3 int32 coords
