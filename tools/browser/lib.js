@@ -6,10 +6,11 @@
 // in the gitignored static/librequake/. Each run starts its own Vite from
 // this checkout on a free 127.0.0.1 port (so it never tests another
 // worktree's server); ICARO_URL=http://127.0.0.1:8137 uses a running
-// `deno task serve` instead. The first page in a browser context presses the
-// intro page's download button: it "downloads" the release zip from that
-// same local server into the context's IndexedDB, so nothing leaves this
-// machine. Later pages in the context skip the intro page.
+// `deno task serve` instead. On this local host the intro page counts the
+// server's LibreQuake as installed (intro.ts Intro_LocalLibreQuake), so the
+// game reads it from the server by URL and nothing is downloaded into the
+// browser: a ?map= page starts at once, and the first page without one shows
+// the intro page's "Play LibreQuake" button, which openGame presses.
 
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -24,8 +25,8 @@ const HOST = "127.0.0.1";
 /** The server's origin, set by startServer. */
 export let ORIGIN = "";
 
-/** The zip `deno task fetch-data` leaves for the intro page to install. */
-const LQ_ZIP = "static/librequake/v0.09-beta/full.zip";
+/** LibreQuake's first pak, which `deno task fetch-data` unpacks for the game. */
+const LQ_PAK = "static/librequake/id1/pak0.pak";
 
 /**
  * Requests that are allowed to fail with a 404, by exact path. Each is a probe
@@ -52,9 +53,9 @@ export const ALLOWED_404 = new Map([
 
 /** Fails with a message when LibreQuake hasn't been fetched. */
 export function requireLibreQuake() {
-  if (existsSync(ROOT + LQ_ZIP) === false) {
+  if (existsSync(ROOT + LQ_PAK) === false) {
     throw new Error(
-      `${LQ_ZIP} is missing: run \`deno task fetch-data\` first`,
+      `${LQ_PAK} is missing: run \`deno task fetch-data\` first`,
     );
   }
 }
@@ -290,8 +291,7 @@ export async function checkGpuErrors(page, problems) {
 }
 
 /**
- * Loads `/?<query>`, presses the intro page's download button if the page
- * asks (the first page of a context), and waits until `map` is in play and
+ * Loads `/?<query>`, presses the intro page's Play button if the page asks, and waits until `map` is in play and
  * frames are being drawn. Returns { backend, ms }.
  */
 export async function loadMap(page, query, map, { timeout = 120_000 } = {}) {
@@ -329,8 +329,8 @@ function backendOf(page) {
 
 async function openGame(page, query, timeout) {
   await page.goto(`${ORIGIN}/?${query}`);
-  // Either the intro page or the game: the intro page shows only once per
-  // context (the download installs LibreQuake into its IndexedDB)
+  // Either the intro page or the game: the intro page shows only on the
+  // context's first page without a ?map=, until its Play button is pressed
   const intro = page.locator("#intro button.intro-main");
   await page.waitForFunction(
     () =>

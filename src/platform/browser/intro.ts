@@ -8,7 +8,9 @@
 // id pak, so id's data is never started without it. The one exception is a
 // local development host (Intro_IsDevHost), where the page asks with HEAD
 // whether static/ serves id1's paks, so a developer's own copies start
-// without being added: on any other host nothing is asked.
+// without being added, and whether it serves LibreQuake (deno task
+// fetch-data), so it isn't downloaded into each new origin's storage (every
+// dev-server port is one): on any other host nothing is asked.
 //
 // A person who has pressed Play on this device before skips the page when
 // what they start needs no download: that state (localStorage) is only ever
@@ -34,6 +36,7 @@ import { URLCfg_Game } from "./url_config.ts";
 import {
   UD_CHOICE_KEY,
   UD_ErrorField,
+  UD_LQ_PREFIX,
   UD_OpenStore,
   UD_PakKey,
   UD_RememberChoice,
@@ -59,6 +62,11 @@ export interface Intro_DecideArgs {
   readonly choice: string | null;
   readonly installed: boolean;
   readonly id1?: boolean;
+  /**
+   * The page may be skipped on a first visit too: a ?map= link on a local
+   * development host that serves LibreQuake (see Intro_Gate)
+   */
+  readonly devMap?: boolean;
 }
 
 /** Intro_Decide's answer: start at once, or ask */
@@ -74,6 +82,7 @@ export interface Intro_Env {
   remember(base: string): void;
   openStore(): Promise<StorageStore | null>;
   readonly localPaks?: (() => Promise<Intro_Paks>) | undefined;
+  readonly localLibreQuake?: (() => Promise<boolean>) | undefined;
   install(release: LQ_Release, opts: LQ_InstallOpts): Promise<unknown>;
   persist(): unknown;
 }
@@ -98,6 +107,28 @@ export function Intro_IsDevHost(hostname: string): boolean {
   return INTRO_DEV_HOSTS.has(hostname);
 }
 
+// Whether a local server answers a HEAD for path with a file: a 2xx that
+// isn't HTML (a server's fallback page for a missing file)
+async function Intro_Served(
+  path: string,
+  doFetch: typeof fetch,
+): Promise<boolean> {
+  try {
+    const response = await doFetch(path, {
+      method: "HEAD",
+      cache: "no-store",
+      // a hung local server mustn't hold the intro page
+      signal: typeof AbortSignal.timeout === "function" ?
+        AbortSignal.timeout(INTRO_LOCAL_TIMEOUT_MS) :
+        undefined,
+    });
+    const type = response.headers.get("content-type") ?? "";
+    return response.ok && type.startsWith("text/html") === false;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * On a local development host only, whether static/ serves id1's paks where
  * main.js fetches them when none is stored (static/pak0.pak, then pak1.pak):
@@ -112,25 +143,26 @@ export async function Intro_LocalPaks(
   if (Intro_IsDevHost(hostname) === false || typeof doFetch !== "function") {
     return { pak0: false, pak1: false };
   }
-  const served = async (path: string): Promise<boolean> => {
-    try {
-      const response = await doFetch(path, {
-        method: "HEAD",
-        cache: "no-store",
-        // a hung local server mustn't hold the intro page
-        signal: typeof AbortSignal.timeout === "function" ?
-          AbortSignal.timeout(INTRO_LOCAL_TIMEOUT_MS) :
-          undefined,
-      });
-      const type = response.headers.get("content-type") ?? "";
-      return response.ok && type.startsWith("text/html") === false;
-    } catch {
-      return false;
-    }
-  };
-  const pak0 = await served(UD_PakKey("id1/pak0"));
-  const pak1 = pak0 && await served(UD_PakKey("id1"));
+  const pak0 = await Intro_Served(UD_PakKey("id1/pak0"), doFetch);
+  const pak1 = pak0 && await Intro_Served(UD_PakKey("id1"), doFetch);
   return { pak0, pak1 };
+}
+
+/**
+ * On a local development host only, whether static/ serves LibreQuake where
+ * ?base=librequake fetches it when it isn't stored (its pak0.pak under
+ * static/librequake/id1/, which deno task fetch-data and worktree-setup put
+ * there): one HEAD request, as Intro_LocalPaks. Any other host gets false
+ * without a request, so the site's visitors still download it.
+ */
+export async function Intro_LocalLibreQuake(
+  hostname: string,
+  doFetch: typeof fetch = globalThis.fetch,
+): Promise<boolean> {
+  if (Intro_IsDevHost(hostname) === false || typeof doFetch !== "function") {
+    return false;
+  }
+  return await Intro_Served(UD_LQ_PREFIX + "pak0.pak", doFetch);
 }
 
 const INTRO_GAME_LABELS: Readonly<Record<string, string>> = {
@@ -175,15 +207,17 @@ export function Intro_Want(
 /**
  * Whether the intro page must ask: { start: base } to go straight on, or
  * { ask: want } (see Intro_Want). It asks unless a person pressed Play on
- * this device before (played) and the content is there without a download,
- * and a URL that asked for id's data it can't have always shows its page.
+ * this device before (played), or the URL is a devMap link to LibreQuake,
+ * and the content is there without a download; a URL that asked for id's
+ * data it can't have always shows its page.
  */
 export function Intro_Decide(
-  { params, played, choice, installed, id1 }: Intro_DecideArgs,
+  { params, played, choice, installed, id1, devMap }: Intro_DecideArgs,
 ): Intro_Decision {
   const want = Intro_Want(params, choice, id1 === true);
   const download = want.base === "librequake" && installed === false;
-  if (played && download === false && want.missing !== true) {
+  const known = played || (devMap === true && want.base === "librequake");
+  if (known && download === false && want.missing !== true) {
     return { start: want.base };
   }
   return { ask: want };
@@ -242,6 +276,8 @@ function Intro_BrowserEnv(): Intro_Env {
     remember: UD_RememberChoice,
     openStore: UD_OpenStore,
     localPaks: () => Intro_LocalPaks(globalThis.location?.hostname ?? ""),
+    localLibreQuake: () =>
+      Intro_LocalLibreQuake(globalThis.location?.hostname ?? ""),
     install: LQ_Install,
     persist: () => globalThis.navigator?.storage?.persist?.().catch(() => {}),
   };
@@ -263,7 +299,7 @@ export async function Intro_Gate(
   } catch {
     // no storage: LibreQuake can't be kept, id's data still plays
   }
-  const installed = (await LQ_Installed(store)) !== null;
+  let installed = (await LQ_Installed(store)) !== null;
   // id1's pak0.pak is what a player adds in Options, Game data; pak1.pak
   // makes it registered Quake
   let id1 = false;
@@ -288,12 +324,26 @@ export async function Intro_Gate(
     id1 = local.pak0 === true;
     registered = id1 && local.pak1 === true;
   }
+  // LibreQuake served by a local development host's static/ plays from
+  // there, as if installed (Intro_LocalLibreQuake). Icaro deviation, dev
+  // hosts only: a ?map= link (as agents use) then starts without the page on
+  // a first visit too, since each dev-server port is a new origin with no
+  // Play remembered; it writes no "played" state
+  let devMap = false;
+  if (
+    installed === false && typeof env.localLibreQuake === "function" &&
+    (base === null || base === "librequake")
+  ) {
+    installed = await env.localLibreQuake();
+    devMap = installed && params.has("map");
+  }
   const decision = Intro_Decide({
     params,
     played: env.get(INTRO_PLAYED_KEY) === "1",
     choice: env.get(UD_CHOICE_KEY),
     installed,
     id1,
+    devMap,
   });
   if ("start" in decision) return decision.start;
 

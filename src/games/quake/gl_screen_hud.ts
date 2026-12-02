@@ -1,4 +1,3 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/gl_screen.c, Ironwail Quake/gl_screen.c -- the HUD's
 // part of the screen: how many lines the status bar takes from the view, the
 // HUD cvars' registration, and the status bar's canvas. The rest of
@@ -64,7 +63,7 @@ export function SCR_HudLayoutChanged() {
  * viewsize `size` (120 for intermission), in the UI-scale units of
  * vrectScale. Sets sbar_state.sb_lines, which chooses what Sbar_Draw draws.
  */
-export function SCR_HudLines(size, vrectScale) {
+export function SCR_HudLines(size: number, vrectScale: number) {
   let sb_lines;
   if (size >= 120) {
     sb_lines = 0; // no status bar at all

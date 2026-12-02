@@ -20,10 +20,11 @@ deno task fetch-data
 
 Each run starts its own Vite from this checkout on a free `127.0.0.1` port and
 stops it afterwards. To use a server you already run, set
-`ICARO_URL=http://127.0.0.1:8137`. The first page of a run shows the intro page;
-the script presses its download button, which installs LibreQuake into the
-browser profile from the same local server (`static/librequake/`), so nothing is
-fetched from the network. Failure screenshots and perf JSON go to
+`ICARO_URL=http://127.0.0.1:8137`. On that local host the intro page counts the
+server's LibreQuake (`static/librequake/`) as installed, so the game reads it
+from there by URL: nothing is downloaded into the browser profile or fetched
+from the network. A page without `?map=` shows the intro page once, and the
+script presses its Play button. Failure screenshots and perf JSON go to
 `tools/browser/out/` (gitignored).
 
 ## Smoke test: `deno task smoke`
@@ -69,8 +70,9 @@ Options: `SMOKE_RENDERERS=webgl` (comma-separated), `HEADED=1` (show the
 window), `CHANNEL=chrome` (the installed Google Chrome instead of Playwright's
 Chromium), `SWIFTSHADER=1` (software Vulkan, for machines without a GPU).
 
-**In CI** (`browser-smoke` job in `.github/workflows/ci.yml`) the runner has no
-GPU, so both backends run on SwiftShader at 640×360.
+**In CI** (`browser-smoke` job in `.github/workflows/runtime.yml`, skipped for
+changes that only touch docs or Markdown) the runner has no GPU, so both
+backends run on SwiftShader at 640×360.
 
 ## Performance harness: `deno task perf`
 
