@@ -1,4 +1,3 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/gl_rmisc.c -- R_TranslatePlayerSkin
 // Split out of gl_rmisc.ts so gl_mesh.ts can read and retranslate player
 // skins without importing gl_rmisc.ts, which imports gl_rmain.ts (the
@@ -6,6 +5,7 @@
 
 import * as THREE from "three";
 import { gl_max_size, gl_playermip } from "./glquake.ts";
+import type { QuakeTexture, RenderAliasHeader } from "./glquake.ts";
 import { mod_alias } from "../core/mod_types.ts";
 import { Mod_EnhancedAliasHeader } from "../core/gl_model.ts";
 import { d_8to24table } from "../platform/vid_state.ts";
@@ -18,9 +18,10 @@ import { r_bound } from "../core/r_bind.ts";
 // Stores the result in _playerSkinTextures[playernum] for gl_mesh.ts to use.
 
 const MAX_SCOREBOARD = 16;
-const _playerSkinTextures = new Array(MAX_SCOREBOARD).fill(null);
+const _playerSkinTextures: (QuakeTexture | null)[] = new Array(MAX_SCOREBOARD)
+  .fill(null);
 
-export function R_GetPlayerSkinTexture(playernum) {
+export function R_GetPlayerSkinTexture(playernum: number): QuakeTexture | null {
   return _playerSkinTextures[playernum];
 }
 
@@ -29,7 +30,7 @@ export function R_GetPlayerSkinTexture(playernum) {
 const _playerSkinColors = new Uint8Array(MAX_SCOREBOARD);
 
 /** gl_mesh.ts: translate again with the slot's last colours (new header). */
-export function R_RetranslatePlayerSkin(playernum) {
+export function R_RetranslatePlayerSkin(playernum: number): void {
   R_TranslatePlayerSkin(playernum, _playerSkinColors[playernum]);
 }
 
@@ -37,7 +38,7 @@ export function R_RetranslatePlayerSkin(playernum) {
  * RenderSession.translatePlayerSkin. `colors` is cl.scores[playernum].colors,
  * which the client passes in (the renderer no longer reads the scoreboard).
  */
-export function R_TranslatePlayerSkin(playernum, colors) {
+export function R_TranslatePlayerSkin(playernum: number, colors: number): void {
   const cl_entities = r_bound.r_world !== null ?
     r_bound.r_world.entities :
     null;
@@ -83,7 +84,9 @@ export function R_TranslatePlayerSkin(playernum, colors) {
   }
 
   // the skin of the header that is drawn: the .mdl's or its MD5's
-  const paliashdr = model.cache != null ? Mod_EnhancedAliasHeader(model) : null;
+  const paliashdr = model.cache != null ?
+    Mod_EnhancedAliasHeader(model) as RenderAliasHeader :
+    null;
   if (paliashdr == null || paliashdr.numskins === 0) {
     return; // an MD5 can have no skin files
   }
@@ -91,7 +94,7 @@ export function R_TranslatePlayerSkin(playernum, colors) {
   const skinnum = (entity.skinnum >= 0 && entity.skinnum < paliashdr.numskins) ?
     entity.skinnum :
     0;
-  const original = paliashdr.texels[skinnum];
+  const original = paliashdr.texels[skinnum] as Uint8Array | null; // C: byte *
   if (original == null) {
     return;
   }
@@ -149,7 +152,7 @@ export function R_TranslatePlayerSkin(playernum, colors) {
     scaled_width,
     scaled_height,
     THREE.RGBAFormat,
-  );
+  ) as unknown as QuakeTexture; // bridge: three texture to core's GpuTexture brand
   texture.magFilter = THREE.LinearFilter;
   texture.minFilter = THREE.LinearFilter;
   texture.colorSpace = THREE.SRGBColorSpace;

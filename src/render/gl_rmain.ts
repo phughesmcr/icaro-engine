@@ -1212,8 +1212,6 @@ function R_DrawAliasModel(e: RenderEntity): void {
     paliashdr,
     shadedots,
     shadecolor,
-    // @ts-expect-error gl_mesh.ts is @ts-nocheck until 5T17; its
-    // `shadevector = null` default infers the type null
     _shadevector,
   );
   if (mesh != null) {

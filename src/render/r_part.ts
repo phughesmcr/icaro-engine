@@ -1,4 +1,3 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/r_part.c -- particle system
 
 import { URL_SAFE } from "../platform/trust.ts";
@@ -11,12 +10,14 @@ import {
 import { r_avertexnormals } from "./anorm_dots.ts";
 import { d_8to24table, isXRActive, XR_SCALE } from "../platform/vid_state.ts";
 import { GL_RegisterTexture } from "./glquake.ts";
+import type { entity_t } from "../core/engine_defs.ts";
 import {
   GL_CreateParticleMaterial,
   GL_SetParticleMaterialSize,
   GL_SetParticleMaterialTexture,
   GL_SetParticleUnits,
 } from "./gl_materials.ts";
+import type { ParticleNodeMaterial } from "./gl_materials.ts";
 import {
   COM_CheckParm,
   COM_StripExtension,
@@ -41,11 +42,11 @@ const ABSOLUTE_MIN_PARTICLES = 512; // no fewer than this no matter what's on th
 let particleLimit = Infinity;
 let particleLive = 0;
 
-export function R_SetParticleLimit(n) {
+export function R_SetParticleLimit(n: number): void {
   particleLimit = n > 0 ? Math.max(ABSOLUTE_MIN_PARTICLES, n) : Infinity;
 }
 
-export function R_GetParticleLimit() {
+export function R_GetParticleLimit(): number {
   return Math.min(particleLimit, r_state.r_numparticles);
 }
 
@@ -91,16 +92,16 @@ let activeList = -1; // head index of active list
 let freeList = -1; // head index of free list
 
 // External state
-let _scene = null;
+let _scene: THREE.Scene | null = null;
 
 // THREE.js rendering objects
-let positionAttribute = null;
-let colorAttribute = null;
-let pointsMaterial = null;
-let pointsMesh = null;
-let particleTexture = null;
+let positionAttribute: THREE.InstancedBufferAttribute | null = null;
+let colorAttribute: THREE.InstancedBufferAttribute | null = null;
+let pointsMaterial: ParticleNodeMaterial | null = null;
+let pointsMesh: THREE.Sprite | null = null;
+let particleTexture: THREE.DataTexture | null = null;
 // QuakeSpasm (johnfitz) particletexture2, for r_particles 2
-let particleSquareTexture = null;
+let particleSquareTexture: THREE.DataTexture | null = null;
 
 /**
  * QuakeSpasm and Ironwail (johnfitz): 0 draws no particles, 1 the round dot
@@ -139,7 +140,7 @@ let tracercount = 0;
 /**
  * Matches gl_rmisc.c R_InitParticleTexture — 8x8 white dot with alpha diamond
  */
-function R_InitParticleTexture() {
+function R_InitParticleTexture(): void {
   const dottexture = [
     [0, 1, 1, 0, 0, 0, 0, 0],
     [1, 1, 1, 1, 0, 0, 0, 0],
@@ -206,7 +207,7 @@ function R_InitParticleTexture() {
  * "i < com_argc - 1" check, which keeps the default when no number follows,
  * is Ironwail's.
  */
-export function R_InitParticles() {
+export function R_InitParticles(): void {
   const i = COM_CheckParm("-particles");
 
   if (i !== 0 && i < com_args_state.com_argc - 1) {
@@ -234,7 +235,7 @@ export function R_InitParticles() {
 
     if (pointsMesh !== null) {
       if (pointsMesh.parent) pointsMesh.parent.remove(pointsMesh);
-      pointsMaterial.dispose();
+      pointsMaterial!.dispose(); // built with the mesh
       pointsMesh = null;
       positionAttribute = null;
       colorAttribute = null;
@@ -258,11 +259,11 @@ export function R_InitParticles() {
  * The three.js scene the particle points mesh lives in (R_Init). Gravity and
  * the clock come from the bound frame (r_bind.ts).
  */
-export function R_SetParticleScene(scene) {
+export function R_SetParticleScene(scene: THREE.Scene | null): void {
   _scene = scene;
 }
 
-export function R_ClearParticles() {
+export function R_ClearParticles(): void {
   activeList = -1;
   particleLive = 0;
 
@@ -274,7 +275,7 @@ export function R_ClearParticles() {
   particleNext[r_state.r_numparticles - 1] = -1;
 }
 
-function allocParticle() {
+function allocParticle(): number {
   if (freeList === -1 || particleLive >= particleLimit) return -1;
   particleLive++;
 
@@ -304,9 +305,9 @@ function allocParticle() {
  * whitespace-separated triples until one fails to parse. Returns the
  * coordinates as a flat array, three per point.
  */
-export function R_ParsePointFile(text) {
+export function R_ParsePointFile(text: string): number[] {
   const tokens = text.split(/\s+/).filter((t) => t.length > 0);
-  const out = [];
+  const out: number[] = [];
   for (let i = 0; i + 2 < tokens.length; i += 3) {
     const x = parseFloat(tokens[i]);
     const y = parseFloat(tokens[i + 1]);
@@ -324,7 +325,7 @@ export function R_ParsePointFile(text) {
  * The particle half of R_ReadPointFile_f: one static particle per point,
  * coloured ( -c ) & 15, that never dies. Returns the number of points read.
  */
-export function R_LoadPointFile(coords) {
+export function R_LoadPointFile(coords: number[]): number {
   let c = 0;
   for (let i = 0; i + 2 < coords.length; i += 3) {
     c++;
@@ -353,7 +354,7 @@ export function R_LoadPointFile(coords) {
  * works when connected to a remote server. Loose .pts files (written by qbsp
  * on a leak) are fetched on demand, so the particles appear once it arrives.
  */
-export function R_ReadPointFile_f() {
+export function R_ReadPointFile_f(): void {
   if (
     r_bound.r_world === null || r_bound.r_world.worldmodel === null ||
     r_bound.r_world.worldmodel === undefined
@@ -383,7 +384,7 @@ export function R_ReadPointFile_f() {
   });
 }
 
-export function R_ParticleExplosion(org) {
+export function R_ParticleExplosion(org: Float32Array): void {
   const cl = r_bound.r_frame;
   if (cl === null) return;
   const time = cl.time;
@@ -412,7 +413,11 @@ export function R_ParticleExplosion(org) {
   }
 }
 
-export function R_ParticleExplosion2(org, colorStart, colorLength) {
+export function R_ParticleExplosion2(
+  org: Float32Array,
+  colorStart: number,
+  colorLength: number,
+): void {
   const cl = r_bound.r_frame;
   if (cl === null) return;
   const time = cl.time;
@@ -434,7 +439,7 @@ export function R_ParticleExplosion2(org, colorStart, colorLength) {
   }
 }
 
-export function R_BlobExplosion(org) {
+export function R_BlobExplosion(org: Float32Array): void {
   const cl = r_bound.r_frame;
   if (cl === null) return;
   const time = cl.time;
@@ -460,7 +465,12 @@ export function R_BlobExplosion(org) {
   }
 }
 
-export function R_RunParticleEffect(org, dir, color, count) {
+export function R_RunParticleEffect(
+  org: Float32Array,
+  dir: Float32Array,
+  color: number,
+  count: number,
+): void {
   const cl = r_bound.r_frame;
   if (cl === null) return;
   const time = cl.time;
@@ -504,7 +514,7 @@ export function R_RunParticleEffect(org, dir, color, count) {
 // R_LavaSplash
 const _lavasplash_dir = new Float32Array(3);
 
-export function R_LavaSplash(org) {
+export function R_LavaSplash(org: Float32Array): void {
   const cl = r_bound.r_frame;
   if (cl === null) return;
   const time = cl.time;
@@ -539,7 +549,7 @@ export function R_LavaSplash(org) {
 // R_TeleportSplash
 const _teleportsplash_dir = new Float32Array(3);
 
-export function R_TeleportSplash(org) {
+export function R_TeleportSplash(org: Float32Array): void {
   const cl = r_bound.r_frame;
   if (cl === null) return;
   const time = cl.time;
@@ -579,7 +589,11 @@ export function R_TeleportSplash(org) {
 const _rockettrail_vec = new Float32Array(3);
 const _rockettrail_s = new Float32Array(3);
 
-export function R_RocketTrail(start, end, type) {
+export function R_RocketTrail(
+  start: Float32Array,
+  end: Float32Array,
+  type: number,
+): void {
   const cl = r_bound.r_frame;
   if (cl === null) return;
   const time = cl.time;
@@ -689,12 +703,12 @@ export function R_RocketTrail(start, end, type) {
 // Glowing particle aura around entities with EF_BRIGHTFIELD (e.g. Quad Damage)
 
 const NUMVERTEXNORMALS = 162;
-const avelocities = new Array(NUMVERTEXNORMALS);
+const avelocities: Float32Array[] = new Array(NUMVERTEXNORMALS);
 let _avelocitiesInitialized = false;
 const _epForward = new Float32Array(3);
 const beamlength = 16;
 
-export function R_EntityParticles(ent) {
+export function R_EntityParticles(ent: entity_t): void {
   const cl = r_bound.r_frame;
   if (cl === null) return;
   const time = cl.time;
@@ -746,7 +760,10 @@ export function R_EntityParticles(ent) {
  * limit the upload to the first count particles, which are the live ones.
  * (The server's Three.js shim has no update ranges, hence the check.)
  */
-export function R_MarkParticleUpload(attribute, count) {
+export function R_MarkParticleUpload(
+  attribute: THREE.InstancedBufferAttribute,
+  count: number,
+): void {
   if (attribute.clearUpdateRanges !== undefined) {
     attribute.clearUpdateRanges();
     attribute.addUpdateRange(0, count * attribute.itemSize);
@@ -759,7 +776,7 @@ export function R_MarkParticleUpload(attribute, count) {
  * Web-only: lazy creation of the instanced Sprite billboard mesh, moved out
  * of R_DrawParticles so gl_warmup.ts can reach the material before frame 1.
  */
-function R_EnsureParticleMesh() {
+function R_EnsureParticleMesh(): void {
   if (pointsMesh === null) {
     positionAttribute = new THREE.InstancedBufferAttribute(positionArray, 3);
     colorAttribute = new THREE.InstancedBufferAttribute(colorArray, 3);
@@ -784,12 +801,12 @@ function R_EnsureParticleMesh() {
 }
 
 // Web-only (gl_warmup.ts): the material R_DrawParticles draws with
-export function R_GetParticleMaterial() {
+export function R_GetParticleMaterial(): ParticleNodeMaterial {
   R_EnsureParticleMesh();
-  return pointsMaterial;
+  return pointsMaterial!; // R_EnsureParticleMesh just built it
 }
 
-export function R_DrawParticles() {
+export function R_DrawParticles(): void {
   const cl = r_bound.r_frame;
   if (cl === null || _scene === null) return;
 
@@ -948,24 +965,27 @@ export function R_DrawParticles() {
   }
 
   R_EnsureParticleMesh();
+  // R_EnsureParticleMesh just built them (the checks above need no null case)
+  const material = pointsMaterial!;
+  const mesh = pointsMesh!;
 
   // QuakeSpasm R_SetParticleTexture_f
   const tex = (r_particles.value | 0) === 2 ?
     particleSquareTexture :
     particleTexture;
-  GL_SetParticleMaterialTexture(pointsMaterial, tex);
+  GL_SetParticleMaterialTexture(material, tex);
 
   // The sprite's size is in Quake units: SpriteNodeMaterial multiplies it by
   // the world scale, so XR's scene.scale = 1/XR_SCALE already shrinks it to
   // metres. Only the depth for qscale needs turning back into Quake units.
-  GL_SetParticleMaterialSize(pointsMaterial, PARTICLE_SIZE);
+  GL_SetParticleMaterialSize(material, PARTICLE_SIZE);
   GL_SetParticleUnits(isXRActive() ? XR_SCALE : 1);
 
-  R_MarkParticleUpload(positionAttribute, count);
-  R_MarkParticleUpload(colorAttribute, count);
-  pointsMesh.count = count;
+  R_MarkParticleUpload(positionAttribute!, count);
+  R_MarkParticleUpload(colorAttribute!, count);
+  mesh.count = count;
 
-  if (!pointsMesh.parent) {
-    _scene.add(pointsMesh);
+  if (!mesh.parent) {
+    _scene.add(mesh);
   }
 }

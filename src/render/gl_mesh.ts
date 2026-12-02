@@ -1,8 +1,21 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/gl_mesh.c -- triangle model functions (alias models)
 // gl_overbright_models: Ironwail Quake/gl_shaders.h (the alias shaders)
 
 import * as THREE from "three";
+import type { AliasPoseTemplate } from "./gl_md5.ts";
+import type {
+  QuakeObject3D,
+  QuakeTexture,
+  RenderAliasHeader,
+  RenderEntity,
+} from "./glquake.ts";
+import { aliashdr_t } from "../core/mod_types.ts";
+import type {
+  model_t,
+  mtriangle_t,
+  posevert_t,
+  stvert_t,
+} from "../core/mod_types.ts";
 import { Con_DPrintf, Con_Printf } from "../core/common.ts";
 import { ENTSCALE_DECODE } from "../core/engine_defs.ts";
 import {
@@ -40,7 +53,7 @@ import { MF_HOLEY, MOD_NOLERP, Mod_SetExtraFlags } from "../core/gl_model.ts";
 import { r_bound } from "../core/r_bind.ts";
 // ALIAS MODEL DISPLAY LIST GENERATION
 
-let paliashdr = null; // aliashdr_t *
+let paliashdr: RenderAliasHeader = new aliashdr_t(); // aliashdr_t *
 
 // Copy of gl_model.ts MAXALIASTRIS: gl_model.ts imports this module, so it
 // can't be imported here at load time. Keep the two equal.
@@ -70,14 +83,14 @@ const striptris = new Int32Array(MAXALIASTRIS);
 let stripcount = 0;
 
 // References to model data set during BuildTris
-let triangles = null; // mtriangle_t[]
-let stverts = null; // stvert_t[]
-let pheader = null; // aliashdr_t (same as paliashdr)
-let poseverts = null; // trivertx_t[][]
+let triangles: mtriangle_t[] = []; // mtriangle_t[]
+let stverts: stvert_t[] = []; // stvert_t[]
+let pheader: aliashdr_t = paliashdr; // aliashdr_t (same as paliashdr)
+let poseverts: posevert_t[][] = []; // trivertx_t[][]
 
 // r_avertexnormals is imported from anorm_dots.js to avoid circular dependency
 
-function StripLength(starttri, startv) {
+function StripLength(starttri: number, startv: number): number {
   used[starttri] = 2;
 
   const last = triangles[starttri];
@@ -148,7 +161,7 @@ function StripLength(starttri, startv) {
   return stripcount;
 }
 
-function FanLength(starttri, startv) {
+function FanLength(starttri: number, startv: number): number {
   used[starttri] = 2;
 
   const last = triangles[starttri];
@@ -219,7 +232,7 @@ function FanLength(starttri, startv) {
  * Generate a list of trifans or strips
  * for the model, which holds for all frames
  */
-export function BuildTris() {
+export function BuildTris(): void {
   const bestverts = new Int32Array(MAXALIASTRIS + 2);
   const besttris = new Int32Array(MAXALIASTRIS);
 
@@ -239,7 +252,7 @@ export function BuildTris() {
 
     for (let type = 0; type < 2; type++) {
       for (let startv = 0; startv < 3; startv++) {
-        let len;
+        let len: number;
         if (type === 1) {
           len = StripLength(i, startv);
         } else {
@@ -311,12 +324,16 @@ export function BuildTris() {
  * The original code generates GL command lists (triangle strips/fans);
  * we instead build indexed triangle geometry.
  */
-export function GL_MakeAliasModelDisplayLists(m, hdr) {
+export function GL_MakeAliasModelDisplayLists(
+  m: model_t,
+  hdr: RenderAliasHeader,
+): void {
   paliashdr = hdr;
   pheader = hdr;
-  triangles = hdr.triangles;
-  stverts = hdr.stverts;
-  poseverts = hdr.poseverts;
+  // Mod_LoadAliasModel sets these three when it builds display lists
+  triangles = hdr.triangles!;
+  stverts = hdr.stverts!;
+  poseverts = hdr.poseverts as posevert_t[][];
 
   // Build command lists from scratch
   Con_Printf("meshing %s...\n", m.name);
@@ -330,15 +347,16 @@ export function GL_MakeAliasModelDisplayLists(m, hdr) {
   paliashdr.commands.set(commands.subarray(0, numcommands));
 
   // Copy reordered pose vertices
-  paliashdr.posedata = [];
+  const posedata: posevert_t[][] = [];
   for (let i = 0; i < paliashdr.numposes; i++) {
-    const frameVerts = [];
+    const frameVerts: posevert_t[] = [];
     for (let j = 0; j < numorder; j++) {
       frameVerts.push(poseverts[i][vertexorder[j]]);
     }
 
-    paliashdr.posedata.push(frameVerts);
+    posedata.push(frameVerts);
   }
+  paliashdr.posedata = posedata;
 
   GL_AliasCullSphere(paliashdr);
 }
@@ -351,14 +369,15 @@ export function GL_MakeAliasModelDisplayLists(m, hdr) {
  * screen edge. Work out one sphere, in model space, that holds every vertex
  * of every pose; R_DrawAliasModel gives it to the entity's geometry.
  */
-function GL_AliasCullSphere(hdr) {
+function GL_AliasCullSphere(hdr: RenderAliasHeader): void {
   const scale = hdr.scale;
   const origin = hdr.scale_origin;
+  const posedata = hdr.posedata!; // GL_MakeAliasModelDisplayLists set it
   let minx = Infinity, miny = Infinity, minz = Infinity;
   let maxx = -Infinity, maxy = -Infinity, maxz = -Infinity;
 
-  for (let i = 0; i < hdr.posedata.length; i++) {
-    const verts = hdr.posedata[i];
+  for (let i = 0; i < posedata.length; i++) {
+    const verts = posedata[i];
     for (let j = 0; j < verts.length; j++) {
       // GL_DrawAliasFrame places a missing vertex at the model origin
       const vert = verts[j];
@@ -386,8 +405,8 @@ function GL_AliasCullSphere(hdr) {
   const cz = (minz + maxz) * 0.5;
   let radiusSq = 0;
 
-  for (let i = 0; i < hdr.posedata.length; i++) {
-    const verts = hdr.posedata[i];
+  for (let i = 0; i < posedata.length; i++) {
+    const verts = posedata[i];
     for (let j = 0; j < verts.length; j++) {
       const vert = verts[j];
       const dx = (vert != null ? vert.v[0] * scale[0] + origin[0] : 0) - cx;
@@ -415,13 +434,17 @@ function GL_AliasCullSphere(hdr) {
 const _castIntBuf = new Int32Array(1);
 const _castFloatView = new Float32Array(_castIntBuf.buffer);
 
-export function GL_DrawAliasFrame(paliashdr, posenum) {
+export function GL_DrawAliasFrame(
+  paliashdr: RenderAliasHeader,
+  posenum: number,
+): AliasPoseTemplate | null {
   // an MD5 replacement (r_enhancedmodels) makes its templates by skinning
   if (paliashdr.md5 != null) {
     return GL_DrawMD5Frame(paliashdr, posenum);
   }
 
-  const verts = paliashdr.posedata[posenum];
+  // R_DrawAliasModel and GL_DrawAliasShadow checked posedata or md5
+  const verts = paliashdr.posedata![posenum];
   if (!verts) return null;
 
   // Check geometry template cache
@@ -431,12 +454,12 @@ export function GL_DrawAliasFrame(paliashdr, posenum) {
 
   if (cached == null) {
     // Build geometry template for this pose (done once, cached)
-    const cmds = paliashdr.commands;
-    const positions = [];
-    const normals = [];
-    const uvs = [];
-    const indices = [];
-    const lightnormalindices = [];
+    const cmds = paliashdr.commands!; // GL_MakeAliasModelDisplayLists set it
+    const positions: number[] = [];
+    const normals: number[] = [];
+    const uvs: number[] = [];
+    const indices: number[] = [];
+    const lightnormalindices: number[] = [];
 
     let cmdIndex = 0;
     let vertexCount = 0;
@@ -540,7 +563,7 @@ export function GL_DrawAliasFrame(paliashdr, posenum) {
 }
 
 /** Port-only hook for clearing cached alias model geometries. Unused. */
-export function GL_ClearAliasCache() {
+export function GL_ClearAliasCache(): void {
   // Caches are stored on paliashdr objects. Mod_ClearAll keeps alias
   // models across map changes, as C does, so the caches stay valid and
   // are reused. Nothing calls this; it is a hook if explicit cleanup is
@@ -552,6 +575,12 @@ export function GL_ClearAliasCache() {
  * R_SetupEntityTransform work out for one draw of one entity.
  */
 export class lerpdata_t {
+  declare pose1: number;
+  declare pose2: number;
+  declare blend: number;
+  declare origin: Float32Array;
+  declare angles: Float32Array;
+
   constructor() {
     this.pose1 = 0;
     this.pose2 = 0;
@@ -565,7 +594,7 @@ export class lerpdata_t {
 // it to GL_DrawAliasShadow for the same entity (QS passes it on the stack).
 export const alias_lerpdata = new lerpdata_t();
 
-function CLAMP(min, x, max) {
+function CLAMP(min: number, x: number, max: number): number {
   return x < min ? min : (x > max ? max : x);
 }
 
@@ -576,7 +605,12 @@ function CLAMP(min, x, max) {
 // previous pose to the new one over the frame's interval, 0.1 s for a
 // single-pose frame. With r_lerpmodels 0, pose1 = pose2 = id's pose.
 // QS takes currententity; this takes the entity as its first argument.
-export function R_SetupAliasFrame(e, paliashdr, frame, lerpdata) {
+export function R_SetupAliasFrame(
+  e: RenderEntity,
+  paliashdr: RenderAliasHeader,
+  frame: number,
+  lerpdata: lerpdata_t,
+): void {
   const cl = r_bound.r_frame;
   const time = cl != null ? cl.time : 0;
 
@@ -588,8 +622,8 @@ export function R_SetupAliasFrame(e, paliashdr, frame, lerpdata) {
     frame = 0;
   }
 
-  let posenum;
-  let numposes;
+  let posenum: number;
+  let numposes: number;
   const frameInfo = paliashdr.frames != null ?
     paliashdr.frames[frame] :
     undefined;
@@ -602,7 +636,7 @@ export function R_SetupAliasFrame(e, paliashdr, frame, lerpdata) {
   }
 
   if (numposes > 1) {
-    e.lerptime = frameInfo.interval;
+    e.lerptime = frameInfo!.interval; // numposes > 1 came from frameInfo
     posenum += ((time / e.lerptime) | 0) % numposes;
   } else {
     e.lerptime = 0.1;
@@ -642,14 +676,15 @@ export function R_SetupAliasFrame(e, paliashdr, frame, lerpdata) {
   }
 
   // QS sets MOD_NOLERP from a cvar callback when r_nolerp_list changes
-  if (e.model.extraflags_list !== r_nolerp_list.string) {
-    Mod_SetExtraFlags(e.model);
+  const model = e.model!; // C: currententity->model, never NULL when drawn
+  if (model.extraflags_list !== r_nolerp_list.string) {
+    Mod_SetExtraFlags(model);
   }
 
   //set up values
   if (
     r_lerpmodels.value !== 0 &&
-    !((e.model.flags & MOD_NOLERP) !== 0 && r_lerpmodels.value !== 2)
+    !((model.flags & MOD_NOLERP) !== 0 && r_lerpmodels.value !== 2)
   ) {
     if ((e.lerpflags & LERP_FINISH) !== 0 && numposes === 1) {
       lerpdata.blend = CLAMP(
@@ -680,7 +715,10 @@ export function R_SetupAliasFrame(e, paliashdr, frame, lerpdata) {
 // the new one over 0.1 s instead of jumping at each think. The client
 // receives no lerpfinish (no U_LERPFINISH), so LERP_FINISH is never set
 // and QS's 0.1 s fallback applies.
-export function R_SetupEntityTransform(e, lerpdata) {
+export function R_SetupEntityTransform(
+  e: RenderEntity,
+  lerpdata: lerpdata_t,
+): void {
   // if LERP_RESETMOVE, kill any lerps in progress
   if ((e.lerpflags & LERP_RESETMOVE) !== 0) {
     e.movelerpstart = 0;
@@ -709,7 +747,7 @@ export function R_SetupEntityTransform(e, lerpdata) {
     (e.lerpflags & LERP_MOVESTEP) !== 0
   ) {
     const time = cl != null ? cl.time : 0;
-    let blend;
+    let blend: number;
     if ((e.lerpflags & LERP_FINISH) !== 0) {
       blend = CLAMP(
         0.0,
@@ -744,7 +782,7 @@ export function R_SetupEntityTransform(e, lerpdata) {
 // below 0.666 (QuakeSpasm: glAlphaFunc GL_GREATER 0.666)
 const HOLEY_ALPHATEST = 0.666;
 
-function _skinAlphaTest(entity) {
+function _skinAlphaTest(entity: RenderEntity | null): number {
   return entity !== null && entity.model !== null &&
       (entity.model.flags & MF_HOLEY) !== 0 ?
     HOLEY_ALPHATEST :
@@ -752,7 +790,9 @@ function _skinAlphaTest(entity) {
 }
 
 // A skin's fullbright mask, or null. Unloaded gl_texturenum slots hold 0.
-function _skinFullbright(texture) {
+function _skinFullbright(
+  texture: QuakeTexture | 0 | null,
+): QuakeTexture | null {
   if (texture === null || texture === 0 || texture._fullbright === undefined) {
     return null;
   }
@@ -761,16 +801,21 @@ function _skinFullbright(texture) {
 
 // The skin texture for an entity's skinnum and animation frame. Unloaded
 // gl_texturenum slots hold 0 (as in the C), hence the falsy fallbacks.
-function R_GetAliasSkinTexture(paliashdr, entity, anim) {
+function R_GetAliasSkinTexture(
+  paliashdr: RenderAliasHeader,
+  entity: RenderEntity | null,
+  anim: number,
+): QuakeTexture | 0 | null {
   if (!paliashdr.gl_texturenum) return null;
   const skinnum = entity && entity.skinnum ? entity.skinnum : 0;
   const skinGroup = paliashdr.gl_texturenum[skinnum] ||
     paliashdr.gl_texturenum[0];
   if (!skinGroup) return null;
   // Select animated frame if skin group is an array
-  return Array.isArray(skinGroup) ?
+  // (the uploader's textures are QuakeTextures: GpuTexture is its core handle)
+  return (Array.isArray(skinGroup) ?
     (skinGroup[anim] || skinGroup[0]) :
-    skinGroup;
+    skinGroup) as QuakeTexture | 0 | null;
 }
 
 /**
@@ -779,23 +824,24 @@ function R_GetAliasSkinTexture(paliashdr, entity, anim) {
  * per-frame material creation and shader compilation.
  */
 export function R_GetAliasMaterial(
-  paliashdr,
-  entity,
-  hasLighting,
-  playerSkinTexture,
-) {
+  paliashdr: RenderAliasHeader,
+  entity: RenderEntity,
+  hasLighting: boolean,
+  playerSkinTexture: QuakeTexture | null,
+): AliasMaterial {
   // Player skin textures are per-entity, not cached on the model
   if (playerSkinTexture != null) {
     // Cache the player material on the entity to avoid per-frame creation
+    let playerMaterial = entity._playerMaterial;
     if (
-      entity._playerMaterial == null ||
+      playerMaterial == null ||
       entity._playerSkinTexture !== playerSkinTexture
     ) {
-      if (entity._playerMaterial != null) {
-        entity._playerMaterial.dispose();
+      if (playerMaterial != null) {
+        playerMaterial.dispose();
       }
 
-      entity._playerMaterial = GL_RegisterCullMaterial(
+      playerMaterial = entity._playerMaterial = GL_RegisterCullMaterial(
         GL_CreateAliasMaterial({
           map: playerSkinTexture,
           fullbrightMap: _skinFullbright(
@@ -809,7 +855,7 @@ export function R_GetAliasMaterial(
       entity._playerSkinTexture = playerSkinTexture;
     }
 
-    return entity._playerMaterial;
+    return playerMaterial;
   }
 
   if (!paliashdr._materialCache) paliashdr._materialCache = new Map();
@@ -853,14 +899,22 @@ export function R_GetAliasMaterial(
   return material;
 }
 
+/** An entity's lerp material and the base material it was last synced to. */
+type LerpMaterial = AliasMaterial & { _lerpbase?: AliasMaterial | null };
+
 /**
  * Per-entity TSL AliasMaterial synced to `base` with its own per-entity
  * GPU uniforms (pose lerp blend, directional lighting, overbright).
  * Because every AliasMaterial shares the same TSL node graph, WebGPURenderer
  * shares a single compiled GPU pipeline across all alias models.
  */
-export function R_GetAliasLerpMaterial(entity, base, blend) {
-  let material = entity._aliasLerpMaterial;
+export function R_GetAliasLerpMaterial(
+  entity: RenderEntity,
+  base: AliasMaterial,
+  blend: number,
+): AliasMaterial {
+  // _lerpbase is this file's own expando on the material
+  let material = entity._aliasLerpMaterial as LerpMaterial | null | undefined;
   if (material == null) {
     material = GL_RegisterCullMaterial(GL_CreateAliasMaterial());
     material._lerpbase = null;
@@ -905,7 +959,7 @@ export { cl_gun_fovscale };
 // The port keeps fov_y = CalcFov( fov, 4, 3 ) (gl_screen.ts SCR_CalcRefdef),
 // so tan( basefov / 2 ) = tan( fov_y / 2 ) * 4 / 3, and basefov > 90 exactly
 // when that is above 1.
-export function R_GunFovScale() {
+export function R_GunFovScale(): number {
   if (cl_gun_fovscale.value === 0) {
     return 1;
   }
@@ -918,6 +972,9 @@ export function R_GunFovScale() {
   return 1 + (fovscale - 1) * cl_gun_fovscale.value;
 }
 const _DEG2RAD = Math.PI / 180;
+
+/** The mesh R_DrawAliasModel builds for an entity. */
+type AliasMesh = QuakeObject3D<THREE.Mesh<THREE.BufferGeometry, AliasMaterial>>;
 
 // R_DrawAliasModel
 //
@@ -932,19 +989,19 @@ const _DEG2RAD = Math.PI / 180;
  * gl_overbright_models doubles the clamped level, as Ironwail's alias vertex
  * shader does (clamp, then ldexp by 1).
  */
-export function GL_AliasLight(l, overbright = false) {
+export function GL_AliasLight(l: number, overbright = false): number {
   if (!(l > 0)) return 0;
   const c = l >= 1 ? 1 : l;
   return overbright === true ? 2 * c : c;
 }
 
 export function R_DrawAliasModel(
-  entity,
-  paliashdr,
-  shadedots,
-  shadecolor,
-  shadevector = null,
-) {
+  entity: RenderEntity,
+  paliashdr: RenderAliasHeader | null,
+  shadedots: readonly number[] | null,
+  shadecolor: ArrayLike<number> | undefined,
+  shadevector: Float32Array | null = null,
+): AliasMesh | null {
   if (!paliashdr || (!paliashdr.posedata && !paliashdr.md5)) {
     return null;
   }
@@ -954,7 +1011,7 @@ export function R_DrawAliasModel(
   R_SetupEntityTransform(entity, lerpdata);
   const posenum = lerpdata.pose2;
   const pose1 = lerpdata.pose1;
-  const hasLighting = Boolean(shadedots && shadecolor !== undefined);
+  const hasLighting = shadedots != null && shadecolor !== undefined;
 
   // Get cached template (shared positions/normals/uvs/indices per model+pose)
   const template = GL_DrawAliasFrame(paliashdr, posenum);
@@ -994,7 +1051,7 @@ export function R_DrawAliasModel(
       }
       const c = paliashdr._cullCenter;
       geometry.boundingSphere.center.set(c[0], c[1], c[2]);
-      geometry.boundingSphere.radius = paliashdr._cullRadius;
+      geometry.boundingSphere.radius = paliashdr._cullRadius!; // set with _cullCenter
     }
 
     geometry.setAttribute("position", template.posAttr);
@@ -1165,8 +1222,9 @@ export function R_DrawAliasModel(
 // Ported from WinQuake/gl_rmain.c:347-405
 
 // Shared shadow material (lazy-allocated once, Golden Rule #4)
-let _shadowMaterial = null;
-function _getShadowMaterial() {
+type ShadowMaterial = ReturnType<typeof GL_CreateShadowMaterial>;
+let _shadowMaterial: ShadowMaterial | null = null;
+function _getShadowMaterial(): ShadowMaterial {
   if (_shadowMaterial === null) {
     _shadowMaterial = GL_CreateShadowMaterial();
   }
@@ -1183,12 +1241,12 @@ const _shadowRX = new THREE.Matrix4();
 // (alias_lerpdata): QS r_alias.c GL_DrawAliasShadow lerps the pose and the
 // transform as the model does.
 export function GL_DrawAliasShadow(
-  entity,
-  paliashdr,
-  lerpdata,
-  lightspot,
-  shadevector,
-) {
+  entity: RenderEntity,
+  paliashdr: RenderAliasHeader | null,
+  lerpdata: lerpdata_t,
+  lightspot: ArrayLike<number>,
+  shadevector: ArrayLike<number>,
+): QuakeObject3D<THREE.Mesh> | null {
   if (
     paliashdr == null || (paliashdr.posedata == null && paliashdr.md5 == null)
   ) return null;
@@ -1205,7 +1263,7 @@ export function GL_DrawAliasShadow(
 
   // Get or create shadow geometry for this entity
   let shadowGeo = entity._aliasShadowGeo;
-  let shadowPosArray = entity._aliasShadowPosArray;
+  let shadowPosArray = entity._aliasShadowPosArray!; // set with _aliasShadowGeo
 
   // the index too: an .mdl and its MD5 replacement can have as many vertices
   if (

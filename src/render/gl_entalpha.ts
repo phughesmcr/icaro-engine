@@ -1,4 +1,3 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: Ironwail gl_rmain.c / r_brush.c / r_alias.c -- entity alpha
 //
 // FitzQuake added an alpha field to entities (protocol.ts ENTALPHA_*);
@@ -32,13 +31,24 @@ import {
   ENTALPHA_ONE,
 } from "../core/engine_defs.ts";
 import { GL_RegisterCullMaterial } from "./glquake.ts";
+import type { RenderEntity } from "./glquake.ts";
+
+/**
+ * What this file reads of a world or alias material (WorldNodeMaterial and
+ * AliasMaterial both fit).
+ */
+type AlphaMaterial = THREE.Material & {
+  map?: THREE.Texture | null;
+  fullbrightMap?: THREE.Texture | null;
+};
+type AlphaMesh = THREE.Mesh<THREE.BufferGeometry, AlphaMaterial>;
 
 // base material -> Map( alpha byte -> transparent clone )
-const _clonesByBase = new WeakMap();
+const _clonesByBase = new WeakMap<THREE.Material, Map<number, AlphaMaterial>>();
 // transparent clone -> base material
-const _baseByClone = new WeakMap();
+const _baseByClone = new WeakMap<THREE.Material, AlphaMaterial>();
 
-function _onBaseDispose(event) {
+function _onBaseDispose(event: { target: THREE.Material }): void {
   const base = event.target;
   base.removeEventListener("dispose", _onBaseDispose);
   const clones = _clonesByBase.get(base);
@@ -51,7 +61,11 @@ function _onBaseDispose(event) {
 
 // double: Ironwail's translucent alias state drops GLS_CULL_BACK; brush
 // clones keep gl_cull's side
-function _alphaClone(base, alpha, double) {
+function _alphaClone(
+  base: AlphaMaterial,
+  alpha: number,
+  double: boolean,
+): AlphaMaterial {
   let clones = _clonesByBase.get(base);
   if (clones === undefined) {
     clones = new Map();
@@ -85,7 +99,7 @@ function _alphaClone(base, alpha, double) {
 }
 
 /** Called once per drawn brush entity, after gl_rsurf.ts R_DrawBrushModel. */
-export function R_EntAlpha_Apply(e) {
+export function R_EntAlpha_Apply(e: RenderEntity): void {
   const group = e._brushGroup;
   if (group == null) return;
 
@@ -95,7 +109,7 @@ export function R_EntAlpha_Apply(e) {
   // opaque and never blended: nothing to do (the common case)
   if (blended === false && e._entalphaApplied !== true) return;
 
-  const children = group.children;
+  const children = group.children as AlphaMesh[];
   for (let i = 0; i < children.length; i++) {
     const mesh = children[i];
     const current = mesh.material;
@@ -118,7 +132,7 @@ export function R_EntAlpha_Apply(e) {
 // the texel's own alpha, before the entity alpha multiplies it in. Three
 // compares opacity * texel alpha, so the clone's threshold is scaled by its
 // opacity to keep the same texels.
-function _cloneAlphaTest(base, clone) {
+function _cloneAlphaTest(base: AlphaMaterial, clone: AlphaMaterial): number {
   return base.alphaTest * clone.opacity;
 }
 
@@ -127,7 +141,7 @@ function _cloneAlphaTest(base, clone) {
 // mask, alphaTest and vertexColors of whichever cached skin it follows. A
 // clone made earlier would keep the old skin, so copy them across when they
 // differ. The lerp blend is one shared uniform object (AliasMaterial.copy).
-function _syncClone(clone, base) {
+function _syncClone(clone: AlphaMaterial, base: AlphaMaterial): void {
   const alphaTest = _cloneAlphaTest(base, clone);
   if (
     clone.map === base.map && clone.alphaTest === alphaTest &&
@@ -150,7 +164,7 @@ function _syncClone(clone, base) {
  * Called once per drawn alias entity (the view model included), after
  * gl_mesh.ts R_DrawAliasModel has set the mesh's material for this frame.
  */
-export function R_EntAlpha_ApplyMesh(e, mesh) {
+export function R_EntAlpha_ApplyMesh(e: RenderEntity, mesh: AlphaMesh): void {
   const alpha = e.alpha;
   const blended = alpha !== ENTALPHA_DEFAULT && alpha !== ENTALPHA_ONE;
 
@@ -175,6 +189,6 @@ export function R_EntAlpha_ApplyMesh(e, mesh) {
 
 // True for a transparent clone made here (gl_rmain.ts R_DrawViewModel uses
 // it as is instead of cloning it again for the depth range hack).
-export function R_EntAlpha_IsClone(material) {
+export function R_EntAlpha_IsClone(material: THREE.Material): boolean {
   return _baseByClone.has(material);
 }
