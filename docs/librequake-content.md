@@ -25,9 +25,9 @@ serves no id pak.
 `main.js` waits on `Intro_Gate` before it loads any game data. Nothing
 pak-related is fetched until a person presses a button, so crawlers, link
 previews and other bots that load the page never download a pak or the zip (on a
-local development host the gate may send a HEAD for `static/`'s id1 paks; see
-below). `sw.js` caches no pak: LibreQuake and a player's own data live in the
-browser's storage.
+local development host the gate may send a HEAD for `static/`'s id1 paks and for
+its LibreQuake; see below). `sw.js` caches no pak: LibreQuake and a player's own
+data live in the browser's storage.
 
 What a launch starts (`Intro_Want`):
 
@@ -49,13 +49,25 @@ and the URL names no base or `?base=id1`, the gate sends a HEAD for
 `static/pak0.pak` and then `static/pak1.pak` (`Intro_LocalPaks`, 2 s timeout). A
 pak there counts as id's data; an HTML answer or an error doesn't.
 
+"Installed" likewise covers LibreQuake served by the development server: on such
+a host, when LibreQuake isn't stored and the URL names no base or
+`?base=librequake`, the gate sends a HEAD for `static/librequake/id1/pak0.pak`
+(`Intro_LocalLibreQuake`, same rules), which `deno task fetch-data` or
+`deno task worktree-setup` put there. If it is served, the game reads LibreQuake
+from there by URL, as it does when nothing is stored, and nothing is downloaded
+into the browser. Storage is per origin and each dev-server port is a new
+origin, so without this every new port (each worktree's preview, with
+`autoPort`) downloaded the zip again.
+
 The page is skipped only when a person has pressed a button on this device
 before (`localStorage` `icaro_played`, written only by a click) and what the
-launch wants needs no download. A link that names its content gets a single Play
-button; otherwise the page offers the full download and the lite one (or "Play
-LibreQuake" once it is installed), plus "Play Quake", or "Play Quake
-(registered)" with `pak1.pak` too, when the player has stored their own `id1`
-`pak0.pak`. There is no shareware button.
+launch wants needs no download. One Icaro deviation, on a local development host
+only: a `?map=` link (as agents use) to LibreQuake that the host serves starts
+without the page on a first visit too, and writes no `icaro_played`. A link that
+names its content gets a single Play button; otherwise the page offers the full
+download and the lite one (or "Play LibreQuake" once it is installed), plus
+"Play Quake", or "Play Quake (registered)" with `pak1.pak` too, when the player
+has stored their own `id1` `pak0.pak`. There is no shareware button.
 
 ## Full or lite
 

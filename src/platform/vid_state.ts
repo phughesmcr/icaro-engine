@@ -1,3 +1,4 @@
+/// <reference lib="dom" />
 // Target-neutral video, WebXR, and WebGL context-loss state and driver port
 // (docs/architecture-plan.md step 11, P4).
 // Browser implementations (vid.ts, vid_vsync.ts, webxr.ts, gl_contextloss.ts)
@@ -153,17 +154,20 @@ export interface XRRigLike {
   updateMatrixWorld(force?: boolean): void;
 }
 
+// Methods, not function-typed properties: their parameters are checked
+// bivariantly, so webxr.ts can register functions that take three's types
+// (Vector3, Camera, ...), which this target-neutral port can't name.
 export interface XRDriver {
-  isXRActive: () => boolean;
-  getXRRig: () => XRRigLike | null;
-  XR_GetControllerWorldPose: (outPos: unknown, outQuat: unknown) => boolean;
-  XR_GetHeadOrigin: (out: Float32Array | number[]) => boolean;
-  XR_GetAimAngles: (outAngles: Float32Array | number[]) => boolean;
-  XR_PolyBlend: (blend: Float32Array | number[]) => void;
-  XR_RenderHUD: (camera: unknown) => void;
-  XR_ResetHeadOrigin: () => void;
-  XR_SetCamera: (camera: unknown) => void;
-  XR_SetupFrusta: (views: unknown) => number;
+  isXRActive(): boolean;
+  getXRRig(): XRRigLike | null;
+  XR_GetControllerWorldPose(outPos: unknown, outQuat: unknown): boolean;
+  XR_GetHeadOrigin(out: Float32Array | number[]): boolean;
+  XR_GetAimAngles(outAngles: Float32Array | number[]): boolean;
+  XR_PolyBlend(blend: Float32Array | number[]): void;
+  XR_RenderHUD(camera: unknown): void;
+  XR_ResetHeadOrigin(): void;
+  XR_SetCamera(camera: unknown): void;
+  XR_SetupFrusta(views: unknown): number;
 }
 
 // vid.h constants
@@ -320,13 +324,15 @@ export function VID_PhysicalHeight(): number {
 
 // Overlay canvas getter registered by gl_draw.ts so webxr.ts / in_web.ts do
 // not import gl_draw.ts directly.
-let _getOverlayCanvas: () => unknown = () => null;
+let _getOverlayCanvas: () => HTMLCanvasElement | null = () => null;
 
-export function VID_SetOverlayCanvasGetter(fn: () => unknown): void {
+export function VID_SetOverlayCanvasGetter(
+  fn: () => HTMLCanvasElement | null,
+): void {
   _getOverlayCanvas = fn;
 }
 
-export function VID_GetOverlayCanvas(): unknown {
+export function VID_GetOverlayCanvas(): HTMLCanvasElement | null {
   return _getOverlayCanvas();
 }
 

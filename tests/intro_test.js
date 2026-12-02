@@ -8,6 +8,7 @@ import {
   Intro_Describe,
   Intro_Gate,
   Intro_IsDevHost,
+  Intro_LocalLibreQuake,
   Intro_LocalPaks,
   INTRO_PLAYED_KEY,
   Intro_Want,
@@ -634,4 +635,98 @@ Deno.test("index.html and deno.json load the same pinned zip.js", async () => {
     );
     assert(json.imports["@zip.js/zip.js"] === url, path + " matches");
   }
+});
+
+Deno.test("Intro_LocalLibreQuake: HEAD for static/'s LibreQuake on a dev host only", async () => {
+  const path = "static/librequake/id1/pak0.pak";
+  let f = headFetch({ [path]: { status: 200 } });
+  assert(
+    await Intro_LocalLibreQuake("quake.anglezarke.games", f.fetch) === false,
+    "another host",
+  );
+  assert(f.calls.length === 0, "no request: " + JSON.stringify(f.calls));
+
+  assert(await Intro_LocalLibreQuake("127.0.0.1", f.fetch), "served");
+  assert(
+    f.calls.length === 1 && f.calls[0].path === path &&
+      f.calls[0].method === "HEAD",
+    "one HEAD: " + JSON.stringify(f.calls),
+  );
+
+  f = headFetch({ [path]: { status: 404 } });
+  assert(await Intro_LocalLibreQuake("localhost", f.fetch) === false, "404");
+  f = headFetch({ [path]: { status: 200, type: "text/html" } });
+  assert(await Intro_LocalLibreQuake("localhost", f.fetch) === false, "HTML");
+  f = headFetch({});
+  assert(await Intro_LocalLibreQuake("[::1]", f.fetch) === false, "error");
+});
+
+Deno.test("Intro_Decide: a devMap link to LibreQuake skips a first visit's page", () => {
+  const decide = (q, devMap, installed = true) =>
+    Intro_Decide({
+      params: params(q),
+      played: false,
+      choice: null,
+      installed,
+      devMap,
+    });
+  assert(decide("?map=lq_e1m1", true).start === "librequake", "map link");
+  assert("ask" in decide("?map=lq_e1m1", false), "not a dev map link");
+  assert("ask" in decide("?map=lq_e1m1", true, false), "would download");
+  assert("ask" in decide("?base=id1&map=e1m1", true), "id's data missing");
+});
+
+Deno.test("Intro_Gate plays static/'s LibreQuake on a dev host without a download", async () => {
+  const env = fakeEnv();
+  env.localLibreQuake = () => Promise.resolve(true);
+  const gate = Intro_Gate(params(""), env);
+  await settle();
+  await settle();
+  assert(env.document.getElementById("intro") !== null, "first visit: page");
+  assert(
+    !/^Download/.test(env.document.buttons().map((b) => b.textContent).join()),
+    "no download offered",
+  );
+  env.document.button(/^Play LibreQuake$/).click();
+  assert(await gate === "librequake", "LibreQuake");
+  assert(env.installs.length === 0, "nothing installed");
+});
+
+Deno.test("Intro_Gate: a ?map= link on a dev host serving LibreQuake skips the page", async () => {
+  const env = fakeEnv();
+  env.localLibreQuake = () => Promise.resolve(true);
+  const q = "?map=lq_e1m1&renderer=webgl";
+  assert(await Intro_Gate(params(q), env) === "librequake", "LibreQuake");
+  assert(env.document.getElementById("intro") === null, "no page");
+  assert(env.installs.length === 0, "nothing installed");
+  assert(!env.local.has(INTRO_PLAYED_KEY), "no played state written");
+
+  // not served: the first visit still asks
+  const env2 = fakeEnv();
+  env2.localLibreQuake = () => Promise.resolve(false);
+  Intro_Gate(params(q), env2);
+  await settle();
+  await settle();
+  assert(env2.document.getElementById("intro") !== null, "page shown");
+});
+
+Deno.test("Intro_Gate doesn't ask static/ for LibreQuake when it's stored or not wanted", async () => {
+  let asked = 0;
+  const probe = () => {
+    asked++;
+    return Promise.resolve(true);
+  };
+  const env = fakeEnv({
+    storage: { [INTRO_PLAYED_KEY]: "1" },
+    store: fakeStore(INSTALLED),
+  });
+  env.localLibreQuake = probe;
+  assert(await Intro_Gate(params(""), env) === "librequake", "stored");
+  const env2 = fakeEnv({ storage: { [INTRO_PLAYED_KEY]: "1" } });
+  env2.localLibreQuake = probe;
+  assert(
+    await Intro_Gate(params("?base=rerelease"), env2) === "rerelease",
+    "rerelease",
+  );
+  assert(asked === 0, "asked " + asked + " times");
 });

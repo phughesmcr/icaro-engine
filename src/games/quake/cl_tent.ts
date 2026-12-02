@@ -1,4 +1,3 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
 // Ported from: WinQuake/cl_tent.c -- client side temporary entities
 
 import { Con_Printf } from "../../core/common.ts";
@@ -46,16 +45,19 @@ import { S_PrecacheSound, S_StartSound } from "../../core/snd_dma.ts";
 import { cl_particles } from "../../core/client/cl_frame.ts";
 import { cl_state } from "../../core/client/cl_state.ts";
 import { Mod_ForName } from "../../core/gl_model.ts";
+import type { model_t } from "../../core/gl_model.ts";
+import type { sfx_t } from "../../core/sound.ts";
+import type { TempEntities } from "../../core/game_module.ts";
 
 let num_temp_entities = 0;
 
-let cl_sfx_wizhit = null;
-let cl_sfx_knighthit = null;
-let cl_sfx_tink1 = null;
-let cl_sfx_ric1 = null;
-let cl_sfx_ric2 = null;
-let cl_sfx_ric3 = null;
-let cl_sfx_r_exp3 = null;
+let cl_sfx_wizhit: sfx_t | null = null;
+let cl_sfx_knighthit: sfx_t | null = null;
+let cl_sfx_tink1: sfx_t | null = null;
+let cl_sfx_ric1: sfx_t | null = null;
+let cl_sfx_ric2: sfx_t | null = null;
+let cl_sfx_ric3: sfx_t | null = null;
+let cl_sfx_r_exp3: sfx_t | null = null;
 
 export function CL_InitTEnts() {
   cl_sfx_wizhit = S_PrecacheSound("wizard/hit.wav");
@@ -67,7 +69,7 @@ export function CL_InitTEnts() {
   cl_sfx_r_exp3 = S_PrecacheSound("weapons/r_exp3.wav");
 }
 
-function CL_ParseBeam(m) {
+function CL_ParseBeam(m: model_t) {
   const start = new Float32Array(3);
   const end = new Float32Array(3);
 
@@ -293,7 +295,7 @@ function CL_NewTempEntity() {
 // mixed, so neighbouring seeds give unrelated rolls, as rand() does.
 let _tent_seed = 0;
 
-export function CL_TEntSRand(seed) {
+export function CL_TEntSRand(seed: number) {
   _tent_seed = seed | 0;
 }
 
@@ -383,7 +385,7 @@ export function CL_UpdateTEnts() {
  * game module's protocol.tempEntities. The engine client calls them through
  * game_client_state.tempEntities.
  */
-export const quakeTempEntities = {
+export const quakeTempEntities: TempEntities = {
   init: CL_InitTEnts,
   parse: CL_ParseTEnt,
   update: CL_UpdateTEnts,

@@ -38,9 +38,10 @@ fails, that is the first finding; read `tools/browser/out/`.
 ## 3. Interactive check in the browser pane
 
 - Start the `static` launch config with `preview_start`. It has `autoPort`, so
-  each worktree gets its own free port and origin; a new origin shows the intro
-  page once, and pressing its download button installs LibreQuake from the
-  local server (nothing leaves the machine).
+  each worktree gets its own free port and origin. The local server's
+  LibreQuake counts as installed there, so nothing is downloaded: a `?map=`
+  link starts the game straight away, and a plain URL shows the intro page
+  once with a "Play LibreQuake" button.
 - URL parameters: `?map=lq_e1m1`, `?renderer=webgpu|webgl`,
   `?base=librequake|id1|rerelease`, `?game=rogue|hipnotic|quoth|<dir>`,
   `?skill=0-3`, `?sw=off` (unregisters the service worker if a stale module is
