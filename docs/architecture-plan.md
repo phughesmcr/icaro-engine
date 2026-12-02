@@ -375,30 +375,56 @@ Phase 5 is done when:
 
 ### Phase 5 handover, 2026-12-02
 
-Where it stands, at `dev` `ad9c723`:
+Where it stands, at `dev` `3b75398`:
 
-- **Merged:** this decision (#375), 5B (#376), 5A (#377: no cycle is left), the
-  two bugs 5S found (#378 menu click, #379 WebGL2 lightmap uploads), and all
-  seven renames: 5R1 (#380), 5R2 (#381), 5R3 (#383), 5R4 (#384), 5R5 (#385), 5R6
-  (#386) and 5R7 (#387).
-- `src/` has no `.js` file left apart from the two loaded by URL
-  (`host_tick_worker.js`, `bgm_tracker_worklet.js`). 122 `.ts` files carry
-  `// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)`.
-- **Next:** 5T0, then the typing steps below, in waves.
+- **Merged:** the renames (#380–#387), this plan's typing steps (#388), and
+  typing waves 1 and 2: 5T0 (#389), 5T1 (#390), 5T5 (#391), 5T2 (#392), 5T3
+  (#393), 5T4 (#394), 5TC (#395), 5T11 (#396), 5T22 (#397), 5T24 (#398).
+- **Running:** wave 3, the client steps 5T6–5T10. 5T23 is merging `dev` before
+  it opens its PR (it waited on 5T22's `turnstile.ts` types). A fix for a
+  fidelity bug 5T11 found is also running: `SV_CheckBottom` and
+  `SV_UserFriction` pass JS `true` where C passes 1 (`MOVE_NOMONSTERS`), so the
+  port's `type === MOVE_NOMONSTERS` never matches. The fix changes the
+  `server_bench` checksums on purpose.
+- **Left after wave 3:** 5T12–5T21, ten steps, in two waves.
+- **Errors** with every `@ts-nocheck` stripped: 10,293 at the renames, 7,198
+  after wave 1, about 4,300 after wave 2.
 
-How the rename PRs worked (#380's body has the method):
+Changes to the table below:
 
-- `git mv`, a one-off codemod for every reference outside `docs/`, and the
-  `@ts-nocheck` first line.
-- An importer that is already typed can break when the file it imports becomes
-  TypeScript. The fix was a types-only change at the declaration: `cvar_t`'s
-  trailing constructor parameters are optional (#380), and `edict_t` has
-  `declare v: any` (#381). 5T0 replaces both with real types.
-- `deno task check` doesn't list `src/platform/browser/` or `src/games/`
-  directly; their files are checked only through `main.js`'s graph. 5T0 adds
-  them.
-- Each rename PR's body has the per-file error counts with `@ts-nocheck`
-  removed: 10,293 in total. The steps below use them.
+- **5TC** is a new step, run in wave 2: `client.ts` (from 5T10) and `render.ts`
+  (from 5T6). Like 5T0, it typed the structs the client steps share before they
+  started.
+- **Wave 2** was 5TC, 5T11, 5T22, 5T23 and 5T24, the steps that depend least on
+  the client structs. Wave 3 is 5T6–5T10.
+
+Precedents the typing steps follow (each PR body lists its own):
+
+- **`declare` for class fields.** Plain field declarations emit `undefined`
+  initialisers, which cost 3–12% on `server_bench` (#389).
+- **Type-stripped JS diff.** Each PR strips types on `dev` and on the branch,
+  diffs the JS, and lists every runtime edit.
+- **DOM types** come from a per-file `/// <reference lib="dom" />` in the files
+  that name them (#392). `deno.json` `lib` is untouched. The lib is then
+  program-wide under `deno check`, so the line records which files use the DOM.
+  Some `core/` files (`snd_dma`, `sound`, `keys`, `console`, `host_cmd`) use DOM
+  APIs: that is layering debt from before Phase 5.
+- **Ports declare their own shapes.** `src/platform/` interfaces (`QSocket`,
+  `NetServerLike`, `DynResStateLike`, `URLCfgMenuPage`, ...) describe what they
+  need, and core classes `implements` them. Platform imports no type from core.
+- **`!`** is accepted where C reads a pointer unchecked, with a reason. No `as`
+  casts at call sites. Casts inside a function that mirror a C cast are listed
+  in the PR.
+- **Other steps' files.** A types-only edit in a file a session doesn't own
+  needs the coordinator's approval, goes in its own commit, and is listed in the
+  PR body. Two sessions that need each other's files are ordered: one merges
+  first and the other merges `dev` into its branch.
+- **Vendored libraries** with no usable types get a small `.d.ts` next to their
+  user (`libopenmpt.d.ts`, `zipjs.d.ts`, #398). `touch.ts` (nipplejs) will need
+  the same.
+- **Bench noise.** With five sessions on one machine, timings come from
+  interleaved A/B runs against an `origin/dev` export. Single cold samples
+  (`load1`, `first`) swing more than 5%; the gate uses medians or geomeans.
 
 ### Phase 5 typing steps, decided 2026-12-02
 
