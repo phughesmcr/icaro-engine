@@ -14,6 +14,8 @@ import { COM_LoadFileAsString } from "./pak.js";
 import { INPUT_RegisterPort } from "../platform/input_port.ts";
 import { STORAGE_RegisterPort } from "../platform/storage_port.ts";
 import { cmd_state } from "./cmd_state.ts";
+import { ca_connected, client_host_state } from "./client_host.ts";
+import { clc_stringcmd } from "./protocol_defs.ts";
 import { cvar_state } from "./cvar_state.ts";
 import { com_args_state } from "./com_args_state.ts";
 import {
@@ -97,23 +99,8 @@ export function Cmd_ClientNames() {
   return cmd_client_names;
 }
 
-// Callback injection for client state (to avoid circular dependency with client.js)
-let _getClientState = null;
-let _clcStringCmd = 4; // clc_stringcmd, overridden by game layer via Cmd_SetClientCallbacks
 // The game's fallback default.cfg (GameModule.defaultCfg), from Cmd_Init
 let _defaultCfg = null;
-
-/**
- * Called from cl_host.js after client.js is loaded to wire up client state access
- */
-export function Cmd_SetClientCallbacks(callbacks) {
-  if (callbacks.getClientState !== undefined) {
-    _getClientState = callbacks.getClientState;
-  }
-  if (callbacks.clc_stringcmd !== undefined) {
-    _clcStringCmd = callbacks.clc_stringcmd;
-  }
-}
 
 export function Cbuf_Init() {
   // space for commands and script files. id's 8192; QuakeSpasm/Ironwail
@@ -760,16 +747,14 @@ export function Cmd_CheckParm(parm) {
 
 /** Sends the entire command line over to the server */
 export function Cmd_ForwardToServer() {
-  // Get client state through callback (avoids circular dependency)
-  if (_getClientState == null) {
+  // The client through the host's port (client_host.ts)
+  const clhost = client_host_state.host;
+  if (clhost === null) {
     Con_Printf("Cmd_ForwardToServer: client not initialized\n");
     return;
   }
 
-  const clientState = _getClientState();
-  const cls = clientState.cls;
-  const ca_connected = clientState.ca_connected;
-
+  const cls = clhost.cls;
   if (cls.state !== ca_connected) {
     Con_Printf("Can't \"" + Cmd_Argv(0) + '", not connected\n');
     return;
@@ -779,7 +764,7 @@ export function Cmd_ForwardToServer() {
     return; // not really connected
   }
 
-  MSG_WriteByte(cls.message, _clcStringCmd);
+  MSG_WriteByte(cls.message, clc_stringcmd);
 
   // If the command isn't "cmd", write the command name
   if (Cmd_Argv(0).toLowerCase() !== "cmd") {

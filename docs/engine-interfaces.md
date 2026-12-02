@@ -784,9 +784,9 @@ export interface SoundListener {
   readonly forward: Float32Array; // [3]
   readonly right: Float32Array; // [3]
   readonly up: Float32Array; // [3]
-  viewentity: number; // cl.viewentity: its sounds aren't spatialized
-  worldmodel: model_t | null; // ambient sounds from the listener's leaf
-  frametime: number; // host_frametime (ambient fade)
+  readonly viewentity: number; // cl.viewentity: its sounds aren't spatialized
+  readonly worldmodel: model_t | null; // ambient sounds from the view's leaf
+  readonly frametime: number; // host_frametime (ambient fade)
 }
 ```
 
@@ -808,8 +808,9 @@ all three:
 
 Sound starts from the parser (`S_StartSound`) use `viewentity` from the bound
 listener, so the listener must hold the current `cl.viewentity` from signon, not
-just at `S_Update`. The client writes it where `cl.viewentity` is written
-(`cl_parse.js:2057`, `cl_main.js:220`).
+just at `S_Update`. The client's listener (`cl_listener`, `cl_frame.js`) does:
+`viewentity`, `worldmodel` and `frametime` are getters over `cl.viewentity`,
+`cl.worldmodel` and `host_frametime`, so nothing has to write them.
 
 ### 2.5 Composition roots
 
@@ -899,48 +900,36 @@ Phase 2; moving the fog state into `view.js` is a Phase 3 job.
 
 ### 2.7 `GameModule`
 
+Phase 4 built this section's design, and changed it: `docs/architecture-plan.md`
+"Phase 4, decided 2026-12-01" says why. A game hands the engine two objects, and
+the engine hands the host a third:
+
+- the `GameModule`, the server and host half, which every entry point loads, the
+  dedicated server included;
+- the `ClientGame`, the client half (the `GameClient` factory and the temp
+  entities), which only the browser and headless entry points load;
+- the `ClientHost`, the engine client as the host sees it, made by
+  `CL_Host_Register`. It is engine code, not game code, and no `ClientHost`
+  means a dedicated server.
+
+`src/core/game_module.ts` holds the game types (`GameModule`, `ProgsProfile`,
+`RoomRules`, `ClientGame`, `ClientServices`, `GameClient`, `TempEntities`).
+`src/core/game_client.ts` declares no game type: it holds `game_client_state`,
+where `CL_Host_Register` installs the game's client half.
+`src/core/client_host.ts` holds the `ClientHost` port and `client_host_state`.
+All three import only types, so any module can import them without joining a
+cycle.
+
 ```ts
-import type { edict_t, EdictFieldAccessor } from "./progs.js";
-
-/** Today's pr_profile (progs.js), typed (G3). */
-export interface ProgsProfile<Entvars extends object, Globals extends object> {
-  headerCrc: number; // PROGHEADER_CRC
-  createEntvars(accessor: EdictFieldAccessor): Entvars;
-  createGlobalvars(accessor: EdictFieldAccessor): Globals;
-  initBuiltins(): void;
-  initProgsBuiltins(): void;
-  checkextensionCvar: { value: number } | null;
-  format5_1f(v: number): string;
-  unlinkEdict(ed: edict_t): void; // SV_UnlinkEdict
-  reserveSignonSpace(numbytes: number): void; // SV_ReserveSignonSpace
-  ss_active: number;
-  qexQuadLight: number;
-  qexPentaLight: number;
-  qexCandleLight: number;
+/** The game's part of the QuakeC VM profile (pr_profile, progs.js; G3). */
+export interface ProgsProfile {
+  readonly headerCrc: number; // progdefs.h PROGHEADER_CRC
+  initBuiltins(): void; // pr_cmds.c: the builtin table (PR_Init)
+  initProgsBuiltins(): void; // per-progs setup after PR_LoadProgs
+  readonly checkextensionCvar: cvar_t | null; // pr_checkextension
 }
 
-/** Game-specific numbers core and the renderer still need (G2). */
-export interface GameConstants {
-  readonly max_cl_stats: number; // MAX_CL_STATS (32)
-  readonly stat_health: number; // STAT_HEALTH (0)
-  readonly it_invisibility: number; // IT_INVISIBILITY (524288)
-}
-
-/** Temp entities: game-layer TE numbers (protocol-design.md). */
-export interface TempEntities {
-  init(): void; // CL_InitTEnts: precache the beam models
-  parse(): void; // CL_ParseTEnt: reads svc_temp_entity's payload
-  update(): void; // CL_UpdateTEnts: beams into the visedicts
-}
-
-/** protocol-design.md "Game profiles": the game's half of the wire. */
-export interface ProtocolProfile {
-  readonly id: string; // the hello's game profile string
-  readonly versions: readonly number[]; // e.g. 15, 666, 999, PROTOCOL_ICARO
-  readonly tempEntities: TempEntities;
-}
-
-/** Lobby room rules (room_rules.js). */
+/** Lobby room options (room_rules.js); only the ones given are applied. */
 export interface RoomOptions {
   coop?: number;
   teamplay?: number;
@@ -955,146 +944,308 @@ export interface RoomRules {
   applyExitRules(options: RoomOptions): void; // Room_ApplyExitRules
 }
 
+/** Everything a game supplies to the engine's server and host. */
+export interface GameModule {
+  readonly name: string; // "quake"
+  readonly protocolId: string; // the game profile id in PROTOCOL_ICARO's hello
+  readonly progs: ProgsProfile;
+  readonly defaultCfg: string | null; // default.cfg when the pak has none
+  readonly roomRules: RoomRules | null;
+  initCommands(): void; // the game's commands (Quake's give)
+}
+
+/** A 2D picture the draw functions take (gl_draw.js qpic_t). */
+export type ClientPic = object | null;
+
 /** What the engine gives a game's client half. */
 export interface ClientServices {
   readonly renderer: Renderer | null;
+  // gl_draw.js
+  readonly Draw_CachePic: (path: string) => ClientPic;
+  readonly Draw_PicFromWad: (name: string) => ClientPic;
+  readonly Draw_Pic: (x: number, y: number, pic: ClientPic) => void;
+  readonly Draw_TransPic: (x: number, y: number, pic: ClientPic) => void;
+  readonly Draw_TransPicTranslate: (
+    x: number,
+    y: number,
+    pic: ClientPic,
+    translation: Uint8Array,
+  ) => void;
+  readonly Draw_SubPic: (
+    x: number,
+    y: number,
+    pic: ClientPic,
+    srcY: number,
+    srcH: number,
+  ) => void;
+  readonly Draw_Character: (x: number, y: number, num: number) => void;
+  readonly Draw_String: (x: number, y: number, str: string) => void;
+  readonly Draw_Fill: (
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    c: number,
+  ) => void;
+  readonly Draw_FadeScreen: () => void;
+  readonly Draw_ConsoleBackground: (lines: number) => void;
+  readonly S_LocalSound: (name: string) => void;
+  readonly IN_RequestPointerLock: () => void; // web-only (in_web.js)
+  // Web-only: the lobby and browser-hosted rooms (net_main.js), null for a
+  // host with no lobby
+  readonly NET_MultiplayerAvailable: (() => boolean) | null;
+  readonly NET_LobbyServer: (() => string | null) | null;
+  readonly NET_QueryRooms: ((serverUrl: string) => Promise<any>) | null;
+  readonly NET_CreateRoom: ((...args: any[]) => Promise<any>) | null;
+  readonly NET_LobbyJoinURL:
+    | ((serverUrl: string, roomId: string) => string | null)
+    | null;
+  readonly NET_RoomURL:
+    | ((serverUrl: string, room: any) => string | null)
+    | null;
+  readonly NET_CanHostInBrowser: (() => boolean) | null;
+  readonly NET_DefaultHostInBrowser: (() => boolean) | null;
+  readonly NET_HostRoom: ((...args: any[]) => Promise<any>) | null;
 }
 
-/** Client-side game code: HUD, menus, keys, screen (G4). */
+/** client.h cshift_t: the colour shift a GameClient fills. */
+export interface ClientCshift {
+  destcolor: number[] | Int32Array;
+  percent: number;
+}
+
+/** Client-side game code: menus, HUD and intermission (G4). */
 export interface GameClient {
-  init(): void; // M_Init, Sbar_Init, SCR_Init, V_Init, Chase_Init
+  initMenus(): void; // M_Init (Host_Init)
+  initScreen(): void; // the HUD's cvars (SCR_Init)
+  initHud(): void; // Sbar_Init (the ClientHost's initClient)
+
   keydown(key: number): void; // M_Keydown
-  keyRepeats(key: number): boolean; // M_KeyRepeats
+  keyRepeats(key: number): boolean; // web-only M_KeyRepeats
   toggleMenu(): void; // M_ToggleMenu_f
-  updateScreen(): void; // SCR_UpdateScreen (draws HUD and menus)
+  menuMain(): void; // M_Menu_Main_f
+
+  shouldReturnOnError(): boolean; // web-only M_ShouldReturnOnError
+  connectionError(reason: string): void; // web-only M_ConnectionError
+
+  hudLines(size: number, vrectScale: number): number; // sb_lines
+  hudLayoutChanged(): boolean; // a HUD setting that sizes the view changed
+  hudChanged(): void; // Sbar_Changed
+  drawHud(): void; // Sbar_Draw
+  drawIntermission(): void; // Sbar_IntermissionOverlay
+  drawFinale(): void; // Sbar_FinaleOverlay
+  drawMenu(): void; // M_Draw
+
+  powerupCshift(items: number, cshift: ClientCshift): void; // view.c
+  hidesViewModel(items: number): boolean; // R_DrawViewModel's item check
+
+  // The screen, until the engine half of gl_screen.js moves into core
+  updateScreen(): void; // SCR_UpdateScreen
   beginLoadingPlaque(): void; // SCR_BeginLoadingPlaque
   endLoadingPlaque(): void; // SCR_EndLoadingPlaque
   modalMessage(text: string, callback: (yes: boolean) => void): void;
 }
 
-/** Everything a game supplies to the engine. */
-export interface GameModule {
-  readonly name: string; // "quake"
-  readonly constants: GameConstants;
-  readonly progs: ProgsProfile<object, object>;
-  readonly defaultCfg: string | null; // default.cfg when the pak has none
-  readonly protocol: ProtocolProfile;
-  readonly roomRules: RoomRules | null;
-  /** Null for a server-only game build. */
+/** Temp entities: the game's TE numbers (protocol-design.md). */
+export interface TempEntities {
+  init(): void; // CL_InitTEnts: precache the beam models
+  parse(): void; // CL_ParseTEnt: reads svc_temp_entity's payload
+  update(): void; // CL_UpdateTEnts: beams into the visedicts
+}
+
+/** The game's client half, which CL_Host_Register takes. */
+export interface ClientGame {
   createClient: ((services: ClientServices) => GameClient) | null;
+  readonly protocol: {
+    readonly id: string; // the GameModule.protocolId the client accepts
+    readonly tempEntities: TempEntities;
+  };
 }
 ```
 
-How the seams map:
+What changed from the first sketch:
 
-| seam                                             | today                                                                                                                         | in `GameModule`                                                                                              |
-| ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| G1 render scene                                  | `r_scene` (`R_SetScene`)                                                                                                      | not `GameModule`: `RenderFrame` and `RenderSession` (2.1, 2.2)                                               |
-| G2 header constants                              | mostly done: `engine_defs.ts`, re-exported by `quakedef.js` and `protocol.js`                                                 | `constants`: only the three the renderer still reads                                                         |
-| G3 QuakeC profile, progdefs                      | `PR_RegisterProfile` from 5 files (`progdefs.js:1090`, `pr_cmds.js:2375`, `server.js:263`, `sv_main.js:345`, `world.js:1336`) | `progs`: the same fields, assembled in one place. The Hexen II seam: its own entvars, globals and CRC        |
-| G4 keys, draw, menus                             | `Key_`, `M_`, `Sbar_`, `SCR_`, `Con_SetExternals`; `Host_Cmd_SetClientHooks`' SCR members                                     | `createClient(services)` returns a `GameClient`                                                              |
-| G5 renderer calling the view                     | `R_SetViewHooks` (`V_CalcBlend`, `V_SetContentsColor`, `chase_active`, gamma, contrast)                                       | not `GameModule`: the client fills `v_blend`, `drawviewmodel`, `v_gamma`, `v_contrast` in the frame (2.3)    |
-| G6 engine services calling the game: default.cfg | `Cmd_SetDefaultCfg` (`host.js:1072`)                                                                                          | `defaultCfg`                                                                                                 |
-| G6: `clc_stringcmd` for `Cmd_ForwardToServer`    | `Cmd_SetClientCallbacks`                                                                                                      | not `GameModule`: engine client machinery, moves to core with the client in Phase 4                          |
-| G6: `net_main`, `net_loop` read `sv`, `svs`      | `NET_SetServerState`                                                                                                          | not `GameModule`: 2E's server state objects                                                                  |
-| protocol (`protocol-design.md` "Game profiles")  | game-layer svc 0 to 95, TE table (`cl_tent.js`, imported by `cl_parse.js`), PE/PF bits, stats                                 | `protocol`: starts with `id`, `versions` and temp entities; the svc table joins at protocol migration step 4 |
-| room rules                                       | `room_rules.js`, imported by `menu.js` and `server/game_server.js`                                                            | `roomRules`                                                                                                  |
+- **`ProgsProfile` has four members and no type parameters.** The QuakeC field
+  layout (`entvars_t`, `globalvars_t`) is the engine's ABI, which every Quake
+  mod shares, so it isn't the game's: `src/core/server/progdefs.js` fills
+  `pr_profile.createEntvars` and `createGlobalvars` when it loads. `format5_1f`,
+  `ss_active` and the `qex*Light` flags are engine defaults in `pr_profile`
+  (`progs.js`), and `unlinkEdict` and `reserveSignonSpace` became the
+  `SV_UnlinkEdict` and `SV_ReserveSignonSpace` members of `server_context.ts`.
+- **`GameConstants` is gone.** The stats layout (`MAX_CL_STATS`, `STAT_*`) is
+  core protocol (`engine_defs.ts`). The item bits stay in the game, behind
+  `GameClient.hidesViewModel` and `powerupCshift`, and behind `give`, which the
+  game registers in `initCommands` (`Host_InitCommands` calls it).
+- **The protocol profile split in two.** `GameModule.protocolId` is what the
+  server sends in the hello (`SV_SendServerinfo`); `ClientGame.protocol.id` is
+  what the client accepts, and `protocol.tempEntities` is the temp-entity table.
+  The protocol versions are core's (`protocol_defs.ts`), not the game's.
+- **`createClient` moved off `GameModule` onto `ClientGame`**, so the dedicated
+  server, which imports the `GameModule`, loads no client module.
+- **`GameClient` grew** from 8 members to 22: the menu, HUD, intermission,
+  connection-error and powerup hooks the engine client called directly before
+  4B. `ClientServices` grew from the renderer alone to the draw functions, the
+  menu sound, pointer lock and the lobby.
 
-The Quake implementation, sketched (Phase 4 builds it; Phase 2 does not need
-it):
+Where each half goes at run time:
+
+- **`GameModule`**: the entry point passes it to
+  `Host_Init(parms, game, clhost)`, which sets `server_context.game`, calls
+  `Cmd_Init(game.defaultCfg)` and `PR_Init(game.progs)`, and passes it to
+  `Host_InitCommands`, which calls `game.initCommands()`.
+  `server/game_server.js` never calls `Host_Init`: its `Host_Init_Server` makes
+  the same calls with `quakeGame` itself.
+- **`ClientGame`**: the entry point passes it to `CL_Host_Register` as
+  `platform.game`. `CL_Host_Register` calls `createClient(services)` once and
+  writes the result, `protocol.tempEntities` and `protocol.id` to
+  `game_client_state` (`game_client.ts`). The client, `keys.js`, `console.js`,
+  `host.js` and `host_cmd.js` reach the game's client half only there, and find
+  `client` null on a dedicated server.
+
+How the seams map. The middle column is the snapshot this doc measured
+(`791098b`):
+
+| seam                                             | measured                                                                                                                      | now                                                                                                                             |
+| ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| G1 render scene                                  | `r_scene` (`R_SetScene`)                                                                                                      | not `GameModule`: `RenderFrame` and `RenderSession` (2.1, 2.2)                                                                  |
+| G2 header constants                              | mostly done: `engine_defs.ts`, re-exported by `quakedef.js` and `protocol.js`                                                 | the stats layout is core's (`engine_defs.ts`); item bits stay in the game, behind `GameClient` hooks and `initCommands`         |
+| G3 QuakeC profile, progdefs                      | `PR_RegisterProfile` from 5 files (`progdefs.js:1090`, `pr_cmds.js:2375`, `server.js:263`, `sv_main.js:345`, `world.js:1336`) | `progs`, given to `PR_Init`: CRC, builtins, extension cvar. The field layout is core's (`progdefs.js`)                          |
+| G4 keys, draw, menus                             | `Key_`, `M_`, `Sbar_`, `SCR_`, `Con_SetExternals`; `Host_Cmd_SetClientHooks`' SCR members                                     | `ClientGame.createClient(services)` returns the `GameClient`, held in `game_client_state`                                       |
+| G5 renderer calling the view                     | `R_SetViewHooks` (`V_CalcBlend`, `V_SetContentsColor`, `chase_active`, gamma, contrast)                                       | not `GameModule`: the client fills `v_blend`, `drawviewmodel`, `v_gamma`, `v_contrast` in the frame (2.3)                       |
+| G6 engine services calling the game: default.cfg | `Cmd_SetDefaultCfg` (`host.js:1072`)                                                                                          | `defaultCfg`, given to `Cmd_Init`                                                                                               |
+| G6: `clc_stringcmd` for `Cmd_ForwardToServer`    | `Cmd_SetClientCallbacks`                                                                                                      | not `GameModule`: `Cmd_ForwardToServer` reads `cls` from the `ClientHost` and `clc_stringcmd` from `protocol_defs.ts`           |
+| G6: `net_main`, `net_loop` read `sv`, `svs`      | `NET_SetServerState`                                                                                                          | not `GameModule`: `server_context.ts` (2E)                                                                                      |
+| protocol (`protocol-design.md` "Game profiles")  | game-layer svc 0 to 95, TE table (`cl_tent.js`, imported by `cl_parse.js`), PE/PF bits, stats                                 | `protocolId` and `ClientGame.protocol` (`id`, `tempEntities`); the svc table joins at protocol migration step 4                 |
+| room rules                                       | `room_rules.js`, imported by `menu.js` and `server/game_server.js`                                                            | `roomRules`, which `server/game_server.js` reads; `menu.js`, a game module itself, still imports `Room_ExitRuleValues` directly |
+
+The Quake implementation, abridged (`src/games/quake/game.js` and
+`src/games/quake/cl_game.js`):
 
 ```js
-// src/games/quake/game.js
+// src/games/quake/game.js: loaded by every entry point
 export const quakeGame = {
   name: "quake",
-  constants: {
-    max_cl_stats: MAX_CL_STATS,
-    stat_health: STAT_HEALTH,
-    it_invisibility: IT_INVISIBILITY,
+  protocolId: ICARO_GAME_QUAKE,
+  progs: {
+    headerCrc: PROGHEADER_CRC,
+    initBuiltins: PR_InitBuiltins,
+    initProgsBuiltins: PR_InitProgsBuiltins,
+    checkextensionCvar: pr_checkextension,
   },
-  progs: quakeProgsProfile, // what the 5 PR_RegisterProfile calls build today
-  defaultCfg: default_cfg, // default_cfg.js
-  protocol: {
-    id: "quake",
-    versions: [
-      PROTOCOL_VERSION,
-      PROTOCOL_FITZQUAKE,
-      PROTOCOL_RMQ,
-      PROTOCOL_ICARO,
-    ],
-    tempEntities: {
-      init: CL_InitTEnts,
-      parse: CL_ParseTEnt,
-      update: CL_UpdateTEnts,
-    },
-  },
+  defaultCfg: default_cfg,
   roomRules: {
     applyGameOptions: Room_ApplyGameOptions,
     exitRuleValues: Room_ExitRuleValues,
     applyExitRules: Room_ApplyExitRules,
   },
-  createClient: (services) => createQuakeClient(services), // menu, sbar, screen
+  initCommands() {
+    Cmd_AddCommand("give", Host_Give_f, CLIENT_OK);
+  },
+};
+
+// src/games/quake/cl_game.js: loaded by main.js and headless_host.js only
+export const quakeClientGame = {
+  createClient: createQuakeClient, // the menus, HUD and screen
+  protocol: { id: ICARO_GAME_QUAKE, tempEntities: quakeTempEntities },
 };
 ```
 
-`unlinkEdict` and `reserveSignonSpace` are engine functions, not game ones: they
-are in today's profile only because `pr_edict.js` can't import `world.js` and
-`sv_main.js` without a cycle. They leave the profile when the server moves into
-core in Phase 4.
-
-A minimal stub game, for Phase 4's acceptance test (a stub boots the engine
-headless with no Quake imports). It has no client half, so it boots the
-dedicated path (`Host_Init` without `CL_Host_Register`, as
-`server/game_server.js` does), not `headless_host.js`, which registers a client:
+**The `ClientHost` port** (`src/core/client_host.ts`) is what the host,
+`host_cmd.js` and `cmd.js` call or read of the engine client. It replaced three
+setters, all deleted: `Host_SetClientHooks` (`host.js`),
+`Host_Cmd_SetClientHooks` (`host_cmd.js`) and `Cmd_SetClientCallbacks`
+(`cmd.js`). Their screen and menu members went to `GameClient` (4B); the rest is
+engine client machinery, which is this port:
 
 ```ts
-const stubProgs: ProgsProfile<object, object> = {
-  headerCrc: 0, // must match the stub progs.dat's header CRC
-  createEntvars: () => ({}),
-  createGlobalvars: () => ({}),
-  initBuiltins() {},
-  initProgsBuiltins() {},
-  checkextensionCvar: null,
-  format5_1f: (v) => v.toFixed(1).padStart(5), // C's "%5.1f"
-  unlinkEdict() {},
-  reserveSignonSpace() {},
-  ss_active: 0,
-  qexQuadLight: 0,
-  qexPentaLight: 0,
-  qexCandleLight: 0,
-};
+export interface ClientHost {
+  readonly cls: ClientStatic; // the cls fields the host reads and writes
+  readonly cl: ClientState; // the cl fields the host reads and writes
+  readonly cl_name: { readonly string: string }; // _cl_name
+  readonly cl_color: { readonly value: number }; // _cl_color
+  readonly autosave: ClientAutosave | null; // the page's autosave, if any
 
-export const stubGame: GameModule = {
+  // host.c
+  clearMemory(): void; // D_FlushCaches
+  initPreLocal(): void; // V_Init, Chase_Init
+  loadWad(): void; // W_LoadWadFile("gfx.wad")
+  initClient(parms: ClientInitParms): Promise<void>; // VID_Init to IN_Init
+  beforeFrame(): void; // IN_Commands
+  sendCmd(): void; // CL_SendCmd
+  accumulateCmd(): boolean; // CL_AccumulateCmd
+  readFromServer(): void; // CL_ReadFromServer
+  isXRActive(): boolean; // web-only
+  renderFrame(maxfps: number): void; // SCR_UpdateScreen
+  updateAudio(): void; // S_Update, CL_DecayLights, CDAudio_Update
+  endLoadingPlaque(): void; // SCR_EndLoadingPlaque (Host_Error)
+  onServerShutdown(): void; // web-only: a browser-hosted room shut down
+  shutdownClient(): void; // CDAudio, S, IN and VID_Shutdown
+
+  // cl_main.c and cl_demo.c, for host.c and host_cmd.c
+  CL_Disconnect(): void;
+  CL_EstablishConnection(host: string): Promise<boolean>;
+  CL_NextDemo(): void;
+  CL_StopPlayback(): void;
+}
+```
+
+- **`CL_Host_Register`** (`src/core/client/cl_host.js`) makes it, after binding
+  the client to the renderer, the sound listener and the game's client half.
+- **`main.js` and `server/headless_host.js` pass it** as `Host_Init`'s third
+  argument, which `Host_Init` stores in `client_host_state.host`. The host reads
+  it from there and checks it for `null`.
+- **No `ClientHost` means a dedicated server.** `server/game_server.js` calls
+  neither `Host_Init` nor `CL_Host_Register`, so `client_host_state.host` stays
+  `null` and the dedicated server's import graph has no client module. In C a
+  dedicated server has a `cls` whose state is `ca_dedicated`; here there is no
+  `cls` at all, and `Host_FindMaxClients` sets `ca_disconnected` only when a
+  client is installed. The `cactive_t` values, `SIGNONS` and `MAX_DEMOS` live in
+  `client_host.ts`, so the host imports no client module for them.
+
+**Sound stays injected, with types** (the plan's "Still injected, with a type"
+row):
+
+- **`SoundListener`** (`src/core/render_port.ts`, 2.4), bound with
+  `S_SetListener` (`snd_dma.js`). `CL_Host_Register` binds the client's
+  `cl_listener` (`cl_frame.js`); a host with no client leaves it `null`.
+- **`SoundCallbacks`** (`src/platform/audio_port.ts`): `S_SetCallbacks` takes
+  `{ onUnlockAudio, onBlockSound, onUnblockSound }`, all optional; a missing
+  member leaves that callback as it was. The browser CD/BGM driver
+  (`cd_audio.js`) installs them through `audio_port.setSoundCallbacks`.
+  `getHostFrametime` is gone: the listener's `frametime` replaced it (2.8).
+
+**The stub game** (`tests/stub_game_test.js`) is Phase 4's acceptance test. It
+boots a dedicated server the way `server/game_server.js`'s `Host_Init_Server`
+does, minus the network and with no `ClientHost`, from a stub `GameModule` and
+no `src/games/` code. It loads a LibreQuake map with a `progs.dat` it builds in
+memory (core's field layout, empty entry points, a `StartFrame` that counts
+frames) and runs frames. A second test walks its import graph and fails if it
+reaches `src/games/`. Its module:
+
+```js
+const stubGame = {
   name: "stub",
-  constants: { max_cl_stats: 32, stat_health: 0, it_invisibility: 0 },
-  progs: stubProgs,
-  defaultCfg: "",
-  protocol: {
-    id: "stub",
-    versions: [1015],
-    tempEntities: { init() {}, parse() {}, update() {} },
+  protocolId: "stub",
+  progs: {
+    headerCrc: STUB_CRC, // not PROGHEADER_CRC: Quake's progs.dat is refused
+    initBuiltins: PR_InitBuiltins, // core's builtin table (pr_cmds.js)
+    initProgsBuiltins: PR_InitProgsBuiltins,
+    checkextensionCvar: null,
   },
+  defaultCfg: null,
   roomRules: null,
-  createClient: null,
+  initCommands() {
+    Cmd_AddCommand("stub_game", () => {});
+  },
 };
 ```
 
-What the stub needs to boot, _estimated_ from reading `Host_Init` and
-`PR_LoadProgs`, not tried:
-
-- **To reach the console:** nothing on disk. A missing palette or colormap is a
-  warning (`host.js:353–365`).
-- **To load a map:** a `progs.dat` whose header CRC equals `stubProgs.headerCrc`
-  (`pr_edict.js:983`), entvars and globals matching that progs, and a BSP.
-  `stubProgs` would be a cut-down profile with its own progdefs. Phase 4 settles
-  this.
-
-What `GameModule` does not replace: the `Host_SetClientHooks` and
-`Host_Cmd_SetClientHooks` members that are engine client machinery (`sendCmd`,
-`readFromServer`, `CL_Disconnect`, `CL_EstablishConnection`, `Autosave_*`) move
-into core with the client in Phase 4. Until then they stay as setters. Only
-their screen and menu members (`SCR_BeginLoadingPlaque`, `SCR_ModalMessage`,
-`endLoadingPlaque`, `initMenus`) belong to `GameClient`.
+`PR_LoadProgs` rejects a `progs.dat` whose header CRC isn't `progs.headerCrc`,
+so the CRC is the game's to choose even though the field layout is core's. The
+stub's `worldspawn` precaches `progs/player.mdl`: `SV_CreateBaseline`
+(`sv_main.js`, as id's `sv_main.c`) looks that model up for every client slot
+and calls `Sys_Error` if the game didn't precache it, a Quake asset name core
+still assumes.
 
 ### 2.8 Coverage
 

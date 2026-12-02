@@ -41,8 +41,11 @@ import {
 import { SV_Physics } from "../../src/core/server/sv_phys.js";
 import { SV_Move } from "../../src/core/server/world.js";
 import { sv } from "../../src/core/server/server.ts";
-import { Mod_Init, R_InitTextures } from "../../src/core/gl_model.js";
-import { ca_dedicated, cls } from "../../src/core/client/client.js";
+import {
+  Mod_Init,
+  Mod_SetLoadClientAssets,
+  R_InitTextures,
+} from "../../src/core/gl_model.js";
 import {
   GD_BASE_DIR,
   GD_BENCH_MAPS,
@@ -62,10 +65,12 @@ const RUNS = Number(arg("-runs", "5"));
 const TRACES = Number(arg("-traces", "200000"));
 const MAPS = arg("-maps", GD_BENCH_MAPS.server.join(",")).split(",");
 const JSON_OUT = args.includes("-json");
-// -dedicated sets cls.state = ca_dedicated as game_server.js does: no .lit or
-// MD5 replacement loading, so loads measure what the Deno server pays
+// -dedicated skips the client's assets (.lit, MD5 replacements) with
+// Mod_SetLoadClientAssets(false), as game_server.js does, so loads measure
+// what the Deno server pays. The bench installs no ClientHost, so the host
+// already runs as a dedicated server either way.
 if (args.includes("-dedicated")) {
-  cls.state = ca_dedicated;
+  Mod_SetLoadClientAssets(false);
 }
 
 const root = decodeURIComponent(

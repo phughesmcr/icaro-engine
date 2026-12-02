@@ -11,6 +11,9 @@ const { quakeGame } = await import("../src/games/quake/game.js");
 const client = await import("../src/core/client/client.js");
 const demo = await import("../src/core/client/cl_demo.js");
 const consolejs = await import("../src/core/console.js");
+const { TC_BindClientHost } = await import("./client_host_bind.js");
+// Host_Pause_f reads cls through the ClientHost Host_Init installs
+TC_BindClientHost({ CL_StopPlayback: demo.CL_StopPlayback });
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {

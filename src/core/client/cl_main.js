@@ -95,11 +95,9 @@ import { cl_shownet, lookspring, lookstrafe } from "./cl_shared.js";
 import {
   Host_ClearMemory,
   Host_Error,
-  Host_SetClientHooks,
   Host_ShutdownServer,
   sv,
 } from "../host.js";
-import { Host_Cmd_SetClientHooks } from "../host_cmd.js";
 import {
   SCR_BeginLoadingPlaque,
   SCR_CenterPrint,
@@ -1619,22 +1617,6 @@ import {
 import { IN_Move, INPUT_RegisterPort } from "../../platform/input_port.ts";
 import { host_timing } from "../host_state.ts";
 import { key_state } from "../key_state.ts";
-
-// Wire cl_main hooks into host.js and host_cmd.js so tests that load cl_main
-// without CL_Host_Register() still resolve client commands and disconnects.
-Host_Cmd_SetClientHooks({
-  cl_color,
-  cl_name,
-  CL_Disconnect,
-  CL_EstablishConnection,
-  CL_NextDemo,
-});
-Host_SetClientHooks({
-  disconnect: CL_Disconnect,
-  nextDemo: CL_NextDemo,
-  sendCmd: CL_SendCmd,
-  readFromServer: CL_ReadFromServer,
-});
 
 // cl_main.c's cvars, defined in cl_shared.js so the client's lower modules
 // needn't import this one

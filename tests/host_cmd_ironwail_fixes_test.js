@@ -27,6 +27,16 @@ const demo = await import("../src/core/client/cl_demo.js");
 // does); load it and give cl_state its calls as CL_Init would
 const { TC_InitClMain } = await import("./client_bind.js");
 await TC_InitClMain();
+// The host and its commands reach the client through the ClientHost
+// Host_Init installs
+const { TC_BindClientHost } = await import("./client_host_bind.js");
+const cl_main = await import("../src/core/client/cl_main.js");
+TC_BindClientHost({
+  CL_Disconnect: cl_main.CL_Disconnect,
+  CL_EstablishConnection: cl_main.CL_EstablishConnection,
+  CL_NextDemo: cl_main.CL_NextDemo,
+  CL_StopPlayback: demo.CL_StopPlayback,
+});
 const { svc_setangle } = await import("../src/games/quake/protocol.js");
 const consolejs = await import("../src/core/console.js");
 

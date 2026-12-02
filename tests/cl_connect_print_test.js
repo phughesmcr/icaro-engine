@@ -19,6 +19,7 @@ const { cls, ca_disconnected } = await import("../src/core/client/client.js");
 const { CL_Disconnect, CL_EstablishConnection } = await import(
   "../src/core/client/cl_main.js"
 );
+const { TC_BindClientHost } = await import("./client_host_bind.js");
 
 const printed = [];
 const capture = (fmt, ...args) =>
@@ -33,6 +34,8 @@ cmd.Cmd_Init();
 host_cmd.Host_InitCommands(quakeGame);
 netMain.NET_Init();
 cls.state = ca_disconnected;
+// The client host_cmd.js's connect reaches (Host_Init installs it)
+TC_BindClientHost({ CL_Disconnect, CL_EstablishConnection });
 
 // An unparseable ws:// address: the WebSocket driver's connect is async, like
 // every remote transport's, and fails before it opens a socket.

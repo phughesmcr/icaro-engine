@@ -31,7 +31,8 @@ import {
 import { host_timing } from "../src/core/host_state.ts";
 // cl_main.js registers the input port; the client's lower modules no longer
 // import it (CL_Host_Register does)
-import "../src/core/client/cl_main.js";
+import { CL_SendCmd } from "../src/core/client/cl_main.js";
+import { TC_BindClientHost } from "./client_host_bind.js";
 
 const I = HOST_NETINTERVAL;
 
@@ -325,6 +326,11 @@ function turnFor(mlook) {
   const oldYaw = cl.viewangles[1];
   const oldRight = in_right.state;
   const oldMlook = in_mlook.state;
+  // _Host_NetFrame sends and accumulates commands through the ClientHost
+  const unbind = TC_BindClientHost({
+    sendCmd: CL_SendCmd,
+    accumulateCmd: CL_AccumulateCmd,
+  });
   try {
     cls.state = ca_connected;
     cls.signon = SIGNONS;
@@ -354,6 +360,7 @@ function turnFor(mlook) {
     cl.viewangles[1] = oldYaw;
     in_right.state = oldRight;
     in_mlook.state = oldMlook;
+    unbind();
   }
 }
 

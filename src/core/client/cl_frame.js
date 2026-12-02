@@ -19,7 +19,7 @@ import {
   cls,
   SIGNONS,
 } from "./client.js";
-import { sv_gravity } from "../server/sv_phys.js";
+import { sv_gravity } from "../phys_cvars.js";
 import { r_refdef } from "../render.js";
 import { cl_fog } from "../gl_fog.js";
 import { host_timing } from "../host_state.ts";

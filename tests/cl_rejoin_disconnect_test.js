@@ -27,6 +27,9 @@ const { cls, ca_connected, ca_disconnected } = await import(
 const { CL_Disconnect, CL_Disconnect_f, CL_EstablishConnection } = await import(
   "../src/core/client/cl_main.js"
 );
+const { TC_BindClientHost } = await import("./client_host_bind.js");
+// Host_Connect_f reaches the client through the ClientHost Host_Init installs
+TC_BindClientHost({ CL_Disconnect, CL_EstablishConnection });
 
 const printed = [];
 common.Con_SetPrintFunctions((str) => printed.push(str), () => {});

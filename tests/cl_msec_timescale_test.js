@@ -16,7 +16,8 @@ import {
 import { host_timing } from "../src/core/host_state.ts";
 // cl_main.js registers the input port; the client's lower modules no longer
 // import it (CL_Host_Register does)
-import "../src/core/client/cl_main.js";
+import { CL_SendCmd } from "../src/core/client/cl_main.js";
+import { TC_BindClientHost } from "./client_host_bind.js";
 
 function assertNear(actual, expected, epsilon, message) {
   if (
@@ -52,6 +53,8 @@ function withConnected(fn) {
     maxfps: host_maxfps.string,
     timescale: host_timescale.string,
   };
+  // _Host_NetFrame sends the command through the ClientHost
+  const unbind = TC_BindClientHost({ sendCmd: CL_SendCmd });
   try {
     cls.state = ca_connected;
     cls.signon = SIGNONS;
@@ -66,6 +69,7 @@ function withConnected(fn) {
     setCvar(host_maxfps, Number(old.maxfps));
     setCvar(host_timescale, Number(old.timescale));
     _Host_FilterTime(1);
+    unbind();
   }
 }
 
