@@ -1,4 +1,4 @@
-// @ts-nocheck: typed in phase 5 step 5T (docs/architecture-plan.md)
+/// <reference lib="dom" />
 // Ported from: WinQuake/sbar.c, WinQuake/sbar.h -- status bar / HUD code
 // The modern HUD (hudstyle 1 and 2) is ported from Ironwail Quake/sbar.c.
 
@@ -66,6 +66,8 @@ import { sbar_state } from "./sbar_state.ts";
 import { cl } from "../../core/client/client.ts";
 import { com_args_state } from "../../core/com_args_state.ts";
 import { qc_services } from "./qc_services.ts";
+import type { ClientPic } from "../../core/game_module.ts";
+import type { model_t } from "../../core/gl_model.ts";
 
 // STATUS BAR CONSTANTS
 
@@ -137,41 +139,44 @@ export const scr_sbarscale = {
 let sb_updates = 0; // if >= vid.numpages, no update needed
 
 // Pic references (loaded in Sbar_Init)
-const sb_nums = [new Array(11).fill(null), new Array(11).fill(null)];
-let sb_colon = null;
-let sb_slash = null;
-let sb_ibar = null;
-let sb_sbar = null;
-let sb_scorebar = null;
+const sb_nums: ClientPic[][] = [
+  new Array(11).fill(null),
+  new Array(11).fill(null),
+];
+let sb_colon: ClientPic = null;
+let sb_slash: ClientPic = null;
+let sb_ibar: ClientPic = null;
+let sb_sbar: ClientPic = null;
+let sb_scorebar: ClientPic = null;
 
-const sb_weapons = [];
+const sb_weapons: ClientPic[][] = [];
 for (let i = 0; i < 7; i++) sb_weapons[i] = new Array(8).fill(null);
 
-const sb_ammo = new Array(4).fill(null);
-const sb_sigil = new Array(4).fill(null);
-const sb_armor = new Array(3).fill(null);
-let sb_disc = null; // draw_disc, which gl_draw.ts keeps private
-const sb_items = new Array(32).fill(null);
+const sb_ammo: ClientPic[] = new Array(4).fill(null);
+const sb_sigil: ClientPic[] = new Array(4).fill(null);
+const sb_armor: ClientPic[] = new Array(3).fill(null);
+let sb_disc: ClientPic = null; // draw_disc, which gl_draw.ts keeps private
+const sb_items: ClientPic[] = new Array(32).fill(null);
 
-const sb_faces = [];
+const sb_faces: ClientPic[][] = [];
 for (let i = 0; i < 7; i++) sb_faces[i] = new Array(2).fill(null);
 
-let sb_face_invis = null;
-let sb_face_quad = null;
-let sb_face_invuln = null;
-let sb_face_invis_invuln = null;
+let sb_face_invis: ClientPic = null;
+let sb_face_quad: ClientPic = null;
+let sb_face_invuln: ClientPic = null;
+let sb_face_invis_invuln: ClientPic = null;
 
 let sb_showscores = false;
 
 // Rogue mission pack
-const rsb_invbar = new Array(2).fill(null);
-const rsb_weapons = new Array(5).fill(null);
-const rsb_items = new Array(2).fill(null);
-const rsb_ammo = new Array(3).fill(null);
-let rsb_teambord = null;
+const rsb_invbar: ClientPic[] = new Array(2).fill(null);
+const rsb_weapons: ClientPic[] = new Array(5).fill(null);
+const rsb_items: ClientPic[] = new Array(2).fill(null);
+const rsb_ammo: ClientPic[] = new Array(3).fill(null);
+let rsb_teambord: ClientPic = null;
 
 // Hipnotic mission pack
-const hsb_weapons = [];
+const hsb_weapons: ClientPic[][] = [];
 for (let i = 0; i < 7; i++) hsb_weapons[i] = new Array(5).fill(null);
 const hipweapons = [
   HIT_LASER_CANNON_BIT,
@@ -179,7 +184,7 @@ const hipweapons = [
   4,
   HIT_PROXIMITY_GUN_BIT,
 ];
-const hsb_items = new Array(2).fill(null);
+const hsb_items: ClientPic[] = new Array(2).fill(null);
 
 // Scoreboard state
 const fragsort = new Array(MAX_SCOREBOARD).fill(0);
@@ -376,7 +381,7 @@ export function Sbar_Init() {
 //
 // drawing routines are relative to the status bar location
 
-function Sbar_DrawPic(x, y, pic) {
+function Sbar_DrawPic(x: number, y: number, pic: ClientPic) {
   if (!pic) return;
 
   if (cl.gametype === GAME_DEATHMATCH) {
@@ -394,7 +399,12 @@ function Sbar_DrawPic(x, y, pic) {
 //
 // Ported from QuakeSpasm Quake/sbar.c: the status bar backgrounds are drawn
 // with scr_sbaralpha
-function Sbar_DrawPicAlpha(x, y, pic, alpha) {
+function Sbar_DrawPicAlpha(
+  x: number,
+  y: number,
+  pic: ClientPic,
+  alpha: number,
+) {
   if (alpha >= 1) {
     Sbar_DrawPic(x, y, pic);
     return;
@@ -403,7 +413,8 @@ function Sbar_DrawPicAlpha(x, y, pic, alpha) {
   const canvas = Draw_GetOverlayCanvas();
   if (canvas === null) return;
 
-  const ctx = canvas.getContext("2d");
+  // Draw_Init took this canvas's 2D context, so getContext returns it
+  const ctx = canvas.getContext("2d")!;
   const oldAlpha = ctx.globalAlpha;
   ctx.globalAlpha = alpha > 0 ? alpha : 0;
   Sbar_DrawPic(x, y, pic);
@@ -411,7 +422,7 @@ function Sbar_DrawPicAlpha(x, y, pic, alpha) {
 }
 
 /** Draws one solid graphics character */
-function Sbar_DrawCharacter(x, y, num) {
+function Sbar_DrawCharacter(x: number, y: number, num: number) {
   if (cl.gametype === GAME_DEATHMATCH) {
     qc_services.Draw_Character(x + 4, y + _vid.height - SBAR_HEIGHT, num);
   } else {
@@ -423,7 +434,7 @@ function Sbar_DrawCharacter(x, y, num) {
   }
 }
 
-function Sbar_DrawString(x, y, str) {
+function Sbar_DrawString(x: number, y: number, str: string) {
   if (cl.gametype === GAME_DEATHMATCH) {
     for (let i = 0; i < str.length; i++) {
       qc_services.Draw_Character(
@@ -444,12 +455,25 @@ function Sbar_DrawString(x, y, str) {
 }
 
 /** Draws a number with the large status bar font */
-export function Sbar_DrawNum(x, y, num, digits, color) {
+export function Sbar_DrawNum(
+  x: number,
+  y: number,
+  num: number,
+  digits: number,
+  color: number,
+) {
   Sbar_DrawNumWith(Sbar_DrawPic, x, y, num, digits, color);
 }
 
 /** Sbar_DrawNum through drawPic (the classic or the modern HUD's) */
-function Sbar_DrawNumWith(drawPic, x, y, num, digits, color) {
+function Sbar_DrawNumWith(
+  drawPic: (x: number, y: number, pic: ClientPic) => void,
+  x: number,
+  y: number,
+  num: number,
+  digits: number,
+  color: number,
+) {
   // Sbar_itoa: integer to decimal, with a leading '-' for negatives
   const str = String(Math.trunc(num));
   const l = str.length;
@@ -730,7 +754,8 @@ function Sbar_SortFrags() {
   // bubble sort by frags (descending)
   for (let i = 0; i < scoreboardlines; i++) {
     for (let j = 0; j < scoreboardlines - 1 - i; j++) {
-      if (cl.scores[fragsort[j]].frags < cl.scores[fragsort[j + 1]].frags) {
+      // scoreboardlines is 0 unless the loop above found cl.scores
+      if (cl.scores![fragsort[j]].frags < cl.scores![fragsort[j + 1]].frags) {
         const k = fragsort[j];
         fragsort[j] = fragsort[j + 1];
         fragsort[j + 1] = k;
@@ -739,14 +764,19 @@ function Sbar_SortFrags() {
   }
 }
 
-function Sbar_ColorForMap(m) {
+function Sbar_ColorForMap(m: number) {
   return m < 128 ? m + 8 : m + 8;
 }
 
 // Sbar_DrawScrollString -- johnfitz
 //
 // scroll the string inside a glscissor region
-function Sbar_DrawScrollString(x, y, width, str) {
+function Sbar_DrawScrollString(
+  x: number,
+  y: number,
+  width: number,
+  str: string,
+) {
   // Sbar_DrawString centres the 320-wide bar outside deathmatch; clip the same way
   const xofs = cl.gametype === GAME_DEATHMATCH ? 0 : (_vid.width - 320) >> 1;
   Draw_SetClipRect(x + xofs, 0, width, _vid.height);
@@ -767,7 +797,7 @@ function Sbar_DrawScrollString(x, y, width, str) {
  * replaces newlines (and a literal backslash-n) with spaces, collapses runs of
  * spaces and trims both ends.
  */
-function Sbar_SanitizeMapDescription(src) {
+function Sbar_SanitizeMapDescription(src: string) {
   let dst = "";
   for (let i = 0; i < src.length; i++) {
     let c = src.charCodeAt(i) & 0x7f; // remove color
@@ -802,8 +832,8 @@ let solo_totalsecrets = -1;
 let solo_secretsstr = "";
 let solo_skill = -1;
 let solo_skillstr = "";
-let solo_levelname = null;
-let solo_worldmodel = null;
+let solo_levelname: string | null = null;
+let solo_worldmodel: model_t | null = null;
 let solo_title = "";
 
 // Sbar_SoloScoreboard -- johnfitz -- new layout
@@ -894,7 +924,8 @@ function Sbar_DrawFace() {
     (teamplay.value > 3) &&
     (teamplay.value < 7)
   ) {
-    const s = cl.scores[cl.viewentity - 1];
+    // sbar.c reads cl.scores unchecked: CL_ParseServerInfo allocates it
+    const s = cl.scores![cl.viewentity - 1];
     // draw background
     let top = s.colors & 0xf0;
     let bottom = (s.colors & 15) << 4;
@@ -1021,7 +1052,12 @@ const SBAR2_MARGIN_Y = 10;
  * in physical pixels per canvas pixel. Deviation: scr_sbarscale 0 (Icaro's
  * automatic default) takes the UI scale, autoScale.
  */
-export function Sbar2_CanvasScale(sbarscale, width, height, autoScale) {
+export function Sbar2_CanvasScale(
+  sbarscale: number,
+  width: number,
+  height: number,
+  autoScale: number,
+) {
   const max = Math.min(width / 400, height / 225);
   const s = sbarscale > 0 ? sbarscale : autoScale;
   if (s < 1) return 1;
@@ -1040,23 +1076,23 @@ function Sbar2_SetCanvas() {
   );
 }
 
-function Sbar2_DrawPic(x, y, pic) {
+function Sbar2_DrawPic(x: number, y: number, pic: ClientPic) {
   if (pic == null) return;
   qc_services.Draw_Pic(x, y + 24, pic);
 }
 
-function Sbar2_DrawCharacter(x, y, num) {
+function Sbar2_DrawCharacter(x: number, y: number, num: number) {
   qc_services.Draw_Character(x, y + 24, num);
 }
 
-function Sbar2_DrawString(x, y, str) {
+function Sbar2_DrawString(x: number, y: number, str: string) {
   for (let i = 0; i < str.length; i++) {
     Sbar2_DrawCharacter(x + i * 8, y, str.charCodeAt(i));
   }
 }
 
 /** Ironwail Sbar_DrawSmallNum: "%3i" of CLAMP (0, num, 999), small digits */
-function Sbar2_DrawSmallNum(x, y, num) {
+function Sbar2_DrawSmallNum(x: number, y: number, num: number) {
   const n = num > 0 ? (num < 999 ? Math.trunc(num) : 999) : 0;
   if (n >= 100) Sbar2_DrawCharacter(x, y, 18 + Math.trunc(n / 100));
   if (n >= 10) Sbar2_DrawCharacter(x + 8, y, 18 + Math.trunc(n / 10) % 10);
@@ -1067,11 +1103,23 @@ function Sbar2_DrawSmallNum(x, y, num) {
  * Ironwail Draw_SubPic: the part of pic at (s, t), sw by th in texture
  * coordinates, drawn into w by h at (x, y), with alpha.
  */
-function Sbar2_DrawSubPic(x, y, w, h, pic, s, t, sw, th, alpha) {
+function Sbar2_DrawSubPic(
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  pic: ClientPic,
+  s: number,
+  t: number,
+  sw: number,
+  th: number,
+  alpha: number,
+) {
   if (pic == null || pic.canvas == null) return;
   const canvas = Draw_GetOverlayCanvas();
   if (canvas === null) return;
-  const ctx = canvas.getContext("2d");
+  // Draw_Init took this canvas's 2D context, so getContext returns it
+  const ctx = canvas.getContext("2d")!;
   const oldAlpha = ctx.globalAlpha;
   ctx.globalAlpha = alpha > 0 ? (alpha < 1 ? alpha : 1) : 0;
   ctx.drawImage(
@@ -1089,14 +1137,14 @@ function Sbar2_DrawSubPic(x, y, w, h, pic, s, t, sw, th, alpha) {
 }
 
 /** Ironwail's weapon flash frame: 0 owned, 1 active, 2-6 just picked up */
-function Sbar2_FlashFrame(time, active) {
+function Sbar2_FlashFrame(time: number, active: boolean) {
   const flashon = Math.floor((cl.time - time) * 10);
   if (flashon >= 10) return active ? 1 : 0;
   return (flashon % 5) + 2;
 }
 
 /** Ironwail Sbar_DrawInventory2 */
-function Sbar2_DrawInventory(style) {
+function Sbar2_DrawInventory(style: number) {
   const right = _vid.width;
   const bottom = _vid.height;
   const full = scr_viewsize.value < 110;
@@ -1229,7 +1277,7 @@ function Sbar2_DrawInventory(style) {
     for (let i = 0; i < 2; i++) {
       if ((cl.items & (IT_KEY1 << i)) !== 0 && sb_items[i] !== null) {
         Sbar2_DrawPic(x, y + 6, sb_items[i]);
-        y -= sb_items[i].height;
+        y -= sb_items[i]!.height; // checked !== null above
       }
     }
   }
@@ -1340,7 +1388,7 @@ function Sbar2_DrawFrags() {
  * picked up, and show with the scoreboard. Deviation: Icaro's client has no
  * cl.spawntime, so a level start doesn't show them as Ironwail's does.
  */
-function Sbar_DrawSigils(style) {
+function Sbar_DrawSigils(style: number) {
   if (com_args_state.rogue || (cl.items & (15 << 28)) === 0) return;
   if (cl.stats[STAT_HEALTH] <= 0) return;
 
@@ -1387,11 +1435,17 @@ function Sbar_DrawSigils(style) {
 }
 
 /** Sbar_DrawPicAlpha on the classic canvas, centred whatever the game type */
-function Sbar2_DrawPicAlpha(x, y, pic, alpha) {
+function Sbar2_DrawPicAlpha(
+  x: number,
+  y: number,
+  pic: ClientPic,
+  alpha: number,
+) {
   if (pic == null) return;
   const canvas = Draw_GetOverlayCanvas();
   if (canvas === null) return;
-  const ctx = canvas.getContext("2d");
+  // Draw_Init took this canvas's 2D context, so getContext returns it
+  const ctx = canvas.getContext("2d")!;
   const oldAlpha = ctx.globalAlpha;
   ctx.globalAlpha = alpha > 0 ? alpha : 0;
   qc_services.Draw_Pic(
@@ -1406,12 +1460,19 @@ function Sbar2_DrawPicAlpha(x, y, pic, alpha) {
 // of (no reference). The rectangles are in CSS pixels from the top left of the
 // game canvas, so a caller needn't know which canvas scale each style uses.
 const SBAR_FOOTPRINT_MAX = 4;
-const sbar_footprint = [];
+const sbar_footprint: { x: number; y: number; w: number; h: number }[] = [];
 for (let i = 0; i < SBAR_FOOTPRINT_MAX; i++) {
   sbar_footprint.push({ x: 0, y: 0, w: 0, h: 0 });
 }
 
-function Sbar_FootprintRect(n, k, x, y, w, h) {
+function Sbar_FootprintRect(
+  n: number,
+  k: number,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+) {
   const r = sbar_footprint[n];
   r.x = x * k;
   r.y = y * k;
@@ -1487,7 +1548,7 @@ export function Sbar_GetFootprint() {
   return Sbar_FootprintEnd(n);
 }
 
-function Sbar_FootprintEnd(n) {
+function Sbar_FootprintEnd(n: number) {
   for (let i = n; i < SBAR_FOOTPRINT_MAX; i++) {
     const r = sbar_footprint[i];
     r.x = 0;
@@ -1499,7 +1560,7 @@ function Sbar_FootprintEnd(n) {
 }
 
 /** Ironwail Sbar_Draw, modern branch: hudstyle 1 and 2 */
-function Sbar2_Draw(style) {
+function Sbar2_Draw(style: number) {
   if (sb_showscores || cl.stats[STAT_HEALTH] <= 0) {
     Sbar_DrawPicAlpha(0, 0, sb_scorebar, scr_sbaralpha.value); //johnfitz -- scr_sbaralpha
     Sbar_DrawScoreboard();
@@ -1688,7 +1749,8 @@ function Sbar_DeathmatchOverlay() {
   let y = 40;
   for (let i = 0; i < l; i++) {
     const k = fragsort[i];
-    const s = cl.scores[k];
+    // scoreboardlines is 0 unless Sbar_SortFrags found cl.scores
+    const s = cl.scores![k];
     if (s == null || s.name == null || s.name.length === 0) {
       continue;
     }
@@ -1763,7 +1825,8 @@ export function Sbar_MiniDeathmatchOverlay() {
   const x = 324;
   for (; i < scoreboardlines && y < _vid.height - 8; i++) {
     const k = fragsort[i];
-    const s = cl.scores[k];
+    // scoreboardlines is 0 unless Sbar_SortFrags found cl.scores
+    const s = cl.scores![k];
     if (s == null || s.name == null || s.name.length === 0) {
       continue;
     }
@@ -1800,7 +1863,13 @@ export function Sbar_MiniDeathmatchOverlay() {
 }
 
 /** Draw large numbers for intermission screen */
-function Sbar_IntermissionNumber(x, y, num, digits, color) {
+function Sbar_IntermissionNumber(
+  x: number,
+  y: number,
+  num: number,
+  digits: number,
+  color: number,
+) {
   const str = String(Math.abs(num));
   let ptr = 0;
 
