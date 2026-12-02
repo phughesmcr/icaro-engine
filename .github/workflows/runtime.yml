@@ -1,31 +1,61 @@
 name: Runtime checks
 
 # The browser smoke test and the game-room image check. They take minutes and
-# can't be affected by a change that only touches docs, Markdown or Claude
-# Code's project files, so those changes skip this workflow (a PR's changes
-# must all match for it to be skipped). ci.yml runs on every change.
+# can't be affected by a pull request that only touches docs, Markdown or
+# Claude Code's project files, so the scope job skips them for one. They are
+# skipped as jobs, not with a workflow-level paths filter: dev requires these
+# checks, and a skipped job counts as passed where a skipped workflow would
+# leave them pending. dev also requires scope, so if it fails, nothing merges.
+# ci.yml runs on every change.
 on:
   pull_request:
     branches: [dev, main]
-    paths-ignore: ["docs/**", "**.md", ".claude/**"]
   push:
     branches: [dev, main]
-    paths-ignore: ["docs/**", "**.md", ".claude/**"]
 
 permissions:
   contents: read
+  pull-requests: read
 
 concurrency:
   group: runtime-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  # Pushes always run everything. A pull request is docs-only when every file
+  # it changes is under docs/ or .claude/, or is Markdown.
+  scope:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      docs_only: ${{ steps.files.outputs.docs_only }}
+    steps:
+      - name: Changed files
+        id: files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          if [ -z "$PR" ]; then
+            echo "docs_only=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --jq '.[].filename')
+          if [ -n "$files" ] && ! printf '%s\n' "$files" | grep -q -v -E '^(docs/|\.claude/)|\.md$'; then
+            echo "Only docs, Markdown or .claude/ changed: skipping the runtime checks."
+            echo "docs_only=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "docs_only=false" >> "$GITHUB_OUTPUT"
+          fi
+
   # Browser smoke test (tools/browser/smoke.js): headless Chromium from
   # Playwright loads LibreQuake maps from the Vite dev server, changes map and
   # turns fog on and off, and fails on any console error, page error or
   # WebGPU validation error. The runner has no GPU, so both backends run on
   # SwiftShader (SWIFTSHADER=1 in tools/browser/lib.js).
   browser-smoke:
+    needs: scope
+    if: needs.scope.outputs.docs_only != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -84,6 +114,8 @@ jobs:
   # zip): registered and rerelease data must never reach an image. Docker is
   # preinstalled on the runner. Nothing is pushed.
   container-image:
+    needs: scope
+    if: needs.scope.outputs.docs_only != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
