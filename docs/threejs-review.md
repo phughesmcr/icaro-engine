@@ -2,7 +2,11 @@
 
 Snapshot review of the Three.js rendering code at `dev` 223a180, against the
 pinned `three@0.183.0`. Like the other files in `docs/`, it is a snapshot: check
-each claim against the code before acting on it.
+each claim against the code before acting on it. Since #341 (2026-12-01) the
+renderer is `three@0.187.0`'s `WebGPURenderer` with a WebGL2 fallback, built
+from TSL node materials, and the files moved to `src/render/` (#355). The
+findings weren't rechecked against that. Paths below point to the new files,
+except those marked `at 223a180`; their line numbers weren't updated.
 
 **Method.** Four parallel read-only reviewers each covered one group of files
 and one cross-file concern:
@@ -127,19 +131,20 @@ only on change (10), and the rest of 13. All were judged low value.
 Later work on `dev`, checked against the code at `c0ea1d7` (2026-11-26), not in
 a browser:
 
-- **#158** (merged): finding 16. `R_BlendLightmaps` (`src/render/gl_rsurf.js`) no
-  longer returns early with `gl_texsort 0`, so lightmaps update. TEX-1 in
+- **#158** (merged): finding 16. `R_BlendLightmaps` (`src/render/gl_rsurf.js`)
+  no longer returns early with `gl_texsort 0`, so lightmaps update. TEX-1 in
   `port-review.md` also disputes the finding's reading of C: there
   `R_DrawSequentialPoly` uploads the changed rows itself. The C was not
   rechecked for this note.
-- **#214** (merged): 15's context loss. `src/platform/browser/gl_contextloss.js` skips drawing
-  while the context is lost, and on restore rebuilds the lightmaps and
-  screenwarp and resets `depthRange`.
-- **#215** (merged): finding 12. `R_WarmupStart` (`src/render/gl_warmup.js`), called
-  after `R_NewMap` (`src/core/client/cl_parse.js:582`), runs `compileAsync` for the dlight
-  buckets, with stand-ins for water, sky, sprites and particles, and holds the
-  loading plaque for a capped time. Alias materials, the mirror pass and the
-  render-target passes are not warmed, and XR is skipped.
+- **#214** (merged): 15's context loss. `src/platform/browser/gl_contextloss.js`
+  skips drawing while the context is lost, and on restore rebuilds the lightmaps
+  and screenwarp and resets `depthRange`.
+- **#215** (merged): finding 12. `R_WarmupStart` (`src/render/gl_warmup.js`),
+  called after `R_NewMap` (`src/core/client/cl_parse.js:582`), runs
+  `compileAsync` for the dlight buckets, with stand-ins for water, sky, sprites
+  and particles, and holds the loading plaque for a capped time. Alias
+  materials, the mirror pass and the render-target passes are not warmed, and XR
+  is skipped.
 - **#181** and **#212** (merged): finding 9's remark on full DPR. Touch-primary
   devices are capped at 2, `?dpr=` overrides, and `vid_quality` presets can set
   `vid_dprcap` (`src/platform/browser/vid.js` `VID_ComputePixelRatio`).
@@ -233,8 +238,8 @@ set in `GL_BuildLightmaps`.
 
 ### 3. Triple clear per frame (medium)
 
-The code involved is at `src/gl_rmain.js:1551` at `223a180`, `src/core/host.js:259`
-and `src/render/gl_rmain.js:766-778`.
+The code involved is at `src/gl_rmain.js:1551` at `223a180`,
+`src/core/host.js:259` and `src/render/gl_rmain.js:766-778`.
 
 `scene.background = new THREE.Color( 0x000000 )` is the cause. In r183
 `WebGLBackground.render`, a Color background sets `forceClear = true`, and it
@@ -267,8 +272,9 @@ the background while `renderer.xr.isPresenting`, or test in a headset.
 
 ### 4. VR HUD drawn under particles and translucent entities (medium, XR only)
 
-The HUD is set up in `src/platform/browser/webxr.js:388` and `:398` at `223a180`. The particle
-mesh is removed and re-added in `src/render/r_part.js:904` and `:928`.
+The HUD is set up in `src/platform/browser/webxr.js:388` and `:398` at
+`223a180`. The particle mesh is removed and re-added in
+`src/render/r_part.js:904` and `:928`.
 
 `hudMesh.renderOrder = 10000` with `depthTest: false` is meant to draw last, but
 `vid.js:298` sets `renderer.sortObjects = false`. r183 sorts render lists only
@@ -364,8 +370,8 @@ Related observations:
 
 ### 8. `R_SetFrustum` allocations at fov other than 90 (medium)
 
-The code is at `src/render/gl_rmain.js:447-468`, which calls `src/core/mathlib.ts`
-`RotatePointAroundVector` and `PerpendicularVector`.
+The code is at `src/render/gl_rmain.js:447-468`, which calls
+`src/core/mathlib.ts` `RotatePointAroundVector` and `PerpendicularVector`.
 
 For any fov other than 90, `R_SetFrustum` calls `RotatePointAroundVector` 4
 times per frame. Each call allocates 15 `Float32Array`s in five matrix arrays,

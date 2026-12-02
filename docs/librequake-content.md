@@ -1,16 +1,17 @@
 # LibreQuake as the standard content
 
-Status (checked at `dev` `3603119`, 2026-11-27): built. `src/platform/browser/intro.js` (the
-intro page), `src/platform/browser/librequake.js` (download, check, unpack) and the hooks in
-`main.js`, `src/platform/browser/userdata.js`, `src/core/pak.js`, `src/platform/browser/cd_audio.js` and `sw.js`. The
-release zips are served from R2 by `cloudflare/librequake/` (see Hosting). The
-maintainer reports the live site deployed and verified; on 2026-11-27 a range
-request for `full.zip` on `quake.anglezarke.games` answered 206 with its pinned
-size, and a `HEAD` for `lite.zip` answered 200 with its own. The download itself
-wasn't rerun in a browser for this status. The repository ships no pak: id's
-shareware `static/pak0.pak` was removed, and the tests, benchmarks, servers and
-game-room image run LibreQuake too (`deno task fetch-data`,
-`server/game_data.js`).
+Status (checked at `dev` `3603119`, 2026-11-27): built.
+`src/platform/browser/intro.js` (the intro page),
+`src/platform/browser/librequake.js` (download, check, unpack) and the hooks in
+`main.js`, `src/platform/browser/userdata.js`, `src/core/pak.js`,
+`src/platform/browser/cd_audio.js` and `sw.js`. The release zips are served from
+R2 by `cloudflare/librequake/` (see Hosting). The maintainer reports the live
+site deployed and verified; on 2026-11-27 a range request for `full.zip` on
+`quake.anglezarke.games` answered 206 with its pinned size, and a `HEAD` for
+`lite.zip` answered 200 with its own. The download itself wasn't rerun in a
+browser for this status. The repository ships no pak: id's shareware
+`static/pak0.pak` was removed, and the tests, benchmarks, servers and game-room
+image run LibreQuake too (`deno task fetch-data`, `server/game_data.js`).
 
 [LibreQuake](https://github.com/lavenderdotpet/LibreQuake) is a free replacement
 for id1's data: art and maps under the BSD 3-clause licence, QuakeC under the
@@ -96,16 +97,16 @@ player's own paks.
 
 ## Storage and quota
 
-The store is `src/platform/browser/userdata.js`'s (OPFS, or IndexedDB where OPFS is missing).
-Before the download, `navigator.storage.estimate()` must show room for the rest
-of the zip plus the unpacked files (full: 365 MB in all); if it doesn't, the
-page says how much is needed and nothing is fetched. A `QuotaExceededError`
-later (during the download or the unpack) is reported the same way, and the
-unpacked files are removed. The page asks for persistent storage
-(`navigator.storage.persist()`) when the download starts; a refusal changes
-nothing, but the browser may then evict the data under storage pressure, and the
-page offers the download again. If the store can't be opened at all, the page
-still offers id's data.
+The store is `src/platform/browser/userdata.js`'s (OPFS, or IndexedDB where OPFS
+is missing). Before the download, `navigator.storage.estimate()` must show room
+for the rest of the zip plus the unpacked files (full: 365 MB in all); if it
+doesn't, the page says how much is needed and nothing is fetched. A
+`QuotaExceededError` later (during the download or the unpack) is reported the
+same way, and the unpacked files are removed. The page asks for persistent
+storage (`navigator.storage.persist()`) when the download starts; a refusal
+changes nothing, but the browser may then evict the data under storage pressure,
+and the page offers the download again. If the store can't be opened at all, the
+page still offers id's data.
 
 Options, Game data shows LibreQuake's state (installed, or the part downloaded),
 its size, and a Remove button, which deletes the manifest first.
@@ -118,12 +119,13 @@ with a 302 to `release-assets.githubusercontent.com` without an
 Chromium browser on 2026-11-26). The client Worker's static assets can't hold
 the zips either (25 MiB a file).
 
-The download URL is one constant, `LQ_DOWNLOAD_BASE` in `src/platform/browser/librequake.js`,
-relative to the page: `static/librequake/v0.09-beta/`, then `full.zip` or
-`lite.zip`. The game's own origin serves that path from an R2 bucket through the
-Worker in `cloudflare/librequake/` (its README gives the bucket, upload and
-deploy steps). Its route, `quake.anglezarke.games/static/librequake/*`, runs in
-front of the client Worker's Custom Domain on the same hostname (Cloudflare's
+The download URL is one constant, `LQ_DOWNLOAD_BASE` in
+`src/platform/browser/librequake.js`, relative to the page:
+`static/librequake/v0.09-beta/`, then `full.zip` or `lite.zip`. The game's own
+origin serves that path from an R2 bucket through the Worker in
+`cloudflare/librequake/` (its README gives the bucket, upload and deploy steps).
+Its route, `quake.anglezarke.games/static/librequake/*`, runs in front of the
+client Worker's Custom Domain on the same hostname (Cloudflare's
 [Custom Domains page](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/),
 "Interaction with Routes"), so the download is same-origin and needs no CORS.
 The Worker answers `GET` and `HEAD` for the two zips only, with 206 and

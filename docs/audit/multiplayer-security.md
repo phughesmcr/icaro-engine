@@ -11,14 +11,16 @@ Run: `tools/bench/net_bench.js -clients 4` and
 
 Checked at `dev` `eac77a1` (2026-11-28), with the reconnect and S4 notes updated
 at `2e5ee79`, the S2 note at `8123741`, and the S4, threat model, connect (hello
-deadline included) and S8 notes at `409254d`. The rest of this file is the older
-snapshot.
+deadline included) and S8 notes at `409254d`, and the S1 note since #348 at
+`a04d782` (2026-12-02). The rest of this file is the older snapshot.
 
 - S1 is fixed (#258): a remote host's `stuffcmd` runs only the commands in
-  `cmd_server_allowed` (`src/core/cmd.js`), which differs from the list recommended
-  below, and the cvars it changes are not saved and are restored on disconnect.
-  Only the player's own local server is trusted, and demos aren't. Not tried in
-  a live room. The threat model's "Malicious host" row is now gated by this.
+  `cmd_server_allowed` (`src/core/cmd.js`), which differs from the list
+  recommended below, and the cvars it changes are not saved and are restored on
+  disconnect. Only the player's own local server is trusted, and demos aren't.
+  Not tried in a live room. The threat model's "Malicious host" row is now gated
+  by this. Since #348 the list is the `SERVER_OK` flag set where each command or
+  cvar is registered (`src/platform/trust.ts`), with the same members.
 - Netcode, reconnect: browser-hosted rooms are retried too (#239). Since #317 a
   client that leaves a remote server to download its map rejoins with the same
   bounded retries, not one `connect`. #315's check
@@ -36,20 +38,20 @@ snapshot.
   longer; the lobby's per-IP join limits still apply. Both have Deno tests with
   fakes only: no browser, live room or real network.
 - S2: partly done (#304). Hosting takes the screen wake lock that touch play
-  takes (`src/platform/browser/wake_lock.js`), a Worker's ticks run a hidden host tab's room
-  (outside WebXR), and joiners are told. Measured in desktop Chrome on macOS; no
-  phone was tried, and one is expected to freeze the page and its Workers. #307
-  separately fixed a null `usercmd` that froze a host once as a guest joined.
-  Since #314, `src/app/host_guard.js` keeps the browser's frame loop running after
-  an unexpected throw, and calls `Host_Error`, which ends the room, if frames
-  keep failing (limits in `README.md`'s status; a hosted room with a guest
-  wasn't tried with it). #315's check, mostly with a faked hidden state, also
-  saw a host tab that still reported `visible`, with its `requestAnimationFrame`
-  throttled, run in slow motion (seen only in that pane). #321 addresses it: the
-  Worker ticks a shown host too, and runs frames while its animation loop is
-  stalled (outside WebXR). Tried in the app's pane with synthetic throttling
-  only, not with real occlusion in a normal browser; its other limits are in
-  `../browser-check-2026-11-28.md`, follow-up 4.
+  takes (`src/platform/browser/wake_lock.js`), a Worker's ticks run a hidden
+  host tab's room (outside WebXR), and joiners are told. Measured in desktop
+  Chrome on macOS; no phone was tried, and one is expected to freeze the page
+  and its Workers. #307 separately fixed a null `usercmd` that froze a host once
+  as a guest joined. Since #314, `src/app/host_guard.js` keeps the browser's
+  frame loop running after an unexpected throw, and calls `Host_Error`, which
+  ends the room, if frames keep failing (limits in `README.md`'s status; a
+  hosted room with a guest wasn't tried with it). #315's check, mostly with a
+  faked hidden state, also saw a host tab that still reported `visible`, with
+  its `requestAnimationFrame` throttled, run in slow motion (seen only in that
+  pane). #321 addresses it: the Worker ticks a shown host too, and runs frames
+  while its animation loop is stalled (outside WebXR). Tried in the app's pane
+  with synthetic throttling only, not with real occlusion in a normal browser;
+  its other limits are in `../browser-check-2026-11-28.md`, follow-up 4.
 - S4: done (#294). Guests can't `kick` or `pause`, cheats need
   `sv_guestcheats 1` (never in deathmatch), and chat and name changes are
   limited as in QuakeWorld, not by the token bucket suggested below. #315's
@@ -84,8 +86,8 @@ snapshot.
   with the lobby) and weren't checked on a deployed site.
 - S8 and S9: the service worker caches no pak, and the client build denies every
   pak, so the shareware SHA-256 pin is gone (#270). The CSP nonce merged (#238).
-- The URL config design is built in `src/platform/browser/url_config.js` (#276), without `?bind.`
-  or the `?cfg=` shorthand; its header gives the departures.
+- The URL config design is built in `src/platform/browser/url_config.js` (#276),
+  without `?bind.` or the `?cfg=` shorthand; its header gives the departures.
 - The other findings weren't rechecked.
 
 ## Summary
@@ -111,20 +113,21 @@ big gaps are about trust, not transport:
 
 - Evidence: `src/core/client/cl_parse.js:1470-1482` (`CL_ParseStuffText` calls
   `Cbuf_AddText` with whole lines; comment at `:1469` says Ironwail's filtering
-  is "not ported"). `Cmd_ExecuteString` (`src/core/cmd.js:310`) has no source check
-  for the client side. About 150 commands exist (list from `Cmd_AddCommand`).
+  is "not ported"). `Cmd_ExecuteString` (`src/core/cmd.js:310`) has no source
+  check for the client side. About 150 commands exist (list from
+  `Cmd_AddCommand`).
 - What a hostile host can do to a joiner:
   - `bind`, `unbindall`, `alias`, then the saved config persists them:
-    `Host_WriteConfiguration` (`src/core/host.js:1130`) writes bindings and archived
-    cvars to `localStorage`, and `Host_Init` re-runs that text with
+    `Host_WriteConfiguration` (`src/core/host.js:1130`) writes bindings and
+    archived cvars to `localStorage`, and `Host_Init` re-runs that text with
     `Cbuf_AddText(savedConfig)` (`src/core/host.js:558-566`). So grief survives
     reload (`bind w quit`, `sensitivity 0`, `name`, `unbind` movement keys).
   - `connect "<other server>"` (redirect), `disconnect`, `quit`, `map`,
     `load`/`save` (overwrites the player's `localStorage` saves), `resetcfg`,
-    `record`/`stop` (triggers a file download, `src/core/client/cl_demo.js:259`),
-    `screenshot` (download, `src/core/client/gl_screen.js:996`), `say`/`name`
-    (impersonation), `exec` of any local cfg, `host_timescale`, `fov`,
-    `developer`, `listen`/`maxplayers`.
+    `record`/`stop` (triggers a file download,
+    `src/core/client/cl_demo.js:259`), `screenshot` (download,
+    `src/core/client/gl_screen.js:996`), `say`/`name` (impersonation), `exec` of
+    any local cfg, `host_timescale`, `fov`, `developer`, `listen`/`maxplayers`.
   - No remote code execution and no data theft path was found: there is no
     command that reads cookies, makes arbitrary `fetch` calls with a host-chosen
     URL, or writes outside `localStorage`. Impact is grief, redirect and
@@ -200,12 +203,12 @@ big gaps are about trust, not transport:
 
 ### S4 (Medium) Any joiner has more power than a guest should
 
-- `clc_stringcmd` allowlist (`src/core/server/sv_user.js:617-654`) is faithful to id, but in
-  a listen room every joiner is a stranger to the host:
+- `clc_stringcmd` allowlist (`src/core/server/sv_user.js:617-654`) is faithful
+  to id, but in a listen room every joiner is a stranger to the host:
   - `kick` is allowed unless `deathmatch` is set (`src/core/host_cmd.js:1115`).
-    Browser-hosted coop rooms run `deathmatch 0` (`src/games/quake/room_rules.js`,
-    `Room_ApplyGameOptions`), so a joiner can `kick` others, probably the host's
-    own slot too **[unverified: not run]**.
+    Browser-hosted coop rooms run `deathmatch 0`
+    (`src/games/quake/room_rules.js`, `Room_ApplyGameOptions`), so a joiner can
+    `kick` others, probably the host's own slot too **[unverified: not run]**.
   - `pause` is allowed while `pausable 1` (default, `src/core/host.js:198`): any
     joiner can freeze the room.
   - `give`, `god`, `noclip`, `fly`, `notarget` are gated only by `deathmatch`
@@ -214,7 +217,8 @@ big gaps are about trust, not transport:
   - No rate limit on `say`, `name`, `color` or `tell`; each `name` change is
     broadcast to all clients, so one joiner can flood everyone's bandwidth. Only
     queue length is capped (`MAX_PENDING_MESSAGES` 1024,
-    `server/net_websocket_server.ts:153`, `src/platform/browser/net_webrtc.js:98`).
+    `server/net_websocket_server.ts:153`,
+    `src/platform/browser/net_webrtc.js:98`).
 - Effort: S-M. Recommendation: for non-local clients, a per-client token bucket
   on `clc_stringcmd` (for example 4 per second, burst 10); reject `kick`,
   `pause`, `give`, cheats from non-host clients regardless of deathmatch
@@ -272,13 +276,13 @@ big gaps are about trust, not transport:
   in the connect screen and a one-time confirm when `?server=` is not the
   default.
 - A hostile host names the map: `CL_ParseServerInfo` calls
-  `COM_EnsureFile(model_precache[1])` (`src/core/client/cl_parse.js:542`), which becomes
-  `fetch("static/" + name)` (`src/core/pak.js` `COM_PreloadLooseFile`), so the host
-  can make the joiner issue same-origin GETs, including `..` segments. No
-  cross-origin fetch (the prefix keeps it relative). In Deno clients (agent MCP,
-  headless host) the same name reaches `Deno.readFile`, a path-traversal read
-  that is parsed as a BSP (error only). Effort: S. Validate to
-  `maps/[a-z0-9_]+\.bsp` before fetching, as `Room_SanitizeMapName` does for
+  `COM_EnsureFile(model_precache[1])` (`src/core/client/cl_parse.js:542`), which
+  becomes `fetch("static/" + name)` (`src/core/pak.js` `COM_PreloadLooseFile`),
+  so the host can make the joiner issue same-origin GETs, including `..`
+  segments. No cross-origin fetch (the prefix keeps it relative). In Deno
+  clients (agent MCP, headless host) the same name reaches `Deno.readFile`, a
+  path-traversal read that is parsed as a BSP (error only). Effort: S. Validate
+  to `maps/[a-z0-9_]+\.bsp` before fetching, as `Room_SanitizeMapName` does for
   creation.
 
 ### S8 (Low) CSP and service worker
@@ -311,9 +315,9 @@ big gaps are about trust, not transport:
 
 - Lobby frames capped at 64 KB, requests 4 KB, SDP 16 KB (lobby), 64 KB (client
   side `RTC_MAX_SDP_BYTES`), candidates 64 per connection, handshakes 8
-  (`src/platform/browser/net_webrtc.js:85-106`). Game datagrams capped: unreliable 1200 bytes,
-  reliable `NET_MAXMESSAGE`, buffer caps 16 KB and 256 KB. These look sound. No
-  fuzzing was run.
+  (`src/platform/browser/net_webrtc.js:85-106`). Game datagrams capped:
+  unreliable 1200 bytes, reliable `NET_MAXMESSAGE`, buffer caps 16 KB and 256
+  KB. These look sound. No fuzzing was run.
 - A joiner can send a QuakeC-visible `clc_stringcmd` of any length up to the
   message limit; the cvar path and `say` truncate in the C way. Fine.
 
@@ -324,18 +328,18 @@ big gaps are about trust, not transport:
   `net_bench`: 70-130 bytes per packet, send cost 13-43 us per client, parse 1-7
   us, prediction 10-40 us per call. Cost is not a concern.
 - Datagram size: RTC unreliable messages are capped at 1200 bytes
-  (`src/platform/browser/net_webrtc.js:113`), under the usual path MTU; SCTP max message size was
-  262144 in Chromium. The 281-of-300 loss at 4000 bytes in a burst is
-  unexplained (`docs/browser-hosted-rooms.md`); the cap avoids it.
+  (`src/platform/browser/net_webrtc.js:113`), under the usual path MTU; SCTP max
+  message size was 262144 in Chromium. The 281-of-300 loss at 4000 bytes in a
+  burst is unexplained (`docs/browser-hosted-rooms.md`); the cap avoids it.
 - Loss and jitter: unreliable channels use `ordered:false, maxRetransmits:0`;
   the driver drops stale or reordered packets (`_RTC_ParseSequenced`-style check
-  near `src/platform/browser/net_webrtc.js:1184`). The entity protocol is delta against acked
-  baselines (QW style), so loss costs bandwidth, not correctness. I did not
-  inject loss or latency, so jitter buffering, correction snapping and the 20 Hz
-  snapshots versus 72 Hz physics question (`docs/browser-hosted-rooms.md`, Not
-  verified) remain **[unverified]**. A netem-style test (Chrome DevTools
-  throttling plus `room_bench` with a lossy proxy) is the first thing to do
-  before claiming "real network" quality.
+  near `src/platform/browser/net_webrtc.js:1184`). The entity protocol is delta
+  against acked baselines (QW style), so loss costs bandwidth, not correctness.
+  I did not inject loss or latency, so jitter buffering, correction snapping and
+  the 20 Hz snapshots versus 72 Hz physics question
+  (`docs/browser-hosted-rooms.md`, Not verified) remain **[unverified]**. A
+  netem-style test (Chrome DevTools throttling plus `room_bench` with a lossy
+  proxy) is the first thing to do before claiming "real network" quality.
 - Reconnect: `cl_reconnect.js` retries only WebTransport and WebSocket addresses
   and explicitly excludes `rtc:` (`:37-43`). A phone joiner that switches Wi-Fi
   to cellular loses a P2P game with no recovery (PR #239 is open for this: check
@@ -435,19 +439,19 @@ One namespace, no free-form command string:
 
 ### Code path
 
-1. New module `src/platform/browser/url_config.js` (web addition, header says so), pure with no
-   DOM at import time. Exports `URLCfg_Parse(search)` returning
-   `{ cvars: [[name, value]], binds: [[key, cmd]], rejected: [..] }`. Holds the
-   allowlist as a table
+1. New module `src/platform/browser/url_config.js` (web addition, header says
+   so), pure with no DOM at import time. Exports `URLCfg_Parse(search)`
+   returning `{ cvars: [[name, value]], binds: [[key, cmd]], rejected: [..] }`.
+   Holds the allowlist as a table
    `{ name: { type: "float"|"int"|"bool"|
    "enum", min, max, values } }`;
    every value is parsed and clamped, never concatenated into a command string.
-   Reuse the rows of `src/games/quake/menu_cvars.js` (`advancedPages` already has min, max,
-   step and values per cvar) as the source of ranges so the two stay in step;
-   add a test that every allowlisted name is a registered cvar.
+   Reuse the rows of `src/games/quake/menu_cvars.js` (`advancedPages` already
+   has min, max, step and values per cvar) as the source of ranges so the two
+   stay in step; add a test that every allowlisted name is a registered cvar.
 2. Apply in `main.js` after `Host_Init` and after the saved config loads
-   (`src/core/host.js:558`), before the auto-join `connect`, so URL values win over
-   saved ones: call `Cvar_Set(name, String(value))` and `Key_SetBinding`
+   (`src/core/host.js:558`), before the auto-join `connect`, so URL values win
+   over saved ones: call `Cvar_Set(name, String(value))` and `Key_SetBinding`
    directly, not `Cbuf_AddText`. Per-page-load only: add a `session-only` set so
    these values are not written by `Host_WriteConfiguration` (skip names in the
    URL set when writing), so a shared link cannot change a friend's saved

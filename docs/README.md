@@ -3,7 +3,9 @@
 Design notes, reviews and research. Most are snapshots taken at a past revision:
 check their claims against the code before relying on them. Status sections are
 updated by a docs PR after a batch of work merges, not by each feature PR (see
-AGENTS.md, Git workflow).
+AGENTS.md, Git workflow). Their `src/` paths were moved to the layered layout
+(#341, #352–#370) at `a04d782`; line numbers quoted with them weren't rechecked,
+except where a doc says so.
 
 - `vision.md`: the project's goals and direction. Kept current, not a snapshot.
 - `audit/`: the November 2026 audit against `vision.md`: runtime and standard
@@ -39,7 +41,9 @@ AGENTS.md, Git workflow).
 - `rerelease-gaps.md`: what blocked the 2021 rerelease content and how each item
   was done; every item is now done or not needed. A snapshot.
 - `threejs-review.md`: a review of the Three.js rendering code against r183,
-  with the status of each finding. A snapshot.
+  with the status of each finding. A snapshot: since #341 the renderer is
+  Three.js 0.187's `WebGPURenderer` with a WebGL2 fallback, and the findings
+  weren't rechecked against it.
 - `cloudflare-multiplayer.md`: research notes on hosting multiplayer behind
   Cloudflare; its status note says how `quake.anglezarke.games` is served now.
   Its claims about this repository were rechecked on 2026-11-26; the Cloudflare
@@ -64,13 +68,13 @@ AGENTS.md, Git workflow).
   checked only in emulation.
 - `agent-interface.md`: research and plan for making the engine playable by LLM
   agents and RL (lockstep clock, text observations, macro actions, MCP/Gymnasium
-  adapters). Phase 1 (`src/games/quake/agent.js`) is built, and so are headless play, the
-  stdio MCP server, seeded randomness, the navigation graph (`src/games/quake/nav.js`, built
-  offline by `tools/nav/nav_build.js` and at map load in agent games), the
-  `goto`, `turn_to` and `attack` macros (which stop on damage or a new enemy),
-  the ASCII `map` tier, the numeric `rl` tier, the browser-only `screen` tier
-  and a Gymnasium env (`tools/gym/icaro_env.py`); its status section says what
-  isn't. A snapshot.
+  adapters). Phase 1 (`src/games/quake/agent.js`) is built, and so are headless
+  play, the stdio MCP server, seeded randomness, the navigation graph
+  (`src/games/quake/nav.js`, built offline by `tools/nav/nav_build.js` and at
+  map load in agent games), the `goto`, `turn_to` and `attack` macros (which
+  stop on damage or a new enemy), the ASCII `map` tier, the numeric `rl` tier,
+  the browser-only `screen` tier and a Gymnasium env (`tools/gym/icaro_env.py`);
+  its status section says what isn't. A snapshot.
 - `librequake-content.md`: LibreQuake as the browser's standard content: the
   intro page and its gate, full or lite, resumable download and hash check,
   quota, hosting the zips, and the CSP. Its status line says what is built.
@@ -85,9 +89,13 @@ AGENTS.md, Git workflow).
   Measured on `dev` at 694b2cc; a snapshot. Since then the `gl_model.js` split
   it raises (open question 10) has been done (PR #280), and so have step 1, the
   layer checker and its ratchet (PR #295), and step 2, deleting unused
-  duplicates (PR #312); the layers aren't built. The libraries are vendored (PRs
-  #332 and #334), and it records what a `deno bundle` trial found; there is no
-  bundle step yet.
+  duplicates (PR #312). The libraries are vendored (PRs #332 and #334), and it
+  records what a `deno bundle` trial found. Since then the client is bundled
+  (`deno bundle` in #338, Vite in #341), #341 built the layers (`src/platform/`,
+  `src/core/`, `src/games/quake/`, `src/app/`), and its "Target, 2026-12"
+  section sets the phases that followed: the renderer behind a port in
+  `src/render/` (#353, #355), owned state objects (#357–#363), and the game
+  module and engine moves (#365–#370). Phase 4E wasn't merged at `a04d782`.
 - `protocol-design.md`: design for a versioned Icaro network protocol: the hello
   with a revision, a game profile and capability words, a reserved svc range for
   Icaro's own messages, room for games that aren't Quake (Hexen II as the worked
@@ -97,11 +105,14 @@ AGENTS.md, Git workflow).
 - `desktop-spike.md`: whether the browser client can ship as a desktop app with
   Deno Desktop 2.9.8, tried on macOS with the prototype in `desktop/`: both
   backends, command-line flags, game data from disk, networking, packaging and
-  licensing, a verdict (don't ship on 2.9.8) and next steps. A snapshot.
+  licensing, a verdict (don't ship on 2.9.8) and next steps. A snapshot. The
+  desktop host was then built on Electron instead (`desktop/`, #341).
 - `engine-interfaces.md`: the interfaces Phase 2 of the architecture work
   implements: `RenderFrame`, `RenderSession`, the `Renderer` port, the sound
   listener and `GameModule`, in TypeScript. Starts from a count of what the
   renderer reads from client state (`r_scene`) and of every hook setter, and
   ends with block ownership for the two Phase 2 steps, risks, and the user's
   decisions on its open questions (2026-12-01). Measured on `dev` at `791098b`;
-  a snapshot. Design only: none of it is built.
+  a snapshot. Since then the `Renderer` port, `RenderFrame`, `RenderSession` and
+  `SoundListener` are built in `src/core/render_port.ts` (#353), and
+  `GameModule` and `GameClient` in `src/core/game_module.ts` (#365, #366).

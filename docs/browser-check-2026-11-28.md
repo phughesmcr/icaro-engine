@@ -23,28 +23,28 @@ ran with 1, and #326's own browser checks don't cover the warm-up. Of the
 [candidate follow-ups](#candidate-follow-ups) at the end,
 
 - **1** (the dropped guest) is addressed in #317, not confirmed fixed. After the
-  download, a client of a remote server now rejoins with `src/core/client/cl_reconnect.js`'s
-  retries: 6 attempts in all, the first at once and the rest with backoff, then
+  download, a client of a remote server now rejoins with
+  `src/core/client/cl_reconnect.js`'s retries: 6 attempts in all, the first at
+  once and the rest with backoff, then
   `Downloaded the map, but could not rejoin the server`. The natural failure
   wasn't reproduced, and was barely tried (a few connects with no injected
   fault, none of them a delayed `changelevel`), so why the reliable channel
   didn't open is still unknown. #317 ran two tabs on one machine over a local
   lobby, with the guest's pak fetches delayed, and injected a failure by giving
   the guest's copy of the answer a wrong `ice-pwd`: with the fix the next
-  attempt got in, and with the old `src/core/client/cl_parse.js` the guest stayed
-  disconnected. The injected failure isn't shown to be the one seen here. Real
-  networks, TURN, the Cloudflare lobby, phones and other browsers weren't tried.
-  #317 listed three things as unfixed. Two are fixed since, with Deno tests and
-  fakes only, and neither is shown to have caused this failure. **#329:** the
-  host's offer-to-hello deadline is 25 s, as the guest's connect deadline is,
-  not 10 s (the 10 s in the [run below](#changelevel-with-a-guest) was the old
-  one). **#330:** a disconnect during a retry's connect cancels it and ends the
-  retries. WebRTC is aborted at once; WebTransport and WebSocket run to their
-  own deadline, and a late socket is closed. **Still true:** `Host_Connect_f`
-  calls `Host_Reconnect_f` even when `CL_EstablishConnection` returns false. By
-  the code, that zeroes `cls.signon` whenever such a `connect` settles, a
-  cancelled one included; what that does to a game started meanwhile wasn't
-  tried.
+  attempt got in, and with the old `src/core/client/cl_parse.js` the guest
+  stayed disconnected. The injected failure isn't shown to be the one seen here.
+  Real networks, TURN, the Cloudflare lobby, phones and other browsers weren't
+  tried. #317 listed three things as unfixed. Two are fixed since, with Deno
+  tests and fakes only, and neither is shown to have caused this failure.
+  **#329:** the host's offer-to-hello deadline is 25 s, as the guest's connect
+  deadline is, not 10 s (the 10 s in the [run below](#changelevel-with-a-guest)
+  was the old one). **#330:** a disconnect during a retry's connect cancels it
+  and ends the retries. WebRTC is aborted at once; WebTransport and WebSocket
+  run to their own deadline, and a late socket is closed. **Fixed in #337:**
+  `Host_Connect_f` runs `Host_Reconnect_f` only when `CL_EstablishConnection`
+  resolves `true` (checked at `a04d782` by reading the code), so a failed or
+  cancelled `connect` no longer zeroes `cls.signon`.
 - **2** (`ad_tears`) is fixed in #316 for models like this one: when a lazy pak
   opens, the `.bsp` files in subdirectories of `maps/`, other than `maps/test/`
   and `maps/vault/`, are now fetched too, whatever their size. #316 reports that
@@ -450,14 +450,14 @@ repeating with two real windows.
 
 Nothing here was fixed. The files are where to start looking, not a diagnosis.
 
-| # | Finding                                                                                                                                                                                                                                                                                                                                              | Files likely involved                                                                                 |
-| - | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| # | Finding                                                                                                                                                                                                                                                                                                                                              | Files likely involved                                                                                                                                           |
+| - | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1 | A room guest can stay dropped after a `changelevel` to a map it has to download: the reconnect times out and isn't retried. Seen 2 times in 5, under the conditions above.                                                                                                                                                                           | `src/core/client/cl_parse.js` (lazy map fetch), `src/platform/browser/net_webrtc.js`, `src/platform/browser/net_rtclobby.js`, `src/core/client/cl_reconnect.js` |
-| 2 | `Host_Error: Mod_LoadModel: maps/ad_brk/rock25.bsp not found` on AD's `ad_tears`, though the file is in AD's `pak1.pak`. From the code: paks over 64 MB are read lazily, `maps/*.bsp` entries over 32 KiB are deferred, and a brush model precached by QuakeC is loaded synchronously. Not new in #293–#312. Seen with the paks mounted mid-session. | `src/core/pak.js`, `src/core/server/pr_cmds.js`, `src/core/model.js`, `src/core/client/cl_parse.js`                                     |
-| 3 | `Host_Error` takes no format arguments, so two callers print literal `%i`: `Received signon %i when at %i` (seen) and `CL_ParseStartSoundPacket: ent = %i` (from the code). Old.                                                                                                                                                                     | `src/core/host.js`, `src/core/client/cl_parse.js`                                                                      |
-| 4 | A room whose host tab still reports `visible` while its `requestAnimationFrame` is throttled runs in slow motion, and the hidden-host driver doesn't start. Seen only in this pane; whether a normal browser does this wasn't checked.                                                                                                               | `src/platform/browser/host_hidden.js`, `main.js`                                                                       |
-| 5 | Compare `lq_e1m1`'s near-black unlit water under `r_litwater 1` with Ironwail.                                                                                                                                                                                                                                                                       | `src/render/gl_rsurf.js`                                                                                     |
-| 6 | A `connect` to a room prints `Connecting to ...` twice. Cosmetic.                                                                                                                                                                                                                                                                                    | `src/core/host_cmd.js`, `src/core/client/cl_main.js`                                                                   |
+| 2 | `Host_Error: Mod_LoadModel: maps/ad_brk/rock25.bsp not found` on AD's `ad_tears`, though the file is in AD's `pak1.pak`. From the code: paks over 64 MB are read lazily, `maps/*.bsp` entries over 32 KiB are deferred, and a brush model precached by QuakeC is loaded synchronously. Not new in #293–#312. Seen with the paks mounted mid-session. | `src/core/pak.js`, `src/core/server/pr_cmds.js`, `src/core/model.js`, `src/core/client/cl_parse.js`                                                             |
+| 3 | `Host_Error` takes no format arguments, so two callers print literal `%i`: `Received signon %i when at %i` (seen) and `CL_ParseStartSoundPacket: ent = %i` (from the code). Old.                                                                                                                                                                     | `src/core/host.js`, `src/core/client/cl_parse.js`                                                                                                               |
+| 4 | A room whose host tab still reports `visible` while its `requestAnimationFrame` is throttled runs in slow motion, and the hidden-host driver doesn't start. Seen only in this pane; whether a normal browser does this wasn't checked.                                                                                                               | `src/platform/browser/host_hidden.js`, `main.js`                                                                                                                |
+| 5 | Compare `lq_e1m1`'s near-black unlit water under `r_litwater 1` with Ironwail.                                                                                                                                                                                                                                                                       | `src/render/gl_rsurf.js`                                                                                                                                        |
+| 6 | A `connect` to a room prints `Connecting to ...` twice. Cosmetic.                                                                                                                                                                                                                                                                                    | `src/core/host_cmd.js`, `src/core/client/cl_main.js`                                                                                                            |
 
 ## Not verified
 

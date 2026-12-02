@@ -15,13 +15,14 @@ fact is tagged with how it was checked:
 
 > **Status (`dev` `c0ea1d7`):** rooms hosted in a player's browser have since
 > been built (see [browser-hosted-rooms.md](browser-hosted-rooms.md)): a WebRTC
-> driver (`src/platform/browser/net_webrtc.js`, with `src/platform/browser/net_rtclobby.js` for signalling),
-> hosting and joining from the menus, and a signalling lobby in Deno
-> (`server/lobby_rtc.js`) and as a Worker with a Durable Object, TURN
-> credentials and a Turnstile check (`cloudflare/lobby/`). That is not option 3
-> or 4: no room runs in a Durable Object, and Deno rooms have no WebRTC. For
-> option 3b, a room image (`server/Dockerfile`) and WebSocket-only rooms
-> (`-nowt`, `-trustproxy`) exist, but not a Containers Worker or lobby.
+> driver (`src/platform/browser/net_webrtc.js`, with
+> `src/platform/browser/net_rtclobby.js` for signalling), hosting and joining
+> from the menus, and a signalling lobby in Deno (`server/lobby_rtc.js`) and as
+> a Worker with a Durable Object, TURN credentials and a Turnstile check
+> (`cloudflare/lobby/`). That is not option 3 or 4: no room runs in a Durable
+> Object, and Deno rooms have no WebRTC. For option 3b, a room image
+> (`server/Dockerfile`) and WebSocket-only rooms (`-nowt`, `-trustproxy`) exist,
+> but not a Containers Worker or lobby.
 >
 > **Status (`dev` `c28add2`):** `quake.anglezarke.games` no longer goes through
 > a Tunnel. The page is the `icaro-client` Worker (Workers static assets,
@@ -87,24 +88,24 @@ and the Realtime SFU are poor fits; see below.
   - WebTransport **datagrams** carry unreliable ones (entity updates,
     clientdata, `clc_move`), with a fallback to the reliable stream.
   - A `0x71` header carries sequence and ack, which drive client prediction.
-- **WebSocket** (`server/net_websocket_server.ts`, `src/platform/browser/net_websocket.js`,
-  #161): the same messages as frames on one socket. The lobby and rooms listen
-  with `-wsport`. A client reaches a room through the lobby's
-  `<prefix>/room/<id>` proxy, so only the lobby's port has to be reachable.
-  Browsers without WebTransport use it automatically, as does a page off
-  localhost with no `?server=` or `?transport=` (`NET_ChooseWebSocket` in
-  `src/core/net_main.js`); `?transport=ws` or a `ws://`/`wss://` `?server=` picks it
-  too.
-- **Client discovery** (`src/core/net_main.js`, `src/games/quake/menu.js`, `main.js`,
-  `src/platform/sys.ts`):
+- **WebSocket** (`server/net_websocket_server.ts`,
+  `src/platform/browser/net_websocket.js`, #161): the same messages as frames on
+  one socket. The lobby and rooms listen with `-wsport`. A client reaches a room
+  through the lobby's `<prefix>/room/<id>` proxy, so only the lobby's port has
+  to be reachable. Browsers without WebTransport use it automatically, as does a
+  page off localhost with no `?server=` or `?transport=` (`NET_ChooseWebSocket`
+  in `src/core/net_main.js`); `?transport=ws` or a `ws://`/`wss://` `?server=`
+  picks it too.
+- **Client discovery** (`src/core/net_main.js`, `src/games/quake/menu.js`,
+  `main.js`, `src/platform/sys.ts`):
   - The WebTransport lobby is `?server=` or `SYS_DEFAULT_LOBBY`
     (`https://localhost:4433`). The WebSocket lobby defaults to
     `ws://127.0.0.1:4433` on a localhost page and `wss://<page host>/mp`
     elsewhere, which is the Tunnel layout.
   - For WebTransport, the lobby replies with **only a port**: the client keeps
     the lobby's host and swaps the port.
-  - Share links come from `Sys_PageURL` (`src/platform/sys.ts`). They keep `?room=`,
-    `?game=`, a valid `?server=` and `?transport=`.
+  - Share links come from `Sys_PageURL` (`src/platform/sys.ts`). They keep
+    `?room=`, `?game=`, a valid `?server=` and `?transport=`.
 - **Certificates:** the client never passes `serverCertificateHashes`, so the
   lobby and rooms need a **publicly trusted** certificate for the hostname.
   Self-signed certificates work only with Chrome flags. The Deno server doesn't
@@ -126,8 +127,8 @@ and the Realtime SFU are poor fits; see below.
 - **Engine structure:** `src/core/net_main.js` keeps the NetQuake driver table
   (`net_drivers`: loopback, WebTransport, WebSocket and, where the browser has
   `RTCPeerConnection`, WebRTC), as in C (`net_dgrm`/`net_loop`). The WebRTC
-  driver (`src/platform/browser/net_webrtc.js`) is browser-only: a tab hosts and joiners connect
-  to `rtc:<ROOMCODE>`.
+  driver (`src/platform/browser/net_webrtc.js`) is browser-only: a tab hosts and
+  joiners connect to `rtc:<ROOMCODE>`.
 
 ## Options
 
@@ -226,8 +227,8 @@ module-level globals. It would be a large refactor, not a port.
     style of the port.
 - **Runtime:**
   - The server uses Deno APIs: `Deno.readFile`, `Deno.openSync` and
-    `Deno.statSync` in `src/core/pak.js`; `Deno.args` and `Deno.exit`; `Deno.Command`
-    to spawn rooms; QUIC listeners.
+    `Deno.statSync` in `src/core/pak.js`; `Deno.args` and `Deno.exit`;
+    `Deno.Command` to spawn rooms; QUIC listeners.
   - The pak would have to come from R2 or static assets (25 MiB per asset; R2
     free tier 10 GB-month) [docs].
   - The 128 MB isolate memory limit is shared per isolate [docs]. Whether a room

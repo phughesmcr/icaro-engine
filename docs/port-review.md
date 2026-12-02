@@ -97,7 +97,8 @@ cite a later PR, such as rows marked "fixed after this review".
   lightmaps combined as GLQuake does (#272). #263 added key names, cvars and
   `set`/`seta` that LibreQuake's configs use.
 - A remote host's `stuffcmd` text is limited to an allowlist (#258), a web-only
-  deviation.
+  deviation. Since #348 that list is the `SERVER_OK` flag on each command and
+  cvar (`src/platform/trust.ts`).
 - `MAX_MSGLEN` and `NET_MAXMESSAGE` are 64000 and `SIGNON_SIZE` is 31500;
   `MAX_DATAGRAM` stays 4096 (#262).
 
@@ -112,8 +113,8 @@ until #140 gave the server its own version (the last item):
 - #106 adds `svc_localsound` (56) from Ironwail and the 2021 rerelease.
 - #112 has the client read and ignore the rerelease's `svc_achievement` (52).
 - #140 (phase 4 of `docs/rerelease-gaps.md`) gives the server its own version,
-  `PROTOCOL_ICARO` (1015, `src/core/protocol_defs.ts`), for the 2021 rerelease limits
-  (`MAX_EDICTS` 32000, `MAX_MODELS` 4096, `MAX_SOUNDS` 2048), rather than
+  `PROTOCOL_ICARO` (1015, `src/core/protocol_defs.ts`), for the 2021 rerelease
+  limits (`MAX_EDICTS` 32000, `MAX_MODELS` 4096, `MAX_SOUNDS` 2048), rather than
   Ironwail's 666 or 999 formats. Under it, coordinates are int32 eighths of a
   unit; models are shorts in baselines, `svc_spawnstatic`, `svc_clientdata` and
   `svc_playerinfo`; `svc_spawnstaticsound` sends a short; baselines and statics
@@ -142,6 +143,13 @@ until #140 gave the server its own version (the last item):
 
 Deploy the client and server together, and make sure clients don't keep a cached
 bundle from before these changes.
+
+**Paths** (updated at `a04d782`, 2026-12-02): #341 and the Phase 2 to 4 PRs
+(#352–#370) moved `src/` into `src/platform/`, `src/core/`, `src/render/`,
+`src/games/quake/` and `src/app/`, and the renderer is now Three.js 0.187's
+`WebGPURenderer`. The paths in this file are the new ones, except where a line
+number is marked with an older revision. Other line numbers are from the
+revisions this file names and weren't rechecked.
 
 ### Since the review
 
@@ -404,8 +412,8 @@ What the PRs above leave open, on purpose or because it can't be checked here.
 
 ### SP-1 · Dying restarts the level with a fresh inventory — **high**, Verified
 
-- **Port:** [`src/core/host_cmd.js:428`](../src/core/host_cmd.js) `Host_Restart_f` runs
-  `Cbuf_AddText('map ' + mapname)`.
+- **Port:** [`src/core/host_cmd.js:428`](../src/core/host_cmd.js)
+  `Host_Restart_f` runs `Cbuf_AddText('map ' + mapname)`.
 - **C:** `host_cmd.c` `Host_Restart_f` calls `SV_SpawnServer(mapname)` directly.
   It also returns early during demo playback and for commands not typed locally.
 - **Why it matters:** the game code in `progs.dat` sends `restart` from
@@ -427,8 +435,8 @@ What the PRs above leave open, on purpose or because it can't be checked here.
 
 ### SP-2 · No muzzle-flash light for any player — **medium-high**, Verified
 
-- **Port:** [`src/core/client/cl_main.js:973`](../src/core/client/cl_main.js) `CL_LinkPlayers` handles
-  only `EF_BRIGHTLIGHT` and `EF_DIMLIGHT`.
+- **Port:** [`src/core/client/cl_main.js:973`](../src/core/client/cl_main.js)
+  `CL_LinkPlayers` handles only `EF_BRIGHTLIGHT` and `EF_DIMLIGHT`.
   - `EF_MUZZLEFLASH` is only checked for packet entities (`:765`) and in the
     NetQuake relink loop (`:1243`).
   - Both of those loops skip player slots. Nothing else in `src/` creates the
@@ -442,7 +450,8 @@ What the PRs above leave open, on purpose or because it can't be checked here.
 
 ### SP-3 · Dynamic light brightness depends on lifetime, not radius — **medium-high**, Verified
 
-- **Port:** [`src/render/gl_rlight.js:172-182`](../src/gl_rlight.js) at `dfef74a`
+- **Port:** [`src/render/gl_rlight.js:172-182`](../src/gl_rlight.js) at
+  `dfef74a`
 
   ```js
   const timeLeft = Math.min(l.die - cl.time, 0.5);
@@ -465,8 +474,8 @@ What the PRs above leave open, on purpose or because it can't be checked here.
 ### SP-4 · Damage kick and strafe roll use zeroed prediction state — **medium**, Verified
 
 - **Port:**
-  - [`src/core/client/view.js:389`](../src/core/client/view.js) and `:396` (`V_ParseDamage`) use
-    `cl_simorg` and `cl_simangles`.
+  - [`src/core/client/view.js:389`](../src/core/client/view.js) and `:396`
+    (`V_ParseDamage`) use `cl_simorg` and `cl_simangles`.
   - `:739` (`V_CalcViewRoll`) uses `V_CalcRoll(cl_simangles, cl_simvel)` (all
     three at `dfef74a`).
 - **C:** `view.c` uses `cl_entities[cl.viewentity].origin` and `.angles`, and
@@ -489,8 +498,8 @@ What the PRs above leave open, on purpose or because it can't be checked here.
 
 ### SP-5 · Map-load "settle" frames run with the wrong time step — **medium**, Verified
 
-- **Port:** [`src/core/server/sv_main.js:2418`](../src/core/server/sv_main.js) calls
-  `set_host_frametime(0.1)` and then `SV_Physics()` twice.
+- **Port:** [`src/core/server/sv_main.js:2418`](../src/core/server/sv_main.js)
+  calls `set_host_frametime(0.1)` and then `SV_Physics()` twice.
 - **Mechanism:**
   - `set_host_frametime` (`host.js:210`) only sets `host.js`'s own variable.
   - `sv_phys.js` keeps its own `host_frametime` (`:204`). Only `SV_SetFrametime`
@@ -511,9 +520,9 @@ What the PRs above leave open, on purpose or because it can't be checked here.
 
 ### SP-6 · `SV_WalkMove` can throw on an empty step trace — **medium (rare)**, Verified
 
-- **Port:** [`src/core/server/sv_phys.js:1218`](../src/core/server/sv_phys.js) (at `dfef74a`) sets
-  `steptrace = {}` before the step-up `SV_FlyMove`. `:1177` then runs
-  `if (clip & 2) SV_WallFriction(ent, steptrace)`.
+- **Port:** [`src/core/server/sv_phys.js:1218`](../src/core/server/sv_phys.js)
+  (at `dfef74a`) sets `steptrace = {}` before the step-up `SV_FlyMove`. `:1177`
+  then runs `if (clip & 2) SV_WallFriction(ent, steptrace)`.
 - **Mechanism:** `SV_FlyMove` only fills `steptrace` when it hits a vertical
   wall. Two paths return with bit 2 set but leave the trace untouched:
   - the all-solid return (3)
@@ -535,8 +544,8 @@ What the PRs above leave open, on purpose or because it can't be checked here.
     `end - paintedtime` is the sound's total length, not the time remaining.
   - C's `SND_PickChannel` picks the channel nearest completion, and empty
     channels (end = 0) win.
-- **Ambient channels:** [`src/core/snd_dma.js:751`](../src/core/snd_dma.js) (at `dfef74a`)
-  `S_Update` spatialises channels starting at `i = 0`. C starts at
+- **Ambient channels:** [`src/core/snd_dma.js:751`](../src/core/snd_dma.js) (at
+  `dfef74a`) `S_Update` spatialises channels starting at `i = 0`. C starts at
   `NUM_AMBIENTS`.
 - **Effect:**
   - When exactly one channel is free, or all 32 are busy, the port cuts off the
@@ -548,7 +557,8 @@ What the PRs above leave open, on purpose or because it can't be checked here.
 
 ### SP-8 · Demos recorded by the port likely play back without entities — **medium**, Verified (code path), not run
 
-- **Port:** [`src/core/client/cl_main.js:989`](../src/core/client/cl_main.js) (at `dfef74a`) has
+- **Port:** [`src/core/client/cl_main.js:989`](../src/core/client/cl_main.js)
+  (at `dfef74a`) has
   `usePacketEntities = CL_GetValidSequence() !== 0 && cls.demoplayback === false`.
 - **Mechanism:**
   - Recording captures the live stream, which uses QuakeWorld-style
@@ -561,8 +571,8 @@ What the PRs above leave open, on purpose or because it can't be checked here.
 
 ### SP-9 · Freed entities are never unlinked from the world — **low-medium**, Verified
 
-- **Port:** [`src/core/pr_edict.js:150`](../src/core/pr_edict.js) (at `dfef74a`) `ED_Free`
-  only runs `sv.SV_UnlinkEdict` if it exists. Nothing assigns it.
+- **Port:** [`src/core/pr_edict.js:150`](../src/core/pr_edict.js) (at `dfef74a`)
+  `ED_Free` only runs `sv.SV_UnlinkEdict` if it exists. Nothing assigns it.
 - **C:** `pr_edict.c` `ED_Free` calls `SV_UnlinkEdict(ed)` unconditionally.
 - **Effect:** removed entities (rockets, gibs, triggers) stay in the area-node
   lists until their slot is reused. Collision mostly ignores them because
@@ -580,9 +590,9 @@ What the PRs above leave open, on purpose or because it can't be checked here.
 - **Port:**
   - The client datagram is
     `{ maxsize: MAX_DATAGRAM /*1024*/, allowoverflow: false }`
-    ([`src/core/server/sv_main.js:1880`](../src/core/server/sv_main.js)). (Since then, `maxsize` is set
-    per client by `SV_ClientDatagramSize`, and `MAX_DATAGRAM` is 4096; see
-    section 7.)
+    ([`src/core/server/sv_main.js:1880`](../src/core/server/sv_main.js)). (Since
+    then, `maxsize` is set per client by `SV_ClientDatagramSize`, and
+    `MAX_DATAGRAM` is 4096; see section 7.)
   - Entities are capped only by count (`:1403`). `SV_WriteDelta`,
     `SV_EmitPacketEntities` and `SV_WritePlayersToClient` never check the
     remaining size.
@@ -603,8 +613,8 @@ What the PRs above leave open, on purpose or because it can't be checked here.
 
 ### MP-2 · Hard cap of 64 entities per packet — **medium**, Verified
 
-- **Port:** [`src/core/server/sv_main.js:1403`](../src/core/server/sv_main.js) has
-  `if ( pack.num_entities >= MAX_PACKET_ENTITIES ) continue;`, where
+- **Port:** [`src/core/server/sv_main.js:1403`](../src/core/server/sv_main.js)
+  has `if ( pack.num_entities >= MAX_PACKET_ENTITIES ) continue;`, where
   `MAX_PACKET_ENTITIES = 64`.
 - **C:** NetQuake has no count cap; its only limit is the byte-budget check
   above.
@@ -613,36 +623,38 @@ What the PRs above leave open, on purpose or because it can't be checked here.
 
 ### MP-3 · Team chat is never team-only — **medium**, Verified
 
-- **Port:** [`src/core/console.js:162`](../src/core/console.js) `Con_MessageMode2_f` only
-  sets `key_dest`. `team_message` (`src/core/keys.js:304`) is never assigned
-  anywhere.
+- **Port:** [`src/core/console.js:162`](../src/core/console.js)
+  `Con_MessageMode2_f` only sets `key_dest`. `team_message`
+  (`src/core/keys.js:304`) is never assigned anywhere.
 - **C:** `console.c` sets `team_message = true` in `Con_MessageMode2_f` and
   `false` in `Con_MessageMode_f`.
 - **Effect:** `messagemode2` always sends `say`, never `say_team`.
 
 ### MP-4 · Other players' shirt and pants colours are never applied — **medium**, Reported
 
-- **Port:** `src/core/client/cl_main.js` `CL_LinkPlayers` (~`:909-917` at `dfef74a`) never
-  sets `ent.colormap`.
+- **Port:** `src/core/client/cl_main.js` `CL_LinkPlayers` (~`:909-917` at
+  `dfef74a`) never sets `ent.colormap`.
 - **C:** `cl_parse.c` sets `ent->colormap = cl.scores[i-1].translations`.
 
 ### MP-5 · Other multiplayer divergences — **low to low-medium**, Reported
 
-- **`kill` with a local server:** [`src/core/host_cmd.js:746`](../src/core/host_cmd.js)
-  `Host_Kill_f` re-executes the command locally with stale
-  `host_client`/`sv_player` instead of forwarding it. With `maxclients > 1` it
-  can kill the last-iterated client rather than the one who typed it.
-- **`bprint` to connecting clients:** [`src/core/server/pr_cmds.js:285`](../src/core/server/pr_cmds.js)
-  `PF_bprint` writes to clients that are active but not yet spawned, and also
-  echoes to the local console. C goes through `SV_BroadcastPrintf`, which
-  requires `spawned`.
+- **`kill` with a local server:**
+  [`src/core/host_cmd.js:746`](../src/core/host_cmd.js) `Host_Kill_f`
+  re-executes the command locally with stale `host_client`/`sv_player` instead
+  of forwarding it. With `maxclients > 1` it can kill the last-iterated client
+  rather than the one who typed it.
+- **`bprint` to connecting clients:**
+  [`src/core/server/pr_cmds.js:285`](../src/core/server/pr_cmds.js) `PF_bprint`
+  writes to clients that are active but not yet spawned, and also echoes to the
+  local console. C goes through `SV_BroadcastPrintf`, which requires `spawned`.
 - **Duplicate console lines:** `SV_BroadcastPrintf` (`src/core/host.js:868` at
   `dfef74a`) also prints locally, so pause and fraglimit messages appear twice
   on a listen server.
-- **`kick` reason:** [`src/core/host_cmd.js:1109`](../src/core/host_cmd.js) `Host_Kick_f`
-  includes the player's name in the kick reason.
-- **`status`:** [`src/core/host_cmd.js:224`](../src/core/host_cmd.js) `Host_Status_f` is a
-  three-line stub with no client list and no forwarding to a remote server.
+- **`kick` reason:** [`src/core/host_cmd.js:1109`](../src/core/host_cmd.js)
+  `Host_Kick_f` includes the player's name in the kick reason.
+- **`status`:** [`src/core/host_cmd.js:224`](../src/core/host_cmd.js)
+  `Host_Status_f` is a three-line stub with no client list and no forwarding to
+  a remote server.
 - **Monster interpolation:** `U_NOLERP` / `MOVETYPE_STEP` is not carried by
   packet entities, so remote clients would interpolate step-moving monsters.
   There is no effect in single player. While PRED-1 stands, remote clients don't
@@ -662,9 +674,9 @@ What the PRs above leave open, on purpose or because it can't be checked here.
 
 ### MOD-1 · `find()` with an empty string ends the game — **medium (mods)**, Verified
 
-- **Port:** [`src/core/server/pr_cmds.js:870`](../src/core/server/pr_cmds.js) (at `dfef74a`) `PF_Find`
-  does `if ( ! s ) PR_RunError(...)`, and `if ( ! t ) continue;` for each
-  entity.
+- **Port:** [`src/core/server/pr_cmds.js:870`](../src/core/server/pr_cmds.js)
+  (at `dfef74a`) `PF_Find` does `if ( ! s ) PR_RunError(...)`, and
+  `if ( ! t ) continue;` for each entity.
 - **C:** `pr_cmds.c` `PF_Find` tests `char *` pointers there, and those are
   never NULL. The empty string is a valid search that matches entities with an
   empty field.
@@ -681,8 +693,9 @@ What the PRs above leave open, on purpose or because it can't be checked here.
 
 ### MOD-3 · Entity strings with bytes ≥ 0x80 are corrupted — **low-medium**, Reported
 
-- **Port:** [`src/core/pr_edict.js:663`](../src/core/pr_edict.js) `ED_NewString` encodes
-  strings as UTF-8, but `PR_GetString` decodes them byte by byte as Latin-1.
+- **Port:** [`src/core/pr_edict.js:663`](../src/core/pr_edict.js) `ED_NewString`
+  encodes strings as UTF-8, but `PR_GetString` decodes them byte by byte as
+  Latin-1.
 - **Effect:** coloured or gold text in entity fields reads back as two garbage
   characters per byte.
 
@@ -710,30 +723,30 @@ display-list commands to a C-faithful implementation.
 
 ## 4. Cosmetic and presentation differences
 
-| ID   | Where                                                      | Difference                                                                                                                                                                             | Status                                                                                                    |
-| ---- | ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| ID   | Where                                                             | Difference                                                                                                                                                                             | Status                                                                                                           |
+| ---- | ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | C-1  | `src/render/gl_rmain.js:1241` `R_DrawAliasModel`                  | Missing `progs/eyes.mdl` 2× scale under `gl_doubleeyes` (the cvar is registered but never read).                                                                                       | Fixed after this review: the cvar (console name `gl_doubleeys`, as in C) is read in `src/render/gl_mesh.js:1260` |
-| C-2  | `src/r_part.js:800` at `dfef74a`                           | Particles are 3-unit point sprites centred on the origin, with no `1 + dist*0.004` growth. Far particles look smaller and near ones about 2× larger than in GLQuake.                   | Reported (sizing verified)                                                                                |
-| C-3  | `src/render/gl_rsurf.js` (~`:969`, `:1961`, `:1995` at `dfef74a`) | Water warp is driven by `cl.time`, not `realtime`, so it freezes when paused.                                                                                                          | Reported                                                                                                  |
-| C-4  | `src/render/gl_rsurf.js` (~`:1886` at `dfef74a`)                  | `r_fullbright` and `r_lightmap` have no effect; materials always apply the lightmap.                                                                                                   | Reported                                                                                                  |
-| C-5  | `src/render/gl_rmain.js:1745` `R_Mirror`                          | Mirrors aren't implemented, so the mirror surfaces (`window02_1`, in `start`, `e1m5` and `e4m3`; this row first said e2m3) show no reflection. The code documents this as a known gap. | Verified                                                                                                  |
-| C-6  | `src/core/gl_draw.js:736` `Draw_ConsoleBackground`              | The console is always opaque; GLQuake fades it to about 0.8 alpha at half height.                                                                                                      | Reported                                                                                                  |
-| C-7  | `src/core/client/view.js:801` `V_CalcIntermissionRefdef`               | The intermission and finale camera follows the mouse (uses `cl.viewangles` instead of the entity angles).                                                                              | Reported                                                                                                  |
-| C-8  | `src/core/client/gl_screen.js:527` `SCR_SizeUp_f`/`SizeDown_f`         | Edit `.value` directly, so viewsize changed with +/- isn't shown in the console or saved.                                                                                              | Reported                                                                                                  |
-| C-9  | `src/games/quake/sbar.js` (~`:820` at `dfef74a`)                       | No disc over the armour icon during invulnerability.                                                                                                                                   | Reported                                                                                                  |
-| C-10 | `src/games/quake/sbar.js` (~`:408`) `Sbar_DrawNum`                     | Keeps the leftmost digits for values above 999, and draws the minus sign outside the digit cells.                                                                                      | Reported                                                                                                  |
-| C-11 | `src/games/quake/menu.js` (~`:971`)                                    | "New Game" starts without the "Are you sure?" prompt.                                                                                                                                  | Reported                                                                                                  |
-| C-12 | `src/games/quake/menu.js` (~`:2025`)                                   | The Options menu lacks the CD Music Volume slider; the Keys menu lets you bind backtick.                                                                                               | Reported                                                                                                  |
-| C-13 | `src/core/console.js` (~`:783`) `Con_DrawNotify`                | No blinking cursor in chat input.                                                                                                                                                      | Reported                                                                                                  |
-| C-14 | `src/core/console.js` (~`:123`) `Con_ToggleConsole_f`           | Clears the input line but doesn't reset `key_linepos`, so the next command is lost.                                                                                                    | Reported                                                                                                  |
-| C-15 | `src/client.js:88` at `dfef74a`                            | `cshift.percent` is a double, not an int, so damage and bonus flashes fade at a slightly different, frame-rate-independent speed.                                                      | Reported                                                                                                  |
-| C-16 | `src/games/quake/cl_tent.js`                                           | Ricochet sounds are evenly distributed; C plays `ric3` 50% of the time (`rand()&3`).                                                                                                   | Reported                                                                                                  |
-| C-17 | `src/core/client/cl_parse.js` `CL_ParseServerInfo`                     | The `\x02` highlight is dropped from the level-name banner.                                                                                                                            | Reported                                                                                                  |
-| C-18 | `src/core/client/view.js:205` `V_CalcBob`                              | Weapon bob freezes while airborne in single player, and its phase isn't tied to `cl.time`.                                                                                             | Reported                                                                                                  |
-| C-19 | `src/core/server/sv_user.js` (~`:167`) `SV_SetIdealPitch`              | Uses fractional steps where C truncates to int, so very gentle ramps cause view pitch drift.                                                                                           | Reported                                                                                                  |
-| C-20 | `src/core/snd_dma.js` (~`:1052`)                                | The gain/pan model (`max(l,r)/255` plus a StereoPanner) lacks C's per-side 255 clamp, so hard-panned sounds can be up to 6 dB louder.                                                  | Reported                                                                                                  |
-| C-21 | `src/core/sound.js:129`, `src/core/snd_dma.js` `S_PlayVol`           | The default `volume` is 0.4 instead of 0.7; `playvol x 0` plays at full volume.                                                                                                        | Reported                                                                                                  |
-| C-22 | `src/core/console.js` `_sprintf`                                | `%i` floors instead of truncating, and there's no `%x`.                                                                                                                                | Reported                                                                                                  |
+| C-2  | `src/r_part.js:800` at `dfef74a`                                  | Particles are 3-unit point sprites centred on the origin, with no `1 + dist*0.004` growth. Far particles look smaller and near ones about 2× larger than in GLQuake.                   | Reported (sizing verified)                                                                                       |
+| C-3  | `src/render/gl_rsurf.js` (~`:969`, `:1961`, `:1995` at `dfef74a`) | Water warp is driven by `cl.time`, not `realtime`, so it freezes when paused.                                                                                                          | Reported                                                                                                         |
+| C-4  | `src/render/gl_rsurf.js` (~`:1886` at `dfef74a`)                  | `r_fullbright` and `r_lightmap` have no effect; materials always apply the lightmap.                                                                                                   | Reported                                                                                                         |
+| C-5  | `src/render/gl_rmain.js:1745` `R_Mirror`                          | Mirrors aren't implemented, so the mirror surfaces (`window02_1`, in `start`, `e1m5` and `e4m3`; this row first said e2m3) show no reflection. The code documents this as a known gap. | Verified                                                                                                         |
+| C-6  | `src/core/gl_draw.js:736` `Draw_ConsoleBackground`                | The console is always opaque; GLQuake fades it to about 0.8 alpha at half height.                                                                                                      | Reported                                                                                                         |
+| C-7  | `src/core/client/view.js:801` `V_CalcIntermissionRefdef`          | The intermission and finale camera follows the mouse (uses `cl.viewangles` instead of the entity angles).                                                                              | Reported                                                                                                         |
+| C-8  | `src/core/client/gl_screen.js:527` `SCR_SizeUp_f`/`SizeDown_f`    | Edit `.value` directly, so viewsize changed with +/- isn't shown in the console or saved.                                                                                              | Reported                                                                                                         |
+| C-9  | `src/games/quake/sbar.js` (~`:820` at `dfef74a`)                  | No disc over the armour icon during invulnerability.                                                                                                                                   | Reported                                                                                                         |
+| C-10 | `src/games/quake/sbar.js` (~`:408`) `Sbar_DrawNum`                | Keeps the leftmost digits for values above 999, and draws the minus sign outside the digit cells.                                                                                      | Reported                                                                                                         |
+| C-11 | `src/games/quake/menu.js` (~`:971`)                               | "New Game" starts without the "Are you sure?" prompt.                                                                                                                                  | Reported                                                                                                         |
+| C-12 | `src/games/quake/menu.js` (~`:2025`)                              | The Options menu lacks the CD Music Volume slider; the Keys menu lets you bind backtick.                                                                                               | Reported                                                                                                         |
+| C-13 | `src/core/console.js` (~`:783`) `Con_DrawNotify`                  | No blinking cursor in chat input.                                                                                                                                                      | Reported                                                                                                         |
+| C-14 | `src/core/console.js` (~`:123`) `Con_ToggleConsole_f`             | Clears the input line but doesn't reset `key_linepos`, so the next command is lost.                                                                                                    | Reported                                                                                                         |
+| C-15 | `src/client.js:88` at `dfef74a`                                   | `cshift.percent` is a double, not an int, so damage and bonus flashes fade at a slightly different, frame-rate-independent speed.                                                      | Reported                                                                                                         |
+| C-16 | `src/games/quake/cl_tent.js`                                      | Ricochet sounds are evenly distributed; C plays `ric3` 50% of the time (`rand()&3`).                                                                                                   | Reported                                                                                                         |
+| C-17 | `src/core/client/cl_parse.js` `CL_ParseServerInfo`                | The `\x02` highlight is dropped from the level-name banner.                                                                                                                            | Reported                                                                                                         |
+| C-18 | `src/core/client/view.js:205` `V_CalcBob`                         | Weapon bob freezes while airborne in single player, and its phase isn't tied to `cl.time`.                                                                                             | Reported                                                                                                         |
+| C-19 | `src/core/server/sv_user.js` (~`:167`) `SV_SetIdealPitch`         | Uses fractional steps where C truncates to int, so very gentle ramps cause view pitch drift.                                                                                           | Reported                                                                                                         |
+| C-20 | `src/core/snd_dma.js` (~`:1052`)                                  | The gain/pan model (`max(l,r)/255` plus a StereoPanner) lacks C's per-side 255 clamp, so hard-panned sounds can be up to 6 dB louder.                                                  | Reported                                                                                                         |
+| C-21 | `src/core/sound.js:129`, `src/core/snd_dma.js` `S_PlayVol`        | The default `volume` is 0.4 instead of 0.7; `playvol x 0` plays at full volume.                                                                                                        | Reported                                                                                                         |
+| C-22 | `src/core/console.js` `_sprintf`                                  | `%i` floors instead of truncating, and there's no `%x`.                                                                                                                                | Reported                                                                                                         |
 
 ---
 
@@ -874,23 +887,23 @@ in section 7.
     Alias models are tinted by `lightcolor` as in QuakeSpasm's
     `R_SetupAliasLighting`, but keep id's order and clamps, so maps without a
     `.lit` shade them exactly as before.
-  - Global fog (#134), which WinQuake and GLQuake lack: `src/core/gl_fog.js` ports
-    Ironwail's `gl_fog.c` (the worldspawn `fog` key and the `fog` command, with
-    timed fades) and the `r_skyfog` part of `gl_sky.c` (the worldspawn `skyfog`
-    key, a flat mix of the sky towards the fog colour, default 0.5). The 2021
-    rerelease maps and QuakeC depend on it. Three.js draws it with `FogExp2`
-    over the planar view depth at `density / 64`, as FitzQuake's `GL_EXP2` fog,
-    where Ironwail uses the radial distance with a 0.85 correction. A map
-    without fog leaves `scene.fog` null, so it renders as before. `svc_fog` and
-    volumetric fog (a stub in Ironwail) are not ported.
+  - Global fog (#134), which WinQuake and GLQuake lack: `src/core/gl_fog.js`
+    ports Ironwail's `gl_fog.c` (the worldspawn `fog` key and the `fog` command,
+    with timed fades) and the `r_skyfog` part of `gl_sky.c` (the worldspawn
+    `skyfog` key, a flat mix of the sky towards the fog colour, default 0.5).
+    The 2021 rerelease maps and QuakeC depend on it. Three.js draws it with
+    `FogExp2` over the planar view depth at `density / 64`, as FitzQuake's
+    `GL_EXP2` fog, where Ironwail uses the radial distance with a 0.85
+    correction. A map without fog leaves `scene.fog` null, so it renders as
+    before. `svc_fog` and volumetric fog (a stub in Ironwail) are not ported.
   - MD5 replacement models (#146): `r_enhancedmodels` (default 1, as in
     Ironwail) draws an `.md5mesh`/`.md5anim` beside an `.mdl` instead of it
-    (`src/render/gl_md5.js`). Unlike Ironwail, the `.mdl` stays loaded for bounds and
-    the server, each pose is skinned on the CPU and lit from the nearest of the
-    162 Quake normals, files with more than one mesh are skipped, and skins are
-    read only as `.lmp`.
-  - Skyboxes (#144), which WinQuake and GLQuake lack: `src/render/gl_sky.js` ports
-    Ironwail's `Sky_LoadSkyBox` and the skybox part of `Sky_NewMap` (the
+    (`src/render/gl_md5.js`). Unlike Ironwail, the `.mdl` stays loaded for
+    bounds and the server, each pose is skinned on the CPU and lit from the
+    nearest of the 162 Quake normals, files with more than one mesh are skipped,
+    and skins are read only as `.lmp`.
+  - Skyboxes (#144), which WinQuake and GLQuake lack: `src/render/gl_sky.js`
+    ports Ironwail's `Sky_LoadSkyBox` and the skybox part of `Sky_NewMap` (the
     worldspawn `sky` key, with or without the leading `_`, plus `skyname` and
     `qlsky`) and the `sky` command. `src/core/image.js` ports QuakeSpasm's
     `Image_LoadTGA`. The faces `gfx/env/<name>{rt,bk,lf,ft,up,dn}.tga` become
@@ -963,8 +976,8 @@ menus, XR rendering and texture upload, and the ported engine code changed in
   the MD5 skinning, the fog and skybox code, TGA loading, the localisation
   loader and `unicode_translit.js` were spot-checked against Ironwail, not
   compared line by line
-- `server/` and `src/platform/browser/net_webtransport.js` changes since Part 2, apart from the
-  room calls the menus make
+- `server/` and `src/platform/browser/net_webtransport.js` changes since Part 2,
+  apart from the room calls the menus make
 
 ---
 
@@ -1063,17 +1076,17 @@ the places where the two systematically disagree.
 
 ### PRED-3 · Movement physics mismatch between pmove and the NetQuake server — **medium**, Reported (code-read)
 
-| Situation           | NetQuake server                                                    | pmove (client)                                                    | Result                                                                                                                                                                                                               |
-| ------------------- | ------------------------------------------------------------------ | ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Looking up or down  | `AngleVectors(angles)` with pitch/3, Z zeroed, no renormalise      | flattened and renormalised forward/right                          | server ~0.89× forward speed at 80° pitch, so rubber-banding                                                                                                                                                          |
+| Situation           | NetQuake server                                                    | pmove (client)                                                    | Result                                                                                                                                                                                                                           |
+| ------------------- | ------------------------------------------------------------------ | ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Looking up or down  | `AngleVectors(angles)` with pitch/3, Z zeroed, no renormalise      | flattened and renormalised forward/right                          | server ~0.89× forward speed at 80° pitch, so rubber-banding                                                                                                                                                                      |
 | Angles              | 8-bit quantised, truncated to whole degrees                        | exact `cl.viewangles`                                             | up to ~2.4° yaw error. **Fixed after this review (#42):** `clc_move` sends 16-bit angles without first dropping the fraction, and `CL_QuantizeAngle` (`src/core/client/cl_input.js`) quantises the predicted angles the same way |
-| Frame time          | full `host_frametime`, last command per server frame               | `msec = floor(frametime*1000)`                                    | prediction travels 4-6% less                                                                                                                                                                                         |
-| Water               | NQ friction ×4 and `SV_WaterMove` accel                            | QW `waterlevel`-scaled friction, projected accel, step press-down | different swim speed and deceleration                                                                                                                                                                                |
-| Edges               | point trace, `edgefriction` cvar                                   | hull trace from feet, hard-coded 2                                | differs near drops                                                                                                                                                                                                   |
-| Walls               | `SV_WallFriction`                                                  | none                                                              | prediction slides faster along walls                                                                                                                                                                                 |
-| Jump frame          | friction and accel, then +270                                      | jump first, air accel capped at 30                                | first jump frame differs                                                                                                                                                                                             |
-| Other               | `sv_maxvelocity` clamp, teleport back-move lock, 2D friction speed | none / 3D speed                                                   | small divergences                                                                                                                                                                                                    |
-| noclip / fly / dead | no gravity or collision / toss                                     | always walk physics                                               | constant rubber-banding in noclip and fly                                                                                                                                                                            |
+| Frame time          | full `host_frametime`, last command per server frame               | `msec = floor(frametime*1000)`                                    | prediction travels 4-6% less                                                                                                                                                                                                     |
+| Water               | NQ friction ×4 and `SV_WaterMove` accel                            | QW `waterlevel`-scaled friction, projected accel, step press-down | different swim speed and deceleration                                                                                                                                                                                            |
+| Edges               | point trace, `edgefriction` cvar                                   | hull trace from feet, hard-coded 2                                | differs near drops                                                                                                                                                                                                               |
+| Walls               | `SV_WallFriction`                                                  | none                                                              | prediction slides faster along walls                                                                                                                                                                                             |
+| Jump frame          | friction and accel, then +270                                      | jump first, air accel capped at 30                                | first jump frame differs                                                                                                                                                                                                         |
+| Other               | `sv_maxvelocity` clamp, teleport back-move lock, 2D friction speed | none / 3D speed                                                   | small divergences                                                                                                                                                                                                                |
+| noclip / fly / dead | no gravity or collision / toss                                     | always walk physics                                               | constant rubber-banding in noclip and fly                                                                                                                                                                                        |
 
 - **Movevars sent once:** they go out at signon only (`sv_main.js:615`), so
   mid-game `sv_gravity`/`sv_maxspeed` changes are never predicted. **Status:
@@ -1127,8 +1140,8 @@ the places where the two systematically disagree.
     opens its first stream, and queues it in `pendingConnections`
     (`net_webtransport_server.ts:764-791`).
   - `NET_NewQSocket` only checks `net_activeconnections`
-    (`src/core/net_main.js:198`). That counter rises in `SV_CheckForNewClients`, once
-    per frame, so pending sockets aren't counted.
+    (`src/core/net_main.js:198`). That counter rises in `SV_CheckForNewClients`,
+    once per frame, so pending sockets aren't counted.
   - The pool has `maxclientslimit + 1` sockets.
 - **Effect:** if more sessions open in one frame than there are free client
   slots, `SV_CheckForNewClients` reaches
@@ -1158,8 +1171,8 @@ the places where the two systematically disagree.
   - `_WT_ConnectDirect` has the same problem when datagrams are unavailable or
     the stream fails.
 - **Late completion after timeout:** `CL_Connect` abandons a connect after 30 s
-  (`src/core/client/cl_main.js:397`) without cancelling it. A connect that completes later
-  leaves an unowned socket and a ghost client on the server.
+  (`src/core/client/cl_main.js:397`) without cancelling it. A connect that
+  completes later leaves an unowned socket and a ghost client on the server.
 - **Effect:** the client pool holds only 2-5 sockets, so a couple of failures
   make every later connect fail with "no free sockets" until reload.
 
@@ -1213,13 +1226,13 @@ certificate and a QUIC listener). `deno check` passes for the live entry points
   - `room_process_manager.ts:234-258` (at `dfef74a`) parses each room's stdout
     for `[Heartbeat] ... players=N`, `Client ... connected` and
     `Client ... removed`.
-  - `game_server.js:754` sets `__ICARO_QUIET_LOGS`, and `src/platform/sys.ts:197-211`
-    then drops any line that matches no allow-pattern. `[Heartbeat]` matches
-    none (`game_server.js:613`).
+  - `game_server.js:754` sets `__ICARO_QUIET_LOGS`, and
+    `src/platform/sys.ts:197-211` then drops any line that matches no
+    allow-pattern. `[Heartbeat]` matches none (`game_server.js:613`).
   - The connect and remove lines go through `Con_DPrintf`/`Con_Printf`
-    (`src/core/server/sv_main.js:695`, `:2067`). `Con_Printf` returns before printing
-    anything while `con_initialized` is false (`src/core/console.js:360`), and
-    `game_server.js` never calls `Con_Init`.
+    (`src/core/server/sv_main.js:695`, `:2067`). `Con_Printf` returns before
+    printing anything while `con_initialized` is false
+    (`src/core/console.js:360`), and `game_server.js` never calls `Con_Init`.
 - **Effect:**
   - `room.playerCount` stays 0, so the lobby's five-minute sweep
     (`RoomManager_CleanupIdleRooms`, `room_process_manager.ts:798`) SIGTERMs
@@ -1870,8 +1883,8 @@ The tests at `dfef74a` ran with
 `deno test --allow-read --allow-net --allow-env tests/`. The task now scopes
 permissions more narrowly (see `deno.json`).
 
-Compare each `.js` and `.ts` file under `src/` with the C file named on its first line
-(`// Ported from: …`).
+Compare each `.js` and `.ts` file under `src/` with the C file named on its
+first line (`// Ported from: …`).
 
 See [`port-inventory.md`](port-inventory.md) for the item-by-item inventory of
 unported C functions, cvars and commands.

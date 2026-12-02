@@ -196,7 +196,8 @@ findings are gaps and risks, not failures of the content that was available.
   once per process, on the first mg3 map that loads the model (`map1` or `hub`).
   It is printed without `developer`.
 - Impact: the model falls back to the `.mdl`, so a visible difference is
-  possible. Not seen in a browser. The warning comes from `src/render/gl_md5.js`.
+  possible. Not seen in a browser. The warning comes from
+  `src/render/gl_md5.js`.
 - Effort: S to read what Ironwail does with the same pair of files
   (`gl_model.c`, `Mod_LoadMD5Anim`); it may also warn there. Reference:
   Ironwail.
@@ -205,8 +206,8 @@ findings are gaps and risks, not failures of the content that was available.
 
 - Evidence (by running): without audio, replayed sounds print
   `CL_ParseStartSoundPacket: sound_num N not precached` (after `load` and in
-  demos). `src/games/quake/agent.js:346` already filters this one line. `CL_Stop_f`
-  downloads the demo through `document.createElement("a").click()`
+  demos). `src/games/quake/agent.js:346` already filters this one line.
+  `CL_Stop_f` downloads the demo through `document.createElement("a").click()`
   (`src/core/client/cl_demo.js:253-263`), so `record` and `stop` throw
   `a.click is not a
   function` in the headless host.
@@ -219,7 +220,8 @@ findings are gaps and risks, not failures of the content that was available.
   `Warning: N byte signon buffer exceeds
   standard limit of 7998` on 1 retail
   map (`e2m6`, 8109 bytes), many mission pack and mg1 maps, and 14 of 20 mg3
-  maps (up to 26131 bytes on `map8`). Source: `src/core/server/sv_main.js:2436-2441`.
+  maps (up to 26131 bytes on `map8`). Source:
+  `src/core/server/sv_main.js:2436-2441`.
 - Impact: none for Icaro's own client and server (the buffer is not limited to
   8000 bytes here). It matters if a second engine ever joins; the goals say it
   does not need to. The retail `e2m6` hit means vanilla NetQuake clients would
@@ -261,10 +263,10 @@ findings are gaps and risks, not failures of the content that was available.
   page on GitHub.
 - **Quoth** (2.x): `-game quoth` with `quoth/pak0.pak` (maps, `progs.dat`),
   loose `.lit` files, and a map from a Quoth-based mod. It needs QuakeC
-  extension builtins (`checkextension` exists, `src/core/server/pr_cmds.js:1404`; the
-  extensions list it reports and the builtin numbers should be diffed against
-  QuakeSpasm's). Test: spawn all maps of one Quoth mod, then watch the console
-  for "unimplemented builtin" lines.
+  extension builtins (`checkextension` exists,
+  `src/core/server/pr_cmds.js:1404`; the extensions list it reports and the
+  builtin numbers should be diffed against QuakeSpasm's). Test: spawn all maps
+  of one Quoth mod, then watch the console for "unimplemented builtin" lines.
 - **Arcane Dimensions**: needs `ad/` (about 10 paks), large BSP2 maps, extended
   `.mdl` frame counts, many external sounds, and QuakeSpasm 0.95 or Ironwail as
   its reference. Test with `-game ad`, several maps, and 3000 frames to catch
