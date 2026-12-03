@@ -13,11 +13,12 @@ function assertEqual(actual, expected, message) {
   }
 }
 
-Deno.test("gl_farclip is registered, archived and defaults to id's 4096", () => {
+// QuakeSpasm and Ironwail gl_rmain.c. id's 4096 clips the sky of large maps.
+Deno.test("gl_farclip is registered, archived and defaults to 65536", () => {
   gl_rmisc.R_Init();
   assertEqual(Cvar_FindVar("gl_farclip"), gl_rmain.gl_farclip, "cvar identity");
   assertEqual(gl_rmain.gl_farclip.archive, true, "archived");
-  assertEqual(gl_rmain.gl_farclip.string, "4096", "default");
+  assertEqual(gl_rmain.gl_farclip.string, "65536", "default");
 });
 
 Deno.test("R_SetupGL takes the far plane from gl_farclip", () => {
@@ -32,11 +33,11 @@ Deno.test("R_SetupGL takes the far plane from gl_farclip", () => {
   try {
     gl_rmain.R_SetupGL();
     assertEqual(r_state.camera.near, 4, "near on creation");
-    assertEqual(r_state.camera.far, 4096, "far on creation");
+    assertEqual(r_state.camera.far, 65536, "far on creation");
 
-    Cvar_Set("gl_farclip", "65536");
+    Cvar_Set("gl_farclip", "4096");
     gl_rmain.R_SetupGL();
-    assertEqual(r_state.camera.far, 65536, "far after gl_farclip 65536");
+    assertEqual(r_state.camera.far, 4096, "far after gl_farclip 4096");
   } finally {
     Cvar_Set("gl_farclip", oldString);
   }
