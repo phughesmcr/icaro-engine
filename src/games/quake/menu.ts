@@ -1,9 +1,11 @@
 // Ported from: WinQuake/menu.c, WinQuake/menu.h -- menu system
+// The Levels and Mods menus are Ironwail's (Quake/menu.c, 3fa96fe): see LEVELS
+// AND MODS MENUS.
 
 import { URL_SAFE } from "../../platform/trust.ts";
 import { Cbuf_AddText } from "../../core/cmd.ts";
 import { Storage_GetSetting } from "../../platform/storage_port.ts";
-import { Cmd_AddCommand } from "../../core/cmd.ts";
+import { Cmd_AddCommand, Cmd_Argc, Cmd_Argv } from "../../core/cmd.ts";
 import { Con_Printf, Con_ToggleConsole_f } from "../../core/console.ts";
 import {
   K_BACKSPACE,
@@ -83,7 +85,36 @@ import {
   Draw_SetCanvasScale,
 } from "../../core/gl_draw.ts";
 import { SAVEGAME_COMMENT_LENGTH } from "./quakedef.ts";
-import { COM_FileExists } from "../../core/pak.ts";
+import {
+  COM_FileExists,
+  COM_FindFile,
+  COM_ListGameDirs,
+  COM_ListMaps,
+} from "../../core/pak.ts";
+import {
+  Host_ClientMapName,
+  Host_GameName,
+  Host_GameSwitchRefusal,
+} from "../../core/host_cmd.ts";
+import {
+  M_List_CenterCursor,
+  M_List_Char,
+  M_List_ClearSearch,
+  M_List_GetScrollbar,
+  M_List_KeepSearchVisible,
+  M_List_Key,
+  M_List_New,
+  M_List_Scroll,
+  M_List_SelectNextActive,
+  m_list_thumb,
+  M_List_Update,
+  M_List_UseScrollbar,
+  M_Ticker_Init,
+  M_Ticker_Key,
+  M_Ticker_Update,
+  type menulist_t,
+  type menuticker_t,
+} from "./menu_list.ts";
 import { Sys_PageURL } from "../../platform/sys.ts";
 import { NET_RegisterPort } from "../../platform/net_framing.ts";
 import { Room_ExitRuleValues } from "./room_rules.ts";
@@ -122,6 +153,8 @@ export const m_credits = 19;
 export const m_touch = 20;
 export const m_advanced = 21; // web-only: the Advanced page list
 export const m_advpage = 22; // web-only: one Advanced page
+export const m_maps = 23; // Ironwail's Levels menu
+export const m_mods = 24; // Ironwail's Mods menu
 
 let m_recursiveDraw = false;
 
@@ -903,7 +936,27 @@ export function M_ToggleMenu_f() {
 // MAIN MENU
 
 let m_main_cursor = 0;
-const MAIN_ITEMS = 5;
+// Ironwail's order, with Mods between Options and Help
+const MAIN_ITEMS = 6;
+// mainmenu.lmp's rows above the Mods row, in pixels
+const MAIN_SPLIT = 60;
+// Whether the content has the two rows Ironwail adds (M_CheckMods)
+let m_main_modsgfx = false;
+let m_singleplayer_mapsgfx = false;
+
+/**
+ * Ironwail M_CheckCustomGfx, without its hashes of id's pictures: whether
+ * path comes from the pak of the picture it extends, or a later one.
+ *
+ * Deviation: Ironwail hides the Mods or Maps row when it doesn't (ironwail.pak
+ * supplies them); here the row stays, as text.
+ */
+function M_CheckCustomGfx(path: string, basepath: string) {
+  const custom = COM_FindFile(path);
+  if (custom === null) return false;
+  const base = COM_FindFile(basepath);
+  return base === null || custom.path_id >= base.path_id;
+}
 
 // Check if we're currently playing (not watching demos)
 function M_InGame() {
@@ -925,6 +978,31 @@ export function M_Menu_Main_f() {
   setKeyDest(key_menu);
   menu_state.m_state = m_main;
   menu_state.m_entersound = true;
+  m_main_modsgfx = M_CheckCustomGfx("gfx/menumods.lmp", "gfx/mainmenu.lmp");
+}
+
+// mainmenu.lmp with the Mods row in the middle (Ironwail M_Main_Draw)
+function M_Main_DrawRows(y: number, mainPic: ClientPic) {
+  if (mainPic !== null) M_DrawSubPic(72, y, mainPic, 0, MAIN_SPLIT);
+  if (m_main_modsgfx) {
+    M_DrawTransPic(
+      72,
+      y + MAIN_SPLIT,
+      qc_services.Draw_CachePic("gfx/menumods.lmp"),
+    );
+  } else {
+    M_Print(74, y + MAIN_SPLIT + 6, "MODS");
+  }
+  // a short strip (no PAK pictures) has no rows below the split
+  if (mainPic !== null && mainPic.height > MAIN_SPLIT) {
+    M_DrawSubPic(
+      72,
+      y + MAIN_SPLIT + 20,
+      mainPic,
+      MAIN_SPLIT,
+      mainPic.height - MAIN_SPLIT,
+    );
+  }
 }
 
 function M_Main_Draw() {
@@ -939,7 +1017,7 @@ function M_Main_Draw() {
   // (static/mainmenu.png, 21 px of Icaro's own plain lettering, since neither
   // id1 nor LibreQuake has a Continue graphic); the five C rows always come
   // from the PAK, whose fourth row reads HELP, because it opens
-  // M_Menu_Help_f.
+  // M_Menu_Help_f. Ironwail's Mods row splits them after the third.
   const mainPic = qc_services.Draw_CachePic("gfx/mainmenu.lmp");
 
   if (inGame) {
@@ -949,9 +1027,9 @@ function M_Main_Draw() {
     } else {
       M_DrawTransPic(72, 32, qc_services.Draw_CachePic("gfx/continue.lmp"));
     }
-    M_DrawTransPic(72, 52, mainPic);
+    M_Main_DrawRows(52, mainPic);
   } else {
-    M_DrawTransPic(72, 32, mainPic);
+    M_Main_DrawRows(32, mainPic);
   }
 
   const f = Math.floor(host_timing.host_time * 10) % 6;
@@ -1014,9 +1092,12 @@ function M_Main_Key(key: number) {
           M_Menu_Options_f();
           break;
         case 3:
-          M_Menu_Help_f();
+          M_Menu_Mods_f();
           break;
         case 4:
+          M_Menu_Help_f();
+          break;
+        case 5:
           // Exit fullscreen when entering quit menu
           Touch_ExitFullscreen();
           M_Menu_Quit_f();
@@ -1031,12 +1112,16 @@ function M_Main_Key(key: number) {
 // SINGLE PLAYER MENU
 
 let m_singleplayer_cursor = 0;
-const SINGLEPLAYER_ITEMS = 3;
+const SINGLEPLAYER_ITEMS = 4; // Ironwail: the fourth is Maps
 
 function M_Menu_SinglePlayer_f() {
   setKeyDest(key_menu);
   menu_state.m_state = m_singleplayer;
   menu_state.m_entersound = true;
+  m_singleplayer_mapsgfx = M_CheckCustomGfx(
+    "gfx/sp_maps.lmp",
+    "gfx/sp_menu.lmp",
+  );
 }
 
 function M_SinglePlayer_Draw() {
@@ -1044,6 +1129,11 @@ function M_SinglePlayer_Draw() {
   const p = qc_services.Draw_CachePic("gfx/ttl_sgl.lmp");
   M_DrawPic((320 - (p ? p.width : 0)) / 2, 4, p);
   M_DrawTransPic(72, 32, qc_services.Draw_CachePic("gfx/sp_menu.lmp"));
+  if (m_singleplayer_mapsgfx) {
+    M_DrawTransPic(72, 92, qc_services.Draw_CachePic("gfx/sp_maps.lmp"));
+  } else {
+    M_Print(74, 98, "MAPS");
+  }
 
   const f = Math.floor(host_timing.host_time * 10) % 6;
   M_DrawTransPic(
@@ -1113,6 +1203,9 @@ function M_SinglePlayer_Key(key: number) {
           break;
         case 2:
           M_Menu_Save_f();
+          break;
+        case 3:
+          M_Menu_Maps_f();
           break;
       }
 
@@ -2293,7 +2386,7 @@ function M_Options_Draw() {
   // tablet players could otherwise only set from the console
   M_Print(16, 152, "              Advanced");
 
-  // Port addition: the main menu's fourth row is C's Help again, so the
+  // Port addition: the main menu's Help row is C's Help again, so the
   // credits screen (attribution and source link) is reached from here,
   // which mouse and touch players can use without the console.
   // Web-only: the Game data panel (src/userdata.ts), where a player adds
@@ -3542,6 +3635,572 @@ function M_Quit_Key(key: number) {
   }
 }
 
+// LEVELS AND MODS MENUS
+//
+// Ironwail menu.c M_Menu_Maps_f, M_Menu_Mods_f and their M_List_ boxes
+// (menu_list.ts), over the lists of the maps and mods commands (pak.ts).
+//
+// Deviations: both are laid out inside the 320x200 menu (at most 38 columns
+// and 19 rows), where taps outside it go back; Ironwail uses the whole screen.
+// There is no Skill menu, so choosing a map starts it at the current skill.
+// Level titles come from the tables above, not each map's worldspawn message,
+// and the dots between a name and its title are left out. Mods can't be
+// downloaded.
+
+/** A row of a list menu; a heading, message or blank line isn't selectable */
+interface MenuListItem {
+  name: string;
+  description: string;
+  selectable: boolean;
+  /** the running map or game, drawn in the other colour */
+  active: boolean;
+  /** how many selectable rows are above it */
+  index: number;
+}
+
+interface ListMenu {
+  title: string;
+  items: MenuListItem[];
+  list: menulist_t;
+  ticker: menuticker_t;
+  prev_cursor: number;
+  /** columns for the name, its padding included */
+  namecols: number;
+  /** selectable rows */
+  count: number;
+}
+
+const LIST_OFS = 32; // pixels from the top of the box to the first row
+const LIST_COLS = 38;
+const LIST_X = (320 - LIST_COLS * 8) / 2;
+const QBAR = "\x1d\x1e\x1f";
+
+function M_ListMenu_New(title: string, namecols: number): ListMenu {
+  const menu: ListMenu = {
+    title,
+    items: [],
+    list: M_List_New(
+      (i) => menu.items[i].selectable,
+      (i, text) =>
+        menu.items[i].name.toLowerCase().includes(text) ||
+        menu.items[i].description.toLowerCase().includes(text),
+    ),
+    ticker: { scroll_time: 0, scroll_wait_time: 1 },
+    prev_cursor: 0,
+    namecols,
+    count: 0,
+  };
+  return menu;
+}
+
+const mapsmenu = M_ListMenu_New("Levels", 14);
+const modsmenu = M_ListMenu_New("Mods", 16);
+let m_mods_prevmenu = m_none;
+let m_list_realtime = 0;
+
+/** The list menu that is up (Levels or Mods) */
+function M_ListMenu() {
+  return menu_state.m_state === m_mods ? modsmenu : mapsmenu;
+}
+
+function M_ListMenu_Clear(menu: ListMenu) {
+  menu.items.length = 0;
+  menu.count = 0;
+  M_List_ClearSearch(menu.list);
+}
+
+function M_ListMenu_Add(
+  menu: ListMenu,
+  name: string,
+  description: string,
+  active: boolean,
+) {
+  menu.items.push({
+    name,
+    description,
+    selectable: true,
+    active,
+    index: menu.count++,
+  });
+}
+
+function M_ListMenu_AddDecoration(menu: ListMenu, text: string) {
+  menu.items.push({
+    name: text,
+    description: "",
+    selectable: false,
+    active: false,
+    index: -1,
+  });
+}
+
+// Puts the box's size and the cursor in order once the items are in
+function M_ListMenu_Start(menu: ListMenu, cursor: number) {
+  const list = menu.list;
+  list.numitems = menu.items.length;
+  list.viewsize = Math.min(list.numitems, (200 - LIST_OFS - 16) >> 3);
+  list.cursor = cursor;
+  list.scroll = 0;
+  if (cursor < 0) {
+    list.cursor = 0;
+    M_List_SelectNextActive(list, 0, 1, false);
+  }
+  M_List_CenterCursor(list);
+  menu.prev_cursor = list.cursor;
+  M_Ticker_Init(menu.ticker);
+  m_list_realtime = host_timing.realtime;
+}
+
+// The box's top, centred in the 320x200 menu
+function M_ListMenu_Top(menu: ListMenu) {
+  const height = menu.list.viewsize * 8 + LIST_OFS + 16;
+  return ((200 - height) >> 1) & ~7;
+}
+
+function M_ListMenu_RowAt(vy: number, slack: number) {
+  const menu = M_ListMenu();
+  const list = menu.list;
+  const row = M_RowAt(
+    vy,
+    M_ListMenu_Top(menu) + LIST_OFS,
+    8,
+    Math.min(list.viewsize, list.numitems - list.scroll),
+    slack,
+  );
+  if (row < 0 || !menu.items[list.scroll + row].selectable) return -1;
+  return list.scroll + row;
+}
+
+// A click or tap on the scrollbar jumps there; one on the dots above or below
+// the rows scrolls a page (touch has no wheel)
+function M_ListMenu_ClickScroll(vx: number, vy: number) {
+  const menu = M_ListMenu();
+  const list = menu.list;
+  if (list.numitems <= list.viewsize) return false;
+
+  const top = M_ListMenu_Top(menu) + LIST_OFS;
+  const bottom = top + list.viewsize * 8;
+  if (vy >= top - 8 && vy < top && list.scroll > 0) {
+    M_List_Scroll(list, -list.viewsize);
+  } else if (
+    vy >= bottom && vy < bottom + 8 &&
+    list.scroll + list.viewsize < list.numitems
+  ) {
+    M_List_Scroll(list, list.viewsize);
+  } else if (vx >= LIST_X + (LIST_COLS - 1) * 8 && vy >= top && vy < bottom) {
+    M_List_UseScrollbar(list, vy - top);
+  } else {
+    return false;
+  }
+
+  qc_services.S_LocalSound("misc/menu1.wav");
+  return true;
+}
+
+// Ironwail M_PrintScroll: text too long for width characters goes round
+function M_PrintScroll(
+  x: number,
+  y: number,
+  width: number,
+  str: string,
+  time: number,
+  match: string,
+) {
+  const len = str.length;
+  const found = match === "" ? -1 : str.toLowerCase().indexOf(match);
+  const scrolling = len > width;
+  let ofs = 0;
+  if (scrolling) {
+    ofs = Math.floor(time * 4) % (len + 5);
+    if (ofs < 0) ofs += len + 5;
+  }
+
+  for (let i = 0; i < (scrolling ? width : len); i++) {
+    const c = ofs < len ? str.charCodeAt(ofs) : " /// ".charCodeAt(ofs - len);
+    // the search's match is drawn white (COM_TintSubstring)
+    const tint = found >= 0 && ofs >= found && ofs < found + match.length;
+    M_DrawCharacter(x + i * 8, y, tint ? c : c | 128);
+    if (++ofs >= len + 5) ofs = 0;
+  }
+}
+
+function M_ListMenu_Draw() {
+  const menu = M_ListMenu();
+  const list = menu.list;
+  const frametime = Math.max(0, host_timing.realtime - m_list_realtime);
+  m_list_realtime = host_timing.realtime;
+
+  M_List_Update(list, frametime);
+  if (menu.prev_cursor !== list.cursor) {
+    menu.prev_cursor = list.cursor;
+    M_Ticker_Init(menu.ticker);
+  } else {
+    M_Ticker_Update(menu.ticker, frametime);
+  }
+
+  const namecols = menu.namecols;
+  const desccols = LIST_COLS - 1 - namecols;
+  const top = M_ListMenu_Top(menu);
+  const y = top + LIST_OFS;
+  const match = list.search.toLowerCase();
+
+  M_PrintWhite(LIST_X, top + 8, menu.title);
+  M_DrawQuakeBar(LIST_X - 8, top + 16, namecols + 1);
+  M_DrawQuakeBar(LIST_X + namecols * 8, top + 16, LIST_COLS + 1 - namecols);
+
+  let first = -1;
+  let visible = 0;
+  const end = Math.min(list.scroll + list.viewsize, list.numitems);
+  for (let idx = list.scroll; idx < end; idx++) {
+    const item = menu.items[idx];
+    const iy = y + (idx - list.scroll) * 8;
+
+    if (!item.selectable) {
+      M_PrintWhite(
+        LIST_X + ((LIST_COLS - item.name.length) >> 1) * 8,
+        iy,
+        item.name,
+      );
+      continue;
+    }
+
+    if (first < 0) first = item.index;
+    visible++;
+
+    const mask = item.active ? 128 : 0;
+    const found = match === "" ? -1 : item.name.toLowerCase().indexOf(match);
+    for (let j = 0; j < namecols - 2 && j < item.name.length; j++) {
+      const tint = found >= 0 && j >= found && j < found + match.length;
+      M_DrawCharacter(
+        LIST_X + j * 8,
+        iy,
+        item.name.charCodeAt(j) ^ mask ^ (tint ? 128 : 0),
+      );
+    }
+    M_PrintScroll(
+      LIST_X + namecols * 8,
+      iy,
+      desccols,
+      item.description,
+      idx === list.cursor ? menu.ticker.scroll_time : 0,
+      match,
+    );
+
+    if (idx === list.cursor) {
+      M_DrawCharacter(
+        LIST_X - 8,
+        iy,
+        12 + (Math.floor(host_timing.realtime * 4) & 1),
+      );
+    }
+  }
+
+  const range = (first + 1) + "-" + (first + visible) + " of " + menu.count;
+  const shown = visible > 0 ? range : "0 of " + menu.count;
+  M_Print(LIST_X + (LIST_COLS - shown.length) * 8, top + 8, shown);
+
+  if (M_List_GetScrollbar(list)) {
+    M_DrawTextBox(
+      LIST_X + (LIST_COLS - 1) * 8 - 4,
+      y + m_list_thumb.y - 4,
+      0,
+      m_list_thumb.height - 1,
+    );
+    if (list.scroll > 0) M_DrawEllipsisBar(LIST_X, y - 8, LIST_COLS);
+    if (list.scroll + list.viewsize < list.numitems) {
+      M_DrawEllipsisBar(LIST_X, y + list.viewsize * 8, LIST_COLS);
+    }
+  }
+
+  if (list.search !== "") {
+    const sy = y + list.viewsize * 8 + 8;
+    const text = list.search.slice(-(LIST_COLS - 10));
+    M_Print(LIST_X, sy, "Search:");
+    M_PrintWhite(LIST_X + 64, sy, text);
+    M_DrawCharacter(
+      LIST_X + 64 + text.length * 8,
+      sy,
+      list.search_errtimeout > 0 ? 11 ^ 128 : 11,
+    );
+  }
+}
+
+function M_DrawQuakeBar(x: number, y: number, cols: number) {
+  M_DrawCharacter(x, y, 29);
+  for (let i = 1; i < cols - 1; i++) M_DrawCharacter(x + i * 8, y, 30);
+  M_DrawCharacter(x + (cols - 1) * 8, y, 31);
+}
+
+const M_LocalSound = (name: string) => qc_services.S_LocalSound(name);
+
+// The keys both list menus share; true when one was used up
+function M_ListMenu_Key(menu: ListMenu, key: number) {
+  if (M_List_Key(menu.list, key, M_LocalSound)) {
+    // Ironwail M_List_UpdateMouseSelection: the row now under the mouse
+    if (key === K_MWHEELUP || key === K_MWHEELDOWN) M_UpdateHover();
+    return true;
+  }
+  if (M_Ticker_Key(menu.ticker, key, M_LocalSound)) {
+    M_List_KeepSearchVisible(menu.list, 1);
+    return true;
+  }
+  // there is no M_Charinput: characters arrive as keys
+  if (key >= 32 && key < 127) {
+    M_List_Char(menu.list, key, M_LocalSound);
+    return true;
+  }
+  return false;
+}
+
+/** The selectable item under the cursor, or null; Enter clears the search */
+function M_ListMenu_Choose(menu: ListMenu) {
+  M_List_ClearSearch(menu.list);
+  const item = menu.items[menu.list.cursor];
+  return item !== undefined && item.selectable ? item : null;
+}
+
+// Ironwail ExtraMaps_Categorize, as sort keys: add-on maps by start, level,
+// end and deathmatch, then id1's by start, episode, end, deathmatch and rest
+const MAP_ID_START = 4;
+
+function M_MapType(name: string, base: boolean) {
+  const lower = name.toLowerCase();
+  if (base) {
+    if (lower === "start") return MAP_ID_START;
+    if (/^e[1-4]/.test(lower)) return MAP_ID_START + Number(lower[1]);
+    if (lower === "end") return MAP_ID_START + 5;
+    if (lower.startsWith("dm")) return MAP_ID_START + 6;
+    return MAP_ID_START + 7;
+  }
+  if (/^start|(start|intro)$/.test(lower)) return 0;
+  if (lower.endsWith("end")) return 2;
+  if (lower.replace(/[0-9]+$/, "").endsWith("dm")) return 3;
+  return 1;
+}
+
+// The level's title in the game options menu's tables, or ""
+function M_MapDescription(name: string, base: boolean) {
+  const lower = name.toLowerCase();
+  const lq = M_LibreQuake();
+  let table: readonly MenuLevel[] = [];
+  if (lq !== null && (base || lower.startsWith("lq"))) table = lq.levels;
+  else if (base) table = levels;
+  else if (com_args_state.hipnotic) table = hipnoticlevels;
+  else if (com_args_state.rogue) table = roguelevels;
+  for (const level of table) {
+    if (level.name === lower) return level.description;
+  }
+  return "";
+}
+
+function M_Maps_Init() {
+  M_ListMenu_Clear(mapsmenu);
+  m_lq_checked = false;
+
+  const running = cls.state === 2 ? Host_ClientMapName(cl) : ""; // ca_connected
+  const maps = COM_ListMaps()
+    // a name that would not survive `map "<name>"` is left out
+    // deno-lint-ignore no-control-regex
+    .filter((map) => !/["\x00-\x1f]/.test(map.name))
+    // Deviation: id1's b_*.bsp are item boxes, not levels. Ironwail lists the
+    // ones over 32k, which LibreQuake's are
+    .filter((map) => !map.base || !map.name.toLowerCase().startsWith("b_"))
+    .map((map) => ({ ...map, type: M_MapType(map.name, map.base) }))
+    .sort((a, b) => a.type - b.type); // stable: COM_ListMaps sorts by name
+
+  let cursor = -1;
+  let active = -1;
+  let prev = -1;
+  for (const map of maps) {
+    // M_Maps_AddSeparator
+    if (prev >= 0 && prev !== map.type && map.type >= MAP_ID_START) {
+      if (prev < MAP_ID_START) {
+        M_ListMenu_AddDecoration(mapsmenu, "");
+        const game = M_LibreQuake() !== null ? "LibreQuake" : "Original Quake";
+        M_ListMenu_AddDecoration(
+          mapsmenu,
+          QBAR + " " + game + " levels " + QBAR,
+        );
+      }
+      M_ListMenu_AddDecoration(mapsmenu, "");
+    }
+    prev = map.type;
+
+    const isActive = running !== "" && map.name === running;
+    const at = mapsmenu.items.length;
+    if (isActive && active < 0) active = at;
+    if (
+      (isActive && !cls.demoplayback) ||
+      (cursor < 0 && (map.type === 0 || map.type === MAP_ID_START))
+    ) {
+      cursor = at;
+    }
+    M_ListMenu_Add(
+      mapsmenu,
+      map.name,
+      M_MapDescription(map.name, map.base),
+      isActive,
+    );
+  }
+
+  if (mapsmenu.count === 0) M_ListMenu_AddDecoration(mapsmenu, "No maps found");
+  M_ListMenu_Start(mapsmenu, cursor >= 0 ? cursor : active);
+}
+
+/**
+ * Ironwail M_Menu_Maps_f: menu_maps [map]. Deviation: with a map, Ironwail
+ * goes on to its Skill menu; here the map is only selected.
+ */
+function M_Menu_Maps_f(map: string | null = null) {
+  setKeyDest(key_menu);
+  menu_state.m_state = m_maps;
+  menu_state.m_entersound = true;
+  M_Maps_Init();
+
+  if (map !== null) {
+    const name = map.replace(/\.bsp$/i, "").toLowerCase();
+    const at = mapsmenu.items.findIndex(
+      (item) => item.selectable && item.name.toLowerCase() === name,
+    );
+    if (at < 0) {
+      Con_Printf('Couldn\'t find map "%s".\n', name);
+      return;
+    }
+    mapsmenu.list.cursor = at;
+    M_List_CenterCursor(mapsmenu.list);
+  }
+}
+
+// The command reads its argument here: the Maps row opens the menu with
+// whatever the last command left in Cmd_Argv
+function M_MenuMaps_Cmd() {
+  M_Menu_Maps_f(Cmd_Argc() >= 2 ? Cmd_Argv(1) : null);
+}
+
+// What Ironwail's Skill menu sends, at the current skill
+function M_Maps_Launch(name: string) {
+  setKeyDest(key_game);
+  menu_state.m_state = m_none;
+  qc_services.IN_RequestPointerLock();
+  if (sv.active) {
+    Cbuf_AddText("disconnect\n");
+  }
+  Cbuf_AddText("maxplayers 1\n");
+  Cbuf_AddText("deathmatch 0\n");
+  Cbuf_AddText("coop 0\n");
+  Cbuf_AddText("campaign 0\n");
+  Cbuf_AddText('map "' + name + '"\n');
+}
+
+function M_Maps_Key(key: number) {
+  if (M_ListMenu_Key(mapsmenu, key)) return;
+
+  switch (key) {
+    case K_ESCAPE:
+      M_Menu_SinglePlayer_f();
+      break;
+    case K_ENTER: {
+      const item = M_ListMenu_Choose(mapsmenu);
+      if (item === null) {
+        qc_services.S_LocalSound("misc/menu3.wav");
+      } else {
+        M_Maps_Launch(item.name);
+      }
+      break;
+    }
+  }
+}
+
+// Ironwail Modlist_GetFullName, for the directories known here
+const MOD_TITLES: Record<string, string> = {
+  ad: "Arcane Dimensions",
+  copper: "Copper",
+  ctf: "Capture the Flag",
+  dopa: "Dimension of the Past",
+  hipnotic: "Scourge of Armagon",
+  mg1: "Dimension of the Machine",
+  quoth: "Quoth",
+  rogue: "Dissolution of Eternity",
+};
+
+function M_Mods_Init() {
+  M_ListMenu_Clear(modsmenu);
+  m_lq_checked = false;
+
+  const current = Host_GameName().toLowerCase();
+  const names = COM_ListGameDirs();
+  // id1 is the way back from a mod
+  if (!names.some((name) => name.toLowerCase() === "id1")) names.push("id1");
+  names.sort((a, b) => a.toLowerCase() < b.toLowerCase() ? -1 : 1);
+
+  let cursor = -1;
+  let others = false;
+  for (const name of names) {
+    const lower = name.toLowerCase();
+    const active = lower === current;
+    if (active) cursor = modsmenu.items.length;
+    else if (lower !== "id1") others = true;
+    const title = lower === "id1" ?
+      (M_LibreQuake() !== null ? "LibreQuake" : "Quake") :
+      Object.hasOwn(MOD_TITLES, lower) ?
+      MOD_TITLES[lower] :
+      "";
+    M_ListMenu_Add(modsmenu, name, title, active);
+  }
+
+  // Not in Ironwail, whose list also offers downloads: say why there is
+  // nothing to choose, and why a choice would be refused (`game` says so only
+  // on the console, which the menu hides)
+  if (!others) {
+    M_ListMenu_AddDecoration(modsmenu, "");
+    M_ListMenu_AddDecoration(modsmenu, "No other mods found.");
+    M_ListMenu_AddDecoration(modsmenu, "Add a mission pack in Options,");
+    M_ListMenu_AddDecoration(modsmenu, "Game data, or open the game with");
+    M_ListMenu_AddDecoration(modsmenu, "?game=<directory> in its address.");
+  }
+  const refusal = Host_GameSwitchRefusal();
+  if (refusal !== null) {
+    M_ListMenu_AddDecoration(modsmenu, "");
+    M_ListMenu_AddDecoration(modsmenu, refusal);
+  }
+
+  M_ListMenu_Start(modsmenu, cursor);
+}
+
+function M_Menu_Mods_f() {
+  m_mods_prevmenu = getKeyDest() === key_menu &&
+      menu_state.m_state !== m_mods ?
+    menu_state.m_state :
+    m_none;
+  setKeyDest(key_menu);
+  menu_state.m_state = m_mods;
+  menu_state.m_entersound = true;
+  M_Mods_Init();
+}
+
+function M_Mods_Key(key: number) {
+  if (M_ListMenu_Key(modsmenu, key)) return;
+
+  switch (key) {
+    case K_ESCAPE:
+      menu_state.m_state = m_mods_prevmenu;
+      if (m_mods_prevmenu === m_none) setKeyDest(key_game);
+      qc_services.S_LocalSound("misc/menu2.wav");
+      break;
+    case K_ENTER: {
+      const item = M_ListMenu_Choose(modsmenu);
+      if (item === null) {
+        qc_services.S_LocalSound("misc/menu3.wav");
+        break;
+      }
+      // the running game needs no command
+      if (!item.active) Cbuf_AddText('game "' + item.name + '"\n');
+      M_Menu_Main_f();
+      break;
+    }
+  }
+}
+
 // VIDEO MENU (stub)
 
 function M_Menu_Video_f() {
@@ -3580,6 +4239,8 @@ export function M_Init() {
   Cmd_AddCommand("togglemenu", M_ToggleMenu_f);
   Cmd_AddCommand("menu_main", M_Menu_Main_f);
   Cmd_AddCommand("menu_singleplayer", M_Menu_SinglePlayer_f);
+  Cmd_AddCommand("menu_maps", M_MenuMaps_Cmd);
+  Cmd_AddCommand("menu_mods", M_Menu_Mods_f);
   Cmd_AddCommand("menu_load", M_Menu_Load_f);
   Cmd_AddCommand("menu_save", M_Menu_Save_f);
   Cmd_AddCommand("menu_multiplayer", M_Menu_MultiPlayer_f);
@@ -3623,6 +4284,9 @@ export function M_Keydown(key: number) {
     bind_grab_key = -1;
   }
 
+  // Ironwail's list menus scroll with the wheel themselves
+  const list = menu_state.m_state === m_maps || menu_state.m_state === m_mods;
+
   if (bind_grab === false) {
     switch (key) {
       case K_MOUSE1:
@@ -3637,11 +4301,11 @@ export function M_Keydown(key: number) {
         break;
       case K_MWHEELUP:
         if (ui_mouse.value === 0 || menu_state.m_state === m_quit) return; // don't scroll onto YES
-        if (menu_state.m_state !== m_keys) key = K_UPARROW;
+        if (menu_state.m_state !== m_keys && !list) key = K_UPARROW;
         break;
       case K_MWHEELDOWN:
         if (ui_mouse.value === 0 || menu_state.m_state === m_quit) return;
-        if (menu_state.m_state !== m_keys) key = K_DOWNARROW;
+        if (menu_state.m_state !== m_keys && !list) key = K_DOWNARROW;
         break;
       default:
         if ((key >= K_MOUSE1 && key <= K_MOUSE3) || key === K_MOUSE5) return;
@@ -3702,6 +4366,12 @@ export function M_Keydown(key: number) {
       return;
     case m_advpage:
       M_AdvPage_Key(key);
+      return;
+    case m_maps:
+      M_Maps_Key(key);
+      return;
+    case m_mods:
+      M_Mods_Key(key);
       return;
     default:
       return;
@@ -3789,6 +4459,10 @@ function M_DrawState() {
       break;
     case m_advpage:
       M_AdvPage_Draw();
+      break;
+    case m_maps:
+    case m_mods:
+      M_ListMenu_Draw();
       break;
   }
 }
@@ -3927,6 +4601,9 @@ export function M_MenuRowAt(vx: number, vy: number, slack = 0) {
       );
       return row < 0 ? -1 : adv_scroll + row;
     }
+    case m_maps:
+    case m_mods:
+      return M_ListMenu_RowAt(vy, slack);
     case m_setup:
       return M_TableRowAt(vy, setup_cursor_table, NUM_SETUP_CMDS);
     case m_gameoptions:
@@ -4009,6 +4686,10 @@ function M_UpdateHover() {
       break;
     case m_keys:
       m_keys_cursor = row;
+      break;
+    case m_maps:
+    case m_mods:
+      M_ListMenu().list.cursor = row;
       break;
     case m_lanconfig:
       // The list scrolls with the cursor, so hovering a scrolled list
@@ -4143,6 +4824,14 @@ function M_MenuClick(vx: number, vy: number, touch = false) {
   // Click outside menu area acts like pressing escape (go back)
   if (vx < 0 || vx > 320 || vy < 0 || vy > 200) {
     M_Keydown(K_ESCAPE);
+    return;
+  }
+
+  // The list menus' scrollbar and rows of dots
+  if (
+    (menu_state.m_state === m_maps || menu_state.m_state === m_mods) &&
+    M_ListMenu_ClickScroll(vx, vy)
+  ) {
     return;
   }
 
@@ -4281,6 +4970,14 @@ function M_MenuClick(vx: number, vy: number, touch = false) {
         M_AdvPage_Touch(vx, row);
       }
       break;
+
+    case m_maps:
+    case m_mods:
+      if (row >= 0) {
+        M_ListMenu().list.cursor = row;
+        M_Keydown(K_ENTER);
+      }
+      break;
   }
 }
 
@@ -4298,6 +4995,8 @@ function M_IsDenseList() {
     case m_advpage:
     case m_keys:
     case m_lanconfig:
+    case m_maps:
+    case m_mods:
       return true;
     default:
       return false;
@@ -4340,6 +5039,13 @@ function M_TouchSelectFirst(row: number) {
       if (row === m_keys_cursor) return false;
       m_keys_cursor = row;
       return true;
+    case m_maps:
+    case m_mods: {
+      const list = M_ListMenu().list;
+      if (row === list.cursor) return false;
+      list.cursor = row;
+      return true;
+    }
     case m_lanconfig:
       if (row === slist_cursor || slist_rooms.length > LAN_MAX_VISIBLE) {
         return false;
@@ -4454,6 +5160,10 @@ export function M_AgentState() {
       break;
     case m_advpage:
       cursor = adv_cursor;
+      break;
+    case m_maps:
+    case m_mods:
+      cursor = M_ListMenu().list.cursor;
       break;
   }
 

@@ -240,7 +240,7 @@ Deno.test("agent: menus are described as text", () => {
     menu.M_Keydown(keys.K_ENTER);
     assert(
       agent.Agent_UIText().startsWith(
-        "ui=menu:singleplayer items=[>New Game|Load|Save]",
+        "ui=menu:singleplayer items=[>New Game|Load|Save|Maps]",
       ),
       agent.Agent_UIText(),
     );

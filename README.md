@@ -69,6 +69,11 @@ with a `pak0.pak`, `mapname` prints the current map and `path` the search path.
 A browser can't list a web server's folders, so `mods` shows only what is loaded
 or imported, and loose map files on a server don't appear in `maps`.
 
+The same two choices are menus, as in Ironwail: Mods in the main menu
+(`menu_mods`) and Maps under Single Player (`menu_maps [map]`). Both lists
+search as you type. Maps includes id1's maps, and choosing one starts a new
+single player game on it at the current skill.
+
 #### Quake (2021 rerelease)
 
 Copy the rerelease's `id1`, `hipnotic`, `rogue`, `mg1`, `mg3`, `dopa` and `ctf`
