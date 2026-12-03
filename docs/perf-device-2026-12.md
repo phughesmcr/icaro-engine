@@ -12,8 +12,8 @@ snapshot: check claims against the code before relying on them.
   the production bundle. **Load: 2.4–2.6 s** with the production bundle, over
   USB.
 - **Five minutes of unpaced combat:** thermal status reached "light" after about
-  three minutes, skin 33.9 → 40.9 °C, and the engine's time per frame rose about
-  45% (1.9 → 2.9 ms). The 60 Hz-paced frame times did not move.
+  three minutes, skin 33.9 → 40.9 °C, and the engine's time per frame rose by
+  about half (1.9 → 2.9 ms). The 60 Hz-paced frame times did not move.
 - **`vid_dynres` is wrong on this phone:** it falls to half resolution while
   every frame is on time. Its refresh estimate is at fault, not its thresholds.
   Not changed here (see "vid_dynres").
@@ -27,6 +27,7 @@ snapshot: check claims against the code before relying on them.
   ratio 3.5. Charging over USB at 96–100% throughout.
 - **Page:** landscape, 816×324 CSS pixels, pixel ratio 2 (the touch cap,
   `VID_TOUCH_DPR_CAP`), drawing buffer 1632×648.
+- **Commit:** `5a54965` (`dev` through #453, plus the harness's phone mode).
 - **Harness:** `PERF_DEVICE=android deno task perf` (`tools/browser/README.md`):
   `adb reverse` and `adb forward`, Playwright `connectOverCDP`, no CPU throttle
   and no viewport emulation. LibreQuake, Vite dev server unless "prod".
@@ -76,7 +77,8 @@ Combat on `lq_e1m1` and the `demo3` timedemo (map `lqdm3`), dev server:
 **The demo path's heap grows by about 80 MB over the run on the phone**, with 4
 major GCs (about 200–240 ms of GC in all). The same WebGPU path on the desktop
 the same day (low-end profile) grew 113.8 → 127.2 MB, with 3 major GCs. The
-cause was not investigated.
+cause was not investigated. The desktop run had `PERF_GPU=0`, so it is not quite
+the same run; on the phone WebGL2, with no GPU timer, grew as much.
 
 ### Production bundle
 
@@ -123,6 +125,13 @@ At `?dpr=native` (3.5, a 2856×1134 buffer, about three times the pixels) on
 the 120 Hz budget. WebGPU was not measurable this way (4 ms both times, the
 pacing of the default `host_maxfps 250`).
 
+### A cap without vsync
+
+In the passive probe on `lqdm4`, `vid_vsync 0` with `host_maxfps 60` gave a
+frame every 26.6 ms (WebGPU) and 24.9 ms (WebGL2), not 16.7, with 9.6 and 9.9 ms
+of main-thread time a frame. The uncapped-timer loop doesn't hold a 60 fps cap
+on this phone; not investigated.
+
 ## Five minutes of combat
 
 WebGPU, `lqdm4`, `impulse 9`/`+attack`, `vid_vsync 0`, `host_maxfps 0`,
@@ -144,6 +153,9 @@ charging. The thermals are Android's (`dumpsys thermalservice`,
 - The SoC sat at about 50 °C from 10 s on. The engine's frame took about 2.0 ms
   at first, 2.2–2.5 ms until two minutes and 2.7–2.9 ms by three; the GPU median
   went 0.95 → 1.2 → 1.4 ms.
+- Most of the rise (to 2.5 ms) came while the status was still 0, and the frame
+  cost was not measured again after cooling: the figures are consistent with
+  thermal or clock throttling but don't prove it.
 - The display-paced frame times were unchanged: every 10 s window had median
   16.6 and p95 16.7 ms. Three of the 30 windows had one or two slow frames
   (worst 42 ms).
@@ -172,9 +184,9 @@ interval, which it takes to be the shortest interval it has ever seen
    3.8 s. A touch makes Chrome run at 120 Hz, so on a phone this is routine, and
    60 Hz then reads as half speed for the rest of the session.
 
-To reproduce: on a phone, `?map=lqdm4`, `vid_dynres 1`, leave it for half a
-minute and watch the picture soften (`r_scale` is unchanged; the drawing buffer
-shrinks).
+What was run: `?map=lqdm4`, then `vid_dynres 1`, for 30 s, reading the
+controller's state (`dynres_state`) each frame over DevTools. It was not
+confirmed by eye with no debugger attached.
 
 **Thresholds:** nothing here argues for changing `DYNRES_SLOW` (1.25),
 `DYNRES_FAST` (1.08) or the steps: with a correct refresh interval every

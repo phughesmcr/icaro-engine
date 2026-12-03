@@ -725,6 +725,7 @@ async function runSustain(context, profile, renderer) {
     SUSTAIN_MAP,
   );
   await requireLandscape(page);
+  // UNCAPPED is false off a phone
   const uncapped = UNCAPPED && SERVER.mode !== "prod";
   const cmd = (c) => page.evaluate((c) => globalThis.icaro.cmd(c), c);
   for (const c of ["god", "notarget", "host_maxfps 0", "r_gputime 1"]) {
