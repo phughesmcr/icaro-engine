@@ -29,7 +29,7 @@ import {
 /**
  * Layers per array. WebGL2 guarantees 256 (MAX_ARRAY_TEXTURE_LAYERS) and so
  * does WebGPU's default maxTextureArrayLayers; a size with more frames than
- * this gets another array.
+ * this gets another array, as do lightmap blocks past it (R_LightmapArray).
  */
 export const WORLD_ARRAY_MAX_LAYERS = 256;
 
