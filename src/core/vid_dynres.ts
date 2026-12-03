@@ -8,11 +8,22 @@
 // rendered frames with the interval host_maxfps and the display's refresh
 // allow: a 72 fps cap on a 60 Hz screen draws every vsync (16.7 ms), on a
 // 90 Hz screen every second one (22.2 ms), and neither is the GPU's fault.
-// The refresh interval is the shortest seen since the page loaded (a resize
-// or rotation doesn't change the screen), so a game already GPU-bound before
-// any frame came at the refresh rate (the menus and demos normally do) isn't
-// seen as slow, and a screen that slows down later (iOS Low Power Mode's
-// 30 Hz) reads as slow and steps down.
+//
+// The refresh interval is estimated from the mean interval of blocks of
+// frames (DYNRES_BLOCK seconds each), so a late callback followed by an
+// on-time one cancels out. A shorter estimate is only taken once
+// DYNRES_HOLD blocks in a row are all shorter, and it is the longest of
+// them: Chrome on Android runs at 120 Hz while touched, and a moment of that
+// must not make 60 Hz read as half speed. Nothing is decided before the first
+// estimate, so a game already GPU-bound by then (the menus and demos normally
+// aren't) isn't seen as slow.
+//
+// A screen that slows down (a finger lifted after seconds at 120 Hz, iOS Low
+// Power Mode's 30 Hz) looks like a GPU that can't keep up, and so steps down.
+// The difference shows at the floor: if frames there are no faster than the
+// ones that left full scale (by DYNRES_GAIN), resolution buys nothing (the
+// display's rate, or a CPU-bound game), so the full scale comes back and the
+// slower interval is the one expected until a shorter one holds again.
 //
 // At full speed the EMA can't show headroom, so a step up is a probe: it
 // waits DYNRES_UP_DELAY seconds, and each probe that has to step down again
@@ -81,6 +92,9 @@ export const DYNRES_UP_DELAY_MAX = 60;
 const DYNRES_PROBE_OK = 10; // a probe this old has stuck: reset the delay
 const DYNRES_MAX_GAP = 0.25;
 const DYNRES_MIN_GAP = 1 / 250; // shorter isn't a refresh interval
+const DYNRES_BLOCK = 0.5; // seconds of frames averaged into one interval
+const DYNRES_HOLD = 4; // blocks in a row before a shorter one is believed
+const DYNRES_GAIN = 1.1; // the floor must be this much faster than full scale
 
 /** A fresh controller state (one per page; tests make their own). */
 export function DynRes_NewState(): DynResStateLike {
@@ -88,7 +102,12 @@ export function DynRes_NewState(): DynResStateLike {
     level: 0, // index into DYNRES_STEPS
     last: 0, // time of the previous sample, 0 = none
     ema: 0,
-    vsync: Infinity, // shortest interval seen
+    vsync: Infinity, // estimated refresh interval, Infinity = none yet
+    blockTime: 0, // seconds in the current block of frames
+    blockFrames: 0,
+    held: 0, // blocks in a row shorter than vsync
+    heldMax: 0, // the longest mean interval among them
+    from: 0, // EMA that last left full scale
     slow: 0, // seconds slow in a row
     fast: 0, // seconds keeping up in a row
     settle: 0, // seconds before the next decision
@@ -107,6 +126,45 @@ export function DynRes_ResetTiming(st: DynResStateLike): void {
   st.slow = 0;
   st.fast = 0;
   st.settle = DYNRES_SETTLE;
+  DynRes_ResetBlocks(st);
+}
+
+/** Drops the unfinished run of blocks: its frames weren't consecutive. */
+function DynRes_ResetBlocks(st: DynResStateLike): void {
+  st.blockTime = 0;
+  st.blockFrames = 0;
+  st.held = 0;
+  st.heldMax = 0;
+}
+
+/** Adds one frame interval to the refresh estimate (see the file header). */
+function DynRes_Refresh(st: DynResStateLike, dt: number): void {
+  st.blockTime += dt;
+  st.blockFrames++;
+  if (st.blockTime < DYNRES_BLOCK) return;
+  const mean = st.blockTime / st.blockFrames;
+  st.blockTime = 0;
+  st.blockFrames = 0;
+  if (mean < DYNRES_MIN_GAP || mean >= st.vsync) {
+    st.held = 0;
+    st.heldMax = 0;
+    return;
+  }
+  if (mean > st.heldMax) st.heldMax = mean;
+  if (++st.held < DYNRES_HOLD) return;
+  st.vsync = st.heldMax;
+  st.held = 0;
+  st.heldMax = 0;
+}
+
+/** Moves to a level and starts the next decision afresh. */
+function DynRes_SetLevel(st: DynResStateLike, level: number): number {
+  st.level = level;
+  st.slow = 0;
+  st.fast = 0;
+  st.ema = 0;
+  st.settle = DYNRES_SETTLE;
+  return level;
 }
 
 /**
@@ -132,9 +190,12 @@ export function DynRes_Sample(
   const dt = now - st.last;
   const first = st.last === 0;
   st.last = now;
-  if (first || dt > DYNRES_MAX_GAP || dt <= 0) return -1;
+  if (first || dt > DYNRES_MAX_GAP || dt <= 0) {
+    DynRes_ResetBlocks(st);
+    return -1;
+  }
 
-  if (dt >= DYNRES_MIN_GAP && dt < st.vsync) st.vsync = dt;
+  DynRes_Refresh(st, dt);
   st.ema = st.ema === 0 ? dt : st.ema + (dt - st.ema) * DYNRES_EMA;
 
   // a probe that held long enough: the next one waits the base delay again
@@ -147,6 +208,7 @@ export function DynRes_Sample(
     st.settle -= dt;
     return -1;
   }
+  if (st.vsync === Infinity) return -1;
 
   const ratio = st.ema / DynRes_Expected(maxfps, st.vsync);
   if (ratio > DYNRES_SLOW) {
@@ -160,28 +222,28 @@ export function DynRes_Sample(
     st.fast = 0;
   }
 
-  if (st.slow >= DYNRES_DOWN_AFTER && st.level < DYNRES_STEPS.length - 1) {
-    if (st.probeAt !== 0) {
-      // the probe failed: wait longer before the next
-      st.upDelay = Math.min(st.upDelay * 2, DYNRES_UP_DELAY_MAX);
-      st.probeAt = 0;
+  if (st.slow >= DYNRES_DOWN_AFTER) {
+    if (st.level < DYNRES_STEPS.length - 1) {
+      if (st.probeAt !== 0) {
+        // the probe failed: wait longer before the next
+        st.upDelay = Math.min(st.upDelay * 2, DYNRES_UP_DELAY_MAX);
+        st.probeAt = 0;
+      }
+      if (st.level === 0) st.from = st.ema;
+      return DynRes_SetLevel(st, st.level + 1);
     }
-    st.level++;
-    st.slow = 0;
-    st.fast = 0;
-    st.ema = 0;
-    st.settle = DYNRES_SETTLE;
-    return st.level;
+    if (st.ema * DYNRES_GAIN > st.from) {
+      // the floor is no faster than full scale was: not the resolution
+      st.vsync = st.ema;
+      st.upDelay = DYNRES_UP_DELAY;
+      st.probeAt = 0;
+      return DynRes_SetLevel(st, 0);
+    }
   }
 
   if (st.fast >= st.upDelay && st.level > 0) {
-    st.level--;
     st.probeAt = now;
-    st.slow = 0;
-    st.fast = 0;
-    st.ema = 0;
-    st.settle = DYNRES_SETTLE;
-    return st.level;
+    return DynRes_SetLevel(st, st.level - 1);
   }
 
   return -1;
@@ -207,7 +269,7 @@ export function VID_DynResInit(): void {
  * Whether dynamic resolution holds at full scale: during a timedemo, while a
  * WebXR session presents, or with vid_vsync 0, whose frames come faster than
  * the display shows them (vid_vsync.ts). Sampling those would make it chase
- * host_maxfps at a cost no one sees, and keep their short intervals as the
+ * host_maxfps at a cost no one sees, and take their short intervals for the
  * refresh interval after vid_vsync goes back to 1.
  */
 export function DynRes_Held(

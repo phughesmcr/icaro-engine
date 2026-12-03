@@ -70,21 +70,95 @@ Deno.test("frames at the expected rate never step down", () => {
 Deno.test("GPU-bound frames step down, one step per settle", () => {
   const st = DynRes_NewState();
   const clock = { t: 100 };
-  run(st, clock, 1 / 60, 2, 72); // learn the refresh interval
-  const first = run(st, clock, 1 / 30, 1, 72);
+  run(st, clock, 1 / 60, 3, 72); // learn the refresh interval
+  // frame time follows the pixels drawn, still too slow at the floor
+  const gpu = (level) => 0.06 * DYNRES_STEPS[level] ** 2 + 0.01;
+  const first = run(st, clock, gpu, 1, 72);
   if (first.length !== 1 || first[0] !== 1) {
     throw new Error(`one step down within a second: ${first}`);
   }
   // still slow: keeps stepping to the floor, then stops there
-  const rest = run(st, clock, 1 / 30, 20, 72);
+  const rest = run(st, clock, gpu, 20, 72);
   if (rest.join() !== "2,3,4") throw new Error(`to the floor: ${rest}`);
   if (st.level !== DYNRES_STEPS.length - 1) throw new Error("at the floor");
+});
+
+/** 60 Hz timed by late callbacks: intervals from 4.7 to 28.7 ms. */
+function jittered60() {
+  const late = [0, 12, 0.1, 3, 0, 7, 0.2, 0];
+  let frame = 0;
+  let last = 0;
+  return () => {
+    frame++;
+    const at = frame / 60 + late[frame % late.length] / 1000;
+    const dt = at - last;
+    last = at;
+    return dt;
+  };
+}
+
+Deno.test("jittered 60 Hz callbacks don't step down", () => {
+  const st = DynRes_NewState();
+  const changes = run(st, { t: 100 }, jittered60(), 60, 250);
+  if (changes.length !== 0) throw new Error(`stepped: ${changes}`);
+  if (st.vsync < 0.016) throw new Error(`refresh ${st.vsync}`);
+});
+
+Deno.test("a short 120 Hz burst doesn't make 60 Hz slow", () => {
+  // from page load, and later in the game; bursts at various block phases
+  for (const before of [0, 2, 3.1, 10.25]) {
+    for (const burst of [0.1, 0.5, 1.4]) {
+      const st = DynRes_NewState();
+      const clock = { t: 100 };
+      const changes = [
+        ...run(st, clock, 1 / 60, before, 250),
+        ...run(st, clock, 1 / 120, burst, 250),
+        ...run(st, clock, 1 / 60, 30, 250),
+      ];
+      if (changes.length !== 0) {
+        throw new Error(`${burst} s burst after ${before} s: ${changes}`);
+      }
+    }
+  }
+});
+
+Deno.test("a sustained 120 Hz is expected: 60 fps on it steps down", () => {
+  const st = DynRes_NewState();
+  const clock = { t: 100 };
+  run(st, clock, 1 / 120, 5, 250);
+  if (!near(st.vsync, 1 / 120)) throw new Error(`refresh ${st.vsync}`);
+  const gpu = (level) => (level === 0 ? 1 / 60 : 1 / 120);
+  const changes = run(st, clock, gpu, 3, 250);
+  if (changes.join() !== "1") throw new Error(`stepped: ${changes}`);
+});
+
+Deno.test("steps that buy nothing are given back (120 Hz, then 60)", () => {
+  const st = DynRes_NewState();
+  const clock = { t: 100 };
+  run(st, clock, 1 / 120, 5, 250);
+  const changes = run(st, clock, 1 / 60, 60, 250);
+  if (changes.join() !== "1,2,3,4,0") throw new Error(`${changes}`);
+  if (!near(st.vsync, 1 / 60)) throw new Error(`refresh ${st.vsync}`);
+  // and 120 Hz is learned again when it holds
+  run(st, clock, 1 / 120, 5, 250);
+  if (!near(st.vsync, 1 / 120)) throw new Error(`again ${st.vsync}`);
+});
+
+Deno.test("a really slow GPU steps down and stays down", () => {
+  const st = DynRes_NewState();
+  const clock = { t: 100 };
+  run(st, clock, 1 / 60, 3, 250);
+  // 30 fps at full scale and one step down, 60 from there
+  const gpu = (level) => (level < 2 ? 1 / 30 : 1 / 60);
+  run(st, clock, gpu, 60, 250);
+  if (st.level !== 2 && st.level !== 1) throw new Error(`level ${st.level}`);
+  if (!near(st.vsync, 1 / 60)) throw new Error(`refresh ${st.vsync}`);
 });
 
 Deno.test("a short hitch doesn't step down", () => {
   const st = DynRes_NewState();
   const clock = { t: 100 };
-  run(st, clock, 1 / 60, 2, 72);
+  run(st, clock, 1 / 60, 3, 72);
   const changes = [
     ...run(st, clock, 1 / 20, 0.15, 72),
     ...run(st, clock, 1 / 60, 3, 72),
@@ -95,7 +169,7 @@ Deno.test("a short hitch doesn't step down", () => {
 Deno.test("gaps over a quarter second are not samples", () => {
   const st = DynRes_NewState();
   const clock = { t: 100 };
-  run(st, clock, 1 / 60, 2, 72);
+  run(st, clock, 1 / 60, 3, 72);
   // a hidden tab: one frame a second for a minute
   const changes = run(st, clock, 1, 60, 72);
   if (changes.length !== 0) throw new Error(`stepped: ${changes}`);
@@ -115,7 +189,7 @@ function next(st, clock, interval, limit, maxfps) {
 Deno.test("steps up as a probe after the delay; a failed probe doubles it", () => {
   const st = DynRes_NewState();
   const clock = { t: 100 };
-  run(st, clock, 1 / 60, 2, 72);
+  run(st, clock, 1 / 60, 3, 72);
   // full scale too slow, one step down keeps up
   const gpu = (level) => (level === 0 ? 1 / 30 : 1 / 60);
   let down = next(st, clock, gpu, 2, 72);
@@ -144,7 +218,7 @@ Deno.test("steps up as a probe after the delay; a failed probe doubles it", () =
 Deno.test("a probe that holds resets the back-off", () => {
   const st = DynRes_NewState();
   const clock = { t: 100 };
-  run(st, clock, 1 / 60, 2, 72);
+  run(st, clock, 1 / 60, 3, 72);
   let heavy = true;
   const gpu = (level) => (heavy && level === 0 ? 1 / 30 : 1 / 60);
   run(st, clock, gpu, 1.6, 72); // down to 1
@@ -162,13 +236,14 @@ Deno.test("a probe that holds resets the back-off", () => {
 Deno.test("a reset keeps the level, the back-off and the refresh interval", () => {
   const st = DynRes_NewState();
   const clock = { t: 100 };
-  run(st, clock, 1 / 60, 2, 72);
+  run(st, clock, 1 / 60, 3, 72);
   run(st, clock, 1 / 30, 1.6, 72);
   const level = st.level;
   DynRes_ResetTiming(st);
   if (st.level !== level || level === 0) throw new Error("level kept");
   if (!near(st.vsync, 1 / 60)) throw new Error("refresh interval kept");
   if (st.last !== 0 || st.ema !== 0) throw new Error("timing cleared");
+  if (st.blockFrames !== 0 || st.held !== 0) throw new Error("blocks cleared");
   // the first frame after a reset is not a sample
   if (DynRes_Sample(st, clock.t + 5, 72) !== -1) throw new Error("sampled");
 });

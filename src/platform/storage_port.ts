@@ -51,8 +51,17 @@ export interface DynResStateLike {
   /** time of the previous sample, 0 = none */
   last: number;
   ema: number;
-  /** shortest interval seen */
+  /** estimated refresh interval, Infinity = none yet */
   vsync: number;
+  /** seconds in the current block of frames */
+  blockTime: number;
+  blockFrames: number;
+  /** blocks in a row shorter than vsync */
+  held: number;
+  /** the longest mean interval among them */
+  heldMax: number;
+  /** EMA that last left full scale */
+  from: number;
   /** seconds slow in a row */
   slow: number;
   /** seconds keeping up in a row */
@@ -284,6 +293,11 @@ export const host_hidden_port: HostHiddenPort = {
     last: 0,
     ema: 0,
     vsync: Infinity,
+    blockTime: 0,
+    blockFrames: 0,
+    held: 0,
+    heldMax: 0,
+    from: 0,
     slow: 0,
     fast: 0,
     settle: 0,
