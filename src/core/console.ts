@@ -166,7 +166,8 @@ export function Con_Clear_f(): void {
 /**
  * Icaro only: the settings-store key prefix of the text files the player writes
  * from the console, followed by the lowercased file name: condump.txt here and
- * writeconfig's *.cfg (host.ts, which exec reads back). They are kept where
+ * writeconfig's *.cfg (host.ts, which exec reads back, and which puts a game
+ * directory other than id1 before the name). They are kept where
  * saves are: browser storage or the desktop host's settings file. The
  * headless host's storage is in memory, so they last only for its run.
  */

@@ -454,6 +454,18 @@ export function COM_GameDirName(): string {
 }
 
 /**
+ * Not in id's common.c: the game directories added after the base (id1), the
+ * first searched first, each with its lower-case name and path_id. host.ts
+ * keeps a saved config for each.
+ */
+export function COM_ModDirs(): { name: string; path_id: number }[] {
+  return com_gamedirs.slice(1).reverse().map(({ dir, path_id }) => ({
+    name: COM_SkipPath(dir.replace(/\/$/, "")).toLowerCase(),
+    path_id,
+  }));
+}
+
+/**
  * common.c COM_Path_f's lines: every pak, first searched first, then the
  * loose file directories, which this port searches after all paks (C searches
  * each game directory's loose files before the next directory's paks).
