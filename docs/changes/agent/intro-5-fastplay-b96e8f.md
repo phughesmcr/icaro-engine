@@ -12,3 +12,5 @@
   page fetches Icaro's own two paks, never under Save-Data. LibreQuake and a
   player's own data are still never fetched before a press, so bots that load
   the page download neither.
+- `architecture-plan.md`, "In flight": intro design step 5 is built, with the
+  uncompressed base-pak fetch without the service worker fixed.
