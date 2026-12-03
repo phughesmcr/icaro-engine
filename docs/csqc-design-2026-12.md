@@ -65,7 +65,7 @@ switch.
   costs measurably, keep `const qcvm` and copy the fields on a switch.
 
 State that is per VM (held in `qcvm`, or reached through it), and what stays
-outside:
+outside (the builtin table's row, the client's own table, is still to come):
 
 | Where                    | State                                                                            | Why it must be per VM                                              |
 | ------------------------ | -------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
