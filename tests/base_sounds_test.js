@@ -218,7 +218,7 @@ Deno.test("base sounds: the sine is a sine, and uses no Math.sin", async () => {
   }
   assertEqual(worst < 0.002, true, "worst error " + worst);
 
-  // Platform-dependent maths would make the pinned hash differ between
+  // Platform-dependent maths would make the pak's hash differ between
   // machines: the generators use + - * / and exact functions only
   const forbidden =
     /Math\.(sin|cos|tan|pow|exp|sqrt|log|atan2?|hypot|random)\b|\*\*/;

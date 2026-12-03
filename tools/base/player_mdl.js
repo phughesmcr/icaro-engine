@@ -3,7 +3,7 @@
 // bar's face (hud.js): a leather cap with Icaro's sun, goggles, and a pair of
 // white wings, built from nine boxes. Plain JavaScript with no Deno or Node
 // API; it uses only + - * /, comparisons and rounding (see raster.js), so the
-// pak's pinned SHA-256 holds on every platform.
+// pak's SHA-256 holds on every platform.
 //
 // Two frames, the ones the QuakeC uses (base/qc/defs.qc FRAME_STAND and
 // FRAME_AIR): "stand", wings folded behind the back, and "air", wings spread.

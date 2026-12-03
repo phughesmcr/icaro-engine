@@ -59,11 +59,11 @@ export function Qc_Compile(compilerPath) {
     chmodSync(exe, 0o755);
     // no environment: the compiler needs none, and reading all of it would
     // need --allow-env
-    // macOS assesses a fresh copy of a quarantined binary (one downloaded by a
-    // browser) the first time it runs, and under load that can take seconds
-    // and end in a kill (status 137); `deno test` also compiles from several
-    // files at once. Try three times before failing; running the compiler once
-    // by hand (or clearing its quarantine flag yourself) avoids it
+    // Seen on macOS: a fresh copy of the compiler sometimes stalls for about
+    // 13 s and is killed (status 137), once even twice running; the next try
+    // works. Probably macOS's quarantine flag on the binary: a copy without it
+    // never failed in three runs where the flagged one failed in most. And `deno test` compiles from
+    // several files at once. Try three times before failing.
     const decoder = new TextDecoder();
     const out = join(src, "progs.dat");
     let log = "";

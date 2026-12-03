@@ -98,8 +98,8 @@ QuakeWorld-style client prediction.
 - `deno task base-test`: `tests/base_qc_test.js` and `tests/base_play_test.js`
   with `--allow-run` and `$FTEQCC`: they compile the QuakeC and run the game on
   the base alone. Under `deno task test` (no `--allow-run`, and GitHub CI has no
-  compiler) they ignore themselves with a `SKIPPED` line. `deno task ci` runs
-  it, so a local `ci` needs a compiler.
+  compiler) they ignore themselves with a `SKIPPED` line, as they do under
+  `deno task base-test` with no compiler found. `deno task ci` runs it.
 - `deno task base-render <folder>`: renders the base's `conchars`, `conback`,
   menu, HUD and help pictures and its maps' textures (`maptex.png`) to PNG
   sheets in `<folder>` through its palette, with a top-down sketch of each map

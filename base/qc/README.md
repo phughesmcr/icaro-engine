@@ -25,9 +25,13 @@ version or checks its hash, so the pak's bytes depend on the compiler.
 
 - **Written with**: `FTEQCC: Mar 28 2022` (its own banner), the macOS universal
   build in the maintainer's data folder. It is not executable as found; the
-  tools run a copy that is. If it carries macOS's quarantine flag (a browser
-  download), a fresh copy's first run can be slow or killed (status 137); the
-  tools retry, and running the compiler once by hand settles it.
+  tools run a copy that is. On the maintainer's Mac a fresh copy's run
+  occasionally stalls for about 13 s and is killed (status 137), and works on
+  the next try. The binary carries a macOS quarantine flag, which is the likely
+  cause (a copy without it never failed in three runs);
+  `xattr -d
+  com.apple.quarantine <path>` on your own copy clears it, and the
+  tools try up to three times regardless.
 - **Command line**, run inside a folder holding `progs.src` and the `.qc` files:
 
   ```
