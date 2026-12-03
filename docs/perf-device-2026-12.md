@@ -16,7 +16,7 @@ snapshot: check claims against the code before relying on them.
   about half (1.9 → 2.9 ms). The 60 Hz-paced frame times did not move.
 - **`vid_dynres` is wrong on this phone:** it falls to half resolution while
   every frame is on time. Its refresh estimate is at fault, not its thresholds.
-  Not changed here (see "vid_dynres").
+  Not changed here (see "vid_dynres"). **Fixed since (#456).**
 - **No low-end preset is needed for this phone.** It is a flagship, so it says
   nothing about what a low-end device needs.
 
@@ -195,6 +195,12 @@ example: sample the frame clock, and require a refresh rate to be sustained
 before expecting it, or forget old minima), so it is not in this pass. A better
 clock alone would not fix it, because of the second cause. `vid_dynres` is off
 by default.
+
+**Fixed (#456):** the estimate fault is fixed (`src/core/vid_dynres.ts`'s header
+describes the new estimate). Measured again on the phone (75 s of DevTools touch
+and a 65 s spin on `lqdm4`, WebGPU and WebGL2): the scale stayed at 1, with no
+full second at 120 Hz, and it also stayed at 1 in 90 s of real touch play at 120
+Hz. The figures above are the old controller's.
 
 ## Low-end preset
 

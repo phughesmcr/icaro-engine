@@ -49,7 +49,14 @@ this doc is the older snapshot.
     2D overlay stays sharp. Its thresholds weren't checked on a phone. **Checked
     (#454)** on a Galaxy S25 Ultra: the thresholds stand, but the refresh
     estimate falls too low and the scale drops to 0.5 while frames are on time
-    (`perf-device-2026-12.md`).
+    (`perf-device-2026-12.md`). **Done (#456):** `vid_dynres` no longer takes
+    the shortest frame interval ever seen as the refresh interval. It now times
+    frames on the frame loop's clock, averages blocks of them, believes a faster
+    rate only once about 2 s of blocks agree on it, never expects faster than 60
+    Hz on touch-primary devices, and gives the full scale back when two or more
+    steps end at a floor that is no faster. Checked on that phone: the scale
+    held at 1 on `lqdm4`, at 60 Hz under DevTools touch and in 90 s of real
+    touch play at 120 Hz; the drop from 120 to 60 Hz was not exercised there.
   - 23, store wrappers: not built. It needs the maintainer's store accounts.
   - 24, aim assist (#250): the Touch Controls page's Aim Assist slider
     (`touch_aimassist` 0–4, default 2) sets `sv_aim` (1 to 0.8; level 2 is
