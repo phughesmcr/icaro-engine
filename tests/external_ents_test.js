@@ -322,8 +322,6 @@ Deno.test("COM_EnsureFile fetches a loose map's loose .ent and .vis", async () =
   COM_SetUserFiles(
     new Map([
       ["mem/maps/" + name + ".bsp", file(makeBsp())],
-      // a web host's index.html in place of a missing file
-      ["mod/maps/" + name + ".ent", file(bytes("<!doctype html>"))],
       ["mem/maps/" + name + ".ent", file(bytes(EXTERNAL))],
       ["mem/maps/" + name + ".vis", file(visEntry(name))],
       ["mem/maps/" + crc + ".bsp", file(makeBsp())],

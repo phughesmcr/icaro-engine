@@ -682,7 +682,7 @@ async function COM_EnsureEntFiles(filename: string): Promise<void> {
 }
 
 /**
- * Not in id's common.c. A loose map's loose .ent and .vis files, fetched with
+ * Not in id's common.c. A loose map's loose .ent and .vis files, loaded with
  * it. As for .lit, they are looked for only when the map itself is loose: loose
  * files rank below every pak here (path_id 0), so Mod_LoadBrushModel would
  * ignore them beside a map from a pak. <gamedir>.vis is read from paks only.
@@ -712,10 +712,16 @@ async function COM_EnsureLooseMapFile(name: string): Promise<void> {
   if (virtualFiles.has(name) || COM_FindPackFile(name) !== null) return;
 
   for (const basePath of looseFileBasePaths) {
-    if (!await COM_PreloadLooseFile(name, basePath + name)) continue;
-    // a web host's index.html fallback answers 200 for a missing file
-    if (virtualFiles.get(name)![0] !== 0x3c) return; // '<'
-    virtualFiles.delete(name);
+    const url = basePath + name;
+    // Few maps have these files, and HTTP has no directory listing, so a
+    // browser doesn't ask the web host for them (every miss is a 404): it
+    // reads those in its storage only. Deno also reads them from disk.
+    if (
+      typeof Deno === "undefined" && !com_userfiles.has(url.toLowerCase())
+    ) {
+      continue;
+    }
+    if (await COM_PreloadLooseFile(name, url)) return;
   }
 }
 
