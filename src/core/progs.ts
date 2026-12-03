@@ -44,7 +44,7 @@ export const pr_profile: pr_profile_t = {
   initBuiltins: null,
   initProgsBuiltins: null,
   checkextensionCvar: null,
-  // "%5.1f", as pr_cmds.ts PF_Format5_1f
+  // "%5.1f", as pr_builtins.ts PF_Format5_1f
   format5_1f: (v: number): string => {
     const s = v.toFixed(1);
     return s.length < 5 ? " ".repeat(5 - s.length) + s : s;
