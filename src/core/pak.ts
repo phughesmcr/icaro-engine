@@ -338,7 +338,7 @@ export function COM_AddPack(
  * Searches through the path looking for a file.
  * Returns { data: Uint8Array, size: number, path_id: number } or null. path_id
  * is the QuakeSpasm one (see com_last_path_id); loose files, which are searched
- * after every pak, have 0.
+ * after every pak, have 0, as has the engine pak (COM_AddEnginePak).
  *
  * Deliberately not ported: common.c refuses loose files whose name has a
  * '/' or '\\' when !static_registered ("don't ever go beyond base"). Players

@@ -56,8 +56,8 @@ For each backend, in a browser context of its own with the service worker on:
 6. The worker has stored the base pak and the engine pak.
 
 Then the server is stopped, and each backend's page is **reloaded offline**: it
-answers "no" to "Continue your last game?", and `map start` must play with the
-pak answered by the service worker. Any problem fails a base step at once.
+answers "no" to "Continue your last game?", and `map start` must play with both
+paks answered by the service worker. Any problem fails a base step at once.
 
 ### LibreQuake
 

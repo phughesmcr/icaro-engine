@@ -4,3 +4,5 @@
   dev, deployed by `client-build` and kept offline by `sw.js`.
 - `README.md` (docs index), `intro-design-2026-12.md` line: steps 1 to 3 are
   built.
+- `mobile-roadmap.md`, Tier 2: the service worker also keeps Icaro's engine pak
+  (`static/icaro/engine.pak`).

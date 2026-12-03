@@ -394,8 +394,9 @@ for hand-made maps, if the base ever has them.
 ### The pak rule
 
 AGENTS.md used to say "Never commit or publicly deploy `.pak` files". CI fails
-on a tracked pak, and `cloudflare/client/build.js` refuses every pak but the one
-it builds from `base/`.
+on a tracked pak, and `cloudflare/client/build.js` refuses every pak but the two
+it builds from `base/` (the base, and the engine pak of
+[intro-design-2026-12.md](intro-design-2026-12.md)).
 
 - **Committing**: not needed. The pak is a build artefact, gitignored like every
   other.
