@@ -550,7 +550,7 @@ function Host_Quit_f() {
  * Ironwail's cl.mapname (the world model's name without "maps/" and ".bsp"),
  * which this port's client_state_t doesn't keep
  */
-function Host_ClientMapName(cl: ClientState): string {
+export function Host_ClientMapName(cl: ClientState): string {
   if (cl.worldmodel === null || cl.worldmodel === undefined) {
     return "";
   }
@@ -677,10 +677,20 @@ export function Host_GameSettled(): Promise<void> {
 
 const MISSION_PACK_DIRS = ["rogue", "hipnotic", "quoth"];
 
-// The game directory loaded after id1, or "id1"
-function Host_GameName(): string {
+/** The game directory loaded after id1, or "id1" */
+export function Host_GameName(): string {
   const dirs = COM_GameDirArgs(com_args_state.com_argv);
   return dirs.length > 0 ? dirs[dirs.length - 1] : "id1";
+}
+
+/** Why `game` can't switch here at all, for the Mods menu, or null */
+export function Host_GameSwitchRefusal(): string | null {
+  const registered = com_args_state.registered;
+  if (registered === null || registered.value === 0) {
+    return "Mods need the registered version.";
+  }
+  if (host_gameswitch === null) return "To switch, restart with -game <dir>.";
+  return null;
 }
 
 /**
