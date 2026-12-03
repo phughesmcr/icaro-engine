@@ -42,9 +42,9 @@ const PAK0_CRC = 32981;
  * name or path, so a renamed third-party pak can't claim it. Whoever changes
  * base/ updates both values.
  */
-export const BASE_PAK_SIZE = 797776;
+export const BASE_PAK_SIZE = 824930;
 export const BASE_PAK_SHA256 =
-  "aa40e10f9db14a35858b97d9c997a63395a31eddec9e1d2eac1aab53e26de99c";
+  "4f630863c68e501740822196ab91b01c3b9472b53f7a3313bc6c14990e4ec6bc";
 
 class packfile_t {
   declare name: string;

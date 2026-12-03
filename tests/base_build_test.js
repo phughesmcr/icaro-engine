@@ -120,7 +120,7 @@ Deno.test("base: the build refuses an over-budget pak or a stray source", () => 
   assertEqual(threw, true, "over budget");
 
   const stray = new Map(sources);
-  stray.set("progs.dat", new Uint8Array(4));
+  stray.set("stray.dat", new Uint8Array(4));
   threw = false;
   try {
     Base_Build(stray);
@@ -181,6 +181,8 @@ Deno.test("base: the pak holds the core files", () => {
     "gfx/colormap.lmp",
     "gfx/conback.lmp",
     "gfx/palette.lmp",
+    "progs.dat",
+    "progs/player.mdl",
     "quake.rc",
   ];
   // plus the loose menu, screen and help pictures (base_menus_test.js lists
@@ -356,7 +358,7 @@ Deno.test("base: any other pak is still modified, however it is named", () => {
   // an extra file
   const extra = Pak_Write([
     ...BASE_COPIED_FILES.map((name) => ({ name, data: new Uint8Array(1) })),
-    { name: "progs.dat", data: new Uint8Array(1) },
+    { name: "progs/extra.dat", data: new Uint8Array(1) },
   ]);
   withModifiedFlag(() => {
     COM_LoadPackFile("pak0.pak", extra.buffer.slice(0));

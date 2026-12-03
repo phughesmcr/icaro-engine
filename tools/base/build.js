@@ -12,6 +12,7 @@ import {
   Map_SourceName,
 } from "./map.js";
 import { Pak_Write } from "./pak.js";
+import { PLAYER_MDL_NAME, PlayerMdl_Build } from "./player_mdl.js";
 import {
   BASE_SOUND_NAMES,
   Sound_Build,
@@ -22,8 +23,8 @@ import {
 /**
  * Where the pak goes, under the data folder. The base is a basedir like
  * librequake/ and rerelease/, and keeps Quake's id1 inside it so that
- * -game <mod> stacks on it as on LibreQuake. The name and layout are still
- * open (docs/base-content.md, open question 1): this is the only place that
+ * -game <mod> stacks on it as on LibreQuake. The name and layout were decided
+ * on 2026-12-03 (docs/base-content.md, Decisions): this is the only place that
  * says them.
  */
 export const BASE_PAK_PATH = "icaro/id1/pak0.pak";
@@ -39,8 +40,17 @@ export const BASE_PAK_BUDGET = 2 * 1024 * 1024;
 export const BASE_COPIED_FILES = [
   "gfx/palette.lmp",
   "quake.rc",
+  "progs.dat",
   "docs/librequake-copying",
 ];
+
+/**
+ * base/qc/ holds the QuakeC that progs.dat is compiled from, its README and
+ * the compiler's pins. None of it goes in the pak (the repository is its
+ * source); tools/base/qc.js compiles it, and tests/base_qc_test.js checks
+ * that progs.dat is its output.
+ */
+export const BASE_QC_PREFIX = "qc/";
 
 /**
  * The sources a generator reads, which are not in the pak themselves: the
@@ -55,7 +65,7 @@ export const BASE_GENERATOR_SOURCES = [
 /**
  * sources: a Map from path under base/ (forward slashes) to Uint8Array.
  * Returns the pak's bytes: BASE_COPIED_FILES as they are, gfx/colormap.lmp
- * generated from the palette, the 2D art (Gfx_Build): gfx.wad and the loose
+ * generated from the palette, progs/player.mdl (PlayerMdl_Build), the 2D art (Gfx_Build): gfx.wad and the loose
  * gfx/*.lmp files, the sounds (Sound_Build): one sound/<name>.wav for each
  * base/sound/<name>.json, and the maps (Map_Build): one maps/<name>.bsp for each
  * base/maps/<name>.json. Throws when a source is missing or unexpected, or the
@@ -66,6 +76,7 @@ export function Base_Build(sources) {
     if (
       BASE_COPIED_FILES.includes(name) === false &&
       BASE_GENERATOR_SOURCES.includes(name) === false &&
+      name.startsWith(BASE_QC_PREFIX) === false &&
       (Sound_IsSource(name) === false ||
         BASE_SOUND_NAMES.some((w) => Sound_SourceName(w) === name) === false) &&
       (Map_IsSource(name) === false ||
@@ -99,6 +110,8 @@ export function Base_Build(sources) {
   );
   entries.push({ name: "gfx.wad", data: gfx.wad });
   for (const lmp of gfx.lmps) entries.push(lmp);
+
+  entries.push({ name: PLAYER_MDL_NAME, data: PlayerMdl_Build() });
 
   for (const wav of Sound_Build(sources)) entries.push(wav);
   for (const bsp of Map_Build(sources)) entries.push(bsp);
