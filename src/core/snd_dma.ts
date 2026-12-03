@@ -1,5 +1,7 @@
 /// <reference lib="dom" />
 // Ported from: WinQuake/snd_dma.c -- main sound system using Web Audio API
+// The underwater filter (snd_waterfx) is Ironwail's: snd_dma.c
+// S_UnderwaterIntensityForContents and snd_mix.c S_SetUnderwaterIntensity.
 
 import { URL_SAFE } from "../platform/trust.ts";
 import { Cvar_FindVar, Cvar_RegisterVariable, Cvar_SetValue } from "./cvar.ts";
@@ -36,6 +38,7 @@ import {
 import { sound_state } from "./sound_state.ts";
 import { S_LoadSound } from "./snd_mem.ts";
 import { Mod_PointInLeaf } from "./gl_model.ts";
+import { CONTENTS_LAVA, CONTENTS_SLIME, CONTENTS_WATER } from "./bspfile.ts";
 import type { SoundListener } from "./render_port.ts";
 
 // WEB AUDIO STATE
@@ -100,6 +103,26 @@ const ambient_fade = {
 };
 const snd_noextraupdate = { name: "snd_noextraupdate", string: "0", value: 0 };
 const snd_show = { name: "snd_show", string: "0", value: 0 };
+// Ironwail snd_dma.c: scales the underwater filter, 0 (off) to 2
+const snd_waterfx = {
+  name: "snd_waterfx",
+  string: "1",
+  value: 1,
+  archive: true,
+};
+
+// The name snd_waterfx_worklet.js registers. Not imported from there: that
+// would put the worklet's module in the engine's bundle too.
+const WATERFX_PROCESSOR_NAME = "icaro-snd-waterfx";
+// Ironwail's mix rate (snd_mixspeed's default): its filter coefficient is per
+// sample at this rate
+const WATERFX_MIX_SPEED = 44100;
+// Ironwail snd_mix.c's underwater struct
+let underwater_intensity = 0;
+let underwater_alpha = 1;
+// Web-only: the filter's node and its coefficient, once the worklet has loaded
+let underwaterNode: AudioWorkletNode | null = null;
+let underwaterParam: AudioParam | null = null;
 
 /** Safari before 14.1 has only the prefixed constructor */
 interface WebkitAudioWindow {
@@ -118,6 +141,7 @@ export function S_Init() {
   Cvar_RegisterVariable(ambient_fade);
   Cvar_RegisterVariable(snd_noextraupdate);
   Cvar_RegisterVariable(snd_show);
+  Cvar_RegisterVariable(snd_waterfx);
 
   Cmd_AddCommand("play", S_Play);
   Cmd_AddCommand("playvol", S_PlayVol);
@@ -144,6 +168,8 @@ export function S_Init() {
     masterGain = gain;
     gain.connect(ctx.destination);
     gain.gain.value = volume.value;
+
+    S_LoadUnderwaterFilter(ctx, gain);
 
     // started while the page is hidden: stay blocked (S_BlockSound)
     if (sound_state.snd_blocked > 0) ctx.suspend();
@@ -194,8 +220,112 @@ export function S_Shutdown() {
 
   masterGain = null;
   levelAnalyser = null;
+  underwaterNode = null;
+  underwaterParam = null;
+  underwater_intensity = 0;
+  underwater_alpha = 1;
   S_ClearFilteredLevels();
   num_sfx = 0;
+}
+
+/**
+ * Web-only (no C equivalent): puts Ironwail's underwater filter, an
+ * AudioWorklet (snd_waterfx_worklet.js), between masterGain and the output.
+ * Music doesn't go through masterGain, as Ironwail paints it after the filter.
+ * Without AudioWorklet (an insecure origin, an old browser) or if the module
+ * doesn't load, sound plays unfiltered.
+ */
+function S_LoadUnderwaterFilter(ctx: AudioContext, gain: GainNode): void {
+  if (
+    ctx.audioWorklet === undefined ||
+    typeof ctx.audioWorklet.addModule !== "function" ||
+    typeof globalThis.AudioWorkletNode !== "function"
+  ) {
+    return;
+  }
+
+  // vite.config.ts rewrites this URL to the bundled chunk's
+  const url = new URL("./snd_waterfx_worklet.js", import.meta.url).href;
+
+  ctx.audioWorklet.addModule(url).then(() => {
+    if (audioContext !== ctx) return; // shut down while loading
+
+    const node = new globalThis.AudioWorkletNode(ctx, WATERFX_PROCESSOR_NAME, {
+      numberOfInputs: 1,
+      numberOfOutputs: 1,
+      outputChannelCount: [2],
+      channelCount: 2,
+      channelCountMode: "explicit",
+    });
+    const param = node.parameters.get("alpha");
+    if (param === undefined) return;
+
+    node.connect(ctx.destination);
+    gain.disconnect();
+    gain.connect(node);
+    // Ironwail's S_UpdateLevels runs on the filtered mix
+    if (levelAnalyser !== null) node.connect(levelAnalyser);
+
+    underwaterNode = node;
+    underwaterParam = param;
+    S_ApplyUnderwaterAlpha();
+  }).catch((e) => {
+    Con_DPrintf("No underwater sound filter: %s\n", S_ErrorMessage(e));
+  });
+}
+
+/**
+ * Web-only: gives the filter underwater_alpha, rescaled from Ironwail's mix
+ * rate to the context's so the cutoff stays the same.
+ */
+function S_ApplyUnderwaterAlpha(): void {
+  if (underwaterParam === null || audioContext === null) return;
+
+  underwaterParam.value = 1 -
+    Math.pow(1 - underwater_alpha, WATERFX_MIX_SPEED / audioContext.sampleRate);
+}
+
+/** Ironwail snd_dma.c S_UnderwaterIntensityForContents */
+export function S_UnderwaterIntensityForContents(contents: number): number {
+  switch (contents) {
+    case CONTENTS_WATER:
+    case CONTENTS_SLIME:
+    case CONTENTS_LAVA:
+      return 1;
+    default:
+      return 0;
+  }
+}
+
+/**
+ * Ironwail snd_mix.c S_SetUnderwaterIntensity: moves the filter's intensity
+ * toward target (scaled by snd_waterfx) at 4 a second.
+ */
+export function S_SetUnderwaterIntensity(target: number): void {
+  const host_frametime = _listener !== null ? _listener.frametime : 0;
+  const last = underwater_intensity;
+
+  target *= Math.min(Math.max(snd_waterfx.value, 0), 2);
+  if (underwater_intensity < target) {
+    underwater_intensity = Math.min(
+      underwater_intensity + host_frametime * 4,
+      target,
+    );
+  } else if (underwater_intensity > target) {
+    underwater_intensity = Math.max(
+      underwater_intensity - host_frametime * 4,
+      target,
+    );
+  }
+
+  if (underwater_intensity === last) return;
+  underwater_alpha = Math.exp(-underwater_intensity * Math.log(12));
+  S_ApplyUnderwaterAlpha();
+}
+
+/** The filter's current intensity, 0 (dry) to 2 */
+export function S_GetUnderwaterIntensity(): number {
+  return underwater_intensity;
 }
 
 export function S_Startup() {
@@ -334,7 +464,7 @@ export function S_UpdateLevels() {
     if (typeof audioContext.createAnalyser !== "function") return;
     levelAnalyser = audioContext.createAnalyser();
     levelAnalyser.fftSize = LEVEL_FFT_SIZE;
-    masterGain.connect(levelAnalyser);
+    (underwaterNode ?? masterGain).connect(levelAnalyser);
     levelLastTime = audioContext.currentTime;
     return;
   }
@@ -701,10 +831,16 @@ function S_UpdateAmbientSounds() {
 
   // calc ambient sound levels
   if (_listener === null || _listener.worldmodel == null) {
+    // C: no ambients (or underwater filter) when disconnected
+    S_SetUnderwaterIntensity(0);
     return;
   }
 
   const leaf = Mod_PointInLeaf(listener_origin, _listener.worldmodel);
+  // Ironwail also forces it with cl.forceunderwater (//v_water), not ported
+  S_SetUnderwaterIntensity(
+    leaf != null ? S_UnderwaterIntensityForContents(leaf.contents) : 0,
+  );
   if (leaf == null || ambient_level.value === 0) {
     // Clear all ambient channels. The C mixer skips a channel without sfx;
     // here the looping Web Audio source has to be stopped as well, or it

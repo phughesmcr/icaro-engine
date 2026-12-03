@@ -46,7 +46,7 @@ repository root.
 ## The bundle
 
 Vite 8 (Rolldown, `vite.config.ts`) bundles `main.js`, what it imports from
-`src/` (Workers and the music worklet included) and the libraries in
+`src/` (Workers and AudioWorklets included) and the libraries in
 `static/vendor/` and `node_modules/three` into content-hashed files in
 `dist/assets/`. Run `npm ci` once first; `package-lock.json` pins Vite and
 three. `deno task serve` runs Vite's dev server on the unbundled modules.
