@@ -347,8 +347,9 @@ export function V_StopPitchDrift() {
 /**
  * Moves the client pitch angle towards cl.idealpitch sent by the server.
  *
- * If the user is adjusting pitch manually, either with lookup/lookdown,
- * mlook and mouse, or klook and keyboard, pitch drifting is constantly stopped.
+ * If the user is adjusting pitch manually, either with lookup/lookdown or
+ * klook and keyboard, pitch drifting is constantly stopped. With mlook or
+ * freelook, mouse motion stops it.
  *
  * Drifting is enabled when the center view key is hit, mlook is released and
  * lookspring is non 0, or when the player has run forward for v_centermove

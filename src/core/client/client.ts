@@ -313,9 +313,9 @@ export class client_state_t {
     // servertime and oldservertime to generate
     // a lerp point for other data
     this.oldtime = 0; // previous cl.time, time-oldtime is used
+    // to decay light values and smooth step ups
     this.zoom = 0;
     this.zoomdir = 0;
-    // to decay light values and smooth step ups
 
     this.last_received_message = 0; // (realtime) for net trouble icon
 

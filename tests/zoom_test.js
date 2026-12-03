@@ -20,6 +20,7 @@ const { r_refdef } = await import("../src/core/render.ts");
 const input = await import("../src/platform/browser/in_web.ts");
 const touch = await import("../src/platform/browser/touch.ts");
 const { PITCH, YAW } = await import("../src/core/engine_defs.ts");
+const console_ = await import("../src/core/console.ts");
 
 const { cl, cls } = client;
 
@@ -523,5 +524,36 @@ Deno.test("touch drag looks with freelook 0, slower while zoomed", () => {
         touch.Touch_Disable();
       }
     });
+  });
+});
+
+Deno.test("SCR_UpdateScreen picks up a zoom change with no ramp running", () => {
+  withState(() => {
+    console_.Con_Init();
+    const warn = console.warn;
+    console.warn = () => {};
+    // The refdef is recalculated before any drawing; the 2D layer after it
+    // wants a wad
+    const frame = () => {
+      try {
+        scr.SCR_UpdateScreen();
+      } catch (_e) {
+        // only the refdef matters
+      }
+    };
+    try {
+      cvar.Cvar_Set("fov", "90");
+      cl.zoom = 1; // held, ramp over
+      frame();
+      assertNear(baseFov(), 30, "zoomed");
+      cvar.Cvar_Set("zoom_fov", "50");
+      frame();
+      assertNear(baseFov(), 50, "new zoom_fov");
+      cl.zoom = 0; // CL_ClearState
+      frame();
+      assertNear(baseFov(), 90, "dropped");
+    } finally {
+      console.warn = warn;
+    }
   });
 });
