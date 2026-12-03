@@ -184,20 +184,26 @@ Deno.test("base: the pak holds the core files", () => {
     "quake.rc",
   ];
   // plus the loose menu, screen and help pictures (base_menus_test.js lists
-  // them all) and the sounds (base_sounds_test.js): they are the only other
-  // files, under gfx/ and sound/
+  // them all), the sounds (base_sounds_test.js) and the two maps
+  // (base_maps_test.js): they are the only other files, under gfx/, sound/
+  // and maps/
   const core = names.filter((n) => want.includes(n));
   assertEqual(core.join(","), want.join(","), "core files, sorted");
   for (const n of names) {
     if (want.includes(n)) continue;
     assertEqual(
       /^gfx\/[a-z0-9_]+\.lmp$/.test(n) ||
-        /^sound\/[a-z0-9_]+\/[a-z0-9_]+\.wav$/.test(n),
+        /^sound\/[a-z0-9_]+\/[a-z0-9_]+\.wav$/.test(n) ||
+        /^maps\/[a-z0-9_]+\.bsp$/.test(n),
       true,
       "extra file " + n,
     );
   }
-  assertEqual(names.length, want.length + 29 + 6 + 6 + 13, "directory size");
+  assertEqual(
+    names.length,
+    want.length + 29 + 6 + 6 + 13 + 2,
+    "directory size",
+  );
   for (const name of BASE_COPIED_FILES) {
     assertEqual(names.includes(name), true, name);
   }

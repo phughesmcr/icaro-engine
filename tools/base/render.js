@@ -4,7 +4,9 @@
 // by their path in the pak: misc_menu1.wav): conchars
 // (x4), conback (x3), the console pics (pics.png), the menu, screen and
 // intermission pics (menus.png), the status bars, numbers, icons and faces
-// (hud-*.png, faces.png) and the six help pages (help0.png-help5.png, x2).
+// (hud-*.png, faces.png), the six help pages (help0.png-help5.png, x2), the
+// maps' two textures with their mips (maptex.png, x3) and a top-down sketch of
+// each map (map-<name>.png, one pixel to two units, north up).
 // Transparent pixels show as a dark blue. The files are for looking at and
 // listening to, never committed.
 
@@ -14,6 +16,9 @@ import { Base_ReadSources } from "./sources.js";
 import { Gfx_Build } from "./gfx.js";
 import { WEAPON_NAMES } from "./icons.js";
 import { Png_Encode, Png_Expand } from "./png.js";
+import { BASE_MAP_NAMES, Map_Describe } from "./map.js";
+import { Maptex_Floor, Maptex_Wall } from "./maptex.js";
+import { Room_Sketch } from "./room.js";
 import { Sound_Build } from "./sound.js";
 
 const BG = [24, 24, 40];
@@ -222,6 +227,26 @@ export function Render_Sounds(sources) {
   return out;
 }
 
+/**
+ * The maps' textures (every mip, floor then wall, in maptex.png) and a
+ * top-down sketch of each room (map-<name>.png), as { "<file>.png": bytes }.
+ */
+export async function Render_Maps(sources) {
+  const palette = sources.get("gfx/palette.lmp");
+  const out = {};
+  const mips = [];
+  for (const tex of [Maptex_Floor(), Maptex_Wall()]) {
+    for (const m of tex.mips) mips.push(m);
+  }
+  out["maptex.png"] = await sheet(mips, 3, 800, palette);
+  for (const bsp of BASE_MAP_NAMES) {
+    const sketch = Room_Sketch(Map_Describe(sources, bsp));
+    const name = bsp.slice("maps/".length, -".bsp".length);
+    out["map-" + name + ".png"] = await sheet([sketch], 1, 2000, palette);
+  }
+  return out;
+}
+
 if (import.meta.main) {
   const dir = Deno.args[0];
   if (dir === undefined) {
@@ -232,7 +257,11 @@ if (import.meta.main) {
     fileURLToPath(new URL("../../base", import.meta.url)),
   );
   mkdirSync(dir, { recursive: true });
-  const files = { ...(await Render_Art(sources)), ...Render_Sounds(sources) };
+  const files = {
+    ...(await Render_Art(sources)),
+    ...(await Render_Maps(sources)),
+    ...Render_Sounds(sources),
+  };
   for (const [name, bytes] of Object.entries(files)) {
     writeFileSync(dir + "/" + name, bytes);
     console.log("Wrote " + dir + "/" + name + " (" + bytes.length + " bytes)");

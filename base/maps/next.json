@@ -1,0 +1,6 @@
+{
+  "title": "Icaro base: next",
+  "size": [384, 384, 192],
+  "light": [48, 144],
+  "start": { "origin": [192, 192, 24], "angle": 90 }
+}
