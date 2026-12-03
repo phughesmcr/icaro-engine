@@ -8,4 +8,8 @@
 - `perf-device-2026-12.md`, "vid_dynres" (and its Summary bullet): the estimate
   fault is fixed (`src/core/vid_dynres.ts`'s header describes the new estimate);
   not yet measured again on the phone, so the figures there are the old
-  controller's. This also closes the "open" in step 6.D's own note.
+  controller's.
+- `architecture-plan.md`, Phase 6 Progress, 6.D: the `vid_dynres` refresh
+  estimate is no longer open; the new one is not yet checked on a phone.
+- `docs/README.md`, `perf-device-2026-12.md` line: the estimate fault has since
+  been fixed.
