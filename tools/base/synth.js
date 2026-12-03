@@ -5,7 +5,7 @@
 //
 // Like raster.js it uses only + - * / and comparisons (and floor, round, abs,
 // min, max, which are exact): no sin, cos, pow, exp or sqrt, whose results may
-// differ between platforms and V8 versions, so the pak's pinned SHA-256 holds
+// differ between platforms and V8 versions, so the pak's SHA-256 holds
 // everywhere. The sine is a polynomial and the noise is an integer hash.
 //
 // A clip:

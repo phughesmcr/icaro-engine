@@ -4,7 +4,7 @@
 // proportional advance, a one-pixel outline and a top-to-bottom colour ramp.
 // There is no large-font lump: the engine draws these as pics, so the text is
 // baked into them here. Plain JavaScript with no Deno or Node API; integer
-// arithmetic only, so the pak's pinned SHA-256 holds on every platform.
+// arithmetic only, so the pak's SHA-256 holds on every platform.
 
 import { Image, TRANSPARENT } from "./raster.js";
 

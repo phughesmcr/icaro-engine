@@ -6,7 +6,9 @@
 // intermission pics (menus.png), the status bars, numbers, icons and faces
 // (hud-*.png, faces.png), the six help pages (help0.png-help5.png, x2), the
 // maps' two textures with their mips (maptex.png, x3) and a top-down sketch of
-// each map (map-<name>.png, one pixel to two units, north up).
+// each map (map-<name>.png, one pixel to two units, north up), and the player
+// model's skin (player-skin.png, x4) and its two frames seen from the front,
+// the side and the back (player-views.png, x3).
 // Transparent pixels show as a dark blue. The files are for looking at and
 // listening to, never committed.
 
@@ -18,6 +20,8 @@ import { WEAPON_NAMES } from "./icons.js";
 import { Png_Encode, Png_Expand } from "./png.js";
 import { BASE_MAP_NAMES, Map_Describe } from "./map.js";
 import { Maptex_Floor, Maptex_Wall } from "./maptex.js";
+import { Mdl_Parse, Mdl_Render } from "./mdlview.js";
+import { PlayerMdl_Build } from "./player_mdl.js";
 import { Room_Sketch } from "./room.js";
 import { Sound_Build } from "./sound.js";
 
@@ -247,6 +251,44 @@ export async function Render_Maps(sources) {
   return out;
 }
 
+/**
+ * The player model's skin (x4) and a sheet of its frames, each from the
+ * front, the side and the back (x3), as { "<file>.png": bytes }.
+ */
+export async function Render_Model(sources) {
+  const palette = sources.get("gfx/palette.lmp");
+  const mdl = Mdl_Parse(PlayerMdl_Build());
+  const out = {};
+  out["player-skin.png"] = await Png_Encode(
+    mdl.skinwidth * 4,
+    mdl.skinheight * 4,
+    Png_Expand(mdl.skinwidth, mdl.skinheight, mdl.skin, palette, 4, -1, BG),
+  );
+
+  const views = [];
+  for (let f = 0; f < mdl.frames.length; f++) {
+    for (const dir of ["front", "side", "back"]) views.push([f, dir]);
+  }
+  const W = 96;
+  const H = 96;
+  const pixels = new Uint8Array(W * views.length * H).fill(255);
+  views.forEach(([f, dir], i) => {
+    const r = Mdl_Render(mdl, f, dir, 2, [W, H]);
+    for (let y = 0; y < H; y++) {
+      pixels.set(
+        r.pixels.subarray(y * W, (y + 1) * W),
+        y * W * views.length + i * W,
+      );
+    }
+  });
+  out["player-views.png"] = await Png_Encode(
+    W * views.length * 3,
+    H * 3,
+    Png_Expand(W * views.length, H, pixels, palette, 3, 255, BG),
+  );
+  return out;
+}
+
 if (import.meta.main) {
   const dir = Deno.args[0];
   if (dir === undefined) {
@@ -260,6 +302,7 @@ if (import.meta.main) {
   const files = {
     ...(await Render_Art(sources)),
     ...(await Render_Maps(sources)),
+    ...(await Render_Model(sources)),
     ...Render_Sounds(sources),
   };
   for (const [name, bytes] of Object.entries(files)) {

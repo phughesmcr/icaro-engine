@@ -145,12 +145,16 @@ throttle. Main-thread `task`/`script` are per frame (CDP `TaskDuration` and
   (`performance.memory`) was 138–247 MB, so the peak before GC is what a phone's
   memory limit sees. The numbers exclude the pak `ArrayBuffer`s (about 55 MB
   transferred per map) and all GPU memory (551 textures on `lq_e1m1`). No heap
-  snapshot was taken, so what retains the 100 MB is **unknown**.
+  snapshot was taken, so what retains the 100 MB is **unknown**. **Done
+  (#449):** `perf-memory-load-2026-12.md` takes the snapshot and breaks the heap
+  down.
 - **Load at 4× throttle**, navigation to "map signed on and 30 frames drawn":
   `lq_e1m1` 3.9–4.0 s, `lqdm2` 2.1–2.2 s, `lqdm4` 2.6–2.8 s (0.8–1.4 s
   unthrottled, `p6-probe.mjs`). This is the dev server on localhost: 208
   requests, 53–58 MB of content, unminified, no network latency. It includes
-  shader and pipeline warm-up. **There is no phase breakdown.**
+  shader and pipeline warm-up. **There is no phase breakdown.** **Done (#449):**
+  the `icaro:*` load-phase marks and `perf.js`'s `load.phases` give one
+  (`perf-memory-load-2026-12.md`).
 - **Production bundle** (`deno task client-build`, `cloudflare/client/dist/`,
   not run in a browser): `three` chunk 1.11 MB (299 KB gzip), `index` 889 KB
   (291 KB gzip), `zip-core` 113 KB (40 KB gzip), `libopenmpt.worklet` 1.81 MB
