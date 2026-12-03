@@ -1,8 +1,8 @@
 // Icaro's own base pak (docs/base-content.md step 1): the builder fits its
 // budget and holds the core files, and src/core/pak.ts exempts a pak that holds
 // the base's marker file, and no other, from com_modified. The pak here is
-// built without progs.dat (no QuakeC compiler needed); tests/base_qc_test.js
-// builds it with.
+// built without progs.dat; tests/base_qc_test.js builds it with the committed
+// one.
 
 import { fileURLToPath } from "node:url";
 import { com_args_state } from "../src/core/com_args_state.ts";

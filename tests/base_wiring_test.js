@@ -16,11 +16,12 @@ import {
 } from "../server/game_data.js";
 import { headless_search_paths } from "../server/headless_host.js";
 import { com_args_state } from "../src/core/com_args_state.ts";
-import { COM_FindFile } from "../src/core/pak.ts";
+import { COM_FindFile, COM_LoadPackFile } from "../src/core/pak.ts";
 import { URLCFG_BASE_DIRS } from "../src/platform/browser/url_config.ts";
 import { BASE_PAK_PATH } from "../tools/base/build.js";
 import { Base_DevPak } from "../tools/base/dev_pak.js";
 import { BASE_MAP_NAMES } from "../tools/base/map.js";
+import { Base_ReadSources } from "../tools/base/sources.js";
 import { TD_MountBase } from "./test_data.js";
 
 const BASE_DIR = fileURLToPath(new URL("../base", import.meta.url));
@@ -70,34 +71,30 @@ Deno.test("base wiring: TD_MountBase mounts the base as unmodified data", async 
   for (const map of BASE_MAP_NAMES) {
     assert(await COM_FindFile(map) !== null, map);
   }
-  assert(await COM_FindFile("progs.dat") === null, "no progs without QuakeC");
+  assert(await COM_FindFile("progs.dat") !== null, "the committed progs.dat");
   same(com_args_state.com_modified, false, "com_modified");
 });
 
 Deno.test("base wiring: the dev server's pak is built once until base/ changes", async () => {
-  let builds = 0;
-  let fail = true;
-  let progs = new Uint8Array(4);
-  const pak = Base_DevPak(BASE_DIR, () => {
-    builds++;
-    if (fail) return Promise.reject(new Error("no compile"));
-    return Promise.resolve(progs);
-  });
-  let rejected = false;
-  await pak.get().catch(() => rejected = true);
-  assert(rejected, "a compile error reaches the caller");
-  fail = false;
+  const pak = Base_DevPak(BASE_DIR);
   const [a, b] = await Promise.all([pak.get(), pak.get()]);
   assert(a === b, "one build for both");
-  same(builds, 2, "the failed build wasn't kept");
+  const progs = Base_ReadSources(BASE_DIR).get("qc/progs.dat");
+  assert(
+    COM_LoadPackFile("base.pak", a.buffer.slice(0)).files.some((f) =>
+      f.name === "progs.dat" && f.filelen === progs.length
+    ),
+    "the committed progs.dat",
+  );
   pak.invalidate();
   assert(await pak.get() !== a, "rebuilt");
-  same(builds, 3, "builds");
 
-  // no compiler: the pak is served, and the next request looks again
-  progs = null;
-  pak.invalidate();
-  await pak.get();
-  await pak.get();
-  same(builds, 5, "a pak without progs.dat wasn't kept");
+  const broken = Base_DevPak(BASE_DIR + "/no-such-folder");
+  const first = broken.get();
+  let rejected = false;
+  await first.catch(() => rejected = true);
+  assert(rejected, "a build error reaches the caller");
+  const second = broken.get();
+  assert(second !== first, "the failed build wasn't kept");
+  await second.catch(() => {});
 });
