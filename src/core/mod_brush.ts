@@ -1,6 +1,6 @@
 // Ported from: WinQuake/gl_model.c (BRUSHMODEL LOADING), with BSP2 from
 // Ironwail gl_model.c
-// Parses a .bsp into model_t data. Textures, sky layers and warp polygons
+// Parses a .bsp into model_t data, with QuakeSpasm's external .ent and .vis. Textures, sky layers and warp polygons
 // are made through gl_model_upload.ts; this module does not import three.
 // Split out of gl_model.ts, which re-exports Mod_LiquidFlagFromName and
 // RadiusFromBounds.
@@ -47,11 +47,14 @@ import { Image_FindExternal } from "./image.ts";
 import { Sys_Error } from "../platform/sys.ts";
 import {
   COM_HostError,
+  COM_SkipPath,
   COM_StripExtension,
   Con_DPrintf,
   Con_Printf,
 } from "./common.ts";
-import { COM_FindFile } from "./pak.ts";
+import { COM_EntFileCRCName, COM_FindFile, COM_GameDirName } from "./pak.ts";
+import { cvar_t } from "./cvar.ts";
+import { server_context } from "./server_context.ts";
 import { Length, VectorCopy } from "./mathlib.ts";
 import {
   BSP2VERSION_2PSB,
@@ -580,24 +583,165 @@ function Mod_LoadVisibility(fileofs: number, filelen: number): void {
   loadmodel.visdata.set(mod_base!.subarray(fileofs, fileofs + filelen));
 }
 
+// External map files (QuakeSpasm and Ironwail gl_model.c)
+
+/** QuakeSpasm: maps/<name>.ent replaces the BSP's entities */
+export const external_ents = new cvar_t("external_ents", "1", true);
+/** QuakeSpasm: a .vis replaces the server's map's visibility and leafs */
+export const external_vis = new cvar_t("external_vis", "1", true);
+
+// vispatch_t: char mapname[32], int filelen (of the data after the header)
+const VISPATCH_NAME_LEN = 32;
+const VISPATCH_HEADER_LEN = 36;
+
+// An override is used only from the map's game directory or one searched before
+// it, so a mod's map doesn't pick up id1's files for a map of the same name
+function Mod_FromLowerGameDir(filename: string, path_id: number): boolean {
+  const map = COM_FindFile(model_state.loadmodel!.name);
+  if (map === null || path_id >= map.path_id) return false;
+  Con_DPrintf("ignored %s from a gamedir with lower priority\n", filename);
+  return true;
+}
+
 // Mod_LoadEntities
 
-function Mod_LoadEntities(fileofs: number, filelen: number): void {
-  const loadmodel = model_state.loadmodel!;
-  if (filelen === 0) {
-    loadmodel.entities = null;
-    return;
-  }
-
-  // Read as string
+function Mod_EntityString(bytes: Uint8Array): string {
   let s = "";
-  for (let i = 0; i < filelen; i++) {
-    const c = mod_base![fileofs + i];
+  for (let i = 0; i < bytes.length; i++) {
+    const c = bytes[i];
     if (c === 0) break;
     s += String.fromCharCode(c);
   }
+  return s;
+}
 
-  loadmodel.entities = s;
+// maps/<name>@<crc>.ent, made for one build of the map, else maps/<name>.ent
+function Mod_LoadExternalEntities(lump: Uint8Array): string | null {
+  const basename = COM_StripExtension(model_state.loadmodel!.name);
+
+  let filename = COM_EntFileCRCName(basename, lump);
+  let ents = COM_FindFile(filename);
+  if (ents === null) {
+    filename = basename + ".ent";
+    ents = COM_FindFile(filename);
+  }
+  if (ents === null || Mod_FromLowerGameDir(filename, ents.path_id)) {
+    return null;
+  }
+
+  Con_DPrintf("Loaded external entity file %s\n", filename);
+  return Mod_EntityString(ents.data);
+}
+
+// Unlike .lit, read with or without client assets: the server spawns from them
+function Mod_LoadEntities(fileofs: number, filelen: number): void {
+  const loadmodel = model_state.loadmodel!;
+  const lump = mod_base!.subarray(fileofs, fileofs + filelen);
+
+  if (external_ents.value !== 0) {
+    const ents = Mod_LoadExternalEntities(lump);
+    if (ents !== null) {
+      loadmodel.entities = ents;
+      return;
+    }
+  }
+
+  loadmodel.entities = filelen === 0 ? null : Mod_EntityString(lump);
+}
+
+// External visibility
+
+// C: the map is the server's world (loadname is sv.name). A client of a remote
+// server has no sv, so, as in QuakeSpasm, it keeps the BSP's visibility.
+function Mod_IsServerWorld(): boolean {
+  const sv = server_context.sv;
+  if (sv === null || !sv.modelname) return false;
+  const loadname = COM_StripExtension(
+    COM_SkipPath(model_state.loadmodel!.name),
+  );
+  return loadname.toLowerCase() === sv.name.toLowerCase();
+}
+
+// maps/<name>.vis, else <gamedir>.vis: entries of vispatch_t and its data.
+// Returns the data from this map's entry to the end of the file, or null.
+function Mod_FindVisibilityExternal(): Uint8Array | null {
+  const mapfile = COM_SkipPath(model_state.loadmodel!.name);
+
+  let visfilename = "maps/" + COM_StripExtension(mapfile) + ".vis";
+  let file = COM_FindFile(visfilename);
+  if (file === null) {
+    visfilename = COM_GameDirName() + ".vis";
+    file = COM_FindFile(visfilename);
+  }
+  if (file === null || Mod_FromLowerGameDir(visfilename, file.path_id)) {
+    return null;
+  }
+
+  const data = file.data;
+  const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
+  let pos = 0;
+  while (pos + VISPATCH_HEADER_LEN <= data.length) {
+    const filelen = view.getInt32(pos + VISPATCH_NAME_LEN, true);
+    if (filelen <= 0) return null; // bad entry: don't trust the rest
+    const name = readString(data, pos, VISPATCH_NAME_LEN);
+    if (name.toLowerCase() === mapfile.toLowerCase()) {
+      Con_DPrintf("Found external VIS %s\n", visfilename);
+      return data.subarray(pos + VISPATCH_HEADER_LEN);
+    }
+    pos += VISPATCH_HEADER_LEN + filelen;
+  }
+
+  Con_DPrintf("%s not found in %s\n", mapfile, visfilename);
+  return null;
+}
+
+// Whether the entry's BSP29 leafs fit this map. Deliberate deviation: C stops
+// with an error on a funny size or too many leafs, and reads out of bounds for
+// the rest; here any of them keeps the BSP's own data.
+function Mod_ExternalLeafsFit(leafs: Uint8Array, visleafs: number): boolean {
+  const count = leafs.length / SIZEOF_DLEAF;
+  // leaf 0 is the solid leaf, then the world's visleafs
+  if (!Number.isInteger(count) || count <= visleafs || count > MAX_MAP_LEAFS) {
+    return false;
+  }
+
+  const view = new DataView(leafs.buffer, leafs.byteOffset, leafs.byteLength);
+  const nummarksurfaces = model_state.loadmodel!.nummarksurfaces;
+  for (let ofs = 0; ofs < leafs.length; ofs += SIZEOF_DLEAF) {
+    const first = view.getUint16(ofs + 20, true);
+    if (first + view.getUint16(ofs + 22, true) > nummarksurfaces) return false;
+  }
+  return true;
+}
+
+// Mod_LoadVisibilityExternal and Mod_LoadLeafsExternal: int32 length and the
+// compressed vis, then int32 length and the leafs. Loads both and returns true,
+// or neither.
+function Mod_LoadVisibilityExternal(visleafs: number): boolean {
+  const data = Mod_FindVisibilityExternal();
+  if (data === null) return false;
+
+  const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
+  // the length-prefixed block at ofs, or null when empty or cut short
+  const block = (ofs: number): Uint8Array | null => {
+    if (ofs + 4 > data.length) return null;
+    const len = view.getInt32(ofs, true);
+    if (len <= 0 || ofs + 4 + len > data.length) return null;
+    return data.subarray(ofs + 4, ofs + 4 + len);
+  };
+
+  const vis = block(0);
+  const leafs = vis === null ? null : block(4 + vis.length);
+  if (
+    vis === null || leafs === null || !Mod_ExternalLeafsFit(leafs, visleafs)
+  ) {
+    Con_DPrintf("External VIS data failed, using standard vis.\n");
+    return false;
+  }
+
+  model_state.loadmodel!.visdata = new Uint8Array(vis);
+  Mod_LoadLeafs(0, leafs.length, 0, leafs);
+  return true;
 }
 
 // Mod_LoadVertexes
@@ -1265,6 +1409,7 @@ function Mod_LoadLeafs(
   fileofs: number,
   filelen: number,
   bsp2 = 0,
+  source: Uint8Array = mod_base!, // the BSP, or a .vis file's leafs
 ): void {
   const loadmodel = model_state.loadmodel!;
   const size = bsp2 === BSP2_BSP2 ?
@@ -1279,8 +1424,8 @@ function Mod_LoadLeafs(
 
   const count = filelen / size;
   const view = new DataView(
-    mod_base!.buffer,
-    mod_base!.byteOffset + fileofs,
+    source.buffer,
+    source.byteOffset + fileofs,
     filelen,
   );
   const out = new Array(count);
@@ -1359,7 +1504,7 @@ function Mod_LoadLeafs(
     leaf.efrags = null;
 
     for (let j = 0; j < 4; j++) {
-      leaf.ambient_sound_level[j] = mod_base![fileofs + base + ambientofs + j];
+      leaf.ambient_sound_level[j] = source[fileofs + base + ambientofs + j];
     }
 
     // gl underwater warp
@@ -1672,11 +1817,19 @@ export function Mod_LoadBrushModel(mod: model_t, buffer: ArrayBuffer): void {
     lumps[LUMP_MARKSURFACES].filelen,
     wide,
   );
-  Mod_LoadVisibility(
-    lumps[LUMP_VISIBILITY].fileofs,
-    lumps[LUMP_VISIBILITY].filelen,
-  );
-  Mod_LoadLeafs(lumps[LUMP_LEAFS].fileofs, lumps[LUMP_LEAFS].filelen, bsp2);
+  // QuakeSpasm: BSP29 only. dmodel_t 0's visleafs, for the leaf count check
+  if (
+    bsp2 !== 0 || external_vis.value === 0 || !Mod_IsServerWorld() ||
+    !Mod_LoadVisibilityExternal(
+      view.getInt32(lumps[LUMP_MODELS].fileofs + 52, true),
+    )
+  ) {
+    Mod_LoadVisibility(
+      lumps[LUMP_VISIBILITY].fileofs,
+      lumps[LUMP_VISIBILITY].filelen,
+    );
+    Mod_LoadLeafs(lumps[LUMP_LEAFS].fileofs, lumps[LUMP_LEAFS].filelen, bsp2);
+  }
   Mod_LoadNodes(lumps[LUMP_NODES].fileofs, lumps[LUMP_NODES].filelen, bsp2);
   Mod_LoadClipnodes(
     lumps[LUMP_CLIPNODES].fileofs,
