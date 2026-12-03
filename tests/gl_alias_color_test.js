@@ -28,10 +28,7 @@ function floatBits(f) {
 
 // One frame, one pose of a 4-vertex strip, lit through normals 0 and 1.
 function buildHeader() {
-  const pose = [0, 1, 2, 3].map((i) => ({
-    v: [i, i, i],
-    lightnormalindex: i & 1,
-  }));
+  const pose = Uint8Array.from([0, 1, 2, 3].flatMap((i) => [i, i, i, i & 1]));
   const commands = [4];
   for (let i = 0; i < 4; i++) commands.push(floatBits(i / 4), floatBits(0));
   commands.push(0);

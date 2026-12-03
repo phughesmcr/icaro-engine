@@ -463,11 +463,13 @@ export class maliasframedesc_t {
   name = "";
 }
 
-/** A decoded pose vertex (trivertx_t), for the renderer's display lists */
-export interface posevert_t {
-  v: number[];
-  lightnormalindex: number;
-}
+/**
+ * The byte after a pose vertex's lightnormalindex marks a vertex the display
+ * list names but the pose lacks (a malformed model): GL_DrawAliasFrame puts it
+ * at the origin, as the C does with a null vertex. Real normal indexes are
+ * under 162.
+ */
+export const POSEVERT_MISSING = 255;
 
 export class aliashdr_t {
   ident = 0;
@@ -487,12 +489,16 @@ export class aliashdr_t {
   size = 0;
 
   numposes = 0;
-  // the C's pose vertex count; Mod_LoadAliasModel replaces it with the
-  // decoded vertices of each pose for the renderer's display lists
-  poseverts: number | posevert_t[][] = 0;
-  // array of trivertx_t arrays; the renderer fills it with the decoded
-  // posevert_t vertexes of Mod_LoadAliasModel (gl_mesh.ts)
-  posedata: (trivertx_t | posevert_t)[][] | null = null;
+  // the C's pose vertex count; Mod_LoadAliasModel replaces it, for the
+  // renderer's display lists, with one view of the model file's trivertx_t
+  // bytes (v[3], lightnormalindex) per pose; gl_mesh.ts releases it
+  poseverts: number | Uint8Array[] = 0;
+  // One Uint8Array per pose, four bytes per vertex in display-list order
+  // (v[3], lightnormalindex; POSEVERT_MISSING in the last for a vertex the
+  // pose lacks), which GL_MakeAliasModelDisplayLists fills from poseverts.
+  // Not objects: a model's vertexes as {v: [x, y, z], lightnormalindex}
+  // were 70 bytes each, about 20 MB on lq_e1m1.
+  posedata: Uint8Array[] | null = null;
   // gl command list with embedded s/t (gl_mesh.ts stores an Int32Array)
   commands: Int32Array | number[] | null = null;
   // [MAX_SKINS][4]; unloaded slots hold 0, as in the C (gl_mesh.ts)

@@ -131,9 +131,10 @@ Parts of phases 2 and 3 are built too (status checked against the code at `dev`
   `tests/agent_attack_test.js` covers both on LibreQuake's lq_e1m2.
 - Navigation: `src/games/quake/nav.js` builds a walk graph from the BSP and
   answers A* path queries; `tools/nav/nav_build.js` builds graphs offline
-  (#194). `src/games/quake/agent.js` builds one on each level event while an
-  agent is attached (`Agent_NavGraph()`), with the server's skill and deathmatch
-  filters.
+  (#194). `src/games/quake/agent.js` marks the graph stale on each level event
+  while an agent is attached and builds it the first time a query needs it
+  (`Agent_NavGraph()`, `goto`, `map`), with the server's skill and deathmatch
+  filters as of the level event.
 - `goto( id | [x, y, z], { max_tics, stop_on_damage, stop_on_enemy, ents, map } )`:
   in `src/games/quake/agent.js` (`icaro.goto`, and the MCP `goto` tool),
   lockstep only. It follows the graph's path one tic at a time: yaw toward the

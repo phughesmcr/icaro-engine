@@ -7,6 +7,7 @@
 
 import { Sys_Error, Sys_Printf } from "../platform/sys.ts";
 import { COM_GameDirArgs, COM_InitArgv } from "../core/common.ts";
+import { Perf_Mark, Perf_Measure } from "../platform/perf_marks.ts";
 import {
   Host_Init,
   host_maxfps,
@@ -174,6 +175,8 @@ export async function Engine_Start(
     VID_SetRendererOverride(desktop.renderer);
   }
 
+  // Time since navigation (module download and parse) is this mark's start
+  Perf_Mark("engine-start");
   parms.argv = argv;
   parms.argc = parms.argv.length;
   COM_InitArgv(parms.argv);
@@ -208,6 +211,7 @@ export async function Engine_Start(
   // panel, load in place of the URL the game would fetch: the site serves
   // no pak of id's (see src/userdata.ts)
   await UD_MountPaks();
+  Perf_Mark("paks-start");
 
   // Load id1's pak0.pak, then pak1.pak (registered) and so on if present.
   // LibreQuake (?base=librequake) has no paks, only loose files.
@@ -243,6 +247,8 @@ export async function Engine_Start(
     }
     gameDirs.push(basedir + "/" + dir);
   }
+
+  Perf_Measure("paks", "paks-start");
 
   // Loose files (custom maps) from the game directory, then id1's, then
   // static/ where this port has always kept them
@@ -292,7 +298,9 @@ export async function Engine_Start(
   // value is loaded before the config runs
   Cvar_RegisterVariable(webmcp);
 
+  Perf_Mark("host-init-start");
   await Host_Init(parms, quakeGame, clhost);
+  Perf_Measure("host-init", "host-init-start");
   UD_Init();
 
   // Remove loading overlay
