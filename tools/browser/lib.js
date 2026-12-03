@@ -207,7 +207,8 @@ const BASE_PAK_URL = "/static/" + BASE_PAK_PATH;
  * cloudflare/client/dist/: Vite's bundle, sw.js with its precache list, and
  * Icaro's base pak built from base/) and serves it with `vite preview` from an
  * empty data folder, so only what dist/ holds is served. Uncommitted changes
- * are built too (--allow-dirty); files git doesn't track are not. Sets ORIGIN
+ * are built too (--allow-dirty), but a new file must be `git add`ed first: the
+ * build fails on a bundled file git doesn't track. Sets ORIGIN
  * and returns an async function that stops the server and resolves once it is
  * gone, which is how the smoke test goes offline. ICARO_URL doesn't apply.
  * Throws if the client can't be built or the base pak isn't served.

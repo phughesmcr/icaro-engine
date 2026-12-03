@@ -4,3 +4,5 @@
   LibreQuake needed. The sentence leaving the smoke run for later no longer
   holds.
 - `intro-design-2026-12.md`, status line: step 2 (smoke) is built.
+- `architecture-plan.md`, Status, where it says CI's smoke test covers
+  LibreQuake only: it covers LibreQuake and Icaro's base.

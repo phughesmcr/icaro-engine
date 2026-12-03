@@ -39,8 +39,9 @@ Failure screenshots and perf JSON go to `tools/browser/out/` (gitignored).
 
 Runs first, and needs no game data and no network. It builds the client as it is
 deployed (`deno task client-build --allow-dirty`, which overwrites
-`cloudflare/client/dist/`; uncommitted changes are built, files git doesn't
-track are not) and serves `dist/` with `vite preview` from an empty data folder.
+`cloudflare/client/dist/`; uncommitted changes are built, but `git add` a new
+file first: the build fails, naming it, if the bundle holds a file git doesn't
+track) and serves `dist/` with `vite preview` from an empty data folder.
 `ICARO_URL` doesn't apply to it. A base that can't be built, or a server that
 doesn't answer with its pak, stops the whole run.
 
