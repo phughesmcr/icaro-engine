@@ -1,4 +1,6 @@
 // Ported from: WinQuake/gl_rlight.c -- dynamic lighting
+// R_AnimateLight follows Ironwail Quake/gl_rlight.c (3fa96fe): lightstyle
+// interpolation and flat lightstyles.
 
 import * as THREE from "three";
 import {
@@ -9,7 +11,13 @@ import {
   VectorSubtract,
 } from "../core/mathlib.ts";
 import { dlight_t, MAX_DLIGHTS, MAX_LIGHTSTYLES } from "../core/engine_defs.ts";
-import { d_lightstylevalue, gl_flashblend, MAXLIGHTMAPS } from "./glquake.ts";
+import {
+  d_lightstylevalue,
+  gl_flashblend,
+  MAXLIGHTMAPS,
+  r_dynamic,
+} from "./glquake.ts";
+import type { CvarDesc } from "../platform/vid_state.ts";
 import { GL_CreateDlightCoronaMaterial } from "./gl_materials.ts";
 import { r_origin } from "../core/render.ts";
 import { r_state } from "./r_state.ts";
@@ -55,23 +63,91 @@ function _getLightMid(depth: number): Float32Array {
   return mid;
 }
 
+/**
+ * r_flatlightstyles (Ironwail gl_rmain.c, from johnfitz): 1 holds every
+ * animated lightstyle at its average, 2 at its peak. Registered in gl_rmisc.ts.
+ */
+export const r_flatlightstyles: CvarDesc = {
+  name: "r_flatlightstyles",
+  string: "0",
+  value: 0,
+};
+
+/**
+ * r_lerplightstyles (Ironwail gl_rmain.c): interpolate between the 10 Hz
+ * lightstyle steps. 0 = off, 1 = except abrupt changes (a flickering light),
+ * 2 = always. Registered in gl_rmisc.ts.
+ */
+export const r_lerplightstyles: CvarDesc = {
+  name: "r_lerplightstyles",
+  string: "1",
+  value: 1,
+  archive: true,
+};
+
+// The smallest step between two letters that r_lerplightstyles 1 treats as
+// abrupt: ('m' - 'a') / 2
+const ABRUPT_LIGHTSTYLE_STEP = 6;
+
+// The average or peak of a lightstyle, as letters above 'a'. Deviation:
+// Ironwail stores both in lightstyle_t when the style arrives (cl_main.c
+// CL_SetLightstyle); here they are computed from the map when a flat mode asks,
+// which keeps them out of the renderer port and can't go stale.
+function R_FlatLightStyle(style: LightStyle, peak: boolean): number {
+  let total = 0;
+  let highest = 0; // 'a'
+  for (let i = 0; i < style.length; i++) {
+    const value = style.map.charCodeAt(i) - 97;
+    total += value;
+    if (value > highest) highest = value;
+  }
+
+  return peak ? highest : Math.trunc(total / style.length);
+}
+
 export function R_AnimateLight(
   cl: { time: number },
   cl_lightstyle: readonly LightStyle[],
 ): void {
   // light animations
   // 'm' is normal light, 'a' is no light, 'z' is double bright
-  const i = (cl.time * 10) | 0;
+  let f = cl.time * 10;
+  const i = Math.floor(f);
+  f -= i;
+  if (!r_lerplightstyles.value) f = 0;
+
+  // Ironwail also fills a float array for its GPU lightmaps; here the
+  // lightmaps are built on the CPU from d_lightstylevalue alone
   for (let j = 0; j < MAX_LIGHTSTYLES; j++) {
-    if (!cl_lightstyle[j] || !cl_lightstyle[j].length) {
+    const style = cl_lightstyle[j];
+    if (!style || !style.length) {
       d_lightstylevalue[j] = 256;
       continue;
     }
 
-    const k_index = i % cl_lightstyle[j].length;
-    let k = cl_lightstyle[j].map.charCodeAt(k_index) - 97; // 'a' = 97
-    k = k * 22;
-    d_lightstylevalue[j] = k;
+    // johnfitz -- r_flatlightstyles
+    let k: number;
+    let n: number;
+    if (r_flatlightstyles.value === 2) {
+      k = n = R_FlatLightStyle(style, true);
+    } else if (r_flatlightstyles.value === 1 || !r_dynamic.value) {
+      k = n = R_FlatLightStyle(style, false);
+    } else {
+      const index = i % style.length;
+      const next = index + 1 === style.length ? 0 : index + 1;
+      k = style.map.charCodeAt(index) - 97; // 'a' = 97
+      n = style.map.charCodeAt(next) - 97;
+    }
+
+    // only interpolate abrupt changes if r_lerplightstyles >= 2
+    if (
+      r_lerplightstyles.value < 2 && Math.abs(n - k) >= ABRUPT_LIGHTSTYLE_STEP
+    ) {
+      n = k;
+    }
+
+    // the Int32Array truncates, as C's (int)
+    d_lightstylevalue[j] = k * 22 + (n - k) * 22 * f;
   }
 }
 
