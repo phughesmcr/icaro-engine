@@ -227,6 +227,7 @@ Deno.test("inline brush models receive dynamic light marks", () => {
       children: [],
       parent: { remove() {} },
       position: { set() {} },
+      scale: { setScalar() {} },
       quaternion: { identity() {}, setFromEuler() {} },
     };
     const model = {
@@ -243,6 +244,7 @@ Deno.test("inline brush models receive dynamic light marks", () => {
       origin: new Float32Array(3),
       angles: new Float32Array(3),
       frame: 0,
+      scale: 16, // ENTSCALE_DEFAULT
       model: model,
       _brushGroup: brushGroup,
       _brushGroupFrame: 0,
