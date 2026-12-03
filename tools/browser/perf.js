@@ -22,18 +22,29 @@
 //   PERF_GPU_SAMPLES=50         GPU values the GPU pass stops at (default 50,
 //                               after at most 8 passes over the path)
 //   PERF_OUT=path.json          output file (default: out/perf-<time>.json)
+//   PERF_DEVICE=android         Chrome on a phone over USB (android.js): one
+//                               profile, "device", with no throttle or
+//                               emulation; PERF_PROFILES is ignored, PERF_DPR
+//                               sets ?dpr= (default: the page's own)
+//   PERF_UNCAPPED=0             device mode: skip the vid_vsync 0 pass
+//   PERF_SUSTAIN=300            instead of the paths: that many seconds of
+//                               combat on PERF_SUSTAIN_MAP (default lqdm4) as
+//                               a player has it (vsync, default host_maxfps),
+//                               in 10 s buckets, with the phone's thermals
 
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { cpus, platform, release } from "node:os";
 import { dirname, resolve } from "node:path";
 
+import { androidInfo, androidThermals, connectAndroid } from "./android.js";
 import {
   closePage,
   launchBrowser,
   loadDemo,
   loadMap,
   openPage,
+  ORIGIN,
   requireLibreQuake,
   ROOT,
   SERVER,
@@ -99,8 +110,24 @@ const PROFILES = {
     cpuThrottle: 4,
   },
 };
-const PROFILE_NAMES = list(process.env.PERF_PROFILES, "high-end,low-end");
+const DEVICE = process.env.PERF_DEVICE ?? null;
+if (DEVICE !== null) check("PERF_DEVICE", [DEVICE], ["android"]);
+// A real phone: its own viewport, pixel ratio and CPU
+if (DEVICE !== null) {
+  PROFILES.device = {
+    context: null,
+    dpr: process.env.PERF_DPR ?? null,
+    cpuThrottle: 1,
+  };
+}
+const PROFILE_NAMES = DEVICE !== null ?
+  ["device"] :
+  list(process.env.PERF_PROFILES, "high-end,low-end");
 check("PERF_PROFILES", PROFILE_NAMES, Object.keys(PROFILES));
+const UNCAPPED = DEVICE !== null && process.env.PERF_UNCAPPED !== "0";
+const SUSTAIN = Number(process.env.PERF_SUSTAIN ?? 0);
+const SUSTAIN_MAP = process.env.PERF_SUSTAIN_MAP ?? "lqdm4";
+const BUCKET_S = 10;
 
 // Runs in the page: what is in the scene and what the last frame drew. The
 // census counts the whole scene graph and, separately, what three.js visits
@@ -294,6 +321,43 @@ function describe() {
   };
 }
 
+// Runs in the page: the engine's rendered frame count. renderer.info.frame
+// counts requestAnimationFrame callbacks, so it can't count the frames of the
+// vid_vsync 0 loop; the dev server's module can (not the production bundle).
+async function engineFrameCount() {
+  const m = await import("/src/render/r_state.ts");
+  return m.r_state.r_framecount;
+}
+
+/**
+ * The path with vid_vsync 0, whose frames don't wait for the display: what a
+ * frame costs on a device whose requestAnimationFrame can't be uncapped. Null
+ * on the production bundle. `run` runs one pass and returns spin's result.
+ */
+async function uncappedPass(page, cdp, run) {
+  if (SERVER.mode === "prod") return null;
+  const count = () => page.evaluate(engineFrameCount);
+  await page.evaluate(() => globalThis.icaro.cmd("vid_vsync 0"));
+  try {
+    const f0 = await count();
+    const m0 = await metrics(cdp);
+    const result = await run();
+    const m1 = await metrics(cdp);
+    const frames = await count() - f0;
+    const ms = (m1.Timestamp - m0.Timestamp) * 1000;
+    const per = (name) => round((m1[name] - m0[name]) * 1000 / frames, 3);
+    return {
+      frames,
+      meanMs: round(ms / frames, 3),
+      taskMs: per("TaskDuration"),
+      scriptMs: per("ScriptDuration"),
+      refreshes: result.stamps.length - 1,
+    };
+  } finally {
+    await page.evaluate(() => globalThis.icaro.cmd("vid_vsync 1"));
+  }
+}
+
 const round = (x, places = 2) => {
   const k = 10 ** places;
   return Math.round(x * k) / k;
@@ -310,7 +374,10 @@ function stats(stamps) {
     frames: ms.length,
     medianMs: round(at(0.5)),
     p95Ms: round(at(0.95)),
+    p99Ms: round(at(0.99)),
     worstMs: round(sorted[sorted.length - 1]),
+    // frames that took over 1.5 medians: with vsync, missed refreshes
+    slowFrames: ms.filter((t) => t > 1.5 * at(0.5)).length,
     meanMs: round(mean),
     fps: round(1000 / mean),
   };
@@ -414,6 +481,35 @@ function mean(samples) {
   return out;
 }
 
+/** The page's query: the phone keeps its pixel ratio unless told. */
+function queryFor(profile, renderer) {
+  let query = `renderer=${renderer}`;
+  if (profile.dpr !== null) query += `&dpr=${profile.dpr}`;
+  // the default context can't block service workers, and sw.js would fill the
+  // phone's storage and answer later loads from its cache
+  if (DEVICE !== null) query += "&sw=off";
+  return query;
+}
+
+/** The game is played in landscape; a portrait run would measure less. */
+async function requireLandscape(page) {
+  const landscape = await page.evaluate(() => innerWidth > innerHeight);
+  if (DEVICE !== null && !landscape) {
+    throw new Error("turn the phone to landscape (auto-rotate on)");
+  }
+}
+
+/** Closes a run's page; on the phone, clears what its origin stored first. */
+async function endPage(page, cdp, problems) {
+  if (DEVICE !== null) {
+    await cdp.send("Storage.clearDataForOrigin", {
+      origin: ORIGIN,
+      storageTypes: "all",
+    }).catch((e) => console.warn(`storage not cleared: ${e.message}`));
+  }
+  await closePage(page, problems);
+}
+
 /**
  * One run: a fresh page (and so a fresh renderer) on `renderer`, loaded under
  * the profile's CPU throttle, then these passes over the same path:
@@ -450,12 +546,14 @@ async function runOne(context, profile, renderer, path) {
     );
   };
   page.on("requestfinished", onFinished);
-  const query = `renderer=${renderer}&dpr=${profile.dpr}`;
+  const query = queryFor(profile, renderer);
   const loaded = path.kind === "demo" ?
     await loadDemo(page, query) :
     await loadMap(page, `map=${path.map}&${query}`, path.map);
   page.off("requestfinished", onFinished);
   await Promise.all(sizes);
+  await requireLandscape(page);
+  const thermals = DEVICE !== null ? androidThermals() : null;
   // Invulnerable and unseen, so the spin at the spawn point is the same
   // every run; frames uncapped (requestAnimationFrame is unthrottled by the
   // browser flags; host_maxfps 0 is QuakeSpasm's no cap)
@@ -551,7 +649,10 @@ async function runOne(context, profile, renderer, path) {
   const traced = await tracedGc(cdp, () => pass(CENSUS_EVERY));
   const heapAfterRun = await heapAfterGc(cdp);
   const info = await page.evaluate(describe);
-  await closePage(page, problems);
+  const uncapped = UNCAPPED && path.kind !== "demo" ?
+    await uncappedPass(page, cdp, () => pass(0)) :
+    null;
+  await endPage(page, cdp, problems);
 
   const frames = run.stamps.length - 1;
   const perFrame = (name) => round((m1[name] - m0[name]) * 1000 / frames, 3);
@@ -594,6 +695,7 @@ async function runOne(context, profile, renderer, path) {
     ...(process.env.PERF_STAMPS === "1" ?
       { frameMs: run.stamps.slice(1).map((t, i) => round(t - run.stamps[i])) } :
       {}),
+    ...(DEVICE !== null ? { uncapped, thermals } : {}),
     census: censusStart,
     censusMean: mean(samples),
     censusPeak: peak(samples),
@@ -602,12 +704,78 @@ async function runOne(context, profile, renderer, path) {
   };
 }
 
-async function runProfile(browser, name) {
+/**
+ * SUSTAIN seconds of combat on SUSTAIN_MAP, as a player has it, in BUCKET_S
+ * buckets: frame times, GPU time and (on a phone) thermals, for throttling.
+ */
+async function runSustain(context, profile, renderer) {
+  const problems = [];
+  const page = await openPage(context, problems);
+  const cdp = await context.newCDPSession(page);
+  const before = DEVICE !== null ? androidThermals() : null;
+  await loadMap(
+    page,
+    `map=${SUSTAIN_MAP}&${queryFor(profile, renderer)}`,
+    SUSTAIN_MAP,
+  );
+  await requireLandscape(page);
+  const cmd = (c) => page.evaluate((c) => globalThis.icaro.cmd(c), c);
+  for (const c of ["god", "notarget", "host_maxfps 250", "r_gputime 1"]) {
+    await cmd(c);
+  }
+  const yaw0 = await page.evaluate(() => globalThis.cl.viewangles[1]);
+  for (const c of ["impulse 9", "impulse 7", "+attack"]) await cmd(c);
+  const buckets = [];
+  const start = Date.now();
+  while (Date.now() - start < SUSTAIN * 1000) {
+    await cmd("impulse 9"); // more rockets
+    const at = (Date.now() - start) / 1000;
+    // one revolution per bucket at 60 Hz
+    const run = await page.evaluate(spin, {
+      frames: BUCKET_S * 60,
+      yaw0,
+      sampleEvery: 0,
+      gpu: true,
+    });
+    const bucket = {
+      atSeconds: Math.round(at),
+      ...stats(run.stamps),
+      gpuMs: gpuStats({ ...run, passes: 1 })?.medianMs ?? null,
+      thermals: DEVICE !== null ? androidThermals() : null,
+    };
+    buckets.push(bucket);
+    console.log(
+      `${String(bucket.atSeconds).padStart(4)} s  median ${bucket.medianMs} ` +
+        `ms  p95 ${bucket.p95Ms} ms  slow ${bucket.slowFrames}  gpu ` +
+        `${bucket.gpuMs} ms  thermal ${bucket.thermals?.status}  skin ` +
+        `${bucket.thermals?.celsius.SKIN}  battery ${bucket.thermals?.batteryC}`,
+    );
+  }
+  await cmd("-attack");
+  const info = await page.evaluate(describe);
+  await endPage(page, cdp, problems);
+  return { map: SUSTAIN_MAP, before, buckets, ...info, problems };
+}
+
+async function runProfile(browser, name, deviceContext) {
   const profile = PROFILES[name];
-  const context = await browser.newContext({
+  const context = deviceContext ?? await browser.newContext({
     ...profile.context,
     serviceWorkers: "block",
   });
+  if (SUSTAIN > 0) {
+    const results = [];
+    for (const renderer of RENDERERS) {
+      results.push({
+        profile: name,
+        renderer,
+        path: "sustain",
+        ...await runSustain(context, profile, renderer),
+      });
+    }
+    if (deviceContext === null) await context.close();
+    return results;
+  }
   const results = [];
   const paths = [];
   for (const kind of PATHS) {
@@ -638,13 +806,16 @@ async function runProfile(browser, name) {
           `(${result.drawingBuffer.join("x")}, ${result.drawCalls} draws, ` +
           `${result.census.visibleBatchedMeshes}/${result.census.batchedMeshes}` +
           ` batches)` +
+          (DEVICE === null ? "" : `  gpu ${result.gpu?.medianMs ?? "-"} ms  ` +
+            `slow ${result.slowFrames}  uncapped ` +
+            `${result.uncapped?.meanMs ?? "-"} ms`) +
           (result.problems.length > 0 ?
             `  PROBLEMS: ${result.problems.length}` :
             ""),
       );
     }
   }
-  await context.close();
+  if (deviceContext === null) await context.close();
   return results;
 }
 
@@ -652,18 +823,38 @@ requireLibreQuake();
 const stopServer = await startServer({ production: MODE === "prod" });
 // Uncapped requestAnimationFrame: without these, headless Chromium paces
 // frames to 60 Hz and a fast frame reads as 16.7 ms
-const browser = await launchBrowser({
-  headless: process.env.HEADED !== "1",
-  extraArgs: ["--disable-gpu-vsync", "--disable-frame-rate-limit"],
-});
+// A phone's Chrome takes no flags: its frames stay paced by the display
+let device = null;
+let browser;
+try {
+  if (DEVICE !== null) {
+    device = await connectAndroid(ORIGIN);
+    browser = device.browser;
+  } else {
+    browser = await launchBrowser({
+      headless: process.env.HEADED !== "1",
+      extraArgs: ["--disable-gpu-vsync", "--disable-frame-rate-limit"],
+    });
+  }
+} catch (e) {
+  stopServer();
+  throw e;
+}
 const startedAt = new Date().toISOString();
 const results = [];
+const phone = device !== null ?
+  { ...androidInfo(), thermalsBefore: androidThermals() } :
+  null;
 try {
   for (const name of PROFILE_NAMES) {
-    results.push(...await runProfile(browser, name));
+    results.push(
+      ...await runProfile(browser, name, device?.context ?? null),
+    );
   }
+  if (phone !== null) phone.thermalsAfter = androidThermals();
 } finally {
-  await browser.close().catch(() => {});
+  if (device !== null) await device.close();
+  else await browser.close().catch(() => {});
   stopServer();
 }
 
@@ -677,6 +868,7 @@ const report = {
     cpu: cpus()[0]?.model ?? null,
     cores: cpus().length,
   },
+  ...(phone !== null ? { device: phone } : {}),
   server: {
     mode: SERVER.mode,
     buildMs: SERVER.buildMs,
@@ -696,7 +888,8 @@ const report = {
         "once to warm up, once timed",
     },
     frameTime: "interval between consecutive requestAnimationFrame " +
-      "timestamps with vsync and the frame-rate limit off and host_maxfps 0: " +
+      "timestamps with host_maxfps 0 and, except on a device, vsync and the " +
+      "frame-rate limit off: " +
       "wall-clock time per frame, CPU and GPU (a GPU-bound frame holds the " +
       "next one back); GPU time on its own is in gpu",
     gpu: "a pass of the same path with r_gputime 1, after the timed one " +
@@ -732,6 +925,12 @@ const report = {
     lowEnd: "approximation only: CDP CPU throttle 4x on the page's main " +
       "thread, DPR 1, 915x412 mobile viewport with touch; the GPU is this " +
       "machine's and is not throttled",
+    device: DEVICE === null ? null : 'the profile "device" is a real ' +
+      "phone's Chrome over USB: no CPU throttle or viewport emulation, and " +
+      "frames stay paced by the display, so frame times show missed " +
+      "refreshes (slowFrames) and main.* and gpu show cost. uncapped is the " +
+      "path again with vid_vsync 0: time per engine frame (r_framecount), " +
+      "dev server only. thermals are read after each load",
   },
   profiles: Object.fromEntries(
     PROFILE_NAMES.map((name) => [name, PROFILES[name]]),

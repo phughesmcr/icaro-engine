@@ -248,9 +248,62 @@ Environment variables (comma-separated where plural):
 | `PERF_STAMPS`                                   | off                    | `1` adds `frameMs` to each result                   |
 | `PERF_GPU`                                      | on                     | `0` skips the GPU pass (`gpu` is `null`)            |
 | `PERF_OUT`                                      | `out/perf-<time>.json` | Output file                                         |
+| `PERF_DEVICE`                                   | none                   | `android`: a phone over USB (see below)             |
+| `PERF_UNCAPPED`                                 | on                     | Device mode: `0` skips the `vid_vsync 0` pass       |
+| `PERF_SUSTAIN`                                  | off                    | Seconds of sustained combat, instead of the paths   |
+| `PERF_SUSTAIN_MAP`                              | `lqdm4`                | Its map                                             |
 | `HEADED`, `CHANNEL`, `SWIFTSHADER`, `ICARO_URL` | as for the smoke test  |                                                     |
 
 Flag: `--prod`, the same as `PERF_MODE=prod` (`deno task perf --prod`).
+
+### A real phone: `PERF_DEVICE=android`
+
+The same passes in Chrome on an Android phone attached over USB. Setup:
+
+1. On the phone, enable Developer options and USB debugging, and accept this
+   computer's key (`adb devices` lists it as `device`). `adb` is `$ADB`, else
+   the Android SDK's `platform-tools`, else `adb` on the `PATH`; with several
+   devices set `ANDROID_SERIAL`.
+2. Unlock it, open Chrome and keep it in front, in landscape (auto-rotate on).
+3. Keep the screen on for the whole run: a sleeping phone draws no frames and a
+   pass never ends. `adb shell svc power stayon true` does it while it is
+   plugged in; set it back afterwards (`stayon false`, or your own setting).
+   Leave the phone alone while it measures.
+
+```bash
+PERF_DEVICE=android deno task perf
+```
+
+```bash
+PERF_DEVICE=android deno task perf --prod
+```
+
+The harness opens the dev server to the phone with `adb reverse` (same
+`127.0.0.1` port, so the page is a secure context), reaches Chrome with
+`adb forward tcp:<port> localabstract:chrome_devtools_remote`, and connects with
+Playwright's `chromium.connectOverCDP`. It opens its own tabs in your Chrome
+profile, closes only those, clears its origin's storage and adds `sw=off`.
+
+How it differs from the desktop run:
+
+- One profile, `device`: no CPU throttle and no viewport or pixel-ratio
+  emulation. `PERF_PROFILES` is ignored; `PERF_DPR` sets `?dpr=` (a number or
+  `native`) instead of the page's own ratio (capped at 2 on a phone).
+- Chrome can't be launched with flags, so frames stay paced by the display:
+  `medianMs` is the refresh interval while the phone keeps up, and `slowFrames`
+  counts the frames over 1.5 medians. Compare cost with `main.taskMs`,
+  `main.scriptMs`, `gpu` and `uncapped`.
+- `uncapped` (spin and combat, dev server only) runs the path again with
+  `vid_vsync 0`: `meanMs`, `taskMs` and `scriptMs` per engine frame, counted by
+  `r_framecount`; `refreshes` is how many display refreshes passed meanwhile.
+- `thermals` (after each load) and the report's `device.thermalsBefore` and
+  `thermalsAfter` hold Android's thermal status, the HAL's temperatures and the
+  battery's. `device` names the model, SoC, Android version and screen.
+- Chrome on Android may not expose a GPU timer to WebGL2: `gpu` is then `null`.
+
+`PERF_SUSTAIN=300` replaces the paths with five minutes of combat on `lqdm4` as
+a player has it (vsync, default `host_maxfps`), reporting frame times, GPU time
+and thermals every 10 s of 600 frames, to see thermal throttling.
 
 **Heavy map:** `lqdm4`, picked from a survey of all 56 LibreQuake maps
 (`PERF_PROFILES=high-end PERF_RENDERERS=webgpu PERF_FRAMES=120`, every map in
