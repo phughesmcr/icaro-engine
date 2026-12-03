@@ -363,9 +363,12 @@ STORAGE_RegisterPort({ configKey: Host_ConfigKey });
 
 /**
  * The stored text exec runs for name, or null for the game's own file. The
- * directories are tried as C searches them: a stored one first, then, if file
- * is true, the game's file when it is that directory's. A loose file has no
- * directory here (path_id 0), so a stored one beats it.
+ * directories are tried first searched first, as in C: in each, the stored
+ * text, then, if file is true, the game's file when it is that directory's.
+ * Deviation from QuakeSpasm, which searches a directory's paks before its
+ * loose files: a stored text beats a pak's file of the same directory, as
+ * Ironwail's ironwail.cfg does. A loose file has no directory here (path_id
+ * 0), so a stored one beats it.
  */
 function Host_StoredFile(
   name: string,
