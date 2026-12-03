@@ -91,9 +91,11 @@ Parts of phases 2 and 3 are built too (status checked against the code at `dev`
   (`$ICARO_DATA`, else `~/.quake/`; `server/data_dir.js`). They belong to the
   process, not to `start`, because content mounts before `Host_Init`, which runs
   once; to change content, restart the server.
-  - `-base id1|rerelease|librequake`: as the browser's `?base=`. `id1` mounts
-    `<data>/id1/pak*.pak`, with game directories in `<data>/`. The other two
-    keep them in `<data>/<base>/` (`rerelease/id1/`, `librequake/id1/`).
+  - `-base id1|rerelease|librequake|icaro`: as the browser's `?base=`. `id1`
+    mounts `<data>/id1/pak*.pak`, with game directories in `<data>/`. The others
+    keep them in `<data>/<base>/` (`rerelease/id1/`, `librequake/id1/`,
+    `icaro/id1/`). `icaro` is Icaro's own base, which `deno task base-build`
+    writes there: two rooms, `start` and `next`, with no monsters or weapons.
   - `-rogue`, `-hipnotic`, `-quoth` and `-game <name>` (repeatable): common.c's
     game directories under the base, with their mission-pack flags. The mission
     packs are id's, so they need `-base id1` or `rerelease`.

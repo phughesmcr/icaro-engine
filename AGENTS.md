@@ -180,13 +180,13 @@ QuakeWorld-style client prediction.
   `ICARO_DATA=/mnt/c/Users/<you>/.quake` to share Windows' copy). It is laid out
   as a Quake install: `librequake/id1/`, `id1/` (id's paks, any case),
   `hipnotic/`, `rogue/`, `quoth/`, `ad/`, `rerelease/{id1,mg1,...}/`, and
-  `icaro/id1/pak0.pak`, Icaro's own base pak (`deno task base-build`; nothing
-  loads it yet). `server/data_dir.js` resolves it (the one module servers,
-  tools, tests and benches import, via `GD_DATA_DIR` in `server/game_data.js`;
-  no `three`); there is no fallback to `static/`. It needs
-  `--allow-env=ICARO_DATA,HOME,
-  USERPROFILE` and read access to the folder
-  (the tasks in `deno.json` have both; `deno task` can't expand
+  `icaro/id1/pak0.pak`, Icaro's own base pak (`deno task base-build`;
+  `GD_BASE_PAK` in `server/game_data.js`). `server/data_dir.js` resolves it (the
+  one module servers, tools, tests and benches import, via `GD_DATA_DIR` in
+  `server/game_data.js`; no `three`); there is no fallback to `static/`. It
+  needs `--allow-env=ICARO_DATA,HOME,
+  USERPROFILE` and read access to the
+  folder (the tasks in `deno.json` have both; `deno task` can't expand
   `${VAR:-default}`, so they use unscoped `--allow-read`). Rooms get
   `ICARO_DATA` from `room_process_manager.ts`; CI sets it to
   `$RUNNER_TEMP/icaro-data` and the Docker image to `/app/data`.
@@ -194,7 +194,10 @@ QuakeWorld-style client prediction.
   don't change). `vite.config.ts` (`icaroGameDataPlugin`, dev and preview
   servers only) answers them from the data folder with Range support:
   `pak<N>.pak` and loose files from `id1/`, `<game>/...` from `<game>/`. Repo
-  assets in `static/` (icons, splash, vendor) are served as before.
+  assets in `static/` (icons, splash, vendor) are served as before. The one
+  exception is `/static/icaro/id1/pak0.pak`, which the dev server builds from
+  `base/` in memory (rebuilt when `base/` changes; no `progs.dat`, so no map,
+  without a QuakeC compiler); the preview server serves the data folder's copy.
 - LibreQuake is the default content (fetched via `deno task fetch-data` for
   tests/servers, downloaded behind `src/intro.ts` on first browser run).
 - Icaro's own base pak is built from the sources in `base/` (its name `icaro` is
@@ -209,8 +212,10 @@ QuakeWorld-style client prediction.
   `pak1.pak`, `hipnotic`, `rogue`, `rerelease`, `id1`, `mg1`, `mg3`, `dopa`,
   `ctf`), or `static/music/`. CI fails if any `.pak` is tracked. `.gitignore`
   keeps the `static/<game>` entries so a stray copy can't be committed.
-- Client flags: `?base=librequake|id1|rerelease`, `?game=<dir>` (`rogue`,
-  `hipnotic`, `quoth` or any name `COM_GameDirIsValid` accepts). Server flags:
+- Client flags: `?base=librequake|id1|rerelease|icaro`, `?game=<dir>` (`rogue`,
+  `hipnotic`, `quoth` or any name `COM_GameDirIsValid` accepts). `client-build`
+  ships no Icaro pak yet, so `?base=icaro` works from a dev or preview server.
+  Tests mount the base with `TD_MountBase` (`tests/test_data.js`). Server flags:
   `-hipnotic`, `-rogue`, `-quoth`, `-game <dir>`.
 
 ## Git workflow

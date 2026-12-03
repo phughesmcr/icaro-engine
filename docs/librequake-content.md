@@ -32,8 +32,12 @@ caches no pak: LibreQuake and a player's own data live in the browser's storage.
 
 What a launch starts (`Intro_Want`):
 
-1. `?base=` in the URL: `librequake`, `rerelease`, or `id1` for id's data that
-   the player has stored (Options, Game data).
+1. `?base=` in the URL: `librequake`, `rerelease`, `id1` for id's data that the
+   player has stored (Options, Game data), or `icaro` for Icaro's own base
+   ([base-content.md](base-content.md): a pak the dev server builds from
+   `base/`; the built client doesn't ship it yet). `icaro` downloads nothing
+   from the intro page, which asks for a Play click until one has been made on
+   this device.
 2. Otherwise `?game=` means id's data: mission packs and add-ons need it.
    `?room=` and `?map=` mean LibreQuake: lobby rooms run its maps, and agent
    links such as `?map=lq_e1m1` name its maps.

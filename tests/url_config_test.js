@@ -171,6 +171,11 @@ Deno.test("URLCfg_BaseDirs", () => {
     "lq",
   );
   assertEqual(URLCfg_BaseDirs("rerelease").basedir, "static/rerelease", "rr");
+  assertEqual(
+    URLCfg_BaseDirs("icaro"),
+    { basedir: "static/icaro", id1dir: "static/icaro/id1", message: null },
+    "Icaro's base",
+  );
   const bad = URLCfg_BaseDirs("../x");
   assert(bad.basedir === "static" && bad.message !== null, "unknown base");
   assert(URLCfg_BaseDirs("constructor").message !== null, "prototype name");

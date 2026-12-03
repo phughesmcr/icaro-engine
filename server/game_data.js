@@ -7,6 +7,9 @@
 // packs, the rerelease) is chosen with -pak, -game, ?base= or the Game data
 // panel, as before, and nothing here changes how it loads.
 //
+// Icaro's own base is named here too (GD_BASE_PAK); nothing runs on it unless
+// it asks.
+//
 // The data is LibreQuake (docs/librequake-content.md), the full release
 // pinned in src/librequake.ts: its id1 paks and loose maps, unpacked into
 // <data>/librequake/id1/ by `deno task fetch-data`, where <data> is the game
@@ -56,6 +59,25 @@ export const GD_ID1_DIR = GD_PAK_PATH.slice(
  * file system path ending in a slash.
  */
 export const GD_BASE_DIR = GD_DATA_DIR + "librequake/";
+
+/**
+ * Icaro's own base (docs/base-content.md), built from base/ by
+ * `deno task base-build`: its basedir (not GD_BASE_DIR, which is LibreQuake's
+ * basedir in common.c's sense). tools/base/build.js owns the layout
+ * (BASE_PAK_PATH); it is not imported because the room image has no tools/, and
+ * tests/base_wiring_test.js checks that the two agree.
+ */
+export const GD_ICARO_DIR = GD_DATA_DIR + "icaro/";
+
+/** The base's one pak, headless_init's and the servers' -pak */
+export const GD_BASE_PAK = GD_ICARO_DIR + "id1/pak0.pak";
+
+/**
+ * The base's maps by role (see GD_MAPS): it has no level with monsters.
+ * - hub: the start map.
+ * - next: the map that start's exit leads to.
+ */
+export const GD_BASE_MAPS = Object.freeze({ hub: "start", next: "next" });
 
 /**
  * Maps by role, for code that needs a level of some kind rather than a
