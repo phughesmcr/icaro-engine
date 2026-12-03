@@ -40,7 +40,7 @@ import {
   CSHIFT_POWERUP,
   NUM_CSHIFTS,
 } from "./client.ts";
-import { cl_forwardspeed } from "./cl_shared.ts";
+import { cl_forwardspeed, lookspring } from "./cl_shared.ts";
 import { Fog_FillFrame } from "../gl_fog.ts";
 import { con_state } from "../con_state.ts";
 import { scr_viewsize } from "./scr_state.ts";
@@ -347,11 +347,13 @@ export function V_StopPitchDrift() {
 /**
  * Moves the client pitch angle towards cl.idealpitch sent by the server.
  *
- * If the user is adjusting pitch manually, either with lookup/lookdown,
- * mlook and mouse, or klook and keyboard, pitch drifting is constantly stopped.
+ * If the user is adjusting pitch manually, either with lookup/lookdown or
+ * klook and keyboard, pitch drifting is constantly stopped. With mlook or
+ * freelook, mouse motion stops it.
  *
  * Drifting is enabled when the center view key is hit, mlook is released and
- * lookspring is non 0, or when
+ * lookspring is non 0, or when the player has run forward for v_centermove
+ * seconds with lookspring non 0
  */
 function V_DriftPitch() {
   if (host_state.noclip_anglehack || !cl.onground || cls.demoplayback) {
@@ -368,7 +370,9 @@ function V_DriftPitch() {
       cl.driftmove += host_timing.host_frametime;
     }
 
-    if (cl.driftmove > v_centermove.value) {
+    // Ironwail: only with lookspring, since freelook stops the drift only
+    // while the mouse moves
+    if (cl.driftmove > v_centermove.value && lookspring.value) {
       V_StartPitchDrift();
     }
 

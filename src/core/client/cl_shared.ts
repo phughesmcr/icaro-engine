@@ -10,6 +10,8 @@ import { URL_SAFE } from "../../platform/trust.ts";
 
 /** cl_main.c cl_shownet: 0, 1 or 2 */
 export const cl_shownet = new cvar_t("cl_shownet", "0");
+/** Ironwail cl_main.c freelook: the mouse looks without +mlook */
+export const freelook = new cvar_t("freelook", "1", true);
 /** cl_main.c lookspring */
 export const lookspring = new cvar_t("lookspring", "0", true, false, URL_SAFE);
 /** cl_main.c lookstrafe */

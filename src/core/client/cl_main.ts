@@ -95,7 +95,7 @@ import {
 import { cl_particles } from "./cl_frame.ts";
 import { cl_state } from "./cl_state.ts";
 import { game_client_state } from "../game_client.ts";
-import { cl_shownet, lookspring, lookstrafe } from "./cl_shared.ts";
+import { cl_shownet, freelook, lookspring, lookstrafe } from "./cl_shared.ts";
 import {
   Host_ClearMemory,
   Host_Error,
@@ -106,6 +106,7 @@ import {
   SCR_BeginLoadingPlaque,
   SCR_CenterPrint,
   SCR_EndLoadingPlaque,
+  SCR_UpdateZoom,
 } from "./gl_screen.ts";
 import { S_StopAllSounds } from "../snd_dma.ts";
 import { key_menu } from "../keys.ts";
@@ -207,6 +208,8 @@ export function CL_ClearState() {
   cl.mtime[1] = 0;
   cl.time = 0;
   cl.oldtime = 0;
+  cl.zoom = 0;
+  cl.zoomdir = 0;
   cl.last_received_message = 0;
   cl.model_precache.fill(null);
   cl.sound_precache.fill(null);
@@ -1232,6 +1235,8 @@ export function CL_RelinkEntities() {
       frac * (cl.mvelocity[0][i] - cl.mvelocity[1][i]);
   }
 
+  SCR_UpdateZoom(); // Ironwail
+
   if (cls.demoplayback) {
     // interpolate the angles
     for (let j = 0; j < 3; j++) {
@@ -1578,6 +1583,7 @@ export function CL_Init() {
   Cvar_RegisterVariable(cl_alwaysrun); // QuakeSpasm
   Cvar_RegisterVariable(cl_shownet);
   Cvar_RegisterVariable(cl_nolerp);
+  Cvar_RegisterVariable(freelook); // Ironwail
   Cvar_RegisterVariable(lookspring);
   Cvar_RegisterVariable(lookstrafe);
   Cvar_RegisterVariable(sensitivity);
@@ -1652,9 +1658,10 @@ import { key_state } from "../key_state.ts";
 
 // cl_main.c's cvars, defined in cl_shared.ts so the client's lower modules
 // needn't import this one
-export { cl_shownet, lookspring, lookstrafe };
+export { cl_shownet, freelook, lookspring, lookstrafe };
 
 INPUT_RegisterPort({
+  freelook,
   lookstrafe,
   m_forward,
   m_pitch,

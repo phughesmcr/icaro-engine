@@ -106,6 +106,7 @@ const Con_Printf = (...args: Parameters<typeof input_port.conPrintf>): void =>
   input_port.conPrintf(...args);
 const CL_ClampPitch = () => input_port.clClampPitch();
 const V_StopPitchDrift = () => input_port.vStopPitchDrift();
+const SCR_FovScale = () => input_port.scrFovScale();
 const Host_AutoSave = () => input_port.hostAutoSave();
 const Host_AutosaveVisible = () => input_port.hostAutosaveVisible();
 // The menu maps x, y on a w x h surface to its 320x200 space, so the size
@@ -162,6 +163,11 @@ const cl_yawspeed = {
 const in_mlook = {
   get state() {
     return input_port.in_mlook.state;
+  },
+};
+const freelook = {
+  get value() {
+    return input_port.freelook.value;
   },
 };
 const in_strafe = {
@@ -2068,8 +2074,10 @@ export function IN_MouseMove(): { mx: number; my: number } {
   old_mouse_x = currentMx;
   old_mouse_y = currentMy;
 
-  mouse_x *= sensitivity.value;
-  mouse_y *= sensitivity.value;
+  // Ironwail in_sdl.c IN_MouseMove: slower while zoomed
+  const sens = sensitivity.value * SCR_FovScale();
+  mouse_x *= sens;
+  mouse_y *= sens;
 
   _mouseMove.mx = mouse_x;
   _mouseMove.my = mouse_y;
@@ -2097,11 +2105,13 @@ export function IN_Move(cmd: MoveCmd | null | undefined): void {
     const touchLook = Touch_GetLookDelta();
 
     if ((touchLook.yaw !== 0 || touchLook.pitch !== 0) && cl !== null) {
-      cl.viewangles[YAW] += touchLook.yaw;
+      // Slower while zoomed, as Ironwail scales mouse and gyro look
+      // (IN_FovScale); sticks aren't scaled there either
+      const fovscale = SCR_FovScale();
+      cl.viewangles[YAW] += touchLook.yaw * fovscale;
 
-      cl.viewangles[PITCH] += m_pitch.value < 0 ?
-        -touchLook.pitch :
-        touchLook.pitch;
+      cl.viewangles[PITCH] +=
+        (m_pitch.value < 0 ? -touchLook.pitch : touchLook.pitch) * fovscale;
       if (touchLook.pitch !== 0) V_StopPitchDrift();
       CL_ClampPitch();
     }
@@ -2125,17 +2135,21 @@ export function IN_Move(cmd: MoveCmd | null | undefined): void {
   }
 
   // add mouse X/Y movement to cmd (from in_win.c IN_MouseMove)
-  if ((in_strafe.state & 1) || (lookstrafe.value && (in_mlook.state & 1))) {
+  // Ironwail in_sdl.c: freelook looks without +mlook
+  const mlook = (in_mlook.state & 1) !== 0 || freelook.value !== 0;
+
+  if ((in_strafe.state & 1) || (lookstrafe.value && mlook)) {
     cmd.sidemove += m_side.value * mx;
   } else if (cl !== null) {
     cl.viewangles[YAW] -= m_yaw.value * mx;
   }
 
-  if (in_mlook.state & 1) {
+  // Ironwail: only motion stops the drift (id: every frame with +mlook)
+  if (mlook && (mx !== 0 || my !== 0)) {
     V_StopPitchDrift();
   }
 
-  if ((in_mlook.state & 1) && !(in_strafe.state & 1)) {
+  if (mlook && !(in_strafe.state & 1)) {
     if (cl !== null) cl.viewangles[PITCH] += m_pitch.value * my;
     CL_ClampPitch();
   } else {

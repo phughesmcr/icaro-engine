@@ -74,6 +74,7 @@ import { scr_state, scr_viewsize } from "./scr_state.ts";
 import { host_timing } from "../host_state.ts";
 import { con_state } from "../con_state.ts";
 import { key_state } from "../key_state.ts";
+import { INPUT_RegisterPort } from "../../platform/input_port.ts";
 
 export { scr_viewsize };
 
@@ -82,10 +83,25 @@ export { scr_viewsize };
 let scr_conlines = 0; // lines of console to display
 
 let oldfov = 0;
+let oldbasefov = 0;
 let oldscreensize = 0;
 let oldconscale = 0; // console canvas scale scr_con_current was last measured in
 
 const scr_fov = { name: "fov", string: "90", value: 90, flags: URL_SAFE };
+// Ironwail gl_screen.c: the +zoom fov (10 to 170) and how much of the way
+// there a second takes (0 or less: at once)
+const scr_zoomfov = {
+  name: "zoom_fov",
+  string: "30",
+  value: 30,
+  archive: true,
+};
+const scr_zoomspeed = {
+  name: "zoom_speed",
+  string: "8",
+  value: 8,
+  archive: true,
+};
 const scr_conspeed = {
   name: "scr_conspeed",
   string: "300",
@@ -443,6 +459,56 @@ function CalcFovX(fov_y: number, width: number, height: number) {
   return a;
 }
 
+/** Ironwail gl_screen.c SCR_ToggleZoom_f */
+function SCR_ToggleZoom_f() {
+  if (cl.zoomdir) {
+    cl.zoomdir = -cl.zoomdir;
+  } else {
+    cl.zoomdir = cl.zoom > 0.5 ? -1 : 1;
+  }
+}
+
+/** Ironwail gl_screen.c SCR_ZoomDown_f */
+function SCR_ZoomDown_f() {
+  cl.zoomdir = 1;
+}
+
+/** Ironwail gl_screen.c SCR_ZoomUp_f */
+function SCR_ZoomUp_f() {
+  cl.zoomdir = -1;
+}
+
+/** Ironwail gl_screen.c SCR_UpdateZoom, run by CL_RelinkEntities */
+export function SCR_UpdateZoom(): void {
+  const speed = scr_zoomspeed.value > 0 ? scr_zoomspeed.value : 1e6;
+  const delta = cl.zoomdir * speed * (cl.time - cl.oldtime);
+  if (!delta) return;
+  cl.zoom += delta;
+  if (cl.zoom >= 1) {
+    cl.zoom = 1;
+    cl.zoomdir = 0;
+  } else if (cl.zoom <= 0) {
+    cl.zoom = 0;
+    cl.zoomdir = 0;
+  }
+  _vid.recalc_refdef = true;
+}
+
+/** Ironwail SCR_CalcRefdef's r_refdef.basefov: fov, eased towards zoom_fov */
+function SCR_BaseFov(): number {
+  const zoom = cl.zoom * cl.zoom * (3 - 2 * cl.zoom); // smoothstep
+  return scr_fov.value + (scr_zoomfov.value - scr_fov.value) * zoom;
+}
+
+/** Ironwail in_sdl.c IN_FovScale: look speed while zoomed, 1 unzoomed */
+function SCR_FovScale(): number {
+  if (cl.zoom === 0) return 1;
+  return Math.tan(SCR_BaseFov() * Math.PI / 360) /
+    Math.tan(scr_fov.value * Math.PI / 360);
+}
+
+INPUT_RegisterPort({ scrFovScale: SCR_FovScale });
+
 /**
  * Must be called whenever vid changes
  * Internal use only (exported for tests)
@@ -469,6 +535,12 @@ export function SCR_CalcRefdef() {
   }
   if (scr_fov.value > 170) {
     Cvar_Set("fov", "170");
+  }
+  if (scr_zoomfov.value < 10) {
+    Cvar_Set("zoom_fov", "10");
+  }
+  if (scr_zoomfov.value > 170) {
+    Cvar_Set("zoom_fov", "170");
   }
 
   // intermission is always full screen
@@ -522,9 +594,10 @@ export function SCR_CalcRefdef() {
     _r_refdef.vrect.y = Math.floor((h - _r_refdef.vrect.height) / 2);
   }
 
-  // Hor+ FOV: lock vertical FOV to what fov cvar gives at 4:3,
-  // then expand horizontal FOV for the actual aspect ratio.
-  _r_refdef.fov_y = CalcFov(scr_fov.value, 4, 3);
+  // Hor+ FOV: lock vertical FOV to what the fov cvar (eased towards zoom_fov
+  // by +zoom) gives at 4:3, then expand horizontal FOV for the actual aspect
+  // ratio.
+  _r_refdef.fov_y = CalcFov(SCR_BaseFov(), 4, 3);
   _r_refdef.fov_x = CalcFovX(
     _r_refdef.fov_y,
     _r_refdef.vrect.width,
@@ -561,6 +634,8 @@ export function SCR_Init() {
   GL_ContextLoss_Init(vid_state.renderer); // web-only: context loss and restore
 
   Cvar_RegisterVariable(scr_fov);
+  Cvar_RegisterVariable(scr_zoomfov);
+  Cvar_RegisterVariable(scr_zoomspeed);
   Cvar_RegisterVariable(scr_viewsize);
   Cvar_RegisterVariable(scr_conspeed);
   Cvar_RegisterVariable(scr_showram);
@@ -587,6 +662,10 @@ export function SCR_Init() {
   // SERVER_OK: progs_dump cutscene.qc
   Cmd_AddCommand("sizeup", SCR_SizeUp_f, SERVER_OK);
   Cmd_AddCommand("sizedown", SCR_SizeDown_f, SERVER_OK);
+  // Ironwail. Not SERVER_OK: a remote server's stufftext can't zoom the view
+  Cmd_AddCommand("togglezoom", SCR_ToggleZoom_f);
+  Cmd_AddCommand("+zoom", SCR_ZoomDown_f);
+  Cmd_AddCommand("-zoom", SCR_ZoomUp_f);
 
   scr_net = Draw_PicFromWad("net");
   scr_turtle = Draw_PicFromWad("turtle");
@@ -1187,6 +1266,13 @@ export function SCR_UpdateScreen() {
   // determine size of refresh window
   if (oldfov !== scr_fov.value) {
     oldfov = scr_fov.value;
+    _vid.recalc_refdef = true;
+  }
+
+  // zoom_fov changed, or CL_ClearState dropped a zoom
+  const basefov = SCR_BaseFov();
+  if (oldbasefov !== basefov) {
+    oldbasefov = basefov;
     _vid.recalc_refdef = true;
   }
 
