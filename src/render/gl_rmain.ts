@@ -242,8 +242,6 @@ export const SKYSHIFT = 7;
 export const SKYSIZE = 1 << SKYSHIFT;
 export const SKYMASK = SKYSIZE - 1;
 
-export const BACKFACE_EPSILON = 0.01;
-
 export const VERTEXSIZE = 7; // x, y, z, s, t, lightmap_s, lightmap_t
 
 // plane types for fast side tests (canonical values in bspfile.js)

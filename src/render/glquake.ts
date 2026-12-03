@@ -13,7 +13,12 @@ import {
 import { gl_texfilter } from "../core/gl_texfilter_state.ts";
 import type { CvarDesc } from "../platform/vid_state.ts";
 import type { entity_t } from "../core/engine_defs.ts";
-import type { aliashdr_t, texture_t } from "../core/mod_types.ts";
+import type {
+  aliashdr_t,
+  glpoly_t,
+  msurface_t,
+  texture_t,
+} from "../core/mod_types.ts";
 import type { GpuTexture } from "../core/render_port.ts";
 import type { AliasMaterial } from "./gl_materials.ts";
 import type { AliasPoseTemplate, MD5Model } from "./gl_md5.ts";
@@ -71,6 +76,7 @@ declare module "../core/render_port.ts" {
     _brushGroup?: QuakeObject3D<THREE.Group> | null;
     _brushGroupFrame?: number;
     _brushAnimSurfaces?: BrushAnimSurface[] | null;
+    _brushSky?: BrushSky | null;
     // gl_entalpha.ts
     _entalphaApplied?: boolean;
   }
@@ -119,6 +125,35 @@ export interface BrushAnimSurface {
   lmTex: THREE.Texture | null;
 }
 
+/** A cached sky geometry (gl_rsurf.ts EmitSkyPolysQuake). */
+export interface SkyGeometryCache {
+  geometry: THREE.BufferGeometry;
+  vertexCount: number;
+}
+
+/**
+ * What gl_rsurf.ts R_DrawSkyChain reads of a sky surface, and what it caches
+ * on it: a world msurface_t, or a brush entity's face moved into world space.
+ */
+export interface SkySurface {
+  polys: glpoly_t | null;
+  texturechain: SkySurface | null;
+  _skyGeoCache?: SkyGeometryCache | null;
+  _skyGeoCache2?: SkyGeometryCache | null;
+  _skyMesh?: THREE.Mesh | null;
+  _skyMesh2?: THREE.Mesh | null;
+}
+
+/** gl_rsurf.ts R_DrawBrushSky: a brush entity's sky faces. */
+export interface BrushSky {
+  /** The model's surfaces and first surface the faces were taken from. */
+  surfaces: msurface_t[];
+  first: number;
+  faces: { source: msurface_t; world: SkySurface }[];
+  /** The origin and quaternion the world polys were last moved by. */
+  pose: Float64Array;
+}
+
 /** entity_t, with the renderer's cached fields (EntitySlots above). */
 export type RenderEntity = entity_t;
 
@@ -132,6 +167,9 @@ export const TEXTURE1_SGIS = 0x835F;
 export const VERTEXSIZE = 7;
 
 export const MAXLIGHTMAPS = 4;
+
+/** glquake.h */
+export const BACKFACE_EPSILON = 0.01;
 
 // TEXTURE MANAGEMENT
 
