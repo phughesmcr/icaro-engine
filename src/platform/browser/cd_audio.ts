@@ -2,14 +2,16 @@
 // Ported from: WinQuake/cd_audio.c -- CD audio playback
 // In browser port: uses Web Audio API (HTML5 Audio element) for music tracks
 // Also: QuakeSpasm/Ironwail bgmusic.c -- external music (music/trackNN.<ext>
-// for CD tracks, the music command and its music_* companions, and the
-// bgm_extmusic cvar). The browser decodes ogg, opus, mp3, flac and wav;
-// tracker modules (it, s3m, xm, mod, and umx containers) go through
-// libopenmpt (bgm_tracker.ts, snd_umx.ts).
+// for CD tracks, from a game directory's paks or its loose files, the music
+// command and its music_* companions, and the bgm_extmusic cvar). The
+// browser decodes ogg, opus, mp3, flac and wav; tracker modules (it, s3m, xm,
+// mod, and umx containers) go through libopenmpt (bgm_tracker.ts,
+// snd_umx.ts).
 
 import {
   audio_port,
   AUDIO_RegisterDriver,
+  type PakFileRead,
   type SoundCallbacks,
 } from "../audio_port.ts";
 import type { CvarDesc } from "../vid_state.ts";
@@ -43,8 +45,6 @@ const bgmvolume = {
 };
 
 // CD AUDIO STATE
-
-const MAXIMUM_TRACKS = 100;
 
 let playing = false;
 let wasPlaying = false;
@@ -82,9 +82,11 @@ let musicSource: MediaElementAudioSourceNode | null = null;
 let elementActive = false;
 // A tracker module playing through libopenmpt, or null
 let trackerPlayer: TrackerPlayer | null = null;
-// blob: URL of a WAV or MP2 taken out of a umx, revoked when the next
-// attempt starts
-let umxBlobURL: string | null = null;
+// blob: URL of a track read out of a pak, or of a WAV or MP2 taken out of a
+// umx, revoked when the next attempt starts
+let musicBlobURL: string | null = null;
+// The candidates that are pak entries, by their "pak:" name
+const pakFiles = new Map<string, PakFileRead>();
 
 // The unrouted element was paused because sound was blocked (tab hidden)
 let hiddenPaused = false;
@@ -278,12 +280,33 @@ function CDAudio_StoredOr(url: string): string {
 }
 
 /**
+ * Adds the candidates for one file of one game directory: its entry in the
+ * directory's paks, if there is one, then its loose file (or stored one), as
+ * common.c searches a directory's paks before its loose files.
+ */
+function CDAudio_AddCandidates(
+  urls: string[],
+  dir: string,
+  name: string,
+): void {
+  const path = MUSIC_DIRNAME + "/" + name;
+  const read = audio_port.gameDirPakFile(dir, path);
+  if (read !== null) {
+    const url = "pak:" + dir + "/" + path;
+    pakFiles.set(url, read);
+    urls.push(url);
+  }
+  urls.push(CDAudio_StoredOr(dir + "/" + path));
+}
+
+/**
  * Candidate URLs for a track's CD rip, as QuakeSpasm/Ironwail's BGM_PlayCDtrack
  * looks for music/trackNN.<ext>: game directories in search-path priority
  * (the mission pack's before id1's), and within a directory the extensions
  * in bgmusic.c order (ogg, opus, mp3, flac, wav, it, s3m, xm, mod, umx),
  * leaving out what this browser can't play. gamedirs lists the directories
- * highest priority first.
+ * highest priority first. A track in a directory's paks is a "pak:" candidate
+ * before the loose file of the same name; only those need no probing.
  */
 export function CDAudio_TrackURLs(
   track: number,
@@ -294,9 +317,7 @@ export function CDAudio_TrackURLs(
 
   for (const dir of gamedirs) {
     for (const ext of CDAudio_MusicExtensions()) {
-      urls.push(
-        CDAudio_StoredOr(dir + "/" + MUSIC_DIRNAME + "/" + name + "." + ext),
-      );
+      CDAudio_AddCandidates(urls, dir, name + "." + ext);
     }
   }
 
@@ -320,11 +341,7 @@ export function CDAudio_MusicURLs(
   if (ext === "") {
     for (const e of exts) {
       for (const dir of gamedirs) {
-        urls.push(
-          CDAudio_StoredOr(
-            dir + "/" + MUSIC_DIRNAME + "/" + filename + "." + e,
-          ),
-        );
+        CDAudio_AddCandidates(urls, dir, filename + "." + e);
       }
     }
     return urls;
@@ -335,7 +352,7 @@ export function CDAudio_MusicURLs(
   }
 
   for (const dir of gamedirs) {
-    urls.push(CDAudio_StoredOr(dir + "/" + MUSIC_DIRNAME + "/" + filename));
+    CDAudio_AddCandidates(urls, dir, filename);
   }
   return urls;
 }
@@ -460,11 +477,10 @@ function CDAudio_StartPlayer() {
   }
 }
 
-/** Revokes the blob: URL of a WAV or MP2 taken out of a umx */
-function CDAudio_ReleaseUMXBlob() {
-  if (umxBlobURL !== null) {
-    URL.revokeObjectURL(umxBlobURL);
-    umxBlobURL = null;
+function CDAudio_ReleaseMusicBlob() {
+  if (musicBlobURL !== null) {
+    URL.revokeObjectURL(musicBlobURL);
+    musicBlobURL = null;
   }
 }
 
@@ -488,8 +504,8 @@ function CDAudio_HaltPlayers() {
 /**
  * Loads the first candidate URL not already known to be missing, and falls
  * through to the next one when it fails to load: the element's error event
- * for streamed formats, a failed fetch or a module libopenmpt can't open for
- * tracker formats.
+ * for streamed formats, a failed read or fetch, or a module libopenmpt can't
+ * open for tracker formats.
  */
 function CDAudio_PlayURL(
   urls: readonly string[],
@@ -517,9 +533,10 @@ function CDAudio_PlayURL(
 
   const url = urls[index];
 
-  if (TRACKER_EXTENSIONS.has(CDAudio_URLExtension(url))) {
+  // tracker modules and pak entries are read as bytes first
+  if (TRACKER_EXTENSIONS.has(CDAudio_URLExtension(url)) || pakFiles.has(url)) {
     elementActive = false;
-    CDAudio_PlayTracker(urls, index, attempt);
+    CDAudio_PlayBytes(urls, index, attempt);
     return;
   }
 
@@ -564,12 +581,13 @@ function CDAudio_PlayElement(
 }
 
 /**
- * A tracker module, or a umx (snd_umx.c S_UMX_CodecOpenStream: the module
- * inside goes to the tracker decoder, a WAV or MP2 inside to the browser's
- * decoder, as the reference forwards those to its WAV and MP3 codecs).
- * libopenmpt loads only once a tracker file is found.
+ * A candidate whose bytes are read first. A streamed format from a pak plays
+ * in the element from a blob: URL. A tracker module, or a umx (snd_umx.c
+ * S_UMX_CodecOpenStream: the module inside goes to the tracker decoder, a WAV
+ * or MP2 inside to the browser's decoder, as the reference forwards those to
+ * its WAV and MP3 codecs). libopenmpt loads only once a tracker file is found.
  */
-async function CDAudio_PlayTracker(
+async function CDAudio_PlayBytes(
   urls: readonly string[],
   index: number,
   attempt: number,
@@ -584,16 +602,21 @@ async function CDAudio_PlayTracker(
 
   let bytes: Uint8Array<ArrayBuffer>;
   try {
-    const response = await fetch(url);
-    if (attempt !== playAttempt) {
-      return;
+    const pakFile = pakFiles.get(url);
+    if (pakFile !== undefined) {
+      bytes = await pakFile();
+    } else {
+      const response = await fetch(url);
+      if (attempt !== playAttempt) {
+        return;
+      }
+      if (!response.ok) {
+        // a server error may be transient; anything else is the file
+        next(response.status < 500);
+        return;
+      }
+      bytes = new Uint8Array(await response.arrayBuffer());
     }
-    if (!response.ok) {
-      // a server error may be transient; anything else is the file
-      next(response.status < 500);
-      return;
-    }
-    bytes = new Uint8Array(await response.arrayBuffer());
   } catch (e) {
     if (attempt !== playAttempt) {
       return;
@@ -607,7 +630,11 @@ async function CDAudio_PlayTracker(
     return;
   }
 
-  if (CDAudio_URLExtension(url) === "umx") {
+  const ext = CDAudio_URLExtension(url);
+  // what the element is told the bytes are; null goes to libopenmpt
+  let mime = MUSIC_HANDLERS.find((h) => h.ext === ext)?.mime ?? null;
+
+  if (ext === "umx") {
     const music = UMX_FindMusic(bytes);
     if (music === null) {
       Con_DPrintf("%s: unrecognized umx\n", url);
@@ -625,15 +652,15 @@ async function CDAudio_PlayTracker(
     bytes = bytes.subarray(music.offset, music.offset + music.size);
 
     if (music.type === "wav" || music.type === "mp2") {
-      CDAudio_ReleaseUMXBlob();
-      umxBlobURL = URL.createObjectURL(
-        new Blob([bytes], {
-          type: music.type === "wav" ? "audio/wav" : "audio/mpeg",
-        }),
-      );
-      CDAudio_PlayElement(urls, index, attempt, umxBlobURL);
-      return;
+      mime = music.type === "wav" ? "audio/wav" : "audio/mpeg";
     }
+  }
+
+  if (mime !== null) {
+    CDAudio_ReleaseMusicBlob();
+    musicBlobURL = URL.createObjectURL(new Blob([bytes], { type: mime }));
+    CDAudio_PlayElement(urls, index, attempt, musicBlobURL);
+    return;
   }
 
   const ctx = S_GetAudioContext();
@@ -768,7 +795,7 @@ function CDAudio_StartAttempt(
     playing = true;
     gestureRetry = false;
     playAttempt++;
-    CDAudio_ReleaseUMXBlob();
+    CDAudio_ReleaseMusicBlob();
     CDAudio_PlayURL(urls, 0, playAttempt);
   } catch (e) {
     Con_DPrintf(
@@ -783,7 +810,9 @@ function CDAudio_StartAttempt(
  * As in cd_win.c, a bad or missing track is rejected before the current track
  * is stopped, so a map without a CD track (svc_cdtrack 0) keeps the music.
  * The track plays from a music file (bgmusic.c BGM_PlayCDtrack) unless
- * bgm_extmusic is 0, and loops only while music_loop allows.
+ * bgm_extmusic is 0, and loops only while music_loop allows. Any byte but 0
+ * is a track, as BGM_PlayCDtrack looks a file up for it (Arcane Dimensions
+ * has a track 180); no CD's 99-track limit applies.
  */
 export function CDAudio_Play(track: number, looping: boolean): void {
   if (!initialized || !enabled) {
@@ -793,7 +822,7 @@ export function CDAudio_Play(track: number, looping: boolean): void {
   // C takes the track as a byte
   track = remap[track & 0xff];
 
-  if (track < 1 || track >= MAXIMUM_TRACKS) {
+  if (track < 1) {
     Con_DPrintf("CDAudio_Play: Bad track number %d.\n", track);
     return;
   }
@@ -1109,7 +1138,8 @@ export function CDAudio_Shutdown(): void {
   playing = false;
   wasPlaying = false;
   playName = "";
-  CDAudio_ReleaseUMXBlob();
+  CDAudio_ReleaseMusicBlob();
+  pakFiles.clear();
 
   if (musicSource) {
     try {

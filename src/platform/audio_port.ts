@@ -33,6 +33,9 @@ export interface UMXMusic {
   size: number;
 }
 
+/** Reads one pak entry into its own buffer */
+export type PakFileRead = () => Promise<Uint8Array<ArrayBuffer>>;
+
 export interface AudioPort {
   conPrintf: (fmt: string, ...args: unknown[]) => void;
   conDPrintf: (fmt: string, ...args: unknown[]) => void;
@@ -45,6 +48,8 @@ export interface AudioPort {
   cvarSetValue: (name: string, val: number) => void;
   comCheckParm: (parm: string) => number;
   getLooseFileBasePaths: () => readonly string[];
+  /** pak.ts COM_GameDirPakFile: a file in a game directory's paks, or null */
+  gameDirPakFile: (gamedir: string, name: string) => PakFileRead | null;
   bgmvolume: { value: number };
   getAudioContext: () => AudioContext | null;
   getMasterGain: () => GainNode | null;
@@ -74,6 +79,7 @@ export const audio_port: AudioPort = {
   cvarSetValue: (_name: string, _val: number) => {},
   comCheckParm: (_parm: string) => 0,
   getLooseFileBasePaths: () => [],
+  gameDirPakFile: (_gamedir: string, _name: string) => null,
   bgmvolume: { value: 1 },
   getAudioContext: () => null,
   getMasterGain: () => null,

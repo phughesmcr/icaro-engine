@@ -20,12 +20,12 @@ into `<data folder>/librequake/`. The client and the room server load
 `pak0.pak`, `pak1.pak`, ... until one is missing. A pak over 64 MB (such as the
 2021 rerelease's) is not downloaded whole: the client reads its directory and
 the files the engine needs at startup with HTTP Range requests, and fetches each
-map when it is first loaded. That needs a web server that honours Range, such as
-`deno task serve` (Vite's dev server on http://localhost:8137/, after `npm ci`);
-`python3 -m http.server` doesn't, so it sends the whole pak instead, which still
-works. The room server reads big paks from disk as needed. No pak may be
-committed (CI fails if one is tracked), and id's data must not be deployed
-publicly; `.gitignore` excludes every `.pak`.
+map when it is first loaded and each `music/` track when it plays. That needs a
+web server that honours Range, such as `deno task serve` (Vite's dev server on
+http://localhost:8137/, after `npm ci`); `python3 -m http.server` doesn't, so it
+sends the whole pak instead, which still works. The room server reads big paks
+from disk as needed. No pak may be committed (CI fails if one is tracked), and
+id's data must not be deployed publicly; `.gitignore` excludes every `.pak`.
 
 #### Data folder
 
@@ -81,16 +81,19 @@ folders to `~/.quake/rerelease/` and open the page with `?base=rerelease`. This
 is the C `-basedir`: id1's paks load from `~/.quake/rerelease/id1/`, and
 `?game=` directories from `~/.quake/rerelease/<game>/`. `?game=mg1`, `mg3`,
 `dopa` or `ctf` is the C `-game <dir>`: the folder's paks load after id1's
-(without `?base=rerelease`, from `~/.quake/<game>/`). Music plays from the game
-folder's `music/trackNN.ogg`, then id1's, and loose files such as custom maps
-are looked up the same way, then in id1's folder. Pak names may be upper case
-(`PAK0.PAK`). The rerelease's paks are large, so they load lazily (see above);
-serve them with a Range-capable server. The rerelease's maps load with its own
-progs, BSP2 included; skyboxes, `.lit` lighting, fog, the effect lights and MD5
-models are supported too, and [docs/rerelease-gaps.md](docs/rerelease-gaps.md)
-records how each gap was closed. For multiplayer, start the lobby (or
-`game_server.js`) with `-pak ~/.quake/rerelease/id1/pak0.pak` and the same
-`-game` or mission-pack flag.
+(without `?base=rerelease`, from `~/.quake/<game>/`). Music plays from
+`music/trackNN.<ext>` in the game folder's paks or loose files, then id1's, as
+QuakeSpasm searches (`ogg`, `opus`, `mp3`, `flac`, `wav`, then tracker formats;
+a pak's file before a loose one of the same name). Loose files such as custom
+maps are looked up in the game folder, then in id1's. Pak names may be upper
+case (`PAK0.PAK`). The rerelease's paks are large, so they load lazily (see
+above); serve them with a Range-capable server. The rerelease's maps load with
+its own progs, BSP2 included; skyboxes, `.lit` lighting, fog, the effect lights
+and MD5 models are supported too, and
+[docs/rerelease-gaps.md](docs/rerelease-gaps.md) records how each gap was
+closed. For multiplayer, start the lobby (or `game_server.js`) with
+`-pak ~/.quake/rerelease/id1/pak0.pak` and the same `-game` or mission-pack
+flag.
 
 #### Your own data in the browser
 

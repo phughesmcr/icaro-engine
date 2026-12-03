@@ -5,6 +5,10 @@
 
 import { Sys_Error, Sys_Printf } from "../platform/sys.ts";
 import { STORAGE_RegisterPort } from "../platform/storage_port.ts";
+import {
+  AUDIO_RegisterPort,
+  type PakFileRead,
+} from "../platform/audio_port.ts";
 import { Con_Printf } from "./com_args.ts";
 import { CRC_Init, CRC_ProcessByte, CRC_Value } from "./crc.ts";
 import { COM_SkipPath } from "./sz.ts";
@@ -352,6 +356,47 @@ function COM_FindPackFile(
         };
       }
     }
+  }
+
+  return null;
+}
+
+/**
+ * Not in id's common.c, where music is opened through the whole search path:
+ * the entry name in the paks of one game directory (gamedir as given to
+ * COM_AddGameDirectory), so cd_audio.ts can rank it against that directory's
+ * loose files, or null. The function returned reads the entry into a new
+ * buffer. A lazily opened pak's entry is not kept afterwards: music is large
+ * and the player holds its own copy.
+ */
+export function COM_GameDirPakFile(
+  gamedir: string,
+  name: string,
+): PakFileRead | null {
+  const dir = gamedir + "/";
+  const search = name.toLowerCase();
+
+  for (const { pack, path_id } of com_searchpaths) {
+    if (pack === null) continue;
+    if (!com_gamedirs.some((g) => g.path_id === path_id && g.dir === dir)) {
+      continue;
+    }
+
+    const file = pack.files.find((f) => f.name === search);
+    if (file === undefined) continue;
+
+    return async () => {
+      if (pack.data !== null) {
+        return new Uint8Array(
+          new Uint8Array(pack.data, file.filepos, file.filelen),
+        );
+      }
+      if (file.data !== null) return new Uint8Array(file.data);
+      // a pack with no data has a reader: COM_OpenLazyPack sets it
+      const reader = pack.reader;
+      if (reader === null) throw new Error("not a lazily opened pak");
+      return new Uint8Array(await reader.read(file.filepos, file.filelen));
+    };
   }
 
   return null;
@@ -990,7 +1035,8 @@ let com_fetchmissing = false;
 // Coalesce eager entries closer together than this into one Range request
 const RANGE_GAP = 256 * 1024;
 
-// Files the engine reads only on demand (.lit coloured lighting and .ent
+// Files the engine reads only on demand (music/, read when a track plays;
+// .lit coloured lighting and .ent
 // entity files, fetched with their map by COM_EnsureFile; skybox .tga faces,
 // fetched by Sky_LoadSkyBox;
 // .md5mesh and .md5anim, fetched with their .mdl by gl_model.ts
@@ -1008,7 +1054,7 @@ const DEFERRED_EXTENSIONS = [
   ".nav",
   ".fgd",
 ];
-const DEFERRED_DIRS = ["tactile/", "vault/", "archive/"];
+const DEFERRED_DIRS = ["music/", "tactile/", "vault/", "archive/"];
 
 // The subdirectories of maps/ that hold maps to play (the 2021 rerelease's
 // id1 pak, 23 MB of test and old maps), so their .bsp files are deferred as
@@ -1475,6 +1521,8 @@ export async function COM_AddPakSequence(
 
   return count;
 }
+
+AUDIO_RegisterPort({ gameDirPakFile: COM_GameDirPakFile });
 
 STORAGE_RegisterPort({
   comAddVirtualFile: COM_AddVirtualFile,

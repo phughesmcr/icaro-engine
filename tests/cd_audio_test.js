@@ -1,10 +1,12 @@
 // Tests for the CD music fixes from the second port review (CD-1, CD-2 and
-// part of CD-3), against WinQuake/cd_win.c.
+// part of CD-3), against WinQuake/cd_win.c, and for music tracks inside paks,
+// against QuakeSpasm bgmusic.c BGM_PlayCDtrack and BGM_Play.
 
 const cmd = await import("../src/core/cmd.ts");
 const cd_audio = await import("../src/platform/browser/cd_audio.ts");
 const snd_dma = await import("../src/core/snd_dma.ts");
 import { sound_state } from "../src/core/sound_state.ts";
+const pak = await import("../src/core/pak.ts");
 const sound = await import("../src/core/sound.ts");
 
 function assertEqual(actual, expected, message) {
@@ -126,7 +128,6 @@ Deno.test("CD-2: a bad track keeps the current music playing", async () => {
 
     // a map with sounds 0 sends svc_cdtrack 0
     cd_audio.CDAudio_Play(0, false);
-    cd_audio.CDAudio_Play(100, false);
     assertEqual(el.pauses, pauses, "not stopped");
     assertEqual(el.src, "a/track02.ogg", "source unchanged");
 
@@ -161,9 +162,9 @@ Deno.test("CD-3: the track number wraps to a byte, as in C", async () => {
     cd_audio.CDAudio_Play(256, true);
     assertEqual(el.src, "a/track02.ogg", "256 rejected");
 
-    // -1 wraps to 255: past the last track
+    // -1 wraps to 255, a track like any other: bgmusic.c looks for its file
     cd_audio.CDAudio_Play(-1, true);
-    assertEqual(el.src, "a/track02.ogg", "-1 rejected");
+    assertEqual(el.src, "a/track255.ogg", "-1 plays track 255");
   });
 });
 
@@ -384,5 +385,232 @@ Deno.test("CD-3: a track started or resumed while hidden waits for the tab to re
       "a/track03.ogg",
       "the new track",
     );
+  });
+});
+
+function makePak(entries) {
+  let dirofs = 12;
+  for (const body of Object.values(entries)) dirofs += body.length;
+  const count = Object.keys(entries).length;
+  const bytes = new Uint8Array(dirofs + 64 * count);
+  const view = new DataView(bytes.buffer);
+  bytes.set(new TextEncoder().encode("PACK"), 0);
+  view.setInt32(4, dirofs, true);
+  view.setInt32(8, 64 * count, true);
+  let pos = 12;
+  Object.entries(entries).forEach(([name, text], i) => {
+    const body = new TextEncoder().encode(text);
+    bytes.set(body, pos);
+    const e = dirofs + i * 64;
+    bytes.set(new TextEncoder().encode(name), e);
+    view.setInt32(e + 56, pos, true);
+    view.setInt32(e + 60, body.length, true);
+    pos += body.length;
+  });
+  return bytes;
+}
+
+// Search paths can't be removed, so each test mounts directories of its own.
+// Each pak is the player's own (COM_SetUserPaks), so nothing is on disk.
+async function mountPaks(dirs) {
+  const paks = new Map();
+  for (const [dir, entries] of Object.entries(dirs)) {
+    paks.set(dir + "/pak0.pak", new Blob([makePak(entries)]));
+  }
+  pak.COM_SetUserPaks(paks);
+  try {
+    for (const dir of Object.keys(dirs)) {
+      assertEqual(await pak.COM_AddGameDirectory(dir), 1, dir + " mounted");
+    }
+  } finally {
+    pak.COM_SetUserPaks(new Map());
+  }
+}
+
+// Runs fn with the CD system looking for tracks in dirs (highest priority
+// first) and blob: URLs recorded
+async function withPakMusic(dirs, fn) {
+  const createObjectURL = URL.createObjectURL;
+  const revokeObjectURL = URL.revokeObjectURL;
+  const blobs = new Map();
+  const revoked = [];
+  let count = 0;
+  URL.createObjectURL = (blob) => {
+    const url = "blob:test/" + (++count);
+    blobs.set(url, blob);
+    return url;
+  };
+  URL.revokeObjectURL = (url) => revoked.push(url);
+  cd_audio.CDAudio_SetMusicExtensions(["ogg", "mp3"]);
+
+  try {
+    await withCD(async () => {
+      cd_audio.CDAudio_SetTrackURLProvider((track) =>
+        cd_audio.CDAudio_TrackURLs(track, dirs)
+      );
+      await fn({
+        revoked,
+        // what the element has: a URL, or a blob's type and text
+        async loaded() {
+          await new Promise((resolve) => setTimeout(resolve, 0));
+          const src = FakeAudio.last.src;
+          const blob = blobs.get(src);
+          return blob === undefined ?
+            src :
+            blob.type.split(";")[0] + " " + await blob.text();
+        },
+      });
+    });
+  } finally {
+    cd_audio.CDAudio_SetMusicExtensions(null);
+    URL.createObjectURL = createObjectURL;
+    URL.revokeObjectURL = revokeObjectURL;
+  }
+}
+
+function failElement() {
+  FakeAudio.last.error = { code: 4 };
+  FakeAudio.last.onerror();
+}
+
+Deno.test("a track in a pak is searched for game directory first, then extension, pak before loose", async () => {
+  await mountPaks({
+    "order/id1": {
+      "music/track02.ogg": "id1 ogg",
+      "music/track02.mp3": "id1 mp3",
+    },
+    "order/mod": { "music/track02.mp3": "mod mp3" },
+  });
+
+  cd_audio.CDAudio_SetMusicExtensions(["ogg", "mp3"]);
+  try {
+    assertEqual(
+      cd_audio.CDAudio_TrackURLs(2, ["order/mod", "order/id1"]).join(" "),
+      "order/mod/music/track02.ogg " +
+        "pak:order/mod/music/track02.mp3 order/mod/music/track02.mp3 " +
+        "pak:order/id1/music/track02.ogg order/id1/music/track02.ogg " +
+        "pak:order/id1/music/track02.mp3 order/id1/music/track02.mp3",
+      "candidates",
+    );
+  } finally {
+    cd_audio.CDAudio_SetMusicExtensions(null);
+  }
+});
+
+Deno.test("a pak track plays from a blob URL, falling through as loose files do", async () => {
+  await mountPaks({
+    "play/id1": { "music/track180.mp3": "id1 mp3" },
+    "play/mod": { "music/track180.mp3": "mod mp3" },
+  });
+
+  await withPakMusic(["play/mod", "play/id1"], async (t) => {
+    // past a CD's 99 tracks, as Arcane Dimensions' is
+    cd_audio.CDAudio_Play(180, true);
+    const el = FakeAudio.last;
+    assertEqual(el.src, "play/mod/music/track180.ogg", "mod's loose ogg");
+    failElement();
+    assertEqual(await t.loaded(), "audio/mpeg mod mp3", "mod's pak");
+    assertEqual(el.plays[el.plays.length - 1], el.src, "playing");
+    assertEqual(el.loop, true, "looping");
+
+    // a pak entry the browser can't decode falls back in the same order
+    const first = el.src;
+    failElement();
+    assertEqual(el.src, "play/mod/music/track180.mp3", "mod's loose mp3");
+    failElement();
+    assertEqual(el.src, "play/id1/music/track180.ogg", "id1's loose ogg");
+    failElement();
+    assertEqual(await t.loaded(), "audio/mpeg id1 mp3", "id1's pak");
+    assertEqual(t.revoked.join(" "), first, "the first blob is revoked");
+  });
+});
+
+Deno.test("a track in no pak is only looked for as loose files", async () => {
+  await mountPaks({ "none/id1": { "music/track02.ogg": "two" } });
+
+  await withPakMusic(["none/id1"], async (t) => {
+    cd_audio.CDAudio_Play(3, true);
+    assertEqual(await t.loaded(), "none/id1/music/track03.ogg", "loose ogg");
+    failElement();
+    assertEqual(await t.loaded(), "none/id1/music/track03.mp3", "loose mp3");
+    failElement();
+    cd_audio.CDAudio_Pause();
+    const plays = FakeAudio.last.plays.length;
+    cd_audio.CDAudio_Resume();
+    assertEqual(FakeAudio.last.plays.length, plays, "nothing to resume");
+  });
+});
+
+Deno.test("of a directory's paks, the later one's track plays, as common.c searches", async () => {
+  const paks = new Map(
+    ["pak0", "pak1"].map((name) => [
+      "two/id1/" + name + ".pak",
+      new Blob([makePak({ "music/track02.ogg": name })]),
+    ]),
+  );
+  pak.COM_SetUserPaks(paks);
+  try {
+    assertEqual(await pak.COM_AddGameDirectory("two/id1"), 2, "mounted");
+  } finally {
+    pak.COM_SetUserPaks(new Map());
+  }
+
+  await withPakMusic(["two/id1"], async (t) => {
+    cd_audio.CDAudio_Play(2, true);
+    assertEqual(await t.loaded(), "audio/ogg pak1", "pak1's entry");
+  });
+});
+
+Deno.test("the music command plays a file from a pak", async () => {
+  await mountPaks({ "cmd/id1": { "music/boss.mp3": "boss" } });
+  const oldDirs = pak.COM_GetLooseFileBasePaths();
+  pak.COM_SetLooseFileBasePaths(["cmd/id1/"]);
+
+  try {
+    await withPakMusic([], async (t) => {
+      cd_audio.BGM_Play("Boss.mp3");
+      assertEqual(await t.loaded(), "audio/mpeg boss", "pak entry");
+    });
+  } finally {
+    pak.COM_SetLooseFileBasePaths(oldDirs);
+  }
+});
+
+// The browser's path for a big pak such as Arcane Dimensions' pak0
+Deno.test("a lazily opened pak reads a track when it plays and does not keep it", async () => {
+  pak.COM_SetLazyPakSize(16);
+  try {
+    await mountPaks({ "lazy/ad": { "music/track180.ogg": "ad ogg" } });
+  } finally {
+    pak.COM_SetLazyPakSize(pak.COM_LAZY_PAK_SIZE);
+  }
+
+  assertEqual(
+    pak.COM_PakEntryIsDeferred("music/track180.ogg", 5000000),
+    true,
+    "not fetched with the pak",
+  );
+  assertEqual(
+    pak.COM_PakEntryIsDeferred("sound/music/a.wav", 100),
+    false,
+    "only the music directory",
+  );
+  assertEqual(pak.COM_FindFile("music/track180.ogg"), null, "not fetched");
+
+  await withPakMusic(["lazy/ad"], async (t) => {
+    cd_audio.CDAudio_Play(180, true);
+    assertEqual(await t.loaded(), "audio/ogg ad ogg", "read on demand");
+    assertEqual(pak.COM_FindFile("music/track180.ogg"), null, "not kept");
+  });
+});
+
+Deno.test("music stopped while its pak entry is read does not start", async () => {
+  await mountPaks({ "stop/id1": { "music/track02.ogg": "two" } });
+
+  await withPakMusic(["stop/id1"], async (t) => {
+    cd_audio.CDAudio_Play(2, true);
+    cd_audio.CDAudio_Stop();
+    assertEqual(await t.loaded(), "", "no source");
+    assertEqual(FakeAudio.last.plays.length, 0, "no play()");
   });
 });
