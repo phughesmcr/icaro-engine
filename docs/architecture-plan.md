@@ -108,10 +108,10 @@ are separate mechanical PRs, opened while no other PR touches `src/`.
 Phase 2 is done: #352, #353 and #355. Phase 3 is done apart from its cycles
 (#357–#363; see "Phase 3, decided" for which step takes each one). Phase 4 is
 done (see "Phase 5, decided"). Phase 5 is done, checked at `dev` `d92d4b9` (see
-"Phase 5 handover"). Phase 6 is decided (see "Phase 6, decided 2026-12-02");
-Steps 6.0–6.5, 6.9 and 6.10 are done (#427–#435, #440, #434; see its progress
-list). Wave C is next (6.6a, 6.6b, 6.7, 6.8), and 6.D runs on the maintainer's
-device. Local game data lives outside the repository, in one data folder every
+"Phase 5 handover"). Phase 6 is done apart from a low-end device measurement
+(see "Phase 6, decided 2026-12-02" and its progress list). Phase 7,
+single-player fidelity, is decided (see "Phase 7, decided 2026-12-03"); Wave A
+is next. Local game data lives outside the repository, in one data folder every
 checkout and worktree shares (`$ICARO_DATA`, else `~/.quake/`;
 `server/data_dir.js`), **Done (#436)**: the tests, benchmarks, servers, tools
 and CI read it, `deno task fetch-data` writes LibreQuake to `librequake/` in it,
@@ -731,12 +731,13 @@ Progress:
   run. Checked on the phone in 6.D (#454): the WebGPU timer works; Chrome there
   gives WebGL2 none.
 
-### Phase 7, proposed 2026-12-03
+### Phase 7, decided 2026-12-03
 
-**Proposed, not decided:** the maintainer approves the table before any step
-starts. Phase 7 is single-player fidelity (`vision.md` goal 1). The findings (F1
-and so on), their evidence and what wasn't checked are in
-`fidelity-baseline-2026-12.md`.
+The maintainer approved this table as is on 2026-12-03. Each step's session
+reads the reference source (the `quake-c-reference` skill) and the docs its
+findings cite before changing code. Phase 7 is single-player fidelity
+(`vision.md` goal 1). The findings (F1 and so on), their evidence and what
+wasn't checked are in `fidelity-baseline-2026-12.md`.
 
 Each step is one session and one PR, at most about 20 files. Each keeps
 `deno task ci`, `deno task layers` and `deno task smoke` green and leaves the
