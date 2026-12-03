@@ -29,6 +29,7 @@ import {
   URLCfg_Parse,
   URLCfg_ParseCvarValue,
 } from "../src/platform/browser/url_config.ts";
+import { TD_WithBasePak } from "./test_data.js";
 import { cmd_state } from "../src/core/cmd_state.ts";
 import { cvar_state } from "../src/core/cvar_state.ts";
 
@@ -155,7 +156,7 @@ function flagged(flag) {
   return names.sort();
 }
 
-await headless_init();
+await TD_WithBasePak((pak) => headless_init({ pak }));
 // The headless host has no renderer (docs/engine-interfaces.md decision 4),
 // so the renderer's cvars and commands (R_Init) are registered here, as the
 // browser client's Renderer.init does.

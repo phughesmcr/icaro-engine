@@ -2,7 +2,7 @@
 // cl_demo.c: the command buffer, COM_Parse, SZ_GetSpace, savegames, chat,
 // map, reconnect and demo message sizes.
 
-import { TD_Mount } from "./test_data.js";
+import { TD_MountBase } from "./test_data.js";
 import { host_state } from "../src/core/host_state.ts";
 import { msg_state } from "../src/core/msg_state.ts";
 import { parse_state } from "../src/core/parse_state.ts";
@@ -324,7 +324,7 @@ Deno.test("savegame: map strips .bsp, the comment has no newlines, a } in a stri
   });
 
   try {
-    await TD_Mount();
+    await TD_MountBase();
     client.cls.state = client.ca_dedicated; // no local client connects
     server.svs.maxclients = 1;
     server.svs.maxclientslimit = 1;

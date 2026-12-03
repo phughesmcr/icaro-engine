@@ -10,7 +10,8 @@ import { ca_disconnected, cls } from "../src/core/client/client.ts";
 import { Con_SetPrintFunctions } from "../src/core/common.ts";
 import { Cbuf_AddText } from "../src/core/cmd.ts";
 import { sv } from "../src/core/server/server.ts";
-import { GD_MAPS } from "../server/game_data.js";
+import { GD_BASE_MAPS } from "../server/game_data.js";
+import { TD_WithBasePak } from "./test_data.js";
 import { _sprintf } from "../src/core/console.ts";
 
 function assert(cond, message) {
@@ -20,8 +21,8 @@ function assert(cond, message) {
 }
 
 Deno.test("changelevel: a missing map ends the game with Host_Error", async () => {
-  await headless_init();
-  await headless_map(GD_MAPS.level);
+  await TD_WithBasePak((pak) => headless_init({ pak }));
+  await headless_map(GD_BASE_MAPS.hub);
 
   let output = "";
   Con_SetPrintFunctions(
@@ -49,6 +50,6 @@ Deno.test("changelevel: a missing map ends the game with Host_Error", async () =
   assert(output.split("Fetching ").length === 2, "fetched once: " + output);
 
   // A new game starts normally afterwards
-  await headless_map(GD_MAPS.level);
+  await headless_map(GD_BASE_MAPS.hub);
   assert(sv.active === true, "no new game");
 });

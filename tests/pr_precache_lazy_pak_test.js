@@ -1,11 +1,14 @@
 // QuakeC's precache_model loads a brush model synchronously, so a lazily
 // opened pak must have fetched it at load (pak.ts COM_PakEntryIsDeferred):
-// Arcane Dimensions' maps/ad_brk/rock25.bsp on ad_tears.
+// Arcane Dimensions' maps/ad_brk/rock25.bsp on ad_tears. The model is a room
+// from the base's builder (tools/base/room.js), big enough to pass 32k: the
+// base's own maps are smaller.
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
 import { qcvm } from "../src/core/progs_state.ts";
 import { server_context } from "../src/core/server_context.ts";
 import { com_args_state } from "../src/core/com_args_state.ts";
+import { Room_Build, Room_Parse } from "../tools/base/room.js";
 await import("../src/render/gl_rsurf.ts");
 const {
   COM_AddPakSequence,
@@ -17,7 +20,6 @@ const { PR_InitBuiltins } = await import("../src/core/server/pr_cmds.ts");
 const { OFS_PARM0 } = await import("../src/core/pr_comp.ts");
 const progs = await import("../src/core/progs.ts");
 const { sv, ss_loading } = await import("../src/core/server/server.ts");
-const { TD_Mount } = await import("./test_data.js");
 
 const PF_PRECACHE_MODEL = 20;
 const PAK_URL = "http://pak.test/precache/pak0.pak";
@@ -109,13 +111,17 @@ function precacheModel(name) {
 }
 
 Deno.test("precache_model loads a brush model over 32k in a subdirectory of maps/ from a pak read with Range requests", async () => {
-  await TD_Mount();
-  // LibreQuake's b_bh100.bsp: a real brush model over the 32k limit
-  const brush = COM_FindFile("maps/b_bh100.bsp");
-  assert(brush !== null && brush.size > 32 * 1024, "b_bh100.bsp over 32k");
+  // a brush model over the 32k limit
+  const brush = Room_Build(Room_Parse("rock", {
+    title: "rock",
+    size: [1536, 1536, 256],
+    light: [64, 176],
+    start: { origin: [96, 96, 24], angle: 0 },
+  }));
+  assert(brush.length > 32 * 1024, "brush model over 32k: " + brush.length);
 
   const pak = makePak([
-    [SUB_MODEL, brush.data.slice()],
+    [SUB_MODEL, brush],
     [WORLD, new Uint8Array(40000)],
   ]);
   const wasModified = com_args_state.com_modified;

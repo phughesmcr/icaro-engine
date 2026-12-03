@@ -285,8 +285,20 @@ Deno.test("MOD-2: a pak with id1 pak0's directory is not modified", () => {
 
 // The repository has no id1 pak, so the pak0 count and directory CRC check
 // is shown from the other side: the data's pak0.pak (LibreQuake) has its
-// own directory, so it counts as modified, as in Quake.
-Deno.test("MOD-2: LibreQuake's pak0.pak is not id1's (com_modified)", () => {
+// own directory, so it counts as modified, as in Quake. Icaro's base can't
+// stand in: its marker file exempts its pak from this check.
+const haveLibreQuake = (() => {
+  try {
+    return Deno.statSync(GD_PAK_PATH).isFile;
+  } catch {
+    return false;
+  }
+})();
+
+Deno.test({
+  name: "MOD-2: LibreQuake's pak0.pak is not id1's (com_modified)",
+  ignore: !haveLibreQuake,
+}, () => {
   com_args_state.com_modified = false;
   try {
     COM_LoadPackFile("pak0.pak", Deno.readFileSync(GD_PAK_PATH).buffer);
