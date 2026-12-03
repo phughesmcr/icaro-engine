@@ -223,7 +223,11 @@ export async function Engine_Start(
   if (pakCount > 0) {
     Sys_Printf(pakCount + " pak file(s) loaded\n");
   } else {
-    if (base !== "librequake") {
+    if (base === "icaro") {
+      Sys_Printf(
+        "Warning: Icaro's base pak (" + id1dir + "/pak0.pak) did not load\n",
+      );
+    } else if (base !== "librequake") {
       Sys_Printf(
         "Warning: id's pak0.pak is not in this browser - add it in " +
           "Options, Game data\n",

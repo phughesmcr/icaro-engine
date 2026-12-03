@@ -86,7 +86,12 @@ import {
   AUTOSAVE_SLOT,
   Autosave_WriteMeta,
 } from "../src/platform/browser/autosave.ts";
-import { GD_DATA_DIR, GD_PAK_PATH, GD_PAK_SEQUENCE } from "./game_data.js";
+import {
+  GD_BASE_PAK,
+  GD_DATA_DIR,
+  GD_PAK_PATH,
+  GD_PAK_SEQUENCE,
+} from "./game_data.js";
 import { host_timing } from "../src/core/host_state.ts";
 
 // One host frame per 72 Hz game tick. The margin keeps a frame whose summed
@@ -251,6 +256,12 @@ export function headless_install_globals() {
   }
 }
 
+// headless_init's message for an id1 pak it couldn't load
+function _pakMissing(pak) {
+  return "headless_init: could not load " + pak +
+    (pak === GD_BASE_PAK ? " (run deno task base-build)" : "");
+}
+
 /**
  * What headless_init mounts for opts (see there), worked out without
  * touching the file system: { pak, pak_sequence, argv (com_argv, "quake"
@@ -304,9 +315,9 @@ export function headless_search_paths(opts = {}) {
  *   mounted too, as the browser does). It defaults to GD_PAK_SEQUENCE for
  *   the default pak.
  * opts.base: a basedir holding id1/ and the game directories, such as
- *   <data>/rerelease (the 2021 rerelease's layout; main.js's ?base=). The
- *   pak then defaults to <base>/id1/pak0.pak, with pak_sequence defaulting to
- *   true. Without it, the basedir is the pak's directory, or its parent when
+ *   <data>/rerelease (the 2021 rerelease's layout; main.js's ?base=) or
+ *   GD_ICARO_DIR (Icaro's own base). The pak then defaults to
+ *   <base>/id1/pak0.pak, with pak_sequence defaulting to true. Without it, the basedir is the pak's directory, or its parent when
  *   that directory is named id1 (as game_server.js resolves it).
  * opts.argv: extra command-line arguments (com_argv), e.g. ['-nomonsters'].
  *   As in common.c COM_InitFilesystem, -rogue, -hipnotic, -quoth and each
@@ -338,11 +349,11 @@ export async function headless_init(opts = {}) {
 
   if (pak_sequence === true) {
     if (await COM_AddPakSequence(pak) === 0) {
-      throw new Error("headless_init: could not load " + pak);
+      throw new Error(_pakMissing(pak));
     }
   } else {
     const pack = await COM_FetchPak(pak, pak.slice(pak.lastIndexOf("/") + 1));
-    if (pack === null) throw new Error("headless_init: could not load " + pak);
+    if (pack === null) throw new Error(_pakMissing(pak));
     COM_AddPack(pack);
   }
   for (const dir of game_dirs) {

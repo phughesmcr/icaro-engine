@@ -274,6 +274,10 @@ Deno.test("Intro_Describe names what a link starts", () => {
   );
   assert(Intro_Describe(params("?map=lq_e1m1")) === "LibreQuake", "map");
   assert(Intro_Describe(params("?base=id1")) === "Quake", "id's data");
+  assert(
+    Intro_Describe(params("?base=icaro")) === "Icaro's own base content",
+    "icaro",
+  );
 });
 
 Deno.test("Intro_Gate fetches nothing until a button is pressed", async () => {

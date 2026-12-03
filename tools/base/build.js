@@ -24,8 +24,9 @@ import {
  * Where the pak goes, under the data folder. The base is a basedir like
  * librequake/ and rerelease/, and keeps Quake's id1 inside it so that
  * -game <mod> stacks on it as on LibreQuake. The name and layout were decided
- * on 2026-12-03 (docs/base-content.md, Decisions): this is the only place that
- * says them.
+ * on 2026-12-03 (docs/base-content.md, Decisions). server/game_data.js
+ * (GD_BASE_PAK) and url_config.ts (?base=icaro) repeat them, because neither can
+ * import tools/; tests/base_wiring_test.js checks that they agree.
  */
 export const BASE_PAK_PATH = "icaro/id1/pak0.pak";
 
