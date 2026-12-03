@@ -434,10 +434,13 @@ const MIN_MAP_SIZE = 32 * 1024;
  */
 export function COM_ListMaps(): com_map_t[] {
   const maps = new Map<string, boolean>();
-  // the first one found wins, as FileList_Add ignores duplicates
+  // QuakeSpasm's ExtraMaps_Init never adds the base paks' maps, so a loose or
+  // add-on map of the same name still counts as one
   const add = (filename: string, base: boolean) => {
     const match = /^maps\/([^/]+)\.bsp$/i.exec(filename);
-    if (match !== null && !maps.has(match[1])) maps.set(match[1], base);
+    if (match !== null) {
+      maps.set(match[1], base && (maps.get(match[1]) ?? true));
+    }
   };
 
   const base_id = com_gamedirs.length > 0 ? com_gamedirs[0].path_id : -1;

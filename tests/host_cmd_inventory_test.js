@@ -355,6 +355,16 @@ Deno.test("F8: maps lists the added paks' and loose maps, not id1's (Host_Maps_f
   );
 });
 
+Deno.test("F8: a loose map named like an id1 pak map is listed", async () => {
+  const path = gamedata + "/mymod/maps/start.bsp";
+  await Deno.writeFile(path, new Uint8Array(8));
+  try {
+    assertEqual(run("maps start"), '   start\n1 map containing "start"\n', "");
+  } finally {
+    await Deno.remove(path);
+  }
+});
+
 Deno.test("F8: mods and games list the directories with a pak0.pak (Host_Mods_f)", () => {
   const expected = "   mymod\n   other\n2 mods\n";
   assertEqual(run("mods"), expected, "mods");
