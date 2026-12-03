@@ -52,7 +52,12 @@ export const ICAP_REQUIRED_KNOWN: readonly number[] = Object.freeze([]);
 // in ICARO_EXT_ENTSCALE and ICARO_EXT_STATICSCALE messages. The server sets
 // it only for a progs that declares the "scale" field.
 export const ICAP_OPT_ENTSCALE = 1 << 0;
-export const ICAP_OPTIONAL_KNOWN = Object.freeze([ICAP_OPT_ENTSCALE]);
+// Optional word 0, bit 1: think intervals other than 0.1 s (Fitz's
+// U_LERPFINISH) in ICARO_EXT_LERPFINISH messages. The server always sets it.
+export const ICAP_OPT_LERPFINISH = 1 << 1;
+export const ICAP_OPTIONAL_KNOWN = Object.freeze([
+  ICAP_OPT_ENTSCALE | ICAP_OPT_LERPFINISH,
+]);
 
 // Ironwail protocol.h: FitzQuake's and RMQ's protocols. The client reads
 // them for demos (cl_parse.ts); the server never writes them.
@@ -298,6 +303,13 @@ export const ICARO_EXT_ENTSCALE = 0x0001;
 // ICARO_EXT_STATICSCALE, with ICAP_OPT_ENTSCALE: [byte scale] for the
 // svc_spawnstatic just before it, sent only when not ENTSCALE_DEFAULT
 export const ICARO_EXT_STATICSCALE = 0x0002;
+// ICARO_EXT_LERPFINISH, with ICAP_OPT_LERPFINISH: [short entnum] [byte time]
+// pairs, time being nextthink - sv.time in 1/255 s as U_LERPFINISH's byte
+// (QuakeSpasm sv_main.c), for every entity and player sent whose think
+// interval isn't 0.1 s. The whole state, like ICARO_EXT_ENTSCALE: written
+// before svc_packetentities, and an entity it doesn't list, or a datagram
+// without it, has the 0.1 s the client assumes. The byte is never 0.
+export const ICARO_EXT_LERPFINISH = 0x0003;
 
 // The 1015 revision 0 numbers, for demos recorded before the versioned hello
 export const svc_playerinfo_rev0 = 42;

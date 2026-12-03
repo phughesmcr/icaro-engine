@@ -153,6 +153,11 @@ export class edict_t {
   declare freetime: number;
   /** johnfitz -- ENTALPHA_* byte, from the "alpha" key or field */
   declare alpha: number;
+  /** johnfitz -- send time until nextthink to client for better lerp timing */
+  declare sendinterval: boolean;
+  /** v.frame and the think time before the last think (sv_phys.ts) */
+  declare oldframe: number;
+  declare oldthinktime: number;
   declare _fieldBuffer: ArrayBuffer;
   declare _fieldAccessor: EdictFieldAccessor;
   /** the accessor's views, for the interpreter's field opcodes */
@@ -179,6 +184,9 @@ export class edict_t {
     this.freetime = 0.0;
 
     this.alpha = 0; // Ironwail edict_t
+    this.sendinterval = false; // QuakeSpasm progs.h edict_t
+    this.oldframe = 0.0;
+    this.oldthinktime = 0.0;
 
     // Allocate field data backing buffer
     // entityfields is the number of int/float slots for the v (entvars) fields

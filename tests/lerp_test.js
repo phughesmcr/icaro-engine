@@ -24,6 +24,7 @@ const {
   r_lerpmodels,
   r_lerpmove,
   r_nolerp_list,
+  LERP_FINISH,
   LERP_MOVESTEP,
   LERP_RESETANIM,
   LERP_RESETANIM2,
@@ -561,3 +562,354 @@ Deno.test("CL_EntityNum and CL_NoLerpMuzzleFlash set the reset flags", async () 
     restoreClient(old);
   }
 });
+
+// U_LERPFINISH under PROTOCOL_ICARO (ICARO_EXT_LERPFINISH): the real server
+// physics and datagram writers, then the client parser and relink.
+
+// Runs one SV_Physics frame over thinking entities, writes the datagram the
+// server would send, and has the client parse and link it, once for each
+// entry of `optionals` (the hello's optional capability words). plans[num] is
+// that entity's think: { interval, movetype }. Calls check(bytes) with the
+// client state of each. staleFlags is the lerpflags the entities start with.
+async function lerpFinishRoundTrip(
+  plans,
+  optionals,
+  check,
+  staleFlags = 0,
+) {
+  const { OFS_RETURN, OP_CALL0, OP_DONE } = await import(
+    "../src/core/pr_comp.ts"
+  );
+  const { PR_AllocEdicts } = await import("../src/core/pr_edict.ts");
+  const { PR_SetStatements } = await import("../src/core/progs.ts");
+  const { qcvm } = await import("../src/core/progs_state.ts");
+  const { server_context } = await import("../src/core/server_context.ts");
+  const { svs } = await import("../src/core/server/server.ts");
+  const { SV_Physics } = await import("../src/core/server/sv_phys.ts");
+  const { SV_WriteEntitiesToClient, SV_WritePlayersToClient } = await import(
+    "../src/core/server/sv_main.ts"
+  );
+  const { SV_TestState } = await import("./sv_test_state.js");
+  const { CL_ParseServerMessage, CL_SetProtocol, cl_icaro } = await import(
+    "../src/core/client/cl_parse.ts"
+  );
+  const { cl_state } = await import("../src/core/client/cl_state.ts");
+  const common = await import("../src/core/common.ts");
+  const { msg_state } = await import("../src/core/msg_state.ts");
+  const net = await import("../src/core/net.ts");
+  const protocol = await import("../src/games/quake/protocol.ts");
+  const { packet_entities_t } = await import(
+    "../src/games/quake/quakedef.ts"
+  );
+
+  const G_THINK = 30; // global holding the think builtin's function number
+  const count = Math.max(...Object.keys(plans).map(Number)) + 1;
+  const saved = {
+    progs: qcvm.progs,
+    builtins: qcvm.pr_builtins,
+    numbuiltins: qcvm.pr_numbuiltins,
+    functions: qcvm.pr_functions,
+    floats: qcvm.pr_globals_float,
+    ints: qcvm.pr_globals_int,
+    strings: qcvm.pr_strings_data,
+    stringsSize: qcvm.pr_strings_size,
+    statements: qcvm.pr_statements,
+    ctxSv: server_context.sv,
+    ctxSvs: server_context.svs,
+    msgData: net.net_message.data,
+    msgMax: net.net_message.maxsize,
+    msgSize: net.net_message.cursize,
+    common: msg_state.net_message,
+    optional: [...cl_icaro.optional],
+    protocol: cl.protocol,
+    signon: cls.signon,
+    viewent: cl.viewent.lerpflags,
+    playerindex: cl_state.cl_playerindex,
+  };
+  const old = saveClient();
+  const edicts = PR_AllocEdicts(count, 105);
+  const gs = {
+    self: 0,
+    other: 0,
+    time: 0,
+    StartFrame: 3,
+    PlayerPreThink: 3,
+    PlayerPostThink: 3,
+    force_retouch: 0,
+  };
+  const restore = SV_TestState({
+    sv: {
+      edicts,
+      num_edicts: count,
+      max_edicts: count,
+      time: 10,
+      model_precache: ["", "progs/player.mdl"],
+    },
+    svs: {
+      maxclients: 1,
+      clients: [{
+        active: true,
+        spawned: true,
+        edict: edicts[1],
+        localtime: 0,
+        lastcmd: {
+          forwardmove: 0,
+          sidemove: 0,
+          upmove: 0,
+          buttons: 0,
+          impulse: 0,
+        },
+      }],
+    },
+    globals: gs,
+    phys: { SV_LinkEdict: () => {}, SV_PointContents: () => -1 },
+    frametime: 0.0125,
+  });
+
+  try {
+    const buffer = new ArrayBuffer(64 * 4);
+    qcvm.pr_globals_float = new Float32Array(buffer);
+    qcvm.pr_globals_int = new Int32Array(buffer);
+    qcvm.pr_globals_int[G_THINK] = 2;
+    qcvm.pr_builtins = [null, () => {
+      const e = edicts[gs.self];
+      e.v.frame = e.v.frame + 1;
+      e.v.nextthink = gs.time + plans[gs.self].interval;
+    }];
+    qcvm.pr_numbuiltins = 2;
+    const fn = (first_statement) => ({
+      first_statement,
+      parm_start: 0,
+      locals: 0,
+      profile: 0,
+      s_name: 0,
+      numparms: 0,
+      parm_size: [],
+    });
+    // 1: the think; 2: its builtin; 3: does nothing
+    qcvm.pr_functions = [null, fn(0), fn(-1), fn(1)];
+    PR_SetStatements([
+      { op: OP_CALL0, a: G_THINK, b: 0, c: 0 },
+      { op: OP_DONE, a: OFS_RETURN, b: 0, c: 0 },
+    ]);
+    qcvm.progs = { numfunctions: 4 };
+    qcvm.pr_strings_data = new Uint8Array([0, 97, 0]); // v.model = 1: "a"
+    qcvm.pr_strings_size = 3;
+    server_context.sv = sv;
+    server_context.svs = svs;
+
+    for (let num = 0; num < count; num++) {
+      const e = edicts[num];
+      const plan = plans[num];
+      e.v.movetype = plan?.movetype ?? 0; // MOVETYPE_NONE
+      if (plan === undefined) continue;
+      e.v.model = 1;
+      e.v.modelindex = 1;
+      e.v.health = 100;
+      e.v.flags = 512; // FL_ONGROUND
+      e.v.watertype = -1; // CONTENTS_EMPTY
+      e.v.think = 1;
+      e.v.nextthink = sv.time;
+      e.num_leafs = 1;
+      e.leafnums[0] = 0;
+    }
+
+    SV_Physics();
+
+    const msg = new common.sizebuf_t();
+    msg.data = new Uint8Array(4096);
+    msg.maxsize = 4096;
+    common.MSG_WriteByte(msg, protocol.svc_time);
+    common.MSG_WriteFloat(msg, sv.time);
+    common.MSG_WriteByte(msg, protocol.svc_serversequence);
+    common.MSG_WriteLong(msg, 1);
+    const client = {
+      frames: Array.from(
+        { length: 64 },
+        () => ({ entities: new packet_entities_t() }),
+      ),
+      outgoing_sequence: 1,
+      delta_sequence: -1,
+      pe_cursor: 0,
+    };
+    const pvs = new Uint8Array([1]);
+    SV_WritePlayersToClient(client, edicts[1], pvs, msg);
+    SV_WriteEntitiesToClient(client, edicts[1], pvs, msg);
+    const bytes = msg.data.slice(0, msg.cursize);
+
+    sv.active = false;
+    cls.demoplayback = false;
+    cls.timedemo = false;
+    cls.signon = 4; // SIGNONS: no reply to the server
+    cl.maxclients = 1;
+    cl.viewentity = 1;
+    cl.model_precache[1] = {
+      name: "progs/ogre.mdl",
+      type: mod_alias,
+      flags: 0,
+      synctype: 0,
+    };
+    msg_state.net_message = net.net_message;
+    net.net_message.data = new Uint8Array(4096);
+    net.net_message.maxsize = 4096;
+    CL_SetProtocol(protocol.PROTOCOL_ICARO, 0);
+    cl_state.cl_playerindex = 1; // progs/player.mdl, as the model list sets
+
+    for (const optional of optionals) {
+      CL_ResetPrediction();
+      cl.num_entities = count;
+      for (let num = 1; num < count; num++) {
+        cl_entities[num].lerpflags = staleFlags;
+        cl_entities[num].lerpfinish = 0;
+        cl_entities[num]._lastPESeq = 0;
+      }
+      cl.mtime[0] = sv.time - 0.0125;
+      cl_icaro.optional.length = 0;
+      cl_icaro.optional.push(...optional);
+      common.SZ_Clear(net.net_message);
+      common.SZ_Write(net.net_message, bytes, bytes.length);
+      CL_ParseServerMessage();
+      assertEq(
+        msg_state.msg_readcount,
+        bytes.length,
+        "the client read the whole message",
+      );
+      cl.time = cl.mtime[0];
+      CL_RelinkEntities();
+      check(bytes, optional, protocol);
+    }
+  } finally {
+    qcvm.progs = saved.progs;
+    qcvm.pr_builtins = saved.builtins;
+    qcvm.pr_numbuiltins = saved.numbuiltins;
+    qcvm.pr_functions = saved.functions;
+    qcvm.pr_globals_float = saved.floats;
+    qcvm.pr_globals_int = saved.ints;
+    qcvm.pr_strings_data = saved.strings;
+    qcvm.pr_strings_size = saved.stringsSize;
+    PR_SetStatements(saved.statements);
+    server_context.sv = saved.ctxSv;
+    server_context.svs = saved.ctxSvs;
+    restore();
+    net.net_message.data = saved.msgData;
+    net.net_message.maxsize = saved.msgMax;
+    net.net_message.cursize = saved.msgSize;
+    msg_state.net_message = saved.common;
+    cl_icaro.optional.length = 0;
+    cl_icaro.optional.push(...saved.optional);
+    cl.protocol = saved.protocol;
+    cls.signon = saved.signon;
+    cl.viewent.lerpflags = saved.viewent;
+    cl_state.cl_playerindex = saved.playerindex;
+    restoreClient(old);
+    for (let num = 1; num < count; num++) cl_entities[num].model = null;
+  }
+}
+
+// Whether the datagram has an svc_icaro_ext header for ICARO_EXT_LERPFINISH
+function hasLerpFinishExt(bytes, protocol) {
+  return bytes.some((b, i) =>
+    b === protocol.svc_icaro_ext &&
+    bytes[i + 1] === protocol.ICARO_EXT_LERPFINISH && bytes[i + 2] === 0
+  );
+}
+
+const MOVETYPE_STEP = 4;
+
+Deno.test("a 0.2 s think reaches the client as lerpfinish, if it has the capability", async () => {
+  const { ICAP_OPT_ENTSCALE, ICAP_OPT_LERPFINISH } = await import(
+    "../src/games/quake/protocol.ts"
+  );
+  // 1: the player; 2: a walking monster; 3: an animating MOVETYPE_NONE
+  const plans = {
+    1: { interval: 0.2 },
+    2: { interval: 0.2, movetype: MOVETYPE_STEP },
+    3: { interval: 0.5 },
+  };
+  let runs = 0;
+  await lerpFinishRoundTrip(
+    plans,
+    [[ICAP_OPT_LERPFINISH], [], [ICAP_OPT_ENTSCALE]],
+    (bytes, optional, protocol) => {
+      runs++;
+      assertEq(hasLerpFinishExt(bytes, protocol), true, "the escape is sent");
+      const known = ((optional[0] ?? 0) & ICAP_OPT_LERPFINISH) !== 0;
+      for (const num of [1, 2, 3]) {
+        const ent = cl_entities[num];
+        assertEq(
+          (ent.lerpflags & LERP_FINISH) !== 0,
+          known,
+          `entity ${num} LERP_FINISH`,
+        );
+        if (!known) {
+          assertEq(ent.lerpfinish, 0, `entity ${num} lerpfinish untouched`);
+          continue;
+        }
+        // thought at time 10, so the next one is due at 10 + interval;
+        // the byte is in 1/255 s
+        const error = Math.abs(ent.lerpfinish - (10 + plans[num].interval));
+        assertEq(error <= 0.5 / 255 + 1e-4, true, `entity ${num} time`);
+      }
+    },
+  );
+  assertEq(runs, 3, "each client checked");
+});
+
+Deno.test("a 0.1 s think sends nothing", async () => {
+  const { ICAP_OPT_LERPFINISH } = await import(
+    "../src/games/quake/protocol.ts"
+  );
+  await lerpFinishRoundTrip(
+    {
+      1: { interval: 0.1 },
+      2: { interval: 0.1, movetype: MOVETYPE_STEP },
+      3: { interval: 0.1 },
+      4: { interval: 2 }, // too long for the byte
+    },
+    [[ICAP_OPT_LERPFINISH]],
+    (bytes, _optional, protocol) => {
+      assertEq(hasLerpFinishExt(bytes, protocol), false, "no escape");
+      for (const num of [1, 2, 3, 4]) {
+        assertEq(
+          cl_entities[num].lerpflags & LERP_FINISH,
+          0,
+          `entity ${num} LERP_FINISH`,
+        );
+      }
+    },
+  );
+});
+
+Deno.test("an entity the datagram no longer lists loses LERP_FINISH", async () => {
+  const { ICAP_OPT_LERPFINISH } = await import(
+    "../src/games/quake/protocol.ts"
+  );
+  await lerpFinishRoundTrip(
+    { 1: { interval: 0.1 }, 2: { interval: 0.2 } },
+    [[ICAP_OPT_LERPFINISH]],
+    () => {
+      assertEq(cl_entities[2].lerpflags & LERP_FINISH, LERP_FINISH, "set");
+    },
+  );
+  await lerpFinishRoundTrip(
+    { 1: { interval: 0.1 }, 2: { interval: 0.1 } },
+    [[ICAP_OPT_LERPFINISH]],
+    () => {
+      assertEq(cl_entities[2].lerpflags & LERP_FINISH, 0, "cleared");
+    },
+    LERP_FINISH,
+  );
+});
+
+Deno.test("R_SetupAliasFrame blends over the time to lerpfinish", () =>
+  withLerp(1, 1, () => {
+    const e = makeEntity();
+    const hdr = makeHdr();
+    const ld = new lerpdata_t();
+    frame(e, hdr, 0, 1.0, ld);
+    e.lerpflags |= LERP_FINISH;
+    e.lerpfinish = 1.2;
+    frame(e, hdr, 1, 1.0, ld);
+    frame(e, hdr, 1, 1.1, ld);
+    assertNear(ld.blend, 0.5, "half way through a 0.2 s interval");
+  }));

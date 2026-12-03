@@ -72,8 +72,10 @@ import {
   DEFAULT_SOUND_PACKET_VOLUME,
   DEFAULT_VIEWHEIGHT,
   ICAP_OPT_ENTSCALE,
+  ICAP_OPT_LERPFINISH,
   ICAP_REQUIRED_KNOWN,
   ICARO_EXT_ENTSCALE,
+  ICARO_EXT_LERPFINISH,
   ICARO_EXT_STATICSCALE,
   ICARO_HELLO_MARKER,
   ICARO_REVISION,
@@ -588,6 +590,8 @@ export function CL_ParseServerInfo() {
   CL_ResetEntScale();
   cl_entscale_fresh = false;
   cl_static_scalable = null;
+  CL_ResetLerpFinish();
+  cl_lerpfinish_fresh = false;
   if (i === PROTOCOL_RMQ) {
     // mh - read protocol flags from server so that we know what protocol
     // features to expect
@@ -921,6 +925,11 @@ function CL_ParsePacketEntities(delta: boolean) {
     CL_ResetEntScale();
   }
   cl_entscale_fresh = false;
+  // and ICARO_EXT_LERPFINISH likewise: without it, every interval is 0.1 s
+  if (cl_lerpfinish_fresh === false) {
+    CL_ResetLerpFinish();
+  }
+  cl_lerpfinish_fresh = false;
 
   const seq = CL_GetServerSequence();
   const eframe = CL_GetEntityFrame(seq);
@@ -2327,9 +2336,9 @@ function CL_Parse_svc_deltapacketentities(_cmd: number) {
 }
 
 /**
- * svc_icaro_ext (protocol.ts): an optional extension. Revision 1 defines no
- * ids, so each one is skipped by its length; a handler for a known id will
- * run first, and what it leaves of the length is skipped after it. A length
+ * svc_icaro_ext (protocol.ts): an optional extension. A known id whose
+ * capability the server set runs its handler, and what that leaves of the
+ * length is skipped after it; any other id is skipped by its length. A length
  * past the end of the message is a Host_Error.
  */
 function CL_Parse_svc_icaro_ext(_cmd: number) {
@@ -2354,6 +2363,11 @@ function CL_Parse_svc_icaro_ext(_cmd: number) {
     } else if (length >= 1 && cl_static_scalable !== null) {
       CL_ParseStaticScale();
     }
+  } else if (
+    id === ICARO_EXT_LERPFINISH && cl_icaro.optional.length > 0 &&
+    (cl_icaro.optional[0] & ICAP_OPT_LERPFINISH) !== 0
+  ) {
+    CL_ParseLerpFinish(length);
   }
   while (msg_state.msg_readcount < end) {
     MSG_ReadByte();
@@ -2400,6 +2414,53 @@ function CL_ParseEntScale(length: number) {
     cl_entscale[num] = scale;
   }
   cl_entscale_fresh = true;
+}
+
+// Think intervals under PROTOCOL_ICARO (ICARO_EXT_LERPFINISH in
+// protocol.ts): U_LERPFINISH's byte per entity number for the latest datagram,
+// 0 for none, and that datagram's time. CL_RelinkEntities sets lerpfinish and
+// LERP_FINISH from them (cl_main.ts).
+const cl_lerpfinish = new Uint8Array(MAX_EDICTS);
+const cl_lerpfinish_nums = new Uint16Array(MAX_EDICTS);
+let cl_lerpfinish_count = 0;
+let cl_lerpfinish_msgtime = 0;
+let cl_lerpfinish_fresh = false; // set by the message until the packet entities
+
+/**
+ * The lerpfinish time of an entity number under PROTOCOL_ICARO, as QuakeSpasm
+ * cl_parse.c CL_ParseUpdate computes it from U_LERPFINISH, or 0 for none
+ */
+export function CL_EntityLerpFinish(num: number) {
+  if (num >= MAX_EDICTS || cl_lerpfinish[num] === 0) {
+    return 0;
+  }
+  return cl_lerpfinish_msgtime + cl_lerpfinish[num] / 255;
+}
+
+function CL_ResetLerpFinish() {
+  for (let i = 0; i < cl_lerpfinish_count; i++) {
+    cl_lerpfinish[cl_lerpfinish_nums[i]] = 0;
+  }
+  cl_lerpfinish_count = 0;
+}
+
+/** ICARO_EXT_LERPFINISH: [short entnum] [byte time] pairs, the whole state */
+function CL_ParseLerpFinish(length: number) {
+  CL_ResetLerpFinish();
+  cl_lerpfinish_msgtime = cl.mtime[0]; // svc_time comes first
+  const count = (length / 3) | 0;
+  for (let i = 0; i < count; i++) {
+    const num = MSG_ReadShort() & PE_ENT_MASK;
+    const time = MSG_ReadByte();
+    if (num >= MAX_EDICTS) {
+      continue;
+    }
+    if (cl_lerpfinish[num] === 0) {
+      cl_lerpfinish_nums[cl_lerpfinish_count++] = num;
+    }
+    cl_lerpfinish[num] = time;
+  }
+  cl_lerpfinish_fresh = true;
 }
 
 /**
