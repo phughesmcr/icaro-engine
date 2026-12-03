@@ -73,9 +73,10 @@ Options: `SMOKE_RENDERERS=webgl` (comma-separated), `HEADED=1` (show the
 window), `CHANNEL=chrome` (the installed Google Chrome instead of Playwright's
 Chromium), `SWIFTSHADER=1` (software Vulkan, for machines without a GPU).
 
-**In CI** (`browser-smoke` job in `.github/workflows/runtime.yml`, skipped for
-changes that only touch docs or Markdown) the runner has no GPU, so both
-backends run on SwiftShader at 640×360.
+**In CI** (`browser-smoke` job in `.github/workflows/runtime.yml`, run on a pull
+request only when it changes a file the browser build, dev server or smoke test
+reads; the list is in the `scope` job) the runner has no GPU, so both backends
+run on SwiftShader at 640×360.
 
 ## Performance harness: `deno task perf`
 
