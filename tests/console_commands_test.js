@@ -25,6 +25,7 @@ import { MOVETYPE_NOCLIP, MOVETYPE_WALK } from "../src/core/server/sv_phys.ts";
 import { qcvm } from "../src/core/progs_state.ts";
 import { host_state } from "../src/core/host_state.ts";
 import { K_F11, keybindings } from "../src/core/keys.ts";
+import { COM_AddGameDirectory } from "../src/core/pak.ts";
 
 function assert(cond, message) {
   if (cond !== true) throw new Error(message);
@@ -266,5 +267,60 @@ Deno.test("a remote stuffcmd can't write a file or move the player", () => {
     if (saved === null) localStorage.removeItem(CONFIG_KEY);
     else localStorage.setItem(CONFIG_KEY, saved);
     CL_Disconnect();
+  }
+});
+
+// Last: the game directory stays mounted
+Deno.test("writeconfig in a game directory writes that directory's files", async () => {
+  const root = await Deno.makeTempDir();
+  try {
+    // an empty pak: the header, with no directory entries
+    const pak = new Uint8Array([
+      0x50,
+      0x41,
+      0x43,
+      0x4B,
+      12,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+    ]);
+    await Deno.mkdir(root + "/MyMod");
+    await Deno.writeFile(root + "/MyMod/pak0.pak", pak);
+    await COM_AddGameDirectory(root + "/MyMod");
+  } finally {
+    await Deno.remove(root, { recursive: true });
+  }
+
+  const keys = [
+    CONFIG_KEY,
+    CONFIG_KEY + "_mymod",
+    FILE_PREFIX + "mykeys.cfg",
+    FILE_PREFIX + "mymod/mykeys.cfg",
+  ];
+  const saved = keys.map((key) => localStorage.getItem(key));
+  try {
+    for (const key of keys) localStorage.removeItem(key);
+    run("writeconfig");
+    run("writeconfig MyKeys");
+    assertEqual(
+      keys.map((key) => localStorage.getItem(key) !== null),
+      [false, true, false, true],
+      "written keys",
+    );
+    assertEqual(
+      run("writeconfig default"),
+      "Couldn't write default.cfg.\n",
+      "default.cfg still refused",
+    );
+  } finally {
+    keys.forEach((key, i) => {
+      if (saved[i] === null) localStorage.removeItem(key);
+      else localStorage.setItem(key, saved[i]);
+    });
   }
 });

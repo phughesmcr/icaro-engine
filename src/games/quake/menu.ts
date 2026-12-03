@@ -942,6 +942,16 @@ const MAIN_ITEMS = 6;
 const MAIN_SPLIT = 60;
 // Whether the content has the two rows Ironwail adds (M_CheckMods)
 let m_main_modsgfx = false;
+
+/** The Continue row's picture, in Icaro's engine pak */
+export const M_CONTINUE_PIC = "icaro/menu/continue.png";
+// decoded by the app (engine_start.js); null without the engine pak
+let m_continue_pic: ClientPic = null;
+
+/** Not in C: sets the picture of the main menu's Continue row. */
+export function M_SetContinuePic(pic: ClientPic): void {
+  m_continue_pic = pic;
+}
 let m_singleplayer_mapsgfx = false;
 
 /**
@@ -1013,19 +1023,19 @@ function M_Main_Draw() {
   M_DrawPic((320 - (p ? p.width : 0)) / 2, 4, p);
 
   // menu.c M_Main_Draw draws gfx/mainmenu.lmp. The port adds a Continue row
-  // above it while in a game. Only that row comes from the custom image
-  // (static/mainmenu.png, 21 px of Icaro's own plain lettering, since neither
-  // id1 nor LibreQuake has a Continue graphic); the five C rows always come
-  // from the PAK, whose fourth row reads HELP, because it opens
-  // M_Menu_Help_f. Ironwail's Mods row splits them after the third.
+  // above it while in a game. Only that row comes from Icaro's engine pak
+  // (M_CONTINUE_PIC, 21 px of Icaro's own plain lettering, since neither id1
+  // nor LibreQuake has a Continue graphic), as text without it; the five C
+  // rows always come from the game's data, whose fourth row reads HELP,
+  // because it opens M_Menu_Help_f. Ironwail's Mods row splits them after the
+  // third.
   const mainPic = qc_services.Draw_CachePic("gfx/mainmenu.lmp");
 
   if (inGame) {
-    const extPic = qc_services.Draw_CachePic("gfx/mainmenu_ext.lmp");
-    if (extPic != null) {
-      M_DrawSubPic(72, 32, extPic, 0, 21);
+    if (m_continue_pic !== null) {
+      M_DrawSubPic(72, 32, m_continue_pic, 0, 21);
     } else {
-      M_DrawTransPic(72, 32, qc_services.Draw_CachePic("gfx/continue.lmp"));
+      M_Print(74, 32 + 6, "CONTINUE");
     }
     M_Main_DrawRows(52, mainPic);
   } else {
@@ -2431,18 +2441,11 @@ function M_Options_Key(key: number) {
           M_Menu_Credits_f();
           break;
         case 2:
-          Cbuf_AddText("exec default.cfg\n");
-          // Re-apply WASD bindings for the web port
-          Cbuf_AddText("bind w +forward\n");
-          Cbuf_AddText("bind s +back\n");
-          Cbuf_AddText("bind a +moveleft\n");
-          Cbuf_AddText("bind d +moveright\n");
-          Cbuf_AddText("bind SPACE +jump\n");
-          Cbuf_AddText("bind MOUSE1 +attack\n");
-          Cbuf_AddText("cl_forwardspeed 400\n");
-          Cbuf_AddText("cl_backspeed 400\n");
+          // the port's gamma and volume first, so default.cfg's win. exec
+          // adds the web defaults as at first run (host.ts Host_ExecFilter)
           Cbuf_AddText("gamma 1\n");
           Cbuf_AddText("volume 0.7\n");
+          Cbuf_AddText("exec default.cfg\n");
           break;
         default:
           M_AdjustSliders(1);

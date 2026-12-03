@@ -7,10 +7,9 @@ import * as cmd from "../src/core/cmd.ts";
 import { server_context } from "../src/core/server_context.ts";
 import * as common from "../src/core/common.ts";
 import { Cvar_RegisterVariable, cvar_t } from "../src/core/cvar.ts";
+import { pr_checkextension, pr_extnames } from "../src/core/pr_builtins.ts";
 import {
-  pr_checkextension,
   pr_extbuiltins,
-  pr_extnames,
   PR_InitBuiltins,
   PR_InitProgsBuiltins,
   sv_customstats,

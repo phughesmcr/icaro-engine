@@ -5,6 +5,7 @@ import { Sys_Error, Sys_FloatTime, Sys_Printf } from "../platform/sys.ts";
 import { INPUT_RegisterPort } from "../platform/input_port.ts";
 import {
   Storage_GetSetting,
+  STORAGE_RegisterPort,
   Storage_SetSetting,
 } from "../platform/storage_port.ts";
 import {
@@ -47,6 +48,7 @@ import {
   COM_ErrorMessage,
   COM_FindFile,
   COM_LoadFile,
+  COM_ModDirs,
   COM_PreloadLooseConfigs,
 } from "./pak.ts";
 import { key_game, Key_Init, Key_WriteBindings } from "./keys.ts";
@@ -326,37 +328,100 @@ const BASE_PATH_ID = 1;
 let host_webdefaults_done = false;
 let host_savedconfig_done = false;
 
+// Saved configs. QuakeSpasm writes config.cfg, and writeconfig's files, into
+// com_gamedir, and exec reads the first one on the search path, so each game
+// directory has its own, and one without reads that of a directory below it,
+// down to id1's. Here they are settings-store keys: id1's are the keys from
+// before there was one per directory, so an existing player's config is
+// id1's. Every ?base= content is id1.
+
+const CONFIG_STORAGE_KEY = "quake_config";
+
+/** id's own mission packs, whose 1996 default.cfg drops WASD */
+const MISSION_PACKS_WITH_STOCK_CONFIG = ["hipnotic", "rogue"];
+
+/** The settings key of a directory's config.cfg; null is id1 */
+function Host_ConfigKeyFor(dir: string | null): string {
+  return dir === null || dir === "id1" ?
+    CONFIG_STORAGE_KEY :
+    CONFIG_STORAGE_KEY + "_" + dir;
+}
+
+/** The settings key of a directory's file from writeconfig; null is id1 */
+function Host_UserFileKeyFor(dir: string | null, name: string): string {
+  return dir === null || dir === "id1" ?
+    USER_FILE_PREFIX + name :
+    USER_FILE_PREFIX + dir + "/" + name;
+}
+
+/** The settings key the running game's config is saved under */
+export function Host_ConfigKey(): string {
+  return Host_ConfigKeyFor(COM_ModDirs()[0]?.name ?? null);
+}
+
+STORAGE_RegisterPort({ configKey: Host_ConfigKey });
+
+/**
+ * The stored text exec runs for name, or null for the game's own file. The
+ * directories are tried first searched first, as in C: in each, the stored
+ * text, then, if file is true, the game's file when it is that directory's.
+ * Deviation from QuakeSpasm, which searches a directory's paks before its
+ * loose files: a stored text beats a pak's file of the same directory, as
+ * Ironwail's ironwail.cfg does. A loose file has no directory here (path_id
+ * 0), so a stored one beats it.
+ */
+function Host_StoredFile(
+  name: string,
+  file: boolean,
+  keyFor: (dir: string | null) => string,
+): string | null {
+  const found = file ? COM_FindFile(name) : null;
+  for (const dir of COM_ModDirs()) {
+    const stored = Storage_GetSetting(keyFor(dir.name));
+    if (stored !== null) return stored;
+    if (found !== null && found.path_id === dir.path_id) return null;
+  }
+  return Storage_GetSetting(keyFor(null));
+}
+
 /**
  * Web-only: what exec runs for the startup configs (Cmd_SetExecFilter).
  *
  * default.cfg gets WEB_DEFAULTS after the base's copy (or the embedded one),
  * which unbinds all and binds id's keys, and before a game directory's own, so
- * a mod's binds and cvars win. A mod's default.cfg that starts with unbindall,
- * as hipnotic's does, therefore drops them.
+ * a mod's binds and cvars win. A mod's default.cfg that starts with unbindall
+ * therefore drops them. Deviation: hipnotic's and rogue's own default.cfg,
+ * id's 1996 binds after an unbindall, gets WEB_DEFAULTS after it too.
  *
- * config.cfg is the saved config in the settings store when there is one, as
- * Ironwail's Cmd_Exec_f runs ironwail.cfg in its place. It so runs where
- * quake.rc has it, in id's order: after default.cfg, before autoexec.cfg and
- * stuffcmds.
+ * config.cfg is the saved config in the settings store when there is one
+ * (Host_StoredFile), as Ironwail's Cmd_Exec_f runs ironwail.cfg in its place.
+ * It so runs where quake.rc has it, in id's order: after default.cfg, before
+ * autoexec.cfg and stuffcmds.
  *
  * Any other *.cfg is the one writeconfig left in the settings store, if it
  * did, in place of the game's file (C writes a loose file into the game
  * directory). Not default.cfg, whose copy in a pak beats a loose one in C.
- * The store is shared by every game directory, like the saved config.
  */
 function Host_ExecFilter(name: string, text: string | null): string | null {
   if (name === "default.cfg" && text !== null) {
     host_webdefaults_done = true;
     const file = COM_FindFile(name);
-    return file !== null && file.path_id > BASE_PATH_ID ?
-      WEB_DEFAULTS + text :
-      text + "\n" + WEB_DEFAULTS;
+    if (file === null || file.path_id <= BASE_PATH_ID) {
+      return text + "\n" + WEB_DEFAULTS;
+    }
+    // by the directory the file is in: -quoth sets the hipnotic flag, and a
+    // -game directory over -hipnotic may have no default.cfg of its own
+    const dir = COM_ModDirs().find((d) => d.path_id === file.path_id);
+    return dir !== undefined &&
+        MISSION_PACKS_WITH_STOCK_CONFIG.includes(dir.name) ?
+      text + "\n" + WEB_DEFAULTS :
+      WEB_DEFAULTS + text;
   }
 
   const lower = name.toLowerCase();
   if (lower === "config.cfg") {
     host_savedconfig_done = true;
-    const saved = Storage_GetSetting(CONFIG_STORAGE_KEY);
+    const saved = Host_StoredFile(lower, text !== null, Host_ConfigKeyFor);
     if (saved !== null) {
       Con_Printf("Loaded saved config from localStorage\n");
       return saved;
@@ -364,7 +429,11 @@ function Host_ExecFilter(name: string, text: string | null): string | null {
   }
 
   if (lower.endsWith(".cfg") && lower !== "default.cfg") {
-    const written = Storage_GetSetting(USER_FILE_PREFIX + lower);
+    const written = Host_StoredFile(
+      lower,
+      text !== null,
+      (dir) => Host_UserFileKeyFor(dir, lower),
+    );
     if (written !== null) return written;
   }
 
@@ -1223,8 +1292,8 @@ export function Host_PageHide() {
 
 // Host_WriteConfiguration
 //
-// Writes key bindings and archived cvars to localStorage
-const CONFIG_STORAGE_KEY = "quake_config";
+// Writes key bindings and archived cvars to localStorage, under the running
+// game directory's key (QuakeSpasm writes <com_gamedir>/config.cfg)
 
 export function Host_WriteConfiguration(): boolean {
   if (host_state.host_initialized !== true) {
@@ -1233,7 +1302,7 @@ export function Host_WriteConfiguration(): boolean {
 
   const config = Key_WriteBindings() + Cvar_WriteVariables();
 
-  if (Storage_SetSetting(CONFIG_STORAGE_KEY, config) === false) {
+  if (Storage_SetSetting(Host_ConfigKey(), config) === false) {
     Con_Printf("Couldn't save config.\n");
     return false;
   }
@@ -1243,7 +1312,8 @@ export function Host_WriteConfiguration(): boolean {
 /**
  * Ironwail host.c Host_WriteConfig_f and Host_WriteConfigurationToFile:
  * "writeconfig [name]". config.cfg is the saved config; another name is a user
- * file (console.ts USER_FILE_PREFIX) that exec runs. default.cfg is refused,
+ * file (console.ts USER_FILE_PREFIX) of the running game directory that exec
+ * runs. default.cfg is refused,
  * as exec never reads a written one. Ironwail's trailing
  * vid_restart and +mlook lines are left out: there is no vid_restart here, and
  * mouse look is the archived freelook cvar.
@@ -1264,7 +1334,7 @@ function Host_WriteConfig_f(): void {
     Host_WriteConfiguration() :
     lower !== "default.cfg" &&
     Storage_SetSetting(
-      USER_FILE_PREFIX + lower,
+      Host_UserFileKeyFor(COM_ModDirs()[0]?.name ?? null, lower),
       Key_WriteBindings() + Cvar_WriteVariables(),
     );
   Con_Printf(written ? "Wrote %s.\n" : "Couldn't write %s.\n", name);

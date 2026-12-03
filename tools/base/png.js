@@ -1,6 +1,8 @@
-// A minimal PNG writer for looking at the base's art (web-only tooling; not
-// part of the pak). Plain JavaScript; the zlib stream comes from
+// A minimal PNG writer (web-only tooling). Plain JavaScript. Png_Encode, for
+// looking at the base's art (not part of a pak), takes its zlib stream from
 // CompressionStream("deflate"), which Deno, Node and browsers have.
+// Png_EncodeStored, for the engine pak's pictures, writes it itself, stored,
+// so the bytes are the same on every platform.
 
 const CRC_TABLE = new Uint32Array(256);
 for (let n = 0; n < 256; n++) {
@@ -34,26 +36,56 @@ async function deflate(bytes) {
   return new Uint8Array(await new Response(stream).arrayBuffer());
 }
 
-/** Encodes width x height 8-bit RGB pixels (3 bytes each) as a PNG */
-export async function Png_Encode(width, height, rgb) {
-  const raw = new Uint8Array((width * 3 + 1) * height);
+/** A zlib stream of bytes in stored (uncompressed) deflate blocks */
+function store(bytes) {
+  const blocks = Math.max(1, Math.ceil(bytes.length / 0xffff));
+  const out = new Uint8Array(2 + blocks * 5 + bytes.length + 4);
+  const view = new DataView(out.buffer);
+  out[0] = 0x78;
+  out[1] = 0x01;
+  let pos = 2;
+  for (let i = 0; i < blocks; i++) {
+    const part = bytes.subarray(i * 0xffff, (i + 1) * 0xffff);
+    out[pos] = i === blocks - 1 ? 1 : 0; // BFINAL, BTYPE 0
+    view.setUint16(pos + 1, part.length, true);
+    view.setUint16(pos + 3, ~part.length & 0xffff, true);
+    out.set(part, pos + 5);
+    pos += 5 + part.length;
+  }
+  let a = 1;
+  let b = 0;
+  for (let i = 0; i < bytes.length; i++) {
+    a = (a + bytes[i]) % 65521;
+    b = (b + a) % 65521;
+  }
+  view.setUint32(pos, ((b << 16) | a) >>> 0); // Adler-32
+  return out;
+}
+
+/** The pixel rows, each after a filter byte: none */
+function scanlines(height, rowBytes, pixels) {
+  const raw = new Uint8Array((rowBytes + 1) * height);
   for (let y = 0; y < height; y++) {
-    raw[y * (width * 3 + 1)] = 0; // filter: none
     raw.set(
-      rgb.subarray(y * width * 3, (y + 1) * width * 3),
-      y * (width * 3 + 1) + 1,
+      pixels.subarray(y * rowBytes, (y + 1) * rowBytes),
+      y * (rowBytes + 1) + 1,
     );
   }
+  return raw;
+}
+
+/** An 8-bit PNG of colour type, its image data the zlib stream idat */
+function png(width, height, colourType, idat) {
   const ihdr = new Uint8Array(13);
   const view = new DataView(ihdr.buffer);
   view.setUint32(0, width);
   view.setUint32(4, height);
   ihdr[8] = 8; // bit depth
-  ihdr[9] = 2; // colour type: RGB
+  ihdr[9] = colourType;
   const parts = [
     new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]),
     chunk("IHDR", ihdr),
-    chunk("IDAT", await deflate(raw)),
+    chunk("IDAT", idat),
     chunk("IEND", new Uint8Array(0)),
   ];
   const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
@@ -63,6 +95,20 @@ export async function Png_Encode(width, height, rgb) {
     pos += p.length;
   }
   return out;
+}
+
+/**
+ * Encodes width x height 8-bit RGBA pixels (4 bytes each) as an uncompressed
+ * PNG, deterministically.
+ */
+export function Png_EncodeStored(width, height, rgba) {
+  return png(width, height, 6, store(scanlines(height, width * 4, rgba)));
+}
+
+/** Encodes width x height 8-bit RGB pixels (3 bytes each) as a PNG */
+export async function Png_Encode(width, height, rgb) {
+  const idat = await deflate(scanlines(height, width * 3, rgb));
+  return png(width, height, 2, idat); // colour type: RGB
 }
 
 /**

@@ -42,14 +42,15 @@ changes their HUD, their message stream or the bench checksums.
 
 ## A second progs beside the server's
 
-`src/core/progs_state.ts` already holds the VM in one `qcvm_t`, modelled on
-Ironwail's. Icaro follows Ironwail: two `qcvm_t` objects and a switch.
+`src/core/progs_state.ts` holds a VM in one `qcvm_t`, modelled on Ironwail's.
+Icaro follows Ironwail: two `qcvm_t` objects (`sv_qcvm`, `cl_qcvm`) and a
+switch.
 
-- `export const qcvm` becomes `export let qcvm`, written only by its `set_qcvm`
-  setter in `progs_state.ts`, which `PR_SwitchQCVM` there calls, mirroring
-  Ironwail's global `qcvm`. Importers see the new object through the live
-  binding. Both objects are built by one function, so they have one shape and
-  the interpreter's loads stay monomorphic. This avoids passing a VM argument
+- `export let qcvm` is written only by its `set_qcvm` setter in
+  `progs_state.ts`, which `PR_SwitchQCVM` there calls, mirroring Ironwail's
+  global `qcvm`. Importers see the new object through the live binding. Both
+  objects are built by one function, so they have one shape and the
+  interpreter's loads stay monomorphic. This avoids passing a VM argument
   through some 300 call sites.
 - Deviation: Ironwail has no active VM outside a switch. Icaro keeps the
   server's VM active by default, so server code does not change. Every CSQC call
@@ -63,8 +64,8 @@ Ironwail's. Icaro follows Ironwail: two `qcvm_t` objects and a switch.
 - Gate: `server_bench` checksums and times, before and after. If a `let` binding
   costs measurably, keep `const qcvm` and copy the fields on a switch.
 
-State that is outside `qcvm` today and must move into it, or be reached through
-it:
+State that is per VM (held in `qcvm`, or reached through it), and what stays
+outside (the builtin table's row, the client's own table, is still to come):
 
 | Where                    | State                                                                            | Why it must be per VM                                              |
 | ------------------------ | -------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
@@ -73,7 +74,7 @@ it:
 | `progs.ts`               | `G_VECTOR` views                                                                 | keyed on `pr_globals_float`: every switch would rebuild (allocate) |
 | `pr_edict.ts`            | field, global and function name indexes                                          | keyed on the def tables: every switch would rebuild                |
 | `pr_edict.ts`            | `gefvCache`, `pr_extfields`                                                      | server only                                                        |
-| `pr_cmds.ts`             | `qctoken`                                                                        | tokens from one program must not reach the other                   |
+| `pr_builtins.ts`         | `qctoken`                                                                        | tokens from one program must not reach the other                   |
 | `pr_cmds.ts`             | the builtin table                                                                | a second table, `csqc` slots; unlisted numbers stay `PF_Fixme`     |
 | `pr_cmds.ts`             | `sv_customstats`                                                                 | server only: loading `csprogs.dat` must not clear it               |
 | `progs.ts`, `pr_exec.ts` | `server_context.sv.edicts` in `EDICT_NUM`, `PROG_TO_EDICT` and the edict opcodes | each VM has its own edict table                                    |
@@ -86,10 +87,11 @@ it:
   `maxclients`, `intermission`, `intermission_time`, `player_localnum`,
   `player_localentnum`, `view_angles`, `clientcommandframe`,
   `servercommandframe`) are found by name once, at load, and the offsets kept.
-- `PR_LoadProgs` splits into the parse, which fills the active VM, and the
-  server-only steps (`pr_effects_mask`, `sv_customstats`, extension fields).
-  Loading `csprogs.dat` is not fatal: a wrong version or CRC, or a malformed
-  file, prints a message and leaves the classic HUD.
+- The loader has one parse, which fills the active VM. The server's
+  `PR_LoadProgs` adds the server-only steps (`pr_effects_mask`,
+  `sv_customstats`, extension fields). `PR_LoadClientProgs` loads `csprogs.dat`
+  and is not fatal: a wrong version or CRC, or a malformed file, prints a
+  message and leaves the classic HUD.
 - A run error in CSQC is `Host_Error`, as in Ironwail. `cl_nocsqc 1` is the way
   out.
 - Console commands (`edicts`, `profile`) keep acting on the server VM.
@@ -190,8 +192,8 @@ Ironwail's whole client table (`pr_cmds.c`):
   `getstats` 332, `getplayerkeyvalue` 348, `getplayerkeyfloat` (bound by name),
   `registercommand` 352.
 - Shared with the server: the math, string, cvar, token and `sprintf` builtins
-  Ironwail registers for both VMs. Icaro has them in
-  `src/core/server/pr_cmds.ts`; they move to a module both tables use.
+  Ironwail registers for both VMs. Icaro has them in `src/core/pr_builtins.ts`,
+  for both tables to use.
 - Everything else, the world and entity builtins included, is `PF_Fixme`.
 
 `getplayerkeyvalue` takes a negative index as a place in frag order; the client

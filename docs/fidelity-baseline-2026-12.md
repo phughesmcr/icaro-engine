@@ -186,6 +186,8 @@ or mods use; **Low** is narrow or cosmetic.
   Dimensions' `pak0.pak` holds `music/track180.mp3`, `track180.ogg` and
   `track35.wav`.
 - Reference: QuakeSpasm `bgmusic.c` `BGM_PlayCDtrack` (searches paks).
+- **Fixed (#485).** `CDAudio_Play` also refused any track from 100 up, so Arcane
+  Dimensions' track 180 could not play from a loose file either.
 
 ### F13. Console and developer commands are missing (Low)
 
@@ -194,7 +196,9 @@ or mods use; **Low** is narrow or cosmetic.
   `writeconfig`, `skies`, `r_showbboxes_filter` (Ironwail only).
 - Reference: QuakeSpasm `host_cmd.c`, `common.c` (`path`), `cl_main.c`
   (`viewpos`), `keys.c`, `console.c`.
-- `path` is **done (#474).**
+- `path` is **done (#474)**, and `setpos`, `viewpos`, `condump`, `bindlist` and
+  `writeconfig` are **done (#483).** Still missing: `tracepos`, `imagelist`,
+  `imagedump`, `sv_protocol`, `skies`, `r_showbboxes_filter`.
 
 ### F14. Local packet overflow on large maps, transient only (Low)
 

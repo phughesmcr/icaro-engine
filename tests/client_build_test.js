@@ -9,6 +9,8 @@ import {
   Client_BasePak,
   Client_CheckDist,
   Client_DenyReason,
+  CLIENT_ENGINE_PAK,
+  Client_EnginePak,
   CLIENT_FILES,
   Client_Headers,
   Client_IndexAssets,
@@ -22,6 +24,7 @@ import {
   Client_ViteArgs,
 } from "../cloudflare/client/build.js";
 import { Base_Build, Base_Progs } from "../tools/base/build.js";
+import { EnginePak_Build } from "../tools/base/engine_pak.js";
 import { Base_ReadSources } from "../tools/base/sources.js";
 
 const root = new URL("../", import.meta.url);
@@ -198,6 +201,15 @@ Deno.test("client build: dist/ may hold the base pak, by its exact path only", (
       `${path} passed the dist/ check`,
     );
   }
+  assert(CLIENT_ENGINE_PAK === "static/icaro/engine.pak", CLIENT_ENGINE_PAK);
+  assert(
+    Client_CheckDist([CLIENT_ENGINE_PAK], [CLIENT_ENGINE_PAK]).length === 0,
+    "the engine pak refused",
+  );
+  assert(
+    Client_CheckDist(["static/engine.pak"], ["static/engine.pak"]).length === 1,
+    "an engine.pak elsewhere passed the dist/ check",
+  );
   // a tracked copy is still refused: committing a pak stays banned
   const { denied } = Client_SelectFiles([...CLIENT_FILES, CLIENT_BASE_PAK]);
   assert(denied.length === 1, "a tracked base pak was selected");
@@ -215,6 +227,15 @@ Deno.test("client build: the base pak is base-build's, from tracked sources only
   const expected = Base_Build(sources, Base_Progs(sources));
   assert(built.byteLength === expected.byteLength, "size differs");
   assert(built.every((b, i) => b === expected[i]), "bytes differ");
+});
+
+Deno.test("client build: the engine pak is built from tracked sources", async () => {
+  const sources = Base_ReadSources(new URL("base", root).pathname);
+  const built = await Client_EnginePak(
+    [...sources.keys()].map((name) => "base/" + name),
+    (path) => Deno.readFile(new URL(path, root)),
+  );
+  assert(built.join() === EnginePak_Build(sources).join(), "not the same pak");
 });
 
 Deno.test("client build: _headers hashes inline scripts and sets immutable caching for /assets/*", async () => {
@@ -280,6 +301,12 @@ Deno.test("client build: _headers hashes inline scripts and sets immutable cachi
     ),
     "compressible Content-Type for the base pak",
   );
+  assert(
+    builtHeaders.includes(
+      "/static/icaro/engine.pak\n  Content-Type: application/x-protobuf",
+    ),
+    "compressible Content-Type for the engine pak",
+  );
 
   // Workers static assets: 100 rules, 2,000 characters a line
   for (const line of lines) {
@@ -323,7 +350,6 @@ Deno.test("client build: Vite consumes main.js, index.html, src/ and static/vend
       "manifest.webmanifest",
       "LICENSE",
       "static/icon.svg",
-      "static/mainmenu.png",
       "static/splash/750x1334.png",
     ]
   ) {

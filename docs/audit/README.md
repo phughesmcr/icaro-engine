@@ -296,8 +296,8 @@ days, L a week or more.
     loaded there.
   - **Done (#300, #301):** FLAC, Opus, WAV and tracker music, with the
     WebAssembly the tracker player needs allowed by the client build's CSP.
-    Nobody listened; stored and offline tracks are still `.ogg` and `.mp3` only,
-    and music inside paks isn't played.
+    Nobody listened; stored and offline tracks are still `.ogg` and `.mp3` only.
+    **Done (#485):** music inside paks now plays.
   - **Done (#305):** external world textures and alias skins, from paks only;
     sky isn't replaced, and no real model skin was tried.
   - **Done (#298):** `vid_vsync`, default 1 (QuakeSpasm and Ironwail default to

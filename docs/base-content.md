@@ -1,8 +1,8 @@
 # Icaro's own base content
 
-Status (2026-12-03): steps 1 to 7 are built; the rest is design. The
-maintainer's decisions of 2026-12-02 and 2026-12-03 are below; the intro page
-and the engine pak are designed in
+Status (2026-12-03): steps 1 to 7, 9 and 10 are built and step 8 is partly done;
+the rest is design. The maintainer's decisions of 2026-12-02 and 2026-12-03 are
+below; the intro page and the engine pak are designed in
 [intro-design-2026-12.md](intro-design-2026-12.md) (#482).
 
 - **Step 1 Done (#438)** (builder and the core files): `tools/base/` writes a
@@ -28,7 +28,7 @@ and the engine pak are designed in
   art is Icaro's own and generated
   (`tools/base/{bigfont,icons,hud,menus,help}.js`); the "large font" is not a
   lump, it is the console font's glyphs scaled and baked into the pics. The
-  `-rogue`/`-hipnotic` lumps and `mainmenu_ext` are left out. The pak is 690,360
+  `-rogue`/`-hipnotic` lumps and a Continue row are left out. The pak is 690,360
   bytes of the 2 MiB budget. `tests/base_boot_test.js` expects nothing missing,
   and `tests/base_menus_test.js` covers every tier-2 picture name and size.
 - **Step 4 Done (#443)** (sounds): the 13 sounds that tiers 1 to 3 name outside
@@ -83,8 +83,8 @@ and the engine pak are designed in
   `deno task base-qc`. `deno task base-build`, the dev server and the tests take
   the committed file; `tests/base_qc_test.js` and `tests/base_play_test.js` run
   under `deno task test`, so in CI, and `deno task base-test` is gone. No
-  compiler for CI is needed any more. Left for steps 9 and 10: shipping the pak
-  and the smoke run.
+  compiler for CI is needed any more. Steps 9 and 10 (shipping the pak and the
+  smoke run) are below.
 - **Step 7 Done (#457)** (wiring): `?base=icaro` (`url_config.ts`), the Vite dev
   server's in-memory build of `/static/icaro/id1/pak0.pak`
   (`tools/base/dev_pak.js`, rebuilt when `base/` changes), `GD_ICARO_DIR`,
@@ -93,15 +93,41 @@ and the engine pak are designed in
   `client-build`, `sw.js` and the desktop host don't ship the pak yet (step 9),
   and the intro page has no setting for it (step 11). **Since #481** the dev
   server's in-memory pak has the committed `progs.dat`, so `?base=icaro` runs
-  `map start` with no compiler.
+  `map start` with no compiler. **Since #488** the client, `sw.js` and the
+  desktop host ship it (step 9).
+- **Step 8 partly done (#484, #487)** (tests onto the base). The headless-host
+  tests that need nothing of LibreQuake's run on the base, written to a
+  temporary folder by `TD_WithBasePak` (`tests/test_data.js`):
+  `headless_client`, `headless_record`, `headless_game_dirs`, `max_msglen`,
+  `stufftext_trust` and `url_config`. So do the tests that mount a pak
+  themselves and need nothing of LibreQuake's: `canvas2d_restore`,
+  `conback_version`, `gl_texturemode` and `stub_game` (which no longer skips
+  without LibreQuake). `protocol_icaro` (its data tests parse LibreQuake's
+  `demo1.dem` and `demo3.dem`; the base has no demo), `dedicated_model_load` (it
+  asserts warp polygons; the base's rooms have no water), `loose_cfg_exec` (its
+  data test is about LibreQuake's own cfg files) and `server_lobby` (it already
+  runs with no data folder) stay as they are. Left for later, while their
+  sources were changing: `autosave`, `changelevel_missing_map`, `guest_powers`,
+  `host_cheat_args`, `host_cmd_ironwail_fixes`, `pr_precache_lazy_pak`,
+  `sv_engine_fixes` and `trust_flags`.
+- **Step 9 Done (#488)** (shipping), widened by
+  [intro-design-2026-12.md](intro-design-2026-12.md)'s step 1: `client-build`
+  ships the base pak at `static/icaro/id1/pak0.pak`, compressed under the
+  Worker's local server; `sw.js` keeps it for offline play; the desktop host
+  serves it from the built client.
+- **Step 10 Done (#493)** (smoke), which
+  [intro-design-2026-12.md](intro-design-2026-12.md) keeps as its step 2:
+  `deno task smoke` first plays the base from the built client on both backends
+  and reloads it with the server stopped, with no LibreQuake needed.
 
 Icaro runs no game without someone else's data today. The tests, benchmarks,
-servers and browser smoke test need LibreQuake (`deno task fetch-data`, 116 MB
-zip), and the browser needs LibreQuake or a player's own id1 paks before it
-shows anything past the intro page. This doc designs a small basedir of Icaro's
-own, built from sources in this repository, so that the engine boots, shows its
-console, menus and HUD, loads a map and runs the tests that don't depend on
-Quake's gameplay, with no LibreQuake or id data present.
+servers and the browser smoke test's map run need LibreQuake
+(`deno task fetch-data`, 116 MB zip), and the browser needs LibreQuake or a
+player's own id1 paks before it shows anything past the intro page. This doc
+designs a small basedir of Icaro's own, built from sources in this repository,
+so that the engine boots, shows its console, menus and HUD, loads a map and runs
+the tests that don't depend on Quake's gameplay, with no LibreQuake or id data
+present.
 
 The base is a floor, not a game: one or two rooms, no monsters, no weapons. It
 targets the Quake game module (`src/games/quake/`), the only one there is, so it
@@ -209,8 +235,9 @@ so.
   `mainmenu`, `menudot1`–`6`, `qplaque`, `ttl_sgl`, `sp_menu`, `p_load`,
   `p_save`, `p_multi`, `mp_menu`, `p_option`, `ttl_cstm`, `bigbox`, `menuplyr`
   (translated by the player colour ranges), `box_tl`/`tm`/`tr`/`ml`/`mm`/`mm2`/
-  `mr`/`bl`/`bm`/`br`, `help0`–`5`. Icaro's Continue row (`mainmenu_ext.lmp`)
-  already comes from `static/mainmenu.png` (`engine_start.js`).
+  `mr`/`bl`/`bm`/`br`, `help0`–`5`. Icaro's Continue row
+  (`icaro/menu/continue.png`) comes from the engine pak
+  ([intro-design-2026-12.md](intro-design-2026-12.md), "The engine pak").
 - **Screen** (`client/gl_screen.ts`): `gfx/loading.lmp`, `gfx/pause.lmp`, and
   the `net` and `turtle` lumps.
 - **HUD** (`src/games/quake/sbar.ts`, `gfx.wad` lumps): `sbar`, `ibar`,
@@ -367,8 +394,9 @@ for hand-made maps, if the base ever has them.
 ### The pak rule
 
 AGENTS.md used to say "Never commit or publicly deploy `.pak` files". CI fails
-on a tracked pak, and `cloudflare/client/build.js` refuses every pak but the one
-it builds from `base/`.
+on a tracked pak, and `cloudflare/client/build.js` refuses every pak but the two
+it builds from `base/` (the base, and the engine pak of
+[intro-design-2026-12.md](intro-design-2026-12.md)).
 
 - **Committing**: not needed. The pak is a build artefact, gitignored like every
   other.

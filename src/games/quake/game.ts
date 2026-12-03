@@ -38,8 +38,8 @@ import {
   RIT_PLASMA_GUN,
 } from "./quakedef.ts";
 import { PROGHEADER_CRC } from "../../core/server/progdefs.ts";
+import { pr_checkextension } from "../../core/pr_builtins.ts";
 import {
-  pr_checkextension,
   PR_InitBuiltins,
   PR_InitProgsBuiltins,
 } from "../../core/server/pr_cmds.ts";

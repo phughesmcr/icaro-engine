@@ -111,13 +111,14 @@ done (see "Phase 5, decided"). Phase 5 is done, checked at `dev` `d92d4b9` (see
 "Phase 5 handover"). Phase 6 is done apart from a low-end device measurement
 (see "Phase 6, decided 2026-12-02" and its progress list). Phase 7,
 single-player fidelity, is decided (see "Phase 7, decided 2026-12-03"); Waves A
-and B are done, as are 7.8 and 7.11 of Wave C, and 7.14 and 7.15 are under way
-(see "Phase 7 handover"). Local game data lives outside the repository, in one
-data folder every checkout and worktree shares (`$ICARO_DATA`, else `~/.quake/`;
-`server/data_dir.js`), **Done (#436)**: the tests, benchmarks, servers, tools
-and CI read it, `deno task fetch-data` writes LibreQuake to `librequake/` in it,
-the Vite dev and preview servers answer `/static/<game>/...` from it, and
-`deno task worktree-setup` no longer links game data.
+to C are done, as are 7.14 of Wave D, 7.10 parts a and b and 7.18, and 7.17 is
+under way (see "Phase 7 handover"). Local game data lives outside the
+repository, in one data folder every checkout and worktree shares
+(`$ICARO_DATA`, else `~/.quake/`; `server/data_dir.js`), **Done (#436)**: the
+tests, benchmarks, servers, tools and CI read it, `deno task fetch-data` writes
+LibreQuake to `librequake/` in it, the Vite dev and preview servers answer
+`/static/<game>/...` from it, and `deno task worktree-setup` no longer links
+game data.
 
 ### Phase 3, decided 2026-12-01
 
@@ -311,11 +312,12 @@ Phase 4 measured at `dev` `10df189` (after #370 and #374):
   this phase takes.
 - "Quake, the mission packs, Quoth, the rerelease and LibreQuake behave as
   before": #370 and #374 left the browser check to the coordinator, and CI's
-  smoke test covers LibreQuake only. Step 5S ran it at `10df189`: id1, `rogue`,
-  `hipnotic`, Quoth, the rerelease and LibreQuake each played a demo, opened the
-  menus, started a new game, drew the HUD and picked up items, on WebGPU and
-  WebGL2. It found no regression. It found two older bugs, both present before
-  #370 (`496c176`):
+  smoke test covered LibreQuake only (since **Done (#493)** it covers LibreQuake
+  and Icaro's base). Step 5S ran it at `10df189`: id1, `rogue`, `hipnotic`,
+  Quoth, the rerelease and LibreQuake each played a demo, opened the menus,
+  started a new game, drew the HUD and picked up items, on WebGPU and WebGL2. It
+  found no regression. It found two older bugs, both present before #370
+  (`496c176`):
   - on WebGL2, every lightmap update upload fails with
     `GL_INVALID_FRAMEBUFFER_OPERATION` (`R_UploadLightmapRect` in `gl_rsurf.js`,
     since 63d309f);
@@ -691,7 +693,12 @@ Progress:
   WebGPU draws and triangles are at or below base (1347 → 1279 and 4798 → 4676
   draws), WebGL2 GPU time on `lqdm4` falls from 5.3 to 4.5 ms, and the pixels
   hold once. The `build_bench` hashes changed by design. Results and the
-  fidelity check are in `perf-world-batches-2026-12.md`.
+  fidelity check are in `perf-world-batches-2026-12.md`. A map with more than
+  256 lightmap blocks (Arcane Dimensions' `ad_tears` has 297) drew black on
+  WebGPU, because the blocks were one texture array past the default
+  `maxTextureArrayLayers`; since #489 they are split into arrays of at most 256
+  layers, and merged batches are one per (texture array, lightmap array, lit,
+  underwater, fence, map region).
 - **6.7 Done (#451).** Each world and water batch draws a run of neighbouring
   visible surfaces as one call (`R_MergeBatchDraws`, `gl_world_batch.ts`), and
   the batches' surfaces are in leaf order so the PVS shows runs. WebGPU draws a
@@ -789,7 +796,7 @@ in #480).
 - 7.17 (added 2026-12-03, after 7.3 measured its cost) waits for 7.12:
   `gl_rsurf.ts`.
 - 7.18 (added 2026-12-03, after 7.13) follows 7.15: both change `host.ts`.
-- 7.14 and 7.15 started on 2026-12-03.
+- 7.14 (#485) and 7.15 (#483) merged on 2026-12-03.
 
 Base content step 8 (`base-content.md`) and the intro design's steps
 (`intro-design-2026-12.md`, which replace base steps 9 to 11) run alongside; a
@@ -876,17 +883,49 @@ Progress:
   the loopback client's datagram and `sv.datagram` hold a big map's frame;
   network clients keep `DATAGRAM_MTU` (1400) and their drivers' limits. The
   loopback queue takes one datagram of the full size.
+- **7.14 Done (#485).** CD tracks and the `music` command also play from a game
+  directory's paks, in QuakeSpasm `bgmusic.c`'s order (game directory, then
+  extension, a pak before the loose file). Tracks 100 to 255 play, and a lazily
+  opened pak's `music/` entries are read when they play instead of at load.
+- **7.15 Done (#483).** `setpos`, `viewpos` (QuakeSpasm), `condump`, `bindlist`
+  (QuakeSpasm) and `writeconfig` (Ironwail) exist. `writeconfig <name>` and
+  `condump` write user files into the settings store, where saves are, not into
+  a data folder, and `exec` runs a written `.cfg`. The store is shared by every
+  game directory (7.18).
+- **7.10 part a Done (#490).** The builtins Ironwail shares between its server
+  and client VMs are in `src/core/pr_builtins.ts`; the builtin table and the
+  server-only builtins stay in `src/core/server/pr_cmds.ts`. No behaviour
+  change.
+- **7.10 part b Done (#494)** (the second QuakeC VM). The global `qcvm` names
+  the active VM (`set_qcvm`, `PR_SwitchQCVM`, `PR_ClearProgs`), and the call
+  stack, temp and zoned strings, `G_VECTOR` views, name indexes, `tokenize`'s
+  tokens and the client's edict table are per VM. `PR_LoadClientProgs` loads a
+  second progs without being fatal on a bad file. Nothing loads one yet (part
+  e). Parts c to g remain.
+- **7.18 Done (#491).** Each game directory keeps its own saved config and
+  `writeconfig` files, as QuakeSpasm writes them into `com_gamedir` (`host.c`
+  `Host_WriteConfiguration`); one without its own reads the directory below's,
+  down to id1's. The one config there was is id1's. The web defaults also run
+  after hipnotic's and rogue's own `default.cfg` (a deviation), and "reset to
+  defaults" no longer re-binds WASD over a mod's `default.cfg`. Left: archived
+  cvars are also kept one by one for all directories (`cvar.ts`,
+  `quake_cvar_*`), so a directory with no config at all, its own or below,
+  starts from their last values; reset doesn't run `resetcfg` first, as
+  QuakeSpasm's does.
 
 ### Phase 7 handover, 2026-12-03
 
 For a coordinating session that takes over. Wave A is merged: 7.1 (#464), 7.2
 (#469), 7.3 (#471), 7.4 (#466), 7.5 (#467) and 7.9 (#468). Wave B is merged: 7.6
-(#476), 7.7 (#474), 7.12 (#473), 7.13 (#480) and 7.16 (#475). Of Wave C, 7.8
-(#479) and 7.11 (#477) are merged. 7.15 (Wave C; #483 open) and 7.14 (Wave D)
-are in progress, as are base content step 8 (#484 open) and intro design step 1.
-The intro design's steps (`intro-design-2026-12.md`) now replace base content
-steps 9 to 11. 7.17 no longer waits for anything (7.12 is in); 7.18 follows
-7.15; 7.10 is the rest of Wave D.
+(#476), 7.7 (#474), 7.12 (#473), 7.13 (#480) and 7.16 (#475). Wave C is merged:
+7.8 (#479), 7.11 (#477) and 7.15 (#483). 7.14 (#485, Wave D) is merged too. Base
+content step 8 is partly done (#484, #487; the tests left for later are listed
+in `base-content.md`). 7.10 parts a (#490) and b (#494) and 7.18 (#491) are
+merged. Intro design steps 1 (#488) and 2 (#493) are merged, and so is the split
+of the world's lightmap array at 256 layers (#489). The intro design's steps
+(`intro-design-2026-12.md`) now replace base content steps 9 to 11.
+
+In flight: 7.17 (GPU lightstyles) and intro design step 3 (the engine pak).
 
 How the steps are run:
 
@@ -918,6 +957,13 @@ know); 7.8's rough edges (#479: row height on small phones, the touch Back
 button over the counter, the Mods note under a mission pack); and a default key
 for `+zoom`, which has none (#476: Ironwail's F11 is the browser's fullscreen
 key).
+
+Found since, not yet steps: the frame-time cost of the extra batches on big maps
+is not measured, and larger lightmap blocks are being weighed in 7.17 (#489);
+without the service worker, the base pak is fetched whole and uncompressed (825
+kB), because `pak.ts` wasn't changed in #488, and the progress bar doesn't
+follow a compressed download; and `sw.js` and the Game data panel keep only
+loose `.ogg` and `.mp3` tracks, not music in paks (#485).
 
 ## Target (2026-11, superseded)
 

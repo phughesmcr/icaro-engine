@@ -35,10 +35,12 @@ what `HEAD` holds; `--allow-dirty` overrides that for a test deploy.
 `tests/client_build_test.js` covers the rules and checks that every file `sw.js`
 precaches and `index.html` links is on the allowlist.
 
-One pak is deployed: Icaro's own base, at `static/icaro/id1/pak0.pak`. The build
-makes it from the tracked files in `base/` with `deno task base-build`'s code
-(no compiler: `progs.dat` is committed), and the check on `dist/` allows that
-exact path and no other pak.
+Two paks are deployed, both Icaro's own: its base, at
+`static/icaro/id1/pak0.pak`, and its engine pak, at `static/icaro/engine.pak`.
+The build makes them from the tracked files in `base/` with
+`deno task
+base-build`'s code (no compiler: `progs.dat` is committed), and the
+check on `dist/` allows those exact paths and no other pak.
 
 `main.js` and `src/` aren't copied. The build bundles them (see "The bundle"
 below), and the bundle may be made only from files the allowlist selected.
@@ -89,9 +91,9 @@ cd cloudflare/client && npx wrangler deploy
 Each deploy uploads only files that changed. Players get the new version on
 their next load: `sw.js` fetches the page and code network-first, and keeps its
 precache under a `CACHE_NAME` that names the build, so the new worker drops the
-old build's cache when it activates. The only pak deployed is Icaro's base (see
-"What gets deployed"): LibreQuake and a player's own data live in the player's
-browser storage.
+old build's cache when it activates. The only paks deployed are Icaro's own two,
+its base and its engine pak (see "What gets deployed"): LibreQuake and a
+player's own data live in the player's browser storage.
 
 LibreQuake's release zips are too big for static assets (25 MiB a file) and
 aren't deployed here: `../librequake/` serves `/static/librequake/v0.09-beta/`
@@ -171,15 +173,15 @@ Caching is Cloudflare's default: no long-lived caching (`max-age=0`,
 cross-origin isolation headers are set or needed (the engine doesn't use
 `SharedArrayBuffer`).
 
-The base pak is sent as `Content-Type: application/x-protobuf` (also in
-`_headers`). It is no protobuf: Cloudflare compresses only a fixed list of
+Icaro's two paks are sent as `Content-Type: application/x-protobuf` (also in
+`_headers`). They are no protobuf: Cloudflare compresses only a fixed list of
 content types, `application/octet-stream` isn't on it and this one is. Under
 `wrangler dev` the 825,015-byte pak came as 111,576 bytes of Brotli or 130,402
 of gzip. The deployed edge hasn't been checked.
 
 Static assets ignore `Range` and answer with the whole file (seen under
 `wrangler dev`). A browser asks for no compression on a `Range` request, so
-`sw.js` fetches the base pak without one, keeps it in its own cache
+`sw.js` fetches Icaro's paks without one, keeps them in their own cache
 (`icaro-base-v1`) and answers ranges from that copy offline. A page the worker
 doesn't control yet (or `?sw=off`) gets the pak whole and uncompressed. The
 LibreQuake zips' download needs a host that honours `Range` (see above).

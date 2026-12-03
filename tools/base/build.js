@@ -11,6 +11,7 @@ import {
   Map_IsSource,
   Map_SourceName,
 } from "./map.js";
+import { ENGINE_SOURCE_PREFIX } from "./engine_pak.js";
 import { Pak_Write } from "./pak.js";
 import { PLAYER_MDL_NAME, PlayerMdl_Build } from "./player_mdl.js";
 import {
@@ -104,6 +105,8 @@ export function Base_Build(sources, progs = null) {
       BASE_COPIED_FILES.includes(name) === false &&
       BASE_GENERATOR_SOURCES.includes(name) === false &&
       name.startsWith(BASE_QC_PREFIX) === false &&
+      // the engine pak's sources (engine_pak.js), which refuses its own strays
+      name.startsWith(ENGINE_SOURCE_PREFIX) === false &&
       (Sound_IsSource(name) === false ||
         BASE_SOUND_NAMES.some((w) => Sound_SourceName(w) === name) === false) &&
       (Map_IsSource(name) === false ||

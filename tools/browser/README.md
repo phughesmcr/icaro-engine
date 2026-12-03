@@ -1,8 +1,9 @@
 # Browser smoke test and performance harness
 
-Playwright drives Chromium against the Vite dev server with LibreQuake. Both
-scripts run under **Node**, not Deno (Playwright needs Node); the `deno task`
-entries just start Node.
+Playwright drives Chromium: the smoke test first against the built client with
+Icaro's own base, then, like the performance harness, against the Vite dev
+server with LibreQuake. Both scripts run under **Node**, not Deno (Playwright
+needs Node); the `deno task` entries just start Node.
 
 Setup, once:
 
@@ -18,10 +19,12 @@ npx playwright install chromium
 deno task fetch-data
 ```
 
-Each run starts its own Vite from this checkout on a free `127.0.0.1` port and
-stops it afterwards. Its data folder is a temporary one holding only a link to
-your LibreQuake, so id's data in `~/.quake/id1/` doesn't change what the intro
-page does; the harness needs LibreQuake in the data folder
+`fetch-data` is for LibreQuake: the smoke test's base run doesn't need it.
+
+For LibreQuake, each run starts its own Vite from this checkout on a free
+`127.0.0.1` port and stops it afterwards. Its data folder is a temporary one
+holding only a link to your LibreQuake, so id's data in `~/.quake/id1/` doesn't
+change what the intro page does; the harness needs LibreQuake in the data folder
 (`deno task fetch-data`). To use a server you already run, set
 `ICARO_URL=http://127.0.0.1:8137`. On that local host the intro page counts the
 server's LibreQuake (`librequake/` in the data folder, `$ICARO_DATA` or
@@ -31,6 +34,36 @@ downloaded into the browser profile or fetched from the network. A page without
 Failure screenshots and perf JSON go to `tools/browser/out/` (gitignored).
 
 ## Smoke test: `deno task smoke`
+
+### Icaro's base
+
+Runs first, and needs no game data and no network. It builds the client as it is
+deployed (`deno task client-build --allow-dirty`, which overwrites
+`cloudflare/client/dist/`; uncommitted changes are built, but `git add` a new
+file first: the build fails, naming it, if the bundle holds a file git doesn't
+track) and serves `dist/` with `vite preview` from an empty data folder.
+`ICARO_URL` doesn't apply to it. A base that can't be built, or a server that
+doesn't answer with its pak, stops the whole run.
+
+For each backend, in a browser context of its own with the service worker on:
+
+1. **Boot** `?base=icaro`: Play is pressed once the worker controls the page.
+2. **`map start`**, typed into the console.
+3. **Console** opened and closed (`version`).
+4. **Menu:** Escape to the main menu and back.
+5. **HUD:** `give h 50` must change the pixels at the bottom of the screen,
+   which don't change by themselves.
+6. The worker has stored the base pak and the engine pak.
+
+Then the server is stopped, and each backend's page is **reloaded offline**: it
+answers "no" to "Continue your last game?", and `map start` must play with both
+paks answered by the service worker. Any problem fails a base step at once.
+
+### LibreQuake
+
+Without LibreQuake in the data folder this part is skipped, and the last line of
+the output says so; the base run's result stands. In CI (`CI` set) it fails
+instead, so a broken fetch can't pass a pull request.
 
 For each backend (`?renderer=webgpu`, then `?renderer=webgl`):
 
@@ -43,6 +76,8 @@ For each backend (`?renderer=webgpu`, then `?renderer=webgl`):
    the scene keeps one fog node, so turning fog on or off changes uniforms only.
 3. **`map lq_e1m1`** typed into the console (a map change).
 4. **`?map=lq_e1m1`** in a new page.
+
+### What counts, and what fails
 
 A map counts as loaded when the client is fully signed on to it (`cls`, `cl` and
 `renderer` are on `window` for debugging; this is what the agent API calls
@@ -61,13 +96,15 @@ It fails on:
   count too.
 
 Allowed 404s (`ALLOWED_404` in `lib.js`), exact paths, each a probe for data
-LibreQuake doesn't have:
+LibreQuake or the base doesn't have:
 
 | Path                              | Who asks                                                                                        |
 | --------------------------------- | ----------------------------------------------------------------------------------------------- |
 | `/static/pak0.pak`                | `intro.ts` `Intro_LocalPaks`: on a local development host, looks for a developer's own id1 data |
 | `/static/librequake/id1/pak2.pak` | `pak.ts` `COM_AddPakSequence`: LibreQuake ships pak0 and pak1, so pak2 ends the sequence        |
 | `/static/librequake/id1/PAK2.PAK` | `COM_AddPakSequence`: its upper-case retry of the missing name                                  |
+| `/static/icaro/id1/pak1.pak`      | `COM_AddPakSequence`: the base is one pak (offline, `sw.js` gives this 404)                     |
+| `/static/icaro/id1/PAK1.PAK`      | `COM_AddPakSequence`: its upper-case retry                                                      |
 
 Options: `SMOKE_RENDERERS=webgl` (comma-separated), `HEADED=1` (show the
 window), `CHANNEL=chrome` (the installed Google Chrome instead of Playwright's
@@ -76,7 +113,9 @@ Chromium), `SWIFTSHADER=1` (software Vulkan, for machines without a GPU).
 **In CI** (`browser-smoke` job in `.github/workflows/runtime.yml`, run on a pull
 request only when it changes a file the browser build, dev server or smoke test
 reads; the list is in the `scope` job) the runner has no GPU, so both backends
-run on SwiftShader at 640×360.
+run on SwiftShader at 640×360. The job fetches LibreQuake and installs Deno,
+which the base run uses for `client-build`; no QuakeC compiler is needed
+(`progs.dat` is committed).
 
 ## Performance harness: `deno task perf`
 

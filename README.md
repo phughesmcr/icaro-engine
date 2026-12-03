@@ -85,8 +85,19 @@ saved config, else to `<name>.cfg`, which `exec` runs in place of the game's
 file of that name (`default.cfg` is refused). `condump` saves the console text
 as `condump.txt`, and a browser also downloads it. Neither writes into a data
 folder: the files are kept where saves are (browser storage, or the desktop
-app's settings file; the headless host keeps them only for its run), shared by
-every game directory.
+app's settings file; the headless host keeps them only for its run). The saved
+config and `writeconfig`'s files are per game directory (see below);
+`condump.txt` is shared by all.
+
+#### Saved config
+
+As in QuakeSpasm, each game directory (`id1`, `hipnotic`, `rogue`, a mod's) has
+its own saved config. A directory that has none yet reads the one below it on
+the search path, down to id1's, unless it ships a `config.cfg` itself (in a
+pak). It gets its own when the page closes there. Every `?base=` content counts
+as `id1`. WASD, space and the left mouse button are bound over `default.cfg` on
+id1 and the mission packs; a mod's own `default.cfg` wins over them. **Options →
+Reset to defaults** runs the running game's `default.cfg` the same way.
 
 #### Quake (2021 rerelease)
 

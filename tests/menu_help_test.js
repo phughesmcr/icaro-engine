@@ -25,6 +25,7 @@ menu.M_Init();
 
 // Draw stubs: record every pic the menu draws as "name@x,y"
 const drawn = [];
+let characters = ""; // what the menu printed in text
 const pic = (name) => ({ name: name, width: 320, height: 200 });
 // as menu.c coordinates: undo the port's centring of the 320x200 menu
 const gl_draw = await import("../src/core/gl_draw.ts");
@@ -47,12 +48,15 @@ TC_BindClient({
     drawn.push(
       p.name + "@" + mx(x) + "," + my(y) + "[" + srcY + "+" + srcH + "]",
     ),
-  Draw_Character: () => {},
+  Draw_Character: (_x, _y, num) => {
+    characters += String.fromCharCode(num & 127);
+  },
   Draw_FadeScreen: () => {},
 });
 
 function draw() {
   drawn.length = 0;
+  characters = "";
   menu.M_Draw();
   return drawn.slice();
 }
@@ -124,13 +128,18 @@ stateTest(
       assertEqual(draw()[0], "gfx/help0.lmp@0,0", "reopening starts at page 0");
 
       // In a game the port adds Continue above the C rows: only that row
-      // comes from the custom image
+      // comes from the engine pak
       TC_SetState({ sv: { active: true } });
       cmd.Cmd_ExecuteString("menu_main");
+      // without the engine pak the row is text
+      const bare = draw();
+      assertEqual(characters.includes("CONTINUE"), true, "text row");
+      assertEqual(bare.join().includes("continue"), false, "no pic");
+      menu.M_SetContinuePic(pic(menu.M_CONTINUE_PIC));
       const inGame = draw();
       for (
         const want of [
-          "gfx/mainmenu_ext.lmp@72,32[0+21]",
+          menu.M_CONTINUE_PIC + "@72,32[0+21]",
           "gfx/mainmenu.lmp@72,52[0+60]",
         ]
       ) {
