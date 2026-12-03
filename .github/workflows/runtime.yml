@@ -46,7 +46,7 @@ jobs:
           fi
           files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --jq '.[].filename')
           own='^(\.github/workflows/runtime\.yml|\.tool-versions|deno\.json|deno\.lock)$'
-          smoke='^(src/|static/|base/|tools/base/|tools/browser/|main\.js$|index\.html$|sw\.js$|manifest\.webmanifest$|vite\.config\.ts$|package(-lock)?\.json$|server/(data_dir|game_data)\.js$|tools/fetch_data\.js$)'
+          smoke='^(src/|static/|base/|tools/base/|tools/browser/|cloudflare/client/|main\.js$|index\.html$|sw\.js$|manifest\.webmanifest$|vite\.config\.ts$|package(-lock)?\.json$|server/(data_dir|game_data)\.js$|tools/fetch_data\.js$)'
           image='^(src/|server/|\.dockerignore$|tools/check_container_image\.sh$|tools/fetch_data\.js$)'
           if printf '%s\n' "$files" | grep -q -E "$own|$smoke"; then
             echo "smoke=true" >> "$GITHUB_OUTPUT"
@@ -62,10 +62,12 @@ jobs:
           fi
 
   # Browser smoke test (tools/browser/smoke.js): headless Chromium from
-  # Playwright loads LibreQuake maps from the Vite dev server, changes map and
-  # turns fog on and off, and fails on any console error, page error or
-  # WebGPU validation error. The runner has no GPU, so both backends run on
-  # SwiftShader (SWIFTSHADER=1 in tools/browser/lib.js).
+  # Playwright plays Icaro's base from the built client (deno task
+  # client-build, which needs no game data) and reloads it offline, then loads
+  # LibreQuake maps from the Vite dev server, changes map and turns fog on and
+  # off. It fails on any console error, page error or WebGPU validation error.
+  # The runner has no GPU, so both backends run on SwiftShader (SWIFTSHADER=1
+  # in tools/browser/lib.js).
   browser-smoke:
     needs: scope
     if: needs.scope.outputs.smoke == 'true'

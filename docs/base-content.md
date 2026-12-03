@@ -96,12 +96,13 @@ and the engine pak are designed in
   `map start` with no compiler.
 
 Icaro runs no game without someone else's data today. The tests, benchmarks,
-servers and browser smoke test need LibreQuake (`deno task fetch-data`, 116 MB
-zip), and the browser needs LibreQuake or a player's own id1 paks before it
-shows anything past the intro page. This doc designs a small basedir of Icaro's
-own, built from sources in this repository, so that the engine boots, shows its
-console, menus and HUD, loads a map and runs the tests that don't depend on
-Quake's gameplay, with no LibreQuake or id data present.
+servers and the browser smoke test's map run need LibreQuake
+(`deno task fetch-data`, 116 MB zip), and the browser needs LibreQuake or a
+player's own id1 paks before it shows anything past the intro page. This doc
+designs a small basedir of Icaro's own, built from sources in this repository,
+so that the engine boots, shows its console, menus and HUD, loads a map and runs
+the tests that don't depend on Quake's gameplay, with no LibreQuake or id data
+present.
 
 The base is a floor, not a game: one or two rooms, no monsters, no weapons. It
 targets the Quake game module (`src/games/quake/`), the only one there is, so it

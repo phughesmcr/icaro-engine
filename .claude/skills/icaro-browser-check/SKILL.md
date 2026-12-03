@@ -28,8 +28,11 @@ seen. Say in the PR or report what you checked this way and what you didn't.
 deno task smoke
 ```
 
-It starts its own Vite on a free port and runs WebGPU then WebGL2 through the
-attract demo, `lqdm2`, fog on and off, and two map changes. It fails on console
+It runs WebGPU then WebGL2, first through Icaro's base from the built client
+(map, console, menu, HUD, offline reload; it overwrites
+`cloudflare/client/dist/`), then, from its own Vite on a free port, through the
+attract demo, `lqdm2`, fog on and off, and two map changes on LibreQuake
+(skipped, and said so, when LibreQuake isn't fetched). It fails on console
 errors, page errors, unexpected 404s and WebGPU validation errors
 (`tools/browser/README.md`). The first time on a machine:
 `npx playwright install chromium`. `SMOKE_RENDERERS=webgl` narrows it. If it
