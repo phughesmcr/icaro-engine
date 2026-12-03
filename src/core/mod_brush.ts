@@ -655,7 +655,7 @@ function Mod_LoadEntities(fileofs: number, filelen: number): void {
 // server has no sv, so, as in QuakeSpasm, it keeps the BSP's visibility.
 function Mod_IsServerWorld(): boolean {
   const sv = server_context.sv;
-  if (sv === null || !sv.modelname) return false;
+  if (sv === null || sv.modelname === "") return false;
   const loadname = COM_StripExtension(
     COM_SkipPath(model_state.loadmodel!.name),
   );
@@ -1821,7 +1821,9 @@ export function Mod_LoadBrushModel(mod: model_t, buffer: ArrayBuffer): void {
   if (
     bsp2 !== 0 || external_vis.value === 0 || !Mod_IsServerWorld() ||
     !Mod_LoadVisibilityExternal(
-      view.getInt32(lumps[LUMP_MODELS].fileofs + 52, true),
+      lumps[LUMP_MODELS].filelen >= SIZEOF_DMODEL ?
+        view.getInt32(lumps[LUMP_MODELS].fileofs + 52, true) :
+        0,
     )
   ) {
     Mod_LoadVisibility(

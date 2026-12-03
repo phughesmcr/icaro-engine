@@ -1017,8 +1017,9 @@ export function COM_SetLazyPakSize(size: number): void {
 /**
  * True when a lazily opened pak's entry is fetched only on demand through
  * COM_EnsureFile rather than at load: maps bigger than 32k (as in
- * COM_ListFiles); the mapper texture wads in gfx/, .lit files (fetched with
- * their map), and file types and directories the engine never reads.
+ * COM_ListFiles); the mapper texture wads in gfx/, .lit and .ent files
+ * (fetched with their map), and file types and directories the engine never
+ * reads.
  *
  * QuakeC's precache_model loads a brush model synchronously, and only running
  * QuakeC tells which it will ask for, so no .bsp that may be a model is
