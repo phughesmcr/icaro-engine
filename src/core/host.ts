@@ -576,7 +576,7 @@ function _Host_Frame_Internal(time: number): void {
   }
 
   if (clhost !== null) {
-    clhost.renderFrame(host_maxfps.value);
+    clhost.renderFrame(host_maxfps.value, host_timing.realtime);
   }
 
   if (host_speeds.value !== 0) {

@@ -407,8 +407,7 @@ function _HostHidden_Tick() {
     _HostHidden_RunFrame();
   } else {
     // vid_dynres mustn't time a shown host's tick frames: their spacing says
-    // nothing about the GPU, and an animation frame close behind one would be
-    // taken for the display's refresh interval
+    // nothing about the GPU or the display's refresh interval
     DynRes_ResetTiming(host_hidden_port.dynresState);
     _HostHidden_RunFrame();
     DynRes_ResetTiming(host_hidden_port.dynresState);

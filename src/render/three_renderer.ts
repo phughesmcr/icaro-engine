@@ -105,12 +105,13 @@ const renderer: Renderer = {
   particles,
   feedback,
   beginView: R_BeginView,
-  beginFrame(maxfps, timedemo) {
+  beginFrame(maxfps, timedemo, now) {
     R_GPUTime_BeginFrame();
     R_CheckQuality();
     VID_DynResFrame(
       maxfps,
       DynRes_Held(timedemo, isXRActive(), vid_vsync.value),
+      now,
     );
   },
   renderView(frame) {

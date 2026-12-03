@@ -51,10 +51,24 @@ export interface DynResStateLike {
   /** time of the previous sample, 0 = none */
   last: number;
   ema: number;
-  /** shortest interval seen */
+  /** estimated refresh interval, Infinity = none yet */
   vsync: number;
+  /** seconds in the current block of frames */
+  blockTime: number;
+  blockFrames: number;
+  /** blocks in a row shorter than vsync */
+  held: number;
+  /** the shortest and longest mean intervals among them */
+  heldMin: number;
+  heldMax: number;
+  /** mean interval that started this run of slow steps, 0 = none */
+  from: number;
+  /** level that run started at */
+  fromLevel: number;
   /** seconds slow in a row */
   slow: number;
+  /** frames in them */
+  slowFrames: number;
   /** seconds keeping up in a row */
   fast: number;
   /** seconds before the next decision */
@@ -284,7 +298,15 @@ export const host_hidden_port: HostHiddenPort = {
     last: 0,
     ema: 0,
     vsync: Infinity,
+    blockTime: 0,
+    blockFrames: 0,
+    held: 0,
+    heldMin: 0,
+    heldMax: 0,
+    from: 0,
+    fromLevel: 0,
     slow: 0,
+    slowFrames: 0,
     fast: 0,
     settle: 0,
     upDelay: 0,

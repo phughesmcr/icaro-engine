@@ -262,12 +262,15 @@ export interface vid_state_t {
   renderer: RendererLike | null;
   /** the canvas's render scale (vid.ts VID_UpdateRenderScale) */
   vid_renderscale: number;
+  /** VID_IsTouchPrimary's answer (vid.ts VID_GetPixelRatio sets it) */
+  touch_primary: boolean;
 }
 
 /** The video driver's live state; vid.ts writes it, the rest read it. */
 export const vid_state: vid_state_t = {
   renderer: null,
   vid_renderscale: 1,
+  touch_primary: false,
 };
 
 /**

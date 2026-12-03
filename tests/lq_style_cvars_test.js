@@ -142,15 +142,15 @@ Deno.test("r_scale divides the drawing buffer with ?scale= and vid_dynres", () =
     vid_dynres.value = 0;
 
     r_scale.value = 1;
-    VID_DynResFrame(72, false);
+    VID_DynResFrame(72, false, 1);
     assertEqual(calls.length, 0, "r_scale 1 changes nothing");
 
     r_scale.value = 4;
-    VID_DynResFrame(72, false);
+    VID_DynResFrame(72, false, 1);
     assertEqual(calls.length, 1, "resized once");
     if (!near(vid_state.vid_renderscale, 0.125)) throw new Error("0.5 / 4");
     if (!near(calls[0], 2 * 0.125)) throw new Error(`pixel ratio ${calls}`);
-    VID_DynResFrame(72, false);
+    VID_DynResFrame(72, false, 1);
     assertEqual(calls.length, 1, "no resize while unchanged");
 
     vid.VID_SetDynamicScale(0.5);
@@ -160,7 +160,7 @@ Deno.test("r_scale divides the drawing buffer with ?scale= and vid_dynres", () =
 
     vid.VID_SetDynamicScale(1);
     r_scale.value = 16; // clamped to maxscale
-    VID_DynResFrame(72, true);
+    VID_DynResFrame(72, true, 1);
     if (!near(vid_state.vid_renderscale, 0.125)) {
       throw new Error(`clamped: ${vid_state.vid_renderscale}`);
     }

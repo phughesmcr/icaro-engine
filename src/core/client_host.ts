@@ -123,7 +123,7 @@ export interface ClientHost {
   /** Web-only: whether a WebXR session sets the frame rate */
   isXRActive(): boolean;
   /** SCR_UpdateScreen (and the renderer's frame start) */
-  renderFrame(maxfps: number): void;
+  renderFrame(maxfps: number, now: number): void;
   /** S_Update, CL_DecayLights and CDAudio_Update */
   updateAudio(): void;
   /** SCR_EndLoadingPlaque (Host_Error) */
