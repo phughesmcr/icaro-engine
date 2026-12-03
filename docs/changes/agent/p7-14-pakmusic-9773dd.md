@@ -1,0 +1,8 @@
+- `architecture-plan.md`, Status (Phase 7): step 7.14 is done. CD tracks and the
+  `music` command also play from a game directory's paks, in QuakeSpasm
+  `bgmusic.c`'s order (game directory, then extension, a pak before the loose
+  file). Tracks 100 to 255 play, and a lazily opened pak's `music/` entries are
+  read when they play instead of at load.
+- `fidelity-baseline-2026-12.md`, F12: fixed. `CDAudio_Play` also refused any
+  track from 100 up, so Arcane Dimensions' track 180 could not play from a loose
+  file either.
