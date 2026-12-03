@@ -1,0 +1,7 @@
+{
+  "title": "Icaro base: start",
+  "size": [512, 512, 256],
+  "light": [64, 176],
+  "start": { "origin": [96, 256, 24], "angle": 0 },
+  "exit": { "map": "next", "mins": [432, 208, 0], "maxs": [496, 304, 96] }
+}

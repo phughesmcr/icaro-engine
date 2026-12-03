@@ -78,16 +78,39 @@ export function lump(count, size, fill) {
 //   lighting: Uint8Array (optional),
 //   bspx: [ [ name, Uint8Array ] ] (optional)
 // }
+// Optional fields for a map that is more than a test fixture (room.js):
+//   planes: [ { normal: [ x, y, z ], dist, type } ] instead of a count (the
+//     count's planes are axial with dist i * 8),
+//   texinfos: [ { vecs: [ [ sx, sy, sz, so ], [ tx, ty, tz, to ] ], miptex,
+//     flags } ] instead of the texinfo count (whose vecs are s = x, t = y),
+//   textures[i].width, height and pixels: the miptex's four mip levels, one
+//     after the other (width * height * 85 / 64 bytes), instead of a header
+//     only,
+//   entities: the entities lump's text,
+//   models: [ { mins, maxs, origin, headnode: [ 4 ], visleafs, firstface,
+//     numfaces } ] instead of the one 128 unit model.
 // bsp2: false for BSP29, true for BSP2, "2psb" for RMQ's 2PSB (BSP2 with
 // short node and leaf bounds)
 export function writeMap(bsp2, map) {
   const psb = bsp2 === "2psb";
   const L = [];
-  L[bspfile.LUMP_PLANES] = lump(map.planes, 20, (v, o, i) => {
-    v.setFloat32(o + (i % 3) * 4, 1, true); // axial normal
-    v.setFloat32(o + 12, i * 8, true); // dist
-    v.setInt32(o + 16, i % 3, true); // PLANE_X/Y/Z
-  });
+  const planeList = Array.isArray(map.planes) ? map.planes : null;
+  L[bspfile.LUMP_PLANES] = lump(
+    planeList !== null ? planeList.length : map.planes,
+    20,
+    (v, o, i) => {
+      if (planeList !== null) {
+        const p = planeList[i];
+        for (let j = 0; j < 3; j++) v.setFloat32(o + j * 4, p.normal[j], true);
+        v.setFloat32(o + 12, p.dist, true);
+        v.setInt32(o + 16, p.type, true);
+        return;
+      }
+      v.setFloat32(o + (i % 3) * 4, 1, true); // axial normal
+      v.setFloat32(o + 12, i * 8, true); // dist
+      v.setInt32(o + 16, i % 3, true); // PLANE_X/Y/Z
+    },
+  );
   L[bspfile.LUMP_VERTEXES] = lump(map.vertexes.length, 12, (v, o, i) => {
     for (let j = 0; j < 3; j++) {
       v.setFloat32(o + j * 4, map.vertexes[i][j], true);
@@ -107,30 +130,62 @@ export function writeMap(bsp2, map) {
     4,
     (v, o, i) => v.setInt32(o, map.surfedges[i], true),
   );
-  L[bspfile.LUMP_TEXINFO] = lump(map.texinfo, 40, (v, o, i) => {
-    v.setFloat32(o, 1, true); // s = x
-    v.setFloat32(o + 16 + 4, 1, true); // t = y
-    if (map.textures !== undefined) {
-      const t = map.textures[i];
-      if (t.offset !== undefined) {
-        v.setFloat32(o + 12, t.offset[0], true);
-        v.setFloat32(o + 28, t.offset[1], true);
+  const texinfoList = map.texinfos !== undefined ? map.texinfos : null;
+  L[bspfile.LUMP_TEXINFO] = lump(
+    texinfoList !== null ? texinfoList.length : map.texinfo,
+    40,
+    (v, o, i) => {
+      if (texinfoList !== null) {
+        const t = texinfoList[i];
+        for (let j = 0; j < 4; j++) {
+          v.setFloat32(o + j * 4, t.vecs[0][j], true);
+          v.setFloat32(o + 16 + j * 4, t.vecs[1][j], true);
+        }
+        v.setInt32(o + 32, t.miptex, true);
+        v.setInt32(o + 36, t.flags, true);
+        return;
       }
-      v.setInt32(o + 32, i, true); // miptex
-      v.setInt32(o + 36, t.flags, true);
-    }
-  });
+      v.setFloat32(o, 1, true); // s = x
+      v.setFloat32(o + 16 + 4, 1, true); // t = y
+      if (map.textures !== undefined) {
+        const t = map.textures[i];
+        if (t.offset !== undefined) {
+          v.setFloat32(o + 12, t.offset[0], true);
+          v.setFloat32(o + 28, t.offset[1], true);
+        }
+        v.setInt32(o + 32, i, true); // miptex
+        v.setInt32(o + 36, t.flags, true);
+      }
+    },
+  );
   if (map.textures !== undefined) {
     const n = map.textures.length;
-    const textures = new Uint8Array(4 + n * 4 + n * 40);
+    let size = 4 + n * 4;
+    for (const t of map.textures) {
+      size += 40 + (t.pixels !== undefined ? t.pixels.length : 0);
+    }
+    const textures = new Uint8Array(size);
     const v = new DataView(textures.buffer);
     v.setInt32(0, n, true);
+    let o = 4 + n * 4;
     map.textures.forEach((t, i) => {
-      const o = 4 + n * 4 + i * 40;
       v.setInt32(4 + i * 4, o, true);
       textures.set(new TextEncoder().encode(t.name), o);
-      v.setUint32(o + 16, 16, true);
-      v.setUint32(o + 20, 16, true);
+      if (t.pixels === undefined) {
+        v.setUint32(o + 16, 16, true);
+        v.setUint32(o + 20, 16, true);
+        o += 40;
+        return;
+      }
+      v.setUint32(o + 16, t.width, true);
+      v.setUint32(o + 20, t.height, true);
+      let ofs = 40;
+      for (let level = 0; level < bspfile.MIPLEVELS; level++) {
+        v.setUint32(o + 24 + level * 4, ofs, true);
+        ofs += (t.width >> level) * (t.height >> level);
+      }
+      textures.set(t.pixels, o + 40);
+      o += 40 + t.pixels.length;
     });
     L[bspfile.LUMP_TEXTURES] = textures;
   }
@@ -253,15 +308,44 @@ export function writeMap(bsp2, map) {
   if (map.lighting !== undefined) {
     L[bspfile.LUMP_LIGHTING] = map.lighting;
   }
-  L[bspfile.LUMP_MODELS] = lump(1, 64, (v, o) => {
-    for (let j = 0; j < 3; j++) {
-      v.setFloat32(o + j * 4, -64, true);
-      v.setFloat32(o + 12 + j * 4, 64, true);
-    }
+  if (map.entities !== undefined) {
+    const text = new TextEncoder().encode(map.entities);
+    L[bspfile.LUMP_ENTITIES] = new Uint8Array(text.length + 1); // NUL ends it
+    L[bspfile.LUMP_ENTITIES].set(text);
+  }
+  const modelList = map.models !== undefined ? map.models : null;
+  L[bspfile.LUMP_MODELS] = lump(
+    modelList !== null ? modelList.length : 1,
+    64,
+    (v, o, i) => {
+      if (modelList !== null) {
+        const m = modelList[i];
+        for (let j = 0; j < 3; j++) {
+          v.setFloat32(o + j * 4, m.mins[j], true);
+          v.setFloat32(o + 12 + j * 4, m.maxs[j], true);
+          v.setFloat32(o + 24 + j * 4, m.origin[j], true);
+        }
+        for (let j = 0; j < 4; j++) {
+          v.setInt32(
+            o + 36 + j * 4,
+            m.headnode[j],
+            true,
+          );
+        }
+        v.setInt32(o + 52, m.visleafs, true);
+        v.setInt32(o + 56, m.firstface, true);
+        v.setInt32(o + 60, m.numfaces, true);
+        return;
+      }
+      for (let j = 0; j < 3; j++) {
+        v.setFloat32(o + j * 4, -64, true);
+        v.setFloat32(o + 12 + j * 4, 64, true);
+      }
 
-    v.setInt32(o + 52, map.visleafs, true);
-    v.setInt32(o + 60, map.faces.length, true);
-  });
+      v.setInt32(o + 52, map.visleafs, true);
+      v.setInt32(o + 60, map.faces.length, true);
+    },
+  );
   const version = psb ?
     bspfile.BSP2VERSION_2PSB :
     (bsp2 ? bspfile.BSP2VERSION_BSP2 : bspfile.BSPVERSION);

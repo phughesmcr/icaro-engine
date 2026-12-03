@@ -84,9 +84,10 @@ QuakeWorld-style client prediction.
   `<data folder>/icaro/id1/pak0.pak` (no network; same bytes every time; prints
   its size and SHA-256).
 - `deno task base-render <folder>`: renders the base's `conchars`, `conback`,
-  menu, HUD and help pictures to PNG sheets in `<folder>` through its palette,
-  to look at, and its sounds to `.wav` files (`misc_menu1.wav`, ...) to play
-  with `afplay`. Never commit them.
+  menu, HUD and help pictures and its maps' textures (`maptex.png`) to PNG
+  sheets in `<folder>` through its palette, with a top-down sketch of each map
+  (`map-<name>.png`), to look at, and its sounds to `.wav` files
+  (`misc_menu1.wav`, ...) to play with `afplay`. Never commit them.
 - `deno task serve`: Vite dev server on `http://127.0.0.1:8137/` (supports HTTP
   Range; run `npm ci` once first). `deno task dev` is the same on Vite's own
   port, `5173`. `.claude/launch.json` defines `static` (Vite on `8137`, or a
