@@ -74,7 +74,9 @@ or imported, and loose map files on a server don't appear in `maps`.
 The same two choices are menus, as in Ironwail: Mods in the main menu
 (`menu_mods`) and Maps under Single Player (`menu_maps [map]`). Both lists
 search as you type. Maps includes id1's maps, and choosing one starts a new
-single player game on it at the current skill.
+single player game on it at the current skill. With touch controls the lists'
+rows are twice as far apart, so fewer show at once, and the first tap on a row
+only selects it.
 
 #### Developer console commands
 
