@@ -6,6 +6,12 @@
 import { Colormap_Build } from "./colormap.js";
 import { Gfx_Build } from "./gfx.js";
 import { Pak_Write } from "./pak.js";
+import {
+  BASE_SOUND_NAMES,
+  Sound_Build,
+  Sound_IsSource,
+  Sound_SourceName,
+} from "./sound.js";
 
 /**
  * Where the pak goes, under the data folder. The base is a basedir like
@@ -43,15 +49,18 @@ export const BASE_GENERATOR_SOURCES = [
 /**
  * sources: a Map from path under base/ (forward slashes) to Uint8Array.
  * Returns the pak's bytes: BASE_COPIED_FILES as they are, gfx/colormap.lmp
- * generated from the palette, and the 2D art (Gfx_Build): gfx.wad and the
- * loose gfx/*.lmp files. Throws when a source is missing or unexpected, or the
+ * generated from the palette, the 2D art (Gfx_Build): gfx.wad and the loose
+ * gfx/*.lmp files, and the sounds (Sound_Build): one sound/<name>.wav for
+ * each base/sound/<name>.json. Throws when a source is missing or unexpected, or the
  * pak is over BASE_PAK_BUDGET.
  */
 export function Base_Build(sources) {
   for (const name of sources.keys()) {
     if (
       BASE_COPIED_FILES.includes(name) === false &&
-      BASE_GENERATOR_SOURCES.includes(name) === false
+      BASE_GENERATOR_SOURCES.includes(name) === false &&
+      (Sound_IsSource(name) === false ||
+        BASE_SOUND_NAMES.some((w) => Sound_SourceName(w) === name) === false)
     ) {
       throw new Error("Base_Build: unexpected source " + name);
     }
@@ -81,6 +90,8 @@ export function Base_Build(sources) {
   );
   entries.push({ name: "gfx.wad", data: gfx.wad });
   for (const lmp of gfx.lmps) entries.push(lmp);
+
+  for (const wav of Sound_Build(sources)) entries.push(wav);
 
   const pak = Pak_Write(entries);
   if (pak.byteLength > BASE_PAK_BUDGET) {

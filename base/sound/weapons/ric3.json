@@ -1,0 +1,35 @@
+{
+  "duration": 0.22,
+  "peak": 0.85,
+  "layers": [
+    {
+      "wave": "noise",
+      "length": 0.02,
+      "gain": 0.6,
+      "highpass": 2000,
+      "lowpass": 5400,
+      "seed": 13,
+      "env": [[0, 1], [1, 0]]
+    },
+    {
+      "wave": "sine",
+      "freq": [3600, 1500],
+      "sweep": "fast",
+      "length": 0.2,
+      "gain": 0.5,
+      "vibrato": { "rate": 70, "depth": 150 },
+      "env": [[0, 0], [0.1, 1], [1, 0]],
+      "curve": 2
+    },
+    {
+      "wave": "sine",
+      "freq": [2300, 900],
+      "sweep": "fast",
+      "start": 0.01,
+      "length": 0.16,
+      "gain": 0.25,
+      "env": [[0, 0], [0.1, 1], [1, 0]],
+      "curve": 2
+    }
+  ]
+}

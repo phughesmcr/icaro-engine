@@ -1,0 +1,23 @@
+{
+  "duration": 0.07,
+  "peak": 0.75,
+  "layers": [
+    {
+      "wave": "square",
+      "freq": [1500, 900],
+      "sweep": "fast",
+      "length": 0.05,
+      "gain": 0.5,
+      "lowpass": 3200,
+      "env": [[0, 1], [1, 0]]
+    },
+    {
+      "wave": "noise",
+      "length": 0.012,
+      "gain": 0.4,
+      "highpass": 1500,
+      "lowpass": 5000,
+      "env": [[0, 1], [1, 0]]
+    }
+  ]
+}
