@@ -80,6 +80,7 @@ globalThis.window ??= { devicePixelRatio: 1 };
 
 // builtin numbers the programs use; 999 is PF_Fixme
 const BUILTINS = {
+  etos: 65,
   break: 6,
   cvar: 45,
   localcmd: 46,
@@ -113,7 +114,11 @@ function program(functions, { crc = PROGHEADER_CRC } = {}) {
     for (const [name, ...args] of calls) {
       builtins[name] ??= w.builtin(name, BUILTINS[name]);
       args.forEach((arg, i) => {
-        body.push([OP_STORE_S, w.stringConstant(arg), parm(i)]);
+        // a number is passed as its int bits (an edict reference)
+        const from = typeof arg === "number" ?
+          w.int(arg) :
+          w.stringConstant(arg);
+        body.push([OP_STORE_S, from, parm(i)]);
       });
       body.push([OP_CALL0 + args.length, builtins[name]]);
       body.push([OP_STORE_F, OFS_RETURN, ofs.result]);
@@ -381,7 +386,7 @@ Deno.test("csqc trust: a remote server's localcmd is filtered, cmd allowed", () 
   asRemote(() => {
     CL_ClearStuffText();
     const out = captured(() => {
-      CL_ParseStuffText("cmd say x\n\x02cmd say y\n");
+      CL_ParseStuffText("cmd say x\n\x02cmd say y\nbf;\x02cmd say z\n");
       Cbuf_Execute();
     });
     assert(out.includes("Server tried to"), out);
@@ -538,6 +543,7 @@ Deno.test("csqc: a client with no renderer, cl_nocsqc or no extensions loads non
 for (const where of ["CSQC_Init", "CSQC_DrawHud", "CSQC_Shutdown"]) {
   Deno.test(`csqc: an error in ${where} unloads the program`, async () => {
     await headless_map(GD_BASE_MAPS.hub);
+    assert(cl_qcvm.progs === null, "headless loaded a program at signon");
     const functions = {
       CSQC_Init: [["registercommand", "csqctest_error"]],
       CSQC_DrawHud: [],
@@ -561,3 +567,29 @@ for (const where of ["CSQC_Init", "CSQC_DrawHud", "CSQC_Shutdown"]) {
     assert(qcvm === sv_qcvm && sv_qcvm.pr_depth === 0, "VM state left");
   });
 }
+
+// a TypeError out of the interpreter is no Host_Error: the client stays
+Deno.test("csqc: any other throw unloads too, and the next program runs", async () => {
+  await headless_map(GD_BASE_MAPS.hub);
+  // etos of an edict there is none of: a TypeError, not a PR_RunError
+  load({ CSQC_DrawHud: [["etos", 1 << 24]] });
+
+  let thrown = null;
+  try {
+    CL_DrawCSQCHud(false, false);
+  } catch (e) {
+    thrown = e;
+  }
+  assert(thrown instanceof TypeError, "not a TypeError: " + thrown);
+  assert(cl_qcvm.progs === null && CL_HasCSQCHud() === false, "loaded");
+  assert(qcvm === sv_qcvm && sv_qcvm.pr_depth === 0, "VM state left");
+
+  const g = load({ CSQC_DrawHud: [] });
+  try {
+    assertEqual(cl_qcvm.pr_depth, 0, "stack depth kept");
+    CL_DrawCSQCHud(false, false);
+    assertEqual(g("n_hud"), 1, "the next program draws");
+  } finally {
+    CL_ShutdownCSProgs();
+  }
+});
