@@ -114,15 +114,15 @@ Deno.test("bad svc_lightstyle and svc_updatestat indexes are Host_Errors", () =>
         ),
     );
 
+    // every byte is a stat (MAX_CL_STATS 256), so only a cut message is bad
     withServerMessage(
       (m) => {
         MSG_WriteByte(m, svc_updatestat);
-        MSG_WriteByte(m, 255);
       },
       () =>
         expectHostError(
           () => CL_ParseServerMessage(),
-          "svc_updatestat: 255 is invalid",
+          "svc_updatestat: -1 is invalid",
         ),
     );
   } finally {

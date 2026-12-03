@@ -56,7 +56,12 @@ export const MAX_STYLESTRING = 64;
 // stats are integers communicated to the client by the server
 // (quakedef.h in id's C and QuakeSpasm: the engine's stats layout, read by
 // svc_updatestat and svc_clientdata)
-export const MAX_CL_STATS = 32;
+// Ironwail's sizes: id's MAX_CL_STATS is 32, which stays the part
+// svc_updatestat carries custom stats in (SV_WriteStats).
+export const MAX_CL_BASE_STATS = 32;
+export const MAX_CL_STATS = 256;
+/** Ironwail: the first stat SV_WriteStats may send */
+export const STAT_NONCLIENT = 11;
 export const STAT_HEALTH = 0;
 export const STAT_FRAGS = 1;
 export const STAT_WEAPON = 2;
@@ -73,6 +78,12 @@ export const STAT_TOTALMONSTERS = 12;
 export const STAT_SECRETS = 13; // bumped on client side by svc_foundsecret
 export const STAT_MONSTERS = 14; // bumped by svc_killedmonster
 export const STAT_PING = 15; // client round-trip time in milliseconds
+/**
+ * Ironwail's cl.stats mirror of cl.items, for CSQC. It shares STAT_PING's
+ * number: the client keeps the ping it is sent in cl.server_ping instead, so
+ * cl.stats[15] is the items there (STAT_PING is only the wire's number).
+ */
+export const STAT_ITEMS = 15;
 
 export const SOUND_CHANNELS = 8;
 

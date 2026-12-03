@@ -31,6 +31,7 @@ import {
 } from "../mathlib.ts";
 import {
   ENTALPHA_ZERO,
+  MAX_CL_STATS,
   MAX_LIGHTSTYLES,
   MAX_MODELS,
   MAX_SOUNDS,
@@ -101,11 +102,13 @@ import {
 import { Cbuf_AddText, Cmd_ExecuteString, src_client } from "../cmd.ts";
 import { SV_ClientCommandAllowed } from "./sv_user.ts";
 import {
+  customstat_t,
   FL_FLY,
   FL_ONGROUND,
   FL_SWIM,
   ss_active,
   ss_loading,
+  sv_customstats,
   svs,
   teamplay,
 } from "./server.ts";
@@ -1243,34 +1246,15 @@ function PF_localsound() {
   SV_LocalSound(svs.clients![entnum - 1], sample);
 }
 
-// Ironwail's MAX_CL_STATS (quakedef.h), the bound clientstat checks. id's
-// is 32 (MAX_CL_STATS in quakedef.ts).
-const MAX_CL_STATS_EXT = 256;
-
 // Ironwail's etype_t ev_ext_integer (pr_comp.h). Typed number so that
 // PR_CustomStat's switch leaves type a number for Ironwail's ev_string test.
 const ev_ext_integer: number = 8;
 
-/** One clientstat registration (Ironwail's sv.customstats entry). */
-export interface customstat_t {
-  idx: number;
-  type: number;
-  fld: number;
-}
-
-/**
- * Ironwail's sv.customstats: the stats clientstat registered, as
- * { idx, type, fld }. Cleared when progs load (Ironwail clears sv per map).
- *
- * Deviation from Ironwail: SV_WriteStats, which sends these to clients for
- * CSQC to read, is not ported, because Icaro has no CSQC to read them.
- * Registering them keeps mods that call clientstat from worldspawn (Arcane
- * Dimensions, Copper) running, as they do on Ironwail.
- */
-export const sv_customstats: customstat_t[] = [];
+// The registrations live in server.ts, where SV_WriteStats reads them.
+export { sv_customstats };
 
 function PR_CustomStat(idx: number, type: number): customstat_t | null {
-  if (idx < 0 || idx >= MAX_CL_STATS_EXT) {
+  if (idx < 0 || idx >= MAX_CL_STATS) {
     return null;
   }
   switch (type) {
@@ -1302,7 +1286,12 @@ function PR_CustomStat(idx: number, type: number): customstat_t | null {
   return stat;
 }
 
-/** void(float num, float type, .__variant fld) clientstat = #232 */
+/**
+ * void(float num, float type, .__variant fld) clientstat = #232
+ *
+ * As in Ironwail, QuakeSpasm-Spiked and QuakeSpasm, ev_string is refused,
+ * although Arcane Dimensions asks for string stats.
+ */
 function PF_clientstat() {
   const idx = Q_FloatToInt(G_FLOAT(OFS_PARM0));
   const type = Q_FloatToInt(G_FLOAT(OFS_PARM1));

@@ -159,25 +159,35 @@ cannot carry an unlisted command past it. Tests cover that.
 ## Custom stats
 
 Both mods' HUDs read stats the server registers with `clientstat`/`addstat`
-(#232). Icaro records them and sends nothing. This also matters before any HUD:
-Copper's server, finding `pr_checkextension` set, sends its screen tints as
-stats instead of stuffing `v_cshift`, so once its own `progs.dat` loads, the
-tints are lost until stats are sent and its HUD draws them.
+(#232). This also matters before any HUD: Copper's server, finding
+`pr_checkextension` set, sends its screen tints as stats instead of stuffing
+`v_cshift`, so once its own `progs.dat` loads, the tints are lost until its HUD
+draws them.
 
-Port Ironwail's transport as it is, so that its demos on the protocols Icaro
-reads keep working and `PROTOCOL_ICARO` needs no change.
+The transport is Ironwail's, so that its demos on the protocols Icaro reads keep
+working and `PROTOCOL_ICARO` needs no change.
 
 - Server (`SV_CalcStats`, `SV_WriteStats`): only registered stats, from number
   11 up, only on change, with each client's last values cleared whenever
   serverinfo is sent. Below 32 an integer goes as `svc_updatestat`; otherwise,
   and for every stat from 32 up, as stuffed text `//st <n> <value>` or
   `//sts <n> "<string>"`. Both mods' stats are all from 32 up. With nothing
-  registered the stream is byte-identical. No allocation per frame.
-- Client: `cl.stats` grows to 256, with `cl.statsf` (and strings) beside it,
-  mirrored where Ironwail mirrors them, including `stats[STAT_ITEMS]`.
+  registered the stream is byte-identical. No allocation per frame unless a
+  value changes.
+- Deviations: values go only to spawned clients (`Host_Spawn_f` clears the
+  message, which would lose a value already recorded as sent); a field outside
+  the edict is skipped; in a `//sts` string, `"` is sent as `'` and the string
+  is cut at 1000 characters.
+- `clientstat` refuses `ev_string`, as Ironwail, QuakeSpasm and
+  Quakespasm-Spiked do, so nothing registers a string stat yet; the `//sts`
+  writer and parser are ready for AD's `addstat` (part g).
+- Client: `cl.stats` holds 256, with `cl.statsf` and `cl.statss` beside it,
+  mirrored where Ironwail mirrors them, including `stats[STAT_ITEMS]`. That is
+  number 15, which the NetQuake server uses for its ping (`STAT_PING`), so the
+  client keeps a received ping in `cl.server_ping`.
 - `//st` and `//sts` are data, not commands: `CL_ParseStuffText` parses them
   itself and they never reach the command buffer, from any server. An index out
-  of range is a `Host_Error`. Other `//` lines behave as today (comments).
+  of range is a `Host_Error`. Other `//` lines behave as before (comments).
 - `agent.ts` hashes the first 32 stats and keeps doing so; bench checksums do
   not change.
 

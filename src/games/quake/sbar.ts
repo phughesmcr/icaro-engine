@@ -55,7 +55,6 @@ import {
   STAT_ARMOR,
   STAT_HEALTH,
   STAT_MONSTERS,
-  STAT_PING,
   STAT_SECRETS,
   STAT_SHELLS,
   STAT_TOTALMONSTERS,
@@ -1707,15 +1706,15 @@ export function Sbar_Draw() {
 /**
  * Draw ping (latency) in the top-right corner during deathmatch. Not in the C.
  * The round trip is measured on the client from the transport ack, as QW's
- * client does (CL_GetDisplayPing). STAT_PING, the server's tick-quantised NQ
- * sample, is the fallback when there is no ack (loopback). It reads above the
+ * client does (CL_GetDisplayPing). cl.server_ping, the server's tick-quantised
+ * NQ sample (stat STAT_PING), is the fallback when there is no ack (loopback). It reads above the
  * network round trip by the wait for the server tick and for the client frame
  * that reads the reply: about 12 ms at a 72 Hz send rate and 60 fps.
  */
 function Sbar_DrawPing() {
   let pingMs = CL_GetDisplayPing(host_timing.realtime);
   if (pingMs === -1) {
-    pingMs = cl.stats[STAT_PING];
+    pingMs = cl.server_ping;
   }
   const str = pingMs + "ms";
 

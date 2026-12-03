@@ -1,6 +1,7 @@
 // Ported from: WinQuake/server.h -- server structures and constants
 
 import {
+  MAX_CL_STATS,
   MAX_DATAGRAM,
   MAX_DATAGRAM_ID,
   MAX_LIGHTSTYLES,
@@ -71,6 +72,20 @@ export interface autosave_t {
   /** time spent with cheats active since the last autosave */
   cheat: number;
 }
+
+/** One clientstat registration (Ironwail's sv.customstats entry). */
+export interface customstat_t {
+  idx: number;
+  type: number;
+  fld: number;
+}
+
+/**
+ * Ironwail's sv.customstats: the stats clientstat (pr_cmds.ts) registered,
+ * which SV_WriteStats (sv_main.ts) sends. Cleared when progs load (Ironwail
+ * clears sv per map).
+ */
+export const sv_customstats: customstat_t[] = [];
 
 // server_t -- local server state
 
@@ -207,6 +222,10 @@ export class client_t {
   declare spawn_parms: Float32Array;
   declare old_frags: number;
   declare old_ping: number;
+  /** Ironwail server.h: the custom stats last sent (SV_WriteStats) */
+  declare oldstats_i: Int32Array;
+  declare oldstats_f: Float32Array;
+  declare oldstats_s: string[];
   declare delta_sequence: number;
   declare outgoing_sequence: number;
   declare pe_cursor: number;
@@ -269,6 +288,9 @@ export class client_t {
     // client known data for deltas
     this.old_frags = 0;
     this.old_ping = 0;
+    this.oldstats_i = new Int32Array(MAX_CL_STATS);
+    this.oldstats_f = new Float32Array(MAX_CL_STATS);
+    this.oldstats_s = new Array<string>(MAX_CL_STATS).fill("");
 
     // QW-style delta compression
     this.delta_sequence = -1; // -1 = no compression
