@@ -154,6 +154,11 @@ Deno.test("a brush entity's sky faces are drawn in world space", () => {
       assert(vertex(mesh, 2) === "200 64 0", `moved: ${vertex(mesh, 2)}`);
       const center = geometry.boundingSphere.center;
       assert(center.x > 150, "bounding sphere was not updated");
+
+      // a frame without the entity takes its sky out of the scene
+      gl_rsurf.R_DrawWorld();
+      gl_rsurf.R_CleanupWaterMeshes();
+      assert(mesh.parent === null, "sky of an undrawn entity stayed");
     } finally {
       r_refdef.vieworg.set(oldVieworg);
       for (let i = 0; i < oldModels.length; i++) {
