@@ -356,17 +356,17 @@ for hand-made maps, if the base ever has them.
 
 ### The pak rule
 
-AGENTS.md: "Never commit or publicly deploy `.pak` files". CI fails on a tracked
-pak, and `cloudflare/client/build.js` refuses to deploy one ("no game data is
-deployed").
+AGENTS.md used to say "Never commit or publicly deploy `.pak` files". CI fails
+on a tracked pak, and `cloudflare/client/build.js` refuses every pak but the one
+it builds from `base/`.
 
 - **Committing**: not needed. The pak is a build artefact, gitignored like every
   other.
 - **Deploying**: allowed (Decisions). The rule's purpose is id's and commercial
-  data, and the base is Icaro's own content. Step 9 amends it to: _never commit
-  a pak; never deploy one, except Icaro's base pak built by
-  `deno task base-build` from `base/`_, with `build.js` allowing exactly that
-  path. The build packs the committed `progs.dat`, so it needs no compiler.
+  data, and the base is Icaro's own content. The rule now reads: _never commit a
+  pak; never deploy one, except Icaro's base pak built by `deno task base-build`
+  from `base/`_, with `build.js` allowing exactly that path. The build packs the
+  committed `progs.dat`, so it needs no compiler.
 
 The draft's fallbacks for a rule that stayed (loose files with a preload
 manifest, or building the pak in the browser at start) are no longer needed.
@@ -389,8 +389,9 @@ inside it keeps Quake's search path (`GAMENAME`), so `-game <mod>` and
 - **Browser**: `?base=icaro` (a new `URLCFG_BASE_DIRS` entry, `static/icaro`).
   In dev, the Vite plugin answers `/static/icaro/id1/pak0.pak` from an in-memory
   build, rebuilt when `base/` changes, so it needs no task run either.
-  `client-build` writes the built pak into `dist/static/icaro/id1/`, and `sw.js`
-  precaches it with the shell.
+  `client-build` writes the built pak into `dist/static/icaro/id1/`. `sw.js`
+  doesn't precache it: it stores it when the page loads it, in a cache of its
+  own that survives new builds, and answers from that copy offline.
 - **Name**: `icaro` passes `COM_GameDirIsValid` today, so a mod could be called
   that. It joins `COM_RESERVED_GAMEDIRS` (`src/platform/sys.ts`) with the other
   base names.

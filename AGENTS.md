@@ -113,7 +113,8 @@ QuakeWorld-style client prediction.
   checkout's gitignored certificates (`server/*.pem`) and gives the worktree its
   own `node_modules`. Game data needs no setup: every worktree reads the shared
   data folder. Does nothing in the main checkout.
-- `deno task client-build`: builds gitignored `cloudflare/client/dist/`.
+- `deno task client-build`: builds gitignored `cloudflare/client/dist/`, with
+  Icaro's base pak built from `base/` at `static/icaro/id1/pak0.pak`.
 - `deno task agent-mcp`: stdio MCP server over `server/headless_host.js`.
 - `deno task image-check`: Docker image allowlist/smoke check (CI,
   `runtime.yml`). Keep Deno version pinned identically in `.tool-versions` and
@@ -206,15 +207,19 @@ QuakeWorld-style client prediction.
   has no pop.lmp to ship. Any pak without the marker is still checked as id
   does. `base/gfx/palette.lmp` is a binary file copied from LibreQuake (BSD
   3-clause, `THIRD_PARTY.md`).
-- Never commit or publicly deploy `.pak` files, id/commercial data (`pak0.pak`,
-  `pak1.pak`, `hipnotic`, `rogue`, `rerelease`, `id1`, `mg1`, `mg3`, `dopa`,
-  `ctf`), or `static/music/`. CI fails if any `.pak` is tracked. `.gitignore`
-  keeps the `static/<game>` entries so a stray copy can't be committed.
+- Never commit a `.pak`; never deploy one, except Icaro's base pak built by
+  `deno task base-build` from `base/` (`client-build` runs the same code and
+  `cloudflare/client/build.js` allows exactly that path). Never commit or
+  publicly deploy id/commercial data (`pak0.pak`, `pak1.pak`, `hipnotic`,
+  `rogue`, `rerelease`, `id1`, `mg1`, `mg3`, `dopa`, `ctf`) or `static/music/`.
+  CI fails if any `.pak` is tracked. `.gitignore` keeps the `static/<game>`
+  entries so a stray copy can't be committed.
 - Client flags: `?base=librequake|id1|rerelease|icaro`, `?game=<dir>` (`rogue`,
-  `hipnotic`, `quoth` or any name `COM_GameDirIsValid` accepts). `client-build`
-  ships no Icaro pak yet, so `?base=icaro` works from a dev or preview server.
-  Tests mount the base with `TD_MountBase` (`tests/test_data.js`). Server flags:
-  `-hipnotic`, `-rogue`, `-quoth`, `-game <dir>`.
+  `hipnotic`, `quoth` or any name `COM_GameDirIsValid` accepts). `?base=icaro`
+  works from a dev or preview server and from the built client, which `sw.js`
+  lets replay offline; the desktop app takes `-base icaro`. Tests mount the base
+  with `TD_MountBase` (`tests/test_data.js`). Server flags: `-hipnotic`,
+  `-rogue`, `-quoth`, `-game <dir>`.
 
 ## Git workflow
 
