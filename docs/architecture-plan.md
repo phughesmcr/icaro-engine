@@ -802,6 +802,12 @@ Progress:
   `ICARO_EXT_LERPFINISH`). `net_bench`'s send checksums changed by design. Left:
   the view weapon doesn't take the player's `lerpfinish` (QuakeSpasm `view.c`
   `V_CalcRefdef`).
+- **7.3 Done (#471).** `R_AnimateLight` interpolates lightstyles as Ironwail
+  does, with `r_lerplightstyles` (default 1) and `r_flatlightstyles` (default
+  0). With pulsing lights in view it rebuilds lightmaps on most frames: at one
+  `lq_e1m1` view, about 1.4 to 2.2 ms more script per frame with a 4x CPU
+  throttle (7.17 moves this to the GPU). Left: with `r_dynamic 0` entities take
+  each style's average, but world lightmaps aren't rebuilt.
 - **7.4 Done (#466).** The underwater sound filter (`snd_waterfx`, F5) is
   Ironwail's filter run in an AudioWorklet, checked by test and by measuring the
   response in a desktop browser; nobody has listened to it.
