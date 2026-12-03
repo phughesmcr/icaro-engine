@@ -1,21 +1,22 @@
-- `base-content.md`, status line and steps (step 6): `progs.dat` and
-  `progs/player.mdl` are built, and the two decisions of 2026-12-03 are recorded
-  (the QuakeC route with a committed `progs.dat`; the name and layout `icaro`,
-  `icaro/id1/pak0.pak`, `?base=icaro`). `base/qc/` is Icaro's own QuakeC (a
+- `base-content.md`, status line and steps (step 6): the base's game and model
+  are built, and the two decisions of 2026-12-03 are recorded: the QuakeC is
+  compiled at build time by whatever compiler is at hand (`$FTEQCC`, else
+  `<data>/fteqcc`) with no committed binary and no pinned compiler or pak hash,
+  and the name and layout are `icaro`, `icaro/id1/pak0.pak`, `?base=icaro`. Step
+  1's note that `pak.ts` pins the pak's SHA-256 no longer holds: `pak.ts`
+  exempts the pak from the modified check by the marker file `icaro-base.txt` in
+  it, and `src/core/sha256.ts` is gone. `base/qc/` is Icaro's own QuakeC (a
   player who walks, jumps and changes map, no weapons or monsters; `defs.qc`
-  follows id's system layout, header CRC 5927), compiled with FTEQCC (Mar 28
-  2022, `-Tid -O1`) into the committed `base/progs.dat` (8,546 bytes), which the
-  builder packs as it is. `tools/base/qc.js` finds and compiles with the
-  compiler (pinned by SHA-256); `deno task base-qc` regenerates the binary and
-  `deno task base-qc-test` (in `deno task ci`) recompiles it and compares bytes,
-  skipping without a compiler. `tests/base_qc_test.js` also always loads the
-  committed binary through the engine's loader. `tools/base/player_mdl.js`
-  generates `progs/player.mdl` (a winged pilot, 216 vertices, 108 triangles,
-  `stand` and `air` frames, a 128×96 skin in the shirt and trousers colour
-  ranges, 18,480 bytes). `tests/base_maps_test.js` now runs the base's own progs
-  and the changelevel trigger; `tests/base_play_test.js` runs `map start` on the
-  base alone: spawn, stand, walk, jump, and `next` through the trigger. The pak
-  is 824,930 bytes of the 2 MiB budget. `deno task base-render` also writes the
-  model's skin and views. A pinned Linux FTEQCC for CI, the `misc/h2ohit1` and
-  `demon/dland2` sounds and an intermission screen are left; so is the `?base=`
-  wiring (step 7).
+  follows id's system layout, header CRC 5927). `tools/base/qc.js` compiles it
+  in a temporary copy, `deno task base-build` packs the result as `progs.dat`
+  (and fails without a compiler), and `tests/base_qc_test.js` and
+  `tests/base_play_test.js` (`deno task base-test`, run by `deno task ci`) load
+  it and play `map start` on the base alone: spawn, stand, walk, jump and `next`
+  through the trigger. They ignore themselves without a compiler or
+  `--allow-run`, as under `deno task test`; the map tests keep the stub game's
+  progs. `tools/base/player_mdl.js` generates `progs/player.mdl` (a winged
+  pilot, 216 vertices, 108 triangles, `stand` and `air` frames, a 128×96 skin in
+  the shirt and trousers colour ranges, 18,480 bytes). `deno task base-render`
+  also writes the model's skin and views. A compiler for CI, the `misc/h2ohit1`
+  and `demon/dland2` sounds and an intermission screen are left; so is the
+  `?base=` wiring (step 7).

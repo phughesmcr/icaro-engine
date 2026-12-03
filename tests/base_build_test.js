@@ -1,21 +1,19 @@
-// Icaro's own base pak (docs/base-content.md step 1): the builder is
-// deterministic and pinned, fits its budget, holds the core files, and
-// src/core/pak.ts exempts that pak, and only that pak, from com_modified.
+// Icaro's own base pak (docs/base-content.md step 1): the builder fits its
+// budget and holds the core files, and src/core/pak.ts exempts a pak that holds
+// the base's marker file, and no other, from com_modified. The pak here is
+// built without progs.dat (no QuakeC compiler needed); tests/base_qc_test.js
+// builds it with.
 
 import { fileURLToPath } from "node:url";
 import { com_args_state } from "../src/core/com_args_state.ts";
-import {
-  BASE_PAK_SHA256,
-  BASE_PAK_SIZE,
-  COM_LoadPackFile,
-} from "../src/core/pak.ts";
-import { SHA256_Hex } from "../src/core/sha256.ts";
+import { BASE_PAK_MARKER, COM_LoadPackFile } from "../src/core/pak.ts";
 import { COM_GameDirIsValid } from "../src/platform/sys.ts";
 import {
   Base_Build,
   BASE_COPIED_FILES,
   BASE_GENERATOR_SOURCES,
   BASE_PAK_BUDGET,
+  BASE_PAK_MARKER as BUILD_MARKER,
   BASE_PAK_PATH,
 } from "../tools/base/build.js";
 import { Colormap_Build } from "../tools/base/colormap.js";
@@ -74,30 +72,20 @@ function withModifiedFlag(fn) {
   }
 }
 
-Deno.test("base: two builds give identical bytes, pinned in pak.ts", async () => {
-  const a = build();
-  const b = build();
-  assertEqual(a.byteLength, b.byteLength, "same size");
-  assertEqual(a.every((v, i) => v === b[i]), true, "same bytes");
-
-  // The pins src/core/pak.ts recognises the pak by: update them with the
-  // sources (deno task base-build prints both)
-  assertEqual(a.byteLength, BASE_PAK_SIZE, "BASE_PAK_SIZE");
-  assertEqual(await webCryptoHex(a), BASE_PAK_SHA256, "BASE_PAK_SHA256");
-});
-
-Deno.test("base: the synchronous SHA-256 agrees with Web Crypto", async () => {
-  // empty, one block short of the length field, over it, and several blocks
-  for (const n of [0, 1, 55, 56, 63, 64, 65, 119, 120, 1000]) {
-    const bytes = new Uint8Array(n).map((_, i) => (i * 31 + n) & 255);
-    assertEqual(SHA256_Hex(bytes), await webCryptoHex(bytes), "length " + n);
-  }
-  // not at the start of its buffer
-  const big = new Uint8Array(300).map((_, i) => i & 255);
+Deno.test("base: the marker file is the one pak.ts looks for, and progs.dat is packed when given", () => {
+  assertEqual(BUILD_MARKER, BASE_PAK_MARKER, "marker name");
+  const sources = Base_ReadSources(BASE_DIR);
+  assertEqual(directory(build()).includes("progs.dat"), false, "no progs");
+  assertEqual(directory(build()).includes(BASE_PAK_MARKER), true, "marker");
+  const progs = new Uint8Array([1, 2, 3, 4]);
+  const pak = Base_Build(sources, progs);
+  assertEqual(directory(pak).includes("progs.dat"), true, "progs.dat packed");
+  const pack = COM_LoadPackFile("base.pak", pak.buffer.slice(0));
+  const f = pack.files.find((e) => e.name === "progs.dat");
   assertEqual(
-    SHA256_Hex(big.subarray(7, 200)),
-    await webCryptoHex(big.slice(7, 200)),
-    "a view",
+    new Uint8Array(pak.buffer, f.filepos, f.filelen).join(),
+    "1,2,3,4",
+    "the bytes as given",
   );
 });
 
@@ -181,7 +169,7 @@ Deno.test("base: the pak holds the core files", () => {
     "gfx/colormap.lmp",
     "gfx/conback.lmp",
     "gfx/palette.lmp",
-    "progs.dat",
+    "icaro-base.txt",
     "progs/player.mdl",
     "quake.rc",
   ];
@@ -327,42 +315,25 @@ Deno.test("base: Icaro's own pak is not a modified game", () => {
 });
 
 Deno.test("base: any other pak is still modified, however it is named", () => {
-  const pak = build();
-
-  // one byte changed, the directory the same
-  const flipped = pak.slice();
-  flipped[12] ^= 1; // the first byte of the first file
-  assertEqual(
-    SHA256_Hex(flipped) === BASE_PAK_SHA256,
-    false,
-    "the flip changes the hash",
-  );
-  withModifiedFlag(() => {
-    COM_LoadPackFile("pak0.pak", flipped.buffer.slice(0));
-    assertEqual(com_args_state.com_modified, true, "one byte flipped");
-  });
-
-  // Icaro's directory and name, someone else's files, same length
-  const forged = Pak_Write(
+  // Icaro's name and files, without the marker
+  const pak = Base_Build(Base_ReadSources(BASE_DIR));
+  const without = Pak_Write(
     BASE_COPIED_FILES.map((name) => ({ name, data: new Uint8Array(1) })),
   );
+  assertEqual(directory(without).includes(BASE_PAK_MARKER), false, "no marker");
   withModifiedFlag(() => {
-    COM_LoadPackFile("icaro/id1/pak0.pak", forged.buffer.slice(0));
+    COM_LoadPackFile("icaro/id1/pak0.pak", without.buffer.slice(0));
     assertEqual(
       com_args_state.com_modified,
       true,
-      "forged pak under Icaro's path",
+      "no marker, under Icaro's path",
     );
   });
 
-  // an extra file
-  const extra = Pak_Write([
-    ...BASE_COPIED_FILES.map((name) => ({ name, data: new Uint8Array(1) })),
-    { name: "progs/extra.dat", data: new Uint8Array(1) },
-  ]);
+  // the marker is a name in the directory, whatever the pak is called
   withModifiedFlag(() => {
-    COM_LoadPackFile("pak0.pak", extra.buffer.slice(0));
-    assertEqual(com_args_state.com_modified, true, "another pak");
+    COM_LoadPackFile("renamed.pak", pak.buffer.slice(0));
+    assertEqual(com_args_state.com_modified, false, "the marker, renamed");
   });
 });
 

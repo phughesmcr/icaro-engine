@@ -45,25 +45,26 @@ QuakeWorld-style client prediction.
 - `docs/`: design notes and snapshots (`docs/README.md` indexes them; verify
   claims against current code).
 - `base/` and `tools/base/`: Icaro's own base content (`docs/base-content.md`):
-  the committed sources, and the deterministic pak builder
-  (`deno task
-  base-build`). `src/core/pak.ts` pins the built pak's size and
-  SHA-256; change `base/` and the pin together (`tests/base_build_test.js` fails
-  otherwise). The art is generated: `base/fonts/small.glyphs` holds Icaro's own
-  8x8 glyphs as `#`/`.` text bitmaps (`tools/base/glyphs.js`), and
-  `tools/base/gfx.js` builds `gfx.wad` (with the HUD lumps) and the loose
+  the committed sources, and the pak builder (`deno task base-build`, which
+  needs a QuakeC compiler). `src/core/pak.ts` exempts the built pak from
+  `com_modified` by the marker file `icaro-base.txt` in it (`BASE_PAK_MARKER`,
+  checked against `tools/base/build.js` by `tests/base_build_test.js`); the
+  pak's hash is not pinned. The art is generated: `base/fonts/small.glyphs`
+  holds Icaro's own 8x8 glyphs as `#`/`.` text bitmaps (`tools/base/glyphs.js`),
+  and `tools/base/gfx.js` builds `gfx.wad` (with the HUD lumps) and the loose
   `gfx/*.lmp` pics (conback, menus, screens, help pages) from them. The maps are
   JSON descriptions in `base/maps/` that `tools/base/room.js` builds into closed
   BSP29 rooms through `tools/base/synthetic_bsp.js` (the lump writer that
   `tests/{bsp2,bspx,lit,lit_water,external_textures}_test.js` also use). The
   game is Icaro's own QuakeC in `base/qc/` (a player who walks, jumps and
-  changes map), compiled with FTEQCC into the committed binary `base/progs.dat`,
-  which the builder packs as it is; `base/qc/README.md` records the compiler,
-  and `deno task base-qc` recompiles it. The model is `tools/base/player_mdl.js`
-  (`progs/player.mdl`, a winged pilot; `mdlview.js` reads it back for tests and
-  `base-render`). Its generators use only `+ - * /`, comparisons and integer
-  hashing (no `sin`, `pow`, `sqrt`; see `raster.js`), so the pinned hash holds
-  on every platform.
+  changes map), compiled at build time by the compiler at hand (`$FTEQCC`, else
+  `<data folder>/fteqcc`; `tools/base/qc.js`) and packed as `progs.dat`: no
+  compiled file is committed, and `base/qc/README.md` records the compiler it
+  was written with. The model is `tools/base/player_mdl.js` (`progs/player.mdl`,
+  a winged pilot; `mdlview.js` reads it back for tests and `base-render`). Its
+  generators use only `+ - * /`, comparisons and integer hashing (no `sin`,
+  `pow`, `sqrt`; see `raster.js`), so they give the same bytes on every
+  platform.
 - `tools/`: offline helpers and `tools/bench/` headless Deno benchmarks (only
   `tools/base/`, `tools/fetch_data.js`, `tools/layer_graph.js` and
   `tools/worktree_setup.js` are linted/type-checked in CI).
@@ -76,8 +77,8 @@ QuakeWorld-style client prediction.
 ## Commands
 
 - `deno task ci`: runs `deno fmt --check`, `deno task test`,
-  `deno task base-qc-test`, `deno task lint`, `deno task check`. Run before
-  calling work done.
+  `deno task base-test`, `deno task lint`, `deno task check`. Run before calling
+  work done.
 - `deno task test`: full suite (~30 s, scoped permissions). Single file:
   `deno test --allow-read --allow-write --allow-env=ICARO_DATA,HOME,USERPROFILE tests/<file>_test.js`
   (add `--filter` to narrow).
@@ -91,16 +92,14 @@ QuakeWorld-style client prediction.
 - `deno task fetch-data`: downloads pinned LibreQuake release (SHA-256 checked)
   into `<data folder>/librequake/` (see "Game data").
 - `deno task base-build`: builds Icaro's own base pak from `base/` into
-  `<data folder>/icaro/id1/pak0.pak` (no network; same bytes every time; prints
-  its size and SHA-256).
-- `deno task base-qc`: recompiles `base/qc/` into `base/progs.dat` with FTEQCC
-  (`$FTEQCC`, else `<data folder>/fteqcc`, whose SHA-256 `tools/base/qc.js`
-  pins). `deno task base-qc-test` runs `tests/base_qc_test.js` with
-  `--allow-run` (it recompiles and compares bytes when the compiler is found,
-  and skips otherwise; `deno task test` runs the file without that permission,
-  so only its always-run checks count there; GitHub CI runs `deno task test`
-  only). `deno task ci` runs both. Change the QuakeC, then `base-qc`,
-  `base-build` and the pak pin together.
+  `<data folder>/icaro/id1/pak0.pak` (no network; prints its size). It compiles
+  `base/qc/` into `progs.dat` first, with `$FTEQCC`, else
+  `<data folder>/fteqcc`, and fails with a message when there is neither.
+- `deno task base-test`: `tests/base_qc_test.js` and `tests/base_play_test.js`
+  with `--allow-run` and `$FTEQCC`: they compile the QuakeC and run the game on
+  the base alone. Under `deno task test` (no `--allow-run`, and GitHub CI has no
+  compiler) they ignore themselves with a `SKIPPED` line. `deno task ci` runs
+  it, so a local `ci` needs a compiler.
 - `deno task base-render <folder>`: renders the base's `conchars`, `conback`,
   menu, HUD and help pictures and its maps' textures (`maptex.png`) to PNG
   sheets in `<folder>` through its palette, with a top-down sketch of each map
@@ -200,11 +199,12 @@ QuakeWorld-style client prediction.
   tests/servers, downloaded behind `src/intro.ts` on first browser run).
 - Icaro's own base pak is built from the sources in `base/` (its name `icaro` is
   `BASE_PAK_PATH` in `tools/base/build.js`; `icaro` is reserved as a game
-  directory). `COM_LoadPackFile` recognises it by the SHA-256 pinned in
-  `pak.ts`, never by its name, and does not set `com_modified` for it: a
-  deliberate deviation from id's `common.c`, which has no pop.lmp to ship. Any
-  other pak is still checked as id does. `base/gfx/palette.lmp` is a binary file
-  copied from LibreQuake (BSD 3-clause, `THIRD_PARTY.md`).
+  directory). `COM_LoadPackDirectory` recognises it by its marker file
+  `icaro-base.txt` (`BASE_PAK_MARKER`), not by its name or a hash, and does not
+  set `com_modified` for it: a deliberate deviation from id's `common.c`, which
+  has no pop.lmp to ship. Any pak without the marker is still checked as id
+  does. `base/gfx/palette.lmp` is a binary file copied from LibreQuake (BSD
+  3-clause, `THIRD_PARTY.md`).
 - Never commit or publicly deploy `.pak` files, id/commercial data (`pak0.pak`,
   `pak1.pak`, `hipnotic`, `rogue`, `rerelease`, `id1`, `mg1`, `mg3`, `dopa`,
   `ctf`), or `static/music/`. CI fails if any `.pak` is tracked. `.gitignore`

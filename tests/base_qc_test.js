@@ -1,15 +1,12 @@
-// The base's QuakeC (docs/base-content.md, step 6): the committed
-// base/progs.dat loads through the engine's progs loader with the CRC the
-// engine expects, and defines everything the engine calls; and, when a pinned
-// FTEQCC is found, recompiling base/qc/ gives the same bytes. The first two
-// tests always run. The third needs the compiler, which is not in the
-// repository and which CI never fetches ($FTEQCC, else <data folder>/fteqcc;
-// base/qc/README.md), and a --allow-run: `deno task base-qc-test` has it, and
-// the test skips with a message under `deno task test`.
+// The base's QuakeC (docs/base-content.md, step 6): base/qc/ compiled by the
+// QuakeC compiler at hand (tools/base/qc.js: $FTEQCC, else <data folder>/fteqcc)
+// loads through the engine's progs loader with the CRC the engine expects, and
+// defines everything the engine calls; and the pak built with it is within its
+// budget. Nothing compiled is committed, so these tests ignore themselves, with
+// a message, when this run has no compiler or can't run one: `deno task test`
+// has no --allow-run; `deno task base-test` (part of `deno task ci`) has it.
 
-import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { DataDir_Get } from "../server/data_dir.js";
 import { COM_InitArgv } from "../src/core/common.ts";
 import { Cbuf_Init, Cmd_Init } from "../src/core/cmd.ts";
 import { Memory_Init } from "../src/core/zone.ts";
@@ -24,15 +21,16 @@ import {
   PROGHEADER_CRC,
 } from "../src/core/server/progdefs.ts";
 import { ev_entity, PROG_VERSION } from "../src/core/pr_comp.ts";
-import {
-  Qc_Compile,
-  QC_COMPILER_ARGS,
-  QC_COMPILER_SHA256,
-  Qc_FileHash,
-  Qc_FindCompiler,
-} from "../tools/base/qc.js";
+import { Base_Build, BASE_PAK_BUDGET } from "../tools/base/build.js";
+import { Qc_ProgsForTest } from "../tools/base/qc.js";
+import { Base_ReadSources } from "../tools/base/sources.js";
 
-const PROGS_PATH = fileURLToPath(new URL("../base/progs.dat", import.meta.url));
+const BASE_DIR = fileURLToPath(new URL("../base", import.meta.url));
+
+const progs = Qc_ProgsForTest();
+if (progs.bytes === undefined) console.log("SKIPPED base qc: " + progs.skipped);
+const test = (name, fn) =>
+  Deno.test({ name, ignore: progs.bytes === undefined, fn });
 
 function assert(cond, message) {
   if (cond !== true) throw new Error(message);
@@ -67,8 +65,10 @@ const REQUIRED_FUNCTIONS = [
 ];
 
 function progsBuffer() {
-  const bytes = readFileSync(PROGS_PATH);
-  return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length);
+  return progs.bytes.buffer.slice(
+    progs.bytes.byteOffset,
+    progs.bytes.byteOffset + progs.bytes.length,
+  );
 }
 
 let loaded = false;
@@ -89,7 +89,7 @@ function load() {
   loaded = true;
 }
 
-Deno.test("base qc: progs.dat loads through the engine's loader with the engine's CRC", () => {
+test("base qc: progs.dat loads through the engine's loader with the engine's CRC", () => {
   load();
   assertEqual(qcvm.progs.version, PROG_VERSION, "version");
   assertEqual(qcvm.progs.crc, PROGHEADER_CRC, "header CRC");
@@ -105,7 +105,7 @@ Deno.test("base qc: progs.dat loads through the engine's loader with the engine'
   );
 });
 
-Deno.test("base qc: the system globals and fields sit where the engine expects them", () => {
+test("base qc: the system globals and fields sit where the engine expects them", () => {
   load();
   const globals = new Map(
     qcvm.pr_globaldefs.map((d) => [PR_GetString(d.s_name), d]),
@@ -140,47 +140,24 @@ Deno.test("base qc: the system globals and fields sit where the engine expects t
   }
 });
 
-Deno.test("base qc: recompiling base/qc/ gives the committed progs.dat", () => {
-  const env = Deno.permissions.querySync({ name: "env", variable: "FTEQCC" })
-      .state === "granted" ?
-    Deno.env.get("FTEQCC") :
-    undefined;
-  const path = Qc_FindCompiler(env, DataDir_Get());
-  if (path === null) {
-    console.log(
-      "SKIPPED: no FTEQCC (set $FTEQCC or put it at " + DataDir_Get() +
-        "fteqcc; base/qc/README.md says which build)",
-    );
-    return;
+test("base qc: the pak built with progs.dat holds it, within the budget", () => {
+  const pak = Base_Build(Base_ReadSources(BASE_DIR), progs.bytes);
+  assert(pak.byteLength <= BASE_PAK_BUDGET, "pak is " + pak.byteLength);
+  const dec = new TextDecoder();
+  let found = false;
+  const view = new DataView(pak.buffer, pak.byteOffset, pak.byteLength);
+  const ofs = view.getInt32(4, true);
+  for (let i = 0; i < view.getInt32(8, true) / 64; i++) {
+    if (
+      dec.decode(pak.subarray(ofs + i * 64, ofs + i * 64 + 9)) === "progs.dat"
+    ) {
+      found = true;
+      assertEqual(
+        view.getInt32(ofs + i * 64 + 60, true),
+        progs.bytes.length,
+        "size",
+      );
+    }
   }
-  const hash = Qc_FileHash(path);
-  if (hash !== QC_COMPILER_SHA256) {
-    console.log(
-      "SKIPPED: " + path + " has SHA-256 " + hash + ", not the pinned " +
-        QC_COMPILER_SHA256,
-    );
-    return;
-  }
-  if (
-    Deno.permissions.querySync({ name: "run", command: path }).state !==
-      "granted"
-  ) {
-    console.log(
-      "SKIPPED: no permission to run " + path +
-        " (deno task base-qc-test has it)",
-    );
-    return;
-  }
-  const { bytes } = Qc_Compile(path);
-  const committed = new Uint8Array(readFileSync(PROGS_PATH));
-  assertEqual(
-    bytes.length,
-    committed.length,
-    "size (" +
-      QC_COMPILER_ARGS.join(" ") + ")",
-  );
-  assert(
-    bytes.every((b, i) => b === committed[i]),
-    "base/progs.dat differs from base/qc/'s compile: run deno task base-qc",
-  );
+  assert(found, "progs.dat is in the pak");
 });

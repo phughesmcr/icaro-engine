@@ -2,11 +2,12 @@
 // the pak, load as the engine's BSP29 loader reads them, and play: the player
 // spawns inside the room, stands on the floor under physics, can't leave it
 // through a wall with any of the three hulls, and `start`'s exit trigger
-// changes the level. The server is Quake's game module running the base's own
-// progs.dat and progs/player.mdl (step 6), mounted from the pak built in
-// memory, so no data folder is needed. The player is the QuakeC's
-// PutClientInServer. tests/base_play_test.js plays the same maps through the
-// whole host.
+// touches. The server is the stub game's (tests/stub_game_test.js: a
+// dedicated server with no src/games/ module), with a progs.dat built here in
+// memory that has the three spawn functions the maps use: worldspawn,
+// info_player_start (empty, so its entity stays) and trigger_changelevel
+// (solid trigger, setmodel, touch), whose touch function counts. The pak is
+// built in memory and mounted, so no data folder is needed.
 
 import { fileURLToPath } from "node:url";
 import {
@@ -15,15 +16,18 @@ import {
   COM_LoadPackFile,
 } from "../src/core/pak.ts";
 import { COM_InitArgv, LOC_Init } from "../src/core/common.ts";
-import { Cbuf_Init, Cbuf_IsEmpty, Cmd_Init } from "../src/core/cmd.ts";
-import { quakeGame } from "../src/games/quake/game.ts";
+import { Cbuf_Init, Cmd_Init } from "../src/core/cmd.ts";
 import { Host_InitCommands } from "../src/core/host_cmd.ts";
 import { campaign, horde, sv_cheats } from "../src/core/host.ts";
 import { Cvar_RegisterVariable } from "../src/core/cvar.ts";
 import { server_context } from "../src/core/server_context.ts";
 import { Memory_Init } from "../src/core/zone.ts";
-import { GetEdictFieldValue, PR_Init } from "../src/core/pr_edict.ts";
-import { EDICT_TO_PROG, PR_GetString } from "../src/core/progs.ts";
+import { PR_Init } from "../src/core/pr_edict.ts";
+import { PR_GetString } from "../src/core/progs.ts";
+import {
+  PR_InitBuiltins,
+  PR_InitProgsBuiltins,
+} from "../src/core/server/pr_cmds.ts";
 import { SV_Init, SV_SpawnServer } from "../src/core/server/sv_main.ts";
 import { SV_Physics } from "../src/core/server/sv_phys.ts";
 import {
@@ -42,7 +46,33 @@ import {
   sv,
   svs,
 } from "../src/core/server/server.ts";
-import { PR_ExecuteProgram } from "../src/core/pr_exec.ts";
+import {
+  ENTVARS_COUNT,
+  entvars_t_fields,
+  globalvars_t_fields,
+} from "../src/core/server/progdefs.ts";
+import {
+  ev_entity,
+  ev_float,
+  ev_function,
+  ev_string,
+  ev_vector,
+  ev_void,
+  MAX_PARMS,
+  OFS_PARM0,
+  OFS_PARM1,
+  OP_ADD_F,
+  OP_ADDRESS,
+  OP_CALL1,
+  OP_CALL2,
+  OP_DONE,
+  OP_LOAD_S,
+  OP_STORE_ENT,
+  OP_STORE_S,
+  OP_STOREP_F,
+  OP_STOREP_FNC,
+  PROG_VERSION,
+} from "../src/core/pr_comp.ts";
 import {
   Mod_Init,
   Mod_SetLoadClientAssets,
@@ -79,6 +109,258 @@ function assertEqual(actual, expected, message) {
   }
 }
 
+/** Not progdefs.ts's PROGHEADER_CRC, as the stub game's */
+const CRC = 0x5eb0;
+
+const stubGame = {
+  name: "stub",
+  protocolId: "stub",
+  progs: {
+    headerCrc: CRC,
+    initBuiltins: PR_InitBuiltins,
+    initProgsBuiltins: PR_InitProgsBuiltins,
+    checkextensionCvar: null,
+  },
+  defaultCfg: null,
+  roomRules: null,
+  initCommands() {},
+};
+
+// The progs' globals, after globalvars_t's last
+const G0 = globalvars_t_fields.at(-1)[1] + 1;
+const G_TOUCHES = G0; // float: the touch function adds 1
+const G_ONE = G0 + 1; // float 1, also SOLID_TRIGGER
+const G_MDL = G0 + 2; // string "progs/player.mdl"
+const G_PRECACHE = G0 + 3; // function precache_model
+const G_SETMODEL = G0 + 4; // function setmodel
+const G_F_SOLID = G0 + 5; // a field offset, for OP_ADDRESS
+const G_F_MODEL = G0 + 6;
+const G_F_TOUCH = G0 + 7;
+const G_TOUCH = G0 + 8; // function: the touch function
+const G_PTR = G0 + 9; // OP_ADDRESS's result
+const NUM_GLOBALS = G0 + 10;
+
+const SELF = globalvars_t_fields.find((f) => f[0] === "self")[1];
+
+const ENTRY_POINTS = [
+  "main",
+  "StartFrame",
+  "PlayerPreThink",
+  "PlayerPostThink",
+  "ClientKill",
+  "ClientConnect",
+  "PutClientInServer",
+  "ClientDisconnect",
+  "SetNewParms",
+  "SetChangeParms",
+];
+
+const DEF_TYPES = {
+  float: ev_float,
+  vec3: ev_vector,
+  string: ev_string,
+  func: ev_function,
+  int: ev_entity,
+};
+
+function fieldOfs(name) {
+  return entvars_t_fields.find((f) => f[0] === name)[1];
+}
+
+/**
+ * The test's progs.dat (pr_comp.h dprograms_t, version 6), as the stub game
+ * test builds its own: the engine's field layout, an empty function for each
+ * entry point and for info_player_start, a worldspawn that precaches
+ * progs/player.mdl, a trigger_changelevel that sets itself up as a trigger
+ * (self.solid = 1; setmodel(self, self.model); self.touch = touch) and a
+ * touch that adds 1 to G_TOUCHES.
+ */
+function buildProgs() {
+  const strings = [0];
+  const stringOfs = new Map([["", 0]]);
+  const str = (s) => {
+    if (!stringOfs.has(s)) {
+      stringOfs.set(s, strings.length);
+      for (let i = 0; i < s.length; i++) strings.push(s.charCodeAt(i));
+      strings.push(0);
+    }
+    return stringOfs.get(s);
+  };
+
+  const statements = [
+    [OP_DONE, 0, 0, 0],
+    // 1: an empty function
+    [OP_DONE, 0, 0, 0],
+    // 2: worldspawn: precache_model("progs/player.mdl")
+    [OP_STORE_S, G_MDL, OFS_PARM0, 0],
+    [OP_CALL1, G_PRECACHE, 0, 0],
+    [OP_DONE, 0, 0, 0],
+    // 5: trigger_changelevel
+    [OP_ADDRESS, SELF, G_F_SOLID, G_PTR],
+    [OP_STOREP_F, G_ONE, G_PTR, 0],
+    [OP_LOAD_S, SELF, G_F_MODEL, OFS_PARM1],
+    [OP_STORE_ENT, SELF, OFS_PARM0, 0],
+    [OP_CALL2, G_SETMODEL, 0, 0],
+    [OP_ADDRESS, SELF, G_F_TOUCH, G_PTR],
+    [OP_STOREP_FNC, G_TOUCH, G_PTR, 0],
+    [OP_DONE, 0, 0, 0],
+    // 13: touch: touches = touches + 1
+    [OP_ADD_F, G_TOUCHES, G_ONE, G_TOUCHES],
+    [OP_DONE, 0, 0, 0],
+  ];
+  const EMPTY = 1;
+  const WORLDSPAWN = 2;
+  const CHANGELEVEL = 5;
+  const TOUCH = 13;
+
+  // [ first_statement, name, numparms ]; negative is a builtin's number
+  const functions = [[0, "", 0], [-20, "precache_model", 1], [
+    -3,
+    "setmodel",
+    2,
+  ]];
+  const entryFn = new Map();
+  for (const name of ENTRY_POINTS) {
+    entryFn.set(name, functions.length);
+    functions.push([EMPTY, name, 0]);
+  }
+  functions.push([WORLDSPAWN, "worldspawn", 0]);
+  functions.push([EMPTY, "info_player_start", 0]);
+  functions.push([CHANGELEVEL, "trigger_changelevel", 0]);
+  const touchFn = functions.length;
+  functions.push([TOUCH, "changelevel_touch", 0]);
+
+  const globals = new ArrayBuffer(NUM_GLOBALS * 4);
+  const gi = new Int32Array(globals);
+  const gf = new Float32Array(globals);
+  const globaldefs = [[ev_void, 0, ""]];
+  for (const [name, ofs, type] of globalvars_t_fields) {
+    globaldefs.push([DEF_TYPES[type], ofs, name]);
+    if (type === "func") gi[ofs] = entryFn.get(name);
+  }
+  gf[G_ONE] = 1;
+  gi[G_MDL] = str("progs/player.mdl");
+  gi[G_PRECACHE] = 1;
+  gi[G_SETMODEL] = 2;
+  gi[G_F_SOLID] = fieldOfs("solid");
+  gi[G_F_MODEL] = fieldOfs("model");
+  gi[G_F_TOUCH] = fieldOfs("touch");
+  gi[G_TOUCH] = touchFn;
+
+  const fielddefs = [[ev_void, 0, ""]];
+  for (const [name, ofs, , type] of entvars_t_fields) {
+    fielddefs.push([DEF_TYPES[type], ofs, name]);
+  }
+
+  for (const f of functions) str(f[1]);
+  for (const d of globaldefs) str(d[2]);
+  for (const d of fielddefs) str(d[2]);
+  str("base_maps_test.qc");
+
+  const HEADER = 60;
+  const ofsStatements = HEADER;
+  const ofsGlobaldefs = ofsStatements + statements.length * 8;
+  const ofsFielddefs = ofsGlobaldefs + globaldefs.length * 8;
+  const ofsFunctions = ofsFielddefs + fielddefs.length * 8;
+  const ofsStrings = ofsFunctions + functions.length * (28 + MAX_PARMS);
+  const ofsGlobals = (ofsStrings + strings.length + 3) & ~3;
+  const size = ofsGlobals + NUM_GLOBALS * 4;
+
+  const buf = new ArrayBuffer(size);
+  const dv = new DataView(buf);
+  const bytes = new Uint8Array(buf);
+  [
+    PROG_VERSION,
+    CRC,
+    ofsStatements,
+    statements.length,
+    ofsGlobaldefs,
+    globaldefs.length,
+    ofsFielddefs,
+    fielddefs.length,
+    ofsFunctions,
+    functions.length,
+    ofsStrings,
+    strings.length,
+    ofsGlobals,
+    NUM_GLOBALS,
+    ENTVARS_COUNT,
+  ].forEach((v, i) => dv.setInt32(i * 4, v, true));
+
+  let o = ofsStatements;
+  for (const [op, a, b, c] of statements) {
+    dv.setUint16(o, op, true);
+    dv.setInt16(o + 2, a, true);
+    dv.setInt16(o + 4, b, true);
+    dv.setInt16(o + 6, c, true);
+    o += 8;
+  }
+  for (const defs of [globaldefs, fielddefs]) {
+    for (const [type, ofs, name] of defs) {
+      dv.setUint16(o, type, true);
+      dv.setUint16(o + 2, ofs, true);
+      dv.setInt32(o + 4, str(name), true);
+      o += 8;
+    }
+  }
+  for (const [first, name, numparms] of functions) {
+    dv.setInt32(o, first, true);
+    dv.setInt32(o + 4, NUM_GLOBALS, true); // parm_start
+    dv.setInt32(o + 8, 0, true); // locals
+    dv.setInt32(o + 12, 0, true); // profile
+    dv.setInt32(o + 16, str(name), true);
+    dv.setInt32(o + 20, str("base_maps_test.qc"), true);
+    dv.setInt32(o + 24, numparms, true);
+    for (let i = 0; i < numparms; i++) bytes[o + 28 + i] = 1; // one word each
+    o += 28 + MAX_PARMS;
+  }
+  bytes.set(strings, ofsStrings);
+  bytes.set(new Uint8Array(globals), ofsGlobals);
+  return bytes;
+}
+
+/**
+ * A one-triangle, one-frame alias model (modelgen.h), for the progs' precache:
+ * the server needs progs/player.mdl for every client slot, and the base has no
+ * model until step 6.
+ */
+function buildPlayerModel() {
+  const verts = 3;
+  const skin = 8;
+  const size = 84 + 4 + skin * skin + verts * 12 + 16 +
+    (4 + 4 + 4 + 16 + verts * 4);
+  const out = new Uint8Array(size);
+  const v = new DataView(out.buffer);
+  out.set(new TextEncoder().encode("IDPO"), 0);
+  v.setInt32(4, 6, true);
+  for (let i = 0; i < 3; i++) {
+    v.setFloat32(8 + i * 4, 1, true); // scale
+    v.setFloat32(20 + i * 4, 0, true); // scale_origin
+  }
+  v.setFloat32(32, 16, true); // boundingradius
+  v.setInt32(48, 1, true); // numskins
+  v.setInt32(52, skin, true);
+  v.setInt32(56, skin, true);
+  v.setInt32(60, verts, true);
+  v.setInt32(64, 1, true); // numtris
+  v.setInt32(68, 1, true); // numframes
+  let o = 84;
+  v.setInt32(o, 0, true); // a single skin, not a group
+  o += 4 + skin * skin;
+  for (let i = 0; i < verts; i++) {
+    v.setInt32(o, 0, true); // onseam
+    v.setInt32(o + 4, i * 2, true); // s
+    v.setInt32(o + 8, i * 2, true); // t
+    o += 12;
+  }
+  v.setInt32(o, 1, true); // facesfront
+  for (let i = 0; i < 3; i++) v.setInt32(o + 4 + i * 4, i, true);
+  o += 16;
+  v.setInt32(o, 0, true); // a single frame, not a group
+  for (let i = 0; i < verts; i++) out[o + 4 + 4 + 4 + 16 + i * 4] = i * 8; // x
+  return out;
+}
+
 // The base pak, in memory, and the descriptions it was built from
 const sources = Base_ReadSources(BASE_DIR);
 const pakBytes = Base_Build(sources);
@@ -95,16 +377,16 @@ globalThis.__ICARO_QUIET_LOGS = true;
 console.log = () => {};
 try {
   COM_InitArgv(["base_maps_test"]);
-  server_context.game = quakeGame;
+  server_context.game = stubGame;
   Memory_Init();
   Cbuf_Init();
-  Cmd_Init(quakeGame.defaultCfg);
-  Host_InitCommands(quakeGame);
+  Cmd_Init(stubGame.defaultCfg);
+  Host_InitCommands(stubGame);
   Mod_SetLoadClientAssets(false);
   svs.maxclients = 1;
   svs.maxclientslimit = 1;
   svs.clients = [new client_t()];
-  PR_Init(quakeGame.progs);
+  PR_Init(stubGame.progs);
   Mod_Init();
   R_InitTextures();
   SV_Init();
@@ -112,6 +394,23 @@ try {
   Cvar_RegisterVariable(horde);
   Cvar_RegisterVariable(sv_cheats);
   LOC_Init();
+  // Mounted last, so its progs.dat is found first; the base has none yet
+  const progs = buildProgs();
+  const model = buildPlayerModel();
+  const both = new Uint8Array(progs.length + model.length);
+  both.set(progs, 0);
+  both.set(model, progs.length);
+  COM_AddPack({
+    files: [
+      { name: "progs.dat", filepos: 0, filelen: progs.length },
+      {
+        name: "progs/player.mdl",
+        filepos: progs.length,
+        filelen: model.length,
+      },
+    ],
+    data: both.buffer,
+  });
   COM_AddPack(COM_LoadPackFile("base.pak", pakBytes.buffer.slice(0)));
   host_timing.host_frametime = 0.05;
 } finally {
@@ -131,12 +430,12 @@ async function spawn(name) {
     );
     // the previous map's player slot must not be sent a signon
     svs.clients[0].active = false;
-    Cbuf_Init(); // the last map's changelevel command, if it was issued
     SV_SpawnServer(name);
   } finally {
     console.log = realLog;
   }
   assertEqual(sv.active, true, "could not spawn " + name);
+  qcvm.pr_globals_float[G_TOUCHES] = 0;
 
   let start = null;
   let trigger = null;
@@ -148,23 +447,14 @@ async function spawn(name) {
     else if (cls === "trigger_changelevel") trigger = ent;
     else throw new Error("unexpected entity " + cls);
   }
-  // The client slot is the player, put in the level by the QuakeC as the
-  // server does for a client that has signed on
+  // The client slot is the player: active, a walking slide box
   svs.clients[0].active = true;
   const player = sv.edicts[1];
   host_state.sv_player = player;
-  qcvm.pr_global_struct.time = sv.time;
-  qcvm.pr_global_struct.self = EDICT_TO_PROG(player);
-  const realLog2 = console.log;
-  console.log = () => {};
-  try {
-    PR_ExecuteProgram(qcvm.pr_global_struct.PutClientInServer);
-  } finally {
-    console.log = realLog2;
-  }
-  assertEqual(PR_GetString(player.v.classname), "player", "classname");
-  assertEqual(player.v.solid, SOLID_SLIDEBOX, "solid");
-  assertEqual(player.v.movetype, MOVETYPE_WALK, "movetype");
+  player.v.solid = SOLID_SLIDEBOX;
+  player.v.movetype = MOVETYPE_WALK;
+  player.v.flags = 8; // FL_CLIENT
+  player.v.takedamage = 0;
   return { desc: descs.get(name), player, start, trigger };
 }
 
@@ -456,39 +746,31 @@ for (const name of ["start", "next"]) {
   });
 }
 
-Deno.test("base maps: walking into start's exit issues a changelevel, the trigger names next, and next has none", async () => {
+Deno.test("base maps: start's exit trigger touches, and next has none", async () => {
   const { desc, player, start, trigger } = await spawn("start");
   sizePlayer(player, 1);
-  assertEqual(trigger.v.solid, SOLID_TRIGGER, "the exit is a trigger");
   // standing at the start: not touching
   place(player, start.v.origin[0], start.v.origin[1], start.v.origin[2] + 1);
   frames(10);
-  assertEqual(svs.changelevel_issued, false, "changelevel at the start");
+  assertEqual(qcvm.pr_globals_float[G_TOUCHES], 0, "touches at the start");
 
   // walking east from the start, as a player does, reaches the pad
   player.v.velocity[0] = 320;
   let x = player.v.origin[0];
-  for (let i = 0; i < 60 && svs.changelevel_issued === false; i++) {
+  for (let i = 0; i < 60 && qcvm.pr_globals_float[G_TOUCHES] === 0; i++) {
     frames(1);
     x = player.v.origin[0];
   }
   assert(
-    svs.changelevel_issued === true,
-    "walking east never reached the exit",
+    qcvm.pr_globals_float[G_TOUCHES] > 0,
+    "walking east never touched the exit",
   );
   assert(
     x + 16 >= desc.exit.mins[0] - 1 && x - 16 <= desc.exit.maxs[0] + 1,
     "touched at x " + x,
   );
-  // the QuakeC went through the engine's changelevel: it queued the command,
-  // for the map the trigger's "map" key names (the description's exit)
-  assertEqual(Cbuf_IsEmpty(), false, "a command is queued");
-  const map = GetEdictFieldValue(trigger, "map");
-  assertEqual(
-    PR_GetString(map.accessor.getInt32(map.ofs)),
-    desc.exit.map,
-    "the trigger's map",
-  );
+  assertEqual(qcvm.pr_globals_float[G_TOUCHES] >= 1, true, "touch counted");
+  assert(trigger.v.touch !== 0, "still a trigger");
 
   // the second room has no exit to walk into
   const next = await spawn("next");
@@ -496,7 +778,7 @@ Deno.test("base maps: walking into start's exit issues a changelevel, the trigge
   place(next.player, 192, 192, 25);
   next.player.v.velocity[0] = 320;
   frames(60);
-  assertEqual(svs.changelevel_issued, false, "changelevel in next");
+  assertEqual(qcvm.pr_globals_float[G_TOUCHES], 0, "touches in next");
 });
 
 Deno.test("base maps: the exit brush is a solid box in hulls 0 to 2, grown by the hull", async () => {

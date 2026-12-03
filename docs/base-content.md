@@ -7,8 +7,9 @@ the end.
 - **Step 1 Done (#438)** (builder and the core files): `tools/base/` writes a
   deterministic pak from `base/` (LibreQuake's palette and licence, `quake.rc`,
   a generated colormap) with `deno task base-build` into
-  `<data>/icaro/id1/pak0.pak`, 19 KB of the 2 MiB budget. `pak.ts` pins its
-  SHA-256 and exempts it from the modified check. Nothing loads the pak yet.
+  `<data>/icaro/id1/pak0.pak`, 19 KB of the 2 MiB budget. `pak.ts` exempts it
+  from the modified check (by a marker file in the pak; step 6 dropped the
+  SHA-256 pin this step used). Nothing loads the pak yet.
 - **Step 2 Done (#439)** (console and 2D): Icaro's own 8x8 glyphs as text
   bitmaps (`base/fonts/small.glyphs`, `tools/base/glyphs.js`), generated
   `conchars`, `conback`, `backtile`, `disc`, `net` and `turtle`, and a WAD2
@@ -36,10 +37,10 @@ uses Quake's file formats, palette and `progs.dat` header CRC, and Quake content
 The maintainer's answers to the first draft's questions. The rest of this doc
 follows them.
 
-- **Deploying the pak: yes.** Icaro's own base pak, built from `base/` and
-  checked by SHA-256, may be deployed publicly. The step that first deploys it
-  (step 9) amends AGENTS.md's pak rule and `cloudflare/client/build.js`. The ban
-  on committing `.pak` files stays.
+- **Deploying the pak: yes.** Icaro's own base pak, built from `base/` and may
+  be deployed publicly. The step that first deploys it (step 9) amends
+  AGENTS.md's pak rule and `cloudflare/client/build.js`. The ban on committing
+  `.pak` files stays.
 - **The intro page gets a `-basedir` setting**, so a player or developer can
   choose the basedir, for usability and testing (step 11). Which basedir a first
   visit starts in is still open.
@@ -56,12 +57,15 @@ follows them.
 
 ## Decisions, 2026-12-03
 
-- **`progs.dat`: QuakeC with a committed `progs.dat`.** Icaro's own QuakeC is in
-  `base/qc/`, compiled with FTEQCC, and the binary `base/progs.dat` is
-  committed. The builder packs it as it is and never compiles. A test recompiles
-  `base/qc/` and compares the bytes when a compiler is found, so the binary
-  can't drift from its source. No CI job runs it and no CI step fetches a
-  compiler (what a pinned Linux FTEQCC would take is under `progs.dat` below).
+- **`progs.dat`: QuakeC, compiled at build time, no committed binary.** Icaro's
+  own QuakeC is in `base/qc/`. `deno task base-build` and the tests that need
+  the game's progs compile it with whatever QuakeC compiler is at hand
+  (`$FTEQCC`, else `<data>/fteqcc`) and pack the result; nothing compiled is
+  committed. No compiler version is pinned: the pak's bytes depend on the
+  compiler, so the pak has no pinned size or SHA-256 either, and `pak.ts`
+  exempts Icaro's pak from the modified check by a marker file inside it. The
+  tests that need a compiler skip with a message when there is none, and CI has
+  none (how it could get one is under `progs.dat` below).
 - **Name and layout: as proposed.** The basedir is `icaro`, the pak is
   `icaro/id1/pak0.pak`, and the browser parameter is `?base=icaro` (step 7).
 
@@ -180,7 +184,7 @@ the room image does).
 | Sounds (13 WAVs)                       | A small synthesiser in the builder (`tools/base/synth.js`: tones, noise, envelopes, one-pole filters; `wav.js` writes the file), 11,025 Hz mono 8-bit, with a `cue` chunk for the two ambient loops. Each clip is a small JSON description in `base/sound/<name>.json` (layers of waves with sweeps, envelopes and filters; no samples), built into `sound/<name>.wav`. The loops are made to join: their tones and tremolo are whole cycles per clip, and their noise and filters run round twice. The clips name roles (a click, a chime, a ricochet, an explosion), not id's or LibreQuake's sounds. |                        |
 | `quake.rc`                             | Written for Icaro: `exec default.cfg`, `exec config.cfg`, `exec autoexec.cfg`, `stuffcmds`; no `startdemos` until the base has a demo.                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | Icaro's                |
 | `default.cfg`                          | None: the engine's embedded copy runs. Ship one only if the base needs different binds.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | (QuakeSpasm's, GPL-2)  |
-| `progs.dat`                            | Icaro's own QuakeC in `base/qc/`, compiled with FTEQCC and committed as `base/progs.dat`, with Quake's `progdefs.ts` field layout and header CRC (built, see below).                                                                                                                                                                                                                                                                                                                                                                                                                                    | Icaro's                |
+| `progs.dat`                            | Icaro's own QuakeC in `base/qc/`, compiled with FTEQCC at build time (no committed binary), with Quake's `progdefs.ts` field layout and header CRC (built, see below).                                                                                                                                                                                                                                                                                                                                                                                                                                  | Icaro's                |
 | `progs/player.mdl`                     | Generated (`tools/base/player_mdl.js`, built): a low-poly winged pilot in the look of the HUD face, one 128×96 skin drawn in the player colour ranges (shirt 16–31, trousers 96–111) so `menuplyr`-style translation works, two frames (`stand` and `air`, the QuakeC's).                                                                                                                                                                                                                                                                                                                               | Icaro's                |
 | Maps                                   | Generated BSP29 from a room description (`tools/base/room.js`, on `tools/base/synthetic_bsp.js`; built, see below).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | Icaro's                |
 
@@ -204,28 +208,27 @@ walk, jump and change map, nothing more.
   connection, the parms, `PutClientInServer`, `ClientKill`, the jump) and
   `triggers.qc` (`info_player_start`, `trigger_changelevel`). It has no weapons
   and no monsters.
-- **Compiler**: FTEQCC, `-Tid -O1` (id's format, version 6). The build, its
-  SHA-256 and the exact command line are in `base/qc/README.md` and
-  `tools/base/qc.js`, and `deno task base-qc` regenerates `base/progs.dat`.
-  FTEQCC is not in the repository.
-- **Checks**: `tests/base_qc_test.js` always loads the committed `progs.dat`
-  through the engine's loader and compares its header CRC and every system def's
-  offset with `progdefs.ts`; when a compiler with the recorded SHA-256 is found
-  (`$FTEQCC`, else `<data>/fteqcc`) it recompiles `base/qc/` and compares the
-  bytes (`deno task base-qc-test`, which `deno task ci` runs). Without one it
-  skips with a message. `tests/base_play_test.js` runs `map start` on the base
-  alone: the player spawns, stands, walks, jumps and reaches `next` through the
-  trigger.
-- **A pinned compiler for CI** would need a Linux FTEQCC fetched by SHA-256 like
-  LibreQuake. FTEQCC's site (fteqcc.org) lists
-  `https://fastdl.idtech.space/bin/fteqcc-linux-x86_64-2026-07-13.zip`; it
-  publishes no SHA-256, so one would have to be computed from a download and
-  pinned. The licence is GPL-2.0 (the `LICENSE` file of `fte-team/fteqw`), so it
-  needs a `THIRD_PARTY.md` entry. That build is from 2026, not the March 2022
-  one `progs.dat` was built with, so its output may differ in bytes from the
-  committed file and `QC_COMPILER_SHA256` and the binary would be updated
-  together. Not done: the committed binary and the reproducibility check cover
-  it for now.
+- **Compiler**: FTEQCC, `-Tid -O1` (id's format, version 6): `$FTEQCC`, else
+  `<data>/fteqcc`. `tools/base/qc.js` compiles a copy of `base/qc/` in a
+  temporary folder, and `deno task base-build` packs the result as `progs.dat`;
+  without a compiler it fails with a message. `base/qc/README.md` records the
+  version the QuakeC was written with and its licence. FTEQCC is not in the
+  repository, and no version is pinned.
+- **Checks**: `tests/base_qc_test.js` loads the compiled `progs.dat` through the
+  engine's loader and compares its header CRC and every system def's offset with
+  `progdefs.ts`, and checks the pak built with it against the budget;
+  `tests/base_play_test.js` runs `map start` on the base alone: the player
+  spawns, stands, walks, jumps and reaches `next` through the trigger. Both
+  ignore themselves with a message when there is no compiler or no `--allow-run`
+  (`deno task test`); `deno task base-test` runs them with both, and
+  `deno task ci` runs it. The map tests (`tests/base_maps_test.js`) use the stub
+  game's progs and need no compiler.
+- **A compiler for CI** is not done. CI would need a Linux FTEQCC fetched like
+  LibreQuake (a release URL and a SHA-256, cached): FTEQCC's site (fteqcc.org)
+  lists `https://fastdl.idtech.space/bin/fteqcc-linux-x86_64-2026-07-13.zip`,
+  which publishes no SHA-256, so one would be computed from a download. The
+  licence is GPL-2.0 (the `LICENSE` file of `fte-team/fteqw`), so it needs a
+  `THIRD_PARTY.md` entry. Until then, `base-test` runs locally only.
 
 ### Maps
 
@@ -263,11 +266,11 @@ for hand-made maps, if the base ever has them.
   core (like `server/data_dir.js`), so tests (Deno), the Vite plugin (Node) and
   the task can all import it. One pure function, sources in and pak bytes out,
   plus thin I/O shims. The pak writer sorts entries and writes no timestamps, so
-  the same sources always give the same bytes.
-- A test pins the built pak's SHA-256 (as the bench checksums are pinned), a
-  second checks its size against the budget, and a third checks that every file,
-  lump and sound the engine and the Quake game module name in tiers 1–3 is in
-  the pak.
+  the same sources (and the same `progs.dat`) always give the same bytes. The
+  pak's own hash is not pinned: `progs.dat` comes from a compiler nobody pins.
+- A test checks the pak's size against the budget, and another checks that every
+  file, lump and sound the engine and the Quake game module name in tiers 1–3 is
+  in the pak.
 
 ### The pak rule
 
@@ -281,7 +284,8 @@ deployed").
   data, and the base is Icaro's own content. Step 9 amends it to: _never commit
   a pak; never deploy one, except Icaro's base pak built by
   `deno task base-build` from `base/`_, with `build.js` allowing exactly that
-  path and checking the SHA-256 the test pins.
+  path. The deployed pak needs a QuakeC compiler in the build (see `progs.dat`
+  above).
 
 The draft's fallbacks for a rule that stayed (loose files with a preload
 manifest, or building the pak in the browser at start) are no longer needed.
@@ -413,10 +417,9 @@ step 7 wires `?base=`.
    text, `quake.rc`, the generated colormap, the `base-build` task in
    `deno.json`, `.gitignore`, `icaro` in `COM_RESERVED_GAMEDIRS`, and the
    modified-check exemption for Icaro's pak in `pak.ts` (a deviation from id's
-   `common.c`, noted in its comment and in the PR body). Tests for determinism
-   (pinned SHA-256), the 2 MiB size budget, contents and the exemption.
-   `THIRD_PARTY.md` (the palette), `AGENTS.md` (Game data, Commands), the lint
-   and check file lists.
+   `common.c`, noted in its comment and in the PR body). Tests for the 2 MiB
+   size budget, contents and the exemption. `THIRD_PARTY.md` (the palette),
+   `AGENTS.md` (Game data, Commands), the lint and check file lists.
 2. **Console and 2D** (about 15 files). The glyph format and `conchars`,
    `conback`, `backtile`, `disc`, `net`, `turtle`, `gfx.wad` writer; a headless
    client boot test on the base (tier 1, and the 2D lumps of tier 2, with no
@@ -433,10 +436,11 @@ step 7 wires `?base=`.
    (its five test importers follow), the room generator, generated textures and
    lightmap, `start` and the second room; tests load both with the stub module's
    progs.
-6. **`progs.dat` and `player.mdl`** (about 10 files). `base/qc/` and the
-   committed `progs.dat` with its reproducibility check (the route decided on
-   2026-12-03). The model generator; a test that starts `start` with the Quake
-   module, walks, jumps and changes level.
+6. **`progs.dat` and `player.mdl`** (about 10 files). `base/qc/`, compiled at
+   build time by a compiler at hand with no committed binary (the route decided
+   on 2026-12-03), packed by `base-build`; the exemption by marker file instead
+   of the pinned hash. The model generator; a test that starts `start` with the
+   Quake module, walks, jumps and changes level.
 7. **Wiring** (about 12 files). `?base=icaro` (`url_config.ts`), the Vite
    plugin's in-memory build, `server/game_data.js` and `TD_MountBase`,
    `headless_init`'s `opts.base` path, `docs/librequake-content.md` and
@@ -444,9 +448,9 @@ step 7 wires `?base=`.
 8. **Tests onto the base** (two or three PRs of up to 20 files). The candidates
    above, one group at a time.
 9. **Shipping** (about 8 files). The first public deployment of the pak:
-   `client-build` and `build.js` (allowing exactly the base pak, SHA-256
-   checked), `sw.js`, the desktop host's resources, AGENTS.md's pak rule amended
-   (the ban on committing paks stays) and `THIRD_PARTY.md`.
+   `client-build` and `build.js` (allowing exactly the base pak, by its path),
+   `sw.js`, the desktop host's resources, AGENTS.md's pak rule amended (the ban
+   on committing paks stays) and `THIRD_PARTY.md`.
 10. **Smoke** (about 4 files). The base-only run in `tools/browser/smoke.js`.
 11. **Intro `-basedir` setting** (about 6 files). A basedir choice on the intro
     page (`intro.ts`, `main.js`, `url_config.ts`), checked against the known

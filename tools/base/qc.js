@@ -1,11 +1,10 @@
-// Compiles base/qc/ into progs.dat with FTEQCC (docs/base-content.md, step 6;
-// web-only tooling). The compiler is not in the repository and CI never
-// fetches it: tests/base_qc_test.js and `deno task base-qc` look for it in
-// $FTEQCC, else <data folder>/fteqcc, and refuse any binary whose SHA-256 is
-// not QC_COMPILER_SHA256, because a different build may emit different bytes.
-// base/qc/README.md says where it came from and how to regenerate progs.dat.
+// Compiles base/qc/ into progs.dat (docs/base-content.md, step 6; web-only
+// tooling). No compiled file is committed: `deno task base-build` and the tests
+// that need the game's progs compile the QuakeC each time, with whatever QuakeC
+// compiler is at hand: $FTEQCC, else <data folder>/fteqcc. Nothing pins the
+// compiler's version; base/qc/README.md says which one the QuakeC was written
+// with.
 
-import { createHash } from "node:crypto";
 import {
   chmodSync,
   copyFileSync,
@@ -13,20 +12,10 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
-  writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-
-/** FTEQCC's own version line, "FTEQCC: Mar 28 2022" */
-export const QC_COMPILER_VERSION = "Mar 28 2022";
-
-/**
- * SHA-256 of the macOS arm64 FTEQCC binary that built the committed
- * progs.dat. Other builds (Linux, Windows, other dates) are untested.
- */
-export const QC_COMPILER_SHA256 =
-  "511c47a6ba37ac30aa9b252c2df6afe9589a75ed2a568fa949c7e15255e1aa80";
+import { DataDir_Get } from "../../server/data_dir.js";
 
 /**
  * The command line, run inside a folder holding progs.src and the .qc files:
@@ -39,27 +28,14 @@ export const QC_SOURCE_DIR = fileURLToPath(
   new URL("../../base/qc", import.meta.url),
 );
 
-/** The committed binary, base/progs.dat */
-export const QC_PROGS_PATH = fileURLToPath(
-  new URL("../../base/progs.dat", import.meta.url),
-);
-
-function sha256(bytes) {
-  return createHash("sha256").update(bytes).digest("hex");
-}
-
 /**
- * dataDir: the data folder (server/data_dir.js), with its trailing slash.
- * Returns the path of the compiler to use, or null when there is none.
+ * env: the value of $FTEQCC (or undefined); dataDir: the data folder
+ * (server/data_dir.js), with its trailing slash. Returns the path of the
+ * compiler to use, or null when there is none.
  */
 export function Qc_FindCompiler(env, dataDir) {
   const path = env !== undefined && env !== "" ? env : dataDir + "fteqcc";
   return existsSync(path) ? path : null;
-}
-
-/** SHA-256 of the file at path */
-export function Qc_FileHash(path) {
-  return sha256(readFileSync(path));
 }
 
 /**
@@ -77,22 +53,35 @@ export function Qc_Compile(compilerPath) {
       if (/\.(qc|src)$/.test(entry.name) === false) continue;
       copyFileSync(join(QC_SOURCE_DIR, entry.name), join(src, entry.name));
     }
-    // no environment: the compiler needs none, and reading all of it would
-    // need --allow-env
     // a downloaded compiler may not be executable: run a copy that is
     const exe = join(src, "fteqcc");
     copyFileSync(compilerPath, exe);
     chmodSync(exe, 0o755);
-    const run = new Deno.Command(exe, {
-      args: QC_COMPILER_ARGS,
-      cwd: src,
-      clearEnv: true,
-    }).outputSync();
+    // no environment: the compiler needs none, and reading all of it would
+    // need --allow-env
+    // macOS assesses a fresh copy of a quarantined binary (one downloaded by a
+    // browser) the first time it runs, and under load that can take seconds
+    // and end in a kill (status 137); `deno test` also compiles from several
+    // files at once. Try three times before failing; running the compiler once
+    // by hand (or clearing its quarantine flag yourself) avoids it
     const decoder = new TextDecoder();
-    const log = decoder.decode(run.stdout) + decoder.decode(run.stderr);
     const out = join(src, "progs.dat");
-    if (run.code !== 0 || existsSync(out) === false) {
-      throw new Error("FTEQCC failed (status " + run.code + "):\n" + log);
+    let log = "";
+    for (let attempt = 0; attempt < 3; attempt++) {
+      let run = null;
+      try {
+        run = new Deno.Command(exe, {
+          args: QC_COMPILER_ARGS,
+          cwd: src,
+          clearEnv: true,
+        }).outputSync();
+        log = decoder.decode(run.stdout) + decoder.decode(run.stderr);
+        if (run.code === 0 && existsSync(out)) break;
+        log = "status " + run.code + "\n" + log;
+      } catch (e) {
+        log = String(e);
+      }
+      if (attempt === 2) throw new Error("FTEQCC failed: " + log);
     }
     return { bytes: new Uint8Array(readFileSync(out)), log };
   } finally {
@@ -100,7 +89,30 @@ export function Qc_Compile(compilerPath) {
   }
 }
 
-/** Writes bytes to base/progs.dat */
-export function Qc_WriteProgs(bytes) {
-  writeFileSync(QC_PROGS_PATH, bytes);
+/** What to tell someone who has no compiler */
+export function Qc_MissingMessage() {
+  return "no QuakeC compiler: set $FTEQCC or put one at " + DataDir_Get() +
+    "fteqcc (base/qc/README.md)";
+}
+
+/**
+ * For the tests that need the game's progs: compiles base/qc/ and returns
+ * { bytes }, or { skipped } with the reason when this run can't (no --allow-run
+ * or --allow-env=FTEQCC, as `deno task test` has, or no compiler). A test file
+ * logs the reason and ignores its tests.
+ */
+export function Qc_ProgsForTest() {
+  const granted = (desc) =>
+    Deno.permissions.querySync(desc).state === "granted";
+  if (granted({ name: "run" }) === false) {
+    return {
+      skipped: "no permission to run a compiler (deno task base-test has it)",
+    };
+  }
+  const env = granted({ name: "env", variable: "FTEQCC" }) ?
+    Deno.env.get("FTEQCC") :
+    undefined;
+  const path = Qc_FindCompiler(env, DataDir_Get());
+  if (path === null) return { skipped: Qc_MissingMessage() };
+  return { bytes: Qc_Compile(path).bytes };
 }

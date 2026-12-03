@@ -17,13 +17,17 @@ the system globals and fields, because the engine reads them by offset
 
 ## The compiler
 
-`progs.dat` is built with FTEQCC and committed; the compiler is not in the
-repository and nothing fetches it.
+`progs.dat` is compiled from this folder every time the base pak is built
+(`deno task base-build`) and by the tests that need it; no compiled file is
+committed. `tools/base/qc.js` runs whatever QuakeC compiler is at hand:
+`$FTEQCC`, else `<data folder>/fteqcc` (`~/.quake/fteqcc`). Nothing pins its
+version or checks its hash, so the pak's bytes depend on the compiler.
 
-- **Version**: `FTEQCC: Mar 28 2022` (its own banner)
-- **Binary**: the macOS universal build in the maintainer's data folder,
-  `~/.quake/fteqcc` (not executable as found; the tools run a copy that is),
-  SHA-256 `511c47a6ba37ac30aa9b252c2df6afe9589a75ed2a568fa949c7e15255e1aa80`
+- **Written with**: `FTEQCC: Mar 28 2022` (its own banner), the macOS universal
+  build in the maintainer's data folder. It is not executable as found; the
+  tools run a copy that is. If it carries macOS's quarantine flag (a browser
+  download), a fresh copy's first run can be slow or killed (status 137); the
+  tools retry, and running the compiler once by hand settles it.
 - **Command line**, run inside a folder holding `progs.src` and the `.qc` files:
 
   ```
@@ -31,30 +35,22 @@ repository and nothing fetches it.
   ```
 
   `-Tid` writes id's format (version 6, the CRC the Quake module wants); `-O1`
-  is the optimisation level. The output is the same from any folder.
+  is the optimisation level.
 - FTEQCC writes `progs.lno` and other files beside the sources, so
   `tools/base/qc.js` compiles in a temporary copy and never in `base/qc/`.
 - Licence: FTEQCC is GPL-2.0 (the `LICENSE` file of `fte-team/fteqw`). No part
   of it is in the repository, so `THIRD_PARTY.md` has no entry for it. FTEQCC's
   site (fteqcc.org) offers a Linux x86_64 build,
   `https://fastdl.idtech.space/bin/fteqcc-linux-x86_64-2026-07-13.zip`, with no
-  published SHA-256; it is not the build above, and its output was not compared.
+  published SHA-256; the QuakeC was not compiled with it.
 
-The compiler's SHA-256 is pinned in `tools/base/qc.js` (`QC_COMPILER_SHA256`):
-`deno task base-qc` and the recompile test refuse a different binary, because
-another build may emit different bytes.
-
-## Changing the QuakeC
+## Building and testing
 
 ```bash
-FTEQCC=/path/to/fteqcc deno task base-qc    # rewrites base/progs.dat
-deno task base-build                         # prints the new pak's size and SHA-256
+deno task base-build                         # compiles base/qc/, writes the pak
+FTEQCC=/path/to/fteqcc deno task base-test   # compiles it and plays map start
 ```
 
-Then update `BASE_PAK_SIZE` and `BASE_PAK_SHA256` in `src/core/pak.ts` (the pak
-carries `progs.dat`, so its hash changes), and run `deno task base-qc-test`,
-which recompiles `base/qc/` and compares the bytes with the committed
-`progs.dat`. Without `$FTEQCC` the tools look for `<data folder>/fteqcc`
-(`~/.quake/fteqcc`). `tests/base_qc_test.js` also loads the committed file
-through the engine's loader without a compiler, so `deno task test` checks the
-CRC and the system offsets everywhere.
+Without a compiler `base-build` fails with a message, and `base-test` (and
+`deno task test`, which has no `--allow-run`) ignores the tests that need one,
+printing a `SKIPPED` line.

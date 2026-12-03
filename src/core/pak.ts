@@ -8,7 +8,6 @@ import { STORAGE_RegisterPort } from "../platform/storage_port.ts";
 import { Con_Printf } from "./com_args.ts";
 import { CRC_Init, CRC_ProcessByte } from "./crc.ts";
 import { com_args_state } from "./com_args_state.ts";
-import { SHA256_Hex } from "./sha256.ts";
 
 const MAX_FILES_IN_PACK = 2048;
 
@@ -35,16 +34,14 @@ const PAK0_COUNT = 339;
 const PAK0_CRC = 32981;
 
 /**
- * Not in id's common.c. Icaro's own base pak (docs/base-content.md), built by
- * `deno task base-build` from base/: its size and SHA-256, pinned here and by
- * tests/base_build_test.js, which fails when the sources change and these
- * don't. COM_LoadPackFile recognises the pak by this content, never by its
- * name or path, so a renamed third-party pak can't claim it. Whoever changes
- * base/ updates both values.
+ * Not in id's common.c. The file that marks a pak as Icaro's own base pak
+ * (docs/base-content.md), which `deno task base-build` puts in it
+ * (BASE_PAK_MARKER in tools/base/build.js, which tests/base_build_test.js
+ * checks against this). COM_LoadPackDirectory exempts a pak that holds it from
+ * com_modified. It is a marker, not a check: any pak that holds the file is
+ * exempt.
  */
-export const BASE_PAK_SIZE = 824930;
-export const BASE_PAK_SHA256 =
-  "4f630863c68e501740822196ab91b01c3b9472b53f7a3313bc6c14990e4ec6bc";
+export const BASE_PAK_MARKER = "icaro-base.txt";
 
 class packfile_t {
   declare name: string;
@@ -147,15 +144,9 @@ export function COM_LoadPackFile(
   const dirofs = view.getInt32(4, true);
   const dirlen = view.getInt32(8, true);
 
-  // Hashing a pak that can't be Icaro's would cost every load, so the size
-  // goes first. A lazily opened pak (COM_OpenLazyPack) is never exempt.
-  const own = buffer.byteLength === BASE_PAK_SIZE &&
-    SHA256_Hex(new Uint8Array(buffer)) === BASE_PAK_SHA256;
-
   const pack = COM_LoadPackDirectory(
     filename,
     new Uint8Array(buffer, dirofs, dirlen),
-    own,
   );
   pack.data = buffer;
   return pack;
@@ -170,7 +161,6 @@ export function COM_LoadPackFile(
 function COM_LoadPackDirectory(
   filename: string,
   dir: Uint8Array,
-  own = false,
 ): pack_t {
   const dirlen = dir.byteLength;
   const view = new DataView(dir.buffer, dir.byteOffset, dirlen);
@@ -179,26 +169,6 @@ function COM_LoadPackDirectory(
 
   if (numpackfiles > MAX_FILES_IN_PACK) {
     Sys_Error(filename + " has too many files (" + numpackfiles + ")");
-  }
-
-  // Deliberate deviation from id's common.c, which sets com_modified for any
-  // pak but id's own pak0 (so COM_CheckRegistered then demands pop.lmp).
-  // Icaro's own base pak (BASE_PAK_SHA256, recognised by its content) is not
-  // a modified game: it ships no pop.lmp and `registered` stays 0. Any other
-  // pak is still checked as before, whatever it is named.
-  if (own === false) {
-    if (numpackfiles !== PAK0_COUNT) {
-      com_args_state.com_modified = true; // not the original file
-    }
-
-    // crc the directory to check for modifications
-    let crc = CRC_Init();
-    for (let i = 0; i < dirlen; i++) {
-      crc = CRC_ProcessByte(crc, dir[i]);
-    }
-    if (crc !== PAK0_CRC) {
-      com_args_state.com_modified = true;
-    }
   }
 
   const pack = new pack_t();
@@ -221,6 +191,26 @@ function COM_LoadPackDirectory(
     file.filelen = view.getInt32(entryOffset + 60, true);
 
     pack.files.push(file);
+  }
+
+  // Deliberate deviation from id's common.c, which sets com_modified for any
+  // pak but id's own pak0 (so COM_CheckRegistered then demands pop.lmp).
+  // Icaro's own base pak (the file BASE_PAK_MARKER in it) is not a modified
+  // game: it ships no pop.lmp and `registered` stays 0. Any other pak is still
+  // checked as before, whatever it is named.
+  if (pack.files.some((f) => f.name === BASE_PAK_MARKER) === false) {
+    if (numpackfiles !== PAK0_COUNT) {
+      com_args_state.com_modified = true; // not the original file
+    }
+
+    // crc the directory to check for modifications
+    let crc = CRC_Init();
+    for (let i = 0; i < dirlen; i++) {
+      crc = CRC_ProcessByte(crc, dir[i]);
+    }
+    if (crc !== PAK0_CRC) {
+      com_args_state.com_modified = true;
+    }
   }
 
   Con_Printf("Added packfile " + filename + " (" + numpackfiles + " files)\n");

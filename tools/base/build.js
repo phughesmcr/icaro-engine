@@ -40,17 +40,22 @@ export const BASE_PAK_BUDGET = 2 * 1024 * 1024;
 export const BASE_COPIED_FILES = [
   "gfx/palette.lmp",
   "quake.rc",
-  "progs.dat",
   "docs/librequake-copying",
 ];
 
 /**
- * base/qc/ holds the QuakeC that progs.dat is compiled from, its README and
- * the compiler's pins. None of it goes in the pak (the repository is its
- * source); tools/base/qc.js compiles it, and tests/base_qc_test.js checks
- * that progs.dat is its output.
+ * base/qc/ holds the QuakeC that progs.dat is compiled from, and its README.
+ * None of it goes in the pak (the repository is its source): tools/base/qc.js
+ * compiles it, and the compiled progs.dat is Base_Build's second argument.
  */
 export const BASE_QC_PREFIX = "qc/";
+
+/**
+ * The file that marks the pak as Icaro's own, which src/core/pak.ts exempts
+ * from com_modified (BASE_PAK_MARKER there, which tests/base_build_test.js
+ * checks against this).
+ */
+export const BASE_PAK_MARKER = "icaro-base.txt";
 
 /**
  * The sources a generator reads, which are not in the pak themselves: the
@@ -66,12 +71,15 @@ export const BASE_GENERATOR_SOURCES = [
  * sources: a Map from path under base/ (forward slashes) to Uint8Array.
  * Returns the pak's bytes: BASE_COPIED_FILES as they are, gfx/colormap.lmp
  * generated from the palette, progs/player.mdl (PlayerMdl_Build), the 2D art
- * (Gfx_Build): gfx.wad and the loose gfx/*.lmp files, the sounds (Sound_Build): one sound/<name>.wav for each
- * base/sound/<name>.json, and the maps (Map_Build): one maps/<name>.bsp for each
- * base/maps/<name>.json. Throws when a source is missing or unexpected, or the
- * pak is over BASE_PAK_BUDGET.
+ * (Gfx_Build): gfx.wad and the loose gfx/*.lmp files, the sounds
+ * (Sound_Build): one sound/<name>.wav for each base/sound/<name>.json, the
+ * maps (Map_Build): one maps/<name>.bsp for each base/maps/<name>.json, and
+ * BASE_PAK_MARKER. progs: the compiled QuakeC (tools/base/qc.js) as a
+ * Uint8Array, packed as progs.dat; null leaves it out, which the art, sound and
+ * map tests do. Throws when a source is missing or unexpected, or the pak is
+ * over BASE_PAK_BUDGET.
  */
-export function Base_Build(sources) {
+export function Base_Build(sources, progs = null) {
   for (const name of sources.keys()) {
     if (
       BASE_COPIED_FILES.includes(name) === false &&
@@ -112,6 +120,11 @@ export function Base_Build(sources) {
   for (const lmp of gfx.lmps) entries.push(lmp);
 
   entries.push({ name: PLAYER_MDL_NAME, data: PlayerMdl_Build() });
+  if (progs !== null) entries.push({ name: "progs.dat", data: progs });
+  entries.push({
+    name: BASE_PAK_MARKER,
+    data: new TextEncoder().encode("Icaro's own base pak\n"),
+  });
 
   for (const wav of Sound_Build(sources)) entries.push(wav);
   for (const bsp of Map_Build(sources)) entries.push(bsp);
