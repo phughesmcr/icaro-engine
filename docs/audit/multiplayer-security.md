@@ -84,8 +84,10 @@ deadline included) and S8 notes at `409254d`, and the S1 note since #348 at
   changes the Origin check that the "Anonymous web client" row relies on.
 - #297, #301 and #302 need the Workers redeployed (for #302, the client first or
   with the lobby) and weren't checked on a deployed site.
-- S8 and S9: the service worker caches no pak, and the client build denies every
-  pak, so the shareware SHA-256 pin is gone (#270). The CSP nonce merged (#238).
+- S8 and S9: the shareware SHA-256 pin is gone (#270). Since #488 the service
+  worker caches one pak, Icaro's base built from `base/`, network first; the
+  client build allows exactly that path and denies every other pak. The CSP
+  nonce merged (#238).
 - The URL config design is built in `src/platform/browser/url_config.js` (#276),
   without `?bind.` or the `?cfg=` shorthand; its header gives the departures.
 - Findings that are fully done were cut to one line each at `3ab989a`

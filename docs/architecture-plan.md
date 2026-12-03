@@ -111,13 +111,14 @@ done (see "Phase 5, decided"). Phase 5 is done, checked at `dev` `d92d4b9` (see
 "Phase 5 handover"). Phase 6 is done apart from a low-end device measurement
 (see "Phase 6, decided 2026-12-02" and its progress list). Phase 7,
 single-player fidelity, is decided (see "Phase 7, decided 2026-12-03"); Waves A
-and B are done, as are 7.8 and 7.11 of Wave C, and 7.14 and 7.15 are under way
-(see "Phase 7 handover"). Local game data lives outside the repository, in one
-data folder every checkout and worktree shares (`$ICARO_DATA`, else `~/.quake/`;
-`server/data_dir.js`), **Done (#436)**: the tests, benchmarks, servers, tools
-and CI read it, `deno task fetch-data` writes LibreQuake to `librequake/` in it,
-the Vite dev and preview servers answer `/static/<game>/...` from it, and
-`deno task worktree-setup` no longer links game data.
+to C are done, as is 7.14 of Wave D, and 7.10 part a, 7.17 and 7.18 are under
+way (see "Phase 7 handover"). Local game data lives outside the repository, in
+one data folder every checkout and worktree shares (`$ICARO_DATA`, else
+`~/.quake/`; `server/data_dir.js`), **Done (#436)**: the tests, benchmarks,
+servers, tools and CI read it, `deno task fetch-data` writes LibreQuake to
+`librequake/` in it, the Vite dev and preview servers answer
+`/static/<game>/...` from it, and `deno task worktree-setup` no longer links
+game data.
 
 ### Phase 3, decided 2026-12-01
 
@@ -691,7 +692,12 @@ Progress:
   WebGPU draws and triangles are at or below base (1347 → 1279 and 4798 → 4676
   draws), WebGL2 GPU time on `lqdm4` falls from 5.3 to 4.5 ms, and the pixels
   hold once. The `build_bench` hashes changed by design. Results and the
-  fidelity check are in `perf-world-batches-2026-12.md`.
+  fidelity check are in `perf-world-batches-2026-12.md`. A map with more than
+  256 lightmap blocks (Arcane Dimensions' `ad_tears` has 297) drew black on
+  WebGPU, because the blocks were one texture array past the default
+  `maxTextureArrayLayers`; since #489 they are split into arrays of at most 256
+  layers, and merged batches are one per (texture array, lightmap array, lit,
+  underwater, fence, map region).
 - **6.7 Done (#451).** Each world and water batch draws a run of neighbouring
   visible surfaces as one call (`R_MergeBatchDraws`, `gl_world_batch.ts`), and
   the batches' surfaces are in leaf order so the PVS shows runs. WebGPU draws a
@@ -789,7 +795,7 @@ in #480).
 - 7.17 (added 2026-12-03, after 7.3 measured its cost) waits for 7.12:
   `gl_rsurf.ts`.
 - 7.18 (added 2026-12-03, after 7.13) follows 7.15: both change `host.ts`.
-- 7.14 and 7.15 started on 2026-12-03.
+- 7.14 (#485) and 7.15 (#483) merged on 2026-12-03.
 
 Base content step 8 (`base-content.md`) and the intro design's steps
 (`intro-design-2026-12.md`, which replace base steps 9 to 11) run alongside; a
@@ -876,17 +882,31 @@ Progress:
   the loopback client's datagram and `sv.datagram` hold a big map's frame;
   network clients keep `DATAGRAM_MTU` (1400) and their drivers' limits. The
   loopback queue takes one datagram of the full size.
+- **7.14 Done (#485).** CD tracks and the `music` command also play from a game
+  directory's paks, in QuakeSpasm `bgmusic.c`'s order (game directory, then
+  extension, a pak before the loose file). Tracks 100 to 255 play, and a lazily
+  opened pak's `music/` entries are read when they play instead of at load.
+- **7.15 Done (#483).** `setpos`, `viewpos` (QuakeSpasm), `condump`, `bindlist`
+  (QuakeSpasm) and `writeconfig` (Ironwail) exist. `writeconfig <name>` and
+  `condump` write user files into the settings store, where saves are, not into
+  a data folder, and `exec` runs a written `.cfg`. The store is shared by every
+  game directory (7.18).
 
 ### Phase 7 handover, 2026-12-03
 
 For a coordinating session that takes over. Wave A is merged: 7.1 (#464), 7.2
 (#469), 7.3 (#471), 7.4 (#466), 7.5 (#467) and 7.9 (#468). Wave B is merged: 7.6
-(#476), 7.7 (#474), 7.12 (#473), 7.13 (#480) and 7.16 (#475). Of Wave C, 7.8
-(#479) and 7.11 (#477) are merged. 7.15 (Wave C; #483 open) and 7.14 (Wave D)
-are in progress, as are base content step 8 (#484 open) and intro design step 1.
-The intro design's steps (`intro-design-2026-12.md`) now replace base content
-steps 9 to 11. 7.17 no longer waits for anything (7.12 is in); 7.18 follows
-7.15; 7.10 is the rest of Wave D.
+(#476), 7.7 (#474), 7.12 (#473), 7.13 (#480) and 7.16 (#475). Wave C is merged:
+7.8 (#479), 7.11 (#477) and 7.15 (#483). 7.14 (#485, Wave D) is merged too. Base
+content step 8 is partly done (#484, #487; the tests left for later are listed
+in `base-content.md`). Intro design step 1 is merged (#488), and so is the split
+of the world's lightmap array at 256 layers (#489). The intro design's steps
+(`intro-design-2026-12.md`) now replace base content steps 9 to 11.
+
+In flight: 7.10 part a (moving the shared builtins), 7.17 (GPU lightstyles),
+7.18 (a config per game directory) and intro design step 2 (the base-only smoke
+run). Intro design step 3 (the engine pak) waits for 7.18, because both edit
+`menu.ts`.
 
 How the steps are run:
 
@@ -918,6 +938,13 @@ know); 7.8's rough edges (#479: row height on small phones, the touch Back
 button over the counter, the Mods note under a mission pack); and a default key
 for `+zoom`, which has none (#476: Ironwail's F11 is the browser's fullscreen
 key).
+
+Found since, not yet steps: the frame-time cost of the extra batches on big maps
+is not measured, and larger lightmap blocks are being weighed in 7.17 (#489);
+without the service worker, the base pak is fetched whole and uncompressed (825
+kB), because `pak.ts` wasn't changed in #488, and the progress bar doesn't
+follow a compressed download; and `sw.js` and the Game data panel keep only
+loose `.ogg` and `.mp3` tracks, not music in paks (#485).
 
 ## Target (2026-11, superseded)
 

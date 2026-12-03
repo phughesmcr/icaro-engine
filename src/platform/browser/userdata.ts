@@ -49,9 +49,8 @@ const Cmd_AddCommand = (name: string, fn: () => void) =>
 const Key_WriteBindings = () => storage_port.keyWriteBindings();
 const Cvar_WriteVariables = () => storage_port.cvarWriteVariables();
 
-// localStorage keys of host_cmd.ts (saves) and host.ts (config)
+// localStorage keys of host_cmd.ts (saves)
 const SAVE_STORAGE_PREFIX = "quake_save_";
-const CONFIG_STORAGE_KEY = "quake_config";
 const SAVEGAME_VERSION = "5"; // host_cmd.ts
 
 const OPFS_DIR = "icaro-userdata";
@@ -770,7 +769,7 @@ async function UD_Fill(body: HTMLElement, status: HTMLElement): Promise<void> {
   UD_Button("Export config.cfg", body, async () => {
     // what Host_WriteConfiguration keeps (host.ts)
     const text = Key_WriteBindings() + Cvar_WriteVariables();
-    Storage_SetSetting(CONFIG_STORAGE_KEY, text);
+    Storage_SetSetting(storage_port.configKey(), text);
     status.textContent = "config.cfg " + await UD_Export("config.cfg", text);
   });
 
