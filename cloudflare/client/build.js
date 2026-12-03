@@ -474,10 +474,15 @@ async function main() {
   if (trackerWorkletAssets.length === 0) {
     fail("vite did not emit bgm_tracker_worklet asset");
   }
+  // the underwater sound filter, so it also works offline
+  const waterfxWorkletAssets = viteFiles.filter((path) =>
+    /^assets\/snd_waterfx_worklet-.*\.js$/.test(path)
+  );
   const precacheAssets = [
     ...indexAssets,
     ...hostTickAssets,
     ...trackerWorkletAssets,
+    ...waterfxWorkletAssets,
   ];
   const buildId = (await Client_Sha256(
     new TextEncoder().encode(page + "\n" + viteFiles.join("\n")),

@@ -110,7 +110,8 @@ export const cl_listener: SoundListener = {
     return cl.viewentity;
   },
   get worldmodel() {
-    return cl.worldmodel;
+    // C: S_UpdateAmbientSounds does nothing unless cls.state == ca_connected
+    return cls.state === ca_connected ? cl.worldmodel : null;
   },
   get frametime() {
     return host_timing.host_frametime;

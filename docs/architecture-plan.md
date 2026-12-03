@@ -356,7 +356,8 @@ Decisions:
 - **Rename PRs exceed the 20-file limit** through their importers. The limit
   applies to the files renamed, at most about 20 per PR.
 - Workers and worklets loaded by URL (`host_tick_worker.js`,
-  `bgm_tracker_worklet.js`) stay `.js` unless the build is shown to handle them.
+  `bgm_tracker_worklet.js`, `snd_waterfx_worklet.js`) stay `.js` unless the
+  build is shown to handle them.
 - Every phase 3 rule applies to the typing steps: hot paths read plain fields,
   the timing gate, unchanged checksums and the C reference names.
 
