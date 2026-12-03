@@ -12,7 +12,7 @@ const upload = await import("../src/render/gl_model_upload.ts");
 const { Image_FindExternal } = await import("../src/core/image.ts");
 const { COM_AddPack } = await import("../src/core/pak.ts");
 const { vid } = await import("../src/platform/browser/vid.ts");
-const { writeMap, smallMap } = await import("./synthetic_bsp.js");
+const { writeMap, smallMap } = await import("../tools/base/synthetic_bsp.js");
 const { TR_BindClient } = await import("./render_bind.js");
 TR_BindClient();
 
