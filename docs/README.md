@@ -70,8 +70,8 @@ numbers quoted with them weren't rechecked, except where a doc says so.
   paths. A snapshot; Phase 6's steps are in `architecture-plan.md`.
 - `perf-device-2026-12.md`: step 6.D's pass on a real phone (Galaxy S25 Ultra):
   frame, GPU and load times, heap, draws, five minutes of thermals, the
-  `vid_dynres` estimate fault and which Phase 6 estimates now have device
-  numbers. A snapshot.
+  `vid_dynres` estimate fault (since fixed, #456) and which Phase 6 estimates
+  now have device numbers. A snapshot.
 - `perf-memory-load-2026-12.md`: step 6.8's heap snapshot of `lq_e1m1` (what
   holds the JS heap and the native memory), the load-phase timeline at 4× and
   its `icaro:*` marks, the two fixes (alias vertices as typed arrays, a lazy nav
