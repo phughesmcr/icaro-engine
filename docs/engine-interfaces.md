@@ -1234,10 +1234,11 @@ row):
 **The stub game** (`tests/stub_game_test.js`) is Phase 4's acceptance test. It
 boots a dedicated server the way `server/game_server.js`'s `Host_Init_Server`
 does, minus the network and with no `ClientHost`, from a stub `GameModule` and
-no `src/games/` code. It loads a LibreQuake map with a `progs.dat` it builds in
-memory (core's field layout, empty entry points, a `StartFrame` that counts
-frames) and runs frames. A second test walks its import graph and fails if it
-reaches `src/games/`. Its module:
+no `src/games/` code. It loads the `start` map of Icaro's base
+(`docs/base-content.md`) with a `progs.dat` it builds in memory (core's field
+layout, empty entry points, a `StartFrame` that counts frames) and runs frames.
+A second test walks its import graph and fails if it reaches `src/games/`. Its
+module:
 
 ```js
 const stubGame = {
