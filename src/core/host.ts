@@ -311,13 +311,18 @@ export function Host_FindMaxClients() {
 
 // Startup configs
 
-/** Web-only: WASD, space, mouse and always run, over the base's default.cfg */
+/**
+ * Web-only: WASD, space, mouse, zoom and always run, over the base's
+ * default.cfg. Deviation: z holds Ironwail's +zoom; Ironwail's and id's
+ * F11 zoom bind is the browser's fullscreen key.
+ */
 const WEB_DEFAULTS = "bind w +forward\n" +
   "bind s +back\n" +
   "bind a +moveleft\n" +
   "bind d +moveright\n" +
   "bind SPACE +jump\n" +
   "bind MOUSE1 +attack\n" +
+  "bind z +zoom\n" +
   "cl_forwardspeed 400\n" +
   "cl_backspeed 400\n";
 
