@@ -316,8 +316,9 @@ checked against their `COM_InitFilesystem`; it is open question 4, for later.
 ### Size budget
 
 2 MiB for the uncompressed pak, enforced by the size test (Decisions). The
-estimate below, from the formats above (the 2D art is built, the rest is not),
-leaves room under it for better art and sounds than the minimum. Estimate:
+estimate below, from the formats above (the 2D art, sounds and maps are built;
+`progs.dat` is not), leaves room under it for better art and sounds than the
+minimum. Estimate:
 
 | Part                                                | Estimate       |
 | --------------------------------------------------- | -------------- |

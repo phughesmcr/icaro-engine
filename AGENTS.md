@@ -52,7 +52,10 @@ QuakeWorld-style client prediction.
   otherwise). The art is generated: `base/fonts/small.glyphs` holds Icaro's own
   8x8 glyphs as `#`/`.` text bitmaps (`tools/base/glyphs.js`), and
   `tools/base/gfx.js` builds `gfx.wad` (with the HUD lumps) and the loose
-  `gfx/*.lmp` pics (conback, menus, screens, help pages) from them. Its
+  `gfx/*.lmp` pics (conback, menus, screens, help pages) from them. The maps are
+  JSON descriptions in `base/maps/` that `tools/base/room.js` builds into closed
+  BSP29 rooms through `tools/base/synthetic_bsp.js` (the lump writer that
+  `tests/{bsp2,bspx,lit,lit_water,external_textures}_test.js` also use). Its
   generators use only `+ - * /`, comparisons and integer hashing (no `sin`,
   `pow`, `sqrt`; see `raster.js`), so the pinned hash holds on every platform.
 - `tools/`: offline helpers and `tools/bench/` headless Deno benchmarks (only

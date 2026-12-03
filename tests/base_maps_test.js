@@ -81,6 +81,7 @@ import {
 import { qcvm } from "../src/core/progs_state.ts";
 import { host_state, host_timing } from "../src/core/host_state.ts";
 import * as bspfile from "../src/core/bspfile.ts";
+import { SURF_PLANEBACK } from "../src/core/mod_types.ts";
 import { Base_Build } from "../tools/base/build.js";
 import { BASE_MAP_NAMES, Map_Describe } from "../tools/base/map.js";
 import {
@@ -564,6 +565,38 @@ for (const name of ["start", "next"]) {
       w.lightdata.every((v) => v >= desc.light[0] && v <= desc.light[1]),
       "lightmap range",
     );
+
+    // every face is wound clockwise seen from its front (Quake's order), and
+    // the room is on its front: its normal is the plane's, negated for a
+    // back-facing plane (SURF_PLANEBACK), and the centre is on that side
+    const centre = [W / 2, D / 2, H / 2];
+    for (const [i, s] of w.surfaces.entries()) {
+      const sign = (s.flags & SURF_PLANEBACK) !== 0 ? -1 : 1;
+      const n = s.plane.normal;
+      let side = 0;
+      for (let k = 0; k < 3; k++) side += centre[k] * n[k];
+      assert(
+        (side - s.plane.dist) * sign > 0,
+        "face " + i + " does not face the room",
+      );
+      const pts = [];
+      for (let k = 0; k < s.numedges; k++) {
+        const e = w.surfedges[s.firstedge + k];
+        const v = e >= 0 ? w.edges[e].v[0] : w.edges[-e].v[1];
+        pts.push(w.vertexes[v].position);
+      }
+      const area = [0, 0, 0]; // Newell's sum: counter-clockwise is positive
+      for (let k = 0; k < pts.length; k++) {
+        const a = pts[k];
+        const b = pts[(k + 1) % pts.length];
+        area[0] += (a[1] - b[1]) * (a[2] + b[2]);
+        area[1] += (a[2] - b[2]) * (a[0] + b[0]);
+        area[2] += (a[0] - b[0]) * (a[1] + b[1]);
+      }
+      let dot = 0;
+      for (let k = 0; k < 3; k++) dot += area[k] * n[k] * sign;
+      assert(dot < 0, "face " + i + " is not wound clockwise from its front");
+    }
 
     // two textures, 64x64, four mip levels each, none a special one
     assertEqual(w.numtextures, 2, "textures");
