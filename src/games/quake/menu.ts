@@ -3998,6 +3998,9 @@ function M_Maps_Init() {
     // a name that would not survive `map "<name>"` is left out
     // deno-lint-ignore no-control-regex
     .filter((map) => !/["\x00-\x1f]/.test(map.name))
+    // Deviation: id1's b_*.bsp are item boxes, not levels. Ironwail lists the
+    // ones over 32k, which LibreQuake's are
+    .filter((map) => !map.base || !map.name.toLowerCase().startsWith("b_"))
     .map((map) => ({ ...map, type: M_MapType(map.name, map.base) }))
     .sort((a, b) => a.type - b.type); // stable: COM_ListMaps sorts by name
 
@@ -4140,8 +4143,8 @@ function M_Mods_Init() {
   if (!others) {
     M_ListMenu_AddDecoration(modsmenu, "");
     M_ListMenu_AddDecoration(modsmenu, "No other mods found.");
-    M_ListMenu_AddDecoration(modsmenu, "Add one under Game data on the");
-    M_ListMenu_AddDecoration(modsmenu, "start page, or open the game with");
+    M_ListMenu_AddDecoration(modsmenu, "Add a mission pack in Options,");
+    M_ListMenu_AddDecoration(modsmenu, "Game data, or open the game with");
     M_ListMenu_AddDecoration(modsmenu, "?game=<directory> in its address.");
   }
   const refusal = Host_GameSwitchRefusal();

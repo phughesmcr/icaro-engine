@@ -200,7 +200,7 @@ function mount() {
     }
     await Deno.writeFile(
       gamedata + "/id1/pak0.pak",
-      makePak(maps("start", "e1m1", "e1m2", "end", "dm1")),
+      makePak(maps("start", "e1m1", "e1m2", "end", "dm1", "b_bh100")),
     );
     await Deno.writeFile(
       gamedata + "/mymod/pak0.pak",
