@@ -6,18 +6,19 @@
 //
 // "Slower than they should" compares an EMA of the time between rendered
 // frames (on the frame loop's clock, host_timing.realtime, which sums the
-// animation frames' timestamps; a callback that runs late doesn't move it) with the interval host_maxfps and the display's refresh
-// allow: a 72 fps cap on a 60 Hz screen draws every vsync (16.7 ms), on a
+// animation frames' timestamps; a callback that runs late doesn't move it)
+// with the interval host_maxfps and the display's refresh allow: a 72 fps cap on a 60 Hz screen draws every vsync (16.7 ms), on a
 // 90 Hz screen every second one (22.2 ms), and neither is the GPU's fault.
 //
 // The refresh interval is estimated from the mean interval of blocks of
 // frames (DYNRES_BLOCK seconds each), so a late callback followed by an
 // on-time one cancels out. A shorter estimate is only taken once
 // DYNRES_HOLD blocks in a row are all shorter and agree (DYNRES_AGREE), and it
-// is the longest of them: Chrome on Android runs at 120 Hz while touched, and
-// a moment of that, or a mix of both rates, must not make 60 Hz read as slow.
-// Nothing is decided before the first estimate, so a game already GPU-bound by then (the menus and demos normally
-// aren't) isn't seen as slow.
+// is the longest of them: Chrome on Android can run at 120 Hz while touched,
+// and a moment of that, or an uneven mix of both rates, must not make 60 Hz
+// read as slow. Nothing is decided before the first estimate, so a game
+// already GPU-bound by then (the menus and demos normally aren't) isn't seen
+// as slow.
 //
 // On touch-primary devices a refresh faster than 60 Hz is never expected
 // (DYNRES_TOUCH_REFRESH): Chrome on Android switches between 120 and 60 Hz as
@@ -204,8 +205,8 @@ export function DynRes_Expected(maxfps: number, vsync: number): number {
 }
 
 /**
- * One rendered frame at time now (seconds, the frame loop's clock). Returns the new level
- * (an index into DYNRES_STEPS) when it changes, else -1. No refresh interval
+ * One rendered frame at time now (seconds, the frame loop's clock). Returns the
+ * new level (an index into DYNRES_STEPS) when it changes, else -1. No refresh interval
  * shorter than minRefresh is expected (0 = no limit).
  */
 export function DynRes_Sample(
