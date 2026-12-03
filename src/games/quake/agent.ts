@@ -861,21 +861,36 @@ async function Agent_StepNow(
 // NAVIGATION AND MACROS
 
 let nav_graph: NavGraph | null = null; // src/nav.ts walk graph of the current level, or null
+let nav_stale = false; // a level began since the graph was built (or tried)
+let nav_skill = 0; // the skill and mode that level began with
+let nav_deathmatch = false;
 
-// Builds the walk graph for the level just loaded (from Agent_StatEvents'
-// level event, so only games with an agent attached pay for it), with the
-// entity lump filtered for the game's skill and mode as the server did
+// Marks the walk graph stale for the level just loaded (from
+// Agent_StatEvents' level event). Agent_Nav builds it on first use: the
+// build is hundreds of milliseconds of main-thread time (about 1.3 s under
+// the 4x low-end throttle, tools/browser/perf.js) and a game whose agent
+// never walks or maps (`?map=` starts one through Agent_NewGame) never needs
+// it. The entity lump is filtered for the game's skill and mode as the
+// server did, read now, not at first use.
 function Agent_NavBuild() {
   nav_graph = null;
+  nav_stale = true;
+  nav_skill = skill.value | 0;
+  nav_deathmatch = deathmatch.value !== 0;
   goto_avoid.length = 0;
   goto_avoid_links.length = 0;
   goto_base_cost = null;
+}
+
+// Builds the stale walk graph now
+function Agent_NavEnsure() {
+  nav_stale = false;
   const m = cl.worldmodel;
   if (m === null || m.hulls === undefined || m.entities === undefined) return;
   try {
     nav_graph = Nav_Build(m, {
-      skill: skill.value | 0,
-      deathmatch: deathmatch.value !== 0,
+      skill: nav_skill,
+      deathmatch: nav_deathmatch,
     });
   } catch (e) {
     Agent_PushEvent(
@@ -885,9 +900,15 @@ function Agent_NavBuild() {
   }
 }
 
+// The walk graph of the current level, built on first use, or null
+function Agent_Nav(): NavGraph | null {
+  if (nav_stale === true) Agent_NavEnsure();
+  return nav_graph;
+}
+
 // The current level's walk graph (src/nav.ts), or null
 export function Agent_NavGraph(): NavGraph | null {
-  return nav_graph;
+  return Agent_Nav();
 }
 
 export const GOTO_MAX_TICS = 72 * 120;
@@ -1025,8 +1046,9 @@ function Agent_GotoArrived() {
 function Agent_GotoPlan() {
   goto_count = 0;
   goto_k = 0;
-  if (nav_graph === null) return true;
-  const path = Nav_FindPath(nav_graph, goto_me, goto_goal);
+  const graph = Agent_Nav();
+  if (graph === null) return true;
+  const path = Nav_FindPath(graph, goto_me, goto_goal);
   if (path === null) return false;
   const n = path.count;
   if (goto_node.length < n) {
@@ -1063,7 +1085,7 @@ function Agent_GotoPassed(k: number): boolean {
 
 // The graph link into waypoint k (link_to and flags both match), or -1
 function Agent_GotoLink(k: number): number {
-  const g = nav_graph;
+  const g = Agent_Nav();
   if (g === null || k <= 0 || k >= goto_count) return -1;
   const a = goto_node[k - 1], b = goto_node[k];
   for (let l = g.link_start[a]; l < g.link_start[a + 1]; l++) {
@@ -1314,7 +1336,7 @@ async function Agent_GotoNow(
 
   Agent_PlayerOrigin(goto_me);
   goto_from.set(goto_me);
-  if (nav_graph !== null) {
+  if (Agent_Nav() !== null) {
     Agent_GotoAvoidUpdate();
     Agent_GotoApplyAvoid();
   }
@@ -2431,7 +2453,7 @@ function Agent_MapFill(size: number, truth: boolean): number {
   if ((n & 1) === 0) n++;
   const R = (n - 1) / 2;
   const useTruth = truth === true && sv.active === true;
-  const graph = nav_graph;
+  const graph = Agent_Nav();
   const hull0 = world.hulls[0];
 
   map_me[0] = me.origin[0];
