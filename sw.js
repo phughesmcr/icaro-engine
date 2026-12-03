@@ -27,11 +27,11 @@
 //   fetches them after its first paint), not on install. The worker
 //   always asks the network for the whole file, also for a Range request: a
 //   browser sends Accept-Encoding: identity with Range, so a ranged request
-//   (the engine's first, 12 bytes) would bring the pak uncompressed, and the
-//   client Worker answers it with the whole file anyway. Online, that 200
-//   answers the Range request, as HTTP allows, and the engine uses it. Offline,
-//   or after the timeout below, the stored copy answers, a Range request with a
-//   206 cut from it.
+//   would bring the pak uncompressed, and the client Worker answers it with the
+//   whole file anyway. Online, that 200 answers the Range request, as HTTP
+//   allows. The engine asks for these two without Range. Offline, or after the
+//   timeout below, the stored copy answers, a Range request with a 206 cut from
+//   it.
 // - Content-hashed Vite build assets in assets/ (matching
 //   -<hash>.(js|css|wasm)): cache first (immutable). Each deploy writes a new
 //   build id into CACHE_NAME, so stale hashed chunks from older deploys are
