@@ -6,13 +6,14 @@
 //
 // Deviations: lines this port can't run are left out, since each would print
 // an error at every start:
-//   "scr_autoscale" (no such cvar here),
-//   and the F11 zoom_in alias and bind (no togglezoom command here).
+//   "scr_autoscale" (no such cvar here).
 // "contrast 1.2" is left out too: the gamma pass (gl_gamma.ts) covers only
 // the 3D view, where QuakeSpasm's covers the HUD as well, so it would split
 // the two.
 
 export const default_cfg = "unbindall\n" +
+  'alias zoom_in "togglezoom"\n' +
+  'alias zoom_out "togglezoom"\n' +
   "bind ALT +strafe\n" +
   "bind , +moveleft\n" +
   "bind a +moveleft\n" +
@@ -53,6 +54,7 @@ export const default_cfg = "unbindall\n" +
   'bind F6 "echo Quicksaving...; wait; save quick"\n' +
   'bind F9 "echo Quickloading...; wait; load quick"\n' +
   'bind F10 "quit"\n' +
+  "bind F11 zoom_in\n" +
   'bind F12 "screenshot"\n' +
   'bind PRINTSCREEN "screenshot"\n' +
   "bind \\ +mlook\n" +

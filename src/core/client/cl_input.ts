@@ -23,7 +23,12 @@ import {
 } from "./client.ts";
 import { anglemod } from "../mathlib.ts";
 import { V_StartPitchDrift, V_StopPitchDrift } from "./view.ts";
-import { cl_forwardspeed, lookspring, lookstrafe } from "./cl_shared.ts";
+import {
+  cl_forwardspeed,
+  freelook,
+  lookspring,
+  lookstrafe,
+} from "./cl_shared.ts";
 import { cl_state } from "./cl_state.ts";
 import { IN_Move, INPUT_RegisterPort } from "../../platform/input_port.ts";
 import { NET_SendUnreliableMessage } from "../net_main.ts";
@@ -175,7 +180,10 @@ function IN_MLookDown() {
 }
 function IN_MLookUp() {
   KeyUp(in_mlook);
-  if (!(in_mlook.state & 1) && lookspring.value) {
+  // Ironwail: with freelook the mouse still looks, so nothing springs back
+  if (
+    !((in_mlook.state & 1) || freelook.value !== 0) && lookspring.value
+  ) {
     V_StartPitchDrift();
   }
 }
@@ -495,7 +503,8 @@ export function CL_BaseMove(cmd: usercmd_t): void {
  * Here CL_SendCmd is unchanged and samples the sticks and touch joystick
  * itself, so the scratch command's moves are dropped; summing them as
  * Ironwail does would multiply stick speed by the frames per tick. Mouse
- * motion that moves rather than turns (+strafe, lookstrafe, or no +mlook)
+ * motion that moves rather than turns (+strafe, lookstrafe, or no mouse look:
+ * neither +mlook nor freelook)
  * can't be told apart from those, so then nothing turns until the tick:
  * CL_SendCmd gets the whole mouse delta, as in WinQuake, and host.ts gives
  * it the time since the view last turned for keyboard and stick turning.
@@ -508,7 +517,8 @@ export function CL_AccumulateCmd() {
   }
 
   if (
-    (in_strafe.state & 1) || (in_mlook.state & 1) === 0 ||
+    (in_strafe.state & 1) ||
+    ((in_mlook.state & 1) === 0 && freelook.value === 0) ||
     lookstrafe.value !== 0
   ) {
     return false;
@@ -678,10 +688,6 @@ export function CL_InitInput() {
   Cmd_AddCommand("-klook", IN_KLookUp);
   Cmd_AddCommand("+mlook", IN_MLookDown);
   Cmd_AddCommand("-mlook", IN_MLookUp);
-
-  // Enable mouse look by default for the web port
-  // (original Quake required manually binding +mlook)
-  in_mlook.state = 1;
 }
 
 INPUT_RegisterPort({

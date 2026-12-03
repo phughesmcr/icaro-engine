@@ -19,6 +19,7 @@ import {
   in_right,
   in_strafe,
 } from "../src/core/client/cl_input.ts";
+import { freelook } from "../src/core/client/cl_shared.ts";
 import {
   CL_AcknowledgeCommand,
   CL_InitPrediction,
@@ -326,6 +327,7 @@ function turnFor(mlook) {
   const oldYaw = cl.viewangles[1];
   const oldRight = in_right.state;
   const oldMlook = in_mlook.state;
+  const oldFreelook = freelook.value;
   // _Host_NetFrame sends and accumulates commands through the ClientHost
   const unbind = TC_BindClientHost({
     sendCmd: CL_SendCmd,
@@ -336,6 +338,7 @@ function turnFor(mlook) {
     cls.signon = SIGNONS;
     in_right.state = 1;
     in_mlook.state = mlook ? 1 : 0;
+    freelook.value = mlook ? 1 : 0;
     cl.viewangles[1] = 0;
     let turned = 0;
     let elapsed = 0;
@@ -360,6 +363,7 @@ function turnFor(mlook) {
     cl.viewangles[1] = oldYaw;
     in_right.state = oldRight;
     in_mlook.state = oldMlook;
+    freelook.value = oldFreelook;
     unbind();
   }
 }

@@ -236,6 +236,10 @@ export class client_state_t {
   declare mtime: Float64Array;
   declare time: number;
   declare oldtime: number;
+  /** Ironwail: how far +zoom is in, 0 (fov) to 1 (zoom_fov) */
+  declare zoom: number;
+  /** Ironwail: 1 zooming in, -1 out, 0 at rest */
+  declare zoomdir: number;
   declare last_received_message: number;
   declare model_precache: (model_t | null)[];
   declare sound_precache: (sfx_t | null)[];
@@ -309,6 +313,8 @@ export class client_state_t {
     // servertime and oldservertime to generate
     // a lerp point for other data
     this.oldtime = 0; // previous cl.time, time-oldtime is used
+    this.zoom = 0;
+    this.zoomdir = 0;
     // to decay light values and smooth step ups
 
     this.last_received_message = 0; // (realtime) for net trouble icon
