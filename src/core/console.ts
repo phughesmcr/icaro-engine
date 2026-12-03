@@ -164,7 +164,7 @@ export function Con_Clear_f(): void {
 }
 
 /**
- * Web-only: the settings-store key prefix of the text files the player writes
+ * Icaro only: the settings-store key prefix of the text files the player writes
  * from the console, followed by the lowercased file name: condump.txt here and
  * writeconfig's *.cfg (host.ts, which exec reads back). They are kept where
  * saves are: browser storage or the desktop host's settings file. The

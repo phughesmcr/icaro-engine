@@ -82,8 +82,8 @@ cheat, under `noclip`'s rules). `bindlist` lists the key bindings.
 
 `writeconfig [name]` saves bindings and archived cvars: with no name to the
 saved config, else to `<name>.cfg`, which `exec` runs in place of the game's
-file of that name (`default.cfg` excepted). `condump` saves the console text as
-`condump.txt`, and a browser also downloads it. Neither writes into a data
+file of that name (`default.cfg` is refused). `condump` saves the console text
+as `condump.txt`, and a browser also downloads it. Neither writes into a data
 folder: the files are kept where saves are (browser storage, or the desktop
 app's settings file; the headless host keeps them only for its run), shared by
 every game directory.

@@ -270,6 +270,9 @@ Deno.test("guests get no cheats in co-op unless sv_guestcheats is 1", async () =
     assertEqual(v.movetype, sv_phys.MOVETYPE_WALK, "no fly or noclip");
     runAs(guestClient, "give 8");
     assertEqual(v.items, items, "no give");
+    const x = v.origin[0];
+    runAs(guestClient, `setpos ${x + 64} 0 0`);
+    assertEqual(v.origin[0], x, "no setpos");
     assertEqual(
       queued(guestClient).includes("Cheats are for the host only."),
       true,

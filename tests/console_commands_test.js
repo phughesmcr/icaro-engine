@@ -206,14 +206,34 @@ Deno.test("writeconfig saves the config, and exec runs what it wrote", () => {
     run("exec config.cfg");
     assertEqual(keybindings[K_F11], "echo first", "exec of the config");
 
-    // the game's default.cfg is never replaced by a written one
+    // names match in any case
+    run('bind F11 "echo upper"');
+    run("writeconfig CONFIG");
+    run('bind F11 "echo second"');
+    run("exec CONFIG.cfg");
+    assertEqual(keybindings[K_F11], "echo upper", "exec of CONFIG.cfg");
+
+    // a written file runs in place of the game's own (LibreQuake ships this)
     run('bind F11 "echo mine"');
-    run("writeconfig default");
-    run("exec default.cfg");
-    assert(keybindings[K_F11] !== "echo mine", "default.cfg is the game's");
+    run("writeconfig default_fte");
+    run('bind F11 "echo second"');
+    run("exec default_fte.cfg");
+    assertEqual(keybindings[K_F11], "echo mine", "over the game's file");
+
+    // the game's default.cfg is never replaced
+    assertEqual(
+      run("writeconfig default"),
+      "Couldn't write default.cfg.\n",
+      "default.cfg refused",
+    );
+    assertEqual(
+      localStorage.getItem(FILE_PREFIX + "default.cfg"),
+      null,
+      "nothing stored",
+    );
   } finally {
     localStorage.removeItem(FILE_PREFIX + "mykeys.cfg");
-    localStorage.removeItem(FILE_PREFIX + "default.cfg");
+    localStorage.removeItem(FILE_PREFIX + "default_fte.cfg");
     if (saved === null) localStorage.removeItem(CONFIG_KEY);
     else localStorage.setItem(CONFIG_KEY, saved);
     keybindings[K_F11] = binding;
@@ -222,6 +242,7 @@ Deno.test("writeconfig saves the config, and exec runs what it wrote", () => {
 
 Deno.test("a remote stuffcmd can't write a file or move the player", () => {
   const lines = ["writeconfig", "writeconfig evil", "condump"];
+  const saved = localStorage.getItem(CONFIG_KEY);
   try {
     const before = storageSnapshot();
     for (const line of lines) stuffRemote(line);
@@ -229,8 +250,8 @@ Deno.test("a remote stuffcmd can't write a file or move the player", () => {
 
     // the control: the player's own console writes with the same lines
     for (const line of lines) {
-      const was = storageSnapshot();
       localStorage.removeItem(CONFIG_KEY);
+      const was = storageSnapshot();
       Cmd_ExecuteString(line, src_command);
       assert(storageSnapshot() !== was, line + " writes locally");
     }
@@ -242,6 +263,8 @@ Deno.test("a remote stuffcmd can't write a file or move the player", () => {
     for (const name of ["evil.cfg", "condump.txt"]) {
       localStorage.removeItem(FILE_PREFIX + name);
     }
+    if (saved === null) localStorage.removeItem(CONFIG_KEY);
+    else localStorage.setItem(CONFIG_KEY, saved);
     CL_Disconnect();
   }
 });
