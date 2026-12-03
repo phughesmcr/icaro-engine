@@ -2,7 +2,8 @@
 // Serves cloudflare/client/dist/ plus optional read-only -basedir game files
 // and -lqmirror zips with HTTP Range support, strict extension allowlist,
 // path-traversal rejection, realpath symlink containment, and Host/Origin/token
-// validation. Uses node:* modules so it runs natively in both Electron and Deno.
+// validation. Without -lqmirror the two pinned LibreQuake zips are streamed
+// from their GitHub release. Uses node:* modules so it runs natively in both Electron and Deno.
 
 import { open, realpath } from "node:fs/promises";
 import { createServer } from "node:http";
@@ -36,6 +37,14 @@ const CONTENT_TYPES = {
 
 const LQ_PREFIX = "static/librequake/v0.09-beta/";
 
+// The release's zips as GitHub serves them (redirects to release-assets). The
+// page can't read them cross-origin, so the host does; the page still checks
+// their size and SHA-256 (src/platform/browser/librequake.ts LQ_RELEASES).
+// tests/desktop_test.js checks these agree with LQ_RELEASES.
+const LQ_RELEASE_URL =
+  "https://github.com/lavenderdotpet/LibreQuake/releases/download/v0.09-beta/";
+const LQ_RELEASE_FILES = new Set(["full.zip", "lite.zip"]);
+
 /** Whether a relative path under static/ has an allowed Quake game extension. */
 export function Desktop_IsAllowedGameFile(relPath) {
   return GAME_FILE.test(relPath);
@@ -65,6 +74,45 @@ export function Desktop_SafePath(pathname) {
 }
 
 const joinPath = (dir, rel) => dir.replace(/[\\/]+$/, "") + "/" + rel;
+
+/** The release URL of a pinned LibreQuake zip, or null for any other path. */
+export function Desktop_ReleaseURL(path) {
+  if (path.startsWith(LQ_PREFIX) === false) return null;
+  const name = path.slice(LQ_PREFIX.length);
+  return LQ_RELEASE_FILES.has(name) ? LQ_RELEASE_URL + name : null;
+}
+
+/**
+ * Streams a release zip back to the page, passing its Range on so a paused
+ * download resumes. releaseFetch follows GitHub's redirect.
+ */
+async function fetchRelease(url, request, headers, releaseFetch) {
+  const ask = { "accept-encoding": "identity" };
+  const range = request.headers.get("range");
+  if (range !== null) ask.range = range;
+  const out = new Headers(headers);
+  let upstream;
+  try {
+    upstream = await releaseFetch(url, {
+      method: request.method,
+      headers: ask,
+      cache: "no-store",
+    });
+  } catch (e) {
+    console.warn("LibreQuake download failed: " + (e?.message ?? e));
+    return new Response("Bad gateway\n", { status: 502, headers: out });
+  }
+  out.set("content-type", "application/zip");
+  out.set("cache-control", "no-cache");
+  for (const name of ["content-length", "content-range", "accept-ranges"]) {
+    const value = upstream.headers.get(name);
+    if (value !== null) out.set(name, value);
+  }
+  return new Response(upstream.body, {
+    status: upstream.status,
+    headers: out,
+  });
+}
 
 /**
  * Candidate { filePath, rootDir } entries that could answer path (a
@@ -232,8 +280,12 @@ function fileStream(handle, startOffset, length) {
  * Portable Fetch Request -> Response handler for the desktop loopback origin.
  * Enforces Host/Origin/token validation, method allowlist, path-traversal
  * defense, realpath symlink containment, and HTTP Range responses.
+ * releaseFetch (a fetch) answers the pinned LibreQuake zips when there is no
+ * -lqmirror; without it they are 404.
  */
-export function Desktop_Handler({ host, roots, headers, token = null }) {
+export function Desktop_Handler(
+  { host, roots, headers, token = null, releaseFetch = null },
+) {
   return async (request) => {
     const check = Desktop_ValidateRequest(request, { host, token });
     if (check.ok === false) {
@@ -245,6 +297,12 @@ export function Desktop_Handler({ host, roots, headers, token = null }) {
     const path = Desktop_SafePath(new URL(request.url).pathname);
     if (path === null || path === "_headers") {
       return new Response("Not found\n", { status: 404 });
+    }
+
+    const mirror = roots.lqMirror ?? roots.lqmirror ?? null;
+    const releaseURL = mirror === null ? Desktop_ReleaseURL(path) : null;
+    if (releaseURL !== null && releaseFetch !== null) {
+      return await fetchRelease(releaseURL, request, headers, releaseFetch);
     }
 
     let found = null;
@@ -294,6 +352,7 @@ export async function Desktop_CreateNodeServer({
   roots,
   headers,
   token = null,
+  releaseFetch = null,
 }) {
   let handleRequest = null;
 
@@ -343,7 +402,13 @@ export async function Desktop_CreateNodeServer({
   const addr = server.address();
   const actualPort = typeof addr === "object" && addr !== null ? addr.port : 0;
   const host = "127.0.0.1:" + actualPort;
-  handleRequest = Desktop_Handler({ host, roots, headers, token });
+  handleRequest = Desktop_Handler({
+    host,
+    roots,
+    headers,
+    token,
+    releaseFetch,
+  });
 
   return {
     server,

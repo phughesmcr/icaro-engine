@@ -51,5 +51,10 @@ if (
   typeof globalThis.process !== "undefined" &&
   globalThis.process?.versions?.electron !== undefined
 ) {
-  await Desktop_Main();
+  // Not awaited: Electron holds app "ready" until the entry module has
+  // loaded, so a top-level await of whenReady() never returns.
+  Desktop_Main().catch((e) => {
+    console.error(e);
+    globalThis.process.exit(1);
+  });
 }
