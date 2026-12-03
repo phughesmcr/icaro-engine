@@ -106,6 +106,8 @@ or mods use; **Low** is narrow or cosmetic.
   `r_lerplightstyles` and `r_flatlightstyles` don't exist.
 - Reference: Ironwail `gl_rlight.c` `R_AnimateLight` (`r_lerplightstyles`
   defaults to 1). QuakeSpasm has `r_flatlightstyles` but doesn't interpolate.
+- **Done (#471).** Icaro rebuilds styled lightmaps on the CPU, so this costs
+  script time with pulsing lights in view; step 7.17 moves it to the GPU.
 
 ### F5. No underwater sound filter (Medium)
 
@@ -207,7 +209,8 @@ or mods use; **Low** is narrow or cosmetic.
   `scr_showspeed`, `sv_gameplayfix_elevators`, `sv_gameplayfix_random`,
   `zoom_fov`, `zoom_speed`.
 - Done since: `snd_waterfx` (#466), `sv_autoload`, `sv_autosave` and
-  `sv_autosave_interval` (#467).
+  `sv_autosave_interval` (#467), `r_flatlightstyles` and `r_lerplightstyles`
+  (#471).
 - Not meaningful on the web: `gl_compress_textures`, `gl_lodbias`, `gl_zfix`,
   `r_simd`, mixer rate cvars, `vid_*`, `joy_*`.
 
