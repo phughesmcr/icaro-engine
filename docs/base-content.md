@@ -28,7 +28,7 @@ below; the intro page and the engine pak are designed in
   art is Icaro's own and generated
   (`tools/base/{bigfont,icons,hud,menus,help}.js`); the "large font" is not a
   lump, it is the console font's glyphs scaled and baked into the pics. The
-  `-rogue`/`-hipnotic` lumps and `mainmenu_ext` are left out. The pak is 690,360
+  `-rogue`/`-hipnotic` lumps and a Continue row are left out. The pak is 690,360
   bytes of the 2 MiB budget. `tests/base_boot_test.js` expects nothing missing,
   and `tests/base_menus_test.js` covers every tier-2 picture name and size.
 - **Step 4 Done (#443)** (sounds): the 13 sounds that tiers 1 to 3 name outside
@@ -235,8 +235,9 @@ so.
   `mainmenu`, `menudot1`–`6`, `qplaque`, `ttl_sgl`, `sp_menu`, `p_load`,
   `p_save`, `p_multi`, `mp_menu`, `p_option`, `ttl_cstm`, `bigbox`, `menuplyr`
   (translated by the player colour ranges), `box_tl`/`tm`/`tr`/`ml`/`mm`/`mm2`/
-  `mr`/`bl`/`bm`/`br`, `help0`–`5`. Icaro's Continue row (`mainmenu_ext.lmp`)
-  already comes from `static/mainmenu.png` (`engine_start.js`).
+  `mr`/`bl`/`bm`/`br`, `help0`–`5`. Icaro's Continue row
+  (`icaro/menu/continue.png`) comes from the engine pak
+  ([intro-design-2026-12.md](intro-design-2026-12.md), "The engine pak").
 - **Screen** (`client/gl_screen.ts`): `gfx/loading.lmp`, `gfx/pause.lmp`, and
   the `net` and `turtle` lumps.
 - **HUD** (`src/games/quake/sbar.ts`, `gfx.wad` lumps): `sbar`, `ibar`,
@@ -393,8 +394,9 @@ for hand-made maps, if the base ever has them.
 ### The pak rule
 
 AGENTS.md used to say "Never commit or publicly deploy `.pak` files". CI fails
-on a tracked pak, and `cloudflare/client/build.js` refuses every pak but the one
-it builds from `base/`.
+on a tracked pak, and `cloudflare/client/build.js` refuses every pak but the two
+it builds from `base/` (the base, and the engine pak of
+[intro-design-2026-12.md](intro-design-2026-12.md)).
 
 - **Committing**: not needed. The pak is a build artefact, gitignored like every
   other.

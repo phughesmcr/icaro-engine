@@ -13,6 +13,7 @@ import { DataDir_Get } from "./server/data_dir.js";
 import { DataDir_Candidates } from "./server/data_files.js";
 import { BASE_PAK_PATH } from "./tools/base/build.js";
 import { Base_DevPak } from "./tools/base/dev_pak.js";
+import { ENGINE_PAK_PATH, EnginePak_Build } from "./tools/base/engine_pak.js";
 
 const rootDir = fileURLToPath(new URL("./", import.meta.url));
 const distAssetsDir = resolve(rootDir, "cloudflare/client/dist/assets");
@@ -197,30 +198,36 @@ function sendRanged(
 }
 
 /**
- * ?base=icaro in the dev server: answers /static/icaro/id1/pak0.pak with a
- * build of base/ held in memory (tools/base/dev_pak.js), made on the first
- * request and again after base/ changes, so no task has to run first. progs.dat
- * is the committed base/qc/progs.dat: after a QuakeC change, run
- * `deno task base-qc`. A change to the generators in tools/base/ restarts the
- * server, as they are imported here. The preview server and the built client
- * don't use this: client-build writes the pak into dist/.
+ * Icaro's own two paks in the dev server: answers /static/icaro/id1/pak0.pak
+ * (?base=icaro) and /static/icaro/engine.pak with builds of base/ held in
+ * memory (tools/base/dev_pak.js), each made on the first request and again
+ * after base/ changes, so no task has to run first. progs.dat is the committed
+ * base/qc/progs.dat: after a QuakeC change, run `deno task base-qc`. A change
+ * to the generators in tools/base/ restarts the server, as they are imported
+ * here. The preview server and the built client don't use this: client-build
+ * writes the paks into dist/.
  */
 function icaroBasePakPlugin(): Plugin {
   const baseDir = fromRoot("./base");
-  const url = "/static/" + BASE_PAK_PATH;
   return {
     name: "icaro-base-pak",
     apply: "serve",
     configureServer(server) {
       const log = server.config.logger;
-      const pak = Base_DevPak(baseDir);
+      const paks = new Map([
+        ["/static/" + BASE_PAK_PATH, Base_DevPak(baseDir)],
+        ["/static/" + ENGINE_PAK_PATH, Base_DevPak(baseDir, EnginePak_Build)],
+      ]);
       server.watcher.add(baseDir);
       server.watcher.on("all", (_event, file) => {
-        if (resolve(file).startsWith(resolve(baseDir) + sep)) pak.invalidate();
+        if (resolve(file).startsWith(resolve(baseDir) + sep)) {
+          for (const pak of paks.values()) pak.invalidate();
+        }
       });
       server.middlewares.use(async (req, res, next) => {
         if (req.method !== "GET" && req.method !== "HEAD") return next();
-        if ((req.url ?? "").split("?")[0] !== url) return next();
+        const pak = paks.get((req.url ?? "").split("?")[0]);
+        if (pak === undefined) return next();
         try {
           const bytes = await pak.get();
           sendRanged(

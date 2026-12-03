@@ -1,0 +1,29 @@
+; The main menu's Continue row (tools/base/engine_pak.js): Icaro's own plain
+; lettering, since neither id's data nor LibreQuake has a Continue graphic.
+; One line per pixel row; a short line is transparent to its end.
+size 240 21
+colour # ffffffff
+colour a d7ffffff
+colour b 7fbfffff
+colour c abe7ffff
+row .
+row .
+row ...........................##########......##########....####......####..##############..############..####......####..####......####..##############
+row ...........................ababababab......ababababab....abab......abab..ababababababab..abababababab..abab......abab..abab......abab..ababababababab
+row .........................c#c#c#c#c#c#c#..c#c#c#c#c#c#c#..c#c#c#....c#c#..c#c#c#c#c#c#c#..c#c#c#c#c#c#..c#c#c#....c#c#..c#c#......c#c#..c#c#c#c#c#c#c#
+row .........................ababababababab..ababababababab..ababab....abab..ababababababab..abababababab..ababab....abab..abab......abab..ababababababab
+row .........................c#c#............c#c#......c#c#..c#c#c#c#..c#c#......c#c#c#..........c#c#......c#c#c#c#..c#c#..c#c#......c#c#..c#c#
+row .........................abab............abab......abab..abababab..abab......ababab..........abab......abababab..abab..abab......abab..abab
+row .........................c#c#............c#c#......c#c#..c#c#c#c#c#c#c#......c#c#c#..........c#c#......c#c#c#c#c#c#c#..c#c#......c#c#..c#c#c#c#c#c#
+row .........................abab............abab......abab..ababababababab......ababab..........abab......ababababababab..abab......abab..abababababab
+row .........................c#c#............c#c#......c#c#..c#c#..c#c#c#c#......c#c#c#..........c#c#......c#c#..c#c#c#c#..c#c#......c#c#..c#c#c#c#c#c#
+row .........................abab............abab......abab..abab..abababab......ababab..........abab......abab..abababab..abab......abab..abababababab
+row .........................c#c#............c#c#......c#c#..c#c#....c#c#c#......c#c#c#..........c#c#......c#c#....c#c#c#..c#c#......c#c#..c#c#
+row .........................abab............abab......abab..abab....ababab......ababab..........abab......abab....ababab..abab......abab..abab
+row .........................c#c#c#c#c#c#c#..c#c#c#c#c#c#c#..c#c#......c#c#......c#c#c#......c#c#c#c#c#c#..c#c#......c#c#..c#c#c#c#c#c#c#..c#c#c#c#c#c#c#
+row .........................ababababababab..ababababababab..abab......abab......ababab......abababababab..abab......abab..ababababababab..ababababababab
+row ...........................c#c#c#c#c#......c#c#c#c#c#....c#c#......c#c#......c#c#c#......c#c#c#c#c#c#..c#c#......c#c#....c#c#c#c#c#....c#c#c#c#c#c#c#
+row ...........................aaaaaaaaaa......aaaaaaaaaa....aaaa......aaaa......aaaaaa......aaaaaaaaaaaa..aaaa......aaaa....aaaaaaaaaa....aaaaaaaaaaaaaa
+row .
+row .
+row .

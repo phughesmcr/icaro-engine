@@ -18,10 +18,13 @@
 //   less than MUSIC_RESERVE_BYTES of the storage quota free; it still streams.
 //   A rip replaced under the same name stays cached until the site's data is
 //   cleared or MUSIC_CACHE_NAME is bumped.
-// - Icaro's own base pak, static/icaro/id1/pak0.pak (the one pak the site
-//   serves, docs/base-content.md): network first, as code is, in a cache of its
-//   own that a deploy doesn't purge, so ?base=icaro still starts offline after
-//   an update. It is stored when the page loads it, not on install. The worker
+// - Icaro's own two paks (the only ones the site serves): the base,
+//   static/icaro/id1/pak0.pak (docs/base-content.md), and the engine pak,
+//   static/icaro/engine.pak (docs/intro-design-2026-12.md): network first, as
+//   code is, in a cache of their own that a deploy doesn't purge, so
+//   ?base=icaro still starts offline after an update and every game keeps the
+//   engine's files. Each is stored when the page loads it, not on install. The
+//   worker
 //   always asks the network for the whole file, also for a Range request: a
 //   browser sends Accept-Encoding: identity with Range, so a ranged request
 //   (the engine's first, 12 bytes) would bring the pak uncompressed, and the
@@ -65,7 +68,7 @@
 //
 // Bump CACHE_NAME to drop everything cached by an older worker. Version 2
 // dropped the shareware static/pak0.pak that version 1 cached. Music and the
-// base pak survive that bump.
+// two paks survive that bump.
 
 const CACHE_NAME = "icaro-v2";
 const CACHE_PREFIX = "icaro-";
@@ -77,6 +80,8 @@ const MUSIC_RESERVE_BYTES = 50 * 1024 * 1024;
 const BASE_CACHE_NAME = "icaro-base-v1";
 // Icaro's base pak under the scope (tools/base/build.js BASE_PAK_PATH)
 const BASE_PAK = "static/icaro/id1/pak0.pak";
+// and its engine pak (tools/base/engine_pak.js ENGINE_PAK_PATH), kept with it
+const ENGINE_PAK = "static/icaro/engine.pak";
 
 // A built client (cloudflare/client/build.js) replaces "main.js" here with
 // Vite's content-hashed entry and preloaded assets from dist/index.html, and
@@ -91,7 +96,6 @@ const SHELL = [
   "static/icon-192.png",
   "static/icon-maskable-512.png",
   "static/apple-touch-icon.png",
-  "static/mainmenu.png",
 ];
 
 // CD tracks as cd_audio.ts names them (CDAudio_TrackURLs)
@@ -115,7 +119,19 @@ function sameOrigin(url) {
   return url.origin === self.location.origin;
 }
 
-// How to answer a GET: 'basepak', 'immutable', 'music', 'network',
+// Whether a URL's path is one of Icaro's own two paks
+function isIcaroPak(url) {
+  const scope = scopeURL();
+  return url.pathname === new URL(BASE_PAK, scope).pathname ||
+    url.pathname === new URL(ENGINE_PAK, scope).pathname;
+}
+
+// The one cache key of an Icaro pak, whatever query it was asked with
+function icaroPakKey(url) {
+  return new URL(new URL(url).pathname, scopeURL()).href;
+}
+
+// How to answer a GET: 'icaropak', 'immutable', 'music', 'network',
 // 'passthrough' or null (let the browser handle it). Exported for tests through self.
 function SW_Route(request) {
   if (request.method !== "GET") return null;
@@ -126,7 +142,7 @@ function SW_Route(request) {
   if (!sameOrigin(url)) return null;
 
   const scope = scopeURL();
-  if (url.pathname === new URL(BASE_PAK, scope).pathname) return "basepak";
+  if (isIcaroPak(url)) return "icaropak";
   if (/\.pak$/i.test(url.pathname)) return "passthrough";
   if (url.pathname.startsWith(new URL(LIBREQUAKE_DIR, scope).pathname)) {
     return "passthrough";
@@ -236,10 +252,10 @@ async function SW_Network(request) {
   }
 }
 
-// The base pak (see the header): network first, always whole. The page gets the
-// response while a copy of it is stored.
-async function SW_BasePak(request, event) {
-  const key = new URL(BASE_PAK, scopeURL()).href;
+// An Icaro pak (see the header): network first, always whole. The page gets
+// the response while a copy of it is stored.
+async function SW_IcaroPak(request, event) {
+  const key = icaroPakKey(request.url);
   const stored = async () => {
     try {
       const cache = await caches.open(BASE_CACHE_NAME);
@@ -521,8 +537,8 @@ async function SW_Immutable(request) {
   }
 }
 
-// Store the base pak, if the page loaded it before this worker controlled it
-async function SW_CacheBasePak(url) {
+// Store an Icaro pak, if the page loaded it before this worker controlled it
+async function SW_CacheIcaroPak(url) {
   try {
     const cache = await caches.open(BASE_CACHE_NAME);
     if (await cache.match(url) !== undefined) return;
@@ -533,7 +549,7 @@ async function SW_CacheBasePak(url) {
 }
 
 const handlers = {
-  basepak: SW_BasePak,
+  icaropak: SW_IcaroPak,
   immutable: SW_Immutable,
   music: SW_Music,
   network: SW_Network,
@@ -555,8 +571,8 @@ async function SW_CacheURLs(urls) {
     }
 
     const route = SW_Route(request);
-    if (route === "basepak") {
-      await SW_CacheBasePak(new URL(BASE_PAK, scopeURL()).href);
+    if (route === "icaropak") {
+      await SW_CacheIcaroPak(icaroPakKey(request.url));
       continue;
     }
 
@@ -663,6 +679,7 @@ self.SW_CACHE_NAME = CACHE_NAME;
 self.SW_MUSIC_CACHE_NAME = MUSIC_CACHE_NAME;
 self.SW_BASE_CACHE_NAME = BASE_CACHE_NAME;
 self.SW_BASE_PAK = BASE_PAK;
+self.SW_ENGINE_PAK = ENGINE_PAK;
 self.SW_SetNetworkTimeout = (ms) => {
   networkTimeoutMs = ms;
 };

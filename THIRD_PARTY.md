@@ -84,10 +84,11 @@ All shipped in the repository and the client. None of them is id Software's art.
   `static/splash/*.png` are renderings of `icon.svg` (the maskable one scaled to
   fit the safe zone). [tools/make_splash.py](tools/make_splash.py) makes the
   launch images from `icon.png`. Same licence as `icon.svg`.
-- **Menu label: `static/mainmenu.png`.** The main menu's Continue row, which
-  Icaro adds above Quake's rows while in a game, in plain block letters drawn
-  for Icaro. Icaro's own, under the repository's licence. The other menu rows
-  and graphics come from the loaded game data.
+- **Menu label: `base/engine/menu/continue.txt`.** The main menu's Continue row,
+  which Icaro adds above Quake's rows while in a game, in plain block letters
+  drawn for Icaro as a text bitmap and built into the engine pak
+  (`tools/base/engine_pak.js`). Icaro's own, under the repository's licence. The
+  other menu rows and graphics come from the loaded game data.
 - **The base pak's console art: `base/fonts/small.glyphs`, `tools/base/`.**
   Icaro's own 8x8 console font (printable ASCII, drawn as text bitmaps for this
   repository, not traced from or copied from id's, LibreQuake's or any other

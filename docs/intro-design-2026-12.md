@@ -266,8 +266,8 @@ a tap or key once.
 ### What goes in it
 
 Assets that every game uses and that only Icaro has. Today that is one: the main
-menu's Continue row (`static/mainmenu.png`, 431 bytes, loaded by
-`engine_start.js`). Next would be glyphs and button prompts for gamepad and
+menu's Continue row (`base/engine/menu/continue.txt`, which was
+`static/mainmenu.png`). Next would be glyphs and button prompts for gamepad and
 touch, and any UI sound Icaro adds that games don't supply. Quake's own menu art
 and sounds stay in each game's data. Don't fill it ahead of a use.
 
