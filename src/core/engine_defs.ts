@@ -144,22 +144,35 @@ export const LERP_RESETANIM2 = 1 << 2; // set this and previous flag to disable 
 export const LERP_RESETMOVE = 1 << 3; // disable movement lerping until next origin/angles change
 export const LERP_FINISH = 1 << 4; // use lerpfinish time from server update instead of assuming interval of 0.1
 
+// The vectors of entity_state_t and entity_t are views of one ArrayBuffer per
+// struct: a small Float32Array with a buffer of its own costs the JS heap about
+// twice as much, and a client holds thousands of both.
+const VEC3_BYTES = 12;
+
 // entity_state_t - baseline state for entity
 export class entity_state_t {
   number = 0; // entity number (QW delta compression)
   flags = 0; // PE_* delta bits (QW delta compression); PE_SOLID is carried by solid
-  origin = new Float32Array(3);
-  angles = new Float32Array(3);
+  origin: Float32Array;
+  angles: Float32Array;
   modelindex = 0;
   frame = 0;
   colormap = 0;
   skin = 0;
   effects = 0;
   solid = 0; // PS_* bits, sent with PE_SOLID
-  mins = new Float32Array(3); // box for PS_BOX
-  maxs = new Float32Array(3);
+  mins: Float32Array; // box for PS_BOX
+  maxs: Float32Array;
   alpha = 0; // ENTALPHA_* byte (Ironwail entity_state_t), sent with PE_ALPHA
   scale = ENTSCALE_DEFAULT;
+
+  constructor() {
+    const slab = new ArrayBuffer(4 * VEC3_BYTES);
+    this.origin = new Float32Array(slab, 0, 3);
+    this.angles = new Float32Array(slab, VEC3_BYTES, 3);
+    this.mins = new Float32Array(slab, 2 * VEC3_BYTES, 3);
+    this.maxs = new Float32Array(slab, 3 * VEC3_BYTES, 3);
+  }
 
   copyFrom(other: entity_state_t): void {
     this.number = other.number;
@@ -218,16 +231,10 @@ export class entity_t {
   baseline = new entity_state_t(); // to fill in defaults in updates
 
   msgtime = 0; // time of last update
-  msg_origins: [Float32Array, Float32Array] = [
-    new Float32Array(3), // last two updates (0 is newest)
-    new Float32Array(3),
-  ];
-  origin = new Float32Array(3);
-  msg_angles: [Float32Array, Float32Array] = [
-    new Float32Array(3), // last two updates (0 is newest)
-    new Float32Array(3),
-  ];
-  angles = new Float32Array(3);
+  msg_origins: [Float32Array, Float32Array]; // last two updates (0 is newest)
+  origin: Float32Array;
+  msg_angles: [Float32Array, Float32Array]; // last two updates (0 is newest)
+  angles: Float32Array;
   model: model_t | null = null; // NULL = no model
   efrag: efrag_t | null = null; // linked list of efrags
   frame = 0;
@@ -257,13 +264,31 @@ export class entity_t {
   previouspose = 0; // animation lerping
   currentpose = 0; // animation lerping
   movelerpstart = 0; // transform lerping
-  previousorigin = new Float32Array(3); // transform lerping
-  currentorigin = new Float32Array(3); // transform lerping
-  previousangles = new Float32Array(3); // transform lerping
-  currentangles = new Float32Array(3); // transform lerping
+  previousorigin: Float32Array; // transform lerping
+  currentorigin: Float32Array; // transform lerping
+  previousangles: Float32Array; // transform lerping
+  currentangles: Float32Array; // transform lerping
   _lerphdr: aliashdr_t | null = null; // aliashdr the poses above index (port-only guard)
   /** cl_entities index, set by CL_EnsureEntities (C: ent - cl_entities) */
   declare _entityIndex?: number;
+
+  constructor() {
+    const slab = new ArrayBuffer(10 * VEC3_BYTES);
+    this.msg_origins = [
+      new Float32Array(slab, 0, 3),
+      new Float32Array(slab, VEC3_BYTES, 3),
+    ];
+    this.origin = new Float32Array(slab, 2 * VEC3_BYTES, 3);
+    this.msg_angles = [
+      new Float32Array(slab, 3 * VEC3_BYTES, 3),
+      new Float32Array(slab, 4 * VEC3_BYTES, 3),
+    ];
+    this.angles = new Float32Array(slab, 5 * VEC3_BYTES, 3);
+    this.previousorigin = new Float32Array(slab, 6 * VEC3_BYTES, 3);
+    this.currentorigin = new Float32Array(slab, 7 * VEC3_BYTES, 3);
+    this.previousangles = new Float32Array(slab, 8 * VEC3_BYTES, 3);
+    this.currentangles = new Float32Array(slab, 9 * VEC3_BYTES, 3);
+  }
 }
 
 /** What sv_main.ts registers: its live server objects and SV_FatPVS. */
