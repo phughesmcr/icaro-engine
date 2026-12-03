@@ -64,6 +64,10 @@ numbers quoted with them weren't rechecked, except where a doc says so.
   80 columns) and collapse the C-style comment banners, and the status of each
   tier: 0 to 3 done, tier 4 fixed file by file. The trial results and the
   catch-up recipe for open PRs are in git history.
+- `fidelity-baseline-2026-12.md`: single-player Quake and mod compatibility
+  measured on `dev` `0f2f05b`: which maps and demos run, the gaps found with
+  their references, and what wasn't checked. A snapshot; Phase 7's proposed
+  steps are in `architecture-plan.md`.
 - `perf-baseline-2026-12.md`: low-end performance measured on `dev` `d92d4b9`
   (frame time on `lq_e1m1`, `lqdm2` and `lqdm4`, both backends, both profiles;
   where the time goes; bench checksums; the harness's limits) and the raw data
