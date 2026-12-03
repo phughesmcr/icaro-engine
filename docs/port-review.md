@@ -100,7 +100,7 @@ cite a later PR, such as rows marked "fixed after this review".
   deviation. Since #348 that list is the `SERVER_OK` flag on each command and
   cvar (`src/platform/trust.ts`).
 - `MAX_MSGLEN` and `NET_MAXMESSAGE` are 64000 and `SIGNON_SIZE` is 31500;
-  `MAX_DATAGRAM` stays 4096 (#262).
+  `MAX_DATAGRAM` stayed 4096 (#262) and is 64000 since #475.
 
 **Wire format:** #10 changed the packet-entity format without bumping
 `PROTOCOL_VERSION`, which had to stay 15 for the shipped demos, and #13 added a
@@ -273,9 +273,9 @@ PRs #147 to #150:
   `visleafs` rather than its full leaf count, so maps no longer print
   `Mod_DecompressVis: output overrun` (#148). The C runs the check after the
   submodel loop has set `numleafs`; the port ran it before.
-- **Datagram size:** `MAX_DATAGRAM` is 4096, as FitzQuake and QuakeSpasm raise
-  it, and a network client gets at most `DATAGRAM_MTU` (1400), read per client
-  from the WebTransport session (#150). Section 7 has the entry. A live
+- **Datagram size:** `MAX_DATAGRAM` is 64000, QuakeSpasm's and Ironwail's (4096
+  until #475), and a network client gets at most `DATAGRAM_MTU` (1400), read per
+  client from the WebTransport session (#150). Section 7 has the entry. A live
   WebTransport session over loopback on mg1 `mge2m2` read a `maxDatagramSize` of
   1421, so the client was allowed 1400 bytes. Over 70 teleports, 9 datagrams
   went above 1024 bytes (the largest 1,113) and all 9 arrived. No
@@ -604,7 +604,7 @@ What the PRs above leave open, on purpose or because it can't be checked here.
     `{ maxsize: MAX_DATAGRAM /*1024*/, allowoverflow: false }`
     ([`src/core/server/sv_main.js:1880`](../src/core/server/sv_main.js)). (Since
     then, `maxsize` is set per client by `SV_ClientDatagramSize`, and
-    `MAX_DATAGRAM` is 4096; see section 7.)
+    `MAX_DATAGRAM` is 64000 since #475; see section 7.)
   - Entities are capped only by count (`:1403`). `SV_WriteDelta`,
     `SV_EmitPacketEntities` and `SV_WritePlayersToClient` never check the
     remaining size.

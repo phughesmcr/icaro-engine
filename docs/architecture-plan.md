@@ -110,14 +110,14 @@ Phase 2 is done: #352, #353 and #355. Phase 3 is done apart from its cycles
 done (see "Phase 5, decided"). Phase 5 is done, checked at `dev` `d92d4b9` (see
 "Phase 5 handover"). Phase 6 is done apart from a low-end device measurement
 (see "Phase 6, decided 2026-12-02" and its progress list). Phase 7,
-single-player fidelity, is decided (see "Phase 7, decided 2026-12-03"); Wave A
-is done and Wave B is under way. Local game data lives outside the repository,
-in one data folder every checkout and worktree shares (`$ICARO_DATA`, else
-`~/.quake/`; `server/data_dir.js`), **Done (#436)**: the tests, benchmarks,
-servers, tools and CI read it, `deno task fetch-data` writes LibreQuake to
-`librequake/` in it, the Vite dev and preview servers answer
-`/static/<game>/...` from it, and `deno task worktree-setup` no longer links
-game data.
+single-player fidelity, is decided (see "Phase 7, decided 2026-12-03"); Waves A
+and B are done, as are 7.8 and 7.11 of Wave C, and 7.14 and 7.15 are under way
+(see "Phase 7 handover"). Local game data lives outside the repository, in one
+data folder every checkout and worktree shares (`$ICARO_DATA`, else `~/.quake/`;
+`server/data_dir.js`), **Done (#436)**: the tests, benchmarks, servers, tools
+and CI read it, `deno task fetch-data` writes LibreQuake to `librequake/` in it,
+the Vite dev and preview servers answer `/static/<game>/...` from it, and
+`deno task worktree-setup` no longer links game data.
 
 ### Phase 3, decided 2026-12-01
 
@@ -737,11 +737,12 @@ Progress:
 
 ### Phase 7, decided 2026-12-03
 
-The maintainer approved this table as is on 2026-12-03. Each step's session
-reads the reference source (the `quake-c-reference` skill) and the docs its
-findings cite before changing code. Phase 7 is single-player fidelity
-(`vision.md` goal 1). The findings (F1 and so on), their evidence and what
-wasn't checked are in `fidelity-baseline-2026-12.md`.
+The maintainer approved this table as is on 2026-12-03 (7.17 and 7.18 were added
+later that day). Each step's session reads the reference source (the
+`quake-c-reference` skill) and the docs its findings cite before changing code.
+Phase 7 is single-player fidelity (`vision.md` goal 1). The findings (F1 and so
+on), their evidence and what wasn't checked are in
+`fidelity-baseline-2026-12.md`.
 
 Each step is one session and one PR, at most about 20 files. Each keeps
 `deno task ci`, `deno task layers` and `deno task smoke` green and leaves the
@@ -767,6 +768,14 @@ in the most played content comes first.
 | 7.15 | **Console commands**: `setpos`, `viewpos`, `condump`, `bindlist`, `writeconfig` (F13)                                                  | `host_cmd.ts`, `host.ts`, `cl_main.ts`, `keys.ts`, `console.ts`, `tests/host_cmd_inventory_test.js`                                                                                                         | QS `host_cmd.c`, `cl_main.c`, `keys.c`, `console.c`; Ironwail `host.c` `Host_WriteConfig_f`      | A test per command; untrusted `stuffcmd` can't write files                                                                                                                                      | M           |
 | 7.16 | **Bigger local datagram** (F14)                                                                                                        | `engine_defs.ts`, `sv_main.ts`, `net_loop.ts`, `tests/sv_packetentities_test.js`                                                                                                                            | QS `quakedef.h` `MAX_DATAGRAM`                                                                   | Test over 4096 bytes; headless: `ad_magna` prints no overflow; remote datagrams unchanged                                                                                                       | S           |
 | 7.17 | **Lightstyles on the GPU**: build styled lightmaps from per-style samples on the GPU, so `r_lerplightstyles` costs no CPU rebuilds     | `gl_rsurf.ts`, `gl_rlight.ts`, the world material's shader, `tests/gl_rlight_test.js`                                                                                                                       | Ironwail's lightmap update (`r_world.c`, its lightmap shader)                                    | Same lightmaps as the CPU path (test); `deno task perf` low-end: no extra script time with pulsing lights; browser, both backends                                                               | M           |
+| 7.18 | **A saved config per game directory**, as QuakeSpasm (more below the table)                                                            | `host.ts`, `default_cfg.ts`, config storage (`platform/browser/userdata.ts`), `games/quake/menu.ts`, tests                                                                                                  | QS `host.c` `Host_WriteConfiguration`, `common.c` (per-game `config.cfg`)                        | Tests: a mission pack's binds don't reach id1; first run in hipnotic and rogue keeps WASD; reset keeps a mod's `default.cfg`; browser: switch game                                              | S-M         |
+
+7.18 (added by the maintainer on 2026-12-03): each game directory keeps its own
+saved config, so a mission pack's 1996 binds don't follow the player back to
+id1. The web defaults also run after hipnotic's and rogue's own `default.cfg`
+(id's stock file), a noted deviation that keeps WASD there. The menu's "reset to
+defaults" (`menu.ts`) no longer re-binds WASD over a mod's `default.cfg` (found
+in #480).
 
 **Order and parallelism.** Steps in one wave share no source files.
 
@@ -779,10 +788,13 @@ in the most played content comes first.
 - **Wave D:** 7.14 (after 7.11: `pak.ts`), and 7.10 once 7.9 is approved.
 - 7.17 (added 2026-12-03, after 7.3 measured its cost) waits for 7.12:
   `gl_rsurf.ts`.
+- 7.18 (added 2026-12-03, after 7.13) follows 7.15: both change `host.ts`.
+- 7.14 and 7.15 started on 2026-12-03.
 
-Base content steps (`base-content.md`, 8 to 11) run alongside; a step that
-shares a file with one in flight waits for it. No step above takes the sky code
-or the sky cvars while the sky bug is being worked on.
+Base content step 8 (`base-content.md`) and the intro design's steps
+(`intro-design-2026-12.md`, which replace base steps 9 to 11) run alongside; a
+step that shares a file with one in flight waits for it. No step above takes the
+sky code or the sky cvars while the sky bug is being worked on.
 
 Not planned (F15, F16): the other missing cvars, `hudstyle 3`, `r_softemu 2`,
 gamma over the 2D layer, external sky textures, Q64 BSP, MD3, QSS's extension
@@ -815,21 +827,66 @@ Progress:
   work as in Ironwail (`host.c` `Host_CheckAutosave`, `host_cmd.c`
   `Host_AutoLoad`). The save is `autosave/<map>`, and only the newest one is
   kept (browser storage).
+- **7.6 Done (#476).** `+zoom`, `-zoom`, `togglezoom`, `zoom_fov` (30) and
+  `zoom_speed` (8) are Ironwail's, and look is slower while zoomed. `freelook`
+  (default 1) replaces the `+mlook` the port forced on at start, and a still
+  mouse no longer stops pitch drift, which now restarts on running only with
+  `lookspring`. Left: Ironwail's menu entries for the zoom keys and mouse look
+  (`menu.ts`).
+- **7.7 Done (#474).** `game`, `games`, `mods`, `maps`, `mapname`, `randmap` and
+  `path` follow QuakeSpasm and Ironwail (F8, F13). In the browser `game <dir>`
+  reloads the page with `?game=<dir>`, a deliberate deviation; it can't run from
+  a server's `stuffcmd` or from the URL. A browser can't list a web server's
+  folders, so `mods` shows only loaded or imported game directories and `maps`
+  omits loose files served over HTTP. Left: `game` on the desktop app and the
+  dedicated server (restart with `-game`), and tab completion for `game` and
+  `maps`.
+- **7.8 Done (#479).** The Mods and Maps menus are done (`games/quake/menu.ts`,
+  `menu_list.ts`, after Ironwail `menu.c` `M_Menu_Maps_f`, `M_Menu_Mods_f`).
+  Browser-checked in the desktop app's pane on WebGPU and WebGL2 by keyboard,
+  mouse and synthetic touch events; not on a real phone.
 - **7.9 Done (#468).** `csqc-design-2026-12.md` cuts 7.10 into parts a to g
   (shared builtins, second VM, custom stats, 2D draws, the HUD, Copper, Arcane
   Dimensions), approved by the maintainer on 2026-12-03. It found that a mod's
   loose `progs.dat` is never loaded, so Copper runs id1's QuakeC; part f fixes
   that, after the custom stats and the HUD.
 - The sky fixes are in (#458, #462, and #465 for brush entities' liquid faces),
-  so 7.12 can start.
+  so 7.12 could start.
+- **7.11 Done (#477).** External `.ent` and `.vis` files load as in QuakeSpasm's
+  `Mod_LoadEntities` and `Mod_LoadVisibilityExternal` (`external_ents`,
+  `external_vis`, both 1 and archived): `maps/<name>@<crc>.ent` or
+  `maps/<name>.ent` replaces the BSP's entities, and `maps/<name>.vis` or
+  `<gamedir>.vis` the server world's visibility and leafs (BSP29), from the
+  map's game directory or one searched before it. A loose file counts only
+  beside a loose map, as for `.lit`, and a browser reads loose ones from its
+  storage only, never from the web host. A `.vis` whose leafs don't fit the map
+  keeps the BSP's data.
+- **7.12 Done (#473).** Brush entities are drawn and culled with their `scale`
+  (F10), as in QuakeSpasm `R_CullModelForEntity` and `R_RotateForEntity`. Their
+  sky faces scale too, as in Ironwail (QuakeSpasm leaves them unscaled). Checked
+  on WebGPU and WebGL2 with an id1 door scaled through the server edict under
+  Arcane Dimensions' progs. Left: server collision and PVS use the unscaled
+  bounds, as in the reference.
+- **7.13 Done (#480).** A game directory's `default.cfg` and `autoexec.cfg` run
+  after the web defaults (F11), and the saved config runs where `quake.rc` has
+  `exec config.cfg`, in id's order (`host.c` `Host_Init`). A mod's `default.cfg`
+  that starts with `unbindall`, as hipnotic's does, has no WASD on a first run
+  (7.18 changes this for hipnotic and rogue).
+- **7.16 Done (#475).** `MAX_DATAGRAM` is 64000, QuakeSpasm's and Ironwail's, so
+  the loopback client's datagram and `sv.datagram` hold a big map's frame;
+  network clients keep `DATAGRAM_MTU` (1400) and their drivers' limits. The
+  loopback queue takes one datagram of the full size.
 
 ### Phase 7 handover, 2026-12-03
 
 For a coordinating session that takes over. Wave A is merged: 7.1 (#464), 7.2
-(#469), 7.3 (#471), 7.4 (#466), 7.5 (#467) and 7.9 (#468). Wave B started on
-2026-12-03 with 7.6, 7.7, 7.12 and 7.16, one session each; 7.13 starts when 7.7
-merges, since both change how a game directory's configs and files load. Then
-Wave C and D as listed above, and 7.17 after 7.12.
+(#469), 7.3 (#471), 7.4 (#466), 7.5 (#467) and 7.9 (#468). Wave B is merged: 7.6
+(#476), 7.7 (#474), 7.12 (#473), 7.13 (#480) and 7.16 (#475). Of Wave C, 7.8
+(#479) and 7.11 (#477) are merged. 7.15 (Wave C; #483 open) and 7.14 (Wave D)
+are in progress, as are base content step 8 (#484 open) and intro design step 1.
+The intro design's steps (`intro-design-2026-12.md`) now replace base content
+steps 9 to 11. 7.17 no longer waits for anything (7.12 is in); 7.18 follows
+7.15; 7.10 is the rest of Wave D.
 
 How the steps are run:
 
@@ -854,6 +911,13 @@ Follow-ups found in Wave A, not yet steps: the black strips beside the status
 bar with `scr_sbaralpha 1` (`sbar.ts`); the view weapon's `lerpfinish`
 (`view.ts`, after 7.6); `cl.forceunderwater` and a menu toggle for `snd_waterfx`
 (F5); and listening to `snd_waterfx`, which needs a person.
+
+Found in Waves B and C, not yet steps: QuakeSpasm-compatible demo recording
+(#475: Icaro's local demos carry svc 96, 97 and 99, which QuakeSpasm doesn't
+know); 7.8's rough edges (#479: row height on small phones, the touch Back
+button over the counter, the Mods note under a mission pack); and a default key
+for `+zoom`, which has none (#476: Ironwail's F11 is the browser's fullscreen
+key).
 
 ## Target (2026-11, superseded)
 

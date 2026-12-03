@@ -59,11 +59,12 @@ numbers quoted with them weren't rechecked, except where a doc says so.
   and licence of each item, the build, the pak rule, the size budget, which
   tests could move, PR-sized steps, the maintainer's decisions of 2026-12-02
   (deploying the pak, LibreQuake's palette, no `pop.lmp`, a 2 MiB budget) and of
-  2026-12-03 (`progs.dat`, name, intro default, engine pak, art). Design only;
-  nothing is built.
+  2026-12-03 (`progs.dat`, name, intro default, engine pak, art). Steps 1 to 7
+  are built; the rest is design.
 - `intro-design-2026-12.md`: the intro page and first run as measured today, a
   recommended HTML launcher that starts in Icaro's base, the engine pak below
-  `id1`, the options, ordered steps and open questions. Design only.
+  `id1`, the options, ordered steps and the maintainer's answers (2026-12-03) to
+  its questions. Design only.
 - `style-cleanup-plan.md`: the decision to adopt `deno fmt` (two-space indent,
   80 columns) and collapse the C-style comment banners, and the status of each
   tier: 0 to 3 done, tier 4 fixed file by file. The trial results and the

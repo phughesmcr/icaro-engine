@@ -351,21 +351,22 @@ is independent.
 
 ## Open questions for the maintainer
 
+All six were decided by the maintainer on 2026-12-03, each as recommended.
+
 1. **One press, or none?** Should a first visit boot the base with no button?
-   _Recommended: one press._ Audio and fullscreen need it, and the basedir isn't
+   **Decided: one press.** Audio and fullscreen need it, and the basedir isn't
    committed before the player chooses.
 2. **Fetch before a press?** `librequake-content.md` says nothing pak-related is
    fetched until someone presses a button. May the page fetch Icaro's own two
-   paks (about 130 kB compressed) after first paint? _Recommended: yes, those
-   two only, never under Save-Data; LibreQuake and user data never._
+   paks (about 130 kB compressed) after first paint? **Decided: yes, those two
+   only, never under Save-Data; LibreQuake and user data never.**
 3. **Existing players.** Keep a player who has played but made no remembered
-   pick on LibreQuake? _Recommended: yes._
-4. **Launcher art outside the engine pak**, as plain generated files?
-   _Recommended: yes._
+   pick on LibreQuake? **Decided: yes.**
+4. **Launcher art outside the engine pak**, as plain generated files? **Decided:
+   yes.**
 5. **The engine pak's place and exemption**: `static/icaro/engine.pak`, lowest
-   of all paks, `com_modified` saved and restored, no marker? _Recommended:
-   yes._
+   of all paks, `com_modified` saved and restored, no marker? **Decided: yes.**
 6. **Desktop LibreQuake.** If step 10 confirms the 404: ship no LibreQuake card
    there, or have the desktop host fetch the pinned zips from the site?
-   _Recommended: the host fetches them; the hash check already protects the
-   result, and the web hosting needs no CORS change._
+   **Decided: the host fetches them; the hash check already protects the result,
+   and the web hosting needs no CORS change.**

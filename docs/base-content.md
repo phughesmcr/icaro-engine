@@ -1,8 +1,9 @@
 # Icaro's own base content
 
 Status (2026-12-03): steps 1 to 7 are built; the rest is design. The
-maintainer's decisions of 2026-12-02 and 2026-12-03 are below; the questions
-still open are at the end.
+maintainer's decisions of 2026-12-02 and 2026-12-03 are below; the intro page
+and the engine pak are designed in
+[intro-design-2026-12.md](intro-design-2026-12.md) (#482).
 
 - **Step 1 Done (#438)** (builder and the core files): `tools/base/` writes a
   deterministic pak from `base/` (LibreQuake's palette and licence, `quake.rc`,
@@ -76,14 +77,23 @@ still open are at the end.
   `stand` and `air` frames, a 128×96 skin in the shirt and trousers colour
   ranges, 18,480 bytes), and `deno task base-render` also writes its skin and
   views. Left: a compiler for CI, the `misc/h2ohit1` and `demon/dland2` sounds,
-  an intermission screen, and the `?base=` wiring (step 7).
+  an intermission screen, and the `?base=` wiring (step 7). **Since #481** the
+  compiled `progs.dat` is committed beside its sources (`base/qc/progs.dat`,
+  with the sources' hash in `base/qc/progs.sha256`) and recompiled by
+  `deno task base-qc`. `deno task base-build`, the dev server and the tests take
+  the committed file; `tests/base_qc_test.js` and `tests/base_play_test.js` run
+  under `deno task test`, so in CI, and `deno task base-test` is gone. No
+  compiler for CI is needed any more. Left for steps 9 and 10: shipping the pak
+  and the smoke run.
 - **Step 7 Done (#457)** (wiring): `?base=icaro` (`url_config.ts`), the Vite dev
   server's in-memory build of `/static/icaro/id1/pak0.pak`
   (`tools/base/dev_pak.js`, rebuilt when `base/` changes), `GD_ICARO_DIR`,
   `GD_BASE_PAK` and `GD_BASE_MAPS` in `server/game_data.js`, `-base icaro` for
   the agent MCP server, and `TD_MountBase` in `tests/test_data.js`.
   `client-build`, `sw.js` and the desktop host don't ship the pak yet (step 9),
-  and the intro page has no setting for it (step 11).
+  and the intro page has no setting for it (step 11). **Since #481** the dev
+  server's in-memory pak has the committed `progs.dat`, so `?base=icaro` runs
+  `map start` with no compiler.
 
 Icaro runs no game without someone else's data today. The tests, benchmarks,
 servers and browser smoke test need LibreQuake (`deno task fetch-data`, 116 MB
@@ -546,5 +556,5 @@ None left here. Decided on 2026-12-02 (see Decisions): deploying the pak, the
 palette, `pop.lmp` and the size budget. Decided on 2026-12-03: the name and
 layout (question 1), the `progs.dat` route (question 2, changed later that day),
 the intro page's default (question 3), the engine pak (question 4) and the art
-(question 5). Questions the intro design raises are at the end of
-[intro-design-2026-12.md](intro-design-2026-12.md).
+(question 5). The questions the intro design raised, decided on 2026-12-03, are
+at the end of [intro-design-2026-12.md](intro-design-2026-12.md).
