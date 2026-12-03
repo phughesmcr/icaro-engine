@@ -282,3 +282,75 @@ comparison), `p66a_agg.mjs` (the table maker). Reproduce with
 `PERF_WORLD_BATCH=2 deno task perf` on branch
 `agent/p6-6a-world-batch-proto-e254aa` (commit `b9752ed`); leave it unset for
 the base.
+
+## 6.6b result (implemented)
+
+Branch `agent/p6-6b-world-batches`, on `dev` after #444. The world is drawn from
+texture arrays (`src/render/gl_world_arrays.ts`, `GL_CreateWorldArrayMaterial`)
+in merged batches, one per (array, lit, underwater, fence, map region)
+(`R_MergeWorldBatchGroups`). Surfaces whose texture has no RGBA8 pixels, or
+whose animation mixes sizes, keep the old per-(texture, lightmap) batch.
+
+How each regression of the prototype was handled:
+
+1. **WebGL2 GPU time.** Gone: `lqdm4` fell from 5.33 to 4.54 ms. The causes
+   removed were the per-fragment uniform-array lookup for the layer (now a
+   vertex-stage `varying`, flat in both GLSL and WGSL), a map-wide batch that
+   never culled, and whole-layer lightmap uploads. Not separated one by one.
+2. **WebGPU draws and triangles.** Restored by splitting each merged batch into
+   map regions (a grid over the surfaces' centres, edge = the larger of 512 and
+   a sixth of the map's longest side), so Three.js's whole-batch frustum test
+   drops the ones off screen. An underwater batch is not split (it skips the
+   test, as before).
+3. **Pixels held twice.** Dropped: the array's buffer is the one copy, and each
+   source texture's `image.data` is a view of its layer (brush entities,
+   mirrors, `GL_UpdateTextureFiltering` and context restore still read them).
+   The lightmap blocks are views over the lightmap array's buffer.
+4. **Lightmap updates.** WebGL2 uploads only the changed rows of a layer
+   (`texSubImage3D` with the region's skip rows). WebGPU still uploads the
+   changed layer, 64 KB, as on `dev`: three.js has no sub-layer region for an
+   array texture there. A block texture is uploaded only if something else
+   samples it (a brush entity, lit water, a fallback batch).
+
+Deterministic pass (`low-end`, `spin`, GPU pass on, 20 samples), base then 6.6b:
+
+| Map, backend      | PVS-visible batches | Draw calls  | Triangles     | GPU median ms | Textures  |
+| ----------------- | ------------------- | ----------- | ------------- | ------------- | --------- |
+| `lq_e1m1`, WebGPU | 171 → 75            | 1347 → 1279 | 3849 → 3726   | 0.63 → 0.55   | 672 → 270 |
+| `lq_e1m1`, WebGL2 | 171 → 75            | 146 → 76    | 3849 → 3726   | 3.51 → 2.30   | 672 → 270 |
+| `lqdm4`, WebGPU   | 221 → 138           | 4798 → 4676 | 26295 → 26053 | 1.09 → 1.04   | 583 → 374 |
+| `lqdm4`, WebGL2   | 221 → 138           | 218 → 146   | 26295 → 26053 | 5.33 → 4.54   | 583 → 374 |
+
+"Visible" is the PVS (`mesh.visible`), not the frustum: the prototype's 13 and
+23 had no regions and so no culling. After the frustum test, an offline census
+over 96 fixed views (24 spots, 4 yaws) draws 88.6 → 25.2 batches a view on
+`lq_e1m1` and 96.7 → 40.4 on `lqdm4`, with fewer instances (1507 → 1433 and 2848
+→ 2469) and triangles (2763 → 2625 and 5647 → 4928) than base. The plan's "fewer
+than 40" holds after culling, not for the PVS count. World batches in the scene:
+1011 → 236 (`lq_e1m1`) and 223 → 123 (`lqdm4`); the browser counts 241 and 139
+`BatchedMesh`es with the water batches.
+
+Frame times (`lqdm4`, `spin`, 240 frames, no GPU pass, three interleaved rounds,
+median ms base / 6.6b): WebGPU 8.5 / 5.7, 7.0 / 5.2, 6.5 / 3.9; WebGL2 8.1 /
+7.5, 7.9 / 6.2, 7.7 / 5.3. The deterministic run's `lqdm4` WebGPU frame median
+read 5.6 base and 6.4 new, the opposite sign; the rounds above are the better
+measure, and this machine's noise between runs is about 1 ms (6.6a's base and
+base2 differed by 0.8 ms of GPU time).
+
+Fidelity, base against branch, 960x540 screenshots at a frozen clock on both
+backends and `lq_e1m1`, `lqdm4`, `start`: yaws, `r_lightmap`, `r_fullbright`,
+`gl_overbright 0`, fog, a dynamic light, `gl_texturemode` changes, an animated
+texture at three clock values, and underwater (with `realtime` frozen). Every
+view is identical except WebGPU `lq_e1m1` at one yaw, where 0.2% of the pixels
+differ by 1 or 2 levels (and 21 pixels by up to 84 with nearest filtering, a
+texel flip), and `start`, which differs from itself by about as much between two
+runs of the base. Context loss is not shown by this harness: base and branch end
+in the same state after it. Not checked pixel for pixel: mirrors, a separate
+`.lit` file, `gl_picmip`.
+
+`build_bench` hashes changed by design (the batches, their names and the
+attributes): `start` `cb73a64` → `7a87e26f`, `lq_e1m1` `fb0f7a3a` → `65232658`,
+`lq_e1m3` `e53be892` → `afcb7e74`, `lq_e0m1` `7ebb6971` → `920a7cd9`, `lq_e2m3`
+`fa81d41c` → `897affaf`. The `server_bench`, `model_bench` and `net_bench`
+checksums are unchanged. Data: `p66b-perf/`, `p66b_shots.mjs`, `p66b_diff.mjs`,
+`p66b_cull_census.mjs` in the shared notes folder.
