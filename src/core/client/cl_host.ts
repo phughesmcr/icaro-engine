@@ -37,6 +37,7 @@ import {
   CL_ReadFromServer,
   CL_SendCmd,
 } from "./cl_main.ts";
+import { CL_ShutdownCSProgs } from "./cl_csqc.ts";
 import { CL_AccumulateCmd } from "./cl_input.ts";
 import { CL_StopPlayback } from "./cl_demo.ts";
 import { V_Init } from "./view.ts";
@@ -196,6 +197,7 @@ export function CL_Host_Register(platform: ClientPlatform = {}): ClientHost {
     autosave,
 
     clearMemory: () => {
+      CL_ShutdownCSProgs(); // host.c Host_ClearMemory
       if (renderer !== null) renderer.session.clearMemory(); // D_FlushCaches
     },
 
