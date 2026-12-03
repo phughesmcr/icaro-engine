@@ -6,3 +6,5 @@
 - `fidelity-baseline-2026-12.md`, F12: fixed. `CDAudio_Play` also refused any
   track from 100 up, so Arcane Dimensions' track 180 could not play from a loose
   file either.
+- `audit/README.md`, Status, the FLAC, Opus, WAV and tracker music entry: music
+  inside paks now plays.
