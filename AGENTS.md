@@ -75,8 +75,9 @@ QuakeWorld-style client prediction.
 
 ## Commands
 
-- `deno task ci`: runs `deno fmt --check`, `deno task test`, `deno task lint`,
-  `deno task check`. Run before calling work done.
+- `deno task ci`: runs `deno fmt --check`, `deno task test`,
+  `deno task base-qc-test`, `deno task lint`, `deno task check`. Run before
+  calling work done.
 - `deno task test`: full suite (~30 s, scoped permissions). Single file:
   `deno test --allow-read --allow-write --allow-env=ICARO_DATA,HOME,USERPROFILE tests/<file>_test.js`
   (add `--filter` to narrow).
@@ -97,8 +98,9 @@ QuakeWorld-style client prediction.
   pins). `deno task base-qc-test` runs `tests/base_qc_test.js` with
   `--allow-run` (it recompiles and compares bytes when the compiler is found,
   and skips otherwise; `deno task test` runs the file without that permission,
-  so only its always-run checks count there). `deno task ci` runs both. Change
-  the QuakeC, then `base-qc`, `base-build` and the pak pin together.
+  so only its always-run checks count there; GitHub CI runs `deno task test`
+  only). `deno task ci` runs both. Change the QuakeC, then `base-qc`,
+  `base-build` and the pak pin together.
 - `deno task base-render <folder>`: renders the base's `conchars`, `conback`,
   menu, HUD and help pictures and its maps' textures (`maptex.png`) to PNG
   sheets in `<folder>` through its palette, with a top-down sketch of each map
@@ -196,9 +198,9 @@ QuakeWorld-style client prediction.
   assets in `static/` (icons, splash, vendor) are served as before.
 - LibreQuake is the default content (fetched via `deno task fetch-data` for
   tests/servers, downloaded behind `src/intro.ts` on first browser run).
-- Icaro's own base pak is built from the sources in `base/` (the working name
-  `icaro` is `BASE_PAK_PATH` in `tools/base/build.js`; `icaro` is reserved as a
-  game directory). `COM_LoadPackFile` recognises it by the SHA-256 pinned in
+- Icaro's own base pak is built from the sources in `base/` (its name `icaro` is
+  `BASE_PAK_PATH` in `tools/base/build.js`; `icaro` is reserved as a game
+  directory). `COM_LoadPackFile` recognises it by the SHA-256 pinned in
   `pak.ts`, never by its name, and does not set `com_modified` for it: a
   deliberate deviation from id's `common.c`, which has no pop.lmp to ship. Any
   other pak is still checked as id does. `base/gfx/palette.lmp` is a binary file
