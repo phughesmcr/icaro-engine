@@ -28,7 +28,8 @@ pak-related is fetched until a person presses a button, so crawlers, link
 previews and other bots that load the page never download a pak or the zip (on a
 local development host the gate may send a HEAD for the id1 paks and for
 LibreQuake that the dev server finds in the data folder; see below). `sw.js`
-caches no pak: LibreQuake and a player's own data live in the browser's storage.
+caches no pak of LibreQuake's or a player's: those live in the browser's
+storage. The one pak it keeps is Icaro's own base (`static/icaro/id1/pak0.pak`).
 
 What a launch starts (`Intro_Want`):
 

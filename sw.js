@@ -18,6 +18,17 @@
 //   less than MUSIC_RESERVE_BYTES of the storage quota free; it still streams.
 //   A rip replaced under the same name stays cached until the site's data is
 //   cleared or MUSIC_CACHE_NAME is bumped.
+// - Icaro's own base pak, static/icaro/id1/pak0.pak (the one pak the site
+//   serves, docs/base-content.md): network first, as code is, in a cache of its
+//   own that a deploy doesn't purge, so ?base=icaro still starts offline after
+//   an update. It is stored when the page loads it, not on install. The worker
+//   always asks the network for the whole file, also for a Range request: a
+//   browser sends Accept-Encoding: identity with Range, so a ranged request
+//   (the engine's first, 12 bytes) would bring the pak uncompressed, and the
+//   client Worker answers it with the whole file anyway. Online, that 200
+//   answers the Range request, as HTTP allows, and the engine uses it. Offline,
+//   or after the timeout below, the stored copy answers, a Range request with a
+//   206 cut from it.
 // - Content-hashed Vite build assets in assets/ (matching
 //   -<hash>.(js|css|wasm)): cache first (immutable). Each deploy writes a new
 //   build id into CACHE_NAME, so stale hashed chunks from older deploys are
@@ -34,7 +45,7 @@
 //   checkout shares the 127.0.0.1:8137 origin, so an older checkout's module
 //   could load against a newer one's. A request's own "reload" or "no-store"
 //   is kept.
-// - Not cached: paks (the site serves none of id's; a player's own are kept
+// - Not cached: other paks (the site serves none of id's; a player's own are kept
 //   in browser storage by src/userdata.ts, and lazy paks are read with Range
 //   requests), anything under static/librequake/ (the
 //   LibreQuake download, 56 to 116 MB, which src/librequake.ts keeps in the
@@ -53,8 +64,8 @@
 // this file.
 //
 // Bump CACHE_NAME to drop everything cached by an older worker. Version 2
-// dropped the shareware static/pak0.pak that version 1 cached. Music survives
-// that bump.
+// dropped the shareware static/pak0.pak that version 1 cached. Music and the
+// base pak survive that bump.
 
 const CACHE_NAME = "icaro-v2";
 const CACHE_PREFIX = "icaro-";
@@ -63,6 +74,9 @@ const MUSIC_CACHE_NAME = "icaro-music-v1";
 const MUSIC_MAX_BYTES = 64 * 1024 * 1024;
 // Quota left for the game: a full origin couldn't cache a new deploy
 const MUSIC_RESERVE_BYTES = 50 * 1024 * 1024;
+const BASE_CACHE_NAME = "icaro-base-v1";
+// Icaro's base pak under the scope (tools/base/build.js BASE_PAK_PATH)
+const BASE_PAK = "static/icaro/id1/pak0.pak";
 
 // A built client (cloudflare/client/build.js) replaces "main.js" here with
 // Vite's content-hashed entry and preloaded assets from dist/index.html, and
@@ -101,8 +115,8 @@ function sameOrigin(url) {
   return url.origin === self.location.origin;
 }
 
-// How to answer a GET: 'immutable', 'music', 'network', 'passthrough'
-// or null (let the browser handle it). Exported for tests through self.
+// How to answer a GET: 'basepak', 'immutable', 'music', 'network',
+// 'passthrough' or null (let the browser handle it). Exported for tests through self.
 function SW_Route(request) {
   if (request.method !== "GET") return null;
 
@@ -112,6 +126,7 @@ function SW_Route(request) {
   if (!sameOrigin(url)) return null;
 
   const scope = scopeURL();
+  if (url.pathname === new URL(BASE_PAK, scope).pathname) return "basepak";
   if (/\.pak$/i.test(url.pathname)) return "passthrough";
   if (url.pathname.startsWith(new URL(LIBREQUAKE_DIR, scope).pathname)) {
     return "passthrough";
@@ -216,6 +231,58 @@ async function SW_Network(request) {
     }
 
     return offlineResponse();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// The base pak (see the header): network first, always whole. The page gets the
+// response while a copy of it is stored.
+async function SW_BasePak(request, event) {
+  const key = new URL(BASE_PAK, scopeURL()).href;
+  const stored = async () => {
+    try {
+      const cache = await caches.open(BASE_CACHE_NAME);
+      const cached = await cache.match(key);
+      if (cached === undefined) return null;
+      return await SW_RangeResponse(cached, request.headers.get("range"));
+    } catch {
+      return null; // unreadable cache
+    }
+  };
+
+  // the URL, not the request, so no Range header goes with it
+  const init = revalidating(request) ?? { cache: request.cache };
+  const network = fetch(request.url, init).then((response) => {
+    if (response.status === 200) {
+      const copy = response.clone();
+      event.waitUntil(
+        caches.open(BASE_CACHE_NAME)
+          .then((cache) => putIfOk(cache, key, copy))
+          .catch(() => {}),
+      );
+    }
+    return response;
+  });
+
+  let timer;
+  const timeout = new Promise((resolve) => {
+    timer = setTimeout(() => resolve(null), networkTimeoutMs);
+  });
+
+  try {
+    const first = await Promise.race([network, timeout]);
+    if (first !== null) return first;
+
+    const cached = await stored();
+    if (cached !== null) {
+      network.catch(() => {});
+      return cached;
+    }
+
+    return await network;
+  } catch {
+    return await stored() ?? offlineResponse();
   } finally {
     clearTimeout(timer);
   }
@@ -454,7 +521,19 @@ async function SW_Immutable(request) {
   }
 }
 
+// Store the base pak, if the page loaded it before this worker controlled it
+async function SW_CacheBasePak(url) {
+  try {
+    const cache = await caches.open(BASE_CACHE_NAME);
+    if (await cache.match(url) !== undefined) return;
+    await putIfOk(cache, url, await fetch(url, REVALIDATE));
+  } catch {
+    // offline or over quota: it will be cached when next fetched
+  }
+}
+
 const handlers = {
+  basepak: SW_BasePak,
   immutable: SW_Immutable,
   music: SW_Music,
   network: SW_Network,
@@ -476,6 +555,11 @@ async function SW_CacheURLs(urls) {
     }
 
     const route = SW_Route(request);
+    if (route === "basepak") {
+      await SW_CacheBasePak(new URL(BASE_PAK, scopeURL()).href);
+      continue;
+    }
+
     if (route === "music") {
       tracks.push(request.url);
       continue;
@@ -522,7 +606,7 @@ self.addEventListener("activate", (event) => {
     for (const name of await caches.keys()) {
       if (
         name.startsWith(CACHE_PREFIX) && name !== CACHE_NAME &&
-        name !== MUSIC_CACHE_NAME
+        name !== MUSIC_CACHE_NAME && name !== BASE_CACHE_NAME
       ) {
         await caches.delete(name);
       }
@@ -577,6 +661,8 @@ self.addEventListener("message", (event) => {
 self.SW_Route = SW_Route;
 self.SW_CACHE_NAME = CACHE_NAME;
 self.SW_MUSIC_CACHE_NAME = MUSIC_CACHE_NAME;
+self.SW_BASE_CACHE_NAME = BASE_CACHE_NAME;
+self.SW_BASE_PAK = BASE_PAK;
 self.SW_SetNetworkTimeout = (ms) => {
   networkTimeoutMs = ms;
 };

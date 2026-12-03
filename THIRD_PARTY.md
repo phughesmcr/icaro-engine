@@ -66,7 +66,9 @@ that two branches adding entries rarely touch the same lines:
   palette, which Quake content (textures, skins, fullbright and colour ranges)
   assumes. Licence: BSD 3-clause, whose text is `base/docs/librequake-copying`
   (LibreQuake's `docs/COPYING`) and ships in the pak as
-  `docs/librequake-copying`. Source:
+  `docs/librequake-copying`. The built client and the desktop app ship that pak
+  (`static/icaro/id1/pak0.pak`, built by `deno task client-build`), so they
+  carry the palette and its licence text. Source:
   [lavenderdotpet/LibreQuake](https://github.com/lavenderdotpet/LibreQuake),
   v0.09-beta, `id1/pak0.pak`.
 

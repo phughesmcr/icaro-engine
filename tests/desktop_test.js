@@ -389,6 +389,9 @@ Deno.test("desktop files: handler enforces host, token, ranges, and blocks symli
   try {
     await Deno.writeTextFile(dir + "/index.html", "0123456789");
     await Deno.writeTextFile(dir + "/_headers", "/*\n");
+    // client-build's base pak, which -base icaro reads from dist/
+    await Deno.mkdir(dir + "/static/icaro/id1", { recursive: true });
+    await Deno.writeTextFile(dir + "/static/icaro/id1/pak0.pak", "PACKBASE");
     await Deno.mkdir(basedir + "/id1", { recursive: true });
     await Deno.writeTextFile(basedir + "/id1/pak0.pak", "PACKDATA");
     await Deno.writeTextFile(outside + "/secret.pak", "TOPSECRET");
@@ -433,6 +436,14 @@ Deno.test("desktop files: handler enforces host, token, ranges, and blocks symli
     );
     const pak0 = await get("/static/pak0.pak");
     assertEquals([pak0.status, await pak0.text()], [200, "PACKDATA"], "pak0");
+    const basePak = await get("/static/icaro/id1/pak0.pak", {
+      range: "bytes=0-3",
+    });
+    assertEquals(
+      [basePak.status, await basePak.text()],
+      [206, "PACK"],
+      "bundled base pak",
+    );
     // Symlink escaping basedir MUST be rejected
     const escape = await get("/static/pak1.pak");
     assertEquals(escape.status, 404, "symlink escape blocked");
