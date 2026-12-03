@@ -202,6 +202,10 @@ PRs #34 to #114:
     textures (not only the last one) and brush entities' sky faces. All sample
     one cloud layer pair, the last sky texture loaded; Ironwail's pair per
     texture is not ported.
+  - **Done (#465):** brush entities' liquid faces are drawn, as id's
+    `R_DrawBrushModel`, with lit water and the entity's alpha in place of the
+    water alpha (QuakeSpasm `R_DrawTextureChains_Water`, Ironwail
+    `R_DrawBrushModels_Water`).
 - **Rendering and memory:** changed lightmap rows uploaded alone (#49), lightmap
   blocks grown on demand (#51), no per-frame allocation in the mirror pass
   (#57), and dlight PointLights removed under `gl_flashblend 0` (#99).

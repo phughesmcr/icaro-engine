@@ -53,9 +53,9 @@ on findings 4 and 9 at `409254d`. The rest of this file is the older snapshot.
 - Finding 1: the client reads 666 and 999 (#274, #278). No 666 demo was run.
 - Finding 5: entity scale is ported (#299) for QuakeC, 666, 999 and Icaro's
   wire, on alias models and sprites; brush models aren't scaled, and no 666 or
-  999 demo with scale was run. `colormod` isn't ported, and Icaro's wire doesn't
-  send lerp-finish. The matrix's entity scale row is now yes, except brush
-  models.
+  999 demo with scale was run. `colormod` isn't ported. Lerp-finish reaches
+  `PROTOCOL_ICARO` clients (#469). The matrix's entity scale row is now yes,
+  except brush models.
 - Finding 7: 2PSB loads, and `.lit` colour can come from BSPX's `RGBLIGHTING`
   (#293). Other BSPX lumps are ignored, and Q64 BSP, MD3 and IQM aren't loaded.
   Tested with synthetic maps; #315's check drew a generated `RGBLIGHTING`

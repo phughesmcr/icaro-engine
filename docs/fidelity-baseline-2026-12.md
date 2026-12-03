@@ -68,6 +68,7 @@ or mods use; **Low** is narrow or cosmetic.
   `tests/vid_render_scale_test.js` covers the function's scaling, not its
   origin.
 - Reference: id `gl_rmain.c` `R_SetupGL`.
+- **Fixed (#464).**
 
 ### F2. No CSQC HUD (Medium)
 
@@ -96,6 +97,8 @@ or mods use; **Low** is narrow or cosmetic.
   no place there: it needs an Icaro extension, client and server together.
 - Reference: QuakeSpasm and Ironwail `sv_phys.c` `SV_Physics`
   (`ent->sendinterval`), `sv_main.c` `SV_WriteEntitiesToClient`.
+- **Addressed for `PROTOCOL_ICARO` (#469).** The view weapon still doesn't take
+  the player's `lerpfinish` (QuakeSpasm `view.c` `V_CalcRefdef`).
 
 ### F4. Lightstyles are not interpolated (Medium)
 
@@ -109,6 +112,8 @@ or mods use; **Low** is narrow or cosmetic.
 - Evidence: no `snd_waterfx` and no filter in `src/core/snd_dma.ts`.
 - Reference: Ironwail `snd_dma.c` `S_UnderwaterIntensityForContents`,
   `snd_mix.c` `S_SetUnderwaterIntensity`. QuakeSpasm has neither.
+- **Done (#466).** `snd_waterfx` is Ironwail's. Still missing:
+  `cl.forceunderwater` (`//v_water`) and the options menu's toggle.
 
 ### F6. No zoom, no `freelook` (Medium)
 
@@ -123,6 +128,10 @@ or mods use; **Low** is narrow or cosmetic.
   hidden. `sv_autosave`, `sv_autosave_interval` and `sv_autoload` are missing.
 - Reference: Ironwail `host.c` `Host_CheckAutosave`, `host_cmd.c`
   (`sv_autoload`). QuakeSpasm has neither.
+- **Fixed (#467).** There is an autosave during play and an autoload on death
+  and on a `changelevel` to the same map. LibreQuake's config sets
+  `sv_autoload 0`, so autoload is off on the default content, as on Ironwail.
+  Ironwail's "resume autosave" item in the skill menu is not ported.
 
 ### F8. Mods and maps can only be chosen in the URL (Medium)
 
@@ -195,9 +204,10 @@ or mods use; **Low** is narrow or cosmetic.
   `r_enhancedmodels_priority`, `r_lerplightstyles`, `r_oit`, `r_skywind`,
   `scr_centerprintbg`, `scr_conbrightness`, `scr_demobar_timeout`,
   `scr_infoscale`, `scr_menubgalpha`, `scr_menubgstyle`, `scr_pixelaspect`,
-  `scr_showspeed`, `snd_waterfx`, `sv_autoload`, `sv_autosave`,
-  `sv_autosave_interval`, `sv_gameplayfix_elevators`, `sv_gameplayfix_random`,
+  `scr_showspeed`, `sv_gameplayfix_elevators`, `sv_gameplayfix_random`,
   `zoom_fov`, `zoom_speed`.
+- Done since: `snd_waterfx` (#466), `sv_autoload`, `sv_autosave` and
+  `sv_autosave_interval` (#467).
 - Not meaningful on the web: `gl_compress_textures`, `gl_lodbias`, `gl_zfix`,
   `r_simd`, mixer rate cvars, `vid_*`, `joy_*`.
 

@@ -666,14 +666,16 @@ Progress:
   world batches, and `R_UpdateWaterBatches` picks each batch's material from the
   liquid alpha cvars once a frame; a translucent batch sorts its instances back
   to front. Brush-entity water still uses one `Mesh` per surface through
-  `EmitWaterPolysQuake`. On `lqdm4` at low-end the frame time falls 1.1–1.5 ms
-  on the best of ten runs (1.2–1.9 ms at the lower quartile) on both backends,
-  and its meshes fall from 171 to 75; `lq_e1m1`, which has few liquid surfaces,
-  is within the noise. The warp had already moved to the GPU before this step,
-  so the per-frame geometry rebuild the plan describes no longer existed. Left
-  for 6.6 and 6.7: sky is still unbatched, and on WebGPU each visible water
-  instance is still its own sub-draw (`lqdm4` draw calls rose from 4445 to 4779
-  there; they fell from 309 to 218 on WebGL2).
+  `EmitWaterPolysQuake`; since #465, a brush entity's liquid faces are merged
+  into one mesh per (texture, lit lightmap block) in its group instead. On
+  `lqdm4` at low-end the frame time falls 1.1–1.5 ms on the best of ten runs
+  (1.2–1.9 ms at the lower quartile) on both backends, and its meshes fall from
+  171 to 75; `lq_e1m1`, which has few liquid surfaces, is within the noise. The
+  warp had already moved to the GPU before this step, so the per-frame geometry
+  rebuild the plan describes no longer existed. Left for 6.6 and 6.7: sky is
+  still unbatched, and on WebGPU each visible water instance is still its own
+  sub-draw (`lqdm4` draw calls rose from 4445 to 4779 there; they fell from 309
+  to 218 on WebGL2).
 - **6.6a Done (#444)**, and recommends go. One `BatchedMesh` per (texture size,
   alpha test, underwater, lit) with texture arrays and a lightmap array takes
   the visible world objects from 171 to 13 (`lq_e1m1`) and 221 to 23 (`lqdm4`)
@@ -783,6 +785,28 @@ gamma over the 2D layer, external sky textures, Q64 BSP, MD3, QSS's extension
 builtins, `tracepos`, `imagelist`, `imagedump`, `sv_protocol`,
 `r_showbboxes_filter`, and Arcane Dimensions' CSQC view and input functions (no
 Ironwail reference).
+
+Progress:
+
+- **7.1 Done (#464).** The 3D view rectangle is no longer mirrored vertically
+  (F1): `R_VrectToViewport` gives three.js a top-left `y`, so with
+  `scr_sbaralpha 1` or `viewsize` below 100 the view sits above the status bar.
+  Checked on WebGPU and WebGL2. Left: with `scr_sbaralpha 1` the strips beside
+  the status bar are black, where id and QuakeSpasm tile them.
+- **7.2 Done (#469).** The server sends think intervals other than 0.1 s to
+  `PROTOCOL_ICARO` clients (`ICAP_OPT_LERPFINISH`, escape
+  `ICARO_EXT_LERPFINISH`). `net_bench`'s send checksums changed by design. Left:
+  the view weapon doesn't take the player's `lerpfinish` (QuakeSpasm `view.c`
+  `V_CalcRefdef`).
+- **7.4 Done (#466).** The underwater sound filter (`snd_waterfx`, F5) is
+  Ironwail's filter run in an AudioWorklet, checked by test and by measuring the
+  response in a desktop browser; nobody has listened to it.
+- **7.5 Done (#467).** `sv_autosave`, `sv_autosave_interval` and `sv_autoload`
+  work as in Ironwail (`host.c` `Host_CheckAutosave`, `host_cmd.c`
+  `Host_AutoLoad`). The save is `autosave/<map>`, and only the newest one is
+  kept (browser storage).
+- The sky fixes are in (#458, #462, and #465 for brush entities' liquid faces),
+  so 7.12 can start.
 
 ## Target (2026-11, superseded)
 
