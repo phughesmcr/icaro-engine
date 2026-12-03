@@ -84,8 +84,9 @@ cheat, under `noclip`'s rules). `bindlist` lists the key bindings.
 saved config, else to `<name>.cfg`, which `exec` runs in place of the game's
 file of that name (`default.cfg` excepted). `condump` saves the console text as
 `condump.txt`, and a browser also downloads it. Neither writes into a data
-folder: the files are kept where saves are (browser storage; the desktop app's
-settings file; Deno's `localStorage`), shared by every game directory.
+folder: the files are kept where saves are (browser storage, or the desktop
+app's settings file; the headless host keeps them only for its run), shared by
+every game directory.
 
 #### Quake (2021 rerelease)
 

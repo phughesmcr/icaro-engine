@@ -114,6 +114,8 @@ Deno.test("setpos moves the player in noclip (QS Host_SetPos_f)", () => {
 Deno.test("setpos follows the cheat commands' deathmatch rule", () => {
   const before = origin();
   const old = qcvm.pr_global_struct.deathmatch;
+  const oldClient = host_state.host_client;
+  const oldPlayer = host_state.sv_player;
   try {
     qcvm.pr_global_struct.deathmatch = 1;
     // run it as the server does a client's command: a frame's QuakeC would
@@ -128,6 +130,8 @@ Deno.test("setpos follows the cheat commands' deathmatch rule", () => {
     assertEqual(origin(), [1, 2, 300], "allowed outside it");
   } finally {
     qcvm.pr_global_struct.deathmatch = old;
+    host_state.host_client = oldClient;
+    host_state.sv_player = oldPlayer;
   }
 });
 

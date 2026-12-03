@@ -167,8 +167,8 @@ export function Con_Clear_f(): void {
  * Web-only: the settings-store key prefix of the text files the player writes
  * from the console, followed by the lowercased file name: condump.txt here and
  * writeconfig's *.cfg (host.ts, which exec reads back). They are kept where
- * saves are: browser storage, the desktop host's settings file, Deno's
- * localStorage.
+ * saves are: browser storage or the desktop host's settings file. The
+ * headless host's storage is in memory, so they last only for its run.
  */
 export const USER_FILE_PREFIX = "icaro_file_";
 
@@ -205,7 +205,7 @@ function Con_Dump_f(): void {
     a.href = url;
     a.download = "condump.txt";
     a.click();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 0);
   }
 
   Con_Printf("Dumped console text to %s.\n", "condump.txt");

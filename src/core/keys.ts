@@ -1074,7 +1074,7 @@ function Key_Bindlist_f(): void {
   let count = 0;
   for (let i = 0; i < 256; i++) {
     const binding = keybindings[i];
-    if (binding) {
+    if (binding !== null && binding !== undefined && binding.length > 0) {
       Con_Printf('   %s "%s"\n', Key_KeynumToString(i), binding);
       count++;
     }
