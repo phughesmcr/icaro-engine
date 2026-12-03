@@ -100,6 +100,7 @@ export async function Desktop_StartHost({
   electron,
   port = DESKTOP_DEFAULT_PORT,
   createServer = Desktop_CreateNodeServer,
+  releaseFetch = null,
 }) {
   const { safeArgv, stripped } = Desktop_StripDangerousSwitches(argv);
   // Chromium and Node applied these at startup; removing them here only
@@ -130,6 +131,11 @@ export async function Desktop_StartHost({
     },
     headers: Desktop_SecurityHeaders(),
     token,
+    // Chromium's network stack, so the system's proxy settings apply
+    releaseFetch: releaseFetch ??
+      (electron.net != null ?
+        (url, init) => electron.net.fetch(url, init) :
+        globalThis.fetch),
   });
 
   const allowedOrigin = new URL(server.url).origin;
