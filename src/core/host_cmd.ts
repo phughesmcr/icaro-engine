@@ -2,7 +2,11 @@
 // Ported from: WinQuake/host_cmd.c
 
 import { CLIENT_OK, SERVER_OK } from "../platform/trust.ts";
-import { Sys_FloatTime, Sys_Printf } from "../platform/sys.ts";
+import {
+  COM_GameDirIsValid,
+  Sys_FloatTime,
+  Sys_Printf,
+} from "../platform/sys.ts";
 import { INPUT_RegisterPort } from "../platform/input_port.ts";
 import {
   Storage_GetSetting,
@@ -117,7 +121,16 @@ import { SV_LinkEdict } from "./server/world.ts";
 import { SV_BroadcastPrintf, SV_ClientPrintf } from "./server/sv_send.ts";
 import { server_context } from "./server_context.ts";
 import { Loop_IsServerSocket } from "./net_loop.ts";
-import { COM_EnsureFile, COM_FindFile } from "./pak.ts";
+import {
+  COM_EnsureFile,
+  COM_FindFile,
+  COM_GameDirExists,
+  COM_ListGameDirs,
+  COM_ListMaps,
+  COM_SearchPathLines,
+} from "./pak.ts";
+import { COM_GameDirArgs } from "./com_args.ts";
+import { com_args_state } from "./com_args_state.ts";
 import { mod_alias, type model_t } from "./mod_types.ts";
 import { Mod_Extradata, Mod_ForName, Mod_Print } from "./model.ts";
 import { host_state } from "./host_state.ts";
@@ -420,6 +433,15 @@ export function Host_InitCommands(game: GameModule): void {
   Cmd_AddCommand("notarget", Host_Notarget_f, CLIENT_OK);
   Cmd_AddCommand("fly", Host_Fly_f, CLIENT_OK);
   Cmd_AddCommand("noclip", Host_Noclip_f, CLIENT_OK);
+  // No flags: neither a client nor a remote server's stuffcmd may run these
+  // (platform/trust.ts)
+  Cmd_AddCommand("game", Host_Game_f);
+  Cmd_AddCommand("games", Host_Mods_f); // QuakeSpasm: an alias of "mods"
+  Cmd_AddCommand("mods", Host_Mods_f);
+  Cmd_AddCommand("maps", Host_Maps_f);
+  Cmd_AddCommand("mapname", Host_Mapname_f);
+  Cmd_AddCommand("randmap", Host_Randmap_f);
+  Cmd_AddCommand("path", COM_Path_f);
   Cmd_AddCommand("version", Host_Version_f);
   game.initCommands(); // the game's commands: Quake's give
   Cmd_AddCommand("ping", Host_Ping_f, CLIENT_OK);
@@ -538,6 +560,215 @@ function Host_ClientMapName(cl: ClientState): string {
     name = name.substring(5);
   }
   return COM_StripExtension(name);
+}
+
+// Ironwail host_cmd.c FileList_Print. Not ported: the map descriptions and the
+// highlighting of the substring.
+function Host_PrintList(
+  names: string[],
+  types: [string, string],
+  substr: string,
+): void {
+  const search = substr.toLowerCase();
+  let count = 0;
+  for (const name of names) {
+    if (search !== "" && !name.toLowerCase().includes(search)) continue;
+    Con_Printf("   %s\n", name);
+    count++;
+  }
+
+  const type = types[count !== 1 ? 1 : 0];
+  if (search === "") {
+    if (count > 0) Con_Printf("%i %s\n", count, type);
+    else Con_Printf("no %s found\n", types[1]);
+  } else if (count > 0) {
+    Con_Printf('%i %s containing "%s"\n', count, type, substr);
+  } else {
+    Con_Printf('no %s found containing "%s"\n', types[1], substr);
+  }
+}
+
+// The maps listed: as QuakeSpasm and Ironwail, without id1's own, which are
+// not add-on levels
+function Host_ExtraMaps(): string[] {
+  return COM_ListMaps().filter((map) => !map.base).map((map) => map.name);
+}
+
+/**
+ * Ironwail host_cmd.c Host_Maps_f: maps [substring]. (QuakeSpasm's argument
+ * is a game directory instead.)
+ */
+function Host_Maps_f(): void {
+  Host_PrintList(
+    Host_ExtraMaps(),
+    ["map", "maps"],
+    Cmd_Argc() >= 2 ? Cmd_Argv(1) : "",
+  );
+}
+
+/** Ironwail host_cmd.c Host_Mods_f: mods [substring] */
+function Host_Mods_f(): void {
+  Host_PrintList(
+    COM_ListGameDirs(),
+    ["mod", "mods"],
+    Cmd_Argc() >= 2 ? Cmd_Argv(1) : "",
+  );
+}
+
+/** QuakeSpasm/Ironwail host_cmd.c Host_Mapname_f */
+function Host_Mapname_f(): void {
+  if (sv.active) {
+    Con_Printf('"mapname" is "%s"\n', sv.name);
+    return;
+  }
+
+  const clhost = client_host_state.host;
+  if (clhost !== null && clhost.cls.state === ca_connected) {
+    Con_Printf('"mapname" is "%s"\n', Host_ClientMapName(clhost.cl));
+    return;
+  }
+
+  Con_Printf("no map loaded\n");
+}
+
+/**
+ * QuakeSpasm host_cmd.c Host_Randmap_f: one of the maps `maps` lists.
+ * (Ironwail also picks id1's.)
+ */
+function Host_Randmap_f(): void {
+  if (cmd_state.cmd_source !== src_command) return;
+
+  const maps = Host_ExtraMaps();
+  if (maps.length === 0) {
+    Con_Printf("no maps\n");
+    return;
+  }
+
+  const name = maps[Math.floor(Math.random() * maps.length)];
+  Con_Printf("Starting map %s...\n", name);
+  Cbuf_AddText("map " + name + "\n");
+}
+
+/** QuakeSpasm/Ironwail common.c COM_Path_f */
+function COM_Path_f(): void {
+  Con_Printf("Current search path:\n");
+  for (const line of COM_SearchPathLines()) Con_Printf("%s\n", line);
+}
+
+/**
+ * Web-only: restarts the game with the game directory dir, or with id1 alone
+ * when null. The browser's reloads the page with ?game= (app/engine_start.js).
+ */
+export type host_gameswitch_t = (dir: string | null) => void;
+
+let host_gameswitch: host_gameswitch_t | null = null;
+
+export function Host_SetGameSwitcher(fn: host_gameswitch_t | null): void {
+  host_gameswitch = fn;
+}
+
+// COM_GameDirExists is asynchronous in the browser: the check in flight
+let host_gamecheck: Promise<void> = Promise.resolve();
+
+/** Resolves once the last `game` command has switched or refused (tests) */
+export function Host_GameSettled(): Promise<void> {
+  return host_gamecheck;
+}
+
+const MISSION_PACK_DIRS = ["rogue", "hipnotic", "quoth"];
+
+// The game directory loaded after id1, or "id1"
+function Host_GameName(): string {
+  const dirs = COM_GameDirArgs(com_args_state.com_argv);
+  return dirs.length > 0 ? dirs[dirs.length - 1] : "id1";
+}
+
+/**
+ * QuakeSpasm common.c COM_Game_f: game [directory].
+ *
+ * Deliberate deviation: C switches the file system in place. The browser
+ * reloads the page with ?game=<directory> instead (Host_SetGameSwitcher), so
+ * one game directory can be asked for: not QuakeSpasm's second, different
+ * mission pack argument, nor Ironwail's list of directories. With no switcher
+ * (a dedicated server, the desktop app) it only says what to do.
+ */
+function Host_Game_f(): void {
+  // not C: a client's or a remote server's command never reloads the page
+  if (cmd_state.cmd_source !== src_command) return;
+
+  if (Cmd_Argc() < 2) {
+    Con_Printf('"game" is "%s"\n', Host_GameName());
+    return;
+  }
+
+  // disable shareware quake (COM_CheckRegistered would stop the new page)
+  const registered = com_args_state.registered;
+  if (registered === null || registered.value === 0) {
+    Con_Printf("You must have the registered version to use modified games\n");
+    return;
+  }
+
+  let p = Cmd_Argv(1);
+  if (p === "" || p === "." || /\.\.|[/\\:]/.test(p)) {
+    Con_Printf("gamedir should be a single directory name, not a path\n");
+    return;
+  }
+
+  const lower = p.toLowerCase();
+  if (MISSION_PACK_DIRS.includes(lower)) p = lower;
+
+  if (Cmd_Argc() > 2) {
+    const p2 = Cmd_Argv(2).toLowerCase();
+    if (
+      p2.startsWith("-") === false || !MISSION_PACK_DIRS.includes(p2.slice(1))
+    ) {
+      Con_Printf('invalid mission pack argument to "game"\n');
+      return;
+    }
+    if (lower === "id1") {
+      Con_Printf("no mission pack arguments to id1 game\n");
+      return;
+    }
+    if (p2.slice(1) !== lower) {
+      Con_Printf('"game" can\'t add a mission pack to another game here\n');
+      return;
+    }
+  }
+
+  const dir = lower === "id1" ? null : p;
+  if (dir !== null && COM_GameDirIsValid(dir) === false) {
+    Con_Printf('No such game directory "%s"\n', p);
+    return;
+  }
+
+  if (lower === Host_GameName().toLowerCase()) {
+    Con_Printf('"game" is already "%s"\n', Host_GameName());
+    return;
+  }
+
+  const gameswitch = host_gameswitch;
+  if (gameswitch === null) {
+    Con_Printf(
+      '"game" can\'t be changed while running: restart with -game <dir>\n',
+    );
+    return;
+  }
+
+  const exists = dir === null ? Promise.resolve(true) : COM_GameDirExists(dir);
+  host_gamecheck = exists.then((found) => {
+    if (found === false) {
+      Con_Printf('No such game directory "%s"\n', p);
+      return;
+    }
+
+    // Kill the server. The page's unload writes the config (host.ts).
+    const clhost = client_host_state.host;
+    if (clhost !== null) clhost.CL_Disconnect();
+    server_context.Host_ShutdownServer(true);
+
+    Con_Printf('"game" changed to "%s"\n', dir ?? "id1");
+    gameswitch(dir);
+  });
 }
 
 function Host_Map_f() {

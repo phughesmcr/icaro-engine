@@ -616,6 +616,45 @@ export function URLCfg_BaseDirs(base: string | null): URLCfg_Dirs {
   };
 }
 
+/**
+ * The search string `game <dir>` reloads the page with (host_cmd.ts
+ * Host_Game_f; dir null for id1 alone): the running base (Intro_Gate's, null
+ * for id's data), so the intro page doesn't pick another, then ?game= and the
+ * parameters of search that still apply, each only as URLCfg_Parse accepts it.
+ * ?map=, ?skill=, ?room=, ?server= and ?transport= are dropped: they belong to
+ * the game being left.
+ */
+export function URLCfg_GameSwitchSearch(
+  search: string,
+  base: string | null,
+  dir: string | null,
+): string {
+  const old = new URLSearchParams(search);
+  const cfg = URLCfg_Parse(old);
+  const out = new URLSearchParams();
+  out.set(
+    "base",
+    base !== null && Object.hasOwn(URLCFG_BASE_DIRS, base) ? base : "id1",
+  );
+  const game = URLCfg_Game(dir);
+  if (game !== null) out.set("game", game.dir);
+
+  if (cfg.particles !== null) out.set("particles", cfg.particles);
+  if (cfg.listen !== null) out.set("listen", cfg.listen);
+  if (cfg.agent !== null) out.set("agent", cfg.agent);
+  const dpr = URLCfg_PixelRatio(old);
+  if (dpr !== null) out.set("dpr", String(dpr));
+  if (Number.isFinite(parseFloat(old.get("scale") ?? ""))) {
+    out.set("scale", String(URLCfg_RenderScale(old)));
+  }
+  const renderer = URLCfg_Renderer(old);
+  if (renderer !== null) out.set("renderer", renderer);
+  if (old.get("sw") === "off") out.set("sw", "off"); // main.js SW_Register
+  for (const [name, value] of cfg.cvars) out.set("cfg." + name, value);
+
+  return "?" + out.toString();
+}
+
 // ?server= and the map a server names: addresses and paths that come from
 // someone else (a crafted link, a remote host), checked before the engine
 // connects to them or fetches them (multiplayer-security.md, S7).

@@ -8,6 +8,7 @@ import {
   URLCfg_Argv,
   URLCfg_BaseDirs,
   URLCFG_CVARS,
+  URLCfg_GameSwitchSearch,
   URLCfg_LobbyServer,
   URLCfg_MapPathIsSafe,
   URLCFG_MAX_CVARS,
@@ -471,4 +472,41 @@ Deno.test("URLCfg_MapPathIsSafe: only plain maps/*.bsp paths", () => {
       throw new Error("accepted " + JSON.stringify(name));
     }
   }
+});
+
+Deno.test("URLCfg_GameSwitchSearch: `game` keeps the base and the safe parameters", () => {
+  assertEqual(
+    URLCfg_GameSwitchSearch("", null, "hipnotic"),
+    "?base=id1&game=hipnotic",
+    "id's data is pinned, so the intro page doesn't pick LibreQuake",
+  );
+  assertEqual(
+    URLCfg_GameSwitchSearch("?game=hipnotic", null, null),
+    "?base=id1",
+    "game id1 drops ?game=",
+  );
+  assertEqual(
+    URLCfg_GameSwitchSearch(
+      "?base=rerelease&game=mg1&map=start&skill=2&room=abc&server=x.example" +
+        "&transport=ws&evil=1&particles=100&listen&agent=lockstep&dpr=native" +
+        "&scale=0.5&renderer=webgl&sw=off&cfg.fov=100&cfg.rcon_password=x",
+      "rerelease",
+      "dopa",
+    ),
+    "?base=rerelease&game=dopa&particles=100&listen=&agent=lockstep" +
+      "&dpr=native&scale=0.5&renderer=webgl&sw=off&cfg.fov=100",
+    "only what URLCfg_Parse accepts and still applies",
+  );
+  assertEqual(
+    URLCfg_GameSwitchSearch("?dpr=x&scale=y&renderer=z", "nosuch", "../x"),
+    "?base=id1",
+    "bad values, an unknown base and a bad directory are left out",
+  );
+});
+
+Deno.test("URLCfg_Parse: a link can't run the game command", () => {
+  const cfg = URLCfg_Parse("?%2Bgame=hipnotic&cfg.game=x&game=a%3Bquit");
+  assertEqual(cfg.game, null, "game");
+  assertEqual(cfg.cvars, [], "cvars");
+  assertEqual(URLCfg_Argv(cfg), [], "argv");
 });
