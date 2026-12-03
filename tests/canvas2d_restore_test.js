@@ -3,7 +3,7 @@
 // the DOM: lose() does what a loss does, blanking the bitmap and then firing
 // contextrestored.
 
-import { TD_Mount } from "./test_data.js";
+import { TD_MountBase } from "./test_data.js";
 
 await import("../src/render/gl_rsurf.ts");
 
@@ -107,7 +107,7 @@ Deno.test("Canvas2D_DrawRestorable only draws on a canvas without events", () =>
 });
 
 Deno.test("the charset, conback and WAD pics come back after a lost context", async () => {
-  await TD_Mount();
+  await TD_MountBase();
   const gfx = pak.COM_FindFile("gfx.wad").data.slice();
   wad.W_LoadWadFile(gfx.buffer);
 

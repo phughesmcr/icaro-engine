@@ -1,6 +1,6 @@
 // gl_draw.c Draw_TextureMode_f: the gl_texturemode console command.
 
-import { TD_Mount } from "./test_data.js";
+import { TD_MountBase } from "./test_data.js";
 import { gl_texfilter } from "../src/core/gl_texfilter_state.ts";
 import { com_args_state } from "../src/core/com_args_state.ts";
 
@@ -167,7 +167,7 @@ Deno.test("gl_texturemode re-filters a loaded alias model skin", async () => {
 
   try {
     glquake._allGameTextures.length = 0;
-    await TD_Mount();
+    await TD_MountBase();
     const player = gl_model.Mod_ForName("progs/player.mdl", true);
     const skin = [...player._threeTextures].find((t) =>
       t.name === "progs/player.mdl_0"

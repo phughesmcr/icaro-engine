@@ -2,7 +2,8 @@
 // a stub GameModule (src/core/game_module.ts) and no src/games/ code. The
 // test brings the server up as server/game_server.js's Host_Init_Server
 // does, minus the network, with no ClientHost (src/core/client_host.ts), so
-// it is a dedicated server. The stub's progs.dat is built here in memory:
+// it is a dedicated server. The map is Icaro's base's (docs/base-content.md),
+// so no data folder is needed. The stub's progs.dat is built here in memory:
 // the engine's field layout (entvars_t and globalvars_t from progdefs.ts),
 // empty functions for every entry point the server calls, a worldspawn and a
 // StartFrame that counts frames. A second test walks this file's import
@@ -10,11 +11,7 @@
 
 import { parse } from "@babel/parser";
 import { analyse } from "../tools/layer_graph.js";
-import {
-  COM_AddPack,
-  COM_EnsureFile,
-  COM_SetLooseFileBasePaths,
-} from "../src/core/pak.ts";
+import { COM_AddPack, COM_EnsureFile } from "../src/core/pak.ts";
 import { COM_InitArgv, LOC_Init } from "../src/core/common.ts";
 import {
   Cbuf_Execute,
@@ -70,13 +67,8 @@ import {
 } from "../src/core/model.ts";
 import { qcvm } from "../src/core/progs_state.ts";
 import { host_timing } from "../src/core/host_state.ts";
-import {
-  GD_DATA_DIR,
-  GD_ID1_DIR,
-  GD_MAPS,
-  GD_PAK_PATH,
-} from "../server/game_data.js";
-import { TD_Mount } from "./test_data.js";
+import { GD_BASE_MAPS } from "../server/game_data.js";
+import { TD_MountBase } from "./test_data.js";
 
 function assert(cond, message) {
   if (cond !== true) {
@@ -276,17 +268,8 @@ function buildStubProgs() {
   return { bytes, numfunctions: functions.length };
 }
 
-const haveLibreQuake = (() => {
-  try {
-    return Deno.statSync(GD_PAK_PATH).isFile;
-  } catch {
-    return false;
-  }
-})();
-
 Deno.test({
-  name: "a stub game boots a dedicated server and runs a LibreQuake map",
-  ignore: !haveLibreQuake,
+  name: "a stub game boots a dedicated server and runs a map",
   async fn() {
     const realLog = console.log;
     const quiet = globalThis.__ICARO_QUIET_LOGS;
@@ -313,14 +296,9 @@ Deno.test({
       Cvar_RegisterVariable(horde);
       Cvar_RegisterVariable(sv_cheats);
 
-      await TD_Mount();
+      await TD_MountBase();
       LOC_Init();
-      const staticDir = GD_DATA_DIR + "id1/"; // id1's loose files
-      COM_SetLooseFileBasePaths([
-        ...(GD_ID1_DIR !== staticDir ? [GD_ID1_DIR] : []),
-        staticDir,
-      ]);
-      // Mounted last, so its progs.dat is found before LibreQuake's
+      // Mounted last, so its progs.dat is found before the base's
       const progs = buildStubProgs();
       COM_AddPack({
         files: [{ name: "progs.dat", filepos: 0, filelen: progs.bytes.length }],
@@ -333,7 +311,7 @@ Deno.test({
         "Host_InitCommands didn't call the stub's initCommands",
       );
 
-      const map = GD_MAPS.level;
+      const map = GD_BASE_MAPS.hub;
       assert(
         await COM_EnsureFile("maps/" + map + ".bsp") === true,
         "maps/" + map + ".bsp missing",

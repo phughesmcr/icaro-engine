@@ -1,7 +1,7 @@
 // Port-inventory gap G7: gl_draw.c Draw_Init stamps "(gl 1.00) 1.09" onto
 // gfx/conback.lmp with Draw_CharToConback.
 
-import { TD_Mount } from "./test_data.js";
+import { TD_MountBase } from "./test_data.js";
 
 await import("../src/render/gl_rsurf.ts");
 
@@ -88,8 +88,8 @@ Deno.test("G7: the version string lands in the conback's bottom-right corner", (
   assertEqual(other.some((v) => v !== 0), false, "640x400 conback untouched");
 });
 
-Deno.test("G7: the shareware conback gets the version stamp and nothing else changes", async () => {
-  await TD_Mount();
+Deno.test("G7: the base's conback gets the version stamp and nothing else changes", async () => {
+  await TD_MountBase();
   const gfx = pak.COM_FindFile("gfx.wad");
   wad.W_LoadWadFile(gfx.data.slice().buffer);
   const lump = wad.W_GetLumpName("conchars");
@@ -120,7 +120,7 @@ Deno.test("G7: the shareware conback gets the version stamp and nothing else cha
 });
 
 Deno.test("G7: Draw_Init stamps a copy of gfx/conback.lmp with the loaded conchars", async () => {
-  await TD_Mount();
+  await TD_MountBase();
   wad.W_LoadWadFile(pak.COM_FindFile("gfx.wad").data.slice().buffer);
   const cb = pak.COM_FindFile("gfx/conback.lmp");
   const before = cb.data.slice();
