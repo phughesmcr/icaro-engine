@@ -1,10 +1,12 @@
 // The client Worker's build (cloudflare/client/build.js): what the allowlist
 // takes, what the deny check refuses, and that everything the page loads by
-// name is on the allowlist, and that no pak is ever deployed. Vite itself isn't
-// run here (that needs --allow-run=node); what the build does around it is.
+// name is on the allowlist, and that no pak is deployed but Icaro's own base
+// pak, built from base/. Vite itself isn't run here (that needs --allow-run=node); what the build does around it is.
 
 import {
   Client_Allowed,
+  CLIENT_BASE_PAK,
+  Client_BasePak,
   Client_CheckDist,
   Client_DenyReason,
   CLIENT_FILES,
@@ -19,6 +21,8 @@ import {
   Client_SourceMap,
   Client_ViteArgs,
 } from "../cloudflare/client/build.js";
+import { Base_Build, Base_Progs } from "../tools/base/build.js";
+import { Base_ReadSources } from "../tools/base/sources.js";
 
 const root = new URL("../", import.meta.url);
 
@@ -167,6 +171,52 @@ Deno.test("client build: the dist/ check catches strays and denied files", () =>
   );
 });
 
+Deno.test("client build: dist/ may hold the base pak, by its exact path only", () => {
+  assert(CLIENT_BASE_PAK === "static/icaro/id1/pak0.pak", CLIENT_BASE_PAK);
+  const files = ["index.html", CLIENT_BASE_PAK];
+  const strays = Client_CheckDist(files, files);
+  assert(strays.length === 0, `base pak refused: ${strays}`);
+  // not built, so not expected: a stray
+  assert(
+    Client_CheckDist([CLIENT_BASE_PAK], ["index.html"]).length === 1,
+    "an unexpected base pak passed",
+  );
+  for (
+    const path of [
+      "static/icaro/id1/pak1.pak",
+      "static/icaro/id1/PAK0.PAK",
+      "static/icaro/pak0.pak",
+      "static/Icaro/id1/pak0.pak",
+      "assets/static/icaro/id1/pak0.pak",
+      "static/icaro/id1/progs.dat",
+      "static/id1/pak0.pak",
+    ]
+  ) {
+    // even when the build lists it as expected
+    assert(
+      Client_CheckDist([path], [path]).length === 1,
+      `${path} passed the dist/ check`,
+    );
+  }
+  // a tracked copy is still refused: committing a pak stays banned
+  const { denied } = Client_SelectFiles([...CLIENT_FILES, CLIENT_BASE_PAK]);
+  assert(denied.length === 1, "a tracked base pak was selected");
+});
+
+Deno.test("client build: the base pak is base-build's, from tracked sources only", async () => {
+  const sources = Base_ReadSources(new URL("base", root).pathname);
+  const tracked = [...sources.keys()].map((name) => "base/" + name);
+  const read = (path) => Deno.readFile(new URL(path, root));
+  const built = await Client_BasePak(
+    // dot files and files outside base/ are left out
+    [...tracked, "base/.DS_Store", "src/core/pak.ts"],
+    read,
+  );
+  const expected = Base_Build(sources, Base_Progs(sources));
+  assert(built.byteLength === expected.byteLength, "size differs");
+  assert(built.every((b, i) => b === expected[i]), "bytes differ");
+});
+
 Deno.test("client build: _headers hashes inline scripts and sets immutable caching for /assets/*", async () => {
   // Source index.html keeps the dev-only import map (one inline script; SW
   // registration lives in main.js)
@@ -222,6 +272,13 @@ Deno.test("client build: _headers hashes inline scripts and sets immutable cachi
       "/assets/*\n  Cache-Control: public, max-age=31536000, immutable",
     ),
     "immutable Cache-Control for /assets/*",
+  );
+  // application/octet-stream is not compressed by Cloudflare
+  assert(
+    builtHeaders.includes(
+      "/static/icaro/id1/pak0.pak\n  Content-Type: application/x-protobuf",
+    ),
+    "compressible Content-Type for the base pak",
   );
 
   // Workers static assets: 100 rules, 2,000 characters a line

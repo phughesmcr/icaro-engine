@@ -1,7 +1,7 @@
 // Tests for sw.js, the offline service worker. It runs here against fake
-// self, caches and fetch: the routing table, paks passed through (the site
-// serves none of its own), network-first code, music cached whole and served
-// by Range, and the page's cache-urls message.
+// self, caches and fetch: the routing table, other paks passed through,
+// Icaro's base pak kept for offline play, network-first code, music cached
+// whole and served by Range, and the page's cache-urls message.
 
 const SW_SOURCE = await Deno.readTextFile(new URL("../sw.js", import.meta.url));
 const ORIGIN = "https://play.example.test";
@@ -203,7 +203,14 @@ Deno.test("sw: routes each kind of request", () => {
   const range = { headers: { Range: "bytes=0-11" } };
 
   const cases = [
-    // no pak is cached any more, id1's pak0 included
+    // Icaro's base pak is the one pak the worker keeps
+    [SCOPE + "static/icaro/id1/pak0.pak", range, "basepak"],
+    [SCOPE + "static/icaro/id1/pak0.pak", undefined, "basepak"],
+    [SCOPE + "static/icaro/id1/pak1.pak", undefined, "passthrough"],
+    [SCOPE + "static/icaro/pak0.pak", undefined, "passthrough"],
+    [SCOPE + "static/icaro/id1/PAK0.PAK", undefined, "passthrough"],
+    [ORIGIN + "/static/icaro/id1/pak0.pak", undefined, "passthrough"],
+    // no other pak is cached, id1's pak0 included
     [SCOPE + "static/pak0.pak", range, "passthrough"],
     [SCOPE + "static/pak0.pak", undefined, "passthrough"],
     [SCOPE + "static/pak1.pak", range, "passthrough"],
@@ -281,8 +288,8 @@ Deno.test("sw: install precaches the shell but no pak, and an offline launch sti
   const paks = w.net.requests.filter((r) => /\.pak$/i.test(r.url));
   if (paks.length !== 0) fail("install fetched " + paks.map((r) => r.url));
 
-  // a pak is never cached, id1's pak0 included: offline it is a 404, which
-  // COM_AddPakSequence takes as "no such pak"
+  // any other pak is never cached, id1's pak0 included: offline it is a 404,
+  // which COM_AddPakSequence takes as "no such pak"
   await w.fetch(
     new Request(SCOPE + "static/pak0.pak", {
       headers: { Range: "bytes=0-11" },
@@ -439,6 +446,77 @@ Deno.test("sw: this origin's code revalidates the HTTP cache; other fetches keep
   expect(seen, SCOPE + "static/music/track02.ogg bytes=0-", "default");
   // the whole track the worker stores skips the HTTP cache altogether
   expect(seen, SCOPE + "static/music/track02.ogg", "no-store");
+});
+
+const BASE_URL = SCOPE + "static/icaro/id1/pak0.pak";
+const BASE_FILES = {
+  ...FILES,
+  "/game/static/icaro/id1/pak0.pak": "PACK-icaro-base",
+};
+const baseProbe = () =>
+  new Request(BASE_URL, { headers: { Range: "bytes=0-3" } });
+
+Deno.test("sw: the base pak loaded once answers its requests offline", async () => {
+  const w = loadWorker(BASE_FILES);
+  await w.lifecycle("install");
+  if (w.net.requests.some((r) => r.url === BASE_URL)) {
+    fail("install fetched the base pak");
+  }
+
+  // as COM_FetchPak does: the header by Range, then the whole pak
+  if ((await w.fetch(baseProbe())).status !== 206) fail("probe not a 206");
+  const whole = await w.fetch(new Request(BASE_URL));
+  await expectResponse(whole, 200, "PACK-icaro-base");
+  await w.settle();
+
+  // a deploy: the old code cache goes, the pak stays
+  await w.lifecycle("activate");
+  w.net.online = false;
+  await expectResponse(await w.fetch(baseProbe()), 206, "PACK", {
+    "content-range": "bytes 0-3/15",
+    "content-length": "4",
+  });
+  await expectResponse(
+    await w.fetch(new Request(BASE_URL)),
+    200,
+    "PACK-icaro-base",
+  );
+});
+
+Deno.test("sw: a base pak answering a Range request whole is kept", async () => {
+  const w = loadWorker(BASE_FILES);
+  // a server that ignores Range
+  w.net.answer = () => new Response("PACK-whole", { status: 200 });
+  await w.fetch(baseProbe());
+  await w.settle();
+  w.net.online = false;
+  await expectResponse(await w.fetch(baseProbe()), 206, "PACK");
+});
+
+Deno.test("sw: the base pak is network first, and offline without a copy is a 404", async () => {
+  const w = loadWorker(BASE_FILES);
+  await (await w.fetch(new Request(BASE_URL))).text();
+  await w.settle();
+  w.net.files["/game/static/icaro/id1/pak0.pak"] = "PACK-newer";
+  await expectResponse(
+    await w.fetch(new Request(BASE_URL)),
+    200,
+    "PACK-newer",
+  );
+
+  const fresh = loadWorker(BASE_FILES);
+  fresh.net.online = false;
+  const missing = await fresh.fetch(baseProbe());
+  if (missing.status !== 404) fail("status " + missing.status);
+});
+
+Deno.test("sw: cache-urls stores a base pak loaded before the worker", async () => {
+  const w = loadWorker(BASE_FILES);
+  await w.lifecycle("message", {
+    data: { type: "cache-urls", urls: [BASE_URL] },
+  });
+  const cache = await w.caches.open(w.self.SW_BASE_CACHE_NAME);
+  if (!cache.entries.has(BASE_URL)) fail("base pak not cached");
 });
 
 Deno.test("sw: activate drops older icaro caches only", async () => {
