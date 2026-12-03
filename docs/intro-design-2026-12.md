@@ -60,10 +60,11 @@ whether the CDN compresses a `.pak` was not checked.
 | Return visit, lite installed, to engine up |       — |   856 ms |          — |
 
 The phone return visits had the 4× CPU throttle and no network throttle. The
-LibreQuake downloads ran over loopback. Transfer time alone, computed: full is
-about 580 s at 1.6 Mbit/s and 46 s at 20 Mbit/s; lite about 280 s and 22 s.
-Unpacked, full takes 249 MB of browser storage and lite 79 MB. On the phone
-emulation at 4× CPU, check and unpack took 4.4 s (full) and 2.0 s (lite).
+four LibreQuake download rows are single runs over loopback, so don't compare
+full with lite from them. Transfer time alone, computed: full is about 580 s at
+1.6 Mbit/s and 46 s at 20 Mbit/s; lite about 280 s and 22 s. Unpacked, full
+takes 249 MB of browser storage and lite 79 MB. On the phone emulation at 4×
+CPU, check and unpack took 4.4 s (full) and 2.0 s (lite).
 
 The slow `?base=icaro` figure was timed from a click made after the page's
 `load` event, so the engine and three.js (610 kB with the intro) had already
@@ -145,11 +146,12 @@ server; the others are Playwright's.
 - No commercial data is served, ever. A player's files stay on the device.
 - Existing players are not moved to another game by an update.
 
-**The 1 ms rule.** `architecture-plan.md` uses it as a merge bar for performance
-work: step 6.6 was not to merge if its ablation showed less than 1 ms, and "1
-ms" is also that harness's run-to-run noise. Applied here: nothing in this
-design may add measurable work to a running game's frame, and any option that
-does must be shown to stay under 1 ms on a low-end run.
+**The 1 ms rule.** I found no written definition, so this is a reading.
+`architecture-plan.md` uses it as a minimum gain for performance work (step 6.6
+was not to merge if its ablation showed less than 1 ms), and it is about that
+harness's run-to-run noise. Read here as a cost cap: nothing in this design may
+add measurable work to a running game's frame, and any option that does must be
+shown to stay under 1 ms on a low-end run.
 
 ## Options
 
@@ -241,8 +243,9 @@ choose before the engine commits to a basedir. See open questions 1 and 2.
   browser reports Save-Data.
 - Offline: `sw.js` must keep exactly those two paths, and answer their range
   request from the cached copy. Today it passes every `Range` request and every
-  `.pak` through, so caching the file alone is not enough. Don't add them to
-  `SHELL`, which a bot's visit installs.
+  `.pak` through, so caching the file alone is not enough. Cache them when they
+  are fetched, not through `SHELL`, so that open question 2 alone decides what a
+  visit downloads.
 
 ### Touch, keyboard, gamepad, accessibility
 
