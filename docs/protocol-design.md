@@ -461,11 +461,13 @@ Revision 2's `ICAP_ENTITY_EXTRAS` is the planned home for scale on the entity
 paths, which would retire these ids.
 
 `ICAP_OPT_LERPFINISH` carries Ironwail's and QuakeSpasm's `U_LERPFINISH` in
-revision 1, and the server always sets it. `time` is the time to the entity's
-next think in 1/255 s, sent when that isn't 0.1 s (`SV_Physics` decides, as
-QuakeSpasm's does). `0x0003` lists every entity and player in the datagram that
-has one; an entity it doesn't list, or a datagram without it, has none. The one
-difference from QuakeSpasm is that a time that rounds to 0 is sent as 1.
+revision 1, and the server always sets it: it is a bit, not part of the
+revision, because an optional escape is gated by one. `time` is the time to the
+entity's next think in 1/255 s, sent when that isn't 0.1 s (`SV_Physics`
+decides, as QuakeSpasm's does). `0x0003` lists every entity and player in the
+datagram that has one; an entity it doesn't list, or a datagram without it, has
+none. The one difference from QuakeSpasm is that a time that rounds to 0 is sent
+as 1.
 
 ### Entity, player and baseline extension room
 
