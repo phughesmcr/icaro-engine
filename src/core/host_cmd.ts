@@ -433,6 +433,8 @@ export function Host_InitCommands(game: GameModule): void {
   Cmd_AddCommand("notarget", Host_Notarget_f, CLIENT_OK);
   Cmd_AddCommand("fly", Host_Fly_f, CLIENT_OK);
   Cmd_AddCommand("noclip", Host_Noclip_f, CLIENT_OK);
+  // CLIENT_OK: forwarded to the server, so on QuakeSpasm's list (sv_user.c)
+  Cmd_AddCommand("setpos", Host_SetPos_f, CLIENT_OK);
   // No flags: neither a client nor a remote server's stuffcmd may run these
   // (platform/trust.ts)
   Cmd_AddCommand("game", Host_Game_f);
@@ -1487,6 +1489,58 @@ function Host_Noclip_f() {
     host_state.sv_player!.v.movetype = MOVETYPE_WALK;
     SV_ClientPrintf("noclip OFF\n");
   }
+}
+
+/**
+ * QuakeSpasm host_cmd.c Host_SetPos_f (from FTEQW, by Alex Shadowalker). C
+ * only refuses in deathmatch; this takes noclip's check, so a guest can't
+ * teleport either.
+ */
+function Host_SetPos_f() {
+  if (cmd_state.cmd_source === src_command) {
+    Cmd_ForwardToServer();
+    return;
+  }
+
+  if (Host_CheatAllowed() === false) {
+    return;
+  }
+
+  const v = host_state.sv_player!.v;
+  const argc = Cmd_Argc();
+  if (argc !== 7 && argc !== 4) {
+    SV_ClientPrintf("usage:\n");
+    SV_ClientPrintf("   setpos <x> <y> <z>\n");
+    SV_ClientPrintf("   setpos <x> <y> <z> <pitch> <yaw> <roll>\n");
+    SV_ClientPrintf("current values:\n");
+    // one string: SV_ClientPrintf formats only %s
+    SV_ClientPrintf(
+      `   ${v.origin[0] | 0} ${v.origin[1] | 0} ${v.origin[2] | 0} ` +
+        `${v.v_angle[0] | 0} ${v.v_angle[1] | 0} ${v.v_angle[2] | 0}\n`,
+    );
+    return;
+  }
+
+  if (v.movetype !== MOVETYPE_NOCLIP) {
+    host_state.noclip_anglehack = true;
+    v.movetype = MOVETYPE_NOCLIP;
+    SV_ClientPrintf("noclip ON\n");
+  }
+
+  // make sure they're not going to whizz away from it
+  for (let i = 0; i < 3; i++) {
+    v.velocity[i] = 0;
+    v.origin[i] = Q_atof(Cmd_Argv(1 + i));
+  }
+
+  if (argc === 7) {
+    for (let i = 0; i < 3; i++) {
+      v.angles[i] = Q_atof(Cmd_Argv(4 + i));
+    }
+    v.fixangle = 1;
+  }
+
+  SV_LinkEdict(host_state.sv_player!, false);
 }
 
 function Host_Ping_f() {

@@ -1,0 +1,243 @@
+// setpos, viewpos, condump, bindlist and writeconfig (fidelity finding F13),
+// against QuakeSpasm's host_cmd.c, cl_main.c, console.c and keys.c and
+// Ironwail's host.c Host_WriteConfig_f. They run on a whole headless host, so
+// registration and the trust flags are the real ones.
+
+import {
+  headless_frame,
+  headless_init,
+  headless_map,
+} from "../server/headless_host.js";
+import { GD_MAPS } from "../server/game_data.js";
+import {
+  Cbuf_AddServerText,
+  Cbuf_AddText,
+  Cbuf_Execute,
+  Cmd_ExecuteString,
+  src_client,
+  src_command,
+} from "../src/core/cmd.ts";
+import { Con_SetAgentHook } from "../src/core/console.ts";
+import { cl, cl_entities, cls } from "../src/core/client/client.ts";
+import { CL_Disconnect } from "../src/core/client/cl_main.ts";
+import { svs } from "../src/core/server/server.ts";
+import { MOVETYPE_NOCLIP, MOVETYPE_WALK } from "../src/core/server/sv_phys.ts";
+import { qcvm } from "../src/core/progs_state.ts";
+import { host_state } from "../src/core/host_state.ts";
+import { K_F11, keybindings } from "../src/core/keys.ts";
+
+function assert(cond, message) {
+  if (cond !== true) throw new Error(message);
+}
+
+function assertEqual(actual, expected, message) {
+  const a = JSON.stringify(actual);
+  const e = JSON.stringify(expected);
+  if (a !== e) throw new Error(message + ": got " + a + ", expected " + e);
+}
+
+// Host_Init runs once per process; the tests share this host and run in order
+await headless_init();
+await headless_map(GD_MAPS.level);
+
+const CONFIG_KEY = "quake_config";
+const FILE_PREFIX = "icaro_file_";
+
+/** Runs fn and a few frames, returning what the console printed */
+function output(fn, frames = 0) {
+  let out = "";
+  Con_SetAgentHook((txt) => out += txt);
+  try {
+    fn();
+    Cbuf_Execute();
+    for (let i = 0; i < frames; i++) headless_frame();
+  } finally {
+    Con_SetAgentHook(null);
+  }
+  return out;
+}
+
+/** A console line, with the frames a forwarded command's reply needs */
+const run = (line, frames = 0) =>
+  output(() => Cbuf_AddText(line + "\n"), frames);
+
+/** The same line stuffed by a remote server */
+function stuffRemote(line) {
+  const saved = cls.netcon;
+  cls.netcon = { address: "wss://host.example/room" };
+  try {
+    Cbuf_AddServerText(line + "\n");
+    Cbuf_Execute();
+  } finally {
+    cls.netcon = saved;
+  }
+}
+
+function storageSnapshot() {
+  const out = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const key = localStorage.key(i);
+    out.push([key, localStorage.getItem(key)]);
+  }
+  return JSON.stringify(out.sort());
+}
+
+const player = () => svs.clients[0].edict.v;
+const origin = () => Array.from(player().origin);
+
+Deno.test("setpos moves the player in noclip (QS Host_SetPos_f)", () => {
+  const v = player();
+  assertEqual(v.movetype, MOVETYPE_WALK, "walking at the start");
+
+  const out = run("setpos 10 20 300", 4);
+  assert(out.includes("noclip ON\n"), "noclip message: " + out);
+  assertEqual(v.movetype, MOVETYPE_NOCLIP, "movetype");
+  assertEqual(origin(), [10, 20, 300], "origin");
+  assertEqual(Array.from(v.velocity), [0, 0, 0], "velocity");
+
+  run("setpos -16 8.5 280 10 90 0", 4);
+  assertEqual(origin(), [-16, 8.5, 280], "origin with angles");
+  assertEqual(Math.round(cl.viewangles[1]), 90, "fixangle turns the view");
+
+  const usage = run("setpos 1 2", 4);
+  assert(
+    usage.includes(
+      "usage:\n   setpos <x> <y> <z>\n" +
+        "   setpos <x> <y> <z> <pitch> <yaw> <roll>\ncurrent values:\n" +
+        "   -16 8 280 ",
+    ),
+    "usage: " + usage,
+  );
+  assertEqual(origin(), [-16, 8.5, 280], "usage moves nothing");
+});
+
+Deno.test("setpos follows the cheat commands' deathmatch rule", () => {
+  const before = origin();
+  const old = qcvm.pr_global_struct.deathmatch;
+  try {
+    qcvm.pr_global_struct.deathmatch = 1;
+    // run it as the server does a client's command: a frame's QuakeC would
+    // put deathmatch back
+    host_state.host_client = svs.clients[0];
+    host_state.sv_player = svs.clients[0].edict;
+    const command = () => Cmd_ExecuteString("setpos 1 2 300", src_client);
+    output(command);
+    assertEqual(origin(), before, "refused in deathmatch");
+    qcvm.pr_global_struct.deathmatch = 0;
+    output(command);
+    assertEqual(origin(), [1, 2, 300], "allowed outside it");
+  } finally {
+    qcvm.pr_global_struct.deathmatch = old;
+  }
+});
+
+Deno.test("viewpos prints the player's position and angles (QS CL_Viewpos_f)", () => {
+  run("setpos 40 -24 320 5 45 0", 8);
+  const o = cl_entities[cl.viewentity].origin;
+  const a = cl.viewangles;
+  assertEqual([o[0] | 0, o[1] | 0, o[2] | 0], [40, -24, 320], "client origin");
+  assertEqual(
+    run("viewpos"),
+    `Viewpos: (40 -24 320) ${a[0] | 0} ${a[1] | 0} ${a[2] | 0}\n`,
+    "output",
+  );
+});
+
+Deno.test("bindlist lists every binding and counts them (QS Key_Bindlist_f)", () => {
+  const saved = keybindings.slice();
+  try {
+    run("unbindall");
+    assertEqual(run("bindlist"), "0 bindings\n", "none");
+    run('bind F11 "echo hi"');
+    run("bind a +left");
+    assertEqual(
+      run("bindlist"),
+      '   a "+left"\n   F11 "echo hi"\n2 bindings\n',
+      "two",
+    );
+  } finally {
+    for (let i = 0; i < 256; i++) keybindings[i] = saved[i];
+  }
+});
+
+Deno.test("condump keeps the console text as condump.txt (QS Con_Dump_f)", () => {
+  const key = FILE_PREFIX + "condump.txt";
+  try {
+    run("clear");
+    run("echo condump marker");
+    assertEqual(
+      run("condump"),
+      "Dumped console text to condump.txt.\n",
+      "output",
+    );
+    // leading blank lines skipped, trailing spaces (echo's) trimmed
+    assertEqual(localStorage.getItem(key), "condump marker\n", "text");
+  } finally {
+    localStorage.removeItem(key);
+  }
+});
+
+Deno.test("writeconfig saves the config, and exec runs what it wrote", () => {
+  const saved = localStorage.getItem(CONFIG_KEY);
+  const binding = keybindings[K_F11];
+  try {
+    run('bind F11 "echo first"');
+    assertEqual(run("writeconfig"), "Wrote config.cfg.\n", "default name");
+    assert(
+      localStorage.getItem(CONFIG_KEY).includes('bind "F11" "echo first"\n'),
+      "saved config",
+    );
+
+    // Ironwail adds .cfg
+    assertEqual(run("writeconfig MyKeys"), "Wrote MyKeys.cfg.\n", "named");
+    const text = localStorage.getItem(FILE_PREFIX + "mykeys.cfg");
+    assert(text.includes('bind "F11" "echo first"\n'), "named file");
+    assert(text.includes('sensitivity "'), "archived cvars");
+
+    run('bind F11 "echo second"');
+    run("exec mykeys.cfg");
+    assertEqual(keybindings[K_F11], "echo first", "exec of the named file");
+
+    run('bind F11 "echo second"');
+    run("exec config.cfg");
+    assertEqual(keybindings[K_F11], "echo first", "exec of the config");
+
+    // the game's default.cfg is never replaced by a written one
+    run('bind F11 "echo mine"');
+    run("writeconfig default");
+    run("exec default.cfg");
+    assert(keybindings[K_F11] !== "echo mine", "default.cfg is the game's");
+  } finally {
+    localStorage.removeItem(FILE_PREFIX + "mykeys.cfg");
+    localStorage.removeItem(FILE_PREFIX + "default.cfg");
+    if (saved === null) localStorage.removeItem(CONFIG_KEY);
+    else localStorage.setItem(CONFIG_KEY, saved);
+    keybindings[K_F11] = binding;
+  }
+});
+
+Deno.test("a remote stuffcmd can't write a file or move the player", () => {
+  const lines = ["writeconfig", "writeconfig evil", "condump"];
+  try {
+    const before = storageSnapshot();
+    for (const line of lines) stuffRemote(line);
+    assertEqual(storageSnapshot(), before, "nothing written");
+
+    // the control: the player's own console writes with the same lines
+    for (const line of lines) {
+      const was = storageSnapshot();
+      localStorage.removeItem(CONFIG_KEY);
+      Cmd_ExecuteString(line, src_command);
+      assert(storageSnapshot() !== was, line + " writes locally");
+    }
+
+    const at = origin();
+    output(() => stuffRemote("setpos 0 0 300"), 4);
+    assertEqual(origin(), at, "remote setpos refused");
+  } finally {
+    for (const name of ["evil.cfg", "condump.txt"]) {
+      localStorage.removeItem(FILE_PREFIX + name);
+    }
+    CL_Disconnect();
+  }
+});

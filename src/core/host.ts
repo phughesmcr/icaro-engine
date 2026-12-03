@@ -36,6 +36,8 @@ import {
   Cbuf_InsertText,
   Cbuf_IsEmpty,
   Cmd_AddCommand,
+  Cmd_Argc,
+  Cmd_Argv,
   Cmd_Exists,
   Cmd_Init,
   Cmd_SetExecFilter,
@@ -53,6 +55,7 @@ import {
   Con_DPrintf as RealConDPrintf,
   Con_Init,
   Con_Printf as RealConPrintf,
+  USER_FILE_PREFIX,
 } from "./console.ts";
 import { PR_Init } from "./pr_edict.ts";
 import { Mod_ClearAll, Mod_Init, R_InitTextures } from "./model.ts";
@@ -251,6 +254,9 @@ function Host_InitLocal(game: GameModule): void {
   Cvar_RegisterVariable(horde);
   Cvar_RegisterVariable(sv_cheats);
 
+  // No flags: a remote server's stuffcmd must not write
+  Cmd_AddCommand("writeconfig", Host_WriteConfig_f);
+
   Host_FindMaxClients();
 
   host_timing.host_time = 1.0; // so a think at time 0 won't get called
@@ -332,6 +338,11 @@ let host_savedconfig_done = false;
  * as Ironwail's Cmd_Exec_f runs ironwail.cfg in its place. It so runs where
  * quake.rc has it, in id's order: after default.cfg, before autoexec.cfg and
  * stuffcmds.
+ *
+ * Any other *.cfg is the one writeconfig left in the browser's storage, if it
+ * did, in place of the game's file (C writes a loose file into the game
+ * directory). Not default.cfg, whose copy in a pak beats a loose one in C.
+ * The store is shared by every game directory, like the saved config.
  */
 function Host_ExecFilter(name: string, text: string | null): string | null {
   if (name === "default.cfg" && text !== null) {
@@ -349,6 +360,12 @@ function Host_ExecFilter(name: string, text: string | null): string | null {
       Con_Printf("Loaded saved config from localStorage\n");
       return saved;
     }
+  }
+
+  const lower = name.toLowerCase();
+  if (lower.endsWith(".cfg") && lower !== "default.cfg") {
+    const written = Storage_GetSetting(USER_FILE_PREFIX + lower);
+    if (written !== null) return written;
   }
 
   return text;
@@ -1209,16 +1226,46 @@ export function Host_PageHide() {
 // Writes key bindings and archived cvars to localStorage
 const CONFIG_STORAGE_KEY = "quake_config";
 
-export function Host_WriteConfiguration() {
+export function Host_WriteConfiguration(): boolean {
   if (host_state.host_initialized !== true) {
-    return;
+    return false;
   }
 
   const config = Key_WriteBindings() + Cvar_WriteVariables();
 
   if (Storage_SetSetting(CONFIG_STORAGE_KEY, config) === false) {
     Con_Printf("Couldn't save config.\n");
+    return false;
   }
+  return true;
+}
+
+/**
+ * Ironwail host.c Host_WriteConfig_f and Host_WriteConfigurationToFile:
+ * "writeconfig [name]". config.cfg is the saved config; another name is a user
+ * file (console.ts USER_FILE_PREFIX) that exec runs. Ironwail's trailing
+ * vid_restart and +mlook lines are left out: there is no vid_restart here, and
+ * mouse look is the archived freelook cvar.
+ */
+function Host_WriteConfig_f(): void {
+  // a dedicated server has no config
+  if (
+    host_state.host_initialized !== true || client_host_state.host === null
+  ) {
+    return;
+  }
+
+  let name = Cmd_Argc() >= 2 ? Cmd_Argv(1) : "config.cfg";
+  if (name.endsWith(".cfg") === false) name += ".cfg";
+
+  const lower = name.toLowerCase();
+  const written = lower === "config.cfg" ?
+    Host_WriteConfiguration() :
+    Storage_SetSetting(
+      USER_FILE_PREFIX + lower,
+      Key_WriteBindings() + Cvar_WriteVariables(),
+    );
+  Con_Printf(written ? "Wrote %s.\n" : "Couldn't write %s.\n", name);
 }
 
 /** Cleanly shut down everything */

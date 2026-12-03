@@ -11,6 +11,7 @@ import {
 import {
   HOSTHIDDEN_RegisterPort,
   STORAGE_RegisterPort,
+  Storage_SetSetting,
 } from "../platform/storage_port.ts";
 
 import {
@@ -162,6 +163,54 @@ export function Con_Clear_f(): void {
   }
 }
 
+/**
+ * Web-only: the settings-store key prefix of the text files the player writes
+ * from the console, followed by the lowercased file name: condump.txt here and
+ * writeconfig's *.cfg (host.ts, which exec reads back). They are kept where
+ * saves are: browser storage, the desktop host's settings file, Deno's
+ * localStorage.
+ */
+export const USER_FILE_PREFIX = "icaro_file_";
+
+/**
+ * QuakeSpasm console.c Con_Dump_f (johnfitz, from Quake 2). C writes
+ * <gamedir>/condump.txt; here it is a user file, and a browser also downloads
+ * it, since nothing else shows a player what is in storage.
+ */
+function Con_Dump_f(): void {
+  const width = con_state.con_linewidth;
+  const total = con_state.con_totallines;
+  let text = "";
+  let started = false; // skip initial empty lines
+  for (let l = Math.max(0, con_current - total + 1); l <= con_current; l++) {
+    const start = (l % total) * width;
+    let end = width;
+    while (end > 0 && con_text![start + end - 1] === 32) end--;
+    if (end === 0 && started === false) continue;
+    started = true;
+    for (let x = 0; x < end; x++) {
+      text += String.fromCharCode(con_text![start + x] & 0x7f);
+    }
+    text += "\n";
+  }
+
+  if (Storage_SetSetting(USER_FILE_PREFIX + "condump.txt", text) === false) {
+    Con_Printf("ERROR: couldn't open file %s.\n", "condump.txt");
+    return;
+  }
+
+  if (typeof document !== "undefined") {
+    const url = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "condump.txt";
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  Con_Printf("Dumped console text to %s.\n", "condump.txt");
+}
+
 export function Con_ClearNotify(): void {
   for (let i = 0; i < NUM_CON_TIMES; i++) {
     con_times[i] = 0;
@@ -263,6 +312,7 @@ export function Con_Init(): void {
   Cmd_AddCommand("messagemode", Con_MessageMode_f);
   Cmd_AddCommand("messagemode2", Con_MessageMode2_f);
   Cmd_AddCommand("clear", Con_Clear_f);
+  Cmd_AddCommand("condump", Con_Dump_f);
   con_state.con_initialized = true;
 }
 
