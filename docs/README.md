@@ -59,13 +59,13 @@ numbers quoted with them weren't rechecked, except where a doc says so.
   and licence of each item, the build, the pak rule, the size budget, which
   tests could move, PR-sized steps, the maintainer's decisions of 2026-12-02
   (deploying the pak, LibreQuake's palette, no `pop.lmp`, a 2 MiB budget) and of
-  2026-12-03 (`progs.dat`, name, intro default, engine pak, art). Steps 1 to 7,
-  9 and 10 are built (the base ships with the client, intro design step 1) and
-  step 8 is partly done; the rest is design.
+  2026-12-03 (`progs.dat`, name, intro default, engine pak, art). Steps 1 to 10
+  are built (the base ships with the client, intro design step 1), and the intro
+  design's step 4 replaces step 11.
 - `intro-design-2026-12.md`: the intro page and first run as measured before
   step 1, a recommended HTML launcher that starts in Icaro's base, the engine
   pak below `id1`, the options, ordered steps and the maintainer's answers
-  (2026-12-03) to its questions. Steps 1 to 3 are built; the later steps are
+  (2026-12-03) to its questions. Steps 1 to 4 and 10 are built; the others are
   design.
 - `style-cleanup-plan.md`: the decision to adopt `deno fmt` (two-space indent,
   80 columns) and collapse the C-style comment banners, and the status of each
@@ -77,8 +77,9 @@ numbers quoted with them weren't rechecked, except where a doc says so.
   `architecture-plan.md`.
 - `csqc-design-2026-12.md`: design for a HUD-only CSQC (Phase 7, step 7.9): a
   second progs beside the server's, the builtins, what a remote server can reach
-  through it, custom stats, and the cut of step 7.10. Design only; nothing is
-  built.
+  through it, custom stats, and the cut of step 7.10. Parts a to d of 7.10
+  (shared builtins, the second VM, custom stats, the 2D draw functions) are
+  built; the HUD is not.
 - `perf-baseline-2026-12.md`: low-end performance measured on `dev` `d92d4b9`
   (frame time on `lq_e1m1`, `lqdm2` and `lqdm4`, both backends, both profiles;
   where the time goes; bench checksums; the harness's limits) and the raw data
