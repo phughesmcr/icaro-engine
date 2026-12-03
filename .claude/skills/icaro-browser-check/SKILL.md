@@ -43,8 +43,9 @@ fails, that is the first finding; read `tools/browser/out/`.
 - Start the `static` launch config with `preview_start`. It has `autoPort`, so
   each worktree gets its own free port and origin. The local server's
   LibreQuake counts as installed there, so nothing is downloaded: a `?map=`
-  link starts the game straight away, and a plain URL shows the intro page
-  once with a "Play LibreQuake" button.
+  link starts the game straight away, and a plain URL shows the launcher
+  once, whose focused "Play" starts Icaro's base (name `?base=librequake` for
+  LibreQuake).
 - URL parameters: `?map=lq_e1m1`, `?renderer=webgpu|webgl`,
   `?base=librequake|id1|rerelease|icaro`, `?game=rogue|hipnotic|quoth|<dir>`,
   `?skill=0-3`, `?sw=off` (unregisters the service worker if a stale module is

@@ -72,8 +72,8 @@ export const UD_LQ_MANIFEST = "librequake/manifest.json";
 export const UD_LQ_PARTS = "librequake/download/";
 
 /**
- * localStorage key of the content a person last picked to play (src/intro.ts
- * Intro_Decide): "librequake" or "id1". Set only by a click.
+ * localStorage key of the content a person last picked to play (intro.ts
+ * Intro_Decide): "icaro", "librequake" or "id1". Set only by a click.
  */
 export const UD_CHOICE_KEY = "icaro_content";
 
@@ -740,6 +740,7 @@ async function UD_Fill(body: HTMLElement, status: HTMLElement): Promise<void> {
       const params = new URLSearchParams(location.search);
       params.delete("game");
       params.delete("base");
+      params.delete("launcher"); // it would show the launcher again
       for (const [k, v] of new URLSearchParams(opt.query)) params.set(k, v);
       const q = params.toString();
       location.href = location.pathname + (q !== "" ? "?" + q : "");

@@ -1,21 +1,24 @@
-// The intro page (web-only, no C source): main.js waits on Intro_Gate before
-// it loads any game data. Nothing pak-related is fetched until a person
-// presses a button here, so crawlers, link previews and other bots that
-// load the page never download a pak (and sw.js no longer fetches one on
-// install). The page offers LibreQuake, the standard content, downloaded on
-// first use (src/librequake.ts), and id's own data when a player has added
-// id1's pak0.pak in Options, Game data (src/userdata.ts). The site serves no
-// id pak, so id's data is never started without it. The one exception is a
-// local development host (Intro_IsDevHost), where the page asks with HEAD
-// whether static/ serves id1's paks, so a developer's own copies start
-// without being added, and whether it serves LibreQuake (deno task
-// fetch-data), so it isn't downloaded into each new origin's storage (every
-// dev-server port is one): on any other host nothing is asked.
+// The launcher (web-only, no C source): the first screen, drawn by the entry
+// chunk before the engine. main.js waits on Intro_Gate before it loads any
+// game data. Nothing pak-related is fetched until a person presses a button
+// here, so crawlers, link previews and other bots that load the page never
+// download a pak (and sw.js no longer fetches one on install). Play starts
+// Icaro's own base (docs/base-content.md); beside it are LibreQuake,
+// downloaded on first use (librequake.ts), and id's own data when a player has
+// added id1's pak0.pak (userdata.ts). The site serves no id pak, so id's data
+// is never started without it. The one exception is a local development host
+// (Intro_IsDevHost), where the page asks with HEAD whether static/ serves
+// id1's paks, so a developer's own copies start without being added, and
+// whether it serves LibreQuake (deno task fetch-data), so it isn't downloaded
+// into each new origin's storage (every dev-server port is one): on any other
+// host nothing is asked.
 //
 // A person who has pressed Play on this device before skips the page when
 // what they start needs no download: that state (localStorage) is only ever
 // written by a click here or in the Game data panel, so a bot loading the
-// page fresh still stops here. docs/librequake-content.md has the details.
+// page fresh still stops here. ?launcher=1 shows it anyway.
+// docs/intro-design-2026-12.md has the design, docs/librequake-content.md the
+// rules.
 
 /// <reference lib="dom" />
 
@@ -32,10 +35,11 @@ import {
   type LQ_Release,
   LQ_RELEASES,
 } from "./librequake.ts";
-import { URLCfg_Game } from "./url_config.ts";
+import { URLCfg_Game, URLCfg_Launcher } from "./url_config.ts";
 import {
   UD_CHOICE_KEY,
   UD_ErrorField,
+  UD_Import,
   UD_LQ_PREFIX,
   UD_OpenStore,
   UD_PakKey,
@@ -84,11 +88,18 @@ export interface Intro_Env {
   readonly localPaks?: (() => Promise<Intro_Paks>) | undefined;
   readonly localLibreQuake?: (() => Promise<boolean>) | undefined;
   install(release: LQ_Release, opts: LQ_InstallOpts): Promise<unknown>;
+  /** Copies the player's own paks into the store (userdata.ts UD_Import) */
+  importPaks(files: File[]): Promise<{ lines: string[]; paks: number }>;
   persist(): unknown;
 }
 
 /** localStorage key set once a person has pressed Play on this device. */
 export const INTRO_PLAYED_KEY = "icaro_played";
+
+// The game's viewport (index.html) forbids pinch-zoom; the launcher's text
+// can be zoomed, and the game's is put back when it starts
+const INTRO_VIEWPORT =
+  "width=device-width, initial-scale=1.0, viewport-fit=cover";
 
 // A link names content needing id's data with ?game= (mission packs and
 // add-ons), read through url_config.ts as main.js reads it: a name it
@@ -176,21 +187,25 @@ const INTRO_GAME_LABELS: Readonly<Record<string, string>> = {
 };
 
 /**
- * The content a launch wants, from its URL, the person's last pick and
- * whether id1's pak0.pak is stored here (id1): { base, named, missing }
- * where base is what main.js reads as ?base (null for id's data in static/,
- * "librequake", "rerelease", "icaro", or an unknown value main.js reports),
- * named is
- * true when the URL chose it, and missing is true when the URL asked for id's
- * data but none is stored: base is then "librequake", since id's data would
- * 404. ?base=id1 asks for id's data by name. A remembered pick of id's data
- * with none stored falls back to LibreQuake as if the person had picked
- * nothing.
+ * The content a launch wants, from its URL, the person's last pick, whether
+ * they have played here before (played) and whether id1's pak0.pak is stored
+ * here (id1): { base, named, missing } where base is what main.js reads as
+ * ?base (null for id's data in static/, "librequake", "rerelease", "icaro", or
+ * an unknown value main.js reports), named is true when the URL chose it, and
+ * missing is true when the URL asked for id's data but none is stored: base is
+ * then "librequake", since id's data would 404. ?base=id1 asks for id's data
+ * by name.
+ *
+ * With nothing in the URL: the last pick; else LibreQuake for someone who has
+ * played before (an update doesn't move them), Icaro's base on a first visit.
+ * A pick of id's data with none stored counts as no pick by someone who has
+ * played.
  */
 export function Intro_Want(
   params: URLSearchParams,
   choice: string | null,
   id1 = false,
+  played = false,
 ): Intro_Wanted {
   const base = params.get("base");
   if (base !== null && base !== "id1") return { base, named: true };
@@ -202,23 +217,29 @@ export function Intro_Want(
     return { base: "librequake", named: true, missing: false };
   }
   if (choice === "id1" && id1) return { base: null, named: false };
+  if (choice === "icaro" || (choice === null && played === false)) {
+    return { base: "icaro", named: false };
+  }
   return { base: "librequake", named: false };
 }
 
 /**
- * Whether the intro page must ask: { start: base } to go straight on, or
+ * Whether the launcher must ask: { start: base } to go straight on, or
  * { ask: want } (see Intro_Want). It asks unless a person pressed Play on
  * this device before (played), or the URL is a devMap link to LibreQuake,
  * and the content is there without a download; a URL that asked for id's
- * data it can't have always shows its page.
+ * data it can't have always shows its page, as ?launcher=1 does.
  */
 export function Intro_Decide(
   { params, played, choice, installed, id1, devMap }: Intro_DecideArgs,
 ): Intro_Decision {
-  const want = Intro_Want(params, choice, id1 === true);
+  const want = Intro_Want(params, choice, id1 === true, played);
   const download = want.base === "librequake" && installed === false;
   const known = played || (devMap === true && want.base === "librequake");
-  if (known && download === false && want.missing !== true) {
+  if (
+    known && download === false && want.missing !== true &&
+    URLCfg_Launcher(params) === false
+  ) {
     return { start: want.base };
   }
   return { ask: want };
@@ -241,23 +262,33 @@ export function Intro_Describe(params: URLSearchParams): string {
   return "Quake";
 }
 
+// The backdrop is a placeholder gradient until the art
+// (intro-design-2026-12.md, step 9). No animation or transition.
 const INTRO_STYLE = `
 #intro { position: fixed; inset: 0; z-index: 200; overflow: auto;
-  background: #000; color: #ddd; font: 16px/1.45 system-ui, sans-serif;
-  display: flex; align-items: center; justify-content: center;
+  background: linear-gradient(#1d1410, #000 70%) #000; color: #ddd;
+  font: 1rem/1.45 system-ui, sans-serif; display: flex;
   padding: max(16px, env(safe-area-inset-top))
-  max(16px, env(safe-area-inset-right)) 16px max(16px, env(safe-area-inset-left));
+  max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom))
+  max(16px, env(safe-area-inset-left));
   -webkit-user-select: text; user-select: text; }
-#intro .intro-box { max-width: 34em; }
-#intro h1 { font-size: 28px; margin: 0 0 8px; color: #fc8; }
+#intro .intro-box { margin: auto; width: 100%; max-width: 46em; }
+#intro h1 { font-size: 1.75rem; line-height: 1.2; color: #fc8; }
+#intro h2 { font-size: 1.1rem; color: #fc8; }
 #intro p { margin: 8px 0; }
-#intro .intro-small { font-size: 13px; color: #999; }
+#intro .intro-small { font-size: 0.8125rem; color: #aaa; }
 #intro a { color: #fc8; }
-#intro button { font: inherit; min-height: 44px; padding: 8px 16px;
-  margin: 4px 8px 4px 0; color: #fff; background: #533;
+#intro .intro-cards { display: grid; gap: 12px; margin: 12px 0;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17em), 1fr)); }
+#intro section { border: 1px solid #543; border-radius: 8px; padding: 12px;
+  background: rgba(0, 0, 0, 0.5); }
+#intro button { font: inherit; min-height: 44px; min-width: 44px;
+  padding: 8px 16px; margin: 4px 8px 4px 0; color: #fff; background: #533;
   border: 1px solid #a76; border-radius: 6px; cursor: pointer; }
 #intro button.intro-main { background: #842; border-color: #fc8; }
 #intro button:disabled { opacity: 0.5; cursor: default; }
+#intro :focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+#intro input[type="file"] { font: inherit; min-height: 44px; max-width: 100%; }
 #intro .intro-bar { height: 4px; background: #333; margin: 12px 0 4px; }
 #intro .intro-bar div { height: 100%; width: 0%; background: #fc8; }
 #intro .intro-status { min-height: 1.45em; white-space: pre-wrap; }
@@ -281,6 +312,7 @@ function Intro_BrowserEnv(): Intro_Env {
     localLibreQuake: () =>
       Intro_LocalLibreQuake(globalThis.location?.hostname ?? ""),
     install: LQ_Install,
+    importPaks: UD_Import,
     persist: () => globalThis.navigator?.storage?.persist?.().catch(() => {}),
   };
 }
@@ -288,7 +320,7 @@ function Intro_BrowserEnv(): Intro_Env {
 /**
  * Called by main.js before any game data loads: resolves to the ?base value
  * main.js should use (see Intro_Want) once a person has picked what to play,
- * or at once when Intro_Decide says the page can be skipped. env stands in
+ * or at once when Intro_Decide says the launcher can be skipped. env stands in
  * for the browser in tests.
  */
 export async function Intro_Gate(
@@ -372,7 +404,23 @@ function Intro_El<K extends keyof HTMLElementTagNameMap>(
   return el;
 }
 
-// The page itself; resolves with the base to start once a person picks
+// What a link that names its content starts, and why, above its card
+function Intro_Why(params: URLSearchParams, want: Intro_Wanted): string {
+  if (params.has("base") === false && want.base === "librequake") {
+    if (params.has("room")) {
+      return "This link starts a multiplayer game, which runs LibreQuake: " +
+        "lobby rooms use its maps.";
+    }
+    if (params.has("map")) {
+      return "This link starts a map by name, and the name is one of " +
+        "LibreQuake's.";
+    }
+  }
+  return "This link starts " + Intro_Describe(params) + ".";
+}
+
+// The launcher itself; resolves with the base to start once a person picks.
+// A bare launch shows every card; a link shows only what can start it.
 function Intro_Show(
   env: Intro_Env,
   params: URLSearchParams,
@@ -388,159 +436,307 @@ function Intro_Show(
       const style = Intro_El(doc, "style", INTRO_STYLE, doc.head);
       style.id = "intro-style";
     }
+    const viewport = doc.querySelector('meta[name="viewport"]');
+    const gameViewport = viewport?.getAttribute("content") ?? null;
+    viewport?.setAttribute("content", INTRO_VIEWPORT);
+
     const page = Intro_El(doc, "div", null, doc.body);
     page.id = "intro";
     page.setAttribute("role", "dialog");
     page.setAttribute("aria-label", "Icaro Engine");
-    const box = Intro_El(doc, "div", null, page);
+    const box = Intro_El(doc, "main", null, page);
     box.className = "intro-box";
 
     Intro_El(doc, "h1", "Icaro Engine", box);
     Intro_El(
       doc,
       "p",
-      "Quake's engine in your browser, ported function by function from " +
-        "id Software's C source.",
+      "A web game engine grown from Quake. Plays Quake, its mods and the " +
+        "rerelease with your files.",
       box,
     );
-    const about = Intro_El(doc, "p", null, box);
-    if (want.missing === true) {
-      about.textContent = "This link starts Quake from id Software's own " +
-        "files, which aren't in this browser. They can be added from the " +
-        "menu (Options, Game data). LibreQuake, a free and open " +
-        "replacement made by its own community, plays now. ";
-      const link = Intro_El(doc, "a", "About LibreQuake", about);
-      link.href = "https://github.com/lavenderdotpet/LibreQuake";
-      link.rel = "noopener";
-      link.target = "_blank";
-    } else if (want.named === false) {
-      about.textContent = "LibreQuake is a free and open replacement for " +
-        "Quake's game data, made by its own community. It downloads once " +
-        "and stays in this browser. ";
-      const link = Intro_El(doc, "a", "About LibreQuake", about);
-      link.href = "https://github.com/lavenderdotpet/LibreQuake";
-      link.rel = "noopener";
-      link.target = "_blank";
-    } else {
-      about.textContent = "This link starts " + Intro_Describe(params) + ".";
+
+    // a link to LibreQuake (a room, a map, ?base=librequake, or id's data
+    // that isn't here)
+    const link = want.named === true;
+    let why: HTMLParagraphElement | null = null;
+    if (link) {
+      why = Intro_El(
+        doc,
+        "p",
+        want.missing === true ?
+          "This link starts Quake from id Software's own files, which aren't " +
+          "in this browser. Add them below, or play LibreQuake, a free and " +
+          "open replacement, instead." :
+          Intro_Why(params, want),
+        box,
+      );
     }
 
-    const actions = Intro_El(doc, "div", null, box);
-    const bar = Intro_El(doc, "div", null, box);
-    bar.className = "intro-bar";
-    bar.hidden = true;
-    const fill = Intro_El(doc, "div", null, bar);
-    const status = Intro_El(doc, "p", null, box);
-    status.className = "intro-status";
-    status.setAttribute("aria-live", "polite");
-    let controller: AbortController | null = null;
-    const cancel = Intro_El(doc, "button", "Pause download", box);
-    cancel.type = "button";
-    cancel.hidden = true;
-    cancel.addEventListener("click", () => controller?.abort());
-    Intro_El(
-      doc,
-      "p",
-      "Nothing is downloaded until you press a button. LibreQuake's art is " +
-        "under the BSD 3-clause licence and its QuakeC under the GPL-2. Your own " +
-        "Quake files, which stay on this device, can be added from the menu " +
-        "(Options, Game data).",
-      box,
-    ).className = "intro-small";
+    const cards = Intro_El(doc, "div", null, box);
+    cards.className = "intro-cards";
+    const card = (title: string) => {
+      const section = Intro_El(doc, "section", null, cards);
+      Intro_El(doc, "h2", title, section);
+      return section;
+    };
+    const small = (text: string, parent: Node) => {
+      const p = Intro_El(doc, "p", text, parent);
+      p.className = "intro-small";
+      return p;
+    };
 
     const buttons: HTMLButtonElement[] = [];
+    let files: HTMLInputElement | null = null;
     const finish = (base: string | null) => {
       env.set(INTRO_PLAYED_KEY, "1");
       if (want.named === false) env.remember(base === null ? "id1" : base);
+      if (gameViewport !== null) {
+        viewport?.setAttribute("content", gameViewport);
+      }
       page.remove();
       resolve(base);
     };
 
-    const button = (label: string, main: boolean, onClick: () => void) => {
-      const b = Intro_El(doc, "button", label, actions);
+    const button = (parent: Node, label: string, onClick: () => void) => {
+      const b = Intro_El(doc, "button", label, parent);
       b.type = "button";
-      if (main) b.className = "intro-main";
       b.addEventListener("click", onClick);
       buttons.push(b);
       return b;
     };
-
-    const download = async (release: LQ_Release) => {
-      for (const b of buttons) b.disabled = true;
-      env.persist();
-      controller = new AbortController();
-      cancel.hidden = false;
-      bar.hidden = false;
-      status.textContent = "Starting the download…";
-      let last = 0;
-      try {
-        await env.install(release, {
-          store: store ?? undefined,
-          signal: controller.signal,
-          onProgress: (phase, done, total) => {
-            fill.style.width = (total > 0 ? done / total * 100 : 0) + "%";
-            // the text at most every 100 ms; the bar every time
-            const now = Date.now();
-            if (phase === "download" && now - last < 100 && done < total) {
-              return;
-            }
-            last = now;
-            if (phase === "download") {
-              status.textContent = "Downloading LibreQuake: " +
-                Intro_MB(done) + " of " + Intro_MB(total);
-            } else if (phase === "verify") {
-              cancel.hidden = true;
-              status.textContent = "Checking the download…";
-            } else {
-              status.textContent = "Unpacking: " +
-                Math.floor(done / total * 100) + "%";
-            }
-          },
-        });
-        finish("librequake");
-      } catch (e) {
-        cancel.hidden = true;
-        for (const b of buttons) b.disabled = false;
-        if (UD_ErrorField(e, "name") === "AbortError") {
-          status.textContent = "Paused. Press the download button again to " +
-            "carry on where it stopped.";
-        } else if (e instanceof LQ_Error) {
-          status.textContent = "Couldn't get LibreQuake: " + e.message +
-            ". Press the download button again to retry.";
-        } else {
-          status.textContent = "Couldn't get LibreQuake: " +
-            (UD_ErrorField(e, "message") ?? String(e)) +
-            ". Press the download button again to retry.";
-        }
-      }
+    // The one button that has the focus, and Enter, when the page opens
+    let main: HTMLButtonElement | null = null;
+    const setMain = (b: HTMLButtonElement) => {
+      if (main !== null) main.className = "";
+      main = b;
+      b.className = "intro-main";
+      b.focus?.();
     };
+    let wanted: HTMLButtonElement | null = null;
 
-    if (want.base !== "librequake") {
-      button("Play", true, () => finish(want.base));
-    } else if (installed) {
-      button("Play LibreQuake", true, () => finish("librequake"));
-    } else {
-      const full = LQ_RELEASES.full;
-      const lite = LQ_RELEASES.lite;
-      button(
-        "Download LibreQuake (" + Intro_MB(full.size) + ") and play",
-        true,
-        () => download(full),
+    // Icaro's base, or whatever else a link names
+    if (link === false || want.base !== "librequake") {
+      const base = link ? want.base : "icaro";
+      const section = card(
+        base === "icaro" ? "Icaro" : Intro_Describe(params),
       );
-      button(
-        "First episode only (" + Intro_MB(lite.size) + ")",
-        false,
-        () => download(lite),
-      );
-    }
-    if (want.base === "librequake" && id1) {
-      button(
-        registered ? "Play Quake (registered)" : "Play Quake",
-        false,
-        () => finish(null),
-      );
+      if (base === "icaro") {
+        Intro_El(
+          doc,
+          "p",
+          "Icaro's own base content: a few small rooms. Nothing large to " +
+            "download.",
+          section,
+        );
+      }
+      const play = button(section, "Play", () => finish(base));
+      if (want.base === base) wanted = play;
     }
 
-    buttons[0].focus?.();
+    if (want.base === "librequake" || link === false) {
+      const section = card("LibreQuake");
+      const about = Intro_El(
+        doc,
+        "p",
+        "A free and open replacement for Quake's game data, made by its own " +
+          "community. " +
+          (installed ?
+            "It is ready to play. " :
+            "It downloads once and stays in this browser. "),
+        section,
+      );
+      const more = Intro_El(doc, "a", "About LibreQuake", about);
+      more.href = "https://github.com/lavenderdotpet/LibreQuake";
+      more.rel = "noopener";
+      more.target = "_blank";
+
+      const actions = Intro_El(doc, "div", null, section);
+      const bar = Intro_El(doc, "div", null, section);
+      bar.className = "intro-bar";
+      bar.hidden = true;
+      const fill = Intro_El(doc, "div", null, bar);
+      const status = Intro_El(doc, "p", null, section);
+      status.className = "intro-status";
+      status.setAttribute("aria-live", "polite");
+      let controller: AbortController | null = null;
+      const cancel = Intro_El(doc, "button", "Pause download", section);
+      cancel.type = "button";
+      cancel.hidden = true;
+      cancel.addEventListener("click", () => controller?.abort());
+      small(
+        "LibreQuake's art is under the BSD 3-clause licence and its QuakeC " +
+          "under the GPL-2.",
+        section,
+      );
+
+      const busy = (on: boolean) => {
+        for (const b of buttons) b.disabled = on;
+        if (files !== null) files.disabled = on;
+      };
+      const download = async (
+        release: LQ_Release,
+        pressed: HTMLButtonElement,
+      ) => {
+        busy(true);
+        env.persist();
+        controller = new AbortController();
+        cancel.hidden = false;
+        cancel.focus?.(); // the pressed button can't keep it while disabled
+        bar.hidden = false;
+        status.textContent = "Starting the download…";
+        let last = 0;
+        try {
+          await env.install(release, {
+            store: store ?? undefined,
+            signal: controller.signal,
+            onProgress: (phase, done, total) => {
+              fill.style.width = (total > 0 ? done / total * 100 : 0) + "%";
+              // the text at most every 100 ms; the bar every time
+              const now = Date.now();
+              if (phase === "download" && now - last < 100 && done < total) {
+                return;
+              }
+              last = now;
+              if (phase === "download") {
+                status.textContent = "Downloading LibreQuake: " +
+                  Intro_MB(done) + " of " + Intro_MB(total);
+              } else if (phase === "verify") {
+                cancel.hidden = true;
+                status.textContent = "Checking the download…";
+              } else {
+                status.textContent = "Unpacking: " +
+                  Math.floor(done / total * 100) + "%";
+              }
+            },
+          });
+          finish("librequake");
+        } catch (e) {
+          cancel.hidden = true;
+          busy(false);
+          pressed.focus?.();
+          if (UD_ErrorField(e, "name") === "AbortError") {
+            status.textContent = "Paused. Press the download button again to " +
+              "carry on where it stopped.";
+          } else if (e instanceof LQ_Error) {
+            status.textContent = "Couldn't get LibreQuake: " + e.message +
+              ". Press the download button again to retry.";
+          } else {
+            status.textContent = "Couldn't get LibreQuake: " +
+              (UD_ErrorField(e, "message") ?? String(e)) +
+              ". Press the download button again to retry.";
+          }
+        }
+      };
+
+      let first: HTMLButtonElement;
+      if (installed) {
+        first = button(
+          actions,
+          "Play LibreQuake",
+          () => finish("librequake"),
+        );
+      } else {
+        const full = LQ_RELEASES.full;
+        const lite = LQ_RELEASES.lite;
+        first = button(
+          actions,
+          "Download LibreQuake (" + Intro_MB(full.size) + ") and play",
+          () => download(full, first),
+        );
+        const second = button(
+          actions,
+          "First episode only (" + Intro_MB(lite.size) + ")",
+          () => download(lite, second),
+        );
+      }
+      if (want.base === "librequake") wanted = first;
+    }
+
+    // The player's own files. A bare launch only points at them for now
+    // (intro-design-2026-12.md, step 6); a link that needs them takes paks.
+    const quake = registered ? "Play Quake (registered)" : "Play Quake";
+    if (want.missing === true) {
+      const section = card("Your Quake data");
+      const label = Intro_El(
+        doc,
+        "label",
+        "Add pak0.pak (and pak1.pak, or a mission pack's) from your copy. " +
+          "The files stay on this device. ",
+        section,
+      );
+      const input = Intro_El(doc, "input", null, label);
+      input.type = "file";
+      input.multiple = true;
+      input.accept = ".pak";
+      files = input;
+      const status = Intro_El(doc, "p", null, section);
+      status.className = "intro-status";
+      status.setAttribute("aria-live", "polite");
+      let added = false;
+      input.addEventListener("change", async () => {
+        // only paks: a save, config or demo needs the running game
+        const picked = [...input.files ?? []].filter((f) =>
+          f.name.toLowerCase().endsWith(".pak")
+        );
+        if (picked.length === 0) {
+          status.textContent = "Choose .pak files.";
+          return;
+        }
+        status.textContent = "Adding…";
+        try {
+          const { lines } = await env.importPaks(picked);
+          status.textContent = lines.join("\n");
+          const keys = new Set(
+            store === null ? [] : (await store.list()).map((i) => i.key),
+          );
+          if (added || keys.has(UD_PakKey("id1/pak0")) === false) return;
+          added = true;
+          if (why !== null) {
+            why.textContent = "Added. This link starts " +
+              Intro_Describe(params) + ".";
+          }
+          setMain(button(
+            section,
+            keys.has(UD_PakKey("id1")) ?
+              "Play Quake (registered)" :
+              "Play Quake",
+            () => finish(null),
+          ));
+        } catch (e) {
+          status.textContent = "Couldn't add them: " +
+            (UD_ErrorField(e, "message") ?? String(e));
+        }
+      });
+    } else if (link === false) {
+      const section = card("Your Quake data");
+      if (id1) {
+        const play = button(section, quake, () => finish(null));
+        if (want.base === null) wanted = play;
+      }
+      Intro_El(
+        doc,
+        "p",
+        "Add your own paks or a mod from the game's menu (Options, Game " +
+          "data). They stay on this device.",
+        section,
+      );
+    } else if (want.base === "librequake" && id1) {
+      button(card("Your Quake data"), quake, () => finish(null));
+    }
+
+    if (link === false) {
+      Intro_El(
+        doc,
+        "p",
+        "Join a room from a shared link, or from the game's Join menu. Lobby " +
+          "rooms use LibreQuake.",
+        card("Multiplayer"),
+      );
+    }
+
+    small("No game data is downloaded until you press a button.", box);
+
+    setMain(wanted ?? buttons[0]);
   });
 }

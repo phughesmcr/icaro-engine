@@ -1,4 +1,4 @@
-// src/intro.ts: the intro page that gates every game-data fetch on a
+// intro.ts: the launcher that gates every game-data fetch on a
 // person's click. fetch is replaced with a recorder for each test, so a
 // test fails if anything is fetched before the click, and the page runs
 // against a minimal stand-in for the DOM.
@@ -22,6 +22,8 @@ import {
 function assert(cond, message) {
   if (!cond) throw new Error(message);
 }
+
+const GAME_VIEWPORT = "width=device-width, user-scalable=no";
 
 class FakeElement {
   constructor(doc, tag) {
@@ -51,6 +53,9 @@ class FakeElement {
   setAttribute(name, value) {
     this.attributes.set(name, value);
   }
+  getAttribute(name) {
+    return this.attributes.get(name) ?? null;
+  }
   addEventListener(type, fn) {
     this.listeners.set(type, fn);
   }
@@ -73,6 +78,11 @@ function fakeDocument() {
   doc.createElement = (tag) => new FakeElement(doc, tag);
   doc.head = new FakeElement(doc, "head");
   doc.body = new FakeElement(doc, "body");
+  // index.html's viewport, which the launcher changes while it is up
+  doc.viewport = new FakeElement(doc, "meta");
+  doc.viewport.setAttribute("content", GAME_VIEWPORT);
+  doc.querySelector = (selector) =>
+    selector === 'meta[name="viewport"]' ? doc.viewport : null;
   doc.getElementById = (id) => {
     for (const root of [doc.head, doc.body]) {
       for (const el of root.walk()) if (el.id === id) return el;
@@ -136,6 +146,15 @@ function fakeEnv({ storage = {}, store = fakeStore(), install } = {}) {
       opts.onProgress("download", release.size, release.size);
       return Promise.resolve({});
     }),
+    imports: [],
+    importPaks: async (files) => {
+      env.imports.push(...files.map((f) => f.name));
+      for (const f of files) {
+        const name = f.name === "pak0.pak" ? "static/pak0.pak" : f.name;
+        await store.put(name, new Blob(["PACK"]));
+      }
+      return { lines: files.map((f) => f.name + ": added"), paks: 1 };
+    },
     persist: () => {},
   };
   return env;
@@ -165,14 +184,24 @@ function settle() {
 const params = (q) => new URLSearchParams(q);
 
 Deno.test("Intro_Want: the URL's content, else the last pick, else LibreQuake", () => {
-  const want = (q, choice = null, id1 = false) =>
-    JSON.stringify(Intro_Want(params(q), choice, id1));
+  const want = (q, choice = null, id1 = false, played = false) =>
+    JSON.stringify(Intro_Want(params(q), choice, id1, played));
   const is = (base, named, missing) =>
     JSON.stringify(
       missing === undefined ? { base, named } : { base, named, missing },
     );
-  // a fresh profile
-  assert(want("") === is("librequake", false), "plain launch");
+  // a fresh profile starts in Icaro's base
+  assert(want("") === is("icaro", false), "first visit");
+  // played before with no pick: LibreQuake, as before the launcher
+  assert(
+    want("", null, false, true) === is("librequake", false),
+    "played, no pick",
+  );
+  assert(
+    want("", null, true, true) === is("librequake", false),
+    "played, no pick, id1 stored",
+  );
+  assert(want("", "icaro", false, true) === is("icaro", false), "picked Icaro");
   assert(want("", "librequake") === is("librequake", false), "picked LQ");
   // remembered id's data: only with its pak0 stored
   assert(want("", "id1") === is("librequake", false), "id1 not stored");
@@ -253,6 +282,246 @@ Deno.test("Intro_Decide lets a returning player through unless it must download"
   const d = decide("?base=id1", true);
   assert("ask" in d && d.ask.missing === true, "?base=id1, nothing stored");
   assert(decide("?base=id1", true, null, true).start === null, "stored");
+});
+
+// docs/intro-design-2026-12.md, "What a launch starts afterwards", one case
+// per row: start = the game starts at once, ask = the launcher shows
+Deno.test("Intro_Decide: the launch table", () => {
+  const decide = (q, state = {}) =>
+    Intro_Decide({
+      params: params(q),
+      played: false,
+      choice: null,
+      installed: false,
+      id1: false,
+      ...state,
+    });
+  const starts = (d, base) => "start" in d && d.start === base;
+  const asks = (d, base, named, missing) =>
+    "ask" in d && d.ask.base === base && d.ask.named === named &&
+    (d.ask.missing === true) === missing;
+  const back = { played: true, installed: true, id1: true };
+
+  // First visit, bare URL: the launcher, Play is the base
+  for (const installed of [false, true]) {
+    assert(asks(decide("", { installed }), "icaro", false, false), "first");
+  }
+  // Returning, a remembered pick: straight to that game
+  for (
+    const [choice, base] of [["icaro", "icaro"], ["librequake", "librequake"], [
+      "id1",
+      null,
+    ]]
+  ) {
+    assert(starts(decide("", { ...back, choice }), base), "pick " + choice);
+  }
+  // the base needs no download, so it starts without LibreQuake
+  assert(
+    starts(decide("", { played: true, choice: "icaro" }), "icaro"),
+    "Icaro without LibreQuake",
+  );
+  // Played, no remembered pick: LibreQuake, not the base
+  assert(starts(decide("", back), "librequake"), "played, no pick");
+  // Returning, LibreQuake evicted: the launcher, on LibreQuake
+  for (const choice of [null, "librequake"]) {
+    assert(
+      asks(decide("", { played: true, choice }), "librequake", false, false),
+      "evicted, pick " + choice,
+    );
+  }
+  // ?base=: that basedir
+  for (const base of ["icaro", "librequake", "rerelease"]) {
+    const q = "?base=" + base;
+    assert(
+      starts(decide(q, { ...back, choice: "id1" }), base),
+      q + " returning",
+    );
+    assert(asks(decide(q), base, true, false), q + " first visit");
+  }
+  assert(starts(decide("?base=id1", back), null), "?base=id1");
+  // ?game=: id1's data
+  assert(
+    starts(decide("?game=rogue", { ...back, choice: "icaro" }), null),
+    "g",
+  );
+  // ?room= or ?map= without ?base: LibreQuake, whatever was picked
+  for (const q of ["?room=abc", "?map=lq_e1m1"]) {
+    for (const choice of [null, "icaro", "id1"]) {
+      assert(starts(decide(q, { ...back, choice }), "librequake"), q);
+    }
+    assert(asks(decide(q), "librequake", true, false), q + " first visit");
+  }
+  // Data a link needs is not there
+  for (const q of ["?base=id1", "?game=rogue"]) {
+    assert(
+      asks(
+        decide(q, { played: true, installed: true }),
+        "librequake",
+        true,
+        true,
+      ),
+      q + " missing",
+    );
+  }
+  // ?launcher=1 shows the launcher where it would be skipped; no other value
+  assert(
+    asks(
+      decide("?launcher=1", { ...back, choice: "icaro" }),
+      "icaro",
+      false,
+      false,
+    ),
+    "launcher=1",
+  );
+  assert(
+    asks(decide("?launcher=1&base=icaro", back), "icaro", true, false),
+    "launcher=1 on a link",
+  );
+  assert(
+    asks(
+      decide("?launcher=1&map=lq_e1m1", { installed: true, devMap: true }),
+      "librequake",
+      true,
+      false,
+    ),
+    "launcher=1 on a dev map link",
+  );
+  for (const value of ["0", "true", "", "2"]) {
+    assert(
+      starts(decide("?launcher=" + value, back), "librequake"),
+      "launcher=" + value,
+    );
+  }
+});
+
+const labels = (env) => env.document.buttons().map((b) => b.textContent);
+const headings = (env) =>
+  [...env.document.body.walk()].filter((el) => el.tagName === "H2")
+    .map((el) => el.textContent);
+
+// The gate, run up to its page
+async function open(q, env) {
+  const gate = { base: undefined };
+  gate.done = Intro_Gate(params(q), env).then((b) => gate.base = b);
+  await settle();
+  await settle();
+  return gate;
+}
+
+Deno.test("Intro_Gate: a first visit has the base's Play focused, and one press starts it", async () => {
+  const env = fakeEnv();
+  const gate = await open("", env);
+  assert(
+    headings(env).join("|") ===
+      "Icaro|LibreQuake|Your Quake data|Multiplayer",
+    "cards: " + headings(env).join("|"),
+  );
+  const play = env.document.focused;
+  assert(play.textContent === "Play", "focused: " + play.textContent);
+  assert(play.className === "intro-main", "main");
+  assert(
+    env.document.viewport.getAttribute("content").includes("user-scalable") ===
+      false,
+    "the launcher can be zoomed",
+  );
+  play.click();
+  assert(await gate.done === "icaro", "Icaro's base");
+  assert(env.installs.length === 0, "no download");
+  assert(env.local.get(UD_CHOICE_KEY) === "icaro", "remembered");
+  assert(env.local.get(INTRO_PLAYED_KEY) === "1", "played");
+  assert(
+    env.document.viewport.getAttribute("content") === GAME_VIEWPORT,
+    "the game's viewport is back",
+  );
+});
+
+Deno.test("Intro_Gate: with LibreQuake evicted its button has the focus", async () => {
+  for (const choice of [null, "librequake"]) {
+    const storage = { [INTRO_PLAYED_KEY]: "1" };
+    if (choice !== null) storage[UD_CHOICE_KEY] = choice;
+    const env = fakeEnv({ storage });
+    await open("", env);
+    assert(
+      /^Download LibreQuake/.test(env.document.focused.textContent),
+      "focused: " + env.document.focused.textContent,
+    );
+    assert(labels(env).includes("Play"), "the base is still offered");
+  }
+});
+
+Deno.test("Intro_Gate: ?launcher=1 shows the launcher on the last pick", async () => {
+  const env = fakeEnv({
+    storage: { [INTRO_PLAYED_KEY]: "1" },
+    store: fakeStore(INSTALLED),
+  });
+  const gate = await open("?launcher=1", env);
+  assert(env.document.focused.textContent === "Play LibreQuake", "focus");
+  env.document.button(/^Play$/).click();
+  assert(await gate.done === "icaro", "the base can be picked");
+  assert(env.local.get(UD_CHOICE_KEY) === "icaro", "and is remembered");
+});
+
+Deno.test("Intro_Gate: a link shows only what can start it, and why", async () => {
+  let env = fakeEnv();
+  await open("?map=lq_e1m1", env);
+  assert(headings(env).join("|") === "LibreQuake", headings(env).join("|"));
+  assert(/map by name/.test(env.document.text()), "why, for a map");
+
+  env = fakeEnv();
+  await open("?room=abc", env);
+  assert(/lobby rooms use/.test(env.document.text()), "why, for a room");
+
+  env = fakeEnv();
+  const gate = await open("?base=icaro", env);
+  assert(headings(env).join("|") === "Icaro", headings(env).join("|"));
+  assert(labels(env).join("|") === "Play", labels(env).join("|"));
+  env.document.button(/^Play$/).click();
+  assert(await gate.done === "icaro", "the base");
+  assert(!env.local.has(UD_CHOICE_KEY), "a link's content isn't remembered");
+});
+
+Deno.test("Intro_Gate: a link without its data takes the player's paks", async () => {
+  const env = fakeEnv();
+  const gate = await open("?base=id1", env);
+  assert(
+    headings(env).join("|") === "LibreQuake|Your Quake data",
+    headings(env).join("|"),
+  );
+  const input = [...env.document.body.walk()].find((el) => el.type === "file");
+  assert(input !== undefined && input.accept === ".pak", "a pak input");
+
+  input.files = [{ name: "autoexec.cfg" }];
+  await input.listeners.get("change")();
+  assert(env.imports.length === 0, "only paks are imported");
+
+  input.files = [{ name: "pak0.pak" }, { name: "config.cfg" }];
+  await input.listeners.get("change")();
+  assert(env.imports.join() === "pak0.pak", env.imports.join());
+  assert(env.document.focused.textContent === "Play Quake", "Play focused");
+  assert(
+    env.document.buttons().filter((b) => b.className === "intro-main")
+      .length === 1,
+    "one main button",
+  );
+  env.document.focused.click();
+  assert(await gate.done === null, "id's data");
+});
+
+Deno.test("Intro_Gate: focus moves to Pause during a download and back after", async () => {
+  let fail;
+  const env = fakeEnv({
+    install: () => new Promise((_resolve, reject) => fail = reject),
+  });
+  await open("", env);
+  const download = env.document.button(/^Download LibreQuake/);
+  const done = download.click();
+  assert(env.document.focused.textContent === "Pause download", "pause");
+  assert(env.document.button(/^Play$/).disabled, "Play waits");
+  fail(new DOMException("paused", "AbortError"));
+  await done;
+  await settle();
+  assert(env.document.focused === download, "back on the download button");
+  assert(env.document.button(/^Play$/).disabled === false, "Play again");
 });
 
 Deno.test("Intro_Describe names what a link starts", () => {
@@ -407,7 +676,7 @@ Deno.test("Intro_Gate: ?base=id1 with nothing stored says so and offers LibreQua
   await settle();
   assert(env.document.getElementById("intro") !== null, "page shown");
   assert(/aren't in this browser/.test(env.document.text()), "says so");
-  assert(/Game data/.test(env.document.text()), "says where to add them");
+  assert(/Add them below/.test(env.document.text()), "takes them here");
   const labels = env.document.buttons().map((b) => b.textContent);
   assert(labels.join("|") === "Play LibreQuake", labels.join("|"));
   env.document.button(/^Play LibreQuake$/).click();

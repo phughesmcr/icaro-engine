@@ -16,6 +16,8 @@
 //   ?listen[=<n>]        -listen [n]
 //   ?agent=<mode>        attach the agent API (docs/agent-interface.md)
 //   ?map=<name>          start this map, with ?skill=<0-3>
+//   ?launcher=1          show the launcher (intro.ts) where it would be
+//                        skipped; 1 is its only value and it loads nothing
 //   ?dpr=<n|native>      the renderer's pixel ratio (vid.ts)
 //   ?scale=<n>           the 3D view's render scale (vid.ts)
 //   ?cfg.<cvar>=<value>  a URL_SAFE client setting (platform/trust.ts) with a
@@ -472,6 +474,14 @@ export function URLCfg_Game(gameArg: string | null): URLCfg_GameArg | null {
 }
 
 /**
+ * Whether ?launcher=1 asks for the launcher where a launch would skip it. Any
+ * other value is ignored.
+ */
+export function URLCfg_Launcher(params: URLSearchParams): boolean {
+  return params.get("launcher") === "1";
+}
+
+/**
  * Reads the page's URL parameters (search is location.search or a
  * URLSearchParams). Returns a frozen object:
  * - game: { dir, mission } or null. mission is true for -rogue, -hipnotic
@@ -558,6 +568,14 @@ export function URLCfg_Parse(search: string | URLSearchParams): URLCfg_Config {
     messages.push(
       'Ignoring renderer "' + rendererArg + '" (expected ' +
         RENDERER_BACKENDS.join(", ") + ")",
+    );
+  }
+
+  const launcherArg = params.get("launcher");
+  if (launcherArg !== null && URLCfg_Launcher(params) === false) {
+    messages.push(
+      'Ignoring launcher "' + launcherArg.slice(0, URLCFG_MAX_VALUE_LENGTH) +
+        '" (expected 1)',
     );
   }
 
