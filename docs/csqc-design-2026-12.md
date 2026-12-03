@@ -34,6 +34,11 @@ client entry point at all.
 So Ironwail's set is enough for both HUDs. AD's `UpdateView`, `InputEvent` and
 `Parse_*` stay out, as the plan's "Not planned" says.
 
+No other content in the data folder (LibreQuake, id1, the mission packs, quoth,
+the rerelease's games, Icaro's base) has a `csprogs.dat`, a `CSQC_DrawHud` or a
+`CSQC_DrawScores` in its `progs.dat`, or a call to #232. So nothing below
+changes their HUD, their message stream or the bench checksums.
+
 ## A second progs beside the server's
 
 `src/core/progs_state.ts` already holds the VM in one `qcvm_t`, modelled on
@@ -48,6 +53,11 @@ Ironwail's. Icaro follows Ironwail: two `qcvm_t` objects and a switch.
   server's VM active by default, so server code does not change. Every CSQC call
   is a switch, the call and a switch back in a `finally`, and a `Host_Error`
   inside it also resets that VM's stack depth.
+- No CSQC call while server QuakeC is running (its stack depth is above 0); that
+  frame draws the classic HUD, as Ironwail's `Sbar_Draw` does when a VM is
+  already active (`!qcvm`). It happens: during signon `Con_Printf` redraws the
+  screen (`console.ts`), a server builtin's print included. `Host_Error` resets
+  both depths.
 - Gate: `server_bench` checksums and times, before and after. If a `let` binding
   costs measurably, keep `const qcvm` and copy the fields on a switch.
 
@@ -207,9 +217,10 @@ The gates. With no client program loaded, each one does what it does today:
 
 All three `drawHud` calls in `gl_screen.ts` (play, loading, quit dialog) reach
 `Sbar_Draw` through `SCR_DrawSbar`, so none needs its own test. The modern HUD
-styles (`hudstyle`) are inside the replaced path. The touch controls ask
-`Sbar_GetFootprint` where the status bar is; with a client program they must not
-assume the classic one.
+styles (`hudstyle`) are inside the replaced path. `drawIntermission` calls
+`Sbar_IntermissionOverlay` directly, so that path sets the CSQC canvas itself.
+The touch controls ask `Sbar_GetFootprint` where the status bar is; with a
+client program they must not assume the classic one.
 
 Before the calls, set `time`, `frametime`, `cltime`, `clframetime`,
 `player_localentnum` and the other CSQC globals, as `Sbar_Draw` does in
@@ -236,6 +247,11 @@ Order: a, b, then c and d in either order, e, f, g. Part f changes which
 `progs.dat` Copper runs, so it must not land before c and e, or Copper loses its
 tints. It is a bug fix of its own, and could be done for `progs.dat` outside
 this step if the maintainer prefers; the same condition applies.
+
+Part f and step 7.14 both change `pak.ts` in Wave D: whichever starts second
+waits for the first. For part e's browser check, the synthetic writer builds a
+test `csprogs.dat` into a throwaway game directory's `pak0.pak` (a directory
+needs one to mount) in the data folder; nothing of it is committed.
 
 To decide when approving:
 
