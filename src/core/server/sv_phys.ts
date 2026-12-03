@@ -382,6 +382,11 @@ export function SV_RunThink(ent: edict_t): boolean {
   }
   // it is possible to start that way
   // by a trigger with a local time.
+
+  // QuakeSpasm sv_phys.c SV_RunThink (johnfitz); both are floats there
+  ent.oldthinktime = Math.fround(thinktime);
+  ent.oldframe = ent.v.frame;
+
   ent.v.nextthink = 0;
   qcvm.pr_global_struct.time = thinktime;
   qcvm.pr_global_struct.self = EDICT_TO_PROG(ent);
@@ -1483,6 +1488,31 @@ export function SV_Physics_Toss(ent: edict_t): void {
 // STEPPING MOVEMENT
 
 /**
+ * QuakeSpasm sv_phys.c SV_Physics (johnfitz, also Ironwail): marks an entity
+ * whose time to nextthink the client should be told for lerp timing, because
+ * the interval isn't the 0.1 s the client assumes. The interval is measured
+ * in 1/255 s; 25 and 26 are close enough to 0.1 not to send. sv_main.ts sends
+ * it (ICARO_EXT_LERPFINISH).
+ */
+function SV_SetSendInterval(ent: edict_t): void {
+  ent.sendinterval = false;
+  if (
+    !ent.free && ent.v.nextthink > sv.time &&
+    (ent.v.movetype === MOVETYPE_STEP || ent.v.movetype === MOVETYPE_WALK ||
+      ent.v.frame !== ent.oldframe)
+  ) {
+    // C: float subtraction and product, then Q_rint
+    const x = Math.fround(
+      Math.fround(ent.v.nextthink - ent.oldthinktime) * 255,
+    );
+    const q = (x > 0 ? x + 0.5 : x - 0.5) | 0;
+    if (q >= 0 && q < 256 && q !== 25 && q !== 26) {
+      ent.sendinterval = true;
+    }
+  }
+}
+
+/**
  * Monsters freefall when they don't have a ground entity, otherwise
  * all movement is done with discrete steps.
  *
@@ -1566,6 +1596,8 @@ export function SV_Physics(): void {
     } else {
       Sys_Error("SV_Physics: bad movetype " + (ent.v.movetype | 0));
     }
+
+    SV_SetSendInterval(ent);
   }
 
   if (qcvm.pr_global_struct.force_retouch) {

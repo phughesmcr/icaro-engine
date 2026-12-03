@@ -328,16 +328,27 @@ function icaroGameDataPlugin(): Plugin {
   };
 }
 
+/** Each AudioWorklet module and the file that loads it by URL */
+const AUDIO_WORKLETS = [
+  {
+    worklet: "src/platform/browser/bgm_tracker_worklet.js",
+    loader: "src/platform/browser/bgm_tracker.ts",
+  },
+  {
+    worklet: "src/core/snd_waterfx_worklet.js",
+    loader: "src/core/snd_dma.ts",
+  },
+];
+
 /**
- * Bundles `src/platform/browser/bgm_tracker_worklet.js` as a standalone
- * content-hashed AudioWorklet chunk with sourcemaps and rewrites the URL in
- * `bgm_tracker.ts` during production builds, while keeping unbundled ESM
- * working under the dev server and Deno tests.
+ * Bundles each of `AUDIO_WORKLETS` as a standalone content-hashed AudioWorklet
+ * chunk with sourcemaps and rewrites the URL in its loader during production
+ * builds, while keeping unbundled ESM working under the dev server and Deno
+ * tests.
  */
 function icaroAudioWorkletPlugin(): Plugin {
   let isBuild = false;
-  let workletRefId: string | null = null;
-  const workletId = fromRoot("./src/platform/browser/bgm_tracker_worklet.js");
+  const refIds = new Map<string, string>();
   return {
     name: "icaro-audio-worklet",
     configResolved(config) {
@@ -345,28 +356,29 @@ function icaroAudioWorkletPlugin(): Plugin {
     },
     buildStart() {
       if (!isBuild) return;
-      workletRefId = this.emitFile({
-        type: "chunk",
-        id: workletId,
-        name: "bgm_tracker_worklet",
-      });
+      for (const { worklet, loader } of AUDIO_WORKLETS) {
+        refIds.set(
+          loader,
+          this.emitFile({
+            type: "chunk",
+            id: fromRoot(`./${worklet}`),
+            name: worklet.slice(worklet.lastIndexOf("/") + 1, -".js".length),
+          }),
+        );
+      }
     },
     transform(code, id) {
-      if (!isBuild || workletRefId === null) return null;
-      if (
-        !id.replaceAll("\\", "/").endsWith(
-          "src/platform/browser/bgm_tracker.ts",
-        )
-      ) {
-        return null;
-      }
-      const needle =
-        'new URL("./bgm_tracker_worklet.js", import.meta.url).href';
+      if (!isBuild) return null;
+      const path = id.replaceAll("\\", "/");
+      const entry = AUDIO_WORKLETS.find((w) => path.endsWith(w.loader));
+      if (entry === undefined) return null;
+      const file = entry.worklet.slice(entry.worklet.lastIndexOf("/") + 1);
+      const needle = `new URL("./${file}", import.meta.url).href`;
       if (!code.includes(needle)) return null;
       return {
         code: code.replace(
           needle,
-          `import.meta.ROLLUP_FILE_URL_${workletRefId}`,
+          `import.meta.ROLLUP_FILE_URL_${refIds.get(entry.loader)}`,
         ),
         map: null,
       };

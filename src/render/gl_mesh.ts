@@ -723,9 +723,10 @@ export function R_SetupAliasFrame(
 //
 // Ported from: QuakeSpasm r_alias.c. Deliberate deviation for r_lerpmove:
 // a MOVETYPE_STEP entity (LERP_MOVESTEP) slides from its last position to
-// the new one over 0.1 s instead of jumping at each think. The client
-// receives no lerpfinish (no U_LERPFINISH), so LERP_FINISH is never set
-// and QS's 0.1 s fallback applies.
+// the new one over 0.1 s instead of jumping at each think. As in QS, the
+// slide ends at lerpfinish instead when the server sends one (LERP_FINISH:
+// a think interval other than 0.1 s; ICARO_EXT_LERPFINISH, or U_LERPFINISH
+// in 666 and 999 demos).
 export function R_SetupEntityTransform(
   e: RenderEntity,
   lerpdata: lerpdata_t,

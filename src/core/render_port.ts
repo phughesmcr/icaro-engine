@@ -285,6 +285,6 @@ export interface SoundListener {
   readonly right: Float32Array; // [3]
   readonly up: Float32Array; // [3]
   readonly viewentity: number; // cl.viewentity: its sounds aren't spatialized
-  readonly worldmodel: model_t | null; // ambient sounds from the listener's leaf
+  readonly worldmodel: model_t | null; // listener's leaf; null unless connected
   readonly frametime: number; // host_frametime (ambient fade)
 }

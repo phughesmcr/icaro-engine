@@ -6,6 +6,7 @@ import { sizebuf_t, SZ_Write } from "../src/core/common.ts";
 import { MAX_MSGLEN } from "../src/games/quake/quakedef.ts";
 import * as net from "../src/core/net.ts";
 import {
+  ICAP_OPT_LERPFINISH,
   ICARO_REVISION,
   PROTOCOL_ICARO,
   svc_print,
@@ -423,8 +424,12 @@ Deno.test("SV_SendServerinfo opens with the versioned hello", () => {
     assert(game === "quake", `game profile ${game}`);
     o += game.length + 1;
     assert(m[o] === 0, "no required capability words");
-    assert(m[o + 1] === 0, "no optional capability words");
-    assert(m[o + 2] === 4, "then maxclients");
+    assert(m[o + 1] === 1, "one optional capability word");
+    assert(
+      view.getInt32(o + 2, true) === ICAP_OPT_LERPFINISH,
+      "ICAP_OPT_LERPFINISH",
+    );
+    assert(m[o + 6] === 4, "then maxclients");
   } finally {
     svs.maxclients = savedMaxclients;
     svs.clients = savedClients;
