@@ -199,8 +199,9 @@ by default.
 **Fixed (#456):** the estimate fault is fixed (`src/core/vid_dynres.ts`'s header
 describes the new estimate). Measured again on the phone (75 s of DevTools touch
 and a 65 s spin on `lqdm4`, WebGPU and WebGL2): the scale stayed at 1, with no
-full second at 120 Hz, and it also stayed at 1 in 90 s of real touch play at 120
-Hz. The figures above are the old controller's.
+full second at 120 Hz, and it also stayed at 1 in real touch play at 120 Hz and
+through drops to 60 Hz as the finger lifted. The figures above are the old
+controller's.
 
 ## Low-end preset
 

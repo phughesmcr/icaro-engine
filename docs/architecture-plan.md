@@ -719,7 +719,7 @@ Progress:
   open. Findings: `perf-device-2026-12.md`.
 - **Left (2026-12-03):** a low-end device is still unmeasured. The `vid_dynres`
   refresh estimate is no longer open (**Done (#456)**): the new one held full
-  scale on the phone, with the drop from 120 to 60 Hz not exercised there.
+  scale on the phone, including through drops from 120 to 60 Hz.
 - **6.9 Done (#428).** `main.js` holds only the intro half and imports the
   engine (`src/app/engine_start.js`) dynamically, so the intro page needs 25 KB
   gzip of JavaScript instead of 596 KB. The bytes before the first game frame

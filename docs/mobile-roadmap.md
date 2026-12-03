@@ -55,8 +55,8 @@ this doc is the older snapshot.
     rate only once about 2 s of blocks agree on it, never expects faster than 60
     Hz on touch-primary devices, and gives the full scale back when two or more
     steps end at a floor that is no faster. Checked on that phone: the scale
-    held at 1 on `lqdm4`, at 60 Hz under DevTools touch and in 90 s of real
-    touch play at 120 Hz; the drop from 120 to 60 Hz was not exercised there.
+    held at 1 on `lqdm4`, at 60 Hz under DevTools touch, in real touch play at
+    120 Hz, and through repeated drops from 120 to 60 Hz as the finger lifted.
   - 23, store wrappers: not built. It needs the maintainer's store accounts.
   - 24, aim assist (#250): the Touch Controls page's Aim Assist slider
     (`touch_aimassist` 0–4, default 2) sets `sv_aim` (1 to 0.8; level 2 is
