@@ -55,8 +55,10 @@ import {
   GAME_COOP,
   GAME_DEATHMATCH,
   ICAP_OPT_ENTSCALE,
+  ICAP_OPT_LERPFINISH,
   ICARO_EXT_ENTSCALE,
   ICARO_EXT_HEADER_BYTES,
+  ICARO_EXT_LERPFINISH,
   ICARO_EXT_STATICSCALE,
   ICARO_HELLO_MARKER,
   ICARO_REVISION,
@@ -328,13 +330,13 @@ export function SV_SendServerinfo(client: client_t): void {
   const game = server_context.game;
   MSG_WriteString(client.message, game !== null ? game.protocolId : "");
   MSG_WriteByte(client.message, 0); // required capability words: none in use
-  // optional capability words: ICAP_OPT_ENTSCALE when the progs has "scale"
-  if (SV_EntScaleInUse()) {
-    MSG_WriteByte(client.message, 1);
-    MSG_WriteLong(client.message, ICAP_OPT_ENTSCALE);
-  } else {
-    MSG_WriteByte(client.message, 0);
-  }
+  // optional capability words: ICAP_OPT_LERPFINISH always, and
+  // ICAP_OPT_ENTSCALE when the progs has "scale"
+  MSG_WriteByte(client.message, 1);
+  MSG_WriteLong(
+    client.message,
+    ICAP_OPT_LERPFINISH | (SV_EntScaleInUse() ? ICAP_OPT_ENTSCALE : 0),
+  );
   MSG_WriteByte(client.message, svs.maxclients);
 
   if (!coop.value && deathmatch.value) {
@@ -1213,12 +1215,18 @@ export function SV_WriteEntitiesToClient(
         sv_scale_count++;
       }
     }
+
+    SV_AddLerpFinish(ent, e);
   }
 
   // Entity scale (ICARO_EXT_ENTSCALE), before the packet entities so that
   // their overflow handling leaves room for it
   if (sv_scale_count > 0) {
     SV_WriteEntScale(msg);
+  }
+  // and the think intervals (ICARO_EXT_LERPFINISH), for the same reason
+  if (sv_lerp_count > 0) {
+    SV_WriteLerpFinish(msg);
   }
 
   // encode the packet entities as a delta from the
@@ -1231,6 +1239,55 @@ export function SV_WriteEntitiesToClient(
 const sv_scale_nums = new Uint16Array(MAX_EDICTS);
 const sv_scale_vals = new Uint8Array(MAX_EDICTS);
 let sv_scale_count = 0;
+
+// The entities and players this datagram sends whose think interval the
+// client should know, with U_LERPFINISH's byte (SV_WriteLerpFinish)
+const sv_lerp_nums = new Uint16Array(MAX_EDICTS);
+const sv_lerp_vals = new Uint8Array(MAX_EDICTS);
+let sv_lerp_count = 0;
+
+/**
+ * QuakeSpasm sv_main.c SV_WriteEntitiesToClient: U_LERPFINISH's byte for an
+ * entity SV_Physics marked, (byte)Q_rint((nextthink - sv.time) * 255).
+ * Deliberate deviation: a 0 is sent as 1. It would make lerpfinish equal the
+ * message time, and the client's blend 0/0 on a pose change at that time.
+ */
+function SV_AddLerpFinish(ent: edict_t, num: number): void {
+  if (ent.sendinterval === false) {
+    return;
+  }
+  const x = Math.fround((ent.v.nextthink - sv.time) * 255);
+  const time = ((x > 0 ? x + 0.5 : x - 0.5) | 0) & 0xff;
+  sv_lerp_nums[sv_lerp_count] = num;
+  sv_lerp_vals[sv_lerp_count] = time === 0 ? 1 : time;
+  sv_lerp_count++;
+}
+
+/**
+ * Writes ICARO_EXT_LERPFINISH (protocol.ts) with the entries collected for
+ * this datagram, then empties the list. Entries that don't fit are left out
+ * (the client assumes 0.1 s for those); room is kept for an empty
+ * svc_packetentities after it.
+ */
+function SV_WriteLerpFinish(msg: sizebuf_t): void {
+  const room = msg.maxsize - msg.cursize - ICARO_EXT_HEADER_BYTES -
+    MIN_PACKETENTITIES_BYTES;
+  let count = sv_lerp_count;
+  if (count * 3 > room) {
+    count = room > 0 ? (room / 3) | 0 : 0;
+  }
+  sv_lerp_count = 0;
+  if (count === 0) {
+    return;
+  }
+  MSG_WriteByte(msg, svc_icaro_ext);
+  MSG_WriteShort(msg, ICARO_EXT_LERPFINISH);
+  MSG_WriteShort(msg, count * 3);
+  for (let i = 0; i < count; i++) {
+    MSG_WriteShort(msg, sv_lerp_nums[i]);
+    MSG_WriteByte(msg, sv_lerp_vals[i]);
+  }
+}
 
 /**
  * Not in C: whether this server's stream carries entity scale, which is
@@ -1614,6 +1671,7 @@ export function SV_WritePlayersToClient(
   }
 
   sv_scale_count = 0; // the scale list starts here (SV_WriteEntScale)
+  sv_lerp_count = 0; // and the think interval list (SV_WriteLerpFinish)
 
   for (let j = 0; j < svs.maxclients; j++) {
     const cl = svs.clients![j] as client_lastcmd_t;
@@ -1663,6 +1721,7 @@ export function SV_WritePlayersToClient(
         sv_scale_count++;
       }
     }
+    SV_AddLerpFinish(ent, j + 1);
 
     let pflags = PF_MSEC | PF_COMMAND;
 
