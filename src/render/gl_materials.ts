@@ -525,8 +525,8 @@ export interface TurbMaterialOptions {
   transparent?: boolean;
   fallbackColor?: number;
   /**
-   * Which faces draw: DoubleSide for a brush entity's water (its geometry has
-   * the opposite winding), FrontSide for the world's batched water, whose
+   * Which faces draw: FrontSide (gl_cull) for a brush entity's water
+   * (R_WaterSurfaceGeometry's winding) and for the world's batched water, whose
    * paired faces (one per side of the surface, as the BSP walk picks by
    * viewer side) would blend twice otherwise.
    */
