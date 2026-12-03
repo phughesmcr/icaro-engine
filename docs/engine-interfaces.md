@@ -723,7 +723,7 @@ export interface Renderer {
    */
   beginView(vieworg: Float32Array): number;
   /** SCR_UpdateScreen: R_CheckQuality and VID_DynResFrame. */
-  beginFrame(maxfps: number, timedemo: boolean): void;
+  beginFrame(maxfps: number, timedemo: boolean, now: number): void;
   /** V_RenderView: R_PushDlights then R_RenderView. */
   renderView(frame: RenderFrame): void;
   /** SCR_UpdateScreen tail: R_WarpScreen then R_GammaCorrect. */
@@ -742,7 +742,7 @@ The frame, in order (today's calls in brackets):
 1. Host frame: `CL_ReadFromServer` advances `cl.time` (the frame's clock reads
    it through its getter), then parses. Parsing calls `renderer.particles.*`,
    sound starts and `renderer.session.translatePlayerSkin`.
-2. `SCR_UpdateScreen` calls `renderer.beginFrame(maxfps, timedemo)`
+2. `SCR_UpdateScreen` calls `renderer.beginFrame(maxfps, timedemo, now)`
    [`R_CheckQuality`, `VID_DynResFrame`].
 3. `V_RenderView` runs `V_CalcRefdef`, then
    `const contents = renderer.beginView(r_refdef.vieworg)`. If `contents` is
@@ -1191,7 +1191,7 @@ export interface ClientHost {
   accumulateCmd(): boolean; // CL_AccumulateCmd
   readFromServer(): void; // CL_ReadFromServer
   isXRActive(): boolean; // web-only
-  renderFrame(maxfps: number): void; // SCR_UpdateScreen
+  renderFrame(maxfps: number, now: number): void; // SCR_UpdateScreen
   updateAudio(): void; // S_Update, CL_DecayLights, CDAudio_Update
   endLoadingPlaque(): void; // SCR_EndLoadingPlaque (Host_Error)
   onServerShutdown(): void; // web-only: a browser-hosted room shut down

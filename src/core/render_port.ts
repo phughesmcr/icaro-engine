@@ -268,7 +268,7 @@ export interface Renderer {
    * SCR_UpdateScreen: R_CheckQuality and VID_DynResFrame. `timedemo` is
    * cls.timedemo, which DynRes_Held needs.
    */
-  beginFrame(maxfps: number, timedemo: boolean): void;
+  beginFrame(maxfps: number, timedemo: boolean, now: number): void;
   /** V_RenderView: R_PushDlights then R_RenderView. */
   renderView(frame: RenderFrame): void;
   /** SCR_UpdateScreen tail: R_WarpScreen then R_GammaCorrect. */

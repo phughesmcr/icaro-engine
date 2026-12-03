@@ -162,8 +162,9 @@ Deno.test("a heavier scene at the floor stays at the floor", () => {
   run(st, clock, gpu, 20, 250);
   if (st.level !== 4) throw new Error(`floor first: ${st.level}`);
   full = 0.1;
-  const changes = run(st, clock, gpu, 20, 250);
-  if (changes.length !== 0) throw new Error(`stepped: ${changes}`);
+  run(st, clock, gpu, 60, 250);
+  // never thrown back to full scale; waited out, then probing from there
+  if (st.level < 3) throw new Error(`level ${st.level}`);
 });
 
 Deno.test("the rate dropping while a step down is given back too", () => {
@@ -180,6 +181,31 @@ Deno.test("the rate dropping while a step down is given back too", () => {
   if (st.upDelay !== DYNRES_UP_DELAY || st.probeAt !== 0) {
     throw new Error("back-off kept");
   }
+});
+
+Deno.test("the rate dropping near or at the floor climbs back", () => {
+  for (const low of [3, 4]) {
+    const st = DynRes_NewState();
+    const clock = { t: 100 };
+    run(st, clock, 1 / 120, 5, 250);
+    // GPU-bound on 120 Hz down to level `low`
+    run(st, clock, (l) => (l < low ? 1 / 60 : 1 / 120), 8, 250);
+    if (st.level !== low) throw new Error(`setup: ${st.level}, want ${low}`);
+    run(st, clock, 1 / 60, 60, 250);
+    if (st.level !== 0 || !near(st.vsync, 1 / 60)) {
+      throw new Error(`from ${low}: level ${st.level}, ${st.vsync}`);
+    }
+  }
+});
+
+Deno.test("jitter doesn't stop a step back up", () => {
+  const st = DynRes_NewState();
+  const clock = { t: 100 };
+  run(st, clock, 1 / 60, 3, 250);
+  run(st, clock, 1 / 30, 1.6, 250);
+  if (st.level === 0) throw new Error("setup");
+  run(st, clock, jittered60(), 60, 250);
+  if (st.level !== 0) throw new Error(`level ${st.level}`);
 });
 
 Deno.test("a sustained 120 Hz is expected: 60 fps on it steps down", () => {
@@ -357,7 +383,7 @@ Deno.test("VID_DynResFrame puts the full scale back when off or held", async () 
   const vid = await import("../src/platform/browser/vid.ts");
   withRenderer(1, (_r, calls) => {
     vid_dynres.value = 0;
-    VID_DynResFrame(72, false);
+    VID_DynResFrame(72, false, 1);
     if (calls.length !== 0) throw new Error("off at full scale: no call");
 
     for (const [on, hold] of [[0, false], [1, true]]) {
@@ -365,7 +391,7 @@ Deno.test("VID_DynResFrame puts the full scale back when off or held", async () 
       dynres_state.level = 3;
       vid.VID_SetDynamicScale(DYNRES_STEPS[3]);
       calls.length = 0;
-      VID_DynResFrame(72, hold);
+      VID_DynResFrame(72, hold, 1);
       if (dynres_state.level !== 0) throw new Error("level reset");
       if (calls.length !== 1 || !near(calls[0], 2)) {
         throw new Error(`full scale back: ${calls}`);
@@ -380,7 +406,7 @@ Deno.test("VID_DynResFrame does nothing without a renderer", () => {
   try {
     vid_dynres.value = 1;
     dynres_state.level = 2;
-    VID_DynResFrame(72, true);
+    VID_DynResFrame(72, true, 1);
     if (dynres_state.level !== 2) throw new Error("touched");
   } finally {
     vid_dynres.value = oldValue;

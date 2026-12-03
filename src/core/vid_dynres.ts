@@ -4,8 +4,9 @@
 // its frame rate in a big room trades sharpness for smoothness instead. The
 // 2D overlay (menus, HUD, console) is a separate canvas and stays sharp.
 //
-// "Slower than they should" compares an EMA of the wall-clock time between
-// rendered frames with the interval host_maxfps and the display's refresh
+// "Slower than they should" compares an EMA of the time between rendered
+// frames (on the frame loop's clock, host_timing.realtime, which sums the
+// animation frames' timestamps; a callback that runs late doesn't move it) with the interval host_maxfps and the display's refresh
 // allow: a 72 fps cap on a 60 Hz screen draws every vsync (16.7 ms), on a
 // 90 Hz screen every second one (22.2 ms), and neither is the GPU's fault.
 //
@@ -26,6 +27,11 @@
 // rate, or a CPU-bound game), so the full scale comes back and the slower
 // interval is the one expected until a shorter one holds again.
 //
+// A run that began too close to the floor to be judged that way (the rate
+// dropped while already stepped down) is waited out instead: after
+// DYNRES_FLOOR_WAIT seconds slow at the floor the current interval becomes the
+// expected one, and the probes below climb back up.
+//
 // At full speed the EMA can't show headroom, so a step up is a probe: it
 // waits DYNRES_UP_DELAY seconds, and each probe that has to step down again
 // doubles the wait (to DYNRES_UP_DELAY_MAX), so the scale doesn't oscillate.
@@ -34,7 +40,6 @@
 
 import { URL_SAFE } from "../platform/trust.ts";
 import { Cvar_RegisterVariable } from "./cvar.ts";
-import { Sys_FloatTime } from "../platform/sys.ts";
 import {
   vid,
   VID_MaxScale,
@@ -97,6 +102,7 @@ const DYNRES_BLOCK = 0.5; // seconds of frames averaged into one interval
 const DYNRES_HOLD = 4; // blocks in a row before a shorter one is believed
 const DYNRES_AGREE = 1.08; // ...the longest at most this times the shortest
 const DYNRES_GAIN = 1.1; // the floor must be this much faster to be worth it
+const DYNRES_FLOOR_WAIT = 5; // seconds slow at a floor with nothing to judge
 
 /** A fresh controller state (one per page; tests make their own). */
 export function DynRes_NewState(): DynResStateLike {
@@ -110,7 +116,8 @@ export function DynRes_NewState(): DynResStateLike {
     held: 0, // blocks in a row shorter than vsync
     heldMin: 0, // the shortest and longest mean intervals among them
     heldMax: 0,
-    from: 0, // mean interval that started this run of slow steps, 0 = none
+    from: 0, // mean interval that started this run of slow steps, 0 = none,
+    // -1 = the steps were worth it
     fromLevel: 0, // ...and the level it started at
     slow: 0, // seconds slow in a row
     slowFrames: 0, // ...and the frames in them
@@ -171,6 +178,16 @@ function DynRes_Refresh(st: DynResStateLike, dt: number): void {
   st.held = 0;
 }
 
+/** Gives up on the estimate: expects interval until a shorter one holds. */
+function DynRes_Expect(st: DynResStateLike, interval: number): void {
+  st.vsync = interval;
+  st.from = 0;
+  st.slow = 0;
+  st.slowFrames = 0;
+  st.upDelay = DYNRES_UP_DELAY;
+  st.probeAt = 0;
+}
+
 /** Moves to a level and starts the next decision afresh. */
 function DynRes_SetLevel(st: DynResStateLike, level: number): number {
   st.level = level;
@@ -194,7 +211,7 @@ export function DynRes_Expected(maxfps: number, vsync: number): number {
 }
 
 /**
- * One rendered frame at wall-clock time now (seconds). Returns the new level
+ * One rendered frame at time now (seconds, the frame loop's clock). Returns the new level
  * (an index into DYNRES_STEPS) when it changes, else -1.
  */
 export function DynRes_Sample(
@@ -257,20 +274,17 @@ export function DynRes_Sample(
       }
       return DynRes_SetLevel(st, st.level + 1);
     }
-    // at the floor: judge the run of steps that led here, once. One step is
-    // too little to tell: vsync can hide what it gained.
-    const from = st.from;
-    st.from = 0;
-    st.slow = 0;
-    st.slowFrames = 0;
-    if (
-      from !== 0 && st.level - st.fromLevel >= 2 && mean * DYNRES_GAIN > from
-    ) {
-      // no faster than before the steps: not the resolution
-      st.vsync = mean;
-      st.upDelay = DYNRES_UP_DELAY;
-      st.probeAt = 0;
-      return DynRes_SetLevel(st, 0);
+    // at the floor: judge the steps that led here, once. One step is too
+    // little to tell: vsync can hide what it gained.
+    if (st.from > 0 && st.level - st.fromLevel >= 2) {
+      if (mean * DYNRES_GAIN > st.from) {
+        // no faster than before the steps: not the resolution
+        DynRes_Expect(st, mean);
+        return DynRes_SetLevel(st, 0);
+      }
+      st.from = -1;
+    } else if (st.from !== -1 && st.slow >= DYNRES_FLOOR_WAIT) {
+      DynRes_Expect(st, mean);
     }
   }
 
@@ -316,9 +330,14 @@ export function DynRes_Held(
 /**
  * Once a frame, before the screen is drawn (Host_Frame), so a new buffer size
  * never clears a drawn frame. Does nothing without a renderer (the server and
- * the headless host); hold (DynRes_Held) puts the full scale back.
+ * the headless host); hold (DynRes_Held) puts the full scale back. now is
+ * host_timing.realtime (see the file header).
  */
-export function VID_DynResFrame(maxfps: number, hold: boolean): void {
+export function VID_DynResFrame(
+  maxfps: number,
+  hold: boolean,
+  now: number,
+): void {
   if (vid_state.renderer === null) return;
 
   VID_SetScaleDivisor(
@@ -342,6 +361,6 @@ export function VID_DynResFrame(maxfps: number, hold: boolean): void {
     DynRes_ResetTiming(dynres_state);
   }
 
-  const level = DynRes_Sample(dynres_state, Sys_FloatTime(), maxfps);
+  const level = DynRes_Sample(dynres_state, now, maxfps);
   if (level !== -1) VID_SetDynamicScale(DYNRES_STEPS[level]);
 }

@@ -304,10 +304,10 @@ export function CL_Host_Register(platform: ClientPlatform = {}): ClientHost {
 
     isXRActive: () => isXRActive(),
 
-    renderFrame: (maxfpsValue) => {
+    renderFrame: (maxfpsValue, now) => {
       // R_CheckQuality and VID_DynResFrame
       if (renderer !== null) {
-        renderer.beginFrame(maxfpsValue, cls.timedemo === true);
+        renderer.beginFrame(maxfpsValue, cls.timedemo === true, now);
       }
       SCR_UpdateScreen();
     },
