@@ -25,7 +25,11 @@ import { Sys_Error } from "../platform/sys.ts";
 import { COM_HostError, Con_Printf } from "./common.ts";
 import { COM_LoadFile } from "./pak.ts";
 import { Cvar_RegisterVariable } from "./cvar.ts";
-import { Mod_LoadBrushModel } from "./mod_brush.ts";
+import {
+  external_ents,
+  external_vis,
+  Mod_LoadBrushModel,
+} from "./mod_brush.ts";
 import { Mod_LoadAliasModel, r_enhancedmodels } from "./mod_alias.ts";
 import { Mod_LoadSpriteModel } from "./mod_sprite.ts";
 import { model_state } from "./model_state.ts";
@@ -229,6 +233,8 @@ export function Mod_Init(): void {
   Cvar_RegisterVariable(r_slimealpha);
   Cvar_RegisterVariable(r_telealpha);
   Cvar_RegisterVariable(r_enhancedmodels);
+  Cvar_RegisterVariable(external_vis);
+  Cvar_RegisterVariable(external_ents);
   Mod_InitNoVis();
 }
 
