@@ -75,10 +75,10 @@ numbers quoted with them weren't rechecked, except where a doc says so.
   measured on `dev` `0f2f05b`: which maps and demos run, the gaps found with
   their references, and what wasn't checked. A snapshot; Phase 7's steps are in
   `architecture-plan.md`.
-- `agent-tools-design-2026-12.md`: proposal for Phase 8, the tools an agent uses
-  to inspect, drive and verify the engine: the evidence from Phase 7's PRs, a
-  scripted headless or browser session, capture and compare, introspection,
-  security rules, and open questions. Not built.
+- `agent-tools-design-2026-12.md`: Phase 8 (8.1 to 8.7 approved), the tools an
+  agent uses to inspect, drive and verify the engine: the evidence from Phase
+  7's PRs, a scripted headless or browser session, capture and compare,
+  introspection, security rules, and the maintainer's decisions. Not built.
 - `csqc-design-2026-12.md`: design for a HUD-only CSQC (Phase 7, step 7.9): a
   second progs beside the server's, the builtins, what a remote server can reach
   through it, custom stats, and the cut of step 7.10. Parts a to d of 7.10

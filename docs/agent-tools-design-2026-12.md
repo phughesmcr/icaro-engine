@@ -1,8 +1,8 @@
 # Phase 8: agent and MCP interfaces for engine development
 
 Design note, 2026-12-03, on `dev` `9c808ac`. Nothing here is built. The steps
-are "Phase 8 (proposed)" in `architecture-plan.md`; the maintainer decides them
-and the open questions at the end.
+are Phase 8 in `architecture-plan.md`; the maintainer's decisions are at the
+end.
 
 This is about the tools an agent uses to **build** Icaro: to inspect, drive and
 verify it. `agent-interface.md` is about agents **playing** it, and its
@@ -245,37 +245,40 @@ machine.
 
 The existing page globals are not part of this. They are a convenience for
 devtools and scripts already running in the page, and neither a URL parameter
-nor a server can use them. See open question 6.
+nor a server can use them. See decision 6.
 
-## Open questions
+## Decisions, 2026-12-03
 
-1. **Does multiplayer move to Phase 9?** Recommend yes: Phase 8 is this, and the
-   multi-client harness is Phase 9's first step.
-2. **Is the MCP server last (8.11)?** Recommend yes. Coding sessions run shell
-   commands today and have no server connected, so a script serves all of them
-   at once; the MCP server is the same session behind another door. If you want
-   the MCP interface first, 8.11 can follow 8.1 with only `open`, `map`, `cmd`,
-   `step` and `log`, and gain tools as they land.
-3. **Does `vision.md`'s "Plans, in order" change?** Its goal 4, "Agent
-   accessibility", is about people's agents using Icaro. Recommend keeping the
-   order and adding one line under it: tooling for building the engine is not
-   one of these goals and comes when it speeds them up, as now, before
-   multiplayer.
-4. **The whole phase, or a first cut?** Recommend approving 8.1 to 8.7 (what the
-   evidence supports well), then deciding 8.8 to 8.11 after a few steps have
+The maintainer decided:
+
+1. Multiplayer moves to Phase 9. Its first step is the multi-client harness.
+2. The MCP server comes last (8.11).
+3. `vision.md` is re-examined, in a PR of its own.
+4. Steps 8.1 to 8.7 are approved. 8.8 to 8.11 are decided after a few steps have
    used them.
-5. **When does it start?** Recommend 8.1 now (new files only, apart from
-   `deno.json` and the docs), without waiting for Phase 7's last steps. 8.8
-   edits `host.ts` and waits.
-6. **Gate the page globals out of production?** Recommend leaving them: `perf`
-   reads them from production builds, and gating them protects nothing today.
-7. **How do sessions find the tools?** Recommend a few lines in `AGENTS.md` and
-   an update to the `icaro-browser-check` skill, as part of 8.1 and 8.2, and no
-   `.mcp.json` unless 8.11 proves useful. Both need your word, since agent files
-   aren't added unasked.
-8. **Committed baseline images?** Recommend none: compare against a commit.
-9. **Commit a reference name index instead of cloning on demand?** Recommend on
-   demand: it can't go stale and keeps other projects' names out of the repo.
-10. **The unbuilt items of `agent-interface.md`** (RL pixels, a `use` macro,
-    `llms.txt`, MCP over HTTP, an accessibility mirror)? Recommend leaving them
-    there for goal 4; none came up here.
+5. Work starts now, without waiting for Phase 7's last steps, with one session
+   per step and steps that share no files run side by side.
+6. The page globals stay in production builds: `perf` reads them there, and
+   gating them protects nothing today.
+7. Sessions learn the tools from a few lines in `AGENTS.md` (8.1) and an update
+   to the `icaro-browser-check` skill (8.2). A `.mcp.json` comes with 8.11.
+8. No baseline images are committed: compare against a commit.
+9. The reference lookup reads pinned clones on demand. No name index is
+   committed.
+10. The unbuilt items of `agent-interface.md` are folded into the plan.
+
+### Where the unbuilt `agent-interface.md` items go
+
+The maintainer asked for these to be folded in. The homes below are a proposal.
+
+| Item                          | Home    | Why there                                                          |
+| ----------------------------- | ------- | ------------------------------------------------------------------ |
+| `use` macro                   | 8.12    | Navigation: today an agent walks into buttons and doors by hand    |
+| Labels for the options menu   | 8.12    | Scripted menu checks (#479, #503) read menu text                   |
+| `llms.txt` and its link       | 8.12    | How an agent on the page learns the play surface                   |
+| RL pixel buffers, render skip | 8.13    | Renderer readback, after 8.3 has settled how frames are captured   |
+| Accessibility mirror          | 8.14    | Reads the same menu labels as 8.12; also for blind players         |
+| MCP over HTTP                 | Phase 9 | It listens on the network, so it belongs with multiplayer security |
+
+MCP over HTTP is for the play server (`agent_mcp.ts`) only. The dev server stays
+on stdio (security rule 5).
