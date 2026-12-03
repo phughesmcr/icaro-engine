@@ -6,7 +6,7 @@
 // sv_main.c SV_ExtractFromUserinfo), and their color changes like their names.
 // A guest's status shows no one else's address.
 
-import { TD_Mount } from "./test_data.js";
+import { TD_MountBase } from "./test_data.js";
 import { host_state } from "../src/core/host_state.ts";
 import { qcvm } from "../src/core/progs_state.ts";
 
@@ -83,7 +83,7 @@ function setup() {
 }
 
 async function setupOnce() {
-  await TD_Mount();
+  await TD_MountBase();
   client.cls.state = client.ca_dedicated; // map doesn't connect a local client
   server.svs.maxclients = 2;
   server.svs.maxclientslimit = 2;

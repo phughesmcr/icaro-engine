@@ -2,7 +2,7 @@
 // "notarget" take an optional 0 or 1, "give a <n>" sets armour, and give
 // updates currentammo so the status bar shows the new count.
 
-import { TD_Mount } from "./test_data.js";
+import { TD_MountBase } from "./test_data.js";
 import { host_state } from "../src/core/host_state.ts";
 import { qcvm } from "../src/core/progs_state.ts";
 
@@ -54,10 +54,10 @@ cmd.Cbuf_Init();
 cmd.Cmd_Init();
 host_cmd.Host_InitCommands(quakeGame);
 
-Deno.test("god, notarget and give follow Ironwail on shareware start", async () => {
+Deno.test("god, notarget and give follow Ironwail on the base's start", async () => {
   const oldState = client.cls.state;
   try {
-    await TD_Mount();
+    await TD_MountBase();
     client.cls.state = client.ca_dedicated; // no local client connects
     server.svs.maxclients = 1;
     server.svs.maxclientslimit = 1;
