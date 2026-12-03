@@ -455,6 +455,16 @@ function Cmd_Wait_f(): void {
   cmd_wait = true;
 }
 
+/** Rewrites what exec runs: text is the file's, or null when there is none */
+type cmd_exec_filter_t = (name: string, text: string | null) => string | null;
+
+let cmd_exec_filter: cmd_exec_filter_t | null = null;
+
+/** Web-only: host.ts puts the web defaults and the saved config in here */
+export function Cmd_SetExecFilter(filter: cmd_exec_filter_t | null): void {
+  cmd_exec_filter = filter;
+}
+
 /** Executes a script file from the game data */
 function Cmd_Exec_f(): void {
   if (Cmd_Argc() !== 2) {
@@ -468,6 +478,7 @@ function Cmd_Exec_f(): void {
   if (f === null && Cmd_Argv(1) === "default.cfg" && _defaultCfg !== null) {
     f = _defaultCfg;
   }
+  if (cmd_exec_filter !== null) f = cmd_exec_filter(Cmd_Argv(1), f);
   if (f === null) {
     Con_Printf("couldn't exec " + Cmd_Argv(1) + "\n");
     return;

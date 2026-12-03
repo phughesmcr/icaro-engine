@@ -1,6 +1,7 @@
 // exec default.cfg falls back to the embedded QuakeSpasm default.cfg, as in
 // Ironwail, when no pak has one (the 2021 re-release's id1). A default.cfg
-// in a pak (shareware or registered id1) still runs as before.
+// in a pak (shareware or registered id1) still runs as before. Then the
+// startup order of quake.rc's configs with the web defaults (host.ts).
 
 // Bootstrap the client graph in its established safe import order.
 await import("../src/render/gl_rsurf.ts");
@@ -15,6 +16,7 @@ const { CL_InitInput, in_mlook } = await import(
 );
 const { COM_AddPack, COM_FindFile } = await import("../src/core/pak.ts");
 const { quakeGame } = await import("../src/games/quake/game.ts");
+const { Host_QueueStartupConfigs } = await import("../src/core/host.ts");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {
@@ -144,4 +146,152 @@ Deno.test("exec default.cfg runs a pak's default.cfg, and other names don't fall
   } finally {
     restore();
   }
+});
+
+// Startup order (host.ts Host_QueueStartupConfigs): the web defaults go over
+// the base's default.cfg and under a mod's configs and the saved config. Packs
+// stay mounted, so each test adds its pak over the ones before.
+
+const STORAGE_KEY = "quake_config";
+const MOVE_KEYS = ["w", "s", "a", "d", "SPACE", "MOUSE1"];
+
+for (const name of ["cl_forwardspeed", "cl_backspeed"]) {
+  if (cvar.Cvar_FindVar(name) === null) {
+    cvar.Cvar_RegisterVariable(new cvar.cvar_t(name, "200"));
+  }
+}
+
+function addPak(filename, files, path_id) {
+  const data = new Map();
+  for (const [name, text] of Object.entries(files)) {
+    data.set(name, new TextEncoder().encode(text));
+  }
+  COM_AddPack({
+    filename,
+    files: [...data].map(([name, bytes]) => ({
+      name,
+      filepos: 0,
+      filelen: bytes.length,
+      data: bytes,
+    })),
+    data: null,
+  }, path_id);
+}
+
+const QUAKE_RC = "exec default.cfg\nexec config.cfg\nexec autoexec.cfg\n" +
+  "stuffcmds\n";
+
+const bind = (key) => keys.keybindings[keys.Key_StringToKeynum(key)] || "";
+
+// Runs the startup configs as Host_Init does, from the engine's start state
+function startup(saved, check) {
+  const restore = snapshot();
+  const speeds = ["cl_forwardspeed", "cl_backspeed"].map((
+    name,
+  ) => [name, cvar.Cvar_VariableString(name)]);
+  const oldSaved = localStorage.getItem(STORAGE_KEY);
+
+  try {
+    if (saved === null) localStorage.removeItem(STORAGE_KEY);
+    else localStorage.setItem(STORAGE_KEY, saved);
+    for (let i = 0; i < 256; i++) keys.Key_SetBinding(i, "");
+    for (const [name] of speeds) cvar.Cvar_Set(name, "200");
+
+    printed.length = 0;
+    Host_QueueStartupConfigs();
+    while (!cmd.Cbuf_IsEmpty()) cmd.Cbuf_Execute();
+    check(printed.join(""));
+  } finally {
+    cmd.Cmd_SetExecFilter(null);
+    if (oldSaved === null) localStorage.removeItem(STORAGE_KEY);
+    else localStorage.setItem(STORAGE_KEY, oldSaved);
+    for (const [name, value] of speeds) cvar.Cvar_Set(name, value);
+    restore();
+  }
+}
+
+function assertBinds(expected, message) {
+  assertEqual(
+    JSON.stringify(MOVE_KEYS.map(bind)),
+    JSON.stringify(expected),
+    message,
+  );
+}
+
+const WEB_BINDS = [
+  "+forward",
+  "+back",
+  "+moveleft",
+  "+moveright",
+  "+jump",
+  "+attack",
+];
+
+Deno.test("startup: a first run on the base keeps WASD over id's default.cfg", () => {
+  // path_id 1: the base, as the first directory mounted
+  addPak("base.pak", {
+    "quake.rc": QUAKE_RC,
+    "default.cfg": "unbindall\nbind a +lookup\nbind d +moveup\n" +
+      "bind SPACE +jump\nbind MOUSE2 +forward\nbind t messagemode",
+  }, 1);
+
+  startup(null, () => {
+    assertBinds(WEB_BINDS, "web defaults over the base");
+    assertEqual(bind("t"), "messagemode", "the base's other binds");
+    assertEqual(bind("MOUSE2"), "+forward", "the base's other binds");
+    assertEqual(cvar.Cvar_VariableString("cl_forwardspeed"), "400", "forward");
+    assertEqual(cvar.Cvar_VariableString("cl_backspeed"), "400", "back");
+  });
+});
+
+Deno.test("startup: the saved config wins over the base and the web defaults", () => {
+  startup('bind "w" "+jump"\ncl_forwardspeed "250"\n', () => {
+    assertEqual(bind("w"), "+jump", "saved bind");
+    assertEqual(bind("a"), "+moveleft", "web default the save leaves alone");
+    assertEqual(cvar.Cvar_VariableString("cl_forwardspeed"), "250", "saved");
+  });
+});
+
+Deno.test("startup: a quake.rc without exec default.cfg or config.cfg still gets both", () => {
+  addPak("bare.pak", { "quake.rc": "stuffcmds\n" });
+
+  startup('bind "w" "+jump"\n', () => {
+    assertEqual(bind("w"), "+jump", "saved bind");
+    assertEqual(bind("a"), "+moveleft", "web default");
+  });
+
+  addPak("rc.pak", { "quake.rc": QUAKE_RC });
+});
+
+Deno.test("startup: a mod's autoexec.cfg wins over the web defaults and, as in id's order, the saved config", () => {
+  addPak("mod_autoexec.pak", {
+    "autoexec.cfg": 'bind w "impulse 20"\ncl_forwardspeed 300\n',
+  });
+
+  for (const saved of [null, 'bind "w" "+jump"\n']) {
+    startup(saved, () => {
+      assertEqual(bind("w"), "impulse 20", "autoexec bind, saved " + saved);
+      assertEqual(bind("a"), "+moveleft", "other web defaults stay");
+      assertEqual(cvar.Cvar_VariableString("cl_forwardspeed"), "300", "cvar");
+    });
+  }
+  addPak("empty_autoexec.pak", { "autoexec.cfg": "" });
+});
+
+Deno.test("startup: a mod's default.cfg wins over the web defaults and loses to the saved config", () => {
+  addPak("mod_default.pak", {
+    "default.cfg": 'bind w "impulse 21"\ncl_backspeed 150',
+  });
+
+  startup(null, () => {
+    assertEqual(bind("w"), "impulse 21", "the mod's bind");
+    assertEqual(bind("a"), "+moveleft", "web default the mod leaves alone");
+    assertEqual(cvar.Cvar_VariableString("cl_backspeed"), "150", "the cvar");
+    assertEqual(cvar.Cvar_VariableString("cl_forwardspeed"), "400", "web");
+  });
+
+  startup('bind "w" "+jump"\ncl_backspeed "250"\n', () => {
+    assertEqual(bind("w"), "+jump", "saved bind");
+    assertEqual(cvar.Cvar_VariableString("cl_backspeed"), "250", "saved cvar");
+  });
 });
