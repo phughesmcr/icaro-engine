@@ -23,9 +23,12 @@ if (compiler === null) {
 const hash = Qc_FileHash(compiler);
 if (hash !== QC_COMPILER_SHA256) {
   console.error(
-    "Warning: " + compiler + " has SHA-256 " + hash + ", not the pinned " +
-      QC_COMPILER_SHA256 + "; the bytes may differ from the committed ones",
+    compiler + " has SHA-256 " + hash + ", not the pinned " +
+      QC_COMPILER_SHA256 + ": another build may emit different bytes. " +
+      "Update QC_COMPILER_SHA256 in tools/base/qc.js (and base/qc/README.md) " +
+      "if you mean to change the compiler.",
   );
+  Deno.exit(1);
 }
 const { bytes, log } = Qc_Compile(compiler);
 Qc_WriteProgs(bytes);

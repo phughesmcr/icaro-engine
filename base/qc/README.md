@@ -34,12 +34,15 @@ repository and nothing fetches it.
   is the optimisation level. The output is the same from any folder.
 - FTEQCC writes `progs.lno` and other files beside the sources, so
   `tools/base/qc.js` compiles in a temporary copy and never in `base/qc/`.
-- Licence: FTEQCC is distributed by FTE QuakeWorld as GPL-2; that was not
-  checked against a release for this repository. No part of it is in the
-  repository, so `THIRD_PARTY.md` has no entry for it.
+- Licence: FTEQCC is GPL-2.0 (the `LICENSE` file of `fte-team/fteqw`). No part
+  of it is in the repository, so `THIRD_PARTY.md` has no entry for it. FTEQCC's
+  site (fteqcc.org) offers a Linux x86_64 build,
+  `https://fastdl.idtech.space/bin/fteqcc-linux-x86_64-2026-07-13.zip`, with no
+  published SHA-256; it is not the build above, and its output was not compared.
 
-The compiler's path and SHA-256 are pinned in `tools/base/qc.js`
-(`QC_COMPILER_SHA256`), which refuses to trust a different binary.
+The compiler's SHA-256 is pinned in `tools/base/qc.js` (`QC_COMPILER_SHA256`):
+`deno task base-qc` and the recompile test refuse a different binary, because
+another build may emit different bytes.
 
 ## Changing the QuakeC
 

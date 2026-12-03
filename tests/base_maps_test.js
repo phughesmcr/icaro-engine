@@ -22,7 +22,7 @@ import { campaign, horde, sv_cheats } from "../src/core/host.ts";
 import { Cvar_RegisterVariable } from "../src/core/cvar.ts";
 import { server_context } from "../src/core/server_context.ts";
 import { Memory_Init } from "../src/core/zone.ts";
-import { PR_Init } from "../src/core/pr_edict.ts";
+import { GetEdictFieldValue, PR_Init } from "../src/core/pr_edict.ts";
 import { EDICT_TO_PROG, PR_GetString } from "../src/core/progs.ts";
 import { SV_Init, SV_SpawnServer } from "../src/core/server/sv_main.ts";
 import { SV_Physics } from "../src/core/server/sv_phys.ts";
@@ -456,7 +456,7 @@ for (const name of ["start", "next"]) {
   });
 }
 
-Deno.test("base maps: walking into start's exit issues the changelevel to next, and next has none", async () => {
+Deno.test("base maps: walking into start's exit issues a changelevel, the trigger names next, and next has none", async () => {
   const { desc, player, start, trigger } = await spawn("start");
   sizePlayer(player, 1);
   assertEqual(trigger.v.solid, SOLID_TRIGGER, "the exit is a trigger");
@@ -480,8 +480,15 @@ Deno.test("base maps: walking into start's exit issues the changelevel to next, 
     x + 16 >= desc.exit.mins[0] - 1 && x - 16 <= desc.exit.maxs[0] + 1,
     "touched at x " + x,
   );
-  // the QuakeC went through the engine's changelevel: it queued the command
+  // the QuakeC went through the engine's changelevel: it queued the command,
+  // for the map the trigger's "map" key names (the description's exit)
   assertEqual(Cbuf_IsEmpty(), false, "a command is queued");
+  const map = GetEdictFieldValue(trigger, "map");
+  assertEqual(
+    PR_GetString(map.accessor.getInt32(map.ofs)),
+    desc.exit.map,
+    "the trigger's map",
+  );
 
   // the second room has no exit to walk into
   const next = await spawn("next");

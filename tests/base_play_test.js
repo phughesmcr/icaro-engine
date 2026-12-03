@@ -42,7 +42,7 @@ function assertEqual(actual, expected, message) {
   }
 }
 
-// The base pak as <dir>/id1/pak0.pak, the layout headless_init mounts
+// The base pak in a temporary folder, the file headless_init mounts
 const sources = Base_ReadSources(BASE_DIR);
 const dir = Deno.makeTempDirSync({ prefix: "icaro-base-play-" });
 const pakPath = join(dir, "pak0.pak");

@@ -1,8 +1,8 @@
 # Icaro's own base content
 
 Status (2026-12-02): steps 1 and 2 are built; the rest is design. The
-maintainer's decisions of 2026-12-02 and 2026-12-03 are below; the questions
-still open are at the end.
+maintainer's decisions of 2026-12-02 are below; the questions still open are at
+the end.
 
 - **Step 1 Done (#438)** (builder and the core files): `tools/base/` writes a
   deterministic pak from `base/` (LibreQuake's palette and licence, `quake.rc`,
@@ -216,11 +216,16 @@ walk, jump and change map, nothing more.
   skips with a message. `tests/base_play_test.js` runs `map start` on the base
   alone: the player spawns, stands, walks, jumps and reaches `next` through the
   trigger.
-- **A pinned compiler for CI** would need a Linux FTEQCC build fetched by
-  SHA-256 like LibreQuake (a release URL and hash from FTE's own downloads, not
-  chosen), its licence confirmed (GPL-2 by FTE's statement; not confirmed) and
-  an entry in `THIRD_PARTY.md`. Not done: the committed binary and the
-  reproducibility check cover it for now.
+- **A pinned compiler for CI** would need a Linux FTEQCC fetched by SHA-256 like
+  LibreQuake. FTEQCC's site (fteqcc.org) lists
+  `https://fastdl.idtech.space/bin/fteqcc-linux-x86_64-2026-07-13.zip`; it
+  publishes no SHA-256, so one would have to be computed from a download and
+  pinned. The licence is GPL-2.0 (the `LICENSE` file of `fte-team/fteqw`), so it
+  needs a `THIRD_PARTY.md` entry. That build is from 2026, not the March 2022
+  one `progs.dat` was built with, so its output may differ in bytes from the
+  committed file and `QC_COMPILER_SHA256` and the binary would be updated
+  together. Not done: the committed binary and the reproducibility check cover
+  it for now.
 
 ### Maps
 
