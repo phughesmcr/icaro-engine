@@ -6,7 +6,8 @@
 import { Sys_Error, Sys_Printf } from "../platform/sys.ts";
 import { STORAGE_RegisterPort } from "../platform/storage_port.ts";
 import { Con_Printf } from "./com_args.ts";
-import { CRC_Init, CRC_ProcessByte } from "./crc.ts";
+import { CRC_Init, CRC_ProcessByte, CRC_Value } from "./crc.ts";
+import { COM_SkipPath } from "./sz.ts";
 import { COM_GameDirIsValid } from "../platform/sys.ts";
 import { com_args_state } from "./com_args_state.ts";
 
@@ -397,6 +398,17 @@ export function COM_ListFiles(
 }
 
 /**
+ * Not in id's common.c. COM_SkipPath(com_gamedir): the name of the game
+ * directory searched first, "id1" with no other added (the browser's own id1
+ * directory is static/).
+ */
+export function COM_GameDirName(): string {
+  if (com_gamedirs.length <= 1) return "id1";
+  const dir = com_gamedirs[com_gamedirs.length - 1].dir;
+  return COM_SkipPath(dir.replace(/\/$/, ""));
+}
+
+/**
  * common.c COM_Path_f's lines: every pak, first searched first, then the
  * loose file directories, which this port searches after all paks (C searches
  * each game directory's loose files before the next directory's paks).
@@ -607,17 +619,110 @@ export function COM_GetLooseFileBasePaths(): string[] {
  * If not, attempts to fetch it on demand and cache it.
  * Returns a Promise<boolean>.
  *
- * For maps/<name>.bsp it also fetches maps/<name>.lit (see COM_EnsureLitFile),
- * without changing the result.
+ * For maps/<name>.bsp it also fetches maps/<name>.lit (see COM_EnsureLitFile)
+ * and the map's external entity and visibility files (see COM_EnsureEntFiles
+ * and COM_EnsureLooseMapFiles), without changing the result.
  */
 export async function COM_EnsureFile(filename: string): Promise<boolean> {
   // The .lit fetch runs alongside the map's. Its failure is ignored (see
   // COM_EnsureLitFile), and the handler is attached now so that it cannot be
   // an unhandled rejection if the map's own load throws first.
   const lit = COM_EnsureLitFile(filename).catch(() => {});
+  const ents = COM_EnsureEntFiles(filename).catch(() => {});
   const found = await COM_EnsureOneFile(filename);
+  if (found) await COM_EnsureLooseMapFiles(filename).catch(() => {});
   await lit;
+  await ents;
   return found;
+}
+
+/**
+ * Not in id's common.c. The name QuakeSpasm's Mod_LoadEntities tries before
+ * maps/<name>.ent: basename (no extension), '@' and the CRC of the BSP's entity
+ * lump without its last byte (the NUL), 0 for an empty lump.
+ */
+export function COM_EntFileCRCName(
+  basename: string,
+  lump: Uint8Array,
+): string {
+  let crc = 0;
+  if (lump.length > 0) {
+    crc = CRC_Init();
+    for (let i = 0; i < lump.length - 1; i++) {
+      crc = CRC_ProcessByte(crc, lump[i]);
+    }
+    crc = CRC_Value(crc);
+  }
+  return basename + "@" + crc.toString(16).padStart(4, "0") + ".ent";
+}
+
+/**
+ * Not in id's common.c. Lazily opened paks defer .ent entries, and
+ * Mod_LoadEntities (mod_brush.ts) reads them synchronously, so fetch the ones
+ * named for a map along with it: every CRC's, since the map may not be here
+ * yet. (.vis entries are not deferred.)
+ */
+async function COM_EnsureEntFiles(filename: string): Promise<void> {
+  const search = filename.toLowerCase();
+  if (!search.startsWith("maps/") || !search.endsWith(".bsp")) return;
+
+  const base = search.slice(0, -4);
+  const names = new Set<string>();
+  for (const { pack } of com_searchpaths) {
+    if (pack === null) continue;
+    for (const { name } of pack.files) {
+      if (!name.endsWith(".ent")) continue;
+      if (name === base + ".ent" || name.startsWith(base + "@")) {
+        names.add(name);
+      }
+    }
+  }
+
+  await Promise.all([...names].map(COM_EnsureOneFile));
+}
+
+/**
+ * Not in id's common.c. A loose map's loose .ent and .vis files, loaded with
+ * it. As for .lit, they are looked for only when the map itself is loose: loose
+ * files rank below every pak here (path_id 0), so Mod_LoadBrushModel would
+ * ignore them beside a map from a pak. <gamedir>.vis is read from paks only.
+ */
+async function COM_EnsureLooseMapFiles(filename: string): Promise<void> {
+  const search = filename.toLowerCase();
+  if (!search.startsWith("maps/") || !search.endsWith(".bsp")) return;
+  if (COM_FindPackFile(search) !== null) return;
+  const map = virtualFiles.get(search);
+  if (map === undefined || map.length < 12) return;
+
+  // the entity lump is the header's first: int32 offset and length after
+  // the version
+  const view = new DataView(map.buffer, map.byteOffset, 12);
+  const ofs = view.getInt32(4, true);
+  const len = view.getInt32(8, true);
+  const base = search.slice(0, -4);
+  const names = [base + ".ent", base + ".vis"];
+  if (ofs >= 0 && len >= 0 && ofs + len <= map.length) {
+    names.push(COM_EntFileCRCName(base, map.subarray(ofs, ofs + len)));
+  }
+
+  await Promise.all(names.map(COM_EnsureLooseMapFile));
+}
+
+async function COM_EnsureLooseMapFile(name: string): Promise<void> {
+  if (virtualFiles.has(name) || COM_FindPackFile(name) !== null) return;
+
+  for (const basePath of looseFileBasePaths) {
+    const url = basePath + name;
+    // Few maps have these files, and HTTP has no directory listing, so a
+    // browser doesn't ask the web host for them (every miss is a 404): it
+    // reads those in its storage only. Deno also reads them from disk.
+    if (
+      typeof Deno === "undefined" && !com_userfiles.has(url.toLowerCase())
+    ) {
+      continue;
+    }
+    if (await COM_PreloadLooseFile(name, url)) return;
+  }
 }
 
 /**
@@ -885,8 +990,9 @@ let com_fetchmissing = false;
 // Coalesce eager entries closer together than this into one Range request
 const RANGE_GAP = 256 * 1024;
 
-// Files the engine reads only on demand (.lit coloured lighting, fetched with
-// its map by COM_EnsureFile; skybox .tga faces, fetched by Sky_LoadSkyBox;
+// Files the engine reads only on demand (.lit coloured lighting and .ent
+// entity files, fetched with their map by COM_EnsureFile; skybox .tga faces,
+// fetched by Sky_LoadSkyBox;
 // .md5mesh and .md5anim, fetched with their .mdl by gl_model.ts
 // Mod_LoadMD5Replacement) or never (editor and KEX assets; archive/ is the
 // source and tools tree, about 97 MB, in the re-release ctf pak)
@@ -917,8 +1023,9 @@ export function COM_SetLazyPakSize(size: number): void {
 /**
  * True when a lazily opened pak's entry is fetched only on demand through
  * COM_EnsureFile rather than at load: maps bigger than 32k (as in
- * COM_ListFiles); the mapper texture wads in gfx/, .lit files (fetched with
- * their map), and file types and directories the engine never reads.
+ * COM_ListFiles); the mapper texture wads in gfx/, .lit and .ent files
+ * (fetched with their map), and file types and directories the engine never
+ * reads.
  *
  * QuakeC's precache_model loads a brush model synchronously, and only running
  * QuakeC tells which it will ask for, so no .bsp that may be a model is

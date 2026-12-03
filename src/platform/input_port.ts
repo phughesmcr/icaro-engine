@@ -94,6 +94,8 @@ export interface InputPort {
   ) => void;
   sbarGetFootprint: () => FootprintRect[];
   vStopPitchDrift: () => void;
+  /** gl_screen: how much slower the mouse looks while zoomed (1 unzoomed) */
+  scrFovScale: () => number;
   movevars: { maxspeed: number };
   // cl_input
   cl_backspeed: CvarValueRef;
@@ -109,6 +111,7 @@ export interface InputPort {
   in_down: KButtonLike;
   in_jump: KButtonLike;
   // cl_main
+  freelook: CvarValueRef;
   lookstrafe: CvarValueRef;
   m_forward: CvarValueRef;
   m_pitch: CvarValueRef;
@@ -295,6 +298,7 @@ export const input_port: InputPort = {
   ) => {},
   sbarGetFootprint: () => [],
   vStopPitchDrift: () => {},
+  scrFovScale: () => 1,
   movevars: { maxspeed: 320 },
   // cl_input
   cl_backspeed: { value: 400 },
@@ -310,6 +314,7 @@ export const input_port: InputPort = {
   in_down: { down: [0, 0], state: 0 },
   in_jump: { down: [0, 0], state: 0 },
   // cl_main
+  freelook: { value: 1 },
   lookstrafe: { value: 0 },
   m_forward: { value: 1 },
   m_pitch: { value: 0.022 },
