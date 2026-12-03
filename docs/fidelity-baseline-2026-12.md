@@ -136,7 +136,8 @@ or mods use; **Low** is narrow or cosmetic.
 
 - Evidence: `Mod_LoadEntities` (`src/core/mod_brush.ts`) reads only the BSP
   lump, and `src/core/pak.ts` defers `.ent` and never fetches it. The data
-  folder has `.ent` files in rerelease ctf (36) and QuakeSpasm's pak (6).
+  folder has `.ent` files in rerelease ctf (36, all named for id1's maps) and
+  QuakeSpasm's pak (6).
 - Reference: QuakeSpasm `gl_model.c` `Mod_LoadEntities`,
   `Mod_LoadVisibilityExternal` (`external_ents`, `external_vis`).
 
