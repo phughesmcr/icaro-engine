@@ -5,7 +5,7 @@
 // that maps the tones to the palette, so one drawing gives the plain, selected
 // and flashing weapon icons, or the three armour colours. Outlines are added
 // automatically around what is drawn. Integer and IEEE + - * / only (see
-// raster.js), so the pak's pinned SHA-256 holds on every platform.
+// raster.js), so the pak's SHA-256 holds on every platform.
 
 import {
   Image,

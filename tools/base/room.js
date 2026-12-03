@@ -2,7 +2,7 @@
 // a description of a closed, axis-aligned box room in, a BSP29 file out. It is
 // grown from synthetic_bsp.js, which writes the lumps. Plain JavaScript with no
 // Deno or Node API, and only + - * / and comparisons on the way to a lump byte
-// (no sin, pow or sqrt; raster.js), so the pak's pinned SHA-256 holds
+// (no sin, pow or sqrt; raster.js), so the pak's SHA-256 holds
 // everywhere.
 //
 // The room spans (0, 0, 0) to size, and its walls are solid on the outside.
