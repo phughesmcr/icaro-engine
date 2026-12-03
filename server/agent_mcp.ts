@@ -47,7 +47,14 @@ import {
 import type { StdioServerHandle } from "@modelcontextprotocol/server/stdio";
 import type { Readable, Writable } from "node:stream";
 import * as z from "zod";
-import { GD_BASE_DIR, GD_DATA_DIR, GD_MAPS, GD_TITLE } from "./game_data.js";
+import {
+  GD_BASE_DIR,
+  GD_BASE_MAPS,
+  GD_DATA_DIR,
+  GD_ICARO_DIR,
+  GD_MAPS,
+  GD_TITLE,
+} from "./game_data.js";
 
 // deno-lint-ignore no-explicit-any
 type Engine = { agent: any; sys: any; cmd: any; pak: any };
@@ -79,7 +86,12 @@ const MISSION_PACK_FLAGS = ["-rogue", "-hipnotic", "-quoth"];
 
 // -base names: main.js's ?base= (URLCFG_BASE_DIRS in src/url_config.ts, plus
 // id1; tests/agent_mcp_content_test.js checks that they agree)
-export const AGENT_MCP_BASES = ["id1", "rerelease", "librequake"] as const;
+export const AGENT_MCP_BASES = [
+  "id1",
+  "rerelease",
+  "librequake",
+  "icaro",
+] as const;
 type Base = typeof AGENT_MCP_BASES[number];
 
 /** The content the process's arguments chose */
@@ -100,7 +112,8 @@ export const AGENT_MCP_USAGE = `arguments: [-base ${
  *
  * -base <name>: the data, as the browser's ?base=. id1 is id's own data,
  *   <data>/id1/, with game directories in <data>. rerelease and librequake are
- *   <data>/<name>, holding id1/ and the game directories. Without -base, the
+ *   <data>/<name>, holding id1/ and the game directories, and so is icaro
+ *   (Icaro's own base, `deno task base-build`). Without -base, the
  *   repository's data (game_data.js).
  * -rogue, -hipnotic, -quoth, -game <name>: common.c COM_InitFilesystem's game
  *   directories, <basedir>/<name>, with their mission-pack flags.
@@ -169,6 +182,8 @@ export function agent_mcp_headless_options(content: AgentMcpContent) {
     opts.base = data_dir + "/rerelease";
   } else if (content.base === "id1") {
     opts.base = data_dir;
+  } else if (content.base === "icaro") {
+    opts.base = GD_ICARO_DIR;
   }
 
   return opts;
@@ -185,6 +200,16 @@ function is_repository_data(content: AgentMcpContent): boolean {
 function content_names(content: AgentMcpContent) {
   if (is_repository_data(content)) {
     return { title: GD_TITLE, level: GD_MAPS.level, next: GD_MAPS.next };
+  }
+  if (
+    content.base === "icaro" && content.argv.length === 0 &&
+    content.gamedirs.length === 0
+  ) {
+    return {
+      title: "-base icaro",
+      level: GD_BASE_MAPS.hub,
+      next: GD_BASE_MAPS.next,
+    };
   }
   const words = [
     "-base " + (content.base ?? "librequake"),

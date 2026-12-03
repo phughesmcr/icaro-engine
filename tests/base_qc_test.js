@@ -22,7 +22,8 @@ import {
 } from "../src/core/server/progdefs.ts";
 import { ev_entity, PROG_VERSION } from "../src/core/pr_comp.ts";
 import { Base_Build, BASE_PAK_BUDGET } from "../tools/base/build.js";
-import { Qc_ProgsForTest } from "../tools/base/qc.js";
+import { Qc_FindCompiler, Qc_ProgsForTest } from "../tools/base/qc.js";
+import { DataDir_Get } from "../server/data_dir.js";
 import { Base_ReadSources } from "../tools/base/sources.js";
 
 const BASE_DIR = fileURLToPath(new URL("../base", import.meta.url));
@@ -160,4 +161,25 @@ test("base qc: the pak built with progs.dat holds it, within the budget", () => 
     }
   }
   assert(found, "progs.dat is in the pak");
+});
+
+// The Vite dev server compiles with Qc_CompileAsync, on Node, so this runs it
+// there
+test("base qc: Qc_CompileAsync on Node gives Qc_Compile's bytes", () => {
+  const qc = new URL("../tools/base/qc.js", import.meta.url).href;
+  const run = new Deno.Command("node", {
+    args: [
+      "--input-type=module",
+      "-e",
+      `const { Qc_CompileAsync } = await import(${JSON.stringify(qc)});
+       const bytes = await Qc_CompileAsync(process.argv[1]);
+       process.stdout.write(Buffer.from(bytes).toString("base64"));`,
+      Qc_FindCompiler(Deno.env.get("FTEQCC"), DataDir_Get()),
+    ],
+  }).outputSync();
+  const text = new TextDecoder();
+  assert(run.code === 0, "node: " + text.decode(run.stderr));
+  const bytes = atob(text.decode(run.stdout));
+  assertEqual(bytes.length, progs.bytes.length, "length");
+  assert(progs.bytes.every((b, i) => b === bytes.charCodeAt(i)), "bytes");
 });

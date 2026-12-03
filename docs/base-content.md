@@ -366,7 +366,8 @@ inside it keeps Quake's search path (`GAMENAME`), so `-game <mod>` and
   constants (`GD_BASE_PAK`, its map roles) beside LibreQuake's.
 - **Browser**: `?base=icaro` (a new `URLCFG_BASE_DIRS` entry, `static/icaro`).
   In dev, the Vite plugin answers `/static/icaro/id1/pak0.pak` from an in-memory
-  build, rebuilt when `base/` changes, so it needs no task run either.
+  build, rebuilt when `base/` changes, so it needs no task run either; without a
+  QuakeC compiler that build has no `progs.dat`, so it starts no map.
   `client-build` writes the built pak into `dist/static/icaro/id1/`, and `sw.js`
   precaches it with the shell.
 - **Name**: `icaro` passes `COM_GameDirIsValid` today, so a mod could be called

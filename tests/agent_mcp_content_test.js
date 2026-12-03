@@ -187,6 +187,17 @@ Deno.test("agent_mcp content: the tool texts name the content and its maps", asy
         lq.map.includes(GD_MAPS.level) && lq.cmd.includes(GD_MAPS.next),
       "LibreQuake texts: " + JSON.stringify(lq).slice(0, 300),
     );
+
+    agent_mcp_set_content(await agent_mcp_parse_args(["-base", "icaro"]));
+    const icaro = await texts();
+    assert(
+      icaro.instructions.startsWith("Plays Quake (-base icaro) ") &&
+        icaro.cmd.includes("map next"),
+      "Icaro texts: " + JSON.stringify(icaro).slice(0, 300),
+    );
+    for (const text of Object.values(icaro)) {
+      assert(!text.includes("lq_"), "a LibreQuake map: " + text);
+    }
   } finally {
     agent_mcp_set_content(await agent_mcp_parse_args([]));
   }

@@ -43,7 +43,7 @@ fails, that is the first finding; read `tools/browser/out/`.
   link starts the game straight away, and a plain URL shows the intro page
   once with a "Play LibreQuake" button.
 - URL parameters: `?map=lq_e1m1`, `?renderer=webgpu|webgl`,
-  `?base=librequake|id1|rerelease`, `?game=rogue|hipnotic|quoth|<dir>`,
+  `?base=librequake|id1|rerelease|icaro`, `?game=rogue|hipnotic|quoth|<dir>`,
   `?skill=0-3`, `?sw=off` (unregisters the service worker if a stale module is
   suspected).
 - Drive the game through `window.icaro`, not through deep `/src/...` imports
