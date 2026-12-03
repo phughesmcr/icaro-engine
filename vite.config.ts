@@ -203,7 +203,7 @@ function sendRanged(
  * is the committed base/qc/progs.dat: after a QuakeC change, run
  * `deno task base-qc`. A change to the generators in tools/base/ restarts the
  * server, as they are imported here. The preview server and the built client
- * don't have this.
+ * don't use this: client-build writes the pak into dist/.
  */
 function icaroBasePakPlugin(): Plugin {
   const baseDir = fromRoot("./base");
