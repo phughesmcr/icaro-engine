@@ -30,11 +30,12 @@ export const ON_EPSILON = 0.1; // point on plane side epsilon
  * is over 8000 bytes, and so are some messages in LibreQuake's demos.
  */
 export const MAX_MSGLEN = 64000; // max length of a reliable message
-// Deliberate deviation, after FitzQuake/QuakeSpasm: MAX_DATAGRAM (id: 1024)
-// sizes the server's buffers and the local client's datagram, and a nonlocal
-// client gets at most DATAGRAM_MTU, so its datagrams aren't fragmented (see
-// SV_ClientDatagramSize).
-export const MAX_DATAGRAM = 4096; // max length of unreliable message
+// QuakeSpasm's and Ironwail's size (quakedef.h; id: 1024): MAX_DATAGRAM sizes
+// sv.datagram and the local client's datagram, so a big map's entities fit one
+// frame. A nonlocal client gets at most DATAGRAM_MTU, so its datagrams aren't
+// fragmented (see SV_ClientDatagramSize). It must stay within MAX_MSGLEN: a
+// demo records the local client's datagrams as they are.
+export const MAX_DATAGRAM = 64000; // max length of unreliable message
 export const DATAGRAM_MTU = 1400; // FitzQuake: actual limit for unreliable messages to nonlocal clients
 export const MAX_DATAGRAM_ID = 1024;
 
