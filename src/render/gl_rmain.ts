@@ -225,15 +225,16 @@ export const TILE_SIZE = 128;
 
 /**
  * gl_farclip, from QuakeSpasm and Ironwail (gl_rmain.c): the far clip
- * distance. id's R_SetupGL hard-codes 4096, so that is the default here;
- * QuakeSpasm and Ironwail default to 65536 for large custom maps. With
+ * distance, 65536 by default as theirs. id's R_SetupGL hard-codes 4096, which
+ * cuts off sky and wall surfaces farther away (lq_e1m4's sky in demo1): with
+ * gl_clear 0 those pixels keep an earlier frame, even an earlier map's. With
  * zNear 4 the far plane barely changes depth precision: a 24-bit depth step
  * at distance z is about z * z / ( 4 * 2^24 ) units whatever the far plane.
  */
 export const gl_farclip: CvarDesc = {
   name: "gl_farclip",
-  string: "4096",
-  value: 4096,
+  string: "65536",
+  value: 65536,
   archive: true,
   flags: URL_SAFE,
 };
