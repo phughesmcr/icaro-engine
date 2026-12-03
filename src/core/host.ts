@@ -35,11 +35,15 @@ import {
   Cbuf_Init,
   Cbuf_InsertText,
   Cbuf_IsEmpty,
+  Cmd_AddCommand,
+  Cmd_Exists,
   Cmd_Init,
+  Cmd_SetExecFilter,
 } from "./cmd.ts";
 import { Memory_Init } from "./zone.ts";
 import {
   COM_ErrorMessage,
+  COM_FindFile,
   COM_LoadFile,
   COM_PreloadLooseConfigs,
 } from "./pak.ts";
@@ -297,6 +301,90 @@ export function Host_FindMaxClients() {
   }
 }
 
+// Startup configs
+
+/** Web-only: WASD, space, mouse and always run, over the base's default.cfg */
+const WEB_DEFAULTS = "bind w +forward\n" +
+  "bind s +back\n" +
+  "bind a +moveleft\n" +
+  "bind d +moveright\n" +
+  "bind SPACE +jump\n" +
+  "bind MOUSE1 +attack\n" +
+  "cl_forwardspeed 400\n" +
+  "cl_backspeed 400\n";
+
+// the base is the first directory mounted (app/engine_start.js), so its
+// QuakeSpasm path_id is 1 and a game directory's is larger (pak.ts)
+const BASE_PATH_ID = 1;
+
+let host_webdefaults_done = false;
+let host_savedconfig_done = false;
+
+/**
+ * Web-only: what exec runs for the startup configs (Cmd_SetExecFilter).
+ *
+ * default.cfg gets WEB_DEFAULTS after the base's copy (or the embedded one),
+ * which unbinds all and binds id's keys, and before a game directory's own, so
+ * a mod's binds and cvars win. A mod's default.cfg that starts with unbindall,
+ * as hipnotic's does, therefore drops them.
+ *
+ * config.cfg is the saved config in the browser's storage when there is one,
+ * as Ironwail's Cmd_Exec_f runs ironwail.cfg in its place. It so runs where
+ * quake.rc has it, in id's order: after default.cfg, before autoexec.cfg and
+ * stuffcmds.
+ */
+function Host_ExecFilter(name: string, text: string | null): string | null {
+  if (name === "default.cfg" && text !== null) {
+    host_webdefaults_done = true;
+    const file = COM_FindFile(name);
+    return file !== null && file.path_id > BASE_PATH_ID ?
+      WEB_DEFAULTS + text :
+      text + "\n" + WEB_DEFAULTS;
+  }
+
+  if (name === "config.cfg") {
+    host_savedconfig_done = true;
+    const saved = Storage_GetSetting(CONFIG_STORAGE_KEY);
+    if (saved !== null) {
+      Con_Printf("Loaded saved config from localStorage\n");
+      return saved;
+    }
+  }
+
+  return text;
+}
+
+/**
+ * Web-only: runs after quake.rc, for one that lacks "exec default.cfg" or
+ * "exec config.cfg" (or is missing): the web defaults and the saved config
+ * must not be lost, since Host_WriteConfiguration overwrites the latter.
+ */
+function Host_StartupConfigsEnd_f(): void {
+  const web = host_webdefaults_done === false;
+  if (web === false && host_savedconfig_done === true) return;
+
+  // inserted in reverse: the web defaults run first
+  const saved = Host_ExecFilter("config.cfg", null);
+  if (saved !== null) Cbuf_InsertText(saved);
+  if (web) Cbuf_InsertText(WEB_DEFAULTS);
+}
+
+/**
+ * id's host.c Host_Init queues "exec quake.rc", which runs default.cfg,
+ * config.cfg, autoexec.cfg and stuffcmds. Exported for the tests.
+ */
+export function Host_QueueStartupConfigs(): void {
+  host_webdefaults_done = false;
+  host_savedconfig_done = false;
+  Cmd_SetExecFilter(Host_ExecFilter);
+  if (Cmd_Exists("__startupconfigs") === false) {
+    Cmd_AddCommand("__startupconfigs", Host_StartupConfigsEnd_f);
+  }
+
+  Cbuf_InsertText("exec quake.rc\n");
+  Cbuf_AddText("__startupconfigs\n");
+}
+
 // Host_Init
 
 /**
@@ -379,26 +467,7 @@ export async function Host_Init(
   // demand, so the game directories' loose *.cfg files load first (pak.ts)
   await COM_PreloadLooseConfigs();
 
-  Cbuf_InsertText("exec quake.rc\n");
-
-  // Default WASD bindings for the web port (after quake.rc so user config can override)
-  Cbuf_AddText("bind w +forward\n");
-  Cbuf_AddText("bind s +back\n");
-  Cbuf_AddText("bind a +moveleft\n");
-  Cbuf_AddText("bind d +moveright\n");
-  Cbuf_AddText("bind SPACE +jump\n");
-  Cbuf_AddText("bind MOUSE1 +attack\n");
-
-  // Always run by default for the web port
-  Cbuf_AddText("cl_forwardspeed 400\n");
-  Cbuf_AddText("cl_backspeed 400\n");
-
-  // Load saved config from persistent settings (overrides defaults above)
-  const savedConfig = Storage_GetSetting(CONFIG_STORAGE_KEY);
-  if (savedConfig !== null) {
-    Cbuf_AddText(savedConfig);
-    Con_Printf("Loaded saved config from localStorage\n");
-  }
+  Host_QueueStartupConfigs();
 
   // Save config on page unload
   if (typeof window !== "undefined") {
@@ -617,8 +686,8 @@ let autosave_offer_done = false;
 let host_configdone: (() => void) | null = null;
 
 /**
- * Web-only: calls callback once the startup command text (quake.rc, the
- * default binds and the saved config, all queued by Host_Init) has run, at the
+ * Web-only: calls callback once the startup command text (quake.rc with the
+ * default binds and the saved config, queued by Host_Init) has run, at the
  * end of the first frame that leaves the command buffer empty. A `wait` in a
  * config only delays it.
  */
