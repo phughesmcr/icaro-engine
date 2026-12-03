@@ -73,6 +73,8 @@ import {
   m_lanconfig,
   m_load,
   m_main,
+  m_maps,
+  m_mods,
   m_multiplayer,
   m_net,
   m_none,
@@ -431,13 +433,22 @@ const MENU_NAMES: Record<number, string | undefined> = {
   [m_touch]: "touch",
   [m_advanced]: "advanced",
   [m_advpage]: "advanced_page",
+  [m_maps]: "maps",
+  [m_mods]: "mods",
 };
 const MENU_ITEMS: Record<number, string[]> = {
-  [m_singleplayer]: ["New Game", "Load", "Save"],
+  [m_singleplayer]: ["New Game", "Load", "Save", "Maps"],
   [m_multiplayer]: ["Join a Game", "New Game", "Setup"],
   [m_quit]: ["y = quit", "n = stay"],
 };
-const MAIN_ITEMS = ["Single Player", "Multiplayer", "Options", "Help", "Quit"];
+const MAIN_ITEMS = [
+  "Single Player",
+  "Multiplayer",
+  "Options",
+  "Mods",
+  "Help",
+  "Quit",
+];
 
 export const AGENT_KEYS: Record<string, number> = {
   enter: K_ENTER,

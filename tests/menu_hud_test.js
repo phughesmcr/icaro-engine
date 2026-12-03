@@ -70,7 +70,7 @@ Deno.test("menu hit test maps rows and rejects points outside the menu", () => {
       "bottom edge of the third row",
     );
     assertEqual(menu.M_MenuRowAt(100, 31), -1, "above the list");
-    assertEqual(menu.M_MenuRowAt(100, 32 + 5 * 20), -1, "below the list");
+    assertEqual(menu.M_MenuRowAt(100, 32 + 6 * 20), -1, "below the list");
     assertEqual(menu.M_MenuRowAt(-1, 40), -1, "left of the menu");
     assertEqual(menu.M_MenuRowAt(321, 40), -1, "right of the menu");
 

@@ -64,21 +64,21 @@ function mainCursor() {
 }
 
 stateTest(
-  "G2: the main menu fourth item and the help command open the Help pages",
+  "G2: the main menu Help item and the help command open the Help pages",
   () => {
     const hadWindow = "window" in globalThis;
     if (!hadWindow) globalThis.window = { devicePixelRatio: 1 }; // gl_draw.ts sizes the 2D screen from it
     try {
       cmd.Cmd_ExecuteString("menu_main");
       const rows = draw();
-      if (rows.includes("gfx/mainmenu.lmp@72,32") === false) {
+      if (rows.includes("gfx/mainmenu.lmp@72,32[0+60]") === false) {
         throw new Error(
           "main menu draws the PAK item strip, which reads HELP: " +
             rows.join(" "),
         );
       }
 
-      while (mainCursor() !== 3) menu.M_Keydown(keys.K_DOWNARROW);
+      while (mainCursor() !== 4) menu.M_Keydown(keys.K_DOWNARROW);
       menu.M_Keydown(keys.K_ENTER);
       assertEqual(
         menu_state.m_state,
@@ -131,7 +131,7 @@ stateTest(
       for (
         const want of [
           "gfx/mainmenu_ext.lmp@72,32[0+21]",
-          "gfx/mainmenu.lmp@72,52",
+          "gfx/mainmenu.lmp@72,52[0+60]",
         ]
       ) {
         if (inGame.includes(want) === false) {
@@ -140,12 +140,12 @@ stateTest(
           );
         }
       }
-      while (mainCursor() !== 4) menu.M_Keydown(keys.K_DOWNARROW);
+      while (mainCursor() !== 5) menu.M_Keydown(keys.K_DOWNARROW);
       menu.M_Keydown(keys.K_ENTER);
       assertEqual(
         menu_state.m_state,
         menu.m_help,
-        "in game, Help is the fifth row",
+        "in game, Help is the sixth row",
       );
       TC_SetState({ sv: { active: false } });
 
