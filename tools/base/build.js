@@ -45,11 +45,29 @@ export const BASE_COPIED_FILES = [
 ];
 
 /**
- * base/qc/ holds the QuakeC that progs.dat is compiled from, and its README.
- * None of it goes in the pak (the repository is its source): tools/base/qc.js
- * compiles it, and the compiled progs.dat is Base_Build's second argument.
+ * base/qc/ holds the QuakeC, its README, the committed progs.dat compiled from
+ * it (deno task base-qc) and the sources' hash (tools/base/qc.js). Only
+ * progs.dat goes in the pak, as Base_Build's second argument (Base_Progs); the
+ * repository holds the rest.
  */
 export const BASE_QC_PREFIX = "qc/";
+
+/** The committed, compiled QuakeC, under base/ */
+export const BASE_PROGS_SOURCE = BASE_QC_PREFIX + "progs.dat";
+
+/**
+ * sources: the Map Base_ReadSources returns. Returns the committed progs.dat's
+ * bytes; throws when it is missing.
+ */
+export function Base_Progs(sources) {
+  const progs = sources.get(BASE_PROGS_SOURCE);
+  if (progs === undefined) {
+    throw new Error(
+      "Base_Progs: missing " + BASE_PROGS_SOURCE + " (deno task base-qc)",
+    );
+  }
+  return progs;
+}
 
 /**
  * The file that marks the pak as Icaro's own, which src/core/pak.ts exempts
@@ -75,9 +93,9 @@ export const BASE_GENERATOR_SOURCES = [
  * (Gfx_Build): gfx.wad and the loose gfx/*.lmp files, the sounds
  * (Sound_Build): one sound/<name>.wav for each base/sound/<name>.json, the
  * maps (Map_Build): one maps/<name>.bsp for each base/maps/<name>.json, and
- * BASE_PAK_MARKER. progs: the compiled QuakeC (tools/base/qc.js) as a
- * Uint8Array, packed as progs.dat; null leaves it out, which the art, sound and
- * map tests do. Throws when a source is missing or unexpected, or the pak is
+ * BASE_PAK_MARKER. progs: the compiled QuakeC (Base_Progs) as a Uint8Array,
+ * packed as progs.dat; null leaves it out, which the art, sound and map tests
+ * do. Throws when a source is missing or unexpected, or the pak is
  * over BASE_PAK_BUDGET.
  */
 export function Base_Build(sources, progs = null) {

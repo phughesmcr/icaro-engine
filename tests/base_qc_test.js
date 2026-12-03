@@ -1,10 +1,8 @@
-// The base's QuakeC (docs/base-content.md, step 6): base/qc/ compiled by the
-// QuakeC compiler at hand (tools/base/qc.js: $FTEQCC, else <data folder>/fteqcc)
-// loads through the engine's progs loader with the CRC the engine expects, and
-// defines everything the engine calls; and the pak built with it is within its
-// budget. Nothing compiled is committed, so these tests ignore themselves, with
-// a message, when this run has no compiler or can't run one: `deno task test`
-// has no --allow-run; `deno task base-test` (part of `deno task ci`) has it.
+// The base's QuakeC (docs/base-content.md): the committed base/qc/progs.dat was
+// compiled from the sources beside it, loads through the engine's progs loader
+// with the CRC the engine expects and defines everything the engine calls; and
+// the pak built with it is within its budget. No compiler is run: after a
+// QuakeC change, `deno task base-qc` recompiles it.
 
 import { fileURLToPath } from "node:url";
 import { COM_InitArgv } from "../src/core/common.ts";
@@ -21,17 +19,18 @@ import {
   PROGHEADER_CRC,
 } from "../src/core/server/progdefs.ts";
 import { ev_entity, PROG_VERSION } from "../src/core/pr_comp.ts";
-import { Base_Build, BASE_PAK_BUDGET } from "../tools/base/build.js";
-import { Qc_FindCompiler, Qc_ProgsForTest } from "../tools/base/qc.js";
-import { DataDir_Get } from "../server/data_dir.js";
+import {
+  Base_Build,
+  BASE_PAK_BUDGET,
+  Base_Progs,
+} from "../tools/base/build.js";
+import { QC_HASH_NAME, Qc_SourcesHash } from "../tools/base/qc.js";
 import { Base_ReadSources } from "../tools/base/sources.js";
 
 const BASE_DIR = fileURLToPath(new URL("../base", import.meta.url));
 
-const progs = Qc_ProgsForTest();
-if (progs.bytes === undefined) console.log("SKIPPED base qc: " + progs.skipped);
-const test = (name, fn) =>
-  Deno.test({ name, ignore: progs.bytes === undefined, fn });
+const sources = Base_ReadSources(BASE_DIR);
+const progs = Base_Progs(sources);
 
 function assert(cond, message) {
   if (cond !== true) throw new Error(message);
@@ -66,9 +65,9 @@ const REQUIRED_FUNCTIONS = [
 ];
 
 function progsBuffer() {
-  return progs.bytes.buffer.slice(
-    progs.bytes.byteOffset,
-    progs.bytes.byteOffset + progs.bytes.length,
+  return progs.buffer.slice(
+    progs.byteOffset,
+    progs.byteOffset + progs.length,
   );
 }
 
@@ -90,7 +89,32 @@ function load() {
   loaded = true;
 }
 
-test("base qc: progs.dat loads through the engine's loader with the engine's CRC", () => {
+Deno.test("base qc: progs.dat was compiled from the QuakeC as it is now", () => {
+  const recorded = new TextDecoder().decode(sources.get("qc/" + QC_HASH_NAME));
+  assertEqual(
+    Qc_SourcesHash(sources),
+    recorded.trim(),
+    "base/qc/ changed since progs.dat was compiled: run `deno task base-qc` " +
+      "and commit its output; the sources' hash",
+  );
+});
+
+Deno.test("base qc: the sources' hash covers every .qc and .src file, no other", () => {
+  const hash = Qc_SourcesHash(sources);
+  const edited = (name, text) => {
+    const copy = new Map(sources);
+    copy.set(name, new TextEncoder().encode(text));
+    return Qc_SourcesHash(copy);
+  };
+  for (const name of ["qc/world.qc", "qc/progs.src", "qc/new.qc"]) {
+    assert(edited(name, "// changed\n") !== hash, name + " is covered");
+  }
+  for (const name of ["qc/README.md", "qc/progs.dat", "quake.rc"]) {
+    assertEqual(edited(name, "changed"), hash, name + " is not");
+  }
+});
+
+Deno.test("base qc: progs.dat loads through the engine's loader with the engine's CRC", () => {
   load();
   assertEqual(qcvm.progs.version, PROG_VERSION, "version");
   assertEqual(qcvm.progs.crc, PROGHEADER_CRC, "header CRC");
@@ -106,7 +130,7 @@ test("base qc: progs.dat loads through the engine's loader with the engine's CRC
   );
 });
 
-test("base qc: the system globals and fields sit where the engine expects them", () => {
+Deno.test("base qc: the system globals and fields sit where the engine expects them", () => {
   load();
   const globals = new Map(
     qcvm.pr_globaldefs.map((d) => [PR_GetString(d.s_name), d]),
@@ -141,8 +165,8 @@ test("base qc: the system globals and fields sit where the engine expects them",
   }
 });
 
-test("base qc: the pak built with progs.dat holds it, within the budget", () => {
-  const pak = Base_Build(Base_ReadSources(BASE_DIR), progs.bytes);
+Deno.test("base qc: the pak built with progs.dat holds it, within the budget", () => {
+  const pak = Base_Build(sources, progs);
   assert(pak.byteLength <= BASE_PAK_BUDGET, "pak is " + pak.byteLength);
   const dec = new TextDecoder();
   let found = false;
@@ -155,31 +179,10 @@ test("base qc: the pak built with progs.dat holds it, within the budget", () => 
       found = true;
       assertEqual(
         view.getInt32(ofs + i * 64 + 60, true),
-        progs.bytes.length,
+        progs.length,
         "size",
       );
     }
   }
   assert(found, "progs.dat is in the pak");
-});
-
-// The Vite dev server compiles with Qc_CompileAsync, on Node, so this runs it
-// there
-test("base qc: Qc_CompileAsync on Node gives Qc_Compile's bytes", () => {
-  const qc = new URL("../tools/base/qc.js", import.meta.url).href;
-  const run = new Deno.Command("node", {
-    args: [
-      "--input-type=module",
-      "-e",
-      `const { Qc_CompileAsync } = await import(${JSON.stringify(qc)});
-       const bytes = await Qc_CompileAsync(process.argv[1]);
-       process.stdout.write(Buffer.from(bytes).toString("base64"));`,
-      Qc_FindCompiler(Deno.env.get("FTEQCC"), DataDir_Get()),
-    ],
-  }).outputSync();
-  const text = new TextDecoder();
-  assert(run.code === 0, "node: " + text.decode(run.stderr));
-  const bytes = atob(text.decode(run.stdout));
-  assertEqual(bytes.length, progs.bytes.length, "length");
-  assert(progs.bytes.every((b, i) => b === bytes.charCodeAt(i)), "bytes");
 });

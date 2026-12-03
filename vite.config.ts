@@ -14,11 +14,6 @@ import { DataDir_Get } from "./server/data_dir.js";
 import { DataDir_Candidates } from "./server/data_files.js";
 import { BASE_PAK_PATH } from "./tools/base/build.js";
 import { Base_DevPak } from "./tools/base/dev_pak.js";
-import {
-  Qc_CompileAsync,
-  Qc_FindCompiler,
-  Qc_MissingMessage,
-} from "./tools/base/qc.js";
 
 const rootDir = fileURLToPath(new URL("./", import.meta.url));
 const distAssetsDir = resolve(rootDir, "cloudflare/client/dist/assets");
@@ -205,12 +200,11 @@ function sendRanged(
 /**
  * ?base=icaro in the dev server: answers /static/icaro/id1/pak0.pak with a
  * build of base/ held in memory (tools/base/dev_pak.js), made on the first
- * request and again after base/ changes, so no task has to run first. The
- * QuakeC is compiled with the compiler at hand ($FTEQCC, else <data
- * folder>/fteqcc); without one the pak has no progs.dat, so it boots to the
- * console and menus and starts no map. A change to the generators in
- * tools/base/ restarts the server, as they are imported here. The preview server
- * and the built client don't have this.
+ * request and again after base/ changes, so no task has to run first. progs.dat
+ * is the committed base/qc/progs.dat: after a QuakeC change, run
+ * `deno task base-qc`. A change to the generators in tools/base/ restarts the
+ * server, as they are imported here. The preview server and the built client
+ * don't have this.
  */
 function icaroBasePakPlugin(): Plugin {
   const baseDir = fromRoot("./base");
@@ -220,17 +214,7 @@ function icaroBasePakPlugin(): Plugin {
     apply: "serve",
     configureServer(server) {
       const log = server.config.logger;
-      const pak = Base_DevPak(baseDir, async () => {
-        const compiler = Qc_FindCompiler(process.env.FTEQCC, DataDir_Get());
-        if (compiler === null) {
-          log.warn(
-            "icaro-base-pak: no progs.dat, maps won't start: " +
-              Qc_MissingMessage(),
-          );
-          return null;
-        }
-        return await Qc_CompileAsync(compiler);
-      });
+      const pak = Base_DevPak(baseDir);
       server.watcher.add(baseDir);
       server.watcher.on("all", (_event, file) => {
         if (resolve(file).startsWith(resolve(baseDir) + sep)) pak.invalidate();

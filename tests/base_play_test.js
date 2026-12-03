@@ -1,6 +1,6 @@
 // Icaro's base alone (docs/base-content.md, step 6): the whole engine under
 // Deno on the base pak and nothing else, no LibreQuake and no id data. `map
-// start` runs the base's progs.dat: the player spawns at info_player_start,
+// start` runs the committed progs.dat (base/qc/): the player spawns at info_player_start,
 // stands on the floor, walks, jumps, and reaches `next` through the
 // trigger_changelevel. Host_Init runs once per process, so this is its own
 // file and its tests run in order.
@@ -18,8 +18,7 @@ import { Cbuf_AddText } from "../src/core/cmd.ts";
 import { Con_SetAgentHook } from "../src/core/console.ts";
 import { PR_GetString } from "../src/core/progs.ts";
 import { FL_ONGROUND, sv, svs } from "../src/core/server/server.ts";
-import { Base_Build } from "../tools/base/build.js";
-import { Qc_ProgsForTest } from "../tools/base/qc.js";
+import { Base_Build, Base_Progs } from "../tools/base/build.js";
 import { Base_ReadSources } from "../tools/base/sources.js";
 import { BASE_MAP_NAMES, Map_Describe } from "../tools/base/map.js";
 
@@ -43,19 +42,11 @@ function assertEqual(actual, expected, message) {
   }
 }
 
-// The game's progs.dat is compiled from base/qc/ by the compiler at hand
-// (tools/base/qc.js); without one, or without the permission to run it
-// (`deno task test`; `deno task base-test` has it), the tests ignore themselves
-const progs = Qc_ProgsForTest();
-const skip = progs.bytes === undefined;
-if (skip) console.log("SKIPPED base play: " + progs.skipped);
-const test = (name, fn) => Deno.test({ name, ignore: skip, fn });
-
 // The base pak in a temporary folder, the file headless_init mounts
 const sources = Base_ReadSources(BASE_DIR);
 const dir = Deno.makeTempDirSync({ prefix: "icaro-base-play-" });
 const pakPath = join(dir, "pak0.pak");
-if (skip === false) writeFileSync(pakPath, Base_Build(sources, progs.bytes));
+writeFileSync(pakPath, Base_Build(sources, Base_Progs(sources)));
 const start = Map_Describe(sources, BASE_MAP_NAMES[0]);
 
 // What the engine says about itself while the tests run: a Host_Error, a
@@ -67,7 +58,7 @@ globalThis.__ICARO_QUIET_LOGS = true;
 console.log = (...args) => lines.push(args.join(" "));
 Con_SetAgentHook((txt) => lines.push(txt));
 try {
-  if (skip === false) await headless_init({ pak: pakPath });
+  await headless_init({ pak: pakPath });
 } finally {
   console.log = realLog;
   globalThis.__ICARO_QUIET_LOGS = quiet;
@@ -92,7 +83,7 @@ function problems() {
   );
 }
 
-test("base play: map start spawns the player at info_player_start, standing", async () => {
+Deno.test("base play: map start spawns the player at info_player_start, standing", async () => {
   await headless_map("start");
   assertEqual(sv.active, true, "the server is running");
   assertEqual(sv.name, "start", "map name");
@@ -118,7 +109,7 @@ test("base play: map start spawns the player at info_player_start, standing", as
   assertEqual(problems().join("\n"), "", "no problem lines while spawning");
 });
 
-test("base play: the player walks forward and jumps", () => {
+Deno.test("base play: the player walks forward and jumps", () => {
   const p = player();
   const x0 = p.v.origin[0];
   Cbuf_AddText("+forward\n");
@@ -152,7 +143,7 @@ test("base play: the player walks forward and jumps", () => {
   assertEqual(problems().join("\n"), "", "no problem lines walking");
 });
 
-test("base play: walking into the exit changes the map to next", async () => {
+Deno.test("base play: walking into the exit changes the map to next", async () => {
   // face the exit and walk: the trigger is east of the start
   const p = player();
   assert(start.exit.mins[0] > p.v.origin[0], "the exit is east of the player");
