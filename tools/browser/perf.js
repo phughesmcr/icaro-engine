@@ -28,9 +28,10 @@
 //                               sets ?dpr= (default: the page's own)
 //   PERF_UNCAPPED=0             device mode: skip the vid_vsync 0 pass
 //   PERF_SUSTAIN=300            instead of the paths: that many seconds of
-//                               combat on PERF_SUSTAIN_MAP (default lqdm4) as
-//                               a player has it (vsync, default host_maxfps),
-//                               in 10 s buckets, with the phone's thermals
+//                               combat on PERF_SUSTAIN_MAP (default lqdm4) in
+//                               10 s buckets, with the phone's thermals; on a
+//                               phone with vid_vsync 0, as hard as it can
+//                               (PERF_UNCAPPED=0: paced by the display)
 
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -48,6 +49,7 @@ import {
   requireLibreQuake,
   ROOT,
   SERVER,
+  sleep,
   startServer,
 } from "./lib.js";
 
@@ -705,31 +707,39 @@ async function runOne(context, profile, renderer, path) {
 }
 
 /**
- * SUSTAIN seconds of combat on SUSTAIN_MAP, as a player has it, in BUCKET_S
- * buckets: frame times, GPU time and (on a phone) thermals, for throttling.
+ * SUSTAIN seconds of combat on SUSTAIN_MAP in BUCKET_S buckets, to see thermal
+ * throttling: frame times, GPU time and (on a phone) thermals, read again a
+ * minute after it. A phone paced by its display has headroom that hides a
+ * slower CPU or GPU, so there it runs with vid_vsync 0 (unless PERF_UNCAPPED=0
+ * or the production bundle) and engineFrameMs is the time per engine frame.
  */
 async function runSustain(context, profile, renderer) {
   const problems = [];
   const page = await openPage(context, problems);
   const cdp = await context.newCDPSession(page);
-  const before = DEVICE !== null ? androidThermals() : null;
+  const thermals = () => DEVICE !== null ? androidThermals() : null;
+  const before = thermals();
   await loadMap(
     page,
     `map=${SUSTAIN_MAP}&${queryFor(profile, renderer)}`,
     SUSTAIN_MAP,
   );
   await requireLandscape(page);
+  const uncapped = UNCAPPED && SERVER.mode !== "prod";
   const cmd = (c) => page.evaluate((c) => globalThis.icaro.cmd(c), c);
-  for (const c of ["god", "notarget", "host_maxfps 250", "r_gputime 1"]) {
+  for (const c of ["god", "notarget", "host_maxfps 0", "r_gputime 1"]) {
     await cmd(c);
   }
   const yaw0 = await page.evaluate(() => globalThis.cl.viewangles[1]);
   for (const c of ["impulse 9", "impulse 7", "+attack"]) await cmd(c);
+  if (uncapped) await cmd("vid_vsync 0");
+  const count = () => uncapped ? page.evaluate(engineFrameCount) : null;
   const buckets = [];
   const start = Date.now();
   while (Date.now() - start < SUSTAIN * 1000) {
     await cmd("impulse 9"); // more rockets
     const at = (Date.now() - start) / 1000;
+    const f0 = await count();
     // one revolution per bucket at 60 Hz
     const run = await page.evaluate(spin, {
       frames: BUCKET_S * 60,
@@ -737,24 +747,40 @@ async function runSustain(context, profile, renderer) {
       sampleEvery: 0,
       gpu: true,
     });
+    const elapsed = run.stamps[run.stamps.length - 1] - run.stamps[0];
     const bucket = {
       atSeconds: Math.round(at),
       ...stats(run.stamps),
+      engineFrameMs: uncapped ? round(elapsed / (await count() - f0), 3) : null,
       gpuMs: gpuStats({ ...run, passes: 1 })?.medianMs ?? null,
-      thermals: DEVICE !== null ? androidThermals() : null,
+      thermals: thermals(),
     };
     buckets.push(bucket);
     console.log(
       `${String(bucket.atSeconds).padStart(4)} s  median ${bucket.medianMs} ` +
-        `ms  p95 ${bucket.p95Ms} ms  slow ${bucket.slowFrames}  gpu ` +
-        `${bucket.gpuMs} ms  thermal ${bucket.thermals?.status}  skin ` +
-        `${bucket.thermals?.celsius.SKIN}  battery ${bucket.thermals?.batteryC}`,
+        `ms  p95 ${bucket.p95Ms} ms  slow ${bucket.slowFrames}  engine ` +
+        `${bucket.engineFrameMs} ms  gpu ${bucket.gpuMs} ms  thermal ` +
+        `${bucket.thermals?.status}  skin ${bucket.thermals?.celsius.SKIN}  ` +
+        `battery ${bucket.thermals?.batteryC}`,
     );
   }
-  await cmd("-attack");
+  for (const c of ["-attack", "vid_vsync 1"]) await cmd(c);
   const info = await page.evaluate(describe);
   await endPage(page, cdp, problems);
-  return { map: SUSTAIN_MAP, before, buckets, ...info, problems };
+  let cooled = null;
+  if (DEVICE !== null) {
+    await sleep(60_000);
+    cooled = androidThermals();
+  }
+  return {
+    map: SUSTAIN_MAP,
+    uncapped,
+    before,
+    buckets,
+    cooled,
+    ...info,
+    problems,
+  };
 }
 
 async function runProfile(browser, name, deviceContext) {

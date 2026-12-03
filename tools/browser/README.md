@@ -202,6 +202,7 @@ backend and path. Each result has:
 | ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `profile`, `renderer`, `path`, `map`, `demo`                            | What was run (`demo` is null off the demo path; the demo's map is `map`).                                                                                                                                                                                                                                                                                                                                                         |
 | `frames`, `medianMs`, `p95Ms`, `worstMs`, `meanMs`, `fps`               | Frame times of the timed pass.                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `p99Ms`, `slowFrames`                                                   | The 99th percentile, and the frames longer than 1.5 medians.                                                                                                                                                                                                                                                                                                                                                                      |
 | `engineFrames`                                                          | Frames three.js rendered in the timed pass: more than `frames` means the page drew frames the loop didn't see.                                                                                                                                                                                                                                                                                                                    |
 | `drawCalls`, `triangles`                                                | Average per frame from `renderer.info`. Draw calls are not comparable across backends: WebGPU issues one per merged `BatchedMesh` range, WebGL2 one `multiDraw` per batch.                                                                                                                                                                                                                                                        |
 | `gpu`                                                                   | The GPU's time per frame in the GPU pass; see "GPU time".                                                                                                                                                                                                                                                                                                                                                                         |
@@ -301,9 +302,15 @@ How it differs from the desktop run:
   battery's. `device` names the model, SoC, Android version and screen.
 - Chrome on Android may not expose a GPU timer to WebGL2: `gpu` is then `null`.
 
-`PERF_SUSTAIN=300` replaces the paths with five minutes of combat on `lqdm4` as
-a player has it (vsync, default `host_maxfps`), reporting frame times, GPU time
-and thermals every 10 s of 600 frames, to see thermal throttling.
+`PERF_SUSTAIN=300` replaces the paths with five minutes of combat on `lqdm4`, to
+see thermal throttling: frame times, GPU time and thermals every 10 s, and the
+thermals again a minute later. On the dev server it runs with `vid_vsync 0`, as
+hard as the phone can (`engineFrameMs` is the time per engine frame); with
+`PERF_UNCAPPED=0` or `--prod` it is paced by the display. Set
+`PERF_RENDERERS=webgpu`, or it runs once per backend.
+
+An interrupted run can leave its tab open and its `adb` rules behind:
+`adb forward --remove-all` and `adb reverse --remove-all` clear them.
 
 **Heavy map:** `lqdm4`, picked from a survey of all 56 LibreQuake maps
 (`PERF_PROFILES=high-end PERF_RENDERERS=webgpu PERF_FRAMES=120`, every map in
