@@ -14,6 +14,7 @@ import {
   WorldArrays_Reset,
   type WorldTextureRef,
 } from "./gl_world_arrays.ts";
+import { R_MergeBatchDraws } from "./gl_world_batch.ts";
 import {
   GL_CreateSkyBoxMaterial,
   GL_CreateSkyMaterial,
@@ -266,6 +267,8 @@ export interface WorldInstanceVis {
 export interface WaterSurfaceData {
   leaves: mleaf_t[];
   surf: msurface_t;
+  /** as WorldSurfaceData.order */
+  order: number;
 }
 
 /**
@@ -294,6 +297,11 @@ interface WaterBatch {
 export interface WorldSurfaceData {
   leaves: mleaf_t[];
   surf: msurface_t;
+  /**
+   * Where the surface sorts in a batch: its first leaf, then its index in the
+   * model. Surfaces of one leaf, which the PVS shows together, sit together.
+   */
+  order: number;
   mirrorGeom: THREE.BufferGeometry | null | undefined;
 }
 
@@ -3304,7 +3312,9 @@ const lightmap_gpu_used: number[] = [];
 // BatchedMesh per (texture size, lit, underwater, fence, map region), each
 // surface an instance with its texture layer and lightmap page in vertex
 // attributes; the rest keep one BatchedMesh per (texture, lightmap) combo.
-// Visibility is toggled via setVisibleAt().
+// Visibility is toggled via setVisibleAt(). A batch's surfaces are in leaf
+// order (WorldSurfaceData.order), so the ones the PVS shows sit side by side
+// and R_MergeBatchDraws (gl_world_batch.ts) draws each run as one call.
 
 // Batch key for each texture_t, assigned on first use (was Math.random())
 let _batchBuildId = 0;
@@ -3541,7 +3551,8 @@ export const WORLD_REGIONS_PER_SIDE = 6;
 /**
  * Second pass of R_BuildWorldMeshes: merges the groups of
  * R_CollectWorldBatchGroups whose textures fit texture arrays by (array,
- * lit, underwater, fence, map region) and returns the groups that don't.
+ * lit, underwater, fence, map region) and returns the groups that don't. It
+ * leaves every batch's surfaces in WorldSurfaceData.order.
  * The region is a cell of a grid over the surfaces' centres, taken in surface
  * order, so the batches and their instances come out in the same order every
  * time. An underwater batch is not split: it skips the frustum test anyway
@@ -3628,6 +3639,12 @@ export function R_MergeWorldBatchGroups(
       m.items.push({ sd, ref, t });
     }
   }
+  // Order each batch's surfaces by leaf, so the ones the PVS shows sit side by
+  // side in its vertex buffer and WorldBatchedMesh draws them as one
+  for (const m of merged) m.items.sort((a, b) => a.sd.order - b.sd.order);
+  for (const group of rest) {
+    group.surfaceData.sort((a, b) => a.order - b.order);
+  }
   return { merged, rest };
 }
 
@@ -3663,6 +3680,8 @@ export function R_CollectWorldBatchGroups(
   // Each surface stores its geometry and ALL leaves that contain it
   // Structure: batchGroups: Map<texKey, { texture, lmNum, totalVerts, totalGeoms, surfaceData: Array<{geom, leaves}> }>
   const batchGroups = new Map<number, WorldBatchGroup>();
+
+  R_NumberLeaves(worldmodel);
 
   const surfStart = worldmodel.firstmodelsurface || 0;
   const surfEnd = surfStart +
@@ -3722,13 +3741,35 @@ export function R_CollectWorldBatchGroups(
     group.surfaceData.push({
       leaves: leaves,
       surf: surf,
+      order: R_SurfaceOrder(leaves, k),
       mirrorGeom: isMirrorTexture ?
         DrawGLPoly(surf.polys, R_SurfacePlaneNormal(surf, _surfNormal)) :
         null,
     });
   }
 
+  _leafNumbers.clear();
   return batchGroups;
+}
+
+// leaf -> its index in the model, for R_CollectWorldBatchGroups
+const _leafNumbers = new Map<mleaf_t, number>();
+
+/** Fills _leafNumbers for worldmodel (and R_SurfaceOrder). */
+function R_NumberLeaves(worldmodel: model_t): void {
+  _leafNumbers.clear();
+  for (let i = 1; i <= worldmodel.numleafs; i++) {
+    _leafNumbers.set(worldmodel.leafs![i], i);
+  }
+}
+
+/**
+ * WorldSurfaceData.order of the surface numbered k that lies in leaves: the
+ * number of the first leaf (R_BuildWorldMeshes lists them in leaf order) times
+ * 2^24, plus k.
+ */
+function R_SurfaceOrder(leaves: mleaf_t[], k: number): number {
+  return (_leafNumbers.get(leaves[0]) ?? 0) * 16777216 + k;
 }
 
 // R_SurfacePlaneNormal scratch (read before the next call)
@@ -3839,7 +3880,9 @@ export function R_WorldSurfaceGeometry(
  * the surfaces, so with both off BatchedMesh does that work only when visibility
  * changes. In E1M1 this halved the frame time of a busy view (GPU included).
  * A batch with no instance in the PVS is hidden whole by
- * R_SetWorldBatchVisibility.
+ * R_SetWorldBatchVisibility. What is left shown draws as one call per run of
+ * neighbouring instances (R_MergeBatchDraws), not one per instance: on WebGPU
+ * every instance was a draw.
  * C culls BSP nodes, not single surfaces, against the frustum (R_CullBox in
  * R_RecursiveWorldNode); the whole-batch bounding-sphere test stays on.
  *
@@ -3870,6 +3913,7 @@ function R_NameWorldBatch(
 
   batchedMesh.sortObjects = false;
   batchedMesh.perObjectFrustumCulled = false;
+  R_MergeBatchDraws(batchedMesh);
   if (underwater) batchedMesh.frustumCulled = false;
 }
 
@@ -3908,6 +3952,7 @@ export function R_CollectWaterBatchGroups(
   surfaceToLeaves: Map<msurface_t, mleaf_t[]>,
 ): Map<number, WaterBatchGroup> {
   const groups = new Map<number, WaterBatchGroup>();
+  R_NumberLeaves(worldmodel);
 
   const surfStart = worldmodel.firstmodelsurface || 0;
   const surfEnd = surfStart +
@@ -3948,9 +3993,18 @@ export function R_CollectWaterBatchGroups(
 
     group.totalVerts += tris * 3;
     group.totalGeoms++;
-    group.surfaceData.push({ leaves: leaves, surf: surf });
+    group.surfaceData.push({
+      leaves: leaves,
+      surf: surf,
+      order: R_SurfaceOrder(leaves, k),
+    });
   }
 
+  _leafNumbers.clear();
+  // neighbours in a batch, so R_MergeBatchDraws can draw the shown ones at once
+  for (const group of groups.values()) {
+    group.surfaceData.sort((a, b) => a.order - b.order);
+  }
   return groups;
 }
 
@@ -4083,6 +4137,8 @@ function R_BuildWaterBatches(
       (lit ? `_lm${group.lmNum}` : "");
     mesh.sortObjects = false;
     mesh.perObjectFrustumCulled = false;
+    // an opaque batch; a translucent one is sorted and takes Three.js's draws
+    R_MergeBatchDraws(mesh);
 
     for (const data of group.surfaceData) {
       const geoId = mesh.addGeometry(R_WaterSurfaceGeometry(data.surf, lit));

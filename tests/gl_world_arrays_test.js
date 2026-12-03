@@ -168,17 +168,25 @@ function makeSurf(texture, x, flags) {
   };
 }
 
-function groupsOf(surfs) {
+/**
+ * The world's batch groups for surfs; leafOf[i] is the number (from 1) of the
+ * leaf that holds surface i (default: leaf 1 for all).
+ */
+function groupsOf(surfs, leafOf = surfs.map(() => 1)) {
+  const numleafs = Math.max(...leafOf);
+  const leafs = [null];
+  for (let i = 1; i <= numleafs; i++) leafs.push({ contents: -1 });
   const model = {
     firstmodelsurface: 0,
     nummodelsurfaces: surfs.length,
     numsurfaces: surfs.length,
+    numleafs,
+    leafs,
     surfaces: surfs,
   };
-  const leaf = { contents: -1 };
   return gl_rsurf.R_CollectWorldBatchGroups(
     model,
-    new Map(surfs.map((s) => [s, [leaf]])),
+    new Map(surfs.map((s, i) => [s, [leafs[leafOf[i]]]])),
   );
 }
 
@@ -218,6 +226,124 @@ Deno.test("R_MergeWorldBatchGroups merges textures, splits far-apart regions, an
     "the same input gives the same batches",
   );
   arrays.WorldArrays_Reset();
+});
+
+Deno.test("R_MergeWorldBatchGroups orders a batch's surfaces by leaf, then surface", () => {
+  arrays.WorldArrays_Reset();
+  const a = makeTexture("brick", 8, 8, 10);
+  const b = makeTexture("metal", 8, 8, 20);
+  // surfaces 0..4 sit in leaves 3, 1, 2, 1, 3; surface 1 and 4 use texture b
+  const surfs = [
+    makeSurf(a, 0),
+    makeSurf(b, 8),
+    makeSurf(a, 16),
+    makeSurf(a, 24),
+    makeSurf(b, 32),
+  ];
+  const { merged, rest } = gl_rsurf.R_MergeWorldBatchGroups(
+    groupsOf(surfs, [3, 1, 2, 1, 3]),
+  );
+  assertEqual(rest.length, 0, "every texture fits an array");
+  assertEqual(merged.length, 1, "one region, one array");
+  assertEqual(
+    merged[0].items.map((i) => surfs.indexOf(i.sd.surf)).join(),
+    "1,3,2,0,4",
+    "leaf 1's surfaces (1, 3), then leaf 2's (2), then leaf 3's (0, 4)",
+  );
+  arrays.WorldArrays_Reset();
+});
+
+// R_MergeBatchDraws (src/render/gl_world_batch.ts).
+const { R_MergeBatchDraws } = await import("../src/render/gl_world_batch.ts");
+
+/** A batch of n one-triangle instances, ids 0..n-1, in vertex order. */
+function triangleBatch(n, sortObjects) {
+  const batch = new THREE.BatchedMesh(n, n * 3, 0);
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute(
+    "position",
+    new THREE.BufferAttribute(new Float32Array(9), 3),
+  );
+  for (let i = 0; i < n; i++) {
+    const id = batch.addInstance(batch.addGeometry(geometry));
+    batch.setMatrixAt(id, new THREE.Matrix4());
+  }
+  batch.sortObjects = sortObjects;
+  batch.perObjectFrustumCulled = false;
+  R_MergeBatchDraws(batch);
+  return batch;
+}
+
+/** The draws a frame would make, as "start+count@id" strings. */
+function drawsOf(batch, format) {
+  batch._updateDrawParameters(
+    new THREE.PerspectiveCamera(),
+    batch.geometry,
+    new THREE.MeshBasicMaterial(),
+    format,
+  );
+  const merged = format === "merged";
+  const n = merged ? batch._mergedDrawCount : batch._multiDrawCount;
+  const starts = merged ? batch._mergedDrawStarts : batch._multiDrawStarts;
+  const counts = merged ? batch._mergedDrawCounts : batch._multiDrawCounts;
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    out.push(
+      starts[i] + "+" + counts[i] + "@" +
+        batch._indirectTexture.image.data[i] +
+        (merged ? "x" + batch._mergedDrawInstanceCounts[i] : ""),
+    );
+  }
+  return out.join(" ");
+}
+
+Deno.test("R_MergeBatchDraws joins neighbouring visible instances into one draw", () => {
+  for (const format of ["merged", "multiDraw"]) {
+    const x = format === "merged" ? "x1" : "";
+    const batch = triangleBatch(8, false);
+    // visible: 0 1 2 . 4 . 6 7
+    for (const hidden of [3, 5]) batch.setVisibleAt(hidden, false);
+    assertEqual(
+      drawsOf(batch, format),
+      `0+9@0${x} 12+3@4${x} 18+6@6${x}`,
+      format + " runs",
+    );
+    assertEqual(
+      format === "merged" ? batch._multiDrawCount : batch._mergedDrawCount,
+      0,
+      "the other format's count is cleared",
+    );
+
+    // all visible: one draw; none: no draw
+    for (let i = 0; i < 8; i++) batch.setVisibleAt(i, true);
+    assertEqual(drawsOf(batch, format), `0+24@0${x}`, format + " all");
+    for (let i = 0; i < 8; i++) batch.setVisibleAt(i, false);
+    assertEqual(drawsOf(batch, format), "", format + " none");
+  }
+});
+
+Deno.test("R_MergeBatchDraws leaves a batch that sorts to Three.js", () => {
+  const batch = triangleBatch(4, true);
+  batch.setVisibleAt(1, false);
+  // one draw a visible instance, whatever the geometry's neighbours
+  assertEqual(
+    drawsOf(batch, "multiDraw").split(" ").length,
+    3,
+    "a sorted batch draws every instance on its own",
+  );
+});
+
+Deno.test("R_MergeBatchDraws skips the walk when nothing changed", () => {
+  const batch = triangleBatch(3, false);
+  assertEqual(drawsOf(batch, "merged"), "0+9@0x1", "first frame");
+  batch._mergedDrawCount = 99;
+  batch._updateDrawParameters(
+    new THREE.PerspectiveCamera(),
+    batch.geometry,
+    new THREE.MeshBasicMaterial(),
+    "merged",
+  );
+  assertEqual(batch._mergedDrawCount, 99, "same visibility, same draws");
 });
 
 // The lightmap array's uploads (R_UploadLightmapRect) on a built world.

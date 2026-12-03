@@ -383,3 +383,92 @@ attributes): `start` `cb73a64` → `7a87e26f`, `lq_e1m1` `fb0f7a3a` → `6523265
 `fa81d41c` → `897affaf`. The `server_bench`, `model_bench` and `net_bench`
 checksums are unchanged. Data: `p66b-perf/`, `p66b_shots.mjs`, `p66b_diff.mjs`,
 `p66b_cull_census.mjs` in the shared notes folder.
+
+## 6.7 result (implemented)
+
+Step 6.7 of `docs/architecture-plan.md`: fewer sub-draws on WebGPU. It is a
+snapshot on `dev` `4c4fd1a` (6.6b merged).
+
+**Cause.** Three.js 0.187's `BatchedMesh` turns every visible instance into a
+draw: a slot of `multiDrawArrays` on WebGL2 (one call), and on WebGPU, which has
+no multi-draw, a `draw` call (the `merged` draw format joins only consecutive
+instances of the same geometry range, which no world instance repeats). After
+6.6b every PVS-visible surface was still its own instance, so WebGPU made 1277
+draws on `lq_e1m1` and 4623 on `lqdm4`.
+
+**Route.** A per-frame index list was not needed. A batch holds its surfaces one
+after another in its vertex buffer (non-indexed; `addGeometry` gives each the
+next range), so surfaces that are neighbours in instance order are neighbours in
+memory, and one draw covers a run of them.
+
+- `R_MergeBatchDraws` (`gl_world_batch.ts`) replaces the batch's
+  `_updateDrawParameters` with Three.js's loop plus one change: a visible
+  instance whose range starts where the previous visible instance's ends grows
+  that draw. It writes the same buffers Three.js does, in both formats, and the
+  draw's slot holds its first instance's id. That is valid because every world
+  instance has the identity matrix and no per-instance colour. A batch that
+  sorts, culls per instance or draws as wireframe still takes Three.js's own, so
+  a translucent water batch keeps #440's back-to-front order. The PVS pass sets
+  visibility as before.
+- Each world batch's surfaces, and each water batch's, are in leaf order
+  (`WorldSurfaceData.order`: first leaf, then surface index) instead of
+  texture-then-surface order, so the surfaces of a leaf, which the PVS shows
+  together, sit together. Over 96 fixed views (24 spots, 4 yaws) the merged
+  world batches' visible instances (1433 on `lq_e1m1`, 2469 on `lqdm4`) fall to
+  60 and 87 runs, against 91 and 109 in the old order (74 and 101 ordered by
+  surface index).
+- The code is in a new file, `gl_world_batch.ts`, rather than
+  `gl_model_upload.ts`, which this needed no change to.
+
+**Deterministic (low-end, `spin`, one run per arm, 20 GPU samples).** Objects
+(105 and 218 visible) and triangles (2874 and 26238) are identical in both arms.
+Draws, from the run's log line (what the harness reports per map), and the GPU
+pass median in ms:
+
+| backend, map     | draws base → 6.7 | GPU ms base → 6.7 |
+| ---------------- | ---------------- | ----------------- |
+| WebGPU `lq_e1m1` | 1277 → 126       | 0.58 → 0.48       |
+| WebGPU `lqdm4`   | 4623 → 222       | 1.03 → 0.54       |
+| WebGL2 `lq_e1m1` | 76 → 76          | 2.35 → 1.00       |
+| WebGL2 `lqdm4`   | 144 → 144        | 4.64 → 1.35       |
+
+The plan's target was about 171–400 on `lq_e1m1`: it is 126. The draws left are
+the entities, the sky and the world runs; the plan's WebGL2 counts do not move
+because the multi-draw was already one call a batch. The harness's census counts
+differ a little from the log line (1326 → 111 and 4798 → 239 on WebGPU; it
+samples other frames). A first run before the water batches took the merge read
+126 and 640 (`lqdm4`), so the water was about two thirds of what was left on
+`lqdm4`.
+
+**Frame times (`lqdm4`, `spin`, 240 frames, no GPU pass, three interleaved
+rounds, median ms base / 6.7).** WebGPU 4.2 / 3.3, 4.4 / 3.3, 4.0 / 3.3; WebGL2
+5.6 / 3.7, 5.7 / 3.7, 5.5 / 3.8. The WebGPU gain is about 1 ms and the WebGL2
+gain about 1.9 ms, each larger than the machine's noise (about 1 ms between
+runs) and beating it in every round. WebGL2 gains too because its multi-draw
+call had one slot per visible instance. Round 1's base ran while a screenshot
+diff used the machine; its numbers sit with the other two.
+
+**Fidelity** (base against branch, 960x540 screenshots, three maps, both
+backends, 19 views: yaws, `r_lightmap`, fog, a dynamic light, an animated
+texture at two clocks, `nearest` filtering, underwater, and the lava, slime or
+water surface seen from above at four yaws, opaque and with every liquid alpha
+cvar at 0.5, which is the sorted path). The clock was frozen for each shot, and
+the player moved between views without pausing the server (the 6.6b script's
+pause left every view after the first stuck, so it was changed).
+
+- 102 of the 114 shots are byte-identical. The other 12 differ in a handful of
+  pixels: by 1 level in 10 of them (at most 0.001% of the pixels), and in the
+  two `lqdm4` WebGPU views (`above90`, `aboveT90`) one pixel at (809, 99)
+  differs by 17. Not traced further (a texel edge or a depth tie in the new
+  order).
+- Translucent water's back-to-front order is Three.js's own sorted path and
+  matches base in the `aboveT` views.
+- Not checked: mirrors (the batch and instance a mirror records are unchanged;
+  `gl_rmirror_test.js` passes), and the picmip and context-loss views of 6.6b.
+
+**Checksums.** `build_bench` changed by design (the surface order in each
+batch): `start` `7a87e26f` → `cf50e9c9`, `lq_e1m1` `65232658` → `14d95082`,
+`lq_e1m3` `afcb7e74` → `4b0ee2fc`, `lq_e0m1` `920a7cd9` → `63c423b3`, `lq_e2m3`
+`897affaf` → `9f0413d7`. The `server_bench`, `model_bench` and `net_bench`
+checksums are unchanged. Data: `p67-perf/`, `p67-shots2/`, `p67_census.mjs`,
+`p67_shots2.mjs` in the shared notes folder.
