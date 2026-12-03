@@ -1,6 +1,6 @@
 # Icaro's own base content
 
-Status (2026-12-03): steps 1 to 6 are built; the rest is design. The
+Status (2026-12-03): steps 1 to 7 are built; the rest is design. The
 maintainer's decisions of 2026-12-02 and 2026-12-03 are below; the questions
 still open are at the end.
 
@@ -77,6 +77,13 @@ still open are at the end.
   ranges, 18,480 bytes), and `deno task base-render` also writes its skin and
   views. Left: a compiler for CI, the `misc/h2ohit1` and `demon/dland2` sounds,
   an intermission screen, and the `?base=` wiring (step 7).
+- **Step 7 Done (#457)** (wiring): `?base=icaro` (`url_config.ts`), the Vite dev
+  server's in-memory build of `/static/icaro/id1/pak0.pak`
+  (`tools/base/dev_pak.js`, rebuilt when `base/` changes), `GD_ICARO_DIR`,
+  `GD_BASE_PAK` and `GD_BASE_MAPS` in `server/game_data.js`, `-base icaro` for
+  the agent MCP server, and `TD_MountBase` in `tests/test_data.js`.
+  `client-build`, `sw.js` and the desktop host don't ship the pak yet (step 9),
+  and the intro page has no setting for it (step 11).
 
 Icaro runs no game without someone else's data today. The tests, benchmarks,
 servers and browser smoke test need LibreQuake (`deno task fetch-data`, 116 MB
