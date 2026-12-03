@@ -5,13 +5,13 @@
   rate only once about 2 s of blocks agree on it, never expects faster than 60
   Hz on touch-primary devices, and gives the full scale back when two or more
   steps end at a floor that is no faster. Checked on that phone: the scale held
-  at 1 on `lqdm4`, though Chrome stayed at 60 Hz under DevTools touch, so 120/60
-  Hz switching was not exercised there.
+  at 1 on `lqdm4`, though Chrome did not hold 120 Hz under DevTools touch, so
+  120/60 Hz switching was not exercised there.
 - `perf-device-2026-12.md`, "vid_dynres" (and its Summary bullet): the estimate
   fault is fixed (`src/core/vid_dynres.ts`'s header describes the new estimate);
   measured again on the phone (75 s of DevTools touch and a 65 s spin on
-  `lqdm4`, WebGPU and WebGL2): the scale stayed at 1, at 60 Hz throughout. The
-  figures there are the old controller's.
+  `lqdm4`, WebGPU and WebGL2): the scale stayed at 1, with no full second at 120
+  Hz. The figures there are the old controller's.
 - `architecture-plan.md`, Phase 6 Progress, 6.D: the `vid_dynres` refresh
   estimate is no longer open; the new one held full scale on the phone, with
   120/60 Hz switching not exercised there.
