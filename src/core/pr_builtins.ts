@@ -2,7 +2,8 @@
 // Quake/pr_cmds.c (3fa96fe)
 // The builtins Ironwail gives to both its server and client VMs (PF_BOTH in
 // pr_builtindefs), with what they need. None of them acts on the world or on
-// clients; etos still numbers edicts through the server's table (progs.ts).
+// clients; what they keep (tokens, temp and zoned strings) and the edicts etos
+// numbers are the active VM's (progs_state.ts).
 // The builtin table and the server-only builtins are in server/pr_cmds.ts,
 // which the client may not import (docs/csqc-design-2026-12.md).
 
@@ -703,18 +704,19 @@ export function PF_strconv() {
 // string tokenizing (gah)
 const MAXQCTOKENS = 64;
 
-const qctoken: string[] = [];
+// The tokens are qcvm.qctoken.
 
 /** Forgets the last tokenize's tokens (PR_InitProgsBuiltins, on a new progs). */
 export function PR_ClearQCTokens(): void {
-  qctoken.length = 0;
+  qcvm.qctoken.length = 0;
 }
 
 export function PF_ArgC() {
-  G_FLOAT_SET(OFS_RETURN, qctoken.length);
+  G_FLOAT_SET(OFS_RETURN, qcvm.qctoken.length);
 }
 
 function tokenizeqc(str: string): number {
+  const qctoken = qcvm.qctoken;
   qctoken.length = 0;
   let pos = 0;
   while (qctoken.length < MAXQCTOKENS) {
@@ -753,6 +755,7 @@ export function PF_tokenize_console() {
 }
 
 export function PF_ArgV() {
+  const qctoken = qcvm.qctoken;
   let idx = Q_FloatToInt(G_FLOAT(OFS_PARM0));
 
   // negative indexes are relative to the end

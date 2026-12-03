@@ -36,6 +36,7 @@ import {
   EdictFieldAccessor,
   NUM_FOR_EDICT,
   PR_AppendString,
+  PR_EdictTable,
   PR_GetString,
   PR_HostError,
   pr_profile,
@@ -46,7 +47,7 @@ import {
   type_size,
 } from "./progs.ts";
 import { PR_ExecuteProgram } from "./pr_exec.ts";
-import { qcvm } from "./progs_state.ts";
+import { PR_ClearProgs, type pr_index_t, qcvm } from "./progs_state.ts";
 import { server_context } from "./server_context.ts";
 import { parse_state } from "./parse_state.ts";
 
@@ -195,75 +196,57 @@ export function ED_FieldAtOfs(ofs: number): ddef_t | null {
 }
 
 // Not in the C: the C scans the defs comparing strings. The names never
-// change once a progs is loaded, so each table is indexed once by name, first
-// def winning as in the scan, and the index is rebuilt when PR_LoadProgs
-// swaps the table. (Without it every entity key and spawn function paid a
+// change once a progs is loaded, so each of a VM's tables is indexed once by
+// name (qcvm.ht_fields and friends), first def winning as in the scan, and the
+// index is rebuilt when a load swaps the table. (Without it every entity key and spawn function paid a
 // scan of the whole table, building a string per def.)
-let fieldIndex: Map<string, number> | null = null,
-  fieldIndexDefs: ddef_t[] | null = null,
-  fieldIndexCount = 0;
-let globalIndex: Map<string, number> | null = null,
-  globalIndexDefs: ddef_t[] | null = null,
-  globalIndexCount = 0;
-let functionIndex: Map<string, number> | null = null,
-  functionIndexDefs: dfunction_t[] | null = null,
-  functionIndexCount = 0;
-
-function ED_BuildIndex(
+/** The index of ht's table, defs, which is rebuilt if it is not defs'. */
+function ED_Index(
+  ht: pr_index_t,
   defs: readonly { s_name: number }[],
   count: number,
 ): Map<string, number> {
-  const index = new Map<string, number>();
-  for (let i = 0; i < count; i++) {
-    const name = PR_GetString(defs[i].s_name);
-    if (!index.has(name)) {
-      index.set(name, i);
+  if (ht.map === null || ht.defs !== defs || ht.count !== count) {
+    const index = new Map<string, number>();
+    for (let i = 0; i < count; i++) {
+      const name = PR_GetString(defs[i].s_name);
+      if (!index.has(name)) {
+        index.set(name, i);
+      }
     }
+    ht.map = index;
+    ht.defs = defs;
+    ht.count = count;
   }
 
-  return index;
+  return ht.map;
 }
 
 export function ED_FindField(name: string): ddef_t | null {
-  if (
-    fieldIndex === null || fieldIndexDefs !== qcvm.pr_fielddefs ||
-    fieldIndexCount !== qcvm.progs!.numfielddefs
-  ) {
-    fieldIndex = ED_BuildIndex(qcvm.pr_fielddefs!, qcvm.progs!.numfielddefs);
-    fieldIndexDefs = qcvm.pr_fielddefs;
-    fieldIndexCount = qcvm.progs!.numfielddefs;
-  }
-
-  const i = fieldIndex.get(name);
+  const i = ED_Index(
+    qcvm.ht_fields,
+    qcvm.pr_fielddefs!,
+    qcvm.progs!.numfielddefs,
+  ).get(name);
   return i !== undefined ? qcvm.pr_fielddefs![i] : null;
 }
 
 export function ED_FindGlobal(name: string): ddef_t | null {
-  if (
-    globalIndex === null || globalIndexDefs !== qcvm.pr_globaldefs ||
-    globalIndexCount !== qcvm.progs!.numglobaldefs
-  ) {
-    globalIndex = ED_BuildIndex(qcvm.pr_globaldefs!, qcvm.progs!.numglobaldefs);
-    globalIndexDefs = qcvm.pr_globaldefs;
-    globalIndexCount = qcvm.progs!.numglobaldefs;
-  }
-
-  const i = globalIndex.get(name);
+  const i = ED_Index(
+    qcvm.ht_globals,
+    qcvm.pr_globaldefs!,
+    qcvm.progs!.numglobaldefs,
+  ).get(name);
   return i !== undefined ? qcvm.pr_globaldefs![i] : null;
 }
 
 /** Not in the C: the index of the function in pr_functions, or -1. */
 function ED_FindFunctionIndex(name: string): number {
-  if (
-    functionIndex === null || functionIndexDefs !== qcvm.pr_functions ||
-    functionIndexCount !== qcvm.progs!.numfunctions
-  ) {
-    functionIndex = ED_BuildIndex(qcvm.pr_functions!, qcvm.progs!.numfunctions);
-    functionIndexDefs = qcvm.pr_functions;
-    functionIndexCount = qcvm.progs!.numfunctions;
-  }
-
-  const i = functionIndex.get(name);
+  const i = ED_Index(
+    qcvm.ht_functions,
+    qcvm.pr_functions!,
+    qcvm.progs!.numfunctions,
+  ).get(name);
   return i !== undefined ? i : -1;
 }
 
@@ -923,32 +906,23 @@ export function ED_LoadFromFile(data: string | null): void {
   Con_DPrintf("%i entities inhibited\n", inhibit);
 }
 
-/** Loads progs.dat from the provided ArrayBuffer */
-export function PR_LoadProgs(fileData: ArrayBuffer | null): void {
-  // flush the non-C variable lookup cache
-  for (let i = 0; i < GEFV_CACHESIZE; i++) {
-    gefvCache[i].field = "";
-  }
+/** Not in C, which casts the file to dprograms_t: the header's int32s */
+const DPROGRAMS_SIZE = 15 * 4;
 
-  // fileData is an ArrayBuffer of progs.dat
-  if (fileData === null) {
-    Sys_Error("PR_LoadProgs: couldn't load progs.dat");
-  }
-
-  Con_DPrintf("Programs occupy %iK.\n", (fileData.byteLength / 1024) | 0);
-
-  const dataView = new DataView(fileData);
+/** CRC_Block of the whole file */
+function PR_FileCRC(fileData: ArrayBuffer): number {
   const byteView = new Uint8Array(fileData);
-
-  // CRC computation - compute CRC over entire progs.dat file
   let crc = CRC_Init();
   for (let i = 0; i < byteView.length; i++) {
     crc = CRC_ProcessByte(crc, byteView[i]);
   }
 
-  qcvm.pr_crc = CRC_Value(crc);
+  return CRC_Value(crc);
+}
 
-  // Parse header (dprograms_t) - all fields are int32 little-endian
+/** Parses dprograms_t: all fields are int32 little-endian */
+function PR_ParseHeader(fileData: ArrayBuffer): dprograms_t {
+  const dataView = new DataView(fileData);
   const header = new dprograms_t();
   let offset = 0;
 
@@ -983,17 +957,20 @@ export function PR_LoadProgs(fileData: ArrayBuffer | null): void {
   header.entityfields = dataView.getInt32(offset, true);
   offset += 4;
 
-  if (header.version !== PROG_VERSION) {
-    PR_HostError(
-      "progs.dat has wrong version number (" + header.version + " should be " +
-        PROG_VERSION + ")",
-    ); // id: Sys_Error; Ironwail's Host_Error (deliberate deviation)
-  }
-  if (header.crc !== pr_profile.headerCrc) {
-    PR_HostError(
-      "progs.dat system vars have been modified, progdefs.h is out of date",
-    ); // id: Sys_Error; Ironwail's Host_Error (deliberate deviation)
-  }
+  return header;
+}
+
+/**
+ * Fills the active VM from a progs file whose header was checked. Returns the
+ * error that stopped it, or null.
+ */
+function PR_ParseProgs(
+  fileData: ArrayBuffer,
+  header: dprograms_t,
+): string | null {
+  const dataView = new DataView(fileData);
+  const byteView = new Uint8Array(fileData);
+  let offset = 0;
 
   qcvm.progs = header;
 
@@ -1055,11 +1032,6 @@ export function PR_LoadProgs(fileData: ArrayBuffer | null): void {
 
   qcvm.pr_functions = functions;
 
-  // bind "= #0" builtins by name, and reset per-progs builtin state
-  if (pr_profile.initProgsBuiltins !== null) {
-    pr_profile.initProgsBuiltins();
-  }
-
   // Parse globaldefs
   const globaldefs: ddef_t[] = [];
   offset = header.ofs_globaldefs;
@@ -1084,7 +1056,7 @@ export function PR_LoadProgs(fileData: ArrayBuffer | null): void {
     def.type = dataView.getUint16(offset, true);
     offset += 2;
     if (def.type & DEF_SAVEGLOBAL) {
-      PR_HostError("PR_LoadProgs: pr_fielddefs[i].type & DEF_SAVEGLOBAL"); // id: Sys_Error; Ironwail's Host_Error (deliberate deviation)
+      return "PR_LoadProgs: pr_fielddefs[i].type & DEF_SAVEGLOBAL";
     }
     def.ofs = dataView.getUint16(offset, true);
     offset += 2;
@@ -1128,6 +1100,52 @@ export function PR_LoadProgs(fileData: ArrayBuffer | null): void {
   // In JS we just store entityfields count - the edict_t class handles the rest
   qcvm.pr_edict_size = header.entityfields;
 
+  return null;
+}
+
+/**
+ * Loads the server's progs.dat into the active VM; a bad one is fatal. The
+ * client's goes through PR_LoadClientProgs.
+ */
+export function PR_LoadProgs(fileData: ArrayBuffer | null): void {
+  // flush the non-C variable lookup cache
+  for (let i = 0; i < GEFV_CACHESIZE; i++) {
+    gefvCache[i].field = "";
+  }
+
+  // fileData is an ArrayBuffer of progs.dat
+  if (fileData === null) {
+    Sys_Error("PR_LoadProgs: couldn't load progs.dat");
+  }
+
+  Con_DPrintf("Programs occupy %iK.\n", (fileData.byteLength / 1024) | 0);
+
+  qcvm.pr_crc = PR_FileCRC(fileData);
+
+  const header = PR_ParseHeader(fileData);
+
+  if (header.version !== PROG_VERSION) {
+    PR_HostError(
+      "progs.dat has wrong version number (" + header.version + " should be " +
+        PROG_VERSION + ")",
+    ); // id: Sys_Error; Ironwail's Host_Error (deliberate deviation)
+  }
+  if (header.crc !== pr_profile.headerCrc) {
+    PR_HostError(
+      "progs.dat system vars have been modified, progdefs.h is out of date",
+    ); // id: Sys_Error; Ironwail's Host_Error (deliberate deviation)
+  }
+
+  const error = PR_ParseProgs(fileData, header);
+  if (error !== null) {
+    PR_HostError(error); // id: Sys_Error; Ironwail's Host_Error (deliberate deviation)
+  }
+
+  // bind "= #0" builtins by name, and reset per-progs builtin state
+  if (pr_profile.initProgsBuiltins !== null) {
+    pr_profile.initProgsBuiltins();
+  }
+
   // Ironwail PR_LoadProgs (QCEXTFIELD): the field offsets of the
   // extensions the engine reads, -1 when the progs doesn't declare them
   const alphadef = ED_FindField("alpha");
@@ -1137,6 +1155,101 @@ export function PR_LoadProgs(fileData: ArrayBuffer | null): void {
   pr_extfields.scale = scaledef !== null ? scaledef.ofs : -1;
 
   qcvm.pr_effects_mask = PR_FindSupportedEffects();
+}
+
+/**
+ * Not in C, which trusts these: whether every lump the header names lies in
+ * the file, and an edict's fields can be addressed (16 bits, pr_exec.ts)
+ */
+function PR_HeaderFits(header: dprograms_t, size: number): boolean {
+  const fits = (ofs: number, count: number, bytes: number): boolean =>
+    ofs >= 0 && count >= 0 && ofs + count * bytes <= size;
+
+  return fits(header.ofs_statements, header.numstatements, 8) &&
+    fits(header.ofs_globaldefs, header.numglobaldefs, 8) &&
+    fits(header.ofs_fielddefs, header.numfielddefs, 8) &&
+    fits(header.ofs_functions, header.numfunctions, 28 + MAX_PARMS) &&
+    fits(header.ofs_strings, header.numstrings, 1) &&
+    fits(header.ofs_globals, header.numglobals, 4) &&
+    header.entityfields >= 0 && header.entityfields <= 0x10000;
+}
+
+/** Ironwail PR_LoadProgs's messages for the header CRCs it knows */
+function PR_UnsupportedCRC(crc: number): string {
+  switch (crc) {
+    case 22390:
+      return " - full csqc is not supported";
+    case 52195:
+      return " - obsolete csqc is not supported";
+    case 54730:
+      return " - quakeworld gamecode is not supported";
+    case 26940:
+      return " - prerelease gamecode is not supported";
+    case 32401:
+      return " - tenebrae gamecode is not supported";
+    case 38488: // hexen2 release
+    case 26905: // hexen2 mission pack
+    case 14046: // hexen2 demo
+      return " - hexen2 gamecode is not supported";
+    default:
+      return " system vars are not supported";
+  }
+}
+
+/**
+ * Ironwail PR_LoadProgs with fatal false, for csprogs.dat: loads it into the
+ * active VM, which must not be the server's, or prints why not, leaves that VM
+ * unloaded and returns false. None of the server's load steps run. The caller
+ * sets the VM's builtins afterwards. Deviation: the VM gets the world edict
+ * only, since no client builtin spawns (Ironwail's CL_LoadCSProgs allocates
+ * max_edicts).
+ */
+export function PR_LoadClientProgs(
+  fileData: ArrayBuffer | null,
+  filename: string,
+): boolean {
+  PR_ClearProgs(qcvm); // throws for the server's VM
+
+  if (fileData === null) {
+    return false;
+  }
+
+  Con_DPrintf("Programs occupy %iK.\n", (fileData.byteLength / 1024) | 0);
+
+  if (fileData.byteLength < DPROGRAMS_SIZE) {
+    Con_Printf("%s is not a progs file\n", filename);
+    return false;
+  }
+
+  const header = PR_ParseHeader(fileData);
+  if (header.version !== PROG_VERSION) {
+    Con_Printf("%s ABI set not supported\n", filename);
+    return false;
+  }
+  if (header.crc !== pr_profile.headerCrc) {
+    Con_Printf("%s%s\n", filename, PR_UnsupportedCRC(header.crc));
+    return false;
+  }
+  if (!PR_HeaderFits(header, fileData.byteLength)) {
+    Con_Printf("%s is truncated or malformed\n", filename);
+    return false;
+  }
+
+  qcvm.pr_crc = PR_FileCRC(fileData);
+
+  const error = PR_ParseProgs(fileData, header);
+  if (error !== null) {
+    Con_Printf("%s: %s\n", filename, error);
+    PR_ClearProgs(qcvm);
+    return false;
+  }
+
+  const table = PR_EdictTable();
+  table.edicts.push(new edict_t(0, header.entityfields));
+  table.num_edicts = 1;
+  table.max_edicts = 1;
+
+  return true;
 }
 
 /** Ironwail pr_edict.c */
@@ -1201,10 +1314,10 @@ export function PR_Init(progs: ProgsProfile): void {
   pr_profile.initProgsBuiltins = progs.initProgsBuiltins;
   pr_profile.checkextensionCvar = progs.checkextensionCvar;
 
-  // pr_exec.ts calls these through qcvm (it doesn't import this module)
-  qcvm.PR_GlobalString = PR_GlobalString;
-  qcvm.PR_GlobalStringNoContents = PR_GlobalStringNoContents;
-  qcvm.ED_Print = ED_Print;
+  // pr_exec.ts calls these through pr_profile (it doesn't import this module)
+  pr_profile.PR_GlobalString = PR_GlobalString;
+  pr_profile.PR_GlobalStringNoContents = PR_GlobalStringNoContents;
+  pr_profile.ED_Print = ED_Print;
 
   Cmd_AddCommand("edict", ED_PrintEdict_f);
   Cmd_AddCommand("edicts", ED_PrintEdicts);

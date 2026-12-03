@@ -1640,7 +1640,7 @@ const pr_builtin_table = (function () {
 })();
 
 /**
- * Called by PR_LoadProgs once the functions are parsed. Mirrors the second
+ * Called by PR_LoadProgs once the server's progs is parsed. Mirrors the second
  * half of Ironwail's PR_InitBuiltins: a function declared "= #0" (no
  * statements, parms or locals) is bound by name to the builtin with that name.
  * Also resets the state the extension builtins keep per progs: zoned strings

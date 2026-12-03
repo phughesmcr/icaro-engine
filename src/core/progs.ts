@@ -8,7 +8,7 @@ import type { dstatement_t } from "./pr_comp.ts";
 import type { cvar_t } from "./cvar.ts";
 import type { entvars_t, globalvars_t } from "./server/progdefs.ts";
 import { server_context } from "./server_context.ts";
-import { qcvm } from "./progs_state.ts";
+import { type edict_table_t, qcvm } from "./progs_state.ts";
 
 /**
  * The QuakeC VM profile (docs/architecture-plan.md step 9, G3). PR_Init fills
@@ -35,6 +35,20 @@ export interface pr_profile_t {
   qexQuadLight: number;
   qexPentaLight: number;
   qexCandleLight: number;
+  /**
+   * pr_edict.c PR_GlobalString, for pr_exec.c's PR_PrintStatement (trace and
+   * run-time errors). pr_exec.ts doesn't import pr_edict.ts, which imports
+   * it; set by PR_Init, as are the next two.
+   */
+  PR_GlobalString: (ofs: number) => string;
+  /** pr_edict.c PR_GlobalStringNoContents, as PR_GlobalString */
+  PR_GlobalStringNoContents: (ofs: number) => string;
+  /** pr_edict.c ED_Print, for PR_ExecuteProgram's NULL function error */
+  ED_Print: (ed: edict_t) => void;
+}
+
+function PR_NotInitialised(): never {
+  throw new Error("pr_edict.ts: PR_Init has not run");
 }
 
 export const pr_profile: pr_profile_t = {
@@ -53,6 +67,9 @@ export const pr_profile: pr_profile_t = {
   qexQuadLight: 16, // EF_QEX_QUADLIGHT (server.ts)
   qexPentaLight: 32, // EF_QEX_PENTALIGHT
   qexCandleLight: 64, // EF_QEX_CANDLELIGHT
+  PR_GlobalString: PR_NotInitialised,
+  PR_GlobalStringNoContents: PR_NotInitialised,
+  ED_Print: PR_NotInitialised,
 };
 
 export const MAX_ENT_LEAFS = 16;
@@ -217,7 +234,7 @@ export class edict_t {
   }
 }
 
-// Progs module state: the VM's globals are the fields of qcvm
+// Progs module state: the VM's globals are the fields of the active qcvm
 // (progs_state.ts). PR_SetStatements and PR_SetStringsData write the two that
 // carry derived state; everything else writes qcvm's fields directly.
 
@@ -228,11 +245,10 @@ export class edict_t {
 // than b twice. Ironwail declares 1024 buffers but indexes them with a byte,
 // so only 256 are ever used; we reserve those 256. Each is Ironwail's 1024
 // bytes, which the string extension builtins (strcat, substring, sprintf,
-// argv) need; id's 128 was only ever filled by ftos and vtos. The ring starts
-// at qcvm.pr_string_temp_ofs.
+// argv) need; id's 128 was only ever filled by ftos and vtos. Each VM has its
+// own ring, at qcvm.pr_string_temp_ofs of its string table.
 export const STRINGTEMP_BUFFERS = 256;
 export const STRINGTEMP_LENGTH = 1024;
-let pr_string_tempindex = 0; // C: static byte pr_string_tempindex
 
 // type_size[etype] - number of int/float slots per type
 export const type_size = [1, 1, 1, 3, 1, 1, 1, 1];
@@ -278,11 +294,12 @@ export function PR_HostError(error: string): never {
 // with its NUL) and return its offset into pr_strings_data. Mirrors Ironwail's
 // PR_GetTempString: pre-increment a byte index, so the first buffer used is 1.
 export function PR_SetTempString(str: string): number {
-  pr_string_tempindex = (pr_string_tempindex + 1) & 0xff;
-  const ofs = qcvm.pr_string_temp_ofs +
-    ((STRINGTEMP_BUFFERS - 1) & pr_string_tempindex) * STRINGTEMP_LENGTH;
+  const vm = qcvm;
+  vm.pr_string_tempindex = (vm.pr_string_tempindex + 1) & 0xff;
+  const ofs = vm.pr_string_temp_ofs +
+    ((STRINGTEMP_BUFFERS - 1) & vm.pr_string_tempindex) * STRINGTEMP_LENGTH;
 
-  const data = qcvm.pr_strings_data!;
+  const data = vm.pr_strings_data!;
   const len = Math.min(str.length, STRINGTEMP_LENGTH - 1); // leave room for the NUL
   for (let i = 0; i < len; i++) {
     data[ofs + i] = str.charCodeAt(i);
@@ -296,12 +313,11 @@ export function PR_SetTempString(str: string): number {
 // one and tracks it in qcvm->knownzone; here each is a block in
 // pr_strings_data, and strunzone puts the block on a free list that later
 // strzone calls reuse, so a mod that zones strings every frame doesn't grow
-// the string table without bound. PR_LoadProgs clears both lists, because it
-// replaces the string table.
-const pr_zone_live = new Map<number, number>(); // offset -> block size in bytes, with the NUL
-const pr_zone_free: { ofs: number; size: number }[] = [];
+// the string table without bound. The lists are the VM's, since the offsets
+// are into its table; a progs load clears them, because it replaces the table.
 
 export function PR_ZoneString(str: string): number {
+  const { pr_zone_live, pr_zone_free } = qcvm;
   const need = str.length + 1;
 
   // best fit among the freed blocks
@@ -332,6 +348,7 @@ export function PR_ZoneString(str: string): number {
 
 // Returns false if ofs is not a live zoned string
 export function PR_UnzoneString(ofs: number): boolean {
+  const { pr_zone_live, pr_zone_free } = qcvm;
   const size = pr_zone_live.get(ofs);
   if (size === undefined) {
     return false;
@@ -344,8 +361,8 @@ export function PR_UnzoneString(ofs: number): boolean {
 }
 
 export function PR_ClearZoneStrings(): void {
-  pr_zone_live.clear();
-  pr_zone_free.length = 0;
+  qcvm.pr_zone_live.clear();
+  qcvm.pr_zone_free.length = 0;
 }
 
 // Append a NUL-terminated string (one byte per character, Latin-1, as
@@ -394,24 +411,26 @@ export function G_INT_SET(o: number, v: number): void {
   qcvm.pr_globals_int![o] = v;
 }
 
-// The views G_VECTOR has made, by slot, for the pr_globals_float they were made
-// on. A view aliases the same bytes every time, so builtins that read a
-// vector parameter get the one view instead of allocating a typed array per
-// call, as EdictFieldAccessor.getVector does.
-let g_vector_views: (Float32Array | null)[] = [];
-let g_vector_floats: Float32Array | null = null;
-
+// G_VECTOR keeps the views it has made, by slot, for the pr_globals_float they
+// were made on (qcvm.g_vector_views and g_vector_floats). A view aliases the
+// same bytes every time, so builtins that read a vector parameter get the one
+// view instead of allocating a typed array per call, as
+// EdictFieldAccessor.getVector does.
 export function G_VECTOR(o: number): Float32Array {
-  const floats = qcvm.pr_globals_float!;
-  if (g_vector_floats !== floats) {
-    g_vector_floats = floats;
-    g_vector_views = new Array<Float32Array | null>(floats.length).fill(null);
+  const vm = qcvm;
+  const floats = vm.pr_globals_float!;
+  if (vm.g_vector_floats !== floats) {
+    vm.g_vector_floats = floats;
+    vm.g_vector_views = new Array<Float32Array | null>(floats.length).fill(
+      null,
+    );
   }
 
-  let v = g_vector_views[o];
+  const views = vm.g_vector_views;
+  let v = views[o];
   if (v === null || v === undefined) {
     v = new Float32Array(floats.buffer, floats.byteOffset + o * 4, 3);
-    if (o >= 0 && o < g_vector_views.length) g_vector_views[o] = v;
+    if (o >= 0 && o < views.length) views[o] = v;
   }
 
   return v;
@@ -472,13 +491,21 @@ export function PR_strcmp_ofs(a: number, b: number): number {
 }
 
 // Edict number <-> pointer helpers
-// In C these use byte pointer arithmetic on sv.edicts.
+// In C these use byte pointer arithmetic on qcvm->edicts.
 // In JS we use an array of edict_t objects.
 
-// sv is server.ts's server_t, which core reaches through server_context.
+/**
+ * The active VM's edicts (Ironwail's qcvm->edicts, num_edicts, max_edicts).
+ * The server's are server.ts's server_t, which core reaches through
+ * server_context.
+ */
+export function PR_EdictTable(): edict_table_t {
+  const table = qcvm.edict_table;
+  return table !== null ? table : server_context.sv;
+}
 
 export function EDICT_NUM(n: number): edict_t {
-  const sv = server_context.sv;
+  const sv = PR_EdictTable();
   // id has Sys_Error; Host_Error is Ironwail's (deliberate deviation)
   if (n < 0 || n >= sv.max_edicts) {
     PR_HostError("EDICT_NUM: bad number " + n);
@@ -499,7 +526,7 @@ export function EDICT_NUM(n: number): edict_t {
  * of the last edict is a free one, as with C's fixed array.
  */
 export function ED_GrowEdicts(count: number): void {
-  const sv = server_context.sv;
+  const sv = PR_EdictTable();
   const edicts = sv.edicts;
   if (count > sv.max_edicts) {
     count = sv.max_edicts;
@@ -514,7 +541,7 @@ export function NUM_FOR_EDICT(e: edict_t): number {
   const n = e.index;
 
   // id has Sys_Error; Host_Error is Ironwail's (deliberate deviation)
-  if (n < 0 || n >= server_context.sv.num_edicts) {
+  if (n < 0 || n >= PR_EdictTable().num_edicts) {
     PR_HostError("NUM_FOR_EDICT: bad pointer");
   }
 
@@ -522,7 +549,7 @@ export function NUM_FOR_EDICT(e: edict_t): number {
 }
 
 export function NEXT_EDICT(e: edict_t): edict_t {
-  return server_context.sv.edicts[e.index + 1];
+  return PR_EdictTable().edicts[e.index + 1];
 }
 
 export function EDICT_TO_PROG(e: edict_t): number {
@@ -538,11 +565,12 @@ export function EDICT_TO_PROG(e: edict_t): number {
  * array there, and PR_ExecuteProgram turns the TypeError into a PR_RunError.
  */
 export function PROG_TO_EDICT(e: number): edict_t {
-  const edicts = server_context.sv.edicts;
+  const sv = PR_EdictTable();
+  const edicts = sv.edicts;
   const ed = edicts[e];
   if (
     ed !== undefined || e < edicts.length ||
-    e >= server_context.sv.max_edicts
+    e >= sv.max_edicts
   ) {
     return ed;
   }
