@@ -60,6 +60,15 @@ levels. Mission packs need registered id1 data (`pak0.pak` and `pak1.pak` in
 Options, Game data). For multiplayer, start the lobby (or `game_server.js`) with
 the same `-hipnotic` or `-rogue` flag.
 
+#### Console commands for mods and maps
+
+`game <dir>` switches game directory (`game id1` goes back); in the browser it
+reloads the page with `?game=<dir>`. `maps [substring]` lists the maps outside
+id1, `randmap` starts one of them, `mods` (or `games`) lists game directories
+with a `pak0.pak`, `mapname` prints the current map and `path` the search path.
+A browser can't list a web server's folders, so `mods` shows only what is loaded
+or imported, and loose map files on a server don't appear in `maps`.
+
 #### Quake (2021 rerelease)
 
 Copy the rerelease's `id1`, `hipnotic`, `rogue`, `mg1`, `mg3`, `dopa` and `ctf`

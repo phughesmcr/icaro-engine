@@ -7,6 +7,7 @@ import { Sys_Error, Sys_Printf } from "../platform/sys.ts";
 import { STORAGE_RegisterPort } from "../platform/storage_port.ts";
 import { Con_Printf } from "./com_args.ts";
 import { CRC_Init, CRC_ProcessByte } from "./crc.ts";
+import { COM_GameDirIsValid } from "../platform/sys.ts";
 import { com_args_state } from "./com_args_state.ts";
 
 const MAX_FILES_IN_PACK = 2048;
@@ -89,7 +90,10 @@ export class pack_t {
 }
 
 // Search paths
-/** C: searchpath_t (only paks here; loose files are looked up by URL) */
+/**
+ * C: searchpath_t (only paks here; loose files are looked up by URL). path is
+ * the pak's URL or path, for `path`; null when the pack came with none.
+ */
 interface searchpath_t {
   pack: pack_t | null;
   path: string | null;
@@ -104,6 +108,10 @@ export interface com_file_t {
 }
 
 const com_searchpaths: searchpath_t[] = [];
+
+// The directories COM_AddPakSequence was asked for, in order, each ending in
+// '/'. The first is id1's (C: com_basedir/id1), whether or not it had a pak.
+const com_gamedirs: { dir: string; path_id: number }[] = [];
 
 // QuakeSpasm searchpath_t path_id: one per game directory, larger for the
 // directories searched first. Mod_LoadLighting compares a .lit's with its map's.
@@ -240,8 +248,9 @@ export function COM_AddGameDirectory(
 export function COM_AddPack(
   pack: pack_t,
   path_id: number = ++com_last_path_id,
+  path: string | null = null,
 ): void {
-  com_searchpaths.unshift({ pack: pack, path: null, path_id: path_id });
+  com_searchpaths.unshift({ pack: pack, path: path, path_id: path_id });
 }
 
 /**
@@ -385,6 +394,188 @@ export function COM_ListFiles(
   }
 
   return [...names].sort();
+}
+
+/**
+ * common.c COM_Path_f's lines: every pak, first searched first, then the
+ * loose file directories, which this port searches after all paks (C searches
+ * each game directory's loose files before the next directory's paks).
+ */
+export function COM_SearchPathLines(): string[] {
+  const lines: string[] = [];
+  for (const search of com_searchpaths) {
+    const pack = search.pack;
+    if (pack === null) continue;
+    lines.push(
+      (search.path ?? pack.filename) + " (" + pack.files.length + " files)",
+    );
+  }
+  for (const basePath of looseFileBasePaths) lines.push(basePath);
+  return lines;
+}
+
+/** A map the search path holds (COM_ListMaps) */
+export interface com_map_t {
+  name: string;
+  /** only in id1's paks, which the map list leaves out */
+  base: boolean;
+}
+
+// QuakeSpasm/Ironwail host_cmd.c ExtraMaps_Init: pak entries of 32k or less
+// are item models, not maps
+const MIN_MAP_SIZE = 32 * 1024;
+
+/**
+ * QuakeSpasm/Ironwail host_cmd.c ExtraMaps_Init: every map, sorted, from the
+ * paks (directly in maps/, over 32k) and the loose files. Deviation: the loose
+ * files that can be listed are the ones already loaded, the ones in the
+ * browser's storage (COM_SetUserFiles) and, under Deno, those on disk. HTTP
+ * has no directory listing, so a loose map only a web server has is missing.
+ */
+export function COM_ListMaps(): com_map_t[] {
+  const maps = new Map<string, boolean>();
+  // QuakeSpasm's ExtraMaps_Init never adds the base paks' maps, so a loose or
+  // add-on map of the same name still counts as one
+  const add = (filename: string, base: boolean) => {
+    const match = /^maps\/([^/]+)\.bsp$/i.exec(filename);
+    if (match !== null) {
+      maps.set(match[1], base && (maps.get(match[1]) ?? true));
+    }
+  };
+
+  const base_id = com_gamedirs.length > 0 ? com_gamedirs[0].path_id : -1;
+  for (const search of com_searchpaths) {
+    if (search.pack === null) continue;
+    for (const file of search.pack.files) {
+      if (file.filelen > MIN_MAP_SIZE) {
+        add(file.name, search.path_id === base_id);
+      }
+    }
+  }
+
+  for (const name of virtualFiles.keys()) add(name, false);
+
+  for (const basePath of looseFileBasePaths) {
+    const prefix = basePath.toLowerCase();
+    for (const url of com_userfiles.keys()) {
+      if (url.startsWith(prefix)) add(url.substring(prefix.length), false);
+    }
+    if (typeof Deno === "undefined") continue;
+    try {
+      for (const entry of Deno.readDirSync(basePath + "maps")) {
+        if (entry.isFile) add("maps/" + entry.name, false);
+      }
+    } catch {
+      // no such directory
+    }
+  }
+
+  return [...maps]
+    .map(([name, base]) => ({ name, base }))
+    .sort((a, b) => a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1);
+}
+
+/**
+ * C: com_basedir, the directory the game directories are in, without a
+ * trailing slash: id1's directory without its "id1" ("static" itself holds
+ * id1's paks in the browser). Null when no pak sequence was asked for.
+ */
+export function COM_BaseDirectory(): string | null {
+  if (com_gamedirs.length === 0) return null;
+  const dir = com_gamedirs[0].dir.replace(/\/$/, "");
+  return dir.replace(/\/id1$/i, "");
+}
+
+// True when path is a file on disk (Deno)
+function COM_DiskFileExists(path: string): boolean {
+  try {
+    return Deno.statSync(path).isFile;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Ironwail/QuakeSpasm host_cmd.c Modlist_Init: the game directories beside
+ * id1 that have a pak0.pak, sorted. Deviation: the ones that can be listed are
+ * the mounted ones, those whose pak0.pak is in the browser's storage
+ * (COM_SetUserPaks) and, under Deno, those on disk. A web server's other
+ * directories can't be listed.
+ */
+export function COM_ListGameDirs(): string[] {
+  const basedir = COM_BaseDirectory();
+  if (basedir === null) return [];
+  const prefix = (basedir + "/").toLowerCase();
+  const dirs = new Map<string, string>(); // by lower-case name
+  const add = (name: string) => {
+    const lower = name.toLowerCase();
+    if (COM_GameDirIsValid(name) && !dirs.has(lower)) dirs.set(lower, name);
+  };
+
+  for (let i = 1; i < com_gamedirs.length; i++) {
+    const dir = com_gamedirs[i].dir.replace(/\/$/, "");
+    if (dir.toLowerCase().startsWith(prefix)) {
+      add(dir.substring(prefix.length));
+    }
+  }
+
+  for (const url of com_userpaks.keys()) {
+    if (!url.startsWith(prefix) || !url.endsWith("/pak0.pak")) continue;
+    add(url.substring(prefix.length, url.length - "/pak0.pak".length));
+  }
+
+  if (typeof Deno !== "undefined") {
+    try {
+      for (const entry of Deno.readDirSync(basedir)) {
+        const pak = basedir + "/" + entry.name;
+        if (
+          entry.isDirectory &&
+          (COM_DiskFileExists(pak + "/pak0.pak") ||
+            COM_DiskFileExists(pak + "/PAK0.PAK"))
+        ) {
+          add(entry.name);
+        }
+      }
+    } catch {
+      // no such directory
+    }
+  }
+
+  return [...dirs.keys()].sort().map((lower) => dirs.get(lower)!);
+}
+
+/**
+ * Not in id's common.c. Whether the game directory dir (a checked name) has a
+ * pak0.pak that COM_AddGameDirectory would find, without loading it: `game`
+ * asks before it switches. Tries both cases, as COM_AddPakSequence does.
+ */
+export async function COM_GameDirExists(dir: string): Promise<boolean> {
+  const basedir = COM_BaseDirectory();
+  if (basedir === null) return false;
+  const path = basedir + "/" + dir + "/";
+  if (com_userpaks.has((path + "pak0.pak").toLowerCase())) return true;
+
+  for (const name of ["pak0.pak", "PAK0.PAK"]) {
+    if (typeof Deno !== "undefined") {
+      if (COM_DiskFileExists(path + name)) return true;
+      continue;
+    }
+    try {
+      const response = await fetch(path + name, {
+        headers: { Range: "bytes=0-11" },
+      });
+      if (!response.ok || response.body === null) continue;
+      // a web host may answer a missing file with its index.html
+      const reader = response.body.getReader();
+      const { value } = await reader.read();
+      await reader.cancel();
+      if (value !== undefined && isPack(value)) return true;
+    } catch {
+      // unreachable: as missing
+    }
+  }
+
+  return false;
 }
 
 /**
@@ -1147,6 +1338,7 @@ export async function COM_AddPakSequence(
 
   const dir = match[1];
   const path_id = ++com_last_path_id;
+  com_gamedirs.push({ dir, path_id });
   let count = 0;
   for (let i = 0;; i++) {
     const name = "pak" + i + ".pak";
@@ -1170,7 +1362,7 @@ export async function COM_AddPakSequence(
       Sys_Error(dir + name + " is not a packfile");
     }
     if (pak === null) break;
-    COM_AddPack(pak, path_id);
+    COM_AddPack(pak, path_id, dir + name);
     count++;
   }
 
