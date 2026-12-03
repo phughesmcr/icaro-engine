@@ -66,6 +66,7 @@ import {
   trunc,
   uint,
   uniform,
+  uniformArray,
   uv,
   varying,
   vec2,
@@ -392,6 +393,89 @@ export function GL_CreateWorldMaterial(
     },
   };
 
+  return material;
+}
+
+export interface WorldArrayMaterialOptions {
+  diffuseArray: THREE.Texture;
+  fullbrightArray: THREE.Texture | null;
+  /**
+   * The layer an animated slot is on now (an element a vec4's x); null when
+   * no texture of the batch's array is animated.
+   */
+  layerMap: ReturnType<typeof uniformArray> | null;
+  /** the lightmap blocks as layers; a vertex names its block (lmPage) */
+  lightmapArray?: THREE.Texture | null;
+  underwater?: boolean;
+  alphaTest?: number;
+}
+
+/**
+ * GL_CreateWorldMaterial for a batch drawing surfaces of many textures (a
+ * texture array) and many lightmap blocks (a lightmap array). Each vertex
+ * carries texLayer (the diffuse layer, or -1 - slot for a texture animation:
+ * layerMap[slot], see gl_world_arrays.ts) and lmPage (the lightmap block). Both
+ * are resolved in the vertex stage and reach the fragment shader as flat
+ * integer varyings, so the fragment shader does no uniform array lookup. The
+ * blend is GL_CreateWorldMaterial's lit branch (an unlit batch has no
+ * lightmapArray and takes its diffuse texel as is).
+ */
+export function GL_CreateWorldArrayMaterial(
+  options: WorldArrayMaterialOptions,
+): WorldNodeMaterial {
+  const underwater = options.underwater === true;
+  const lightmapArray = options.lightmapArray ?? null;
+
+  const material = new MeshBasicNodeMaterial({
+    alphaTest: options.alphaTest ?? 0,
+    fog: true,
+  }) as WorldNodeMaterial;
+  // see GL_CreateWorldMaterial: no built-in lighting
+  material.lights = false;
+
+  const texLayer = attribute("texLayer", "float");
+  const staticLayer = int(texLayer.add(0.5));
+  let layerNode: Node<"int"> = staticLayer;
+  if (options.layerMap !== null) {
+    // a float element is padded to a vec4: its x is the value
+    const slot = int(max(texLayer.negate().sub(0.5), 0.0));
+    const animated = int(
+      (options.layerMap.element(slot) as unknown as Vec4Node).x,
+    );
+    layerNode = select(texLayer.lessThan(0.0), animated, staticLayer);
+  }
+  const layer = varying(layerNode);
+
+  const diffuseTexNode: TexNode = texture(options.diffuseArray, uv())
+    .depth(layer);
+  const diffuseRgb = diffuseTexNode.rgb;
+  const diffuseAlpha = diffuseTexNode.a;
+
+  if (lightmapArray !== null) {
+    const page = varying(int(attribute("lmPage", "float").add(0.5)));
+    const lightmapTexNode: TexNode = texture(lightmapArray, uv(1)).depth(page);
+    const encodedTexel = mix(_toSRGB(diffuseRgb), vec3(1.0), _uLightmapOnly);
+    const quakeLight = min(lightmapTexNode.rgb, vec3(1.0)).mul(_uLightmapScale);
+    let fbEncoded: Vec3Node = vec3(0.0) as unknown as Vec3Node;
+    if (options.fullbrightArray !== null) {
+      const fullbrightTexNode: TexNode = texture(options.fullbrightArray, uv())
+        .depth(layer);
+      fbEncoded = _toSRGB(fullbrightTexNode.rgb)
+        .mul(float(1.0).sub(_uLightmapOnly));
+    }
+    const combined = min(
+      encodedTexel.mul(quakeLight).add(fbEncoded),
+      vec3(1.0),
+    );
+    material.colorNode = vec4(_fromSRGB(combined), diffuseAlpha);
+  } else {
+    material.colorNode = vec4(diffuseRgb, diffuseAlpha);
+  }
+
+  if (underwater) material.positionNode = _buildUnderwaterPositionNode();
+
+  // no quakeWorld state: the layer map animates it, not a texture swap
+  material.userData = { quakeKind: "world" } as WorldNodeMaterial["userData"];
   return material;
 }
 
