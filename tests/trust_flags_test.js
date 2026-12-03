@@ -169,7 +169,11 @@ Deno.test("SERVER_OK is on exactly the old cmd_server_allowed names", () => {
 });
 
 Deno.test("CLIENT_OK is on exactly id's client list, but ban", () => {
-  const expected = OLD_CLIENT_PREFIXES.filter((n) => n !== "ban").sort();
+  // and setpos, which QuakeSpasm added to id's list (sv_user.c)
+  const expected = [
+    ...OLD_CLIENT_PREFIXES.filter((n) => n !== "ban"),
+    "setpos",
+  ].sort();
   assertEqual(flagged(CLIENT_OK), expected, "flagged");
   assertEqual([...Cmd_ClientNames()].sort(), expected, "Cmd_ClientNames");
   // ban is no registered command: SV_ClientCommandAllowed names it itself

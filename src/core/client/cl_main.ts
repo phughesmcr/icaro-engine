@@ -1524,6 +1524,25 @@ export function CL_SendCmd() {
   SZ_Clear(cls.message);
 }
 
+/** QuakeSpasm cl_main.c CL_Viewpos_f: the player's position and view angles */
+function CL_Viewpos_f(): void {
+  if (cls.state !== ca_connected) return;
+
+  // no entity before the first update: C prints its zeroed one
+  const ent = cl_entities[cl.viewentity];
+  const o = ent === undefined ? null : ent.origin;
+  const a = cl.viewangles;
+  Con_Printf(
+    "Viewpos: (%i %i %i) %i %i %i\n",
+    o === null ? 0 : o[0] | 0,
+    o === null ? 0 : o[1] | 0,
+    o === null ? 0 : o[2] | 0,
+    a[0] | 0,
+    a[1] | 0,
+    a[2] | 0,
+  );
+}
+
 export function CL_Init() {
   SZ_Alloc(cls.message, 1024);
 
@@ -1594,6 +1613,7 @@ export function CL_Init() {
   Cvar_RegisterVariable(m_side);
 
   Cmd_AddCommand("entities", CL_PrintEntities_f);
+  Cmd_AddCommand("viewpos", CL_Viewpos_f);
   // SERVER_OK: quakec_rogue and quakec_ctf teamplay.qc: team-change kick
   Cmd_AddCommand("disconnect", CL_Disconnect_f, SERVER_OK);
   Cmd_AddCommand("record", CL_Record_f);

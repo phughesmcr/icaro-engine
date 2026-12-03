@@ -1069,6 +1069,19 @@ function Key_Unbindall_f(): void {
   }
 }
 
+/** QuakeSpasm keys.c Key_Bindlist_f (johnfitz) */
+function Key_Bindlist_f(): void {
+  let count = 0;
+  for (let i = 0; i < 256; i++) {
+    const binding = keybindings[i];
+    if (binding !== null && binding !== undefined && binding.length > 0) {
+      Con_Printf('   %s "%s"\n', Key_KeynumToString(i), binding);
+      count++;
+    }
+  }
+  Con_Printf("%i bindings\n", count);
+}
+
 function Key_Bind_f(): void {
   const c = Cmd_Argc();
 
@@ -1185,6 +1198,7 @@ export function Key_Init(): void {
   Cmd_AddCommand("bind", Key_Bind_f);
   Cmd_AddCommand("unbind", Key_Unbind_f);
   Cmd_AddCommand("unbindall", Key_Unbindall_f);
+  Cmd_AddCommand("bindlist", Key_Bindlist_f);
 }
 
 /**
