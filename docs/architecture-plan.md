@@ -704,9 +704,21 @@ Progress:
   (about 24 MB) were left for after 6.7. `icaro:*` load-phase marks are in the
   code and in `perf.js`'s `load.phases`. Findings:
   `perf-memory-load-2026-12.md`.
-- **Left (2026-12-03):** a 6.8 follow-up on the world model's per-surface
-  structures and texture copies (target: `lq_e1m1` under 70 MB), and 6.D, the
-  device pass on a real phone.
+- **6.8 follow-up Done (#453).** The vectors of `entity_t`, `entity_state_t` and
+  `mtexinfo_t` are views of one `ArrayBuffer` per struct or lump. `lq_e1m1` JS
+  heap after GC falls from 72.5 to 66.5 MB (WebGPU; 72.6 to 66.8 on WebGL2), so
+  the under-70 MB estimate is met. Draws and bench checksums are unchanged.
+  Results are in `perf-memory-load-2026-12.md`.
+- **6.D Done (#454).** `deno task perf` runs on an Android phone
+  (`PERF_DEVICE=android`, `PERF_SUSTAIN`), and a Galaxy S25 Ultra holds 60 Hz
+  (120 Hz while touched) on both backends, with 66.4 MB of JS heap on `lq_e1m1`
+  and a 2.4–2.6 s load; five minutes of unpaced combat reach "light" thermal
+  status. No low-end preset is needed on that phone; low-end targets are still
+  estimates. `vid_dynres`'s thresholds are unchanged, but its refresh estimate
+  falls too low on the phone and drops the resolution while frames are on time:
+  open. Findings: `perf-device-2026-12.md`.
+- **Left (2026-12-03):** a low-end device is still unmeasured, and the
+  `vid_dynres` refresh estimate is open.
 - **6.9 Done (#428).** `main.js` holds only the intro half and imports the
   engine (`src/app/engine_start.js`) dynamically, so the intro page needs 25 KB
   gzip of JavaScript instead of 596 KB. The bytes before the first game frame
@@ -715,7 +727,8 @@ Progress:
 - **6.10 Done (#434).** The `r_gputime` cvar times the render passes with
   three's timestamp queries on WebGPU and WebGL2 and shows `N.NN ms gpu` above
   the `scr_showfps` line; `deno task perf` reports `gpu` (median and p95) per
-  run. Left for 6.D: a real Android phone.
+  run. Checked on the phone in 6.D (#454): the WebGPU timer works; Chrome there
+  gives WebGL2 none.
 
 ## Target (2026-11, superseded)
 

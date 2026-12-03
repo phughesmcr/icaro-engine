@@ -46,7 +46,10 @@ this doc is the older snapshot.
     picker (the check passed files from script) and tapping the Options row.
   - 22, dynamic resolution (#241): `vid_dynres` (default 0) steps the 3D view's
     drawing buffer between 1 and 0.5 times `?scale=` from a frame-time EMA. The
-    2D overlay stays sharp. Its thresholds weren't checked on a phone.
+    2D overlay stays sharp. Its thresholds weren't checked on a phone. **Checked
+    (#454)** on a Galaxy S25 Ultra: the thresholds stand, but the refresh
+    estimate falls too low and the scale drops to 0.5 while frames are on time
+    (`perf-device-2026-12.md`).
   - 23, store wrappers: not built. It needs the maintainer's store accounts.
   - 24, aim assist (#250): the Touch Controls page's Aim Assist slider
     (`touch_aimassist` 0–4, default 2) sets `sv_aim` (1 to 0.8; level 2 is
