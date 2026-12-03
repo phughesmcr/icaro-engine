@@ -224,7 +224,6 @@ import type { SkyBoxNodeMaterial, WorldNodeMaterial } from "./gl_materials.ts";
 import type {
   BrushAnimSurface,
   BrushLiquid,
-  BrushLiquid,
   BrushSky,
   QuakeObject3D,
   QuakeTexture,
@@ -553,8 +552,6 @@ const _waterBatches: WaterBatch[] = [];
 const _waterMaterialCache = new Map<number, MeshBasicNodeMaterial>();
 // Lit water materials, keyed by texture, lightmap block and opacity bucket
 const _litWaterMaterialCache = new Map<number, MeshBasicNodeMaterial>();
-// brush entities' liquids (_getBrushWaterMaterial)
-const _brushWaterMaterialCache = new Map<number, MeshBasicNodeMaterial>();
 // brush entities' liquids (_getBrushWaterMaterial)
 const _brushWaterMaterialCache = new Map<number, MeshBasicNodeMaterial>();
 
