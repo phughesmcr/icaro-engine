@@ -6,3 +6,5 @@
   and an autoload on death and on a `changelevel` to the same map. LibreQuake's
   config sets `sv_autoload 0`, so autoload is off on the default content, as on
   Ironwail. Ironwail's "resume autosave" item in the skill menu is not ported.
+- `fidelity-baseline-2026-12.md`, the list of Ironwail cvars Icaro lacks:
+  `sv_autoload`, `sv_autosave` and `sv_autosave_interval` are done.
