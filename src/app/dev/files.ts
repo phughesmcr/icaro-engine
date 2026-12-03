@@ -72,8 +72,9 @@ export interface dev_file_t {
   name: string;
   places: dev_file_place_t[];
   /**
-   * the index in places of what the engine finds now (COM_FindFile), or null:
-   * no pak has it and no loose copy is loaded
+   * the index in places of the one that hides the rest (the first pak entry,
+   * else the loaded file), which COM_FindFile returns if its fetched is true.
+   * null: no pak has it and no loose copy is loaded
    */
   winner: number | null;
 }
