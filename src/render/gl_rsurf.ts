@@ -147,6 +147,7 @@ import { r_origin, r_refdef } from "../core/render.ts";
 // module: the cvars and glquake.h constants from glquake.ts, frustum culling
 // and modelorg from gl_frustum.ts
 import {
+  BACKFACE_EPSILON,
   d_lightstylevalue,
   gl_flashblend,
   gl_keeptjunctions,
@@ -163,6 +164,7 @@ import {
 import { modelorg, R_CullBox } from "./gl_frustum.ts";
 import { PLANE_X, PLANE_Y, PLANE_Z } from "../core/bspfile.ts";
 import {
+  glpoly_t,
   SURF_DRAWSKY,
   SURF_DRAWTILED,
   SURF_DRAWTURB,
@@ -200,7 +202,6 @@ import { model_state } from "../core/model_state.ts";
 import { parse_state } from "../core/parse_state.ts";
 import type { MeshBasicNodeMaterial } from "three/webgpu";
 import type {
-  glpoly_t,
   mleaf_t,
   mnode_t,
   model_t,
@@ -216,9 +217,11 @@ import type {
 import type { SkyBoxNodeMaterial, WorldNodeMaterial } from "./gl_materials.ts";
 import type {
   BrushAnimSurface,
+  BrushSky,
   QuakeObject3D,
   QuakeTexture,
   RenderEntity,
+  SkySurface,
 } from "./glquake.ts";
 
 /** A cached water or sky geometry (EmitWaterPolysQuake, EmitSkyPolysQuake). */
@@ -527,7 +530,9 @@ const _waterMeshesThisFrame = new Set<THREE.Mesh>();
 // EmitSkyPolysQuake). The renderer keeps a geometry's GL buffers until
 // dispose(), so GL_BuildLightmaps disposes them all, not just the meshes
 // still in the scene at the map change.
-const _turbSkySurfaces = new Set<RenderSurface>();
+const _turbSkySurfaces = new Set<
+  SkySurface & { _waterGeoCache?: TurbGeometryCache | null }
+>();
 
 // The world's water batches (R_BuildWaterBatches), one BatchedMesh per
 // (texture, lit lightmap block). They live in a group of their own, not
@@ -1314,7 +1319,7 @@ function R_DisposeTurbSkyGeometry(): void {
 // layer: 0 = solid layer, 1 = alpha layer
 
 function EmitSkyPolysQuake(
-  fa: RenderSurface,
+  fa: SkySurface,
   layer: number,
 ): THREE.BufferGeometry | null {
   // The UVs are computed in the vertex shader (R_PatchSkyVertexShader) from
@@ -2134,9 +2139,178 @@ export function R_DrawBrushModel(e: RenderEntity): void {
   if (r_state.scene && !brushGroup.parent) r_state.scene.add(brushGroup);
   brushEntityGroups.push(brushGroup);
 
+  R_DrawBrushSky(e, clmodel, brushGroup.quaternion);
+
   // Upload any modified lightmaps (matches original C: R_BlendLightmaps called
   // at end of R_DrawBrushModel to ensure brush entity lightmap changes are applied)
   R_BlendLightmaps();
+}
+
+// A brush entity's sky faces
+//
+// QuakeSpasm gl_sky.c Sky_ProcessEntities (id: R_RenderBrushPoly to
+// EmitBothSkyLayers): the faces turned to the viewer, moved into world space
+// and drawn as the world's are. The sky materials sample by vertex position,
+// so these can't be children of the posed brush group.
+
+const _brushSkyVec = new THREE.Vector3();
+const _brushSkyInverse = new THREE.Quaternion();
+
+function R_BuildBrushSky(
+  surfaces: msurface_t[],
+  first: number,
+  count: number,
+): BrushSky {
+  const faces: BrushSky["faces"] = [];
+  for (let i = first; i < first + count; i++) {
+    const source = surfaces[i];
+    if (!source || !(source.flags & SURF_DRAWSKY) || !source.polys) continue;
+
+    // a copy of the polys to move, with the same vertex counts
+    let polys: glpoly_t | null = null;
+    let tail: glpoly_t | null = null;
+    for (let p: glpoly_t | null = source.polys; p; p = p.next) {
+      const copy = new glpoly_t();
+      copy.numverts = p.numverts;
+      copy.verts = new Float32Array(p.numverts * VERTEXSIZE);
+      if (tail === null) polys = copy;
+      else tail.next = copy;
+      tail = copy;
+    }
+
+    faces.push({ source, world: { polys, texturechain: null } });
+  }
+
+  // NaN matches no pose, so the first draw moves the polys
+  return { surfaces, first, faces, pose: new Float64Array(7).fill(NaN) };
+}
+
+function R_DisposeBrushSky(sky: BrushSky): void {
+  for (const { world } of sky.faces) {
+    if (world._skyGeoCache) world._skyGeoCache.geometry.dispose();
+    if (world._skyGeoCache2) world._skyGeoCache2.geometry.dispose();
+    _turbSkySurfaces.delete(world);
+  }
+}
+
+/** Copies moved polys into a geometry EmitSkyPolysQuake built from them. */
+function R_MoveSkyGeometry(
+  geometry: THREE.BufferGeometry,
+  polys: glpoly_t | null,
+): void {
+  const position = geometry.getAttribute("position") as THREE.BufferAttribute;
+  let out = 0;
+  for (let p = polys; p; p = p.next) {
+    const verts = p.verts as Float32Array; // R_BuildBrushSky's copy
+    for (let i = 0; i < p.numverts; i++) {
+      const v = i * VERTEXSIZE;
+      position.setXYZ(out++, verts[v], verts[v + 1], verts[v + 2]);
+    }
+  }
+  position.needsUpdate = true;
+  geometry.computeBoundingSphere();
+}
+
+function R_MoveBrushSky(
+  sky: BrushSky,
+  origin: Vec3Read,
+  rotation: THREE.Quaternion,
+): void {
+  for (const { source, world } of sky.faces) {
+    let to = world.polys;
+    for (let p = source.polys; p && to; p = p.next, to = to.next) {
+      const out = to.verts as Float32Array; // R_BuildBrushSky's copy
+      for (let i = 0; i < p.numverts; i++) {
+        // one array per vertex (SubdividePolygon), or one flat array
+        if (p.verts instanceof Float32Array) {
+          _brushSkyVec.fromArray(p.verts, i * VERTEXSIZE);
+        } else {
+          _brushSkyVec.fromArray(p.verts[i]);
+        }
+        _brushSkyVec.applyQuaternion(rotation);
+        const v = i * VERTEXSIZE;
+        out[v] = _brushSkyVec.x + origin[0];
+        out[v + 1] = _brushSkyVec.y + origin[1];
+        out[v + 2] = _brushSkyVec.z + origin[2];
+      }
+    }
+
+    if (world._skyGeoCache) {
+      R_MoveSkyGeometry(world._skyGeoCache.geometry, world.polys);
+    }
+    if (world._skyGeoCache2) {
+      R_MoveSkyGeometry(world._skyGeoCache2.geometry, world.polys);
+    }
+  }
+}
+
+function R_DrawBrushSky(
+  e: RenderEntity,
+  clmodel: model_t,
+  rotation: THREE.Quaternion,
+): void {
+  const surfaces = clmodel.surfaces;
+  if (!surfaces) return;
+
+  let sky = e._brushSky;
+  if (
+    sky == null || sky.surfaces !== surfaces ||
+    sky.first !== clmodel.firstmodelsurface
+  ) {
+    if (sky != null) R_DisposeBrushSky(sky);
+    sky = R_BuildBrushSky(
+      surfaces,
+      clmodel.firstmodelsurface,
+      clmodel.nummodelsurfaces,
+    );
+    e._brushSky = sky;
+  }
+
+  if (sky.faces.length === 0) return;
+
+  const origin = e.origin;
+  const pose = sky.pose;
+  if (
+    pose[0] !== origin[0] || pose[1] !== origin[1] || pose[2] !== origin[2] ||
+    pose[3] !== rotation.x || pose[4] !== rotation.y ||
+    pose[5] !== rotation.z || pose[6] !== rotation.w
+  ) {
+    R_MoveBrushSky(sky, origin, rotation);
+    pose[0] = origin[0];
+    pose[1] = origin[1];
+    pose[2] = origin[2];
+    pose[3] = rotation.x;
+    pose[4] = rotation.y;
+    pose[5] = rotation.z;
+    pose[6] = rotation.w;
+  }
+
+  // the viewer in the model's space, for the backface test
+  _brushSkyInverse.copy(rotation).invert();
+  _brushSkyVec.set(
+    r_refdef.vieworg[0] - origin[0],
+    r_refdef.vieworg[1] - origin[1],
+    r_refdef.vieworg[2] - origin[2],
+  ).applyQuaternion(_brushSkyInverse);
+
+  let chain: SkySurface | null = null;
+  for (let i = 0; i < sky.faces.length; i++) {
+    const { source, world } = sky.faces[i];
+    const plane = source.plane!; // Mod_LoadFaces sets every surface's plane
+    const dot = _brushSkyVec.x * plane.normal[0] +
+      _brushSkyVec.y * plane.normal[1] + _brushSkyVec.z * plane.normal[2] -
+      plane.dist;
+    if (
+      (source.flags & SURF_PLANEBACK) ?
+        dot < -BACKFACE_EPSILON :
+        dot > BACKFACE_EPSILON
+    ) {
+      world.texturechain = chain;
+      chain = world;
+    }
+  }
+
+  if (chain !== null) R_DrawSkyChain(chain);
 }
 
 // R_RecursiveWorldNode
@@ -2883,7 +3057,7 @@ function R_EnsureSkyMaterials(): void {
   }
 }
 
-function R_DrawSkyChain(s: RenderSurface): void {
+function R_DrawSkyChain(s: SkySurface): void {
   if (!worldGroup) return;
 
   R_EnsureSkyMaterials();
@@ -2901,7 +3075,7 @@ function R_DrawSkyChain(s: RenderSurface): void {
   GL_SetSolidSkySpeed(solidSpeed);
   GL_SetSkyOrigin(r_origin[0], r_origin[1], r_origin[2]);
 
-  for (let fa: RenderSurface | null = s; fa; fa = fa.texturechain) {
+  for (let fa: SkySurface | null = s; fa; fa = fa.texturechain) {
     if (!fa.polys) continue;
 
     const geometry = EmitSkyPolysQuake(fa, 0);
@@ -2932,7 +3106,7 @@ function R_DrawSkyChain(s: RenderSurface): void {
     alphaSpeed -= (alphaSpeed | 0) & ~127;
     GL_SetAlphaSkySpeed(alphaSpeed);
 
-    for (let fa: RenderSurface | null = s; fa; fa = fa.texturechain) {
+    for (let fa: SkySurface | null = s; fa; fa = fa.texturechain) {
       if (!fa.polys) continue;
 
       const geometry = EmitSkyPolysQuake(fa, 1);
