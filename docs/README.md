@@ -68,6 +68,10 @@ numbers quoted with them weren't rechecked, except where a doc says so.
   (frame time on `lq_e1m1`, `lqdm2` and `lqdm4`, both backends, both profiles;
   where the time goes; bench checksums; the harness's limits) and the raw data
   paths. A snapshot; Phase 6's steps are in `architecture-plan.md`.
+- `perf-memory-load-2026-12.md`: step 6.8's heap snapshot of `lq_e1m1` (what
+  holds the JS heap and the native memory), the load-phase timeline at 4× and
+  its `icaro:*` marks, the two fixes (alias vertices as typed arrays, a lazy nav
+  graph) with before/after numbers, and what is left.
 - `perf-world-batches-2026-12.md`: step 6.6a's prototype of fewer, larger world
   batches (texture arrays and a lightmap array) and its measurements on
   `lq_e1m1` and `lqdm4` (objects, draw calls, GPU and frame time, a pixel check

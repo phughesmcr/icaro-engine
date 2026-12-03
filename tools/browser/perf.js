@@ -462,6 +462,26 @@ async function runOne(context, profile, renderer, path) {
   for (const cmd of ["god", "notarget", "host_maxfps 0"]) {
     await page.evaluate((c) => globalThis.icaro.cmd(c), cmd);
   }
+  // The engine's User Timing marks (src/platform/perf_marks.ts): `startMs`
+  // is the milestone's time since navigation, `ms` a phase's duration. The
+  // page's last value of each name (a map change would add more).
+  const phases = await page.evaluate(() => {
+    const out = {};
+    for (const e of performance.getEntriesByType("mark")) {
+      if (e.name.startsWith("icaro:")) {
+        out[e.name.slice(6)] = { startMs: Math.round(e.startTime) };
+      }
+    }
+    for (const e of performance.getEntriesByType("measure")) {
+      if (e.name.startsWith("icaro:")) {
+        out[e.name.slice(6)] = {
+          startMs: Math.round(e.startTime),
+          ms: Math.round(e.duration),
+        };
+      }
+    }
+    return out;
+  });
   const heapAfterLoad = await heapAfterGc(cdp);
   // the passes run in the page and can't see this file's functions
   await page.evaluate(`globalThis.__perfCensus = ${census}`);
@@ -569,6 +589,7 @@ async function runOne(context, profile, renderer, path) {
       ms: loaded.ms,
       requests: load.requests,
       transferMB: round(load.bytes / 1048576, 1),
+      phases,
     },
     ...(process.env.PERF_STAMPS === "1" ?
       { frameMs: run.stamps.slice(1).map((t, i) => round(t - run.stamps[i])) } :
@@ -700,7 +721,9 @@ const report = {
       "memory",
     load: "navigation to 'map signed on and 30 frames drawn' (demo: an " +
       "attract demo playing and 120 frames drawn), under the profile's " +
-      "throttle; requests and bytes are the page's requestfinished events",
+      "throttle; requests and bytes are the page's requestfinished events; " +
+      "phases are the engine's User Timing entries (icaro:*) for the load, " +
+      "with startMs since navigation and ms the duration of a measure",
     census: "scene graph at the spawn point (spin) or the first frame " +
       "(demo); censusMean and censusPeak over the census pass, every " +
       `${CENSUS_EVERY} frames. visible* counts objects whose ancestors are ` +

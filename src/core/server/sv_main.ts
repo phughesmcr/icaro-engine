@@ -212,6 +212,7 @@ import {
 import { PR_ExecuteProgram } from "../pr_exec.ts";
 import { sv_altnoclip, SV_SetIdealPitch } from "./sv_user.ts";
 import { host_state, host_timing } from "../host_state.ts";
+import { Perf_Mark, Perf_Measure } from "../../platform/perf_marks.ts";
 import { qcvm } from "../progs_state.ts";
 import { com_args_state } from "../com_args_state.ts";
 import type { edict_t } from "../progs.ts";
@@ -2156,6 +2157,7 @@ function SV_CreateBaseline() {
 
 /** This is called at the start of each level */
 export function SV_SpawnServer(server: string): void {
+  Perf_Mark("sv-spawn-start");
   // let's not have any servers with no name
   if (hostname.string.length === 0) {
     Cvar_Set("hostname", "UNNAMED");
@@ -2202,6 +2204,7 @@ export function SV_SpawnServer(server: string): void {
   // load progs to get entity field count
   const progsData = COM_LoadFile("progs.dat");
   PR_LoadProgs(progsData);
+  Perf_Measure("sv-progs", "sv-spawn-start");
 
   // allocate server memory
   sv.max_edicts = Math.min(
@@ -2247,7 +2250,9 @@ export function SV_SpawnServer(server: string): void {
   sv.name = server;
   sv.modelname = "maps/" + server + ".bsp";
 
+  Perf_Mark("sv-bsp-start");
   sv.worldmodel = Mod_ForName(sv.modelname, false);
+  Perf_Measure("sv-bsp", "sv-bsp-start");
   if (!sv.worldmodel) {
     Con_Printf("Couldn't spawn server " + sv.modelname + "\n");
     sv.active = false;
@@ -2308,6 +2313,7 @@ export function SV_SpawnServer(server: string): void {
   if (sv.worldmodel && sv.worldmodel.entities) {
     ED_LoadFromFile(sv.worldmodel.entities);
   }
+  Perf_Measure("sv-entities", "sv-spawn-start");
 
   sv.active = true;
   svs.spawncount++; // QW/server/sv_init.c SV_SpawnServer
@@ -2325,6 +2331,7 @@ export function SV_SpawnServer(server: string): void {
 
   // create a baseline for more efficient communications
   SV_CreateBaseline();
+  Perf_Measure("sv-spawn", "sv-spawn-start");
 
   // johnfitz -- warn if signon buffer larger than standard server can handle
   // (Ironwail's Con_DWarning; the port has no Con_DWarning, so Con_DPrintf

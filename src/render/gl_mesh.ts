@@ -9,13 +9,8 @@ import type {
   RenderAliasHeader,
   RenderEntity,
 } from "./glquake.ts";
-import { aliashdr_t } from "../core/mod_types.ts";
-import type {
-  model_t,
-  mtriangle_t,
-  posevert_t,
-  stvert_t,
-} from "../core/mod_types.ts";
+import { aliashdr_t, POSEVERT_MISSING } from "../core/mod_types.ts";
+import type { model_t, mtriangle_t, stvert_t } from "../core/mod_types.ts";
 import { Con_DPrintf, Con_Printf } from "../core/common.ts";
 import { ENTSCALE_DECODE } from "../core/engine_defs.ts";
 import {
@@ -86,7 +81,7 @@ let stripcount = 0;
 let triangles: mtriangle_t[] = []; // mtriangle_t[]
 let stverts: stvert_t[] = []; // stvert_t[]
 let pheader: aliashdr_t = paliashdr; // aliashdr_t (same as paliashdr)
-let poseverts: posevert_t[][] = []; // trivertx_t[][]
+let poseverts: Uint8Array[] = []; // per pose: trivertx_t bytes
 
 // r_avertexnormals is imported from anorm_dots.js to avoid circular dependency
 
@@ -333,7 +328,7 @@ export function GL_MakeAliasModelDisplayLists(
   // Mod_LoadAliasModel sets these three when it builds display lists
   triangles = hdr.triangles!;
   stverts = hdr.stverts!;
-  poseverts = hdr.poseverts as posevert_t[][];
+  poseverts = hdr.poseverts as Uint8Array[];
 
   // Build command lists from scratch
   Con_Printf("meshing %s...\n", m.name);
@@ -346,17 +341,31 @@ export function GL_MakeAliasModelDisplayLists(
   paliashdr.commands = new Int32Array(numcommands);
   paliashdr.commands.set(commands.subarray(0, numcommands));
 
-  // Copy reordered pose vertices
-  const posedata: posevert_t[][] = [];
+  // Copy reordered pose vertices: four bytes each (x, y, z, normal index)
+  const posedata: Uint8Array[] = [];
   for (let i = 0; i < paliashdr.numposes; i++) {
-    const frameVerts: posevert_t[] = [];
+    const src = poseverts[i];
+    const frameVerts = new Uint8Array(numorder * 4);
     for (let j = 0; j < numorder; j++) {
-      frameVerts.push(poseverts[i][vertexorder[j]]);
+      const k = vertexorder[j] * 4;
+      const o = j * 4;
+      if (k >= 0 && k + 3 < src.length) {
+        frameVerts[o] = src[k];
+        frameVerts[o + 1] = src[k + 1];
+        frameVerts[o + 2] = src[k + 2];
+        // a file's own 255 (no normal table has it) would read as missing
+        frameVerts[o + 3] = src[k + 3] === POSEVERT_MISSING ? 0 : src[k + 3];
+      } else {
+        frameVerts[o + 3] = POSEVERT_MISSING;
+      }
     }
 
     posedata.push(frameVerts);
   }
   paliashdr.posedata = posedata;
+  poseverts = []; // the module keeps no model's vertexes alive
+  triangles = [];
+  stverts = [];
 
   GL_AliasCullSphere(paliashdr);
 }
@@ -378,12 +387,12 @@ function GL_AliasCullSphere(hdr: RenderAliasHeader): void {
 
   for (let i = 0; i < posedata.length; i++) {
     const verts = posedata[i];
-    for (let j = 0; j < verts.length; j++) {
+    for (let j = 0; j < verts.length; j += 4) {
       // GL_DrawAliasFrame places a missing vertex at the model origin
-      const vert = verts[j];
-      const x = vert != null ? vert.v[0] * scale[0] + origin[0] : 0;
-      const y = vert != null ? vert.v[1] * scale[1] + origin[1] : 0;
-      const z = vert != null ? vert.v[2] * scale[2] + origin[2] : 0;
+      const here = verts[j + 3] !== POSEVERT_MISSING;
+      const x = here ? verts[j] * scale[0] + origin[0] : 0;
+      const y = here ? verts[j + 1] * scale[1] + origin[1] : 0;
+      const z = here ? verts[j + 2] * scale[2] + origin[2] : 0;
       if (x < minx) minx = x;
       if (x > maxx) maxx = x;
       if (y < miny) miny = y;
@@ -407,11 +416,11 @@ function GL_AliasCullSphere(hdr: RenderAliasHeader): void {
 
   for (let i = 0; i < posedata.length; i++) {
     const verts = posedata[i];
-    for (let j = 0; j < verts.length; j++) {
-      const vert = verts[j];
-      const dx = (vert != null ? vert.v[0] * scale[0] + origin[0] : 0) - cx;
-      const dy = (vert != null ? vert.v[1] * scale[1] + origin[1] : 0) - cy;
-      const dz = (vert != null ? vert.v[2] * scale[2] + origin[2] : 0) - cz;
+    for (let j = 0; j < verts.length; j += 4) {
+      const here = verts[j + 3] !== POSEVERT_MISSING;
+      const dx = (here ? verts[j] * scale[0] + origin[0] : 0) - cx;
+      const dy = (here ? verts[j + 1] * scale[1] + origin[1] : 0) - cy;
+      const dz = (here ? verts[j + 2] * scale[2] + origin[2] : 0) - cz;
       const d = dx * dx + dy * dy + dz * dz;
       if (d > radiusSq) radiusSq = d;
     }
@@ -485,18 +494,20 @@ export function GL_DrawAliasFrame(
         _castIntBuf[0] = cmds[cmdIndex++];
         const t = _castFloatView[0];
 
-        const vert = verts[vertexCount - firstVertex + firstVertex];
-        if (vert) {
-          const x = vert.v[0] * paliashdr.scale[0] + paliashdr.scale_origin[0];
-          const y = vert.v[1] * paliashdr.scale[1] + paliashdr.scale_origin[1];
-          const z = vert.v[2] * paliashdr.scale[2] + paliashdr.scale_origin[2];
+        const vo = vertexCount * 4;
+        if (vo + 3 < verts.length && verts[vo + 3] !== POSEVERT_MISSING) {
+          const x = verts[vo] * paliashdr.scale[0] + paliashdr.scale_origin[0];
+          const y = verts[vo + 1] * paliashdr.scale[1] +
+            paliashdr.scale_origin[1];
+          const z = verts[vo + 2] * paliashdr.scale[2] +
+            paliashdr.scale_origin[2];
 
           positions.push(x, y, z);
           uvs.push(s, t);
-          lightnormalindices.push(vert.lightnormalindex);
+          lightnormalindices.push(verts[vo + 3]);
 
           // Look up pre-baked normal from MDL file's normal table
-          const normalIndex = vert.lightnormalindex;
+          const normalIndex = verts[vo + 3];
           const n = r_avertexnormals[normalIndex] || r_avertexnormals[0];
           normals.push(n[0], n[1], n[2]);
         } else {

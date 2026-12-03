@@ -20,8 +20,7 @@ function floatBits(f) {
 
 // Two poses of one 4-vertex strip (two triangles).
 function buildHeader() {
-  const pose = () =>
-    [0, 1, 2, 3].map((i) => ({ v: [i, i, i], lightnormalindex: 0 }));
+  const pose = () => Uint8Array.from([0, 1, 2, 3].flatMap((i) => [i, i, i, 0]));
   const commands = [4];
   for (let i = 0; i < 4; i++) commands.push(floatBits(i / 4), floatBits(0));
   commands.push(0);

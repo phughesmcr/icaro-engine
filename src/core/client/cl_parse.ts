@@ -289,6 +289,7 @@ import {
 import { host_state, host_timing } from "../host_state.ts";
 import { com_args_state } from "../com_args_state.ts";
 import { msg_state } from "../msg_state.ts";
+import { Perf_Mark, Perf_Measure } from "../../platform/perf_marks.ts";
 
 export const svc_strings = [
   "svc_bad",
@@ -717,16 +718,21 @@ export function CL_ParseServerInfo() {
     Host_EndGame("fetching " + model_precache[1] + "\n");
   }
 
+  Perf_Mark("map-models-start");
   for (i = 1; i < nummodels; i++) {
     cl.model_precache[i] = Mod_ForName(model_precache[i], false);
     if (cl.model_precache[i] === null) {
       Host_Error("Model " + model_precache[i] + " not found"); // QS: was Con_Printf + return
     }
 
+    // the world is model 1: its BSP load apart from the other models'
+    if (i === 1) Perf_Measure("map-bsp", "map-models-start");
     CL_KeepaliveMessage();
   }
+  Perf_Measure("map-models", "map-models-start");
 
   // S_BeginPrecaching();
+  Perf_Mark("map-sounds-start");
   Con_DPrintf("Sound precache list:\n");
   for (i = 1; i < numsounds; i++) {
     cl.sound_precache[i] = S_PrecacheSound(sound_precache[i]);
@@ -734,6 +740,7 @@ export function CL_ParseServerInfo() {
     CL_KeepaliveMessage();
   }
   // S_EndPrecaching();
+  Perf_Measure("map-sounds", "map-sounds-start");
 
   // local state
   cl_entities[0].model = cl.worldmodel = cl.model_precache[1];
@@ -743,7 +750,9 @@ export function CL_ParseServerInfo() {
   // frame carries the map's fog (#346).
   Fog_NewMap(cl.worldmodel);
   if (cl_state.cl_renderer !== null) {
+    Perf_Mark("map-newmap-start");
     cl_state.cl_renderer.session.newMap(cl_world);
+    Perf_Measure("map-newmap", "map-newmap-start");
     // web-only: compile the level's shaders behind the plaque
     Fog_FillFrame();
     cl_state.cl_renderer.session.warmup(cl_frame);

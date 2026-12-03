@@ -489,7 +489,11 @@ Deno.test("alias models past GLQuake's triangle and command buffers mesh whole",
     3,
     "last strip or fan length",
   );
-  assertEqual(hdr.posedata[0].length, numtris * 3, "reordered vertexes");
+  assertEqual(
+    hdr.posedata[0].length,
+    numtris * 3 * 4,
+    "reordered vertexes (four bytes each)",
+  );
 });
 
 Deno.test("alias model triangle and frame counts are bounds checked", () => {
@@ -525,12 +529,17 @@ Deno.test("alias cull sphere holds every pose, not just the first", () => {
   const r = hdr._cullRadius;
 
   for (let p = 0; p < hdr.posedata.length; p++) {
-    for (const vert of hdr.posedata[p]) {
-      const dx = vert.v[0] - c[0];
-      const dy = vert.v[1] - c[1];
-      const dz = vert.v[2] - c[2];
+    const verts = hdr.posedata[p];
+    for (let j = 0; j < verts.length; j += 4) {
+      const dx = verts[j] - c[0];
+      const dy = verts[j + 1] - c[1];
+      const dz = verts[j + 2] - c[2];
       if (Math.sqrt(dx * dx + dy * dy + dz * dz) > r + 1e-6) {
-        throw new Error(`pose ${p} vertex ${vert.v} outside the cull sphere`);
+        throw new Error(
+          `pose ${p} vertex ${
+            verts.subarray(j, j + 3)
+          } outside the cull sphere`,
+        );
       }
     }
   }

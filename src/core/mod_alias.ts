@@ -514,31 +514,29 @@ export function Mod_LoadAliasModel(mod: model_t, buffer: ArrayBuffer): void {
   // the decoded vertices or the display lists (posedata, commands and the
   // cull sphere are renderer data), so it skips building them
   if (Mod_HasUploader() === true) {
-    // Decode poseverts from raw {buffer, offset} into arrays of trivertx_t objects
-    // so that GL_MakeAliasModelDisplayLists can index them
-    const decodedPoseverts = [];
+    // One view of the trivertx_t bytes (v[3], lightnormalindex) of each pose,
+    // for GL_MakeAliasModelDisplayLists to index
+    const poseviews: Uint8Array[] = [];
     for (let i = 0; i < pheader.numposes; i++) {
       const pv = poseverts[i];
-      const verts = [];
-      const data = new Uint8Array(pv.buffer);
-      for (let j = 0; j < pheader.numverts; j++) {
-        const off = pv.offset + j * 4; // trivertx_t = 4 bytes: v[3] + lightnormalindex
-        verts.push({
-          v: [data[off], data[off + 1], data[off + 2]],
-          lightnormalindex: data[off + 3],
-        });
-      }
-
-      decodedPoseverts.push(verts);
+      poseviews.push(
+        new Uint8Array(pv.buffer, pv.offset, pheader.numverts * 4),
+      );
     }
 
     // Wire up data needed by GL_MakeAliasModelDisplayLists
     pheader.triangles = triangles;
     pheader.stverts = stverts;
-    pheader.poseverts = decodedPoseverts;
+    pheader.poseverts = poseviews;
 
     // build the draw lists
     Mod_MakeAliasModelDisplayListsHook(mod, pheader);
+
+    // Meshing is the only reader of these, and the views would keep the
+    // model file's bytes alive
+    delete pheader.triangles;
+    delete pheader.stverts;
+    pheader.poseverts = 0;
   }
 
   // move the complete, relocatable alias model to the cache
