@@ -1,12 +1,11 @@
 name: Runtime checks
 
-# The browser smoke test and the game-room image check. They take minutes and
-# can't be affected by a pull request that only touches docs, Markdown or
-# Claude Code's project files, so the scope job skips them for one. They are
-# skipped as jobs, not with a workflow-level paths filter: dev requires these
-# checks, and a skipped job counts as passed where a skipped workflow would
-# leave them pending. dev also requires scope, so if it fails, nothing merges.
-# ci.yml runs on every change.
+# The browser smoke test and the game-room image check. They take minutes, so
+# the scope job runs each only when a pull request changes a file that can
+# affect it (the path lists below). They are skipped as jobs, not with a
+# workflow-level paths filter: dev requires these checks, and a skipped job
+# counts as passed where a skipped workflow would leave them pending. dev also
+# requires scope, so if it fails, nothing merges. ci.yml runs on every change.
 on:
   pull_request:
     branches: [dev, main]
@@ -22,13 +21,17 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Pushes always run everything. A pull request is docs-only when every file
-  # it changes is under docs/ or .claude/, or is Markdown.
+  # Pushes always run everything. A pull request runs browser-smoke when it
+  # changes a file the browser build, the dev server or the smoke test reads,
+  # and container-image when it changes a file the image copies or its check
+  # reads (server/Dockerfile's COPY lines, .dockerignore). Both run when this
+  # workflow changes.
   scope:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      docs_only: ${{ steps.files.outputs.docs_only }}
+      smoke: ${{ steps.files.outputs.smoke }}
+      image: ${{ steps.files.outputs.image }}
     steps:
       - name: Changed files
         id: files
@@ -37,15 +40,25 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
         run: |
           if [ -z "$PR" ]; then
-            echo "docs_only=false" >> "$GITHUB_OUTPUT"
+            echo "smoke=true" >> "$GITHUB_OUTPUT"
+            echo "image=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --jq '.[].filename')
-          if [ -n "$files" ] && ! printf '%s\n' "$files" | grep -q -v -E '^(docs/|\.claude/)|\.md$'; then
-            echo "Only docs, Markdown or .claude/ changed: skipping the runtime checks."
-            echo "docs_only=true" >> "$GITHUB_OUTPUT"
+          own='^(\.github/workflows/runtime\.yml|\.tool-versions|deno\.json|deno\.lock)$'
+          smoke='^(src/|static/|base/|tools/base/|tools/browser/|main\.js$|index\.html$|sw\.js$|manifest\.webmanifest$|vite\.config\.ts$|package(-lock)?\.json$|server/(data_dir|game_data)\.js$|tools/fetch_data\.js$)'
+          image='^(src/|server/|\.dockerignore$|tools/check_container_image\.sh$|tools/fetch_data\.js$)'
+          if printf '%s\n' "$files" | grep -q -E "$own|$smoke"; then
+            echo "smoke=true" >> "$GITHUB_OUTPUT"
           else
-            echo "docs_only=false" >> "$GITHUB_OUTPUT"
+            echo "No file the browser reads changed: skipping browser-smoke."
+            echo "smoke=false" >> "$GITHUB_OUTPUT"
+          fi
+          if printf '%s\n' "$files" | grep -q -E "$own|$image"; then
+            echo "image=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "No file the image holds changed: skipping container-image."
+            echo "image=false" >> "$GITHUB_OUTPUT"
           fi
 
   # Browser smoke test (tools/browser/smoke.js): headless Chromium from
@@ -55,7 +68,7 @@ jobs:
   # SwiftShader (SWIFTSHADER=1 in tools/browser/lib.js).
   browser-smoke:
     needs: scope
-    if: needs.scope.outputs.docs_only != 'true'
+    if: needs.scope.outputs.smoke == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -119,7 +132,7 @@ jobs:
   # preinstalled on the runner. Nothing is pushed.
   container-image:
     needs: scope
-    if: needs.scope.outputs.docs_only != 'true'
+    if: needs.scope.outputs.image == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
