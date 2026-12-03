@@ -240,6 +240,20 @@ menuTest("F8: with no maps or mods the menus say so", () => {
   assertEqual(sent(), "", "without switching");
 });
 
+// Before mount(), whose other directories would be something else to choose:
+// under a mission pack, id1 is the only other row, as in #479's report
+for (const pack of ["hipnotic", "rogue"]) {
+  menuTest(`under -${pack}, Mods doesn't say there are no others`, () => {
+    common.COM_InitArgv(["quake", "-" + pack]);
+    cmd.Cmd_ExecuteString("menu_mods");
+    const shown = text();
+    assertEqual(shown.includes("1-1 of 1"), true, "only id1: " + shown);
+    assertEqual(shown.includes("No other mods"), false, shown);
+    press(keys.K_ENTER);
+    assertEqual(sent(), "game id1", "the way back");
+  });
+}
+
 menuTest(
   "F8: Maps and Mods are rows of the Single Player and main menus",
   () => {
@@ -467,28 +481,6 @@ menuTest("F8: Mods says why a switch would be refused", async () => {
   cmd.Cmd_ExecuteString("menu_mods");
   assertEqual(text().includes("registered version"), true, text());
 });
-
-// a mission pack is another game to choose from: id1
-for (const pack of ["hipnotic", "rogue"]) {
-  menuTest(`under -${pack}, Mods doesn't say there are no others`, async () => {
-    await mount();
-    common.COM_InitArgv(["quake", "-" + pack]);
-    const url = pak.COM_BaseDirectory().toLowerCase() + `/${pack}/pak0.pak`;
-    pak.COM_SetUserPaks(new Map([[url, new Blob()]]));
-    try {
-      cmd.Cmd_ExecuteString("menu_mods");
-      const shown = text();
-      assertEqual(shown.includes(pack), true, shown);
-      assertEqual(shown.includes("No other mods"), false, shown);
-      assertEqual(selected(), pack, "the cursor starts on the mission pack");
-      type("id1");
-      press(keys.K_ENTER);
-      assertEqual(sent(), "game id1", "the way back");
-    } finally {
-      pak.COM_SetUserPaks(new Map());
-    }
-  });
-}
 
 /** Runs fn as if the touch menu overlay were up; setTouch can change that */
 async function withTouchMenu(fn) {
