@@ -2363,7 +2363,6 @@ export function DrawTextureChains(): void {
   }
 
   const worldmodel = cl_ref.worldmodel;
-  const skytexturenum = r_state.skytexturenum;
   const mirrortexturenum = r_state.mirrortexturenum;
   for (let i = 0; i < worldmodel.numtextures; i++) {
     const t = worldmodel.textures![i]; // set when numtextures > 0
@@ -2372,7 +2371,12 @@ export function DrawTextureChains(): void {
     let s = t.texturechain;
     if (!s) continue;
 
-    if (i === skytexturenum) {
+    // QuakeSpasm Sky_ProcessTextureChains: every sky texture's chain, not
+    // only skytexturenum's (id's other sky chains reach EmitBothSkyLayers
+    // through R_RenderBrushPoly, which here skips them). All sample the one
+    // cloud pair, the last sky texture loaded (Sky_LoadTexture); Ironwail
+    // keeps a pair per texture.
+    if (s.flags & SURF_DRAWSKY) {
       R_DrawSkyChain(s);
     } else if (
       i === mirrortexturenum &&
