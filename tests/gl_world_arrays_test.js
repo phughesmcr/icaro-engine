@@ -219,3 +219,126 @@ Deno.test("R_MergeWorldBatchGroups merges textures, splits far-apart regions, an
   );
   arrays.WorldArrays_Reset();
 });
+
+// The lightmap array's uploads (R_UploadLightmapRect) on a built world.
+const gl_model = await import("../src/core/gl_model.ts");
+const { cl } = await import("../src/core/client/client.ts");
+const { COM_AddPack } = await import("../src/core/pak.ts");
+const { writeMap, smallMap } = await import("./synthetic_bsp.js");
+const { r_state } = await import("../src/render/r_state.ts");
+
+let mapSerial = 0;
+
+function litWorld() {
+  const map = smallMap();
+  map.lighting = new Uint8Array(128).fill(100);
+  map.textures = [{ name: "brick", flags: 0, offset: [0, 0] }];
+  map.faces[0].lightofs = 0;
+  const name = "maps/__world_arrays_" + (mapSerial++) + ".bsp";
+  const bytes = writeMap(false, map);
+  COM_AddPack({
+    files: [{ name, filepos: 0, filelen: bytes.length }],
+    data: bytes.buffer,
+  });
+  return gl_model.Mod_ForName(name, true);
+}
+
+function withWorld(fn) {
+  const oldWorldmodel = cl.worldmodel;
+  const oldModels = cl.model_precache.slice();
+  const oldFrame = r_state.r_framecount;
+  const mod = litWorld();
+  try {
+    cl.worldmodel = mod;
+    cl.model_precache.fill(null);
+    cl.model_precache[1] = mod;
+    gl_rsurf.GL_BuildLightmaps();
+    fn(mod);
+  } finally {
+    cl.worldmodel = oldWorldmodel;
+    for (let i = 0; i < oldModels.length; i++) {
+      cl.model_precache[i] = oldModels[i];
+    }
+    r_state.r_framecount = oldFrame;
+  }
+}
+
+Deno.test("the lightmap array shares the blocks' data and WebGL2 sends it rows", () => {
+  withWorld(() => {
+    const arr = gl_rsurf.R_LightmapArray();
+    if (arr === null) throw new Error("a lit world has a lightmap array");
+    const block = gl_rsurf.lightmapTextures[0];
+    assertEqual(
+      block.image.data.buffer,
+      arr.image.data.buffer,
+      "one buffer for the array and the block",
+    );
+    const versionBefore = block.version;
+    const calls = [];
+    const r = {
+      backend: {
+        isWebGLBackend: true,
+        copyTextureToTexture(_src, dst, region, position) {
+          calls.push({
+            dst,
+            minY: region.min.y,
+            maxY: region.max.y,
+            z: position.z,
+          });
+        },
+      },
+      initTexture() {},
+    };
+    gl_rsurf.R_UploadLightmapRect(0, { l: 0, t: 4, w: 1, h: 2 }, r);
+    assertEqual(calls.length, 1, "the array's layer is sent once");
+    assertEqual(calls[0].dst, arr, "to the array");
+    assertEqual(calls[0].z, 0, "layer 0");
+    assertEqual(calls[0].minY, 4, "from row 4");
+    assertEqual(calls[0].maxY, 6, "to row 6");
+    assertEqual(
+      block.version,
+      versionBefore,
+      "the block texture is not re-sent",
+    );
+  });
+});
+
+Deno.test("WebGPU: the first array upload carries no layer update, later ones do", () => {
+  withWorld(() => {
+    const arr = gl_rsurf.R_LightmapArray();
+    const inits = [];
+    const r = {
+      backend: { isWebGPUBackend: true },
+      initTexture(t) {
+        inits.push(t);
+      },
+    };
+    gl_rsurf.R_UploadLightmapRect(0, { l: 0, t: 4, w: 1, h: 2 }, r);
+    assertEqual(inits[0], arr, "the first upload initialises the array");
+    assertEqual(arr.layerUpdates.size, 0, "with no layer update");
+    gl_rsurf.R_UploadLightmapRect(0, { l: 0, t: 4, w: 1, h: 2 }, r);
+    assertEqual(arr.layerUpdates.has(0), true, "the next one updates layer 0");
+
+    gl_rsurf.R_LightmapsContextRestored();
+    arr.clearLayerUpdates();
+    gl_rsurf.R_UploadLightmapRect(0, { l: 0, t: 4, w: 1, h: 2 }, r);
+    assertEqual(
+      arr.layerUpdates.size,
+      0,
+      "after a context restore the array is sent whole again",
+    );
+  });
+});
+
+Deno.test("the block texture is uploaded only when something else samples it", () => {
+  withWorld(() => {
+    const block = gl_rsurf.lightmapTextures[0];
+    const r = {
+      backend: { isWebGPUBackend: true },
+      initTexture() {},
+    };
+    const before = block.version;
+    gl_rsurf.R_UploadLightmapRect(0, { l: 0, t: 4, w: 1, h: 2 }, r);
+    assertEqual(block.version, before, "the array alone shows the block");
+  });
+});

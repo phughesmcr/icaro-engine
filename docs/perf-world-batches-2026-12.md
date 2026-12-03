@@ -337,16 +337,41 @@ read 5.6 base and 6.4 new, the opposite sign; the rounds above are the better
 measure, and this machine's noise between runs is about 1 ms (6.6a's base and
 base2 differed by 0.8 ms of GPU time).
 
-Fidelity, base against branch, 960x540 screenshots at a frozen clock on both
-backends and `lq_e1m1`, `lqdm4`, `start`: yaws, `r_lightmap`, `r_fullbright`,
-`gl_overbright 0`, fog, a dynamic light, `gl_texturemode` changes, an animated
-texture at three clock values, and underwater (with `realtime` frozen). Every
-view is identical except WebGPU `lq_e1m1` at one yaw, where 0.2% of the pixels
-differ by 1 or 2 levels (and 21 pixels by up to 84 with nearest filtering, a
-texel flip), and `start`, which differs from itself by about as much between two
-runs of the base. Context loss is not shown by this harness: base and branch end
-in the same state after it. Not checked pixel for pixel: mirrors, a separate
-`.lit` file, `gl_picmip`.
+Fidelity, base against branch, 960x540 screenshots at a frozen clock (`cl.time`
+and `host_timing.realtime` fixed, so water warp and animation hold still), on
+`lq_e1m1`, `lqdm4` and `start`, 18 views each on WebGL2 and WebGPU: yaws,
+`r_lightmap`, `r_fullbright`, `gl_overbright 0`, fog, a dynamic light,
+`gl_texturemode` nearest and linear, an animated texture at three clock values,
+underwater, and `gl_picmip 2` both live and after a `map` reload.
+
+- **WebGL2:** byte-identical on every view of `lqdm4` and `start`, and of
+  `lq_e1m1` except the `r_lightmap` view, where one pixel differs by 4 levels.
+  `gl_picmip` is identical live and after reload on all three maps.
+- **WebGPU, `lq_e1m1`:** about 0.2% of the pixels differ by 1 or 2 levels in the
+  yaw-60 views (the animation, texture-mode, fullbright, dynamic-light and
+  context-loss views share it; `r_lightmap` 0.007% with one pixel at 4,
+  `gl_overbright 0` 0.001%). Under `nearest`, 21 pixels differ by up to 84 at
+  texel edges: a sample landing on the other side of a texel boundary, which I
+  did not trace further. `gl_picmip` differs in 0.046% of pixels by 1 level live
+  and not at all after reload. Rounding in the array sample path is the likely
+  cause; nothing visible.
+- **WebGPU, `start`:** up to 0.12% of pixels differ, by up to 58 levels around
+  the dynamic light, 32 in `r_lightmap`, and 25 or fewer elsewhere, in small
+  boxes. This map differs from itself by about as much between two runs of the
+  base (light and particle timing the freeze doesn't cover), so I did not chase
+  it.
+- **Animation:** `lq_e1m1` has 10 animation slots on 182 surfaces (`lq_e3m1`: 11
+  slots, 24 surfaces; `lq_e1m3` and `lq_e2m2`: 1 each; `lqdm4`, `lq_e1m2`,
+  `lqdm1` none), and the three clock views of it match base to the same 0.2% on
+  WebGPU and exactly on WebGL2, with the three frames different from each other.
+- **Context loss:** this harness cannot show recovery: base and branch both end
+  in the same dead state after `WEBGL_lose_context` restore.
+  `R_LightmapsContextRestored` is covered by a unit test only (re-sent whole,
+  `needsUpdate`, first-upload rule re-armed).
+- **Not checked pixel for pixel:** mirrors (no mirror was in the views; the path
+  is the shared `R_RegisterWorldInstance`, which records the mirror's batch and
+  instance id for merged and fallback batches alike, and `gl_rmirror_test.js`
+  passes), a separate `.lit` file, and the `gl_warmup` first-frame hitch.
 
 `build_bench` hashes changed by design (the batches, their names and the
 attributes): `start` `cb73a64` → `7a87e26f`, `lq_e1m1` `fb0f7a3a` → `65232658`,

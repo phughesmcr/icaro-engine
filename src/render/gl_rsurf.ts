@@ -3490,7 +3490,7 @@ function R_WorldArrayFrame(base: texture_t): QuakeTexture | null {
  * The lightmap array over the blocks' shared data, made on first use for the
  * map (null without lightmaps).
  */
-function R_LightmapArray(): THREE.DataArrayTexture | null {
+export function R_LightmapArray(): THREE.DataArrayTexture | null {
   if (_lightmapArray !== null) return _lightmapArray;
   if (_lightmapShared === null || r_state.lightmap_count <= 0) return null;
   const arr = new THREE.DataArrayTexture(
