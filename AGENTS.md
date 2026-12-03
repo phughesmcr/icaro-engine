@@ -52,7 +52,10 @@ QuakeWorld-style client prediction.
   otherwise). The art is generated: `base/fonts/small.glyphs` holds Icaro's own
   8x8 glyphs as `#`/`.` text bitmaps (`tools/base/glyphs.js`), and
   `tools/base/gfx.js` builds `gfx.wad` (with the HUD lumps) and the loose
-  `gfx/*.lmp` pics (conback, menus, screens, help pages) from them. Its
+  `gfx/*.lmp` pics (conback, menus, screens, help pages) from them. The maps are
+  JSON descriptions in `base/maps/` that `tools/base/room.js` builds into closed
+  BSP29 rooms through `tools/base/synthetic_bsp.js` (the lump writer that
+  `tests/{bsp2,bspx,lit,lit_water,external_textures}_test.js` also use). Its
   generators use only `+ - * /`, comparisons and integer hashing (no `sin`,
   `pow`, `sqrt`; see `raster.js`), so the pinned hash holds on every platform.
 - `tools/`: offline helpers and `tools/bench/` headless Deno benchmarks (only
@@ -84,9 +87,10 @@ QuakeWorld-style client prediction.
   `<data folder>/icaro/id1/pak0.pak` (no network; same bytes every time; prints
   its size and SHA-256).
 - `deno task base-render <folder>`: renders the base's `conchars`, `conback`,
-  menu, HUD and help pictures to PNG sheets in `<folder>` through its palette,
-  to look at, and its sounds to `.wav` files (`misc_menu1.wav`, ...) to play
-  with `afplay`. Never commit them.
+  menu, HUD and help pictures and its maps' textures (`maptex.png`) to PNG
+  sheets in `<folder>` through its palette, with a top-down sketch of each map
+  (`map-<name>.png`), to look at, and its sounds to `.wav` files
+  (`misc_menu1.wav`, ...) to play with `afplay`. Never commit them.
 - `deno task serve`: Vite dev server on `http://127.0.0.1:8137/` (supports HTTP
   Range; run `npm ci` once first). `deno task dev` is the same on Vite's own
   port, `5173`. `.claude/launch.json` defines `static` (Vite on `8137`, or a
