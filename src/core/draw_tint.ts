@@ -69,7 +69,7 @@ export function DrawTint_Invalidate() {
   _epoch++;
 }
 
-/** Forgets every copy. The slots keep their canvases for the next ones. */
+/** Forgets every copy. The slots keep their canvases, to be given out again. */
 export function DrawTint_Clear() {
   _bySource.clear();
   for (const slot of _slots) {
@@ -101,7 +101,7 @@ function _paint(slot: tint_slot_t, source: HTMLCanvasElement) {
   slot.epoch = _epoch;
 }
 
-/** A free slot, a new one, or the least recently drawn one */
+/** A new slot, or once there are TINT_SLOTS the least recently drawn one */
 function _takeSlot(): tint_slot_t {
   if (_slots.length < TINT_SLOTS) {
     const slot: tint_slot_t = {
