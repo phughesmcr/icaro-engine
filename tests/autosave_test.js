@@ -598,6 +598,16 @@ async function die(command = "restart") {
   await headless_wait_signon();
 }
 
+async function withAutoload(value, fn) {
+  const saved = Cvar_FindVar("sv_autoload").string;
+  Cvar_SetValue("sv_autoload", value);
+  try {
+    await fn();
+  } finally {
+    Cvar_SetValue("sv_autoload", Number(saved));
+  }
+}
+
 function expectShells(n, what) {
   assert(
     player().ammo_shells === n,
@@ -606,30 +616,31 @@ function expectShells(n, what) {
 }
 
 Deno.test("sv_autoload: death loads the last autosave, save or load", async () => {
-  Cvar_SetValue("sv_autoload", 2);
-  await newGame();
-  calm(30);
-  mark(61);
-  assert(checkSaves() === true, "no autosave");
-  mark(3);
-  await die();
-  expectShells(61, "after the autosave");
-  assert(player().health === 100, "still dead");
-  assert(sv.time - sv.autosave.time < 1, "autosave time after a load");
+  await withAutoload(2, async () => {
+    await newGame();
+    calm(30);
+    mark(61);
+    assert(checkSaves() === true, "no autosave");
+    mark(3);
+    await die();
+    expectShells(61, "after the autosave");
+    assert(player().health === 100, "still dead");
+    assert(sv.time - sv.autosave.time < 1, "autosave time after a load");
 
-  mark(62);
-  cbufRun("save s0");
-  mark(3);
-  await die();
-  expectShells(62, "after a manual save");
+    mark(62);
+    cbufRun("save s0");
+    mark(3);
+    await die();
+    expectShells(62, "after a manual save");
 
-  mark(63);
-  cbufRun("save s1");
-  cbufRun("load s0");
-  await headless_wait_signon();
-  mark(3);
-  await die();
-  expectShells(62, "after a load");
+    mark(63);
+    cbufRun("save s1");
+    cbufRun("load s0");
+    await headless_wait_signon();
+    mark(3);
+    await die();
+    expectShells(62, "after a load");
+  });
 });
 
 Deno.test("sv_autoload: 0 never, 2 when dead, 3 always", async () => {
@@ -638,17 +649,14 @@ Deno.test("sv_autoload: 0 never, 2 when dead, 3 always", async () => {
     mark(61);
     cbufRun("save s0");
     mark(3);
-    Cvar_SetValue("sv_autoload", value);
-    try {
+    await withAutoload(value, async () => {
       if (alive) {
         cbufRun("restart");
         await headless_wait_signon();
       } else {
         await die();
       }
-    } finally {
-      Cvar_SetValue("sv_autoload", 2);
-    }
+    });
     expectShells(
       loads ? 61 : 25,
       "sv_autoload " + value + (alive ? " alive" : " dead"),
@@ -662,8 +670,7 @@ Deno.test("sv_autoload: 0 never, 2 when dead, 3 always", async () => {
 });
 
 Deno.test("sv_autoload: 1 asks, and no restarts the level", async () => {
-  Cvar_SetValue("sv_autoload", 1);
-  try {
+  await withAutoload(1, async () => {
     for (const [key, shells] of [["y", 61], ["n", 25]]) {
       await newGame();
       mark(61);
@@ -684,54 +691,117 @@ Deno.test("sv_autoload: 1 asks, and no restarts the level", async () => {
       expectShells(shells, "answer " + key);
       if (key === "n") assert(sv.lastsave === "", "lastsave kept");
     }
+  });
+});
+
+Deno.test("sv_autoload: 1, an answer after the game moved on does nothing", async () => {
+  await withAutoload(1, async () => {
+    await newGame();
+    cbufRun("save s0");
+    player().health = 0;
+    cbufRun("restart");
+    assert(Key_ModalActive() === true, "no prompt");
+    cbufRun("map " + GD_MAPS.level);
+    await headless_wait_signon();
+    mark(7);
+    Key_Event("n".charCodeAt(0), true);
+    Key_Event("n".charCodeAt(0), false);
+    cbufRun("");
+    await headless_wait_signon();
+    expectShells(7, "the old prompt restarted the new game");
+  });
+});
+
+Deno.test("sv_autosave: a full storage gives up the autosave for another save", async () => {
+  await newGame();
+  const setItem = localStorage.setItem;
+  // full for as long as an autosave/ save is there
+  const fill = () => {
+    localStorage.setItem = (key, value) => {
+      if (
+        Storage_ListSettingKeys().some((k) => k.startsWith(AUTOSAVE_PREFIX))
+      ) {
+        if (key !== LEVEL_KEY) {
+          throw new DOMException("full", "QuotaExceededError");
+        }
+      }
+      setItem.call(localStorage, key, value);
+    };
+  };
+  try {
+    for (const key of ["quake_save_s0", SLOT_KEY]) {
+      localStorage.removeItem(key);
+      calm(30);
+      assert(checkSaves() === true, "no autosave");
+      fill();
+      if (key === SLOT_KEY) {
+        assert(Host_AutoSave() === true, "hidden-tab save failed");
+        assert(sv.lastsave === "autosave", "lastsave " + sv.lastsave);
+      } else {
+        cbufRun("save s0");
+        assert(sv.lastsave === "s0", "lastsave " + sv.lastsave);
+      }
+      localStorage.setItem = setItem;
+      assert(localStorage.getItem(key) !== null, key + " not written");
+      assert(localStorage.getItem(LEVEL_KEY) === null, "autosave kept");
+    }
+
+    // and an autosave takes the room of another map's
+    localStorage.setItem(AUTOSAVE_PREFIX + "other", "old");
+    fill();
+    calm(60);
+    assert(checkSaves() === true, "no autosave in a full storage");
   } finally {
-    Cvar_SetValue("sv_autoload", 2);
+    localStorage.setItem = setItem;
+    Host_AutosaveVisible();
   }
 });
 
 Deno.test("sv_autoload: no save, or a lost one, restarts the level", async () => {
-  Cvar_SetValue("sv_autoload", 2);
-  await newGame();
-  assert(sv.lastsave === "", "lastsave after map");
-  mark(3);
-  await die();
-  expectShells(25, "no save");
+  await withAutoload(2, async () => {
+    await newGame();
+    assert(sv.lastsave === "", "lastsave after map");
+    mark(3);
+    await die();
+    expectShells(25, "no save");
 
-  cbufRun("save s0");
-  localStorage.removeItem("quake_save_s0");
-  mark(3);
-  await die();
-  expectShells(25, "lost save");
+    cbufRun("save s0");
+    localStorage.removeItem("quake_save_s0");
+    mark(3);
+    await die();
+    expectShells(25, "lost save");
 
-  cbufRun("save s0");
-  localStorage.setItem("quake_save_s0", "4\nold version\n");
-  mark(3);
-  await die();
-  expectShells(25, "wrong version");
+    cbufRun("save s0");
+    localStorage.setItem("quake_save_s0", "4\nold version\n");
+    mark(3);
+    await die();
+    expectShells(25, "wrong version");
+  });
 });
 
 Deno.test("sv_autoload: changelevel to the same map loads, another map forgets", async () => {
-  Cvar_SetValue("sv_autoload", 2);
-  await newGame();
-  mark(61);
-  cbufRun("save s0");
-  mark(3);
-  await die("changelevel " + GD_MAPS.level);
-  expectShells(61, "same map");
+  await withAutoload(2, async () => {
+    await newGame();
+    mark(61);
+    cbufRun("save s0");
+    mark(3);
+    await die("changelevel " + GD_MAPS.level);
+    expectShells(61, "same map");
 
-  sv.autosave.time = 5000;
-  cbufRun("map " + GD_MAPS.level);
-  await headless_wait_signon();
-  assert(sv.lastsave === "" && sv.autosave.time === 0, "state kept over map");
+    sv.autosave.time = 5000;
+    cbufRun("map " + GD_MAPS.level);
+    await headless_wait_signon();
+    assert(sv.lastsave === "" && sv.autosave.time === 0, "state kept over map");
 
-  cbufRun("save s0");
-  cbufRun("changelevel start");
-  for (let i = 0; i < 200 && sv.name !== "start"; i++) {
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    headless_frame();
-  }
-  await headless_wait_signon();
-  assert(sv.name === "start", "no changelevel: " + sv.name);
-  assert(sv.lastsave === "", "lastsave kept over changelevel");
-  removeSaves();
+    cbufRun("save s0");
+    cbufRun("changelevel start");
+    for (let i = 0; i < 200 && sv.name !== "start"; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      headless_frame();
+    }
+    await headless_wait_signon();
+    assert(sv.name === "start", "no changelevel: " + sv.name);
+    assert(sv.lastsave === "", "lastsave kept over changelevel");
+    removeSaves();
+  });
 });

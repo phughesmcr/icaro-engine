@@ -1469,15 +1469,7 @@ function Host_Savegame_f() {
 
   print("Saving game to %s...\n", name);
 
-  let stored = Host_WriteSave(name);
-  // Deviation: browser storage holds a few MB and a save is 100-400 KB, so
-  // only one autosave/ save is kept, where Ironwail keeps one per map
-  if (autosave && stored === false) {
-    Host_PruneAutosaves(name);
-    stored = Host_WriteSave(name);
-  }
-
-  if (stored === false) {
+  if (Host_StoreSave(name) === false) {
     Con_Printf("ERROR: couldn't save (localStorage full?).\n");
     return;
   }
@@ -1489,6 +1481,18 @@ function Host_Savegame_f() {
   if (notify) Host_RequestPersistentStorage();
 }
 
+/**
+ * Host_WriteSave, making room if storage is full: an autosave/ save (but
+ * name's own) gives way to any other save
+ */
+function Host_StoreSave(name: string): boolean {
+  if (Host_WriteSave(name)) return true;
+  Host_PruneAutosaves(name);
+  return Host_WriteSave(name);
+}
+
+// Deviation: browser storage holds a few MB and a save is 100-400 KB, so only
+// one autosave/ save is kept, where Ironwail keeps one per map
 /** Removes every autosave/ save but keep's (not the "autosave" slot) */
 function Host_PruneAutosaves(keep: string): void {
   const prefix = SAVE_STORAGE_PREFIX + AUTOSAVE_DIR;
@@ -1608,8 +1612,13 @@ export function Host_AutoSave() {
 
   const autosave = clhost.autosave;
   const slot = autosave !== null ? autosave.AUTOSAVE_SLOT : AUTOSAVE_SLOT;
-  if (Host_WriteSave(slot) !== true) return false;
+  if (Host_StoreSave(slot) !== true) return false;
   Host_RequestPersistentStorage();
+  // if that took the room of the save death would load, load this newer one
+  if (
+    sv.lastsave.startsWith(AUTOSAVE_DIR) &&
+    Storage_GetSetting(SAVE_STORAGE_PREFIX + sv.lastsave) === null
+  ) sv.lastsave = slot;
 
   autosave_last_name = sv.name;
   autosave_last_time = sv.time;
