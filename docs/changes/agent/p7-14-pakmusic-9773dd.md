@@ -8,3 +8,6 @@
   file either.
 - `audit/README.md`, Status, the FLAC, Opus, WAV and tracker music entry: music
   inside paks now plays.
+- `rerelease-gaps.md`, items 6f and 6j: music is looked up in each game
+  directory's paks as well as its loose files, and `DEFERRED_DIRS`
+  (`src/core/pak.ts`) also lists `music/`.
