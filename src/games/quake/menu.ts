@@ -983,7 +983,7 @@ export function M_Menu_Main_f() {
 
 // mainmenu.lmp with the Mods row in the middle (Ironwail M_Main_Draw)
 function M_Main_DrawRows(y: number, mainPic: ClientPic) {
-  if (mainPic) M_DrawSubPic(72, y, mainPic, 0, MAIN_SPLIT);
+  if (mainPic !== null) M_DrawSubPic(72, y, mainPic, 0, MAIN_SPLIT);
   if (m_main_modsgfx) {
     M_DrawTransPic(
       72,
@@ -994,7 +994,7 @@ function M_Main_DrawRows(y: number, mainPic: ClientPic) {
     M_Print(74, y + MAIN_SPLIT + 6, "MODS");
   }
   // a short strip (no PAK pictures) has no rows below the split
-  if (mainPic && mainPic.height > MAIN_SPLIT) {
+  if (mainPic !== null && mainPic.height > MAIN_SPLIT) {
     M_DrawSubPic(
       72,
       y + MAIN_SPLIT + 20,
@@ -2386,7 +2386,7 @@ function M_Options_Draw() {
   // tablet players could otherwise only set from the console
   M_Print(16, 152, "              Advanced");
 
-  // Port addition: the main menu's fourth row is C's Help again, so the
+  // Port addition: the main menu's Help row is C's Help again, so the
   // credits screen (attribution and source link) is reached from here,
   // which mouse and touch players can use without the console.
   // Web-only: the Game data panel (src/userdata.ts), where a player adds
@@ -3935,7 +3935,11 @@ const M_LocalSound = (name: string) => qc_services.S_LocalSound(name);
 
 // The keys both list menus share; true when one was used up
 function M_ListMenu_Key(menu: ListMenu, key: number) {
-  if (M_List_Key(menu.list, key, M_LocalSound)) return true;
+  if (M_List_Key(menu.list, key, M_LocalSound)) {
+    // Ironwail M_List_UpdateMouseSelection: the row now under the mouse
+    if (key === K_MWHEELUP || key === K_MWHEELDOWN) M_UpdateHover();
+    return true;
+  }
   if (M_Ticker_Key(menu.ticker, key, M_LocalSound)) {
     M_List_KeepSearchVisible(menu.list, 1);
     return true;
@@ -4047,14 +4051,14 @@ function M_Maps_Init() {
  * Ironwail M_Menu_Maps_f: menu_maps [map]. Deviation: with a map, Ironwail
  * goes on to its Skill menu; here the map is only selected.
  */
-function M_Menu_Maps_f() {
+function M_Menu_Maps_f(map: string | null = null) {
   setKeyDest(key_menu);
   menu_state.m_state = m_maps;
   menu_state.m_entersound = true;
   M_Maps_Init();
 
-  if (Cmd_Argc() >= 2) {
-    const name = Cmd_Argv(1).replace(/\.bsp$/i, "").toLowerCase();
+  if (map !== null) {
+    const name = map.replace(/\.bsp$/i, "").toLowerCase();
     const at = mapsmenu.items.findIndex(
       (item) => item.selectable && item.name.toLowerCase() === name,
     );
@@ -4065,6 +4069,12 @@ function M_Menu_Maps_f() {
     mapsmenu.list.cursor = at;
     M_List_CenterCursor(mapsmenu.list);
   }
+}
+
+// The command reads its argument here: the Maps row opens the menu with
+// whatever the last command left in Cmd_Argv
+function M_MenuMaps_Cmd() {
+  M_Menu_Maps_f(Cmd_Argc() >= 2 ? Cmd_Argv(1) : null);
 }
 
 // What Ironwail's Skill menu sends, at the current skill
@@ -4078,6 +4088,7 @@ function M_Maps_Launch(name: string) {
   Cbuf_AddText("maxplayers 1\n");
   Cbuf_AddText("deathmatch 0\n");
   Cbuf_AddText("coop 0\n");
+  Cbuf_AddText("campaign 0\n");
   Cbuf_AddText('map "' + name + '"\n');
 }
 
@@ -4228,7 +4239,7 @@ export function M_Init() {
   Cmd_AddCommand("togglemenu", M_ToggleMenu_f);
   Cmd_AddCommand("menu_main", M_Menu_Main_f);
   Cmd_AddCommand("menu_singleplayer", M_Menu_SinglePlayer_f);
-  Cmd_AddCommand("menu_maps", M_Menu_Maps_f);
+  Cmd_AddCommand("menu_maps", M_MenuMaps_Cmd);
   Cmd_AddCommand("menu_mods", M_Menu_Mods_f);
   Cmd_AddCommand("menu_load", M_Menu_Load_f);
   Cmd_AddCommand("menu_save", M_Menu_Save_f);

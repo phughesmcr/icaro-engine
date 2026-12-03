@@ -132,6 +132,7 @@ function menuTest(name, fn) {
           "coop",
           "map",
           "game",
+          "campaign",
         ]
       ) {
         cmd.Cmd_AddCommand(command, () => {
@@ -353,7 +354,7 @@ menuTest(
     assertEqual(key_state.key_dest, keys.key_game, "back in the game");
     assertEqual(
       sent(),
-      "disconnect; maxplayers 1; deathmatch 0; coop 0; map m01",
+      "disconnect; maxplayers 1; deathmatch 0; coop 0; campaign 0; map m01",
       "commands",
     );
   },
@@ -365,6 +366,13 @@ menuTest("F8: menu_maps <map> selects that map", async () => {
   assertEqual(selected(), "e1m2", "selected, any case, with .bsp");
   cmd.Cmd_ExecuteString("menu_maps nosuchmap");
   assertEqual(selected(), "mystart", "unknown: the usual cursor");
+
+  // the Single Player row ignores the last command's arguments
+  cmd.Cmd_ExecuteString("menu_singleplayer");
+  cmd.Cmd_ExecuteString("echo e1m2");
+  click(100, 32 + 3 * 20 + 10);
+  assertEqual(menu_state.m_state, menu.m_maps, "the Maps row");
+  assertEqual(selected(), "mystart", "not echo's argument");
 });
 
 menuTest("F8: Levels by mouse and touch", async () => {
@@ -374,7 +382,7 @@ menuTest("F8: Levels by mouse and touch", async () => {
   assertEqual(selected(), "m03", "hover selects");
 
   press(keys.K_MWHEELDOWN);
-  assertEqual(selected(), "m03", "the wheel scrolls three rows");
+  assertEqual(selected(), "m06", "the row now under the mouse");
   assertEqual(menu.M_MenuRowAt(100, rowY(0)), 3, "first row shown");
   press(keys.K_MWHEELUP);
 
