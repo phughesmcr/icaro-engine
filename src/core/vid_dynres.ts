@@ -12,18 +12,19 @@
 // The refresh interval is estimated from the mean interval of blocks of
 // frames (DYNRES_BLOCK seconds each), so a late callback followed by an
 // on-time one cancels out. A shorter estimate is only taken once
-// DYNRES_HOLD blocks in a row are all shorter, and it is the longest of
-// them: Chrome on Android runs at 120 Hz while touched, and a moment of that
-// must not make 60 Hz read as half speed. Nothing is decided before the first
-// estimate, so a game already GPU-bound by then (the menus and demos normally
+// DYNRES_HOLD blocks in a row are all shorter and agree (DYNRES_AGREE), and it
+// is the longest of them: Chrome on Android runs at 120 Hz while touched, and
+// a moment of that, or a mix of both rates, must not make 60 Hz read as slow.
+// Nothing is decided before the first estimate, so a game already GPU-bound by then (the menus and demos normally
 // aren't) isn't seen as slow.
 //
 // A screen that slows down (a finger lifted after seconds at 120 Hz, iOS Low
 // Power Mode's 30 Hz) looks like a GPU that can't keep up, and so steps down.
-// The difference shows at the floor: if frames there are no faster than the
-// ones that left full scale (by DYNRES_GAIN), resolution buys nothing (the
-// display's rate, or a CPU-bound game), so the full scale comes back and the
-// slower interval is the one expected until a shorter one holds again.
+// The difference shows at the floor: if, after two or more steps in one
+// unbroken run of slow frames, frames there are no faster than the ones that
+// started the run (by DYNRES_GAIN), resolution buys nothing (the display's
+// rate, or a CPU-bound game), so the full scale comes back and the slower
+// interval is the one expected until a shorter one holds again.
 //
 // At full speed the EMA can't show headroom, so a step up is a probe: it
 // waits DYNRES_UP_DELAY seconds, and each probe that has to step down again
@@ -94,7 +95,8 @@ const DYNRES_MAX_GAP = 0.25;
 const DYNRES_MIN_GAP = 1 / 250; // shorter isn't a refresh interval
 const DYNRES_BLOCK = 0.5; // seconds of frames averaged into one interval
 const DYNRES_HOLD = 4; // blocks in a row before a shorter one is believed
-const DYNRES_GAIN = 1.1; // the floor must be this much faster than full scale
+const DYNRES_AGREE = 1.08; // ...the longest at most this times the shortest
+const DYNRES_GAIN = 1.1; // the floor must be this much faster to be worth it
 
 /** A fresh controller state (one per page; tests make their own). */
 export function DynRes_NewState(): DynResStateLike {
@@ -106,9 +108,12 @@ export function DynRes_NewState(): DynResStateLike {
     blockTime: 0, // seconds in the current block of frames
     blockFrames: 0,
     held: 0, // blocks in a row shorter than vsync
-    heldMax: 0, // the longest mean interval among them
-    from: 0, // EMA that last left full scale
+    heldMin: 0, // the shortest and longest mean intervals among them
+    heldMax: 0,
+    from: 0, // mean interval that started this run of slow steps, 0 = none
+    fromLevel: 0, // ...and the level it started at
     slow: 0, // seconds slow in a row
+    slowFrames: 0, // ...and the frames in them
     fast: 0, // seconds keeping up in a row
     settle: 0, // seconds before the next decision
     upDelay: DYNRES_UP_DELAY,
@@ -124,8 +129,10 @@ export function DynRes_ResetTiming(st: DynResStateLike): void {
   st.last = 0;
   st.ema = 0;
   st.slow = 0;
+  st.slowFrames = 0;
   st.fast = 0;
   st.settle = DYNRES_SETTLE;
+  st.from = 0; // the frames to come may be a different size
   DynRes_ResetBlocks(st);
 }
 
@@ -134,7 +141,6 @@ function DynRes_ResetBlocks(st: DynResStateLike): void {
   st.blockTime = 0;
   st.blockFrames = 0;
   st.held = 0;
-  st.heldMax = 0;
 }
 
 /** Adds one frame interval to the refresh estimate (see the file header). */
@@ -147,20 +153,29 @@ function DynRes_Refresh(st: DynResStateLike, dt: number): void {
   st.blockFrames = 0;
   if (mean < DYNRES_MIN_GAP || mean >= st.vsync) {
     st.held = 0;
-    st.heldMax = 0;
     return;
   }
-  if (mean > st.heldMax) st.heldMax = mean;
+  const lo = st.held === 0 ? mean : Math.min(st.heldMin, mean);
+  const hi = st.held === 0 ? mean : Math.max(st.heldMax, mean);
+  if (hi > lo * DYNRES_AGREE) {
+    // a different rate: start the run again from this block
+    st.held = 1;
+    st.heldMin = mean;
+    st.heldMax = mean;
+    return;
+  }
+  st.heldMin = lo;
+  st.heldMax = hi;
   if (++st.held < DYNRES_HOLD) return;
-  st.vsync = st.heldMax;
+  st.vsync = hi;
   st.held = 0;
-  st.heldMax = 0;
 }
 
 /** Moves to a level and starts the next decision afresh. */
 function DynRes_SetLevel(st: DynResStateLike, level: number): number {
   st.level = level;
   st.slow = 0;
+  st.slowFrames = 0;
   st.fast = 0;
   st.ema = 0;
   st.settle = DYNRES_SETTLE;
@@ -213,6 +228,7 @@ export function DynRes_Sample(
   const ratio = st.ema / DynRes_Expected(maxfps, st.vsync);
   if (ratio > DYNRES_SLOW) {
     st.slow += dt;
+    st.slowFrames++;
     st.fast = 0;
   } else if (ratio < DYNRES_FAST) {
     st.fast += dt;
@@ -221,20 +237,37 @@ export function DynRes_Sample(
     st.slow = 0;
     st.fast = 0;
   }
+  if (ratio <= DYNRES_SLOW) {
+    st.slowFrames = 0;
+    st.from = 0; // the run of slow steps ended
+  }
 
   if (st.slow >= DYNRES_DOWN_AFTER) {
+    // the mean of the slow frames, not the EMA still catching up with them
+    const mean = st.slow / st.slowFrames;
     if (st.level < DYNRES_STEPS.length - 1) {
       if (st.probeAt !== 0) {
         // the probe failed: wait longer before the next
         st.upDelay = Math.min(st.upDelay * 2, DYNRES_UP_DELAY_MAX);
         st.probeAt = 0;
       }
-      if (st.level === 0) st.from = st.ema;
+      if (st.from === 0) {
+        st.from = mean;
+        st.fromLevel = st.level;
+      }
       return DynRes_SetLevel(st, st.level + 1);
     }
-    if (st.ema * DYNRES_GAIN > st.from) {
-      // the floor is no faster than full scale was: not the resolution
-      st.vsync = st.ema;
+    // at the floor: judge the run of steps that led here, once. One step is
+    // too little to tell: vsync can hide what it gained.
+    const from = st.from;
+    st.from = 0;
+    st.slow = 0;
+    st.slowFrames = 0;
+    if (
+      from !== 0 && st.level - st.fromLevel >= 2 && mean * DYNRES_GAIN > from
+    ) {
+      // no faster than before the steps: not the resolution
+      st.vsync = mean;
       st.upDelay = DYNRES_UP_DELAY;
       st.probeAt = 0;
       return DynRes_SetLevel(st, 0);
