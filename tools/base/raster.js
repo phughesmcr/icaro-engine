@@ -1,7 +1,7 @@
 // Small deterministic drawing helpers for the base's generated art (web-only
 // tooling). Everything is integer or plain IEEE arithmetic (+, -, *, /): no
 // sin, cos, pow, exp or sqrt, whose results may differ
-// between platforms and V8 versions, so the pak's pinned SHA-256 holds
+// between platforms and V8 versions, so the pak's SHA-256 holds
 // everywhere. Images are 8-bit palette indices.
 
 /** The index qpics treat as transparent (Quake's 255) */

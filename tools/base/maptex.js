@@ -4,7 +4,7 @@
 // 32-47, with the brown-orange ramp 80-95 for the grid. Every mip level is
 // drawn at its own size, not averaged down from the first, so the grid's lines
 // stay one pixel wide at 8x8. Plain JavaScript with no Deno or Node API; only
-// + - * / and integer hashing (raster.js), so the pak's pinned SHA-256 holds
+// + - * / and integer hashing (raster.js), so the pak's SHA-256 holds
 // everywhere. None of the indices is a fullbright one (224 and up), and the
 // names start with none of the characters the engine treats specially (`sky`,
 // `*`, `{`, `+`).

@@ -12,6 +12,7 @@ import {
   Map_SourceName,
 } from "./map.js";
 import { Pak_Write } from "./pak.js";
+import { PLAYER_MDL_NAME, PlayerMdl_Build } from "./player_mdl.js";
 import {
   BASE_SOUND_NAMES,
   Sound_Build,
@@ -22,8 +23,8 @@ import {
 /**
  * Where the pak goes, under the data folder. The base is a basedir like
  * librequake/ and rerelease/, and keeps Quake's id1 inside it so that
- * -game <mod> stacks on it as on LibreQuake. The name and layout are still
- * open (docs/base-content.md, open question 1): this is the only place that
+ * -game <mod> stacks on it as on LibreQuake. The name and layout were decided
+ * on 2026-12-03 (docs/base-content.md, Decisions): this is the only place that
  * says them.
  */
 export const BASE_PAK_PATH = "icaro/id1/pak0.pak";
@@ -43,6 +44,20 @@ export const BASE_COPIED_FILES = [
 ];
 
 /**
+ * base/qc/ holds the QuakeC that progs.dat is compiled from, and its README.
+ * None of it goes in the pak (the repository is its source): tools/base/qc.js
+ * compiles it, and the compiled progs.dat is Base_Build's second argument.
+ */
+export const BASE_QC_PREFIX = "qc/";
+
+/**
+ * The file that marks the pak as Icaro's own, which src/core/pak.ts exempts
+ * from com_modified (BASE_PAK_MARKER there, which tests/base_build_test.js
+ * checks against this).
+ */
+export const BASE_PAK_MARKER = "icaro-base.txt";
+
+/**
  * The sources a generator reads, which are not in the pak themselves: the
  * console font's glyphs (tools/base/glyphs.js), from which conchars and the
  * text on conback are built. Like BASE_COPIED_FILES, each must exist and
@@ -55,17 +70,21 @@ export const BASE_GENERATOR_SOURCES = [
 /**
  * sources: a Map from path under base/ (forward slashes) to Uint8Array.
  * Returns the pak's bytes: BASE_COPIED_FILES as they are, gfx/colormap.lmp
- * generated from the palette, the 2D art (Gfx_Build): gfx.wad and the loose
- * gfx/*.lmp files, the sounds (Sound_Build): one sound/<name>.wav for each
- * base/sound/<name>.json, and the maps (Map_Build): one maps/<name>.bsp for each
- * base/maps/<name>.json. Throws when a source is missing or unexpected, or the
- * pak is over BASE_PAK_BUDGET.
+ * generated from the palette, progs/player.mdl (PlayerMdl_Build), the 2D art
+ * (Gfx_Build): gfx.wad and the loose gfx/*.lmp files, the sounds
+ * (Sound_Build): one sound/<name>.wav for each base/sound/<name>.json, the
+ * maps (Map_Build): one maps/<name>.bsp for each base/maps/<name>.json, and
+ * BASE_PAK_MARKER. progs: the compiled QuakeC (tools/base/qc.js) as a
+ * Uint8Array, packed as progs.dat; null leaves it out, which the art, sound and
+ * map tests do. Throws when a source is missing or unexpected, or the pak is
+ * over BASE_PAK_BUDGET.
  */
-export function Base_Build(sources) {
+export function Base_Build(sources, progs = null) {
   for (const name of sources.keys()) {
     if (
       BASE_COPIED_FILES.includes(name) === false &&
       BASE_GENERATOR_SOURCES.includes(name) === false &&
+      name.startsWith(BASE_QC_PREFIX) === false &&
       (Sound_IsSource(name) === false ||
         BASE_SOUND_NAMES.some((w) => Sound_SourceName(w) === name) === false) &&
       (Map_IsSource(name) === false ||
@@ -99,6 +118,13 @@ export function Base_Build(sources) {
   );
   entries.push({ name: "gfx.wad", data: gfx.wad });
   for (const lmp of gfx.lmps) entries.push(lmp);
+
+  entries.push({ name: PLAYER_MDL_NAME, data: PlayerMdl_Build() });
+  if (progs !== null) entries.push({ name: "progs.dat", data: progs });
+  entries.push({
+    name: BASE_PAK_MARKER,
+    data: new TextEncoder().encode("Icaro's own base pak\n"),
+  });
 
   for (const wav of Sound_Build(sources)) entries.push(wav);
   for (const bsp of Map_Build(sources)) entries.push(bsp);
