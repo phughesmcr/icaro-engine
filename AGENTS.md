@@ -49,27 +49,18 @@ QuakeWorld-style client prediction.
   `src/core/pak.ts` exempts the built pak from `com_modified` by the marker file
   `icaro-base.txt` in it (`BASE_PAK_MARKER`, checked against
   `tools/base/build.js` by `tests/base_build_test.js`); the pak's hash is not
-  pinned. `tools/base/engine_pak.js` builds Icaro's other pak, the engine pak
-  (`icaro/engine.pak`, from `base/engine/`; today the main menu's Continue row,
-  a text bitmap), which the client mounts below every game's paks
-  (`COM_AddEnginePak`; `docs/intro-design-2026-12.md`). Its names are all under
-  `icaro/`. The art is generated: `base/fonts/small.glyphs` holds Icaro's own
-  8x8 glyphs as `#`/`.` text bitmaps (`tools/base/glyphs.js`), and
-  `tools/base/gfx.js` builds `gfx.wad` (with the HUD lumps) and the loose
-  `gfx/*.lmp` pics (conback, menus, screens, help pages) from them. The maps are
-  JSON descriptions in `base/maps/` that `tools/base/room.js` builds into closed
-  BSP29 rooms through `tools/base/synthetic_bsp.js` (the lump writer that
-  `tests/{bsp2,bspx,lit,lit_water,external_textures}_test.js` also use). The
-  game is Icaro's own QuakeC in `base/qc/` (a player who walks, jumps and
-  changes map). Its compiled `progs.dat` is committed beside the sources, with
-  their hash in `base/qc/progs.sha256`: building the pak, the dev server, the
-  tests and CI need no QuakeC compiler, and whoever changes the QuakeC runs
+  pinned. `tools/base/engine_pak.js` builds the engine pak (`icaro/engine.pak`,
+  from `base/engine/`), which the client mounts below every game's paks
+  (`COM_AddEnginePak`; `docs/intro-design-2026-12.md`). Art, maps
+  (`tools/base/room.js` on `tools/base/synthetic_bsp.js`, which tests also use)
+  and the player model are generated; `docs/base-content.md` says where each
+  item comes from. The generators use only `+ - * /`, comparisons and integer
+  hashing (no `sin`, `pow`, `sqrt`; see `raster.js`), so they give the same
+  bytes on every platform. The QuakeC in `base/qc/` is committed with its
+  compiled `progs.dat` and the sources' hash in `base/qc/progs.sha256`, so
+  nothing else needs a compiler; whoever changes the QuakeC runs
   `deno task base-qc` and commits both files (`tests/base_qc_test.js` fails on a
-  stale hash). `base/qc/README.md` records the compiler it was built with. The
-  model is `tools/base/player_mdl.js` (`progs/player.mdl`, a winged pilot;
-  `mdlview.js` reads it back for tests and `base-render`). Its generators use
-  only `+ - * /`, comparisons and integer hashing (no `sin`, `pow`, `sqrt`; see
-  `raster.js`), so they give the same bytes on every platform.
+  stale hash).
 - `tools/`: offline helpers and `tools/bench/` headless Deno benchmarks (only
   `tools/base/`, `tools/fetch_data.js`, `tools/layer_graph.js` and
   `tools/worktree_setup.js` are linted/type-checked in CI).
