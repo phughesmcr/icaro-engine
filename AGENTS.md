@@ -70,14 +70,15 @@ QuakeWorld-style client prediction.
   `mdlview.js` reads it back for tests and `base-render`). Its generators use
   only `+ - * /`, comparisons and integer hashing (no `sin`, `pow`, `sqrt`; see
   `raster.js`), so they give the same bytes on every platform.
-- `tools/`: offline helpers and `tools/bench/` headless Deno benchmarks (only
-  `tools/base/`, `tools/fetch_data.js`, `tools/layer_graph.js` and
-  `tools/worktree_setup.js` are linted/type-checked in CI).
-  `tools/layer_graph.js` enforces the platform/core/render/game layer plan
-  (`docs/architecture-plan.md`), deriving `src/` layers from directory paths (a
-  new `server/` file needs a row in `LAYERS`). Benchmark checksums in
-  `server_bench.js`, `build_bench.js`, `model_bench.js`, and `net_bench.js` must
-  not change unless behaviour intentionally changes.
+- `tools/`: offline helpers, `tools/dev/` (scripted engine sessions, below) and
+  `tools/bench/` headless Deno benchmarks (only `tools/base/`, `tools/dev/`,
+  `tools/fetch_data.js`, `tools/layer_graph.js` and `tools/worktree_setup.js`
+  are linted/type-checked in CI). `tools/layer_graph.js` enforces the
+  platform/core/render/game layer plan (`docs/architecture-plan.md`), deriving
+  `src/` layers from directory paths (a new `server/` file needs a row in
+  `LAYERS`). Benchmark checksums in `server_bench.js`, `build_bench.js`,
+  `model_bench.js`, and `net_bench.js` must not change unless behaviour
+  intentionally changes.
 
 ## Commands
 
@@ -85,7 +86,7 @@ QuakeWorld-style client prediction.
   `deno task check`. Run before calling work done.
 - `deno task test`: full suite (~30 s, scoped permissions). Single file:
   `deno test --allow-read --allow-write --allow-env=ICARO_DATA,HOME,USERPROFILE tests/<file>_test.js`
-  (add `--filter` to narrow).
+  (add `--filter` to narrow; `dev_run_test.js` also needs `--allow-run=deno`).
 - `deno task check` / `deno task lint` / `deno fmt`: type-check, lint (must pass
   with zero problems), and format (2 spaces, 80 cols, double quotes; includes
   Markdown). Use `_` prefix for unused C-parity params; line-level
@@ -122,6 +123,12 @@ QuakeWorld-style client prediction.
   Icaro's base pak built from `base/` at `static/icaro/id1/pak0.pak` and its
   engine pak at `static/icaro/engine.pak`.
 - `deno task agent-mcp`: stdio MCP server over `server/headless_host.js`.
+- `deno task dev-run <script>`: to inspect or drive the engine, write a few
+  lines of script instead of a driver (`tools/dev/README.md`). The default
+  export gets `open`; a session (`map`, `cmd`, `step`, `eval`, `dev`, `log`) is
+  a headless engine in its own process. Engine-side functions are files in
+  `src/app/dev/`, which nothing the game or servers run may import; their writes
+  go through `src/app/dev/guard.ts`.
 - `deno task image-check`: Docker image allowlist/smoke check (CI,
   `runtime.yml`). Keep Deno version pinned identically in `.tool-versions` and
   `server/Dockerfile` (`tests/deno_version_pin_test.js`).

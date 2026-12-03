@@ -1,0 +1,378 @@
+// The developer tools' session and scenario runner (tools/dev/, deno task
+// dev-run) and their write check (src/app/dev/guard.ts): sessions on Icaro's
+// base and on LibreQuake, each in a child process, and the import graph that
+// keeps the dev tools out of the game and the servers.
+
+import { fileURLToPath } from "node:url";
+import { dev_run, dev_script_path } from "../tools/dev/run.ts";
+import { dev_open } from "../tools/dev/session.ts";
+import { analyse } from "../tools/layer_graph.js";
+import { GD_BASE_MAPS, GD_MAPS } from "../server/game_data.js";
+
+const ROOT = fileURLToPath(new URL("../", import.meta.url));
+
+function assert(cond, message) {
+  if (cond !== true) throw new Error(message);
+}
+
+function assertEqual(actual, expected, message) {
+  const a = JSON.stringify(actual);
+  const b = JSON.stringify(expected);
+  if (a !== b) throw new Error(`${message}: expected ${b}, got ${a}`);
+}
+
+async function assertRejects(promise, pattern, message) {
+  try {
+    await promise;
+  } catch (err) {
+    assert(
+      pattern.test(err.message),
+      `${message}: wrong error: ${err.message}`,
+    );
+    return;
+  }
+  throw new Error(message + ": did not reject");
+}
+
+async function withScript(source, fn) {
+  const dir = await Deno.makeTempDir({ prefix: "icaro-dev-test-" });
+  try {
+    await Deno.writeTextFile(dir + "/script.js", source);
+    return await fn(dir);
+  } finally {
+    await Deno.remove(dir, { recursive: true });
+  }
+}
+
+// What the server and the client say of the level
+const READ_STATE = `async (load) => {
+  const { sv } = await load("src/core/server/server.ts");
+  const { cls, cl } = await load("src/core/client/client.ts");
+  return {
+    active: sv.active,
+    map: sv.name,
+    signon: cls.signon,
+    levelname: cl.levelname,
+  };
+}`;
+
+Deno.test("dev-run: a script loads a map and reads state", async () => {
+  const script = `export default async function ({ open }) {
+    const s = await open({ base: "icaro" });
+    await s.map("${GD_BASE_MAPS.hub}");
+    const state = await s.eval(${READ_STATE});
+    const mark = await s.mark();
+    const echoed = await s.cmd("echo from the script");
+    const observation = await s.step(36, { buttons: "forward" });
+    const since = await s.log(mark);
+    const refusal = await s.dev("guard", "Dev_WriteRefusal");
+    return { state, echoed, observation, since, refusal, mark };
+  }`;
+  const result = await withScript(script, (dir) => dev_run("script.js", dir));
+
+  assertEqual(result.state.active, true, "a server runs");
+  assertEqual(result.state.map, GD_BASE_MAPS.hub, "on the map asked for");
+  assertEqual(result.state.signon, 4, "the client signed on");
+  assertEqual(result.echoed, "from the script", "cmd's printed lines");
+  assert(
+    result.observation.startsWith(GD_BASE_MAPS.hub + " t="),
+    "step's observation: " + result.observation,
+  );
+  assert(result.mark > 0, "the boot is in the log before the mark");
+  assert(
+    result.since.some((e) =>
+      e.kind === "console" && e.text === "from the script" &&
+      e.seq >= result.mark
+    ),
+    "the log since the mark holds the line",
+  );
+  assertEqual(result.refusal, null, "a local game may be written");
+});
+
+Deno.test("dev-run: two sessions with different content at once", async () => {
+  const opened = await Promise.allSettled([
+    dev_open({ base: "icaro" }),
+    dev_open(), // LibreQuake, the repository's data
+  ]);
+  const sessions = opened.filter((o) => o.status === "fulfilled")
+    .map((o) => o.value);
+  try {
+    assertEqual(
+      opened.map((o) => o.status),
+      ["fulfilled", "fulfilled"],
+      "both opened: " + opened.map((o) => o.reason?.message).join(" "),
+    );
+    const [base, libre] = sessions;
+    await Promise.all([
+      base.map(GD_BASE_MAPS.hub),
+      libre.map(GD_MAPS.level),
+    ]);
+    const [a, b] = await Promise.all([
+      base.eval(eval_read_state),
+      libre.eval(eval_read_state),
+    ]);
+    assertEqual(a.map, GD_BASE_MAPS.hub, "the base's map");
+    assertEqual(b.map, GD_MAPS.level, "LibreQuake's map");
+
+    await assertRejects(
+      base.map(GD_MAPS.level),
+      /no map/,
+      "the base has no LibreQuake map",
+    );
+    assertEqual(
+      (await base.eval(eval_read_state)).map,
+      GD_BASE_MAPS.hub,
+      "and the running game is left alone",
+    );
+
+    // storage and cvars are each session's own
+    await base.cmd("_cl_name first");
+    assert((await libre.cmd("_cl_name")).includes("first") === false, "shared");
+    assert((await base.cmd("_cl_name")).includes("first"), "not set");
+  } finally {
+    await Promise.all(sessions.map((s) => s.close()));
+  }
+});
+
+// sent as source, like any eval
+async function eval_read_state(load) {
+  const { sv } = await load("src/core/server/server.ts");
+  return { map: sv.name };
+}
+
+Deno.test("dev-run: a script URL or a network share is refused", async () => {
+  for (
+    const script of [
+      "https://example.com/script.js",
+      "http://127.0.0.1:8137/script.js",
+      "file:///tmp/script.js",
+      "data:text/javascript,export default () => 1",
+      "jsr:@std/path",
+      "npm:zod",
+      "//host/share/script.js",
+      "\\\\host\\share\\script.js",
+    ]
+  ) {
+    await assertRejects(dev_run(script, ROOT), /local script/, script);
+  }
+  // a Windows drive is not a URL scheme: the file is looked for
+  let error = null;
+  try {
+    dev_script_path("C:/no/such/script.js", ROOT);
+  } catch (err) {
+    error = err;
+  }
+  assert(error instanceof Deno.errors.NotFound, "drive path: " + error);
+});
+
+Deno.test("dev session: what open, load, dev and eval refuse", async () => {
+  await assertRejects(
+    dev_open({ backend: "nope" }),
+    /no backend/,
+    "unknown backend",
+  );
+  await assertRejects(
+    dev_open({ base: "https://example.com/id1" }),
+    /base is one of/,
+    "a URL for a base",
+  );
+  await assertRejects(
+    dev_open({ base: "icaro", game: "../x" }),
+    /bad game directory/,
+    "a path for a game",
+  );
+  await assertRejects(
+    dev_open({ base: "icaro", renderer: "webgpu" }),
+    /no option renderer/,
+    "a browser option headless",
+  );
+
+  const s = await dev_open({ base: "icaro" });
+  try {
+    await s.map(GD_BASE_MAPS.hub);
+    await assertRejects(
+      s.eval((load) => load("https://example.com/x.js")),
+      /not a URL/,
+      "load of a URL",
+    );
+    await assertRejects(
+      s.eval((load) => load("../outside.js")),
+      /outside the repository/,
+      "load above the root",
+    );
+    await assertRejects(
+      s.dev("../../core/host", "Host_Frame"),
+      /bad module name/,
+      "dev outside src/app/dev",
+    );
+    await assertRejects(
+      s.dev("guard", "toString"),
+      /no function/,
+      "dev of no export",
+    );
+    const local = 1;
+    await assertRejects(
+      s.eval(() => local),
+      /local is not defined/,
+      "a closure",
+    );
+    await assertRejects(s.step(1.5), /whole number/, "half a tic");
+    assertEqual(await s.eval((_load, n) => n * 2, 21), 42, "arg and result");
+  } finally {
+    await s.close();
+  }
+});
+
+Deno.test("dev guard: a write needs a local game with no guest", async () => {
+  const s = await dev_open({ base: "icaro" });
+  try {
+    await assertRejects(
+      s.eval(() => 1),
+      /eval refused: this process runs no server/,
+      "before a map",
+    );
+    await assertRejects(
+      s.dev("guard", "Dev_CheckWrite", "edit"),
+      /edit refused/,
+      "a dev write before a map",
+    );
+
+    await s.map(GD_BASE_MAPS.hub);
+    await s.dev("guard", "Dev_CheckWrite", "edit");
+    // a guest, as a hosted room has: active, and not on the loopback socket
+    await s.eval(async (load) => {
+      const { svs } = await load("src/core/server/server.ts");
+      svs.clients[1].active = true;
+      svs.clients[1].netconnection = null;
+    });
+    await assertRejects(
+      s.eval(() => 1),
+      /eval refused: client 1 is not the loopback one/,
+      "with a guest",
+    );
+    assertEqual(
+      await s.dev("guard", "Dev_WriteRefusal"),
+      "client 1 is not the loopback one",
+      "the reason",
+    );
+  } finally {
+    await s.close();
+  }
+});
+
+Deno.test("dev session: a request that hangs ends the session", async () => {
+  const s = await dev_open({ base: "icaro", timeout: 10_000 });
+  try {
+    await s.map(GD_BASE_MAPS.hub);
+    await assertRejects(
+      s.eval(() => {
+        for (;;);
+      }),
+      /no reply after/,
+      "an endless eval",
+    );
+    await assertRejects(s.mark(), /no reply after/, "and after it");
+  } finally {
+    await s.close();
+  }
+});
+
+Deno.test("deno task dev-run runs a script with its own permissions", async () => {
+  const task = JSON.parse(await Deno.readTextFile(ROOT + "deno.json"))
+    .tasks["dev-run"].split(" ");
+  assertEqual(task.slice(0, 2), ["deno", "run"], "the task");
+  assert(
+    task.some((a) => a.startsWith("--allow-net")) === false,
+    "the runner has no network",
+  );
+  const script = `export default async function ({ open }) {
+    const s = await open({ base: "icaro" });
+    await s.map("${GD_BASE_MAPS.hub}");
+    return await s.cmd("echo done"); // left open: the runner closes it
+  }`;
+  await withScript(script, async (dir) => {
+    const output = await new Deno.Command(Deno.execPath(), {
+      args: [...task.slice(1), "script.js"],
+      cwd: ROOT,
+      env: { INIT_CWD: dir },
+    }).output();
+    const decoder = new TextDecoder();
+    assert(output.success, decoder.decode(output.stderr));
+    assertEqual(decoder.decode(output.stdout), "done\n", "its output");
+  });
+});
+
+// THE IMPORT GRAPH
+
+// What may never reach a dev tool: the page, the room server, and the MCP
+// server a playing agent talks to
+const ROOTS = ["main.js", "server/game_server.js", "server/agent_mcp.ts"];
+
+// Dev files the roots reach, and files outside src/app/dev/ that name it in a
+// string (an import() the graph can't follow)
+function devLeaks(root) {
+  const { files, edges } = analyse(root);
+  const reached = new Set(ROOTS.filter((f) => files.includes(f)));
+  // a Set's iteration visits what is added during it
+  for (const from of reached) {
+    for (const e of edges) if (e.from === from) reached.add(e.to);
+  }
+
+  const leaks = [...reached].filter((f) => f.startsWith("src/app/dev/"));
+  for (const file of files) {
+    if (file.startsWith("src/app/dev/")) continue;
+    const text = Deno.readTextFileSync(root + "/" + file);
+    if (
+      /["'`][^"'`\n]*app\/dev\/[^"'`\n]*["'`]/.test(text) ||
+      (file.startsWith("src/app/") && /["'`]\.\/dev\//.test(text))
+    ) {
+      leaks.push("names it: " + file);
+    }
+  }
+  return { reached, leaks: leaks.sort() };
+}
+
+Deno.test("dev tools: the game and the servers don't import src/app/dev/", () => {
+  const { reached, leaks } = devLeaks(ROOT);
+  // the walk goes through: from main.js's import() to the server code
+  for (
+    const file of [
+      "src/app/engine_start.js",
+      "src/core/host.ts",
+      "src/core/server/sv_main.ts",
+    ]
+  ) {
+    assert(reached.has(file), "the walk misses " + file);
+  }
+  assertEqual(leaks, [], "src/app/dev/ is reachable");
+});
+
+Deno.test("dev tools: the import-graph check sees a leak", async () => {
+  const dir = await Deno.makeTempDir({ prefix: "icaro-dev-graph-" });
+  try {
+    const write = async (path, text) => {
+      const full = dir + "/" + path;
+      await Deno.mkdir(full.slice(0, full.lastIndexOf("/")), {
+        recursive: true,
+      });
+      await Deno.writeTextFile(full, text);
+    };
+    await write("src/app/dev/guard.ts", "export const a = 1;\n");
+    await write("src/app/dev/edit.ts", "export const b = 1;\n");
+    await write("src/app/a.js", 'import "./dev/guard.ts";\n');
+    await write("src/app/b.js", 'export * from "./dev/edit.ts";\n');
+    await write("main.js", 'await import("./src/app/a.js");\n');
+    await write("server/game_server.js", 'import "../src/app/b.js";\n');
+    await write("server/other.js", "const m = `../src/app/dev/${1}.ts`;\n");
+
+    assertEqual(devLeaks(dir).leaks, [
+      "names it: server/other.js",
+      "names it: src/app/a.js",
+      "names it: src/app/b.js",
+      "src/app/dev/edit.ts",
+      "src/app/dev/guard.ts",
+    ], "leaks");
+  } finally {
+    await Deno.remove(dir, { recursive: true });
+  }
+});
