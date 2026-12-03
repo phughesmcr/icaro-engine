@@ -46,6 +46,7 @@ import {
   R_RenderView,
 } from "./gl_rmain.ts";
 import { r_litwater } from "./gl_rsurf.ts";
+import { r_flatlightstyles, r_lerplightstyles } from "./gl_rlight.ts";
 import { GL_ModelUpload_Init } from "./gl_model_upload.ts";
 import { R_ReadPointFile_f } from "./r_part.ts";
 import { Sky_Init, Sky_NewMap } from "./gl_sky.ts";
@@ -174,6 +175,8 @@ export function R_Init(): { particleTexture: THREE.DataTexture } {
   Cvar_RegisterVariable(r_wateralpha);
   Cvar_RegisterVariable(r_litwater); // QuakeSpasm/Ironwail gl_rmisc.c
   Cvar_RegisterVariable(r_dynamic);
+  Cvar_RegisterVariable(r_flatlightstyles); // Ironwail gl_rmisc.c R_Init
+  Cvar_RegisterVariable(r_lerplightstyles);
   Cvar_RegisterVariable(r_novis);
   Cvar_RegisterVariable(r_speeds);
 
