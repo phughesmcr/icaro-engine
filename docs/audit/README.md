@@ -282,9 +282,10 @@ days, L a week or more.
   - **Done (#269, #272, #263):** `gl_overbright`, `gl_overbright_models` and
     `r_particles`.
   - **Done (#299):** entity `scale`, from QuakeC, from 666 and 999 messages and
-    on Icaro's wire, for alias models and sprites. Brush models aren't scaled. A
-    browser check used patched LibreQuake progs; no 666 or 999 demo with scale,
-    and no multiplayer over a real network, was tried.
+    on Icaro's wire, for alias models and sprites. Brush models are drawn and
+    culled with it too since #473. A browser check used patched LibreQuake
+    progs; no 666 or 999 demo with scale, and no multiplayer over a real
+    network, was tried.
   - **Done (#303):** lit water (`r_litwater`, default 1), checked in a browser
     on LibreQuake maps only. A near-black `lq_e1m1` pool in #315's check matches
     Ironwail by a code and map-data comparison, not on screen (follow-up 5 in

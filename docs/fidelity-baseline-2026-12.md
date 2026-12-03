@@ -123,6 +123,7 @@ or mods use; **Low** is narrow or cosmetic.
   `freelook` are missing.
 - Reference: Ironwail `gl_screen.c` `SCR_UpdateZoom`, `cl_main.c` (`freelook`),
   `cl_input.c`. QuakeSpasm has neither.
+- **Done (#476).**
 
 ### F7. No autosave during play, no autoload (Medium)
 
@@ -142,6 +143,10 @@ or mods use; **Low** is narrow or cosmetic.
 - Reference: QuakeSpasm and Ironwail `host_cmd.c` (`Host_Maps_f`, `Host_Mods_f`)
   and `common.c` (`COM_Game_f`); Ironwail `menu.c` `M_Menu_Maps_f`,
   `M_Menu_Mods_f`.
+- **Addressed (#474, #479).** #474 added the console commands; #479 added the
+  Mods row of the main menu, the Maps row of Single Player, and `menu_mods` and
+  `menu_maps`. Left: Ironwail's Skill menu (a map starts at the current skill),
+  level titles read from the maps themselves, and mod downloads.
 
 ### F9. External `.ent` and `.vis` files are not loaded (Low)
 
@@ -151,6 +156,9 @@ or mods use; **Low** is narrow or cosmetic.
   QuakeSpasm's pak (6).
 - Reference: QuakeSpasm `gl_model.c` `Mod_LoadEntities`,
   `Mod_LoadVisibilityExternal` (`external_ents`, `external_vis`).
+- **Fixed (#477).** A loose file counts only beside a loose map, as for `.lit`,
+  and a browser reads loose ones from its storage only, never from the web host.
+  Under rerelease ctf, `e1m1` now spawns the pak's `maps/e1m1.ent`.
 
 ### F10. Entity scale is not applied to brush models (Low)
 
@@ -160,6 +168,7 @@ or mods use; **Low** is narrow or cosmetic.
 - Reference: QuakeSpasm `r_brush.c` `R_DrawBrushModel`
   (`R_RotateForEntity (..., e->scale)`); Ironwail `r_world.c`
   `R_InitBModelInstance`.
+- **Addressed (#473).** `R_DrawBrushModel` poses and culls with `e.scale`.
 
 ### F11. Web defaults override a mod's binds and speeds on first run (Low)
 
@@ -168,6 +177,8 @@ or mods use; **Low** is narrow or cosmetic.
   `default.cfg` or `autoexec.cfg` loses them until a config is saved.
 - Reference: id `host.c` `Host_Init` (only `quake.rc`). The web defaults are
   deliberate; running them after the mod's files is the gap.
+- **Done (#480).** Still open: a game directory's loose `quake.rc` (Arcane
+  Dimensions, Copper) is never loaded, so its binds and cvars don't apply.
 
 ### F12. Music inside a pak is not played (Low)
 
@@ -183,6 +194,7 @@ or mods use; **Low** is narrow or cosmetic.
   `writeconfig`, `skies`, `r_showbboxes_filter` (Ironwail only).
 - Reference: QuakeSpasm `host_cmd.c`, `common.c` (`path`), `cl_main.c`
   (`viewpos`), `keys.c`, `console.c`.
+- `path` is **done (#474).**
 
 ### F14. Local packet overflow on large maps, transient only (Low)
 
@@ -191,6 +203,10 @@ or mods use; **Low** is narrow or cosmetic.
   first 30 frames. Icaro's local datagram is 4096 bytes
   (`src/core/engine_defs.ts`, a deliberate deviation).
 - Reference: QuakeSpasm and Ironwail `quakedef.h` (`MAX_DATAGRAM` 64000).
+- **Fixed (#475).** A headless tour that fires the triggers of `ad_magna`,
+  `ad_swampy` and `ad_tears` printed `packet overflow` 26, 12 and 21 times
+  before and none after; the largest datagram was 8361 bytes. Save, load and a
+  changelevel on two of them printed none either.
 
 ### F15. Missing cvars (Low, except where listed above)
 
@@ -210,7 +226,8 @@ or mods use; **Low** is narrow or cosmetic.
   `zoom_fov`, `zoom_speed`.
 - Done since: `snd_waterfx` (#466), `sv_autoload`, `sv_autosave` and
   `sv_autosave_interval` (#467), `r_flatlightstyles` and `r_lerplightstyles`
-  (#471).
+  (#471), `freelook`, `zoom_fov` and `zoom_speed` (#476), `external_ents` and
+  `external_vis` (#477).
 - Not meaningful on the web: `gl_compress_textures`, `gl_lodbias`, `gl_zfix`,
   `r_simd`, mixer rate cvars, `vid_*`, `joy_*`.
 
