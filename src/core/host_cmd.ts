@@ -6,6 +6,8 @@ import { Sys_FloatTime, Sys_Printf } from "../platform/sys.ts";
 import { INPUT_RegisterPort } from "../platform/input_port.ts";
 import {
   Storage_GetSetting,
+  Storage_ListSettingKeys,
+  Storage_RemoveSetting,
   Storage_SetSetting,
 } from "../platform/storage_port.ts";
 import {
@@ -77,6 +79,7 @@ import {
 import { net_state } from "./net_state.ts";
 import {
   Cbuf_AddText,
+  Cbuf_Execute,
   Cmd_AddCommand,
   Cmd_Argc,
   Cmd_Args,
@@ -190,6 +193,11 @@ const web_autosave = new cvar_t("web_autosave", "1", true);
 // player at this machine (single-player, a room's host, the agent's headless
 // host) keeps id's powers. Not saved: every server starts with guests barred.
 const sv_guestcheats = new cvar_t("sv_guestcheats", "0");
+
+// Ironwail host_cmd.c (registered in sv_main.c there): whether restarting a
+// level loads the last save. 0 never, 1 asks, 2 when the player is dead,
+// 3 or more always.
+export const sv_autoload = new cvar_t("sv_autoload", "2", true);
 
 /**
  * Whether client joined over a network driver and isn't privileged: anyone
@@ -385,6 +393,7 @@ export function Host_InitCommands(game: GameModule): void {
   }
   if (Cvar_FindVar(sv_guestcheats.name) === null) {
     Cvar_RegisterVariable(sv_guestcheats);
+    Cvar_RegisterVariable(sv_autoload);
   }
   // CLIENT_OK below: id's list of what a client may send (sv_user.c
   // SV_ReadClientMessage; its ban is in SV_ClientCommandAllowed)
@@ -627,6 +636,63 @@ function Host_Map_f() {
 // command it queues to raise the error
 let changelevel_missing: string | null = null;
 
+/**
+ * Loads sv.lastsave. False if the load failed: its SV_SpawnServer is what
+ * clears sv.autoloading.
+ */
+function Host_LoadLastSave(): boolean {
+  sv.autoloading = true;
+  Con_Printf("Autoloading...\n");
+  Cbuf_AddText('load "' + sv.lastsave + '"\n');
+  Cbuf_Execute();
+
+  if (sv.autoloading === true) {
+    sv.autoloading = false;
+    Con_Printf("Autoload failed!\n");
+    return false;
+  }
+
+  return true;
+}
+
+/**
+ * Ironwail host_cmd.c Host_AutoLoad. True if the caller (restart, or
+ * changelevel to the same map) has nothing left to do. command is the
+ * caller's command line: deviation, SCR_ModalMessage can't block here, so
+ * with sv_autoload 1 the game runs on behind the prompt, and "no" clears
+ * lastsave and queues the command again.
+ */
+function Host_AutoLoad(command: string): boolean {
+  const clhost = client_host_state.host;
+  if (
+    sv_autoload.value === 0 || sv.lastsave === "" || svs.maxclients !== 1 ||
+    (clhost !== null && clhost.cl.intermission !== 0)
+  ) return false;
+
+  if (sv_autoload.value < 2) {
+    const client = game_client_state.client;
+    // with no screen to ask on, yes, as C's dedicated SCR_ModalMessage
+    if (client !== null) {
+      // the dead player's progs can queue restart again while we ask
+      if (Key_ModalActive()) return true;
+      const spawncount = svs.spawncount;
+      client.modalMessage("Load last save? (y/n)", function (yes) {
+        // a game that has moved on meanwhile is left alone
+        if (sv.active === false || svs.spawncount !== spawncount) return;
+        if (yes === true && Host_LoadLastSave()) return;
+        sv.lastsave = "";
+        Cbuf_AddText(command + "\n");
+      });
+      return true;
+    }
+  } else if (sv_autoload.value < 3) {
+    const player = svs.clients![0].edict;
+    if (player !== null && player.v.health > 0) return false;
+  }
+
+  return Host_LoadLastSave();
+}
+
 function Host_Changelevel_f() {
   if (Cmd_Argc() !== 2) {
     Con_Printf("changelevel <levelname> : continue game on a new level\n");
@@ -673,6 +739,9 @@ function Host_Changelevel_f() {
     return;
   }
 
+  // Ironwail: a change to the current map is a restart
+  if (sv.name === level && Host_AutoLoad("changelevel " + level)) return;
+
   SV_SaveSpawnparms();
   SV_SpawnServer(level);
   // Note: SV_SpawnServer handles client reconnection internally via SV_SendReconnect
@@ -689,6 +758,8 @@ function Host_Restart_f() {
   if (cmd_state.cmd_source !== src_command) {
     return;
   }
+
+  if (Host_AutoLoad("restart")) return;
 
   // must copy out, because it gets cleared in SV_SpawnServer.
   // SV_SpawnServer keeps the clients connected, so each client's
@@ -1291,6 +1362,8 @@ function Host_Kick_f() {
 
 const SAVEGAME_VERSION = 5;
 const SAVE_STORAGE_PREFIX = "quake_save_";
+/** Ironwail host.c Host_CheckAutosave's save folder */
+const AUTOSAVE_DIR = "autosave/";
 
 // Web-only (the C writes files): saves live in localStorage, which Safari may
 // evict for sites that aren't installed. Ask for persistent storage once, after
@@ -1370,7 +1443,7 @@ function Host_Savegame_f() {
     return;
   }
 
-  if (Cmd_Argc() !== 2) {
+  if (Cmd_Argc() < 2) {
     Con_Printf("save <savename> : save a game\n");
     return;
   }
@@ -1386,7 +1459,44 @@ function Host_Savegame_f() {
     return;
   }
 
-  Host_WriteSave(Cmd_Argv(1), false);
+  // Ironwail: a second argument of 0 (the autosave's) keeps the messages out
+  // of the notify lines. Deviation: the console has no [skipnotify], so they
+  // are developer messages instead.
+  const name = Cmd_Argv(1);
+  const notify = Cmd_Argc() < 3 || Q_atof(Cmd_Argv(2)) !== 0;
+  const print = notify ? Con_Printf : Con_DPrintf;
+  const autosave = name.startsWith(AUTOSAVE_DIR);
+
+  print("Saving game to %s...\n", name);
+
+  let stored = Host_WriteSave(name);
+  // Deviation: browser storage holds a few MB and a save is 100-400 KB, so
+  // only one autosave/ save is kept, where Ironwail keeps one per map
+  if (autosave && stored === false) {
+    Host_PruneAutosaves(name);
+    stored = Host_WriteSave(name);
+  }
+
+  if (stored === false) {
+    Con_Printf("ERROR: couldn't save (localStorage full?).\n");
+    return;
+  }
+
+  if (autosave) Host_PruneAutosaves(name);
+  sv.lastsave = name;
+  print("done.\n");
+  // an automatic save is not the user's: some browsers prompt
+  if (notify) Host_RequestPersistentStorage();
+}
+
+/** Removes every autosave/ save but keep's (not the "autosave" slot) */
+function Host_PruneAutosaves(keep: string): void {
+  const prefix = SAVE_STORAGE_PREFIX + AUTOSAVE_DIR;
+  for (const key of Storage_ListSettingKeys()) {
+    if (key.startsWith(prefix) && key !== SAVE_STORAGE_PREFIX + keep) {
+      Storage_RemoveSetting(key);
+    }
+  }
 }
 
 // The refusals Host_Savegame_f makes before it looks at its arguments: the
@@ -1421,11 +1531,8 @@ function Host_SaveDeadRefusal() {
   return null;
 }
 
-// The body of Host_Savegame_f. quiet: the automatic path prints nothing.
-// Returns true if the save was stored.
-function Host_WriteSave(name: string, quiet: boolean): boolean {
-  if (quiet === false) Con_Printf("Saving game to %s...\n", name);
-
+// Serializes the game into the slot name. Returns true if it was stored.
+function Host_WriteSave(name: string): boolean {
   const lines: string[] = [];
 
   lines.push(String(SAVEGAME_VERSION));
@@ -1459,16 +1566,7 @@ function Host_WriteSave(name: string, quiet: boolean): boolean {
   // Store in persistent settings
   const saveData = lines.join("\n") + "\n";
 
-  if (Storage_SetSetting(SAVE_STORAGE_PREFIX + name, saveData) === false) {
-    if (quiet === false) {
-      Con_Printf("ERROR: couldn't save (localStorage full?).\n");
-    }
-    return false;
-  }
-
-  if (quiet === false) Con_Printf("done.\n");
-  Host_RequestPersistentStorage();
-  return true;
+  return Storage_SetSetting(SAVE_STORAGE_PREFIX + name, saveData);
 }
 
 // Host_AutoSave
@@ -1510,7 +1608,8 @@ export function Host_AutoSave() {
 
   const autosave = clhost.autosave;
   const slot = autosave !== null ? autosave.AUTOSAVE_SLOT : AUTOSAVE_SLOT;
-  if (Host_WriteSave(slot, true) !== true) return false;
+  if (Host_WriteSave(slot) !== true) return false;
+  Host_RequestPersistentStorage();
 
   autosave_last_name = sv.name;
   autosave_last_time = sv.time;
@@ -1585,6 +1684,11 @@ export function Host_MaybeOfferContinue() {
   return true;
 }
 
+/** Ironwail host_cmd.c Host_InvalidateSave */
+function Host_InvalidateSave(name: string): void {
+  if (sv.lastsave === name) sv.lastsave = "";
+}
+
 function Host_Loadgame_f() {
   if (cmd_state.cmd_source !== src_command) return;
 
@@ -1611,6 +1715,7 @@ function Host_Loadgame_f() {
 
   if (saveData == null) {
     Con_Printf("ERROR: couldn't open.\n");
+    Host_InvalidateSave(name);
     return;
   }
 
@@ -1626,6 +1731,7 @@ function Host_Loadgame_f() {
   const version = parseInt(nextLine());
   if (version !== SAVEGAME_VERSION) {
     Con_Printf("Savegame is version %i, not %i\n", version, SAVEGAME_VERSION);
+    Host_InvalidateSave(name);
     return;
   }
 
@@ -1709,6 +1815,8 @@ function Host_Loadgame_f() {
 
   sv.num_edicts = entnum;
   sv.time = time;
+  sv.autosave.time = time;
+  sv.lastsave = name;
 
   for (let i = 0; i < NUM_SPAWN_PARMS; i++) {
     svs.clients![0].spawn_parms[i] = spawn_parms[i];

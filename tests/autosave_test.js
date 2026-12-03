@@ -1,6 +1,8 @@
 // Autosave on hide (src/autosave.ts, host_cmd.ts Host_AutoSave and
 // Host_MaybeOfferContinue): when to save, when to offer Continue, and the
-// save slot round trip on the headless host.
+// save slot round trip on the headless host. Then Ironwail's autosave during
+// play (host.ts Host_CheckAutosave, sv_autosave) and autoload (host_cmd.ts
+// Host_AutoLoad, sv_autoload): when it saves and what death loads.
 
 import {
   headless_frame,
@@ -10,13 +12,23 @@ import {
 } from "../server/headless_host.js";
 import { ca_connected, cl, cls } from "../src/core/client/client.ts";
 import { sv, svs } from "../src/core/server/server.ts";
-import { Cbuf_AddText } from "../src/core/cmd.ts";
+import { Cbuf_AddText, Cbuf_Execute } from "../src/core/cmd.ts";
 import { Cvar_FindVar, Cvar_SetValue } from "../src/core/cvar.ts";
 import {
   Host_AutoSave,
   Host_AutosaveVisible,
   Host_MaybeOfferContinue,
 } from "../src/core/host_cmd.ts";
+import { Host_CheckAutosave } from "../src/core/host.ts";
+import { host_timing } from "../src/core/host_state.ts";
+import { qcvm } from "../src/core/progs_state.ts";
+import {
+  FL_GODMODE,
+  FL_NOTARGET,
+  MOVETYPE_NOCLIP,
+  MOVETYPE_NONE,
+  MOVETYPE_WALK,
+} from "../src/core/server/sv_phys.ts";
 import { Key_Event, Key_ModalActive } from "../src/core/keys.ts";
 import {
   Autosave_EncodeMeta,
@@ -26,6 +38,7 @@ import {
   Autosave_ParseMeta,
   Autosave_UrlBlocksOffer,
 } from "../src/platform/browser/autosave.ts";
+import { Storage_ListSettingKeys } from "../src/platform/storage_port.ts";
 import { GD_MAPS } from "../server/game_data.js";
 
 function assert(cond, message) {
@@ -343,3 +356,382 @@ function cbufRun(text) {
   Cbuf_AddText(text + "\n");
   headless_frame();
 }
+
+// --- Ironwail's autosave during play (host.ts Host_CheckAutosave) ---
+
+const AUTOSAVE_PREFIX = "quake_save_autosave/";
+const LEVEL_KEY = AUTOSAVE_PREFIX + GD_MAPS.level;
+
+const player = () => svs.clients[0].edict.v;
+
+async function newGame() {
+  cbufRun("map " + GD_MAPS.level);
+  await headless_wait_signon();
+  for (let i = 0; i < 30; i++) headless_frame();
+  removeSaves();
+}
+
+function removeSaves() {
+  for (const key of Storage_ListSettingKeys()) {
+    if (key.startsWith("quake_save_")) localStorage.removeItem(key);
+  }
+}
+
+// A healthy player standing still, `elapsed` seconds after the last autosave
+function calm(elapsed) {
+  const v = player();
+  v.health = 100;
+  v.armortype = 0;
+  v.armorvalue = 0;
+  v.button0 = 0;
+  v.movetype = MOVETYPE_WALK;
+  v.flags = (v.flags | 0) & ~(FL_GODMODE | FL_NOTARGET);
+  v.watertype = -1;
+  v.teleport_time = 0;
+  v.velocity[0] = v.velocity[1] = v.velocity[2] = 0;
+  sv.time = 1000;
+  Object.assign(sv.autosave, {
+    secret_boost: 0,
+    prev_health: 100,
+    prev_secrets: qcvm.pr_global_struct.found_secrets,
+    time: 1000 - elapsed,
+    hurt_time: 0,
+    shoot_time: 0,
+    cheat: 0,
+  });
+}
+
+// Runs one check and the command it queued
+function checkSaves() {
+  localStorage.removeItem(LEVEL_KEY);
+  Host_CheckAutosave();
+  Cbuf_Execute();
+  return localStorage.getItem(LEVEL_KEY) !== null;
+}
+
+Deno.test("sv_autosave: Ironwail's cvars, defaults and archive flags", () => {
+  for (
+    const [name, value] of [
+      ["sv_autosave", "1"],
+      ["sv_autosave_interval", "30"],
+      ["sv_autoload", "2"],
+    ]
+  ) {
+    const cvar = Cvar_FindVar(name);
+    assert(cvar !== null && cvar.default_string === value, name + " default");
+    assert(cvar.archive === true, name + " is not archived");
+  }
+});
+
+Deno.test("sv_autosave: saves autosave/<map> once the interval has passed", async () => {
+  await newGame();
+  localStorage.setItem("quake_save_s0", "player save");
+  localStorage.removeItem(AUTOSAVE_META_KEY);
+
+  calm(29);
+  assert(checkSaves() === false, "saved before the interval");
+  calm(30);
+  assert(checkSaves() === true, "no save after the interval");
+  assert(sv.lastsave === "autosave/" + GD_MAPS.level, "lastsave");
+  assert(sv.autosave.time === 1000, "time not recorded");
+  assert(checkSaves() === false, "saved again at once");
+
+  // the hidden-tab save's slot, record and the menu's slots are left alone
+  assert(localStorage.getItem(SLOT_KEY) === null, "wrote the web slot");
+  assert(localStorage.getItem(AUTOSAVE_META_KEY) === null, "wrote the record");
+  assert(localStorage.getItem("quake_save_s0") === "player save", "s0");
+});
+
+Deno.test("sv_autosave: what holds a save back", async () => {
+  await newGame();
+  const held = (what, change, elapsed = 100) => {
+    calm(elapsed);
+    const undo = change();
+    try {
+      assert(checkSaves() === false, what + ": saved");
+    } finally {
+      if (undo !== undefined) undo();
+    }
+  };
+  const cvar = (name, value) => () => {
+    const old = Cvar_FindVar(name).value;
+    Cvar_SetValue(name, value);
+    return () => Cvar_SetValue(name, old);
+  };
+
+  held("sv_autosave 0", cvar("sv_autosave", 0));
+  held("interval 0", cvar("sv_autosave_interval", 0));
+  held("multiplayer", () => {
+    svs.maxclients = 2;
+    return () => svs.maxclients = 1;
+  });
+  held("intermission", () => {
+    cl.intermission = 1;
+    return () => cl.intermission = 0;
+  });
+  held("dead", () => {
+    player().health = 0;
+  });
+  held("just hurt", () => {
+    player().health = 90;
+  });
+  held("hurt 2 s ago", () => {
+    sv.autosave.hurt_time = 998;
+  });
+  held("firing", () => {
+    player().button0 = 1;
+  });
+  held("fired 2 s ago", () => {
+    sv.autosave.shoot_time = 998;
+  });
+  held("moving", () => {
+    player().velocity[0] = 101;
+  });
+  held("MOVETYPE_NONE", () => {
+    player().movetype = MOVETYPE_NONE;
+  });
+  held("noclip", () => {
+    player().movetype = MOVETYPE_NOCLIP;
+  });
+  held("god", () => {
+    player().flags = (player().flags | 0) | FL_GODMODE;
+  });
+  held("notarget", () => {
+    player().flags = (player().flags | 0) | FL_NOTARGET;
+  });
+  held("under 3 s", () => {
+    Cvar_SetValue("sv_autosave_interval", 1);
+    return () => Cvar_SetValue("sv_autosave_interval", 30);
+  }, 2);
+  held("time with cheats", () => {
+    sv.autosave.cheat = 80;
+  });
+
+  // time with cheats on is counted and nothing else is
+  calm(100);
+  player().movetype = MOVETYPE_NOCLIP;
+  const frametime = host_timing.host_frametime;
+  host_timing.host_frametime = 0.5;
+  try {
+    Host_CheckAutosave();
+  } finally {
+    host_timing.host_frametime = frametime;
+    player().movetype = MOVETYPE_WALK;
+  }
+  assert(sv.autosave.cheat === 0.5, "cheat time " + sv.autosave.cheat);
+});
+
+Deno.test("sv_autosave: Ironwail's score", async () => {
+  await newGame();
+  const at = (what, elapsed, change, saves) => {
+    calm(elapsed);
+    change();
+    assert(checkSaves() === saves, what);
+  };
+  const health = (now, before = now) => () => {
+    player().health = now;
+    sv.autosave.prev_health = before;
+  };
+
+  // low health saves less often; armor counts toward the 100
+  at("50 health, 45 s", 45, health(50), false);
+  at("50 health, 60 s", 60, health(50), true);
+  at("armor makes it up", 30, () => {
+    health(50)();
+    player().armortype = 0.5;
+    player().armorvalue = 100;
+  }, true);
+  // picking up health, a secret or a teleport brings it forward
+  at("25 s", 25, () => {}, false);
+  at("health pickup", 25, health(100, 80), true);
+  at("secret", 25, () => {
+    sv.autosave.prev_secrets = -1;
+  }, true);
+  at("teleport", 16, () => {
+    player().teleport_time = sv.time;
+  }, true);
+  // moving puts it back
+  at("walking at 80", 33, () => {
+    player().velocity[1] = 80;
+  }, false);
+  at("walking at 80, later", 36, () => {
+    player().velocity[1] = 80;
+  }, true);
+  // a scratch at full health (over 100, as with a megahealth) is not "hurt"
+  at("rot from 150", 30, health(149, 150), true);
+});
+
+Deno.test("sv_autosave: the server frame checks, and the save command runs", async () => {
+  await newGame();
+  calm(100);
+  headless_frame(); // Host_ServerFrame queues the command
+  headless_frame(); // which runs
+  assert(localStorage.getItem(LEVEL_KEY) !== null, "no autosave from a frame");
+});
+
+Deno.test("sv_autosave: only one autosave/ save is kept in storage", async () => {
+  await newGame();
+  localStorage.setItem(AUTOSAVE_PREFIX + "other", "old");
+  localStorage.setItem(SLOT_KEY, "web slot");
+  localStorage.setItem("quake_save_s0", "player save");
+  calm(30);
+  assert(checkSaves() === true, "no save");
+  assert(
+    localStorage.getItem(AUTOSAVE_PREFIX + "other") === null,
+    "the other map's autosave stayed",
+  );
+  assert(localStorage.getItem(SLOT_KEY) === "web slot", "web slot removed");
+  assert(localStorage.getItem("quake_save_s0") === "player save", "s0");
+});
+
+// --- Ironwail's autoload (host_cmd.c Host_AutoLoad) ---
+// LibreQuake's default_$generic.cfg sets sv_autoload 0, so each test that
+// expects a load sets the cvar itself.
+
+// ammo_shells marks which state came back: a new level start has 25
+const mark = (n) => player().ammo_shells = n;
+
+async function die(command = "restart") {
+  player().health = 0;
+  Cbuf_AddText(command + "\n");
+  Cbuf_Execute();
+  await headless_wait_signon();
+}
+
+function expectShells(n, what) {
+  assert(
+    player().ammo_shells === n,
+    what + ": " + player().ammo_shells + " shells, not " + n,
+  );
+}
+
+Deno.test("sv_autoload: death loads the last autosave, save or load", async () => {
+  Cvar_SetValue("sv_autoload", 2);
+  await newGame();
+  calm(30);
+  mark(61);
+  assert(checkSaves() === true, "no autosave");
+  mark(3);
+  await die();
+  expectShells(61, "after the autosave");
+  assert(player().health === 100, "still dead");
+  assert(sv.time - sv.autosave.time < 1, "autosave time after a load");
+
+  mark(62);
+  cbufRun("save s0");
+  mark(3);
+  await die();
+  expectShells(62, "after a manual save");
+
+  mark(63);
+  cbufRun("save s1");
+  cbufRun("load s0");
+  await headless_wait_signon();
+  mark(3);
+  await die();
+  expectShells(62, "after a load");
+});
+
+Deno.test("sv_autoload: 0 never, 2 when dead, 3 always", async () => {
+  const run = async (value, alive, loads) => {
+    await newGame();
+    mark(61);
+    cbufRun("save s0");
+    mark(3);
+    Cvar_SetValue("sv_autoload", value);
+    try {
+      if (alive) {
+        cbufRun("restart");
+        await headless_wait_signon();
+      } else {
+        await die();
+      }
+    } finally {
+      Cvar_SetValue("sv_autoload", 2);
+    }
+    expectShells(
+      loads ? 61 : 25,
+      "sv_autoload " + value + (alive ? " alive" : " dead"),
+    );
+  };
+
+  await run(0, false, false);
+  await run(2, false, true);
+  await run(2, true, false);
+  await run(3, true, true);
+});
+
+Deno.test("sv_autoload: 1 asks, and no restarts the level", async () => {
+  Cvar_SetValue("sv_autoload", 1);
+  try {
+    for (const [key, shells] of [["y", 61], ["n", 25]]) {
+      await newGame();
+      mark(61);
+      cbufRun("save s0");
+      mark(3);
+      player().health = 0;
+      Cbuf_AddText("restart\n");
+      Cbuf_Execute();
+      assert(Key_ModalActive() === true, "no prompt");
+      expectShells(3, "did not wait for the answer");
+      cbufRun("restart"); // the progs ask again while the prompt is up
+      expectShells(3, "a second restart did not wait");
+
+      Key_Event(key.charCodeAt(0), true);
+      Key_Event(key.charCodeAt(0), false);
+      cbufRun("");
+      await headless_wait_signon();
+      expectShells(shells, "answer " + key);
+      if (key === "n") assert(sv.lastsave === "", "lastsave kept");
+    }
+  } finally {
+    Cvar_SetValue("sv_autoload", 2);
+  }
+});
+
+Deno.test("sv_autoload: no save, or a lost one, restarts the level", async () => {
+  Cvar_SetValue("sv_autoload", 2);
+  await newGame();
+  assert(sv.lastsave === "", "lastsave after map");
+  mark(3);
+  await die();
+  expectShells(25, "no save");
+
+  cbufRun("save s0");
+  localStorage.removeItem("quake_save_s0");
+  mark(3);
+  await die();
+  expectShells(25, "lost save");
+
+  cbufRun("save s0");
+  localStorage.setItem("quake_save_s0", "4\nold version\n");
+  mark(3);
+  await die();
+  expectShells(25, "wrong version");
+});
+
+Deno.test("sv_autoload: changelevel to the same map loads, another map forgets", async () => {
+  Cvar_SetValue("sv_autoload", 2);
+  await newGame();
+  mark(61);
+  cbufRun("save s0");
+  mark(3);
+  await die("changelevel " + GD_MAPS.level);
+  expectShells(61, "same map");
+
+  sv.autosave.time = 5000;
+  cbufRun("map " + GD_MAPS.level);
+  await headless_wait_signon();
+  assert(sv.lastsave === "" && sv.autosave.time === 0, "state kept over map");
+
+  cbufRun("save s0");
+  cbufRun("changelevel start");
+  for (let i = 0; i < 200 && sv.name !== "start"; i++) {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    headless_frame();
+  }
+  await headless_wait_signon();
+  assert(sv.name === "start", "no changelevel: " + sv.name);
+  assert(sv.lastsave === "", "lastsave kept over changelevel");
+  removeSaves();
+});

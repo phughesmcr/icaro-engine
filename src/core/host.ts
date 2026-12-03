@@ -69,7 +69,15 @@ import {
   SV_SendClientMessages,
 } from "./server/sv_main.ts";
 import { SV_RunClients } from "./server/sv_user.ts";
-import { SV_Physics } from "./server/sv_phys.ts";
+import {
+  CONTENTS_LAVA,
+  CONTENTS_SLIME,
+  FL_GODMODE,
+  FL_NOTARGET,
+  MOVETYPE_NOCLIP,
+  MOVETYPE_NONE,
+  SV_Physics,
+} from "./server/sv_phys.ts";
 import {
   client_t,
   coop,
@@ -89,6 +97,7 @@ import {
   ca_disconnected,
   client_host_state,
   type ClientHost,
+  SIGNONS,
 } from "./client_host.ts";
 import type { GameModule } from "./game_module.ts";
 import { game_client_state } from "./game_client.ts";
@@ -140,6 +149,14 @@ const developer = new cvar_t("developer", "0");
 const pausable = new cvar_t("pausable", "1");
 
 const temp1 = new cvar_t("temp1", "0");
+
+// Ironwail host.c (it registers them in sv_main.c SV_Init)
+export const sv_autosave = new cvar_t("sv_autosave", "1", true);
+export const sv_autosave_interval = new cvar_t(
+  "sv_autosave_interval",
+  "30",
+  true,
+);
 
 // for the 2021 re-release (Ironwail host.c): its StartFrame writes campaign
 // every frame, mg1 reads horde, and every progs reads sv_cheats
@@ -223,6 +240,8 @@ function Host_InitLocal(game: GameModule): void {
   Cvar_RegisterVariable(pausable);
 
   Cvar_RegisterVariable(temp1);
+  Cvar_RegisterVariable(sv_autosave);
+  Cvar_RegisterVariable(sv_autosave_interval);
 
   Cvar_RegisterVariable(campaign);
   Cvar_RegisterVariable(horde);
@@ -397,6 +416,106 @@ export async function Host_Init(
   Sys_Printf("Host_Init complete\n");
 }
 
+/**
+ * Ironwail host.c Host_CheckAutosave: saves to autosave/<map> when the single
+ * player has gone long enough without saving and is not in danger. C's
+ * sv_player is the one client's edict, and qcvm->time is sv.time.
+ */
+export function Host_CheckAutosave(): void {
+  const clhost = client_host_state.host;
+  // a dedicated server has no client to save for
+  if (clhost === null) return;
+  if (
+    sv_autosave.value === 0 || sv_autosave_interval.value <= 0 ||
+    svs.maxclients !== 1 || clhost.cl.intermission !== 0
+  ) return;
+  const client = svs.clients![0];
+  if (client.active !== true || client.edict === null) return;
+  const v = client.edict.v;
+  const health = v.health;
+  if (health <= 0) return;
+
+  const state = sv.autosave;
+  const frametime = host_timing.host_frametime;
+
+  if (clhost.cls.signon === SIGNONS) {
+    // track new secrets
+    const secrets = qcvm.pr_global_struct!.found_secrets;
+    if (secrets !== state.prev_secrets) {
+      state.prev_secrets = secrets;
+      state.secret_boost = 1;
+    } else {
+      state.secret_boost = Math.max(0, state.secret_boost - frametime / 1.5);
+    }
+  }
+
+  // track health changes (0 is "not yet seen": the player is alive here)
+  if (state.prev_health === 0) state.prev_health = health;
+  const health_change = health - state.prev_health;
+  if (
+    health_change < 0 &&
+    (health_change < -3 || health < 100 || v.watertype === CONTENTS_SLIME ||
+      v.watertype === CONTENTS_LAVA)
+  ) {
+    state.hurt_time = sv.time;
+  }
+  state.prev_health = health;
+
+  // track attacking
+  if (v.button0 !== 0) state.shoot_time = sv.time;
+
+  // time spent with cheats active doesn't count
+  if (
+    v.movetype === MOVETYPE_NOCLIP ||
+    ((v.flags | 0) & (FL_GODMODE | FL_NOTARGET)) !== 0
+  ) {
+    state.cheat += frametime;
+    return;
+  }
+
+  // don't save if the player has been hurt or has fired recently
+  if (sv.time - state.hurt_time < 3) return;
+  if (sv.time - state.shoot_time < 3) return;
+
+  // only save when the player slows down a bit
+  const velocity = v.velocity;
+  const speed = Math.sqrt(
+    velocity[0] * velocity[0] + velocity[1] * velocity[1] +
+      velocity[2] * velocity[2],
+  );
+  if (speed > 100) return;
+
+  // Copper's func_void holds the player at the bottom for a bit before
+  // inflicting damage, so no longer falling doesn't mean safe
+  if (v.movetype === MOVETYPE_NONE) return;
+
+  // don't save too often
+  const elapsed = sv.time - state.time - state.cheat;
+  if (elapsed < 3) return;
+
+  // the fraction of the interval already passed
+  let score = elapsed / sv_autosave_interval.value;
+  // save less often with low health and armor
+  score *= Math.min(100, health + v.armortype * v.armorvalue) / 100;
+  // boost right after picking up health
+  score += Math.max(0, health_change) / 100;
+  // favour standing still or slowing down
+  score -= (speed / 100) * 0.25;
+  // boost after finding a secret
+  score += state.secret_boost * 0.25;
+  // boost after teleporting
+  score += Math.min(
+    1,
+    Math.max(0, 1 - (sv.time - v.teleport_time) / 1.5),
+  ) * 0.5;
+
+  if (score < 1) return;
+
+  state.time = sv.time;
+  state.cheat = 0;
+  Cbuf_AddText('save "autosave/' + sv.name + '" 0\n');
+}
+
 /** Runs server simulation for the current frame */
 export function Host_ServerFrame() {
   // run the world state
@@ -421,6 +540,8 @@ export function Host_ServerFrame() {
 
   // send all messages to the clients
   SV_SendClientMessages();
+
+  Host_CheckAutosave();
 }
 
 // Host_Frame

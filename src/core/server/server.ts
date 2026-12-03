@@ -57,6 +57,21 @@ export class server_static_t {
   }
 }
 
+/** Ironwail server.h server_t's autosave struct */
+export interface autosave_t {
+  secret_boost: number;
+  prev_health: number;
+  prev_secrets: number;
+  /** last autosave time */
+  time: number;
+  /** last time the player was hurt */
+  hurt_time: number;
+  /** last time the player attacked */
+  shoot_time: number;
+  /** time spent with cheats active since the last autosave */
+  cheat: number;
+}
+
 // server_t -- local server state
 
 export class server_t {
@@ -86,6 +101,12 @@ export class server_t {
   declare signon: sizebuf_t | null;
   declare num_signon_buffers: number;
   declare signon_buffers: sizebuf_t[];
+  /** Ironwail server.h: the save autoload loads, "" for none */
+  declare lastsave: string;
+  /** set while Host_AutoLoad runs; the load's SV_SpawnServer clears it */
+  declare autoloading: boolean;
+  /** Ironwail server.h: Host_CheckAutosave's state (host.ts) */
+  declare autosave: autosave_t;
 
   constructor() {
     this.active = false; // false if only a net client
@@ -123,6 +144,19 @@ export class server_t {
     this.signon = null; // sizebuf_t * -- the buffer being filled
     this.num_signon_buffers = 0;
     this.signon_buffers = []; // sizebuf_t *[MAX_SIGNON_BUFFERS]
+
+    // SV_SpawnServer makes a new server_t, as C's memset of sv does
+    this.lastsave = "";
+    this.autoloading = false;
+    this.autosave = {
+      secret_boost: 0,
+      prev_health: 0,
+      prev_secrets: 0,
+      time: 0,
+      hurt_time: 0,
+      shoot_time: 0,
+      cheat: 0,
+    };
   }
 }
 
