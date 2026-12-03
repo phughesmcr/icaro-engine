@@ -622,8 +622,9 @@ export function R_SetupGL(): void {
   }
 
   // The view rectangle uses virtual 2D coordinates with a top-left origin.
-  // Recreate Quake's physical-pixel viewport, then convert back to the logical
-  // coordinates Three.js expects before it reapplies the renderer pixel ratio.
+  // Recreate Quake's physical-pixel viewport, then convert back to the logical,
+  // top-left coordinates Three.js expects before it reapplies the renderer
+  // pixel ratio.
   if (isXRActive() === false && vid_state.renderer !== null) {
     vid_state.renderer.getDrawingBufferSize(_setupgl_drawingBufferSize);
     R_VrectToViewport(
@@ -996,7 +997,7 @@ function R_ViewBufferSize(): void {
 
 /**
  * Port-only helper for R_SetupGL's glViewport. Writes the Three.js viewport
- * (x, y, width, height in CSS pixels, bottom-left origin) for a view rectangle
+ * (x, y, width, height in CSS pixels, top-left origin) for a view rectangle
  * in virtual 2D coordinates. vrectScale maps those to 2D overlay pixels;
  * renderScale (vid_renderscale, from ?scale=) is the WebGL buffer's size
  * relative to the overlay, so the result is the same at every render scale.
@@ -1023,7 +1024,10 @@ export function R_VrectToViewport(
   if (y < bufferHeight) y++;
 
   out[0] = x / pixelRatio;
-  out[1] = y2 / pixelRatio;
+  // Deviation from gl_rmain.c R_SetupGL, which passes glViewport the bottom
+  // edge y2 counted from the bottom: three.js setViewport takes the top edge
+  // counted from the top, on WebGPU and on its WebGL2 backend.
+  out[1] = (bufferHeight - y) / pixelRatio;
   out[2] = (x2 - x) / pixelRatio;
   out[3] = (y - y2) / pixelRatio;
   return out;

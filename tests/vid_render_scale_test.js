@@ -29,6 +29,25 @@ Deno.test("VID_ParseRenderScale reads ?scale=, clamps it, and defaults to full r
   assertEqual(VID_ParseRenderScale("?scale=Infinity"), 1, "infinite");
 });
 
+// id's R_SetupGL measures y from the bottom for glViewport; three.js
+// setViewport measures it from the top.
+Deno.test("R_VrectToViewport measures y from the top of the canvas", () => {
+  // 760x473 overlay, UI scale 2, drawing buffer 1520x946 at pixel ratio 2
+  const viewport = (vrect) =>
+    R_VrectToViewport(new Float64Array(4), vrect, 2, 1, 1520, 946, 2);
+
+  // viewsize 100 above an opaque status bar: the view starts at the top
+  const full = viewport({ x: 0, y: 0, width: 760, height: 425 });
+  assertEqual(full[1], 0, "full width view's top");
+  assertEqual(full[3], 425, "full width view's height");
+
+  // viewsize 60: gl_screen.ts centres the view above the status bar. GLQuake's
+  // one-pixel expansion is half a CSS pixel here, and only on the top edge.
+  const small = viewport({ x: 152, y: 71, width: 456, height: 283 });
+  assertEqual(small[1], 70.5, "small view's top");
+  assertEqual(small[1] + small[3], 71 + 283, "small view's bottom");
+});
+
 // R_SetupGL's viewport must not depend on ?scale=: the view rectangle is in
 // 2D overlay pixels, and only the WebGL buffer shrinks.
 Deno.test("R_VrectToViewport gives the same viewport at every render scale", () => {
