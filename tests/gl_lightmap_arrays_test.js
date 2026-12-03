@@ -125,6 +125,11 @@ Deno.test("lightmap blocks past the layer limit go in further arrays", () => {
     assertEqual(layers[0][max - 1], max - 1, "its last layer");
     assertEqual(layers[1].join(), "0,1,2,3,4,5", "layers of the second");
 
+    // only the dlight plane changes after the load; it has arrays of its own
+    const firstDlight = gl_rsurf.R_LightmapArray(0, 3);
+    const secondDlight = gl_rsurf.R_LightmapArray(1, 3);
+    assertEqual(secondDlight.image.depth, 6, "split as the style plane is");
+
     // WebGL2 sends a changed block's rows to its own array and layer
     const sent = [];
     const webgl = {
@@ -137,7 +142,7 @@ Deno.test("lightmap blocks past the layer limit go in further arrays", () => {
       initTexture() {},
     };
     gl_rsurf.R_UploadLightmapRect(max + 2, { l: 0, t: 0, w: 1, h: 1 }, webgl);
-    assertEqual(sent[0][0], second, "to the second array");
+    assertEqual(sent[0][0], secondDlight, "to the second array");
     assertEqual(sent[0][1], 2, "layer 2");
 
     // WebGPU sends each array whole first, then the changed layer
@@ -150,12 +155,12 @@ Deno.test("lightmap blocks past the layer limit go in further arrays", () => {
     };
     gl_rsurf.R_UploadLightmapRect(0, { l: 0, t: 0, w: 1, h: 1 }, webgpu);
     gl_rsurf.R_UploadLightmapRect(max + 2, { l: 0, t: 0, w: 1, h: 1 }, webgpu);
-    assertEqual(inits[0], first, "the first array is initialised");
-    assertEqual(inits[1], second, "and so is the second");
-    assertEqual(second.layerUpdates.size, 0, "with no layer update");
+    assertEqual(inits[0], firstDlight, "the first array is initialised");
+    assertEqual(inits[1], secondDlight, "and so is the second");
+    assertEqual(secondDlight.layerUpdates.size, 0, "with no layer update");
     gl_rsurf.R_UploadLightmapRect(max + 2, { l: 0, t: 0, w: 1, h: 1 }, webgpu);
-    assertEqual([...second.layerUpdates].join(), "2", "then layer 2");
-    assertEqual(first.layerUpdates.size, 0, "of the second array only");
+    assertEqual([...secondDlight.layerUpdates].join(), "2", "then layer 2");
+    assertEqual(firstDlight.layerUpdates.size, 0, "of the second array only");
   } finally {
     cl.worldmodel = oldWorldmodel;
     for (let i = 0; i < oldModels.length; i++) {

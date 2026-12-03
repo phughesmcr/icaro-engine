@@ -310,7 +310,9 @@ How each regression of the prototype was handled:
    (`texSubImage3D` with the region's skip rows). WebGPU still uploads the
    changed layer, 64 KB, as on `dev`: three.js has no sub-layer region for an
    array texture there. A block texture is uploaded only if something else
-   samples it (a brush entity, lit water, a fallback batch).
+   samples it (a brush entity, lit water, a fallback batch). Since step 7.17 the
+   lightstyles are combined in the shader, and only the dynamic lights' plane
+   changes after the map loads.
 
 Deterministic pass (`low-end`, `spin`, GPU pass on, 20 samples), base then 6.6b:
 

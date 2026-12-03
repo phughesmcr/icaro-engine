@@ -89,14 +89,13 @@ Deno.test("context loss pauses drawing; restore re-sends the lightmaps", () => {
     gl_rsurf.GL_BuildLightmaps();
 
     const tex = gl_rsurf.lightmapTextures[0];
+    const dlight = gl_rsurf.lightmapDlightTextures[0];
     assertEqual(tex !== undefined, true, "a lightmap block exists");
-    tex.needsUpdate = false; // pretend it was uploaded
-    const lastRow = (gl_rsurf.BLOCK_HEIGHT - 1) * gl_rsurf.BLOCK_WIDTH * 4;
-    tex.image.data.fill(7);
 
-    // nothing pending: a blend pass leaves the data alone
+    // nothing pending: a blend pass uploads nothing
+    const idle = dlight.version;
     gl_rsurf.R_BlendLightmaps();
-    assertEqual(tex.image.data[lastRow], 7, "no pending rows before the loss");
+    assertEqual(dlight.version, idle, "no pending rows before the loss");
 
     loss.GL_ContextLoss_Reset();
     const canvas = makeCanvas();
@@ -127,12 +126,13 @@ Deno.test("context loss pauses drawing; restore re-sends the lightmaps", () => {
       "lightmap texture queued for a full upload",
     );
 
-    // the whole block is converted on the next blend pass
+    // and the next blend pass sends the whole dlight block
+    const queued = dlight.version;
     gl_rsurf.R_BlendLightmaps();
     assertEqual(
-      tex.image.data[lastRow] !== 7,
+      dlight.version > queued,
       true,
-      "every row converted after restore",
+      "dlight block uploaded after restore",
     );
   } finally {
     console.warn = warn;

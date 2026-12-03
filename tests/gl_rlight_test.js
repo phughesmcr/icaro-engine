@@ -10,6 +10,7 @@ const THREE = await import("three");
 const { cl, cl_dlights } = await import("../src/core/client/client.ts");
 const { r_origin } = await import("../src/core/render.ts");
 const { TR_BindClient, cl_frame, cl_world } = await import("./render_bind.js");
+const { TL_PlaneData } = await import("./lightmap_sample.js");
 TR_BindClient();
 
 function assertEqual(actual, expected, message) {
@@ -382,6 +383,51 @@ Deno.test("light 40 marks only its own surfaces and bit", () => {
   }
 });
 
+// A one-block map, so R_BuildDynamicLightmap has a dlight plane to write.
+function buildDynamicBlock() {
+  const oldModel = cl.model_precache[1];
+  const oldFrame = r_state.r_framecount;
+  try {
+    cl.model_precache[1] = {
+      name: "maps/__dlight.bsp",
+      numsurfaces: 1,
+      surfaces: [nodeSurface(0, {
+        extents: new Int16Array([0, 0]),
+        styles: new Uint8Array([255, 255, 255, 255]),
+        samples: null,
+        polys: null,
+        numedges: 0,
+        firstedge: 0,
+      })],
+      vertexes: [],
+      edges: [],
+      surfedges: [],
+    };
+    gl_rsurf.GL_BuildLightmaps();
+  } finally {
+    cl.model_precache[1] = oldModel;
+    r_state.r_framecount = oldFrame;
+  }
+}
+
+// The surface's dynamic light (red), luxel by luxel, built at the block's corner
+function dynamicLight(surface) {
+  surface.lightmaptexturenum = 0;
+  surface.light_s = 0;
+  surface.light_t = 0;
+  gl_rsurf.R_BuildDynamicLightmap(surface);
+  const data = TL_PlaneData(0, 3);
+  const smax = (surface.extents[0] >> 4) + 1;
+  const tmax = (surface.extents[1] >> 4) + 1;
+  const out = [];
+  for (let t = 0; t < tmax; t++) {
+    for (let s = 0; s < smax; s++) {
+      out.push(data[(t * gl_rsurf.BLOCK_WIDTH + s) * 4]);
+    }
+  }
+  return out;
+}
+
 Deno.test("lightmap dynamic lighting reads light 40, not light 8", () => {
   const oldFrame = r_state.r_framecount;
   const oldWorldmodel = cl.worldmodel;
@@ -405,9 +451,8 @@ Deno.test("lightmap dynamic lighting reads light 40, not light 8", () => {
       dlightframe: 5,
       dlightbits: new Uint32Array(2),
     };
-    const dest = new Uint8Array(1);
-
     cl.worldmodel = null;
+    buildDynamicBlock();
     for (const light of cl_dlights) {
       light.radius = 0;
       light.minlight = 0;
@@ -419,14 +464,12 @@ Deno.test("lightmap dynamic lighting reads light 40, not light 8", () => {
     surface.dlightbits[1] = 1 << 8;
     cl_dlights[8].radius = 200;
     cl_dlights[8].origin.set([0, 0, 16]);
-    gl_rsurf.R_BuildLightMap(surface, dest, 0, 1);
-    assertEqual(dest[0], 255, "light 8 ignored");
+    assertEqual(dynamicLight(surface)[0], 0, "light 8 ignored");
 
     // Light 40 itself lights the surface.
     cl_dlights[40].radius = 200;
     cl_dlights[40].origin.set([0, 0, 16]);
-    gl_rsurf.R_BuildLightMap(surface, dest, 0, 1);
-    assertEqual(dest[0] < 255, true, "light 40 adds light");
+    assertEqual(dynamicLight(surface)[0] > 0, true, "light 40 adds light");
   } finally {
     r_state.r_framecount = oldFrame;
     cl.worldmodel = oldWorldmodel;
@@ -517,6 +560,8 @@ Deno.test("surfaces R_PushDlights skips would not have been lit", () => {
     const leaf = { contents: -1 };
     let marked = 0;
     let skipped = 0;
+    cl.worldmodel = null;
+    buildDynamicBlock();
 
     for (let n = 0; n < 2000; n++) {
       const surface = nodeSurface(0, {
@@ -561,15 +606,12 @@ Deno.test("surfaces R_PushDlights skips would not have been lit", () => {
 
       // build it as if it had been marked: no luxel changes by more than the
       // one step that R_AddDynamicLights' integer distances allow at the rim
-      const smax = (surface.extents[0] >> 4) + 1;
-      const tmax = (surface.extents[1] >> 4) + 1;
-      const dest = new Uint8Array(smax * tmax);
       cl.worldmodel = null;
       surface.dlightframe = 30;
+      r_state.r_framecount = 30;
       surface.dlightbits[0] = 1;
-      gl_rsurf.R_BuildLightMap(surface, dest, 0, smax);
-      for (const value of dest) {
-        assertEqual(value >= 254, true, `case ${n}: skipped surface lit`);
+      for (const value of dynamicLight(surface)) {
+        assertEqual(value <= 1, true, `case ${n}: skipped surface lit`);
       }
     }
 

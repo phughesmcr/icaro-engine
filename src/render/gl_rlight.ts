@@ -116,8 +116,9 @@ export function R_AnimateLight(
   f -= i;
   if (!r_lerplightstyles.value) f = 0;
 
-  // Ironwail also fills a float array for its GPU lightmaps; here the
-  // lightmaps are built on the CPU from d_lightstylevalue alone
+  // Ironwail also fills a float array for its GPU lightmaps; here
+  // R_BlendLightmaps scales d_lightstylevalue into the world shader's
+  // (GL_SetLightstyles)
   for (let j = 0; j < MAX_LIGHTSTYLES; j++) {
     const style = cl_lightstyle[j];
     if (!style || !style.length) {
@@ -319,7 +320,7 @@ export function R_RemoveDlights(): void {
  * than 32 lights (MAX_DLIGHTS) can be told apart. Also QuakeSpasm's
  * ("johnfitz -- rewritten to use LordHavoc's lighting speedup"): of a node's
  * surfaces, only those whose nearest point is within the light's radius are
- * marked, so R_BuildLightMap doesn't rebuild the rest. id marks them all.
+ * marked, so the rest get no dynamic lightmap rebuilt. id marks them all.
  */
 export function R_MarkLights(
   light: dlight_t,

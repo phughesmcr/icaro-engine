@@ -1,0 +1,356 @@
+// Lightstyles on the GPU: the planes GL_BuildLightmaps lays out, put through
+// the world shader's formula (lightmap_sample.js), against the lightmaps
+// QuakeSpasm's R_BuildLightMap (r_brush.c at 13f16f2) would build on the CPU.
+// Every surface here is synthetic.
+
+// Bootstrap the renderer's existing circular module graph in its safe order.
+const gl_rsurf = await import("../src/render/gl_rsurf.ts");
+
+await import("../src/render/gl_rmain.ts");
+const gl_rlight = await import("../src/render/gl_rlight.ts");
+const glquake = await import("../src/render/glquake.ts");
+const mats = await import("../src/render/gl_materials.ts");
+const { r_state } = await import("../src/render/r_state.ts");
+const { cl, cl_dlights, cl_lightstyle } = await import(
+  "../src/core/client/client.ts"
+);
+const { TR_BindClient } = await import("./render_bind.js");
+const { TL_Light, TL_PlaneData } = await import("./lightmap_sample.js");
+TR_BindClient();
+
+function assertEqual(actual, expected, message) {
+  if (actual !== expected) {
+    throw new Error(`${message}: expected ${expected}, got ${actual}`);
+  }
+}
+
+const SMAX = 5;
+const TMAX = 4;
+const SIZE = SMAX * TMAX;
+
+// deterministic samples over the whole byte range
+function noise(length, seed) {
+  const out = new Uint8Array(length);
+  let x = seed * 2654435761 >>> 0;
+  for (let i = 0; i < length; i++) {
+    x = Math.imul(x ^ (x >>> 13), 0x5bd1e995) + i >>> 0;
+    out[i] = x >>> 24;
+  }
+  return out;
+}
+
+// A SMAX x TMAX luxel surface on the z = 0 plane with the given styles
+function makeSurface(styles, rgb, seed) {
+  const all = [255, 255, 255, 255];
+  styles.forEach((s, i) => all[i] = s);
+  return {
+    flags: 0,
+    numedges: 0,
+    firstedge: 0,
+    polys: null,
+    extents: new Int16Array([(SMAX - 1) * 16, (TMAX - 1) * 16]),
+    texturemins: new Int16Array([0, 0]),
+    styles: new Uint8Array(all),
+    cached_light: new Int32Array(4),
+    cached_dlight: false,
+    dlightframe: -1,
+    dlightbits: new Uint32Array(2),
+    samples: noise(SIZE * styles.length * (rgb ? 3 : 1), seed),
+    sampleOffset: 0,
+    rgbsamples: rgb,
+    plane: { normal: new Float32Array([0, 0, 1]), dist: 0 },
+    texinfo: {
+      vecs: [new Float32Array([1, 0, 0, 0]), new Float32Array([0, 1, 0, 0])],
+    },
+    lightmaptexturenum: 0,
+    light_s: 0,
+    light_t: 0,
+  };
+}
+
+// QuakeSpasm r_brush.c R_BuildLightMap, with id's R_AddDynamicLights for a
+// surface on z = 0 whose s and t are x and y: the light of every channel of
+// every luxel (C stores 255 - light).
+function referenceLightmap(surf, lit, dlight) {
+  const channels = lit ? 3 : 1;
+  const blocklights = new Array(SIZE * channels).fill(0);
+  let offset = 0;
+  for (let maps = 0; maps < 4 && surf.styles[maps] !== 255; maps++) {
+    const scale = glquake.d_lightstylevalue[surf.styles[maps]];
+    for (let i = 0; i < SIZE; i++) {
+      for (let c = 0; c < channels; c++) {
+        blocklights[i * channels + c] += scale *
+          (surf.rgbsamples ?
+            surf.samples[offset + i * 3 + c] :
+            surf.samples[offset + i]);
+      }
+    }
+    offset += SIZE * (surf.rgbsamples ? 3 : 1);
+  }
+
+  if (dlight !== null) {
+    const dist = dlight.origin[2];
+    const rad = dlight.radius - Math.abs(dist);
+    const minlight = rad - dlight.minlight;
+    for (let t = 0; t < TMAX; t++) {
+      let td = (dlight.origin[1] - t * 16) | 0;
+      if (td < 0) td = -td;
+      for (let s = 0; s < SMAX; s++) {
+        let sd = (dlight.origin[0] - s * 16) | 0;
+        if (sd < 0) sd = -sd;
+        const d = sd > td ? sd + (td >> 1) : td + (sd >> 1);
+        if (d >= minlight) continue;
+        for (let c = 0; c < channels; c++) {
+          blocklights[(t * SMAX + s) * channels + c] +=
+            ((rad - d) * (lit ? dlight.color[c] : 1) * 256) | 0;
+        }
+      }
+    }
+  }
+
+  const shift = glquake.gl_overbright.value !== 0 ? 8 : 7;
+  return blocklights.map((t) => Math.min(t >> shift, 255));
+}
+
+// Throws where the shader's light and the reference's differ by a level. The
+// reference floors each channel's sum once; the shader keeps the fraction (and
+// the dlight plane floors its own part), so they differ by less than one level.
+function compare(surf, lit, dlight, label) {
+  const want = referenceLightmap(surf, lit, dlight);
+  for (let t = 0; t < TMAX; t++) {
+    for (let s = 0; s < SMAX; s++) {
+      const got = TL_Light(surf, s, t);
+      for (let c = 0; c < 3; c++) {
+        const i = (t * SMAX + s) * (lit ? 3 : 1) + (lit ? c : 0);
+        const diff = Math.abs(got[c] - want[i]);
+        if (!(diff < 1)) {
+          throw new Error(
+            `${label} luxel ${s},${t} channel ${c}: ` +
+              `reference ${want[i]}, shader ${got[c]}`,
+          );
+        }
+      }
+    }
+  }
+}
+
+const STYLE_STRINGS = [
+  "m",
+  "mmnmmommommnonmmonqnmmo", // FLICKER
+  "abcdefghijklmnopqrstuvwxyzyxwvutsrqponmlkjihgfedcb", // SLOW STRONG PULSE
+  "mmmmmaaaaammmmmaaaaaabcdefgabcdefg", // CANDLE
+  "az",
+  "zzzz",
+];
+
+// Runs fn after GL_BuildLightmaps on a world of the surfaces, with the lights
+// styles animating, then restores the client and the renderer.
+function withWorld(litfile, surfaces, fn) {
+  const saved = {
+    frame: r_state.r_framecount,
+    model: cl.model_precache[1],
+    next: cl.model_precache[2],
+    worldmodel: cl.worldmodel,
+    styles: Array.from(glquake.d_lightstylevalue),
+    maps: STYLE_STRINGS.map((_, i) => cl_lightstyle[i].map),
+    overbright: glquake.gl_overbright.value,
+    fullbright: glquake.r_fullbright.value,
+    lerp: gl_rlight.r_lerplightstyles.value,
+    texsort: glquake.gl_texsort.value,
+    dlights: cl_dlights.map((l) => ({
+      radius: l.radius,
+      minlight: l.minlight,
+      origin: Array.from(l.origin),
+      color: Array.from(l.color),
+    })),
+  };
+  try {
+    STYLE_STRINGS.forEach((map, i) => setStyle(i, map));
+    glquake.gl_texsort.value = 1;
+    glquake.r_fullbright.value = 0;
+    const world = {
+      name: "maps/__styles_world.bsp",
+      litfile: litfile,
+      lightdata: new Uint8Array(1),
+      numsurfaces: surfaces.length,
+      surfaces: surfaces,
+      vertexes: [],
+      edges: [],
+      surfedges: [],
+    };
+    cl.worldmodel = world;
+    cl.model_precache[1] = world;
+    cl.model_precache[2] = null;
+    for (const light of cl_dlights) light.radius = 0;
+    gl_rsurf.GL_BuildLightmaps();
+    fn(world);
+  } finally {
+    saved.maps.forEach((map, i) => setStyle(i, map));
+    glquake.d_lightstylevalue.set(saved.styles);
+    cl.model_precache[1] = saved.model;
+    cl.model_precache[2] = saved.next;
+    cl.worldmodel = saved.worldmodel;
+    glquake.gl_overbright.value = saved.overbright;
+    glquake.r_fullbright.value = saved.fullbright;
+    gl_rlight.r_lerplightstyles.value = saved.lerp;
+    glquake.gl_texsort.value = saved.texsort;
+    saved.dlights.forEach((l, i) => {
+      cl_dlights[i].radius = l.radius;
+      cl_dlights[i].minlight = l.minlight;
+      cl_dlights[i].origin.set(l.origin);
+      cl_dlights[i].color.set(l.color);
+    });
+    gl_rsurf.GL_BuildLightmaps();
+    r_state.r_framecount = saved.frame;
+  }
+}
+
+function setStyle(i, map) {
+  cl_lightstyle[i].map = map;
+  cl_lightstyle[i].length = map.length;
+}
+
+// A frame at time: the styles' values, each surface's turn, the uploads
+function drawFrame(world, time) {
+  r_state.r_framecount++;
+  gl_rlight.R_AnimateLight({ time }, cl_lightstyle);
+  for (const surf of world.surfaces) gl_rsurf.R_RenderDynamicLightmaps(surf);
+  gl_rsurf.R_BlendLightmaps();
+}
+
+const TIMES = [0.05, 0.33, 1.27, 2.5, 4.99];
+
+// planes: how many style planes the map must get
+function checkParity(litfile, surfaces, planes) {
+  withWorld(litfile, surfaces, (world) => {
+    for (let p = 0; p < 3; p++) {
+      assertEqual(TL_PlaneData(0, p) !== null, p < planes, `plane ${p}`);
+    }
+    for (const lerp of [1, 0]) {
+      gl_rlight.r_lerplightstyles.value = lerp;
+      for (const overbright of [1, 0]) {
+        glquake.gl_overbright.value = overbright;
+        for (const time of TIMES) {
+          drawFrame(world, time);
+          surfaces.forEach((surf, i) => {
+            const label =
+              `surface ${i} lerp ${lerp} ob ${overbright} t ${time}`;
+            compare(surf, litfile, null, label);
+          });
+        }
+      }
+    }
+  });
+}
+
+Deno.test("shader light matches R_BuildLightMap: mono map, 1 to 4 styles", () => {
+  checkParity(false, [
+    makeSurface([0], false, 1),
+    makeSurface([1, 2], false, 2),
+    makeSurface([3, 1, 4], false, 3),
+    makeSurface([2, 5, 1, 3], false, 4),
+    makeSurface([5], false, 5),
+  ], 1);
+});
+
+Deno.test("shader light matches R_BuildLightMap: .lit map, three planes", () => {
+  checkParity(true, [
+    makeSurface([0], true, 11),
+    makeSurface([1, 2], true, 12),
+    makeSurface([3, 1, 4], true, 13),
+    makeSurface([2, 5, 1, 3], true, 14),
+    makeSurface([4, 2], false, 15), // a mono model in a .lit map
+    makeSurface([1, 2, 3], false, 16),
+  ], 3);
+});
+
+Deno.test("shader light matches R_BuildLightMap: .lit maps of one and two planes", () => {
+  checkParity(true, [makeSurface([2], true, 21)], 1);
+  checkParity(true, [
+    makeSurface([2], true, 22),
+    makeSurface([1, 4], true, 23),
+  ], 2);
+});
+
+Deno.test("the styles' values interpolate and an animated style rebuilds nothing", () => {
+  const surf = makeSurface([2, 1], true, 31);
+  withWorld(true, [surf], (world) => {
+    glquake.gl_overbright.value = 1;
+    gl_rlight.r_lerplightstyles.value = 1;
+    drawFrame(world, 0.33);
+    const first = mats.GL_GetLightstyle(2);
+    const block = gl_rsurf.lightmapTextures[0];
+    const dlight = gl_rsurf.lightmapDlightTextures[0];
+    const data = [0, 1].map((p) => TL_PlaneData(0, p).slice());
+    const versions = `${block.version},${dlight.version}`;
+
+    drawFrame(world, 0.35);
+    const second = mats.GL_GetLightstyle(2);
+    assertEqual(first !== second, true, "interpolated within one letter");
+    assertEqual(
+      second,
+      glquake.d_lightstylevalue[2] / 256,
+      "uniform follows d_lightstylevalue",
+    );
+    assertEqual(`${block.version},${dlight.version}`, versions, "no upload");
+    data.forEach((before, p) => {
+      assertEqual(
+        TL_PlaneData(0, p).every((v, i) => v === before[i]),
+        true,
+        `plane ${p} unchanged`,
+      );
+    });
+  });
+});
+
+Deno.test("dynamic lights go into the dlight plane and leave it", () => {
+  for (const litfile of [true, false]) {
+    const surf = makeSurface([1], litfile, 41);
+    withWorld(litfile, [surf], (world) => {
+      const light = cl_dlights[0];
+      light.radius = 90;
+      light.minlight = 8;
+      light.origin.set([20, 10, 6]);
+      light.color.set([1, 0.5, 0.25]);
+      for (const overbright of [1, 0]) {
+        glquake.gl_overbright.value = overbright;
+        surf.dlightframe = r_state.r_framecount + 1;
+        surf.dlightbits[0] = 1;
+        drawFrame(world, 0.33);
+        assertEqual(mats.GL_GetDynamicLightmaps(), true, "plane sampled");
+        compare(surf, litfile, light, `dlight ob ${overbright}`);
+
+        // the light has gone: its luxels are cleared
+        drawFrame(world, 0.33);
+        assertEqual(mats.GL_GetDynamicLightmaps(), false, "plane not sampled");
+        assertEqual(surf.cached_dlight, false, "no longer cached");
+        const plane = TL_PlaneData(0, 3);
+        assertEqual(
+          plane.every((v, i) => i % 4 === 3 || v === 0),
+          true,
+          "dlight plane cleared",
+        );
+        compare(surf, litfile, null, `after dlight ob ${overbright}`);
+      }
+    });
+  }
+});
+
+Deno.test("lmStyles carries a surface's styles up to the first 255", () => {
+  const surf = makeSurface([3, 1], true, 51);
+  surf.styles[3] = 7; // never read: the list ends at the first 255
+  surf.polys = {
+    numverts: 3,
+    verts: new Float32Array(3 * 7),
+    next: null,
+    chain: null,
+  };
+  const geometry = gl_rsurf.R_WorldSurfaceGeometry({ surf });
+  const attribute = geometry.attributes.lmStyles;
+  assertEqual(attribute.normalized, true, "bytes arrive over 255");
+  assertEqual(
+    Array.from(attribute.array.subarray(0, 12)).join(","),
+    "3,1,255,255,3,1,255,255,3,1,255,255",
+    "per vertex",
+  );
+});

@@ -391,9 +391,9 @@ function withWorld(fn) {
 
 Deno.test("the lightmap array shares the blocks' data and WebGL2 sends it rows", () => {
   withWorld(() => {
-    const arr = gl_rsurf.R_LightmapArray();
+    const arr = gl_rsurf.R_LightmapArray(0, 3);
     if (arr === null) throw new Error("a lit world has a lightmap array");
-    const block = gl_rsurf.lightmapTextures[0];
+    const block = gl_rsurf.lightmapDlightTextures[0];
     assertEqual(
       block.image.data.buffer,
       arr.image.data.buffer,
@@ -431,7 +431,7 @@ Deno.test("the lightmap array shares the blocks' data and WebGL2 sends it rows",
 
 Deno.test("WebGPU: the first array upload carries no layer update, later ones do", () => {
   withWorld(() => {
-    const arr = gl_rsurf.R_LightmapArray();
+    const arr = gl_rsurf.R_LightmapArray(0, 3);
     const inits = [];
     const r = {
       backend: { isWebGPUBackend: true },
@@ -439,7 +439,10 @@ Deno.test("WebGPU: the first array upload carries no layer update, later ones do
         inits.push(t);
       },
     };
+    // as after the renderer has drawn it: only a new version is sent
+    const drawn = arr.version;
     gl_rsurf.R_UploadLightmapRect(0, { l: 0, t: 4, w: 1, h: 2 }, r);
+    assertEqual(arr.version > drawn, true, "a new version to send");
     assertEqual(inits[0], arr, "the first upload initialises the array");
     assertEqual(arr.layerUpdates.size, 0, "with no layer update");
     gl_rsurf.R_UploadLightmapRect(0, { l: 0, t: 4, w: 1, h: 2 }, r);
@@ -458,7 +461,7 @@ Deno.test("WebGPU: the first array upload carries no layer update, later ones do
 
 Deno.test("the block texture is uploaded only when something else samples it", () => {
   withWorld(() => {
-    const block = gl_rsurf.lightmapTextures[0];
+    const block = gl_rsurf.lightmapDlightTextures[0];
     const r = {
       backend: { isWebGPUBackend: true },
       initTexture() {},
