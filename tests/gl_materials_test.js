@@ -27,6 +27,7 @@ import {
   GL_GetAlphaSkySpeed,
   GL_GetLightmapOnly,
   GL_GetLightmapScale,
+  GL_GetLightstyle,
   GL_GetParticleUnits,
   GL_GetSkyFog,
   GL_GetSkyOrigin,
@@ -36,6 +37,7 @@ import {
   GL_SetAlphaSkySpeed,
   GL_SetLightmapOnly,
   GL_SetLightmapScale,
+  GL_SetLightstyles,
   GL_SetParticleMaterialSize,
   GL_SetParticleMaterialTexture,
   GL_SetParticleUnits,
@@ -82,7 +84,7 @@ Deno.test("gl_materials: world BSP material variants (lit, unlit, fullbright, cu
 
   const lit = GL_CreateWorldMaterial({
     diffuseMap: diffuse,
-    lightmapTex: lm,
+    lightmap: { mono: true, styles: [lm], dlight: null },
     fullbrightMap: fb,
     alphaTest: 0.666,
     underwater: true,
@@ -128,6 +130,34 @@ Deno.test("gl_materials: world BSP material variants (lit, unlit, fullbright, cu
   assertEqual(unlit.lightMap, null, "no lightMap when unlit");
 });
 
+Deno.test("gl_materials: lightstyle values, full light and dlight uniforms", () => {
+  const values = new Int32Array(256).fill(264);
+  values[1] = 128;
+  values[255] = 999;
+  GL_SetLightstyles(values, 256);
+  assertEqual(GL_GetLightstyle(1), 0.5, "value over the divisor");
+  assertEqual(GL_GetLightstyle(255), 0, "255 is no style");
+  GL_SetLightstyles(values, 128);
+  assertEqual(GL_GetLightstyle(1), 1, "without gl_overbright");
+  values.fill(264);
+  GL_SetLightstyles(values, 256);
+
+  // every layout and plane count builds
+  for (const mono of [true, false]) {
+    for (let planes = 1; planes <= (mono ? 1 : 3); planes++) {
+      const material = GL_CreateWorldMaterial({
+        diffuseMap: makeTex(),
+        lightmap: {
+          mono,
+          styles: Array.from({ length: planes }, makeTex),
+          dlight: makeTex(),
+        },
+      });
+      assert(material.colorNode !== null, `mono ${mono}, ${planes} planes`);
+    }
+  }
+});
+
 Deno.test("gl_materials: turb liquid materials (unlit and r_litwater 1)", () => {
   const diffuse = makeTex();
   const lm = makeTex();
@@ -141,7 +171,7 @@ Deno.test("gl_materials: turb liquid materials (unlit and r_litwater 1)", () => 
 
   const lit = GL_CreateTurbMaterial({
     diffuseMap: diffuse,
-    lightmapTex: lm,
+    lightmap: { mono: false, styles: [lm], dlight: makeTex() },
     opacity: 1.0,
   });
   assertEqual(lit.transparent, false, "opaque at alpha 1");

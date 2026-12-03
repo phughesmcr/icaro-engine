@@ -26,6 +26,7 @@ const {
 } = await import("../src/core/pak.ts");
 const { writeMap, smallMap } = await import("../tools/base/synthetic_bsp.js");
 const { TR_AsDedicated, TR_BindClient } = await import("./render_bind.js");
+const { TL_PlaneData, TL_Texel } = await import("./lightmap_sample.js");
 TR_BindClient();
 
 function assertEqual(actual, expected, message) {
@@ -307,11 +308,14 @@ function makeSurface(samples, rgb) {
   };
 }
 
-// Texel (s, t) of the surface's block texture as [ r, g, b ]
-function texel(surf, s, t) {
-  const data = gl_rsurf.lightmapTextures[surf.lightmaptexturenum].image.data;
+// Luxel (s, t) of the surface as the world shader lights it, "r,g,b"
+const texel = TL_Texel;
+
+// The dlight plane's four bytes at luxel (s, t) of the surface
+function dlightTexel(surf, s, t) {
+  const data = TL_PlaneData(surf.lightmaptexturenum, 3);
   const p = ((surf.light_t + t) * gl_rsurf.BLOCK_WIDTH + surf.light_s + s) * 4;
-  return [data[p], data[p + 1], data[p + 2]].join(",");
+  return Array.from(data.subarray(p, p + 4)).join(",");
 }
 
 // Runs fn after GL_BuildLightmaps on a world of the given surfaces, then
@@ -367,40 +371,15 @@ Deno.test("a lit map builds RGB lightmaps, and mono surfaces in it stay grey", (
     assertEqual(texel(rgb, 0, 1), "255,2,4", "clamped red");
     assertEqual(texel(rgb, 1, 1), "6,8,10", "last luxel");
     assertEqual(texel(mono, 0, 0), "60,60,60", "mono surface in a lit map");
-
-    // the row upload converts all three channels
-    const tex = gl_rsurf.lightmapTextures[rgb.lightmaptexturenum];
-    tex.image.data.fill(7);
-    gl_rsurf.R_UploadLightmapRect(rgb.lightmaptexturenum, {
-      l: 0,
-      t: rgb.light_t,
-      w: 2,
-      h: 2,
-    }, null);
-    assertEqual(texel(rgb, 0, 0), "20,100,200", "uploaded rgb luxel");
-    assertEqual(
-      tex.image
-        .data[(rgb.light_t * gl_rsurf.BLOCK_WIDTH + rgb.light_s) * 4 + 3],
-      255,
-      "alpha",
-    );
   });
 });
 
-Deno.test("a map without a .lit keeps one-byte lightmaps", () => {
+Deno.test("a map without a .lit has one mono plane", () => {
   const mono = makeSurface(new Uint8Array([30, 40, 50, 60]), false);
   withLightmaps(false, [mono], () => {
     assertEqual(texel(mono, 0, 0), "60,60,60", "first luxel");
     assertEqual(texel(mono, 1, 1), "120,120,120", "last luxel");
-
-    // R_BuildLightMap still writes one byte a texel
-    const dest = new Uint8Array(4);
-    gl_rsurf.R_BuildLightMap(mono, dest, 0, 2);
-    assertEqual(
-      Array.from(dest).join(","),
-      [255 - 60, 255 - 80, 255 - 100, 255 - 120].join(","),
-      "luminance bytes",
-    );
+    assertEqual(TL_PlaneData(0, 1), null, "no second plane");
   });
 });
 
@@ -422,28 +401,33 @@ Deno.test("dynamic lights add their colour to RGB lightmaps", () => {
       cl_dlights[0].radius = 100;
       cl_dlights[0].origin.set([0, 0, 0]);
 
-      const dest = new Uint8Array(4 * 2 * 2).fill(1);
-      gl_rsurf.R_BuildLightMap(rgb, dest, 0, 2 * 4);
-      // luxel (0, 0) is at the light: 100 units, 200 after >> 7, inverted
+      gl_rsurf.R_BuildDynamicLightmap(rgb);
+      // luxel (0, 0) is at the light: 100 units, 200 after >> 7
       assertEqual(
-        Array.from(dest.subarray(0, 4)).join(","),
-        "55,55,55,1",
+        dlightTexel(rgb, 0, 0),
+        "200,200,200,0",
         "white dlight, alpha byte untouched",
       );
-      assertEqual(
-        dest[4] === dest[5] && dest[5] === dest[6],
-        true,
-        "second luxel grey",
-      );
+      const [r, g, b] = dlightTexel(rgb, 1, 0).split(",");
+      assertEqual(r === g && g === b, true, "second luxel grey");
 
       // a coloured dlight (the 2021 quad glow) scales each channel
       cl_dlights[0].color.set([0.25, 0.25, 1]);
-      gl_rsurf.R_BuildLightMap(rgb, dest, 0, 2 * 4);
-      assertEqual(
-        Array.from(dest.subarray(0, 4)).join(","),
-        "205,205,55,1",
-        "blue dlight",
-      );
+      gl_rsurf.R_BuildDynamicLightmap(rgb);
+      assertEqual(dlightTexel(rgb, 0, 0), "50,50,200,0", "blue dlight");
+
+      // the row upload leaves the plane's data as it is
+      // (dlightTexel made the plane array, which the upload then marks)
+      const array = gl_rsurf.R_LightmapArray(0, 3);
+      const version = array.version;
+      gl_rsurf.R_UploadLightmapRect(rgb.lightmaptexturenum, {
+        l: 0,
+        t: rgb.light_t,
+        w: 2,
+        h: 2,
+      }, null);
+      assertEqual(array.version, version + 1, "uploaded");
+      assertEqual(dlightTexel(rgb, 0, 0), "50,50,200,0", "uploaded rgb luxel");
     });
   } finally {
     cl_dlights.forEach((l, i) => {
@@ -585,7 +569,7 @@ Deno.test("paks of one game directory share a search path; a .lit from a lower d
 
 // Lightmap rebuilds
 
-Deno.test("r_fullbright rebuilds RGB lightmaps at the right offsets", () => {
+Deno.test("r_fullbright lights RGB and mono surfaces fully", () => {
   const rgb = makeSurface(
     new Uint8Array([10, 50, 100, 0, 0, 0, 200, 1, 2, 3, 4, 5]),
     true,
@@ -603,9 +587,9 @@ Deno.test("r_fullbright rebuilds RGB lightmaps at the right offsets", () => {
 
       glquake.r_fullbright.value = 0;
       gl_rsurf.R_BlendLightmaps();
-      assertEqual(texel(rgb, 0, 0), "20,100,200", "rgb surface restored");
-      assertEqual(texel(rgb, 1, 1), "6,8,10", "last rgb luxel restored");
-      assertEqual(texel(mono, 0, 0), "60,60,60", "mono surface restored");
+      assertEqual(texel(rgb, 0, 0), "20,100,200", "rgb surface back");
+      assertEqual(texel(rgb, 1, 1), "6,8,10", "last rgb luxel back");
+      assertEqual(texel(mono, 0, 0), "60,60,60", "mono surface back");
     } finally {
       glquake.r_fullbright.value = oldFullbright;
       gl_rsurf.R_BlendLightmaps();
@@ -614,7 +598,7 @@ Deno.test("r_fullbright rebuilds RGB lightmaps at the right offsets", () => {
   });
 });
 
-Deno.test("a mono map after a lit map goes back to one-byte lightmaps", () => {
+Deno.test("a mono map after a lit map goes back to one mono plane", () => {
   withLightmaps(
     true,
     [makeSurface(new Uint8Array(12).fill(9), true)],
@@ -624,13 +608,6 @@ Deno.test("a mono map after a lit map goes back to one-byte lightmaps", () => {
   const mono = makeSurface(new Uint8Array([30, 40, 50, 60]), false);
   withLightmaps(false, [mono], () => {
     assertEqual(texel(mono, 1, 1), "120,120,120", "mono texel");
-    const dest = new Uint8Array(4);
-    gl_rsurf.R_BuildLightMap(mono, dest, 0, 2);
-    assertEqual(
-      Array.from(dest).join(","),
-      [255 - 60, 255 - 80, 255 - 100, 255 - 120].join(","),
-      "luminance bytes",
-    );
   });
 });
 
@@ -643,24 +620,24 @@ Deno.test("R_LightmapByte: GLQuake shifts by 7, gl_overbright by 8", () => {
       [0, 0, 0],
       [30, 60, 30],
       [127, 254, 127],
-      [
-        128,
-        255,
-        128,
-      ],
+      [128, 255, 128],
       [200, 255, 200],
       [255, 255, 255],
     ]
   ) {
     const t = sample * 256;
-    assertEqual(gl_rsurf.R_LightmapByte(t, false), 255 - glq, `glq ${sample}`);
-    assertEqual(gl_rsurf.R_LightmapByte(t, true), 255 - ob, `ob ${sample}`);
+    assertEqual(gl_rsurf.R_LightmapByte(t, false), glq, `glq ${sample}`);
+    assertEqual(gl_rsurf.R_LightmapByte(t, true), ob, `ob ${sample}`);
   }
   // styles and dlights add past one sample's 255: clamped either way
-  assertEqual(gl_rsurf.R_LightmapByte(600 * 256, true), 0, "ob clamps at 255");
+  assertEqual(
+    gl_rsurf.R_LightmapByte(600 * 256, true),
+    255,
+    "ob clamps at 255",
+  );
 });
 
-Deno.test("gl_overbright keeps light above 128 and rebuilds on toggle", () => {
+Deno.test("gl_overbright keeps light above 128, toggled without a rebuild", () => {
   const rgb = makeSurface(
     new Uint8Array([10, 50, 200, 0, 0, 0, 200, 1, 2, 3, 4, 5]),
     true,
@@ -691,7 +668,7 @@ Deno.test("gl_overbright keeps light above 128 and rebuilds on toggle", () => {
   });
 });
 
-Deno.test("r_fullbright with gl_overbright fills at half so the shader shows x1", () => {
+Deno.test("r_fullbright with gl_overbright lights at half so the shader shows x1", () => {
   assertEqual(gl_rsurf.R_FullLight(false), 255 * 256, "glquake fill");
   assertEqual(gl_rsurf.R_FullLight(true), 128 * 256, "overbright fill");
   const rgb = makeSurface(
@@ -719,7 +696,7 @@ Deno.test("r_fullbright with gl_overbright fills at half so the shader shows x1"
   });
 });
 
-Deno.test("GL_BuildLightmaps builds at the current gl_overbright", () => {
+Deno.test("GL_BuildLightmaps starts at the current gl_overbright", () => {
   const mono = makeSurface(new Uint8Array([30, 0, 0, 200]), false);
   const old = glquake.gl_overbright.value;
   try {

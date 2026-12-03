@@ -54,6 +54,7 @@ import {
   positionLocal,
   positionView,
   pow,
+  renderGroup,
   select,
   shiftLeft,
   shiftRight,
@@ -257,11 +258,166 @@ export function GL_GetParticleUnits(): number {
   return _uParticleUnits.value;
 }
 
+// Lightmaps (used by sections 1 and 2)
+//
+// A lightmap block holds each surface's samples by style, and the fragment
+// shader combines them with the styles' current values, so an animated or
+// interpolated lightstyle rebuilds and uploads nothing (Ironwail gl_shaders.h
+// world shader at 3fa96fe; r_brush.c GL_FillSurfaceLightmap). Dynamic lights
+// are still added on the CPU, into a plane of their own (gl_rsurf.ts).
+//
+// Planes are RGBA textures (or texture arrays) of the same layout:
+// - mono lighting: one plane, r g b a the samples of the surface's styles[0..3]
+// - coloured (.lit), a surface with 1 or 2 styles: plane k's rgb is the RGB of
+//   its style k
+// - coloured, 3 or 4 styles: plane c's r g b a are channel c (r, g, b) of
+//   styles[0..3], Ironwail's transposed layout, so it takes 3 fetches, not 4
+//
+// Deliberate deviation from QuakeSpasm r_brush.c R_BuildLightMap: it floors and
+// clamps each luxel to a byte before GL filters them; here the samples are
+// filtered, summed and then clamped, as in Ironwail.
+
+/** The textures of one lightmap block, or of one array of blocks. */
+export interface LightmapTextures {
+  /** one byte a sample (no model has a .lit) */
+  mono: boolean;
+  /** the style planes: 1 when mono, else 1 to 3 */
+  styles: THREE.Texture[];
+  /** the dynamic lights' plane, already scaled to light; null without one */
+  dlight: THREE.Texture | null;
+}
+
+// d_lightstylevalue / 256 (or / 128 without gl_overbright), as Ironwail's
+// lightstyle buffer; 255 (no style) is 0. In the render group: set once a
+// frame, whatever the number of materials.
+const _lightstyleValues: number[] = new Array(256).fill(264 / 256);
+_lightstyleValues[255] = 0;
+const _uLightstyles = uniformArray(_lightstyleValues, "float")
+  .setGroup(renderGroup);
+// > 0: every luxel has this light (r_fullbright, a world without light data)
+const _uFullLight: FloatUniform = uniform(0).setGroup(renderGroup);
+// > 0: a surface drawn this frame has dynamic light in the dlight plane
+const _uDynamicLightmaps: FloatUniform = uniform(0).setGroup(renderGroup);
+
+/** Sets the styles' values from d_lightstylevalue, each over divisor. */
+export function GL_SetLightstyles(
+  values: ArrayLike<number>,
+  divisor: number,
+): void {
+  for (let i = 0; i < 255; i++) _lightstyleValues[i] = values[i] / divisor;
+}
+
+export function GL_GetLightstyle(style: number): number {
+  return _lightstyleValues[style];
+}
+
+export function GL_SetFullLight(value: number): void {
+  _uFullLight.value = value;
+}
+
+export function GL_GetFullLight(): number {
+  return _uFullLight.value;
+}
+
+export function GL_SetDynamicLightmaps(active: boolean): void {
+  _uDynamicLightmaps.value = active ? 1 : 0;
+}
+
+export function GL_GetDynamicLightmaps(): boolean {
+  return _uDynamicLightmaps.value > 0;
+}
+
+/**
+ * The light of a lit fragment at uv1, times the gl_overbright scale. The
+ * geometry carries lmStyles (the surface's four style bytes, normalized);
+ * layer is the block's layer when the textures are arrays. Fetches inside a
+ * branch name level 0 (a lightmap has no other): WGSL allows no derivatives
+ * there.
+ */
+function _quakeLightNode(
+  lightmap: LightmapTextures,
+  layer: Node<"int"> | null,
+): { light: Vec3Node; base: TexNode } {
+  const lmUv = uv(1);
+  const planes = lightmap.styles.map((t) => {
+    const node: TexNode = texture(t, lmUv);
+    return layer !== null ? node.depth(layer) : node;
+  });
+  const sample = (node: TexNode): TexNode => node.level(int(0));
+
+  // 0.5 over the byte, for int()
+  const styles = attribute("lmStyles", "vec4").mul(255.0).add(0.5);
+  const value = (style: FloatNode): FloatNode =>
+    (_uLightstyles.element(int(style)) as unknown as Vec4Node)
+      .x as unknown as FloatNode;
+  const scales = varying(vec4(
+    value(styles.x),
+    value(styles.y),
+    value(styles.z),
+    value(styles.w),
+  ));
+  // 0: one style, 1: two, 2: three or four (the transposed layout)
+  const kind = !lightmap.mono && planes.length > 1 ?
+    varying(int(select(
+      styles.z.lessThan(255.0),
+      int(2),
+      select(styles.y.lessThan(255.0), int(1), int(0)),
+    ))) :
+    null;
+  const dlight = lightmap.dlight === null ? null : (
+    layer !== null ?
+      texture(lightmap.dlight, lmUv).depth(layer) :
+      texture(lightmap.dlight, lmUv)
+  );
+
+  const light = Fn(() => {
+    const sum = vec3(0.0).toVar();
+    if (lightmap.mono) {
+      sum.assign(vec3(dot(sample(planes[0]), scales)));
+    } else if (kind === null) {
+      sum.assign(sample(planes[0]).rgb.mul(scales.x));
+    } else {
+      const two = () => {
+        sum.assign(
+          sample(planes[0]).rgb.mul(scales.x)
+            .add(sample(planes[1]).rgb.mul(scales.y)),
+        );
+      };
+      const first = If(kind.equal(int(0)), () => {
+        sum.assign(sample(planes[0]).rgb.mul(scales.x));
+      });
+      if (planes.length === 2) {
+        first.Else(two);
+      } else {
+        first.ElseIf(kind.equal(int(1)), two).Else(() => {
+          sum.assign(vec3(
+            dot(sample(planes[0]), scales),
+            dot(sample(planes[1]), scales),
+            dot(sample(planes[2]), scales),
+          ));
+        });
+      }
+    }
+    if (dlight !== null) {
+      If(_uDynamicLightmaps.greaterThan(0.0), () => {
+        sum.addAssign(sample(dlight).rgb);
+      });
+    }
+    return select(
+      _uFullLight.greaterThan(0.0),
+      vec3(_uFullLight),
+      min(sum, vec3(1.0)),
+    );
+  })() as unknown as Vec3Node;
+
+  return { light: light.mul(_uLightmapScale), base: planes[0] };
+}
+
 // 1. World & Brush BSP Surfaces
 
 export interface WorldMaterialOptions {
   diffuseMap: THREE.Texture | null;
-  lightmapTex?: THREE.Texture | null;
+  lightmap?: LightmapTextures | null;
   fullbrightMap?: THREE.Texture | null;
   underwater?: boolean;
   alphaTest?: number;
@@ -308,7 +464,7 @@ function _buildUnderwaterPositionNode() {
 
 /**
  * Creates a TSL MeshBasicNodeMaterial for world and brush BSP surfaces:
- * - Display-space GL_MODULATE between diffuse texture and raw lightmap (uv1)
+ * - Display-space GL_MODULATE between diffuse texture and raw light (uv1)
  * - gl_overbright (1x/2x via _uLightmapScale) and r_lightmap (_uLightmapOnly)
  * - Optional fullbright overlay texture (palette indices 224-255)
  * - Optional fence ('{') alpha cutout (alphaTest)
@@ -319,7 +475,8 @@ export function GL_CreateWorldMaterial(
   options: WorldMaterialOptions,
 ): WorldNodeMaterial {
   const diffuseMap = options.diffuseMap ?? null;
-  const lightmapTex = options.lightmapTex ?? null;
+  const lightmap = options.lightmap ?? null;
+  const lightmapTex = lightmap !== null ? lightmap.styles[0] : null;
   const fullbrightMap = options.fullbrightMap ?? null;
   const underwater = options.underwater === true;
   const alphaTest = options.alphaTest ?? 0;
@@ -348,8 +505,9 @@ export function GL_CreateWorldMaterial(
   let fullbrightTexNode: TexNode | null = null;
   let uHasFullbright: FloatUniform | null = null;
 
-  if (lightmapTex !== null) {
-    lightmapTexNode = texture(lightmapTex, uv(1));
+  if (lightmap !== null) {
+    const { light: quakeLight, base } = _quakeLightNode(lightmap, null);
+    lightmapTexNode = base;
     fullbrightTexNode = texture(fullbrightMap ?? _getBlackTexture(), uv());
     uHasFullbright = uniform(fullbrightMap !== null ? 1 : 0);
 
@@ -361,7 +519,6 @@ export function GL_CreateWorldMaterial(
       vec3(1.0),
       _uLightmapOnly,
     );
-    const quakeLight = min(lightmapTexNode.rgb, vec3(1.0)).mul(_uLightmapScale);
     const fbEncoded = _toSRGB(fullbrightTexNode.rgb)
       .mul(uHasFullbright)
       .mul(float(1.0).sub(_uLightmapOnly));
@@ -405,7 +562,7 @@ export interface WorldArrayMaterialOptions {
    */
   layerMap: ReturnType<typeof uniformArray> | null;
   /** lightmap blocks as layers; a vertex names its block's layer (lmPage) */
-  lightmapArray?: THREE.Texture | null;
+  lightmapArray?: LightmapTextures | null;
   underwater?: boolean;
   alphaTest?: number;
 }
@@ -454,9 +611,8 @@ export function GL_CreateWorldArrayMaterial(
 
   if (lightmapArray !== null) {
     const page = varying(int(attribute("lmPage", "float").add(0.5)));
-    const lightmapTexNode: TexNode = texture(lightmapArray, uv(1)).depth(page);
+    const quakeLight = _quakeLightNode(lightmapArray, page).light;
     const encodedTexel = mix(_toSRGB(diffuseRgb), vec3(1.0), _uLightmapOnly);
-    const quakeLight = min(lightmapTexNode.rgb, vec3(1.0)).mul(_uLightmapScale);
     let fbEncoded: Vec3Node = vec3(0.0) as unknown as Vec3Node;
     if (options.fullbrightArray !== null) {
       const fullbrightTexNode: TexNode = texture(options.fullbrightArray, uv())
@@ -521,7 +677,7 @@ export function GL_UpdateWorldMaterialTextures(
 
 export interface TurbMaterialOptions {
   diffuseMap: THREE.Texture | null;
-  lightmapTex?: THREE.Texture | null;
+  lightmap?: LightmapTextures | null;
   opacity?: number;
   transparent?: boolean;
   fallbackColor?: number;
@@ -545,7 +701,8 @@ export function GL_CreateTurbMaterial(
   options: TurbMaterialOptions,
 ): MeshBasicNodeMaterial {
   const diffuseMap = options.diffuseMap ?? null;
-  const lightmapTex = options.lightmapTex ?? null;
+  const lightmap = options.lightmap ?? null;
+  const lightmapTex = lightmap !== null ? lightmap.styles[0] : null;
   const opacity = options.opacity ?? 1.0;
   const transparent = options.transparent ?? opacity < 1.0;
   const fallbackHex = options.fallbackColor ?? 0x406080;
@@ -585,14 +742,13 @@ export function GL_CreateTurbMaterial(
     texture(diffuseMap, turbUv).rgb :
     vec3(fallbackColorNode.r, fallbackColorNode.g, fallbackColorNode.b);
 
-  if (lightmapTex !== null) {
-    const lmSample = texture(lightmapTex, uv(1)).rgb;
+  if (lightmap !== null) {
+    const quakeLight = _quakeLightNode(lightmap, null).light;
     const encodedTexel = mix(
       _toSRGB(baseColorNode),
       vec3(1.0),
       _uLightmapOnly,
     );
-    const quakeLight = min(lmSample, vec3(1.0)).mul(_uLightmapScale);
     const combined = min(encodedTexel.mul(quakeLight), vec3(1.0));
     material.colorNode = vec4(_fromSRGB(combined), 1.0);
   } else {

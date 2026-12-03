@@ -162,7 +162,7 @@ Deno.test("world lightmap TSL material configures encoded lightmap combine and c
 
   const mat = gl_materials.GL_CreateWorldMaterial({
     diffuseMap: diffuse,
-    lightmapTex: lmTex,
+    lightmap: { mono: true, styles: [lmTex], dlight: null },
     fullbrightMap: fbTex,
   });
 

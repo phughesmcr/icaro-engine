@@ -23,14 +23,18 @@ import {
   GL_CreateWorldArrayMaterial,
   GL_CreateWorldMaterial,
   GL_SetAlphaSkySpeed,
+  GL_SetDynamicLightmaps,
+  GL_SetFullLight,
   GL_SetLightmapOnly,
   GL_SetLightmapScale,
+  GL_SetLightstyles,
   GL_SetSkyBoxCubemap,
   GL_SetSkyOrigin,
   GL_SetSolidSkySpeed,
   GL_SetTurbTime,
   GL_SetWaterWarpTime,
   GL_UpdateWorldMaterialTextures,
+  type LightmapTextures,
 } from "./gl_materials.ts";
 
 /**
@@ -129,9 +133,18 @@ function createQuakeLightmapMaterial(
   lightmapTex: THREE.Texture | null,
   underwater = false,
 ): WorldNodeMaterial {
+  // a texture of no block (tests) is one mono plane
+  const block = lightmapTex === null ?
+    -1 :
+    lightmapTextures.indexOf(lightmapTex as THREE.DataTexture);
+  const lightmap: LightmapTextures | null = block >= 0 ?
+    R_BlockLightmap(block) :
+    lightmapTex === null ?
+    null :
+    { mono: true, styles: [lightmapTex], dlight: null };
   const material = GL_CreateWorldMaterial({
     diffuseMap,
-    lightmapTex,
+    lightmap,
     fullbrightMap: diffuseMap != null && diffuseMap._fullbright != null ?
       diffuseMap._fullbright :
       null,
@@ -329,6 +342,7 @@ export interface WorldBatchGroup {
 
 /** Surfaces of a brush model that R_DrawBrushModel merges into one mesh. */
 interface BrushSurfaceGroup {
+  surfaces: msurface_t[];
   polys: (glpoly_t | null)[];
   normals: (Vec3Read | null)[];
   baseTex: texture_t;
@@ -376,15 +390,12 @@ const GL_RGBA = 0x1908;
 // 1 (GL_LUMINANCE), or 4 (GL_RGBA) when a model has .lit coloured lighting
 let lightmap_bytes = 1;
 
-/**
- * gl_overbright as the lightmaps were last built: QuakeSpasm's R_BuildLightMap
- * reads the cvar, but here GL_BuildLightmaps and R_CheckLightmapCvars latch it,
- * so a block never mixes the two scales with the shader's _lightmapScale.
- */
-let lightmap_overbright = false;
+// r_framecount of the last frame that wrote a dynamic light into the dlight
+// planes: the shader samples them only in that frame
+let _dlightWriteFrame = -1;
 
 /**
- * The blocklights fill for r_fullbright or a world with no light data: id's
+ * The blocklights value of r_fullbright or a world with no light data: id's
  * 255 * 256, or 128 * 256 with gl_overbright so the shader's doubling shows
  * the texture at x1 (to 1/255), as QuakeSpasm's texture-only
  * r_fullbright_cheatsafe path does (gl_rmain.c R_SetupView).
@@ -394,22 +405,22 @@ export function R_FullLight(overbright: boolean): number {
 }
 
 /**
- * R_BuildLightMap's "bound, invert, and shift" for one channel: blocklights
- * holds 8.8 light, a sample times its style (256 is normal). GLQuake shifts by
- * 7, so sample 128 is full light and brighter samples clamp. QuakeSpasm's
+ * R_BuildLightMap's "bound and shift" for one channel: blocklights holds 8.8
+ * light, a sample times its style (256 is normal). GLQuake shifts by 7, so
+ * sample 128 is full light and brighter samples clamp. QuakeSpasm's
  * gl_overbright shifts by 8 and the shader doubles it, which keeps samples up
- * to 255. Returns the stored byte, 255 - light.
+ * to 255. Returns the light, 0 to 255 (C stores 255 - light).
  */
 export function R_LightmapByte(t: number, overbright: boolean): number {
   t >>= overbright === true ? 8 : 7;
-  if (t > 255) t = 255;
-  return 255 - t;
+  return t > 255 ? 255 : t;
 }
 
 // Deliberate deviation: GLQuake's 18*18 only fits 256-unit extents (WinQuake's
 // limit), not GLQuake's own 512, and writes past it were dropped. Size it for
 // one whole lightmap block as QuakeSpasm does: 2000-unit extents (gl_model.ts
-// MAX_SURFACE_EXTENTS) give at most 126x126 luxels. GL_BuildLightmaps makes
+// MAX_SURFACE_EXTENTS) give at most 126x126 luxels. Only the dynamic lights
+// are summed here. GL_BuildLightmaps makes
 // it three times bigger (r, g, b a luxel) the first time a map has a .lit.
 let blocklights = new Uint32Array(BLOCK_WIDTH * BLOCK_HEIGHT);
 
@@ -445,11 +456,6 @@ const lightmap_polys: (glpoly_t | null)[] = [];
 const lightmap_modified: boolean[] = [];
 const lightmap_rectchange: glRect_t[] = [];
 
-// the lightmap texture data needs to be kept in main memory
-// so texsubimage can update properly. One array per block, as QuakeSpasm's
-// lightmaps[i].data, so adding a block never moves the others.
-const lightmaps: Uint8Array[] = [];
-
 // QuakeSpasm: AllocBlock only fills the newest block, so one column-height
 // array is enough (allocated[column] = height used so far).
 const allocated = new Int32Array(BLOCK_WIDTH);
@@ -461,11 +467,10 @@ let last_lightmap_allocated = 0;
  * needs more, never per frame.
  */
 function GL_GrowLightmaps(count: number): void {
-  while (lightmaps.length < count) {
+  while (lightmap_polys.length < count) {
     lightmap_polys.push(null);
     lightmap_modified.push(false);
     lightmap_rectchange.push(new glRect_t());
-    lightmaps.push(new Uint8Array(4 * BLOCK_WIDTH * BLOCK_HEIGHT));
   }
 }
 
@@ -780,11 +785,11 @@ function _getLitWaterMaterial(
 
   let material = _litWaterMaterialCache.get(cacheKey);
   if (material === undefined) {
-    const lightmapTex = lightmapTextures[lightmapnum];
+    const lightmap = R_BlockLightmap(lightmapnum);
     lightmap_gpu_used[lightmapnum] = 1;
     material = GL_CreateTurbMaterial({
       diffuseMap: tex,
-      lightmapTex,
+      lightmap,
       transparent: opKey === 0,
       opacity,
       side: batched ? THREE.FrontSide : THREE.DoubleSide,
@@ -818,7 +823,7 @@ function _getBrushWaterMaterial(
     if (lmNum >= 0) lightmap_gpu_used[lmNum] = 1;
     material = GL_RegisterCullMaterial(GL_CreateTurbMaterial({
       diffuseMap: tex,
-      lightmapTex: lmNum >= 0 ? lightmapTextures[lmNum] : null,
+      lightmap: lmNum >= 0 ? R_BlockLightmap(lmNum) : null,
       transparent: alpha < 1,
       opacity: alpha,
     }));
@@ -1133,6 +1138,7 @@ function R_FillPolyArrays(
 // brush entity surfaces that share the same material into one draw call.
 
 function _mergeGLPolys(
+  surfaces: msurface_t[],
   polys: (glpoly_t | null)[],
   planeNormals: (Vec3Read | null)[],
 ): THREE.BufferGeometry | null {
@@ -1151,6 +1157,7 @@ function _mergeGLPolys(
   const normals = new Float32Array(totalTriangles * 9);
   const uvs = new Float32Array(totalTriangles * 6);
   const lmUvs = new Float32Array(totalTriangles * 6);
+  const lmStyles = new Uint8Array(totalTriangles * 12);
 
   let triOffset = 0;
 
@@ -1219,6 +1226,7 @@ function _mergeGLPolys(
       lmUvs[uvBase + 5] = verts[i2 * VERTEXSIZE + 6];
     }
 
+    R_FillLightStyles(surfaces[p], lmStyles, triOffset * 3, numTriangles * 3);
     triOffset += numTriangles;
   }
 
@@ -1227,6 +1235,7 @@ function _mergeGLPolys(
   geometry.setAttribute("normal", new THREE.BufferAttribute(normals, 3));
   geometry.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
   geometry.setAttribute("uv1", new THREE.BufferAttribute(lmUvs, 2));
+  geometry.setAttribute("lmStyles", R_LightStylesAttribute(lmStyles));
 
   return geometry;
 }
@@ -1329,6 +1338,9 @@ function EmitWaterPolysQuake(
         "uv1",
         new THREE.BufferAttribute(new Float32Array(lmArr), 2),
       );
+      const lmStyles = new Uint8Array(vertexCount * 4);
+      R_FillLightStyles(fa, lmStyles, 0, vertexCount);
+      geometry.setAttribute("lmStyles", R_LightStylesAttribute(lmStyles));
     }
     geometry.setIndex(idxArr);
     geometry.computeVertexNormals();
@@ -1470,8 +1482,6 @@ export function R_DrawSequentialPoly(s: msurface_t): void {
 // R_RenderBrushPoly
 
 export function R_RenderBrushPoly(fa: msurface_t): void {
-  let maps;
-
   ++r_state.c_brush_polys;
 
   if (fa.flags & SURF_DRAWSKY) {
@@ -1502,88 +1512,7 @@ export function R_RenderBrushPoly(fa: msurface_t): void {
     lightmap_polys[fa.lightmaptexturenum] = fa.polys;
   }
 
-  // check for lightmap modification
-  for (maps = 0; maps < MAXLIGHTMAPS && fa.styles[maps] !== 255; maps++) {
-    if (d_lightstylevalue[fa.styles[maps]] !== fa.cached_light[maps]) {
-      // dynamic -- need to rebuild lightmap
-      if (r_dynamic.value) {
-        lightmap_modified[fa.lightmaptexturenum] = true;
-        const theRect = lightmap_rectchange[fa.lightmaptexturenum];
-        if (fa.light_t < theRect.t) {
-          if (theRect.h) {
-            theRect.h += theRect.t - fa.light_t;
-          }
-          theRect.t = fa.light_t;
-        }
-
-        if (fa.light_s < theRect.l) {
-          if (theRect.w) {
-            theRect.w += theRect.l - fa.light_s;
-          }
-          theRect.l = fa.light_s;
-        }
-
-        const smax = (fa.extents[0] >> 4) + 1;
-        const tmax = (fa.extents[1] >> 4) + 1;
-        if ((theRect.w + theRect.l) < (fa.light_s + smax)) {
-          theRect.w = (fa.light_s - theRect.l) + smax;
-        }
-        if ((theRect.h + theRect.t) < (fa.light_t + tmax)) {
-          theRect.h = (fa.light_t - theRect.t) + tmax;
-        }
-
-        const offset = fa.light_t * BLOCK_WIDTH * lightmap_bytes +
-          fa.light_s * lightmap_bytes;
-        R_BuildLightMap(
-          fa,
-          lightmaps[fa.lightmaptexturenum],
-          offset,
-          BLOCK_WIDTH * lightmap_bytes,
-        );
-      }
-
-      break;
-    }
-  }
-
-  // Also check if dynamic this frame or dynamic previously
-  if (fa.dlightframe === r_state.r_framecount || fa.cached_dlight) {
-    if (r_dynamic.value) {
-      lightmap_modified[fa.lightmaptexturenum] = true;
-      const theRect = lightmap_rectchange[fa.lightmaptexturenum];
-      if (fa.light_t < theRect.t) {
-        if (theRect.h) {
-          theRect.h += theRect.t - fa.light_t;
-        }
-        theRect.t = fa.light_t;
-      }
-
-      if (fa.light_s < theRect.l) {
-        if (theRect.w) {
-          theRect.w += theRect.l - fa.light_s;
-        }
-        theRect.l = fa.light_s;
-      }
-
-      const smax = (fa.extents[0] >> 4) + 1;
-      const tmax = (fa.extents[1] >> 4) + 1;
-      if ((theRect.w + theRect.l) < (fa.light_s + smax)) {
-        theRect.w = (fa.light_s - theRect.l) + smax;
-      }
-      if ((theRect.h + theRect.t) < (fa.light_t + tmax)) {
-        theRect.h = (fa.light_t - theRect.t) + tmax;
-      }
-
-      const offset = fa.light_t * BLOCK_WIDTH * lightmap_bytes +
-        fa.light_s * lightmap_bytes;
-      R_BuildLightMap(
-        fa,
-        lightmaps[fa.lightmaptexturenum],
-        offset,
-        BLOCK_WIDTH * lightmap_bytes,
-      );
-    }
-  }
+  R_UpdateSurfaceLightmap(fa);
 }
 
 // R_RenderDynamicLightmaps (multitexture path)
@@ -1603,95 +1532,47 @@ export function R_RenderDynamicLightmaps(fa: msurface_t): void {
   R_UpdateSurfaceLightmap(fa);
 }
 
+/** Grows block i's changed rectangle to hold the surface's luxels. */
+function R_MarkLightmapRect(fa: msurface_t): void {
+  lightmap_modified[fa.lightmaptexturenum] = true;
+  const theRect = lightmap_rectchange[fa.lightmaptexturenum];
+  if (fa.light_t < theRect.t) {
+    if (theRect.h) {
+      theRect.h += theRect.t - fa.light_t;
+    }
+    theRect.t = fa.light_t;
+  }
+
+  if (fa.light_s < theRect.l) {
+    if (theRect.w) {
+      theRect.w += theRect.l - fa.light_s;
+    }
+    theRect.l = fa.light_s;
+  }
+
+  const smax = (fa.extents[0] >> 4) + 1;
+  const tmax = (fa.extents[1] >> 4) + 1;
+  if ((theRect.w + theRect.l) < (fa.light_s + smax)) {
+    theRect.w = (fa.light_s - theRect.l) + smax;
+  }
+  if ((theRect.h + theRect.t) < (fa.light_t + tmax)) {
+    theRect.h = (fa.light_t - theRect.t) + tmax;
+  }
+}
+
 /**
- * The second half of R_RenderDynamicLightmaps: rebuilds the surface's part of
- * its lightmap block when a lightstyle or dlight changed it. Lit water
- * (R_DrawTurbSurface) uses it alone: its polys are warp polygons, not
+ * The second half of R_RenderDynamicLightmaps: rewrites the surface's part of
+ * the dlight plane when a dynamic light is on it or has just left. A changed
+ * lightstyle needs nothing: the shader reads the styles' values (id compares
+ * them with cached_light and rebuilds the surface). Lit water
+ * (R_DrawTurbSurface) uses this alone: its polys are warp polygons, not
  * lightmap chain polys.
  */
 function R_UpdateSurfaceLightmap(fa: msurface_t): void {
-  let maps;
-
-  // check for lightmap modification
-  for (maps = 0; maps < MAXLIGHTMAPS && fa.styles[maps] !== 255; maps++) {
-    if (d_lightstylevalue[fa.styles[maps]] !== fa.cached_light[maps]) {
-      if (r_dynamic.value) {
-        lightmap_modified[fa.lightmaptexturenum] = true;
-        const theRect = lightmap_rectchange[fa.lightmaptexturenum];
-        if (fa.light_t < theRect.t) {
-          if (theRect.h) {
-            theRect.h += theRect.t - fa.light_t;
-          }
-          theRect.t = fa.light_t;
-        }
-
-        if (fa.light_s < theRect.l) {
-          if (theRect.w) {
-            theRect.w += theRect.l - fa.light_s;
-          }
-          theRect.l = fa.light_s;
-        }
-
-        const smax = (fa.extents[0] >> 4) + 1;
-        const tmax = (fa.extents[1] >> 4) + 1;
-        if ((theRect.w + theRect.l) < (fa.light_s + smax)) {
-          theRect.w = (fa.light_s - theRect.l) + smax;
-        }
-        if ((theRect.h + theRect.t) < (fa.light_t + tmax)) {
-          theRect.h = (fa.light_t - theRect.t) + tmax;
-        }
-
-        const offset = fa.light_t * BLOCK_WIDTH * lightmap_bytes +
-          fa.light_s * lightmap_bytes;
-        R_BuildLightMap(
-          fa,
-          lightmaps[fa.lightmaptexturenum],
-          offset,
-          BLOCK_WIDTH * lightmap_bytes,
-        );
-      }
-
-      break;
-    }
-  }
-
-  if (fa.dlightframe === r_state.r_framecount || fa.cached_dlight) {
-    if (r_dynamic.value) {
-      lightmap_modified[fa.lightmaptexturenum] = true;
-      const theRect = lightmap_rectchange[fa.lightmaptexturenum];
-      if (fa.light_t < theRect.t) {
-        if (theRect.h) {
-          theRect.h += theRect.t - fa.light_t;
-        }
-        theRect.t = fa.light_t;
-      }
-
-      if (fa.light_s < theRect.l) {
-        if (theRect.w) {
-          theRect.w += theRect.l - fa.light_s;
-        }
-        theRect.l = fa.light_s;
-      }
-
-      const smax = (fa.extents[0] >> 4) + 1;
-      const tmax = (fa.extents[1] >> 4) + 1;
-      if ((theRect.w + theRect.l) < (fa.light_s + smax)) {
-        theRect.w = (fa.light_s - theRect.l) + smax;
-      }
-      if ((theRect.h + theRect.t) < (fa.light_t + tmax)) {
-        theRect.h = (fa.light_t - theRect.t) + tmax;
-      }
-
-      const offset = fa.light_t * BLOCK_WIDTH * lightmap_bytes +
-        fa.light_s * lightmap_bytes;
-      R_BuildLightMap(
-        fa,
-        lightmaps[fa.lightmaptexturenum],
-        offset,
-        BLOCK_WIDTH * lightmap_bytes,
-      );
-    }
-  }
+  if (fa.dlightframe !== r_state.r_framecount && !fa.cached_dlight) return;
+  if (!r_dynamic.value) return;
+  R_MarkLightmapRect(fa);
+  R_BuildDynamicLightmap(fa);
 }
 
 // R_AddDynamicLights
@@ -1769,165 +1650,119 @@ export function R_AddDynamicLights(surf: msurface_t): void {
 
 // R_BuildLightMap
 //
-// Combine and scale multiple lightmaps into the 8.8 format in blocklights
+// The style half of id's is in the world shader (gl_materials.ts) over the
+// samples R_FillSurfaceLightmap lays out; the dynamic light half is here.
 
-export function R_BuildLightMap(
-  surf: msurface_t,
-  dest: Uint8Array,
-  destOffset: number,
-  stride: number,
-): void {
+/**
+ * Writes the surface's dynamic light into the dlight plane, scaled and bounded
+ * as R_BuildLightMap does (RGB when a model has a .lit), or clears it when no
+ * dynamic light is on it this frame.
+ */
+export function R_BuildDynamicLightmap(surf: msurface_t): void {
+  const lit = surf.dlightframe === r_state.r_framecount;
+  surf.cached_dlight = lit;
+  const dest = _lightmapShared[LM_DLIGHT];
+  if (dest === null) return;
+
+  const smax = (surf.extents[0] >> 4) + 1;
+  const tmax = (surf.extents[1] >> 4) + 1;
+  const channels = lightmap_bytes === 4 ? 3 : 1;
+  if (lit) {
+    blocklights.fill(0, 0, smax * tmax * channels);
+    R_AddDynamicLights(surf);
+    _dlightWriteFrame = r_state.r_framecount;
+  }
+
+  const overbright = gl_overbright.value !== 0;
+  let di = surf.lightmaptexturenum * BLOCK_BYTES +
+    (surf.light_t * BLOCK_WIDTH + surf.light_s) * 4;
+  let bl = 0; // index into blocklights
+  for (let t = 0; t < tmax; t++, di += (BLOCK_WIDTH - smax) * 4) {
+    for (let s = 0; s < smax; s++, di += 4) {
+      if (!lit) {
+        dest[di] = dest[di + 1] = dest[di + 2] = 0;
+        continue;
+      }
+      const r = R_LightmapByte(blocklights[bl], overbright);
+      dest[di] = r;
+      if (channels === 3) {
+        dest[di + 1] = R_LightmapByte(blocklights[bl + 1], overbright);
+        dest[di + 2] = R_LightmapByte(blocklights[bl + 2], overbright);
+      } else {
+        dest[di + 1] = r;
+        dest[di + 2] = r;
+      }
+      bl += channels;
+    }
+  }
+}
+
+/** The surface's lightmaps: its styles up to the first 255. */
+function R_StyleCount(surf: msurface_t): number {
+  let count = 0;
+  while (count < MAXLIGHTMAPS && surf.styles[count] !== 255) count++;
+  return count;
+}
+
+/**
+ * Writes the surface's samples into the style planes of its block, in the
+ * layouts gl_materials.ts documents (Ironwail r_brush.c
+ * GL_FillSurfaceLightmap). A surface without samples stays dark. A map with
+ * RGB samples adds a surface's mono samples to all three channels, as
+ * QuakeSpasm's R_BuildLightMap does.
+ */
+function R_FillSurfaceLightmap(surf: msurface_t): void {
+  const samples = surf.samples;
+  if (samples == null) return;
   const smax = (surf.extents[0] >> 4) + 1;
   const tmax = (surf.extents[1] >> 4) + 1;
   const size = smax * tmax;
-  const lightmap = surf.samples;
-  let lightmapOffset = surf.sampleOffset || 0;
+  const offset = surf.sampleOffset || 0;
+  const styles = R_StyleCount(surf);
 
-  surf.cached_dlight = surf.dlightframe === r_state.r_framecount;
-
-  if (lightmap_bytes === 4) {
-    R_BuildLightMapRGBA(surf, dest, destOffset, stride);
-    return;
-  }
-
-  // set to full bright if no light data
-  // C code: r_fullbright.value || !cl.worldmodel->lightdata
-  // This checks the WORLD's lightdata, not the individual surface's samples.
-  // Surfaces with no samples but in a lit world should be dark, not fullbright.
-  if (
-    r_fullbright.value ||
-    (r_bound.r_world !== null && r_bound.r_world.worldmodel != null &&
-      r_bound.r_world.worldmodel.lightdata == null)
-  ) {
-    const full = R_FullLight(lightmap_overbright);
-    for (let i = 0; i < size; i++) {
-      blocklights[i] = full;
-    }
-  } else {
-    // clear to no light
-    for (let i = 0; i < size; i++) {
-      blocklights[i] = 0;
-    }
-
-    // add all the lightmaps
-    if (lightmap != null) {
-      for (
-        let maps = 0;
-        maps < MAXLIGHTMAPS && surf.styles[maps] !== 255;
-        maps++
-      ) {
-        const scale = d_lightstylevalue[surf.styles[maps]];
-        surf.cached_light[maps] = scale; // 8.8 fraction
-        for (let i = 0; i < size; i++) {
-          blocklights[i] += lightmap[lightmapOffset + i] * scale;
-        }
-        lightmapOffset += size; // skip to next lightmap
+  const first = surf.lightmaptexturenum * BLOCK_BYTES +
+    (surf.light_t * BLOCK_WIDTH + surf.light_s) * 4;
+  for (let i = 0; i < size; i++) {
+    const d = first +
+      (((i / smax) | 0) * BLOCK_WIDTH + i % smax) * 4;
+    for (let m = 0; m < styles; m++) {
+      const sample = offset + m * size + i;
+      if (lightmap_bytes === 1) {
+        _lightmapShared[0]![d + m] = samples[sample];
+        continue;
       }
-    }
-
-    // add all the dynamic lights
-    if (surf.dlightframe === r_state.r_framecount) {
-      R_AddDynamicLights(surf);
-    }
-  }
-
-  // bound, invert, and shift
-  // store as luminance (single byte per texel)
-  const overbright = lightmap_overbright;
-  stride -= smax;
-  let bl = 0; // index into blocklights
-  let di = destOffset;
-
-  for (let i = 0; i < tmax; i++, di += stride) {
-    for (let j = 0; j < smax; j++) {
-      dest[di] = R_LightmapByte(blocklights[bl++], overbright);
-      di++;
+      for (let c = 0; c < 3; c++) {
+        const value = surf.rgbsamples === true ?
+          samples[offset + (m * size + i) * 3 + c] :
+          samples[sample];
+        if (styles <= 2) _lightmapShared[m]![d + c] = value;
+        else _lightmapShared[c]![d + m] = value;
+      }
     }
   }
 }
 
 /**
- * R_BuildLightMap for GL_RGBA blocks, used when a model has a .lit: QuakeSpasm's
- * "lit support via lordhavoc" version, which keeps r, g and b in blocklights. It
- * bounds, inverts and shifts each channel as the GL_LUMINANCE case does, so a
- * white .lit looks like the mono map. Surfaces without RGB
- * samples (a model with no .lit in a map that has one) add their mono sample to
- * all three channels. The fourth byte is never read.
+ * The surface's four style bytes, for count vertices from first of a lmStyles
+ * attribute: 255 from the first 255 on.
  */
-function R_BuildLightMapRGBA(
+function R_FillLightStyles(
   surf: msurface_t,
-  dest: Uint8Array,
-  destOffset: number,
-  stride: number,
+  out: THREE.TypedArray,
+  first: number,
+  count: number,
 ): void {
-  const smax = (surf.extents[0] >> 4) + 1;
-  const tmax = (surf.extents[1] >> 4) + 1;
-  const size = smax * tmax;
-  const size3 = size * 3;
-  const lightmap = surf.samples;
-  let lightmapOffset = surf.sampleOffset || 0;
-
-  if (
-    r_fullbright.value ||
-    (r_bound.r_world !== null && r_bound.r_world.worldmodel != null &&
-      r_bound.r_world.worldmodel.lightdata == null)
-  ) {
-    const full = R_FullLight(lightmap_overbright);
-    for (let i = 0; i < size3; i++) {
-      blocklights[i] = full;
-    }
-  } else {
-    // clear to no light
-    for (let i = 0; i < size3; i++) {
-      blocklights[i] = 0;
-    }
-
-    // add all the lightmaps
-    if (lightmap != null) {
-      for (
-        let maps = 0;
-        maps < MAXLIGHTMAPS && surf.styles[maps] !== 255;
-        maps++
-      ) {
-        const scale = d_lightstylevalue[surf.styles[maps]];
-        surf.cached_light[maps] = scale; // 8.8 fraction
-        if (surf.rgbsamples === true) {
-          for (let i = 0; i < size3; i++) {
-            blocklights[i] += lightmap[lightmapOffset + i] * scale;
-          }
-          lightmapOffset += size3; // skip to next lightmap
-        } else {
-          for (let i = 0, bl = 0; i < size; i++, bl += 3) {
-            const v = lightmap[lightmapOffset + i] * scale;
-            blocklights[bl] += v;
-            blocklights[bl + 1] += v;
-            blocklights[bl + 2] += v;
-          }
-
-          lightmapOffset += size;
-        }
-      }
-    }
-
-    // add all the dynamic lights
-    if (surf.dlightframe === r_state.r_framecount) {
-      R_AddDynamicLights(surf);
-    }
+  let end = false;
+  for (let k = 0; k < MAXLIGHTMAPS; k++) {
+    const style: number = end ? 255 : surf.styles[k];
+    end = style === 255;
+    for (let v = first; v < first + count; v++) out[v * 4 + k] = style;
   }
+}
 
-  // bound, invert, and shift
-  const overbright = lightmap_overbright;
-  stride -= smax * 4;
-  let bl = 0; // index into blocklights
-  let di = destOffset;
-
-  for (let i = 0; i < tmax; i++, di += stride) {
-    for (let j = 0; j < smax; j++, di += 4) {
-      for (let c = 0; c < 3; c++) {
-        dest[di + c] = R_LightmapByte(blocklights[bl++], overbright);
-      }
-    }
-  }
+/** An lmStyles attribute: the bytes arrive in the shader over 255. */
+function R_LightStylesAttribute(array: Uint8Array): THREE.BufferAttribute {
+  return new THREE.BufferAttribute(array, 4, true);
 }
 
 // R_DrawBrushModel
@@ -2062,10 +1897,11 @@ export function R_DrawBrushModel(e: RenderEntity): void {
         }
 
         if (group === null) {
-          group = { polys: [], normals: [], baseTex, lmTex };
+          group = { surfaces: [], polys: [], normals: [], baseTex, lmTex };
           surfaceGroups.push(group);
         }
 
+        group.surfaces.push(psurf);
         group.polys.push(psurf.polys);
         group.normals.push(planeNormal);
       }
@@ -2074,7 +1910,11 @@ export function R_DrawBrushModel(e: RenderEntity): void {
       let childIdx = 0;
       for (let g = 0; g < surfaceGroups.length; g++) {
         const group = surfaceGroups[g];
-        const geom = _mergeGLPolys(group.polys, group.normals);
+        const geom = _mergeGLPolys(
+          group.surfaces,
+          group.polys,
+          group.normals,
+        );
         if (geom == null) continue;
 
         const t = R_TextureAnimationFrame(group.baseTex);
@@ -2236,7 +2076,9 @@ function R_BuildBrushLiquids(
   if (groups.length === 0) return null;
 
   return groups.map(({ lmNum, surfaces }) => {
-    const names = lmNum >= 0 ? ["position", "uv", "uv1"] : ["position", "uv"];
+    const names = lmNum >= 0 ?
+      ["position", "uv", "uv1", "lmStyles"] :
+      ["position", "uv"];
     const data: number[][] = names.map(() => []);
     for (const surf of surfaces) {
       // a scratch geometry: copy it before the next surface
@@ -2250,7 +2092,12 @@ function R_BuildBrushLiquids(
     names.forEach((name, i) => {
       geometry.setAttribute(
         name,
-        new THREE.Float32BufferAttribute(data[i], name === "position" ? 3 : 2),
+        name === "lmStyles" ?
+          R_LightStylesAttribute(new Uint8Array(data[i])) :
+          new THREE.Float32BufferAttribute(
+            data[i],
+            name === "position" ? 3 : 2,
+          ),
       );
     });
 
@@ -2732,103 +2579,29 @@ export function DrawTextureChains(): void {
 
 // R_CheckLightmapCvars
 //
-// GLQuake reads r_fullbright in R_BuildLightMap (fill with full light) and
-// r_lightmap in R_BlendLightmaps. Here the lightmaps are textures on the
-// materials, so a change of r_fullbright rebuilds every lightmap block and
-// r_lightmap flips the shared shader uniform. A change of gl_overbright
-// rebuilds them too, as QuakeSpasm's GL_Overbright_f callback runs
-// R_RebuildAllLightmaps (gl_rmisc.c, r_brush.c).
-let _oldFullbright = 0;
-
-/** Latches gl_overbright for R_BuildLightMap and the world shader's scale. */
-function R_LatchOverbright(): void {
-  lightmap_overbright = gl_overbright.value !== 0;
-  GL_SetLightmapScale(lightmap_overbright === true ? 2 : 1);
-}
-
-function R_CheckLightmapCvars(): void {
+// GLQuake reads r_fullbright and gl_overbright in R_BuildLightMap and
+// r_lightmap in R_BlendLightmaps, and rebuilds lightmaps when one changes
+// (QuakeSpasm's R_RebuildAllLightmaps). Here the shader reads them and the
+// styles' values from shared uniforms, so nothing is rebuilt.
+function R_UpdateLightmapUniforms(): void {
   GL_SetLightmapOnly(r_lightmap.value ? 1 : 0);
 
-  const fullbright = r_fullbright.value ? 1 : 0;
   const overbright = gl_overbright.value !== 0;
-  if (
-    fullbright === _oldFullbright && overbright === lightmap_overbright
-  ) {
-    return;
-  }
-  _oldFullbright = fullbright;
-  R_LatchOverbright();
+  GL_SetLightmapScale(overbright ? 2 : 1);
+  // d_lightstylevalue is 8.8 (256 is normal); R_LightmapByte's shift
+  GL_SetLightstyles(d_lightstylevalue, overbright ? 256 : 128);
 
-  // Same models as GL_BuildLightmaps; inline submodels ('*n') share the
-  // world's surface array.
-  const cl = r_bound.r_world;
-  if (cl === null) return;
-  for (let j = 1; j < MAX_MODELS; j++) {
-    const m = cl.model_precache[j];
-    if (m == null) {
-      break;
-    }
-    if (m.surfaces == null || (m.name && m.name.charAt(0) === "*")) {
-      continue;
-    }
+  // C code: r_fullbright.value || !cl.worldmodel->lightdata. This checks the
+  // world's lightdata, not a surface's samples: a surface without samples in a
+  // lit world is dark, not fullbright.
+  const world = r_bound.r_world !== null ? r_bound.r_world.worldmodel : null;
+  const full = r_fullbright.value !== 0 ||
+    (world !== null && world !== undefined && world.lightdata == null);
+  GL_SetFullLight(
+    full ? R_LightmapByte(R_FullLight(overbright), overbright) / 255 : 0,
+  );
 
-    for (let i = 0; i < m.numsurfaces; i++) {
-      const surf = m.surfaces[i];
-      // the surfaces GL_CreateSurfaceLightmap gave a lightmap
-      if (surf.flags & (SURF_DRAWSKY | SURF_DRAWTILED)) {
-        continue;
-      }
-
-      const offset = (surf.light_t * BLOCK_WIDTH + surf.light_s) *
-        lightmap_bytes;
-      R_BuildLightMap(
-        surf,
-        lightmaps[surf.lightmaptexturenum],
-        offset,
-        BLOCK_WIDTH * lightmap_bytes,
-      );
-      lightmap_modified[surf.lightmaptexturenum] = true;
-
-      // R_BlendLightmaps uploads only lightmap_rectchange, so mark the
-      // whole block.
-      const theRect = lightmap_rectchange[surf.lightmaptexturenum];
-      theRect.l = 0;
-      theRect.t = 0;
-      theRect.w = BLOCK_WIDTH;
-      theRect.h = BLOCK_HEIGHT;
-    }
-  }
-}
-
-/**
- * Converts texels start to end of a lightmap block (255 - light: GL_LUMINANCE,
- * one byte a texel, or GL_RGBA, r, g and b in four bytes) to the RGBA
- * brightness of its texture.
- */
-function R_LightmapToRGBA(
-  src: Uint8Array,
-  dstData: THREE.TypedArray,
-  start: number,
-  end: number,
-): void {
-  if (lightmap_bytes === 4) {
-    for (let p = start * 4, e = end * 4; p < e; p += 4) {
-      dstData[p] = 255 - src[p];
-      dstData[p + 1] = 255 - src[p + 1];
-      dstData[p + 2] = 255 - src[p + 2];
-      dstData[p + 3] = 255;
-    }
-
-    return;
-  }
-
-  for (let p = start; p < end; p++) {
-    const val = 255 - src[p];
-    dstData[p * 4] = val;
-    dstData[p * 4 + 1] = val;
-    dstData[p * 4 + 2] = val;
-    dstData[p * 4 + 3] = 255;
-  }
+  GL_SetDynamicLightmaps(_dlightWriteFrame === r_state.r_framecount);
 }
 
 // R_UploadLightmapRect
@@ -2836,15 +2609,13 @@ function R_LightmapToRGBA(
 // The upload half of R_BlendLightmaps for lightmap block i. GLQuake sends only
 // the changed rows:
 // 	glTexSubImage2D (GL_TEXTURE_2D, 0, 0, theRect->t, BLOCK_WIDTH, theRect->h, ...)
-// Three.js has no sub-image upload on the texture itself, so convert those rows
-// of the block (255 - light) to the texture's RGBA brightness and, on WebGL2,
-// hand them to the backend's copyTextureToTexture, which sends CPU data with one
+// Only the dlight plane changes after the map loads. Three.js has no sub-image
+// upload on the texture itself, so on WebGL2 hand those rows of the block to the backend's copyTextureToTexture, which sends CPU data with one
 // texSubImage2D (R_UploadLightmapRows); on WebGPU, or without a renderer
 // (tests, server), re-upload the block.
 //
 // The world's batches sample the lightmap arrays (R_BuildWorldMeshes), whose
-// layers share the block textures' data, so the same converted rows serve
-// both. A block's own texture is then uploaded only if something else samples
+// layers share the block textures' data, so the same rows serve both. A block's own texture is then uploaded only if something else samples
 // it (lightmap_gpu_used: a brush entity, lit water, a world batch that kept a
 // texture of its own): a block the array alone shows is sent once, not twice.
 // WebGL2 sends the rect's rows into the array's layer. Three.js has no row
@@ -2905,7 +2676,7 @@ export function R_UploadLightmapRect(
   theRect: glRect_t,
   r: RendererLike | null,
 ): void {
-  const tex = lightmapTextures[i];
+  const tex = lightmapDlightTextures[i];
   if (tex == null || tex.image == null || tex.image.data == null) {
     return;
   }
@@ -2913,16 +2684,9 @@ export function R_UploadLightmapRect(
     return;
   }
 
-  R_LightmapToRGBA(
-    lightmaps[i],
-    tex.image.data,
-    theRect.t * BLOCK_WIDTH,
-    (theRect.t + theRect.h) * BLOCK_WIDTH,
-  );
-
   const webgl = r !== null && r.backend?.isWebGLBackend === true;
   const n = Math.floor(i / WORLD_ARRAY_MAX_LAYERS);
-  const array = _lightmapArrays[n];
+  const array = _lightmapArrays[LM_DLIGHT][n];
   if (array !== undefined) {
     const layer = i % WORLD_ARRAY_MAX_LAYERS;
     if (r === null) {
@@ -2954,13 +2718,9 @@ export function R_UploadLightmapRect(
 
 /**
  * Web-only (see gl_contextloss.ts). After a WebGL context restore every lightmap
- * texture must be uploaded again from scratch. Three.js does that on its own
- * from the texture's image data, but that data is only current for rows
- * R_UploadLightmapRect has already converted: rows changed while the context
- * was lost (animated styles, dynamic lights) are still waiting in
- * lightmap_rectchange. Mark every block fully modified, so the next
- * R_BlendLightmaps converts and uploads all of it, and bump each texture's
- * version so the whole image is sent as a fresh texture.
+ * texture must be uploaded again from scratch. Three.js does that from the
+ * texture's image data, which is current: mark every block fully modified and
+ * bump each texture's version so the whole image is sent as a fresh texture.
  */
 export function R_LightmapsContextRestored(): void {
   for (let i = 0; i < r_state.lightmap_count; i++) {
@@ -2971,20 +2731,22 @@ export function R_LightmapsContextRestored(): void {
     theRect.w = BLOCK_WIDTH;
     theRect.h = BLOCK_HEIGHT;
 
-    const tex = lightmapTextures[i];
-    if (tex != null) tex.needsUpdate = true;
+    for (const textures of _planeTextures) {
+      const tex = textures[i];
+      if (tex != null) tex.needsUpdate = true;
+    }
   }
   // forEach skips the arrays no batch made
-  _lightmapArrays.forEach((array, n) => {
-    array!.needsUpdate = true;
-    _lightmapArrayFresh[n] = true;
-  });
+  for (const arrays of _lightmapArrays) {
+    arrays.forEach((array) => array!.needsUpdate = true);
+  }
+  _lightmapArrays[LM_DLIGHT].forEach((_, n) => _lightmapArrayFresh[n] = true);
 }
 
 VID_RegisterContextRestoredHook(R_LightmapsContextRestored);
 
 export function R_BlendLightmaps(): void {
-  R_CheckLightmapCvars();
+  R_UpdateLightmapUniforms();
 
   // GLQuake returns here when gl_texsort is 0 (gl_rsurf.c R_BlendLightmaps:
   // "if (!gl_texsort.value) return;"), because R_DrawSequentialPoly then
@@ -2997,8 +2759,8 @@ export function R_BlendLightmaps(): void {
   // skip: the lightmaps are textures on the world materials.
 
   // In Three.js, lightmaps are applied as texture maps on materials
-  // rather than blended separately. This function handles the
-  // lightmap texture updates.
+  // rather than blended separately. This function updates the shader's
+  // lightmap uniforms and uploads the dynamic lights.
 
   for (let i = 0; i < r_state.lightmap_count; i++) {
     // Check if this lightmap was modified (by world or brush entity surfaces)
@@ -3438,8 +3200,8 @@ export function AllocBlock(
       r_state.lightmap_count++;
       GL_GrowLightmaps(r_state.lightmap_count);
       // QuakeSpasm callocs each new block; blocks here are reused
-      // across maps, so clear the old map's state instead.
-      lightmaps[texnum].fill(0);
+      // across maps, so clear the old map's state instead. (Its texels are
+      // GL_BuildLightmaps' new buffers.)
       lightmap_polys[texnum] = null;
       lightmap_modified[texnum] = false;
       // as we're only tracking one texture, we don't need multiple
@@ -3614,14 +3376,8 @@ export function GL_CreateSurfaceLightmap(surf: msurface_t): void {
   surf.lightmaptexturenum = AllocBlock(smax, tmax, outX, outY);
   surf.light_s = outX.value;
   surf.light_t = outY.value;
-
-  const offset = (surf.light_t * BLOCK_WIDTH + surf.light_s) * lightmap_bytes;
-  R_BuildLightMap(
-    surf,
-    lightmaps[surf.lightmaptexturenum],
-    offset,
-    BLOCK_WIDTH * lightmap_bytes,
-  );
+  // R_FillSurfaceLightmap writes it once every block is allocated
+  surf.cached_dlight = false;
 }
 
 // GL_BuildLightmaps
@@ -3629,23 +3385,84 @@ export function GL_CreateSurfaceLightmap(surf: msurface_t): void {
 // Builds the lightmap texture with all the surfaces from all brush models.
 // In Three.js, we create THREE.DataTexture objects for each lightmap atlas.
 
+// A block's planes (gl_materials.ts): the style planes 0 to 2, of which a map
+// has lightmap_planes, and the dynamic lights'.
+const LM_DLIGHT = 3;
+const BLOCK_BYTES = BLOCK_WIDTH * BLOCK_HEIGHT * 4;
+let lightmap_planes = 1;
+
+/** The blocks' first style plane. */
 export const lightmapTextures: THREE.DataTexture[] = [];
+/** The blocks' dynamic lights. */
+export const lightmapDlightTextures: THREE.DataTexture[] = [];
+const _planeTextures: THREE.DataTexture[][] = [
+  lightmapTextures,
+  [],
+  [],
+  lightmapDlightTextures,
+];
 
 // The lightmap blocks as layers of texture arrays, which the world's merged
-// batches sample (a vertex names its block's layer). One array holds
-// WORLD_ARRAY_MAX_LAYERS blocks, the layers every device allows, so array n
-// has blocks n * WORLD_ARRAY_MAX_LAYERS onwards: block i is layer
+// batches sample (a vertex names its block's layer), one set a plane. One array
+// holds WORLD_ARRAY_MAX_LAYERS blocks, the layers every device allows, so array
+// n has blocks n * WORLD_ARRAY_MAX_LAYERS onwards: block i is layer
 // i % WORLD_ARRAY_MAX_LAYERS of it. The block textures' data are views of the
-// arrays' data, so converting rows for one updates the other.
+// arrays' data, so writing one updates the other.
 // R_BuildWorldMeshes makes an array when a batch uses it.
-const _lightmapArrays: (THREE.DataArrayTexture | undefined)[] = [];
-// the data every block texture and array views: one RGBA block a layer
-let _lightmapShared: Uint8Array | null = null;
-// by array: not yet uploaded whole by the renderer (a layer update would send
-// only one layer of it)
+const _lightmapArrays: (THREE.DataArrayTexture | undefined)[][] = [
+  [],
+  [],
+  [],
+  [],
+];
+// by plane: the data every block texture and array views, one RGBA block a
+// layer; null for a plane the map doesn't have
+const _lightmapShared: (Uint8Array | null)[] = [null, null, null, null];
+// by dlight array: not yet uploaded whole by the renderer (a layer update would
+// send only one layer of it)
 const _lightmapArrayFresh: boolean[] = [];
 // 1 for a block something other than the array samples (R_UploadLightmapRect)
 const lightmap_gpu_used: number[] = [];
+
+/** The raw bytes, filtered: no mipmaps, no color space. */
+function R_SetLightmapSampling(tex: THREE.Texture): void {
+  tex.format = THREE.RGBAFormat;
+  tex.type = THREE.UnsignedByteType;
+  tex.minFilter = THREE.LinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.generateMipmaps = false;
+  tex.flipY = false;
+  tex.colorSpace = THREE.NoColorSpace;
+  tex.needsUpdate = true;
+}
+
+/** Block n's textures, or null without that block. */
+function R_BlockLightmap(n: number): LightmapTextures | null {
+  const first = lightmapTextures[n];
+  if (first == null) return null;
+  const styles: THREE.Texture[] = [first];
+  for (let p = 1; p < lightmap_planes; p++) styles.push(_planeTextures[p][n]);
+  return {
+    mono: lightmap_bytes === 1,
+    styles,
+    dlight: lightmapDlightTextures[n] ?? null,
+  };
+}
+
+/** Lightmap array n's textures, or null without blocks for it. */
+function R_ArrayLightmap(n: number): LightmapTextures | null {
+  const first = R_LightmapArray(n);
+  if (first === null) return null;
+  const styles: THREE.Texture[] = [first];
+  for (let p = 1; p < lightmap_planes; p++) {
+    styles.push(R_LightmapArray(n, p)!);
+  }
+  return {
+    mono: lightmap_bytes === 1,
+    styles,
+    dlight: R_LightmapArray(n, LM_DLIGHT),
+  };
+}
 
 // R_BuildWorldMeshes
 //
@@ -3719,7 +3536,7 @@ function R_BuildWorldMeshes(): void {
       diffuseArray: m.ref.cls.diffuseArray!,
       fullbrightArray: m.ref.cls.fullbrightArray,
       layerMap: m.ref.cls.layerMap,
-      lightmapArray: m.lit ? R_LightmapArray(m.lightmapArray) : null,
+      lightmapArray: m.lit ? R_ArrayLightmap(m.lightmapArray) : null,
       underwater: m.underwater,
       alphaTest: m.cutout ? FENCE_ALPHATEST : 0,
     }));
@@ -3831,40 +3648,32 @@ function R_WorldArrayFrame(base: texture_t): QuakeTexture | null {
 }
 
 /**
- * Lightmap array n over the blocks' shared data, made on first use for the
- * map (null without blocks for it).
+ * Lightmap array n of a plane over the blocks' shared data, made on first use
+ * for the map (null without blocks for it, or without that plane).
  */
-export function R_LightmapArray(n = 0): THREE.DataArrayTexture | null {
-  const made = _lightmapArrays[n];
+export function R_LightmapArray(
+  n = 0,
+  plane = 0,
+): THREE.DataArrayTexture | null {
+  const made = _lightmapArrays[plane][n];
   if (made !== undefined) return made;
   const first = n * WORLD_ARRAY_MAX_LAYERS;
   const layers = Math.min(
     r_state.lightmap_count - first,
     WORLD_ARRAY_MAX_LAYERS,
   );
-  if (_lightmapShared === null || layers <= 0) return null;
-  const blockBytes = BLOCK_WIDTH * BLOCK_HEIGHT * 4;
+  const shared = _lightmapShared[plane];
+  if (shared === null || layers <= 0) return null;
   const arr = new THREE.DataArrayTexture(
-    _lightmapShared.subarray(
-      first * blockBytes,
-      (first + layers) * blockBytes,
-    ),
+    shared.subarray(first * BLOCK_BYTES, (first + layers) * BLOCK_BYTES),
     BLOCK_WIDTH,
     BLOCK_HEIGHT,
     layers,
   );
-  arr.name = "world_lightmaps";
-  arr.format = THREE.RGBAFormat;
-  arr.type = THREE.UnsignedByteType;
-  arr.minFilter = THREE.LinearFilter;
-  arr.magFilter = THREE.LinearFilter;
-  arr.generateMipmaps = false;
-  arr.flipY = false;
-  // the raw lightmap byte, as the block textures hold it
-  arr.colorSpace = THREE.NoColorSpace;
-  arr.needsUpdate = true;
-  _lightmapArrayFresh[n] = true;
-  _lightmapArrays[n] = arr;
+  arr.name = plane === LM_DLIGHT ? "world_dlightmaps" : "world_lightmaps";
+  R_SetLightmapSampling(arr);
+  if (plane === LM_DLIGHT) _lightmapArrayFresh[n] = true;
+  _lightmapArrays[plane][n] = arr;
   return arr;
 }
 
@@ -4189,6 +3998,10 @@ export function R_WorldSurfaceGeometry(
       "uv1",
       new THREE.BufferAttribute(new Float32Array(n * 2), 2),
     );
+    geometry.setAttribute(
+      "lmStyles",
+      R_LightStylesAttribute(new Uint8Array(n * 4)),
+    );
     if (texLayer !== null) {
       geometry.setAttribute(
         "texLayer",
@@ -4208,6 +4021,7 @@ export function R_WorldSurfaceGeometry(
 
   const n = R_SurfacePlaneNormal(surf, _surfNormal);
   const attrs = geometry.attributes;
+  R_FillLightStyles(surf, attrs.lmStyles.array, 0, numTriangles * 3);
   R_FillPolyArrays(
     p,
     n !== null ? n[0] : 0,
@@ -4395,6 +4209,10 @@ export function R_WaterSurfaceGeometry(
         "uv1",
         new THREE.BufferAttribute(new Float32Array(tris * 6), 2),
       );
+      geometry.setAttribute(
+        "lmStyles",
+        R_LightStylesAttribute(new Uint8Array(tris * 12)),
+      );
     }
     _waterScratchGeoms.set(cacheKey, geometry);
   }
@@ -4402,6 +4220,9 @@ export function R_WaterSurfaceGeometry(
   const positions = geometry.attributes.position.array;
   const uvs = geometry.attributes.uv.array;
   const lmUvs = lit ? geometry.attributes.uv1.array : null;
+  if (lit) {
+    R_FillLightStyles(surf, geometry.attributes.lmStyles.array, 0, tris * 3);
+  }
   const info = surf.texinfo!; // R_CollectWaterBatchGroups checked it
   const sOffset = info.vecs[0][3] - surf.texturemins[0] + surf.light_s * 16 + 8;
   const tOffset = info.vecs[1][3] - surf.texturemins[1] + surf.light_t * 16 + 8;
@@ -4724,17 +4545,18 @@ export function GL_BuildLightmaps(): void {
   }
 
   // Three.js materials do not own or dispose the textures they reference.
-  for (let i = 0; i < lightmapTextures.length; i++) {
-    const texture = lightmapTextures[i];
-    if (texture != null) texture.dispose();
+  for (let p = 0; p < _planeTextures.length; p++) {
+    for (const texture of _planeTextures[p]) {
+      if (texture != null) texture.dispose();
+    }
+    _planeTextures[p].length = 0;
+    // forEach skips the arrays no batch made
+    _lightmapArrays[p].forEach((array) => array!.dispose());
+    _lightmapArrays[p].length = 0;
+    _lightmapShared[p] = null;
   }
-
-  lightmapTextures.length = 0;
-  // forEach skips the arrays no batch made
-  _lightmapArrays.forEach((array) => array!.dispose());
-  _lightmapArrays.length = 0;
   _lightmapArrayFresh.length = 0;
-  _lightmapShared = null;
+  _dlightWriteFrame = -1;
   lightmap_gpu_used.length = 0;
 
   // clear allocation (QuakeSpasm: blocks are added again by AllocBlock)
@@ -4755,8 +4577,6 @@ export function GL_BuildLightmaps(): void {
       break;
     }
   }
-
-  R_LatchOverbright();
 
   if (litfile) {
     r_state.gl_lightmap_format = GL_RGBA;
@@ -4800,47 +4620,62 @@ export function GL_BuildLightmaps(): void {
     }
   }
 
-  // upload all lightmaps that were filled as Three.js DataTextures; their
-  // data is one buffer, so the lightmap arrays can share it
-  const blockBytes = BLOCK_WIDTH * BLOCK_HEIGHT * 4;
-  _lightmapShared = r_state.lightmap_count > 0 ?
-    new Uint8Array(blockBytes * r_state.lightmap_count) :
-    null;
-  for (let i = 0; i < r_state.lightmap_count; i++) {
+  // The planes the map needs: its mono samples fit one; coloured ones take a
+  // plane a style up to 3 (four styles share the transposed three)
+  let styles = 1;
+  for (let j = 1; litfile && j < MAX_MODELS; j++) {
+    const m = cl_ref.model_precache ? cl_ref.model_precache[j] : null;
+    if (!m) break;
+    if (m.surfaces == null || (m.name && m.name.charAt(0) === "*")) continue;
+    for (let i = 0; i < m.numsurfaces; i++) {
+      const surf = m.surfaces[i];
+      if (surf.flags & (SURF_DRAWSKY | SURF_DRAWTILED)) continue;
+      styles = Math.max(styles, R_StyleCount(surf));
+    }
+  }
+  lightmap_planes = Math.min(styles, 3);
+
+  // each plane's data is one buffer, which its lightmap arrays share
+  const count = r_state.lightmap_count;
+  for (let p = 0; p < _planeTextures.length; p++) {
+    if (count > 0 && (p < lightmap_planes || p === LM_DLIGHT)) {
+      _lightmapShared[p] = new Uint8Array(BLOCK_BYTES * count);
+    }
+  }
+
+  // the samples of every surface GL_CreateSurfaceLightmap placed
+  for (let j = 1; count > 0 && j < MAX_MODELS; j++) {
+    const m = cl_ref.model_precache ? cl_ref.model_precache[j] : null;
+    if (!m) break;
+    if (m.surfaces == null || (m.name && m.name.charAt(0) === "*")) continue;
+    for (let i = 0; i < m.numsurfaces; i++) {
+      const surf = m.surfaces[i];
+      if (surf.flags & (SURF_DRAWSKY | SURF_DRAWTILED)) continue;
+      R_FillSurfaceLightmap(surf);
+    }
+  }
+
+  for (let i = 0; i < count; i++) {
     lightmap_modified[i] = false;
     lightmap_rectchange[i].l = BLOCK_WIDTH;
     lightmap_rectchange[i].t = BLOCK_HEIGHT;
     lightmap_rectchange[i].w = 0;
     lightmap_rectchange[i].h = 0;
 
-    // Create Three.js DataTexture from lightmap data
-    // R_BuildLightMap stores 255-brightness (Quake subtractive format).
-    // Three.js lightMap is multiplicative, so invert to get brightness.
-    // Use RGBA format — LuminanceFormat is not supported in WebGL 2.
-    const pixelCount = BLOCK_WIDTH * BLOCK_HEIGHT;
-    const data = _lightmapShared!.subarray(
-      i * blockBytes,
-      (i + 1) * blockBytes,
-    );
-    R_LightmapToRGBA(lightmaps[i], data, 0, pixelCount);
-
-    const texture = new THREE.DataTexture(
-      data,
-      BLOCK_WIDTH,
-      BLOCK_HEIGHT,
-      THREE.RGBAFormat,
-      THREE.UnsignedByteType,
-    );
-    texture.minFilter = THREE.LinearFilter;
-    texture.magFilter = THREE.LinearFilter;
-    texture.flipY = false;
-    // The raw lightmap byte: R_PatchLightmapShader modulates on encoded
-    // values, as GLQuake does
-    texture.colorSpace = THREE.NoColorSpace;
-    texture.needsUpdate = true;
-
-    lightmapTextures[i] = texture;
+    for (let p = 0; p < _planeTextures.length; p++) {
+      const shared = _lightmapShared[p];
+      if (shared === null) continue;
+      const texture = new THREE.DataTexture(
+        shared.subarray(i * BLOCK_BYTES, (i + 1) * BLOCK_BYTES),
+        BLOCK_WIDTH,
+        BLOCK_HEIGHT,
+      );
+      R_SetLightmapSampling(texture);
+      _planeTextures[p][i] = texture;
+    }
   }
+
+  R_UpdateLightmapUniforms();
 
   // Build cached meshes for all world surfaces (after lightmap textures are ready)
   R_BuildWorldMeshes();

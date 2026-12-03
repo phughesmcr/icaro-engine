@@ -240,16 +240,8 @@ function makeLightmapTexture() {
   };
 }
 
-function rowTouched(tex, row) {
-  const w = gl_rsurf.BLOCK_WIDTH;
-  for (let p = row * w * 4; p < (row + 1) * w * 4; p++) {
-    if (tex.image.data[p] !== 7) return true;
-  }
-  return false;
-}
-
 Deno.test("lightmap upload sends only the changed rows", () => {
-  const textures = gl_rsurf.lightmapTextures;
+  const textures = gl_rsurf.lightmapDlightTextures;
   const tex = makeLightmapTexture();
   const calls = [];
   const inits = [];
@@ -304,17 +296,6 @@ Deno.test("lightmap upload sends only the changed rows", () => {
     assertEqual(c.y, 10, "destination y");
     assertEqual(tex.needsUpdate, false, "no full re-upload");
 
-    assertEqual(rowTouched(tex, 9), false, "row above the rect untouched");
-    for (let row = 10; row < 13; row++) {
-      assertEqual(rowTouched(tex, row), true, `row ${row} converted`);
-    }
-    assertEqual(rowTouched(tex, 13), false, "row below the rect untouched");
-    assertEqual(
-      tex.image.data[10 * gl_rsurf.BLOCK_WIDTH * 4 + 3],
-      255,
-      "opaque alpha",
-    );
-
     gl_rsurf.R_UploadLightmapRect(0, {
       l: gl_rsurf.BLOCK_WIDTH,
       t: gl_rsurf.BLOCK_HEIGHT,
@@ -328,7 +309,7 @@ Deno.test("lightmap upload sends only the changed rows", () => {
 });
 
 Deno.test("lightmap upload without a renderer falls back to a full update", () => {
-  const textures = gl_rsurf.lightmapTextures;
+  const textures = gl_rsurf.lightmapDlightTextures;
   const tex = makeLightmapTexture();
 
   try {
@@ -337,15 +318,13 @@ Deno.test("lightmap upload without a renderer falls back to a full update", () =
 
     gl_rsurf.R_UploadLightmapRect(0, { l: 0, t: 4, w: 1, h: 1 }, null);
     assertEqual(tex.needsUpdate, true, "needsUpdate set");
-    assertEqual(rowTouched(tex, 4), true, "changed row converted");
-    assertEqual(rowTouched(tex, 5), false, "other rows untouched");
   } finally {
     textures.length = 0;
   }
 });
 
 Deno.test("lightmap upload on WebGPUBackend uses needsUpdate instead of copyTextureToTexture", () => {
-  const textures = gl_rsurf.lightmapTextures;
+  const textures = gl_rsurf.lightmapDlightTextures;
   const tex = makeLightmapTexture();
   let copyCalled = false;
   const fakeWebGPURenderer = {
@@ -370,9 +349,6 @@ Deno.test("lightmap upload on WebGPUBackend uses needsUpdate instead of copyText
       "must not call GPU-to-GPU copyTextureToTexture",
     );
     assertEqual(tex.needsUpdate, true, "needsUpdate set for WebGPU upload");
-    assertEqual(rowTouched(tex, 4), true, "changed row 4 converted");
-    assertEqual(rowTouched(tex, 5), true, "changed row 5 converted");
-    assertEqual(rowTouched(tex, 6), false, "other rows untouched");
   } finally {
     textures.length = 0;
   }
@@ -400,8 +376,8 @@ function makeBlockSizedSurface() {
 }
 
 // gl_rsurf.c R_DrawSequentialPoly uploads a changed lightmap block itself
-// when gl_texsort is 0 (R_BlendLightmaps returns early then), so light styles
-// keep animating on the world.
+// when gl_texsort is 0 (R_BlendLightmaps returns early then), so dynamic lights
+// still show on the world.
 Deno.test("gl_texsort 0 still uploads changed lightmaps", async () => {
   const { gl_texsort } = await import("../src/render/glquake.ts");
   const oldTexsort = gl_texsort.value;
@@ -426,20 +402,19 @@ Deno.test("gl_texsort 0 still uploads changed lightmaps", async () => {
     gl_texsort.value = 0;
     gl_texsort.string = "0";
 
-    const tex = gl_rsurf.lightmapTextures[surf.lightmaptexturenum];
+    const tex = gl_rsurf.lightmapDlightTextures[surf.lightmaptexturenum];
     gl_rsurf.R_BlendLightmaps(); // flush anything the build left marked
     tex.image.data.fill(7);
     let version = tex.version;
     gl_rsurf.R_BlendLightmaps();
     assertEqual(tex.version, version, "nothing to upload yet");
 
-    // light style 0 changed since the surface was last built
-    surf.styles[0] = 0;
-    surf.cached_light[0] = gl_rmain.d_lightstylevalue[0] + 1;
+    // a dynamic light is on the surface this frame
+    surf.dlightframe = r_state.r_framecount;
     gl_rsurf.R_DrawSequentialPoly(surf);
     gl_rsurf.R_BlendLightmaps();
     assertEqual(tex.version > version, true, "changed block uploaded");
-    assertEqual(rowTouched(tex, 0), true, "changed rows converted");
+    assertEqual(tex.image.data[0], 0, "changed rows written");
 
     // the upload clears the block's change rect, as C does
     version = tex.version;
@@ -466,6 +441,8 @@ Deno.test("lightmap blocks grow past MAX_LIGHTMAPS at map load", () => {
   try {
     const surfaces = [];
     for (let i = 0; i < count; i++) surfaces.push(makeBlockSizedSurface());
+    surfaces[count - 1].styles[0] = 0;
+    surfaces[count - 1].samples = new Uint8Array(126 * 126).fill(200);
     cl.worldmodel = null;
     cl.model_precache[1] = {
       name: "maps/big.bsp",
@@ -490,14 +467,14 @@ Deno.test("lightmap blocks grow past MAX_LIGHTMAPS at map load", () => {
     assertEqual(last.light_s, 0, "last surface s");
     assertEqual(last.light_t, 0, "last surface t");
 
-    // The unlit surface writes 255 (no light) into its own 126x126 rect;
-    // the upload inverts that to 0. Texels outside it stay cleared (255).
+    // The surface's 126x126 samples are in its own rect of the first style
+    // plane; texels outside it stay cleared.
     const data = gl_rsurf.lightmapTextures[count - 1].image.data;
     const BW = gl_rsurf.BLOCK_WIDTH;
-    assertEqual(data[0], 0, "surface texel in the grown block");
-    assertEqual(data[(125 * BW + 125) * 4], 0, "last surface texel");
-    assertEqual(data[126 * 4], 255, "texel right of the surface");
-    assertEqual(data[(126 * BW) * 4], 255, "texel below the surface");
+    assertEqual(data[0], 200, "surface texel in the grown block");
+    assertEqual(data[(125 * BW + 125) * 4], 200, "last surface texel");
+    assertEqual(data[126 * 4], 0, "texel right of the surface");
+    assertEqual(data[(126 * BW) * 4], 0, "texel below the surface");
 
     // The next map starts again from block 0 and reuses the grown blocks.
     cl.model_precache[1].numsurfaces = 1;
@@ -518,7 +495,7 @@ Deno.test("lightmap blocks grow past MAX_LIGHTMAPS at map load", () => {
   }
 });
 
-Deno.test("grown lightmap blocks upload changed rows and r_fullbright rebuilds", async () => {
+Deno.test("grown lightmap blocks upload changed rows, not for r_fullbright", async () => {
   const { r_fullbright } = await import("../src/render/glquake.ts");
   const oldFrame = r_state.r_framecount;
   const oldModel = cl.model_precache[1];
@@ -561,11 +538,10 @@ Deno.test("grown lightmap blocks upload changed rows and r_fullbright rebuilds",
 
     gl_rsurf.GL_BuildLightmaps();
     assertEqual(r_state.lightmap_count, count, "blocks in use");
-    const tex = gl_rsurf.lightmapTextures[last];
+    const tex = gl_rsurf.lightmapDlightTextures[last];
 
     // Row upload from a block added after start-up reads that block's own
-    // buffer: the unlit surface stores 255 (no light), which converts to 0.
-    tex.image.data.fill(7);
+    // buffer.
     gl_rsurf.R_UploadLightmapRect(
       last,
       { l: 0, t: 120, w: BW, h: 8 },
@@ -581,27 +557,14 @@ Deno.test("grown lightmap blocks upload changed rows and r_fullbright rebuilds",
     assertEqual(calls[0].minY, 120, "region min y");
     assertEqual(calls[0].maxY, 128, "region max y");
     assertEqual(calls[0].y, 120, "destination y");
-    assertEqual(rowTouched(tex, 119), false, "row above the rect untouched");
-    assertEqual(tex.image.data[(120 * BW) * 4], 0, "surface texel converted");
-    assertEqual(tex.image.data[(127 * BW) * 4], 255, "cleared texel converted");
 
-    // r_fullbright rebuilds every surface and must re-send whole blocks,
-    // including grown ones (no renderer here, so a full update).
-    tex.image.data.fill(7);
-    const fullbrightVersion = tex.version;
+    // r_fullbright is a shader uniform: no block is written or sent again
+    gl_rsurf.R_BlendLightmaps(); // flush anything the build left marked
+    const version = tex.version;
     r_fullbright.value = 1;
     gl_rsurf.R_BlendLightmaps();
-    assertEqual(
-      tex.version > fullbrightVersion,
-      true,
-      "grown block re-uploaded",
-    );
-    assertEqual(rowTouched(tex, 0), true, "first row converted");
-    assertEqual(
-      rowTouched(tex, gl_rsurf.BLOCK_HEIGHT - 1),
-      true,
-      "last row converted (outside the rebuilt surface)",
-    );
+    assertEqual(tex.version, version, "nothing uploaded");
+    assertEqual(gl_materials.GL_GetFullLight() > 0, true, "full light uniform");
   } finally {
     r_fullbright.value = oldFullbright;
     gl_rsurf.R_BlendLightmaps(); // restore the module's r_fullbright state
@@ -735,8 +698,9 @@ Deno.test("R_WorldSurfaceGeometry matches DrawGLPoly", () => {
   const p = { numverts: 5, verts: verts };
   const pn = new Float32Array([0.6, -0.8, 0]);
   const plane = { normal: pn };
+  const styles = new Uint8Array([0, 5, 255, 3]);
   for (const flags of [0, gl_rmain.SURF_PLANEBACK]) {
-    const surf = { flags: flags, polys: p, plane: plane };
+    const surf = { flags, polys: p, plane, styles };
     const flipped = flags !== 0 ? [-pn[0], -pn[1], -pn[2]] : pn;
     const want = gl_rsurf.DrawGLPoly(p, flipped);
     const got = gl_rsurf.R_WorldSurfaceGeometry({ surf: surf });
@@ -748,14 +712,20 @@ Deno.test("R_WorldSurfaceGeometry matches DrawGLPoly", () => {
         assertEqual(a[i], b[i], `${name}[${i}] (flags ${flags})`);
       }
     }
+    // the surface's styles on every vertex, 255 from the first 255 on
+    const lm = got.getAttribute("lmStyles").array;
+    assertEqual(lm.length, got.getAttribute("position").count * 4, "lmStyles");
+    for (let i = 0; i < lm.length; i++) {
+      assertEqual(lm[i], [0, 5, 255, 255][i % 4], `lmStyles[${i}]`);
+    }
   }
 
   const noPlane = gl_rsurf.R_WorldSurfaceGeometry({
-    surf: { flags: 0, polys: p, plane: null },
+    surf: { flags: 0, polys: p, plane: null, styles },
   });
   assertEqual(noPlane.getAttribute("normal").array[2], 1, "default normal z");
   const again = gl_rsurf.R_WorldSurfaceGeometry({
-    surf: { flags: 0, polys: p, plane: plane },
+    surf: { flags: 0, polys: p, plane, styles },
   });
   assertEqual(again, noPlane, "one scratch geometry per triangle count");
 });
