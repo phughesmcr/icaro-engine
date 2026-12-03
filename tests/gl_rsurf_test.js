@@ -11,6 +11,10 @@ const THREE = await import("three");
 const { SURF_DRAWWATER } = await import("../src/core/gl_model.ts");
 const mod_types = await import("../src/core/mod_types.ts");
 const { SURF_DRAWTURB } = mod_types;
+const { frustum } = await import("../src/render/gl_frustum.ts");
+const { ENTALPHA_DEFAULT, ENTSCALE_DEFAULT, ENTSCALE_ENCODE } = await import(
+  "../src/core/engine_defs.ts"
+);
 const { TR_BindClient } = await import("./render_bind.js");
 TR_BindClient();
 
@@ -1172,5 +1176,116 @@ Deno.test("world liquids draw as batches whose material follows the alpha cvars"
     gl_rmain.r_wateralpha.value = oldWaterAlpha;
     mod_types.r_lavaalpha.value = oldLavaAlpha;
     r_state.r_framecount = oldFrame;
+  }
+});
+
+// QuakeSpasm gl_rmain.c R_CullModelForEntity and R_RotateForEntity, as
+// r_brush.c R_DrawBrushModel calls them: the entity's scale poses the model
+// and grows or shrinks the box it is culled by.
+Deno.test("a brush entity is posed and culled with its scale", () => {
+  const model = {
+    mins: new Float32Array([0, 0, 0]),
+    maxs: new Float32Array([64, 64, 64]),
+    radius: 64,
+    firstmodelsurface: 0,
+    nummodelsurfaces: 0,
+    surfaces: [],
+  };
+  const oldFrustum = frustum.map((p) => ({
+    normal: Array.from(p.normal),
+    dist: p.dist,
+    type: p.type,
+    signbits: p.signbits,
+  }));
+  const oldScene = r_state.scene;
+
+  // only what reaches past x = minX is in view
+  const viewFrom = (minX) => {
+    for (const plane of frustum) {
+      plane.normal.set([1, 0, 0]);
+      plane.dist = -1e9;
+      plane.type = 0; // PLANE_X
+      plane.signbits = 0;
+    }
+    frustum[0].dist = minX;
+  };
+  const makeEntity = (scale, yaw = 0) => ({
+    origin: new Float32Array(3),
+    angles: new Float32Array([0, yaw, 0]),
+    frame: 0,
+    alpha: ENTALPHA_DEFAULT,
+    scale,
+    model,
+  });
+  const drawn = (entity) => {
+    gl_rsurf.R_DrawBrushModel(entity);
+    return entity._brushGroup != null;
+  };
+
+  try {
+    r_state.scene = new THREE.Scene();
+
+    // a yawed model is culled by its radius: 64, as its maxs here
+    for (const yaw of [0, 90]) {
+      viewFrom(100);
+      assertEqual(
+        drawn(makeEntity(ENTSCALE_DEFAULT, yaw)),
+        false,
+        `yaw ${yaw}: unscaled box is out of view`,
+      );
+      assertEqual(
+        drawn(makeEntity(ENTSCALE_ENCODE(2), yaw)),
+        true,
+        `yaw ${yaw}: doubled box is in view`,
+      );
+      viewFrom(40);
+      assertEqual(
+        drawn(makeEntity(ENTSCALE_ENCODE(0.5), yaw)),
+        false,
+        `yaw ${yaw}: halved box is out of view`,
+      );
+    }
+
+    // the other end of the box: only what reaches below x = maxX is in view
+    const viewBelow = (maxX) => {
+      viewFrom(-1e9);
+      frustum[0].normal.set([-1, 0, 0]);
+      frustum[0].dist = -maxX;
+      frustum[0].type = 3; // PLANE_ANYX
+      frustum[0].signbits = 1;
+    };
+    model.mins[0] = 32;
+    viewBelow(24);
+    assertEqual(drawn(makeEntity(ENTSCALE_DEFAULT)), false, "mins 32");
+    assertEqual(drawn(makeEntity(ENTSCALE_ENCODE(0.5))), true, "mins 16");
+    viewBelow(40);
+    assertEqual(drawn(makeEntity(ENTSCALE_ENCODE(2))), false, "mins 64");
+    viewBelow(-100);
+    assertEqual(drawn(makeEntity(ENTSCALE_DEFAULT, 90)), false, "radius 64");
+    assertEqual(drawn(makeEntity(ENTSCALE_ENCODE(2), 90)), true, "radius 128");
+
+    viewFrom(-1e8);
+    const entity = makeEntity(ENTSCALE_DEFAULT);
+    drawn(entity);
+    const group = entity._brushGroup;
+    assertEqual(group.scale.toArray().join(), "1,1,1", "default scale");
+
+    entity.scale = ENTSCALE_ENCODE(2);
+    drawn(entity);
+    assertEqual(entity._brushGroup, group, "the group is kept");
+    assertEqual(group.scale.toArray().join(), "2,2,2", "scaled");
+
+    entity.scale = ENTSCALE_DEFAULT;
+    drawn(entity);
+    assertEqual(group.scale.toArray().join(), "1,1,1", "back to 1");
+  } finally {
+    gl_rsurf.GL_BuildLightmaps(); // drops the brush groups
+    r_state.scene = oldScene;
+    oldFrustum.forEach((old, i) => {
+      frustum[i].normal.set(old.normal);
+      frustum[i].dist = old.dist;
+      frustum[i].type = old.type;
+      frustum[i].signbits = old.signbits;
+    });
   }
 });

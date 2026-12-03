@@ -14,6 +14,8 @@ import {
   Host_SetConfigDoneCallback,
 } from "../core/host.ts";
 import { CL_Host_Register } from "../core/client/cl_host.ts";
+import { Host_SetGameSwitcher } from "../core/host_cmd.ts";
+import { URLCfg_GameSwitchSearch } from "../platform/browser/url_config.ts";
 import { quakeGame } from "../games/quake/game.ts";
 import { quakeClientGame } from "../games/quake/cl_game.ts";
 import { HostGuard_Create } from "./host_guard.ts";
@@ -297,6 +299,14 @@ export async function Engine_Start(
       Autosave_WriteMeta,
     },
   });
+
+  // `game <dir>` reloads the page (host_cmd.ts Host_Game_f). Not on desktop:
+  // its command line, not the URL, picks the game (main.js).
+  if (desktop === null) {
+    Host_SetGameSwitcher((dir) => {
+      location.assign(URLCfg_GameSwitchSearch(location.search, base, dir));
+    });
+  }
 
   // Opt-in WebMCP (webmcp.ts): registered before Host_Init so its saved
   // value is loaded before the config runs

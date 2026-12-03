@@ -179,7 +179,7 @@ Deno.test("QuakeC broadcast bytes between messages are copied whole or not at al
 Deno.test("a full frame still sends a network client its first particles", () => {
   withServer(() => {
     // SV_StartParticle stops at MAX_DATAGRAM - 18
-    for (let i = 0; i < 300; i++) {
+    for (let i = 0; i <= MAX_DATAGRAM / PARTICLE_SIZE; i++) {
       particle();
     }
     const count = Math.floor(sv.datagram.cursize / PARTICLE_SIZE);

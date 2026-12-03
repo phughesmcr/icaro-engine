@@ -3,12 +3,15 @@
 
 import { sizebuf_t } from "../src/core/common.ts";
 import {
+  DATAGRAM_MTU,
   entity_state_t,
   MAX_DATAGRAM,
   MAX_DATAGRAM_ID,
   MAX_EDICTS,
+  MAX_MSGLEN,
   packet_entities_t,
 } from "../src/games/quake/quakedef.ts";
+import { qsocket_t } from "../src/core/net.ts";
 import {
   MAX_PACKET_ENTITIES,
   PE_ALPHA,
@@ -47,10 +50,16 @@ import {
   svs,
 } from "../src/core/server/server.ts";
 import {
+  SV_ClientDatagramSize,
   SV_EmitPacketEntities,
   SV_SetStateSolid,
   SV_WritePlayersToClient,
 } from "../src/core/server/sv_main.ts";
+import {
+  LOOP_QUEUE_BYTES,
+  Loop_SendMessage,
+  Loop_SendUnreliableMessage,
+} from "../src/core/net_loop.ts"; // after sv_main.ts: TDZ
 import { server_context } from "../src/core/server_context.ts";
 
 function assert(cond, message) {
@@ -399,10 +408,10 @@ Deno.test("SV_EmitPacketEntities sends a full update when delta_sequence is too 
 
 // Entities past the datagram capacity must still be refreshed within a
 // bounded number of frames: every entity changes every frame, the datagram
-// holds a fraction of them, and the client acks each frame. Run at id's
-// MAX_DATAGRAM, a WebTransport-sized limit and the local client's
-// MAX_DATAGRAM (SV_ClientDatagramSize).
-for (const size of [MAX_DATAGRAM_ID, 1150, MAX_DATAGRAM]) {
+// holds a fraction of them, and the client acks each frame. Run at the network
+// client's limits (SV_ClientDatagramSize): id's MAX_DATAGRAM, a
+// WebTransport-sized one and DATAGRAM_MTU.
+for (const size of [MAX_DATAGRAM_ID, 1150, DATAGRAM_MTU]) {
   Deno.test(`SV_EmitPacketEntities sweeps all entities across frames when they overflow a ${size}-byte datagram`, () => {
     withServer((baselines) => {
       const count = 300;
@@ -485,6 +494,66 @@ for (const size of [MAX_DATAGRAM_ID, 1150, MAX_DATAGRAM]) {
     });
   });
 }
+
+Deno.test("the local client's datagram holds what overflows 4096 bytes, a remote client's doesn't (F14)", () => {
+  withServer((baselines) => {
+    const count = 400;
+    const emit = (address) => {
+      const sock = new qsocket_t();
+      sock.address = address;
+      sock.maxdatagram = 65527; // a driver's limit doesn't raise a remote's
+      const to = makePacket();
+      fillPacket(to, range(20, count), 3);
+      const msg = makeMsg(SV_ClientDatagramSize(sock));
+      const client = { delta_sequence: -1, frames: [], pe_cursor: 0 };
+      const originalPrintf = console.log;
+      console.log = () => {};
+      try {
+        SV_EmitPacketEntities(client, to, msg);
+      } finally {
+        console.log = originalPrintf;
+      }
+      const got = decode(msg, { num_entities: 0, entities: [] }, baselines);
+      return { msg, client, sent: got.length };
+    };
+
+    const local = emit("LOCAL");
+    assert(
+      local.msg.cursize > 4096,
+      `local datagram is ${local.msg.cursize} bytes`,
+    );
+    assert(local.sent === count, `local client got ${local.sent}`);
+    assert(local.client.pe_cursor === 0, "local frame deferred entities");
+
+    const remote = emit("10.0.0.1:40001");
+    assert(
+      remote.msg.cursize <= DATAGRAM_MTU,
+      `remote datagram is ${remote.msg.cursize} bytes`,
+    );
+    assert(remote.sent < count, `remote client got ${remote.sent}`);
+  });
+});
+
+Deno.test("the loopback delivers a MAX_DATAGRAM datagram, then a MAX_MSGLEN message", () => {
+  const peer = { receiveMessage: null, receiveMessageLength: 0 };
+  peer.receiveMessage = new Uint8Array(LOOP_QUEUE_BYTES);
+  const sock = { driverdata: peer, canSend: true };
+  const datagram = makeMsg(MAX_DATAGRAM);
+  datagram.cursize = MAX_DATAGRAM;
+  assert(
+    Loop_SendUnreliableMessage(sock, datagram) === 1,
+    "a full datagram was dropped",
+  );
+  assert(
+    Loop_SendUnreliableMessage(sock, datagram) === 0,
+    "a second datagram was queued behind a full one",
+  );
+  const message = makeMsg(MAX_MSGLEN);
+  message.cursize = MAX_MSGLEN;
+  assert(Loop_SendMessage(sock, message) === 1, "reliable message lost");
+  // CL_GetMessage (QuakeSpasm too) rejects demo messages over MAX_MSGLEN
+  assert(MAX_DATAGRAM <= MAX_MSGLEN, "a datagram can't be demo recorded");
+});
 
 Deno.test("SV_EmitPacketEntities ignores a leftover sweep cursor on a full update", () => {
   withServer((baselines) => {

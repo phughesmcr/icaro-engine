@@ -14,9 +14,12 @@ const gl_model = await import("../src/core/gl_model.ts");
 const bspfile = await import("../src/core/bspfile.ts");
 const { cl } = await import("../src/core/client/client.ts");
 const { COM_AddPack } = await import("../src/core/pak.ts");
-const { ENTALPHA_DEFAULT, ENTALPHA_ENCODE, ENTALPHA_DECODE } = await import(
-  "../src/core/engine_defs.ts"
-);
+const {
+  ENTALPHA_DECODE,
+  ENTALPHA_DEFAULT,
+  ENTALPHA_ENCODE,
+  ENTSCALE_DEFAULT,
+} = await import("../src/core/engine_defs.ts");
 const { SURF_DRAWTURB } = await import("../src/core/mod_types.ts");
 const { writeMap, smallMap } = await import("../tools/base/synthetic_bsp.js");
 const { TR_BindClient } = await import("./render_bind.js");
@@ -86,6 +89,7 @@ function makeEntity(model, x = 0) {
     angles: new Float32Array(3),
     frame: 0,
     alpha: ENTALPHA_DEFAULT,
+    scale: ENTSCALE_DEFAULT,
     model,
   };
 }

@@ -261,3 +261,281 @@ Deno.test("G10: serverprofile prints the average frame time every 1000 frames", 
     cvar.Cvar_Set("serverprofile", "0");
   }
 });
+
+// F8 and F13 (docs/fidelity-baseline-2026-12.md): game, games, mods, maps,
+// mapname, randmap and path, against QuakeSpasm and Ironwail host_cmd.c and
+// common.c. The game data is synthetic: <dir>/id1, two mod directories and one
+// without a pak0.pak.
+
+const pak = await import("../src/core/pak.ts");
+const { com_args_state } = await import("../src/core/com_args_state.ts");
+
+// A pak of [name, length] entries, all zeros
+function makePak(entries) {
+  const dirofs = 12 + entries.reduce((sum, [, len]) => sum + len, 0);
+  const bytes = new Uint8Array(dirofs + 64 * entries.length);
+  const view = new DataView(bytes.buffer);
+  bytes.set([0x50, 0x41, 0x43, 0x4B], 0); // 'PACK'
+  view.setInt32(4, dirofs, true);
+  view.setInt32(8, 64 * entries.length, true);
+  let filepos = 12;
+  entries.forEach(([name, len], i) => {
+    const entry = dirofs + 64 * i;
+    bytes.set(new TextEncoder().encode(name), entry);
+    view.setInt32(entry + 56, filepos, true);
+    view.setInt32(entry + 60, len, true);
+    filepos += len;
+  });
+  return bytes;
+}
+
+const MAP = 40000; // over ExtraMaps_Init's 32k
+const modified = com_args_state.com_modified;
+const gamedata = await Deno.makeTempDir();
+for (const dir of ["id1", "mymod/maps", "other", "empty", "music"]) {
+  await Deno.mkdir(gamedata + "/" + dir, { recursive: true });
+}
+await Deno.writeFile(
+  gamedata + "/id1/pak0.pak",
+  makePak([["maps/start.bsp", MAP], ["maps/e1m1.bsp", MAP]]),
+);
+await Deno.writeFile(
+  gamedata + "/mymod/pak0.pak",
+  makePak([
+    ["maps/zeta.bsp", MAP],
+    ["maps/alpha.bsp", MAP],
+    ["maps/b_box.bsp", 100],
+    ["maps/test/hidden.bsp", MAP],
+  ]),
+);
+await Deno.writeFile(gamedata + "/other/PAK0.PAK", makePak([["a.txt", 1]]));
+await Deno.writeFile(gamedata + "/music/pak0.pak", makePak([["a.txt", 1]]));
+await Deno.writeFile(gamedata + "/mymod/maps/loose.bsp", new Uint8Array(8));
+await pak.COM_AddPakSequence(gamedata + "/id1/pak0.pak");
+await pak.COM_AddPakSequence(gamedata + "/mymod/pak0.pak");
+pak.COM_SetLooseFileBasePaths([gamedata + "/mymod/", gamedata + "/id1/"]);
+com_args_state.com_modified = modified; // test paks are not id's pak0
+
+const run = (text) =>
+  output(() => cmd.Cmd_ExecuteString(text, cmd.src_command));
+
+/** Runs fn with `-game mymod` on the command line and `registered` set */
+async function withGame(registered, fn) {
+  const argv = com_args_state.com_argv;
+  const oldRegistered = com_args_state.registered;
+  const switches = [];
+  common.COM_InitArgv(["quake", "-game", "mymod"]);
+  com_args_state.registered = new cvar.cvar_t("registered", registered);
+  com_args_state.registered.value = Number(registered);
+  host_cmd.Host_SetGameSwitcher((dir) => switches.push(dir));
+  try {
+    await fn(switches);
+  } finally {
+    host_cmd.Host_SetGameSwitcher(null);
+    com_args_state.registered = oldRegistered;
+    common.COM_InitArgv(argv ?? []);
+  }
+}
+
+Deno.test("F8: maps lists the added paks' and loose maps, not id1's (Host_Maps_f)", () => {
+  assertEqual(
+    run("maps"),
+    "   alpha\n   loose\n   zeta\n3 maps\n",
+    "no id1 maps, item models or subdirectories",
+  );
+  assertEqual(
+    run("maps ET"),
+    '   zeta\n1 map containing "ET"\n',
+    "substring, in any case",
+  );
+  assertEqual(
+    run("maps nosuch"),
+    'no maps found containing "nosuch"\n',
+    "none",
+  );
+});
+
+Deno.test("F8: a loose map named like an id1 pak map is listed", async () => {
+  const path = gamedata + "/mymod/maps/start.bsp";
+  await Deno.writeFile(path, new Uint8Array(8));
+  try {
+    assertEqual(run("maps start"), '   start\n1 map containing "start"\n', "");
+  } finally {
+    await Deno.remove(path);
+  }
+});
+
+Deno.test("F8: mods and games list the directories with a pak0.pak (Host_Mods_f)", () => {
+  const expected = "   mymod\n   other\n2 mods\n";
+  assertEqual(run("mods"), expected, "mods");
+  assertEqual(run("games"), expected, "games is an alias");
+  assertEqual(run("mods oth"), '   other\n1 mod containing "oth"\n', "substr");
+  try {
+    // the browser's: a pak0.pak the player added
+    pak.COM_SetUserPaks(
+      new Map([[
+        gamedata.toLowerCase() + "/imported/pak0.pak",
+        new Blob([]),
+      ]]),
+    );
+    assertEqual(
+      run("mods impo"),
+      '   imported\n1 mod containing "impo"\n',
+      "stored pak",
+    );
+  } finally {
+    pak.COM_SetUserPaks(new Map());
+  }
+});
+
+Deno.test("F8: mapname prints the server's or the client's map (Host_Mapname_f)", () => {
+  const { active, name } = server.sv;
+  const { state } = client.cls;
+  const { worldmodel } = client.cl;
+  try {
+    server.sv.active = false;
+    assertEqual(run("mapname"), "no map loaded\n", "nothing running");
+
+    server.sv.active = true;
+    server.sv.name = "alpha";
+    assertEqual(run("mapname"), '"mapname" is "alpha"\n', "server");
+
+    server.sv.active = false;
+    client.cls.state = 2; // ca_connected
+    client.cl.worldmodel = { name: "maps/zeta.bsp" };
+    const unbind = TC_BindClientHost();
+    try {
+      assertEqual(run("mapname"), '"mapname" is "zeta"\n', "client");
+    } finally {
+      unbind();
+    }
+  } finally {
+    server.sv.active = active;
+    server.sv.name = name;
+    client.cls.state = state;
+    client.cl.worldmodel = worldmodel;
+  }
+});
+
+Deno.test("F8: randmap starts one of the listed maps (Host_Randmap_f)", () => {
+  const random = Math.random;
+  try {
+    Math.random = () => 0.99;
+    assertEqual(run("randmap"), "Starting map zeta...\n", "the last of three");
+    assertEqual(cmd.Cbuf_IsEmpty(), false, "map command queued");
+  } finally {
+    Math.random = random;
+    cmd.Cbuf_Init(); // drop the queued "map zeta"
+  }
+});
+
+Deno.test("F13: path prints the paks, first searched first, then the loose directories (COM_Path_f)", () => {
+  assertEqual(
+    run("path"),
+    [
+      "Current search path:",
+      gamedata + "/mymod/pak0.pak (4 files)",
+      gamedata + "/id1/pak0.pak (2 files)",
+      gamedata + "/mymod/",
+      gamedata + "/id1/",
+      "",
+    ].join("\n"),
+    "path",
+  );
+});
+
+Deno.test("F8: game with no argument prints the current game (COM_Game_f)", async () => {
+  await withGame("1", () => {
+    assertEqual(run("game"), '"game" is "mymod"\n', "-game");
+    common.COM_InitArgv(["quake"]);
+    assertEqual(run("game"), '"game" is "id1"\n', "no game directory");
+  });
+});
+
+Deno.test("F8: game refuses shareware, paths, missing directories and the current game", async () => {
+  await withGame("0", (switches) => {
+    assertEqual(
+      run("game other"),
+      "You must have the registered version to use modified games\n",
+      "shareware",
+    );
+    assertEqual(switches.length, 0, "no switch");
+  });
+
+  await withGame("1", async (switches) => {
+    const refused = async (command, message) => {
+      printed.length = 0;
+      cmd.Cmd_ExecuteString(command, cmd.src_command);
+      await host_cmd.Host_GameSettled();
+      assertEqual(printed.join(""), message, command);
+      assertEqual(switches.length, 0, command + ": no switch");
+    };
+    const path = "gamedir should be a single directory name, not a path\n";
+    await refused("game ../other", path);
+    await refused("game a/b", path);
+    await refused('game ""', path);
+    await refused("game nosuch", 'No such game directory "nosuch"\n');
+    await refused("game empty", 'No such game directory "empty"\n');
+    await refused("game music", 'No such game directory "music"\n');
+    await refused("game a;b", 'No such game directory "a;b"\n');
+    await refused("game MyMod", '"game" is already "mymod"\n');
+    await refused(
+      "game other -nope",
+      'invalid mission pack argument to "game"\n',
+    );
+    await refused(
+      "game id1 -rogue",
+      "no mission pack arguments to id1 game\n",
+    );
+    await refused(
+      "game other -rogue",
+      '"game" can\'t add a mission pack to another game here\n',
+    );
+  });
+});
+
+Deno.test("F8: game switches to a directory with a pak0.pak, and back to id1", async () => {
+  await withGame("1", async (switches) => {
+    for (const dir of ["other", "id1"]) {
+      printed.length = 0;
+      cmd.Cmd_ExecuteString("game " + dir, cmd.src_command);
+      await host_cmd.Host_GameSettled();
+      assertEqual(printed.join(""), `"game" changed to "${dir}"\n`, dir);
+    }
+    assertEqual(
+      JSON.stringify(switches),
+      '["other",null]',
+      "id1 is no game directory",
+    );
+  });
+});
+
+Deno.test("F8: a client or a remote server's stuffcmd can't run game", async () => {
+  await withGame("1", async (switches) => {
+    cmd.Cbuf_AddServerText("game other\ngame id1;randmap\n");
+    cmd.Cbuf_Execute();
+    cmd.Cmd_ExecuteString("game other", cmd.src_client);
+    await host_cmd.Host_GameSettled();
+    assertEqual(switches.length, 0, "refused");
+    for (
+      const name of [
+        "game",
+        "games",
+        "mods",
+        "maps",
+        "mapname",
+        "randmap",
+        "path",
+      ]
+    ) {
+      assertEqual(cmd.Cmd_Exists(name), true, name + " registered");
+      assertEqual(cmd.Cmd_ServerMayRun(name), false, name + " not SERVER_OK");
+    }
+
+    // the same line from the player's own command buffer does run
+    cmd.Cbuf_AddText("game other\n");
+    cmd.Cbuf_Execute();
+    await host_cmd.Host_GameSettled();
+    assertEqual(JSON.stringify(switches), '["other"]', "the player's own");
+  });
+});

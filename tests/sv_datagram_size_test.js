@@ -38,12 +38,13 @@ Deno.test("the loopback client gets MAX_DATAGRAM, more than id's 1024", () => {
 
 Deno.test("MAX_DATAGRAM leaves room in the loopback queue and fits a demo message", () => {
   // Loop_SendMessage calls Sys_Error when a reliable message doesn't fit
-  // behind the queued datagrams, which stop at NET_MAXMESSAGE (4-byte
-  // header each); tests/max_msglen_test.js runs it
-  if (!(NET_MAXMESSAGE + MAX_MSGLEN + 4 <= LOOP_QUEUE_BYTES)) {
+  // behind the queued datagrams, which stop at NET_MAXMESSAGE plus one 4-byte
+  // header; tests/max_msglen_test.js runs it
+  if (!(NET_MAXMESSAGE + 4 + MAX_MSGLEN + 4 <= LOOP_QUEUE_BYTES)) {
     throw new Error("a MAX_MSGLEN message may not fit the loopback queue");
   }
-  if (!(MAX_DATAGRAM + 4 <= NET_MAXMESSAGE)) {
+  // sv_packetentities_test.js sends a MAX_DATAGRAM datagram through it
+  if (!(MAX_DATAGRAM <= NET_MAXMESSAGE)) {
     throw new Error("a MAX_DATAGRAM datagram does not fit the loopback queue");
   }
   // CL_GetMessage rejects demo messages over MAX_MSGLEN
