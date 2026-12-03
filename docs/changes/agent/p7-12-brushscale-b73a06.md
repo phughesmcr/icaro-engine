@@ -7,3 +7,6 @@
   reference.
 - `fidelity-baseline-2026-12.md`, F10: addressed; `R_DrawBrushModel` poses and
   culls with `e.scale`.
+- `audit/README.md`, the #299 entity `scale` note, and
+  `audit/compat-standard.md`, finding 5: brush models are now drawn and culled
+  with the scale too, so the entity scale row is yes for brush models.
