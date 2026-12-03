@@ -74,6 +74,19 @@ The same two choices are menus, as in Ironwail: Mods in the main menu
 search as you type. Maps includes id1's maps, and choosing one starts a new
 single player game on it at the current skill.
 
+#### Developer console commands
+
+`viewpos` prints the player's position and view angles, and
+`setpos <x> <y> <z> [<pitch> <yaw> <roll>]` moves the player there in noclip (a
+cheat, under `noclip`'s rules). `bindlist` lists the key bindings.
+
+`writeconfig [name]` saves bindings and archived cvars: with no name to the
+saved config, else to `<name>.cfg`, which `exec` runs in place of the game's
+file of that name (`default.cfg` excepted). `condump` saves the console text as
+`condump.txt`, and a browser also downloads it. Neither writes into a data
+folder: the files are kept where saves are (browser storage; the desktop app's
+settings file; Deno's `localStorage`), shared by every game directory.
+
 #### Quake (2021 rerelease)
 
 Copy the rerelease's `id1`, `hipnotic`, `rogue`, `mg1`, `mg3`, `dopa` and `ctf`
