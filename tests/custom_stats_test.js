@@ -154,6 +154,7 @@ Deno.test("custom stats: a round trip of each type, sent only on change", () => 
   const first = reliableMessages(5);
   assertEqual(first.length, 1, "one message");
   assertEqual(first[0].includes("//st 32 12.5\n"), true, "float line");
+  assertEqual(first[0].includes("//st 20 "), false, "20 is svc_updatestat");
   assertEqual(first[0].includes('//sts 50 "'), true, "string line");
   step(5);
   checkValues("first map");

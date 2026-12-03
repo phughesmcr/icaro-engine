@@ -2050,7 +2050,8 @@ let cl_stat_pos = 0;
 /**
  * Reads the next token of a "//st" line from cl_stat_pos into cl_stat_token,
  * and returns false at the end of the line. A quoted token may hold newlines,
- * as Ironwail's COM_Parse reads it: all of it is the string's.
+ * as Ironwail's COM_Parse reads it. Deviation: Ironwail goes on to treat the
+ * lines inside it as further stuffed lines; here they are only the string's.
  */
 function CL_ReadStatToken(text: string): boolean {
   let pos = cl_stat_pos;
