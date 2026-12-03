@@ -23,12 +23,21 @@ let loop_server: qsocket_t | null = null;
  * Loop_SendMessage calls Sys_Error when a reliable message doesn't fit behind
  * the datagrams already queued (QuakeSpasm and Ironwail too, where a
  * MAX_MSGLEN message plus one datagram can exceed it). Here the queue has
- * room for one more full message: unreliable messages still stop at
- * NET_MAXMESSAGE, and a reliable message normally goes only when the last
- * one has been read (NET_CanSendMessage), so it fits. NET_SendToAll and the
- * client's keepalive skip that check, as in C, but their messages are small.
+ * room for one more full message: unreliable messages stop at
+ * LOOP_UNRELIABLE_BYTES, and a reliable message normally goes only when the
+ * last one has been read (NET_CanSendMessage), so it fits. NET_SendToAll and
+ * the client's keepalive skip that check, as in C, but their messages are
+ * small.
  */
 export const LOOP_QUEUE_BYTES = 2 * NET_MAXMESSAGE + 8;
+
+/**
+ * Deliberate deviation: C stops unreliable messages at NET_MAXMESSAGE, header
+ * included, so a datagram within 3 bytes of MAX_DATAGRAM (also 64000) is
+ * dropped even by an empty queue (QuakeSpasm net_loop.c). The 4 header bytes
+ * come on top here, so every datagram the server can build is delivered.
+ */
+const LOOP_UNRELIABLE_BYTES = NET_MAXMESSAGE + 4;
 
 function Loop_SizeQueue(sock: qsocket_t): void {
   if (sock.receiveMessage.length < LOOP_QUEUE_BYTES) {
@@ -228,7 +237,7 @@ export function Loop_SendUnreliableMessage(
   const peer = sock.driverdata as qsocket_t;
   const bufferLength = peer.receiveMessageLength;
 
-  if ((bufferLength + data.cursize + 4) > NET_MAXMESSAGE) {
+  if ((bufferLength + data.cursize + 4) > LOOP_UNRELIABLE_BYTES) {
     return 0;
   }
 

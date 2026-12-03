@@ -946,16 +946,15 @@ in section 7.
   - Datagram size, as FitzQuake and QuakeSpasm: `MAX_DATAGRAM` (id: 1024) sizes
     the server's buffers and the local client's datagram, and a network client
     gets at most `DATAGRAM_MTU` (1400), so the 2021 rerelease maps stop printing
-    `packet overflow` in single player. It is 4096 rather than QuakeSpasm's
-    32000 or more, a size chosen when the loopback driver put the datagram and a
-    reliable message in one 8192-byte buffer and `MAX_MSGLEN`, the demo message
-    cap, was 8000. #262 raised those limits and left `MAX_DATAGRAM` as it was.
-    Unlike QuakeSpasm, a WebTransport client's limit is the session's
-    `maxDatagramSize` less the 9-byte transport header, re-read every frame and
-    clamped to 1024–1400, with 1024 when it is unknown (`SV_ClientDatagramSize`,
-    `sock.maxdatagram`). `sv.reliable_datagram` keeps id's 1024 bytes, because
-    it is appended to each client's `MAX_MSGLEN` reliable message, where an
-    overflow drops the client.
+    `packet overflow` in single player. It is 64000, as in QuakeSpasm and
+    Ironwail. Unlike QuakeSpasm, whose loopback drops a datagram within 3 bytes
+    of that size, the loopback queue takes the 4 header bytes on top
+    (`net_loop.ts`). Unlike QuakeSpasm too, a WebTransport client's limit is the
+    session's `maxDatagramSize` less the 9-byte transport header, re-read every
+    frame and clamped to 1024–1400, with 1024 when it is unknown
+    (`SV_ClientDatagramSize`, `sock.maxdatagram`). `sv.reliable_datagram` keeps
+    id's 1024 bytes, because it is appended to each client's `MAX_MSGLEN`
+    reliable message, where an overflow drops the client.
   - New cvars and commands that WinQuake lacks. `r_lerpmodels` and `r_lerpmove`
     default to 0, so id's unlerped animation stays the default.
 - **The port's own departures, with no C source port behind them** (#158, #159,
