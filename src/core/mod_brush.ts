@@ -763,8 +763,9 @@ function Mod_LoadTexinfo(fileofs: number, filelen: number): void {
   loadmodel.texinfo = out;
   loadmodel.numtexinfo = count;
 
+  const vecs_slab = new ArrayBuffer(count * 32); // two vec4 each
   for (let i = 0; i < count; i++) {
-    const ti = new mtexinfo_t();
+    const ti = new mtexinfo_t(vecs_slab, i * 32);
     const base = i * SIZEOF_TEXINFO;
 
     // Read vecs[2][4] = 8 floats

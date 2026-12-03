@@ -217,13 +217,19 @@ export class medge_t {
 }
 
 export class mtexinfo_t {
-  vecs: [Float32Array, Float32Array] = [
-    new Float32Array(4),
-    new Float32Array(4),
-  ];
+  vecs: [Float32Array, Float32Array];
   mipadjust = 0;
   texture: texture_t | null = null;
   flags = 0;
+
+  constructor(buffer: ArrayBuffer | null = null, byteOffset = 0) {
+    this.vecs = buffer !== null ?
+      [
+        new Float32Array(buffer, byteOffset, 4),
+        new Float32Array(buffer, byteOffset + 16, 4),
+      ] :
+      [new Float32Array(4), new Float32Array(4)];
+  }
 }
 
 export class glpoly_t {

@@ -127,6 +127,8 @@ completion); the last entry is the one reported.
 
 ## What is left
 
+As of step 6.8; the follow-up below updates it.
+
 - **World model structures (about 24 MB).** Per-surface `glpoly` vertices,
   `instanceVisInfo` and the lightmap hooks live in `gl_rsurf.ts`,
   `gl_model_upload.ts` and `gl_world_arrays.ts`, which step 6.7 owns. Packing
@@ -138,6 +140,40 @@ completion); the last entry is the one reported.
   Dropping them breaks `gl_picmip` reuploads and context-loss restores unless
   those re-read the source; needs `gl_model_upload.ts`.
 - **Warm-up (0.87 s):** intrinsic to three.js at this pipeline count.
+
+## Follow-up: small vectors (step 6.8b, after 6.7)
+
+Measured on `dev` `3642d8c` (with #451). A second snapshot showed about 145,000
+`ArrayBuffer` objects, nearly all behind a small `Float32Array` with a buffer of
+its own. About 75,000 belonged to the client's 5,000 entities and their
+baselines, not to the world model. `entity_t`, `entity_state_t` and the world's
+`mtexinfo_t` now give each struct (or lump) one buffer and make the vectors
+views of it.
+
+| `lq_e1m1`, 4×, one `deno task perf` run each (spin) | Base | Branch |
+| --------------------------------------------------- | ---- | ------ |
+| WebGPU JS heap after GC, MB                         | 72.5 | 66.5   |
+| WebGL2 JS heap after GC, MB                         | 72.6 | 66.8   |
+| WebGPU draws a frame                                | 126  | 126    |
+| WebGL2 draws a frame                                | 76   | 76     |
+| WebGPU load, ms                                     | 2675 | 2576   |
+| WebGL2 load, ms                                     | 2387 | 2324   |
+
+The "under 70 MB" estimate is met. The load figures are single runs: the
+difference is within the earlier run-to-run spread, so no load change is
+claimed. Bench checksums are unchanged. The backing stores are now native memory
+outside this figure; native memory was not measured.
+
+Still there, if the heap needs to shrink further:
+
+- The world model's typed-array views: the `surfaces` subtree is about 11 MB,
+  and each struct holds one array object per field. Removing them means changing
+  the structs' shape or access, which touches renderer and collision hot paths.
+- `glpoly` vertices (one buffer per surface; pooling them is worth about 1 MB by
+  estimate) and the `{start, count}` and per-instance objects of the world
+  batches (a few MB).
+- Texture CPU copies: native, so they do not move this figure; dropping them
+  needs a way to re-read them for context loss and `gl_picmip`.
 
 ## Limits
 
