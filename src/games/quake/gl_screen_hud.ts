@@ -5,6 +5,7 @@
 // is the engine's, in gl_screen.ts. The engine reaches these through Quake's
 // GameClient (cl_game.ts).
 
+import { CL_HasCSQCHud } from "../../core/client/cl_csqc.ts";
 import { Cvar_RegisterVariable } from "../../core/cvar.ts";
 import {
   Draw_GetCanvasScale,
@@ -23,6 +24,7 @@ import { sbar_state } from "./sbar_state.ts";
 let oldsbaralpha = 1;
 let oldsbarscale = 0;
 let oldhudstyle = 0;
+let oldcsqchud = false;
 
 /** SCR_Init's HUD cvars, registered where gl_screen.c registered them */
 export function SCR_InitHud() {
@@ -33,7 +35,8 @@ export function SCR_InitHud() {
 
 /**
  * SCR_UpdateScreen's checks of the HUD cvars: whether one that sizes the view
- * changed since the last call, so the refdef must be recalculated.
+ * changed since the last call, or a client program's HUD (CSQC) was loaded or
+ * unloaded, so the refdef must be recalculated.
  */
 export function SCR_HudLayoutChanged() {
   let changed = false;
@@ -55,6 +58,12 @@ export function SCR_HudLayoutChanged() {
     changed = true;
   }
 
+  const csqchud = CL_HasCSQCHud();
+  if (oldcsqchud !== csqchud) {
+    oldcsqchud = csqchud;
+    changed = true;
+  }
+
   return changed;
 }
 
@@ -65,7 +74,8 @@ export function SCR_HudLayoutChanged() {
  */
 export function SCR_HudLines(size: number, vrectScale: number) {
   let sb_lines;
-  if (size >= 120) {
+  // Ironwail: with CSQC_DrawHud the view is full height
+  if (size >= 120 || CL_HasCSQCHud()) {
     sb_lines = 0; // no status bar at all
   } else if (size >= 110) {
     sb_lines = 24; // no inventory

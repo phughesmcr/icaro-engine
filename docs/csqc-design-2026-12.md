@@ -66,7 +66,7 @@ switch.
   costs measurably, keep `const qcvm` and copy the fields on a switch.
 
 State that is per VM (held in `qcvm`, or reached through it), and what stays
-outside (the builtin table's row, the client's own table, is still to come):
+outside (the client's builtin table is in `cl_csqc.ts`):
 
 | Where                    | State                                                                            | Why it must be per VM                                              |
 | ------------------------ | -------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
@@ -86,8 +86,9 @@ outside (the builtin table's row, the client's own table, is still to come):
 - Globals and fields: `pr_global_struct` and `entvars` come from the same
   `progdefs` as the server's. The CSQC globals (`cltime`, `clframetime`,
   `maxclients`, `intermission`, `intermission_time`, `player_localnum`,
-  `player_localentnum`, `view_angles`, `clientcommandframe`,
-  `servercommandframe`) are found by name once, at load, and the offsets kept.
+  `player_localentnum`) are found by name once, at load, and the offsets kept.
+  `view_angles`, `clientcommandframe` and `servercommandframe` are not looked
+  up: the HUD set never writes them, as in Ironwail.
 - The loader has one parse, which fills the active VM. The server's
   `PR_LoadProgs` adds the server-only steps (`pr_effects_mask`,
   `sv_customstats`, extension fields). `PR_LoadClientProgs` loads `csprogs.dat`
@@ -102,8 +103,10 @@ outside (the builtin table's row, the client's own table, is still to come):
 Follows `host.c CL_LoadCSProgs`.
 
 - When: in `CL_SignonReply`, before `prespawn` is sent (`cl_main.ts`).
-  `CSQC_Shutdown` and unloading happen in `CL_ClearState`. Recalculate the
-  refdef after either.
+  `CSQC_Shutdown` and unloading happen in `CL_ClearState`, in `Host_ClearMemory`
+  and (deviation) in `CL_Disconnect` before the server's cvar changes are
+  undone. `Host_Error` drops the program without running more of it, and so does
+  any error thrown inside it. Recalculate the refdef after either.
 - Only if `pr_checkextension` is set, `cl_nocsqc` is not, and the client has a
   renderer. Deviation: the headless host and agents load no client VM, so their
   state and checksums do not change.
@@ -145,14 +148,14 @@ Because server data flows into the program, its outputs are gated when the
 server is not the player's own (`CL_StuffTextIsLocal()` false, which includes
 demos). On the player's own server they behave as in Ironwail.
 
-| Builtin or feature | Ironwail                      | Icaro, remote server or demo                                                                                 |
-| ------------------ | ----------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `localcmd` #46     | `Cbuf_AddText`                | whole lines through `Cbuf_AddServerText` (`SERVER_OK` only), plus `cmd`, whose text goes only to that server |
-| `cvar_set` #72     | any cvar                      | `SERVER_OK` cvars only, not saved, restored on disconnect, as a stuffed command                              |
-| `registercommand`  | adds a command, never removed | refuses existing names; capped; removed at shutdown (deviation, local too)                                   |
-| `autocvar_`        | creates the cvar if missing   | the same: an existing cvar is only read; a created one is never saved                                        |
-| `break` #6         | crashes on purpose            | prints (deviation, local too)                                                                                |
-| `cvar` #45         | reads any cvar                | the same: a value can leave only through `cmd`, if the player's own program sends it                         |
+| Builtin or feature | Ironwail                      | Icaro, remote server or demo                                                                                      |
+| ------------------ | ----------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `localcmd` #46     | `Cbuf_AddText`                | whole lines through `Cbuf_AddUntrustedQCText` (`SERVER_OK` only), plus `cmd`, whose text goes only to that server |
+| `cvar_set` #72     | any cvar                      | `SERVER_OK` cvars only, not saved, restored on disconnect, as a stuffed command                                   |
+| `registercommand`  | adds a command, never removed | refuses existing names; capped; removed at shutdown (deviation, local too)                                        |
+| `autocvar_`        | creates the cvar if missing   | the same: an existing cvar is only read; a created one is never saved                                             |
+| `break` #6         | crashes on purpose            | prints (deviation, local too)                                                                                     |
+| `cvar` #45         | reads any cvar                | the same: a value can leave only through `cmd`, if the player's own program sends it                              |
 
 The `cmd` allowance goes inside the server-text gate in `cmd.ts`, so that a `;`
 cannot carry an unlisted command past it. Tests cover that.

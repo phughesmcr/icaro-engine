@@ -112,7 +112,13 @@ import type { GameModule } from "./game_module.ts";
 import { game_client_state } from "./game_client.ts";
 import { Host_InitCommands, Host_MaybeOfferContinue } from "./host_cmd.ts";
 import { host_state, host_timing, type quakeparms_t } from "./host_state.ts";
-import { qcvm } from "./progs_state.ts";
+import {
+  cl_qcvm,
+  PR_ClearProgs,
+  PR_SwitchQCVM,
+  qcvm,
+  sv_qcvm,
+} from "./progs_state.ts";
 import { key_state } from "./key_state.ts";
 import { com_args_state } from "./com_args_state.ts";
 
@@ -1127,6 +1133,14 @@ export function Host_Error(error: string, ...args: unknown[]): never {
   // doesn't end the program (host_guard.ts carries on), and a flag left set
   // would make the next Host_Error fatal
   try {
+    // Ironwail: the error may come from a client program (CSQC); the shutdown
+    // below runs the server's. The client program is dropped without running
+    // more of it (CSQC_Shutdown's error here would be a recursive Host_Error);
+    // CL_Disconnect tidies up after it.
+    PR_SwitchQCVM(null);
+    sv_qcvm.pr_depth = 0;
+    if (cl_qcvm.progs !== null) PR_ClearProgs(cl_qcvm);
+
     const clhost = client_host_state.host;
     if (clhost !== null) {
       clhost.endLoadingPlaque(); // reenable screen updates

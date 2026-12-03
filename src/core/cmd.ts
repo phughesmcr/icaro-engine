@@ -61,6 +61,11 @@ let cmd_wait = false;
 // not marked and runs as in C (cl_parse.ts CL_ParseStuffText decides). The
 // byte is whitespace to COM_Parse, so a stray one changes no tokens.
 const CMD_SERVER_MARK = 0x01;
+// The same for a CSQC program's localcmd on a server that isn't the player's
+// own (cl_csqc.ts), whose text may use "cmd" too: it reaches only that server
+const CMD_CSQC_MARK = 0x02;
+// set with cmd_server_text while a CMD_CSQC_MARK command runs
+let cmd_csqc_text = false;
 
 // What a remote server may run is the SERVER_OK flag (platform/trust.ts),
 // declared where each command or cvar is defined with the stuffcmd that needs
@@ -122,6 +127,18 @@ export function Cbuf_AddText(text: string): void {
  * each marked so that only SERVER_OK commands and cvars run (Cmd_ServerMayRun).
  */
 export function Cbuf_AddServerText(text: string): void {
+  Cbuf_AddMarkedText(text, CMD_SERVER_MARK);
+}
+
+/**
+ * Web-only: Cbuf_AddServerText for a CSQC program's localcmd where the server
+ * isn't the player's own: "cmd" runs too (docs/csqc-design-2026-12.md).
+ */
+export function Cbuf_AddUntrustedQCText(text: string): void {
+  Cbuf_AddMarkedText(text, CMD_CSQC_MARK);
+}
+
+function Cbuf_AddMarkedText(text: string, markByte: number): void {
   let marked = "";
   // a command left without its newline would take the server's text as
   // arguments
@@ -131,7 +148,7 @@ export function Cbuf_AddServerText(text: string): void {
 
   // Cbuf_Execute always ends a command at '\n', even inside quotes, so each
   // line starts a command
-  const mark = String.fromCharCode(CMD_SERVER_MARK);
+  const mark = String.fromCharCode(markByte);
   let start = 0;
   while (start < text.length) {
     let end = text.indexOf("\n", start);
@@ -206,7 +223,8 @@ export function Cbuf_Execute(): void {
     }
 
     // extract the line as a string
-    const server = i > 0 && text[0] === CMD_SERVER_MARK;
+    const mark = i > 0 ? text[0] : 0;
+    const server = mark === CMD_SERVER_MARK || mark === CMD_CSQC_MARK;
     let line = "";
     for (let j = server ? 1 : 0; j < i; j++) {
       line += String.fromCharCode(text[j]);
@@ -224,17 +242,19 @@ export function Cbuf_Execute(): void {
       // the rest of a server's line is the server's too
       if (server && semicolon) {
         cmd_text.data.copyWithin(1, 0, cmd_text.cursize);
-        cmd_text.data[0] = CMD_SERVER_MARK;
+        cmd_text.data[0] = mark;
         cmd_text.cursize++;
       }
     }
 
     // execute the command line
     cmd_state.cmd_server_text = server;
+    cmd_csqc_text = mark === CMD_CSQC_MARK;
     try {
       Cmd_ExecuteString(line, src_command);
     } finally {
       cmd_state.cmd_server_text = false;
+      cmd_csqc_text = false;
     }
 
     if (cmd_wait) {
@@ -324,6 +344,23 @@ export function Cmd_AddCommand(
 }
 
 /**
+ * Not in C: removes a command a CSQC program registered (cl_csqc.ts). Only one
+ * with no flags: CLIENT_OK names are also listed apart.
+ */
+export function Cmd_RemoveCommand(cmd_name: string): void {
+  let prev: cmd_function_t | null = null;
+  for (let cmd = cmd_state.cmd_functions; cmd !== null; cmd = cmd.next) {
+    if (cmd.name === cmd_name && cmd.flags === 0) {
+      if (prev === null) cmd_state.cmd_functions = cmd.next;
+      else prev.next = cmd.next;
+      cmd_by_lower.delete(cmd_name.toLowerCase());
+      return;
+    }
+    prev = cmd;
+  }
+}
+
+/**
  * Web-only: whether a remote server's stuffcmd may run name, a command or a
  * cvar (SERVER_OK). The name is lowercased, as the old allowlist compared
  * it: commands then match in any case, as Cmd_ExecuteString runs them, and
@@ -404,7 +441,8 @@ export function Cmd_ExecuteString(text: string, src: number): void {
   // web-only: a remote server runs only the allowed commands, never an alias
   if (
     cmd_state.cmd_server_text === true &&
-    Cmd_ServerMayRun(Cmd_Argv(0)) === false
+    Cmd_ServerMayRun(Cmd_Argv(0)) === false &&
+    (cmd_csqc_text === false || Cmd_Argv(0).toLowerCase() !== "cmd")
   ) {
     Con_DPrintf("Server tried to %s\n", text);
     return;
