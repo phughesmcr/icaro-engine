@@ -5,7 +5,7 @@
   full size.
 - `fidelity-baseline-2026-12.md`, F14: fixed. A headless tour that fires the
   triggers of `ad_magna`, `ad_swampy` and `ad_tears` printed `packet overflow`
-  26, 12 and 21 times before and none after; the largest datagram was 8066
-  bytes.
-- `port-review.md`, fix status and section 7 (datagram size): `MAX_DATAGRAM` is
-  now 64000, not 4096.
+  26, 12 and 21 times before and none after; the largest datagram was 8361
+  bytes. Save, load and a changelevel on two of them printed none either.
+- `port-review.md`, fix status (`MAX_DATAGRAM` stays 4096, the datagram size
+  entry): `MAX_DATAGRAM` is now 64000.
