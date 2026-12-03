@@ -111,12 +111,13 @@ done (see "Phase 5, decided"). Phase 5 is done, checked at `dev` `d92d4b9` (see
 "Phase 5 handover"). Phase 6 is done apart from a low-end device measurement
 (see "Phase 6, decided 2026-12-02" and its progress list). Phase 7,
 single-player fidelity, is decided (see "Phase 7, decided 2026-12-03"); Wave A
-is next. Local game data lives outside the repository, in one data folder every
-checkout and worktree shares (`$ICARO_DATA`, else `~/.quake/`;
-`server/data_dir.js`), **Done (#436)**: the tests, benchmarks, servers, tools
-and CI read it, `deno task fetch-data` writes LibreQuake to `librequake/` in it,
-the Vite dev and preview servers answer `/static/<game>/...` from it, and
-`deno task worktree-setup` no longer links game data.
+is done and Wave B is under way. Local game data lives outside the repository,
+in one data folder every checkout and worktree shares (`$ICARO_DATA`, else
+`~/.quake/`; `server/data_dir.js`), **Done (#436)**: the tests, benchmarks,
+servers, tools and CI read it, `deno task fetch-data` writes LibreQuake to
+`librequake/` in it, the Vite dev and preview servers answer
+`/static/<game>/...` from it, and `deno task worktree-setup` no longer links
+game data.
 
 ### Phase 3, decided 2026-12-01
 
@@ -765,6 +766,7 @@ in the most played content comes first.
 | 7.14 | **Play music from paks** (F12)                                                                                                         | `cd_audio.ts`, `pak.ts`, `tests/cd_audio_test.js`                                                                                                                                                           | QS `bgmusic.c` `BGM_PlayCDtrack`                                                                 | Test of the search order; browser: AD track 180, by ear                                                                                                                                         | S           |
 | 7.15 | **Console commands**: `setpos`, `viewpos`, `condump`, `bindlist`, `writeconfig` (F13)                                                  | `host_cmd.ts`, `host.ts`, `cl_main.ts`, `keys.ts`, `console.ts`, `tests/host_cmd_inventory_test.js`                                                                                                         | QS `host_cmd.c`, `cl_main.c`, `keys.c`, `console.c`; Ironwail `host.c` `Host_WriteConfig_f`      | A test per command; untrusted `stuffcmd` can't write files                                                                                                                                      | M           |
 | 7.16 | **Bigger local datagram** (F14)                                                                                                        | `engine_defs.ts`, `sv_main.ts`, `net_loop.ts`, `tests/sv_packetentities_test.js`                                                                                                                            | QS `quakedef.h` `MAX_DATAGRAM`                                                                   | Test over 4096 bytes; headless: `ad_magna` prints no overflow; remote datagrams unchanged                                                                                                       | S           |
+| 7.17 | **Lightstyles on the GPU**: build styled lightmaps from per-style samples on the GPU, so `r_lerplightstyles` costs no CPU rebuilds     | `gl_rsurf.ts`, `gl_rlight.ts`, the world material's shader, `tests/gl_rlight_test.js`                                                                                                                       | Ironwail's lightmap update (`r_world.c`, its lightmap shader)                                    | Same lightmaps as the CPU path (test); `deno task perf` low-end: no extra script time with pulsing lights; browser, both backends                                                               | M           |
 
 **Order and parallelism.** Steps in one wave share no source files.
 
@@ -775,6 +777,8 @@ in the most played content comes first.
 - **Wave C:** 7.8 (after 7.7), 7.11 (after 7.7: `pak.ts`) and 7.15 (after 7.6,
   7.7 and 7.13: `cl_main.ts`, `host_cmd.ts`, `host.ts`).
 - **Wave D:** 7.14 (after 7.11: `pak.ts`), and 7.10 once 7.9 is approved.
+- 7.17 (added 2026-12-03, after 7.3 measured its cost) waits for 7.12:
+  `gl_rsurf.ts`.
 
 Base content steps (`base-content.md`, 8 to 11) run alongside; a step that
 shares a file with one in flight waits for it. No step above takes the sky code
@@ -798,6 +802,12 @@ Progress:
   `ICARO_EXT_LERPFINISH`). `net_bench`'s send checksums changed by design. Left:
   the view weapon doesn't take the player's `lerpfinish` (QuakeSpasm `view.c`
   `V_CalcRefdef`).
+- **7.3 Done (#471).** `R_AnimateLight` interpolates lightstyles as Ironwail
+  does, with `r_lerplightstyles` (default 1) and `r_flatlightstyles` (default
+  0). With pulsing lights in view it rebuilds lightmaps on most frames: at one
+  `lq_e1m1` view, about 1.4 to 2.2 ms more script per frame with a 4x CPU
+  throttle (7.17 moves this to the GPU). Left: with `r_dynamic 0` entities take
+  each style's average, but world lightmaps aren't rebuilt.
 - **7.4 Done (#466).** The underwater sound filter (`snd_waterfx`, F5) is
   Ironwail's filter run in an AudioWorklet, checked by test and by measuring the
   response in a desktop browser; nobody has listened to it.
@@ -805,8 +815,45 @@ Progress:
   work as in Ironwail (`host.c` `Host_CheckAutosave`, `host_cmd.c`
   `Host_AutoLoad`). The save is `autosave/<map>`, and only the newest one is
   kept (browser storage).
+- **7.9 Done (#468).** `csqc-design-2026-12.md` cuts 7.10 into parts a to g
+  (shared builtins, second VM, custom stats, 2D draws, the HUD, Copper, Arcane
+  Dimensions), approved by the maintainer on 2026-12-03. It found that a mod's
+  loose `progs.dat` is never loaded, so Copper runs id1's QuakeC; part f fixes
+  that, after the custom stats and the HUD.
 - The sky fixes are in (#458, #462, and #465 for brush entities' liquid faces),
   so 7.12 can start.
+
+### Phase 7 handover, 2026-12-03
+
+For a coordinating session that takes over. Wave A is merged: 7.1 (#464), 7.2
+(#469), 7.3 (#471), 7.4 (#466), 7.5 (#467) and 7.9 (#468). Wave B started on
+2026-12-03 with 7.6, 7.7, 7.12 and 7.16, one session each; 7.13 starts when 7.7
+merges, since both change how a game directory's configs and files load. Then
+Wave C and D as listed above, and 7.17 after 7.12.
+
+How the steps are run:
+
+- One session per step (Sonnet, high effort, its own worktree from `dev`), one
+  PR each. Its brief names the finding and the table row, the files it owns, the
+  reference functions, the done criteria and any agreed deviation, and asks it
+  to read the reference C with the `quake-c-reference` skill and the cited docs
+  before changing code. It leaves status edits in `docs/changes/<branch>.md`,
+  runs `deno task ci`, opens a PR to `dev` and stops.
+- The coordinator reads the session's report and the PR body, not its
+  transcript, and merges only on the maintainer's word (merge commits; the
+  fold-notes PRs may auto-merge). It folds the change notes in a docs PR after
+  each batch.
+
+7.10 follows `csqc-design-2026-12.md`. Its decisions: a remote server's CSQC
+`localcmd` may run `cmd` as well as the `SERVER_OK` commands; part f (a mod's
+loose `progs.dat` and `csprogs.dat`) lands after parts c and e; the VM switch is
+`export let qcvm` with a `set_qcvm` setter in `progs_state.ts`, called by
+`PR_SwitchQCVM`.
+
+Follow-ups found in Wave A, not yet steps: the black strips beside the status
+bar with `scr_sbaralpha 1` (`sbar.ts`); the view weapon's `lerpfinish`
+(`view.ts`, after 7.6); `cl.forceunderwater` and a menu toggle for `snd_waterfx`
+(F5); and listening to `snd_waterfx`, which needs a person.
 
 ## Target (2026-11, superseded)
 
