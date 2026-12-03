@@ -24,14 +24,13 @@ committed. `tools/base/qc.js` runs whatever QuakeC compiler is at hand:
 version or checks its hash, so the pak's bytes depend on the compiler.
 
 - **Written with**: `FTEQCC: Mar 28 2022` (its own banner), the macOS universal
-  build in the maintainer's data folder. It is not executable as found; the
-  tools run a copy that is. On the maintainer's Mac a fresh copy's run
-  occasionally stalls for about 13 s and is killed (status 137), and works on
-  the next try. The binary carries a macOS quarantine flag, which is the likely
-  cause (a copy without it never failed in three runs);
-  `xattr -d
-  com.apple.quarantine <path>` on your own copy clears it, and the
-  tools try up to three times regardless.
+  build in the maintainer's data folder. It is not executable as found, so the
+  tools keep an executable copy of it at
+  `<data folder>/tools/fteqcc-<size>-<mtime>` (made once; a compiler that is
+  already executable runs in place). On the maintainer's Mac a freshly copied
+  compiler's run occasionally stalls for about 13 s and is killed (status 137),
+  and works on the next try; the cause is not known, so the tools try up to
+  three times.
 - **Command line**, run inside a folder holding `progs.src` and the `.qc` files:
 
   ```

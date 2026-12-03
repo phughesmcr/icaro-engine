@@ -9,11 +9,14 @@ import {
   chmodSync,
   copyFileSync,
   existsSync,
+  mkdirSync,
   readdirSync,
   readFileSync,
+  renameSync,
   rmSync,
+  statSync,
 } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DataDir_Get } from "../../server/data_dir.js";
 
@@ -39,6 +42,37 @@ export function Qc_FindCompiler(env, dataDir) {
 }
 
 /**
+ * The path to run the compiler at compilerPath from. One that is executable
+ * runs in place. Otherwise (a download is often not) a copy that is, kept at
+ * <data folder>/tools/fteqcc-<size>-<mtime> and made once: macOS stalls the
+ * first run of each new executable, so a fresh copy per compile would pay for
+ * it every time. Returns null when that folder can't be written, and the
+ * caller then copies to a temporary folder.
+ */
+function Qc_Executable(compilerPath) {
+  const st = statSync(compilerPath);
+  if ((st.mode & 0o111) !== 0) return compilerPath;
+  const dest = join(
+    DataDir_Get(),
+    "tools",
+    "fteqcc-" + st.size + "-" + Math.floor(st.mtimeMs),
+  );
+  if (existsSync(dest)) return dest;
+  try {
+    mkdirSync(dirname(dest), { recursive: true });
+    // beside the destination, then renamed into place, so that a compile
+    // started at the same moment never runs a half-written file
+    const part = dest + "." + Math.random().toString(36).slice(2) + ".part";
+    copyFileSync(compilerPath, part);
+    chmodSync(part, 0o755);
+    renameSync(part, dest);
+    return dest;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Compiles base/qc/ with the compiler at compilerPath and returns
  * { bytes, log }: the new progs.dat, and the compiler's output. FTEQCC writes
  * progs.lno and other files beside the sources, so the sources go to a fresh
@@ -53,17 +87,18 @@ export function Qc_Compile(compilerPath) {
       if (/\.(qc|src)$/.test(entry.name) === false) continue;
       copyFileSync(join(QC_SOURCE_DIR, entry.name), join(src, entry.name));
     }
-    // a downloaded compiler may not be executable: run a copy that is
-    const exe = join(src, "fteqcc");
-    copyFileSync(compilerPath, exe);
-    chmodSync(exe, 0o755);
+    let exe = Qc_Executable(compilerPath);
+    if (exe === null) {
+      exe = join(src, "fteqcc");
+      copyFileSync(compilerPath, exe);
+      chmodSync(exe, 0o755);
+    }
     // no environment: the compiler needs none, and reading all of it would
     // need --allow-env
     // Seen on macOS: a fresh copy of the compiler sometimes stalls for about
     // 13 s and is killed (status 137), once even twice running; the next try
-    // works. Probably macOS's quarantine flag on the binary: a copy without it
-    // never failed in three runs where the flagged one failed in most. And `deno test` compiles from
-    // several files at once. Try three times before failing.
+    // works. The cause is not known, and `deno test` compiles from several
+    // files at once. Try three times before failing.
     const decoder = new TextDecoder();
     const out = join(src, "progs.dat");
     let log = "";
