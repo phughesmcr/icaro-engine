@@ -541,6 +541,26 @@ Deno.test("a track in no pak is only looked for as loose files", async () => {
   });
 });
 
+Deno.test("of a directory's paks, the later one's track plays, as common.c searches", async () => {
+  const paks = new Map(
+    ["pak0", "pak1"].map((name) => [
+      "two/id1/" + name + ".pak",
+      new Blob([makePak({ "music/track02.ogg": name })]),
+    ]),
+  );
+  pak.COM_SetUserPaks(paks);
+  try {
+    assertEqual(await pak.COM_AddGameDirectory("two/id1"), 2, "mounted");
+  } finally {
+    pak.COM_SetUserPaks(new Map());
+  }
+
+  await withPakMusic(["two/id1"], async (t) => {
+    cd_audio.CDAudio_Play(2, true);
+    assertEqual(await t.loaded(), "audio/ogg pak1", "pak1's entry");
+  });
+});
+
 Deno.test("the music command plays a file from a pak", async () => {
   await mountPaks({ "cmd/id1": { "music/boss.mp3": "boss" } });
   const oldDirs = pak.COM_GetLooseFileBasePaths();

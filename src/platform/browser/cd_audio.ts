@@ -3,9 +3,10 @@
 // In browser port: uses Web Audio API (HTML5 Audio element) for music tracks
 // Also: QuakeSpasm/Ironwail bgmusic.c -- external music (music/trackNN.<ext>
 // for CD tracks, from a game directory's paks or its loose files, the music
-// command and its music_* companions, and the bgm_extmusic cvar). The browser decodes ogg, opus, mp3, flac and wav;
-// tracker modules (it, s3m, xm, mod, and umx containers) go through
-// libopenmpt (bgm_tracker.ts, snd_umx.ts).
+// command and its music_* companions, and the bgm_extmusic cvar). The
+// browser decodes ogg, opus, mp3, flac and wav; tracker modules (it, s3m, xm,
+// mod, and umx containers) go through libopenmpt (bgm_tracker.ts,
+// snd_umx.ts).
 
 import {
   audio_port,
@@ -581,10 +582,10 @@ function CDAudio_PlayElement(
 
 /**
  * A candidate whose bytes are read first. A streamed format from a pak plays
- * in the element from a blob: URL. A tracker module, or a umx (snd_umx.c S_UMX_CodecOpenStream: the module
- * inside goes to the tracker decoder, a WAV or MP2 inside to the browser's
- * decoder, as the reference forwards those to its WAV and MP3 codecs).
- * libopenmpt loads only once a tracker file is found.
+ * in the element from a blob: URL. A tracker module, or a umx (snd_umx.c
+ * S_UMX_CodecOpenStream: the module inside goes to the tracker decoder, a WAV
+ * or MP2 inside to the browser's decoder, as the reference forwards those to
+ * its WAV and MP3 codecs). libopenmpt loads only once a tracker file is found.
  */
 async function CDAudio_PlayBytes(
   urls: readonly string[],
