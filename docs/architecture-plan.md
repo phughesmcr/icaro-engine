@@ -426,8 +426,11 @@ What the wave 4 and 5 steps export, for later work:
   `AgentRLOpts`, ...); its public functions are unchanged.
 - Model render (#420): `RenderAliasHeader` (glquake) carries the md5 and cache
   fields; `aliashdr_t.posedata` is `(trivertx_t | posevert_t)[][]` and
-  `commands` `Int32Array | number[]`, as the renderer fills them. `gl_md5`
-  exports `MD5Model` and `AliasPoseTemplate`; `gl_mesh` exports `lerpdata_t`.
+  `commands` `Int32Array | number[]`, as the renderer fills them. Since #449
+  `aliashdr_t.posedata` is `Uint8Array[]` (4 bytes per vertex: x, y, z,
+  lightnormalindex), and `poseverts` is a pose count or the same arrays while
+  the model loads. `gl_md5` exports `MD5Model` and `AliasPoseTemplate`;
+  `gl_mesh` exports `lerpdata_t`.
 - Effects (#424): `gl_sky` exports `SkyBox` and `SkyBoxFaces`, `gl_warp`
   `SkyMiptex` and `SkyTextures`, `gl_warmup` `WarmupTestHooks`. The lazy passes
   (`gl_gamma`, `gl_softemu`, `gl_screenwarp`) hold their objects in one nullable
@@ -668,6 +671,40 @@ Progress:
   for 6.6 and 6.7: sky is still unbatched, and on WebGPU each visible water
   instance is still its own sub-draw (`lqdm4` draw calls rose from 4445 to 4779
   there; they fell from 309 to 218 on WebGL2).
+- **6.6a Done (#444)**, and recommends go. One `BatchedMesh` per (texture size,
+  alpha test, underwater, lit) with texture arrays and a lightmap array takes
+  the visible world objects from 171 to 13 (`lq_e1m1`) and 221 to 23 (`lqdm4`)
+  and the low-end frame on `lqdm4` from 6.0 to 3.2 ms (WebGPU) and 8.1 to 4.2 ms
+  (WebGL2), against the 1 ms rule. WebGPU draw calls rose 20–30% (6.7's problem)
+  and the GPU time on `lqdm4` WebGL2 rose about 1 ms in the run, which 6.6b had
+  to explain first. Results, the skipped features and the 6.6b design are in
+  `perf-world-batches-2026-12.md`.
+- **6.6b Done (#446).** The world draws from texture arrays in merged batches,
+  one per (texture array, lit, underwater, fence, map region). PVS-visible world
+  batches fall from 171 to 75 on `lq_e1m1` and from 221 to 138 on `lqdm4`,
+  WebGPU draws and triangles are at or below base (1347 → 1279 and 4798 → 4676
+  draws), WebGL2 GPU time on `lqdm4` falls from 5.3 to 4.5 ms, and the pixels
+  hold once. The `build_bench` hashes changed by design. Results and the
+  fidelity check are in `perf-world-batches-2026-12.md`.
+- **6.7 Done (#451).** Each world and water batch draws a run of neighbouring
+  visible surfaces as one call (`R_MergeBatchDraws`, `gl_world_batch.ts`), and
+  the batches' surfaces are in leaf order so the PVS shows runs. WebGPU draws a
+  frame fall from 1277 to 126 on `lq_e1m1` and from 4623 to 222 on `lqdm4`
+  (low-end, spin), with the same objects and triangles; WebGL2 draw counts (76
+  and 144) are unchanged, its frame falls by about 1.9 ms and WebGPU's by about
+  1 ms on `lqdm4`. The `build_bench` hashes changed by design (the surface
+  order). Results are in `perf-world-batches-2026-12.md`.
+- **6.8 Done (#449).** Alias model vertices are typed arrays instead of object
+  graphs, and the agent nav graph is built when first used instead of at the
+  level event. `lq_e1m1` JS heap after GC falls from 92.2 to 72.5 MB (the
+  under-70 MB estimate is not met) and load at 4× from a 4056 ms median to 2730
+  ms (the under-3 s estimate is met). The world model's per-surface structures
+  (about 24 MB) were left for after 6.7. `icaro:*` load-phase marks are in the
+  code and in `perf.js`'s `load.phases`. Findings:
+  `perf-memory-load-2026-12.md`.
+- **Left (2026-12-03):** a 6.8 follow-up on the world model's per-surface
+  structures and texture copies (target: `lq_e1m1` under 70 MB), and 6.D, the
+  device pass on a real phone.
 - **6.9 Done (#428).** `main.js` holds only the intro half and imports the
   engine (`src/app/engine_start.js`) dynamically, so the intro page needs 25 KB
   gzip of JavaScript instead of 596 KB. The bytes before the first game frame

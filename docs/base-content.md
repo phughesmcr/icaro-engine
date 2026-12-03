@@ -1,6 +1,6 @@
 # Icaro's own base content
 
-Status (2026-12-02): steps 1 and 2 are built; the rest is design. The
+Status (2026-12-03): steps 1 to 5 are built; the rest is design. The
 maintainer's decisions of 2026-12-02 are below; the questions still open are at
 the end.
 
@@ -17,6 +17,47 @@ the end.
   them to PNG. A headless client boots on the base alone; the only boot-time
   lumps still missing are the HUD's (`Sbar_Init`, step 3), which
   `tests/base_boot_test.js` lists by name.
+- **Step 3 Done (#442)** (menus and HUD): the base holds every tier-2 picture:
+  the menu pics (`ttl_*`, `mainmenu`, `sp_menu`, `mp_menu`, `menudot1`–`6`,
+  `qplaque`, `bigbox`, `menuplyr` drawn in the shirt and pants colour ranges,
+  the `box_*` tiles), `loading`, `pause`, the intermission pics, six help pages
+  (`help0`–`5`), and every `gfx.wad` lump `Sbar_Init` loads for standard Quake
+  (bars, digits, weapon sets, ammo, armour, keys, powerups, sigils, faces). The
+  art is Icaro's own and generated
+  (`tools/base/{bigfont,icons,hud,menus,help}.js`); the "large font" is not a
+  lump, it is the console font's glyphs scaled and baked into the pics. The
+  `-rogue`/`-hipnotic` lumps and `mainmenu_ext` are left out. The pak is 690,360
+  bytes of the 2 MiB budget. `tests/base_boot_test.js` expects nothing missing,
+  and `tests/base_menus_test.js` covers every tier-2 picture name and size.
+- **Step 4 Done (#443)** (sounds): the 13 sounds that tiers 1 to 3 name outside
+  the progs: `misc/talk`, `misc/menu1`–`3`, the looping `ambience/water1` and
+  `wind2` (each with a `cue` chunk), and the temporary entities'
+  `weapons/ric1`–`3`, `tink1`, `r_exp3`, `wizard/hit` and `hknight/hit`. A small
+  synthesiser (`tools/base/synth.js`: tones, noise, envelopes, filters) renders
+  each from a JSON description in `base/sound/`, and `tools/base/wav.js` writes
+  the 11,025 Hz mono 8-bit WAV. The sounds the progs precache, among them the
+  two `sv_phys.ts` plays by name (`misc/h2ohit1`, `demon/dland2`), are step 6's;
+  the draft's "about 17" did not list its sounds, so the extra four are unknown.
+  The pak is 758,544 bytes (68 KB of it sounds).
+  `deno task base-render
+  <folder>` also writes the clips as `.wav` files.
+  `tests/base_sounds_test.js` reads the sound names from the engine's sources
+  and each clip through `GetWavinfo`, and `tests/base_boot_test.js` finds each
+  through the booted engine's search path.
+- **Step 5 Done (#445)** (maps): `maps/start.bsp` (512×512×256, the start room,
+  with `info_player_start` and a `trigger_changelevel` brush model to `next`)
+  and `maps/next.bsp` (384×384×192, the second room, no exit).
+  `tools/base/room.js` builds a closed axis-aligned BSP29 room from a JSON
+  description in `base/maps/` (six planes and nodes, a solid and an empty leaf,
+  faces tiled at 128 units, two generated 64×64 textures with four mips from
+  `tools/base/maptex.js`, a falloff lightmap, no vis, clip nodes for hulls 1 and
+  2). `tests/synthetic_bsp.js` moved to `tools/base/synthetic_bsp.js` (and grew
+  optional planes, texinfos, texture pixels, entities and models). The pak is
+  797,776 bytes (39 KB of it maps). `deno task base-render <folder>` also writes
+  the textures' mips (`maptex.png`) and a top-down sketch of each room.
+  `tests/base_maps_test.js` loads both maps with a stub game's progs: the player
+  spawns inside, stands on the floor, is stopped by every wall, floor and
+  ceiling in hulls 0 to 2, and the changelevel trigger touches.
 
 Icaro runs no game without someone else's data today. The tests, benchmarks,
 servers and browser smoke test need LibreQuake (`deno task fetch-data`, 116 MB
