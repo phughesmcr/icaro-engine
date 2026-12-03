@@ -2694,7 +2694,10 @@ export function R_UploadLightmapRect(
     } else if (webgl) {
       R_UploadLightmapRows(tex, array, layer, theRect, r);
     } else if (_lightmapArrayFresh[n]) {
-      // never uploaded: a layer update would send only that layer
+      // not yet sent whole by us (a layer update would send only that layer).
+      // The renderer may have drawn it already, and initTexture alone skips a
+      // texture whose version it has.
+      array.needsUpdate = true;
       r.initTexture!(array);
       _lightmapArrayFresh[n] = false;
     } else {

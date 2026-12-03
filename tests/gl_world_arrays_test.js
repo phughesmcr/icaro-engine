@@ -439,7 +439,10 @@ Deno.test("WebGPU: the first array upload carries no layer update, later ones do
         inits.push(t);
       },
     };
+    // as after the renderer has drawn it: only a new version is sent
+    const drawn = arr.version;
     gl_rsurf.R_UploadLightmapRect(0, { l: 0, t: 4, w: 1, h: 2 }, r);
+    assertEqual(arr.version > drawn, true, "a new version to send");
     assertEqual(inits[0], arr, "the first upload initialises the array");
     assertEqual(arr.layerUpdates.size, 0, "with no layer update");
     gl_rsurf.R_UploadLightmapRect(0, { l: 0, t: 4, w: 1, h: 2 }, r);
