@@ -9,6 +9,7 @@ const {
   DynRes_ResetTiming,
   DynRes_Sample,
   DYNRES_STEPS,
+  DYNRES_TOUCH_REFRESH,
   DYNRES_UP_DELAY,
   DYNRES_UP_DELAY_MAX,
 } = await import("../src/core/vid_dynres.ts");
@@ -18,12 +19,12 @@ const { vid_state } = await import("../src/platform/vid_state.ts");
  * Feeds frames for `seconds`. `interval` is a number or a function of the
  * current level. Returns the level changes seen, in order.
  */
-function run(st, clock, interval, seconds, maxfps) {
+function run(st, clock, interval, seconds, maxfps, minRefresh = 0) {
   const changes = [];
   const end = clock.t + seconds;
   while (clock.t < end) {
     clock.t += typeof interval === "function" ? interval(st.level) : interval;
-    const level = DynRes_Sample(st, clock.t, maxfps);
+    const level = DynRes_Sample(st, clock.t, maxfps, minRefresh);
     if (level !== -1) changes.push(level);
   }
   return changes;
@@ -162,9 +163,8 @@ Deno.test("a heavier scene at the floor stays at the floor", () => {
   run(st, clock, gpu, 20, 250);
   if (st.level !== 4) throw new Error(`floor first: ${st.level}`);
   full = 0.1;
-  run(st, clock, gpu, 60, 250);
-  // never thrown back to full scale; waited out, then probing from there
-  if (st.level < 3) throw new Error(`level ${st.level}`);
+  const changes = run(st, clock, gpu, 20, 250);
+  if (changes.length !== 0) throw new Error(`stepped: ${changes}`);
 });
 
 Deno.test("the rate dropping while a step down is given back too", () => {
@@ -183,19 +183,33 @@ Deno.test("the rate dropping while a step down is given back too", () => {
   }
 });
 
-Deno.test("the rate dropping near or at the floor climbs back", () => {
-  for (const low of [3, 4]) {
+Deno.test("touch: 120 Hz with drops to 60 Hz never steps down", () => {
+  for (const [fast, slow] of [[4, 0.5], [4, 1], [4, 2], [10, 1], [30, 3]]) {
     const st = DynRes_NewState();
     const clock = { t: 100 };
-    run(st, clock, 1 / 120, 5, 250);
-    // GPU-bound on 120 Hz down to level `low`
-    run(st, clock, (l) => (l < low ? 1 / 60 : 1 / 120), 8, 250);
-    if (st.level !== low) throw new Error(`setup: ${st.level}, want ${low}`);
-    run(st, clock, 1 / 60, 60, 250);
-    if (st.level !== 0 || !near(st.vsync, 1 / 60)) {
-      throw new Error(`from ${low}: level ${st.level}, ${st.vsync}`);
+    const min = DYNRES_TOUCH_REFRESH;
+    const changes = run(st, clock, 1 / 120, 5, 250, min);
+    for (let i = 0; i < 20; i++) {
+      changes.push(...run(st, clock, 1 / 60, slow, 250, min));
+      changes.push(...run(st, clock, 1 / 120, fast, 250, min));
+    }
+    changes.push(...run(st, clock, 1 / 60, 60, 250, min));
+    if (changes.length !== 0) {
+      throw new Error(`${fast} s / ${slow} s: ${changes}`);
     }
   }
+});
+
+Deno.test("touch: under 48 fps steps down, and 60 steps back up", () => {
+  const st = DynRes_NewState();
+  const clock = { t: 100 };
+  const min = DYNRES_TOUCH_REFRESH;
+  run(st, clock, 1 / 120, 5, 250, min);
+  const gpu = (level) => (level === 0 ? 1 / 40 : 1 / 60);
+  const down = run(st, clock, gpu, 3, 250, min);
+  if (down.join() !== "1") throw new Error(`down: ${down}`);
+  run(st, clock, 1 / 60, 10, 250, min);
+  if (st.level !== 0) throw new Error(`level ${st.level}`);
 });
 
 Deno.test("jitter doesn't stop a step back up", () => {
@@ -399,6 +413,30 @@ Deno.test("VID_DynResFrame puts the full scale back when off or held", async () 
       if (dynres_state.last !== 0) throw new Error("timing dropped");
     }
   });
+});
+
+Deno.test("VID_DynResFrame caps the expected rate on touch devices", () => {
+  const touch = vid_state.touch_primary;
+  try {
+    withRenderer(1, () => {
+      vid_dynres.value = 1;
+      vid_state.touch_primary = true;
+      Object.assign(dynres_state, DynRes_NewState());
+      let now = 100;
+      for (const [hz, seconds] of [[120, 5], [60, 10]]) {
+        for (let i = 0; i < hz * seconds; i++) {
+          now += 1 / hz;
+          VID_DynResFrame(250, false, now);
+        }
+      }
+      if (dynres_state.level !== 0) {
+        throw new Error(`level ${dynres_state.level}`);
+      }
+    });
+  } finally {
+    vid_state.touch_primary = touch;
+    Object.assign(dynres_state, DynRes_NewState());
+  }
 });
 
 Deno.test("VID_DynResFrame does nothing without a renderer", () => {

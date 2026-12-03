@@ -126,6 +126,7 @@ export function VID_GetPixelRatio(): number {
     );
     _dprTouchPrimary = typeof window.matchMedia === "function" &&
       VID_IsTouchPrimary((query) => window.matchMedia(query));
+    vid_state.touch_primary = _dprTouchPrimary;
   }
 
   return VID_ComputePixelRatio(
@@ -140,6 +141,7 @@ export function VID_GetPixelRatio(): number {
 export function VID_ResetPixelRatio(): void {
   _dprOverride = undefined;
   _dprTouchPrimary = false;
+  vid_state.touch_primary = false;
 }
 
 // VID_ParseRenderScale

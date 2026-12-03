@@ -19,18 +19,21 @@
 // Nothing is decided before the first estimate, so a game already GPU-bound by then (the menus and demos normally
 // aren't) isn't seen as slow.
 //
-// A screen that slows down (a finger lifted after seconds at 120 Hz, iOS Low
-// Power Mode's 30 Hz) looks like a GPU that can't keep up, and so steps down.
-// The difference shows at the floor: if, after two or more steps in one
-// unbroken run of slow frames, frames there are no faster than the ones that
-// started the run (by DYNRES_GAIN), resolution buys nothing (the display's
-// rate, or a CPU-bound game), so the full scale comes back and the slower
-// interval is the one expected until a shorter one holds again.
+// On touch-primary devices a refresh faster than 60 Hz is never expected
+// (DYNRES_TOUCH_REFRESH): Chrome on Android switches between 120 and 60 Hz as
+// the screen is touched, and from frame intervals a drop to 60 Hz can't be
+// told from a GPU that no longer keeps up at 120. So a 90 or 120 Hz phone
+// steps down only below about 48 fps.
 //
-// A run that began too close to the floor to be judged that way (the rate
-// dropped while already stepped down) is waited out instead: after
-// DYNRES_FLOOR_WAIT seconds slow at the floor the current interval becomes the
-// expected one, and the probes below climb back up.
+// Elsewhere a screen that slows down (a window moved to a 60 Hz monitor, a
+// battery saver's or iOS Low Power Mode's 30 Hz) looks like a GPU that can't
+// keep up, and so steps down. The difference shows at the floor: if, after two
+// or more steps in one unbroken run of slow frames, frames there are no faster
+// than the ones that started the run (by DYNRES_GAIN), resolution buys nothing
+// (the display's rate, or a CPU-bound game), so the full scale comes back and
+// the slower interval is the one expected until a shorter one holds again. A
+// rate that drops while already within one step of the floor can't be judged,
+// and stays at the floor until frames keep up again.
 //
 // At full speed the EMA can't show headroom, so a step up is a probe: it
 // waits DYNRES_UP_DELAY seconds, and each probe that has to step down again
@@ -102,7 +105,8 @@ const DYNRES_BLOCK = 0.5; // seconds of frames averaged into one interval
 const DYNRES_HOLD = 4; // blocks in a row before a shorter one is believed
 const DYNRES_AGREE = 1.08; // ...the longest at most this times the shortest
 const DYNRES_GAIN = 1.1; // the floor must be this much faster to be worth it
-const DYNRES_FLOOR_WAIT = 5; // seconds slow at a floor with nothing to judge
+/** The shortest refresh interval expected of a touch-primary device. */
+export const DYNRES_TOUCH_REFRESH = 1 / 60;
 
 /** A fresh controller state (one per page; tests make their own). */
 export function DynRes_NewState(): DynResStateLike {
@@ -116,8 +120,7 @@ export function DynRes_NewState(): DynResStateLike {
     held: 0, // blocks in a row shorter than vsync
     heldMin: 0, // the shortest and longest mean intervals among them
     heldMax: 0,
-    from: 0, // mean interval that started this run of slow steps, 0 = none,
-    // -1 = the steps were worth it
+    from: 0, // mean interval that started this run of slow steps, 0 = none
     fromLevel: 0, // ...and the level it started at
     slow: 0, // seconds slow in a row
     slowFrames: 0, // ...and the frames in them
@@ -178,16 +181,6 @@ function DynRes_Refresh(st: DynResStateLike, dt: number): void {
   st.held = 0;
 }
 
-/** Gives up on the estimate: expects interval until a shorter one holds. */
-function DynRes_Expect(st: DynResStateLike, interval: number): void {
-  st.vsync = interval;
-  st.from = 0;
-  st.slow = 0;
-  st.slowFrames = 0;
-  st.upDelay = DYNRES_UP_DELAY;
-  st.probeAt = 0;
-}
-
 /** Moves to a level and starts the next decision afresh. */
 function DynRes_SetLevel(st: DynResStateLike, level: number): number {
   st.level = level;
@@ -212,12 +205,14 @@ export function DynRes_Expected(maxfps: number, vsync: number): number {
 
 /**
  * One rendered frame at time now (seconds, the frame loop's clock). Returns the new level
- * (an index into DYNRES_STEPS) when it changes, else -1.
+ * (an index into DYNRES_STEPS) when it changes, else -1. No refresh interval
+ * shorter than minRefresh is expected (0 = no limit).
  */
 export function DynRes_Sample(
   st: DynResStateLike,
   now: number,
   maxfps: number,
+  minRefresh = 0,
 ): number {
   const dt = now - st.last;
   const first = st.last === 0;
@@ -242,7 +237,8 @@ export function DynRes_Sample(
   }
   if (st.vsync === Infinity) return -1;
 
-  const ratio = st.ema / DynRes_Expected(maxfps, st.vsync);
+  const ratio = st.ema /
+    DynRes_Expected(maxfps, Math.max(st.vsync, minRefresh));
   if (ratio > DYNRES_SLOW) {
     st.slow += dt;
     st.slowFrames++;
@@ -276,15 +272,18 @@ export function DynRes_Sample(
     }
     // at the floor: judge the steps that led here, once. One step is too
     // little to tell: vsync can hide what it gained.
-    if (st.from > 0 && st.level - st.fromLevel >= 2) {
-      if (mean * DYNRES_GAIN > st.from) {
-        // no faster than before the steps: not the resolution
-        DynRes_Expect(st, mean);
-        return DynRes_SetLevel(st, 0);
-      }
-      st.from = -1;
-    } else if (st.from !== -1 && st.slow >= DYNRES_FLOOR_WAIT) {
-      DynRes_Expect(st, mean);
+    const from = st.from;
+    st.from = 0;
+    st.slow = 0;
+    st.slowFrames = 0;
+    if (
+      from !== 0 && st.level - st.fromLevel >= 2 && mean * DYNRES_GAIN > from
+    ) {
+      // no faster than before the steps: not the resolution
+      st.vsync = mean;
+      st.upDelay = DYNRES_UP_DELAY;
+      st.probeAt = 0;
+      return DynRes_SetLevel(st, 0);
     }
   }
 
@@ -361,6 +360,11 @@ export function VID_DynResFrame(
     DynRes_ResetTiming(dynres_state);
   }
 
-  const level = DynRes_Sample(dynres_state, now, maxfps);
+  const level = DynRes_Sample(
+    dynres_state,
+    now,
+    maxfps,
+    vid_state.touch_primary === true ? DYNRES_TOUCH_REFRESH : 0,
+  );
   if (level !== -1) VID_SetDynamicScale(DYNRES_STEPS[level]);
 }

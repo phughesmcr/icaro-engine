@@ -61,8 +61,7 @@ export interface DynResStateLike {
   /** the shortest and longest mean intervals among them */
   heldMin: number;
   heldMax: number;
-  /** mean interval that started this run of slow steps, 0 = none, -1 =
-   * the steps were worth it */
+  /** mean interval that started this run of slow steps, 0 = none */
   from: number;
   /** level that run started at */
   fromLevel: number;
