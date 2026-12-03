@@ -4,3 +4,4 @@
   desktop browser; nobody has listened to it.
 - `fidelity-baseline-2026-12.md`, F5: done. `snd_waterfx` is Ironwail's. Still
   missing: `cl.forceunderwater` (`//v_water`) and the options menu's toggle.
+- `fidelity-baseline-2026-12.md`, F15: `snd_waterfx` is no longer missing.
