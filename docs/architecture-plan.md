@@ -111,14 +111,13 @@ done (see "Phase 5, decided"). Phase 5 is done, checked at `dev` `d92d4b9` (see
 "Phase 5 handover"). Phase 6 is done apart from a low-end device measurement
 (see "Phase 6, decided 2026-12-02" and its progress list). Phase 7,
 single-player fidelity, is decided (see "Phase 7, decided 2026-12-03"); Waves A
-to C are done, as are 7.14 of Wave D, 7.10 parts a and b and 7.18, and 7.17 is
-under way (see "Phase 7 handover"). Local game data lives outside the
-repository, in one data folder every checkout and worktree shares
-(`$ICARO_DATA`, else `~/.quake/`; `server/data_dir.js`), **Done (#436)**: the
-tests, benchmarks, servers, tools and CI read it, `deno task fetch-data` writes
-LibreQuake to `librequake/` in it, the Vite dev and preview servers answer
-`/static/<game>/...` from it, and `deno task worktree-setup` no longer links
-game data.
+to C are done, as are 7.14 of Wave D, 7.10 parts a and b, 7.17 and 7.18 (see
+"Phase 7 handover"). Local game data lives outside the repository, in one data
+folder every checkout and worktree shares (`$ICARO_DATA`, else `~/.quake/`;
+`server/data_dir.js`), **Done (#436)**: the tests, benchmarks, servers, tools
+and CI read it, `deno task fetch-data` writes LibreQuake to `librequake/` in it,
+the Vite dev and preview servers answer `/static/<game>/...` from it, and
+`deno task worktree-setup` no longer links game data.
 
 ### Phase 3, decided 2026-12-01
 
@@ -823,10 +822,12 @@ Progress:
   `V_CalcRefdef`).
 - **7.3 Done (#471).** `R_AnimateLight` interpolates lightstyles as Ironwail
   does, with `r_lerplightstyles` (default 1) and `r_flatlightstyles` (default
-  0). With pulsing lights in view it rebuilds lightmaps on most frames: at one
+  0). With pulsing lights in view it rebuilt lightmaps on most frames: at one
   `lq_e1m1` view, about 1.4 to 2.2 ms more script per frame with a 4x CPU
-  throttle (7.17 moves this to the GPU). Left: with `r_dynamic 0` entities take
-  each style's average, but world lightmaps aren't rebuilt.
+  throttle (7.17 moved this to the GPU). Left then: with `r_dynamic 0` entities
+  took each style's average, but world lightmaps weren't rebuilt. **Done
+  (#497)** by 7.17: the world takes each style's average, as entities do and as
+  in Ironwail.
 - **7.4 Done (#466).** The underwater sound filter (`snd_waterfx`, F5) is
   Ironwail's filter run in an AudioWorklet, checked by test and by measuring the
   response in a desktop browser; nobody has listened to it.
@@ -912,6 +913,19 @@ Progress:
   `quake_cvar_*`), so a directory with no config at all, its own or below,
   starts from their last values; reset doesn't run `resetcfg` first, as
   QuakeSpasm's does.
+- **7.17 Done (#497).** The world shader combines each surface's lightstyles
+  from per-style planes of the lightmap arrays, as Ironwail's world shader does,
+  so animated and interpolated lightstyles, `gl_overbright` and `r_fullbright`
+  rebuild and upload no lightmaps. Dynamic lights are still built on the CPU,
+  into a plane of their own. On `deno task perf`'s low-end spin of `lq_e1m7`,
+  script time falls from about 18 to 4 to 5 ms a frame on WebGPU and from 14 to
+  4.5 ms on WebGL2; on `ad_tears`, a flickering view costs the same script time
+  as a still one (it cost 15 to 22 ms more). The price is memory: a lit map with
+  three or more styles on a surface holds four planes where it held one
+  (`ad_tears`, 297 blocks: about 74 MiB of lightmaps, up from 19). Larger
+  lightmap blocks were measured and not taken: 256² blocks give `ad_tears` 72
+  blocks in one array and 688 batches (from 297, two and 726) with no measurable
+  change in script time.
 
 ### Phase 7 handover, 2026-12-03
 
@@ -920,12 +934,14 @@ For a coordinating session that takes over. Wave A is merged: 7.1 (#464), 7.2
 (#476), 7.7 (#474), 7.12 (#473), 7.13 (#480) and 7.16 (#475). Wave C is merged:
 7.8 (#479), 7.11 (#477) and 7.15 (#483). 7.14 (#485, Wave D) is merged too. Base
 content step 8 is partly done (#484, #487; the tests left for later are listed
-in `base-content.md`). 7.10 parts a (#490) and b (#494) and 7.18 (#491) are
-merged. Intro design steps 1 (#488) and 2 (#493) are merged, and so is the split
-of the world's lightmap array at 256 layers (#489). The intro design's steps
-(`intro-design-2026-12.md`) now replace base content steps 9 to 11.
+in `base-content.md`). 7.10 parts a (#490) and b (#494), 7.17 (#497) and 7.18
+(#491) are merged. Intro design steps 1 (#488), 2 (#493) and 3 (#496) are
+merged, and so is the split of the world's lightmap array at 256 layers (#489).
+The intro design's steps (`intro-design-2026-12.md`) now replace base content
+steps 9 to 11.
 
-In flight: 7.17 (GPU lightstyles) and intro design step 3 (the engine pak).
+In flight: 7.10 parts c and d, intro design steps 4 (the launcher) and 10
+(desktop first run), and base content step 8's last tests.
 
 How the steps are run:
 
@@ -959,11 +975,12 @@ for `+zoom`, which has none (#476: Ironwail's F11 is the browser's fullscreen
 key).
 
 Found since, not yet steps: the frame-time cost of the extra batches on big maps
-is not measured, and larger lightmap blocks are being weighed in 7.17 (#489);
-without the service worker, the base pak is fetched whole and uncompressed (825
-kB), because `pak.ts` wasn't changed in #488, and the progress bar doesn't
-follow a compressed download; and `sw.js` and the Game data panel keep only
-loose `.ogg` and `.mp3` tracks, not music in paks (#485).
+is not measured (#489); `msurface_t.cached_light` (`mod_types.ts`) is now
+unused, and larger lightmap blocks were not taken (#497); without the service
+worker, the base pak is fetched whole and uncompressed (825 kB), because
+`pak.ts` wasn't changed in #488, and the progress bar doesn't follow a
+compressed download; and `sw.js` and the Game data panel keep only loose `.ogg`
+and `.mp3` tracks, not music in paks (#485).
 
 ## Target (2026-11, superseded)
 

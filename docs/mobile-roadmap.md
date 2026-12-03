@@ -23,8 +23,9 @@ this doc is the older snapshot.
   #208), the weapon wheel and overlay buttons (11 and 12, #213), reconnect (13,
   #210), autosave on hide (14, #211), context-loss recovery (15, #214), shader
   warm-up (16, #215) and quality presets (17, #212). **Since #488** the service
-  worker keeps one pak, Icaro's base (`static/icaro/id1/pak0.pak`), and answers
-  Range requests for it offline.
+  worker keeps Icaro's base pak (`static/icaro/id1/pak0.pak`) and answers Range
+  requests for it offline. **Since #496** it also keeps Icaro's engine pak
+  (`static/icaro/engine.pak`).
 - **Tier 3** (checked in Chrome's mobile emulation only, on no real device; each
   is web-only):
   - 18, HUD layout editor (#254): Edit Layout on the Touch Controls page, or
