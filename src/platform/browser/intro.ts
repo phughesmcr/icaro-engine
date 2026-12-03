@@ -179,7 +179,8 @@ const INTRO_GAME_LABELS: Readonly<Record<string, string>> = {
  * The content a launch wants, from its URL, the person's last pick and
  * whether id1's pak0.pak is stored here (id1): { base, named, missing }
  * where base is what main.js reads as ?base (null for id's data in static/,
- * "librequake", "rerelease", or an unknown value main.js reports), named is
+ * "librequake", "rerelease", "icaro", or an unknown value main.js reports),
+ * named is
  * true when the URL chose it, and missing is true when the URL asked for id's
  * data but none is stored: base is then "librequake", since id's data would
  * 404. ?base=id1 asks for id's data by name. A remembered pick of id's data
@@ -234,6 +235,7 @@ export function Intro_Describe(params: URLSearchParams): string {
   if (base === "rerelease") {
     return "Quake (2021 rerelease)" + (label !== null ? ": " + label : "");
   }
+  if (base === "icaro") return "Icaro's own base content";
   if (label !== null) return label;
   if (base === "librequake" || params.has("map")) return "LibreQuake";
   return "Quake";

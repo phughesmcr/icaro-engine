@@ -1,7 +1,8 @@
 import { createReadStream } from "node:fs";
 import { readdir, stat } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { dirname, extname, relative, resolve } from "node:path";
+import { dirname, extname, relative, resolve, sep } from "node:path";
+import process from "node:process";
 import { fileURLToPath } from "node:url";
 import { defineConfig, type Plugin } from "vite";
 import {
@@ -11,6 +12,13 @@ import {
 } from "./desktop/files.js";
 import { DataDir_Get } from "./server/data_dir.js";
 import { DataDir_Candidates } from "./server/data_files.js";
+import { BASE_PAK_PATH } from "./tools/base/build.js";
+import { Base_DevPak } from "./tools/base/dev_pak.js";
+import {
+  Qc_CompileAsync,
+  Qc_FindCompiler,
+  Qc_MissingMessage,
+} from "./tools/base/qc.js";
 
 const rootDir = fileURLToPath(new URL("./", import.meta.url));
 const distAssetsDir = resolve(rootDir, "cloudflare/client/dist/assets");
@@ -156,6 +164,100 @@ const GAME_CONTENT_TYPES: Record<string, string> = {
 };
 
 /**
+ * Answers a GET or HEAD for a file of size bytes, with HTTP Range as the
+ * engine's pak reads need. send writes bytes start to end (inclusive) and ends
+ * the response.
+ */
+function sendRanged(
+  req: IncomingMessage,
+  res: ServerResponse,
+  size: number,
+  contentType: string,
+  send: (start: number, end: number) => void,
+): void {
+  const range = Desktop_ParseRange(
+    req.headers.range === undefined ? null : String(req.headers.range),
+    size,
+  );
+  res.setHeader("accept-ranges", "bytes");
+  res.setHeader("cache-control", "no-cache");
+  res.setHeader("content-type", contentType);
+  if (range === false) {
+    res.statusCode = 416;
+    res.setHeader("content-range", "bytes */" + size);
+    res.end();
+    return;
+  }
+  const start = range === null ? 0 : range.start;
+  const end = range === null ? size - 1 : range.end;
+  if (range !== null) {
+    res.statusCode = 206;
+    res.setHeader("content-range", `bytes ${start}-${end}/${size}`);
+  }
+  res.setHeader("content-length", String(end - start + 1));
+  if (req.method === "HEAD" || size === 0) {
+    res.end();
+    return;
+  }
+  send(start, end);
+}
+
+/**
+ * ?base=icaro in the dev server: answers /static/icaro/id1/pak0.pak with a
+ * build of base/ held in memory (tools/base/dev_pak.js), made on the first
+ * request and again after base/ changes, so no task has to run first. The
+ * QuakeC is compiled with the compiler at hand ($FTEQCC, else <data
+ * folder>/fteqcc); without one the pak has no progs.dat, so it boots to the
+ * console and menus and starts no map. A change to the generators in
+ * tools/base/ restarts the server, as they are imported here. The preview server
+ * and the built client don't have this.
+ */
+function icaroBasePakPlugin(): Plugin {
+  const baseDir = fromRoot("./base");
+  const url = "/static/" + BASE_PAK_PATH;
+  return {
+    name: "icaro-base-pak",
+    apply: "serve",
+    configureServer(server) {
+      const log = server.config.logger;
+      const pak = Base_DevPak(baseDir, async () => {
+        const compiler = Qc_FindCompiler(process.env.FTEQCC, DataDir_Get());
+        if (compiler === null) {
+          log.warn(
+            "icaro-base-pak: no progs.dat, maps won't start: " +
+              Qc_MissingMessage(),
+          );
+          return null;
+        }
+        return await Qc_CompileAsync(compiler);
+      });
+      server.watcher.add(baseDir);
+      server.watcher.on("all", (_event, file) => {
+        if (resolve(file).startsWith(resolve(baseDir) + sep)) pak.invalidate();
+      });
+      server.middlewares.use(async (req, res, next) => {
+        if (req.method !== "GET" && req.method !== "HEAD") return next();
+        if ((req.url ?? "").split("?")[0] !== url) return next();
+        try {
+          const bytes = await pak.get();
+          sendRanged(
+            req,
+            res,
+            bytes.byteLength,
+            "application/octet-stream",
+            (start, end) => res.end(bytes.subarray(start, end + 1)),
+          );
+        } catch (e) {
+          log.error("icaro-base-pak: " + (e as Error).message);
+          res.statusCode = 500;
+          res.end();
+        }
+      });
+    },
+  };
+}
+
+/**
  * Serves the browser's /static/<game>/... URLs from the game data folder
  * outside the repository (server/data_dir.js: $ICARO_DATA, else ~/.quake) in
  * the dev and preview servers, so the page, src/core/pak.ts and sw.js keep
@@ -198,37 +300,19 @@ function icaroGameDataPlugin(): Plugin {
       }
       if (file === null) return next();
 
-      const size = (await stat(file)).size;
-      const range = Desktop_ParseRange(
-        req.headers.range === undefined ? null : String(req.headers.range),
-        size,
-      );
-      res.setHeader("accept-ranges", "bytes");
-      res.setHeader("cache-control", "no-cache");
-      res.setHeader(
-        "content-type",
-        GAME_CONTENT_TYPES[extname(file).toLowerCase()] ??
+      const found = file;
+      sendRanged(
+        req,
+        res,
+        (await stat(found)).size,
+        GAME_CONTENT_TYPES[extname(found).toLowerCase()] ??
           "application/octet-stream",
+        (start, end) => {
+          createReadStream(found, { start, end })
+            .on("error", () => res.destroy())
+            .pipe(res);
+        },
       );
-      if (range === false) {
-        res.statusCode = 416;
-        res.setHeader("content-range", "bytes */" + size);
-        res.end();
-        return;
-      }
-      const start = range === null ? 0 : range.start;
-      const end = range === null ? size - 1 : range.end;
-      if (range !== null) {
-        res.statusCode = 206;
-        res.setHeader("content-range", `bytes ${start}-${end}/${size}`);
-      }
-      res.setHeader("content-length", String(end - start + 1));
-      if (req.method === "HEAD" || size === 0) {
-        res.end();
-        return;
-      }
-      createReadStream(file, { start, end }).on("error", () => res.destroy())
-        .pipe(res);
     } catch {
       next();
     }
@@ -303,6 +387,8 @@ export default defineConfig({
     icaroHtmlRestorePlugin(),
     icaroEnginePreloadPlugin(),
     icaroAudioWorkletPlugin(),
+    // before the data folder, whose pak may be an older build
+    icaroBasePakPlugin(),
     icaroGameDataPlugin(),
   ],
   resolve: {

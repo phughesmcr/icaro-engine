@@ -10,12 +10,15 @@ import {
   copyFileSync,
   existsSync,
   mkdirSync,
+  mkdtempSync,
   readdirSync,
   readFileSync,
   renameSync,
   rmSync,
   statSync,
 } from "node:fs";
+import { tmpdir } from "node:os";
+import { execFile } from "node:child_process";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DataDir_Get } from "../../server/data_dir.js";
@@ -72,6 +75,53 @@ function Qc_Executable(compilerPath) {
   }
 }
 
+// Copies the sources into src, a fresh folder, and returns the path to run the
+// compiler from
+function Qc_Prepare(compilerPath, src) {
+  for (const entry of readdirSync(QC_SOURCE_DIR, { withFileTypes: true })) {
+    if (entry.isFile() === false) continue;
+    if (/\.(qc|src)$/.test(entry.name) === false) continue;
+    copyFileSync(join(QC_SOURCE_DIR, entry.name), join(src, entry.name));
+  }
+  let exe = Qc_Executable(compilerPath);
+  if (exe === null) {
+    exe = join(src, "fteqcc");
+    copyFileSync(compilerPath, exe);
+    chmodSync(exe, 0o755);
+  }
+  return exe;
+}
+
+/**
+ * Qc_Compile for Node (the Vite dev server, which has no Deno), without
+ * blocking: resolves to progs.dat's bytes, rejects when the compiler fails.
+ */
+export async function Qc_CompileAsync(compilerPath) {
+  const src = mkdtempSync(join(tmpdir(), "icaro-qc-"));
+  try {
+    const exe = Qc_Prepare(compilerPath, src);
+    const out = join(src, "progs.dat");
+    // three tries, as in Qc_Compile
+    for (let attempt = 0;; attempt++) {
+      const log = await new Promise((resolve) => {
+        execFile(
+          exe,
+          QC_COMPILER_ARGS,
+          { cwd: src, env: {} },
+          (error, stdout, stderr) =>
+            resolve(error === null ? null : error + "\n" + stdout + stderr),
+        );
+      });
+      if (log === null && existsSync(out)) {
+        return new Uint8Array(readFileSync(out));
+      }
+      if (attempt === 2) throw new Error("FTEQCC failed: " + log);
+    }
+  } finally {
+    rmSync(src, { recursive: true, force: true });
+  }
+}
+
 /**
  * Compiles base/qc/ with the compiler at compilerPath and returns
  * { bytes, log }: the new progs.dat, and the compiler's output. FTEQCC writes
@@ -82,17 +132,7 @@ function Qc_Executable(compilerPath) {
 export function Qc_Compile(compilerPath) {
   const src = Deno.makeTempDirSync({ prefix: "icaro-qc-" });
   try {
-    for (const entry of readdirSync(QC_SOURCE_DIR, { withFileTypes: true })) {
-      if (entry.isFile() === false) continue;
-      if (/\.(qc|src)$/.test(entry.name) === false) continue;
-      copyFileSync(join(QC_SOURCE_DIR, entry.name), join(src, entry.name));
-    }
-    let exe = Qc_Executable(compilerPath);
-    if (exe === null) {
-      exe = join(src, "fteqcc");
-      copyFileSync(compilerPath, exe);
-      chmodSync(exe, 0o755);
-    }
+    const exe = Qc_Prepare(compilerPath, src);
     // no environment: the compiler needs none, and reading all of it would
     // need --allow-env
     // Seen on macOS: a fresh copy of the compiler sometimes stalls for about

@@ -105,15 +105,17 @@ export const URLCFG_MISSION_PACKS = Object.freeze([
  * ?base= names and their directories. ?base=rerelease stands in for -basedir:
  * the 2021 rerelease's directories, static/rerelease/id1 and
  * static/rerelease/<game>. ?base=librequake is LibreQuake, kept in the
- * browser's storage under static/librequake/id1 (src/librequake.ts). Without
- * either (?base=id1), id1's paks are static/pak*.pak and game directories are
- * static/<game>. The intro page (src/intro.ts) picks the base when the URL
+ * browser's storage under static/librequake/id1 (src/librequake.ts).
+ * ?base=icaro is Icaro's own base (docs/base-content.md),
+ * static/icaro/id1/pak0.pak. Without any of them (?base=id1), id1's paks are
+ * static/pak*.pak and game directories are static/<game>. The intro page (src/intro.ts) picks the base when the URL
  * doesn't.
  */
 export const URLCFG_BASE_DIRS: Readonly<Record<string, string>> = Object.freeze(
   {
     rerelease: "static/rerelease",
     librequake: "static/librequake",
+    icaro: "static/icaro",
   },
 );
 

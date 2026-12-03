@@ -1,0 +1,95 @@
+// How the engine finds Icaro's own base (docs/base-content.md, step 7): the
+// names server/game_data.js, url_config.ts and the Vite dev server give it,
+// TD_MountBase, headless_init's opts.base, and the dev server's in-memory pak.
+
+import { fileURLToPath } from "node:url";
+import {
+  agent_mcp_headless_options,
+  agent_mcp_parse_args,
+} from "../server/agent_mcp.ts";
+import { DataDir_Candidates } from "../server/data_files.js";
+import {
+  GD_BASE_MAPS,
+  GD_BASE_PAK,
+  GD_DATA_DIR,
+  GD_ICARO_DIR,
+} from "../server/game_data.js";
+import { headless_search_paths } from "../server/headless_host.js";
+import { com_args_state } from "../src/core/com_args_state.ts";
+import { COM_FindFile } from "../src/core/pak.ts";
+import { URLCFG_BASE_DIRS } from "../src/platform/browser/url_config.ts";
+import { BASE_PAK_PATH } from "../tools/base/build.js";
+import { Base_DevPak } from "../tools/base/dev_pak.js";
+import { BASE_MAP_NAMES } from "../tools/base/map.js";
+import { TD_MountBase } from "./test_data.js";
+
+const BASE_DIR = fileURLToPath(new URL("../base", import.meta.url));
+
+function assert(cond, message) {
+  if (cond !== true) throw new Error(message);
+}
+
+function same(actual, expected, what) {
+  assert(
+    JSON.stringify(actual) === JSON.stringify(expected),
+    what + ": " + JSON.stringify(actual),
+  );
+}
+
+Deno.test("base wiring: the servers, the browser and the builder name one pak", () => {
+  same(GD_BASE_PAK, GD_DATA_DIR + BASE_PAK_PATH, "GD_BASE_PAK");
+  same(GD_ICARO_DIR + "id1/pak0.pak", GD_BASE_PAK, "GD_ICARO_DIR");
+  same(
+    URLCFG_BASE_DIRS.icaro + "/id1/pak0.pak",
+    "static/" + BASE_PAK_PATH,
+    "?base=icaro",
+  );
+  same(
+    [GD_BASE_MAPS.hub, GD_BASE_MAPS.next].map((m) => "maps/" + m + ".bsp"),
+    BASE_MAP_NAMES,
+    "map roles",
+  );
+  same(
+    DataDir_Candidates(BASE_PAK_PATH, "/data/"),
+    ["/data/" + BASE_PAK_PATH],
+    "the data folder's copy, with no id1 fallback",
+  );
+});
+
+Deno.test("base wiring: headless_init's opts.base finds the base", async () => {
+  const content = await agent_mcp_parse_args(["-base", "icaro"]);
+  const paths = headless_search_paths(agent_mcp_headless_options(content));
+  same(paths.pak, GD_BASE_PAK, "pak");
+  same(paths.pak_sequence, true, "sequence");
+  same(paths.loose_dirs[0], GD_ICARO_DIR + "id1/", "loose files");
+});
+
+Deno.test("base wiring: TD_MountBase mounts the base as unmodified data", async () => {
+  const pack = await TD_MountBase();
+  assert(pack.files.length > 0, "files");
+  for (const map of BASE_MAP_NAMES) {
+    assert(await COM_FindFile(map) !== null, map);
+  }
+  assert(await COM_FindFile("progs.dat") === null, "no progs without QuakeC");
+  same(com_args_state.com_modified, false, "com_modified");
+});
+
+Deno.test("base wiring: the dev server's pak is built once until base/ changes", async () => {
+  let builds = 0;
+  let fail = true;
+  const pak = Base_DevPak(BASE_DIR, () => {
+    builds++;
+    if (fail) return Promise.reject(new Error("no compile"));
+    return Promise.resolve(null);
+  });
+  let rejected = false;
+  await pak.get().catch(() => rejected = true);
+  assert(rejected, "a compile error reaches the caller");
+  fail = false;
+  const [a, b] = await Promise.all([pak.get(), pak.get()]);
+  assert(a === b, "one build for both");
+  same(builds, 2, "the failed build wasn't kept");
+  pak.invalidate();
+  assert(await pak.get() !== a, "rebuilt");
+  same(builds, 3, "builds");
+});

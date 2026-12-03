@@ -6,7 +6,7 @@
 import { COM_GameDirIsValid } from "../src/platform/sys.ts";
 
 /** The folders of <data> that are not game directories by COM_GameDirIsValid. */
-const DATA_BASES = ["id1", "rerelease", "librequake"];
+const DATA_BASES = ["id1", "rerelease", "librequake", "icaro"];
 
 /** Whether a name may start a path in the data folder as a game directory. */
 export function DataDir_IsGameDir(name) {
@@ -19,8 +19,8 @@ export function DataDir_IsGameDir(name) {
  * (rest has been through Desktop_SafePath: no dot, empty or dot-dot part).
  * The browser's layouts are mapped as desktop/files.js maps -basedir:
  * - id1's paks (static/pak0.pak, ...) are <data>/id1/pak<N>.pak;
- * - a game directory or base (rerelease/..., librequake/..., hipnotic/...) is
- *   the same path in <data>;
+ * - a game directory or base (rerelease/..., librequake/..., icaro/...,
+ *   hipnotic/...) is the same path in <data>;
  * - anything else is a loose file of id1 (static/maps/e1m1.bsp,
  *   static/music/track02.ogg): <data>/id1/<rest>.
  * Returns the candidate paths, first match wins; none for a name outside the
