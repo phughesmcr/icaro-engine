@@ -131,10 +131,12 @@ function hashBuild() {
   let h = 2166136261;
   for (const t of gl_rsurf.lightmapTextures) h = hashArray(h, t.image.data);
   let verts = 0;
+  let batches = 0;
   for (
     const b of r_state.scene.children.find((c) => c.name === "quake_world")
       .children
   ) {
+    batches++;
     h = hashBytes(h, enc.encode(b.name));
     const attrNames = Object.keys(b.geometry.attributes).sort();
     const indexArr = b.geometry.index !== null ? b.geometry.index.array : null;
@@ -162,7 +164,7 @@ function hashBuild() {
     }
   }
 
-  return { hash: h.toString(16), verts };
+  return { hash: h.toString(16), verts, batches };
 }
 
 const results = {};
@@ -205,13 +207,15 @@ if (JSON_OUT) {
 } else {
   console.log(
     "map".padEnd(12) + "cold_ms".padStart(9) + "build_ms".padStart(10) +
-      "lms".padStart(5) + " lit" + "verts".padStart(9) + "  hash",
+      "lms".padStart(5) + " lit" + "verts".padStart(9) +
+      "batches".padStart(9) + "  hash",
   );
   for (const [map, r] of Object.entries(results)) {
     console.log(
       map.padEnd(12) + String(r.cold_ms).padStart(9) +
         String(r.build_ms).padStart(10) + String(r.lightmaps).padStart(5) +
-        " " + (r.lit ? "y  " : "n  ") + String(r.verts).padStart(9) + "  " +
+        " " + (r.lit ? "y  " : "n  ") + String(r.verts).padStart(9) +
+        String(r.batches).padStart(9) + "  " +
         r.hash,
     );
   }
