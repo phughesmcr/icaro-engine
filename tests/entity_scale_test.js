@@ -20,6 +20,7 @@ const {
   ENTSCALE_DEFAULT,
   ENTSCALE_ENCODE,
   ICAP_OPT_ENTSCALE,
+  ICAP_OPT_LERPFINISH,
   ICARO_EXT_ENTSCALE,
   ICARO_EXT_STATICSCALE,
   PROTOCOL_ICARO,
@@ -225,12 +226,18 @@ Deno.test("the hello sets ICAP_OPT_ENTSCALE only for a progs with scale", () => 
     sv.model_precache = [null, "maps/x.bsp"];
     sv.sound_precache = [null];
     withScaleField(-1, () => {
-      assertEqual(hello()[0], 0, "no optional words without scale");
+      const [n, word] = hello();
+      assertEqual(n, 1, "one optional word");
+      assertEqual(word, ICAP_OPT_LERPFINISH, "no ICAP_OPT_ENTSCALE");
     });
     withScaleField(SCALE_OFS, () => {
       const [n, word] = hello();
       assertEqual(n, 1, "one optional word");
-      assertEqual(word, ICAP_OPT_ENTSCALE, "ICAP_OPT_ENTSCALE");
+      assertEqual(
+        word,
+        ICAP_OPT_ENTSCALE | ICAP_OPT_LERPFINISH,
+        "ICAP_OPT_ENTSCALE",
+      );
     });
   } finally {
     svs.maxclients = saved.maxclients;

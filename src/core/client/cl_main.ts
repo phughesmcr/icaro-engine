@@ -48,6 +48,7 @@ import {
 } from "./cl_demo.ts";
 import {
   CL_ClearStuffText,
+  CL_EntityLerpFinish,
   CL_EntityScale,
   CL_ParseServerMessage,
 } from "./cl_parse.ts";
@@ -82,6 +83,7 @@ import {
 } from "./client.ts";
 import { anglemod, AngleVectors, VectorCopy, VectorMA } from "../mathlib.ts";
 import {
+  LERP_FINISH,
   LERP_MOVESTEP,
   LERP_RESETANIM,
   LERP_RESETANIM2,
@@ -758,6 +760,22 @@ const _peFv = new Float32Array(3);
 const _peRv = new Float32Array(3);
 const _peUv = new Float32Array(3);
 
+/**
+ * QuakeSpasm cl_parse.c CL_ParseUpdate's U_LERPFINISH branch, for the
+ * entities PROTOCOL_ICARO links from packet entities and playerinfo
+ * (ICARO_EXT_LERPFINISH, cl_parse.ts). The 15, 666 and 999 paths set the
+ * flag as they parse, so only these two callers may clear it.
+ */
+function CL_SetLerpFinish(ent: entity_t, num: number): void {
+  const finish = CL_EntityLerpFinish(num);
+  if (finish !== 0) {
+    ent.lerpfinish = finish;
+    ent.lerpflags |= LERP_FINISH;
+  } else {
+    ent.lerpflags &= ~LERP_FINISH;
+  }
+}
+
 // Server sequence of the packet linked last, and of the one before it
 let _peCurSeq = 0;
 let _pePrevSeq = 0;
@@ -868,6 +886,7 @@ function CL_LinkPacketEntities(frac: number): void {
     ent.effects = s1.effects;
     ent.alpha = s1.alpha; //johnfitz -- alpha
     ent.scale = CL_EntityScale(s1.number); // ICARO_EXT_ENTSCALE (cl_parse.ts)
+    CL_SetLerpFinish(ent, s1.number);
 
     // set colormap
     if (s1.colormap === 0) {
@@ -1152,6 +1171,7 @@ function CL_LinkPlayers(frac: number): void {
     ent.effects = pplayer.effects;
     ent.alpha = pplayer.alpha; //johnfitz -- alpha (svc_playerinfo PF_ALPHA)
     ent.scale = CL_EntityScale(j + 1); // ICARO_EXT_ENTSCALE (cl_parse.ts)
+    CL_SetLerpFinish(ent, j + 1);
 
     // QW cl_ents.c: ent->colormap = info->translations
     // (NQ cl_parse.c: ent->colormap = cl.scores[i-1].translations)

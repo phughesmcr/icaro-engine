@@ -38,6 +38,7 @@ const {
   svc_serverinfo,
   svc_signonnum,
   clc_disconnect,
+  ICAP_OPT_LERPFINISH,
 } = await import("../src/games/quake/protocol.ts");
 
 function assertEqual(actual, expected, message) {
@@ -214,7 +215,8 @@ Deno.test("the client reads SV_SendServerinfo's versioned hello", async () => {
       assertEqual(cl_icaro.revision, 1, "revision");
       assertEqual(cl_icaro.game, "quake", "game profile");
       assertEqual(cl_icaro.required.length, 0, "required words");
-      assertEqual(cl_icaro.optional.length, 0, "optional words");
+      assertEqual(cl_icaro.optional.length, 1, "optional words");
+      assertEqual(cl_icaro.optional[0], ICAP_OPT_LERPFINISH, "lerpfinish");
       assertEqual(cl.maxclients, 3, "maxclients after the hello");
       assertEqual(cl.gametype, 0, "gametype (coop)");
     });

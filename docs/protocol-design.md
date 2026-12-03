@@ -417,11 +417,12 @@ string  sounds[]...   then a 0 byte
 
 Proposed first allocations (to be confirmed in the PRs that add them):
 
-| Space    | Bit | Name                 | Meaning                                          |
-| -------- | --- | -------------------- | ------------------------------------------------ |
-| required | 0   | `ICAP_ENTITY_EXTRAS` | `PE_EXTEND2` / `PF_EXTEND` byte: scale, colormod |
-| required | 1   | `ICAP_GAME_FIELDS`   | Profile-defined entity and player bits in use    |
-| optional | 0   | `ICAP_OPT_ENTSCALE`  | Entity scale in escapes `0x0001` and `0x0002`    |
+| Space    | Bit | Name                  | Meaning                                          |
+| -------- | --- | --------------------- | ------------------------------------------------ |
+| required | 0   | `ICAP_ENTITY_EXTRAS`  | `PE_EXTEND2` / `PF_EXTEND` byte: scale, colormod |
+| required | 1   | `ICAP_GAME_FIELDS`    | Profile-defined entity and player bits in use    |
+| optional | 0   | `ICAP_OPT_ENTSCALE`   | Entity scale in escapes `0x0001` and `0x0002`    |
+| optional | 1   | `ICAP_OPT_LERPFINISH` | Think intervals in escape `0x0003`               |
 
 ### The escape message
 
@@ -446,10 +447,11 @@ byte    payload[length]
 
 Allocated engine escape ids:
 
-| Id       | Name                    | Capability          | Payload                                                        |
-| -------- | ----------------------- | ------------------- | -------------------------------------------------------------- |
-| `0x0001` | `ICARO_EXT_ENTSCALE`    | `ICAP_OPT_ENTSCALE` | `[short entnum][byte scale]` pairs, before the packet entities |
-| `0x0002` | `ICARO_EXT_STATICSCALE` | `ICAP_OPT_ENTSCALE` | `[byte scale]` for the `svc_spawnstatic` just before it        |
+| Id       | Name                    | Capability            | Payload                                                        |
+| -------- | ----------------------- | --------------------- | -------------------------------------------------------------- |
+| `0x0001` | `ICARO_EXT_ENTSCALE`    | `ICAP_OPT_ENTSCALE`   | `[short entnum][byte scale]` pairs, before the packet entities |
+| `0x0002` | `ICARO_EXT_STATICSCALE` | `ICAP_OPT_ENTSCALE`   | `[byte scale]` for the `svc_spawnstatic` just before it        |
+| `0x0003` | `ICARO_EXT_LERPFINISH`  | `ICAP_OPT_LERPFINISH` | `[short entnum][byte time]` pairs, before the packet entities  |
 
 `ICAP_OPT_ENTSCALE` carries QuakeSpasm's `U_SCALE` and `B_SCALE` (`ENTSCALE_*`
 bytes, 16 is 1.0) in revision 1. The server sets it only when the progs declares
@@ -457,6 +459,15 @@ a `scale` field. `0x0001` lists every entity and player in the datagram whose
 scale isn't the default; a datagram without it means all are the default.
 Revision 2's `ICAP_ENTITY_EXTRAS` is the planned home for scale on the entity
 paths, which would retire these ids.
+
+`ICAP_OPT_LERPFINISH` carries Ironwail's and QuakeSpasm's `U_LERPFINISH` in
+revision 1, and the server always sets it: it is a bit, not part of the
+revision, because an optional escape is gated by one. `time` is the time to the
+entity's next think in 1/255 s, sent when that isn't 0.1 s (`SV_Physics`
+decides, as QuakeSpasm's does). `0x0003` lists every entity and player in the
+datagram that has one; an entity it doesn't list, or a datagram without it, has
+none. The one difference from QuakeSpasm is that a time that rounds to 0 is sent
+as 1.
 
 ### Entity, player and baseline extension room
 

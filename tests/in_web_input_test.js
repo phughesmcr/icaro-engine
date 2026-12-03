@@ -510,6 +510,36 @@ Deno.test("menu mouse and touch positions reach the menu with the surface size",
   }
 });
 
+// The sv_autoload 1 prompt comes up over a game, where only the menu overlay
+// delivers a tap on YES / NO
+Deno.test("touch: a yes/no prompt over the game gets the menu overlay", () => {
+  const saved = { keyModalActive: input_port.keyModalActive };
+  const savedDest = key_state.key_dest;
+  try {
+    INPUT_RegisterPort({ keyModalActive: () => true });
+    withFakeDom((dom) => {
+      key_state.key_dest = keys.key_game;
+      dom.document.fire("pointerdown", { pointerType: "touch" });
+      input.IN_UpdateTouch();
+      assertEqual(
+        byId("touch-menu-controls").style.display,
+        "block",
+        "overlay",
+      );
+      touch.Touch_HideMenu();
+      dom.document.fire("pointermove", {
+        pointerType: "mouse",
+        movementX: 3,
+        movementY: 0,
+      });
+      run();
+    });
+  } finally {
+    INPUT_RegisterPort(saved);
+    key_state.key_dest = savedDest;
+  }
+});
+
 // Finds an element by id in the fake DOM
 function byId(id, root = body) {
   for (const c of root.children) {

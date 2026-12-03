@@ -6,6 +6,10 @@
 // offers to load it on the next page load. This module holds the rules that
 // need no engine state, so they can be tested on their own.
 //
+// The periodic autosave during play is separate: Ironwail's sv_autosave
+// (host.ts Host_CheckAutosave), with its own "autosave/<map>" slot. Neither
+// writes over the other's slot.
+//
 // Rules:
 // - The save goes into the slot "autosave" (localStorage "quake_save_autosave"),
 //   which the Save/Load menus (s0-s11) never show or overwrite.

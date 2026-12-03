@@ -826,7 +826,8 @@ Sound starts from the parser (`S_StartSound`) use `viewentity` from the bound
 listener, so the listener must hold the current `cl.viewentity` from signon, not
 just at `S_Update`. The client's listener (`cl_listener`, `cl_frame.js`) does:
 `viewentity`, `worldmodel` and `frametime` are getters over `cl.viewentity`,
-`cl.worldmodel` and `host_frametime`, so nothing has to write them.
+`cl.worldmodel` and `host_frametime`, so nothing has to write them. `worldmodel`
+is null unless connected, as C's `S_UpdateAmbientSounds` does nothing then.
 
 ### 2.5 Composition roots
 

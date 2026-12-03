@@ -76,6 +76,7 @@ declare module "../core/render_port.ts" {
     _brushGroup?: QuakeObject3D<THREE.Group> | null;
     _brushGroupFrame?: number;
     _brushAnimSurfaces?: BrushAnimSurface[] | null;
+    _brushLiquids?: BrushLiquid[] | null;
     _brushSky?: BrushSky | null;
     // gl_entalpha.ts
     _entalphaApplied?: boolean;
@@ -123,6 +124,14 @@ export interface BrushAnimSurface {
   childIdx: number;
   baseTex: texture_t;
   lmTex: THREE.Texture | null;
+}
+
+/** gl_rsurf.ts R_BuildBrushLiquids: a liquid mesh of a brush group. */
+export interface BrushLiquid {
+  mesh: THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
+  /** The lightmap block of a lit liquid, else -1. */
+  lmNum: number;
+  surfaces: msurface_t[];
 }
 
 /** A cached sky geometry (gl_rsurf.ts EmitSkyPolysQuake). */

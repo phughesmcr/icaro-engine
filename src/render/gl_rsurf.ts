@@ -139,7 +139,13 @@ function createQuakeLightmapMaterial(
   });
   return GL_RegisterCullMaterial(material);
 }
-import { MAX_DLIGHTS, MAX_MODELS, MAX_VISEDICTS } from "../core/engine_defs.ts";
+import {
+  ENTALPHA_DECODE,
+  ENTALPHA_DEFAULT,
+  MAX_DLIGHTS,
+  MAX_MODELS,
+  MAX_VISEDICTS,
+} from "../core/engine_defs.ts";
 import { R_StoreEfrags } from "../core/gl_refrag.ts";
 import { R_MarkLights } from "./gl_rlight.ts";
 import { r_origin, r_refdef } from "../core/render.ts";
@@ -217,6 +223,7 @@ import type {
 import type { SkyBoxNodeMaterial, WorldNodeMaterial } from "./gl_materials.ts";
 import type {
   BrushAnimSurface,
+  BrushLiquid,
   BrushSky,
   QuakeObject3D,
   QuakeTexture,
@@ -545,6 +552,8 @@ const _waterBatches: WaterBatch[] = [];
 const _waterMaterialCache = new Map<number, MeshBasicNodeMaterial>();
 // Lit water materials, keyed by texture, lightmap block and opacity bucket
 const _litWaterMaterialCache = new Map<number, MeshBasicNodeMaterial>();
+// brush entities' liquids (_getBrushWaterMaterial)
+const _brushWaterMaterialCache = new Map<number, MeshBasicNodeMaterial>();
 
 // Brush entity rendering support
 // currentRenderGroup is the THREE.Group that surface renderers add meshes to.
@@ -720,9 +729,9 @@ function R_AnyLiquidTranslucent(): boolean {
 }
 
 /**
- * Returns a cached material for water/turb surfaces. Keyed by texture object,
- * opacity bucket and side: a brush entity's water is DoubleSide, the world's
- * batched water (batched) FrontSide.
+ * Returns a cached material for the world's water/turb surfaces. Keyed by
+ * texture object, opacity bucket and side: batched water (batched) is
+ * FrontSide, a surface drawn on its own (R_DrawTurbSurface) DoubleSide.
  */
 function _getWaterMaterial(
   t: texture_t | null,
@@ -781,6 +790,40 @@ function _getLitWaterMaterial(
     _litWaterMaterialCache.set(cacheKey, material);
   }
   if (material.opacity !== opacity) material.opacity = opacity;
+
+  return material;
+}
+
+/**
+ * Returns a cached material for a brush entity's liquid, lit while lmNum >= 0.
+ * Keyed by texture, lightmap block and alpha byte, not shared with the world's:
+ * an entity's own alpha must not change another's. Back faces are culled
+ * (gl_cull), and a blended one doesn't write depth (QuakeSpasm
+ * R_BeginTransparentDrawing, Ironwail GLS_NO_ZWRITE).
+ */
+function _getBrushWaterMaterial(
+  t: texture_t | null,
+  lmNum: number,
+  alpha: number,
+): MeshBasicNodeMaterial {
+  const tex = (t !== null && t.gl_texture) ? t.gl_texture : null;
+  const alphaKey = alpha < 1 ? Math.max(0, Math.floor(alpha * 255)) : 255;
+  const cacheKey = (((tex !== null ? tex.id + 1 : 0) *
+      (MAX_SANITY_LIGHTMAPS + 1) + lmNum + 1) * 256) + alphaKey;
+
+  let material = _brushWaterMaterialCache.get(cacheKey);
+  if (material === undefined) {
+    if (lmNum >= 0) lightmap_gpu_used[lmNum] = 1;
+    material = GL_RegisterCullMaterial(GL_CreateTurbMaterial({
+      diffuseMap: tex,
+      lightmapTex: lmNum >= 0 ? lightmapTextures[lmNum] : null,
+      transparent: alpha < 1,
+      opacity: alpha,
+    }));
+    material.depthWrite = alpha >= 1;
+    _brushWaterMaterialCache.set(cacheKey, material);
+  }
+  if (material.opacity !== alpha) material.opacity = alpha;
 
   return material;
 }
@@ -1973,6 +2016,7 @@ export function R_DrawBrushModel(e: RenderEntity): void {
     // a single BufferGeometry so a 6-face box becomes 1 draw call.
     brushGroup = new THREE.Group();
     let animSurfaces: BrushAnimSurface[] | null = null;
+    let liquids: BrushLiquid[] | null = null;
 
     if (clmodel.surfaces && clmodel.nummodelsurfaces) {
       // First pass: collect surfaces grouped by (baseTex, lightmap)
@@ -2067,12 +2111,16 @@ export function R_DrawBrushModel(e: RenderEntity): void {
 
         childIdx++;
       }
+
+      // after the solid meshes: childIdx above indexes those
+      liquids = R_BuildBrushLiquids(clmodel, brushGroup);
     }
 
     // Cache on entity and track for disposal on map change
     e._brushGroup = brushGroup;
     e._brushGroupFrame = e.frame;
     e._brushAnimSurfaces = animSurfaces;
+    e._brushLiquids = liquids;
     brushGroup._quakeOwner = e;
     _allBrushEntityGroups.add(brushGroup);
   }
@@ -2139,11 +2187,108 @@ export function R_DrawBrushModel(e: RenderEntity): void {
   if (r_state.scene && !brushGroup.parent) r_state.scene.add(brushGroup);
   brushEntityGroups.push(brushGroup);
 
+  R_UpdateBrushLiquids(e);
   R_DrawBrushSky(e, clmodel, brushGroup.quaternion);
 
   // Upload any modified lightmaps (matches original C: R_BlendLightmaps called
   // at end of R_DrawBrushModel to ensure brush entity lightmap changes are applied)
   R_BlendLightmaps();
+}
+
+// A brush entity's liquid faces
+//
+// id gl_rsurf.c R_DrawBrushModel draws them with the model's other faces
+// (R_RenderBrushPoly to EmitWaterPolys); QuakeSpasm R_DrawTextureChains_Water
+// and Ironwail R_DrawBrushModels_Water add lit water and the entity's alpha.
+// Unlike a sky face they stay in the posed brush group, one mesh per (texture,
+// lit lightmap block). The material's FrontSide stands in for id's per-face
+// test of the viewer's side.
+
+/** Merges the model's liquid faces into meshes added to the brush group. */
+function R_BuildBrushLiquids(
+  clmodel: model_t,
+  brushGroup: THREE.Group,
+): BrushLiquid[] | null {
+  const groups: { lmNum: number; surfaces: msurface_t[] }[] = [];
+  for (let i = 0; i < clmodel.nummodelsurfaces; i++) {
+    const surf = clmodel.surfaces![clmodel.firstmodelsurface + i];
+    if (surf == null || (surf.flags & SURF_DRAWTURB) === 0) continue;
+    if (!surf.polys) continue;
+
+    const texture = surf.texinfo!.texture;
+    const lmNum = R_IsLitTurb(surf) ? surf.lightmaptexturenum : -1;
+    let group = groups.find((g) =>
+      g.lmNum === lmNum && g.surfaces[0].texinfo!.texture === texture
+    );
+    if (group === undefined) {
+      group = { lmNum, surfaces: [] };
+      groups.push(group);
+    }
+    group.surfaces.push(surf);
+  }
+
+  if (groups.length === 0) return null;
+
+  return groups.map(({ lmNum, surfaces }) => {
+    const names = lmNum >= 0 ? ["position", "uv", "uv1"] : ["position", "uv"];
+    const data: number[][] = names.map(() => []);
+    for (const surf of surfaces) {
+      // a scratch geometry: copy it before the next surface
+      const source = R_WaterSurfaceGeometry(surf, lmNum >= 0);
+      names.forEach((name, i) => {
+        for (const value of source.attributes[name].array) data[i].push(value);
+      });
+    }
+
+    const geometry = new THREE.BufferGeometry();
+    names.forEach((name, i) => {
+      geometry.setAttribute(
+        name,
+        new THREE.Float32BufferAttribute(data[i], name === "position" ? 3 : 2),
+      );
+    });
+
+    // R_UpdateBrushLiquids picks the material before the mesh is drawn
+    const mesh = R_SetStatic(
+      new THREE.Mesh<THREE.BufferGeometry, THREE.Material>(geometry),
+    );
+    brushGroup.add(mesh);
+    return { mesh, lmNum, surfaces };
+  });
+}
+
+/**
+ * Each draw of a brush entity: the turbulence clock, its lit liquids' lightmaps
+ * and each liquid's material for its alpha and r_litwater. The entity's own
+ * alpha replaces the liquid's (QuakeSpasm GL_WaterAlphaForEntitySurface).
+ */
+function R_UpdateBrushLiquids(e: RenderEntity): void {
+  const liquids = e._brushLiquids;
+  if (liquids === null || liquids === undefined) return;
+
+  GL_SetTurbTime(R_WaterWarpTime(r_clock[0]));
+  const litActive = R_LitWaterActive();
+
+  for (let i = 0; i < liquids.length; i++) {
+    const liquid = liquids[i];
+    const surfaces = liquid.surfaces;
+    const lmNum = litActive ? liquid.lmNum : -1;
+    if (lmNum >= 0) {
+      for (let j = 0; j < surfaces.length; j++) {
+        R_UpdateSurfaceLightmap(surfaces[j]);
+      }
+    }
+
+    // a drawn surface has a texture (Mod_LoadTexinfo)
+    const material = _getBrushWaterMaterial(
+      R_TextureAnimationFrame(surfaces[0].texinfo!.texture!),
+      lmNum,
+      e.alpha === ENTALPHA_DEFAULT ?
+        GL_WaterAlphaForSurface(surfaces[0]) :
+        ENTALPHA_DECODE(e.alpha),
+    );
+    if (liquid.mesh.material !== material) liquid.mesh.material = material;
+  }
 }
 
 // A brush entity's sky faces
@@ -4281,8 +4426,8 @@ export function R_WaterSurfaceGeometry(
  * R_BuildWorldMeshes' second pass for the liquids: one BatchedMesh per
  * R_CollectWaterBatchGroups group, in waterGroup, with an instance per
  * surface shown by the PVS (instanceVisInfo, worldBatchedMeshes) like the
- * world's batches. A brush entity's liquid keeps a Mesh per surface
- * (R_DrawTurbSurface).
+ * world's batches. A brush entity's liquid is in its brush group
+ * (R_BuildBrushLiquids).
  */
 function R_BuildWaterBatches(
   worldmodel: model_t,
@@ -4515,6 +4660,8 @@ export function GL_BuildLightmaps(): void {
   _waterMaterialCache.clear();
   for (const mat of _litWaterMaterialCache.values()) mat.dispose();
   _litWaterMaterialCache.clear();
+  for (const mat of _brushWaterMaterialCache.values()) mat.dispose();
+  _brushWaterMaterialCache.clear();
 
   // Clear brush entity material cache (dispose old materials first)
   for (const mat of _brushMaterialCache.values()) mat.dispose();

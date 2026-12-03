@@ -2219,7 +2219,16 @@ export function IN_UpdateTouch(): void {
   const cls = input_port.cls;
   if (cls === null || cls.state !== ca_connected) gamepadHidTouch = false;
 
-  if (
+  if (_keyDest() === key_menu || Key_ModalActive()) {
+    // In menu, or a yes/no prompt over the game (sv_autoload 1), which is
+    // answered by tapping it - hide game controls, show menu controls
+    if (Touch_IsEnabled()) {
+      Touch_Disable();
+      mouseactive = false;
+    }
+
+    Touch_ShowMenu();
+  } else if (
     _keyDest() === key_game && cls !== null && cls.state === ca_connected &&
     !cls.demoplayback
   ) {
@@ -2239,14 +2248,6 @@ export function IN_UpdateTouch(): void {
   } else if (_keyDest() === key_game && cls !== null && cls.demoplayback) {
     // Demo playback - hide game controls, show menu overlay
     // Tapping calls M_TouchInput, which toggles the menu directly
-    if (Touch_IsEnabled()) {
-      Touch_Disable();
-      mouseactive = false;
-    }
-
-    Touch_ShowMenu();
-  } else if (_keyDest() === key_menu) {
-    // In menu - hide game controls, show menu controls
     if (Touch_IsEnabled()) {
       Touch_Disable();
       mouseactive = false;

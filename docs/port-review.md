@@ -197,6 +197,11 @@ PRs #34 to #114:
     (#91), `sv_altnoclip` (#93), `gl_texture_anisotropy` (#94),
     `cl_gun_fovscale` (#95), signon buffers (#96), shader water and sky warp
     (#97), and the `localsound` builtin (#106).
+  - **Done (#462):** every sky surface is drawn, as QuakeSpasm's
+    `Sky_ProcessTextureChains` and `Sky_ProcessEntities`: all of a map's sky
+    textures (not only the last one) and brush entities' sky faces. All sample
+    one cloud layer pair, the last sky texture loaded; Ironwail's pair per
+    texture is not ported.
 - **Rendering and memory:** changed lightmap rows uploaded alone (#49), lightmap
   blocks grown on demand (#51), no per-frame allocation in the mirror pass
   (#57), and dlight PointLights removed under `gl_flashblend 0` (#99).

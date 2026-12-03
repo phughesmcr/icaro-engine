@@ -1,0 +1,301 @@
+// Tests for the underwater sound filter, ported from Ironwail: snd_dma.c
+// S_UnderwaterIntensityForContents, snd_mix.c S_SetUnderwaterIntensity and
+// S_UnderwaterFilter (run here in an AudioWorklet, snd_waterfx_worklet.js).
+
+const cmd = await import("../src/core/cmd.ts");
+const cvar = await import("../src/core/cvar.ts");
+const bsp = await import("../src/core/bspfile.ts");
+const snd_dma = await import("../src/core/snd_dma.ts");
+const worklet = await import("../src/core/snd_waterfx_worklet.js");
+const { cl } = await import("../src/core/client/client.ts");
+const { cls, ca_connected, ca_disconnected } = await import(
+  "../src/core/client/client.ts"
+);
+const { cl_listener } = await import("../src/core/client/cl_frame.ts");
+
+function assertEqual(actual, expected, message) {
+  if (actual !== expected) {
+    throw new Error(`${message}: expected ${expected}, got ${actual}`);
+  }
+}
+
+function assertClose(actual, expected, message) {
+  if (!(Math.abs(actual - expected) < 1e-9)) {
+    throw new Error(`${message}: expected ${expected}, got ${actual}`);
+  }
+}
+
+cmd.Cbuf_Init();
+cmd.Cmd_Init();
+
+const zero = new Float32Array(3);
+const leaf = {
+  contents: bsp.CONTENTS_EMPTY,
+  ambient_sound_level: [0, 0, 0, 0],
+};
+
+// Runs fn with a listener in a one-leaf world, from a dry filter
+function withListener(fn) {
+  const listener = {
+    origin: zero,
+    forward: zero,
+    right: zero,
+    up: zero,
+    viewentity: 0,
+    worldmodel: { nodes: [leaf] },
+    frametime: 1,
+  };
+  snd_dma.S_SetListener(listener);
+  try {
+    snd_dma.S_SetUnderwaterIntensity(0);
+    fn(listener);
+  } finally {
+    listener.frametime = 1;
+    snd_dma.S_SetUnderwaterIntensity(0);
+    snd_dma.S_SetListener(null);
+    leaf.contents = bsp.CONTENTS_EMPTY;
+  }
+}
+
+class FakeNode {
+  constructor() {
+    this.outputs = [];
+  }
+  connect(node) {
+    this.outputs.push(node);
+  }
+  disconnect() {
+    this.outputs.length = 0;
+  }
+}
+
+const contexts = [];
+
+class FakeAudioContext {
+  constructor() {
+    this.state = "running";
+    this.sampleRate = 48000;
+    this.destination = {};
+    this.currentTime = 0;
+    this.gains = [];
+    this.modules = [];
+    this.audioWorklet = {
+      addModule: (url) => {
+        this.modules.push(url);
+        return Promise.resolve();
+      },
+    };
+    contexts.push(this);
+  }
+  createGain() {
+    const node = new FakeNode();
+    node.gain = { value: 1 };
+    this.gains.push(node);
+    return node;
+  }
+  createChannelMerger() {
+    return new FakeNode();
+  }
+  suspend() {
+    return Promise.resolve();
+  }
+  resume() {
+    return Promise.resolve();
+  }
+  close() {
+    return Promise.resolve();
+  }
+}
+
+class FakeAudioWorkletNode extends FakeNode {
+  constructor(context, name, options) {
+    super();
+    this.context = context;
+    this.name = name;
+    this.options = options;
+    const alpha = { value: 1 };
+    this.parameters = new Map([["alpha", alpha]]);
+    context.filter = this;
+  }
+}
+
+// Runs fn with sound started on a fake context with an AudioWorklet
+async function withSound(fn) {
+  const names = ["window", "AudioWorkletNode"];
+  const old = names.map((name) => [
+    name,
+    Object.getOwnPropertyDescriptor(globalThis, name),
+  ]);
+  globalThis.window = { AudioContext: FakeAudioContext };
+  globalThis.AudioWorkletNode = FakeAudioWorkletNode;
+
+  try {
+    snd_dma.S_Init();
+    // the module's promise chain
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    fn(contexts.at(-1));
+  } finally {
+    snd_dma.S_StopAllSounds(true);
+    snd_dma.S_Shutdown();
+    for (const [name, descriptor] of old) {
+      if (descriptor !== undefined) {
+        Object.defineProperty(globalThis, name, descriptor);
+      } else delete globalThis[name];
+    }
+  }
+}
+
+// the cvar's value on the context's rate: the same cutoff as Ironwail's
+// 44100 Hz mix
+function contextAlpha(intensity) {
+  return 1 - Math.pow(1 - Math.pow(12, -intensity), 44100 / 48000);
+}
+
+Deno.test("underwater intensity per contents", () => {
+  const cases = [
+    [bsp.CONTENTS_EMPTY, 0],
+    [bsp.CONTENTS_SOLID, 0],
+    [bsp.CONTENTS_SKY, 0],
+    [bsp.CONTENTS_WATER, 1],
+    [bsp.CONTENTS_SLIME, 1],
+    [bsp.CONTENTS_LAVA, 1],
+  ];
+  for (const [contents, intensity] of cases) {
+    assertEqual(
+      snd_dma.S_UnderwaterIntensityForContents(contents),
+      intensity,
+      `contents ${contents}`,
+    );
+  }
+});
+
+Deno.test("underwater intensity ramps at 4 a second, scaled by snd_waterfx", async () => {
+  await withSound((ctx) => {
+    const old = cvar.Cvar_VariableString("snd_waterfx");
+    assertEqual(old, "1", "snd_waterfx default");
+    assertEqual(
+      cvar.Cvar_FindVar("snd_waterfx").archive,
+      true,
+      "snd_waterfx archived",
+    );
+    try {
+      withListener((listener) => {
+        const alpha = ctx.filter.parameters.get("alpha");
+        listener.frametime = 0.1;
+
+        for (const expected of [0.4, 0.8, 1, 1]) {
+          snd_dma.S_SetUnderwaterIntensity(1);
+          assertClose(snd_dma.S_GetUnderwaterIntensity(), expected, "up");
+          assertClose(alpha.value, contextAlpha(expected), "alpha going up");
+        }
+        for (const expected of [0.6, 0.2, 0, 0]) {
+          snd_dma.S_SetUnderwaterIntensity(0);
+          assertClose(snd_dma.S_GetUnderwaterIntensity(), expected, "down");
+        }
+        assertEqual(alpha.value, 1, "dry again");
+
+        listener.frametime = 1;
+        // clamped to 0..2
+        for (const [value, expected] of [["0.5", 0.5], ["5", 2], ["-1", 0]]) {
+          cvar.Cvar_Set("snd_waterfx", value);
+          snd_dma.S_SetUnderwaterIntensity(1);
+          assertClose(
+            snd_dma.S_GetUnderwaterIntensity(),
+            expected,
+            `snd_waterfx ${value}`,
+          );
+        }
+      });
+    } finally {
+      cvar.Cvar_Set("snd_waterfx", old);
+    }
+  });
+});
+
+Deno.test("S_Update filters while the listener's leaf is a liquid", async () => {
+  await withSound(() => {
+    const oldLevel = cvar.Cvar_VariableString("ambient_level");
+    try {
+      withListener((listener) => {
+        const update = () => snd_dma.S_Update(zero, zero, zero, zero);
+
+        leaf.contents = bsp.CONTENTS_WATER;
+        update();
+        assertEqual(snd_dma.S_GetUnderwaterIntensity(), 1, "under water");
+
+        leaf.contents = bsp.CONTENTS_EMPTY;
+        update();
+        assertEqual(snd_dma.S_GetUnderwaterIntensity(), 0, "out of it");
+
+        // the filter doesn't depend on the ambient sounds
+        cvar.Cvar_Set("ambient_level", "0");
+        leaf.contents = bsp.CONTENTS_LAVA;
+        update();
+        assertEqual(snd_dma.S_GetUnderwaterIntensity(), 1, "ambient_level 0");
+
+        listener.worldmodel = null;
+        update();
+        assertEqual(snd_dma.S_GetUnderwaterIntensity(), 0, "no world");
+      });
+    } finally {
+      cvar.Cvar_Set("ambient_level", oldLevel);
+    }
+  });
+});
+
+Deno.test("the client's listener has no world unless connected", () => {
+  const oldState = cls.state;
+  const oldWorld = cl.worldmodel;
+  const world = {};
+  try {
+    cl.worldmodel = world;
+    cls.state = ca_connected;
+    assertEqual(cl_listener.worldmodel, world, "connected");
+    cls.state = ca_disconnected;
+    assertEqual(cl_listener.worldmodel, null, "disconnected");
+  } finally {
+    cls.state = oldState;
+    cl.worldmodel = oldWorld;
+  }
+});
+
+Deno.test("the filter sits between the sound effects and the output", async () => {
+  await withSound((ctx) => {
+    assertEqual(ctx.modules.length, 1, "module loaded");
+    assertEqual(
+      ctx.modules[0].endsWith("/src/core/snd_waterfx_worklet.js"),
+      true,
+      "module URL",
+    );
+    assertEqual(ctx.filter.name, worklet.WATERFX_PROCESSOR_NAME, "processor");
+    const master = ctx.gains[0];
+    assertEqual(master.outputs.length, 1, "one output from masterGain");
+    assertEqual(master.outputs[0], ctx.filter, "into the filter");
+    assertEqual(ctx.filter.outputs[0], ctx.destination, "then out");
+  });
+});
+
+Deno.test("S_UnderwaterFilter is Ironwail's one-pole low-pass", () => {
+  const alpha = 1 / 12;
+  const accum = new Float64Array(2);
+  const input = new Float32Array([1, 1, -0.5, 0.25]);
+  const output = new Float32Array(4);
+
+  let a = 0;
+  worklet.S_UnderwaterFilter(accum, 0, input, output, 4, alpha);
+  for (let i = 0; i < 4; i++) {
+    a += alpha * (input[i] - a);
+    assertEqual(output[i], Math.fround(a), `sample ${i}`);
+  }
+  assertEqual(accum[0], a, "carried over");
+  assertEqual(accum[1], 0, "the other side");
+
+  // nothing playing: the tail rings out
+  worklet.S_UnderwaterFilter(accum, 0, null, output, 4, alpha);
+  assertEqual(output[0], Math.fround(a + alpha * (0 - a)), "tail");
+
+  // zero intensity: untouched, and accum follows the last sample
+  worklet.S_UnderwaterFilter(accum, 0, input, output, 4, 1);
+  for (let i = 0; i < 4; i++) assertEqual(output[i], input[i], "dry");
+  assertEqual(accum[0], 0.25, "accum follows");
+});
