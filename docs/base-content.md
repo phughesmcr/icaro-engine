@@ -3,7 +3,8 @@
 Status (2026-12-03): steps 1 to 7, 9 and 10 are built and step 8 is partly done;
 the rest is design. The maintainer's decisions of 2026-12-02 and 2026-12-03 are
 below; the intro page and the engine pak are designed in
-[intro-design-2026-12.md](intro-design-2026-12.md) (#482).
+[intro-design-2026-12.md](intro-design-2026-12.md) (#482), and the engine pak is
+built (its step 3, **Done (#496)**).
 
 - **Step 1 Done (#438)** (builder and the core files): `tools/base/` writes a
   deterministic pak from `base/` (LibreQuake's palette and licence, `quake.rc`,

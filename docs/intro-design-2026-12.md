@@ -3,12 +3,15 @@
 Design, 2026-12-03, checked at `dev` `36ff57f`. Step 1 (ship the base) is built
 (**Done (#488)**): the built client ships the base pak, and `?base=icaro`
 replays offline instead of stopping with `W_GetLumpinfo: conchars not found`.
-Step 2 (smoke) is built too (**Done (#493)**). The measurements of the first
-visit describe `dev` before this; the later steps aren't built. It follows three
-decisions of the same day (`base-content.md`, "Decisions, 2026-12-03"): a first
-visit starts in Icaro's base and offers LibreQuake, with the intro page much
-improved and nothing off the table; there is an Icaro engine pak below `id1`;
-and the art stays generated for now.
+Step 2 (smoke) is built too (**Done (#493)**), and so is step 3, the engine pak
+(**Done (#496)**): it is built (`tools/base/engine_pak.js`), mounted below every
+game's paks by `COM_AddEnginePak`, and draws the main menu's Continue row; it is
+served in dev, deployed by `client-build` and kept offline by `sw.js`. The
+measurements of the first visit describe `dev` before step 1; the later steps
+aren't built. It follows three decisions of the same day (`base-content.md`,
+"Decisions, 2026-12-03"): a first visit starts in Icaro's base and offers
+LibreQuake, with the intro page much improved and nothing off the table; there
+is an Icaro engine pak below `id1`; and the art stays generated for now.
 
 **Recommendation in short:** make the intro a light HTML launcher in the entry
 chunk, with Icaro's base as the primary **Play** and everything else beside it.
@@ -340,7 +343,7 @@ files.
 | ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----: | ------------------------------------------------------------------------------------------------------------------------------------------------ |
 | 1    | **Ship the base** (base step 9, wider): `client-build`, `build.js`, compression, `sw.js` offline with ranges, AGENTS.md's pak rule, `THIRD_PARTY.md`.                                                                             |    10 | Built client: `?base=icaro` plays; response is compressed; then offline reload plays instead of `conchars not found`. Desktop app `-base icaro`. |
 | 2    | **Smoke** (base step 10): a base-only run, with the offline reload.                                                                                                                                                               |     4 | `deno task smoke`, both renderers, with no LibreQuake present.                                                                                   |
-| 3    | **Engine pak**: builder, `COM_AddEnginePak`, mount, Continue row from the pak, dev server, deploy, `sw.js`, tests for the names, `com_modified` and a missing pak.                                                                |    16 | Continue row drawn on the base, LibreQuake and id1; no new warnings; boots with the pak blocked. Shareware is tested with a synthetic pak.       |
+| 3    | **Engine pak** (**Done (#496)**): builder, `COM_AddEnginePak`, mount, Continue row from the pak, dev server, deploy, `sw.js`, tests for the names, `com_modified` and a missing pak.                                              |    16 | Continue row drawn on the base, LibreQuake and id1; no new warnings; boots with the pak blocked. Shareware is tested with a synthetic pak.       |
 | 4    | **Launcher** (replaces base step 11): the screen, Play on the base, LibreQuake card, the launch table above, `icaro` as a pick, `?launcher=1`, the viewport, docs (`vision.md`, README, `librequake-content.md`, the agent hint). |    14 | Every row of the launch table on desktop and phone, both orientations, keyboard only. Slow phone: button time against 761 ms.                    |
 | 5    | **Fast Play**: fetch the Icaro paks after first paint, honour Save-Data.                                                                                                                                                          |     5 | Slow phone Play to engine up, before and after; no fetch with Save-Data on; no LibreQuake or user data ever fetched.                             |
 | 6    | **Your data and library**: import on the launcher, the stored list, a menu row back to the launcher.                                                                                                                              |    14 | Add a synthetic pak and a mod, start each from the list, return to the launcher from the menu.                                                   |
