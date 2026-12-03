@@ -1,0 +1,247 @@
+# CSQC HUD design (December 2026)
+
+Step 7.9 of [architecture-plan.md](architecture-plan.md), for finding F2 of
+[fidelity-baseline-2026-12.md](fidelity-baseline-2026-12.md). A design note: no
+code has changed. Step 7.10 builds it once the maintainer approves the cut.
+
+Reference: Ironwail at `3fa96fe` (`host.c`, `pr_exec.c`, `pr_edict.c`,
+`pr_cmds.c`, `sbar.c`, `cl_parse.c`, `cl_main.c`, `sv_main.c`, `sv_user.c`).
+Ironwail's CSQC draws the HUD only. Quakespasm-Spiked (`4c0c55f`) and FTEQW do
+far more; QuakeSpasm has none.
+
+## What the two mods need
+
+Both `csprogs.dat` files are progs version 6 with the NetQuake header CRC
+(5927), so they share the server progs' system globals and fields.
+
+|              | Copper                          | Arcane Dimensions                                                                                      |
+| ------------ | ------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Where        | loose file                      | `pak0.pak`, `pak2.pak`                                                                                 |
+| Entry points | `Init`, `DrawHud`, `DrawScores` | those, plus `UpdateView`, `InputEvent`, `ConsoleCommand`, `Parse_Damage`, `Parse_Event`, `Parse_Print` |
+| Custom stats | 32-37                           | 40, 50-58 (some strings)                                                                               |
+| `autocvar_`  | none                            | `autocvar_skill`                                                                                       |
+
+(Entry points are named `CSQC_*`.)
+
+Following static calls from `CSQC_Init`, `CSQC_DrawHud` and `CSQC_DrawScores`
+(calls through function variables are not followed), everything both mods reach
+is in Ironwail's client builtin set except `error` (#10), reached only when an
+array index is out of range. Ironwail leaves it unimplemented, which stops the
+program anyway. AD's other builtins outside that set (#300-304, #339, #354,
+#440) are reached only from entry points Ironwail never calls, or not from a
+client entry point at all.
+
+So Ironwail's set is enough for both HUDs. AD's `UpdateView`, `InputEvent` and
+`Parse_*` stay out, as the plan's "Not planned" says.
+
+## A second progs beside the server's
+
+`src/core/progs_state.ts` already holds the VM in one `qcvm_t`, modelled on
+Ironwail's. Icaro follows Ironwail: two `qcvm_t` objects and a switch.
+
+- `export const qcvm` becomes `export let qcvm`, changed only by `PR_SwitchQCVM`
+  in `progs_state.ts`. Importers see the new object through the live binding.
+  Both objects are built by one function, so they have one shape and the
+  interpreter's loads stay monomorphic. This avoids passing a VM argument
+  through some 300 call sites.
+- Deviation: Ironwail has no active VM outside a switch. Icaro keeps the
+  server's VM active by default, so server code does not change. Every CSQC call
+  is a switch, the call and a switch back in a `finally`, and a `Host_Error`
+  inside it also resets that VM's stack depth.
+- Gate: `server_bench` checksums and times, before and after. If a `let` binding
+  costs measurably, keep `const qcvm` and copy the fields on a switch.
+
+State that is outside `qcvm` today and must move into it, or be reached through
+it:
+
+| Where                    | State                                                                            | Why it must be per VM                                              |
+| ------------------------ | -------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| `pr_exec.ts`             | call stack, depth, local stack                                                   | Ironwail keeps them in `qcvm`                                      |
+| `progs.ts`               | temp-string index, zone lists                                                    | offsets into one VM's string table                                 |
+| `progs.ts`               | `G_VECTOR` views                                                                 | keyed on `pr_globals_float`: every switch would rebuild (allocate) |
+| `pr_edict.ts`            | field, global and function name indexes                                          | keyed on the def tables: every switch would rebuild                |
+| `pr_edict.ts`            | `gefvCache`, `pr_extfields`                                                      | server only                                                        |
+| `pr_cmds.ts`             | `qctoken`                                                                        | tokens from one program must not reach the other                   |
+| `pr_cmds.ts`             | the builtin table                                                                | a second table, `csqc` slots; unlisted numbers stay `PF_Fixme`     |
+| `pr_cmds.ts`             | `sv_customstats`                                                                 | server only: loading `csprogs.dat` must not clear it               |
+| `progs.ts`, `pr_exec.ts` | `server_context.sv.edicts` in `EDICT_NUM`, `PROG_TO_EDICT` and the edict opcodes | each VM has its own edict table                                    |
+
+- Edicts: the HUD set has no `spawn`, so the client VM allocates the world edict
+  only (deviation: Ironwail allocates `max_edicts`). The "assignment to world
+  entity" check stays a server-VM check.
+- Globals and fields: `pr_global_struct` and `entvars` come from the same
+  `progdefs` as the server's. The CSQC globals (`cltime`, `clframetime`,
+  `maxclients`, `intermission`, `intermission_time`, `player_localnum`,
+  `player_localentnum`, `view_angles`, `clientcommandframe`,
+  `servercommandframe`) are found by name once, at load, and the offsets kept.
+- `PR_LoadProgs` splits into the parse, which fills the active VM, and the
+  server-only steps (`pr_effects_mask`, `sv_customstats`, extension fields).
+  Loading `csprogs.dat` is not fatal: a wrong version or CRC, or a malformed
+  file, prints a message and leaves the classic HUD.
+- A run error in CSQC is `Host_Error`, as in Ironwail. `cl_nocsqc 1` is the way
+  out.
+- Console commands (`edicts`, `profile`) keep acting on the server VM.
+
+## Loading
+
+Follows `host.c CL_LoadCSProgs`.
+
+- When: in `CL_SignonReply`, before `prespawn` is sent (`cl_main.ts`).
+  `CSQC_Shutdown` and unloading happen in `CL_ClearState`. Recalculate the
+  refdef after either.
+- Only if `pr_checkextension` is set, `cl_nocsqc` is not, and the client has a
+  renderer. Deviation: the headless host and agents load no client VM, so their
+  state and checksums do not change.
+- File: `csprogs.dat` if it has `CSQC_DrawHud` or `CSQC_DrawScores`, else
+  `progs.dat` if it has `CSQC_DrawHud`. Without `CSQC_DrawHud` the load is
+  abandoned.
+- Then set `maxclients`, `time`, `mapname`, `total_monsters`, `total_secrets`,
+  `deathmatch`, `coop`, `player_localnum` and the world edict's `solid`,
+  `modelindex`, `model`, `mins`, `maxs` and `message`, and call
+  `CSQC_Init(0, "Icaro", version)`.
+- The load is synchronous, so a loose `csprogs.dat` must be in memory by then:
+  preload it with the loose configs at startup.
+
+### A prerequisite: loose `progs.dat`
+
+Icaro does not read a mod's loose `progs.dat`: loose files are in memory only
+once something preloads them (configs, maps, models, demos), nothing preloads
+`progs.dat`, and `COM_FindFile` searches every pak before any loose file. With
+`-game copper` over the data folder, `progs.dat` comes from id1's pak (413116
+bytes) and not Copper's loose one (591990 bytes), and `csprogs.dat` is not
+found. So Icaro runs id's QuakeC under Copper today, and the Copper rows of the
+fidelity baseline's tour should be read with that in mind. The reference
+searches a game directory's paks, then its loose files, then the directory
+below. Copper needs that order for `progs.dat` and `csprogs.dat`.
+
+## What a remote server may make a client load
+
+Nothing new. The code is the player's; only the data is the server's.
+
+- The file name is fixed (`csprogs.dat`, else `progs.dat`) and is read only from
+  the game directories the client itself mounted: the site's own files or the
+  player's stored ones. The server cannot name, send or choose a progs. Contrast
+  the lazy map fetch, where the server names a file under a checked path.
+- FTE's `csprogs` download is not ported, and Ironwail has none.
+- The server chooses when the program starts (signon) and what it reads: stats,
+  player names and scores, map name, `deathmatch`, `coop`.
+
+Because server data flows into the program, its outputs are gated when the
+server is not the player's own (`CL_StuffTextIsLocal()` false, which includes
+demos). On the player's own server they behave as in Ironwail.
+
+| Builtin or feature | Ironwail                      | Icaro, remote server or demo                                                                                 |
+| ------------------ | ----------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `localcmd` #46     | `Cbuf_AddText`                | whole lines through `Cbuf_AddServerText` (`SERVER_OK` only), plus `cmd`, whose text goes only to that server |
+| `cvar_set` #72     | any cvar                      | `SERVER_OK` cvars only, not saved, restored on disconnect, as a stuffed command                              |
+| `registercommand`  | adds a command, never removed | refuses existing names; capped; removed at shutdown (deviation, local too)                                   |
+| `autocvar_`        | creates the cvar if missing   | the same: an existing cvar is only read; a created one is never saved                                        |
+| `break` #6         | crashes on purpose            | prints (deviation, local too)                                                                                |
+| `cvar` #45         | reads any cvar                | the same: a value can leave only through `cmd`, if the player's own program sends it                         |
+
+The `cmd` allowance goes inside the server-text gate in `cmd.ts`, so that a `;`
+cannot carry an unlisted command past it. Tests cover that.
+
+## Custom stats
+
+Both mods' HUDs read stats the server registers with `clientstat`/`addstat`
+(#232). Icaro records them and sends nothing. This also matters before any HUD:
+Copper's server, finding `pr_checkextension` set, sends its screen tints as
+stats instead of stuffing `v_cshift`, so once its own `progs.dat` loads, the
+tints are lost until stats are sent and its HUD draws them.
+
+Port Ironwail's transport as it is, so that its demos on the protocols Icaro
+reads keep working and `PROTOCOL_ICARO` needs no change.
+
+- Server (`SV_CalcStats`, `SV_WriteStats`): only registered stats, from number
+  11 up, only on change, with each client's last values cleared whenever
+  serverinfo is sent. Below 32 an integer goes as `svc_updatestat`; otherwise,
+  and for every stat from 32 up, as stuffed text `//st <n> <value>` or
+  `//sts <n> "<string>"`. Both mods' stats are all from 32 up. With nothing
+  registered the stream is byte-identical. No allocation per frame.
+- Client: `cl.stats` grows to 256, with `cl.statsf` (and strings) beside it,
+  mirrored where Ironwail mirrors them, including `stats[STAT_ITEMS]`.
+- `//st` and `//sts` are data, not commands: `CL_ParseStuffText` parses them
+  itself and they never reach the command buffer, from any server. An index out
+  of range is a `Host_Error`. Other `//` lines behave as today (comments).
+- `agent.ts` hashes the first 32 stats and keeps doing so; bench checksums do
+  not change.
+
+## The first builtin set
+
+Ironwail's whole client table (`pr_cmds.c`):
+
+- Client only: `iscachedpic` 316, `precache_pic` 317, `drawgetimagesize` 318,
+  `drawcharacter` 320, `drawrawstring` 321, `drawpic` 322, `drawfill` 323,
+  `drawsetcliparea` 324, `drawresetcliparea` 325, `drawstring` 326,
+  `stringwidth` 327, `drawsubpic` 328, `getstati` 330, `getstatf` 331,
+  `getstats` 332, `getplayerkeyvalue` 348, `getplayerkeyfloat` (bound by name),
+  `registercommand` 352.
+- Shared with the server: the math, string, cvar, token and `sprintf` builtins
+  Ironwail registers for both VMs. Icaro has them in
+  `src/core/server/pr_cmds.ts`; they move to a module both tables use.
+- Everything else, the world and entity builtins included, is `PF_Fixme`.
+
+`getplayerkeyvalue` takes a negative index as a place in frag order; the client
+VM sorts for itself, since core may not import the game's `sbar.ts`.
+
+## Drawing, and the classic HUD
+
+The CSQC canvas is the screen from its top left, scaled by
+`CLAMP(1, scr_sbarscale, width / 320)`, which is what `Draw_SetCanvasScale`
+already does for the status bar. `drawsetcliparea` has `Draw_SetClipRect`.
+`gl_draw.ts` still needs a scaled pic and sub-pic with colour and alpha, a
+character at any size in a colour, and a colour fill. Tinted copies are cached
+(bounded), never made each frame; a missing pic is remembered, not retried or
+printed each frame. `gfx/name` with no extension is a `gfx.wad` lump, as in
+`DrawQC_CachePic`. AD's `gfx/` holds TGA and PNG files as well as LMPs.
+
+The gates. With no client program loaded, each one does what it does today:
+
+| Where                               | With `CSQC_DrawHud` loaded                                                                                                                                                                                        |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Sbar_Draw` (`sbar.c Sbar_Draw`)    | before the intermission test: `CSQC_DrawHud(virtsize, showscores)`; then `CSQC_DrawScores` if present and no menu is open, else, in deathmatch with scores shown or the player dead, the engine's overlay; return |
+| `Sbar_IntermissionOverlay`          | set `intermission`, `intermission_time`; call `CSQC_DrawScores`                                                                                                                                                   |
+| `Sbar_FinaleOverlay`                | unchanged (not hooked)                                                                                                                                                                                            |
+| `SCR_HudLines` (`gl_screen_hud.ts`) | 0 lines: the view is full height                                                                                                                                                                                  |
+
+All three `drawHud` calls in `gl_screen.ts` (play, loading, quit dialog) reach
+`Sbar_Draw` through `SCR_DrawSbar`, so none needs its own test. The modern HUD
+styles (`hudstyle`) are inside the replaced path. The touch controls ask
+`Sbar_GetFootprint` where the status bar is; with a client program they must not
+assume the classic one.
+
+Before the calls, set `time`, `frametime`, `cltime`, `clframetime`,
+`player_localentnum` and the other CSQC globals, as `Sbar_Draw` does in
+Ironwail.
+
+## The cut of 7.10
+
+Each part is one PR of at most about 20 files, keeps `deno task ci`, `layers`
+and `smoke` green and the bench checksums unchanged. CI has no QuakeC compiler,
+so the "small test progs" is built by a synthetic progs writer in `tests/`, as
+`tools/base/synthetic_bsp.js` does for maps; no `.dat` is committed.
+
+| Part | What                                                                                                                                                                          | Files (about)                                                                                             | Tests                                                                                                                  | Browser check                              |
+| ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| a    | Move the shared builtins out of `core/server/pr_cmds.ts`. Mechanical, no behaviour change; its own PR                                                                         | `pr_cmds.ts`, new `core/pr_builtins.ts`, importers (8)                                                    | existing                                                                                                               | none (smoke)                               |
+| b    | The second VM: `qcvm` switch, per-VM state, split non-fatal loader                                                                                                            | `progs_state`, `progs`, `pr_exec`, `pr_edict`, `pr_cmds`, `pr_builtins`, synthetic writer, tests (10)     | two progs run alternately with separate stacks, strings and indexes; bad header is not fatal; `server_bench`           | none (smoke)                               |
+| c    | Custom stats, server and client                                                                                                                                               | `sv_main`, `pr_cmds`, `server`, `client`, `cl_parse`, `engine_defs`, `quakedef`, tests (10)               | server to client round trip of each type; `//st` never runs a command; bounds; stream unchanged with none registered   | classic HUD on id1 or LibreQuake           |
+| d    | The 2D draw functions                                                                                                                                                         | `gl_draw`, canvas helpers, tests (5)                                                                      | against a recording canvas context; no new canvas on a repeated draw                                                   | classic HUD and menus unchanged            |
+| e    | The HUD: load and shutdown, client builtins, `cl_nocsqc`, the gates, the trust rules                                                                                          | new `core/client/cl_csqc`, `cl_main`, `cmd`, `cvar`, `sbar`, `gl_screen_hud`, input footprint, tests (14) | each gate with and without a test program; each trust row, `;` included; error unloads cleanly; headless loads nothing | test program's HUD; classic HUD without it |
+| f    | **Copper**: loose `progs.dat` and `csprogs.dat` in reference order                                                                                                            | `pak`, `engine_start`, `game_server`, `headless_host`, tests (8)                                          | search order; a loose-file game directory                                                                              | Copper: HUD, scores, keys, tints           |
+| g    | **Arcane Dimensions**: external images in the HUD, `autocvar_`, `SV_ParseClientCommand` (`sv_user.c`; AD's `CSQC_Init` reports itself with `cmd`, and Icaro has no such hook) | `cl_csqc`, `sv_user`, `pr_edict`, `image`, tests (8)                                                      | the hook, `spawn`/`prespawn`/`begin` excluded; a TGA and PNG HUD pic                                                   | AD: HUD, scores, a map with its keys       |
+
+Order: a, b, then c and d in either order, e, f, g. Part f changes which
+`progs.dat` Copper runs, so it must not land before c and e, or Copper loses its
+tints. It is a bug fix of its own, and could be done for `progs.dat` outside
+this step if the maintainer prefers; the same condition applies.
+
+To decide when approving:
+
+1. The `cmd` allowance for a remote server's `localcmd`.
+2. Whether part f belongs here.
+3. `export let qcvm` (above) against passing a VM argument.
+
+Not yet checked, for the parts that need it: what AD's server does on its
+client's `cmd` report, and which of AD's TGA or PNG files its HUD names.
