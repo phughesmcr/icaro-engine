@@ -22,10 +22,14 @@ import { HostGuard_Create } from "./host_guard.ts";
 import { Cvar_RegisterVariable, Cvar_SetTransient } from "../core/cvar.ts";
 import { Con_Printf } from "../core/console.ts";
 import {
+  COM_AddEnginePak,
   COM_AddGameDirectory,
   COM_AddPakSequence,
+  COM_ENGINE_PAK_URL,
+  COM_FindFile,
   COM_SetLooseFileBasePaths,
 } from "../core/pak.ts";
+import { M_CONTINUE_PIC, M_SetContinuePic } from "../games/quake/menu.ts";
 import { Cbuf_AddText } from "../core/cmd.ts";
 import { NET_LobbyJoinURL, NET_LobbyServer } from "../core/net_main.ts";
 import { NET_RegisterBrowserTransports } from "./net_browser.ts";
@@ -115,6 +119,26 @@ function WebMCP_Frame() {
     Con_Printf("WebMCP: this browser has no document.modelContext\n");
   } else {
     Con_Printf("WebMCP: %d agent tools registered\n", result.registered);
+  }
+}
+
+/**
+ * Decodes the engine pak's Continue picture for the main menu. Without it the
+ * menu draws the row as text.
+ */
+async function Engine_LoadContinuePic() {
+  const file = COM_FindFile(M_CONTINUE_PIC);
+  // COM_AddEnginePak has already warned about a pak that didn't load
+  if (file === null) return;
+  const url = URL.createObjectURL(
+    new Blob([file.data], { type: "image/png" }),
+  );
+  try {
+    M_SetContinuePic(await Draw_CachePicFromPNG(M_CONTINUE_PIC, url));
+  } catch {
+    Sys_Printf("Warning: Could not decode %s\n", M_CONTINUE_PIC);
+  } finally {
+    URL.revokeObjectURL(url);
   }
 }
 
@@ -214,6 +238,9 @@ export async function Engine_Start(
   // no pak of id's (see src/userdata.ts)
   await UD_MountPaks();
   Perf_Mark("paks-start");
+
+  // Icaro's own files, below every game's (a missing one only warns)
+  await COM_AddEnginePak(COM_ENGINE_PAK_URL);
 
   // Load id1's pak0.pak, then pak1.pak (registered) and so on if present.
   // LibreQuake (?base=librequake) has no paks, only loose files.
@@ -322,13 +349,7 @@ export async function Engine_Start(
     loadingOverlay.remove();
   }
 
-  // Preload custom menu images
-  try {
-    await Draw_CachePicFromPNG("gfx/mainmenu_ext.lmp", "static/mainmenu.png");
-    Sys_Printf("Loaded custom menu images\n");
-  } catch {
-    Sys_Printf("Warning: Could not load custom menu images\n");
-  }
+  await Engine_LoadContinuePic();
 
   // Check URL parameters for auto-join
   const roomId = urlParams.get("room");

@@ -246,6 +246,82 @@ export function COM_AddGameDirectory(
   return COM_AddPakSequence(dir + "/pak0.pak", onProgress);
 }
 
+/** Where the app keeps Icaro's engine pak (tools/base/engine_pak.js) */
+export const COM_ENGINE_PAK_URL = "static/icaro/engine.pak";
+
+// Why bytes can't be mounted as a pak, or null. COM_LoadPackFile and
+// COM_LoadPackDirectory stop the game on some of these and trust the rest.
+function COM_PackProblem(bytes: Uint8Array): string | null {
+  if (!isPack(bytes)) return "not a packfile";
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const dirofs = view.getInt32(4, true);
+  const dirlen = view.getInt32(8, true);
+  if (
+    dirofs < 12 || dirlen < 0 || dirlen % 64 !== 0 ||
+    dirofs + dirlen > bytes.byteLength
+  ) {
+    return "a bad directory";
+  }
+  if (dirlen / 64 > MAX_FILES_IN_PACK) return "too many files";
+  for (let entry = dirofs; entry < dirofs + dirlen; entry += 64) {
+    const filepos = view.getInt32(entry + 56, true);
+    const filelen = view.getInt32(entry + 60, true);
+    if (filepos < 0 || filelen < 0 || filepos + filelen > bytes.byteLength) {
+      return "a file outside the pak";
+    }
+  }
+  return null;
+}
+
+/**
+ * Ironwail common.c COM_AddEnginePak and QuakeSpasm's quakespasm.pak
+ * (common.c COM_AddGameDirectory): mounts the engine's own pak, whose files
+ * every game gets, leaving com_modified as it was.
+ *
+ * Deviations: it goes below every game directory, id1 included, where both put
+ * theirs just above id1's pak0.pak (every name in Icaro's is under icaro/, so
+ * the place costs nothing); it is no game directory, and its path_id is 0, so
+ * id1's stays 1 (host.ts BASE_PATH_ID); and the exemption belongs to the url
+ * the app passes, not to anything the pak holds.
+ *
+ * A missing or bad engine pak is a console warning, never a Sys_Error: returns
+ * whether it was mounted.
+ */
+export async function COM_AddEnginePak(url: string): Promise<boolean> {
+  try {
+    // whole, without Range requests: it is small (under 256 KiB)
+    let bytes: Uint8Array;
+    if (typeof Deno !== "undefined" && !/^https?:/.test(url)) {
+      bytes = await Deno.readFile(url);
+    } else {
+      const response = await fetch(url);
+      if (!response.ok) throw new Error("HTTP " + response.status);
+      bytes = new Uint8Array(await response.arrayBuffer());
+    }
+
+    const problem = COM_PackProblem(bytes);
+    if (problem !== null) throw new Error(problem);
+
+    const modified = com_args_state.com_modified;
+    try {
+      const pack = COM_LoadPackFile("engine.pak", bytes.slice().buffer);
+      if (pack === null) return false;
+      // last: below everything, whatever was added before
+      com_searchpaths.push({ pack: pack, path: url, path_id: 0 });
+    } finally {
+      com_args_state.com_modified = modified;
+    }
+    return true;
+  } catch (e) {
+    Con_Printf(
+      "Warning: Icaro's engine pak (%s) did not load: %s\n",
+      url,
+      COM_ErrorMessage(e),
+    );
+    return false;
+  }
+}
+
 /**
  * Adds a loaded pack to the search path. Paks of one game directory share a
  * path_id (COM_AddPakSequence passes it); a pack added on its own gets a new one.

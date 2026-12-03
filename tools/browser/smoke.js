@@ -31,6 +31,7 @@ import {
   waitFrames,
 } from "./lib.js";
 import { BASE_PAK_PATH } from "../base/build.js";
+import { ENGINE_PAK_PATH } from "../base/engine_pak.js";
 
 const OUT = ROOT + "tools/browser/out/";
 // software rendering (CI) draws a smaller window in reasonable time
@@ -156,6 +157,9 @@ function statusBar(page) {
   });
 }
 
+/** Icaro's own paks, as the site serves them */
+const ICARO_PAKS = ["static/" + BASE_PAK_PATH, "static/" + ENGINE_PAK_PATH];
+
 /** The first visit to Icaro's base, and play in it. */
 async function playBase(page, problems, renderer) {
   await baseStep(`${renderer}: base boot`, problems, page, async () => {
@@ -216,12 +220,15 @@ async function playBase(page, problems, renderer) {
     }
   });
 
-  // The worker stores the pak as the page loads it
-  await baseStep(`${renderer}: base pak cached`, problems, page, async () => {
+  // The worker stores each of Icaro's paks as the page loads it
+  await baseStep(`${renderer}: base paks cached`, problems, page, async () => {
     await page.waitForFunction(
-      async (path) =>
-        await (await caches.open("icaro-base-v1")).match(path) !== undefined,
-      "static/" + BASE_PAK_PATH,
+      async (paths) => {
+        const cache = await caches.open("icaro-base-v1");
+        const found = await Promise.all(paths.map((p) => cache.match(p)));
+        return found.every((response) => response !== undefined);
+      },
+      ICARO_PAKS,
       { timeout: 30_000, polling: 100 },
     );
   });
@@ -234,12 +241,10 @@ async function replayOffline(page, problems, renderer) {
     problems,
     page,
     async () => {
-      let pakFromWorker = false;
+      const fromWorker = new Set();
       page.on("response", (response) => {
-        if (
-          new URL(response.url()).pathname === "/static/" + BASE_PAK_PATH &&
-          response.ok()
-        ) pakFromWorker = response.fromServiceWorker();
+        const path = new URL(response.url()).pathname.slice(1);
+        if (response.ok() && response.fromServiceWorker()) fromWorker.add(path);
       });
       await page.reload();
       await waitForEngine(page);
@@ -248,8 +253,10 @@ async function replayOffline(page, problems, renderer) {
       await page.keyboard.press("KeyN");
       await consoleCommand(page, "map start", { closes: true });
       await waitForMap(page, "start", 60_000);
-      if (pakFromWorker === false) {
-        problems.push("the base pak didn't come from the service worker");
+      for (const path of ICARO_PAKS) {
+        if (fromWorker.has(path) === false) {
+          problems.push(`${path} didn't come from the service worker`);
+        }
       }
     },
   );

@@ -13,15 +13,20 @@
 // run while a client file has uncommitted changes, so dist/ is what HEAD holds;
 // --allow-dirty overrides that.
 //
-// One pak goes in: Icaro's own base (docs/base-content.md), which the build
-// makes from the tracked files of base/ and writes to CLIENT_BASE_PAK. It is
-// never copied from the repository or the data folder.
+// Two paks go in, both Icaro's own: its base (docs/base-content.md) and its
+// engine pak (docs/intro-design-2026-12.md), which the build makes from the
+// tracked files of base/ and writes to CLIENT_BASE_PAK and CLIENT_ENGINE_PAK.
+// Neither is ever copied from the repository or the data folder.
 
 import {
   Base_Build,
   BASE_PAK_PATH,
   Base_Progs,
 } from "../../tools/base/build.js";
+import {
+  ENGINE_PAK_PATH,
+  EnginePak_Build,
+} from "../../tools/base/engine_pak.js";
 
 /** Files at the repository root that the page loads. */
 export const CLIENT_FILES = [
@@ -38,14 +43,16 @@ export const CLIENT_DIRS = ["src/", "static/"];
 /** The engine's entry point. */
 export const CLIENT_BUNDLE = "main.js";
 
-/** The only .pak dist/ may hold, built here from base/, never copied. */
+/** The .paks dist/ may hold, built here from base/, never copied. */
 export const CLIENT_BASE_PAK = "static/" + BASE_PAK_PATH;
+export const CLIENT_ENGINE_PAK = "static/" + ENGINE_PAK_PATH;
+export const CLIENT_PAKS = [CLIENT_BASE_PAK, CLIENT_ENGINE_PAK];
 
-/** What the base pak is built from: its sources and its builder. */
+/** What the paks are built from: their sources and their builders. */
 export const CLIENT_PAK_DIRS = ["base/", "tools/base/"];
 
 /**
- * The Content-Type _headers gives the base pak. Cloudflare compresses a
+ * The Content-Type _headers gives the paks. Cloudflare compresses a
  * response only when its type is on a fixed list, which has no
  * application/octet-stream; this is the list's type for opaque binary data.
  * The engine reads the bytes and ignores the type.
@@ -131,7 +138,7 @@ export function Client_SelectFiles(tracked) {
 
 /**
  * Paths found in dist/ that shouldn't be there: denied, or not among the
- * selected files. CLIENT_BASE_PAK, by that exact path, is the one exception to
+ * selected files. CLIENT_PAKS, by those exact paths, are the only exceptions to
  * the deny check. A count mismatch with no stray means a selected file is
  * missing, which the caller reports.
  */
@@ -139,16 +146,13 @@ export function Client_CheckDist(landed, files) {
   const selected = new Set(files);
   return landed.filter((path) =>
     selected.has(path) === false ||
-    (path !== CLIENT_BASE_PAK && Client_DenyReason(path) !== null)
+    (CLIENT_PAKS.includes(path) === false && Client_DenyReason(path) !== null)
   );
 }
 
-/**
- * The base pak's bytes, built from the tracked files under base/ (so a stray
- * file in a checkout can't get in) with the committed progs.dat. read(path)
- * resolves to a repository file's bytes.
- */
-export async function Client_BasePak(tracked, read) {
+// The tracked files under base/, as tools/base/sources.js Base_ReadSources
+// returns them (so a stray file in a checkout can't get in)
+async function baseSources(tracked, read) {
   const sources = new Map();
   for (const path of tracked) {
     if (path.startsWith("base/") === false) continue;
@@ -157,7 +161,21 @@ export async function Client_BasePak(tracked, read) {
     if (name.split("/").some((part) => part.startsWith("."))) continue;
     sources.set(name, await read(path));
   }
+  return sources;
+}
+
+/**
+ * The base pak's bytes, built from the tracked files under base/ with the
+ * committed progs.dat. read(path) resolves to a repository file's bytes.
+ */
+export async function Client_BasePak(tracked, read) {
+  const sources = await baseSources(tracked, read);
   return Base_Build(sources, Base_Progs(sources));
+}
+
+/** The engine pak's bytes, built from the same tracked files. */
+export async function Client_EnginePak(tracked, read) {
+  return EnginePak_Build(await baseSources(tracked, read));
 }
 
 /**
@@ -322,7 +340,7 @@ export async function Client_ScriptHash(text) {
  * Content-Security-Policy whose script-src hashes any inline script in
  * indexHtml — none in the Vite production output), immutable caching for
  * content-hashed Vite bundles under /assets/*, and a compressible
- * Content-Type for the base pak (CLIENT_PAK_TYPE).
+ * Content-Type for the paks (CLIENT_PAK_TYPE).
  */
 export async function Client_Headers(indexHtml) {
   const hashes = [];
@@ -359,9 +377,11 @@ export async function Client_Headers(indexHtml) {
     "/assets/*",
     "  Cache-Control: public, max-age=31536000, immutable",
     "",
-    "/" + CLIENT_BASE_PAK,
-    "  Content-Type: " + CLIENT_PAK_TYPE,
-    "",
+    ...CLIENT_PAKS.flatMap((path) => [
+      "/" + path,
+      "  Content-Type: " + CLIENT_PAK_TYPE,
+      "",
+    ]),
   ].join("\n");
 }
 
@@ -501,13 +521,19 @@ async function main() {
   }
 
   // after Vite, which empties dist/
-  const pak = await Client_BasePak(
-    tracked,
-    (path) => Deno.readFile(new URL(path, root)),
-  );
-  const pakURL = new URL(CLIENT_BASE_PAK, dist);
-  await Deno.mkdir(new URL(".", pakURL), { recursive: true });
-  await Deno.writeFile(pakURL, pak);
+  const read = (path) => Deno.readFile(new URL(path, root));
+  const pak = await Client_BasePak(tracked, read);
+  const enginePak = await Client_EnginePak(tracked, read);
+  for (
+    const [path, bytes] of [
+      [CLIENT_BASE_PAK, pak],
+      [CLIENT_ENGINE_PAK, enginePak],
+    ]
+  ) {
+    const url = new URL(path, dist);
+    await Deno.mkdir(new URL(".", url), { recursive: true });
+    await Deno.writeFile(url, bytes);
+  }
 
   const page = await Deno.readTextFile(new URL("index.html", dist));
   if (/<script\s+type="importmap"/i.test(page)) {
@@ -564,7 +590,7 @@ async function main() {
     ...copies,
     ...viteFiles,
     CLIENT_HEADERS_FILE,
-    CLIENT_BASE_PAK,
+    ...CLIENT_PAKS,
   ];
   const landed = (await listDist(dist, "", [])).sort();
   const strays = Client_CheckDist(landed, expected);
@@ -580,7 +606,8 @@ async function main() {
     "client-build: " + landed.length + " files, " +
       (bytes / (1024 * 1024)).toFixed(1) +
       " MiB in cloudflare/client/dist/ (build " + buildId + "), " +
-      CLIENT_BASE_PAK + " " + pak.byteLength + " bytes",
+      CLIENT_BASE_PAK + " " + pak.byteLength + " bytes, " +
+      CLIENT_ENGINE_PAK + " " + enginePak.byteLength + " bytes",
   );
 }
 

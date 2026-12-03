@@ -203,9 +203,12 @@ Deno.test("sw: routes each kind of request", () => {
   const range = { headers: { Range: "bytes=0-11" } };
 
   const cases = [
-    // Icaro's base pak is the one pak the worker keeps
-    [SCOPE + "static/icaro/id1/pak0.pak", range, "basepak"],
-    [SCOPE + "static/icaro/id1/pak0.pak", undefined, "basepak"],
+    // Icaro's two paks are the only ones the worker keeps
+    [SCOPE + "static/icaro/id1/pak0.pak", range, "icaropak"],
+    [SCOPE + "static/icaro/id1/pak0.pak", undefined, "icaropak"],
+    [SCOPE + "static/icaro/engine.pak", undefined, "icaropak"],
+    [SCOPE + "static/engine.pak", undefined, "passthrough"],
+    [ORIGIN + "/static/icaro/engine.pak", undefined, "passthrough"],
     [SCOPE + "static/icaro/id1/pak1.pak", undefined, "passthrough"],
     [SCOPE + "static/icaro/pak0.pak", undefined, "passthrough"],
     [SCOPE + "static/icaro/id1/PAK0.PAK", undefined, "passthrough"],
@@ -510,6 +513,31 @@ Deno.test("sw: cache-urls stores a base pak loaded before the worker", async () 
   });
   const cache = await w.caches.open(w.self.SW_BASE_CACHE_NAME);
   if (!cache.entries.has(BASE_URL)) fail("base pak not cached");
+});
+
+Deno.test("sw: the engine pak is kept beside the base pak, each by its own path", async () => {
+  const engineURL = SCOPE + "static/icaro/engine.pak";
+  const w = loadWorker({
+    ...BASE_FILES,
+    "/game/static/icaro/engine.pak": "PACK-icaro-engine",
+  });
+  // one asked for by the page, one loaded before the worker
+  await (await w.fetch(new Request(engineURL))).text();
+  await w.lifecycle("message", {
+    data: { type: "cache-urls", urls: [BASE_URL] },
+  });
+  await w.settle();
+  w.net.online = false;
+  await expectResponse(
+    await w.fetch(new Request(engineURL)),
+    200,
+    "PACK-icaro-engine",
+  );
+  await expectResponse(
+    await w.fetch(new Request(BASE_URL)),
+    200,
+    "PACK-icaro-base",
+  );
 });
 
 Deno.test("sw: activate drops older icaro caches only", async () => {

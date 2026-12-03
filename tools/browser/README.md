@@ -53,7 +53,7 @@ For each backend, in a browser context of its own with the service worker on:
 4. **Menu:** Escape to the main menu and back.
 5. **HUD:** `give h 50` must change the pixels at the bottom of the screen,
    which don't change by themselves.
-6. The worker has stored the base pak.
+6. The worker has stored the base pak and the engine pak.
 
 Then the server is stopped, and each backend's page is **reloaded offline**: it
 answers "no" to "Continue your last game?", and `map start` must play with the

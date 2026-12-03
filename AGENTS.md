@@ -49,8 +49,12 @@ QuakeWorld-style client prediction.
   `src/core/pak.ts` exempts the built pak from `com_modified` by the marker file
   `icaro-base.txt` in it (`BASE_PAK_MARKER`, checked against
   `tools/base/build.js` by `tests/base_build_test.js`); the pak's hash is not
-  pinned. The art is generated: `base/fonts/small.glyphs` holds Icaro's own 8x8
-  glyphs as `#`/`.` text bitmaps (`tools/base/glyphs.js`), and
+  pinned. `tools/base/engine_pak.js` builds Icaro's other pak, the engine pak
+  (`icaro/engine.pak`, from `base/engine/`; today the main menu's Continue row,
+  a text bitmap), which the client mounts below every game's paks
+  (`COM_AddEnginePak`; `docs/intro-design-2026-12.md`). Its names are all under
+  `icaro/`. The art is generated: `base/fonts/small.glyphs` holds Icaro's own
+  8x8 glyphs as `#`/`.` text bitmaps (`tools/base/glyphs.js`), and
   `tools/base/gfx.js` builds `gfx.wad` (with the HUD lumps) and the loose
   `gfx/*.lmp` pics (conback, menus, screens, help pages) from them. The maps are
   JSON descriptions in `base/maps/` that `tools/base/room.js` builds into closed
@@ -92,8 +96,9 @@ QuakeWorld-style client prediction.
 - `deno task fetch-data`: downloads pinned LibreQuake release (SHA-256 checked)
   into `<data folder>/librequake/` (see "Game data").
 - `deno task base-build`: builds Icaro's own base pak from `base/` into
-  `<data folder>/icaro/id1/pak0.pak` (no network, no compiler; prints its size).
-  It packs the committed `base/qc/progs.dat`.
+  `<data folder>/icaro/id1/pak0.pak`, and its engine pak into
+  `<data folder>/icaro/engine.pak` (no network, no compiler; prints their
+  sizes). The base pak packs the committed `base/qc/progs.dat`.
 - `deno task base-qc`: recompiles `base/qc/` into the committed `progs.dat` and
   `progs.sha256`, with `$FTEQCC`, else `<data folder>/fteqcc`, and fails with a
   message when there is neither. Run it after any QuakeC change. It is the only
@@ -114,7 +119,8 @@ QuakeWorld-style client prediction.
   own `node_modules`. Game data needs no setup: every worktree reads the shared
   data folder. Does nothing in the main checkout.
 - `deno task client-build`: builds gitignored `cloudflare/client/dist/`, with
-  Icaro's base pak built from `base/` at `static/icaro/id1/pak0.pak`.
+  Icaro's base pak built from `base/` at `static/icaro/id1/pak0.pak` and its
+  engine pak at `static/icaro/engine.pak`.
 - `deno task agent-mcp`: stdio MCP server over `server/headless_host.js`.
 - `deno task image-check`: Docker image allowlist/smoke check (CI,
   `runtime.yml`). Keep Deno version pinned identically in `.tool-versions` and
@@ -193,10 +199,11 @@ QuakeWorld-style client prediction.
   don't change). `vite.config.ts` (`icaroGameDataPlugin`, dev and preview
   servers only) answers them from the data folder with Range support:
   `pak<N>.pak` and loose files from `id1/`, `<game>/...` from `<game>/`. Repo
-  assets in `static/` (icons, splash, vendor) are served as before. The one
-  exception is `/static/icaro/id1/pak0.pak`, which the dev server builds from
-  `base/` in memory (rebuilt when `base/` changes, with the committed
-  `progs.dat`); the preview server serves the data folder's copy.
+  assets in `static/` (icons, splash, vendor) are served as before. The two
+  exceptions are `/static/icaro/id1/pak0.pak` and `/static/icaro/engine.pak`,
+  which the dev server builds from `base/` in memory (rebuilt when `base/`
+  changes, with the committed `progs.dat`); the preview server serves the data
+  folder's copies, or `dist/`'s.
 - LibreQuake is the default content (fetched via `deno task fetch-data` for
   tests/servers, downloaded behind `src/intro.ts` on first browser run).
 - Icaro's own base pak is built from the sources in `base/` (its name `icaro` is
@@ -207,9 +214,10 @@ QuakeWorld-style client prediction.
   has no pop.lmp to ship. Any pak without the marker is still checked as id
   does. `base/gfx/palette.lmp` is a binary file copied from LibreQuake (BSD
   3-clause, `THIRD_PARTY.md`).
-- Never commit a `.pak`; never deploy one, except Icaro's base pak built by
-  `deno task base-build` from `base/` (`client-build` runs the same code and
-  `cloudflare/client/build.js` allows exactly that path). Never commit or
+- Never commit a `.pak`; never deploy one, except Icaro's base pak and engine
+  pak built by `deno task base-build` from `base/` (`client-build` runs the same
+  code and `cloudflare/client/build.js` allows exactly those two paths:
+  `static/icaro/id1/pak0.pak` and `static/icaro/engine.pak`). Never commit or
   publicly deploy id/commercial data (`pak0.pak`, `pak1.pak`, `hipnotic`,
   `rogue`, `rerelease`, `id1`, `mg1`, `mg3`, `dopa`, `ctf`) or `static/music/`.
   CI fails if any `.pak` is tracked. `.gitignore` keeps the `static/<game>`
