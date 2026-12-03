@@ -1,9 +1,11 @@
 /// <reference lib="dom" />
 // Ported from: WinQuake/gl_draw.c -- GL 2D drawing functions
 // In browser port: uses a canvas 2D overlay context for HUD/menu/console drawing
+// The CSQC drawing functions follow Ironwail (3fa96fe) Quake/gl_draw.c and the
+// drawing builtins of Quake/pr_cmds.c
 
 import { Con_Printf } from "./console.ts";
-import { W_GetLumpName } from "./wad.ts";
+import { TYP_QPIC, W_FindLumpinfo, W_GetLumpName } from "./wad.ts";
 import {
   d_8to24table as vid_d_8to24table,
   VID_GetPixelRatio,
@@ -11,6 +13,14 @@ import {
 } from "../platform/vid_state.ts";
 import { COM_FindFile } from "./pak.ts";
 import { Canvas2D_DrawRestorable } from "./canvas2d.ts";
+import {
+  DrawTint_Byte,
+  DrawTint_Clear,
+  DrawTint_Get,
+  DrawTint_Invalidate,
+  DrawTint_Pack,
+  DrawTint_Style,
+} from "./draw_tint.ts";
 import { Cmd_AddCommand, Cmd_Argc, Cmd_Argv } from "./cmd.ts";
 import { GLQUAKE_VERSION, VERSION } from "./engine_defs.ts";
 import {
@@ -37,7 +47,9 @@ export interface qpic_t {
 }
 
 // Cached pics
-const cachepics: Record<string, qpic_t> = {}; // name -> { width, height, canvas }
+// name -> { width, height, canvas }. No prototype: CSQC names the pics, and
+// "constructor" must not find Object's
+const cachepics: Record<string, qpic_t> = Object.create(null);
 
 // 2D overlay canvas
 let overlayCanvas: HTMLCanvasElement | null = null;
@@ -175,6 +187,10 @@ export function Draw_GetCanvasScale(value: number) {
  * (sbar.ts, console.ts) needs no changes.
  */
 export function Draw_SetCanvasScale(value: number) {
+  // a clip rectangle ends with its canvas: restoring it later would bring that
+  // canvas's transform back too
+  Draw_ResetClipping();
+
   _canvasScale = value > 0 ? Draw_GetCanvasScale(value) : 0;
   _calculateUIScale();
 
@@ -577,6 +593,10 @@ VID_SetOverlayCanvasGetter(Draw_GetOverlayCanvas);
  * Applies UI scaling transform so all drawing happens in virtual coordinates.
  */
 export function Draw_BeginFrame() {
+  // a clip rectangle left set (a CSQC program's drawsetcliparea) would clip the
+  // clear below
+  Draw_ResetClipping();
+
   if (overlayCtx) {
     // Reset transform and clear
     overlayCtx.setTransform(1, 0, 0, 1, 0, 0);
@@ -847,8 +867,9 @@ function _putPixels(canvas: HTMLCanvasElement, imageData: ImageData) {
   Canvas2D_DrawRestorable<CanvasRenderingContext2D>(canvas, function (ctx) {
     ctx.putImageData(imageData, 0, 0);
     // a pattern copies its source, so one made while a canvas was blank
-    // would stay blank
+    // would stay blank; so would a tinted copy
     _tile_pattern = null;
+    DrawTint_Invalidate();
   });
 }
 
@@ -968,6 +989,306 @@ export function Draw_ResetClipping() {
   _clipping = false;
 }
 
+// CSQC drawing -- Ironwail
+//
+// What the client's drawing builtins call. Positions and sizes are in the
+// current canvas's virtual pixels (Draw_SetCanvasScale). Colours are three
+// floats of 0..1 and alpha one, rounded to bytes as GL_SetCanvasColor does.
+// Ironwail ignores the builtins' drawflag, and so do these. The classic HUD and
+// menus keep their own functions above.
+
+/**
+ * Draws a source rectangle of a canvas into (x, y, w, h), multiplied by rgb
+ * (null is white) and alpha.
+ */
+function _drawTinted(
+  ctx: CanvasRenderingContext2D,
+  source: HTMLCanvasElement,
+  sx: number,
+  sy: number,
+  sw: number,
+  sh: number,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  alpha: number,
+) {
+  const oldAlpha = ctx.globalAlpha;
+  ctx.globalAlpha = DrawTint_Byte(alpha) / 255;
+  ctx.drawImage(source, sx, sy, sw, sh, x, y, w, h);
+  ctx.globalAlpha = oldAlpha;
+}
+
+/**
+ * Ironwail gl_draw.c Draw_SubPic (the port's Draw_SubPic is the main menu's):
+ * the part of the pic at (s1, t1) of size (sw, th), all in fractions of the
+ * pic, scaled to (x, y, w, h). drawpic is the whole pic: 0, 0, 1, 1.
+ *
+ * Deviations: GL clamps to the edge texels outside 0..1, where a canvas draws
+ * nothing; and a negative size does not mirror the picture.
+ */
+export function Draw_SubPicScaled(
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  pic: qpic_t | null,
+  s1: number,
+  t1: number,
+  sw: number,
+  th: number,
+  rgb: ArrayLike<number> | null,
+  alpha: number,
+) {
+  if (overlayCtx === null || pic === null || pic.canvas === null) return;
+  if (!(alpha > 0)) return;
+
+  const source = rgb === null ?
+    pic.canvas :
+    DrawTint_Get(pic.canvas, DrawTint_Pack(rgb));
+
+  _drawTinted(
+    overlayCtx,
+    source,
+    s1 * pic.canvas.width,
+    t1 * pic.canvas.height,
+    sw * pic.canvas.width,
+    th * pic.canvas.height,
+    x,
+    y,
+    w,
+    h,
+    alpha,
+  );
+}
+
+/**
+ * Ironwail gl_draw.c Draw_CharacterEx's quad, from the charset or a tinted copy
+ * of it. A space, plain (32) or alternate (160), draws nothing.
+ */
+function _drawGlyph(
+  ctx: CanvasRenderingContext2D,
+  chars: HTMLCanvasElement,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  num: number,
+  alpha: number,
+) {
+  num &= 255;
+  if ((num & 0x7f) === 32) return;
+
+  // the 16x16 grid of 8x8 characters
+  const sx = (num & 15) * 8;
+  const sy = (num >> 4) * 8;
+  _drawTinted(ctx, chars, sx, sy, 8, 8, x, y, w, h, alpha);
+}
+
+/** drawcharacter: a character at any size in a colour */
+export function Draw_CharacterEx(
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  num: number,
+  rgb: ArrayLike<number>,
+  alpha: number,
+) {
+  if (overlayCtx === null || char_canvas === null) return;
+  if (!(alpha > 0) || y <= -h) return; // y: totally off screen
+
+  const chars = DrawTint_Get(char_canvas, DrawTint_Pack(rgb));
+  _drawGlyph(overlayCtx, chars, x, y, w, h, num, alpha);
+}
+
+/** str from its index start, each character ORed with mask, w apart */
+function _drawStringFrom(
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  str: string,
+  start: number,
+  mask: number,
+  rgb: ArrayLike<number>,
+  alpha: number,
+) {
+  if (overlayCtx === null || char_canvas === null) return;
+  if (!(alpha > 0) || y <= -h) return;
+
+  const chars = DrawTint_Get(char_canvas, DrawTint_Pack(rgb));
+  for (let i = start; i < str.length; i++) {
+    _drawGlyph(overlayCtx, chars, x, y, w, h, str.charCodeAt(i) | mask, alpha);
+    x += w;
+  }
+}
+
+/** drawrawstring (pr_cmds.c PF_cl_drawrawstring): every byte as it is */
+export function Draw_RawStringEx(
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  str: string,
+  rgb: ArrayLike<number>,
+  alpha: number,
+) {
+  _drawStringFrom(x, y, w, h, str, 0, 0, rgb, alpha);
+}
+
+/** The length of the \1 or \2 prefix that asks for the alternate characters */
+function _markupPrefix(str: string): number {
+  const c = str.charCodeAt(0); // NaN when empty
+  return c === 1 || c === 2 ? 1 : 0;
+}
+
+/**
+ * drawstring (pr_cmds.c PF_cl_drawstring, PR_Markup_Parse): a leading \1 or \2
+ * draws the rest in the alternate (gold) characters. Ironwail compiles the ^
+ * codes of FTE's markup out, so they are drawn as written.
+ */
+export function Draw_MarkupStringEx(
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  str: string,
+  rgb: ArrayLike<number>,
+  alpha: number,
+) {
+  const start = _markupPrefix(str);
+  _drawStringFrom(x, y, w, h, str, start, start * 128, rgb, alpha);
+}
+
+/**
+ * stringwidth (pr_cmds.c PF_cl_stringwidth): charWidth for each character;
+ * usecolours leaves out drawstring's prefix.
+ */
+export function Draw_GetStringWidth(
+  str: string,
+  usecolours: boolean,
+  charWidth: number,
+): number {
+  return charWidth * (str.length - (usecolours ? _markupPrefix(str) : 0));
+}
+
+/** drawfill (gl_draw.c Draw_FillEx): a box in a colour */
+export function Draw_FillEx(
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  rgb: ArrayLike<number>,
+  alpha: number,
+) {
+  if (overlayCtx === null || !(alpha > 0)) return;
+
+  const oldAlpha = overlayCtx.globalAlpha;
+  overlayCtx.globalAlpha = DrawTint_Byte(alpha) / 255;
+  overlayCtx.fillStyle = DrawTint_Style(DrawTint_Pack(rgb));
+  overlayCtx.fillRect(x, y, w, h);
+  overlayCtx.globalAlpha = oldAlpha;
+}
+
+// pr_cmds.c PICFLAG_*
+export const PICFLAG_AUTO = 0;
+export const PICFLAG_WAD = 1; // name matches that of a wad lump
+export const PICFLAG_WRAP = 4; // accepted; the port does not wrap
+export const PICFLAG_MIPMAP = 8; // accepted; the port has no mipmaps
+export const PICFLAG_BLOCK = 512; // loading is synchronous: for the caller
+export const PICFLAG_NOLOAD = 0x80000000;
+
+const MAX_QPATH = 64; // quakedef.h
+/** The most names remembered; past it, a new name draws nothing */
+const MAX_QC_PICS = 1024;
+
+interface qcpic_t {
+  pic: qpic_t | null;
+  /** the lookup that missed was PICFLAG_WAD's */
+  wad: boolean;
+}
+
+// pr_cmds.c qcpics
+const _qcpics = new Map<string, qcpic_t>();
+
+/** Whether the bytes hold a whole qpic: int32 width, height, then pixels */
+function _isQPic(data: Uint8Array, offset: number, size: number): boolean {
+  if (size < 8 || offset + size > data.byteLength) return false;
+
+  const view = new DataView(data.buffer, data.byteOffset + offset, 8);
+  const width = view.getInt32(0, true);
+  const height = view.getInt32(4, true);
+  return width > 0 && height > 0 && 8 + width * height <= size;
+}
+
+/** pr_cmds.c DrawQC_CachePic's loading: a gfx.wad lump, or a .lmp */
+function _loadQCPic(name: string, wad: boolean): qpic_t | null {
+  const gfx = name.startsWith("gfx/");
+
+  // "gfx/name" with no extension is a wad lump (DarkPlaces' quirk)
+  if (wad || (gfx && !name.includes(".", 4))) {
+    const lumpname = gfx ? name.slice(4) : name;
+    const info = W_FindLumpinfo(lumpname);
+    if (info !== null && info.type === TYP_QPIC) {
+      const lump = W_GetLumpName(lumpname);
+      if (_isQPic(lump.data, lump.offset, lump.size)) {
+        return Draw_PicFromWad(lumpname);
+      }
+    }
+  } else {
+    if (cachepics[name] !== undefined) return cachepics[name];
+
+    // checked first: Draw_CachePic trusts the header
+    const file = COM_FindFile(name);
+    if (file !== null && _isQPic(file.data, 0, file.size)) {
+      return Draw_CachePic(name);
+    }
+  }
+
+  Con_Printf("Draw_CachePicQC: no pic %s\n", name);
+  return null;
+}
+
+/**
+ * pr_cmds.c DrawQC_CachePic: the pic a CSQC program names, loaded once. With
+ * PICFLAG_NOLOAD (iscachedpic) only a pic already loaded.
+ *
+ * Deviations: a missing pic is remembered, so it is looked up and reported
+ * once, not on every draw; it is null, where Ironwail draws pic_nul for a
+ * missing wad lump. Only .lmp files and wad pics are read so far.
+ */
+export function Draw_CachePicQC(
+  name: string,
+  flags: number = PICFLAG_AUTO,
+): qpic_t | null {
+  const wad = (flags & PICFLAG_WAD) !== 0;
+  const cached = _qcpics.get(name);
+  if (cached !== undefined) {
+    if (cached.pic !== null) return cached.pic;
+    // a miss is retried only to look in the wad, which it has not
+    if (!wad || cached.wad) return null;
+  }
+
+  if (name.length >= MAX_QPATH) return null;
+  if ((flags & PICFLAG_NOLOAD) !== 0) return null; // only a query
+  if (cached === undefined && _qcpics.size >= MAX_QC_PICS) return null;
+
+  const pic = _loadQCPic(name, wad);
+  _qcpics.set(name, { pic, wad });
+  return pic;
+}
+
+/**
+ * pr_cmds.c PR_ReloadPics(true): forgets the CSQC pics and the tinted copies,
+ * when the client program is loaded or unloaded.
+ */
+export function Draw_ClearCachePicQC() {
+  _qcpics.clear();
+  DrawTint_Clear();
+}
+
 /**
  * Setup as if the screen was 320*200
  * In canvas 2D overlay mode, this is implicit.
@@ -1025,6 +1346,7 @@ export function Draw_CachePicFromPNG(path: string, url: string) {
       cs.height = img.height;
       Canvas2D_DrawRestorable<CanvasRenderingContext2D>(cs, function (ctx) {
         ctx.drawImage(img, 0, 0);
+        DrawTint_Invalidate();
       });
 
       const pic: qpic_t = {

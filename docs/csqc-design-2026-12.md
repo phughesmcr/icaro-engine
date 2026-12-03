@@ -204,11 +204,14 @@ VM sorts for itself, since core may not import the game's `sbar.ts`.
 The CSQC canvas is the screen from its top left, scaled by
 `CLAMP(1, scr_sbarscale, width / 320)`, which is what `Draw_SetCanvasScale`
 already does for the status bar. `drawsetcliparea` has `Draw_SetClipRect`.
-`gl_draw.ts` still needs a scaled pic and sub-pic with colour and alpha, a
-character at any size in a colour, and a colour fill. Tinted copies are cached
-(bounded), never made each frame; a missing pic is remembered, not retried or
-printed each frame. `gfx/name` with no extension is a `gfx.wad` lump, as in
-`DrawQC_CachePic`. AD's `gfx/` holds TGA and PNG files as well as LMPs.
+`gl_draw.ts` has the rest: `Draw_SubPicScaled` (a pic or part of one at any
+size, in a colour with alpha), `Draw_CharacterEx`, `Draw_RawStringEx`,
+`Draw_MarkupStringEx`, `Draw_GetStringWidth`, `Draw_FillEx` and
+`Draw_CachePicQC`. Tinted copies are cached in a fixed number of slots
+(`draw_tint.ts`), never made each frame; a missing pic is remembered, not
+retried or printed each frame. `gfx/name` with no extension is a `gfx.wad` lump,
+as in `DrawQC_CachePic`. AD's `gfx/` holds TGA and PNG files as well as LMPs;
+only wad pics and LMPs are read until part g.
 
 The gates. With no client program loaded, each one does what it does today:
 

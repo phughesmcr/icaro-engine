@@ -115,7 +115,11 @@ export function W_LoadWadFile(data: ArrayBuffer): void {
   }
 }
 
-export function W_GetLumpinfo(name: string): WadLumpInfo {
+/**
+ * W_GetLumpinfo that returns null for a missing lump, for names that come from
+ * content (CSQC pics): Sys_Error puts the error on screen.
+ */
+export function W_FindLumpinfo(name: string): WadLumpInfo | null {
   const clean = W_CleanupName(name);
 
   if (wad_lumps !== null) {
@@ -126,7 +130,15 @@ export function W_GetLumpinfo(name: string): WadLumpInfo {
     }
   }
 
-  Sys_Error("W_GetLumpinfo: " + name + " not found");
+  return null;
+}
+
+export function W_GetLumpinfo(name: string): WadLumpInfo {
+  const lump = W_FindLumpinfo(name);
+  if (lump === null) {
+    Sys_Error("W_GetLumpinfo: " + name + " not found");
+  }
+  return lump;
 }
 
 /** Returns a view into the wad data at the lump's position */
