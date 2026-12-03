@@ -65,8 +65,8 @@ export const BASE_GENERATOR_SOURCES = [
 /**
  * sources: a Map from path under base/ (forward slashes) to Uint8Array.
  * Returns the pak's bytes: BASE_COPIED_FILES as they are, gfx/colormap.lmp
- * generated from the palette, progs/player.mdl (PlayerMdl_Build), the 2D art (Gfx_Build): gfx.wad and the loose
- * gfx/*.lmp files, the sounds (Sound_Build): one sound/<name>.wav for each
+ * generated from the palette, progs/player.mdl (PlayerMdl_Build), the 2D art
+ * (Gfx_Build): gfx.wad and the loose gfx/*.lmp files, the sounds (Sound_Build): one sound/<name>.wav for each
  * base/sound/<name>.json, and the maps (Map_Build): one maps/<name>.bsp for each
  * base/maps/<name>.json. Throws when a source is missing or unexpected, or the
  * pak is over BASE_PAK_BUDGET.
