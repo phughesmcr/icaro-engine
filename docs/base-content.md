@@ -1,7 +1,7 @@
 # Icaro's own base content
 
-Status (2026-12-03): steps 1 to 7 and 9 are built and step 8 is partly done; the
-rest is design. The maintainer's decisions of 2026-12-02 and 2026-12-03 are
+Status (2026-12-03): steps 1 to 7, 9 and 10 are built and step 8 is partly done;
+the rest is design. The maintainer's decisions of 2026-12-02 and 2026-12-03 are
 below; the intro page and the engine pak are designed in
 [intro-design-2026-12.md](intro-design-2026-12.md) (#482).
 
@@ -83,8 +83,8 @@ below; the intro page and the engine pak are designed in
   `deno task base-qc`. `deno task base-build`, the dev server and the tests take
   the committed file; `tests/base_qc_test.js` and `tests/base_play_test.js` run
   under `deno task test`, so in CI, and `deno task base-test` is gone. No
-  compiler for CI is needed any more. Left for steps 9 and 10: shipping the pak
-  and the smoke run.
+  compiler for CI is needed any more. Steps 9 and 10 (shipping the pak and the
+  smoke run) are below.
 - **Step 7 Done (#457)** (wiring): `?base=icaro` (`url_config.ts`), the Vite dev
   server's in-memory build of `/static/icaro/id1/pak0.pak`
   (`tools/base/dev_pak.js`, rebuilt when `base/` changes), `GD_ICARO_DIR`,
@@ -115,6 +115,10 @@ below; the intro page and the engine pak are designed in
   ships the base pak at `static/icaro/id1/pak0.pak`, compressed under the
   Worker's local server; `sw.js` keeps it for offline play; the desktop host
   serves it from the built client.
+- **Step 10 Done (#493)** (smoke), which
+  [intro-design-2026-12.md](intro-design-2026-12.md) keeps as its step 2:
+  `deno task smoke` first plays the base from the built client on both backends
+  and reloads it with the server stopped, with no LibreQuake needed.
 
 Icaro runs no game without someone else's data today. The tests, benchmarks,
 servers and the browser smoke test's map run need LibreQuake
