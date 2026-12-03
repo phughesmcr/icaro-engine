@@ -9,119 +9,30 @@ WebGL2 fallback) and must run well on low-end devices as well as high-end ones.
 Multiplayer uses WebTransport, WebSocket, or WebRTC (browser-hosted rooms) with
 QuakeWorld-style client prediction.
 
-## Layout
-
-- `src/`: layered engine shared by browser and Deno server (`src/platform/`
-  neutral ports, `src/platform/browser/` browser drivers, `src/core/` engine
-  core (no `three`; the host files at its root, the client in `client/`, the
-  server in `server/`), `src/render/` the three.js renderer behind the
-  `Renderer` port (`src/core/render_port.ts`), `src/games/quake/` Quake game
-  modules, `src/app/` composition helpers; names mirror C files plus web/modern
-  additions, and Ironwail/QuakeSpasm ports cite their reference in file
-  headers). Only `src/app/` imports `src/render/`; `core/`, `games/` and
-  `server/` never do. See "Target, 2026-12" in `docs/architecture-plan.md`.
-- `main.js`, `index.html`, `sw.js`, `manifest.webmanifest`, `static/`: browser
-  entry, service worker, and assets. `main.js` is only the intro-page half
-  (desktop bridge, URL parameters, `Intro_Gate`, service worker registration);
-  the engine starts in `src/app/engine_start.js`, which `main.js` imports
-  dynamically so the intro draws before the engine and three.js have loaded
-  (`docs/perf-bundle-2026-12.md`). Vite bundles the client; `three` comes from
-  npm (`package.json`, pinned in `package-lock.json`). `index.html` keeps a dev
-  import map with SRI hashes for the libraries vendored in `static/vendor/`
-  (nipplejs, zip.js, chiptune3), which `vite.config.ts` strips and aliases. Keep
-  `deno.json` and `server/deno.json` import maps in step (both map `three` to
-  `npm:three`).
-- `desktop/`: the Electron desktop host (`docs/desktop-spike.md` explains why
-  not Deno Desktop).
-- `server/`: `lobby_server.js`, `game_server.js`, WebTransport/WebSocket
-  drivers, `headless_host.js`, `agent_mcp.ts`, `game_data.js` (canonical
-  test/server content config), `data_dir.js` (the data folder resolver), and
-  `Dockerfile` (allowlist + `.dockerignore`: never widen to `.pak` or registered
-  data). `game_server.js` and `lobby_server.js` do not import `three`; under
-  Deno, `three` maps to `npm:three` for renderer tests and headless client runs.
-- `cloudflare/{client,lobby,librequake}/`: Cloudflare Workers (each has its own
-  README). Run `wrangler` only from inside the target Worker folder — from repo
-  root it offers to publish the whole repo.
-- `docs/`: design notes and snapshots (`docs/README.md` indexes them; verify
-  claims against current code).
-- `base/` and `tools/base/`: Icaro's own base content (`docs/base-content.md`):
-  the committed sources, and the pak builder (`deno task base-build`).
-  `src/core/pak.ts` exempts the built pak from `com_modified` by the marker file
-  `icaro-base.txt` in it (`BASE_PAK_MARKER`, checked against
-  `tools/base/build.js` by `tests/base_build_test.js`); the pak's hash is not
-  pinned. `tools/base/engine_pak.js` builds Icaro's other pak, the engine pak
-  (`icaro/engine.pak`, from `base/engine/`; today the main menu's Continue row,
-  a text bitmap), which the client mounts below every game's paks
-  (`COM_AddEnginePak`; `docs/intro-design-2026-12.md`). Its names are all under
-  `icaro/`. The art is generated: `base/fonts/small.glyphs` holds Icaro's own
-  8x8 glyphs as `#`/`.` text bitmaps (`tools/base/glyphs.js`), and
-  `tools/base/gfx.js` builds `gfx.wad` (with the HUD lumps) and the loose
-  `gfx/*.lmp` pics (conback, menus, screens, help pages) from them. The maps are
-  JSON descriptions in `base/maps/` that `tools/base/room.js` builds into closed
-  BSP29 rooms through `tools/base/synthetic_bsp.js` (the lump writer that
-  `tests/{bsp2,bspx,lit,lit_water,external_textures}_test.js` also use). The
-  game is Icaro's own QuakeC in `base/qc/` (a player who walks, jumps and
-  changes map). Its compiled `progs.dat` is committed beside the sources, with
-  their hash in `base/qc/progs.sha256`: building the pak, the dev server, the
-  tests and CI need no QuakeC compiler, and whoever changes the QuakeC runs
-  `deno task base-qc` and commits both files (`tests/base_qc_test.js` fails on a
-  stale hash). `base/qc/README.md` records the compiler it was built with. The
-  model is `tools/base/player_mdl.js` (`progs/player.mdl`, a winged pilot;
-  `mdlview.js` reads it back for tests and `base-render`). Its generators use
-  only `+ - * /`, comparisons and integer hashing (no `sin`, `pow`, `sqrt`; see
-  `raster.js`), so they give the same bytes on every platform.
-- `tools/`: offline helpers, `tools/dev/` (scripted engine sessions, below) and
-  `tools/bench/` headless Deno benchmarks (only `tools/base/`, `tools/dev/`,
-  `tools/fetch_data.js`, `tools/layer_graph.js` and `tools/worktree_setup.js`
-  are linted/type-checked in CI). `tools/layer_graph.js` enforces the
-  platform/core/render/game layer plan (`docs/architecture-plan.md`), deriving
-  `src/` layers from directory paths (a new `server/` file needs a row in
-  `LAYERS`). Benchmark checksums in `server_bench.js`, `build_bench.js`,
-  `model_bench.js`, and `net_bench.js` must not change unless behaviour
-  intentionally changes.
-
 ## Commands
 
-- `deno task ci`: runs `deno fmt --check`, `deno task test`, `deno task lint`,
-  `deno task check`. Run before calling work done.
-- `deno task test`: full suite (~30 s, scoped permissions). Single file:
-  `deno test --allow-read --allow-write --allow-env=ICARO_DATA,HOME,USERPROFILE tests/<file>_test.js`
-  (add `--filter` to narrow; `dev_run_test.js` also needs `--allow-run=deno`).
-- `deno task check` / `deno task lint` / `deno fmt`: type-check, lint (must pass
-  with zero problems), and format (2 spaces, 80 cols, double quotes; includes
-  Markdown). Use `_` prefix for unused C-parity params; line-level
-  `// deno-lint-ignore` with a reason only for C-parity state.
-- `deno task layers`: reports imports that break the layer plan. The ratchet
-  test fails on a new violation or one gone from `tools/layer_baseline.txt`;
-  `deno task layers --update` rewrites the baseline (rerun it after a rebase).
-- `deno task fetch-data`: downloads pinned LibreQuake release (SHA-256 checked)
-  into `<data folder>/librequake/` (see "Game data").
-- `deno task base-build`: builds Icaro's own base pak from `base/` into
-  `<data folder>/icaro/id1/pak0.pak`, and its engine pak into
-  `<data folder>/icaro/engine.pak` (no network, no compiler; prints their
-  sizes). The base pak packs the committed `base/qc/progs.dat`.
-- `deno task base-qc`: recompiles `base/qc/` into the committed `progs.dat` and
-  `progs.sha256`, with `$FTEQCC`, else `<data folder>/fteqcc`, and fails with a
-  message when there is neither. Run it after any QuakeC change. It is the only
-  task that needs a compiler.
-- `deno task base-render <folder>`: renders the base's `conchars`, `conback`,
-  menu, HUD and help pictures and its maps' textures (`maptex.png`) to PNG
-  sheets in `<folder>` through its palette, with a top-down sketch of each map
-  (`map-<name>.png`) and the player model's skin and views (`player-skin.png`,
-  `player-views.png`), to look at, and its sounds to `.wav` files
-  (`misc_menu1.wav`, ...) to play with `afplay`. Never commit them.
-- `deno task serve`: Vite dev server on `http://127.0.0.1:8137/` (supports HTTP
-  Range; run `npm ci` once first). `deno task dev` is the same on Vite's own
-  port, `5173`. `.claude/launch.json` defines `static` (Vite on `8137`, or a
-  free port if it is taken), `client-worker` (`8788`), and `lobby` (`4433`,
-  needs gitignored `server/{cert,key}.pem`).
-- `deno task worktree-setup`: run once in a new worktree. Links the main
-  checkout's gitignored certificates (`server/*.pem`) and gives the worktree its
-  own `node_modules`. Game data needs no setup: every worktree reads the shared
-  data folder. Does nothing in the main checkout.
-- `deno task client-build`: builds gitignored `cloudflare/client/dist/`, with
-  Icaro's base pak built from `base/` at `static/icaro/id1/pak0.pak` and its
-  engine pak at `static/icaro/engine.pak`.
+- `deno task ci`: fmt check, test, lint, check. Must pass before work is done.
+- `deno task test`: full suite (~80 s). One file:
+  `deno test --allow-read --allow-write --allow-env=ICARO_DATA,HOME,USERPROFILE tests/<name>_test.js`
+  (`--filter` narrows; `dev_run_test.js` also needs `--allow-run=deno`).
+- `deno fmt` (80 cols, double quotes, Markdown too), `deno task lint` (zero
+  problems), `deno task check`. Prefix unused C-parity params with `_`;
+  line-level `// deno-lint-ignore` with a reason only for C-parity state.
+- `deno task layers`: imports that break the layer plan, against
+  `tools/layer_baseline.txt`; `--update` rewrites it (rerun after merging
+  `dev`).
+- `deno task fetch-data`: pinned LibreQuake into the data folder.
+- `deno task base-build`: Icaro's base and engine paks into `<data>/icaro/`.
+- `deno task base-qc`: recompiles `base/qc/` (`$FTEQCC` or `<data>/fteqcc`).
+  After any QuakeC change, commit `progs.dat` and `progs.sha256` together.
+- `deno task base-render <folder>`: PNG and WAV previews of the base. Never
+  commit them.
+- `deno task serve`: Vite on `http://127.0.0.1:8137/` (`npm ci` first);
+  `deno task dev` is the same on `5173`. `.claude/launch.json` has `static`,
+  `client-worker` (`8788`) and `lobby` (`4433`, needs `server/{cert,key}.pem`).
+- `deno task worktree-setup`: once in each new worktree.
+- `deno task client-build`: `cloudflare/client/dist/`. Run `wrangler` only from
+  inside a Worker's folder.
 - `deno task agent-mcp`: stdio MCP server over `server/headless_host.js`.
 - `deno task dev-run <script>`: to inspect or drive the engine, write a few
   lines of script instead of a driver (`tools/dev/README.md`). The default
@@ -129,11 +40,11 @@ QuakeWorld-style client prediction.
   a headless engine in its own process. Engine-side functions are files in
   `src/app/dev/`, which nothing the game or servers run may import; their writes
   go through `src/app/dev/guard.ts`.
-- `deno task image-check`: Docker image allowlist/smoke check (CI,
-  `runtime.yml`). Keep Deno version pinned identically in `.tool-versions` and
-  `server/Dockerfile` (`tests/deno_version_pin_test.js`).
-- Tests cover logic only; rendering, audio, and touch need a browser check (the
-  `icaro-browser-check` skill). Say explicitly if you didn't run one.
+- `deno task image-check`: Docker image check. Pin the same Deno version in
+  `.tool-versions` and `server/Dockerfile`.
+- Benchmark checksums in `tools/bench/` change only when behaviour does.
+- Tests cover logic only; rendering, audio and touch need the
+  `icaro-browser-check` skill. Say if you didn't run one.
 
 ## Compatibility and fidelity
 
@@ -162,6 +73,14 @@ QuakeWorld-style client prediction.
 
 ## Code style & engine gotchas
 
+- **Layers**: only `src/app/` imports `src/render/`; `src/core/` has no `three`,
+  and `server/game_server.js` and `server/lobby_server.js` never load it
+  (`deno task layers`; a new `server/` file needs a row in `LAYERS`,
+  `tools/layer_graph.js`).
+- Keep the `deno.json` and `server/deno.json` import maps in step.
+- Base content generators (`tools/base/`) use only `+ - * /`, comparisons and
+  integer hashing (no `sin`, `pow`, `sqrt`), so they give the same bytes on
+  every platform.
 - Comments: `/** */` for declarations; `//` for notes/deviations. No `====`
   banners or blank `//` padding lines.
 - **Golden Rule #2**: explicit null checks (`x !== null`), not falsy checks.
@@ -187,56 +106,26 @@ QuakeWorld-style client prediction.
 
 ## Game data
 
-- Local game data lives outside the repo, in the data folder: `$ICARO_DATA`,
-  else `~/.quake/` (`%USERPROFILE%\.quake` on Windows; under WSL set
-  `ICARO_DATA=/mnt/c/Users/<you>/.quake` to share Windows' copy). It is laid out
-  as a Quake install: `librequake/id1/`, `id1/` (id's paks, any case),
-  `hipnotic/`, `rogue/`, `quoth/`, `ad/`, `rerelease/{id1,mg1,...}/`, and
-  `icaro/id1/pak0.pak`, Icaro's own base pak (`deno task base-build`;
-  `GD_BASE_PAK` in `server/game_data.js`). `server/data_dir.js` resolves it (the
-  one module servers, tools, tests and benches import, via `GD_DATA_DIR` in
-  `server/game_data.js`; no `three`); there is no fallback to `static/`. It
-  needs `--allow-env=ICARO_DATA,HOME,
-  USERPROFILE` and read access to the
-  folder (the tasks in `deno.json` have both; `deno task` can't expand
-  `${VAR:-default}`, so they use unscoped `--allow-read`). Rooms get
-  `ICARO_DATA` from `room_process_manager.ts`; CI sets it to
-  `$RUNNER_TEMP/icaro-data` and the Docker image to `/app/data`.
-- Browser URLs stay `/static/<game>/...` (`pak.ts`, `sw.js` and the Workers
-  don't change). `vite.config.ts` (`icaroGameDataPlugin`, dev and preview
-  servers only) answers them from the data folder with Range support:
-  `pak<N>.pak` and loose files from `id1/`, `<game>/...` from `<game>/`. Repo
-  assets in `static/` (icons, splash, vendor) are served as before. The two
-  exceptions are `/static/icaro/id1/pak0.pak` and `/static/icaro/engine.pak`,
-  which the dev server builds from `base/` in memory (rebuilt when `base/`
-  changes, with the committed `progs.dat`); the preview server serves the data
-  folder's copies, or `dist/`'s.
-- LibreQuake is the default content (fetched via `deno task fetch-data` for
-  tests/servers; in the browser, downloaded when its button on the launcher,
-  `src/platform/browser/intro.ts`, is pressed). A first visit's plain Play
-  starts Icaro's base.
-- Icaro's own base pak is built from the sources in `base/` (its name `icaro` is
-  `BASE_PAK_PATH` in `tools/base/build.js`; `icaro` is reserved as a game
-  directory). `COM_LoadPackDirectory` recognises it by its marker file
-  `icaro-base.txt` (`BASE_PAK_MARKER`), not by its name or a hash, and does not
-  set `com_modified` for it: a deliberate deviation from id's `common.c`, which
-  has no pop.lmp to ship. Any pak without the marker is still checked as id
-  does. `base/gfx/palette.lmp` is a binary file copied from LibreQuake (BSD
-  3-clause, `THIRD_PARTY.md`).
-- Never commit a `.pak`; never deploy one, except Icaro's base pak and engine
-  pak built by `deno task base-build` from `base/` (`client-build` runs the same
-  code and `cloudflare/client/build.js` allows exactly those two paths:
-  `static/icaro/id1/pak0.pak` and `static/icaro/engine.pak`). Never commit or
-  publicly deploy id/commercial data (`pak0.pak`, `pak1.pak`, `hipnotic`,
-  `rogue`, `rerelease`, `id1`, `mg1`, `mg3`, `dopa`, `ctf`) or `static/music/`.
-  CI fails if any `.pak` is tracked. `.gitignore` keeps the `static/<game>`
-  entries so a stray copy can't be committed.
-- Client flags: `?base=librequake|id1|rerelease|icaro`, `?game=<dir>` (`rogue`,
-  `hipnotic`, `quoth` or any name `COM_GameDirIsValid` accepts). `?base=icaro`
-  works from a dev or preview server and from the built client, which `sw.js`
-  lets replay offline; the desktop app takes `-base icaro`. Tests mount the base
-  with `TD_MountBase` (`tests/test_data.js`). Server flags: `-hipnotic`,
-  `-rogue`, `-quoth`, `-game <dir>`.
+- The data folder is `$ICARO_DATA`, else `~/.quake` (`server/data_dir.js`; under
+  WSL, point it at Windows' copy). It is laid out as a Quake install (`id1/`,
+  `librequake/id1/`, `rogue/`, `rerelease/...`), with Icaro's paks in `icaro/`.
+  Code takes paths from `server/game_data.js` (`GD_*`) and needs
+  `--allow-env=ICARO_DATA,HOME,USERPROFILE`.
+- Browser URLs are `/static/<game>/...`. The Vite servers answer them from the
+  data folder (`icaroGameDataPlugin`); the dev server builds
+  `/static/icaro/id1/pak0.pak` and `/static/icaro/engine.pak` from `base/` in
+  memory.
+- Tests and servers use LibreQuake (`deno task fetch-data`); a first browser
+  visit plays Icaro's base. Tests mount the base with `TD_MountBase`.
+- Icaro's base pak is exempt from `com_modified` by its marker file
+  (`BASE_PAK_MARKER`, `src/core/pak.ts`), a deliberate deviation from id's
+  `common.c`. `icaro` is a reserved game directory.
+- Never commit a `.pak` (CI fails); deploy only Icaro's two built paks. Never
+  commit or publicly deploy id or commercial data (`id1`, `hipnotic`, `rogue`,
+  `rerelease`, `mg1`, `dopa`, `ctf`) or `static/music/`, and never widen the
+  `server/Dockerfile` allowlist to them.
+- Flags: client `?base=librequake|id1|rerelease|icaro`, `?game=<dir>`; desktop
+  `-base`; server `-hipnotic`, `-rogue`, `-quoth`, `-game <dir>`.
 
 ## Git workflow
 
