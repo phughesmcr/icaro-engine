@@ -168,6 +168,9 @@ export function CL_ClearState() {
   CL_ClearStuffText(); // cl.stuffcmdbuf (QuakeSpasm/Ironwail)
   cl.cmd = new usercmd_t();
   cl.stats.fill(0);
+  cl.statsf.fill(0);
+  cl.statss.fill("");
+  cl.server_ping = 0;
   cl.items = 0;
   cl.item_gettime.fill(0);
   cl.faceanimtime = 0;

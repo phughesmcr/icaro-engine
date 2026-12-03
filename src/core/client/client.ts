@@ -208,6 +208,12 @@ export class client_state_t {
   declare movemessages: number;
   declare cmd: usercmd_t;
   declare stats: Int32Array;
+  /** Ironwail: the stats as floats (//st can carry a fraction) */
+  declare statsf: Float32Array;
+  /** Ironwail: the string stats (//sts), "" for none */
+  declare statss: string[];
+  /** the server's ping sample in ms, which arrives as stat STAT_PING */
+  declare server_ping: number;
   declare items: number;
   declare item_gettime: Float32Array;
   declare faceanimtime: number;
@@ -264,6 +270,9 @@ export class client_state_t {
 
     // information for local display
     this.stats = new Int32Array(MAX_CL_STATS); // health, etc
+    this.statsf = new Float32Array(MAX_CL_STATS);
+    this.statss = new Array<string>(MAX_CL_STATS).fill("");
+    this.server_ping = 0;
     this.items = 0; // inventory bit flags
     this.item_gettime = new Float32Array(32); // cl.time of acquiring item, for blinking
     this.faceanimtime = 0; // use anim frame if cl.time < this

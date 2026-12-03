@@ -16,8 +16,10 @@ import {
   STAT_ARMOR,
   STAT_CELLS,
   STAT_HEALTH,
+  STAT_ITEMS,
   STAT_MONSTERS,
   STAT_NAILS,
+  STAT_PING,
   STAT_ROCKETS,
   STAT_SECRETS,
   STAT_SHELLS,
@@ -260,6 +262,7 @@ import {
 } from "../render.ts";
 import { R_ClearLeafEfrags } from "../gl_refrag.ts";
 import { Host_EndGame, Host_Error, sv } from "../host.ts";
+import { Q_FloatToInt } from "../pr_sprintf.ts";
 import { NET_SendMessage } from "../net_main.ts";
 import { Loop_IsClientSocket } from "../net_loop.ts";
 import { CL_DemoFetchFile, CL_GetMessage } from "./cl_demo.ts";
@@ -1624,6 +1627,7 @@ export function CL_ParseClientdata(
       }
     }
     cl.items = i;
+    cl.stats[STAT_ITEMS] = i; // Ironwail: not in statsf
   }
 
   cl.onground = (bits & SU_ONGROUND) !== 0;
@@ -1721,6 +1725,17 @@ export function CL_ParseClientdata(
     cl.viewent.alpha = ENTALPHA_DEFAULT;
   }
   //johnfitz
+
+  // Ironwail CL_SetHudStat
+  cl.statsf[STAT_WEAPONFRAME] = cl.stats[STAT_WEAPONFRAME];
+  cl.statsf[STAT_ARMOR] = cl.stats[STAT_ARMOR];
+  cl.statsf[STAT_WEAPON] = cl.stats[STAT_WEAPON];
+  cl.statsf[STAT_ACTIVEWEAPON] = cl.stats[STAT_ACTIVEWEAPON];
+  cl.statsf[STAT_HEALTH] = cl.stats[STAT_HEALTH];
+  cl.statsf[STAT_AMMO] = cl.stats[STAT_AMMO];
+  for (let j = STAT_SHELLS; j < STAT_SHELLS + 4; j++) {
+    cl.statsf[j] = cl.stats[j];
+  }
 
   //johnfitz -- lerping
   if (cl.viewent.model !== cl.model_precache[cl.stats[STAT_WEAPON]]) {
@@ -1977,6 +1992,9 @@ export function CL_ParseStaticSound(version: number) { // Ironwail added the arg
 // text went straight to Cbuf_AddText, and Cbuf_Execute ran whatever was there,
 // so a command split across two messages ran half-way. Ironwail's "//" and
 // ProQuake handling is not ported: lines go to Cbuf_AddText as in id.
+// The exception is Ironwail's "//st" and "//sts" (CL_TakeStatLines), which
+// are data and never reach the command buffer, from any server. Other "//"
+// lines still do, where they are comments.
 //
 // Deviation (web-only): only the player's own local server is trusted. Lines
 // from a remote host or a demo go to Cbuf_AddServerText, which runs only the
@@ -2009,12 +2027,135 @@ export function CL_ParseStuffText(msg: string) {
     return;
   }
 
-  if (local === true) {
-    Cbuf_AddText(cl_stuffcmdbuf.substring(0, end + 1));
-  } else {
-    Cbuf_AddServerText(cl_stuffcmdbuf.substring(0, end + 1));
-  }
+  let text = cl_stuffcmdbuf.substring(0, end + 1);
   cl_stuffcmdbuf = cl_stuffcmdbuf.substring(end + 1);
+  if (text.includes("//")) {
+    text = CL_TakeStatLines(text);
+    if (text.length === 0) {
+      return;
+    }
+  }
+
+  if (local === true) {
+    Cbuf_AddText(text);
+  } else {
+    Cbuf_AddServerText(text);
+  }
+}
+
+// CL_ReadStatToken's token, and where it stopped
+let cl_stat_token = "";
+let cl_stat_pos = 0;
+
+/**
+ * Reads the next token of a "//st" line from cl_stat_pos into cl_stat_token,
+ * and returns false at the end of the line. A quoted token may hold newlines,
+ * as Ironwail's COM_Parse reads it. Deviation: Ironwail goes on to treat the
+ * lines inside it as further stuffed lines; here they are only the string's.
+ */
+function CL_ReadStatToken(text: string): boolean {
+  let pos = cl_stat_pos;
+  while (
+    pos < text.length && text[pos] !== "\n" && text.charCodeAt(pos) <= 32
+  ) {
+    pos++;
+  }
+  if (
+    pos >= text.length || text[pos] === "\n" || text.startsWith("//", pos)
+  ) {
+    cl_stat_pos = pos;
+    return false;
+  }
+
+  if (text[pos] === '"') {
+    let close = text.indexOf('"', pos + 1);
+    let after = close + 1;
+    if (close === -1) { // unterminated: the string ends with its line
+      close = text.indexOf("\n", pos + 1);
+      if (close === -1) close = text.length;
+      after = close;
+    }
+    cl_stat_token = text.substring(pos + 1, close);
+    cl_stat_pos = after;
+    return true;
+  }
+
+  const start = pos;
+  while (pos < text.length && text.charCodeAt(pos) > 32) {
+    pos++;
+  }
+  cl_stat_token = text.substring(start, pos);
+  cl_stat_pos = pos;
+  return true;
+}
+
+/** C's atof, for what "%i" and "%g" write: exponents, inf and nan included */
+function CL_StatValue(token: string): number {
+  const value = parseFloat(token);
+  if (!Number.isNaN(value)) return value;
+  const lower = token.toLowerCase();
+  if (lower.includes("nan")) return NaN;
+  if (lower.startsWith("inf") || lower.startsWith("+inf")) return Infinity;
+  if (lower.startsWith("-inf")) return -Infinity;
+  return 0;
+}
+
+/**
+ * Ironwail cl_main.c CL_SetStat_f ("st") and CL_SetStatString_f ("sts"):
+ * pairs of a stat number and its value, the rest of the line.
+ */
+function CL_SetStatLine(text: string, isString: boolean): void {
+  while (CL_ReadStatToken(text)) {
+    const num = cl_stat_token;
+    if (!CL_ReadStatToken(text)) return; // a number without a value
+    const stnum = parseInt(num, 10) || 0; // atoi
+    // Ironwail Host_Errors here too
+    if (stnum < 0 || stnum >= MAX_CL_STATS) {
+      Host_Error(
+        (isString ? "CL_SetStatString_f" : "CL_SetStat_f") + ": stnum(" +
+          stnum + ") >= MAX_CL_STATS",
+      );
+    }
+    if (isString) {
+      cl.statss[stnum] = cl_stat_token;
+    } else {
+      const value = CL_StatValue(cl_stat_token);
+      cl.statsf[stnum] = value;
+      cl.stats[stnum] = Q_FloatToInt(value);
+    }
+  }
+}
+
+/**
+ * Applies the "//st" and "//sts" lines of whole lines of stuffed text and
+ * returns the rest, in order. Ironwail runs them as server commands
+ * (Cmd_ExecuteString with src_server), so a ";" doesn't end one.
+ */
+function CL_TakeStatLines(text: string): string {
+  let rest = "";
+  let pos = 0;
+  while (pos < text.length) {
+    let end = text.indexOf("\n", pos);
+    if (end === -1) end = text.length;
+
+    if (text.startsWith("//", pos)) {
+      cl_stat_pos = pos + 2;
+      if (CL_ReadStatToken(text)) {
+        const name = cl_stat_token.toLowerCase();
+        if (name === "st" || name === "sts") {
+          CL_SetStatLine(text, name === "sts");
+          // a quoted string may have run past this line's end
+          end = text.indexOf("\n", cl_stat_pos);
+          pos = end === -1 ? text.length : end + 1;
+          continue;
+        }
+      }
+    }
+
+    rest += text.substring(pos, end + 1);
+    pos = end + 1;
+  }
+  return rest;
 }
 
 // Ironwail clears cl.stuffcmdbuf with the rest of client_state_t
@@ -2227,10 +2368,12 @@ function CL_Parse_svc_signonnum(_cmd: number) {
 
 function CL_Parse_svc_killedmonster(_cmd: number) {
   cl.stats[STAT_MONSTERS]++;
+  cl.statsf[STAT_MONSTERS] = cl.stats[STAT_MONSTERS];
 }
 
 function CL_Parse_svc_foundsecret(_cmd: number) {
   cl.stats[STAT_SECRETS]++;
+  cl.statsf[STAT_SECRETS] = cl.stats[STAT_SECRETS];
 }
 
 function CL_Parse_svc_updatestat(_cmd: number) {
@@ -2239,7 +2382,14 @@ function CL_Parse_svc_updatestat(_cmd: number) {
   if (i < 0 || i >= MAX_CL_STATS) {
     Host_Error("svc_updatestat: " + i + " is invalid");
   }
-  cl.stats[i] = MSG_ReadLong();
+  const value = MSG_ReadLong();
+  // The server's ping keeps its own field: cl.stats[STAT_ITEMS] has its number
+  if (i === STAT_PING) {
+    cl.server_ping = value;
+    return;
+  }
+  cl.stats[i] = value;
+  cl.statsf[i] = value;
 }
 
 function CL_Parse_svc_spawnstaticsound(_cmd: number) {

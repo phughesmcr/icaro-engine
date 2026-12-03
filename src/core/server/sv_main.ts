@@ -31,6 +31,8 @@ import {
   ENTALPHA_ZERO,
   ENTSCALE_DEFAULT,
   ENTSCALE_ENCODE,
+  MAX_CL_BASE_STATS,
+  MAX_CL_STATS,
   MAX_DATAGRAM,
   MAX_DATAGRAM_ID,
   MAX_EDICTS,
@@ -39,8 +41,11 @@ import {
   MAX_SOUNDS,
   MIN_EDICTS,
   R_SetDebugServerHooks,
+  STAT_NONCLIENT,
   STAT_PING,
 } from "../engine_defs.ts";
+import { ev_entity, ev_float, ev_string, ev_vector } from "../pr_comp.ts";
+import { Q_FloatToInt, Q_FormatFloat } from "../pr_sprintf.ts";
 import "./progdefs.ts";
 import {
   CM_ANGLE1,
@@ -160,6 +165,7 @@ import {
   ss_active,
   ss_loading,
   sv,
+  sv_customstats,
   svs,
 } from "./server.ts";
 import { hostname } from "../net_main.ts";
@@ -194,6 +200,7 @@ import {
   EDICT_TO_PROG,
   MAX_ENT_LEAFS,
   NEXT_EDICT,
+  NUM_FOR_EDICT,
   PR_GetString,
   PROG_TO_EDICT,
 } from "../progs.ts";
@@ -382,6 +389,12 @@ export function SV_SendServerinfo(client: client_t): void {
 
   client.sendsignon = PRESPAWN_FLUSH;
   client.spawned = false; // need prespawn, spawn, etc
+
+  // The client clears its stats on serverinfo, so send them all again.
+  // Deviation: Ironwail clears these only with the client_t, on connect.
+  client.oldstats_i.fill(0);
+  client.oldstats_f.fill(0);
+  client.oldstats_s.fill("");
 }
 
 /**
@@ -627,6 +640,114 @@ export function SV_SendClientMessages() {
   SV_CleanupEnts();
 }
 
+/** Ironwail pr_comp.h etype_t ev_ext_integer */
+const ev_ext_integer = 8;
+
+/**
+ * The longest //sts string sent, so its line fits the client's 1023
+ * character stuffcmd buffer: a longer one would lose its newline there.
+ */
+const MAX_STAT_STRING = 1000;
+
+// SV_CalcStats' results (Ironwail's stack arrays)
+const sv_statsi = new Int32Array(MAX_CL_STATS);
+const sv_statsf = new Float32Array(MAX_CL_STATS);
+const sv_statss = new Array<string>(MAX_CL_STATS).fill("");
+
+/**
+ * Ironwail sv_main.c SV_CalcStats, the custom stats only: the built-in ones
+ * go in svc_clientdata, and SV_WriteStats sends nothing below STAT_NONCLIENT.
+ * A field outside the edict, which reads stray memory in C, is skipped.
+ */
+function SV_CalcStats(client: client_t): void {
+  const ent = client.edict!;
+  sv_statsi.fill(0);
+  sv_statsf.fill(0);
+  sv_statss.fill("");
+
+  const floats = ent._floatView;
+  const ints = ent._intView;
+  for (let i = 0; i < sv_customstats.length; i++) {
+    const stat = sv_customstats[i];
+    const idx = stat.idx;
+    const fld = stat.fld;
+    if (fld < 0 || fld + (stat.type === ev_vector ? 3 : 1) > ints.length) {
+      continue;
+    }
+    switch (stat.type) {
+      case ev_ext_integer:
+        sv_statsi[idx] = ints[fld];
+        break;
+      case ev_entity:
+        sv_statsi[idx] = NUM_FOR_EDICT(PROG_TO_EDICT(ints[fld]));
+        break;
+      case ev_float:
+        sv_statsf[idx] = floats[fld];
+        break;
+      case ev_vector:
+        // past the last stat C writes beyond the arrays; these drop it
+        sv_statsf[idx] = floats[fld];
+        sv_statsf[idx + 1] = floats[fld + 1];
+        sv_statsf[idx + 2] = floats[fld + 2];
+        break;
+      case ev_string: // clientstat refuses it, as in Ironwail
+        sv_statss[idx] = PR_GetString(ints[fld]);
+        break;
+    }
+  }
+}
+
+/**
+ * Ironwail sv_main.c SV_WriteStats: the custom stats that changed, as
+ * svc_updatestat below MAX_CL_BASE_STATS and otherwise as the stuffed text
+ * "//st" and "//sts", which clients parse and other engines skip as comments.
+ */
+function SV_WriteStats(client: client_t): void {
+  SV_CalcStats(client);
+
+  for (let i = STAT_NONCLIENT; i < MAX_CL_STATS; i++) {
+    // small cleanup
+    if (sv_statsi[i] === 0) {
+      sv_statsi[i] = Q_FloatToInt(sv_statsf[i]);
+    } else {
+      sv_statsf[i] = 0;
+    }
+    const statsi = sv_statsi[i];
+    const statsf = sv_statsf[i];
+
+    if (statsi !== client.oldstats_i[i] || statsf !== client.oldstats_f[i]) {
+      client.oldstats_i[i] = statsi;
+      client.oldstats_f[i] = statsf;
+
+      if (statsi !== statsf && statsf !== 0) {
+        // didn't round nicely, so send as a float
+        MSG_WriteByte(client.message, svc_stufftext);
+        MSG_WriteString(
+          client.message,
+          "//st " + i + " " + Q_FormatFloat("g", 0, -1, -1, statsf) + "\n",
+        );
+      } else if (i < MAX_CL_BASE_STATS) {
+        MSG_WriteByte(client.message, svc_updatestat);
+        MSG_WriteByte(client.message, i);
+        MSG_WriteLong(client.message, statsi);
+      } else {
+        MSG_WriteByte(client.message, svc_stufftext);
+        MSG_WriteString(client.message, "//st " + i + " " + statsi + "\n");
+      }
+    }
+
+    if (sv_statss[i] !== client.oldstats_s[i]) {
+      client.oldstats_s[i] = sv_statss[i];
+      // Deviation: Ironwail sends the string as it is. A quote would end it
+      // early and a long one would not fit the client's buffer.
+      const value = sv_statss[i].replaceAll('"', "'")
+        .substring(0, MAX_STAT_STRING);
+      MSG_WriteByte(client.message, svc_stufftext);
+      MSG_WriteString(client.message, "//sts " + i + ' "' + value + '"\n');
+    }
+  }
+}
+
 function SV_UpdateToReliableMessages() {
   SV_CheckMovevars();
 
@@ -653,6 +774,12 @@ function SV_UpdateToReliableMessages() {
     const client = svs.clients![j];
     if (!client.active) {
       continue;
+    }
+    // Deviation: Ironwail writes stats from serverinfo on, where
+    // Host_Spawn_f's SZ_Clear can drop one it has recorded as sent. Here
+    // they wait for "begin". Nothing is written when nothing is registered.
+    if (client.spawned && sv_customstats.length > 0) {
+      SV_WriteStats(client);
     }
     SZ_Write(
       client.message,

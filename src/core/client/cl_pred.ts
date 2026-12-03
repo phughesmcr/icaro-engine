@@ -396,7 +396,7 @@ export function CL_AcknowledgeCommand(sequence: number) {
  * sample is 0 or 50 ms.
  *
  * Deviation: returns -1, not QW's 9999, when there is no sample, so the caller
- * can fall back to STAT_PING (loopback and the guessed-ack path have none).
+ * can fall back to cl.server_ping (loopback and the guessed-ack path have none).
  */
 export function CL_CalcPing() {
   let ping = 0;
