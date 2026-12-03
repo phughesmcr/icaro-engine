@@ -581,3 +581,86 @@ Deno.test("surfaces R_PushDlights skips would not have been lit", () => {
     restoreLights(oldLights);
   }
 });
+
+// Runs R_AnimateLight on one style per map (style 0 onwards) and returns their
+// d_lightstylevalue entries. cvars: [lerp, flat, dynamic].
+function animate(time, maps, [lerp, flat, dynamic] = [1, 0, 1]) {
+  const cvars = [
+    gl_rlight.r_lerplightstyles,
+    gl_rlight.r_flatlightstyles,
+    glquake.r_dynamic,
+  ];
+  const oldCvars = cvars.map((cvar) => cvar.value);
+  const oldValues = glquake.d_lightstylevalue.slice();
+  try {
+    cvars[0].value = lerp;
+    cvars[1].value = flat;
+    cvars[2].value = dynamic;
+    const styles = maps.map((map) => ({ map, length: map.length }));
+    for (let i = styles.length; i < 64; i++) {
+      styles.push({ map: "", length: 0 });
+    }
+    gl_rlight.R_AnimateLight({ time }, styles);
+    return Array.from(glquake.d_lightstylevalue.subarray(0, maps.length));
+  } finally {
+    cvars.forEach((cvar, i) => cvar.value = oldCvars[i]);
+    glquake.d_lightstylevalue.set(oldValues);
+  }
+}
+
+function assertValues(actual, expected, message) {
+  assertEqual(actual.join(), expected.join(), message);
+}
+
+// Letters count from 'a' = 0 in steps of 22. time 0.025 is a quarter of the
+// way from the first letter to the second, 0.175 three quarters from the
+// second to the third.
+Deno.test("r_lerplightstyles 0 steps lightstyles at 10 Hz", () => {
+  assertValues(animate(0.025, ["ce", "az"], [0, 0, 1]), [44, 0], "first");
+  assertValues(animate(0.175, ["ce", "az"], [0, 0, 1]), [88, 550], "second");
+});
+
+Deno.test("r_lerplightstyles 1 interpolates all but abrupt steps", () => {
+  // c -> e: 44 + 44 / 4
+  assertValues(animate(0.025, ["ce"]), [55], "smooth step up");
+  // e -> c, back to the start of the map: 88 - 44 * 3 / 4
+  assertValues(animate(0.175, ["ce"]), [55], "wraps to the first letter");
+  // a difference of 5 letters interpolates, 6 is held, up or down
+  assertValues(
+    animate(0.05, ["af", "ag", "fa", "ga"]),
+    [55, 0, 55, 132],
+    "abrupt threshold",
+  );
+  // (int) truncates: 22 / 4 = 5.5
+  assertValues(animate(0.025, ["ab"]), [5], "truncated");
+});
+
+Deno.test("r_lerplightstyles 2 interpolates abrupt steps too", () => {
+  assertValues(animate(0.05, ["az", "za"], [2, 0, 1]), [275, 275], "halfway");
+});
+
+Deno.test("r_flatlightstyles holds the average or the peak", () => {
+  // a + b + e = 5 letters over 3: the average truncates to b
+  for (const time of [0.025, 0.175, 0.25]) {
+    assertValues(animate(time, ["abe", "az"], [2, 1, 1]), [22, 264], "average");
+    assertValues(animate(time, ["abe", "az"], [2, 2, 1]), [88, 550], "peak");
+  }
+});
+
+Deno.test("r_dynamic 0 holds the average, and r_flatlightstyles 2 wins", () => {
+  assertValues(animate(0.025, ["abe"], [1, 0, 0]), [22], "average");
+  assertValues(animate(0.025, ["abe"], [1, 2, 0]), [88], "peak");
+});
+
+Deno.test("empty lightstyles are 256 and a changed map is read at once", () => {
+  assertValues(animate(0.025, [""]), [256], "empty");
+  assertValues(animate(0.025, ["m"], [1, 1, 1]), [264], "switched on");
+  assertValues(animate(0.025, ["a"], [1, 1, 1]), [0], "switched off");
+});
+
+Deno.test("lightstyle cvars have Ironwail's defaults", () => {
+  assertEqual(gl_rlight.r_lerplightstyles.string, "1", "lerp default");
+  assertEqual(gl_rlight.r_lerplightstyles.archive, true, "lerp archived");
+  assertEqual(gl_rlight.r_flatlightstyles.string, "0", "flat default");
+  assertEqual(gl_rlight.r_flatlightstyles.archive, undefined, "flat not saved");
+});
