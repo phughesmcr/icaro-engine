@@ -33,7 +33,8 @@ import {
   svc_nop,
   svc_print,
 } from "../src/games/quake/protocol.ts";
-import { GD_MAPS } from "../server/game_data.js";
+import { GD_BASE_MAPS } from "../server/game_data.js";
+import { TD_WithBasePak } from "./test_data.js";
 
 function assert(cond, message) {
   if (cond !== true) {
@@ -43,8 +44,8 @@ function assert(cond, message) {
 
 // Host_Init runs once per process, so the tests share this host and run in
 // order
-await headless_init();
-await headless_map(GD_MAPS.level);
+await TD_WithBasePak((pak) => headless_init({ pak }));
+await headless_map(GD_BASE_MAPS.hub);
 
 function message(n, fill) {
   return { data: new Uint8Array(n).fill(fill), cursize: n };

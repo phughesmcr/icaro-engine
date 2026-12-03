@@ -10,7 +10,8 @@ import {
 } from "../server/headless_host.js";
 import { cl, cls } from "../src/core/client/client.ts";
 import { Cbuf_AddText } from "../src/core/cmd.ts";
-import { GD_MAPS } from "../server/game_data.js";
+import { GD_BASE_MAPS } from "../server/game_data.js";
+import { TD_WithBasePak } from "./test_data.js";
 
 function assert(cond, message) {
   if (cond !== true) {
@@ -19,10 +20,10 @@ function assert(cond, message) {
 }
 
 Deno.test("headless: playdemo plays a demo record and stop made", async () => {
-  await headless_init();
-  await headless_map(GD_MAPS.level);
+  await TD_WithBasePak((pak) => headless_init({ pak }));
+  await headless_map(GD_BASE_MAPS.hub);
 
-  Cbuf_AddText("record headless_stop " + GD_MAPS.level + "\n");
+  Cbuf_AddText("record headless_stop " + GD_BASE_MAPS.hub + "\n");
   headless_frame();
   await headless_wait_signon();
   for (let i = 0; i < 36; i++) headless_frame();
@@ -41,7 +42,7 @@ Deno.test("headless: playdemo plays a demo record and stop made", async () => {
   assert(cls.demoplayback === true, "the demo was not found");
   await headless_wait_signon();
   assert(
-    cl.worldmodel.name === "maps/" + GD_MAPS.level + ".bsp",
+    cl.worldmodel.name === "maps/" + GD_BASE_MAPS.hub + ".bsp",
     "the demo did not load its map",
   );
 });

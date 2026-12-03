@@ -522,8 +522,8 @@ deno run '--allow-net=0.0.0.0:8080' --allow-read --allow-env=ICARO_DATA,HOME,USE
 - `../tests/net_websocket_test.js` — WebSocket client and server drivers against
   each other over in-memory sockets (`../tests/fake_websocket.js`): handshake,
   rejects, acks, backpressure and close paths
-- `../tests/headless_client_test.js` — `headless_host.js` loads LibreQuake's
-  lq_e1m1, signs the client on and steps frames
+- `../tests/headless_client_test.js` — `headless_host.js` loads the maps of
+  Icaro's base (`../docs/base-content.md`), signs the client on and steps frames
 - `../tests/agent_mcp_test.js` — `agent_mcp.ts` through the SDK's stdio entry
   over in-memory streams (`../tests/agent_mcp_client.js`): both protocol eras,
   tool schemas, stdio framing, calls running one at a time, and a seeded action

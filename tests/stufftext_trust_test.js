@@ -35,7 +35,8 @@ import { K_F11, K_F12, keybindings } from "../src/core/keys.ts";
 import { in_attack } from "../src/core/client/cl_input.ts";
 import { Fog_GetState } from "../src/core/gl_fog.ts";
 import { sv } from "../src/core/server/server.ts";
-import { GD_MAPS } from "../server/game_data.js";
+import { GD_BASE_MAPS } from "../server/game_data.js";
+import { TD_WithBasePak } from "./test_data.js";
 import { cmd_state } from "../src/core/cmd_state.ts";
 
 function assert(cond, message) {
@@ -45,8 +46,8 @@ function assert(cond, message) {
 }
 
 // Host_Init runs once per process; the tests share this host and run in order
-await headless_init();
-await headless_map(GD_MAPS.level);
+await TD_WithBasePak((pak) => headless_init({ pak }));
+await headless_map(GD_BASE_MAPS.hub);
 
 function aliasExists(name) {
   for (let a = cmd_state.cmd_alias; a !== null; a = a.next) {

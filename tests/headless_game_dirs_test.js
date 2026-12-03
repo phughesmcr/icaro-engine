@@ -1,7 +1,7 @@
 // server/headless_host.js with game directories: opts.base, -game in
 // opts.argv and opts.game_dirs mount before Host_Init, in common.c's order,
-// over the repository's data (server/game_data.js). The fixture game directories are built in a temp
-// directory at run time: no pak may be tracked.
+// over Icaro's base (docs/base-content.md). The fixture game directories are
+// built in a temp directory at run time: no pak may be tracked.
 
 import {
   headless_init,
@@ -12,13 +12,14 @@ import { COM_EnsureFile, COM_LoadFileAsString } from "../src/core/pak.ts";
 import "../src/core/host.ts";
 import { sv } from "../src/core/server/server.ts";
 import {
+  GD_BASE_MAPS,
   GD_DATA_DIR,
   GD_ID1_DIR,
-  GD_MAPS,
   GD_PAK_PATH,
   GD_PAK_SEQUENCE,
 } from "../server/game_data.js";
 import { host_state } from "../src/core/host_state.ts";
+import { TD_BasePakBytes } from "./test_data.js";
 
 function assert(cond, message) {
   if (cond !== true) {
@@ -170,22 +171,12 @@ POP.forEach((v, i) => {
   POP_LMP[2 * i + 1] = v & 255;
 });
 
-// <tmp>/id1/pak0.pak links to the repository's pak (opts.base, with the paks
-// after it when the data has them), <tmp>/fixa is
-// the -game directory, and <tmp>/elsewhere/fixb, outside the basedir, is in
+// <tmp>/id1/pak0.pak is the base pak (opts.base), <tmp>/fixa is the -game
+// directory, and <tmp>/elsewhere/fixb, outside the basedir, is in
 // opts.game_dirs
 const tmp = await Deno.makeTempDir({ prefix: "headless_game_dirs_" });
 await Deno.mkdir(tmp + "/id1");
-await Deno.symlink(GD_PAK_PATH, tmp + "/id1/pak0.pak");
-for (let i = 1; GD_PAK_SEQUENCE === true; i++) {
-  const pak = GD_ID1_DIR + "pak" + i + ".pak";
-  try {
-    await Deno.stat(pak);
-  } catch {
-    break;
-  }
-  await Deno.symlink(pak, tmp + "/id1/pak" + i + ".pak");
-}
+await Deno.writeFile(tmp + "/id1/pak0.pak", TD_BasePakBytes());
 await Deno.mkdir(tmp + "/fixa/fixture", { recursive: true });
 await Deno.writeFile(
   tmp + "/fixa/pak0.pak",
@@ -259,9 +250,9 @@ Deno.test("headless game dirs: loose files, last game directory first", async ()
 });
 
 Deno.test("headless game dirs: an id1 map still loads", async () => {
-  await headless_map(GD_MAPS.level);
+  await headless_map(GD_BASE_MAPS.hub);
   assert(
-    sv.active === true && sv.name === GD_MAPS.level,
+    sv.active === true && sv.name === GD_BASE_MAPS.hub,
     "server map " + sv.name,
   );
 });
