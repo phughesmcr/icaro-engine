@@ -244,6 +244,20 @@ Deno.test("startup: a first run on the base keeps WASD over id's default.cfg", (
   });
 });
 
+Deno.test("startup: a game directory with no configs changes nothing", () => {
+  const read = () =>
+    JSON.stringify([
+      keys.keybindings.slice(),
+      cvar.Cvar_VariableString("cl_forwardspeed"),
+      cvar.Cvar_VariableString("cl_backspeed"),
+    ]);
+  let base = null;
+  startup(null, () => base = read());
+
+  addPak("mod_plain.pak", { "progs.dat": "x" });
+  startup(null, () => assertEqual(read(), base, "same as the base alone"));
+});
+
 Deno.test("startup: the saved config wins over the base and the web defaults", () => {
   startup('bind "w" "+jump"\ncl_forwardspeed "250"\n', () => {
     assertEqual(bind("w"), "+jump", "saved bind");
