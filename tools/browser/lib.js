@@ -2,7 +2,8 @@
 // performance harness (perf.js). Runs under Node (Playwright needs it), not
 // Deno: `deno task smoke` and `deno task perf` start Node.
 //
-// The page is the Vite dev server with LibreQuake from `deno task fetch-data`
+// The smoke test's first part plays Icaro's own base from the built client
+// (startBuiltServer) and needs no game data. For everything else the page is the Vite dev server with LibreQuake from `deno task fetch-data`
 // in the game data folder (server/data_dir.js: $ICARO_DATA, else ~/.quake),
 // which Vite serves as /static/librequake/. The run's Vite is given a data
 // folder holding only LibreQuake (a temp folder linking <data>/librequake), so
@@ -35,6 +36,7 @@ import { gzipSync } from "node:zlib";
 import { chromium } from "playwright";
 
 import { DataDir_Get } from "../../server/data_dir.js";
+import { BASE_PAK_PATH } from "../base/build.js";
 
 export const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const HOST = "127.0.0.1";
@@ -51,8 +53,8 @@ const LQ_PAK = LQ_DIR + "/id1/pak0.pak";
 
 /**
  * Requests that are allowed to fail with a 404, by exact path. Each is a probe
- * for optional data that LibreQuake doesn't have; the browser logs every 404
- * as a console error, and any other 404 fails the run.
+ * for optional data that LibreQuake or Icaro's base doesn't have; the browser
+ * logs every 404 as a console error, and any other 404 fails the run.
  */
 export const ALLOWED_404 = new Map([
   // src/platform/browser/intro.ts Intro_LocalPaks: on a local development
@@ -70,11 +72,25 @@ export const ALLOWED_404 = new Map([
     "/static/librequake/id1/PAK2.PAK",
     "COM_AddPakSequence: upper-case retry at the end of the sequence",
   ],
+  // the base is one pak, so pak1 ends its sequence
+  [
+    "/static/icaro/id1/pak1.pak",
+    "COM_AddPakSequence: end of the base's pak sequence",
+  ],
+  [
+    "/static/icaro/id1/PAK1.PAK",
+    "COM_AddPakSequence: upper-case retry at the end of the sequence",
+  ],
 ]);
+
+/** Whether LibreQuake has been fetched into the data folder. */
+export function haveLibreQuake() {
+  return existsSync(LQ_PAK);
+}
 
 /** Fails with a message when LibreQuake hasn't been fetched. */
 export function requireLibreQuake() {
-  if (existsSync(LQ_PAK) === false) {
+  if (haveLibreQuake() === false) {
     throw new Error(
       `${LQ_PAK} is missing: run \`deno task fetch-data\` first`,
     );
@@ -161,16 +177,9 @@ export async function startServer({ production = false } = {}) {
       "--strictPort",
     ] :
     [vite, "--host", HOST, "--port", String(port), "--strictPort"];
-  const child = spawn(process.execPath, args, {
-    cwd: ROOT,
-    env: { ...process.env, ICARO_DATA: dataDir },
-    stdio: ["ignore", "pipe", "pipe"],
-  });
-  let output = "";
-  child.stdout.on("data", (d) => output += d);
-  child.stderr.on("data", (d) => output += d);
+  const child = spawnVite(args, dataDir);
   const stop = () => {
-    child.kill();
+    child.process.kill();
     // the link first, so removing the folder can't reach the real data
     try {
       unlinkSync(join(dataDir, "librequake"));
@@ -186,15 +195,90 @@ export async function startServer({ production = false } = {}) {
       rmSync(outDir, { recursive: true, force: true });
     }
   };
+  await waitForServer(child, stop);
+  return stop;
+}
+
+/** Icaro's base pak under the site's root (tools/base/build.js). */
+const BASE_PAK_URL = "/static/" + BASE_PAK_PATH;
+
+/**
+ * Builds the client as it is deployed (`deno task client-build`, into
+ * cloudflare/client/dist/: Vite's bundle, sw.js with its precache list, and
+ * Icaro's base pak built from base/) and serves it with `vite preview` from an
+ * empty data folder, so only what dist/ holds is served. Uncommitted changes
+ * are built too (--allow-dirty), but a new file must be `git add`ed first: the
+ * build fails on a bundled file git doesn't track. Sets ORIGIN
+ * and returns an async function that stops the server and resolves once it is
+ * gone, which is how the smoke test goes offline. ICARO_URL doesn't apply.
+ * Throws if the client can't be built or the base pak isn't served.
+ */
+export async function startBuiltServer() {
+  await run("deno", ["task", "client-build", "--allow-dirty"]);
+  const dataDir = mkdtempSync(join(tmpdir(), "icaro-data-"));
+  const port = await freePort();
+  ORIGIN = `http://${HOST}:${port}`;
+  const child = spawnVite([
+    ROOT + "node_modules/vite/bin/vite.js",
+    "preview",
+    "--outDir",
+    "cloudflare/client/dist",
+    "--host",
+    HOST,
+    "--port",
+    String(port),
+    "--strictPort",
+  ], dataDir);
+  const stop = async () => {
+    if (child.process.exitCode === null && child.process.signalCode === null) {
+      const exited = new Promise((resolve) =>
+        child.process.on("exit", resolve)
+      );
+      child.process.kill();
+      await exited;
+    }
+    rmSync(dataDir, { recursive: true, force: true });
+  };
+  await waitForServer(child, stop);
+  const response = await fetch(ORIGIN + BASE_PAK_URL);
+  const magic = new TextDecoder().decode(
+    (await response.arrayBuffer()).slice(0, 4),
+  );
+  if (response.ok === false || magic !== "PACK") {
+    await stop();
+    throw new Error(
+      `the built client doesn't serve the base pak: ${BASE_PAK_URL} answered ` +
+        `HTTP ${response.status}`,
+    );
+  }
+  return stop;
+}
+
+/** Starts Vite with `dataDir` as its game data folder, keeping its output. */
+function spawnVite(args, dataDir) {
+  const child = {
+    process: spawn(process.execPath, args, {
+      cwd: ROOT,
+      env: { ...process.env, ICARO_DATA: dataDir },
+      stdio: ["ignore", "pipe", "pipe"],
+    }),
+    output: "",
+  };
+  child.process.stdout.on("data", (d) => child.output += d);
+  child.process.stderr.on("data", (d) => child.output += d);
+  return child;
+}
+
+/** Waits until ORIGIN answers; calls stop and throws if it never does. */
+async function waitForServer(child, stop) {
   const deadline = Date.now() + 30_000;
   while (await serverUp() === false) {
-    if (child.exitCode !== null || Date.now() > deadline) {
-      stop();
-      throw new Error("Vite didn't start:\n" + output);
+    if (child.process.exitCode !== null || Date.now() > deadline) {
+      await stop();
+      throw new Error("Vite didn't start:\n" + child.output);
     }
     await sleep(250);
   }
-  return stop;
 }
 
 /** Runs a command to completion; rejects with its output on failure. */
@@ -210,7 +294,11 @@ function run(command, args) {
     child.on("error", reject);
     child.on("exit", (code) => {
       if (code === 0) resolve(output);
-      else reject(new Error(`${args[1]} exited ${code}:\n${output}`));
+      else {
+        reject(
+          new Error(`${command} ${args.join(" ")} exited ${code}:\n${output}`),
+        );
+      }
     });
   });
 }
