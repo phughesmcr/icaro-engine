@@ -316,8 +316,8 @@ export function headless_search_paths(opts = {}) {
  *   the default pak.
  * opts.base: a basedir holding id1/ and the game directories, such as
  *   <data>/rerelease (the 2021 rerelease's layout; main.js's ?base=) or
- *   GD_ICARO_DIR (Icaro's own base). The pak then defaults to <base>/id1/pak0.pak, with pak_sequence defaulting to
- *   true. Without it, the basedir is the pak's directory, or its parent when
+ *   GD_ICARO_DIR (Icaro's own base). The pak then defaults to
+ *   <base>/id1/pak0.pak, with pak_sequence defaulting to true. Without it, the basedir is the pak's directory, or its parent when
  *   that directory is named id1 (as game_server.js resolves it).
  * opts.argv: extra command-line arguments (com_argv), e.g. ['-nomonsters'].
  *   As in common.c COM_InitFilesystem, -rogue, -hipnotic, -quoth and each

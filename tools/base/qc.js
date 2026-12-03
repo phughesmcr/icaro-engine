@@ -103,19 +103,22 @@ export async function Qc_CompileAsync(compilerPath) {
     const out = join(src, "progs.dat");
     // three tries, as in Qc_Compile
     for (let attempt = 0;; attempt++) {
-      const log = await new Promise((resolve) => {
+      const run = await new Promise((resolve) => {
         execFile(
           exe,
           QC_COMPILER_ARGS,
           { cwd: src, env: {} },
-          (error, stdout, stderr) =>
-            resolve(error === null ? null : error + "\n" + stdout + stderr),
+          (error, stdout, stderr) => resolve({ error, log: stdout + stderr }),
         );
       });
-      if (log === null && existsSync(out)) {
+      if (run.error === null && existsSync(out)) {
         return new Uint8Array(readFileSync(out));
       }
-      if (attempt === 2) throw new Error("FTEQCC failed: " + log);
+      if (attempt === 2) {
+        throw new Error(
+          "FTEQCC failed: " + (run.error ?? "no progs.dat") + "\n" + run.log,
+        );
+      }
     }
   } finally {
     rmSync(src, { recursive: true, force: true });

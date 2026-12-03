@@ -77,10 +77,11 @@ Deno.test("base wiring: TD_MountBase mounts the base as unmodified data", async 
 Deno.test("base wiring: the dev server's pak is built once until base/ changes", async () => {
   let builds = 0;
   let fail = true;
+  let progs = new Uint8Array(4);
   const pak = Base_DevPak(BASE_DIR, () => {
     builds++;
     if (fail) return Promise.reject(new Error("no compile"));
-    return Promise.resolve(null);
+    return Promise.resolve(progs);
   });
   let rejected = false;
   await pak.get().catch(() => rejected = true);
@@ -92,4 +93,11 @@ Deno.test("base wiring: the dev server's pak is built once until base/ changes",
   pak.invalidate();
   assert(await pak.get() !== a, "rebuilt");
   same(builds, 3, "builds");
+
+  // no compiler: the pak is served, and the next request looks again
+  progs = null;
+  pak.invalidate();
+  await pak.get();
+  await pak.get();
+  same(builds, 5, "a pak without progs.dat wasn't kept");
 });

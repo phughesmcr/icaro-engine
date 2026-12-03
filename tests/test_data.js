@@ -9,19 +9,16 @@ import { Base_ReadSources } from "../tools/base/sources.js";
 
 /**
  * Builds Icaro's base pak from base/ in memory and mounts it, so it needs no
- * data folder and no task run first. progs: the compiled QuakeC
- * (Qc_ProgsForTest().bytes in tools/base/qc.js), or null for a pak without
- * progs.dat, which boots and draws but starts no map: a test that starts one
- * compiles it first and ignores itself without a compiler, as
- * tests/base_play_test.js does. Returns the mounted pack.
+ * data folder and no task run first. The pak has no progs.dat (no compiler is
+ * run), so it boots and draws but starts no map. Returns the mounted pack.
  */
-export async function TD_MountBase(progs = null) {
+export async function TD_MountBase() {
   const pak = await import("../src/core/pak.ts");
   const sources = Base_ReadSources(
     fileURLToPath(new URL("../base", import.meta.url)),
   );
   const pack = await pak.COM_OpenBlobPak(
-    new Blob([Base_Build(sources, progs)]),
+    new Blob([Base_Build(sources)]),
     "pak0.pak",
   );
   if (pack === null) throw new Error("TD_MountBase: the base pak didn't open");
