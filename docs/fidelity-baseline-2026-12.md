@@ -57,7 +57,7 @@ Severity is for a single-player user: **High** breaks play with ordinary
 settings; **Medium** is a visible difference or a missing feature many players
 or mods use; **Low** is narrow or cosmetic.
 
-### F1. The 3D view is placed upside down in the window (High)
+### F1. The 3D view rectangle is mirrored vertically (High)
 
 - Evidence: `R_VrectToViewport` (`src/render/gl_rmain.ts`) computes GL's
   bottom-left `y` and passes it to three.js `setViewport`, whose origin is
@@ -74,21 +74,26 @@ or mods use; **Low** is narrow or cosmetic.
 - Evidence: Arcane Dimensions (`csprogs.dat` in `pak0.pak` and `pak2.pak`) and
   Copper (loose `csprogs.dat`) define `CSQC_DrawHud` and `CSQC_DrawScores`.
   Icaro never loads them and draws the classic HUD (seen with both).
-- Copper's calls 33 builtins: the 2D ones (#316-317, #320, #322-328), `getstat`
-  (#330-331), `getplayerkeyvalue` (#348), `sprintf` and plain math. Arcane
-  Dimensions' calls 35, adding `clearscene`, `addentities`, `setproperty`,
-  `renderscene` (#300-304), `print` (#339), `registercommand` (#352),
-  `serverkey` (#354) and `clientcommand` (#440), with `CSQC_UpdateView` and
-  `CSQC_InputEvent`.
+- Copper's calls 33 builtins, among them the 2D ones (#317, #320, #322-328),
+  `getstat` (#330-331), `getplayerkeyvalue` (#348), `sprintf` and plain math.
+  Arcane Dimensions' calls 35.
+- Ironwail's CSQC is HUD-only: it runs `CSQC_Init`, `CSQC_Shutdown`,
+  `CSQC_DrawHud` and `CSQC_DrawScores`. Arcane Dimensions also defines
+  `CSQC_UpdateView` and `CSQC_InputEvent` and calls `clearscene`, `addentities`,
+  `setproperty`, `renderscene` (#300-304), `print` (#339) and `serverkey`
+  (#354); Ironwail has none of these as CSQC builtins, so they have no reference
+  here.
 - Reference: Ironwail `host.c` `CL_LoadCSProgs`, `pr_cmds.c`, `sbar.c`.
   QuakeSpasm has no CSQC, so Icaro matches it today.
 
 ### F3. The server never sends `U_LERPFINISH` (Medium)
 
-- Evidence: the client parses it (`src/core/client/cl_parse.ts`), nothing in
-  `src/core/server/` sets it, and `src/render/gl_mesh.ts` notes its absence.
-  Animations and monster steps with a think interval other than 0.1 s are
-  interpolated over the wrong time.
+- Evidence: nothing in `src/core/server/` sends a think interval, and
+  `src/render/gl_mesh.ts` notes its absence. Animations and monster steps with a
+  think interval other than 0.1 s are interpolated over the wrong time. The
+  server sends QW-style delta entities (`PE_*` bits) under `PROTOCOL_ICARO`, so
+  Fitz's `U_LERPFINISH` bit (which the client parses, for other protocols) has
+  no place there: it needs an Icaro extension, client and server together.
 - Reference: QuakeSpasm and Ironwail `sv_phys.c` `SV_Physics`
   (`ent->sendinterval`), `sv_main.c` `SV_WriteEntitiesToClient`.
 
@@ -103,14 +108,14 @@ or mods use; **Low** is narrow or cosmetic.
 
 - Evidence: no `snd_waterfx` and no filter in `src/core/snd_dma.ts`.
 - Reference: Ironwail `snd_dma.c` `S_UnderwaterIntensityForContents`,
-  `snd_mix.c` `S_SetUnderwaterIntensity`.
+  `snd_mix.c` `S_SetUnderwaterIntensity`. QuakeSpasm has neither.
 
 ### F6. No zoom, no `freelook` (Medium)
 
 - Evidence: `+zoom`, `-zoom`, `togglezoom`, `zoom_fov`, `zoom_speed` and
   `freelook` are missing.
 - Reference: Ironwail `gl_screen.c` `SCR_UpdateZoom`, `cl_main.c` (`freelook`),
-  `cl_input.c`.
+  `cl_input.c`. QuakeSpasm has neither.
 
 ### F7. No autosave during play, no autoload (Medium)
 
@@ -139,7 +144,7 @@ or mods use; **Low** is narrow or cosmetic.
 
 - Evidence: `src/render/gl_mesh.ts` and `gl_rmain.ts` scale alias models and
   sprites; `R_DrawBrushModel` (`src/render/gl_rsurf.ts`) never reads `e.scale`.
-  No map was found that depends on it (not searched for).
+  Maps that depend on it were not searched for.
 - Reference: QuakeSpasm `r_brush.c` `R_DrawBrushModel`
   (`R_RotateForEntity (..., e->scale)`); Ironwail `r_world.c`
   `R_InitBModelInstance`.
@@ -164,7 +169,8 @@ or mods use; **Low** is narrow or cosmetic.
 - Evidence: `setpos`, `viewpos`, `tracepos`, `path`, `condump`, `bindlist`,
   `imagelist`, `imagedump`, `sv_protocol` (QuakeSpasm and Ironwail);
   `writeconfig`, `skies`, `r_showbboxes_filter` (Ironwail only).
-- Reference: QuakeSpasm `host_cmd.c`, `keys.c`, `console.c`.
+- Reference: QuakeSpasm `host_cmd.c`, `common.c` (`path`), `cl_main.c`
+  (`viewpos`), `keys.c`, `console.c`.
 
 ### F14. Local packet overflow on large maps, transient only (Low)
 
