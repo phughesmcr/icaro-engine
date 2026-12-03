@@ -23,8 +23,8 @@
 //   static/icaro/engine.pak (docs/intro-design-2026-12.md): network first, as
 //   code is, in a cache of their own that a deploy doesn't purge, so
 //   ?base=icaro still starts offline after an update and every game keeps the
-//   engine's files. Each is stored when the page loads it, not on install. The
-//   worker
+//   engine's files. Each is stored when the page loads it (the launcher
+//   fetches them after its first paint), not on install. The worker
 //   always asks the network for the whole file, also for a Range request: a
 //   browser sends Accept-Encoding: identity with Range, so a ranged request
 //   (the engine's first, 12 bytes) would bring the pak uncompressed, and the
@@ -58,9 +58,10 @@
 //   header. Offline, these get a 404, which the pak loader treats as "no such
 //   pak", so an offline launch still starts.
 //
-// On install it fetches the shell, but no pak: a bot that loads the page
-// runs this too, and nothing pak-related is fetched before a person acts
-// (src/intro.ts). The first page load runs before
+// On install it fetches the shell, but no pak: which paks a visit downloads
+// is the page's to decide (src/platform/browser/intro.ts: Icaro's own two
+// after the launcher is drawn, unless the browser asks to save data; every
+// other one only after a person acts). The first page load runs before
 // this worker controls it, so once the page has loaded it posts the URLs it
 // fetched (main.js, src/*.js, three's files) and the worker caches those
 // too, music last. No file list is kept here, so new modules need no change to
