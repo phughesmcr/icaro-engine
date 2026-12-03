@@ -8,17 +8,37 @@ import { Base_Build, Base_Progs } from "../tools/base/build.js";
 import { Base_ReadSources } from "../tools/base/sources.js";
 
 /**
- * Builds Icaro's base pak from base/ in memory and mounts it, so it needs no
- * data folder and no task run first. It holds the committed progs.dat. Returns
- * the mounted pack.
+ * Icaro's base pak, built from base/ in memory, so it needs no data folder and
+ * no task run first. It holds the committed progs.dat.
  */
-export async function TD_MountBase() {
-  const pak = await import("../src/core/pak.ts");
+export function TD_BasePakBytes() {
   const sources = Base_ReadSources(
     fileURLToPath(new URL("../base", import.meta.url)),
   );
+  return Base_Build(sources, Base_Progs(sources));
+}
+
+/**
+ * Calls fn with the path of the base pak written to a temporary folder, which
+ * is removed afterwards: headless_init mounts a file
+ * (`TD_WithBasePak((pak) => headless_init({ pak }))`) and reads one this small
+ * whole.
+ */
+export async function TD_WithBasePak(fn) {
+  const dir = await Deno.makeTempDir({ prefix: "icaro-base-test-" });
+  try {
+    await Deno.writeFile(dir + "/pak0.pak", TD_BasePakBytes());
+    return await fn(dir + "/pak0.pak");
+  } finally {
+    await Deno.remove(dir, { recursive: true });
+  }
+}
+
+/** Mounts the base pak (TD_BasePakBytes) and returns the mounted pack. */
+export async function TD_MountBase() {
+  const pak = await import("../src/core/pak.ts");
   const pack = await pak.COM_OpenBlobPak(
-    new Blob([Base_Build(sources, Base_Progs(sources))]),
+    new Blob([TD_BasePakBytes()]),
     "pak0.pak",
   );
   if (pack === null) throw new Error("TD_MountBase: the base pak didn't open");

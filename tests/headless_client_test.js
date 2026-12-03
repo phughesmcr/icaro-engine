@@ -1,5 +1,5 @@
 // server/headless_host.js: the whole engine (Host_Init, a local server and a
-// client over the loopback driver) runs under Deno on the shareware pak, with
+// client over the loopback driver) runs under Deno on Icaro's base pak, with
 // no browser and no WebGL, and the client's state advances frame by frame.
 
 import {
@@ -19,7 +19,8 @@ import { sv, svs } from "../src/core/server/server.ts";
 import { Cbuf_AddText, Cmd_Exists } from "../src/core/cmd.ts";
 import { key_game } from "../src/core/keys.ts";
 import { IT_QUAD, STAT_HEALTH } from "../src/games/quake/quakedef.ts";
-import { GD_MAPS } from "../server/game_data.js";
+import { GD_BASE_MAPS } from "../server/game_data.js";
+import { TD_WithBasePak } from "./test_data.js";
 import { key_state } from "../src/core/key_state.ts";
 import { Cvar_FindVar } from "../src/core/cvar.ts";
 import { game_client_state } from "../src/core/game_client.ts";
@@ -40,7 +41,7 @@ function assert(cond, message) {
 
 // Host_Init runs once per process, so every test shares this host and they
 // run in order
-await headless_init();
+await TD_WithBasePak((pak) => headless_init({ pak }));
 
 function stepFrames(count) {
   let ran = 0;
@@ -90,8 +91,8 @@ Deno.test("headless: CL_Host_Register installs Quake's GameClient", () => {
   assert(cshift.percent === 0, "no powerup, no cshift");
 });
 
-Deno.test("headless: map e1m1 signs a loopback client on", async () => {
-  const frames = await headless_map(GD_MAPS.level);
+Deno.test("headless: map start signs a loopback client on", async () => {
+  const frames = await headless_map(GD_BASE_MAPS.hub);
 
   assert(frames < 20, "signon took " + frames + " frames");
   assert(cls.signon === SIGNONS, "cls.signon " + cls.signon);
@@ -102,13 +103,13 @@ Deno.test("headless: map e1m1 signs a loopback client on", async () => {
     "not on the loopback driver",
   );
   assert(
-    sv.active === true && sv.name === GD_MAPS.level,
+    sv.active === true && sv.name === GD_BASE_MAPS.hub,
     "server map " + sv.name,
   );
   assert(svs.maxclients === 1, "maxclients " + svs.maxclients);
   assert(
     cl.worldmodel !== null &&
-      cl.worldmodel.name === "maps/" + GD_MAPS.level + ".bsp",
+      cl.worldmodel.name === "maps/" + GD_BASE_MAPS.hub + ".bsp",
     "client world model",
   );
   assert(
@@ -135,9 +136,8 @@ Deno.test("headless: frames advance client time, stats and entities", () => {
   );
   assert(cl.stats[STAT_HEALTH] === 100, "health " + cl.stats[STAT_HEALTH]);
 
-  // The signon sent a baseline for each of the map's entities; updates come
-  // only for those in the player's PVS, which at e1m1's start is the player
-  // and the shells box
+  // The signon sends a baseline for each entity with a model. In the base's
+  // rooms that is the player alone (the exit trigger has none)
   let baselines = 0;
   let seen = 0;
   for (let i = 1; i < cl.num_entities; i++) {
@@ -146,8 +146,8 @@ Deno.test("headless: frames advance client time, stats and entities", () => {
   }
 
   const player = cl_entities[cl.viewentity];
-  assert(baselines > 50, baselines + " entity baselines with a model");
-  assert(seen >= 2, seen + " entities with a model");
+  assert(baselines === 1, baselines + " entity baselines with a model");
+  assert(seen === 1, seen + " entities with a model");
   assert(
     player.model !== null && player.model.name === "progs/player.mdl",
     "player model",
@@ -174,13 +174,13 @@ Deno.test("headless: console commands move the player", () => {
 });
 
 Deno.test("headless: a second map waits for the new level", async () => {
-  await headless_map(GD_MAPS.next);
+  await headless_map(GD_BASE_MAPS.next);
 
   assert(cls.signon === SIGNONS, "cls.signon " + cls.signon);
-  assert(sv.name === GD_MAPS.next, "server map " + sv.name);
+  assert(sv.name === GD_BASE_MAPS.next, "server map " + sv.name);
   assert(
     cl.worldmodel !== null &&
-      cl.worldmodel.name === "maps/" + GD_MAPS.next + ".bsp",
+      cl.worldmodel.name === "maps/" + GD_BASE_MAPS.next + ".bsp",
     "client world model",
   );
 
@@ -203,7 +203,7 @@ Deno.test("headless: a missing map rejects instead of hanging", async () => {
   );
   // The old level keeps running
   assert(
-    cls.signon === SIGNONS && sv.name === GD_MAPS.next,
-    "e1m2 is no longer running",
+    cls.signon === SIGNONS && sv.name === GD_BASE_MAPS.next,
+    "next is no longer running",
   );
 });

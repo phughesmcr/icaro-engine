@@ -4,6 +4,7 @@
 // (server/headless_host.js), so the cvars are the real registered ones.
 
 import { headless_frame, headless_init } from "../server/headless_host.js";
+import { TD_WithBasePak } from "./test_data.js";
 import {
   URLCfg_Argv,
   URLCfg_BaseDirs,
@@ -307,7 +308,7 @@ Deno.test("URLCFG_CVARS entries are well formed", () => {
 });
 
 // The engine, for the checks against real cvars
-await headless_init();
+await TD_WithBasePak((pak) => headless_init({ pak }));
 // The headless host has no renderer (docs/engine-interfaces.md decision 4),
 // so the renderer's cvars and commands (R_Init) are registered here, as the
 // browser client's Renderer.init does.
