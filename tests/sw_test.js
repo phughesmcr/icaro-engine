@@ -463,10 +463,13 @@ Deno.test("sw: the base pak loaded once answers its requests offline", async () 
     fail("install fetched the base pak");
   }
 
-  // as COM_FetchPak does: the header by Range, then the whole pak
-  if ((await w.fetch(baseProbe())).status !== 206) fail("probe not a 206");
-  const whole = await w.fetch(new Request(BASE_URL));
-  await expectResponse(whole, 200, "PACK-icaro-base");
+  // as COM_FetchPak asks first, by Range: the worker fetches the whole file
+  // (a ranged request would come uncompressed) and answers with it
+  await expectResponse(await w.fetch(baseProbe()), 200, "PACK-icaro-base");
+  const sent = w.net.requests.at(-1);
+  if (sent.range !== null || sent.cache !== "no-cache") {
+    fail("sent " + JSON.stringify(sent));
+  }
   await w.settle();
 
   // a deploy: the old code cache goes, the pak stays
@@ -481,16 +484,6 @@ Deno.test("sw: the base pak loaded once answers its requests offline", async () 
     200,
     "PACK-icaro-base",
   );
-});
-
-Deno.test("sw: a base pak answering a Range request whole is kept", async () => {
-  const w = loadWorker(BASE_FILES);
-  // a server that ignores Range
-  w.net.answer = () => new Response("PACK-whole", { status: 200 });
-  await w.fetch(baseProbe());
-  await w.settle();
-  w.net.online = false;
-  await expectResponse(await w.fetch(baseProbe()), 206, "PACK");
 });
 
 Deno.test("sw: the base pak is network first, and offline without a copy is a 404", async () => {

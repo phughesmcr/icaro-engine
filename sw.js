@@ -21,9 +21,14 @@
 // - Icaro's own base pak, static/icaro/id1/pak0.pak (the one pak the site
 //   serves, docs/base-content.md): network first, as code is, in a cache of its
 //   own that a deploy doesn't purge, so ?base=icaro still starts offline after
-//   an update. It is stored when the page fetches it whole, not on install.
-//   Offline, a Range request is cut from the stored copy. A slow link answers
-//   from the copy after the timeout below.
+//   an update. It is stored when the page loads it, not on install. The worker
+//   always asks the network for the whole file, also for a Range request: a
+//   browser sends Accept-Encoding: identity with Range, so a ranged request
+//   (the engine's first, 12 bytes) would bring the pak uncompressed, and the
+//   client Worker answers it with the whole file anyway. Online, that 200
+//   answers the Range request, as HTTP allows, and the engine uses it. Offline,
+//   or after the timeout below, the stored copy answers, a Range request with a
+//   206 cut from it.
 // - Content-hashed Vite build assets in assets/ (matching
 //   -<hash>.(js|css|wasm)): cache first (immutable). Each deploy writes a new
 //   build id into CACHE_NAME, so stale hashed chunks from older deploys are
@@ -231,11 +236,8 @@ async function SW_Network(request) {
   }
 }
 
-// The base pak: network first. A 200 is stored, also when it answers a Range
-// request (a server that ignores Range sends the whole pak, which the engine
-// then uses); a 206 isn't, and the engine's whole request follows it. The page
-// gets the response while it is stored, so its progress bar follows the
-// download. Without the network, or after the timeout, the stored copy answers.
+// The base pak (see the header): network first, always whole. The page gets the
+// response while a copy of it is stored.
 async function SW_BasePak(request, event) {
   const key = new URL(BASE_PAK, scopeURL()).href;
   const stored = async () => {
@@ -249,7 +251,9 @@ async function SW_BasePak(request, event) {
     }
   };
 
-  const network = fetch(request, revalidating(request)).then((response) => {
+  // the URL, not the request, so no Range header goes with it
+  const init = revalidating(request) ?? { cache: request.cache };
+  const network = fetch(request.url, init).then((response) => {
     if (response.status === 200) {
       const copy = response.clone();
       event.waitUntil(
