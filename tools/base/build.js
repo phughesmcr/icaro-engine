@@ -12,6 +12,7 @@ import {
   Map_SourceName,
 } from "./map.js";
 import { Pak_Write } from "./pak.js";
+import { PLAYER_MDL_NAME, PlayerMdl_Build } from "./player_mdl.js";
 import {
   BASE_SOUND_NAMES,
   Sound_Build,
@@ -55,8 +56,8 @@ export const BASE_GENERATOR_SOURCES = [
 /**
  * sources: a Map from path under base/ (forward slashes) to Uint8Array.
  * Returns the pak's bytes: BASE_COPIED_FILES as they are, gfx/colormap.lmp
- * generated from the palette, the 2D art (Gfx_Build): gfx.wad and the loose
- * gfx/*.lmp files, the sounds (Sound_Build): one sound/<name>.wav for each
+ * generated from the palette, progs/player.mdl (PlayerMdl_Build), the 2D art
+ * (Gfx_Build): gfx.wad and the loose gfx/*.lmp files, the sounds (Sound_Build): one sound/<name>.wav for each
  * base/sound/<name>.json, and the maps (Map_Build): one maps/<name>.bsp for each
  * base/maps/<name>.json. Throws when a source is missing or unexpected, or the
  * pak is over BASE_PAK_BUDGET.
@@ -99,6 +100,8 @@ export function Base_Build(sources) {
   );
   entries.push({ name: "gfx.wad", data: gfx.wad });
   for (const lmp of gfx.lmps) entries.push(lmp);
+
+  entries.push({ name: PLAYER_MDL_NAME, data: PlayerMdl_Build() });
 
   for (const wav of Sound_Build(sources)) entries.push(wav);
   for (const bsp of Map_Build(sources)) entries.push(bsp);

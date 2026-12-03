@@ -181,6 +181,7 @@ Deno.test("base: the pak holds the core files", () => {
     "gfx/colormap.lmp",
     "gfx/conback.lmp",
     "gfx/palette.lmp",
+    "progs/player.mdl",
     "quake.rc",
   ];
   // plus the loose menu, screen and help pictures (base_menus_test.js lists

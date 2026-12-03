@@ -55,9 +55,11 @@ QuakeWorld-style client prediction.
   `gfx/*.lmp` pics (conback, menus, screens, help pages) from them. The maps are
   JSON descriptions in `base/maps/` that `tools/base/room.js` builds into closed
   BSP29 rooms through `tools/base/synthetic_bsp.js` (the lump writer that
-  `tests/{bsp2,bspx,lit,lit_water,external_textures}_test.js` also use). Its
-  generators use only `+ - * /`, comparisons and integer hashing (no `sin`,
-  `pow`, `sqrt`; see `raster.js`), so the pinned hash holds on every platform.
+  `tests/{bsp2,bspx,lit,lit_water,external_textures}_test.js` also use). The
+  model is `tools/base/player_mdl.js` (`progs/player.mdl`, a winged pilot;
+  `mdlview.js` reads it back for tests and `base-render`). Its generators use
+  only `+ - * /`, comparisons and integer hashing (no `sin`, `pow`, `sqrt`; see
+  `raster.js`), so the pinned hash holds on every platform.
 - `tools/`: offline helpers and `tools/bench/` headless Deno benchmarks (only
   `tools/base/`, `tools/fetch_data.js`, `tools/layer_graph.js` and
   `tools/worktree_setup.js` are linted/type-checked in CI).
@@ -89,7 +91,8 @@ QuakeWorld-style client prediction.
 - `deno task base-render <folder>`: renders the base's `conchars`, `conback`,
   menu, HUD and help pictures and its maps' textures (`maptex.png`) to PNG
   sheets in `<folder>` through its palette, with a top-down sketch of each map
-  (`map-<name>.png`), to look at, and its sounds to `.wav` files
+  (`map-<name>.png`) and the player model's skin and views (`player-skin.png`,
+  `player-views.png`), to look at, and its sounds to `.wav` files
   (`misc_menu1.wav`, ...) to play with `afplay`. Never commit them.
 - `deno task serve`: Vite dev server on `http://127.0.0.1:8137/` (supports HTTP
   Range; run `npm ci` once first). `deno task dev` is the same on Vite's own
