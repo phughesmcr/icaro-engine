@@ -66,17 +66,17 @@ own features have none (AGENTS.md, Compatibility and fidelity, and Game data).
 
 1. A really good single-player Quake and mod-compatible engine that runs in the
    latest desktop Chrome.
-2. Multiplayer that works really well.
-3. Performance: rendering and more.
-4. Agent accessibility: people's agents using Icaro through the agent API and
+2. Performance: rendering and more.
+3. Agent accessibility: people's agents using Icaro through the agent API and
    MCP, which exist and are not yet complete
    ([agent-interface.md](agent-interface.md)).
+4. Multiplayer that works really well.
 5. Mobile: performance, multiplayer, UI (a new HUD).
 6. A Three.js deep dive: elite-level Three.js code.
 
 Tools for building the engine itself are not one of these goals. They come when
 they speed one up, as Phase 8 in [architecture-plan.md](architecture-plan.md)
-does before multiplayer.
+does now.
 
 ## Source ports to learn from
 
