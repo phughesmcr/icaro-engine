@@ -8,6 +8,7 @@ import { GL_RegisterCullMaterial } from "./glquake.ts";
 import { Sys_Error } from "../platform/sys.ts";
 import { Sky_GetSkyBox } from "./gl_sky.ts";
 import {
+  WORLD_ARRAY_MAX_LAYERS,
   WorldArrays_Add,
   WorldArrays_Animate,
   WorldArrays_Build,
@@ -2841,7 +2842,7 @@ function R_LightmapToRGBA(
 // texSubImage2D (R_UploadLightmapRows); on WebGPU, or without a renderer
 // (tests, server), re-upload the block.
 //
-// The world's batches sample the lightmap array (R_BuildWorldMeshes), whose
+// The world's batches sample the lightmap arrays (R_BuildWorldMeshes), whose
 // layers share the block textures' data, so the same converted rows serve
 // both. A block's own texture is then uploaded only if something else samples
 // it (lightmap_gpu_used: a brush entity, lit water, a world batch that kept a
@@ -2920,18 +2921,20 @@ export function R_UploadLightmapRect(
   );
 
   const webgl = r !== null && r.backend?.isWebGLBackend === true;
-  const array = _lightmapArray;
-  if (array !== null) {
+  const n = Math.floor(i / WORLD_ARRAY_MAX_LAYERS);
+  const array = _lightmapArrays[n];
+  if (array !== undefined) {
+    const layer = i % WORLD_ARRAY_MAX_LAYERS;
     if (r === null) {
       array.needsUpdate = true;
     } else if (webgl) {
-      R_UploadLightmapRows(tex, array, i, theRect, r);
-    } else if (_lightmapArrayFresh) {
+      R_UploadLightmapRows(tex, array, layer, theRect, r);
+    } else if (_lightmapArrayFresh[n]) {
       // never uploaded: a layer update would send only that layer
       r.initTexture!(array);
-      _lightmapArrayFresh = false;
+      _lightmapArrayFresh[n] = false;
     } else {
-      array.addLayerUpdate(i);
+      array.addLayerUpdate(layer);
       array.needsUpdate = true;
     }
     if (lightmap_gpu_used[i] !== 1) return;
@@ -2971,10 +2974,11 @@ export function R_LightmapsContextRestored(): void {
     const tex = lightmapTextures[i];
     if (tex != null) tex.needsUpdate = true;
   }
-  if (_lightmapArray !== null) {
-    _lightmapArray.needsUpdate = true;
-    _lightmapArrayFresh = true;
-  }
+  // forEach skips the arrays no batch made
+  _lightmapArrays.forEach((array, n) => {
+    array!.needsUpdate = true;
+    _lightmapArrayFresh[n] = true;
+  });
 }
 
 VID_RegisterContextRestoredHook(R_LightmapsContextRestored);
@@ -3627,16 +3631,19 @@ export function GL_CreateSurfaceLightmap(surf: msurface_t): void {
 
 export const lightmapTextures: THREE.DataTexture[] = [];
 
-// The lightmap blocks as the layers of one texture, which the world's merged
-// batches sample (a vertex names its block). The block textures' data are
-// views of its data, so converting rows for one updates the other.
-// R_BuildWorldMeshes makes it when a batch uses it.
-let _lightmapArray: THREE.DataArrayTexture | null = null;
-// the data every block texture views: one RGBA block a layer
+// The lightmap blocks as layers of texture arrays, which the world's merged
+// batches sample (a vertex names its block's layer). One array holds
+// WORLD_ARRAY_MAX_LAYERS blocks, the layers every device allows, so array n
+// has blocks n * WORLD_ARRAY_MAX_LAYERS onwards: block i is layer
+// i % WORLD_ARRAY_MAX_LAYERS of it. The block textures' data are views of the
+// arrays' data, so converting rows for one updates the other.
+// R_BuildWorldMeshes makes an array when a batch uses it.
+const _lightmapArrays: (THREE.DataArrayTexture | undefined)[] = [];
+// the data every block texture and array views: one RGBA block a layer
 let _lightmapShared: Uint8Array | null = null;
-// not yet uploaded whole by the renderer (a layer update would send only one
-// layer of it)
-let _lightmapArrayFresh = false;
+// by array: not yet uploaded whole by the renderer (a layer update would send
+// only one layer of it)
+const _lightmapArrayFresh: boolean[] = [];
 // 1 for a block something other than the array samples (R_UploadLightmapRect)
 const lightmap_gpu_used: number[] = [];
 
@@ -3707,19 +3714,12 @@ function R_BuildWorldMeshes(): void {
   const merge = R_MergeWorldBatchGroups(batchGroups);
   WorldArrays_Build();
   WorldArrays_Animate(R_WorldArrayFrame);
-  let lightmapArray: THREE.DataArrayTexture | null = null;
-  for (const m of merge.merged) {
-    if (m.lit) {
-      lightmapArray = R_LightmapArray();
-      break;
-    }
-  }
   for (const m of merge.merged) {
     const material = GL_RegisterCullMaterial(GL_CreateWorldArrayMaterial({
       diffuseArray: m.ref.cls.diffuseArray!,
       fullbrightArray: m.ref.cls.fullbrightArray,
       layerMap: m.ref.cls.layerMap,
-      lightmapArray: m.lit ? lightmapArray : null,
+      lightmapArray: m.lit ? R_LightmapArray(m.lightmapArray) : null,
       underwater: m.underwater,
       alphaTest: m.cutout ? FENCE_ALPHATEST : 0,
     }));
@@ -3733,7 +3733,7 @@ function R_BuildWorldMeshes(): void {
       batchedMesh,
       "world_" + m.ref.cls.w + "x" + m.ref.cls.h + "_c" + m.ref.cls.id +
         (m.lit ? "_lit" : "_unlit") + (m.cutout ? "_fence" : "") +
-        "_r" + m.cell,
+        "_r" + m.cell + (m.lightmapArray > 0 ? "_lm" + m.lightmapArray : ""),
       m.underwater,
     );
     for (const item of m.items) {
@@ -3741,7 +3741,7 @@ function R_BuildWorldMeshes(): void {
         R_WorldSurfaceGeometry(
           item.sd,
           item.ref.code,
-          item.sd.surf.lightmaptexturenum,
+          item.sd.surf.lightmaptexturenum % WORLD_ARRAY_MAX_LAYERS,
         ),
       );
       const instanceId = batchedMesh.addInstance(geoId);
@@ -3831,17 +3831,27 @@ function R_WorldArrayFrame(base: texture_t): QuakeTexture | null {
 }
 
 /**
- * The lightmap array over the blocks' shared data, made on first use for the
- * map (null without lightmaps).
+ * Lightmap array n over the blocks' shared data, made on first use for the
+ * map (null without blocks for it).
  */
-export function R_LightmapArray(): THREE.DataArrayTexture | null {
-  if (_lightmapArray !== null) return _lightmapArray;
-  if (_lightmapShared === null || r_state.lightmap_count <= 0) return null;
+export function R_LightmapArray(n = 0): THREE.DataArrayTexture | null {
+  const made = _lightmapArrays[n];
+  if (made !== undefined) return made;
+  const first = n * WORLD_ARRAY_MAX_LAYERS;
+  const layers = Math.min(
+    r_state.lightmap_count - first,
+    WORLD_ARRAY_MAX_LAYERS,
+  );
+  if (_lightmapShared === null || layers <= 0) return null;
+  const blockBytes = BLOCK_WIDTH * BLOCK_HEIGHT * 4;
   const arr = new THREE.DataArrayTexture(
-    _lightmapShared,
+    _lightmapShared.subarray(
+      first * blockBytes,
+      (first + layers) * blockBytes,
+    ),
     BLOCK_WIDTH,
     BLOCK_HEIGHT,
-    r_state.lightmap_count,
+    layers,
   );
   arr.name = "world_lightmaps";
   arr.format = THREE.RGBAFormat;
@@ -3853,8 +3863,8 @@ export function R_LightmapArray(): THREE.DataArrayTexture | null {
   // the raw lightmap byte, as the block textures hold it
   arr.colorSpace = THREE.NoColorSpace;
   arr.needsUpdate = true;
-  _lightmapArrayFresh = true;
-  _lightmapArray = arr;
+  _lightmapArrayFresh[n] = true;
+  _lightmapArrays[n] = arr;
   return arr;
 }
 
@@ -3862,6 +3872,8 @@ export function R_LightmapArray(): THREE.DataArrayTexture | null {
 export interface WorldMergedBatch {
   ref: WorldTextureRef;
   lit: boolean;
+  /** the lightmap array its blocks are in (R_LightmapArray), 0 when unlit */
+  lightmapArray: number;
   underwater: boolean;
   cutout: boolean;
   /** the map region (R_WorldBatchRegions), 0 for an underwater batch */
@@ -3885,8 +3897,8 @@ export const WORLD_REGIONS_PER_SIDE = 6;
 /**
  * Second pass of R_BuildWorldMeshes: merges the groups of
  * R_CollectWorldBatchGroups whose textures fit texture arrays by (array,
- * lit, underwater, fence, map region) and returns the groups that don't. It
- * leaves every batch's surfaces in WorldSurfaceData.order.
+ * lit, lightmap array, underwater, fence, map region) and returns the groups
+ * that don't. It leaves every batch's surfaces in WorldSurfaceData.order.
  * The region is a cell of a grid over the surfaces' centres, taken in surface
  * order, so the batches and their instances come out in the same order every
  * time. An underwater batch is not split: it skips the frustum test anyway
@@ -3929,15 +3941,19 @@ export function R_MergeWorldBatchGroups(
   );
 
   const merged: WorldMergedBatch[] = [];
-  // key (array, lit, underwater, fence) -> region -> batch
+  // key (array, lightmap array, lit, underwater, fence) -> region -> batch
   const byKey = new Map<number, Map<number, WorldMergedBatch>>();
   for (const { group, ref } of kept) {
     const t = group.texture;
     const diffuse = R_TextureAnimationFrame(t, 0).gl_texture ?? t.gl_texture;
     const cutout = R_SurfaceAlphaTest(diffuse) !== 0;
     const lit = lightmapTextures[group.lmNum] != null;
-    const key = ref.cls.id * 8 + (lit ? 1 : 0) + (group.underwater ? 2 : 0) +
-      (cutout ? 4 : 0);
+    const lightmapArray = lit ?
+      Math.floor(group.lmNum / WORLD_ARRAY_MAX_LAYERS) :
+      0;
+    // fewer than 65536 texture arrays
+    const key = (lightmapArray * 65536 + ref.cls.id) * 8 + (lit ? 1 : 0) +
+      (group.underwater ? 2 : 0) + (cutout ? 4 : 0);
     let regions = byKey.get(key);
     if (regions === undefined) {
       regions = new Map();
@@ -3958,6 +3974,7 @@ export function R_MergeWorldBatchGroups(
         m = {
           ref,
           lit,
+          lightmapArray,
           underwater: group.underwater,
           cutout,
           cell,
@@ -4713,10 +4730,10 @@ export function GL_BuildLightmaps(): void {
   }
 
   lightmapTextures.length = 0;
-  if (_lightmapArray !== null) {
-    _lightmapArray.dispose();
-    _lightmapArray = null;
-  }
+  // forEach skips the arrays no batch made
+  _lightmapArrays.forEach((array) => array!.dispose());
+  _lightmapArrays.length = 0;
+  _lightmapArrayFresh.length = 0;
   _lightmapShared = null;
   lightmap_gpu_used.length = 0;
 
@@ -4784,7 +4801,7 @@ export function GL_BuildLightmaps(): void {
   }
 
   // upload all lightmaps that were filled as Three.js DataTextures; their
-  // data is one buffer, so the lightmap array can share it
+  // data is one buffer, so the lightmap arrays can share it
   const blockBytes = BLOCK_WIDTH * BLOCK_HEIGHT * 4;
   _lightmapShared = r_state.lightmap_count > 0 ?
     new Uint8Array(blockBytes * r_state.lightmap_count) :

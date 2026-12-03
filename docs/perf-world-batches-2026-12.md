@@ -305,7 +305,7 @@ How each regression of the prototype was handled:
 3. **Pixels held twice.** Dropped: the array's buffer is the one copy, and each
    source texture's `image.data` is a view of its layer (brush entities,
    mirrors, `GL_UpdateTextureFiltering` and context restore still read them).
-   The lightmap blocks are views over the lightmap array's buffer.
+   The lightmap blocks are views over the lightmap arrays' buffer.
 4. **Lightmap updates.** WebGL2 uploads only the changed rows of a layer
    (`texSubImage3D` with the region's skip rows). WebGPU still uploads the
    changed layer, 64 KB, as on `dev`: three.js has no sub-layer region for an

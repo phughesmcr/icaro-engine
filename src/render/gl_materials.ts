@@ -404,7 +404,7 @@ export interface WorldArrayMaterialOptions {
    * no texture of the batch's array is animated.
    */
   layerMap: ReturnType<typeof uniformArray> | null;
-  /** the lightmap blocks as layers; a vertex names its block (lmPage) */
+  /** lightmap blocks as layers; a vertex names its block's layer (lmPage) */
   lightmapArray?: THREE.Texture | null;
   underwater?: boolean;
   alphaTest?: number;
@@ -414,7 +414,8 @@ export interface WorldArrayMaterialOptions {
  * GL_CreateWorldMaterial for a batch drawing surfaces of many textures (a
  * texture array) and many lightmap blocks (a lightmap array). Each vertex
  * carries texLayer (the diffuse layer, or -1 - slot for a texture animation:
- * layerMap[slot], see gl_world_arrays.ts) and lmPage (the lightmap block). Both
+ * layerMap[slot], see gl_world_arrays.ts) and lmPage (the lightmap block's
+ * layer of lightmapArray). Both
  * are resolved in the vertex stage and reach the fragment shader as flat
  * integer varyings, so the fragment shader does no uniform array lookup. The
  * blend is GL_CreateWorldMaterial's lit branch (an unlit batch has no
