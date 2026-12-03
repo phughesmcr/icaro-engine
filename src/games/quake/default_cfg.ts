@@ -7,6 +7,8 @@
 // Deviations: lines this port can't run are left out, since each would print
 // an error at every start:
 //   "scr_autoscale" (no such cvar here).
+// "bind F11 zoom_in" is left out: F11 is the browser's fullscreen key. The
+// zoom_in and zoom_out aliases stay, for a bind of the player's own.
 // "contrast 1.2" is left out too: the gamma pass (gl_gamma.ts) covers only
 // the 3D view, where QuakeSpasm's covers the HUD as well, so it would split
 // the two.
@@ -54,7 +56,6 @@ export const default_cfg = "unbindall\n" +
   'bind F6 "echo Quicksaving...; wait; save quick"\n' +
   'bind F9 "echo Quickloading...; wait; load quick"\n' +
   'bind F10 "quit"\n' +
-  "bind F11 zoom_in\n" +
   'bind F12 "screenshot"\n' +
   'bind PRINTSCREEN "screenshot"\n' +
   "bind \\ +mlook\n" +
