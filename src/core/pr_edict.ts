@@ -1222,7 +1222,8 @@ export function PR_Init(progs: ProgsProfile): void {
   Cvar_RegisterVariable(saved2);
   Cvar_RegisterVariable(saved3);
   Cvar_RegisterVariable(saved4);
-  // Ironwail registers it in SV_Init; it lives in pr_cmds.ts, as there
+  // Ironwail registers it in SV_Init; it lives in pr_builtins.ts, shared by
+  // both VMs
   if (pr_profile.checkextensionCvar !== null) {
     Cvar_RegisterVariable(pr_profile.checkextensionCvar);
   }

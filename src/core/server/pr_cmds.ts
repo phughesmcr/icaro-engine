@@ -1,13 +1,12 @@
 // Ported from: WinQuake/pr_cmds.c -- QuakeC built-in functions
+// The server VM's builtin table and the builtins that need server state. The
+// ones Ironwail shares with its client VM are in ../pr_builtins.ts.
 
 import { SV_BroadcastPrintf } from "./sv_send.ts";
 import {
-  COM_Parse,
   Con_DPrintf,
   Con_Printf,
-  LOC_Format,
   LOC_GetString,
-  LOC_HasPlaceholders,
   MSG_WriteAngle,
   MSG_WriteByte,
   MSG_WriteChar,
@@ -19,7 +18,6 @@ import {
 import {
   anglemod,
   AngleVectors,
-  CrossProduct,
   DotProduct,
   Length,
   M_PI,
@@ -63,16 +61,11 @@ import {
   NUM_FOR_EDICT,
   PR_ClearZoneStrings,
   PR_GetString,
-  PR_SetTempString,
   PR_strcmp_ofs,
-  PR_UnzoneString,
-  PR_ZoneString,
   PROG_TO_EDICT,
   RETURN_EDICT,
-  STRINGTEMP_LENGTH,
 } from "../progs.ts";
-import { PF_sprintf_internal, Q_FloatToInt } from "../pr_sprintf.ts";
-import { Sys_Random } from "../../platform/sys.ts";
+import { Q_FloatToInt } from "../pr_sprintf.ts";
 import {
   ED_Alloc,
   ED_Free,
@@ -105,14 +98,7 @@ import {
   SV_StartSound,
   SV_WriteStaticScale,
 } from "./sv_main.ts";
-import {
-  Cbuf_AddText,
-  Cmd_AliasExists,
-  Cmd_ExecuteString,
-  Cmd_FindCommand,
-  src_client,
-} from "../cmd.ts";
-import { Cvar_FindVar, Cvar_Set, cvar_t, Cvar_VariableValue } from "../cvar.ts";
+import { Cbuf_AddText, Cmd_ExecuteString, src_client } from "../cmd.ts";
 import { SV_ClientCommandAllowed } from "./sv_user.ts";
 import {
   FL_FLY,
@@ -135,44 +121,68 @@ import {
 import { type builtin_t, qcvm } from "../progs_state.ts";
 import { server_context } from "../server_context.ts";
 import { host_state } from "../host_state.ts";
-import { parse_state } from "../parse_state.ts";
+import {
+  PF_acos,
+  PF_ArgC,
+  PF_ArgV,
+  PF_asin,
+  PF_atan,
+  PF_atan2,
+  PF_bound,
+  PF_break,
+  PF_ceil,
+  PF_checkcommand,
+  PF_checkextension,
+  PF_chr2str,
+  PF_Cos,
+  PF_cvar,
+  PF_cvar_set,
+  PF_dprint,
+  PF_etos,
+  PF_fabs,
+  PF_Fixme,
+  PF_floor,
+  PF_ftoi,
+  PF_ftos,
+  PF_itof,
+  PF_localcmd,
+  PF_max,
+  PF_min,
+  PF_mod,
+  PF_normalize,
+  PF_pow,
+  PF_random,
+  PF_rint,
+  PF_Sin,
+  PF_sprintf,
+  PF_Sqrt,
+  PF_stof,
+  PF_stov,
+  PF_str2chr,
+  PF_strcat,
+  PF_strconv,
+  PF_strlen,
+  PF_strunzone,
+  PF_strzone,
+  PF_substring,
+  PF_tan,
+  PF_Tokenize,
+  PF_tokenize_console,
+  PF_traceoff,
+  PF_traceon,
+  PF_VarString,
+  PF_vectoangles,
+  PF_vectorvectors,
+  PF_vectoyaw,
+  PF_vlen,
+  PF_vtos,
+  PR_ClearQCTokens,
+} from "../pr_builtins.ts";
 
 // BUILT-IN FUNCTIONS
 
 // svs.clients, qcvm.pr_xfunction and qcvm.pr_functions carry "!": a builtin
 // runs only from loaded progs on a running server, and C reads them unchecked.
-
-// Ironwail pr_cmds.c PF_GetStringArg: argument idx after the format string,
-// localized
-function PF_GetStringArg(idx: number, offset: number): string {
-  idx += offset;
-  if (idx < 0 || idx >= qcvm.pr_argc) {
-    return "";
-  }
-  return LOC_GetString(G_STRING(OFS_PARM0 + idx * 3));
-}
-
-// Ironwail's PF_VarString: resolves 2021 rerelease "$key" strings, and fills
-// "{}"/"{N}" placeholders in a localized format string with the arguments that
-// follow it. With no localization loaded it only concatenates, as WinQuake.
-function PF_VarString(first: number): string {
-  if (first >= qcvm.pr_argc) {
-    return "";
-  }
-
-  const format = LOC_GetString(G_STRING(OFS_PARM0 + first * 3));
-  if (LOC_HasPlaceholders(format)) {
-    return LOC_Format(format, PF_GetStringArg, first + 1);
-  }
-
-  // Use array.join() instead of string concatenation to avoid O(n²) allocations
-  const parts = [format];
-  for (let i = first + 1; i < qcvm.pr_argc; i++) {
-    parts.push(LOC_GetString(G_STRING(OFS_PARM0 + i * 3)));
-  }
-
-  return parts.join("");
-}
 
 /**
  * This is a TERMINAL error, which will kill off the entire server.
@@ -349,94 +359,6 @@ function PF_centerprint() {
   }
 }
 
-/** vector normalize(vector) */
-function PF_normalize() {
-  const value1 = G_VECTOR(OFS_PARM0);
-
-  let len = value1[0] * value1[0] + value1[1] * value1[1] +
-    value1[2] * value1[2];
-  len = Math.sqrt(len);
-
-  const ret = G_VECTOR(OFS_RETURN);
-  if (len === 0) {
-    ret[0] = ret[1] = ret[2] = 0;
-  } else {
-    len = 1 / len;
-    ret[0] = value1[0] * len;
-    ret[1] = value1[1] * len;
-    ret[2] = value1[2] * len;
-  }
-}
-
-/** scalar vlen(vector) */
-function PF_vlen() {
-  const value1 = G_VECTOR(OFS_PARM0);
-
-  let len = value1[0] * value1[0] + value1[1] * value1[1] +
-    value1[2] * value1[2];
-  len = Math.sqrt(len);
-
-  G_FLOAT_SET(OFS_RETURN, len);
-}
-
-/** float vectoyaw(vector) */
-function PF_vectoyaw() {
-  const value1 = G_VECTOR(OFS_PARM0);
-  let yaw;
-
-  if (value1[1] === 0 && value1[0] === 0) {
-    yaw = 0;
-  } else {
-    yaw = (Math.atan2(value1[1], value1[0]) * 180 / M_PI) | 0;
-    if (yaw < 0) {
-      yaw += 360;
-    }
-  }
-
-  G_FLOAT_SET(OFS_RETURN, yaw);
-}
-
-/** vector vectoangles(vector) */
-function PF_vectoangles() {
-  const value1 = G_VECTOR(OFS_PARM0);
-  let yaw, pitch;
-
-  if (value1[1] === 0 && value1[0] === 0) {
-    yaw = 0;
-    if (value1[2] > 0) {
-      pitch = 90;
-    } else {
-      pitch = 270;
-    }
-  } else {
-    yaw = (Math.atan2(value1[1], value1[0]) * 180 / M_PI) | 0;
-    if (yaw < 0) {
-      yaw += 360;
-    }
-
-    const forward = Math.sqrt(value1[0] * value1[0] + value1[1] * value1[1]);
-    pitch = (Math.atan2(value1[2], forward) * 180 / M_PI) | 0;
-    if (pitch < 0) {
-      pitch += 360;
-    }
-  }
-
-  G_FLOAT_SET(OFS_RETURN, pitch);
-  G_FLOAT_SET(OFS_RETURN + 1, yaw);
-  G_FLOAT_SET(OFS_RETURN + 2, 0);
-}
-
-// PF_Random
-//
-// Returns a number from 0<= num < 1
-//
-// random()
-function PF_random() {
-  // The C returns ( rand() & 0x7fff ) / (float)0x7fff; Sys_Random keeps the
-  // port's 0 <= num < 1 and can be seeded (see Sys_SetRandomSeed)
-  G_FLOAT_SET(OFS_RETURN, Sys_Random());
-}
-
 /** particle(origin, color, count) */
 function PF_particle() {
   const org = G_VECTOR(OFS_PARM0);
@@ -506,14 +428,6 @@ function PF_sound() {
   }
 
   SV_StartSound(entity, channel, sample, volume, attenuation);
-}
-
-/** break() */
-function PF_break() {
-  Con_Printf("break statement\n");
-  // In C this dumps to debugger; in JS we just log
-  // deno-lint-ignore no-debugger
-  debugger;
 }
 
 /**
@@ -773,29 +687,6 @@ function PF_stuffcmd() {
 }
 
 /**
- * Sends text to the server's command buffer
- *
- * localcmd (string)
- */
-function PF_localcmd() {
-  const str = G_STRING(OFS_PARM0);
-  Cbuf_AddText(str);
-}
-
-/** float cvar (string) */
-function PF_cvar() {
-  const str = G_STRING(OFS_PARM0);
-  G_FLOAT_SET(OFS_RETURN, Cvar_VariableValue(str));
-}
-
-/** float cvar (string) */
-function PF_cvar_set() {
-  const varName = G_STRING(OFS_PARM0);
-  const val = G_STRING(OFS_PARM1);
-  Cvar_Set(varName, val);
-}
-
-/**
  * Returns a chain of entities that have origins within a spherical area
  *
  * findradius (origin, radius)
@@ -829,47 +720,6 @@ function PF_findradius() {
   }
 
   RETURN_EDICT(chain);
-}
-
-function PF_dprint() {
-  Con_DPrintf("%s", PF_VarString(0));
-}
-
-// C printf "%5.1f": one decimal, right-aligned in a 5-character field
-export function PF_Format5_1f(v: number): string {
-  return v.toFixed(1).padStart(5, " ");
-}
-
-// ftos/vtos return a temp string in pr_strings space (PR_SetTempString)
-function PF_ftos() {
-  const v = G_FLOAT(OFS_PARM0);
-  let str;
-
-  if (v === (v | 0)) {
-    str = String(v | 0); // %d
-  } else {
-    str = PF_Format5_1f(v); // %5.1f
-  }
-
-  // Write into the next pr_string_temp buffer (see PR_SetTempString)
-  const ofs = PR_SetTempString(str);
-  G_INT_SET(OFS_RETURN, ofs);
-}
-
-function PF_fabs() {
-  const v = G_FLOAT(OFS_PARM0);
-  G_FLOAT_SET(OFS_RETURN, Math.abs(v));
-}
-
-function PF_vtos() {
-  const v = G_VECTOR(OFS_PARM0);
-  // sprintf( pr_string_temp, "'%5.1f %5.1f %5.1f'", ... )
-  const str = "'" + PF_Format5_1f(v[0]) + " " + PF_Format5_1f(v[1]) + " " +
-    PF_Format5_1f(v[2]) + "'";
-
-  // Write into the next pr_string_temp buffer (see PR_SetTempString)
-  const ofs = PR_SetTempString(str);
-  G_INT_SET(OFS_RETURN, ofs);
 }
 
 function PF_Spawn() {
@@ -973,14 +823,6 @@ function PF_coredump() {
   ED_PrintEdicts();
 }
 
-function PF_traceon() {
-  qcvm.pr_trace = true;
-}
-
-function PF_traceoff() {
-  qcvm.pr_trace = false;
-}
-
 function PF_eprint() {
   ED_PrintNum(G_EDICTNUM(OFS_PARM0));
 }
@@ -1074,23 +916,6 @@ function PF_lightstyle() {
       MSG_WriteString(client.message, val);
     }
   }
-}
-
-function PF_rint() {
-  const f = G_FLOAT(OFS_PARM0);
-  if (f > 0) {
-    G_FLOAT_SET(OFS_RETURN, (f + 0.5) | 0);
-  } else {
-    G_FLOAT_SET(OFS_RETURN, (f - 0.5) | 0);
-  }
-}
-
-function PF_floor() {
-  G_FLOAT_SET(OFS_RETURN, Math.floor(G_FLOAT(OFS_PARM0)));
-}
-
-function PF_ceil() {
-  G_FLOAT_SET(OFS_RETURN, Math.ceil(G_FLOAT(OFS_PARM0)));
 }
 
 function PF_checkbottom() {
@@ -1379,21 +1204,6 @@ function SV_MoveToGoal() {
 // Dimensions and others) load. Before these, any call past #78 ended the map
 // with "Bad builtin call number".
 
-// Ironwail's Con_Warning and Con_DWarning
-function PF_Warning(msg: string): void {
-  Con_Printf("%s", "Warning: " + msg);
-}
-
-function PF_DWarning(msg: string): void {
-  Con_DPrintf("%s", "Warning: " + msg);
-}
-
-// C's atof: like parseFloat, but 0 where nothing parses
-function PF_atof(s: string): number {
-  const f = parseFloat(s);
-  return Number.isNaN(f) ? 0 : f;
-}
-
 // 2021 re-release: float() finaleFinished = #79
 function PF_finalefinished() {
   G_FLOAT_SET(OFS_RETURN, 0);
@@ -1431,528 +1241,6 @@ function PF_localsound() {
   }
 
   SV_LocalSound(svs.clients![entnum - 1], sample);
-}
-
-/**
- * spike - enables qc extensions. if 0 then they're ALL BLOCKED! Mods read it
- * with cvar("pr_checkextension") before calling checkextension (Ironwail's
- * pr_cmds.c; registered by PR_Init).
- */
-export const pr_checkextension = new cvar_t("pr_checkextension", "1");
-
-/**
- * The extension names Ironwail knows (progs.h QCEXTENSIONS_ALL, in its order;
- * pr_exec.c pr_extnames). Index 0 is the standard instruction set. The
- * builtin table tags each extension builtin with one of these.
- */
-export const pr_extnames = [
-  "STD_QC",
-  "FRIK_FILE",
-  "FTE_STRINGS",
-  "FTE_QC_CHECKCOMMAND",
-  "DP_QC_ETOS",
-  "DP_QC_MINMAXBOUND",
-  "DP_QC_SINCOSSQRTPOW",
-  "DP_QC_ASINACOSATANATAN2TAN",
-  "DP_QC_VECTORVECTORS",
-  "DP_QC_STRING_CASE_FUNCTIONS",
-  "DP_QC_SPRINTF",
-  "DP_QC_TOKENIZE_CONSOLE",
-  "DP_QC_STRFTIME",
-  "KRIMZON_SV_PARSECLIENTCOMMAND",
-];
-
-const FTE_QC_CHECKCOMMAND = 3;
-
-/** Returns the known extension's index, or 0 for an unrecognized name. */
-export function PR_FindExtensionByName(name: string): number {
-  for (let i = 1; i < pr_extnames.length; i++) {
-    if (name === pr_extnames[i]) {
-      return i;
-    }
-  }
-
-  return 0;
-}
-
-/**
- * float(string extname) checkextension = #99
- *
- * As Ironwail, answers true only for FTE_QC_CHECKCOMMAND, so that older
- * Arcane Dimensions builds (1.42, as in jam8) take their FTE code path and
- * not their buggy DP one. Every other name is false, even where all its
- * builtins exist: mods trust the answer. Ironwail's checked_ext and
- * advertised_ext bits only feed its developer warnings
- * (PR_CheckBuiltinExtension), which are not ported.
- */
-function PF_checkextension() {
-  const i = PR_FindExtensionByName(G_STRING(OFS_PARM0));
-  G_FLOAT_SET(OFS_RETURN, i === FTE_QC_CHECKCOMMAND ? 1 : 0);
-}
-
-// maths stuff
-function PF_Sin() {
-  G_FLOAT_SET(OFS_RETURN, Math.sin(G_FLOAT(OFS_PARM0)));
-}
-
-function PF_Cos() {
-  G_FLOAT_SET(OFS_RETURN, Math.cos(G_FLOAT(OFS_PARM0)));
-}
-
-function PF_Sqrt() {
-  G_FLOAT_SET(OFS_RETURN, Math.sqrt(G_FLOAT(OFS_PARM0)));
-}
-
-function PF_asin() {
-  G_FLOAT_SET(OFS_RETURN, Math.asin(G_FLOAT(OFS_PARM0)));
-}
-
-function PF_acos() {
-  G_FLOAT_SET(OFS_RETURN, Math.acos(G_FLOAT(OFS_PARM0)));
-}
-
-function PF_tan() {
-  G_FLOAT_SET(OFS_RETURN, Math.tan(G_FLOAT(OFS_PARM0)));
-}
-
-function PF_atan() {
-  G_FLOAT_SET(OFS_RETURN, Math.atan(G_FLOAT(OFS_PARM0)));
-}
-
-function PF_atan2() {
-  G_FLOAT_SET(
-    OFS_RETURN,
-    Math.atan2(G_FLOAT(OFS_PARM0), G_FLOAT(OFS_PARM1)),
-  );
-}
-
-function PF_pow() {
-  G_FLOAT_SET(OFS_RETURN, Math.pow(G_FLOAT(OFS_PARM0), G_FLOAT(OFS_PARM1)));
-}
-
-function PF_mod() {
-  const a = G_FLOAT(OFS_PARM0);
-  const n = G_FLOAT(OFS_PARM1);
-
-  if (n === 0) {
-    PF_DWarning("PF_mod: mod by zero\n");
-    G_FLOAT_SET(OFS_RETURN, 0);
-  } else {
-    // because QC is inherantly floaty, lets use floats.
-    // C: a - ( n * (int)( a / n ) ), all in single precision
-    const q = Q_FloatToInt(Math.fround(a / n));
-    G_FLOAT_SET(OFS_RETURN, Math.fround(a - Math.fround(n * q)));
-  }
-}
-
-function PF_min() {
-  let r = G_FLOAT(OFS_PARM0);
-  for (let i = 1; i < qcvm.pr_argc; i++) {
-    if (r > G_FLOAT(OFS_PARM0 + i * 3)) {
-      r = G_FLOAT(OFS_PARM0 + i * 3);
-    }
-  }
-
-  G_FLOAT_SET(OFS_RETURN, r);
-}
-
-function PF_max() {
-  let r = G_FLOAT(OFS_PARM0);
-  for (let i = 1; i < qcvm.pr_argc; i++) {
-    if (r < G_FLOAT(OFS_PARM0 + i * 3)) {
-      r = G_FLOAT(OFS_PARM0 + i * 3);
-    }
-  }
-
-  G_FLOAT_SET(OFS_RETURN, r);
-}
-
-function PF_bound() {
-  const minval = G_FLOAT(OFS_PARM0);
-  let curval = G_FLOAT(OFS_PARM1);
-  const maxval = G_FLOAT(OFS_PARM2);
-  if (curval > maxval) {
-    curval = maxval;
-  }
-  if (curval < minval) {
-    curval = minval;
-  }
-  G_FLOAT_SET(OFS_RETURN, curval);
-}
-
-function PF_vectorvectors() {
-  const forward = qcvm.pr_global_struct.v_forward;
-  const right = qcvm.pr_global_struct.v_right;
-  VectorCopy(G_VECTOR(OFS_PARM0), forward);
-  VectorNormalize(forward);
-  // C's !x: zero is false, NaN is not
-  if (forward[0] === 0 && forward[1] === 0) {
-    if (forward[2] !== 0) {
-      right[1] = -1;
-    } else {
-      right[1] = 0;
-    }
-    right[0] = right[2] = 0;
-  } else {
-    right[0] = forward[1];
-    right[1] = -forward[0];
-    right[2] = 0;
-    VectorNormalize(right);
-  }
-  CrossProduct(right, forward, qcvm.pr_global_struct.v_up);
-}
-
-// string stuff
-function PF_strlen() {
-  // FIXME: doesn't try to handle utf-8
-  G_FLOAT_SET(OFS_RETURN, G_STRING(OFS_PARM0).length);
-}
-
-function PF_strcat() {
-  let out = "";
-  for (let i = 0; i < qcvm.pr_argc; i++) {
-    out += G_STRING(OFS_PARM0 + i * 3);
-    if (out.length >= STRINGTEMP_LENGTH) {
-      PF_Warning("PF_strcat: overflow (string truncated)\n");
-      break;
-    }
-  }
-
-  // PR_SetTempString cuts it to STRINGTEMP_LENGTH - 1, as q_strlcat does
-  G_INT_SET(OFS_RETURN, PR_SetTempString(out));
-}
-
-function PF_substring() {
-  const s = G_STRING(OFS_PARM0);
-  let start = Q_FloatToInt(G_FLOAT(OFS_PARM1));
-  let length = Q_FloatToInt(G_FLOAT(OFS_PARM2));
-
-  let slen = s.length; // utf-8 should use chars, not bytes.
-
-  if (start < 0) {
-    start = slen + start;
-  }
-  if (length < 0) {
-    length = slen - start + (length + 1);
-  }
-  if (start < 0) {
-    // length += start;
-    start = 0;
-  }
-
-  if (start >= slen || length <= 0) {
-    G_INT_SET(OFS_RETURN, PR_SetTempString(""));
-    return;
-  }
-
-  slen -= start;
-  if (length > slen) {
-    length = slen;
-  }
-
-  if (length >= STRINGTEMP_LENGTH) {
-    length = STRINGTEMP_LENGTH - 1;
-    PF_Warning("PF_substring: truncation\n");
-  }
-
-  G_INT_SET(OFS_RETURN, PR_SetTempString(s.substr(start, length)));
-}
-
-/**
- * Copies its arguments, joined, into a string that lasts until strunzone
- * (see PR_ZoneString)
- */
-function PF_strzone() {
-  let s = "";
-  for (let i = 0; i < qcvm.pr_argc; i++) {
-    s += G_STRING(OFS_PARM0 + i * 3);
-  }
-
-  G_INT_SET(OFS_RETURN, PR_ZoneString(s));
-}
-
-function PF_strunzone() {
-  const ofs = G_INT(OFS_PARM0);
-  if (ofs === 0) {
-    return; // don't bug out if they gave a null string
-  }
-
-  if (!PR_UnzoneString(ofs)) {
-    PF_Warning("PF_strunzone: string wasn't strzoned\n");
-  }
-}
-
-// should be just \n and 32-127, but we don't actually support any actual
-// unicode and we don't really want to make things worse.
-function qc_isascii(u: number): boolean {
-  return u < 256;
-}
-
-function PF_str2chr() {
-  const instr = G_STRING(OFS_PARM0);
-  let ofs = qcvm.pr_argc > 1 ? Q_FloatToInt(G_FLOAT(OFS_PARM1)) : 0;
-
-  if (ofs < 0) {
-    ofs = instr.length + ofs;
-  }
-
-  // C: if (ofs && (ofs < 0 || ofs > strlen)) '\0' else instr[ofs], and
-  // instr[strlen] is the NUL
-  if (ofs < 0 || ofs >= instr.length) {
-    G_FLOAT_SET(OFS_RETURN, 0);
-  } else {
-    G_FLOAT_SET(OFS_RETURN, instr.charCodeAt(ofs));
-  }
-}
-
-function PF_chr2str() {
-  let out = "";
-  for (let i = 0; out.length < STRINGTEMP_LENGTH - 6 && i < qcvm.pr_argc; i++) {
-    // C converts the float to an unsigned int
-    const u = Q_FloatToInt(G_FLOAT(OFS_PARM0 + i * 3)) >>> 0;
-    if (u >= 0xe000 && u < 0xe100) {
-      out += String.fromCharCode(u & 0xff); // quake chars.
-    } else if (qc_isascii(u)) {
-      out += String.fromCharCode(u);
-    } else {
-      out += "?"; // no unicode support
-    }
-  }
-
-  G_INT_SET(OFS_RETURN, PR_SetTempString(out));
-}
-
-// part of PF_strconv
-function chrconv_number(i: number, base: number, conv: number): number {
-  i -= base;
-  switch (conv) {
-    default:
-    case 5:
-    case 6:
-    case 0:
-      break;
-    case 1:
-      base = 48; // '0'
-      break;
-    case 2:
-      base = 48 + 128;
-      break;
-    case 3:
-      base = 48 - 30;
-      break;
-    case 4:
-      base = 48 + 128 - 30;
-      break;
-  }
-  return i + base;
-}
-
-// part of PF_strconv
-function chrconv_punct(i: number, base: number, conv: number): number {
-  i -= base;
-  switch (conv) {
-    default:
-    case 0:
-      break;
-    case 1:
-      base = 0;
-      break;
-    case 2:
-      base = 128;
-      break;
-  }
-  return i + base;
-}
-
-// part of PF_strconv
-function chrchar_alpha(
-  i: number,
-  basec: number,
-  baset: number,
-  convc: number,
-  convt: number,
-  charnum: number,
-): number {
-  // convert case and colour seperatly...
-
-  i -= baset + basec;
-  switch (convt) {
-    default:
-    case 0:
-      break;
-    case 1:
-      baset = 0;
-      break;
-    case 2:
-      baset = 128;
-      break;
-
-    case 5:
-    case 6:
-      baset = 128 * ((charnum & 1) === convt - 5 ? 1 : 0);
-      break;
-  }
-
-  switch (convc) {
-    default:
-    case 0:
-      break;
-    case 1:
-      basec = 97; // 'a'
-      break;
-    case 2:
-      basec = 65; // 'A'
-      break;
-  }
-  return i + basec + baset;
-}
-
-/**
- * FTE_STRINGS: bulk convert a string. change case or colouring.
- *
- * string(float ccase, float redalpha, float redchars, string str, ...) strconv
- */
-function PF_strconv() {
-  const ccase = Q_FloatToInt(G_FLOAT(OFS_PARM0)); // 0 same, 1 lower, 2 upper
-  // 0 same, 1 white, 2 red, 5 alternate, 6 alternate-alternate
-  const redalpha = Q_FloatToInt(G_FLOAT(OFS_PARM1));
-  // 0 same, 1 white, 2 red, 3 redspecial, 4 whitespecial, 5 alternate,
-  // 6 alternate-alternate
-  const rednum = Q_FloatToInt(G_FLOAT(OFS_PARM2));
-  const string = PF_VarString(3);
-  let len = string.length;
-
-  // UTF-8-FIXME: cope with utf+^U etc
-
-  if (len >= STRINGTEMP_LENGTH) {
-    len = STRINGTEMP_LENGTH - 1;
-  }
-
-  let result = "";
-  for (let i = 0; i < len; i++) { // should this be done backwards?
-    const c = string.charCodeAt(i);
-    let r;
-    if (c >= 48 && c <= 57) { // normal numbers...
-      r = chrconv_number(c, 48, rednum);
-    } else if (c >= 48 + 128 && c <= 57 + 128) {
-      r = chrconv_number(c, 48 + 128, rednum);
-    } else if (c >= 48 + 128 - 30 && c <= 57 + 128 - 30) {
-      r = chrconv_number(c, 48 + 128 - 30, rednum);
-    } else if (c >= 48 - 30 && c <= 57 - 30) {
-      r = chrconv_number(c, 48 - 30, rednum);
-    } else if (c >= 97 && c <= 122) { // a-z
-      r = chrchar_alpha(c, 97, 0, ccase, redalpha, i);
-    } else if (c >= 65 && c <= 90) { // A-Z
-      r = chrchar_alpha(c, 65, 0, ccase, redalpha, i);
-    } else if (c >= 97 + 128 && c <= 122 + 128) {
-      r = chrchar_alpha(c, 97, 128, ccase, redalpha, i);
-    } else if (c >= 65 + 128 && c <= 90 + 128) {
-      r = chrchar_alpha(c, 65, 128, ccase, redalpha, i);
-    } else if ((c & 127) < 16 || redalpha === 0) { // special chars..
-      r = c;
-    } else if (c < 128) {
-      r = chrconv_punct(c, 0, redalpha);
-    } else {
-      r = chrconv_punct(c, 128, redalpha);
-    }
-
-    result += String.fromCharCode(r & 0xff); // C stores an unsigned char
-  }
-
-  G_INT_SET(OFS_RETURN, PR_SetTempString(result));
-}
-
-// string tokenizing (gah)
-const MAXQCTOKENS = 64;
-const qctoken: string[] = [];
-
-function PF_ArgC() {
-  G_FLOAT_SET(OFS_RETURN, qctoken.length);
-}
-
-function tokenizeqc(str: string): number {
-  qctoken.length = 0;
-  let pos = 0;
-  while (qctoken.length < MAXQCTOKENS) {
-    // skip whitespace here so the token's start is accurate
-    while (pos < str.length && str.charCodeAt(pos) <= 32) {
-      pos++;
-    }
-
-    if (pos >= str.length) {
-      break;
-    }
-
-    const rest = COM_Parse(str.slice(pos));
-    if (rest === null) {
-      break;
-    }
-
-    qctoken.push(parse_state.com_token);
-    pos = str.length - rest.length;
-  }
-
-  return qctoken.length;
-}
-
-// KRIMZON_SV_PARSECLIENTCOMMAND added these two - note that for
-// compatibility with DP, this tokenize builtin is veeery vauge and doesn't
-// match the console
-function PF_Tokenize() {
-  G_FLOAT_SET(OFS_RETURN, tokenizeqc(G_STRING(OFS_PARM0)));
-}
-
-// Ironwail passes tokenizeqc a flag for DP's punctuation rules, but ignores
-// it, so this is the same tokenizer as PF_Tokenize.
-function PF_tokenize_console() {
-  G_FLOAT_SET(OFS_RETURN, tokenizeqc(G_STRING(OFS_PARM0)));
-}
-
-function PF_ArgV() {
-  let idx = Q_FloatToInt(G_FLOAT(OFS_PARM0));
-
-  // negative indexes are relative to the end
-  if (idx < 0) {
-    idx += qctoken.length;
-  }
-
-  if (idx < 0 || idx >= qctoken.length) {
-    G_INT_SET(OFS_RETURN, 0);
-  } else {
-    G_INT_SET(OFS_RETURN, PR_SetTempString(qctoken[idx]));
-  }
-}
-
-function PF_sprintf() {
-  const out = PF_sprintf_internal(G_STRING(OFS_PARM0), 1, STRINGTEMP_LENGTH);
-  G_INT_SET(OFS_RETURN, PR_SetTempString(out));
-}
-
-// conversions (mostly string)
-function PF_stof() {
-  G_FLOAT_SET(OFS_RETURN, PF_atof(G_STRING(OFS_PARM0)));
-}
-
-function PF_stov() {
-  let s: string | null = G_STRING(OFS_PARM0);
-  const v = G_VECTOR(OFS_RETURN);
-  for (let i = 0; i < 3; i++) {
-    s = COM_Parse(s);
-    v[i] = PF_atof(parse_state.com_token);
-  }
-}
-
-function PF_etos() {
-  // yes, this is lame
-  G_INT_SET(OFS_RETURN, PR_SetTempString("entity " + G_EDICTNUM(OFS_PARM0)));
-}
-
-function PF_ftoi() {
-  G_INT_SET(OFS_RETURN, Q_FloatToInt(G_FLOAT(OFS_PARM0)));
-}
-
-function PF_itof() {
-  G_FLOAT_SET(OFS_RETURN, G_INT(OFS_PARM0));
 }
 
 // Ironwail's MAX_CL_STATS (quakedef.h), the bound clientstat checks. id's
@@ -2029,24 +1317,6 @@ function PF_clientstat() {
 // server/client stuff
 
 /**
- * float(string name) checkcommand = #294: 1 for a command, 2 for an alias, 3
- * for a cvar, 0 for none. Commands and aliases match case-insensitively, as
- * Ironwail's Cmd_Exists and Cmd_AliasExists.
- */
-function PF_checkcommand() {
-  const name = G_STRING(OFS_PARM0);
-  if (Cmd_FindCommand(name) !== null) {
-    G_FLOAT_SET(OFS_RETURN, 1);
-  } else if (Cmd_AliasExists(name)) {
-    G_FLOAT_SET(OFS_RETURN, 2);
-  } else if (Cvar_FindVar(name) !== null) {
-    G_FLOAT_SET(OFS_RETURN, 3);
-  } else {
-    G_FLOAT_SET(OFS_RETURN, 0);
-  }
-}
-
-/**
  * void(entity e, string s) clientcommand = #440: runs s as if client e had
  * sent it.
  *
@@ -2070,10 +1340,6 @@ function PF_clientcommand() {
   } else {
     Con_Printf("PF_clientcommand: not a client\n");
   }
-}
-
-function PF_Fixme() {
-  PR_RunError("unimplemented builtin");
 }
 
 // Builtin dispatch table
@@ -2397,7 +1663,7 @@ export function PR_InitProgsBuiltins(): void {
   }
 
   PR_ClearZoneStrings();
-  qctoken.length = 0;
+  PR_ClearQCTokens();
   sv_customstats.length = 0;
 }
 

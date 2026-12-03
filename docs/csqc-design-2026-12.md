@@ -73,7 +73,7 @@ it:
 | `progs.ts`               | `G_VECTOR` views                                                                 | keyed on `pr_globals_float`: every switch would rebuild (allocate) |
 | `pr_edict.ts`            | field, global and function name indexes                                          | keyed on the def tables: every switch would rebuild                |
 | `pr_edict.ts`            | `gefvCache`, `pr_extfields`                                                      | server only                                                        |
-| `pr_cmds.ts`             | `qctoken`                                                                        | tokens from one program must not reach the other                   |
+| `pr_builtins.ts`         | `qctoken`                                                                        | tokens from one program must not reach the other                   |
 | `pr_cmds.ts`             | the builtin table                                                                | a second table, `csqc` slots; unlisted numbers stay `PF_Fixme`     |
 | `pr_cmds.ts`             | `sv_customstats`                                                                 | server only: loading `csprogs.dat` must not clear it               |
 | `progs.ts`, `pr_exec.ts` | `server_context.sv.edicts` in `EDICT_NUM`, `PROG_TO_EDICT` and the edict opcodes | each VM has its own edict table                                    |
@@ -190,8 +190,8 @@ Ironwail's whole client table (`pr_cmds.c`):
   `getstats` 332, `getplayerkeyvalue` 348, `getplayerkeyfloat` (bound by name),
   `registercommand` 352.
 - Shared with the server: the math, string, cvar, token and `sprintf` builtins
-  Ironwail registers for both VMs. Icaro has them in
-  `src/core/server/pr_cmds.ts`; they move to a module both tables use.
+  Ironwail registers for both VMs. Icaro has them in `src/core/pr_builtins.ts`,
+  for both tables to use.
 - Everything else, the world and entity builtins included, is `PF_Fixme`.
 
 `getplayerkeyvalue` takes a negative index as a place in frag order; the client
