@@ -13,10 +13,12 @@ import { Base_ReadSources } from "./sources.js";
  */
 export function Base_DevPak(baseDir) {
   let pending = null;
-  const build = async () => {
-    const sources = Base_ReadSources(baseDir);
-    return Base_Build(sources, Base_Progs(sources));
-  };
+  // a throw in the executor rejects, so a failed build reaches get()'s caller
+  const build = () =>
+    new Promise((resolve) => {
+      const sources = Base_ReadSources(baseDir);
+      resolve(Base_Build(sources, Base_Progs(sources)));
+    });
   return {
     get() {
       if (pending === null) {
