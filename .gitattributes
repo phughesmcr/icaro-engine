@@ -6,3 +6,5 @@ static/vendor/** -text
 *.png binary
 # Icaro's base content: bytes go into a pak with a pinned SHA-256
 base/** -text
+# Compiled from base/qc/ by deno task base-qc
+base/qc/progs.dat binary

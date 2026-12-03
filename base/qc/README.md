@@ -1,36 +1,55 @@
 # Icaro's base QuakeC
 
-The source of `base/progs.dat`, the base game's `progs.dat`
+The source of the base game's `progs.dat`, and the compiled file itself
 (`docs/base-content.md`, step 6): a player who can walk, jump and change map,
 with no weapons and no monsters. It is GPL-2.0-or-later, written for Icaro and
 not copied from id's QuakeC; `defs.qc` follows the order of id's `defs.qc` for
 the system globals and fields, because the engine reads them by offset
 (`src/core/server/progdefs.ts`, header CRC 5927).
 
-| File          | What it holds                                                                                      |
-| ------------- | -------------------------------------------------------------------------------------------------- |
-| `progs.src`   | The compile order: `progs.dat`, then the four `.qc` files                                          |
-| `defs.qc`     | System globals and fields, constants, the builtins the base calls, `.string map`                   |
-| `world.qc`    | `main`, `StartFrame`, `worldspawn` (precaches only `progs/player.mdl`)                             |
-| `client.qc`   | Connect, disconnect, parms, `PutClientInServer`, `ClientKill`, `PlayerPreThink` (jump), post-think |
-| `triggers.qc` | `info_player_start`, `trigger_changelevel`                                                         |
+| File           | What it holds                                                                                      |
+| -------------- | -------------------------------------------------------------------------------------------------- |
+| `progs.src`    | The compile order: `progs.dat`, then the four `.qc` files                                          |
+| `defs.qc`      | System globals and fields, constants, the builtins the base calls, `.string map`                   |
+| `world.qc`     | `main`, `StartFrame`, `worldspawn` (precaches only `progs/player.mdl`)                             |
+| `client.qc`    | Connect, disconnect, parms, `PutClientInServer`, `ClientKill`, `PlayerPreThink` (jump), post-think |
+| `triggers.qc`  | `info_player_start`, `trigger_changelevel`                                                         |
+| `progs.dat`    | The compiled QuakeC, committed; written by `deno task base-qc`, never by hand                      |
+| `progs.sha256` | The hash of the `.qc` and `.src` files `progs.dat` was compiled from, written by the same task     |
+
+## Changing the QuakeC
+
+`progs.dat` is committed beside its sources, so building the pak, the dev
+server, the tests and CI need no QuakeC compiler. Whoever changes the QuakeC
+(here or in a fork) recompiles it and commits the new `progs.dat` and
+`progs.sha256` with the change:
+
+```bash
+deno task base-qc                            # compiles base/qc/ in place
+FTEQCC=/path/to/fteqcc deno task base-qc     # with a compiler elsewhere
+```
+
+`tests/base_qc_test.js` (`deno task test`, so CI too) fails when the `.qc` or
+`.src` files no longer match `progs.sha256`. It checks the sources only: it
+can't tell which compiler built `progs.dat`, or whether the file was replaced.
+After a merge conflict in `progs.dat` or `progs.sha256`, run the task again.
 
 ## The compiler
 
-`progs.dat` is compiled from this folder every time the base pak is built
-(`deno task base-build`) and by the tests that need it; no compiled file is
-committed. `tools/base/qc.js` runs whatever QuakeC compiler is at hand:
-`$FTEQCC`, else `<data folder>/fteqcc` (`~/.quake/fteqcc`). Nothing pins its
-version or checks its hash, so the pak's bytes depend on the compiler.
+`tools/base/qc.js` runs whatever QuakeC compiler is at hand: `$FTEQCC`, else
+`<data folder>/fteqcc` (`~/.quake/fteqcc`). Nothing pins its version or checks
+its hash.
 
-- **Written with**: `FTEQCC: Mar 28 2022` (its own banner), the macOS universal
-  build in the maintainer's data folder. It is not executable as found, so the
-  tools keep an executable copy of it at
-  `<data folder>/tools/fteqcc-<size>-<mtime>` (made once; a compiler that is
-  already executable runs in place). On the maintainer's Mac a freshly copied
-  compiler's run occasionally stalls for about 13 s and is killed (status 137),
-  and works on the next try; the cause is not known, so the tools try up to
-  three times.
+- **Compiled with**: `FTEQCC: Mar 28 2022` (its own banner), the macOS universal
+  build in the maintainer's data folder. Note the version here when the
+  committed `progs.dat` is built with another. The compiler writes the compile
+  date into `progs.dat`, so recompiling unchanged sources on another day changes
+  its bytes. It is not executable as found, so the tools keep an executable copy
+  of it at `<data folder>/tools/fteqcc-<size>-<mtime>` (made once; a compiler
+  that is already executable runs in place). On the maintainer's Mac a freshly
+  copied compiler's run occasionally stalls for about 13 s and is killed (status
+  137), and works on the next try; the cause is not known, so the tools try up
+  to three times.
 - **Command line**, run inside a folder holding `progs.src` and the `.qc` files:
 
   ```
@@ -45,15 +64,4 @@ version or checks its hash, so the pak's bytes depend on the compiler.
   of it is in the repository, so `THIRD_PARTY.md` has no entry for it. FTEQCC's
   site (fteqcc.org) offers a Linux x86_64 build,
   `https://fastdl.idtech.space/bin/fteqcc-linux-x86_64-2026-07-13.zip`, with no
-  published SHA-256; the QuakeC was not compiled with it.
-
-## Building and testing
-
-```bash
-deno task base-build                         # compiles base/qc/, writes the pak
-FTEQCC=/path/to/fteqcc deno task base-test   # compiles it and plays map start
-```
-
-Without a compiler `base-build` fails with a message, and `base-test` (and
-`deno task test`, which has no `--allow-run`) ignores the tests that need one,
-printing a `SKIPPED` line.
+  published SHA-256; the committed `progs.dat` was not compiled with it.
