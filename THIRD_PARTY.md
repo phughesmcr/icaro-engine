@@ -282,14 +282,14 @@ npm package.
   confirmed:** the licences of the components built into the Deno binary.
   Source: [denoland/deno_docker](https://github.com/denoland/deno_docker).
 - **Electron desktop host (optional runtime, `desktop/`).** Loaded only when
-  running `deno task desktop` (not installed in `node_modules` or shipped in
-  this repository or the web client). Replaces the earlier Deno Desktop 2.9.8 /
-  `laufey` 0.7.0 prototype, removing the Apache-2.0 (`laufey`) vs GPL-2.0
-  compatibility blocker. Runs the built client (`cloudflare/client/dist/`) in a
-  sandboxed `BrowserWindow` (`contextIsolation: true`, `sandbox: true`,
-  `nodeIntegration: false`) with disk-backed settings/userdata IPC. Licences:
-  Electron [MIT](https://github.com/electron/electron/blob/main/LICENSE),
-  Chromium
+  running `deno task desktop` (pinned in `package.json`, so `npm ci` installs it
+  in `node_modules`; not shipped in this repository or the web client). Replaces
+  the earlier Deno Desktop 2.9.8 / `laufey` 0.7.0 prototype, removing the
+  Apache-2.0 (`laufey`) vs GPL-2.0 compatibility blocker. Runs the built client
+  (`cloudflare/client/dist/`) in a sandboxed `BrowserWindow`
+  (`contextIsolation: true`, `sandbox: true`, `nodeIntegration: false`) with
+  disk-backed settings/userdata IPC. Licences: Electron
+  [MIT](https://github.com/electron/electron/blob/main/LICENSE), Chromium
   [BSD 3-clause](https://chromium.googlesource.com/chromium/src/+/main/LICENSE)
   plus Chromium/Node.js third-party notices. Licensing boundary: Electron (MIT)
   and Chromium (BSD) are GPL-2.0-compatible permissive runtimes, while Icaro

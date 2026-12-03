@@ -86,6 +86,8 @@ or mods use; **Low** is narrow or cosmetic.
   here.
 - Reference: Ironwail `host.c` `CL_LoadCSProgs`, `pr_cmds.c`, `sbar.c`.
   QuakeSpasm has no CSQC, so Icaro matches it today.
+- **Partly addressed (#502):** custom stats are sent to clients; no client
+  program draws them yet.
 
 ### F3. The server never sends `U_LERPFINISH` (Medium)
 

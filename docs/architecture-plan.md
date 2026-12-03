@@ -111,7 +111,7 @@ done (see "Phase 5, decided"). Phase 5 is done, checked at `dev` `d92d4b9` (see
 "Phase 5 handover"). Phase 6 is done apart from a low-end device measurement
 (see "Phase 6, decided 2026-12-02" and its progress list). Phase 7,
 single-player fidelity, is decided (see "Phase 7, decided 2026-12-03"); Waves A
-to C are done, as are 7.14 of Wave D, 7.10 parts a and b, 7.17 and 7.18 (see
+to C are done, as are 7.14 of Wave D, 7.10 parts a to d, 7.17 and 7.18 (see
 "Phase 7 handover"). Local game data lives outside the repository, in one data
 folder every checkout and worktree shares (`$ICARO_DATA`, else `~/.quake/`;
 `server/data_dir.js`), **Done (#436)**: the tests, benchmarks, servers, tools
@@ -902,7 +902,14 @@ Progress:
   stack, temp and zoned strings, `G_VECTOR` views, name indexes, `tokenize`'s
   tokens and the client's edict table are per VM. `PR_LoadClientProgs` loads a
   second progs without being fatal on a bad file. Nothing loads one yet (part
-  e). Parts c to g remain.
+  e).
+- **7.10 part c Done (#502)** (custom stats). The server sends `clientstat`'s
+  values with Ironwail's `SV_CalcStats` and `SV_WriteStats`, and the client
+  reads `svc_updatestat`, `//st` and `//sts` into `cl.stats`, `cl.statsf` and
+  `cl.statss`.
+- **7.10 part d Done (#501)** (2D draws). The draw functions CSQC's drawing
+  builtins will call are in `gl_draw.ts` and `draw_tint.ts`; no builtin calls
+  them yet. Parts e to g remain.
 - **7.18 Done (#491).** Each game directory keeps its own saved config and
   `writeconfig` files, as QuakeSpasm writes them into `com_gamedir` (`host.c`
   `Host_WriteConfiguration`); one without its own reads the directory below's,
@@ -933,15 +940,16 @@ For a coordinating session that takes over. Wave A is merged: 7.1 (#464), 7.2
 (#469), 7.3 (#471), 7.4 (#466), 7.5 (#467) and 7.9 (#468). Wave B is merged: 7.6
 (#476), 7.7 (#474), 7.12 (#473), 7.13 (#480) and 7.16 (#475). Wave C is merged:
 7.8 (#479), 7.11 (#477) and 7.15 (#483). 7.14 (#485, Wave D) is merged too. Base
-content step 8 is partly done (#484, #487; the tests left for later are listed
-in `base-content.md`). 7.10 parts a (#490) and b (#494), 7.17 (#497) and 7.18
-(#491) are merged. Intro design steps 1 (#488), 2 (#493) and 3 (#496) are
-merged, and so is the split of the world's lightmap array at 256 layers (#489).
-The intro design's steps (`intro-design-2026-12.md`) now replace base content
-steps 9 to 11.
+content step 8 is done (#484, #487, #500). 7.10 parts a (#490), b (#494), c
+(#502) and d (#501), 7.17 (#497) and 7.18 (#491) are merged. Intro design steps
+1 (#488), 2 (#493), 3 (#496), 4 (#503) and 10 (#499) are merged, and so is the
+split of the world's lightmap array at 256 layers (#489). The intro design's
+steps (`intro-design-2026-12.md`) now replace base content steps 9 to 11.
 
-In flight: 7.10 parts c and d, intro design steps 4 (the launcher) and 10
-(desktop first run), and base content step 8's last tests.
+In flight: 7.10 part e, intro design step 5 (fast Play, which also covers the
+uncompressed base-pak fetch without the service worker), the view weapon's
+`lerpfinish`, and 7.8's rough edges (#479: row height on small phones, the touch
+Back button over the counter, the Mods note under a mission pack).
 
 How the steps are run:
 
@@ -960,27 +968,24 @@ How the steps are run:
 `localcmd` may run `cmd` as well as the `SERVER_OK` commands; part f (a mod's
 loose `progs.dat` and `csprogs.dat`) lands after parts c and e; the VM switch is
 `export let qcvm` with a `set_qcvm` setter in `progs_state.ts`, called by
-`PR_SwitchQCVM`.
+`PR_SwitchQCVM`. Part g must still decide string stats (#502): all the
+references refuse `ev_string` in `clientstat`, and Arcane Dimensions registers
+stats 50 to 53 as strings, so they are not sent.
 
 Follow-ups found in Wave A, not yet steps: the black strips beside the status
-bar with `scr_sbaralpha 1` (`sbar.ts`); the view weapon's `lerpfinish`
-(`view.ts`, after 7.6); `cl.forceunderwater` and a menu toggle for `snd_waterfx`
-(F5); and listening to `snd_waterfx`, which needs a person.
+bar with `scr_sbaralpha 1` (`sbar.ts`); `cl.forceunderwater` and a menu toggle
+for `snd_waterfx` (F5); and listening to `snd_waterfx`, which needs a person.
 
 Found in Waves B and C, not yet steps: QuakeSpasm-compatible demo recording
 (#475: Icaro's local demos carry svc 96, 97 and 99, which QuakeSpasm doesn't
-know); 7.8's rough edges (#479: row height on small phones, the touch Back
-button over the counter, the Mods note under a mission pack); and a default key
-for `+zoom`, which has none (#476: Ironwail's F11 is the browser's fullscreen
-key).
+know); and a default key for `+zoom`, which has none (#476: Ironwail's F11 is
+the browser's fullscreen key).
 
 Found since, not yet steps: the frame-time cost of the extra batches on big maps
 is not measured (#489); `msurface_t.cached_light` (`mod_types.ts`) is now
-unused, and larger lightmap blocks were not taken (#497); without the service
-worker, the base pak is fetched whole and uncompressed (825 kB), because
-`pak.ts` wasn't changed in #488, and the progress bar doesn't follow a
-compressed download; and `sw.js` and the Game data panel keep only loose `.ogg`
-and `.mp3` tracks, not music in paks (#485).
+unused, and larger lightmap blocks were not taken (#497); the progress bar
+doesn't follow a compressed download (#488); and `sw.js` and the Game data panel
+keep only loose `.ogg` and `.mp3` tracks, not music in paks (#485).
 
 ## Target (2026-11, superseded)
 
