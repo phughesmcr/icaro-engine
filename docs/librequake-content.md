@@ -172,6 +172,12 @@ starting at the right place and the hash check catches a bad resume.
 so the zips and unpacked files never reach the static assets, and `sw.js` passes
 `static/librequake/` through without caching (the store already keeps it).
 
+The desktop app has no Worker in front of it, so its loopback server
+(`desktop/files.js`) answers the same path. Without `-lqmirror` it streams the
+pinned `full.zip` or `lite.zip` from the GitHub release, following the redirect
+and passing the page's `Range` on; the page checks the SHA-256 as everywhere
+else (**Done (#499)**).
+
 For local testing, put `full.zip` and `lite.zip` in
 `~/.quake/librequake/v0.09-beta/` and run `deno task serve`; Vite's dev server
 answers `/static/librequake/v0.09-beta/` from there and honours `Range`.

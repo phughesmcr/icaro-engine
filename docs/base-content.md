@@ -1,10 +1,10 @@
 # Icaro's own base content
 
-Status (2026-12-03): steps 1 to 7, 9 and 10 are built and step 8 is partly done;
-the rest is design. The maintainer's decisions of 2026-12-02 and 2026-12-03 are
-below; the intro page and the engine pak are designed in
-[intro-design-2026-12.md](intro-design-2026-12.md) (#482), and the engine pak is
-built (its step 3, **Done (#496)**).
+Status (2026-12-03): steps 1 to 10 are built, and step 11 is replaced by the
+intro design's step 4, which is built (**Done (#503)**). The maintainer's
+decisions of 2026-12-02 and 2026-12-03 are below; the intro page and the engine
+pak are designed in [intro-design-2026-12.md](intro-design-2026-12.md) (#482),
+and the engine pak is built (its step 3, **Done (#496)**).
 
 - **Step 1 Done (#438)** (builder and the core files): `tools/base/` writes a
   deterministic pak from `base/` (LibreQuake's palette and licence, `quake.rc`,
@@ -68,9 +68,9 @@ built (its step 3, **Done (#496)**).
   committed binary and no pinned compiler or pak hash. `tools/base/qc.js`
   compiles it in a temporary copy, `deno task base-build` packs the result as
   `progs.dat` (and fails without a compiler), and `tests/base_qc_test.js` and
-  `tests/base_play_test.js` (`deno task base-test`, run by `deno task ci`) load
-  it and play `map start` on the base alone: spawn, stand, walk, jump and `next`
-  through the trigger. They ignore themselves without a compiler or
+  `tests/base_play_test.js` (then `deno task base-test`, run by `deno task ci`)
+  load it and play `map start` on the base alone: spawn, stand, walk, jump and
+  `next` through the trigger. They ignore themselves without a compiler or
   `--allow-run`, as under `deno task test`; the map tests keep the stub game's
   progs. `pak.ts` exempts the pak from the modified check by the marker file
   `icaro-base.txt`, and `src/core/sha256.ts` is gone. `tools/base/player_mdl.js`
@@ -96,7 +96,7 @@ built (its step 3, **Done (#496)**).
   server's in-memory pak has the committed `progs.dat`, so `?base=icaro` runs
   `map start` with no compiler. **Since #488** the client, `sw.js` and the
   desktop host ship it (step 9).
-- **Step 8 partly done (#484, #487)** (tests onto the base). The headless-host
+- **Step 8 Done (#484, #487, #500)** (tests onto the base). The headless-host
   tests that need nothing of LibreQuake's run on the base, written to a
   temporary folder by `TD_WithBasePak` (`tests/test_data.js`):
   `headless_client`, `headless_record`, `headless_game_dirs`, `max_msglen`,
@@ -107,10 +107,15 @@ built (its step 3, **Done (#496)**).
   `demo1.dem` and `demo3.dem`; the base has no demo), `dedicated_model_load` (it
   asserts warp polygons; the base's rooms have no water), `loose_cfg_exec` (its
   data test is about LibreQuake's own cfg files) and `server_lobby` (it already
-  runs with no data folder) stay as they are. Left for later, while their
-  sources were changing: `autosave`, `changelevel_missing_map`, `guest_powers`,
-  `host_cheat_args`, `host_cmd_ironwail_fixes`, `pr_precache_lazy_pak`,
-  `sv_engine_fixes` and `trust_flags`.
+  runs with no data folder) stay as they are. The last eight followed.
+  `autosave`, `changelevel_missing_map`, `guest_powers`, `host_cheat_args`,
+  `host_cmd_ironwail_fixes` and `trust_flags` run on the base.
+  `pr_precache_lazy_pak` needs no game data: its brush model over 32k is a room
+  it builds with `tools/base/room.js` (the base's own maps are about 20 KB).
+  `sv_engine_fixes` needs no data but for one test, "LibreQuake's pak0.pak is
+  not id1's (com_modified)", which stays on LibreQuake and is ignored without
+  it: it is about that pak's own directory, and the base's pak is exempt from
+  the check by its marker file.
 - **Step 9 Done (#488)** (shipping), widened by
   [intro-design-2026-12.md](intro-design-2026-12.md)'s step 1: `client-build`
   ships the base pak at `static/icaro/id1/pak0.pak`, compressed under the
@@ -120,6 +125,8 @@ built (its step 3, **Done (#496)**).
   [intro-design-2026-12.md](intro-design-2026-12.md) keeps as its step 2:
   `deno task smoke` first plays the base from the built client on both backends
   and reloads it with the server stopped, with no LibreQuake needed.
+- **Step 11 replaced** by [intro-design-2026-12.md](intro-design-2026-12.md)'s
+  step 4, the launcher, **Done (#503)**.
 
 Icaro runs no game without someone else's data today. The tests, benchmarks,
 servers and the browser smoke test's map run need LibreQuake
