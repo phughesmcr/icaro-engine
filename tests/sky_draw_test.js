@@ -10,6 +10,9 @@ const { SURF_DRAWSKY, SURF_DRAWTILED, SURF_PLANEBACK } = await import(
   "../src/core/mod_types.ts"
 );
 const { r_refdef } = await import("../src/core/render.ts");
+const { ENTSCALE_DEFAULT, ENTSCALE_ENCODE } = await import(
+  "../src/core/engine_defs.ts"
+);
 const { TR_BindClient } = await import("./render_bind.js");
 TR_BindClient();
 
@@ -115,6 +118,7 @@ Deno.test("a brush entity's sky faces are drawn in world space", () => {
     origin: new Float32Array([x, 0, 0]),
     angles: new Float32Array(3),
     frame: 0,
+    scale: ENTSCALE_DEFAULT,
     model,
   });
   const meshOf = (entity, i) => entity._brushSky.faces[i].world._skyMesh;
@@ -154,6 +158,21 @@ Deno.test("a brush entity's sky faces are drawn in world space", () => {
       assert(vertex(mesh, 2) === "200 64 0", `moved: ${vertex(mesh, 2)}`);
       const center = geometry.boundingSphere.center;
       assert(center.x > 150, "bounding sphere was not updated");
+
+      // the entity's scale, as on its other faces (Ironwail
+      // R_InitBModelInstance); a change of scale alone moves them
+      entity.scale = ENTSCALE_ENCODE(2);
+      gl_rsurf.R_DrawBrushModel(entity);
+      assert(vertex(mesh, 2) === "200 128 0", `scaled: ${vertex(mesh, 2)}`);
+
+      // seen from between the face's plane and the scaled face's: behind it
+      const raised = makeEntity(0);
+      raised.scale = ENTSCALE_ENCODE(2);
+      front.plane.dist = 8;
+      r_refdef.vieworg.set([0, 0, 12]);
+      gl_rsurf.R_DrawBrushModel(raised);
+      assert(meshOf(raised, 0) == null, "face behind its scaled plane drawn");
+      front.plane.dist = 0;
 
       // a frame without the entity takes its sky out of the scene
       gl_rsurf.R_DrawWorld();

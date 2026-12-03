@@ -159,7 +159,7 @@ export interface BrushSky {
   surfaces: msurface_t[];
   first: number;
   faces: { source: msurface_t; world: SkySurface }[];
-  /** The origin and quaternion the world polys were last moved by. */
+  /** The origin, quaternion and scale the world polys were last moved by. */
   pose: Float64Array;
 }
 

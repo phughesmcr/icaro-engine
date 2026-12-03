@@ -142,6 +142,7 @@ function createQuakeLightmapMaterial(
 import {
   ENTALPHA_DECODE,
   ENTALPHA_DEFAULT,
+  ENTSCALE_DECODE,
   MAX_DLIGHTS,
   MAX_MODELS,
   MAX_VISEDICTS,
@@ -179,8 +180,8 @@ import {
 } from "../core/mod_types.ts";
 import {
   DotProduct,
-  VectorAdd,
   VectorCopy,
+  VectorMA,
   VectorNormalize,
 } from "../core/mathlib.ts";
 import {
@@ -1942,16 +1943,18 @@ export function R_DrawBrushModel(e: RenderEntity): void {
   const clmodel = e.model;
   if (!clmodel) return;
 
+  // QuakeSpasm gl_rmain.c R_CullModelForEntity: the box scales with the entity
+  const scale = ENTSCALE_DECODE(e.scale);
   if (e.angles[0] || e.angles[1] || e.angles[2]) {
     rotated = true;
     for (let i = 0; i < 3; i++) {
-      mins[i] = e.origin[i] - clmodel.radius;
-      maxs[i] = e.origin[i] + clmodel.radius;
+      mins[i] = e.origin[i] - clmodel.radius * scale;
+      maxs[i] = e.origin[i] + clmodel.radius * scale;
     }
   } else {
     rotated = false;
-    VectorAdd(e.origin, clmodel.mins, mins);
-    VectorAdd(e.origin, clmodel.maxs, maxs);
+    VectorMA(e.origin, scale, clmodel.mins, mins);
+    VectorMA(e.origin, scale, clmodel.maxs, maxs);
   }
 
   if (R_CullBox(mins, maxs)) {
@@ -2166,6 +2169,8 @@ export function R_DrawBrushModel(e: RenderEntity): void {
 
   // Update transform (position/rotation may change each frame for doors, etc.)
   brushGroup.position.set(e.origin[0], e.origin[1], e.origin[2]);
+  // QuakeSpasm gl_rmain.c R_RotateForEntity: about the model's origin
+  brushGroup.scale.setScalar(scale);
 
   if (rotated) {
     // "stupid quake bug" — negate pitch before R_RotateForEntity
@@ -2188,7 +2193,7 @@ export function R_DrawBrushModel(e: RenderEntity): void {
   brushEntityGroups.push(brushGroup);
 
   R_UpdateBrushLiquids(e);
-  R_DrawBrushSky(e, clmodel, brushGroup.quaternion);
+  R_DrawBrushSky(e, clmodel, brushGroup.quaternion, scale);
 
   // Upload any modified lightmaps (matches original C: R_BlendLightmaps called
   // at end of R_DrawBrushModel to ensure brush entity lightmap changes are applied)
@@ -2296,7 +2301,9 @@ function R_UpdateBrushLiquids(e: RenderEntity): void {
 // QuakeSpasm gl_sky.c Sky_ProcessEntities (id: R_RenderBrushPoly to
 // EmitBothSkyLayers): the faces turned to the viewer, moved into world space
 // and drawn as the world's are. The sky materials sample by vertex position,
-// so these can't be children of the posed brush group.
+// so these can't be children of the posed brush group. The entity's scale is
+// applied as Ironwail's R_InitBModelInstance does for every face; QuakeSpasm
+// leaves sky faces unscaled.
 
 const _brushSkyVec = new THREE.Vector3();
 const _brushSkyInverse = new THREE.Quaternion();
@@ -2327,7 +2334,7 @@ function R_BuildBrushSky(
   }
 
   // NaN matches no pose, so the first draw moves the polys
-  return { surfaces, first, faces, pose: new Float64Array(7).fill(NaN) };
+  return { surfaces, first, faces, pose: new Float64Array(8).fill(NaN) };
 }
 
 function R_DisposeBrushSky(sky: BrushSky): void {
@@ -2360,6 +2367,7 @@ function R_MoveBrushSky(
   sky: BrushSky,
   origin: Vec3Read,
   rotation: THREE.Quaternion,
+  scale: number,
 ): void {
   for (const { source, world } of sky.faces) {
     let to = world.polys;
@@ -2372,7 +2380,7 @@ function R_MoveBrushSky(
         } else {
           _brushSkyVec.fromArray(p.verts[i]);
         }
-        _brushSkyVec.applyQuaternion(rotation);
+        _brushSkyVec.multiplyScalar(scale).applyQuaternion(rotation);
         const v = i * VERTEXSIZE;
         out[v] = _brushSkyVec.x + origin[0];
         out[v + 1] = _brushSkyVec.y + origin[1];
@@ -2393,6 +2401,7 @@ function R_DrawBrushSky(
   e: RenderEntity,
   clmodel: model_t,
   rotation: THREE.Quaternion,
+  scale: number,
 ): void {
   const surfaces = clmodel.surfaces;
   if (!surfaces) return;
@@ -2418,9 +2427,9 @@ function R_DrawBrushSky(
   if (
     pose[0] !== origin[0] || pose[1] !== origin[1] || pose[2] !== origin[2] ||
     pose[3] !== rotation.x || pose[4] !== rotation.y ||
-    pose[5] !== rotation.z || pose[6] !== rotation.w
+    pose[5] !== rotation.z || pose[6] !== rotation.w || pose[7] !== scale
   ) {
-    R_MoveBrushSky(sky, origin, rotation);
+    R_MoveBrushSky(sky, origin, rotation, scale);
     pose[0] = origin[0];
     pose[1] = origin[1];
     pose[2] = origin[2];
@@ -2428,9 +2437,11 @@ function R_DrawBrushSky(
     pose[4] = rotation.y;
     pose[5] = rotation.z;
     pose[6] = rotation.w;
+    pose[7] = scale;
   }
 
-  // the viewer in the model's space, for the backface test
+  // the viewer turned into the model's axes, for the backface test (in world
+  // units: the plane's distance is scaled instead)
   _brushSkyInverse.copy(rotation).invert();
   _brushSkyVec.set(
     r_refdef.vieworg[0] - origin[0],
@@ -2444,7 +2455,7 @@ function R_DrawBrushSky(
     const plane = source.plane!; // Mod_LoadFaces sets every surface's plane
     const dot = _brushSkyVec.x * plane.normal[0] +
       _brushSkyVec.y * plane.normal[1] + _brushSkyVec.z * plane.normal[2] -
-      plane.dist;
+      plane.dist * scale;
     if (
       (source.flags & SURF_PLANEBACK) ?
         dot < -BACKFACE_EPSILON :
