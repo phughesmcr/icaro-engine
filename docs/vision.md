@@ -57,10 +57,11 @@ source, and licensing doesn't constrain its design.
 
 ## Content
 
-LibreQuake is to become the standard content, downloaded on first run behind an
-introductory page. Retail Quake and the rerelease are here for compatibility
-testing only and are never committed or served publicly (see AGENTS.md, Game
-data).
+A first visit starts in a launcher: Play starts Icaro's own base content, and
+LibreQuake, a free replacement for Quake's data, is the standard game content,
+downloaded when the player asks for it. Retail Quake and the rerelease are here
+for compatibility testing only and are never committed or served publicly (see
+AGENTS.md, Game data).
 
 ## Fidelity
 

@@ -6,13 +6,15 @@ goals.
 
 ### Assets
 
-No game data is included. The browser offers
-[LibreQuake](https://github.com/lavenderdotpet/LibreQuake), a free replacement
-for Quake's data, downloaded on first run behind an intro page
-([docs/librequake-content.md](docs/librequake-content.md)). To play id's Quake,
-shareware or registered, add the `pak0.pak` (and `pak1.pak`) from your copy's
-`id1` folder in Options, Game data; they stay in your browser. On a local
-development host (`localhost`, `127.0.0.1` or `[::1]`) the intro page also finds
+No game data is included. A first visit shows a launcher whose Play button
+starts Icaro's own small base content, with nothing to download but its pak. The
+launcher also offers [LibreQuake](https://github.com/lavenderdotpet/LibreQuake),
+a free replacement for Quake's data, downloaded only when you press its button
+([docs/librequake-content.md](docs/librequake-content.md)). After that the page
+starts your last pick; `?launcher=1` shows the launcher again. To play id's
+Quake, shareware or registered, add the `pak0.pak` (and `pak1.pak`) from your
+copy's `id1` folder in Options, Game data; they stay in your browser. On a local
+development host (`localhost`, `127.0.0.1` or `[::1]`) the launcher also finds
 the id1 paks in your data folder (below) when none are stored and the URL names
 no other `?base=`, so they start without adding them. The tests, benchmarks and
 servers use LibreQuake too: `deno task fetch-data` downloads the pinned release
@@ -202,14 +204,13 @@ On phones and tablets the game shows touch controls. Play in landscape.
 ### AI agents
 
 The page has a JavaScript API for LLM agents and scripts, `window.icaro`: press
-the intro page's Play button (no game data loads before it), then run
-`icaro.help()` in the page. `?agent=lockstep` freezes the game between the
-agent's steps (`?agent=realtime` leaves it running), and `?map=lq_e1m1&skill=1`
-starts a map instead of the intro demos. In a browser with WebMCP
-(`document.modelContext`), `webmcp 1` at the console offers the same calls to
-the browser's agent as tools; it is off by default.
-[docs/agent-interface.md](docs/agent-interface.md) has the design. This is a
-web-only addition.
+a button on the launcher (no game data loads before it), then run `icaro.help()`
+in the page. `?agent=lockstep` freezes the game between the agent's steps
+(`?agent=realtime` leaves it running), and `?map=lq_e1m1&skill=1` starts a map
+instead of the intro demos. In a browser with WebMCP (`document.modelContext`),
+`webmcp 1` at the console offers the same calls to the browser's agent as tools;
+it is off by default. [docs/agent-interface.md](docs/agent-interface.md) has the
+design. This is a web-only addition.
 
 ### Multiplayer
 

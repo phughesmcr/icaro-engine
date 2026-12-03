@@ -14,7 +14,8 @@
 // server's LibreQuake as installed (intro.ts Intro_LocalLibreQuake), so the
 // game reads it from the server by URL and nothing is downloaded into the
 // browser: a ?map= page starts at once, and the first page without one shows
-// the intro page's "Play LibreQuake" button, which openGame presses.
+// the launcher, whose main button openGame presses. A page without ?map= or
+// ?base= is offered Icaro's base there, so name base=librequake.
 
 import { spawn } from "node:child_process";
 import {
@@ -513,8 +514,8 @@ export async function checkGpuErrors(page, problems) {
 }
 
 /**
- * Loads `/?<query>`, presses the intro page's Play button if the page asks, and waits until `map` is in play and
- * frames are being drawn. Returns { backend, ms }.
+ * Loads `/?<query>`, presses the launcher's main button if it shows, and waits
+ * until `map` is in play and frames are being drawn. Returns { backend, ms }.
  */
 export async function loadMap(page, query, map, { timeout = 120_000 } = {}) {
   const start = Date.now();

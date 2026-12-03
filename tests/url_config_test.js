@@ -10,6 +10,7 @@ import {
   URLCfg_BaseDirs,
   URLCFG_CVARS,
   URLCfg_GameSwitchSearch,
+  URLCfg_Launcher,
   URLCfg_LobbyServer,
   URLCfg_MapPathIsSafe,
   URLCFG_MAX_CVARS,
@@ -473,6 +474,21 @@ Deno.test("URLCfg_MapPathIsSafe: only plain maps/*.bsp paths", () => {
       throw new Error("accepted " + JSON.stringify(name));
     }
   }
+});
+
+Deno.test("?launcher=1 is the only launcher value", () => {
+  assertEqual(URLCfg_Launcher(new URLSearchParams("launcher=1")), true, "1");
+  assertEqual(URLCfg_Parse("launcher=1").messages.length, 0, "no message");
+  for (const value of ["", "0", "true", "11", "https://example.com"]) {
+    const params = new URLSearchParams({ launcher: value });
+    assertEqual(URLCfg_Launcher(params), false, value);
+    assertEqual(URLCfg_Parse(params).messages.length, 1, "says " + value);
+  }
+  assertEqual(
+    URLCfg_GameSwitchSearch("?launcher=1", "icaro", null),
+    "?base=icaro",
+    "`game` drops it",
+  );
 });
 
 Deno.test("URLCfg_GameSwitchSearch: `game` keeps the base and the safe parameters", () => {

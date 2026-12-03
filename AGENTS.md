@@ -205,7 +205,9 @@ QuakeWorld-style client prediction.
   changes, with the committed `progs.dat`); the preview server serves the data
   folder's copies, or `dist/`'s.
 - LibreQuake is the default content (fetched via `deno task fetch-data` for
-  tests/servers, downloaded behind `src/intro.ts` on first browser run).
+  tests/servers; in the browser, downloaded when its button on the launcher,
+  `src/platform/browser/intro.ts`, is pressed). A first visit's plain Play
+  starts Icaro's base.
 - Icaro's own base pak is built from the sources in `base/` (its name `icaro` is
   `BASE_PAK_PATH` in `tools/base/build.js`; `icaro` is reserved as a game
   directory). `COM_LoadPackDirectory` recognises it by its marker file

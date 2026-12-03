@@ -518,13 +518,11 @@ would bring its own base, built the same way. `vision.md`'s Content section
 would gain a sentence once this is decided.
 
 The intro page (`src/platform/browser/intro.ts`) asks before downloading
-LibreQuake. The maintainer decided that it gets a `-basedir` setting (step 11):
-the player chooses the basedir (the base, LibreQuake, id1 or the rerelease)
-there rather than only through `?base=`, which helps players and testing. As
-with `?base=`, the value is checked against the known basedirs, never used as a
-path as given. A first visit is to start in the base and offer LibreQuake
-(Decisions); [intro-design-2026-12.md](intro-design-2026-12.md) designs that
-page. Until it is built the base is reached through `?base=icaro`.
+LibreQuake. The maintainer decided that the player chooses the content there
+rather than only through `?base=`, which helps players and testing. As with
+`?base=`, a value is checked against the known basedirs, never used as a path as
+given. A first visit starts in the base and offers LibreQuake (Decisions), in
+the launcher [intro-design-2026-12.md](intro-design-2026-12.md) designs.
 
 ## Steps
 

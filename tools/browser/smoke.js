@@ -359,7 +359,9 @@ async function runRenderer(context, renderer) {
     // validation error showed: the warm-up compiled the scene without fog
     // and the first frame rebuilt it mid-render.
     await step(`${renderer}: attract demo`, problems, page, async () => {
-      checkBackend((await loadDemo(page, `renderer=${renderer}`)).backend);
+      // named: a first visit's plain Play starts Icaro's base
+      const query = `base=librequake&renderer=${renderer}`;
+      checkBackend((await loadDemo(page, query)).backend);
     });
     await close("attract demo");
 

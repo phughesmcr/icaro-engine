@@ -24,14 +24,15 @@ deno task fetch-data
 For LibreQuake, each run starts its own Vite from this checkout on a free
 `127.0.0.1` port and stops it afterwards. Its data folder is a temporary one
 holding only a link to your LibreQuake, so id's data in `~/.quake/id1/` doesn't
-change what the intro page does; the harness needs LibreQuake in the data folder
+change what the launcher does; the harness needs LibreQuake in the data folder
 (`deno task fetch-data`). To use a server you already run, set
-`ICARO_URL=http://127.0.0.1:8137`. On that local host the intro page counts the
+`ICARO_URL=http://127.0.0.1:8137`. On that local host the launcher counts the
 server's LibreQuake (`librequake/` in the data folder, `$ICARO_DATA` or
 `~/.quake/`) as installed, so the game reads it from there by URL: nothing is
 downloaded into the browser profile or fetched from the network. A page without
-`?map=` shows the intro page once, and the script presses its Play button.
-Failure screenshots and perf JSON go to `tools/browser/out/` (gitignored).
+`?map=` shows the launcher once, and the script presses its main button (it
+names `base=librequake`, since a bare first visit offers Icaro's base). Failure
+screenshots and perf JSON go to `tools/browser/out/` (gitignored).
 
 ## Smoke test: `deno task smoke`
 

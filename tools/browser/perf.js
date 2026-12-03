@@ -550,7 +550,7 @@ async function runOne(context, profile, renderer, path) {
   page.on("requestfinished", onFinished);
   const query = queryFor(profile, renderer);
   const loaded = path.kind === "demo" ?
-    await loadDemo(page, query) :
+    await loadDemo(page, `base=librequake&${query}`) :
     await loadMap(page, `map=${path.map}&${query}`, path.map);
   page.off("requestfinished", onFinished);
   await Promise.all(sizes);

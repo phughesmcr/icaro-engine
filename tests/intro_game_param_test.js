@@ -63,7 +63,7 @@ Deno.test("Intro_Want: a refused ?game= asks for nothing", () => {
     for (const id1 of [false, true]) {
       const want = Intro_Want(params(q), null, id1);
       assert(
-        want.base === "librequake" && want.named === false &&
+        want.base === "icaro" && want.named === false &&
           want.missing !== true,
         q + " id1=" + id1 + ": " + JSON.stringify(want),
       );
