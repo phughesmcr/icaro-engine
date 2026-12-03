@@ -390,6 +390,7 @@ Deno.test("map teardown invalidates cached brush entity groups", () => {
     origin: new Float32Array(3),
     angles: new Float32Array([0, 1, 0]),
     frame: 0,
+    scale: 16, // ENTSCALE_DEFAULT
     model: model,
   };
   let oldGroup = null;

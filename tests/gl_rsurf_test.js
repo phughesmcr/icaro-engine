@@ -1246,6 +1246,24 @@ Deno.test("a brush entity is posed and culled with its scale", () => {
       );
     }
 
+    // the other end of the box: only what reaches below x = maxX is in view
+    const viewBelow = (maxX) => {
+      viewFrom(-1e9);
+      frustum[0].normal.set([-1, 0, 0]);
+      frustum[0].dist = -maxX;
+      frustum[0].type = 3; // PLANE_ANYX
+      frustum[0].signbits = 1;
+    };
+    model.mins[0] = 32;
+    viewBelow(24);
+    assertEqual(drawn(makeEntity(ENTSCALE_DEFAULT)), false, "mins 32");
+    assertEqual(drawn(makeEntity(ENTSCALE_ENCODE(0.5))), true, "mins 16");
+    viewBelow(40);
+    assertEqual(drawn(makeEntity(ENTSCALE_ENCODE(2))), false, "mins 64");
+    viewBelow(-100);
+    assertEqual(drawn(makeEntity(ENTSCALE_DEFAULT, 90)), false, "radius 64");
+    assertEqual(drawn(makeEntity(ENTSCALE_ENCODE(2), 90)), true, "radius 128");
+
     viewFrom(-1e8);
     const entity = makeEntity(ENTSCALE_DEFAULT);
     drawn(entity);
