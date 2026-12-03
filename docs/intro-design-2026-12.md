@@ -1,10 +1,13 @@
 # Intro page, first run and the engine pak
 
-Design, 2026-12-03, checked at `dev` `36ff57f`. Nothing here is built. It
-follows three decisions of the same day (`base-content.md`, "Decisions,
-2026-12-03"): a first visit starts in Icaro's base and offers LibreQuake, with
-the intro page much improved and nothing off the table; there is an Icaro engine
-pak below `id1`; and the art stays generated for now.
+Design, 2026-12-03, checked at `dev` `36ff57f`. Step 1 (ship the base) is built
+(**Done (#488)**): the built client ships the base pak, and `?base=icaro`
+replays offline instead of stopping with `W_GetLumpinfo: conchars not found`.
+The measurements of the first visit describe `dev` before this; the later steps
+aren't built. It follows three decisions of the same day (`base-content.md`,
+"Decisions, 2026-12-03"): a first visit starts in Icaro's base and offers
+LibreQuake, with the intro page much improved and nothing off the table; there
+is an Icaro engine pak below `id1`; and the art stays generated for now.
 
 **Recommendation in short:** make the intro a light HTML launcher in the entry
 chunk, with Icaro's base as the primary **Play** and everything else beside it.

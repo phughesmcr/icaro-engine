@@ -1,8 +1,8 @@
 # Icaro's own base content
 
-Status (2026-12-03): steps 1 to 7 are built; the rest is design. The
-maintainer's decisions of 2026-12-02 and 2026-12-03 are below; the intro page
-and the engine pak are designed in
+Status (2026-12-03): steps 1 to 7 and 9 are built and step 8 is partly done; the
+rest is design. The maintainer's decisions of 2026-12-02 and 2026-12-03 are
+below; the intro page and the engine pak are designed in
 [intro-design-2026-12.md](intro-design-2026-12.md) (#482).
 
 - **Step 1 Done (#438)** (builder and the core files): `tools/base/` writes a
@@ -93,7 +93,28 @@ and the engine pak are designed in
   `client-build`, `sw.js` and the desktop host don't ship the pak yet (step 9),
   and the intro page has no setting for it (step 11). **Since #481** the dev
   server's in-memory pak has the committed `progs.dat`, so `?base=icaro` runs
-  `map start` with no compiler.
+  `map start` with no compiler. **Since #488** the client, `sw.js` and the
+  desktop host ship it (step 9).
+- **Step 8 partly done (#484, #487)** (tests onto the base). The headless-host
+  tests that need nothing of LibreQuake's run on the base, written to a
+  temporary folder by `TD_WithBasePak` (`tests/test_data.js`):
+  `headless_client`, `headless_record`, `headless_game_dirs`, `max_msglen`,
+  `stufftext_trust` and `url_config`. So do the tests that mount a pak
+  themselves and need nothing of LibreQuake's: `canvas2d_restore`,
+  `conback_version`, `gl_texturemode` and `stub_game` (which no longer skips
+  without LibreQuake). `protocol_icaro` (its data tests parse LibreQuake's
+  `demo1.dem` and `demo3.dem`; the base has no demo), `dedicated_model_load` (it
+  asserts warp polygons; the base's rooms have no water), `loose_cfg_exec` (its
+  data test is about LibreQuake's own cfg files) and `server_lobby` (it already
+  runs with no data folder) stay as they are. Left for later, while their
+  sources were changing: `autosave`, `changelevel_missing_map`, `guest_powers`,
+  `host_cheat_args`, `host_cmd_ironwail_fixes`, `pr_precache_lazy_pak`,
+  `sv_engine_fixes` and `trust_flags`.
+- **Step 9 Done (#488)** (shipping), widened by
+  [intro-design-2026-12.md](intro-design-2026-12.md)'s step 1: `client-build`
+  ships the base pak at `static/icaro/id1/pak0.pak`, compressed under the
+  Worker's local server; `sw.js` keeps it for offline play; the desktop host
+  serves it from the built client.
 
 Icaro runs no game without someone else's data today. The tests, benchmarks,
 servers and browser smoke test need LibreQuake (`deno task fetch-data`, 116 MB
