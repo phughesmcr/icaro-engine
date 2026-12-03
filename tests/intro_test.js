@@ -507,6 +507,59 @@ Deno.test("Intro_Gate: a link without its data takes the player's paks", async (
   assert(await gate.done === null, "id's data");
 });
 
+Deno.test("Intro_Gate: a mission pack link waits for the pack's pak too", async () => {
+  const store = fakeStore();
+  const env = fakeEnv({ store });
+  env.importPaks = async (files) => {
+    for (const f of files) {
+      await store.put("static/" + f.name, new Blob(["PACK"]));
+    }
+    return { lines: files.map((f) => f.name + ": added"), paks: files.length };
+  };
+  await open("?game=hipnotic", env);
+  const input = [...env.document.body.walk()].find((el) => el.type === "file");
+  const add = async (name) => {
+    input.files = [{ name }];
+    await input.listeners.get("change")();
+  };
+  await add("pak0.pak");
+  assert(!labels(env).some((l) => /^Play Quake/.test(l)), "not yet");
+  assert(/Still needed/.test(env.document.text()), "says what is missing");
+  await add("hipnotic/pak0.pak");
+  assert(env.document.focused.textContent === "Play Quake", "now");
+  await add("pak1.pak");
+  assert(
+    labels(env).filter((l) => /^Play Quake/.test(l)).join() ===
+      "Play Quake (registered)",
+    labels(env).join("|"),
+  );
+});
+
+Deno.test("Intro_Gate: an import and a download can't overlap", async () => {
+  let added, fail;
+  const env = fakeEnv({
+    install: () => new Promise((_resolve, reject) => fail = reject),
+  });
+  env.importPaks = () => new Promise((resolve) => added = resolve);
+  await open("?base=id1", env);
+  const input = [...env.document.body.walk()].find((el) => el.type === "file");
+  const download = env.document.button(/^Download LibreQuake/);
+
+  input.files = [{ name: "pak0.pak" }];
+  const importing = input.listeners.get("change")();
+  assert(download.disabled && input.disabled, "waits for the import");
+  added({ lines: [], paks: 0 });
+  await importing;
+  assert(download.disabled === false && input.disabled === false, "free");
+
+  const done = download.click();
+  assert(input.disabled, "no import during a download");
+  fail(new DOMException("paused", "AbortError"));
+  await done;
+  await settle();
+  assert(input.disabled === false, "free after a pause");
+});
+
 Deno.test("Intro_Gate: focus moves to Pause during a download and back after", async () => {
   let fail;
   const env = fakeEnv({

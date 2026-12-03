@@ -514,6 +514,11 @@ function Intro_Show(
       b.focus?.();
     };
     let wanted: HTMLButtonElement | null = null;
+    // while a download or an import runs, nothing else can be started
+    const busy = (on: boolean) => {
+      for (const b of buttons) b.disabled = on;
+      if (files !== null) files.disabled = on;
+    };
 
     // Icaro's base, or whatever else a link names
     if (link === false || want.base !== "librequake") {
@@ -570,10 +575,6 @@ function Intro_Show(
         section,
       );
 
-      const busy = (on: boolean) => {
-        for (const b of buttons) b.disabled = on;
-        if (files !== null) files.disabled = on;
-      };
       const download = async (
         release: LQ_Release,
         pressed: HTMLButtonElement,
@@ -673,7 +674,9 @@ function Intro_Show(
       const status = Intro_El(doc, "p", null, section);
       status.className = "intro-status";
       status.setAttribute("aria-live", "polite");
-      let added = false;
+      // the link's mission pack or mod needs its own pak0.pak too
+      const game = URLCfg_Game(params.get("game"));
+      let play: HTMLButtonElement | null = null;
       input.addEventListener("change", async () => {
         // only paks: a save, config or demo needs the running game
         const picked = [...input.files ?? []].filter((f) =>
@@ -684,26 +687,37 @@ function Intro_Show(
           return;
         }
         status.textContent = "Adding…";
+        busy(true);
         try {
           const { lines } = await env.importPaks(picked);
           status.textContent = lines.join("\n");
           const keys = new Set(
             store === null ? [] : (await store.list()).map((i) => i.key),
           );
-          if (added || keys.has(UD_PakKey("id1/pak0")) === false) return;
-          added = true;
+          busy(false);
+          const base = keys.has(UD_PakKey("id1/pak0"));
+          if (
+            base === false ||
+            (game !== null && keys.has(UD_PakKey(game.dir)) === false)
+          ) {
+            if (base) {
+              status.textContent += "\nStill needed: the pak for " +
+                Intro_Describe(params) + ".";
+            }
+            input.focus?.(); // it lost the focus while disabled
+            return;
+          }
           if (why !== null) {
             why.textContent = "Added. This link starts " +
               Intro_Describe(params) + ".";
           }
-          setMain(button(
-            section,
-            keys.has(UD_PakKey("id1")) ?
-              "Play Quake (registered)" :
-              "Play Quake",
-            () => finish(null),
-          ));
+          play ??= button(section, "", () => finish(null));
+          play.textContent = keys.has(UD_PakKey("id1")) ?
+            "Play Quake (registered)" :
+            "Play Quake";
+          setMain(play);
         } catch (e) {
+          busy(false);
           status.textContent = "Couldn't add them: " +
             (UD_ErrorField(e, "message") ?? String(e));
         }
