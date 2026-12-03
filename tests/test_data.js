@@ -4,13 +4,13 @@
 
 import { fileURLToPath } from "node:url";
 import { GD_PAK_PATH, GD_PAK_SEQUENCE } from "../server/game_data.js";
-import { Base_Build } from "../tools/base/build.js";
+import { Base_Build, Base_Progs } from "../tools/base/build.js";
 import { Base_ReadSources } from "../tools/base/sources.js";
 
 /**
  * Builds Icaro's base pak from base/ in memory and mounts it, so it needs no
- * data folder and no task run first. The pak has no progs.dat (no compiler is
- * run), so it boots and draws but starts no map. Returns the mounted pack.
+ * data folder and no task run first. It holds the committed progs.dat. Returns
+ * the mounted pack.
  */
 export async function TD_MountBase() {
   const pak = await import("../src/core/pak.ts");
@@ -18,7 +18,7 @@ export async function TD_MountBase() {
     fileURLToPath(new URL("../base", import.meta.url)),
   );
   const pack = await pak.COM_OpenBlobPak(
-    new Blob([Base_Build(sources)]),
+    new Blob([Base_Build(sources, Base_Progs(sources))]),
     "pak0.pak",
   );
   if (pack === null) throw new Error("TD_MountBase: the base pak didn't open");
