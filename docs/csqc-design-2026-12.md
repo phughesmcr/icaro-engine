@@ -2,7 +2,8 @@
 
 Step 7.9 of [architecture-plan.md](architecture-plan.md), for finding F2 of
 [fidelity-baseline-2026-12.md](fidelity-baseline-2026-12.md). A design note: no
-code has changed. Step 7.10 builds it once the maintainer approves the cut.
+code has changed. Step 7.10 builds it; the maintainer approved its cut on
+2026-12-03 ([Decided](#decided-on-2026-12-03)).
 
 Reference: Ironwail at `3fa96fe` (`host.c`, `pr_exec.c`, `pr_edict.c`,
 `pr_cmds.c`, `sbar.c`, `cl_parse.c`, `cl_main.c`, `sv_main.c`, `sv_user.c`).
@@ -44,10 +45,11 @@ changes their HUD, their message stream or the bench checksums.
 `src/core/progs_state.ts` already holds the VM in one `qcvm_t`, modelled on
 Ironwail's. Icaro follows Ironwail: two `qcvm_t` objects and a switch.
 
-- `export const qcvm` becomes `export let qcvm`, changed only by `PR_SwitchQCVM`
-  in `progs_state.ts`. Importers see the new object through the live binding.
-  Both objects are built by one function, so they have one shape and the
-  interpreter's loads stay monomorphic. This avoids passing a VM argument
+- `export const qcvm` becomes `export let qcvm`, written only by its `set_qcvm`
+  setter in `progs_state.ts`, which `PR_SwitchQCVM` there calls, mirroring
+  Ironwail's global `qcvm`. Importers see the new object through the live
+  binding. Both objects are built by one function, so they have one shape and
+  the interpreter's loads stay monomorphic. This avoids passing a VM argument
   through some 300 call sites.
 - Deviation: Ironwail has no active VM outside a switch. Icaro keeps the
   server's VM active by default, so server code does not change. Every CSQC call
@@ -244,20 +246,25 @@ so the "small test progs" is built by a synthetic progs writer in `tests/`, as
 | g    | **Arcane Dimensions**: external images in the HUD, `autocvar_`, `SV_ParseClientCommand` (`sv_user.c`; AD's `CSQC_Init` reports itself with `cmd`, and Icaro has no such hook) | `cl_csqc`, `sv_user`, `pr_edict`, `image`, tests (8)                                                      | the hook, `spawn`/`prespawn`/`begin` excluded; a TGA and PNG HUD pic                                                   | AD: HUD, scores, a map with its keys       |
 
 Order: a, b, then c and d in either order, e, f, g. Part f changes which
-`progs.dat` Copper runs, so it must not land before c and e, or Copper loses its
-tints. It is a bug fix of its own, and could be done for `progs.dat` outside
-this step if the maintainer prefers; the same condition applies.
+`progs.dat` Copper runs, so it lands after c and e, or Copper loses its tints.
 
 Part f and step 7.14 both change `pak.ts` in Wave D: whichever starts second
 waits for the first. For part e's browser check, the synthetic writer builds a
 test `csprogs.dat` into a throwaway game directory's `pak0.pak` (a directory
 needs one to mount) in the data folder; nothing of it is committed.
 
-To decide when approving:
+## Decided on 2026-12-03
 
-1. The `cmd` allowance for a remote server's `localcmd`.
-2. Whether part f belongs here.
-3. `export let qcvm` (above) against passing a VM argument.
+The maintainer approved the cut of 7.10 into parts a to g, and decided:
+
+1. A remote server's CSQC `localcmd` may run `cmd`, as well as the `SERVER_OK`
+   commands: `cmd` only sends text back to the server the client is connected
+   to.
+2. Part f (loose `progs.dat` and `csprogs.dat`) stays in 7.10 and lands after
+   parts c (custom stats) and e (the HUD), so Copper keeps its screen tints.
+3. The second VM is `export let qcvm` with a `set_*` setter, mirroring
+   Ironwail's global `qcvm` and `PR_SwitchQCVM`, per AGENTS.md's rule on
+   module-export globals.
 
 Not yet checked, for the parts that need it: what AD's server does on its
 client's `cmd` report, and which of AD's TGA or PNG files its HUD names.
