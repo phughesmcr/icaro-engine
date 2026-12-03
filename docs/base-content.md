@@ -1,14 +1,15 @@
 # Icaro's own base content
 
-Status (2026-12-03): steps 1 to 5 are built; the rest is design. The
-maintainer's decisions of 2026-12-02 are below; the questions still open are at
-the end.
+Status (2026-12-03): steps 1 to 6 are built; the rest is design. The
+maintainer's decisions of 2026-12-02 and 2026-12-03 are below; the questions
+still open are at the end.
 
 - **Step 1 Done (#438)** (builder and the core files): `tools/base/` writes a
   deterministic pak from `base/` (LibreQuake's palette and licence, `quake.rc`,
   a generated colormap) with `deno task base-build` into
-  `<data>/icaro/id1/pak0.pak`, 19 KB of the 2 MiB budget. `pak.ts` pins its
-  SHA-256 and exempts it from the modified check. Nothing loads the pak yet.
+  `<data>/icaro/id1/pak0.pak`, 19 KB of the 2 MiB budget. `pak.ts` pinned its
+  SHA-256 and exempted it from the modified check (since #450 the exemption is
+  by the marker file `icaro-base.txt` and the pin is gone).
 - **Step 2 Done (#439)** (console and 2D): Icaro's own 8x8 glyphs as text
   bitmaps (`base/fonts/small.glyphs`, `tools/base/glyphs.js`), generated
   `conchars`, `conback`, `backtile`, `disc`, `net` and `turtle`, and a WAD2
@@ -58,6 +59,24 @@ the end.
   `tests/base_maps_test.js` loads both maps with a stub game's progs: the player
   spawns inside, stands on the floor, is stopped by every wall, floor and
   ceiling in hulls 0 to 2, and the changelevel trigger touches.
+- **Step 6 Done (#450)** (`progs.dat` and `player.mdl`): `base/qc/` is Icaro's
+  own QuakeC (a player who walks, jumps and changes map, no weapons or monsters;
+  `defs.qc` follows id's system layout, header CRC 5927), compiled at build time
+  by whatever compiler is at hand (`$FTEQCC`, else `<data>/fteqcc`), with no
+  committed binary and no pinned compiler or pak hash. `tools/base/qc.js`
+  compiles it in a temporary copy, `deno task base-build` packs the result as
+  `progs.dat` (and fails without a compiler), and `tests/base_qc_test.js` and
+  `tests/base_play_test.js` (`deno task base-test`, run by `deno task ci`) load
+  it and play `map start` on the base alone: spawn, stand, walk, jump and `next`
+  through the trigger. They ignore themselves without a compiler or
+  `--allow-run`, as under `deno task test`; the map tests keep the stub game's
+  progs. `pak.ts` exempts the pak from the modified check by the marker file
+  `icaro-base.txt`, and `src/core/sha256.ts` is gone. `tools/base/player_mdl.js`
+  generates `progs/player.mdl` (a winged pilot, 216 vertices, 108 triangles,
+  `stand` and `air` frames, a 128×96 skin in the shirt and trousers colour
+  ranges, 18,480 bytes), and `deno task base-render` also writes its skin and
+  views. Left: a compiler for CI, the `misc/h2ohit1` and `demon/dland2` sounds,
+  an intermission screen, and the `?base=` wiring (step 7).
 
 Icaro runs no game without someone else's data today. The tests, benchmarks,
 servers and browser smoke test need LibreQuake (`deno task fetch-data`, 116 MB
