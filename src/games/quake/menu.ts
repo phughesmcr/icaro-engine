@@ -2440,6 +2440,22 @@ function M_Options_Draw() {
   );
 }
 
+// QuakeSpasm menu.c OPT_DEFAULTS: asks, then resets the archived cvars and
+// runs default.cfg, which unbinds all. exec adds the web defaults as at first
+// run (host.ts Host_ExecFilter). C's prompt also gives up after 15 s.
+function M_Options_ResetDefaults() {
+  m_modal_time = host_timing.realtime;
+  SCR_ModalMessage(
+    "This will reset all controls\nand stored cvars. Continue? (y/n)\n",
+    function (yes) {
+      if (yes) {
+        Cbuf_AddText("resetcfg\n");
+        Cbuf_AddText("exec default.cfg\n");
+      }
+    },
+  );
+}
+
 function M_Options_Key(key: number) {
   switch (key) {
     case K_ESCAPE:
@@ -2468,11 +2484,7 @@ function M_Options_Key(key: number) {
           M_Menu_Credits_f();
           break;
         case 2:
-          // the port's gamma and volume first, so default.cfg's win. exec
-          // adds the web defaults as at first run (host.ts Host_ExecFilter)
-          Cbuf_AddText("gamma 1\n");
-          Cbuf_AddText("volume 0.7\n");
-          Cbuf_AddText("exec default.cfg\n");
+          M_Options_ResetDefaults();
           break;
         default:
           M_AdjustSliders(1);
