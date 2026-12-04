@@ -130,7 +130,7 @@ case (`PAK0.PAK`). The rerelease's paks are large, so they load lazily (see
 above); serve them with a Range-capable server. The rerelease's maps load with
 its own progs, BSP2 included; skyboxes, `.lit` lighting, fog, the effect lights
 and MD5 models are supported too, and
-[docs/archive/rerelease-gaps.md](docs/archive/rerelease-gaps.md) records how each gap was
+[docs/rerelease-gaps.md](docs/rerelease-gaps.md) records how each gap was
 closed. For multiplayer, start the lobby (or `game_server.ts`) with
 `-pak ~/.quake/rerelease/id1/pak0.pak` and the same `-game` or mission-pack
 flag.
@@ -226,7 +226,7 @@ the page. `?agent=lockstep` freezes the game between the agent's steps
 (`?agent=realtime` leaves it running), and `?map=lq_e1m1&skill=1` starts a map
 instead of the intro demos. In a browser with WebMCP (`document.modelContext`),
 `webmcp 1` at the console offers the same calls to the browser's agent as tools;
-it is off by default. [docs/design/agent-interface.md](docs/design/agent-interface.md) has the
+it is off by default. [docs/agent-interface.md](docs/agent-interface.md) has the
 design. This is a web-only addition.
 
 ### Multiplayer
