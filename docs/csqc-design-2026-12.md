@@ -182,9 +182,10 @@ working and `PROTOCOL_ICARO` needs no change.
   message, which would lose a value already recorded as sent); a field outside
   the edict is skipped; in a `//sts` string, `"` is sent as `'` and the string
   is cut at 1000 characters.
-- `clientstat` refuses `ev_string`, as Ironwail, QuakeSpasm and
-  Quakespasm-Spiked do, so nothing registers a string stat yet; the `//sts`
-  writer and parser are ready for AD's `addstat` (part g).
+- `clientstat` refuses `ev_string`, as Ironwail and Quakespasm-Spiked do, so
+  AD's `addstat` of its four key names (stats 50 to 53) sends nothing. AD's
+  `csprogs.dat` declares `getstats` but never calls it, so its HUD loses
+  nothing. The `//sts` writer and parser handle a string stat.
 - Client: `cl.stats` holds 256, with `cl.statsf` and `cl.statss` beside it,
   mirrored where Ironwail mirrors them, including `stats[STAT_ITEMS]`. That is
   number 15, which the NetQuake server uses for its ping (`STAT_PING`), so the
@@ -224,8 +225,12 @@ size, in a colour with alpha), `Draw_CharacterEx`, `Draw_RawStringEx`,
 `Draw_CachePicQC`. Tinted copies are cached in a fixed number of slots
 (`draw_tint.ts`), never made each frame; a missing pic is remembered, not
 retried or printed each frame. `gfx/name` with no extension is a `gfx.wad` lump,
-as in `DrawQC_CachePic`. AD's `gfx/` holds TGA and PNG files as well as LMPs;
-only wad pics and LMPs are read until part g.
+as in `DrawQC_CachePic`. A name that isn't a wad pic and has no extension, or
+ends in `.tga` or `.png`, also finds an image file of that name, as in
+Quakespasm-Spiked's `Draw_TryCachePic` (Ironwail reads qpics only). A `.png` is
+blank until the browser has decoded it, and an image in a lazily opened pak is
+no pic until it has been fetched. `.jpg` is not read, and a `.lmp` is not
+replaced by an image of its name.
 
 The gates. With no client program loaded, each one does what it does today:
 
@@ -285,5 +290,10 @@ The maintainer approved the cut of 7.10 into parts a to g, and decided:
    Ironwail's global `qcvm` and `PR_SwitchQCVM`, per AGENTS.md's rule on
    module-export globals.
 
-Not yet checked, for the parts that need it: what AD's server does on its
-client's `cmd` report, and which of AD's TGA or PNG files its HUD names.
+Checked for part g, with AD 1.81 from the data folder:
+
+- AD's `CSQC_Init` sends `cmd` with its own ping. Its server's
+  `SV_ParseClientCommand` sets `self.ext_csqc` for that and passes every other
+  command to `clientcommand`. The ping arrives before `spawn`, which clears the
+  player's fields in Ironwail's `Host_Spawn_f` as in Icaro's.
+- Its `csprogs.dat` names only `.lmp` HUD pics, no TGA or PNG.

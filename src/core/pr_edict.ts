@@ -3,7 +3,12 @@
 import { Sys_Error } from "../platform/sys.ts";
 import { COM_Parse, Con_DPrintf, Con_Printf, Q_atof } from "./common.ts";
 import { Cmd_AddCommand, Cmd_Argv } from "./cmd.ts";
-import { Cvar_RegisterVariable, cvar_t } from "./cvar.ts";
+import {
+  Cvar_Create,
+  Cvar_RegisterVariable,
+  Cvar_SetAutocvarCallback,
+  cvar_t,
+} from "./cvar.ts";
 import { CRC_Init, CRC_ProcessByte, CRC_Value } from "./crc.ts";
 import {
   ENTALPHA_DEFAULT,
@@ -42,12 +47,22 @@ import {
   pr_profile,
   PR_SetStatements,
   PR_SetStringsData,
+  PR_UnzoneString,
+  PR_ZoneString,
   STRINGTEMP_BUFFERS,
   STRINGTEMP_LENGTH,
   type_size,
 } from "./progs.ts";
 import { PR_ExecuteProgram } from "./pr_exec.ts";
-import { PR_ClearProgs, type pr_index_t, qcvm } from "./progs_state.ts";
+import {
+  cl_qcvm,
+  PR_ClearProgs,
+  type pr_index_t,
+  PR_SwitchQCVM,
+  qcvm,
+  sv_qcvm,
+} from "./progs_state.ts";
+import { pr_checkextension } from "./pr_builtins.ts";
 import { server_context } from "./server_context.ts";
 import { parse_state } from "./parse_state.ts";
 
@@ -1155,6 +1170,112 @@ export function PR_LoadProgs(fileData: ArrayBuffer | null): void {
   pr_extfields.scale = scaledef !== null ? scaledef.ofs : -1;
 
   qcvm.pr_effects_mask = PR_FindSupportedEffects();
+
+  // Ironwail PR_EnableExtensions, for the server's progs
+  pr_extfuncs.SV_ParseClientCommand = 0;
+  pr_extfuncs.clientCommand = 0;
+  if (pr_checkextension.value !== 0) {
+    PR_FindParseClientCommand();
+    PR_EnableAutocvars();
+  }
+}
+
+/**
+ * Ironwail's extfuncs.SV_ParseClientCommand, the server progs' function number
+ * (0 without one), and the offset of the string its argument is passed in
+ */
+export const pr_extfuncs = { SV_ParseClientCommand: 0, clientCommand: 0 };
+
+/** The longest clc_stringcmd, with its NUL (MSG_ReadString) */
+export const CLIENT_COMMAND_SIZE = 2048;
+
+function PR_FindParseClientCommand(): void {
+  const fnum = ED_FindFunctionIndex("SV_ParseClientCommand");
+  if (fnum <= 0) return;
+
+  pr_extfuncs.SV_ParseClientCommand = fnum;
+  // C passes the message reader's static buffer: here, one string of the
+  // longest command's size, written again for each (a temp string would cut
+  // it at STRINGTEMP_LENGTH)
+  pr_extfuncs.clientCommand = PR_AppendString(
+    "\0".repeat(CLIENT_COMMAND_SIZE - 1),
+  );
+}
+
+// autocvar_ globals -- Ironwail pr_edict.c
+
+const AUTOCVAR_PREFIX = "autocvar_";
+
+/** Gives the active VM's autocvar global def its cvar's value */
+function PR_SetAutocvar(def: ddef_t, value: string): void {
+  const globals = qcvm.pr_globals!;
+  if ((def.type & ~DEF_SAVEGLOBAL) === ev_string) {
+    // Ironwail ED_RezoneString: the last value's string is freed, so that a
+    // cvar that keeps changing doesn't grow the string table
+    PR_UnzoneString(globals.getInt32(def.ofs));
+    globals.setInt32(def.ofs, PR_ZoneString(value));
+  } else {
+    ED_ParseEpair(globals, def, value);
+  }
+}
+
+/**
+ * Ironwail PR_EnableExtensions' autocvars, for the active VM: each
+ * "autocvar_name" global takes the value of the cvar name, which is created
+ * from the global's value if there is none. A created cvar is never saved
+ * (Cvar_Create).
+ */
+export function PR_EnableAutocvars(): void {
+  Cvar_SetAutocvarCallback(PR_AutoCvarChanged);
+
+  const defs = qcvm.pr_globaldefs!;
+  for (let i = 0; i < qcvm.progs!.numglobaldefs; i++) {
+    const def = defs[i];
+    const name = PR_GetString(def.s_name);
+    if (
+      name.startsWith(AUTOCVAR_PREFIX) === false ||
+      name.length === AUTOCVAR_PREFIX.length
+    ) {
+      continue;
+    }
+
+    const variable = Cvar_Create(
+      name.slice(AUTOCVAR_PREFIX.length),
+      PR_UglyValueString(def.type, qcvm.pr_globals!, def.ofs),
+    );
+    if (variable === null) continue; // a command's name
+
+    PR_SetAutocvar(def, variable.string);
+    variable.autocvar = true;
+  }
+}
+
+/** Sets the active VM's global for the cvar, if it has one */
+function PR_UpdateAutocvar(variable: cvar_t): void {
+  const def = ED_FindGlobal(AUTOCVAR_PREFIX + variable.name);
+  if (def !== null) PR_SetAutocvar(def, variable.string);
+}
+
+/**
+ * Ironwail PR_AutoCvarChanged: updates the global in both VMs. Either may be
+ * active (a QuakeC cvar_set), and is active again afterwards.
+ */
+export function PR_AutoCvarChanged(variable: cvar_t): void {
+  const active = qcvm;
+  if (active !== sv_qcvm) PR_SwitchQCVM(null);
+  try {
+    if (sv_qcvm.progs !== null) PR_UpdateAutocvar(variable);
+    if (cl_qcvm.progs !== null) {
+      PR_SwitchQCVM(cl_qcvm);
+      try {
+        PR_UpdateAutocvar(variable);
+      } finally {
+        PR_SwitchQCVM(null);
+      }
+    }
+  } finally {
+    if (active !== sv_qcvm) PR_SwitchQCVM(active);
+  }
 }
 
 /**
