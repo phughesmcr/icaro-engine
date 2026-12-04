@@ -236,6 +236,18 @@ Deno.test("startup: a first run on the base keeps WASD over id's default.cfg", (
   });
 });
 
+const source = (name) => cvar.Cvar_FindVar(name).source;
+
+Deno.test("startup: a cvar's source names the config that set it last", () => {
+  startup(null, () => {
+    assertEqual(source("cl_forwardspeed"), "default.cfg", "web defaults");
+  });
+  startup('cl_forwardspeed "250"\n', () => {
+    assertEqual(source("cl_forwardspeed"), "config.cfg", "saved config");
+    assertEqual(source("cl_backspeed"), "default.cfg", "not in the save");
+  });
+});
+
 Deno.test("startup: a game directory with no configs changes nothing", () => {
   const read = () =>
     JSON.stringify([
@@ -265,6 +277,11 @@ Deno.test("startup: a quake.rc without exec default.cfg or config.cfg still gets
     assertEqual(bind("w"), "+jump", "saved bind");
     assertEqual(bind("a"), "+moveleft", "web default");
   });
+  // inserted by host.ts, not read by exec
+  startup('cl_forwardspeed "250"\n', () => {
+    assertEqual(source("cl_forwardspeed"), "config.cfg", "saved config");
+    assertEqual(source("cl_backspeed"), "default.cfg", "web defaults");
+  });
 
   addPak("rc.pak", { "quake.rc": QUAKE_RC });
 });
@@ -279,6 +296,7 @@ Deno.test("startup: a mod's autoexec.cfg wins over the web defaults and, as in i
       assertEqual(bind("w"), "impulse 20", "autoexec bind, saved " + saved);
       assertEqual(bind("a"), "+moveleft", "other web defaults stay");
       assertEqual(cvar.Cvar_VariableString("cl_forwardspeed"), "300", "cvar");
+      assertEqual(source("cl_forwardspeed"), "autoexec.cfg", "cvar source");
     });
   }
   addPak("empty_autoexec.pak", { "autoexec.cfg": "" });

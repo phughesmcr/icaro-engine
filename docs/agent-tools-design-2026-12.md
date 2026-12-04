@@ -186,9 +186,22 @@ fixed tool will (#462, #466, #485).
 ### Tools
 
 - **cvars** (`cvars.ts`): name, value, default, flags (`archive`, `server`,
-  trust), registered or not. **Source** (who set it last: code, `default.cfg`,
-  `config.cfg`, `autoexec.cfg`, console, `stuffcmd`, URL, stored cvar) does not
-  exist today; 8.8 records it in `cvar.ts` and `cmd.ts`.
+  trust), registered or not. **Source**, who set it last (`cvar.ts`
+  `cvar_t.source`, with the command buffer's per-byte tags in `cmd.ts`):
+  - `code`: registration, or a call from the engine, the game, QuakeC, the menu
+    or a dev tool;
+  - `stored`: the saved setting registration read;
+  - `url`: a URL parameter;
+  - `stuffcmd`: a remote server;
+  - `console`: a cvar command from no file (typed, a key bind, an alias there,
+    the command line, `localcmd`);
+  - else the file `exec` read the command from, lowercased: `default.cfg` (the
+    web defaults with it), `config.cfg` (a saved config too), `autoexec.cfg` and
+    so on.
+
+  Only the cvar commands (`<cvar> <value>`, `set`, `seta`, `toggle`, `cycle`,
+  `cycleback`, `inc`, `reset`, `resetall`, `resetcfg`) record a command's
+  source; other commands that set a cvar, such as `name`, leave `code`.
 - **commands**: commands and aliases with their trust flags.
 - **files**: the search path and paks; for a name, every place that has it,
   which one wins, size and SHA-256. This would have shown #468's loose
@@ -216,10 +229,10 @@ fixed tool will (#462, #466, #485).
   is local only; CI uses the base and LibreQuake.
 - **bench A/B** (`deno task bench-ab <bench> --ref <commit>`): alternate the two
   trees, report medians, spread and whether checksums match.
-- **ref** (`deno task ref <name>`): whether a cvar, command or builtin exists in
-  id's Quake, QuakeSpasm, Ironwail and Icaro, its default and `file:line`. It
-  reads pinned commits with `git grep` from bare clones in a cache outside the
-  repo, never a shared working checkout.
+- **ref** (`deno task ref <name>`): whether a function, cvar, command or builtin
+  exists in id's Quake, QuakeSpasm, Ironwail and Icaro, a cvar's default and
+  `file:line`. It reads pinned commits with `git grep` from the
+  `quake-c-reference` skill's clones, never what they have checked out.
 - **MCP** (`server/dev_mcp.ts`, 8.11): `open`, `map`, `cmd`, `step`, `log`,
   `shot` and the dev modules, not `eval`. Separate from `agent_mcp.ts`, so a
   playing agent never sees write tools. It needs a row in

@@ -46,6 +46,13 @@ export const src_command = 1; // from the command buffer
 
 const cmd_text = new sizebuf_t();
 
+// Web-only: where each byte of cmd_text came from, as an index into
+// cmd_sources, moved along with the text. It is how a cvar's source names the
+// config that set it (cvar.ts). The table holds each name once, so running a
+// line allocates nothing for it.
+let cmd_text_tags = new Uint8Array(0);
+const cmd_sources = ["console"];
+
 // cmd_alias, cmd_source and cmd_functions are cmd_state's (cmd_state.ts)
 let cmd_wait = false;
 
@@ -105,10 +112,22 @@ export function Cbuf_Init(): void {
   // space for commands and script files. id's 8192; QuakeSpasm/Ironwail
   // (Spike) raise it for large configs full of comments
   SZ_Alloc(cmd_text, 1 << 18);
+  cmd_text_tags = new Uint8Array(cmd_text.maxsize);
 }
 
-/** Adds command text at the end of the buffer */
-export function Cbuf_AddText(text: string): void {
+/** The index of source in cmd_sources; a full table gives "console" */
+function Cbuf_SourceTag(source: string): number {
+  const tag = cmd_sources.indexOf(source);
+  if (tag !== -1) return tag;
+  if (cmd_sources.length > 255) return 0;
+  return cmd_sources.push(source) - 1;
+}
+
+/**
+ * Adds command text at the end of the buffer. source is Icaro's addition: the
+ * file the text is from, if any (see cmd_text_tags).
+ */
+export function Cbuf_AddText(text: string, source = "console"): void {
   const l = text.length;
 
   if (cmd_text.cursize + l >= cmd_text.maxsize) {
@@ -119,6 +138,11 @@ export function Cbuf_AddText(text: string): void {
   for (let i = 0; i < l; i++) {
     cmd_text.data[cmd_text.cursize + i] = text.charCodeAt(i);
   }
+  cmd_text_tags.fill(
+    Cbuf_SourceTag(source),
+    cmd_text.cursize,
+    cmd_text.cursize + l,
+  );
   cmd_text.cursize += l;
 }
 
@@ -164,14 +188,22 @@ function Cbuf_AddMarkedText(text: string, markByte: number): void {
  * Adds command text immediately after the current command
  * Adds a \n to the text
  * FIXME: actually change the command buffer to do less copying
+ *
+ * source is Icaro's addition, as in Cbuf_AddText. Without one the text is the
+ * running command's (an alias's expansion).
  */
-export function Cbuf_InsertText(text: string): void {
+export function Cbuf_InsertText(
+  text: string,
+  source = cmd_state.cmd_text_source,
+): void {
   // copy off any commands still remaining in the exec buffer
   let temp: Uint8Array | null = null;
+  let tags: Uint8Array | null = null;
   const templen = cmd_text.cursize;
   if (templen) {
     temp = new Uint8Array(templen);
     temp.set(cmd_text.data.subarray(0, templen));
+    tags = cmd_text_tags.slice(0, templen);
     SZ_Clear(cmd_text);
   }
 
@@ -185,6 +217,11 @@ export function Cbuf_InsertText(text: string): void {
   if (temp !== null) {
     SZ_Write(cmd_text, temp, templen);
   }
+
+  // the new text and its \n get source; the waiting text keeps its own
+  const added = cmd_text.cursize - templen;
+  cmd_text_tags.fill(Cbuf_SourceTag(source), 0, added);
+  if (tags !== null) cmd_text_tags.set(tags, added);
 }
 
 /** Web-only: true when no command text is waiting (host.ts, startup configs) */
@@ -222,6 +259,9 @@ export function Cbuf_Execute(): void {
       }
     }
 
+    // the line's source, before the buffer moves
+    const source = cmd_sources[cmd_text_tags[0]!]!;
+
     // extract the line as a string
     const mark = i > 0 ? text[0] : 0;
     const server = mark === CMD_SERVER_MARK || mark === CMD_CSQC_MARK;
@@ -238,10 +278,12 @@ export function Cbuf_Execute(): void {
       i++;
       cmd_text.cursize -= i;
       cmd_text.data.copyWithin(0, i, i + cmd_text.cursize);
+      cmd_text_tags.copyWithin(0, i, i + cmd_text.cursize);
 
       // the rest of a server's line is the server's too
       if (server && semicolon) {
         cmd_text.data.copyWithin(1, 0, cmd_text.cursize);
+        cmd_text_tags.copyWithin(1, 0, cmd_text.cursize);
         cmd_text.data[0] = mark;
         cmd_text.cursize++;
       }
@@ -250,9 +292,11 @@ export function Cbuf_Execute(): void {
     // execute the command line
     cmd_state.cmd_server_text = server;
     cmd_csqc_text = mark === CMD_CSQC_MARK;
+    cmd_state.cmd_text_source = source;
     try {
       Cmd_ExecuteString(line, src_command);
     } finally {
+      cmd_state.cmd_text_source = "console";
       cmd_state.cmd_server_text = false;
       cmd_csqc_text = false;
     }
@@ -524,7 +568,7 @@ function Cmd_Exec_f(): void {
 
   Con_Printf("execing " + Cmd_Argv(1) + "\n");
 
-  Cbuf_InsertText(f);
+  Cbuf_InsertText(f, Cmd_Argv(1).toLowerCase());
 }
 
 /** Just prints the rest of the line to the console */
@@ -769,7 +813,8 @@ function Cmd_StuffCmds_f(): void {
   }
 
   if (build.length > 0) {
-    Cbuf_InsertText(build);
+    // the command line's, not quake.rc's, which runs stuffcmds
+    Cbuf_InsertText(build, "console");
   }
 }
 
