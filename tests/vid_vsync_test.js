@@ -88,6 +88,16 @@ function macrotask() {
   return new Promise((resolve) => setTimeout(resolve, 0));
 }
 
+// The uncapped loop runs on MessageChannel messages, which a timer set later
+// can overtake: wait for what a message does, not for a number of timers
+async function waitUntil(done, msg) {
+  const limit = performance.now() + 5000;
+  while (done() === false) {
+    if (performance.now() > limit) throw new Error(msg + ": timed out");
+    await macrotask();
+  }
+}
+
 Deno.test("vid_vsync: the frame loop switches between animation frames and the uncapped loop", async () => {
   const hadDocument = "document" in globalThis;
   const oldDocument = globalThis.document;
@@ -101,8 +111,12 @@ Deno.test("vid_vsync: the frame loop switches between animation frames and the u
   };
   const stamps = [];
   let lockstep = false;
+  let refused = 0;
   function frame(timestamp) {
-    if (lockstep) return false;
+    if (lockstep) {
+      refused++;
+      return false;
+    }
     stamps.push(timestamp);
     return true;
   }
@@ -123,10 +137,7 @@ Deno.test("vid_vsync: the frame loop switches between animation frames and the u
     stamps.length = 0;
     renderer.loop(50);
     assertEqual(stamps.length, 0, "no frame from the animation frame");
-    await macrotask();
-    await macrotask();
-    const running = stamps.length;
-    assertEqual(running > 1, true, "uncapped frames run (" + running + ")");
+    await waitUntil(() => stamps.length > 1, "uncapped frames run");
     assertEqual(stamps.includes(50), false, "stamps are its own");
     // another animation frame doesn't start a second loop or draw
     renderer.loop(66);
@@ -146,21 +157,21 @@ Deno.test("vid_vsync: the frame loop switches between animation frames and the u
     globalThis.document.visibilityState = "visible";
     renderer.loop(516);
     assertEqual(stamps[stamps.length - 1], 500, "restart doesn't draw");
-    await macrotask();
-    assertEqual(stamps.length > stopped + 1, true, "running again");
+    await waitUntil(() => stamps.length > stopped + 1, "running again");
 
     // a frame that doesn't run (lockstep) stops the loop rather than spin
     lockstep = true;
-    await macrotask();
-    await macrotask();
+    await waitUntil(() => refused > 0, "a frame that didn't run");
     lockstep = false;
     const held = stamps.length;
     await macrotask();
     await macrotask();
     assertEqual(stamps.length, held, "stopped after a frame that didn't run");
     renderer.loop(600);
-    await macrotask();
-    assertEqual(stamps.length > held, true, "the next animation frame resumes");
+    await waitUntil(
+      () => stamps.length > held,
+      "the next animation frame resumes",
+    );
 
     // back to 1: the loop ends and animation frames draw again
     vid_vsync.value = 1;

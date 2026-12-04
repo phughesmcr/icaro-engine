@@ -500,14 +500,17 @@ deno run '--allow-net=0.0.0.0:8080' --allow-read --allow-env=ICARO_DATA,HOME,USE
   `menu`, and `screenshot`, which always errors here: no renderer); `start`
   takes a `seed` for reproducible runs. `deno task agent-mcp` from the
   repository root; the header gives the `claude mcp add` line
+- `dev_mcp.ts` — MCP server (stdio) for building the engine: the developer
+  tools' sessions, without `eval` (`deno task dev-mcp`,
+  `../tools/dev/README.md`)
 - `sys_server.ts` — Deno system utilities and production log filtering
   (`__ICARO_QUIET_LOGS`)
 - `deno.json` — Maps `"three"` to `npm:three`, and the MCP SDK and zod for
-  `agent_mcp.ts`, when running from `server/` (the root `deno.json` has the same
-  `three` map; keep the two in step). Its lockfile is `server/deno.lock`,
-  separate from the root `deno.lock` because the root config also resolves the
-  `package.json` dev dependencies; sharing one lockfile made each config rewrite
-  it
+  `agent_mcp.ts` and `dev_mcp.ts`, when running from `server/` (the root
+  `deno.json` has the same `three` map; keep the two in step). Its lockfile is
+  `server/deno.lock`, separate from the root `deno.lock` because the root config
+  also resolves the `package.json` dev dependencies; sharing one lockfile made
+  each config rewrite it
 - `Dockerfile` — The game-room image (see [Container Image](#container-image))
 
 **Tests & utilities:**

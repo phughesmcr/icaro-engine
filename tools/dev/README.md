@@ -82,6 +82,54 @@ After a failed map the next one gets a new session. A script can use
 Headless tours check the game side only. Content other than LibreQuake and
 Icaro's base is for local runs: never name it in tests or commit its files.
 
+## Bench A/B
+
+```bash
+deno task bench-ab server --ref origin/dev
+```
+
+```bash
+deno task bench-ab build --ref HEAD~1 --rounds 10 -- -maps start,lq_e1m1
+```
+
+`bench_ab.ts` exports the commit `--ref` names (`checkout.js`) and runs
+`tools/bench/<bench>_bench.js` on it and on the working tree, uncommitted
+changes included: base, tree, base, tree, one fresh process at a time. After a
+warm-up run each it times `--rounds` runs a side (5), then prints each timing's
+median, lowest and highest on both sides and the tree's median against the
+base's. Everything after `--` goes to the bench. Each side runs its own tree's
+bench script, and the table says when the two differ. The benches are `build`,
+`model`, `net`, `render`, `server` and `world`; `load` has no `-json` output to
+read.
+
+It exits with 1 if a run fails or a checksum (`checksum`, `hash` or `*_check`)
+isn't the same in every run on both sides, and with 2 for a bad command line.
+`render` and `world` have no checksum, which it says. Other values that differ,
+such as counts, are listed without failing.
+
+A delta inside the two sides' spread says nothing. Close what else is using the
+machine first.
+
+## Look up a name
+
+```bash
+deno task ref zoom_fov
+```
+
+`ref.ts` takes a function, cvar, command or builtin name (case-sensitive; a
+cvar's C identifier works too) and shows where id's Quake `bf4ac42`, QuakeSpasm
+`13f16f2`, Ironwail `3fa96fe` and this checkout's `src/` and `server/` define
+it, as `file:line`, with a cvar's default and a builtin's number. "Not there"
+means no line has the name. Where lines have it but none is a definition it
+knows, it lists the first ones: it reads text, so a name built at run time or by
+a macro is only a mention.
+
+The references are the `quake-c-reference` skill's clones (`/tmp/idquake`,
+`/tmp/quakespasm`, `/tmp/ironwail`, else under `$TMPDIR`), cloned if missing. It
+reads only the pinned commits, whatever a clone has checked out, and fetches one
+a clone lacks. A reference it can't get is reported as unavailable, and the exit
+code is 1.
+
 ## `open(options)`
 
 Each session is a child process with its own engine and fresh storage (no saved
@@ -304,6 +352,31 @@ export default async function ({ open }) {
   return out;
 }
 ```
+
+## MCP server
+
+`server/dev_mcp.ts` serves these sessions as MCP tools over stdio, for a client
+that would rather call tools than write a script. `.mcp.json` names it
+`icaro-dev`; by hand:
+
+```bash
+deno task dev-mcp
+```
+
+| Tool            | Arguments after `session`                                       |
+| --------------- | --------------------------------------------------------------- |
+| `open`          | no `session`; `open`'s options but `ref`, `checkout`, `timeout` |
+| `map`, `cmd`    | `name`; `text`                                                  |
+| `step`          | `tics`, `action`                                                |
+| `dev`           | `module`, `fn`, `args` (a list)                                 |
+| `mark`, `log`   | `log` takes `since`                                             |
+| `shot`, `stats` | `file`: a `.png` name without folders, under `tools/dev/out/`   |
+| `close`         |                                                                 |
+
+`open` returns the id (`s1`, `s2`, ...) that the others take. Calls run one at a
+time, in arrival order, and every session ends with the server. There is no
+`eval` tool: for that, write a script. `server/agent_mcp.ts`, the server for
+playing, has none of these tools.
 
 ## Writes
 
