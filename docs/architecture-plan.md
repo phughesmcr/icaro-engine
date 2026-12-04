@@ -997,7 +997,8 @@ low-end profile on WebGPU, and inconclusive on WebGL2. No change made.
 `msurface_t.cached_light` is removed. Intro design step 7 (**Done (#534)**), the
 #491 leftovers (**Done (#533)**) and stored and offline music in every format
 (**Done (#537)**) are merged too, and so is intro step 8 (**Done (#546)**).
-Phase 8 steps 8.1 to 8.11 are done; 8.12 to 8.14 wait for approval.
+Phase 8 is done (8.1 to 8.14), and so are intro step 9 (**Done (#555)**) and the
+gamepad before signon (#548).
 
 Waiting:
 
@@ -1038,15 +1039,15 @@ the Game data panel keeps only loose `.ogg` and `.mp3` tracks, not music in paks
 
 ### Phase 8, decided 2026-12-03: agent and MCP interfaces for engine development
 
-The maintainer approved steps 8.1 to 8.7 on 2026-12-03 and 8.8 to 8.11 on
-2026-12-04; 8.12 to 8.14 are proposed homes for the unbuilt items of
-`agent-interface.md`. These are tools that let agents inspect, drive and verify
-Icaro: a scripted session on the headless engine or a browser, deterministic
-capture and compare, introspection, and tours on any content. The evidence, API
-shape, security rules and decisions are in `agent-tools-design-2026-12.md`.
-Multiplayer is Phase 9 (proposed below), which starts with a multi-client
-harness (one server, several headless clients, injected latency and loss) and
-takes MCP over HTTP for the play server.
+The maintainer approved steps 8.1 to 8.7 on 2026-12-03 and 8.8 to 8.14 on
+2026-12-04; 8.12 to 8.14 are homes for the unbuilt items of
+`agent-interface.md`. Every step is done. These are tools that let agents
+inspect, drive and verify Icaro: a scripted session on the headless engine or a
+browser, deterministic capture and compare, introspection, and tours on any
+content. The evidence, API shape, security rules and decisions are in
+`agent-tools-design-2026-12.md`. Multiplayer is Phase 9 (proposed below), which
+starts with a multi-client harness (one server, several headless clients,
+injected latency and loss) and takes MCP over HTTP for the play server.
 
 Each step is one session and one PR, at most about 20 files. Each keeps
 `deno task ci`, `deno task layers` and `deno task smoke` green and leaves the
@@ -1137,6 +1138,17 @@ from bare clones of its own.
 **Done (#542):** 8.11. `deno task dev-mcp` (`server/dev_mcp.ts`, in `.mcp.json`
 as `icaro-dev`) serves the dev-run sessions and dev modules over stdio MCP, with
 no `eval`, `ref` or `checkout`; `agent_mcp.ts` is unchanged.
+
+**Done (#556):** 8.12. The play API's `use` macro, labels for the menus under
+Options (`icaro.menu_rows()`) and `static/llms.txt` with its link. Since #557
+agents also see doors, lifts and trains.
+
+**Done (#558):** 8.13. Depth and entity-label buffers (`icaro.view_buffers`,
+browser only) and `step`/`rl_step` with `{ render: false }`.
+
+**Done (#559):** 8.14. The accessibility mirror: `aria-live` status and alert
+regions and a listbox of the open menu. VoiceOver and NVDA have not been tried
+by a person.
 
 ### Phase 9, proposed 2026-12-04: multiplayer
 
