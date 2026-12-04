@@ -23,6 +23,8 @@ import {
 
 // Server configuration
 let serverPort = 4433;
+// -ip: the one address to bind, or null for the wildcards (quic_listen.ts)
+let serverHostname: string | null = null;
 let certFile = "cert.pem";
 let keyFile = "key.pem";
 
@@ -306,7 +308,7 @@ export async function WT_Listen(state: boolean): Promise<boolean> {
 
       // Create QUIC endpoints. Browsers may resolve localhost to ::1, so
       // listen on IPv6 as well as IPv4.
-      const bound = QUIC_OpenEndpoints(serverPort);
+      const bound = QUIC_OpenEndpoints(serverPort, undefined, serverHostname);
       quicEndpoints = bound.endpoints;
 
       Sys_Printf(
@@ -1646,6 +1648,7 @@ export function WT_Close(sock: QSocket): void {
  */
 export function WT_SetConfig(config: {
   port?: number;
+  hostname?: string | null;
   certFile?: string;
   keyFile?: string;
   maxSessionsPerIp?: number;
@@ -1655,6 +1658,7 @@ export function WT_SetConfig(config: {
   closeFlushMs?: number;
 }): void {
   if (config.port) serverPort = config.port;
+  if (config.hostname !== undefined) serverHostname = config.hostname;
   if (config.certFile) certFile = config.certFile;
   if (config.keyFile) keyFile = config.keyFile;
   if (config.maxSessionsPerIp && config.maxSessionsPerIp > 0) {

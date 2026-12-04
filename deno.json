@@ -140,12 +140,16 @@
       "command": "deno run --quiet -P=game --unstable-net server/game_server.ts -cert server/cert.pem -key server/key.pem -map start -wsport 4433"
     },
     "test": {
-      "description": "Full suite, files in parallel (about 20s on 12 cores), a dot per test. The preload gives each file an empty in-memory localStorage. Type-checking is deno task check.",
-      "command": "deno test --quiet --reporter=dot -P=suite --no-check --parallel --preload=tests/support/preload.js tests/"
+      "description": "Full suite but tests/net/ (test-net), files in parallel (about 20s on 12 cores), a dot per test. The preload gives each file an empty in-memory localStorage. Type-checking is deno task check.",
+      "command": "deno test --quiet --reporter=dot -P=suite --no-check --parallel --preload=tests/support/preload.js --ignore=tests/net/ tests/"
     },
     "test-changed": {
       "description": "Tests affected since origin/dev. A change to deno.json, the lockfile, or package.json runs the full suite.",
-      "command": "deno test --quiet --reporter=dot -P=suite --no-check --parallel --preload=tests/support/preload.js --changed=origin/dev tests/"
+      "command": "deno test --quiet --reporter=dot -P=suite --no-check --parallel --preload=tests/support/preload.js --changed=origin/dev --ignore=tests/net/ tests/"
+    },
+    "test-net": {
+      "description": "Network tests (tests/net/): real sockets on 127.0.0.1. Not part of test or ci.",
+      "command": "deno test --quiet --reporter=dot --no-check --preload=tests/support/preload.js --allow-net=127.0.0.1 --allow-read --allow-write --allow-env=ICARO_DATA,HOME,USERPROFILE --allow-run=deno tests/net/"
     },
     "ref": {
       "description": "Where a function, cvar, command or builtin is defined, in the pinned reference engines and in Icaro.",

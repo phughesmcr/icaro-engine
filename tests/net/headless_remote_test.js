@@ -1,0 +1,139 @@
+// A real room (server/game_server.ts) in a child process and the headless
+// client here, over WebSocket on 127.0.0.1. Network test: run by
+// `deno task test-net`, not `deno task test` (docs/architecture-plan.md,
+// decision 7). The room is granted only 127.0.0.1:<port>, so a listener on
+// any other address stops it from starting.
+import { fileURLToPath } from "node:url";
+import { assertEqual } from "../support/assert.js";
+import { TD_WithBasePak } from "../support/test_data.js";
+import {
+  headless_connect,
+  headless_init,
+  headless_run,
+} from "../../server/headless_host.ts";
+import { Cbuf_AddText } from "../../src/core/cmd.ts";
+import { cl, cls } from "../../src/core/client/client.ts";
+import { ca_connected } from "../../src/core/client_host.ts";
+import {
+  CL_GetFrame,
+  CL_GetIncomingSequence,
+  cl_simorg,
+} from "../../src/core/client/cl_pred.ts";
+import { sv } from "../../src/core/server/server.ts";
+
+const ROOT = fileURLToPath(new URL("../..", import.meta.url));
+
+// A port that was free a moment ago: other sessions share this machine
+function freePort() {
+  const listener = Deno.listen({ hostname: "127.0.0.1", port: 0 });
+  const { port } = listener.addr;
+  listener.close();
+  return port;
+}
+
+/**
+ * Starts a room on the pak's start map and resolves once it has spawned it,
+ * with { log(), stop() }.
+ */
+async function startRoom(pak, port) {
+  const child = new Deno.Command(Deno.execPath(), {
+    args: [
+      "run",
+      "--quiet",
+      "--no-prompt",
+      "--allow-net=127.0.0.1:" + port,
+      "--allow-read",
+      "--allow-env=ICARO_DATA,HOME,USERPROFILE",
+      "server/game_server.ts",
+      "-nowt",
+      "-wsport",
+      String(port),
+      "-ip",
+      "127.0.0.1",
+      "-map",
+      "start",
+      "-pak",
+      pak,
+    ],
+    cwd: ROOT,
+    stdin: "null",
+    stdout: "piped",
+    stderr: "piped",
+  }).spawn();
+
+  let log = "";
+  const collect = async (stream) => {
+    for await (const text of stream.pipeThrough(new TextDecoderStream())) {
+      log += text;
+    }
+  };
+  const output = [collect(child.stdout), collect(child.stderr)];
+  let exited = false;
+  child.status.then(() => exited = true);
+
+  const stop = async () => {
+    if (exited === false) child.kill();
+    await child.status;
+    await Promise.all(output);
+  };
+
+  const deadline = performance.now() + 60000;
+  while (log.includes("Server initialized!") === false) {
+    if (exited === true || performance.now() > deadline) {
+      await stop();
+      throw new Error("the room did not start:\n" + log);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  return { log: () => log, stop };
+}
+
+const ackedOrigin = () =>
+  CL_GetFrame(CL_GetIncomingSequence()).playerstate.origin;
+
+const distance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+
+Deno.test("a headless client joins a room over WebSocket, moves and predicts", async () => {
+  await TD_WithBasePak(async (pak) => {
+    const port = freePort();
+    const room = await startRoom(pak, port);
+    try {
+      assertEqual(
+        room.log().includes(
+          "WebSocket server listening on ws://127.0.0.1:" + port,
+        ),
+        true,
+        "listens on -ip's address",
+      );
+
+      await headless_init({ pak, websocket: true });
+      await headless_connect("ws://127.0.0.1:" + port);
+      assertEqual(sv.active, false, "no local server");
+      assertEqual(cls.state, ca_connected, "connected");
+      assertEqual(cl.levelname.length > 0, true, "has the level's info");
+
+      // Land and settle, so only the player's input moves them after this
+      await headless_run(1);
+      const start = [...ackedOrigin()];
+
+      // The prediction runs ahead of the last move the server acknowledged
+      let lead = 0;
+      Cbuf_AddText("+forward\n");
+      await headless_run(0.5, () => {
+        lead = Math.max(lead, distance(cl_simorg, ackedOrigin()));
+        return false;
+      });
+
+      const moved = distance(ackedOrigin(), start);
+      assertEqual(moved > 32, true, "the server moved us: " + moved);
+      assertEqual(lead > 1, true, "predicted ahead of the server: " + lead);
+    } finally {
+      // Close the client's socket before the room goes, pass or fail
+      if (cls.state === ca_connected) {
+        Cbuf_AddText("-forward\ndisconnect\n");
+        await headless_run(0.2);
+      }
+      await room.stop();
+    }
+  });
+});

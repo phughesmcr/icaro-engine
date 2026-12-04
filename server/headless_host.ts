@@ -34,6 +34,17 @@
 //   reads or writes the saved config of another (Deno's localStorage is
 //   persistent).
 //
+// A remote server: with the websocket option the client also gets the
+// WebSocket driver (net_websocket.ts), and headless_connect joins a room.
+// A room runs in real time, so such a client is stepped on the wall clock
+// (headless_run), not as fast as it can go:
+//
+//   await headless_init({ websocket: true });
+//   await headless_connect('ws://127.0.0.1:27500'); // sv.active stays false
+//   await headless_run(5);                          // 5 s of play
+//
+// The room needs the same map data as the client's paks.
+//
 // Waiting for a level: the map, changelevel, load and connect commands fetch
 // a file that isn't mounted yet with COM_EnsureFile and re-issue themselves
 // when the promise resolves (host_cmd.ts, cl_parse.ts). A file in the mounted
@@ -65,7 +76,31 @@ import { quakeGame } from "../src/games/quake/game.ts";
 import { quakeClientGame } from "../src/games/quake/cl_game.ts";
 import { Cbuf_AddText } from "../src/core/cmd.ts";
 import { Mod_SetLoadClientAssets } from "../src/core/model.ts";
-import { cls, SIGNONS } from "../src/core/client/client.ts";
+import { ca_connected, cls, SIGNONS } from "../src/core/client/client.ts";
+import { NET_SetBrowserTransports } from "../src/core/net_main.ts";
+import {
+  WS_CanSendMessage,
+  WS_CanSendUnreliableMessage,
+  WS_CheckNewConnections,
+  WS_Close,
+  WS_Connect,
+  WS_CreateRoom,
+  WS_DefaultServer,
+  WS_Init,
+  WS_IsWebSocketURL,
+  WS_Listen,
+  WS_LobbyURL,
+  WS_PageIsLocal,
+  WS_QGetMessage,
+  WS_QSendMessage,
+  WS_QueryRooms,
+  WS_RoomURL,
+  WS_SearchForHosts,
+  WS_SendUnreliableMessage,
+  WS_ServerBase,
+  WS_Shutdown,
+  WS_ToWebSocketURL,
+} from "../src/platform/browser/net_websocket.ts";
 import {
   d_8to24table,
   vid,
@@ -111,6 +146,43 @@ export interface HeadlessOptions {
   base?: string;
   argv?: string[];
   game_dirs?: string[];
+  websocket?: boolean;
+}
+
+/**
+ * The client's WebSocket driver alone, as app/net_browser.ts registers it
+ * for a page (no WebTransport, WebRTC or Turnstile). Before NET_Init.
+ */
+function _registerWebSocket() {
+  NET_SetBrowserTransports({
+    ws: {
+      available: () => typeof WebSocket !== "undefined",
+      driver: {
+        name: "WebSocket",
+        Init: WS_Init,
+        Listen: WS_Listen,
+        SearchForHosts: WS_SearchForHosts,
+        Connect: WS_Connect,
+        CheckNewConnections: WS_CheckNewConnections,
+        QGetMessage: WS_QGetMessage,
+        QSendMessage: WS_QSendMessage,
+        SendUnreliableMessage: WS_SendUnreliableMessage,
+        CanSendMessage: WS_CanSendMessage,
+        CanSendUnreliableMessage: WS_CanSendUnreliableMessage,
+        Close: WS_Close,
+        Shutdown: WS_Shutdown,
+      },
+      queryRooms: WS_QueryRooms,
+      createRoom: WS_CreateRoom,
+      isWebSocketURL: WS_IsWebSocketURL,
+      toWebSocketURL: WS_ToWebSocketURL,
+      defaultServer: WS_DefaultServer,
+      pageIsLocal: WS_PageIsLocal,
+      serverBase: WS_ServerBase,
+      lobbyURL: WS_LobbyURL,
+      roomURL: WS_RoomURL,
+    },
+  });
 }
 
 /** A directory path without its trailing slash */
@@ -338,6 +410,8 @@ export function headless_search_paths(opts: HeadlessOptions = {}) {
  *   -game quoth set hipnotic, as in QuakeSpasm).
  * opts.game_dirs: further game directories (paths), mounted after those in
  *   list order, so each is searched before the ones before it.
+ * opts.websocket: also register the client's WebSocket driver, for
+ *   headless_connect. Off by default (loopback only).
  *
  * Every game directory needs a pak0.pak (pak1.pak... are mounted too). All
  * of them are mounted before Host_Init, which loads gfx.wad, the palette and
@@ -400,6 +474,8 @@ export async function headless_init(opts: HeadlessOptions = {}) {
       Autosave_WriteMeta,
     },
   });
+
+  if (opts.websocket === true) _registerWebSocket();
 
   await Host_Init(
     { argv, argc: argv.length, basedir: "" },
@@ -473,4 +549,53 @@ export async function headless_map(
   throw new Error(
     "headless_map: " + name + " did not start after " + max_frames + " frames",
   );
+}
+
+/**
+ * Steps frames on the wall clock, about one per 1/72 s with the measured time
+ * as dt, until until() is true or seconds have passed. Returns whether until()
+ * was met. For a client of a server in another process, which runs in real
+ * time: headless_wait_signon's unpaced frames would run out before it
+ * answers, and put the client's clock far ahead of the server's.
+ */
+export async function headless_run(
+  seconds: number,
+  until: () => boolean = () => false,
+): Promise<boolean> {
+  let last = performance.now();
+  const end = last + seconds * 1000;
+  while (until() === false) {
+    if (last >= end) return false;
+    await new Promise((resolve) =>
+      setTimeout(resolve, HEADLESS_FRAMETIME * 1000)
+    );
+    const now = performance.now();
+    headless_frame((now - last) / 1000);
+    last = now;
+  }
+  return true;
+}
+
+/**
+ * Connects to a server's ws:// or wss:// address (headless_init needs the
+ * websocket option) and resolves once the client has signed on. Rejects
+ * after timeout_seconds.
+ */
+export async function headless_connect(url: string, timeout_seconds = 30) {
+  if (WS_IsWebSocketURL(url) === false || /["\s;]/.test(url) === true) {
+    throw new Error("headless_connect: bad address " + JSON.stringify(url));
+  }
+  Cbuf_AddText('connect "' + url + '"\n');
+  // Runs the command, whose CL_Disconnect leaves any level already running
+  headless_frame();
+  const signed_on = await headless_run(
+    timeout_seconds,
+    () => cls.state === ca_connected && cls.signon === SIGNONS,
+  );
+  if (signed_on === false) {
+    throw new Error(
+      "headless_connect: no signon from " + url + " after " + timeout_seconds +
+        " s",
+    );
+  }
 }

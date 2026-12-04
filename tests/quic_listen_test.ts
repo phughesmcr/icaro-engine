@@ -114,6 +114,23 @@ Deno.test("QUIC_OpenEndpoints: missing --allow-net grant fails", () => {
   assertEqual(f2.made[0].closed, true, "[::] closed again");
 });
 
+Deno.test("QUIC_OpenEndpoints: a given address is the only bind", () => {
+  const f = fakeFactory({ "127.0.0.1": null });
+  const bound = QUIC_OpenEndpoints(4433, f.create, "127.0.0.1");
+  assertEqual(f.calls.join(","), "127.0.0.1", "no wildcard");
+  assertEqual(bound.endpoints.length, 1, "one endpoint");
+  assertEqual(bound.description, "127.0.0.1", "description");
+
+  const error = inUse();
+  const f2 = fakeFactory({ "::1": error, "::": null, "0.0.0.0": null });
+  assertThrows(
+    () => QUIC_OpenEndpoints(4433, f2.create, "::1"),
+    error,
+    "rethrown",
+  );
+  assertEqual(f2.calls.join(","), "::1", "no fallback");
+});
+
 Deno.test("QUIC_OpenEndpoints: nothing bound fails", () => {
   const error = inUse();
   const f = fakeFactory({ "::": new Error("no IPv6"), "0.0.0.0": error });
