@@ -54,6 +54,10 @@ export interface AudioPort {
   getAudioContext: () => AudioContext | null;
   getMasterGain: () => GainNode | null;
   setSoundCallbacks: (cbs: SoundCallbacks) => void;
+  /** snd_dma.ts S_UpdateLevels and the two levels it filters (gamepad rumble) */
+  updateLevels: () => void;
+  getHiFreqLevel: () => number;
+  getLoFreqLevel: () => number;
   umxFindMusic: (bytes: Uint8Array) => UMXMusic | null;
 }
 
@@ -84,6 +88,9 @@ export const audio_port: AudioPort = {
   getAudioContext: () => null,
   getMasterGain: () => null,
   setSoundCallbacks: (_cbs: SoundCallbacks) => {},
+  updateLevels: () => {},
+  getHiFreqLevel: () => 0,
+  getLoFreqLevel: () => 0,
   umxFindMusic: (_bytes: Uint8Array) => null,
 };
 

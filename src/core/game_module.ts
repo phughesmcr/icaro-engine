@@ -11,6 +11,17 @@
 
 import type { cvar_t } from "./cvar.ts";
 import type { qpic_t } from "./gl_draw.ts";
+import type {
+  NET_CanHostInBrowser,
+  NET_CreateRoom,
+  NET_DefaultHostInBrowser,
+  NET_HostRoom,
+  NET_LobbyJoinURL,
+  NET_LobbyServer,
+  NET_MultiplayerAvailable,
+  NET_QueryRooms,
+  NET_RoomURL,
+} from "./net_main.ts";
 import type { Renderer } from "./render_port.ts";
 
 /**
@@ -120,23 +131,15 @@ export interface ClientServices {
   readonly IN_RequestPointerLock: () => void;
   // Web-only: the lobby and browser-hosted rooms (net_main.ts), or null for a
   // host with no lobby
-  readonly NET_MultiplayerAvailable: (() => boolean) | null;
-  readonly NET_LobbyServer: (() => string | null) | null;
-  // deno-lint-ignore no-explicit-any -- the lobby's reply is net_main.ts's
-  readonly NET_QueryRooms: ((serverUrl: string) => Promise<any>) | null;
-  // deno-lint-ignore no-explicit-any -- as above
-  readonly NET_CreateRoom: ((...args: any[]) => Promise<any>) | null;
-  readonly NET_LobbyJoinURL:
-    | ((serverUrl: string | null, roomId: string) => string | null)
-    | null;
-  readonly NET_RoomURL:
-    // deno-lint-ignore no-explicit-any -- a lobby room record
-    | ((serverUrl: string, room: any) => string | null)
-    | null;
-  readonly NET_CanHostInBrowser: (() => boolean) | null;
-  readonly NET_DefaultHostInBrowser: (() => boolean) | null;
-  // deno-lint-ignore no-explicit-any -- net_main.ts's room config
-  readonly NET_HostRoom: ((...args: any[]) => Promise<any>) | null;
+  readonly NET_MultiplayerAvailable: typeof NET_MultiplayerAvailable | null;
+  readonly NET_LobbyServer: typeof NET_LobbyServer | null;
+  readonly NET_QueryRooms: typeof NET_QueryRooms | null;
+  readonly NET_CreateRoom: typeof NET_CreateRoom | null;
+  readonly NET_LobbyJoinURL: typeof NET_LobbyJoinURL | null;
+  readonly NET_RoomURL: typeof NET_RoomURL | null;
+  readonly NET_CanHostInBrowser: typeof NET_CanHostInBrowser | null;
+  readonly NET_DefaultHostInBrowser: typeof NET_DefaultHostInBrowser | null;
+  readonly NET_HostRoom: typeof NET_HostRoom | null;
 }
 
 /** client.h cshift_t: the colour shift a GameClient fills */
