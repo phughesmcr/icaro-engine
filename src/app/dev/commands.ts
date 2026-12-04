@@ -1,6 +1,6 @@
 // Web-only developer tool, no Quake equivalent: read-only inspection of
 // console commands and aliases (Phase 8 step 8.6,
-// docs/agent-tools-design-2026-12.md). A dev session calls these as
+// docs/design/agent-tools-design-2026-12.md). A dev session calls these as
 // dev("commands", "find", "cl_*") or dev("commands", "get", "say"), headless
 // or on the Vite dev server, so arguments and results are plain JSON. Nothing
 // here writes engine state, and nothing the game or the room server loads may

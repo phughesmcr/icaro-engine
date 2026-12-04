@@ -1,10 +1,10 @@
 # World batch prototype (step 6.6a), 2026-12-02
 
 A prototype of fewer, larger world batches and what it measured, to decide step
-6.6b of `docs/architecture-plan.md` ("Phase 6, decided 2026-12-02"). It is a
-snapshot on `dev` `9530f25` (6.4 and 6.5 merged). The prototype lives on branch
-`agent/p6-6a-world-batch-proto-e254aa` (not a PR). Baseline numbers are in
-`docs/perf-baseline-2026-12.md`.
+6.6b of `docs/archive/architecture-phases-2026-12.md` ("Phase 6, decided
+2026-12-02"). It is a snapshot on `dev` `9530f25` (6.4 and 6.5 merged). The
+prototype lives on branch `agent/p6-6a-world-batch-proto-e254aa` (not a PR).
+Baseline numbers are in `docs/perf/perf-baseline-2026-12.md`.
 
 ## Recommendation: go
 
@@ -388,8 +388,8 @@ checksums are unchanged. Data: `p66b-perf/`, `p66b_shots.mjs`, `p66b_diff.mjs`,
 
 ## 6.7 result (implemented)
 
-Step 6.7 of `docs/architecture-plan.md`: fewer sub-draws on WebGPU. It is a
-snapshot on `dev` `4c4fd1a` (6.6b merged).
+Step 6.7 of `docs/archive/architecture-phases-2026-12.md`: fewer sub-draws on
+WebGPU. It is a snapshot on `dev` `4c4fd1a` (6.6b merged).
 
 **Cause.** Three.js 0.187's `BatchedMesh` turns every visible instance into a
 draw: a slot of `multiDrawArrays` on WebGL2 (one call), and on WebGPU, which has

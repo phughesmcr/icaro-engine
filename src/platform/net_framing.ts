@@ -1,5 +1,5 @@
 // Wire framing constants/helpers and target-neutral network driver port
-// (docs/architecture-plan.md step 11, P1).
+// (docs/archive/architecture-plan-2026-11.md step 11, P1).
 // Shared by Deno server drivers (server/net_*_server.ts), browser client
 // drivers (src/platform/browser/net_web*.js, net_rtclobby.ts), and core
 // networking (src/core/net.ts).

@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
 // Target-neutral video, WebXR, and WebGL context-loss state and driver port
-// (docs/architecture-plan.md step 11, P4).
+// (docs/archive/architecture-plan-2026-11.md step 11, P4).
 // Browser implementations (vid.ts, vid_vsync.ts, webxr.ts, gl_contextloss.ts)
 // register into this module so core and game modules never import browser-only
 // files directly.

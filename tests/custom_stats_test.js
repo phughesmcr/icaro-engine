@@ -1,6 +1,6 @@
 // Custom stats (QC #232 clientstat), server to client, over loopback on
 // Icaro's own base: Ironwail's SV_CalcStats/SV_WriteStats and its "//st" and
-// "//sts" stuffed lines (docs/csqc-design-2026-12.md, "Custom stats").
+// "//sts" stuffed lines (docs/design/csqc-design-2026-12.md, "Custom stats").
 // Host_Init runs once per process, so this is its own file and its tests run
 // in order.
 

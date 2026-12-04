@@ -2,8 +2,8 @@
 
 Where Icaro stands on single-player Quake and mod compatibility, measured on
 `dev` `0f2f05b` on 2026-12-03. The steps proposed from it are "Phase 7" in
-`architecture-plan.md`. A snapshot: check a claim against the code before acting
-on it.
+`architecture-phases-2026-12.md`. A snapshot: check a claim against the code
+before acting on it.
 
 References: id's `WinQuake/`, QuakeSpasm `13f16f2` and Ironwail `3fa96fe`. No
 reference engine was run; every difference is from reading source.
@@ -19,8 +19,8 @@ reference engine was run; every difference is from reading source.
   `start` and `e1m1`, the main and options menus, `timedemo demo3`, rogue
   `r1m1`, hipnotic `hip1m1`, quoth `start`, rerelease mg1 `start`,
   `ad_sepulcher`, Copper `e1m1`, `lq_e1m1`.
-- **Source**: the open items of `audit/`, `rerelease-gaps.md` and
-  `port-review.md` against the code, and a diff of command and cvar names
+- **Source**: the open items of `audit/`, `../rerelease-gaps.md` and
+  `../port-review.md` against the code, and a diff of command and cvar names
   against Ironwail's.
 
 ## Coverage
@@ -267,11 +267,11 @@ session. `r_fastsky`, `r_skyalpha`, `r_skywind` and `skies` wait for it.
   Dimensions' unimplemented QC builtins: both match Ironwail.
 - `if`, `serverinfo` and `unbindlist` unknown: not Ironwail commands either.
   LibreQuake's configs use the first two.
-- `port-review.md`'s findings are fixed; its residuals (unpredicted QuakeC
+- `../port-review.md`'s findings are fixed; its residuals (unpredicted QuakeC
   `punchangle` and `teleport_time`, browser-reserved shortcuts, CD close, eject,
   volume and hidden tab, XR-3) remain as listed there.
-- `rerelease-gaps.md` is done apart from what doesn't apply (bots, `.nav`, KEX
-  saves, `mapdb.json`, KEX fonts).
+- `../rerelease-gaps.md` is done apart from what doesn't apply (bots, `.nav`,
+  KEX saves, `mapdb.json`, KEX fonts).
 - The old claim that `timedemo demo3` fails did not reproduce.
 
 ## Content and harness noise

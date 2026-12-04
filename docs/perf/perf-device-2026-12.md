@@ -1,7 +1,7 @@
 # Device pass, 2026-12-03 (step 6.D)
 
-Step 6.D of `docs/architecture-plan.md`: the harness on a real phone. A
-snapshot: check claims against the code before relying on them.
+Step 6.D of `docs/archive/architecture-phases-2026-12.md`: the harness on a real
+phone. A snapshot: check claims against the code before relying on them.
 
 ## Summary
 

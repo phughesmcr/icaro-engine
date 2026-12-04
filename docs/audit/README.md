@@ -90,9 +90,10 @@ Decisions so far: 2 (`stuffcmd` trust), 3 (LibreQuake on first run) and 5
 (#256) and partly built: migration steps 1 to 3 (dispatch tables, the 666 and
 999 demo readers, and the versioned hello with Icaro's svcs moved to 96 to 99;
 #274, #278, #288). Steps 4 to 6, game profiles among them, aren't. Decision 6 is
-planned in `../architecture-plan.md` (#260). `gl_model.js` has been split
-(#280), and the plan's steps 1, a layer checker with a ratchet (#295), and 2,
-deleting unused duplicates (#312), are done, but the three layers aren't built.
+planned in `../archive/architecture-plan-2026-11.md` (#260). `gl_model.js` has
+been split (#280), and the plan's steps 1, a layer checker with a ratchet
+(#295), and 2, deleting unused duplicates (#312), are done, but the three layers
+aren't built.
 
 ## What was covered, and what wasn't
 
@@ -467,9 +468,9 @@ days, L a week or more.
   and the server still reaches `three`. **Since (#341, #352, #353, #355,
   #368):** at `a04d782` `deno task layers` counts 0 upward imports, 0 imports of
   browser-only modules by core, render or game code, and one static cycle, of 6
-  modules in `src/render/` (left for Phase 5 of `../architecture-plan.md`).
-  `server/browser_shim.js` is gone, and `server/game_server.js`'s module graph
-  has no `three`.
+  modules in `src/render/` (left for Phase 5 of
+  `../archive/architecture-phases-2026-12.md`). `server/browser_shim.js` is
+  gone, and `server/game_server.js`'s module graph has no `three`.
 - `glquake.js` exports `const` copies of live `gl_rmain.js` state; make it
   constants only. M, **read**. **Partly done (#312):** the unused copies, and
   the empty stubs in `render.js`, are deleted. `glquake.js` still isn't
@@ -480,8 +481,8 @@ days, L a week or more.
 - Deno Desktop exists from Deno 2.9.0 (the repo pins 2.9.8); CEF is opt-in. A
   one-day spike: how command-line flags reach the app, and whether WebTransport
   works. **read** (docs). **Done (#340):** the spike's verdict is not to ship on
-  Deno 2.9.8 (`../desktop-spike.md`). The desktop host is Electron instead
-  (`desktop/`, #341).
+  Deno 2.9.8 (`../archive/desktop-spike.md`). The desktop host is Electron
+  instead (`desktop/`, #341).
 - A bundle step. **Done (#332, #334, #338, #341):** the libraries were vendored,
   then `deno task client-build` bundled with `deno bundle` (#338) and then with
   Vite 8 (#341, `vite.config.ts`).

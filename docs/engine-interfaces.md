@@ -919,9 +919,9 @@ Phase 2; moving the fog state into `view.js` is a Phase 3 job.
 
 ### 2.7 `GameModule`
 
-Phase 4 built this section's design, and changed it: `docs/architecture-plan.md`
-"Phase 4, decided 2026-12-01" says why. A game hands the engine two objects, and
-the engine hands the host a third:
+Phase 4 built this section's design, and changed it:
+`docs/archive/architecture-phases-2026-12.md` "Phase 4, decided 2026-12-01" says
+why. A game hands the engine two objects, and the engine hands the host a third:
 
 - the `GameModule`, the server and host half, which every entry point loads, the
   dedicated server included;

@@ -1,7 +1,7 @@
 // CSQC's HUD set (cl_csqc.ts, after Ironwail): load and unload, the gates in
 // sbar.ts and gl_screen_hud.ts, and what a program may do on a server that
-// isn't the player's own (docs/csqc-design-2026-12.md). The programs are built
-// by synthetic_progs.js; the engine runs headless.
+// isn't the player's own (docs/design/csqc-design-2026-12.md). The programs are
+// built by synthetic_progs.js; the engine runs headless.
 
 import { assert, assertEqual } from "./assert.js";
 import { headless_init, headless_map } from "../server/headless_host.js";

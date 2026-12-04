@@ -1,4 +1,4 @@
-// The second QuakeC VM (docs/csqc-design-2026-12.md): PR_SwitchQCVM, the
+// The second QuakeC VM (docs/design/csqc-design-2026-12.md): PR_SwitchQCVM, the
 // state each VM keeps, and the non-fatal load of a second progs. The progs are
 // built by synthetic_progs.js.
 

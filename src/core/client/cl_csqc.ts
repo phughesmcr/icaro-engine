@@ -2,7 +2,7 @@
 // client builtins and their rows of the builtin table, and the CSQC calls of
 // sbar.c Sbar_Draw and Sbar_IntermissionOverlay. The design, with the trust
 // rules for a server that isn't the player's own, is
-// docs/csqc-design-2026-12.md.
+// docs/design/csqc-design-2026-12.md.
 //
 // Every call into the program switches to the client's VM and back
 // (PR_SwitchQCVM), and none is made unless the server's VM is active and idle:

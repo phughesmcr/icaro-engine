@@ -4,9 +4,9 @@
 // the fields keep WinQuake's names, so the code still reads against id's C.
 //
 // As in Ironwail there are two VMs, the server's and the client's (CSQC,
-// docs/csqc-design-2026-12.md), and the global qcvm names the active one,
-// switched by PR_SwitchQCVM. Deliberate deviation from Ironwail, which has no
-// active VM outside a switch: the server's is active by default.
+// docs/design/csqc-design-2026-12.md), and the global qcvm names the active
+// one, switched by PR_SwitchQCVM. Deliberate deviation from Ironwail, which has
+// no active VM outside a switch: the server's is active by default.
 //
 // Plain data objects, both built by PR_NewQCVM with every field initialised in
 // a fixed order and none behind an accessor: the interpreter (pr_exec.ts) and

@@ -1,6 +1,6 @@
 // Web-only (no C source): the world's textures as texture arrays, for fewer,
-// larger world batches (step 6.6 of docs/architecture-plan.md,
-// docs/perf-world-batches-2026-12.md).
+// larger world batches (step 6.6 of docs/archive/architecture-phases-2026-12.md
+// and docs/perf/perf-world-batches-2026-12.md).
 //
 // GLQuake binds one texture per surface chain. Here every world texture of one
 // size (and mipmap setting) is a layer of one DataArrayTexture, so one

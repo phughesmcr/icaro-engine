@@ -1,11 +1,11 @@
 # Memory and load, 2026-12-03 (step 6.8)
 
-Step 6.8 of `docs/architecture-plan.md`: what holds the `lq_e1m1` JS heap, where
-the 4× load time goes, and the largest fix the data supports. Measured on `dev`
-`4c4fd1a` (with #446) against this branch, on the machine and harness of
-`docs/perf-baseline-2026-12.md` (Playwright Chromium, WebGPU `apple metal-3`,
-Vite dev server, LibreQuake, 4× CPU throttle). A snapshot: check claims against
-the code before relying on them.
+Step 6.8 of `docs/archive/architecture-phases-2026-12.md`: what holds the
+`lq_e1m1` JS heap, where the 4× load time goes, and the largest fix the data
+supports. Measured on `dev` `4c4fd1a` (with #446) against this branch, on the
+machine and harness of `docs/perf/perf-baseline-2026-12.md` (Playwright
+Chromium, WebGPU `apple metal-3`, Vite dev server, LibreQuake, 4× CPU throttle).
+A snapshot: check claims against the code before relying on them.
 
 ## Summary
 

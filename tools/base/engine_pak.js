@@ -1,8 +1,8 @@
-// Builds Icaro's engine pak (docs/intro-design-2026-12.md, "The engine pak";
-// web-only tooling): the assets every game uses and only Icaro has, mounted
-// below every game's paks (src/core/pak.ts COM_AddEnginePak). Today that is
-// the main menu's Continue row. One pure function, like build.js: the sources
-// under base/engine/ in, the pak's bytes out. The same bytes on every
+// Builds Icaro's engine pak (docs/design/intro-design-2026-12.md, "The engine
+// pak"; web-only tooling): the assets every game uses and only Icaro has,
+// mounted below every game's paks (src/core/pak.ts COM_AddEnginePak). Today
+// that is the main menu's Continue row. One pure function, like build.js: the
+// sources under base/engine/ in, the pak's bytes out. The same bytes on every
 // platform, so no CompressionStream (its output is the platform's zlib's).
 
 import { Pak_Write } from "./pak.js";

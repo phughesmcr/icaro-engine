@@ -1,5 +1,5 @@
 // Ported from: Ironwail Quake/common.c -- LOCALIZATION (2021 rerelease)
-// Split out of common.ts (docs/architecture-plan.md step 12).
+// Split out of common.ts (docs/archive/architecture-plan-2026-11.md step 12).
 
 import { Sys_GetPreferredLanguages } from "../platform/sys.ts";
 import { q_isspace } from "./sz.ts";

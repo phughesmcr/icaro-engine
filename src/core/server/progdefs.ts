@@ -1092,8 +1092,9 @@ export class entvars_t {
   }
 }
 
-// The QuakeC field layout is the engine's ABI (docs/architecture-plan.md
-// "Phase 4, decided 2026-12-01"), not the game's: progs.ts builds these
-// through pr_profile until this file moves to core
+// The QuakeC field layout is the engine's ABI
+// (docs/archive/architecture-phases-2026-12.md "Phase 4, decided 2026-12-01"),
+// not the game's: progs.ts builds these through pr_profile until this file
+// moves to core
 pr_profile.createEntvars = (accessor) => new entvars_t(accessor);
 pr_profile.createGlobalvars = (accessor) => new globalvars_t(accessor);

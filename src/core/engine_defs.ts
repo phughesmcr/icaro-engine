@@ -1,7 +1,7 @@
 // Core engine limits, entity encoding, canonical render/entity structures, and
-// the shared render scene contract (docs/architecture-plan.md steps 7-8, G1/G2/G5).
-// Imports nothing from the renderer or game layer so both core and dedicated
-// servers can import it without pulling in Three.js or gl_*.
+// the shared render scene contract (docs/archive/architecture-plan-2026-11.md
+// steps 7-8, G1/G2/G5). Imports nothing from the renderer or game layer so both
+// core and dedicated servers can import it without pulling in Three.js or gl_*.
 
 import type { aliashdr_t, mleaf_t, mnode_t, model_t } from "./mod_types.ts";
 import type {

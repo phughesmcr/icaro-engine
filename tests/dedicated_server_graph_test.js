@@ -1,10 +1,11 @@
-// Phase 4 (docs/architecture-plan.md, "Phase 4, decided 2026-12-01"): the
-// dedicated server's import graph has no client module. It walks every
-// static and dynamic (string-literal import()) edge tools/layer_graph.js
-// reads, from server/game_server.js. The host reaches the client only through
-// the ClientHost port (src/core/client_host.ts), which game_server.js leaves
-// unset. The lobby server and src/platform/browser/librequake.ts (the
-// fetch-data graph) import no three module either.
+// Phase 4 (docs/archive/architecture-phases-2026-12.md, "Phase 4, decided
+// 2026-12-01"): the dedicated server's import graph has no client module. It
+// walks every static and dynamic (string-literal import()) edge
+// tools/layer_graph.js reads, from server/game_server.js. The host reaches the
+// client only through the ClientHost port (src/core/client_host.ts), which
+// game_server.js leaves unset. The lobby server and
+// src/platform/browser/librequake.ts (the fetch-data graph) import no three
+// module either.
 
 import { parse } from "@babel/parser";
 import { analyse } from "../tools/layer_graph.js";

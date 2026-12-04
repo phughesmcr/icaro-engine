@@ -1,8 +1,8 @@
 // Icaro's own two paks over HTTP (web-only, no C source): their URLs, the
 // progress of a pak's download, and the fetch the launcher starts before a
-// person presses Play (docs/intro-design-2026-12.md, "Making Play fast").
-// The launcher (platform/browser/intro.ts, the entry chunk) starts it and the
-// engine's loaders (core/pak.ts) take the bytes, so this module imports
+// person presses Play (docs/design/intro-design-2026-12.md, "Making Play
+// fast"). The launcher (platform/browser/intro.ts, the entry chunk) starts it
+// and the engine's loaders (core/pak.ts) take the bytes, so this module imports
 // nothing. Which paks may be fetched, and when, is the launcher's to decide.
 
 /** Icaro's base pak as the browser asks for it (?base=icaro's pak0.pak) */

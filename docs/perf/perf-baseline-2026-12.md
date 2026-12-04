@@ -2,7 +2,8 @@
 
 Measured at `dev` `d92d4b9` (Phase 5 closed; #426 may still be open), clean
 tree, on one machine. This is a snapshot: check claims against the code before
-relying on them. The step table (Phase 6) is in `docs/architecture-plan.md`.
+relying on them. The step table (Phase 6) is in
+`docs/archive/architecture-phases-2026-12.md`.
 
 ## Summary
 
@@ -290,10 +291,10 @@ Android; the only phone test so far was a Galaxy S25 Ultra, in
 
 ## Open items from the plan that bear on performance
 
-The "Steps" (1–16) and "Open questions" (1–10) in `docs/architecture-plan.md`
-are the old (2026-11) plan. Checked at `d92d4b9`, every step is done and every
-question is settled or is about layer order (questions 1–4 and 6), with no
-performance content. What carries over:
+The "Steps" (1–16) and "Open questions" (1–10) in
+`docs/archive/architecture-plan-2026-11.md` are the old (2026-11) plan. Checked
+at `d92d4b9`, every step is done and every question is settled or is about layer
+order (questions 1–4 and 6), with no performance content. What carries over:
 
 - **The Phase 3 rules**, which Phase 6 inherits: no getters or allocations on
   hot paths, bench checksums unchanged, C reference names kept, the 5% timing
@@ -323,9 +324,9 @@ performance content. What carries over:
 ## Proposal: Phase 6 steps
 
 The step table, the wave order and the decisions on it moved to
-`docs/architecture-plan.md`, "Phase 6, decided 2026-12-02", so there is one
-copy. The targets there refer to the "ceiling" and "estimate" figures in this
-document.
+`docs/archive/architecture-phases-2026-12.md`, "Phase 6, decided 2026-12-02", so
+there is one copy. The targets there refer to the "ceiling" and "estimate"
+figures in this document.
 
 ## Raw data
 

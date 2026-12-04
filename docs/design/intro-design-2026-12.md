@@ -48,7 +48,7 @@ is now built. The measurements of the first visit describe `dev` before step 1,
 and the "Desktop app" paragraph under "What each visitor sees" describes `dev`
 before step 10.
 
-The design follows three decisions of the same day (`base-content.md`,
+The design follows three decisions of the same day (`../base-content.md`,
 "Decisions, 2026-12-03"): a first visit starts in Icaro's base and offers
 LibreQuake, with the intro page much improved and nothing off the table; there
 is an Icaro engine pak below `id1`; and the art stays generated for now.
@@ -169,7 +169,7 @@ server; the others are Playwright's.
   Game data), which first needs some other data. The footer says where; the
   intro offers no button.
 - The headline ("Quake's engine in your browser, ported function by function")
-  describes the port, not Icaro as `vision.md` does.
+  describes the port, not Icaro as `../vision.md` does.
 - Keyboard: Tab reaches the two buttons, then leaves the dialog and wraps. Arrow
   keys and a gamepad do nothing.
 - `index.html` sets `user-scalable=no`, so the intro text can't be pinch-zoomed.
@@ -194,11 +194,11 @@ server; the others are Playwright's.
 - Existing players are not moved to another game by an update.
 
 **The 1 ms rule.** I found no written definition, so this is a reading.
-`architecture-plan.md` uses it as a minimum gain for performance work (step 6.6
-was not to merge if its ablation showed less than 1 ms), and it is about that
-harness's run-to-run noise. Read here as a cost cap: nothing in this design may
-add measurable work to a running game's frame, and any option that does must be
-shown to stay under 1 ms on a low-end run.
+`../archive/architecture-phases-2026-12.md` uses it as a minimum gain for
+performance work (step 6.6 was not to merge if its ablation showed less than 1
+ms), and it is about that harness's run-to-run noise. Read here as a cost cap:
+nothing in this design may add measurable work to a running game's frame, and
+any option that does must be shown to stay under 1 ms on a low-end run.
 
 ## Options
 
@@ -254,7 +254,7 @@ parameter.
    stays in the game's Join menu. It says that lobby rooms use LibreQuake.
 6. Licences for what the card in view downloads, not LibreQuake's on every page.
 
-The choices are `base-content.md` step 11's "`-basedir` setting": a card per
+The choices are `../base-content.md` step 11's "`-basedir` setting": a card per
 basedir instead of a drop-down. Values are checked against the known basedirs,
 as `?base=` is, and remembered in `icaro_content`, which gains `icaro`.
 
@@ -379,18 +379,18 @@ Before step 1, the base's committed `progs.dat` must be on `dev`. Step 3 edits
 `pak.ts` and step 6 the menus, so they wait for the Phase 7 steps that own those
 files.
 
-| Step | Work                                                                                                                                                                                                                                               | Files | Browser check                                                                                                                                    |
-| ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----: | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 1    | **Ship the base** (base step 9, wider): `client-build`, `build.js`, compression, `sw.js` offline with ranges, AGENTS.md's pak rule, `THIRD_PARTY.md`.                                                                                              |    10 | Built client: `?base=icaro` plays; response is compressed; then offline reload plays instead of `conchars not found`. Desktop app `-base icaro`. |
-| 2    | **Smoke** (base step 10): a base-only run, with the offline reload.                                                                                                                                                                                |     4 | `deno task smoke`, both renderers, with no LibreQuake present.                                                                                   |
-| 3    | **Engine pak** (**Done (#496)**): builder, `COM_AddEnginePak`, mount, Continue row from the pak, dev server, deploy, `sw.js`, tests for the names, `com_modified` and a missing pak.                                                               |    16 | Continue row drawn on the base, LibreQuake and id1; no new warnings; boots with the pak blocked. Shareware is tested with a synthetic pak.       |
-| 4    | **Launcher** (**Done (#503)**; replaces base step 11): the screen, Play on the base, LibreQuake card, the launch table above, `icaro` as a pick, `?launcher=1`, the viewport, docs (`vision.md`, README, `librequake-content.md`, the agent hint). |    14 | Every row of the launch table on desktop and phone, both orientations, keyboard only. Slow phone: button time against 761 ms.                    |
-| 5    | **Fast Play** (**Done (#513)**): fetch the Icaro paks after first paint, honour Save-Data.                                                                                                                                                         |     5 | Slow phone Play to engine up, before and after; no fetch with Save-Data on; no LibreQuake or user data ever fetched.                             |
-| 6    | **Your data and library** (**Done (#526)**): import on the launcher, the stored list, a menu row back to the launcher.                                                                                                                             |    14 | Add a synthetic pak and a mod, start each from the list, return to the launcher from the menu.                                                   |
-| 7    | **Multiplayer card** (**Done (#534)**): room code, links on a first visit.                                                                                                                                                                         |     6 | Two tabs against a local lobby: join by code from the launcher.                                                                                  |
-| 8    | **Gamepad and accessibility** (**Done (#546)**) pass over the whole launcher.                                                                                                                                                                      |     6 | A real gamepad; VoiceOver on macOS and iOS; 200% text; reduced motion.                                                                           |
-| 9    | **Art** (**Done (#555)**): the generated backdrop, icons and splash for the launcher.                                                                                                                                                              |    10 | First screen at phone and desktop sizes; added bytes before first paint.                                                                         |
-| 10   | **Desktop first run** (**Done (#499)**): run the app, confirm the LibreQuake download, fix it (open question 6).                                                                                                                                   |     5 | `deno task desktop` with a fresh profile and no `-lqmirror`.                                                                                     |
+| Step | Work                                                                                                                                                                                                                                                     | Files | Browser check                                                                                                                                    |
+| ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----: | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1    | **Ship the base** (base step 9, wider): `client-build`, `build.js`, compression, `sw.js` offline with ranges, AGENTS.md's pak rule, `THIRD_PARTY.md`.                                                                                                    |    10 | Built client: `?base=icaro` plays; response is compressed; then offline reload plays instead of `conchars not found`. Desktop app `-base icaro`. |
+| 2    | **Smoke** (base step 10): a base-only run, with the offline reload.                                                                                                                                                                                      |     4 | `deno task smoke`, both renderers, with no LibreQuake present.                                                                                   |
+| 3    | **Engine pak** (**Done (#496)**): builder, `COM_AddEnginePak`, mount, Continue row from the pak, dev server, deploy, `sw.js`, tests for the names, `com_modified` and a missing pak.                                                                     |    16 | Continue row drawn on the base, LibreQuake and id1; no new warnings; boots with the pak blocked. Shareware is tested with a synthetic pak.       |
+| 4    | **Launcher** (**Done (#503)**; replaces base step 11): the screen, Play on the base, LibreQuake card, the launch table above, `icaro` as a pick, `?launcher=1`, the viewport, docs (`../vision.md`, README, `../librequake-content.md`, the agent hint). |    14 | Every row of the launch table on desktop and phone, both orientations, keyboard only. Slow phone: button time against 761 ms.                    |
+| 5    | **Fast Play** (**Done (#513)**): fetch the Icaro paks after first paint, honour Save-Data.                                                                                                                                                               |     5 | Slow phone Play to engine up, before and after; no fetch with Save-Data on; no LibreQuake or user data ever fetched.                             |
+| 6    | **Your data and library** (**Done (#526)**): import on the launcher, the stored list, a menu row back to the launcher.                                                                                                                                   |    14 | Add a synthetic pak and a mod, start each from the list, return to the launcher from the menu.                                                   |
+| 7    | **Multiplayer card** (**Done (#534)**): room code, links on a first visit.                                                                                                                                                                               |     6 | Two tabs against a local lobby: join by code from the launcher.                                                                                  |
+| 8    | **Gamepad and accessibility** (**Done (#546)**) pass over the whole launcher.                                                                                                                                                                            |     6 | A real gamepad; VoiceOver on macOS and iOS; 200% text; reduced motion.                                                                           |
+| 9    | **Art** (**Done (#555)**): the generated backdrop, icons and splash for the launcher.                                                                                                                                                                    |    10 | First screen at phone and desktop sizes; added bytes before first paint.                                                                         |
+| 10   | **Desktop first run** (**Done (#499)**): run the app, confirm the LibreQuake download, fix it (open question 6).                                                                                                                                         |     5 | `deno task desktop` with a fresh profile and no `-lqmirror`.                                                                                     |
 
 How base steps 9–11 fit: 9 becomes step 1, with compression and offline added;
 10 becomes step 2; 11 is replaced by step 4. Base step 8 (tests onto the base)
@@ -403,8 +403,8 @@ All six were decided by the maintainer on 2026-12-03, each as recommended.
 1. **One press, or none?** Should a first visit boot the base with no button?
    **Decided: one press.** Audio and fullscreen need it, and the basedir isn't
    committed before the player chooses.
-2. **Fetch before a press?** `librequake-content.md` says nothing pak-related is
-   fetched until someone presses a button. May the page fetch Icaro's own two
+2. **Fetch before a press?** `../librequake-content.md` says nothing pak-related
+   is fetched until someone presses a button. May the page fetch Icaro's own two
    paks (about 130 kB compressed) after first paint? **Decided: yes, those two
    only, never under Save-Data; LibreQuake and user data never.**
 3. **Existing players.** Keep a player who has played but made no remembered
