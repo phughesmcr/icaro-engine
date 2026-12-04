@@ -1,14 +1,13 @@
 /// <reference lib="dom" />
 // Ported from: WinQuake/sbar.c, WinQuake/sbar.h -- status bar / HUD code
-// The modern HUD (hudstyle 1 and 2) is ported from Ironwail Quake/sbar.c.
+// The modern HUD (hudstyle 1 and 2, Ironwail) is sbar2.ts; what the two bars
+// share is sbar_common.ts.
 
 import { Cmd_AddCommand } from "../../core/cmd.ts";
 import { skill, teamplay } from "../../core/host.ts";
 import {
   Draw_GetCanvasScale,
   Draw_GetOverlayCanvas,
-  Draw_GetVirtualHeight,
-  Draw_GetVirtualWidth,
   Draw_ResetClipping,
   Draw_SetCanvasScale,
   Draw_SetClipRect,
@@ -17,39 +16,15 @@ import {
 import { COM_SkipPath, COM_StripExtension } from "../../core/common.ts";
 import { scr_viewsize } from "../../core/client/scr_state.ts";
 import { vid, VID_GetPixelRatio } from "../../platform/vid_state.ts";
-import { URL_SAFE } from "../../platform/trust.ts";
 import { INPUT_RegisterPort } from "../../platform/input_port.ts";
 import { CL_GetDisplayPing } from "../../core/client/cl_pred.ts";
 import {
-  HIT_LASER_CANNON_BIT,
-  HIT_MJOLNIR_BIT,
   HIT_PROXIMITY_GUN,
-  HIT_PROXIMITY_GUN_BIT,
-  IT_ARMOR1,
-  IT_ARMOR2,
-  IT_ARMOR3,
-  IT_CELLS,
-  IT_INVISIBILITY,
   IT_INVULNERABILITY,
   IT_KEY1,
   IT_KEY2,
-  IT_NAILS,
-  IT_QUAD,
-  IT_ROCKETS,
-  IT_SHELLS,
   IT_SHOTGUN,
-  MAX_SCOREBOARD,
-  RIT_ARMOR1,
-  RIT_ARMOR2,
-  RIT_ARMOR3,
-  RIT_CELLS,
   RIT_LAVA_NAILGUN,
-  RIT_LAVA_NAILS,
-  RIT_MULTI_ROCKETS,
-  RIT_NAILS,
-  RIT_PLASMA_AMMO,
-  RIT_ROCKETS,
-  RIT_SHELLS,
   STAT_ACTIVEWEAPON,
   STAT_AMMO,
   STAT_ARMOR,
@@ -76,154 +51,72 @@ import { com_args_state } from "../../core/com_args_state.ts";
 import { qc_services } from "./qc_services.ts";
 import type { ClientPic } from "../../core/game_module.ts";
 import type { model_t } from "../../core/gl_model.ts";
-
-// STATUS BAR CONSTANTS
-
-export const SBAR_HEIGHT = 24;
-const STAT_MINUS = 10; // num frame for '-' stats digit
+import {
+  _vid,
+  fragsort,
+  hipweapons,
+  hsb_items,
+  hsb_weapons,
+  HUD_MODERN_CENTERAMMO,
+  HUD_MODERN_SIDEAMMO,
+  rsb_ammo,
+  rsb_invbar,
+  rsb_items,
+  rsb_weapons,
+  sb_ammo,
+  sb_armor,
+  sb_faces,
+  sb_items,
+  sb_nums,
+  sb_pics,
+  sb_sigil,
+  sb_weapons,
+  Sbar_AmmoPic,
+  Sbar_ArmorPic,
+  Sbar_ColorForMap,
+  Sbar_DrawNumWith,
+  Sbar_FacePic,
+  SBAR_HEIGHT,
+  Sbar_SortFrags,
+  scoreboardlines,
+  SCR_HudStyle,
+  scr_sbaralpha,
+  scr_sbarscale,
+  STAT_MINUS,
+} from "./sbar_common.ts";
+import {
+  Sbar2_CanvasScale,
+  Sbar2_Draw,
+  SBAR2_MARGIN_X,
+  SBAR2_MARGIN_Y,
+  Sbar_DrawSigils,
+} from "./sbar2.ts";
 
 const GAME_DEATHMATCH = 1;
 
-// HUD CVARS
-//
-// gl_screen.c has these in Ironwail; they moved here with the HUD when
-// gl_screen.ts split (phase 4B). gl_screen_hud.ts registers them.
-
-// QuakeSpasm and Ironwail default scr_sbaralpha to 0.75: below 1 the status
-// bar is translucent and drawn over a full-height view (SCR_CalcRefdef). Icaro
-// took the same default (it used to be 1); 1 keeps the opaque WinQuake bar
-// with the view shrunk above it.
-export const scr_sbaralpha = {
-  name: "scr_sbaralpha",
-  string: "0.75",
-  value: 0.75,
-  archive: true,
-  flags: URL_SAFE,
-};
-// Ironwail gl_screen.c scr_hudstyle, named "hudstyle": 0 classic, 1 modern
-// with the ammo counts at the bottom centre, 2 modern with them at the right,
-// 3 QuakeWorld. Deviation: Ironwail defaults it to 2; 0 keeps the classic
-// status bar. 3 draws the classic bar here (the QW layout isn't ported).
-export const scr_hudstyle = {
-  name: "hudstyle",
-  string: "0",
-  value: 0,
-  archive: true,
-};
-export const HUD_CLASSIC = 0;
-export const HUD_MODERN_CENTERAMMO = 1;
-export const HUD_MODERN_SIDEAMMO = 2;
-export const HUD_QUAKEWORLD = 3;
-
-/** Ironwail SCR_HUDStyle_f: hudstyle as a style, CLAMP (0, val, 3). */
-export function SCR_HudStyle() {
-  const val = Math.trunc(scr_hudstyle.value);
-  if (!(val > 0)) return HUD_CLASSIC;
-  return val < HUD_QUAKEWORLD ? val : HUD_QUAKEWORLD;
-}
-
-/** Whether the modern HUD (hudstyle 1 or 2) draws instead of the status bar */
-export function SCR_ModernHud() {
-  const style = SCR_HudStyle();
-  return style === HUD_MODERN_CENTERAMMO || style === HUD_MODERN_SIDEAMMO;
-}
-
-// FitzQuake/Ironwail HUD scale, in physical pixels per 320x200 pixel.
-// Deviation: Ironwail defaults it to 1; 0 here keeps the automatic UI scale.
-export const scr_sbarscale = {
-  name: "scr_sbarscale",
-  string: "0",
-  value: 0,
-  archive: true,
-  flags: URL_SAFE,
-};
-
-// STATUS BAR STATE
-
-// Write-only, kept so the sbar.c reset sites still map 1:1. Its reader, the
-// `sb_updates >= vid.numpages` early-out in Sbar_Draw, is left out: the canvas
-// overlay is cleared every frame, so the HUD must redraw every frame.
-// deno-lint-ignore no-unused-vars
-let sb_updates = 0; // if >= vid.numpages, no update needed
-
-// Pic references (loaded in Sbar_Init)
-const sb_nums: ClientPic[][] = [
-  new Array(11).fill(null),
-  new Array(11).fill(null),
-];
+// Pic references only the classic bar and the overlays read (Sbar_Init)
 let sb_colon: ClientPic = null;
 let sb_slash: ClientPic = null;
-let sb_ibar: ClientPic = null;
 let sb_sbar: ClientPic = null;
 let sb_scorebar: ClientPic = null;
-
-const sb_weapons: ClientPic[][] = [];
-for (let i = 0; i < 7; i++) sb_weapons[i] = new Array(8).fill(null);
-
-const sb_ammo: ClientPic[] = new Array(4).fill(null);
-const sb_sigil: ClientPic[] = new Array(4).fill(null);
-const sb_armor: ClientPic[] = new Array(3).fill(null);
-let sb_disc: ClientPic = null; // draw_disc, which gl_draw.ts keeps private
-const sb_items: ClientPic[] = new Array(32).fill(null);
-
-const sb_faces: ClientPic[][] = [];
-for (let i = 0; i < 7; i++) sb_faces[i] = new Array(2).fill(null);
-
-let sb_face_invis: ClientPic = null;
-let sb_face_quad: ClientPic = null;
-let sb_face_invuln: ClientPic = null;
-let sb_face_invis_invuln: ClientPic = null;
-
-let sb_showscores = false;
-
-// Rogue mission pack
-const rsb_invbar: ClientPic[] = new Array(2).fill(null);
-const rsb_weapons: ClientPic[] = new Array(5).fill(null);
-const rsb_items: ClientPic[] = new Array(2).fill(null);
-const rsb_ammo: ClientPic[] = new Array(3).fill(null);
 let rsb_teambord: ClientPic = null;
-
-// Hipnotic mission pack
-const hsb_weapons: ClientPic[][] = [];
-for (let i = 0; i < 7; i++) hsb_weapons[i] = new Array(5).fill(null);
-const hipweapons = [
-  HIT_LASER_CANNON_BIT,
-  HIT_MJOLNIR_BIT,
-  4,
-  HIT_PROXIMITY_GUN_BIT,
-];
-const hsb_items: ClientPic[] = new Array(2).fill(null);
-
-// Scoreboard state
-const fragsort = new Array(MAX_SCOREBOARD).fill(0);
-let scoreboardlines = 0;
-
-// The virtual screen the status bar is laid out on (the UI canvas)
-const _vid = {
-  get width() {
-    return Draw_GetVirtualWidth();
-  },
-  get height() {
-    return Draw_GetVirtualHeight();
-  },
-};
 
 // Sbar_ShowScores / Sbar_DontShowScores
 //
 // Tab key down/up
 export function Sbar_ShowScores() {
-  if (sb_showscores) return;
-  sb_showscores = true;
-  sb_updates = 0;
+  if (sbar_state.sb_showscores) return;
+  sbar_state.sb_showscores = true;
+  sbar_state.sb_updates = 0;
 }
 
 export function Sbar_DontShowScores() {
-  sb_showscores = false;
-  sb_updates = 0;
+  sbar_state.sb_showscores = false;
+  sbar_state.sb_updates = 0;
 }
 
 export function Sbar_Changed() {
-  sb_updates = 0; // update next frame
+  sbar_state.sb_updates = 0; // update next frame
 }
 
 export function Sbar_Init() {
@@ -290,7 +183,7 @@ export function Sbar_Init() {
   sb_armor[2] = qc_services.Draw_PicFromWad("sb_armor3");
 
   // Draw_Init loads this as draw_disc; sbar.c draws it over the armour icon
-  sb_disc = qc_services.Draw_PicFromWad("disc");
+  sb_pics.sb_disc = qc_services.Draw_PicFromWad("disc");
 
   sb_items[0] = qc_services.Draw_PicFromWad("sb_key1");
   sb_items[1] = qc_services.Draw_PicFromWad("sb_key2");
@@ -315,16 +208,16 @@ export function Sbar_Init() {
   sb_faces[0][0] = qc_services.Draw_PicFromWad("face5");
   sb_faces[0][1] = qc_services.Draw_PicFromWad("face_p5");
 
-  sb_face_invis = qc_services.Draw_PicFromWad("face_invis");
-  sb_face_invuln = qc_services.Draw_PicFromWad("face_invul2");
-  sb_face_invis_invuln = qc_services.Draw_PicFromWad("face_inv2");
-  sb_face_quad = qc_services.Draw_PicFromWad("face_quad");
+  sb_pics.sb_face_invis = qc_services.Draw_PicFromWad("face_invis");
+  sb_pics.sb_face_invuln = qc_services.Draw_PicFromWad("face_invul2");
+  sb_pics.sb_face_invis_invuln = qc_services.Draw_PicFromWad("face_inv2");
+  sb_pics.sb_face_quad = qc_services.Draw_PicFromWad("face_quad");
 
   Cmd_AddCommand("+showscores", Sbar_ShowScores);
   Cmd_AddCommand("-showscores", Sbar_DontShowScores);
 
   sb_sbar = qc_services.Draw_PicFromWad("sbar");
-  sb_ibar = qc_services.Draw_PicFromWad("ibar");
+  sb_pics.sb_ibar = qc_services.Draw_PicFromWad("ibar");
   sb_scorebar = qc_services.Draw_PicFromWad("scorebar");
 
   //MED 01/04/97 added new hipnotic weapons
@@ -473,37 +366,6 @@ export function Sbar_DrawNum(
   Sbar_DrawNumWith(Sbar_DrawPic, x, y, num, digits, color);
 }
 
-/** Sbar_DrawNum through drawPic (the classic or the modern HUD's) */
-function Sbar_DrawNumWith(
-  drawPic: (x: number, y: number, pic: ClientPic) => void,
-  x: number,
-  y: number,
-  num: number,
-  digits: number,
-  color: number,
-) {
-  // Sbar_itoa: integer to decimal, with a leading '-' for negatives
-  const str = String(Math.trunc(num));
-  const l = str.length;
-  let ptr = 0;
-
-  if (l > digits) {
-    ptr += l - digits; // keep the rightmost digits
-  }
-  if (l < digits) {
-    x += (digits - l) * 24;
-  }
-
-  while (ptr < l) {
-    const c = str.charCodeAt(ptr);
-    const frame = (c === 45) ? STAT_MINUS : c - 48; // '-' : '0'
-
-    drawPic(x, y, sb_nums[color] ? sb_nums[color][frame] : null);
-    x += 24;
-    ptr++;
-  }
-}
-
 function Sbar_DrawInventory() {
   if (com_args_state.rogue) {
     if (cl.stats[STAT_ACTIVEWEAPON] >= RIT_LAVA_NAILGUN) {
@@ -512,7 +374,7 @@ function Sbar_DrawInventory() {
       Sbar_DrawPicAlpha(0, -24, rsb_invbar[1], scr_sbaralpha.value); //johnfitz -- scr_sbaralpha
     }
   } else {
-    Sbar_DrawPicAlpha(0, -24, sb_ibar, scr_sbaralpha.value); //johnfitz -- scr_sbaralpha
+    Sbar_DrawPicAlpha(0, -24, sb_pics.sb_ibar, scr_sbaralpha.value); //johnfitz -- scr_sbaralpha
   }
 
   // flashon is function-scope as in sbar.c; the weapons loops set it and
@@ -537,7 +399,7 @@ function Sbar_DrawInventory() {
       Sbar_DrawPic(i * 24, -16, sb_weapons[flashon][i]);
 
       if (flashon > 1) {
-        sb_updates = 0; // force update to remove flash
+        sbar_state.sb_updates = 0; // force update to remove flash
       }
     }
   }
@@ -583,7 +445,7 @@ function Sbar_DrawInventory() {
         }
 
         if (flashon > 1) {
-          sb_updates = 0; // force update to remove flash
+          sbar_state.sb_updates = 0; // force update to remove flash
         }
       }
     }
@@ -623,7 +485,7 @@ function Sbar_DrawInventory() {
       const time = cl.item_gettime[17 + i];
       if (time !== 0 && time > cl.time - 2 && flashon) {
         // flash frame
-        sb_updates = 0;
+        sbar_state.sb_updates = 0;
       } else {
         //MED 01/04/97 changed keys
         if (!com_args_state.hipnotic || (i > 1)) {
@@ -632,7 +494,7 @@ function Sbar_DrawInventory() {
       }
 
       if (time !== 0 && time > cl.time - 2) {
-        sb_updates = 0;
+        sbar_state.sb_updates = 0;
       }
     }
   }
@@ -645,13 +507,13 @@ function Sbar_DrawInventory() {
         const time = cl.item_gettime[24 + i];
         if (time !== 0 && time > cl.time - 2 && flashon) {
           // flash frame
-          sb_updates = 0;
+          sbar_state.sb_updates = 0;
         } else {
           Sbar_DrawPic(288 + i * 16, -16, hsb_items[i]);
         }
 
         if (time !== 0 && time > cl.time - 2) {
-          sb_updates = 0;
+          sbar_state.sb_updates = 0;
         }
       }
     }
@@ -664,13 +526,13 @@ function Sbar_DrawInventory() {
         const time = cl.item_gettime[29 + i];
         if (time !== 0 && time > cl.time - 2 && flashon) {
           // flash frame
-          sb_updates = 0;
+          sbar_state.sb_updates = 0;
         } else {
           Sbar_DrawPic(288 + i * 16, -16, rsb_items[i]);
         }
 
         if (time !== 0 && time > cl.time - 2) {
-          sb_updates = 0;
+          sbar_state.sb_updates = 0;
         }
       }
     }
@@ -681,13 +543,13 @@ function Sbar_DrawInventory() {
         const time = cl.item_gettime[28 + i];
         if (time !== 0 && time > cl.time - 2 && flashon) {
           // flash frame
-          sb_updates = 0;
+          sbar_state.sb_updates = 0;
         } else {
           Sbar_DrawPic(320 - 32 + i * 8, -16, sb_sigil[i]);
         }
 
         if (time !== 0 && time > cl.time - 2) {
-          sb_updates = 0;
+          sbar_state.sb_updates = 0;
         }
       }
     }
@@ -742,38 +604,6 @@ function Sbar_DrawFrags() {
 
     x += 4;
   }
-}
-
-function Sbar_SortFrags() {
-  // sort by frags
-  scoreboardlines = 0;
-  const maxclients = cl.maxclients || 16;
-
-  for (let i = 0; i < maxclients; i++) {
-    if (
-      cl.scores && cl.scores[i] && cl.scores[i].name &&
-      cl.scores[i].name.length > 0
-    ) {
-      fragsort[scoreboardlines] = i;
-      scoreboardlines++;
-    }
-  }
-
-  // bubble sort by frags (descending)
-  for (let i = 0; i < scoreboardlines; i++) {
-    for (let j = 0; j < scoreboardlines - 1 - i; j++) {
-      // scoreboardlines is 0 unless the loop above found cl.scores
-      if (cl.scores![fragsort[j]].frags < cl.scores![fragsort[j + 1]].frags) {
-        const k = fragsort[j];
-        fragsort[j] = fragsort[j + 1];
-        fragsort[j + 1] = k;
-      }
-    }
-  }
-}
-
-function Sbar_ColorForMap(m: number) {
-  return m < 128 ? m + 8 : m + 8;
 }
 
 // Sbar_DrawScrollString -- johnfitz
@@ -978,492 +808,6 @@ function Sbar_DrawFace() {
   Sbar_DrawPic(112, 0, Sbar_FacePic());
 }
 
-/** Ironwail Sbar_FacePic: the face for the current items and health */
-function Sbar_FacePic() {
-  if (
-    (cl.items & (IT_INVISIBILITY | IT_INVULNERABILITY)) ===
-      (IT_INVISIBILITY | IT_INVULNERABILITY)
-  ) {
-    return sb_face_invis_invuln;
-  }
-  if (cl.items & IT_QUAD) return sb_face_quad;
-  if (cl.items & IT_INVISIBILITY) return sb_face_invis;
-  if (cl.items & IT_INVULNERABILITY) return sb_face_invuln;
-
-  const health = cl.stats[STAT_HEALTH];
-  let f = health >= 100 ? 4 : Math.floor(health / 20);
-  if (f < 0) f = 0;
-  if (f > 4) f = 4;
-
-  // pain animation
-  let anim = 0;
-  if (cl.time <= cl.faceanimtime) {
-    anim = 1;
-    sb_updates = 0; // make sure the anim gets drawn over
-  }
-  return sb_faces[f][anim];
-}
-
-/** Ironwail Sbar_ArmorPic: the armour icon, the disc when invulnerable */
-function Sbar_ArmorPic() {
-  if ((cl.items & IT_INVULNERABILITY) !== 0) return sb_disc;
-  if (com_args_state.rogue) {
-    if ((cl.items & RIT_ARMOR3) !== 0) return sb_armor[2];
-    if ((cl.items & RIT_ARMOR2) !== 0) return sb_armor[1];
-    if ((cl.items & RIT_ARMOR1) !== 0) return sb_armor[0];
-  } else {
-    if ((cl.items & IT_ARMOR3) !== 0) return sb_armor[2];
-    if ((cl.items & IT_ARMOR2) !== 0) return sb_armor[1];
-    if ((cl.items & IT_ARMOR1) !== 0) return sb_armor[0];
-  }
-  return null;
-}
-
-/** Ironwail Sbar_AmmoPic: the icon of the current ammo type */
-function Sbar_AmmoPic() {
-  if (com_args_state.rogue) {
-    if ((cl.items & RIT_SHELLS) !== 0) return sb_ammo[0];
-    if ((cl.items & RIT_NAILS) !== 0) return sb_ammo[1];
-    if ((cl.items & RIT_ROCKETS) !== 0) return sb_ammo[2];
-    if ((cl.items & RIT_CELLS) !== 0) return sb_ammo[3];
-    if ((cl.items & RIT_LAVA_NAILS) !== 0) return rsb_ammo[0];
-    if ((cl.items & RIT_PLASMA_AMMO) !== 0) return rsb_ammo[1];
-    if ((cl.items & RIT_MULTI_ROCKETS) !== 0) return rsb_ammo[2];
-  } else {
-    if ((cl.items & IT_SHELLS) !== 0) return sb_ammo[0];
-    if ((cl.items & IT_NAILS) !== 0) return sb_ammo[1];
-    if ((cl.items & IT_ROCKETS) !== 0) return sb_ammo[2];
-    if ((cl.items & IT_CELLS) !== 0) return sb_ammo[3];
-  }
-  return null;
-}
-
-/** Ironwail Sbar_InventoryBarPic */
-function Sbar_InventoryBarPic() {
-  if (com_args_state.rogue) {
-    return rsb_invbar[cl.stats[STAT_ACTIVEWEAPON] < RIT_LAVA_NAILGUN ? 1 : 0];
-  }
-  return sb_ibar;
-}
-
-// Ironwail's modern HUD (hudstyle 1 and 2), from Ironwail Quake/sbar.c:
-// Sbar_Draw's modern branch, Sbar_DrawInventory2, Sbar_DrawFrags2 and
-// Sbar_DrawSigils. It is laid out on the whole screen (CANVAS_SBAR2), so the
-// Sbar2_ helpers take canvas coordinates, with Ironwail's +24 on pics and
-// characters (its Sbar_DrawPic). The scoreboard and the sigils stay on the
-// classic status bar canvas.
-const SBAR2_MARGIN_X = 16;
-const SBAR2_MARGIN_Y = 10;
-
-/**
- * Ironwail CANVAS_SBAR2: CLAMP (1, scr_sbarscale, min (w / 400, h / 225)),
- * in physical pixels per canvas pixel. Deviation: scr_sbarscale 0 (Icaro's
- * automatic default) takes the UI scale, autoScale.
- */
-export function Sbar2_CanvasScale(
-  sbarscale: number,
-  width: number,
-  height: number,
-  autoScale: number,
-) {
-  const max = Math.min(width / 400, height / 225);
-  const s = sbarscale > 0 ? sbarscale : autoScale;
-  if (s < 1) return 1;
-  return s > max ? max : s;
-}
-
-function Sbar2_SetCanvas() {
-  const dpr = VID_GetPixelRatio();
-  Draw_SetCanvasScale(
-    Sbar2_CanvasScale(
-      scr_sbarscale.value,
-      Math.floor(vid.width * dpr),
-      Math.floor(vid.height * dpr),
-      Draw_GetCanvasScale(0),
-    ),
-  );
-}
-
-function Sbar2_DrawPic(x: number, y: number, pic: ClientPic) {
-  if (pic == null) return;
-  qc_services.Draw_Pic(x, y + 24, pic);
-}
-
-function Sbar2_DrawCharacter(x: number, y: number, num: number) {
-  qc_services.Draw_Character(x, y + 24, num);
-}
-
-function Sbar2_DrawString(x: number, y: number, str: string) {
-  for (let i = 0; i < str.length; i++) {
-    Sbar2_DrawCharacter(x + i * 8, y, str.charCodeAt(i));
-  }
-}
-
-/** Ironwail Sbar_DrawSmallNum: "%3i" of CLAMP (0, num, 999), small digits */
-function Sbar2_DrawSmallNum(x: number, y: number, num: number) {
-  const n = num > 0 ? (num < 999 ? Math.trunc(num) : 999) : 0;
-  if (n >= 100) Sbar2_DrawCharacter(x, y, 18 + Math.trunc(n / 100));
-  if (n >= 10) Sbar2_DrawCharacter(x + 8, y, 18 + Math.trunc(n / 10) % 10);
-  Sbar2_DrawCharacter(x + 16, y, 18 + n % 10);
-}
-
-/**
- * Ironwail Draw_SubPic: the part of pic at (s, t), sw by th in texture
- * coordinates, drawn into w by h at (x, y), with alpha.
- */
-function Sbar2_DrawSubPic(
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  pic: ClientPic,
-  s: number,
-  t: number,
-  sw: number,
-  th: number,
-  alpha: number,
-) {
-  if (pic == null || pic.canvas == null) return;
-  const canvas = Draw_GetOverlayCanvas();
-  if (canvas === null) return;
-  // Draw_Init took this canvas's 2D context, so getContext returns it
-  const ctx = canvas.getContext("2d")!;
-  const oldAlpha = ctx.globalAlpha;
-  ctx.globalAlpha = alpha > 0 ? (alpha < 1 ? alpha : 1) : 0;
-  ctx.drawImage(
-    pic.canvas,
-    s * pic.width,
-    t * pic.height,
-    sw * pic.width,
-    th * pic.height,
-    x,
-    y,
-    w,
-    h,
-  );
-  ctx.globalAlpha = oldAlpha;
-}
-
-/** Ironwail's weapon flash frame: 0 owned, 1 active, 2-6 just picked up */
-function Sbar2_FlashFrame(time: number, active: boolean) {
-  const flashon = Math.floor((cl.time - time) * 10);
-  if (flashon >= 10) return active ? 1 : 0;
-  return (flashon % 5) + 2;
-}
-
-/** Ironwail Sbar_DrawInventory2 */
-function Sbar2_DrawInventory(style: number) {
-  const right = _vid.width;
-  const bottom = _vid.height;
-  const full = scr_viewsize.value < 110;
-
-  // weapons
-  if (full) {
-    const ROW_HEIGHT = 16;
-    const x = right + 1;
-    let y = Math.floor((bottom - 148) * 0.5 + ROW_HEIGHT * 7 * 0.5 + 0.5);
-    if (com_args_state.hipnotic) y += 12; // move down a bit to accomodate the extra weapons
-
-    for (let i = 0; i < 7; i++) {
-      if ((cl.items & (IT_SHOTGUN << i)) === 0) continue;
-      let active = cl.stats[STAT_ACTIVEWEAPON] === (IT_SHOTGUN << i);
-      const flashon = Sbar2_FlashFrame(cl.item_gettime[i], active);
-      let pic;
-      if (
-        com_args_state.rogue && i >= 2 &&
-        cl.stats[STAT_ACTIVEWEAPON] === (RIT_LAVA_NAILGUN << (i - 2))
-      ) {
-        pic = rsb_weapons[i - 2]; // powered up weapon
-        active = true;
-      } else {
-        pic = sb_weapons[flashon][i];
-      }
-      Sbar2_DrawPic(x - (active ? 24 : 18), y - ROW_HEIGHT * i, pic);
-      if (flashon > 1) sb_updates = 0; // force update to remove flash
-    }
-
-    if (com_args_state.hipnotic) {
-      let grenadeflashing = false;
-      for (let i = 0; i < 4; i++) {
-        if ((cl.items & (1 << hipweapons[i])) === 0) continue;
-        const active = cl.stats[STAT_ACTIVEWEAPON] === (1 << hipweapons[i]);
-        const flashon = Sbar2_FlashFrame(
-          cl.item_gettime[hipweapons[i]],
-          active,
-        );
-        const wx = x - (active ? 24 : 18);
-        if (i === 2) {
-          // check grenade launcher
-          if ((cl.items & HIT_PROXIMITY_GUN) !== 0 && flashon !== 0) {
-            grenadeflashing = true;
-            Sbar2_DrawPic(wx, y - ROW_HEIGHT * 4, hsb_weapons[flashon][2]);
-          }
-        } else if (i === 3) {
-          if ((cl.items & (IT_SHOTGUN << 4)) !== 0) {
-            if (!grenadeflashing) {
-              Sbar2_DrawPic(
-                wx,
-                y - ROW_HEIGHT * 4,
-                hsb_weapons[flashon !== 0 ? flashon : 0][3],
-              );
-            }
-          } else {
-            Sbar2_DrawPic(wx, y - ROW_HEIGHT * 4, hsb_weapons[flashon][4]);
-          }
-        } else {
-          Sbar2_DrawPic(wx, y - ROW_HEIGHT * (i + 7), hsb_weapons[flashon][i]);
-        }
-        if (flashon > 1) sb_updates = 0; // force update to remove flash
-      }
-    }
-  }
-
-  // ammo counts
-  if (full) {
-    const pic = Sbar_InventoryBarPic();
-    if (style === HUD_MODERN_SIDEAMMO) {
-      // right side, 2x2
-      const ITEM_WIDTH = 52;
-      const x = right - SBAR2_MARGIN_X - ITEM_WIDTH * 2;
-      const y = bottom - SBAR2_MARGIN_Y - 60;
-      for (let i = 0; i < 2; i++) {
-        Sbar2_DrawSubPic(
-          x,
-          y + 24 - 10 * i,
-          ITEM_WIDTH * 2,
-          10,
-          pic,
-          i * (2 * 48 / 320),
-          0,
-          2 * 48 / 320,
-          10 / 24,
-          scr_sbaralpha.value,
-        );
-      }
-      for (let i = 0; i < 4; i++) {
-        Sbar2_DrawSmallNum(
-          x + 11 + ITEM_WIDTH * (i & 1),
-          y - 10 * (i >> 1),
-          cl.stats[STAT_SHELLS + i],
-        );
-      }
-    } else {
-      // bottom center, 4x1
-      const x = Math.floor(right * 0.5 + 0.5) - 96;
-      const y = bottom - 9;
-      Sbar2_DrawSubPic(
-        x,
-        y,
-        192,
-        10,
-        pic,
-        0,
-        0,
-        192 / 320,
-        10 / 24,
-        scr_sbaralpha.value,
-      );
-      for (let i = 0; i < 4; i++) {
-        Sbar2_DrawSmallNum(x + 10 + 48 * i, y - 24, cl.stats[STAT_SHELLS + i]);
-      }
-    }
-  }
-
-  // items
-  let x;
-  let y;
-  if (full && style === HUD_MODERN_SIDEAMMO) {
-    x = right - SBAR2_MARGIN_X - 16;
-    y = bottom - SBAR2_MARGIN_Y - 68 - 20;
-  } else {
-    x = right - SBAR2_MARGIN_X - 20;
-    y = bottom - SBAR2_MARGIN_Y - 68;
-  }
-
-  // hipnotic keys
-  if (com_args_state.hipnotic) {
-    for (let i = 0; i < 2; i++) {
-      if ((cl.items & (IT_KEY1 << i)) !== 0 && sb_items[i] !== null) {
-        Sbar2_DrawPic(x, y + 6, sb_items[i]);
-        y -= sb_items[i]!.height; // checked !== null above
-      }
-    }
-  }
-
-  for (let i = 0; i < 6; i++) {
-    if (i === 2) {
-      if (!full) break; // just the keys in the mini HUD
-      x = SBAR2_MARGIN_X + 4;
-      y = bottom - SBAR2_MARGIN_Y - 66;
-      if (
-        (cl.items & IT_INVULNERABILITY) !== 0 || cl.stats[STAT_ARMOR] > 0
-      ) {
-        y -= 24; // armor row is visible, move starting position above it
-      }
-    }
-    if ((cl.items & (1 << (17 + i))) !== 0) {
-      const time = cl.item_gettime[17 + i];
-      //MED 01/04/97 changed keys
-      if (!com_args_state.hipnotic || i > 1) {
-        Sbar2_DrawPic(x, y, sb_items[i]);
-        y -= 16;
-      }
-      if (time !== 0 && time > cl.time - 2) sb_updates = 0;
-    }
-  }
-
-  if (full) {
-    if (com_args_state.hipnotic) {
-      for (let i = 0; i < 2; i++) {
-        if ((cl.items & (1 << (24 + i))) !== 0) {
-          const time = cl.item_gettime[24 + i];
-          Sbar2_DrawPic(x, y, hsb_items[i]);
-          y -= 16;
-          if (time !== 0 && time > cl.time - 2) sb_updates = 0;
-        }
-      }
-    }
-    if (com_args_state.rogue) {
-      for (let i = 0; i < 2; i++) {
-        if ((cl.items & (1 << (29 + i))) !== 0) {
-          const time = cl.item_gettime[29 + i];
-          Sbar2_DrawPic(x, y, rsb_items[i]);
-          y -= 16;
-          if (time !== 0 && time > cl.time - 2) sb_updates = 0;
-        }
-      }
-    }
-  }
-}
-
-/** Ironwail Sbar_DrawFrags2: the frag list down the left side */
-function Sbar2_DrawFrags() {
-  if (cl.scores == null) return;
-  Sbar_SortFrags();
-
-  const x = 0;
-  let y = Math.floor(_vid.height * 0.25);
-  y -= (scoreboardlines >> 2) << 3;
-  if (y < 40) y = 40;
-
-  for (let i = 0; i < scoreboardlines; i++, y += 8) {
-    const s = cl.scores[fragsort[i]];
-    if (s == null || s.name == null || s.name.length === 0) continue;
-
-    qc_services.Draw_Fill(
-      x + 6,
-      y + 1,
-      28,
-      4,
-      Sbar_ColorForMap(s.colors & 0xf0),
-    );
-    qc_services.Draw_Fill(
-      x + 6,
-      y + 5,
-      28,
-      3,
-      Sbar_ColorForMap((s.colors & 15) << 4),
-    );
-
-    // "%3i"
-    const f = Math.trunc(s.frags);
-    const neg = f < 0;
-    const a = neg ? -f : f;
-    for (let d = 0, v = a; d < 3; d++) {
-      const cx = x + 24 - d * 8;
-      if (d === 0 || v > 0) {
-        Sbar2_DrawCharacter(cx, y - 24, 48 + v % 10);
-        v = Math.trunc(v / 10);
-      } else if (neg) {
-        Sbar2_DrawCharacter(cx, y - 24, 45); // '-'
-        break;
-      }
-    }
-
-    // brackets
-    if (fragsort[i] === cl.viewentity - 1) {
-      Sbar2_DrawCharacter(x + 2, y - 24, 16);
-      Sbar2_DrawCharacter(x + 28, y - 24, 17);
-    }
-
-    // name
-    if (scr_viewsize.value < 110) Sbar2_DrawString(x + 40, y - 24, s.name);
-  }
-}
-
-/**
- * Ironwail Sbar_DrawSigils: the runes flash in for three seconds after one is
- * picked up, and show with the scoreboard. Deviation: Icaro's client has no
- * cl.spawntime, so a level start doesn't show them as Ironwail's does.
- */
-function Sbar_DrawSigils(style: number) {
-  if (com_args_state.rogue || (cl.items & (15 << 28)) === 0) return;
-  if (cl.stats[STAT_HEALTH] <= 0) return;
-
-  let t = 0;
-  for (let i = 0; i < 4; i++) {
-    if ((cl.items & (1 << (28 + i))) !== 0) {
-      const gettime = cl.item_gettime[28 + i];
-      if (gettime > t) t = gettime;
-    }
-  }
-  if (!sb_showscores && (cl.time - t > 3 || scr_viewsize.value >= 120)) {
-    return;
-  }
-
-  const x = 160 - 32 / 2;
-  let y;
-  if (sb_showscores) y = -20;
-  else if (style === HUD_MODERN_CENTERAMMO) y = -8;
-  else y = -4;
-  Sbar2_DrawSubPic(
-    x + ((_vid.width - 320) >> 1),
-    y + _vid.height - SBAR_HEIGHT,
-    32,
-    16,
-    sb_ibar,
-    1 - 32 / 320,
-    8 / 24,
-    32 / 320,
-    16 / 24,
-    1,
-  );
-
-  for (let i = 0; i < 4; i++) {
-    if ((cl.items & (1 << (28 + i))) === 0) continue;
-    let a = cl.time - cl.item_gettime[28 + i];
-    if (a < 0) a = 0;
-    if (a >= 1) {
-      a = 1;
-    } else {
-      a = 1 - Math.floor(Math.abs((a * 5) % 2 - 1) * 3 + 0.5) / 3;
-    }
-    Sbar2_DrawPicAlpha(x + i * 8, y, sb_sigil[i], a);
-  }
-}
-
-/** Sbar_DrawPicAlpha on the classic canvas, centred whatever the game type */
-function Sbar2_DrawPicAlpha(
-  x: number,
-  y: number,
-  pic: ClientPic,
-  alpha: number,
-) {
-  if (pic == null) return;
-  const canvas = Draw_GetOverlayCanvas();
-  if (canvas === null) return;
-  // Draw_Init took this canvas's 2D context, so getContext returns it
-  const ctx = canvas.getContext("2d")!;
-  const oldAlpha = ctx.globalAlpha;
-  ctx.globalAlpha = alpha > 0 ? alpha : 0;
-  qc_services.Draw_Pic(
-    x + ((_vid.width - 320) >> 1),
-    y + _vid.height - SBAR_HEIGHT,
-    pic,
-  );
-  ctx.globalAlpha = oldAlpha;
-}
-
 // Icaro: the screen area the HUD covers, for the touch controls to keep clear
 // of (no reference). The rectangles are in CSS pixels from the top left of the
 // game canvas, so a caller needn't know which canvas scale each style uses.
@@ -1509,7 +853,7 @@ export function Sbar_GetFootprint() {
   const style = SCR_HudStyle();
   const modern = style === HUD_MODERN_CENTERAMMO ||
     style === HUD_MODERN_SIDEAMMO;
-  const scores = sb_showscores || cl.stats[STAT_HEALTH] <= 0;
+  const scores = sbar_state.sb_showscores || cl.stats[STAT_HEALTH] <= 0;
 
   if (
     cl.intermission || scr_viewsize.value >= 120 ||
@@ -1523,7 +867,9 @@ export function Sbar_GetFootprint() {
     const scale = Draw_GetCanvasScale(scr_sbarscale.value);
     const w = Math.ceil(physW / scale);
     const h = Math.ceil(physH / scale);
-    const lines = modern || sb_showscores ? SBAR_HEIGHT : sbar_state.sb_lines;
+    const lines = modern || sbar_state.sb_showscores ?
+      SBAR_HEIGHT :
+      sbar_state.sb_lines;
     const x = cl.gametype === GAME_DEATHMATCH ? 0 : (w - 320) >> 1;
     n = Sbar_FootprintRect(n, scale / dpr, x, h - lines, 320, lines);
   } else {
@@ -1570,67 +916,20 @@ function Sbar_FootprintEnd(n: number) {
   return sbar_footprint;
 }
 
-/** Ironwail Sbar_Draw, modern branch: hudstyle 1 and 2 */
-function Sbar2_Draw(style: number) {
-  if (sb_showscores || cl.stats[STAT_HEALTH] <= 0) {
-    Sbar_DrawPicAlpha(0, 0, sb_scorebar, scr_sbaralpha.value); //johnfitz -- scr_sbaralpha
-    Sbar_DrawScoreboard();
-    sb_updates = 0;
-  } else if (scr_viewsize.value < 120) {
-    Sbar2_SetCanvas();
-
-    const invuln = (cl.items & IT_INVULNERABILITY) !== 0;
-    const armor = invuln ? 666 : cl.stats[STAT_ARMOR];
-    const health = cl.stats[STAT_HEALTH];
-
-    let x = SBAR2_MARGIN_X;
-    const y = _vid.height - SBAR2_MARGIN_Y - 48;
-    Sbar2_DrawPic(x, y, Sbar_FacePic());
-    Sbar_DrawNumWith(Sbar2_DrawPic, x + 32, y, health, 3, health <= 25 ? 1 : 0);
-
-    if (armor > 0) {
-      Sbar_DrawNumWith(
-        Sbar2_DrawPic,
-        x + 32,
-        y - 24,
-        armor,
-        3,
-        invuln || armor <= 25 ? 1 : 0,
-      );
-      Sbar2_DrawPic(x, y - 24, Sbar_ArmorPic());
-    }
-
-    x = _vid.width - SBAR2_MARGIN_X - 24;
-    const pic = Sbar_AmmoPic();
-    if (pic !== null) {
-      Sbar2_DrawPic(x, y, pic);
-      x -= 32;
-    }
-    const ammo = cl.stats[STAT_AMMO];
-    Sbar_DrawNumWith(Sbar2_DrawPic, x - 48, y, ammo, 3, ammo <= 10 ? 1 : 0);
-
-    Sbar2_DrawInventory(style);
-    if (cl.maxclients !== 1) Sbar2_DrawFrags();
-    Draw_SetCanvasScale(scr_sbarscale.value); // back to CANVAS_SBAR
-  }
-
-  Sbar_DrawSigils(style);
-}
-
 export function Sbar_Draw() {
   // Force redraw every frame — canvas overlay is cleared each frame
-  sb_updates = 0;
+  sbar_state.sb_updates = 0;
 
   // Ironwail: a client program's CSQC_DrawHud replaces all of this, drawn on
   // this canvas; at a cutscene too, being before the intermission test
   if (CL_CanDrawCSQCHud()) {
     const hasScores = CL_DrawCSQCHud(
-      sb_showscores,
+      sbar_state.sb_showscores,
       key_state.key_dest === key_menu,
     );
     if (
       hasScores === false && cl.gametype === GAME_DEATHMATCH &&
-      (sb_showscores || cl.stats[STAT_HEALTH] <= 0)
+      (sbar_state.sb_showscores || cl.stats[STAT_HEALTH] <= 0)
     ) {
       Sbar_DeathmatchOverlay();
     }
@@ -1647,7 +946,14 @@ export function Sbar_Draw() {
   // Ironwail: hudstyle 1 and 2 draw the modern HUD instead of the bar
   const style = SCR_HudStyle();
   if (style === HUD_MODERN_CENTERAMMO || style === HUD_MODERN_SIDEAMMO) {
-    Sbar2_Draw(style);
+    if (sbar_state.sb_showscores || cl.stats[STAT_HEALTH] <= 0) {
+      Sbar_DrawPicAlpha(0, 0, sb_scorebar, scr_sbaralpha.value); //johnfitz -- scr_sbaralpha
+      Sbar_DrawScoreboard();
+      sbar_state.sb_updates = 0;
+    } else if (scr_viewsize.value < 120) {
+      Sbar2_Draw(style);
+    }
+    Sbar_DrawSigils(style);
     if (cl.gametype === GAME_DEATHMATCH) Sbar_DrawPing();
     return;
   }
@@ -1659,10 +965,10 @@ export function Sbar_Draw() {
     }
   }
 
-  if (sb_showscores || cl.stats[STAT_HEALTH] <= 0) {
+  if (sbar_state.sb_showscores || cl.stats[STAT_HEALTH] <= 0) {
     Sbar_DrawPicAlpha(0, 0, sb_scorebar, scr_sbaralpha.value); //johnfitz -- scr_sbaralpha
     Sbar_DrawScoreboard();
-    sb_updates = 0;
+    sbar_state.sb_updates = 0;
   } else if (sbar_state.sb_lines > 0) {
     Sbar_DrawPicAlpha(0, 0, sb_sbar, scr_sbaralpha.value); //johnfitz -- scr_sbaralpha
 
@@ -1680,7 +986,7 @@ export function Sbar_Draw() {
     // armor
     if ((cl.items & IT_INVULNERABILITY) !== 0) {
       Sbar_DrawNum(24, 0, 666, 3, 1);
-      Sbar_DrawPic(0, 0, sb_disc);
+      Sbar_DrawPic(0, 0, sb_pics.sb_disc);
     } else {
       Sbar_DrawNum(
         24,
@@ -1928,7 +1234,7 @@ export function Sbar_IntermissionOverlay() {
   if (CL_CanDrawCSQCScores()) {
     Draw_SetCanvasScale(scr_sbarscale.value);
     try {
-      CL_DrawCSQCIntermission(sb_showscores);
+      CL_DrawCSQCIntermission(sbar_state.sb_showscores);
     } finally {
       Draw_SetCanvasScale(0);
     }

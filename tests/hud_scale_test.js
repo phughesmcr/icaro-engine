@@ -8,7 +8,7 @@ globalThis.window = { devicePixelRatio: 1 }; // gl_draw.ts sizes the virtual scr
 
 const draw = await import("../src/core/gl_draw.ts");
 const scr = await import("../src/core/client/gl_screen.ts");
-const sbar = await import("../src/games/quake/sbar.ts");
+const sbar_common = await import("../src/games/quake/sbar_common.ts");
 const hud = await import("../src/games/quake/gl_screen_hud.ts");
 const { cl } = await import("../src/core/client/client.ts");
 const { r_refdef } = await import("../src/core/render.ts");
@@ -87,10 +87,10 @@ Deno.test("SCR_CalcRefdef leaves room for the scaled status bar", () => {
   });
   const restoreRefdef = TC_Set(r_refdef, { vrectScale: 1 });
 
-  const saved = sbar.scr_sbarscale.value;
-  const savedAlpha = sbar.scr_sbaralpha.value;
+  const saved = sbar_common.scr_sbarscale.value;
+  const savedAlpha = sbar_common.scr_sbaralpha.value;
   try {
-    sbar.scr_sbaralpha.value = 1; // an opaque bar takes lines from the view
+    sbar_common.scr_sbaralpha.value = 1; // an opaque bar takes lines from the view
     // viewsize 100: a 48-line status bar, in 2x UI units
     for (
       const [value, height] of [[0, 240 - 48], [1, 240 - 24], [1.5, 240 - 36], [
@@ -98,7 +98,7 @@ Deno.test("SCR_CalcRefdef leaves room for the scaled status bar", () => {
         240 - 48,
       ], [4, 240 - 48]]
     ) {
-      sbar.scr_sbarscale.value = value;
+      sbar_common.scr_sbarscale.value = value;
       scr.SCR_CalcRefdef();
       assertEqual(
         r_refdef.vrect.height,
@@ -108,18 +108,18 @@ Deno.test("SCR_CalcRefdef leaves room for the scaled status bar", () => {
     }
 
     // A translucent status bar or the intermission takes no lines at any scale
-    sbar.scr_sbarscale.value = 1;
-    sbar.scr_sbaralpha.value = 0.5;
+    sbar_common.scr_sbarscale.value = 1;
+    sbar_common.scr_sbaralpha.value = 0.5;
     scr.SCR_CalcRefdef();
     assertEqual(r_refdef.vrect.height, 240, "translucent status bar");
-    sbar.scr_sbaralpha.value = 1;
+    sbar_common.scr_sbaralpha.value = 1;
 
     cl.intermission = 1;
     scr.SCR_CalcRefdef();
     assertEqual(r_refdef.vrect.height, 240, "intermission");
   } finally {
-    sbar.scr_sbarscale.value = saved;
-    sbar.scr_sbaralpha.value = savedAlpha;
+    sbar_common.scr_sbarscale.value = saved;
+    sbar_common.scr_sbaralpha.value = savedAlpha;
     restoreRefdef();
     restoreCl();
   }
@@ -129,18 +129,18 @@ Deno.test("SCR_CalcRefdef leaves room for the scaled status bar", () => {
 // 320 * scr_sbarscale physical pixels of 640 wide.
 Deno.test("Sbar_Draw tiles beside a status bar narrower than the screen", () => {
   const restoreCl = TC_Set(cl, { intermission: 0, gametype: 0 });
-  const savedScale = sbar.scr_sbarscale.value;
-  const savedAlpha = sbar.scr_sbaralpha.value;
-  const savedStyle = sbar.scr_hudstyle.value;
+  const savedScale = sbar_common.scr_sbarscale.value;
+  const savedAlpha = sbar_common.scr_sbaralpha.value;
+  const savedStyle = sbar_common.scr_hudstyle.value;
   const strips = (size = 100) => {
     const lines = hud.SCR_HudLines(size, 2);
     const n = hud.SCR_SbarStrips();
     return `${lines}:${Array.from(hud.sbar_strips.subarray(0, n * 2))}`;
   };
   try {
-    sbar.scr_hudstyle.value = 0;
-    sbar.scr_sbaralpha.value = 1;
-    sbar.scr_sbarscale.value = 1; // 160 of 320 virtual pixels
+    sbar_common.scr_hudstyle.value = 0;
+    sbar_common.scr_sbaralpha.value = 1;
+    sbar_common.scr_sbarscale.value = 1; // 160 of 320 virtual pixels
     assertEqual(strips(100), "24:0,80,240,80", "viewsize 100");
     assertEqual(strips(110), "12:0,80,240,80", "viewsize 110");
     assertEqual(strips(120), "0:", "viewsize 120");
@@ -153,22 +153,22 @@ Deno.test("Sbar_Draw tiles beside a status bar narrower than the screen", () => 
     assertEqual(strips(), "24:", "intermission");
     cl.intermission = 0;
 
-    sbar.scr_sbarscale.value = 0; // the bar is as wide as the screen
+    sbar_common.scr_sbarscale.value = 0; // the bar is as wide as the screen
     assertEqual(strips(), "48:", "full-width bar");
-    sbar.scr_sbarscale.value = 1;
+    sbar_common.scr_sbarscale.value = 1;
 
     // the view is under the bar
     for (const alpha of [0.75, 0]) {
-      sbar.scr_sbaralpha.value = alpha;
+      sbar_common.scr_sbaralpha.value = alpha;
       assertEqual(strips(), "0:", "scr_sbaralpha " + alpha);
     }
-    sbar.scr_sbaralpha.value = 1;
-    sbar.scr_hudstyle.value = 1;
+    sbar_common.scr_sbaralpha.value = 1;
+    sbar_common.scr_hudstyle.value = 1;
     assertEqual(strips(), "0:", "modern HUD");
   } finally {
-    sbar.scr_sbarscale.value = savedScale;
-    sbar.scr_sbaralpha.value = savedAlpha;
-    sbar.scr_hudstyle.value = savedStyle;
+    sbar_common.scr_sbarscale.value = savedScale;
+    sbar_common.scr_sbaralpha.value = savedAlpha;
+    sbar_common.scr_hudstyle.value = savedStyle;
     restoreCl();
   }
 });
