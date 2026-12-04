@@ -638,7 +638,7 @@ Deno.test("a pad without a vibration actuator is left alone", () => {
     withPadAndSound((ctx, frame) => {
       ctx.amplitude = 0.5;
       useStick();
-      for (let i = 0; i < 5; i++) frame();
+      for (let i = 0; i < 5; i++) frame(); // reading a missing actuator throws
     });
   } finally {
     pad_rumble.vibrationActuator = actuator;

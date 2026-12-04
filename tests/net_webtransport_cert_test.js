@@ -2,7 +2,7 @@
 // net_webtransport.ts) and verification that url_config.ts never accepts cert
 // hashes from untrusted URL parameters.
 
-import { assert, assertJson } from "./assert.js";
+import { assert, assertJson, assertThrows } from "./assert.js";
 import {
   WT_GetTrustedCertHashes,
   WT_ParseCertHash,
@@ -16,16 +16,6 @@ import {
   WT_Shutdown,
 } from "../src/platform/browser/net_webtransport.ts";
 import { URLCfg_Parse } from "../src/platform/browser/url_config.ts";
-
-function assertThrows(fn, msg) {
-  let threw = false;
-  try {
-    fn();
-  } catch {
-    threw = true;
-  }
-  if (!threw) throw new Error(`Expected throw: ${msg}`);
-}
 
 const SAMPLE_BYTES = new Uint8Array(32);
 for (let i = 0; i < 32; i++) SAMPLE_BYTES[i] = (i * 7 + 3) & 0xff;
@@ -84,41 +74,50 @@ Deno.test("WT cert hashes: rejects invalid algorithms, lengths, and formats atom
 
     assertThrows(
       () => WT_ParseCertHash({ algorithm: "sha-1", value: SAMPLE_BYTES }),
+      /Unsupported .* algorithm: sha-1/,
       "sha-1 rejected",
     );
     assertThrows(
       () => WT_ParseCertHash({ algorithm: "md5", value: SAMPLE_BYTES }),
+      /Unsupported .* algorithm: md5/,
       "md5 rejected",
     );
     assertThrows(
       () =>
         WT_ParseCertHash({ algorithm: "sha-256", value: new Uint8Array(16) }),
+      /must be 32 bytes/,
       "short Uint8Array rejected",
     );
     assertThrows(
       () =>
         WT_ParseCertHash({ algorithm: "sha-256", value: new Uint8Array(33) }),
+      /must be 32 bytes/,
       "long Uint8Array rejected",
     );
     assertThrows(
       () => WT_ParseCertHash("not-a-valid-hash"),
+      /expected 32-byte hex or base64/,
       "garbage string rejected",
     );
     assertThrows(
       () => WT_ParseCertHash("zz".repeat(32)),
+      /expected 32-byte hex or base64/,
       "non-hex 64 chars rejected",
     );
     assertThrows(
       () => WT_SetTrustedCertHashes("not-an-array"),
+      /expected an array or null/,
       "non-array rejected",
     );
     assertThrows(
       () => WT_SetTrustedCertHashes(new Array(17).fill(SAMPLE_HEX)),
+      /at most 16 hashes/,
       "too many hashes rejected",
     );
     // Atomic failure: one bad entry leaves previous valid set intact
     assertThrows(
       () => WT_SetTrustedCertHashes([SAMPLE_HEX, "bad"]),
+      /expected 32-byte hex or base64/,
       "mixed valid/invalid rejected",
     );
 

@@ -558,7 +558,10 @@ for (const where of ["CSQC_Init", "CSQC_DrawHud", "CSQC_Shutdown"]) {
         thrown = e;
       }
     });
-    assert(thrown !== null, "no error");
+    assert(
+      /Program error/.test(String(thrown)),
+      "not a program error: " + thrown,
+    );
     assert(cl_qcvm.progs === null && CL_HasCSQCHud() === false, "loaded");
     assert(Cmd_FindCommand("csqctest_error") === null, "command left");
     assert(qcvm === sv_qcvm && sv_qcvm.pr_depth === 0, "VM state left");

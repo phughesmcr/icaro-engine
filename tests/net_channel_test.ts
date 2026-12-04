@@ -22,6 +22,7 @@ import {
   WT_PACKET_MAGIC,
   WT_PROTOCOL_VERSION,
 } from "../src/platform/net_framing.ts";
+import { assertThrows } from "./assert.js";
 
 function assert(cond: unknown, msg: string): void {
   if (!cond) throw new Error(msg);
@@ -260,17 +261,16 @@ Deno.test("NetChannel_Sequencer enforces maxPendingMessages cap and wraps plain 
 });
 
 Deno.test("NET_RegisterPort rejects a hook net_port doesn't have", () => {
-  let threw = false;
-  try {
-    NET_RegisterPort(
-      { noSuchHook: () => {} } as unknown as Parameters<
-        typeof NET_RegisterPort
-      >[0],
-    );
-  } catch {
-    threw = true;
-  }
-  assert(threw, "unknown hook throws");
+  assertThrows(
+    () =>
+      NET_RegisterPort(
+        { noSuchHook: () => {} } as unknown as Parameters<
+          typeof NET_RegisterPort
+        >[0],
+      ),
+    /unknown hook noSuchHook/,
+    "unknown hook throws",
+  );
 });
 
 Deno.test("NetChannel_Sequencer.nextPacket reuses its result object", () => {

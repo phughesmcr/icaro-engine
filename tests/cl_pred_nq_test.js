@@ -5,7 +5,7 @@
 // NetQuake-physics mode over the same synthetic map, frame by frame, and
 // require the same origin and velocity.
 
-import { assertEqual, assertNear } from "./assert.js";
+import { assert, assertEqual, assertNear } from "./assert.js";
 import { CONTENTS_EMPTY, CONTENTS_SOLID } from "../src/core/bspfile.ts";
 import {
   MSG_BeginReading,
@@ -403,7 +403,7 @@ Deno.test("NQ prediction: walking while looking down matches the server (pitch/3
 
 Deno.test("NQ prediction: running off a ledge matches the server (edge friction, fall)", () => {
   withNQ(() => {
-    runDifferential("ledge", {
+    const stops = runDifferential("ledge", {
       dt: 0.0137,
       frames: 50,
       onground: true,
@@ -412,7 +412,11 @@ Deno.test("NQ prediction: running off a ledge matches the server (edge friction,
       viewangles: [0, 0, 0],
       move: [0, 0, 0],
     });
-    runDifferential("ledge run", {
+    assert(
+      stops.v.velocity[0] === 0 && stops.v.origin[0] < 64,
+      `expected the server's player to stop before the edge, at ${stops.v.origin}`,
+    );
+    const falls = runDifferential("ledge run", {
       dt: 0.0137,
       frames: 50,
       onground: true,
@@ -421,12 +425,16 @@ Deno.test("NQ prediction: running off a ledge matches the server (edge friction,
       viewangles: [0, 0, 0],
       move: [400, 120, 0],
     });
+    assert(
+      (falls.v.flags & FL_ONGROUND) === 0 && falls.v.velocity[2] < 0,
+      `expected the server's player to fall off the edge, at ${falls.v.origin}`,
+    );
   });
 });
 
 Deno.test("NQ prediction: sliding along a wall matches the server (SV_WallFriction)", () => {
   withNQ(() => {
-    runDifferential("wall", {
+    const ent = runDifferential("wall", {
       dt: 1 / 60,
       frames: 40,
       onground: true,
@@ -435,6 +443,9 @@ Deno.test("NQ prediction: sliding along a wall matches the server (SV_WallFricti
       viewangles: [0, 80, 0],
       move: [400, 0, 0],
     });
+    // against the wall (y 100, less the player's 16), still sliding along it
+    assertNear(ent.v.origin[1], 84, 0.05, "server's player at the wall"); // less DIST_EPSILON
+    assert(ent.v.velocity[0] > 0, "server's player slides along the wall");
   });
 });
 
@@ -460,7 +471,7 @@ Deno.test("NQ prediction: climbing a step matches the server (SV_WalkMove step-u
 
 Deno.test("NQ prediction: jumping matches the server (friction and accel before +270)", () => {
   withNQ(() => {
-    runDifferential("jump", {
+    const ent = runDifferential("jump", {
       dt: 0.02,
       frames: 60,
       onground: true,
@@ -470,12 +481,16 @@ Deno.test("NQ prediction: jumping matches the server (friction and accel before 
       move: [400, -200, 0],
       buttons: (frame) => (frame < 3 || (frame > 40 && frame < 45)) ? 2 : 0,
     });
+    assert(
+      (ent.v.flags & FL_ONGROUND) === 0 && ent.v.origin[2] > 24,
+      `expected the server's player in the air after the second jump, at ${ent.v.origin}`,
+    );
   });
 });
 
 Deno.test("NQ prediction: sv_maxvelocity clamp matches the server", () => {
   withNQ(() => {
-    runDifferential("maxvelocity", {
+    const ent = runDifferential("maxvelocity", {
       dt: 0.05,
       frames: 4,
       onground: false,
@@ -484,6 +499,8 @@ Deno.test("NQ prediction: sv_maxvelocity clamp matches the server", () => {
       viewangles: [0, 0, 0],
       move: [0, 0, 0],
     });
+    assertEqual(ent.v.velocity[0], 2000, "server clamped x to sv_maxvelocity");
+    assertEqual(ent.v.velocity[1], -2000, "server clamped y to sv_maxvelocity");
   });
 });
 
@@ -607,7 +624,7 @@ Deno.test("NQ prediction: the teleporter back-move lock matches the server", () 
 
 Deno.test("NQ prediction: moving forward is not locked by teleport_time", () => {
   withNQ(() => {
-    runDifferential("teleport forward", {
+    const ent = runDifferential("teleport forward", {
       dt: 1 / 72,
       frames: 30,
       onground: true,
@@ -617,6 +634,7 @@ Deno.test("NQ prediction: moving forward is not locked by teleport_time", () => 
       viewangles: [0, 0, 0],
       move: [320, 0, 0],
     });
+    assertNear(ent.v.velocity[0], 320, 0.01, "server's player runs forward");
   });
 });
 

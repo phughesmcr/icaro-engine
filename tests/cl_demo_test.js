@@ -449,7 +449,12 @@ Deno.test("a fetch that ends after the demo was replaced leaves the new demo alo
     demo.CL_PlayDemoFromData(demoData([[1]])); // svc_nop
     cls.demonum = 0;
     cls.signon = 0;
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    const failed = "Couldn't fetch " + map + "\n";
+    const end = Date.now() + 2000;
+    while (printed.includes(failed) === false && Date.now() < end) {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+    assertEqual(printed.includes(failed), true, "the old fetch ended");
     assertEqual(cls.demoplayback, true, "new demo still playing");
     assertEqual(cls.demonum, 0, "demo loop untouched");
     assertEqual(demo.CL_GetMessage(), 1, "new demo reads");

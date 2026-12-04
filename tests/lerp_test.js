@@ -881,7 +881,7 @@ Deno.test("a 0.1 s think sends nothing", async () => {
   );
 });
 
-Deno.test("an entity the datagram no longer lists loses LERP_FINISH", async () => {
+Deno.test("an entity whose think interval returns to 0.1 s loses LERP_FINISH", async () => {
   const { ICAP_OPT_LERPFINISH } = await import(
     "../src/games/quake/protocol.ts"
   );
