@@ -364,6 +364,25 @@ deno run '--allow-net=0.0.0.0:8080' --allow-read --allow-env=ICARO_DATA,HOME,USE
   "WebSocket server listening on ...", followed by "Server initialized!" once
   the map has spawned.
 
+## Testing a bad network
+
+The client can make its own connection to a server worse. These cvars (Icaro;
+no counterpart in id's Quake, QuakeSpasm or Ironwail) act only on the
+connection the player made to another machine: never on single player or on the
+guests of a room the player hosts. They aren't saved, and neither a link nor a
+remote server can set them.
+
+| cvar             | default | effect                                                                            |
+| ---------------- | ------- | --------------------------------------------------------------------------------- |
+| `net_fakelag`    | `0`     | Milliseconds added to every message, each way (round trip: twice this), 0–2000    |
+| `net_fakejitter` | `0`     | A further 0 to this many milliseconds, random per message; order is kept          |
+| `net_fakeloss`   | `0`     | Percent of unreliable messages lost, each way; reliable messages are never lost   |
+| `net_fakeseed`   | `1`     | Seed of the jitter and loss sequences, which restart on each connection           |
+
+Delays end on a frame, so they are rounded up to the next one. `net_stats`
+prints the messages sent and received over remote connections, and how many
+`net_fakeloss` dropped.
+
 ## Architecture
 
 ### Transport & Protocol

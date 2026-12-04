@@ -345,10 +345,19 @@ export const tcpipAvailable = false;
 export const my_ipx_address = "";
 export const my_tcpip_address = "";
 
-export const messagesSent = 0;
-export const messagesReceived = 0;
-export const unreliableMessagesSent = 0;
-export const unreliableMessagesReceived = 0;
+/**
+ * net_main.c's message counters (remote sockets only, never loopback), which
+ * net_stats prints. fakeDropped* are web-only: unreliables net_fakeloss threw
+ * away; a dropped send still counts as sent, a dropped receive isn't received.
+ */
+export const net_counts = {
+  messagesSent: 0,
+  messagesReceived: 0,
+  unreliableMessagesSent: 0,
+  unreliableMessagesReceived: 0,
+  fakeDroppedSent: 0,
+  fakeDroppedReceived: 0,
+};
 
 export const hostcache: hostcache_t[] = new Array(HOSTCACHESIZE);
 for (let i = 0; i < HOSTCACHESIZE; i++) {
