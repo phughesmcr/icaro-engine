@@ -1,7 +1,8 @@
 // The client Worker's build (cloudflare/client/build.js): what the allowlist
 // takes, what the deny check refuses, and that everything the page loads by
-// name is on the allowlist, and that no pak is deployed but Icaro's own base
-// pak, built from base/. Vite itself isn't run here (that needs --allow-run=node); what the build does around it is.
+// name is on the allowlist, and that no pak is deployed but Icaro's own, built
+// from base/, and a fork's game directory's, checked. Vite itself isn't run
+// here (that needs --allow-run=node); what the build does around it is.
 
 import { assert, assertThrows } from "./support/assert.js";
 import {
@@ -11,16 +12,25 @@ import {
   Client_BasePak,
   CLIENT_BUNDLE,
   Client_CheckDist,
+  Client_CommercialMatches,
   Client_DenyReason,
   Client_DistPath,
   CLIENT_ENGINE_PAK,
   Client_EnginePak,
   CLIENT_FILES,
+  Client_GameDenyReason,
+  Client_GamePage,
+  Client_GamePakPath,
+  Client_GamePaks,
   Client_Headers,
   Client_IndexAssets,
   Client_InlineScripts,
   Client_IsBundleInput,
   Client_IsViteAsset,
+  CLIENT_PAK_TYPE,
+  Client_PakEntries,
+  CLIENT_PAKS,
+  Client_ReadGame,
   Client_ScriptHash,
   Client_SelectFiles,
   Client_ServiceWorker,
@@ -34,6 +44,9 @@ import {
   LauncherArt_Paths,
 } from "../tools/base/launcher_art.js";
 import { Base_ReadSources } from "../tools/base/sources.js";
+import { Pak_Write } from "../tools/base/pak.js";
+import { COM_RESERVED_GAMEDIRS } from "../src/platform/sys.ts";
+import { URLCFG_MISSION_PACKS } from "../src/platform/browser/url_config.ts";
 
 const root = new URL("../", import.meta.url);
 
@@ -233,6 +246,377 @@ Deno.test("client build: dist/ may hold the base pak, by its exact path only", (
     "web/" + CLIENT_BASE_PAK,
   ]);
   assert(denied.length === 1, "a tracked base pak was selected");
+});
+
+Deno.test("client build: a game directory may not take a name of id's, commercial, LibreQuake's or reserved data", () => {
+  assert(Client_GameDenyReason("mygame") === null, "mygame refused");
+  assert(Client_GameDenyReason("My_Game-2") === null, "My_Game-2 refused");
+  for (
+    const game of [
+      "id1",
+      "ID1",
+      "librequake",
+      "hipnotic",
+      "Rogue",
+      "rerelease",
+      "mg1",
+      "mg3",
+      "dopa",
+      "ctf",
+      "music",
+      "quoth",
+      "icaro",
+      "splash",
+      "screenshots",
+      "",
+      "../id1",
+      "a/b",
+      "-x",
+      "x".repeat(33),
+      null,
+    ]
+  ) {
+    assert(Client_GameDenyReason(game) !== null, `${game} was allowed`);
+  }
+  // every reserved game directory, and every mission pack ?game= takes
+  for (const game of [...COM_RESERVED_GAMEDIRS, ...URLCFG_MISSION_PACKS]) {
+    assert(Client_GameDenyReason(game) !== null, `${game} was allowed`);
+  }
+});
+
+Deno.test("client build: a game ships pak0.pak, pak1.pak, ... in order, and nothing else", () => {
+  const file = (name) => ({
+    name,
+    isFile: true,
+    isDirectory: false,
+    isSymlink: false,
+  });
+  const dir = (name) => ({ ...file(name), isFile: false, isDirectory: true });
+  const ok = Client_GamePaks([
+    file("pak1.pak"),
+    file("PAK0.PAK"),
+    file("progs.dat"),
+    dir("maps"),
+    file("pak01.pak"),
+  ]);
+  assert(ok.error === null, ok.error);
+  assert(ok.paks.join() === "PAK0.PAK,pak1.pak", `paks ${ok.paks}`);
+  assert(
+    ok.skipped.join() === "maps,pak01.pak,progs.dat",
+    `skipped ${ok.skipped}`,
+  );
+  const error = (entries) => Client_GamePaks(entries).error;
+  assert(error([file("pak1.pak")]) === "no pak0.pak", "no pak0");
+  assert(error([file("readme.txt")]) === "no pak0.pak", "no pak at all");
+  assert(error([dir("pak0.pak")]) === "no pak0.pak", "a folder named pak0.pak");
+  assert(
+    /pak3\.pak would never load/.test(
+      error([file("pak0.pak"), file("pak1.pak"), file("pak3.pak")]),
+    ),
+    "a gap",
+  );
+  assert(
+    /two paks numbered 0/.test(error([file("pak0.pak"), file("PAK0.pak")])),
+    "two pak0s",
+  );
+  // a symlink anywhere in the folder: it could point at id's data
+  assert(
+    /symlink/.test(
+      error([file("pak0.pak"), { ...file("pak1.pak"), isSymlink: true }]),
+    ),
+    "a symlinked pak",
+  );
+  assert(
+    /symlink/.test(
+      error([file("pak0.pak"), { ...dir("id1"), isSymlink: true }]),
+    ),
+    "a symlinked folder",
+  );
+  assert(
+    Client_GamePakPath("mygame", 1) === "static/icaro/mygame/pak1.pak",
+    "path",
+  );
+});
+
+Deno.test("client build: dist/ may hold a game's paks, by their exact paths only", () => {
+  const game = [0, 1].map((i) => Client_GamePakPath("mygame", i));
+  const paks = [...CLIENT_PAKS, ...game];
+  const files = ["index.html", ...paks];
+  const strays = Client_CheckDist(files, files, paks);
+  assert(strays.length === 0, `game paks refused: ${strays}`);
+  // without the game, its paks are strays like any other pak
+  assert(
+    Client_CheckDist(files, files).length === 2,
+    "game paks passed a build without a game",
+  );
+  for (
+    const path of [
+      "static/icaro/mygame/pak2.pak",
+      "static/icaro/other/pak0.pak",
+      "static/mygame/pak0.pak",
+      "static/icaro/id1/pak1.pak",
+    ]
+  ) {
+    assert(
+      Client_CheckDist([path], [path], paks).length === 1,
+      `${path} passed the dist/ check`,
+    );
+  }
+});
+
+// A pak of { name: text or bytes }
+function pakOf(files) {
+  return Pak_Write(
+    Object.entries(files).map(([name, data]) => ({
+      name,
+      data: typeof data === "string" ? new TextEncoder().encode(data) : data,
+    })),
+  );
+}
+
+// count bytes of seed, so equal seeds give equal files
+function bytesOf(seed, count = 4096) {
+  const out = new Uint8Array(count);
+  for (let i = 0; i < count; i++) out[i] = (seed * 31 + i * 7) & 255;
+  return out;
+}
+
+// a commercial pak as the build reads one from the data folder
+function commercialOf(path, bytes) {
+  return {
+    path,
+    entries: Client_PakEntries(bytes),
+    read: (entry) =>
+      Promise.resolve(bytes.slice(entry.offset, entry.offset + entry.size)),
+  };
+}
+
+Deno.test("client build: a game's pak may not repeat a file of id's or commercial data", async () => {
+  const id1 = pakOf({
+    "progs/player.mdl": bytesOf(1),
+    "maps/e1m1.bsp": bytesOf(2, 9000),
+    "gfx/pop.lmp": bytesOf(3, 256),
+    "default.cfg": bytesOf(4, 2000),
+  });
+  const commercial = [commercialOf("id1/PAK0.PAK", id1)];
+  // Icaro's own base, which holds a file id's pak has too
+  const own = [pakOf({ "default.cfg": bytesOf(4, 2000) })];
+
+  const clean = pakOf({
+    "progs.dat": bytesOf(10),
+    "maps/start.bsp": bytesOf(11, 9000),
+    // small files aren't compared; Icaro's own files may be repeated
+    "gfx/pop.lmp": bytesOf(3, 256),
+    "default.cfg": bytesOf(4, 2000),
+  });
+  const none = await Client_CommercialMatches(
+    [{ path: "mygame/pak0.pak", bytes: clean }],
+    commercial,
+    own,
+  );
+  assert(none.length === 0, `clean game refused: ${none}`);
+
+  // id's model, renamed, and id's whole pak copied in as pak1
+  const copied = pakOf({
+    "progs/hero.mdl": bytesOf(1),
+    "maps/start.bsp": bytesOf(11, 9000),
+  });
+  const found = await Client_CommercialMatches(
+    [
+      { path: "mygame/pak0.pak", bytes: copied },
+      { path: "mygame/pak1.pak", bytes: id1 },
+    ],
+    commercial,
+    own,
+  );
+  assert(
+    found.includes(
+      "mygame/pak0.pak: progs/hero.mdl is id1/PAK0.PAK: progs/player.mdl",
+    ) && found.includes(
+      "mygame/pak1.pak: maps/e1m1.bsp is id1/PAK0.PAK: " +
+        "maps/e1m1.bsp",
+    ) && found.length === 3,
+    `matches: ${found.join("; ")}`,
+  );
+  // no commercial data in the data folder: nothing to compare with
+  const nothing = await Client_CommercialMatches(
+    [{ path: "mygame/pak0.pak", bytes: id1 }],
+    [],
+    own,
+  );
+  assert(nothing.length === 0, "matched with no commercial paks");
+});
+
+// A data folder in a temporary directory: files { path: bytes }, links
+// { path: target }. Resolves to the folder, ending in "/".
+async function dataDirOf(files, links = {}) {
+  const dir = await Deno.makeTempDir({ prefix: "icaro-client-build-" });
+  for (const [path, bytes] of Object.entries(files)) {
+    await Deno.mkdir(dir + "/" + path.slice(0, path.lastIndexOf("/") + 1), {
+      recursive: true,
+    });
+    await Deno.writeFile(dir + "/" + path, bytes);
+  }
+  for (const [path, target] of Object.entries(links)) {
+    await Deno.mkdir(dir + "/" + path.slice(0, path.lastIndexOf("/") + 1), {
+      recursive: true,
+    });
+    await Deno.symlink(target, dir + "/" + path);
+  }
+  return dir + "/";
+}
+
+// Resolves to Client_ReadGame's error message, or null when it accepts
+async function readGameError(dataDir, game = "mygame") {
+  try {
+    await Client_ReadGame(dataDir, game, []);
+    return null;
+  } catch (e) {
+    return e.message;
+  }
+}
+
+Deno.test("client build: a game is read from the data folder, and id's data in it refused", async () => {
+  const id1 = pakOf({ "progs/player.mdl": bytesOf(1) });
+  const game = pakOf({ "maps/start.bsp": bytesOf(11, 9000) });
+  const copied = pakOf({ "progs/hero.mdl": bytesOf(1) });
+  const dirs = [];
+  try {
+    // a clean game: its paks, in dist/ paths, and what it left out
+    const clean = await dataDirOf({
+      "id1/pak0.pak": id1,
+      "icaro/mygame/pak0.pak": game,
+      "icaro/mygame/notes.txt": bytesOf(0, 4),
+    });
+    dirs.push(clean);
+    const read = await Client_ReadGame(clean, "mygame", []);
+    assert(
+      read.paks.map((p) => p.path).join() === "static/icaro/mygame/pak0.pak" &&
+        read.skipped.join() === "notes.txt" && read.compared === 1,
+      JSON.stringify({ ...read, paks: read.paks.map((p) => p.path) }),
+    );
+
+    // a file of id's pak0, also when id1/ or its pak is a symlink, and in a
+    // folder named in another case
+    const store = await dataDirOf({ "id1/pak0.pak": id1 });
+    dirs.push(store);
+    const cases = [
+      [{ "id1/pak0.pak": id1 }, {}],
+      [{ "ID1/pak0.pak": id1 }, {}],
+      [{}, { id1: store + "id1" }],
+      [{}, { "id1/PAK0.PAK": store + "id1/pak0.pak" }],
+      [{}, { "rerelease/id1": store + "id1" }],
+    ];
+    for (const [files, links] of cases) {
+      const dir = await dataDirOf(
+        { ...files, "icaro/mygame/pak0.pak": copied },
+        links,
+      );
+      dirs.push(dir);
+      const error = await readGameError(dir);
+      assert(
+        error !== null &&
+          /progs\/hero\.mdl is .*progs\/player\.mdl/.test(error),
+        `${JSON.stringify(links)}: ${error}`,
+      );
+    }
+
+    // a symlinked game folder, icaro/ folder or pak, which could be id's
+    const linked = [
+      { "icaro/mygame": store + "id1" },
+      { icaro: store },
+      { "icaro/mygame/pak0.pak": store + "id1/pak0.pak" },
+    ];
+    for (const links of linked) {
+      const dir = await dataDirOf({}, links);
+      dirs.push(dir);
+      const error = await readGameError(dir);
+      assert(
+        error !== null && /symlink/.test(error),
+        `${JSON.stringify(links)}: ${error}`,
+      );
+    }
+
+    // a name of id's data, a missing folder, a file that isn't a pak
+    assert(/won't deploy/.test(await readGameError(clean, "id1")), "id1");
+    assert(/doesn't exist/.test(await readGameError(clean, "other")), "none");
+    const zip = await dataDirOf({
+      "icaro/mygame/pak0.pak": new TextEncoder().encode("PK\x03\x04"),
+    });
+    dirs.push(zip);
+    assert(/not a pak/.test(await readGameError(zip)), "a zip");
+  } finally {
+    for (const dir of dirs) await Deno.remove(dir, { recursive: true });
+  }
+});
+
+Deno.test("client build: a pak's directory is read, and a bad one refused", () => {
+  const bytes = pakOf({ "a.txt": "aa", "b/c.bin": bytesOf(5, 10) });
+  const entries = Client_PakEntries(bytes);
+  assert(
+    entries.map((e) => e.name + ":" + e.size).join() === "a.txt:2,b/c.bin:10",
+    JSON.stringify(entries),
+  );
+  assertThrows(
+    () => Client_PakEntries(new TextEncoder().encode("PK\x03\x04")),
+    /not a pak/,
+    "a zip",
+  );
+  const cut = bytes.slice(0, bytes.byteLength - 1);
+  assertThrows(() => Client_PakEntries(cut), /not a pak/, "a cut pak");
+});
+
+Deno.test("client build: a game's build names it in index.html, sw.js and _headers", async () => {
+  const page = "<html><head><title>x</title></head><body></body></html>";
+  const built = Client_GamePage(page, "mygame");
+  assert(
+    built.includes('<meta name="icaro-game" content="mygame">\n</head>'),
+    built,
+  );
+  assertThrows(() => Client_GamePage(page, "id1"), /not a deployable/, "id1");
+  assertThrows(
+    () => Client_GamePage(page, 'x" onload="y'),
+    /not a deployable/,
+    "markup",
+  );
+
+  const sw = await Deno.readTextFile(new URL("web/sw.js", root));
+  const game = [0, 1].map((i) => Client_GamePakPath("mygame", i));
+  const assets = ["assets/index-abcdefgh.js"];
+  const withGame = Client_ServiceWorker(sw, assets, "b1", game);
+  assert(
+    withGame.includes(
+      'const GAME_PAKS = ["static/icaro/mygame/pak0.pak", ' +
+        '"static/icaro/mygame/pak1.pak"];',
+    ),
+    "GAME_PAKS not filled in",
+  );
+  assertThrows(
+    () => Client_ServiceWorker(sw, assets, "b1", ['x"];evil();["']),
+    /not a game pak path/,
+    "a pak path with code in it",
+  );
+  // a build without a game is as before
+  assert(
+    Client_ServiceWorker(sw, assets, "b1") ===
+        Client_ServiceWorker(sw, assets, "b1", []) &&
+      Client_ServiceWorker(sw, assets, "b1").includes(
+        "const GAME_PAKS = [];",
+      ),
+    "a build without a game changed",
+  );
+
+  const headers = await Client_Headers(built, [...CLIENT_PAKS, ...game]);
+  for (const path of [...CLIENT_PAKS, ...game]) {
+    assert(
+      headers.includes("/" + path + "\n  Content-Type: " + CLIENT_PAK_TYPE),
+      `${path} has no pak Content-Type`,
+    );
+  }
+  assert(
+    await Client_Headers(page) === await Client_Headers(page, CLIENT_PAKS),
+    "a build without a game changed _headers",
+  );
 });
 
 Deno.test("client build: the base pak is base-build's, from tracked sources only", async () => {

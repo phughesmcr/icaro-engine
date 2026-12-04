@@ -50,7 +50,7 @@ Start on `icaro`. A game can live in one of two places:
    `<data>/icaro/<game>/`, made with the usual Quake tools. `<data>` is
    `$ICARO_DATA`, else `~/.quake`. This is how Quake mods work, it keeps your
    game apart from the engine, and it runs in the browser, on the desktop and
-   on the servers. The public web build can't ship it yet (see "Ship it").
+   on the servers, and the web build can ship it (see "Ship it").
 2. **Replacing the base itself** (`base/`): what the web build deploys today.
    But `base/` is text sources that generators in `tools/base/` turn into the
    pak (bitmaps as text grids, maps and sounds as small descriptions), it has a
@@ -103,7 +103,8 @@ and the commands that build, pack and open it.
   directory, such as a map you're working on, are found after the paks, so you
   needn't repack for every change; but a file in the pak hides a loose one of
   the same name, so repack after rebuilding a file the pak holds. Keep
-  `progs.dat` in the pak.
+  `progs.dat` in the pak. Only the paks are deployed to the web, so everything
+  the game needs goes in them in the end.
 
 ## Run and check it
 
@@ -116,7 +117,9 @@ http://127.0.0.1:8137/?base=icaro&game=<game>&map=<map>
 The dev server reads the data folder on each request, so reload the page after
 changing a file. In the console (the `~` key), `path` lists what was mounted
 and `map <name>` loads a map. The desktop app takes the same choice from its
-command line: `-base icaro -game <game>`.
+command line: `-base icaro -game <game>`. Choose the game at launch like this:
+the console's `game` command still asks for the registered version
+([docs/base-content.md](docs/base-content.md)).
 
 Tools for checking a game, for you and the agent:
 
@@ -150,14 +153,22 @@ The lobby, certificates, WebSocket and browser-hosted rooms are in
 
 - **Desktop**: `deno task desktop` builds the client and opens it in Electron
   (`desktop/`). There's no installer packaging in the repository yet.
-- **Web**: `deno task client-build`, then `npx wrangler deploy` from
-  `cloudflare/client/`, to the user's own Cloudflare account
-  ([cloudflare/client/README.md](cloudflare/client/README.md)). The Workers'
-  `wrangler.jsonc` files (`cloudflare/client/`, `lobby/`, `librequake/`) name
-  this project's domain in their routes and settings; change them to the
-  user's before the first deploy. The build ships only
-  Icaro's two paks, built from `base/`, and refuses any other pak, so a game in
-  `base/` deploys and a game directory doesn't yet.
+- **Web**: `deno task client-build-game <game>`, then `npx wrangler deploy`
+  from `cloudflare/client/`, to the user's own Cloudflare account
+  ([cloudflare/client/README.md](cloudflare/client/README.md), "A fork's game
+  directory"). The build ships Icaro's two paks, built from `base/`, and the
+  game's `pak0.pak`, `pak1.pak`, ... from `<data>/icaro/<game>/` (loose files
+  in that folder don't ship; each pak must be under 25 MiB), and makes the
+  game the page's default: a bare visit opens `?base=icaro&game=<game>`. It
+  refuses a game named like id's, commercial or reserved data, a symlink, and
+  a pak holding a file found in id's or commercial paks in the same data
+  folder (paks only: loose files there aren't compared); don't work around a
+  refusal. On that build, the launcher (`?launcher=1`) offers only the game;
+  other content needs a link that names its `?base=`. A game in `base/` deploys with plain
+  `deno task client-build`. The Workers' `wrangler.jsonc` files
+  (`cloudflare/client/`, `lobby/`, `librequake/`) name this project's domain in
+  their routes and settings; change them to the user's before the first
+  deploy.
 
 ## Licence
 
@@ -172,10 +183,11 @@ The engine is GPL-2 ([README.md](README.md#license) has the details):
 
 ## Not yet
 
-- Deploying a game directory to the web. The client build ships only Icaro's
-  own paks. Players can add a mod's paks under Options, Game data, but that
-  was made for mods of id's data and hasn't been checked with a game on
-  Icaro's base.
+- Players adding a game on Icaro's base through Options, Game data. The panel
+  is for mods of id's data: it offers a mod only beside registered Quake, plays
+  it with `?game=<dir>` over id's data, and keeps its paks as
+  `static/<dir>/pakN.pak`, where the `icaro` base never looks (it loads
+  `static/icaro/<dir>/`). Deploy the game with the site instead.
 - Installer packaging for the desktop app, and mobile builds.
 - A game module other than Quake's: a game is a Quake-format game for now.
 

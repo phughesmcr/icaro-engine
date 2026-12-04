@@ -403,11 +403,14 @@ What the wave 4 and 5 steps export, for later work:
   record, so no member is nullable once the pass exists.
 - Input and touch (#422, #423): `input_port` types `cl`, `cls`, `sv` and `svs`
   as port-declared slices (`InputClientLike`, `InputClientStaticLike`,
-  `InputServerLike`, `InputServerStaticLike`), `sbarGetFootprint` as
-  `FootprintRect[]`, and `InputDriver.move` as a method. `touch_layout` exports
-  `TLProfile`, `TLStore` and the other layout types; `wake_lock` exports
-  `WakeLockNavigatorLike` and `WakeLockDocumentLike`; nipplejs has a
-  `nipplejs.d.ts`.
+  `InputServerLike`, `InputServerStaticLike`) and `sbarGetFootprint` as
+  `FootprintRect[]`. `touch_layout` exports `TLProfile`, `TLStore` and the
+  other layout types; `wake_lock` exports `WakeLockNavigatorLike` and
+  `WakeLockDocumentLike`; nipplejs has a `nipplejs.d.ts`. **Done (#588)**:
+  `input_port` also types `worldmodel`, `cvarFindVar` and `InputDriver.move`
+  with core's own types (type-only imports), and `move` is a function property.
+  The weapon-wheel tables are `touch.ts` constants and the sound levels are
+  `audio_port` hooks.
 
 Follow-ups, each a small PR (none blocks Phase 6):
 

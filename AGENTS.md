@@ -43,7 +43,7 @@ These rules are for work on the engine. Helping someone make their own game in a
 - The launcher's backdrops, the PNG icons and the iOS launch images are drawn by `tools/base/launcher_art.js` and never committed: the dev server builds them in memory (restart it after changing their sources) and `client-build` writes them into `dist/`.
 - Tests and servers use LibreQuake (`deno task fetch-data`); a first browser visit plays Icaro's base. Tests mount the base with `TD_MountBase`.
 - Icaro's base pak is exempt from `com_modified` by its marker file (`BASE_PAK_MARKER`, `src/core/pak.ts`), a deliberate deviation from id's `common.c`. `icaro` is a reserved game directory.
-- Never commit a `.pak` (CI fails); deploy only Icaro's two built paks. Never commit or publicly deploy id or commercial data (`id1`, `hipnotic`, `rogue`, `rerelease`, `mg1`, `dopa`, `ctf`) or `web/static/music/`, and never widen the `server/Dockerfile` allowlist to them. Pin the same Deno version in `.tool-versions` and `server/Dockerfile`.
+- Never commit a `.pak` (CI fails); deploy only Icaro's two built paks and, in a fork, its own game directory's (`deno task client-build-game`). Never commit or publicly deploy id or commercial data (`id1`, `hipnotic`, `rogue`, `rerelease`, `mg1`, `dopa`, `ctf`) or `web/static/music/`, and never widen the `server/Dockerfile` allowlist to them. Pin the same Deno version in `.tool-versions` and `server/Dockerfile`.
 - Never commit `base-render` previews. After a QuakeC change, commit `progs.dat` and `progs.sha256` together.
 - Flags: client `?base=librequake|id1|rerelease|icaro`, `?game=<dir>`; desktop `-base`; server `-hipnotic`, `-rogue`, `-quoth`, `-game <dir>`.
 

@@ -5,6 +5,7 @@
 
 import { MUSIC_HANDLERS } from "../src/platform/browser/cd_audio.ts";
 import { PAK_BASE_URL, PAK_ENGINE_URL } from "../src/platform/pak_prefetch.ts";
+import { Client_ServiceWorker } from "../cloudflare/client/build.js";
 
 const SW_SOURCE = await Deno.readTextFile(
   new URL("../web/sw.js", import.meta.url),
@@ -23,6 +24,10 @@ class FakeCache {
 
   delete(key) {
     return Promise.resolve(this.entries.delete(FakeCache.keyOf(key)));
+  }
+
+  keys() {
+    return Promise.resolve([...this.entries.keys()].map((url) => ({ url })));
   }
 
   static keyOf(key) {
@@ -126,7 +131,7 @@ function makeNet(files) {
   return net;
 }
 
-function loadWorker(files, caches = new FakeCaches()) {
+function loadWorker(files, caches = new FakeCaches(), source = SW_SOURCE) {
   const listeners = new Map();
   const windows = { open: [], controlled: [] }; // client ids
   const self = {
@@ -154,7 +159,7 @@ function loadWorker(files, caches = new FakeCaches()) {
     addEventListener: (type, fn) => listeners.set(type, fn),
   };
   const net = makeNet({ ...files }); // tests change files; keep FILES as written
-  new Function("self", "caches", "fetch", SW_SOURCE)(self, caches, net.fetch);
+  new Function("self", "caches", "fetch", source)(self, caches, net.fetch);
   const background = []; // fetch events' waitUntil promises
 
   const extendable = () => {
@@ -543,6 +548,66 @@ Deno.test("sw: the engine pak is kept beside the base pak, each by its own path"
     200,
     "PACK-icaro-base",
   );
+});
+
+// sw.js as a build for the game directory "mygame" writes it
+// (cloudflare/client/build.js client-build-game)
+const GAME_PAKS = [
+  "static/icaro/mygame/pak0.pak",
+  "static/icaro/mygame/pak1.pak",
+];
+const GAME_SW_SOURCE = Client_ServiceWorker(
+  SW_SOURCE,
+  ["assets/index-abcdefgh.js"],
+  "test",
+  GAME_PAKS,
+);
+
+Deno.test("sw: a built game's paks are kept as Icaro's are, and no others", () => {
+  const plain = loadWorker(FILES);
+  const built = loadWorker(FILES, new FakeCaches(), GAME_SW_SOURCE);
+  if (plain.self.SW_GAME_PAKS.length !== 0) fail("sw.js lists game paks");
+  const cases = [
+    [SCOPE + GAME_PAKS[0], "passthrough", "icaropak"],
+    [SCOPE + GAME_PAKS[1], "passthrough", "icaropak"],
+    // the engine's probe for one more pak, which 404s
+    [SCOPE + "static/icaro/mygame/pak2.pak", "passthrough", "passthrough"],
+    [SCOPE + "static/icaro/other/pak0.pak", "passthrough", "passthrough"],
+    [SCOPE + "static/mygame/pak0.pak", "passthrough", "passthrough"],
+    [SCOPE + PAK_BASE_URL, "icaropak", "icaropak"],
+  ];
+  for (const [url, before, after] of cases) {
+    const got = [plain, built].map((w) => w.self.SW_Route(new Request(url)));
+    if (got[0] !== before || got[1] !== after) {
+      fail(url + ": " + got.join(", "));
+    }
+  }
+});
+
+Deno.test("sw: a built game's pak plays offline, and activate drops one no longer shipped", async () => {
+  const pak0 = "/game/" + GAME_PAKS[0];
+  const files = { ...FILES, [pak0]: "PACK-mygame" };
+  const w = loadWorker(files, new FakeCaches(), GAME_SW_SOURCE);
+  await w.fetch(new Request(SCOPE + GAME_PAKS[0]));
+  await w.settle();
+  w.net.online = false;
+  const offline = await w.fetch(new Request(SCOPE + GAME_PAKS[0]));
+  if (offline.status !== 200 || await offline.text() !== "PACK-mygame") {
+    fail("game pak offline: " + offline.status);
+  }
+
+  const base = await w.caches.open(w.self.SW_BASE_CACHE_NAME);
+  await base.put(SCOPE + PAK_BASE_URL, new Response("PACK-base"));
+  // an older deploy's pak2.pak, and another game's
+  await base.put(
+    SCOPE + "static/icaro/mygame/pak2.pak",
+    new Response("PACK-old"),
+  );
+  await base.put(SCOPE + "static/icaro/other/pak0.pak", new Response("PACK"));
+  await w.lifecycle("activate");
+  const kept = (await base.keys()).map((r) => r.url).sort();
+  const want = [SCOPE + PAK_BASE_URL, SCOPE + GAME_PAKS[0]].sort();
+  if (kept.join() !== want.join()) fail("kept " + kept.join(", "));
 });
 
 Deno.test("sw: activate drops older icaro caches only, such as the one that held the shareware pak0", async () => {
