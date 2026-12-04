@@ -253,10 +253,10 @@ them.
 
 ## Servers, packages and tools
 
-npm and JSR package versions are pinned in [deno.lock](deno.lock) and, for runs
-with `server/deno.json`, [server/deno.lock](server/deno.lock). None of these
-packages is in this repository or the client. `server/game_server.ts` imports no
-npm package.
+npm and JSR package versions are pinned in [deno.lock](deno.lock), the one
+lockfile for the workspace (the root and `server/`). None of these packages is
+in this repository or the client. `server/game_server.ts` imports no npm
+package.
 
 - **MCP TypeScript SDK: `@modelcontextprotocol/server` and
   `@modelcontextprotocol/core` 2.4.0.** Loaded by `server/agent_mcp.ts` only.

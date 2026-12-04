@@ -55,7 +55,7 @@ jobs:
       - name: LibreQuake pin
         id: librequake
         run: |
-          sha256=$(deno run --no-prompt tools/fetch_data.js --print-sha)
+          sha256=$(deno run --no-prompt --frozen-lockfile tools/fetch_data.js --print-sha)
           echo "sha256=$sha256" >> "$GITHUB_OUTPUT"
 
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -64,17 +64,17 @@ jobs:
           key: librequake-${{ steps.librequake.outputs.sha256 }}
 
       - name: Fetch LibreQuake
-        run: deno task fetch-data
+        run: deno task --frozen-lockfile fetch-data
 
       # Tests read LibreQuake from $ICARO_DATA/librequake/id1/ (fetched above).
       - name: Test
-        run: deno task test
+        run: deno task --frozen-lockfile test
 
       - name: Lint
         run: deno task lint
 
       - name: Type check
-        run: deno task check
+        run: deno task --frozen-lockfile check
 
       # The browser client is a Vite bundle (cloudflare/client/build.js), run
       # with the runner's own Node; package-lock.json pins Vite and three.
@@ -82,4 +82,4 @@ jobs:
         run: npm ci --ignore-scripts --no-audit --no-fund
 
       - name: Client build
-        run: deno task client-build
+        run: deno task --frozen-lockfile client-build

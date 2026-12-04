@@ -52,9 +52,11 @@ deno task game
 which runs:
 
 ```bash
-deno run '--allow-net=[::]:4433,0.0.0.0:4433,127.0.0.1:4433' --allow-read --allow-env=ICARO_DATA,HOME,USERPROFILE --unstable-net \
+deno run --quiet -P=game --unstable-net \
   server/game_server.ts -cert server/cert.pem -key server/key.pem -map start -wsport 4433
 ```
+
+`-P=game` is the `game` permission set in the root `deno.json`: listen on 4433, read the data folder, and `ICARO_DATA`, `HOME`, `USERPROFILE`.
 
 `-wsport 4433` adds a plain `ws://127.0.0.1:4433` WebSocket listener (TCP)
 beside the WebTransport one (UDP) on the same port number.
@@ -75,11 +77,11 @@ deno task lobby
 which runs:
 
 ```bash
-deno run '--allow-net=[::]:4433,0.0.0.0:4433,127.0.0.1:4433,127.0.0.1:4434,127.0.0.1:4435,127.0.0.1:4436,127.0.0.1:4437,127.0.0.1:4438,127.0.0.1:4439,127.0.0.1:4440,127.0.0.1:4441,127.0.0.1:4442,127.0.0.1:4443,challenges.cloudflare.com:443' \
-  --allow-read=server/cert.pem,server/key.pem --allow-run=deno \
-  --allow-env=TURNSTILE_SITEKEY,TURNSTILE_SECRET,TURNSTILE_HOSTNAMES,ICARO_DATA,HOME,USERPROFILE --unstable-net \
+deno run --quiet -P=lobby --unstable-net \
   server/lobby_server.ts -cert server/cert.pem -key server/key.pem -wsport 4433
 ```
+
+`-P=lobby` is the `lobby` permission set in the root `deno.json`: listen on 4433 and on 127.0.0.1 ports 4434–4443, reach `challenges.cloudflare.com:443`, read the cert and key, run `deno`, and the Turnstile and data-folder environment variables.
 
 The lobby server listens on port `4433` and spawns `game_server.ts` child
 processes on ports `4434`–`4443` (up to 10 concurrent rooms), using the same
@@ -505,12 +507,11 @@ deno run '--allow-net=0.0.0.0:8080' --allow-read --allow-env=ICARO_DATA,HOME,USE
   `../tools/dev/README.md`)
 - `sys_server.ts` — Deno system utilities and production log filtering
   (`__ICARO_QUIET_LOGS`)
-- `deno.json` — Maps `"three"` to `npm:three`, and the MCP SDK and zod for
-  `agent_mcp.ts` and `dev_mcp.ts`, when running from `server/` (the root
-  `deno.json` has the same `three` map; keep the two in step). Its lockfile is
-  `server/deno.lock`, separate from the root `deno.lock` because the root config
-  also resolves the `package.json` dev dependencies; sharing one lockfile made
-  each config rewrite it
+- `deno.json` — Workspace member. Maps `"three"` to `npm:three`, and the MCP
+  SDK and zod for `agent_mcp.ts` and `dev_mcp.ts`, when running from `server/`
+  (the root `deno.json` has the same map; keep the two in step). Its
+  `compilerOptions.lib` is `deno.window`, which is what `deno check` uses for
+  files under `server/`. The lockfile is the workspace root `deno.lock`
 - `Dockerfile` — The game-room image (see [Container Image](#container-image))
 
 **Tests & utilities:**
@@ -567,8 +568,11 @@ Cloudflare Containers run `linux/amd64`; on an Apple Silicon Mac add
 `--platform linux/amd64`.
 
 The image is the pinned `denoland/deno` Debian image (the Deno version in
-`.tool-versions`) plus an allowlist: `deno.json`, `deno.lock`, `server/`, `src/`
-and `tools/fetch_data.js`. A first build stage runs `deno task fetch-data`
+`.tool-versions`) plus an allowlist: `deno.json`, `deno.lock`, `package.json`,
+`server/`, `src/` and `tools/fetch_data.js`. Both stages copy `deno.lock` and
+`package.json` so `--frozen-lockfile` matches the lock (it records the root
+package's npm dependencies, and nothing from `package.json` is installed). A
+first build stage runs `deno task fetch-data`
 (LibreQuake's pinned `full.zip`, refused if its SHA-256 differs), and the image
 keeps only its `id1/pak0.pak`, `id1/pak1.pak`, loose `id1/maps/` and licence
 texts (`id1/docs/copying`, `id1/docs/misc-docs/copying`,

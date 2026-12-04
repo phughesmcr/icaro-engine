@@ -9,9 +9,10 @@
 #   sh tools/check_container_image.sh --no-run # skip starting a room
 #
 # 1. The build context of this working tree, as .dockerignore filters it,
-#    holds only the allowlist (deno.json, deno.lock, server/, src/,
-#    tools/fetch_data.js), no .pak at all and no TLS or env files. Read-only:
-#    works with registered data present.
+#    holds only the allowlist (deno.json, deno.lock, package.json, server/,
+#    src/, tools/fetch_data.js), no .pak at all and no TLS or env files.
+#    package.json is copied into both stages so --frozen-lockfile matches
+#    deno.lock. Read-only: works with registered data present.
 # 2. The same for a copy of the tracked and untracked (not ignored) files with
 #    decoy paks and keys planted where real ones would be, so the guard is
 #    tested even on a clean checkout. The working tree is never written to.
@@ -56,8 +57,8 @@ check_context() {
 	label=$1
 	ctx=$2
 	top=$(cd "$ctx" && find . -mindepth 1 -maxdepth 1 | sed 's|^\./||' | sort | tr '\n' ' ')
-	[ "$top" = "deno.json deno.lock server src tools " ] ||
-		fail "$label: build context top level is '$top', expected 'deno.json deno.lock server src tools '"
+	[ "$top" = "deno.json deno.lock package.json server src tools " ] ||
+		fail "$label: build context top level is '$top', expected 'deno.json deno.lock package.json server src tools '"
 	tools=$(cd "$ctx/tools" && find . -mindepth 1 | sed 's|^\./||' | tr '\n' ' ')
 	[ "$tools" = "fetch_data.js " ] ||
 		fail "$label: build context tools/ holds '$tools', expected only fetch_data.js"
