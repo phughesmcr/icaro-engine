@@ -54,13 +54,14 @@ dead players. There is no error smoothing and no error counter. Debug cvars:
 
 **Servers and rooms.** `server/lobby_server.js` (port 4433) spawns one Deno
 process per room (`room_process_manager.ts`, ports from 4434, `MAX_ROOMS` 10),
-each with scoped `--allow-net`; a room exits after 300 s idle. Rooms hold 2 to
-16 players (`room_config.js`). The lobby caps sessions (64, 8 per IP), rooms (3
-per IP) and creates (3 per IP and 10 in all per minute), and Turnstile gates
-creation. Browser-hosted rooms are signalled by `server/lobby_rtc.js` and, in
-production, one Cloudflare Durable Object (`cloudflare/lobby`). The servers bind
-every address (`server/quic_listen.ts`); there is no bind option. Game traffic
-has no rate limit beyond session and queue caps.
+each with scoped `--allow-net`; a room exits after 300 s idle. Rooms hold up to
+16 players, 4 by default (`room_config.js`). The lobby caps sessions (64, 8 per
+IP), rooms (3 per IP) and creates (3 per IP and 10 in all per minute), and
+Turnstile gates creation. Browser-hosted rooms are signalled by
+`server/lobby_rtc.js` and, in production, one Cloudflare Durable Object
+(`cloudflare/lobby`). The servers bind every address (`server/quic_listen.ts`);
+there is no bind option. Game traffic has no rate limit beyond session and queue
+caps.
 
 **Headless and MCP.** `server/headless_host.js` is one engine per process (its
 header: `Host_Init` can't run twice), a loopback single-player host. No headless
@@ -81,19 +82,19 @@ No tool anywhere injects latency or loss.
 Ranked by what a player would notice. "Reference" is where the behaviour to
 compare against lives.
 
-| gap | what                                                                                                                                                                                                                                                                                                                                                                                                                                 | reference                                                                                                                                                      | Icaro                                                                                 |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| G1  | **Input edges dropped.** The sequencer keeps only the newest of a run of unreliable packets, on the server's receive path too. The client sends about 3.6 moves per 20 Hz server tick and clears `in_impulse` and the button edges after each, so an impulse (weapon switch) or a short tap in any but the last move of a tick should be lost, even with no packet loss. NetQuake reads every datagram and keeps a non-zero impulse. | `WinQuake/sv_user.c` `SV_ReadClientMessage`, `SV_ReadClientMove`; `QW/server/sv_user.c` `SV_ExecuteClientMessage` (three cmds a packet)                        | `net_channel.ts:210,233`, `server/net_websocket_server.ts:562`, `cl_input.ts:571-584` |
-| G3  | **Remote players step.** Extrapolated as in QW, but QW servers send 50 to 77 packets a second; Icaro's dedicated server sends 20, so every other player steps on each snapshot. Their `buttons` (jump) aren't sent.                                                                                                                                                                                                                  | `QW/client/cl_ents.c` `CL_LinkPlayers`; Ironwail `cl_main.c` `CL_LerpPoint` (entity lerp between messages)                                                     | `cl_pred.ts:619`, `cl_main.ts:1083`, `sv_main.ts:1923-1946`                           |
-| G2  | **Server and client step differently.** The server moves the player by one 50 ms dt (with `setInterval` jitter); the client replays 13.9 ms moves. Friction and gravity depend on dt, so a residual remains after every ack, and a listen host ticks at 72 Hz. QW runs each cmd with its msec on both sides.                                                                                                                         | `QW/server/sv_user.c` `SV_RunCmd`; `QW/client/cl_pred.c` `CL_PredictUsercmd`                                                                                   | `game_server.js:629,752`, `cl_input.ts:598`, `cl_pred.ts:1167`                        |
-| G4  | **Inferred acks, no smoothing.** With no move sequence, the replay start is guessed from the transport ack and a latency average, the likeliest source of mispredictions under jitter. A correction snaps the view (`view.ts:499`); id's QW doesn't smooth either.                                                                                                                                                                   | `QW/client/net_chan.c` (explicit sequences)                                                                                                                    | `cl_pred.ts:451,492`, `src/core/client/view.ts:499`                                   |
-| G5  | **No diagnostics.** No netgraph, loss or choke display, `showpackets` or `showdrop`; `net.ts`'s `messagesSent`, `messagesReceived` and `unreliableMessagesSent` are constant 0, so NetQuake's `net_stats` has nothing to show.                                                                                                                                                                                                       | `QW/client/cl_parse.c` (packet loss), `QW/client/r_main.c` `R_NetGraph`, `QW/client/net_chan.c` `showpackets`, `showdrop`; `WinQuake/net_dgrm.c` `NET_Stats_f` | `net.ts:348-350`, `sbar.ts:1742`, `host_cmd.ts:1546`                                  |
-| G9  | **No fake latency or loss.** Neither has id's QW nor QuakeSpasm nor Ironwail. The hooks are `PacketChannel` (`net_channel.ts:19`) and `NET_SendUnreliableMessage` / `NET_GetMessage`.                                                                                                                                                                                                                                                | none                                                                                                                                                           | `net_main.ts`                                                                         |
-| G10 | **No `rate` or bandwidth budget.** Choke is socket-buffer back-pressure, not QW's rate. WebSocket's "unreliable" lane is TCP.                                                                                                                                                                                                                                                                                                        | `QW/client/net_chan.c` `Netchan_CanPacket`, `svc_chokecount`                                                                                                   | `server/net_websocket_server.ts:766,835`, `sv_main.ts:2062`                           |
-| G11 | Brush-entity physents use snapshot origins, so lifts and doors may mispredict. Not seen in play.                                                                                                                                                                                                                                                                                                                                     | `QW/client/cl_ents.c` `CL_SetSolidEntities`                                                                                                                    | `cl_pred.ts`                                                                          |
-| G7  | `net_messagetimeout` is 300 s (QW 65 s); the ping echo in `clc_move` can be forged; moves have no flood limit.                                                                                                                                                                                                                                                                                                                       | `QW/server/sv_main.c`                                                                                                                                          | `net_main.ts:192`, `sv_user.ts:593`                                                   |
-| G8  | No spectators. NetQuake has none; QW's are `cl_cam.c`.                                                                                                                                                                                                                                                                                                                                                                               | `QW/client/cl_cam.c`                                                                                                                                           | none                                                                                  |
-| G12 | Weapon fire and the view model aren't predicted. As in QW; not a gap.                                                                                                                                                                                                                                                                                                                                                                | `QW/client/cl_pred.c`                                                                                                                                          | `cl_pred.ts:1058`                                                                     |
+| gap | what                                                                                                                                                                                                                                                                                                                                                                                                                                 | reference                                                                                                                                                                        | Icaro                                                                                 |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| G1  | **Input edges dropped.** The sequencer keeps only the newest of a run of unreliable packets, on the server's receive path too. The client sends about 3.6 moves per 20 Hz server tick and clears `in_impulse` and the button edges after each, so an impulse (weapon switch) or a short tap in any but the last move of a tick should be lost, even with no packet loss. NetQuake reads every datagram and keeps a non-zero impulse. | `WinQuake/sv_user.c` `SV_ReadClientMessage`, `SV_ReadClientMove`; `QW/server/sv_user.c` `SV_ExecuteClientMessage` (three cmds a packet)                                          | `net_channel.ts:210,233`, `server/net_websocket_server.ts:562`, `cl_input.ts:571-584` |
+| G3  | **Remote players step.** Extrapolated as in QW, but QW servers send 50 to 77 packets a second; Icaro's dedicated server sends 20, so every other player steps on each snapshot. Their `buttons` (jump) aren't sent.                                                                                                                                                                                                                  | `QW/client/cl_ents.c` `CL_LinkPlayers`; Ironwail `cl_main.c` `CL_LerpPoint` (entity lerp between messages)                                                                       | `cl_pred.ts:619`, `cl_main.ts:1083`, `sv_main.ts:1923-1946`                           |
+| G2  | **Server and client step differently.** The server moves the player by one 50 ms dt (with `setInterval` jitter); the client replays 13.9 ms moves. Friction and gravity depend on dt, so a residual remains after every ack, and a listen host ticks at 72 Hz. QW runs each cmd with its msec on both sides.                                                                                                                         | `QW/server/sv_user.c` `SV_RunCmd`; `QW/client/cl_pred.c` `CL_PredictUsercmd`                                                                                                     | `game_server.js:629,752`, `cl_input.ts:598`, `cl_pred.ts:1167`                        |
+| G4  | **Inferred acks, no smoothing.** With no move sequence, the replay start is guessed from the transport ack and a latency average, the likeliest source of mispredictions under jitter. A correction snaps the view (`view.ts:499`); id's QW doesn't smooth either.                                                                                                                                                                   | `QW/client/net_chan.c` (explicit sequences)                                                                                                                                      | `cl_pred.ts:451,492`, `src/core/client/view.ts:499`                                   |
+| G5  | **No diagnostics.** No netgraph, loss or choke display, `showpackets` or `showdrop`; `net.ts`'s `messagesSent`, `messagesReceived` and `unreliableMessagesSent` are constant 0, so NetQuake's `net_stats` has nothing to show.                                                                                                                                                                                                       | `QW/client/cl_parse.c` (packet loss), `QW/client/r_misc.c` and `gl_ngraph.c` `R_NetGraph`, `QW/client/net_chan.c` `showpackets`, `showdrop`; `WinQuake/net_dgrm.c` `NET_Stats_f` | `net.ts:348-350`, `sbar.ts:1742`, `host_cmd.ts:1546`                                  |
+| G9  | **No fake latency or loss.** Neither has id's QW nor QuakeSpasm nor Ironwail. The hooks are `PacketChannel` (`net_channel.ts:19`) and `NET_SendUnreliableMessage` / `NET_GetMessage`.                                                                                                                                                                                                                                                | none                                                                                                                                                                             | `net_main.ts`                                                                         |
+| G10 | **No `rate` or bandwidth budget.** Choke is socket-buffer back-pressure, not QW's rate. WebSocket's "unreliable" lane is TCP.                                                                                                                                                                                                                                                                                                        | `QW/client/net_chan.c` `Netchan_CanPacket`, `svc_chokecount`                                                                                                                     | `server/net_websocket_server.ts:766,835`, `sv_main.ts:2062`                           |
+| G11 | Brush-entity physents use snapshot origins, so lifts and doors may mispredict. Not seen in play.                                                                                                                                                                                                                                                                                                                                     | `QW/client/cl_ents.c` `CL_SetSolidEntities`                                                                                                                                      | `cl_pred.ts`                                                                          |
+| G7  | `net_messagetimeout` is 300 s (QW 65 s); the ping echo in `clc_move` can be forged; moves have no flood limit.                                                                                                                                                                                                                                                                                                                       | `QW/server/sv_main.c`                                                                                                                                                            | `net_main.ts:192`, `sv_user.ts:593`                                                   |
+| G8  | No spectators. NetQuake has none; QW's are `cl_cam.c`.                                                                                                                                                                                                                                                                                                                                                                               | `QW/client/cl_cam.c`                                                                                                                                                             | none                                                                                  |
+| G12 | Weapon fire and the view model aren't predicted. As in QW; not a gap.                                                                                                                                                                                                                                                                                                                                                                | `QW/client/cl_pred.c`                                                                                                                                                            | `cl_pred.ts:1058`                                                                     |
 
 **Matches the reference or deliberate, so leave alone:** delta packet entities
 and PVS, the extrapolation formula, the 1400-byte datagram, `cl_nqpmove` (the
@@ -157,9 +158,9 @@ Follow-ups left in merged PRs: prefix matching in `SV_ClientCommandAllowed`
 ## Baseline, 2026-12-04
 
 **Tests.** The 33 multiplayer test files (`net_*`, `pmove*`, `cl_pred*`,
-`cl_ping`, `lobby*`, `cloudflare_lobby*`, `server_*`, `listen_server`,
-`protocol_icaro`, `headless_*`, `game_server*`, `dedicated_server*`,
-`menu_room*` and `menu_server*`): 300 passed, 0 failed, 6 s.
+`lobby*`, `cloudflare_lobby*`, `server_*`, `listen_server`, `protocol_icaro`,
+`headless_*`, `game_server*`, `dedicated_server*`, `menu_room*` and
+`menu_server*`): 300 passed, 0 failed, 6 s.
 
 **Bandwidth, loopback single player.** Through `deno task dev-run`, wrapping the
 loopback driver's sends, walking forward for 720 tics (10 s). This is one
@@ -175,9 +176,10 @@ So about 4.1 KB/s down and 1.5 KB/s up (21 B a move) at 72 Hz. Prediction error
 couldn't be measured: prediction is off on a loopback host, and no headless
 client reaches a remote server, which is step 9.1.
 
-The script (`deno task dev-run <file>`):
+The script as run (`deno task dev-run <file>`):
 
 ```js
+// Loopback bandwidth: bytes the server sends one client per server frame.
 export default async function ({ open }) {
   const out = {};
   for (const [base, map] of [["librequake", "lq_e1m2"], ["icaro", "start"]]) {
@@ -187,23 +189,20 @@ export default async function ({ open }) {
       const net = await load("src/core/net.ts");
       const loop = await load("src/core/net_loop.ts");
       const d = net.net_drivers[0];
-      const bw = { rel: [], unrel: [], up: 0, upn: 0 };
-      globalThis.__bw = bw;
-      for (
-        const [name, arr] of [["SendMessage", bw.rel], [
-          "SendUnreliableMessage",
-          bw.unrel,
-        ]]
-      ) {
+      const g = globalThis;
+      g.__bw = { rel: [], unrel: [], up: 0, upn: 0 };
+      const wrap = (name, arr) => {
         const f = d[name];
         d[name] = (sock, data) => {
           if (loop.Loop_IsClientSocket(sock)) {
-            bw.up += data.cursize;
-            bw.upn++;
+            g.__bw.up += data.cursize;
+            g.__bw.upn++;
           } else arr.push(data.cursize);
           return f(sock, data);
         };
-      }
+      };
+      wrap("SendMessage", g.__bw.rel);
+      wrap("SendUnreliableMessage", g.__bw.unrel);
     });
     await s.step(720, { buttons: "forward" });
     out[`${base}/${map}`] = await s.eval(() => {
@@ -211,13 +210,16 @@ export default async function ({ open }) {
       const u = b.unrel.slice().sort((x, y) => x - y);
       const sum = u.reduce((a, x) => a + x, 0);
       return {
-        n: u.length,
-        mean: sum / u.length,
-        p50: u[u.length >> 1],
+        unreliable_msgs: u.length,
+        unreliable_bytes: sum,
+        mean: Math.round(sum / Math.max(1, u.length)),
+        p50: u[Math.floor(u.length / 2)],
         p95: u[Math.floor(u.length * 0.95)],
         max: u[u.length - 1],
-        reliable: b.rel.length,
-        up: [b.upn, b.up],
+        reliable_msgs: b.rel.length,
+        reliable_bytes: b.rel.reduce((a, x) => a + x, 0),
+        up_msgs: b.upn,
+        up_bytes: b.up,
       };
     });
     await s.close();
