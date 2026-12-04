@@ -990,7 +990,7 @@ g (#521) and f (#524); the status-bar strips with `scr_sbaralpha 1` (#519);
 Controls-menu entries for zoom (#518, #520).
 
 In flight: the split-lightmap batch cost and the unused
-`msurface_t.cached_light`; and Phase 8 steps 8.1 and 8.6.
+`msurface_t.cached_light`. Phase 8 steps 8.1 (#516) and 8.6 (#514) are done.
 
 Waiting:
 
