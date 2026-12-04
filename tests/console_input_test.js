@@ -1,5 +1,5 @@
 // Console input, scrolling and the console scale.
-import { assertEqual } from "./assert.js";
+import { assertEqual } from "./support/assert.js";
 import { key_state } from "../src/core/key_state.ts";
 import { con_state } from "../src/core/con_state.ts";
 

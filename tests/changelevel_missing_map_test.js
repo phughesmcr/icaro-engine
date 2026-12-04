@@ -1,7 +1,7 @@
 // changelevel to a map that isn't there raises Host_Error before anything
 // else, as QuakeSpasm and Ironwail's Host_Changelevel_f do (host_cmd.ts).
 
-import { assert } from "./assert.js";
+import { assert } from "./support/assert.js";
 import {
   headless_frame,
   headless_init,
@@ -12,7 +12,7 @@ import { Con_SetPrintFunctions } from "../src/core/common.ts";
 import { Cbuf_AddText } from "../src/core/cmd.ts";
 import { sv } from "../src/core/server/server.ts";
 import { GD_BASE_MAPS } from "../server/game_data.ts";
-import { TD_WithBasePak } from "./test_data.js";
+import { TD_WithBasePak } from "./support/test_data.js";
 import { _sprintf } from "../src/core/console.ts";
 
 Deno.test("changelevel: a missing map ends the game with Host_Error", async () => {

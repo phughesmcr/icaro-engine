@@ -11,7 +11,7 @@ import {
   searchIcaro,
   searchReference,
 } from "../tools/dev/ref.ts";
-import { assert, assertEqual, assertJson } from "./assert.js";
+import { assert, assertEqual, assertJson } from "./support/assert.js";
 
 const SCREEN_C = [
   "/*",

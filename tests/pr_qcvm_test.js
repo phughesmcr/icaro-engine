@@ -2,7 +2,7 @@
 // state each VM keeps, and the non-fatal load of a second progs. The progs are
 // built by synthetic_progs.js.
 
-import { assertEqual } from "./assert.js";
+import { assertEqual } from "./support/assert.js";
 import * as common from "../src/core/common.ts";
 import {
   ev_float,
@@ -48,8 +48,8 @@ import {
 } from "../src/core/progs_state.ts";
 import { server_context } from "../src/core/server_context.ts";
 import "../src/core/server/progdefs.ts";
-import { TP_InitPrEdict } from "./pr_bind.js";
-import { parm, ProgsWriter } from "./synthetic_progs.js";
+import { TP_InitPrEdict } from "./support/pr_bind.js";
+import { parm, ProgsWriter } from "./support/synthetic_progs.js";
 
 const printed = [];
 common.Con_SetPrintFunctions(

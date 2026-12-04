@@ -1,4 +1,4 @@
-import { assertEqual } from "./assert.js";
+import { assertEqual } from "./support/assert.js";
 import { r_state } from "../src/render/r_state.ts";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
@@ -9,10 +9,10 @@ const loss = await import("../src/platform/browser/gl_contextloss.ts");
 const postprocess = await import("../src/render/gl_postprocess.ts");
 const gl_screen = await import("../src/core/client/gl_screen.ts");
 const { vid_state } = await import("../src/platform/vid_state.ts");
-import { TC_Set } from "./client_bind.js";
+import { TC_Set } from "./support/client_bind.js";
 const console_ = await import("../src/core/console.ts");
 const cmd = await import("../src/core/cmd.ts");
-const { TR_BindClient } = await import("./render_bind.js");
+const { TR_BindClient } = await import("./support/render_bind.js");
 TR_BindClient();
 
 function makeCanvas() {

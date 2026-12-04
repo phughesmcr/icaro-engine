@@ -3,7 +3,7 @@
 // picture translates through the colour ranges, the help text fits its page,
 // and the build is deterministic.
 
-import { assertEqual } from "./assert.js";
+import { assertEqual } from "./support/assert.js";
 import { fileURLToPath } from "node:url";
 import { Gfx_Build } from "../tools/base/gfx.js";
 import { HELP_PAGES } from "../tools/base/help.js";

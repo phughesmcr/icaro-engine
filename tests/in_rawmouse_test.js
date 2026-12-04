@@ -1,6 +1,6 @@
 // in_web.ts: raw mouse pointer lock (unadjustedMovement, its retry and the
 // fullscreen fallback) and the browser input handlers.
-import { assertEqual } from "./assert.js";
+import { assertEqual } from "./support/assert.js";
 import { key_state } from "../src/core/key_state.ts";
 
 // Load the renderer's module cycle in its safe order.

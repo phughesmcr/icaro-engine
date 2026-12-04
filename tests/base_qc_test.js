@@ -4,7 +4,7 @@
 // the pak built with it is within its budget. No compiler is run: after a
 // QuakeC change, `deno task base-qc` recompiles it.
 
-import { assert, assertEqual } from "./assert.js";
+import { assert, assertEqual } from "./support/assert.js";
 import { fileURLToPath } from "node:url";
 import { COM_InitArgv } from "../src/core/common.ts";
 import { Cbuf_Init, Cmd_Init } from "../src/core/cmd.ts";

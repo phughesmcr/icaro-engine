@@ -1,4 +1,4 @@
-import { assertEqual, assertNear } from "./assert.js";
+import { assertEqual, assertNear } from "./support/assert.js";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../src/render/gl_rsurf.ts");
@@ -12,7 +12,7 @@ const { sv } = await import("../src/core/server/server.ts");
 const { cl_state } = await import("../src/core/client/cl_state.ts");
 const { cl_nopred } = await import("../src/core/client/cl_pred.ts");
 const { r_origin } = await import("../src/core/render.ts");
-const { TR_BindClient, cl_frame } = await import("./render_bind.js");
+const { TR_BindClient, cl_frame } = await import("./support/render_bind.js");
 TR_BindClient();
 
 Deno.test("dynamic light corona scale comes from radius, not time left, with zero PointLights", () => {

@@ -6,8 +6,8 @@
 // the port. This module imports only client.ts, so it changes no test's
 // module order.
 
-import { client_host_state } from "../src/core/client_host.ts";
-import { cl, cls } from "../src/core/client/client.ts";
+import { client_host_state } from "../../src/core/client_host.ts";
+import { cl, cls } from "../../src/core/client/client.ts";
 
 function noop() {}
 

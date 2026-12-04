@@ -1,4 +1,4 @@
-import { assertEqual } from "./assert.js";
+import { assertEqual } from "./support/assert.js";
 import { com_args_state } from "../src/core/com_args_state.ts";
 // Listen-server rules: -listen in Host_FindMaxClients (WinQuake/host.c), and
 // a host tab going away telling its players (Host_PageHide, a web addition).

@@ -4,7 +4,7 @@
 // against a minimal stand-in for the DOM.
 
 import { BACKDROPS } from "../tools/base/launcher_art.js";
-import { assert } from "./assert.js";
+import { assert } from "./support/assert.js";
 import {
   Intro_AfterPaint,
   Intro_Decide,

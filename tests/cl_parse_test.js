@@ -1,5 +1,5 @@
 // cl_parse.ts: server messages (achievements, lazily loaded maps).
-import { assertEqual } from "./assert.js";
+import { assertEqual } from "./support/assert.js";
 import { msg_state } from "../src/core/msg_state.ts";
 
 // Load the renderer's module cycle in its safe order.
@@ -11,7 +11,9 @@ const { cl, cls, ca_connected, ca_disconnected } = await import(
 );
 const net = await import("../src/core/net.ts");
 const common = await import("../src/core/common.ts");
-const { TC_BindClient, TC_InitClMain } = await import("./client_bind.js");
+const { TC_BindClient, TC_InitClMain } = await import(
+  "./support/client_bind.js"
+);
 await TC_InitClMain();
 const { SV_SendServerinfo } = await import("../src/core/server/sv_main.ts");
 const { client_t, sv, svs } = await import("../src/core/server/server.ts");

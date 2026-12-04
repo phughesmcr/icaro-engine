@@ -3,7 +3,7 @@
 // "= #0" name remap, and the table's "unimplemented builtin" for numbers past
 // id's #78.
 
-import { assertEqual } from "./assert.js";
+import { assertEqual } from "./support/assert.js";
 import * as cmd from "../src/core/cmd.ts";
 import { server_context } from "../src/core/server_context.ts";
 import * as common from "../src/core/common.ts";
@@ -42,7 +42,7 @@ import {
 } from "../src/core/progs.ts";
 import { qcvm } from "../src/core/progs_state.ts";
 import { host_state } from "../src/core/host_state.ts";
-import { TP_InitPrEdict } from "./pr_bind.js";
+import { TP_InitPrEdict } from "./support/pr_bind.js";
 
 const printed = [];
 const dprinted = [];

@@ -1,5 +1,5 @@
 // r_part.ts: particles and their limit.
-import { assertEqual, assertNear } from "./assert.js";
+import { assertEqual, assertNear } from "./support/assert.js";
 import { r_state } from "../src/render/r_state.ts";
 import { com_args_state } from "../src/core/com_args_state.ts";
 
@@ -19,7 +19,7 @@ const {
   R_RocketTrail,
   R_DrawParticles,
 } = await import("../src/render/r_part.ts");
-const { TR_BindClient } = await import("./render_bind.js");
+const { TR_BindClient } = await import("./support/render_bind.js");
 TR_BindClient();
 const common = await import("../src/core/common.ts");
 const r_part = await import("../src/render/r_part.ts");

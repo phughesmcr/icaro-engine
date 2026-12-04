@@ -3,7 +3,7 @@
 // clock. A seeded headless e1m1 run must end in the same state every time,
 // and a different seed must give a different one.
 
-import { assert } from "./assert.js";
+import { assert } from "./support/assert.js";
 import { COM_SetLooseFileBasePaths } from "../src/core/pak.ts";
 import { COM_InitArgv, LOC_Init } from "../src/core/common.ts";
 import { Cbuf_Init, Cmd_Init } from "../src/core/cmd.ts";
@@ -44,7 +44,7 @@ import {
   Sys_SetRandomSeed,
 } from "../src/platform/sys.ts";
 import { GD_DATA_DIR, GD_ID1_DIR, GD_MAPS } from "../server/game_data.ts";
-import { TD_Mount } from "./test_data.js";
+import { TD_Mount } from "./support/test_data.js";
 import { qcvm } from "../src/core/progs_state.ts";
 import { host_timing } from "../src/core/host_state.ts";
 

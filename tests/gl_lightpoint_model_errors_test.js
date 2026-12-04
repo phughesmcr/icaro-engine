@@ -1,4 +1,4 @@
-import { assertEqual, assertNear } from "./assert.js";
+import { assertEqual, assertNear } from "./support/assert.js";
 import { r_state } from "../src/render/r_state.ts";
 // QuakeSpasm/Ironwail fixes in the GL model loader and renderer: model load
 // errors that drop to the console instead of killing the page or room,
@@ -15,7 +15,7 @@ const glquake = await import("../src/render/glquake.ts");
 const bspfile = await import("../src/core/bspfile.ts");
 const { cl } = await import("../src/core/client/client.ts");
 const { COM_AddPack } = await import("../src/core/pak.ts");
-const { TR_BindClient } = await import("./render_bind.js");
+const { TR_BindClient } = await import("./support/render_bind.js");
 TR_BindClient();
 
 function assertThrows(fn, pattern, message) {

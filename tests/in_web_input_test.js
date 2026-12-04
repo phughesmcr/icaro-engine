@@ -1,6 +1,6 @@
 // Input handling tests for in_web.ts / touch.ts (port-review IN-1, IN-2, IN-4, IN-5)
 
-import { assertEqual } from "./assert.js";
+import { assertEqual } from "./support/assert.js";
 import { host_timing } from "../src/core/host_state.ts";
 import { key_state } from "../src/core/key_state.ts";
 import { input_port, INPUT_RegisterPort } from "../src/platform/input_port.ts";
@@ -2792,7 +2792,7 @@ Deno.test("IN: hiding the page opens the menu in single player only", async () =
 
   // keys.ts opens the menu through the GameClient, as CL_Host_Register
   // installs it, so leaving it in place is the real app state
-  const { TC_BindClient } = await import("./client_bind.js");
+  const { TC_BindClient } = await import("./support/client_bind.js");
   const agent = await import("../src/games/quake/agent.ts");
   TC_BindClient();
 

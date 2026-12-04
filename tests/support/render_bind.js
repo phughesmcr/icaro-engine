@@ -4,13 +4,15 @@
 // client.ts bound r_scene and gl_model_upload.ts registered its hooks at
 // import; tests now call TR_BindClient after their bootstrap imports.
 
-const { R_BindScene } = await import("../src/core/r_bind.ts");
+const { R_BindScene } = await import("../../src/core/r_bind.ts");
 const { cl_frame, cl_world } = await import(
-  "../src/core/client/cl_frame.ts"
+  "../../src/core/client/cl_frame.ts"
 );
-const { GL_ModelUploader } = await import("../src/render/gl_model_upload.ts");
+const { GL_ModelUploader } = await import(
+  "../../src/render/gl_model_upload.ts"
+);
 const { Mod_RegisterUploader, Mod_SetLoadClientAssets } = await import(
-  "../src/core/model.ts"
+  "../../src/core/model.ts"
 );
 
 /** Binds cl_frame and cl_world and registers GL_ModelUploader. */

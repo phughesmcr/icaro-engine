@@ -1,11 +1,11 @@
 // gl_warp.ts: splitting the sky texture into layers, and polygon bounds.
-import { assertEqual } from "./assert.js";
+import { assertEqual } from "./support/assert.js";
 
 // Load the renderer's module cycle in its safe order.
 await import("../src/render/gl_rsurf.ts");
 const gl_warp = await import("../src/render/gl_warp.ts");
 const { Con_SetPrintFunctions } = await import("../src/core/common.ts");
-const { TR_BindClient } = await import("./render_bind.js");
+const { TR_BindClient } = await import("./support/render_bind.js");
 TR_BindClient();
 
 // Runs fn and returns what it printed through Con_Printf

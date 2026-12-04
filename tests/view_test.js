@@ -1,9 +1,9 @@
 // view.ts and the view's neighbours: bobbing, stair smoothing, the gun and
 // its kick, colour shifts and their percentages, the chase camera, efrags and
 // the client's entity limits.
-import { assertEqual, assertNear } from "./assert.js";
+import { assertEqual, assertNear } from "./support/assert.js";
 import { sbar_state } from "../src/games/quake/sbar_state.ts";
-import { TC_BindClient, TC_Set } from "./client_bind.js";
+import { TC_BindClient, TC_Set } from "./support/client_bind.js";
 import { msg_state } from "../src/core/msg_state.ts";
 
 // Load the renderer's module cycle in its safe order.

@@ -1,9 +1,9 @@
 // Options > Advanced (web-only): the cvar table's stepping and clamping, and
 // the pages driven by keys and taps.
 
-import { assertEqual } from "./assert.js";
+import { assertEqual } from "./support/assert.js";
 import { menu_state } from "../src/games/quake/menu_state.ts";
-import { TC_RestoreState, TC_SetState } from "./client_bind.js";
+import { TC_RestoreState, TC_SetState } from "./support/client_bind.js";
 import {
   ADV_WHEN,
   advancedPages,

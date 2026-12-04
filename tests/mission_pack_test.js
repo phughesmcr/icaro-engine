@@ -1,4 +1,4 @@
-import { assertEqual } from "./assert.js";
+import { assertEqual } from "./support/assert.js";
 import { key_state } from "../src/core/key_state.ts"; // Mission-pack support (-rogue / -hipnotic): the flags, the game directory
 // search order, the status bar branches and the game options menu lists.
 
@@ -11,7 +11,7 @@ import { sbar_state } from "../src/games/quake/sbar_state.ts";
 import { com_args_state } from "../src/core/com_args_state.ts";
 const sbar = await import("../src/games/quake/sbar.ts");
 const { cl: client_cl } = await import("../src/core/client/client.ts");
-import { TC_BindClient, TC_Set } from "./client_bind.js";
+import { TC_BindClient, TC_Set } from "./support/client_bind.js";
 const menu = await import("../src/games/quake/menu.ts");
 const host = await import("../src/core/host.ts");
 const q = await import("../src/games/quake/quakedef.ts");

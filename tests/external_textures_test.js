@@ -4,7 +4,7 @@
 // Every map, model and image here is synthetic: commercial data must never
 // be committed.
 
-import { assertEqual } from "./assert.js";
+import { assertEqual } from "./support/assert.js";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../src/render/gl_rsurf.ts");
@@ -15,7 +15,7 @@ const { Image_FindExternal } = await import("../src/core/image.ts");
 const { COM_AddPack } = await import("../src/core/pak.ts");
 const { vid } = await import("../src/platform/browser/vid.ts");
 const { writeMap, smallMap } = await import("../tools/base/synthetic_bsp.js");
-const { TR_BindClient } = await import("./render_bind.js");
+const { TR_BindClient } = await import("./support/render_bind.js");
 TR_BindClient();
 
 // A top-down 32-bit targa of width x height, every texel rgba

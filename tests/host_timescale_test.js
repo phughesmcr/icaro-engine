@@ -1,5 +1,5 @@
 // host_timescale and the console under it.
-import { assertEqual, assertNear } from "./assert.js";
+import { assertEqual, assertNear } from "./support/assert.js";
 import {
   _Host_FilterTime,
   _Host_NetFrame,
@@ -9,7 +9,7 @@ import {
 } from "../src/core/host.ts";
 import { host_timing } from "../src/core/host_state.ts";
 import { scr_state } from "../src/core/client/scr_state.ts";
-import { TC_RestoreState, TC_SetState } from "./client_bind.js";
+import { TC_RestoreState, TC_SetState } from "./support/client_bind.js";
 
 // Load the renderer's module cycle in its safe order.
 await import("../src/render/gl_rsurf.ts");

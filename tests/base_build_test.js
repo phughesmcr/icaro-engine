@@ -4,7 +4,7 @@
 // built without progs.dat; tests/base_qc_test.js builds it with the committed
 // one.
 
-import { assertEqual } from "./assert.js";
+import { assertEqual } from "./support/assert.js";
 import { fileURLToPath } from "node:url";
 import { com_args_state } from "../src/core/com_args_state.ts";
 import { BASE_PAK_MARKER, COM_LoadPackFile } from "../src/core/pak.ts";

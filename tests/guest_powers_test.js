@@ -6,8 +6,8 @@
 // sv_main.c SV_ExtractFromUserinfo), and their color changes like their names.
 // A guest's status shows no one else's address.
 
-import { assertEqual } from "./assert.js";
-import { TD_MountBase } from "./test_data.js";
+import { assertEqual } from "./support/assert.js";
+import { TD_MountBase } from "./support/test_data.js";
 import { host_state } from "../src/core/host_state.ts";
 import { qcvm } from "../src/core/progs_state.ts";
 

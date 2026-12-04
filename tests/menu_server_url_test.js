@@ -1,4 +1,4 @@
-import { assertEqual } from "./assert.js";
+import { assertEqual } from "./support/assert.js";
 import { key_state } from "../src/core/key_state.ts"; // The web multiplayer menus and the page's ?server= link: the lobby address
 // is checked before it reaches the command buffer, it is kept in the page
 // URL, and Start Game sends one room request at a time.
@@ -8,7 +8,7 @@ const common = await import("../src/core/common.ts");
 const keys = await import("../src/core/keys.ts");
 import { menu_state } from "../src/games/quake/menu_state.ts";
 const menu = await import("../src/games/quake/menu.ts");
-import { TC_BindClient } from "./client_bind.js";
+import { TC_BindClient } from "./support/client_bind.js";
 const sys = await import("../src/platform/sys.ts");
 
 // Replace a global for the length of fn, then put it back.

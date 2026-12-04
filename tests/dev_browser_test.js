@@ -3,7 +3,7 @@
 // shot writes, and the runner's flags. Sessions in a browser are checked by
 // hand (tools/dev/README.md).
 
-import { assert, assertJson } from "./assert.js";
+import { assert, assertJson } from "./support/assert.js";
 import {
   Dev_BrowserOptions,
   Dev_ContentPaks,

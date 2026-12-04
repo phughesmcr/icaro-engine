@@ -2,7 +2,7 @@
 // autocvar_ globals of both VMs (pr_edict.ts). The progs are built by
 // synthetic_progs.js.
 
-import { assertEqual } from "./assert.js";
+import { assertEqual } from "./support/assert.js";
 import * as common from "../src/core/common.ts";
 import {
   ev_float,
@@ -50,9 +50,9 @@ import * as net from "../src/core/net.ts";
 import * as net_loop from "../src/core/net_loop.ts";
 import { clc_stringcmd } from "../src/core/protocol_defs.ts";
 import { SV_ReadClientMessage } from "../src/core/server/sv_user.ts";
-import { TP_InitPrEdict } from "./pr_bind.js";
-import { SV_TestState } from "./sv_test_state.js";
-import { ProgsWriter } from "./synthetic_progs.js";
+import { TP_InitPrEdict } from "./support/pr_bind.js";
+import { SV_TestState } from "./support/sv_test_state.js";
+import { ProgsWriter } from "./support/synthetic_progs.js";
 
 const CRC = 5927;
 const ENTITYFIELDS = 128;

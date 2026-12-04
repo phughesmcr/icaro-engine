@@ -4,7 +4,7 @@
 // play (host.ts Host_CheckAutosave, sv_autosave) and autoload (host_cmd.ts
 // Host_AutoLoad, sv_autoload): when it saves and what death loads.
 
-import { assert } from "./assert.js";
+import { assert } from "./support/assert.js";
 import { Con_SetPrintFunctions } from "../src/core/common.ts";
 import { Con_DPrintf, Con_Printf } from "../src/core/console.ts";
 import {
@@ -43,7 +43,7 @@ import {
 } from "../src/platform/browser/autosave.ts";
 import { Storage_ListSettingKeys } from "../src/platform/storage_port.ts";
 import { GD_BASE_MAPS } from "../server/game_data.ts";
-import { TD_WithBasePak } from "./test_data.js";
+import { TD_WithBasePak } from "./support/test_data.js";
 
 // --- pure rules ---
 

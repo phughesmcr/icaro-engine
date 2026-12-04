@@ -2,7 +2,7 @@
 // hold, and mounting them from a Blob (pak.ts COM_OpenBlobPak and
 // COM_SetUserPaks). Paks here are built in memory: never registered data.
 
-import { assertEqual } from "./assert.js";
+import { assertEqual } from "./support/assert.js";
 import {
   COM_AddPack,
   COM_AddPakSequence,

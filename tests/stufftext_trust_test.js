@@ -4,7 +4,7 @@
 // loopback client of an active server) runs as in id's C. The engine runs
 // headless (server/headless_host.ts), so the commands are the real ones.
 
-import { assert } from "./assert.js";
+import { assert } from "./support/assert.js";
 import { headless_init, headless_map } from "../server/headless_host.ts";
 import {
   CL_ClearStuffText,
@@ -37,7 +37,7 @@ import { in_attack } from "../src/core/client/cl_input.ts";
 import { Fog_GetState } from "../src/core/gl_fog.ts";
 import { sv } from "../src/core/server/server.ts";
 import { GD_BASE_MAPS } from "../server/game_data.ts";
-import { TD_WithBasePak } from "./test_data.js";
+import { TD_WithBasePak } from "./support/test_data.js";
 import { cmd_state } from "../src/core/cmd_state.ts";
 
 // Host_Init runs once per process; the tests share this host and run in order

@@ -1,8 +1,8 @@
 // Port-inventory gap G7: gl_draw.c Draw_Init stamps "(gl 1.00) 1.09" onto
 // gfx/conback.lmp with Draw_CharToConback.
 
-import { assertEqual } from "./assert.js";
-import { TD_MountBase } from "./test_data.js";
+import { assertEqual } from "./support/assert.js";
+import { TD_MountBase } from "./support/test_data.js";
 
 await import("../src/render/gl_rsurf.ts");
 

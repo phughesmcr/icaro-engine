@@ -1,7 +1,7 @@
 // The map tour (tools/dev/tour.ts, deno task dev-tour): what fails it, and
 // headless tours of Icaro's base and LibreQuake, each session a child process.
 
-import { assert, assertJson } from "./assert.js";
+import { assert, assertJson } from "./support/assert.js";
 import { fileURLToPath } from "node:url";
 import {
   dev_tour,

@@ -1,5 +1,5 @@
 // gl_rmisc.ts: R_Init's cvars, player skins and the far clip.
-import { assert, assertEqual } from "./assert.js";
+import { assert, assertEqual } from "./support/assert.js";
 import { cl_state } from "../src/core/client/cl_state.ts";
 import { r_state } from "../src/render/r_state.ts";
 
@@ -12,7 +12,7 @@ const { cl, cl_static_entities, cl_visedicts, cl_entities } = await import(
   "../src/core/client/client.ts"
 );
 const { SPR_SINGLE } = await import("../src/core/gl_model.ts");
-const { TR_BindClient, cl_world } = await import("./render_bind.js");
+const { TR_BindClient, cl_world } = await import("./support/render_bind.js");
 TR_BindClient();
 const { mod_alias, mod_sprite } = await import("../src/render/gl_rmain.ts");
 const glquake = await import("../src/render/glquake.ts");

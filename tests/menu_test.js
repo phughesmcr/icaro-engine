@@ -1,9 +1,13 @@
 // menu.ts: menus, saving and scaling.
-import { assertEqual } from "./assert.js";
+import { assertEqual } from "./support/assert.js";
 import { key_state } from "../src/core/key_state.ts";
 import { menu_state } from "../src/games/quake/menu_state.ts";
 import { com_args_state } from "../src/core/com_args_state.ts";
-import { TC_BindClient, TC_RestoreState, TC_SetState } from "./client_bind.js";
+import {
+  TC_BindClient,
+  TC_RestoreState,
+  TC_SetState,
+} from "./support/client_bind.js";
 
 // Load the renderer's module cycle in its safe order.
 await import("../src/render/gl_rsurf.ts");

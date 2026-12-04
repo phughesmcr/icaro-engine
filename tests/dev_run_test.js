@@ -3,7 +3,7 @@
 // base and on LibreQuake, each in a child process, and the import graph that
 // keeps the dev tools out of the game and the servers.
 
-import { assert, assertJson } from "./assert.js";
+import { assert, assertJson } from "./support/assert.js";
 import { fileURLToPath } from "node:url";
 import { dev_run, dev_script_path } from "../tools/dev/run.ts";
 import { dev_open } from "../tools/dev/session.ts";

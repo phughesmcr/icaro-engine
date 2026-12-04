@@ -2,7 +2,7 @@
 // layout and the marker that makes a second run a no-op. The release zip is
 // a small one built here, served by a fake fetch, so nothing goes online.
 
-import { assert } from "./assert.js";
+import { assert } from "./support/assert.js";
 import * as zip from "@zip.js/zip.js";
 import { FD_MARKER, FetchData_Run } from "../tools/fetch_data.js";
 import { LQ_RELEASES } from "../src/platform/browser/librequake.ts";

@@ -1,4 +1,4 @@
-import { assertEqual } from "./assert.js";
+import { assertEqual } from "./support/assert.js";
 import { key_state } from "../src/core/key_state.ts"; // Tests for the sound, console, menu and status-bar fixes
 // (port review SP-7, MP-3, C-8 .. C-14, C-20 .. C-22).
 
@@ -17,7 +17,7 @@ const draw = await import("../src/core/gl_draw.ts");
 const { cl, cls } = await import("../src/core/client/client.ts");
 const { sv } = await import("../src/core/server/server.ts");
 const { host_timing } = await import("../src/core/host_state.ts");
-import { TC_BindClient, TC_Set } from "./client_bind.js";
+import { TC_BindClient, TC_Set } from "./support/client_bind.js";
 // CL_Host_Register binds the sound listener (cl.viewentity, cl.worldmodel)
 const { cl_listener } = await import("../src/core/client/cl_frame.ts");
 snd_dma.S_SetListener(cl_listener);

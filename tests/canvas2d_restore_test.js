@@ -3,8 +3,8 @@
 // the DOM: lose() does what a loss does, blanking the bitmap and then firing
 // contextrestored.
 
-import { assertEqual } from "./assert.js";
-import { TD_MountBase } from "./test_data.js";
+import { assertEqual } from "./support/assert.js";
+import { TD_MountBase } from "./support/test_data.js";
 
 await import("../src/render/gl_rsurf.ts");
 

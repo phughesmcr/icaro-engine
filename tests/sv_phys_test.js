@@ -1,5 +1,5 @@
 // sv_phys.ts: server physics.
-import { assert, assertEqual, assertNear } from "./assert.js";
+import { assert, assertEqual, assertNear } from "./support/assert.js";
 import { edict_t, PR_SetStatements } from "../src/core/progs.ts";
 import {
   SV_AddGravity,
@@ -35,7 +35,7 @@ import {
   svs,
   svs as server_svs,
 } from "../src/core/server/server.ts";
-import { SV_TestState } from "./sv_test_state.js";
+import { SV_TestState } from "./support/sv_test_state.js";
 import { qcvm } from "../src/core/progs_state.ts";
 import { server_context } from "../src/core/server_context.ts";
 import { sizebuf_t } from "../src/core/common.ts";

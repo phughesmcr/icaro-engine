@@ -4,7 +4,7 @@
 // Host_Init runs once per process, so this is its own file and its tests run
 // in order.
 
-import { assertEqual } from "./assert.js";
+import { assertEqual } from "./support/assert.js";
 import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";

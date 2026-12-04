@@ -1,4 +1,4 @@
-import { assertEqual } from "./assert.js";
+import { assertEqual } from "./support/assert.js";
 import { menu_state } from "../src/games/quake/menu_state.ts";
 import { cmd_state } from "../src/core/cmd_state.ts";
 import { cvar_state } from "../src/core/cvar_state.ts";
@@ -18,7 +18,7 @@ import { sbar_state } from "../src/games/quake/sbar_state.ts";
 const sbar = await import("../src/games/quake/sbar.ts");
 const { cl } = await import("../src/core/client/client.ts");
 const { vid } = await import("../src/platform/vid_state.ts");
-import { TC_Set } from "./client_bind.js";
+import { TC_Set } from "./support/client_bind.js";
 const draw = await import("../src/core/gl_draw.ts");
 
 // Keep the tests off Deno's own localStorage, which persists on disk

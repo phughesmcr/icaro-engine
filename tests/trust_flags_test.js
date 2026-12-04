@@ -7,7 +7,7 @@
 // refuse the same. The engine runs headless (server/headless_host.ts), so the
 // flags are the ones the real registrations carry.
 
-import { assertJson } from "./assert.js";
+import { assertJson } from "./support/assert.js";
 import { headless_frame, headless_init } from "../server/headless_host.ts";
 import {
   Cbuf_IsEmpty,
@@ -30,7 +30,7 @@ import {
   URLCfg_Parse,
   URLCfg_ParseCvarValue,
 } from "../src/platform/browser/url_config.ts";
-import { TD_WithBasePak } from "./test_data.js";
+import { TD_WithBasePak } from "./support/test_data.js";
 import { cmd_state } from "../src/core/cmd_state.ts";
 import { cvar_state } from "../src/core/cvar_state.ts";
 

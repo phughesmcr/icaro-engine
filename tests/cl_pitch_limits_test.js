@@ -2,7 +2,7 @@
 // keyboard look (CL_AdjustAngles) and gamepad look (in_web.ts) both clamp
 // to them, and the defaults keep id's 80 / -70.
 
-import { assertEqual } from "./assert.js";
+import { assertEqual } from "./support/assert.js";
 import { host_timing } from "../src/core/host_state.ts";
 import { key_state } from "../src/core/key_state.ts";
 

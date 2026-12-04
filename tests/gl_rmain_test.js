@@ -1,6 +1,6 @@
 // gl_rmain.ts: R_Init, the view model's chase cvar, alias model lighting
 // (R_AliasLightPoint, R_SetupAliasLighting), dlight coronas and sprite axes.
-import { assertEqual, assertNear } from "./assert.js";
+import { assertEqual, assertNear } from "./support/assert.js";
 import { r_state } from "../src/render/r_state.ts";
 
 // Load the renderer's module cycle in its safe order.
@@ -13,7 +13,7 @@ const { cl, cl_dlights, MAX_DLIGHTS } = await import(
   "../src/core/client/client.ts"
 );
 const view = await import("../src/core/client/view.ts");
-const { TR_BindClient, cl_frame } = await import("./render_bind.js");
+const { TR_BindClient, cl_frame } = await import("./support/render_bind.js");
 const { game_client_state } = await import("../src/core/game_client.ts");
 const { createQuakeClient } = await import("../src/games/quake/cl_game.ts");
 TR_BindClient();

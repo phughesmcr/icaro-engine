@@ -1,5 +1,5 @@
 // gl_rlight.ts: lightmaps, light styles and dynamic lights.
-import { assertEqual, assertNear } from "./assert.js";
+import { assertEqual, assertNear } from "./support/assert.js";
 import { r_state } from "../src/render/r_state.ts";
 
 // Load the renderer's module cycle in its safe order.
@@ -12,8 +12,10 @@ const view = await import("../src/core/client/view.ts");
 const THREE = await import("three");
 const { cl, cl_dlights } = await import("../src/core/client/client.ts");
 const { r_origin } = await import("../src/core/render.ts");
-const { TR_BindClient, cl_frame, cl_world } = await import("./render_bind.js");
-const { TL_PlaneData } = await import("./lightmap_sample.js");
+const { TR_BindClient, cl_frame, cl_world } = await import(
+  "./support/render_bind.js"
+);
+const { TL_PlaneData } = await import("./support/lightmap_sample.js");
 TR_BindClient();
 const { r_dynamic } = await import("../src/render/glquake.ts");
 const { Cvar_RegisterVariable, Cvar_WriteVariables } = await import(

@@ -2,7 +2,7 @@
 // gl_draw.ts canvas scales and the status bar lines SCR_CalcRefdef leaves
 // for the status bar.
 
-import { assertEqual } from "./assert.js";
+import { assertEqual } from "./support/assert.js";
 await import("../src/render/gl_rsurf.ts");
 globalThis.window = { devicePixelRatio: 1 }; // gl_draw.ts sizes the virtual screen from it
 
@@ -12,7 +12,7 @@ const sbar = await import("../src/games/quake/sbar.ts");
 const hud = await import("../src/games/quake/gl_screen_hud.ts");
 const { cl } = await import("../src/core/client/client.ts");
 const { r_refdef } = await import("../src/core/render.ts");
-import { TC_BindClient, TC_Set } from "./client_bind.js";
+import { TC_BindClient, TC_Set } from "./support/client_bind.js";
 
 // SCR_CalcRefdef asks the GameClient for the status bar lines
 TC_BindClient();

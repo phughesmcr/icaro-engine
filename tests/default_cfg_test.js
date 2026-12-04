@@ -4,7 +4,7 @@
 // startup order of quake.rc's configs with the web defaults (host.ts).
 
 // Bootstrap the client graph in its established safe import order.
-import { assertEqual } from "./assert.js";
+import { assertEqual } from "./support/assert.js";
 await import("../src/render/gl_rsurf.ts");
 
 const common = await import("../src/core/common.ts");

@@ -1,5 +1,5 @@
 // sv_user.ts: client commands and movement on the server.
-import { assert, assertNear } from "./assert.js";
+import { assert, assertNear } from "./support/assert.js";
 import { client_t } from "../src/core/server/server.ts";
 import { edict_t } from "../src/core/progs.ts";
 import {
@@ -9,7 +9,7 @@ import {
   SV_Physics_Noclip,
 } from "../src/core/server/sv_phys.ts";
 import { sv_altnoclip, SV_ClientThink } from "../src/core/server/sv_user.ts";
-import { SV_TestState } from "./sv_test_state.js";
+import { SV_TestState } from "./support/sv_test_state.js";
 import { sizebuf_t, SZ_Clear } from "../src/core/common.ts";
 import { Cmd_ExecuteString, src_command } from "../src/core/cmd.ts";
 import { svc_stufftext } from "../src/games/quake/protocol.ts";

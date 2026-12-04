@@ -1,4 +1,4 @@
-import { assertEqual } from "./assert.js";
+import { assertEqual } from "./support/assert.js";
 import { com_args_state } from "../src/core/com_args_state.ts";
 // game_server.ts command line: -rogue / -hipnotic / -quoth / -game parsing
 // and the game directories they add (common.c COM_InitFilesystem).

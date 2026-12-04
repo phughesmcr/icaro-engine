@@ -1,4 +1,4 @@
-import { assertEqual } from "./assert.js";
+import { assertEqual } from "./support/assert.js";
 import { r_state } from "../src/render/r_state.ts";
 // vid_quality presets (web-only), the vid_dprcap pixel-ratio cap, the
 // dlight bucket cap and the particle limit.
@@ -21,7 +21,7 @@ const { R_SetParticleLimit, R_GetParticleLimit } = await import(
   "../src/render/r_part.ts"
 );
 const { advancedPages } = await import("../src/games/quake/menu_cvars.ts");
-const { TR_BindClient, cl_frame } = await import("./render_bind.js");
+const { TR_BindClient, cl_frame } = await import("./support/render_bind.js");
 TR_BindClient();
 
 // The cvars a preset writes: the real objects (R_Init isn't run here), and

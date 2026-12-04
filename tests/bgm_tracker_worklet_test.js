@@ -1,7 +1,7 @@
 // Tests for off-thread AudioWorklet tracker decoding (bgm_tracker_worklet.js
 // + bgm_tracker.ts).
 
-import { assert, assertEqual } from "./assert.js";
+import { assert, assertEqual } from "./support/assert.js";
 import {
   BGM_CreateTrackerPlayer,
   BGM_SetTrackerLoader,

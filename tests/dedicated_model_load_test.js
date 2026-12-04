@@ -4,18 +4,20 @@
 // A dedicated load must still give everything the server reads; a client
 // load must still give the drawing data.
 
-import { assertEqual } from "./assert.js";
+import { assertEqual } from "./support/assert.js";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../src/render/gl_rsurf.ts");
 const gl_model = await import("../src/core/gl_model.ts");
-const { TR_AsDedicated, TR_BindClient } = await import("./render_bind.js");
+const { TR_AsDedicated, TR_BindClient } = await import(
+  "./support/render_bind.js"
+);
 TR_BindClient();
 const { COM_AddPack, COM_EnsureFile, COM_FindFile } = await import(
   "../src/core/pak.ts"
 );
 const { GD_MAPS } = await import("../server/game_data.ts");
-const { TD_Mount } = await import("./test_data.js");
+const { TD_Mount } = await import("./support/test_data.js");
 
 // A one-frame, one-triangle MDL with a single 8x8 skin
 function buildMdl() {

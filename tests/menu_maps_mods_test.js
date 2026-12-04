@@ -1,7 +1,7 @@
 // Fidelity finding F8: the Levels and Mods menus (Ironwail menu.c
 // M_Menu_Maps_f, M_Menu_Mods_f and their list box)
 
-import { assertEqual } from "./assert.js";
+import { assertEqual } from "./support/assert.js";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../src/render/gl_rsurf.ts");
@@ -19,7 +19,11 @@ import { key_state } from "../src/core/key_state.ts";
 import { com_args_state } from "../src/core/com_args_state.ts";
 import { host_timing } from "../src/core/host_state.ts";
 import { INPUT_RegisterDriver } from "../src/platform/input_port.ts";
-import { TC_BindClient, TC_RestoreState, TC_SetState } from "./client_bind.js";
+import {
+  TC_BindClient,
+  TC_RestoreState,
+  TC_SetState,
+} from "./support/client_bind.js";
 
 // The characters of the last frame, by row
 const screen = new Map();

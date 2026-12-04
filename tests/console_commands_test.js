@@ -3,7 +3,7 @@
 // Ironwail's host.c Host_WriteConfig_f. They run on a whole headless host, so
 // registration and the trust flags are the real ones.
 
-import { assert, assertJson } from "./assert.js";
+import { assert, assertJson } from "./support/assert.js";
 import {
   headless_frame,
   headless_init,

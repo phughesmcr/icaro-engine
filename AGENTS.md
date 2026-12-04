@@ -5,7 +5,7 @@ Icaro Engine is a web-native, general-purpose indie game engine based on modern 
 ## Commands
 
 - `deno task ci`: fmt check, test, lint, check. Must pass before work is done.
-- `deno task test`: full suite, files in parallel (~20 s on 12 cores). One file: `deno test --preload=tests/preload.js --allow-read --allow-write --allow-env=ICARO_DATA,HOME,USERPROFILE tests/<name>_test.js` (`--filter` narrows; `dev_run_test.js`, `dev_edicts_test.js`, `dev_view_test.js`, `dev_tour_test.js` and `dev_mcp_test.js` also need `--allow-run=deno`). The preload gives each file an empty in-memory `localStorage`; Deno's own persists to disk and is shared by all test files.
+- `deno task test`: full suite, files in parallel (~20 s on 12 cores). One file: `deno test --preload=tests/support/preload.js --allow-read --allow-write --allow-env=ICARO_DATA,HOME,USERPROFILE tests/<name>_test.js` (`--filter` narrows; `dev_run_test.js`, `dev_edicts_test.js`, `dev_view_test.js`, `dev_tour_test.js` and `dev_mcp_test.js` also need `--allow-run=deno`). The preload gives each file an empty in-memory `localStorage`; Deno's own persists to disk and is shared by all test files.
 - `deno fmt` (80 cols, double quotes; Markdown is excluded), `deno task lint` (zero problems), `deno task check`. Prefix unused C-parity params with `_`; line-level `// deno-lint-ignore` with a reason only for C-parity state.
 - `deno task layers`: imports that break the layer plan, against `tools/layer_baseline.txt`; `--update` rewrites it (rerun after merging `dev`).
 - `deno task fetch-data`: pinned LibreQuake into the data folder.
@@ -48,7 +48,7 @@ Icaro Engine is a web-native, general-purpose indie game engine based on modern 
 - **Golden Rule #2**: explicit null checks (`x !== null`), not falsy checks.
 - **Golden Rule #4**: no allocations in per-frame/per-call hot paths; pre-allocate module-level scratch buffers.
 - Prefer established GPL-2.0-compatible libraries (pinned in `deno.lock` or versioned CDN URL or `static/vendor/` copy with SRI, listed in `THIRD_PARTY.md`). Relative imports with `.js`/`.ts`.
-- **Tests**: `Deno.test` with the asserts in `tests/assert.js` (plain `Error`s, no framework); restore cvars in `finally`. A test goes in the test file of the module it covers (`tests/<module>_test.js`), not a new file per fix or PR. Start a file only for a module that has none, or when the test needs module state set up unlike the rest of that file (each file gets fresh modules). Name tests by behaviour, without review IDs.
+- **Tests**: `Deno.test` with the asserts in `tests/support/assert.js` (plain `Error`s, no framework); shared helpers and fakes go in `tests/support/`, data in `tests/fixtures/`; restore cvars in `finally`. A test goes in the test file of the module it covers (`tests/<module>_test.js`), not a new file per fix or PR. Start a file only for a module that has none, or when the test needs module state set up unlike the rest of that file (each file gets fresh modules). Name tests by behaviour, without review IDs.
 - **Module-export globals**: write via owning `set_*` setters; check for duplicated copies across files (e.g. `host_frametime` in `host.ts` and `sv_phys.ts`) and duplicated state (`glquake.ts` vs `gl_rmain.ts`).
 - **Import cycles**: top-level `new Class()` across cycles throws TDZ errors; use hoisted functions or lazy init.
 - **No DOM at import time**: `src/` modules reached by `server/` or `tests/` must not touch `window`/`document` at import time.

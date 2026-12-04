@@ -12,7 +12,7 @@ import {
   A11y_Shutdown,
 } from "../src/platform/browser/a11y_mirror.ts";
 import { Agent_CleanText } from "../src/games/quake/agent.ts";
-import { assert, assertEqual, assertJson } from "./assert.js";
+import { assert, assertEqual, assertJson } from "./support/assert.js";
 
 const assertEquals = (a, b) =>
   typeof b === "object" ? assertJson(a, b) : assertEqual(a, b);

@@ -91,7 +91,7 @@ engine pak is built (its step 3, **Done (#496)**).
   server's in-memory build of `/static/icaro/id1/pak0.pak`
   (`tools/base/dev_pak.js`, rebuilt when `base/` changes), `GD_ICARO_DIR`,
   `GD_BASE_PAK` and `GD_BASE_MAPS` in `server/game_data.ts`, `-base icaro` for
-  the agent MCP server, and `TD_MountBase` in `tests/test_data.js`.
+  the agent MCP server, and `TD_MountBase` in `tests/support/test_data.js`.
   `client-build`, `sw.js` and the desktop host don't ship the pak yet (step 9),
   and the intro page has no setting for it (step 11). **Since #481** the dev
   server's in-memory pak has the committed `progs.dat`, so `?base=icaro` runs
@@ -99,7 +99,7 @@ engine pak is built (its step 3, **Done (#496)**).
   desktop host ship it (step 9).
 - **Step 8 Done (#484, #487, #500)** (tests onto the base). The headless-host
   tests that need nothing of LibreQuake's run on the base, written to a
-  temporary folder by `TD_WithBasePak` (`tests/test_data.js`):
+  temporary folder by `TD_WithBasePak` (`tests/support/test_data.js`):
   `headless_client`, `headless_record`, `headless_game_dirs`, `max_msglen`,
   `stufftext_trust` and `url_config`. So do the tests that mount a pak
   themselves and need nothing of LibreQuake's: `canvas2d_restore`,
@@ -432,7 +432,7 @@ inside it keeps Quake's search path (`GAMENAME`), so `-game <mod>` and
   not measured). Servers, `headless_init` (`opts.base`), the desktop host and
   tools find it there, as they find `<data>/librequake/`.
 - **Tests**: build it in memory and mount it with `COM_OpenBlobPak`
-  (`tests/test_data.js` gets a `TD_MountBase` beside `TD_Mount`), so they need
+  (`tests/support/test_data.js` gets a `TD_MountBase` beside `TD_Mount`), so they need
   no data folder and no task run first. `server/game_data.ts` gains the base's
   constants (`GD_BASE_PAK`, its map roles) beside LibreQuake's.
 - **Browser**: `?base=icaro` (a new `URLCFG_BASE_DIRS` entry, `static/icaro`).

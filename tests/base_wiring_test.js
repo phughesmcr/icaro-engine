@@ -2,7 +2,7 @@
 // names server/game_data.ts, url_config.ts and the Vite dev server give it,
 // TD_MountBase, headless_init's opts.base, and the dev server's in-memory pak.
 
-import { assert } from "./assert.js";
+import { assert } from "./support/assert.js";
 import { fileURLToPath } from "node:url";
 import {
   agent_mcp_headless_options,
@@ -22,7 +22,7 @@ import { BASE_PAK_PATH } from "../tools/base/build.js";
 import { Base_DevPak } from "../tools/base/dev_pak.js";
 import { BASE_MAP_NAMES } from "../tools/base/map.js";
 import { Base_ReadSources } from "../tools/base/sources.js";
-import { TD_MountBase } from "./test_data.js";
+import { TD_MountBase } from "./support/test_data.js";
 
 const BASE_DIR = fileURLToPath(new URL("../base", import.meta.url));
 

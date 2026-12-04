@@ -1,6 +1,6 @@
 // host_cmd.ts: cheat arguments and vibrate.
-import { assertEqual } from "./assert.js";
-import { TD_MountBase } from "./test_data.js";
+import { assertEqual } from "./support/assert.js";
+import { TD_MountBase } from "./support/test_data.js";
 import { host_state } from "../src/core/host_state.ts";
 import { qcvm } from "../src/core/progs_state.ts";
 
@@ -24,9 +24,9 @@ const client = await import("../src/core/client/client.ts");
 const q = await import("../src/games/quake/quakedef.ts");
 await import("../src/core/server/sv_phys.ts");
 const demo = await import("../src/core/client/cl_demo.ts");
-const { TC_InitClMain } = await import("./client_bind.js");
+const { TC_InitClMain } = await import("./support/client_bind.js");
 await TC_InitClMain();
-const { TC_BindClientHost } = await import("./client_host_bind.js");
+const { TC_BindClientHost } = await import("./support/client_host_bind.js");
 const cl_main = await import("../src/core/client/cl_main.ts");
 TC_BindClientHost({
   CL_Disconnect: cl_main.CL_Disconnect,

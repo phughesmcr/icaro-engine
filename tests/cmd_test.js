@@ -1,5 +1,5 @@
 // cmd.ts: the command buffer (Cbuf_InsertText, Cbuf_Execute and its size).
-import { assertEqual } from "./assert.js";
+import { assertEqual } from "./support/assert.js";
 
 // Load the renderer's module cycle in its safe order.
 await import("../src/render/gl_rsurf.ts");
@@ -11,9 +11,9 @@ const host_cmd = await import("../src/core/host_cmd.ts");
 const { quakeGame } = await import("../src/games/quake/game.ts");
 await import("../src/core/server/sv_phys.ts");
 const demo = await import("../src/core/client/cl_demo.ts");
-const { TC_InitClMain } = await import("./client_bind.js");
+const { TC_InitClMain } = await import("./support/client_bind.js");
 await TC_InitClMain();
-const { TC_BindClientHost } = await import("./client_host_bind.js");
+const { TC_BindClientHost } = await import("./support/client_host_bind.js");
 const cl_main = await import("../src/core/client/cl_main.ts");
 TC_BindClientHost({
   CL_Disconnect: cl_main.CL_Disconnect,

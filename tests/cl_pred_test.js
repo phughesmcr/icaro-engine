@@ -1,5 +1,5 @@
 // cl_pred.ts: client prediction, ping and msec timing.
-import { assertNear } from "./assert.js";
+import { assertNear } from "./support/assert.js";
 import { CONTENTS_EMPTY, CONTENTS_SOLID } from "../src/core/bspfile.ts";
 import { ca_connected, cl, cls, SIGNONS } from "../src/core/client/client.ts";
 import { pmove } from "../src/core/client/pmove.ts";
@@ -37,7 +37,7 @@ import {
 } from "../src/core/host.ts";
 import { host_timing } from "../src/core/host_state.ts";
 import { CL_SendCmd } from "../src/core/client/cl_main.ts";
-import { TC_BindClientHost } from "./client_host_bind.js";
+import { TC_BindClientHost } from "./support/client_host_bind.js";
 
 // CL_PredictMove / CL_SetUpPlayerPrediction state handling (PRED-1, -4, -5)
 // Floor with its top at z = 0 (hull 1: origin z >= 24)

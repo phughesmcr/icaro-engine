@@ -3,7 +3,7 @@
 // QuakeSpasm's R_BuildLightMap (r_brush.c at 13f16f2) would build on the CPU.
 // Every surface here is synthetic.
 
-import { assertEqual } from "./assert.js";
+import { assertEqual } from "./support/assert.js";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
 const gl_rsurf = await import("../src/render/gl_rsurf.ts");
@@ -16,8 +16,8 @@ const { r_state } = await import("../src/render/r_state.ts");
 const { cl, cl_dlights, cl_lightstyle } = await import(
   "../src/core/client/client.ts"
 );
-const { TR_BindClient } = await import("./render_bind.js");
-const { TL_Light, TL_PlaneData } = await import("./lightmap_sample.js");
+const { TR_BindClient } = await import("./support/render_bind.js");
+const { TL_Light, TL_PlaneData } = await import("./support/lightmap_sample.js");
 TR_BindClient();
 
 const SMAX = 5;

@@ -4,7 +4,7 @@
 // (world.ts): chase.ts uses the PM walk where chase.c used the SV one. The
 // random hulls only have in-range nodes, so the one known difference (SV
 // Sys_Errors on a bad node, PM logs and goes on) is not exercised.
-import { assertNear } from "./assert.js";
+import { assertNear } from "./support/assert.js";
 import {
   CONTENTS_EMPTY,
   CONTENTS_SOLID,

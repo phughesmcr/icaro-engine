@@ -1,5 +1,5 @@
 // vid.ts: pixel ratio, render scale and palette resizes.
-import { assertEqual } from "./assert.js";
+import { assertEqual } from "./support/assert.js";
 
 // Load the renderer's module cycle in its safe order.
 await import("../src/render/gl_rsurf.ts");

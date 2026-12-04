@@ -1,7 +1,7 @@
 // Tests for the shared Screen Wake Lock (src/wake_lock.ts): reasons, the
 // pending request, the browser's release on hide and the retake on show.
 
-import { assertEqual } from "./assert.js";
+import { assertEqual } from "./support/assert.js";
 import {
   WakeLock_Held,
   WakeLock_Hold,

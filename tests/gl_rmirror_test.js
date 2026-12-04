@@ -1,4 +1,4 @@
-import { assertEqual, assertNear } from "./assert.js";
+import { assertEqual, assertNear } from "./support/assert.js";
 import { r_state } from "../src/render/r_state.ts";
 // Mirror surfaces (port review C-5). These cover the maths, the cvar gate and
 // the chain bookkeeping only; the render pass needs a GPU. The mirror texture
@@ -9,7 +9,7 @@ const gl_rsurf = await import("../src/render/gl_rsurf.ts");
 const gl_rmain = await import("../src/render/gl_rmain.ts");
 const gl_rmirror = await import("../src/render/gl_rmirror.ts");
 const { cl } = await import("../src/core/client/client.ts");
-const { TR_BindClient } = await import("./render_bind.js");
+const { TR_BindClient } = await import("./support/render_bind.js");
 TR_BindClient();
 
 function norm(v) {

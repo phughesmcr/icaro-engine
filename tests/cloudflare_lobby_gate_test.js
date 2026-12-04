@@ -3,7 +3,7 @@
 // lobby_core.js. The rate-limit bindings are fakes with the binding's
 // limit({ key }) -> { success } shape.
 
-import { assertEqual } from "./assert.js";
+import { assertEqual } from "./support/assert.js";
 import {
   Lobby_Gate,
   Lobby_OriginAllowed,

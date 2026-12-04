@@ -1,6 +1,6 @@
 // gl_mesh.ts: alias model colour, light, index and material helpers, and
 // the gun's FOV scale.
-import { assertEqual, assertNear } from "./assert.js";
+import { assertEqual, assertNear } from "./support/assert.js";
 
 // Load the renderer's module cycle in its safe order.
 await import("../src/render/gl_rsurf.ts");
@@ -10,7 +10,7 @@ const { GL_AliasLight, cl_gun_fovscale, R_GunFovScale } = await import(
   "../src/render/gl_mesh.ts"
 );
 const { cl, entity_t } = await import("../src/core/client/client.ts");
-const { TR_BindClient } = await import("./render_bind.js");
+const { TR_BindClient } = await import("./support/render_bind.js");
 TR_BindClient();
 const { r_refdef } = await import("../src/core/render.ts");
 const { SCR_Init } = await import("../src/core/client/gl_screen.ts");

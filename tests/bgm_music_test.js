@@ -2,7 +2,7 @@
 // order, the music command and its music_* companions, snd_umx.c's container
 // parsing, and the tracker player (with a stand-in for libopenmpt).
 
-import { assertEqual } from "./assert.js";
+import { assertEqual } from "./support/assert.js";
 const cmd = await import("../src/core/cmd.ts");
 const { audio_port } = await import("../src/platform/audio_port.ts");
 const cd_audio = await import("../src/platform/browser/cd_audio.ts");
@@ -11,7 +11,9 @@ const snd_dma = await import("../src/core/snd_dma.ts");
 import { sound_state } from "../src/core/sound_state.ts";
 const pak = await import("../src/core/pak.ts");
 const { UMX_FindMusic, UMX_GetFCI } = await import("../src/core/snd_umx.ts");
-const { fci, makeMOD, makeUMX, makeWAV } = await import("./music_fixtures.js");
+const { fci, makeMOD, makeUMX, makeWAV } = await import(
+  "./support/music_fixtures.js"
+);
 
 cmd.Cbuf_Init();
 cmd.Cmd_Init();

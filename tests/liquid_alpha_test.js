@@ -1,7 +1,7 @@
 // QuakeSpasm's per-liquid alpha: r_lavaalpha, r_slimealpha, r_telealpha
 // (0 falls back to r_wateralpha) and the worldspawn _wateralpha keys.
 
-import { assertEqual } from "./assert.js";
+import { assertEqual } from "./support/assert.js";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
 const gl_rsurf = await import("../src/render/gl_rsurf.ts");
@@ -11,7 +11,7 @@ const { r_wateralpha, r_novis } = await import("../src/render/glquake.ts");
 const bspfile = await import("../src/core/bspfile.ts");
 const { COM_AddPack } = await import("../src/core/pak.ts");
 const { Con_SetPrintFunctions } = await import("../src/core/common.ts");
-const { TR_BindClient } = await import("./render_bind.js");
+const { TR_BindClient } = await import("./support/render_bind.js");
 TR_BindClient();
 
 const water = { flags: gl_model.SURF_DRAWTURB | gl_model.SURF_DRAWWATER };

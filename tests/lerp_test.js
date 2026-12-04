@@ -1,7 +1,7 @@
 // r_lerpmodels and r_lerpmove: FitzQuake/QuakeSpasm interpolation of
 // alias-model animation (R_SetupAliasFrame) and MOVETYPE_STEP movement
 // (R_SetupEntityTransform), and the lerpflags the client sets for them.
-import { assertNear } from "./assert.js";
+import { assertNear } from "./support/assert.js";
 
 // Bootstrap the client renderer graph in its established safe import order.
 await import("../src/render/gl_rsurf.ts");
@@ -34,7 +34,7 @@ const {
 const { MOD_NOLERP, nameInList, mod_alias } = await import(
   "../src/core/gl_model.ts"
 );
-const { TR_BindClient } = await import("./render_bind.js");
+const { TR_BindClient } = await import("./support/render_bind.js");
 TR_BindClient();
 
 function assertEq(actual, expected, message) {
@@ -590,7 +590,7 @@ async function lerpFinishRoundTrip(
   const { SV_WriteEntitiesToClient, SV_WritePlayersToClient } = await import(
     "../src/core/server/sv_main.ts"
   );
-  const { SV_TestState } = await import("./sv_test_state.js");
+  const { SV_TestState } = await import("./support/sv_test_state.js");
   const { CL_ParseServerMessage, CL_SetProtocol, cl_icaro } = await import(
     "../src/core/client/cl_parse.ts"
   );

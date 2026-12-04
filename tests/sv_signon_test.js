@@ -2,7 +2,7 @@
 // signon into buffers without splitting a message, and SV_SendClientMessages
 // sends a prespawning client one buffer per message, then svc_signonnum 2.
 
-import { assert } from "./assert.js";
+import { assert } from "./support/assert.js";
 import { sizebuf_t, SZ_Write } from "../src/core/common.ts";
 import { MAX_MSGLEN } from "../src/games/quake/quakedef.ts";
 import * as net from "../src/core/net.ts";

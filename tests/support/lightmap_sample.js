@@ -2,11 +2,11 @@
 // formula of gl_materials.ts _quakeLightNode over the planes' data and the
 // current uniforms. R_BlendLightmaps sets those, as in a frame.
 
-const gl_rsurf = await import("../src/render/gl_rsurf.ts");
-const mats = await import("../src/render/gl_materials.ts");
-const { r_state } = await import("../src/render/r_state.ts");
+const gl_rsurf = await import("../../src/render/gl_rsurf.ts");
+const mats = await import("../../src/render/gl_materials.ts");
+const { r_state } = await import("../../src/render/r_state.ts");
 const { WORLD_ARRAY_MAX_LAYERS } = await import(
-  "../src/render/gl_world_arrays.ts"
+  "../../src/render/gl_world_arrays.ts"
 );
 
 const GL_LUMINANCE = 0x1909;

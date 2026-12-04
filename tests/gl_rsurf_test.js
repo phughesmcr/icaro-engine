@@ -1,4 +1,4 @@
-import { assertEqual } from "./assert.js";
+import { assertEqual } from "./support/assert.js";
 import { host_timing } from "../src/core/host_state.ts";
 import { r_state } from "../src/render/r_state.ts";
 
@@ -16,7 +16,7 @@ const { frustum } = await import("../src/render/gl_frustum.ts");
 const { ENTALPHA_DEFAULT, ENTSCALE_DEFAULT, ENTSCALE_ENCODE } = await import(
   "../src/core/engine_defs.ts"
 );
-const { TR_BindClient } = await import("./render_bind.js");
+const { TR_BindClient } = await import("./support/render_bind.js");
 TR_BindClient();
 
 function makeFrame(name, animMin, animMax, diffuse) {

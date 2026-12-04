@@ -1,5 +1,5 @@
 // Gamepads: deadzones and rumble.
-import { assert, assertNear } from "./assert.js";
+import { assert, assertNear } from "./support/assert.js";
 import { host_timing } from "../src/core/host_state.ts";
 import { key_state } from "../src/core/key_state.ts";
 

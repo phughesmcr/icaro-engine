@@ -3,7 +3,7 @@
 // resolve "$key" strings (with "{}"/"{N}" placeholders) on the server. The
 // fixture is hand-written, not the commercial file.
 
-import { assertEqual } from "./assert.js";
+import { assertEqual } from "./support/assert.js";
 import * as common from "../src/core/common.ts";
 import { Cvar_Set, Cvar_VariableString } from "../src/core/cvar.ts";
 import { COM_AddPack } from "../src/core/pak.ts";

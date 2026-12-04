@@ -6,17 +6,17 @@
 // and SCR_SetExternals; they now set that state (cl, cls, sv, host_timing)
 // directly, with TC_Set.
 
-import { game_client_state } from "../src/core/game_client.ts";
+import { game_client_state } from "../../src/core/game_client.ts";
 import {
   createQuakeClient,
   quakeClientGame,
-} from "../src/games/quake/cl_game.ts";
-import { quakeTempEntities } from "../src/games/quake/cl_tent.ts";
-import { qc_services } from "../src/games/quake/qc_services.ts";
-import { cl, cls } from "../src/core/client/client.ts";
-import { sv } from "../src/core/server/server.ts";
-import { host_timing } from "../src/core/host_state.ts";
-import { cl_state } from "../src/core/client/cl_state.ts";
+} from "../../src/games/quake/cl_game.ts";
+import { quakeTempEntities } from "../../src/games/quake/cl_tent.ts";
+import { qc_services } from "../../src/games/quake/qc_services.ts";
+import { cl, cls } from "../../src/core/client/client.ts";
+import { sv } from "../../src/core/server/server.ts";
+import { host_timing } from "../../src/core/host_state.ts";
+import { cl_state } from "../../src/core/client/cl_state.ts";
 
 const defaults = { ...qc_services };
 const engine = { cl, cls, sv, host_timing };
@@ -83,7 +83,7 @@ export function TC_RestoreState() {
  * cl_main.c calls CL_Init would, for tests that run no Host_Init.
  */
 export async function TC_InitClMain() {
-  const m = await import("../src/core/client/cl_main.ts");
+  const m = await import("../../src/core/client/cl_main.ts");
   cl_state.CL_Disconnect = m.CL_Disconnect;
   cl_state.CL_ClearState = m.CL_ClearState;
   cl_state.CL_SignonReply = m.CL_SignonReply;

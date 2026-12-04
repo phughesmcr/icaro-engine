@@ -1,5 +1,5 @@
 // snd_dma.ts: interrupted sounds and static sound combining.
-import { assert, assertEqual } from "./assert.js";
+import { assert, assertEqual } from "./support/assert.js";
 
 const snd_dma = await import("../src/core/snd_dma.ts");
 const cmd = await import("../src/core/cmd.ts");

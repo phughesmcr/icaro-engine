@@ -5,7 +5,7 @@
 // already decoded a compressed body, and keeps the response's headers. When the
 // launcher prefetches is in tests/intro_test.js.
 
-import { assertJson } from "./assert.js";
+import { assertJson } from "./support/assert.js";
 import { com_args_state } from "../src/core/com_args_state.ts";
 import {
   COM_AddEnginePak,

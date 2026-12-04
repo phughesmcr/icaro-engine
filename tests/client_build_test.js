@@ -3,7 +3,7 @@
 // name is on the allowlist, and that no pak is deployed but Icaro's own base
 // pak, built from base/. Vite itself isn't run here (that needs --allow-run=node); what the build does around it is.
 
-import { assert, assertThrows } from "./assert.js";
+import { assert, assertThrows } from "./support/assert.js";
 import {
   Client_Allowed,
   Client_Art,

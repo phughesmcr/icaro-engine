@@ -1,7 +1,7 @@
 // Phase 4A: the host takes Quake's parts from its GameModule (game.ts)
 // instead of importing them, and gives each to the engine code that uses it.
 
-import { assertEqual } from "./assert.js";
+import { assertEqual } from "./support/assert.js";
 const common = await import("../src/core/common.ts");
 const cmd = await import("../src/core/cmd.ts");
 const { cmd_state } = await import("../src/core/cmd_state.ts");

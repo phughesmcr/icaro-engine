@@ -25,7 +25,7 @@ import {
   CLOSED as WS_CLOSED,
   createFakeWebSocketPair,
   OPEN as WS_OPEN,
-} from "./fake_websocket.js";
+} from "./support/fake_websocket.js";
 import {
   createLineSplitter,
   formatRoomStatusLine,

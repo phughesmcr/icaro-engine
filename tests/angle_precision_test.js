@@ -7,7 +7,7 @@
 // uses) must equal what SV_ReadClientMove stores in v_angle. The sweep of
 // CL_QuantizeAngle against the angle16 round trip is in cl_pred_nq_test.js.
 
-import { assertNear } from "./assert.js";
+import { assertNear } from "./support/assert.js";
 import {
   MSG_BeginReading,
   MSG_ReadAngle,
@@ -22,7 +22,7 @@ import { cl, cls } from "../src/core/client/client.ts";
 import { net_drivers } from "../src/core/net.ts";
 import { clc_move } from "../src/games/quake/protocol.ts";
 import { SV_ReadClientMove } from "../src/core/server/sv_user.ts";
-import { SV_TestState } from "./sv_test_state.js";
+import { SV_TestState } from "./support/sv_test_state.js";
 import { msg_state } from "../src/core/msg_state.ts";
 
 // Difference between two angles, wrapped into [-180, 180)

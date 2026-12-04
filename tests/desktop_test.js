@@ -3,7 +3,7 @@
 // store.js (atomic disk persistence & traversal rejection), preload.js/cjs,
 // and host.js lifecycle + IPC origin checks.
 
-import { assert } from "./assert.js";
+import { assert } from "./support/assert.js";
 import { Desktop_ParseArgs } from "../desktop/args.js";
 import {
   Desktop_Candidates,

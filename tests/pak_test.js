@@ -1,6 +1,6 @@
 // pak.ts: game dirs and loose files, lazy paks, .lit rejection and pak
 // order.
-import { assertEqual, assertThrows } from "./assert.js";
+import { assertEqual, assertThrows } from "./support/assert.js";
 import {
   COM_AddGameDirectory,
   COM_AddPack,

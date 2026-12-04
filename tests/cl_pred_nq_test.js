@@ -5,7 +5,7 @@
 // NetQuake-physics mode over the same synthetic map, frame by frame, and
 // require the same origin and velocity.
 
-import { assert, assertEqual, assertNear } from "./assert.js";
+import { assert, assertEqual, assertNear } from "./support/assert.js";
 import { CONTENTS_EMPTY, CONTENTS_SOLID } from "../src/core/bspfile.ts";
 import {
   MSG_BeginReading,
@@ -30,7 +30,7 @@ import {
 } from "../src/core/server/sv_phys.ts";
 import { SV_ClientThink } from "../src/core/server/sv_user.ts";
 import { sv } from "../src/core/server/server.ts";
-import { SV_TestState } from "./sv_test_state.js";
+import { SV_TestState } from "./support/sv_test_state.js";
 import { movevars, pmove } from "../src/core/client/pmove.ts";
 import {
   cl_nqpmove,
