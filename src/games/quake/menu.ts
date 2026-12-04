@@ -202,7 +202,7 @@ let m_save_demonum = 0;
 
 // The lobby comes from qc_services.NET_LobbyServer (the page's ?server= parameter, or the
 // transport's default), which is null when ?server= is not a valid address.
-const M_BAD_LOBBY_REASON = "Invalid ?server= lobby address";
+const M_BAD_LOBBY_REASON = "?server= refused";
 
 /** A lobby room in the Join Game list (M_ValidRooms) */
 interface MenuRoom {

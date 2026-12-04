@@ -1284,10 +1284,32 @@ Deno.test("WS: URL helpers", () => {
       search: "?server=wss://other.example/mp",
     };
     assertEqual(
+      netMain.NET_UnconfirmedLobby(),
+      "wss://other.example/mp",
+      "another lobby is asked about",
+    );
+    assertEqual(netMain.NET_LobbyServer(), null, "and refused until a yes");
+    assertEqual(netMain.NET_RtcLobbyURL(), null, "for browser rooms too");
+    netMain.NET_AcceptLobby("wss://other.example/mp");
+    assertEqual(netMain.NET_UnconfirmedLobby(), null, "asked once");
+    assertEqual(
       netMain.NET_LobbyServer(),
       "wss://other.example/mp",
       "?server= wins",
     );
+    globalThis.location.search = "?server=wss://third.example/mp";
+    assertEqual(
+      netMain.NET_LobbyServer(),
+      null,
+      "a yes covers only the lobby that was asked about",
+    );
+    for (
+      const server of ["wss://quake.example/mp", "wss://QUAKE.example:443/mp"]
+    ) {
+      globalThis.location.search = "?server=" + server;
+      assertEqual(netMain.NET_UnconfirmedLobby(), null, server);
+      assertEqual(netMain.NET_LobbyServer(), "wss://quake.example/mp", server);
+    }
     globalThis.location = {
       hostname: "quake.example",
       host: "quake.example",
@@ -1470,6 +1492,7 @@ Deno.test("NET: page locality and default lobbies", () => {
       "empty ?server= uses the default",
     );
     page("quake.example", "?server=https://mp.example:4433");
+    netMain.NET_AcceptLobby("https://mp.example:4433");
     assertEqual(
       netMain.NET_LobbyServer(),
       "https://mp.example:4433",
