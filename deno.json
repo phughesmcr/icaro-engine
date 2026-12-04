@@ -84,6 +84,7 @@
     "test": "deno test --parallel --allow-read --allow-write --allow-env=FAKE_ROOM_PLAYERS_FILE,FAKE_ROOM_ARGS_FILE,ICARO_DATA,HOME,USERPROFILE --allow-run=./tests/fixtures/fake_room_server.sh,deno tests/",
     "dev-run": "deno run --no-prompt --allow-read --allow-write --allow-env=ICARO_DATA,HOME,USERPROFILE,INIT_CWD --allow-run=deno,node tools/dev/run.ts",
     "dev-tour": "deno run --no-prompt --allow-read --allow-write --allow-env=ICARO_DATA,HOME,USERPROFILE --allow-run=deno,node tools/dev/tour.ts",
+    "dev-compare": "deno run --no-prompt --allow-read --allow-write --allow-env --allow-run=deno,node,git,tar,cp,npm tools/dev/compare.ts",
     "dev": "node node_modules/vite/bin/vite.js",
     "serve": "node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 8137 --strictPort",
     "smoke": "node tools/browser/smoke.js",
