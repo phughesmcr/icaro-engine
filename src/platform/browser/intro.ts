@@ -161,7 +161,8 @@ export interface Intro_PadState {
 }
 
 // A browser may list a pad only some polls after the page opens. One that
-// turns up this soon (about a second) may be held from before the launcher.
+// turns up this soon (a second of frames at 60 Hz) may be held from before the
+// launcher.
 export const INTRO_PAD_SETTLE = 60;
 
 // Standard mapping, as in_web.ts reads it (the entry chunk carries no engine
@@ -173,9 +174,19 @@ function Intro_PadDown(pad: Intro_Pad, was: number): number {
   const y = pad.axes[1] ?? 0;
   const next = (was & INTRO_PAD_NEXT) !== 0 ? 0.3 : 0.6;
   const prev = (was & INTRO_PAD_PREV) !== 0 ? 0.3 : 0.6;
+  let up = x < -prev || y < -prev;
+  let on = x > next || y > next;
+  // a diagonal asks for both: a held stick keeps its way, one from rest takes
+  // its larger axis
+  if (up && on) {
+    const held = was & (INTRO_PAD_PREV | INTRO_PAD_NEXT);
+    on = held === INTRO_PAD_NEXT ||
+      (held !== INTRO_PAD_PREV && (Math.abs(x) > Math.abs(y) ? x : y) > 0);
+    up = !on;
+  }
   let bits = 0;
-  if (down(12) || down(14) || x < -prev || y < -prev) bits |= INTRO_PAD_PREV;
-  if (down(13) || down(15) || x > next || y > next) bits |= INTRO_PAD_NEXT;
+  if (down(12) || down(14) || up) bits |= INTRO_PAD_PREV;
+  if (down(13) || down(15) || on) bits |= INTRO_PAD_NEXT;
   if (down(0) || down(9)) bits |= INTRO_PAD_PRESS;
   if (down(1)) bits |= INTRO_PAD_BACK;
   return bits;
@@ -845,6 +856,9 @@ function Intro_Show(
       more.rel = "noopener";
       more.target = "_blank";
       more.setAttribute("aria-label", "About LibreQuake (opens in a new tab)");
+      // a line of its own, which a download's progress doesn't overwrite
+      const aside = statusLine(section);
+      aside.className = ""; // no height held while it is empty
 
       const actions = Intro_El(doc, "div", null, section);
       const bar = Intro_El(doc, "div", null, section);
@@ -866,7 +880,7 @@ function Intro_Show(
         status.textContent = text;
         if (spoken.textContent !== aloud) spoken.textContent = aloud;
       };
-      needsPress(more, (text) => tell(text), "open that page");
+      needsPress(more, (text) => aside.textContent = text, "open that page");
       let controller: AbortController | null = null;
       const cancel = Intro_El(doc, "button", "Pause download", section);
       cancel.type = "button";
@@ -1218,7 +1232,7 @@ function Intro_Show(
         join();
       });
       padPress.set(input, () => {
-        if (Intro_RoomCode(input.value) !== null) join();
+        if (input.value.trim() !== "") join();
         else status.textContent = "Type the room code with a keyboard.";
       });
       button(section, "Join room", join);
@@ -1261,7 +1275,8 @@ function Intro_Show(
         const [from, to] = e.shiftKey ?
           [list[0], list[list.length - 1]] :
           [list[list.length - 1], list[0]];
-        if (at !== from || to === undefined) return;
+        // the progress bar takes the focus but isn't in the list
+        if (to === undefined || (at !== from && list.includes(at))) return;
         e.preventDefault();
         focusOn(to);
         return;

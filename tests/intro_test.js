@@ -1539,6 +1539,9 @@ Deno.test("Intro_PadStep: the left stick counts past 0.6 until back under 0.3", 
   assert(stick(0, 0.7) === 0, "not again");
   assert(stick(0, 0) === 0, "centred");
   assert(stick(-0.9, 0) === INTRO_PAD_PREV, "left");
+  assert(stick(0.7, -0.7) === 0, "rolled to a diagonal: still left");
+  assert(stick(0, 0) === 0, "centred again");
+  assert(stick(0.7, -0.8) === INTRO_PAD_PREV, "from rest, the larger axis");
 });
 
 Deno.test("Intro_PadStep: a button held before the launcher, or a pad that goes, presses nothing", () => {
@@ -1648,9 +1651,11 @@ Deno.test("Intro_Gate: what a gamepad can't open says how to", async () => {
   const link = [...env.document.body.walk()].find((el) => el.tagName === "A");
   link.focus();
   tap(env, PAD_A);
-  const spoken = [...env.document.body.walk()]
-    .find((el) => el.className === "intro-sr");
-  assert(/To open that page/.test(spoken.textContent), "read out");
+  const said = [...env.document.body.walk()].find((el) =>
+    /To open that page/.test(el.textContent) && el.getAttribute("role")
+  );
+  assert(said?.getAttribute("role") === "status", "read out");
+  assert(said.className !== "intro-sr", "apart from the progress lines");
   file.focus();
   tap(env, PAD_A);
   assert(clicks === 0, "no picker without the person's press");
@@ -1676,6 +1681,27 @@ Deno.test("Intro_Gate: A on the room code joins, or says to type one", async () 
   assert(env.navigated.join() === "?room=ABC123", env.navigated.join());
 });
 
+Deno.test("Intro_Gate: A on a bad room code gives the rule", async () => {
+  const env = fakeEnv();
+  await open("", env);
+  const field = codeField(env);
+  field.value = "abc1";
+  field.focus();
+  tap(env, PAD_A);
+  assert(field.getAttribute("aria-invalid") === "true", "marked");
+  assert(/6 or 8/.test(env.document.text()), "why");
+});
+
+Deno.test("Intro_Gate: A with the focus nowhere shows Play without pressing it", async () => {
+  const env = fakeEnv();
+  await open("", env);
+  const play = env.document.focused;
+  env.document.focused = null;
+  tap(env, PAD_A);
+  assert(env.document.focused === play, "shown");
+  assert(env.document.body.children.length === 1, "not started");
+});
+
 Deno.test("Intro_Gate: arrow keys move through the controls, and Tab stays inside", async () => {
   const env = fakeEnv();
   await open("", env);
@@ -1699,6 +1725,10 @@ Deno.test("Intro_Gate: arrow keys move through the controls, and Tab stays insid
   assert(env.document.focused === last, "to the last");
   assert(key(env, "Tab", controls[1]) === false, "the browser's otherwise");
   assert(key(env, "Tab", last, { altKey: true }), "Safari's Option+Tab too");
+  const bar = [...env.document.body.walk()]
+    .find((el) => el.className === "intro-bar");
+  assert(key(env, "Tab", bar), "not out of the page from the progress bar");
+  assert(env.document.focused === first, "round to the first");
 });
 
 Deno.test("Intro_Gate: the page, its cards and its fields are named for screen readers", async () => {
@@ -1732,14 +1762,13 @@ Deno.test("Intro_Gate: the page, its cards and its fields are named for screen r
   assert(attr(list, "role") === "list", "library");
   assert(byId(attr(list, "aria-labelledby")).textContent === "Your games", "");
   assert(list.children.every((c) => c.tagName === "LI"), "items");
-  for (
-    const el of all.filter((e) =>
-      e.tagName === "INPUT" || attr(e, "aria-describedby") !== null
-    )
-  ) {
-    const id = attr(el, "aria-describedby");
-    if (id === null) continue;
-    for (const part of id.split(" ")) assert(byId(part) !== null, part);
+  for (const input of all.filter((el) => el.tagName === "INPUT")) {
+    assert(input.parent.tagName === "LABEL", "each field has a label");
+  }
+  for (const el of all.filter((e) => attr(e, "aria-describedby") !== null)) {
+    for (const part of attr(el, "aria-describedby").split(" ")) {
+      assert(byId(part) !== null, part);
+    }
   }
   for (const el of all.filter((e) => attr(e, "role") === "status")) {
     assert(attr(el, "aria-live") === "polite", "live");
