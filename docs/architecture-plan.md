@@ -111,13 +111,14 @@ done (see "Phase 5, decided"). Phase 5 is done, checked at `dev` `d92d4b9` (see
 "Phase 5 handover"). Phase 6 is done apart from a low-end device measurement
 (see "Phase 6, decided 2026-12-02" and its progress list). Phase 7,
 single-player fidelity, is decided (see "Phase 7, decided 2026-12-03"); Waves A
-to C are done, as are 7.14 of Wave D, 7.10 parts a to e (#510), 7.17 and 7.18
-(see "Phase 7 handover"). Local game data lives outside the repository, in one
-data folder every checkout and worktree shares (`$ICARO_DATA`, else `~/.quake/`;
-`server/data_dir.js`), **Done (#436)**: the tests, benchmarks, servers, tools
-and CI read it, `deno task fetch-data` writes LibreQuake to `librequake/` in it,
-the Vite dev and preview servers answer `/static/<game>/...` from it, and
-`deno task worktree-setup` no longer links game data.
+to C are done, as are 7.14 of Wave D, all of 7.10 (parts a to g; #510, #521,
+#524), 7.17 and 7.18 (see "Phase 7 handover"). Local game data lives outside the
+repository, in one data folder every checkout and worktree shares
+(`$ICARO_DATA`, else `~/.quake/`; `server/data_dir.js`), **Done (#436)**: the
+tests, benchmarks, servers, tools and CI read it, `deno task fetch-data` writes
+LibreQuake to `librequake/` in it, the Vite dev and preview servers answer
+`/static/<game>/...` from it, and `deno task worktree-setup` no longer links
+game data.
 
 ### Phase 3, decided 2026-12-01
 
@@ -813,8 +814,10 @@ Progress:
 - **7.1 Done (#464).** The 3D view rectangle is no longer mirrored vertically
   (F1): `R_VrectToViewport` gives three.js a top-left `y`, so with
   `scr_sbaralpha 1` or `viewsize` below 100 the view sits above the status bar.
-  Checked on WebGPU and WebGL2. Left: with `scr_sbaralpha 1` the strips beside
-  the status bar are black, where id and QuakeSpasm tile them.
+  Checked on WebGPU and WebGL2. **Done (#519):** the strips beside a status bar
+  narrower than the screen are tiled when the bar is opaque (`scr_sbaralpha` 1),
+  as QuakeSpasm and Ironwail's `Sbar_Draw` draws them; below 1 the view shows
+  there. Checked on WebGPU and WebGL2.
 - **7.2 Done (#469).** The server sends think intervals other than 0.1 s to
   `PROTOCOL_ICARO` clients (`ICAP_OPT_LERPFINISH`, escape
   `ICARO_EXT_LERPFINISH`). `net_bench`'s send checksums changed by design. Left
@@ -831,7 +834,10 @@ Progress:
   in Ironwail.
 - **7.4 Done (#466).** The underwater sound filter (`snd_waterfx`, F5) is
   Ironwail's filter run in an AudioWorklet, checked by test and by measuring the
-  response in a desktop browser; nobody has listened to it.
+  response in a desktop browser; nobody has listened to it. **Done (#518):** the
+  client's `cl.forceunderwater` and the `snd_waterfx` toggle in the Sound menu.
+  **Done (#520):** the server half and the warp. The forced warp was seen in a
+  browser with `cl.forceunderwater` set by hand, not by a mod's QuakeC.
 - **7.5 Done (#467).** `sv_autosave`, `sv_autosave_interval` and `sv_autoload`
   work as in Ironwail (`host.c` `Host_CheckAutosave`, `host_cmd.c`
   `Host_AutoLoad`). The save is `autosave/<map>`, and only the newest one is
@@ -840,8 +846,8 @@ Progress:
   `zoom_speed` (8) are Ironwail's, and look is slower while zoomed. `freelook`
   (default 1) replaces the `+mlook` the port forced on at start, and a still
   mouse no longer stops pitch drift, which now restarts on running only with
-  `lookspring`. Left: Ironwail's menu entries for the zoom keys and mouse look
-  (`menu.ts`).
+  `lookspring`. **Done (#518):** Controls has "toggle zoom" and "quick zoom"
+  rows. Left: Ironwail's mouse look entry (`menu.ts`).
 - **7.7 Done (#474).** `game`, `games`, `mods`, `maps`, `mapname`, `randmap` and
   `path` follow QuakeSpasm and Ironwail (F8, F13). In the browser `game <dir>`
   reloads the page with `?game=<dir>`, a deliberate deviation; it can't run from
@@ -918,6 +924,20 @@ Progress:
   `csprogs.dat` waits for part f, so Copper's HUD isn't loaded yet; parts f and
   g remain. Left: a builtin given an out-of-range edict number still throws
   `TypeError`, not `PR_RunError`.
+- **7.10 part g Done (#521)** (Arcane Dimensions). The CSQC HUD reads TGA and
+  PNG pics, `autocvar_` globals follow their cvars in both QuakeC VMs, and the
+  server's progs gets client commands through `SV_ParseClientCommand` (all but
+  `spawn`, `prespawn` and `begin`). String stats stay refused, as in the
+  references: AD's HUD never reads them. Left: `agent.ts` writes a cvar's string
+  directly, so an `autocvar_` global doesn't follow that change. Open, for the
+  maintainer: AD's ping arrives before `spawn` clears the player, so AD refuses
+  its custom-HUD impulse (178).
+- **7.10 part f Done (#524)** (loose files). A game directory's loose
+  `progs.dat` and `csprogs.dat` are searched after its own paks and before the
+  directory below, so Copper runs its own progs and HUD. All of 7.10's parts are
+  built. A CSQC program also finds the status bar's wad pics by their bare names
+  (`ibar`, `face1`), as Ironwail's `Draw_PicFromWad2` allows. Left: Copper's
+  loose `quake.rc` still loses to id1's pak copy.
 - **7.18 Done (#491).** Each game directory keeps its own saved config and
   `writeconfig` files, as QuakeSpasm writes them into `com_gamedir` (`host.c`
   `Host_WriteConfiguration`); one without its own reads the directory below's,
@@ -963,17 +983,18 @@ under a mission pack, Mods no longer says there are no other mods. Left: in
 portrait the menu's width limits its scale, so those rows are only 16 to 20 CSS
 px there.
 
-In flight: intro design step 5 (fast Play, #513, open, which also covers the
-uncompressed base-pak fetch without the service worker); 7.10 part g; the
-status-bar strips with `scr_sbaralpha 1`; `cl.forceunderwater` (`//v_water`), a
-Sound-menu toggle for `snd_waterfx` and Controls-menu entries for zoom; the
-split-lightmap batch cost and the unused `msurface_t.cached_light`; and Phase 8
-steps 8.1 and 8.6.
+Done since: intro design step 5 (**Done (#513)**, with the uncompressed base-pak
+fetch without the service worker fixed) and step 6 (**Done (#526)**); 7.10 parts
+g (#521) and f (#524); the status-bar strips with `scr_sbaralpha 1` (#519);
+`cl.forceunderwater` (`//v_water`), a Sound-menu toggle for `snd_waterfx` and
+Controls-menu entries for zoom (#518, #520).
+
+In flight: the split-lightmap batch cost and the unused
+`msurface_t.cached_light`; and Phase 8 steps 8.1 and 8.6.
 
 Waiting:
 
-- 7.10 part f waits for #513, which edits `pak.ts` and `engine_start.js`.
-- Intro design steps 6 to 9 wait for #513 (`intro.ts`).
+- Intro design steps 7 to 9 (`intro.ts`).
 - The #491 leftovers (archived cvars shared across game directories, `resetcfg`
   before reset) wait for the menu session (`menu.ts`).
 - `sw.js` caching of music in paks (#485) waits for #513.
@@ -995,9 +1016,9 @@ How the steps are run:
 `localcmd` may run `cmd` as well as the `SERVER_OK` commands; part f (a mod's
 loose `progs.dat` and `csprogs.dat`) lands after parts c and e; the VM switch is
 `export let qcvm` with a `set_qcvm` setter in `progs_state.ts`, called by
-`PR_SwitchQCVM`. Part g must still decide string stats (#502): all the
-references refuse `ev_string` in `clientstat`, and Arcane Dimensions registers
-stats 50 to 53 as strings, so they are not sent.
+`PR_SwitchQCVM`. Part g kept string stats refused (#521): all the references
+refuse `ev_string` in `clientstat`, and Arcane Dimensions registers stats 50 to
+53 as strings, so they are not sent; AD's HUD never reads them.
 
 Follow-ups found in Wave A: the view weapon's `lerpfinish` is **Done (#507)**.
 Not yet a step: listening to `snd_waterfx`, which needs a person.
@@ -1007,8 +1028,9 @@ defaults (`host.ts` `WEB_DEFAULTS`) bind `z` to `+zoom` (hold) on id1, the base
 and the mission packs; a mod's own `default.cfg` still wins.
 
 Found since, not yet steps: larger lightmap blocks were not taken (#497); the
-progress bar doesn't follow a compressed download (#488); and the Game data
-panel keeps only loose `.ogg` and `.mp3` tracks, not music in paks (#485).
+progress bar doesn't follow a compressed download (#488), **Done (#513)**; and
+the Game data panel keeps only loose `.ogg` and `.mp3` tracks, not music in paks
+(#485).
 
 ### Phase 8, decided 2026-12-03: agent and MCP interfaces for engine development
 
@@ -1066,6 +1088,19 @@ checkout's `base/`.
 read-only inspection of cvars, commands and aliases, and of every place that has
 a file and which one the engine finds (`pak.ts` gained the read-only
 `COM_Mounts`). The 8.1 runner is what calls them.
+
+**Done (#523):** 8.2. A dev session runs in a browser
+(`tools/dev/browser_backend.js`,
+`dev-run --backend browser --renderer
+webgpu|webgl`) on any base or one game
+directory, on a commit exported by `tools/dev/checkout.js`, with minimal `shot`
+and `stats` (8.3 adds the freeze, the exact view and the noise floor). It takes
+no engine arguments.
+
+**Done (#522):** 8.7. `src/app/dev/edicts.ts` finds edicts by number, classname
+or field value, reads their fields typed from the progs with the client's entity
+of the same number, and writes them (`ED_ParseEpair`, then `SV_LinkEdict`)
+behind `guard.ts`'s write check.
 
 ## Target (2026-11, superseded)
 

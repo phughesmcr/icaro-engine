@@ -10,15 +10,28 @@ served in dev, deployed by `client-build` and kept offline by `sw.js`. Step 4,
 the launcher, is built (**Done (#503)**, `src/platform/browser/intro.ts`): Play
 starts Icaro's base, the launch table is implemented, `icaro` is a remembered
 pick and `?launcher=1` shows it again. It has no gamepad polling or arrow-key
-movement yet (step 8), its missing-data page takes `.pak` files only (step 6),
-and its backdrop is a placeholder (step 9). Step 10, the desktop first run, is
-done (**Done (#499)**): with a fresh profile the app opened no window at all
-(`desktop/main.js` awaited `app.whenReady()` at the top level), and with that
-fixed the LibreQuake download was a 404 as suspected. Without `-lqmirror` the
-host now streams the two pinned zips from the GitHub release, Range included;
-the page's SHA-256 check is unchanged. Steps 5 to 9 aren't built. The
-measurements of the first visit describe `dev` before step 1, and the "Desktop
-app" paragraph under "What each visitor sees" describes `dev` before step 10.
+movement yet (step 8), and its backdrop is a placeholder (step 9). Step 10, the
+desktop first run, is done (**Done (#499)**): with a fresh profile the app
+opened no window at all (`desktop/main.js` awaited `app.whenReady()` at the top
+level), and with that fixed the LibreQuake download was a 404 as suspected.
+Without `-lqmirror` the host now streams the two pinned zips from the GitHub
+release, Range included; the page's SHA-256 check is unchanged. Step 5, fast
+Play, is built (**Done (#513)**): once the launcher is painted it fetches the
+engine pak, and the base pak when the base's Play is on the page, unless the
+browser reports Save-Data; the engine takes those bytes. The base pak is asked
+for without Range, so it comes compressed with or without `sw.js`, and the
+progress bar measures a compressed download by the pak's own header. On the
+slow-phone profile (1.6 Mbit/s, 150 ms, 4x CPU, local server), press Play to
+engine up went from 7.5 s to 3.7 s when pressed as soon as the button shows, and
+from 5.1 s to 0.56 s when pressed 8 s later. Step 6, your data and library, is
+done (**Done (#526)**; `intro.ts`, `userdata.ts`, `menu.ts`): the launcher takes
+paks from a picker or drag and drop, lists the games the stored paks can start,
+and the main menu's last row, Launcher, goes back to it. A mod is added by
+typing its folder name; it needs the registered Quake. The missing-data page
+takes the same `.pak` files, now including a mod's (no zips, loose files, saves,
+configs or demos). Steps 7 to 9 aren't built. The measurements of the first
+visit describe `dev` before step 1, and the "Desktop app" paragraph under "What
+each visitor sees" describes `dev` before step 10.
 
 The design follows three decisions of the same day (`base-content.md`,
 "Decisions, 2026-12-03"): a first visit starts in Icaro's base and offers
@@ -357,8 +370,8 @@ files.
 | 2    | **Smoke** (base step 10): a base-only run, with the offline reload.                                                                                                                                                                                |     4 | `deno task smoke`, both renderers, with no LibreQuake present.                                                                                   |
 | 3    | **Engine pak** (**Done (#496)**): builder, `COM_AddEnginePak`, mount, Continue row from the pak, dev server, deploy, `sw.js`, tests for the names, `com_modified` and a missing pak.                                                               |    16 | Continue row drawn on the base, LibreQuake and id1; no new warnings; boots with the pak blocked. Shareware is tested with a synthetic pak.       |
 | 4    | **Launcher** (**Done (#503)**; replaces base step 11): the screen, Play on the base, LibreQuake card, the launch table above, `icaro` as a pick, `?launcher=1`, the viewport, docs (`vision.md`, README, `librequake-content.md`, the agent hint). |    14 | Every row of the launch table on desktop and phone, both orientations, keyboard only. Slow phone: button time against 761 ms.                    |
-| 5    | **Fast Play**: fetch the Icaro paks after first paint, honour Save-Data.                                                                                                                                                                           |     5 | Slow phone Play to engine up, before and after; no fetch with Save-Data on; no LibreQuake or user data ever fetched.                             |
-| 6    | **Your data and library**: import on the launcher, the stored list, a menu row back to the launcher.                                                                                                                                               |    14 | Add a synthetic pak and a mod, start each from the list, return to the launcher from the menu.                                                   |
+| 5    | **Fast Play** (**Done (#513)**): fetch the Icaro paks after first paint, honour Save-Data.                                                                                                                                                         |     5 | Slow phone Play to engine up, before and after; no fetch with Save-Data on; no LibreQuake or user data ever fetched.                             |
+| 6    | **Your data and library** (**Done (#526)**): import on the launcher, the stored list, a menu row back to the launcher.                                                                                                                             |    14 | Add a synthetic pak and a mod, start each from the list, return to the launcher from the menu.                                                   |
 | 7    | **Multiplayer card**: room code, links on a first visit.                                                                                                                                                                                           |     6 | Two tabs against a local lobby: join by code from the launcher.                                                                                  |
 | 8    | **Gamepad and accessibility** pass over the whole launcher.                                                                                                                                                                                        |     6 | A real gamepad; VoiceOver on macOS and iOS; 200% text; reduced motion.                                                                           |
 | 9    | **Art**: the generated backdrop, icons and splash for the launcher.                                                                                                                                                                                |    10 | First screen at phone and desktop sizes; added bytes before first paint.                                                                         |

@@ -87,8 +87,9 @@ or mods use; **Low** is narrow or cosmetic.
 - Reference: Ironwail `host.c` `CL_LoadCSProgs`, `pr_cmds.c`, `sbar.c`.
   QuakeSpasm has no CSQC, so Icaro matches it today.
 - **Partly addressed (#502, #510):** custom stats are sent to clients (#502),
-  and the HUD set is built (7.10 e, #510). Copper and Arcane Dimensions still
-  wait for parts f and g.
+  and the HUD set is built (7.10 e, #510). **Done (#521):** Arcane Dimensions'
+  extras are built (7.10 g). **Done (#524):** Copper loads its own `progs.dat`
+  and `csprogs.dat` (7.10 f). The tour's Copper rows ran id's QuakeC.
 
 ### F3. The server never sends `U_LERPFINISH` (Medium)
 
@@ -117,8 +118,14 @@ or mods use; **Low** is narrow or cosmetic.
 - Evidence: no `snd_waterfx` and no filter in `src/core/snd_dma.ts`.
 - Reference: Ironwail `snd_dma.c` `S_UnderwaterIntensityForContents`,
   `snd_mix.c` `S_SetUnderwaterIntensity`. QuakeSpasm has neither.
-- **Done (#466).** `snd_waterfx` is Ironwail's. Still missing:
-  `cl.forceunderwater` (`//v_water`) and the options menu's toggle.
+- **Done (#466).** `snd_waterfx` is Ironwail's. **Done (#518):**
+  `cl.forceunderwater` and the client's `//v_water` are Ironwail's, and Options
+  → Advanced → Sound has a "Water muffling" toggle. **Done (#520):** the
+  server's half (`sv_phys.c` `SV_Physics_Client`, `sv_main.c`
+  `SV_WriteUnderwaterOverride`) and the screen warp's use of
+  `cl.forceunderwater` (`gl_rmain.c`). Not ported: the `r_waterwarp` 2 FOV warp,
+  `M_ForcedUnderwater` (the menu preview) and the demo rewind's copy of the
+  state (`cl_demo.c`).
 
 ### F6. No zoom, no `freelook` (Medium)
 
