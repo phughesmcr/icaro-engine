@@ -32,22 +32,26 @@ Deno.test("VID_ParsePixelRatio reads ?dpr=", () => {
   assertEqual(VID_ParsePixelRatio("?dpr=-2"), null, "negative");
 });
 
-Deno.test("VID_ComputePixelRatio caps touch devices only", () => {
-  assertEqual(VID_ComputePixelRatio(3, null, true), 2, "phone capped");
-  assertEqual(VID_ComputePixelRatio(1.5, null, true), 1.5, "under the cap");
-  assertEqual(VID_ComputePixelRatio(3, null, false), 3, "desktop uncapped");
-  assertEqual(
-    VID_ComputePixelRatio(3, "native", true),
-    3,
-    "native lifts the cap",
-  );
-  assertEqual(VID_ComputePixelRatio(3, 1, true), 1, "explicit number");
-  assertEqual(
-    VID_ComputePixelRatio(1, 3, false),
-    3,
-    "explicit number above device",
-  );
-  assertEqual(VID_ComputePixelRatio(undefined, null, true), 1, "missing dpr");
+Deno.test("VID_ComputePixelRatio caps touch devices at 2, and vid_dprcap caps any", () => {
+  for (
+    const [dpr, param, touch, cap, want, message] of [
+      [3, null, true, 0, 2, "phone capped"],
+      [1.5, null, true, 0, 1.5, "under the cap"],
+      [3, null, false, 0, 3, "desktop uncapped"],
+      [3, "native", true, 0, 3, "native lifts the cap"],
+      [3, 1, true, 0, 1, "explicit number"],
+      [1, 3, false, 0, 3, "explicit number above device"],
+      [undefined, null, true, 0, 1, "missing dpr"],
+      [3, null, true, 1, 1, "vid_dprcap 1 on a phone"],
+      [3, null, false, 1.5, 1.5, "vid_dprcap applies on desktop"],
+      [1, null, true, 2, 1, "vid_dprcap does not raise the ratio"],
+      [3, null, true, 3, 3, "vid_dprcap above 2 lifts the touch cap"],
+      [3, 2.5, true, 1, 2.5, "?dpr= number beats vid_dprcap"],
+      [3, "native", true, 1, 3, "?dpr=native beats vid_dprcap"],
+    ]
+  ) {
+    assertEqual(VID_ComputePixelRatio(dpr, param, touch, cap), want, message);
+  }
 });
 
 function withWindow(win, fn) {

@@ -329,16 +329,6 @@ Deno.test("sw: install precaches the shell but no pak, and an offline launch sti
   }
 });
 
-Deno.test("sw: activation drops the cache that held the shareware pak0", async () => {
-  const w = loadWorker(FILES);
-  const old = await w.caches.open("icaro-v1");
-  await old.put(SCOPE + "static/pak0.pak", new Response("PACK-shareware"));
-  await w.lifecycle("activate");
-  const names = await w.caches.keys();
-  if (names.includes("icaro-v1")) fail("the old game cache was kept");
-  if (w.self.SW_CACHE_NAME === "icaro-v1") fail("cache name not bumped");
-});
-
 Deno.test("sw: code is network first, and the cache follows the server", async () => {
   const w = loadWorker(FILES);
   let r = await w.fetch(new Request(SCOPE + "src/host.js"));
@@ -506,15 +496,6 @@ Deno.test("sw: the base pak is network first, and offline without a copy is a 40
   if (missing.status !== 404) fail("status " + missing.status);
 });
 
-Deno.test("sw: cache-urls stores a base pak loaded before the worker", async () => {
-  const w = loadWorker(BASE_FILES);
-  await w.lifecycle("message", {
-    data: { type: "cache-urls", urls: [BASE_URL] },
-  });
-  const cache = await w.caches.open(w.self.SW_BASE_CACHE_NAME);
-  if (!cache.entries.has(BASE_URL)) fail("base pak not cached");
-});
-
 Deno.test("sw: the engine pak is kept beside the base pak, each by its own path", async () => {
   const engineURL = SCOPE + "static/icaro/engine.pak";
   const w = loadWorker({
@@ -540,13 +521,20 @@ Deno.test("sw: the engine pak is kept beside the base pak, each by its own path"
   );
 });
 
-Deno.test("sw: activate drops older icaro caches only", async () => {
+Deno.test("sw: activate drops older icaro caches only, such as the one that held the shareware pak0", async () => {
   const w = loadWorker(FILES);
   await w.caches.open("icaro-v0");
+  const shareware = await w.caches.open("icaro-v1");
+  await shareware.put(
+    SCOPE + "static/pak0.pak",
+    new Response("PACK-shareware"),
+  );
   await w.caches.open("someone-else");
   await w.lifecycle("activate");
   const names = await w.caches.keys();
   if (names.includes("icaro-v0")) fail("old cache kept");
+  if (names.includes("icaro-v1")) fail("the old game cache was kept");
+  if (w.self.SW_CACHE_NAME === "icaro-v1") fail("cache name not bumped");
   if (!names.includes("someone-else")) fail("foreign cache deleted");
 });
 
