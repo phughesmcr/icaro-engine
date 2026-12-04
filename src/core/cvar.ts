@@ -90,6 +90,8 @@ export class cvar_t {
   declare userdefined?: boolean;
   /** Quakespasm-Spiked's CVAR_SETA: seta archived it, so the config says seta */
   declare seta?: boolean;
+  /** Ironwail's CVAR_AUTOCVAR: a QuakeC autocvar_ global follows it */
+  declare autocvar?: boolean;
   declare next: cvar_t | null;
   /** Ironwail: console tab completion of values (Cvar_SetCompletion) */
   declare completion?: cvar_completion_t;
@@ -110,7 +112,24 @@ export class cvar_t {
     this.default_string = null;
     this.userdefined = false;
     this.seta = false;
+    this.autocvar = false;
     this.next = null;
+  }
+}
+
+// Told of a change to an autocvar cvar (pr_edict.ts, injected to avoid
+// circular deps)
+let _autocvarChanged: ((variable: cvar_t) => void) | null = null;
+
+export function Cvar_SetAutocvarCallback(
+  fn: (variable: cvar_t) => void,
+): void {
+  _autocvarChanged = fn;
+}
+
+function Cvar_Changed(variable: cvar_t): void {
+  if (variable.autocvar === true && _autocvarChanged !== null) {
+    _autocvarChanged(variable);
   }
 }
 
@@ -194,8 +213,10 @@ export function Cvar_RestoreServerChanges(): void {
     // never null: a registered cvar stays registered (Cvar_Unlink relinks)
     const _var = Cvar_FindVar(name);
     if (_var === null) continue;
+    const changed = _var.string !== string;
     _var.string = string;
     _var.value = Q_atof(string);
+    if (changed) Cvar_Changed(_var);
   }
 
   cvar_server_saved.clear();
@@ -257,6 +278,8 @@ export function Cvar_Set(var_name: string, value: string): void {
   if (_var.archive && changed && fromServer === false) {
     Cvar_SaveToStorage(_var);
   }
+
+  if (changed) Cvar_Changed(_var);
 }
 
 /**
@@ -284,19 +307,26 @@ export function Cvar_SetTransient(var_name: string, value: string): void {
     cvar_url_saved.set(_var.name, server === undefined ? _var.string : server);
   }
   cvar_server_saved.delete(_var.name);
+  const changed = _var.string !== value;
   _var.string = value;
   _var.value = Q_atof(_var.string);
+  if (changed) Cvar_Changed(_var);
 }
 
 export function Cvar_SetValue(var_name: string, value: number): void {
-  // Match original Quake behavior (va("%f", value)) and avoid scientific
-  // notation strings that Q_atof cannot parse correctly.
-  if (Number.isFinite(value) === true) {
-    Cvar_Set(var_name, value.toFixed(6));
-    return;
+  // As QuakeSpasm and Ironwail Cvar_SetValue, not id's va("%f"): an integer
+  // has no decimals and a fraction no trailing zeros, so that a QuakeC that
+  // prints the string (AD's scores: autocvar_skill) fits it. C's value is a
+  // float, and (int) holds it only below 2^31.
+  const f = Math.fround(value);
+  if (f === Math.trunc(f) && Math.abs(f) < 0x80000000) {
+    Cvar_Set(var_name, String(Math.trunc(f)));
+  } else if (Number.isFinite(value) === true) {
+    // never scientific notation, which Q_atof cannot parse
+    Cvar_Set(var_name, value.toFixed(6).replace(/(\.\d+?)0+$/, "$1"));
+  } else {
+    Cvar_Set(var_name, String(value));
   }
-
-  Cvar_Set(var_name, String(value));
 }
 
 /** Adds a freestanding variable to the variable list. */
@@ -322,6 +352,7 @@ export function Cvar_RegisterVariable(desc: CvarDesc): void {
       variable.seta = true;
     }
     variable.value = Q_atof(variable.string);
+    variable.autocvar = existing.autocvar;
     Cvar_Link(variable);
     return;
   }

@@ -11,7 +11,7 @@ import {
   VID_GetPixelRatio,
   VID_SetOverlayCanvasGetter,
 } from "../platform/vid_state.ts";
-import { COM_FindFile } from "./pak.ts";
+import { COM_EnsureFile, COM_FindFile } from "./pak.ts";
 import { Canvas2D_DrawRestorable } from "./canvas2d.ts";
 import {
   DrawTint_Byte,
@@ -33,6 +33,8 @@ import {
 } from "./gl_texfilter.ts";
 import { gl_texfilter } from "./gl_texfilter_state.ts";
 import { con_state } from "./con_state.ts";
+import { Image_FindExternal, Image_LoadExternal } from "./image.ts";
+import { Image_LoadTGA, type image_t } from "./image.ts";
 
 /**
  * gl_draw.c qpic_t as the port keeps it: the pic's size and the canvas its
@@ -1208,6 +1210,8 @@ interface qcpic_t {
   pic: qpic_t | null;
   /** the lookup that missed was PICFLAG_WAD's */
   wad: boolean;
+  /** its file is being fetched from a lazily opened pak */
+  pending: boolean;
 }
 
 // pr_cmds.c qcpics
@@ -1223,9 +1227,109 @@ function _isQPic(data: Uint8Array, offset: number, size: number): boolean {
   return width > 0 && height > 0 && 8 + width * height <= size;
 }
 
-/** pr_cmds.c DrawQC_CachePic's loading: a gfx.wad lump, or a .lmp */
-function _loadQCPic(name: string, wad: boolean): qpic_t | null {
+// External images (Quakespasm-Spiked gl_draw.c Draw_TryCachePic: a name that
+// doesn't end in .lmp is an image file, found by its name without extension).
+// Ironwail's reads qpics only.
+
+/** The largest side of an external pic */
+const MAX_EXTERNAL_PIC = 4096;
+
+/** The size in a .png's IHDR or a .tga's header, or null */
+function _externalPicSize(
+  data: Uint8Array,
+  png: boolean,
+): { width: number; height: number } | null {
+  if (data.length < (png ? 24 : 18)) return null;
+  // png: "\x89PNG", then IHDR's big-endian width and height at 16 and 20
+  if (png && (data[0] !== 0x89 || data[1] !== 0x50)) return null;
+
+  const view = new DataView(data.buffer, data.byteOffset, data.length);
+  const width = png ? view.getUint32(16) : view.getUint16(12, true);
+  const height = png ? view.getUint32(20) : view.getUint16(14, true);
+  if (
+    width === 0 || height === 0 || width > MAX_EXTERNAL_PIC ||
+    height > MAX_EXTERNAL_PIC
+  ) {
+    return null;
+  }
+  return { width, height };
+}
+
+/** Draws a decoded image on a pic's canvas */
+function _putImage(canvas: HTMLCanvasElement, image: image_t) {
+  const ctx = canvas.getContext("2d")!; // a new canvas has a 2D context
+  const imageData = ctx.createImageData(image.width, image.height);
+  imageData.data.set(image.data);
+  _putPixels(canvas, imageData);
+}
+
+/**
+ * The pic of filename, a .tga or .png that Image_FindExternal returned. A
+ * .tga is read at once. A browser decodes a .png only later: its pic has the
+ * header's size and stays blank until then. Returns null for a file that can't
+ * be read, and undefined while it is fetched from a lazily opened pak: such an
+ * entry's size isn't known, so until it is here there is no pic (where C
+ * blocks: precache_pic and drawgetimagesize see none).
+ */
+function _loadExternalPic(
+  name: string,
+  filename: string,
+  entry: qcpic_t,
+): qpic_t | null | undefined {
+  const png = filename.endsWith(".png");
+  if (png === false && filename.endsWith(".tga") === false) return null;
+
+  const file = COM_FindFile(filename);
+  if (file === null) {
+    entry.pending = true;
+    COM_EnsureFile(filename).then((found) => {
+      // not if the pics were cleared meanwhile
+      if (_qcpics.get(name) !== entry) return;
+      entry.pending = false;
+      if (found) {
+        _qcpics.delete(name); // the next lookup loads it
+      } else {
+        Con_Printf("Draw_CachePicQC: no pic %s\n", name);
+      }
+    });
+    return undefined;
+  }
+
+  const data = file.data.subarray(0, file.size);
+  const size = _externalPicSize(data, png);
+  if (size === null) return null;
+
+  const image = png ? null : Image_LoadTGA(data, filename);
+  if (png === false && image === null) return null;
+
+  const canvas = document.createElement("canvas");
+  canvas.width = size.width;
+  canvas.height = size.height;
+  if (image !== null) {
+    _putImage(canvas, image);
+  } else {
+    Image_LoadExternal(filename).then((decoded) => {
+      if (decoded !== null && _qcpics.get(name) === entry) {
+        _putImage(canvas, decoded);
+      }
+    });
+  }
+
+  return { width: size.width, height: size.height, canvas };
+}
+
+/**
+ * pr_cmds.c DrawQC_CachePic's loading: a gfx.wad lump, an external image, or a
+ * .lmp. Undefined while an external image is being fetched.
+ */
+function _loadQCPic(
+  name: string,
+  wad: boolean,
+  entry: qcpic_t,
+): qpic_t | null | undefined {
   const gfx = name.startsWith("gfx/");
+  const dot = name.indexOf(".", name.lastIndexOf("/") + 1);
+  const ext = dot < 0 ? "" : name.slice(name.lastIndexOf(".")).toLowerCase();
 
   // "gfx/name" with no extension is a wad lump (DarkPlaces' quirk)
   if (wad || (gfx && !name.includes(".", 4))) {
@@ -1237,14 +1341,24 @@ function _loadQCPic(name: string, wad: boolean): qpic_t | null {
         return Draw_PicFromWad(lumpname);
       }
     }
-  } else {
-    if (cachepics[name] !== undefined) return cachepics[name];
+  }
 
-    // checked first: Draw_CachePic trusts the header
-    const file = COM_FindFile(name);
-    if (file !== null && _isQPic(file.data, 0, file.size)) {
-      return Draw_CachePic(name);
+  // not a wad pic: an image file, or a .lmp (C tries both whatever the flags)
+  if (ext === "" || ext === ".tga" || ext === ".png") {
+    const stem = ext === "" ? name : name.slice(0, -ext.length);
+    const filename = Image_FindExternal(stem);
+    if (filename !== null) {
+      const pic = _loadExternalPic(name, filename, entry);
+      if (pic !== null) return pic;
     }
+  }
+
+  if (cachepics[name] !== undefined) return cachepics[name];
+
+  // checked first: Draw_CachePic trusts the header
+  const file = COM_FindFile(name);
+  if (file !== null && _isQPic(file.data, 0, file.size)) {
+    return Draw_CachePic(name);
   }
 
   Con_Printf("Draw_CachePicQC: no pic %s\n", name);
@@ -1257,7 +1371,8 @@ function _loadQCPic(name: string, wad: boolean): qpic_t | null {
  *
  * Deviations: a missing pic is remembered, so it is looked up and reported
  * once, not on every draw; it is null, where Ironwail draws pic_nul for a
- * missing wad lump. Only .lmp files and wad pics are read so far.
+ * missing wad lump. A .jpg is not read, and a .lmp is not replaced by an image
+ * of its name, as Quakespasm-Spiked does.
  */
 export function Draw_CachePicQC(
   name: string,
@@ -1268,16 +1383,17 @@ export function Draw_CachePicQC(
   if (cached !== undefined) {
     if (cached.pic !== null) return cached.pic;
     // a miss is retried only to look in the wad, which it has not
-    if (!wad || cached.wad) return null;
+    if (cached.pending || !wad || cached.wad) return null;
   }
 
   if (name.length >= MAX_QPATH) return null;
   if ((flags & PICFLAG_NOLOAD) !== 0) return null; // only a query
   if (cached === undefined && _qcpics.size >= MAX_QC_PICS) return null;
 
-  const pic = _loadQCPic(name, wad);
-  _qcpics.set(name, { pic, wad });
-  return pic;
+  const entry: qcpic_t = { pic: null, wad, pending: false };
+  _qcpics.set(name, entry);
+  entry.pic = _loadQCPic(name, wad, entry) ?? null;
+  return entry.pic;
 }
 
 /**

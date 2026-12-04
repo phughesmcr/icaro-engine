@@ -57,6 +57,7 @@ import {
 import {
   ED_FindFunction,
   ED_FindGlobal,
+  PR_EnableAutocvars,
   PR_LoadClientProgs,
 } from "../pr_edict.ts";
 import { PR_ExecuteProgram } from "../pr_exec.ts";
@@ -679,6 +680,7 @@ export function CL_LoadCSProgsFrom(
     csqc.trusted = CL_StuffTextIsLocal();
     Draw_ClearCachePicQC();
     CSQC_InitBuiltins();
+    PR_EnableAutocvars();
 
     csqc.drawhud = CSQC_Function("CSQC_DrawHud");
     csqc.drawscores = CSQC_Function("CSQC_DrawScores");
