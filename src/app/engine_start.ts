@@ -54,6 +54,7 @@ import {
   A11y_Prompt,
   A11y_ServerPrint,
 } from "../platform/browser/a11y_mirror.ts";
+import type { A11yGame } from "../platform/browser/a11y_mirror.ts";
 import { Cbuf_AddText } from "../core/cmd.ts";
 import { NET_LobbyJoinURL, NET_LobbyServer } from "../core/net_main.ts";
 import { NET_RegisterBrowserTransports } from "./net_browser.ts";
@@ -95,6 +96,7 @@ import {
 import { HostHidden_Init } from "../platform/browser/host_hidden.ts";
 import { UD_Init, UD_MountPaks } from "../platform/browser/userdata.ts";
 import { webmcp, WebMCP_Sync } from "../platform/browser/webmcp.ts";
+import type { WebMCP_Api } from "../platform/browser/webmcp.ts";
 import {
   CDAudio_Init,
   CDAudio_SetTrackURLProvider,
@@ -129,6 +131,51 @@ import {
   Agent_ViewBuffers,
 } from "../games/quake/agent.ts";
 import { vid_state } from "../platform/vid_state.ts";
+import type { RendererLike } from "../platform/vid_state.ts";
+import type { DesktopSessionConfig } from "../platform/desktop/adapter.ts";
+import type { URLCfg_Config } from "../platform/browser/url_config.ts";
+
+declare global {
+  interface Window {
+    /** The agent API (Agent_API) */
+    icaro: ReturnType<typeof Agent_API>;
+    // Set for debugging from the browser's console (Engine_Start)
+    Cbuf_AddText: typeof Cbuf_AddText;
+    cls: typeof cls;
+    cl: typeof cl;
+    sv: typeof sv;
+    scene: unknown;
+  }
+}
+
+/** What Engine_Start needs from main.ts. */
+export interface Engine_StartArgs {
+  /** what Desktop_Init returned (null in a standard browser tab) */
+  desktop: DesktopSessionConfig | null;
+  /** URLCfg_Parse's result */
+  urlCfg: URLCfg_Config;
+  /** the page's URLSearchParams */
+  urlParams: URLSearchParams;
+  /** the content base the intro page chose */
+  base: string | null;
+  /** URLCfg_BaseDirs(base) */
+  basedir: string;
+  id1dir: string;
+  /** the engine's command line */
+  argv: string[];
+}
+
+/** The renderer, which VID_Init has made by the time anything asks. */
+function Engine_Renderer(): RendererLike {
+  if (vid_state.renderer === null) throw new Error("no renderer yet");
+  return vid_state.renderer;
+}
+
+// The page's canvas: the browser's renderer is three's, whose domElement is
+// one. The port types it without the DOM (vid_state.ts RendererLike)
+function Engine_Canvas(): HTMLCanvasElement {
+  return Engine_Renderer().domElement as HTMLCanvasElement;
+}
 
 /** Whether a game (not a demo) is running: what a PWA relaunch asks. */
 export function Engine_IsPlaying() {
@@ -140,7 +187,9 @@ export function Engine_IsPlaying() {
  * by default, so nothing is registered until the player opts in).
  */
 function WebMCP_Frame() {
-  const result = WebMCP_Sync(window.icaro, webmcp.value !== 0);
+  // WebMCP checks goto's pos only for its length, so its type is looser than
+  // Agent_Goto's; any page script can pass window.icaro.goto the same
+  const result = WebMCP_Sync(window.icaro as WebMCP_Api, webmcp.value !== 0);
   if (result === null) return;
   if (result.enabled === false) {
     Con_Printf("WebMCP: %d agent tools removed\n", result.registered);
@@ -167,7 +216,7 @@ const a11ySources = {
       rows: open !== null ? open.rows : null,
     };
   },
-  game: (out) => {
+  game: (out: A11yGame) => {
     const inLevel = cls.state === ca_connected && cls.signon === SIGNONS &&
       cls.demoplayback === false;
     out.level = inLevel ? cl.worldmodel : null;
@@ -203,7 +252,8 @@ async function Engine_LoadContinuePic() {
   // COM_AddEnginePak has already warned about a pak that didn't load
   if (file === null) return;
   const url = URL.createObjectURL(
-    new Blob([file.data], { type: "image/png" }),
+    // a pak file's own bytes, never a SharedArrayBuffer's
+    new Blob([file.data as Uint8Array<ArrayBuffer>], { type: "image/png" }),
   );
   try {
     M_SetContinuePic(await Draw_CachePicFromPNG(M_CONTINUE_PIC, url));
@@ -217,40 +267,47 @@ async function Engine_LoadContinuePic() {
 const parms = {
   basedir: ".",
   argc: 0,
-  argv: [],
+  argv: [] as string[],
 };
 
 // window.icaro: the agent API. Always present; it does nothing until called.
-function Agent_ExposeAPI() {
-  window.icaro = Object.freeze({
+function Agent_API() {
+  return Object.freeze({
     help: () => AGENT_HELP,
     attach: (mode = "lockstep") => Agent_Attach(mode),
     detach: () => Agent_Detach(),
     mode: () => Agent_Mode(),
     new_game: (map = "lq_e1m1", skill = 1) => Agent_NewGame(map, skill),
     step: (action = {}, tics = 1, opts = {}) => Agent_Step(action, tics, opts),
-    goto: (target, opts = {}) => Agent_Goto(target, opts),
-    turn_to: (target, opts = {}) => Agent_TurnTo(target, opts),
-    attack: (target, opts = {}) => Agent_Attack(target, opts),
+    goto: (target: Parameters<typeof Agent_Goto>[0], opts = {}) =>
+      Agent_Goto(target, opts),
+    turn_to: (target: Parameters<typeof Agent_TurnTo>[0], opts = {}) =>
+      Agent_TurnTo(target, opts),
+    attack: (target: Parameters<typeof Agent_Attack>[0], opts = {}) =>
+      Agent_Attack(target, opts),
     use: (target = null, opts = {}) => Agent_Use(target, opts),
     observe: (opts = {}) => Agent_Observe(opts),
     rl_spec: (opts = {}) => Agent_RLSpec(opts),
     rl_observe: (opts = {}) => Agent_RLObserve(opts),
-    rl_step: (action, tics, opts = {}) => Agent_RLStep(action, tics, opts),
-    cmd: (text) => Agent_Command(text),
-    key: (name, count = 1) => Agent_Key(name, count),
-    menu: (label) => Agent_MenuSelect(label),
+    rl_step: (
+      action: Parameters<typeof Agent_RLStep>[0],
+      tics: Parameters<typeof Agent_RLStep>[1],
+      opts = {},
+    ) => Agent_RLStep(action, tics, opts),
+    cmd: (text: unknown) => Agent_Command(text),
+    key: (name: string, count = 1) => Agent_Key(name, count),
+    menu: (label: unknown) => Agent_MenuSelect(label),
     menu_rows: () => Agent_Menu(),
     screenshot: (width = 320) =>
       Agent_Screenshot(
-        vid_state.renderer.domElement,
+        Engine_Canvas(),
         Draw_GetOverlayCanvas(),
         width,
       ),
     view_buffers: (width = 84, height = 0) => Agent_ViewBuffers(width, height),
     screen_rgba: (width = 84, height = 0, overlay = true) =>
       Agent_ScreenRGBA(
-        vid_state.renderer.domElement,
+        Engine_Canvas(),
         overlay === true ? Draw_GetOverlayCanvas() : null,
         width,
         height,
@@ -262,15 +319,9 @@ function Agent_ExposeAPI() {
  * Starts the engine. main.ts has parsed the URL, run the desktop bridge and
  * waited for the intro page; this loads the paks, starts the host and the
  * frame loop.
- * - desktop: what Desktop_Init returned (null in a standard browser tab)
- * - urlCfg: URLCfg_Parse's result
- * - urlParams: the page's URLSearchParams
- * - base: the content base the intro page chose
- * - basedir, id1dir: URLCfg_BaseDirs(base)
- * - argv: the engine's command line
  */
 export async function Engine_Start(
-  { desktop, urlCfg, urlParams, base, basedir, id1dir, argv },
+  { desktop, urlCfg, urlParams, base, basedir, id1dir, argv }: Engine_StartArgs,
 ) {
   if (desktop !== null && desktop.renderer !== null) {
     VID_SetRendererOverride(desktop.renderer);
@@ -301,7 +352,7 @@ export async function Engine_Start(
   const loadingProgress = document.getElementById("loading-progress");
   const loadingOverlay = document.getElementById("loading");
 
-  const setProgress = (value) => {
+  const setProgress = (value: number) => {
     if (loadingProgress) {
       loadingProgress.style.width = (value * 100) + "%";
     }
@@ -450,7 +501,7 @@ export async function Engine_Start(
   // Initialize WebXR (creates rig, offers VR session — must be after Host_Init)
   XR_Init(browserRenderer.scene);
 
-  Agent_ExposeAPI();
+  window.icaro = Agent_API();
   WebMCP_Frame();
   A11y_Start();
   if (urlCfg.agent !== null) Agent_Attach(urlCfg.agent);
@@ -483,7 +534,7 @@ export async function Engine_Start(
   // timestamp is in ms; returns false when it ran no frame. host_guard.ts
   // keeps a throw from ending any of them.
   const guardedHostFrame = HostGuard_Create();
-  const frame = function (timestamp) {
+  const frame = function (timestamp: number) {
     const newtime = timestamp / 1000;
     const time = newtime - oldtime;
     // A frame's timestamp can be older than the last hidden tick, and a
@@ -504,7 +555,7 @@ export async function Engine_Start(
   };
   const loopFrame = HostHidden_Init(frame);
   VID_StartFrameLoop(
-    vid_state.renderer,
+    Engine_Renderer(),
     loopFrame,
     () => VID_UncappedInterval(host_maxfps.value, cls.timedemo === true),
   );

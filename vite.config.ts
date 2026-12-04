@@ -84,7 +84,7 @@ function icaroHtmlRestorePlugin(): Plugin {
 }
 
 /**
- * src/app/main.ts loads the engine (src/app/engine_start.js and everything it pulls in,
+ * src/app/main.ts loads the engine (src/app/engine_start.ts and everything it pulls in,
  * three.js included) with a dynamic import() so the intro page doesn't wait
  * for it. Vite adds modulepreload links only for static imports, so this adds
  * links for the engine chunk and its static imports to the built index.html:
@@ -105,7 +105,7 @@ function icaroEnginePreloadPlugin(): Plugin {
           item.type === "chunk" && item.isDynamicEntry &&
           item.facadeModuleId !== null &&
           item.facadeModuleId.replaceAll("\\", "/").endsWith(
-            "src/app/engine_start.js",
+            "src/app/engine_start.ts",
           )
         );
         if (engine === undefined || engine.type !== "chunk") {

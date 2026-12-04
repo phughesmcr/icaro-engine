@@ -957,7 +957,7 @@ let m_main_modsgfx = false;
 
 /** The Continue row's picture, in Icaro's engine pak */
 export const M_CONTINUE_PIC = "icaro/menu/continue.png";
-// decoded by the app (engine_start.js); null without the engine pak
+// decoded by the app (engine_start.ts); null without the engine pak
 let m_continue_pic: ClientPic = null;
 
 /** Not in C: sets the picture of the main menu's Continue row. */

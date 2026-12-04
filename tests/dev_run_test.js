@@ -382,7 +382,7 @@ Deno.test("dev tools: the game and the servers don't import src/app/dev/", () =>
   // the walk goes through: from src/app/main.ts's import() to the server code
   for (
     const file of [
-      "src/app/engine_start.js",
+      "src/app/engine_start.ts",
       "src/core/host.ts",
       "src/core/server/sv_main.ts",
     ]

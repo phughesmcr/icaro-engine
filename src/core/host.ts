@@ -336,7 +336,7 @@ const WEB_DEFAULTS = "bind w +forward\n" +
   "cl_forwardspeed 400\n" +
   "cl_backspeed 400\n";
 
-// the base is the first directory mounted (app/engine_start.js), so its
+// the base is the first directory mounted (app/engine_start.ts), so its
 // QuakeSpasm path_id is 1 and a game directory's is larger (pak.ts)
 const BASE_PATH_ID = 1;
 

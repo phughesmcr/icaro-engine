@@ -1245,7 +1245,7 @@ function Intro_Show(
       button(section, "Join room", join);
       section.appendChild(status);
     } else if (
-      // engine_start.js reads the link's ?room= as written, and knows a
+      // engine_start.ts reads the link's ?room= as written, and knows a
       // browser-hosted room's code in upper case only
       room !== null && (room.length === 6 || params.get("room") === room)
     ) {
