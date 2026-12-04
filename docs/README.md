@@ -2,8 +2,9 @@
 
 Design notes, reviews and research. Most are snapshots taken at a past revision:
 check their claims against the code before relying on them. Status sections are
-updated from the notes in `changes/` (see its README). `src/` paths quoted
-before `a04d782` predate the layered layout (#341, #352–#370).
+updated from the notes in `changes/` (see its README). Their `src/` paths were
+moved to the layered layout (#341, #352–#370) at `a04d782`; line numbers quoted
+with them weren't rechecked, except where a doc says so.
 
 ## Current
 
@@ -37,12 +38,19 @@ decisions. Code cites them.
   profile, capability words, reserved svc range, non-Quake games, 15/666/999
   demo readers). Migration steps 1 to 3 are built; 4 to 6 are design only.
 - `design/browser-hosted-rooms.md`: rooms hosted in a browser tab, joined over
-  WebRTC through a Durable Object lobby. Built through PR 5 (the menus), plus
-  reconnect and hidden-tab hosting; its status line says what was checked in a
-  browser.
+  WebRTC through a Durable Object lobby. Built through PR 5 (the menus), with
+  reconnect since, and a hidden host tab that keeps its room running (measured
+  in desktop Chrome; no phone tried), and the same for a shown tab short of
+  animation frames (synthetic throttling only); its status line says what was
+  checked in a browser.
 - `design/agent-interface.md`: making the engine playable by LLM agents and RL:
-  lockstep clock, observation tiers, macros, MCP and Gymnasium adapters. Its
-  status section says what isn't built.
+  lockstep clock, observation tiers, macros, MCP and Gymnasium adapters. Built:
+  Phase 1 (`src/games/quake/agent.ts`), headless play, the stdio MCP server,
+  seeded randomness, the navigation graph (`src/games/quake/nav.ts`, built
+  offline by `tools/agent/nav_build.js` and at map load in agent games), the
+  `goto`, `turn_to` and `attack` macros, the `map`, `rl` and browser-only
+  `screen` tiers, and a Gymnasium env (`tools/agent/icaro_env.py`). Its status
+  section says what isn't.
 - `design/agent-tools-design-2026-12.md`: Phase 8, the tools an agent uses to
   inspect, drive and verify the engine. Steps 8.1, 8.2, 8.6 and 8.7 are built
   (`tools/dev/README.md`).
@@ -73,8 +81,8 @@ Phase 6 performance measurements. Snapshots; Phase 6's steps are in
 
 ## archive/
 
-Dated snapshots that are no longer updated, kept because other docs and code
-cite them.
+Dated snapshots, kept because other docs and code cite them. Only the status
+sections that `changes/README.md` lists are still updated.
 
 - `architecture-plan-2026-11.md`: the first architecture plan at `694b2cc`.
   Code comments citing "step N" of the architecture plan mean its steps 1 to 16.

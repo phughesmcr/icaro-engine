@@ -86,7 +86,7 @@ Fixes outside the roadmap:
   data (section 1; Ironwail wasn't run).
 
 Decisions so far: 2 (`stuffcmd` trust), 3 (LibreQuake on first run) and 5
-(`THIRD_PARTY.md`) are done. Decision 1 is designed in `../protocol-design.md`
+(`THIRD_PARTY.md`) are done. Decision 1 is designed in `../design/protocol-design.md`
 (#256) and partly built: migration steps 1 to 3 (dispatch tables, the 666 and
 999 demo readers, and the versioned hello with Icaro's svcs moved to 96 to 99;
 #274, #278, #288). Steps 4 to 6, game profiles among them, aren't. Decision 6 is
@@ -238,7 +238,7 @@ days, L a week or more.
   and a short stretch of play; it didn't load retail id1 or the mission packs.
 - `headless_host` mounts game directories before `Host_Init`, and the MCP server
   takes `-base`, `-rogue`, `-hipnotic`, `-quoth`, `-game` and `-gamedir`
-  (`../agent-interface.md`). **Done (#252, #325)**; no content was played past
+  (`../design/agent-interface.md`). **Done (#252, #325)**; no content was played past
   its first second over MCP.
 - Raise the message and signon limits as QuakeSpasm does. **Done (#262):**
   `MAX_MSGLEN` and `NET_MAXMESSAGE` 64000, `SIGNON_SIZE` 31500; not tried in a
