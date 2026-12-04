@@ -4,7 +4,8 @@
 // Web-only addition: no C counterpart. The design is
 // docs/design/agent-interface.md ("MCP server on Deno").
 //
-//   deno task agent-mcp          (stdio)
+//   deno task agent-mcp                    (stdio)
+//   deno task agent-mcp --http [--port n]  (HTTP: agent_mcp_http.ts)
 //   claude mcp add icaro -- deno run --no-prompt --allow-read --allow-env=ICARO_DATA,HOME,USERPROFILE server/agent_mcp.ts
 //
 // Both run from the repository root. They read the game data folder
@@ -18,7 +19,8 @@
 // the two in step) and pinned in the workspace deno.lock.
 //
 // Protocol: the official MCP TypeScript SDK (@modelcontextprotocol/server)
-// over stdio. serveStdio serves both protocol eras from one factory: clients
+// over stdio (agent_mcp_http.ts serves the same tools over HTTP, to the 2025
+// revisions only). serveStdio serves both protocol eras from one factory: clients
 // that open with initialize (2024-11-05 to 2025-11-25) and 2026-07-28
 // clients (server/discover, and a _meta envelope on each request). The SDK checks tool arguments against the
 // zod schemas below before a handler runs. A bad argument comes back as a
@@ -38,6 +40,11 @@
 // The engine prints to console.log, and stdout belongs to the protocol, so
 // the stdio entry point sends console output to stderr before it loads the
 // engine. Engine modules are loaded on the first tool call.
+//
+// Fair play: the map tier and truth: true read the server's state or geometry
+// the player can't see, so a call that asks for either is refused unless a
+// local server runs (sv.active); a truth left out is simply off then. Neither
+// transport can reach a remote room: headless_init gets no remote transports.
 
 import { McpServer } from "@modelcontextprotocol/server";
 import {
@@ -48,6 +55,13 @@ import type { StdioServerHandle } from "@modelcontextprotocol/server/stdio";
 import type { Readable, Writable } from "node:stream";
 import * as z from "zod";
 import {
+  agent_mcp_http_args,
+  agent_mcp_http_listen,
+  agent_mcp_http_token,
+  HTTP_HOSTNAME,
+  HTTP_PATH,
+} from "./agent_mcp_http.ts";
+import {
   GD_BASE_DIR,
   GD_BASE_MAPS,
   GD_DATA_DIR,
@@ -57,7 +71,7 @@ import {
 } from "./game_data.ts";
 
 // deno-lint-ignore no-explicit-any
-type Engine = { agent: any; sys: any; cmd: any; pak: any };
+type Engine = { agent: any; sys: any; cmd: any; pak: any; server: any };
 
 export const SERVER_INFO = { name: "icaro-engine", version: "0.2.0" };
 
@@ -103,7 +117,7 @@ export type AgentMcpContent = {
 
 const DEFAULT_CONTENT: AgentMcpContent = { base: null, argv: [], gamedirs: [] };
 
-export const AGENT_MCP_USAGE = `arguments: [-base ${
+export const AGENT_MCP_USAGE = `arguments: [--http [--port <n>]] [-base ${
   AGENT_MCP_BASES.join("|")
 }] [-rogue] [-hipnotic] [-quoth] [-game <name>]... [-gamedir <name>]...`;
 
@@ -423,6 +437,7 @@ export function agent_mcp_engine(): Promise<Engine> {
       pak: await import("../src/core/pak.ts"),
       sys: await import("../src/platform/sys.ts"),
       cmd: await import("../src/core/cmd.ts"),
+      server: await import("../src/core/server/server.ts"),
     };
     e.agent.Agent_Attach("lockstep");
     return e;
@@ -478,12 +493,31 @@ async function agent_mcp_start(
 // Calls run one at a time, in arrival order
 let call_queue: Promise<unknown> = Promise.resolve();
 
-// Wraps a tool body: queues it, loads the engine, and adds the footer
-function tool<A>(body: (e: Engine, args: A) => Promise<string> | string) {
+// The fair-play gate (see the header). start's map is a name, not a size
+function require_server(e: Engine, args: unknown): void {
+  if (e.server.sv.active === true) return;
+  const { map, truth } = (args ?? {}) as { map?: unknown; truth?: unknown };
+  const tier = truth === true ?
+    "truth" :
+    typeof map === "number" && map > 0 ?
+    "the map tier" :
+    null;
+  if (tier !== null) {
+    throw new Error(tier + " needs a local server: use the start tool");
+  }
+}
+
+// Wraps a tool body: queues it, loads the engine, applies the gate unless the
+// tool reads no game state, and adds the footer
+function tool<A>(
+  body: (e: Engine, args: A) => Promise<string> | string,
+  gated = true,
+) {
   return (args: A) => {
     const run = call_queue.then(async () => {
       try {
         const e = await agent_mcp_engine();
+        if (gated === true) require_server(e, args);
         const text = await body(e, args);
         return {
           content: [{
@@ -644,8 +678,10 @@ export function agent_mcp_server(): McpServer {
       inputSchema: RL_SPEC_ARGS,
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    tool((e, args: z.infer<typeof RL_SPEC_ARGS>) =>
-      JSON.stringify(e.agent.Agent_RLSpec(args))
+    tool(
+      (e, args: z.infer<typeof RL_SPEC_ARGS>) =>
+        JSON.stringify(e.agent.Agent_RLSpec(args)),
+      false,
     ),
   );
 
@@ -754,8 +790,11 @@ if (import.meta.main) {
   console.log = console.error;
   console.info = console.error;
   console.debug = console.error;
+  let port: number | null = null;
   try {
-    agent_mcp_set_content(await agent_mcp_parse_args(Deno.args));
+    const args = agent_mcp_http_args(Deno.args);
+    port = args.port;
+    agent_mcp_set_content(await agent_mcp_parse_args(args.rest));
   } catch (err) {
     console.error(
       "agent_mcp: " + (err instanceof Error ? err.message : String(err)),
@@ -763,6 +802,20 @@ if (import.meta.main) {
     console.error(AGENT_MCP_USAGE);
     Deno.exit(2);
   }
+  if (port !== null) {
+    const { token, path } = await agent_mcp_http_token(GD_DATA_DIR);
+    agent_mcp_http_listen({ token, port, server: agent_mcp_server });
+    console.error(
+      "agent_mcp: http://" + HTTP_HOSTNAME + ":" + port + HTTP_PATH +
+        ", bearer token in " + path,
+    );
+  } else {
+    await serve_process_stdio();
+  }
+}
+
+// The stdio entry point: serves until stdin ends
+async function serve_process_stdio(): Promise<void> {
   const process = (await import("node:process")).default;
   const { PassThrough } = await import("node:stream");
   // At end of input the SDK closes the connection and drops replies still

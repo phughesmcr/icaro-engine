@@ -184,8 +184,8 @@
       "command": "node tools/browser/perf.js"
     },
     "agent-mcp": {
-      "description": "Stdio MCP server over the headless host (server/headless_host.ts).",
-      "command": "deno run --quiet --no-prompt --allow-read --allow-env=ICARO_DATA,HOME,USERPROFILE server/agent_mcp.ts"
+      "description": "MCP server over the headless host (server/headless_host.ts): stdio, or --http [--port n] on 127.0.0.1.",
+      "command": "deno run --quiet --no-prompt --allow-read --allow-write --allow-net=127.0.0.1 --allow-env=ICARO_DATA,HOME,USERPROFILE server/agent_mcp.ts"
     },
     "dev-mcp": {
       "description": "Stdio MCP server over dev-run's sessions, without eval. Named in .mcp.json.",

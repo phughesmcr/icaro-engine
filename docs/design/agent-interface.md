@@ -538,6 +538,28 @@ document it. A useful `goto` needs a graph. Options, in order:
     see Status).
   - Without rendering, the `screen` and `rl` pixel tiers are unavailable, but
     the text tiers work, and this is where uncapped speed matters.
+  - HTTP (`server/agent_mcp_http.ts`, `deno task agent-mcp --http [--port n]`)
+    serves the same tools over the Streamable HTTP transport at
+    `http://127.0.0.1:8790/mcp`:
+    - It binds `127.0.0.1` only; there is no option to bind elsewhere.
+    - Every request needs `Authorization: Bearer <token>`. The token is made on
+      first use in `<data folder>/agent-mcp-token` (owner-readable only);
+      delete the file to change it.
+    - A request whose `Origin` is not the server's own is refused. Without an
+      `Origin`, as from a command-line client, it is accepted.
+    - Requests with the token are rate limited: 60 at once, then 30 a second.
+    - One session (`Mcp-Session-Id`). A second `initialize` is refused until the
+      client sends `DELETE`, or has been idle for 10 minutes.
+    - Only the 2025 revisions: 2026-07-28 has no sessions, so its requests get
+      an error and a client that speaks both falls back to `initialize`. Replies
+      are JSON; there is no SSE stream, and `GET` is 405.
+    - The game outlives the session: a new client finds it where it was.
+    - To add it to Claude Code, with the server running:
+
+      ```sh
+      claude mcp add --transport http icaro http://127.0.0.1:8790/mcp --header "Authorization: Bearer $(cat ~/.quake/agent-mcp-token)"
+      ```
+
 - **Gymnasium bridge** (`tools/agent/`, Python):
   - Shape: a `gymnasium.Env` speaking framed JSON or binary over stdio to a Deno
     process per environment. Vectorise with `AsyncVectorEnv`, since this repo
@@ -583,8 +605,13 @@ document it. A useful `goto` needs a graph. Options, in order:
 - On a public lobby, server-only tiers (edict health, entities outside the PVS,
   ASCII map through walls) are a wallhack. Gate them on `sv.active`, or on a
   server cvar the room host sets (for example an agent-friendly room flag).
-- Bots on the public lobby should identify themselves, for example with a name
-  prefix and a protocol flag. Whether to allow them is the maintainer's call.
+  - As built in `server/agent_mcp.ts` (stdio and HTTP): without a local server
+    (`sv.active`), a call that asks for the map tier or `truth: true` is
+    refused, and a `truth` left out is off. `rl_spec` reads no game state, so it
+    is not refused. There is no room flag.
+- Bots don't join public lobby rooms (decided 2026-12-04,
+  `architecture-plan.md`, Phase 9). The MCP server's headless host registers no
+  remote transports, so its `connect` reaches no room.
 - The server stays NQ-faithful. Nothing here changes `sv_phys.js` or
   `sv_user.js`.
 

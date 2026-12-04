@@ -502,6 +502,10 @@ deno run '--allow-net=0.0.0.0:8080' --allow-read --allow-env=ICARO_DATA,HOME,USE
   `menu`, and `screenshot`, which always errors here: no renderer); `start`
   takes a `seed` for reproducible runs. `deno task agent-mcp` from the
   repository root; the header gives the `claude mcp add` line
+- `agent_mcp_http.ts` — the same tools over HTTP on `127.0.0.1`
+  (`deno task agent-mcp --http`): bearer token in the data folder, `Origin`
+  check, one session, rate limit (`../docs/design/agent-interface.md`, "MCP
+  server on Deno")
 - `dev_mcp.ts` — MCP server (stdio) for building the engine: the developer
   tools' sessions, without `eval` (`deno task dev-mcp`,
   `../tools/dev/README.md`)
@@ -528,6 +532,8 @@ deno run '--allow-net=0.0.0.0:8080' --allow-read --allow-env=ICARO_DATA,HOME,USE
   rejects, acks, backpressure and close paths
 - `../tests/headless_client_test.js` — `headless_host.ts` loads the maps of
   Icaro's base (`../docs/base-content.md`), signs the client on and steps frames
+- `../tests/agent_mcp_http_test.js` — `agent_mcp_http.ts`'s request handler,
+  without a socket
 - `../tests/agent_mcp_test.js` — `agent_mcp.ts` through the SDK's stdio entry
   over in-memory streams (`../tests/support/agent_mcp_client.js`): both protocol eras,
   tool schemas, stdio framing, calls running one at a time, and a seeded action
