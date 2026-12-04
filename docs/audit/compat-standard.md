@@ -81,6 +81,8 @@ on findings 4 and 9 at `409254d`. The rest of this file is the older snapshot.
 - Finding 10, config order: addressed (#480). The web defaults run with
   `exec default.cfg` and the saved config with `exec config.cfg` (`host.ts`
   `Host_ExecFilter`).
+- CSQC: Icaro now has Ironwail's HUD-only set (7.10 e, #510), not the full CSQC
+  of QSS. This changes the matrix's CSQC row to HUD only.
 - Findings that are fully done were cut to one line each at `3ab989a`
   (2026-12-02); `git show 3ab989a:docs/audit/compat-standard.md` has the full
   text.
