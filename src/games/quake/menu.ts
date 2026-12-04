@@ -2357,7 +2357,93 @@ function M_AdjustSliders(dir: number) {
 
 // OPTIONS MENU
 
-const OPTIONS_ITEMS = 18;
+/**
+ * An options row: its stable id (web-only, M_MenuRows), the text as drawn
+ * (M_Options_Draw pads it to line up) and, for a row with a value, how to read
+ * it. The rows are in cursor order (M_Options_Key and M_AdjustSliders go by
+ * index).
+ */
+interface OptionsRow {
+  readonly id: string;
+  readonly label: string;
+  /** a toggle's state */
+  readonly on?: () => boolean;
+  /** a slider's position, 0 to 1 (M_DrawSlider clamps it) */
+  readonly slider?: () => number;
+}
+
+const optionsRows: readonly OptionsRow[] = [
+  { id: "options.controls", label: "    Customize controls" },
+  { id: "options.console", label: "         Go to console" },
+  { id: "options.reset", label: "     Reset to defaults" },
+  {
+    id: "options.texture_filtering",
+    label: "     Texture Filtering",
+    on: () => gl_texfilter.gl_filter_max === GL_LINEAR,
+  },
+  {
+    id: "options.screen_size",
+    label: "           Screen size",
+    slider: () => (scr_viewsize.value - 30) / (120 - 30),
+  },
+  {
+    id: "options.brightness",
+    label: "            Brightness",
+    slider: () => (1.0 - v_gamma.value) / 0.5,
+  },
+  {
+    id: "options.mouse_speed",
+    label: "           Mouse Speed",
+    slider: () => (sensitivity.value - 1) / 10,
+  },
+  {
+    id: "options.music_volume",
+    label: "       CD Music Volume",
+    slider: () => bgmvolume.value,
+  },
+  {
+    id: "options.sound_volume",
+    label: "          Sound Volume",
+    slider: () => volume.value,
+  },
+  {
+    id: "options.always_run",
+    label: "            Always Run",
+    on: () => cl_forwardspeed.value > 200 || cl_alwaysrun.value !== 0,
+  },
+  {
+    id: "options.invert_mouse",
+    label: "          Invert Mouse",
+    on: () => m_pitch.value < 0,
+  },
+  {
+    id: "options.lookspring",
+    label: "            Lookspring",
+    on: () => lookspring.value !== 0,
+  },
+  {
+    id: "options.lookstrafe",
+    label: "            Lookstrafe",
+    on: () => lookstrafe.value !== 0,
+  },
+  {
+    id: "options.crosshair",
+    label: "             Crosshair",
+    on: () => Cvar_VariableValue("crosshair") !== 0,
+  },
+  { id: "options.touch", label: "        Touch controls" },
+  // Web-only: the Advanced pages (M_Advanced_*) for cvars that phone and
+  // tablet players could otherwise only set from the console
+  { id: "options.advanced", label: "              Advanced" },
+  // Web-only: the Game data panel (src/userdata.ts), where a player adds
+  // their own registered or mission-pack paks and moves saves and demos
+  { id: "options.game_data", label: "             Game data" },
+  // Port addition: the main menu's Help row is C's Help again, so the
+  // credits screen (attribution and source link) is reached from here,
+  // which mouse and touch players can use without the console.
+  { id: "options.credits", label: "               Credits" },
+];
+const OPTIONS_ITEMS = optionsRows.length;
 let m_options_cursor = 0;
 
 function M_Menu_Options_f() {
@@ -2371,66 +2457,13 @@ function M_Options_Draw() {
   const p = qc_services.Draw_CachePic("gfx/p_option.lmp");
   M_DrawPic((320 - (p ? p.width : 0)) / 2, 4, p);
 
-  M_Print(16, 32, "    Customize controls");
-  M_Print(16, 40, "         Go to console");
-  M_Print(16, 48, "     Reset to defaults");
-
-  M_Print(16, 56, "     Texture Filtering");
-  M_DrawCheckbox(220, 56, gl_texfilter.gl_filter_max === GL_LINEAR);
-
-  M_Print(16, 64, "           Screen size");
-  let r = (scr_viewsize.value - 30) / (120 - 30);
-  M_DrawSlider(220, 64, r);
-
-  M_Print(16, 72, "            Brightness");
-  r = (1.0 - v_gamma.value) / 0.5;
-  M_DrawSlider(220, 72, r);
-
-  M_Print(16, 80, "           Mouse Speed");
-  r = (sensitivity.value - 1) / 10;
-  M_DrawSlider(220, 80, r);
-
-  M_Print(16, 88, "       CD Music Volume");
-  r = bgmvolume.value;
-  M_DrawSlider(220, 88, r);
-
-  M_Print(16, 96, "          Sound Volume");
-  r = volume.value;
-  M_DrawSlider(220, 96, r);
-
-  M_Print(16, 104, "            Always Run");
-  M_DrawCheckbox(
-    220,
-    104,
-    cl_forwardspeed.value > 200 || cl_alwaysrun.value !== 0,
-  );
-
-  M_Print(16, 112, "          Invert Mouse");
-  M_DrawCheckbox(220, 112, m_pitch.value < 0);
-
-  M_Print(16, 120, "            Lookspring");
-  M_DrawCheckbox(220, 120, lookspring.value);
-
-  M_Print(16, 128, "            Lookstrafe");
-  M_DrawCheckbox(220, 128, lookstrafe.value);
-
-  M_Print(16, 136, "             Crosshair");
-  M_DrawCheckbox(220, 136, Cvar_VariableValue("crosshair"));
-
-  M_Print(16, 144, "        Touch controls");
-
-  // Web-only: the Advanced pages (M_Advanced_*) for cvars that phone and
-  // tablet players could otherwise only set from the console
-  M_Print(16, 152, "              Advanced");
-
-  // Port addition: the main menu's Help row is C's Help again, so the
-  // credits screen (attribution and source link) is reached from here,
-  // which mouse and touch players can use without the console.
-  // Web-only: the Game data panel (src/userdata.ts), where a player adds
-  // their own registered or mission-pack paks and moves saves and demos
-  M_Print(16, 160, "             Game data");
-
-  M_Print(16, 168, "               Credits");
+  for (let i = 0; i < OPTIONS_ITEMS; i++) {
+    const row = optionsRows[i];
+    const y = 32 + i * 8;
+    M_Print(16, y, row.label);
+    if (row.slider !== undefined) M_DrawSlider(220, y, row.slider());
+    else if (row.on !== undefined) M_DrawCheckbox(220, y, row.on());
+  }
 
   // cursor
   M_DrawCharacter(
@@ -2519,6 +2552,7 @@ function M_Options_Key(key: number) {
 
 /** A Touch Controls slider: cvar, range and step */
 interface TouchSlider {
+  id?: undefined;
   label: string;
   cvar: string;
   min: number;
@@ -2532,6 +2566,7 @@ interface TouchSlider {
 
 /** A Touch Controls choice: the cvar steps through the names, wrapping */
 interface TouchChoice {
+  id?: undefined;
   label: string;
   cvar: string;
   names: readonly string[];
@@ -2543,6 +2578,7 @@ interface TouchChoice {
 
 /** A Touch Controls toggle: the cvar flips between 0 and 1 */
 interface TouchToggle {
+  id?: undefined;
   label: string;
   cvar: string;
   min?: undefined;
@@ -2554,6 +2590,8 @@ interface TouchToggle {
 
 /** A Touch Controls toggle stored another way than a cvar */
 interface TouchSetting {
+  /** the row's M_MenuRows id, there being no cvar to name it by */
+  id: string;
   label: string;
   cvar?: undefined;
   min?: undefined;
@@ -2565,6 +2603,7 @@ interface TouchSetting {
 
 /** A Touch Controls row that opens something: no value */
 interface TouchLink {
+  id: string;
   label: string;
   cvar?: undefined;
   min?: undefined;
@@ -2618,6 +2657,7 @@ const touchItems = [
     step: 0.02,
   },
   {
+    id: "invert_look",
     label: "           Invert Look",
     get: () => m_pitch.value < 0,
     set: () => Cvar_SetValue("m_pitch", -m_pitch.value),
@@ -2647,6 +2687,7 @@ const touchItems = [
   },
   // Web-only: opens the layout editor (touch_editor.ts)
   {
+    id: "edit_layout",
     label: "           Edit Layout",
     set: () => Cbuf_AddText("touch_editlayout\n"),
     link: true,
@@ -5223,9 +5264,182 @@ function M_Quit_Touch(vx: number, vy: number) {
   }
 }
 
+// MENU ROWS
+//
+// Web-only: the open menu as text, for the agent API (Agent_MenuItems) and for
+// anything that mirrors the menu outside the canvas. Built on demand, so a
+// caller that polls should not do it every frame.
+
+/** What Enter or left/right does to a row. */
+export type MenuRowKind = "button" | "toggle" | "slider" | "choice" | "binding";
+
+/** One row of the open menu. */
+export interface MenuRow {
+  /**
+   * "menu.row" in [a-z0-9_] (safe in a DOM id), stable across releases and
+   * independent of the row's position
+   */
+  id: string;
+  /** the visible text (for a menu drawn as pictures, the words in them) */
+  label: string;
+  kind: MenuRowKind;
+  /**
+   * What the row shows: "on" or "off", a slider's position in percent (an
+   * Advanced page's: its number), a choice's name, the bound keys ("???" for
+   * none), or null.
+   */
+  value: string | null;
+}
+
+function M_Row(
+  id: string,
+  label: string,
+  kind: MenuRowKind = "button",
+  value: string | null = null,
+): MenuRow {
+  return { id: id, label: label.trim(), kind: kind, value: value };
+}
+
+function M_OnOff(on: number | boolean) {
+  return on ? "on" : "off";
+}
+
+function M_Percent(r: number) {
+  return Math.round(Math.min(Math.max(r, 0), 1) * 100) + "%";
+}
+
+function M_MainRows() {
+  const rows = M_InGame() ? [M_Row("main.continue", "Continue")] : [];
+  rows.push(
+    M_Row("main.single_player", "Single Player"),
+    M_Row("main.multiplayer", "Multiplayer"),
+    M_Row("main.options", "Options"),
+    M_Row("main.mods", "Mods"),
+    M_Row("main.help", "Help"),
+    M_Row("main.quit", "Quit"),
+  );
+  if (Cmd_Exists(LAUNCHER_COMMAND)) {
+    rows.push(M_Row("main.launcher", "Launcher"));
+  }
+  return rows;
+}
+
+function M_OptionsRow(row: OptionsRow) {
+  if (row.slider !== undefined) {
+    return M_Row(row.id, row.label, "slider", M_Percent(row.slider()));
+  }
+  if (row.on !== undefined) {
+    return M_Row(row.id, row.label, "toggle", M_OnOff(row.on()));
+  }
+  return M_Row(row.id, row.label);
+}
+
+function M_KeysRow([command, label]: string[]) {
+  const keys = M_FindKeysForCommand(command);
+  let value = "???";
+  if (keys[0] !== -1) {
+    value = Key_KeynumToString(keys[0]);
+    if (keys[1] !== -1) value += " or " + Key_KeynumToString(keys[1]);
+  }
+  // "+attack" is keys.attack, "impulse 10" keys.impulse_10
+  const id = "keys." + command.replace(/^\+/, "").replaceAll(" ", "_");
+  return M_Row(id, label, "binding", value);
+}
+
+function M_TouchMenuRow(item: TouchItem) {
+  const id = "touch." + (item.id ?? item.cvar.replace(/^touch_/, ""));
+  if (M_TouchItem_IsSlider(item)) {
+    return M_Row(
+      id,
+      item.label,
+      "slider",
+      M_Percent(M_TouchItem_Fraction(item)),
+    );
+  }
+  if (item.names !== undefined) {
+    const v = Math.trunc(Cvar_VariableValue(item.cvar));
+    return M_Row(id, item.label, "choice", item.names[v] ?? String(v));
+  }
+  if (item.link === true) return M_Row(id, item.label);
+  const on = item.get ? item.get() : Cvar_VariableValue(item.cvar);
+  return M_Row(id, item.label, "toggle", M_OnOff(on));
+}
+
+function M_AdvancedRows() {
+  const rows = [];
+  for (let i = 0; i < adv_page_count; i++) {
+    const title = advancedPages[adv_page_list[i]].title;
+    const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, "_");
+    rows.push(M_Row("advanced." + slug, title));
+  }
+  return rows;
+}
+
+function M_AdvPageRows() {
+  const rows = [];
+  for (let i = 0; i < adv_count; i++) {
+    const item = adv_items[i];
+    if (item === null) {
+      rows.push(M_Row("advpage.reset", ADV_RESET_LABEL));
+      continue;
+    }
+    const kind = M_CvarItem_IsSlider(item) ?
+      "slider" :
+      item.values !== undefined ?
+      "choice" :
+      "toggle";
+    rows.push(M_Row(
+      "advpage." + item.cvar,
+      item.label,
+      kind,
+      M_CvarItem_Format(item, adv_vars[i]!.value), // a row with an item has its cvar
+    ));
+  }
+  return rows;
+}
+
 /**
- * Web-only: the open menu's cursor row for src/agent.ts, which turns it into
- * text. Rows count as the menu draws them; the main menu's first row is the
+ * The open menu's rows in cursor order (M_AgentState's cursor indexes them):
+ * main, single player, multiplayer, quit, options, Customize controls, Touch
+ * controls, Advanced and its pages. Null for the other menus.
+ */
+export function M_MenuRows(): MenuRow[] | null {
+  switch (menu_state.m_state) {
+    case m_main:
+      return M_MainRows();
+    case m_singleplayer:
+      return [
+        M_Row("singleplayer.new_game", "New Game"),
+        M_Row("singleplayer.load", "Load"),
+        M_Row("singleplayer.save", "Save"),
+        M_Row("singleplayer.maps", "Maps"),
+      ];
+    case m_multiplayer:
+      return [
+        M_Row("multiplayer.join", "Join a Game"),
+        M_Row("multiplayer.new_game", "New Game"),
+        M_Row("multiplayer.setup", "Setup"),
+      ];
+    case m_quit: // no cursor: answered with the y and n keys
+      return [M_Row("quit.yes", "y = quit"), M_Row("quit.no", "n = stay")];
+    case m_options:
+      return optionsRows.map(M_OptionsRow);
+    case m_keys:
+      return bindnames.map(M_KeysRow);
+    case m_touch:
+      return touchItems.map(M_TouchMenuRow);
+    case m_advanced:
+      return M_AdvancedRows();
+    case m_advpage:
+      return M_AdvPageRows();
+    default:
+      return null;
+  }
+}
+
+/**
+ * Web-only: the open menu's cursor row, for src/agent.ts (M_MenuRows has the
+ * rows' text). Rows count as the menu draws them; the main menu's first row is the
  * port's Continue row while in a game.
  */
 export function M_AgentState() {
@@ -5274,5 +5488,11 @@ export function M_AgentState() {
       break;
   }
 
-  return { state: menu_state.m_state, cursor: cursor, in_game: M_InGame() };
+  return {
+    state: menu_state.m_state,
+    cursor: cursor,
+    in_game: M_InGame(),
+    /** the Customize controls menu takes the next key as a binding */
+    grab: menu_state.m_state === m_keys && bind_grab,
+  };
 }

@@ -472,11 +472,26 @@ document it. A useful `goto` needs a graph. Options, in order:
     `detach()`, `mode()`, `new_game( map, skill )`,
     `step( action, tics, opts )`, `goto( target, opts )`,
     `turn_to( target, opts )`, `attack( id, opts )`, `observe( opts )`,
-    `rl_spec( opts )`, `rl_observe( opts )`, `rl_step( action, tics, opts )`,
-    `cmd( text )`, `key( name )`, `menu( label )`, `screenshot( width )` and
+    `use( id, opts )`, `rl_spec( opts )`, `rl_observe( opts )`,
+    `rl_step( action, tics, opts )`, `cmd( text )`, `key( name )`,
+    `menu( label )`, `menu_rows()`, `screenshot( width )` and
     `screen_rgba( width, height, overlay )`. Events come back inside each
-    observation. Of the macro actions `goto`, `turn_to` and `attack` are built
-    (no `act`).
+    observation. Of the macro actions `goto`, `turn_to`, `attack` and `use` are
+    built (no `act`).
+  - `use( id, opts )` (lockstep, this page's own game): presses a button or
+    opens a door. Without an id it takes the nearest one you face, else the
+    nearest within 512 units. It walks there as `goto` does and pushes against
+    it, or shoots it if it takes damage, and ends when it starts to move
+    (`fired`), or says why not (`already pressed`,
+    `didn't fire (opened by
+    button #N)`, `goto`'s endings). It sends no
+    `+use`: buttons and doors fire as in Quake. It isn't an MCP tool yet.
+  - `menu_rows()`: `{ menu, cursor, rows }` for the open menu, or `null`. Each
+    row is `{ id, label, kind, value }`: a stable id (`options.crosshair`), the
+    visible text, `button`, `toggle`, `slider`, `choice` or `binding`, and what
+    the row shows or `null`. `menu( x )` takes an id or label text. Covered:
+    main, single player, multiplayer, quit, options, Customize controls, Touch
+    controls, Advanced and its pages (`M_MenuRows` in `menu.ts`).
   - Typical use: one `javascript_tool` call does `icaro.step(...)` and gets the
     next observation back, so each turn is one round trip.
   - URL flags (as built): `window.icaro` is always present. `?agent=lockstep` or
@@ -484,9 +499,9 @@ document it. A useful `goto` needs a graph. Options, in order:
     that map instead of the intro demos, once a person (or the agent) presses
     the launcher's button (`src/platform/browser/intro.ts`; no game starts
     before it).
-  - Discovery: serve a short `/agent.md` (or `llms.txt`), and link it from a
-    `<meta>` tag and a visually hidden line in `index.html`, so an agent landing
-    on the page can learn the API in one read.
+  - Discovery (as built): `static/llms.txt` describes the play surface.
+    `index.html` links it with a `<link rel="alternate">` tag and names it in a
+    visually hidden line, and the deployed client ships it.
 - **MCP server on Deno** (`server/agent_mcp.ts`):
   - Runs the same core headless, with stdio and Streamable HTTP transports.
   - Tools stay few and coarse, as in doom-mcp: `start`, `step`, `act`, `observe`

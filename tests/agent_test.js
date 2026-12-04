@@ -249,6 +249,42 @@ Deno.test("agent: menus are described as text", () => {
   assert(agent.Agent_UIText() === "ui=game", "back in game");
 });
 
+Deno.test("agent: menu rows are read and selected by id or label", () => {
+  TC_BindClient();
+  TC_SetState({ sv: { active: false } });
+  try {
+    menu.M_Menu_Main_f();
+    agent.Agent_MenuSelect("main.options");
+    const open = agent.Agent_Menu();
+    assert(
+      open.menu === "options" && open.cursor === 0 &&
+        open.rows[0].id === "options.controls",
+      JSON.stringify(open).slice(0, 120),
+    );
+    assert(
+      agent.Agent_UIText().includes("|Screen size: "),
+      agent.Agent_UIText(),
+    );
+    agent.Agent_MenuSelect("Customize controls");
+    assert(agent.Agent_Menu().menu === "keys", agent.Agent_UIText());
+    // enter on a binding row waits for a key: menu() must not feed it arrows
+    agent.Agent_MenuSelect("keys.attack");
+    let refused = false;
+    try {
+      agent.Agent_MenuSelect("keys.jump");
+    } catch {
+      refused = true;
+    }
+    assert(refused, "selecting while a key is awaited");
+    menu.M_Keydown(keys.K_ESCAPE);
+  } finally {
+    key_state.key_dest = keys.key_game;
+    TC_RestoreState();
+  }
+
+  assert(agent.Agent_Menu() === null, "no menu in game");
+});
+
 Deno.test("agent: entities are listed nearest first with the yaw that faces them", () => {
   const { cl, cls, cl_entities } = client;
   const saved = {

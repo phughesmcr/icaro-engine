@@ -1,0 +1,48 @@
+# Icaro Engine
+
+> A web-native game engine based on modern Quake engines. This page runs the
+> game in the browser, and agents can play it through a JavaScript API,
+> `window.icaro`, with text observations.
+
+## Start
+
+1. Open the page with `?agent=lockstep&map=lq_e1m1&skill=1`.
+2. Press the launcher's LibreQuake button. No game data loads before that, and
+   the first visit downloads LibreQuake.
+3. Run `icaro.help()` in the page. It prints the full usage, and is the
+   reference when it and this file differ.
+
+In lockstep the game is frozen between calls. `icaro.attach('realtime')` lets it
+run instead. `goto`, `use` and `attack` need lockstep.
+
+## Play
+
+- `await icaro.new_game(map, skill)`: start a map (skill 0-3).
+- `icaro.observe({ ents: 10, map: 21 })`: status, what has the keyboard, nearest
+  entities (`#id kind distance yaw`), events since the last call and, with
+  `map`, a text map of the surroundings.
+- `await icaro.step({ buttons: 'forward,attack', yaw: 30 }, 18)`: hold buttons
+  for that many tics (72 tics are 1 second).
+- `await icaro.goto(id or [x, y, z])`: walk there. The first line of the result
+  says how it ended.
+- `await icaro.use(id)`: press a button or open a door (walk into it, or shoot
+  it if it is one that is shot). Without an id, the one you face or can reach.
+  Only with this page's own game, not a remote server.
+- `icaro.turn_to(id)`, `await icaro.attack(id)`: face and fight.
+- `await icaro.cmd('god')`: run console text; returns what it printed.
+
+Quake has no use key: buttons and doors fire when touched or shot.
+
+## Menus
+
+- `icaro.key('escape' | 'up' | 'down' | 'left' | 'right' | 'enter' | ...)`
+- `icaro.menu_rows()`: the open menu as
+  `{ menu, cursor, rows: [{ id, label, kind, value }] }`, or `null`. Covers the
+  main, single player, multiplayer and quit menus, Options and its pages.
+- `icaro.menu(id or label)`: move to that row and press enter.
+
+## Pixels and RL
+
+- `icaro.screenshot()`: a data URL. `icaro.screen_rgba(84, 0)`: RGBA bytes.
+- `icaro.rl_spec()`, `await icaro.rl_step(action, tics)`,
+  `icaro.rl_observe()`: a fixed-size numeric observation and action space.

@@ -32,13 +32,15 @@ import {
   LauncherArt_Paths,
 } from "../../tools/base/launcher_art.js";
 
-/** Files at the repository root that the page loads. */
+/** Files the build needs: the root files the page loads, and static/llms.txt. */
 export const CLIENT_FILES = [
   "index.html",
   "main.js",
   "sw.js",
   "manifest.webmanifest",
   "LICENSE",
+  // index.html links it (the play surface, for agents): a build without it fails
+  "static/llms.txt",
 ];
 
 /** Folders whose tracked files are copied whole or consumed by Vite. */
