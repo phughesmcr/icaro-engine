@@ -161,9 +161,37 @@ export const m_advpage = 22; // web-only: one Advanced page
 export const m_maps = 23; // Ironwail's Levels menu
 export const m_mods = 24; // Ironwail's Mods menu
 
+/** A value of menu_state.m_state. */
+export type m_state_t =
+  | typeof m_none
+  | typeof m_main
+  | typeof m_singleplayer
+  | typeof m_load
+  | typeof m_save
+  | typeof m_multiplayer
+  | typeof m_setup
+  | typeof m_net
+  | typeof m_options
+  | typeof m_video
+  | typeof m_keys
+  | typeof m_help
+  | typeof m_quit
+  | typeof m_serialconfig
+  | typeof m_modemconfig
+  | typeof m_lanconfig
+  | typeof m_gameoptions
+  | typeof m_search
+  | typeof m_slist
+  | typeof m_credits
+  | typeof m_touch
+  | typeof m_advanced
+  | typeof m_advpage
+  | typeof m_maps
+  | typeof m_mods;
+
 let m_recursiveDraw = false;
 
-let m_return_state = 0;
+let m_return_state: m_state_t = m_none;
 let m_return_onerror = false;
 let m_return_reason = "";
 
@@ -3809,7 +3837,7 @@ function M_ListMenu_New(title: string, namecols: number): ListMenu {
 
 const mapsmenu = M_ListMenu_New("Levels", 14);
 const modsmenu = M_ListMenu_New("Mods", 16);
-let m_mods_prevmenu = m_none;
+let m_mods_prevmenu: m_state_t = m_none;
 let m_list_realtime = 0;
 
 /** The list menu that is up (Levels or Mods) */
@@ -4401,6 +4429,315 @@ export function M_Init() {
   Cmd_AddCommand("menu_gameoptions", M_Menu_GameOptions_f);
 }
 
+// MENU SCREENS
+//
+// One record per m_state: what the dispatchers below (menu.c's M_Keydown and
+// M_Draw switches, and the port's mouse, touch and agent ones) do for it. A
+// state without a member does nothing there.
+
+interface MenuScreen {
+  draw?: () => void;
+  key?: (key: number) => void;
+  /** the cursor row at menu y, or -1 */
+  rowAt: (vy: number, slack: number) => number;
+  /**
+   * the row under the mouse takes the cursor; M_TouchSelectFirst uses it too,
+   * and relies on cursor() to tell whether it did
+   */
+  hover?: (row: number) => void;
+  /** a tap or click on a row */
+  click?: (row: number, vx: number) => void;
+  /** a tap or click anywhere on a screen that picks no row */
+  clickPage?: (vx: number, vy: number) => void;
+  cursor?: () => number;
+  /** rows under 20 units apart: a tap on another row only selects it */
+  dense?: boolean;
+  /** the rows as text (M_MenuRows) */
+  rows?: () => MenuRow[];
+}
+
+function M_NoRowAt() {
+  return -1;
+}
+
+function M_Screen(members: Partial<MenuScreen> = {}): MenuScreen {
+  return { rowAt: M_NoRowAt, ...members };
+}
+
+// Load and Save share a cursor and a layout
+const savegameMembers: Partial<MenuScreen> = {
+  rowAt: (vy, slack) => M_RowAt(vy, 32, 8, MAX_SAVEGAMES, slack),
+  hover: (row) => {
+    load_cursor = row;
+  },
+  cursor: () => load_cursor,
+  dense: true,
+};
+
+// Ironwail's Levels and Mods are one list menu
+const listMenuMembers: Partial<MenuScreen> = {
+  draw: M_ListMenu_Draw,
+  rowAt: M_ListMenu_RowAt,
+  hover: (row) => {
+    M_ListMenu().list.cursor = row;
+  },
+  click: (row) => {
+    M_ListMenu().list.cursor = row;
+    M_Keydown(K_ENTER);
+  },
+  cursor: () => M_ListMenu().list.cursor,
+  dense: true,
+};
+
+const menuScreens: Record<m_state_t, MenuScreen> = {
+  [m_none]: M_Screen(),
+  [m_main]: M_Screen({
+    draw: M_Main_Draw,
+    key: M_Main_Key,
+    rowAt: (vy, slack) =>
+      M_RowAt(vy, 32, 20, M_Main_Count() + (M_InGame() ? 1 : 0), slack),
+    hover: (row) => {
+      m_main_cursor = row;
+    },
+    click: (row) => {
+      m_main_cursor = row;
+      M_Main_Key(K_ENTER);
+    },
+    cursor: () => m_main_cursor,
+    rows: M_MainRows,
+  }),
+  [m_singleplayer]: M_Screen({
+    draw: M_SinglePlayer_Draw,
+    key: M_SinglePlayer_Key,
+    rowAt: (vy, slack) => M_RowAt(vy, 32, 20, SINGLEPLAYER_ITEMS, slack),
+    hover: (row) => {
+      m_singleplayer_cursor = row;
+    },
+    click: (row) => {
+      m_singleplayer_cursor = row;
+      M_SinglePlayer_Key(K_ENTER);
+    },
+    cursor: () => m_singleplayer_cursor,
+    rows: () => [
+      M_Row("singleplayer.new_game", "New Game"),
+      M_Row("singleplayer.load", "Load"),
+      M_Row("singleplayer.save", "Save"),
+      M_Row("singleplayer.maps", "Maps"),
+    ],
+  }),
+  [m_load]: M_Screen({
+    ...savegameMembers,
+    draw: M_Load_Draw,
+    key: M_Load_Key,
+    click: (row) => {
+      load_cursor = row;
+      M_Load_Key(K_ENTER);
+    },
+  }),
+  [m_save]: M_Screen({
+    ...savegameMembers,
+    draw: M_Save_Draw,
+    key: M_Save_Key,
+    click: (row) => {
+      load_cursor = row;
+      M_Save_Key(K_ENTER);
+    },
+  }),
+  [m_multiplayer]: M_Screen({
+    draw: M_MultiPlayer_Draw,
+    key: M_MultiPlayer_Key,
+    rowAt: (vy, slack) => M_RowAt(vy, 32, 20, MULTIPLAYER_ITEMS, slack),
+    hover: (row) => {
+      m_multiplayer_cursor = row;
+    },
+    click: (row) => {
+      m_multiplayer_cursor = row;
+      M_MultiPlayer_Key(K_ENTER);
+    },
+    cursor: () => m_multiplayer_cursor,
+    rows: () => [
+      M_Row("multiplayer.join", "Join a Game"),
+      M_Row("multiplayer.new_game", "New Game"),
+      M_Row("multiplayer.setup", "Setup"),
+    ],
+  }),
+  [m_setup]: M_Screen({
+    draw: M_Setup_Draw,
+    key: M_Setup_Key,
+    rowAt: (vy) => M_TableRowAt(vy, setup_cursor_table, NUM_SETUP_CMDS),
+    hover: (row) => {
+      setup_cursor = row;
+    },
+    // The name row only takes the cursor: type with the on-screen keyboard
+    // button
+    click: (row) => {
+      setup_cursor = row;
+      M_Setup_Key(K_ENTER);
+    },
+    cursor: () => setup_cursor,
+  }),
+  [m_net]: M_Screen(),
+  [m_options]: M_Screen({
+    draw: M_Options_Draw,
+    key: M_Options_Key,
+    rowAt: (vy, slack) => M_RowAt(vy, 32, 8, OPTIONS_ITEMS, slack),
+    hover: (row) => {
+      m_options_cursor = row;
+    },
+    click: (row, vx) => {
+      m_options_cursor = row;
+
+      // Tapping on a slider sets it there (Enter only ever raises it)
+      if (row >= 4 && row <= 8 && vx >= SLIDER_TAP_LEFT) {
+        M_Options_SetSlider(row, M_SliderTapFraction(vx));
+        return;
+      }
+
+      M_Options_Key(K_ENTER);
+    },
+    cursor: () => m_options_cursor,
+    dense: true,
+    rows: () => optionsRows.map(M_OptionsRow),
+  }),
+  [m_video]: M_Screen({ draw: M_Video_Draw, key: M_Video_Key }),
+  [m_keys]: M_Screen({
+    draw: M_Keys_Draw,
+    key: M_Keys_Key,
+    rowAt: (vy, slack) => {
+      const row = M_RowAt(
+        vy,
+        KEYS_TOP,
+        8,
+        Math.min(KEYS_VIEWSIZE, NUMCOMMANDS - m_keys_scroll),
+        slack,
+      );
+      return row < 0 ? -1 : m_keys_scroll + row;
+    },
+    hover: (row) => {
+      m_keys_cursor = row;
+    },
+    click: (row) => {
+      m_keys_cursor = row;
+      M_Keys_Key(K_ENTER);
+    },
+    cursor: () => m_keys_cursor,
+    dense: true,
+    rows: () => bindnames.map(M_KeysRow),
+  }),
+  [m_help]: M_Screen({
+    draw: M_Help_Draw,
+    key: M_Help_Key,
+    // Touch has no arrow keys: a tap on the page turns it
+    clickPage: () => M_Help_Key(K_RIGHTARROW),
+  }),
+  [m_quit]: M_Screen({
+    draw: M_Quit_Draw,
+    key: M_Quit_Key,
+    clickPage: M_Quit_Touch,
+    // no cursor: answered with the y and n keys
+    rows: () => [M_Row("quit.yes", "y = quit"), M_Row("quit.no", "n = stay")],
+  }),
+  [m_serialconfig]: M_Screen(),
+  [m_modemconfig]: M_Screen(),
+  [m_lanconfig]: M_Screen({
+    draw: M_LanConfig_Draw,
+    key: M_LanConfig_Key,
+    rowAt: (vy, slack) => {
+      // Room list at y 52, 12px apart, scrolled as M_LanConfig_Draw does
+      const start = Math.max(0, slist_cursor - LAN_MAX_VISIBLE + 1);
+      const row = M_RowAt(
+        vy,
+        52,
+        12,
+        Math.min(LAN_MAX_VISIBLE, slist_rooms.length - start),
+        slack,
+      );
+      return row < 0 ? -1 : start + row;
+    },
+    // The list scrolls with the cursor, so hovering a scrolled list would
+    // move it under the mouse; clicks still select
+    hover: (row) => {
+      if (slist_rooms.length <= LAN_MAX_VISIBLE) slist_cursor = row;
+    },
+    click: (row) => {
+      slist_cursor = row;
+      M_LanConfig_JoinSelected();
+    },
+    cursor: () => slist_cursor,
+    dense: true,
+  }),
+  [m_gameoptions]: M_Screen({
+    draw: M_GameOptions_Draw,
+    key: M_GameOptions_Key,
+    rowAt: (vy) => M_TableRowAt(vy, gameoptions_cursor_table, NUM_GAMEOPTIONS),
+    hover: (row) => {
+      gameoptions_cursor = row;
+    },
+    click: (row) => {
+      gameoptions_cursor = row;
+      M_GameOptions_Key(K_ENTER);
+    },
+    cursor: () => gameoptions_cursor,
+  }),
+  [m_search]: M_Screen(),
+  [m_slist]: M_Screen({ cursor: () => slist_cursor }),
+  [m_credits]: M_Screen({
+    draw: M_Credits_Draw,
+    key: M_Credits_Key,
+    clickPage: M_Credits_Touch,
+  }),
+  [m_touch]: M_Screen({
+    draw: M_Touch_Draw,
+    key: M_Touch_Key,
+    rowAt: (vy, slack) => M_RowAt(vy, TOUCH_TOP, 8, TOUCH_ITEMS, slack),
+    hover: (row) => {
+      m_touch_cursor = row;
+    },
+    click: (row, vx) => M_Touch_Touch(vx, row),
+    cursor: () => m_touch_cursor,
+    dense: true,
+    rows: () => touchItems.map(M_TouchMenuRow),
+  }),
+  [m_advanced]: M_Screen({
+    draw: M_Advanced_Draw,
+    key: M_Advanced_Key,
+    rowAt: (vy, slack) => M_RowAt(vy, ADV_TOP, 8, adv_page_count, slack),
+    hover: (row) => {
+      m_advanced_cursor = row;
+    },
+    click: (row) => {
+      m_advanced_cursor = row;
+      M_Advanced_Key(K_ENTER);
+    },
+    cursor: () => m_advanced_cursor,
+    dense: true,
+    rows: M_AdvancedRows,
+  }),
+  [m_advpage]: M_Screen({
+    draw: M_AdvPage_Draw,
+    key: M_AdvPage_Key,
+    rowAt: (vy, slack) => {
+      const row = M_RowAt(
+        vy,
+        ADV_TOP,
+        8,
+        Math.min(ADV_VIEWSIZE, adv_count - adv_scroll),
+        slack,
+      );
+      return row < 0 ? -1 : adv_scroll + row;
+    },
+    hover: (row) => {
+      adv_cursor = row;
+    },
+    click: (row, vx) => M_AdvPage_Touch(vx, row),
+    cursor: () => adv_cursor,
+    dense: true,
+    rows: M_AdvPageRows,
+  }),
+  [m_maps]: M_Screen({ ...listMenuMembers, key: M_Maps_Key }),
+  [m_mods]: M_Screen({ ...listMenuMembers, key: M_Mods_Key }),
+};
+
 // M_Keydown
 /**
  * Ironwail M_Keydown: only a few navigational keys repeat in menus, which
@@ -4459,69 +4796,7 @@ export function M_Keydown(key: number) {
     }
   }
 
-  switch (menu_state.m_state) {
-    case m_none:
-      return;
-    case m_main:
-      M_Main_Key(key);
-      return;
-    case m_singleplayer:
-      M_SinglePlayer_Key(key);
-      return;
-    case m_load:
-      M_Load_Key(key);
-      return;
-    case m_save:
-      M_Save_Key(key);
-      return;
-    case m_multiplayer:
-      M_MultiPlayer_Key(key);
-      return;
-    case m_setup:
-      M_Setup_Key(key);
-      return;
-    case m_options:
-      M_Options_Key(key);
-      return;
-    case m_keys:
-      M_Keys_Key(key);
-      return;
-    case m_video:
-      M_Video_Key(key);
-      return;
-    case m_help:
-      M_Help_Key(key);
-      return;
-    case m_credits:
-      M_Credits_Key(key);
-      return;
-    case m_quit:
-      M_Quit_Key(key);
-      return;
-    case m_lanconfig:
-      M_LanConfig_Key(key);
-      return;
-    case m_gameoptions:
-      M_GameOptions_Key(key);
-      return;
-    case m_touch:
-      M_Touch_Key(key);
-      return;
-    case m_advanced:
-      M_Advanced_Key(key);
-      return;
-    case m_advpage:
-      M_AdvPage_Key(key);
-      return;
-    case m_maps:
-      M_Maps_Key(key);
-      return;
-    case m_mods:
-      M_Mods_Key(key);
-      return;
-    default:
-      return;
-  }
+  menuScreens[menu_state.m_state].key?.(key);
 }
 
 export function M_Draw() {
@@ -4552,65 +4827,9 @@ export function M_Draw() {
   }
 }
 
-// M_Draw's switch, drawn on the menu canvas
+// M_Draw's dispatch, drawn on the menu canvas
 function M_DrawState() {
-  switch (menu_state.m_state) {
-    case m_main:
-      M_Main_Draw();
-      break;
-    case m_singleplayer:
-      M_SinglePlayer_Draw();
-      break;
-    case m_load:
-      M_Load_Draw();
-      break;
-    case m_save:
-      M_Save_Draw();
-      break;
-    case m_multiplayer:
-      M_MultiPlayer_Draw();
-      break;
-    case m_setup:
-      M_Setup_Draw();
-      break;
-    case m_options:
-      M_Options_Draw();
-      break;
-    case m_keys:
-      M_Keys_Draw();
-      break;
-    case m_video:
-      M_Video_Draw();
-      break;
-    case m_help:
-      M_Help_Draw();
-      break;
-    case m_credits:
-      M_Credits_Draw();
-      break;
-    case m_quit:
-      M_Quit_Draw();
-      break;
-    case m_lanconfig:
-      M_LanConfig_Draw();
-      break;
-    case m_gameoptions:
-      M_GameOptions_Draw();
-      break;
-    case m_touch:
-      M_Touch_Draw();
-      break;
-    case m_advanced:
-      M_Advanced_Draw();
-      break;
-    case m_advpage:
-      M_AdvPage_Draw();
-      break;
-    case m_maps:
-    case m_mods:
-      M_ListMenu_Draw();
-      break;
-  }
+  menuScreens[menu_state.m_state].draw?.();
 }
 
 // MENU MOUSE AND TOUCH
@@ -4715,70 +4934,7 @@ export function M_MenuRowAt(vx: number, vy: number, slack = 0) {
     return -1;
   }
 
-  switch (menu_state.m_state) {
-    case m_main:
-      return M_RowAt(
-        vy,
-        32,
-        20,
-        M_Main_Count() + (M_InGame() ? 1 : 0),
-        slack,
-      );
-    case m_singleplayer:
-      return M_RowAt(vy, 32, 20, SINGLEPLAYER_ITEMS, slack);
-    case m_load:
-    case m_save:
-      return M_RowAt(vy, 32, 8, MAX_SAVEGAMES, slack);
-    case m_multiplayer:
-      return M_RowAt(vy, 32, 20, MULTIPLAYER_ITEMS, slack);
-    case m_options:
-      return M_RowAt(vy, 32, 8, OPTIONS_ITEMS, slack);
-    case m_touch:
-      return M_RowAt(vy, TOUCH_TOP, 8, TOUCH_ITEMS, slack);
-    case m_advanced:
-      return M_RowAt(vy, ADV_TOP, 8, adv_page_count, slack);
-    case m_advpage: {
-      const row = M_RowAt(
-        vy,
-        ADV_TOP,
-        8,
-        Math.min(ADV_VIEWSIZE, adv_count - adv_scroll),
-        slack,
-      );
-      return row < 0 ? -1 : adv_scroll + row;
-    }
-    case m_maps:
-    case m_mods:
-      return M_ListMenu_RowAt(vy, slack);
-    case m_setup:
-      return M_TableRowAt(vy, setup_cursor_table, NUM_SETUP_CMDS);
-    case m_gameoptions:
-      return M_TableRowAt(vy, gameoptions_cursor_table, NUM_GAMEOPTIONS);
-    case m_keys: {
-      const row = M_RowAt(
-        vy,
-        KEYS_TOP,
-        8,
-        Math.min(KEYS_VIEWSIZE, NUMCOMMANDS - m_keys_scroll),
-        slack,
-      );
-      return row < 0 ? -1 : m_keys_scroll + row;
-    }
-    case m_lanconfig: {
-      // Room list at y 52, 12px apart, scrolled as M_LanConfig_Draw does
-      const start = Math.max(0, slist_cursor - LAN_MAX_VISIBLE + 1);
-      const row = M_RowAt(
-        vy,
-        52,
-        12,
-        Math.min(LAN_MAX_VISIBLE, slist_rooms.length - start),
-        slack,
-      );
-      return row < 0 ? -1 : start + row;
-    }
-    default:
-      return -1;
-  }
+  return menuScreens[menu_state.m_state].rowAt(vy, slack);
 }
 
 /** Ironwail M_<menu>_Mousemove: the row under the mouse takes the cursor */
@@ -4798,51 +4954,7 @@ function M_UpdateHover() {
     return;
   }
 
-  switch (menu_state.m_state) {
-    case m_main:
-      m_main_cursor = row;
-      break;
-    case m_singleplayer:
-      m_singleplayer_cursor = row;
-      break;
-    case m_load:
-    case m_save:
-      load_cursor = row;
-      break;
-    case m_multiplayer:
-      m_multiplayer_cursor = row;
-      break;
-    case m_options:
-      m_options_cursor = row;
-      break;
-    case m_touch:
-      m_touch_cursor = row;
-      break;
-    case m_advanced:
-      m_advanced_cursor = row;
-      break;
-    case m_advpage:
-      adv_cursor = row;
-      break;
-    case m_setup:
-      setup_cursor = row;
-      break;
-    case m_gameoptions:
-      gameoptions_cursor = row;
-      break;
-    case m_keys:
-      m_keys_cursor = row;
-      break;
-    case m_maps:
-    case m_mods:
-      M_ListMenu().list.cursor = row;
-      break;
-    case m_lanconfig:
-      // The list scrolls with the cursor, so hovering a scrolled list
-      // would move it under the mouse; clicks still select
-      if (slist_rooms.length <= LAN_MAX_VISIBLE) slist_cursor = row;
-      break;
-  }
+  menuScreens[menu_state.m_state].hover?.(row);
 }
 
 /**
@@ -4996,134 +5108,11 @@ function M_MenuClick(vx: number, vy: number, touch = false) {
     return;
   }
 
-  // Handle based on current menu state
-  switch (menu_state.m_state) {
-    case m_main:
-      if (row >= 0) {
-        m_main_cursor = row;
-        M_Main_Key(K_ENTER);
-      }
-
-      break;
-
-    case m_singleplayer:
-      if (row >= 0) {
-        m_singleplayer_cursor = row;
-        M_SinglePlayer_Key(K_ENTER);
-      }
-
-      break;
-
-    case m_load:
-    case m_save:
-      if (row >= 0) {
-        load_cursor = row;
-        if (menu_state.m_state === m_load) {
-          M_Load_Key(K_ENTER);
-        } else {
-          M_Save_Key(K_ENTER);
-        }
-      }
-
-      break;
-
-    case m_multiplayer:
-      if (row >= 0) {
-        m_multiplayer_cursor = row;
-        M_MultiPlayer_Key(K_ENTER);
-      }
-
-      break;
-
-    case m_options:
-      if (row >= 0) {
-        m_options_cursor = row;
-
-        // Tapping on a slider sets it there (Enter only ever raises it)
-        if (row >= 4 && row <= 8 && vx >= SLIDER_TAP_LEFT) {
-          M_Options_SetSlider(row, M_SliderTapFraction(vx));
-          break;
-        }
-
-        M_Options_Key(K_ENTER);
-      }
-
-      break;
-
-    case m_keys:
-      if (row >= 0) {
-        m_keys_cursor = row;
-        M_Keys_Key(K_ENTER);
-      }
-
-      break;
-
-    case m_help:
-      // Touch has no arrow keys: a tap on the page turns it
-      M_Help_Key(K_RIGHTARROW);
-      break;
-
-    case m_credits:
-      M_Credits_Touch(vx, vy);
-      break;
-
-    case m_quit:
-      M_Quit_Touch(vx, vy);
-      break;
-
-    case m_lanconfig:
-      if (row >= 0) {
-        slist_cursor = row;
-        M_LanConfig_JoinSelected();
-      }
-
-      break;
-
-    case m_gameoptions:
-      if (row >= 0) {
-        gameoptions_cursor = row;
-        M_GameOptions_Key(K_ENTER);
-      }
-
-      break;
-
-    case m_setup:
-      // The name row only takes the cursor: type with the on-screen
-      // keyboard button
-      if (row >= 0) {
-        setup_cursor = row;
-        M_Setup_Key(K_ENTER);
-      }
-
-      break;
-
-    case m_touch:
-      if (row >= 0) {
-        M_Touch_Touch(vx, row);
-      }
-      break;
-
-    case m_advanced:
-      if (row >= 0) {
-        m_advanced_cursor = row;
-        M_Advanced_Key(K_ENTER);
-      }
-
-      break;
-
-    case m_advpage:
-      if (row >= 0) {
-        M_AdvPage_Touch(vx, row);
-      }
-      break;
-
-    case m_maps:
-    case m_mods:
-      if (row >= 0) {
-        M_ListMenu().list.cursor = row;
-        M_Keydown(K_ENTER);
-      }
-      break;
+  const screen = menuScreens[menu_state.m_state];
+  if (screen.clickPage !== undefined) {
+    screen.clickPage(vx, vy);
+  } else if (row >= 0) {
+    screen.click?.(row, vx);
   }
 }
 
@@ -5132,21 +5121,7 @@ const TOUCH_ROW_SLACK = 4;
 
 // Menus whose rows are under 20 units apart
 function M_IsDenseList() {
-  switch (menu_state.m_state) {
-    case m_load:
-    case m_save:
-    case m_options:
-    case m_touch:
-    case m_advanced:
-    case m_advpage:
-    case m_keys:
-    case m_lanconfig:
-    case m_maps:
-    case m_mods:
-      return true;
-    default:
-      return false;
-  }
+  return menuScreens[menu_state.m_state].dense === true;
 }
 
 // For a tap on row of a dense list: if row is not the cursor row, move the
@@ -5155,52 +5130,14 @@ function M_IsDenseList() {
 // to bind, and not in a room list long enough to scroll: the list follows
 // the cursor, so the second tap would land on another room.
 function M_TouchSelectFirst(row: number) {
-  if (bind_grab) {
+  const screen = menuScreens[menu_state.m_state];
+  if (bind_grab || screen.dense !== true || row === screen.cursor?.()) {
     return false;
   }
 
-  switch (menu_state.m_state) {
-    case m_load:
-    case m_save:
-      if (row === load_cursor) return false;
-      load_cursor = row;
-      return true;
-    case m_options:
-      if (row === m_options_cursor) return false;
-      m_options_cursor = row;
-      return true;
-    case m_touch:
-      if (row === m_touch_cursor) return false;
-      m_touch_cursor = row;
-      return true;
-    case m_advanced:
-      if (row === m_advanced_cursor) return false;
-      m_advanced_cursor = row;
-      return true;
-    case m_advpage:
-      if (row === adv_cursor) return false;
-      adv_cursor = row;
-      return true;
-    case m_keys:
-      if (row === m_keys_cursor) return false;
-      m_keys_cursor = row;
-      return true;
-    case m_maps:
-    case m_mods: {
-      const list = M_ListMenu().list;
-      if (row === list.cursor) return false;
-      list.cursor = row;
-      return true;
-    }
-    case m_lanconfig:
-      if (row === slist_cursor || slist_rooms.length > LAN_MAX_VISIBLE) {
-        return false;
-      }
-      slist_cursor = row;
-      return true;
-    default:
-      return false;
-  }
+  screen.hover?.(row);
+  // a scrolled room list doesn't take a hover, so the tap isn't used up
+  return screen.cursor?.() === row;
 }
 
 // Sliders are drawn at x=220 (end caps at 212 and 300); the thumb moves over
@@ -5402,37 +5339,7 @@ function M_AdvPageRows() {
  * controls, Advanced and its pages. Null for the other menus.
  */
 export function M_MenuRows(): MenuRow[] | null {
-  switch (menu_state.m_state) {
-    case m_main:
-      return M_MainRows();
-    case m_singleplayer:
-      return [
-        M_Row("singleplayer.new_game", "New Game"),
-        M_Row("singleplayer.load", "Load"),
-        M_Row("singleplayer.save", "Save"),
-        M_Row("singleplayer.maps", "Maps"),
-      ];
-    case m_multiplayer:
-      return [
-        M_Row("multiplayer.join", "Join a Game"),
-        M_Row("multiplayer.new_game", "New Game"),
-        M_Row("multiplayer.setup", "Setup"),
-      ];
-    case m_quit: // no cursor: answered with the y and n keys
-      return [M_Row("quit.yes", "y = quit"), M_Row("quit.no", "n = stay")];
-    case m_options:
-      return optionsRows.map(M_OptionsRow);
-    case m_keys:
-      return bindnames.map(M_KeysRow);
-    case m_touch:
-      return touchItems.map(M_TouchMenuRow);
-    case m_advanced:
-      return M_AdvancedRows();
-    case m_advpage:
-      return M_AdvPageRows();
-    default:
-      return null;
-  }
+  return menuScreens[menu_state.m_state].rows?.() ?? null;
 }
 
 /**
@@ -5441,50 +5348,10 @@ export function M_MenuRows(): MenuRow[] | null {
  * port's Continue row while in a game.
  */
 export function M_AgentState() {
-  let cursor = -1;
-  switch (menu_state.m_state) {
-    case m_main:
-      cursor = m_main_cursor;
-      break;
-    case m_singleplayer:
-      cursor = m_singleplayer_cursor;
-      break;
-    case m_multiplayer:
-      cursor = m_multiplayer_cursor;
-      break;
-    case m_load:
-    case m_save:
-      cursor = load_cursor;
-      break;
-    case m_options:
-      cursor = m_options_cursor;
-      break;
-    case m_keys:
-      cursor = m_keys_cursor;
-      break;
-    case m_setup:
-      cursor = setup_cursor;
-      break;
-    case m_gameoptions:
-      cursor = gameoptions_cursor;
-      break;
-    case m_slist:
-      cursor = slist_cursor;
-      break;
-    case m_touch:
-      cursor = m_touch_cursor;
-      break;
-    case m_advanced:
-      cursor = m_advanced_cursor;
-      break;
-    case m_advpage:
-      cursor = adv_cursor;
-      break;
-    case m_maps:
-    case m_mods:
-      cursor = M_ListMenu().list.cursor;
-      break;
-  }
+  // Join Game's list cursor isn't reported (m_slist reports it)
+  const cursor = menu_state.m_state === m_lanconfig ?
+    -1 :
+    menuScreens[menu_state.m_state].cursor?.() ?? -1;
 
   return {
     state: menu_state.m_state,
