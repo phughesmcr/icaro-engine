@@ -90,6 +90,17 @@ export function Con_Printf(fmt: string, ...args: unknown[]): void {
   Sys_ConPrintf(fmt, ...args);
 }
 
+/**
+ * QuakeSpasm and Ironwail console.c Con_Warning: a coloured "Warning: " (the
+ * \x02 mark) and then the message, printed separately so only the prefix is
+ * coloured. The C prints the prefix with Con_SafePrintf; the forwarders have
+ * no safe variant, so both go through Con_Printf.
+ */
+export function Con_Warning(fmt: string, ...args: unknown[]): void {
+  Con_Printf("\x02Warning: ");
+  Con_Printf(fmt, ...args);
+}
+
 export function Con_DPrintf(fmt: string, ...args: unknown[]): void {
   Sys_ConDPrintf(fmt, ...args);
 }

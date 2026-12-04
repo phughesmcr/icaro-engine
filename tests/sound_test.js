@@ -223,6 +223,11 @@ Deno.test("channel limits: 8 dynamic channels as in WinQuake, 1024 in all as in 
       if (sound.channels[i].sfx !== null) busy++;
     }
     assertEqual(busy, 8, "eight dynamic channels in use");
+    let ninth = false;
+    for (let i = sound.NUM_AMBIENTS; i < sound.NUM_AMBIENTS + 8; i++) {
+      if (sound.channels[i].entnum === 109) ninth = true;
+    }
+    assertEqual(ninth, true, "the ninth entity's sound has a channel");
   });
 });
 

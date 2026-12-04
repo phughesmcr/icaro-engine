@@ -3,12 +3,8 @@
 // child process, and what keeps the game from reaching it.
 
 import { assert, assertJson } from "./assert.js";
-import { fileURLToPath } from "node:url";
 import { dev_open } from "../tools/dev/session.ts";
-import { analyse } from "../tools/layer_graph.js";
 import { GD_BASE_MAPS, GD_MAPS } from "../server/game_data.js";
-
-const ROOT = fileURLToPath(new URL("../", import.meta.url));
 
 async function assertRejects(promise, pattern, message) {
   try {
@@ -238,20 +234,9 @@ Deno.test("dev edicts: relinking and functions on LibreQuake", async () => {
   }
 });
 
-Deno.test("dev edicts: no console command or builtin leads to them", async () => {
-  // a command or builtin that called them would have to import the module
-  const { edges } = analyse(ROOT);
-  assert(
-    edges.some((e) => e.from === "src/app/dev/edicts.ts"),
-    "the graph doesn't know the module",
-  );
-  assertJson(
-    edges.filter((e) => e.to === "src/app/dev/edicts.ts").map((e) => e.from),
-    [],
-    "importers",
-  );
-
-  // and loading it, as a session's first call does, registers nothing
+// dev_run_test.js checks nothing the game or the servers import reaches
+// src/app/dev/
+Deno.test("dev edicts: loading them registers no command or cvar", async () => {
   const s = await dev_open({ base: "icaro" });
   try {
     await s.map(GD_BASE_MAPS.hub);

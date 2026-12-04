@@ -371,7 +371,7 @@ function withBodyView(angles, origin, fov_x, fov_y, fn) {
   }
 }
 
-Deno.test("XR-1: a symmetric eye frustum matches R_SetFrustum for the same view", () => {
+Deno.test("a symmetric eye frustum matches R_SetFrustum for the same view", () => {
   const angles = [-20, 35, 0];
   const origin = [100, -250, 40];
 
@@ -411,7 +411,7 @@ Deno.test("XR-1: a symmetric eye frustum matches R_SetFrustum for the same view"
   }
 });
 
-Deno.test("XR-1: a head turned from the body keeps what it sees and culls what is behind it", () => {
+Deno.test("a head turned from the body keeps what it sees and culls what is behind it", () => {
   const origin = [0, 0, 0];
   const views = [finalize(newPlanes())];
   // Body faces +x (yaw 0); the head looks left, +y (yaw 90)
@@ -448,7 +448,7 @@ Deno.test("XR-1: a head turned from the body keeps what it sees and culls what i
   );
 });
 
-Deno.test("XR-1: asymmetric eyes keep a box only one eye sees", () => {
+Deno.test("asymmetric eyes keep a box only one eye sees", () => {
   const origin = [0, 0, 0];
   // Each eye sees further to its own side: tan 1.2 outwards, 0.8 inwards,
   // with the eyes 1 unit either side of the head
@@ -550,7 +550,7 @@ class FakeGroupRender {
   }
 }
 
-Deno.test("XR-1: R_SetupXRFrustum culls with the posed eyes in XR and with frustum[] outside it", () => {
+Deno.test("R_SetupXRFrustum culls with the posed eyes in XR and with frustum[] outside it", () => {
   // Body at (64, 32, 0) faces +x. The rig's xrOffset carries the body's
   // rotation; the headset turns 90° left in the rig's space.
   const origin = [64, 32, 0];
@@ -695,7 +695,7 @@ function makeHUDThree() {
   };
 }
 
-Deno.test("XR-2: R_PolyBlend draws v_blend in XR, under the HUD, with its C gates", () => {
+Deno.test("R_PolyBlend draws v_blend in XR, under the HUD, with its C gates", () => {
   const three = makeHUDThree();
   const fake = makeFakeRenderer([]);
   const renders = [];
@@ -799,7 +799,7 @@ class FakeGroupXrHeadOrigin {
   }
 }
 
-Deno.test("XR-3: R_BeginView uses the head for r_origin and the view leaf only while presenting", () => {
+Deno.test("R_BeginView uses the head for r_origin and the view leaf only while presenting", () => {
   const listeners = {};
   const cameras = [];
   const fake = {

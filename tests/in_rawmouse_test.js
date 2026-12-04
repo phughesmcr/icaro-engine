@@ -366,13 +366,11 @@ function makeEventTarget() {
   };
 }
 
-Deno.test("mouse input uses the registered sensitivity cvar", () => {
-  let registered = cvar.Cvar_FindVar("sensitivity");
-  if (registered === null) {
+Deno.test("mouse input reads cl_main's sensitivity cvar", () => {
+  // CL_Init registers it in the game
+  if (cvar.Cvar_FindVar("sensitivity") === null) {
     cvar.Cvar_RegisterVariable(sensitivity);
-    registered = cvar.Cvar_FindVar("sensitivity");
   }
-  assertEqual(registered, sensitivity, "registered sensitivity binding");
 
   const oldDocumentDescriptor = Object.getOwnPropertyDescriptor(
     globalThis,

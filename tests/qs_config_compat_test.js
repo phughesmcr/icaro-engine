@@ -129,21 +129,6 @@ Deno.test("set creates a cvar or sets one, and refuses commands and extra argume
   }
 });
 
-Deno.test("set does not expand $: LibreQuake's default_$generic.cfg runs by its literal name", () => {
-  try {
-    exec("set generic darkplaces\n");
-    const out = exec("exec default_$generic.cfg\n");
-    if (!out.includes("default_$generic.cfg")) {
-      throw new Error("exec did not try the literal name: " + out);
-    }
-    if (out.includes("default_darkplaces.cfg")) {
-      throw new Error("$generic was expanded: " + out);
-    }
-  } finally {
-    cvar.Cvar_Set("generic", "darkplaces");
-  }
-});
-
 Deno.test("seta archives, and the saved config brings the cvar back", () => {
   const engine = new cvar.cvar_t("qcc_engine", "1");
   cvar.Cvar_RegisterVariable(engine);

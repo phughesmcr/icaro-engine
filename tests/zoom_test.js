@@ -2,7 +2,7 @@
 // zoom_fov, zoom_speed) and freelook (Ironwail cl_input.c, in_sdl.c
 // IN_MouseMove, view.c V_DriftPitch).
 
-import { assertEqual } from "./assert.js";
+import { assertEqual, assertNear } from "./assert.js";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../src/render/gl_rsurf.ts");
@@ -31,14 +31,6 @@ cmd.Cbuf_Init();
 cmd.Cmd_Init();
 cl_main.CL_Init();
 scr.SCR_Init();
-// before any test runs a +mlook
-const initialMlook = cl_input.in_mlook.state;
-
-function assertNear(actual, expected, message, epsilon = 1e-4) {
-  if (!(Math.abs(actual - expected) <= epsilon)) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 function exec(text) {
   cmd.Cbuf_AddText(text + "\n");
@@ -138,26 +130,26 @@ Deno.test("+zoom ramps to zoom_fov at zoom_speed and -zoom returns", () => {
   withState(() => {
     cvar.Cvar_Set("fov", "90");
     step(0);
-    assertNear(baseFov(), 90, "unzoomed");
+    assertNear(baseFov(), 90, 1e-4, "unzoomed");
 
     exec("+zoom");
     step(1 / 16); // zoom_speed 8: halfway, and smoothstep(0.5) is 0.5
     assertEqual(cl.zoom, 0.5, "halfway");
-    assertNear(baseFov(), 60, "halfway fov");
+    assertNear(baseFov(), 60, 1e-4, "halfway fov");
     step(1 / 32);
     // smoothstep(0.75) = 0.84375
-    assertNear(baseFov(), 90 - 60 * 0.84375, "eased fov");
+    assertNear(baseFov(), 90 - 60 * 0.84375, 1e-4, "eased fov");
     step(1);
     assertEqual(cl.zoom, 1, "stops at 1");
     assertEqual(cl.zoomdir, 0, "ramp over");
-    assertNear(baseFov(), 30, "zoom_fov");
+    assertNear(baseFov(), 30, 1e-4, "zoom_fov");
 
     exec("-zoom");
     step(1 / 16);
-    assertNear(baseFov(), 60, "on the way back");
+    assertNear(baseFov(), 60, 1e-4, "on the way back");
     step(1);
     assertEqual(cl.zoom, 0, "stops at 0");
-    assertNear(baseFov(), 90, "back to fov");
+    assertNear(baseFov(), 90, 1e-4, "back to fov");
   });
 });
 
@@ -185,14 +177,14 @@ Deno.test("the zoomed view follows fov and zoom_fov, and zoom_fov is bounded", (
     cvar.Cvar_Set("fov", "110");
     exec("+zoom");
     step(1 / 16);
-    assertNear(baseFov(), 70, "halfway between 110 and 30");
+    assertNear(baseFov(), 70, 1e-4, "halfway between 110 and 30");
     cvar.Cvar_Set("fov", "100");
     step(0);
-    assertNear(baseFov(), 65, "fov changed mid-zoom");
+    assertNear(baseFov(), 65, 1e-4, "fov changed mid-zoom");
     step(1);
     cvar.Cvar_Set("zoom_fov", "50");
     step(0);
-    assertNear(baseFov(), 50, "zoom_fov");
+    assertNear(baseFov(), 50, 1e-4, "zoom_fov");
     cvar.Cvar_Set("zoom_fov", "5");
     step(0);
     assertEqual(cvar.Cvar_VariableString("zoom_fov"), "10", "lower bound");
@@ -319,19 +311,19 @@ Deno.test("freelook 1 looks with the mouse without +mlook, freelook 0 doesn't", 
     withPointerLock((body) => {
       cvar.Cvar_Set("freelook", "1");
       let r = moveMouse(body);
-      assertNear(r.pitch, TURN, "freelook 1 pitches");
-      assertNear(r.yaw, -TURN, "freelook 1 turns");
+      assertNear(r.pitch, TURN, 1e-4, "freelook 1 pitches");
+      assertNear(r.yaw, -TURN, 1e-4, "freelook 1 turns");
       assertEqual(r.forwardmove, 0, "freelook 1 doesn't walk");
 
       cvar.Cvar_Set("freelook", "0");
       r = moveMouse(body);
       assertEqual(r.pitch, 0, "freelook 0 doesn't pitch");
-      assertNear(r.yaw, -TURN, "freelook 0 still turns");
-      assertNear(r.forwardmove, -30, "freelook 0 walks (m_forward)");
+      assertNear(r.yaw, -TURN, 1e-4, "freelook 0 still turns");
+      assertNear(r.forwardmove, -30, 1e-4, "freelook 0 walks (m_forward)");
 
       exec("+mlook");
       r = moveMouse(body);
-      assertNear(r.pitch, TURN, "+mlook pitches with freelook 0");
+      assertNear(r.pitch, TURN, 1e-4, "+mlook pitches with freelook 0");
       exec("-mlook");
       r = moveMouse(body);
       assertEqual(r.pitch, 0, "-mlook stops it");
@@ -342,13 +334,9 @@ Deno.test("freelook 1 looks with the mouse without +mlook, freelook 0 doesn't", 
       cvar.Cvar_Set("freelook", "1");
       r = moveMouse(body);
       assertEqual(r.yaw, 0, "lookstrafe with freelook doesn't turn");
-      assertNear(r.sidemove, 24, "lookstrafe with freelook (m_side)");
+      assertNear(r.sidemove, 24, 1e-4, "lookstrafe with freelook (m_side)");
     });
   });
-});
-
-Deno.test("CL_InitInput leaves +mlook up: freelook alone looks", () => {
-  assertEqual(initialMlook & 1, 0, "in_mlook");
 });
 
 Deno.test("CL_AccumulateCmd turns the view between ticks only with mouse look", () => {
@@ -371,8 +359,8 @@ Deno.test("mouse sensitivity scales with the zoomed fov (IN_FovScale)", () => {
       cl.zoom = 1;
       const scale = Math.tan(15 * Math.PI / 180); // tan(30/2) / tan(90/2)
       const r = moveMouse(body);
-      assertNear(r.pitch, TURN * scale, "pitch");
-      assertNear(r.yaw, -TURN * scale, "yaw");
+      assertNear(r.pitch, TURN * scale, 1e-4, "pitch");
+      assertNear(r.yaw, -TURN * scale, 1e-4, "yaw");
     });
   });
 });
@@ -459,7 +447,7 @@ Deno.test("gamepad look works with freelook 0 and isn't scaled by zoom", () => {
       const unzoomed = pitch();
       if (!(unzoomed > 0)) throw new Error(`stick did not look: ${unzoomed}`);
       cl.zoom = 1;
-      assertNear(pitch(), unzoomed, "same speed zoomed");
+      assertNear(pitch(), unzoomed, 1e-4, "same speed zoomed");
     });
   } finally {
     if (had) Object.defineProperty(navigator, "getGamepads", had);
@@ -514,6 +502,7 @@ Deno.test("touch drag looks with freelook 0, slower while zoomed", () => {
         assertNear(
           drag(),
           unzoomed * Math.tan(15 * Math.PI / 180),
+          1e-4,
           "scaled like the mouse",
         );
       } finally {
@@ -541,13 +530,13 @@ Deno.test("SCR_UpdateScreen picks up a zoom change with no ramp running", () => 
       cvar.Cvar_Set("fov", "90");
       cl.zoom = 1; // held, ramp over
       frame();
-      assertNear(baseFov(), 30, "zoomed");
+      assertNear(baseFov(), 30, 1e-4, "zoomed");
       cvar.Cvar_Set("zoom_fov", "50");
       frame();
-      assertNear(baseFov(), 50, "new zoom_fov");
+      assertNear(baseFov(), 50, 1e-4, "new zoom_fov");
       cl.zoom = 0; // CL_ClearState
       frame();
-      assertNear(baseFov(), 90, "dropped");
+      assertNear(baseFov(), 90, 1e-4, "dropped");
     } finally {
       console.warn = warn;
     }

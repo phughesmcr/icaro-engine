@@ -1,5 +1,5 @@
 // touch.ts: aim assist and the weapon wheel.
-import { assertEqual } from "./assert.js";
+import { assertEqual, assertNear } from "./assert.js";
 import { menu_state } from "../src/games/quake/menu_state.ts";
 import { key_state } from "../src/core/key_state.ts";
 
@@ -8,13 +8,6 @@ await import("../src/render/gl_rsurf.ts");
 const cvar = await import("../src/core/cvar.ts");
 const touch = await import("../src/platform/browser/touch.ts");
 const q = await import("../src/games/quake/quakedef.ts");
-
-// sv_aim goes through Q_atof, which isn't exact
-function assertNear(actual, expected, message) {
-  if (Math.abs(actual - expected) > 1e-9) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 function registerCvars() {
   if (cvar.Cvar_FindVar("touch_aimassist") === null) {
@@ -47,29 +40,29 @@ Deno.test("touch_aimassist writes sv_aim only when it changes", () => {
     cvar.Cvar_Set("sv_aim", "0.5");
     level("2");
     touch.Touch_AimAssistFrame();
-    assertNear(sv_aim.value, 0.5, "default level leaves sv_aim alone");
+    assertNear(sv_aim.value, 0.5, 1e-9, "default level leaves sv_aim alone");
 
     // A saved level other than the default is applied on the first frame
     level("3");
     touch.Touch_AimAssistFrame();
-    assertNear(sv_aim.value, 0.87, "level 3 applied");
+    assertNear(sv_aim.value, 0.87, 1e-9, "level 3 applied");
 
     // Later console edits stand until the level changes again
     cvar.Cvar_Set("sv_aim", "0.95");
     touch.Touch_AimAssistFrame();
-    assertNear(sv_aim.value, 0.95, "console edit kept");
+    assertNear(sv_aim.value, 0.95, 1e-9, "console edit kept");
 
     level("0");
     touch.Touch_AimAssistFrame();
-    assertNear(sv_aim.value, 1, "level 0 turns autoaim off");
+    assertNear(sv_aim.value, 1, 1e-9, "level 0 turns autoaim off");
 
     // Out of range or between levels: clamped and rounded
     level("9");
     touch.Touch_AimAssistFrame();
-    assertNear(sv_aim.value, 0.8, "clamped to level 4");
+    assertNear(sv_aim.value, 0.8, 1e-9, "clamped to level 4");
     level("2.6");
     touch.Touch_AimAssistFrame();
-    assertNear(sv_aim.value, 0.87, "rounded to level 3");
+    assertNear(sv_aim.value, 0.87, 1e-9, "rounded to level 3");
   } finally {
     level(oldLevel);
     touch.Touch_AimAssistFrame();
@@ -302,7 +295,7 @@ function makeEl() {
   };
 }
 
-Deno.test("wheel: tap cycles; hold, slide and release sends the slot; release off-slot cancels", async () => {
+Deno.test("wheel: tap cycles; hold, slide and release sends the slot; release off-slot cancels; DOWN holds +movedown", async () => {
   const all = [];
   const docTarget = makeEl();
   const body = makeEl();

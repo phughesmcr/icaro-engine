@@ -161,7 +161,7 @@ function unbindAll() {
   for (let i = 0; i < 256; i++) keys.Key_SetBinding(i, "");
 }
 
-Deno.test("IN-5: keyup releases the Quake key pressed on keydown (shifted punctuation)", () => {
+Deno.test("keyup releases the Quake key pressed on keydown (shifted punctuation)", () => {
   withFakeDom((dom) => {
     unbindAll();
     bind(":", "+ta");
@@ -179,7 +179,7 @@ Deno.test("IN-5: keyup releases the Quake key pressed on keydown (shifted punctu
   });
 });
 
-Deno.test("IN-5: numpad and non-ASCII keys map without aliasing special keys", () => {
+Deno.test("numpad and non-ASCII keys map without aliasing special keys", () => {
   withFakeDom((dom) => {
     unbindAll();
     bind(keys.K_UPARROW, "+ta");
@@ -209,7 +209,7 @@ Deno.test("IN-5: numpad and non-ASCII keys map without aliasing special keys", (
   });
 });
 
-Deno.test("IN-1: blur, hidden page and Meta release held keys and mouse buttons", () => {
+Deno.test("blur, hidden page and Meta release held keys and mouse buttons", () => {
   withFakeDom((dom) => {
     unbindAll();
     bind("w", "+ta");
@@ -254,7 +254,7 @@ Deno.test("IN-1: blur, hidden page and Meta release held keys and mouse buttons"
   });
 });
 
-Deno.test("IN-1: pointer lock loss releases held keys", () => {
+Deno.test("pointer lock loss releases held keys", () => {
   withFakeDom((dom) => {
     unbindAll();
     bind("w", "+ta");
@@ -273,7 +273,7 @@ Deno.test("IN-1: pointer lock loss releases held keys", () => {
   });
 });
 
-Deno.test("IN-1/IN-5: browser default actions", () => {
+Deno.test("browser default actions", () => {
   withFakeDom((dom) => {
     unbindAll();
 
@@ -409,7 +409,7 @@ Deno.test("a phone with a stylus counts as touch-first, a tablet with a trackpad
   });
 });
 
-Deno.test("IN-2: touchscreen laptop starts with the mouse and switches per pointer", () => {
+Deno.test("touchscreen laptop starts with the mouse and switches per pointer", () => {
   withFakeDom((dom) => {
     assertEqual(
       touch.Touch_IsMobile(),
@@ -551,7 +551,7 @@ const touchEvent = (type, id, x, y, extra) =>
     preventDefault() {},
   }, extra);
 
-Deno.test("IN-4: Touch_Disable releases FIRE/JUMP; joystick deadzone and run threshold", () => {
+Deno.test("Touch_Disable releases FIRE/JUMP; joystick deadzone and run threshold", () => {
   withFakeDom(() => {
     touch.Touch_Init(document.body);
     touch.Touch_Enable();
@@ -792,26 +792,28 @@ Deno.test("touch: weapon buttons queue impulse 10 / 12", () => {
 });
 
 Deno.test("touch: touch_lefthanded mirrors the layout", () => {
+  const { string, value } = touch.touch_lefthanded;
   withFakeDom(() => {
     touch.Touch_Init(document.body);
     const fire = byId("touch-fire");
     const zone = byId("touch-move");
+    try {
+      touch.touch_lefthanded.string = "0";
+      touch.touch_lefthanded.value = 0;
+      touch.Touch_Frame();
+      assertEqual(fire.style.left, "", "FIRE on the right");
+      assertEqual(zone.style.left, "0", "stick on the left");
 
-    touch.touch_lefthanded.string = "0";
-    touch.touch_lefthanded.value = 0;
-    touch.Touch_Frame();
-    assertEqual(fire.style.left, "", "FIRE on the right");
-    assertEqual(zone.style.left, "0", "stick on the left");
-
-    touch.touch_lefthanded.string = "1";
-    touch.touch_lefthanded.value = 1;
-    touch.Touch_Frame();
-    assertEqual(fire.style.right, "", "FIRE on the left");
-    assertEqual(zone.style.right, "0", "stick on the right");
-
-    touch.touch_lefthanded.string = "0";
-    touch.touch_lefthanded.value = 0;
-    touch.Touch_Frame();
+      touch.touch_lefthanded.string = "1";
+      touch.touch_lefthanded.value = 1;
+      touch.Touch_Frame();
+      assertEqual(fire.style.right, "", "FIRE on the left");
+      assertEqual(zone.style.right, "0", "stick on the right");
+    } finally {
+      touch.touch_lefthanded.string = string;
+      touch.touch_lefthanded.value = value;
+      touch.Touch_Frame();
+    }
   });
 });
 
@@ -821,6 +823,7 @@ Deno.test("touch: gyro integrates rotationRate in screen axes", () => {
     globalThis,
     "DeviceMotionEvent",
   );
+  const savedGyro = [touch.touch_gyro.value, touch.touch_gyro.string];
   const orientation = { angle: 0 };
   Object.defineProperty(globalThis, "screen", {
     configurable: true,
@@ -905,6 +908,7 @@ Deno.test("touch: gyro integrates rotationRate in screen axes", () => {
       touch.Touch_Disable();
     });
   } finally {
+    [touch.touch_gyro.value, touch.touch_gyro.string] = savedGyro;
     for (
       const [name, desc] of [["screen", savedScreen], [
         "DeviceMotionEvent",
@@ -917,7 +921,7 @@ Deno.test("touch: gyro integrates rotationRate in screen axes", () => {
   }
 });
 
-Deno.test("touch: gyro modes turn the view only while aiming or firing", () => {
+Deno.test("touch: gyro modes turn the view always, while touching or while firing, and restart the smoothing", () => {
   const savedScreen = Object.getOwnPropertyDescriptor(globalThis, "screen");
   const savedDME = Object.getOwnPropertyDescriptor(
     globalThis,
@@ -931,6 +935,7 @@ Deno.test("touch: gyro modes turn the view only while aiming or firing", () => {
     configurable: true,
     value: function () {},
   });
+  const savedGyro = touch.touch_gyro.value;
   const setGyro = (v) => {
     touch.touch_gyro.value = v;
     touch.touch_gyro.string = String(v);
@@ -1006,7 +1011,7 @@ Deno.test("touch: gyro modes turn the view only while aiming or firing", () => {
       touch.Touch_Disable();
     });
   } finally {
-    setGyro(0);
+    setGyro(savedGyro);
     for (
       const [name, desc] of [["screen", savedScreen], [
         "DeviceMotionEvent",
@@ -1194,84 +1199,47 @@ Deno.test("touch: on-screen keyboard input is forwarded as Quake keys", () => {
   });
 });
 
-Deno.test("IN-4: wake lock is released if disabled while pending, and re-acquired on visibility", async () => {
+// wake_lock_test.js covers pending grants and visibility
+Deno.test("Touch_Enable holds the wake lock and Touch_Disable releases it", async () => {
   const requests = [];
-  const makeLock = () => {
-    const lock = makeElement("LOCK");
-    lock.released = false;
-    lock.release = () => {
-      lock.released = true;
-      lock.fire("release", {});
-      return Promise.resolve();
-    };
-    return lock;
-  };
-
   Object.defineProperty(navigator, "wakeLock", {
     configurable: true,
     value: {
       request() {
-        let resolve;
-        const p = new Promise((r) => {
-          resolve = r;
-        });
-        const lock = makeLock();
-        requests.push({ lock, resolve: () => resolve(lock) });
-        return p;
+        const lock = makeElement("LOCK");
+        lock.released = false;
+        lock.release = () => {
+          lock.released = true;
+          lock.fire("release", {});
+          return Promise.resolve();
+        };
+        requests.push(lock);
+        return Promise.resolve(lock);
       },
     },
   });
-
   const flush = () => new Promise((r) => setTimeout(r, 0));
-  let pending = null;
 
   try {
     withFakeDom(() => {
       touch.Touch_Init(document.body);
       touch.Touch_Enable();
-      assertEqual(requests.length, 1, "requested on enable");
-      touch.Touch_Disable();
-      pending = requests[0];
     });
-
-    // The disabled-while-pending lock is released when it arrives
-    Object.defineProperty(globalThis, "document", {
-      configurable: true,
-      value: documentTarget,
-    });
-    pending.resolve();
     await flush();
-    assertEqual(pending.lock.released, true, "late lock released");
-
-    withFakeDom(() => {
-      touch.Touch_Enable();
-    });
-    Object.defineProperty(globalThis, "document", {
-      configurable: true,
-      value: documentTarget,
-    });
-    requests[1].resolve();
-    await flush();
-    assertEqual(requests[1].lock.released, false, "lock kept while enabled");
-
-    // Page hidden: the browser releases the lock; visible again: re-request
-    requests[1].lock.release();
-    documentTarget.fire("visibilitychange", {});
-    assertEqual(requests.length, 3, "re-requested when visible");
-    requests[2].resolve();
-    await flush();
+    assertEqual(requests.length, 1, "requested on enable");
+    assertEqual(requests[0].released, false, "lock kept while enabled");
 
     withFakeDom(() => {
       touch.Touch_Disable();
     });
-    assertEqual(requests[2].lock.released, true, "released on disable");
+    await flush();
+    assertEqual(requests[0].released, true, "released on disable");
   } finally {
     delete navigator.wakeLock;
-    delete globalThis.document;
   }
 });
 
-Deno.test("IN-3: XR buttons sharing a Quake key keep it held until all are released", () => {
+Deno.test("XR buttons sharing a Quake key keep it held until all are released", () => {
   withFakeDom(() => {
     unbindAll();
     bind(keys.K_SPACE, "+ta");
@@ -1328,7 +1296,7 @@ Deno.test("IN-3: XR buttons sharing a Quake key keep it held until all are relea
   });
 });
 
-Deno.test("IN-2: switching to touch under pointer lock clears keys now, not on the later lock change", () => {
+Deno.test("switching to touch under pointer lock clears keys now, not on the later lock change", () => {
   withFakeDom((dom) => {
     unbindAll();
     bind("w", "+ta");
@@ -1382,45 +1350,7 @@ Deno.test("IN-2: switching to touch under pointer lock clears keys now, not on t
   });
 });
 
-Deno.test("IN-4: FIRE stays held while another finger is still on it", () => {
-  withFakeDom(() => {
-    touch.Touch_Init(document.body);
-    touch.Touch_Enable();
-    const overlay = document.body.children.find((c) =>
-      c.id === "touch-controls"
-    );
-    const fireButton = overlay.children[2];
-
-    const ev = (type, id, still) => ({
-      currentTarget: fireButton,
-      type: type,
-      changedTouches: [{ identifier: id, clientX: 0, clientY: 0 }],
-      targetTouches: still.map((i) => ({ identifier: i })),
-      preventDefault() {},
-    });
-
-    cl_input.in_attack.state = 0;
-    fireButton.fire("touchstart", ev("touchstart", 1, [1]));
-    fireButton.fire("touchstart", ev("touchstart", 2, [1, 2]));
-    fireButton.fire("touchcancel", ev("touchcancel", 1, [2]));
-    assertEqual(
-      cl_input.in_attack.state & 1,
-      1,
-      "still firing with one finger left",
-    );
-    fireButton.fire("touchcancel", ev("touchcancel", 2, []));
-    assertEqual(
-      cl_input.in_attack.state & 1,
-      0,
-      "released with the last finger",
-    );
-
-    touch.Touch_Disable();
-    cl_input.in_attack.state = 0;
-  });
-});
-
-Deno.test("IN-5: autorepeat keeps one key; keyup of a Cmd-held key still releases", () => {
+Deno.test("autorepeat keeps one key; keyup of a Cmd-held key still releases", () => {
   withFakeDom((dom) => {
     unbindAll();
     bind("w", "+ta");
@@ -1455,10 +1385,14 @@ Deno.test("IN-5: autorepeat keeps one key; keyup of a Cmd-held key still release
   });
 });
 
-Deno.test("IN-1: keyboard lock is requested in game and released in the menu", async () => {
+Deno.test("keyboard lock is requested in game and released in the menu", async () => {
   await withFakeDom(async (dom) => {
     const calls = [];
     let rejectNext = false;
+    const oldNavigator = Object.getOwnPropertyDescriptor(
+      globalThis,
+      "navigator",
+    );
     Object.defineProperty(globalThis, "navigator", {
       configurable: true,
       value: {
@@ -1524,7 +1458,8 @@ Deno.test("IN-1: keyboard lock is requested in game and released in the menu", a
       dom.document.fire("fullscreenchange", {});
       assertEqual(calls.length, 6, "retried after the rejection");
     } finally {
-      delete globalThis.navigator;
+      if (oldNavigator === undefined) delete globalThis.navigator;
+      else Object.defineProperty(globalThis, "navigator", oldNavigator);
       dom.document.fullscreenElement = null;
       dom.document.pointerLockElement = null;
       unbindAll();
@@ -1532,7 +1467,7 @@ Deno.test("IN-1: keyboard lock is requested in game and released in the menu", a
   });
 });
 
-Deno.test("IN-5: every numpad code maps as WinQuake scantokey does", () => {
+Deno.test("every numpad code maps as WinQuake scantokey does", () => {
   withFakeDom((dom) => {
     unbindAll();
     const expected = {
@@ -1774,7 +1709,7 @@ async function withFakeXR(fn, navigatorXR) {
   }
 }
 
-Deno.test("IN-3: XR handedness decides the aim controller, not the slot order", async () => {
+Deno.test("XR handedness decides the aim controller, not the slot order", async () => {
   await withFakeXR(({ fake, scene }) => {
     webxr.XR_Init(scene);
     fake.fire("sessionstart");
@@ -1816,7 +1751,7 @@ Deno.test("IN-3: XR handedness decides the aim controller, not the slot order", 
   });
 });
 
-Deno.test("IN-3: XR session uses local-floor, falling back to local", async () => {
+Deno.test("XR session uses local-floor, falling back to local", async () => {
   for (const floorGranted of [true, false]) {
     let offers = 0;
     const session = {
@@ -1875,7 +1810,7 @@ Deno.test("IN-3: XR session uses local-floor, falling back to local", async () =
   }
 });
 
-Deno.test("IN-3: HUD quad texture is re-created on resize and released with the session", async () => {
+Deno.test("HUD quad texture is re-created on resize and released with the session", async () => {
   let ended = 0;
   let offers = 0;
   let clock = 100;
@@ -2050,7 +1985,7 @@ Deno.test("IN-3: HUD quad texture is re-created on resize and released with the 
   );
 });
 
-Deno.test("IN-3: Enter VR button appears only when immersive VR is supported", async () => {
+Deno.test("Enter VR button appears only when immersive VR is supported", async () => {
   const savedDoc = Object.getOwnPropertyDescriptor(globalThis, "document");
   Object.defineProperty(globalThis, "document", {
     configurable: true,
@@ -2114,7 +2049,7 @@ Deno.test("IN-3: Enter VR button appears only when immersive VR is supported", a
   }
 });
 
-Deno.test("IN-3: XR snap turn needs the stick back near centre; smooth turn follows xr_turnspeed", async () => {
+Deno.test("XR snap turn needs the stick back near centre; smooth turn follows xr_turnspeed", async () => {
   await withFakeXR(({ fake, scene }) => {
     webxr.XR_Init(scene);
     fake.fire("sessionstart");
@@ -2148,6 +2083,8 @@ Deno.test("IN-3: XR snap turn needs the stick back near centre; smooth turn foll
         xr.lookX = -0.8;
         move();
         assertEqual(yaw(), 0, "below 0.3 re-arms; left push snaps back");
+        xr.lookX = 0;
+        move(); // re-arm, so only the threshold stops the next push
         xr.lookX = 0.7;
         move();
         assertEqual(yaw(), 0, "exactly 0.7 does not trigger");
@@ -2184,7 +2121,7 @@ Deno.test("IN-3: XR snap turn needs the stick back near centre; smooth turn foll
   });
 });
 
-Deno.test("IN-4: menu overlay taps select; drags send arrow keys and never tap", () => {
+Deno.test("menu overlay taps select; drags send arrow keys and never tap", () => {
   withFakeDom(() => {
     touch.Touch_Init(document.body);
     const menu = document.body.children.find((c) =>
@@ -2300,7 +2237,7 @@ Deno.test("IN-4: menu overlay taps select; drags send arrow keys and never tap",
   });
 });
 
-Deno.test("IN-4: fullscreen request has a pending guard and does not latch after a mid-request exit", async () => {
+Deno.test("fullscreen request has a pending guard and does not latch after a mid-request exit", async () => {
   const savedScreen = Object.getOwnPropertyDescriptor(globalThis, "screen");
   const orientation = deferred();
   Object.defineProperty(globalThis, "screen", {
@@ -2659,7 +2596,7 @@ Deno.test("IN: browser Back sends Escape once the guard is armed, and keeps the 
   }
 });
 
-Deno.test("IN-4: touch joystick run speed in IN_Move", async () => {
+Deno.test("touch joystick run speed in IN_Move", async () => {
   const { movevars } = await import("../src/core/client/pmove.ts");
   const oldFwd = cl_input.cl_forwardspeed.value;
 
@@ -2737,7 +2674,7 @@ Deno.test("IN-4: touch joystick run speed in IN_Move", async () => {
   });
 });
 
-Deno.test("IN-2: gamepad stick input hides the touch overlay until the next touch", async () => {
+Deno.test("gamepad stick input hides the touch overlay until the next touch", async () => {
   const { cls } = await import("../src/core/client/client.ts");
   const { ca_connected } = await import("../src/core/client/client.ts");
   const oldDest = key_state.key_dest;

@@ -1,5 +1,5 @@
 // cl_main.ts: demo commands, entity lerp and nolerp.
-import { assertEqual } from "./assert.js";
+import { assertEqual, assertNear } from "./assert.js";
 import { host_timing } from "../src/core/host_state.ts";
 import { cl_state } from "../src/core/client/cl_state.ts";
 import { msg_state } from "../src/core/msg_state.ts";
@@ -98,12 +98,6 @@ Deno.test("client initialization registers all demo commands", () => {
 // Ironwail cl_main.c CL_LerpPoint / CL_RelinkEntities. In WinQuake's single
 // loop they still snap to the newest message.
 
-function assertNear(actual, expected, message) {
-  if (Math.abs(actual - expected) > 1e-4) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
-
 function withClientState(fn) {
   const old = {
     active: sv.active,
@@ -137,13 +131,13 @@ Deno.test("CL_LerpPoint lerps a local server only under isolation", () => {
 
     host_timing.host_netinterval = 0;
     cl.time = 1.0 + HOST_NETINTERVAL / 2;
-    assertNear(CL_LerpPoint(), 1, "single loop frac");
-    assertNear(cl.time, cl.mtime[0], "single loop snaps cl.time");
+    assertNear(CL_LerpPoint(), 1, 1e-4, "single loop frac");
+    assertNear(cl.time, cl.mtime[0], 1e-4, "single loop snaps cl.time");
 
     host_timing.host_netinterval = HOST_NETINTERVAL;
     cl.time = 1.0 + HOST_NETINTERVAL / 4;
-    assertNear(CL_LerpPoint(), 0.25, "isolated frac");
-    assertNear(cl.time, 1.0 + HOST_NETINTERVAL / 4, "cl.time kept");
+    assertNear(CL_LerpPoint(), 0.25, 1e-4, "isolated frac");
+    assertNear(cl.time, 1.0 + HOST_NETINTERVAL / 4, 1e-4, "cl.time kept");
   });
 });
 
@@ -188,24 +182,24 @@ Deno.test("the camera lerps between a local server's ticks under isolation", () 
       message(110);
       cl.time = cl.mtime[1] + HOST_NETINTERVAL / 2;
       CL_RelinkEntities();
-      assertNear(ent.origin[0], 105, "isolated: halfway between ticks");
+      assertNear(ent.origin[0], 105, 1e-4, "isolated: halfway between ticks");
 
       cl.time = cl.mtime[0];
       CL_RelinkEntities();
-      assertNear(ent.origin[0], 110, "isolated: at the newest tick");
+      assertNear(ent.origin[0], 110, 1e-4, "isolated: at the newest tick");
 
       // a teleport doesn't lerp
       message(400);
       cl.time = cl.mtime[1] + HOST_NETINTERVAL / 2;
       CL_RelinkEntities();
-      assertNear(ent.origin[0], 400, "teleport");
+      assertNear(ent.origin[0], 400, 1e-4, "teleport");
 
       // WinQuake's single loop: the newest server origin, as before
       host_timing.host_netinterval = 0;
       message(410);
       cl.time = cl.mtime[1] + HOST_NETINTERVAL / 2;
       CL_RelinkEntities();
-      assertNear(ent.origin[0], 410, "single loop");
+      assertNear(ent.origin[0], 410, 1e-4, "single loop");
     } finally {
       CL_ResetPrediction();
       cl.maxclients = old.maxclients;
@@ -270,10 +264,10 @@ Deno.test("CL_LinkPacketEntities snaps PS_NOLERP entities", () => {
     sendPacket(2, 10);
     CL_RelinkEntities();
 
-    assertNear(cl_entities[2].origin[0], 10, "nolerp origin");
-    assertNear(cl_entities[2].angles[1], 10, "nolerp angles");
-    assertNear(cl_entities[3].origin[0], 5, "lerped origin");
-    assertNear(cl_entities[3].angles[1], 5, "lerped angles");
+    assertNear(cl_entities[2].origin[0], 10, 1e-4, "nolerp origin");
+    assertNear(cl_entities[2].angles[1], 10, 1e-4, "nolerp angles");
+    assertNear(cl_entities[3].origin[0], 5, 1e-4, "lerped origin");
+    assertNear(cl_entities[3].angles[1], 5, 1e-4, "lerped angles");
   } finally {
     CL_ResetPrediction();
     sv.active = old.active;

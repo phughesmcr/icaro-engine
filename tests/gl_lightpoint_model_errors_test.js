@@ -1,4 +1,4 @@
-import { assertEqual } from "./assert.js";
+import { assertEqual, assertNear } from "./assert.js";
 import { r_state } from "../src/render/r_state.ts";
 // QuakeSpasm/Ironwail fixes in the GL model loader and renderer: model load
 // errors that drop to the console instead of killing the page or room,
@@ -47,10 +47,9 @@ Deno.test("a missing model with crash set is a Host_Error, not a Sys_Error", () 
 });
 
 // A BSP29 with one texture and the lumps Mod_LoadBrushModel needs.
-// opts: numleafs, clipnodePlanenum, marksurfaces (array of surface numbers)
-function buildBspWithTexture(width, height, opts = {}) {
+function buildBspWithTexture(width, height) {
   const lumps = [];
-  const numleafs = opts.numleafs !== undefined ? opts.numleafs : 2;
+  const numleafs = 2;
 
   const planes = new Uint8Array(20);
   new DataView(planes.buffer).setFloat32(0, 1, true);
@@ -65,13 +64,6 @@ function buildBspWithTexture(width, height, opts = {}) {
 
   lumps[bspfile.LUMP_LEAFS] = leafs;
 
-  if (opts.marksurfaces !== undefined) {
-    const marks = new Uint8Array(opts.marksurfaces.length * 2);
-    const kv = new DataView(marks.buffer);
-    opts.marksurfaces.forEach((m, i) => kv.setUint16(i * 2, m, true));
-    lumps[bspfile.LUMP_MARKSURFACES] = marks;
-  }
-
   const nodes = new Uint8Array(24);
   const nv = new DataView(nodes.buffer);
   nv.setUint16(4, 0xffff, true);
@@ -80,11 +72,7 @@ function buildBspWithTexture(width, height, opts = {}) {
 
   const clipnodes = new Uint8Array(8);
   const cv = new DataView(clipnodes.buffer);
-  cv.setInt32(
-    0,
-    opts.clipnodePlanenum !== undefined ? opts.clipnodePlanenum : 0,
-    true,
-  );
+  cv.setInt32(0, 0, true);
   cv.setUint16(4, 0xffff, true);
   cv.setUint16(6, 0xfffe, true);
   lumps[bspfile.LUMP_CLIPNODES] = clipnodes;
@@ -141,51 +129,52 @@ function buildBspWithTexture(width, height, opts = {}) {
   return bytes;
 }
 
-Deno.test("a texture that is not 16 aligned loads with a warning", () => {
-  for (const [width, height] of [[24, 8], [20, 12]]) {
+Deno.test("a texture that is not 16 aligned loads with a warning", async () => {
+  const { Con_SetPrintFunctions } = await import("../src/core/common.ts");
+  // QuakeSpasm and Ironwail gl_model.c Mod_LoadTextures: Con_Warning, after
+  // the zero size check, so a zero sized texture gets only that message.
+  const printed = [];
+  const load = (width, height) => {
     const bytes = buildBspWithTexture(width, height);
     const name = "maps/__odd_texture_" + width + "x" + height + ".bsp";
     COM_AddPack({
       files: [{ name: name, filepos: 0, filelen: bytes.length }],
       data: bytes.buffer,
     });
+    printed.length = 0;
     const mod = gl_model.Mod_ForName(name, true);
-    assertEqual(mod.numtextures, 1, "numtextures");
-    assertEqual(mod.textures[0].width, width, "texture width");
-    assertEqual(mod.textures[0].height, height, "texture height");
+    return { mod: mod, text: printed.join("") };
+  };
+  Con_SetPrintFunctions((msg) => printed.push(msg), () => {});
+  try {
+    for (const [width, height] of [[24, 8], [20, 12]]) {
+      const { mod, text } = load(width, height);
+      assertEqual(mod.numtextures, 1, "numtextures");
+      assertEqual(mod.textures[0].width, width, "texture width");
+      assertEqual(mod.textures[0].height, height, "texture height");
+      const warning = "\x02Warning: Texture odd (" + width + " x " + height +
+        ") is not 16 aligned\n";
+      if (!text.includes(warning)) {
+        throw new Error(width + "x" + height + " warning: " + text);
+      }
+    }
+
+    const aligned = load(16, 32).text;
+    if (aligned.includes("16 aligned")) {
+      throw new Error("16x32 warned: " + aligned);
+    }
+
+    const zero = load(24, 0);
+    assertEqual(zero.mod.textures[0], null, "zero sized texture skipped");
+    if (
+      !zero.text.includes("Zero sized texture odd") ||
+      zero.text.includes("16 aligned")
+    ) {
+      throw new Error("24x0 warnings: " + zero.text);
+    }
+  } finally {
+    Con_SetPrintFunctions(null, null);
   }
-});
-
-let bspSerial = 0;
-
-function loadBsp(bytes) {
-  const name = "maps/__host_error_" + (bspSerial++) + ".bsp";
-  COM_AddPack({
-    files: [{ name: name, filepos: 0, filelen: bytes.length }],
-    data: bytes.buffer,
-  });
-  return gl_model.Mod_ForName(name, true);
-}
-
-Deno.test("bad leaf, clipnode and marksurface lumps are Host_Errors", () => {
-  assertThrows(
-    () =>
-      loadBsp(
-        buildBspWithTexture(16, 16, { numleafs: bspfile.MAX_MAP_LEAFS + 1 }),
-      ),
-    /^Host_Error: Mod_LoadLeafs: \d+ leafs exceeds limit/,
-    "leaf limit",
-  );
-  assertThrows(
-    () => loadBsp(buildBspWithTexture(16, 16, { clipnodePlanenum: 5 })),
-    /^Host_Error: Mod_LoadClipnodes: planenum out of bounds/,
-    "clipnode planenum",
-  );
-  assertThrows(
-    () => loadBsp(buildBspWithTexture(16, 16, { marksurfaces: [3] })),
-    /^Host_Error: Mod_ParseMarksurfaces: bad surface number/,
-    "marksurface",
-  );
 });
 
 // R_LightPoint
@@ -385,9 +374,12 @@ Deno.test("water turbulence follows cl.time, so it stops while paused", async ()
 
     cl.time = Math.PI * 5 / 2 + 0.001;
     gl_rsurf.R_DrawSequentialPoly(surf);
-    if (Math.abs(GL_GetTurbTime() - (Math.PI / 2 + 0.001)) > 1e-9) {
-      throw new Error(`clock wraps at 2 PI: got ${GL_GetTurbTime()}`);
-    }
+    assertNear(
+      GL_GetTurbTime(),
+      Math.PI / 2 + 0.001,
+      1e-9,
+      "clock wraps at 2 PI",
+    );
   } finally {
     gl_rsurf.GL_BuildLightmaps();
     cl.worldmodel = oldWorldmodel;

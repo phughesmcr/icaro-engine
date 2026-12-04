@@ -176,6 +176,11 @@ POP.forEach((v, i) => {
 // directory, and <tmp>/elsewhere/fixb, outside the basedir, is in
 // opts.game_dirs
 const tmp = await Deno.makeTempDir({ prefix: "headless_game_dirs_" });
+// removed when the file's tests end, whichever of them ran
+globalThis.addEventListener(
+  "unload",
+  () => Deno.removeSync(tmp, { recursive: true }),
+);
 await Deno.mkdir(tmp + "/id1");
 await Deno.writeFile(tmp + "/id1/pak0.pak", TD_BasePakBytes());
 await Deno.mkdir(tmp + "/fixa/fixture", { recursive: true });
@@ -286,8 +291,4 @@ Deno.test("headless game dirs: the server ran the -game directory's loose progs.
       CRC_Value(FIXTURE_PROGS.reduce(CRC_ProcessByte, CRC_Init())),
     "the server loaded another progs.dat",
   );
-});
-
-Deno.test("headless game dirs: remove the fixture", async () => {
-  await Deno.remove(tmp, { recursive: true });
 });

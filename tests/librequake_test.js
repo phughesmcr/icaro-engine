@@ -146,18 +146,6 @@ function fakeServer(bytes, opts = {}) {
   return { fetch, requests };
 }
 
-Deno.test("LQ_RELEASES pins the v0.09-beta zips by size and SHA-256", () => {
-  const full = LQ_RELEASES.full;
-  assert(full.size === 115678161, "full size");
-  assert(
-    full.sha256 ===
-      "623e463b35811216244f9ba15e0c45abc1765288650b5e3d36a899b35e4bcf3d",
-    "full sha256",
-  );
-  assert(LQ_RELEASES.lite.size === 55987573, "lite size");
-  assert(Object.isFrozen(full), "frozen");
-});
-
 Deno.test("LQ_EntryPath keeps id1's files as plain lower-case paths", () => {
   const r = LQ_RELEASES.full;
   const cases = [

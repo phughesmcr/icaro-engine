@@ -51,7 +51,7 @@ function crosshairAt(cl, cls) {
   return drawn.map(([text, x, y]) => text + "@" + x + "," + y).join(" ");
 }
 
-Deno.test("G5: the crosshair is centred on scr_vrect, ignores cl_crossx/y and shows in demos", () => {
+Deno.test("the crosshair is centred on scr_vrect, ignores cl_crossx/y and shows in demos", () => {
   const cl = { intermission: 0, paused: false, worldmodel: null, time: 0 };
   const cls = { state: 2, signon: 4, demoplayback: false };
   const restoreCl = TC_Set(client.cl, cl);

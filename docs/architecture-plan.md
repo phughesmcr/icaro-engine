@@ -335,8 +335,8 @@ What is left of the steps:
   `pr_global_struct` in `progs_state.ts`. The calls back up to the host go
   through `server_context.ts`. Open question 9 is settled with it.
 - **Step 16 is done.** `server/browser_shim.js` is deleted, and
-  `tests/server_no_three_test.js` keeps it so. Only stale mentions remain (step
-  5B). Open question 5 is settled.
+  `tests/dedicated_server_graph_test.js` keeps the server graphs free of `three`
+  (#552). Only stale mentions remain (step 5B). Open question 5 is settled.
 - **Open questions 7, 8 and 10 are settled.** The moves used a codemod (4D).
   `PLANE_ANYZ` has one copy, the C value 5 in `bspfile.ts`. `gl_model.js` was
   split by #280.

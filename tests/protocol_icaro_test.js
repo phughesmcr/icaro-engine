@@ -331,30 +331,21 @@ Deno.test("svc_version switches the client from NetQuake 15 to PROTOCOL_ICARO", 
   });
 });
 
-Deno.test("an unknown protocol is refused", () => {
+// The PROTOCOL_RMQ flags table checks the modes each known protocol sets
+Deno.test("an unknown protocol is a Host_Error, and CL_SetProtocol keeps the reader", () => {
   let error = null;
   try {
     clientParse(1234, () => {}, () => {});
   } catch (e) {
     error = e;
   }
-
   if (error === null || !String(error.message).includes("protocol 1234")) {
     throw new Error("expected a Host_Error for protocol 1234, got " + error);
   }
-});
 
-Deno.test("CL_SetProtocol refuses an unknown protocol and keeps the reader", () => {
   const savedProtocol = cl.protocol;
   try {
-    if (CL_SetProtocol(PROTOCOL_VERSION, 0) !== true) {
-      throw new Error("protocol 15 refused");
-    }
-    assertEqual(
-      msg_state.msg_coordmode,
-      common.MSG_COORD_16,
-      "15: short coords",
-    );
+    assertEqual(CL_SetProtocol(PROTOCOL_VERSION, 0), true, "15");
     assertEqual(CL_SetProtocol(1234, 0), false, "unknown protocol");
     assertEqual(cl.protocol, PROTOCOL_VERSION, "cl.protocol unchanged");
     assertEqual(
@@ -362,15 +353,6 @@ Deno.test("CL_SetProtocol refuses an unknown protocol and keeps the reader", () 
       common.MSG_COORD_16,
       "modes unchanged",
     );
-    if (CL_SetProtocol(PROTOCOL_ICARO, 0) !== true) {
-      throw new Error("PROTOCOL_ICARO refused");
-    }
-    assertEqual(
-      msg_state.msg_coordmode,
-      common.MSG_COORD_INT32_8,
-      "Icaro: int32 eighths",
-    );
-    assertEqual(msg_state.msg_anglemode, common.MSG_ANGLE_8, "byte angles");
   } finally {
     CL_SetProtocol(PROTOCOL_ICARO, 0);
     cl.protocol = savedProtocol;
@@ -1048,7 +1030,8 @@ Deno.test("svc_fog, svc_bf and svc_skybox under PROTOCOL_FITZQUAKE", async () =>
 
 Deno.test("FitzQuake's svcs are illegible under 15 and PROTOCOL_ICARO", () => {
   const cases = [
-    [PROTOCOL_VERSION, [svc_skybox, svc_bf, svc_fog, 42, 43, 44]],
+    // 42 under 15 is in "Icaro's own svcs are illegible under protocol 15"
+    [PROTOCOL_VERSION, [svc_skybox, svc_bf, svc_fog, 43, 44]],
     [PROTOCOL_ICARO, [svc_skybox, svc_bf, svc_fog, 43, 44]],
     [PROTOCOL_RMQ, [38, 45, 47, 48, 49]],
   ];

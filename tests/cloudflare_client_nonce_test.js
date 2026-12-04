@@ -76,8 +76,23 @@ Deno.test("client nonce: only HTML with a policy is changed", async () => {
   assertEqual(html.headers.get("X-Frame-Options"), "DENY", "others kept");
   assertEqual(await html.text(), "<!doctype html>", "body kept");
 
-  const redirect = page({ Location: "/", "Content-Security-Policy": CSP });
-  assertEqual(Client_WithNonce(redirect, "n"), redirect, "no type: as is");
+  // a string body would make the type text/plain, so no body
+  const untyped = new Response(null, {
+    status: 200,
+    headers: { "Content-Security-Policy": CSP },
+  });
+  assertEqual(untyped.headers.get("Content-Type"), null, "untyped");
+  assertEqual(Client_WithNonce(untyped, "n"), untyped, "no type: as is");
+
+  const redirect = new Response(null, {
+    status: 302,
+    headers: {
+      Location: "/",
+      "Content-Type": "text/html; charset=utf-8",
+      "Content-Security-Policy": CSP,
+    },
+  });
+  assertEqual(Client_WithNonce(redirect, "n"), redirect, "redirect: as is");
 
   const script = page({
     "Content-Type": "text/javascript",

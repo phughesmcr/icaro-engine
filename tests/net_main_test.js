@@ -54,7 +54,7 @@ Deno.test("a dead connection flags the socket lost", () => {
     assertEqual(
       NET_SendMessage(sock, net.net_message),
       -1,
-      "oversize send fails",
+      "the failed send returns -1",
     );
     assertEqual(
       sock.lost,

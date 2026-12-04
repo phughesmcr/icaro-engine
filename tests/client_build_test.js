@@ -3,7 +3,7 @@
 // name is on the allowlist, and that no pak is deployed but Icaro's own base
 // pak, built from base/. Vite itself isn't run here (that needs --allow-run=node); what the build does around it is.
 
-import { assert } from "./assert.js";
+import { assert, assertThrows } from "./assert.js";
 import {
   Client_Allowed,
   CLIENT_BASE_PAK,
@@ -318,15 +318,6 @@ Deno.test("client build: an external script is not hashed", () => {
   assert(scripts.length === 1 && scripts[0] === "a()", `${scripts}`);
 });
 
-function throws(fn, message) {
-  try {
-    fn();
-  } catch {
-    return;
-  }
-  throw new Error(message);
-}
-
 Deno.test("client build: Vite consumes main.js, index.html, src/ and static/vendor/", () => {
   for (
     const path of [
@@ -426,8 +417,9 @@ Deno.test("client build: source map names repository paths, selected ones only",
   for (
     const source of ["../../../../server/x.js", "../../../../../other/y.js"]
   ) {
-    throws(
+    assertThrows(
       () => Client_SourceMap({ sources: [source] }, mapURL, repo, inputs),
+      /the bundle holds a file the build didn't select/,
       source + " passed",
     );
   }
@@ -447,7 +439,11 @@ Deno.test("client build: Client_IndexAssets and Client_ServiceWorker wire hashed
       "assets/index-D-h1HY7r.js,assets/rolldown-runtime-BLXQ4ufn.js,assets/three-PpZa2nll.js",
     "assets: " + assets.join(),
   );
-  throws(() => Client_IndexAssets("<html></html>"), "no assets passed");
+  assertThrows(
+    () => Client_IndexAssets("<html></html>"),
+    /loads no assets\/ scripts/,
+    "no assets passed",
+  );
 
   const sw = await Deno.readTextFile(new URL("sw.js", root));
   const rewritten = Client_ServiceWorker(
@@ -467,16 +463,19 @@ Deno.test("client build: Client_IndexAssets and Client_ServiceWorker wire hashed
     rewritten.includes('const CACHE_NAME = "icaro-v2-deadbeef1234";'),
     "CACHE_NAME missing buildId",
   );
-  throws(
+  assertThrows(
     () => Client_ServiceWorker(sw, [], "deadbeef1234"),
+    /at least one built asset/,
     "empty assets passed",
   );
-  throws(
+  assertThrows(
     () => Client_ServiceWorker(sw, assets, "bad id!"),
+    /invalid buildId: bad id!/,
     "invalid buildId passed",
   );
-  throws(
+  assertThrows(
     () => Client_ServiceWorker("", assets, "deadbeef1234"),
+    /doesn't precache .* once/,
     "missing SHELL passed",
   );
 });

@@ -19,6 +19,7 @@ import {
   COM_StripExtension,
   Con_DPrintf,
   Con_Printf,
+  Con_Warning,
   MSG_WriteAngle,
   MSG_WriteByte,
   MSG_WriteFloat,
@@ -2001,10 +2002,10 @@ function Host_Loadgame_f() {
     return;
   }
 
-  // Ironwail: the loaded game should keep its monsters. Ironwail prints this
-  // with Con_Warning, which the port doesn't have.
+  // Ironwail host_cmd.c Host_Loadgame_f: the loaded game should keep its
+  // monsters.
   if (nomonsters.value !== 0) {
-    Con_Printf('Warning: "%s" disabled automatically.\n', nomonsters.name);
+    Con_Warning('"%s" disabled automatically.\n', nomonsters.name);
     Cvar_SetValue(nomonsters.name, 0);
   }
 

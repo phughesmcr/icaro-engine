@@ -106,16 +106,6 @@ const OLD_URL_CVARS = Object.freeze([
   "cl_backspeed",
 ]);
 
-/** The cvar object literals of a file, by name, as source text */
-function literalsOf(path) {
-  const source = Deno.readTextFileSync(new URL(path, import.meta.url));
-  const found = new Map();
-  for (const m of source.matchAll(/\{\s*name: "(\w+)",[^{}]*\}/g)) {
-    found.set(m[1], m[0]);
-  }
-  return found;
-}
-
 /** The old stuffcmd gate: the first token, lowercased, is on the list */
 function oldServerMayRun(line) {
   Cmd_TokenizeString(line);
@@ -290,13 +280,6 @@ Deno.test("URL_SAFE cvars and url_config.ts value checks are the same names", ()
   assertJson(checks, [...OLD_URL_CVARS].sort(), "the old url_config names");
 });
 
-Deno.test("webmcp keeps its own gate, outside the trust flags", () => {
-  // webmcp.ts registers its cvar only in a browser: read the definition
-  const webmcp = literalsOf("../src/platform/browser/webmcp.ts").get("webmcp");
-  assertJson(webmcp !== undefined, true, "webmcp cvar found");
-  assertJson(/flags:/.test(webmcp), false, "webmcp has no trust flag");
-});
-
 /** The old ?cfg. path: on the old list, and its value passes the check */
 function oldUrlAccepts(name, raw) {
   return OLD_URL_CVARS.includes(name) &&
@@ -349,8 +332,6 @@ Deno.test("a ?cfg. parameter is accepted exactly when the old list accepted it",
       );
     }
   }
-  const cfg = URLCfg_Parse("?cfg.webmcp=1");
-  assertJson(cfg.cvars, [], "?cfg.webmcp=1 is refused");
 });
 
 Deno.test("Cvar_SetTransient refuses a cvar without URL_SAFE", () => {

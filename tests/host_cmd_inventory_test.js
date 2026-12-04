@@ -43,12 +43,12 @@ cmd.Cmd_Init();
 zone.Memory_Init();
 host_cmd.Host_InitCommands(quakeGame);
 
-Deno.test("G5: crosshair defaults to 0 and is archived (view.c)", () => {
+Deno.test("crosshair defaults to 0 and is archived (view.c)", () => {
   assertEqual(view.crosshair.string, "0", "default");
   assertEqual(view.crosshair.archive, true, "archive flag");
 });
 
-Deno.test("G8: sv_gravity, sv_friction and sv_maxspeed are server cvars and announce changes", () => {
+Deno.test("sv_gravity, sv_friction and sv_maxspeed are server cvars and announce changes", () => {
   const announced = [];
   const vars = [sv_phys.sv_gravity, sv_phys.sv_friction, sv_phys.sv_maxspeed];
   const old = vars.map((v) => v.string);
@@ -72,7 +72,7 @@ Deno.test("G8: sv_gravity, sv_friction and sv_maxspeed are server cvars and anno
   }
 });
 
-Deno.test("G9: version, flush and mcache are registered as in C", () => {
+Deno.test("version, flush and mcache are registered as in C", () => {
   for (
     const name of [
       "version",
@@ -102,7 +102,7 @@ Deno.test("G9: version, flush and mcache are registered as in C", () => {
   cmd.Cmd_ExecuteString("flush"); // Cache_Flush: nothing cached, must not throw
 });
 
-Deno.test("G9: the view* commands step a viewthing through its model frames", () => {
+Deno.test("the view* commands step a viewthing through its model frames", () => {
   const oldProgsSV = server_context.sv;
   const oldStrings = qcvm.pr_strings_data;
   const oldNumEdicts = server.sv.num_edicts;
@@ -203,7 +203,7 @@ Deno.test("G9: the view* commands step a viewthing through its model frames", ()
   }
 });
 
-Deno.test("G10: host_speeds prints the frame timings each frame (host.c _Host_Frame)", () => {
+Deno.test("host_speeds prints the frame timings each frame (host.c _Host_Frame)", () => {
   if (cvar.Cvar_FindVar("host_speeds") === null) {
     cvar.Cvar_RegisterVariable(host.host_speeds);
   }
@@ -236,7 +236,7 @@ Deno.test("G10: host_speeds prints the frame timings each frame (host.c _Host_Fr
   }
 });
 
-Deno.test("G10: serverprofile prints the average frame time every 1000 frames", () => {
+Deno.test("serverprofile prints the average frame time every 1000 frames", () => {
   if (cvar.Cvar_FindVar("serverprofile") === null) {
     cvar.Cvar_RegisterVariable(host.serverprofile);
   }
@@ -328,7 +328,7 @@ async function withGame(registered, fn) {
   }
 }
 
-Deno.test("F8: maps lists the added paks' and loose maps, not id1's (Host_Maps_f)", () => {
+Deno.test("maps lists the added paks' and loose maps, not id1's (Host_Maps_f)", () => {
   assertEqual(
     run("maps"),
     "   alpha\n   loose\n   zeta\n3 maps\n",
@@ -346,7 +346,7 @@ Deno.test("F8: maps lists the added paks' and loose maps, not id1's (Host_Maps_f
   );
 });
 
-Deno.test("F8: a loose map named like an id1 pak map is listed", async () => {
+Deno.test("a loose map named like an id1 pak map is listed", async () => {
   const path = gamedata + "/mymod/maps/start.bsp";
   await Deno.writeFile(path, new Uint8Array(8));
   try {
@@ -356,7 +356,7 @@ Deno.test("F8: a loose map named like an id1 pak map is listed", async () => {
   }
 });
 
-Deno.test("F8: mods and games list the directories with a pak0.pak (Host_Mods_f)", () => {
+Deno.test("mods and games list the directories with a pak0.pak (Host_Mods_f)", () => {
   const expected = "   mymod\n   other\n2 mods\n";
   assertEqual(run("mods"), expected, "mods");
   assertEqual(run("games"), expected, "games is an alias");
@@ -379,7 +379,7 @@ Deno.test("F8: mods and games list the directories with a pak0.pak (Host_Mods_f)
   }
 });
 
-Deno.test("F8: mapname prints the server's or the client's map (Host_Mapname_f)", () => {
+Deno.test("mapname prints the server's or the client's map (Host_Mapname_f)", () => {
   const { active, name } = server.sv;
   const { state } = client.cls;
   const { worldmodel } = client.cl;
@@ -408,7 +408,7 @@ Deno.test("F8: mapname prints the server's or the client's map (Host_Mapname_f)"
   }
 });
 
-Deno.test("F8: randmap starts one of the listed maps (Host_Randmap_f)", () => {
+Deno.test("randmap starts one of the listed maps (Host_Randmap_f)", () => {
   const random = Math.random;
   try {
     Math.random = () => 0.99;
@@ -420,7 +420,7 @@ Deno.test("F8: randmap starts one of the listed maps (Host_Randmap_f)", () => {
   }
 });
 
-Deno.test("F13: path prints the paks, first searched first, then the loose directories (COM_Path_f)", () => {
+Deno.test("path prints the paks, first searched first, then the loose directories (COM_Path_f)", () => {
   assertEqual(
     run("path"),
     [
@@ -435,7 +435,7 @@ Deno.test("F13: path prints the paks, first searched first, then the loose direc
   );
 });
 
-Deno.test("F8: game with no argument prints the current game (COM_Game_f)", async () => {
+Deno.test("game with no argument prints the current game (COM_Game_f)", async () => {
   await withGame("1", () => {
     assertEqual(run("game"), '"game" is "mymod"\n', "-game");
     common.COM_InitArgv(["quake"]);
@@ -443,7 +443,7 @@ Deno.test("F8: game with no argument prints the current game (COM_Game_f)", asyn
   });
 });
 
-Deno.test("F8: game refuses shareware, paths, missing directories and the current game", async () => {
+Deno.test("game refuses shareware, paths, missing directories and the current game", async () => {
   await withGame("0", (switches) => {
     assertEqual(
       run("game other"),
@@ -485,7 +485,7 @@ Deno.test("F8: game refuses shareware, paths, missing directories and the curren
   });
 });
 
-Deno.test("F8: game switches to a directory with a pak0.pak, and back to id1", async () => {
+Deno.test("game switches to a directory with a pak0.pak, and back to id1", async () => {
   await withGame("1", async (switches) => {
     for (const dir of ["other", "id1"]) {
       printed.length = 0;
@@ -501,7 +501,7 @@ Deno.test("F8: game switches to a directory with a pak0.pak, and back to id1", a
   });
 });
 
-Deno.test("F8: a client or a remote server's stuffcmd can't run game", async () => {
+Deno.test("a client or a remote server's stuffcmd can't run game", async () => {
   await withGame("1", async (switches) => {
     cmd.Cbuf_AddServerText("game other\ngame id1;randmap\n");
     cmd.Cbuf_Execute();

@@ -283,5 +283,6 @@ Deno.test("desktop main: the entry module doesn't await the app's start", async 
   const source = await Deno.readTextFile(
     new URL("../desktop/main.js", import.meta.url),
   );
-  assert(!/await\s+Desktop_Main\s*\(/.test(source), "top-level await");
+  assert(!/await[\s(]*Desktop_Main\b/.test(source), "top-level await");
+  assert(/\n {2}Desktop_Main\(\)\.catch\(/.test(source), "started and caught");
 });

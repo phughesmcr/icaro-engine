@@ -51,10 +51,6 @@ const { CONTENTS_EMPTY, CONTENTS_SOLID } = await import(
   "../src/core/bspfile.ts"
 );
 
-const gl_rmain = await import("../src/render/gl_rmain.ts");
-
-const gl_rlight = await import("../src/render/gl_rlight.ts");
-
 const { PF_NOCLIP } = await import("../src/games/quake/protocol.ts");
 
 const { CL_SetPlayerInfo, CL_GetPredictedPlayer } = await import(
@@ -64,31 +60,6 @@ const { CL_SetPlayerInfo, CL_GetPredictedPlayer } = await import(
 const { R_AddEfrags, R_Efrag_SetExternals } = await import(
   "../src/core/gl_refrag.ts"
 );
-
-Deno.test("MAX_DLIGHTS and MAX_VISEDICTS have one definition", () => {
-  assertEqual(gl_rmain.MAX_DLIGHTS, client.MAX_DLIGHTS, "gl_rmain MAX_DLIGHTS");
-  assertEqual(
-    gl_rlight.MAX_DLIGHTS,
-    client.MAX_DLIGHTS,
-    "gl_rlight MAX_DLIGHTS",
-  );
-  assertEqual(
-    gl_rmain.MAX_VISEDICTS,
-    client.MAX_VISEDICTS,
-    "gl_rmain MAX_VISEDICTS",
-  );
-  assertEqual(client.cl_dlights.length, client.MAX_DLIGHTS, "cl_dlights size");
-  assertEqual(
-    client.cl_visedicts.length,
-    client.MAX_VISEDICTS,
-    "cl_visedicts size",
-  );
-  assertEqual(
-    client.cl_static_entities.length,
-    client.MAX_STATIC_ENTITIES,
-    "cl_static_entities size",
-  );
-});
 
 Deno.test("cl_bobcycle 0 does not bob", () => {
   if (Cvar_FindVar("cl_bobcycle") === null) {

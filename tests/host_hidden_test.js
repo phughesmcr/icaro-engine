@@ -265,7 +265,11 @@ Deno.test("HostHidden: hosting holds the wake lock and drives hidden frames", as
     // shown with no animation frames, the ticks run them
     dynres_state.level = 0;
     dynres_state.vsync = Infinity;
-    await new Promise((r) => setTimeout(r, HOSTHIDDEN_TICK_MS * 4));
+    // waits for two ticks, however late a loaded machine runs them
+    const until = performance.now() + 2000;
+    while (frames.length < 2 && performance.now() < until) {
+      await new Promise((r) => setTimeout(r, HOSTHIDDEN_TICK_MS));
+    }
     if (frames.length < 2) {
       throw new Error("stalled loop, ticks ran frames: " + frames.length);
     }

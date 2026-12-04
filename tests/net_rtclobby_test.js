@@ -1143,9 +1143,10 @@ Deno.test("RTC lobby: an 8-character code joins over WebRTC, a 6-character one t
   );
   // I and O are never in a browser room's code
   const notRtc = netMain.NET_LobbyJoinURL("wss://lobby.test", "ABCDEFGI");
-  assert(
-    notRtc === null || notRtc.startsWith("rtc:") === false,
-    "not a browser room: " + notRtc,
+  assertEqual(
+    notRtc,
+    lobbyRoom.replace("ABC234", "ABCDEFGI"),
+    "not a browser room: joined through the lobby",
   );
   assertEqual(netMain.NET_LobbyJoinURL(null, "ABCDEFGH"), null, "no lobby");
 });
