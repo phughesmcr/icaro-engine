@@ -3,6 +3,7 @@ import { assertEqual } from "./support/assert.js";
 import { TD_MountBase } from "./support/test_data.js";
 import { host_state } from "../src/core/host_state.ts";
 import { qcvm } from "../src/core/progs_state.ts";
+import { com_args_state } from "../src/core/com_args_state.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../src/render/gl_rsurf.ts");
@@ -12,7 +13,8 @@ const consolejs = await import("../src/core/console.ts");
 const zone = await import("../src/core/zone.ts");
 const host_cmd = await import("../src/core/host_cmd.ts");
 const { quakeGame } = await import("../src/games/quake/game.ts");
-await import("../src/core/pak.ts");
+const pak = await import("../src/core/pak.ts");
+const cvar = await import("../src/core/cvar.ts");
 const host = await import("../src/core/host.ts");
 const pr_edict = await import("../src/core/pr_edict.ts");
 const progs = await import("../src/core/progs.ts");
@@ -446,5 +448,29 @@ Deno.test("savegame: map strips .bsp, the comment has no newlines, a } in a stri
     } else {
       Object.defineProperty(globalThis, "localStorage", oldStorage);
     }
+  }
+});
+
+Deno.test("game switches on Icaro's base without the registered version", async () => {
+  await TD_MountBase();
+  const argv = com_args_state.com_argv;
+  const oldRegistered = com_args_state.registered;
+  const switches = [];
+  try {
+    common.COM_InitArgv(["quake", "-game", "mygame"]);
+    com_args_state.registered = new cvar.cvar_t("registered", "0");
+    com_args_state.registered.value = 0;
+    host_cmd.Host_SetGameSwitcher((dir) => switches.push(dir));
+    assertEqual(pak.COM_IcaroBaseMounted(), true, "the base is mounted");
+    assertEqual(host_cmd.Host_GameSwitchRefusal(), null, "the Mods menu");
+    printed.length = 0;
+    cmd.Cmd_ExecuteString("game id1", cmd.src_command);
+    await host_cmd.Host_GameSettled();
+    assertEqual(printed.join(""), '"game" changed to "id1"\n', "printed");
+    assertEqual(JSON.stringify(switches), "[null]", "switched");
+  } finally {
+    host_cmd.Host_SetGameSwitcher(null);
+    com_args_state.registered = oldRegistered;
+    common.COM_InitArgv(argv ?? []);
   }
 });
