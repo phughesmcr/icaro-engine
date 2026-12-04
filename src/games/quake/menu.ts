@@ -3078,6 +3078,12 @@ const bindnames = [
   ["+lookup", "look up"],
   ["+lookdown", "look down"],
   ["centerview", "center view"],
+  // Ironwail's zoom rows. Deviation: its "toggle zoom" row binds zoom_in, an
+  // alias only its embedded default.cfg defines (to togglezoom); LibreQuake's
+  // default.cfg has none and id's makes it an F11-only fov script, so the row
+  // binds the command itself.
+  ["togglezoom", "toggle zoom"],
+  ["+zoom", "quick zoom"],
   ["+mlook", "mouse look"],
   ["+klook", "keyboard look"],
   ["+moveup", "swim up"],

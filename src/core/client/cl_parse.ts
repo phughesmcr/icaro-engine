@@ -1992,9 +1992,9 @@ export function CL_ParseStaticSound(version: number) { // Ironwail added the arg
 // text went straight to Cbuf_AddText, and Cbuf_Execute ran whatever was there,
 // so a command split across two messages ran half-way. Ironwail's "//" and
 // ProQuake handling is not ported: lines go to Cbuf_AddText as in id.
-// The exception is Ironwail's "//st" and "//sts" (CL_TakeStatLines), which
-// are data and never reach the command buffer, from any server. Other "//"
-// lines still do, where they are comments.
+// The exceptions are Ironwail's "//st", "//sts" and "//v_water"
+// (CL_TakeServerLines), which only set client state and never reach the command
+// buffer, from any server. Other "//" lines still do, where they are comments.
 //
 // Deviation (web-only): only the player's own local server is trusted. Lines
 // from a remote host or a demo go to Cbuf_AddServerText, which runs only the
@@ -2030,7 +2030,7 @@ export function CL_ParseStuffText(msg: string) {
   let text = cl_stuffcmdbuf.substring(0, end + 1);
   cl_stuffcmdbuf = cl_stuffcmdbuf.substring(end + 1);
   if (text.includes("//")) {
-    text = CL_TakeStatLines(text);
+    text = CL_TakeServerLines(text);
     if (text.length === 0) {
       return;
     }
@@ -2127,11 +2127,21 @@ function CL_SetStatLine(text: string, isString: boolean): void {
 }
 
 /**
- * Applies the "//st" and "//sts" lines of whole lines of stuffed text and
- * returns the rest, in order. Ironwail runs them as server commands
+ * Ironwail cl_main.c V_Water_f, the argument of "//v_water": forces the
+ * underwater sound filter on (nonzero) or off. Without one, nothing changes.
+ */
+function CL_SetWaterLine(text: string): void {
+  if (CL_ReadStatToken(text)) {
+    cl.forceunderwater = (parseInt(cl_stat_token, 10) || 0) !== 0; // atoi
+  }
+}
+
+/**
+ * Applies the "//st", "//sts" and "//v_water" lines of whole lines of stuffed
+ * text and returns the rest, in order. Ironwail runs them as server commands
  * (Cmd_ExecuteString with src_server), so a ";" doesn't end one.
  */
-function CL_TakeStatLines(text: string): string {
+function CL_TakeServerLines(text: string): string {
   let rest = "";
   let pos = 0;
   while (pos < text.length) {
@@ -2147,6 +2157,11 @@ function CL_TakeStatLines(text: string): string {
           // a quoted string may have run past this line's end
           end = text.indexOf("\n", cl_stat_pos);
           pos = end === -1 ? text.length : end + 1;
+          continue;
+        }
+        if (name === "v_water") {
+          CL_SetWaterLine(text);
+          pos = end + 1;
           continue;
         }
       }

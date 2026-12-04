@@ -803,6 +803,7 @@ export interface SoundListener {
   readonly viewentity: number; // cl.viewentity: its sounds aren't spatialized
   readonly worldmodel: model_t | null; // ambient sounds from the view's leaf
   readonly frametime: number; // host_frametime (ambient fade)
+  readonly forceunderwater: boolean; // cl.forceunderwater (//v_water)
 }
 ```
 
