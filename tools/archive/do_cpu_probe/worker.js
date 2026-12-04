@@ -1,5 +1,5 @@
 // A throwaway Worker + Durable Object that measures the Workers Free plan's
-// limits for docs/always-on-hosting.md ("Free plan: a room in a Durable
+// limits for docs/archive/always-on-hosting.md ("Free plan: a room in a Durable
 // Object"). It runs no game code. tools/archive/do_cpu_probe/probe.js drives
 // it; its header gives the deploy steps.
 //

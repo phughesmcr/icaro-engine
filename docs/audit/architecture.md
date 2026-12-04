@@ -460,7 +460,7 @@ licences.
 `agent.js` 2379 lines plus `server/agent_mcp.ts` 488; PRs #237, #243, #244 add
 an `rl` tier, a Gymnasium env and goto/attack changes, all editing `agent.js`,
 `main.js` and `agent_mcp.ts`. They conflict with each other; merge them in
-sequence. A single `docs/agent-interface.md` is the contract; make a version
+sequence. A single `docs/design/agent-interface.md` is the contract; make a version
 field in the observation schema before more consumers (Python gym) depend on it.
 
 ### O2. Security posture of the browser client (Medium, S)

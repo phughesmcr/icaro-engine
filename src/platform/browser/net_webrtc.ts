@@ -2,7 +2,7 @@
 // WebRTC network driver for browser-hosted rooms
 // New module (no C counterpart): a player's tab hosts a listen server and
 // other players join it peer to peer over RTCDataChannels. The design is
-// docs/browser-hosted-rooms.md (added with the design PR, #195).
+// docs/design/browser-hosted-rooms.md (added with the design PR, #195).
 //
 // One driver serves both roles:
 //   - client: RTC_Connect( 'rtc:<ROOMCODE>' ) offers a peer connection to the
@@ -1410,7 +1410,7 @@ export function RTC_QSendMessage(sock: QSocket, data: rtc_message_t): number {
   // One message is one data-channel message of up to WT_MAX_FRAME_PAYLOAD
   // (64009) bytes. That is under RFC 8841's 65536-byte default for a peer
   // that states no max-message-size, and under the 262144 that Chromium
-  // reports (docs/browser-hosted-rooms.md). A smaller limit makes send()
+  // reports (docs/design/browser-hosted-rooms.md). A smaller limit makes send()
   // throw, and the catch below closes the connection.
   if (data.cursize > NET_MAXMESSAGE) {
     Con_Printf(

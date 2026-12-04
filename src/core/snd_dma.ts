@@ -67,7 +67,7 @@ let s_updateframe = 0; // counts S_Update calls, stands in for C's unmixed ch->p
 let sound_started = false;
 const snd_ambient = true; // whether ambient sounds are enabled
 
-// The client's SoundListener (docs/engine-interfaces.md 2.4), bound once by
+// The client's SoundListener (docs/design/engine-interfaces.md 2.4), bound once by
 // S_SetListener: the view entity, the world for ambient sounds and
 // host_frametime. Null until bound, as r_scene.cl was null until set.
 let _listener: SoundListener | null = null;

@@ -195,7 +195,7 @@ so the per-IP limits are unchanged for them.
   from the Cloudflare lobby. The client's WebRTC driver is `src/net_webrtc.ts`
   and its lobby signaller `src/net_rtclobby.ts`; Start Game's _Host on: This
   browser_ hosts such a room and Join Game takes its code (see
-  `docs/browser-hosted-rooms.md`). Over WebTransport, a `LOBBY_JOIN` of such a
+  `docs/design/browser-hosted-rooms.md`). Over WebTransport, a `LOBBY_JOIN` of such a
   code only says to join over WebSocket, or that there is no such room; misses
   count toward the same per-IP limit as WebSocket joins.
 - **Direct console connection:** In the Icaro Engine console, connect directly
@@ -334,7 +334,7 @@ Notes:
 
 A room can run with only its WebSocket listener, for a host that carries no UDP
 or that has no certificate, such as a Cloudflare Container reached through its
-Durable Object ([always-on-hosting.md](../docs/always-on-hosting.md)). From the
+Durable Object ([always-on-hosting.md](../docs/archive/always-on-hosting.md)). From the
 repository root:
 
 ```bash
@@ -556,7 +556,7 @@ deno run '--allow-net=0.0.0.0:8080' --allow-read --allow-env=ICARO_DATA,HOME,USE
 
 `server/Dockerfile` builds a game-room image: one `game_server.ts` room per
 container, for hosting rooms on Cloudflare Containers or a VM (see
-[always-on-hosting.md](../docs/always-on-hosting.md)). Build it from the
+[always-on-hosting.md](../docs/archive/always-on-hosting.md)). Build it from the
 repository root, so the root `.dockerignore` applies:
 
 ```bash

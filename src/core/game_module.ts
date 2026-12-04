@@ -1,4 +1,4 @@
-// Not in C. What a game supplies to the engine: docs/engine-interfaces.md 2.7,
+// Not in C. What a game supplies to the engine: docs/design/engine-interfaces.md 2.7,
 // as amended by docs/archive/architecture-phases-2026-12.md "Phase 4, decided
 // 2026-12-01". The entry points (main.js, server/game_server.ts,
 // server/headless_host.ts) pass the game's module to the host, which hands each
@@ -57,7 +57,7 @@ export interface GameModule {
   readonly name: string;
   /**
    * Not in C: the game profile id the server sends in PROTOCOL_ICARO's hello
-   * (docs/protocol-design.md, "The hello"). It names the game's message set,
+   * (docs/design/protocol-design.md, "The hello"). It names the game's message set,
    * not its directory, so Quake's mods share Quake's.
    */
   readonly protocolId: string;
@@ -205,7 +205,7 @@ export interface GameClient {
    */
   hidesViewModel(items: number): boolean;
 
-  // The screen, which docs/engine-interfaces.md 2.7 puts on GameClient:
+  // The screen, which docs/design/engine-interfaces.md 2.7 puts on GameClient:
   // core's keys.ts and console.ts and host_cmd.ts reach it through here
   // until the engine half of gl_screen.ts moves into core (phase 4D).
   /** SCR_UpdateScreen */

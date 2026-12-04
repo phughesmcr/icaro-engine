@@ -3,7 +3,7 @@
 Research notes, 2026-11-25. The goal: multiplayer that runs without the
 maintainer's Mac being on or connected, preferably on Cloudflare. This
 supersedes the recommendation in
-[cloudflare-multiplayer.md](archive/cloudflare-multiplayer.md) (a Cloudflare
+[cloudflare-multiplayer.md](cloudflare-multiplayer.md) (a Cloudflare
 Tunnel to the home Mac), which still describes the transports and the options
 that need a home machine. Nothing was deployed and no account was created.
 
@@ -11,7 +11,7 @@ that need a home machine. Nothing was deployed and no account was created.
 > built, though steps 2–4 and 6 of its plan were. The project took the "Rooms
 > hosted in a player's browser" option from
 > [Other free options](#other-free-options-brief) instead: see
-> [browser-hosted-rooms.md](browser-hosted-rooms.md) for the design,
+> [browser-hosted-rooms.md](../design/browser-hosted-rooms.md) for the design,
 > `src/platform/browser/net_webrtc.js` and
 > `src/platform/browser/net_rtclobby.js` for the client, and
 > `server/lobby_rtc.ts` (used by the Deno lobby) and `cloudflare/lobby/` (the
@@ -291,7 +291,7 @@ The lobby on its own, idle, uses about 35 MB RSS [measured].
   which Cloudflare places near the request and its cached images. No region can
   be chosen. Measure it after the spike; don't assume UK-local [unverified].
 - **Transport cost:** TCP head-of-line blocking on a lossy link; see
-  [cloudflare-multiplayer.md](archive/cloudflare-multiplayer.md#the-websocket-driver-used-by-options-1-3-and-3b).
+  [cloudflare-multiplayer.md](cloudflare-multiplayer.md#the-websocket-driver-used-by-options-1-3-and-3b).
 
 ### C. A small always-on VM or Fly.io machine (fallback)
 
@@ -318,7 +318,7 @@ The lobby on its own, idle, uses about 35 MB RSS [measured].
     ([Oracle](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm)),
     which a mostly idle game server would be.
 - **Setup:** as option 5 of
-  [cloudflare-multiplayer.md](archive/cloudflare-multiplayer.md#5-hybrid-cloudflare-for-the-web-game-servers-elsewhere),
+  [cloudflare-multiplayer.md](cloudflare-multiplayer.md#5-hybrid-cloudflare-for-the-web-game-servers-elsewhere),
   with the VM in place of the Mac: open UDP 4433–4443 and the WebSocket TCP
   port, a DNS-only `mp` record, a Let's Encrypt certificate by DNS-01,
   `deno task lobby` under systemd. A second, proxied hostname can carry the
@@ -417,7 +417,7 @@ in rooms, once listed here, is done; see "Level changes" above.)
 7. **Static site:** keep serving the client as today, or move it to Workers
    static assets. Either way, deploy from an allowlist, never the working tree
    (see the pak warning in
-   [cloudflare-multiplayer.md](archive/cloudflare-multiplayer.md#5-hybrid-cloudflare-for-the-web-game-servers-elsewhere)).
+   [cloudflare-multiplayer.md](cloudflare-multiplayer.md#5-hybrid-cloudflare-for-the-web-game-servers-elsewhere)).
 8. **Docs:** a deploy section in `server/README.md` (wrangler commands, secrets,
    the allowlist), and the new commands in AGENTS.md.
 

@@ -108,7 +108,7 @@ big gaps are about trust, not transport:
    `requestAnimationFrame` and nothing holds a wake lock.
 3. "A permanent set of servers on Cloudflare" does not exist yet. The deployed
    lobby is signalling only; game traffic is peer to peer. Dedicated rooms need
-   Containers or a VM (designed in `docs/always-on-hosting.md`, not built).
+   Containers or a VM (designed in `docs/archive/always-on-hosting.md`, not built).
 4. URL config: only a handful of hand-validated params exist. An allowlist
    design is in the last section.
 
@@ -124,7 +124,7 @@ aren't saved; see the status above for its limits.
 
 - Evidence: `renderer.setAnimationLoop` drives `Host_Frame` (`main.js`, end of
   `main()`), so hidden tabs stop the game. `grep wakeLock` over `src/` and
-  `main.js` finds nothing. `docs/browser-hosted-rooms.md` records "Background
+  `main.js` finds nothing. `docs/design/browser-hosted-rooms.md` records "Background
   tabs there stop the game loop" and spike test 3 (hidden-page timers) never ran
   on a real device. iOS suspends a backgrounded page within seconds.
 - Impact: "start a match on my phone and my friend joins" works only while the
@@ -155,7 +155,7 @@ aren't saved; see the status above for its limits.
   refused (`cloudflare/lobby/src/lobby_core.js`, "can't start rooms").
 - Missing: any always-on game room. The Deno `lobby_server.ts` +
   `game_server.ts` path needs a machine.
-- Options (prices from `docs/always-on-hosting.md`, not re-checked online:
+- Options (prices from `docs/archive/always-on-hosting.md`, not re-checked online:
   **[unverified, prices change]**):
 
 | Option                              | Fit                                     | Cost/limits                                                  |
@@ -286,14 +286,14 @@ status above for its limits.
 - Datagram size: RTC unreliable messages are capped at 1200 bytes
   (`src/platform/browser/net_webrtc.js:113`), under the usual path MTU; SCTP max
   message size was 262144 in Chromium. The 281-of-300 loss at 4000 bytes in a
-  burst is unexplained (`docs/browser-hosted-rooms.md`); the cap avoids it.
+  burst is unexplained (`docs/design/browser-hosted-rooms.md`); the cap avoids it.
 - Loss and jitter: unreliable channels use `ordered:false, maxRetransmits:0`;
   the driver drops stale or reordered packets (`_RTC_ParseSequenced`-style check
   near `src/platform/browser/net_webrtc.js:1184`). The entity protocol is delta
   against acked baselines (QW style), so loss costs bandwidth, not correctness.
   I did not inject loss or latency, so jitter buffering, correction snapping and
   the 20 Hz snapshots versus 72 Hz physics question
-  (`docs/browser-hosted-rooms.md`, Not verified) remain **[unverified]**. A
+  (`docs/design/browser-hosted-rooms.md`, Not verified) remain **[unverified]**. A
   netem-style test (Chrome DevTools throttling plus `room_bench` with a lossy
   proxy) is the first thing to do before claiming "real network" quality.
 - Reconnect: `cl_reconnect.js` retries only WebTransport and WebSocket addresses

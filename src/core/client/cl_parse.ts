@@ -2231,7 +2231,7 @@ function CL_Parse_svc_version(_cmd: number) {
 
 /**
  * svc_version under PROTOCOL_ICARO revision 1 and up
- * (docs/protocol-design.md, "Versioning rules", rule 10): it must name 1015,
+ * (docs/design/protocol-design.md, "Versioning rules", rule 10): it must name 1015,
  * and changes neither the revision nor the game profile.
  */
 function CL_Parse_svc_version_icaro(_cmd: number) {
@@ -2754,7 +2754,7 @@ function CL_SetCoordModesIcaro(_flags: number) {
   msg_state.msg_anglemode = MSG_ANGLE_8;
 }
 
-// A protocol reader (docs/protocol-design.md, "Client dispatch"): the
+// A protocol reader (docs/design/protocol-design.md, "Client dispatch"): the
 // protocol number, the function that sets the coordinate and angle modes
 // from the protocol flags, and the handler table. Not in C, where one switch
 // in CL_ParseServerMessage tests cl.protocol inside the shared parsers.
@@ -2850,7 +2850,7 @@ const cl_reader_icaro_rev0: cl_reader_t = {
  * PROTOCOL_ICARO revision 1, the one the server sends: Icaro's svcs in the
  * engine layer (96 to 127, protocol.ts), with the svc_icaro_ext escape. The
  * server never sends fast updates, so 128 to 255 are illegible
- * (docs/protocol-design.md, "Two layers").
+ * (docs/design/protocol-design.md, "Two layers").
  */
 const cl_reader_icaro: cl_reader_t = {
   protocol: PROTOCOL_ICARO,

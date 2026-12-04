@@ -137,7 +137,7 @@ export function R_TimeRefresh_f(): void {
   for (let i = 0; i < 128; i++) {
     r_refdef.viewangles[1] = i / 128.0 * 360.0;
     // R_SetupFrame no longer sets r_origin and the view leaf; R_BeginView
-    // does (docs/engine-interfaces.md 2.3). The V_SetContentsColor and
+    // does (docs/design/engine-interfaces.md 2.3). The V_SetContentsColor and
     // V_CalcBlend calls stay out: their inputs don't change in the loop (4.5).
     R_BeginView(r_refdef.vieworg);
     R_RenderView();

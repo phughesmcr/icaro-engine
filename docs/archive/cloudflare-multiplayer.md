@@ -14,7 +14,7 @@ Cloudflare fact is tagged with how it was checked:
   it.
 
 > **Status (`dev` `c0ea1d7`):** rooms hosted in a player's browser have since
-> been built (see [browser-hosted-rooms.md](../browser-hosted-rooms.md)): a
+> been built (see [browser-hosted-rooms.md](../design/browser-hosted-rooms.md)): a
 > WebRTC driver (`src/platform/browser/net_webrtc.js`, with
 > `src/platform/browser/net_rtclobby.js` for signalling), hosting and joining
 > from the menus, and a signalling lobby in Deno (`server/lobby_rtc.js`) and as
@@ -51,7 +51,7 @@ Cloudflare. The game has two transports, and each has a route:
 
 > **Superseded for always-on hosting.** The recommendation below needs the home
 > Mac on and connected. For hosting that doesn't, see
-> [always-on-hosting.md](../always-on-hosting.md): rooms in Cloudflare
+> [always-on-hosting.md](always-on-hosting.md): rooms in Cloudflare
 > Containers with a Worker lobby, or a small VM. It also measures a room's
 > memory, CPU and bandwidth, which settles several items in "Not verified"
 > below. Neither was built as a hosting setup; the project built browser-hosted
@@ -123,7 +123,7 @@ and the Realtime SFU are poor fits; see below.
     (head-of-line blocking).
   - Bandwidth is small: 1.3–7 KB/s down and 2.2 KB/s up per player, up to about
     116 KB/s for a 16-player room (measured; see
-    [always-on-hosting.md](../always-on-hosting.md#measurements)).
+    [always-on-hosting.md](always-on-hosting.md#measurements)).
 - **Engine structure:** `src/core/net_main.js` keeps the NetQuake driver table
   (`net_drivers`: loopback, WebTransport, WebSocket and, where the browser has
   `RTCPeerConnection`, WebRTC), as in C (`net_dgrm`/`net_loop`). The WebRTC
@@ -477,7 +477,7 @@ would still need the lobby reworked (see 3b and 5b).
    - Test on desktop, then from a phone on mobile data (outside the LAN).
    - Then test from a device on the home LAN, to check hairpin NAT.
 3. **Move to Containers** to get the game off the Mac: the plan is in
-   [always-on-hosting.md](../always-on-hosting.md). (Not done: browser-hosted
+   [always-on-hosting.md](always-on-hosting.md). (Not done: browser-hosted
    rooms were built instead.)
 
 ## Not verified
@@ -485,7 +485,7 @@ would still need the lobby reworked (see 3b and 5b).
 - Whether Tunnel _public hostnames_ carry WebSockets. The Tunnel FAQ says Tunnel
   supports them, but doesn't name public hostnames.
 - Whether the Containers proxy bills each WebSocket message as a DO request
-  (still open; see [always-on-hosting.md](../always-on-hosting.md)).
+  (still open; see [always-on-hosting.md](always-on-hosting.md)).
 - QUIC passthrough on Spectrum UDP, and Spectrum pricing.
 - Whether the Free plan's 10 ms CPU limit applies to Durable Objects (still not
   documented).

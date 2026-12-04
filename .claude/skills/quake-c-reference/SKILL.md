@@ -20,7 +20,7 @@ the one for the code you touch; Icaro's own features have none.
 [iw]: https://github.com/andrei-drexler/ironwail
 [qss]: https://github.com/Shpoike/Quakespasm
 
-Further fallbacks are FTEQW and DarkPlaces. `docs/port-review.md` was written
+Further fallbacks are FTEQW and DarkPlaces. `docs/archive/port-review.md` was written
 against id's commit `bf4ac42`.
 
 - id's `WinQuake/` holds WinQuake (software) and GLQuake (`gl_*.c`). It is the

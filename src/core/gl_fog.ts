@@ -4,9 +4,9 @@
 // Deliberate deviation: WinQuake and GLQuake have no fog. The 2021 rerelease
 // maps set it with the worldspawn "fog" key and (mg1, mg3, dopa) with
 // stuffcmd( "fog ..." ) from QuakeC, so this follows FitzQuake/Ironwail.
-// See docs/port-review.md section 7.
+// See docs/archive/port-review.md section 7.
 //
-// This module is the client-side fog state (docs/engine-interfaces.md 2.6,
+// This module is the client-side fog state (docs/design/engine-interfaces.md 2.6,
 // decision 3) and does not import three: Fog_FillFrame resolves this frame's
 // density, colour and sky fog into cl_fog, the RenderFrame's fog, and the
 // renderer applies it (gl_rmain.ts R_SetupFog). Fog_Init binds the client's
@@ -372,7 +372,7 @@ export function Fog_GetDensity() {
 }
 
 /**
- * The RenderFrame's fog (docs/engine-interfaces.md 2.6). One object for the
+ * The RenderFrame's fog (docs/design/engine-interfaces.md 2.6). One object for the
  * client's lifetime: `color` is Fog_GetColor's own array, so the renderer's
  * fog uniforms change values, never identity (#346).
  */
