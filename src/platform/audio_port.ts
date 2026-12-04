@@ -2,7 +2,8 @@
 // Target-neutral CD/BGM music port (docs/archive/architecture-plan-2026-11.md
 // step 11, P3). Core sound/cmd/cvar/pak/umx hooks register into audio_port;
 // browser cd_audio.ts registers its playback driver here so cl_parse.ts and
-// other game/core code never import browser cd_audio.ts directly.
+// other game/core code never import browser cd_audio.ts directly. in_web.ts
+// reads the sound levels for gamepad rumble here too.
 
 import { Sys_Printf } from "./sys.ts";
 import type { CvarDesc } from "./vid_state.ts";
