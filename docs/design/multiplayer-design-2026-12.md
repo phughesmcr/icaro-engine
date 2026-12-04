@@ -150,7 +150,8 @@ Follow-ups left in merged PRs: prefix matching in `SV_ClientCommandAllowed`
   listens on the network; the dev server stays on stdio. Its security rules 2, 4
   and 5 constrain the harness: nothing the game or `game_server.ts` reaches
   imports `src/app/dev/`, writes need the process's own server with loopback
-  clients only, and nothing listens on the network except Vite on `127.0.0.1`.
+  clients only, and nothing listens on the network except Vite and the
+  harness's own room, both on `127.0.0.1`.
 - `../archive/always-on-hosting.md` (measured with `tools/room/room_bench.js`): about
   200 MB of memory for 4 players and 350 to 425 MB for 16; 1.3 to 7.3 KB/s down
   per player; a browser host with 7 joiners uploads 30 to 180 KB/s at 20 Hz.

@@ -1,0 +1,295 @@
+// Web-only developer tool, no Quake equivalent: one headless client of the
+// netplay harness (Phase 9 step 9.4, tools/netplay/README.md), in a process of
+// its own. Its one argument is a netplay_client_config_t as JSON. It reports
+// on stdout as "@netplay {json}" lines, is told "go" and "quit" on stdin, and
+// exits if stdin closes first, so it can't outlive a killed harness.
+
+import {
+  headless_connect,
+  headless_init,
+  headless_run,
+} from "../../server/headless_host.ts";
+import { read } from "../../src/app/dev/netplay.ts";
+import { Cbuf_AddText } from "../../src/core/cmd.ts";
+import { cl, cls } from "../../src/core/client/client.ts";
+import { ca_connected } from "../../src/core/client_host.ts";
+import { net_counts } from "../../src/core/net.ts";
+import { STAT_HEALTH } from "../../src/core/engine_defs.ts";
+
+/** The line prefix of a report: the engine's console shares the pipes */
+export const NETPLAY_PREFIX = "@netplay ";
+
+export interface netplay_profile_t {
+  /** ms added each way (net_fakelag): the round trip gains twice this */
+  lag?: number;
+  /** A further 0 to this many ms per message (net_fakejitter) */
+  jitter?: number;
+  /** Percent of unreliable messages lost each way (net_fakeloss) */
+  loss?: number;
+}
+
+export interface netplay_move_command_t {
+  /** Seconds from the start of the measured window */
+  at: number;
+  /** A console command, e.g. "+forward" or "impulse 10" */
+  cmd: string;
+}
+
+export interface netplay_client_config_t {
+  url: string;
+  pak?: string;
+  name: string;
+  profile: Required<netplay_profile_t>;
+  seed: number;
+  join: netplay_move_command_t[];
+  moves: netplay_move_command_t[];
+  seconds: number;
+  settle: number;
+}
+
+export interface netplay_summary_t {
+  count: number;
+  mean: number;
+  p50: number;
+  p95: number;
+  max: number;
+  /** Records overwritten before they were read */
+  dropped: number;
+}
+
+export interface netplay_client_result_t {
+  name: string;
+  profile: Required<netplay_profile_t>;
+  seed: number;
+  /** The measured window's length, wall clock */
+  seconds: number;
+  /** Distance between predicted and server origin per acknowledged move */
+  predictionError: netplay_summary_t;
+  /** How far another player moved between the snapshots that held them */
+  remoteSteps: netplay_summary_t & { maxGap: number };
+  /** The path through the server origins of the acknowledged moves */
+  travelled: number;
+  /** Health at the window's end: a dead player's moves aren't measured */
+  health: number;
+  /** WebSocket payload bytes at the socket */
+  bytes: { up: number; down: number };
+  /** Unreliable messages and what net_fakeloss took of them; loss in % */
+  loss: {
+    sent: number;
+    sentDropped: number;
+    up: number;
+    received: number;
+    receivedDropped: number;
+    down: number;
+  };
+}
+
+const socket_bytes = { up: 0, down: 0 };
+
+const byteLength = (data: unknown) =>
+  typeof data === "string" ? data.length : (data as ArrayBuffer).byteLength;
+
+/** Counts what the client's driver puts on and takes off its sockets */
+function countSocketBytes() {
+  globalThis.WebSocket = class extends WebSocket {
+    constructor(url: string | URL, protocols?: string | string[]) {
+      super(url, protocols);
+      this.addEventListener("message", (event) => {
+        socket_bytes.down += byteLength(event.data);
+      });
+    }
+
+    override send(data: Parameters<WebSocket["send"]>[0]) {
+      socket_bytes.up += byteLength(data);
+      super.send(data);
+    }
+  };
+}
+
+function summary(values: number[], dropped: number): netplay_summary_t {
+  const sorted = values.slice().sort((a, b) => a - b);
+  const rank = (q: number) =>
+    sorted.length > 0 ? sorted[Math.ceil(q * sorted.length) - 1] : 0;
+  const sum = sorted.reduce((a, b) => a + b, 0);
+  return {
+    count: sorted.length,
+    mean: sorted.length > 0 ? sum / sorted.length : 0,
+    p50: rank(0.5),
+    p95: rank(0.95),
+    max: rank(1),
+    dropped,
+  };
+}
+
+/**
+ * Runs the client on the wall clock for seconds, giving each command at its
+ * time; each() runs before every frame.
+ */
+async function play(
+  commands: netplay_move_command_t[],
+  seconds: number,
+  each: (time: number) => void = () => {},
+) {
+  const moves = commands.slice().sort((a, b) => a.at - b.at);
+  const start = performance.now();
+  let next = 0;
+  await headless_run(seconds, () => {
+    const time = (performance.now() - start) / 1000;
+    while (next < moves.length && moves[next].at <= time) {
+      Cbuf_AddText(moves[next++].cmd + "\n");
+    }
+    each(time);
+    return false;
+  });
+}
+
+async function measure(
+  config: netplay_client_config_t,
+): Promise<netplay_client_result_t> {
+  const errors: number[] = [];
+  const steps: number[] = [];
+  const dropped = { errors: 0, moves: 0 };
+  let max_gap = 0;
+  let travelled = 0;
+  let last_origin: number[] | null = null;
+  let cursor = read().next;
+
+  const collect = () => {
+    const records = read(cursor);
+    cursor = records.next;
+    dropped.errors += records.dropped.errors;
+    dropped.moves += records.dropped.moves;
+    for (const record of records.errors) {
+      errors.push(record.error);
+      if (last_origin !== null) {
+        travelled += Math.hypot(
+          record.server[0] - last_origin[0],
+          record.server[1] - last_origin[1],
+          record.server[2] - last_origin[2],
+        );
+      }
+      last_origin = record.server;
+    }
+    for (const record of records.moves) {
+      steps.push(record.distance);
+      max_gap = Math.max(max_gap, record.gap);
+    }
+  };
+
+  const counts = { ...net_counts };
+  const bytes = { ...socket_bytes };
+  const start = performance.now();
+  let next_collect = 1;
+  await play(config.moves, config.seconds, (time) => {
+    if (time >= next_collect) {
+      collect();
+      next_collect++;
+    }
+  });
+  const seconds = (performance.now() - start) / 1000;
+  collect();
+  if (cls.state !== ca_connected) {
+    throw new Error("lost the connection during the measured window");
+  }
+
+  const sent = net_counts.unreliableMessagesSent -
+    counts.unreliableMessagesSent;
+  const sentDropped = net_counts.fakeDroppedSent - counts.fakeDroppedSent;
+  const received = net_counts.unreliableMessagesReceived -
+    counts.unreliableMessagesReceived;
+  const receivedDropped = net_counts.fakeDroppedReceived -
+    counts.fakeDroppedReceived;
+  const percent = (part: number, whole: number) =>
+    whole > 0 ? 100 * part / whole : 0;
+
+  return {
+    name: config.name,
+    profile: config.profile,
+    seed: config.seed,
+    seconds,
+    predictionError: summary(errors, dropped.errors),
+    remoteSteps: { ...summary(steps, dropped.moves), maxGap: max_gap },
+    travelled,
+    health: cl.stats[STAT_HEALTH],
+    bytes: {
+      up: socket_bytes.up - bytes.up,
+      down: socket_bytes.down - bytes.down,
+    },
+    loss: {
+      sent,
+      sentDropped,
+      up: percent(sentDropped, sent),
+      received,
+      receivedDropped,
+      down: percent(receivedDropped, received + receivedDropped),
+    },
+  };
+}
+
+const orders = { go: false, quit: false };
+
+async function readOrders() {
+  const lines = Deno.stdin.readable.pipeThrough(new TextDecoderStream());
+  for await (const text of lines) {
+    if (text.includes("go")) orders.go = true;
+    if (text.includes("quit")) orders.quit = true;
+  }
+  if (orders.quit === false) Deno.exit(1); // the harness has gone
+}
+
+const encoder = new TextEncoder();
+
+function report(message: Record<string, unknown>) {
+  const line = encoder.encode(NETPLAY_PREFIX + JSON.stringify(message) + "\n");
+  for (let at = 0; at < line.length;) {
+    at += Deno.stdout.writeSync(line.subarray(at));
+  }
+}
+
+async function main() {
+  const config: netplay_client_config_t = JSON.parse(Deno.args[0]);
+  console.log = console.error; // the engine's console: stdout is for reports
+  readOrders();
+  countSocketBytes();
+  await headless_init({
+    pak: config.pak,
+    pak_sequence: true,
+    websocket: true,
+  });
+
+  // Before connect: the seed restarts per connection, and signon is delayed too
+  const { lag, jitter, loss } = config.profile;
+  Cbuf_AddText(
+    'name "' + config.name + '"\n' +
+      "net_fakeseed " + config.seed + "\n" +
+      "net_fakelag " + lag + "\n" +
+      "net_fakejitter " + jitter + "\n" +
+      "net_fakeloss " + loss + "\n",
+  );
+  await headless_connect(config.url);
+  // The next client joins after this: get out of its way
+  if (config.join.length > 0) {
+    await play(config.join, Math.max(...config.join.map((m) => m.at)) + 0.2);
+  }
+  report({ type: "ready" });
+
+  // Stay connected while the others sign on
+  if (await headless_run(600, () => orders.go) === false) {
+    throw new Error("no go from the harness");
+  }
+  await headless_run(config.settle);
+  report({ type: "result", result: await measure(config) });
+
+  // Stay in the game until every client has measured: it sees the others
+  await headless_run(60, () => orders.quit);
+  Cbuf_AddText("disconnect\n");
+  await headless_run((lag + jitter) / 1000 + 0.2); // let it get there
+  Deno.exit(0);
+}
+
+if (import.meta.main) {
+  main().catch((error) => {
+    report({ type: "error", message: String(error?.stack ?? error) });
+    Deno.exit(1);
+  });
+}
