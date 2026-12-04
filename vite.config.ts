@@ -441,9 +441,6 @@ export default defineConfig({
   // read as the map.
   appType: "mpa",
   publicDir: false,
-  server: {
-    fs: { allow: [rootDir] },
-  },
   plugins: [
     icaroHtmlPlugin(),
     icaroHtmlRestorePlugin(),
@@ -514,6 +511,11 @@ export default defineConfig({
     // Vite's CSS minifier names no ES year after 2025 and would take
     // build.target; "esnext" keeps the CSS as written.
     cssTarget: "esnext",
+    // Native modulepreload at build.target. Skips the entry polyfill;
+    // the dynamic-import helper checks support at runtime instead.
+    modulePreload: { polyfill: false },
+    // Gzip of the three and engine chunks dominates the build.
+    reportCompressedSize: false,
     chunkSizeWarningLimit: 2000,
     rolldownOptions: {
       output: {
@@ -531,5 +533,13 @@ export default defineConfig({
   server: {
     host: "127.0.0.1",
     port: 5173,
+    // Setting allow disables the workspace search. deno.json's workspace
+    // field would allow this repo from root web/; name it here.
+    fs: { allow: [rootDir] },
+    // Relative to root (web/). The intro entry only: engine_start is the
+    // rest of the graph.
+    warmup: {
+      clientFiles: ["../src/app/main.ts"],
+    },
   },
 });
