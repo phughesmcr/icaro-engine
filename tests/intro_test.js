@@ -13,9 +13,11 @@ import {
   Intro_LocalLibreQuake,
   Intro_LocalPaks,
   INTRO_PLAYED_KEY,
+  Intro_RoomCode,
   Intro_SaveData,
   Intro_Want,
 } from "../src/platform/browser/intro.ts";
+import { RTCLOBBY_ROOM_CODE } from "../src/platform/browser/net_rtclobby.ts";
 import { LQ_Error, LQ_RELEASES } from "../src/platform/browser/librequake.ts";
 import {
   UD_CHOICE_KEY,
@@ -41,6 +43,7 @@ class FakeElement {
     this.disabled = false;
     this.id = "";
     this.className = "";
+    this.value = "";
     this.attributes = new Map();
   }
   appendChild(child) {
@@ -99,6 +102,8 @@ function fakeDocument() {
     [...doc.body.walk()].filter((el) =>
       el.tagName === "BUTTON" && el.hidden === false
     );
+  doc.field = (className) =>
+    [...doc.body.walk()].find((el) => el.className === className);
   doc.button = (pattern) => {
     const b = doc.buttons().find((el) => pattern.test(el.textContent));
     if (b === undefined) {
@@ -592,6 +597,108 @@ Deno.test("Intro_Gate: focus moves to Pause during a download and back after", a
   await settle();
   assert(env.document.focused === download, "back on the download button");
   assert(env.document.button(/^Play$/).disabled === false, "Play again");
+});
+
+Deno.test("Intro_RoomCode takes the lobby's two shapes of code and nothing else", () => {
+  assert(Intro_RoomCode(" abc123 ") === "ABC123", "a lobby room, upper-cased");
+  assert(Intro_RoomCode("k7q2xmab") === "K7Q2XMAB", "a browser-hosted room");
+  assert(RTCLOBBY_ROOM_CODE.test("K7Q2XMAB"), "as the WebRTC driver reads it");
+  for (
+    const bad of [
+      null,
+      "",
+      "ABC12",
+      "ABC1234",
+      "ABCDEFG0", // 0 isn't in a browser-hosted room's alphabet
+      "ABC-12",
+      'ABC123";quit',
+      "https://example.com/?room=ABC123",
+    ]
+  ) {
+    assert(Intro_RoomCode(bad) === null, "refused: " + bad);
+  }
+});
+
+// The Multiplayer card's field, and Enter in it
+const codeField = (env) => env.document.field("intro-code");
+const enter = (field) =>
+  field.listeners.get("keydown")({ key: "Enter", preventDefault: () => {} });
+
+Deno.test("Intro_Gate: a room code joins through ?room=, by button or Enter", async () => {
+  for (const press of ["button", "enter"]) {
+    const env = fakeEnv({ store: fakeStore(INSTALLED) });
+    const fetched = await withFetchRecorder(async () => {
+      await open("", env);
+      codeField(env).value = " abc123";
+      if (press === "enter") enter(codeField(env));
+      else env.document.button(/^Join room$/).click();
+    });
+    assert(fetched.length === 0, "fetched " + fetched.join());
+    assert(env.navigated.join() === "?room=ABC123", env.navigated.join());
+    assert(env.local.get(INTRO_PLAYED_KEY) === "1", "played");
+    assert(!env.local.has(UD_CHOICE_KEY), "a room isn't remembered");
+  }
+});
+
+Deno.test("Intro_Gate: joining without LibreQuake doesn't count as having played", async () => {
+  const env = fakeEnv();
+  await open("", env);
+  assert(/offers the download first/.test(env.document.text()), "says so");
+  codeField(env).value = "ABC123";
+  env.document.button(/^Join room$/).click();
+  assert(env.navigated.join() === "?room=ABC123", env.navigated.join());
+  assert(!env.local.has(INTRO_PLAYED_KEY), "not played");
+  assert(env.installs.length === 0, "no download from this page");
+});
+
+Deno.test("Intro_Gate: a bad room code stays on the page and says why", async () => {
+  const env = fakeEnv();
+  await open("", env);
+  codeField(env).value = "nope";
+  env.document.button(/^Join room$/).click();
+  assert(env.navigated.length === 0, "not joined");
+  assert(/6 or 8 letters/.test(env.document.text()), "why");
+  assert(env.document.focused === codeField(env), "back in the field");
+  assert(!env.local.has(INTRO_PLAYED_KEY), "not played");
+});
+
+Deno.test("Intro_Gate: a room can't be joined during a download", async () => {
+  let fail;
+  const env = fakeEnv({
+    install: () => new Promise((_resolve, reject) => fail = reject),
+  });
+  await open("", env);
+  const done = env.document.button(/^Download LibreQuake/).click();
+  codeField(env).value = "ABC123";
+  assert(codeField(env).disabled, "the field waits");
+  assert(env.document.button(/^Join room$/).disabled, "and Join");
+  enter(codeField(env));
+  assert(env.navigated.length === 0, "not joined");
+  fail(new DOMException("paused", "AbortError"));
+  await done;
+  await settle();
+  assert(codeField(env).disabled === false, "free again");
+});
+
+Deno.test("Intro_Gate: a room link on a first visit shows its code and downloads on a press", async () => {
+  const env = fakeEnv();
+  const gate = await open("?room=abc123", env);
+  assert(
+    headings(env).join("|") === "LibreQuake|Multiplayer",
+    headings(env).join("|"),
+  );
+  assert(/Room code: ABC123\./.test(env.document.text()), "the code");
+  assert(codeField(env) === undefined, "no other room is asked for");
+  assert(env.installs.length === 0, "nothing before a press");
+  env.document.button(/^Download LibreQuake/).click();
+  assert(await gate.done === "librequake", "LibreQuake");
+});
+
+Deno.test("Intro_Gate: a room link with a bad code shows no code", async () => {
+  const env = fakeEnv();
+  await open("?room=%3Cb%3Ehello", env);
+  assert(headings(env).join("|") === "LibreQuake", headings(env).join("|"));
+  assert(!env.document.text().includes("hello"), "not echoed");
 });
 
 Deno.test("Intro_Describe names what a link starts", () => {

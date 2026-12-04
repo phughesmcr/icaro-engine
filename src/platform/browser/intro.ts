@@ -9,7 +9,9 @@
 // Icaro's own base (docs/base-content.md); beside it are LibreQuake,
 // downloaded on first use (librequake.ts), and "Your Quake data": the player's
 // own paks and mods, added with a file picker or dropped on the page, and a
-// list of the games what is stored can start (userdata.ts). The site serves no
+// list of the games what is stored can start (userdata.ts). The Multiplayer
+// card joins a room by its code, through ?room=, and shows the code of a room
+// link; hosting and browsing rooms stay in the game's menus. The site serves no
 // id pak, so id's data is never started without the player's pak0.pak. The one exception is a local development host
 // (Intro_IsDevHost), where the page asks with HEAD whether static/ serves
 // id1's paks, so a developer's own copies start without being added, and
@@ -213,6 +215,23 @@ export async function Intro_LocalLibreQuake(
   return await Intro_Served(UD_LQ_PREFIX + "pak0.pak", doFetch);
 }
 
+// A room's code as the lobby gives it: 6 characters for its own rooms
+// (server/lobby_server.js ROOM_ID_PATTERN), 8 for a room hosted in a browser
+// (net_rtclobby.ts RTCLOBBY_ROOM_CODE). Written here so that the entry chunk
+// carries no net code.
+const INTRO_ROOM_CODE = /^(?:[A-Z0-9]{6}|[A-HJ-NP-Z2-9]{8})$/;
+
+const INTRO_ROOM_CODE_RULE = "A room code is 6 or 8 letters and digits.";
+
+/**
+ * The room code in raw (typed, or a link's ?room=), upper-cased as the lobby
+ * writes it, or null when it can't be one.
+ */
+export function Intro_RoomCode(raw: string | null): string | null {
+  const code = (raw ?? "").trim().toUpperCase();
+  return INTRO_ROOM_CODE.test(code) ? code : null;
+}
+
 const INTRO_GAME_LABELS: Readonly<Record<string, string>> = {
   hipnotic: "Scourge of Armagon",
   rogue: "Dissolution of Eternity",
@@ -330,6 +349,7 @@ const INTRO_STYLE = `
 #intro input[type="text"] { display: block; padding: 0 8px; color: #fff;
   background: #222; border: 1px solid #a76; border-radius: 6px; }
 #intro h3 { font-size: 1rem; margin: 12px 0 4px; }
+#intro input.intro-code { text-transform: uppercase; width: 12em; }
 #intro .intro-bar { height: 4px; background: #333; margin: 12px 0 4px; }
 #intro .intro-bar div { height: 100%; width: 0%; background: #fc8; }
 #intro .intro-status { min-height: 1.45em; white-space: pre-wrap; }
@@ -909,12 +929,62 @@ function Intro_Show(
       button(card("Your Quake data"), quake, () => finish(null));
     }
 
+    // Multiplayer: a code to join by, or the room a link names
+    const room = Intro_RoomCode(params.get("room"));
     if (link === false) {
+      const section = card("Multiplayer");
       Intro_El(
         doc,
         "p",
-        "Join a room from a shared link, or from the game's Join menu. Lobby " +
-          "rooms use LibreQuake.",
+        "Join a room by its code, or host and browse rooms from the game's " +
+          "Multiplayer menu. Lobby rooms use LibreQuake" +
+          (installed ?
+            "." :
+            ", which isn't here yet: joining offers the download first."),
+        section,
+      );
+      const label = Intro_El(doc, "label", "Room code ", section);
+      const input = Intro_El(doc, "input", null, label);
+      input.type = "text";
+      input.className = "intro-code";
+      input.maxLength = 12;
+      input.autocomplete = "off";
+      input.spellcheck = false;
+      input.setAttribute("autocapitalize", "characters");
+      input.setAttribute("enterkeyhint", "go");
+      fields.push(input);
+      let status: HTMLParagraphElement | null = null;
+      // like a library game, the room is named in the address, which main.js
+      // read before the launcher, so the page loads again
+      const join = () => {
+        if (working) return;
+        const code = Intro_RoomCode(input.value);
+        if (code === null) {
+          if (status !== null) status.textContent = INTRO_ROOM_CODE_RULE;
+          input.focus?.();
+          return;
+        }
+        started = true;
+        // without LibreQuake the next page asks for it, and a person who
+        // stops there hasn't played: their next visit still starts on Icaro
+        if (installed) env.set(INTRO_PLAYED_KEY, "1");
+        env.navigate("?room=" + code);
+      };
+      input.addEventListener("keydown", (e) => {
+        if (e.key !== "Enter" || e.isComposing) return;
+        e.preventDefault();
+        join();
+      });
+      button(section, "Join room", join);
+      status = Intro_El(doc, "p", null, section);
+      status.className = "intro-status";
+      status.setAttribute("aria-live", "polite");
+    } else if (room !== null) {
+      Intro_El(
+        doc,
+        "p",
+        "Room code: " + room + ". The game joins it as soon as you start it " +
+          "from this page.",
         card("Multiplayer"),
       );
     }
