@@ -1,17 +1,12 @@
 // r_dynamic is archived, as in QuakeSpasm. Its own file: it registers the
 // cvar, which can happen only once per module instance.
 
+import { assertEqual } from "./assert.js";
 const { r_dynamic } = await import("../src/render/glquake.ts");
 const { Cvar_RegisterVariable, Cvar_WriteVariables } = await import(
   "../src/core/cvar.ts"
 );
 const { Cmd_ExecuteString, src_command } = await import("../src/core/cmd.ts");
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 Deno.test("r_dynamic defaults to 1 and keeps a saved 0", () => {
   assertEqual(r_dynamic.string, "1", "default string");

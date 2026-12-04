@@ -4,6 +4,7 @@
 // seeded game replayed from an action log ends in the same state
 // (Agent_StateHash), even against the process's first game.
 
+import { assert } from "./assert.js";
 import { Sys_FloatTime, Sys_Random } from "../src/platform/sys.ts";
 import {
   mcp_connect,
@@ -12,12 +13,6 @@ import {
   MODERN_VERSION,
 } from "./agent_mcp_client.js";
 import { GD_MAPS } from "../server/game_data.js";
-
-function assert(cond, message) {
-  if (cond !== true) {
-    throw new Error(message);
-  }
-}
 
 const TOOL_NAMES = [
   "start",

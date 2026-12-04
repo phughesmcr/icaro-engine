@@ -3,6 +3,7 @@
 // isn't the player's own (docs/csqc-design-2026-12.md). The programs are built
 // by synthetic_progs.js; the engine runs headless.
 
+import { assert, assertEqual } from "./assert.js";
 import { headless_init, headless_map } from "../server/headless_host.js";
 import { GD_BASE_MAPS } from "../server/game_data.js";
 import { TD_WithBasePak } from "./test_data.js";
@@ -62,16 +63,6 @@ import {
 } from "../src/games/quake/gl_screen_hud.ts";
 import { sbar_state } from "../src/games/quake/sbar_state.ts";
 import { STAT_HEALTH } from "../src/games/quake/quakedef.ts";
-
-function assert(cond, message) {
-  if (cond !== true) throw new Error(message);
-}
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 // Host_Init runs once per process; the tests share this host and run in order
 await TD_WithBasePak((pak) => headless_init({ pak }));

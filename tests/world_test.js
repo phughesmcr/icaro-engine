@@ -1,3 +1,4 @@
+import { assertNear } from "./assert.js";
 import {
   CONTENTS_EMPTY,
   CONTENTS_SOLID,
@@ -10,14 +11,6 @@ import {
   SV_RecursiveHullCheck,
   trace_t,
 } from "../src/core/server/world.ts";
-
-function assertNear(actual, expected, epsilon, message) {
-  if (
-    Number.isFinite(actual) !== true || Math.abs(actual - expected) > epsilon
-  ) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 Deno.test("SV_RecursiveHullCheck supports hulls deeper than the scratch pool", () => {
   const nodeCount = 64;

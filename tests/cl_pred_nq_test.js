@@ -5,6 +5,7 @@
 // NetQuake-physics mode over the same synthetic map, frame by frame, and
 // require the same origin and velocity.
 
+import { assertNear } from "./assert.js";
 import { CONTENTS_EMPTY, CONTENTS_SOLID } from "../src/core/bspfile.ts";
 import {
   MSG_BeginReading,
@@ -39,14 +40,6 @@ import {
 import { CL_QuantizeAngle } from "../src/core/client/cl_input.ts";
 import { host_state, host_timing } from "../src/core/host_state.ts";
 import { msg_state } from "../src/core/msg_state.ts";
-
-function assertNear(actual, expected, epsilon, message) {
-  if (
-    Number.isFinite(actual) !== true || Math.abs(actual - expected) > epsilon
-  ) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 // Synthetic map, in world units:
 //   - floor top at z = 0 for x < 64, lower floor at z = -200 beyond (a ledge)

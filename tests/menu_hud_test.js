@@ -1,6 +1,7 @@
 // Menu mouse support, the scrolling key-binding menu, scr_showfps/scr_clock
 // formatting and the r_waterwarp contents test
 
+import { assertEqual } from "./assert.js";
 const cmd = await import("../src/core/cmd.ts");
 const keys = await import("../src/core/keys.ts");
 import { menu_state } from "../src/games/quake/menu_state.ts";
@@ -9,12 +10,6 @@ const draw = await import("../src/core/gl_draw.ts");
 const screen = await import("../src/core/client/gl_screen.ts");
 const screenwarp = await import("../src/render/gl_screenwarp.ts");
 const bspfile = await import("../src/core/bspfile.ts");
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 // Runs fn with the menu set up and a window stub for gl_draw's virtual size
 function withMenu(fn) {

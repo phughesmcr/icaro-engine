@@ -3,6 +3,7 @@
 // lobby_core.js. The rate-limit bindings are fakes with the binding's
 // limit({ key }) -> { success } shape.
 
+import { assertEqual } from "./assert.js";
 import {
   Lobby_Gate,
   Lobby_OriginAllowed,
@@ -10,16 +11,6 @@ import {
   Lobby_RateLimitOk,
 } from "../cloudflare/lobby/src/gate.js";
 import { LobbyCore } from "../cloudflare/lobby/src/lobby_core.js";
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(
-      `${message}: expected ${JSON.stringify(expected)}, got ${
-        JSON.stringify(actual)
-      }`,
-    );
-  }
-}
 
 // A rate-limit binding that allows `limit` calls per key
 function fakeLimiter(limit) {

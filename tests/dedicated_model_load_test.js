@@ -5,6 +5,7 @@
 // load must still give the drawing data.
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
+import { assertEqual } from "./assert.js";
 await import("../src/render/gl_rsurf.ts");
 const gl_model = await import("../src/core/gl_model.ts");
 const { TR_AsDedicated, TR_BindClient } = await import("./render_bind.js");
@@ -14,12 +15,6 @@ const { COM_AddPack, COM_EnsureFile, COM_FindFile } = await import(
 );
 const { GD_MAPS } = await import("../server/game_data.js");
 const { TD_Mount } = await import("./test_data.js");
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 // A one-frame, one-triangle MDL with a single 8x8 skin
 function buildMdl() {

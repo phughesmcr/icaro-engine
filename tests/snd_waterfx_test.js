@@ -2,6 +2,7 @@
 // S_UnderwaterIntensityForContents, snd_mix.c S_SetUnderwaterIntensity and
 // S_UnderwaterFilter (run here in an AudioWorklet, snd_waterfx_worklet.js).
 
+import { assertEqual } from "./assert.js";
 const cmd = await import("../src/core/cmd.ts");
 const cvar = await import("../src/core/cvar.ts");
 const bsp = await import("../src/core/bspfile.ts");
@@ -14,12 +15,6 @@ const { cls, ca_connected, ca_disconnected } = await import(
 const { cl_listener } = await import("../src/core/client/cl_frame.ts");
 const cl_main = await import("../src/core/client/cl_main.ts");
 const { CL_ParseStuffText } = await import("../src/core/client/cl_parse.ts");
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 function assertClose(actual, expected, message) {
   if (!(Math.abs(actual - expected) < 1e-9)) {

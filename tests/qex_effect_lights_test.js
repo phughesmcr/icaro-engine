@@ -3,6 +3,7 @@
 // progs that defines them, the server masks them out of the effects byte
 // otherwise, and the client gives quad and pent coloured dlights.
 
+import { assert } from "./assert.js";
 import { sizebuf_t } from "../src/core/common.ts";
 import {
   ddef_t,
@@ -46,12 +47,6 @@ const {
 } = await import("../src/core/client/cl_pred.ts");
 
 const QEX_BITS = EF_QEX_QUADLIGHT | EF_QEX_PENTALIGHT | EF_QEX_CANDLELIGHT;
-
-function assert(cond, message) {
-  if (!cond) {
-    throw new Error(message);
-  }
-}
 
 function makeMsg(size) {
   const msg = new sizebuf_t();

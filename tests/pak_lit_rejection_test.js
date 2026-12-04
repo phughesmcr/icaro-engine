@@ -2,6 +2,7 @@
 // the .lit fetch must never surface as an unhandled rejection, even when the
 // map's own load throws first (not in id's C; web-only fetch).
 
+import { assertEqual } from "./assert.js";
 import {
   COM_AddPakSequence,
   COM_EnsureFile,
@@ -14,16 +15,6 @@ const MAP_SIZE = 40000;
 const LIT_SIZE = 1000;
 const MAP_START = 12;
 const LIT_START = 12 + MAP_SIZE;
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(
-      `${message}: expected ${JSON.stringify(expected)}, got ${
-        JSON.stringify(actual)
-      }`,
-    );
-  }
-}
 
 // A pack of [ name, Uint8Array ]: header, bodies, then the directory
 function makePak(entries) {

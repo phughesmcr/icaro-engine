@@ -1,6 +1,7 @@
 // sv_freezenonclients (Ironwail): SV_Physics runs only the world and the
 // client slots, and sv.time stands still. Default 0 keeps id's behaviour.
 
+import { assertEqual } from "./assert.js";
 import { OFS_RETURN, OP_CALL0, OP_DONE } from "../src/core/pr_comp.ts";
 import { PR_AllocEdicts } from "../src/core/pr_edict.ts";
 import { PR_SetStatements } from "../src/core/progs.ts";
@@ -13,16 +14,6 @@ import { sv_freezenonclients, SV_Physics } from "../src/core/server/sv_phys.ts";
 import { SV_TestState } from "./sv_test_state.js";
 import { qcvm } from "../src/core/progs_state.ts";
 import { server_context } from "../src/core/server_context.ts";
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(
-      `${message}: expected ${JSON.stringify(expected)}, got ${
-        JSON.stringify(actual)
-      }`,
-    );
-  }
-}
 
 const G_RECORD = 30; // global holding the recorder builtin's function number
 

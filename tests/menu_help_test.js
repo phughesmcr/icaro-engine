@@ -1,3 +1,4 @@
+import { assertEqual } from "./assert.js";
 import { key_state } from "../src/core/key_state.ts"; // Port-inventory gaps G2 (Help screen) and G4 (Game Options frag and time
 // limit rows) against WinQuake/menu.c.
 
@@ -8,12 +9,6 @@ import { menu_state } from "../src/games/quake/menu_state.ts";
 const menu = await import("../src/games/quake/menu.ts");
 import { TC_BindClient, TC_SetState, TC_StateTest } from "./client_bind.js";
 const host = await import("../src/core/host.ts");
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 cmd.Cbuf_Init();
 cmd.Cmd_Init();

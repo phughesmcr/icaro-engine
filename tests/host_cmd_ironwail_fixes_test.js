@@ -2,6 +2,7 @@
 // cl_demo.c: the command buffer, COM_Parse, SZ_GetSpace, savegames, chat,
 // map, reconnect and demo message sizes.
 
+import { assertEqual } from "./assert.js";
 import { TD_MountBase } from "./test_data.js";
 import { host_state } from "../src/core/host_state.ts";
 import { msg_state } from "../src/core/msg_state.ts";
@@ -39,16 +40,6 @@ TC_BindClientHost({
 });
 const { svc_setangle } = await import("../src/games/quake/protocol.ts");
 const consolejs = await import("../src/core/console.ts");
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(
-      `${message}: expected ${JSON.stringify(expected)}, got ${
-        JSON.stringify(actual)
-      }`,
-    );
-  }
-}
 
 function assertThrows(fn, prefix, message) {
   try {

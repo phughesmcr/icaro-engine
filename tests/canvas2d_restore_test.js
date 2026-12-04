@@ -3,6 +3,7 @@
 // the DOM: lose() does what a loss does, blanking the bitmap and then firing
 // contextrestored.
 
+import { assertEqual } from "./assert.js";
 import { TD_MountBase } from "./test_data.js";
 
 await import("../src/render/gl_rsurf.ts");
@@ -14,12 +15,6 @@ const wad = await import("../src/core/wad.ts");
 const { VID_SetPalette, d_8to24table } = await import(
   "../src/platform/browser/vid.ts"
 );
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 // A canvas whose bitmap is the last thing put or drawn on it
 function fakeCanvas() {

@@ -3,6 +3,7 @@
 // IN_MouseMove, view.c V_DriftPitch).
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
+import { assertEqual } from "./assert.js";
 await import("../src/render/gl_rsurf.ts");
 
 const { host_timing } = await import("../src/core/host_state.ts");
@@ -31,12 +32,6 @@ cl_main.CL_Init();
 scr.SCR_Init();
 // before any test runs a +mlook
 const initialMlook = cl_input.in_mlook.state;
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 function assertNear(actual, expected, message, epsilon = 1e-4) {
   if (!(Math.abs(actual - expected) <= epsilon)) {

@@ -3,6 +3,7 @@
 // name is on the allowlist, and that no pak is deployed but Icaro's own base
 // pak, built from base/. Vite itself isn't run here (that needs --allow-run=node); what the build does around it is.
 
+import { assert } from "./assert.js";
 import {
   Client_Allowed,
   CLIENT_BASE_PAK,
@@ -28,10 +29,6 @@ import { EnginePak_Build } from "../tools/base/engine_pak.js";
 import { Base_ReadSources } from "../tools/base/sources.js";
 
 const root = new URL("../", import.meta.url);
-
-function assert(condition, message) {
-  if (!condition) throw new Error(message);
-}
 
 Deno.test("client build: allowlist takes the client and nothing else", () => {
   for (

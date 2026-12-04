@@ -2,6 +2,7 @@
 // R_RenderDlights added out of the scene; C draws nothing at 0.
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
+import { assertEqual } from "./assert.js";
 await import("../src/render/gl_rsurf.ts");
 
 const glquake = await import("../src/render/glquake.ts");
@@ -10,12 +11,6 @@ const THREE = await import("three");
 const { cl, cl_dlights } = await import("../src/core/client/client.ts");
 const { TR_BindClient, cl_frame } = await import("./render_bind.js");
 TR_BindClient();
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 function dlightCoronas(scene) {
   return scene.children.filter((child) => child instanceof THREE.Sprite)

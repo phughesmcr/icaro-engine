@@ -1,3 +1,4 @@
+import { assertEqual } from "./assert.js";
 import { msg_state } from "../src/core/msg_state.ts";
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../src/render/gl_rsurf.ts");
@@ -12,12 +13,6 @@ const { cl, cls, ca_disconnected } = await import(
 const { svc_nop, svc_disconnect } = await import(
   "../src/games/quake/protocol.ts"
 );
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 function assertNear(actual, expected, message) {
   if (

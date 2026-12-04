@@ -3,6 +3,7 @@
 // with scr_usekfont). The expected strings were worked out by hand from
 // Ironwail's C, not taken from the port's output.
 
+import { assertEqual } from "./assert.js";
 const common = await import("../src/core/common.ts");
 const draw = await import("../src/core/gl_draw.ts");
 const scr = await import("../src/core/client/gl_screen.ts");
@@ -16,16 +17,6 @@ const FILE_STATE = {
 
 // Every test runs with FILE_STATE set and restores it after
 const stateTest = (name, fn) => TC_StateTest(name, FILE_STATE, fn);
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(
-      `${message}: expected ${JSON.stringify(expected)}, got ${
-        JSON.stringify(actual)
-      }`,
-    );
-  }
-}
 
 // Sets the physical size with a UI scale of 1, so the centerprint canvas is
 // width units wide; returns a restore function

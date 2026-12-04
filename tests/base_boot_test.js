@@ -7,6 +7,7 @@
 // booted engine's own search path and read with its GetWavinfo; headless has no
 // Web Audio, so none is played.
 
+import { assertEqual } from "./assert.js";
 import { fileURLToPath } from "node:url";
 import { headless_frame, headless_init } from "../server/headless_host.js";
 import { Con_SetAgentHook } from "../src/core/console.ts";
@@ -21,16 +22,6 @@ import { Base_Build } from "../tools/base/build.js";
 import { Base_ReadSources } from "../tools/base/sources.js";
 
 const BASE_DIR = fileURLToPath(new URL("../base", import.meta.url));
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(
-      `${message}: expected ${JSON.stringify(expected)}, got ${
-        JSON.stringify(actual)
-      }`,
-    );
-  }
-}
 
 // Lines that name a problem, in the engine's own words
 const PROBLEM = /not found|couldn't|can't|cannot|failed|warning|missing|error/i;

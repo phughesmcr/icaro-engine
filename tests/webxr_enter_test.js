@@ -3,13 +3,10 @@
 // clobbered by a late session from the other.
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
+import { assert } from "./assert.js";
 await import("../src/render/gl_rsurf.ts");
 
 const webxr = await import("../src/platform/browser/webxr.ts");
-
-function assert(cond, message) {
-  if (cond !== true) throw new Error(message);
-}
 
 function flush() {
   return new Promise((resolve) => setTimeout(resolve, 0));

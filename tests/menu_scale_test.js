@@ -1,3 +1,4 @@
+import { assertEqual } from "./assert.js";
 import { key_state } from "../src/core/key_state.ts"; // scr_menuscale: the menu is drawn on its own canvas (Ironwail CANVAS_MENU)
 // and the mouse maps through the same scale. SCR_ModalMessage's YES/NO stays
 // on the automatic UI scale.
@@ -13,12 +14,6 @@ const menu = await import("../src/games/quake/menu.ts");
 import { TC_BindClient, TC_RestoreState, TC_SetState } from "./client_bind.js";
 const draw = await import("../src/core/gl_draw.ts");
 const screen = await import("../src/core/client/gl_screen.ts");
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 cmd.Cbuf_Init();
 cmd.Cmd_Init();

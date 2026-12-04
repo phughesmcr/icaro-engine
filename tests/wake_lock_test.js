@@ -1,6 +1,7 @@
 // Tests for the shared Screen Wake Lock (src/wake_lock.ts): reasons, the
 // pending request, the browser's release on hide and the retake on show.
 
+import { assertEqual } from "./assert.js";
 import {
   WakeLock_Held,
   WakeLock_Hold,
@@ -9,12 +10,6 @@ import {
   WakeLock_Release,
   WakeLock_SetPlatform,
 } from "../src/platform/browser/wake_lock.ts";
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 // A fake navigator.wakeLock whose requests resolve when the test says so
 function makePlatform() {

@@ -2,6 +2,7 @@
 // PF_traceline NaN guard, rotating ftos/vtos temp strings, Host_Error for
 // edict errors
 
+import { assertEqual } from "./assert.js";
 import { CONTENTS_EMPTY } from "../src/core/bspfile.ts";
 import { server_context } from "../src/core/server_context.ts";
 import { sizebuf_t, SZ_Alloc } from "../src/core/common.ts";
@@ -39,16 +40,6 @@ const PF_TRACELINE = 16;
 const PF_FTOS = 26;
 const PF_VTOS = 27;
 const PF_LIGHTSTYLE = 35;
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(
-      `${message}: expected ${JSON.stringify(expected)}, got ${
-        JSON.stringify(actual)
-      }`,
-    );
-  }
-}
 
 // Install fresh globals and builtins for one test; returns a restore function.
 function setupGlobals(qcGlobals) {

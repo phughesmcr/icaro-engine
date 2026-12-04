@@ -1,4 +1,5 @@
 // Bootstrap the renderer's existing circular module graph in its safe order.
+import { assertEqual } from "./assert.js";
 await import("../src/render/gl_rsurf.ts");
 
 const cmd = await import("../src/core/cmd.ts");
@@ -7,12 +8,6 @@ import { menu_state } from "../src/games/quake/menu_state.ts";
 const menu = await import("../src/games/quake/menu.ts");
 import { key_state } from "../src/core/key_state.ts";
 import { TC_BindClient } from "./client_bind.js";
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 Deno.test("load menu discovers and opens browser save slots", () => {
   const oldStorageDescriptor = Object.getOwnPropertyDescriptor(

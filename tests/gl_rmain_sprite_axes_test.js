@@ -1,4 +1,5 @@
 // Bootstrap the renderer's existing circular module graph in its safe order.
+import { assertEqual } from "./assert.js";
 await import("../src/render/gl_rsurf.ts");
 
 const gl_rmain = await import("../src/render/gl_rmain.ts");
@@ -16,12 +17,6 @@ function assertNear(actual, expected, message, epsilon = 1e-5) {
 function assertVec(actual, expected, message) {
   for (let i = 0; i < 3; i++) {
     assertNear(actual[i], expected[i], message + "[" + i + "]");
-  }
-}
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
   }
 }
 

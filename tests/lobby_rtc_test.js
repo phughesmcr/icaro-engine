@@ -2,6 +2,7 @@
 // listing, joining, the signal relay and who may use it, limits, pruning,
 // and restoring sessions after a Durable Object hibernates.
 
+import { assert, assertEqual } from "./assert.js";
 import {
   Lobby_DecodeFrame,
   Lobby_EncodeFrame,
@@ -26,20 +27,6 @@ import {
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
-
-function assert(condition, message) {
-  if (condition !== true) throw new Error(message);
-}
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(
-      `${message}: expected ${JSON.stringify(expected)}, got ${
-        JSON.stringify(actual)
-      }`,
-    );
-  }
-}
 
 function json(value) {
   return encoder.encode(JSON.stringify(value));

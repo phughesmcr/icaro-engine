@@ -2,6 +2,7 @@
 // hudstyle 2): its registration and values, the view under the modern HUD,
 // and the modern HUD's canvas scale (sbar.ts Sbar2_CanvasScale).
 
+import { assertEqual } from "./assert.js";
 await import("../src/render/gl_rsurf.ts");
 globalThis.window = { devicePixelRatio: 1 }; // gl_draw.ts sizes the virtual screen from it
 
@@ -19,12 +20,6 @@ import { TC_BindClient, TC_Set } from "./client_bind.js";
 
 // SCR_Init registers the HUD cvars through the GameClient (initScreen)
 TC_BindClient();
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 Deno.test("the status bar defaults to Ironwail's translucent overlay", () => {
   scr.SCR_Init();

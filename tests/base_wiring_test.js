@@ -2,6 +2,7 @@
 // names server/game_data.js, url_config.ts and the Vite dev server give it,
 // TD_MountBase, headless_init's opts.base, and the dev server's in-memory pak.
 
+import { assert } from "./assert.js";
 import { fileURLToPath } from "node:url";
 import {
   agent_mcp_headless_options,
@@ -25,10 +26,6 @@ import { Base_ReadSources } from "../tools/base/sources.js";
 import { TD_MountBase } from "./test_data.js";
 
 const BASE_DIR = fileURLToPath(new URL("../base", import.meta.url));
-
-function assert(cond, message) {
-  if (cond !== true) throw new Error(message);
-}
 
 function same(actual, expected, what) {
   assert(

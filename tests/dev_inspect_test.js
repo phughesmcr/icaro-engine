@@ -2,6 +2,7 @@
 // Icaro's base and synthetic data. The search path can't be unmounted, so one
 // test mounts the base, and cvars and commands use names of their own.
 
+import { assert } from "./assert.js";
 import { TD_MountBase } from "./test_data.js";
 import * as commands from "../src/app/dev/commands.ts";
 import * as cvars from "../src/app/dev/cvars.ts";
@@ -29,10 +30,6 @@ import {
   COM_SetLooseFileBasePaths,
 } from "../src/core/pak.ts";
 import { CLIENT_OK, SERVER_OK, URL_SAFE } from "../src/platform/trust.ts";
-
-function assert(condition, message) {
-  if (!condition) throw new Error(message);
-}
 
 function assertEquals(actual, expected, message) {
   const a = JSON.stringify(actual);

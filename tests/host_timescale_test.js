@@ -1,6 +1,7 @@
 // host_timescale (johnfitz, Ironwail host.c Host_AdvanceTime and _Host_Frame):
 // scales the frame time, and in the isolated loop each tick's length
 
+import { assertNear } from "./assert.js";
 import {
   _Host_FilterTime,
   _Host_NetFrame,
@@ -9,14 +10,6 @@ import {
   host_timescale,
 } from "../src/core/host.ts";
 import { host_timing } from "../src/core/host_state.ts";
-
-function assertNear(actual, expected, epsilon, message) {
-  if (
-    Number.isFinite(actual) !== true || Math.abs(actual - expected) > epsilon
-  ) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 function withCvars(maxfps, timescale, fn) {
   const old = [

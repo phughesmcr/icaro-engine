@@ -3,6 +3,7 @@
 // "= #0" name remap, and the table's "unimplemented builtin" for numbers past
 // id's #78.
 
+import { assertEqual } from "./assert.js";
 import * as cmd from "../src/core/cmd.ts";
 import { server_context } from "../src/core/server_context.ts";
 import * as common from "../src/core/common.ts";
@@ -46,16 +47,6 @@ common.Con_SetPrintFunctions(
     printed.push(args.length > 0 ? String(args[0]) : String(fmt)),
   (fmt, ...args) => dprinted.push([fmt, ...args].join("|")),
 );
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(
-      `${message}: expected ${JSON.stringify(expected)}, got ${
-        JSON.stringify(actual)
-      }`,
-    );
-  }
-}
 
 // Fresh globals, string table and builtins for one test; returns a restore function
 function setup() {

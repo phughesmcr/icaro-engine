@@ -2,6 +2,7 @@
 // the search path: its paks, then the loose file, then the directory below.
 // The directories are built in a temp directory: no pak may be tracked.
 
+import { assertEqual } from "./assert.js";
 import {
   COM_AddGameDirectory,
   COM_AddPakSequence,
@@ -11,16 +12,6 @@ import {
   COM_SetUserFiles,
 } from "../src/core/pak.ts";
 import { com_args_state } from "../src/core/com_args_state.ts";
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(
-      `${message}: expected ${JSON.stringify(expected)}, got ${
-        JSON.stringify(actual)
-      }`,
-    );
-  }
-}
 
 // A pack of files, a map of name to text
 function makePak(files) {

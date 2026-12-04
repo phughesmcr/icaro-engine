@@ -1,6 +1,7 @@
 // Port-inventory gap G7: gl_draw.c Draw_Init stamps "(gl 1.00) 1.09" onto
 // gfx/conback.lmp with Draw_CharToConback.
 
+import { assertEqual } from "./assert.js";
 import { TD_MountBase } from "./test_data.js";
 
 await import("../src/render/gl_rsurf.ts");
@@ -8,16 +9,6 @@ await import("../src/render/gl_rsurf.ts");
 const draw = await import("../src/core/gl_draw.ts");
 const pak = await import("../src/core/pak.ts");
 const wad = await import("../src/core/wad.ts");
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(
-      `${message}: expected ${JSON.stringify(expected)}, got ${
-        JSON.stringify(actual)
-      }`,
-    );
-  }
-}
 
 // A 128x128 conchars sheet where every glyph is solid colour 1, except
 // pixel ( 0, 0 ) of each, which is 0 (transparent), and pixel ( 1, 0 ),

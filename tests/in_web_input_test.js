@@ -1,6 +1,7 @@
 // Input handling tests for in_web.ts / touch.ts (port-review IN-1, IN-2, IN-4, IN-5)
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
+import { assertEqual } from "./assert.js";
 import { host_timing } from "../src/core/host_state.ts";
 import { key_state } from "../src/core/key_state.ts";
 import { input_port, INPUT_RegisterPort } from "../src/platform/input_port.ts";
@@ -14,16 +15,6 @@ const touch = await import("../src/platform/browser/touch.ts");
 const webxr = await import("../src/platform/browser/webxr.ts");
 const sound = await import("../src/core/snd_dma.ts");
 const { sound_state } = await import("../src/core/sound_state.ts");
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(
-      `${message}: expected ${JSON.stringify(expected)}, got ${
-        JSON.stringify(actual)
-      }`,
-    );
-  }
-}
 
 // Minimal DOM element / event target
 function makeElement(tag) {

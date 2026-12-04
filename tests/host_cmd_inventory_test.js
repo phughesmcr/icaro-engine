@@ -3,6 +3,7 @@
 // against WinQuake's view.c, sv_phys.c, sv_user.c, host_cmd.c, zone.c and
 // host.c.
 
+import { assertEqual } from "./assert.js";
 import { server_context } from "../src/core/server_context.ts";
 import { qcvm } from "../src/core/progs_state.ts";
 const common = await import("../src/core/common.ts");
@@ -18,16 +19,6 @@ const gl_model = await import("../src/core/gl_model.ts");
 const host = await import("../src/core/host.ts");
 const host_cmd = await import("../src/core/host_cmd.ts");
 const { quakeGame } = await import("../src/games/quake/game.ts");
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(
-      `${message}: expected ${JSON.stringify(expected)}, got ${
-        JSON.stringify(actual)
-      }`,
-    );
-  }
-}
 
 // Collects Con_Printf output, formatted the way console.ts does
 const printed = [];

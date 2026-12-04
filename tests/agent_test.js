@@ -1,3 +1,4 @@
+import { assert } from "./assert.js";
 import { key_state } from "../src/core/key_state.ts"; // Tests for src/agent.ts, the web-only agent API (docs/agent-interface.md):
 // console and centerprint events, held buttons, lockstep cvars, call
 // ordering, menu text and the egocentric entity list.
@@ -19,10 +20,6 @@ cmd.Cbuf_Init();
 cmd.Cmd_Init();
 con.Con_Init();
 input.CL_InitInput();
-
-function assert(cond, msg) {
-  if (!cond) throw new Error(msg);
-}
 
 Deno.test("agent: console lines and centerprints become events", () => {
   agent.Agent_Attach("realtime");

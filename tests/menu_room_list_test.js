@@ -1,3 +1,4 @@
+import { assertEqual } from "./assert.js";
 import { key_state } from "../src/core/key_state.ts"; // MENU-4 (docs/port-review.md section 14): the Join Game room list keeps
 // only the latest reply, survives bad entries, and the Setup menu sends
 // `name` only when it changed (menu.c M_Setup_Key).
@@ -10,12 +11,6 @@ const menu = await import("../src/games/quake/menu.ts");
 const { cl_name } = await import("../src/core/client/cl_main.ts");
 import { TC_BindClient, TC_StateTest } from "./client_bind.js";
 const sys = await import("../src/platform/sys.ts");
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 // Replace a global for the length of fn, then put it back.
 async function withGlobals(globals, fn) {

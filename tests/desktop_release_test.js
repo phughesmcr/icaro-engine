@@ -2,6 +2,7 @@
 // release URL, Range, and the page's install (LQ_Install) through the host,
 // with its SHA-256 check. The release site is a stand-in; nothing is fetched.
 
+import { assert } from "./assert.js";
 import * as zip from "@zip.js/zip.js";
 import { Desktop_Handler, Desktop_ReleaseURL } from "../desktop/files.js";
 import { Desktop_StartHost } from "../desktop/host.js";
@@ -14,10 +15,6 @@ import {
 } from "../src/platform/browser/librequake.ts";
 import { UD_LQ_PREFIX } from "../src/platform/browser/userdata.ts";
 import { FD_RELEASE_URL } from "../tools/fetch_data.js";
-
-function assert(cond, message) {
-  if (!cond) throw new Error(message);
-}
 
 const HOST = "127.0.0.1:41337";
 const TOKEN = "t".repeat(64);

@@ -4,6 +4,7 @@
 // makes every draw that samples it invalid.
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
+import { assertEqual } from "./assert.js";
 const gl_rsurf = await import("../src/render/gl_rsurf.ts");
 await import("../src/render/gl_rmain.ts");
 const { WORLD_ARRAY_MAX_LAYERS } = await import(
@@ -14,12 +15,6 @@ const { r_state } = await import("../src/render/r_state.ts");
 const THREE = await import("three");
 const { TR_BindClient } = await import("./render_bind.js");
 TR_BindClient();
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 /** A world of count triangles, each with a lightmap block to itself. */
 function bigWorld(count) {

@@ -2,16 +2,11 @@
 // sock.lost, which CL_Disconnect uses to tell a lost connection (reconnect)
 // from a deliberate disconnect (src/cl_reconnect.ts).
 
+import { assertEqual } from "./assert.js";
 await import("../src/render/gl_rsurf.ts"); // bootstrap the renderer's module graph
 const net = await import("../src/core/net.ts");
 const { NET_GetMessage, NET_SendUnreliableMessage, NET_SendMessage } =
   await import("../src/core/net_main.ts");
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 Deno.test("a dead connection flags the socket lost", () => {
   const FAKE_DRIVER = net.MAX_NET_DRIVERS - 1;

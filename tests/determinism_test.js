@@ -3,6 +3,7 @@
 // clock. A seeded headless e1m1 run must end in the same state every time,
 // and a different seed must give a different one.
 
+import { assert } from "./assert.js";
 import { COM_SetLooseFileBasePaths } from "../src/core/pak.ts";
 import { COM_InitArgv, LOC_Init } from "../src/core/common.ts";
 import { Cbuf_Init, Cmd_Init } from "../src/core/cmd.ts";
@@ -48,12 +49,6 @@ import { qcvm } from "../src/core/progs_state.ts";
 import { host_timing } from "../src/core/host_state.ts";
 
 const FRAMES = 300; // 30 seconds of game time at 0.1 s per frame
-
-function assert(cond, message) {
-  if (cond !== true) {
-    throw new Error(message);
-  }
-}
 
 let engineReady = null;
 

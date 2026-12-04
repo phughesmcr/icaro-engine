@@ -3,6 +3,7 @@
 // store.js (atomic disk persistence & traversal rejection), preload.js/cjs,
 // and host.js lifecycle + IPC origin checks.
 
+import { assert } from "./assert.js";
 import { Desktop_ParseArgs } from "../desktop/args.js";
 import {
   Desktop_Candidates,
@@ -36,10 +37,6 @@ import {
   DESKTOP_IPC_CHANNELS,
 } from "../desktop/preload.js";
 import { Desktop_StartHost } from "../desktop/host.js";
-
-function assert(cond, msg) {
-  if (!cond) throw new Error(msg);
-}
 
 function assertEquals(actual, expected, what) {
   const a = JSON.stringify(actual);

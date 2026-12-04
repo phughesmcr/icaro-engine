@@ -5,6 +5,7 @@
 // trigger_changelevel. Host_Init runs once per process, so this is its own
 // file and its tests run in order.
 
+import { assert, assertEqual } from "./assert.js";
 import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -27,20 +28,6 @@ const BASE_DIR = fileURLToPath(new URL("../base", import.meta.url));
 // progs.dat's FRAME_STAND and FRAME_AIR (base/qc/defs.qc)
 const FRAME_STAND = 0;
 const FRAME_AIR = 1;
-
-function assert(cond, message) {
-  if (cond !== true) throw new Error(message);
-}
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(
-      `${message}: expected ${JSON.stringify(expected)}, got ${
-        JSON.stringify(actual)
-      }`,
-    );
-  }
-}
 
 // The base pak in a temporary folder, the file headless_init mounts
 const sources = Base_ReadSources(BASE_DIR);

@@ -3,6 +3,7 @@
 // become a PR_RunError, ED_FieldAtOfs finds .modelindex, unknown map keys go
 // to Con_DPrintf, and SV_Move keeps C's by-value trace semantics.
 
+import { assertEqual } from "./assert.js";
 import * as common from "../src/core/common.ts";
 import { server_context } from "../src/core/server_context.ts";
 import { CONTENTS_EMPTY } from "../src/core/bspfile.ts";
@@ -38,16 +39,6 @@ import { qcvm } from "../src/core/progs_state.ts";
 import { TP_InitPrEdict } from "./pr_bind.js";
 
 const PF_OBJERROR = 11;
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(
-      `${message}: expected ${JSON.stringify(expected)}, got ${
-        JSON.stringify(actual)
-      }`,
-    );
-  }
-}
 
 const printed = [];
 const dprinted = [];

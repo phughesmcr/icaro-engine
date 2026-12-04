@@ -1,3 +1,4 @@
+import { assert, assertEqual } from "./assert.js";
 import { key_state } from "../src/core/key_state.ts"; // Lobby signaller tests (src/net_rtclobby.ts): this tab hosts a room and joins
 // it, through the real lobby (server/lobby_rtc.js) behind in-memory
 // WebSockets (tests/fake_websocket.js) and the WebRTC driver over in-memory
@@ -37,18 +38,6 @@ const { FakeRTCPeerConnection } = await import("./fake_webrtc.js");
 const { createFakeWebSocketPair, OPEN } = await import("./fake_websocket.js");
 
 const { net_message } = net;
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
-
-function assert(condition, message) {
-  if (condition !== true) {
-    throw new Error(message);
-  }
-}
 
 function delay(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));

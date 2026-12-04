@@ -2,6 +2,7 @@
 // the lookups and parsers find or miss, the "angle" key hack, when ED_Alloc
 // reuses a freed edict, and a missing progs.dat.
 
+import { assertEqual } from "./assert.js";
 import * as common from "../src/core/common.ts";
 import { server_context } from "../src/core/server_context.ts";
 import {
@@ -23,16 +24,6 @@ import {
 } from "../src/core/pr_edict.ts";
 import { PR_SetStringsData } from "../src/core/progs.ts";
 import { qcvm } from "../src/core/progs_state.ts";
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(
-      `${message}: expected ${JSON.stringify(expected)}, got ${
-        JSON.stringify(actual)
-      }`,
-    );
-  }
-}
 
 // string table offsets
 const STRINGS = "\0angles\0origin\0g\0fn\0";

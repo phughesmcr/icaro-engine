@@ -5,6 +5,7 @@
 // of the command buffer, as in cmd.c.
 
 // Bootstrap the client graph in its established safe import order.
+import { assertEqual } from "./assert.js";
 await import("../src/render/gl_rsurf.ts");
 
 const common = await import("../src/core/common.ts");
@@ -17,16 +18,6 @@ const {
   COM_SetUserFiles,
 } = await import("../src/core/pak.ts");
 const { GD_ID1_DIR } = await import("../server/game_data.js");
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(
-      `${message}: expected ${JSON.stringify(expected)}, got ${
-        JSON.stringify(actual)
-      }`,
-    );
-  }
-}
 
 const printed = [];
 function capture() {

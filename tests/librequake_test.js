@@ -3,6 +3,7 @@
 // stand-in for userdata.ts's OPFS and IndexedDB stores, and the zips are
 // built here with zip.js's own writer.
 
+import { assert } from "./assert.js";
 import * as zip from "@zip.js/zip.js";
 import {
   LQ_Download,
@@ -21,10 +22,6 @@ import {
   UD_LQ_PARTS,
   UD_LQ_PREFIX,
 } from "../src/platform/browser/userdata.ts";
-
-function assert(cond, message) {
-  if (!cond) throw new Error(message);
-}
 
 // The store interface of src/userdata.ts (list, get, put, remove)
 function memoryStore(quotaBytes = Infinity) {

@@ -1,6 +1,7 @@
 // Phase 4A: the host takes Quake's parts from its GameModule (game.ts)
 // instead of importing them, and gives each to the engine code that uses it.
 
+import { assertEqual } from "./assert.js";
 const common = await import("../src/core/common.ts");
 const cmd = await import("../src/core/cmd.ts");
 const { cmd_state } = await import("../src/core/cmd_state.ts");
@@ -12,16 +13,6 @@ const { quakeGame } = await import("../src/games/quake/game.ts");
 const { PROGHEADER_CRC } = await import("../src/core/server/progdefs.ts");
 const { default_cfg } = await import("../src/games/quake/default_cfg.ts");
 const room_rules = await import("../src/games/quake/room_rules.ts");
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(
-      `${message}: expected ${JSON.stringify(expected)}, got ${
-        JSON.stringify(actual)
-      }`,
-    );
-  }
-}
 
 common.Con_SetPrintFunctions(() => {}, () => {});
 cmd.Cbuf_Init();

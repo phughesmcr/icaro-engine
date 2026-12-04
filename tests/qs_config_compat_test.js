@@ -1,3 +1,4 @@
+import { assertEqual } from "./assert.js";
 import { con_state } from "../src/core/con_state.ts"; // QuakeSpasm-family config compatibility, for configs written for those
 // engines (LibreQuake's default.cfg and default_$generic.cfg): the
 // QuakeSpasm/Ironwail key names, Quakespasm-Spiked's set and seta, and the
@@ -20,16 +21,6 @@ const glquake = await import("../src/render/glquake.ts");
 const part = await import("../src/render/r_part.ts");
 const { TR_BindClient } = await import("./render_bind.js");
 TR_BindClient();
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(
-      `${message}: expected ${JSON.stringify(expected)}, got ${
-        JSON.stringify(actual)
-      }`,
-    );
-  }
-}
 
 const printed = [];
 common.Con_SetPrintFunctions(

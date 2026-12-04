@@ -3,6 +3,7 @@
 // to them, and the defaults keep id's 80 / -70.
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
+import { assertEqual } from "./assert.js";
 import { host_timing } from "../src/core/host_state.ts";
 import { key_state } from "../src/core/key_state.ts";
 await import("../src/render/gl_rsurf.ts");
@@ -15,12 +16,6 @@ const cl_input = await import("../src/core/client/cl_input.ts");
 const input = await import("../src/platform/browser/in_web.ts");
 const { cl } = await import("../src/core/client/client.ts");
 const { PITCH } = await import("../src/games/quake/quakedef.ts");
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 cmd.Cbuf_Init();
 cmd.Cmd_Init();

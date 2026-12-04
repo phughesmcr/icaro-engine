@@ -3,6 +3,7 @@
 // test fails if anything is fetched before the click, and the page runs
 // against a minimal stand-in for the DOM.
 
+import { assert } from "./assert.js";
 import {
   Intro_AfterPaint,
   Intro_Decide,
@@ -24,10 +25,6 @@ import {
   Pak_ForgetPrefetched,
   Pak_Prefetch,
 } from "../src/platform/pak_prefetch.ts";
-
-function assert(cond, message) {
-  if (!cond) throw new Error(message);
-}
 
 const GAME_VIEWPORT = "width=device-width, user-scalable=no";
 

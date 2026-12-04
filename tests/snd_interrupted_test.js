@@ -1,13 +1,8 @@
 // Web-only: S_UnlockAudio must resume an iOS 'interrupted' AudioContext.
 
+import { assertEqual } from "./assert.js";
 const snd_dma = await import("../src/core/snd_dma.ts");
 const cmd = await import("../src/core/cmd.ts");
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 class FakeContext {
   static last = null;

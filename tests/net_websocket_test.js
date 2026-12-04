@@ -1,3 +1,4 @@
+import { assert, assertEqual } from "./assert.js";
 import { key_state } from "../src/core/key_state.ts"; // WebSocket transport tests: the browser driver (src/net_websocket.ts) and
 // the server driver (server/net_websocket_server.ts), connected through
 // in-memory WebSocket pairs (tests/fake_websocket.js).
@@ -29,18 +30,6 @@ const {
 } = await import("./fake_websocket.js");
 
 const { net_message } = net;
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
-
-function assert(condition, message) {
-  if (condition !== true) {
-    throw new Error(message);
-  }
-}
 
 function delay(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));

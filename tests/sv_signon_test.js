@@ -2,6 +2,7 @@
 // signon into buffers without splitting a message, and SV_SendClientMessages
 // sends a prespawning client one buffer per message, then svc_signonnum 2.
 
+import { assert } from "./assert.js";
 import { sizebuf_t, SZ_Write } from "../src/core/common.ts";
 import { MAX_MSGLEN } from "../src/games/quake/quakedef.ts";
 import * as net from "../src/core/net.ts";
@@ -41,12 +42,6 @@ import { host_state } from "../src/core/host_state.ts";
 import { qcvm } from "../src/core/progs_state.ts";
 import { server_context } from "../src/core/server_context.ts";
 import { quakeGame } from "../src/games/quake/game.ts";
-
-function assert(cond, message) {
-  if (!cond) {
-    throw new Error(message);
-  }
-}
 
 function makeBuffer(size) {
   const sb = new sizebuf_t();

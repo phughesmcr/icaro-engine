@@ -2,18 +2,13 @@
 // alpha texture's index 255 keeps the palette RGB and has alpha 0, while a
 // solid texture keeps index 255 opaque.
 
+import { assertEqual } from "./assert.js";
 await import("../src/render/gl_rsurf.ts");
 
 const { VID_SetPalette } = await import("../src/platform/browser/vid.ts");
 const { GL_LoadTexture } = await import("../src/render/gl_model_upload.ts");
 const { TR_BindClient } = await import("./render_bind.js");
 TR_BindClient();
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 Deno.test("TEX-2: GL_LoadTexture keeps index 255 colour with alpha 0 for alpha textures only", () => {
   const palette = new Uint8Array(768);

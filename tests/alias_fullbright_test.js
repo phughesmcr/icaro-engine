@@ -2,6 +2,7 @@
 // fullbright palette entries keep their colour in the skin and show unlit
 // through AliasMaterial's TSL NodeMaterial graph.
 
+import { assertEqual } from "./assert.js";
 await import("../src/render/gl_rsurf.ts");
 
 const THREE = await import("three");
@@ -12,12 +13,6 @@ const { COM_AddPack } = await import("../src/core/pak.ts");
 const { d_8to24table, vid } = await import("../src/platform/browser/vid.ts");
 const { TR_BindClient } = await import("./render_bind.js");
 TR_BindClient();
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 // A one-frame, one-triangle MDL with a single 8x8 skin of the given pixels.
 function buildMdl(skin, flags = 0) {

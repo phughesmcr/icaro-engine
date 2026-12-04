@@ -1,5 +1,6 @@
 // Port-review fixes in the server engine: SP-5, SP-9, MOD-1, MOD-2, MOD-3, MOD-4
 
+import { assertEqual } from "./assert.js";
 import {
   ClearLink,
   COM_Init,
@@ -26,16 +27,6 @@ import "../src/core/host.ts";
 import { server_context } from "../src/core/server_context.ts";
 import { qcvm } from "../src/core/progs_state.ts";
 import { com_args_state } from "../src/core/com_args_state.ts";
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(
-      `${message}: expected ${JSON.stringify(expected)}, got ${
-        JSON.stringify(actual)
-      }`,
-    );
-  }
-}
 
 Deno.test("SP-9: ED_Free unlinks the edict from the area node list", () => {
   const oldSV = server_context.sv;

@@ -2,6 +2,7 @@
 // format, conchars, the WAD2 writer (round-tripped through src/core/wad.ts),
 // the generated pics, their determinism, and the PNG renderer.
 
+import { assertEqual } from "./assert.js";
 import { fileURLToPath } from "node:url";
 import {
   W_CleanupName,
@@ -26,16 +27,6 @@ import { Base_ReadSources } from "../tools/base/sources.js";
 import { WAD_TYP_QPIC, Wad_Write } from "../tools/base/wad.js";
 
 const BASE_DIR = fileURLToPath(new URL("../base", import.meta.url));
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(
-      `${message}: expected ${JSON.stringify(expected)}, got ${
-        JSON.stringify(actual)
-      }`,
-    );
-  }
-}
 
 function throws(fn, pattern, message) {
   try {

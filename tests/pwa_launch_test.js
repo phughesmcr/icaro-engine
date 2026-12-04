@@ -1,15 +1,10 @@
 // What an installed app does when launched again while open
 // (src/pwa_launch.ts).
 
+import { assertEqual } from "./assert.js";
 const { PWA_InitLaunchQueue, PWA_LaunchURL } = await import(
   "../src/platform/browser/pwa_launch.ts"
 );
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 const BASE = "https://quake.example/";
 

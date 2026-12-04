@@ -1,3 +1,4 @@
+import { assertEqual } from "./assert.js";
 import { key_state } from "../src/core/key_state.ts"; // Tests for the sound, console, menu and status-bar fixes
 // (port review SP-7, MP-3, C-8 .. C-14, C-20 .. C-22).
 
@@ -20,12 +21,6 @@ import { TC_BindClient, TC_Set } from "./client_bind.js";
 // CL_Host_Register binds the sound listener (cl.viewentity, cl.worldmodel)
 const { cl_listener } = await import("../src/core/client/cl_frame.ts");
 snd_dma.S_SetListener(cl_listener);
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 cmd.Cbuf_Init();
 cmd.Cmd_Init();

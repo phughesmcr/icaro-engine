@@ -1,3 +1,4 @@
+import { assertEqual } from "./assert.js";
 import { menu_state } from "../src/games/quake/menu_state.ts";
 import { cmd_state } from "../src/core/cmd_state.ts";
 import { tl_state } from "../src/platform/browser/touch_layout_state.ts";
@@ -25,16 +26,6 @@ tl.TL_SetStorage({
   getItem: (k) => memoryStorage.has(k) ? memoryStorage.get(k) : null,
   setItem: (k, v) => memoryStorage.set(k, String(v)),
 });
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(
-      `${message}: expected ${JSON.stringify(expected)}, got ${
-        JSON.stringify(actual)
-      }`,
-    );
-  }
-}
 
 // MODEL
 

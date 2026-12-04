@@ -3,18 +3,13 @@
 // session is presenting.
 
 // vid.ts alone hits a pre-existing import cycle; load the renderer graph first.
+import { assertEqual } from "./assert.js";
 await import("../src/render/gl_rsurf.ts");
 
 const { VID_SetPalette, VID_Resize, vid, d_8to24table } = await import(
   "../src/platform/browser/vid.ts"
 );
 const { R_InitSky } = await import("../src/render/gl_warp.ts");
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 Deno.test("TEX-2: palette index 255 keeps its colour and loses only its alpha", () => {
   const palette = new Uint8Array(768);

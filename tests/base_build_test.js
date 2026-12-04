@@ -4,6 +4,7 @@
 // built without progs.dat; tests/base_qc_test.js builds it with the committed
 // one.
 
+import { assertEqual } from "./assert.js";
 import { fileURLToPath } from "node:url";
 import { com_args_state } from "../src/core/com_args_state.ts";
 import { BASE_PAK_MARKER, COM_LoadPackFile } from "../src/core/pak.ts";
@@ -25,16 +26,6 @@ const BASE_DIR = fileURLToPath(new URL("../base", import.meta.url));
 // LibreQuake's gfx/palette.lmp, which is also byte-identical to id's
 const PALETTE_SHA256 =
   "6b20b5bc4ea965ef1852b05670d043ca16148a0ecad4e63028121c8aebc268fe";
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(
-      `${message}: expected ${JSON.stringify(expected)}, got ${
-        JSON.stringify(actual)
-      }`,
-    );
-  }
-}
 
 async function webCryptoHex(bytes) {
   const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));

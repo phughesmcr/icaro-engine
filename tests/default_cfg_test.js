@@ -4,6 +4,7 @@
 // startup order of quake.rc's configs with the web defaults (host.ts).
 
 // Bootstrap the client graph in its established safe import order.
+import { assertEqual } from "./assert.js";
 await import("../src/render/gl_rsurf.ts");
 
 const common = await import("../src/core/common.ts");
@@ -17,16 +18,6 @@ const { CL_InitInput, in_mlook } = await import(
 const { COM_AddPack, COM_FindFile } = await import("../src/core/pak.ts");
 const { quakeGame } = await import("../src/games/quake/game.ts");
 const { Host_QueueStartupConfigs } = await import("../src/core/host.ts");
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(
-      `${message}: expected ${JSON.stringify(expected)}, got ${
-        JSON.stringify(actual)
-      }`,
-    );
-  }
-}
 
 const printed = [];
 common.Con_SetPrintFunctions(
