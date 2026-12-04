@@ -5,6 +5,9 @@ Icaro's own base, then, like the performance harness, against the Vite dev
 server with LibreQuake. Both scripts run under **Node**, not Deno (Playwright
 needs Node); the `deno task` entries just start Node.
 
+The developer tools' browser sessions (`tools/dev/browser_backend.js`,
+`tools/dev/README.md`) are built on this folder's `lib.js` too.
+
 Setup, once:
 
 ```bash

@@ -145,10 +145,11 @@ export default async function ({ open }) {
 deno task dev-run "$TMPDIR/door.js"
 ```
 
-`open` takes `backend` (`headless` or `browser`), `base`, `game`, extra engine
-arguments, and for the browser `renderer`, `size` and the checkout to serve.
-Each session is its own child process with fresh storage, so one script can hold
-two (two builds, or two contents).
+`open` takes `backend` (`headless` or `browser`), `base`, `game`, for headless
+extra engine arguments (the page has only its URL's command line), and for the
+browser `renderer`, `size` and the checkout to serve. Each session is its own
+child process with fresh storage, so one script can hold two (two builds, or two
+contents).
 
 | Method                      | Does                                                             |
 | --------------------------- | ---------------------------------------------------------------- |

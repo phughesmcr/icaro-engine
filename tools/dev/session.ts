@@ -1,7 +1,8 @@
 /**
  * A developer-tool session: the engine in a child process of its own, driven by
- * one JSON object per line on the child's pipes. Nothing listens on the
- * network. Web-only: no C counterpart.
+ * one JSON object per line on the child's pipes. The only thing that listens
+ * on the network is the browser backend's Vite server, on 127.0.0.1. Web-only:
+ * no C counterpart.
  *
  * The protocol, which every backend's child speaks:
  *
@@ -10,7 +11,8 @@
  *           {"id": 2, "ok": false, "error": "message"}
  *
  * open comes first, once. Then the ops are the session's methods (map, cmd,
- * step, dev, eval, mark, log), and close, after whose reply the child exits.
+ * step, dev, eval, mark, log, and in a browser shot and stats), and close,
+ * after whose reply the child exits.
  * The child also exits when its stdin ends. Only replies go to its stdout.
  *
  * This module imports nothing from src/ or server/: a backend is a command to
@@ -30,22 +32,29 @@ export type DevReply =
 /**
  * A line of a session's log. kind: "console" (the engine's console and
  * console.log), "warn", "error" (console.error, trace, assert and uncaught
- * errors). A browser backend adds its own kinds.
+ * errors). The browser backend adds "gpu" (WebGPU errors and warnings) and
+ * "http" (failed requests, but for the expected 404s).
  */
 export type DevLogEntry = { seq: number; kind: string; text: string };
 
 /** open's options. A backend refuses one it doesn't know. */
 export type DevOpenOptions = {
-  backend?: string; // default "headless"
+  backend?: string; // "headless" (default) or "browser"
   base?: string; // "id1", "rerelease", "librequake" (default) or "icaro"
   game?: string | string[]; // game directories, as -game
-  args?: string[]; // further engine arguments (com_argv)
+  args?: string[]; // further engine arguments (com_argv); headless only
+  // browser only:
+  renderer?: "webgpu" | "webgl"; // default: the engine's choice
+  size?: [number, number]; // viewport, default [1280, 720]
+  ref?: string; // serve this commit instead of the working tree
+  checkout?: string; // serve the checkout in this folder (absolute path)
   timeout?: number; // ms a request may take (default 120000); not sent on
 };
 
 const ROOT = new URL("../../", import.meta.url);
 const DEFAULT_TIMEOUT = 120_000;
 const CLOSE_TIMEOUT = 5_000;
+const KILL_TIMEOUT = 3_000; // from SIGTERM to SIGKILL
 const STDERR_LINES = 40;
 
 type Backend = (dir: string) => { command: string; args: string[] };
@@ -68,6 +77,11 @@ const DEV_BACKENDS: Record<string, Backend> = {
       fileURLToPath(new URL("tools/dev/headless_child.ts", ROOT)),
       dir,
     ],
+  }),
+  // Node, as Playwright needs it (browser_backend.js)
+  browser: (dir) => ({
+    command: "node",
+    args: [fileURLToPath(new URL("tools/dev/browser_backend.js", ROOT)), dir],
   }),
 };
 
@@ -161,9 +175,16 @@ export class DevSession {
     this.#waiting.clear();
   }
 
+  // SIGTERM first: the browser child has a server of its own to stop
   #kill() {
+    this.#signal("SIGTERM");
+    const timer = setTimeout(() => this.#signal("SIGKILL"), KILL_TIMEOUT);
+    this.#child.status.finally(() => clearTimeout(timer));
+  }
+
+  #signal(signal: Deno.Signal) {
     try {
-      this.#child.kill("SIGKILL");
+      this.#child.kill(signal);
     } catch {
       // already gone
     }
@@ -240,6 +261,23 @@ export class DevSession {
     // left out, not null, so that a default parameter of fn's applies
     const rest = arg === undefined ? [] : [arg];
     return this.request("eval", String(fn), ...rest);
+  }
+
+  /**
+   * Browser only: writes a PNG of the view and overlay and resolves with its
+   * path. A relative name goes under tools/dev/out/.
+   */
+  shot(file: string): Promise<string> {
+    return this.request("shot", file) as Promise<string>;
+  }
+
+  /** Browser only: the size and mean luminance (0 to 255) of a shot */
+  stats(
+    file: string,
+  ): Promise<{ width: number; height: number; luminance: number }> {
+    return this.request("stats", file) as Promise<
+      { width: number; height: number; luminance: number }
+    >;
   }
 
   /** The log's position now, for log(since) */

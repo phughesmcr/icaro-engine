@@ -121,8 +121,16 @@ export const SERVER = {
  * the page loads by URL (static/, the manifest, sw.js) are linked in from the
  * checkout, as the client Worker's build copies them (cloudflare/client/
  * build.js). The temp folder is removed when the returned function is called.
+ *
+ * For the developer tools' browser backend (tools/dev/browser_backend.js):
+ * `root` serves another checkout (a path ending in a separator, without
+ * `production`), `data` gives Vite that game data folder instead of the
+ * LibreQuake-only one, and `started` gets the stop function as soon as there
+ * is a process to stop. The stop function resolves once Vite has exited.
  */
-export async function startServer({ production = false } = {}) {
+export async function startServer(
+  { production = false, root = ROOT, data = null, started = null } = {},
+) {
   if (process.env.ICARO_URL !== undefined) {
     ORIGIN = new URL(process.env.ICARO_URL).origin;
     if (await serverUp() === false) {
@@ -132,7 +140,7 @@ export async function startServer({ production = false } = {}) {
     SERVER.mode = "external";
     return () => {};
   }
-  const vite = ROOT + "node_modules/vite/bin/vite.js";
+  const vite = root + "node_modules/vite/bin/vite.js";
   if (existsSync(vite) === false) {
     throw new Error("Vite is missing: run `npm ci` first");
   }
@@ -161,8 +169,11 @@ export async function startServer({ production = false } = {}) {
     SERVER.assets = listAssets(join(outDir, "assets"));
   }
   // a data folder with LibreQuake alone (see the top of this file)
-  const dataDir = mkdtempSync(join(tmpdir(), "icaro-data-"));
-  symlinkSync(LQ_DIR, join(dataDir, "librequake"));
+  let dataDir = data;
+  if (data === null) {
+    dataDir = mkdtempSync(join(tmpdir(), "icaro-data-"));
+    symlinkSync(LQ_DIR, join(dataDir, "librequake"));
+  }
   const port = await freePort();
   ORIGIN = `http://${HOST}:${port}`;
   const args = production ?
@@ -178,14 +189,20 @@ export async function startServer({ production = false } = {}) {
       "--strictPort",
     ] :
     [vite, "--host", HOST, "--port", String(port), "--strictPort"];
-  const child = spawnVite(args, dataDir);
+  // Vite allows one dev server per checkout. A developer tool's session runs
+  // beside others of its script, and beside a `deno task serve`.
+  if (data !== null && hasBypassLock(root)) args.push("--bypass-lock");
+  const child = spawnVite(args, dataDir, root);
+  const exited = new Promise((resolve) => child.process.on("exit", resolve));
   const stop = () => {
     child.process.kill();
-    // the link first, so removing the folder can't reach the real data
-    try {
-      unlinkSync(join(dataDir, "librequake"));
-      rmSync(dataDir, { recursive: true, force: true });
-    } catch { /* already gone */ }
+    if (data === null) {
+      // the link first, so removing the folder can't reach the real data
+      try {
+        unlinkSync(join(dataDir, "librequake"));
+        rmSync(dataDir, { recursive: true, force: true });
+      } catch { /* already gone */ }
+    }
     if (outDir !== null) {
       // the links first, so removing the folder can't reach the checkout
       for (const name of ["static", "manifest.webmanifest", "sw.js"]) {
@@ -195,7 +212,9 @@ export async function startServer({ production = false } = {}) {
       }
       rmSync(outDir, { recursive: true, force: true });
     }
+    return exited;
   };
+  started?.(stop);
   await waitForServer(child, stop);
   return stop;
 }
@@ -255,11 +274,17 @@ export async function startBuiltServer() {
   return stop;
 }
 
+/** Whether the checkout's Vite has --bypass-lock (an older one refuses it). */
+function hasBypassLock(root) {
+  return readFileSync(root + "node_modules/vite/dist/node/cli.js", "utf8")
+    .includes("--bypass-lock");
+}
+
 /** Starts Vite with `dataDir` as its game data folder, keeping its output. */
-function spawnVite(args, dataDir) {
+function spawnVite(args, dataDir, cwd = ROOT) {
   const child = {
     process: spawn(process.execPath, args, {
-      cwd: ROOT,
+      cwd,
       env: { ...process.env, ICARO_DATA: dataDir },
       stdio: ["ignore", "pipe", "pipe"],
     }),
@@ -382,7 +407,7 @@ export async function launchBrowser({ headless = true, extraArgs = [] } = {}) {
 // alongside it rather than replacing it.
 // It also counts the render pipelines the page creates, which is how a test
 // sees three.js rebuild the scene's pipelines.
-function gpuErrorProbe() {
+export function gpuErrorProbe() {
   globalThis.__smokeGpuErrors = [];
   globalThis.__smokePipelines = [];
   if (typeof GPUAdapter === "undefined") return;
@@ -475,7 +500,7 @@ export async function closePage(page, problems) {
   await page.close();
 }
 
-function allowed404(url) {
+export function allowed404(url) {
   try {
     const parsed = new URL(url);
     return parsed.origin === ORIGIN && ALLOWED_404.has(parsed.pathname);
@@ -489,7 +514,7 @@ function allowed404(url) {
 // failed ("While calling [Queue].Submit(...)"), and three.js warns when
 // WebGPU falls back. Other warnings (WebGL driver performance notes, the
 // service worker) don't fail the run.
-function isGpuWarning(text) {
+export function isGpuWarning(text) {
   return /WebGPU|\bGPU\w*(Validation|OutOfMemory|Internal)Error|While (calling|encoding|validating)|\[(Buffer|Texture|TextureView|BindGroup|BindGroupLayout|RenderPipeline|ComputePipeline|ShaderModule|Sampler|CommandBuffer|CommandEncoder|RenderPassEncoder|Queue|Device|QuerySet|PipelineLayout)\b|\[Invalid /
     .test(text);
 }
@@ -544,13 +569,13 @@ export async function loadDemo(page, query, { timeout = 120_000 } = {}) {
   return { backend: await backendOf(page), ms: Date.now() - start, map };
 }
 
-function backendOf(page) {
+export function backendOf(page) {
   return page.evaluate(() =>
     globalThis.renderer.backend.isWebGPUBackend === true ? "webgpu" : "webgl"
   );
 }
 
-async function openGame(page, query, timeout) {
+export async function openGame(page, query, timeout) {
   await page.goto(`${ORIGIN}/?${query}`);
   // Either the intro page or the game: the intro page shows only on the
   // context's first page without a ?map=, until its Play button is pressed
