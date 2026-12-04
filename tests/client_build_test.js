@@ -480,3 +480,23 @@ Deno.test("client build: Client_IndexAssets and Client_ServiceWorker wire hashed
     "missing SHELL passed",
   );
 });
+
+Deno.test("client build: static/llms.txt ships as it is, and index.html links it", async () => {
+  const path = "static/llms.txt";
+  const html = await Deno.readTextFile(new URL("index.html", root));
+  assert(
+    /<link\b[^>]*rel="alternate"[^>]*href="static\/llms\.txt">/.test(html),
+    "index.html has no link to llms.txt",
+  );
+  // copied byte for byte into dist/, not handed to Vite
+  assert(Client_Allowed(path), "not on the allowlist");
+  assert(Client_DenyReason(path) === null, "denied");
+  assert(Client_IsBundleInput(path) === false, "Vite would consume it");
+  assert(CLIENT_FILES.includes(path), "a build without it must fail");
+  assert(Client_CheckDist([path], [path]).length === 0, "a stray in dist/");
+
+  const text = await Deno.readTextFile(new URL(path, root));
+  for (const call of ["window.icaro", "icaro.help()", "icaro.use("]) {
+    assert(text.includes(call), "llms.txt doesn't mention " + call);
+  }
+});

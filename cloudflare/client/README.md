@@ -33,7 +33,9 @@ checks what landed in `dist/` against the same rules. It refuses to run while a
 client file, `base/` or `tools/base/` has uncommitted changes, so a deploy is
 what `HEAD` holds; `--allow-dirty` overrides that for a test deploy.
 `tests/client_build_test.js` covers the rules and checks that every file `sw.js`
-precaches and `index.html` links is on the allowlist.
+precaches and `index.html` links is on the allowlist. `static/llms.txt` (the
+play surface, for agents on the page) is copied as it is, and the build fails
+without it.
 
 Two paks are deployed, both Icaro's own: its base, at
 `static/icaro/id1/pak0.pak`, and its engine pak, at `static/icaro/engine.pak`.

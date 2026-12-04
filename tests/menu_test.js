@@ -624,3 +624,105 @@ Deno.test("a touch on the modal YES answers it at any menu scale", () => {
     }
   });
 });
+
+// Moves the cursor to a row (the menus keep it between visits)
+function cursorTo(id) {
+  const target = menu.M_MenuRows().findIndex((r) => r.id === id);
+  assertEqual(target >= 0, true, "row " + id);
+  for (let i = 0; i < 64 && menu.M_AgentState().cursor !== target; i++) {
+    menu.M_Keydown(keys.K_DOWNARROW);
+  }
+}
+
+// The rows the open menu draws in its label column, top to bottom
+async function drawnLabels() {
+  const gl_draw = await import("../src/core/gl_draw.ts");
+  const lines = new Map();
+  TC_BindClient({
+    Draw_CachePic: () => ({ width: 0, height: 0 }),
+    Draw_Pic: () => {},
+    Draw_TransPic: () => {},
+    Draw_Character: (x, y, code) => {
+      const mx = x - ((gl_draw.Draw_GetVirtualWidth() - 320) >> 1);
+      if (mx < 16 || mx >= 200 || code < 128) return; // values, cursor
+      lines.set(y, (lines.get(y) ?? "") + String.fromCharCode(code - 128));
+    },
+    S_LocalSound: () => {},
+  });
+  menu.M_Draw();
+  return [...lines].sort((a, b) => a[0] - b[0]).map((l) => l[1].trim());
+}
+
+Deno.test("every options row has a stable id and the label it draws", async () => {
+  try {
+    cmd.Cmd_ExecuteString("menu_options");
+    const rows = menu.M_MenuRows();
+    assertEqual(
+      rows.map((r) => r.id.replace("options.", "")).join(" "),
+      "controls console reset texture_filtering screen_size brightness " +
+        "mouse_speed music_volume sound_volume always_run invert_mouse " +
+        "lookspring lookstrafe crosshair touch advanced game_data credits",
+      "ids",
+    );
+    assertEqual(
+      rows.map((r) => r.label).join("|"),
+      (await drawnLabels()).join("|"),
+      "labels",
+    );
+    for (const r of rows) {
+      assertEqual(r.value !== null, r.kind !== "button", r.id + " value");
+    }
+    // the cursor walks exactly these rows
+    cursorTo("options.controls");
+    for (let i = 0; i < rows.length; i++) {
+      assertEqual(menu.M_AgentState().cursor, i, "cursor");
+      menu.M_Keydown(keys.K_DOWNARROW);
+    }
+    assertEqual(menu.M_AgentState().cursor, 0, "cursor wraps");
+  } finally {
+    key_state.key_dest = keys.key_game;
+    menu_state.m_state = menu.m_none;
+    TC_BindClient();
+  }
+});
+
+Deno.test("the pages under Options give their rows unique ids and labels", () => {
+  const check = (name) => {
+    const rows = menu.M_MenuRows();
+    assertEqual(rows.length > 0, true, name + " has rows");
+    assertEqual(
+      new Set(rows.map((r) => r.id)).size,
+      rows.length,
+      name + " ids are unique",
+    );
+    for (const r of rows) {
+      assertEqual(r.label.length > 0, true, r.id + " has a label");
+      assertEqual(/^[a-z]+\.[^ ]/.test(r.id), true, "id " + r.id);
+    }
+    return rows;
+  };
+  try {
+    TC_BindClient();
+    cmd.Cmd_ExecuteString("menu_keys");
+    assertEqual(check("keys")[0].id, "keys.+attack", "keys id");
+    cmd.Cmd_ExecuteString("menu_options");
+    cursorTo("options.touch");
+    menu.M_Keydown(keys.K_ENTER);
+    check("touch");
+    menu.M_Keydown(keys.K_ESCAPE);
+    cursorTo("options.advanced");
+    menu.M_Keydown(keys.K_ENTER);
+    const pages = check("advanced").length;
+    for (let i = 0; i < pages; i++) {
+      menu.M_Keydown(keys.K_ENTER);
+      assertEqual(menu_state.m_state, menu.m_advpage, "page open");
+      const rows = check("page " + i);
+      assertEqual(rows.at(-1).id, "advpage.reset", "last row");
+      menu.M_Keydown(keys.K_ESCAPE);
+      menu.M_Keydown(keys.K_DOWNARROW);
+    }
+  } finally {
+    key_state.key_dest = keys.key_game;
+    menu_state.m_state = menu.m_none;
+  }
+});

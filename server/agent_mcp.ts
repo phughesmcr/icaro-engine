@@ -705,7 +705,7 @@ export function agent_mcp_server(): McpServer {
     "menu",
     {
       description:
-        "Selects the open menu row whose label contains the text (main, single player and multiplayer menus).",
+        "Selects the open menu row with that id, or whose label contains the text (main, single player, multiplayer and quit menus, Options and its pages).",
       inputSchema: MENU_ARGS,
       annotations: LOCAL,
     },

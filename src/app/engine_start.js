@@ -88,6 +88,7 @@ import {
   AGENT_HELP,
   Agent_Key,
   Agent_Lockstep,
+  Agent_Menu,
   Agent_MenuSelect,
   Agent_Mode,
   Agent_NewGame,
@@ -99,6 +100,7 @@ import {
   Agent_Screenshot,
   Agent_Step,
   Agent_TurnTo,
+  Agent_Use,
 } from "../games/quake/agent.ts";
 import { vid_state } from "../platform/vid_state.ts";
 
@@ -161,6 +163,7 @@ function Agent_ExposeAPI() {
     goto: (target, opts = {}) => Agent_Goto(target, opts),
     turn_to: (target, opts = {}) => Agent_TurnTo(target, opts),
     attack: (target, opts = {}) => Agent_Attack(target, opts),
+    use: (target = null, opts = {}) => Agent_Use(target, opts),
     observe: (opts = {}) => Agent_Observe(opts),
     rl_spec: (opts = {}) => Agent_RLSpec(opts),
     rl_observe: (opts = {}) => Agent_RLObserve(opts),
@@ -168,6 +171,7 @@ function Agent_ExposeAPI() {
     cmd: (text) => Agent_Command(text),
     key: (name, count = 1) => Agent_Key(name, count),
     menu: (label) => Agent_MenuSelect(label),
+    menu_rows: () => Agent_Menu(),
     screenshot: (width = 320) =>
       Agent_Screenshot(
         vid_state.renderer.domElement,
