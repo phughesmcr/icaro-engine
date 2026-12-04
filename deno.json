@@ -78,31 +78,109 @@
     ]
   },
   "tasks": {
-    "lint": "deno lint",
-    "lobby": "deno run '--allow-net=[::]:4433,0.0.0.0:4433,127.0.0.1:4433,127.0.0.1:4434,127.0.0.1:4435,127.0.0.1:4436,127.0.0.1:4437,127.0.0.1:4438,127.0.0.1:4439,127.0.0.1:4440,127.0.0.1:4441,127.0.0.1:4442,127.0.0.1:4443,challenges.cloudflare.com:443' --allow-read=server/cert.pem,server/key.pem --allow-run=deno --allow-env=TURNSTILE_SITEKEY,TURNSTILE_SECRET,TURNSTILE_HOSTNAMES,ICARO_DATA,HOME,USERPROFILE --unstable-net server/lobby_server.ts -cert server/cert.pem -key server/key.pem -wsport 4433",
-    "game": "deno run '--allow-net=[::]:4433,0.0.0.0:4433,127.0.0.1:4433' --allow-read --allow-env=ICARO_DATA,HOME,USERPROFILE --unstable-net server/game_server.ts -cert server/cert.pem -key server/key.pem -map start -wsport 4433",
-    "test": "deno test --parallel --preload=tests/support/preload.js --allow-read --allow-write --allow-env=FAKE_ROOM_PLAYERS_FILE,FAKE_ROOM_ARGS_FILE,ICARO_DATA,HOME,USERPROFILE --allow-run=./tests/fixtures/fake_room_server.sh,deno tests/",
-    "ref": "deno run --no-prompt --allow-read --allow-env=TMPDIR --allow-run=git tools/dev/ref.ts",
-    "dev-run": "deno run --no-prompt --allow-read --allow-write --allow-env=ICARO_DATA,HOME,USERPROFILE,INIT_CWD --allow-run=deno,node tools/dev/run.ts",
-    "dev-tour": "deno run --no-prompt --allow-read --allow-write --allow-env=ICARO_DATA,HOME,USERPROFILE --allow-run=deno,node tools/dev/tour.ts",
-    "dev-compare": "deno run --no-prompt --allow-read --allow-write --allow-env --allow-run=deno,node,git,tar,cp,npm tools/dev/compare.ts",
-    "bench-ab": "deno run --no-prompt --allow-read --allow-write --allow-env --allow-run=deno,git,tar,cp,npm tools/dev/bench_ab.ts",
-    "dev": "node node_modules/vite/bin/vite.js",
-    "serve": "node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 8137 --strictPort",
-    "smoke": "node tools/browser/smoke.js",
-    "perf": "node tools/browser/perf.js",
-    "agent-mcp": "deno run --no-prompt --allow-read --allow-env=ICARO_DATA,HOME,USERPROFILE server/agent_mcp.ts",
-    "dev-mcp": "deno run --no-prompt --allow-read --allow-write --allow-env=ICARO_DATA,HOME,USERPROFILE --allow-run=deno,node server/dev_mcp.ts",
-    "check": "deno check src/app/main.ts src/platform/*.ts src/platform/browser/*.ts src/platform/desktop/*.ts src/core/*.ts src/render/*.ts src/games/quake/*.ts src/app/dev/*.ts tools/dev/*.ts server/*.ts desktop/main.js cloudflare/client/build.js tools/base/main.js tools/base/qc_main.js tools/base/render.js tools/fetch_data.js tools/layer_graph.js tools/worktree_setup.js tests/net_channel_test.ts tests/quic_listen_test.ts tests/desktop_adapter_test.ts",
-    "ci": "deno fmt --check && deno task test && deno task lint && deno task check",
-    "worktree-setup": "deno run --allow-read --allow-write=. --allow-run=git,cp,ln,npm tools/worktree_setup.js",
-    "base-build": "deno run --no-prompt --allow-read --allow-write --allow-env=ICARO_DATA,HOME,USERPROFILE tools/base/main.js",
-    "base-qc": "deno run --no-prompt --allow-read --allow-write --allow-env=FTEQCC,ICARO_DATA,HOME,USERPROFILE --allow-run tools/base/qc_main.js",
-    "base-render": "deno run --no-prompt --allow-read --allow-write tools/base/render.js",
-    "fetch-data": "deno run --no-prompt --allow-net=github.com,release-assets.githubusercontent.com --allow-read --allow-write --allow-env=ICARO_DATA,HOME,USERPROFILE tools/fetch_data.js",
-    "layers": "deno run --allow-read=. --allow-write=tools/layer_baseline.txt tools/layer_graph.js",
-    "image-check": "sh tools/check_container_image.sh",
-    "client-build": "deno run --allow-read=. --allow-write=cloudflare/client/dist --allow-run=git,node cloudflare/client/build.js",
-    "desktop": "deno task client-build && npx electron desktop/main.js"
+    "lint": {
+      "description": "Lint the engine, servers, tests and tools. Zero problems.",
+      "command": "deno lint"
+    },
+    "lobby": {
+      "description": "Lobby server on port 4433. Needs server/cert.pem and server/key.pem.",
+      "command": "deno run '--allow-net=[::]:4433,0.0.0.0:4433,127.0.0.1:4433,127.0.0.1:4434,127.0.0.1:4435,127.0.0.1:4436,127.0.0.1:4437,127.0.0.1:4438,127.0.0.1:4439,127.0.0.1:4440,127.0.0.1:4441,127.0.0.1:4442,127.0.0.1:4443,challenges.cloudflare.com:443' --allow-read=server/cert.pem,server/key.pem --allow-run=deno --allow-env=TURNSTILE_SITEKEY,TURNSTILE_SECRET,TURNSTILE_HOSTNAMES,ICARO_DATA,HOME,USERPROFILE --unstable-net server/lobby_server.ts -cert server/cert.pem -key server/key.pem -wsport 4433"
+    },
+    "game": {
+      "description": "Game server on the start map, WebSocket port 4433. Needs server/cert.pem and server/key.pem.",
+      "command": "deno run '--allow-net=[::]:4433,0.0.0.0:4433,127.0.0.1:4433' --allow-read --allow-env=ICARO_DATA,HOME,USERPROFILE --unstable-net server/game_server.ts -cert server/cert.pem -key server/key.pem -map start -wsport 4433"
+    },
+    "test": {
+      "description": "Full suite, files in parallel (about 20s on 12 cores). The preload gives each file an empty in-memory localStorage.",
+      "command": "deno test --parallel --preload=tests/support/preload.js --allow-read --allow-write --allow-env=FAKE_ROOM_PLAYERS_FILE,FAKE_ROOM_ARGS_FILE,ICARO_DATA,HOME,USERPROFILE --allow-run=./tests/fixtures/fake_room_server.sh,deno tests/"
+    },
+    "ref": {
+      "description": "Where a function, cvar, command or builtin is defined, in the pinned reference engines and in Icaro.",
+      "command": "deno run --no-prompt --allow-read --allow-env=TMPDIR --allow-run=git tools/dev/ref.ts"
+    },
+    "dev-run": {
+      "description": "Drive the engine from a short script. The default export gets open; a session (map, cmd, step, eval, dev, log) is an engine in its own process, headless or in Playwright (--backend browser, with shot and stats).",
+      "command": "deno run --no-prompt --allow-read --allow-write --allow-env=ICARO_DATA,HOME,USERPROFILE,INIT_CWD --allow-run=deno,node tools/dev/run.ts"
+    },
+    "dev-tour": {
+      "description": "Load each named map, or every map, of --base and --game, headless or --browser, and fail on errors.",
+      "command": "deno run --no-prompt --allow-read --allow-write --allow-env=ICARO_DATA,HOME,USERPROFILE --allow-run=deno,node tools/dev/tour.ts"
+    },
+    "dev-compare": {
+      "description": "A capture script's shots on a commit (--ref) and the working tree, on both renderers.",
+      "command": "deno run --no-prompt --allow-read --allow-write --allow-env --allow-run=deno,node,git,tar,cp,npm tools/dev/compare.ts"
+    },
+    "bench-ab": {
+      "description": "Run a tools/bench benchmark alternately on a commit (--ref) and the working tree. Fails on a checksum mismatch. Checksums change only when behaviour does.",
+      "command": "deno run --no-prompt --allow-read --allow-write --allow-env --allow-run=deno,git,tar,cp,npm tools/dev/bench_ab.ts"
+    },
+    "dev": {
+      "description": "Vite dev server on port 5173. Run npm ci first.",
+      "command": "node node_modules/vite/bin/vite.js"
+    },
+    "serve": {
+      "description": "Vite on http://127.0.0.1:8137/. Run npm ci first.",
+      "command": "node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 8137 --strictPort"
+    },
+    "smoke": {
+      "description": "Headless Chromium smoke test of both renderers. Fails on a console, page, request or WebGPU error.",
+      "command": "node tools/browser/smoke.js"
+    },
+    "perf": {
+      "description": "Browser frame times, on LibreQuake by default. --base and --game select other content.",
+      "command": "node tools/browser/perf.js"
+    },
+    "agent-mcp": {
+      "description": "Stdio MCP server over the headless host (server/headless_host.ts).",
+      "command": "deno run --no-prompt --allow-read --allow-env=ICARO_DATA,HOME,USERPROFILE server/agent_mcp.ts"
+    },
+    "dev-mcp": {
+      "description": "Stdio MCP server over dev-run's sessions, without eval. Named in .mcp.json.",
+      "command": "deno run --no-prompt --allow-read --allow-write --allow-env=ICARO_DATA,HOME,USERPROFILE --allow-run=deno,node server/dev_mcp.ts"
+    },
+    "check": {
+      "description": "Type-check the engine, servers, desktop shell, tools and typed tests.",
+      "command": "deno check src/app/main.ts src/platform/*.ts src/platform/browser/*.ts src/platform/desktop/*.ts src/core/*.ts src/render/*.ts src/games/quake/*.ts src/app/dev/*.ts tools/dev/*.ts server/*.ts desktop/main.js cloudflare/client/build.js tools/base/main.js tools/base/qc_main.js tools/base/render.js tools/fetch_data.js tools/layer_graph.js tools/worktree_setup.js tests/net_channel_test.ts tests/quic_listen_test.ts tests/desktop_adapter_test.ts"
+    },
+    "ci": {
+      "description": "Format check, test, lint and type-check. Must pass before work is done.",
+      "command": "deno fmt --check && deno task test && deno task lint && deno task check"
+    },
+    "worktree-setup": {
+      "description": "Set up a new git worktree: link the main checkout's server certs and give it its own node_modules. Once per worktree.",
+      "command": "deno run --allow-read --allow-write=. --allow-run=git,cp,ln,npm tools/worktree_setup.js"
+    },
+    "base-build": {
+      "description": "Build Icaro's base and engine paks into <data>/icaro/.",
+      "command": "deno run --no-prompt --allow-read --allow-write --allow-env=ICARO_DATA,HOME,USERPROFILE tools/base/main.js"
+    },
+    "base-qc": {
+      "description": "Recompile base/qc/ ($FTEQCC or <data>/fteqcc). After a QuakeC change, commit progs.dat and progs.sha256 together.",
+      "command": "deno run --no-prompt --allow-read --allow-write --allow-env=FTEQCC,ICARO_DATA,HOME,USERPROFILE --allow-run tools/base/qc_main.js"
+    },
+    "base-render": {
+      "description": "PNG and WAV previews of the base, written into the given folder. Never commit them.",
+      "command": "deno run --no-prompt --allow-read --allow-write tools/base/render.js"
+    },
+    "fetch-data": {
+      "description": "Fetch the pinned LibreQuake into the data folder.",
+      "command": "deno run --no-prompt --allow-net=github.com,release-assets.githubusercontent.com --allow-read --allow-write --allow-env=ICARO_DATA,HOME,USERPROFILE tools/fetch_data.js"
+    },
+    "layers": {
+      "description": "Report imports that break the layer plan, against tools/layer_baseline.txt. --update rewrites the baseline; rerun it after merging dev.",
+      "command": "deno run --allow-read=. --allow-write=tools/layer_baseline.txt tools/layer_graph.js"
+    },
+    "image-check": {
+      "description": "Check the game-room Docker image for data that must not ship. Pin the same Deno version in .tool-versions and server/Dockerfile.",
+      "command": "sh tools/check_container_image.sh"
+    },
+    "client-build": {
+      "description": "Build cloudflare/client/dist/. Run wrangler only from inside a Worker's folder.",
+      "command": "deno run --allow-read=. --allow-write=cloudflare/client/dist --allow-run=git,node cloudflare/client/build.js"
+    },
+    "desktop": {
+      "description": "Build the client and open it in Electron.",
+      "command": "deno task client-build && npx electron desktop/main.js"
+    }
   }
 }
