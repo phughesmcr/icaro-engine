@@ -363,7 +363,8 @@ function absolutePath(p: string): string {
  */
 export async function RoomManager_CreateRoom(config: {
   map: string;
-  maxPlayers: number;
+  /** clamped by RoomManager_ClampMaxPlayers; the default when absent */
+  maxPlayers?: number;
   hostName: string;
   gameOptions?: GameOptions;
   owner?: string;

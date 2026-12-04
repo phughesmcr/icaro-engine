@@ -1,4 +1,3 @@
-// @ts-nocheck: renamed from .js; typed in the next PR.
 // The game data the repository's own code runs on when nobody names other
 // data (web-only, no C counterpart): the tests, the benchmarks in
 // tools/bench/, the headless host (headless_host.ts) and the agent MCP

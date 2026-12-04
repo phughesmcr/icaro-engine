@@ -1,4 +1,3 @@
-// @ts-nocheck: renamed from .js; typed in the next PR.
 // Which file of the game data folder (data_dir.ts) answers a URL the browser
 // asks for under /static/ (web-only, no C counterpart). The Vite dev and
 // preview servers use it (vite.config.ts); it maps as desktop/files.js maps
@@ -10,7 +9,7 @@ import { COM_GameDirIsValid } from "../src/platform/sys.ts";
 const DATA_BASES = ["id1", "rerelease", "librequake", "icaro"];
 
 /** Whether a name may start a path in the data folder as a game directory. */
-export function DataDir_IsGameDir(name) {
+export function DataDir_IsGameDir(name: string): boolean {
   return COM_GameDirIsValid(name) ||
     DATA_BASES.includes(String(name).toLowerCase());
 }
@@ -27,10 +26,10 @@ export function DataDir_IsGameDir(name) {
  * Returns the candidate paths, first match wins; none for a name outside the
  * data folder's layout. Paks match in any case (PAK0.PAK), see DataDir_Find.
  */
-export function DataDir_Candidates(rest, data) {
+export function DataDir_Candidates(rest: string, data: string): string[] {
   if (/^pak\d+\.pak$/i.test(rest)) return [data + "id1/" + rest];
   const slash = rest.indexOf("/");
-  const out = [];
+  const out: string[] = [];
   if (slash > 0 && DataDir_IsGameDir(rest.slice(0, slash))) {
     out.push(data + rest);
   }
