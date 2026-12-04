@@ -124,7 +124,8 @@ export function SCR_HudLines(size: number, vrectScale: number) {
  * units and returns how many there are. There are none when the view takes
  * those rows (scr_sbaralpha below 1, the modern or CSQC HUD, viewsize 120).
  * Sbar_Draw's other call, the whole row when scr_sbaralpha is below 1, never
- * runs: sb_lines is 0 then.
+ * runs: sb_lines is 0 then. Leaves the default canvas current, with no
+ * clipping.
  */
 export function SCR_SbarStrips() {
   if (hud_lines === 0 || cl.intermission) return 0;
