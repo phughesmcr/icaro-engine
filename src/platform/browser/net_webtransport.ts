@@ -1484,7 +1484,7 @@ function _WT_WriteReliableFrame(
  */
 export function WT_QSendMessage(sock: QSocket, data: wt_message_t): number {
   const conn = sock.driverdata as WebTransportConnection | null;
-  if (conn == null || !conn.connected) return -1;
+  if (conn == null || conn.connected !== true) return -1;
 
   // Check for previous async error (detected on last call)
   if (conn.error != null) {
@@ -1547,7 +1547,7 @@ export function WT_SendUnreliableMessage(
   data: wt_message_t,
 ): number {
   const conn = sock.driverdata as WebTransportConnection | null;
-  if (conn == null || !conn.connected) {
+  if (conn == null || conn.connected !== true) {
     Con_DPrintf("WT_SendUnreliableMessage: no connection\n");
     return -1;
   }

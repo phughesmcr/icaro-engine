@@ -8,7 +8,7 @@ import { msg_state } from "../src/core/msg_state.ts";
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../src/render/gl_rsurf.ts");
 
-const { net_port } = await import("../src/platform/net_framing.ts");
+const { watchConnectFailure } = await import("./support/net_failure.js");
 const rtc = await import("../src/platform/browser/net_webrtc.ts");
 const netMain = await import("../src/core/net_main.ts");
 const { NET_RegisterBrowserTransports } = await import(
@@ -1095,25 +1095,20 @@ Deno.test("RTC: the connect deadline gives up when no answer comes", async () =>
     rtc.RTC_SetSignaller(lobby);
     const freeBefore = freeSocketCount();
 
-    const calls = [];
-    const connectionError = net_port.connectionError;
-    const savedHistory = globalThis.history;
-    net_port.connectionError = (reason) => calls.push(reason);
-    // A room address is not in the page URL: the failure leaves it alone
-    globalThis.history = { replaceState: () => calls.push("url") };
+    const watch = watchConnectFailure();
     let result, output;
     try {
       ({ result, output } = await captureOutput(() =>
         rtc.RTC_Connect("rtc:" + ROOM)
       ));
     } finally {
-      net_port.connectionError = connectionError;
-      globalThis.history = savedHistory;
+      watch.restore();
     }
+    // A room address is not in the page URL: the failure leaves it alone
     assertEqual(
-      calls.join(),
-      "Connection timed out - the host may have left",
-      "menu message only",
+      watch.calls.join(),
+      "key_menu,error: Connection timed out - the host may have left",
+      "menu only",
     );
     assertEqual(result, null, "connect failed");
     assert(output.includes("timed out"), "timeout logged: " + output);

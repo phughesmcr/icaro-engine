@@ -9,7 +9,7 @@ await import("../src/render/gl_rsurf.ts");
 const server = await import("../server/net_websocket_server.ts");
 const client = await import("../src/platform/browser/net_websocket.ts");
 const netMain = await import("../src/core/net_main.ts");
-const { net_port } = await import("../src/platform/net_framing.ts");
+const { watchConnectFailure } = await import("./support/net_failure.js");
 const { NET_RegisterBrowserTransports } = await import(
   "../src/app/net_browser.ts"
 );
@@ -89,37 +89,6 @@ client.WS_SetTimeouts({
   handshakeMs: 1000,
   closeFlushMs: 300,
 });
-
-// Record what a failed connect does to the menus and the page URL.
-function watchFailure(quiet = false) {
-  const calls = [];
-  const names = [
-    "connectionError",
-    "openMainMenu",
-    "setKeyDestMenu",
-    "quietConnect",
-  ];
-  const saved = names.map((name) => net_port[name]);
-  const savedHistory = globalThis.history;
-  const savedWindow = globalThis.window;
-  const savedLocation = globalThis.location;
-  net_port.connectionError = (reason) => calls.push("error: " + reason);
-  net_port.openMainMenu = () => calls.push("main menu");
-  net_port.setKeyDestMenu = () => calls.push("key_menu");
-  net_port.quietConnect = () => quiet;
-  globalThis.history = { replaceState: () => calls.push("url") };
-  globalThis.window = {};
-  globalThis.location = new URL("http://localhost/?room=ABC");
-  return {
-    calls,
-    restore() {
-      names.forEach((name, i) => net_port[name] = saved[i]);
-      globalThis.history = savedHistory;
-      globalThis.window = savedWindow;
-      globalThis.location = savedLocation;
-    },
-  };
-}
 
 // Server setup, as setupServer in webtransport_test_env.js but with the
 // WebSocket server driver in slot 1.
@@ -1133,7 +1102,7 @@ Deno.test("WS: a connect past its deadline closes its lobby socket and returns t
         return pair.client; // never opens
       };
 
-      const watch = watchFailure(quiet);
+      const watch = watchConnectFailure(quiet);
       try {
         const { result } = await captureOutput(() =>
           client.WS_Connect("ws://127.0.0.1:4433?room=ABC")
@@ -1165,7 +1134,7 @@ Deno.test("WS: a socket that fails returns to the main menu unless the connect i
       return pair.client;
     };
 
-    const watch = watchFailure(quiet);
+    const watch = watchConnectFailure(quiet);
     try {
       const { result } = await captureOutput(() =>
         client.WS_Connect("ws://127.0.0.1:4433")
