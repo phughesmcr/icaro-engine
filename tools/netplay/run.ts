@@ -55,6 +55,8 @@ export interface netplay_script_t {
    * transport driver (impair.ts), so sequences and acks behave as on a network
    */
   impair?: netplay_impair_t;
+  /** A coop room, where spawn points are taken in a fixed order */
+  coop?: boolean;
   /** The measured window */
   seconds: number;
   /** Time between the last signon and the window */
@@ -90,7 +92,14 @@ const MAX_CLIENTS = 16; // MAX_SCOREBOARD
 
 /** The script with its defaults, or an Error naming what is wrong */
 function checkScript(script: netplay_script_t) {
-  const { map = "start", seconds, settle = 1, seed = 1, runs = 1 } = script;
+  const {
+    map = "start",
+    coop = false,
+    seconds,
+    settle = 1,
+    seed = 1,
+    runs = 1,
+  } = script;
   const { ticrate = 0.05, register_deathmatch = false } = script;
   const { impair = "cvars" } = script;
   const fail = (what: string) => {
@@ -118,6 +127,7 @@ function checkScript(script: netplay_script_t) {
   });
   return {
     map,
+    coop,
     ticrate,
     register_deathmatch,
     impair,
@@ -242,14 +252,14 @@ async function runOnce(
   const room = await netplay_start_room({
     map: script.map,
     maxclients: script.clients.length,
+    coop: script.coop,
     pak,
     ticrate: script.ticrate,
     register_deathmatch: script.register_deathmatch,
   });
   const clients: ReturnType<typeof spawnClient>[] = [];
   try {
-    // One at a time: client i takes player slot i, and the maps with one
-    // spawn point (Icaro's base) need each gone before the next arrives
+    // One at a time: client i takes player slot i
     for (const [i, client] of script.clients.entries()) {
       const spawned = spawnClient(room.port, {
         url: room.url,

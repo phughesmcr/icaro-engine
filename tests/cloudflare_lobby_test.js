@@ -549,3 +549,57 @@ Deno.test("Cloudflare lobby: LIST and CREATE payloads are capped", async () => {
     assertEqual(ws.closed?.code, 1000, "closed");
   }
 });
+
+Deno.test("Cloudflare lobby: a public room with a refused name gets an error", async () => {
+  const core = new LobbyCore(fakeCtx(), {});
+  const ws = await connect(core, "10.0.0.1");
+  await core.message(
+    ws,
+    frame(LOBBY_HOST, { public: true, hostName: "www.spam.example" }),
+  );
+  assertEqual(ws.sent[0].type, LOBBY_ERROR, "error");
+  assertEqual(ws.closed.code, 1000, "one request, then closed");
+  assertEqual(core.lobby.rooms.size, 0, "no room");
+});
+
+Deno.test("Cloudflare lobby: BLOCKED_HOSTS refuses a new room and removes a live one", async () => {
+  const ctx = fakeCtx();
+  const before = new LobbyCore(ctx, {});
+  const blocked = await connect(before, "10.0.0.9");
+  await before.message(
+    blocked,
+    frame(LOBBY_HOST, { public: true, hostName: "Bad" }),
+  );
+  const kept = await connect(before, "10.0.0.1");
+  await before.message(
+    kept,
+    frame(LOBBY_HOST, { public: true, hostName: "Good" }),
+  );
+  assertEqual(before.lobby.rooms.size, 2, "both hosted");
+
+  // The object restarts with the var set
+  const core = new LobbyCore(ctx, { BLOCKED_HOSTS: "10.0.0.9" });
+  assertEqual(blocked.closed.code, 1008, "blocked host closed");
+  assertEqual(kept.closed, null, "other host stays");
+  const list = await connect(core, "10.0.0.2");
+  await core.message(list, frame(LOBBY_LIST, { rtc: true }));
+  assertEqual(
+    list.sent[0].body.map((room) => room.hostName).join(),
+    "Good",
+    "listed",
+  );
+
+  const again = await connect(core, "10.0.0.9");
+  await core.message(again, frame(LOBBY_HOST, {}));
+  assertEqual(again.sent[0].type, LOBBY_ERROR, "refused");
+  assertEqual(core.lobby.rooms.size, 1, "no new room");
+});
+
+Deno.test("Cloudflare lobby: an IP with too many idle sockets can't open another", async () => {
+  const core = new LobbyCore(fakeCtx(), {});
+  for (let i = 0; i < RTC_LOBBY_LIMITS.maxIdleSessionsPerIp; i++) {
+    await connect(core, "10.0.0.1");
+  }
+  assertEqual(core.canAccept("10.0.0.1"), false, "refused");
+  assertEqual(core.canAccept("10.0.0.2"), true, "another IP");
+});

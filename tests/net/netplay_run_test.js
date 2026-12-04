@@ -11,26 +11,25 @@ const tap = (from, to, cmd) => [
   { at: to, cmd: "-" + cmd },
 ];
 
-// Icaro's base start map has one spawn: each leaves it before the next joins,
-// then paces for the window in its own part of the room
-const pace = (there, back) => [
-  ...tap(0, 0.7, there),
-  ...tap(0.8, 1.5, back),
-  ...tap(1.6, 2.3, there),
-  ...tap(2.4, 3, back),
+// Coop, so each client gets the same spawn point in every run: (96, 256),
+// (96, 64) and (192, 64), facing east. All three pace north and south in step,
+// which keeps them apart.
+const pace = [
+  ...tap(0, 0.7, "moveleft"),
+  ...tap(0.8, 1.5, "moveright"),
+  ...tap(1.6, 2.3, "moveleft"),
+  ...tap(2.4, 3, "moveright"),
 ];
 
 const SCRIPT = {
+  coop: true,
   seconds: 3,
   seed: 3,
   runs: 2,
   clients: [
-    { join: tap(0, 2.2, "forward"), moves: pace("moveleft", "moveright") },
-    { join: tap(0, 1, "moveleft"), moves: pace("forward", "back") },
-    {
-      moves: pace("moveright", "moveleft"),
-      profile: { lag: 100, loss: 5 },
-    },
+    { moves: pace },
+    { moves: pace },
+    { moves: pace, profile: { lag: 100, loss: 5 } },
   ],
 };
 

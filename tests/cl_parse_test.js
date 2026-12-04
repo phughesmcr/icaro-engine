@@ -420,6 +420,68 @@ Deno.test("bad svc_lightstyle and svc_updatestat indexes are Host_Errors", () =>
   }
 });
 
+/** Parses `bytes` under `protocol`, then restores what the parse touched */
+function withServerBytes(protocol, bytes, fn) {
+  const saved = { state: cls.state, viewentity: cl.viewentity };
+  try {
+    assert(CL_SetProtocol(protocol, 0), "unknown protocol");
+    withServerMessage(
+      (m) => common.SZ_Write(m, new Uint8Array(bytes), bytes.length),
+      fn,
+    );
+  } finally {
+    CL_SetProtocol(PROTOCOL_ICARO, 0);
+    cls.state = saved.state;
+    cl.viewentity = saved.viewentity;
+  }
+}
+
+Deno.test("a message that ends where an index goes is a Host_Error", () => {
+  const colormap = "CL_ParseUpdate: colormap -1";
+  for (
+    const [protocol, bytes, error] of [
+      [15, [0x0c], "svc_lightstyle > MAX_LIGHTSTYLES"],
+      [15, [0x0d], "CL_ParseServerMessage: svc_updatename"],
+      [15, [0x0e], "CL_ParseServerMessage: svc_updatefrags"],
+      [15, [0x11], "CL_ParseServerMessage: svc_updatecolors"],
+      [15, [0x81, 0x08, 0x02], colormap],
+      [666, [0x81, 0x08, 0x02], colormap],
+    ]
+  ) {
+    withServerBytes(
+      protocol,
+      bytes,
+      () => expectHostError(() => CL_ParseServerMessage(), error),
+    );
+  }
+});
+
+// svc_setview [short], then svc_damage: armor, blood and three zero coords
+const setviewThenDamage = (
+  lo,
+  hi,
+) => [5, lo, hi, 19, 5, 10, ...Array(6).fill(0)];
+
+Deno.test("svc_setview refuses a number no entity can have", () => {
+  for (
+    const [lo, hi, num] of [[0xff, 0x7f, 32767], [0xff, 0xff, -1]]
+  ) {
+    withServerBytes(15, setviewThenDamage(lo, hi), () =>
+      expectHostError(
+        () => CL_ParseServerMessage(),
+        "svc_setview: " + num + " is an invalid entity number",
+      ));
+  }
+});
+
+Deno.test("svc_setview may name an entity no update has reached yet", () => {
+  withServerBytes(15, setviewThenDamage(0x88, 0x13), () => {
+    CL_ParseServerMessage(); // V_ParseDamage reads the entity's origin
+    assertEqual(cl.viewentity, 5000, "view entity");
+    assert(client.cl_entities[5000] !== undefined, "no entity 5000");
+  });
+});
+
 Deno.test("a bad serverinfo is a Host_Error, not a half-connected client", () => {
   const savedState = cls.state;
   try {
@@ -674,35 +736,6 @@ function serverCorpus(fuzz, protocol, flags, defs) {
   return { commands, bad, opcodes, captured: [] };
 }
 
-// What each of the known truncated-index throws sets or reads, and where
-const KNOWN_TRUNCATED_INDEX = [
-  ["setting 'map'", "CL_Parse_svc_lightstyle"],
-  ["setting 'name'", "CL_Parse_svc_updatename"],
-  ["setting 'frags'", "CL_Parse_svc_updatefrags"],
-  ["setting 'colors'", "CL_Parse_svc_updatecolors"],
-  ["reading 'translations'", "CL_ParseUpdate"],
-  ["reading 'translations'", "CL_ParseUpdateFitz"],
-];
-
-/** Whether `e` was thrown by one of them: its top frame and its property */
-function isKnownTruncatedIndex(e) {
-  const top = e.stack.split("\n").find((line) => /^\s+at /.test(line));
-  return e instanceof TypeError &&
-    KNOWN_TRUNCATED_INDEX.some(([property, name]) =>
-      e.message.includes(property) &&
-      (top.includes(`at ${name} `) || top.includes(`at Array.${name} `))
-    );
-}
-
-/**
- * Whether `e` is the known svc_damage throw: the view entity, which
- * svc_setview doesn't check, names no entity
- */
-function isKnownViewEntity(e) {
-  return e instanceof TypeError && /^\s+at V_ParseDamage /m.test(e.stack) &&
-    client.cl_entities[cl.viewentity] === undefined;
-}
-
 let fuzzSession = null;
 
 /**
@@ -844,12 +877,6 @@ async function fuzzServerMessages(protocol, flagList, count) {
     try {
       CL_ParseServerMessage();
     } catch (e) {
-      // Known bug, left until its fix: a message that ends where an index
-      // byte goes reads -1, which passes the upper bound check and throws.
-      // The badread keeps this to that case.
-      if (msg_state.msg_badread && isKnownTruncatedIndex(e)) return e.message;
-      // Known bug, left until its fix
-      if (isKnownViewEntity(e)) return e.message;
       // what _Host_Frame catches; anything else would escape the frame
       if (!/^Host_(Error|EndGame):/.test(e.message)) throw e;
       assertEqual(cls.state, ca_disconnected, "still connected after: " + e);

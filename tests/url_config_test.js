@@ -14,6 +14,7 @@ import {
   URLCfg_Game,
   URLCfg_GameSwitchSearch,
   URLCfg_Launcher,
+  URLCfg_LobbyPrompt,
   URLCfg_LobbyServer,
   URLCfg_MapPathIsSafe,
   URLCFG_MAX_CVARS,
@@ -22,6 +23,7 @@ import {
   URLCfg_PixelRatio,
   URLCfg_RenderScale,
 } from "../src/platform/browser/url_config.ts";
+import { URLCfg_AssetPathIsSafe } from "../src/platform/sys.ts";
 import {
   Cvar_FindVar,
   Cvar_RestoreServerChanges,
@@ -420,6 +422,54 @@ Deno.test("URLCfg_LobbyServer: public lobbies need a DNS name and TLS", () => {
     const got = URLCfg_LobbyServer(raw);
     if (got !== expected) {
       throw new Error(`${raw}: expected ${expected}, got ${got}`);
+    }
+  }
+});
+
+Deno.test("URLCfg_LobbyPrompt shows the whole host on lines that fit", () => {
+  const host = "official.example." + "a".repeat(60) + ".evil.example";
+  const prompt = URLCfg_LobbyPrompt("wss://" + host + "/mp");
+  const lines = prompt.split("\n");
+  for (const line of lines) {
+    if (line.length > 38) throw new Error("too wide: " + line);
+  }
+  if (lines.join("").includes(host) === false) throw new Error(prompt);
+});
+
+Deno.test("URLCfg_AssetPathIsSafe: relative paths that stay put", () => {
+  const good = [
+    "mak_cloudysky",
+    "unit1_",
+    "env/night-sky 2.0+!",
+    "progs/player.mdl",
+    "..hidden/a..b",
+  ];
+  for (const name of good) {
+    if (URLCfg_AssetPathIsSafe(name) !== true) throw new Error(name);
+  }
+  const bad = [
+    "",
+    "..",
+    "../x",
+    "a/../x",
+    "a/./x",
+    "a/..",
+    "/etc/x",
+    "//evil.example/x",
+    "a//x",
+    "a\\..\\x",
+    "%2e%2e/x",
+    "https://evil.example/x",
+    "data:x",
+    "a?b",
+    "a#b",
+    ".\t./x",
+    "a\nb",
+    "a\0b",
+  ];
+  for (const name of bad) {
+    if (URLCfg_AssetPathIsSafe(name) !== false) {
+      throw new Error(JSON.stringify(name));
     }
   }
 });

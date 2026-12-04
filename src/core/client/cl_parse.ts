@@ -1206,8 +1206,9 @@ export function CL_ParseUpdate(bits: number) {
     ent.colormap = null; // vid.colormap
   } else {
     // Deviation: id's C (and Ironwail) Sys_Error here, which in the browser
-    // replaces the page. Bad server data drops to the console instead.
-    if (i > cl.maxclients) {
+    // replaces the page. Bad server data drops to the console instead,
+    // including the -1 of a read past the end, which C lets through.
+    if (i < 0 || i > cl.maxclients) {
       Host_Error(
         "CL_ParseUpdate: colormap " + i + " >= cl.maxclients (entity " + num +
           ")",
@@ -1376,7 +1377,7 @@ function CL_ParseUpdateFitz(bits: number) {
     ent.colormap = null; // vid.colormap
   } else {
     // Deviation: Sys_Error in C (see CL_ParseUpdate)
-    if (i > cl.maxclients) {
+    if (i < 0 || i > cl.maxclients) {
       Host_Error(
         "CL_ParseUpdate: colormap " + i + " >= cl.maxclients (entity " + num +
           ")",
@@ -2289,13 +2290,23 @@ function CL_Parse_svc_setangle(_cmd: number) {
 }
 
 function CL_Parse_svc_setview(_cmd: number) {
-  cl.viewentity = MSG_ReadShort();
+  const num = MSG_ReadShort();
+  // Deviation: QuakeSpasm and Ironwail (cl_parse.c CL_ParseServerMessage,
+  // svc_setview) store any short and then read cl_entities[cl.viewentity]
+  // unchecked. cl_entities grows on demand here, so refuse a number no edict
+  // can have and allocate the rest: the view may precede its first update.
+  if (num < 0 || num >= MAX_EDICTS) {
+    Host_Error("svc_setview: " + num + " is an invalid entity number");
+  }
+  CL_EnsureEntities(num + 1);
+  cl.viewentity = num;
 }
 
 function CL_Parse_svc_lightstyle(_cmd: number) {
   const i = MSG_ReadByte();
-  // Deviation: Sys_Error in id's C and Ironwail; Host_Error keeps the page
-  if (i >= MAX_LIGHTSTYLES) {
+  // Deviation: Sys_Error in id's C and Ironwail; Host_Error keeps the page.
+  // A read past the end is -1, which C indexes with (see svc_updatename).
+  if (i < 0 || i >= MAX_LIGHTSTYLES) {
     Host_Error("svc_lightstyle > MAX_LIGHTSTYLES");
   }
   cl_lightstyle[i].map = MSG_ReadString();
@@ -2314,7 +2325,9 @@ function CL_Parse_svc_stopsound(_cmd: number) {
 function CL_Parse_svc_updatename(_cmd: number) {
   // Sbar_Changed();
   const i = MSG_ReadByte();
-  if (i >= cl.maxclients) {
+  // Deviation: a read past the end is -1, which QuakeSpasm and Ironwail
+  // (cl_parse.c) index with before their msg_badread Host_Error
+  if (i < 0 || i >= cl.maxclients) {
     Host_Error("CL_ParseServerMessage: svc_updatename > MAX_SCOREBOARD");
   }
   // svc_serverinfo allocates cl.scores; C reads it unchecked
@@ -2324,7 +2337,7 @@ function CL_Parse_svc_updatename(_cmd: number) {
 function CL_Parse_svc_updatefrags(_cmd: number) {
   // Sbar_Changed();
   const i = MSG_ReadByte();
-  if (i >= cl.maxclients) {
+  if (i < 0 || i >= cl.maxclients) {
     Host_Error("CL_ParseServerMessage: svc_updatefrags > MAX_SCOREBOARD");
   }
   // svc_serverinfo allocates cl.scores; C reads it unchecked
@@ -2334,7 +2347,7 @@ function CL_Parse_svc_updatefrags(_cmd: number) {
 function CL_Parse_svc_updatecolors(_cmd: number) {
   // Sbar_Changed();
   const i = MSG_ReadByte();
-  if (i >= cl.maxclients) {
+  if (i < 0 || i >= cl.maxclients) {
     Host_Error("CL_ParseServerMessage: svc_updatecolors > MAX_SCOREBOARD");
   }
   // svc_serverinfo allocates cl.scores; C reads it unchecked

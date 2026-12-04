@@ -27,8 +27,11 @@
 //
 // Not read here: ?room=, ?server= and ?transport= (connection plumbing in
 // sys.js, net_main.ts and the net drivers). URLCfg_LobbyServer below is the
-// check net_main.ts runs on ?server=, and URLCfg_MapPathIsSafe the one
-// cl_parse.ts runs on the map a server names before fetching it.
+// check net_main.ts runs on ?server=, and URLCfg_LobbyPrompt the question
+// engine_start.ts asks before one that isn't the page's default is used
+// (NET_UnconfirmedLobby). URLCfg_MapPathIsSafe is the check cl_parse.ts runs
+// on the map a server names before fetching it, and URLCfg_AssetPathIsSafe
+// (sys.ts) the one on skybox and model names that are fetched.
 //
 // The design is docs/audit/multiplayer-security.md, "URL-param config
 // design". Deliberate departures from it: no ?bind.<key>= (AGENTS.md: URL
@@ -753,6 +756,23 @@ export function URLCfg_LobbyServer(raw: unknown): string | null {
   if (URLCfg_HostIsLocal(hostname)) return lobby;
   if (URLCfg_HostIsDnsName(hostname) === false) return null;
   return u.protocol === "ws:" ? null : lobby;
+}
+
+// SCR_ModalMessage draws 40 characters of a line and drops the rest
+const LOBBY_PROMPT_WIDTH = 38;
+
+/**
+ * The yes/no question for NET_UnconfirmedLobby's lobby. The whole host is
+ * shown, wrapped: a cut-off one could read as another's.
+ */
+export function URLCfg_LobbyPrompt(lobby: string): string {
+  const host = new URL(lobby).host;
+  let lines = "";
+  for (let i = 0; i < host.length; i += LOBBY_PROMPT_WIDTH) {
+    lines += host.slice(i, i + LOBBY_PROMPT_WIDTH) + "\n";
+  }
+  return "This link names its own lobby:\n\n" + lines +
+    "\nConnect to it?\n";
 }
 
 // URLCfg_MapPathIsSafe is defined in sys.js and re-exported above.

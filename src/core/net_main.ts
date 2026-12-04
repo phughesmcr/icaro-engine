@@ -850,7 +850,8 @@ function _NET_Connect(
 //   ?transport=ws        use WebSocket
 //   ?transport=wt        use WebTransport (if the browser has it)
 //   ?server=<url>        the lobby; a ws:// or wss:// URL implies WebSocket,
-//                        any other scheme WebTransport
+//                        any other scheme WebTransport. One that isn't the
+//                        page's default is asked about first
 // Without either, a page on localhost uses WebTransport and the local lobby
 // (SYS_DEFAULT_LOBBY), and a page on any other host uses WebSocket and the
 // lobby at /mp on its own host (WS_DefaultServer): WebTransport's default
@@ -913,23 +914,64 @@ export function NET_MultiplayerAvailable(): boolean {
     _NET_DriverReady(net_rtcdriverlevel);
 }
 
-/**
- * The lobby URL: ?server= checked by URLCfg_LobbyServer, or the transport's
- * default. Null when ?server= is not a valid lobby address (callers
- * refuse to connect rather than fall back to a default).
- */
-export function NET_LobbyServer(): string | null {
-  const server = _NET_PageParam("server");
-  if (server !== null && server.length > 0) {
-    return _browser.lobbyServerCheck !== null ?
-      _browser.lobbyServerCheck(server) :
-      Sys_ParseLobbyURL(server);
-  }
-  if (NET_UseWebSocket()) {
+// The ?server= lobby the player said yes to (NET_AcceptLobby), for this page
+// load only: it is never stored
+let net_acceptedlobby: string | null = null;
+
+// The lobby for a page with no ?server=, over WebSocket or WebTransport
+function _NET_DefaultLobby(useWebSocket: boolean): string | null {
+  if (useWebSocket) {
     if (_browser.ws === null) return null;
     return Sys_ParseLobbyURL(_browser.ws.defaultServer());
   }
   return SYS_DEFAULT_LOBBY;
+}
+
+function _NET_CheckPageLobby(server: string): string | null {
+  return _browser.lobbyServerCheck !== null ?
+    _browser.lobbyServerCheck(server) :
+    Sys_ParseLobbyURL(server);
+}
+
+/**
+ * The valid ?server= lobby the player has yet to say yes to, or null. A link
+ * can name any lobby, so one that isn't the page's default (what it would use
+ * with no ?server=) isn't connected to until NET_AcceptLobby
+ * (multiplayer-security.md, S7).
+ */
+export function NET_UnconfirmedLobby(): string | null {
+  const server = _NET_PageParam("server");
+  if (server === null || server.length === 0) return null;
+  const lobby = _NET_CheckPageLobby(server);
+  if (lobby === null || lobby === net_acceptedlobby) return null;
+  const useWebSocket = NET_ChooseWebSocket(
+    _NET_DriverReady(net_wtdriverlevel),
+    _NET_DriverReady(net_wsdriverlevel),
+    _NET_PageParam("transport"),
+    null,
+    _browser.ws !== null ? _browser.ws.pageIsLocal() : true,
+  );
+  return lobby === _NET_DefaultLobby(useWebSocket) ? null : lobby;
+}
+
+/** The player's yes to NET_UnconfirmedLobby's lobby, until the page goes */
+export function NET_AcceptLobby(lobby: string): void {
+  net_acceptedlobby = lobby;
+}
+
+/**
+ * The lobby URL: ?server= checked by URLCfg_LobbyServer, or the transport's
+ * default. Null when ?server= is not a valid lobby address, or names a lobby
+ * the player hasn't said yes to (callers refuse to connect rather than fall
+ * back to a default).
+ */
+export function NET_LobbyServer(): string | null {
+  const server = _NET_PageParam("server");
+  if (server !== null && server.length > 0) {
+    if (NET_UnconfirmedLobby() !== null) return null;
+    return _NET_CheckPageLobby(server);
+  }
+  return _NET_DefaultLobby(NET_UseWebSocket());
 }
 
 // A WebSocket connect address built on a checked lobby, or null.

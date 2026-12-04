@@ -2,6 +2,11 @@
 
 void() SUB_Null = {};
 
+void() SUB_Remove =
+{
+	remove(self);
+};
+
 /*
 main and StartFrame are in the engine's list of entry points and must exist
 (the engine would run function 0 otherwise). The base has no per-frame rules.

@@ -13,6 +13,8 @@ import {
   LOBBY_ICE,
   LOBBY_JOIN,
   LOBBY_LIST,
+  Lobby_ParseBlockedHosts,
+  Lobby_RoomNameAllowed,
   LOBBY_ROOMS,
   LOBBY_SIGNAL,
   LOBBY_SIGNAL_RELAY,
@@ -898,4 +900,105 @@ Deno.test("a host's heartbeat brings fresh ICE servers before its credentials ex
   await host(plain, "h1", "10.0.0.1");
   await plain.handle("h1", LOBBY_HEARTBEAT, json({}), 100 * refresh);
   assertEqual(asked.filter((a) => a === "plain").length, 1, "only at host");
+});
+
+Deno.test("room names with links or blocked words can't be listed", () => {
+  for (
+    const name of [
+      "http://x",
+      "www.example",
+      "free.example.com",
+      "discord.gg/abc",
+      "FUCK",
+      "sh\u00edt happens",
+      "\uff46\uff55\uff43\uff4b",
+      "fu\u200bck",
+      "two_sluts",
+    ]
+  ) {
+    assertEqual(Lobby_RoomNameAllowed(name), false, name);
+  }
+  for (
+    const name of [
+      "Player",
+      "Scunthorpe",
+      "Dr. Strange",
+      "v1.5 fans",
+      "mr.commando",
+      "Shitake",
+      "[DM] e1m1!",
+    ]
+  ) {
+    assertEqual(Lobby_RoomNameAllowed(name), true, name);
+  }
+});
+
+Deno.test("a public LOBBY_HOST with a refused name gets an error before Turnstile; a private one is hosted", async () => {
+  let checks = 0;
+  const lobby = makeLobby({
+    turnstile: () => {
+      checks++;
+      return null;
+    },
+  });
+  lobby.open("h1", "10.0.0.1", 0);
+  const refused = await lobby.handle(
+    "h1",
+    LOBBY_HOST,
+    json({ hostName: "www.spam.example", public: true }),
+    0,
+  );
+  assertEqual(refused.length, 1, "one frame");
+  assertEqual(refused[0].type, LOBBY_ERROR, "error");
+  assert(body(refused[0]).includes("player name"), body(refused[0]));
+  assertEqual(checks, 0, "no Siteverify");
+  assertEqual(lobby.rooms.size, 0, "no room");
+
+  await host(lobby, "h2", "10.0.0.1", { hostName: "www.spam.example" });
+  assertEqual(lobby.listRooms(0).length, 0, "private, so not listed");
+});
+
+Deno.test("BLOCKED_HOSTS: a blocked IP can't host but can still join", async () => {
+  assertEqual(
+    [...Lobby_ParseBlockedHosts(" 10.0.0.9 ,,2001:DB8::1")].join("|"),
+    "10.0.0.9|2001:db8::1",
+    "parsed",
+  );
+  assertEqual(Lobby_ParseBlockedHosts(undefined).size, 0, "unset");
+
+  let checks = 0;
+  const lobby = makeLobby({
+    blockedHosts: "10.0.0.9, 2001:db8::1",
+    turnstile: () => {
+      checks++;
+      return null;
+    },
+  });
+  for (const [sid, ip] of [["b1", "10.0.0.9"], ["b2", "2001:DB8::1"]]) {
+    lobby.open(sid, ip, 0);
+    const frames = await lobby.handle(sid, LOBBY_HOST, json({}), 0);
+    assertEqual(frames.length, 1, "one frame");
+    assertEqual(frames[0].type, LOBBY_ERROR, "error");
+    assert(body(frames[0]).includes("your network"), body(frames[0]));
+  }
+  assertEqual(checks, 0, "no Siteverify");
+  assertEqual(lobby.rooms.size, 0, "no room");
+
+  const { room } = await host(lobby, "h1", "10.0.0.1");
+  const joined = await join(lobby, "j1", "10.0.0.9", room.id);
+  assertEqual(joined[0].type, LOBBY_ROOMS, "joined");
+});
+
+Deno.test("one IP's sockets that haven't hosted or joined are capped", async () => {
+  const lobby = makeLobby();
+  const max = RTC_LOBBY_LIMITS.maxIdleSessionsPerIp;
+  for (let i = 0; i < max; i++) {
+    assertEqual(lobby.canOpen("10.0.0.1"), true, "socket " + i);
+    lobby.open("s" + i, "10.0.0.1", 0);
+  }
+  assertEqual(lobby.canOpen("10.0.0.1"), false, "refused");
+  assertEqual(lobby.canOpen("10.0.0.2"), true, "another IP");
+  // Hosting frees an idle slot
+  await lobby.handle("s0", LOBBY_HOST, json({}), 0);
+  assertEqual(lobby.canOpen("10.0.0.1"), true, "after hosting");
 });

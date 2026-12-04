@@ -484,6 +484,55 @@ Deno.test("The sky command reports, loads, and retries a box that failed", async
   }
 });
 
+Deno.test("a skybox name that could leave gfx/env/ is never fetched", async () => {
+  const read = [];
+  const readFile = Deno.readFile;
+  const loosePaths = COM_GetLooseFileBasePaths();
+  COM_SetLooseFileBasePaths(["static/__sky/"]);
+  Deno.readFile = (url) => {
+    read.push(url);
+    return Promise.reject(new Deno.errors.NotFound());
+  };
+  Con_SetPrintFunctions(() => {}, () => {});
+  try {
+    await Sky_LoadSkyBox("__test_a/a_");
+    for (
+      const name of [
+        "../../secret",
+        "a/../../secret",
+        "..\\..\\secret",
+        "%2e%2e/secret",
+        "/etc/secret",
+        "//evil.example/x",
+        "https://evil.example/x",
+      ]
+    ) {
+      await Sky_LoadSkyBox(name); // the sky command and a server's stuffcmd
+      await Sky_NewMap(worldspawn('"sky" "' + name + '"')); // a map's key
+      assertEqual(Sky_GetSkyBox(), null, name);
+    }
+    assertEqual(read.join(), "", "nothing read");
+
+    await Sky_LoadSkyBox("night");
+    assertEqual(
+      read.includes("static/__sky/gfx/env/nightrt.tga"),
+      true,
+      "a plain name still is",
+    );
+    await Sky_LoadSkyBox("folder/");
+    assertEqual(
+      read.includes("static/__sky/gfx/env/folder/rt.tga"),
+      true,
+      "so is a folder of faces",
+    );
+  } finally {
+    Deno.readFile = readFile;
+    Con_SetPrintFunctions(null, null);
+    COM_SetLooseFileBasePaths(loosePaths);
+    Sky_ClearAll();
+  }
+});
+
 // Which SURF_DRAWSKY surfaces gl_rsurf.ts draws.
 /** A sky face on the plane z = 0, as Mod_SubdivideSurface leaves it. */
 function makeSkySurface(texture) {

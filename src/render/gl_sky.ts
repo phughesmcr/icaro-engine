@@ -23,6 +23,7 @@ import { COM_Parse, Con_Printf } from "../core/common.ts";
 import { Cmd_AddCommand, Cmd_Argc, Cmd_Argv } from "../core/cmd.ts";
 import {} from "../core/cvar.ts";
 import { COM_EnsureFile } from "../core/pak.ts";
+import { URLCfg_AssetPathIsSafe } from "../platform/sys.ts";
 import { Image_LoadImage, type image_t } from "../core/image.ts";
 import { parse_state } from "../core/parse_state.ts";
 
@@ -158,6 +159,14 @@ function Sky_InstallSkyBox(name: string): void {
  * the tests; callers don't need to wait for it.
  */
 export function Sky_LoadSkyBox(name: string): Promise<void> {
+  // Deviation: the name comes from a map or a server and goes into a fetched
+  // path, so one that could leave gfx/env/ turns the box off. A final "/"
+  // names a folder of faces
+  if (name !== "" && !URLCfg_AssetPathIsSafe(name.replace(/\/$/, ""))) {
+    Con_Printf("Bad skybox name\n");
+    name = "";
+  }
+
   if (skybox_name === name) {
     return Promise.resolve(); // no change
   }

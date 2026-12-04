@@ -21,6 +21,8 @@ const REPORT_TIMEOUT_MS = 10000;
 export interface netplay_room_options_t {
   map: string;
   maxclients: number;
+  /** A coop room; deathmatch without it */
+  coop?: boolean;
   /** A pak file's path; the room's default data without one */
   pak?: string;
   /** -ticrate, seconds per server frame; the room's 0.05 without one */
@@ -82,6 +84,7 @@ export async function netplay_start_room(
   if (opts.pak !== undefined) args.push("-pak", opts.pak);
   if (opts.register_deathmatch === true) args.push(DEATHMATCH_ARG);
   if (opts.ticrate !== undefined) args.push("-ticrate", String(opts.ticrate));
+  if (opts.coop === true) args.push("-coop", "1");
 
   const child = new Deno.Command(Deno.execPath(), {
     args,
