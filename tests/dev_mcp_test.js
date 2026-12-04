@@ -192,7 +192,7 @@ Deno.test("dev-mcp: agent_mcp has no write tool", async () => {
 
 Deno.test("deno task dev-mcp serves on stdio and ends its sessions", async () => {
   const task = JSON.parse(await Deno.readTextFile(ROOT + "deno.json"))
-    .tasks["dev-mcp"].split(" ");
+    .tasks["dev-mcp"].command.split(" ");
   assertJson(task.slice(0, 2), ["deno", "run"], "the task");
   assert(
     task.some((a) => a.startsWith("--allow-net")) === false,

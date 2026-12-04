@@ -320,7 +320,7 @@ Deno.test("dev session: a request that hangs ends the session", async () => {
 
 Deno.test("deno task dev-run runs a script with its own permissions", async () => {
   const task = JSON.parse(await Deno.readTextFile(ROOT + "deno.json"))
-    .tasks["dev-run"].split(" ");
+    .tasks["dev-run"].command.split(" ");
   assertJson(task.slice(0, 2), ["deno", "run"], "the task");
   assert(
     task.some((a) => a.startsWith("--allow-net")) === false,

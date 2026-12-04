@@ -55,8 +55,8 @@ with HTTP Range, so large paks load lazily. Pick content with `?base=`
 - `tests/`: Deno tests for the engine's logic.
 - `docs/`: vision, plans, designs and audits ([docs/README.md](docs/README.md)).
 
-[AGENTS.md](AGENTS.md) has the commands, code style and Git workflow for
-contributors, human or not.
+`deno task` lists the commands, each with what it does. [AGENTS.md](AGENTS.md)
+has the code style and Git workflow for contributors, human or not.
 
 ## License
 
