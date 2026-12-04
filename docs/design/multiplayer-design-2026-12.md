@@ -24,8 +24,8 @@ WebSocket is one TCP stream with a channel byte, so loss stalls rather than
 drops; WebRTC has a reliable and an unreliable (`maxRetransmits: 0`) data
 channel, signalled by `net_rtclobby.ts`. `NET_Connect` tries WebTransport, then
 WebSocket (`src/core/net_main.ts:443`). The remote client drivers are registered
-by `src/app/net_browser.ts` only, though `tools/room_bench.js` already drives a
-room from Deno through `src/platform/browser/net_websocket.ts`.
+by `src/app/net_browser.ts` only, though `tools/room/room_bench.js` already
+drives a room from Deno through `src/platform/browser/net_websocket.ts`.
 
 **Protocol.** `PROTOCOL_ICARO` is 1015, revision 1
 (`src/core/protocol_defs.ts:37,45`): QW-style `svc_playerinfo`,
@@ -151,9 +151,9 @@ Follow-ups left in merged PRs: prefix matching in `SV_ClientCommandAllowed`
   and 5 constrain the harness: nothing the game or `game_server.js` reaches
   imports `src/app/dev/`, writes need the process's own server with loopback
   clients only, and nothing listens on the network except Vite on `127.0.0.1`.
-- `../always-on-hosting.md` (measured with `tools/room_bench.js`): about 200 MB
-  of memory for 4 players and 350 to 425 MB for 16; 1.3 to 7.3 KB/s down per
-  player; a browser host with 7 joiners uploads 30 to 180 KB/s at 20 Hz.
+- `../always-on-hosting.md` (measured with `tools/room/room_bench.js`): about
+  200 MB of memory for 4 players and 350 to 425 MB for 16; 1.3 to 7.3 KB/s down
+  per player; a browser host with 7 joiners uploads 30 to 180 KB/s at 20 Hz.
 
 ## Baseline, 2026-12-04
 

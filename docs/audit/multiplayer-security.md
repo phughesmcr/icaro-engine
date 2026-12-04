@@ -5,7 +5,7 @@ audit; the only file written is this one. Docs are snapshots, so every claim
 below was checked against code unless marked **[unverified]**.
 
 Run: `tools/bench/net_bench.js -clients 4` and
-`tools/room_bench.js -map e1m1 -bots 4 -seconds 20` (localhost only).
+`tools/room/room_bench.js -map e1m1 -bots 4 -seconds 20` (localhost only).
 
 ## Status
 

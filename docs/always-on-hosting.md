@@ -89,15 +89,15 @@ process per room through `server/room_process_manager.ts`. A room:
 
 Tools added for this (not part of the game or CI, not linted):
 
-- `tools/room_bench.js` starts a real `game_server.js` room and connects
+- `tools/room/room_bench.js` starts a real `game_server.js` room and connects
   headless bots over WebSocket through the real client driver
   (`src/platform/browser/net_websocket.js`). Each bot completes the signon, then
   sends a `clc_move` at 72 Hz (as `host_maxfps`) with `clc_delta` acks: it runs,
   turns, strafes, jumps now and then, fires constantly and switches weapons
-  every few seconds. `tools/room_bench_preload.js` is preloaded into the room
-  and reports its memory, CPU time and the wall time of each tick.
-- `tools/room_memory_probe.js` runs the room's init stages without networking
-  and records memory after a forced GC at each stage.
+  every few seconds. `tools/room/room_bench_preload.js` is preloaded into the
+  room and reports its memory, CPU time and the wall time of each tick.
+- `tools/room/room_memory_probe.js` runs the room's init stages without
+  networking and records memory after a forced GC at each stage.
 
 Hardware: Apple M4 Pro, Deno 2.9.8. A shared cloud vCPU is slower than one M4
 Pro core; budget about 2× the CPU figures below [unverified]. Each row is a 30 s
@@ -163,10 +163,10 @@ room stopped sending datagrams to every bot partway through. The cause is a
 level change. A bot ran into the exit, the room loaded the next map (the 60–81
 ms tick hitches in these runs are `SV_SpawnServer`), and the bots don't follow
 the `reconnect`, so the room had no spawned players for the rest of the run.
-`tools/room_bench.js` now reports `mapLoads` and prints a line when the level
-changes. Rerunning with the room's console shown reproduced it: `start` → e1m1
-and e1m1 → e1m2. Earlier guesses at a WebSocket send-gate problem were wrong. In
-clean runs, the unacked-packet gap stays at 1–2 (the limit is 20) and
+`tools/room/room_bench.js` now reports `mapLoads` and prints a line when the
+level changes. Rerunning with the room's console shown reproduced it: `start` →
+e1m1 and e1m1 → e1m2. Earlier guesses at a WebSocket send-gate problem were
+wrong. In clean runs, the unacked-packet gap stays at 1–2 (the limit is 20) and
 `bufferedAmount` stays under 200 bytes.
 
 This is a room bug, not only a bench artifact. `server/game_server.js` sets
@@ -183,7 +183,7 @@ separate from this document.
 
 ### Memory by stage (after a forced GC)
 
-`deno run -A --v8-flags=--expose-gc tools/room_memory_probe.js <map>`:
+`deno run -A --v8-flags=--expose-gc tools/room/room_memory_probe.js <map>`:
 
 | Stage                                    | JS heap      | Off-heap (ArrayBuffers) | Heap + off-heap | Process RSS |
 | ---------------------------------------- | ------------ | ----------------------- | --------------- | ----------- |
@@ -359,8 +359,8 @@ in rooms, once listed here, is done; see "Level changes" above.)
    container running a room with LibreQuake and a Worker that proxies
    `/room/<id>` WebSocket upgrades to it. Settle what the docs don't say:
    - whether each proxied WebSocket message is billed as a DO request
-     (Cloudflare dashboard metrics after a 4-bot run of `tools/room_bench.js`
-     pointed at the deployed room);
+     (Cloudflare dashboard metrics after a 4-bot run of
+     `tools/room/room_bench.js` pointed at the deployed room);
    - cold start from the first request to the first tick;
    - round-trip time from the UK (the HUD ping) and where the container ran
      (`cf-ray` / the colo in the request);
@@ -434,9 +434,10 @@ Object, which option A above rejected.
 **Verdict:** yes, for light play: about 28 player-hours a day once the client
 batches its moves. The deciding limit was the CPU time a Durable Object gets per
 invocation on Free, on which the docs contradict themselves. A deploy of
-`tools/do_cpu_probe/` on the maintainer's Free account settled it on 2026-11-25:
-about 30 s, reset by every incoming message, so CPU doesn't block a room (see
-"Probe results"). Memory and the daily request allowance are now the limits.
+`tools/archive/do_cpu_probe/` on the maintainer's Free account settled it on
+2026-11-25: about 30 s, reset by every incoming message, so CPU doesn't block a
+room (see "Probe results"). Memory and the daily request allowance are now the
+limits.
 
 ### What the free allowances buy
 
@@ -496,10 +497,10 @@ ran:
 
 ### The CPU probe
 
-`tools/do_cpu_probe/` is a throwaway Worker with one Durable Object. It runs no
-game code, so it can be deployed before any of the work below. Its `probe.js`
-drives it and prints a JSON report; the header gives the steps, which start with
-the maintainer's own `npx wrangler login`. It answers:
+`tools/archive/do_cpu_probe/` is a throwaway Worker with one Durable Object. It
+runs no game code, so it can be deployed before any of the work below. Its
+`probe.js` drives it and prints a JSON report; the header gives the steps, which
+start with the maintainer's own `npx wrangler login`. It answers:
 
 1. **CPU per invocation:** whether a single HTTP request, and a single WebSocket
    message, may burn 10 ms or up to 30 s of CPU. It ramps from 1 ms to 40 s, as
@@ -524,9 +525,9 @@ Delete the Worker afterwards with `npx wrangler delete`.
 
 ### Probe results
 
-One run of `probe.js` against `tools/do_cpu_probe/` on the maintainer's Free
-account, 2026-11-25 [measured]. CPU figures are in milliseconds of the same loop
-on an M4 Pro (430,343 iterations a millisecond, calibrated by `probe.js`).
+One run of `probe.js` against `tools/archive/do_cpu_probe/` on the maintainer's
+Free account, 2026-11-25 [measured]. CPU figures are in milliseconds of the same
+loop on an M4 Pro (430,343 iterations a millisecond, calibrated by `probe.js`).
 Cloudflare's own CPU speed for it isn't known, so the limits are bracketed, not
 exact.
 
@@ -564,7 +565,7 @@ rest on the local calibration.
 
 Isolate memory is capped at 128 MB, and going over replaces the isolate, which
 drops every socket in it [docs]. A room spawning a map at `e325c34` (heap plus
-off-heap, after a forced GC, `tools/room_memory_probe.js`):
+off-heap, after a forced GC, `tools/room/room_memory_probe.js`):
 
 | Map   | Whole pak (today) | `--lazy` pak | `SV_SpawnServer` |
 | ----- | ----------------- | ------------ | ---------------- |
@@ -636,9 +637,9 @@ rooms, not the room slots of step 5.
    `wrangler
    login`):** a Worker and one room DO running the bundled room,
    with the lazy pak read from static assets. Spawn `e1m1`, tick at 20 Hz and
-   run `tools/room_bench.js` bots against it. Record whether spawning or ticking
-   hits error 1102, the isolate's memory, whether timers keep ticking with open
-   sockets, and the billed requests on the dashboard.
+   run `tools/room/room_bench.js` bots against it. Record whether spawning or
+   ticking hits error 1102, the isolate's memory, whether timers keep ticking
+   with open sockets, and the billed requests on the dashboard.
 2. Lazy pak in rooms, behind a `game_server.js` flag.
 3. Allocate the client pools in `CL_Init` instead of at import.
 4. Batch moves on the WebSocket transport (client and server in one PR).

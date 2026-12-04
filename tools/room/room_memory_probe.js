@@ -3,7 +3,7 @@
 // without networking. Used for docs/always-on-hosting.md; not part of the
 // game or CI.
 //
-//   deno run -A --v8-flags=--expose-gc tools/room_memory_probe.js [map] [pak] [--lazy]
+//   deno run -A --v8-flags=--expose-gc tools/room/room_memory_probe.js [map] [pak] [--lazy]
 //
 // --lazy opens the pak lazily (COM_SetLazyPakSize( 0 )), reading only the
 // files the room asks for instead of holding the whole pak in memory.
@@ -11,7 +11,7 @@
 const lazy = Deno.args.includes("--lazy");
 const args = Deno.args.filter((a) => a !== "--lazy");
 // the repository's data by default (server/game_data.js)
-const { GD_MAPS, GD_PAK } = await import("../server/game_data.js");
+const { GD_MAPS, GD_PAK } = await import("../../server/game_data.js");
 const map = args[0] ?? GD_MAPS.hub;
 const pak = args[1] ?? GD_PAK;
 const rows = [];
@@ -36,28 +36,28 @@ function sample(stage) {
 sample("empty");
 
 // Everything game_server.js imports (its main() only runs as the entry point)
-await import("../server/game_server.js");
-const { COM_InitArgv, LOC_Init } = await import("../src/core/common.ts");
+await import("../../server/game_server.js");
+const { COM_InitArgv, LOC_Init } = await import("../../src/core/common.ts");
 const { COM_AddPakSequence, COM_EnsureFile, COM_SetLazyPakSize } = await import(
-  "../src/core/pak.ts"
+  "../../src/core/pak.ts"
 );
-const { Cbuf_Init, Cmd_Init } = await import("../src/core/cmd.ts");
-const { Host_InitCommands } = await import("../src/core/host_cmd.ts");
-const { quakeGame } = await import("../src/games/quake/game.ts");
+const { Cbuf_Init, Cmd_Init } = await import("../../src/core/cmd.ts");
+const { Host_InitCommands } = await import("../../src/core/host_cmd.ts");
+const { quakeGame } = await import("../../src/games/quake/game.ts");
 const { deathmatch, campaign, horde, sv_cheats } = await import(
-  "../src/core/host.ts"
+  "../../src/core/host.ts"
 );
-const { Cvar_RegisterVariable } = await import("../src/core/cvar.ts");
-const { Memory_Init } = await import("../src/core/zone.ts");
-const { PR_Init } = await import("../src/core/pr_edict.ts");
+const { Cvar_RegisterVariable } = await import("../../src/core/cvar.ts");
+const { Memory_Init } = await import("../../src/core/zone.ts");
+const { PR_Init } = await import("../../src/core/pr_edict.ts");
 const { SV_Init, SV_SpawnServer } = await import(
-  "../src/core/server/sv_main.ts"
+  "../../src/core/server/sv_main.ts"
 );
-const { svs, sv, client_t } = await import("../src/core/server/server.ts");
+const { svs, sv, client_t } = await import("../../src/core/server/server.ts");
 const { Mod_Init, Mod_SetLoadClientAssets, R_InitTextures } = await import(
-  "../src/core/gl_model.ts"
+  "../../src/core/gl_model.ts"
 );
-const { NET_Init } = await import("../src/core/net_main.ts");
+const { NET_Init } = await import("../../src/core/net_main.ts");
 sample("engine modules imported");
 
 const quiet = console.log;

@@ -693,8 +693,8 @@ the PR can't play together, and a demo recorded before it may stop playing.
      - `tests/cl_parse_test.js`
      - `tests/cl_tent_test.js`
    - Tools:
-     - `tools/room_bench.js:238` checks for `svc_serversequence` by its literal
-       49.
+     - `tools/room/room_bench.js:238` checks for `svc_serversequence` by its
+       literal 49.
      - `tools/bench/net_bench.js` prints a checksum of the bytes sent, which
        changes. Record the new value in the PR.
 4. **Game profile registry.** No wire break.
