@@ -74,16 +74,22 @@ that two branches adding entries rarely touch the same lines:
 
 ## Images, icons and fonts
 
-All shipped in the repository and the client. None of them is id Software's art.
+All shipped in the repository or built into the client. None of them is id
+Software's art.
 
 - **The Icaro mark: `static/icon.svg`.** The page icon, a sun above two raised
   wings. Drawn for Icaro; Icaro's own, under the repository's licence
   ([LICENSE](LICENSE)).
-- **Other icons and launch images:** `static/icon.png`, `static/icon-192.png`,
-  `static/icon-maskable-512.png`, `static/apple-touch-icon.png` and
-  `static/splash/*.png` are renderings of `icon.svg` (the maskable one scaled to
-  fit the safe zone). [tools/make_splash.py](tools/make_splash.py) makes the
-  launch images from `icon.png`. Same licence as `icon.svg`.
+- **Other icons, launch images and the launcher's backdrops:**
+  `static/icon.png`, `static/icon-192.png`, `static/icon-maskable-512.png`,
+  `static/apple-touch-icon.png`, `static/splash/*.png` and
+  `static/backdrop-{wide,tall}.png` are not in the repository: the build and the
+  development server draw them
+  ([tools/base/launcher_art.js](tools/base/launcher_art.js)) and the client
+  ships them. The icons and launch images are renderings of `icon.svg`'s shapes
+  (the maskable one scaled to fit the safe zone), under the same licence. The
+  backdrops are the base's start room through the base's palette,
+  `base/gfx/palette.lmp`, which is LibreQuake's (above).
 - **Menu label: `base/engine/menu/continue.txt`.** The main menu's Continue row,
   which Icaro adds above Quake's rows while in a game, in plain block letters
   drawn for Icaro as a text bitmap and built into the engine pak

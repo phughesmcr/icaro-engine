@@ -374,7 +374,7 @@ interface DocumentWebkit extends Document {
 // Gamepad button edge detection (standard mapping)
 let _gpPrev: GamepadEdgeState | null = null;
 
-// The gamepad buttons GP_Poll reads, each with the Quake key it sent down
+// The gamepad buttons GP_PollButtons reads, each with the Quake key it sent down
 // (0 while up) in _gpPrev
 const GP_BUTTONS = [
   "a",
@@ -757,9 +757,18 @@ function GP_UpdateRumble(): void {
     ?.catch(GP_IgnoreRumbleError);
 }
 
-function GP_Poll(cmd: MoveCmd | null | undefined): void {
-  // QuakeSpasm in_sdl.c: joy_enable 0 ignores the controller
-  const gp = joy_enable.value !== 0 ? GP_GetPrimary() : null;
+// QuakeSpasm in_sdl.c: joy_enable 0 ignores the controller
+function GP_GetEnabled(): Gamepad | null {
+  return joy_enable.value !== 0 ? GP_GetPrimary() : null;
+}
+
+/**
+ * Ironwail and QuakeSpasm in_sdl.c IN_Commands: the pad's buttons as key
+ * events. Every frame, signed on or not, so the menu opens from the title
+ * console.
+ */
+function GP_PollButtons(): void {
+  const gp = GP_GetEnabled();
   if (!gp) {
     // The pad went away: the touch overlay comes back
     gamepadHidTouch = false;
@@ -857,12 +866,20 @@ function GP_Poll(cmd: MoveCmd | null | undefined): void {
   GP_KeyEdge(K_DOWNARROW, GP_ButtonDown(gp, 13), _gpPrev, "dd");
   GP_KeyEdge(K_LEFTARROW, GP_ButtonDown(gp, 14), _gpPrev, "dl");
   GP_KeyEdge(K_RIGHTARROW, GP_ButtonDown(gp, 15), _gpPrev, "dr");
+}
 
-  // Gameplay movement/look (skip in menus; skip when cmd is missing)
+/**
+ * Ironwail in_sdl.c IN_JoyMove: the sticks, from IN_Move (signed on only).
+ * Not in menus or demos, nor without a cmd.
+ */
+function GP_PollSticks(cmd: MoveCmd | null | undefined): void {
   const cls = input_port.cls;
   if (!cmd || _keyDest() !== key_game || (cls !== null && cls.demoplayback)) {
     return;
   }
+
+  const gp = GP_GetEnabled();
+  if (gp === null) return;
 
   // Ironwail IN_JoyMove: radial deadzone, then easing, per stick
   GP_ApplyDeadzone(
@@ -1905,7 +1922,8 @@ export function IN_Shutdown(): void {
 
 /**
  * in_win.c reads joystick buttons here. The browser port polls XR controller
- * buttons, which must work in menus too (IN_Move only runs once signed on).
+ * or gamepad buttons, which must work in menus and on the title console too
+ * (IN_Move only runs once signed on).
  */
 export function IN_Commands(): void {
   if (!in_initialized) return;
@@ -1926,6 +1944,8 @@ export function IN_Commands(): void {
     XR_PollInput();
     XR_UpdateHUD();
     IN_XR_Buttons();
+  } else {
+    GP_PollButtons();
   }
 
   GP_UpdateRumble();
@@ -2164,7 +2184,7 @@ export function IN_Move(cmd: MoveCmd | null | undefined): void {
     }
   } else {
     // Standard Gamepad API input (non-XR)
-    GP_Poll(cmd);
+    GP_PollSticks(cmd);
   }
 }
 

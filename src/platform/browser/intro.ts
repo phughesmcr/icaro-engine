@@ -449,12 +449,14 @@ export function Intro_Describe(params: URLSearchParams): string {
   return "Quake";
 }
 
-// The backdrop is a placeholder gradient until the art
-// (intro-design-2026-12.md, step 9). No animation or transition, and none for
-// anyone who asks for less motion.
+// The backdrop is a still of the base's start room, one for each orientation
+// (tools/base/launcher_art.js, which dims it so text on it stays readable): a
+// plain file, fetched after the style applies, over black. No animation or
+// transition, and none for anyone who asks for less motion.
 const INTRO_STYLE = `
 #intro { position: fixed; inset: 0; z-index: 200; overflow: auto;
-  background: linear-gradient(#1d1410, #000 70%) #000; color: #ddd;
+  background: url("static/backdrop-wide.png") center / cover no-repeat #000;
+  image-rendering: pixelated; color: #ddd;
   font: 1rem/1.45 system-ui, sans-serif; display: flex;
   color-scheme: dark; overflow-wrap: anywhere;
   padding: max(16px, env(safe-area-inset-top))
@@ -471,7 +473,7 @@ const INTRO_STYLE = `
 #intro .intro-cards { display: grid; gap: 12px; margin: 12px 0;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 17em), 1fr)); }
 #intro section { border: 1px solid #543; border-radius: 8px; padding: 12px;
-  background: rgba(0, 0, 0, 0.5); min-width: 0; }
+  background: rgba(0, 0, 0, 0.75); min-width: 0; }
 #intro ul { list-style: none; }
 #intro button { font: inherit; min-height: 44px; min-width: 44px;
   padding: 8px 16px; margin: 4px 8px 4px 0; color: #fff; background: #533;
@@ -494,6 +496,12 @@ const INTRO_STYLE = `
 #intro .intro-status { min-height: 1.45em; white-space: pre-wrap; }
 #intro .intro-sr { position: absolute; width: 1px; height: 1px; margin: 0;
   overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (orientation: portrait) {
+  #intro { background-image: url("static/backdrop-tall.png"); }
+}
+@media (forced-colors: active), (prefers-contrast: more) {
+  #intro { background-image: none; }
+}
 @media (forced-colors: active) {
   #intro .intro-bar div { background: CanvasText; }
 }
