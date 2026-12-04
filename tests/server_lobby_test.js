@@ -73,7 +73,7 @@ async function captureConsoleLogAsync(fn) {
   return lines;
 }
 
-Deno.test("encodeFrame rejects payloads over 65535 bytes (SRV-3)", () => {
+Deno.test("encodeFrame rejects payloads over 65535 bytes", () => {
   const ok = encodeFrame(0x81, new Uint8Array(MAX_FRAME_PAYLOAD));
   assert.equal(ok.length, MAX_FRAME_PAYLOAD + 3);
   assert.equal(ok[1] | (ok[2] << 8), MAX_FRAME_PAYLOAD);
@@ -83,7 +83,7 @@ Deno.test("encodeFrame rejects payloads over 65535 bytes (SRV-3)", () => {
   );
 });
 
-Deno.test("maxPlayers is clamped to an integer in 1..16 (SRV-2)", () => {
+Deno.test("maxPlayers is clamped to an integer in 1..16", () => {
   assert.equal(RoomManager_ClampMaxPlayers(1e9), MAX_PLAYERS_LIMIT);
   assert.equal(RoomManager_ClampMaxPlayers(-5), 1);
   assert.equal(RoomManager_ClampMaxPlayers(0), 1);
@@ -95,7 +95,7 @@ Deno.test("maxPlayers is clamped to an integer in 1..16 (SRV-2)", () => {
   assert.equal(RoomManager_ClampMaxPlayers({ valueOf: () => 1e9 }), 4);
 });
 
-Deno.test("hostName is sanitised and capped by UTF-8 bytes (SRV-3)", () => {
+Deno.test("hostName is sanitised and capped by UTF-8 bytes", () => {
   assert.equal(
     RoomManager_SanitizeHostName("x".repeat(60000)),
     "x".repeat(MAX_HOST_NAME_BYTES),
@@ -120,7 +120,7 @@ Deno.test("map names are validated", () => {
   assert.equal(RoomManager_SanitizeMapName(7), null);
 });
 
-Deno.test("parseCreateConfig validates LOBBY_CREATE payloads (SRV-2, SRV-3)", () => {
+Deno.test("parseCreateConfig validates LOBBY_CREATE payloads", () => {
   const parse = (obj) => parseCreateConfig(encoder.encode(JSON.stringify(obj)));
   assert.deepEqual(
     parse({ map: "e1m1", maxPlayers: 1e9, hostName: "h".repeat(70000) }),
@@ -144,7 +144,7 @@ Deno.test("parseCreateConfig validates LOBBY_CREATE payloads (SRV-2, SRV-3)", ()
   );
 });
 
-Deno.test("game options are whitelisted and clamped to the Game Options menu ranges (MENU-4)", () => {
+Deno.test("game options are whitelisted and clamped to the Game Options menu ranges", () => {
   const parse = (options) =>
     parseCreateConfig(encoder.encode(JSON.stringify({ map: "e1m1", options })))
       .gameOptions;
@@ -227,7 +227,7 @@ Deno.test("game options are whitelisted and clamped to the Game Options menu ran
   assert.deepEqual(parse({ teamplay: 99 }), { teamplay: 2 });
 });
 
-Deno.test("rate limiter enforces a sliding window per key (SRV-2)", () => {
+Deno.test("rate limiter enforces a sliding window per key", () => {
   const limiter = createRateLimiter(2, 1000);
   assert.equal(limiter.tryTake("a", 0), true);
   assert.equal(limiter.tryTake("a", 10), true);
@@ -241,7 +241,7 @@ Deno.test("rate limiter enforces a sliding window per key (SRV-2)", () => {
   assert.equal(limiter.canTake("c", 5000), true); // canTake records nothing
 });
 
-Deno.test("room creation is limited per IP and globally (SRV-2)", () => {
+Deno.test("room creation is limited per IP and globally", () => {
   const t = 1e12; // fixed clock, far from other tests' hits
   for (let i = 0; i < LIMITS.createsPerIpPerWindow; i++) {
     assert.equal(checkCreateAllowed("10.0.0.1", t), null);
@@ -253,15 +253,18 @@ Deno.test("room creation is limited per IP and globally (SRV-2)", () => {
     assert.equal(checkCreateAllowed("10.0.0." + ip, t), null);
     n++;
   }
-  assert.match(checkCreateAllowed("10.0.0.99", t), /busy/);
-  // A global rejection must not spend the IP's own budget
+  // A global rejection must not spend the IP's own budget: reject half a
+  // window later, so a wrongly spent hit would still count once the global
+  // hits from t have expired
+  const mid = t + LIMITS.createWindowMs / 2;
+  assert.match(checkCreateAllowed("10.0.0.99", mid), /busy/);
   const later = t + LIMITS.createWindowMs;
   for (let i = 0; i < LIMITS.createsPerIpPerWindow; i++) {
     assert.equal(checkCreateAllowed("10.0.0.99", later), null);
   }
 });
 
-Deno.test("line splitter handles split lines and split UTF-8 (SRV-5)", () => {
+Deno.test("line splitter handles split lines and split UTF-8", () => {
   const lines = [];
   const splitter = createLineSplitter((line) => lines.push(line));
   const bytes = encoder.encode("first line\r\nsecond é\u{1F600} line\nthird");
@@ -272,7 +275,7 @@ Deno.test("line splitter handles split lines and split UTF-8 (SRV-5)", () => {
   assert.deepEqual(lines, ["first line", "second é\u{1F600} line", "third"]);
 });
 
-Deno.test("status lines need the prefix at line start and the right nonce (SRV-1)", () => {
+Deno.test("status lines need the prefix at line start and the right nonce", () => {
   const nonce = "abc123";
   const line = formatRoomStatusLine(nonce, { players: 3, active: true });
   assert.deepEqual(parseRoomStatusLine(line, nonce), {
@@ -305,14 +308,14 @@ Deno.test("status lines need the prefix at line start and the right nonce (SRV-1
   );
 });
 
-Deno.test("server Sys_Printf does not expand $& in arguments (SRV-5)", () => {
+Deno.test("server Sys_Printf does not expand $& in arguments", () => {
   const lines = captureConsoleLog(() =>
     Sys_Printf_Server("Room %s for %s", "$&$1$$", "$'")
   );
   assert.deepEqual(lines, ["Room $&$1$$ for $'"]);
 });
 
-Deno.test("quiet logs keep [Heartbeat] lines (SRV-1)", () => {
+Deno.test("quiet logs keep [Heartbeat] lines", () => {
   const previous = globalThis.__ICARO_QUIET_LOGS;
   globalThis.__ICARO_QUIET_LOGS = true;
   try {
@@ -353,9 +356,19 @@ async function waitFor(predicate, timeoutMs = 5000) {
   }
 }
 
+// The room manager's own defaults, for the tests that change its config
+function resetRoomConfig() {
+  RoomManager_SetConfig({
+    pakPath: GD_PAK,
+    denoPath: Deno.execPath(),
+    gameFlags: [],
+    gameDir: null,
+    wsEnabled: false,
+  });
+}
+
 Deno.test({
-  name:
-    "room manager tracks player counts and guards the exit handler (SRV-1, SRV-5)",
+  name: "room manager tracks player counts and guards the exit handler",
   ignore: canRun === false,
   sanitizeOps: false,
   sanitizeResources: false,
@@ -421,6 +434,7 @@ Deno.test({
       assert.equal(RoomManager_GetRoom("TEST01"), null);
     } finally {
       RoomManager_ShutdownAll();
+      resetRoomConfig();
       console.log = silence;
       Deno.env.delete("FAKE_ROOM_PLAYERS_FILE");
       await new Promise((r) => setTimeout(r, 600));
@@ -430,8 +444,7 @@ Deno.test({
 });
 
 Deno.test({
-  name:
-    "room manager passes validated game options to the room process (MENU-4)",
+  name: "room manager passes validated game options to the room process",
   ignore: canRun === false,
   sanitizeOps: false,
   sanitizeResources: false,
@@ -525,6 +538,7 @@ Deno.test({
       }
     } finally {
       RoomManager_ShutdownAll();
+      resetRoomConfig();
       console.log = silence;
       Deno.env.delete("FAKE_ROOM_ARGS_FILE");
       await new Promise((r) => setTimeout(r, 600));
@@ -582,11 +596,7 @@ Deno.test({
       );
     } finally {
       RoomManager_ShutdownAll();
-      RoomManager_SetConfig({
-        pakPath: GD_PAK,
-        gameFlags: [],
-        gameDir: null,
-      });
+      resetRoomConfig();
       console.log = silence;
       Deno.env.delete("FAKE_ROOM_ARGS_FILE");
       await new Promise((r) => setTimeout(r, 600));
@@ -628,7 +638,7 @@ Deno.test({
       );
     } finally {
       RoomManager_ShutdownAll();
-      RoomManager_SetConfig({ wsEnabled: false });
+      resetRoomConfig();
       console.log = silence;
       Deno.env.delete("FAKE_ROOM_ARGS_FILE");
       await new Promise((r) => setTimeout(r, 600));

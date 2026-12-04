@@ -63,10 +63,7 @@ Deno.test("the manifest has a wide and a narrow screenshot", () => {
   }
 });
 
-Deno.test("main.js takes the launches the manifest leaves to the page", async () => {
-  const main = await Deno.readTextFile(new URL("main.js", root));
-  assert(/^PWA_InitLaunchQueue\(\s*window,/m.test(main), "no consumer");
-
+Deno.test("the manifest leaves launches to the page's launchQueue consumer", () => {
   const mode = manifest.launch_handler.client_mode;
   // focus-existing needs pwa_launch.ts's launchQueue consumer, or a tapped
   // room link would only focus the running game

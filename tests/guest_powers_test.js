@@ -299,10 +299,25 @@ Deno.test("a client's command never runs an alias or sets a cvar (QuakeSpasm)", 
   reset();
   const oldGuestCheats = cvar.Cvar_VariableString("sv_guestcheats");
   try {
+    cvar.Cvar_Set("sv_guestcheats", "0");
     cmd.Cmd_ExecuteString('alias ban "sv_guestcheats 1"', cmd.src_command);
     runAs(guestClient, "ban Host"); // id's list allows "ban", no such command
     cmd.Cbuf_Execute();
     assertEqual(cvar.Cvar_VariableString("sv_guestcheats"), "0", "no alias");
+
+    // past SV_ClientCommandAllowed, Cmd_ExecuteString still sets no cvar
+    assertEqual(
+      sv_user.SV_ClientCommandAllowed("sv_guestcheats 1"),
+      false,
+      "a cvar isn't on the list",
+    );
+    cmd.Cmd_ExecuteString("sv_guestcheats 1", cmd.src_client);
+    assertEqual(cvar.Cvar_VariableString("sv_guestcheats"), "0", "no cvar");
+
+    // the alias does run from the host's own console
+    cmd.Cmd_ExecuteString("ban", cmd.src_command);
+    cmd.Cbuf_Execute();
+    assertEqual(cvar.Cvar_VariableString("sv_guestcheats"), "1", "control");
   } finally {
     cvar.Cvar_Set("sv_guestcheats", oldGuestCheats);
     reset();

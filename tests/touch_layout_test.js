@@ -1,6 +1,7 @@
 import { assertEqual } from "./assert.js";
 import { menu_state } from "../src/games/quake/menu_state.ts";
 import { cmd_state } from "../src/core/cmd_state.ts";
+import { cvar_state } from "../src/core/cvar_state.ts";
 import { tl_state } from "../src/platform/browser/touch_layout_state.ts";
 import { key_state } from "../src/core/key_state.ts"; // Touch HUD layout profiles (touch_layout.ts), the touch controls placing
 // buttons from them (touch.ts), and the layout editor (touch_editor.ts)
@@ -477,7 +478,7 @@ Deno.test("layout editor: shows the controls, drags a button, keeps keys from th
   });
 });
 
-Deno.test("touch_layout lists and switches profiles", () => {
+Deno.test("touch_layout switches profiles", () => {
   tl.TL_SetStore(tl.TL_Parse(JSON.stringify({
     profiles: [{ name: "One" }, { name: "Two Thumbs" }],
   })));
@@ -493,11 +494,12 @@ Deno.test("touch_layout lists and switches profiles", () => {
   }
 });
 
-Deno.test("Touch Controls menu: Enter on Edit Layout opens the editor", async () => {
+Deno.test("Touch Controls menu: Enter on Edit Layout opens the editor, the arrows don't", async () => {
   const keys = await import("../src/core/keys.ts");
   const menu = await import("../src/games/quake/menu.ts");
   const hadWindow = "window" in globalThis;
   if (!hadWindow) globalThis.window = { devicePixelRatio: 1 };
+  const savedCvars = [];
   try {
     cmd.Cbuf_Init();
     cmd.Cmd_Init();
@@ -519,26 +521,32 @@ Deno.test("Touch Controls menu: Enter on Edit Layout opens the editor", async ()
     menu.M_Keydown(keys.K_ENTER);
     assertEqual(menu_state.m_state, menu.m_touch, "Touch Controls open");
 
-    // The row's index, from the table's source (other rows may come and go)
-    const text = await Deno.readTextFile(
-      new URL("../src/games/quake/menu.ts", import.meta.url),
-    );
-    const table = text.slice(text.indexOf("const touchItems = ["));
-    const labels = table.slice(0, table.indexOf("];")).match(/label: "[^"]*"/g);
-    const row = labels.findIndex((l) => l.includes("Edit Layout"));
-    assertEqual(row >= 0, true, "Edit Layout row in the table");
-    for (let i = 0; i < 64 && menu.M_AgentState().cursor !== row; i++) {
-      menu.M_Keydown(keys.K_DOWNARROW);
+    // Find the row by what Enter does (other rows may come and go). Enter
+    // steps the cvars of the rows it passes, put back in finally
+    for (let v = cvar_state.cvar_vars; v !== null; v = v.next) {
+      savedCvars.push([v.name, v.string]);
     }
-    assertEqual(menu.M_AgentState().cursor, row, "Edit Layout row reached");
+    let row = -1;
+    for (let i = 0; i < 64 && row < 0; i++) {
+      menu.M_Keydown(keys.K_ENTER);
+      cmd.Cbuf_Execute();
+      if (opened > 0) row = menu.M_AgentState().cursor;
+      else menu.M_Keydown(keys.K_DOWNARROW);
+    }
+    assertEqual(opened, 1, "a row opens the editor");
+    assertEqual(menu_state.m_state, menu.m_touch, "still in Touch Controls");
     menu.M_Keydown(keys.K_LEFTARROW);
     menu.M_Keydown(keys.K_RIGHTARROW);
     cmd.Cbuf_Execute();
-    assertEqual(opened, 0, "arrows don't open it");
+    assertEqual(opened, 1, "arrows don't open it");
+    assertEqual(menu.M_AgentState().cursor, row, "arrows don't move the row");
     menu.M_Keydown(keys.K_ENTER);
     cmd.Cbuf_Execute();
-    assertEqual(opened, 1, "Enter opens it");
+    assertEqual(opened, 2, "Enter opens it again");
   } finally {
+    for (const [name, value] of savedCvars) {
+      if (cvar.Cvar_VariableString(name) !== value) cvar.Cvar_Set(name, value);
+    }
     key_state.key_dest = keys.key_game;
     if (!hadWindow) delete globalThis.window;
   }
@@ -619,11 +627,12 @@ Deno.test("layout editor: a mirrored layout drags the other way", () => {
 const edges = (near, far, bottom, top) => ({ near, far, bottom, top });
 
 Deno.test("HUD: footprint rectangles measured from the action-side edge", () => {
-  const rect = { x: 166, y: 303, w: 480, h: 72 };
+  // off centre, so the two sides give different edges
+  const rect = { x: 100, y: 303, w: 480, h: 72 };
   const e = tl.TL_HudEdges(rect, 812, 375, false, {});
-  assertEqual([e.near, e.far, e.bottom, e.top].join(), "166,646,0,72", "right");
+  assertEqual([e.near, e.far, e.bottom, e.top].join(), "232,712,0,72", "right");
   tl.TL_HudEdges(rect, 812, 375, true, e);
-  assertEqual([e.near, e.far, e.bottom, e.top].join(), "166,646,0,72", "left");
+  assertEqual([e.near, e.far, e.bottom, e.top].join(), "100,580,0,72", "left");
   tl.TL_HudEdges({ x: 24, y: 290, w: 156, h: 72 }, 812, 375, true, e);
   assertEqual(
     [e.near, e.far, e.bottom, e.top].join(),
@@ -704,7 +713,7 @@ const INSETS = [
   { side: 59, bottom: 21 },
 ];
 
-Deno.test("HUD: no default button covers it, on phones and tablets", () => {
+Deno.test("default buttons overlap neither each other nor the HUD, on phones and tablets", () => {
   // The default buttons never overlap each other (the lift moves them as one)
   for (const a of tl.TL_MOVABLE) {
     for (const b of tl.TL_MOVABLE) {

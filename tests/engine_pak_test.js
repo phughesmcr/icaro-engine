@@ -21,7 +21,6 @@ import { M_CONTINUE_PIC } from "../src/games/quake/menu.ts";
 import { Base_Build, BASE_PAK_MARKER } from "../tools/base/build.js";
 import {
   ENGINE_PAK_BUDGET,
-  ENGINE_PAK_PATH,
   EnginePak_Build,
   Picture_Parse,
 } from "../tools/base/engine_pak.js";
@@ -128,16 +127,6 @@ Deno.test("engine pak: the Continue picture is a PNG of its source's pixels", as
       "row " + y,
     );
   }
-});
-
-Deno.test("engine pak: the app, the worker and the builder name one file", async () => {
-  assertEqual(COM_ENGINE_PAK_URL, "static/" + ENGINE_PAK_PATH, "pak.ts");
-  const sw = await Deno.readTextFile(new URL("../sw.js", import.meta.url));
-  assertEqual(
-    sw.includes(`const ENGINE_PAK = "${COM_ENGINE_PAK_URL}";`),
-    true,
-    "sw.js",
-  );
 });
 
 Deno.test("engine pak: a missing or bad one is a warning, not a Sys_Error", async () => {

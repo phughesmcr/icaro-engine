@@ -473,7 +473,7 @@ export function PR_GetString(ofs: number): string {
 }
 
 /**
- * PR_strcmp( PR_GetString( a ), PR_GetString( b ) ) for OP_EQ_S, OP_NE_S and PF_Find,
+ * strcmp( PR_GetString( a ), PR_GetString( b ) ) for OP_EQ_S, OP_NE_S and PF_Find,
  * comparing the bytes in pr_strings_data without building JS strings. An offset
  * outside the table reads as "", and so does a string with no NUL before the end
  * of the table, as in PR_GetString.

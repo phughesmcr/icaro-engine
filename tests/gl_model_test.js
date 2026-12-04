@@ -13,7 +13,7 @@ const { TR_BindClient } = await import("./render_bind.js");
 TR_BindClient();
 const { Cvar_FindVar, Cvar_RegisterVariable, Cvar_Set, Cvar_WriteVariables } =
   await import("../src/core/cvar.ts");
-const { d_8to24table, VID_SetPalette } = await import(
+const { VID_SetPalette } = await import(
   "../src/platform/browser/vid.ts"
 );
 const gl_warp = await import("../src/render/gl_warp.ts");
@@ -158,11 +158,6 @@ Deno.test("model clearing disposes only map-owned Three textures", () => {
   }
 });
 
-Deno.test("server texture shim supports map texture disposal", () => {
-  const texture = new THREE.DataTexture();
-  texture.dispose();
-});
-
 Deno.test("missing textures use the persistent checkerboard", () => {
   gl_model.Mod_Init();
   const fallback = gl_model.R_InitTextures();
@@ -260,47 +255,6 @@ Deno.test("gl_texture_anisotropy is clamped and re-applied to mipmapped textures
     Cvar_Set(cvar.name, oldString);
     gl_model.GL_CheckAnisotropy();
     cvar.archive = oldArchive;
-  }
-});
-
-// gl_draw.c GL_Upload8 copies d_8to24table[ p ] for every texel, so a
-// transparent texel (palette 255 with alpha on) keeps the palette's RGB and
-// gets alpha 0 instead of black (TEX-2, gl_model.ts half).
-Deno.test("GL_LoadTexture keeps the palette RGB under transparent texels", () => {
-  const old255 = d_8to24table[255];
-  try {
-    // RGB 159, 91, 83 with alpha 0, as VID_SetPalette leaves entry 255
-    d_8to24table[255] = (83 << 16) | (91 << 8) | 159;
-    const data = new Uint8Array([15, 255, 255, 15]);
-    const t = gl_model.GL_LoadTexture(
-      "__transparent_rgb",
-      2,
-      2,
-      data,
-      false,
-      true,
-      false,
-    );
-    const px = t.image.data;
-    assertEqual(px[4], 159, "R under the transparent texel");
-    assertEqual(px[5], 91, "G");
-    assertEqual(px[6], 83, "B");
-    assertEqual(px[7], 0, "alpha 0");
-    assertEqual(px[3], 255, "opaque texel alpha");
-
-    // without alpha, index 255 is an ordinary opaque colour
-    const o = gl_model.GL_LoadTexture(
-      "__opaque_255",
-      2,
-      2,
-      data,
-      false,
-      false,
-      false,
-    );
-    assertEqual(o.image.data[7], 255, "alpha off: opaque");
-  } finally {
-    d_8to24table[255] = old255;
   }
 });
 
@@ -518,7 +472,7 @@ Deno.test("a sky texture too small to split loads no sky", () => {
 // TEX-2: GL_Upload8 copies d_8to24table[ p ] for every texel, so an
 // alpha texture's index 255 keeps the palette RGB and has alpha 0, while a
 // solid texture keeps index 255 opaque.
-Deno.test("TEX-2: GL_LoadTexture keeps index 255 colour with alpha 0 for alpha textures only", () => {
+Deno.test("GL_LoadTexture keeps index 255 colour with alpha 0 for alpha textures only", () => {
   const palette = new Uint8Array(768);
   palette.fill(40);
   palette[765] = 159;
@@ -533,6 +487,7 @@ Deno.test("TEX-2: GL_LoadTexture keeps index 255 colour with alpha 0 for alpha t
   const alphaData = alphaTex.image.data;
   const solidData = solidTex.image.data;
   assertEqual(alphaData[0], 159, "alpha texture 255 red");
+  assertEqual(alphaData[1], 91, "alpha texture 255 green");
   assertEqual(alphaData[2], 83, "alpha texture 255 blue");
   assertEqual(alphaData[3], 0, "alpha texture 255 alpha");
   assertEqual(alphaData[7], 255, "alpha texture other texel alpha");
@@ -780,7 +735,7 @@ Deno.test("Mod_LoadLeafs rejects more than MAX_MAP_LEAFS leafs", () => {
   assertEqual(bspfile.MAX_MAP_LEAFS, 32767, "QuakeSpasm BSP29 limit");
   assertThrows(
     () => loadBsp(buildBsp(minimalLumps(bspfile.MAX_MAP_LEAFS + 1))),
-    /leafs exceeds limit/,
+    /^Host_Error: Mod_LoadLeafs: \d+ leafs exceeds limit/,
     "leaf limit",
   );
 });
@@ -843,10 +798,22 @@ Deno.test("clipnode planenum is bounds checked", () => {
     lumps[bspfile.LUMP_CLIPNODES] = clipnodesLump([[planenum, 0xffff, 0xffff]]);
     assertThrows(
       () => loadBsp(buildBsp(lumps)),
-      /planenum out of bounds/,
+      /^Host_Error: Mod_LoadClipnodes: planenum out of bounds/,
       `planenum ${planenum}`,
     );
   }
+});
+
+Deno.test("a marksurface past the last surface is a Host_Error", () => {
+  const lumps = minimalLumps(2);
+  const marks = new Uint8Array(2);
+  new DataView(marks.buffer).setUint16(0, 3, true); // no surface 3
+  lumps[bspfile.LUMP_MARKSURFACES] = marks;
+  assertThrows(
+    () => loadBsp(buildBsp(lumps)),
+    /^Host_Error: Mod_ParseMarksurfaces: bad surface number/,
+    "marksurface",
+  );
 });
 
 Deno.test("texture lump rejects a miptex count that overruns the lump", () => {

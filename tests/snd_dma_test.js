@@ -1,5 +1,5 @@
 // snd_dma.ts: interrupted sounds and static sound combining.
-import { assertEqual } from "./assert.js";
+import { assert, assertEqual } from "./assert.js";
 
 const snd_dma = await import("../src/core/snd_dma.ts");
 const cmd = await import("../src/core/cmd.ts");
@@ -272,6 +272,33 @@ function staticChannel(n) {
 function hasSource(ch) {
   return ch._audioSource !== null && ch._audioSource !== undefined;
 }
+
+Deno.test("a sound to the listener's right is louder in the right ear", () => {
+  const oldView = cl.viewentity;
+  cl.viewentity = 1;
+  try {
+    withSound(() => {
+      const hum = snd_dma.S_PrecacheSound("combine/hum.wav");
+      // entity 2, 100 units along the listener's right (+Y)
+      snd_dma.S_StartSound(2, 1, hum, new Float32Array([0, 100, 0]), 1, 1);
+      snd_dma.S_Update(
+        zero,
+        new Float32Array([1, 0, 0]),
+        new Float32Array([0, 1, 0]),
+        new Float32Array([0, 0, 1]),
+      );
+      const ch = sound.channels.find((c) => c.sfx === hum);
+      assert(ch !== undefined, "the sound plays");
+      assert(ch.rightvol > ch.leftvol, "rightvol > leftvol");
+      assert(
+        ch._rightGain.gain.value > ch._leftGain.gain.value,
+        "the right ear's gain is higher",
+      );
+    });
+  } finally {
+    cl.viewentity = oldView;
+  }
+});
 
 Deno.test("static sounds of one sfx combine into the first channel", () => {
   withSound(() => {

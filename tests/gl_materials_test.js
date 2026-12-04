@@ -85,8 +85,8 @@ Deno.test("gl_materials: world BSP material variants (lit, unlit, fullbright, cu
   assertEqual(lit.fog, true, "fog enabled");
   assertEqual(lit.alphaTest, 0.666, "fence alphaTest");
   assertEqual(lm.channel, 1, "lightmap uses uv1");
-  assert(lit.colorNode !== null, "colorNode present");
-  assert(lit.positionNode !== null, "underwater positionNode present");
+  assert(lit.colorNode?.isNode === true, "colorNode present");
+  assert(lit.positionNode?.isNode === true, "underwater positionNode present");
   assertEqual(lit.userData.quakeKind, "world", "quakeKind");
 
   // Animated texture swap updates TextureNodes in place with no recompile
@@ -144,7 +144,10 @@ Deno.test("gl_materials: lightstyle values, full light and dlight uniforms", () 
           dlight: makeTex(),
         },
       });
-      assert(material.colorNode !== null, `mono ${mono}, ${planes} planes`);
+      assert(
+        material.colorNode?.isNode === true,
+        `mono ${mono}, ${planes} planes`,
+      );
     }
   }
 });
@@ -159,6 +162,7 @@ Deno.test("gl_materials: turb liquid materials (unlit and r_litwater 1)", () => 
   assertEqual(unlit.opacity, 0.5, "opacity");
   assertEqual(unlit.side, THREE.DoubleSide, "DoubleSide");
   assertEqual(unlit.userData.quakeKind, "turb", "turb kind");
+  assertEqual(unlit.fog, true, "liquids take the scene fog");
 
   const lit = GL_CreateTurbMaterial({
     diffuseMap: diffuse,
@@ -171,7 +175,7 @@ Deno.test("gl_materials: turb liquid materials (unlit and r_litwater 1)", () => 
 
   // Fallback color when no diffuse texture
   const fallback = GL_CreateTurbMaterial({ diffuseMap: null });
-  assert(fallback.colorNode !== null, "fallback colorNode");
+  assert(fallback.colorNode?.isNode === true, "fallback colorNode");
 });
 
 Deno.test("gl_materials: sky scrolling layers and cubemap skybox", () => {
@@ -180,10 +184,13 @@ Deno.test("gl_materials: sky scrolling layers and cubemap skybox", () => {
   const alpha = GL_CreateSkyMaterial({ map: tex, layer: "alpha" });
   const fallback = GL_CreateSkyMaterial({ map: null, layer: "solid" });
 
+  assertEqual(solid.isMeshBasicNodeMaterial, true, "sky NodeMaterial");
   assertEqual(solid.fog, false, "solid sky uses flat skyfog");
+  assertEqual(alpha.fog, false, "alpha sky uses flat skyfog");
+  assertEqual(solid.transparent, false, "solid sky opaque");
   assertEqual(alpha.transparent, true, "alpha sky transparent");
   assertEqual(alpha.alphaTest, 0.05, "alpha sky cutout");
-  assert(fallback.colorNode !== null, "fallback sky colorNode");
+  assert(fallback.colorNode?.isNode === true, "fallback sky colorNode");
 
   const cube1 = new THREE.CubeTexture();
   const cube2 = new THREE.CubeTexture();
@@ -207,8 +214,8 @@ Deno.test("gl_materials: alias & MD5 GPU-lit materials, pose lerp, viewmodel dep
 
   assert(alias instanceof AliasMaterial, "AliasMaterial instance");
   assert(md5 instanceof AliasMaterial, "MD5 shares AliasMaterial pipeline");
-  assert(alias.positionNode !== null, "GPU pose lerp positionNode");
-  assert(alias.colorNode !== null, "GPU lit colorNode");
+  assert(alias.positionNode?.isNode === true, "GPU pose lerp positionNode");
+  assert(alias.colorNode?.isNode === true, "GPU lit colorNode");
   assertEqual(alias.depthNode, null, "normal alias has no depthNode override");
 
   alias.setLighting(0.8, 0.6, 0.4, 1, 0, 0, true, true);
@@ -221,7 +228,7 @@ Deno.test("gl_materials: alias & MD5 GPU-lit materials, pose lerp, viewmodel dep
   // Viewmodel depth compression (0..0.3) via TSL depthNode
   alias.setViewmodelDepth(true);
   assertEqual(alias.viewmodelDepth, true, "viewmodelDepth enabled");
-  assert(alias.depthNode !== null, "viewmodel depthNode set");
+  assert(alias.depthNode?.isNode === true, "viewmodel depthNode set");
   alias.setViewmodelDepth(false);
   assertEqual(alias.viewmodelDepth, false, "viewmodelDepth disabled");
   assertEqual(alias.depthNode, null, "depthNode cleared");
@@ -242,8 +249,11 @@ Deno.test("gl_materials: sprites, particles, dlight coronas, postprocess, mirror
 
   const part = GL_CreateParticleMaterial(tex, 1.5);
   assertEqual(part.isSpriteNodeMaterial, true, "SpriteNodeMaterial");
-  assert(part.scaleNode !== null, "particle scaleNode");
-  assert(part.opacityNode !== null, "particle opacityNode");
+  assert(part.scaleNode?.isNode === true, "particle scaleNode");
+  assert(part.opacityNode?.isNode === true, "particle opacityNode");
+  assert(part.positionNode?.isNode === true, "particle positionNode");
+  assertEqual(part.transparent, true, "particles are transparent");
+  assertEqual(part.depthWrite, false, "particles don't write depth");
   const tex2 = makeTex();
   GL_SetParticleMaterialTexture(part, tex2);
   assertEqual(part.map, tex2, "particle texture swapped");
@@ -258,8 +268,8 @@ Deno.test("gl_materials: sprites, particles, dlight coronas, postprocess, mirror
   for (const mode of [0, 1, 2]) {
     const g = GL_CreateGammaMaterial(mode, gammaUniforms);
     assertEqual(g.isNodeMaterial, true, `gamma mode ${mode} NodeMaterial`);
-    assert(g.vertexNode !== null, `gamma mode ${mode} vertexNode`);
-    assert(g.fragmentNode !== null, `gamma mode ${mode} fragmentNode`);
+    assert(g.vertexNode?.isNode === true, `gamma mode ${mode} vertexNode`);
+    assert(g.fragmentNode?.isNode === true, `gamma mode ${mode} fragmentNode`);
   }
 
   const palTex = new THREE.DataTexture(
@@ -271,20 +281,20 @@ Deno.test("gl_materials: sprites, particles, dlight coronas, postprocess, mirror
   );
   const lut = GL_CreateSoftEmuLutMaterial(palTex);
   assertEqual(lut.isNodeMaterial, true, "softemu LUT NodeMaterial");
-  assert(lut.fragmentNode !== null, "softemu LUT fragmentNode");
+  assert(lut.fragmentNode?.isNode === true, "softemu LUT fragmentNode");
 
   const warp = GL_CreateScreenWarpMaterial(1 / 256);
   assertEqual(warp.isNodeMaterial, true, "screenwarp NodeMaterial");
-  assert(warp.fragmentNode !== null, "screenwarp fragmentNode");
+  assert(warp.fragmentNode?.isNode === true, "screenwarp fragmentNode");
 
   const mirror = GL_CreateMirrorMaterial(new THREE.Matrix4());
   assertEqual(mirror.isMeshBasicNodeMaterial, true, "mirror NodeMaterial");
-  assert(mirror.colorNode !== null, "mirror colorNode");
+  assert(mirror.colorNode?.isNode === true, "mirror colorNode");
 
   const tris = GL_CreateShowTrisMaterial(true, 0.0005);
   assertEqual(tris.isNodeMaterial, true, "showtris NodeMaterial");
   assert(
-    tris.vertexNode !== null && tris.fragmentNode !== null,
+    tris.vertexNode?.isNode === true && tris.fragmentNode?.isNode === true,
     "showtris nodes",
   );
 

@@ -46,6 +46,11 @@ const ev_ext_integer = 8;
 
 const sources = Base_ReadSources(BASE_DIR);
 const dir = Deno.makeTempDirSync({ prefix: "icaro-custom-stats-" });
+// removed when the file's tests end, whichever of them ran
+globalThis.addEventListener(
+  "unload",
+  () => rmSync(dir, { recursive: true, force: true }),
+);
 const pakPath = join(dir, "pak0.pak");
 writeFileSync(pakPath, Base_Build(sources, Base_Progs(sources)));
 
@@ -263,5 +268,4 @@ Deno.test("custom stats: an out-of-range stat number is a Host_Error", () => {
     }
     assertEqual(message.includes(name), true, line.trim() + " " + message);
   }
-  rmSync(dir, { recursive: true, force: true });
 });

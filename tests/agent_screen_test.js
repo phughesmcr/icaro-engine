@@ -72,11 +72,9 @@ Deno.test({
     const draws = log.filter((l) => l[0] === "drawImage").map((l) => l[1]);
     assert(draws.join() === "gl,overlay", "draw order: " + draws);
     const reads = log.filter((l) => l[0] === "getContext");
-    assert(reads.length <= 1, "one context");
-    assert(
-      reads.length === 0 || reads[0][2] === true,
-      "a context for reading back",
-    );
+    // the file's first capture makes the canvas and its context
+    assert(reads.length === 1, "one context: " + reads.length);
+    assert(reads[0][2] === true, "a context for reading back");
 
     log.length = 0;
     const b = Agent_ScreenRGBA(page.gl, null, 64, 48);

@@ -61,8 +61,8 @@ beside the WebTransport one (UDP) on the same port number.
 
 Running from the repository root picks up the root `deno.json`, which maps
 `"three"` to `npm:three` (the real package; the server graph never imports it,
-and `tests/server_no_three_test.js` checks that). (Pass `--config deno.json` if
-you run it from elsewhere.)
+and `tests/dedicated_server_graph_test.js` checks that). (Pass
+`--config deno.json` if you run it from elsewhere.)
 
 ### 3. Run the Lobby Server (Multi-Room)
 
@@ -515,8 +515,8 @@ deno run '--allow-net=0.0.0.0:8080' --allow-read --allow-env=ICARO_DATA,HOME,USE
 
 **Tests & utilities:**
 
-- `../tests/net_webtransport_server_test.ts` — Unit tests for WebTransport
-  packet sequencing (`deno task test` from the repository root)
+- `../tests/net_webtransport_test.js` — Unit tests for WebTransport packet
+  sequencing on both sides (`deno task test` from the repository root)
 - `../tests/net_webtransport_server_lifecycle_test.js` and
   `../tests/net_webtransport_client_lifecycle_test.js` — Handshake,
   session-limit, timeout and close-path tests for both drivers, run against

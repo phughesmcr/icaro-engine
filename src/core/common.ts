@@ -79,6 +79,7 @@ export {
   Con_DPrintf,
   Con_Printf,
   Con_SetPrintFunctions,
+  Con_Warning,
 } from "./com_args.ts";
 
 export {

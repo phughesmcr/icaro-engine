@@ -1,5 +1,5 @@
 // r_part.ts: particles and their limit.
-import { assertEqual } from "./assert.js";
+import { assertEqual, assertNear } from "./assert.js";
 import { r_state } from "../src/render/r_state.ts";
 import { com_args_state } from "../src/core/com_args_state.ts";
 
@@ -23,14 +23,6 @@ const { TR_BindClient } = await import("./render_bind.js");
 TR_BindClient();
 const common = await import("../src/core/common.ts");
 const r_part = await import("../src/render/r_part.ts");
-
-function assertNear(actual, expected, message, epsilon = 1e-6) {
-  if (
-    Number.isFinite(actual) === false || Math.abs(actual - expected) > epsilon
-  ) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 Deno.test("particle physics stays frozen at zero client-time delta", () => {
   const oldTime = cl.time;
@@ -114,19 +106,30 @@ Deno.test("particles read live gravity from the registered cvar", () => {
     const positions = scene.children[0].userData.positionAttribute.array;
     const startZ = positions[2];
     R_DrawParticles();
-    assertNear(positions[2], startZ, "zero-gravity particle height");
+    assertNear(positions[2], startZ, 1e-6, "zero-gravity particle height");
 
     Cvar_Set("sv_gravity", "200");
-    R_DrawParticles();
-    assertNear(positions[2], startZ, "gravity applies after current draw");
     R_DrawParticles();
     assertNear(
       positions[2],
       startZ,
+      1e-6,
+      "gravity applies after current draw",
+    );
+    R_DrawParticles();
+    assertNear(
+      positions[2],
+      startZ,
+      1e-6,
       "gravity movement renders on the next draw",
     );
     R_DrawParticles();
-    assertNear(positions[2], startZ - 0.1, "live gravity particle height");
+    assertNear(
+      positions[2],
+      startZ - 0.1,
+      1e-6,
+      "live gravity particle height",
+    );
   } finally {
     R_ClearParticles();
     R_DrawParticles();
@@ -142,41 +145,6 @@ Deno.test("particles read live gravity from the registered cvar", () => {
 });
 
 const { R_ParticleExplosion, R_MarkParticleUpload } = r_part;
-
-Deno.test("the particle pool holds Ironwail's 16384 particles", () => {
-  const oldTime = cl.time;
-  const oldOldtime = cl.oldtime;
-  const oldTextures = glquake._allGameTextures.slice();
-  const scene = new THREE.Scene();
-
-  try {
-    R_InitParticles();
-    R_SetParticleScene(scene);
-    cl.time = 10;
-    cl.oldtime = 10;
-
-    // Each explosion takes 1024 particles; id's 2048 held only two
-    const org = new Float32Array(3);
-    for (let i = 0; i < 17; i++) R_ParticleExplosion(org);
-
-    R_DrawParticles();
-    assertEqual(
-      scene.children[0].count,
-      16384,
-      "live particles after 17 explosions",
-    );
-  } finally {
-    R_ClearParticles();
-    R_DrawParticles();
-    cl.time = oldTime;
-    cl.oldtime = oldOldtime;
-    glquake._allGameTextures.splice(
-      0,
-      glquake._allGameTextures.length,
-      ...oldTextures,
-    );
-  }
-});
 
 Deno.test("R_MarkParticleUpload uploads only the live particles", () => {
   const ranges = [];

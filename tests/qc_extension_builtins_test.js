@@ -8,7 +8,11 @@ import * as cmd from "../src/core/cmd.ts";
 import { server_context } from "../src/core/server_context.ts";
 import * as common from "../src/core/common.ts";
 import { Cvar_RegisterVariable, cvar_t } from "../src/core/cvar.ts";
-import { pr_checkextension, pr_extnames } from "../src/core/pr_builtins.ts";
+import {
+  PF_Fixme,
+  pr_checkextension,
+  pr_extnames,
+} from "../src/core/pr_builtins.ts";
 import {
   pr_extbuiltins,
   PR_InitBuiltins,
@@ -313,28 +317,31 @@ Deno.test("strzone keeps a string until strunzone, which recycles its block", ()
   }
 });
 
-Deno.test("tokenize, argv and argc", () => {
+Deno.test("tokenize and tokenize_console, then argv and argc", () => {
   const restore = setup();
   const argcNumber = 1268; // Ironwail's eleventh numberless builtin
 
   try {
-    call(441, '  say "hello there" 42 ');
-    assertEqual(retF(), 3, "tokenize count");
-    qcvm.pr_builtins[argcNumber]();
-    assertEqual(retF(), 3, "argc");
-    call(442, 1);
-    assertEqual(retS(), "hello there", "argv 1");
-    call(442, -1);
-    assertEqual(retS(), "42", "argv -1 counts from the end");
-    call(442, 3);
-    assertEqual(
-      qcvm.pr_globals_int[OFS_RETURN],
-      0,
-      "argv past the end is the null string",
-    );
+    for (const tokenize of [441, 514]) {
+      const label = "builtin " + tokenize + ": ";
+      call(tokenize, '  say "hello there" 42 ');
+      assertEqual(retF(), 3, label + "token count");
+      qcvm.pr_builtins[argcNumber]();
+      assertEqual(retF(), 3, label + "argc");
+      call(442, 1);
+      assertEqual(retS(), "hello there", label + "argv 1");
+      call(442, -1);
+      assertEqual(retS(), "42", label + "argv -1 counts from the end");
+      call(442, 3);
+      assertEqual(
+        qcvm.pr_globals_int[OFS_RETURN],
+        0,
+        label + "argv past the end is the null string",
+      );
 
-    call(441, "x ".repeat(70));
-    assertEqual(retF(), 64, "at most MAXQCTOKENS tokens");
+      call(tokenize, "x ".repeat(70));
+      assertEqual(retF(), 64, label + "at most MAXQCTOKENS tokens");
+    }
   } finally {
     restore();
   }
@@ -388,14 +395,10 @@ Deno.test("sprintf formats as C printf", () => {
     ["%.0d", 0, ""],
     ["%c", 65, "A"],
     ["%v", [1, -2.5, 0.125], "1 -2.5 0.125"],
-    ["%s|%5s|%-5s|%.2s", null, null],
   ];
 
   try {
     for (const [fmt, value, want] of floats) {
-      if (value === null) {
-        continue;
-      }
       call(627, fmt, value);
       assertEqual(retS(), want, `sprintf( "${fmt}", ${value} )`);
     }
@@ -475,14 +478,21 @@ Deno.test("Builtins are reached through OP_CALL with its argument count, and unp
   const restore = setup();
 
   try {
-    // function 1: min( 4, -3, 2 ); function 2 is builtin #94 (min)
+    // function 1: min( 4, -3, 2 ); function 2 is builtin #94 (min).
+    // Functions 3 and 4: the first unported number past id's, and the last
+    // slot, which numberless builtins never take (they count down from
+    // MAX_BUILTINS - 2)
     const fn = 30;
+    const unported = qcvm.pr_builtins.indexOf(PF_Fixme, 100);
+    const last = qcvm.pr_numbuiltins - 1;
+    assertEqual(unported > 0, true, "an unported extension number");
+    assertEqual(qcvm.pr_builtins[last], PF_Fixme, "the last slot is unported");
     qcvm.pr_functions = [
       null,
       makeFunction(0),
       makeFunction(-94),
-      makeFunction(-316),
-      makeFunction(-1279),
+      makeFunction(-unported),
+      makeFunction(-last),
     ];
     qcvm.progs = { numfunctions: 5 };
     PR_SetStatements([{ op: OP_CALL3, a: fn, b: 0, c: 0 }, {
@@ -808,23 +818,6 @@ Deno.test("strconv changes case and colour as FTE_STRINGS does (#224)", () => {
     assertEqual(bytes(), "10,138", "special chars unchanged");
     call(224, 0, 0, 0, "a\xa1");
     assertEqual(bytes(), "97,161", "0 0 0 changes nothing");
-  } finally {
-    restore();
-  }
-});
-
-Deno.test("tokenize_console splits as tokenize does (#514)", () => {
-  const restore = setup();
-
-  try {
-    call(514, 'say "hello there" 3');
-    assertEqual(retF(), 3, "token count");
-    call(442, 1);
-    assertEqual(retS(), "hello there", "a quoted token");
-    call(442, -1);
-    assertEqual(retS(), "3", "the last token");
-    call(1268); // argc, Ironwail's eleventh numberless builtin
-    assertEqual(retF(), 3, "argc");
   } finally {
     restore();
   }

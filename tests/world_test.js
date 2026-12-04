@@ -517,9 +517,9 @@ Deno.test("SV_TouchLinks skips a trigger that an earlier touch removed", () => {
       SV_LinkEdict(player, true);
     });
 
-    // the trigger list holds b before a (InsertLinkBefore appends), so
-    // check whichever ran first removed the other
-    assert(touched.length === 1, `touched ${touched.join()}`);
+    // InsertLinkBefore the list head appends, so a, linked first, runs
+    // first and frees b before the walk reaches it
+    assert(touched.join() === "a", `touched ${touched.join()}`);
   });
 });
 

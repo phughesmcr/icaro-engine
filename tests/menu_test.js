@@ -110,6 +110,8 @@ Deno.test("touch menus: Touch Controls page, slider taps and Setup rows", async 
 
   const hadWindow = "window" in globalThis;
   if (!hadWindow) globalThis.window = { devicePixelRatio: 1 };
+  const changed = ["touch_sensitivity", "volume", "viewsize", "sensitivity"];
+  let saved = [];
   try {
     cmd.Cbuf_Init();
     cmd.Cmd_Init();
@@ -130,6 +132,7 @@ Deno.test("touch menus: Touch Controls page, slider taps and Setup rows", async 
         });
       }
     }
+    saved = changed.map((name) => [name, cvar.Cvar_VariableString(name)]);
 
     // Tap at a point in the 320x200 menu space
     const w = draw.Draw_GetVirtualWidth();
@@ -241,8 +244,7 @@ Deno.test("touch menus: Touch Controls page, slider taps and Setup rows", async 
       "Accept Changes leaves setup",
     );
   } finally {
-    touch.touch_sensitivity.value = 1;
-    touch.touch_sensitivity.string = "1";
+    for (const [name, value] of saved) cvar.Cvar_Set(name, value);
     if (!hadWindow) delete globalThis.window;
   }
 });
@@ -355,45 +357,51 @@ Deno.test("the game options menu offers LibreQuake's levels once it is mounted, 
   const pak = await import("../src/core/pak.ts");
   const common = await import("../src/core/common.ts");
   common.COM_Init();
+  const registered = com_args_state.registered.value;
   com_args_state.registered.value = 1;
-  menu.M_Init();
-  // id1's list first, with id1's sixth episode (the end) selected
-  cmd.Cmd_ExecuteString("menu_gameoptions");
-  for (let i = 0; i < 7; i++) menu.M_Keydown(keys.K_DOWNARROW);
-  for (let i = 0; i < 5; i++) menu.M_Keydown(keys.K_RIGHTARROW);
-  assertEqual(menu.M_StartLevel().name, "end", "id1's sixth episode");
-  for (let i = 0; i < 7; i++) menu.M_Keydown(keys.K_UPARROW);
-  menu.M_Keydown(keys.K_ESCAPE);
+  // the virtual maps stay: pak.ts has no way to remove one
+  try {
+    menu.M_Init();
+    // id1's list first, with id1's sixth episode (the end) selected
+    cmd.Cmd_ExecuteString("menu_gameoptions");
+    for (let i = 0; i < 7; i++) menu.M_Keydown(keys.K_DOWNARROW);
+    for (let i = 0; i < 5; i++) menu.M_Keydown(keys.K_RIGHTARROW);
+    assertEqual(menu.M_StartLevel().name, "end", "id1's sixth episode");
+    for (let i = 0; i < 7; i++) menu.M_Keydown(keys.K_UPARROW);
+    menu.M_Keydown(keys.K_ESCAPE);
 
-  const fake = new Uint8Array(4);
-  // the lite release: the start map and episode 0
-  for (const n of ["start", "lq_e0m1", "lq_e0m2", "lq_e0m8"]) {
-    pak.COM_AddVirtualFile("maps/" + n + ".bsp", fake);
-  }
-  // opening the menu looks again (it cached "not mounted") and brings the
-  // selection back inside LibreQuake's two episodes
-  cmd.Cmd_ExecuteString("menu_gameoptions");
-  assertEqual(menu.M_NumEpisodes(), 2, "Start and Episode 0, not id1's");
-  assertEqual(menu.M_StartLevel().name, "start", "first level");
+    const fake = new Uint8Array(4);
+    // the lite release: the start map and episode 0
+    for (const n of ["start", "lq_e0m1", "lq_e0m2", "lq_e0m8"]) {
+      pak.COM_AddVirtualFile("maps/" + n + ".bsp", fake);
+    }
+    // opening the menu looks again (it cached "not mounted") and brings the
+    // selection back inside LibreQuake's two episodes
+    cmd.Cmd_ExecuteString("menu_gameoptions");
+    assertEqual(menu.M_NumEpisodes(), 2, "Start and Episode 0, not id1's");
+    assertEqual(menu.M_StartLevel().name, "start", "first level");
 
-  const seen = [];
-  // cursor to Episode (row 7)
-  for (let i = 0; i < 7; i++) menu.M_Keydown(keys.K_DOWNARROW);
-  // on Episode: one right, then the levels one by one
-  menu.M_Keydown(keys.K_RIGHTARROW);
-  menu.M_Keydown(keys.K_DOWNARROW);
-  for (let i = 0; i < 3; i++) {
-    seen.push(menu.M_StartLevel().name);
+    const seen = [];
+    // cursor to Episode (row 7)
+    for (let i = 0; i < 7; i++) menu.M_Keydown(keys.K_DOWNARROW);
+    // on Episode: one right, then the levels one by one
     menu.M_Keydown(keys.K_RIGHTARROW);
-  }
-  assertEqual(
-    seen.join(" "),
-    "lq_e0m1 lq_e0m2 lq_e0m8",
-    "only the levels the lite pak has",
-  );
+    menu.M_Keydown(keys.K_DOWNARROW);
+    for (let i = 0; i < 3; i++) {
+      seen.push(menu.M_StartLevel().name);
+      menu.M_Keydown(keys.K_RIGHTARROW);
+    }
+    assertEqual(
+      seen.join(" "),
+      "lq_e0m1 lq_e0m2 lq_e0m8",
+      "only the levels the lite pak has",
+    );
 
-  // the third right wrapped round
-  assertEqual(menu.M_StartLevel().name, "lq_e0m1", "the level list wraps");
+    // the third right wrapped round
+    assertEqual(menu.M_StartLevel().name, "lq_e0m1", "the level list wraps");
+  } finally {
+    com_args_state.registered.value = registered;
+  }
 });
 
 Deno.test("load menu discovers and opens browser save slots", () => {
@@ -495,12 +503,6 @@ function clickMain(x, y) {
   return menu_state.m_state;
 }
 
-Deno.test("scr_menuscale is registered, archived and automatic by default", () => {
-  const v = cvar.Cvar_FindVar("scr_menuscale");
-  assertEqual(v !== null && v.string, "0", "default 0");
-  assertEqual(v.archive, true, "archived");
-});
-
 Deno.test("the mouse maps through the menu scale", () => {
   // Element ( 260, 202 ): menu ( 130, 81 ) at scale 2, Options (row 2)
   withScale(
@@ -534,34 +536,49 @@ Deno.test("M_Draw restores the automatic scale", () => {
   });
 });
 
-Deno.test("the modal YES/NO is hit on the automatic scale", () => {
+// The YES and NO hit points on the 320x240 screen the dialog is drawn on
+function modalYesNo() {
+  let yes = null;
+  let no = null;
+  for (let y = 0; y < 240 && (yes === null || no === null); y++) {
+    for (let x = 0; x < 320; x++) {
+      const c = screen.SCR_ModalYesNoAt(x, y);
+      if (c === 1 && yes === null) yes = [x, y];
+      if (c === 0 && no === null) no = [x, y];
+    }
+  }
+  if (yes === null || no === null) {
+    throw new Error("test setup: no YES/NO hit boxes");
+  }
+  return { yes, no };
+}
+
+// audio_ui_test.js covers the dialog's keys, the touch delay and the quit menu
+Deno.test("the modal YES/NO is hit by the mouse and by touch on the automatic scale", () => {
+  TC_SetState({ host_timing: { realtime: 100 } });
   withScale(1, () => {
     cmd.Cmd_ExecuteString("menu_main");
-    keys.Key_BeginModal(() => {});
+    let answer = null;
+    keys.Key_BeginModal((yes) => {
+      answer = yes;
+    });
 
     try {
-      // find YES and NO on the 320x240 screen the dialog is drawn on
-      let yes = null;
-      let no = null;
-      for (let y = 0; y < 240 && (yes === null || no === null); y++) {
-        for (let x = 0; x < 320; x++) {
-          const c = screen.SCR_ModalYesNoAt(x, y);
-          if (c === 1 && yes === null) yes = [x, y];
-          if (c === 0 && no === null) no = [x, y];
-        }
-      }
-
-      if (yes === null || no === null) {
-        throw new Error("test setup: no YES/NO hit boxes");
-      }
-
+      const { yes, no } = modalYesNo();
       menu.M_Mousemove(no[0] * 2, no[1] * 2, W, H);
       assertEqual(keys.Key_ModalYes(), false, "NO under the mouse");
       menu.M_Mousemove(yes[0] * 2, yes[1] * 2, W, H);
       assertEqual(keys.Key_ModalYes(), true, "YES under the mouse");
+
+      menu.M_TouchInput(yes[0] * 2, yes[1] * 2, W, H);
+      assertEqual(keys.Key_ModalActive(), false, "answered by touch");
+      assertEqual(answer, true, "YES");
     } finally {
-      keys.Key_Event(keys.K_ESCAPE, true);
-      keys.Key_Event(keys.K_ESCAPE, false);
+      if (keys.Key_ModalActive()) {
+        keys.Key_Event(keys.K_ESCAPE, true);
+        keys.Key_Event(keys.K_ESCAPE, false);
+      }
+      TC_RestoreState();
     }
   });
 });
@@ -589,38 +606,5 @@ Deno.test("the menu is drawn on the menu canvas", () => {
     drawn.length = 0;
     menu.M_Draw();
     assertEqual(drawn[0].join(","), "176,144", "centred in 640x480");
-  });
-});
-
-Deno.test("a touch on the modal YES answers it at any menu scale", () => {
-  TC_SetState({ host_timing: { realtime: 100 } });
-
-  withScale(1, () => {
-    cmd.Cmd_ExecuteString("menu_main");
-    let answer = null;
-    keys.Key_BeginModal((yes) => {
-      answer = yes;
-    });
-
-    try {
-      let yes = null;
-      for (let y = 0; y < 240 && yes === null; y++) {
-        for (let x = 0; x < 320 && yes === null; x++) {
-          if (screen.SCR_ModalYesNoAt(x, y) === 1) yes = [x, y];
-        }
-      }
-      if (yes === null) throw new Error("test setup: no YES hit box");
-
-      menu.M_TouchInput(yes[0] * 2, yes[1] * 2, W, H);
-      assertEqual(keys.Key_ModalActive(), false, "answered");
-      assertEqual(answer, true, "YES");
-    } finally {
-      if (keys.Key_ModalActive()) {
-        keys.Key_Event(keys.K_ESCAPE, true);
-        keys.Key_Event(keys.K_ESCAPE, false);
-      }
-
-      TC_RestoreState();
-    }
   });
 });

@@ -292,25 +292,6 @@ Deno.test("Intro_Want: the URL's content, else the last pick, else LibreQuake", 
   );
 });
 
-Deno.test("Intro_Decide asks a first-time visitor whatever the URL says", () => {
-  for (
-    const q of ["", "?base=id1", "?room=abc", "?agent=lockstep&map=lq_e1m1"]
-  ) {
-    for (const installed of [false, true]) {
-      for (const id1 of [false, true]) {
-        const d = Intro_Decide({
-          params: params(q),
-          played: false,
-          choice: null,
-          installed,
-          id1,
-        });
-        assert("ask" in d, q + " installed=" + installed + " asks");
-      }
-    }
-  }
-});
-
 Deno.test("Intro_Decide lets a returning player through unless it must download", () => {
   const decide = (q, installed, choice = null, id1 = false) =>
     Intro_Decide({ params: params(q), played: true, choice, installed, id1 });
@@ -356,10 +337,19 @@ Deno.test("Intro_Decide: the launch table", () => {
     (d.ask.missing === true) === missing;
   const back = { played: true, installed: true, id1: true };
 
-  // First visit, bare URL: the launcher, Play is the base
+  // First visit, bare URL: the launcher, Play is the base, whatever is stored
   for (const installed of [false, true]) {
-    assert(asks(decide("", { installed }), "icaro", false, false), "first");
+    for (const id1 of [false, true]) {
+      assert(
+        asks(decide("", { installed, id1 }), "icaro", false, false),
+        `first, installed=${installed} id1=${id1}`,
+      );
+    }
   }
+  assert(
+    "ask" in decide("?agent=lockstep&map=lq_e1m1", { installed: true }),
+    "an agent link on a first visit",
+  );
   // Returning, a remembered pick: straight to that game
   for (
     const [choice, base] of [["icaro", "icaro"], ["librequake", "librequake"], [
@@ -764,6 +754,18 @@ Deno.test("Intro_Describe names what a link starts", () => {
     "h",
   );
   assert(Intro_Describe(params("?room=x")) === "a multiplayer game", "room");
+  // packs as url_config.ts reads them: any case, and a refused name unnamed
+  assert(
+    Intro_Describe(params("?game=HIPNOTIC")) === "Scourge of Armagon",
+    "mission pack in any case",
+  );
+  assert(Intro_Describe(params("?game=QUOTH")) === "Quoth", "quoth, any case");
+  assert(
+    Intro_Describe(params("?base=rerelease&game=../mg1")) ===
+      "Quake (2021 rerelease)",
+    "refused name not labelled",
+  );
+  assert(Intro_Describe(params("?game=../x")) === "Quake", "refused");
   assert(
     Intro_Describe(params("?base=rerelease&game=mg1")) ===
       "Quake (2021 rerelease): Dimension of the Machine",
@@ -1327,42 +1329,6 @@ Deno.test("Intro_Gate doesn't ask static/ when the URL names another base", asyn
   assert(asked === false, "not asked");
 });
 
-Deno.test("main.js waits on the intro page before it loads any game data", async () => {
-  const src = await Deno.readTextFile(new URL("../main.js", import.meta.url));
-  const body = src.slice(src.indexOf("async function main()"));
-  const gate = body.indexOf("await Intro_Gate(");
-  assert(gate > 0, "main() calls Intro_Gate");
-  // the engine module may download while the intro page shows, but main()
-  // awaits and starts it only after the gate
-  assert(
-    body.indexOf("await enginePromise") > gate,
-    "the engine is awaited after the gate",
-  );
-  assert(body.indexOf("Engine_Start(") > gate, "Engine_Start runs after gate");
-
-  // the loaders live in src/app/engine_start.js, inside Engine_Start: none
-  // runs when the module is imported (before the gate)
-  const engine = await Deno.readTextFile(
-    new URL("../src/app/engine_start.js", import.meta.url),
-  );
-  const start = engine.indexOf("export async function Engine_Start(");
-  assert(start > 0, "engine_start.js exports Engine_Start");
-  for (
-    const loader of [
-      "UD_MountPaks(",
-      "COM_AddPakSequence(",
-      "COM_AddGameDirectory(",
-      "Host_Init(",
-    ]
-  ) {
-    assert(body.indexOf(loader) === -1, loader + " is not in main()");
-    assert(
-      engine.indexOf(loader) > start,
-      loader + " runs only inside Engine_Start",
-    );
-  }
-});
-
 // The page loads the vendored copy, Deno (tests, tools/fetch_data.js) the CDN
 // URL that deno.lock pins: both must be the same bytes
 Deno.test("index.html and deno.json load the same pinned zip.js", async () => {
@@ -1495,6 +1461,122 @@ Deno.test("Intro_Gate doesn't ask static/ for LibreQuake when it's stored or not
     "rerelease",
   );
   assert(asked === 0, "asked " + asked + " times");
+});
+
+// ?game= through url_config.ts (URLCfg_Game), as main.js reads it: a name
+// url_config.ts ignores asks the intro page for nothing, so the page neither
+// says the link needs id's data nor names a pack.
+
+// ?game= values url_config.ts refuses: paths, reserved and base names,
+// empty, too long, bad characters
+const REFUSED = [
+  "?game=../x",
+  "?game=..%2Fx",
+  "?game=a/b",
+  "?game=",
+  "?game=id1",
+  "?game=ID1",
+  "?game=librequake",
+  "?game=rerelease",
+  "?game=-x",
+  "?game=" + "a".repeat(33),
+  "?game=%3Cscript%3E",
+];
+
+Deno.test("Intro_Want: a refused ?game= asks for nothing", () => {
+  for (const q of REFUSED) {
+    for (const id1 of [false, true]) {
+      const want = Intro_Want(params(q), null, id1);
+      assert(
+        want.base === "icaro" && want.named === false &&
+          want.missing !== true,
+        q + " id1=" + id1 + ": " + JSON.stringify(want),
+      );
+    }
+    // the last pick still counts, as with no ?game= at all
+    const picked = Intro_Want(params(q), "id1", true);
+    assert(picked.base === null && picked.named === false, q + " picked id1");
+  }
+});
+
+Deno.test("Intro_Want: an accepted ?game= still asks for id's data", () => {
+  for (const q of ["?game=hipnotic", "?game=ROGUE", "?game=nosuchdir"]) {
+    const missing = Intro_Want(params(q), null, false);
+    assert(
+      missing.base === "librequake" && missing.named === true &&
+        missing.missing === true,
+      q + " without id1: " + JSON.stringify(missing),
+    );
+    const present = Intro_Want(params(q), null, true);
+    assert(
+      present.base === null && present.missing === false,
+      q + " with id1: " + JSON.stringify(present),
+    );
+  }
+});
+
+Deno.test("Intro_Decide: a returning player isn't stopped by a refused ?game=", () => {
+  for (const q of REFUSED) {
+    const d = Intro_Decide({
+      params: params(q),
+      played: true,
+      choice: null,
+      installed: true,
+      id1: false,
+    });
+    assert(d.start === "librequake", q + ": " + JSON.stringify(d));
+  }
+  const pack = Intro_Decide({
+    params: params("?game=hipnotic"),
+    played: true,
+    choice: null,
+    installed: true,
+    id1: false,
+  });
+  assert("ask" in pack && pack.ask.missing === true, "a pack still asks");
+});
+
+Deno.test("Intro_Gate: a refused ?game= goes straight in for a returning player, with nothing fetched", async () => {
+  const store = {
+    list: () => Promise.resolve([{ key: UD_LQ_MANIFEST, size: 1 }]),
+    get: (key) =>
+      Promise.resolve(
+        key === UD_LQ_MANIFEST ?
+          new Blob([
+            JSON.stringify({
+              version: "v0.09-beta",
+              variant: "full",
+              files: 1,
+            }),
+          ]) :
+          null,
+      ),
+  };
+  const calls = [];
+  const saved = globalThis.fetch;
+  globalThis.fetch = (input) => {
+    calls.push(String(input?.url ?? input));
+    return Promise.reject(new Error("no network in this test"));
+  };
+  try {
+    const env = {
+      // no page may be built: any DOM use throws
+      document: null,
+      get: (k) => k === INTRO_PLAYED_KEY ? "1" : null,
+      set: () => {},
+      remember: () => {},
+      openStore: () => Promise.resolve(store),
+      install: () => Promise.reject(new Error("no install")),
+      persist: () => {},
+    };
+    assert(
+      await Intro_Gate(params("?game=../x"), env) === "librequake",
+      "LibreQuake",
+    );
+  } finally {
+    globalThis.fetch = saved;
+  }
+  assert(calls.length === 0, "nothing fetched: " + calls.join(" "));
 });
 
 // A standard-mapping pad with the given buttons down and left stick

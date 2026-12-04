@@ -219,7 +219,7 @@ Deno.test("Sys_ConnectURL output stays one connect argument through the command 
   );
 });
 
-Deno.test("Sys_PageURL keeps a valid server= and drops an invalid one", async () => {
+Deno.test("Sys_PageURL keeps game=, a valid server= and transport=, adds room= and drops the rest", async () => {
   await withGlobals({
     location: fakeLocation(
       "?server=wts%3A%2F%2Flobby.example%3A4433&game=rogue&room=OLD1&foo=1",
@@ -243,6 +243,25 @@ Deno.test("Sys_PageURL keeps a valid server= and drops an invalid one", async ()
       sys.Sys_PageURL("AB12"),
       "https://example.test/play/?room=AB12",
       "invalid server dropped",
+    );
+  });
+  await withGlobals({ location: fakeLocation("?room=OLD1") }, () => {
+    assertEqual(
+      sys.Sys_PageURL(null),
+      "https://example.test/play/",
+      "nothing kept",
+    );
+  });
+  // the transport choice travels with a share link too
+  await withGlobals({
+    location: fakeLocation(
+      "?room=OLD1&server=wss%3A%2F%2Fexample.test%2Fmp&transport=ws&foo=1",
+    ),
+  }, () => {
+    assertEqual(
+      sys.Sys_PageURL("AB12"),
+      "https://example.test/play/?room=AB12&server=wss%3A%2F%2Fexample.test%2Fmp&transport=ws",
+      "server and transport",
     );
   });
 });

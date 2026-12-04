@@ -77,7 +77,9 @@ Deno.test("load turns nomonsters off before loading", () => {
       cmd.Cmd_ExecuteString("load missing", cmd.src_command)
     );
     assertEqual(
-      text.startsWith('Warning: "nomonsters" disabled automatically.\n'),
+      text.startsWith(
+        '\x02Warning: "nomonsters" disabled automatically.\n',
+      ),
       true,
       "warning: " + text,
     );

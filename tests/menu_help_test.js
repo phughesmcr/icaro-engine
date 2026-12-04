@@ -1,6 +1,7 @@
-import { assertEqual } from "./assert.js";
-import { key_state } from "../src/core/key_state.ts"; // Port-inventory gaps G2 (Help screen) and G4 (Game Options frag and time
+// Port-inventory gaps G2 (Help screen) and G4 (Game Options frag and time
 // limit rows) against WinQuake/menu.c.
+import { assertEqual } from "./assert.js";
+import { key_state } from "../src/core/key_state.ts";
 
 const cmd = await import("../src/core/cmd.ts");
 const cvar = await import("../src/core/cvar.ts");
@@ -62,12 +63,22 @@ function mainCursor() {
   return (Number(dot.split(",")[1]) - 32) / 20;
 }
 
+// gl_draw.ts sizes the 2D screen from window; the menu is left closed
+function withMenu(fn) {
+  const hadWindow = "window" in globalThis;
+  if (!hadWindow) globalThis.window = { devicePixelRatio: 1 };
+  try {
+    fn();
+  } finally {
+    key_state.key_dest = keys.key_game;
+    if (!hadWindow) delete globalThis.window;
+  }
+}
+
 stateTest(
-  "G2: the main menu Help item and the help command open the Help pages",
-  () => {
-    const hadWindow = "window" in globalThis;
-    if (!hadWindow) globalThis.window = { devicePixelRatio: 1 }; // gl_draw.ts sizes the 2D screen from it
-    try {
+  "the main menu Help item and the help command open the Help pages",
+  () =>
+    withMenu(() => {
       cmd.Cmd_ExecuteString("menu_main");
       const rows = draw();
       if (rows.includes("gfx/mainmenu.lmp@72,32[0+60]") === false) {
@@ -121,7 +132,13 @@ stateTest(
       menu.M_Keydown(keys.K_RIGHTARROW);
       cmd.Cmd_ExecuteString("help");
       assertEqual(draw()[0], "gfx/help0.lmp@0,0", "reopening starts at page 0");
+    }),
+);
 
+stateTest(
+  "in a game the main menu adds Continue above Help, as a pic from the engine pak or as text",
+  () =>
+    withMenu(() => {
       // In a game the port adds Continue above the C rows: only that row
       // comes from the engine pak
       TC_SetState({ sv: { active: true } });
@@ -151,8 +168,13 @@ stateTest(
         menu.m_help,
         "in game, Help is the sixth row",
       );
-      TC_SetState({ sv: { active: false } });
+    }),
+);
 
+stateTest(
+  "Credits opens from menu_credits and from the last Options row",
+  () =>
+    withMenu(() => {
       cmd.Cmd_ExecuteString("menu_credits");
       assertEqual(
         menu_state.m_state,
@@ -176,12 +198,7 @@ stateTest(
         menu.m_options,
         "Escape returns to Options",
       );
-    } finally {
-      TC_SetState({ sv: { active: false } });
-      key_state.key_dest = keys.key_game;
-      if (!hadWindow) delete globalThis.window;
-    }
-  },
+    }),
 );
 
 stateTest(
@@ -235,7 +252,7 @@ stateTest(
 );
 
 stateTest(
-  "G4: Game Options has frag limit and time limit rows that step and wrap as in C",
+  "Game Options has frag limit and time limit rows that step and wrap as in C",
   () => {
     const oldFrag = host.fraglimit.string;
     const oldTime = host.timelimit.string;

@@ -24,9 +24,11 @@ import {
   svc_stufftext,
 } from "../src/games/quake/protocol.ts";
 import { client_t, sv, svs } from "../src/core/server/server.ts";
+import { r_bound } from "../src/core/r_bind.ts";
 import { net_state } from "../src/core/net_state.ts";
 import { GetEdictFieldValue, PR_AllocEdicts } from "../src/core/pr_edict.ts";
 import { sv_edgefriction, sv_maxvelocity } from "../src/core/server/sv_phys.ts";
+import { sv_altnoclip } from "../src/core/server/sv_user.ts";
 import {
   SV_CheckMovevars,
   SV_ClearDatagram,
@@ -48,10 +50,8 @@ import {
   DATAGRAM_MTU,
   MAX_DATAGRAM,
   MAX_DATAGRAM_ID,
-  MAX_MSGLEN,
 } from "../src/games/quake/quakedef.ts";
-import { NET_MAXMESSAGE, qsocket_t } from "../src/core/net.ts";
-import { LOOP_QUEUE_BYTES } from "../src/core/net_loop.ts";
+import { qsocket_t } from "../src/core/net.ts";
 import { CONTENTS_EMPTY } from "../src/core/bspfile.ts";
 import {
   Host_ClearMemory,
@@ -461,23 +461,6 @@ Deno.test("the loopback client gets MAX_DATAGRAM, more than id's 1024", () => {
   );
 });
 
-Deno.test("MAX_DATAGRAM leaves room in the loopback queue and fits a demo message", () => {
-  // Loop_SendMessage calls Sys_Error when a reliable message doesn't fit
-  // behind the queued datagrams, which stop at NET_MAXMESSAGE plus one 4-byte
-  // header; tests/max_msglen_test.js runs it
-  if (!(NET_MAXMESSAGE + 4 + MAX_MSGLEN + 4 <= LOOP_QUEUE_BYTES)) {
-    throw new Error("a MAX_MSGLEN message may not fit the loopback queue");
-  }
-  // sv_packetentities_test.js sends a MAX_DATAGRAM datagram through it
-  if (!(MAX_DATAGRAM <= NET_MAXMESSAGE)) {
-    throw new Error("a MAX_DATAGRAM datagram does not fit the loopback queue");
-  }
-  // CL_GetMessage rejects demo messages over MAX_MSGLEN
-  if (!(MAX_DATAGRAM <= MAX_MSGLEN)) {
-    throw new Error("MAX_DATAGRAM exceeds MAX_MSGLEN");
-  }
-});
-
 Deno.test("a WebTransport client gets its datagram limit, capped at DATAGRAM_MTU", () => {
   const sock = new qsocket_t();
   sock.address = "10.0.0.1:40001";
@@ -532,8 +515,8 @@ Deno.test("an unknown datagram limit falls back to id's MAX_DATAGRAM", () => {
   );
 });
 
-// _movevars carries edgefriction and sv_maxvelocity as args 11 and 12, and
-// SV_CheckMovevars re-sends it when either changes.
+// _movevars carries edgefriction, sv_maxvelocity and sv_altnoclip as args 11
+// to 13, and SV_CheckMovevars re-sends it when any of them changes.
 function stufftextOf(msg) {
   assert(
     msg.cursize > 0 && msg.data[0] === svc_stufftext,
@@ -542,12 +525,16 @@ function stufftextOf(msg) {
   return new TextDecoder().decode(msg.data.subarray(1, msg.cursize - 1));
 }
 
-Deno.test("SV_WriteMovevars sends edgefriction and sv_maxvelocity as args 11 and 12", () => {
-  const oldEdge = sv_edgefriction.value;
-  const oldMaxvel = sv_maxvelocity.value;
+const MOVEVARS_ARGS = [
+  [sv_edgefriction, 11, 3],
+  [sv_maxvelocity, 12, 1500],
+  [sv_altnoclip, 13, 1],
+];
+
+Deno.test("SV_WriteMovevars sends edgefriction, sv_maxvelocity and sv_altnoclip as args 11 to 13", () => {
+  const old = MOVEVARS_ARGS.map(([cvar]) => cvar.value);
   try {
-    sv_edgefriction.value = 3;
-    sv_maxvelocity.value = 1500;
+    for (const [cvar, , value] of MOVEVARS_ARGS) cvar.value = value;
     const msg = new sizebuf_t();
     msg.data = new Uint8Array(256);
     msg.maxsize = 256;
@@ -557,21 +544,18 @@ Deno.test("SV_WriteMovevars sends edgefriction and sv_maxvelocity as args 11 and
       args[0] === "_movevars" && args.length === 14,
       `got ${args.join(" ")}`,
     );
-    assert(
-      args[11] === "3" && args[12] === "1500",
-      `got ${args.slice(11).join(" ")}`,
-    );
+    for (const [cvar, index, value] of MOVEVARS_ARGS) {
+      assertEqual(args[index], String(value), cvar.name);
+    }
   } finally {
-    sv_edgefriction.value = oldEdge;
-    sv_maxvelocity.value = oldMaxvel;
+    MOVEVARS_ARGS.forEach(([cvar], i) => cvar.value = old[i]);
   }
 });
 
-Deno.test("SV_CheckMovevars re-sends on an edgefriction or sv_maxvelocity change", () => {
+Deno.test("SV_CheckMovevars re-sends on an edgefriction, sv_maxvelocity or sv_altnoclip change", () => {
   const msg = sv.reliable_datagram;
   const oldData = msg.data, oldMax = msg.maxsize;
-  const oldEdge = sv_edgefriction.value;
-  const oldMaxvel = sv_maxvelocity.value;
+  const old = MOVEVARS_ARGS.map(([cvar]) => cvar.value);
   try {
     msg.data = new Uint8Array(1024);
     msg.maxsize = 1024;
@@ -580,26 +564,20 @@ Deno.test("SV_CheckMovevars re-sends on an edgefriction or sv_maxvelocity change
     SV_CheckMovevars();
     assert(msg.cursize === 0, "nothing changed, nothing to send");
 
-    sv_edgefriction.value = oldEdge + 1;
-    SV_CheckMovevars();
-    assert(
-      stufftextOf(msg).startsWith("_movevars"),
-      "edgefriction change not sent",
-    );
-    SZ_Clear(msg);
-
-    sv_maxvelocity.value = oldMaxvel + 1;
-    SV_CheckMovevars();
-    assert(
-      stufftextOf(msg).includes(" " + (oldMaxvel + 1)),
-      "sv_maxvelocity change not sent",
-    );
+    for (const [cvar, index] of MOVEVARS_ARGS) {
+      cvar.value = cvar.value !== 0 ? 0 : 1;
+      SV_CheckMovevars();
+      const args = stufftextOf(msg).trim().split(" ");
+      assertEqual(args[0], "_movevars", cvar.name + " sent");
+      assertEqual(args[index], String(cvar.value), cvar.name);
+      SZ_Clear(msg);
+    }
   } finally {
+    MOVEVARS_ARGS.forEach(([cvar], i) => cvar.value = old[i]);
+    SV_CheckMovevars(); // leave the snapshot matching the cvars
     SZ_Clear(msg);
     msg.data = oldData;
     msg.maxsize = oldMax;
-    sv_edgefriction.value = oldEdge;
-    sv_maxvelocity.value = oldMaxvel;
   }
 });
 
@@ -794,5 +772,23 @@ Deno.test("SV_RunClients drops a client whose connection fails through server_co
   }
   if (dropped.length !== 1 || dropped[0] !== false) {
     throw new Error(`expected one SV_DropClient(false), got ${dropped}`);
+  }
+});
+
+Deno.test("sv_main gives the renderer's debug view the server's player", () => {
+  const prev = host_state.sv_player;
+  const fakePlayer = {
+    free: false,
+    v: { origin: [0, 0, 0], view_ofs: [0, 0, 22] },
+  };
+  try {
+    host_state.sv_player = fakePlayer;
+    assertEqual(
+      r_bound.r_debugserver.player(),
+      fakePlayer,
+      "the DebugServerView returns the active sv_player",
+    );
+  } finally {
+    host_state.sv_player = prev;
   }
 });

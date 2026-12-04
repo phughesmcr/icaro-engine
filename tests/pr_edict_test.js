@@ -456,7 +456,7 @@ Deno.test("EDICT_NUM and NUM_FOR_EDICT raise Host_Error", () => {
   }
 });
 
-Deno.test("SP-9: ED_Free unlinks the edict from the area node list", () => {
+Deno.test("ED_Free unlinks the edict from the area node list", () => {
   const oldSV = server_context.sv;
   const edicts = PR_AllocEdicts(4, 105);
   const head = new link_t();
@@ -477,7 +477,7 @@ Deno.test("SP-9: ED_Free unlinks the edict from the area node list", () => {
   }
 });
 
-Deno.test("MOD-3: ED_NewString keeps bytes >= 0x80 as single bytes", () => {
+Deno.test("ED_NewString keeps bytes >= 0x80 as single bytes", () => {
   const oldStrings = qcvm.pr_strings_data;
 
   try {

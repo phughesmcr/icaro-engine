@@ -508,7 +508,15 @@ Deno.test("gfx: two builds are byte-identical", () => {
   const b = Gfx_Build(GLYPH_TEXT, PALETTE);
   assertEqual(sameBytes(a.wad, b.wad), true, "gfx.wad");
   assertEqual(sameBytes(a.conchars, b.conchars), true, "conchars");
-  assertEqual(sameBytes(a.lmps[0].data, b.lmps[0].data), true, "conback");
+  assertEqual(a.lmps.length, b.lmps.length, "loose file count");
+  for (let i = 0; i < a.lmps.length; i++) {
+    assertEqual(a.lmps[i].name, b.lmps[i].name, "name " + i);
+    assertEqual(
+      sameBytes(a.lmps[i].data, b.lmps[i].data),
+      true,
+      a.lmps[i].name,
+    );
+  }
 });
 
 Deno.test("png: Png_Encode writes a valid PNG", async () => {

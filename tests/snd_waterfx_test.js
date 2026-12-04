@@ -2,7 +2,7 @@
 // S_UnderwaterIntensityForContents, snd_mix.c S_SetUnderwaterIntensity and
 // S_UnderwaterFilter (run here in an AudioWorklet, snd_waterfx_worklet.js).
 
-import { assertEqual } from "./assert.js";
+import { assertEqual, assertNear } from "./assert.js";
 const cmd = await import("../src/core/cmd.ts");
 const cvar = await import("../src/core/cvar.ts");
 const bsp = await import("../src/core/bspfile.ts");
@@ -15,12 +15,6 @@ const { cls, ca_connected, ca_disconnected } = await import(
 const { cl_listener } = await import("../src/core/client/cl_frame.ts");
 const cl_main = await import("../src/core/client/cl_main.ts");
 const { CL_ParseStuffText } = await import("../src/core/client/cl_parse.ts");
-
-function assertClose(actual, expected, message) {
-  if (!(Math.abs(actual - expected) < 1e-9)) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 cmd.Cbuf_Init();
 cmd.Cmd_Init();
@@ -183,12 +177,22 @@ Deno.test("underwater intensity ramps at 4 a second, scaled by snd_waterfx", asy
 
         for (const expected of [0.4, 0.8, 1, 1]) {
           snd_dma.S_SetUnderwaterIntensity(1);
-          assertClose(snd_dma.S_GetUnderwaterIntensity(), expected, "up");
-          assertClose(alpha.value, contextAlpha(expected), "alpha going up");
+          assertNear(snd_dma.S_GetUnderwaterIntensity(), expected, 1e-9, "up");
+          assertNear(
+            alpha.value,
+            contextAlpha(expected),
+            1e-9,
+            "alpha going up",
+          );
         }
         for (const expected of [0.6, 0.2, 0, 0]) {
           snd_dma.S_SetUnderwaterIntensity(0);
-          assertClose(snd_dma.S_GetUnderwaterIntensity(), expected, "down");
+          assertNear(
+            snd_dma.S_GetUnderwaterIntensity(),
+            expected,
+            1e-9,
+            "down",
+          );
         }
         assertEqual(alpha.value, 1, "dry again");
 
@@ -197,9 +201,10 @@ Deno.test("underwater intensity ramps at 4 a second, scaled by snd_waterfx", asy
         for (const [value, expected] of [["0.5", 0.5], ["5", 2], ["-1", 0]]) {
           cvar.Cvar_Set("snd_waterfx", value);
           snd_dma.S_SetUnderwaterIntensity(1);
-          assertClose(
+          assertNear(
             snd_dma.S_GetUnderwaterIntensity(),
             expected,
+            1e-9,
             `snd_waterfx ${value}`,
           );
         }

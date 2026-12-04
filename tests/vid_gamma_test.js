@@ -41,27 +41,20 @@ function cCheckGamma(c, gamma) {
   return Math.trunc(inf);
 }
 
-Deno.test("Check_Gamma_Palette matches the C formula at vid_gamma 0.7", () => {
-  const pal = new Uint8Array(768);
-  for (let i = 0; i < 768; i++) pal[i] = i & 255;
-  Check_Gamma_Palette(pal, 0.7);
-
-  for (let i = 0; i < 768; i++) {
-    assertEqual(pal[i], cCheckGamma(i & 255, 0.7), `entry ${i}`);
-  }
-
-  // spot checks: black lifts, mid-grey brightens, white stays white
-  assertEqual(cCheckGamma(0, 0.7), 5, "black");
-  assertEqual(cCheckGamma(128, 0.7), 158, "mid-grey");
-  assertEqual(cCheckGamma(255, 0.7), 255, "white");
-});
-
-Deno.test("Check_Gamma_Palette at vid_gamma 1 is the 3Dfx near-identity", () => {
-  const pal = new Uint8Array(768);
-  for (let i = 0; i < 768; i++) pal[i] = i & 255;
-  Check_Gamma_Palette(pal, 1.0);
-  for (let i = 0; i < 768; i++) {
-    assertEqual(pal[i], cCheckGamma(i & 255, 1.0), `entry ${i}`);
+Deno.test("Check_Gamma_Palette matches the C formula at vid_gamma 0.7 and 1", () => {
+  for (const gamma of [0.7, 1.0]) {
+    const pal = new Uint8Array(768);
+    for (let i = 0; i < 768; i++) pal[i] = i & 255;
+    Check_Gamma_Palette(pal, gamma);
+    for (let i = 0; i < 768; i++) {
+      assertEqual(pal[i], cCheckGamma(i & 255, gamma), `${gamma}: entry ${i}`);
+    }
+    if (gamma === 0.7) {
+      // black lifts, mid-grey brightens, white stays white
+      assertEqual(pal[0], 5, "black");
+      assertEqual(pal[128], 158, "mid-grey");
+      assertEqual(pal[255], 255, "white");
+    }
   }
 });
 

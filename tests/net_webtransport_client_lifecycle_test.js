@@ -140,7 +140,7 @@ Deno.test("client and server complete the handshake and exchange messages", asyn
   }
 });
 
-Deno.test("MENU-4: an accepted connection clears the Join menu error return", async () => {
+Deno.test("an accepted connection clears the Join menu error return", async () => {
   // Set m_return_onerror the way the player does: Join on a room list.
   const cmd = await import("../src/core/cmd.ts");
   const menu = await import("../src/games/quake/menu.ts");
@@ -196,7 +196,7 @@ Deno.test("MENU-4: an accepted connection clears the Join menu error return", as
   }
 });
 
-Deno.test("NET-1/NET-3: a full server rejects with a reason and the client frees everything", async () => {
+Deno.test("a full server rejects with a reason and the client frees everything", async () => {
   const teardown = setupServer({ maxclients: 1, sockets: 10 });
   try {
     const first = await connectClient();
@@ -223,7 +223,7 @@ Deno.test("NET-1/NET-3: a full server rejects with a reason and the client frees
   }
 });
 
-Deno.test("NET-3: a server that never answers the hello times out and is cleaned up", async () => {
+Deno.test("a server that never answers the hello times out and is cleaned up", async () => {
   const teardown = setupServer({ maxclients: 4, sockets: 10 });
   try {
     client.WT_SetTimeouts({ handshakeMs: 100 });
@@ -246,7 +246,7 @@ Deno.test("NET-3: a server that never answers the hello times out and is cleaned
   }
 });
 
-Deno.test("NET-3: the connect deadline closes a transport that never becomes ready", async () => {
+Deno.test("the connect deadline closes a transport that never becomes ready", async () => {
   const teardown = setupServer({ maxclients: 4, sockets: 10 });
   try {
     client.WT_SetTimeouts({ connectMs: 150 });
@@ -270,7 +270,7 @@ Deno.test("NET-3: the connect deadline closes a transport that never becomes rea
   }
 });
 
-Deno.test("NET-4: page hide sends one framed clc_disconnect and closes after the server reacts", async () => {
+Deno.test("page hide sends one framed clc_disconnect and closes after the server reacts", async () => {
   const teardown = setupServer({
     maxclients: 4,
     sockets: 10,
@@ -311,7 +311,7 @@ Deno.test("NET-4: page hide sends one framed clc_disconnect and closes after the
   }
 });
 
-Deno.test("NET-4: the client receives the server's final message before the close", async () => {
+Deno.test("the client receives the server's final message before the close", async () => {
   const teardown = setupServer({ maxclients: 4, sockets: 10 });
   try {
     const { sock, serverSock } = await connectClient();
@@ -339,7 +339,7 @@ Deno.test("NET-4: the client receives the server's final message before the clos
   }
 });
 
-Deno.test("PRED-2: datagram moves from the client are acknowledged", async () => {
+Deno.test("datagram moves from the client are acknowledged", async () => {
   const teardown = setupServer({ maxclients: 4, sockets: 10 });
   client.WT_SetClientOutboundDatagrams(true);
   try {
@@ -388,13 +388,15 @@ Deno.test("PRED-2: datagram moves from the client are acknowledged", async () =>
 
     client.WT_Close(sock);
   } finally {
-    client.WT_SetClientOutboundDatagrams(false);
+    client.WT_SetClientOutboundDatagrams(true); // the default
     await teardown();
   }
 });
 
-Deno.test("NET-5: client send queues are bounded when the stream stalls", async () => {
+Deno.test("client send queues are bounded when the stream stalls", async () => {
   const teardown = setupServer({ maxclients: 4, sockets: 10 });
+  // Moves go on the reliable stream, so the stall holds them back
+  client.WT_SetClientOutboundDatagrams(false);
   try {
     const { sock, pair } = await connectClient();
     pair.streams[0].c2s.setStalled(true);
@@ -447,12 +449,13 @@ Deno.test("NET-5: client send queues are bounded when the stream stalls", async 
     pair.streams[0].c2s.setStalled(false);
     client.WT_Close(sock);
   } finally {
+    client.WT_SetClientOutboundDatagrams(true); // the default
     await teardown();
   }
 });
 
 Deno.test(
-  "NET-5: oversized frames and payloads never reach SZ_Write",
+  "oversized frames and payloads never reach SZ_Write",
   withClientMessageBuffer(async () => {
     // Reliable frame longer than the protocol allows: the connection is dropped.
     let pair = null;

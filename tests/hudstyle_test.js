@@ -104,6 +104,7 @@ Deno.test("LibreQuake's hudstyle line is a known command", () => {
     assertEqual(sbar.scr_hudstyle.value, 2, "hudstyle set");
   } finally {
     Cvar_Set("hudstyle", old);
+    common.Con_SetPrintFunctions(null, null);
   }
 });
 

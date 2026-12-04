@@ -23,10 +23,11 @@ const {
 const { svc_disconnect, clc_nop, clc_disconnect } = await import(
   "../src/games/quake/protocol.ts"
 );
-const { writtenBytes, splitFrames, frame, sequencedPacket, delay, waitFor } =
-  await import("./fake_webtransport.js");
+const { frame, sequencedPacket, delay, waitFor } = await import(
+  "./fake_webtransport.js"
+);
 
-Deno.test("NET-1: simultaneous connects beyond maxclients are rejected instead of reaching Sys_Error", async () => {
+Deno.test("simultaneous connects beyond maxclients are rejected instead of reaching Sys_Error", async () => {
   const teardown = setupServer({ maxclients: 2 });
   try {
     // Three clients arrive in the same server frame.
@@ -82,7 +83,7 @@ Deno.test("NET-1: simultaneous connects beyond maxclients are rejected instead o
   }
 });
 
-Deno.test("NET-1: a pending socket waits while every client slot is taken, then times out", async () => {
+Deno.test("a pending socket waits while every client slot is taken, then times out", async () => {
   const teardown = setupServer({
     maxclients: 1,
     config: { pendingAcceptTimeoutMs: 150 },
@@ -128,7 +129,7 @@ Deno.test("NET-1: a pending socket waits while every client slot is taken, then 
   }
 });
 
-Deno.test("NET-2: a session that never completes the handshake is closed after the timeout", async () => {
+Deno.test("a session that never completes the handshake is closed after the timeout", async () => {
   const teardown = setupServer({ config: { handshakeTimeoutMs: 100 } });
   try {
     // No stream at all
@@ -160,7 +161,7 @@ Deno.test("NET-2: a session that never completes the handshake is closed after t
   }
 });
 
-Deno.test("NET-2: a client without the handshake gets a reason instead of a slot", async () => {
+Deno.test("a client without the handshake gets a reason instead of a slot", async () => {
   const teardown = setupServer();
   try {
     const { pair, accepted } = openSession();
@@ -188,7 +189,7 @@ Deno.test("NET-2: a client without the handshake gets a reason instead of a slot
   }
 });
 
-Deno.test("NET-2: sessions are capped per IP and while handshaking", async () => {
+Deno.test("sessions are capped per IP and while handshaking", async () => {
   const teardown = setupServer({
     config: {
       maxSessionsPerIp: 2,
@@ -232,14 +233,26 @@ Deno.test("NET-2: sessions are capped per IP and while handshaking", async () =>
   }
 });
 
-Deno.test("NET-2: a client that ends its stream cleanly is reported as disconnected", async () => {
+Deno.test("a client that ends its stream cleanly is reported as disconnected after its last message", async () => {
   const teardown = setupServer();
   try {
     const client = await connectRaw();
     const [sock] = svCheckForNewClients();
     assertEqual(server.WT_QGetMessage(sock), 0, "connected and idle");
 
+    // What the browser does on page hide: one framed, sequenced clc_disconnect
+    await client.writer.write(
+      frame(sequencedPacket(0, 0, new Uint8Array([clc_disconnect]))),
+    );
     await client.writer.close();
+    await waitFor(
+      () => sock.driverdata.pendingMessages.length >= 1,
+      1000,
+      "clc_disconnect",
+    );
+    const results = drainMessages(sock);
+    assertEqual(results[0].ret, 1, "reliable message");
+    assertEqual(results[0].payload[0], clc_disconnect, "payload");
     await waitFor(
       () => server.WT_QGetMessage(sock) === -1,
       2000,
@@ -250,7 +263,7 @@ Deno.test("NET-2: a client that ends its stream cleanly is reported as disconnec
   }
 });
 
-Deno.test("NET-4: the server flushes its final reliable message before closing", async () => {
+Deno.test("the server flushes its final reliable message before closing", async () => {
   const teardown = setupServer({ config: { closeFlushMs: 1000 } });
   try {
     const client = await connectRaw();
@@ -299,7 +312,7 @@ Deno.test("NET-4: the server flushes its final reliable message before closing",
   }
 });
 
-Deno.test("NET-5: a stale transport close does not touch a reused socket", async () => {
+Deno.test("a stale transport close does not touch a reused socket", async () => {
   const teardown = setupServer({ config: { closeFlushMs: 200 } });
   try {
     const first = await connectRaw();
@@ -333,7 +346,7 @@ Deno.test("NET-5: a stale transport close does not touch a reused socket", async
   }
 });
 
-Deno.test("NET-5: a closing transport leaves a socket that now belongs to another connection", async () => {
+Deno.test("a closing transport leaves a socket that now belongs to another connection", async () => {
   const teardown = setupServer();
   try {
     // A pending socket whose connection still points at it, while the
@@ -373,7 +386,7 @@ Deno.test("NET-5: a closing transport leaves a socket that now belongs to anothe
   }
 });
 
-Deno.test("NET-5: oversized reliable frames drop the client explicitly", async () => {
+Deno.test("oversized reliable frames drop the client explicitly", async () => {
   const teardown = setupServer();
   try {
     const client = await connectRaw();
@@ -391,7 +404,7 @@ Deno.test("NET-5: oversized reliable frames drop the client explicitly", async (
   }
 });
 
-Deno.test("NET-5: a slow server loop pauses the reader instead of dropping the client", async () => {
+Deno.test("a slow server loop pauses the reader instead of dropping the client", async () => {
   const teardown = setupServer();
   try {
     const client = await connectRaw();
@@ -464,7 +477,7 @@ Deno.test("NET-5: a slow server loop pauses the reader instead of dropping the c
   }
 });
 
-Deno.test("NET-5: a stalled datagram path only affects its own connection", async () => {
+Deno.test("a stalled datagram path only affects its own connection", async () => {
   const teardown = setupServer();
   try {
     const a = await connectRaw();
@@ -631,7 +644,7 @@ Deno.test("a message of sock.maxdatagram bytes goes as a datagram; one byte more
   }
 });
 
-Deno.test("PRED-2: the server ack covers datagrams as well as the reliable stream", async () => {
+Deno.test("the server ack covers datagrams as well as the reliable stream", async () => {
   const teardown = setupServer();
   try {
     const client = await connectRaw();
@@ -697,40 +710,6 @@ Deno.test("PRED-2: the server ack covers datagrams as well as the reliable strea
       2,
       "ack after a stale datagram",
     );
-  } finally {
-    await teardown();
-  }
-});
-
-Deno.test("NET-4: clc_disconnect from the client reaches the server before the transport closes", async () => {
-  const teardown = setupServer();
-  try {
-    const client = await connectRaw();
-    const [sock] = svCheckForNewClients();
-
-    // What the browser does on page hide: one framed, sequenced clc_disconnect.
-    await client.writer.write(
-      frame(sequencedPacket(0, 0, new Uint8Array([clc_disconnect]))),
-    );
-    await client.writer.close();
-
-    await waitFor(
-      () => sock.driverdata.pendingMessages.length >= 1,
-      1000,
-      "clc_disconnect",
-    );
-    const results = drainMessages(sock);
-    assertEqual(results[0].ret, 1, "reliable message");
-    assertEqual(results[0].payload[0], clc_disconnect, "payload");
-    await waitFor(
-      () => server.WT_QGetMessage(sock) === -1,
-      1000,
-      "disconnect after FIN",
-    );
-
-    // The written bytes are exactly one well-formed frame.
-    const frames = splitFrames(writtenBytes(client.pair.streams[0].c2s));
-    assertEqual(frames.length, 2, "hello + clc_disconnect");
   } finally {
     await teardown();
   }

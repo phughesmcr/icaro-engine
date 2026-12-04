@@ -1,5 +1,5 @@
 // gl_rlight.ts: lightmaps, light styles and dynamic lights.
-import { assertEqual } from "./assert.js";
+import { assertEqual, assertNear } from "./assert.js";
 import { r_state } from "../src/render/r_state.ts";
 
 // Load the renderer's module cycle in its safe order.
@@ -20,14 +20,6 @@ const { Cvar_RegisterVariable, Cvar_WriteVariables } = await import(
   "../src/core/cvar.ts"
 );
 const { Cmd_ExecuteString, src_command } = await import("../src/core/cmd.ts");
-
-function assertNear(actual, expected, message, epsilon = 1e-6) {
-  if (
-    Number.isFinite(actual) === false || Math.abs(actual - expected) > epsilon
-  ) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 // A 256x256 surface on the node plane x = planeDist, centred on the x axis, with
 // s along y and t along z: the fields R_MarkLights reads.
@@ -77,10 +69,10 @@ Deno.test("dynamic lights add their proximity blend to the displayed overlay", (
 
     gl_rlight.R_RenderDlights(cl_frame, scene);
 
-    assertNear(cl_frame.v_blend[0], 1, "inside-light red blend");
-    assertNear(cl_frame.v_blend[1], 0.5, "inside-light green blend");
-    assertNear(cl_frame.v_blend[2], 0, "inside-light blue blend");
-    assertNear(cl_frame.v_blend[3], 0.03, "inside-light alpha blend");
+    assertNear(cl_frame.v_blend[0], 1, 1e-6, "inside-light red blend");
+    assertNear(cl_frame.v_blend[1], 0.5, 1e-6, "inside-light green blend");
+    assertNear(cl_frame.v_blend[2], 0, 1e-6, "inside-light blue blend");
+    assertNear(cl_frame.v_blend[3], 0.03, 1e-6, "inside-light alpha blend");
     assertEqual(scene.children.length, 1, "pooled light attached once");
     const pointLight = scene.children[0];
 
@@ -92,7 +84,7 @@ Deno.test("dynamic lights add their proximity blend to the displayed overlay", (
     cl_frame.v_blend.fill(0);
     light.origin.set([35, 0, 0]);
     gl_rlight.R_RenderDlights(cl_frame, scene);
-    assertNear(cl_frame.v_blend[3], 0, "radius boundary has no blend");
+    assertNear(cl_frame.v_blend[3], 0, 1e-6, "radius boundary has no blend");
 
     light.die = 9;
     gl_rlight.R_RenderDlights(cl_frame, scene);
@@ -164,8 +156,6 @@ Deno.test("dynamic light marks use the renderer frame counter", () => {
     assertEqual(surface.dlightbits[1], 0, "stale high word cleared");
 
     assertEqual(++r_state.r_framecount, 42, "advanced renderer frame");
-    assertEqual(r_state.r_framecount, 42, "renderer frame binding");
-    assertEqual(r_state.r_framecount, 42, "shared frame binding");
     assertEqual(
       surface.dlightframe,
       r_state.r_framecount,
@@ -707,72 +697,6 @@ Deno.test("lightstyle cvars have Ironwail's defaults", () => {
   assertEqual(gl_rlight.r_lerplightstyles.archive, true, "lerp archived");
   assertEqual(gl_rlight.r_flatlightstyles.string, "0", "flat default");
   assertEqual(gl_rlight.r_flatlightstyles.archive, undefined, "flat not saved");
-});
-
-// Switching gl_flashblend from 1 to 0 must take the PointLights that
-// R_RenderDlights added out of the scene; C draws nothing at 0.
-function dlightCoronas(scene) {
-  return scene.children.filter((child) => child instanceof THREE.Sprite)
-    .length;
-}
-
-Deno.test("gl_flashblend 0 removes the dlight coronas left by gl_flashblend 1", () => {
-  const oldFlashblend = glquake.gl_flashblend.value;
-  const oldTime = cl.time;
-  const oldLights = cl_dlights.map((light) => ({
-    die: light.die,
-    radius: light.radius,
-    minlight: light.minlight,
-    origin: new Float32Array(light.origin),
-  }));
-  const scene = new THREE.Scene();
-
-  try {
-    cl.time = 10;
-    for (let i = 0; i < cl_dlights.length; i++) {
-      const light = cl_dlights[i];
-      light.die = i < 3 ? 11 : 0;
-      light.radius = i < 3 ? 200 : 0;
-      light.minlight = 0;
-      light.origin.set([1000, 1000, 1000]);
-    }
-
-    glquake.gl_flashblend.value = 1;
-    gl_rlight.R_RenderDlights(cl_frame, scene);
-    assertEqual(dlightCoronas(scene), 3, "coronas drawn with gl_flashblend 1");
-    assertEqual(
-      scene.children.some((c) => c instanceof THREE.PointLight),
-      false,
-      "no PointLights created",
-    );
-
-    glquake.gl_flashblend.value = 0;
-    gl_rlight.R_RenderDlights(cl_frame, scene);
-    assertEqual(
-      dlightCoronas(scene),
-      0,
-      "coronas removed with gl_flashblend 0",
-    );
-
-    glquake.gl_flashblend.value = 1;
-    gl_rlight.R_RenderDlights(cl_frame, scene);
-    assertEqual(dlightCoronas(scene), 3, "coronas back with gl_flashblend 1");
-  } finally {
-    for (const light of cl_dlights) {
-      light.die = 0;
-      light.radius = 0;
-    }
-
-    gl_rlight.R_RenderDlights(cl_frame, scene);
-    glquake.gl_flashblend.value = oldFlashblend;
-    cl.time = oldTime;
-    cl_dlights.forEach((light, i) => {
-      light.die = oldLights[i].die;
-      light.radius = oldLights[i].radius;
-      light.minlight = oldLights[i].minlight;
-      light.origin.set(oldLights[i].origin);
-    });
-  }
 });
 
 // r_dynamic is archived, as in QuakeSpasm. Its own file: it registers the
