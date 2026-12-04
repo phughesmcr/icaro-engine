@@ -93,8 +93,8 @@ sections that `changes/README.md` lists are still updated.
   measured on `dev` `0f2f05b`.
 - `port-review.md`: a fidelity review of the port against the C source.
 - `port-inventory.md`: every C function, cvar and command in the GLQuake build
-  checked for a counterpart, with the ranked gaps
-  (`tools/archive/port_inventory.py`).
+  checked for a counterpart, with the ranked gaps. `deno task ref` looks up
+  one name.
 - `rerelease-gaps.md`: what blocked the 2021 rerelease and how each item was
   done; all are done or not needed.
 - `style-cleanup-plan.md`: adopting `deno fmt` and collapsing the C banners;

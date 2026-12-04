@@ -433,11 +433,10 @@ Object, which option A above rejected.
 
 **Verdict:** yes, for light play: about 28 player-hours a day once the client
 batches its moves. The deciding limit was the CPU time a Durable Object gets per
-invocation on Free, on which the docs contradict themselves. A deploy of
-`tools/archive/do_cpu_probe/` on the maintainer's Free account settled it on
-2026-11-25: about 30 s, reset by every incoming message, so CPU doesn't block a
-room (see "Probe results"). Memory and the daily request allowance are now the
-limits.
+invocation on Free, on which the docs contradict themselves. A throwaway
+Durable Object on the maintainer's Free account settled it on 2026-11-25:
+about 30 s, reset by every incoming message, so CPU doesn't block a room (see
+"Probe results"). Memory and the daily request allowance are now the limits.
 
 ### What the free allowances buy
 
@@ -497,14 +496,13 @@ ran:
 
 ### The CPU probe
 
-`tools/archive/do_cpu_probe/` is a throwaway Worker with one Durable Object. It
-runs no game code, so it can be deployed before any of the work below. Its
-`probe.js` drives it and prints a JSON report; the header gives the steps, which
-start with the maintainer's own `npx wrangler login`. It answers:
+A throwaway Worker with one Durable Object, deployed on the maintainer's Free
+account and deleted afterwards. It ran no game code. A local driver script
+printed a JSON report, which answered:
 
 1. **CPU per invocation:** whether a single HTTP request, and a single WebSocket
-   message, may burn 10 ms or up to 30 s of CPU. It ramps from 1 ms to 40 s, as
-   calibrated on the machine running `probe.js`, and records error 1102 and
+   message, may burn 10 ms or up to 30 s of CPU. It ramped from 1 ms to 40 s,
+   as calibrated on the machine running the probe, and recorded error 1102 and
    instance resets.
 2. **Timer callbacks:** a `setInterval` at 20 Hz in the DO. Three runs:
    - 2 ms a tick for 60 s, with no requests;
@@ -512,24 +510,23 @@ start with the maintainer's own `npx wrangler login`. It answers:
      75 s);
    - the same with a WebSocket ping every 50 ms, as a room's players would send.
 
-   Together they show whether timers draw on the last request's budget and
+   Together they showed whether timers draw on the last request's budget and
    whether incoming messages reset it.
 3. **ArrayBuffers:** whether off-heap memory counts toward the 128 MB isolate
    limit, by holding 32 MB more per step up to 256 MB.
 
-A shared token (a Worker secret) keeps anyone else from spending the account's
-allowance through it. One run takes about 6 minutes, a few hundred requests and
-under 1% of a day's free DO duration. The dashboard's Workers Logs give each
+A shared token (a Worker secret) kept anyone else from spending the account's
+allowance through it. One run took about 6 minutes, a few hundred requests and
+under 1% of a day's free DO duration. The dashboard's Workers Logs gave each
 invocation's real CPU time; the probe's millisecond figures are local estimates.
-Delete the Worker afterwards with `npx wrangler delete`.
+The Worker was deleted after the run.
 
 ### Probe results
 
-One run of `probe.js` against `tools/archive/do_cpu_probe/` on the maintainer's
-Free account, 2026-11-25 [measured]. CPU figures are in milliseconds of the same
-loop on an M4 Pro (430,343 iterations a millisecond, calibrated by `probe.js`).
-Cloudflare's own CPU speed for it isn't known, so the limits are bracketed, not
-exact.
+One run of that probe on the maintainer's Free account, 2026-11-25
+[measured]. CPU figures are in milliseconds of the same loop on an M4 Pro
+(430,343 iterations a millisecond, calibrated by the probe). Cloudflare's own
+CPU speed for it isn't known, so the limits are bracketed, not exact.
 
 | Question                                                     | Result                                                                                                    |
 | ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |

@@ -30,21 +30,21 @@ boxes.
 ## Tiers
 
 - **Tier 0, preparation (#217).** The two tests that read source as text
-  (`tests/pr_exec_ops_test.js`, `tests/menu_advanced_test.js`) and
-  `tools/archive/port_inventory.py` accept either layout and quote style. Six tables
-  keep their rows under `// deno-fmt-ignore`. `tools/fmt_ast_check.js` compares
-  each changed file's syntax tree with its base version and accepts only the
-  changes `deno fmt` makes with these settings.
+  (`tests/pr_exec_ops_test.js`, `tests/menu_advanced_test.js`) accept either
+  layout and quote style, as did the port-inventory script. Six tables keep
+  their rows under `// deno-fmt-ignore`. A syntax-tree check compared each
+  changed file with its base version and accepted only the changes `deno fmt`
+  makes with these settings. Both scripts were removed after the sweeps.
 - **Tier 1, `deno fmt` sweep (#218; sweep commit `21dc0a3`).** 307 files; every
-  changed `.js`/`.ts` file passed `fmt_ast_check.js`, the benchmark checksums
-  were identical, and a browser smoke test of e1m1, the menus and the console
+  changed `.js`/`.ts` file passed that check, the benchmark checksums were
+  identical, and a browser smoke test of e1m1, the menus and the console
   passed. `deno fmt --check` runs in `deno task ci`.
 - **Tier 2, banners and comment boxes (#219; sweep commit `e7ca7ef`).**
-  `tools/archive/collapse_banners.js` decides from the syntax tree, so strings and code
-  are never touched; its header gives the rules. Name-only banners were deleted
+  A syntax-tree script, removed after the sweep, rewrote the banners, so
+  strings and code were never touched. Name-only banners were deleted
   (the declaration below carries the same C name), banners with notes became
   `/** */` with the notes kept word for word, and banners naming something else
-  became `//` lines. `--verify` confirmed every file kept its comment text.
+  became `//` lines. The script's `--verify` pass confirmed every file kept its comment text.
 - **Tier 3, Markdown (#220; sweep commit `a4843f9`).** Every Markdown file
   rewrapped to 80 columns; `.claude/` stays excluded. dprint pads every table
   row to its widest cell, with no option to turn that off.

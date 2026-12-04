@@ -25,13 +25,9 @@ It lists gaps only. It fixes nothing.
   and which file a name is mentioned in, weren't rechecked.
 - C: [id-Software/Quake](https://github.com/id-Software/Quake) `WinQuake/` at
   `bf4ac42`, the same tree `docs/archive/port-review.md` used.
-- Script: [`tools/archive/port_inventory.py`](../../tools/archive/port_inventory.py) (Python 3,
-  standard library only). To regenerate the raw tables:
-
-  ```bash
-  python3 tools/archive/port_inventory.py <path>/WinQuake . > inventory.tsv
-  python3 tools/archive/port_inventory.py <path>/WinQuake . --platform > platform.tsv
-  ```
+- The raw tables came from a Python 3 script (standard library only), removed
+  after this snapshot. `deno task ref` looks up one name in the pinned
+  reference engines and in this checkout.
 
 ## Method
 
@@ -47,21 +43,21 @@ GLQuake drivers (`gl_vidnt`, `in_win`, `cd_win`, `snd_win`, `sys_win`,
 `net_dgrm`, `net_win*`, `net_vcr`, `conproc`) were scanned separately for cvars
 and commands only.
 
-**Matching.** For each C item, the script looks for a same-named counterpart in
+**Matching.** For each C item, the script looked for a same-named counterpart in
 `src/`, `server/` and `main.js`:
 
-- **Functions:** a JS definition. An empty or constant-return body is flagged
+- **Functions:** a JS definition. An empty or constant-return body was flagged
   `stub`, but only when every same-named definition is one.
 - **Cvars:** a `new cvar_t( 'name', ... )` or `{ name: 'name', ... }`. The
-  script also compares:
+  script also compared:
   - the default value, the archive flag and the server flag;
   - whether the cvar is passed to `Cvar_RegisterVariable`;
   - whether JS ever reads a cvar that C reads.
 - **Commands:** a `Cmd_AddCommand( 'name', handler )`. A handler with a
-  different name is flagged `handler`.
+  different name was flagged `handler`.
 
-The script also records the preprocessor conditions around each item and counts
-its C call sites. Zero callers, or a `QUAKE2`/`IDGODS` block, is the mechanical
+The script also recorded the preprocessor conditions around each item and
+counted its C call sites. Zero callers, or a `QUAKE2`/`IDGODS` block, is the mechanical
 test for (c). Every non-matching row was then read on both sides. The (b) rows
 were checked against the C source, with file and line.
 
