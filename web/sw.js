@@ -21,12 +21,13 @@
 //   storage quota free; it still streams.
 //   A rip replaced under the same name stays cached until the site's data is
 //   cleared or MUSIC_CACHE_NAME is bumped.
-// - Icaro's own two paks (the only ones the site serves): the base,
-//   static/icaro/id1/pak0.pak (docs/base-content.md), and the engine pak,
-// static/icaro/engine.pak (docs/design/intro-design-2026-12.md): network first,
-// as
-//   code is, in a cache of their own that a deploy doesn't purge, so
-//   ?base=icaro still starts offline after an update and every game keeps the
+// - Icaro's own two paks: the base, static/icaro/id1/pak0.pak
+//   (docs/base-content.md), and the engine pak, static/icaro/engine.pak
+//   (docs/design/intro-design-2026-12.md), and the paks of a game directory a
+//   fork's build ships (GAME_PAKS, which cloudflare/client/build.js fills in
+//   for client-build-game; empty otherwise): network first, as code is, in
+//   a cache of their own that a deploy doesn't purge, so ?base=icaro still
+//   starts offline after an update and every game keeps the
 //   engine's files. Each is stored when the page loads it (the launcher
 //   fetches them after its first paint), not on install. The worker
 //   always asks the network for the whole file, also for a Range request: a
@@ -74,8 +75,8 @@
 // this file.
 //
 // Bump CACHE_NAME to drop everything cached by an older worker. Version 2
-// dropped the shareware static/pak0.pak that version 1 cached. Music and the
-// two paks survive that bump.
+// dropped the shareware static/pak0.pak that version 1 cached. Music, the
+// two paks and a game's GAME_PAKS survive that bump.
 
 const CACHE_NAME = "icaro-v2";
 const CACHE_PREFIX = "icaro-";
@@ -90,6 +91,10 @@ const BASE_CACHE_NAME = "icaro-base-v1";
 const BASE_PAK = "static/icaro/id1/pak0.pak";
 // and its engine pak (tools/base/engine_pak.js ENGINE_PAK_PATH), kept with it
 const ENGINE_PAK = "static/icaro/engine.pak";
+// A game directory's paks under the scope, as a build for one names them
+// (cloudflare/client/build.js Client_ServiceWorker), kept with Icaro's. A pak
+// the build didn't name (the engine's probe for the next one) isn't kept.
+const GAME_PAKS = [];
 
 // A built client (cloudflare/client/build.js) replaces "src/app/main.ts" here with
 // Vite's content-hashed entry and preloaded assets from dist/index.html, and
@@ -151,11 +156,12 @@ function sameOrigin(url) {
   return url.origin === self.location.origin;
 }
 
-// Whether a URL's path is one of Icaro's own two paks
+// Whether a URL's path is one of Icaro's own two paks or a built game's
 function isIcaroPak(url) {
   const scope = scopeURL();
   return url.pathname === new URL(BASE_PAK, scope).pathname ||
-    url.pathname === new URL(ENGINE_PAK, scope).pathname;
+    url.pathname === new URL(ENGINE_PAK, scope).pathname ||
+    GAME_PAKS.some((path) => url.pathname === new URL(path, scope).pathname);
 }
 
 // The one cache key of an Icaro pak, whatever query it was asked with
@@ -664,6 +670,18 @@ self.addEventListener("activate", (event) => {
         await caches.delete(name);
       }
     }
+    // a game's pak this deploy no longer ships (a dropped pak2.pak, or
+    // another game's) mustn't answer offline
+    try {
+      const cache = await caches.open(BASE_CACHE_NAME);
+      for (const request of await cache.keys()) {
+        if (isIcaroPak(new URL(request.url)) === false) {
+          await cache.delete(request);
+        }
+      }
+    } catch {
+      // unreadable cache: a stale pak stays until the next activate
+    }
 
     try {
       await SW_NoteClaimedPages();
@@ -718,6 +736,7 @@ self.SW_MUSIC_EXTENSIONS = MUSIC_EXTENSIONS;
 self.SW_BASE_CACHE_NAME = BASE_CACHE_NAME;
 self.SW_BASE_PAK = BASE_PAK;
 self.SW_ENGINE_PAK = ENGINE_PAK;
+self.SW_GAME_PAKS = GAME_PAKS;
 self.SW_SetNetworkTimeout = (ms) => {
   networkTimeoutMs = ms;
 };

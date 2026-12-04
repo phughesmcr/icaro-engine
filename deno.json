@@ -244,6 +244,7 @@
       "command": "deno run --quiet --allow-read=. --allow-write=cloudflare/client/dist --allow-run=git,node cloudflare/client/build.js",
       "files": [
         "cloudflare/client/build.js",
+        "cloudflare/client/dist/index.html",
         "vite.config.ts",
         "desktop/files.js",
         "server/data_dir.ts",
@@ -258,6 +259,10 @@
         "LICENSE"
       ],
       "output": ["cloudflare/client/dist"]
+    },
+    "client-build-game": {
+      "description": "Build cloudflare/client/dist/ with a game directory: deno task client-build-game <game> ships <data>/icaro/<game>/pak*.pak and plays it by default (GAMEDEV.md). Reads the data folder, so it is never skipped.",
+      "command": "deno run --quiet --allow-read --allow-env=ICARO_DATA,HOME,USERPROFILE --allow-write=cloudflare/client/dist --allow-run=git,node cloudflare/client/build.js --game"
     },
     "desktop": {
       "description": "Build the client and open it in Electron.",

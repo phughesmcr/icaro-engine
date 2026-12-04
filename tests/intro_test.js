@@ -36,6 +36,7 @@ import {
   Pak_ForgetPrefetched,
   Pak_Prefetch,
 } from "../src/platform/pak_prefetch.ts";
+import { URLCfg_DefaultGameSearch } from "../src/platform/browser/url_config.ts";
 
 const GAME_VIEWPORT = "width=device-width, user-scalable=no";
 
@@ -777,6 +778,43 @@ Deno.test("Intro_Describe names what a link starts", () => {
     Intro_Describe(params("?base=icaro")) === "Icaro's own base content",
     "icaro",
   );
+  // a game directory over Icaro's base, as a fork's build defaults to
+  assert(
+    Intro_Describe(params("?base=icaro&game=mygame")) === "mygame",
+    "a game on icaro",
+  );
+  assert(
+    Intro_Describe(params("?base=icaro&game=../x")) ===
+      "Icaro's own base content",
+    "refused name on icaro",
+  );
+});
+
+Deno.test("a page built for a game directory starts it unless the URL names other content", () => {
+  // each search, the content Intro_Want then picks: [base, named]
+  const cases = [
+    // a bare visit, also by someone whose last pick was LibreQuake
+    ["", "icaro", true, "mygame"],
+    // ?map= and ?room= would otherwise start LibreQuake
+    ["?map=e1m1", "icaro", true, "mygame"],
+    ["?room=ABCD", "icaro", true, "mygame"],
+    ["?launcher=1", "icaro", true, "mygame"],
+    // what names a base or a game stays as it is: the way to other content,
+    // as the `game` command and the Game data panel's Play buttons use it
+    ["?base=librequake", "librequake", true, null],
+    ["?base=icaro", "icaro", true, null],
+    ["?game=hipnotic", "librequake", true, null],
+  ];
+  for (const [search, base, named, game] of cases) {
+    const after = URLCfg_DefaultGameSearch(search, "mygame") ?? search;
+    const p = params(after);
+    const want = Intro_Want(p, "librequake", false, true);
+    assert(
+      want.base === base && want.named === named,
+      search + ": " + JSON.stringify(want),
+    );
+    assert(p.get("game") === (game ?? params(search).get("game")), search);
+  }
 });
 
 const ENGINE = "static/icaro/engine.pak";

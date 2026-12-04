@@ -417,7 +417,9 @@ for hand-made maps, if the base ever has them.
 AGENTS.md used to say "Never commit or publicly deploy `.pak` files". CI fails
 on a tracked pak, and `cloudflare/client/build.js` refuses every pak but the two
 it builds from `base/` (the base, and the engine pak of
-[design/intro-design-2026-12.md](design/intro-design-2026-12.md)).
+[design/intro-design-2026-12.md](design/intro-design-2026-12.md)) and, for
+`client-build-game`, the `pakN.pak` files of one game directory in the data
+folder ([cloudflare/client/README.md](../cloudflare/client/README.md)).
 
 - **Committing**: not needed. The pak is a build artefact, gitignored like every
   other.
