@@ -150,12 +150,19 @@ export const INTRO_PAD_NEXT = 2;
 export const INTRO_PAD_PRESS = 4;
 export const INTRO_PAD_BACK = 8;
 
-/** Intro_PadStep's memory: what was down at the last poll, null before one */
+/** Intro_PadStep's memory, { down: null, armed: 0, polls: 0 } to begin */
 export interface Intro_PadState {
+  /** What was down at the last poll, null when no pad was listed */
   down: number | null;
   /** PRESS and BACK seen going down, which act when let go */
   armed: number;
+  /** Polls so far */
+  polls: number;
 }
+
+// A browser may list a pad only some polls after the page opens. One that
+// turns up this soon (about a second) may be held from before the launcher.
+export const INTRO_PAD_SETTLE = 60;
 
 // Standard mapping, as in_web.ts reads it (the entry chunk carries no engine
 // code): 0 A, 1 B, 9 Start, 12-15 D-pad up, down, left, right; axes 0 and 1
@@ -189,24 +196,26 @@ export function Intro_FirstPad(
  * One poll of the launcher's pad: the INTRO_PAD_* actions it asks for. A
  * direction acts as it goes down. PRESS and BACK act as they are let go, so
  * the game, which starts with no memory of the pad, never sees the button that
- * started it still held; and only for a press seen going down here, so a
- * button held since before the launcher (the menu's Launcher row) does
- * nothing.
+ * started it still held; and only for a press seen going down here. What a
+ * pad already holds when it turns up within INTRO_PAD_SETTLE polls does
+ * nothing, since it may be held since before the launcher (the menu's
+ * Launcher row). Later, a pad turns up because a button was pressed.
  */
 export function Intro_PadStep(
   state: Intro_PadState,
   pad: Intro_Pad | null,
 ): number {
+  state.polls++;
   const was = state.down;
-  const down = pad === null ? 0 : Intro_PadDown(pad, was ?? 0);
+  const down = pad === null ? null : Intro_PadDown(pad, was ?? 0);
   state.down = down;
-  // the first poll only remembers; a pad that goes away lets nothing go
-  if (was === null || pad === null) {
+  // a pad that goes away lets nothing go
+  if (down === null || (was === null && state.polls <= INTRO_PAD_SETTLE)) {
     state.armed = 0;
     return 0;
   }
-  const pressed = down & ~was;
-  const released = was & ~down & state.armed;
+  const pressed = down & ~(was ?? 0);
+  const released = (was ?? 0) & ~down & state.armed;
   state.armed = (state.armed | pressed) & down &
     (INTRO_PAD_PRESS | INTRO_PAD_BACK);
   return (pressed & (INTRO_PAD_PREV | INTRO_PAD_NEXT)) | released;
@@ -748,14 +757,20 @@ function Intro_Show(
     let padBack = () => {};
     // A file picker and a new tab need the person's own press, which a
     // gamepad button isn't: say so rather than do nothing
-    const needsPress = (el: HTMLElement, says: Node, what: string) => {
+    const needsPress = (
+      el: HTMLElement,
+      say: (text: string) => void,
+      what: string,
+    ) => {
       padPress.set(el, () => {
         if (env.userActive()) {
           el.click();
           return;
         }
-        says.textContent = "To " + what + ", press Enter on a keyboard, " +
-          "click or tap: the browser doesn't let a gamepad do it.";
+        say(
+          "To " + what + ", press Enter on a keyboard, click or tap: the " +
+            "browser doesn't let a gamepad do it.",
+        );
       });
     };
     const finish = (base: string | null) => {
@@ -839,6 +854,7 @@ function Intro_Show(
       bar.setAttribute("aria-label", "LibreQuake download");
       bar.setAttribute("aria-valuemin", "0");
       bar.setAttribute("aria-valuemax", "100");
+      bar.setAttribute("tabindex", "-1");
       const fill = Intro_El(doc, "div", null, bar);
       // the progress text changes up to ten times a second, so what is read
       // out is a coarser line of its own, off screen
@@ -850,7 +866,7 @@ function Intro_Show(
         status.textContent = text;
         if (spoken.textContent !== aloud) spoken.textContent = aloud;
       };
-      needsPress(more, status, "open that page");
+      needsPress(more, (text) => tell(text), "open that page");
       let controller: AbortController | null = null;
       const cancel = Intro_El(doc, "button", "Pause download", section);
       cancel.type = "button";
@@ -899,6 +915,8 @@ function Intro_Show(
                     "%",
                 );
               } else if (phase === "verify") {
+                // Pause goes away: don't let the focus go with it
+                if (doc.activeElement === cancel) bar.focus?.();
                 cancel.hidden = true;
                 tell("Checking the download…");
               } else {
@@ -997,7 +1015,11 @@ function Intro_Show(
       if (env.canDrop()) small("Or drop them anywhere on this page.", section);
       const status = statusLine(section);
       status.id = "intro-add-status";
-      needsPress(input, status, "choose files");
+      needsPress(
+        input,
+        (text) => status.textContent = text,
+        "choose files",
+      );
       padPress.set(mod, () => {
         status.textContent = "Type the folder name with a keyboard.";
       });
@@ -1231,7 +1253,7 @@ function Intro_Show(
     page.addEventListener("pointerdown", () => page.className = "");
     page.addEventListener("keydown", (e) => {
       if (e.defaultPrevented || e.isComposing) return;
-      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      if (e.ctrlKey || e.metaKey) return;
       const list = controls();
       const at = e.target as Intro_Control;
       if (e.key === "Tab") {
@@ -1247,7 +1269,8 @@ function Intro_Show(
       const along = e.key === "ArrowLeft" || e.key === "ArrowRight";
       const forward = e.key === "ArrowDown" || e.key === "ArrowRight";
       const back = e.key === "ArrowUp" || e.key === "ArrowLeft";
-      if (e.shiftKey || (forward === false && back === false)) return;
+      if (e.altKey || e.shiftKey) return;
+      if (forward === false && back === false) return;
       // in a text field, left and right move the caret
       if (along && at.tagName === "INPUT" && at.type === "text") return;
       const next = Intro_NextFocus(list, at, forward ? 1 : -1);
@@ -1256,7 +1279,9 @@ function Intro_Show(
       focusOn(next);
     });
 
-    const pad: Intro_PadState = { down: null, armed: 0 };
+    const pad: Intro_PadState = { down: null, armed: 0, polls: 0 };
+    // Polled while the page is up, a navigation included: coming back with
+    // the Back button may show this same page again, with no new gate
     const poll = () => {
       if (up === false) return;
       const actions = Intro_PadStep(pad, Intro_FirstPad(env.gamepads()));

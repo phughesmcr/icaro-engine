@@ -18,6 +18,7 @@ import {
   INTRO_PAD_NEXT,
   INTRO_PAD_PRESS,
   INTRO_PAD_PREV,
+  INTRO_PAD_SETTLE,
   Intro_PadStep,
   INTRO_PLAYED_KEY,
   Intro_RoomCode,
@@ -1513,9 +1514,9 @@ const key = (env, name, target, extra = {}) => {
 };
 
 Deno.test("Intro_PadStep: a direction acts going down, a press when let go", () => {
-  const state = { down: null, armed: 0 };
+  const state = { down: null, armed: 0, polls: 0 };
   const step = (pad) => Intro_PadStep(state, pad);
-  assert(step(null) === 0, "first poll");
+  assert(step(padWith()) === 0, "first poll");
   assert(step(padWith([PAD_DOWN])) === INTRO_PAD_NEXT, "down");
   assert(step(padWith([PAD_DOWN])) === 0, "held: once");
   assert(step(padWith([PAD_UP])) === INTRO_PAD_PREV, "up");
@@ -1530,7 +1531,7 @@ Deno.test("Intro_PadStep: a direction acts going down, a press when let go", () 
 });
 
 Deno.test("Intro_PadStep: the left stick counts past 0.6 until back under 0.3", () => {
-  const state = { down: 0, armed: 0 };
+  const state = { down: 0, armed: 0, polls: 0 };
   const stick = (x, y) => Intro_PadStep(state, padWith([], [x, y]));
   assert(stick(0, 0.5) === 0, "not far enough");
   assert(stick(0, 0.7) === INTRO_PAD_NEXT, "down");
@@ -1541,21 +1542,32 @@ Deno.test("Intro_PadStep: the left stick counts past 0.6 until back under 0.3", 
 });
 
 Deno.test("Intro_PadStep: a button held before the launcher, or a pad that goes, presses nothing", () => {
-  // held at the first poll, as after the menu's Launcher row
-  let state = { down: null, armed: 0 };
-  assert(Intro_PadStep(state, padWith([PAD_A])) === 0, "first poll");
-  assert(Intro_PadStep(state, padWith()) === 0, "let go: not ours");
+  const fresh = () => ({ down: null, armed: 0, polls: 0 });
+  // held since before, as after the menu's Launcher row: listed at the first
+  // poll, or a few polls on
+  for (const empty of [0, 3]) {
+    const state = fresh();
+    for (let i = 0; i < empty; i++) Intro_PadStep(state, null);
+    assert(Intro_PadStep(state, padWith([PAD_A])) === 0, "turns up");
+    assert(Intro_PadStep(state, padWith()) === 0, "let go: not ours");
+    Intro_PadStep(state, padWith([PAD_A]));
+    assert(Intro_PadStep(state, padWith()) === INTRO_PAD_PRESS, "the next");
+  }
+
+  // much later, a pad turns up because it was pressed
+  let state = fresh();
+  for (let i = 0; i < INTRO_PAD_SETTLE; i++) Intro_PadStep(state, null);
   Intro_PadStep(state, padWith([PAD_A]));
-  assert(Intro_PadStep(state, padWith()) === INTRO_PAD_PRESS, "the next one");
+  assert(Intro_PadStep(state, padWith()) === INTRO_PAD_PRESS, "its press");
 
   // unplugged while held
-  state = { down: 0, armed: 0 };
+  state = { down: 0, armed: 0, polls: 0 };
   Intro_PadStep(state, padWith([PAD_A]));
   assert(Intro_PadStep(state, null) === 0, "gone");
   assert(Intro_PadStep(state, padWith()) === 0, "back, nothing let go");
 
   // A and Start both down: one press, once both are up
-  state = { down: 0, armed: 0 };
+  state = { down: 0, armed: 0, polls: 0 };
   Intro_PadStep(state, padWith([PAD_A, PAD_START]));
   assert(Intro_PadStep(state, padWith([PAD_START])) === 0, "one still held");
   assert(Intro_PadStep(state, padWith()) === INTRO_PAD_PRESS, "both up");
@@ -1633,6 +1645,12 @@ Deno.test("Intro_Gate: what a gamepad can't open says how to", async () => {
   const { file, mod } = fields(env);
   let clicks = 0;
   file.click = () => clicks++;
+  const link = [...env.document.body.walk()].find((el) => el.tagName === "A");
+  link.focus();
+  tap(env, PAD_A);
+  const spoken = [...env.document.body.walk()]
+    .find((el) => el.className === "intro-sr");
+  assert(/To open that page/.test(spoken.textContent), "read out");
   file.focus();
   tap(env, PAD_A);
   assert(clicks === 0, "no picker without the person's press");
@@ -1680,6 +1698,7 @@ Deno.test("Intro_Gate: arrow keys move through the controls, and Tab stays insid
   assert(key(env, "Tab", first, { shiftKey: true }), "round the start");
   assert(env.document.focused === last, "to the last");
   assert(key(env, "Tab", controls[1]) === false, "the browser's otherwise");
+  assert(key(env, "Tab", last, { altKey: true }), "Safari's Option+Tab too");
 });
 
 Deno.test("Intro_Gate: the page, its cards and its fields are named for screen readers", async () => {
@@ -1765,8 +1784,10 @@ Deno.test("Intro_Gate: a download is read out in quarters, not every tick", asyn
         note();
       }
       assert(bar.getAttribute("aria-valuenow") === "100", "value");
+      env.document.button(/^Pause download$/).focus();
       opts.onProgress("verify", 1, 1);
       note();
+      assert(env.document.focused === bar, "focus stays when Pause goes");
     } finally {
       Date.now = now;
     }
