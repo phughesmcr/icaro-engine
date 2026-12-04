@@ -106,6 +106,7 @@ const tap = (from, to, cmd) => [
 
 export default {
   map: "lqdm1", // LibreQuake's first deathmatch map; default "start"
+  coop: false, // the default: a deathmatch room
   seconds: 3, // the measured window
   settle: 1, // seconds from the last signon to the window, default 1
   seed: 3, // default 1; client i's net_fakeseed is seed + i
@@ -131,11 +132,13 @@ export default {
 - Clients join one at a time, so client `i` has player slot `i`. `join` plays
   right after signon, before the next one connects (it ends 0.2 s after its last
   command). `moves` plays in the window, which all clients start together.
-- **Spawns.** Players who join onto the same spot telefrag each other
-  (LibreQuake: the one already there dies) or, on Icaro's base maps, which have
-  one `info_player_start` and no telefrag, are stuck inside each other. Give
-  every client but the last a `join` that takes it away, and check `health` and
-  `travelled` in the results: a dead player records no prediction error.
+- **Spawns.** A room is deathmatch, which picks spawn points at random;
+  `coop: true` makes it coop. On Icaro's base maps, coop gives clients that
+  have not moved the same points in every run (`base/qc/README.md`, "More than
+  one player"), so use it when runs must compare. On a map with fewer spawn
+  points than players (LibreQuake's `start` in deathmatch, say), they telefrag
+  each other: give a client a `join` that takes it away, and check `health` and
+  `travelled` in the results, since a dead player records no prediction error.
   Players die in other ways too: a lone client walking forward from its spawn
   on LibreQuake's `start` died within half a second (cause not looked into).
 

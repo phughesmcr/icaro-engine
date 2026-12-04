@@ -2,10 +2,13 @@
 // for Icaro).
 
 /*
-info_player_start: where a player enters the level. PutClientInServer reads
-its origin and angles; it needs no code of its own.
+info_player_start, info_player_coop, info_player_deathmatch: where players
+enter the level. SelectSpawnPoint (client.qc) reads their origins and angles;
+they need no code of their own.
 */
 void() info_player_start = {};
+void() info_player_coop = {};
+void() info_player_deathmatch = {};
 
 /*
 trigger_changelevel: a brush the player touches to go to the map named by its
