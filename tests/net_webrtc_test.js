@@ -1213,9 +1213,13 @@ Deno.test("RTC: a guest whose map download is slow, and whose first rejoin fails
     "../src/core/client/client.ts"
   );
   const common = await import("../src/core/common.ts");
-  const { COM_SetLooseFileBasePath, COM_FindFile } = await import(
-    "../src/core/pak.ts"
-  );
+  const {
+    COM_FindFile,
+    COM_GetLooseFileBasePaths,
+    COM_SetLooseFileBasePath,
+    COM_SetLooseFileBasePaths,
+  } = await import("../src/core/pak.ts");
+  const basePaths = COM_GetLooseFileBasePaths().slice();
   // cl_state's cl_main.c calls, as CL_Init sets them
   await (await import("./client_bind.js")).TC_InitClMain();
   const clr = await import("../src/core/client/cl_reconnect.ts");
@@ -1225,7 +1229,6 @@ Deno.test("RTC: a guest whose map download is slow, and whose first rejoin fails
 
   const MAP = "maps/__slow_rejoin.bsp";
   const HANDSHAKE_MS = 500;
-  const FETCH_MS = HANDSHAKE_MS + 300;
 
   const teardown = setup();
   Object.assign(net.net_drivers[RTC_LEVEL], {
@@ -1245,12 +1248,15 @@ Deno.test("RTC: a guest whose map download is slow, and whose first rejoin fails
 
   let fetchStarted = false;
   let fetchDone = false;
+  // the download ends when the test says, not on a timer
+  let endFetch = () => {};
+  const fetchEnded = new Promise((resolve) => endFetch = resolve);
   Deno.readFile = async (path, ...args) => {
     if (String(path).endsWith(MAP) === false) {
       return await saved.readFile(path, ...args);
     }
     fetchStarted = true;
-    await delay(FETCH_MS);
+    await fetchEnded;
     fetchDone = true;
     return new Uint8Array([1]);
   };
@@ -1334,6 +1340,7 @@ Deno.test("RTC: a guest whose map download is slow, and whose first rejoin fails
         0,
         "no connection while fetching",
       );
+      endFetch();
 
       // The first rejoin: the host times it out, then the guest's ICE fails
       await waitFor(
@@ -1360,10 +1367,11 @@ Deno.test("RTC: a guest whose map download is slow, and whose first rejoin fails
     assertEqual(svCheckForNewClients().length, 1, "host accepted the guest");
     assertEqual(giveUps.length, 0, "no give up");
   } finally {
+    endFetch();
     clr.CLR_Cancel();
     FakeRTCPeerConnection.neverLink = 0;
     Deno.readFile = saved.readFile;
-    COM_SetLooseFileBasePath("static/");
+    COM_SetLooseFileBasePaths(basePaths);
     msg_state.net_message = saved.commonMessage;
     cls.state = saved.state;
     cls.netcon = saved.netcon;

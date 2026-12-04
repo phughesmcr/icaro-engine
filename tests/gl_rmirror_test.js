@@ -1,4 +1,4 @@
-import { assertEqual } from "./assert.js";
+import { assertEqual, assertNear } from "./assert.js";
 import { r_state } from "../src/render/r_state.ts";
 // Mirror surfaces (port review C-5). These cover the maths, the cvar gate and
 // the chain bookkeeping only; the render pass needs a GPU. The mirror texture
@@ -11,14 +11,6 @@ const gl_rmirror = await import("../src/render/gl_rmirror.ts");
 const { cl } = await import("../src/core/client/client.ts");
 const { TR_BindClient } = await import("./render_bind.js");
 TR_BindClient();
-
-function assertNear(actual, expected, message, epsilon = 1e-5) {
-  if (
-    Number.isFinite(actual) === false || Math.abs(actual - expected) > epsilon
-  ) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 function norm(v) {
   const l = Math.hypot(v[0], v[1], v[2]);
@@ -87,6 +79,7 @@ Deno.test("R_ReflectPoint and R_ReflectVector reflect through the plane", () => 
   assertNear(
     n[0] * mid[0] + n[1] * mid[1] + n[2] * mid[2],
     dist,
+    1e-5,
     "midpoint on plane",
   );
 
@@ -95,12 +88,13 @@ Deno.test("R_ReflectPoint and R_ReflectVector reflect through the plane", () => 
   assertNear(
     Math.abs(seg[0] * n[0] + seg[1] * n[1] + seg[2] * n[2]),
     1,
+    1e-5,
     "segment along normal",
   );
 
   // reflecting twice is the identity
   const back = gl_rmirror.R_ReflectPoint([0, 0, 0], q, n, dist);
-  for (let i = 0; i < 3; i++) assertNear(back[i], p[i], "involution");
+  for (let i = 0; i < 3; i++) assertNear(back[i], p[i], 1e-5, "involution");
 
   // a point on the plane stays put
   const on = gl_rmirror.R_ReflectPoint(
@@ -110,16 +104,18 @@ Deno.test("R_ReflectPoint and R_ReflectVector reflect through the plane", () => 
     dist,
   );
   for (let i = 0; i < 3; i++) {
-    assertNear(on[i], n[i] * dist, "on-plane point fixed");
+    assertNear(on[i], n[i] * dist, 1e-5, "on-plane point fixed");
   }
 
   // vectors: the normal flips, in-plane vectors stay
   const flipped = gl_rmirror.R_ReflectVector([0, 0, 0], n, n);
-  for (let i = 0; i < 3; i++) assertNear(flipped[i], -n[i], "normal flips");
+  for (let i = 0; i < 3; i++) {
+    assertNear(flipped[i], -n[i], 1e-5, "normal flips");
+  }
   const inPlane = norm([2, -1, 0]); // 1*2 + 2*-1 + 0 = 0, perpendicular to n
   const same = gl_rmirror.R_ReflectVector([0, 0, 0], inPlane, n);
   for (let i = 0; i < 3; i++) {
-    assertNear(same[i], inPlane[i], "in-plane vector fixed");
+    assertNear(same[i], inPlane[i], 1e-5, "in-plane vector fixed");
   }
 });
 
@@ -130,24 +126,24 @@ Deno.test("R_MirrorCameraWorld is a proper rotation placed at the reflected eye"
   const cam = cameraWorld([10, 40, 20], f, [0, 0, 1]);
   const out = gl_rmirror.R_MirrorCameraWorld(new Array(16), cam, n, dist);
 
-  assertNear(out[12], 10, "eye x");
-  assertNear(out[13], 160, "eye y reflected");
-  assertNear(out[14], 20, "eye z");
+  assertNear(out[12], 10, 1e-5, "eye x");
+  assertNear(out[13], 160, 1e-5, "eye y reflected");
+  assertNear(out[14], 20, 1e-5, "eye z");
 
   // forward (-z column) is reflected
-  assertNear(-out[8], f[0], "forward x");
-  assertNear(-out[9], -f[1], "forward y flipped");
+  assertNear(-out[8], f[0], 1e-5, "forward x");
+  assertNear(-out[9], -f[1], 1e-5, "forward y flipped");
 
   // orthonormal with determinant +1 (right = forward x up)
   const r = [out[0], out[1], out[2]];
   const u = [out[4], out[5], out[6]];
   const b = [out[8], out[9], out[10]];
-  assertNear(Math.hypot(...r), 1, "right unit");
-  assertNear(r[0] * u[0] + r[1] * u[1] + r[2] * u[2], 0, "right . up");
+  assertNear(Math.hypot(...r), 1, 1e-5, "right unit");
+  assertNear(r[0] * u[0] + r[1] * u[1] + r[2] * u[2], 0, 1e-5, "right . up");
   const det = r[0] * (u[1] * b[2] - u[2] * b[1]) -
     r[1] * (u[0] * b[2] - u[2] * b[0]) +
     r[2] * (u[0] * b[1] - u[1] * b[0]);
-  assertNear(det, 1, "determinant");
+  assertNear(det, 1, 1e-5, "determinant");
 
   // the real eye's line of sight and the virtual camera's meet at one mirror point
   const t = (dist - 40) / f[1];
@@ -157,6 +153,7 @@ Deno.test("R_MirrorCameraWorld is a proper rotation placed at the reflected eye"
   assertNear(
     out[12] + vf[0] * t2,
     hitX,
+    1e-5,
     "virtual camera hits the same mirror point",
   );
 });
@@ -185,7 +182,7 @@ Deno.test("R_ObliqueProjection puts the near plane on the mirror plane", () => {
       n[1] * dist + tangent[1] * s,
       15 + s / 2,
     ]);
-    assertNear(c[2] / c[3], -1, "plane point on near plane", 1e-4);
+    assertNear(c[2] / c[3], -1, 1e-4, "plane point on near plane");
   }
 
   // a point on the viewer's side is kept, one behind the mirror is clipped
@@ -224,7 +221,7 @@ Deno.test("R_ObliqueProjection with 0..1 depth puts the near plane on the mirror
       n[1] * dist + tangent[1] * s,
       15 + s / 2,
     ]);
-    assertNear(c[2] / c[3], 0, "plane point on near plane", 1e-4);
+    assertNear(c[2] / c[3], 0, 1e-4, "plane point on near plane");
   }
 
   const kept = clipOf([n[0] * 300, n[1] * 300, 20]);

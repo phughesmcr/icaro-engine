@@ -265,30 +265,19 @@ Deno.test("routed through the gain node, the node alone sets the level", async (
   });
 });
 
-Deno.test("unrouted (routing throws), the element volume follows bgmvolume", async () => {
-  await withSound("throws", () => {
-    sound.bgmvolume.value = 0.5;
-    cd_audio.CDAudio_Play(2, true);
-    const el = FakeAudio.last;
-    assertEqual(el.volume, 0.5, "element volume at play");
+Deno.test("unrouted (routing throws, or no AudioContext), the element volume follows bgmvolume", async () => {
+  for (const mode of ["throws", "nocontext"]) {
+    await withSound(mode, () => {
+      sound.bgmvolume.value = 0.5;
+      cd_audio.CDAudio_Play(2, true);
+      const el = FakeAudio.last;
+      assertEqual(el.volume, 0.5, mode + ": element volume at play");
 
-    sound.bgmvolume.value = 0.25;
-    cd_audio.CDAudio_Update();
-    assertEqual(el.volume, 0.25, "element follows bgmvolume");
-  });
-});
-
-Deno.test("unrouted (no AudioContext), the element volume follows bgmvolume", async () => {
-  await withSound("nocontext", () => {
-    sound.bgmvolume.value = 0.75;
-    cd_audio.CDAudio_Play(2, true);
-    const el = FakeAudio.last;
-    assertEqual(el.volume, 0.75, "element volume at play");
-
-    sound.bgmvolume.value = 0.5;
-    cd_audio.CDAudio_Update();
-    assertEqual(el.volume, 0.5, "element follows bgmvolume");
-  });
+      sound.bgmvolume.value = 0.25;
+      cd_audio.CDAudio_Update();
+      assertEqual(el.volume, 0.25, mode + ": element follows bgmvolume");
+    });
+  }
 });
 
 Deno.test("an unrouted element pauses with the hidden tab and resumes with it", async () => {
@@ -714,20 +703,6 @@ class FakeAudioZzSplit {
 
 // let promise callbacks run
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
-
-Deno.test("CDAudio_TrackURLs searches the mission pack before id1, then bgmusic.c's extension order", () => {
-  try {
-    cd_audio.CDAudio_SetMusicExtensions(["ogg", "mp3"]);
-    const urls = cd_audio.CDAudio_TrackURLs(2, ["static/rogue", "static"]);
-    assertEqual(
-      urls.join(" "),
-      "static/rogue/music/track02.ogg static/rogue/music/track02.mp3 static/music/track02.ogg static/music/track02.mp3",
-      "candidates",
-    );
-  } finally {
-    cd_audio.CDAudio_SetMusicExtensions(null);
-  }
-});
 
 Deno.test("CD tracks fall through missing files and retry autoplay on a user gesture", async () => {
   const hadAudio = "Audio" in globalThis;

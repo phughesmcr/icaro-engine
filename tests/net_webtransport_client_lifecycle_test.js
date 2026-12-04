@@ -388,13 +388,15 @@ Deno.test("datagram moves from the client are acknowledged", async () => {
 
     client.WT_Close(sock);
   } finally {
-    client.WT_SetClientOutboundDatagrams(false);
+    client.WT_SetClientOutboundDatagrams(true); // the default
     await teardown();
   }
 });
 
 Deno.test("client send queues are bounded when the stream stalls", async () => {
   const teardown = setupServer({ maxclients: 4, sockets: 10 });
+  // Moves go on the reliable stream, so the stall holds them back
+  client.WT_SetClientOutboundDatagrams(false);
   try {
     const { sock, pair } = await connectClient();
     pair.streams[0].c2s.setStalled(true);
@@ -447,6 +449,7 @@ Deno.test("client send queues are bounded when the stream stalls", async () => {
     pair.streams[0].c2s.setStalled(false);
     client.WT_Close(sock);
   } finally {
+    client.WT_SetClientOutboundDatagrams(true); // the default
     await teardown();
   }
 });

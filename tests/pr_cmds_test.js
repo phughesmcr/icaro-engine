@@ -191,9 +191,14 @@ Deno.test("PF_aim filters teammates with the engine teamplay cvar", () => {
 // and two children, leaf objects with negative contents and a _leafIndex.
 // About a third of the planes are axial ( type 0-2 ), the rest general with
 // every signbits value; leaf 0 is solid, as in a real map, and so are a few more.
-function make_model(seed, depth) {
+// A seeded generator in [0, 1), so a failure names the seed that reproduces it
+function seeded_random(seed) {
   let state = seed;
-  const rnd = () => (state = (state * 1664525 + 1013904223) >>> 0) / 4294967296;
+  return () => (state = (state * 1664525 + 1013904223) >>> 0) / 4294967296;
+}
+
+function make_model(seed, depth) {
+  const rnd = seeded_random(seed);
   let leafs = 0;
 
   function make_plane() {
@@ -236,11 +241,12 @@ function make_model(seed, depth) {
 Deno.test("PF_LeafIndexForPoint picks the leaf Mod_PointInLeaf picks", () => {
   for (let seed = 1; seed <= 6; seed++) {
     const model = make_model(seed, 10);
+    const random = seeded_random(seed + 1000);
     const p = new Float32Array(3);
     for (let i = 0; i < 4000; i++) {
-      p[0] = (Math.random() - 0.5) * 2000;
-      p[1] = (Math.random() - 0.5) * 2000;
-      p[2] = (Math.random() - 0.5) * 2000;
+      p[0] = (random() - 0.5) * 2000;
+      p[1] = (random() - 0.5) * 2000;
+      p[2] = (random() - 0.5) * 2000;
       const want = Mod_PointInLeaf(p, model)._leafIndex;
       const got = PF_LeafIndexForPoint(p, model, i & 7);
       if (got !== want) {
@@ -284,14 +290,15 @@ Deno.test("SV_FindTouchedLeafs_flat matches the object-tree walk", () => {
 
   for (let seed = 21; seed <= 26; seed++) {
     const model = make_model(seed, 9);
+    const random = seeded_random(seed + 1000);
     const tree = SV_LeafTree(model);
     let capped = 0;
     for (let i = 0; i < 3000; i++) {
       const a = make_ent();
       const b = make_ent();
-      const size = i % 3 === 0 ? 3000 : 1 + Math.random() * 300; // some boxes touch many leaves
+      const size = i % 3 === 0 ? 3000 : 1 + random() * 300; // some boxes touch many leaves
       for (let k = 0; k < 3; k++) {
-        const lo = (Math.random() - 0.5) * 2000;
+        const lo = (random() - 0.5) * 2000;
         a.v.absmin[k] = b.v.absmin[k] = lo;
         a.v.absmax[k] = b.v.absmax[k] = lo + size;
       }

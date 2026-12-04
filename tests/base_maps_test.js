@@ -1,8 +1,7 @@
 // The base's maps (docs/base-content.md, step 5): `start` and `next` are in
 // the pak, load as the engine's BSP29 loader reads them, and play: the player
 // spawns inside the room, stands on the floor under physics, can't leave it
-// through a wall with any of the three hulls, and `start`'s exit trigger
-// touches. The server is the stub game's (tests/stub_game_test.js: a
+// through a wall with any of the three hulls, and `next` has no exit. The server is the stub game's (tests/stub_game_test.js: a
 // dedicated server with no src/games/ module), with a progs.dat built here in
 // memory that has the three spawn functions the maps use: worldspawn,
 // info_player_start (empty, so its entity stays) and trigger_changelevel
@@ -733,33 +732,8 @@ for (const name of ["start", "next"]) {
   });
 }
 
-Deno.test("base maps: start's exit trigger touches, and next has none", async () => {
-  const { desc, player, start, trigger } = await spawn("start");
-  sizePlayer(player, 1);
-  // standing at the start: not touching
-  place(player, start.v.origin[0], start.v.origin[1], start.v.origin[2] + 1);
-  frames(10);
-  assertEqual(qcvm.pr_globals_float[G_TOUCHES], 0, "touches at the start");
-
-  // walking east from the start, as a player does, reaches the pad
-  player.v.velocity[0] = 320;
-  let x = player.v.origin[0];
-  for (let i = 0; i < 60 && qcvm.pr_globals_float[G_TOUCHES] === 0; i++) {
-    frames(1);
-    x = player.v.origin[0];
-  }
-  assert(
-    qcvm.pr_globals_float[G_TOUCHES] > 0,
-    "walking east never touched the exit",
-  );
-  assert(
-    x + 16 >= desc.exit.mins[0] - 1 && x - 16 <= desc.exit.maxs[0] + 1,
-    "touched at x " + x,
-  );
-  assertEqual(qcvm.pr_globals_float[G_TOUCHES] >= 1, true, "touch counted");
-  assert(trigger.v.touch !== 0, "still a trigger");
-
-  // the second room has no exit to walk into
+// base_play_test.js walks into start's exit with the base's own progs
+Deno.test("base maps: next has no exit to walk into", async () => {
   const next = await spawn("next");
   sizePlayer(next.player, 1);
   place(next.player, 192, 192, 25);

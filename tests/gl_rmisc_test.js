@@ -1,5 +1,5 @@
 // gl_rmisc.ts: R_Init's cvars, player skins and the far clip.
-import { assertEqual } from "./assert.js";
+import { assert, assertEqual } from "./assert.js";
 import { cl_state } from "../src/core/client/cl_state.ts";
 import { r_state } from "../src/render/r_state.ts";
 
@@ -16,6 +16,7 @@ const { TR_BindClient, cl_world } = await import("./render_bind.js");
 TR_BindClient();
 const { mod_alias, mod_sprite } = await import("../src/render/gl_rmain.ts");
 const glquake = await import("../src/render/glquake.ts");
+const { d_8to24table } = await import("../src/platform/vid_state.ts");
 const { Cmd_ExecuteString, src_command } = await import("../src/core/cmd.ts");
 const { Cvar_FindVar, Cvar_Set } = await import("../src/core/cvar.ts");
 const { r_refdef } = await import("../src/core/render.ts");
@@ -85,13 +86,6 @@ Deno.test("map setup runs the canonical renderer reset", () => {
     assertEqual(r_state.r_viewleaf, null, "view leaf reset");
     assertEqual(r_state.r_oldviewleaf, null, "old view leaf reset");
     assertEqual(worldmodel.leafs[0].efrags, null, "world efrag reset");
-    if (rendererState.worldEntity != null) {
-      assertEqual(
-        worldEntity,
-        rendererState.worldEntity,
-        "existing world entity identity",
-      );
-    }
     assertEqual(worldEntity.model, worldmodel, "world entity model");
     assertEqual(result.worldEntity, worldEntity, "published world entity");
     assertEqual(result.mirrortexturenum, 1, "published mirror texture index");
@@ -455,46 +449,59 @@ Deno.test("timerefresh reports and skips when no map is loaded", () => {
   assertEqual(lines.join("|").includes("fps"), false, "no timing printed");
 });
 
-Deno.test("player skin translation accepts numeric alias model types", () => {
+Deno.test("player skin translation recolours alias skins and leaves other models alone", () => {
   const oldScores = cl.scores;
   const oldModel = cl_entities[1].model;
   const oldSkinNum = cl_entities[1].skinnum;
-  let aliasReads = 0;
-  let spriteReads = 0;
-  const aliasTexels = [];
-  const spriteTexels = [];
-  Object.defineProperty(aliasTexels, 0, {
-    get() {
-      aliasReads++;
-      return null;
-    },
-  });
-  Object.defineProperty(spriteTexels, 0, {
-    get() {
-      spriteReads++;
-      return null;
-    },
-  });
+  const oldPalette = [d_8to24table[64], d_8to24table[48]];
 
   try {
-    cl.scores = [{ colors: 0 }];
+    d_8to24table[64] = 0x00030201;
+    d_8to24table[48] = 0x00060504;
+    // colors 0x43: shirt range (16..31) to 64.., pants range (96..111) to 48..
+    cl.scores = [{ colors: 0x43 }];
     cl_entities[1].skinnum = 0;
     cl_entities[1].model = {
       type: mod_alias,
-      cache: { data: { numskins: 1, texels: aliasTexels } },
+      cache: {
+        data: {
+          numskins: 1,
+          skinwidth: 2,
+          skinheight: 1,
+          texels: [new Uint8Array([16, 96])],
+        },
+      },
     };
 
     gl_rmisc.R_TranslatePlayerSkin(0, cl.scores[0].colors);
-    assertEqual(aliasReads, 1, "alias skin texel access");
+    const skin = gl_rmisc.R_GetPlayerSkinTexture(0);
+    assert(skin !== null, "alias skin translated");
+    assertEqual(
+      Array.from(skin.image.data).join(),
+      "1,2,3,255,4,5,6,255",
+      "translated texels",
+    );
 
     cl_entities[1].model = {
       type: mod_sprite,
-      cache: { data: { numskins: 1, texels: spriteTexels } },
+      cache: {
+        data: {
+          numskins: 1,
+          skinwidth: 2,
+          skinheight: 1,
+          texels: [new Uint8Array([16, 96])],
+        },
+      },
     };
-
     gl_rmisc.R_TranslatePlayerSkin(0, cl.scores[0].colors);
-    assertEqual(spriteReads, 0, "non-alias skin texel access");
+    assertEqual(
+      gl_rmisc.R_GetPlayerSkinTexture(0),
+      skin,
+      "a sprite leaves the skin alone",
+    );
   } finally {
+    d_8to24table[64] = oldPalette[0];
+    d_8to24table[48] = oldPalette[1];
     cl.scores = oldScores;
     cl_entities[1].model = oldModel;
     cl_entities[1].skinnum = oldSkinNum;

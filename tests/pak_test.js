@@ -1,6 +1,6 @@
 // pak.ts: game dirs and loose files, lazy paks, .lit rejection and pak
 // order.
-import { assertEqual } from "./assert.js";
+import { assertEqual, assertThrows } from "./assert.js";
 import {
   COM_AddGameDirectory,
   COM_AddPack,
@@ -867,14 +867,11 @@ Deno.test("COM_CheckRegistered sets registered from gfx/pop.lmp", () => {
     );
 
     data[21] ^= 1;
-    let threw = false;
-    try {
-      COM_Init();
-    } catch (_e) {
-      threw = true;
-    }
-
-    assertEqual(threw, true, "corrupted pop.lmp is a Sys_Error");
+    assertThrows(
+      () => COM_Init(),
+      /Corrupted data file/,
+      "corrupted pop.lmp is a Sys_Error",
+    );
   } finally {
     pack.files = [];
     COM_InitArgv([]);
@@ -895,14 +892,11 @@ Deno.test("a modified pak is a Sys_Error on shareware (common.c com_modified)", 
     COM_LoadPackFile("mod.pak", buf);
     assertEqual(com_args_state.com_modified, true, "mod pak sets com_modified");
 
-    let threw = false;
-    try {
-      COM_Init();
-    } catch (_e) {
-      threw = true;
-    }
-
-    assertEqual(threw, true, "shareware + modified is a Sys_Error");
+    assertThrows(
+      () => COM_Init(),
+      /registered version to use modified games/,
+      "shareware + modified is a Sys_Error",
+    );
   } finally {
     com_args_state.com_modified = false;
   }

@@ -48,3 +48,20 @@ export function assertNear(actual, expected, epsilon, message) {
     throw new Error(`${message}: expected ${expected}, got ${actual}`);
   }
 }
+
+/**
+ * Throws unless `fn` throws an error whose message matches `pattern`, so a
+ * TypeError from a broken fixture doesn't pass for the expected rejection.
+ */
+export function assertThrows(fn, pattern, message) {
+  try {
+    fn();
+  } catch (e) {
+    const text = e instanceof Error ? e.message : String(e);
+    if (pattern.test(text) !== true) {
+      throw new Error(`${message}: threw ${show(text)}, not ${pattern}`);
+    }
+    return;
+  }
+  throw new Error(`${message}: didn't throw`);
+}

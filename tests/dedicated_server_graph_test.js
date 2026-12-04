@@ -3,7 +3,8 @@
 // static and dynamic (string-literal import()) edge tools/layer_graph.js
 // reads, from server/game_server.js. The host reaches the client only through
 // the ClientHost port (src/core/client_host.ts), which game_server.js leaves
-// unset.
+// unset. The lobby server and src/platform/browser/librequake.ts (the
+// fetch-data graph) import no three module either.
 
 import { parse } from "@babel/parser";
 import { analyse } from "../tools/layer_graph.js";
@@ -105,7 +106,7 @@ function clientChains(edges) {
   const seen = reachable(edges, "server/game_server.js");
   return [...seen.keys()].filter((f) =>
     f.startsWith("src/core/client/") || f.startsWith("src/render/") ||
-    GAME_CLIENT_FILES.includes(f)
+    /(?:^|\/)gl_/.test(f) || GAME_CLIENT_FILES.includes(f)
   ).sort().map((f) => chain(seen, f));
 }
 
@@ -139,6 +140,22 @@ Deno.test("the dedicated server's import graph has no client module", () => {
   const three = result.three.filter((f) => seen.has(f));
   if (three.length > 0) {
     throw new Error("the dedicated server imports three: " + three.join(", "));
+  }
+});
+
+Deno.test("the lobby server and the fetch-data graph import no three module", () => {
+  const result = analyse();
+  for (
+    const entry of [
+      "server/lobby_server.js",
+      "src/platform/browser/librequake.ts",
+    ]
+  ) {
+    const seen = reachable(result.edges, entry);
+    const three = result.three.filter((f) => seen.has(f));
+    if (three.length > 0) {
+      throw new Error(`${entry} imports three: ${three.join(", ")}`);
+    }
   }
 });
 

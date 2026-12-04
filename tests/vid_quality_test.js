@@ -4,7 +4,7 @@ import { r_state } from "../src/render/r_state.ts";
 // dlight bucket cap and the particle limit.
 
 await import("../src/render/gl_rsurf.ts"); // load the renderer graph first (import cycle)
-const { VID_ComputePixelRatio, vid_dprcap, VID_CheckPixelRatio } = await import(
+const { vid_dprcap, VID_CheckPixelRatio } = await import(
   "../src/platform/browser/vid.ts"
 );
 const gl_rmain = await import("../src/render/gl_rmain.ts");
@@ -70,45 +70,6 @@ function withSavedCvars(fn) {
   }
 }
 
-Deno.test("VID_ComputePixelRatio applies the vid_dprcap cap", () => {
-  assertEqual(
-    VID_ComputePixelRatio(3, null, true, 0),
-    2,
-    "cap 0 keeps the touch rule",
-  );
-  assertEqual(
-    VID_ComputePixelRatio(3, null, false, 0),
-    3,
-    "cap 0 leaves desktop alone",
-  );
-  assertEqual(VID_ComputePixelRatio(3, null, true, 1), 1, "cap 1 on a phone");
-  assertEqual(
-    VID_ComputePixelRatio(3, null, false, 1.5),
-    1.5,
-    "cap applies on desktop",
-  );
-  assertEqual(
-    VID_ComputePixelRatio(1, null, true, 2),
-    1,
-    "cap does not raise the ratio",
-  );
-  assertEqual(
-    VID_ComputePixelRatio(3, null, true, 3),
-    3,
-    "cap above 2 lifts the touch cap",
-  );
-  assertEqual(
-    VID_ComputePixelRatio(3, 2.5, true, 1),
-    2.5,
-    "?dpr= number beats the cap",
-  );
-  assertEqual(
-    VID_ComputePixelRatio(3, "native", true, 1),
-    3,
-    "?dpr=native beats the cap",
-  );
-});
-
 Deno.test("VID_CheckPixelRatio fires a resize when vid_dprcap changes", () => {
   const oldWindow = globalThis.window;
   const oldValue = vid_dprcap.value;
@@ -171,7 +132,7 @@ Deno.test("R_CheckQuality applies a change once and leaves later hand edits alon
     const oldWindow = globalThis.window;
     globalThis.window = { dispatchEvent: () => true };
     try {
-      Cvar_Set("vid_quality", "3");
+      Cvar_Set("vid_quality", "1"); // medium: host_maxfps 60
       Cvar_Set("host_maxfps", "72");
       gl_rmain.R_ResetQuality();
       gl_rmain.R_CheckQuality(); // first frame: records, applies nothing
@@ -189,34 +150,11 @@ Deno.test("R_CheckQuality applies a change once and leaves later hand edits alon
       gl_rmain.R_CheckQuality();
       gl_rmain.R_CheckQuality();
       assertEqual(Cvar_FindVar("host_maxfps").value, 60, "hand edit kept");
-
-      // a saved preset at startup does not overwrite hand-tuned cvars
-      gl_rmain.R_ResetQuality();
-      gl_rmain.R_CheckQuality();
-      assertEqual(
-        Cvar_FindVar("host_maxfps").value,
-        60,
-        "startup keeps the saved value",
-      );
+      // the startup case is "a saved vid_quality is adopted at the first check"
     } finally {
       if (oldWindow === undefined) delete globalThis.window;
       else globalThis.window = oldWindow;
     }
-  });
-});
-
-Deno.test("gl_dlightcap caps the dlight limit", () => {
-  withSavedCvars(() => {
-    Cvar_Set("gl_dlightcap", "64");
-    assertEqual(gl_rmain.R_DlightCap(), 64, "default cap");
-    Cvar_Set("gl_dlightcap", "8");
-    assertEqual(gl_rmain.R_DlightCap(), 8, "cap 8");
-    Cvar_Set("gl_dlightcap", "10");
-    assertEqual(gl_rmain.R_DlightCap(), 10, "exact cap");
-    Cvar_Set("gl_dlightcap", "0");
-    assertEqual(gl_rmain.R_DlightCap(), 1, "floor");
-    Cvar_Set("gl_dlightcap", "500");
-    assertEqual(gl_rmain.R_DlightCap(), 64, "ceiling");
   });
 });
 

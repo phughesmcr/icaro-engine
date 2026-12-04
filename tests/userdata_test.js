@@ -130,55 +130,80 @@ Deno.test("UD_ReadPakNames reads the directory and refuses what isn't a pak", as
   );
 });
 
-Deno.test("UD_PlayOptions offers only games whose paks are stored", () => {
-  const labels = (keys) =>
-    UD_PlayOptions(new Set(keys)).map((o) => o.query).join(" ");
-  const names = (keys) =>
-    UD_PlayOptions(new Set(keys)).map((o) => o.label).join(" | ");
-  assertEqual(labels([]), "", "nothing stored");
-  assertEqual(
-    labels(["static/pak1.pak", "static/hipnotic/pak0.pak"]),
-    "",
-    "pak1 and a mission pack need id1's pak0",
-  );
-  assertEqual(labels(["static/pak0.pak"]), "?base=id1", "pak0");
-  assertEqual(names(["static/pak0.pak"]), "Quake (shareware)", "pak0 label");
-  assertEqual(
-    names(["static/pak0.pak", "static/pak1.pak"]),
-    "Quake (registered)",
-    "pak0 and pak1 label",
-  );
-  assertEqual(
-    labels(["static/pak0.pak", "static/pak1.pak", "static/hipnotic/pak0.pak"]),
-    "?base=id1 ?game=hipnotic",
-    "registered and hipnotic",
-  );
-  assertEqual(
-    labels(["static/pak0.pak", "static/rogue/pak0.pak"]),
-    "?base=id1 ?game=rogue",
-    "rogue",
-  );
-  assertEqual(
-    labels(["static/rerelease/mg1/pak0.pak"]),
-    "",
-    "an add-on without the rerelease's id1 can't start",
-  );
-  assertEqual(
-    labels(["static/rerelease/id1/pak0.pak", "static/rerelease/mg1/pak0.pak"]),
-    "?base=rerelease ?base=rerelease&game=mg1",
-    "rerelease and mg1, no id1 pak0 needed",
-  );
-  // LibreQuake once its manifest is stored, not for its files alone
-  assertEqual(
-    labels(["static/librequake/id1/pak0.pak"]),
-    "",
-    "LibreQuake part unpacked",
-  );
-  assertEqual(
-    labels(["librequake/manifest.json", "static/librequake/id1/pak0.pak"]),
-    "?base=librequake",
-    "LibreQuake installed",
-  );
+Deno.test("UD_PlayOptions offers the games whose paks are stored, and mods with the registered game", () => {
+  const registered = ["static/pak0.pak", "static/pak1.pak"];
+  for (
+    const [keys, want, message] of [
+      [[], "", "nothing stored"],
+      [
+        ["static/pak1.pak", "static/hipnotic/pak0.pak"],
+        "",
+        "pak1 and a mission pack need id1's pak0",
+      ],
+      [["static/pak0.pak"], "Quake (shareware) ?base=id1", "pak0"],
+      [registered, "Quake (registered) ?base=id1", "pak0 and pak1"],
+      [
+        [...registered, "static/hipnotic/pak0.pak"],
+        "Quake (registered) ?base=id1 | Scourge of Armagon ?game=hipnotic",
+        "registered and hipnotic",
+      ],
+      [
+        ["static/pak0.pak", "static/rogue/pak0.pak"],
+        "Quake (shareware) ?base=id1 | Dissolution of Eternity ?game=rogue",
+        "rogue",
+      ],
+      [
+        ["static/rerelease/mg1/pak0.pak"],
+        "",
+        "an add-on without the rerelease's id1 can't start",
+      ],
+      [
+        ["static/rerelease/id1/pak0.pak", "static/rerelease/mg1/pak0.pak"],
+        "Quake (2021 rerelease) ?base=rerelease | " +
+        "Dimension of the Machine ?base=rerelease&game=mg1",
+        "rerelease and mg1, no id1 pak0 needed",
+      ],
+      // LibreQuake once its manifest is stored, not for its files alone
+      [["static/librequake/id1/pak0.pak"], "", "LibreQuake part unpacked"],
+      [
+        ["librequake/manifest.json", "static/librequake/id1/pak0.pak"],
+        "LibreQuake ?base=librequake",
+        "LibreQuake installed",
+      ],
+      [
+        ["static/pak0.pak", "static/mymod/pak0.pak"],
+        "Quake (shareware) ?base=id1",
+        "shareware stops on a mod",
+      ],
+      [
+        [
+          ...registered,
+          "static/quoth/pak0.pak",
+          "static/mymod/pak0.pak",
+          "static/mymod/pak1.pak",
+          "static/hipnotic/pak0.pak",
+        ],
+        "Quake (registered) ?base=id1 | Scourge of Armagon ?game=hipnotic | " +
+        "Mod: mymod ?game=mymod | Quoth ?game=quoth",
+        "mods, each once",
+      ],
+      [
+        [
+          ...registered,
+          "static/only1/pak1.pak",
+          "static/id1/pak0.pak",
+          "static/librequake/id1/pak0.pak",
+          "static/a b/pak0.pak",
+        ],
+        "Quake (registered) ?base=id1",
+        "no pak0, or not a game directory",
+      ],
+    ]
+  ) {
+    const got = UD_PlayOptions(new Set(keys))
+      .map((o) => o.label + " " + o.query).join(" | ");
+    assertEqual(got, want, message);
+  }
 });
 
 Deno.test("UD_SaveSlot takes a version 5 save with a plain slot name", () => {
@@ -324,41 +349,6 @@ Deno.test("UD_MountPaks mounts LibreQuake's loose files and music only once its 
     COM_SetUserFiles(new Map());
     CDAudio_SetStoredTracks(new Map());
   }
-});
-
-Deno.test("UD_PlayOptions offers a stored mod with the registered game", () => {
-  const options = (...keys) =>
-    UD_PlayOptions(new Set(keys)).map((o) => o.label + " " + o.query)
-      .join(" | ");
-  const registered = ["static/pak0.pak", "static/pak1.pak"];
-  assertEqual(
-    options("static/pak0.pak", "static/mymod/pak0.pak"),
-    "Quake (shareware) ?base=id1",
-    "shareware stops on a mod",
-  );
-  assertEqual(
-    options(
-      ...registered,
-      "static/quoth/pak0.pak",
-      "static/mymod/pak0.pak",
-      "static/mymod/pak1.pak",
-      "static/hipnotic/pak0.pak",
-    ),
-    "Quake (registered) ?base=id1 | Scourge of Armagon ?game=hipnotic | " +
-      "Mod: mymod ?game=mymod | Quoth ?game=quoth",
-    "mods, each once",
-  );
-  assertEqual(
-    options(
-      ...registered,
-      "static/only1/pak1.pak",
-      "static/id1/pak0.pak",
-      "static/librequake/id1/pak0.pak",
-      "static/a b/pak0.pak",
-    ),
-    "Quake (registered) ?base=id1",
-    "no pak0, or not a game directory",
-  );
 });
 
 Deno.test("UD_ModName is a game directory's name, lower-cased", () => {

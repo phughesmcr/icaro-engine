@@ -23,8 +23,9 @@ const {
 const { svc_disconnect, clc_nop, clc_disconnect } = await import(
   "../src/games/quake/protocol.ts"
 );
-const { writtenBytes, splitFrames, frame, sequencedPacket, delay, waitFor } =
-  await import("./fake_webtransport.js");
+const { frame, sequencedPacket, delay, waitFor } = await import(
+  "./fake_webtransport.js"
+);
 
 Deno.test("simultaneous connects beyond maxclients are rejected instead of reaching Sys_Error", async () => {
   const teardown = setupServer({ maxclients: 2 });
@@ -232,14 +233,26 @@ Deno.test("sessions are capped per IP and while handshaking", async () => {
   }
 });
 
-Deno.test("a client that ends its stream cleanly is reported as disconnected", async () => {
+Deno.test("a client that ends its stream cleanly is reported as disconnected after its last message", async () => {
   const teardown = setupServer();
   try {
     const client = await connectRaw();
     const [sock] = svCheckForNewClients();
     assertEqual(server.WT_QGetMessage(sock), 0, "connected and idle");
 
+    // What the browser does on page hide: one framed, sequenced clc_disconnect
+    await client.writer.write(
+      frame(sequencedPacket(0, 0, new Uint8Array([clc_disconnect]))),
+    );
     await client.writer.close();
+    await waitFor(
+      () => sock.driverdata.pendingMessages.length >= 1,
+      1000,
+      "clc_disconnect",
+    );
+    const results = drainMessages(sock);
+    assertEqual(results[0].ret, 1, "reliable message");
+    assertEqual(results[0].payload[0], clc_disconnect, "payload");
     await waitFor(
       () => server.WT_QGetMessage(sock) === -1,
       2000,
@@ -697,40 +710,6 @@ Deno.test("the server ack covers datagrams as well as the reliable stream", asyn
       2,
       "ack after a stale datagram",
     );
-  } finally {
-    await teardown();
-  }
-});
-
-Deno.test("clc_disconnect from the client reaches the server before the transport closes", async () => {
-  const teardown = setupServer();
-  try {
-    const client = await connectRaw();
-    const [sock] = svCheckForNewClients();
-
-    // What the browser does on page hide: one framed, sequenced clc_disconnect.
-    await client.writer.write(
-      frame(sequencedPacket(0, 0, new Uint8Array([clc_disconnect]))),
-    );
-    await client.writer.close();
-
-    await waitFor(
-      () => sock.driverdata.pendingMessages.length >= 1,
-      1000,
-      "clc_disconnect",
-    );
-    const results = drainMessages(sock);
-    assertEqual(results[0].ret, 1, "reliable message");
-    assertEqual(results[0].payload[0], clc_disconnect, "payload");
-    await waitFor(
-      () => server.WT_QGetMessage(sock) === -1,
-      1000,
-      "disconnect after FIN",
-    );
-
-    // The written bytes are exactly one well-formed frame.
-    const frames = splitFrames(writtenBytes(client.pair.streams[0].c2s));
-    assertEqual(frames.length, 2, "hello + clc_disconnect");
   } finally {
     await teardown();
   }

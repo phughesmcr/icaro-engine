@@ -1,7 +1,7 @@
 // vid_vsync: which scheduler drives frames, the uncapped loop's pacing, and
 // the loop itself with a stand-in renderer and document (vid_vsync.ts)
 
-import { assertEqual } from "./assert.js";
+import { assertEqual, assertNear } from "./assert.js";
 import {
   VID_FrameMode,
   VID_StartFrameLoop,
@@ -16,12 +16,6 @@ import {
 // vid_dynres_test.js
 await import("../src/render/gl_rsurf.ts");
 const { DynRes_Held } = await import("../src/core/vid_dynres.ts");
-
-function assertNear(actual, expected, msg) {
-  if (Math.abs(actual - expected) > 1e-9) {
-    throw new Error(msg + ": expected " + expected + ", got " + actual);
-  }
-}
 
 Deno.test("vid_vsync: archived, on by default", () => {
   assertEqual(vid_vsync.name, "vid_vsync", "name");
@@ -42,12 +36,12 @@ Deno.test("vid_vsync: the uncapped loop only with 0, visible and outside XR", ()
 });
 
 Deno.test("vid_vsync: uncapped frames are paced by host_maxfps", () => {
-  assertNear(VID_UncappedInterval(250, false), 4, "250 fps");
-  assertNear(VID_UncappedInterval(120, false), 1000 / 120, "120 fps");
-  assertNear(VID_UncappedInterval(60, false), 1000 / 60, "60 fps");
+  assertNear(VID_UncappedInterval(250, false), 4, 1e-9, "250 fps");
+  assertNear(VID_UncappedInterval(120, false), 1000 / 120, 1e-9, "120 fps");
+  assertNear(VID_UncappedInterval(60, false), 1000 / 60, 1e-9, "60 fps");
   // 0 (no cap) and caps above it stop at 1000 fps, as host.ts does
-  assertNear(VID_UncappedInterval(0, false), 1, "no cap");
-  assertNear(VID_UncappedInterval(5000, false), 1, "over 1000");
+  assertNear(VID_UncappedInterval(0, false), 1, 1e-9, "no cap");
+  assertNear(VID_UncappedInterval(5000, false), 1, 1e-9, "over 1000");
   // a timedemo runs as fast as it can, as in _Host_FilterTime
   assertEqual(VID_UncappedInterval(250, true), 0, "timedemo");
   assertEqual(VID_UncappedInterval(0, true), 0, "timedemo, no cap");
@@ -74,7 +68,12 @@ Deno.test("vid_vsync: the schedule makes up for late timers and resets after a h
     if (i === 0) first = now;
     now = Math.max(now + 0.2, due + 0.7); // the frame, then a late wake
   }
-  assertNear(Math.round((now - first) / 1000), 4, "average interval (ms)");
+  assertNear(
+    Math.round((now - first) / 1000),
+    4,
+    1e-9,
+    "average interval (ms)",
+  );
 });
 
 Deno.test("vid_vsync: dynamic resolution holds while frames are uncapped", () => {

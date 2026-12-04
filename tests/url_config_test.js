@@ -10,6 +10,7 @@ import {
   URLCfg_Argv,
   URLCfg_BaseDirs,
   URLCFG_CVARS,
+  URLCfg_Game,
   URLCfg_GameSwitchSearch,
   URLCfg_Launcher,
   URLCfg_LobbyServer,
@@ -517,4 +518,41 @@ Deno.test("URLCfg_Parse: a link can't run the game command", () => {
   assertJson(cfg.game, null, "game");
   assertJson(cfg.cvars, [], "cvars");
   assertJson(URLCfg_Argv(cfg), [], "argv");
+});
+
+// ?game= values url_config.ts refuses: paths, reserved and base names,
+// empty, too long, bad characters
+const REFUSED_GAMES = [
+  "?game=../x",
+  "?game=..%2Fx",
+  "?game=a/b",
+  "?game=",
+  "?game=id1",
+  "?game=ID1",
+  "?game=librequake",
+  "?game=rerelease",
+  "?game=-x",
+  "?game=" + "a".repeat(33),
+  "?game=%3Cscript%3E",
+];
+
+Deno.test("URLCfg_Game matches URLCfg_Parse's game", () => {
+  for (
+    const q of [
+      ...REFUSED_GAMES,
+      "",
+      "?game=hipnotic",
+      "?game=Rogue",
+      "?game=quoth",
+      "?game=mg1",
+      "?game=nosuchdir",
+    ]
+  ) {
+    const p = new URLSearchParams(q);
+    const got = JSON.stringify(URLCfg_Game(p.get("game")));
+    const want = JSON.stringify(URLCfg_Parse(p).game);
+    assert(got === want, q + ": " + got + " vs " + want);
+  }
+  assert(URLCfg_Game(null) === null, "absent");
+  assert(URLCfg_Game("Rogue").dir === "rogue", "mission packs in any case");
 });

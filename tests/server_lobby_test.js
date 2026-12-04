@@ -253,8 +253,11 @@ Deno.test("room creation is limited per IP and globally", () => {
     assert.equal(checkCreateAllowed("10.0.0." + ip, t), null);
     n++;
   }
-  assert.match(checkCreateAllowed("10.0.0.99", t), /busy/);
-  // A global rejection must not spend the IP's own budget
+  // A global rejection must not spend the IP's own budget: reject half a
+  // window later, so a wrongly spent hit would still count once the global
+  // hits from t have expired
+  const mid = t + LIMITS.createWindowMs / 2;
+  assert.match(checkCreateAllowed("10.0.0.99", mid), /busy/);
   const later = t + LIMITS.createWindowMs;
   for (let i = 0; i < LIMITS.createsPerIpPerWindow; i++) {
     assert.equal(checkCreateAllowed("10.0.0.99", later), null);
@@ -353,6 +356,17 @@ async function waitFor(predicate, timeoutMs = 5000) {
   }
 }
 
+// The room manager's own defaults, for the tests that change its config
+function resetRoomConfig() {
+  RoomManager_SetConfig({
+    pakPath: GD_PAK,
+    denoPath: Deno.execPath(),
+    gameFlags: [],
+    gameDir: null,
+    wsEnabled: false,
+  });
+}
+
 Deno.test({
   name: "room manager tracks player counts and guards the exit handler",
   ignore: canRun === false,
@@ -420,6 +434,7 @@ Deno.test({
       assert.equal(RoomManager_GetRoom("TEST01"), null);
     } finally {
       RoomManager_ShutdownAll();
+      resetRoomConfig();
       console.log = silence;
       Deno.env.delete("FAKE_ROOM_PLAYERS_FILE");
       await new Promise((r) => setTimeout(r, 600));
@@ -523,6 +538,7 @@ Deno.test({
       }
     } finally {
       RoomManager_ShutdownAll();
+      resetRoomConfig();
       console.log = silence;
       Deno.env.delete("FAKE_ROOM_ARGS_FILE");
       await new Promise((r) => setTimeout(r, 600));
@@ -580,11 +596,7 @@ Deno.test({
       );
     } finally {
       RoomManager_ShutdownAll();
-      RoomManager_SetConfig({
-        pakPath: GD_PAK,
-        gameFlags: [],
-        gameDir: null,
-      });
+      resetRoomConfig();
       console.log = silence;
       Deno.env.delete("FAKE_ROOM_ARGS_FILE");
       await new Promise((r) => setTimeout(r, 600));
@@ -626,7 +638,7 @@ Deno.test({
       );
     } finally {
       RoomManager_ShutdownAll();
-      RoomManager_SetConfig({ wsEnabled: false });
+      resetRoomConfig();
       console.log = silence;
       Deno.env.delete("FAKE_ROOM_ARGS_FILE");
       await new Promise((r) => setTimeout(r, 600));

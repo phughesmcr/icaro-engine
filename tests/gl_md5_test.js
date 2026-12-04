@@ -1,4 +1,4 @@
-import { assertEqual } from "./assert.js";
+import { assertEqual, assertNear } from "./assert.js";
 import { com_args_state } from "../src/core/com_args_state.ts";
 // MD5 replacement models (Ironwail r_enhancedmodels): .md5mesh/.md5anim
 // parsing, skinning, the Quake frame to MD5 pose mapping, .lmp skins, and
@@ -32,12 +32,6 @@ const {
 } = await import("../src/core/pak.ts");
 const { TR_AsDedicated, TR_BindClient } = await import("./render_bind.js");
 TR_BindClient();
-
-function assertNear(actual, expected, message) {
-  if (Math.abs(actual - expected) > 1e-4) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 const encoder = new TextEncoder();
 
@@ -226,9 +220,9 @@ Deno.test("MD5_ParseModel reads joints, mesh and every anim frame as a pose", ()
   assertEqual(md5.numtris, 1, "numtris");
   assertEqual(md5.st[2], 1, "st");
   // bind-pose positions: the weight offsets moved by their joints
-  assertNear(md5.xyz[0], 10, "v0 x");
-  assertNear(md5.xyz[4], 10, "v1 y");
-  assertNear(md5.xyz[8], 10, "v2 z (child joint)");
+  assertNear(md5.xyz[0], 10, 1e-4, "v0 x");
+  assertNear(md5.xyz[4], 10, 1e-4, "v1 y");
+  assertNear(md5.xyz[8], 10, 1e-4, "v2 z (child joint)");
   assertEqual(md5.maxinfluences, 1, "maxinfluences");
 });
 
@@ -239,17 +233,17 @@ Deno.test("MD5_SkinPose moves each vertex by its joint in that pose", () => {
   const lni = new Uint8Array(3);
 
   gl_md5.MD5_SkinPose(md5, 0, out, normals, lni);
-  assertNear(out[0], 10, "pose 0 v0 x");
-  assertNear(out[8], 10, "pose 0 v2 z");
+  assertNear(out[0], 10, 1e-4, "pose 0 v0 x");
+  assertNear(out[8], 10, 1e-4, "pose 0 v2 z");
 
   gl_md5.MD5_SkinPose(md5, 1, out, normals, lni);
-  assertNear(out[0], 10, "pose 1 v0 x (root did not move)");
-  assertNear(out[4], 10, "pose 1 v1 y");
-  assertNear(out[8], 20, "pose 1 v2 z (child moved up 10)");
+  assertNear(out[0], 10, 1e-4, "pose 1 v0 x (root did not move)");
+  assertNear(out[4], 10, 1e-4, "pose 1 v1 y");
+  assertNear(out[8], 20, 1e-4, "pose 1 v2 z (child moved up 10)");
 
   // a unit normal, and its nearest Quake normal
   const len = Math.hypot(normals[0], normals[1], normals[2]);
-  assertNear(len, 1, "unit normal");
+  assertNear(len, 1, 1e-4, "unit normal");
   assertEqual(
     lni[0],
     gl_md5.MD5_NearestNormal(normals[0], normals[1], normals[2]),
@@ -282,8 +276,8 @@ Deno.test("MD5 vertices keep their four strongest weights, renormalised", () => 
   assertEqual(md5.maxinfluences, 5, "maxinfluences counts every weight");
   let sum = 0;
   for (let k = 0; k < 4; k++) sum += md5.weight[8 + k];
-  assertNear(sum, 1, "four weights sum to 1");
-  assertNear(md5.weight[8], 0.3 / 0.96, "strongest first, renormalised");
+  assertNear(sum, 1, 1e-4, "four weights sum to 1");
+  assertNear(md5.weight[8], 0.3 / 0.96, 1e-4, "strongest first, renormalised");
   for (let k = 0; k < 4; k++) {
     if (Math.abs(md5.weight[8 + k] - 0.04 / 0.96) < 1e-4) {
       throw new Error("weakest weight kept");
@@ -484,8 +478,8 @@ Deno.test("GL_DrawAliasFrame skins an MD5 pose once and shares the uvs and index
     assertEqual(t0.vertexCount, 3, "vertexCount");
     assertEqual(t0.uvAttr, t1.uvAttr, "shared uvs");
     assertEqual(t0.indexAttr, t1.indexAttr, "shared index");
-    assertNear(t0.posAttr.array[8], 10, "pose 0 v2 z");
-    assertNear(t1.posAttr.array[8], 20, "pose 1 v2 z");
+    assertNear(t0.posAttr.array[8], 10, 1e-4, "pose 0 v2 z");
+    assertNear(t1.posAttr.array[8], 20, 1e-4, "pose 1 v2 z");
     assertEqual(t0.lightnormalindices.length, 3, "lightnormalindices");
     // turned round like the .mdl's triangles
     const index = t0.indexAttr.array;

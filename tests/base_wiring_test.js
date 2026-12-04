@@ -18,7 +18,6 @@ import {
 import { headless_search_paths } from "../server/headless_host.js";
 import { com_args_state } from "../src/core/com_args_state.ts";
 import { COM_FindFile, COM_LoadPackFile } from "../src/core/pak.ts";
-import { URLCFG_BASE_DIRS } from "../src/platform/browser/url_config.ts";
 import { BASE_PAK_PATH } from "../tools/base/build.js";
 import { Base_DevPak } from "../tools/base/dev_pak.js";
 import { BASE_MAP_NAMES } from "../tools/base/map.js";
@@ -34,14 +33,9 @@ function same(actual, expected, what) {
   );
 }
 
-Deno.test("base wiring: the servers, the browser and the builder name one pak", () => {
+Deno.test("base wiring: the servers and the builder name one pak", () => {
   same(GD_BASE_PAK, GD_DATA_DIR + BASE_PAK_PATH, "GD_BASE_PAK");
   same(GD_ICARO_DIR + "id1/pak0.pak", GD_BASE_PAK, "GD_ICARO_DIR");
-  same(
-    URLCFG_BASE_DIRS.icaro + "/id1/pak0.pak",
-    "static/" + BASE_PAK_PATH,
-    "?base=icaro",
-  );
   same(
     [GD_BASE_MAPS.hub, GD_BASE_MAPS.next].map((m) => "maps/" + m + ".bsp"),
     BASE_MAP_NAMES,

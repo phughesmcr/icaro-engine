@@ -304,9 +304,15 @@ Deno.test("csqc: the view is full height and the footprint empty with a HUD", ()
 Deno.test("csqc: shutdown runs once and unloads", () => {
   const g = load({ CSQC_DrawHud: [], CSQC_Shutdown: [] });
   assertEqual(g("n_shutdown"), 0, "shutdown early");
+  // the program's globals, still readable once the VM lets go of them; the
+  // counters have the same offsets in every program
+  const globals = cl_qcvm.pr_globals_float;
+  const ran = () => globals[program({}).ofs.n_shutdown];
   CL_ShutdownCSProgs();
+  assertEqual(ran(), 1, "CSQC_Shutdown ran");
   assert(cl_qcvm.progs === null && CL_HasCSQCHud() === false, "still loaded");
   CL_ShutdownCSProgs(); // safe with none
+  assertEqual(ran(), 1, "CSQC_Shutdown ran once");
 });
 
 Deno.test("csqc: which file loads", () => {
@@ -552,7 +558,10 @@ for (const where of ["CSQC_Init", "CSQC_DrawHud", "CSQC_Shutdown"]) {
         thrown = e;
       }
     });
-    assert(thrown !== null, "no error");
+    assert(
+      /Program error/.test(String(thrown)),
+      "not a program error: " + thrown,
+    );
     assert(cl_qcvm.progs === null && CL_HasCSQCHud() === false, "loaded");
     assert(Cmd_FindCommand("csqctest_error") === null, "command left");
     assert(qcvm === sv_qcvm && sv_qcvm.pr_depth === 0, "VM state left");

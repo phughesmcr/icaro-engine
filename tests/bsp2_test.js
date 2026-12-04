@@ -110,14 +110,6 @@ Deno.test('BSP2VERSION_2PSB is the "2PSB" magic', () => {
   assertEqual(new TextDecoder().decode(bytes), "2PSB", "magic");
 });
 
-Deno.test("the same map loads identically from BSP29 and 2PSB", () => {
-  const a = describe(loadBsp(writeMap(false, smallMap())));
-  const b = loadBsp(writeMap("2psb", smallMap()));
-  assertEqual(describe(b), a, "loaded structures");
-  assertEqual(b.leafs[2].ambient_sound_level[3], 7, "ambient level");
-  assertEqual(b.nodes[1].children[1], b.leafs[0], "leaf 0 child");
-});
-
 Deno.test("2PSB reads int children with short bounds, and has no leaf limit", () => {
   // 70000 leafs: past both the BSP29 limit and 16 bits
   const map = smallMap();
@@ -158,12 +150,15 @@ Deno.test("2PSB lump sizes are checked against the 2PSB structs", () => {
   );
 });
 
-Deno.test("the same map loads identically from BSP29 and BSP2", () => {
-  const a = loadBsp(writeMap(false, smallMap()));
-  const da = describe(a);
+Deno.test("the same map loads identically from BSP29, 2PSB and BSP2", () => {
+  const da = describe(loadBsp(writeMap(false, smallMap())));
+  const psb = loadBsp(writeMap("2psb", smallMap()));
+  assertEqual(describe(psb), da, "2PSB loaded structures");
+  assertEqual(psb.leafs[2].ambient_sound_level[3], 7, "2PSB ambient level");
+  assertEqual(psb.nodes[1].children[1], psb.leafs[0], "2PSB leaf 0 child");
+
   const b = loadBsp(writeMap(true, smallMap()));
-  const db = describe(b);
-  assertEqual(db, da, "loaded structures");
+  assertEqual(describe(b), da, "BSP2 loaded structures");
 
   // and the BSP2 load has the values the map describes
   assertEqual(b.numsurfaces, 2, "faces");
@@ -341,35 +336,6 @@ Deno.test("BSP2 edge vertex numbers and marksurfaces past 16 bits", () => {
   assertEqual(mod.surfaces[far].extents[0], 64, "extents from the far vertex");
 });
 
-Deno.test("BSP2 texturemins past 16 bits do not wrap (Ironwail int texturemins)", () => {
-  // The synthetic texinfo maps s = x and t = y, so a face out at
-  // x = 40000, y = -40064 has texture-space minimums beyond a short.
-  // In an Int16Array they would wrap to -25536 and 25472.
-  const map = smallMap();
-  const base = map.vertexes.length;
-  map.vertexes.push([40000, -40064, 0], [40064, -40064, 0], [40064, -40000, 0]);
-  const firstedge = map.surfedges.length;
-  const e = map.edges.length;
-  map.edges.push([base, base + 1], [base + 1, base + 2], [base + 2, base]);
-  map.surfedges.push(e, e + 1, e + 2);
-  map.faces.push({
-    planenum: 2,
-    side: 0,
-    firstedge: firstedge,
-    numedges: 3,
-    texinfo: 0,
-    styles: [0, 255, 255, 255],
-    lightofs: -1,
-  });
-
-  const mod = loadBsp(writeMap(true, map));
-  const s = mod.surfaces[map.faces.length - 1];
-  assertEqual(s.texturemins[0], 40000, "texturemins[0] past +32767");
-  assertEqual(s.texturemins[1], -40064, "texturemins[1] past -32768");
-  assertEqual(s.extents[0], 64, "extents[0]");
-  assertEqual(s.extents[1], 64, "extents[1]");
-});
-
 Deno.test("BSP2 has no leaf limit, BSP29 keeps MAX_MAP_LEAFS", () => {
   const map = smallMap();
   const count = bspfile.MAX_MAP_LEAFS + 8;
@@ -418,38 +384,34 @@ Deno.test("other BSP versions are refused", () => {
   );
 });
 
-Deno.test("BSP2 faces beyond id's 999999 / -99999 extents seeds get the right extents (Ironwail FLT_MAX seeds)", () => {
-  // s = x and t = y. A face at x = 2000000..2000064 is above id's 999999
-  // min seed, and one at y = -200000..-199936 is below its -99999 max seed.
-  const map = smallMap();
-  const base = map.vertexes.length;
-  map.vertexes.push([2000000, -200000, 0], [2000064, -200000, 0], [
-    2000064,
-    -199936,
-    0,
-  ]);
-  const firstedge = map.surfedges.length;
-  const e = map.edges.length;
-  map.edges.push([base, base + 1], [base + 1, base + 2], [base + 2, base]);
-  map.surfedges.push(e, e + 1, e + 2);
-  map.faces.push({
-    planenum: 2,
-    side: 0,
-    firstedge: firstedge,
-    numedges: 3,
-    texinfo: 0,
-    styles: [0, 255, 255, 255],
-    lightofs: -1,
-  });
+Deno.test("BSP2 faces far out keep their texturemins and extents (Ironwail int texturemins, FLT_MAX seeds)", () => {
+  // s = x and t = y. At x = 40000, y = -40064 the minimums pass a short (an
+  // Int16Array would wrap them to -25536 and 25472); at x = 2000000 the
+  // face is above id's 999999 min seed, and at y = -200000 below its -99999
+  // max seed.
+  for (const [x, y] of [[40000, -40064], [2000000, -200000]]) {
+    const map = smallMap();
+    const base = map.vertexes.length;
+    map.vertexes.push([x, y, 0], [x + 64, y, 0], [x + 64, y + 64, 0]);
+    const firstedge = map.surfedges.length;
+    const e = map.edges.length;
+    map.edges.push([base, base + 1], [base + 1, base + 2], [base + 2, base]);
+    map.surfedges.push(e, e + 1, e + 2);
+    map.faces.push({
+      planenum: 2,
+      side: 0,
+      firstedge: firstedge,
+      numedges: 3,
+      texinfo: 0,
+      styles: [0, 255, 255, 255],
+      lightofs: -1,
+    });
 
-  const mod = loadBsp(writeMap(true, map));
-  const s = mod.surfaces[map.faces.length - 1];
-  assertEqual(
-    s.texturemins[0],
-    2000000,
-    "texturemins[0] above the old min seed",
-  );
-  assertEqual(s.texturemins[1], -200000, "texturemins[1]");
-  assertEqual(s.extents[0], 64, "extents[0]");
-  assertEqual(s.extents[1], 64, "extents[1]");
+    const mod = loadBsp(writeMap(true, map));
+    const s = mod.surfaces[map.faces.length - 1];
+    assertEqual(s.texturemins[0], x, x + ": texturemins[0]");
+    assertEqual(s.texturemins[1], y, x + ": texturemins[1]");
+    assertEqual(s.extents[0], 64, x + ": extents[0]");
+    assertEqual(s.extents[1], 64, x + ": extents[1]");
+  }
 });

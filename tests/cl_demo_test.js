@@ -1,5 +1,5 @@
 // cl_demo.ts: demo playback, map fetches and pausing.
-import { assertEqual } from "./assert.js";
+import { assertEqual, assertNear } from "./assert.js";
 import { msg_state } from "../src/core/msg_state.ts";
 
 // Load the renderer's module cycle in its safe order.
@@ -63,14 +63,6 @@ TC_BindClientHost({
   CL_NextDemo: cl_main.CL_NextDemo,
   CL_StopPlayback: demo.CL_StopPlayback,
 });
-
-function assertNear(actual, expected, message) {
-  if (
-    Number.isFinite(actual) === false || Math.abs(actual - expected) > 0.00001
-  ) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 Deno.test("demo recording writes each received non-keepalive message", async () => {
   const driver = net.net_drivers[7];
@@ -164,9 +156,9 @@ Deno.test("demo recording writes each received non-keepalive message", async () 
     let offset = 3;
     let view = new DataView(bytes.buffer, bytes.byteOffset + offset);
     assertEqual(view.getInt32(0, true), 3, "recorded message length");
-    assertNear(view.getFloat32(4, true), 12.5, "recorded pitch");
-    assertNear(view.getFloat32(8, true), -90.25, "recorded yaw");
-    assertNear(view.getFloat32(12, true), 3.75, "recorded roll");
+    assertNear(view.getFloat32(4, true), 12.5, 1e-5, "recorded pitch");
+    assertNear(view.getFloat32(8, true), -90.25, 1e-5, "recorded yaw");
+    assertNear(view.getFloat32(12, true), 3.75, 1e-5, "recorded roll");
     offset += 16;
     assertEqual(bytes[offset++], 0x10, "recorded payload byte 0");
     assertEqual(bytes[offset++], 0x20, "recorded payload byte 1");
@@ -174,9 +166,9 @@ Deno.test("demo recording writes each received non-keepalive message", async () 
 
     view = new DataView(bytes.buffer, bytes.byteOffset + offset);
     assertEqual(view.getInt32(0, true), 2, "reliable message length");
-    assertNear(view.getFloat32(4, true), -1.5, "reliable message pitch");
-    assertNear(view.getFloat32(8, true), 2.25, "reliable message yaw");
-    assertNear(view.getFloat32(12, true), 180, "reliable message roll");
+    assertNear(view.getFloat32(4, true), -1.5, 1e-5, "reliable message pitch");
+    assertNear(view.getFloat32(8, true), 2.25, 1e-5, "reliable message yaw");
+    assertNear(view.getFloat32(12, true), 180, 1e-5, "reliable message roll");
     offset += 16;
     assertEqual(bytes[offset++], 0x40, "reliable payload byte 0");
     assertEqual(bytes[offset++], 0x50, "reliable payload byte 1");
@@ -457,7 +449,12 @@ Deno.test("a fetch that ends after the demo was replaced leaves the new demo alo
     demo.CL_PlayDemoFromData(demoData([[1]])); // svc_nop
     cls.demonum = 0;
     cls.signon = 0;
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    const failed = "Couldn't fetch " + map + "\n";
+    const end = Date.now() + 2000;
+    while (printed.includes(failed) === false && Date.now() < end) {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+    assertEqual(printed.includes(failed), true, "the old fetch ended");
     assertEqual(cls.demoplayback, true, "new demo still playing");
     assertEqual(cls.demonum, 0, "demo loop untouched");
     assertEqual(demo.CL_GetMessage(), 1, "new demo reads");

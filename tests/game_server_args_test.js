@@ -351,7 +351,11 @@ Deno.test("room options are parsed as clamped integers and applied as cvars befo
     assertEqual(host.timelimit.value, 0, "timelimit untouched");
     assertEqual(host.deathmatch.value, 0, "coop clears deathmatch");
   } finally {
-    for (const [n, v] of saved) if (v !== null) cvar.Cvar_Set(n, v);
+    // registration can't be undone; an unregistered cvar goes back to its default
+    for (const [n, v] of saved) {
+      const now = cvar.Cvar_FindVar(n);
+      if (now !== null) cvar.Cvar_Set(n, v === null ? now.default_string : v);
+    }
     host.deathmatch.value = savedDeathmatch[0];
     host.deathmatch.string = savedDeathmatch[1];
   }

@@ -64,72 +64,82 @@ function fillChannels(paintedtime) {
   }
 }
 
-Deno.test("SND_PickChannel picks the channel nearest completion", () => {
+// every dynamic channel busy, the player entity 1; all reset afterwards
+function withFilledChannels(fn) {
+  const { viewentity } = cl;
+  const { paintedtime } = sound_state;
   cl.viewentity = 1;
   fillChannels(50000);
-  channels[FIRST + 5].end = 50000 + 5; // about to finish
-  channels[FIRST + 3].end = 50000 + 400000; // long sound, still playing
-  assertEqual(
-    snd_dma.SND_PickChannel(2, 1),
-    channels[FIRST + 5],
-    "least time remaining",
-  );
-  resetChannels();
+  try {
+    fn();
+  } finally {
+    resetChannels();
+    cl.viewentity = viewentity;
+    sound_state.paintedtime = paintedtime;
+  }
+}
+
+Deno.test("SND_PickChannel picks the channel nearest completion", () => {
+  withFilledChannels(() => {
+    channels[FIRST + 5].end = 50000 + 5; // about to finish
+    channels[FIRST + 3].end = 50000 + 400000; // long sound, still playing
+    assertEqual(
+      snd_dma.SND_PickChannel(2, 1),
+      channels[FIRST + 5],
+      "least time remaining",
+    );
+  });
 });
 
 Deno.test("SND_PickChannel takes an empty channel even when it is the only one", () => {
-  cl.viewentity = 1;
-  fillChannels(50000);
-  channels[FIRST + 7].sfx = null;
-  channels[FIRST + 7]._audioSource = null;
-  channels[FIRST + 7].end = 0;
-  assertEqual(
-    snd_dma.SND_PickChannel(2, 1),
-    channels[FIRST + 7],
-    "single free channel",
-  );
-  resetChannels();
+  withFilledChannels(() => {
+    channels[FIRST + 7].sfx = null;
+    channels[FIRST + 7]._audioSource = null;
+    channels[FIRST + 7].end = 0;
+    assertEqual(
+      snd_dma.SND_PickChannel(2, 1),
+      channels[FIRST + 7],
+      "single free channel",
+    );
+  });
 });
 
 Deno.test("SND_PickChannel treats a channel with no live source as finished", () => {
-  cl.viewentity = 1;
-  fillChannels(50000);
-  // player sound whose playback never started: not protected, end counts as 0
-  channels[FIRST + 2].entnum = cl.viewentity;
-  channels[FIRST + 2]._audioSource = null;
-  assertEqual(
-    snd_dma.SND_PickChannel(2, 1),
-    channels[FIRST + 2],
-    "finished channel",
-  );
-  resetChannels();
+  withFilledChannels(() => {
+    // player sound whose playback never started: not protected, end counts as 0
+    channels[FIRST + 2].entnum = cl.viewentity;
+    channels[FIRST + 2]._audioSource = null;
+    assertEqual(
+      snd_dma.SND_PickChannel(2, 1),
+      channels[FIRST + 2],
+      "finished channel",
+    );
+  });
 });
 
 Deno.test("SND_PickChannel keeps player sounds from monsters", () => {
-  cl.viewentity = 1;
-  fillChannels(50000);
-  channels[FIRST + 4].entnum = cl.viewentity;
-  channels[FIRST + 4].end = 50000 + 1; // would win if not protected
-  channels[FIRST + 6].end = 50000 + 2;
-  assertEqual(
-    snd_dma.SND_PickChannel(2, 1),
-    channels[FIRST + 6],
-    "monster sound",
-  );
-  resetChannels();
+  withFilledChannels(() => {
+    channels[FIRST + 4].entnum = cl.viewentity;
+    channels[FIRST + 4].end = 50000 + 1; // would win if not protected
+    channels[FIRST + 6].end = 50000 + 2;
+    assertEqual(
+      snd_dma.SND_PickChannel(2, 1),
+      channels[FIRST + 6],
+      "monster sound",
+    );
+  });
 });
 
 Deno.test("SND_PickChannel overrides the same entity and channel", () => {
-  cl.viewentity = 1;
-  fillChannels(50000);
-  channels[FIRST + 6].entnum = 7;
-  channels[FIRST + 6].entchannel = 3;
-  assertEqual(
-    snd_dma.SND_PickChannel(7, 3),
-    channels[FIRST + 6],
-    "same entity override",
-  );
-  resetChannels();
+  withFilledChannels(() => {
+    channels[FIRST + 6].entnum = 7;
+    channels[FIRST + 6].entchannel = 3;
+    assertEqual(
+      snd_dma.SND_PickChannel(7, 3),
+      channels[FIRST + 6],
+      "same entity override",
+    );
+  });
 });
 
 Deno.test("per-side channel gain clamps at 255", () => {
@@ -180,21 +190,37 @@ Deno.test("Con_ToggleConsole_f resets key_linepos", () => {
 });
 
 Deno.test("chat input draws a blinking cursor", () => {
-  const drawn = [];
+  let drawn = [];
+  let now = 0;
   console_.Con_SetExternals({
-    getRealtime: () => 0,
+    getRealtime: () => now,
     Draw_Character: (x, _y, num) => drawn.push([x, num]),
     Draw_String: () => {},
   });
   key_state.key_dest = keys.key_message;
-
-  console_.Con_DrawNotify();
-
-  key_state.key_dest = keys.key_game;
   // empty chat buffer: cursor right after "say:" at column 5
-  const cursor = drawn.find(([x]) => x === 5 << 3);
-  if (!cursor) throw new Error("no cursor drawn");
-  assertEqual(cursor[1], 10, "cursor glyph");
+  const cursorAt = (time) => {
+    now = time;
+    drawn = [];
+    console_.Con_DrawNotify();
+    const cursor = drawn.find(([x]) => x === 5 << 3);
+    if (cursor === undefined) throw new Error("no cursor drawn at " + time);
+    return cursor[1];
+  };
+  try {
+    // con_cursorspeed 4: a quarter second on, a quarter off
+    assertEqual(cursorAt(0), 10, "cursor glyph");
+    assertEqual(cursorAt(0.25), 11, "blinked");
+    assertEqual(cursorAt(0.5), 10, "back");
+  } finally {
+    key_state.key_dest = keys.key_game;
+    // the module's own defaults: time 0, nothing drawn
+    console_.Con_SetExternals({
+      getRealtime: () => 0,
+      Draw_Character: () => {},
+      Draw_String: () => {},
+    });
+  }
 });
 
 function sbarDraws(num, digits) {
@@ -583,20 +609,26 @@ Deno.test("quit YES on the title screen leaves the demo loop alone", () => {
 
 Deno.test("the Options menu has a CD Music Volume slider", () => {
   menu.M_Init();
-  cvar.Cvar_RegisterVariable(sound.bgmvolume);
-  cvar.Cvar_Set("bgmvolume", "0.5");
-
-  cmd.Cmd_ExecuteString("menu_options");
-  for (let i = 0; i < 7; i++) {
-    menu.M_Keydown(keys.K_DOWNARROW);
+  if (cvar.Cvar_FindVar("bgmvolume") === null) {
+    cvar.Cvar_RegisterVariable(sound.bgmvolume);
   }
-  menu.M_Keydown(keys.K_RIGHTARROW);
-  assertEqual(Math.round(sound.bgmvolume.value * 10), 6, "bgmvolume up");
-  menu.M_Keydown(keys.K_LEFTARROW);
-  menu.M_Keydown(keys.K_LEFTARROW);
-  assertEqual(Math.round(sound.bgmvolume.value * 10), 4, "bgmvolume down");
+  const old = sound.bgmvolume.string;
+  try {
+    cvar.Cvar_Set("bgmvolume", "0.5");
 
-  menu.M_Keydown(keys.K_ESCAPE);
+    cmd.Cmd_ExecuteString("menu_options");
+    for (let i = 0; i < 7; i++) {
+      menu.M_Keydown(keys.K_DOWNARROW);
+    }
+    menu.M_Keydown(keys.K_RIGHTARROW);
+    assertEqual(Math.round(sound.bgmvolume.value * 10), 6, "bgmvolume up");
+    menu.M_Keydown(keys.K_LEFTARROW);
+    menu.M_Keydown(keys.K_LEFTARROW);
+    assertEqual(Math.round(sound.bgmvolume.value * 10), 4, "bgmvolume down");
+  } finally {
+    menu.M_Keydown(keys.K_ESCAPE);
+    cvar.Cvar_Set("bgmvolume", old);
+  }
 });
 
 Deno.test("the Keys menu refuses to bind backtick", () => {

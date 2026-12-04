@@ -437,8 +437,11 @@ Deno.test("WebGPU: the first array upload carries no layer update, later ones do
     };
     // as after the renderer has drawn it: only a new version is sent
     const drawn = arr.version;
+    const block = gl_rsurf.lightmapDlightTextures[0];
+    const blockBefore = block.version;
     gl_rsurf.R_UploadLightmapRect(0, { l: 0, t: 4, w: 1, h: 2 }, r);
     assertEqual(arr.version > drawn, true, "a new version to send");
+    assertEqual(block.version, blockBefore, "the array alone shows the block");
     assertEqual(inits[0], arr, "the first upload initialises the array");
     assertEqual(arr.layerUpdates.size, 0, "with no layer update");
     gl_rsurf.R_UploadLightmapRect(0, { l: 0, t: 4, w: 1, h: 2 }, r);
@@ -452,18 +455,5 @@ Deno.test("WebGPU: the first array upload carries no layer update, later ones do
       0,
       "after a context restore the array is sent whole again",
     );
-  });
-});
-
-Deno.test("the block texture is uploaded only when something else samples it", () => {
-  withWorld(() => {
-    const block = gl_rsurf.lightmapDlightTextures[0];
-    const r = {
-      backend: { isWebGPUBackend: true },
-      initTexture() {},
-    };
-    const before = block.version;
-    gl_rsurf.R_UploadLightmapRect(0, { l: 0, t: 4, w: 1, h: 2 }, r);
-    assertEqual(block.version, before, "the array alone shows the block");
   });
 });
