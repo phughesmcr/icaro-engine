@@ -1,4 +1,5 @@
 // Bootstrap the client renderer graph in its established safe import order.
+import { assertEqual } from "./assert.js";
 await import("../src/render/gl_rsurf.ts");
 
 const { CL_ClearState } = await import("../src/core/client/cl_main.ts");
@@ -8,12 +9,6 @@ const { Mod_FindName, mod_brush, mod_alias } = await import(
 const { sv } = await import("../src/core/server/server.ts");
 const { cls } = await import("../src/core/client/client.ts");
 const { TC_BindClientHost } = await import("./client_host_bind.js");
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 Deno.test("remote client state changes invalidate map-owned models", () => {
   const brush = Mod_FindName("__test_remote_clear_brush.bsp");

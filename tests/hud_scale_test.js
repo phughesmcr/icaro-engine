@@ -2,6 +2,7 @@
 // gl_draw.ts canvas scales and the status bar lines SCR_CalcRefdef leaves
 // for the status bar.
 
+import { assertEqual } from "./assert.js";
 await import("../src/render/gl_rsurf.ts");
 globalThis.window = { devicePixelRatio: 1 }; // gl_draw.ts sizes the virtual screen from it
 
@@ -15,12 +16,6 @@ import { TC_BindClient, TC_Set } from "./client_bind.js";
 
 // SCR_CalcRefdef asks the GameClient for the status bar lines
 TC_BindClient();
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 // gl_draw's default video size is 640x480: the automatic UI scale is
 // floor( 480 / 240 ) = 2, a 320x240 virtual screen.

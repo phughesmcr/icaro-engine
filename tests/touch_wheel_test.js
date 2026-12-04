@@ -1,20 +1,11 @@
 // Weapon wheel geometry and the overlay-button rule (port-roadmap items 11, 12)
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
+import { assertEqual } from "./assert.js";
 await import("../src/render/gl_rsurf.ts");
 
 const touch = await import("../src/platform/browser/touch.ts");
 const q = await import("../src/games/quake/quakedef.ts");
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(
-      `${message}: expected ${JSON.stringify(expected)}, got ${
-        JSON.stringify(actual)
-      }`,
-    );
-  }
-}
 
 const IN = 30;
 const OUT = 190;

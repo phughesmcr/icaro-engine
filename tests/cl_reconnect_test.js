@@ -1,13 +1,8 @@
 // Tests for the reconnect controller (src/cl_reconnect.ts): backoff, address
 // filtering, retry bounds, and the cases that must not reconnect.
 
+import { assertEqual } from "./assert.js";
 const r = await import("../src/core/client/cl_reconnect.ts");
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 // Fake dependencies with a manual clock and timer list
 function makeEnv(opts = {}) {

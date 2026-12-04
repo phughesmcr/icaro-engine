@@ -1,3 +1,4 @@
+import { assertEqual } from "./assert.js";
 import { r_state } from "../src/render/r_state.ts";
 // Water turbulence and the sky scroll run in TSL NodeMaterials
 // (gl_materials.ts). These check that the TSL materials wire the shared
@@ -12,12 +13,6 @@ const THREE = await import("three");
 const { cl } = await import("../src/core/client/client.ts");
 const { TR_BindClient } = await import("./render_bind.js");
 TR_BindClient();
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 Deno.test("turbulence TSL material uses NodeMaterial colorNode and shared clock", () => {
   const tex = new THREE.DataTexture(new Uint8Array(4), 1, 1, THREE.RGBAFormat);

@@ -3,6 +3,7 @@
 // the vector's contents, the reward and episode ends, and determinism under a
 // seed.
 
+import { assert } from "./assert.js";
 import { mcp_session } from "./agent_mcp_client.js";
 import {
   Agent_Entities,
@@ -24,12 +25,6 @@ import { EDICT_NUM, PR_GetString } from "../src/core/progs.ts";
 import { sv } from "../src/core/server/server.ts";
 import { SV_LinkEdict } from "../src/core/server/world.ts";
 import { GD_MAPS } from "../server/game_data.js";
-
-function assert(cond, message) {
-  if (cond !== true) {
-    throw new Error(message);
-  }
-}
 
 // One host per process, kept across tests (see agent_mcp_test.js)
 const ENGINE_TEST = { sanitizeResources: false, sanitizeOps: false };

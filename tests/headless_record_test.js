@@ -2,6 +2,7 @@
 // hands the demo to the browser as a download, which the host's fake elements
 // accept, and keeps it in memory for playdemo (UD_KeepDemo).
 
+import { assert } from "./assert.js";
 import {
   headless_frame,
   headless_init,
@@ -12,12 +13,6 @@ import { cl, cls } from "../src/core/client/client.ts";
 import { Cbuf_AddText } from "../src/core/cmd.ts";
 import { GD_BASE_MAPS } from "../server/game_data.js";
 import { TD_WithBasePak } from "./test_data.js";
-
-function assert(cond, message) {
-  if (cond !== true) {
-    throw new Error(message);
-  }
-}
 
 Deno.test("headless: playdemo plays a demo record and stop made", async () => {
   await TD_WithBasePak((pak) => headless_init({ pak }));

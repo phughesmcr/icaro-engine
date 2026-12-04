@@ -2,6 +2,7 @@
 // "notarget" take an optional 0 or 1, "give a <n>" sets armour, and give
 // updates currentammo so the status bar shows the new count.
 
+import { assertEqual } from "./assert.js";
 import { TD_MountBase } from "./test_data.js";
 import { host_state } from "../src/core/host_state.ts";
 import { qcvm } from "../src/core/progs_state.ts";
@@ -23,16 +24,6 @@ const server = await import("../src/core/server/server.ts");
 const client = await import("../src/core/client/client.ts");
 const q = await import("../src/games/quake/quakedef.ts");
 const consolejs = await import("../src/core/console.ts");
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(
-      `${message}: expected ${JSON.stringify(expected)}, got ${
-        JSON.stringify(actual)
-      }`,
-    );
-  }
-}
 
 const printed = [];
 common.Con_SetPrintFunctions(

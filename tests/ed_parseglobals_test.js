@@ -1,21 +1,12 @@
 // ED_ParseGlobals returns the text after the globals block (Ironwail), so
 // Host_Loadgame_f can go on to parse the edicts from there.
 
+import { assertEqual } from "./assert.js";
 import * as common from "../src/core/common.ts";
 import { server_context } from "../src/core/server_context.ts";
 import { ED_ParseGlobals } from "../src/core/pr_edict.ts";
 import "../src/core/progs.ts";
 import { qcvm } from "../src/core/progs_state.ts";
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(
-      `${message}: expected ${JSON.stringify(expected)}, got ${
-        JSON.stringify(actual)
-      }`,
-    );
-  }
-}
 
 Deno.test("ED_ParseGlobals returns the text after the closing brace", () => {
   const printed = [];

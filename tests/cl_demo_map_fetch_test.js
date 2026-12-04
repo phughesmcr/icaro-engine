@@ -1,3 +1,4 @@
+import { assertEqual } from "./assert.js";
 import { msg_state } from "../src/core/msg_state.ts";
 // The lazy map fetch in CL_ParseServerInfo (web-only) during demo playback:
 // the demo holds at its serverinfo message until the map is fetched, then
@@ -37,16 +38,6 @@ const {
   svc_finale,
   svc_cutscene,
 } = await import("../src/games/quake/protocol.ts");
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(
-      `${message}: expected ${JSON.stringify(expected)}, got ${
-        JSON.stringify(actual)
-      }`,
-    );
-  }
-}
 
 const printed = [];
 common.Con_SetPrintFunctions(

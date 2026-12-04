@@ -2,6 +2,7 @@
 // fake R2 bucket: the allowlist, methods, byte ranges and conditional
 // requests the client's resumed download relies on.
 
+import { assertEqual } from "./assert.js";
 import {
   LQ_R2_NoneMatch,
   LQ_R2_OBJECTS,
@@ -12,16 +13,6 @@ import {
   LQ_DOWNLOAD_BASE,
   LQ_RELEASES,
 } from "../src/platform/browser/librequake.ts";
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(
-      `${message}: expected ${JSON.stringify(expected)}, got ${
-        JSON.stringify(actual)
-      }`,
-    );
-  }
-}
 
 const FULL = "/static/librequake/v0.09-beta/full.zip";
 const ORIGIN = "https://quake.anglezarke.games";

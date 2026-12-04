@@ -1,5 +1,6 @@
 // COM_AddPakSequence: pak0.pak, pak1.pak, ... as COM_AddGameDirectory loads them
 
+import { assertEqual } from "./assert.js";
 import {
   COM_AddPakSequence,
   COM_EnsureFile,
@@ -8,16 +9,6 @@ import {
   COM_SetLooseFileBasePaths,
 } from "../src/core/pak.ts";
 import { com_args_state } from "../src/core/com_args_state.ts";
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(
-      `${message}: expected ${JSON.stringify(expected)}, got ${
-        JSON.stringify(actual)
-      }`,
-    );
-  }
-}
 
 // A pack with one file: 12-byte header, the file's bytes, then a 64-byte
 // directory entry (56-byte name, filepos, filelen).

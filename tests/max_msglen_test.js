@@ -4,6 +4,7 @@
 // 8000 bytes (an Arcane Dimensions map's precache lists) signs the client on,
 // and a demo message of MAX_MSGLEN bytes plays.
 
+import { assert } from "./assert.js";
 import {
   headless_frame,
   headless_init,
@@ -35,12 +36,6 @@ import {
 } from "../src/games/quake/protocol.ts";
 import { GD_BASE_MAPS } from "../server/game_data.js";
 import { TD_WithBasePak } from "./test_data.js";
-
-function assert(cond, message) {
-  if (cond !== true) {
-    throw new Error(message);
-  }
-}
 
 // Host_Init runs once per process, so the tests share this host and run in
 // order

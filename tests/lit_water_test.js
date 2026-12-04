@@ -1,3 +1,4 @@
+import { assertEqual } from "./assert.js";
 import * as THREE from "three";
 import { r_state } from "../src/render/r_state.ts";
 // Lit water (QuakeSpasm/Ironwail Mod_LoadFaces haslitwater, r_litwater): a
@@ -15,12 +16,6 @@ const { COM_AddPack } = await import("../src/core/pak.ts");
 const { writeMap, smallMap } = await import("../tools/base/synthetic_bsp.js");
 const { TR_BindClient } = await import("./render_bind.js");
 TR_BindClient();
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 const LIGHT_LEN = 128;
 

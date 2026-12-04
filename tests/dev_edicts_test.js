@@ -2,22 +2,13 @@
 // session runner (tools/dev/), on Icaro's base and on LibreQuake, each in a
 // child process, and what keeps the game from reaching it.
 
+import { assert, assertJson } from "./assert.js";
 import { fileURLToPath } from "node:url";
 import { dev_open } from "../tools/dev/session.ts";
 import { analyse } from "../tools/layer_graph.js";
 import { GD_BASE_MAPS, GD_MAPS } from "../server/game_data.js";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
-
-function assert(condition, message) {
-  if (condition !== true) throw new Error(message);
-}
-
-function assertEqual(actual, expected, message) {
-  const a = JSON.stringify(actual);
-  const b = JSON.stringify(expected);
-  if (a !== b) throw new Error(`${message}: expected ${b}, got ${a}`);
-}
 
 async function assertRejects(promise, pattern, message) {
   try {
@@ -67,14 +58,14 @@ Deno.test("dev edicts: find, read and write on Icaro's base", async () => {
 
     // finding: by classname, by field, by value
     const all = await find();
-    assertEqual(all.total, all.edicts.length, "every row");
-    assertEqual(all.edicts[0].classname, "worldspawn", "the world first");
-    assertEqual(
+    assertJson(all.total, all.edicts.length, "every row");
+    assertJson(all.edicts[0].classname, "worldspawn", "the world first");
+    assertJson(
       (await find({ classname: "play*" })).edicts.map((e) => e.num),
       [1],
       "by classname",
     );
-    assertEqual(
+    assertJson(
       (await find({ field: "health", value: "100" })).edicts.map((e) => e.num),
       [1],
       "by a float",
@@ -82,54 +73,54 @@ Deno.test("dev edicts: find, read and write on Icaro's base", async () => {
     const [trigger] = (await find({ classname: "trigger_changelevel" })).edicts;
     assert(trigger !== undefined, "the hub has an exit");
     const limited = await find({ field: "classname", limit: 1 });
-    assertEqual(
+    assertJson(
       [limited.total, limited.edicts.length],
       [all.total, 1],
       "limit",
     );
     // JSON sends an argument left out in the middle as null
-    assertEqual(await find(null), all, "no query");
-    assertEqual(
+    assertJson(await find(null), all, "no query");
+    assertJson(
       await find({ classname: null, field: null, value: null, limit: null }),
       all,
       "empty parts",
     );
-    assertEqual(await get(1, null), await get(1), "no names");
+    assertJson(await get(1, null), await get(1), "no names");
     await assertRejects(find({ limit: -1 }), /limit wants/, "a bad limit");
     await assertRejects(find({ value: 1 }), /needs a field/, "a value alone");
 
     // reading: fields typed from the progs, and the client's entity
     const player = await get(1);
-    assertEqual(
+    assertJson(
       player.fields.classname,
       { type: "string", value: "player" },
       "a string",
     );
-    assertEqual(player.fields.health, { type: "float", value: 100 }, "a float");
-    assertEqual(player.fields.origin.type, "vector", "a vector");
-    assertEqual(player.fields.enemy, undefined, "a zero field is left out");
-    assertEqual(
+    assertJson(player.fields.health, { type: "float", value: 100 }, "a float");
+    assertJson(player.fields.origin.type, "vector", "a vector");
+    assertJson(player.fields.enemy, undefined, "a zero field is left out");
+    assertJson(
       (await get(1, ["enemy"])).fields,
       { enemy: { type: "entity", value: 0 } },
       "unless named",
     );
-    assertEqual(player.client.model, "progs/player.mdl", "the client's model");
-    assertEqual(player.client.current, true, "updated by the last message");
+    assertJson(player.client.model, "progs/player.mdl", "the client's model");
+    assertJson(player.client.current, true, "updated by the last message");
 
     // a written origin relinks: absmin and absmax follow with no tic run
     const before = await get(trigger.num, BOX);
-    assertEqual(before.server.linked, true, "the trigger is linked");
+    assertJson(before.server.linked, true, "the trigger is linked");
     const origin = before.fields.origin.value;
     const after = await set(trigger.num, {
       origin: [origin[0] + 64, origin[1] - 32, origin[2] + 16],
     });
-    assertEqual(
+    assertJson(
       Object.keys(after.fields),
       ["origin"],
       "set returns its writes",
     );
-    assertEqual(after.server.linked, true, "still linked");
-    assertEqual(
+    assertJson(after.server.linked, true, "still linked");
+    assertJson(
       moved(before, await get(trigger.num, BOX)),
       [[64, -32, 16], [64, -32, 16], [64, -32, 16]],
       "relinked",
@@ -140,7 +131,7 @@ Deno.test("dev edicts: find, read and write on Icaro's base", async () => {
     const up = [at[0], at[1], Math.round(at[2]) + 40];
     await set(1, { movetype: 8, velocity: "0 0 0", origin: up });
     await s.step(2);
-    assertEqual(
+    assertJson(
       (await get(1)).client.msg_origins[0],
       up,
       "the client's last update",
@@ -161,7 +152,7 @@ Deno.test("dev edicts: find, read and write on Icaro's base", async () => {
         "not found by " + JSON.stringify(query),
       );
     }
-    assertEqual((await set(1, { alpha: 0.5 })).server.alpha, 128, "alpha");
+    assertJson((await set(1, { alpha: 0.5 })).server.alpha, 128, "alpha");
 
     // all or nothing: a bad name or value writes none of them
     for (
@@ -178,7 +169,7 @@ Deno.test("dev edicts: find, read and write on Icaro's base", async () => {
     ) {
       await assertRejects(set(1, values), error, JSON.stringify(values));
     }
-    assertEqual((await get(1)).fields.health.value, 100, "nothing was written");
+    assertJson((await get(1)).fields.health.value, 100, "nothing was written");
     await assertRejects(get(all.count), /no edict/, "past the last");
     await assertRejects(get(-1), /no edict/, "before the first");
     await assertRejects(set(1.5, { health: 1 }), /no edict/, "not a number");
@@ -190,7 +181,7 @@ Deno.test("dev edicts: find, read and write on Icaro's base", async () => {
       ED_Free(sv.edicts[num]);
     }, trigger.num);
     const freed = await get(trigger.num);
-    assertEqual([freed.free, freed.fields], [true, {}], "freed");
+    assertJson([freed.free, freed.fields], [true, {}], "freed");
     await assertRejects(set(trigger.num, { health: 1 }), /is free/, "freed");
     assert(
       (await find()).edicts.every((e) => e.num !== trigger.num),
@@ -208,7 +199,7 @@ Deno.test("dev edicts: find, read and write on Icaro's base", async () => {
       /edicts set refused: client 1 is not the loopback one/,
       "with a guest",
     );
-    assertEqual((await get(1)).fields.health.value, 100, "not written");
+    assertJson((await get(1)).fields.health.value, 100, "not written");
   } finally {
     await s.close();
   }
@@ -225,14 +216,14 @@ Deno.test("dev edicts: relinking and functions on LibreQuake", async () => {
     const before = await get(item.num, BOX);
     const [x, y, z] = before.fields.origin.value;
     await set(item.num, { origin: `${x + 8} ${y} ${z + 24}` });
-    assertEqual(
+    assertJson(
       moved(before, await get(item.num, BOX)),
       [[8, 0, 24], [8, 0, 24], [8, 0, 24]],
       "relinked",
     );
 
     const written = await set(item.num, { think: "SUB_Null" });
-    assertEqual(
+    assertJson(
       written.fields.think,
       { type: "function", value: "SUB_Null" },
       "a function",
@@ -254,7 +245,7 @@ Deno.test("dev edicts: no console command or builtin leads to them", async () =>
     edges.some((e) => e.from === "src/app/dev/edicts.ts"),
     "the graph doesn't know the module",
   );
-  assertEqual(
+  assertJson(
     edges.filter((e) => e.to === "src/app/dev/edicts.ts").map((e) => e.from),
     [],
     "importers",
@@ -270,7 +261,7 @@ Deno.test("dev edicts: no console command or builtin leads to them", async () =>
     ];
     const before = await registered();
     await s.dev("edicts", "find");
-    assertEqual(await registered(), before, "commands and cvars");
+    assertJson(await registered(), before, "commands and cvars");
   } finally {
     await s.close();
   }

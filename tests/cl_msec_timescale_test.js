@@ -2,6 +2,7 @@
 // 255 ms byte, so prediction runs the same time host_timescale gives the
 // server after a hitch.
 
+import { assertNear } from "./assert.js";
 import { ca_connected, cl, cls, SIGNONS } from "../src/core/client/client.ts";
 import {
   _Host_FilterTime,
@@ -18,14 +19,6 @@ import { host_timing } from "../src/core/host_state.ts";
 // import it (CL_Host_Register does)
 import { CL_SendCmd } from "../src/core/client/cl_main.ts";
 import { TC_BindClientHost } from "./client_host_bind.js";
-
-function assertNear(actual, expected, epsilon, message) {
-  if (
-    Number.isFinite(actual) !== true || Math.abs(actual - expected) > epsilon
-  ) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 function setCvar(v, value) {
   v.string = String(value);

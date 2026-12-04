@@ -3,6 +3,7 @@
 // The server sends the cvar to the client as _movevars argument 13 so that
 // NetQuake-physics prediction (pmove.ts) does the same.
 
+import { assert, assertNear } from "./assert.js";
 import { sizebuf_t, SZ_Clear } from "../src/core/common.ts";
 import { Cmd_ExecuteString, src_command } from "../src/core/cmd.ts";
 import { svc_stufftext } from "../src/games/quake/protocol.ts";
@@ -27,20 +28,6 @@ import {
 } from "../src/core/client/pmove.ts";
 import { CL_InitPrediction } from "../src/core/client/cl_pred.ts";
 import { host_state, host_timing } from "../src/core/host_state.ts";
-
-function assert(cond, message) {
-  if (!cond) {
-    throw new Error(message);
-  }
-}
-
-function assertNear(actual, expected, epsilon, message) {
-  if (
-    Number.isFinite(actual) !== true || Math.abs(actual - expected) > epsilon
-  ) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 // Server side: SV_ClientThink then SV_Physics_Client's MOVETYPE_NOCLIP case
 const hostClient = { cmd: { forwardmove: 0, sidemove: 0, upmove: 0 } };

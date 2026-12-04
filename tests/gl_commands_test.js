@@ -2,18 +2,13 @@
 // (snd_win.c S_BlockSound / S_UnblockSound, gl_vidnt.c AppActivate).
 
 // Bootstrap the renderer's circular module graph in its safe order.
+import { assertEqual } from "./assert.js";
 await import("../src/render/gl_rsurf.ts");
 
 const r_part = await import("../src/render/r_part.ts");
 import { sound_state } from "../src/core/sound_state.ts";
 const snd_dma = await import("../src/core/snd_dma.ts");
 const cmd = await import("../src/core/cmd.ts");
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 Deno.test("R_ParsePointFile reads triples until one fails, like the fscanf loop", () => {
   const coords = r_part.R_ParsePointFile(

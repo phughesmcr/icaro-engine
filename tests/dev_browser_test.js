@@ -3,6 +3,7 @@
 // shot writes, and the runner's flags. Sessions in a browser are checked by
 // hand (tools/dev/README.md).
 
+import { assert, assertJson } from "./assert.js";
 import {
   Dev_BrowserOptions,
   Dev_ContentPaks,
@@ -10,16 +11,6 @@ import {
   Dev_ShotPath,
 } from "../tools/dev/browser_backend.js";
 import { dev_args, dev_options } from "../tools/dev/run.ts";
-
-function assert(cond, message) {
-  if (cond !== true) throw new Error(message);
-}
-
-function assertEqual(actual, expected, message) {
-  const a = JSON.stringify(actual);
-  const b = JSON.stringify(expected);
-  if (a !== b) throw new Error(`${message}: expected ${b}, got ${a}`);
-}
 
 function assertThrows(fn, pattern, message) {
   try {
@@ -42,7 +33,7 @@ Deno.test("dev browser: ICARO_URL names this machine or is refused", () => {
       ["https://[::1]:8000", "https://[::1]:8000"],
     ]
   ) {
-    assertEqual(Dev_LoopbackOrigin(url), origin, url);
+    assertJson(Dev_LoopbackOrigin(url), origin, url);
   }
   for (
     const url of [
@@ -61,7 +52,7 @@ Deno.test("dev browser: ICARO_URL names this machine or is refused", () => {
 });
 
 Deno.test("dev browser: open refuses what the page can't be given", () => {
-  assertEqual(
+  assertJson(
     Dev_BrowserOptions({ backend: "browser" }),
     {
       base: "librequake",
@@ -73,7 +64,7 @@ Deno.test("dev browser: open refuses what the page can't be given", () => {
     },
     "the defaults",
   );
-  assertEqual(
+  assertJson(
     Dev_BrowserOptions({ base: "id1", game: ["ad"] }).game,
     "ad",
     "a list of one game",
@@ -101,12 +92,12 @@ Deno.test("dev browser: open refuses what the page can't be given", () => {
 });
 
 Deno.test("dev browser: the paks a base and game need", () => {
-  assertEqual(
+  assertJson(
     Dev_ContentPaks("id1", "hipnotic"),
     ["static/pak0.pak", "static/hipnotic/pak0.pak"],
     "id's data is static/ itself",
   );
-  assertEqual(
+  assertJson(
     Dev_ContentPaks("librequake", null),
     ["static/librequake/id1/pak0.pak"],
     "a base's id1",
@@ -127,27 +118,27 @@ Deno.test("dev-run: flags are open's defaults", () => {
     "--renderer=webgl",
     "s.js",
   ]);
-  assertEqual(
+  assertJson(
     parsed,
     { script: "s.js", defaults: { backend: "browser", renderer: "webgl" } },
     "parsed",
   );
-  assertEqual(dev_args(["--size", "1", "s.js"]), null, "an unknown flag");
-  assertEqual(dev_args(["a.js", "b.js"]), null, "two scripts");
-  assertEqual(dev_args(["--backend"]), null, "a flag with no value");
+  assertJson(dev_args(["--size", "1", "s.js"]), null, "an unknown flag");
+  assertJson(dev_args(["a.js", "b.js"]), null, "two scripts");
+  assertJson(dev_args(["--backend"]), null, "a flag with no value");
 
   const { defaults } = parsed;
-  assertEqual(
+  assertJson(
     dev_options({ base: "icaro" }, defaults),
     { backend: "browser", base: "icaro", renderer: "webgl" },
     "filled in",
   );
-  assertEqual(
+  assertJson(
     dev_options({ backend: "headless" }, defaults),
     { backend: "headless" },
     "the script's backend wins, and takes no renderer",
   );
-  assertEqual(
+  assertJson(
     dev_options({ renderer: "webgpu" }, defaults),
     { backend: "browser", renderer: "webgpu" },
     "the script's renderer wins",

@@ -1,3 +1,4 @@
+import { assertEqual } from "./assert.js";
 import { com_args_state } from "../src/core/com_args_state.ts";
 // MD5 replacement models (Ironwail r_enhancedmodels): .md5mesh/.md5anim
 // parsing, skinning, the Quake frame to MD5 pose mapping, .lmp skins, and
@@ -31,12 +32,6 @@ const {
 } = await import("../src/core/pak.ts");
 const { TR_AsDedicated, TR_BindClient } = await import("./render_bind.js");
 TR_BindClient();
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 function assertNear(actual, expected, message) {
   if (Math.abs(actual - expected) > 1e-4) {

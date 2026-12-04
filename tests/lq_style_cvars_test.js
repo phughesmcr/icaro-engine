@@ -3,6 +3,7 @@
 // gl_rdebug.ts and vid.ts VID_SetScaleDivisor).
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
+import { assertEqual } from "./assert.js";
 import { host_state } from "../src/core/host_state.ts";
 import { r_bound } from "../src/core/r_bind.ts";
 import { vid_state } from "../src/platform/vid_state.ts";
@@ -38,12 +39,6 @@ await import(
 const { TR_BindClient, cl_frame } = await import("./render_bind.js");
 TR_BindClient();
 const v_blend = cl_frame.v_blend;
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 function near(a, b) {
   return Math.abs(a - b) < 1e-9;

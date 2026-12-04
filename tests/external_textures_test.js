@@ -5,6 +5,7 @@
 // be committed.
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
+import { assertEqual } from "./assert.js";
 await import("../src/render/gl_rsurf.ts");
 
 const gl_model = await import("../src/core/gl_model.ts");
@@ -15,12 +16,6 @@ const { vid } = await import("../src/platform/browser/vid.ts");
 const { writeMap, smallMap } = await import("../tools/base/synthetic_bsp.js");
 const { TR_BindClient } = await import("./render_bind.js");
 TR_BindClient();
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 // A top-down 32-bit targa of width x height, every texel rgba
 function tga(width, height, rgba) {

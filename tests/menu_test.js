@@ -1,15 +1,10 @@
+import { assertEqual } from "./assert.js";
 import { key_state } from "../src/core/key_state.ts";
 const cmd = await import("../src/core/cmd.ts");
 const keys = await import("../src/core/keys.ts");
 import { menu_state } from "../src/games/quake/menu_state.ts";
 import { com_args_state } from "../src/core/com_args_state.ts";
 const menu = await import("../src/games/quake/menu.ts");
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 Deno.test("customize controls binds printable and named keys", () => {
   const oldBindings = keys.keybindings.slice();

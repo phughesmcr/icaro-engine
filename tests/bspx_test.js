@@ -3,6 +3,7 @@
 // commercial data must never be committed.
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
+import { assertEqual } from "./assert.js";
 await import("../src/render/gl_rsurf.ts");
 
 const gl_model = await import("../src/core/gl_model.ts");
@@ -11,12 +12,6 @@ const { COM_AddPack } = await import("../src/core/pak.ts");
 const { writeMap, smallMap } = await import("../tools/base/synthetic_bsp.js");
 const { TR_AsDedicated, TR_BindClient } = await import("./render_bind.js");
 TR_BindClient();
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 const LIGHT_LEN = 128; // smallMap's lit face reads from lightofs 64
 

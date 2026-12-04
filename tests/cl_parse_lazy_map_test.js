@@ -1,3 +1,4 @@
+import { assertEqual } from "./assert.js";
 import { msg_state } from "../src/core/msg_state.ts";
 // The lazy map fetch in CL_ParseServerInfo (web-only): a client that joins a
 // server whose map it doesn't have must drop the connection while it fetches
@@ -40,12 +41,6 @@ const {
   clc_disconnect,
   ICAP_OPT_LERPFINISH,
 } = await import("../src/games/quake/protocol.ts");
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 /**
  * Connects the client over a fake driver, parses the message `write` puts in

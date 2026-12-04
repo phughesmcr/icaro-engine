@@ -2,6 +2,7 @@
 // current map was spawned with nomonsters, and load turns the cvar off so the
 // loaded game keeps its monsters.
 
+import { assertEqual } from "./assert.js";
 await import("../src/render/gl_rsurf.ts");
 const common = await import("../src/core/common.ts");
 const cmd = await import("../src/core/cmd.ts");
@@ -13,16 +14,6 @@ const pr_edict = await import("../src/core/pr_edict.ts");
 const server = await import("../src/core/server/server.ts");
 const client = await import("../src/core/client/client.ts");
 const consolejs = await import("../src/core/console.ts");
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(
-      `${message}: expected ${JSON.stringify(expected)}, got ${
-        JSON.stringify(actual)
-      }`,
-    );
-  }
-}
 
 const printed = [];
 

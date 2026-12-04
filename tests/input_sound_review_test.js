@@ -1,3 +1,4 @@
+import { assertEqual } from "./assert.js";
 import { key_state } from "../src/core/key_state.ts"; // Tests for the input and sound fixes from the second Ironwail review:
 // stray key-ups, menu key repeat, GetWavinfo checks and the offset for an
 // identical sound started twice in one frame.
@@ -15,16 +16,6 @@ const snd_mem = await import("../src/core/snd_mem.ts");
 const pak = await import("../src/core/pak.ts");
 
 const { K_DOWNARROW, K_UPARROW, K_ENTER, K_ESCAPE } = keys;
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(
-      `${message}: expected ${JSON.stringify(expected)}, got ${
-        JSON.stringify(actual)
-      }`,
-    );
-  }
-}
 
 cmd.Cbuf_Init();
 cmd.Cmd_Init();

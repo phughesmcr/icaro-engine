@@ -2,6 +2,7 @@
 // Mod_LoadEntities and Mod_LoadVisibilityExternal). Every file here is
 // synthetic.
 
+import { assertEqual } from "./assert.js";
 import * as bspfile from "../src/core/bspfile.ts";
 import { Mod_ForName, Mod_Init } from "../src/core/model.ts";
 import { Mod_SetLoadClientAssets } from "../src/core/mod_shared.ts";
@@ -19,12 +20,6 @@ import { smallMap, writeMap } from "../tools/base/synthetic_bsp.js";
 
 Mod_SetLoadClientAssets(false);
 Mod_Init();
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 const bytes = (text) => new TextEncoder().encode(text);
 

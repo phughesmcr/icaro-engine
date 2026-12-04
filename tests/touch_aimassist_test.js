@@ -1,14 +1,9 @@
+import { assertEqual } from "./assert.js";
 import { menu_state } from "../src/games/quake/menu_state.ts";
 import { key_state } from "../src/core/key_state.ts"; // touch_aimassist (web-only): the Touch Controls slider that sets the local
 // server's sv_aim
 const cvar = await import("../src/core/cvar.ts");
 const touch = await import("../src/platform/browser/touch.ts");
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 // sv_aim goes through Q_atof, which isn't exact
 function assertNear(actual, expected, message) {

@@ -4,6 +4,7 @@
 // loopback client of an active server) runs as in id's C. The engine runs
 // headless (server/headless_host.js), so the commands are the real ones.
 
+import { assert } from "./assert.js";
 import { headless_init, headless_map } from "../server/headless_host.js";
 import {
   CL_ClearStuffText,
@@ -38,12 +39,6 @@ import { sv } from "../src/core/server/server.ts";
 import { GD_BASE_MAPS } from "../server/game_data.js";
 import { TD_WithBasePak } from "./test_data.js";
 import { cmd_state } from "../src/core/cmd_state.ts";
-
-function assert(cond, message) {
-  if (cond !== true) {
-    throw new Error(message);
-  }
-}
 
 // Host_Init runs once per process; the tests share this host and run in order
 await TD_WithBasePak((pak) => headless_init({ pak }));

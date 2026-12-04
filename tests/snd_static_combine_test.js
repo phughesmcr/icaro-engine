@@ -2,17 +2,12 @@
 // audible static channels of the same sfx add their volumes into one
 // channel "so we don't mix five torches every frame".
 
+import { assertEqual } from "./assert.js";
 const cmd = await import("../src/core/cmd.ts");
 const sound = await import("../src/core/sound.ts");
 const snd_dma = await import("../src/core/snd_dma.ts");
 const pak = await import("../src/core/pak.ts");
 const { cl } = await import("../src/core/client/client.ts");
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 cmd.Cbuf_Init();
 cmd.Cmd_Init();

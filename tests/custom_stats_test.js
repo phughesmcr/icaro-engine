@@ -4,6 +4,7 @@
 // Host_Init runs once per process, so this is its own file and its tests run
 // in order.
 
+import { assertEqual } from "./assert.js";
 import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -42,16 +43,6 @@ import { Base_ReadSources } from "../tools/base/sources.js";
 
 const BASE_DIR = fileURLToPath(new URL("../base", import.meta.url));
 const ev_ext_integer = 8;
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(
-      `${message}: expected ${JSON.stringify(expected)}, got ${
-        JSON.stringify(actual)
-      }`,
-    );
-  }
-}
 
 const sources = Base_ReadSources(BASE_DIR);
 const dir = Deno.makeTempDirSync({ prefix: "icaro-custom-stats-" });

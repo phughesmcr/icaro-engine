@@ -9,6 +9,7 @@
 // (solid trigger, setmodel, touch), whose touch function counts. The pak is
 // built in memory and mounted, so no data folder is needed.
 
+import { assert, assertEqual } from "./assert.js";
 import { fileURLToPath } from "node:url";
 import {
   COM_AddPack,
@@ -94,20 +95,6 @@ import { Base_ReadSources } from "../tools/base/sources.js";
 import { MAPTEX_FLOOR, MAPTEX_WALL } from "../tools/base/maptex.js";
 
 const BASE_DIR = fileURLToPath(new URL("../base", import.meta.url));
-
-function assert(cond, message) {
-  if (cond !== true) throw new Error(message);
-}
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(
-      `${message}: expected ${JSON.stringify(expected)}, got ${
-        JSON.stringify(actual)
-      }`,
-    );
-  }
-}
 
 /** Not progdefs.ts's PROGHEADER_CRC, as the stub game's */
 const CRC = 0x5eb0;

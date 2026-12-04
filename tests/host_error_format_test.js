@@ -1,3 +1,4 @@
+import { assertEqual } from "./assert.js";
 import { msg_state } from "../src/core/msg_state.ts";
 // Host_Error, Host_EndGame and Sys_Error take printf-style arguments, as in
 // C. A lone message is left as it is, whatever % it holds.
@@ -17,12 +18,6 @@ const common = await import("../src/core/common.ts");
 const { SND_LARGEENTITY, svc_signonnum, svc_sound } = await import(
   "../src/games/quake/protocol.ts"
 );
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 /** Runs fn, which must throw: what it threw and what it logged */
 function capture(fn) {

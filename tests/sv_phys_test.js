@@ -1,3 +1,4 @@
+import { assertNear } from "./assert.js";
 import { edict_t } from "../src/core/progs.ts";
 import {
   SV_AddGravity,
@@ -5,14 +6,6 @@ import {
   SV_Phys_TestHooks,
 } from "../src/core/server/sv_phys.ts";
 import { host_timing } from "../src/core/host_state.ts";
-
-function assertNear(actual, expected, epsilon, message) {
-  if (
-    Number.isFinite(actual) !== true || Math.abs(actual - expected) > epsilon
-  ) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 Deno.test("SV_AddGravity reads a custom gravity field", () => {
   const gravityFieldOffset = 105;

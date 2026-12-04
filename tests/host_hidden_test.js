@@ -3,6 +3,7 @@
 // animation loop stalls), the wake lock it holds while hosting, the flush on
 // hide and the fallback to the page's timer.
 
+import { assertEqual } from "./assert.js";
 import {
   HOSTHIDDEN_BACK_MESSAGE,
   HostHidden_ChooseDriver,
@@ -33,12 +34,6 @@ import {
   WakeLock_IsHeldFor,
   WakeLock_SetPlatform,
 } from "../src/platform/browser/wake_lock.ts";
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 Deno.test("HostHidden_ChooseDriver: only a host needs a ticker", () => {
   assertEqual(HostHidden_ChooseDriver(false, true), "raf", "not hosting");

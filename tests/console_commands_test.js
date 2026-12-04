@@ -3,6 +3,7 @@
 // Ironwail's host.c Host_WriteConfig_f. They run on a whole headless host, so
 // registration and the trust flags are the real ones.
 
+import { assert, assertJson } from "./assert.js";
 import {
   headless_frame,
   headless_init,
@@ -26,16 +27,6 @@ import { qcvm } from "../src/core/progs_state.ts";
 import { host_state } from "../src/core/host_state.ts";
 import { K_F11, keybindings } from "../src/core/keys.ts";
 import { COM_AddGameDirectory } from "../src/core/pak.ts";
-
-function assert(cond, message) {
-  if (cond !== true) throw new Error(message);
-}
-
-function assertEqual(actual, expected, message) {
-  const a = JSON.stringify(actual);
-  const e = JSON.stringify(expected);
-  if (a !== e) throw new Error(message + ": got " + a + ", expected " + e);
-}
 
 // Host_Init runs once per process; the tests share this host and run in order
 await headless_init();
@@ -88,17 +79,17 @@ const origin = () => Array.from(player().origin);
 
 Deno.test("setpos moves the player in noclip (QS Host_SetPos_f)", () => {
   const v = player();
-  assertEqual(v.movetype, MOVETYPE_WALK, "walking at the start");
+  assertJson(v.movetype, MOVETYPE_WALK, "walking at the start");
 
   const out = run("setpos 10 20 300", 4);
   assert(out.includes("noclip ON\n"), "noclip message: " + out);
-  assertEqual(v.movetype, MOVETYPE_NOCLIP, "movetype");
-  assertEqual(origin(), [10, 20, 300], "origin");
-  assertEqual(Array.from(v.velocity), [0, 0, 0], "velocity");
+  assertJson(v.movetype, MOVETYPE_NOCLIP, "movetype");
+  assertJson(origin(), [10, 20, 300], "origin");
+  assertJson(Array.from(v.velocity), [0, 0, 0], "velocity");
 
   run("setpos -16 8.5 280 10 90 0", 4);
-  assertEqual(origin(), [-16, 8.5, 280], "origin with angles");
-  assertEqual(Math.round(cl.viewangles[1]), 90, "fixangle turns the view");
+  assertJson(origin(), [-16, 8.5, 280], "origin with angles");
+  assertJson(Math.round(cl.viewangles[1]), 90, "fixangle turns the view");
 
   const usage = run("setpos 1 2", 4);
   assert(
@@ -109,7 +100,7 @@ Deno.test("setpos moves the player in noclip (QS Host_SetPos_f)", () => {
     ),
     "usage: " + usage,
   );
-  assertEqual(origin(), [-16, 8.5, 280], "usage moves nothing");
+  assertJson(origin(), [-16, 8.5, 280], "usage moves nothing");
 });
 
 Deno.test("setpos follows the cheat commands' deathmatch rule", () => {
@@ -125,10 +116,10 @@ Deno.test("setpos follows the cheat commands' deathmatch rule", () => {
     host_state.sv_player = svs.clients[0].edict;
     const command = () => Cmd_ExecuteString("setpos 1 2 300", src_client);
     output(command);
-    assertEqual(origin(), before, "refused in deathmatch");
+    assertJson(origin(), before, "refused in deathmatch");
     qcvm.pr_global_struct.deathmatch = 0;
     output(command);
-    assertEqual(origin(), [1, 2, 300], "allowed outside it");
+    assertJson(origin(), [1, 2, 300], "allowed outside it");
   } finally {
     qcvm.pr_global_struct.deathmatch = old;
     host_state.host_client = oldClient;
@@ -140,8 +131,8 @@ Deno.test("viewpos prints the player's position and angles (QS CL_Viewpos_f)", (
   run("setpos 40 -24 320 5 45 0", 8);
   const o = cl_entities[cl.viewentity].origin;
   const a = cl.viewangles;
-  assertEqual([o[0] | 0, o[1] | 0, o[2] | 0], [40, -24, 320], "client origin");
-  assertEqual(
+  assertJson([o[0] | 0, o[1] | 0, o[2] | 0], [40, -24, 320], "client origin");
+  assertJson(
     run("viewpos"),
     `Viewpos: (40 -24 320) ${a[0] | 0} ${a[1] | 0} ${a[2] | 0}\n`,
     "output",
@@ -152,10 +143,10 @@ Deno.test("bindlist lists every binding and counts them (QS Key_Bindlist_f)", ()
   const saved = keybindings.slice();
   try {
     run("unbindall");
-    assertEqual(run("bindlist"), "0 bindings\n", "none");
+    assertJson(run("bindlist"), "0 bindings\n", "none");
     run('bind F11 "echo hi"');
     run("bind a +left");
-    assertEqual(
+    assertJson(
       run("bindlist"),
       '   a "+left"\n   F11 "echo hi"\n2 bindings\n',
       "two",
@@ -170,13 +161,13 @@ Deno.test("condump keeps the console text as condump.txt (QS Con_Dump_f)", () =>
   try {
     run("clear");
     run("echo condump marker");
-    assertEqual(
+    assertJson(
       run("condump"),
       "Dumped console text to condump.txt.\n",
       "output",
     );
     // leading blank lines skipped, trailing spaces (echo's) trimmed
-    assertEqual(localStorage.getItem(key), "condump marker\n", "text");
+    assertJson(localStorage.getItem(key), "condump marker\n", "text");
   } finally {
     localStorage.removeItem(key);
   }
@@ -187,47 +178,47 @@ Deno.test("writeconfig saves the config, and exec runs what it wrote", () => {
   const binding = keybindings[K_F11];
   try {
     run('bind F11 "echo first"');
-    assertEqual(run("writeconfig"), "Wrote config.cfg.\n", "default name");
+    assertJson(run("writeconfig"), "Wrote config.cfg.\n", "default name");
     assert(
       localStorage.getItem(CONFIG_KEY).includes('bind "F11" "echo first"\n'),
       "saved config",
     );
 
     // Ironwail adds .cfg
-    assertEqual(run("writeconfig MyKeys"), "Wrote MyKeys.cfg.\n", "named");
+    assertJson(run("writeconfig MyKeys"), "Wrote MyKeys.cfg.\n", "named");
     const text = localStorage.getItem(FILE_PREFIX + "mykeys.cfg");
     assert(text.includes('bind "F11" "echo first"\n'), "named file");
     assert(text.includes('sensitivity "'), "archived cvars");
 
     run('bind F11 "echo second"');
     run("exec mykeys.cfg");
-    assertEqual(keybindings[K_F11], "echo first", "exec of the named file");
+    assertJson(keybindings[K_F11], "echo first", "exec of the named file");
 
     run('bind F11 "echo second"');
     run("exec config.cfg");
-    assertEqual(keybindings[K_F11], "echo first", "exec of the config");
+    assertJson(keybindings[K_F11], "echo first", "exec of the config");
 
     // names match in any case
     run('bind F11 "echo upper"');
     run("writeconfig CONFIG");
     run('bind F11 "echo second"');
     run("exec CONFIG.cfg");
-    assertEqual(keybindings[K_F11], "echo upper", "exec of CONFIG.cfg");
+    assertJson(keybindings[K_F11], "echo upper", "exec of CONFIG.cfg");
 
     // a written file runs in place of the game's own (LibreQuake ships this)
     run('bind F11 "echo mine"');
     run("writeconfig default_fte");
     run('bind F11 "echo second"');
     run("exec default_fte.cfg");
-    assertEqual(keybindings[K_F11], "echo mine", "over the game's file");
+    assertJson(keybindings[K_F11], "echo mine", "over the game's file");
 
     // the game's default.cfg is never replaced
-    assertEqual(
+    assertJson(
       run("writeconfig default"),
       "Couldn't write default.cfg.\n",
       "default.cfg refused",
     );
-    assertEqual(
+    assertJson(
       localStorage.getItem(FILE_PREFIX + "default.cfg"),
       null,
       "nothing stored",
@@ -247,7 +238,7 @@ Deno.test("a remote stuffcmd can't write a file or move the player", () => {
   try {
     const before = storageSnapshot();
     for (const line of lines) stuffRemote(line);
-    assertEqual(storageSnapshot(), before, "nothing written");
+    assertJson(storageSnapshot(), before, "nothing written");
 
     // the control: the player's own console writes with the same lines
     for (const line of lines) {
@@ -259,7 +250,7 @@ Deno.test("a remote stuffcmd can't write a file or move the player", () => {
 
     const at = origin();
     output(() => stuffRemote("setpos 0 0 300"), 4);
-    assertEqual(origin(), at, "remote setpos refused");
+    assertJson(origin(), at, "remote setpos refused");
   } finally {
     for (const name of ["evil.cfg", "condump.txt"]) {
       localStorage.removeItem(FILE_PREFIX + name);
@@ -307,12 +298,12 @@ Deno.test("writeconfig in a game directory writes that directory's files", async
     for (const key of keys) localStorage.removeItem(key);
     run("writeconfig");
     run("writeconfig MyKeys");
-    assertEqual(
+    assertJson(
       keys.map((key) => localStorage.getItem(key) !== null),
       [false, true, false, true],
       "written keys",
     );
-    assertEqual(
+    assertJson(
       run("writeconfig default"),
       "Couldn't write default.cfg.\n",
       "default.cfg still refused",

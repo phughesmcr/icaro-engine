@@ -1,3 +1,4 @@
+import { assertEqual } from "./assert.js";
 import {
   Con_SetPrintFunctions,
   sizebuf_t,
@@ -23,12 +24,6 @@ import {
 import { server_context } from "../src/core/server_context.ts";
 import { host_state } from "../src/core/host_state.ts";
 import { qcvm } from "../src/core/progs_state.ts";
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 Deno.test("SV_StartSound encodes the source edict index", () => {
   const oldProgsSV = server_context.sv;

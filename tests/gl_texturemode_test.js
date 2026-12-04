@@ -1,5 +1,6 @@
 // gl_draw.c Draw_TextureMode_f: the gl_texturemode console command.
 
+import { assertEqual } from "./assert.js";
 import { TD_MountBase } from "./test_data.js";
 import { gl_texfilter } from "../src/core/gl_texfilter_state.ts";
 import { com_args_state } from "../src/core/com_args_state.ts";
@@ -17,12 +18,6 @@ TR_BindClient();
 gl_draw.Draw_SetExternals({
   textureModeChanged: glquake.GL_UpdateTextureFiltering,
 });
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 function makeTexture(mipmap) {
   return {

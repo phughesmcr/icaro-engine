@@ -3,6 +3,7 @@
 // mounts it. The search path is module state with no reset, so the tests of
 // this file share one and run in order.
 
+import { assertEqual } from "./assert.js";
 import { fileURLToPath } from "node:url";
 import { com_args_state } from "../src/core/com_args_state.ts";
 import { COM_Init } from "../src/core/common.ts";
@@ -29,16 +30,6 @@ import { Base_ReadSources } from "../tools/base/sources.js";
 
 const BASE_DIR = fileURLToPath(new URL("../base", import.meta.url));
 const URL_ = "https://icaro.test/" + COM_ENGINE_PAK_URL;
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(
-      `${message}: expected ${JSON.stringify(expected)}, got ${
-        JSON.stringify(actual)
-      }`,
-    );
-  }
-}
 
 const sources = Base_ReadSources(BASE_DIR);
 const built = EnginePak_Build(sources);

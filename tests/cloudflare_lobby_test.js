@@ -2,6 +2,7 @@
 // lobby_core.js) with a fake ctx: one-request sockets, hosts and joiners
 // that stay, waking from hibernation, the alarm, and TURN credentials.
 
+import { assertEqual } from "./assert.js";
 import {
   ALARM_INTERVAL_MS,
   LobbyCore,
@@ -28,16 +29,6 @@ import {
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(
-      `${message}: expected ${JSON.stringify(expected)}, got ${
-        JSON.stringify(actual)
-      }`,
-    );
-  }
-}
 
 // A hibernatable WebSocket's server end
 class FakeHibernatableSocket {

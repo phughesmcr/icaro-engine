@@ -1,5 +1,6 @@
 // VID_GetPixelRatio: the touch-device DPR cap and the web-only ?dpr= override.
 
+import { assertEqual } from "./assert.js";
 await import("../src/render/gl_rsurf.ts"); // load the renderer graph first (import cycle)
 const {
   VID_ParsePixelRatio,
@@ -7,12 +8,6 @@ const {
   VID_GetPixelRatio,
   VID_ResetPixelRatio,
 } = await import("../src/platform/browser/vid.ts");
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 Deno.test("VID_ParsePixelRatio reads ?dpr=", () => {
   assertEqual(VID_ParsePixelRatio(""), null, "none");

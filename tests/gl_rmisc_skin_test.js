@@ -1,4 +1,5 @@
 // Bootstrap the renderer's existing circular module graph in its safe order.
+import { assertEqual } from "./assert.js";
 await import("../src/render/gl_rsurf.ts");
 
 const gl_rmisc = await import("../src/render/gl_rmisc.ts");
@@ -6,12 +7,6 @@ const { mod_alias, mod_sprite } = await import("../src/render/gl_rmain.ts");
 const { cl, cl_entities } = await import("../src/core/client/client.ts");
 const { TR_BindClient } = await import("./render_bind.js");
 TR_BindClient();
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 Deno.test("player skin translation accepts numeric alias model types", () => {
   const oldScores = cl.scores;

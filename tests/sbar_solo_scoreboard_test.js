@@ -2,6 +2,7 @@
 // kills and secrets either side, the skill between them, and the level title
 // centred above, scrolling when it is wider than the bar.
 
+import { assertEqual } from "./assert.js";
 import { host_timing } from "../src/core/host_state.ts";
 await import("../src/render/gl_rsurf.ts");
 globalThis.window = { devicePixelRatio: 1 }; // gl_draw.ts sizes the virtual screen from it
@@ -60,16 +61,6 @@ function row(y) {
   }
 
   return { x: chars[0].x - XOFS, text };
-}
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(
-      `${message}: expected ${JSON.stringify(expected)}, got ${
-        JSON.stringify(actual)
-      }`,
-    );
-  }
 }
 
 stateTest("Sbar_SoloScoreboard draws the Ironwail layout", () => {

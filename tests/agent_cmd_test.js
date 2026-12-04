@@ -2,6 +2,7 @@
 // console output of its own command, in lockstep (through server/agent_mcp.ts)
 // and in realtime, where the host's own frames run the game.
 
+import { assert } from "./assert.js";
 import { mcp_session } from "./agent_mcp_client.js";
 import {
   Agent_Attach,
@@ -12,12 +13,6 @@ import { headless_frame } from "../server/headless_host.js";
 import "../src/core/host.ts";
 import { GD_MAPS } from "../server/game_data.js";
 import { host_timing } from "../src/core/host_state.ts";
-
-function assert(cond, message) {
-  if (cond !== true) {
-    throw new Error(message);
-  }
-}
 
 // One host per process, kept across tests (see agent_mcp_test.js)
 const ENGINE_TEST = { sanitizeResources: false, sanitizeOps: false };

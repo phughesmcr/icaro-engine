@@ -3,18 +3,13 @@
 // as cl.time advances; an animated skin still cycles.
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
+import { assertEqual } from "./assert.js";
 await import("../src/render/gl_rsurf.ts");
 
 const gl_mesh = await import("../src/render/gl_mesh.ts");
 const { cl, entity_t } = await import("../src/core/client/client.ts");
 const { TR_BindClient } = await import("./render_bind.js");
 TR_BindClient();
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 function materialsOverTime(skinGroup, hasLighting) {
   const paliashdr = { gl_texturenum: [skinGroup] };

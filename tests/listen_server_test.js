@@ -1,3 +1,4 @@
+import { assertEqual } from "./assert.js";
 import { com_args_state } from "../src/core/com_args_state.ts";
 // Listen-server rules: -listen in Host_FindMaxClients (WinQuake/host.c), and
 // a host tab going away telling its players (Host_PageHide, a web addition).
@@ -10,12 +11,6 @@ const net = await import("../src/core/net.ts");
 const { net_state } = await import("../src/core/net_state.ts");
 const { svs, sv, client_t } = await import("../src/core/server/server.ts");
 const { svc_disconnect } = await import("../src/games/quake/protocol.ts");
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 function quiet(fn) {
   const original = console.log;

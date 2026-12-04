@@ -9,6 +9,7 @@
 // StartFrame that counts frames. A second test walks this file's import
 // graph and fails if it reaches src/games/.
 
+import { assert } from "./assert.js";
 import { parse } from "@babel/parser";
 import { analyse } from "../tools/layer_graph.js";
 import { COM_AddPack, COM_EnsureFile } from "../src/core/pak.ts";
@@ -69,12 +70,6 @@ import { qcvm } from "../src/core/progs_state.ts";
 import { host_timing } from "../src/core/host_state.ts";
 import { GD_BASE_MAPS } from "../server/game_data.js";
 import { TD_MountBase } from "./test_data.js";
-
-function assert(cond, message) {
-  if (cond !== true) {
-    throw new Error(message);
-  }
-}
 
 const ROOT = decodeURIComponent(new URL("../", import.meta.url).pathname);
 const SELF = "tests/stub_game_test.js";

@@ -6,6 +6,7 @@
 // sv_main.c SV_ExtractFromUserinfo), and their color changes like their names.
 // A guest's status shows no one else's address.
 
+import { assertEqual } from "./assert.js";
 import { TD_MountBase } from "./test_data.js";
 import { host_state } from "../src/core/host_state.ts";
 import { qcvm } from "../src/core/progs_state.ts";
@@ -32,16 +33,6 @@ const { net_state } = await import("../src/core/net_state.ts");
 const net_main = await import("../src/core/net_main.ts");
 const net_loop = await import("../src/core/net_loop.ts");
 const consolejs = await import("../src/core/console.ts");
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(
-      `${message}: expected ${JSON.stringify(expected)}, got ${
-        JSON.stringify(actual)
-      }`,
-    );
-  }
-}
 
 const printed = [];
 common.Con_SetPrintFunctions(

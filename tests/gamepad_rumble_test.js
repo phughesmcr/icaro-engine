@@ -1,3 +1,4 @@
+import { assert } from "./assert.js";
 import { key_state } from "../src/core/key_state.ts"; // Tests for gamepad rumble (Ironwail in_sdl.c IN_Commands and snd_mix.c
 // S_UpdateLevels): the level meter, and when the pad is told to vibrate.
 
@@ -9,10 +10,6 @@ const cvar = await import("../src/core/cvar.ts");
 const keys = await import("../src/core/keys.ts");
 const input = await import("../src/platform/browser/in_web.ts");
 const snd = await import("../src/core/snd_dma.ts");
-
-function assert(condition, message) {
-  if (!condition) throw new Error(message);
-}
 
 // A fake context whose analyser always reads a signal of `amplitude`
 class FakeContext {

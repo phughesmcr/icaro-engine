@@ -2,6 +2,7 @@
 // M_Menu_Maps_f, M_Menu_Mods_f and their list box)
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
+import { assertEqual } from "./assert.js";
 await import("../src/render/gl_rsurf.ts");
 
 const cmd = await import("../src/core/cmd.ts");
@@ -18,12 +19,6 @@ import { com_args_state } from "../src/core/com_args_state.ts";
 import { host_timing } from "../src/core/host_state.ts";
 import { INPUT_RegisterDriver } from "../src/platform/input_port.ts";
 import { TC_BindClient, TC_RestoreState, TC_SetState } from "./client_bind.js";
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 // The characters of the last frame, by row
 const screen = new Map();

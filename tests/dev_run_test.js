@@ -3,6 +3,7 @@
 // base and on LibreQuake, each in a child process, and the import graph that
 // keeps the dev tools out of the game and the servers.
 
+import { assert, assertJson } from "./assert.js";
 import { fileURLToPath } from "node:url";
 import { dev_run, dev_script_path } from "../tools/dev/run.ts";
 import { dev_open } from "../tools/dev/session.ts";
@@ -10,16 +11,6 @@ import { analyse } from "../tools/layer_graph.js";
 import { GD_BASE_MAPS, GD_MAPS } from "../server/game_data.js";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
-
-function assert(cond, message) {
-  if (cond !== true) throw new Error(message);
-}
-
-function assertEqual(actual, expected, message) {
-  const a = JSON.stringify(actual);
-  const b = JSON.stringify(expected);
-  if (a !== b) throw new Error(`${message}: expected ${b}, got ${a}`);
-}
 
 async function assertRejects(promise, pattern, message) {
   try {
@@ -70,10 +61,10 @@ Deno.test("dev-run: a script loads a map and reads state", async () => {
   }`;
   const result = await withScript(script, (dir) => dev_run("script.js", dir));
 
-  assertEqual(result.state.active, true, "a server runs");
-  assertEqual(result.state.map, GD_BASE_MAPS.hub, "on the map asked for");
-  assertEqual(result.state.signon, 4, "the client signed on");
-  assertEqual(result.echoed, "from the script", "cmd's printed lines");
+  assertJson(result.state.active, true, "a server runs");
+  assertJson(result.state.map, GD_BASE_MAPS.hub, "on the map asked for");
+  assertJson(result.state.signon, 4, "the client signed on");
+  assertJson(result.echoed, "from the script", "cmd's printed lines");
   assert(
     result.observation.startsWith(GD_BASE_MAPS.hub + " t="),
     "step's observation: " + result.observation,
@@ -86,7 +77,7 @@ Deno.test("dev-run: a script loads a map and reads state", async () => {
     ),
     "the log since the mark holds the line",
   );
-  assertEqual(result.refusal, null, "a local game may be written");
+  assertJson(result.refusal, null, "a local game may be written");
 });
 
 Deno.test("dev-run: two sessions with different content at once", async () => {
@@ -97,7 +88,7 @@ Deno.test("dev-run: two sessions with different content at once", async () => {
   const sessions = opened.filter((o) => o.status === "fulfilled")
     .map((o) => o.value);
   try {
-    assertEqual(
+    assertJson(
       opened.map((o) => o.status),
       ["fulfilled", "fulfilled"],
       "both opened: " + opened.map((o) => o.reason?.message).join(" "),
@@ -111,15 +102,15 @@ Deno.test("dev-run: two sessions with different content at once", async () => {
       base.eval(eval_read_state),
       libre.eval(eval_read_state),
     ]);
-    assertEqual(a.map, GD_BASE_MAPS.hub, "the base's map");
-    assertEqual(b.map, GD_MAPS.level, "LibreQuake's map");
+    assertJson(a.map, GD_BASE_MAPS.hub, "the base's map");
+    assertJson(b.map, GD_MAPS.level, "LibreQuake's map");
 
     await assertRejects(
       base.map(GD_MAPS.level),
       /no map/,
       "the base has no LibreQuake map",
     );
-    assertEqual(
+    assertJson(
       (await base.eval(eval_read_state)).map,
       GD_BASE_MAPS.hub,
       "and the running game is left alone",
@@ -224,15 +215,15 @@ Deno.test("dev session: what open, load, dev and eval refuse", async () => {
       "a closure",
     );
     await assertRejects(s.step(1.5), /whole number/, "half a tic");
-    assertEqual(await s.eval((_load, n) => n * 2, 21), 42, "arg and result");
-    assertEqual(
+    assertJson(await s.eval((_load, n) => n * 2, 21), 42, "arg and result");
+    assertJson(
       await s.eval((_load, o = {}) => o.x ?? "default"),
       "default",
       "no arg",
     );
 
     // the child, where eval runs, has no network, subprocesses or wider writes
-    assertEqual(
+    assertJson(
       await s.eval(() =>
         ["net", "run", "ffi", "write"].filter((name) =>
           Deno.permissions.querySync({ name }).state === "granted"
@@ -298,7 +289,7 @@ Deno.test("dev guard: a write needs a local game with no guest", async () => {
       /eval refused: client 1 is not the loopback one/,
       "with a guest",
     );
-    assertEqual(
+    assertJson(
       await s.dev("guard", "Dev_WriteRefusal"),
       "client 1 is not the loopback one",
       "the reason",
@@ -328,7 +319,7 @@ Deno.test("dev session: a request that hangs ends the session", async () => {
 Deno.test("deno task dev-run runs a script with its own permissions", async () => {
   const task = JSON.parse(await Deno.readTextFile(ROOT + "deno.json"))
     .tasks["dev-run"].split(" ");
-  assertEqual(task.slice(0, 2), ["deno", "run"], "the task");
+  assertJson(task.slice(0, 2), ["deno", "run"], "the task");
   assert(
     task.some((a) => a.startsWith("--allow-net")) === false,
     "the runner has no network",
@@ -346,7 +337,7 @@ Deno.test("deno task dev-run runs a script with its own permissions", async () =
     }).output();
     const decoder = new TextDecoder();
     assert(output.success, decoder.decode(output.stderr));
-    assertEqual(decoder.decode(output.stdout), "done\n", "its output");
+    assertJson(decoder.decode(output.stdout), "done\n", "its output");
   });
 });
 
@@ -392,7 +383,7 @@ Deno.test("dev tools: the game and the servers don't import src/app/dev/", () =>
   ) {
     assert(reached.has(file), "the walk misses " + file);
   }
-  assertEqual(leaks, [], "src/app/dev/ is reachable");
+  assertJson(leaks, [], "src/app/dev/ is reachable");
 });
 
 Deno.test("dev tools: the import-graph check sees a leak", async () => {
@@ -413,7 +404,7 @@ Deno.test("dev tools: the import-graph check sees a leak", async () => {
     await write("server/game_server.js", 'import "../src/app/b.js";\n');
     await write("server/other.js", "const m = `../src/app/dev/${1}.ts`;\n");
 
-    assertEqual(devLeaks(dir).leaks, [
+    assertJson(devLeaks(dir).leaks, [
       "names it: server/other.js",
       "names it: src/app/a.js",
       "names it: src/app/b.js",

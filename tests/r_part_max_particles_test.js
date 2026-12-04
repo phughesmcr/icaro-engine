@@ -1,3 +1,4 @@
+import { assertEqual } from "./assert.js";
 import { r_state } from "../src/render/r_state.ts";
 import { com_args_state } from "../src/core/com_args_state.ts";
 // Bootstrap the renderer's existing circular module graph in its safe order.
@@ -18,12 +19,6 @@ const {
   R_DrawParticles,
   R_MarkParticleUpload,
 } = r_part;
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 Deno.test("the particle pool holds Ironwail's 16384 particles", () => {
   const oldTime = cl.time;

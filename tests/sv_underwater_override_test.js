@@ -2,6 +2,7 @@
 // player whose waterlevel PlayerPostThink raises to 3, and
 // SV_WriteUnderwaterOverride stuffs "//v_water <n>" once per change.
 
+import { assertEqual } from "./assert.js";
 import { OP_CALL0, OP_DONE } from "../src/core/pr_comp.ts";
 import { PR_AllocEdicts } from "../src/core/pr_edict.ts";
 import { PR_SetStatements } from "../src/core/progs.ts";
@@ -15,16 +16,6 @@ import {
 } from "../src/core/server/sv_main.ts";
 import { svc_stufftext } from "../src/games/quake/protocol.ts";
 import { SV_TestState } from "./sv_test_state.js";
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(
-      `${message}: expected ${JSON.stringify(expected)}, got ${
-        JSON.stringify(actual)
-      }`,
-    );
-  }
-}
 
 const G_PRETHINK = 30; // global holding builtin #1's function number
 const G_POSTTHINK = 31; // and builtin #2's

@@ -1,4 +1,5 @@
 // Which SURF_DRAWSKY surfaces gl_rsurf.ts draws.
+import { assert } from "./assert.js";
 import { r_state } from "../src/render/r_state.ts";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
@@ -15,10 +16,6 @@ const { ENTSCALE_DEFAULT, ENTSCALE_ENCODE } = await import(
 );
 const { TR_BindClient } = await import("./render_bind.js");
 TR_BindClient();
-
-function assert(condition, message) {
-  if (condition !== true) throw new Error(message);
-}
 
 /** A sky face on the plane z = 0, as Mod_SubdivideSurface leaves it. */
 function makeSkySurface(texture) {

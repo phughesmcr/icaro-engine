@@ -1,16 +1,11 @@
 // Bootstrap the renderer's existing circular module graph in its safe order.
+import { assertEqual } from "./assert.js";
 await import("../src/render/gl_rsurf.ts");
 
 const clientTransport = await import(
   "../src/platform/browser/net_webtransport.ts"
 );
 const { qsocket_t, net_message } = await import("../src/core/net.ts");
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 function sequencedPacket(sequence, acknowledged, payload) {
   const packet = new Uint8Array(9 + payload.length);

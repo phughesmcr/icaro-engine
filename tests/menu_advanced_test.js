@@ -1,6 +1,7 @@
 // Options > Advanced (web-only): the cvar table's stepping and clamping, and
 // the pages driven by keys and taps.
 
+import { assertEqual } from "./assert.js";
 import { menu_state } from "../src/games/quake/menu_state.ts";
 import { TC_RestoreState, TC_SetState } from "./client_bind.js";
 import {
@@ -15,12 +16,6 @@ import {
   M_CvarItem_Step,
   M_CvarWhen_Applies,
 } from "../src/games/quake/menu_cvars.ts";
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 const bob = {
   label: "View bob",

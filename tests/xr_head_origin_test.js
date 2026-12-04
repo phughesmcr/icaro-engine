@@ -1,3 +1,4 @@
+import { assert } from "./assert.js";
 import { r_state } from "../src/render/r_state.ts";
 // XR-3: while an XR session is presenting, R_BeginView (C's R_SetupFrame
 // view-leaf half) takes r_origin, the view leaf and the contents colour from
@@ -14,10 +15,6 @@ const { TR_BindClient } = await import("./render_bind.js");
 TR_BindClient();
 
 const S = webxr.XR_SCALE;
-
-function assert(cond, message) {
-  if (cond !== true) throw new Error(message);
-}
 
 class FakeGroup {
   constructor() {

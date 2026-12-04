@@ -1,3 +1,4 @@
+import { assertEqual } from "./assert.js";
 import { key_state } from "../src/core/key_state.ts";
 import { con_state } from "../src/core/con_state.ts"; // Ctrl+Home and PgUp limit the console backscroll by the console's height
 // on its own canvas (scr_conscale), not the automatic UI scale's screen.
@@ -10,12 +11,6 @@ const keys = await import("../src/core/keys.ts");
 const con = await import("../src/core/console.ts");
 const scr = await import("../src/core/client/gl_screen.ts");
 const draw = await import("../src/core/gl_draw.ts");
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 cmd.Cbuf_Init();
 cmd.Cmd_Init();

@@ -2,18 +2,13 @@
 // batches built on them (R_MergeWorldBatchGroups, step 6.6b).
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
+import { assertEqual } from "./assert.js";
 const gl_rsurf = await import("../src/render/gl_rsurf.ts");
 await import("../src/render/gl_rmain.ts");
 const arrays = await import("../src/render/gl_world_arrays.ts");
 const THREE = await import("three");
 const { TR_BindClient } = await import("./render_bind.js");
 TR_BindClient();
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 function makeGlTexture(w, h, fill) {
   const t = new THREE.DataTexture(

@@ -2,6 +2,7 @@
 // than com_lazypaksize, then reads entries from disk (Deno) or with HTTP
 // Range requests (browser).
 
+import { assertEqual } from "./assert.js";
 import {
   COM_AddGameDirectory,
   COM_AddPakSequence,
@@ -12,16 +13,6 @@ import {
   COM_SetLazyPakSize,
 } from "../src/core/pak.ts";
 import { com_args_state } from "../src/core/com_args_state.ts";
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(
-      `${message}: expected ${JSON.stringify(expected)}, got ${
-        JSON.stringify(actual)
-      }`,
-    );
-  }
-}
 
 const MAP_SIZE = 40000; // over the 32k that keeps b_*.bsp item models eager
 

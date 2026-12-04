@@ -4,6 +4,7 @@
 // synthetic: commercial data must never be committed.
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
+import { assertEqual } from "./assert.js";
 await import("../src/render/gl_rsurf.ts");
 
 const gl_rmain = await import("../src/render/gl_rmain.ts");
@@ -15,12 +16,6 @@ const { r_avertexnormal_dots } = await import("../src/render/anorm_dots.ts");
 const { VectorSubtract, Length } = await import("../src/core/mathlib.ts");
 const { TR_BindClient } = await import("./render_bind.js");
 TR_BindClient();
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 function assertClose(actual, expected, message) {
   if (Math.abs(actual - expected) > 1e-9) {

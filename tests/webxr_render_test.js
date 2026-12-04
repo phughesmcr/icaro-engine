@@ -3,6 +3,7 @@
 // v_blend in the headset.
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
+import { assert } from "./assert.js";
 await import("../src/render/gl_rsurf.ts");
 
 const gl_rmain = await import("../src/render/gl_rmain.ts");
@@ -14,10 +15,6 @@ const { TR_BindClient, cl_frame } = await import("./render_bind.js");
 TR_BindClient();
 
 const S = webxr.XR_SCALE;
-
-function assert(cond, message) {
-  if (cond !== true) throw new Error(message);
-}
 
 function newPlanes() {
   return [0, 1, 2, 3].map(() => new gl_rmain.mplane_t());

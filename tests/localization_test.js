@@ -3,6 +3,7 @@
 // resolve "$key" strings (with "{}"/"{N}" placeholders) on the server. The
 // fixture is hand-written, not the commercial file.
 
+import { assertEqual } from "./assert.js";
 import * as common from "../src/core/common.ts";
 import { Cvar_Set, Cvar_VariableString } from "../src/core/cvar.ts";
 import { COM_AddPack } from "../src/core/pak.ts";
@@ -29,16 +30,6 @@ common.Con_SetPrintFunctions(
   (fmt, ...args) => printed.push(format(fmt, args)),
   (fmt, ...args) => dprinted.push(format(fmt, args)),
 );
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(
-      `${message}: expected ${JSON.stringify(expected)}, got ${
-        JSON.stringify(actual)
-      }`,
-    );
-  }
-}
 
 // UTF-8 with a BOM and CRLF line ends, as the rerelease files are
 const FIXTURE_LINES = [

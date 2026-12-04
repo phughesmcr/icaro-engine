@@ -1,3 +1,4 @@
+import { assertEqual } from "./assert.js";
 import { msg_state } from "../src/core/msg_state.ts";
 // svc_achievement (52), which the 2021 re-release QuakeC writes on every
 // secret: the client reads and ignores its string, as Ironwail does, instead
@@ -22,12 +23,6 @@ const { svc_achievement, svc_updatestat } = await import(
   "../src/games/quake/protocol.ts"
 );
 const { STAT_TOTALSECRETS } = await import("../src/games/quake/quakedef.ts");
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 Deno.test("svc_achievement is read and ignored, and the next message still parses", () => {
   const savedMessage = {

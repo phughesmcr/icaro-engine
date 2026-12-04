@@ -1,3 +1,4 @@
+import { assertEqual } from "./assert.js";
 import { r_state } from "../src/render/r_state.ts";
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../src/render/gl_rsurf.ts");
@@ -12,12 +13,6 @@ const { TR_BindClient, cl_frame } = await import("./render_bind.js");
 const { game_client_state } = await import("../src/core/game_client.ts");
 const { createQuakeClient } = await import("../src/games/quake/cl_game.ts");
 TR_BindClient();
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 Deno.test("viewmodel uses the registered chase camera cvar", () => {
   let registered = cvar.Cvar_FindVar("chase_active");

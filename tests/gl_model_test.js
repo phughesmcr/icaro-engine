@@ -1,3 +1,4 @@
+import { assertEqual } from "./assert.js";
 import { gl_texfilter } from "../src/core/gl_texfilter_state.ts";
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../src/render/gl_rsurf.ts");
@@ -8,12 +9,6 @@ const gl_rsurf = await import("../src/render/gl_rsurf.ts");
 const THREE = await import("three");
 const { TR_BindClient } = await import("./render_bind.js");
 TR_BindClient();
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 function makeTexture(name) {
   return {

@@ -2,6 +2,7 @@
 // autocvar_ globals of both VMs (pr_edict.ts). The progs are built by
 // synthetic_progs.js.
 
+import { assertEqual } from "./assert.js";
 import * as common from "../src/core/common.ts";
 import {
   ev_float,
@@ -59,16 +60,6 @@ const SELF = 28; // progdefs.h globalvars_t
 const TIME = 31;
 
 common.Con_SetPrintFunctions(() => {}, () => {});
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(
-      `${message}: expected ${JSON.stringify(expected)}, got ${
-        JSON.stringify(actual)
-      }`,
-    );
-  }
-}
 
 /** Loads a server progs for body, with four edicts, and puts back the rest */
 function withServerProgs(data, body) {

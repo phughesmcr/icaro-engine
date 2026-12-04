@@ -1,17 +1,10 @@
+import { assertNear } from "./assert.js";
 import { CONTENTS_EMPTY, CONTENTS_SOLID } from "../src/core/bspfile.ts";
 import {
   PM_HullPointContents,
   PM_PlayerMove,
   pmove,
 } from "../src/core/client/pmove.ts";
-
-function assertNear(actual, expected, epsilon, message) {
-  if (
-    Number.isFinite(actual) !== true || Math.abs(actual - expected) > epsilon
-  ) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 Deno.test("PM_PlayerMove keeps backed-up fraction aligned with endpos", () => {
   // The root divides on X. Each child then collides at a slightly different

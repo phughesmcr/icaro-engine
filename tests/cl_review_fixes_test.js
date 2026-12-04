@@ -5,6 +5,7 @@
 // has a real local server.
 
 // Bootstrap the client renderer graph in its established safe import order.
+import { assertEqual } from "./assert.js";
 await import("../src/render/gl_rsurf.ts");
 
 const {
@@ -45,12 +46,6 @@ const { MSG_WriteLong, MSG_WriteShort } = common;
 const { CONTENTS_SKY, CONTENTS_WATER, CONTENTS_EMPTY } = await import(
   "../src/core/bspfile.ts"
 );
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 function expectHostError(fn, prefix) {
   let thrown = null;

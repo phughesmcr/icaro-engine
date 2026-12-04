@@ -1,4 +1,5 @@
 // Bootstrap the renderer's existing circular module graph in its safe order.
+import { assertEqual } from "./assert.js";
 await import("../src/render/gl_rsurf.ts");
 
 const glquake = await import("../src/render/glquake.ts");
@@ -12,12 +13,6 @@ const { sv } = await import("../src/core/server/server.ts");
 const { r_origin } = await import("../src/core/render.ts");
 const { TR_BindClient, cl_frame } = await import("./render_bind.js");
 TR_BindClient();
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 function assertNear(actual, expected, message, epsilon = 1e-6) {
   if (

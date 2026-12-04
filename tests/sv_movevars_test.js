@@ -1,6 +1,7 @@
 // _movevars carries edgefriction and sv_maxvelocity as args 11 and 12, and
 // SV_CheckMovevars re-sends it when either changes.
 
+import { assert } from "./assert.js";
 import { sizebuf_t, SZ_Clear } from "../src/core/common.ts";
 import { svc_stufftext } from "../src/games/quake/protocol.ts";
 import { sv } from "../src/core/server/server.ts";
@@ -9,12 +10,6 @@ import {
   SV_CheckMovevars,
   SV_WriteMovevars,
 } from "../src/core/server/sv_main.ts";
-
-function assert(cond, message) {
-  if (!cond) {
-    throw new Error(message);
-  }
-}
 
 function stufftextOf(msg) {
   assert(

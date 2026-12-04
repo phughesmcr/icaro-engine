@@ -2,6 +2,7 @@
 // hold, and mounting them from a Blob (pak.ts COM_OpenBlobPak and
 // COM_SetUserPaks). Paks here are built in memory: never registered data.
 
+import { assertEqual } from "./assert.js";
 import {
   COM_AddPack,
   COM_AddPakSequence,
@@ -36,16 +37,6 @@ import {
   Storage_RegisterStoreOpener,
 } from "../src/platform/storage_port.ts";
 import { com_args_state } from "../src/core/com_args_state.ts";
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(
-      `${message}: expected ${JSON.stringify(expected)}, got ${
-        JSON.stringify(actual)
-      }`,
-    );
-  }
-}
 
 // A pack of entries [ name, string or Uint8Array ]: header, bodies, directory
 function makePak(entries) {

@@ -1,6 +1,7 @@
 // MP-1: packet entities and player info stop gracefully on a full datagram,
 // and the server's stored frame matches what the client rebuilds.
 
+import { assert } from "./assert.js";
 import { sizebuf_t } from "../src/core/common.ts";
 import {
   DATAGRAM_MTU,
@@ -61,12 +62,6 @@ import {
   Loop_SendUnreliableMessage,
 } from "../src/core/net_loop.ts"; // after sv_main.ts: TDZ
 import { server_context } from "../src/core/server_context.ts";
-
-function assert(cond, message) {
-  if (!cond) {
-    throw new Error(message);
-  }
-}
 
 function makeMsg(size) {
   const msg = new sizebuf_t();

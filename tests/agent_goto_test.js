@@ -3,6 +3,7 @@
 // lq_e1m1 (a secret door) and lq_e1m2 (grunts).
 // A seeded start makes each run the same game.
 
+import { assert } from "./assert.js";
 import { mcp_session } from "./agent_mcp_client.js";
 import {
   Agent_Entities,
@@ -13,12 +14,6 @@ import {
 } from "../src/games/quake/agent.ts";
 import { NAV_NODE_EXIT } from "../src/games/quake/nav.ts";
 import { GD_MAPS } from "../server/game_data.js";
-
-function assert(cond, message) {
-  if (cond !== true) {
-    throw new Error(message);
-  }
-}
 
 // One host per process, kept across tests (see agent_mcp_test.js)
 const ENGINE_TEST = { sanitizeResources: false, sanitizeOps: false };

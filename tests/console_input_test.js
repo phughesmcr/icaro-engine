@@ -1,3 +1,4 @@
+import { assertEqual } from "./assert.js";
 import { key_state } from "../src/core/key_state.ts";
 import { con_state } from "../src/core/con_state.ts"; // Tests for the QuakeSpasm/Ironwail console input: line editing, history,
 // clipboard paste and tab completion (keys.ts, console.ts).
@@ -23,16 +24,6 @@ const {
   K_CTRL,
   K_SHIFT,
 } = keys;
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(
-      `${message}: expected ${JSON.stringify(expected)}, got ${
-        JSON.stringify(actual)
-      }`,
-    );
-  }
-}
 
 cmd.Cbuf_Init();
 cmd.Cmd_Init();

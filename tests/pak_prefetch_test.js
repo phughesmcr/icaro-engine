@@ -5,6 +5,7 @@
 // already decoded a compressed body, and keeps the response's headers. When
 // the launcher prefetches is in tests/intro_test.js.
 
+import { assertJson } from "./assert.js";
 import { com_args_state } from "../src/core/com_args_state.ts";
 import {
   COM_AddEnginePak,
@@ -28,12 +29,6 @@ import { Pak_Write } from "../tools/base/pak.js";
 
 // absolute, so the loaders take the browser's path under Deno
 const BASE_URL = "https://icaro.test/" + PAK_BASE_URL;
-
-function assertEqual(actual, expected, message) {
-  const a = JSON.stringify(actual);
-  const e = JSON.stringify(expected);
-  if (a !== e) throw new Error(`${message}: expected ${e}, got ${a}`);
-}
 
 // a pak with one file big enough to arrive in several chunks
 const PAK = Pak_Write([
@@ -83,40 +78,40 @@ async function withFetch(answer, fn) {
 }
 
 function assertProgress(seen, message) {
-  assertEqual(seen.at(-1), 1, message + ": ends at 1");
-  assertEqual(
+  assertJson(seen.at(-1), 1, message + ": ends at 1");
+  assertJson(
     seen.indexOf(1),
     seen.length - 1,
     message + ": 1 only at the end",
   );
-  assertEqual(
+  assertJson(
     seen.every((v, i) => v > 0 && (i === 0 || v >= seen[i - 1])),
     true,
     message + ": rises " + seen,
   );
   // the pak arrives in 5 chunks: the bar moves with them
-  assertEqual(seen.length >= 5, true, message + ": follows " + seen);
-  assertEqual(seen[0] < 0.3, true, message + ": starts low " + seen);
+  assertJson(seen.length >= 5, true, message + ": follows " + seen);
+  assertJson(seen[0] < 0.3, true, message + ": starts low " + seen);
 }
 
 Deno.test("Icaro's pak URLs are the ones the engine and the site use", () => {
-  assertEqual(
+  assertJson(
     PAK_BASE_URL,
     URLCfg_BaseDirs("icaro").id1dir + "/pak0.pak",
     "the base's pak0",
   );
-  assertEqual(PAK_BASE_URL, "static/" + BASE_PAK_PATH, "built base pak");
-  assertEqual(PAK_ENGINE_URL, "static/" + ENGINE_PAK_PATH, "engine pak");
-  assertEqual(COM_ENGINE_PAK_URL, PAK_ENGINE_URL, "mounted engine pak");
+  assertJson(PAK_BASE_URL, "static/" + BASE_PAK_PATH, "built base pak");
+  assertJson(PAK_ENGINE_URL, "static/" + ENGINE_PAK_PATH, "engine pak");
+  assertJson(COM_ENGINE_PAK_URL, PAK_ENGINE_URL, "mounted engine pak");
 });
 
 // the browser passes a relative URL, which COM_FetchPak under Deno reads from
 // disk, so the choice of request is checked by itself
 Deno.test("COM_IsBasePakURL: the base pak, relative or absolute, only", () => {
-  assertEqual(COM_IsBasePakURL(PAK_BASE_URL), true, "relative");
-  assertEqual(COM_IsBasePakURL(BASE_URL), true, "absolute");
-  assertEqual(COM_IsBasePakURL("static/pak0.pak"), false, "id1's");
-  assertEqual(COM_IsBasePakURL("x" + PAK_BASE_URL), false, "another folder");
+  assertJson(COM_IsBasePakURL(PAK_BASE_URL), true, "relative");
+  assertJson(COM_IsBasePakURL(BASE_URL), true, "absolute");
+  assertJson(COM_IsBasePakURL("static/pak0.pak"), false, "id1's");
+  assertJson(COM_IsBasePakURL("x" + PAK_BASE_URL), false, "another folder");
 });
 
 for (const [name, wire] of Object.entries(TRANSFERS)) {
@@ -131,8 +126,8 @@ for (const [name, wire] of Object.entries(TRANSFERS)) {
           (v) => seen.push(v),
           true,
         );
-        assertEqual(pack.files.length, 1, "loaded");
-        assertEqual(log, [{ url: BASE_URL, range: null }], "requests");
+        assertJson(pack.files.length, 1, "loaded");
+        assertJson(log, [{ url: BASE_URL, range: null }], "requests");
         assertProgress(seen, name);
       });
     },
@@ -142,7 +137,7 @@ for (const [name, wire] of Object.entries(TRANSFERS)) {
 Deno.test("COM_FetchPak: any other pak is still asked its size first", async () => {
   await withFetch(() => chunked(PAK, {}), async (log) => {
     await COM_FetchPak("https://icaro.test/static/pak0.pak", "pak0.pak");
-    assertEqual(log[0].range, "bytes=0-11", "ranged first request");
+    assertJson(log[0].range, "bytes=0-11", "ranged first request");
   });
 });
 
@@ -175,11 +170,11 @@ Deno.test("COM_FetchPak takes the launcher's download, even half done", async ()
       (v) => seen.push(v),
       true,
     );
-    assertEqual(seen, [2000 / PAK.length], "joins where the download is");
+    assertJson(seen, [2000 / PAK.length], "joins where the download is");
     release();
-    assertEqual((await loading).files.length, 1, "loaded");
-    assertEqual(seen.at(-1), 1, "followed to the end");
-    assertEqual(log, [{ url: BASE_URL, range: null }], "one request");
+    assertJson((await loading).files.length, 1, "loaded");
+    assertJson(seen.at(-1), 1, "followed to the end");
+    assertJson(log, [{ url: BASE_URL, range: null }], "one request");
   });
 });
 
@@ -203,8 +198,8 @@ Deno.test("COM_FetchPak asks again when the prefetch failed", async () => {
           undefined,
           true,
         );
-        assertEqual(pack.files.length, 1, name + ": loaded");
-        assertEqual(log.length, 2, name + ": asked twice");
+        assertJson(pack.files.length, 1, name + ": loaded");
+        assertJson(log.length, 2, name + ": asked twice");
       },
     );
   }
@@ -214,9 +209,9 @@ Deno.test("COM_AddEnginePak takes the launcher's download", async () => {
   const url = "https://icaro.test/" + PAK_ENGINE_URL;
   await withFetch(() => chunked(PAK, {}), async (log) => {
     Pak_Prefetch(url);
-    assertEqual(await COM_AddEnginePak(url), true, "mounted");
-    assertEqual(COM_FindFile("icaro/prefetch-test.txt") !== null, true, "file");
-    assertEqual(log.length, 1, "one request");
+    assertJson(await COM_AddEnginePak(url), true, "mounted");
+    assertJson(COM_FindFile("icaro/prefetch-test.txt") !== null, true, "file");
+    assertJson(log.length, 1, "one request");
   });
 });
 
@@ -232,12 +227,12 @@ Deno.test("Pak_OnPrefetched names each pak that arrived, taken or not", async ()
       await Pak_TakePrefetched(BASE_URL);
       const named = [];
       Pak_OnPrefetched((url) => named.push(url));
-      assertEqual(named, [BASE_URL], "already arrived");
+      assertJson(named, [BASE_URL], "already arrived");
       Pak_Prefetch("https://icaro.test/missing");
       Pak_Prefetch(other);
       await Pak_TakePrefetched(other);
       await Pak_TakePrefetched("https://icaro.test/missing");
-      assertEqual(named, [BASE_URL, other], "later, and no failure");
+      assertJson(named, [BASE_URL, other], "later, and no failure");
     },
   );
 });
