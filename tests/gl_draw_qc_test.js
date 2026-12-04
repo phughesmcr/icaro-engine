@@ -373,10 +373,16 @@ Deno.test("Draw_CachePicQC: wad pics, flags, and a miss looked up once", () => {
   );
   assertEqual(made.length, count, "loaded once");
 
-  assertEqual(draw.Draw_CachePicQC("disc"), null, "no such file");
+  // Draw_Init loaded the disc, so its bare name finds it; no one loaded "num_0"
   assertEqual(
-    draw.Draw_CachePicQC("disc", draw.PICFLAG_WAD).width,
-    disc.width,
+    draw.Draw_CachePicQC("disc").canvas,
+    draw.Draw_PicFromWad("disc").canvas,
+    "a wad pic already loaded, by its lump name",
+  );
+  assertEqual(draw.Draw_CachePicQC("num_0"), null, "no such file");
+  assertEqual(
+    draw.Draw_CachePicQC("num_0", draw.PICFLAG_WAD) !== null,
+    true,
     "a missed name is still looked for in the wad",
   );
   assertEqual(

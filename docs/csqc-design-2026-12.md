@@ -228,12 +228,13 @@ size, in a colour with alpha), `Draw_CharacterEx`, `Draw_RawStringEx`,
 `Draw_CachePicQC`. Tinted copies are cached in a fixed number of slots
 (`draw_tint.ts`), never made each frame; a missing pic is remembered, not
 retried or printed each frame. `gfx/name` with no extension is a `gfx.wad` lump,
-as in `DrawQC_CachePic`. A name that isn't a wad pic and has no extension, or
-ends in `.tga` or `.png`, also finds an image file of that name, as in
-Quakespasm-Spiked's `Draw_TryCachePic` (Ironwail reads qpics only). A `.png` is
-blank until the browser has decoded it, and an image in a lazily opened pak is
-no pic until it has been fetched. `.jpg` is not read, and a `.lmp` is not
-replaced by an image of its name.
+as in `DrawQC_CachePic`. A bare name also finds a wad pic the engine has already
+loaded (the status bar's `ibar`), as Ironwail's one cache of pics does. A name
+that isn't a wad pic and has no extension, or ends in `.tga` or `.png`, also
+finds an image file of that name, as in Quakespasm-Spiked's `Draw_TryCachePic`
+(Ironwail reads qpics only). A `.png` is blank until the browser has decoded it,
+and an image in a lazily opened pak is no pic until it has been fetched. `.jpg`
+is not read, and a `.lmp` is not replaced by an image of its name.
 
 The gates. With no client program loaded, each one does what it does today:
 
