@@ -47,10 +47,9 @@ Deno.test("a missing model with crash set is a Host_Error, not a Sys_Error", () 
 });
 
 // A BSP29 with one texture and the lumps Mod_LoadBrushModel needs.
-// opts: numleafs, clipnodePlanenum, marksurfaces (array of surface numbers)
-function buildBspWithTexture(width, height, opts = {}) {
+function buildBspWithTexture(width, height) {
   const lumps = [];
-  const numleafs = opts.numleafs !== undefined ? opts.numleafs : 2;
+  const numleafs = 2;
 
   const planes = new Uint8Array(20);
   new DataView(planes.buffer).setFloat32(0, 1, true);
@@ -65,13 +64,6 @@ function buildBspWithTexture(width, height, opts = {}) {
 
   lumps[bspfile.LUMP_LEAFS] = leafs;
 
-  if (opts.marksurfaces !== undefined) {
-    const marks = new Uint8Array(opts.marksurfaces.length * 2);
-    const kv = new DataView(marks.buffer);
-    opts.marksurfaces.forEach((m, i) => kv.setUint16(i * 2, m, true));
-    lumps[bspfile.LUMP_MARKSURFACES] = marks;
-  }
-
   const nodes = new Uint8Array(24);
   const nv = new DataView(nodes.buffer);
   nv.setUint16(4, 0xffff, true);
@@ -80,11 +72,7 @@ function buildBspWithTexture(width, height, opts = {}) {
 
   const clipnodes = new Uint8Array(8);
   const cv = new DataView(clipnodes.buffer);
-  cv.setInt32(
-    0,
-    opts.clipnodePlanenum !== undefined ? opts.clipnodePlanenum : 0,
-    true,
-  );
+  cv.setInt32(0, 0, true);
   cv.setUint16(4, 0xffff, true);
   cv.setUint16(6, 0xfffe, true);
   lumps[bspfile.LUMP_CLIPNODES] = clipnodes;
@@ -166,27 +154,6 @@ function loadBsp(bytes) {
   });
   return gl_model.Mod_ForName(name, true);
 }
-
-Deno.test("bad leaf, clipnode and marksurface lumps are Host_Errors", () => {
-  assertThrows(
-    () =>
-      loadBsp(
-        buildBspWithTexture(16, 16, { numleafs: bspfile.MAX_MAP_LEAFS + 1 }),
-      ),
-    /^Host_Error: Mod_LoadLeafs: \d+ leafs exceeds limit/,
-    "leaf limit",
-  );
-  assertThrows(
-    () => loadBsp(buildBspWithTexture(16, 16, { clipnodePlanenum: 5 })),
-    /^Host_Error: Mod_LoadClipnodes: planenum out of bounds/,
-    "clipnode planenum",
-  );
-  assertThrows(
-    () => loadBsp(buildBspWithTexture(16, 16, { marksurfaces: [3] })),
-    /^Host_Error: Mod_ParseMarksurfaces: bad surface number/,
-    "marksurface",
-  );
-});
 
 // R_LightPoint
 

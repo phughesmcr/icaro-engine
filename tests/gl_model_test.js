@@ -775,7 +775,7 @@ Deno.test("Mod_LoadLeafs rejects more than MAX_MAP_LEAFS leafs", () => {
   assertEqual(bspfile.MAX_MAP_LEAFS, 32767, "QuakeSpasm BSP29 limit");
   assertThrows(
     () => loadBsp(buildBsp(minimalLumps(bspfile.MAX_MAP_LEAFS + 1))),
-    /leafs exceeds limit/,
+    /^Host_Error: Mod_LoadLeafs: \d+ leafs exceeds limit/,
     "leaf limit",
   );
 });
@@ -838,10 +838,22 @@ Deno.test("clipnode planenum is bounds checked", () => {
     lumps[bspfile.LUMP_CLIPNODES] = clipnodesLump([[planenum, 0xffff, 0xffff]]);
     assertThrows(
       () => loadBsp(buildBsp(lumps)),
-      /planenum out of bounds/,
+      /^Host_Error: Mod_LoadClipnodes: planenum out of bounds/,
       `planenum ${planenum}`,
     );
   }
+});
+
+Deno.test("a marksurface past the last surface is a Host_Error", () => {
+  const lumps = minimalLumps(2);
+  const marks = new Uint8Array(2);
+  new DataView(marks.buffer).setUint16(0, 3, true); // no surface 3
+  lumps[bspfile.LUMP_MARKSURFACES] = marks;
+  assertThrows(
+    () => loadBsp(buildBsp(lumps)),
+    /^Host_Error: Mod_ParseMarksurfaces: bad surface number/,
+    "marksurface",
+  );
 });
 
 Deno.test("texture lump rejects a miptex count that overruns the lump", () => {

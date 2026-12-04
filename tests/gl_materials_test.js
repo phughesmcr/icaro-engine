@@ -251,6 +251,9 @@ Deno.test("gl_materials: sprites, particles, dlight coronas, postprocess, mirror
   assertEqual(part.isSpriteNodeMaterial, true, "SpriteNodeMaterial");
   assert(part.scaleNode?.isNode === true, "particle scaleNode");
   assert(part.opacityNode?.isNode === true, "particle opacityNode");
+  assert(part.positionNode?.isNode === true, "particle positionNode");
+  assertEqual(part.transparent, true, "particles are transparent");
+  assertEqual(part.depthWrite, false, "particles don't write depth");
   const tex2 = makeTex();
   GL_SetParticleMaterialTexture(part, tex2);
   assertEqual(part.map, tex2, "particle texture swapped");

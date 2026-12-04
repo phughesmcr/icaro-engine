@@ -109,8 +109,10 @@ Deno.test("COM_GameDirArgs: the directories to mount, in common.c order", () => 
   );
 });
 
-Deno.test("COM_GameDirIsValid: one safe path component, not id1 or a base", () => {
-  for (const ok of ["mg1", "quoth", "My-Mod_2", "_x", "a".repeat(32)]) {
+Deno.test("COM_GameDirIsValid: one safe path component, not id1, a base or icaro", () => {
+  for (
+    const ok of ["mg1", "quoth", "My-Mod_2", "_x", "a".repeat(32), "icaro2"]
+  ) {
     assertEqual(common.COM_GameDirIsValid(ok), true, ok);
   }
   for (
@@ -129,6 +131,8 @@ Deno.test("COM_GameDirIsValid: one safe path component, not id1 or a base", () =
       "rerelease",
       "librequake",
       "music",
+      "icaro",
+      "ICARO",
       null,
       undefined,
     ]

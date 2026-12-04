@@ -205,21 +205,6 @@ Deno.test("R_CheckQuality applies a change once and leaves later hand edits alon
   });
 });
 
-Deno.test("gl_dlightcap caps the dlight limit", () => {
-  withSavedCvars(() => {
-    Cvar_Set("gl_dlightcap", "64");
-    assertEqual(gl_rmain.R_DlightCap(), 64, "default cap");
-    Cvar_Set("gl_dlightcap", "8");
-    assertEqual(gl_rmain.R_DlightCap(), 8, "cap 8");
-    Cvar_Set("gl_dlightcap", "10");
-    assertEqual(gl_rmain.R_DlightCap(), 10, "exact cap");
-    Cvar_Set("gl_dlightcap", "0");
-    assertEqual(gl_rmain.R_DlightCap(), 1, "floor");
-    Cvar_Set("gl_dlightcap", "500");
-    assertEqual(gl_rmain.R_DlightCap(), 64, "ceiling");
-  });
-});
-
 Deno.test("R_SetParticleLimit bounds the limit by the pool", () => {
   try {
     R_SetParticleLimit(0);

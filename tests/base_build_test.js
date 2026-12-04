@@ -8,7 +8,6 @@ import { assertEqual } from "./assert.js";
 import { fileURLToPath } from "node:url";
 import { com_args_state } from "../src/core/com_args_state.ts";
 import { BASE_PAK_MARKER, COM_LoadPackFile } from "../src/core/pak.ts";
-import { COM_GameDirIsValid } from "../src/platform/sys.ts";
 import {
   Base_Build,
   BASE_COPIED_FILES,
@@ -336,10 +335,4 @@ Deno.test("base: Icaro's pak after a third-party pak leaves com_modified set", (
     COM_LoadPackFile("pak0.pak", build().buffer.slice(0));
     assertEqual(com_args_state.com_modified, true, "still set");
   });
-});
-
-Deno.test("base: icaro is a reserved game directory", () => {
-  assertEqual(COM_GameDirIsValid("icaro"), false, "icaro");
-  assertEqual(COM_GameDirIsValid("ICARO"), false, "ICARO");
-  assertEqual(COM_GameDirIsValid("icaro2"), true, "icaro2");
 });

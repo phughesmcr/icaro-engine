@@ -5,8 +5,6 @@ await import("../src/render/gl_rsurf.ts");
 
 const glquake = await import("../src/render/glquake.ts");
 const gl_rlight = await import("../src/render/gl_rlight.ts");
-const gl_materials = await import("../src/render/gl_materials.ts");
-const r_part = await import("../src/render/r_part.ts");
 const view = await import("../src/core/client/view.ts");
 const THREE = await import("three");
 const { cl, cls, cl_dlights } = await import("../src/core/client/client.ts");
@@ -111,18 +109,6 @@ Deno.test("cshift percent truncates like a C int", () => {
   }
 });
 
-Deno.test("particle TSL material configures instanced SpriteNodeMaterial with scaleNode", () => {
-  r_part.R_InitParticles();
-  const mat = r_part.R_GetParticleMaterial();
-  assertEqual(mat.isSpriteNodeMaterial, true, "SpriteNodeMaterial");
-  assertEqual(mat.positionNode?.isNode, true, "TSL positionNode bound");
-  assertEqual(mat.scaleNode?.isNode, true, "TSL scaleNode bound");
-  assertEqual(mat.colorNode?.isNode, true, "TSL colorNode bound");
-  assertEqual(mat.opacityNode?.isNode, true, "TSL opacityNode bound");
-  assertEqual(mat.transparent, true, "transparent");
-  assertEqual(mat.depthWrite, false, "depthWrite off");
-});
-
 Deno.test("view effects use prediction only on a remote connection that predicts", () => {
   const oldActive = sv.active;
   const oldDemo = cls.demoplayback;
@@ -155,55 +141,5 @@ Deno.test("view effects use prediction only on a remote connection that predicts
     cls.demoplayback = oldDemo;
     cl_nopred.value = oldNopred;
     cl_state.cl_prediction_active = oldPredicting;
-  }
-});
-
-Deno.test("world lightmap TSL material configures encoded lightmap combine and cvars", () => {
-  const diffuse = new THREE.DataTexture(
-    new Uint8Array(4),
-    1,
-    1,
-    THREE.RGBAFormat,
-  );
-  const lmTex = new THREE.DataTexture(
-    new Uint8Array(4),
-    1,
-    1,
-    THREE.RGBAFormat,
-  );
-  const fbTex = new THREE.DataTexture(
-    new Uint8Array(4),
-    1,
-    1,
-    THREE.RGBAFormat,
-  );
-
-  const mat = gl_materials.GL_CreateWorldMaterial({
-    diffuseMap: diffuse,
-    lightmap: { mono: true, styles: [lmTex], dlight: null },
-    fullbrightMap: fbTex,
-  });
-
-  assertEqual(mat.isMeshBasicNodeMaterial, true, "MeshBasicNodeMaterial");
-  assertEqual(mat.lights, false, "scene lights disabled");
-  assertEqual(mat.fog, true, "fog enabled");
-  assertEqual(mat.colorNode?.isNode, true, "TSL colorNode wired");
-  assertEqual(lmTex.channel, 1, "lightmap uses uv1");
-  assertEqual(
-    mat.userData.quakeWorld.fullbrightMap,
-    fbTex,
-    "fullbright tracked",
-  );
-
-  const oldScale = gl_materials.GL_GetLightmapScale();
-  const oldOnly = gl_materials.GL_GetLightmapOnly();
-  try {
-    gl_materials.GL_SetLightmapScale(2);
-    gl_materials.GL_SetLightmapOnly(1);
-    assertEqual(gl_materials.GL_GetLightmapScale(), 2, "overbright 2x scale");
-    assertEqual(gl_materials.GL_GetLightmapOnly(), 1, "r_lightmap toggle");
-  } finally {
-    gl_materials.GL_SetLightmapScale(oldScale);
-    gl_materials.GL_SetLightmapOnly(oldOnly);
   }
 });

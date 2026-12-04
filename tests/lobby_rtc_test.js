@@ -65,7 +65,7 @@ function signal(lobby, sid, to, kind, data, now = 0) {
   return lobby.handle(sid, LOBBY_SIGNAL, json({ to, kind, data }), now);
 }
 
-Deno.test("lobby frames: encode, decode, and reject malformed ones", () => {
+Deno.test("lobby frames: encode, decode, and reject short ones", () => {
   const frame = Lobby_EncodeFrame(0x81, encoder.encode("hi"));
   assertEqual(Array.from(frame).join(","), "129,2,0,104,105", "encoded");
   const decoded = Lobby_DecodeFrame(frame);
@@ -73,14 +73,7 @@ Deno.test("lobby frames: encode, decode, and reject malformed ones", () => {
   assertEqual(decoder.decode(decoded.data), "hi", "payload");
   assertEqual(Lobby_DecodeFrame(new Uint8Array([1, 5, 0])), null, "short");
   assertEqual(Lobby_DecodeFrame(new Uint8Array([1])), null, "no header");
-  let thrown = null;
-  try {
-    Lobby_EncodeFrame(1, new Uint8Array(0x10000));
-  } catch (error) {
-    thrown = error;
-  }
-
-  assert(thrown instanceof RangeError, "oversized payload throws");
+  // server_lobby_test.js checks the 65535-byte cap
 });
 
 Deno.test("LOBBY_HOST registers a private room by default and replies with its record and ICE servers", async () => {
