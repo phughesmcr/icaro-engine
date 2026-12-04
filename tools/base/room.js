@@ -27,6 +27,12 @@ import { writeMap } from "./synthetic_bsp.js";
 /** Units per face tile: its lightmap is 9 x 9 samples at most */
 export const ROOM_TILE = 128;
 
+/**
+ * The least distance along x or y between two spawn points: more than the 84
+ * units within which the base's QuakeC calls a spot taken
+ */
+export const ROOM_SPAWN_GAP = 96;
+
 /** Bounds of the player (hull 1) and the shambler (hull 2), from Mod_LoadClipnodes */
 export const ROOM_HULLS = [
   null,
@@ -74,6 +80,11 @@ function checkVec(name, what, v, multiple) {
  *           texture's own brightness)
  *   start:  { origin: [ x, y, z ], angle } for info_player_start, where the
  *           player's hull fits and its feet are on or above the floor
+ *   spawns: optional list of further places for players, as start.origin and
+ *           facing start.angle, each ROOM_SPAWN_GAP or more along x or y from
+ *           the start and from each other, none touching the exit box. Each
+ *           gets an info_player_coop; each, and the start, an
+ *           info_player_deathmatch
  *   exit:   optional { map, mins, maxs }: a trigger_changelevel to <map>, a
  *           box inside the room
  */
@@ -103,13 +114,16 @@ export function Room_Parse(name, desc) {
     fail(name, "start.angle must be an integer");
   }
   const hull = ROOM_HULLS[1];
-  for (let a = 0; a < 3; a++) {
-    const lo = -hull.mins[a];
-    const hi = desc.size[a] - hull.maxs[a];
-    if (start.origin[a] < lo || start.origin[a] > hi) {
-      fail(name, "start.origin[" + a + "] must be " + lo + " to " + hi);
+  const checkFits = (what, origin) => {
+    for (let a = 0; a < 3; a++) {
+      const lo = -hull.mins[a];
+      const hi = desc.size[a] - hull.maxs[a];
+      if (origin[a] < lo || origin[a] > hi) {
+        fail(name, what + "[" + a + "] must be " + lo + " to " + hi);
+      }
     }
-  }
+  };
+  checkFits("start.origin", start.origin);
   if (desc.exit !== undefined) {
     const exit = desc.exit;
     if (
@@ -125,6 +139,39 @@ export function Room_Parse(name, desc) {
         exit.mins[a] >= exit.maxs[a]
       ) {
         fail(name, "exit must be a box inside the room");
+      }
+    }
+  }
+  if (desc.spawns !== undefined) {
+    if (Array.isArray(desc.spawns) === false) {
+      fail(name, "spawns must be a list");
+    }
+    const taken = [start.origin];
+    for (let i = 0; i < desc.spawns.length; i++) {
+      const what = "spawns[" + i + "]";
+      const origin = desc.spawns[i];
+      checkVec(name, what, origin, 1);
+      checkFits(what, origin);
+      for (const other of taken) {
+        if (
+          Math.abs(origin[0] - other[0]) < ROOM_SPAWN_GAP &&
+          Math.abs(origin[1] - other[1]) < ROOM_SPAWN_GAP
+        ) {
+          fail(name, what + " is too near another spawn point");
+        }
+      }
+      taken.push(origin);
+      const exit = desc.exit;
+      // a player there would leave the level on arriving; the 2 is the
+      // unit the engine grows both boxes by
+      if (
+        exit !== undefined &&
+        [0, 1, 2].every((a) =>
+          origin[a] + hull.maxs[a] + 2 > exit.mins[a] &&
+          origin[a] + hull.mins[a] - 2 < exit.maxs[a]
+        )
+      ) {
+        fail(name, what + " touches the exit");
       }
     }
   }
@@ -275,6 +322,20 @@ function entityText(desc) {
     ["origin", desc.start.origin.join(" ")],
     ["angle", String(desc.start.angle)],
   ]);
+  if (desc.spawns !== undefined) {
+    const point = (classname, origin) =>
+      kv([
+        ["classname", classname],
+        ["origin", origin.join(" ")],
+        ["angle", String(desc.start.angle)],
+      ]);
+    for (const origin of desc.spawns) {
+      text += point("info_player_coop", origin);
+    }
+    for (const origin of [desc.start.origin, ...desc.spawns]) {
+      text += point("info_player_deathmatch", origin);
+    }
+  }
   if (desc.exit !== undefined) {
     text += kv([
       ["classname", "trigger_changelevel"],

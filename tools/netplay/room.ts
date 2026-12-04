@@ -13,6 +13,8 @@ const START_TIMEOUT_MS = 60000;
 export interface netplay_room_options_t {
   map: string;
   maxclients: number;
+  /** A coop room; deathmatch without it */
+  coop?: boolean;
   /** A pak file's path; the room's default data without one */
   pak?: string;
 }
@@ -62,6 +64,7 @@ export async function netplay_start_room(
     "-parentwatch",
   ];
   if (opts.pak !== undefined) args.push("-pak", opts.pak);
+  if (opts.coop === true) args.push("-coop", "1");
 
   const child = new Deno.Command(Deno.execPath(), {
     args,
