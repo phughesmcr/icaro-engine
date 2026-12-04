@@ -82,8 +82,8 @@ git fetch upstream && git merge upstream/dev
 
 ## Make content
 
-None of these tools are in this repository; the user installs the ones they
-need.
+The map and QuakeC tools aren't in this repository; the user installs the ones
+they need.
 
 - **Maps**: an editor such as [TrenchBroom](https://trenchbroom.github.io/),
   compiled with [ericw-tools](https://github.com/ericwa/ericw-tools) (`qbsp`,
@@ -94,9 +94,13 @@ need.
   README); LibreQuake's QuakeC is a full game. `deno task base-qc` compiles
   only `base/qc/`; for a game directory, run FTEQCC on your own sources.
 - **Packing**: a game directory needs a `pak0.pak` (in the browser a game is
-  found by its `pak0.pak`, because HTTP can't list a folder). Use any Quake pak
-  tool. Loose files in the game directory, such as a map you're working on, are
-  found after the paks, so you needn't repack for every change; keep
+  found by its `pak0.pak`, because HTTP can't list a folder).
+  `deno task pak <folder> <out.pak>` packs every file under a folder, leaving
+  out dot files and `.pak` files, and refuses to write into the repository:
+  `deno task pak build <data>/icaro/<game>/pak0.pak`. Loose files in the game
+  directory, such as a map you're working on, are found after the paks, so you
+  needn't repack for every change; but a file in the pak hides a loose one of
+  the same name, so repack after rebuilding a file the pak holds. Keep
   `progs.dat` in the pak.
 
 ## Run and check it
@@ -170,7 +174,7 @@ The engine is GPL-2 ([README.md](README.md#license) has the details):
   own paks. Players can add a mod's paks under Options, Game data, but that
   was made for mods of id's data and hasn't been checked with a game on
   Icaro's base.
-- A starter template for a game directory, and a pak-packing command.
+- A starter template for a game directory.
 - Installer packaging for the desktop app, and mobile builds.
 - A game module other than Quake's: a game is a Quake-format game for now.
 
