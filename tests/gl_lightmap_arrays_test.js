@@ -3,7 +3,7 @@
 // 297, and a 297-layer texture fails WebGPU's default limit of 256, which
 // makes every draw that samples it invalid.
 
-import { assertEqual } from "./assert.js";
+import { assertEqual } from "./support/assert.js";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
 const gl_rsurf = await import("../src/render/gl_rsurf.ts");
@@ -14,7 +14,7 @@ const { WORLD_ARRAY_MAX_LAYERS } = await import(
 const { cl } = await import("../src/core/client/client.ts");
 const { r_state } = await import("../src/render/r_state.ts");
 const THREE = await import("three");
-const { TR_BindClient } = await import("./render_bind.js");
+const { TR_BindClient } = await import("./support/render_bind.js");
 TR_BindClient();
 
 /** A world of count triangles, each with a lightmap block to itself. */

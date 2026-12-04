@@ -1,7 +1,7 @@
 // Sound with a fake AudioContext set up for the whole file (snd_dma.ts,
 // snd_mem.ts): the cache rate (pitch), channel limits and ambient silencing.
 
-import { assertEqual } from "./assert.js";
+import { assertEqual } from "./support/assert.js";
 const cmd = await import("../src/core/cmd.ts");
 const cvar = await import("../src/core/cvar.ts");
 import { sound_state } from "../src/core/sound_state.ts";

@@ -12,7 +12,7 @@ const { CL_ParseServerMessage } = await import(
   "../src/core/client/cl_parse.ts"
 );
 const { cl: client_cl } = await import("../src/core/client/client.ts");
-import { TC_StateTest } from "./client_bind.js";
+import { TC_StateTest } from "./support/client_bind.js";
 const net = await import("../src/core/net.ts");
 const common = await import("../src/core/common.ts");
 

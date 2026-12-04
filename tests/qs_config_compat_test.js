@@ -1,4 +1,4 @@
-import { assertEqual } from "./assert.js";
+import { assertEqual } from "./support/assert.js";
 import { con_state } from "../src/core/con_state.ts"; // QuakeSpasm-family config compatibility, for configs written for those
 // engines (LibreQuake's default.cfg and default_$generic.cfg): the
 // QuakeSpasm/Ironwail key names, Quakespasm-Spiked's set and seta, and the
@@ -19,7 +19,7 @@ const client = await import("../src/core/client/client.ts");
 const draw = await import("../src/core/gl_draw.ts");
 const glquake = await import("../src/render/glquake.ts");
 const part = await import("../src/render/r_part.ts");
-const { TR_BindClient } = await import("./render_bind.js");
+const { TR_BindClient } = await import("./support/render_bind.js");
 TR_BindClient();
 
 const printed = [];

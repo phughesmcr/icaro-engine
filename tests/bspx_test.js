@@ -2,7 +2,7 @@
 // Q1BSPX_FindLump and Mod_LoadLighting). Every map here is synthetic:
 // commercial data must never be committed.
 
-import { assertEqual } from "./assert.js";
+import { assertEqual } from "./support/assert.js";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../src/render/gl_rsurf.ts");
@@ -11,7 +11,9 @@ const gl_model = await import("../src/core/gl_model.ts");
 await import("../src/core/client/client.ts");
 const { COM_AddPack } = await import("../src/core/pak.ts");
 const { writeMap, smallMap } = await import("../tools/base/synthetic_bsp.js");
-const { TR_AsDedicated, TR_BindClient } = await import("./render_bind.js");
+const { TR_AsDedicated, TR_BindClient } = await import(
+  "./support/render_bind.js"
+);
 TR_BindClient();
 
 const LIGHT_LEN = 128; // smallMap's lit face reads from lightofs 64

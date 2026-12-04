@@ -1,6 +1,6 @@
 // Tests for src/gl_fog.ts (Ironwail gl_fog.c): worldspawn parsing, the fog
 // command's argument forms, fades and the per-frame Three.js fog.
-import { assertNear } from "./assert.js";
+import { assertNear } from "./support/assert.js";
 
 import * as common from "../src/core/common.ts";
 import { Cmd_TokenizeString } from "../src/core/cmd.ts";

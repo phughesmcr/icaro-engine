@@ -1,7 +1,7 @@
 // The client Worker's per-request CSP nonce (cloudflare/client/src/nonce.js):
 // where the nonce goes in the policy, and which responses get one.
 
-import { assertEqual } from "./assert.js";
+import { assertEqual } from "./support/assert.js";
 import {
   Client_AddScriptNonce,
   Client_NewNonce,

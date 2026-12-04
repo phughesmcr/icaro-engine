@@ -1,4 +1,4 @@
-import { assert, assertEqual } from "./assert.js";
+import { assert, assertEqual } from "./support/assert.js";
 import { cmd_state } from "../src/core/cmd_state.ts"; // Ironwail's (johnfitz's) cvar and alias commands: toggle, cycle, cycleback,
 // inc, reset, resetall, resetcfg, cvarlist, cmdlist, apropos/find, unalias,
 // unaliasall, "alias name", and the default in a cvar query.

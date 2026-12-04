@@ -1,6 +1,6 @@
 // The one-time move of a saved gl_farclip "4096", the old default, to the new
 // one (host.ts): the cvar's own setting and the saved config.
-import { assertEqual } from "./assert.js";
+import { assertEqual } from "./support/assert.js";
 
 // Bootstrap the client graph in its established safe import order.
 await import("../src/render/gl_rsurf.ts");

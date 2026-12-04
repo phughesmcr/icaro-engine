@@ -2,8 +2,8 @@
 // the egocentric ASCII grid on LibreQuake maps. A seeded start makes each run
 // the same game.
 
-import { assert } from "./assert.js";
-import { mcp_session } from "./agent_mcp_client.js";
+import { assert } from "./support/assert.js";
+import { mcp_session } from "./support/agent_mcp_client.js";
 import {
   Agent_Entities,
   Agent_Map,

@@ -1,5 +1,5 @@
 // Alias model skins: fullbright texels and holey (alpha-tested) skins.
-import { assertEqual } from "./assert.js";
+import { assertEqual } from "./support/assert.js";
 
 // Load the renderer's module cycle in its safe order.
 await import("../src/render/gl_rsurf.ts");
@@ -9,7 +9,7 @@ const gl_mesh = await import("../src/render/gl_mesh.ts");
 const { entity_t } = await import("../src/core/client/client.ts");
 const { COM_AddPack } = await import("../src/core/pak.ts");
 const { d_8to24table, vid } = await import("../src/platform/browser/vid.ts");
-const { TR_BindClient } = await import("./render_bind.js");
+const { TR_BindClient } = await import("./support/render_bind.js");
 TR_BindClient();
 
 // Alias model skins get a fullbright mask (QuakeSpasm gl_fullbrights 1):

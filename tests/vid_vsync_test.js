@@ -1,7 +1,7 @@
 // vid_vsync: which scheduler drives frames, the uncapped loop's pacing, and
 // the loop itself with a stand-in renderer and document (vid_vsync.ts)
 
-import { assertEqual, assertNear } from "./assert.js";
+import { assertEqual, assertNear } from "./support/assert.js";
 import {
   VID_FrameMode,
   VID_StartFrameLoop,

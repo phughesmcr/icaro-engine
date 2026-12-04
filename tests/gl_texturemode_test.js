@@ -1,7 +1,7 @@
 // gl_draw.c Draw_TextureMode_f: the gl_texturemode console command.
 
-import { assertEqual } from "./assert.js";
-import { TD_MountBase } from "./test_data.js";
+import { assertEqual } from "./support/assert.js";
+import { TD_MountBase } from "./support/test_data.js";
 import { gl_texfilter } from "../src/core/gl_texfilter_state.ts";
 import { com_args_state } from "../src/core/com_args_state.ts";
 
@@ -12,7 +12,7 @@ const gl_draw = await import("../src/core/gl_draw.ts");
 const glquake = await import("../src/render/glquake.ts");
 const cmd = await import("../src/core/cmd.ts");
 const THREE = await import("three");
-const { TR_BindClient } = await import("./render_bind.js");
+const { TR_BindClient } = await import("./support/render_bind.js");
 TR_BindClient();
 // CL_Host_Register hands gl_texturemode the renderer's textureModeChanged
 gl_draw.Draw_SetExternals({

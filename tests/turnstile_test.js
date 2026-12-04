@@ -2,7 +2,7 @@
 // the challenge for a request without a token, and Siteverify's answer,
 // with a fake fetch (the test task has no network).
 
-import { assert, assertEqual } from "./assert.js";
+import { assert, assertEqual } from "./support/assert.js";
 import {
   TURNSTILE_ACTION_CREATE_ROOM,
   Turnstile_Check,

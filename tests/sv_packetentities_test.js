@@ -1,6 +1,6 @@
 // MP-1: packet entities and player info stop gracefully on a full datagram,
 // and the server's stored frame matches what the client rebuilds.
-import { assert } from "./assert.js";
+import { assert } from "./support/assert.js";
 import { sizebuf_t } from "../src/core/common.ts";
 import {
   DATAGRAM_MTU,

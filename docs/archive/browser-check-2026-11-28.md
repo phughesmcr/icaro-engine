@@ -291,7 +291,7 @@ page or the browser console (only 404s), and no `checkMaterialsReady` or
 
 LibreQuake ships only Ogg Vorbis, and no data set here has FLAC, Opus or tracker
 music. **Fixtures:** 3 s FLAC and Opus tones, and the MOD and UMX files that
-`tests/music_fixtures.js` builds.
+`tests/support/music_fixtures.js` builds.
 
 - LibreQuake's CD track 6 played and looped.
 - `music` played the FLAC and Opus files in the media element, with the clock

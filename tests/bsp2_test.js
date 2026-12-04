@@ -2,7 +2,7 @@
 // edge, face, marksurface, leaf, node and clipnode loaders). Every map here is
 // synthetic: commercial BSP2 data must never be committed.
 
-import { assertEqual } from "./assert.js";
+import { assertEqual } from "./support/assert.js";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../src/render/gl_rsurf.ts");

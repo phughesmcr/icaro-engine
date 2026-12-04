@@ -3,12 +3,12 @@
 // isn't the player's own (docs/design/csqc-design-2026-12.md). The programs are
 // built by synthetic_progs.js; the engine runs headless.
 
-import { assert, assertEqual } from "./assert.js";
+import { assert, assertEqual } from "./support/assert.js";
 import { headless_init, headless_map } from "../server/headless_host.ts";
 import { GD_BASE_MAPS } from "../server/game_data.ts";
-import { TD_WithBasePak } from "./test_data.js";
-import { parm, ProgsWriter } from "./synthetic_progs.js";
-import { TC_BindClient } from "./client_bind.js";
+import { TD_WithBasePak } from "./support/test_data.js";
+import { parm, ProgsWriter } from "./support/synthetic_progs.js";
+import { TC_BindClient } from "./support/client_bind.js";
 import {
   CL_CanDrawCSQCHud,
   CL_CanDrawCSQCScores,

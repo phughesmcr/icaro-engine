@@ -1,7 +1,7 @@
 // Tests for the CD music fixes from the second port review (CD-1, CD-2 and
 // part of CD-3), against WinQuake/cd_win.c, and for music tracks inside paks,
 // against QuakeSpasm bgmusic.c BGM_PlayCDtrack and BGM_Play.
-import { assertEqual } from "./assert.js";
+import { assertEqual } from "./support/assert.js";
 import { sound_state } from "../src/core/sound_state.ts";
 
 const cmd = await import("../src/core/cmd.ts");

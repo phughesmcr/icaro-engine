@@ -1,5 +1,5 @@
 // cl_main.ts: demo commands, entity lerp and nolerp.
-import { assertEqual, assertNear } from "./assert.js";
+import { assertEqual, assertNear } from "./support/assert.js";
 import { host_timing } from "../src/core/host_state.ts";
 import { cl_state } from "../src/core/client/cl_state.ts";
 import { msg_state } from "../src/core/msg_state.ts";
@@ -18,7 +18,7 @@ const { Mod_FindName, mod_brush, mod_alias } = await import(
 );
 const { sv } = await import("../src/core/server/server.ts");
 const { cls, cl, cl_entities } = await import("../src/core/client/client.ts");
-const { TC_BindClientHost } = await import("./client_host_bind.js");
+const { TC_BindClientHost } = await import("./support/client_host_bind.js");
 const cmd = await import("../src/core/cmd.ts");
 const { HOST_NETINTERVAL } = await import("../src/core/host.ts");
 const {

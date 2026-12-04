@@ -1,7 +1,7 @@
-import { assert, assertEqual } from "./assert.js";
+import { assert, assertEqual } from "./support/assert.js";
 import { key_state } from "../src/core/key_state.ts"; // WebSocket transport tests: the browser driver (src/net_websocket.ts) and
 // the server driver (server/net_websocket_server.ts), connected through
-// in-memory WebSocket pairs (tests/fake_websocket.js).
+// in-memory WebSocket pairs (tests/support/fake_websocket.js).
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../src/render/gl_rsurf.ts");
@@ -27,7 +27,7 @@ const {
   messageAck,
   OPEN,
   CLOSED,
-} = await import("./fake_websocket.js");
+} = await import("./support/fake_websocket.js");
 
 const { net_message } = net;
 

@@ -3,9 +3,9 @@
 // clamped, and never saved. The engine runs headless for the cvar checks
 // (server/headless_host.ts), so the cvars are the real registered ones.
 
-import { assert, assertJson } from "./assert.js";
+import { assert, assertJson } from "./support/assert.js";
 import { headless_frame, headless_init } from "../server/headless_host.ts";
-import { TD_WithBasePak } from "./test_data.js";
+import { TD_WithBasePak } from "./support/test_data.js";
 import {
   URLCfg_Argv,
   URLCfg_BaseDirs,

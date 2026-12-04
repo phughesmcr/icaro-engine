@@ -3,7 +3,7 @@
 // animation loop stalls), the wake lock it holds while hosting, the flush on
 // hide and the fallback to the page's timer.
 
-import { assertEqual } from "./assert.js";
+import { assertEqual } from "./support/assert.js";
 import {
   HOSTHIDDEN_BACK_MESSAGE,
   HostHidden_ChooseDriver,

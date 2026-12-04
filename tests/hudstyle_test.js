@@ -2,7 +2,7 @@
 // hudstyle 2): its registration and values, the view under the modern HUD,
 // and the modern HUD's canvas scale (sbar.ts Sbar2_CanvasScale).
 
-import { assertEqual } from "./assert.js";
+import { assertEqual } from "./support/assert.js";
 await import("../src/render/gl_rsurf.ts");
 globalThis.window = { devicePixelRatio: 1 }; // gl_draw.ts sizes the virtual screen from it
 
@@ -16,7 +16,7 @@ const { Cvar_FindVar, Cvar_Set } = await import("../src/core/cvar.ts");
 const { cl } = await import("../src/core/client/client.ts");
 const { r_refdef } = await import("../src/core/render.ts");
 const { vid } = await import("../src/platform/vid_state.ts");
-import { TC_BindClient, TC_Set } from "./client_bind.js";
+import { TC_BindClient, TC_Set } from "./support/client_bind.js";
 
 // SCR_Init registers the HUD cvars through the GameClient (initScreen)
 TC_BindClient();

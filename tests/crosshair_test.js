@@ -2,7 +2,7 @@
 // is drawn at the centre of scr_vrect, ignores cl_crossx/cl_crossy and shows
 // during demo playback.
 
-import { assertEqual } from "./assert.js";
+import { assertEqual } from "./support/assert.js";
 await import("../src/render/gl_rsurf.ts");
 globalThis.window = { devicePixelRatio: 1 }; // gl_draw.ts sizes the virtual screen from it
 
@@ -13,7 +13,7 @@ const cvar = await import("../src/core/cvar.ts");
 const sbar = await import("../src/games/quake/sbar.ts");
 const client = await import("../src/core/client/client.ts");
 const { r_refdef } = await import("../src/core/render.ts");
-import { TC_BindClient, TC_Set } from "./client_bind.js";
+import { TC_BindClient, TC_Set } from "./support/client_bind.js";
 
 // SCR_CalcRefdef asks the GameClient for the status bar lines
 TC_BindClient();

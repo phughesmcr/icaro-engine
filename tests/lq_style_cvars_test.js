@@ -2,7 +2,7 @@
 // LibreQuake's style_ironwail_*.cfg and dev.cfg set (see gl_softemu.ts,
 // gl_rdebug.ts and vid.ts VID_SetScaleDivisor).
 
-import { assertEqual } from "./assert.js";
+import { assertEqual } from "./support/assert.js";
 import { vid_state } from "../src/platform/vid_state.ts";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
@@ -35,7 +35,7 @@ await import(
   "../src/core/server/sv_phys.ts"
 );
 // The renderer reads the blend, gamma and contrast from the bound frame
-const { TR_BindClient, cl_frame } = await import("./render_bind.js");
+const { TR_BindClient, cl_frame } = await import("./support/render_bind.js");
 TR_BindClient();
 const v_blend = cl_frame.v_blend;
 

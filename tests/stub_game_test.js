@@ -9,7 +9,7 @@
 // server calls, a worldspawn and a StartFrame that counts frames. A second test
 // walks this file's import graph and fails if it reaches src/games/.
 
-import { assert } from "./assert.js";
+import { assert } from "./support/assert.js";
 import { parse } from "@babel/parser";
 import { analyse } from "../tools/layer_graph.js";
 import { COM_AddPack, COM_EnsureFile } from "../src/core/pak.ts";
@@ -69,7 +69,7 @@ import {
 import { qcvm } from "../src/core/progs_state.ts";
 import { host_timing } from "../src/core/host_state.ts";
 import { GD_BASE_MAPS } from "../server/game_data.ts";
-import { TD_MountBase } from "./test_data.js";
+import { TD_MountBase } from "./support/test_data.js";
 
 const ROOT = decodeURIComponent(new URL("../", import.meta.url).pathname);
 const SELF = "tests/stub_game_test.js";
@@ -472,7 +472,7 @@ Deno.test("the stub game test's import graph has no src/games/ module", () => {
     const f of [
       "src/core/host.ts",
       "src/core/server/sv_main.ts",
-      "tests/test_data.js",
+      "tests/support/test_data.js",
       "src/core/pak.ts",
       "server/game_data.ts",
     ]

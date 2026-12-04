@@ -1,5 +1,5 @@
 // cl_tent.ts: beams and temporary entities.
-import { assertEqual } from "./assert.js";
+import { assertEqual } from "./support/assert.js";
 import { cl_state } from "../src/core/client/cl_state.ts";
 
 // Load the renderer's module cycle in its safe order.

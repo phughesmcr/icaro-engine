@@ -1,5 +1,5 @@
 // webxr.ts: entering XR, rendering and the head origin.
-import { assert } from "./assert.js";
+import { assert } from "./support/assert.js";
 import { r_state } from "../src/render/r_state.ts";
 
 // Load the renderer's module cycle in its safe order.
@@ -9,7 +9,7 @@ const gl_rmain = await import("../src/render/gl_rmain.ts");
 const render = await import("../src/core/render.ts");
 const { AngleVectors } = await import("../src/core/mathlib.ts");
 const glquake = await import("../src/render/glquake.ts");
-const { TR_BindClient, cl_frame } = await import("./render_bind.js");
+const { TR_BindClient, cl_frame } = await import("./support/render_bind.js");
 TR_BindClient();
 const { cl } = await import("../src/core/client/client.ts");
 

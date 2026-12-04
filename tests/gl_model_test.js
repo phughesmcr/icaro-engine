@@ -1,6 +1,6 @@
 // gl_model.ts and gl_model_upload.ts: texture loading, filtering,
 // subdivision and sky sizes.
-import { assertEqual } from "./assert.js";
+import { assertEqual } from "./support/assert.js";
 import { gl_texfilter } from "../src/core/gl_texfilter_state.ts";
 
 // Load the renderer's module cycle in its safe order.
@@ -9,7 +9,7 @@ const gl_model = await import("../src/core/gl_model.ts");
 const glquake = await import("../src/render/glquake.ts");
 const gl_rsurf = await import("../src/render/gl_rsurf.ts");
 const THREE = await import("three");
-const { TR_BindClient } = await import("./render_bind.js");
+const { TR_BindClient } = await import("./support/render_bind.js");
 TR_BindClient();
 const { Cvar_FindVar, Cvar_RegisterVariable, Cvar_Set, Cvar_WriteVariables } =
   await import("../src/core/cvar.ts");

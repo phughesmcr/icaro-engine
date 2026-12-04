@@ -1,6 +1,6 @@
 // static/vendor/ holds published library builds that index.html's import map
 // loads: their bytes must match the record and the map.
-import { assert } from "./assert.js";
+import { assert } from "./support/assert.js";
 import {
   Client_Allowed,
   Client_DenyReason,

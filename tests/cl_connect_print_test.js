@@ -19,7 +19,7 @@ const { cls, ca_disconnected } = await import("../src/core/client/client.ts");
 const { CL_Disconnect, CL_EstablishConnection } = await import(
   "../src/core/client/cl_main.ts"
 );
-const { TC_BindClientHost } = await import("./client_host_bind.js");
+const { TC_BindClientHost } = await import("./support/client_host_bind.js");
 
 const printed = [];
 const capture = (fmt, ...args) =>

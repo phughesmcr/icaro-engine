@@ -3,8 +3,8 @@
 // the vector's contents, the reward and episode ends, and determinism under a
 // seed.
 
-import { assert } from "./assert.js";
-import { mcp_session } from "./agent_mcp_client.js";
+import { assert } from "./support/assert.js";
+import { mcp_session } from "./support/agent_mcp_client.js";
 import {
   Agent_Attach,
   Agent_Entities,

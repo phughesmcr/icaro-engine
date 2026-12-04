@@ -5,8 +5,8 @@
 import { PassThrough } from "node:stream";
 import { dev_mcp_close_all, dev_mcp_serve } from "../server/dev_mcp.ts";
 import { GD_BASE_MAPS } from "../server/game_data.ts";
-import { mcp_session } from "./agent_mcp_client.js";
-import { assert, assertJson } from "./assert.js";
+import { mcp_session } from "./support/agent_mcp_client.js";
+import { assert, assertJson } from "./support/assert.js";
 
 const ROOT = decodeURIComponent(new URL("../", import.meta.url).pathname);
 

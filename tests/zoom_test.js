@@ -2,7 +2,7 @@
 // zoom_fov, zoom_speed) and freelook (Ironwail cl_input.c, in_sdl.c
 // IN_MouseMove, view.c V_DriftPitch).
 
-import { assertEqual, assertNear } from "./assert.js";
+import { assertEqual, assertNear } from "./support/assert.js";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../src/render/gl_rsurf.ts");

@@ -1,5 +1,5 @@
 // pr_edict.ts: edicts, their lookup and indices, and ED_ParseGlobals.
-import { assertEqual } from "./assert.js";
+import { assertEqual } from "./support/assert.js";
 import {
   ED_Alloc,
   ED_FindField,

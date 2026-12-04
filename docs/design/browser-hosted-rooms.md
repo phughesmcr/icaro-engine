@@ -522,7 +522,7 @@ Paste each run's _Copy results_ JSON into this section.
 1. **The spike page and its results**, written into this doc.
 2. **`src/platform/browser/net_webrtc.js`** with both roles, and tests against a
    fake `RTCPeerConnection`/`RTCDataChannel` pair (in the style of
-   `tests/fake_webtransport.js`): handshake, sequencing, caps, close.
+   `tests/support/fake_webtransport.js`): handshake, sequencing, caps, close.
 3. **Listen-server rules:** `-listen` from `?listen=N`, the shared
    `applyGameOptions`/`applyExitRules` (now `Room_ApplyGameOptions` and
    `Room_ApplyExitRules` in `src/games/quake/room_rules.js`), the C's per-frame

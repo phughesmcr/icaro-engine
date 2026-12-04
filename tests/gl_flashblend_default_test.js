@@ -2,7 +2,7 @@
 // registers the cvar, which can happen only once per module instance.
 
 // gl_rsurf.ts first, as in gl_rmain_test.js
-import { assertEqual } from "./assert.js";
+import { assertEqual } from "./support/assert.js";
 await import("../src/render/gl_rsurf.ts");
 const { gl_flashblend } = await import("../src/render/glquake.ts");
 const { R_CountRenderedDlights } = await import("../src/render/gl_rmain.ts");

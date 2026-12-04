@@ -2,7 +2,7 @@
 // format, conchars, the WAD2 writer (round-tripped through src/core/wad.ts),
 // the generated pics, their determinism, and the PNG renderer.
 
-import { assertEqual } from "./assert.js";
+import { assertEqual } from "./support/assert.js";
 import { fileURLToPath } from "node:url";
 import {
   W_CleanupName,

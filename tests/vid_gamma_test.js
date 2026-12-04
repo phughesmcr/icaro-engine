@@ -4,7 +4,7 @@
 
 // vid.ts alone hits a pre-existing import cycle (render.ts vrect_t TDZ);
 // load the renderer graph in its safe order first.
-import { assertEqual } from "./assert.js";
+import { assertEqual } from "./support/assert.js";
 await import("../src/render/gl_rsurf.ts");
 
 const { Check_Gamma, Check_Gamma_Palette } = await import(
@@ -29,7 +29,7 @@ const { v_contrast } = await import("../src/core/client/view.ts");
 const { r_waterwarp } = await import("../src/render/glquake.ts");
 // The renderer reads gamma and contrast from the frame, which V_RenderView
 // fills from the cvars; these tests write the frame directly.
-const { TR_BindClient, cl_frame } = await import("./render_bind.js");
+const { TR_BindClient, cl_frame } = await import("./support/render_bind.js");
 TR_BindClient();
 
 // Straight transcription of the C loop, float maths and (unsigned char) cast.

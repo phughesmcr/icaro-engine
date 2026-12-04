@@ -8,7 +8,7 @@
 // (solid trigger, setmodel, touch), whose touch function counts. The pak is
 // built in memory and mounted, so no data folder is needed.
 
-import { assert, assertEqual } from "./assert.js";
+import { assert, assertEqual } from "./support/assert.js";
 import { fileURLToPath } from "node:url";
 import {
   COM_AddPack,

@@ -2,7 +2,7 @@
 // session runner (tools/dev/), on Icaro's base and on LibreQuake, each in a
 // child process, and what keeps the game from reaching it.
 
-import { assert, assertJson } from "./assert.js";
+import { assert, assertJson } from "./support/assert.js";
 import { dev_open } from "../tools/dev/session.ts";
 import { GD_BASE_MAPS, GD_MAPS } from "../server/game_data.ts";
 

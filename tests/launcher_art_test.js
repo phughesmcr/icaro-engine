@@ -9,7 +9,7 @@ import {
   LauncherArt_Splashes,
 } from "../tools/base/launcher_art.js";
 import { Base_ReadSources } from "../tools/base/sources.js";
-import { assert } from "./assert.js";
+import { assert } from "./support/assert.js";
 
 const sources = Base_ReadSources(
   new URL("../base", import.meta.url).pathname,

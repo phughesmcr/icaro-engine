@@ -2,7 +2,7 @@
 // S_UnderwaterIntensityForContents, snd_mix.c S_SetUnderwaterIntensity and
 // S_UnderwaterFilter (run here in an AudioWorklet, snd_waterfx_worklet.js).
 
-import { assertEqual, assertNear } from "./assert.js";
+import { assertEqual, assertNear } from "./support/assert.js";
 const cmd = await import("../src/core/cmd.ts");
 const cvar = await import("../src/core/cvar.ts");
 const bsp = await import("../src/core/bspfile.ts");

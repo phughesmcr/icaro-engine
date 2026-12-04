@@ -1,6 +1,6 @@
 // net_webtransport.ts and server/net_webtransport_server.ts: receive
 // sequences on both sides, and a load test of client moves over datagrams.
-import { assertEqual } from "./assert.js";
+import { assertEqual } from "./support/assert.js";
 
 // Load the renderer's module cycle in its safe order.
 await import("../src/render/gl_rsurf.ts");
@@ -16,9 +16,9 @@ const {
   setupServer,
   drainMessages,
   message,
-} = await import("./webtransport_test_env.js");
+} = await import("./support/webtransport_test_env.js");
 const { clc_nop, clc_move } = await import("../src/games/quake/protocol.ts");
-const { delay, waitFor } = await import("./fake_webtransport.js");
+const { delay, waitFor } = await import("./support/fake_webtransport.js");
 globalThis.window = { addEventListener() {} };
 
 function sequencedPacket(sequence, acknowledged, payload) {

@@ -1,5 +1,5 @@
 // cl_reconnect.ts: reconnecting, rejoining and disconnects.
-import { assertEqual } from "./assert.js";
+import { assertEqual } from "./support/assert.js";
 
 // Load the renderer's module cycle in its safe order.
 await import("../src/render/gl_rsurf.ts");
@@ -24,7 +24,7 @@ const { cls, ca_connected, ca_disconnected } = await import(
 const { CL_Disconnect, CL_Disconnect_f, CL_EstablishConnection } = await import(
   "../src/core/client/cl_main.ts"
 );
-const { TC_BindClientHost } = await import("./client_host_bind.js");
+const { TC_BindClientHost } = await import("./support/client_host_bind.js");
 // Host_Connect_f reaches the client through the ClientHost Host_Init installs
 TC_BindClientHost({ CL_Disconnect, CL_EstablishConnection });
 

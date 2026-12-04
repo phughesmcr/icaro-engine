@@ -520,15 +520,15 @@ deno run '--allow-net=0.0.0.0:8080' --allow-read --allow-env=ICARO_DATA,HOME,USE
 - `../tests/net_webtransport_server_lifecycle_test.js` and
   `../tests/net_webtransport_client_lifecycle_test.js` — Handshake,
   session-limit, timeout and close-path tests for both drivers, run against
-  in-memory transports (`../tests/fake_webtransport.js`,
-  `../tests/webtransport_test_env.js`)
+  in-memory transports (`../tests/support/fake_webtransport.js`,
+  `../tests/support/webtransport_test_env.js`)
 - `../tests/net_websocket_test.js` — WebSocket client and server drivers against
-  each other over in-memory sockets (`../tests/fake_websocket.js`): handshake,
+  each other over in-memory sockets (`../tests/support/fake_websocket.js`): handshake,
   rejects, acks, backpressure and close paths
 - `../tests/headless_client_test.js` — `headless_host.ts` loads the maps of
   Icaro's base (`../docs/base-content.md`), signs the client on and steps frames
 - `../tests/agent_mcp_test.js` — `agent_mcp.ts` through the SDK's stdio entry
-  over in-memory streams (`../tests/agent_mcp_client.js`): both protocol eras,
+  over in-memory streams (`../tests/support/agent_mcp_client.js`): both protocol eras,
   tool schemas, stdio framing, calls running one at a time, and a seeded action
   log replayed to the same state hash
 - `../tests/agent_goto_test.js` — the `goto` tool and the walk graph built at

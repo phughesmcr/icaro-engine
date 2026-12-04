@@ -1,6 +1,6 @@
 // sv_main.ts: datagrams, movevars, the server's per-client messages and the
 // server context.
-import { assert, assertEqual } from "./assert.js";
+import { assert, assertEqual } from "./support/assert.js";
 import {
   Con_SetPrintFunctions,
   MSG_WriteByte,
@@ -60,7 +60,7 @@ import {
   Host_ShutdownServer,
 } from "../src/core/host.ts";
 import { SV_RunClients } from "../src/core/server/sv_user.ts";
-import { SV_TestState } from "./sv_test_state.js";
+import { SV_TestState } from "./support/sv_test_state.js";
 
 Deno.test("SV_StartSound encodes the source edict index", () => {
   const oldProgsSV = server_context.sv;

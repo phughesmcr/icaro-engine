@@ -1,5 +1,5 @@
 // gl_sky.ts: sky textures, skyboxes and drawing the sky.
-import { assert, assertEqual } from "./assert.js";
+import { assert, assertEqual } from "./support/assert.js";
 import { Image_LoadImage, Image_LoadTGA } from "../src/core/image.ts";
 import {
   cubemap_order,
@@ -26,7 +26,7 @@ const { r_refdef } = await import("../src/core/render.ts");
 const { ENTSCALE_DEFAULT, ENTSCALE_ENCODE } = await import(
   "../src/core/engine_defs.ts"
 );
-const { TR_BindClient } = await import("./render_bind.js");
+const { TR_BindClient } = await import("./support/render_bind.js");
 TR_BindClient();
 
 // Tests for src/image.ts (QuakeSpasm Image_LoadTGA) and src/gl_sky.ts

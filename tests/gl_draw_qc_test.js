@@ -1,9 +1,9 @@
 // The CSQC drawing functions (gl_draw.ts, after Ironwail's gl_draw.c and
 // pr_cmds.c), against canvases that record what is drawn on them.
 
-import { assertJson } from "./assert.js";
+import { assertJson } from "./support/assert.js";
 import { com_args_state } from "../src/core/com_args_state.ts";
-import { TD_MountBase } from "./test_data.js";
+import { TD_MountBase } from "./support/test_data.js";
 
 await import("../src/render/gl_rsurf.ts");
 

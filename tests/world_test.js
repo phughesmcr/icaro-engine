@@ -1,4 +1,4 @@
-import { assert, assertNear } from "./assert.js";
+import { assert, assertNear } from "./support/assert.js";
 import {
   CONTENTS_EMPTY,
   CONTENTS_SOLID,

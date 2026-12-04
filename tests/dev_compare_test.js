@@ -15,7 +15,7 @@ import {
   Dev_DiffImages,
   Dev_WithinFloor,
 } from "../tools/dev/diff.js";
-import { assert, assertJson } from "./assert.js";
+import { assert, assertJson } from "./support/assert.js";
 
 const assertThrows = (fn, text = "") => {
   try {

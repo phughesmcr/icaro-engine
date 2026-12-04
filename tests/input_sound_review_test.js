@@ -1,4 +1,4 @@
-import { assertEqual } from "./assert.js";
+import { assertEqual } from "./support/assert.js";
 import { key_state } from "../src/core/key_state.ts"; // Tests for the input and sound fixes from the second Ironwail review:
 // stray key-ups, menu key repeat, GetWavinfo checks and the offset for an
 // identical sound started twice in one frame.
@@ -8,7 +8,7 @@ const keys = await import("../src/core/keys.ts");
 import { menu_state } from "../src/games/quake/menu_state.ts";
 const menu = await import("../src/games/quake/menu.ts");
 const { cls } = await import("../src/core/client/client.ts");
-import { TC_BindClient, TC_StateTest } from "./client_bind.js";
+import { TC_BindClient, TC_StateTest } from "./support/client_bind.js";
 import { sound_state } from "../src/core/sound_state.ts";
 const sound = await import("../src/core/sound.ts");
 const snd_dma = await import("../src/core/snd_dma.ts");

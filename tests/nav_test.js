@@ -4,11 +4,11 @@
 // sanity. The teleporter is on another map, TELEPORT_MAP.
 
 // nav.ts first: it must load on its own, as the browser and tools use it
-import { assert } from "./assert.js";
+import { assert } from "./support/assert.js";
 const nav = await import("../src/games/quake/nav.ts");
 const { COM_EnsureFile } = await import("../src/core/pak.ts");
 const { GD_MAPS } = await import("../server/game_data.ts");
-const { TD_Mount } = await import("./test_data.js");
+const { TD_Mount } = await import("./support/test_data.js");
 const { COM_InitArgv } = await import("../src/core/common.ts");
 const { Memory_Init } = await import("../src/core/zone.ts");
 const { Mod_Init, Mod_ForName } = await import("../src/core/gl_model.ts");

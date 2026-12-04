@@ -1,6 +1,6 @@
 // common.ts: COM_Parse, Q_atof and Q_atoi, SZ_GetSpace overflow, and
 // MSG_WriteCoord.
-import { assertEqual } from "./assert.js";
+import { assertEqual } from "./support/assert.js";
 import { parse_state } from "../src/core/parse_state.ts";
 
 // Load the renderer's module cycle in its safe order.
@@ -14,9 +14,9 @@ const { quakeGame } = await import("../src/games/quake/game.ts");
 await import("../src/core/server/sv_phys.ts");
 const client = await import("../src/core/client/client.ts");
 const demo = await import("../src/core/client/cl_demo.ts");
-const { TC_InitClMain } = await import("./client_bind.js");
+const { TC_InitClMain } = await import("./support/client_bind.js");
 await TC_InitClMain();
-const { TC_BindClientHost } = await import("./client_host_bind.js");
+const { TC_BindClientHost } = await import("./support/client_host_bind.js");
 const cl_main = await import("../src/core/client/cl_main.ts");
 TC_BindClientHost({
   CL_Disconnect: cl_main.CL_Disconnect,

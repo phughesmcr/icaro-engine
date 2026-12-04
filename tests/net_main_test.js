@@ -1,6 +1,6 @@
 // net_main.ts and net.ts: the lost flag, multiplayer availability and the
 // server list.
-import { assertEqual } from "./assert.js";
+import { assertEqual } from "./support/assert.js";
 
 // Load the renderer's module cycle in its safe order.
 await import("../src/render/gl_rsurf.ts");
@@ -11,7 +11,7 @@ const netMain = await import("../src/core/net_main.ts");
 const { NET_RegisterBrowserTransports } = await import(
   "../src/app/net_browser.ts"
 );
-const { FakeRTCPeerConnection } = await import("./fake_webrtc.js");
+const { FakeRTCPeerConnection } = await import("./support/fake_webrtc.js");
 NET_RegisterBrowserTransports();
 const common = await import("../src/core/common.ts");
 const consolejs = await import("../src/core/console.ts");

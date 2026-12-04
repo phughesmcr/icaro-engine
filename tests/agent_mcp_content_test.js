@@ -3,7 +3,7 @@
 // host started on LibreQuake through them. The commercial layouts are checked
 // as paths only (headless_search_paths touches no file).
 
-import { assert } from "./assert.js";
+import { assert } from "./support/assert.js";
 import {
   AGENT_MCP_BASES,
   agent_mcp_headless_options,
@@ -14,7 +14,7 @@ import { headless_search_paths } from "../server/headless_host.ts";
 import { URLCFG_BASE_DIRS } from "../src/platform/browser/url_config.ts";
 import { COM_GetLooseFileBasePaths } from "../src/core/pak.ts";
 import { GD_BASE_DIR, GD_DATA_DIR, GD_MAPS } from "../server/game_data.ts";
-import { mcp_connect, mcp_session } from "./agent_mcp_client.js";
+import { mcp_connect, mcp_session } from "./support/agent_mcp_client.js";
 
 function same(actual, expected, what) {
   assert(

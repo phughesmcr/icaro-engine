@@ -1,5 +1,5 @@
 // .lit coloured lighting, on surfaces and water.
-import { assertEqual } from "./assert.js";
+import { assertEqual } from "./support/assert.js";
 import { r_state } from "../src/render/r_state.ts";
 import { com_args_state } from "../src/core/com_args_state.ts";
 import * as THREE from "three";
@@ -20,8 +20,10 @@ const {
   COM_SetLooseFileBasePaths,
 } = await import("../src/core/pak.ts");
 const { writeMap, smallMap } = await import("../tools/base/synthetic_bsp.js");
-const { TR_AsDedicated, TR_BindClient } = await import("./render_bind.js");
-const { TL_PlaneData, TL_Texel } = await import("./lightmap_sample.js");
+const { TR_AsDedicated, TR_BindClient } = await import(
+  "./support/render_bind.js"
+);
+const { TL_PlaneData, TL_Texel } = await import("./support/lightmap_sample.js");
 TR_BindClient();
 const gl_rmain = await import("../src/render/gl_rmain.ts");
 const bspfile = await import("../src/core/bspfile.ts");

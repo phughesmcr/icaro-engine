@@ -4,7 +4,7 @@
 // ones before, as -hipnotic -game <dir> would.
 
 // Bootstrap the client graph in its established safe import order.
-import { assertJson } from "./assert.js";
+import { assertJson } from "./support/assert.js";
 await import("../src/render/gl_rsurf.ts");
 
 const common = await import("../src/core/common.ts");
@@ -20,7 +20,7 @@ const { Host_QueueStartupConfigs, Host_WriteConfiguration } = await import(
 const { host_state } = await import("../src/core/host_state.ts");
 const { storage_port } = await import("../src/platform/storage_port.ts");
 const menu = await import("../src/games/quake/menu.ts");
-const { TC_BindClient } = await import("./client_bind.js");
+const { TC_BindClient } = await import("./support/client_bind.js");
 
 common.Con_SetPrintFunctions(() => {}, () => {});
 cmd.Cbuf_Init();

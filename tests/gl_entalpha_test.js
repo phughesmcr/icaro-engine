@@ -3,7 +3,7 @@
 // clone in step with a per-entity material gl_mesh.ts changes in place
 // (the r_lerpmodels material), and swaps the base back when opaque.
 
-import { assertEqual } from "./assert.js";
+import { assertEqual } from "./support/assert.js";
 const THREE = await import("three");
 const { R_EntAlpha_ApplyMesh, R_EntAlpha_IsClone } = await import(
   "../src/render/gl_entalpha.ts"

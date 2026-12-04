@@ -3,7 +3,7 @@
 // stand-in for userdata.ts's OPFS and IndexedDB stores, and the zips are
 // built here with zip.js's own writer.
 
-import { assert } from "./assert.js";
+import { assert } from "./support/assert.js";
 import * as zip from "@zip.js/zip.js";
 import {
   LQ_Download,

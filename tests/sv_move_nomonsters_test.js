@@ -5,7 +5,7 @@
 // which never equals MOVE_NOMONSTERS, so these probes clipped against
 // monsters too.
 
-import { assert } from "./assert.js";
+import { assert } from "./support/assert.js";
 import { CONTENTS_EMPTY, CONTENTS_SOLID } from "../src/core/bspfile.ts";
 import { PR_AllocEdicts } from "../src/core/pr_edict.ts";
 import {
@@ -21,7 +21,7 @@ import { SV_ClearWorld, SV_LinkEdict } from "../src/core/server/world.ts";
 import { SV_CheckBottom } from "../src/core/server/sv_move.ts";
 import { SV_ClientThink } from "../src/core/server/sv_user.ts";
 import { server_context } from "../src/core/server_context.ts";
-import { SV_TestState } from "./sv_test_state.js";
+import { SV_TestState } from "./support/sv_test_state.js";
 
 function axisPlane(type, dist) {
   const normal = new Float32Array(3);

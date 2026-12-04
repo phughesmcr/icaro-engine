@@ -2,7 +2,7 @@
 // net_webtransport.ts) and verification that url_config.ts never accepts cert
 // hashes from untrusted URL parameters.
 
-import { assert, assertJson, assertThrows } from "./assert.js";
+import { assert, assertJson, assertThrows } from "./support/assert.js";
 import {
   WT_GetTrustedCertHashes,
   WT_ParseCertHash,

@@ -7,7 +7,7 @@
 // booted engine's own search path and read with its GetWavinfo; headless has no
 // Web Audio, so none is played.
 
-import { assertEqual } from "./assert.js";
+import { assertEqual } from "./support/assert.js";
 import { fileURLToPath } from "node:url";
 import { headless_frame, headless_init } from "../server/headless_host.ts";
 import { Con_SetAgentHook } from "../src/core/console.ts";

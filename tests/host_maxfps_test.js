@@ -1,7 +1,7 @@
 // host_maxfps: renderer/network isolation timing (host.ts) and the partial
 // command prediction runs between ticks (cl_pred.ts)
 
-import { assertNear } from "./assert.js";
+import { assertNear } from "./support/assert.js";
 import { CONTENTS_EMPTY, CONTENTS_SOLID } from "../src/core/bspfile.ts";
 import { ca_connected, cl, cls, SIGNONS } from "../src/core/client/client.ts";
 import { cl_state } from "../src/core/client/cl_state.ts";
@@ -34,7 +34,7 @@ import { host_timing } from "../src/core/host_state.ts";
 // cl_main.ts registers the input port; the client's lower modules no longer
 // import it (CL_Host_Register does)
 import { CL_SendCmd } from "../src/core/client/cl_main.ts";
-import { TC_BindClientHost } from "./client_host_bind.js";
+import { TC_BindClientHost } from "./support/client_host_bind.js";
 
 const I = HOST_NETINTERVAL;
 

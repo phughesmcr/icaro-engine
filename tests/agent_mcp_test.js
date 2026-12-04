@@ -1,17 +1,17 @@
 // server/agent_mcp.ts: the MCP server over the headless host, through the
-// official SDK's stdio entry (tests/agent_mcp_client.js). Checks both
+// official SDK's stdio entry (tests/support/agent_mcp_client.js). Checks both
 // protocol eras, the tool schemas, that calls run one at a time, and that a
 // seeded game replayed from an action log ends in the same state
 // (Agent_StateHash), even against the process's first game.
 
-import { assert } from "./assert.js";
+import { assert } from "./support/assert.js";
 import { Sys_FloatTime, Sys_Random } from "../src/platform/sys.ts";
 import {
   mcp_connect,
   mcp_session,
   MODERN_META,
   MODERN_VERSION,
-} from "./agent_mcp_client.js";
+} from "./support/agent_mcp_client.js";
 import { GD_MAPS } from "../server/game_data.ts";
 
 const TOOL_NAMES = [

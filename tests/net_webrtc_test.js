@@ -1,8 +1,8 @@
-import { assert, assertEqual } from "./assert.js";
+import { assert, assertEqual } from "./support/assert.js";
 import { msg_state } from "../src/core/msg_state.ts";
 // WebRTC driver tests (src/net_webrtc.ts): a joiner and a host, both roles of
 // the one driver in this process, connected through in-memory peer
-// connections (tests/fake_webrtc.js) and a fake lobby that relays signals.
+// connections (tests/support/fake_webrtc.js) and a fake lobby that relays signals.
 // Nothing here runs a real RTCPeerConnection.
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
@@ -25,7 +25,7 @@ const {
   gamePacket,
   packetSequence,
   packetAck,
-} = await import("./fake_webrtc.js");
+} = await import("./support/fake_webrtc.js");
 
 const { net_message } = net;
 
@@ -1221,7 +1221,7 @@ Deno.test("RTC: a guest whose map download is slow, and whose first rejoin fails
   } = await import("../src/core/pak.ts");
   const basePaths = COM_GetLooseFileBasePaths().slice();
   // cl_state's cl_main.c calls, as CL_Init sets them
-  await (await import("./client_bind.js")).TC_InitClMain();
+  await (await import("./support/client_bind.js")).TC_InitClMain();
   const clr = await import("../src/core/client/cl_reconnect.ts");
   const { PROTOCOL_VERSION, svc_serverinfo } = await import(
     "../src/games/quake/protocol.ts"

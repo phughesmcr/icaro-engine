@@ -4,7 +4,7 @@
 // protocol.ts), written by the server and read back by the real client
 // parser. The 666/999 U_SCALE and B_SCALE reads are in protocol_icaro_test.js.
 
-import { assertEqual } from "./assert.js";
+import { assertEqual } from "./support/assert.js";
 import { server_context } from "../src/core/server_context.ts";
 import { qcvm } from "../src/core/progs_state.ts";
 import { msg_state } from "../src/core/msg_state.ts";

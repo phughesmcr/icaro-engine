@@ -2,7 +2,7 @@
 // runner (tools/dev/) on Icaro's base, each session in a child process. What
 // the pictures differ by is measured in a browser (tools/dev/README.md).
 
-import { assert, assertJson } from "./assert.js";
+import { assert, assertJson } from "./support/assert.js";
 import { dev_open } from "../tools/dev/session.ts";
 import { GD_BASE_MAPS } from "../server/game_data.ts";
 

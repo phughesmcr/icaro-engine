@@ -4,7 +4,7 @@
 // onBeforeCompile, GL_PatchShader, ShaderMaterial, renderer.properties, or
 // PointLight bucket hacks anywhere in src/).
 
-import { assert, assertEqual } from "./assert.js";
+import { assert, assertEqual } from "./support/assert.js";
 import * as THREE from "three";
 import {
   AliasMaterial,

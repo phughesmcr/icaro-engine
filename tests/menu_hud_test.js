@@ -1,7 +1,7 @@
 // Menu mouse support, the scrolling key-binding menu, scr_showfps/scr_clock
 // formatting and the r_waterwarp contents test
 
-import { assertEqual } from "./assert.js";
+import { assertEqual } from "./support/assert.js";
 const cmd = await import("../src/core/cmd.ts");
 const keys = await import("../src/core/keys.ts");
 import { menu_state } from "../src/games/quake/menu_state.ts";

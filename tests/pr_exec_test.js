@@ -6,7 +6,7 @@ import { qcvm } from "../src/core/progs_state.ts";
 import { OP_ADDRESS, OP_DONE, OP_EQ_S, OP_NE_S } from "../src/core/pr_comp.ts";
 import * as pr_comp from "../src/core/pr_comp.ts";
 import { ss_active, ss_loading } from "../src/core/server/server.ts";
-import { TP_InitPrEdict } from "./pr_bind.js";
+import { TP_InitPrEdict } from "./support/pr_bind.js";
 
 function expectHostError(action, expectedMessage) {
   const sentinel = new Error("Host_Error sentinel");

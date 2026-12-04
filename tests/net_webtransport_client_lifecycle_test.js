@@ -15,7 +15,7 @@ const {
   drainMessages,
   message,
   svs,
-} = await import("./webtransport_test_env.js");
+} = await import("./support/webtransport_test_env.js");
 const client = await import("../src/platform/browser/net_webtransport.ts");
 const { qsocket_t } = net;
 const { svc_disconnect, clc_disconnect, clc_nop } = await import(
@@ -29,7 +29,7 @@ const {
   sequencedPacket,
   delay,
   waitFor,
-} = await import("./fake_webtransport.js");
+} = await import("./support/fake_webtransport.js");
 
 // The driver registers its page-hide handler on window; capture it.
 const pageHandlers = {};
@@ -145,7 +145,7 @@ Deno.test("an accepted connection clears the Join menu error return", async () =
   const cmd = await import("../src/core/cmd.ts");
   const menu = await import("../src/games/quake/menu.ts");
   const sys = await import("../src/platform/sys.ts");
-  const { TC_BindClient } = await import("./client_bind.js");
+  const { TC_BindClient } = await import("./support/client_bind.js");
   const saved = {};
   for (const name of ["location", "history"]) saved[name] = globalThis[name];
   globalThis.location = {

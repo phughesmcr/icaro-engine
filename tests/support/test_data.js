@@ -3,9 +3,9 @@
 // headless_init.
 
 import { fileURLToPath } from "node:url";
-import { GD_PAK_PATH, GD_PAK_SEQUENCE } from "../server/game_data.ts";
-import { Base_Build, Base_Progs } from "../tools/base/build.js";
-import { Base_ReadSources } from "../tools/base/sources.js";
+import { GD_PAK_PATH, GD_PAK_SEQUENCE } from "../../server/game_data.ts";
+import { Base_Build, Base_Progs } from "../../tools/base/build.js";
+import { Base_ReadSources } from "../../tools/base/sources.js";
 
 /**
  * Icaro's base pak, built from base/ in memory, so it needs no data folder and
@@ -13,7 +13,7 @@ import { Base_ReadSources } from "../tools/base/sources.js";
  */
 export function TD_BasePakBytes() {
   const sources = Base_ReadSources(
-    fileURLToPath(new URL("../base", import.meta.url)),
+    fileURLToPath(new URL("../../base", import.meta.url)),
   );
   return Base_Build(sources, Base_Progs(sources));
 }
@@ -36,7 +36,7 @@ export async function TD_WithBasePak(fn) {
 
 /** Mounts the base pak (TD_BasePakBytes) and returns the mounted pack. */
 export async function TD_MountBase() {
-  const pak = await import("../src/core/pak.ts");
+  const pak = await import("../../src/core/pak.ts");
   const pack = await pak.COM_OpenBlobPak(
     new Blob([TD_BasePakBytes()]),
     "pak0.pak",
@@ -53,7 +53,7 @@ export async function TD_MountBase() {
  * number of paks mounted; throws when there is none.
  */
 export async function TD_Mount() {
-  const pak = await import("../src/core/pak.ts");
+  const pak = await import("../../src/core/pak.ts");
   if (GD_PAK_SEQUENCE === true) {
     const count = await pak.COM_AddPakSequence(GD_PAK_PATH);
     if (count === 0) {

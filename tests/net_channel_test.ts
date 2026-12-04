@@ -22,7 +22,7 @@ import {
   WT_PACKET_MAGIC,
   WT_PROTOCOL_VERSION,
 } from "../src/platform/net_framing.ts";
-import { assertThrows } from "./assert.js";
+import { assertThrows } from "./support/assert.js";
 
 function assert(cond: unknown, msg: string): void {
   if (!cond) throw new Error(msg);

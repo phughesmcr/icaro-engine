@@ -1,7 +1,7 @@
 // Bench A/B (tools/dev/bench_ab.ts, deno task bench-ab): the order of the runs,
 // the medians and the checksum verdict, on synthetic bench output.
 
-import { assert, assertJson } from "./assert.js";
+import { assert, assertJson } from "./support/assert.js";
 import {
   bench_ab,
   bench_ab_args,

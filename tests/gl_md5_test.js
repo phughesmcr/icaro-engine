@@ -1,4 +1,4 @@
-import { assertEqual, assertNear } from "./assert.js";
+import { assertEqual, assertNear } from "./support/assert.js";
 import { com_args_state } from "../src/core/com_args_state.ts";
 // MD5 replacement models (Ironwail r_enhancedmodels): .md5mesh/.md5anim
 // parsing, skinning, the Quake frame to MD5 pose mapping, .lmp skins, and
@@ -30,7 +30,9 @@ const {
   COM_LAZY_PAK_SIZE,
   COM_SetLooseFileBasePaths,
 } = await import("../src/core/pak.ts");
-const { TR_AsDedicated, TR_BindClient } = await import("./render_bind.js");
+const { TR_AsDedicated, TR_BindClient } = await import(
+  "./support/render_bind.js"
+);
 TR_BindClient();
 
 const encoder = new TextEncoder();

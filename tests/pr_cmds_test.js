@@ -1,6 +1,6 @@
 // pr_cmds.ts: QuakeC builtins (aim, leaf contents, localsound, precache
 // from lazy paks).
-import { assert, assertEqual, assertNear } from "./assert.js";
+import { assert, assertEqual, assertNear } from "./support/assert.js";
 import { CONTENTS_EMPTY } from "../src/core/bspfile.ts";
 import {
   PF_LeafIndexForPoint,

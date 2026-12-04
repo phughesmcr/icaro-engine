@@ -12,8 +12,8 @@
 // NetQuake 15 (the shareware attract demos) must still parse, and so must
 // FitzQuake 666 and RMQ 999 (Ironwail's demos), which the client only reads.
 
-import { assertEqual } from "./assert.js";
-import { TD_Mount } from "./test_data.js";
+import { assertEqual } from "./support/assert.js";
+import { TD_Mount } from "./support/test_data.js";
 import { server_context } from "../src/core/server_context.ts";
 import { qcvm } from "../src/core/progs_state.ts";
 import { host_state } from "../src/core/host_state.ts";
@@ -157,7 +157,7 @@ await import("../src/core/server/sv_phys.ts");
 const { SV_ReadClientMessage } = await import(
   "../src/core/server/sv_user.ts"
 );
-const { SV_TestState } = await import("./sv_test_state.js");
+const { SV_TestState } = await import("./support/sv_test_state.js");
 const consolejs = await import("../src/core/console.ts");
 
 const printed = [];

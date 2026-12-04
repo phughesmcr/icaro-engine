@@ -2,7 +2,7 @@
 // Mod_LoadEntities and Mod_LoadVisibilityExternal). Every file here is
 // synthetic.
 
-import { assertEqual } from "./assert.js";
+import { assertEqual } from "./support/assert.js";
 import * as bspfile from "../src/core/bspfile.ts";
 import { Mod_ForName, Mod_Init } from "../src/core/model.ts";
 import { Mod_SetLoadClientAssets } from "../src/core/mod_shared.ts";

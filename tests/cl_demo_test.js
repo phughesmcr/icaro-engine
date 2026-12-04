@@ -1,5 +1,5 @@
 // cl_demo.ts: demo playback, map fetches and pausing.
-import { assertEqual, assertNear } from "./assert.js";
+import { assertEqual, assertNear } from "./support/assert.js";
 import { msg_state } from "../src/core/msg_state.ts";
 
 // Load the renderer's module cycle in its safe order.
@@ -26,7 +26,7 @@ const consolejs = await import("../src/core/console.ts");
 const { CL_ParseServerMessage } = await import(
   "../src/core/client/cl_parse.ts"
 );
-const { TC_InitClMain } = await import("./client_bind.js");
+const { TC_InitClMain } = await import("./support/client_bind.js");
 await TC_InitClMain();
 const { vid } = await import("../src/platform/browser/vid.ts");
 const {
@@ -40,7 +40,7 @@ const zone = await import("../src/core/zone.ts");
 const host_cmd = await import("../src/core/host_cmd.ts");
 const { quakeGame } = await import("../src/games/quake/game.ts");
 const client = await import("../src/core/client/client.ts");
-const { TC_BindClientHost } = await import("./client_host_bind.js");
+const { TC_BindClientHost } = await import("./support/client_host_bind.js");
 // Host_Pause_f reads cls through the ClientHost Host_Init installs
 TC_BindClientHost({ CL_StopPlayback: demo.CL_StopPlayback });
 common.Con_SetPrintFunctions(

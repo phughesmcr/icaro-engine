@@ -8,8 +8,8 @@ import {
   ED_Print,
   PR_GlobalString,
   PR_GlobalStringNoContents,
-} from "../src/core/pr_edict.ts";
-import { pr_profile } from "../src/core/progs.ts";
+} from "../../src/core/pr_edict.ts";
+import { pr_profile } from "../../src/core/progs.ts";
 
 /**
  * Fills pr_profile's pr_edict.ts call slots as PR_Init does, and returns a

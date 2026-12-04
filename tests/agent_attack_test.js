@@ -2,8 +2,8 @@
 // server/agent_mcp.ts), on LibreQuake's lq_e1m2. A seeded start makes each run
 // the same game: the first goto toward the health pack is stopped by a grunt.
 
-import { assert } from "./assert.js";
-import { mcp_session } from "./agent_mcp_client.js";
+import { assert } from "./support/assert.js";
+import { mcp_session } from "./support/agent_mcp_client.js";
 import {
   Agent_Entities,
   ATTACK_DEFAULT_TICS,

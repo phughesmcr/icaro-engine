@@ -2,7 +2,7 @@
 // lobby_core.js) with a fake ctx: one-request sockets, hosts and joiners
 // that stay, waking from hibernation, the alarm, and TURN credentials.
 
-import { assertEqual } from "./assert.js";
+import { assertEqual } from "./support/assert.js";
 import {
   ALARM_INTERVAL_MS,
   LobbyCore,

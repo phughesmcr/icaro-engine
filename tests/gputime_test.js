@@ -2,7 +2,7 @@
 // a time, only when the cvar is on and the device can time passes, and costs
 // nothing otherwise. A stub renderer stands in for three's.
 
-import { assertEqual } from "./assert.js";
+import { assertEqual } from "./support/assert.js";
 import { vid_state } from "../src/platform/vid_state.ts";
 import {
   GPU_OFF,
