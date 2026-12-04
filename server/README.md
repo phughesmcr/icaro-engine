@@ -103,6 +103,7 @@ The lobby and the rooms run with scoped permissions:
 | Lobby   | `--allow-run`  | the Deno binary                                                                                                                        | Spawning room processes                                                          |
 | Lobby   | `--allow-net`  | `challenges.cloudflare.com:443`                                                                                                        | Turnstile's Siteverify (see [Turnstile](#turnstile))                             |
 | Lobby   | `--allow-env`  | `TURNSTILE_SITEKEY`, `TURNSTILE_SECRET`, `TURNSTILE_HOSTNAMES`                                                                         | Turnstile settings; without them the check is off                                |
+| Lobby   | `--allow-env`  | `BLOCKED_HOSTS`                                                                                                                        | IPs that may not host a browser room; without it the list is ignored             |
 | Room    | `--allow-env`  | `ICARO_DATA` (the lobby sets it for the room)                                                                                          | Finds the data folder                                                            |
 | Room    | `--allow-net`  | `[::]:<room port>` and `0.0.0.0:<room port>`, plus `127.0.0.1:<room port>` when the lobby has `-wsport`                                | QUIC listener (IPv6 and IPv4), and the loopback WebSocket listener               |
 | Room    | `--allow-read` | the data folder, the pak, the cert and key, and `rogue/`, `hipnotic/`, `quoth/` or the `-game` directory in the pak's basedir when set | Game data and TLS                                                                |
@@ -195,8 +196,11 @@ so the per-IP limits are unchanged for them.
   `cloudflare/lobby/`): a host registers with `LOBBY_HOST` and keeps its lobby
   socket open, joiners `LOBBY_JOIN` its 8-character code, and the lobby relays
   their signals. The lobby gives these clients STUN only; TURN credentials come
-  from the Cloudflare lobby. The client's WebRTC driver is `src/net_webrtc.ts`
-  and its lobby signaller `src/net_rtclobby.ts`; Start Game's _Host on: This
+  from the Cloudflare lobby. Like that lobby, it caps each IP's sockets, rooms
+  and joins, refuses a public room whose name holds a link or a blocked word,
+  and refuses to host for an IP listed in `BLOCKED_HOSTS` (comma-separated, read
+  at startup; see `cloudflare/lobby/README.md`). The client's WebRTC driver is
+  `src/net_webrtc.ts` and its lobby signaller `src/net_rtclobby.ts`; Start Game's _Host on: This
   browser_ hosts such a room and Join Game takes its code (see
   `docs/design/browser-hosted-rooms.md`). Over WebTransport, a `LOBBY_JOIN` of such a
   code only says to join over WebSocket, or that there is no such room; misses
@@ -702,7 +706,7 @@ deno run --unstable-net \
   --allow-read=/etc/letsencrypt/live/your-domain.com/fullchain.pem,/etc/letsencrypt/live/your-domain.com/privkey.pem \
   --allow-run="$(command -v deno)" \
   '--allow-net=challenges.cloudflare.com:443' \
-  --allow-env=TURNSTILE_SITEKEY,TURNSTILE_SECRET,TURNSTILE_HOSTNAMES,ICARO_DATA,HOME,USERPROFILE \
+  --allow-env=TURNSTILE_SITEKEY,TURNSTILE_SECRET,TURNSTILE_HOSTNAMES,BLOCKED_HOSTS,ICARO_DATA,HOME,USERPROFILE \
   /opt/icaro-engine/server/lobby_server.ts \
   -port 4433 \
   -cert /etc/letsencrypt/live/your-domain.com/fullchain.pem \

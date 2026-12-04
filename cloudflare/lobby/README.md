@@ -101,12 +101,18 @@ Three layers, from the edge in:
    relay is needed. TURN is the one thing here billed by use (past the free
    allowance), and credentials are minted only after a `LOBBY_HOST` (behind
    Turnstile) or a `LOBBY_JOIN` for a live room.
-3. **The Durable Object** (`server/lobby_rtc.ts`, `RTC_LOBBY_LIMITS`): rooms
-   hosted, joins and missed joins per IP per minute, and frames per socket.
+3. **The Durable Object** (`server/lobby_rtc.ts`, `RTC_LOBBY_LIMITS`): per IP,
+   16 open sockets (`maxSessionsPerIp`), of which 4 may be ones that haven't
+   hosted or joined (`maxIdleSessionsPerIp`; past either, 503), 2 rooms
+   (`maxHostsPerIp`) and 8 joiners still signalling (`maxJoinersPerIp`); per IP
+   per minute, 5 rooms created (`hostsPerIpPerWindow`), 10 joins
+   (`joinsPerIpPerWindow`) and 20 missed joins (`joinMissesPerIpPerWindow`);
+   and 400 frames per socket per 10 s (`messagesPerSessionPerWindow`).
    Requests over 4 KB are refused (a `LOBBY_SIGNAL`, over 16 KB). The per-minute
    limits live in its memory and start again when it hibernates, which is why
    the two bindings exist. The caps on open sockets, rooms and joiners per IP
-   always hold, since they count live sockets.
+   always hold, since they count live sockets. "IP" means one address: an IPv6
+   client with a whole prefix has many.
 
 The bindings' counts are approximate and kept per Cloudflare location. Many
 players behind one address (a school, a mobile carrier's NAT) share a limit;
@@ -121,6 +127,37 @@ dashboard (Security, WAF, Rate limiting rules). The Free plan allows one rule,
 counted per IP over 10 s. For example: requests matching
 `starts_with(http.request.uri.path, "/mp/lobby")` on `quake.anglezarke.games`,
 more than 20 in 10 s, block for 10 s.
+
+## Room names and blocked hosts
+
+A public room's name is its host's player name, and strangers see it. A
+`LOBBY_HOST` for a public room is refused if the name holds a link (a scheme,
+`www.`, or a host name under a common ending) or one of a short list of words
+(`ROOM_NAME_BLOCKED_WORDS` in `server/lobby_rtc.ts`, whole words only). Private
+rooms aren't checked. This stops the obvious, not a determined spammer, and
+there is no report button.
+
+`BLOCKED_HOSTS` is the operator's kill switch: comma-separated client IP
+addresses that may not host. Entries match the whole address as Cloudflare
+writes it (`cf-connecting-ip`; IPv6 compressed), case aside: no ranges. A
+blocked address can still list and join. Set it as a secret, which keeps the
+addresses out of the repository:
+
+```bash
+cd cloudflare/lobby && wrangler secret put BLOCKED_HOSTS
+```
+
+Setting it deploys the Worker again, which drops the lobby's sockets; a blocked
+address's room doesn't come back, even from a restored socket. It takes rooms off
+the lobby only: players already connected to the host over WebRTC stay
+connected. The lobby doesn't log which address hosts which room, so find the
+address in the Cloudflare dashboard's traffic for `/mp/lobby`. The Deno lobby
+reads the same variable from its environment, at startup.
+
+Bots aren't to join public rooms. The lobby can't tell a bot driving a real
+browser from a player, so it has no check of its own: the `Origin` check turns
+Deno clients away, hosting needs Turnstile when it is on, and Deno has no WebRTC
+to join a room with.
 
 ## Turnstile
 

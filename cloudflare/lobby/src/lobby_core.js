@@ -81,6 +81,7 @@ export class LobbyCore {
         null,
       turnstile: (token, ip, action) =>
         Turnstile_Check(this.turnstileConfig, token, ip, action, this.fetch),
+      blockedHosts: env.BLOCKED_HOSTS,
     });
     this.sockets = new Map(); // session id -> WebSocket
 
@@ -90,7 +91,10 @@ export class LobbyCore {
         attachment === null || typeof attachment !== "object" ||
         typeof attachment.sid !== "string"
       ) continue;
-      this.lobby.restore(attachment.sid, attachment.record);
+      if (this.lobby.restore(attachment.sid, attachment.record) === false) {
+        this._close(ws, 1008, "Blocked");
+        continue;
+      }
       if (this.lobby.sessions.has(attachment.sid)) {
         this.sockets.set(attachment.sid, ws);
       }
