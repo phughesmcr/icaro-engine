@@ -394,16 +394,32 @@ const ARMOR_SKINS = ["green_armor", "yellow_armor", "red_armor"];
 // Models never worth listing: gibs, heads, sprites, the view model
 const SKIP_MODEL = /^(gib[0-9]|h_|v_|s_|bubble|flame|lavaball_sm)/;
 
-// Brush entity classnames (server truth) to kinds; others are skipped
+// Brush entity classnames (server truth) to kinds; others are skipped. id's
+// QuakeC renames doors (secret ones too), lifts and trains as they spawn; the
+// walk graph, read from the map file, and newer mods have the func_ names
 const BRUSH_KINDS: Record<string, string | undefined> = {
   func_door: "door",
   func_door_secret: "secret_door",
   func_button: "button",
   func_plat: "lift",
   func_train: "train",
+  door: "door",
+  plat: "lift",
+  train: "train",
   func_episodegate: "gate",
   func_bossgate: "gate",
 };
+
+/** A brush entity's kind from server truth; undefined to skip it. */
+function Agent_BrushKind(ed: edict_t): string | undefined {
+  const name = PR_GetString(ed.v.classname);
+  // A renamed secret door keeps its use function (doors.qc)
+  if (name === "door" && ed.v.use !== 0) {
+    const use = qcvm.pr_functions![ed.v.use]; // loaded with the server
+    if (PR_GetString(use.s_name) === "fd_secret_use") return "secret_door";
+  }
+  return BRUSH_KINDS[name];
+}
 
 // Invisible triggers worth reporting from server truth
 const TRIGGER_KINDS: Record<string, string | undefined> = {
@@ -2467,7 +2483,7 @@ export function Agent_Entities(max = 10, truth = true): AgentEntities {
     if (kind === null) {
       // Brush entity: report doors, buttons and lifts at their centre
       if (ed === null) continue;
-      kind = BRUSH_KINDS[PR_GetString(ed.v.classname)];
+      kind = Agent_BrushKind(ed);
       if (kind === undefined) continue;
       los_end[0] = (ed.v.absmin[0] + ed.v.absmax[0]) / 2;
       los_end[1] = (ed.v.absmin[1] + ed.v.absmax[1]) / 2;
@@ -2827,7 +2843,7 @@ function Agent_MapFill(size: number, truth: boolean): number {
     if (useTruth) {
       const ed = Agent_Edict(e);
       if (ed === null) continue;
-      const kind = BRUSH_KINDS[PR_GetString(ed.v.classname)];
+      const kind = Agent_BrushKind(ed);
       if (kind === undefined && ed.v.solid !== 4) continue; // SOLID_BSP
       if (kind !== undefined) glyph = Agent_MapGlyph(kind);
     }
@@ -3339,7 +3355,7 @@ function Agent_RLGather(k: number, use_truth: boolean) {
     if (m.name.charCodeAt(0) === 42) {
       // '*': a brush entity, known only by its classname
       if (ed === null) continue;
-      const kind = BRUSH_KINDS[PR_GetString(ed.v.classname)];
+      const kind = Agent_BrushKind(ed);
       if (kind === undefined) continue;
       Agent_RLOffer(
         k,
