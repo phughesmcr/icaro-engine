@@ -32,6 +32,10 @@ works. The room server reads big paks from disk as needed. No pak may be
 committed (CI fails if one is tracked), and id's data must not be deployed
 publicly; `.gitignore` excludes every `.pak`.
 
+On the launcher, Tab, the arrow keys or a gamepad's D-pad and left stick move
+between the controls, and Enter or the pad's A or Start presses one. A gamepad
+can't type in a field or open the file picker.
+
 #### Data folder
 
 Local game data lives outside the repository, in one folder every checkout and
