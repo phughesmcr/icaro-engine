@@ -18,6 +18,10 @@ class FakeCache {
     this.entries = new Map(); // url -> { body, status, statusText, headers }
   }
 
+  delete(key) {
+    return Promise.resolve(this.entries.delete(FakeCache.keyOf(key)));
+  }
+
   static keyOf(key) {
     return typeof key === "string" ? key : key.url;
   }
@@ -743,6 +747,23 @@ Deno.test("sw: a page claimed mid-load is network first until reloaded", async (
   // offline, the cache is all there is
   again.net.online = false;
   await expectResponse(await again.fetch(range(), "first-visit"), 206, "0123");
+});
+
+Deno.test("sw: updating from an older claimed list claims every open page", async () => {
+  const w = loadWorker(MUSIC_FILES);
+  const music = await w.caches.open(w.self.SW_MUSIC_CACHE_NAME);
+  const old = SCOPE + "sw-claimed-pages";
+  await music.put(old, new Response("[]"));
+  // its worker passed some formats this one answers on to the network
+  w.windows.open = ["controlled"];
+  w.windows.controlled = ["controlled"];
+  await w.lifecycle("activate");
+
+  const spy = spyNetwork(w);
+  const got = await w.fetch(trackRequest("bytes=0-3"), "controlled");
+  if (got !== spy.last) fail("not the network's own response");
+  await w.settle();
+  if ((await musicEntries(w)).has(old)) fail("old list kept");
 });
 
 Deno.test("sw: ?sw=off unregisters and leaves requests to the network", async () => {

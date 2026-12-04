@@ -463,6 +463,7 @@ function SW_CacheTrack(url) {
 // passed those to the network, so with no list under the new name, every open
 // page is claimed at activate.
 const CLAIMED_KEY = "sw-claimed-pages-2";
+const OLD_CLAIMED_KEY = "sw-claimed-pages";
 let claimedPages = null; // Promise<Set<string>>
 
 // null if no list has been saved
@@ -497,6 +498,7 @@ async function SW_NoteClaimedPages() {
   claimedPages = Promise.resolve(pages);
 
   const cache = await caches.open(MUSIC_CACHE_NAME);
+  await cache.delete(new URL(OLD_CLAIMED_KEY, scopeURL()).href);
   await cache.put(
     new URL(CLAIMED_KEY, scopeURL()).href,
     new Response(JSON.stringify([...pages])),
