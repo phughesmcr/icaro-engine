@@ -51,6 +51,7 @@ import {
   COM_StripExtension,
   Con_DPrintf,
   Con_Printf,
+  Con_Warning,
 } from "./common.ts";
 import { COM_EntFileCRCName, COM_FindFile, COM_GameDirName } from "./pak.ts";
 import { cvar_t } from "./cvar.ts";
@@ -248,16 +249,6 @@ function Mod_LoadExternalTexture(tx: texture_t): void {
   }
 
   Mod_LoadExternalTextureHook(tx.gl_texture, base, glow, false);
-}
-
-/**
- * QuakeSpasm and Ironwail console.c Con_Warning: a coloured "Warning: " (the
- * \x02 mark) and then the message, printed separately so only the prefix is
- * coloured.
- */
-function Con_Warning(msg: string): void {
-  Con_Printf("\x02Warning: ");
-  Con_Printf(msg);
 }
 
 function Mod_LoadTextures(fileofs: number, filelen: number): void {
