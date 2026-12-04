@@ -16,8 +16,10 @@ import {
   COM_SetUserPaks,
 } from "../src/core/pak.ts";
 import {
+  CDAudio_SetMusicExtensions,
   CDAudio_SetStoredTracks,
   CDAudio_TrackURLs,
+  MUSIC_HANDLERS,
 } from "../src/platform/browser/cd_audio.ts";
 import {
   UD_ClassifyPak,
@@ -457,4 +459,30 @@ Deno.test("UD_Import puts a mod's paks in its folder", async () => {
   r = await importInto([pakFile("pak0.pak")], null);
   assertEqual(r.keys, "", "a mod's pak without its name is not placed");
   assertEqual(r.lines[0].includes("folder name"), true, "says how");
+});
+
+Deno.test("UD_MountPaks plays stored tracks in every music format", async () => {
+  const exts = MUSIC_HANDLERS.map((h) => h.ext);
+  const files = Object.fromEntries(
+    [...exts, "txt"].map((ext) => [
+      "static/music/track02." + ext,
+      new Blob(["x"]),
+    ]),
+  );
+  try {
+    await UD_MountPaks(memoryStore(files));
+    CDAudio_SetMusicExtensions([...exts, "txt"]);
+    assertEqual(
+      CDAudio_TrackURLs(2, ["static"]).map((url) =>
+        url.startsWith("blob:") ? "stored" : url
+      ).join(" "),
+      exts.map(() => "stored").join(" ") + " static/music/track02.txt",
+      "every format is a stored track; other files aren't",
+    );
+  } finally {
+    CDAudio_SetMusicExtensions(null);
+    COM_SetUserPaks(new Map());
+    COM_SetUserFiles(new Map());
+    CDAudio_SetStoredTracks(new Map());
+  }
 });

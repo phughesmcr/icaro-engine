@@ -3,6 +3,8 @@
 // Icaro's base pak kept for offline play, network-first code, music cached
 // whole and served by Range, and the page's cache-urls message.
 
+import { MUSIC_HANDLERS } from "../src/platform/browser/cd_audio.ts";
+
 const SW_SOURCE = await Deno.readTextFile(new URL("../sw.js", import.meta.url));
 const ORIGIN = "https://play.example.test";
 const SCOPE = ORIGIN + "/game/";
@@ -196,6 +198,18 @@ const FILES = {
   "/game/src/late.js": "late",
   "/game/static/maps/mymap.bsp": "bsp",
 };
+
+Deno.test("sw: caches music in every format the game plays", () => {
+  const w = loadWorker(FILES);
+  const exts = MUSIC_HANDLERS.map((h) => h.ext);
+  const copied = w.self.SW_MUSIC_EXTENSIONS.join(" ");
+  if (copied !== exts.join(" ")) fail("sw.js's list differs: " + copied);
+  for (const ext of exts) {
+    const url = SCOPE + "static/music/track02." + ext;
+    const route = w.self.SW_Route(new Request(url));
+    if (route !== "music") fail(ext + " routed " + route);
+  }
+});
 
 Deno.test("sw: routes each kind of request", () => {
   const w = loadWorker(FILES);
