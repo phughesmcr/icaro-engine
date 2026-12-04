@@ -660,7 +660,7 @@ function COM_Path_f(): void {
 
 /**
  * Web-only: restarts the game with the game directory dir, or with id1 alone
- * when null. The browser's reloads the page with ?game= (app/engine_start.js).
+ * when null. The browser's reloads the page with ?game= (app/engine_start.ts).
  */
 export type host_gameswitch_t = (dir: string | null) => void;
 

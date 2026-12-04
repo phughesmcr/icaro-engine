@@ -38,7 +38,7 @@ export interface FrameLoopRenderer {
 }
 
 /**
- * src/app/main.ts's frame function: nowMs on performance.now()'s clock; false when
+ * src/app/engine_start.ts's frame function: nowMs on performance.now()'s clock; false when
  * it ran no frame.
  */
 export type FrameLoopFrame = (nowMs: number) => boolean;

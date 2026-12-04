@@ -2,7 +2,7 @@
 // Equivalent to WinQuake/sys_win.c WinMain() + main()
 //
 // This file holds only what the intro page needs: the engine, three.js and
-// the game modules are in src/app/engine_start.js, which the page starts
+// the game modules are in src/app/engine_start.ts, which the page starts
 // loading at once but runs only after Intro_Gate, so the intro is drawn
 // without waiting for them (docs/perf/perf-bundle-2026-12.md).
 
@@ -24,9 +24,9 @@ import { Pak_OnPrefetched } from "../platform/pak_prefetch.ts";
 // The engine starts downloading now, in parallel with the intro page. A
 // failure is reported where main() awaits it, not as an unhandled rejection
 // here.
-const enginePromise = import("./engine_start.js");
+const enginePromise = import("./engine_start.ts");
 enginePromise.catch(() => {});
-let engine: typeof import("./engine_start.js") | null = null;
+let engine: typeof import("./engine_start.ts") | null = null;
 enginePromise.then((module) => {
   engine = module;
 }, () => {});
