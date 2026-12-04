@@ -254,40 +254,48 @@ function icaroBasePakPlugin(): Plugin {
 
 /**
  * Serves the launcher's art (tools/base/launcher_art.js: backdrops, icons and
- * launch images) in the dev server, each file drawn from base/ when first
- * asked for. client-build writes the same files into dist/.
+ * launch images) in the dev and preview servers, each file drawn from base/
+ * when first asked for. client-build writes the same files into dist/.
  */
 function icaroArtPlugin(): Plugin {
+  const paths = new Set(LauncherArt_Paths().map((path) => "/" + path));
+  const built = new Map<string, Uint8Array>();
+  const handler = (
+    req: IncomingMessage,
+    res: ServerResponse,
+    next: () => void,
+  ) => {
+    if (req.method !== "GET" && req.method !== "HEAD") return next();
+    const url = (req.url ?? "").split("?")[0];
+    if (paths.has(url) === false) return next();
+    try {
+      let bytes = built.get(url);
+      if (bytes === undefined) {
+        const sources = Base_ReadSources(fromRoot("./base"));
+        bytes = LauncherArt_Build(url.slice(1), sources) as Uint8Array;
+        built.set(url, bytes);
+      }
+      const found = bytes;
+      sendRanged(
+        req,
+        res,
+        found.byteLength,
+        "image/png",
+        (start, end) => res.end(found.subarray(start, end + 1)),
+      );
+    } catch (e) {
+      console.error("icaro-art: " + (e as Error).message);
+      res.statusCode = 500;
+      res.end();
+    }
+  };
   return {
     name: "icaro-art",
-    apply: "serve",
     configureServer(server) {
-      const paths = new Set(LauncherArt_Paths().map((path) => "/" + path));
-      const built = new Map<string, Uint8Array>();
-      server.middlewares.use((req, res, next) => {
-        if (req.method !== "GET" && req.method !== "HEAD") return next();
-        const url = (req.url ?? "").split("?")[0];
-        if (paths.has(url) === false) return next();
-        try {
-          let bytes = built.get(url);
-          if (bytes === undefined) {
-            const sources = Base_ReadSources(fromRoot("./base"));
-            bytes = LauncherArt_Build(url.slice(1), sources) as Uint8Array;
-            built.set(url, bytes);
-          }
-          sendRanged(
-            req,
-            res,
-            bytes.byteLength,
-            "image/png",
-            (start, end) => res.end(bytes.subarray(start, end + 1)),
-          );
-        } catch (e) {
-          server.config.logger.error("icaro-art: " + (e as Error).message);
-          res.statusCode = 500;
-          res.end();
-        }
-      });
+      server.middlewares.use(handler);
+    },
+    configurePreviewServer(server) {
+      server.middlewares.use(handler);
     },
   };
 }

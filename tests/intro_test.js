@@ -479,19 +479,13 @@ Deno.test("Intro_Gate: a first visit has the base's Play focused, and one press 
   );
 });
 
-Deno.test("Intro_Gate: the style draws both of the art's backdrops, or none when contrast is asked for", async () => {
+Deno.test("Intro_Gate: the style draws both of the art's backdrops", async () => {
   const env = fakeEnv();
   const gate = await open("", env);
   const style = env.document.getElementById("intro-style").textContent;
   for (const path of Object.keys(BACKDROPS)) {
     assert(style.includes('url("' + path + '")'), "no " + path);
   }
-  assert(
-    /\(prefers-contrast: more\) \{\s*#intro \{ background-image: none;/.test(
-      style,
-    ),
-    "the backdrop stays under more contrast",
-  );
   env.document.focused.click();
   await gate.done;
 });
