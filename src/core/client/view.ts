@@ -2,6 +2,7 @@
 
 import { SERVER_OK, URL_SAFE } from "../../platform/trust.ts";
 import {
+  LERP_FINISH,
   PITCH,
   ROLL,
   STAT_HEALTH,
@@ -930,6 +931,15 @@ export function V_CalcRefdef() {
     } else if (scr_viewsize.value === 80) {
       view.origin[2] += 0.5;
     }
+  }
+
+  // QuakeSpasm (also Ironwail) view.c V_CalcRefdef: the gun's frames blend
+  // over the player's think interval (R_SetupAliasFrame)
+  if ((ent.lerpflags & LERP_FINISH) !== 0) {
+    view.lerpflags |= LERP_FINISH;
+    view.lerpfinish = ent.lerpfinish;
+  } else {
+    view.lerpflags &= ~LERP_FINISH;
   }
 
   view.model = cl.model_precache[cl.stats[STAT_WEAPON]];
