@@ -30,7 +30,30 @@ import {
   COM_SetLooseFileBasePaths,
 } from "../core/pak.ts";
 import { Pak_DropPrefetched } from "../platform/pak_prefetch.ts";
-import { M_CONTINUE_PIC, M_SetContinuePic } from "../games/quake/menu.ts";
+import {
+  M_AgentState,
+  M_CONTINUE_PIC,
+  M_SetContinuePic,
+} from "../games/quake/menu.ts";
+import { SCR_SetA11yHook } from "../core/client/gl_screen.ts";
+import { CL_SetPrintHook } from "../core/client/cl_parse.ts";
+import { key_state } from "../core/key_state.ts";
+import { key_menu } from "../core/keys.ts";
+import { SIGNONS } from "../core/client_host.ts";
+import {
+  STAT_HEALTH,
+  STAT_MONSTERS,
+  STAT_SECRETS,
+  STAT_TOTALMONSTERS,
+  STAT_TOTALSECRETS,
+} from "../core/engine_defs.ts";
+import {
+  A11y_CenterPrint,
+  A11y_Frame,
+  A11y_Init,
+  A11y_Prompt,
+  A11y_ServerPrint,
+} from "../platform/browser/a11y_mirror.ts";
 import { Cbuf_AddText } from "../core/cmd.ts";
 import { NET_LobbyJoinURL, NET_LobbyServer } from "../core/net_main.ts";
 import { NET_RegisterBrowserTransports } from "./net_browser.ts";
@@ -82,6 +105,7 @@ import {
 import {
   Agent_Attach,
   Agent_Attack,
+  Agent_CleanText,
   Agent_Command,
   Agent_Detach,
   Agent_Goto,
@@ -100,6 +124,7 @@ import {
   Agent_Screenshot,
   Agent_Step,
   Agent_TurnTo,
+  Agent_UIText,
   Agent_Use,
 } from "../games/quake/agent.ts";
 import { vid_state } from "../platform/vid_state.ts";
@@ -123,6 +148,49 @@ function WebMCP_Frame() {
   } else {
     Con_Printf("WebMCP: %d agent tools registered\n", result.registered);
   }
+}
+
+// What the accessibility mirror (src/platform/browser/a11y_mirror.ts) reads
+const a11ySources = {
+  menuOpen: () => key_state.key_dest === key_menu,
+  menu: () => {
+    const state = M_AgentState();
+    const open = Agent_Menu();
+    return {
+      // A menu without row labels has only its name, in the ui= line
+      menu: open !== null ?
+        open.menu :
+        /^ui=menu:(\w+)/.exec(Agent_UIText())?.[1] ?? "",
+      cursor: state.cursor,
+      grab: state.grab,
+      rows: open !== null ? open.rows : null,
+    };
+  },
+  game: (out) => {
+    const inLevel = cls.state === ca_connected && cls.signon === SIGNONS &&
+      cls.demoplayback === false;
+    out.level = inLevel ? cl.worldmodel : null;
+    out.title = cl.levelname;
+    out.map = cl.worldmodel !== null ? cl.worldmodel.name : "";
+    out.health = cl.stats[STAT_HEALTH];
+    out.intermission = cl.intermission;
+    out.kills = cl.stats[STAT_MONSTERS];
+    out.monsters = cl.stats[STAT_TOTALMONSTERS];
+    out.secrets = cl.stats[STAT_SECRETS];
+    out.totalSecrets = cl.stats[STAT_TOTALSECRETS];
+  },
+  demo: () => cls.demoplayback === true,
+  clean: Agent_CleanText,
+};
+
+// The screen reader's view of the game and menus. Set up before the first
+// frame, so its live regions are in the page before anything is said
+function A11y_Start() {
+  A11y_Init(a11ySources);
+  SCR_SetA11yHook((str, prompt) =>
+    prompt ? A11y_Prompt(str) : A11y_CenterPrint(str)
+  );
+  CL_SetPrintHook(A11y_ServerPrint);
 }
 
 /**
@@ -382,6 +450,7 @@ export async function Engine_Start(
 
   Agent_ExposeAPI();
   WebMCP_Frame();
+  A11y_Start();
   if (urlCfg.agent !== null) Agent_Attach(urlCfg.agent);
   if (urlCfg.map !== null && roomId === null) {
     Agent_NewGame(urlCfg.map, urlCfg.skill).catch((e) => console.error(e));
@@ -423,6 +492,8 @@ export async function Engine_Start(
 
     // Before the lockstep check, so the webmcp cvar applies in lockstep too
     WebMCP_Frame();
+    // Before it too: the menu is mirrored while an agent drives
+    A11y_Frame(timestamp);
 
     // In lockstep the agent runs the frames (src/agent.ts Agent_Step)
     if (Agent_Lockstep()) return false;

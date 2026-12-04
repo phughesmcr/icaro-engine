@@ -534,14 +534,23 @@ document it. A useful `goto` needs a graph. Options, in order:
     calling `unregisterTool` where the host has it). A link can't set it
     (`?cfg.webmcp` is refused) and nor can a remote server's `stuffcmd`, since
     `icaro_cmd` runs any console command.
-- **Accessibility mirror**:
-  - Keep a visually hidden `aria-live="polite"` region holding the status line,
-    centerprints and pickup messages.
-  - When a menu is open, add a DOM list mirroring its items, with focus
-    following `m_state` and the cursor.
-  - This gives accessibility-tree agents, which today see "(empty page)",
-    something to read. It is also real accessibility work for blind players.
-    Throttle updates (on change, at most a few per second).
+- **Accessibility mirror** (`src/platform/browser/a11y_mirror.ts`): a visually
+  hidden copy of what the canvas shows, for accessibility-tree agents and for
+  blind players. Always on in the browser client.
+  - A polite live region (`role="status"`) says level names, centerprints, the
+    server's messages (pickups, obituaries, chat), the intermission's kills and
+    secrets, and menu notes (a value changed under the cursor, a key binding
+    being awaited, a menu it can't read). It is written at most once a second,
+    drops a message repeated within 5 s, and under a flood drops server messages
+    first. A demo's messages are not announced.
+  - An assertive one (`role="alert"`) says "You died." and the y/n questions.
+  - While a menu with rows is open (`M_MenuRows`), it is a `listbox` whose
+    `aria-activedescendant` follows the cursor. The list takes the keyboard
+    focus, unless a text field or dialog has it; keys still reach the game.
+  - There is no status line: it changes every frame. `icaro.observe()` has it.
+  - Menus without rows (load, save, setup, the network and server menus, maps,
+    mods, help, credits) are only named. The console and chat input are not
+    mirrored.
 
 ### Fair play and multiplayer
 
