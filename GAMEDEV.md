@@ -99,12 +99,6 @@ need.
   found after the paks, so you needn't repack for every change; keep
   `progs.dat` in the pak. Only the paks are deployed to the web, so everything
   the game needs goes in them in the end.
-- **`gfx/pop.lmp`**: a game directory needs one in its paks for now. The
-  engine treats any pak but id's `pak0.pak` and Icaro's own base as a modified
-  game that needs the registered version (id's `COM_CheckRegistered`), and
-  Icaro's base has no `pop.lmp`, so without one the game stops with "You must
-  have the registered version to use modified games". LibreQuake's
-  (`gfx/pop.lmp` in its `pak1.pak`, GPL-2) passes the check. Never copy id's.
 
 ## Run and check it
 
@@ -117,7 +111,9 @@ http://127.0.0.1:8137/?base=icaro&game=<game>&map=<map>
 The dev server reads the data folder on each request, so reload the page after
 changing a file. In the console (the `~` key), `path` lists what was mounted
 and `map <name>` loads a map. The desktop app takes the same choice from its
-command line: `-base icaro -game <game>`.
+command line: `-base icaro -game <game>`. Choose the game at launch like this:
+the console's `game` command still asks for the registered version
+([docs/base-content.md](docs/base-content.md)).
 
 Tools for checking a game, for you and the agent:
 
@@ -180,7 +176,6 @@ The engine is GPL-2 ([README.md](README.md#license) has the details):
 
 ## Not yet
 
-- A game directory without a `gfx/pop.lmp` of its own (see "Make content").
 - Players adding a game on Icaro's base through Options, Game data. The panel
   is for mods of id's data: it offers a mod only beside registered Quake, plays
   it with `?game=<dir>` over id's data, and keeps its paks as

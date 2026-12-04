@@ -352,9 +352,8 @@ export const CLIENT_MATCH_MIN_BYTES = 1024;
  * "<game pak>: <entry> is <commercial pak>: <entry>". game is [{ path, bytes
  * }]; commercial is [{ path, entries, read(entry) }] with read resolving to an
  * entry's bytes (the paks found under CLIENT_COMMERCIAL_DIRS); own holds the
- * bytes of Icaro's own paks, whose files a game may repeat (the base's
- * gfx/pop.lmp is id's, byte for byte, as COM_CheckRegistered needs). Files are
- * matched by size, then SHA-256, whatever their names.
+ * bytes of Icaro's own paks, whose files a game may repeat. Files are matched
+ * by size, then SHA-256, whatever their names.
  */
 export async function Client_CommercialMatches(game, commercial, own) {
   const bySize = new Map();
