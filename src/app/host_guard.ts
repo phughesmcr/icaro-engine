@@ -7,7 +7,7 @@
 // loop with the page still up and nothing said: Three.js asks for the next
 // animation frame only after the callback returns, and vid_vsync.ts's
 // uncapped loop and host_hidden.ts's timer queue their next frame after it
-// too. main.js runs Host_Frame through this guard, so all of them are covered.
+// too. main.ts runs Host_Frame through this guard, so all of them are covered.
 //
 // What happens when a frame throws (an Icaro deviation):
 // - It is logged to the browser console, with its stack, and to the game's,

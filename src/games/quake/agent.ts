@@ -3,7 +3,7 @@
 // Web-only addition with no C counterpart. It lets an LLM agent or an RL
 // harness play: compact text observations, an event log, held buttons and
 // look deltas, and a lockstep clock so the game only advances when the agent
-// steps it. The design is in docs/design/agent-interface.md. main.js exposes it as
+// steps it. The design is in docs/design/agent-interface.md. src/app/main.ts exposes it as
 // window.icaro. Nothing here touches window or document at import time.
 
 import {
@@ -617,7 +617,7 @@ function Agent_StatEvents() {
 
 /**
  * mode 'realtime' leaves the game running; 'lockstep' freezes it between
- * Agent_Step calls (main.js stops calling Host_Frame) and pins the frame time
+ * Agent_Step calls (src/app/main.ts stops calling Host_Frame) and pins the frame time
  * to one tic, so each step tic is exactly 1/72 s of game time.
  */
 export function Agent_Attach(mode: string = "realtime"): AgentMode {
@@ -682,7 +682,7 @@ export function Agent_Tics() {
   return agent_tics;
 }
 
-// main.js skips its own Host_Frame while this is true
+// src/app/main.ts skips its own Host_Frame while this is true
 export function Agent_Lockstep() {
   return agent_mode === "lockstep";
 }

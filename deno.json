@@ -9,8 +9,8 @@
     "zod": "npm:zod@4.6.7",
     "@babel/parser": "npm:@babel/parser@8.1.3",
     "@zip.js/zip.js": "https://cdn.jsdelivr.net/npm/@zip.js/zip.js@2.25.0/dist/zip-core-external.min.js",
-    "libopenmpt": "./static/vendor/chiptune3-0.8.10/libopenmpt.worklet.js",
-    "nipplejs": "./static/vendor/nipplejs-1.0.4/index.mjs"
+    "libopenmpt": "./web/static/vendor/chiptune3-0.8.10/libopenmpt.worklet.js",
+    "nipplejs": "./web/static/vendor/nipplejs-1.0.4/index.mjs"
   },
   "exclude": [
     "vite.config.ts",
@@ -18,8 +18,7 @@
   ],
   "lint": {
     "include": [
-      "main.js",
-      "sw.js",
+      "web/sw.js",
       "src/",
       "server/",
       "desktop/",
@@ -32,7 +31,7 @@
       "tools/worktree_setup.js"
     ],
     "exclude": [
-      "static/",
+      "web/static/",
       "docs/",
       "tests/fixtures/",
       "cloudflare/client/dist/",
@@ -62,7 +61,7 @@
     "sortNamedExports": "caseInsensitive",
     "newLineKind": "lf",
     "exclude": [
-      "static/",
+      "web/static/",
       "tests/fixtures/",
       "cloudflare/client/dist/",
       "desktop/build/",
@@ -94,7 +93,7 @@
     "perf": "node tools/browser/perf.js",
     "agent-mcp": "deno run --no-prompt --allow-read --allow-env=ICARO_DATA,HOME,USERPROFILE server/agent_mcp.ts",
     "dev-mcp": "deno run --no-prompt --allow-read --allow-write --allow-env=ICARO_DATA,HOME,USERPROFILE --allow-run=deno,node server/dev_mcp.ts",
-    "check": "deno check main.js src/platform/*.ts src/platform/browser/*.ts src/platform/desktop/*.ts src/core/*.ts src/render/*.ts src/games/quake/*.ts src/app/dev/*.ts tools/dev/*.ts server/*.ts desktop/main.js cloudflare/client/build.js tools/base/main.js tools/base/qc_main.js tools/base/render.js tools/fetch_data.js tools/layer_graph.js tools/worktree_setup.js tests/net_channel_test.ts tests/quic_listen_test.ts tests/desktop_adapter_test.ts",
+    "check": "deno check src/app/main.ts src/platform/*.ts src/platform/browser/*.ts src/platform/desktop/*.ts src/core/*.ts src/render/*.ts src/games/quake/*.ts src/app/dev/*.ts tools/dev/*.ts server/*.ts desktop/main.js cloudflare/client/build.js tools/base/main.js tools/base/qc_main.js tools/base/render.js tools/fetch_data.js tools/layer_graph.js tools/worktree_setup.js tests/net_channel_test.ts tests/quic_listen_test.ts tests/desktop_adapter_test.ts",
     "ci": "deno fmt --check && deno task test && deno task lint && deno task check",
     "worktree-setup": "deno run --allow-read --allow-write=. --allow-run=git,cp,ln,npm tools/worktree_setup.js",
     "base-build": "deno run --no-prompt --allow-read --allow-write --allow-env=ICARO_DATA,HOME,USERPROFILE tools/base/main.js",

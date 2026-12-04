@@ -9,6 +9,8 @@ import {
 import { Base_ReadSources } from "../tools/base/sources.js";
 import { assert } from "./support/assert.js";
 const root = new URL("../", import.meta.url);
+// what the site serves at its root: manifest and page paths are relative to it
+const web = new URL("web/", root);
 
 const sources = Base_ReadSources(new URL("base", root).pathname);
 const generated = new Set(LauncherArt_Paths());
@@ -17,7 +19,7 @@ const generated = new Set(LauncherArt_Paths());
 async function pngSize(path) {
   const data = generated.has(path) ?
     LauncherArt_Build(path, sources) :
-    await Deno.readFile(new URL(path, root));
+    await Deno.readFile(new URL(path, web));
   const view = new DataView(data.buffer);
   assert(view.getUint32(12) === 0x49484452, `${path}: no IHDR`);
   return `${view.getUint32(16)}x${view.getUint32(20)}`;
@@ -25,7 +27,7 @@ async function pngSize(path) {
 
 // width and height from a JPEG's frame header (SOF0-SOF2)
 async function jpegSize(path) {
-  const data = await Deno.readFile(new URL(path, root));
+  const data = await Deno.readFile(new URL(path, web));
   const view = new DataView(data.buffer);
   assert(view.getUint16(0) === 0xffd8, `${path}: not a JPEG`);
   for (let pos = 2; pos + 9 < data.length;) {
@@ -41,9 +43,9 @@ async function jpegSize(path) {
 const SIZE_OF = { "image/png": pngSize, "image/jpeg": jpegSize };
 
 const manifest = JSON.parse(
-  await Deno.readTextFile(new URL("manifest.webmanifest", root)),
+  await Deno.readTextFile(new URL("web/manifest.webmanifest", root)),
 );
-const html = await Deno.readTextFile(new URL("index.html", root));
+const html = await Deno.readTextFile(new URL("web/index.html", root));
 
 Deno.test("every manifest image has the size it declares", async () => {
   const images = [...manifest.icons, ...manifest.screenshots]

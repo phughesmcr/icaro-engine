@@ -93,7 +93,7 @@ Deno.test("UD_ClassifyPak places each pak by its contents, not its name", () => 
   }
 });
 
-Deno.test("UD_PakKey is the URL main.js fetches", () => {
+Deno.test("UD_PakKey is the URL src/app/main.ts fetches", () => {
   assertEqual(UD_PakKey("id1"), "static/pak1.pak", "registered");
   assertEqual(UD_PakKey("id1/pak0"), "static/pak0.pak", "id1's pak0");
   assertEqual(UD_PakKey("hipnotic"), "static/hipnotic/pak0.pak", "hipnotic");

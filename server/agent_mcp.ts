@@ -84,7 +84,7 @@ const MAP_MAX_SIZE = 41;
 
 const MISSION_PACK_FLAGS = ["-rogue", "-hipnotic", "-quoth"];
 
-// -base names: main.js's ?base= (URLCFG_BASE_DIRS in src/url_config.ts, plus
+// -base names: src/app/main.ts's ?base= (URLCFG_BASE_DIRS in src/url_config.ts, plus
 // id1; tests/agent_mcp_content_test.js checks that they agree)
 export const AGENT_MCP_BASES = [
   "id1",

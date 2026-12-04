@@ -46,7 +46,7 @@ jobs:
           fi
           files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --jq '.[].filename')
           own='^(\.github/workflows/runtime\.yml|\.tool-versions|deno\.json|deno\.lock)$'
-          smoke='^(src/|static/|base/|tools/base/|tools/browser/|cloudflare/client/|main\.js$|index\.html$|sw\.js$|manifest\.webmanifest$|vite\.config\.ts$|package(-lock)?\.json$|server/(data_dir|game_data)\.js$|tools/fetch_data\.js$)'
+          smoke='^(src/|web/|base/|tools/base/|tools/browser/|cloudflare/client/|vite\.config\.ts$|package(-lock)?\.json$|server/(data_dir|game_data)\.js$|tools/fetch_data\.js$)'
           image='^(src/|server/|\.dockerignore$|tools/check_container_image\.sh$|tools/fetch_data\.js$)'
           if printf '%s\n' "$files" | grep -q -E "$own|$smoke"; then
             echo "smoke=true" >> "$GITHUB_OUTPUT"

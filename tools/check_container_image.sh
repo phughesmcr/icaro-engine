@@ -73,8 +73,9 @@ check_context() {
 export_context . "$work/ctx-tree"
 check_context "working tree" "$work/ctx-tree"
 
-# 2. A copy with decoys, in the places registered data lives (static/ as it
-# did before the data folder, and data/ and .quake/ as it does now). PAK1.PAK,
+# 2. A copy with decoys, in the places registered data lives (static/ and
+# web/static/ as it did before the data folder, and data/ and .quake/ as it
+# does now). PAK1.PAK,
 # not pak1.pak, at the top of static/: the real file had that name, and both
 # would clash on a case-insensitive file system.
 mkdir "$work/decoy"
@@ -89,6 +90,7 @@ for f in \
 	static/mg1/pak0.pak static/mg3/pak0.pak static/dopa/pak0.pak static/ctf/pak0.pak \
 	data/librequake/id1/pak0.pak data/id1/PAK0.PAK data/rerelease/id1/pak0.pak \
 	.quake/id1/PAK0.PAK .quake/hipnotic/pak0.pak \
+	web/static/pak0.pak web/static/id1/pak0.pak web/static/rerelease/id1/pak0.pak \
 	static/maps/decoy.pak server/decoy.pak server/decoy.PAK src/decoy.pak \
 	decoy.pak \
 	server/cert.pem server/key.pem server/decoy.key server/decoy.crt \

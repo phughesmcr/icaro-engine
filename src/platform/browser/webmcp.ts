@@ -5,7 +5,7 @@
 // Gracefully no-ops when `document.modelContext.registerTool` is unavailable.
 //
 // Opt-in: nothing is registered until the player sets the archived `webmcp`
-// cvar to 1 (console or saved config). main.js registers the cvar and calls
+// cvar to 1 (console or saved config). src/app/main.ts registers the cvar and calls
 // WebMCP_Sync every frame, so changing it registers or removes the tools
 // live. A URL can't set it (it has no URL_SAFE flag and no url_config.ts
 // value check) and nor can a remote server (it has no SERVER_OK flag; see

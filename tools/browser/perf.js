@@ -372,7 +372,7 @@ function describe() {
 // counts requestAnimationFrame callbacks, so it can't count the frames of the
 // vid_vsync 0 loop; the dev server's module can (not the production bundle).
 async function engineFrameCount() {
-  const m = await import("/src/render/r_state.ts");
+  const m = await import(globalThis.__icaroDevSrc + "render/r_state.ts");
   return m.r_state.r_framecount;
 }
 
@@ -958,7 +958,7 @@ try {
 const report = {
   startedAt,
   commit: git("rev-parse", "HEAD"),
-  dirty: (git("status", "--porcelain", "--", "src", "main.js") ?? "") !== "",
+  dirty: (git("status", "--porcelain", "--", "src", "web") ?? "") !== "",
   browser: `${browser.browserType().name()} ${browser.version()}`,
   machine: {
     platform: `${platform()} ${release()}`,

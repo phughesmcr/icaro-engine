@@ -22,7 +22,7 @@
 //   ?scale=<n>           the 3D view's render scale (vid.ts)
 //   ?cfg.<cvar>=<value>  a URL_SAFE client setting (platform/trust.ts) with a
 //                        check in URLCFG_CVARS, for this page load only:
-//                        main.js sets it with Cvar_SetTransient, so it is
+//                        src/app/main.ts sets it with Cvar_SetTransient, so it is
 //                        never written to the saved config
 //
 // Not read here: ?room=, ?server= and ?transport= (connection plumbing in
@@ -598,7 +598,7 @@ export function URLCfg_Parse(search: string | URLSearchParams): URLCfg_Config {
 /**
  * The command line URLCfg_Parse's result stands for, as COM_InitArgv takes
  * it: [] when there is nothing to pass, otherwise "quake" and the flags.
- * withGame false leaves ?game= out (main.js: the link asked for a pack of
+ * withGame false leaves ?game= out (src/app/main.ts: the link asked for a pack of
  * id's data that this browser doesn't have, so LibreQuake plays without it).
  */
 export function URLCfg_Argv(
@@ -667,7 +667,7 @@ export function URLCfg_GameSwitchSearch(
   }
   const renderer = URLCfg_Renderer(old);
   if (renderer !== null) out.set("renderer", renderer);
-  if (old.get("sw") === "off") out.set("sw", "off"); // main.js SW_Register
+  if (old.get("sw") === "off") out.set("sw", "off"); // src/app/main.ts SW_Register
   for (const [name, value] of cfg.cvars) out.set("cfg." + name, value);
 
   return "?" + out.toString();

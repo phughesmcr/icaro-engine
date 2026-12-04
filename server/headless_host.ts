@@ -327,7 +327,7 @@ export function headless_search_paths(opts: HeadlessOptions = {}) {
  *   mounted too, as the browser does). It defaults to GD_PAK_SEQUENCE for
  *   the default pak.
  * opts.base: a basedir holding id1/ and the game directories, such as
- *   <data>/rerelease (the 2021 rerelease's layout; main.js's ?base=) or
+ *   <data>/rerelease (the 2021 rerelease's layout; src/app/main.ts's ?base=) or
  *   GD_ICARO_DIR (Icaro's own base). The pak then defaults to
  *   <base>/id1/pak0.pak, with pak_sequence defaulting to true. Without it, the basedir is the pak's directory, or its parent when
  *   that directory is named id1 (as game_server.ts resolves it).
@@ -343,7 +343,7 @@ export function headless_search_paths(opts: HeadlessOptions = {}) {
  * of them are mounted before Host_Init, which loads gfx.wad, the palette and
  * quake.rc from the search path. Loose files (maps not in a pak, .lit files)
  * are looked up in the game directories, last mounted first, then next to the
- * id1 pak, then in the data folder's id1/ when opts.base is set (as main.js does with
+ * id1 pak, then in the data folder's id1/ when opts.base is set (as src/app/main.ts does with
  * static/).
  */
 export async function headless_init(opts: HeadlessOptions = {}) {

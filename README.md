@@ -43,6 +43,9 @@ with HTTP Range, so large paks load lazily. Pick content with `?base=`
 
 - `src/`: the engine, in layers: `platform/`, `core/`, `render/`,
   `games/quake/`, `app/` ([docs/architecture-plan.md](docs/architecture-plan.md)).
+  `src/app/main.ts` is the page's entry.
+- `web/`: what the site serves as it is, and Vite's root: `index.html`,
+  `sw.js`, `manifest.webmanifest`, and `static/` (icons, vendored libraries).
 - `server/`: the lobby, room server and headless host
   ([server/README.md](server/README.md)).
 - `cloudflare/`: the client, lobby and LibreQuake Workers.

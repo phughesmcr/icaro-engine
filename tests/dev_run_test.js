@@ -347,7 +347,11 @@ Deno.test("deno task dev-run runs a script with its own permissions", async () =
 
 // What may never reach a dev tool: the page, the room server, and the MCP
 // server a playing agent talks to
-const ROOTS = ["main.js", "server/game_server.ts", "server/agent_mcp.ts"];
+const ROOTS = [
+  "src/app/main.ts",
+  "server/game_server.ts",
+  "server/agent_mcp.ts",
+];
 
 // Dev files the roots reach, and files outside src/app/dev/ that name it in a
 // string (an import() the graph can't follow)
@@ -375,7 +379,7 @@ function devLeaks(root) {
 
 Deno.test("dev tools: the game and the servers don't import src/app/dev/", () => {
   const { reached, leaks } = devLeaks(ROOT);
-  // the walk goes through: from main.js's import() to the server code
+  // the walk goes through: from src/app/main.ts's import() to the server code
   for (
     const file of [
       "src/app/engine_start.js",
@@ -402,7 +406,7 @@ Deno.test("dev tools: the import-graph check sees a leak", async () => {
     await write("src/app/dev/edit.ts", "export const b = 1;\n");
     await write("src/app/a.js", 'import "./dev/guard.ts";\n');
     await write("src/app/b.js", 'export * from "./dev/edit.ts";\n');
-    await write("main.js", 'await import("./src/app/a.js");\n');
+    await write("src/app/main.ts", 'await import("./a.js");\n');
     await write("server/game_server.ts", 'import "../src/app/b.js";\n');
     await write("server/other.js", "const m = `../src/app/dev/${1}.ts`;\n");
 

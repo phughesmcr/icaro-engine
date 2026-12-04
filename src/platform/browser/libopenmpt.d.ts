@@ -1,5 +1,5 @@
 // Types for the parts of libopenmpt's Emscripten build
-// (static/vendor/chiptune3-0.8.10/libopenmpt.worklet.js) that bgm_tracker.ts
+// (web/static/vendor/chiptune3-0.8.10/libopenmpt.worklet.js) that bgm_tracker.ts
 // calls. The vendored module ships no declarations.
 
 /**

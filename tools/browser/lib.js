@@ -23,6 +23,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
   statSync,
   symlinkSync,
@@ -30,7 +31,7 @@ import {
 } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 
@@ -140,6 +141,7 @@ export async function startServer(
     SERVER.mode = "external";
     return () => {};
   }
+  DEV_SRC = devSrcUrl(root);
   const vite = root + "node_modules/vite/bin/vite.js";
   if (existsSync(vite) === false) {
     throw new Error("Vite is missing: run `npm ci` first");
@@ -160,8 +162,10 @@ export async function startServer(
       "--logLevel",
       "warn",
     ]);
+    // what Vite doesn't build, from web/ (cloudflare/client/build.js copies
+    // the same)
     for (const name of ["static", "manifest.webmanifest", "sw.js"]) {
-      symlinkSync(ROOT + name, join(outDir, name));
+      symlinkSync(ROOT + "web/" + name, join(outDir, name));
     }
     SERVER.mode = "prod";
     SERVER.outDir = outDir;
@@ -244,7 +248,7 @@ export async function startBuiltServer() {
     ROOT + "node_modules/vite/bin/vite.js",
     "preview",
     "--outDir",
-    "cloudflare/client/dist",
+    ROOT + "cloudflare/client/dist",
     "--host",
     HOST,
     "--port",
@@ -442,6 +446,26 @@ export function gpuErrorProbe() {
 }
 
 /**
+ * The URL that `<root>src/` has on the Vite dev server serving that checkout.
+ * Vite's root is web/ (vite.config.ts), so the page loads modules outside it
+ * as /@fs/ URLs, and an import by any other URL would be a second copy of the
+ * module. A checkout from before web/ existed serves them at /src/.
+ */
+export function devSrcUrl(root = ROOT) {
+  if (existsSync(join(root, "web", "index.html")) === false) return "/src/";
+  const path = realpathSync(root).split(sep).join("/");
+  return "/@fs" + (path.startsWith("/") ? "" : "/") + path + "/src/";
+}
+
+/** Runs in the page before its scripts: where engine modules load from. */
+export function devSrcProbe(src) {
+  globalThis.__icaroDevSrc = src;
+}
+
+/** devSrcUrl for the checkout startServer serves. */
+let DEV_SRC = devSrcUrl();
+
+/**
  * Opens a page that records problems into `problems` (an array of strings):
  * console errors, uncaught page errors, failed requests and 404s outside
  * ALLOWED_404, and WebGPU warnings and errors from the console. Call
@@ -456,6 +480,7 @@ export async function openPage(
 ) {
   const page = await context.newPage();
   await page.addInitScript(gpuErrorProbe);
+  await page.addInitScript(devSrcProbe, DEV_SRC);
   page.on("console", (msg) => {
     const type = msg.type();
     const text = msg.text();
@@ -600,7 +625,7 @@ export async function openGame(page, query, timeout) {
 /**
  * Waits until the client is fully signed on to `map` (what the agent API
  * calls ready: src/games/quake/agent.ts Agent_Ready) and the renderer has
- * drawn frames since. src/app/engine_start.js (the engine half of main.js)
+ * drawn frames since. src/app/engine_start.js (the engine half of src/app/main.ts)
  * exposes cls, cl, sv, scene and renderer on window for debugging;
  * renderer.info counts the frames three.js has rendered.
  */

@@ -48,7 +48,7 @@ function drawText(image, conchars, text, x, y, scale, colour) {
 }
 
 /**
- * The Icaro mark's shapes, as static/icon.svg draws them (512x512, its group
+ * The Icaro mark's shapes, as web/static/icon.svg draws them (512x512, its group
  * moved down 36): the sun's [ x, y, radius ] and each wing's polygon.
  */
 export const MARK_SUN = [256, 176, 72];
@@ -60,7 +60,7 @@ export const MARK_WING_R = MARK_WING.map((v, i) => i % 2 === 0 ? 512 - v : v);
 
 /**
  * The console background: a dark blue-grey vertical gradient (dithered
- * between neighbouring palette indices), the Icaro mark of static/icon.svg (a
+ * between neighbouring palette indices), the Icaro mark of web/static/icon.svg (a
  * sun above two raised wings) dimmed so the console's text stays readable, and
  * the name under it. Returns the lump (a qpic). conchars is the built conchars
  * lump, for the name.

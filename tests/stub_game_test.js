@@ -418,7 +418,7 @@ function relativeImports(path, text) {
 
 /**
  * The files reachable from `entry` (whose source is `text`): path -> the file
- * that first imported it. Edges out of main.js, src/ and server/ come from
+ * that first imported it. Edges out of src/ and server/ come from
  * tools/layer_graph.js; files it doesn't read (tests/, tools/) are parsed
  * here.
  */

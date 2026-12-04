@@ -1246,7 +1246,7 @@ export function NET_Init(): void {
   net_drivers[0].Close = Loop_Close;
   net_drivers[0].Shutdown = Loop_Shutdown;
 
-  // Browser remote transports (registered by main.js via net_browser.ts)
+  // Browser remote transports (registered by src/app/main.ts via net_browser.ts)
   if (_browser.wt !== null && _browser.wt.available() === true) {
     const d = net_state.net_numdrivers;
     net_state.net_numdrivers = d + 1;

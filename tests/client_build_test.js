@@ -9,8 +9,10 @@ import {
   Client_Art,
   CLIENT_BASE_PAK,
   Client_BasePak,
+  CLIENT_BUNDLE,
   Client_CheckDist,
   Client_DenyReason,
+  Client_DistPath,
   CLIENT_ENGINE_PAK,
   Client_EnginePak,
   CLIENT_FILES,
@@ -38,14 +40,14 @@ const root = new URL("../", import.meta.url);
 Deno.test("client build: allowlist takes the client and nothing else", () => {
   for (
     const path of [
-      "index.html",
-      "main.js",
-      "sw.js",
-      "manifest.webmanifest",
+      "web/index.html",
+      "src/app/main.ts",
+      "web/sw.js",
+      "web/manifest.webmanifest",
       "LICENSE",
       "src/host.js",
-      "static/maps/mymap.bsp",
-      "static/splash/a.png",
+      "web/static/maps/mymap.bsp",
+      "web/static/splash/a.png",
     ]
   ) {
     assert(Client_Allowed(path), `${path} should be allowed`);
@@ -63,6 +65,9 @@ Deno.test("client build: allowlist takes the client and nothing else", () => {
       "vite.config.ts",
       ".gitignore",
       "AGENTS.md",
+      "index.html",
+      "static/icon.svg",
+      "web/README.md",
     ]
   ) {
     assert(Client_Allowed(path) === false, `${path} should not be allowed`);
@@ -122,15 +127,15 @@ Deno.test("client build: a tracked bad file fails the build", () => {
   const { files, denied, missing } = Client_SelectFiles([
     ...CLIENT_FILES,
     "src/host.js",
-    "static/pak0.pak",
+    "web/static/pak0.pak",
     "server/key.pem",
   ]);
   assert(missing.length === 0, `missing: ${missing}`);
   assert(
-    denied.length === 1 && denied[0].path === "static/pak0.pak",
+    denied.length === 1 && denied[0].path === "web/static/pak0.pak",
     `denied: ${JSON.stringify(denied)}`,
   );
-  assert(files.includes("static/pak0.pak") === false, "pak0 selected");
+  assert(files.includes("web/static/pak0.pak") === false, "pak0 selected");
   assert(files.includes("server/key.pem") === false, "server file selected");
 });
 
@@ -140,26 +145,33 @@ Deno.test("client build: missing root files are reported", () => {
 });
 
 Deno.test("client build: sw.js precache list and index.html links are deployable", async () => {
-  const sw = await Deno.readTextFile(new URL("sw.js", root));
+  const sw = await Deno.readTextFile(new URL("web/sw.js", root));
   const shell = sw.match(/const SHELL = \[([\s\S]*?)\];/);
   assert(shell !== null, "no SHELL list in sw.js");
   const precached = [...shell[1].matchAll(/"([^"]+)"/g)].map((m) => m[1])
     .filter((path) => path !== "./");
   assert(precached.length > 0, "empty SHELL list");
 
-  const html = await Deno.readTextFile(new URL("index.html", root));
+  const html = await Deno.readTextFile(new URL("web/index.html", root));
   const linked = [...html.matchAll(/(?:href|src)="([^"]+)"/g)]
     .map((m) => m[1])
     .filter((ref) => /^[a-z]+:|^\/\/|^#/i.test(ref) === false);
   assert(linked.length > 0, "no local links in index.html");
 
-  // tracked files, or the art that client-build draws
+  // tracked files, or the art that client-build draws. A site path is
+  // web/<path> in the repository, except the entry, which is in src/ (the
+  // page loads it as ../src/app/main.ts)
   const art = new Set(LauncherArt_Paths());
   for (const path of [...precached, ...linked]) {
-    assert(Client_Allowed(path), `${path} is not on the allowlist`);
-    const reason = Client_DenyReason(path);
-    assert(reason === null, `${path} denied: ${reason}`);
-    if (art.has(path) === false) await Deno.stat(new URL(path, root));
+    const repo = path.startsWith("../src/") ?
+      path.slice("../".length) :
+      path === CLIENT_BUNDLE ?
+      path :
+      "web/" + path;
+    assert(Client_Allowed(repo), `${repo} is not on the allowlist`);
+    const reason = Client_DenyReason(repo);
+    assert(reason === null, `${repo} denied: ${reason}`);
+    if (art.has(path) === false) await Deno.stat(new URL(repo, root));
   }
 });
 
@@ -214,8 +226,12 @@ Deno.test("client build: dist/ may hold the base pak, by its exact path only", (
     Client_CheckDist(["static/engine.pak"], ["static/engine.pak"]).length === 1,
     "an engine.pak elsewhere passed the dist/ check",
   );
-  // a tracked copy is still refused: committing a pak stays banned
-  const { denied } = Client_SelectFiles([...CLIENT_FILES, CLIENT_BASE_PAK]);
+  // a tracked copy (under web/, where it would be served from) is still
+  // refused: committing a pak stays banned
+  const { denied } = Client_SelectFiles([
+    ...CLIENT_FILES,
+    "web/" + CLIENT_BASE_PAK,
+  ]);
   assert(denied.length === 1, "a tracked base pak was selected");
 });
 
@@ -261,8 +277,8 @@ Deno.test("client build: the launcher's art is built from tracked sources", asyn
 
 Deno.test("client build: _headers hashes inline scripts and sets immutable caching for /assets/*", async () => {
   // Source index.html keeps the dev-only import map (one inline script; SW
-  // registration lives in main.js)
-  const html = await Deno.readTextFile(new URL("index.html", root));
+  // registration lives in src/app/main.ts)
+  const html = await Deno.readTextFile(new URL("web/index.html", root));
   const scripts = Client_InlineScripts(html);
   assert(scripts.length === 1, `inline scripts: ${scripts.length}`);
   assert(
@@ -342,27 +358,27 @@ Deno.test("client build: an external script is not hashed", () => {
   assert(scripts.length === 1 && scripts[0] === "a()", `${scripts}`);
 });
 
-Deno.test("client build: Vite consumes main.js, index.html, src/ and static/vendor/", () => {
+Deno.test("client build: Vite consumes the entry, index.html, src/ and static/vendor/", () => {
   for (
     const path of [
-      "main.js",
-      "index.html",
+      "src/app/main.ts",
+      "web/index.html",
       "src/games/quake/host.js",
       "src/platform/sys.ts",
       "src/core/mathlib.ts",
       "src/platform/browser/host_tick_worker.js",
-      "static/vendor/nipplejs-1.0.4/index.mjs",
+      "web/static/vendor/nipplejs-1.0.4/index.mjs",
     ]
   ) {
     assert(Client_IsBundleInput(path), path + " should be a Vite input");
   }
   for (
     const path of [
-      "sw.js",
-      "manifest.webmanifest",
+      "web/sw.js",
+      "web/manifest.webmanifest",
       "LICENSE",
-      "static/icon.svg",
-      "static/screenshots/e1m1.jpg",
+      "web/static/icon.svg",
+      "web/static/screenshots/e1m1.jpg",
     ]
   ) {
     assert(
@@ -415,18 +431,18 @@ Deno.test("client build: source map names repository paths, selected ones only",
     "file:///home/someone/engine/cloudflare/client/dist/assets/index-abc.js.map",
   );
   const inputs = [
-    "main.js",
+    "src/app/main.ts",
     "src/games/quake/host.js",
     "src/platform/sys.ts",
-    "static/vendor/nipplejs-1.0.4/index.mjs",
+    "web/static/vendor/nipplejs-1.0.4/index.mjs",
   ];
   const map = {
     version: 3,
     sources: [
       "../../../../src/games/quake/host.js",
       "../../../../src/platform/sys.ts",
-      "../../../../main.js",
-      "../../../../static/vendor/nipplejs-1.0.4/index.mjs",
+      "../../../../src/app/main.ts",
+      "../../../../web/static/vendor/nipplejs-1.0.4/index.mjs",
       "../../../../node_modules/three/build/three.module.js",
       "../../../../__vite-browser-external",
     ],
@@ -434,7 +450,7 @@ Deno.test("client build: source map names repository paths, selected ones only",
   const out = Client_SourceMap(map, mapURL, repo, inputs);
   assert(
     out.sources.join() ===
-      "src/games/quake/host.js,src/platform/sys.ts,main.js,static/vendor/nipplejs-1.0.4/index.mjs,node_modules/three/build/three.module.js,__vite-browser-external",
+      "src/games/quake/host.js,src/platform/sys.ts,src/app/main.ts,web/static/vendor/nipplejs-1.0.4/index.mjs,node_modules/three/build/three.module.js,__vite-browser-external",
     out.sources.join(),
   );
   assert(out.version === 3, "fields lost");
@@ -469,7 +485,7 @@ Deno.test("client build: Client_IndexAssets and Client_ServiceWorker wire hashed
     "no assets passed",
   );
 
-  const sw = await Deno.readTextFile(new URL("sw.js", root));
+  const sw = await Deno.readTextFile(new URL("web/sw.js", root));
   const rewritten = Client_ServiceWorker(
     sw,
     [...assets, "assets/host_tick_worker-B4ZfpLN3.js"],
@@ -480,8 +496,8 @@ Deno.test("client build: Client_IndexAssets and Client_ServiceWorker wire hashed
     assert(shell.includes('"' + asset + '"'), asset + " isn't precached");
   }
   assert(
-    shell.includes('"main.js"') === false,
-    "plain main.js still precached",
+    shell.includes('"' + CLIENT_BUNDLE + '"') === false,
+    "the unbuilt entry is still precached",
   );
   assert(
     rewritten.includes('const CACHE_NAME = "icaro-v2-deadbeef1234";'),
@@ -505,8 +521,8 @@ Deno.test("client build: Client_IndexAssets and Client_ServiceWorker wire hashed
 });
 
 Deno.test("client build: static/llms.txt ships as it is, and index.html links it", async () => {
-  const path = "static/llms.txt";
-  const html = await Deno.readTextFile(new URL("index.html", root));
+  const path = "web/static/llms.txt";
+  const html = await Deno.readTextFile(new URL("web/index.html", root));
   assert(
     /<link\b[^>]*rel="alternate"[^>]*href="static\/llms\.txt">/.test(html),
     "index.html has no link to llms.txt",
@@ -516,6 +532,7 @@ Deno.test("client build: static/llms.txt ships as it is, and index.html links it
   assert(Client_DenyReason(path) === null, "denied");
   assert(Client_IsBundleInput(path) === false, "Vite would consume it");
   assert(CLIENT_FILES.includes(path), "a build without it must fail");
+  assert(Client_DistPath(path) === "static/llms.txt", Client_DistPath(path));
   assert(Client_CheckDist([path], [path]).length === 0, "a stray in dist/");
 
   const text = await Deno.readTextFile(new URL(path, root));

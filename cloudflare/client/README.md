@@ -24,8 +24,9 @@ per file and 20,000 files per version.
 
 ## What gets deployed
 
-`build.js` copies only files git tracks, from `index.html`, `main.js`, `sw.js`,
-`manifest.webmanifest`, `LICENSE`, `src/` and `static/`. It fails if any of them
+`build.js` copies only files git tracks, from `web/` (`index.html`, `sw.js`,
+`manifest.webmanifest` and `static/`, each to the same path in `dist/`),
+`src/` and `LICENSE`. It fails if any of them
 is a pak (no game data is copied), sits in a registered-data or music folder
 (`hipnotic`, `rogue`, `rerelease`, `id1`, `mg1`, `mg3`, `dopa`, `ctf`,
 `librequake`, `music`), or is a key, certificate, env file or dotfile. It then
@@ -33,7 +34,7 @@ checks what landed in `dist/` against the same rules. It refuses to run while a
 client file, `base/` or `tools/base/` has uncommitted changes, so a deploy is
 what `HEAD` holds; `--allow-dirty` overrides that for a test deploy.
 `tests/client_build_test.js` covers the rules and checks that every file `sw.js`
-precaches and `index.html` links is on the allowlist. `static/llms.txt` (the
+precaches and `index.html` links is on the allowlist. `web/static/llms.txt` (the
 play surface, for agents on the page) is copied as it is, and the build fails
 without it.
 
@@ -44,7 +45,7 @@ The build makes them from the tracked files in `base/` with
 base-build`'s code (no compiler: `progs.dat` is committed), and the
 check on `dist/` allows those exact paths and no other pak.
 
-`main.js` and `src/` aren't copied. The build bundles them (see "The bundle"
+`src/app/main.ts` and `src/` aren't copied. The build bundles them (see "The bundle"
 below), and the bundle may be made only from files the allowlist selected.
 
 Registered data never reaches the Worker: `.gitignore` keeps it out of git, the
@@ -54,25 +55,25 @@ repository root.
 
 ## The bundle
 
-Vite 8 (Rolldown, `vite.config.ts`) bundles `main.js`, what it imports from
+Vite 8 (Rolldown, `vite.config.ts`) bundles `src/app/main.ts`, what it imports from
 `src/` (Workers and AudioWorklets included) and the libraries in
-`static/vendor/` and `node_modules/three` into content-hashed files in
+`web/static/vendor/` and `node_modules/three` into content-hashed files in
 `dist/assets/`. Run `npm ci` once first; `package-lock.json` pins Vite and
 three. `deno task serve` runs Vite's dev server on the unbundled modules.
 
-- **No import map.** The source `index.html` keeps its import map as the list of
+- **No import map.** The source `web/index.html` keeps its import map as the list of
   vendored libraries and their integrity hashes; the Vite plugin strips it, and
   the build fails if the built page still has one.
 - **Workers.** The build fails unless Vite emitted `host_tick_worker` and
   `bgm_tracker_worklet` assets, and if the page links an asset that isn't in
   `dist/`.
-- **Engine chunk.** `main.js` loads the engine (`src/app/engine_start.js`, with
+- **Engine chunk.** `src/app/main.ts` loads the engine (`src/app/engine_start.js`, with
   three.js) by dynamic `import()` after the intro page. Vite adds no preload for
   that, so the `icaro-engine-preload` plugin in `vite.config.ts` adds
   `modulepreload` links for it to `dist/index.html`: the browser fetches it with
   the entry chunk, and the service worker's precache (next item) holds it.
 - **Service worker.** `dist/sw.js` precaches the hashed entry, preload and
-  Worker assets in place of `main.js`, and its `CACHE_NAME` gets a 12-character
+  Worker assets in place of `src/app/main.ts`, and its `CACHE_NAME` gets a 12-character
   build id, so each deploy's caches replace the last one's on activate.
 - **Caching.** `_headers` marks `/assets/*` immutable: a changed file gets a new
   name.

@@ -3,7 +3,7 @@
 // Loaded by bgm_tracker.ts when audioContext.audioWorklet is available;
 // bgm_tracker.ts falls back to main-thread chunk scheduling when unavailable.
 
-import createLibopenmpt from "../../../static/vendor/chiptune3-0.8.10/libopenmpt.worklet.js";
+import createLibopenmpt from "../../../web/static/vendor/chiptune3-0.8.10/libopenmpt.worklet.js";
 
 export const BGM_TRACKER_PROCESSOR_NAME = "icaro-tracker-processor";
 

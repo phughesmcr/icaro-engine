@@ -3,7 +3,7 @@
 // Electron contextBridge, hydrates a synchronous SettingsStore mirror backed
 // by async disk IPC, registers a disk-backed StorageStore ("desktop"), applies
 // trusted WebTransport cert hashes, and returns the host's boot config
-// (native CLI argv, startup commands, renderer) to main.js.
+// (native CLI argv, startup commands, renderer) to src/app/main.ts.
 
 import {
   type SettingsStore,
@@ -180,7 +180,7 @@ export function Desktop_IsPresent(): boolean {
 
 /**
  * Initializes the desktop platform adapter when running inside the Electron
- * desktop host. Call in main.js before Intro_Gate and UD_MountPaks.
+ * desktop host. Call in src/app/main.ts before Intro_Gate and UD_MountPaks.
  * Returns null when running in a standard browser tab.
  */
 export async function Desktop_Init(

@@ -231,8 +231,8 @@ async function flush() {
 // Runs in the page, once the game is up: lockstep, the console tap and eval's
 // load
 async function setup(mark) {
-  const con = await import("/src/core/console.ts");
-  const agent = await import("/src/games/quake/agent.ts");
+  const con = await import(globalThis.__icaroDevSrc + "core/console.ts");
+  const agent = await import(globalThis.__icaroDevSrc + "games/quake/agent.ts");
   let partial = "";
   let lines = [];
   // The console has one hook. Every line goes to the log (as a console.debug
@@ -263,9 +263,11 @@ async function setup(mark) {
           "load takes a path in the repository, not a URL: " + path,
         );
       }
-      // "//host/x" and "\\host\x" would be another origin
+      // "//host/x" and "\\host\x" would be another origin. The checkout's
+      // files are where the page loads its own modules from (lib.devSrcUrl).
+      const repo = globalThis.__icaroDevSrc.slice(0, -"src/".length);
       const url = new URL(
-        path.replace(/^[\\/]+/, ""),
+        repo + path.replace(/^[\\/]+/, ""),
         globalThis.location.origin + "/",
       );
       if (url.origin !== globalThis.location.origin) {
@@ -329,6 +331,7 @@ async function open(options, dir) {
     deviceScaleFactor: 1,
   });
   await context.addInitScript(lib.gpuErrorProbe);
+  await context.addInitScript(lib.devSrcProbe, lib.devSrcUrl(root));
   page = await context.newPage();
   watch(page);
 
@@ -370,7 +373,7 @@ async function open(options, dir) {
     );
   }
   const mounted = await page.evaluate(async () => {
-    const pak = await import("/src/core/pak.ts");
+    const pak = await import(globalThis.__icaroDevSrc + "core/pak.ts");
     return pak.COM_Mounts().packs.map((p) => p.path ?? p.pack.filename);
   });
   // any case: url_config.ts matches the mission packs' names so
@@ -395,17 +398,21 @@ async function map(name) {
   await flush();
   const from = log.length;
   const state = await page.evaluate(async (name) => {
-    const pak = await import("/src/core/pak.ts");
+    const pak = await import(globalThis.__icaroDevSrc + "core/pak.ts");
     // checked before the running game ends
     if (await pak.COM_EnsureFile("maps/" + name + ".bsp") !== true) {
       return "missing";
     }
-    const cmd = await import("/src/core/cmd.ts");
+    const cmd = await import(globalThis.__icaroDevSrc + "core/cmd.ts");
     // so that the level counts as loaded only once the new one is
     cmd.Cmd_ExecuteString("disconnect", cmd.src_command);
     await globalThis.icaro.cmd("map " + name);
-    const { sv } = await import("/src/core/server/server.ts");
-    const client = await import("/src/core/client/client.ts");
+    const { sv } = await import(
+      globalThis.__icaroDevSrc + "core/server/server.ts"
+    );
+    const client = await import(
+      globalThis.__icaroDevSrc + "core/client/client.ts"
+    );
     return sv.active === true &&
         sv.name.toLowerCase() === name.toLowerCase() &&
         client.cls.signon === client.SIGNONS ?
@@ -429,7 +436,9 @@ async function dev([module, fn, ...rest]) {
     throw new Error("dev: bad module name " + JSON.stringify(module));
   }
   const json = await page.evaluate(async ({ module, fn, rest }) => {
-    const mod = await import("/src/app/dev/" + module + ".ts");
+    const mod = await import(
+      globalThis.__icaroDevSrc + "app/dev/" + module + ".ts"
+    );
     if (
       typeof fn !== "string" || Object.hasOwn(mod, fn) === false ||
       typeof mod[fn] !== "function"
@@ -445,7 +454,7 @@ async function dev([module, fn, ...rest]) {
 
 async function evaluate([source, ...rest]) {
   const json = await page.evaluate(async ({ source, rest }) => {
-    const guard = await import("/src/app/dev/guard.ts");
+    const guard = await import(globalThis.__icaroDevSrc + "app/dev/guard.ts");
     guard.Dev_CheckWrite("eval");
     const fn = (0, eval)("(" + source + "\n)");
     if (typeof fn !== "function") throw new Error("eval takes a function");
@@ -460,16 +469,18 @@ async function evaluate([source, ...rest]) {
 // (gl_warmup.ts), which holds the loading plaque over the view, may not have
 // ended yet.
 async function redraw(has_view) {
-  const warmup = await import("/src/render/gl_warmup.ts");
+  const warmup = await import(globalThis.__icaroDevSrc + "render/gl_warmup.ts");
   while (warmup.R_WarmupPending() === true) {
     await new Promise((done) => setTimeout(done, 20));
   }
   await new Promise((done) => requestAnimationFrame(done));
   if (has_view === true) {
-    const view = await import("/src/app/dev/view.ts");
+    const view = await import(globalThis.__icaroDevSrc + "app/dev/view.ts");
     view.draw();
   } else {
-    const screen = await import("/src/core/client/gl_screen.ts");
+    const screen = await import(
+      globalThis.__icaroDevSrc + "core/client/gl_screen.ts"
+    );
     screen.SCR_UpdateScreen();
   }
 }

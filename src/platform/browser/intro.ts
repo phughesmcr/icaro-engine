@@ -1,5 +1,5 @@
 // The launcher (web-only, no C source): the first screen, drawn by the entry
-// chunk before the engine. main.js waits on Intro_Gate before it loads any
+// chunk before the engine. src/app/main.ts waits on Intro_Gate before it loads any
 // game data. Once it is painted it fetches Icaro's own two paks, about 100 kB
 // compressed, so that Play is quick (platform/pak_prefetch.ts), unless the
 // browser asks to save data. LibreQuake and a player's own data are never
@@ -270,7 +270,7 @@ const INTRO_VIEWPORT =
   "width=device-width, initial-scale=1.0, viewport-fit=cover";
 
 // A link names content needing id's data with ?game= (mission packs and
-// add-ons), read through url_config.ts as main.js reads it: a name it
+// add-ons), read through url_config.ts as src/app/main.ts reads it: a name it
 // ignores (?game=../x) asks for nothing here either. Lobby rooms (?room) and
 // links to a map (?map, as agents use) start LibreQuake, which the rooms run.
 
@@ -310,7 +310,7 @@ async function Intro_Served(
 
 /**
  * On a local development host only, whether static/ serves id1's paks where
- * main.js fetches them when none is stored (static/pak0.pak, then pak1.pak):
+ * src/app/main.ts fetches them when none is stored (static/pak0.pak, then pak1.pak):
  * { pak0, pak1 }. Each is one HEAD request, so nothing is downloaded. A 2xx
  * that is HTML (a server's fallback page) doesn't count. Any other host gets
  * { pak0: false, pak1: false } without a request.
@@ -375,9 +375,9 @@ const INTRO_GAME_LABELS: Readonly<Record<string, string>> = {
 /**
  * The content a launch wants, from its URL, the person's last pick, whether
  * they have played here before (played) and whether id1's pak0.pak is stored
- * here (id1): { base, named, missing } where base is what main.js reads as
+ * here (id1): { base, named, missing } where base is what src/app/main.ts reads as
  * ?base (null for id's data in static/, "librequake", "rerelease", "icaro", or
- * an unknown value main.js reports), named is true when the URL chose it, and
+ * an unknown value src/app/main.ts reports), named is true when the URL chose it, and
  * missing is true when the URL asked for id's data but none is stored: base is
  * then "librequake", since id's data would 404. ?base=id1 asks for id's data
  * by name.
@@ -555,8 +555,8 @@ function Intro_BrowserEnv(): Intro_Env {
 }
 
 /**
- * Called by main.js before any game data loads: resolves to the ?base value
- * main.js should use (see Intro_Want) once a person has picked what to play,
+ * Called by src/app/main.ts before any game data loads: resolves to the ?base value
+ * src/app/main.ts should use (see Intro_Want) once a person has picked what to play,
  * or at once when Intro_Decide says the launcher can be skipped. env stands in
  * for the browser in tests.
  */
@@ -1138,7 +1138,7 @@ function Intro_Show(
     } else if (link === false) {
       const section = card("Your Quake data");
       // id's data from the library starts in this page; the rest name their
-      // game in the address, which main.js read before the launcher, so the
+      // game in the address, which src/app/main.ts read before the launcher, so the
       // page loads again
       const start = (option: UD_PlayOption) => {
         if (option.query === "?base=id1") {
@@ -1216,7 +1216,7 @@ function Intro_Show(
       fields.push(input);
       const status = statusLine(null);
       status.id = "intro-room-status";
-      // like a library game, the room is named in the address, which main.js
+      // like a library game, the room is named in the address, which src/app/main.ts
       // read before the launcher, so the page loads again
       const join = () => {
         if (working) return;
