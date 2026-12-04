@@ -84,74 +84,53 @@ Deno.test("base boot: tiers 1 to 3 load with nothing missing", () => {
   assertEqual(problems.join(""), "", "console warnings");
 });
 
-Deno.test("base boot: the HUD lumps are there with the engine's sizes", () => {
-  const sizes = {
-    sbar: [320, 24],
-    ibar: [320, 24],
-    scorebar: [320, 24],
-    num_0: [24, 24],
-    num_minus: [24, 24],
-    anum_9: [24, 24],
-    face1: [24, 24],
-    face_p5: [24, 24],
-    face_quad: [24, 24],
-    sb_armor3: [24, 24],
-    sb_shells: [24, 24],
-    inv_shotgun: [24, 16],
-    inva5_rlaunch: [24, 16],
-    inv2_lightng: [48, 16],
-    sb_key1: [16, 16],
-    sb_quad: [16, 16],
-    sb_sigil4: [8, 16],
-  };
-  for (const [name, [w, h]] of Object.entries(sizes)) {
-    const pic = Draw_PicFromWad(name);
-    if (pic === null) throw new Error(name + " did not load");
-    assertEqual(pic.width + "x" + pic.height, w + "x" + h, name);
-  }
-});
-
-Deno.test("base boot: the lumps of step 2 are there and have the engine's shapes", () => {
-  assertEqual(W_GetLumpName("conchars").size, 128 * 128, "conchars");
-
-  const sizes = {
-    disc: [24, 24],
-    backtile: [64, 64],
-    net: [32, 32],
-    turtle: [32, 32],
-  };
-  for (const [name, [w, h]] of Object.entries(sizes)) {
-    const pic = Draw_PicFromWad(name);
-    if (pic === null) throw new Error(name + " did not load");
-    assertEqual(pic.width + "x" + pic.height, w + "x" + h, name);
-  }
-
-  const conback = COM_FindFile("gfx/conback.lmp");
-  if (conback === null) throw new Error("gfx/conback.lmp is missing");
-  const view = new DataView(
-    conback.data.buffer,
-    conback.data.byteOffset,
-    conback.size,
-  );
-  assertEqual(
-    view.getInt32(0, true) + "x" + view.getInt32(4, true),
-    "320x200",
-    "conback",
-  );
-  assertEqual(conback.size, 8 + 320 * 200, "conback size");
-
-  assertEqual(COM_FindFile("gfx/palette.lmp").size, 768, "palette");
-  assertEqual(COM_FindFile("gfx/colormap.lmp").size, 16384, "colormap");
-  assertEqual(COM_FindFile("quake.rc") !== null, true, "quake.rc");
-
-  // loading them again said nothing new
+// base_menus_test.js and base_gfx_test.js check each picture's size and
+// pixels; these check the booted engine finds and reads them
+Deno.test("base boot: the HUD and step 2 pictures load through the wad", () => {
   const before = lines.length;
-  Draw_PicFromWad("disc");
-  Draw_PicFromWad("net");
-  assertEqual(lines.length, before, "no new console lines");
+  for (
+    const name of [
+      "sbar",
+      "ibar",
+      "scorebar",
+      "num_0",
+      "num_minus",
+      "anum_9",
+      "face1",
+      "face_p5",
+      "face_quad",
+      "sb_armor3",
+      "sb_shells",
+      "inv_shotgun",
+      "inva5_rlaunch",
+      "inv2_lightng",
+      "sb_key1",
+      "sb_quad",
+      "sb_sigil4",
+      "disc",
+      "backtile",
+      "net",
+      "turtle",
+    ]
+  ) {
+    const pic = Draw_PicFromWad(name);
+    if (pic === null) throw new Error(name + " did not load");
+  }
+  assertEqual(W_GetLumpName("conchars").size, 128 * 128, "conchars");
+  for (
+    const name of [
+      "gfx/conback.lmp",
+      "gfx/palette.lmp",
+      "gfx/colormap.lmp",
+      "quake.rc",
+    ]
+  ) {
+    assertEqual(COM_FindFile(name) !== null, true, name);
+  }
+  assertEqual(lines.length, before, "no console lines");
 });
 
-Deno.test("base boot: every tier 1 and 2 sound is found and read by the engine", () => {
+Deno.test("base boot: every tier 1 to 3 sound is found and read by the engine", () => {
   // tier 1: talk, water1, wind2; tier 2: menu1-3; tier 3: the temporary
   // entities' sounds (cl_tent.ts). A sound missing from the base fails here by
   // name, as the engine would warn "Couldn't load" when first playing it.
@@ -163,14 +142,8 @@ Deno.test("base boot: every tier 1 and 2 sound is found and read by the engine",
       file.data.byteOffset,
       file.size,
     );
+    // base_sounds_test.js checks the format and loop points
     const info = GetWavinfo(name, wav, file.size);
-    assertEqual(
-      info.rate + "/" + info.width + "/" + info.channels,
-      "11025/1/1",
-      name,
-    );
-    assertEqual(info.samples > 0, true, name + " has samples");
-    const loops = name.startsWith("sound/ambience/");
-    assertEqual(info.loopstart >= 0, loops, name + " loops only if ambient");
+    assertEqual(info !== null && info.samples > 0, true, name + " is read");
   }
 });
