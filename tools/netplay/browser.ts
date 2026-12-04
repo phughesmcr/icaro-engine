@@ -27,6 +27,20 @@ const SEED = 3;
 const SETTLE = 1;
 const OPEN_TIMEOUT = 120_000;
 const LOBBY_READY = "@lobby ready";
+/** The fields of run.ts's client result that this measures */
+type browser_client_result_t = Pick<
+  netplay_client_result_t,
+  | "name"
+  | "profile"
+  | "seed"
+  | "seconds"
+  | "predictionError"
+  | "remoteSteps"
+  | "travelled"
+  | "health"
+  | "bytes"
+  | "loss"
+>;
 // Neither Chromium may reach outside: no name resolves but this machine's, and
 // the .local names ICE candidates carry
 const NO_OUTSIDE = "--host-resolver-rules=MAP * ~NOTFOUND, " +
@@ -154,6 +168,17 @@ async function joinRoom(
   ) {
     await page.icaro.cmd(line);
   }
+}
+
+/** The net_fake* cvars as the guest's engine holds them */
+async function fakeCvars() {
+  const src = (globalThis as unknown as page_state_t).__icaroDevSrc;
+  const { get } = await import(src + "app/dev/cvars.ts");
+  return {
+    lag: get("net_fakelag").number as number,
+    jitter: get("net_fakejitter").number as number,
+    loss: get("net_fakeloss").number as number,
+  };
 }
 
 /**
@@ -554,6 +579,10 @@ async function run(seconds: number, hidden: number) {
     timeout: OPEN_TIMEOUT,
     polling: 100,
   });
+  const applied = await guest.evaluate(fakeCvars);
+  if (JSON.stringify(applied) !== JSON.stringify(PROFILE)) {
+    throw new Error("the guest's lag is " + JSON.stringify(applied));
+  }
   await sleep(SETTLE * 1000);
 
   const shown = await guest.evaluate(measure, { seconds, ...config });
@@ -585,11 +614,11 @@ async function run(seconds: number, hidden: number) {
     runs: 1,
     results: [{
       port: lobbyPort,
-      clients: [shown.client satisfies netplay_client_result_t],
+      clients: [shown.client satisfies browser_client_result_t],
     }],
     hostShown: shown.snapshots,
     hostHidden: {
-      client: away.client satisfies netplay_client_result_t,
+      client: away.client satisfies browser_client_result_t,
       snapshots: away.snapshots,
       host: {
         hiddenThroughout: always_hidden,

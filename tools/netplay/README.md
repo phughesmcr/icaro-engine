@@ -34,8 +34,8 @@ script, because Playwright runs under Node. A run takes about two minutes and ex
 if a check fails. `--seconds=<s>` is the first window (default 10) and
 `--hidden=<s>` the second (default 60).
 
-The JSON on stdout is a script's result (above), with the guest as its only
-client, and:
+The JSON on stdout has the shape of a script's result ("Results" below), with
+the guest as its only client, and:
 
 - `hostShown`, `hostHidden.snapshots`: what the guest received: snapshots per
   second, the longest gap between two, and how far the server's time moved.
@@ -60,29 +60,37 @@ covered window of a real one, and any phone are not covered (9.15). The host's
 Chromium is started by the script and attached with `noDefaults`, because
 Playwright otherwise makes every page act focused and it never reports hidden.
 
-Measured 2026-12-04, three runs of seed 3 on a 12-core Apple Silicon Mac:
+Measured 2026-12-04, four runs of seed 3 on a 12-core Apple Silicon Mac:
 
 | guest                 | host shown (10 s)      | host hidden (60 s)       |
 | --------------------- | ---------------------- | ------------------------ |
-| mean prediction error | 2.84 to 3.15 units     | 5.01 to 6.23 units       |
-| p95 prediction error  | 9.0 to 9.3 units       | 11.2 to 15.2 units       |
+| mean prediction error | 2.84 to 3.18 units     | 5.01 to 6.23 units       |
+| p95 prediction error  | 9.0 to 10.3 units      | 11.2 to 15.2 units       |
 | max prediction error  | 16.5 to 21.5 units     | 24.4 to 38.8 units       |
 | bytes up              | 17040 to 17160         | 101580                   |
 | bytes down            | 53549 to 55112         | 106274 to 117268         |
-| snapshots per second  | 40.6 to 41.6           | 19.0                     |
-| longest snapshot gap  | 67 to 102 ms           | 168 to 169 ms            |
+| snapshots per second  | 40.4 to 41.6           | 19.0                     |
+| longest snapshot gap  | 65 to 102 ms           | 168 to 169 ms            |
 | server time           | keeps the wall clock's | 1.000 s per wall second  |
 
 A hidden host ticks at 20 Hz (`HOSTHIDDEN_TICK_MS`), so the guest gets half the
-snapshots and predicts about twice as far off.
+snapshots, and its measured error is higher.
+
+Don't take these prediction errors as what a player on a real 100 ms link sees:
+`net_fakelag` delays a message before the driver numbers it, so the guest
+matches the host's acknowledgements to newer moves than the host has, which
+raises the error (found by 9.5 on the headless clients; not separated from the
+rest here).
 
 **Addresses.** Vite and the lobby listen on `127.0.0.1` only, the lobby is
 `server/lobby_server.ts`'s request handler without its WebTransport listener,
 and it gives no outside STUN server; neither Chromium can resolve an outside
 name. WebRTC itself is Chromium's: while a run
 lasts, it binds UDP sockets on every interface and announces `.local` names by
-mDNS, as any page with a peer connection does. No Chromium switch limits them
-to loopback.
+mDNS, as any page with a peer connection does. None of
+`--allow-loopback-in-peer-connection` (with mDNS names off) and
+`--force-webrtc-ip-handling-policy` (`default_public_interface_only` or
+`disable_non_proxied_udp`) limited them to loopback.
 
 ## Scripts
 
