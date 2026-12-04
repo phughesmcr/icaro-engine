@@ -551,8 +551,9 @@ document it. A useful `goto` needs a graph. Options, in order:
     - One session (`Mcp-Session-Id`). A second `initialize` is refused until the
       client sends `DELETE`, or has been idle for 10 minutes.
     - Only the 2025 revisions: 2026-07-28 has no sessions, so its requests get
-      an error and a client that speaks both falls back to `initialize`. Replies
-      are JSON; there is no SSE stream, and `GET` is 405.
+      400, from which the specification has a client that speaks both fall back
+      to `initialize`. Replies are JSON; there is no SSE stream, and `GET` is
+      405.
     - The game outlives the session: a new client finds it where it was.
     - To add it to Claude Code, with the server running:
 
@@ -611,7 +612,8 @@ document it. A useful `goto` needs a graph. Options, in order:
     is not refused. There is no room flag.
 - Bots don't join public lobby rooms (decided 2026-12-04,
   `architecture-plan.md`, Phase 9). The MCP server's headless host registers no
-  remote transports, so its `connect` reaches no room.
+  remote transports, and `deno task agent-mcp` allows the network on
+  `127.0.0.1` only, so its `connect` reaches no public room.
 - The server stays NQ-faithful. Nothing here changes `sv_phys.js` or
   `sv_user.js`.
 

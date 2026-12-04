@@ -334,7 +334,7 @@ Deno.test({
     await call("cmd", { text: "disconnect" });
     await refused("observe", { map: 5 });
 
-    // The host has no remote transports, so a public room is out of reach
+    // No remote transports (and here no net permission): no public room
     await call("cmd", { text: "connect wss://rooms.example/room/1" });
     await call("step", { tics: 8 });
     const { cls, ca_connected } = await import("../src/core/client/client.ts");

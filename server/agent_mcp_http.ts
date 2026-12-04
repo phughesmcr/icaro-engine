@@ -13,8 +13,8 @@
 //   client that died without DELETE must not lock the server).
 //
 // 2026-07-28 has no sessions, so "one session" can't hold for it: its
-// requests are refused here (stdio serves it), and a client that speaks both
-// falls back to initialize. Replies are JSON, never a stream: the server sends
+// requests get 400 here (stdio serves it), from which the specification has a
+// client that speaks both fall back to initialize. Replies are JSON, never a stream: the server sends
 // nothing unasked, so GET is 405.
 //
 // This module doesn't import agent_mcp.ts, which loads it: the caller passes

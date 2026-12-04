@@ -43,8 +43,9 @@
 //
 // Fair play: the map tier and truth: true read the server's state or geometry
 // the player can't see, so a call that asks for either is refused unless a
-// local server runs (sv.active); a truth left out is simply off then. Neither
-// transport can reach a remote room: headless_init gets no remote transports.
+// local server runs (sv.active); a truth left out is simply off then. No bot
+// joins a public room: headless_init registers no remote transports, and the
+// task allows the network on 127.0.0.1 only.
 
 import { McpServer } from "@modelcontextprotocol/server";
 import {
