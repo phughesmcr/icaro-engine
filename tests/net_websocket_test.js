@@ -1136,6 +1136,11 @@ Deno.test("WS: URL helpers", () => {
     "lobby at root",
   );
   assertEqual(
+    client.WS_LobbyURL("wss://a.example/mp"),
+    "wss://a.example/mp/lobby",
+    "lobby under a path",
+  );
+  assertEqual(
     client.WS_RoomURL("wss://a.example/mp", "A B"),
     "wss://a.example/mp/room/A%20B",
     "room id encoded",
@@ -1383,25 +1388,13 @@ Deno.test("NET: page locality and default lobbies", () => {
       assertEqual(client.WS_PageIsLocal(), false, "public: " + host);
     }
 
-    // The public page's default WebSocket lobby is /mp on its own host,
-    // so the lobby socket is /mp/lobby and rooms /mp/room/<id>
+    // The public page's default WebSocket lobby is /mp on its own host ("WS:
+    // URL helpers" checks the lobby and room paths under it)
     page("quake.example");
-    const lobby = netMain.NET_LobbyServer();
-    assertEqual(lobby, "wss://quake.example/mp", "public https page lobby");
     assertEqual(
-      client.WS_LobbyURL(lobby),
-      "wss://quake.example/mp/lobby",
-      "lobby socket path",
-    );
-    assertEqual(
-      netMain.NET_RoomURL(lobby, { id: "R1", port: 4500 }),
-      "wss://quake.example/mp/room/R1",
-      "room path",
-    );
-    assertEqual(
-      netMain.NET_LobbyJoinURL(lobby, "R1"),
-      "wss://quake.example/mp?room=R1",
-      "share-link join",
+      netMain.NET_LobbyServer(),
+      "wss://quake.example/mp",
+      "public https page lobby",
     );
     page("quake.example", "", "http:");
     assertEqual(

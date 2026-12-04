@@ -16,7 +16,7 @@ await import("../src/render/gl_rsurf.ts");
 globalThis.window = { devicePixelRatio: 1 };
 const scr = await import("../src/core/client/gl_screen.ts");
 const host = await import("../src/core/host.ts");
-const { client_static_t, cl } = await import("../src/core/client/client.ts");
+const { cl } = await import("../src/core/client/client.ts");
 const cmd = await import("../src/core/cmd.ts");
 const con = await import("../src/core/console.ts");
 cmd.Cbuf_Init();
@@ -49,36 +49,21 @@ function withCvars(maxfps, timescale, fn) {
   }
 }
 
-Deno.test("host_timescale defaults to 0, which leaves frame times alone", () => {
-  if (
-    host_timescale.name !== "host_timescale" || host_timescale.string !== "0"
+Deno.test("host_timescale defaults to 0, and scales the frame time past the clamp", () => {
+  assertEqual(host_timescale.string, "0", "default");
+  for (
+    const [scale, want, message] of [
+      [0, 0.02, "0 leaves frame times alone"],
+      [0.5, 0.01, "half speed"],
+      [10, 0.2, "ten times, past the 0.1 clamp as in Ironwail"],
+    ]
   ) {
-    throw new Error("cvar name or default");
+    withCvars(72, scale, () => {
+      _Host_FilterTime(1);
+      _Host_FilterTime(0.02);
+      assertNear(host_timing.host_frametime, want, 1e-12, message);
+    });
   }
-  withCvars(72, 0, () => {
-    _Host_FilterTime(1);
-    _Host_FilterTime(0.02);
-    assertNear(host_timing.host_frametime, 0.02, 1e-12, "unscaled");
-  });
-});
-
-Deno.test("host_timescale scales the frame time and skips the clamp", () => {
-  withCvars(72, 0.5, () => {
-    _Host_FilterTime(1);
-    _Host_FilterTime(0.02);
-    assertNear(host_timing.host_frametime, 0.01, 1e-12, "half speed");
-  });
-
-  withCvars(72, 10, () => {
-    _Host_FilterTime(1);
-    _Host_FilterTime(0.02);
-    assertNear(
-      host_timing.host_frametime,
-      0.2,
-      1e-12,
-      "ten times, past the 0.1 clamp as in Ironwail",
-    );
-  });
 });
 
 Deno.test("host_timescale scales each tick in the isolated loop, not the tick rate", () => {
@@ -111,7 +96,7 @@ Deno.test("host_timescale scales each tick in the isolated loop, not the tick ra
 });
 
 // Tests for the console slide under host_timescale (johnfitz, Ironwail
-// SCR_SetUpToDrawConsole) and the declared cls.demopaused field.
+// SCR_SetUpToDrawConsole).
 // Con_CheckResize needs the text buffer
 
 Deno.test("the console slides at the same speed at any host_timescale", () => {
@@ -147,9 +132,4 @@ Deno.test("the console slides at the same speed at any host_timescale", () => {
     host_timing.host_frametime = savedFrametime;
     TC_RestoreState();
   }
-});
-
-Deno.test("client_static_t declares demopaused", () => {
-  const cls = new client_static_t();
-  assertEqual(cls.demopaused, false, "demopaused");
 });

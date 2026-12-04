@@ -1,6 +1,6 @@
 // sv_user.ts: client commands and movement on the server.
 import { assert, assertNear } from "./assert.js";
-import { client_t, sv } from "../src/core/server/server.ts";
+import { client_t } from "../src/core/server/server.ts";
 import { edict_t } from "../src/core/progs.ts";
 import {
   MOVETYPE_NOCLIP,
@@ -13,10 +13,7 @@ import { SV_TestState } from "./sv_test_state.js";
 import { sizebuf_t, SZ_Clear } from "../src/core/common.ts";
 import { Cmd_ExecuteString, src_command } from "../src/core/cmd.ts";
 import { svc_stufftext } from "../src/games/quake/protocol.ts";
-import {
-  SV_CheckMovevars,
-  SV_WriteMovevars,
-} from "../src/core/server/sv_main.ts";
+import { SV_WriteMovevars } from "../src/core/server/sv_main.ts";
 import {
   movevars,
   PlayerMove,
@@ -249,7 +246,7 @@ function initPrediction() {
   }
 }
 
-Deno.test("_movevars carries sv_altnoclip as argument 13 to the client", () => {
+Deno.test("the client takes sv_altnoclip from _movevars, and an older server's leaves it alone", () => {
   initPrediction();
   const oldCvar = sv_altnoclip.value;
   const oldMovevar = movevars.altnoclip;
@@ -258,12 +255,12 @@ Deno.test("_movevars carries sv_altnoclip as argument 13 to the client", () => {
     msg.data = new Uint8Array(256);
     msg.maxsize = 256;
 
+    // sv_main_test.js checks the server writes it as argument 13
     sv_altnoclip.value = 1;
     movevars.altnoclip = 0;
     SV_WriteMovevars(msg);
     const text = stufftextOf(msg);
     const args = text.trim().split(" ");
-    assert(args.length === 14 && args[13] === "1", `got ${text}`);
     Cmd_ExecuteString(text, src_command);
     assert(movevars.altnoclip === 1, `client altnoclip ${movevars.altnoclip}`);
 
@@ -279,31 +276,5 @@ Deno.test("_movevars carries sv_altnoclip as argument 13 to the client", () => {
   } finally {
     sv_altnoclip.value = oldCvar;
     movevars.altnoclip = oldMovevar;
-  }
-});
-
-Deno.test("SV_CheckMovevars re-sends on an sv_altnoclip change", () => {
-  const msg = sv.reliable_datagram;
-  const oldData = msg.data, oldMax = msg.maxsize;
-  const oldCvar = sv_altnoclip.value;
-  try {
-    msg.data = new Uint8Array(1024);
-    msg.maxsize = 1024;
-    SV_CheckMovevars(); // sync the snapshot
-    SZ_Clear(msg);
-
-    sv_altnoclip.value = oldCvar !== 0 ? 0 : 1;
-    SV_CheckMovevars();
-    const args = stufftextOf(msg).trim().split(" ");
-    assert(
-      args[0] === "_movevars" && args[13] === String(sv_altnoclip.value),
-      `got ${args.join(" ")}`,
-    );
-  } finally {
-    sv_altnoclip.value = oldCvar;
-    SV_CheckMovevars(); // leave the snapshot matching the cvars
-    SZ_Clear(msg);
-    msg.data = oldData;
-    msg.maxsize = oldMax;
   }
 });

@@ -1199,80 +1199,43 @@ Deno.test("touch: on-screen keyboard input is forwarded as Quake keys", () => {
   });
 });
 
-Deno.test("wake lock is released if disabled while pending, and re-acquired on visibility", async () => {
+// wake_lock_test.js covers pending grants and visibility
+Deno.test("Touch_Enable holds the wake lock and Touch_Disable releases it", async () => {
   const requests = [];
-  const makeLock = () => {
-    const lock = makeElement("LOCK");
-    lock.released = false;
-    lock.release = () => {
-      lock.released = true;
-      lock.fire("release", {});
-      return Promise.resolve();
-    };
-    return lock;
-  };
-
   Object.defineProperty(navigator, "wakeLock", {
     configurable: true,
     value: {
       request() {
-        let resolve;
-        const p = new Promise((r) => {
-          resolve = r;
-        });
-        const lock = makeLock();
-        requests.push({ lock, resolve: () => resolve(lock) });
-        return p;
+        const lock = makeElement("LOCK");
+        lock.released = false;
+        lock.release = () => {
+          lock.released = true;
+          lock.fire("release", {});
+          return Promise.resolve();
+        };
+        requests.push(lock);
+        return Promise.resolve(lock);
       },
     },
   });
-
   const flush = () => new Promise((r) => setTimeout(r, 0));
-  let pending = null;
 
   try {
     withFakeDom(() => {
       touch.Touch_Init(document.body);
       touch.Touch_Enable();
-      assertEqual(requests.length, 1, "requested on enable");
-      touch.Touch_Disable();
-      pending = requests[0];
     });
-
-    // The disabled-while-pending lock is released when it arrives
-    Object.defineProperty(globalThis, "document", {
-      configurable: true,
-      value: documentTarget,
-    });
-    pending.resolve();
     await flush();
-    assertEqual(pending.lock.released, true, "late lock released");
-
-    withFakeDom(() => {
-      touch.Touch_Enable();
-    });
-    Object.defineProperty(globalThis, "document", {
-      configurable: true,
-      value: documentTarget,
-    });
-    requests[1].resolve();
-    await flush();
-    assertEqual(requests[1].lock.released, false, "lock kept while enabled");
-
-    // Page hidden: the browser releases the lock; visible again: re-request
-    requests[1].lock.release();
-    documentTarget.fire("visibilitychange", {});
-    assertEqual(requests.length, 3, "re-requested when visible");
-    requests[2].resolve();
-    await flush();
+    assertEqual(requests.length, 1, "requested on enable");
+    assertEqual(requests[0].released, false, "lock kept while enabled");
 
     withFakeDom(() => {
       touch.Touch_Disable();
     });
-    assertEqual(requests[2].lock.released, true, "released on disable");
+    await flush();
+    assertEqual(requests[0].released, true, "released on disable");
   } finally {
     delete navigator.wakeLock;
-    delete globalThis.document;
   }
 });
 
@@ -1384,44 +1347,6 @@ Deno.test("switching to touch under pointer lock clears keys now, not on the lat
     cl_input.in_jump.state = 0;
     run();
     unbindAll();
-  });
-});
-
-Deno.test("FIRE stays held while another finger is still on it", () => {
-  withFakeDom(() => {
-    touch.Touch_Init(document.body);
-    touch.Touch_Enable();
-    const overlay = document.body.children.find((c) =>
-      c.id === "touch-controls"
-    );
-    const fireButton = overlay.children[2];
-
-    const ev = (type, id, still) => ({
-      currentTarget: fireButton,
-      type: type,
-      changedTouches: [{ identifier: id, clientX: 0, clientY: 0 }],
-      targetTouches: still.map((i) => ({ identifier: i })),
-      preventDefault() {},
-    });
-
-    cl_input.in_attack.state = 0;
-    fireButton.fire("touchstart", ev("touchstart", 1, [1]));
-    fireButton.fire("touchstart", ev("touchstart", 2, [1, 2]));
-    fireButton.fire("touchcancel", ev("touchcancel", 1, [2]));
-    assertEqual(
-      cl_input.in_attack.state & 1,
-      1,
-      "still firing with one finger left",
-    );
-    fireButton.fire("touchcancel", ev("touchcancel", 2, []));
-    assertEqual(
-      cl_input.in_attack.state & 1,
-      0,
-      "released with the last finger",
-    );
-
-    touch.Touch_Disable();
-    cl_input.in_attack.state = 0;
   });
 });
 

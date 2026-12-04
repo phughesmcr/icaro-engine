@@ -28,6 +28,7 @@ import { r_bound } from "../src/core/r_bind.ts";
 import { net_state } from "../src/core/net_state.ts";
 import { GetEdictFieldValue, PR_AllocEdicts } from "../src/core/pr_edict.ts";
 import { sv_edgefriction, sv_maxvelocity } from "../src/core/server/sv_phys.ts";
+import { sv_altnoclip } from "../src/core/server/sv_user.ts";
 import {
   SV_CheckMovevars,
   SV_ClearDatagram,
@@ -533,8 +534,8 @@ Deno.test("an unknown datagram limit falls back to id's MAX_DATAGRAM", () => {
   );
 });
 
-// _movevars carries edgefriction and sv_maxvelocity as args 11 and 12, and
-// SV_CheckMovevars re-sends it when either changes.
+// _movevars carries edgefriction, sv_maxvelocity and sv_altnoclip as args 11
+// to 13, and SV_CheckMovevars re-sends it when any of them changes.
 function stufftextOf(msg) {
   assert(
     msg.cursize > 0 && msg.data[0] === svc_stufftext,
@@ -543,12 +544,16 @@ function stufftextOf(msg) {
   return new TextDecoder().decode(msg.data.subarray(1, msg.cursize - 1));
 }
 
-Deno.test("SV_WriteMovevars sends edgefriction and sv_maxvelocity as args 11 and 12", () => {
-  const oldEdge = sv_edgefriction.value;
-  const oldMaxvel = sv_maxvelocity.value;
+const MOVEVARS_ARGS = [
+  [sv_edgefriction, 11, 3],
+  [sv_maxvelocity, 12, 1500],
+  [sv_altnoclip, 13, 1],
+];
+
+Deno.test("SV_WriteMovevars sends edgefriction, sv_maxvelocity and sv_altnoclip as args 11 to 13", () => {
+  const old = MOVEVARS_ARGS.map(([cvar]) => cvar.value);
   try {
-    sv_edgefriction.value = 3;
-    sv_maxvelocity.value = 1500;
+    for (const [cvar, , value] of MOVEVARS_ARGS) cvar.value = value;
     const msg = new sizebuf_t();
     msg.data = new Uint8Array(256);
     msg.maxsize = 256;
@@ -558,21 +563,18 @@ Deno.test("SV_WriteMovevars sends edgefriction and sv_maxvelocity as args 11 and
       args[0] === "_movevars" && args.length === 14,
       `got ${args.join(" ")}`,
     );
-    assert(
-      args[11] === "3" && args[12] === "1500",
-      `got ${args.slice(11).join(" ")}`,
-    );
+    for (const [cvar, index, value] of MOVEVARS_ARGS) {
+      assertEqual(args[index], String(value), cvar.name);
+    }
   } finally {
-    sv_edgefriction.value = oldEdge;
-    sv_maxvelocity.value = oldMaxvel;
+    MOVEVARS_ARGS.forEach(([cvar], i) => cvar.value = old[i]);
   }
 });
 
-Deno.test("SV_CheckMovevars re-sends on an edgefriction or sv_maxvelocity change", () => {
+Deno.test("SV_CheckMovevars re-sends on an edgefriction, sv_maxvelocity or sv_altnoclip change", () => {
   const msg = sv.reliable_datagram;
   const oldData = msg.data, oldMax = msg.maxsize;
-  const oldEdge = sv_edgefriction.value;
-  const oldMaxvel = sv_maxvelocity.value;
+  const old = MOVEVARS_ARGS.map(([cvar]) => cvar.value);
   try {
     msg.data = new Uint8Array(1024);
     msg.maxsize = 1024;
@@ -581,23 +583,16 @@ Deno.test("SV_CheckMovevars re-sends on an edgefriction or sv_maxvelocity change
     SV_CheckMovevars();
     assert(msg.cursize === 0, "nothing changed, nothing to send");
 
-    sv_edgefriction.value = oldEdge + 1;
-    SV_CheckMovevars();
-    assert(
-      stufftextOf(msg).startsWith("_movevars"),
-      "edgefriction change not sent",
-    );
-    SZ_Clear(msg);
-
-    sv_maxvelocity.value = oldMaxvel + 1;
-    SV_CheckMovevars();
-    assert(
-      stufftextOf(msg).includes(" " + (oldMaxvel + 1)),
-      "sv_maxvelocity change not sent",
-    );
+    for (const [cvar, index] of MOVEVARS_ARGS) {
+      cvar.value = cvar.value !== 0 ? 0 : 1;
+      SV_CheckMovevars();
+      const args = stufftextOf(msg).trim().split(" ");
+      assertEqual(args[0], "_movevars", cvar.name + " sent");
+      assertEqual(args[index], String(cvar.value), cvar.name);
+      SZ_Clear(msg);
+    }
   } finally {
-    sv_edgefriction.value = oldEdge;
-    sv_maxvelocity.value = oldMaxvel;
+    MOVEVARS_ARGS.forEach(([cvar], i) => cvar.value = old[i]);
     SV_CheckMovevars(); // leave the snapshot matching the cvars
     SZ_Clear(msg);
     msg.data = oldData;

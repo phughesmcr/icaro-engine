@@ -144,17 +144,6 @@ Deno.test("a texture that is not 16 aligned loads with a warning", () => {
   }
 });
 
-let bspSerial = 0;
-
-function loadBsp(bytes) {
-  const name = "maps/__host_error_" + (bspSerial++) + ".bsp";
-  COM_AddPack({
-    files: [{ name: name, filepos: 0, filelen: bytes.length }],
-    data: bytes.buffer,
-  });
-  return gl_model.Mod_ForName(name, true);
-}
-
 // R_LightPoint
 
 const LEAF = { contents: -1 };

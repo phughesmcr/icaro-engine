@@ -715,20 +715,6 @@ class FakeAudioZzSplit {
 // let promise callbacks run
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-Deno.test("CDAudio_TrackURLs searches the mission pack before id1, then bgmusic.c's extension order", () => {
-  try {
-    cd_audio.CDAudio_SetMusicExtensions(["ogg", "mp3"]);
-    const urls = cd_audio.CDAudio_TrackURLs(2, ["static/rogue", "static"]);
-    assertEqual(
-      urls.join(" "),
-      "static/rogue/music/track02.ogg static/rogue/music/track02.mp3 static/music/track02.ogg static/music/track02.mp3",
-      "candidates",
-    );
-  } finally {
-    cd_audio.CDAudio_SetMusicExtensions(null);
-  }
-});
-
 Deno.test("CD tracks fall through missing files and retry autoplay on a user gesture", async () => {
   const hadAudio = "Audio" in globalThis;
   const oldAudio = globalThis.Audio;

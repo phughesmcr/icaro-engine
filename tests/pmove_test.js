@@ -183,153 +183,42 @@ Deno.test("PM_HullPointContents matches the object-tree walk on random hulls", (
   }
 });
 
-// the object-tree PM_RecursiveHullCheck the flat walk replaced
-const DIST_EPSILON = 0.03125;
-function ref_hull_check(hull, num, p1f, p2f, p1, p2, trace) {
-  if (num < 0) {
-    if (num !== CONTENTS_SOLID) {
-      trace.allsolid = false;
-      if (num === CONTENTS_EMPTY) {
-        trace.inopen = true;
-      } else {
-        trace.inwater = true;
-      }
-    } else {
-      trace.startsolid = true;
-    }
-    return true;
-  }
-
-  const node = hull.clipnodes[num];
-  const plane = hull.planes[node.planenum];
-  let t1, t2;
-  if (plane.type < 3) {
-    t1 = p1[plane.type] - plane.dist;
-    t2 = p2[plane.type] - plane.dist;
-  } else {
-    const n = plane.normal;
-    t1 = n[0] * p1[0] + n[1] * p1[1] + n[2] * p1[2] - plane.dist;
-    t2 = n[0] * p2[0] + n[1] * p2[1] + n[2] * p2[2] - plane.dist;
-  }
-
-  if (t1 >= 0 && t2 >= 0) {
-    return ref_hull_check(hull, node.children[0], p1f, p2f, p1, p2, trace);
-  }
-  if (t1 < 0 && t2 < 0) {
-    return ref_hull_check(hull, node.children[1], p1f, p2f, p1, p2, trace);
-  }
-
-  let frac = t1 < 0 ?
-    (t1 + DIST_EPSILON) / (t1 - t2) :
-    (t1 - DIST_EPSILON) / (t1 - t2);
-  if (frac < 0) frac = 0;
-  if (frac > 1) frac = 1;
-
-  let midf = p1f + (p2f - p1f) * frac;
-  const mid = new Float32Array(3);
-  for (let i = 0; i < 3; i++) {
-    mid[i] = p1[i] + frac * (p2[i] - p1[i]);
-  }
-
-  const side = t1 < 0 ? 1 : 0;
-  if (!ref_hull_check(hull, node.children[side], p1f, midf, p1, mid, trace)) {
-    return false;
-  }
-
-  if (ref_contents(hull, node.children[side ^ 1], mid) !== CONTENTS_SOLID) {
-    return ref_hull_check(
-      hull,
-      node.children[side ^ 1],
-      midf,
-      p2f,
-      mid,
-      p2,
-      trace,
-    );
-  }
-
-  if (trace.allsolid) {
-    return false;
-  }
-
-  for (let i = 0; i < 3; i++) {
-    trace.plane.normal[i] = side === 0 ? plane.normal[i] : 0 - plane.normal[i];
-  }
-  trace.plane.dist = side === 0 ? plane.dist : -plane.dist;
-
-  while (ref_contents(hull, hull.firstclipnode, mid) === CONTENTS_SOLID) {
-    frac -= 0.1;
-    if (frac < 0) {
-      trace.fraction = midf;
-      trace.endpos.set(mid);
-      return false;
-    }
-    midf = p1f + (p2f - p1f) * frac;
-    for (let i = 0; i < 3; i++) {
-      mid[i] = p1[i] + frac * (p2[i] - p1[i]);
-    }
-  }
-
-  trace.fraction = midf;
-  trace.endpos.set(mid);
-  return false;
+function reset(trace, allsolid, end) {
+  trace.allsolid = allsolid;
+  trace.startsolid = false;
+  trace.inopen = false;
+  trace.inwater = false;
+  trace.fraction = 1;
+  trace.endpos[0] = end[0];
+  trace.endpos[1] = end[1];
+  trace.endpos[2] = end[2];
+  trace.plane.normal[0] = 0;
+  trace.plane.normal[1] = 0;
+  trace.plane.normal[2] = 0;
+  trace.plane.dist = 0;
 }
 
-function fresh_trace(end) {
-  const t = new pmtrace_t();
-  t.allsolid = true;
-  t.endpos.set(end);
-  return t;
-}
+const FIELDS = ["allsolid", "startsolid", "inopen", "inwater", "fraction"];
 
-function same_trace(a, b, what) {
-  const fields = ["allsolid", "startsolid", "inopen", "inwater", "fraction"];
-  for (const k of fields) {
-    if (!Object.is(a[k], b[k])) {
-      throw new Error(`${what}: ${k} ${a[k]} != ${b[k]}`);
+// pmove's trace against the server's, field by field
+function sameTrace(pm, sv, where) {
+  for (const f of FIELDS) {
+    if (pm[f] !== sv[f]) {
+      throw new Error(`${where}: ${f} ${pm[f]} vs ${sv[f]}`);
     }
   }
-  for (let i = 0; i < 3; i++) {
-    if (!Object.is(a.endpos[i], b.endpos[i])) {
-      throw new Error(`${what}: endpos[${i}] ${a.endpos[i]} != ${b.endpos[i]}`);
+  for (let k = 0; k < 3; k++) {
+    if (pm.endpos[k] !== sv.endpos[k]) {
+      throw new Error(`${where}: endpos ${pm.endpos} vs ${sv.endpos}`);
     }
-    if (!Object.is(a.plane.normal[i], b.plane.normal[i])) {
-      throw new Error(
-        `${what}: normal[${i}] ${a.plane.normal[i]} != ${b.plane.normal[i]}`,
-      );
+    if (pm.plane.normal[k] !== sv.plane.normal[k]) {
+      throw new Error(`${where}: plane normal differs`);
     }
   }
-  if (!Object.is(a.plane.dist, b.plane.dist)) {
-    throw new Error(`${what}: plane dist ${a.plane.dist} != ${b.plane.dist}`);
+  if (pm.plane.dist !== sv.plane.dist) {
+    throw new Error(`${where}: plane dist differs`);
   }
 }
-
-Deno.test("PM_RecursiveHullCheck matches the object-tree walk on random hulls", () => {
-  let seed = 777;
-  const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
-  const p1 = new Float32Array(3), p2 = new Float32Array(3);
-  let hits = 0;
-
-  for (let h = 0; h < 30; h++) {
-    const hull = make_hull(rnd);
-    for (let n = 0; n < 300; n++) {
-      for (let k = 0; k < 3; k++) {
-        p1[k] = (rnd() - 0.5) * 600;
-        p2[k] = (rnd() - 0.5) * 600;
-      }
-      const a = fresh_trace(p2), b = fresh_trace(p2);
-      PM_RecursiveHullCheck(hull, 0, 0, 1, p1, p2, a);
-      ref_hull_check(hull, 0, 0, 1, p1, p2, b);
-      same_trace(a, b, `hull ${h} trace ${n}`);
-      if (b.fraction < 1) hits++;
-    }
-  }
-
-  // make sure the impact and side-1 plane paths were exercised
-  if (hits < 500) {
-    throw new Error(`only ${hits} traces hit something`);
-  }
-});
 
 // a box hull built the way PM_InitBoxHull builds it, as plain objects
 function ref_box(mins, maxs) {
@@ -351,12 +240,14 @@ function ref_box(mins, maxs) {
   return { firstclipnode: 0, lastclipnode: 5, clipnodes, planes };
 }
 
-Deno.test("PM_HullForBox traces match a freshly built box after the bounds change", () => {
+Deno.test("PM_HullForBox traces match SV_RecursiveHullCheck on a freshly built box after the bounds change", () => {
   PM_InitBoxHull();
   let seed = 4242;
   const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
   const mins = new Float32Array(3), maxs = new Float32Array(3);
   const p1 = new Float32Array(3), p2 = new Float32Array(3);
+  const pm = new pmtrace_t();
+  const sv = new trace_t();
   let hits = 0;
 
   for (let b = 0; b < 50; b++) {
@@ -373,11 +264,12 @@ Deno.test("PM_HullForBox traces match a freshly built box after the bounds chang
         p1[k] = (rnd() - 0.5) * 200;
         p2[k] = (rnd() - 0.5) * 200;
       }
-      const a = fresh_trace(p2), r = fresh_trace(p2);
-      PM_RecursiveHullCheck(box, 0, 0, 1, p1, p2, a);
-      ref_hull_check(ref, 0, 0, 1, p1, p2, r);
-      same_trace(a, r, `box ${b} trace ${n}`);
-      if (r.fraction < 1) hits++;
+      reset(pm, true, p2);
+      reset(sv, true, p2);
+      PM_RecursiveHullCheck(box, 0, 0, 1, p1, p2, pm);
+      SV_RecursiveHullCheck(ref, 0, 0, 1, p1, p2, sv);
+      sameTrace(pm, sv, `box ${b} trace ${n}`);
+      if (sv.fraction < 1) hits++;
       if (PM_HullPointContents(box, 0, p1) !== ref_contents(ref, 0, p1)) {
         throw new Error(`box ${b} point ${n}: contents differ`);
       }
@@ -388,23 +280,6 @@ Deno.test("PM_HullForBox traces match a freshly built box after the bounds chang
     throw new Error(`only ${hits} box traces hit`);
   }
 });
-
-function reset(trace, allsolid, end) {
-  trace.allsolid = allsolid;
-  trace.startsolid = false;
-  trace.inopen = false;
-  trace.inwater = false;
-  trace.fraction = 1;
-  trace.endpos[0] = end[0];
-  trace.endpos[1] = end[1];
-  trace.endpos[2] = end[2];
-  trace.plane.normal[0] = 0;
-  trace.plane.normal[1] = 0;
-  trace.plane.normal[2] = 0;
-  trace.plane.dist = 0;
-}
-
-const FIELDS = ["allsolid", "startsolid", "inopen", "inwater", "fraction"];
 
 Deno.test("PM_RecursiveHullCheck matches SV_RecursiveHullCheck on random hulls", () => {
   let seed = 4242;
@@ -432,22 +307,7 @@ Deno.test("PM_RecursiveHullCheck matches SV_RecursiveHullCheck on random hulls",
         if (a !== b) {
           throw new Error(`${where}: return ${a} vs ${b}`);
         }
-        for (const f of FIELDS) {
-          if (pm[f] !== sv[f]) {
-            throw new Error(`${where}: ${f} ${pm[f]} vs ${sv[f]}`);
-          }
-        }
-        for (let k = 0; k < 3; k++) {
-          if (pm.endpos[k] !== sv.endpos[k]) {
-            throw new Error(`${where}: endpos ${pm.endpos} vs ${sv.endpos}`);
-          }
-          if (pm.plane.normal[k] !== sv.plane.normal[k]) {
-            throw new Error(`${where}: plane normal differs`);
-          }
-        }
-        if (pm.plane.dist !== sv.plane.dist) {
-          throw new Error(`${where}: plane dist differs`);
-        }
+        sameTrace(pm, sv, where);
         total++;
         if (pm.fraction < 1) hits++;
         if (pm.startsolid) startsolid++;
