@@ -474,6 +474,28 @@ export function URLCfg_Game(gameArg: string | null): URLCfg_GameArg | null {
 }
 
 /**
+ * Not in Quake. The search string a page built for a fork's game directory
+ * starts with (game: the name cloudflare/client/build.js Client_GamePage
+ * writes into its <meta name="icaro-game">, null for none): search with
+ * ?base=icaro&game=<game> added when it names neither a base nor a game, so a
+ * bare visit, a ?map= or a ?room= link plays that game; null when search
+ * stays as it is. An explicit ?base= or ?game= still picks other content.
+ * null too for a name ?game= wouldn't take as a game directory.
+ */
+export function URLCfg_DefaultGameSearch(
+  search: string,
+  game: string | null,
+): string | null {
+  const arg = URLCfg_Game(game);
+  if (arg === null || arg.mission) return null;
+  const params = new URLSearchParams(search);
+  if (params.has("base") || params.has("game")) return null;
+  params.set("base", "icaro");
+  params.set("game", arg.dir);
+  return "?" + params.toString();
+}
+
+/**
  * Whether ?launcher=1 asks for the launcher where a launch would skip it. Any
  * other value is ignored.
  */

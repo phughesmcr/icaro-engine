@@ -442,6 +442,10 @@ export function Intro_Describe(params: URLSearchParams): string {
   if (base === "rerelease") {
     return "Quake (2021 rerelease)" + (label !== null ? ": " + label : "");
   }
+  // a game directory over Icaro's base: a fork's game (GAMEDEV.md)
+  if (base === "icaro" && game !== null && game.mission === false) {
+    return game.dir;
+  }
   if (base === "icaro") return "Icaro's own base content";
   if (label !== null) return label;
   if (base === "librequake" || params.has("map")) return "LibreQuake";
@@ -828,10 +832,11 @@ function Intro_Show(
     // Icaro's base, or whatever else a link names
     if (link === false || want.base !== "librequake") {
       const base = link ? want.base : "icaro";
-      const section = card(
-        base === "icaro" ? "Icaro" : Intro_Describe(params),
-      );
-      if (base === "icaro") {
+      // Icaro's base alone; a game directory over it goes by its own name
+      const game = link ? URLCfg_Game(params.get("game")) : null;
+      const own = base === "icaro" && (game === null || game.mission);
+      const section = card(own ? "Icaro" : Intro_Describe(params));
+      if (own) {
         Intro_El(
           doc,
           "p",
