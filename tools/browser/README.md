@@ -125,7 +125,21 @@ which the base run uses for `client-build`; no QuakeC compiler is needed
 
 Local only; it needs a real GPU. It also reports the GPU's own frame time (see
 "GPU time" below). It measures `lq_e1m1`, `lqdm2` and `lqdm4` (the heavy map,
-see below) on WebGPU and WebGL2, for two profiles, on three paths:
+see below) on WebGPU and WebGL2, for two profiles, on three paths.
+
+Those are the reference content, LibreQuake. `--base` and `--game` (or
+`PERF_BASE`, `PERF_GAME`) measure another base (`id1`, `rerelease`, `librequake`
+or `icaro`) or game directory from the data folder:
+
+```bash
+PERF_MAPS=ad_tears deno task perf --base id1 --game ad
+```
+
+There `PERF_MAPS` is required, combat and the sustained run default to its first
+map, and the demo path runs only with `PERF_DEMOS`. Their 404s don't count as
+problems (other content has optional files nobody has listed; Icaro's base keeps
+LibreQuake's fixed list). Never commit or publish results' screenshots or data
+of registered content.
 
 | Profile    | Viewport               | Device pixel ratio            | CPU               |
 | ---------- | ---------------------- | ----------------------------- | ----------------- |
@@ -299,7 +313,8 @@ Environment variables (comma-separated where plural):
 | `PERF_SUSTAIN_MAP`                              | `lqdm4`                | Its map                                             |
 | `HEADED`, `CHANNEL`, `SWIFTSHADER`, `ICARO_URL` | as for the smoke test  |                                                     |
 
-Flag: `--prod`, the same as `PERF_MODE=prod` (`deno task perf --prod`).
+Flags: `--prod`, the same as `PERF_MODE=prod` (`deno task perf --prod`), and
+`--base` and `--game` (above).
 
 ### A real phone: `PERF_DEVICE=android`
 

@@ -40,6 +40,48 @@ deno task dev-run --backend browser --renderer webgl "$TMPDIR/hub.js"
 The two flags are defaults for `open`; the options a script passes win, and
 `--renderer` reaches only browser sessions.
 
+## Tour any content
+
+```bash
+deno task dev-tour
+```
+
+```bash
+deno task dev-tour --base id1 --game ad --renderer webgpu ad_tears
+```
+
+`tour.ts` loads each map named, or else every map of the content, turns once
+around over 72 tics, and prints each map's load time, errors and warnings. It
+exits with 1 if a map had an error, and with 2 for a bad command line.
+
+| Flag         | Meaning                                                  |
+| ------------ | -------------------------------------------------------- |
+| `--base`     | As `open`'s (`librequake`)                               |
+| `--game`     | A game directory; headless takes the flag more than once |
+| `--browser`  | The browser backend; without it the tour is headless     |
+| `--renderer` | `webgpu` or `webgl`; implies `--browser`                 |
+| `--tics`     | Tics each map runs, 1/72 s each (72)                     |
+| `--timeout`  | Seconds a call may take (120), for very large maps       |
+
+The map list is the engine's, with its small maps and without id's `b_` item
+models; with `--game` it leaves out the maps only id1's paks have. A headless
+session lists them for a browser tour too, which can't see loose files it hasn't
+loaded. A browser tour also takes a shot at each quarter turn, which waits for
+the pipeline warm-up and draws the view, and its load time runs to the first of
+them. Some maps hold the view still at the start, so the turn does nothing
+there.
+
+An error is a `console.error` or uncaught error, a WebGPU error or warning, a
+`Host_Error`, a map that doesn't start, or a failed request. Warnings (the
+console's and the engine's `Warning:` lines) are counted and listed, not failed.
+A 404 fails LibreQuake and Icaro's base, whose expected ones are left out
+already (but for a map's missing `.lit`); on other content it is only listed.
+After a failed map the next one gets a new session. A script can use
+`dev_tour(options, { each })`, which runs `each(session, map)` on every map.
+
+Headless tours check the game side only. Content other than LibreQuake and
+Icaro's base is for local runs: never name it in tests or commit its files.
+
 ## `open(options)`
 
 Each session is a child process with its own engine and fresh storage (no saved
