@@ -276,7 +276,7 @@ function Host_InitLocal(game: GameModule): void {
 
 /**
  * Mirrors WinQuake/host.c Host_FindMaxClients, without -dedicated: the
- * dedicated room is server/game_server.js, which never runs Host_Init. In the
+ * dedicated room is server/game_server.ts, which never runs Host_Init. In the
  * browser, main.js passes -listen from ?listen=N.
  */
 export function Host_FindMaxClients() {

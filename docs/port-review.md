@@ -1233,7 +1233,7 @@ the places where the two systematically disagree.
 
 Static review only; the lobby and room servers were not run (they need a TLS
 certificate and a QUIC listener). `deno check` passes for the live entry points
-(`lobby_server.js`, `game_server.js`, `room_process_manager.ts`).
+(`lobby_server.ts`, `game_server.ts`, `room_process_manager.ts`).
 
 ### SRV-1 · Lobby never learns player counts, so occupied rooms are killed — **high**, Verified
 
@@ -1241,13 +1241,13 @@ certificate and a QUIC listener). `deno check` passes for the live entry points
   - `room_process_manager.ts:234-258` (at `dfef74a`) parses each room's stdout
     for `[Heartbeat] ... players=N`, `Client ... connected` and
     `Client ... removed`.
-  - `game_server.js:754` sets `__ICARO_QUIET_LOGS`, and
+  - `game_server.ts:754` sets `__ICARO_QUIET_LOGS`, and
     `src/platform/sys.ts:197-211` then drops any line that matches no
-    allow-pattern. `[Heartbeat]` matches none (`game_server.js:613`).
+    allow-pattern. `[Heartbeat]` matches none (`game_server.ts:613`).
   - The connect and remove lines go through `Con_DPrintf`/`Con_Printf`
     (`src/core/server/sv_main.js:695`, `:2067`). `Con_Printf` returns before
     printing anything while `con_initialized` is false
-    (`src/core/console.js:360`), and `game_server.js` never calls `Con_Init`.
+    (`src/core/console.js:360`), and `game_server.ts` never calls `Con_Init`.
 - **Effect:**
   - `room.playerCount` stays 0, so the lobby's five-minute sweep
     (`RoomManager_CleanupIdleRooms`, `room_process_manager.ts:798`) SIGTERMs
@@ -1260,11 +1260,11 @@ certificate and a QUIC listener). `deno check` passes for the live entry points
 
 - **Room creation:** `LOBBY_CREATE`, and `LOBBY_JOIN` on any unknown
   six-character id, spawn a Deno child process with no auth, rate limit or
-  per-IP cap (`lobby_server.js:223-233`, `:270-278`, at `dfef74a`). One client
+  per-IP cap (`lobby_server.ts:223-233`, `:270-278`, at `dfef74a`). One client
   can fill all `MAX_ROOMS = 10` slots for 5-10 minutes at a time.
-- **`maxPlayers`:** `config.maxPlayers || 4` (`lobby_server.js:230` at
+- **`maxPlayers`:** `config.maxPlayers || 4` (`lobby_server.ts:230` at
   `dfef74a`) is passed unchecked to the child's `-maxclients`. The child
-  allocates that many `client_t` objects (`game_server.js:369`). `1e9` exhausts
+  allocates that many `client_t` objects (`game_server.ts:369`). `1e9` exhausts
   memory; a negative value or NaN gives a broken `svs.maxclients`. It is not
   clamped to Quake's 16.
 - **Map names** are sanitised (`[A-Za-z0-9_]`), so there is no path or flag
@@ -1272,7 +1272,7 @@ certificate and a QUIC listener). `deno check` passes for the live entry points
 
 ### SRV-3 · Room-list framing overflows at 64 KB — **medium**, Verified
 
-- `sendFramedMessage` (`lobby_server.js:338-341`) writes a 2-byte length with no
+- `sendFramedMessage` (`lobby_server.ts:338-341`) writes a 2-byte length with no
   bounds check.
 - `hostName` is unbounded and unsanitised, so a room with a ~60 KB host name
   wraps the length field and corrupts `LOBBY_LIST` for every client while the
@@ -1288,7 +1288,7 @@ certificate and a QUIC listener). `deno check` passes for the live entry points
 - `--allow-run`, `--allow-read` and `--allow-net` are unscoped for the lobby and
   its children.
 - Stale entry points:
-  - The root `deno.json` `server` task points to a non-existent `game_server.js`
+  - The root `deno.json` `server` task points to a non-existent `game_server.ts`
     at the repo root.
   - `server/deno.json`'s `start`/`dev` tasks and its `exports` point to
     `main.ts`, which fails at import (`net_message` and `WT_SetRoomResolver` no
@@ -1313,7 +1313,7 @@ certificate and a QUIC listener). `deno check` passes for the live entry points
   - Stdout is decoded per chunk without `{stream: true}`, so lines split across
     chunks are mis-parsed.
 - **Dead options:** `WT_SetMapCallbacks` and `WT_SetMaxClientsCallback` are
-  documented no-ops, so `game_server.js:243-260` (at `dfef74a`) (map change and
+  documented no-ops, so `game_server.ts:243-260` (at `dfef74a`) (map change and
   the maxclients clamp) never runs.
 
 ## 12. Keyboard, mouse, touch and WebXR input (`in_web.js`, `touch.js`, `webxr.js`)

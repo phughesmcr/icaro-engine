@@ -1,6 +1,6 @@
 // deno task base-build: builds Icaro's base pak and engine pak from base/ and
 // writes them to <data folder>/icaro/id1/pak0.pak and
-// <data folder>/icaro/engine.pak (the data folder is server/data_dir.js's:
+// <data folder>/icaro/engine.pak (the data folder is server/data_dir.ts's:
 // $ICARO_DATA, else ~/.quake). No network and no compiler: progs.dat is the
 // committed base/qc/progs.dat (deno task base-qc recompiles it). Prints the
 // path and size.
@@ -8,7 +8,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { DataDir_Get } from "../../server/data_dir.js";
+import { DataDir_Get } from "../../server/data_dir.ts";
 import { Base_Build, BASE_PAK_PATH, Base_Progs } from "./build.js";
 import { ENGINE_PAK_PATH, EnginePak_Build } from "./engine_pak.js";
 import { Base_ReadSources } from "./sources.js";

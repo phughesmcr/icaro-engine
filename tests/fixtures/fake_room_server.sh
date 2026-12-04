@@ -1,5 +1,5 @@
 #!/bin/sh
-# Stand-in for `deno run ... game_server.js` used by tests/server_lobby_test.js.
+# Stand-in for `deno run ... game_server.ts` used by tests/server_lobby_test.js.
 # Ignores the deno flags, prints the readiness lines room_process_manager.ts
 # waits for, then reports player counts read from FAKE_ROOM_PLAYERS_FILE
 # (if set) every 0.1s. Exits shortly after SIGTERM, or when stdin closes.

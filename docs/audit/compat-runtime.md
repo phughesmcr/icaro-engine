@@ -39,9 +39,9 @@ Checked at `dev` `eac77a1` (2026-11-28), with findings 1 and 4 to 8 updated at
 ## Method
 
 - Throwaway driver outside the repo (`$TMPDIR`-style temp dir, not committed).
-  It mirrors `server/headless_host.js` `headless_init`, with two changes: it
+  It mirrors `server/headless_host.ts` `headless_init`, with two changes: it
   mounts the pak sequence and the game directories (`COM_AddGameDirectory`)
-  **before** `Host_Init`, as `main.js` and `game_server.js` do, and it hooks
+  **before** `Host_Init`, as `main.js` and `game_server.ts` do, and it hooks
   `Con_SetAgentHook` to capture every console line. It uses `headless_map`,
   `headless_frame` and `headless_wait_signon` from the repo.
 - One Deno process per content set (the host can only be initialised once).

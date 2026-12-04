@@ -709,7 +709,7 @@ function _NET_IsVerifyError(e: unknown): e is net_verify_error_t {
 }
 
 // A lobby that checks room creation answers a first request with
-// LOBBY_VERIFY (server/turnstile.js): show the widget, then ask once more
+// LOBBY_VERIFY (server/turnstile.ts): show the widget, then ask once more
 // with its token.
 export async function NET_CreateRoom(
   serverUrl: string,

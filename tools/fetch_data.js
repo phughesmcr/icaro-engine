@@ -1,5 +1,5 @@
 // Fetches LibreQuake, the game data tests, benchmarks and the servers run on,
-// into the game data folder outside the repository (server/data_dir.js:
+// into the game data folder outside the repository (server/data_dir.ts:
 // $ICARO_DATA, else ~/.quake; web-only, no C source). The release is the one
 // the browser downloads, pinned in src/librequake.ts's LQ_RELEASES (version,
 // size and SHA-256), and the files land where ?base=librequake fetches them
@@ -31,7 +31,7 @@ import {
   LQ_RELEASES,
 } from "../src/platform/browser/librequake.ts";
 import { UD_LQ_PREFIX } from "../src/platform/browser/userdata.ts";
-import { DataDir_Get } from "../server/data_dir.js";
+import { DataDir_Get } from "../server/data_dir.ts";
 
 /** Where GitHub serves a release's assets (redirects to release-assets). */
 export const FD_RELEASE_URL =

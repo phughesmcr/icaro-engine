@@ -48,7 +48,7 @@ QuakeWorld-style client prediction.
 - `deno task bench-ab <bench> --ref <commit>`: a `tools/bench/` benchmark run
   alternately on a commit and the working tree; fails on a checksum mismatch
   (`tools/dev/README.md`).
-- `deno task agent-mcp`: stdio MCP server over `server/headless_host.js`.
+- `deno task agent-mcp`: stdio MCP server over `server/headless_host.ts`.
 - `deno task dev-run <script>`: to inspect or drive the engine, write a few
   lines of script instead of a driver (`tools/dev/README.md`). The default
   export gets `open`; a session (`map`, `cmd`, `step`, `eval`, `dev`, `log`) is
@@ -92,7 +92,7 @@ QuakeWorld-style client prediction.
 ## Code style & engine gotchas
 
 - **Layers**: only `src/app/` imports `src/render/`; `src/core/` has no `three`,
-  and `server/game_server.js` and `server/lobby_server.js` never load it
+  and `server/game_server.ts` and `server/lobby_server.ts` never load it
   (`deno task layers`; a new `server/` file needs a row in `LAYERS`,
   `tools/layer_graph.js`).
 - Keep the `deno.json` and `server/deno.json` import maps in step.
@@ -129,10 +129,10 @@ QuakeWorld-style client prediction.
 
 ## Game data
 
-- The data folder is `$ICARO_DATA`, else `~/.quake` (`server/data_dir.js`; under
+- The data folder is `$ICARO_DATA`, else `~/.quake` (`server/data_dir.ts`; under
   WSL, point it at Windows' copy). It is laid out as a Quake install (`id1/`,
   `librequake/id1/`, `rogue/`, `rerelease/...`), with Icaro's paks in `icaro/`.
-  Code takes paths from `server/game_data.js` (`GD_*`) and needs
+  Code takes paths from `server/game_data.ts` (`GD_*`) and needs
   `--allow-env=ICARO_DATA,HOME,USERPROFILE`.
 - Loose files are searched after every pak, except `progs.dat` and
   `csprogs.dat`: a game directory's paks, then its loose file, then the

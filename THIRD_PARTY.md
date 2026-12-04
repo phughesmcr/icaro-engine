@@ -255,7 +255,7 @@ them.
 
 npm and JSR package versions are pinned in [deno.lock](deno.lock) and, for runs
 with `server/deno.json`, [server/deno.lock](server/deno.lock). None of these
-packages is in this repository or the client. `server/game_server.js` imports no
+packages is in this repository or the client. `server/game_server.ts` imports no
 npm package.
 
 - **MCP TypeScript SDK: `@modelcontextprotocol/server` and

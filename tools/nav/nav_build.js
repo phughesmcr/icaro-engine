@@ -1,5 +1,5 @@
 // Builds navigation graphs (src/nav.ts) for maps in the repository's data
-// (server/game_data.js) and prints node and link counts and build times.
+// (server/game_data.ts) and prints node and link counts and build times.
 //
 //   deno run --allow-read --allow-env=ICARO_DATA,HOME,USERPROFILE tools/nav/nav_build.js [-maps a,b] [-grid 32] [-runs N]
 //       [-json out_dir] [-skill 1] [-deathmatch]
@@ -34,7 +34,7 @@ import {
   NAV_LINK_TELEPORT,
   NAV_NODE_EXIT,
 } from "../../src/games/quake/nav.ts";
-import { GD_ID1_DIR, GD_PAK_PATH } from "../../server/game_data.js";
+import { GD_ID1_DIR, GD_PAK_PATH } from "../../server/game_data.ts";
 
 const args = Deno.args;
 function arg(name, def) {

@@ -112,7 +112,7 @@ Deno.test("Mod_LoadLighting ignores a .lit from a lower search path than its map
 });
 
 Deno.test("a dedicated server does not read the .lit", () => {
-  // game_server.js: Mod_SetLoadClientAssets(false), no uploader
+  // game_server.ts: Mod_SetLoadClientAssets(false), no uploader
   TR_AsDedicated(() => {
     assertMono(loadMap(makeLit(LIGHT_LEN)), "dedicated");
   });

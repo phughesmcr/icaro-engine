@@ -7,9 +7,9 @@ Tunnel.
 
 The live server uses a two-tier multi-process architecture:
 
-- **`lobby_server.js`** handles room listing, creation, and joining on port
+- **`lobby_server.ts`** handles room listing, creation, and joining on port
   `4433`, spawning isolated room processes via `room_process_manager.ts`.
-- **`game_server.js`** runs a full Quake dedicated server per room (or
+- **`game_server.ts`** runs a full Quake dedicated server per room (or
   standalone) by importing the engine modules directly from `../src/` —
   including the QuakeC VM (`progs.dat`), BSP collision, physics (`SV_Physics`),
   entity synchronization, and full Quake network protocol.
@@ -20,7 +20,7 @@ The live server uses a two-tier multi-process architecture:
   / `Deno.upgradeWebTransport`)
 - Game data: `deno task fetch-data` (run once, with network) puts LibreQuake in
   `librequake/` of the data folder (`$ICARO_DATA`, else `~/.quake/`;
-  `server/data_dir.js`), and the servers default to its `id1/pak0.pak`. The
+  `server/data_dir.ts`), and the servers default to its `id1/pak0.pak`. The
   repository holds no pak. `-pak` takes another `pak0.pak`, such as your own
   copy of Quake's (`~/.quake/id1/pak0.pak`); any `pak1.pak`, `pak2.pak`, ...
   next to it is loaded too (see below). Every server needs
@@ -53,7 +53,7 @@ which runs:
 
 ```bash
 deno run '--allow-net=[::]:4433,0.0.0.0:4433,127.0.0.1:4433' --allow-read --allow-env=ICARO_DATA,HOME,USERPROFILE --unstable-net \
-  server/game_server.js -cert server/cert.pem -key server/key.pem -map start -wsport 4433
+  server/game_server.ts -cert server/cert.pem -key server/key.pem -map start -wsport 4433
 ```
 
 `-wsport 4433` adds a plain `ws://127.0.0.1:4433` WebSocket listener (TCP)
@@ -78,10 +78,10 @@ which runs:
 deno run '--allow-net=[::]:4433,0.0.0.0:4433,127.0.0.1:4433,127.0.0.1:4434,127.0.0.1:4435,127.0.0.1:4436,127.0.0.1:4437,127.0.0.1:4438,127.0.0.1:4439,127.0.0.1:4440,127.0.0.1:4441,127.0.0.1:4442,127.0.0.1:4443,challenges.cloudflare.com:443' \
   --allow-read=server/cert.pem,server/key.pem --allow-run=deno \
   --allow-env=TURNSTILE_SITEKEY,TURNSTILE_SECRET,TURNSTILE_HOSTNAMES,ICARO_DATA,HOME,USERPROFILE --unstable-net \
-  server/lobby_server.js -cert server/cert.pem -key server/key.pem -wsport 4433
+  server/lobby_server.ts -cert server/cert.pem -key server/key.pem -wsport 4433
 ```
 
-The lobby server listens on port `4433` and spawns `game_server.js` child
+The lobby server listens on port `4433` and spawns `game_server.ts` child
 processes on ports `4434`–`4443` (up to 10 concurrent rooms), using the same
 Deno binary as the lobby (`Deno.execPath()`, override with `-deno <path>`). With
 `-wsport 4433` it also serves WebSocket clients on `ws://127.0.0.1:4433` and
@@ -139,7 +139,7 @@ so the per-IP limits are unchanged for them.
 
 ## Command Line Options
 
-### `lobby_server.js`
+### `lobby_server.ts`
 
 | Option                          | Default                          | Description                                                                                                                                   |
 | ------------------------------- | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -154,7 +154,7 @@ so the per-IP limits are unchanged for them.
 | `-wshost <addr>`                | `127.0.0.1`                      | WebSocket listen address. Keep the default behind a local proxy (cloudflared); the lobby only trusts `CF-Connecting-IP` from loopback peers   |
 | `-wstls`                        | off                              | Serve `wss://` with `-cert`/`-key` instead of plain `ws://`                                                                                   |
 
-### `game_server.js`
+### `game_server.ts`
 
 | Option                                                                            | Default                          | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | --------------------------------------------------------------------------------- | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -167,7 +167,7 @@ so the per-IP limits are unchanged for them.
 | `-coop <0\|1>`, `-teamplay <n>`, `-skill <n>`, `-fraglimit <n>`, `-timelimit <n>` | off (cvar defaults)              | The Game Options values the lobby forwards from a room request, set as cvars before the map spawns. Clamped to the menu's ranges (teamplay 0–2, or 0–6 with `-rogue` or `-game rogue`; skill 0–3; fraglimit 0–100; timelimit 0–60); only the options given are set. `-coop 1` turns `deathmatch` off                                                                                                                                                                         |
 | `-cert <path>`                                                                    | `cert.pem`                       | TLS certificate file                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `-key <path>`                                                                     | `key.pem`                        | TLS private key file                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| `-room <id>`                                                                      | `null`                           | Room ID assigned by `lobby_server.js` (enables room idle-exit tracking)                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `-room <id>`                                                                      | `null`                           | Room ID assigned by `lobby_server.ts` (enables room idle-exit tracking)                                                                                                                                                                                                                                                                                                                                                                                                      |
 | `-direct`                                                                         | `false`                          | Direct connection mode flag (no effect; kept for compatibility)                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `-idletimeout <sec>`                                                              | `300`                            | Room mode: seconds with no players before the server exits, counted from startup or from when the last player left                                                                                                                                                                                                                                                                                                                                                           |
 | `-statusnonce <token>`                                                            | none                             | Room mode: emit `@@ICARO_STATUS <token> {...}` status lines on stdout for the lobby                                                                                                                                                                                                                                                                                                                                                                                          |
@@ -180,15 +180,15 @@ so the per-IP limits are unchanged for them.
 
 ## Connecting from Browser
 
-- **Multiplayer menu (lobby mode):** Queries `lobby_server.js` on port `4433` to
+- **Multiplayer menu (lobby mode):** Queries `lobby_server.ts` on port `4433` to
   list, create, or join rooms, then connects directly to the assigned room's
-  `game_server.js` port (`4434`–`4443`). A WebSocket client instead connects to
+  `game_server.ts` port (`4434`–`4443`). A WebSocket client instead connects to
   the lobby's `<prefix>/room/<id>` path, which the lobby proxies to the room, so
   only the lobby's port needs to be reachable. Joining a valid 6-character
   shared room code for an expired room re-creates it, subject to the same limits
   as creating a room (not when [Turnstile](#turnstile) is on).
 - **Rooms hosted in browsers:** the WebSocket lobby also serves the lobby side
-  of rooms that a player's tab hosts over WebRTC (`lobby_rtc.js`, shared with
+  of rooms that a player's tab hosts over WebRTC (`lobby_rtc.ts`, shared with
   `cloudflare/lobby/`): a host registers with `LOBBY_HOST` and keeps its lobby
   socket open, joiners `LOBBY_JOIN` its 8-character code, and the lobby relays
   their signals. The lobby gives these clients STUN only; TURN credentials come
@@ -199,7 +199,7 @@ so the per-IP limits are unchanged for them.
   code only says to join over WebSocket, or that there is no such room; misses
   count toward the same per-IP limit as WebSocket joins.
 - **Direct console connection:** In the Icaro Engine console, connect directly
-  to a `game_server.js` instance:
+  to a `game_server.ts` instance:
 
 ```text
 connect wts://your-server.com:4433
@@ -236,7 +236,7 @@ are kept in the page URL when a room code is added, so a shared link joins over
 the same transport.
 
 In the console, `connect ws://127.0.0.1:4433` reaches a standalone
-`game_server.js -wsport 4433`, and `connect wss://host/mp?room=ABC123` joins a
+`game_server.ts -wsport 4433`, and `connect wss://host/mp?room=ABC123` joins a
 room through a lobby.
 
 The lobby's WebSocket listener matches only the end of the request path, so it
@@ -338,7 +338,7 @@ Durable Object ([always-on-hosting.md](../docs/always-on-hosting.md)). From the
 repository root:
 
 ```bash
-deno run '--allow-net=0.0.0.0:8080' --allow-read --allow-env=ICARO_DATA,HOME,USERPROFILE server/game_server.js -nowt -wsport 8080 -wshost 0.0.0.0 -trustproxy -room ABC123 -map start
+deno run '--allow-net=0.0.0.0:8080' --allow-read --allow-env=ICARO_DATA,HOME,USERPROFILE server/game_server.ts -nowt -wsport 8080 -wshost 0.0.0.0 -trustproxy -room ABC123 -map start
 ```
 
 - `-nowt` skips the WebTransport listener, so the room reads no cert or key
@@ -367,11 +367,11 @@ deno run '--allow-net=0.0.0.0:8080' --allow-read --allow-env=ICARO_DATA,HOME,USE
 
 - **WebTransport over HTTP/3 (QUIC)** via `Deno.QuicEndpoint` and
   `Deno.upgradeWebTransport`.
-- **Lobby protocol (`lobby_server.js`)**: Single bidirectional stream per
+- **Lobby protocol (`lobby_server.ts`)**: Single bidirectional stream per
   request using `[type:1][length:2][payload:N]` frames (`LOBBY_LIST`,
   `LOBBY_JOIN`, `LOBBY_CREATE`, `LOBBY_ROOMS`, `LOBBY_ERROR`, and `LOBBY_VERIFY`
   when [Turnstile](#turnstile) is on). Requests over 4 KB are rejected.
-- **Lobby limits** (`LIMITS` in `lobby_server.js`):
+- **Lobby limits** (`LIMITS` in `lobby_server.ts`):
   - 64 concurrent lobby sessions, 8 per client IP.
   - Room creation (including re-creating a shared room on join) is limited to 3
     per minute per IP and 10 per minute overall. Attempts whose room fails to
@@ -422,10 +422,10 @@ deno run '--allow-net=0.0.0.0:8080' --allow-read --allow-env=ICARO_DATA,HOME,USE
     | `closeFlushMs`           | 1000    | Bounded wait for the last reliable frames (disconnect reason) on close |
 
   - **Startup failure**: `WT_Listen` resolves `false` if the listener can't bind
-    its port or load the certificate, and `game_server.js` then exits with an
+    its port or load the certificate, and `game_server.ts` then exits with an
     error.
 
-### Game Simulation (`game_server.js`)
+### Game Simulation (`game_server.ts`)
 
 - Runs headless as a dedicated server (no `ClientHost`, so no client module
   loads; `src/core/client_host.ts`) using the shared engine code in `src/`:
@@ -471,17 +471,17 @@ deno run '--allow-net=0.0.0.0:8080' --allow-read --allow-env=ICARO_DATA,HOME,USE
 
 **Live server:**
 
-- `lobby_server.js` — WebTransport (and, with `-wsport`, WebSocket) lobby server
+- `lobby_server.ts` — WebTransport (and, with `-wsport`, WebSocket) lobby server
   for room listing, creation, and joining; proxies WebSocket game connections to
   rooms
-- `lobby_rtc.js` — The lobby side of rooms hosted in browsers: room table,
+- `lobby_rtc.ts` — The lobby side of rooms hosted in browsers: room table,
   joins, WebRTC signal relay and their limits. Pure, so `../cloudflare/lobby/`
   runs it too
-- `room_config.js` — Room-config checks (max players, map and host names, game
-  options), shared by the room manager and `lobby_rtc.js`
+- `room_config.ts` — Room-config checks (max players, map and host names, game
+  options), shared by the room manager and `lobby_rtc.ts`
 - `room_process_manager.ts` — Spawns, monitors, and cleans up isolated
-  `game_server.js` room processes (ports `4434`–`4443`)
-- `game_server.js` — Dedicated game server running the full Quake VM, physics,
+  `game_server.ts` room processes (ports `4434`–`4443`)
+- `game_server.ts` — Dedicated game server running the full Quake VM, physics,
   and protocol from `../src/`
 - `net_webtransport_server.ts` — Deno WebTransport server network driver
 - `net_websocket_server.ts` — Deno WebSocket server network driver (`-wsport`)
@@ -490,12 +490,12 @@ deno run '--allow-net=0.0.0.0:8080' --allow-read --allow-env=ICARO_DATA,HOME,USE
   `-trustproxy`
 - `quic_listen.ts` — Binds the dual-stack (`[::]` and `0.0.0.0`) QUIC endpoints
   for the lobby and rooms
-- `headless_host.js` — Runs the whole game (host, local server and a client over
+- `headless_host.ts` — Runs the whole game (host, local server and a client over
   the loopback driver) under Deno with no browser, WebGL or audio, for scripted
   play; its header shows how to start a map and step frames
 - `agent_mcp.ts` — MCP server (stdio, on the official MCP TypeScript SDK,
   `@modelcontextprotocol/server`) for agents: plays headless through
-  `headless_host.js` and exposes `../src/agent.ts` as tools (`start`, `step`,
+  `headless_host.ts` and exposes `../src/agent.ts` as tools (`start`, `step`,
   `goto`, `turn_to`, `attack`, `observe`, `rl_spec`, `rl_step`, `cmd`, `key`,
   `menu`, and `screenshot`, which always errors here: no renderer); `start`
   takes a `seed` for reproducible runs. `deno task agent-mcp` from the
@@ -525,7 +525,7 @@ deno run '--allow-net=0.0.0.0:8080' --allow-read --allow-env=ICARO_DATA,HOME,USE
 - `../tests/net_websocket_test.js` — WebSocket client and server drivers against
   each other over in-memory sockets (`../tests/fake_websocket.js`): handshake,
   rejects, acks, backpressure and close paths
-- `../tests/headless_client_test.js` — `headless_host.js` loads the maps of
+- `../tests/headless_client_test.js` — `headless_host.ts` loads the maps of
   Icaro's base (`../docs/base-content.md`), signs the client on and steps frames
 - `../tests/agent_mcp_test.js` — `agent_mcp.ts` through the SDK's stdio entry
   over in-memory streams (`../tests/agent_mcp_client.js`): both protocol eras,
@@ -538,7 +538,7 @@ deno run '--allow-net=0.0.0.0:8080' --allow-read --allow-env=ICARO_DATA,HOME,USE
 - `../tests/agent_rl_test.js` — the `rl` tier (`rl_spec`, `rl_observe`,
   `rl_step`) on lq_e1m1: the spec against the vector, replay by seed, `truth`,
   the rewards and episode ends, and the Gymnasium env's call sequence over MCP
-- `../tests/lobby_rtc_test.js` — `lobby_rtc.js`: hosting, listing, joining, who
+- `../tests/lobby_rtc_test.js` — `lobby_rtc.ts`: hosting, listing, joining, who
   may signal whom, limits, pruning and restoring after hibernation
 - `../tests/cloudflare_lobby_test.js` — The Cloudflare lobby's Durable Object
   logic (`../cloudflare/lobby/src/lobby_core.js`) with a fake `ctx`
@@ -554,7 +554,7 @@ deno run '--allow-net=0.0.0.0:8080' --allow-read --allow-env=ICARO_DATA,HOME,USE
 
 ## Container Image
 
-`server/Dockerfile` builds a game-room image: one `game_server.js` room per
+`server/Dockerfile` builds a game-room image: one `game_server.ts` room per
 container, for hosting rooms on Cloudflare Containers or a VM (see
 [always-on-hosting.md](../docs/always-on-hosting.md)). Build it from the
 repository root, so the root `.dockerignore` applies:
@@ -582,9 +582,9 @@ either. A room can only start on LibreQuake's maps. Building needs network
 access (the download).
 
 The entry point is `deno run` on
-`server/game_server.js -pak /app/data/librequake/id1/pak0.pak`, as the
+`server/game_server.ts -pak /app/data/librequake/id1/pak0.pak`, as the
 unprivileged `deno` user. Arguments after the image name are passed on to it
-(see [`game_server.js` options](#game_serverjs)) and replace the defaults,
+(see [`game_server.ts` options](#game_serverjs)) and replace the defaults,
 `-map start -cert /certs/cert.pem -key /certs/key.pem -wsport 4433 -wshost 0.0.0.0`.
 The room can listen on any port of `0.0.0.0`, `[::]` and `127.0.0.1` and read
 `/app/data` and `/certs`. A room still needs a TLS certificate and key for its
@@ -611,7 +611,7 @@ the image; publishing it is a later step of the hosting plan.
 
 The lobby can require a
 [Cloudflare Turnstile](https://developers.cloudflare.com/turnstile/) token to
-create a room, against spam rooms and automated clients (`server/turnstile.js`).
+create a room, against spam rooms and automated clients (`server/turnstile.ts`).
 It is off unless `TURNSTILE_SITEKEY` is set:
 
 | Variable              | Value                                                                                                                                                                                                                                                   |
@@ -665,7 +665,7 @@ deno run --unstable-net \
   --allow-run="$(command -v deno)" \
   '--allow-net=challenges.cloudflare.com:443' \
   --allow-env=TURNSTILE_SITEKEY,TURNSTILE_SECRET,TURNSTILE_HOSTNAMES,ICARO_DATA,HOME,USERPROFILE \
-  /opt/icaro-engine/server/lobby_server.js \
+  /opt/icaro-engine/server/lobby_server.ts \
   -port 4433 \
   -cert /etc/letsencrypt/live/your-domain.com/fullchain.pem \
   -key /etc/letsencrypt/live/your-domain.com/privkey.pem \

@@ -345,7 +345,7 @@ export async function Intro_LocalLibreQuake(
 }
 
 // A room's code as the lobby gives it: 6 characters for its own rooms
-// (server/lobby_server.js ROOM_ID_PATTERN), 8 for a room hosted in a browser
+// (server/lobby_server.ts ROOM_ID_PATTERN), 8 for a room hosted in a browser
 // (net_rtclobby.ts RTCLOBBY_ROOM_CODE). Written here so that the entry chunk
 // carries no net code.
 const INTRO_ROOM_CODE = /^(?:[A-Z0-9]{6}|[A-HJ-NP-Z2-9]{8})$/;

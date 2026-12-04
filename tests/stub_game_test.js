@@ -1,6 +1,6 @@
 // Phase 4E (docs/archive/architecture-phases-2026-12.md): the engine boots and
 // runs a map with a stub GameModule (src/core/game_module.ts) and no src/games/
-// code. The test brings the server up as server/game_server.js's
+// code. The test brings the server up as server/game_server.ts's
 // Host_Init_Server does, minus the network, with no ClientHost
 // (src/core/client_host.ts), so it is a dedicated server. The map is Icaro's
 // base's (docs/base-content.md), so no data folder is needed. The stub's
@@ -68,7 +68,7 @@ import {
 } from "../src/core/model.ts";
 import { qcvm } from "../src/core/progs_state.ts";
 import { host_timing } from "../src/core/host_state.ts";
-import { GD_BASE_MAPS } from "../server/game_data.js";
+import { GD_BASE_MAPS } from "../server/game_data.ts";
 import { TD_MountBase } from "./test_data.js";
 
 const ROOT = decodeURIComponent(new URL("../", import.meta.url).pathname);
@@ -271,7 +271,7 @@ Deno.test({
     globalThis.__ICARO_QUIET_LOGS = true;
     console.log = () => {};
     try {
-      // server/game_server.js Host_Init_Server, with the stub game and no
+      // server/game_server.ts Host_Init_Server, with the stub game and no
       // network
       COM_InitArgv(["stub_game_test"]);
       server_context.game = stubGame;
@@ -341,7 +341,7 @@ Deno.test({
         "StartFrame ran " + qcvm.pr_globals_float[G_FRAMES] + " times",
       );
 
-      // game_server.js Host_ServerFrame, without the network
+      // game_server.ts Host_ServerFrame, without the network
       const FRAMES = 10;
       const t0 = sv.time;
       host_timing.host_frametime = 0.1;
@@ -474,7 +474,7 @@ Deno.test("the stub game test's import graph has no src/games/ module", () => {
       "src/core/server/sv_main.ts",
       "tests/test_data.js",
       "src/core/pak.ts",
-      "server/game_data.js",
+      "server/game_data.ts",
     ]
   ) {
     assert(seen.has(f), "the walk from " + SELF + " misses " + f);

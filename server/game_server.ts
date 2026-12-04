@@ -1,8 +1,9 @@
+// @ts-nocheck: renamed from .js; typed in the next PR.
 // Icaro Engine Game Server for Deno
 // Uses the existing JavaScript game modules from src/
 //
 // Local dev:  deno task game   (from the repository root; see server/README.md)
-// Rooms are normally spawned by lobby_server.js via room_process_manager.ts,
+// Rooms are normally spawned by lobby_server.ts via room_process_manager.ts,
 // which passes scoped --allow-net/--allow-read flags.
 
 import { Sys_FloatTime, Sys_Printf } from "../src/platform/sys.ts";
@@ -99,7 +100,7 @@ import {
   GAME_OPTION_RANGES,
   MAX_PLAYERS_LIMIT,
 } from "./room_process_manager.ts";
-import { GD_DATA_DIR, GD_MAPS, GD_PAK } from "./game_data.js";
+import { GD_DATA_DIR, GD_MAPS, GD_PAK } from "./game_data.ts";
 import { host_timing } from "../src/core/host_state.ts";
 import { com_args_state } from "../src/core/com_args_state.ts";
 

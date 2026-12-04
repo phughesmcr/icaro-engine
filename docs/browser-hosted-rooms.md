@@ -141,7 +141,7 @@ through loopback, and it skips prediction and lerp under `sv.active` [code:
 
 **B. A Worker running the dedicated-room loop (later, if the spike allows it).**
 A second copy of the engine runs in a dedicated Worker, ticking at 20 Hz as
-`server/game_server.js` does. The host's tab becomes an ordinary client of it
+`server/game_server.ts` does. The host's tab becomes an ordinary client of it
 over a `MessagePort` loopback, with prediction and lerp like any joiner. The
 joiners' data channels are transferred to the Worker.
 
@@ -256,7 +256,7 @@ WebSocket driver, behind a `typeof RTCPeerConnection` guard [code:
   `NET_Connect`].
 - **Server-side slots:** the host driver allocates through
   `NET_NewQSocket( pending )`, counting its own pending peers as the server
-  drivers do, so slots aren't oversubscribed [code: `server/game_server.js`
+  drivers do, so slots aren't oversubscribed [code: `server/game_server.ts`
   socket allocators].
 - **Untrusted peers:**
   - Cap each message at `NET_MAXMESSAGE` (8,192 bytes when this was written;
@@ -279,16 +279,16 @@ WebSocket driver, behind a `typeof RTCPeerConnection` guard [code:
   ([DO WebSockets](https://developers.cloudflare.com/durable-objects/best-practices/websockets/)).
   Hibernation works on the Free plan with SQLite-backed classes [docs].
 - **Shared state machine:** the lobby's logic goes in a plain module that both
-  the DO and `server/lobby_server.js` import. The module handles room records,
+  the DO and `server/lobby_server.ts` import. The module handles room records,
   the room-code rules, `parseCreateConfig`, rate limits and the signal relay.
-  (As built, that module is `server/lobby_rtc.js`; `parseCreateConfig`, for Deno
-  rooms, stayed in `server/lobby_server.js`, and the room checks both lobbies
-  use are in `server/room_config.js`.) `deno task test` has no network, so pure
+  (As built, that module is `server/lobby_rtc.ts`; `parseCreateConfig`, for Deno
+  rooms, stayed in `server/lobby_server.ts`, and the room checks both lobbies
+  use are in `server/room_config.ts`.) `deno task test` has no network, so pure
   functions are the only way this gets tested in CI. The self-hosted lobby gains
   the same signalling for local development.
 - **Protocol:** it keeps the existing `[type u8][len u16le][payload]` frames and
   `LOBBY_LIST`, `LOBBY_JOIN`, `LOBBY_CREATE` (for Deno rooms) and
-  `LOBBY_ROOMS`/`LOBBY_ERROR` [code: `server/lobby_server.js`], and adds:
+  `LOBBY_ROOMS`/`LOBBY_ERROR` [code: `server/lobby_server.ts`], and adds:
   - `LOBBY_HOST`: the host registers a room and keeps its socket open. The room
     disappears when that socket closes (`webSocketClose`), or when its last
     heartbeat is more than 90 s old. `webSocketClose` doesn't always fire when a
@@ -301,7 +301,7 @@ WebSocket driver, behind a `typeof RTCPeerConnection` guard [code:
   - `LOBBY_ICE`: the ICE server list for this client (see NAT traversal).
   - `LOBBY_HEARTBEAT` from the host, carrying the player count, every 30 s.
 
-  As built (`server/lobby_rtc.js`): `LOBBY_HOST` is 0x04, `LOBBY_SIGNAL` 0x05
+  As built (`server/lobby_rtc.ts`): `LOBBY_HOST` is 0x04, `LOBBY_SIGNAL` 0x05
   and `LOBBY_HEARTBEAT` 0x06; the lobby replies with `LOBBY_ICE` (0x84) after
   `LOBBY_ROOMS`, and relays signals as `LOBBY_SIGNAL_RELAY` (0x85,
   `{ from, kind, data }`). With Turnstile on, a `LOBBY_HOST` must carry a
@@ -391,7 +391,7 @@ WebSocket driver, behind a `typeof RTCPeerConnection` guard [code:
     `-listen 16` would avoid that but start every player in deathmatch mode,
     which the C never does without the flag.
 - **Exit and game rules:**
-  - `game_server.js` applies `noexit`/`samelevel` and the game options before
+  - `game_server.ts` applies `noexit`/`samelevel` and the game options before
     spawning [code]. A deathmatch room keeps its map: exits kill, and an
     intermission reloads the same map.
   - Done in PR 3: both functions moved to `src/games/quake/room_rules.js`, which
@@ -528,7 +528,7 @@ Paste each run's _Copy results_ JSON into this section.
    `Room_ApplyExitRules` in `src/games/quake/room_rules.js`), the C's per-frame
    snapshot rate, and shutdown on errors and tab close.
 4. **The lobby module, its Deno use and the Durable Object:** the shared state
-   machine with tests, `lobby_server.js` using it, and `cloudflare/` with the
+   machine with tests, `lobby_server.ts` using it, and `cloudflare/` with the
    Worker, the DO and TURN credentials. Deploying it needs the maintainer's
    Cloudflare account; the Free plan is enough. The Durable Object's rate limits
    live in memory and start again when it leaves memory. The Worker's rate-limit

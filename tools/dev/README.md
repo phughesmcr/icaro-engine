@@ -147,7 +147,7 @@ config), so one script can hold several.
 other bases are read from the data folder. For now `game` can't be used with
 `base: "icaro"`: its base folder is the session's temporary one, which has no
 game directories. Headless has no renderer and no sound
-(`server/headless_host.js`). On both backends the game is in lockstep: it
+(`server/headless_host.ts`). On both backends the game is in lockstep: it
 advances only inside `map`, `cmd` and `step`.
 
 ## The browser backend
@@ -451,7 +451,7 @@ A new tool is a new file, `src/app/dev/<name>.ts` (lowercase letters, digits and
 call `Dev_CheckWrite` first.
 
 Dev tools are never console commands, cvars, QuakeC builtins or protocol
-messages; nothing `main.js`, `server/game_server.js` or `server/agent_mcp.ts`
+messages; nothing `main.js`, `server/game_server.ts` or `server/agent_mcp.ts`
 reaches may import `src/app/dev/` (`tests/dev_run_test.js`); they are not on
 `window.icaro` or WebMCP, and no URL parameter loads them.
 

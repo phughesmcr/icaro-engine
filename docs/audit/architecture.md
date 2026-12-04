@@ -41,7 +41,7 @@ the `innerHTML` and B2 notes at `409254d`, and the A1 and B2 notes since #341 at
   the platform, core, render and game layers. At `a04d782` `deno task layers`
   counts 0 upward imports, 0 imports of browser-only modules by core, render or
   game code, and one static cycle, of 6 modules in `src/render/`.
-  `server/browser_shim.js` is gone, and `server/game_server.js`'s module graph
+  `server/browser_shim.js` is gone, and `server/game_server.ts`'s module graph
   has no `three`.
 - A2: partly done (#312, the plan's step 2). The unused copies in `glquake.js`,
   the `r_worldentity`, `currententity`, `gldepthmin` and `currenttexture` named
@@ -118,7 +118,7 @@ fix, so `git log --follow` and the C-name comments survive.
 Evidence: a strongly-connected-component pass over `src/*.js` imports (637
 edges) gives one component of 49 files and one of 4. `common.js` is imported by
 51 modules, `cmd.js` and `sys.js` by 33 and 31, `cvar.js` 31, `quakedef.js` 30.
-The dedicated server, `server/game_server.js:44`, imports `Mod_Init` from
+The dedicated server, `server/game_server.ts:44`, imports `Mod_Init` from
 `src/gl_model.js` at `2798ac9`, which does `import * as THREE from "three"`
 (line 7) and builds `THREE.DataTexture` at line 716. So `deno.json` maps `three`
 to `server/browser_shim.js` (683 lines of stub classes) so the server can load.
@@ -137,11 +137,11 @@ Recommendation:
    data, no `three`) and `gl_model_upload.js` (texture creation). The server
    then needs no shim for model loading. Do the same for any other
    server-reachable file that imports `three` (check with
-   `deno info server/game_server.js | rg three`).
+   `deno info server/game_server.ts | rg three`).
 2. Make texture creation a `Video` port call (`upload_texture(pixels, w, h)`)
    that the server leaves unset.
 3. Delete `browser_shim.js` once the server graph has no `three` import. Add a
-   test that fails if `server/game_server.js`'s module graph contains `three`.
+   test that fails if `server/game_server.ts`'s module graph contains `three`.
 4. Break the cycle at the hubs: move the `cvar`, `cmd`, `sys` and `console`
    registries into a leaf `core/` module with no upward imports; `common.js`
    (1491 lines, mixes message I/O, args, file system and localisation) gets
@@ -180,13 +180,13 @@ Why it matters: this is faithful to C globals and cheap, so it is the right
 default inside the Quake layer. It is wrong at the boundary: two game instances
 in one process (a browser tab hosting a room while a desktop client also runs a
 local server; the headless host plus a loopback client; tests) share every
-global. `server/headless_host.js` and `listen_server_test.js` already work
-around this by running one world at a time, and `game_server.js` is one OS
+global. `server/headless_host.ts` and `listen_server_test.js` already work
+around this by running one world at a time, and `game_server.ts` is one OS
 process per room (`room_process_manager.ts`), which is the cost of not having
 instance state.
 
 Recommendation: do not rewrite. Group the client-side and server-side globals
-that `net_*`, `agent.js` and `headless_host.js` touch into
+that `net_*`, `agent.js` and `headless_host.ts` touch into
 `cls`/`sv`/`svs`-style objects (these already exist in `client.js` and
 `server.js`), and make new Icaro code take its state as an argument. Revisit
 "many rooms per process" only if the per-room process cost (memory probe:
@@ -338,14 +338,14 @@ Top by lines: `menu.js` 4207, `gl_model.js` 3552, `gl_rsurf.js` 3422,
 `sv_main.js` 2456, `agent.js` 2379, `pmove.js` 2330, `gl_rmain.js` 2103,
 `in_web.js` 1974, `pr_cmds.js` 1970, `host_cmd.js` 1928, `touch.js` 1894,
 `net_webtransport.js` 1782, `net_webrtc.js` 1571. Server side:
-`net_webtransport_server.ts` 1868, `lobby_server.js` 1396.
+`net_webtransport_server.ts` 1868, `lobby_server.ts` 1396.
 
 The ported C files should stay large, since function-by-function parity is
 easier to review against one C file. Split the Icaro-own files, which have no
 such constraint: `agent.js` (observation, actions, nav, RL tier from #243/#244,
 all one module and growing), `in_web.js`, `touch.js`, `menu.js` (Icaro menu
 additions vs the C `menu.c` port), `net_webtransport.js`/`net_webrtc.js` and
-`lobby_server.js`. #243, #244 and #237 all edit `agent.js` and `main.js` now, so
+`lobby_server.ts`. #243, #244 and #237 all edit `agent.js` and `main.js` now, so
 split `agent.js` after they merge.
 
 ### H2. Test coverage by module (Medium, M)

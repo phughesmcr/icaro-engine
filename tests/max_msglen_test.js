@@ -10,7 +10,7 @@ import {
   headless_init,
   headless_map,
   headless_wait_signon,
-} from "../server/headless_host.js";
+} from "../server/headless_host.ts";
 import { cls, SIGNONS } from "../src/core/client/client.ts";
 import { sv, svs } from "../src/core/server/server.ts";
 import { SV_SendServerinfo } from "../src/core/server/sv_main.ts";
@@ -34,7 +34,7 @@ import {
   svc_nop,
   svc_print,
 } from "../src/games/quake/protocol.ts";
-import { GD_BASE_MAPS } from "../server/game_data.js";
+import { GD_BASE_MAPS } from "../server/game_data.ts";
 import { TD_WithBasePak } from "./test_data.js";
 
 // Host_Init runs once per process, so the tests share this host and run in

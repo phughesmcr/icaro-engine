@@ -4,7 +4,7 @@
 
 import { assert, assertJson } from "./assert.js";
 import { dev_open } from "../tools/dev/session.ts";
-import { GD_BASE_MAPS } from "../server/game_data.js";
+import { GD_BASE_MAPS } from "../server/game_data.ts";
 
 async function assertRejects(promise, pattern, message) {
   try {

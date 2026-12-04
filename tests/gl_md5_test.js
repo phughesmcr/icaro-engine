@@ -454,7 +454,7 @@ Deno.test("an .md5mesh in a lower search path than the .mdl is not used", () =>
   }));
 
 Deno.test("a dedicated server never loads MD5s", () => {
-  // game_server.js: Mod_SetLoadClientAssets(false), no uploader
+  // game_server.ts: Mod_SetLoadClientAssets(false), no uploader
   TR_AsDedicated(() => {
     const name = addModel();
     const mod = gl_model.Mod_ForName(name + ".mdl", true);

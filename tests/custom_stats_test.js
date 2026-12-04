@@ -13,7 +13,7 @@ import {
   headless_init,
   headless_map,
   headless_wait_signon,
-} from "../server/headless_host.js";
+} from "../server/headless_host.ts";
 import { Cbuf_AddText, Cmd_AddCommand } from "../src/core/cmd.ts";
 import { cl, cls } from "../src/core/client/client.ts";
 import { CL_ParseStuffText } from "../src/core/client/cl_parse.ts";

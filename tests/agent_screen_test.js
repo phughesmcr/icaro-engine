@@ -10,7 +10,7 @@ import {
   SCREEN_MAX,
   SCREEN_MIN,
 } from "../src/games/quake/agent.ts";
-import { GD_MAPS } from "../server/game_data.js";
+import { GD_MAPS } from "../server/game_data.ts";
 
 // One host per process, kept across tests (see agent_mcp_test.js)
 const ENGINE_TEST = { sanitizeResources: false, sanitizeOps: false };

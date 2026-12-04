@@ -1,15 +1,16 @@
+// @ts-nocheck: renamed from .js; typed in the next PR.
 // Headless single-player host for Deno: the whole engine (Host_Init, a local
 // server, and a client signed on over the loopback driver, net_loop.ts) with
 // no browser, no WebGL and no audio, stepped as fast as the caller likes.
-// Web-only: no C counterpart. A dedicated server (game_server.js) has no
+// Web-only: no C counterpart. A dedicated server (game_server.ts) has no
 // client; this keeps the client and turns only its output off.
 //
-//   import { headless_init, headless_map, headless_frame } from './server/headless_host.js';
+//   import { headless_init, headless_map, headless_frame } from './server/headless_host.ts';
 //   await headless_init();                // mounts the repository's data, runs Host_Init
 //   await headless_map(GD_MAPS.level);    // resolves once the client has signed on
 //   for (let i = 0; i < 720; i++) headless_frame(); // 10 s of game time
 //
-// The repository's data is set in game_data.js (GD_PAK, GD_MAPS). Other
+// The repository's data is set in game_data.ts (GD_PAK, GD_MAPS). Other
 // game data mounts before Host_Init, as common.c does, so a mission
 // pack's gfx.wad is the one loaded:
 //
@@ -91,7 +92,7 @@ import {
   GD_DATA_DIR,
   GD_PAK_PATH,
   GD_PAK_SEQUENCE,
-} from "./game_data.js";
+} from "./game_data.ts";
 import { host_timing } from "../src/core/host_state.ts";
 
 // One host frame per 72 Hz game tick. The margin keeps a frame whose summed
@@ -110,7 +111,7 @@ function _trimSlash(dir) {
 }
 
 /**
- * game_server.js gameBaseDirectory: the pak's directory, or its parent when
+ * game_server.ts gameBaseDirectory: the pak's directory, or its parent when
  * that directory is named id1 (common.c's basedir).
  */
 function _gameBaseDirectory(pak) {
@@ -308,7 +309,7 @@ export function headless_search_paths(opts = {}) {
  * minus its demo loop) and turns the 3D view off. Resolves once the host is
  * ready for commands and frames.
  *
- * opts.pak: path of the pak to mount (default game_data.js's GD_PAK, the
+ * opts.pak: path of the pak to mount (default game_data.ts's GD_PAK, the
  *   repository's data, or <opts.base>/id1/pak0.pak). Only that file is
  *   mounted, so a local pak1.pak doesn't change what runs, unless
  *   opts.pak_sequence is true (then pak1.pak, pak2.pak... next to it are
@@ -318,7 +319,7 @@ export function headless_search_paths(opts = {}) {
  *   <data>/rerelease (the 2021 rerelease's layout; main.js's ?base=) or
  *   GD_ICARO_DIR (Icaro's own base). The pak then defaults to
  *   <base>/id1/pak0.pak, with pak_sequence defaulting to true. Without it, the basedir is the pak's directory, or its parent when
- *   that directory is named id1 (as game_server.js resolves it).
+ *   that directory is named id1 (as game_server.ts resolves it).
  * opts.argv: extra command-line arguments (com_argv), e.g. ['-nomonsters'].
  *   As in common.c COM_InitFilesystem, -rogue, -hipnotic, -quoth and each
  *   -game <dir> mount <basedir>/<name>, in that order, after id1 (common.ts

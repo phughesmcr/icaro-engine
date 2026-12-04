@@ -9,8 +9,8 @@ import {
   Desktop_ParseRange,
   Desktop_SafePath,
 } from "./desktop/files.js";
-import { DataDir_Get } from "./server/data_dir.js";
-import { DataDir_Candidates } from "./server/data_files.js";
+import { DataDir_Get } from "./server/data_dir.ts";
+import { DataDir_Candidates } from "./server/data_files.ts";
 import { BASE_PAK_PATH } from "./tools/base/build.js";
 import { Base_DevPak } from "./tools/base/dev_pak.js";
 import { ENGINE_PAK_PATH, EnginePak_Build } from "./tools/base/engine_pak.js";
@@ -302,7 +302,7 @@ function icaroArtPlugin(): Plugin {
 
 /**
  * Serves the browser's /static/<game>/... URLs from the game data folder
- * outside the repository (server/data_dir.js: $ICARO_DATA, else ~/.quake) in
+ * outside the repository (server/data_dir.ts: $ICARO_DATA, else ~/.quake) in
  * the dev and preview servers, so the page, src/core/pak.ts and sw.js keep
  * their URLs. DataDir_Candidates maps them (id1's paks and loose files to
  * <data>/id1/, game directories and ?base= folders to <data>/<name>/). Only

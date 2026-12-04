@@ -1,4 +1,4 @@
-// Tests for the browser-hosted room lobby (server/lobby_rtc.js): hosting,
+// Tests for the browser-hosted room lobby (server/lobby_rtc.ts): hosting,
 // listing, joining, the signal relay and who may use it, limits, pruning,
 // and restoring sessions after a Durable Object hibernates.
 
@@ -23,7 +23,7 @@ import {
   RTC_LOBBY_LIMITS,
   RTC_ROOM_CODE_PATTERN,
   RtcLobby,
-} from "../server/lobby_rtc.js";
+} from "../server/lobby_rtc.ts";
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();

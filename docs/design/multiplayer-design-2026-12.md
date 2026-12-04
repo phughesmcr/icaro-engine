@@ -36,7 +36,7 @@ extensions. `clc_move` carries no msec, sequence or checksum
 
 **Server.** NetQuake physics. One `SV_ClientThink` per server frame on the
 newest `clc_move` (`src/core/server/sv_user.ts`). The dedicated server ticks at
-`sys_ticrate` 0.05, 20 Hz, from a `setInterval` (`server/game_server.js:752`),
+`sys_ticrate` 0.05, 20 Hz, from a `setInterval` (`server/game_server.ts:752`),
 with dt clamped to 1 to 100 ms; a browser-hosted (listen) server ticks with the
 host's frames, about 72 Hz.
 
@@ -52,18 +52,18 @@ model aren't predicted, as in QW. Prediction is off on a listen host and for
 dead players. There is no error smoothing and no error counter. Debug cvars:
 `cl_nopred`, `pushlatency`, `cl_nolerp`.
 
-**Servers and rooms.** `server/lobby_server.js` (port 4433) spawns one Deno
+**Servers and rooms.** `server/lobby_server.ts` (port 4433) spawns one Deno
 process per room (`room_process_manager.ts`, ports from 4434, `MAX_ROOMS` 10),
 each with scoped `--allow-net`; a room exits after 300 s idle. Rooms hold up to
-16 players, 4 by default (`room_config.js`). The lobby caps sessions (64, 8 per
+16 players, 4 by default (`room_config.ts`). The lobby caps sessions (64, 8 per
 IP), rooms (3 per IP) and creates (3 per IP and 10 in all per minute), and
 Turnstile gates creation. Browser-hosted rooms are signalled by
-`server/lobby_rtc.js` and, in production, one Cloudflare Durable Object
+`server/lobby_rtc.ts` and, in production, one Cloudflare Durable Object
 (`cloudflare/lobby`). The servers bind every address (`server/quic_listen.ts`);
 there is no bind option. Game traffic has no rate limit beyond session and queue
 caps.
 
-**Headless and MCP.** `server/headless_host.js` is one engine per process (its
+**Headless and MCP.** `server/headless_host.ts` is one engine per process (its
 header: `Host_Init` can't run twice), a loopback single-player host. No headless
 client connects to a remote server, and no process holds a server and several
 clients. `server/agent_mcp.ts` is stdio only. The Phase 8 runner (`tools/dev/`)
@@ -86,7 +86,7 @@ compare against lives.
 | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
 | G1  | **Input edges dropped.** The sequencer keeps only the newest of a run of unreliable packets, on the server's receive path too. The client sends about 3.6 moves per 20 Hz server tick and clears `in_impulse` and the button edges after each, so an impulse (weapon switch) or a short tap in any but the last move of a tick should be lost, even with no packet loss. NetQuake reads every datagram and keeps a non-zero impulse. | `WinQuake/sv_user.c` `SV_ReadClientMessage`, `SV_ReadClientMove`; `QW/server/sv_user.c` `SV_ExecuteClientMessage` (three cmds a packet)                                          | `net_channel.ts:210,233`, `server/net_websocket_server.ts:562`, `cl_input.ts:571-584` |
 | G3  | **Remote players step.** Extrapolated as in QW, but QW servers send 50 to 77 packets a second; Icaro's dedicated server sends 20, so every other player steps on each snapshot. Their `buttons` (jump) aren't sent.                                                                                                                                                                                                                  | `QW/client/cl_ents.c` `CL_LinkPlayers`; Ironwail `cl_main.c` `CL_LerpPoint` (entity lerp between messages)                                                                       | `cl_pred.ts:619`, `cl_main.ts:1083`, `sv_main.ts:1923-1946`                           |
-| G2  | **Server and client step differently.** The server moves the player by one 50 ms dt (with `setInterval` jitter); the client replays 13.9 ms moves. Friction and gravity depend on dt, so a residual remains after every ack, and a listen host ticks at 72 Hz. QW runs each cmd with its msec on both sides.                                                                                                                         | `QW/server/sv_user.c` `SV_RunCmd`; `QW/client/cl_pred.c` `CL_PredictUsercmd`                                                                                                     | `game_server.js:629,752`, `cl_input.ts:598`, `cl_pred.ts:1167`                        |
+| G2  | **Server and client step differently.** The server moves the player by one 50 ms dt (with `setInterval` jitter); the client replays 13.9 ms moves. Friction and gravity depend on dt, so a residual remains after every ack, and a listen host ticks at 72 Hz. QW runs each cmd with its msec on both sides.                                                                                                                         | `QW/server/sv_user.c` `SV_RunCmd`; `QW/client/cl_pred.c` `CL_PredictUsercmd`                                                                                                     | `game_server.ts:629,752`, `cl_input.ts:598`, `cl_pred.ts:1167`                        |
 | G4  | **Inferred acks, no smoothing.** With no move sequence, the replay start is guessed from the transport ack and a latency average, the likeliest source of mispredictions under jitter. A correction snaps the view (`view.ts:499`); id's QW doesn't smooth either.                                                                                                                                                                   | `QW/client/net_chan.c` (explicit sequences)                                                                                                                                      | `cl_pred.ts:451,492`, `src/core/client/view.ts:499`                                   |
 | G5  | **No diagnostics.** No netgraph, loss or choke display, `showpackets` or `showdrop`; `net.ts`'s `messagesSent`, `messagesReceived` and `unreliableMessagesSent` are constant 0, so NetQuake's `net_stats` has nothing to show.                                                                                                                                                                                                       | `QW/client/cl_parse.c` (packet loss), `QW/client/r_misc.c` and `gl_ngraph.c` `R_NetGraph`, `QW/client/net_chan.c` `showpackets`, `showdrop`; `WinQuake/net_dgrm.c` `NET_Stats_f` | `net.ts:348-350`, `sbar.ts:1742`, `host_cmd.ts:1546`                                  |
 | G9  | **No fake latency or loss.** Neither has id's QW nor QuakeSpasm nor Ironwail. The hooks are `PacketChannel` (`net_channel.ts:19`) and `NET_SendUnreliableMessage` / `NET_GetMessage`.                                                                                                                                                                                                                                                | none                                                                                                                                                                             | `net_main.ts`                                                                         |
@@ -148,7 +148,7 @@ Follow-ups left in merged PRs: prefix matching in `SV_ClientCommandAllowed`
 - `agent-tools-design-2026-12.md`: the harness is Phase 9's first step (decision
   1). MCP over HTTP is for the play server (`agent_mcp.ts`) only, because it
   listens on the network; the dev server stays on stdio. Its security rules 2, 4
-  and 5 constrain the harness: nothing the game or `game_server.js` reaches
+  and 5 constrain the harness: nothing the game or `game_server.ts` reaches
   imports `src/app/dev/`, writes need the process's own server with loopback
   clients only, and nothing listens on the network except Vite on `127.0.0.1`.
 - `../always-on-hosting.md` (measured with `tools/room/room_bench.js`): about

@@ -17,7 +17,7 @@ import {
 import { NAV_NODE_EXIT } from "../src/games/quake/nav.ts";
 import { sv } from "../src/core/server/server.ts";
 import { SV_LinkEdict } from "../src/core/server/world.ts";
-import { GD_MAPS } from "../server/game_data.js";
+import { GD_MAPS } from "../server/game_data.ts";
 
 // One host per process, kept across tests (see agent_mcp_test.js)
 const ENGINE_TEST = { sanitizeResources: false, sanitizeOps: false };

@@ -1,6 +1,6 @@
 import { assertEqual } from "./assert.js";
 import { com_args_state } from "../src/core/com_args_state.ts";
-// game_server.js command line: -rogue / -hipnotic / -quoth / -game parsing
+// game_server.ts command line: -rogue / -hipnotic / -quoth / -game parsing
 // and the game directories they add (common.c COM_InitFilesystem).
 
 const {
@@ -11,7 +11,7 @@ const {
   gameDirectories,
   configError,
   wsTrustConfig,
-} = await import("../server/game_server.js");
+} = await import("../server/game_server.ts");
 const common = await import("../src/core/common.ts");
 
 // The directories Host_Init_Server mounts for args, after id1

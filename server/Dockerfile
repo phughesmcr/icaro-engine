@@ -1,9 +1,9 @@
-# Game-room image: one server/game_server.js room per container (step 2 of
+# Game-room image: one server/game_server.ts room per container (step 2 of
 # "Plan: rooms on Cloudflare Containers" in docs/always-on-hosting.md).
 #
 # Build from the repository root, so the root .dockerignore applies:
 #   docker build -f server/Dockerfile -t icaro-room .
-# Arguments after the image name go to game_server.js (see server/README.md).
+# Arguments after the image name go to game_server.ts (see server/README.md).
 #
 # Only the allowlist below is copied from the build context, which holds no
 # pak at all: registered and rerelease data (hipnotic/, rogue/, rerelease/,
@@ -22,13 +22,13 @@
 FROM denoland/deno:debian-2.9.8@sha256:a0d88a7fcbd44f062cba2748e19df67d30290ad12aa203c7c1e0b12462c483f0 AS data
 
 # Stage 1: fetch LibreQuake into the game data folder, ICARO_DATA
-# (server/data_dir.js). The task's network access is limited to GitHub; zip.js
+# (server/data_dir.ts). The task's network access is limited to GitHub; zip.js
 # comes from the import map (pinned in deno.lock).
 WORKDIR /fetch
 ENV ICARO_DATA=/fetch/data
 COPY deno.json deno.lock ./
 COPY src/ src/
-COPY server/data_dir.js server/
+COPY server/data_dir.ts server/
 COPY tools/fetch_data.js tools/
 RUN deno task fetch-data
 
@@ -39,7 +39,7 @@ WORKDIR /app
 # The game data folder: only LibreQuake's files below are in it.
 ENV ICARO_DATA=/app/data
 
-# The allowlist. server/game_server.js has no three imports.
+# The allowlist. server/game_server.ts has no three imports.
 COPY deno.json ./
 COPY server/ server/
 COPY src/ src/
@@ -58,7 +58,7 @@ COPY --from=data /fetch/data/librequake/id1/docs/misc-docs/copying data/librequa
 # The base image's unprivileged user (DENO_DIR=/deno-dir/ is theirs). The
 # cache step compiles the server's TypeScript now rather than at room start.
 USER deno
-RUN deno cache server/game_server.js
+RUN deno cache server/game_server.ts
 
 # WebTransport (UDP) defaults to 4433; CMD puts -wsport (TCP, off by
 # default) on the same port.
@@ -77,6 +77,6 @@ EXPOSE 4433/udp 4433/tcp
 ENTRYPOINT ["/tini", "--", "deno", "run", "--no-prompt", "--unstable-net", \
 	"--allow-net=0.0.0.0,[::],127.0.0.1", \
 	"--allow-read=/app/data,/certs", "--allow-env=ICARO_DATA", \
-	"server/game_server.js", "-pak", "/app/data/librequake/id1/pak0.pak"]
+	"server/game_server.ts", "-pak", "/app/data/librequake/id1/pak0.pak"]
 CMD ["-map", "start", "-cert", "/certs/cert.pem", "-key", "/certs/key.pem", \
 	"-wsport", "4433", "-wshost", "0.0.0.0"]

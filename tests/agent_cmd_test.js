@@ -9,9 +9,9 @@ import {
   Agent_Command,
   Agent_Tics,
 } from "../src/games/quake/agent.ts";
-import { headless_frame } from "../server/headless_host.js";
+import { headless_frame } from "../server/headless_host.ts";
 import "../src/core/host.ts";
-import { GD_MAPS } from "../server/game_data.js";
+import { GD_MAPS } from "../server/game_data.ts";
 import { host_timing } from "../src/core/host_state.ts";
 
 // One host per process, kept across tests (see agent_mcp_test.js)

@@ -256,7 +256,7 @@ days, L a week or more.
 - **Game directories in the browser.** `?game=` accepts only a fixed list
   (`main.js`). Accept any safe directory name, add `-quoth`, multiple `-game`
   and `lq1`. Only the game server takes any `-game`
-  (`server/game_server.js:166`); the headless host mounts none (section 0).
+  (`server/game_server.ts:166`); the headless host mounts none (section 0).
   `compat-runtime.md` finding 3 says `?game=quoth` works in the browser, but
   `main.js` ignores names outside its list. M, **read**. Wait for #240 (players'
   own paks), which edits the same files. **Mostly done (#277):** `?game=` takes
@@ -470,7 +470,7 @@ days, L a week or more.
   browser-only modules by core, render or game code, and one static cycle, of 6
   modules in `src/render/` (left for Phase 5 of
   `../archive/architecture-phases-2026-12.md`). `server/browser_shim.js` is
-  gone, and `server/game_server.js`'s module graph has no `three`.
+  gone, and `server/game_server.ts`'s module graph has no `three`.
 - `glquake.js` exports `const` copies of live `gl_rmain.js` state; make it
   constants only. M, **read**. **Partly done (#312):** the unused copies, and
   the empty stubs in `render.js`, are deleted. `glquake.js` still isn't

@@ -18,7 +18,7 @@ export function Lobby_OriginAllowed(origin, allowed) {
   // (the headless host, the agent MCP server) send no Origin, so they are
   // refused too, but they lose nothing: this lobby serves only rooms hosted
   // in browsers, and Deno has no RTCPeerConnection to join one. The Deno
-  // lobby (server/lobby_server.js) doesn't use this gate.
+  // lobby (server/lobby_server.ts) doesn't use this gate.
   if (allowed.length === 0) return true;
   if (origin === null) return false;
   return allowed.includes(origin.toLowerCase());

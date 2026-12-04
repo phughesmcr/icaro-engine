@@ -65,7 +65,7 @@ import {
   GD_DATA_DIR,
   GD_ID1_DIR,
   GD_PAK_PATH,
-} from "../../server/game_data.js";
+} from "../../server/game_data.ts";
 import { host_state, host_timing } from "../../src/core/host_state.ts";
 import { qcvm } from "../../src/core/progs_state.ts";
 import { msg_state } from "../../src/core/msg_state.ts";
@@ -84,12 +84,12 @@ const MTU = Number(arg("-mtu", "1200"));
 const MAPS = arg("-maps", GD_BENCH_MAPS.net.join(",")).split(",");
 const JSON_OUT = args.includes("-json");
 
-// the game data folder (server/data_dir.js), which -base names a folder of
+// the game data folder (server/data_dir.ts), which -base names a folder of
 const root = GD_DATA_DIR;
 // id1's loose files, which static/ itself was in the browser's layout
 const looseRoot = GD_DATA_DIR + "id1/";
 const BASE = arg("-base", null);
-// without -base, the repository's data (server/game_data.js)
+// without -base, the repository's data (server/game_data.ts)
 const basedir = BASE !== null ? root + BASE + "/" : GD_BASE_DIR;
 const pak0 = BASE !== null ? basedir + "id1/pak0.pak" : GD_PAK_PATH;
 const id1dir = BASE !== null ? basedir + "id1/" : GD_ID1_DIR;

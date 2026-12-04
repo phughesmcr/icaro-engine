@@ -14,7 +14,7 @@ TR_BindClient();
 const { COM_AddPack, COM_EnsureFile, COM_FindFile } = await import(
   "../src/core/pak.ts"
 );
-const { GD_MAPS } = await import("../server/game_data.js");
+const { GD_MAPS } = await import("../server/game_data.ts");
 const { TD_Mount } = await import("./test_data.js");
 
 // A one-frame, one-triangle MDL with a single 8x8 skin

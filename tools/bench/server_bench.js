@@ -1,12 +1,12 @@
 // Headless engine benchmark: map load, server physics + QuakeC, and hull
-// traces, on the repository's data (server/game_data.js).
+// traces, on the repository's data (server/game_data.ts).
 //
 //   deno run --allow-read tools/bench/server_bench.js [-frames N] [-traces N] [-runs N] [-maps a,b] [-json]
 //       [-base rerelease] [-hipnotic | -rogue | -game <dir>] [-dedicated]
 //
 // -base rerelease mounts <data>/rerelease/id1 instead of LibreQuake (as
-// ?base=rerelease does in the client; <data> is server/data_dir.js's folder); -hipnotic, -rogue and -game mount that
-// game directory on top, as game_server.js does. The gitignored data must be
+// ?base=rerelease does in the client; <data> is server/data_dir.ts's folder); -hipnotic, -rogue and -game mount that
+// game directory on top, as game_server.ts does. The gitignored data must be
 // present for these.
 //
 // Not part of the engine or the test suite. Prints median milliseconds per
@@ -52,7 +52,7 @@ import {
   GD_DATA_DIR,
   GD_ID1_DIR,
   GD_PAK_PATH,
-} from "../../server/game_data.js";
+} from "../../server/game_data.ts";
 import { host_timing } from "../../src/core/host_state.ts";
 
 const args = Deno.args;
@@ -67,19 +67,19 @@ const TRACES = Number(arg("-traces", "200000"));
 const MAPS = arg("-maps", GD_BENCH_MAPS.server.join(",")).split(",");
 const JSON_OUT = args.includes("-json");
 // -dedicated skips the client's assets (.lit, MD5 replacements) with
-// Mod_SetLoadClientAssets(false), as game_server.js does, so loads measure
+// Mod_SetLoadClientAssets(false), as game_server.ts does, so loads measure
 // what the Deno server pays. The bench installs no ClientHost, so the host
 // already runs as a dedicated server either way.
 if (args.includes("-dedicated")) {
   Mod_SetLoadClientAssets(false);
 }
 
-// the game data folder (server/data_dir.js), which -base names a folder of
+// the game data folder (server/data_dir.ts), which -base names a folder of
 const root = GD_DATA_DIR;
 // id1's loose files, which static/ itself was in the browser's layout
 const looseRoot = GD_DATA_DIR + "id1/";
 const BASE = arg("-base", null);
-// without -base, the repository's data (server/game_data.js)
+// without -base, the repository's data (server/game_data.ts)
 const basedir = BASE !== null ? root + BASE + "/" : GD_BASE_DIR;
 const pak0 = BASE !== null ? basedir + "id1/pak0.pak" : GD_PAK_PATH;
 const id1dir = BASE !== null ? basedir + "id1/" : GD_ID1_DIR;

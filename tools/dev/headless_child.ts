@@ -1,6 +1,6 @@
 /**
  * The headless backend's child (session.ts): one engine on
- * server/headless_host.js, in lockstep, answering the session protocol on its
+ * server/headless_host.ts, in lockstep, answering the session protocol on its
  * pipes. Its storage is in memory, so every session starts fresh. Web-only: no
  * C counterpart.
  *
@@ -163,7 +163,7 @@ async function open(options: Record<string, unknown>, dir: string) {
   const opts = await headless_options(options, dir);
   const con = await import("../../src/core/console.ts");
   const agent = await import("../../src/games/quake/agent.ts");
-  const headless = await import("../../server/headless_host.js");
+  const headless = await import("../../server/headless_host.ts");
 
   // The console has one hook. Every line goes to the log, and on to the
   // agent's events once it is attached.

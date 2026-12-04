@@ -11,16 +11,16 @@ import {
   Room_SanitizeGameOptions,
   Room_SanitizeHostName,
   Room_SanitizeMapName,
-} from "./room_config.js";
-import { DATA_ENV } from "./data_dir.js";
-import { GD_DATA_DIR, GD_PAK } from "./game_data.js";
+} from "./room_config.ts";
+import { DATA_ENV } from "./data_dir.ts";
+import { GD_DATA_DIR, GD_PAK } from "./game_data.ts";
 import { COM_GameDirIsValid } from "../src/core/common.ts";
 
 // Port range for room servers (main lobby is on 4433)
 export const BASE_PORT = 4434;
 export const MAX_ROOMS = 10;
 
-// Room config limits, in room_config.js so the Cloudflare lobby shares them
+// Room config limits, in room_config.ts so the Cloudflare lobby shares them
 export {
   DEFAULT_HOST_NAME,
   DEFAULT_MAP,
@@ -29,9 +29,9 @@ export {
   MAX_HOST_NAME_BYTES,
   MAX_MAP_NAME_LENGTH,
   MAX_PLAYERS_LIMIT,
-} from "./room_config.js";
+} from "./room_config.ts";
 
-// Structured status channel: game_server.js writes one line per status update
+// Structured status channel: game_server.ts writes one line per status update
 // to stdout, bypassing the quiet-log filter:
 //   @@ICARO_STATUS <nonce> {"players":N,"active":true|false}
 // The nonce is a per-room random token passed via -statusnonce, so text that
@@ -129,7 +129,7 @@ export function RoomManager_SetConfig(config: {
 /**
  * Game options a client may request for a new room: the Game Options menu's
  * rows (WinQuake/menu.c M_GameOptions_Key). Each field maps to the cvar of
- * the same name; GAME_OPTION_RANGES (room_config.js) has the ranges.
+ * the same name; GAME_OPTION_RANGES (room_config.ts) has the ranges.
  */
 export interface GameOptions {
   coop?: number;
@@ -139,19 +139,19 @@ export interface GameOptions {
   timelimit?: number;
 }
 
-/** Room_ClampMaxPlayers in room_config.js. */
+/** Room_ClampMaxPlayers in room_config.ts. */
 export function RoomManager_ClampMaxPlayers(value: unknown): number {
   return Room_ClampMaxPlayers(value);
 }
 
 /**
- * Room_SanitizeGameOptions in room_config.js, with teamplay's range widened
+ * Room_SanitizeGameOptions in room_config.ts, with teamplay's range widened
  * when the lobby serves Rogue.
  */
 export function RoomManager_SanitizeGameOptions(
   value: unknown,
 ): GameOptions | undefined {
-  // -game rogue runs Rogue too (game_server.js configIsRogue)
+  // -game rogue runs Rogue too (game_server.ts configIsRogue)
   const isRogue = gameFlags.includes("-rogue") ||
     (gameDir !== null && gameDir.toLowerCase() === "rogue");
   return Room_SanitizeGameOptions(value, isRogue);
@@ -168,12 +168,12 @@ function gameOptionArgs(options: GameOptions | undefined): string[] {
   return args;
 }
 
-/** Room_SanitizeHostName in room_config.js. */
+/** Room_SanitizeHostName in room_config.ts. */
 export function RoomManager_SanitizeHostName(value: unknown): string {
   return Room_SanitizeHostName(value);
 }
 
-/** Room_SanitizeMapName in room_config.js. */
+/** Room_SanitizeMapName in room_config.ts. */
 export function RoomManager_SanitizeMapName(value: unknown): string | null {
   return Room_SanitizeMapName(value);
 }
@@ -260,7 +260,7 @@ export function parseRoomStatusLine(
 }
 
 /**
- * Format a status line (used by game_server.js; exported so the two ends
+ * Format a status line (used by game_server.ts; exported so the two ends
  * share one definition).
  */
 export function formatRoomStatusLine(
@@ -431,14 +431,14 @@ export async function RoomManager_CreateRoom(config: {
   let process: Deno.ChildProcess;
   try {
     const gameServerPath = fromFileUrl(
-      new URL("./game_server.js", import.meta.url),
+      new URL("./game_server.ts", import.meta.url),
     );
     const denoJsonPath = fromFileUrl(new URL("../deno.json", import.meta.url));
 
     const absPak = absolutePath(pakPath);
     const absCert = absolutePath(certFile);
     const absKey = absolutePath(keyFile);
-    // game_server.js gameDirectories loads <basedir>/rogue, hipnotic, quoth
+    // game_server.ts gameDirectories loads <basedir>/rogue, hipnotic, quoth
     // or the -game dir, where basedir is the pak's directory, or its parent when
     // that directory is id1
     const pakDir = dirname(absPak);
@@ -449,7 +449,7 @@ export async function RoomManager_CreateRoom(config: {
     if (gameDir !== null) gameNames.push(gameDir);
     const gameDirs = gameNames.map((name) => basedir + "/" + name);
     // The pak's own directory too: the pak sequence (pak1.pak...) and loose
-    // maps, .lit files and the like (game_server.js's loose-file base path).
+    // maps, .lit files and the like (game_server.ts's loose-file base path).
     const readPaths = [
       GD_DATA_DIR,
       pakDir,
@@ -468,7 +468,7 @@ export async function RoomManager_CreateRoom(config: {
     // for the lobby's WebSocket proxy, read the pak and its directory, the
     // TLS files, loose files in the data folder's id1/ and the game
     // directories (in the pak's basedir, which may be outside the data
-    // folder). The room reads ICARO_DATA (data_dir.js) and nothing else.
+    // folder). The room reads ICARO_DATA (data_dir.ts) and nothing else.
     const command = new Deno.Command(denoPath, {
       args: [
         "run",

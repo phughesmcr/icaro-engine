@@ -1,9 +1,9 @@
 // Web addition: the game rules a multiplayer room applies before its map
-// spawns. server/game_server.js uses them for lobby rooms. A room hosted in a
+// spawns. server/game_server.ts uses them for lobby rooms. A room hosted in a
 // browser (docs/browser-hosted-rooms.md) takes its exit rules from
 // Room_ExitRuleValues (M_HostInBrowser in menu.ts) and its game options from
 // the menu's cvars, so both kinds of room behave alike.
-// Moved here from server/game_server.js.
+// Moved here from server/game_server.ts.
 //
 // Call these before SV_SpawnServer, while sv.active is false: noexit is a
 // server cvar, and setting it on a running server broadcasts the change.

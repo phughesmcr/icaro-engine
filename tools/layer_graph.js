@@ -61,16 +61,16 @@ export const LAYERS = {
   "server/agent_mcp.ts": "app",
   "server/dev_mcp.ts": "app",
   // Not in the plan: the default game data config for servers and tests.
-  "server/data_dir.js": "app",
-  "server/data_files.js": "app",
-  "server/game_data.js": "app",
-  "server/game_server.js": "app",
-  "server/headless_host.js": "app",
-  "server/lobby_rtc.js": "app",
-  "server/lobby_server.js": "app",
-  "server/room_config.js": "app",
+  "server/data_dir.ts": "app",
+  "server/data_files.ts": "app",
+  "server/game_data.ts": "app",
+  "server/game_server.ts": "app",
+  "server/headless_host.ts": "app",
+  "server/lobby_rtc.ts": "app",
+  "server/lobby_server.ts": "app",
+  "server/room_config.ts": "app",
   "server/room_process_manager.ts": "app",
-  "server/turnstile.js": "app",
+  "server/turnstile.ts": "app",
 };
 
 /** Directory prefixes under src/ that map directly to a layer, longest first. */

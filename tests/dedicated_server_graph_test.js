@@ -1,9 +1,9 @@
 // Phase 4 (docs/archive/architecture-phases-2026-12.md, "Phase 4, decided
 // 2026-12-01"): the dedicated server's import graph has no client module. It
 // walks every static and dynamic (string-literal import()) edge
-// tools/layer_graph.js reads, from server/game_server.js. The host reaches the
+// tools/layer_graph.js reads, from server/game_server.ts. The host reaches the
 // client only through the ClientHost port (src/core/client_host.ts), which
-// game_server.js leaves unset. The lobby server and
+// game_server.ts leaves unset. The lobby server and
 // src/platform/browser/librequake.ts (the fetch-data graph) import no three
 // module either.
 
@@ -102,9 +102,9 @@ function withInjected(edges, file, extra) {
   );
 }
 
-/** The client and renderer files reachable from game_server.js, as chains. */
+/** The client and renderer files reachable from game_server.ts, as chains. */
 function clientChains(edges) {
-  const seen = reachable(edges, "server/game_server.js");
+  const seen = reachable(edges, "server/game_server.ts");
   return [...seen.keys()].filter((f) =>
     f.startsWith("src/core/client/") || f.startsWith("src/render/") ||
     /(?:^|\/)gl_/.test(f) || GAME_CLIENT_FILES.includes(f)
@@ -113,7 +113,7 @@ function clientChains(edges) {
 
 Deno.test("the dedicated server's import graph has no client module", () => {
   const result = analyse();
-  const seen = reachable(result.edges, "server/game_server.js");
+  const seen = reachable(result.edges, "server/game_server.ts");
 
   // The walk itself works: it reaches the host and the server
   for (
@@ -126,7 +126,7 @@ Deno.test("the dedicated server's import graph has no client module", () => {
     ]
   ) {
     if (!seen.has(f)) {
-      throw new Error("the walk from server/game_server.js misses " + f);
+      throw new Error("the walk from server/game_server.ts misses " + f);
     }
   }
 
@@ -148,7 +148,7 @@ Deno.test("the lobby server and the fetch-data graph import no three module", ()
   const result = analyse();
   for (
     const entry of [
-      "server/lobby_server.js",
+      "server/lobby_server.ts",
       "src/platform/browser/librequake.ts",
     ]
   ) {
@@ -163,24 +163,24 @@ Deno.test("the lobby server and the fetch-data graph import no three module", ()
 Deno.test("the dedicated server graph check catches an injected client import", () => {
   const { edges } = analyse();
 
-  // Parsing game_server.js here finds what layer_graph.js found, so the
+  // Parsing game_server.ts here finds what layer_graph.js found, so the
   // controls below change only the injected imports
-  if (clientChains(withInjected(edges, "server/game_server.js", "")).length) {
-    throw new Error("re-parsing game_server.js alone reaches the client");
+  if (clientChains(withInjected(edges, "server/game_server.ts", "")).length) {
+    throw new Error("re-parsing game_server.ts alone reaches the client");
   }
 
   const controls = [
     // a static import in the entry point
     [
-      "server/game_server.js",
+      "server/game_server.ts",
       'import { cls } from "../src/core/client/client.ts";',
-      "server/game_server.js -> src/core/client/client.ts",
+      "server/game_server.ts -> src/core/client/client.ts",
     ],
     // a dynamic import() in the entry point
     [
-      "server/game_server.js",
+      "server/game_server.ts",
       'const m = await import("../src/core/client/cl_main.ts");',
-      "server/game_server.js -> src/core/client/cl_main.ts",
+      "server/game_server.ts -> src/core/client/cl_main.ts",
     ],
     // a dynamic import() deep in the host, reached through the walk
     [
@@ -193,7 +193,7 @@ Deno.test("the dedicated server graph check catches an injected client import", 
     const found = clientChains(withInjected(edges, file, extra));
     if (
       !found.some((c) =>
-        c.startsWith("server/game_server.js") && c.endsWith(tail)
+        c.startsWith("server/game_server.ts") && c.endsWith(tail)
       )
     ) {
       throw new Error(

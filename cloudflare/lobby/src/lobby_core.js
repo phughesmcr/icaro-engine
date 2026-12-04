@@ -1,6 +1,6 @@
 // The lobby Durable Object's logic, without the Workers-only parts
 // (worker.js holds those), so Deno tests can drive it with a fake ctx.
-// The room table and the signal relay are server/lobby_rtc.js, which the
+// The room table and the signal relay are server/lobby_rtc.ts, which the
 // Deno lobby shares. Design: docs/browser-hosted-rooms.md, "Signalling and
 // the lobby".
 //
@@ -13,7 +13,7 @@
 //
 // This lobby only knows rooms hosted in browsers. LOBBY_CREATE is refused,
 // since nothing here can start a Deno room. With TURNSTILE_SITEKEY set, a
-// LOBBY_HOST needs a Turnstile token (server/turnstile.js).
+// LOBBY_HOST needs a Turnstile token (server/turnstile.ts).
 
 import {
   LOBBY_CREATE,
@@ -27,12 +27,12 @@ import {
   LOBBY_TIMED_OUT,
   Lobby_WantsRtcRooms,
   RtcLobby,
-} from "../../../server/lobby_rtc.js";
+} from "../../../server/lobby_rtc.ts";
 import { Lobby_RateLimitOk } from "./gate.js";
 import {
   Turnstile_Check,
   Turnstile_ConfigFrom,
-} from "../../../server/turnstile.js";
+} from "../../../server/turnstile.ts";
 
 export const ALARM_INTERVAL_MS = 30 * 1000;
 
@@ -199,7 +199,7 @@ export class LobbyCore {
   /**
    * ICE servers for a client that has just hosted or joined: Cloudflare
    * TURN credentials when TURN_KEY_ID and TURN_KEY_API_TOKEN are set (as
-   * secrets), else STUN only (lobby_rtc.js falls back to it on any
+   * secrets), else STUN only (lobby_rtc.ts falls back to it on any
    * failure). The lobby only asks after a LOBBY_HOST or LOBBY_JOIN passes
    * its limits, or for a live host's refresh, so a client can't mint
    * credentials by connecting alone.

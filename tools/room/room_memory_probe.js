@@ -1,5 +1,5 @@
 // Memory attribution for one room: the JS heap and off-heap (ArrayBuffer)
-// memory after a full GC at each stage of game_server.js's Host_Init_Server,
+// memory after a full GC at each stage of game_server.ts's Host_Init_Server,
 // without networking. Used for docs/always-on-hosting.md; not part of the
 // game or CI.
 //
@@ -10,8 +10,8 @@
 
 const lazy = Deno.args.includes("--lazy");
 const args = Deno.args.filter((a) => a !== "--lazy");
-// the repository's data by default (server/game_data.js)
-const { GD_MAPS, GD_PAK } = await import("../../server/game_data.js");
+// the repository's data by default (server/game_data.ts)
+const { GD_MAPS, GD_PAK } = await import("../../server/game_data.ts");
 const map = args[0] ?? GD_MAPS.hub;
 const pak = args[1] ?? GD_PAK;
 const rows = [];
@@ -35,8 +35,8 @@ function sample(stage) {
 
 sample("empty");
 
-// Everything game_server.js imports (its main() only runs as the entry point)
-await import("../../server/game_server.js");
+// Everything game_server.ts imports (its main() only runs as the entry point)
+await import("../../server/game_server.ts");
 const { COM_InitArgv, LOC_Init } = await import("../../src/core/common.ts");
 const { COM_AddPakSequence, COM_EnsureFile, COM_SetLazyPakSize } = await import(
   "../../src/core/pak.ts"
@@ -67,7 +67,7 @@ Memory_Init();
 Cbuf_Init();
 Cmd_Init(quakeGame.defaultCfg);
 Host_InitCommands(quakeGame);
-// as game_server.js: no client assets (no ClientHost is installed, so the
+// as game_server.ts: no client assets (no ClientHost is installed, so the
 // host already runs as a dedicated server)
 Mod_SetLoadClientAssets(false);
 svs.maxclients = 16;

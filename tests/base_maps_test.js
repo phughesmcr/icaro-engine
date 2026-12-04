@@ -356,7 +356,7 @@ const descs = new Map(
   ) => [n.slice("maps/".length, -".bsp".length), Map_Describe(sources, n)]),
 );
 
-// server/game_server.js Host_Init_Server with the stub game and no network
+// server/game_server.ts Host_Init_Server with the stub game and no network
 const realLog = console.log;
 const quiet = globalThis.__ICARO_QUIET_LOGS;
 globalThis.__ICARO_QUIET_LOGS = true;
