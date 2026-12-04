@@ -304,26 +304,34 @@ export function M_List_Char(
 /** The scrollbar thumb: its top in pixels and its height in rows */
 export const m_list_thumb = { y: 0, height: 0 };
 
-/** Fills m_list_thumb; false when the list fits */
-export function M_List_GetScrollbar(list: menulist_t): boolean {
+/**
+ * Fills m_list_thumb; false when the list fits. track is the scrollbar's
+ * height in 8 pixel cells: the number of rows shown, unless (not in Ironwail)
+ * the rows are taller than 8 pixels.
+ */
+export function M_List_GetScrollbar(
+  list: menulist_t,
+  track: number = list.viewsize,
+): boolean {
   const { numitems, viewsize, scroll } = list;
   if (numitems <= viewsize) return false;
-  const height = Math.max(
-    2,
-    Math.floor(viewsize * viewsize / numitems + 0.5),
-  );
+  const height = Math.max(2, Math.floor(track * viewsize / numitems + 0.5));
   m_list_thumb.height = height;
   m_list_thumb.y = Math.floor(
-    scroll * 8 / (numitems - viewsize) * (viewsize - height) + 0.5,
+    scroll * 8 / (numitems - viewsize) * (track - height) + 0.5,
   );
   return true;
 }
 
 /** Puts the thumb's middle at yrel, in pixels below the first row */
-export function M_List_UseScrollbar(list: menulist_t, yrel: number): void {
-  if (!M_List_GetScrollbar(list)) return;
+export function M_List_UseScrollbar(
+  list: menulist_t,
+  yrel: number,
+  track: number = list.viewsize,
+): void {
+  if (!M_List_GetScrollbar(list, track)) return;
   const overflow = list.numitems - list.viewsize;
-  const range = Math.max(1, (list.viewsize - m_list_thumb.height) * 8);
+  const range = Math.max(1, (track - m_list_thumb.height) * 8);
   const scroll = Math.floor(
     (yrel - m_list_thumb.height * 4) * overflow / range + 0.5,
   );

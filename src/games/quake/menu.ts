@@ -3649,6 +3649,10 @@ function M_Quit_Key(key: number) {
 // Level titles come from the tables above, not each map's worldspawn message,
 // and the dots between a name and its title are left out. Mods can't be
 // downloaded.
+//
+// Web-only: while the menu takes taps (Touch_MenuShown) the rows are twice as
+// far apart, so fewer show, and the "x-y of n" counter follows the title: at
+// the right, the touch Back button covers it.
 
 /** A row of a list menu; a heading, message or blank line isn't selectable */
 interface MenuListItem {
@@ -3671,12 +3675,19 @@ interface ListMenu {
   namecols: number;
   /** selectable rows */
   count: number;
+  /** pixels from one row to the next (M_ListMenu_Layout); 0 until set */
+  rowheight: number;
 }
 
 const LIST_OFS = 32; // pixels from the top of the box to the first row
 const LIST_COLS = 38;
 const LIST_X = (320 - LIST_COLS * 8) / 2;
 const QBAR = "\x1d\x1e\x1f";
+const LIST_HEIGHT = 200 - LIST_OFS - 16; // pixels the rows can take
+const LIST_ROW = 8;
+// For a finger: 24 CSS pixels or more on a landscape phone 300 or more tall.
+// A portrait phone's width limits the menu's scale to about 1, so 16 there
+const LIST_TOUCH_ROW = 16;
 
 function M_ListMenu_New(title: string, namecols: number): ListMenu {
   const menu: ListMenu = {
@@ -3692,6 +3703,7 @@ function M_ListMenu_New(title: string, namecols: number): ListMenu {
     prev_cursor: 0,
     namecols,
     count: 0,
+    rowheight: 0,
   };
   return menu;
 }
@@ -3741,32 +3753,53 @@ function M_ListMenu_AddDecoration(menu: ListMenu, text: string) {
 function M_ListMenu_Start(menu: ListMenu, cursor: number) {
   const list = menu.list;
   list.numitems = menu.items.length;
-  list.viewsize = Math.min(list.numitems, (200 - LIST_OFS - 16) >> 3);
   list.cursor = cursor;
   list.scroll = 0;
   if (cursor < 0) {
     list.cursor = 0;
     M_List_SelectNextActive(list, 0, 1, false);
   }
-  M_List_CenterCursor(list);
+  menu.rowheight = 0;
+  M_ListMenu_Layout(menu);
   menu.prev_cursor = list.cursor;
   M_Ticker_Init(menu.ticker);
   m_list_realtime = host_timing.realtime;
 }
 
+// Sizes the box for how it is being used, which can change while it is up
+// (the touch overlay appears a frame after a command opens the menu)
+function M_ListMenu_Layout(menu: ListMenu) {
+  const rowheight = Touch_MenuShown() ? LIST_TOUCH_ROW : LIST_ROW;
+  if (rowheight === menu.rowheight) return;
+
+  const list = menu.list;
+  menu.rowheight = rowheight;
+  list.viewsize = Math.min(
+    list.numitems,
+    Math.floor(LIST_HEIGHT / rowheight),
+  );
+  M_List_CenterCursor(list);
+}
+
+// The scrollbar's height in 8 pixel cells
+function M_ListMenu_Track(menu: ListMenu) {
+  return menu.list.viewsize * menu.rowheight / 8;
+}
+
 // The box's top, centred in the 320x200 menu
 function M_ListMenu_Top(menu: ListMenu) {
-  const height = menu.list.viewsize * 8 + LIST_OFS + 16;
+  const height = menu.list.viewsize * menu.rowheight + LIST_OFS + 16;
   return ((200 - height) >> 1) & ~7;
 }
 
 function M_ListMenu_RowAt(vy: number, slack: number) {
   const menu = M_ListMenu();
   const list = menu.list;
+  M_ListMenu_Layout(menu);
   const row = M_RowAt(
     vy,
     M_ListMenu_Top(menu) + LIST_OFS,
-    8,
+    menu.rowheight,
     Math.min(list.viewsize, list.numitems - list.scroll),
     slack,
   );
@@ -3779,19 +3812,22 @@ function M_ListMenu_RowAt(vy: number, slack: number) {
 function M_ListMenu_ClickScroll(vx: number, vy: number) {
   const menu = M_ListMenu();
   const list = menu.list;
+  M_ListMenu_Layout(menu);
   if (list.numitems <= list.viewsize) return false;
 
+  // the bands that page are as tall as a row
+  const band = menu.rowheight;
   const top = M_ListMenu_Top(menu) + LIST_OFS;
-  const bottom = top + list.viewsize * 8;
-  if (vy >= top - 8 && vy < top && list.scroll > 0) {
+  const bottom = top + list.viewsize * band;
+  if (vy >= top - band && vy < top && list.scroll > 0) {
     M_List_Scroll(list, -list.viewsize);
   } else if (
-    vy >= bottom && vy < bottom + 8 &&
+    vy >= bottom && vy < bottom + band &&
     list.scroll + list.viewsize < list.numitems
   ) {
     M_List_Scroll(list, list.viewsize);
   } else if (vx >= LIST_X + (LIST_COLS - 1) * 8 && vy >= top && vy < bottom) {
-    M_List_UseScrollbar(list, vy - top);
+    M_List_UseScrollbar(list, vy - top, M_ListMenu_Track(menu));
   } else {
     return false;
   }
@@ -3830,6 +3866,8 @@ function M_PrintScroll(
 function M_ListMenu_Draw() {
   const menu = M_ListMenu();
   const list = menu.list;
+  M_ListMenu_Layout(menu);
+  const rowheight = menu.rowheight;
   const frametime = Math.max(0, host_timing.realtime - m_list_realtime);
   m_list_realtime = host_timing.realtime;
 
@@ -3845,6 +3883,7 @@ function M_ListMenu_Draw() {
   const desccols = LIST_COLS - 1 - namecols;
   const top = M_ListMenu_Top(menu);
   const y = top + LIST_OFS;
+  const bottom = y + list.viewsize * rowheight;
   const match = list.search.toLowerCase();
 
   M_PrintWhite(LIST_X, top + 8, menu.title);
@@ -3856,7 +3895,8 @@ function M_ListMenu_Draw() {
   const end = Math.min(list.scroll + list.viewsize, list.numitems);
   for (let idx = list.scroll; idx < end; idx++) {
     const item = menu.items[idx];
-    const iy = y + (idx - list.scroll) * 8;
+    // the text is in the middle of its row
+    const iy = y + (idx - list.scroll) * rowheight + ((rowheight - 8) >> 1);
 
     if (!item.selectable) {
       M_PrintWhite(
@@ -3900,9 +3940,12 @@ function M_ListMenu_Draw() {
 
   const range = (first + 1) + "-" + (first + visible) + " of " + menu.count;
   const shown = visible > 0 ? range : "0 of " + menu.count;
-  M_Print(LIST_X + (LIST_COLS - shown.length) * 8, top + 8, shown);
+  const countcol = Touch_MenuShown() ?
+    menu.title.length + 2 :
+    LIST_COLS - shown.length;
+  M_Print(LIST_X + countcol * 8, top + 8, shown);
 
-  if (M_List_GetScrollbar(list)) {
+  if (M_List_GetScrollbar(list, M_ListMenu_Track(menu))) {
     M_DrawTextBox(
       LIST_X + (LIST_COLS - 1) * 8 - 4,
       y + m_list_thumb.y - 4,
@@ -3911,12 +3954,12 @@ function M_ListMenu_Draw() {
     );
     if (list.scroll > 0) M_DrawEllipsisBar(LIST_X, y - 8, LIST_COLS);
     if (list.scroll + list.viewsize < list.numitems) {
-      M_DrawEllipsisBar(LIST_X, y + list.viewsize * 8, LIST_COLS);
+      M_DrawEllipsisBar(LIST_X, bottom, LIST_COLS);
     }
   }
 
   if (list.search !== "") {
-    const sy = y + list.viewsize * 8 + 8;
+    const sy = bottom + 8;
     const text = list.search.slice(-(LIST_COLS - 10));
     M_Print(LIST_X, sy, "Search:");
     M_PrintWhite(LIST_X + 64, sy, text);
@@ -3938,6 +3981,7 @@ const M_LocalSound = (name: string) => qc_services.S_LocalSound(name);
 
 // The keys both list menus share; true when one was used up
 function M_ListMenu_Key(menu: ListMenu, key: number) {
+  M_ListMenu_Layout(menu); // PgUp and PgDn move by the rows shown
   if (M_List_Key(menu.list, key, M_LocalSound)) {
     // Ironwail M_List_UpdateMouseSelection: the row now under the mouse
     if (key === K_MWHEELUP || key === K_MWHEELDOWN) M_UpdateHover();
@@ -4142,7 +4186,7 @@ function M_Mods_Init() {
     const lower = name.toLowerCase();
     const active = lower === current;
     if (active) cursor = modsmenu.items.length;
-    else if (lower !== "id1") others = true;
+    else others = true; // id1 too, which is the way back
     const title = lower === "id1" ?
       (M_LibreQuake() !== null ? "LibreQuake" : "Quake") :
       Object.hasOwn(MOD_TITLES, lower) ?

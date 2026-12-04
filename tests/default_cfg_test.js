@@ -239,6 +239,7 @@ Deno.test("startup: a first run on the base keeps WASD over id's default.cfg", (
     assertBinds(WEB_BINDS, "web defaults over the base");
     assertEqual(bind("t"), "messagemode", "the base's other binds");
     assertEqual(bind("MOUSE2"), "+forward", "the base's other binds");
+    assertEqual(bind("z"), "+zoom", "zoom key");
     assertEqual(cvar.Cvar_VariableString("cl_forwardspeed"), "400", "forward");
     assertEqual(cvar.Cvar_VariableString("cl_backspeed"), "400", "back");
   });

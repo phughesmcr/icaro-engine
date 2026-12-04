@@ -569,6 +569,24 @@ export function COM_SearchPathLines(): string[] {
   return lines;
 }
 
+/**
+ * Not in id's common.c: what the search path holds, for src/app/dev/files.ts.
+ * packs is a copy of the search path, first searched first. loaded (the
+ * preloaded loose files, by lower-case name) and stored (browser storage's, by
+ * lower-case URL; COM_SetUserFiles) are the live maps. Read only.
+ */
+export function COM_Mounts(): {
+  packs: { pack: pack_t; path: string | null; path_id: number }[];
+  loaded: ReadonlyMap<string, Uint8Array>;
+  stored: ReadonlyMap<string, Blob>;
+} {
+  const packs = [];
+  for (const { pack, path, path_id } of com_searchpaths) {
+    if (pack !== null) packs.push({ pack, path, path_id });
+  }
+  return { packs, loaded: virtualFiles, stored: com_userfiles };
+}
+
 /** A map the search path holds (COM_ListMaps) */
 export interface com_map_t {
   name: string;

@@ -94,6 +94,7 @@ import {
 } from "../render.ts";
 import { cl_particles } from "./cl_frame.ts";
 import { cl_state } from "./cl_state.ts";
+import { CL_LoadCSProgs, cl_nocsqc, CL_ShutdownCSProgs } from "./cl_csqc.ts";
 import { game_client_state } from "../game_client.ts";
 import { cl_shownet, freelook, lookspring, lookstrafe } from "./cl_shared.ts";
 import {
@@ -153,6 +154,9 @@ export const m_forward = new cvar_t("m_forward", "1", true, false, URL_SAFE);
 export const m_side = new cvar_t("m_side", "0.8", true, false, URL_SAFE);
 
 export function CL_ClearState() {
+  // CSQC_Shutdown and unloading (cl_main.c); Host_ClearMemory does it too
+  CL_ShutdownCSProgs();
+
   if (sv.active === false) {
     Host_ClearMemory();
   }
@@ -288,6 +292,9 @@ export function CL_Disconnect(retry = false) {
   if (cl_state.cl_renderer !== null) {
     cl_state.cl_renderer.session.cancelWarmup();
   }
+  // Deviation (Ironwail unloads CSQC in CL_ClearState only): here too, while
+  // the connection is still known and before its cvar changes are undone
+  CL_ShutdownCSProgs();
   Cvar_RestoreServerChanges(); // web-only: a remote server's cvars don't stay
 
   // Deviation (web-only, no C equivalent; see cl_reconnect.ts): tell a lost
@@ -525,6 +532,7 @@ export function CL_SignonReply() {
 
   switch (cls.signon) {
     case 1:
+      CL_LoadCSProgs(); // host.c, before prespawn is sent
       MSG_WriteByte(cls.message, clc_stringcmd);
       MSG_WriteString(cls.message, "prespawn");
       break;
@@ -1590,6 +1598,7 @@ export function CL_Init() {
   // register our commands
   Cvar_RegisterVariable(cl_name);
   Cvar_RegisterVariable(cl_color);
+  Cvar_RegisterVariable(cl_nocsqc); // host.c's
   // Deviation: QS registers these in gl_rmisc.c R_Init. CL_RelinkEntities
   // reads them, and the headless host has no renderer to register them.
   Cvar_RegisterVariable(r_lerpmodels);

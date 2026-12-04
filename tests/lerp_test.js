@@ -913,3 +913,77 @@ Deno.test("R_SetupAliasFrame blends over the time to lerpfinish", () =>
     frame(e, hdr, 1, 1.1, ld);
     assertNear(ld.blend, 0.5, "half way through a 0.2 s interval");
   }));
+
+// QuakeSpasm view.c V_CalcRefdef: the gun takes the player's LERP_FINISH and
+// lerpfinish, so its frames blend over the player's think interval.
+Deno.test("the view weapon blends over the time to the player's lerpfinish", async () => {
+  const { ICAP_OPT_LERPFINISH } = await import(
+    "../src/games/quake/protocol.ts"
+  );
+  const { V_CalcRefdef } = await import("../src/core/client/view.ts");
+  const { r_refdef } = await import("../src/core/render.ts");
+  const { STAT_WEAPON, STAT_WEAPONFRAME } = await import(
+    "../src/games/quake/quakedef.ts"
+  );
+
+  let runs = 0;
+  await lerpFinishRoundTrip(
+    { 1: { interval: 0.2 } },
+    [[ICAP_OPT_LERPFINISH], []],
+    (_bytes, optional) =>
+      withLerp(1, 1, () => {
+        runs++;
+        const known = optional.length !== 0;
+        const old = {
+          viewent: cl.viewent,
+          weapon: cl.stats[STAT_WEAPON],
+          weaponframe: cl.stats[STAT_WEAPONFRAME],
+          vieworg: Float32Array.from(r_refdef.vieworg),
+          viewangles: Float32Array.from(r_refdef.viewangles),
+        };
+        try {
+          const view = cl.viewent = new entity_t();
+          // a stale flag, and the reset flags the gun must keep
+          view.lerpflags = LERP_FINISH | LERP_RESETANIM2;
+          const hdr = makeHdr();
+          const ld = new lerpdata_t();
+          const t0 = cl.time;
+          cl.stats[STAT_WEAPON] = 1;
+          cl.stats[STAT_WEAPONFRAME] = 0;
+          V_CalcRefdef();
+          assertEq(
+            view.lerpflags,
+            known ? LERP_FINISH | LERP_RESETANIM2 : LERP_RESETANIM2,
+            "gun lerpflags",
+          );
+          if (known) {
+            assertEq(view.lerpfinish, cl_entities[1].lerpfinish, "lerpfinish");
+          }
+
+          view.lerpflags &= ~LERP_RESETANIM2;
+          view.lerpflags |= LERP_RESETANIM;
+          R_SetupAliasFrame(view, hdr, view.frame, ld);
+          cl.stats[STAT_WEAPONFRAME] = 1;
+          V_CalcRefdef();
+          R_SetupAliasFrame(view, hdr, view.frame, ld); // the blend starts
+          cl.time = t0 + 0.1;
+          R_SetupAliasFrame(view, hdr, view.frame, ld);
+          // The player thought one server frame before this datagram, so
+          // 0.19 s of the 0.2 s are left; without lerpfinish it is 0.1 s.
+          assertNear(
+            ld.blend,
+            known ? 0.1 / (cl_entities[1].lerpfinish - t0) : 1,
+            "gun blend 0.1 s after the frame change",
+          );
+          assertEq(known && ld.blend > 0.6, false, "slower than 0.1 s frames");
+        } finally {
+          cl.viewent = old.viewent;
+          cl.stats[STAT_WEAPON] = old.weapon;
+          cl.stats[STAT_WEAPONFRAME] = old.weaponframe;
+          r_refdef.vieworg.set(old.vieworg);
+          r_refdef.viewangles.set(old.viewangles);
+        }
+      }),
+  );
+  assertEq(runs, 2, "both clients checked");
+});

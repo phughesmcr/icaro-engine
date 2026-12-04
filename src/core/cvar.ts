@@ -24,8 +24,8 @@ import {
 // Cvar_RegisterVariable(host_framerate);
 
 import { Q_atof } from "./sz.ts";
-import { URL_SAFE } from "../platform/trust.ts";
-import { Con_Printf } from "./com_args.ts";
+import { SERVER_OK, URL_SAFE } from "../platform/trust.ts";
+import { Con_DPrintf, Con_Printf } from "./com_args.ts";
 import { Cmd_Argc, Cmd_Argv, Cmd_Exists, Cmd_FromServer } from "./cmd_args.ts";
 import { cmd_state } from "./cmd_state.ts";
 import { cvar_state } from "./cvar_state.ts";
@@ -199,6 +199,27 @@ export function Cvar_RestoreServerChanges(): void {
   }
 
   cvar_server_saved.clear();
+}
+
+/**
+ * Web-only: sets a cvar for a server that isn't the player's own, outside the
+ * command buffer (a CSQC program's cvar_set): as its stuffed command would, so
+ * only a SERVER_OK cvar, not saved and put back on disconnect.
+ */
+export function Cvar_SetFromServer(var_name: string, value: string): void {
+  const _var = Cvar_FindVar(var_name);
+  if (_var === null || (_var.flags & SERVER_OK) === 0) {
+    Con_DPrintf("Server tried to set %s\n", var_name);
+    return;
+  }
+
+  const was = cmd_state.cmd_server_text;
+  cmd_state.cmd_server_text = true;
+  try {
+    Cvar_Set(var_name, value);
+  } finally {
+    cmd_state.cmd_server_text = was;
+  }
 }
 
 export function Cvar_Set(var_name: string, value: string): void {

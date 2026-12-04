@@ -16,6 +16,7 @@ import { menu_state } from "../src/games/quake/menu_state.ts";
 import { key_state } from "../src/core/key_state.ts";
 import { com_args_state } from "../src/core/com_args_state.ts";
 import { host_timing } from "../src/core/host_state.ts";
+import { INPUT_RegisterDriver } from "../src/platform/input_port.ts";
 import { TC_BindClient, TC_RestoreState, TC_SetState } from "./client_bind.js";
 
 function assertEqual(actual, expected, message) {
@@ -238,6 +239,20 @@ menuTest("F8: with no maps or mods the menus say so", () => {
   assertEqual(menu_state.m_state, menu.m_main, "choosing it goes back");
   assertEqual(sent(), "", "without switching");
 });
+
+// Before mount(), whose other directories would be something else to choose:
+// under a mission pack, id1 is the only other row, as in #479's report
+for (const pack of ["hipnotic", "rogue"]) {
+  menuTest(`under -${pack}, Mods doesn't say there are no others`, () => {
+    common.COM_InitArgv(["quake", "-" + pack]);
+    cmd.Cmd_ExecuteString("menu_mods");
+    const shown = text();
+    assertEqual(shown.includes("1-1 of 1"), true, "only id1: " + shown);
+    assertEqual(shown.includes("No other mods"), false, shown);
+    press(keys.K_ENTER);
+    assertEqual(sent(), "game id1", "the way back");
+  });
+}
 
 menuTest(
   "F8: Maps and Mods are rows of the Single Player and main menus",
@@ -465,4 +480,76 @@ menuTest("F8: Mods says why a switch would be refused", async () => {
   com_args_state.registered = null;
   cmd.Cmd_ExecuteString("menu_mods");
   assertEqual(text().includes("registered version"), true, text());
+});
+
+/** Runs fn as if the touch menu overlay were up; setTouch can change that */
+async function withTouchMenu(fn) {
+  let shown = true;
+  INPUT_RegisterDriver({ touchMenuShown: () => shown });
+  try {
+    await fn((on) => shown = on);
+  } finally {
+    INPUT_RegisterDriver({ touchMenuShown: () => false });
+  }
+}
+
+// With the touch menu up: nine rows, 16 pixels each
+const TOUCH_ROWS = 9;
+const touchY = (row) => LIST_TOP + row * 16 + 8;
+const visibleRows = () =>
+  Array.from(
+    { length: TOUCH_ROWS },
+    (_, i) => menu.M_MenuRowAt(100, touchY(i)),
+  );
+
+menuTest("touch: the list menus' rows are twice as tall", async () => {
+  await mount();
+  await withTouchMenu((setTouch) => {
+    // opened before the overlay is up, as from the console
+    setTouch(false);
+    cmd.Cmd_ExecuteString("menu_maps m05");
+    frame();
+    setTouch(true);
+    assertEqual(selected(), "m05", "the cursor stays in view");
+
+    press(keys.K_HOME);
+    const rows = frame();
+    assertEqual(menu.M_MenuRowAt(100, LIST_TOP + 15), 0, "row 0 is 16 tall");
+    assertEqual(menu.M_MenuRowAt(100, LIST_TOP + 16 * TOUCH_ROWS), -1, "end");
+    assertEqual(selected(), "mystart", "text drawn in its row");
+    assertEqual(rows.get(LIST_TOP + 4)?.startsWith("mystart"), true, "centred");
+    assertEqual(
+      /^Levels {2}1-\d+ of \d+$/.test(rows.get(8)),
+      true,
+      "the counter follows the title: " + rows.get(8),
+    );
+
+    // the Back button covers the menu from about x 247 on small phones
+    screen.clear();
+    menu.M_Draw();
+    const right = Math.max(...screen.get(originY() + 8).keys()) - originX() + 8;
+    assertEqual(right <= 240, true, "counter ends at " + right);
+
+    // the bands above and below the rows page
+    const before = visibleRows().find((row) => row >= 0);
+    tap(100, LIST_TOP + 16 * TOUCH_ROWS + 12);
+    const after = visibleRows().find((row) => row >= 0);
+    assertEqual(after > before, true, "paged down");
+    tap(100, LIST_TOP - 12);
+    assertEqual(visibleRows().find((row) => row >= 0), before, "and up");
+
+    // the scrollbar spans the taller rows
+    tap(308, LIST_TOP + 16 * TOUCH_ROWS - 1);
+    const last = visibleRows()[TOUCH_ROWS - 1];
+    press(keys.K_END);
+    assertEqual(visibleRows()[TOUCH_ROWS - 1], last, "its foot: the end");
+
+    // the first tap selects, the second starts the level
+    press(keys.K_HOME);
+    tap(100, touchY(2));
+    const name = selected();
+    assertEqual(menu_state.m_state, menu.m_maps, "first tap only selects");
+    tap(100, touchY(2));
+    assertEqual(sent().endsWith("map " + name), true, ran.join("; "));
+  });
 });

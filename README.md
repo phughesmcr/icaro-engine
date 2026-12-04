@@ -76,7 +76,9 @@ or imported, and loose map files on a server don't appear in `maps`.
 The same two choices are menus, as in Ironwail: Mods in the main menu
 (`menu_mods`) and Maps under Single Player (`menu_maps [map]`). Both lists
 search as you type. Maps includes id1's maps, and choosing one starts a new
-single player game on it at the current skill.
+single player game on it at the current skill. With touch controls the lists'
+rows are twice as far apart, so fewer show at once, and the first tap on a row
+only selects it.
 
 #### Developer console commands
 
@@ -99,9 +101,10 @@ As in QuakeSpasm, each game directory (`id1`, `hipnotic`, `rogue`, a mod's) has
 its own saved config. A directory that has none yet reads the one below it on
 the search path, down to id1's, unless it ships a `config.cfg` itself (in a
 pak). It gets its own when the page closes there. Every `?base=` content counts
-as `id1`. WASD, space and the left mouse button are bound over `default.cfg` on
-id1 and the mission packs; a mod's own `default.cfg` wins over them. **Options →
-Reset to defaults** runs the running game's `default.cfg` the same way.
+as `id1`. WASD, space, the left mouse button and `z` (hold to zoom) are bound
+over `default.cfg` on id1 and the mission packs; a mod's own `default.cfg` wins
+over them. **Options → Reset to defaults** runs the running game's `default.cfg`
+the same way.
 
 #### Quake (2021 rerelease)
 

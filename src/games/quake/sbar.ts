@@ -63,6 +63,15 @@ import {
 import { host_timing } from "../../core/host_state.ts";
 import { sbar_state } from "./sbar_state.ts";
 import { cl } from "../../core/client/client.ts";
+import {
+  CL_CanDrawCSQCHud,
+  CL_CanDrawCSQCScores,
+  CL_DrawCSQCHud,
+  CL_DrawCSQCIntermission,
+  CL_HasCSQCHud,
+} from "../../core/client/cl_csqc.ts";
+import { key_menu } from "../../core/keys.ts";
+import { key_state } from "../../core/key_state.ts";
 import { com_args_state } from "../../core/com_args_state.ts";
 import { qc_services } from "./qc_services.ts";
 import type { ClientPic } from "../../core/game_module.ts";
@@ -1490,6 +1499,9 @@ function Sbar_FootprintRect(
  * weapon column. Items stacked above the corners aren't included.
  */
 export function Sbar_GetFootprint() {
+  // a client program's HUD (CSQC) draws where it likes: no status bar here
+  if (CL_HasCSQCHud()) return Sbar_FootprintEnd(0);
+
   let n = 0;
   const dpr = VID_GetPixelRatio();
   const physW = Math.floor(vid.width * dpr);
@@ -1608,6 +1620,22 @@ function Sbar2_Draw(style: number) {
 export function Sbar_Draw() {
   // Force redraw every frame — canvas overlay is cleared each frame
   sb_updates = 0;
+
+  // Ironwail: a client program's CSQC_DrawHud replaces all of this, drawn on
+  // this canvas; at a cutscene too, being before the intermission test
+  if (CL_CanDrawCSQCHud()) {
+    const hasScores = CL_DrawCSQCHud(
+      sb_showscores,
+      key_state.key_dest === key_menu,
+    );
+    if (
+      hasScores === false && cl.gametype === GAME_DEATHMATCH &&
+      (sb_showscores || cl.stats[STAT_HEALTH] <= 0)
+    ) {
+      Sbar_DeathmatchOverlay();
+    }
+    return;
+  }
 
   // Deviation (FitzQuake/Ironwail): id's C has no such check. Intermission
   // 3 (svc_cutscene) reaches Sbar_Draw through SCR_UpdateScreen's else
@@ -1896,6 +1924,17 @@ function Sbar_IntermissionNumber(
 }
 
 export function Sbar_IntermissionOverlay() {
+  // Ironwail: a client program's CSQC_DrawScores, on its own canvas
+  if (CL_CanDrawCSQCScores()) {
+    Draw_SetCanvasScale(scr_sbarscale.value);
+    try {
+      CL_DrawCSQCIntermission(sb_showscores);
+    } finally {
+      Draw_SetCanvasScale(0);
+    }
+    return;
+  }
+
   if (cl.gametype === GAME_DEATHMATCH) {
     Sbar_DeathmatchOverlay();
     return;
