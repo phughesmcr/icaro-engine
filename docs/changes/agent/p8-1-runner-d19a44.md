@@ -4,3 +4,5 @@
   (`tools/dev/`), and `src/app/dev/guard.ts` is the write check, which `eval`
   also goes through. The headless child builds `base: "icaro"` from the
   checkout's `base/`.
+- `agent-tools-design-2026-12.md`, status line: step 8.1, the headless session
+  and scenario runner, is built (`tools/dev/README.md`).
