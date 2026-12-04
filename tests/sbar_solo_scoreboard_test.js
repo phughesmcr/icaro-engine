@@ -115,20 +115,25 @@ stateTest(
 
     // Over 40 characters: drawn twice with '///' between, offset by realtime.
     // Advance realtime so the offset isn't 0 (stays below len, so one wrap at most)
-    host._Host_FilterTime(3.4 - host_timing.realtime);
-    const name = "An extremely long level name for scrolling";
-    cl.levelname = name;
-    drawn.length = 0;
-    sbar.Sbar_SoloScoreboard();
-    const str = name + " (start)";
-    const len = str.length * 8 + 40;
-    const ofs = Math.floor(host_timing.realtime * 30) % len;
-    const top = row(4);
-    if (ofs === 0) {
-      throw new Error("test setup: realtime gave no scroll offset");
+    const { realtime } = host_timing;
+    try {
+      host._Host_FilterTime(3.4 - host_timing.realtime);
+      const name = "An extremely long level name for scrolling";
+      cl.levelname = name;
+      drawn.length = 0;
+      sbar.Sbar_SoloScoreboard();
+      const str = name + " (start)";
+      const len = str.length * 8 + 40;
+      const ofs = Math.floor(host_timing.realtime * 30) % len;
+      const top = row(4);
+      if (ofs === 0) {
+        throw new Error("test setup: realtime gave no scroll offset");
+      }
+      assertEqual(top.x, -ofs, "scroll start");
+      assertEqual(top.text, str + " /// " + str, "scrolled text");
+    } finally {
+      host_timing.realtime = realtime;
     }
-    assertEqual(top.x, -ofs, "scroll start");
-    assertEqual(top.text, str + " /// " + str, "scrolled text");
   },
 );
 

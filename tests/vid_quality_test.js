@@ -171,7 +171,7 @@ Deno.test("R_CheckQuality applies a change once and leaves later hand edits alon
     const oldWindow = globalThis.window;
     globalThis.window = { dispatchEvent: () => true };
     try {
-      Cvar_Set("vid_quality", "3");
+      Cvar_Set("vid_quality", "1"); // medium: host_maxfps 60
       Cvar_Set("host_maxfps", "72");
       gl_rmain.R_ResetQuality();
       gl_rmain.R_CheckQuality(); // first frame: records, applies nothing

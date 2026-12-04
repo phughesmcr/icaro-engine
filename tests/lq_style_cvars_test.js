@@ -93,6 +93,7 @@ Deno.test("LibreQuake's style and dev cvars are known commands", () => {
     assertEqual(Cvar_FindVar("r_showtris").value, 1, "r_showtris on");
   } finally {
     names.forEach((n, i) => Cvar_Set(n, old[i]));
+    common.Con_SetPrintFunctions(null, null);
   }
 });
 

@@ -8,7 +8,11 @@ import * as cmd from "../src/core/cmd.ts";
 import { server_context } from "../src/core/server_context.ts";
 import * as common from "../src/core/common.ts";
 import { Cvar_RegisterVariable, cvar_t } from "../src/core/cvar.ts";
-import { pr_checkextension, pr_extnames } from "../src/core/pr_builtins.ts";
+import {
+  PF_Fixme,
+  pr_checkextension,
+  pr_extnames,
+} from "../src/core/pr_builtins.ts";
 import {
   pr_extbuiltins,
   PR_InitBuiltins,
@@ -471,14 +475,21 @@ Deno.test("Builtins are reached through OP_CALL with its argument count, and unp
   const restore = setup();
 
   try {
-    // function 1: min( 4, -3, 2 ); function 2 is builtin #94 (min)
+    // function 1: min( 4, -3, 2 ); function 2 is builtin #94 (min).
+    // Functions 3 and 4: the first unported number past id's, and the last
+    // slot, which numberless builtins never take (they count down from
+    // MAX_BUILTINS - 2)
     const fn = 30;
+    const unported = qcvm.pr_builtins.indexOf(PF_Fixme, 100);
+    const last = qcvm.pr_numbuiltins - 1;
+    assertEqual(unported > 0, true, "an unported extension number");
+    assertEqual(qcvm.pr_builtins[last], PF_Fixme, "the last slot is unported");
     qcvm.pr_functions = [
       null,
       makeFunction(0),
       makeFunction(-94),
-      makeFunction(-316),
-      makeFunction(-1279),
+      makeFunction(-unported),
+      makeFunction(-last),
     ];
     qcvm.progs = { numfunctions: 5 };
     PR_SetStatements([{ op: OP_CALL3, a: fn, b: 0, c: 0 }, {

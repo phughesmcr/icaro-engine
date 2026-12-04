@@ -117,5 +117,5 @@ Deno.test("the game state is read at each launch", () => {
 });
 
 Deno.test("a browser without launchQueue is left alone", () => {
-  PWA_InitLaunchQueue({ location: { href: BASE } }, idle);
+  PWA_InitLaunchQueue({ location: { href: BASE } }, idle); // would throw
 });

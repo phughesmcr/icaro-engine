@@ -792,26 +792,28 @@ Deno.test("touch: weapon buttons queue impulse 10 / 12", () => {
 });
 
 Deno.test("touch: touch_lefthanded mirrors the layout", () => {
+  const { string, value } = touch.touch_lefthanded;
   withFakeDom(() => {
     touch.Touch_Init(document.body);
     const fire = byId("touch-fire");
     const zone = byId("touch-move");
+    try {
+      touch.touch_lefthanded.string = "0";
+      touch.touch_lefthanded.value = 0;
+      touch.Touch_Frame();
+      assertEqual(fire.style.left, "", "FIRE on the right");
+      assertEqual(zone.style.left, "0", "stick on the left");
 
-    touch.touch_lefthanded.string = "0";
-    touch.touch_lefthanded.value = 0;
-    touch.Touch_Frame();
-    assertEqual(fire.style.left, "", "FIRE on the right");
-    assertEqual(zone.style.left, "0", "stick on the left");
-
-    touch.touch_lefthanded.string = "1";
-    touch.touch_lefthanded.value = 1;
-    touch.Touch_Frame();
-    assertEqual(fire.style.right, "", "FIRE on the left");
-    assertEqual(zone.style.right, "0", "stick on the right");
-
-    touch.touch_lefthanded.string = "0";
-    touch.touch_lefthanded.value = 0;
-    touch.Touch_Frame();
+      touch.touch_lefthanded.string = "1";
+      touch.touch_lefthanded.value = 1;
+      touch.Touch_Frame();
+      assertEqual(fire.style.right, "", "FIRE on the left");
+      assertEqual(zone.style.right, "0", "stick on the right");
+    } finally {
+      touch.touch_lefthanded.string = string;
+      touch.touch_lefthanded.value = value;
+      touch.Touch_Frame();
+    }
   });
 });
 
@@ -821,6 +823,7 @@ Deno.test("touch: gyro integrates rotationRate in screen axes", () => {
     globalThis,
     "DeviceMotionEvent",
   );
+  const savedGyro = [touch.touch_gyro.value, touch.touch_gyro.string];
   const orientation = { angle: 0 };
   Object.defineProperty(globalThis, "screen", {
     configurable: true,
@@ -905,6 +908,7 @@ Deno.test("touch: gyro integrates rotationRate in screen axes", () => {
       touch.Touch_Disable();
     });
   } finally {
+    [touch.touch_gyro.value, touch.touch_gyro.string] = savedGyro;
     for (
       const [name, desc] of [["screen", savedScreen], [
         "DeviceMotionEvent",
@@ -931,6 +935,7 @@ Deno.test("touch: gyro modes turn the view always, while touching or while firin
     configurable: true,
     value: function () {},
   });
+  const savedGyro = touch.touch_gyro.value;
   const setGyro = (v) => {
     touch.touch_gyro.value = v;
     touch.touch_gyro.string = String(v);
@@ -1006,7 +1011,7 @@ Deno.test("touch: gyro modes turn the view always, while touching or while firin
       touch.Touch_Disable();
     });
   } finally {
-    setGyro(0);
+    setGyro(savedGyro);
     for (
       const [name, desc] of [["screen", savedScreen], [
         "DeviceMotionEvent",

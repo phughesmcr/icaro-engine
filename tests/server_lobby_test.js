@@ -356,6 +356,17 @@ async function waitFor(predicate, timeoutMs = 5000) {
   }
 }
 
+// The room manager's own defaults, for the tests that change its config
+function resetRoomConfig() {
+  RoomManager_SetConfig({
+    pakPath: GD_PAK,
+    denoPath: Deno.execPath(),
+    gameFlags: [],
+    gameDir: null,
+    wsEnabled: false,
+  });
+}
+
 Deno.test({
   name: "room manager tracks player counts and guards the exit handler",
   ignore: canRun === false,
@@ -423,6 +434,7 @@ Deno.test({
       assert.equal(RoomManager_GetRoom("TEST01"), null);
     } finally {
       RoomManager_ShutdownAll();
+      resetRoomConfig();
       console.log = silence;
       Deno.env.delete("FAKE_ROOM_PLAYERS_FILE");
       await new Promise((r) => setTimeout(r, 600));
@@ -526,6 +538,7 @@ Deno.test({
       }
     } finally {
       RoomManager_ShutdownAll();
+      resetRoomConfig();
       console.log = silence;
       Deno.env.delete("FAKE_ROOM_ARGS_FILE");
       await new Promise((r) => setTimeout(r, 600));
@@ -583,11 +596,7 @@ Deno.test({
       );
     } finally {
       RoomManager_ShutdownAll();
-      RoomManager_SetConfig({
-        pakPath: GD_PAK,
-        gameFlags: [],
-        gameDir: null,
-      });
+      resetRoomConfig();
       console.log = silence;
       Deno.env.delete("FAKE_ROOM_ARGS_FILE");
       await new Promise((r) => setTimeout(r, 600));
@@ -629,7 +638,7 @@ Deno.test({
       );
     } finally {
       RoomManager_ShutdownAll();
-      RoomManager_SetConfig({ wsEnabled: false });
+      resetRoomConfig();
       console.log = silence;
       Deno.env.delete("FAKE_ROOM_ARGS_FILE");
       await new Promise((r) => setTimeout(r, 600));

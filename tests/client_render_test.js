@@ -115,10 +115,10 @@ Deno.test("particle TSL material configures instanced SpriteNodeMaterial with sc
   r_part.R_InitParticles();
   const mat = r_part.R_GetParticleMaterial();
   assertEqual(mat.isSpriteNodeMaterial, true, "SpriteNodeMaterial");
-  assertEqual(mat.positionNode !== null, true, "TSL positionNode bound");
-  assertEqual(mat.scaleNode !== null, true, "TSL scaleNode bound");
-  assertEqual(mat.colorNode !== null, true, "TSL colorNode bound");
-  assertEqual(mat.opacityNode !== null, true, "TSL opacityNode bound");
+  assertEqual(mat.positionNode?.isNode, true, "TSL positionNode bound");
+  assertEqual(mat.scaleNode?.isNode, true, "TSL scaleNode bound");
+  assertEqual(mat.colorNode?.isNode, true, "TSL colorNode bound");
+  assertEqual(mat.opacityNode?.isNode, true, "TSL opacityNode bound");
   assertEqual(mat.transparent, true, "transparent");
   assertEqual(mat.depthWrite, false, "depthWrite off");
 });
@@ -187,7 +187,7 @@ Deno.test("world lightmap TSL material configures encoded lightmap combine and c
   assertEqual(mat.isMeshBasicNodeMaterial, true, "MeshBasicNodeMaterial");
   assertEqual(mat.lights, false, "scene lights disabled");
   assertEqual(mat.fog, true, "fog enabled");
-  assertEqual(mat.colorNode !== null, true, "TSL colorNode wired");
+  assertEqual(mat.colorNode?.isNode, true, "TSL colorNode wired");
   assertEqual(lmTex.channel, 1, "lightmap uses uv1");
   assertEqual(
     mat.userData.quakeWorld.fullbrightMap,

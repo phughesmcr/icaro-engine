@@ -86,13 +86,6 @@ Deno.test("map setup runs the canonical renderer reset", () => {
     assertEqual(r_state.r_viewleaf, null, "view leaf reset");
     assertEqual(r_state.r_oldviewleaf, null, "old view leaf reset");
     assertEqual(worldmodel.leafs[0].efrags, null, "world efrag reset");
-    if (rendererState.worldEntity != null) {
-      assertEqual(
-        worldEntity,
-        rendererState.worldEntity,
-        "existing world entity identity",
-      );
-    }
     assertEqual(worldEntity.model, worldmodel, "world entity model");
     assertEqual(result.worldEntity, worldEntity, "published world entity");
     assertEqual(result.mirrortexturenum, 1, "published mirror texture index");

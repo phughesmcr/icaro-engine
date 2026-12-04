@@ -598,7 +598,7 @@ Deno.test("underwater world materials warp vertices via TSL positionNode", () =>
   );
   assertEqual(dry.isMeshBasicNodeMaterial, true, "dry NodeMaterial");
   assertEqual(
-    underwater.positionNode !== null,
+    underwater.positionNode?.isNode,
     true,
     "underwater sets TSL positionNode",
   );
@@ -613,7 +613,7 @@ Deno.test("underwater world materials warp vertices via TSL positionNode", () =>
   // no lightmap block: the unlit underwater material still warps
   const basic = gl_rsurf.R_CreateWorldMaterial(diffuse, null, true);
   assertEqual(
-    basic.positionNode !== null,
+    basic.positionNode?.isNode,
     true,
     "unlit underwater sets positionNode",
   );
@@ -732,13 +732,12 @@ Deno.test("R_DrawWorld advances the underwater warp time from realtime", async (
   const oldWorldmodel = cl.worldmodel;
   const oldWorldentity = r_state.r_worldentity;
   const oldValue = gl_materials.GL_GetWaterWarpTime();
+  const { realtime } = host_timing;
 
   try {
     r_state.r_worldentity = { model: null, frame: 0 }; // R_Init's entity_t
 
-    // realtime += 7.25, which stays for the rest of the file; no other test
-    // here reads the clock.
-    host._Host_FilterTime(7.25);
+    host._Host_FilterTime(7.25); // realtime += 7.25
     const expected = gl_rsurf.R_WaterWarpTime(host_timing.realtime);
     if (expected === oldValue) {
       throw new Error(
@@ -765,6 +764,7 @@ Deno.test("R_DrawWorld advances the underwater warp time from realtime", async (
     );
   } finally {
     gl_materials.GL_SetWaterWarpTime(oldValue);
+    host_timing.realtime = realtime;
     cl.worldmodel = oldWorldmodel;
     r_state.r_worldentity = oldWorldentity;
   }

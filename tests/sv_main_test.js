@@ -596,11 +596,12 @@ Deno.test("SV_CheckMovevars re-sends on an edgefriction or sv_maxvelocity change
       "sv_maxvelocity change not sent",
     );
   } finally {
+    sv_edgefriction.value = oldEdge;
+    sv_maxvelocity.value = oldMaxvel;
+    SV_CheckMovevars(); // leave the snapshot matching the cvars
     SZ_Clear(msg);
     msg.data = oldData;
     msg.maxsize = oldMax;
-    sv_edgefriction.value = oldEdge;
-    sv_maxvelocity.value = oldMaxvel;
   }
 });
 

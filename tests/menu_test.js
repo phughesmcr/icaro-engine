@@ -110,6 +110,8 @@ Deno.test("touch menus: Touch Controls page, slider taps and Setup rows", async 
 
   const hadWindow = "window" in globalThis;
   if (!hadWindow) globalThis.window = { devicePixelRatio: 1 };
+  const changed = ["touch_sensitivity", "volume", "viewsize", "sensitivity"];
+  let saved = [];
   try {
     cmd.Cbuf_Init();
     cmd.Cmd_Init();
@@ -130,6 +132,7 @@ Deno.test("touch menus: Touch Controls page, slider taps and Setup rows", async 
         });
       }
     }
+    saved = changed.map((name) => [name, cvar.Cvar_VariableString(name)]);
 
     // Tap at a point in the 320x200 menu space
     const w = draw.Draw_GetVirtualWidth();
@@ -241,8 +244,7 @@ Deno.test("touch menus: Touch Controls page, slider taps and Setup rows", async 
       "Accept Changes leaves setup",
     );
   } finally {
-    touch.touch_sensitivity.value = 1;
-    touch.touch_sensitivity.string = "1";
+    for (const [name, value] of saved) cvar.Cvar_Set(name, value);
     if (!hadWindow) delete globalThis.window;
   }
 });
@@ -355,45 +357,51 @@ Deno.test("the game options menu offers LibreQuake's levels once it is mounted, 
   const pak = await import("../src/core/pak.ts");
   const common = await import("../src/core/common.ts");
   common.COM_Init();
+  const registered = com_args_state.registered.value;
   com_args_state.registered.value = 1;
-  menu.M_Init();
-  // id1's list first, with id1's sixth episode (the end) selected
-  cmd.Cmd_ExecuteString("menu_gameoptions");
-  for (let i = 0; i < 7; i++) menu.M_Keydown(keys.K_DOWNARROW);
-  for (let i = 0; i < 5; i++) menu.M_Keydown(keys.K_RIGHTARROW);
-  assertEqual(menu.M_StartLevel().name, "end", "id1's sixth episode");
-  for (let i = 0; i < 7; i++) menu.M_Keydown(keys.K_UPARROW);
-  menu.M_Keydown(keys.K_ESCAPE);
+  // the virtual maps stay: pak.ts has no way to remove one
+  try {
+    menu.M_Init();
+    // id1's list first, with id1's sixth episode (the end) selected
+    cmd.Cmd_ExecuteString("menu_gameoptions");
+    for (let i = 0; i < 7; i++) menu.M_Keydown(keys.K_DOWNARROW);
+    for (let i = 0; i < 5; i++) menu.M_Keydown(keys.K_RIGHTARROW);
+    assertEqual(menu.M_StartLevel().name, "end", "id1's sixth episode");
+    for (let i = 0; i < 7; i++) menu.M_Keydown(keys.K_UPARROW);
+    menu.M_Keydown(keys.K_ESCAPE);
 
-  const fake = new Uint8Array(4);
-  // the lite release: the start map and episode 0
-  for (const n of ["start", "lq_e0m1", "lq_e0m2", "lq_e0m8"]) {
-    pak.COM_AddVirtualFile("maps/" + n + ".bsp", fake);
-  }
-  // opening the menu looks again (it cached "not mounted") and brings the
-  // selection back inside LibreQuake's two episodes
-  cmd.Cmd_ExecuteString("menu_gameoptions");
-  assertEqual(menu.M_NumEpisodes(), 2, "Start and Episode 0, not id1's");
-  assertEqual(menu.M_StartLevel().name, "start", "first level");
+    const fake = new Uint8Array(4);
+    // the lite release: the start map and episode 0
+    for (const n of ["start", "lq_e0m1", "lq_e0m2", "lq_e0m8"]) {
+      pak.COM_AddVirtualFile("maps/" + n + ".bsp", fake);
+    }
+    // opening the menu looks again (it cached "not mounted") and brings the
+    // selection back inside LibreQuake's two episodes
+    cmd.Cmd_ExecuteString("menu_gameoptions");
+    assertEqual(menu.M_NumEpisodes(), 2, "Start and Episode 0, not id1's");
+    assertEqual(menu.M_StartLevel().name, "start", "first level");
 
-  const seen = [];
-  // cursor to Episode (row 7)
-  for (let i = 0; i < 7; i++) menu.M_Keydown(keys.K_DOWNARROW);
-  // on Episode: one right, then the levels one by one
-  menu.M_Keydown(keys.K_RIGHTARROW);
-  menu.M_Keydown(keys.K_DOWNARROW);
-  for (let i = 0; i < 3; i++) {
-    seen.push(menu.M_StartLevel().name);
+    const seen = [];
+    // cursor to Episode (row 7)
+    for (let i = 0; i < 7; i++) menu.M_Keydown(keys.K_DOWNARROW);
+    // on Episode: one right, then the levels one by one
     menu.M_Keydown(keys.K_RIGHTARROW);
-  }
-  assertEqual(
-    seen.join(" "),
-    "lq_e0m1 lq_e0m2 lq_e0m8",
-    "only the levels the lite pak has",
-  );
+    menu.M_Keydown(keys.K_DOWNARROW);
+    for (let i = 0; i < 3; i++) {
+      seen.push(menu.M_StartLevel().name);
+      menu.M_Keydown(keys.K_RIGHTARROW);
+    }
+    assertEqual(
+      seen.join(" "),
+      "lq_e0m1 lq_e0m2 lq_e0m8",
+      "only the levels the lite pak has",
+    );
 
-  // the third right wrapped round
-  assertEqual(menu.M_StartLevel().name, "lq_e0m1", "the level list wraps");
+    // the third right wrapped round
+    assertEqual(menu.M_StartLevel().name, "lq_e0m1", "the level list wraps");
+  } finally {
+    com_args_state.registered.value = registered;
+  }
 });
 
 Deno.test("load menu discovers and opens browser save slots", () => {
