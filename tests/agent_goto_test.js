@@ -9,10 +9,14 @@ import {
   Agent_Entities,
   Agent_Goto,
   Agent_NavGraph,
+  Agent_Step,
+  Agent_Use,
   GOTO_DEFAULT_TICS,
   GOTO_MAX_TICS,
 } from "../src/games/quake/agent.ts";
 import { NAV_NODE_EXIT } from "../src/games/quake/nav.ts";
+import { sv } from "../src/core/server/server.ts";
+import { SV_LinkEdict } from "../src/core/server/world.ts";
 import { GD_MAPS } from "../server/game_data.js";
 
 // One host per process, kept across tests (see agent_mcp_test.js)
@@ -274,5 +278,72 @@ Deno.test({
     assert(threw, 'Agent_Goto( "abc" ) throws');
     const typed = first(await Agent_Goto(new Float32Array([99999, 99999, 0])));
     assert(/: no path/.test(typed), "a Float32Array point: " + typed);
+  },
+});
+
+// Stands the player at a point near a button or door, then lets it settle
+async function stand(at) {
+  const me = sv.edicts[1];
+  me.v.origin.set(at);
+  SV_LinkEdict(me, false);
+  await Agent_Step({}, 18, { ents: 0 });
+}
+const moved = (ed, from) =>
+  ed.v.velocity.some((v) => v !== 0) ||
+  ed.v.origin.some((v, i) => v !== from[i]);
+
+Deno.test({
+  name: "agent use: walks into a button, which fires and works its door",
+  ...ENGINE_TEST,
+  fn: async () => {
+    await start(1, true, "lq_e1m1");
+    // button #146, which opens the secret doors #144 and #145
+    await stand([64, 2144, 57]);
+    const button = sv.edicts[146], door = sv.edicts[144];
+    const before = button.v.origin.slice(), shut = door.v.origin.slice();
+    const early = await Agent_Use(144, { ents: 0 });
+    assert(
+      first(early) ===
+        "use #144 door: doesn't open by touch (opened by button #146) (0 tics)",
+      first(early),
+    );
+    const out = await Agent_Use(146, { ents: 0, stop_on_enemy: false });
+    assert(
+      /^use #146 button: fired \(\d+ tics\)$/.test(first(out)),
+      first(out),
+    );
+    assert(moved(button, before), "the button moved");
+    await Agent_Step({}, 216, { ents: 0 });
+    assert(moved(door, shut), "its door opens");
+    const again = await Agent_Use(146, { ents: 0 });
+    assert(first(again).includes("already"), first(again));
+  },
+});
+
+Deno.test({
+  name: "agent use: shoots a button that is shot, and picks one when not named",
+  ...ENGINE_TEST,
+  fn: async () => {
+    await start(1, true, "lq_e1m3");
+    await stand([2720, -96, 89]); // by #19, which has health
+    const ed = sv.edicts[19];
+    assert(ed.v.takedamage !== 0, "#19 is shot");
+    const before = ed.v.origin.slice();
+    const out = await Agent_Use(19, { ents: 0, stop_on_enemy: false });
+    assert(/^use #19 button: fired /.test(first(out)), first(out));
+    assert(moved(ed, before), "the button moved");
+
+    await start(1, true, "lq_e1m1");
+    await stand([64, 2144, 57]);
+    const picked = await Agent_Use(null, { ents: 0, stop_on_enemy: false });
+    assert(/^use #\d+ (button|door): /.test(first(picked)), first(picked));
+
+    let refused = "";
+    try {
+      await Agent_Use(1);
+    } catch (e) {
+      refused = e.message;
+    }
+    assert(refused === "use: #1 is not a button or door", refused);
   },
 });

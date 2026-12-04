@@ -426,7 +426,7 @@ function withPadAndSound(fn) {
     };
     // an unplugged pad forgets it was the last device used
     connected = false;
-    input.IN_Move({ forwardmove: 0, sidemove: 0, upmove: 0 });
+    input.IN_Commands();
     connected = true;
     effects.length = 0;
     resets = 0;

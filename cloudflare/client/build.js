@@ -27,14 +27,20 @@ import {
   ENGINE_PAK_PATH,
   EnginePak_Build,
 } from "../../tools/base/engine_pak.js";
+import {
+  LauncherArt_Build,
+  LauncherArt_Paths,
+} from "../../tools/base/launcher_art.js";
 
-/** Files at the repository root that the page loads. */
+/** Files the build needs: the root files the page loads, and static/llms.txt. */
 export const CLIENT_FILES = [
   "index.html",
   "main.js",
   "sw.js",
   "manifest.webmanifest",
   "LICENSE",
+  // index.html links it (the play surface, for agents): a build without it fails
+  "static/llms.txt",
 ];
 
 /** Folders whose tracked files are copied whole or consumed by Vite. */
@@ -176,6 +182,17 @@ export async function Client_BasePak(tracked, read) {
 /** The engine pak's bytes, built from the same tracked files. */
 export async function Client_EnginePak(tracked, read) {
   return EnginePak_Build(await baseSources(tracked, read));
+}
+
+/**
+ * The launcher's art, built from the same tracked files: each path in dist/
+ * with its bytes.
+ */
+export async function Client_Art(tracked, read) {
+  const sources = await baseSources(tracked, read);
+  return LauncherArt_Paths().map((
+    path,
+  ) => [path, LauncherArt_Build(path, sources)]);
 }
 
 /**
@@ -524,10 +541,12 @@ async function main() {
   const read = (path) => Deno.readFile(new URL(path, root));
   const pak = await Client_BasePak(tracked, read);
   const enginePak = await Client_EnginePak(tracked, read);
+  const art = await Client_Art(tracked, read);
   for (
     const [path, bytes] of [
       [CLIENT_BASE_PAK, pak],
       [CLIENT_ENGINE_PAK, enginePak],
+      ...art,
     ]
   ) {
     const url = new URL(path, dist);
@@ -591,6 +610,7 @@ async function main() {
     ...viteFiles,
     CLIENT_HEADERS_FILE,
     ...CLIENT_PAKS,
+    ...LauncherArt_Paths(),
   ];
   const landed = (await listDist(dist, "", [])).sort();
   const strays = Client_CheckDist(landed, expected);

@@ -48,6 +48,17 @@ function drawText(image, conchars, text, x, y, scale, colour) {
 }
 
 /**
+ * The Icaro mark's shapes, as static/icon.svg draws them (512x512, its group
+ * moved down 36): the sun's [ x, y, radius ] and each wing's polygon.
+ */
+export const MARK_SUN = [256, 176, 72];
+export const MARK_WING = [
+  ...[236, 304, 60, 212, 84, 286, 112, 280],
+  ...[132, 336, 162, 330, 186, 382, 236, 408],
+];
+export const MARK_WING_R = MARK_WING.map((v, i) => i % 2 === 0 ? 512 - v : v);
+
+/**
  * The console background: a dark blue-grey vertical gradient (dithered
  * between neighbouring palette indices), the Icaro mark of static/icon.svg (a
  * sun above two raised wings) dimmed so the console's text stays readable, and
@@ -64,34 +75,11 @@ export function Conback_Build(conchars) {
     }
   }
 
-  // the icon's shapes (static/icon.svg, 512x512, the group moved down 36),
-  // scaled by 0.36 and centred on (160, 92)
+  // the icon's shapes, scaled by 0.36 and centred on (160, 92)
   const s = 0.36;
   const ox = 160 - 256 * s;
   const oy = 92 - 256 * s;
-  const sun = [256, 176, 72];
-  const wing = [
-    236,
-    304,
-    60,
-    212,
-    84,
-    286,
-    112,
-    280,
-    132,
-    336,
-    162,
-    330,
-    186,
-    382,
-    236,
-    408,
-  ];
-  const wingR = [];
-  for (let i = 0; i < wing.length; i += 2) {
-    wingR.push(512 - wing[i], wing[i + 1]);
-  }
+  const [sun, wing, wingR] = [MARK_SUN, MARK_WING, MARK_WING_R];
 
   const to = (px, py) => [(px - ox) / s, (py - oy) / s];
   image.shape(

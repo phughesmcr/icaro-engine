@@ -51,7 +51,6 @@ import {
   Cbuf_AddText,
   Cbuf_Execute,
   Cmd_ExecuteString,
-  Cmd_Exists,
   src_command,
 } from "../../core/cmd.ts";
 import { Cvar_FindVar } from "../../core/cvar.ts";
@@ -75,6 +74,7 @@ import {
   m_load,
   m_main,
   m_maps,
+  M_MenuRows,
   m_mods,
   m_multiplayer,
   m_net,
@@ -88,6 +88,7 @@ import {
   m_slist,
   m_touch,
   m_video,
+  type MenuRow,
 } from "./menu.ts";
 import {
   K_BACKSPACE,
@@ -106,7 +107,9 @@ import {
 import { sv } from "../../core/server/server.ts";
 import { PR_GetString } from "../../core/progs.ts";
 import {
+  MOVE_NORMAL,
   SV_HullPointContents,
+  SV_MoveInto,
   SV_RecursiveHullCheck,
   trace_t,
 } from "../../core/server/world.ts";
@@ -186,6 +189,14 @@ export interface AgentGotoOpts extends AgentObserveOpts {
 export interface AgentAttackOpts extends AgentObserveOpts {
   max_tics?: number;
   stop_on_enemy?: boolean;
+}
+
+/** The open menu (Agent_Menu). */
+export interface AgentMenu {
+  menu: string;
+  /** index into rows, or -1 (the quit menu has no cursor) */
+  cursor: number;
+  rows: MenuRow[];
 }
 
 /** A point for goto: [ x, y, z ] or { x, y, z }. */
@@ -427,7 +438,7 @@ const WEAPON_NAMES: [number, string][] = [
   [IT_LIGHTNING, "thunderbolt"],
 ];
 
-// Text labels for menus drawn as pictures (rows in draw order)
+// The menus' names, as Agent_UIText and Agent_Menu report them
 const MENU_NAMES: Record<number, string | undefined> = {
   [m_none]: "none",
   [m_main]: "main",
@@ -453,20 +464,6 @@ const MENU_NAMES: Record<number, string | undefined> = {
   [m_maps]: "maps",
   [m_mods]: "mods",
 };
-const MENU_ITEMS: Record<number, string[]> = {
-  [m_singleplayer]: ["New Game", "Load", "Save", "Maps"],
-  [m_multiplayer]: ["Join a Game", "New Game", "Setup"],
-  [m_quit]: ["y = quit", "n = stay"],
-};
-const MAIN_ITEMS = [
-  "Single Player",
-  "Multiplayer",
-  "Options",
-  "Mods",
-  "Help",
-  "Quit",
-];
-
 export const AGENT_KEYS: Record<string, number> = {
   enter: K_ENTER,
   escape: K_ESCAPE,
@@ -1285,16 +1282,22 @@ function Agent_GotoBlocked(k: number): string {
   Agent_GotoApplyAvoid();
   const kind = BRUSH_KINDS[rec.classname] ?? TRIGGER_KINDS[rec.classname] ??
     rec.classname;
-  let s = "blocked by " + (num > 0 ? "#" + num + " " : "") + kind + at;
+  const s = "blocked by " + (num > 0 ? "#" + num + " " : "") + kind + at;
+  return s + Agent_OpensText(rec);
+}
+
+// " (needs the gold key)" and the like, from the walk graph's record of a door
+// or plat; "" when it has nothing to say
+function Agent_OpensText(rec: NavEnt): string {
   switch (rec.opens) {
     case "gold_key":
-      return s + " (needs the gold key)";
+      return " (needs the gold key)";
     case "silver_key":
-      return s + " (needs the silver key)";
+      return " (needs the silver key)";
     case "shoot":
-      return s + " (shoot it)";
+      return " (shoot it)";
     case "touch":
-      return s + " (walk into it; it may be opening)";
+      return " (walk into it; it may be opening)";
     case "trigger":
     case "trigger_or_shoot": {
       const parts = [];
@@ -1306,16 +1309,14 @@ function Agent_GotoBlocked(k: number): string {
         );
       }
 
-      s += " (opened by " +
+      const s = " (opened by " +
         (parts.length > 0 ? parts.join(" or ") : "a trigger elsewhere");
       return s + (rec.opens === "trigger_or_shoot" ? ", or shoot it)" : ")");
     }
 
     default:
-      if (rec.classname === "func_plat") {
-        return s + " (stand on the lift and wait)";
-      }
-      return s;
+      if (rec.classname === "func_plat") return " (stand on the lift and wait)";
+      return "";
   }
 }
 
@@ -1355,14 +1356,17 @@ async function Agent_GotoNow(
   const stop_on_enemy = opts.stop_on_enemy !== false;
   const truth = opts.truth !== false;
   const label = Agent_GotoTarget(target);
+  const using = use_num > 0; // Agent_Use: stop when it fires, not on arrival
   const target_num = typeof target === "number" ? target : 0;
   const target_ed = target_num > 0 ? Agent_Edict(target_num) : null;
   const had_model = target_ed !== null &&
     PR_GetString(target_ed.v.model) !== "";
   const map = Agent_MapName();
+  const name = using ?
+    "use " + label + " " + Agent_UseKind(Agent_Edict(use_num)!) :
+    "goto " + label;
   const finish = (why: string, tics: number) =>
-    "goto " + label + ": " + why + " (" + tics + " tics)\n" +
-    Agent_Observe(opts);
+    name + ": " + why + " (" + tics + " tics)\n" + Agent_Observe(opts);
 
   Agent_PlayerOrigin(goto_me);
   goto_from.set(goto_me);
@@ -1371,14 +1375,19 @@ async function Agent_GotoNow(
     Agent_GotoApplyAvoid();
   }
 
-  if (Agent_GotoArrived()) return finish("arrived", 0);
+  if (using === false && Agent_GotoArrived()) return finish("arrived", 0);
   // Monsters already in sight aren't news
   if (stop_on_enemy) Agent_EnemyScan(true, target_num, truth);
 
-  if (Agent_GotoPlan() === false) {
+  // A button or door that is shot may be in sight of a place no path leaves
+  const planned_ok = Agent_GotoPlan();
+  if (
+    planned_ok === false && (using === false || Agent_UseShootable() === false)
+  ) {
     return finish("no path from here (try another target)", 0);
   }
 
+  let touch_tics = 0; // use: tics spent against the target without it firing
   let health = cl.stats[STAT_HEALTH];
   let face = cl.faceanimtime; // V_ParseDamage moves it: hurt, not megahealth wearing off
   const planned = new Float32Array(goto_goal); // once per call: the goal the path was planned to
@@ -1391,6 +1400,27 @@ async function Agent_GotoNow(
 
   try {
     for (; tics < max_tics;) {
+      // use: a target that is shot is shot from the first place that can
+      let shooting = false;
+      if (using && Agent_UseShootable()) {
+        shooting = Agent_UseAim();
+        if (shooting === false && planned_ok === false) {
+          why = "no path from here to a shot at it";
+          break;
+        }
+        if (
+          shooting && Agent_HoldsAxe() === false && cl.stats[STAT_AMMO] <= 0
+        ) {
+          why = "out of ammo (it has to be shot)";
+          break;
+        }
+        Agent_HoldButton("attack", shooting);
+      }
+
+      // and one that is touched: once there, push at its centre
+      const touching = using && shooting === false && Agent_GotoArrived();
+      if (touching) goto_k = goto_count;
+
       // Steer toward the current waypoint, or the goal after the last
       while (goto_k < goto_count && Agent_GotoPassed(goto_k)) goto_k++;
 
@@ -1401,18 +1431,20 @@ async function Agent_GotoNow(
       const flags = final ? 0 : goto_flags[goto_k];
       const dx = wx - goto_me[0], dy = wy - goto_me[1], dz = wz - goto_me[2];
       const flat = Math.hypot(dx, dy);
-      if (flat > 1) {
+      if (flat > 1 && shooting === false) {
         cl.viewangles[YAW] = Agent_AngleMod(Math.atan2(dy, dx) * 180 / Math.PI);
       }
       // In water, swim at it (Quake pitch is positive looking down);
       // on land, look level
-      cl.viewangles[PITCH] = cl.inwater ?
-        Math.max(-70, Math.min(70, -Math.atan2(dz, flat) * 180 / Math.PI)) :
-        0;
+      if (shooting === false) {
+        cl.viewangles[PITCH] = cl.inwater ?
+          Math.max(-70, Math.min(70, -Math.atan2(dz, flat) * 180 / Math.PI)) :
+          0;
+      }
 
       // Riding a plat up: stand still until it arrives
       const riding = (flags & NAV_LINK_PLAT) !== 0 && dz > 24 && flat < 48;
-      Agent_HoldButton("forward", riding === false);
+      Agent_HoldButton("forward", riding === false && shooting === false);
       // Swim links hold jump (swim up); jump links tap it on the ground
       let jump = (flags & NAV_LINK_SWIM) !== 0;
       if (jump_tic >= 0 && tics === jump_tic) jump = true;
@@ -1420,7 +1452,7 @@ async function Agent_GotoNow(
         (flags & NAV_LINK_JUMP) !== 0 && cl.onground && flat < 64 &&
         held_buttons.has("jump") === false
       ) jump = true;
-      Agent_HoldButton("jump", jump);
+      Agent_HoldButton("jump", jump && shooting === false);
 
       Agent_Tic();
       tics++;
@@ -1439,6 +1471,11 @@ async function Agent_GotoNow(
       }
       if (cl.intermission !== 0) {
         why = "level done (intermission)";
+        break;
+      }
+      // Before the interrupts: what fired it counts even if it also hurt
+      if (using && Agent_UseFired()) {
+        why = "fired";
         break;
       }
       const hit = cl.faceanimtime !== face;
@@ -1481,7 +1518,15 @@ async function Agent_GotoNow(
         }
       }
 
-      if (Agent_GotoArrived()) {
+      if (using) {
+        if (shooting) continue; // standing still on purpose: not stuck
+        if (Agent_GotoArrived()) {
+          if (++touch_tics < USE_PUSH_TICS) continue;
+          why = "didn't fire" + Agent_UseWhyNot();
+          break;
+        }
+        if (planned_ok === false) continue;
+      } else if (Agent_GotoArrived()) {
         why = "arrived";
         break;
       }
@@ -1540,6 +1585,212 @@ async function Agent_GotoNow(
   }
 
   return finish(why, tics);
+}
+
+// USE
+//
+// Quake has no use key: a button or a door fires when the player touches it, or
+// is shot when it takes damage. This does that through Agent_Goto's walk and the
+// client's own attack button, with the server's edicts to tell which and when.
+
+const USE_PUSH_TICS = 72; // against it this long without firing: it won't
+const USE_REACH = 512; // how far Agent_Use looks for a target of its own
+const USE_FACING = 45; // degrees from the view that count as faced
+const USE_AXE_REACH = 64; // the axe's trace, from the eye
+// id's QuakeC renames a door to "door" as it spawns, secret doors included
+const USE_CLASSES = new Set([
+  "func_button",
+  "door",
+  "func_door",
+  "func_door_secret",
+]);
+
+let use_num = 0; // the edict Agent_Use is working on, 0 for a plain goto
+const use_origin = new Float32Array(3); // where it was
+let use_frame = 0;
+const use_eye = new Float32Array(3);
+const use_at = new Float32Array(3);
+const use_zero = new Float32Array(3);
+const use_trace = new trace_t();
+
+// A button or door's edict, or null
+function Agent_UseEdict(num: number): edict_t | null {
+  const ed = Agent_Edict(num);
+  return ed !== null && USE_CLASSES.has(PR_GetString(ed.v.classname)) ?
+    ed :
+    null;
+}
+
+function Agent_UseKind(ed: edict_t): string {
+  return PR_GetString(ed.v.classname) === "func_button" ? "button" : "door";
+}
+
+function Agent_UseMoving(ed: edict_t): boolean {
+  return ed.v.velocity[0] !== 0 || ed.v.velocity[1] !== 0 ||
+    ed.v.velocity[2] !== 0;
+}
+
+// A pressed button shows its other texture frame (button_wait)
+function Agent_UsePressed(ed: edict_t): boolean {
+  return PR_GetString(ed.v.classname) === "func_button" && ed.v.frame !== 0;
+}
+
+// It has started to move, or shows pressed, since Agent_Use began
+function Agent_UseFired(): boolean {
+  const ed = Agent_UseEdict(use_num);
+  if (ed === null) return true; // removed: what it did, it did
+  return Agent_UseMoving(ed) || ed.v.frame !== use_frame ||
+    ed.v.origin[0] !== use_origin[0] || ed.v.origin[1] !== use_origin[1] ||
+    ed.v.origin[2] !== use_origin[2];
+}
+
+function Agent_UseShootable(): boolean {
+  const ed = Agent_UseEdict(use_num);
+  return ed !== null && ed.v.takedamage !== 0;
+}
+
+// Whether a line from the eye to the middle of ed's box (use_at) hits ed first
+function Agent_UseInLine(ed: edict_t): boolean {
+  Agent_PlayerOrigin(use_eye);
+  use_eye[2] += 22; // DEFAULT_VIEWHEIGHT
+  for (let k = 0; k < 3; k++) {
+    use_at[k] = (ed.v.absmin[k] + ed.v.absmax[k]) / 2;
+  }
+  SV_MoveInto(
+    use_eye,
+    use_zero,
+    use_zero,
+    use_at,
+    MOVE_NORMAL,
+    Agent_Edict(1),
+    use_trace,
+  );
+  return use_trace.ent === ed;
+}
+
+// Points the view at the target if a shot from here would hit it
+function Agent_UseAim(): boolean {
+  const ed = Agent_UseEdict(use_num);
+  if (ed === null || Agent_UseInLine(ed) === false) return false;
+  if (
+    Agent_HoldsAxe() &&
+    Math.hypot(
+        use_trace.endpos[0] - use_eye[0],
+        use_trace.endpos[1] - use_eye[1],
+        use_trace.endpos[2] - use_eye[2],
+      ) > USE_AXE_REACH
+  ) return false;
+  aim_at.set(use_at);
+  Agent_AimView();
+  return true;
+}
+
+// The walk graph's record of the target, or null
+function Agent_UseRecord(num: number): NavEnt | null {
+  const g = Agent_Nav();
+  if (g === null) return null;
+  for (const rec of g.ents) {
+    if (rec.opens !== null && Agent_GraphEntEdict(rec) === num) return rec;
+  }
+  return null;
+}
+
+function Agent_UseWhyNot(): string {
+  const rec = Agent_UseRecord(use_num);
+  const how = rec !== null && rec.opens !== "touch" ? Agent_OpensText(rec) : "";
+  return how !== "" ? how : " (it may be open already)";
+}
+
+// The button or door to use when none is named: the nearest one faced and in
+// line of sight, else the nearest in reach
+function Agent_UsePick(): number {
+  const me = Agent_Edict(1)!; // a local game has its player
+  let near = 0, near_dist = USE_REACH;
+  let faced = 0, faced_dist = USE_REACH;
+  for (let i = 1; i < sv.num_edicts; i++) {
+    const ed = Agent_UseEdict(i);
+    if (ed === null || Agent_UseMoving(ed) || Agent_UsePressed(ed)) continue;
+    let d2 = 0;
+    for (let k = 0; k < 3; k++) {
+      const d = Math.max(
+        ed.v.absmin[k] - me.v.origin[k],
+        me.v.origin[k] - ed.v.absmax[k],
+        0,
+      );
+      d2 += d * d;
+    }
+    const dist = Math.sqrt(d2);
+    if (dist < near_dist) {
+      near = i;
+      near_dist = dist;
+    }
+    if (dist >= faced_dist || Agent_UseInLine(ed) === false) continue;
+    const yaw = Math.atan2(use_at[1] - use_eye[1], use_at[0] - use_eye[0]) *
+      180 / Math.PI;
+    const off = ((yaw - cl.viewangles[YAW]) % 360 + 540) % 360 - 180;
+    if (Math.abs(off) <= USE_FACING) {
+      faced = i;
+      faced_dist = dist;
+    }
+  }
+  return faced !== 0 ? faced : near;
+}
+
+/**
+ * Presses a button or opens a door (lockstep, with this game's own server).
+ * target is its #id; without one, the nearest button or door you face, else the
+ * nearest within USE_REACH. Walks to it as goto does and pushes against it, or,
+ * when it takes damage, shoots it from the first place that can. The first line
+ * says how it ended: fired (it started to move), already pressed, already
+ * moving, didn't fire (and what opens it), out of ammo, or one of goto's other
+ * endings. opts are goto's.
+ */
+export function Agent_Use(
+  target: number | null = null,
+  opts: AgentGotoOpts = {},
+): Promise<string> {
+  return Agent_Serial(() => Agent_UseNow(target, opts));
+}
+
+async function Agent_UseNow(target: number | null, opts: AgentGotoOpts) {
+  if (agent_mode !== "lockstep") {
+    throw new Error('use needs lockstep mode: attach("lockstep") first');
+  }
+  if (Agent_Loading()) await Agent_Settle();
+  if (Agent_Ready() === false) throw new Error("use: no game running");
+  if (sv.active !== true) {
+    throw new Error("use: needs this game's own server (goto, then step)");
+  }
+
+  const num = target ?? Agent_UsePick();
+  if (target === null && num === 0) {
+    throw new Error(
+      "use: no button or door within " + USE_REACH +
+        " units (give an #id from observe)",
+    );
+  }
+  const ed = Number.isInteger(num) && num > 0 ? Agent_UseEdict(num) : null;
+  if (ed === null) throw new Error("use: #" + num + " is not a button or door");
+
+  const done = (why: string) =>
+    "use #" + num + " " + Agent_UseKind(ed) + ": " + why + " (0 tics)\n" +
+    Agent_Observe(opts);
+  if (Agent_UsePressed(ed)) return done("already pressed");
+  if (Agent_UseMoving(ed)) return done("already moving");
+  // A door only a button or trigger opens: walking into it does nothing
+  const rec = Agent_UseRecord(num);
+  if (rec !== null && rec.opens === "trigger" && ed.v.takedamage === 0) {
+    return done("doesn't open by touch" + Agent_OpensText(rec));
+  }
+
+  use_num = num;
+  use_origin.set(ed.v.origin);
+  use_frame = ed.v.frame;
+  try {
+    return await Agent_GotoNow(num, opts);
+  } finally {
+    use_num = 0;
+  }
 }
 
 // NEW-ENEMY INTERRUPT
@@ -2020,23 +2271,37 @@ export function Agent_Key(name: string, count: number = 1): string {
 }
 
 /**
- * Moves the menu cursor to the row whose label contains `label` and presses
- * enter. Only menus with labels (main, single player, multiplayer).
+ * Moves the menu cursor to a row and presses enter: the row with that id
+ * (Agent_Menu), else that label, else the first whose label contains it. Only
+ * menus with rows (M_MenuRows).
  */
 export function Agent_MenuSelect(label: unknown): string {
-  const items = Agent_MenuItems();
-  if (items === null) {
+  const open = Agent_Menu();
+  if (open === null) {
     throw new Error("no labelled menu is open (" + Agent_UIText() + ")");
   }
+  // the next key would be bound, the arrows included
+  if (M_AgentState().grab) {
+    throw new Error("the menu is waiting for a key to bind (escape cancels)");
+  }
+  const rows = open.rows;
   const want = String(label).toLowerCase();
-  const target = items.findIndex((s) => s.toLowerCase().includes(want));
+  let target = rows.findIndex((r) => r.id.toLowerCase() === want);
   if (target < 0) {
-    throw new Error('no item "' + label + '" in ' + items.join(", "));
+    target = rows.findIndex((r) => r.label.toLowerCase() === want);
+  }
+  if (target < 0) {
+    target = rows.findIndex((r) => r.label.toLowerCase().includes(want));
+  }
+  if (target < 0) {
+    throw new Error(
+      'no item "' + label + '" in ' + rows.map((r) => r.label).join(", "),
+    );
   }
 
   for (
     let guard = 0;
-    guard < items.length && M_AgentState().cursor !== target;
+    guard < rows.length && M_AgentState().cursor !== target;
     guard++
   ) {
     Key_Event(K_DOWNARROW, true);
@@ -2050,27 +2315,29 @@ export function Agent_MenuSelect(label: unknown): string {
 
 // OBSERVATIONS
 
-function Agent_MenuItems(): string[] | null {
+/**
+ * The open menu as text: its name, the cursor and its rows (ids, labels, kinds
+ * and values: M_MenuRows). Null when no menu has the keyboard, or the open one
+ * has no rows.
+ */
+export function Agent_Menu(): AgentMenu | null {
   if (key_state.key_dest !== key_menu) return null;
+  const rows = M_MenuRows();
+  if (rows === null) return null;
   const ms = M_AgentState();
-  if (ms.state === m_main) {
-    const items = Cmd_Exists("menu_launcher") ?
-      [...MAIN_ITEMS, "Launcher"] :
-      MAIN_ITEMS;
-    return ms.in_game ? ["Continue", ...items] : items;
-  }
-  return Object.hasOwn(MENU_ITEMS, ms.state) ? MENU_ITEMS[ms.state] : null;
+  return { menu: MENU_NAMES[ms.state]!, cursor: ms.cursor, rows: rows };
 }
 
 // One line describing what has keyboard focus
 export function Agent_UIText() {
   if (key_state.key_dest === key_menu) {
     const ms = M_AgentState();
-    const items = Agent_MenuItems();
+    const open = Agent_Menu();
     let s = "ui=menu:" + (MENU_NAMES[ms.state] ?? ms.state);
-    if (items !== null) {
-      s += " items=[" + items.map((it, i) =>
-        (i === ms.cursor ? ">" : "") + it
+    if (open !== null) {
+      s += " items=[" + open.rows.map((r, i) =>
+        (i === ms.cursor ? ">" : "") + r.label +
+        (r.value !== null ? ": " + r.value : "")
       ).join("|") + "]";
     } else if (ms.cursor >= 0) s += " cursor=" + ms.cursor;
     return s + " (keys: up/down/enter/escape)";
@@ -3487,12 +3754,15 @@ Act:    await icaro.step({ buttons: 'forward,attack', yaw: 30, pitch: 0, impulse
         buttons: ${Object.keys(AGENT_BUTTONS).join(" ")}
         yaw: degrees, + turns left. pitch: + looks down. face: absolute yaw.
         impulse: 1-8 weapon select (1 axe, 2 shotgun, 3 super shotgun, 4 nailgun, ...).
-        Quake has no use key: walk into buttons and doors; shoot some buttons.
+        The use button is not Quake's way to press things (see icaro.use).
 Walk:   await icaro.goto(12) or icaro.goto([x, y, z], { max_tics: 2160 })  // lockstep only
         walks to entity #12 or a point on the level's walk graph; the first line says
         how it ended: arrived, blocked by #id (and what opens it), took damage, no path...
         goto and attack stop when a monster comes into sight: "new enemy #id kind ...";
         { stop_on_enemy: false } walks on (each monster stops one macro, once).
+Use:    await icaro.use(12) or icaro.use()  // lockstep, local game: press button or open
+        door #12 (or the one you face or can reach): walks into it, or shoots one that is
+        shot. The first line says: fired, already pressed, didn't fire (and what opens it)...
 Fight:  icaro.turn_to(12) or icaro.turn_to({ yaw: 90 })  // face #12 or a yaw, at once
         await icaro.attack(12, { max_tics: 720 })  // lockstep: aim and fire until it ends;
         the first line says how: killed, gone, out of sight, out of ammo, died...
@@ -3506,6 +3776,8 @@ Map:    icaro.observe({ map: 21 })  // also the opts of step, goto, turn_to and 
         blank: nothing to stand on, or not in view.  D door  L lift  B button
         E exit  T teleporter  M monster  P player  w weapon  k key  i item  x box  * shot
 Menus:  icaro.key('down'|'up'|'enter'|'escape'|'y'|...), icaro.menu('Single Player')
+        icaro.menu_rows()  // { menu, cursor, rows: [{ id, label, kind, value }] } or null;
+        icaro.menu('options.crosshair')  // menu() takes a row id or label text
 Console: await icaro.cmd('god')   // returns what it printed (lockstep, in game: runs one or two tics)
 Image:  use your browser's own screenshot tool (icaro.screenshot() returns a data URL)
 Pixels: icaro.screen_rgba(84, 0, true)  // { width, height, data }: RGBA bytes of the view at
