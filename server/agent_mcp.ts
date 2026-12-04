@@ -15,7 +15,7 @@
 // agent_mcp_parse_args). They are arguments of the process, not of the start
 // tool, because content mounts before Host_Init, which runs once. The SDK
 // and zod are npm packages mapped in deno.json and server/deno.json (keep
-// the two in step) and pinned in deno.lock and server/deno.lock.
+// the two in step) and pinned in the workspace deno.lock.
 //
 // Protocol: the official MCP TypeScript SDK (@modelcontextprotocol/server)
 // over stdio. serveStdio serves both protocol eras from one factory: clients

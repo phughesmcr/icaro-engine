@@ -21,7 +21,8 @@ npm ci
 deno task worktree-setup   # once in each new git worktree
 deno task fetch-data       # LibreQuake, for the tests and servers
 deno task serve            # http://127.0.0.1:8137/
-deno task ci               # fmt check, tests, lint, type check
+deno task ci               # fmt check, tests, lint, type check, in parallel
+deno task test-changed     # tests affected since origin/dev
 ```
 
 Game data lives outside the repository, in `$ICARO_DATA` or else `~/.quake/`,

@@ -1,7 +1,8 @@
 {
-  "nodeModulesDir": "none",
   "compilerOptions": {
-    "lib": ["deno.window"],
+    "lib": [
+      "deno.window"
+    ],
     "strict": true
   },
   "imports": {
@@ -15,6 +16,5 @@
     "@zip.js/zip.js": "https://cdn.jsdelivr.net/npm/@zip.js/zip.js@2.25.0/dist/zip-core-external.min.js",
     "libopenmpt": "../web/static/vendor/chiptune3-0.8.10/libopenmpt.worklet.js",
     "nipplejs": "../web/static/vendor/nipplejs-1.0.4/index.mjs"
-  },
-  "lock": "deno.lock"
+  }
 }

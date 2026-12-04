@@ -26,11 +26,13 @@ FROM denoland/deno:debian-2.9.8@sha256:a0d88a7fcbd44f062cba2748e19df67d30290ad12
 # comes from the import map (pinned in deno.lock).
 WORKDIR /fetch
 ENV ICARO_DATA=/fetch/data
-COPY deno.json deno.lock ./
+# package.json is copied so the frozen lock matches: it records the root
+# package's npm dependencies. Without it, Deno tries to drop them from the lock.
+COPY deno.json deno.lock package.json ./
 COPY src/ src/
-COPY server/data_dir.ts server/
+COPY server/deno.json server/data_dir.ts server/
 COPY tools/fetch_data.js tools/
-RUN deno task fetch-data
+RUN deno task --frozen-lockfile fetch-data
 
 FROM denoland/deno:debian-2.9.8@sha256:a0d88a7fcbd44f062cba2748e19df67d30290ad12aa203c7c1e0b12462c483f0
 
@@ -39,8 +41,10 @@ WORKDIR /app
 # The game data folder: only LibreQuake's files below are in it.
 ENV ICARO_DATA=/app/data
 
-# The allowlist. server/game_server.ts has no three imports.
-COPY deno.json ./
+# The allowlist. server/game_server.ts has no three imports. The lock and
+# package.json are what --frozen-lockfile checks; nothing from package.json
+# is installed.
+COPY deno.json deno.lock package.json ./
 COPY server/ server/
 COPY src/ src/
 # LibreQuake's id1: both paks (pak1.pak holds gfx/pop.lmp, without which the
@@ -56,9 +60,10 @@ COPY --from=data /fetch/data/librequake/id1/docs/copying /fetch/data/librequake/
 COPY --from=data /fetch/data/librequake/id1/docs/misc-docs/copying data/librequake/id1/docs/misc-docs/
 
 # The base image's unprivileged user (DENO_DIR=/deno-dir/ is theirs). The
-# cache step compiles the server's TypeScript now rather than at room start.
+# cache step compiles the server's TypeScript now rather than at room start,
+# and --frozen-lockfile refuses a resolution that drifts from deno.lock.
 USER deno
-RUN deno cache server/game_server.ts
+RUN deno cache --frozen-lockfile server/game_server.ts
 
 # WebTransport (UDP) defaults to 4433; CMD puts -wsport (TCP, off by
 # default) on the same port.
@@ -74,7 +79,7 @@ EXPOSE 4433/udp 4433/tcp
 # Run-time arguments are appended, so a later -pak overrides this one. They
 # replace CMD, the default room: start, WebSocket on 0.0.0.0:4433 (the only
 # way in from outside the container while -wshost defaults to loopback).
-ENTRYPOINT ["/tini", "--", "deno", "run", "--no-prompt", "--unstable-net", \
+ENTRYPOINT ["/tini", "--", "deno", "run", "--no-prompt", "--frozen-lockfile", "--unstable-net", \
 	"--allow-net=0.0.0.0,[::],127.0.0.1", \
 	"--allow-read=/app/data,/certs", "--allow-env=ICARO_DATA", \
 	"server/game_server.ts", "-pak", "/app/data/librequake/id1/pak0.pak"]
