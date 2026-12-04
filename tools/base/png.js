@@ -2,7 +2,10 @@
 // looking at the base's art (not part of a pak), takes its zlib stream from
 // CompressionStream("deflate"), which Deno, Node and browsers have.
 // Png_EncodeStored, for the engine pak's pictures, writes it itself, stored,
-// so the bytes are the same on every platform.
+// so the bytes are the same on every platform; Png_EncodeIndexed, for the
+// launcher's art, compresses with deflate.js, which is too.
+
+import { Deflate_Zlib } from "./deflate.js";
 
 const CRC_TABLE = new Uint32Array(256);
 for (let n = 0; n < 256; n++) {
@@ -74,8 +77,11 @@ function scanlines(height, rowBytes, pixels) {
   return raw;
 }
 
-/** An 8-bit PNG of colour type, its image data the zlib stream idat */
-function png(width, height, colourType, idat) {
+/**
+ * An 8-bit PNG of colour type, its image data the zlib stream idat; plte is
+ * colour type 3's palette.
+ */
+function png(width, height, colourType, idat, plte = null) {
   const ihdr = new Uint8Array(13);
   const view = new DataView(ihdr.buffer);
   view.setUint32(0, width);
@@ -85,6 +91,7 @@ function png(width, height, colourType, idat) {
   const parts = [
     new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]),
     chunk("IHDR", ihdr),
+    ...(plte === null ? [] : [chunk("PLTE", plte)]),
     chunk("IDAT", idat),
     chunk("IEND", new Uint8Array(0)),
   ];
@@ -103,6 +110,15 @@ function png(width, height, colourType, idat) {
  */
 export function Png_EncodeStored(width, height, rgba) {
   return png(width, height, 6, store(scanlines(height, width * 4, rgba)));
+}
+
+/**
+ * Encodes width x height palette indices (a byte each) as a compressed PNG,
+ * deterministically. palette is 3 bytes of RGB for each index used.
+ */
+export function Png_EncodeIndexed(width, height, indices, palette) {
+  const idat = Deflate_Zlib(scanlines(height, width, indices));
+  return png(width, height, 3, idat, palette);
 }
 
 /** Encodes width x height 8-bit RGB pixels (3 bytes each) as a PNG */

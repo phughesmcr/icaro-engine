@@ -103,6 +103,9 @@ const SHELL = [
   "static/icon-192.png",
   "static/icon-maskable-512.png",
   "static/apple-touch-icon.png",
+  // the launcher's backdrops (tools/base/launcher_art.js)
+  "static/backdrop-wide.png",
+  "static/backdrop-tall.png",
 ];
 
 // The formats the game plays: the extensions of cd_audio.ts MUSIC_HANDLERS,

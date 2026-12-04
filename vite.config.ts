@@ -14,6 +14,11 @@ import { DataDir_Candidates } from "./server/data_files.js";
 import { BASE_PAK_PATH } from "./tools/base/build.js";
 import { Base_DevPak } from "./tools/base/dev_pak.js";
 import { ENGINE_PAK_PATH, EnginePak_Build } from "./tools/base/engine_pak.js";
+import {
+  LauncherArt_Build,
+  LauncherArt_Paths,
+} from "./tools/base/launcher_art.js";
+import { Base_ReadSources } from "./tools/base/sources.js";
 
 const rootDir = fileURLToPath(new URL("./", import.meta.url));
 const distAssetsDir = resolve(rootDir, "cloudflare/client/dist/assets");
@@ -248,6 +253,54 @@ function icaroBasePakPlugin(): Plugin {
 }
 
 /**
+ * Serves the launcher's art (tools/base/launcher_art.js: backdrops, icons and
+ * launch images) in the dev and preview servers, each file drawn from base/
+ * when first asked for. client-build writes the same files into dist/.
+ */
+function icaroArtPlugin(): Plugin {
+  const paths = new Set(LauncherArt_Paths().map((path) => "/" + path));
+  const built = new Map<string, Uint8Array>();
+  const handler = (
+    req: IncomingMessage,
+    res: ServerResponse,
+    next: () => void,
+  ) => {
+    if (req.method !== "GET" && req.method !== "HEAD") return next();
+    const url = (req.url ?? "").split("?")[0];
+    if (paths.has(url) === false) return next();
+    try {
+      let bytes = built.get(url);
+      if (bytes === undefined) {
+        const sources = Base_ReadSources(fromRoot("./base"));
+        bytes = LauncherArt_Build(url.slice(1), sources) as Uint8Array;
+        built.set(url, bytes);
+      }
+      const found = bytes;
+      sendRanged(
+        req,
+        res,
+        found.byteLength,
+        "image/png",
+        (start, end) => res.end(found.subarray(start, end + 1)),
+      );
+    } catch (e) {
+      console.error("icaro-art: " + (e as Error).message);
+      res.statusCode = 500;
+      res.end();
+    }
+  };
+  return {
+    name: "icaro-art",
+    configureServer(server) {
+      server.middlewares.use(handler);
+    },
+    configurePreviewServer(server) {
+      server.middlewares.use(handler);
+    },
+  };
+}
+
+/**
  * Serves the browser's /static/<game>/... URLs from the game data folder
  * outside the repository (server/data_dir.js: $ICARO_DATA, else ~/.quake) in
  * the dev and preview servers, so the page, src/core/pak.ts and sw.js keep
@@ -255,8 +308,8 @@ function icaroBasePakPlugin(): Plugin {
  * <data>/id1/, game directories and ?base= folders to <data>/<name>/). Only
  * game file extensions (and .zip) are served, GET and HEAD only, with HTTP
  * Range as the engine's pak reads need. What the data folder lacks falls
- * through to Vite, which serves the repository's own static/ files (icons,
- * splash, vendor).
+ * through to Vite, which serves the repository's own static/ files (the SVG
+ * icon, screenshots, vendor).
  */
 function icaroGameDataPlugin(): Plugin {
   let data: string | null = null;
@@ -391,6 +444,8 @@ export default defineConfig({
     icaroAudioWorkletPlugin(),
     // before the data folder, whose pak may be an older build
     icaroBasePakPlugin(),
+    // before the data folder, which a loose file of the same name is in
+    icaroArtPlugin(),
     icaroGameDataPlugin(),
   ],
   resolve: {

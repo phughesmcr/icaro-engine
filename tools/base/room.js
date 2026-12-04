@@ -231,17 +231,27 @@ class Geometry {
 }
 
 /**
- * The lightmap of one face: (extent_s / 16 + 1) x (extent_t / 16 + 1) bytes
- * (CalcSurfaceExtents), one per 16 units, from a light above the room's
+ * The light at a point of the room, 0 to 255, from a light above the room's
  * middle that falls off with the square of the distance:
  * lowest + (highest - lowest) * K / (K + d^2).
  */
-function lightmap(desc, face, info, size) {
+export function Room_Light(desc, x, y, z) {
   const [lowest, highest] = desc.light;
+  const size = desc.size;
   const lx = size[0] / 2;
   const ly = size[1] / 2;
   const lz = size[2] * 3 / 4;
   const k = (size[0] * size[0] + size[1] * size[1] + size[2] * size[2]) / 4;
+  const d2 = (x - lx) * (x - lx) + (y - ly) * (y - ly) + (z - lz) * (z - lz);
+  const v = Math.floor(lowest + (highest - lowest) * k / (k + d2));
+  return Math.max(0, Math.min(255, v));
+}
+
+/**
+ * The lightmap of one face: (extent_s / 16 + 1) x (extent_t / 16 + 1) bytes
+ * (CalcSurfaceExtents), one per 16 units.
+ */
+function lightmap(desc, face, info) {
   const out = new Uint8Array(face.samples[0] * face.samples[1]);
   for (let j = 0; j < face.samples[1]; j++) {
     for (let i = 0; i < face.samples[0]; i++) {
@@ -249,10 +259,7 @@ function lightmap(desc, face, info, size) {
       p[face.axis] = face.dist;
       p[info.s[0]] = info.s[1] * (face.texturemins[0] + i * 16);
       p[info.t[0]] = info.t[1] * (face.texturemins[1] + j * 16);
-      const d2 = (p[0] - lx) * (p[0] - lx) + (p[1] - ly) * (p[1] - ly) +
-        (p[2] - lz) * (p[2] - lz);
-      const v = Math.floor(lowest + (highest - lowest) * k / (k + d2));
-      out[j * face.samples[0] + i] = Math.max(0, Math.min(255, v));
+      out[j * face.samples[0] + i] = Room_Light(desc, p[0], p[1], p[2]);
     }
   }
   return out;
@@ -356,7 +363,7 @@ export function Room_Build(desc) {
   const maps = [];
   let lightBytes = 0;
   for (const f of faces) {
-    const m = lightmap(desc, f, TEXINFOS[f.texinfo], size);
+    const m = lightmap(desc, f, TEXINFOS[f.texinfo]);
     f.lightofs = lightBytes;
     lightBytes += m.length;
     maps.push(m);
