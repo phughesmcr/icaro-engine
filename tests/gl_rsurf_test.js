@@ -364,7 +364,6 @@ function makeBlockSizedSurface() {
     polys: null,
     extents: new Int16Array([2000, 2000]),
     styles: new Uint8Array([255, 255, 255, 255]),
-    cached_light: new Int32Array(4),
     cached_dlight: false,
     dlightframe: -1,
     dlightbits: new Uint32Array(2),
