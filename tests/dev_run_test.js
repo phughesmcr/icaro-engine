@@ -300,8 +300,9 @@ Deno.test("dev guard: a write needs a local game with no guest", async () => {
 });
 
 Deno.test("dev session: a request that hangs ends the session", async () => {
-  // Short, but well above the hub map load (about 0.3 s), even under --parallel.
-  const s = await dev_open({ base: "icaro", timeout: 3_000 });
+  // Short, but well above the hub map load (under 1 s), even under --parallel
+  // on a CI runner.
+  const s = await dev_open({ base: "icaro", timeout: 5_000 });
   try {
     await s.map(GD_BASE_MAPS.hub);
     await assertRejects(

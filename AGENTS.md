@@ -12,7 +12,7 @@ QuakeWorld-style client prediction.
 ## Commands
 
 - `deno task ci`: fmt check, test, lint, check. Must pass before work is done.
-- `deno task test`: full suite, files in parallel (~20 s on 8 cores). One file:
+- `deno task test`: full suite, files in parallel (~20 s on 12 cores). One file:
   `deno test --allow-read --allow-write --allow-env=ICARO_DATA,HOME,USERPROFILE tests/<name>_test.js`
   (`--filter` narrows; `dev_run_test.js` and `dev_edicts_test.js` also need
   `--allow-run=deno`).
