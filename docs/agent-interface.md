@@ -30,7 +30,10 @@ usage). How it differs from the design below:
   72 tics with rendering took about 90 ms (13x real time).
 - With a local server, the entity list adds monster health, door, button and
   lift kinds, and the level's exits and teleporters. Secret triggers are left
-  out as spoilers.
+  out as spoilers. The entity list, `map` and RL observations see doors, lifts
+  and trains under the classnames id-style QuakeC gives them as they spawn
+  (`door`, `plat`, `train`); a renamed secret door is a `secret_door` (**Done
+  (#557)**).
 - The `map` tier: `observe({ map: 21 })` (also an option of `step`, `goto`,
   `turn_to` and `attack`, and of those MCP tools and `observe`) adds an ASCII
   grid of 32-unit cells, 5 to 41 across, turned freely with the view so the
@@ -46,7 +49,8 @@ usage). How it differs from the design below:
   (`D`, `L`, `B`; a secret door stays `#`) and exits and teleporters are drawn;
   without it every brush entity is `#`. A 41x41 map takes about 0.4 ms headless;
   the text form cuts blank rows and columns. `tests/agent_map_test.js` covers it
-  on LibreQuake's lq_e1m1 and lq_e1m2.
+  on LibreQuake's lq_e1m1 and lq_e1m2, and doors and lifts on lq_e3m1 and
+  lq_e4m1.
 - The `screen` tier, in the browser only (#246): `icaro.screenshot( width )` (a
   JPEG data URL) and
   `icaro.screen_rgba( width = 84, height = 0,
@@ -58,16 +62,16 @@ usage). How it differs from the design below:
   16–1920). The headless server has no renderer, so the MCP `screenshot` tool
   always returns an error that names these two calls. The PR measured a 4-tic
   step plus `screen_rgba(84)` at about 6.8 ms.
-- Not built yet: the `rl` tier's pixel buffers (depth and per-pixel label render
-  targets; `rl` below is numeric), the `use` macro, the render-skip flag, labels
-  for the options menu, `/agent.md` or `llms.txt` and its `<meta>` link (only
-  the hidden line in `index.html` exists), and the adapters other than
-  `window.icaro`, the stdio MCP server, the Gymnasium env and WebMCP (below):
-  the accessibility mirror and the MCP server's HTTP transport. These have homes
-  in `architecture-plan.md`'s Phase 8 and in a later multiplayer phase (#509):
-  the `use` macro, options menu labels and `llms.txt` (8.12), the `rl` pixel
-  buffers and render-skip flag (8.13), the accessibility mirror (8.14), and the
-  MCP server's HTTP transport (multiplayer).
+- Built in Phase 8: the `use` macro, labels for the menus under Options
+  (`icaro.menu_rows()`) and `static/llms.txt` with its link (**Done (#556)**;
+  `use` is not an MCP tool yet); the `rl` tier's depth and entity-label buffers
+  (`icaro.view_buffers`, browser only) and the render-skip option (`step` and
+  `rl_step` with `{ render: false }`) (**Done (#558)**: on both renderers labels
+  match `observe`'s ids, a skipped step draws nothing, and an unused build's
+  frame times and pixels are unchanged); and the accessibility mirror
+  (`src/platform/browser/a11y_mirror.ts`, **Done (#559)**).
+- Not built yet: of the adapters, only the MCP server's HTTP transport, which
+  has its home in Phase 9 (multiplayer, `architecture-plan.md`).
 
 Parts of phases 2 and 3 are built too (status checked against the code at `dev`
 `694b2cc`; measurements are the PRs', not rerun):
