@@ -22,6 +22,7 @@ const { svc_disconnect, clc_disconnect, clc_nop } = await import(
   "../src/games/quake/protocol.ts"
 );
 const keys = await import("../src/core/keys.ts");
+const { net_port } = await import("../src/platform/net_framing.ts");
 const {
   createFakeWebTransportPair,
   writtenBytes,
@@ -257,13 +258,26 @@ Deno.test("the connect deadline closes a transport that never becomes ready", as
     };
 
     const free = freeSocketCount();
-    const { result, output } = await captureOutput(() =>
-      client.WT_Connect("localhost:4433")
-    );
+    const reasons = [];
+    const connectionError = net_port.connectionError;
+    net_port.connectionError = (reason) => reasons.push(reason);
+    let result, output;
+    try {
+      ({ result, output } = await captureOutput(() =>
+        client.WT_Connect("localhost:4433")
+      ));
+    } finally {
+      net_port.connectionError = connectionError;
+    }
     assertEqual(result, null, "connect result");
     assert(output.includes("timed out"), "timeout reported: " + output);
     assertEqual(freeSocketCount(), free, "no socket allocated");
     assert(pair.session.isClosed, "transport closed by the deadline");
+    assertEqual(
+      reasons.join(),
+      "Connection timed out - server may be offline",
+      "menu message",
+    );
   } finally {
     client.WT_SetTimeouts({ connectMs: 2000 });
     await teardown();
