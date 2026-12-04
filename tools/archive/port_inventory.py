@@ -2,7 +2,7 @@
 """Inventory C functions, cvars and console commands against the JS port.
 
 Usage:
-  python3 tools/port_inventory.py <WinQuake dir> <repo root> [--platform] > out.tsv
+  python3 tools/archive/port_inventory.py <WinQuake dir> <repo root> [--platform] > out.tsv
 
 <WinQuake dir> is the WinQuake/ folder of id-Software/Quake. Without
 --platform it scans CORE_FILES: the GLQuake build's object list
