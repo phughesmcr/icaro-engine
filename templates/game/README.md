@@ -83,7 +83,9 @@ cp games/mygame/maps/start.bsp games/mygame/build/maps/
 
 Copy a `start.lit` too if `light` writes one (coloured lights do). To add
 textures of your own, list your WAD after Icaro's in the `wad` key
-(`icaro.wad;mygame.wad`), one whose licence lets you ship it (LibreQuake's are
+(`icaro.wad;mygame.wad`) and give its folder to `qbsp` with a second `-wadpath`
+(`qbsp` warns that `mygame.wad` isn't in the first folder, then finds it in
+the second). Use one whose licence lets you ship it (LibreQuake's are
 BSD-licensed), never id's.
 
 ## Pack it and play it

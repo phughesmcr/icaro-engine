@@ -96,7 +96,7 @@ and the commands that build, pack and open it.
   ([docs/base-content.md](docs/base-content.md)). Set the worldspawn's `wad`
   key to `icaro.wad` and run `qbsp -wadpath <data>/icaro <map>`; `qbsp` copies
   the textures it uses into the `.bsp`. List a WAD of your own after it,
-  separated by `;`; never id's.
+  separated by `;`, with its folder in a second `-wadpath`; never id's.
 - **Game logic**: QuakeC compiled with
   [FTEQCC](https://www.fteqcc.org/) into `progs.dat`. `base/qc/` is a small,
   readable starting point (a player who can walk, jump and change map; see its
