@@ -314,14 +314,19 @@ export function Cvar_SetTransient(var_name: string, value: string): void {
 }
 
 export function Cvar_SetValue(var_name: string, value: number): void {
-  // Match original Quake behavior (va("%f", value)) and avoid scientific
-  // notation strings that Q_atof cannot parse correctly.
-  if (Number.isFinite(value) === true) {
-    Cvar_Set(var_name, value.toFixed(6));
-    return;
+  // As QuakeSpasm and Ironwail Cvar_SetValue, not id's va("%f"): an integer
+  // has no decimals and a fraction no trailing zeros, so that a QuakeC that
+  // prints the string (AD's scores: autocvar_skill) fits it. C's value is a
+  // float, and (int) holds it only below 2^31.
+  const f = Math.fround(value);
+  if (f === Math.trunc(f) && Math.abs(f) < 0x80000000) {
+    Cvar_Set(var_name, String(Math.trunc(f)));
+  } else if (Number.isFinite(value) === true) {
+    // never scientific notation, which Q_atof cannot parse
+    Cvar_Set(var_name, value.toFixed(6).replace(/(\.\d+?)0+$/, "$1"));
+  } else {
+    Cvar_Set(var_name, String(value));
   }
-
-  Cvar_Set(var_name, String(value));
 }
 
 /** Adds a freestanding variable to the variable list. */

@@ -38,6 +38,7 @@ import {
   Cvar_RegisterVariable,
   Cvar_RestoreServerChanges,
   Cvar_Set,
+  Cvar_SetValue,
   cvar_t,
 } from "../src/core/cvar.ts";
 import { cmd_state } from "../src/core/cmd_state.ts";
@@ -319,4 +320,23 @@ Deno.test("autocvar_ globals follow their cvars in both VMs", () => {
     Cvar_RestoreServerChanges();
     assertEqual(float("read"), 7, "restored");
   });
+});
+
+Deno.test("Cvar_SetValue writes numbers as Ironwail does", () => {
+  const name = "test_setvalue";
+  Cvar_RegisterVariable(new cvar_t(name, "0"));
+  const variable = Cvar_FindVar(name);
+  for (
+    const [value, string] of [
+      [1, "1"],
+      [-3, "-3"],
+      [0.5, "0.5"],
+      [1.25, "1.25"],
+      [1 + 1e-12, "1"], // a float's 1
+      [1.0000001, "1.0"],
+    ]
+  ) {
+    Cvar_SetValue(name, value);
+    assertEqual(variable.string, string, `${value}`);
+  }
 });
