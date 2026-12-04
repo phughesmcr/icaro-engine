@@ -1,5 +1,5 @@
 // gl_rlight.ts: lightmaps, light styles and dynamic lights.
-import { assertEqual } from "./assert.js";
+import { assertEqual, assertNear } from "./assert.js";
 import { r_state } from "../src/render/r_state.ts";
 
 // Load the renderer's module cycle in its safe order.
@@ -20,14 +20,6 @@ const { Cvar_RegisterVariable, Cvar_WriteVariables } = await import(
   "../src/core/cvar.ts"
 );
 const { Cmd_ExecuteString, src_command } = await import("../src/core/cmd.ts");
-
-function assertNear(actual, expected, message, epsilon = 1e-6) {
-  if (
-    Number.isFinite(actual) === false || Math.abs(actual - expected) > epsilon
-  ) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 // A 256x256 surface on the node plane x = planeDist, centred on the x axis, with
 // s along y and t along z: the fields R_MarkLights reads.
@@ -77,10 +69,10 @@ Deno.test("dynamic lights add their proximity blend to the displayed overlay", (
 
     gl_rlight.R_RenderDlights(cl_frame, scene);
 
-    assertNear(cl_frame.v_blend[0], 1, "inside-light red blend");
-    assertNear(cl_frame.v_blend[1], 0.5, "inside-light green blend");
-    assertNear(cl_frame.v_blend[2], 0, "inside-light blue blend");
-    assertNear(cl_frame.v_blend[3], 0.03, "inside-light alpha blend");
+    assertNear(cl_frame.v_blend[0], 1, 1e-6, "inside-light red blend");
+    assertNear(cl_frame.v_blend[1], 0.5, 1e-6, "inside-light green blend");
+    assertNear(cl_frame.v_blend[2], 0, 1e-6, "inside-light blue blend");
+    assertNear(cl_frame.v_blend[3], 0.03, 1e-6, "inside-light alpha blend");
     assertEqual(scene.children.length, 1, "pooled light attached once");
     const pointLight = scene.children[0];
 
@@ -92,7 +84,7 @@ Deno.test("dynamic lights add their proximity blend to the displayed overlay", (
     cl_frame.v_blend.fill(0);
     light.origin.set([35, 0, 0]);
     gl_rlight.R_RenderDlights(cl_frame, scene);
-    assertNear(cl_frame.v_blend[3], 0, "radius boundary has no blend");
+    assertNear(cl_frame.v_blend[3], 0, 1e-6, "radius boundary has no blend");
 
     light.die = 9;
     gl_rlight.R_RenderDlights(cl_frame, scene);

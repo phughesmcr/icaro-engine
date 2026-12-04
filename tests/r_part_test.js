@@ -1,5 +1,5 @@
 // r_part.ts: particles and their limit.
-import { assertEqual } from "./assert.js";
+import { assertEqual, assertNear } from "./assert.js";
 import { r_state } from "../src/render/r_state.ts";
 import { com_args_state } from "../src/core/com_args_state.ts";
 
@@ -23,14 +23,6 @@ const { TR_BindClient } = await import("./render_bind.js");
 TR_BindClient();
 const common = await import("../src/core/common.ts");
 const r_part = await import("../src/render/r_part.ts");
-
-function assertNear(actual, expected, message, epsilon = 1e-6) {
-  if (
-    Number.isFinite(actual) === false || Math.abs(actual - expected) > epsilon
-  ) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 Deno.test("particle physics stays frozen at zero client-time delta", () => {
   const oldTime = cl.time;
@@ -114,19 +106,30 @@ Deno.test("particles read live gravity from the registered cvar", () => {
     const positions = scene.children[0].userData.positionAttribute.array;
     const startZ = positions[2];
     R_DrawParticles();
-    assertNear(positions[2], startZ, "zero-gravity particle height");
+    assertNear(positions[2], startZ, 1e-6, "zero-gravity particle height");
 
     Cvar_Set("sv_gravity", "200");
-    R_DrawParticles();
-    assertNear(positions[2], startZ, "gravity applies after current draw");
     R_DrawParticles();
     assertNear(
       positions[2],
       startZ,
+      1e-6,
+      "gravity applies after current draw",
+    );
+    R_DrawParticles();
+    assertNear(
+      positions[2],
+      startZ,
+      1e-6,
       "gravity movement renders on the next draw",
     );
     R_DrawParticles();
-    assertNear(positions[2], startZ - 0.1, "live gravity particle height");
+    assertNear(
+      positions[2],
+      startZ - 0.1,
+      1e-6,
+      "live gravity particle height",
+    );
   } finally {
     R_ClearParticles();
     R_DrawParticles();

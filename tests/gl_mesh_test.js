@@ -1,6 +1,6 @@
 // gl_mesh.ts: alias model colour, light, index and material helpers, and
 // the gun's FOV scale.
-import { assertEqual } from "./assert.js";
+import { assertEqual, assertNear } from "./assert.js";
 
 // Load the renderer's module cycle in its safe order.
 await import("../src/render/gl_rsurf.ts");
@@ -18,16 +18,6 @@ const { r_waterwarp } = await import("../src/render/glquake.ts");
 const { Cvar_FindVar } = await import("../src/core/cvar.ts");
 const gl_model = await import("../src/core/gl_model.ts");
 const { COM_AddPack } = await import("../src/core/pak.ts");
-
-// R_DrawAliasModel computes directional alias lighting on the GPU via TSL
-// AliasMaterial uniforms (zero per-entity CPU vertex color buffer or
-// DynamicDrawUsage uploads), binding pose1 and normal1 attributes directly
-// from shared pose templates.
-function assertClose(actual, expected, message, eps = 1e-6) {
-  if (Math.abs(actual - expected) > eps) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 function floatBits(f) {
   const v = new DataView(new ArrayBuffer(4));
@@ -94,21 +84,21 @@ Deno.test("R_DrawAliasModel drives GPU alias lighting uniforms with zero CPU col
       "TSL AliasMaterial",
     );
     assertEqual(mat.hasLighting, true, "lighting enabled");
-    assertClose(mat.shadeColor.x, 0.5, "mono shade r");
-    assertClose(mat.shadeColor.y, 0.5, "mono shade g");
-    assertClose(mat.shadeColor.z, 0.5, "mono shade b");
+    assertNear(mat.shadeColor.x, 0.5, 1e-6, "mono shade r");
+    assertNear(mat.shadeColor.y, 0.5, 1e-6, "mono shade g");
+    assertNear(mat.shadeColor.z, 0.5, 1e-6, "mono shade b");
     assertEqual(mat.overbrightModels, 1, "overbright off");
 
     // .lit tinted shade updates RGB uniforms in O(1)
     shade.set([0.8, 0.4, 0.2]);
     const sv = new Float32Array([0, 1, 0]);
     gl_mesh.R_DrawAliasModel(entity, paliashdr, dots, shade, sv);
-    assertClose(mat.shadeColor.x, 0.8, "tint r");
-    assertClose(mat.shadeColor.y, 0.4, "tint g");
-    assertClose(mat.shadeColor.z, 0.2, "tint b");
-    assertClose(mat.shadeVector.x, 0, "shadeVector x");
-    assertClose(mat.shadeVector.y, 1, "shadeVector y");
-    assertClose(mat.shadeVector.z, 0, "shadeVector z");
+    assertNear(mat.shadeColor.x, 0.8, 1e-6, "tint r");
+    assertNear(mat.shadeColor.y, 0.4, 1e-6, "tint g");
+    assertNear(mat.shadeColor.z, 0.2, 1e-6, "tint b");
+    assertNear(mat.shadeVector.x, 0, 1e-6, "shadeVector x");
+    assertNear(mat.shadeVector.y, 1, 1e-6, "shadeVector y");
+    assertNear(mat.shadeVector.z, 0, 1e-6, "shadeVector z");
 
     // gl_overbright_models toggles uOverbrightModels between 1 and 2
     glquake.gl_overbright_models.value = 1;
@@ -172,25 +162,15 @@ Deno.test("GL_DrawAliasFrame shares one index attribute across poses", () => {
   }
 });
 
-// R_DrawAliasModel lights vertices with glColor3f, which GL clamps to [0, 1]
-// and multiplies into the skin on the gamma-encoded values (GL_MODULATE).
-// GL_AliasLight gives that display-space level; AliasMaterial's shader does
-// the multiply on encoded values.
-function assertCloseGlAliasLight(actual, expected, message, epsilon = 1e-9) {
-  if (Math.abs(actual - expected) > epsilon) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
-
 Deno.test("GL_AliasLight clamps like glColor3f and stays in display space", () => {
-  assertCloseGlAliasLight(GL_AliasLight(0), 0, "black");
-  assertCloseGlAliasLight(GL_AliasLight(-0.5), 0, "negative clamps");
-  assertCloseGlAliasLight(GL_AliasLight(NaN), 0, "NaN clamps");
-  assertCloseGlAliasLight(GL_AliasLight(1), 1, "full");
-  assertCloseGlAliasLight(GL_AliasLight(1.8), 1, "overbright clamps");
+  assertNear(GL_AliasLight(0), 0, 1e-9, "black");
+  assertNear(GL_AliasLight(-0.5), 0, 1e-9, "negative clamps");
+  assertNear(GL_AliasLight(NaN), 0, 1e-9, "NaN clamps");
+  assertNear(GL_AliasLight(1), 1, 1e-9, "full");
+  assertNear(GL_AliasLight(1.8), 1, 1e-9, "overbright clamps");
   // no sRGB decode: the level is what glColor3f was given
-  assertCloseGlAliasLight(GL_AliasLight(128 / 255), 128 / 255, "mid");
-  assertCloseGlAliasLight(GL_AliasLight(5 / 255), 5 / 255, "dim");
+  assertNear(GL_AliasLight(128 / 255), 128 / 255, 1e-9, "mid");
+  assertNear(GL_AliasLight(5 / 255), 5 / 255, 1e-9, "dim");
 });
 
 // R_GetAliasMaterial caches by skin texture: a single-frame skin, whose four
@@ -250,15 +230,6 @@ Deno.test("an animated alias skin cycles its materials and keeps lit and unlit a
   }
 });
 
-// cl_gun_fovscale (Ironwail r_alias.c R_DrawAliasModel_Real): above a 90
-// degree fov the view model's y and z are scaled by
-// 1 + ( tan( fov / 2 ) - 1 ) * cl_gun_fovscale.
-function assertCloseGunFovscale(actual, expected, message, epsilon = 1e-6) {
-  if (Math.abs(actual - expected) > epsilon) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
-
 // gl_screen.ts SCR_CalcRefdef: fov_y = CalcFov( fov, 4, 3 ).
 function fovYFor(fov) {
   return Math.atan(3 / (4 / Math.tan(fov / 360 * Math.PI))) * 360 / Math.PI;
@@ -278,32 +249,30 @@ Deno.test("R_GunFovScale follows Ironwail for fov above 90 only", () => {
 
     r_refdef.fov_y = fovYFor(120);
     cl_gun_fovscale.value = 0;
-    assertCloseGunFovscale(
-      R_GunFovScale(),
-      1,
-      "cvar 0 leaves the gun unscaled",
-    );
+    assertNear(R_GunFovScale(), 1, 1e-6, "cvar 0 leaves the gun unscaled");
 
     cl_gun_fovscale.value = 1;
-    assertCloseGunFovscale(
+    assertNear(
       R_GunFovScale(),
       Math.tan(Math.PI / 3),
+      1e-6,
       "fov 120, full correction",
     );
 
     cl_gun_fovscale.value = 0.5;
-    assertCloseGunFovscale(
+    assertNear(
       R_GunFovScale(),
       1 + (Math.tan(Math.PI / 3) - 1) * 0.5,
+      1e-6,
       "fov 120, half correction",
     );
 
     cl_gun_fovscale.value = 1;
     r_refdef.fov_y = fovYFor(90);
-    assertCloseGunFovscale(R_GunFovScale(), 1, "fov 90");
+    assertNear(R_GunFovScale(), 1, 1e-6, "fov 90");
 
     r_refdef.fov_y = fovYFor(75);
-    assertCloseGunFovscale(R_GunFovScale(), 1, "fov below 90");
+    assertNear(R_GunFovScale(), 1, 1e-6, "fov below 90");
   } finally {
     cl_gun_fovscale.string = oldString;
     cl_gun_fovscale.value = oldValue;

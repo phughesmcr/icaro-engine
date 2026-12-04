@@ -1,5 +1,5 @@
 // Gamepads: deadzones and rumble.
-import { assert } from "./assert.js";
+import { assert, assertNear } from "./assert.js";
 import { host_timing } from "../src/core/host_state.ts";
 import { key_state } from "../src/core/key_state.ts";
 
@@ -13,15 +13,6 @@ const input = await import("../src/platform/browser/in_web.ts");
 const { cl } = await import("../src/core/client/client.ts");
 const { YAW } = await import("../src/games/quake/quakedef.ts");
 const snd = await import("../src/core/snd_dma.ts");
-
-// Tests for the gamepad stick response: Ironwail's radial deadzone with an
-// outer threshold and easing exponent (joy_deadzone_*, joy_outer_threshold_*,
-// joy_exponent, joy_exponent_move), driven through IN_Move.
-function assertNear(actual, expected, message) {
-  if (Math.abs(actual - expected) > 1e-4) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 cmd.Cbuf_Init();
 
@@ -165,16 +156,27 @@ Deno.test("gamepad cvars are registered with Ironwail's names and the old feel a
 
 Deno.test("the default deadzone matches the old per-axis response on a single axis", () => {
   withPad({}, () => {
-    assertNear(poll([0, -0.1, 0, 0]).forward, 0, "inside the move deadzone");
+    assertNear(
+      poll([0, -0.1, 0, 0]).forward,
+      0,
+      1e-4,
+      "inside the move deadzone",
+    );
     // old: ( 0.5 - 0.15 ) / 0.85 of cl_forwardspeed 200
     assertNear(
       poll([0, -0.5, 0, 0]).forward,
       200 * 0.35 / 0.85,
+      1e-4,
       "half forward",
     );
-    assertNear(poll([0, -1, 0, 0]).forward, 200, "full forward");
+    assertNear(poll([0, -1, 0, 0]).forward, 200, 1e-4, "full forward");
     // look: ( 0.5 - 0.12 ) / 0.88 of cl_yawspeed 140 per second
-    assertNear(poll([0, 0, 0.5, 0]).yaw, -140 * 0.38 / 0.88, "half right look");
+    assertNear(
+      poll([0, 0, 0.5, 0]).yaw,
+      -140 * 0.38 / 0.88,
+      1e-4,
+      "half right look",
+    );
   });
 });
 
@@ -182,13 +184,13 @@ Deno.test("the deadzone is radial: a diagonal inside it is ignored, a full diago
   withPad({}, () => {
     // each axis 0.1 (inside 0.15) and the magnitude 0.141 too
     const small = poll([0.1, -0.1, 0, 0]);
-    assertNear(small.forward, 0, "small diagonal: no forward");
-    assertNear(small.side, 0, "small diagonal: no side");
+    assertNear(small.forward, 0, 1e-4, "small diagonal: no forward");
+    assertNear(small.side, 0, 1e-4, "small diagonal: no side");
 
     // a square-gate corner (1, 1) has magnitude 1.41: clamped to 1
     const corner = poll([1, -1, 0, 0]);
-    assertNear(corner.forward, 200 * Math.SQRT1_2, "corner forward");
-    assertNear(corner.side, 350 * Math.SQRT1_2, "corner side");
+    assertNear(corner.forward, 200 * Math.SQRT1_2, 1e-4, "corner forward");
+    assertNear(corner.side, 350 * Math.SQRT1_2, 1e-4, "corner side");
   });
 });
 
@@ -199,9 +201,14 @@ Deno.test("joy_outer_threshold and joy_exponent shape the response", () => {
     joy_exponent_move: "2",
   }, () => {
     // ( 0.5 - 0.2 ) / ( 1 - 0.2 - 0.2 ) = 0.5, squared = 0.25
-    assertNear(poll([0, -0.5, 0, 0]).forward, 200 * 0.25, "eased half push");
+    assertNear(
+      poll([0, -0.5, 0, 0]).forward,
+      200 * 0.25,
+      1e-4,
+      "eased half push",
+    );
     // 0.8 reaches the outer threshold: full scale
-    assertNear(poll([0, -0.8, 0, 0]).forward, 200, "outer threshold");
+    assertNear(poll([0, -0.8, 0, 0]).forward, 200, 1e-4, "outer threshold");
   });
 
   withPad({
@@ -210,10 +217,11 @@ Deno.test("joy_outer_threshold and joy_exponent shape the response", () => {
     joy_exponent: "2",
   }, () => {
     // the look stick has its own threshold and exponent
-    assertNear(poll([0, 0, 0.5, 0]).yaw, -140 * 0.25, "eased half look");
+    assertNear(poll([0, 0, 0.5, 0]).yaw, -140 * 0.25, 1e-4, "eased half look");
     assertNear(
       poll([0, -0.5, 0, 0]).forward,
       200 * 0.35 / 0.85,
+      1e-4,
       "move stick unchanged",
     );
   });
@@ -221,8 +229,13 @@ Deno.test("joy_outer_threshold and joy_exponent shape the response", () => {
   withPad({ joy_deadzone_move: "-0.1" }, () => {
     // a negative deadzone must not turn a centred stick into NaN
     const idle = poll([0, 0, 0, 0]);
-    assertNear(idle.forward, 0, "centred stick, negative deadzone: forward");
-    assertNear(idle.side, 0, "centred stick, negative deadzone: side");
+    assertNear(
+      idle.forward,
+      0,
+      1e-4,
+      "centred stick, negative deadzone: forward",
+    );
+    assertNear(idle.side, 0, 1e-4, "centred stick, negative deadzone: side");
   });
 
   withPad({ joy_deadzone_look: "0.5", joy_outer_threshold_look: "0.5" }, () => {
@@ -230,6 +243,7 @@ Deno.test("joy_outer_threshold and joy_exponent shape the response", () => {
     assertNear(
       poll([0, 0, 0.6, 0]).yaw,
       -140,
+      1e-4,
       "deadzone meets outer threshold",
     );
   });

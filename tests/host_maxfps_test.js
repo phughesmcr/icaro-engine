@@ -444,12 +444,7 @@ let initialised = false;
 function withIsolatedPrediction(fn) {
   if (initialised === false) {
     initialised = true;
-    try {
-      CL_InitPrediction();
-    } catch (e) {
-      // cvar / command registration may already have happened in this isolate
-      void e;
-    }
+    CL_InitPrediction();
   }
 
   const oldWorld = cl.worldmodel;

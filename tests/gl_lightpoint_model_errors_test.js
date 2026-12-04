@@ -1,4 +1,4 @@
-import { assertEqual } from "./assert.js";
+import { assertEqual, assertNear } from "./assert.js";
 import { r_state } from "../src/render/r_state.ts";
 // QuakeSpasm/Ironwail fixes in the GL model loader and renderer: model load
 // errors that drop to the console instead of killing the page or room,
@@ -385,9 +385,12 @@ Deno.test("water turbulence follows cl.time, so it stops while paused", async ()
 
     cl.time = Math.PI * 5 / 2 + 0.001;
     gl_rsurf.R_DrawSequentialPoly(surf);
-    if (Math.abs(GL_GetTurbTime() - (Math.PI / 2 + 0.001)) > 1e-9) {
-      throw new Error(`clock wraps at 2 PI: got ${GL_GetTurbTime()}`);
-    }
+    assertNear(
+      GL_GetTurbTime(),
+      Math.PI / 2 + 0.001,
+      1e-9,
+      "clock wraps at 2 PI",
+    );
   } finally {
     gl_rsurf.GL_BuildLightmaps();
     cl.worldmodel = oldWorldmodel;

@@ -1459,6 +1459,10 @@ Deno.test("keyboard lock is requested in game and released in the menu", async (
   await withFakeDom(async (dom) => {
     const calls = [];
     let rejectNext = false;
+    const oldNavigator = Object.getOwnPropertyDescriptor(
+      globalThis,
+      "navigator",
+    );
     Object.defineProperty(globalThis, "navigator", {
       configurable: true,
       value: {
@@ -1524,7 +1528,8 @@ Deno.test("keyboard lock is requested in game and released in the menu", async (
       dom.document.fire("fullscreenchange", {});
       assertEqual(calls.length, 6, "retried after the rejection");
     } finally {
-      delete globalThis.navigator;
+      if (oldNavigator === undefined) delete globalThis.navigator;
+      else Object.defineProperty(globalThis, "navigator", oldNavigator);
       dom.document.fullscreenElement = null;
       dom.document.pointerLockElement = null;
       unbindAll();

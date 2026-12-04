@@ -159,6 +159,7 @@ Deno.test("gl_materials: turb liquid materials (unlit and r_litwater 1)", () => 
   assertEqual(unlit.opacity, 0.5, "opacity");
   assertEqual(unlit.side, THREE.DoubleSide, "DoubleSide");
   assertEqual(unlit.userData.quakeKind, "turb", "turb kind");
+  assertEqual(unlit.fog, true, "liquids take the scene fog");
 
   const lit = GL_CreateTurbMaterial({
     diffuseMap: diffuse,
@@ -180,7 +181,10 @@ Deno.test("gl_materials: sky scrolling layers and cubemap skybox", () => {
   const alpha = GL_CreateSkyMaterial({ map: tex, layer: "alpha" });
   const fallback = GL_CreateSkyMaterial({ map: null, layer: "solid" });
 
+  assertEqual(solid.isMeshBasicNodeMaterial, true, "sky NodeMaterial");
   assertEqual(solid.fog, false, "solid sky uses flat skyfog");
+  assertEqual(alpha.fog, false, "alpha sky uses flat skyfog");
+  assertEqual(solid.transparent, false, "solid sky opaque");
   assertEqual(alpha.transparent, true, "alpha sky transparent");
   assertEqual(alpha.alphaTest, 0.05, "alpha sky cutout");
   assert(fallback.colorNode !== null, "fallback sky colorNode");

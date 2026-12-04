@@ -1,6 +1,6 @@
 // gl_rmain.ts: R_Init, the view model's chase cvar, alias model lighting
 // (R_AliasLightPoint, R_SetupAliasLighting), dlight coronas and sprite axes.
-import { assertEqual } from "./assert.js";
+import { assertEqual, assertNear } from "./assert.js";
 import { r_state } from "../src/render/r_state.ts";
 
 // Load the renderer's module cycle in its safe order.
@@ -190,12 +190,6 @@ Deno.test("R_AliasLightPoint stays black when the retry finds nothing either", (
 // QuakeSpasm's lightcolor, so .lit maps tint alias models. Without a .lit the
 // shade must equal id's scalar shadelight exactly. Every world here is
 // synthetic: commercial data must never be committed.
-
-function assertClose(actual, expected, message) {
-  if (Math.abs(actual - expected) > 1e-9) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 // One lightmapped floor at height 0, 128x128 units around the origin, every
 // luxel `rgb` in light style 0. A single value gives a mono map.
@@ -416,9 +410,9 @@ Deno.test("R_SetupAliasLighting: a coloured shade over the clamp keeps its hue",
   withClient({ world: floor([240, 90, 30]) }, () => {
     const { c } = shade(aliasEntityAliasTint());
     const k = 72 / 120;
-    assertClose(c[0], 240 * k / 200, "r");
-    assertClose(c[1], 90 * k / 200, "g");
-    assertClose(c[2], 30 * k / 200, "b");
+    assertNear(c[0], 240 * k / 200, 1e-9, "r");
+    assertNear(c[1], 90 * k / 200, 1e-9, "g");
+    assertNear(c[2], 30 * k / 200, 1e-9, "b");
   });
 });
 
@@ -428,9 +422,9 @@ Deno.test("R_SetupAliasLighting: a coloured dlight tints the shade", () => {
   const blue = Object.assign(dlightAt(0, 20), { color: [0.25, 0.25, 1] });
   withClient({ world: floor([30, 30, 30]), dlights: [blue] }, () => {
     const { c } = shade(aliasEntityAliasTint());
-    assertClose(c[0], 35 / 200, "r");
-    assertClose(c[1], 35 / 200, "g");
-    assertClose(c[2], 50 / 200, "b");
+    assertNear(c[0], 35 / 200, 1e-9, "r");
+    assertNear(c[1], 35 / 200, 1e-9, "g");
+    assertNear(c[2], 50 / 200, 1e-9, "b");
   });
 });
 
@@ -444,9 +438,9 @@ Deno.test("R_SetupAliasLighting: floors and dlights lift every channel alike", (
     dlights: [dlightAt(0, 10)],
   }, () => {
     const { c } = shade(e);
-    assertClose(c[0], (9 + 21 + 10) / 200, "r");
-    assertClose(c[1], (0 + 21 + 10) / 200, "g");
-    assertClose(c[2], (0 + 21 + 10) / 200, "b");
+    assertNear(c[0], (9 + 21 + 10) / 200, 1e-9, "r");
+    assertNear(c[1], (0 + 21 + 10) / 200, 1e-9, "g");
+    assertNear(c[2], (0 + 21 + 10) / 200, 1e-9, "b");
   });
 
   // player in near darkness: mean 1 lifted to 8
@@ -454,9 +448,9 @@ Deno.test("R_SetupAliasLighting: floors and dlights lift every channel alike", (
   p._entityIndex = 1;
   withClient({ world: floor([0, 3, 0]), maxclients: 4 }, () => {
     const { c } = shade(p);
-    assertClose(c[0], 7 / 200, "r");
-    assertClose(c[1], 10 / 200, "g");
-    assertClose(c[2], 7 / 200, "b");
+    assertNear(c[0], 7 / 200, 1e-9, "r");
+    assertNear(c[1], 10 / 200, 1e-9, "g");
+    assertNear(c[2], 7 / 200, 1e-9, "b");
   });
 
   // torches stay white
@@ -480,17 +474,17 @@ Deno.test("R_SetupAliasLighting: gl_overbright_models clamps the sum at 288 and 
   // 192 - 128 = 64
   withClient({ world: floor([200]), overbright: 1 }, () => {
     const { c } = shade(aliasEntityAliasTint());
-    assertClose(c[0], 96 / 200, "bright r");
-    assertClose(c[1], 96 / 200, "bright g");
+    assertNear(c[0], 96 / 200, 1e-9, "bright r");
+    assertNear(c[1], 96 / 200, 1e-9, "bright g");
   });
 
   // a coloured shade keeps its hue
   withClient({ world: floor([240, 90, 30]), overbright: 1 }, () => {
     const { c } = shade(aliasEntityAliasTint());
     const k = 288 / 360;
-    assertClose(c[0], 240 * k / 200, "hue r");
-    assertClose(c[1], 90 * k / 200, "hue g");
-    assertClose(c[2], 30 * k / 200, "hue b");
+    assertNear(c[0], 240 * k / 200, 1e-9, "hue r");
+    assertNear(c[1], 90 * k / 200, 1e-9, "hue g");
+    assertNear(c[2], 30 * k / 200, 1e-9, "hue b");
   });
 
   // no flame hack: the torch is lit as any model, its fullbrights do the rest
@@ -605,17 +599,9 @@ Deno.test("R_RenderDlights uses additive coronas with zero PointLights and no fi
   }
 });
 
-function assertNear(actual, expected, message, epsilon = 1e-5) {
-  if (
-    Number.isFinite(actual) === false || Math.abs(actual - expected) > epsilon
-  ) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
-
 function assertVec(actual, expected, message) {
   for (let i = 0; i < 3; i++) {
-    assertNear(actual[i], expected[i], message + "[" + i + "]");
+    assertNear(actual[i], expected[i], 1e-5, message + "[" + i + "]");
   }
 }
 

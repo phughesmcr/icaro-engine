@@ -619,11 +619,12 @@ Deno.test("layout editor: a mirrored layout drags the other way", () => {
 const edges = (near, far, bottom, top) => ({ near, far, bottom, top });
 
 Deno.test("HUD: footprint rectangles measured from the action-side edge", () => {
-  const rect = { x: 166, y: 303, w: 480, h: 72 };
+  // off centre, so the two sides give different edges
+  const rect = { x: 100, y: 303, w: 480, h: 72 };
   const e = tl.TL_HudEdges(rect, 812, 375, false, {});
-  assertEqual([e.near, e.far, e.bottom, e.top].join(), "166,646,0,72", "right");
+  assertEqual([e.near, e.far, e.bottom, e.top].join(), "232,712,0,72", "right");
   tl.TL_HudEdges(rect, 812, 375, true, e);
-  assertEqual([e.near, e.far, e.bottom, e.top].join(), "166,646,0,72", "left");
+  assertEqual([e.near, e.far, e.bottom, e.top].join(), "100,580,0,72", "left");
   tl.TL_HudEdges({ x: 24, y: 290, w: 156, h: 72 }, 812, 375, true, e);
   assertEqual(
     [e.near, e.far, e.bottom, e.top].join(),

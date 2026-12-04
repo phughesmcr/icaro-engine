@@ -1,4 +1,4 @@
-import { assertEqual } from "./assert.js";
+import { assertEqual, assertNear } from "./assert.js";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../src/render/gl_rsurf.ts");
@@ -16,14 +16,6 @@ const { cl_nopred } = await import("../src/core/client/cl_pred.ts");
 const { r_origin } = await import("../src/core/render.ts");
 const { TR_BindClient, cl_frame } = await import("./render_bind.js");
 TR_BindClient();
-
-function assertNear(actual, expected, message, epsilon = 1e-6) {
-  if (
-    Number.isFinite(actual) === false || Math.abs(actual - expected) > epsilon
-  ) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 Deno.test("dynamic light corona scale comes from radius, not time left, with zero PointLights", () => {
   const oldFlashblend = glquake.gl_flashblend.value;
@@ -60,16 +52,27 @@ Deno.test("dynamic light corona scale comes from radius, not time left, with zer
     assertNear(
       shortLivedScale,
       200 * 0.35 * 2,
+      1e-6,
       "corona diameter matches radius",
     );
 
     light.die = 10.5;
     gl_rlight.R_RenderDlights(cl_frame, scene);
-    assertNear(corona.scale.x, shortLivedScale, "scale independent of die");
+    assertNear(
+      corona.scale.x,
+      shortLivedScale,
+      1e-6,
+      "scale independent of die",
+    );
 
     light.radius = 100;
     gl_rlight.R_RenderDlights(cl_frame, scene);
-    assertNear(corona.scale.x, shortLivedScale / 2, "scale halves with radius");
+    assertNear(
+      corona.scale.x,
+      shortLivedScale / 2,
+      1e-6,
+      "scale halves with radius",
+    );
 
     light.radius = 30;
     gl_rlight.R_RenderDlights(cl_frame, scene);

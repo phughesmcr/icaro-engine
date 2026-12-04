@@ -1,6 +1,7 @@
 // r_lerpmodels and r_lerpmove: FitzQuake/QuakeSpasm interpolation of
 // alias-model animation (R_SetupAliasFrame) and MOVETYPE_STEP movement
 // (R_SetupEntityTransform), and the lerpflags the client sets for them.
+import { assertNear } from "./assert.js";
 
 // Bootstrap the client renderer graph in its established safe import order.
 await import("../src/render/gl_rsurf.ts");
@@ -35,12 +36,6 @@ const { MOD_NOLERP, nameInList, mod_alias } = await import(
 );
 const { TR_BindClient } = await import("./render_bind.js");
 TR_BindClient();
-
-function assertNear(actual, expected, message) {
-  if (Math.abs(actual - expected) > 1e-4) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 function assertEq(actual, expected, message) {
   if (actual !== expected) {
@@ -112,10 +107,10 @@ Deno.test("R_SetupAliasFrame blends to a new pose over 0.1 s", () =>
     frame(e, hdr, 1, 10.0, ld);
     assertEq(ld.pose1, 0, "start pose1");
     assertEq(ld.pose2, 1, "start pose2");
-    assertNear(ld.blend, 0, "start blend");
+    assertNear(ld.blend, 0, 1e-4, "start blend");
 
     frame(e, hdr, 1, 10.05, ld);
-    assertNear(ld.blend, 0.5, "halfway blend");
+    assertNear(ld.blend, 0.5, 1e-4, "halfway blend");
 
     frame(e, hdr, 1, 10.2, ld);
     assertEq(ld.blend, 1, "finished blend");
@@ -124,9 +119,9 @@ Deno.test("R_SetupAliasFrame blends to a new pose over 0.1 s", () =>
     // a pose group lerps over its own interval
     frame(e, hdr, 2, 10.0, ld); // pose 2 + ( 10.0 / 0.2 | 0 ) % 2 = 2
     assertEq(ld.pose2, 2, "group pose");
-    assertNear(e.lerptime, 0.2, "group lerptime");
+    assertNear(e.lerptime, 0.2, 1e-4, "group lerptime");
     frame(e, hdr, 2, 10.1, ld);
-    assertNear(ld.blend, 0.5, "group halfway");
+    assertNear(ld.blend, 0.5, 1e-4, "group halfway");
   }));
 
 Deno.test("R_SetupAliasFrame with r_lerpmodels 0 draws id's pose", () =>
@@ -165,7 +160,7 @@ Deno.test("LERP_RESETANIM, LERP_RESETANIM2 and model changes stop the blend", ()
     assertEq(ld.blend, 1, "second frame after flash");
     frame(e, hdr, 0, 11.0, ld);
     assertEq(ld.pose1, 1, "third frame lerps from pose1");
-    assertNear(ld.blend, 0, "third frame lerps");
+    assertNear(ld.blend, 0, 1e-4, "third frame lerps");
 
     // a new model under the entity (view.ts, cl_tent.ts set e.model directly)
     const hdr2 = makeHdr();
@@ -192,14 +187,14 @@ Deno.test("r_nolerp_list models (MOD_NOLERP) lerp only with r_lerpmodels 2", () 
       setCvar(r_lerpmodels, 2);
       frame(e, hdr, 0, 10.1, ld);
       assertEq(ld.pose1, 1, "nolerp model at 2 pose1");
-      assertNear(ld.blend, 0, "nolerp model at 2 lerps");
+      assertNear(ld.blend, 0, 1e-4, "nolerp model at 2 lerps");
 
       // a changed list takes effect without a reload
       setCvar(r_lerpmodels, 1);
       r_nolerp_list.string = "progs/flame.mdl";
       frame(e, hdr, 1, 10.3, ld);
       assertEq(e.model.flags & MOD_NOLERP, 0, "flag cleared when list changes");
-      assertNear(ld.blend, 0, "lerps once off the list");
+      assertNear(ld.blend, 0, 1e-4, "lerps once off the list");
     });
   } finally {
     r_nolerp_list.string = oldList;
@@ -236,33 +231,38 @@ Deno.test("R_SetupEntityTransform slides MOVETYPE_STEP entities over 0.1 s", () 
     cl.time = 5.0;
     R_SetupEntityTransform(e, ld); // LERP_RESETMOVE from the constructor
     assertEq(e.lerpflags & LERP_RESETMOVE, 0, "reset flag cleared");
-    assertNear(ld.origin[0], 100, "first origin");
+    assertNear(ld.origin[0], 100, 1e-4, "first origin");
 
     // the server moves it a step
     e.origin[0] = 108;
     e.angles[1] = 10;
     R_SetupEntityTransform(e, ld);
-    assertNear(ld.origin[0], 100, "start origin");
+    assertNear(ld.origin[0], 100, 1e-4, "start origin");
     cl.time = 5.05;
     R_SetupEntityTransform(e, ld);
-    assertNear(ld.origin[0], 104, "halfway origin");
-    assertNear(ld.angles[1], 360, "halfway angle turns through 0");
+    assertNear(ld.origin[0], 104, 1e-4, "halfway origin");
+    assertNear(ld.angles[1], 360, 1e-4, "halfway angle turns through 0");
     cl.time = 5.5;
     R_SetupEntityTransform(e, ld);
-    assertNear(ld.origin[0], 108, "finished origin");
+    assertNear(ld.origin[0], 108, 1e-4, "finished origin");
 
     // a teleport (LERP_RESETMOVE) snaps
     e.origin[0] = 900;
     e.lerpflags |= LERP_RESETMOVE;
     R_SetupEntityTransform(e, ld);
-    assertNear(ld.origin[0], 900, "teleport snaps");
-    assertNear(e.previousorigin[0], 900, "teleport resets previousorigin");
+    assertNear(ld.origin[0], 900, 1e-4, "teleport snaps");
+    assertNear(
+      e.previousorigin[0],
+      900,
+      1e-4,
+      "teleport resets previousorigin",
+    );
 
     // r_lerpmove 0 draws the entity where it is
     e.origin[0] = 908;
     setCvar(r_lerpmove, 0);
     R_SetupEntityTransform(e, ld);
-    assertNear(ld.origin[0], 908, "r_lerpmove 0");
+    assertNear(ld.origin[0], 908, 1e-4, "r_lerpmove 0");
 
     // only MOVETYPE_STEP entities lerp, and never the gun
     setCvar(r_lerpmove, 1);
@@ -270,7 +270,7 @@ Deno.test("R_SetupEntityTransform slides MOVETYPE_STEP entities over 0.1 s", () 
     cl.time = 6.0;
     e.origin[0] = 916;
     R_SetupEntityTransform(e, ld);
-    assertNear(ld.origin[0], 916, "not MOVESTEP");
+    assertNear(ld.origin[0], 916, 1e-4, "not MOVESTEP");
 
     const oldViewent = cl.viewent;
     try {
@@ -278,7 +278,7 @@ Deno.test("R_SetupEntityTransform slides MOVETYPE_STEP entities over 0.1 s", () 
       e.lerpflags |= LERP_MOVESTEP;
       e.origin[0] = 924;
       R_SetupEntityTransform(e, ld);
-      assertNear(ld.origin[0], 924, "viewent");
+      assertNear(ld.origin[0], 924, 1e-4, "viewent");
     } finally {
       cl.viewent = oldViewent;
     }
@@ -400,6 +400,7 @@ Deno.test("CL_LinkPacketEntities sets lerpflags from the packet", () =>
       assertNear(
         cl_entities[2].origin[0],
         8,
+        1e-4,
         "MOVESTEP still snaps for r_lerpmove",
       );
 
@@ -476,17 +477,17 @@ Deno.test("CL_RelinkEntities (NQ) resets the lerp on teleport and removal", () =
       e.msg_origins[0][0] = 500;
       CL_RelinkEntities();
       assertEq(e.lerpflags & LERP_RESETMOVE, LERP_RESETMOVE, "teleport");
-      assertNear(e.origin[0], 500, "teleport snaps");
+      assertNear(e.origin[0], 500, 1e-4, "teleport snaps");
 
       // a MOVETYPE_STEP entity isn't cl_lerped when r_lerpmove will lerp it
       e.lerpflags = LERP_MOVESTEP;
       e.msg_origins[1][0] = 0;
       e.msg_origins[0][0] = 8;
       CL_RelinkEntities();
-      assertNear(e.origin[0], 8, "MOVESTEP not cl_lerped");
+      assertNear(e.origin[0], 8, 1e-4, "MOVESTEP not cl_lerped");
       e.lerpflags = 0;
       CL_RelinkEntities();
-      assertNear(e.origin[0], 4, "others are cl_lerped");
+      assertNear(e.origin[0], 4, 1e-4, "others are cl_lerped");
 
       // left out of the last message: removed, and reset for the next user
       e.msgtime = 1.0;
@@ -911,7 +912,7 @@ Deno.test("R_SetupAliasFrame blends over the time to lerpfinish", () =>
     e.lerpfinish = 1.2;
     frame(e, hdr, 1, 1.0, ld);
     frame(e, hdr, 1, 1.1, ld);
-    assertNear(ld.blend, 0.5, "half way through a 0.2 s interval");
+    assertNear(ld.blend, 0.5, 1e-4, "half way through a 0.2 s interval");
   }));
 
 // QuakeSpasm view.c V_CalcRefdef: the gun takes the player's LERP_FINISH and
@@ -973,6 +974,7 @@ Deno.test("the view weapon blends over the time to the player's lerpfinish", asy
           assertNear(
             ld.blend,
             known ? 0.1 / (cl_entities[1].lerpfinish - t0) : 1,
+            1e-4,
             "gun blend 0.1 s after the frame change",
           );
           assertEq(known && ld.blend > 0.6, false, "slower than 0.1 s frames");

@@ -1,5 +1,6 @@
 // Tests for src/gl_fog.ts (Ironwail gl_fog.c): worldspawn parsing, the fog
 // command's argument forms, fades and the per-frame Three.js fog.
+import { assertNear } from "./assert.js";
 
 import * as common from "../src/core/common.ts";
 import { Cmd_TokenizeString } from "../src/core/cmd.ts";
@@ -34,12 +35,6 @@ function setupFrame(scene) {
   R_SetupFog(scene, cl_fog);
 }
 
-function near(a, b, what) {
-  if (Math.abs(a - b) > 1e-6) {
-    throw new Error(what + ": expected " + b + ", got " + a);
-  }
-}
-
 function worldspawn(keys) {
   return '{\n"classname" "worldspawn"\n' + keys +
     '\n}\n{\n"classname" "light"\n"fog" "0.9 1 1 1"\n}\n';
@@ -64,24 +59,24 @@ Deno.test("Fog_ParseWorldspawn reads the worldspawn fog key and resets to no fog
   withTime(0, () => {
     Fog_ParseWorldspawn(worldspawn('"fog" "0.025 0.576471 0.266667 0.431373"'));
     let s = Fog_GetState();
-    near(s.density, 0.025, "density");
-    near(s.red, 0.576471, "red");
-    near(s.green, 0.266667, "green");
-    near(s.blue, 0.431373, "blue");
+    assertNear(s.density, 0.025, 1e-6, "density");
+    assertNear(s.red, 0.576471, 1e-6, "red");
+    assertNear(s.green, 0.266667, 1e-6, "green");
+    assertNear(s.blue, 0.431373, 1e-6, "blue");
 
     // a map without the key: no fog, grey
     Fog_ParseWorldspawn(worldspawn('"message" "x"'));
     s = Fog_GetState();
-    near(s.density, 0, "no-fog density");
-    near(s.red, 0.3, "no-fog red");
+    assertNear(s.density, 0, 1e-6, "no-fog density");
+    assertNear(s.red, 0.3, 1e-6, "no-fog red");
     if (s.fade_time !== 0 || s.fade_done !== 0) {
       throw new Error("fade not reset");
     }
 
     // a leading '_' is stripped, and only the worldspawn is read
     Fog_ParseWorldspawn(worldspawn('"_fog" "0.05 1 0 0"'));
-    near(Fog_GetDensity(), 0.05, "_fog density");
-    near(Fog_GetState().red, 1, "_fog red");
+    assertNear(Fog_GetDensity(), 0.05, 1e-6, "_fog density");
+    assertNear(Fog_GetState().red, 1, 1e-6, "_fog red");
   });
 });
 
@@ -89,38 +84,38 @@ Deno.test("Fog_ParseWorldspawn keeps the defaults for fields sscanf does not fil
   withTime(0, () => {
     Fog_ParseWorldspawn(worldspawn('"fog" "0.05"'));
     let s = Fog_GetState();
-    near(s.density, 0.05, "density");
-    near(s.red, 0.3, "red");
-    near(s.blue, 0.3, "blue");
+    assertNear(s.density, 0.05, 1e-6, "density");
+    assertNear(s.red, 0.3, 1e-6, "red");
+    assertNear(s.blue, 0.3, 1e-6, "blue");
 
     Fog_ParseWorldspawn(worldspawn('"fog" "0.05 0.5 x 0.9"'));
     s = Fog_GetState();
-    near(s.red, 0.5, "red before the bad field");
-    near(s.green, 0.3, "green at the bad field");
-    near(s.blue, 0.3, "blue after the bad field");
+    assertNear(s.red, 0.5, 1e-6, "red before the bad field");
+    assertNear(s.green, 0.3, 1e-6, "green at the bad field");
+    assertNear(s.blue, 0.3, 1e-6, "blue after the bad field");
 
     // mg1/mg3/dopa's fog_* keys are QuakeC fields, not engine keys
     Fog_ParseWorldspawn(
       worldspawn('"fog_density" "0.03"\n"fog_color" "60 55 50"'),
     );
-    near(Fog_GetDensity(), 0, "fog_* ignored");
+    assertNear(Fog_GetDensity(), 0, 1e-6, "fog_* ignored");
 
     Fog_ParseWorldspawn(null);
-    near(Fog_GetDensity(), 0, "no entities");
+    assertNear(Fog_GetDensity(), 0, 1e-6, "no entities");
   });
 });
 
 Deno.test("Fog_ScanFloats matches sscanf %f prefixes", () => {
   const out = [9, 9, 9];
   if (Fog_ScanFloats(" 1.5 -2e1 .25", out) !== 3) throw new Error("count");
-  near(out[1], -20, "exponent");
-  near(out[2], 0.25, "leading dot");
+  assertNear(out[1], -20, 1e-6, "exponent");
+  assertNear(out[2], 0.25, 1e-6, "leading dot");
   const out2 = [9, 9];
   if (Fog_ScanFloats("3abc 4", out2) !== 1) {
     throw new Error("stops after a partial field");
   }
-  near(out2[0], 3, "prefix");
-  near(out2[1], 9, "untouched");
+  assertNear(out2[0], 3, 1e-6, "prefix");
+  assertNear(out2[1], 9, 1e-6, "untouched");
 });
 
 Deno.test("fog command argument forms, clamping and usage", () => {
@@ -132,26 +127,26 @@ Deno.test("fog command argument forms, clamping and usage", () => {
 
       runFog("0.04");
       let s = Fog_GetState();
-      near(s.density, 0.04, "1 arg density");
-      near(s.red, 0.3, "1 arg keeps colour");
+      assertNear(s.density, 0.04, 1e-6, "1 arg density");
+      assertNear(s.red, 0.3, 1e-6, "1 arg keeps colour");
 
       runFog("0.2 0.4 0.6");
       s = Fog_GetState();
-      near(s.density, 0.04, "3 args keep density");
-      near(s.green, 0.4, "3 args green");
+      assertNear(s.density, 0.04, 1e-6, "3 args keep density");
+      assertNear(s.green, 0.4, 1e-6, "3 args green");
 
       runFog("0.1 1 0 0");
       s = Fog_GetState();
-      near(s.density, 0.1, "4 args density");
-      near(s.red, 1, "4 args red");
+      assertNear(s.density, 0.1, 1e-6, "4 args density");
+      assertNear(s.red, 1, 1e-6, "4 args red");
       if (s.fade_time !== 0) throw new Error("no fade without a time");
 
       runFog("-1 2 -3 0.5");
       s = Fog_GetState();
-      near(s.density, 0, "density clamped at 0");
-      near(s.red, 1, "red clamped at 1");
-      near(s.green, 0, "green clamped at 0");
-      near(s.blue, 0.5, "blue");
+      assertNear(s.density, 0, 1e-6, "density clamped at 0");
+      assertNear(s.red, 1, 1e-6, "red clamped at 1");
+      assertNear(s.green, 0, 1e-6, "green clamped at 0");
+      assertNear(s.blue, 0.5, 1e-6, "blue");
 
       runFog("");
       const text = printed.join("");
@@ -177,22 +172,30 @@ Deno.test("timed fog commands fade on cl.time, and a new fade starts from the cu
   });
 
   withTime(101, () => {
-    near(Fog_GetDensity(), 0.2, "halfway density");
+    assertNear(Fog_GetDensity(), 0.2, 1e-6, "halfway density");
     const c = Fog_GetColor();
-    near(c[0], Math.round(0.5 * 255) / 255, "halfway red, rounded to 24-bit");
-    near(c[1], Math.round(0.5 * 255) / 255, "halfway green");
+    assertNear(
+      c[0],
+      Math.round(0.5 * 255) / 255,
+      1e-6,
+      "halfway red, rounded to 24-bit",
+    );
+    assertNear(c[1], Math.round(0.5 * 255) / 255, 1e-6, "halfway green");
 
     // a new fade from mid-fade starts at the current mix
     runFog("0 4"); // fog <density> <time>
     const s = Fog_GetState();
-    near(s.old_density, 0.2, "old density is the current mix");
-    near(s.old_red, 0.5, "old red is the current mix");
-    near(s.red, 0, "colour kept by the 2-arg form");
-    near(s.green, 1, "colour kept by the 2-arg form");
+    assertNear(s.old_density, 0.2, 1e-6, "old density is the current mix");
+    assertNear(s.old_red, 0.5, 1e-6, "old red is the current mix");
+    assertNear(s.red, 0, 1e-6, "colour kept by the 2-arg form");
+    assertNear(s.green, 1, 1e-6, "colour kept by the 2-arg form");
   });
 
-  withTime(103, () => near(Fog_GetDensity(), 0.1, "second fade halfway"));
-  withTime(105, () => near(Fog_GetDensity(), 0, "fade done"));
+  withTime(
+    103,
+    () => assertNear(Fog_GetDensity(), 0.1, 1e-6, "second fade halfway"),
+  );
+  withTime(105, () => assertNear(Fog_GetDensity(), 0, 1e-6, "fade done"));
 });
 
 Deno.test("Fog_FillFrame and R_SetupFog keep one scene fog, density 0 while it is off", () => {
@@ -207,14 +210,14 @@ Deno.test("Fog_FillFrame and R_SetupFog keep one scene fog, density 0 while it i
       if (scene.fog === null || scene.fogNode === null) {
         throw new Error("no-fog map should still have the scene fog node");
       }
-      near(scene.fog.density, 0, "no-fog map density");
-      near(GL_GetSkyFog().w, 0, "no sky fog without fog");
+      assertNear(scene.fog.density, 0, 1e-6, "no-fog map density");
+      assertNear(GL_GetSkyFog().w, 0, 1e-6, "no sky fog without fog");
       const fogNode = scene.fogNode;
 
       Fog_NewMap({ entities: worldspawn('"fog" "0.032 1 0.5 0"') });
       setupFrame(scene);
       if (scene.fog === null) throw new Error("fogged map has no scene.fog");
-      near(scene.fog.density, 0.032 / 64, "FogExp2 density");
+      assertNear(scene.fog.density, 0.032 / 64, 1e-6, "FogExp2 density");
       const hex = scene.fog.color.getHex("srgb");
       if (hex !== 0xff8000) {
         throw new Error(
@@ -227,8 +230,8 @@ Deno.test("Fog_FillFrame and R_SetupFog keep one scene fog, density 0 while it i
       if (scene.fogNode === null || scene.fogNode === undefined) {
         throw new Error("fogged map has no scene.fogNode");
       }
-      near(GL_GetSkyFog().w, 0.5, "r_skyfog default");
-      near(GL_GetSkyFog().x, 1, "sky fog colour");
+      assertNear(GL_GetSkyFog().w, 0.5, 1e-6, "r_skyfog default");
+      assertNear(GL_GetSkyFog().x, 1, 1e-6, "sky fog colour");
 
       setupFrame(scene);
       if (scene.fog !== fogObject) {
@@ -244,7 +247,7 @@ Deno.test("Fog_FillFrame and R_SetupFog keep one scene fog, density 0 while it i
       if (scene.fog !== fogObject || scene.fogNode !== fogNode) {
         throw new Error("fog 0 should keep the scene fog and its node");
       }
-      near(scene.fog.density, 0, "fog 0 density");
+      assertNear(scene.fog.density, 0, 1e-6, "fog 0 density");
     });
   } finally {
     r_skyfog.value = savedSky;
@@ -262,18 +265,18 @@ Deno.test("skyfog worldspawn key overrides r_skyfog until the cvar changes", () 
       Sky_ParseSkyfog(ents);
       Fog_ParseWorldspawn(ents);
       setupFrame(scene);
-      near(GL_GetSkyFog().w, 0.8, "map skyfog");
-      near(Fog_GetState().skyfog, 0.8, "state skyfog");
+      assertNear(GL_GetSkyFog().w, 0.8, 1e-6, "map skyfog");
+      assertNear(Fog_GetState().skyfog, 0.8, 1e-6, "state skyfog");
 
       // R_SetSkyfog_f: setting the cvar overrides the map's value
       r_skyfog.value = 0.1;
       setupFrame(scene);
-      near(GL_GetSkyFog().w, 0.1, "cvar skyfog");
+      assertNear(GL_GetSkyFog().w, 0.1, 1e-6, "cvar skyfog");
 
       // clamped to [0, 1] in R_SetupFog
       r_skyfog.value = 3;
       setupFrame(scene);
-      near(GL_GetSkyFog().w, 1, "clamped skyfog");
+      assertNear(GL_GetSkyFog().w, 1, 1e-6, "clamped skyfog");
     });
   } finally {
     r_skyfog.value = savedValue;
