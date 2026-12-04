@@ -5,6 +5,8 @@ import { com_args_state } from "../src/core/com_args_state.ts";
 import * as THREE from "three";
 
 const gl_rsurf = await import("../src/render/gl_rsurf.ts");
+const gl_lightmap = await import("../src/render/gl_lightmap.ts");
+const gl_water = await import("../src/render/gl_water.ts");
 await import("../src/render/gl_rmain.ts");
 const gl_model = await import("../src/core/gl_model.ts");
 const gl_rlight = await import("../src/render/gl_rlight.ts");
@@ -310,7 +312,8 @@ const texel = TL_Texel;
 // The dlight plane's four bytes at luxel (s, t) of the surface
 function dlightTexel(surf, s, t) {
   const data = TL_PlaneData(surf.lightmaptexturenum, 3);
-  const p = ((surf.light_t + t) * gl_rsurf.BLOCK_WIDTH + surf.light_s + s) * 4;
+  const p = ((surf.light_t + t) * gl_lightmap.BLOCK_WIDTH + surf.light_s + s) *
+    4;
   return Array.from(data.subarray(p, p + 4)).join(",");
 }
 
@@ -397,7 +400,7 @@ Deno.test("dynamic lights add their colour to RGB lightmaps", () => {
       cl_dlights[0].radius = 100;
       cl_dlights[0].origin.set([0, 0, 0]);
 
-      gl_rsurf.R_BuildDynamicLightmap(rgb);
+      gl_lightmap.R_BuildDynamicLightmap(rgb);
       // luxel (0, 0) is at the light: 100 units, 200 after >> 7
       assertEqual(
         dlightTexel(rgb, 0, 0),
@@ -409,14 +412,14 @@ Deno.test("dynamic lights add their colour to RGB lightmaps", () => {
 
       // a coloured dlight (the 2021 quad glow) scales each channel
       cl_dlights[0].color.set([0.25, 0.25, 1]);
-      gl_rsurf.R_BuildDynamicLightmap(rgb);
+      gl_lightmap.R_BuildDynamicLightmap(rgb);
       assertEqual(dlightTexel(rgb, 0, 0), "50,50,200,0", "blue dlight");
 
       // the row upload leaves the plane's data as it is
       // (dlightTexel made the plane array, which the upload then marks)
-      const array = gl_rsurf.R_LightmapArray(0, 3);
+      const array = gl_lightmap.R_LightmapArray(0, 3);
       const version = array.version;
-      gl_rsurf.R_UploadLightmapRect(rgb.lightmaptexturenum, {
+      gl_lightmap.R_UploadLightmapRect(rgb.lightmaptexturenum, {
         l: 0,
         t: rgb.light_t,
         w: 2,
@@ -577,18 +580,18 @@ Deno.test("r_fullbright lights RGB and mono surfaces fully", () => {
     try {
       glquake.gl_texsort.value = 1;
       glquake.r_fullbright.value = 1;
-      gl_rsurf.R_BlendLightmaps();
+      gl_lightmap.R_BlendLightmaps();
       assertEqual(texel(rgb, 1, 1), "255,255,255", "fullbright rgb surface");
       assertEqual(texel(mono, 0, 0), "255,255,255", "fullbright mono surface");
 
       glquake.r_fullbright.value = 0;
-      gl_rsurf.R_BlendLightmaps();
+      gl_lightmap.R_BlendLightmaps();
       assertEqual(texel(rgb, 0, 0), "20,100,200", "rgb surface back");
       assertEqual(texel(rgb, 1, 1), "6,8,10", "last rgb luxel back");
       assertEqual(texel(mono, 0, 0), "60,60,60", "mono surface back");
     } finally {
       glquake.r_fullbright.value = oldFullbright;
-      gl_rsurf.R_BlendLightmaps();
+      gl_lightmap.R_BlendLightmaps();
       glquake.gl_texsort.value = oldTexsort;
     }
   });
@@ -622,12 +625,12 @@ Deno.test("R_LightmapByte: GLQuake shifts by 7, gl_overbright by 8", () => {
     ]
   ) {
     const t = sample * 256;
-    assertEqual(gl_rsurf.R_LightmapByte(t, false), glq, `glq ${sample}`);
-    assertEqual(gl_rsurf.R_LightmapByte(t, true), ob, `ob ${sample}`);
+    assertEqual(gl_lightmap.R_LightmapByte(t, false), glq, `glq ${sample}`);
+    assertEqual(gl_lightmap.R_LightmapByte(t, true), ob, `ob ${sample}`);
   }
   // styles and dlights add past one sample's 255: clamped either way
   assertEqual(
-    gl_rsurf.R_LightmapByte(600 * 256, true),
+    gl_lightmap.R_LightmapByte(600 * 256, true),
     255,
     "ob clamps at 255",
   );
@@ -646,27 +649,27 @@ Deno.test("gl_overbright keeps light above 128, toggled without a rebuild", () =
       assertEqual(texel(rgb, 0, 0), "20,100,255", "glquake clamps blue");
 
       glquake.gl_overbright.value = 1;
-      gl_rsurf.R_BlendLightmaps();
+      gl_lightmap.R_BlendLightmaps();
       assertEqual(texel(rgb, 0, 0), "10,50,200", "half scale, blue kept");
       assertEqual(texel(rgb, 0, 1), "200,1,2", "bright red kept");
       assertEqual(texel(mono, 0, 0), "30,30,30", "mono half scale");
       assertEqual(texel(mono, 1, 1), "200,200,200", "mono bright kept");
 
       glquake.gl_overbright.value = 0;
-      gl_rsurf.R_BlendLightmaps();
+      gl_lightmap.R_BlendLightmaps();
       assertEqual(texel(rgb, 0, 0), "20,100,255", "back to glquake");
       assertEqual(texel(mono, 1, 1), "255,255,255", "mono clamped again");
     } finally {
       glquake.gl_overbright.value = 0;
-      gl_rsurf.R_BlendLightmaps();
+      gl_lightmap.R_BlendLightmaps();
       glquake.gl_texsort.value = oldTexsort;
     }
   });
 });
 
 Deno.test("r_fullbright with gl_overbright lights at half so the shader shows x1", () => {
-  assertEqual(gl_rsurf.R_FullLight(false), 255 * 256, "glquake fill");
-  assertEqual(gl_rsurf.R_FullLight(true), 128 * 256, "overbright fill");
+  assertEqual(gl_lightmap.R_FullLight(false), 255 * 256, "glquake fill");
+  assertEqual(gl_lightmap.R_FullLight(true), 128 * 256, "overbright fill");
   const rgb = makeSurface(
     new Uint8Array([10, 50, 100, 0, 0, 0, 200, 1, 2, 3, 4, 5]),
     true,
@@ -679,14 +682,14 @@ Deno.test("r_fullbright with gl_overbright lights at half so the shader shows x1
       glquake.gl_texsort.value = 1;
       glquake.gl_overbright.value = 1;
       glquake.r_fullbright.value = 1;
-      gl_rsurf.R_BlendLightmaps();
+      gl_lightmap.R_BlendLightmaps();
       // 128 doubled by the shader is 256/255: texture x1 after its clamp
       assertEqual(texel(rgb, 1, 1), "128,128,128", "fullbright rgb at half");
       assertEqual(texel(mono, 0, 0), "128,128,128", "fullbright mono at half");
     } finally {
       glquake.r_fullbright.value = oldFullbright;
       glquake.gl_overbright.value = 0;
-      gl_rsurf.R_BlendLightmaps();
+      gl_lightmap.R_BlendLightmaps();
       glquake.gl_texsort.value = oldTexsort;
     }
   });
@@ -758,7 +761,7 @@ Deno.test("a liquid face with samples and no TEX_SPECIAL is lit water", () => {
   assertEqual(water.extents[0], 80, "real s extent");
   assertEqual(water.extents[1], 80, "real t extent");
   assertEqual(water.texturemins[0], 16, "real s texturemin (offset 24)");
-  assertEqual(gl_rsurf.R_IsLitTurb(water), true, "R_IsLitTurb");
+  assertEqual(gl_water.R_IsLitTurb(water), true, "R_IsLitTurb");
   if (water.polys === null) throw new Error("lit water is still subdivided");
 
   const slime = mod.surfaces[1];
@@ -774,7 +777,7 @@ Deno.test("a liquid face with samples and no TEX_SPECIAL is lit water", () => {
     gl_model.SURF_DRAWSLIME,
     "slime flag",
   );
-  assertEqual(gl_rsurf.R_IsLitTurb(slime), false, "TEX_SPECIAL is not lit");
+  assertEqual(gl_water.R_IsLitTurb(slime), false, "TEX_SPECIAL is not lit");
 });
 
 Deno.test("only a non-TEX_SPECIAL liquid with samples marks the map", () => {
@@ -782,7 +785,7 @@ Deno.test("only a non-TEX_SPECIAL liquid with samples marks the map", () => {
   const unlit = loadMapWater(liquidMap({ waterLightofs: -1 }));
   assertEqual(unlit.haslitwater, false, "no samples");
   // QuakeSpasm/Ironwail: still not tiled; its lightmap is black
-  assertEqual(gl_rsurf.R_IsLitTurb(unlit.surfaces[0]), true, "not tiled");
+  assertEqual(gl_water.R_IsLitTurb(unlit.surfaces[0]), true, "not tiled");
 
   const nolight = loadMapWater(liquidMap({ lighting: false }));
   assertEqual(nolight.haslitwater, false, "no lighting lump");
@@ -791,7 +794,7 @@ Deno.test("only a non-TEX_SPECIAL liquid with samples marks the map", () => {
 Deno.test("r_litwater draws lit water with its lightmap, else fullbright", () => {
   const oldWorldmodel = cl.worldmodel;
   const oldModels = cl.model_precache.slice();
-  const oldLitWater = gl_rsurf.r_litwater.value;
+  const oldLitWater = gl_water.r_litwater.value;
   const oldFrame = r_state.r_framecount;
   const mod = loadMapWater(liquidMap());
   const water = mod.surfaces[0];
@@ -804,10 +807,10 @@ Deno.test("r_litwater draws lit water with its lightmap, else fullbright", () =>
     gl_rsurf.GL_BuildLightmaps();
 
     assertEqual(water.lightmaptexturenum >= 0, true, "lit water lightmap");
-    assertEqual(gl_rsurf.R_IsLitTurb(slime), false, "slime");
+    assertEqual(gl_water.R_IsLitTurb(slime), false, "slime");
 
     // the world's liquids are drawn by one batch per (texture, lit lightmap)
-    const batches = gl_rsurf.R_WaterBatchMeshes();
+    const batches = gl_water.R_WaterBatchMeshes();
     assertEqual(batches.length, 2, "a batch each for the water and the slime");
     const waterBatch = batches.find((b) => b.name.startsWith("water_*water1"));
     const slimeBatch = batches.find((b) => b.name.startsWith("water_*slime0"));
@@ -821,8 +824,8 @@ Deno.test("r_litwater draws lit water with its lightmap, else fullbright", () =>
       "TEX_SPECIAL slime is an unlit group",
     );
 
-    gl_rsurf.r_litwater.value = 1;
-    gl_rsurf.R_UpdateWaterBatches();
+    gl_water.r_litwater.value = 1;
+    gl_water.R_UpdateWaterBatches();
     assertEqual(
       waterBatch.material.userData.quakeKind,
       "turb-lit",
@@ -842,9 +845,9 @@ Deno.test("r_litwater draws lit water with its lightmap, else fullbright", () =>
     const pos = waterBatch.geometry.attributes.position;
     for (let i = 0; i < uv1.array.length / 2; i++) {
       const s = (pos.array[i * 3] + 24 - water.texturemins[0] +
-        water.light_s * 16 + 8) / (gl_rsurf.BLOCK_WIDTH * 16);
+        water.light_s * 16 + 8) / (gl_lightmap.BLOCK_WIDTH * 16);
       const t = (pos.array[i * 3 + 1] - 40 - water.texturemins[1] +
-        water.light_t * 16 + 8) / (gl_rsurf.BLOCK_HEIGHT * 16);
+        water.light_t * 16 + 8) / (gl_lightmap.BLOCK_HEIGHT * 16);
       if (
         Math.abs(uv1.array[i * 2] - s) > 1e-6 ||
         Math.abs(uv1.array[i * 2 + 1] - t) > 1e-6
@@ -862,17 +865,17 @@ Deno.test("r_litwater draws lit water with its lightmap, else fullbright", () =>
       "TEX_SPECIAL stays fullbright",
     );
 
-    gl_rsurf.r_litwater.value = 0;
-    gl_rsurf.R_UpdateWaterBatches();
+    gl_water.r_litwater.value = 0;
+    gl_water.R_UpdateWaterBatches();
     assertEqual(
       waterBatch.material.userData.quakeKind,
       "turb",
       "r_litwater 0",
     );
 
-    gl_rsurf.r_litwater.value = 1;
+    gl_water.r_litwater.value = 1;
     mod.haslitwater = false;
-    gl_rsurf.R_UpdateWaterBatches();
+    gl_water.R_UpdateWaterBatches();
     assertEqual(
       waterBatch.material.userData.quakeKind,
       "turb",
@@ -880,7 +883,7 @@ Deno.test("r_litwater draws lit water with its lightmap, else fullbright", () =>
     );
   } finally {
     mod.haslitwater = true;
-    gl_rsurf.r_litwater.value = oldLitWater;
+    gl_water.r_litwater.value = oldLitWater;
     cl.worldmodel = oldWorldmodel;
     cl.model_precache.splice(0, cl.model_precache.length, ...oldModels);
     gl_rsurf.GL_BuildLightmaps();

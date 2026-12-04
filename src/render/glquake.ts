@@ -35,7 +35,7 @@ import type { Node } from "three/webgpu";
 declare module "../core/render_port.ts" {
   /**
    * The three.js texture behind core's GpuTexture handle (gl_model_upload.ts,
-   * gl_playerskin.ts). _cutout marks a fence texture gl_rsurf.ts alpha-tests,
+   * gl_playerskin.ts). _cutout marks a fence texture gl_world_meshes.ts alpha-tests,
    * and _paliashdr is the alias header a translated player skin was built for.
    * (_fullbright, its fullbright layer, is on GpuTexture itself.)
    */
@@ -46,7 +46,7 @@ declare module "../core/render_port.ts" {
 
   /**
    * The per-entity meshes, geometry and materials the renderer caches on an
-   * entity_t (gl_mesh.ts, gl_rmain.ts, gl_rsurf.ts, gl_entalpha.ts).
+   * entity_t (gl_mesh.ts, gl_rmain.ts, gl_brush.ts, gl_entalpha.ts).
    * _clearEntityMeshCache (gl_rmain.ts) resets them.
    */
   interface EntitySlots {
@@ -72,7 +72,7 @@ declare module "../core/render_port.ts" {
     _viewmodelMaterials?: Map<AliasMaterial, AliasMaterial> | null;
     // gl_rmain.ts R_DrawSpriteModel
     _spriteMesh?: QuakeObject3D<THREE.Mesh> | null;
-    // gl_rsurf.ts R_DrawBrushModel
+    // gl_brush.ts R_DrawBrushModel
     _brushGroup?: QuakeObject3D<THREE.Group> | null;
     _brushGroupFrame?: number;
     _brushAnimSurfaces?: BrushAnimSurface[] | null;
@@ -119,14 +119,14 @@ export type QuakeObject3D<T extends THREE.Object3D = THREE.Object3D> = T & {
   _quakeOwner?: RenderEntity | null;
 };
 
-/** gl_rsurf.ts R_DrawBrushModel: a child mesh of a brush group whose texture animates. */
+/** gl_brush.ts R_DrawBrushModel: a child mesh of a brush group whose texture animates. */
 export interface BrushAnimSurface {
   childIdx: number;
   baseTex: texture_t;
   lmTex: THREE.Texture | null;
 }
 
-/** gl_rsurf.ts R_BuildBrushLiquids: a liquid mesh of a brush group. */
+/** gl_water.ts R_BuildBrushLiquids: a liquid mesh of a brush group. */
 export interface BrushLiquid {
   mesh: THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
   /** The lightmap block of a lit liquid, else -1. */
@@ -134,14 +134,14 @@ export interface BrushLiquid {
   surfaces: msurface_t[];
 }
 
-/** A cached sky geometry (gl_rsurf.ts EmitSkyPolysQuake). */
+/** A cached sky geometry (gl_skychain.ts EmitSkyPolysQuake). */
 export interface SkyGeometryCache {
   geometry: THREE.BufferGeometry;
   vertexCount: number;
 }
 
 /**
- * What gl_rsurf.ts R_DrawSkyChain reads of a sky surface, and what it caches
+ * What gl_skychain.ts R_DrawSkyChain reads of a sky surface, and what it caches
  * on it: a world msurface_t, or a brush entity's face moved into world space.
  */
 export interface SkySurface {
@@ -153,7 +153,7 @@ export interface SkySurface {
   _skyMesh2?: THREE.Mesh | null;
 }
 
-/** gl_rsurf.ts R_DrawBrushSky: a brush entity's sky faces. */
+/** gl_brush.ts R_DrawBrushSky: a brush entity's sky faces. */
 export interface BrushSky {
   /** The model's surfaces and first surface the faces were taken from. */
   surfaces: msurface_t[];
@@ -265,7 +265,7 @@ export const r_lightmap: CvarDesc = {
  * FitzQuake's overbright lighting (QuakeSpasm gl_rmain.c, registered in
  * gl_rmisc.c R_Init). gl_overbright stores lightmaps at half scale, so light
  * above GLQuake's 128-sample clamp survives, and doubles them in the world
- * shader (gl_rsurf.ts). gl_overbright_models doubles alias model light
+ * shader (gl_lightmap.ts). gl_overbright_models doubles alias model light
  * (gl_rmain.ts R_SetupAliasLighting, gl_mesh.ts). Both default to 1 and are
  * archived, as in QuakeSpasm; 0 gives GLQuake's lighting. Ironwail keeps only
  * gl_overbright_models and always overbrights the world.

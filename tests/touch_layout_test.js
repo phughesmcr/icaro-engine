@@ -16,6 +16,7 @@ const touch = await import("../src/platform/browser/touch.ts");
 const editor = await import("../src/platform/browser/touch_editor.ts");
 import { sbar_state } from "../src/games/quake/sbar_state.ts";
 const sbar = await import("../src/games/quake/sbar.ts");
+const sbar_common = await import("../src/games/quake/sbar_common.ts");
 const { cl } = await import("../src/core/client/client.ts");
 const { vid } = await import("../src/platform/vid_state.ts");
 import { TC_Set } from "./support/client_bind.js";
@@ -726,7 +727,7 @@ Deno.test("default buttons overlap neither each other nor the HUD, on phones and
     setup();
     tl.TL_SetStore(tl.TL_Parse(null));
     if (cvar.Cvar_FindVar("hudstyle") === null) {
-      cvar.Cvar_RegisterVariable(sbar.scr_hudstyle);
+      cvar.Cvar_RegisterVariable(sbar_common.scr_hudstyle);
     }
     const restoreCl = TC_Set(cl, {
       intermission: 0,
@@ -736,8 +737,8 @@ Deno.test("default buttons overlap neither each other nor the HUD, on phones and
     });
     cl.stats[0] = 100; // STAT_HEALTH, so no scoreboard
     draw.Draw_SetExternals({ vid: hudVid });
-    const oldStyle = sbar.scr_hudstyle.string;
-    const oldScale = sbar.scr_sbarscale.value;
+    const oldStyle = sbar_common.scr_hudstyle.string;
+    const oldScale = sbar_common.scr_sbarscale.value;
     const oldLines = sbar_state.sb_lines;
     const oldMirror = touch.touch_lefthanded.string;
     let inset = INSETS[0];
@@ -760,7 +761,7 @@ Deno.test("default buttons overlap neither each other nor the HUD, on phones and
                   (mirror === "1" ? " mirrored" : "");
                 hudScreen(vw, vh);
                 cvar.Cvar_Set("hudstyle", style);
-                sbar.scr_sbarscale.value = sbarscale;
+                sbar_common.scr_sbarscale.value = sbarscale;
                 cvar.Cvar_Set("touch_lefthanded", mirror);
                 touch.Touch_Frame();
                 const side = mirror === "1" ? "left" : "right";
@@ -811,7 +812,7 @@ Deno.test("default buttons overlap neither each other nor the HUD, on phones and
       delete globalThis.getComputedStyle;
       cvar.Cvar_Set("hudstyle", oldStyle);
       cvar.Cvar_Set("touch_lefthanded", oldMirror);
-      sbar.scr_sbarscale.value = oldScale;
+      sbar_common.scr_sbarscale.value = oldScale;
       sbar_state.sb_lines = oldLines;
       restoreCl();
       hudScreen(640, 480);

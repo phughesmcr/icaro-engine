@@ -10,6 +10,7 @@ const keys = await import("../src/core/keys.ts");
 import { sbar_state } from "../src/games/quake/sbar_state.ts";
 import { com_args_state } from "../src/core/com_args_state.ts";
 const sbar = await import("../src/games/quake/sbar.ts");
+const sbar_common = await import("../src/games/quake/sbar_common.ts");
 const { cl: client_cl } = await import("../src/core/client/client.ts");
 import { TC_BindClient, TC_Set } from "./support/client_bind.js";
 const menu = await import("../src/games/quake/menu.ts");
@@ -222,8 +223,8 @@ function drawSbar(game, clState) {
   const hadWindow = "window" in globalThis;
   if (!hadWindow) globalThis.window = { devicePixelRatio: 1 };
   // an opaque bar: the translucent default draws through the overlay canvas
-  const oldAlpha = sbar.scr_sbaralpha.value;
-  sbar.scr_sbaralpha.value = 1;
+  const oldAlpha = sbar_common.scr_sbaralpha.value;
+  sbar_common.scr_sbaralpha.value = 1;
   const restoreCl = TC_Set(client_cl, cl);
   const restoreArgs = TC_Set(com_args_state, {
     hipnotic: game === "hipnotic",
@@ -253,7 +254,7 @@ function drawSbar(game, clState) {
     sbar.Sbar_Draw();
   } finally {
     if (!hadWindow) delete globalThis.window;
-    sbar.scr_sbaralpha.value = oldAlpha;
+    sbar_common.scr_sbaralpha.value = oldAlpha;
     restoreArgs();
     restoreCl();
     TC_BindClient();

@@ -21,6 +21,15 @@
 
 import { Sys_PageURL } from "../sys.ts";
 import {
+  NET_ErrorMessage,
+  NET_FailCaughtConnect,
+  NET_FailConnect,
+  NET_FailConnectToMainMenu,
+  NET_WithTimeout,
+  NetClosingSet,
+  NetConnectAttempt,
+} from "../net_connect.ts";
+import {
   NET_MAXMESSAGE,
   net_message,
   net_port,
@@ -54,8 +63,6 @@ const NET_LobbyVerifyError = (data: Uint8Array) =>
 const NET_NewQSocket = (pending?: number) => net_port.newQSocket(pending);
 const NET_QuietConnect = () => net_port.quietConnect();
 const M_ClearReturnOnError = () => net_port.clearReturnOnError();
-const M_ConnectionError = (reason: string) => net_port.connectionError(reason);
-const M_Menu_Main_f = () => net_port.openMainMenu();
 
 let ws_initialized = false;
 
@@ -122,10 +129,11 @@ export interface ws_timeouts_t {
 // Active connections
 const ws_connections = new Map<QSocket, WebSocketConnection>();
 
-// Closed connections whose close has not finished, and the WS_Connect calls
-// waiting for them (see _WS_WaitForClosingConnections)
-const ws_closing = new Set<WebSocketConnection>();
-let ws_closeWaiters: (() => void)[] = [];
+// Closed connections whose close has not finished (see NetClosingSet)
+const ws_closing = new NetClosingSet<WebSocketConnection>();
+
+/** One connect: the sockets its deadline closes */
+type ws_attempt_t = NetConnectAttempt<WebSocket>;
 
 // Outgoing message scratch: [channel:1][header:9][payload]. WebSocket.send
 // copies the bytes before it returns, so one buffer serves every send.
@@ -330,19 +338,19 @@ export function WS_GetAnyMessage(): number {
 // would make each message an asynchronous read.
 function _WS_OpenSocket(
   url: string,
-  attempt: WSConnectAttempt | null,
+  attempt: ws_attempt_t | null,
 ): WebSocket {
   const socket = new WebSocket(url);
   socket.binaryType = "arraybuffer";
-  if (attempt !== null) attempt.sockets.add(socket);
+  if (attempt !== null) attempt.track(socket);
   return socket;
 }
 
 function _WS_CloseSocket(
   socket: WebSocket,
-  attempt: WSConnectAttempt | null,
+  attempt: ws_attempt_t | null,
 ): void {
-  if (attempt !== null) attempt.sockets.delete(socket);
+  if (attempt !== null) attempt.untrack(socket);
   socket.onopen = null;
   socket.onmessage = null;
   socket.onerror = null;
@@ -388,81 +396,6 @@ function _WS_NextMessage(socket: WebSocket): Promise<Uint8Array | null> {
   });
 }
 
-// Resolves to timeoutValue if promise has not settled within timeoutMs.
-function _WS_WithTimeout<T, U>(
-  promise: Promise<T>,
-  timeoutMs: number,
-  timeoutValue: U,
-): Promise<T | U> {
-  // Set at once: a Promise executor runs inside the constructor
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<U>((resolve) => {
-    timer = setTimeout(() => resolve(timeoutValue), timeoutMs);
-  });
-
-  promise.catch(() => {});
-  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
-}
-
-/**
- * One whole connect, lobby join included, as WTConnectAttempt in
- * net_webtransport.ts: its deadline closes every socket it opened and rejects
- * whatever the connect is waiting on.
- */
-class WSConnectAttempt {
-  declare aborted: boolean;
-  declare sockets: Set<WebSocket>;
-  declare quiet: boolean;
-  /** set by abortPromise's executor, which runs inside the constructor */
-  declare _reject: (error: Error) => void;
-  declare abortPromise: Promise<never>;
-  declare _timer: ReturnType<typeof setTimeout> | null;
-
-  constructor(timeoutMs: number) {
-    this.aborted = false;
-    this.sockets = new Set();
-    // web-only: read once, so a later connect can't change how this one fails
-    this.quiet = NET_QuietConnect();
-    this.abortPromise = new Promise<never>((_, reject) => {
-      this._reject = reject;
-    });
-    this.abortPromise.catch(() => {});
-    this._timer = setTimeout(() => {
-      this._timer = null;
-      this.abort(new Error("Connection timed out"));
-    }, timeoutMs);
-  }
-
-  abort(error: Error): void {
-    if (this.aborted === true) return;
-    this.aborted = true;
-
-    for (const socket of this.sockets) {
-      try {
-        socket.close();
-      } catch { /* ignore */ }
-    }
-
-    this.sockets.clear();
-    this._reject(error);
-  }
-
-  wait<T>(promise: Promise<T>): Promise<T> {
-    if (promise != null && typeof promise.catch === "function") {
-      promise.catch(() => {});
-    }
-
-    return Promise.race([promise, this.abortPromise]);
-  }
-
-  finish(): void {
-    if (this._timer !== null) {
-      clearTimeout(this._timer);
-      this._timer = null;
-    }
-  }
-}
-
 // Lobby requests
 //
 // One request per socket to <base>/lobby, in the lobby's framed format
@@ -480,7 +413,7 @@ async function _WS_LobbyRequest(
   serverUrl: string,
   type: number,
   data: Uint8Array,
-  attempt: WSConnectAttempt | null,
+  attempt: ws_attempt_t | null,
 ): Promise<ws_lobby_frame_t> {
   const socket = _WS_OpenSocket(WS_LobbyURL(serverUrl), attempt);
   const guard = <T>(promise: Promise<T>): Promise<T> =>
@@ -488,7 +421,7 @@ async function _WS_LobbyRequest(
 
   try {
     const opened = await guard(
-      _WS_WithTimeout(
+      NET_WithTimeout(
         _WS_WaitOpen(socket).then(() => true),
         WS_LOBBY_TIMEOUT_MS,
         false,
@@ -499,7 +432,7 @@ async function _WS_LobbyRequest(
     const reply = _WS_NextMessage(socket);
     socket.send(_WS_EncodeLobbyFrame(type, data));
     const message = await guard(
-      _WS_WithTimeout(reply, WS_LOBBY_TIMEOUT_MS, undefined),
+      NET_WithTimeout(reply, WS_LOBBY_TIMEOUT_MS, undefined),
     );
     if (message === undefined) throw new Error("Lobby request timed out");
     if (message === null) throw new Error("Connection closed");
@@ -545,7 +478,7 @@ export async function WS_QueryRooms(serverUrl: string): Promise<unknown[]> {
         JSON.parse(new TextDecoder().decode(reply.data)) :
         [];
     } catch (e) {
-      throw new Error("Failed to parse room list: " + _WS_ErrorMessage(e));
+      throw new Error("Failed to parse room list: " + NET_ErrorMessage(e));
     }
 
     if (Array.isArray(rooms) === false) {
@@ -555,7 +488,7 @@ export async function WS_QueryRooms(serverUrl: string): Promise<unknown[]> {
     Con_DPrintf("Got " + rooms.length + " rooms\n");
     return rooms;
   } catch (e) {
-    Con_Printf("WS_QueryRooms error: " + _WS_ErrorMessage(e) + "\n");
+    Con_Printf("WS_QueryRooms error: " + NET_ErrorMessage(e) + "\n");
     throw e;
   }
 }
@@ -593,7 +526,7 @@ export async function WS_CreateRoom(
       room = JSON.parse(new TextDecoder().decode(reply.data));
     } catch (e) {
       throw new Error(
-        "Failed to parse room create response: " + _WS_ErrorMessage(e),
+        "Failed to parse room create response: " + NET_ErrorMessage(e),
       );
     }
 
@@ -607,7 +540,7 @@ export async function WS_CreateRoom(
     Con_Printf("Created room: " + room.id + "\n");
     return room;
   } catch (e) {
-    Con_Printf("WS_CreateRoom error: " + _WS_ErrorMessage(e) + "\n");
+    Con_Printf("WS_CreateRoom error: " + NET_ErrorMessage(e) + "\n");
     throw e;
   }
 }
@@ -617,43 +550,6 @@ export async function WS_CreateRoom(
  * (as COM_ErrorMessage in pak.ts): null or undefined throws a TypeError, a
  * value without a message gives undefined.
  */
-function _WS_ErrorMessage(e: unknown): unknown {
-  if (e === null || e === undefined) {
-    throw new TypeError(
-      "Cannot read properties of " + e + " (reading 'message')",
-    );
-  }
-  return typeof e === "object" && "message" in e ? e.message : undefined;
-}
-
-// Connect failure helpers, as in net_webtransport.ts
-function _WS_ClearRoomFromUrl(): void {
-  // Clear room from URL so refresh doesn't retry; keep the transport choice
-  if (typeof history !== "undefined" && typeof window !== "undefined") {
-    history.replaceState(null, "", Sys_PageURL(null));
-  }
-}
-
-function _WS_FailConnect(reason: string, quiet = NET_QuietConnect()): null {
-  // Web-only: a silent reconnect attempt (cl_reconnect.ts) reports for itself.
-  // quiet is the attempt's, read when it started.
-  if (quiet === true) return null;
-
-  _WS_ClearRoomFromUrl();
-  net_port.setKeyDestMenu();
-  M_ConnectionError(reason);
-  return null;
-}
-
-function _WS_FailConnectToMainMenu(quiet = NET_QuietConnect()): null {
-  if (quiet === true) return null;
-
-  _WS_ClearRoomFromUrl();
-  M_Menu_Main_f();
-  net_port.setKeyDestMenu();
-  return null;
-}
-
 /**
  * Connect to a game server over WebSocket. host can be:
  *   - "wss://host/mp?room=ROOMID": ask the lobby at wss://host/mp for the room
@@ -672,7 +568,7 @@ export async function WS_Connect(host: string | null): Promise<QSocket | null> {
   if (host === null) return null;
 
   // CL_EstablishConnection has just closed the previous connection.
-  await _WS_WaitForClosingConnections();
+  await ws_closing.wait();
 
   let url = WS_ToWebSocketURL(host);
   let roomId: string | null = null;
@@ -687,7 +583,7 @@ export async function WS_Connect(host: string | null): Promise<QSocket | null> {
     }
   } catch {
     Con_Printf("WebSocket: bad address " + host + "\n");
-    return _WS_FailConnectToMainMenu();
+    return NET_FailConnectToMainMenu(NET_QuietConnect());
   }
 
   Con_Printf(
@@ -695,7 +591,10 @@ export async function WS_Connect(host: string | null): Promise<QSocket | null> {
       (roomId !== null ? " (room: " + roomId + ")" : "") + "\n",
   );
 
-  const attempt = new WSConnectAttempt(WS_CONNECT_TIMEOUT_MS);
+  const attempt = new NetConnectAttempt<WebSocket>(
+    WS_CONNECT_TIMEOUT_MS,
+    NET_QuietConnect(),
+  );
 
   try {
     if (roomId === null) {
@@ -713,7 +612,7 @@ async function _WS_ConnectViaLobby(
   url: string,
   host: string,
   roomId: string,
-  attempt: WSConnectAttempt,
+  attempt: ws_attempt_t,
 ): Promise<QSocket | null> {
   let reply: ws_lobby_frame_t;
 
@@ -728,26 +627,27 @@ async function _WS_ConnectViaLobby(
   } catch (error) {
     if (
       attempt.aborted === true ||
-      _WS_ErrorMessage(error) === "Lobby request timed out" ||
-      _WS_ErrorMessage(error) === "Lobby connection timed out"
+      NET_ErrorMessage(error) === "Lobby request timed out" ||
+      NET_ErrorMessage(error) === "Lobby connection timed out"
     ) {
       Con_Printf("WebSocket connect timed out\n");
-      return _WS_FailConnect(
+      return NET_FailConnect(
         "Connection timed out - server may be offline",
         attempt.quiet,
+        true,
       );
     }
 
     Con_Printf(
-      "WebSocket lobby join failed: " + _WS_ErrorMessage(error) + "\n",
+      "WebSocket lobby join failed: " + NET_ErrorMessage(error) + "\n",
     );
-    return _WS_FailConnectToMainMenu(attempt.quiet);
+    return NET_FailConnectToMainMenu(attempt.quiet);
   }
 
   if (reply.type === LOBBY_ERROR) {
     const errMsg = _WS_LobbyErrorText(reply.data);
     Con_Printf("Join failed: " + errMsg + "\n");
-    return _WS_FailConnect(errMsg, attempt.quiet);
+    return NET_FailConnect(errMsg, attempt.quiet, true);
   }
 
   let room: ws_room_t | null = null;
@@ -755,7 +655,7 @@ async function _WS_ConnectViaLobby(
     try {
       room = JSON.parse(new TextDecoder().decode(reply.data));
     } catch (e) {
-      Con_Printf("Failed to parse room reply: " + _WS_ErrorMessage(e) + "\n");
+      Con_Printf("Failed to parse room reply: " + NET_ErrorMessage(e) + "\n");
     }
   }
 
@@ -764,7 +664,11 @@ async function _WS_ConnectViaLobby(
     room.id.length === 0
   ) {
     Con_Printf("Lobby reply had no room\n");
-    return _WS_FailConnect("Server sent an invalid room reply", attempt.quiet);
+    return NET_FailConnect(
+      "Server sent an invalid room reply",
+      attempt.quiet,
+      true,
+    );
   }
 
   // The lobby's reply carries the room's port, which only WebTransport uses:
@@ -783,7 +687,7 @@ async function _WS_ConnectDirect(
   url: string,
   originalHost: string,
   roomId: string | null,
-  attempt: WSConnectAttempt,
+  attempt: ws_attempt_t,
 ): Promise<QSocket | null> {
   Con_Printf("WebSocket connecting directly to " + url + "\n");
 
@@ -799,7 +703,7 @@ async function _WS_ConnectDirect(
     const replyPromise = _WS_NextMessage(socket);
     socket.send(NetChannel_BuildHello(false));
     const payload = await attempt.wait(
-      _WS_WithTimeout(replyPromise, WS_HANDSHAKE_TIMEOUT_MS, undefined),
+      NET_WithTimeout(replyPromise, WS_HANDSHAKE_TIMEOUT_MS, undefined),
     );
 
     if (payload === undefined) {
@@ -828,7 +732,7 @@ async function _WS_ConnectDirect(
       Con_Printf("Server refused connection: " + reply.reason + "\n");
       _WS_CloseSocket(socket, attempt);
       socket = null;
-      return _WS_FailConnect(reply.reason, attempt.quiet);
+      return NET_FailConnect(reply.reason, attempt.quiet, true);
     }
 
     if (attempt.aborted === true) {
@@ -842,7 +746,7 @@ async function _WS_ConnectDirect(
       throw new Error("no free sockets");
     }
 
-    attempt.sockets.delete(socket);
+    attempt.untrack(socket);
 
     sock.address = originalHost;
     sock.driver = net_port.getDriverLevel();
@@ -888,21 +792,13 @@ async function _WS_ConnectDirect(
       _WS_CloseSocket(socket, attempt);
     }
 
-    if (attempt.aborted === true) {
-      Con_Printf(
-        "WebSocket connect timed out after %d seconds\n",
-        WS_CONNECT_TIMEOUT_MS / 1000,
-      );
-      return _WS_FailConnect(
-        "Connection timed out - server may be offline",
-        attempt.quiet,
-      );
-    }
-
-    Con_Printf(
-      "WebSocket direct connect failed: " + _WS_ErrorMessage(error) + "\n",
+    return NET_FailCaughtConnect(
+      attempt,
+      error,
+      WS_CONNECT_TIMEOUT_MS,
+      "WebSocket",
+      "direct connect",
     );
-    return _WS_FailConnectToMainMenu(attempt.quiet);
   }
 }
 
@@ -1070,7 +966,7 @@ export function WS_QSendMessage(sock: QSocket, data: ws_message_t): number {
   try {
     _WS_SendPacket(sock, conn, WS_CHANNEL_RELIABLE, data);
   } catch (error) {
-    Con_Printf("WS_QSendMessage error: " + _WS_ErrorMessage(error) + "\n");
+    Con_Printf("WS_QSendMessage error: " + NET_ErrorMessage(error) + "\n");
     conn.connected = false;
     conn.error = error;
     return -1;
@@ -1135,7 +1031,7 @@ export function WS_CanSendUnreliableMessage(sock: QSocket): boolean {
 /**
  * Graceful close: stop delivering messages and give the server
  * WS_CLOSE_FLUSH_MS to act on the clc_disconnect already sent and close the
- * socket itself (its close is what _WS_WaitForClosingConnections waits for);
+ * socket itself (its close is what ws_closing waits for);
  * then close from this end.
  */
 function _WS_CloseConnection(conn: WebSocketConnection): void {
@@ -1174,27 +1070,7 @@ function _WS_FinishClose(conn: WebSocketConnection): void {
     socket.close(1000);
   } catch { /* ignore */ }
 
-  if (ws_closing.delete(conn) === true) _WS_WakeCloseWaiters();
-}
-
-/**
- * Resolves once every closing connection has finished. Deliberate deviation,
- * as _WT_WaitForClosingConnections in net_webtransport.ts: the C server frees
- * the old slot of a reconnecting IP itself, which would also drop other
- * players behind the same NAT, so the client waits for the server instead.
- */
-function _WS_WaitForClosingConnections(): Promise<void> {
-  if (ws_closing.size === 0) return Promise.resolve();
-  return new Promise<void>((resolve) => {
-    ws_closeWaiters.push(resolve);
-  });
-}
-
-function _WS_WakeCloseWaiters(): void {
-  if (ws_closing.size !== 0) return;
-  const waiters = ws_closeWaiters;
-  ws_closeWaiters = [];
-  for (const resolve of waiters) resolve();
+  ws_closing.finished(conn);
 }
 
 /**

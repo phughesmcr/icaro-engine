@@ -11,6 +11,7 @@ const menu = await import("../src/games/quake/menu.ts");
 const { cl_name } = await import("../src/core/client/cl_main.ts");
 import { TC_BindClient, TC_StateTest } from "./support/client_bind.js";
 const sys = await import("../src/platform/sys.ts");
+const draw = await import("../src/core/gl_draw.ts");
 
 // Replace a global for the length of fn, then put it back.
 async function withGlobals(globals, fn) {
@@ -206,6 +207,43 @@ stateTest(
 );
 
 // Room list: cursor and bad entries
+
+// Tap row i of the room list (rows start at menu y 52, 12 apart).
+function tapRoom(i) {
+  const w = draw.Draw_GetVirtualWidth();
+  const h = draw.Draw_GetVirtualHeight();
+  const x = 160 + (w - 320) / 2;
+  const y = 58 + i * 12 + (h - 200) / 2;
+  menu.M_TouchInput(x, y, w, h, true);
+  cmd.Cbuf_Execute();
+}
+
+stateTest(
+  "a tap selects a room first, but joins at once in a list that scrolls",
+  async () => {
+    await withGlobals(joinGlobals(), async () => {
+      try {
+        reset();
+        cmd.Cmd_ExecuteString("menu_lanconfig");
+        queryCalls[0].d.resolve(rooms("A", "B"));
+        await settle();
+        tapRoom(1);
+        assertEqual(executed.connect.length, 0, "first tap only selects");
+        tapRoom(1);
+        assertEqual(executed.connect.length, 1, "second tap joins");
+
+        reset();
+        cmd.Cmd_ExecuteString("menu_lanconfig");
+        queryCalls[0].d.resolve(rooms(..."ABCDEFGHI"));
+        await settle();
+        tapRoom(1);
+        assertEqual(executed.connect.length, 1, "nine rooms: one tap joins");
+      } finally {
+        key_state.key_dest = keys.key_game;
+      }
+    });
+  },
+);
 
 stateTest(
   "a refresh that returns a shorter list clamps the cursor",

@@ -5,6 +5,8 @@ import { assertEqual } from "./support/assert.js";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
 const gl_rsurf = await import("../src/render/gl_rsurf.ts");
+const gl_lightmap = await import("../src/render/gl_lightmap.ts");
+const gl_world_meshes = await import("../src/render/gl_world_meshes.ts");
 await import("../src/render/gl_rmain.ts");
 const arrays = await import("../src/render/gl_world_arrays.ts");
 const THREE = await import("three");
@@ -180,7 +182,7 @@ function groupsOf(surfs, leafOf = surfs.map(() => 1)) {
     leafs,
     surfaces: surfs,
   };
-  return gl_rsurf.R_CollectWorldBatchGroups(
+  return gl_world_meshes.R_CollectWorldBatchGroups(
     model,
     new Map(surfs.map((s, i) => [s, [leafs[leafOf[i]]]])),
   );
@@ -193,14 +195,14 @@ Deno.test("R_MergeWorldBatchGroups merges textures, splits far-apart regions, an
     const b = makeTexture("metal", 8, 8, 20);
     const odd = makeTexture("odd", 8, 8, 30);
     odd.gl_texture = { image: null };
-    const far = gl_rsurf.WORLD_REGION_MIN_EDGE * 4;
+    const far = gl_world_meshes.WORLD_REGION_MIN_EDGE * 4;
     const surfs = [
       makeSurf(a, 0),
       makeSurf(b, 16),
       makeSurf(a, far),
       makeSurf(odd, 0),
     ];
-    const { merged, rest } = gl_rsurf.R_MergeWorldBatchGroups(
+    const { merged, rest } = gl_world_meshes.R_MergeWorldBatchGroups(
       groupsOf(surfs),
     );
     return {
@@ -236,7 +238,7 @@ Deno.test("R_MergeWorldBatchGroups orders a batch's surfaces by leaf, then surfa
     makeSurf(a, 24),
     makeSurf(b, 32),
   ];
-  const { merged, rest } = gl_rsurf.R_MergeWorldBatchGroups(
+  const { merged, rest } = gl_world_meshes.R_MergeWorldBatchGroups(
     groupsOf(surfs, [3, 1, 2, 1, 3]),
   );
   assertEqual(rest.length, 0, "every texture fits an array");
@@ -387,9 +389,9 @@ function withWorld(fn) {
 
 Deno.test("the lightmap array shares the blocks' data and WebGL2 sends it rows", () => {
   withWorld(() => {
-    const arr = gl_rsurf.R_LightmapArray(0, 3);
+    const arr = gl_lightmap.R_LightmapArray(0, 3);
     if (arr === null) throw new Error("a lit world has a lightmap array");
-    const block = gl_rsurf.lightmapDlightTextures[0];
+    const block = gl_lightmap.lightmapDlightTextures[0];
     assertEqual(
       block.image.data.buffer,
       arr.image.data.buffer,
@@ -411,7 +413,7 @@ Deno.test("the lightmap array shares the blocks' data and WebGL2 sends it rows",
       },
       initTexture() {},
     };
-    gl_rsurf.R_UploadLightmapRect(0, { l: 0, t: 4, w: 1, h: 2 }, r);
+    gl_lightmap.R_UploadLightmapRect(0, { l: 0, t: 4, w: 1, h: 2 }, r);
     assertEqual(calls.length, 1, "the array's layer is sent once");
     assertEqual(calls[0].dst, arr, "to the array");
     assertEqual(calls[0].z, 0, "layer 0");
@@ -427,7 +429,7 @@ Deno.test("the lightmap array shares the blocks' data and WebGL2 sends it rows",
 
 Deno.test("WebGPU: the first array upload carries no layer update, later ones do", () => {
   withWorld(() => {
-    const arr = gl_rsurf.R_LightmapArray(0, 3);
+    const arr = gl_lightmap.R_LightmapArray(0, 3);
     const inits = [];
     const r = {
       backend: { isWebGPUBackend: true },
@@ -437,19 +439,19 @@ Deno.test("WebGPU: the first array upload carries no layer update, later ones do
     };
     // as after the renderer has drawn it: only a new version is sent
     const drawn = arr.version;
-    const block = gl_rsurf.lightmapDlightTextures[0];
+    const block = gl_lightmap.lightmapDlightTextures[0];
     const blockBefore = block.version;
-    gl_rsurf.R_UploadLightmapRect(0, { l: 0, t: 4, w: 1, h: 2 }, r);
+    gl_lightmap.R_UploadLightmapRect(0, { l: 0, t: 4, w: 1, h: 2 }, r);
     assertEqual(arr.version > drawn, true, "a new version to send");
     assertEqual(block.version, blockBefore, "the array alone shows the block");
     assertEqual(inits[0], arr, "the first upload initialises the array");
     assertEqual(arr.layerUpdates.size, 0, "with no layer update");
-    gl_rsurf.R_UploadLightmapRect(0, { l: 0, t: 4, w: 1, h: 2 }, r);
+    gl_lightmap.R_UploadLightmapRect(0, { l: 0, t: 4, w: 1, h: 2 }, r);
     assertEqual(arr.layerUpdates.has(0), true, "the next one updates layer 0");
 
-    gl_rsurf.R_LightmapsContextRestored();
+    gl_lightmap.R_LightmapsContextRestored();
     arr.clearLayerUpdates();
-    gl_rsurf.R_UploadLightmapRect(0, { l: 0, t: 4, w: 1, h: 2 }, r);
+    gl_lightmap.R_UploadLightmapRect(0, { l: 0, t: 4, w: 1, h: 2 }, r);
     assertEqual(
       arr.layerUpdates.size,
       0,

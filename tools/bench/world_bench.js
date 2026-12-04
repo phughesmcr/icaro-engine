@@ -50,6 +50,8 @@ globalThis.__ICARO_QUIET_LOGS = true;
 console.log = () => {};
 
 const gl_rsurf = await import("../../src/render/gl_rsurf.ts");
+const gl_water = await import("../../src/render/gl_water.ts");
+const gl_world_meshes = await import("../../src/render/gl_world_meshes.ts");
 const gl_rmain = await import("../../src/render/gl_rmain.ts");
 // What CL_Host_Register and Renderer.init do (docs/design/engine-interfaces.md 2.1,
 // 2.2): bind the client's frame and world, register the model uploader
@@ -137,7 +139,7 @@ for (const map of MAPS) {
   // The world's liquids as R_BuildWaterBatches groups them: one draw call a
   // group with a surface in the PVS
   const waterBatches = [
-    ...gl_rsurf.R_CollectWaterBatchGroups(world, surfaceToLeaves).values(),
+    ...gl_water.R_CollectWaterBatchGroups(world, surfaceToLeaves).values(),
   ];
 
   // open frustum so the walk is not cut by the (unset) view planes
@@ -205,7 +207,7 @@ for (const map of MAPS) {
     gl_rsurf.R_MarkLeaves();
     vis.push(
       time(() =>
-        gl_rsurf.R_SetWorldBatchVisibility(
+        gl_world_meshes.R_SetWorldBatchVisibility(
           visInfo,
           batches,
           counts,

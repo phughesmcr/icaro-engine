@@ -431,7 +431,7 @@ How it is bound and filled:
   arrays, `refdef` and `fog` are plain fields now (the import cycle is gone). A
   getter that returns a double allocates a heap number on every read, so the
   clock getters (`time`, `oldtime`, `realtime`, `frametime`, `sv_gravity`) are
-  read once per frame or per call, never per surface or per light (`gl_rsurf.ts`
+  read once per frame or per call, never per surface or per light (`gl_surf_anim.ts`
   `R_ReadFrameClock`).
 - **Why accessors.** Copying would need a write next to every writer, and some
   writers replace the object, not its fields:

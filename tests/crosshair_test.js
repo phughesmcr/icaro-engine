@@ -10,7 +10,7 @@ const draw = await import("../src/core/gl_draw.ts");
 const scr = await import("../src/core/client/gl_screen.ts");
 const view = await import("../src/core/client/view.ts");
 const cvar = await import("../src/core/cvar.ts");
-const sbar = await import("../src/games/quake/sbar.ts");
+const sbar_common = await import("../src/games/quake/sbar_common.ts");
 const client = await import("../src/core/client/client.ts");
 const { r_refdef } = await import("../src/core/render.ts");
 import { TC_BindClient, TC_Set } from "./support/client_bind.js";
@@ -60,8 +60,8 @@ Deno.test("the crosshair is centred on scr_vrect, ignores cl_crossx/y and shows 
   const old = [view.crosshair, view.cl_crossx, view.cl_crossy].map((v) =>
     v.string
   );
-  const oldAlpha = sbar.scr_sbaralpha.value;
-  sbar.scr_sbaralpha.value = 1; // an opaque bar takes lines from the view
+  const oldAlpha = sbar_common.scr_sbaralpha.value;
+  sbar_common.scr_sbaralpha.value = 1; // an opaque bar takes lines from the view
   try {
     cvar.Cvar_Set("crosshair", "0");
     assertEqual(crosshairAt(cl, cls), "", "crosshair 0 draws nothing");
@@ -114,7 +114,7 @@ Deno.test("the crosshair is centred on scr_vrect, ignores cl_crossx/y and shows 
       "hidden during intermission (FitzQuake)",
     );
   } finally {
-    sbar.scr_sbaralpha.value = oldAlpha;
+    sbar_common.scr_sbaralpha.value = oldAlpha;
     cvar.Cvar_Set("crosshair", old[0]);
     cvar.Cvar_Set("cl_crossx", old[1]);
     cvar.Cvar_Set("cl_crossy", old[2]);
@@ -133,8 +133,8 @@ Deno.test("Ironwail scr_crosshairscale draws on its own canvas, centred as befor
   }
 
   const oldCrosshair = view.crosshair.string;
-  const oldAlpha = sbar.scr_sbaralpha.value;
-  sbar.scr_sbaralpha.value = 1; // an opaque bar takes lines from the view
+  const oldAlpha = sbar_common.scr_sbaralpha.value;
+  sbar_common.scr_sbaralpha.value = 1; // an opaque bar takes lines from the view
   try {
     cvar.Cvar_Set("crosshair", "1");
     scr.SCR_CalcRefdef();
@@ -151,7 +151,7 @@ Deno.test("Ironwail scr_crosshairscale draws on its own canvas, centred as befor
     assertEqual(crosshairAt(cl, cls), "+@156,92", "scale 3 clamps to 2");
     assertEqual(draw.Draw_GetVirtualWidth(), 320, "canvas scale reset");
   } finally {
-    sbar.scr_sbaralpha.value = oldAlpha;
+    sbar_common.scr_sbaralpha.value = oldAlpha;
     cvar.Cvar_Set("scr_crosshairscale", "0");
     cvar.Cvar_Set("crosshair", oldCrosshair);
     restoreRefdef();

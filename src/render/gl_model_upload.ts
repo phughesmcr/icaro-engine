@@ -68,7 +68,7 @@ function _asQuakeTexture(texture: THREE.Texture): QuakeTexture {
 // drawn with the fullbright texture as an emissive map).
 // fence marks a world cutout ('{') texture, passed with alpha set (Ironwail's
 // TEXPREF_ALPHA): index 255 is transparent, TexMgr_AlphaEdgeFix recolours
-// those texels, and texture._cutout tells gl_rsurf.ts to alpha-test it. As in
+// those texels, and texture._cutout tells gl_world_meshes.ts to alpha-test it. As in
 // TexMgr_LoadImage8's "detect false alpha cases", a fence texture with no
 // index 255 texel loads opaque.
 
