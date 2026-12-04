@@ -278,3 +278,167 @@ Deno.test("the client takes sv_altnoclip from _movevars, and an older server's l
     movevars.altnoclip = oldMovevar;
   }
 });
+
+// Fuzzed client messages (S10): SV_RunClients on a server running the base's
+// start map, with the client on a fake driver that hands it the case.
+
+/** The commands a client sends, with arguments that stress their handlers */
+const FUZZ_ARGS = ["", " 1", " -1", " 99999999999", ' "', " a b c", " %s%n"];
+
+function clientCorpus({ FZ_Bytes }, common, protocol, names) {
+  const { MSG_WriteByte, MSG_WriteShort, MSG_WriteFloat, MSG_WriteString } =
+    common;
+  const stringcmd = (text) =>
+    FZ_Bytes((m) => {
+      MSG_WriteByte(m, protocol.clc_stringcmd);
+      MSG_WriteString(m, text);
+    });
+  const move = FZ_Bytes((m) => {
+    MSG_WriteByte(m, protocol.clc_move);
+    MSG_WriteFloat(m, 1);
+    for (let i = 0; i < 3; i++) MSG_WriteShort(m, 8192);
+    for (let i = 0; i < 3; i++) MSG_WriteShort(m, 200);
+    MSG_WriteByte(m, 3);
+    MSG_WriteByte(m, 10);
+  });
+  const ext = (length, payload) =>
+    FZ_Bytes((m) => {
+      MSG_WriteByte(m, protocol.clc_icaro_ext);
+      MSG_WriteShort(m, 7);
+      MSG_WriteShort(m, length);
+      for (let i = 0; i < payload; i++) MSG_WriteByte(m, i);
+    });
+  const commands = [
+    Uint8Array.of(protocol.clc_nop),
+    Uint8Array.of(protocol.clc_delta, 5),
+    move,
+    move,
+    move,
+    ext(0, 0),
+    ext(6, 6),
+  ];
+  for (let i = 0; i < names.length; i++) {
+    commands.push(stringcmd(names[i] + FUZZ_ARGS[i % FUZZ_ARGS.length]));
+  }
+  commands.push(stringcmd("say " + "x".repeat(600)));
+
+  const known = [
+    protocol.clc_nop,
+    protocol.clc_disconnect,
+    protocol.clc_move,
+    protocol.clc_stringcmd,
+    protocol.clc_delta,
+    protocol.clc_icaro_ext,
+    0xff, // reads as -1, C's end of message
+  ];
+  const opcodes = [];
+  for (let i = 0; i < 256; i++) if (!known.includes(i)) opcodes.push(i);
+  return {
+    commands,
+    bad: [
+      ext(1, 0),
+      ext(0x7fff, 4),
+      ext(0xffff, 4),
+      Uint8Array.of(protocol.clc_disconnect),
+    ],
+    opcodes,
+    captured: [],
+  };
+}
+
+Deno.test("fuzzed client messages never throw, and a bad client is dropped", async () => {
+  const fuzz = await import("./support/fuzz.js");
+  const { TD_WithBasePak } = await import("./support/test_data.js");
+  const { headless_init, headless_map } = await import(
+    "../server/headless_host.ts"
+  );
+  await TD_WithBasePak((pak) => headless_init({ pak }));
+  await headless_map("start");
+
+  const net = await import("../src/core/net.ts");
+  const common = await import("../src/core/common.ts");
+  const protocol = await import("../src/games/quake/protocol.ts");
+  const { Cmd_ClientNames } = await import("../src/core/cmd.ts");
+  const { sv, svs } = await import("../src/core/server/server.ts");
+  const { SV_ConnectClient } = await import("../src/core/server/sv_main.ts");
+  const { SV_RunClients } = await import("../src/core/server/sv_user.ts");
+  const { msg_state } = await import("../src/core/msg_state.ts");
+  const { net_state } = await import("../src/core/net_state.ts");
+
+  const corpus = clientCorpus(fuzz, common, protocol, Cmd_ClientNames());
+
+  const queue = [];
+  const driver = net.MAX_NET_DRIVERS - 1;
+  const savedDriver = net.net_drivers[driver];
+  net.net_drivers[driver] = {
+    initialized: true,
+    QGetMessage() {
+      if (queue.length === 0) return 0;
+      const bytes = queue.shift();
+      SZ_Clear(net.net_message);
+      common.SZ_Write(net.net_message, bytes, bytes.length);
+      return 1;
+    },
+    QSendMessage: () => 1,
+    SendUnreliableMessage: () => 1,
+    CanSendMessage: () => true,
+    Close() {},
+  };
+
+  const client = svs.clients[0];
+  const loopback = client.netconnection;
+  function connect() {
+    const sock = new net.qsocket_t();
+    sock.disconnected = false;
+    sock.driver = driver;
+    sock.address = "fuzz";
+    sock.lastMessageTime = Infinity; // never times out
+    // SV_DropClient closes it, which frees a socket on the active list
+    sock.next = net_state.net_activeSockets;
+    net_state.net_activeSockets = sock;
+    net_state.net_activeconnections++;
+    client.netconnection = sock;
+    SV_ConnectClient(0);
+    client.spawned = true;
+  }
+
+  const quiet = fuzz.FZ_Quiet();
+  const guard = fuzz.FZ_BoundReads(msg_state);
+  try {
+    connect();
+    let dropped = 0;
+    let kept = 0;
+    // every command has to be one the server accepts, or "truncated" and
+    // "opcode" cases could pass for the wrong reason
+    for (const bytes of corpus.commands) {
+      queue.push(bytes);
+      SV_RunClients();
+      assert(client.active, "a valid command dropped the client: " + bytes);
+      sv.paused = false;
+    }
+    fuzz.FZ_Run({ count: 4000, corpus }, (c) => {
+      guard.reset();
+      queue.length = 0;
+      // a second message in the same frame checks that reading goes on
+      queue.push(c.bytes, corpus.commands[0]);
+      SZ_Clear(client.message);
+      SV_RunClients();
+      if (client.active) {
+        assert(!c.mustFail, "the bad client was not dropped");
+        assert(queue.length === 0, "messages left unread");
+        kept++;
+      } else {
+        assert(client.netconnection === null, "dropped but still connected");
+        dropped++;
+        connect();
+      }
+      sv.paused = false;
+    });
+    assert(dropped > 1000 && kept > 500, `dropped ${dropped}, kept ${kept}`);
+  } finally {
+    guard.restore();
+    quiet();
+    net.net_drivers[driver] = savedDriver;
+    client.netconnection = loopback;
+  }
+});
