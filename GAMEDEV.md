@@ -121,9 +121,10 @@ Tools for checking a game, for you and the agent:
 - **`deno task dev-run`, `deno task dev-mcp`** (the `icaro-dev` MCP server in
   `.mcp.json`), **`deno task dev-tour`**: scripted sessions, headless or in a
   browser, that load maps, step the game and take screenshots
-  ([tools/dev/README.md](tools/dev/README.md)). Their `game` option doesn't yet
-  work with the `icaro` base; it does with `librequake`, which looks for the
-  game in `<data>/librequake/<game>/`.
+  ([tools/dev/README.md](tools/dev/README.md)). With the `icaro` base, their
+  `game` option finds your game in `<data>/icaro/<game>/`, beside a base built
+  from the checkout: `open({ base: "icaro", game: "<game>" })`, or
+  `deno task dev-tour --base icaro --game <game>` to load each of your maps.
 - **`deno task smoke`**: a headless Chromium check of both renderers
   ([tools/browser/README.md](tools/browser/README.md)).
 
@@ -169,7 +170,6 @@ The engine is GPL-2 ([README.md](README.md#license) has the details):
   own paks. Players can add a mod's paks under Options, Game data, but that
   was made for mods of id's data and hasn't been checked with a game on
   Icaro's base.
-- The developer tools' `game` option with the `icaro` base.
 - A starter template for a game directory, and a pak-packing command.
 - Installer packaging for the desktop app, and mobile builds.
 - A game module other than Quake's: a game is a Quake-format game for now.

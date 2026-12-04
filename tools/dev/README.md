@@ -144,9 +144,10 @@ config), so one script can hold several.
 | `timeout` | Milliseconds a call may take before the session is killed (2 m) |
 
 `base: "icaro"` is built from the checkout's `base/` when the session opens; the
-other bases are read from the data folder. For now `game` can't be used with
-`base: "icaro"`: its base folder is the session's temporary one, which has no
-game directories. Headless has no renderer and no sound
+other bases are read from the data folder. With `base: "icaro"`, `game` is
+looked for in `<data>/icaro/<game>/`, beside the built base, as `-base icaro`
+does, and needs a `pak0.pak` there (`GAMEDEV.md`). Headless has no renderer and
+no sound
 (`server/headless_host.ts`). On both backends the game is in lockstep: it
 advances only inside `map`, `cmd` and `step`.
 
@@ -167,7 +168,7 @@ options:
 
 The page takes its command line from the URL, so there are no `args`, and `game`
 is one directory with a `pak0.pak`, looked for under the base (for `librequake`,
-`<data>/librequake/<game>`). `open` throws, naming the data folder, when a pak
+`<data>/librequake/<game>`; for `icaro`, `<data>/icaro/<game>`). `open` throws, naming the data folder, when a pak
 is missing, so the launcher never downloads one. A `ref` whose
 `package-lock.json` differs from the installed modules runs `npm ci`.
 

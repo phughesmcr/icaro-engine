@@ -99,9 +99,6 @@ export function Dev_BrowserOptions(options) {
   ) {
     throw new Error("open: bad game directory " + JSON.stringify(games[0]));
   }
-  if (games.length === 1 && base === "icaro") {
-    throw new Error('open: game can\'t be used with base "icaro"');
-  }
   if (renderer !== null && RENDERERS.includes(renderer) === false) {
     throw new Error(
       "open: renderer is one of " + RENDERERS.join(", ") + ", not " +
