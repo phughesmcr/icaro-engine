@@ -149,7 +149,11 @@ and docs are merged by hand if two touch them).
 - Nothing new listens beyond `127.0.0.1`. Harness rooms bind `127.0.0.1`
   (`-ip`), network tests live in `tests/net/` and get `--allow-net=127.0.0.1`
   only, in `deno task test-net` (not part of `ci`, decision 7), and MCP over HTTP binds
-  `127.0.0.1` only (decision 3).
+  `127.0.0.1` only (decision 3). One exception, accepted 2026-12-04: in
+  `deno task netplay-browser` (9.6, run by hand), Vite and the lobby bind
+  `127.0.0.1`, but Chromium's WebRTC opens UDP sockets on every interface and
+  announces `.local` names by mDNS while a run lasts; no Chromium flag limits it
+  to loopback. Its peers still connect only over `127.0.0.1`.
 - Injected loss and jitter take a seed, and every number carries its seed,
   profile and run count; real-time noise is given as a range.
 - Wire changes go inside `PROTOCOL_ICARO` with `ICARO_REVISION` bumped, client
