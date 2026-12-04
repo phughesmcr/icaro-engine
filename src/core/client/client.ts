@@ -246,6 +246,11 @@ export class client_state_t {
   declare zoom: number;
   /** Ironwail: 1 zooming in, -1 out, 0 at rest */
   declare zoomdir: number;
+  /**
+   * Ironwail: the server forces the underwater sound filter (//v_water),
+   * though the view isn't in a liquid leaf (a mod's liquid brush entity)
+   */
+  declare forceunderwater: boolean;
   declare last_received_message: number;
   declare model_precache: (model_t | null)[];
   declare sound_precache: (sfx_t | null)[];
@@ -325,6 +330,7 @@ export class client_state_t {
     // to decay light values and smooth step ups
     this.zoom = 0;
     this.zoomdir = 0;
+    this.forceunderwater = false;
 
     this.last_received_message = 0; // (realtime) for net trouble icon
 

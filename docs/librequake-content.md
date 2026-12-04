@@ -23,14 +23,17 @@ serves no id pak.
 
 ## The launcher and the gate
 
-`main.js` waits on `Intro_Gate` before it loads any game data. Nothing
-pak-related is fetched until a person presses a button, so crawlers, link
-previews and other bots that load the page never download a pak or the zip (on a
-local development host the gate may send a HEAD for the id1 paks and for
-LibreQuake that the dev server finds in the data folder; see below). `sw.js`
+`main.js` waits on `Intro_Gate` before it loads any game data. Once the launcher
+is painted, the page fetches Icaro's own paks: the engine pak
+(`static/icaro/engine.pak`), and the base pak (`static/icaro/id1/pak0.pak`) when
+the base's Play is on the page. It fetches neither when the browser reports
+Save-Data, or after a button has been pressed. LibreQuake and a player's own
+data are never fetched before a person presses a button, so crawlers, link
+previews and other bots that load the page download neither the zip nor id's
+paks (on a local development host the gate may send a HEAD for the id1 paks and
+for LibreQuake that the dev server finds in the data folder; see below). `sw.js`
 caches no pak of LibreQuake's or a player's: those live in the browser's
-storage. The only paks it keeps are Icaro's own: its base
-(`static/icaro/id1/pak0.pak`) and its engine pak (`static/icaro/engine.pak`).
+storage. The only paks it keeps are Icaro's own two.
 
 What a launch starts (`Intro_Want`):
 

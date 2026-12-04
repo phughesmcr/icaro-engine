@@ -1,8 +1,10 @@
 # Phase 8: agent and MCP interfaces for engine development
 
-Design note, 2026-12-03, on `dev` `9c808ac`. Nothing here is built. The steps
-are Phase 8 in `architecture-plan.md`; the maintainer's decisions are at the
-end.
+Design note, 2026-12-03, on `dev` `9c808ac`. Nothing here was built then. Since,
+**Done (#516):** step 8.1, the headless session and scenario runner
+(`tools/dev/README.md`), and **Done (#514):** step 8.6, inspection of cvars,
+commands and files. The steps are Phase 8 in `architecture-plan.md`; the
+maintainer's decisions are at the end.
 
 This is about the tools an agent uses to **build** Icaro: to inspect, drive and
 verify it. `agent-interface.md` is about agents **playing** it, and its

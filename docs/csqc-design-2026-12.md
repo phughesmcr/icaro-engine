@@ -2,9 +2,10 @@
 
 Step 7.9 of [architecture-plan.md](architecture-plan.md), for finding F2 of
 [fidelity-baseline-2026-12.md](fidelity-baseline-2026-12.md). A design note,
-written before any code changed. Step 7.10 builds it (parts a to d are done:
-#490, #494, #502, #501); the maintainer approved its cut on 2026-12-03
-([Decided](#decided-on-2026-12-03)).
+written before any code changed. Step 7.10 builds it (parts a to e are done, the
+HUD included: #490, #494, #502, #501, #510; loose files, part f, and Arcane
+Dimensions' extras, part g, are not); the maintainer approved its cut on
+2026-12-03 ([Decided](#decided-on-2026-12-03)).
 
 Reference: Ironwail at `3fa96fe` (`host.c`, `pr_exec.c`, `pr_edict.c`,
 `pr_cmds.c`, `sbar.c`, `cl_parse.c`, `cl_main.c`, `sv_main.c`, `sv_user.c`).

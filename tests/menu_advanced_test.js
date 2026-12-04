@@ -116,6 +116,18 @@ Deno.test("advanced menu: stepping stops sliders at their ends and wraps choices
   assertEqual(M_CvarItem_Step(flag, 2, -1), 0, "any non-zero toggles off");
 });
 
+Deno.test("advanced menu: the Sound page toggles the underwater filter", () => {
+  const page = advancedPages.find((p) => p.title === "Sound");
+  const item = page.items.find((i) => i.cvar === "snd_waterfx");
+  assertEqual(item?.label, "Water muffling", "Ironwail's label");
+  assertEqual(M_CvarItem_IsSlider(item), false, "not a slider");
+  assertEqual(M_CvarItem_IsChoice(item), false, "not a choice");
+  // Ironwail "toggle snd_waterfx": any nonzero value goes off
+  assertEqual(M_CvarItem_Step(item, 1, 1), 0, "off");
+  assertEqual(M_CvarItem_Step(item, 2, 1), 0, "a stronger value goes off");
+  assertEqual(M_CvarItem_Step(item, 0, 1), 1, "on");
+});
+
 Deno.test("advanced menu: slider fractions and value text", () => {
   assertEqual(M_CvarItem_Fraction(pitch, -90), 0, "left end");
   assertEqual(M_CvarItem_Fraction(pitch, -45), 1, "right end");

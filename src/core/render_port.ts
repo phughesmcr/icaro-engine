@@ -53,6 +53,7 @@ export interface RenderFrame {
   readonly refdef: RefDef; // r_refdef itself (plain field)
   readonly viewentity: number; // accessor: cl.viewentity
   readonly maxclients: number; // accessor: cl.maxclients (cheat locks, skins)
+  readonly forceunderwater: boolean; // accessor: cl.forceunderwater (warp)
   readonly viewent: entity_t; // accessor: cl.viewent (replaced by CL_ClearState)
   // Accessor: cls.state === ca_connected && cls.signon === SIGNONS. Read by
   // R_SoftEmuLookupTable in endFrame, which also runs when V_RenderView doesn't.
@@ -287,4 +288,5 @@ export interface SoundListener {
   readonly viewentity: number; // cl.viewentity: its sounds aren't spatialized
   readonly worldmodel: model_t | null; // listener's leaf; null unless connected
   readonly frametime: number; // host_frametime (ambient fade)
+  readonly forceunderwater: boolean; // cl.forceunderwater (//v_water)
 }

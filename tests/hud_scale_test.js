@@ -8,6 +8,7 @@ globalThis.window = { devicePixelRatio: 1 }; // gl_draw.ts sizes the virtual scr
 const draw = await import("../src/core/gl_draw.ts");
 const scr = await import("../src/core/client/gl_screen.ts");
 const sbar = await import("../src/games/quake/sbar.ts");
+const hud = await import("../src/games/quake/gl_screen_hud.ts");
 const { cl } = await import("../src/core/client/client.ts");
 const { r_refdef } = await import("../src/core/render.ts");
 import { TC_BindClient, TC_Set } from "./client_bind.js";
@@ -125,6 +126,54 @@ Deno.test("SCR_CalcRefdef leaves room for the scaled status bar", () => {
     sbar.scr_sbarscale.value = saved;
     sbar.scr_sbaralpha.value = savedAlpha;
     restoreRefdef();
+    restoreCl();
+  }
+});
+
+// Sbar_Draw's Draw_TileClear calls. On the 320x240 virtual screen: the bar is
+// 320 * scr_sbarscale physical pixels of 640 wide.
+Deno.test("Sbar_Draw tiles beside a status bar narrower than the screen", () => {
+  const restoreCl = TC_Set(cl, { intermission: 0, gametype: 0 });
+  const savedScale = sbar.scr_sbarscale.value;
+  const savedAlpha = sbar.scr_sbaralpha.value;
+  const savedStyle = sbar.scr_hudstyle.value;
+  const strips = (size = 100) => {
+    const lines = hud.SCR_HudLines(size, 2);
+    const n = hud.SCR_SbarStrips();
+    return `${lines}:${Array.from(hud.sbar_strips.subarray(0, n * 2))}`;
+  };
+  try {
+    sbar.scr_hudstyle.value = 0;
+    sbar.scr_sbaralpha.value = 1;
+    sbar.scr_sbarscale.value = 1; // 160 of 320 virtual pixels
+    assertEqual(strips(100), "24:0,80,240,80", "viewsize 100");
+    assertEqual(strips(110), "12:0,80,240,80", "viewsize 110");
+    assertEqual(strips(120), "0:", "viewsize 120");
+
+    cl.gametype = 1; // deathmatch: the bar is on the left
+    assertEqual(strips(), "24:160,160", "deathmatch");
+    cl.gametype = 0;
+
+    cl.intermission = 1;
+    assertEqual(strips(), "24:", "intermission");
+    cl.intermission = 0;
+
+    sbar.scr_sbarscale.value = 0; // the bar is as wide as the screen
+    assertEqual(strips(), "48:", "full-width bar");
+    sbar.scr_sbarscale.value = 1;
+
+    // the view is under the bar
+    for (const alpha of [0.75, 0]) {
+      sbar.scr_sbaralpha.value = alpha;
+      assertEqual(strips(), "0:", "scr_sbaralpha " + alpha);
+    }
+    sbar.scr_sbaralpha.value = 1;
+    sbar.scr_hudstyle.value = 1;
+    assertEqual(strips(), "0:", "modern HUD");
+  } finally {
+    sbar.scr_sbarscale.value = savedScale;
+    sbar.scr_sbaralpha.value = savedAlpha;
+    sbar.scr_hudstyle.value = savedStyle;
     restoreCl();
   }
 });

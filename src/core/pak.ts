@@ -14,6 +14,12 @@ import { CRC_Init, CRC_ProcessByte, CRC_Value } from "./crc.ts";
 import { COM_SkipPath } from "./sz.ts";
 import { COM_GameDirIsValid } from "../platform/sys.ts";
 import { com_args_state } from "./com_args_state.ts";
+import {
+  PAK_BASE_URL,
+  PAK_ENGINE_URL,
+  Pak_ReadBody,
+  Pak_TakePrefetched,
+} from "../platform/pak_prefetch.ts";
 
 const MAX_FILES_IN_PACK = 2048;
 
@@ -247,7 +253,7 @@ export function COM_AddGameDirectory(
 }
 
 /** Where the app keeps Icaro's engine pak (tools/base/engine_pak.js) */
-export const COM_ENGINE_PAK_URL = "static/icaro/engine.pak";
+export const COM_ENGINE_PAK_URL = PAK_ENGINE_URL;
 
 // Why bytes can't be mounted as a pak, or null. COM_LoadPackFile and
 // COM_LoadPackDirectory stop the game on some of these and trust the rest.
@@ -289,9 +295,13 @@ function COM_PackProblem(bytes: Uint8Array): string | null {
  */
 export async function COM_AddEnginePak(url: string): Promise<boolean> {
   try {
-    // whole, without Range requests: it is small (under 256 KiB)
+    // whole, without Range requests: it is small (under 256 KiB). The
+    // launcher may have fetched it already (platform/pak_prefetch.ts)
+    const prefetched = await Pak_TakePrefetched(url);
     let bytes: Uint8Array;
-    if (typeof Deno !== "undefined" && !/^https?:/.test(url)) {
+    if (prefetched !== null) {
+      bytes = new Uint8Array(prefetched);
+    } else if (typeof Deno !== "undefined" && !/^https?:/.test(url)) {
       bytes = await Deno.readFile(url);
     } else {
       const response = await fetch(url);
@@ -1417,6 +1427,11 @@ async function COM_OpenLazyPack(
   return pack;
 }
 
+/** Whether url is Icaro's base pak, relative or on another origin */
+export function COM_IsBasePakURL(url: string): boolean {
+  return url === PAK_BASE_URL || url.endsWith("/" + PAK_BASE_URL);
+}
+
 /**
  * Fetches a .pak file and returns a Promise<pack_t>. A local path is read in
  * Deno; an http(s) URL, or any URL in the browser, is fetched. A pak bigger
@@ -1424,6 +1439,10 @@ async function COM_OpenLazyPack(
  * that needs a server that honours Range requests: one that ignores them
  * (python3 -m http.server does) answers the first, 12-byte request with the
  * whole pak, which then loads whole as before.
+ * Icaro's base pak is asked for whole at once: it is always small, and a
+ * browser sends Accept-Encoding: identity with Range, so asking for its size
+ * first would bring it uncompressed. If the launcher has fetched it already,
+ * those bytes are used.
  * With optional set, a missing file (Deno NotFound, HTTP 404, or a body that
  * is not a PACK, such as a web host's index.html fallback) returns null
  * without a message, as COM_AddGameDirectory stops quietly at the first
@@ -1477,8 +1496,22 @@ export async function COM_FetchPak(
     }
   }
 
-  // Browser: ask for the header only, to learn the pak's size
-  let response = await fetch(url, { headers: { Range: "bytes=0-11" } });
+  const prefetched = Pak_TakePrefetched(url, onProgress);
+  if (prefetched !== null) {
+    const bytes = await prefetched;
+    // null: it failed, so ask again below
+    if (bytes !== null) {
+      Sys_Printf("Loaded " + url + " (" + bytes.byteLength + " bytes)\n");
+      return COM_LoadPackFile(filename || url, bytes);
+    }
+  }
+
+  // Browser: ask for the header only, to learn the pak's size; Icaro's base
+  // pak is asked for whole (see above)
+  let response = await fetch(
+    url,
+    COM_IsBasePakURL(url) ? undefined : { headers: { Range: "bytes=0-11" } },
+  );
   if (!response.ok) {
     // 416: an empty file, which has no byte 0
     if (response.status === 404) com_fetchmissing = true;
@@ -1533,35 +1566,7 @@ export async function COM_FetchPak(
   }
 
   // 200: the whole pak, either asked for or because Range was ignored
-  let buffer;
-  const contentLength = response.headers.get("content-length");
-
-  if (onProgress && contentLength && response.body) {
-    const total = parseInt(contentLength, 10);
-    const reader = response.body.getReader();
-    const chunks = [];
-    let received = 0;
-
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-
-      chunks.push(value);
-      received += value.length;
-      onProgress(Math.min(1, received / total));
-    }
-
-    buffer = new ArrayBuffer(received);
-    const dest = new Uint8Array(buffer);
-    let offset = 0;
-    for (const chunk of chunks) {
-      dest.set(chunk, offset);
-      offset += chunk.length;
-    }
-  } else {
-    buffer = await response.arrayBuffer();
-    if (onProgress) onProgress(1);
-  }
+  const buffer = await Pak_ReadBody(response, onProgress);
 
   if (optional && !isPack(new Uint8Array(buffer))) return null;
 
