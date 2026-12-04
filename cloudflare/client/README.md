@@ -15,7 +15,8 @@ per file and 20,000 files per version.
 ## Files
 
 - `build.js`: fills `dist/` from an allowlist and bundles the engine
-  (`deno task client-build`).
+  (`deno task client-build`, or `deno task client-build-game <game>` for a
+  fork's game directory).
 - `wrangler.jsonc`: the Worker, its assets folder (`dist/`) and the Custom
   Domain.
 - `src/worker.js` and `src/nonce.js`: the script that adds a nonce to the page's
@@ -38,12 +39,62 @@ precaches and `index.html` links is on the allowlist. `web/static/llms.txt` (the
 play surface, for agents on the page) is copied as it is, and the build fails
 without it.
 
-Two paks are deployed, both Icaro's own: its base, at
+Two paks are always deployed, both Icaro's own: its base, at
 `static/icaro/id1/pak0.pak`, and its engine pak, at `static/icaro/engine.pak`.
 The build makes them from the tracked files in `base/` with
 `deno task
 base-build`'s code (no compiler: `progs.dat` is committed), and the
-check on `dist/` allows those exact paths and no other pak.
+check on `dist/` allows those exact paths and no other pak, except a game
+directory's below.
+
+### A fork's game directory
+
+A fork that makes its own game as a game directory over Icaro's base
+([GAMEDEV.md](../../GAMEDEV.md)) ships it with:
+
+```bash
+deno task client-build-game <game>
+```
+
+It builds what `client-build` does, plus:
+
+- **The game's paks**, from the data folder (`$ICARO_DATA`, else `~/.quake`),
+  never from git: `<data>/icaro/<game>/pak0.pak`, `pak1.pak`, ... go to
+  `dist/static/icaro/<game>/` under the same names, lower-cased. Nothing else in
+  the folder ships (the build lists what it left out), so keep `progs.dat`,
+  maps and the rest inside the paks. Each pak must be under 25 MiB.
+- **The default game**: `dist/index.html` gets
+  `<meta name="icaro-game" content="<game>">`, and a visit whose URL names
+  neither `?base=` nor `?game=` (a bare visit, a `?map=` or `?room=` link)
+  becomes `?base=icaro&game=<game>` before the page reads it
+  (`URLCfg_DefaultGameSearch`). `?base=` or `?game=` still pick other content.
+- **Offline play**: `sw.js`'s `GAME_PAKS` lists the game's paks, which the
+  worker keeps with Icaro's own (see "Headers and caching"), and `_headers`
+  gives them the paks' `Content-Type`.
+
+What it refuses, before it touches `dist/`:
+
+- a game named like a folder of id's, commercial or LibreQuake's data, music,
+  a mission pack or a reserved game directory (`id1`, `hipnotic`, `rogue`,
+  `quoth`, `rerelease`, `mg1`, `mg3`, `dopa`, `ctf`, `librequake`, `music`,
+  `icaro`, `splash`, `screenshots`), in any case, or a name `?game=` wouldn't
+  take;
+- a symlink for `<data>/icaro/`, the game's folder or anything in it, which
+  could point at id's data;
+- a folder without `pak0.pak`, a pak numbered past a gap (it would never
+  load), and a file that isn't a pak;
+- a pak holding any file (1 KiB or larger, under any name) that is also in a
+  pak of id's or commercial data in the same data folder: the paks under
+  `id1/`, `hipnotic/`, `rogue/`, `rerelease/`, `mg1/`, `mg3/`, `dopa/` and
+  `ctf/`. Files of Icaro's own paks are allowed. LibreQuake's aren't compared:
+  its licences let a game ship them, with their credits.
+
+The comparison only sees the data that is on the build machine, and only inside
+paks: build where id's and the rerelease's data, if you have them, are in the
+data folder. It reads the whole disk (`--allow-read`), since the data folder can
+be anywhere, and is never skipped as cached. After it, a plain
+`deno task client-build` runs again rather than reuse that `dist/` (it hashes
+`dist/index.html` with its inputs).
 
 `src/app/main.ts` and `src/` aren't copied. The build bundles them (see "The bundle"
 below), and the bundle may be made only from files the allowlist selected.
@@ -95,8 +146,9 @@ Each deploy uploads only files that changed. Players get the new version on
 their next load: `sw.js` fetches the page and code network-first, and keeps its
 precache under a `CACHE_NAME` that names the build, so the new worker drops the
 old build's cache when it activates. The only paks deployed are Icaro's own two,
-its base and its engine pak (see "What gets deployed"): LibreQuake and a
-player's own data live in the player's browser storage.
+its base and its engine pak, and a fork's game directory's when it builds with
+`client-build-game` (see "What gets deployed"): LibreQuake and a player's own
+data live in the player's browser storage.
 
 LibreQuake's release zips are too big for static assets (25 MiB a file) and
 aren't deployed here: `../librequake/` serves `/static/librequake/v0.09-beta/`
@@ -176,8 +228,8 @@ Caching is Cloudflare's default: no long-lived caching (`max-age=0`,
 cross-origin isolation headers are set or needed (the engine doesn't use
 `SharedArrayBuffer`).
 
-Icaro's two paks are sent as `Content-Type: application/x-protobuf` (also in
-`_headers`). They are no protobuf: Cloudflare compresses only a fixed list of
+Icaro's two paks, and a game directory's, are sent as
+`Content-Type: application/x-protobuf` (also in `_headers`). They are no protobuf: Cloudflare compresses only a fixed list of
 content types, `application/octet-stream` isn't on it and this one is. Under
 `wrangler dev` the 825,015-byte pak came as 111,576 bytes of Brotli or 130,402
 of gzip. The deployed edge hasn't been checked.
@@ -185,8 +237,10 @@ of gzip. The deployed edge hasn't been checked.
 Static assets ignore `Range` and answer with the whole file (seen under
 `wrangler dev`). A browser asks for no compression on a `Range` request, so the
 page and `sw.js` both ask for Icaro's paks without one, and they come compressed
-whether or not the worker controls the page yet. `sw.js` keeps them in their own
-cache (`icaro-base-v1`) and answers ranges from that copy offline. The
+whether or not the worker controls the page yet. `sw.js` keeps them, and the
+paks a game build lists in `GAME_PAKS`, in their own cache (`icaro-base-v1`)
+and answers ranges from that copy offline. On activate it drops a pak in that
+cache that the deploy no longer ships. The
 LibreQuake zips' download needs a host that honours `Range` (see above).
 
 With the default `html_handling`, `/index.html` redirects to `/`. `sw.js`
