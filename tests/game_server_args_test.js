@@ -409,3 +409,44 @@ Deno.test("room exit rules reach QuakeC through the cvar list: noexit/samelevel 
     for (const [n, v] of saved) cvar.Cvar_Set(n, v === null ? "0" : v);
   }
 });
+
+Deno.test("-ip binds the listeners to one address, -wshost still wins", () => {
+  assertEqual(createConfig().ip, null, "wildcards by default");
+
+  const config = parseArgs(["-ip", "127.0.0.2"], createConfig());
+  assertEqual(config.ip, "127.0.0.2", "-ip");
+  assertEqual(config.wsHost, "127.0.0.2", "the WebSocket listener too");
+  assertEqual(configError(config), null, "valid");
+
+  for (
+    const args of [
+      ["-ip", "127.0.0.1", "-wshost", "0.0.0.0"],
+      ["-wshost", "0.0.0.0", "-ip", "127.0.0.1"],
+    ]
+  ) {
+    assertEqual(
+      parseArgs(args, createConfig()).wsHost,
+      "0.0.0.0",
+      "-wshost " + args.join(" "),
+    );
+  }
+
+  assertEqual(
+    configError(parseArgs(["-ip", "::1"], createConfig())),
+    null,
+    "IPv6",
+  );
+});
+
+Deno.test("-ip without a valid address is fatal", () => {
+  assertEqual(
+    configError(parseArgs(["-ip"], createConfig())),
+    "NET_Init: you must specify an IP address after -ip",
+    "no address",
+  );
+  assertEqual(
+    configError(parseArgs(["-ip", "localhost"], createConfig())),
+    "localhost is not a valid IP address",
+    "a name",
+  );
+});

@@ -20,6 +20,9 @@
  * per-IP limits see the same key.
  *
  * Both processes need `--allow-net=[::]:<port>,0.0.0.0:<port>`.
+ *
+ * A room started with -ip <addr> binds that address alone, with no wildcard
+ * and no fallback (--allow-net=<addr>:<port> is then enough).
  */
 
 export const QUIC_IPV6_ANY = "::";
@@ -55,13 +58,22 @@ function _isFatalBindError(error: unknown): boolean {
 }
 
 /**
- * Bind QUIC endpoints on `port` for both IPv6 and IPv4 clients.
+ * Bind QUIC endpoints on `port` for both IPv6 and IPv4 clients, or on
+ * `hostname` alone when it is given (-ip).
  * Throws if no endpoint could be bound, or if the port is already in use.
  */
 export function QUIC_OpenEndpoints(
   port: number,
   create: QuicEndpointFactory = _defaultFactory,
+  hostname: string | null = null,
 ): QuicEndpoints {
+  if (hostname !== null) {
+    return {
+      endpoints: [create({ hostname, port })],
+      description: hostname.includes(":") ? "[" + hostname + "]" : hostname,
+    };
+  }
+
   let v6: Deno.QuicEndpoint | null = null;
   try {
     v6 = create({ hostname: QUIC_IPV6_ANY, port });

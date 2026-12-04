@@ -5,6 +5,7 @@
 // Rooms are normally spawned by lobby_server.ts via room_process_manager.ts,
 // which passes scoped --allow-net/--allow-read flags.
 
+import { isIP } from "node:net";
 import { Sys_FloatTime, Sys_Printf } from "../src/platform/sys.ts";
 import {
   COM_AddGameDirectory,
@@ -126,6 +127,7 @@ export interface GameServerConfig {
   gameDir: string | null;
   wsPort: number | null;
   wsHost: string;
+  ip: string | null;
   wsTls: boolean;
   noWebTransport: boolean;
   trustProxy: boolean;
@@ -150,6 +152,7 @@ export function createConfig(): GameServerConfig {
     gameDir: null, // -game <dir>: load <basedir>/<dir> too (mg1, a mod...)
     wsPort: null, // -wsport <port>: also accept WebSocket clients (TCP)
     wsHost: "127.0.0.1", // -wshost <addr>: WebSocket listen address
+    ip: null, // -ip <addr>: the address the listeners bind (net_wins.c)
     wsTls: false, // -wstls: wss:// with -cert/-key instead of plain ws://
     noWebTransport: false, // -nowt: no WebTransport listener (needs -wsport; no cert unless -wstls)
     trustProxy: false, // -trustproxy: trust the forwarded client address from any peer
@@ -173,6 +176,7 @@ export function parseArgs(
   args: readonly string[] = Deno.args,
   config: GameServerConfig = CONFIG,
 ): GameServerConfig {
+  let wsHostGiven = false;
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
     if (arg === "-port" && args[i + 1]) {
@@ -211,6 +215,10 @@ export function parseArgs(
       }
     } else if (arg === "-wshost" && args[i + 1]) {
       config.wsHost = args[++i];
+      wsHostGiven = true;
+    } else if (arg === "-ip") {
+      // A missing address stays "", which configError refuses
+      config.ip = args[++i] ?? "";
     } else if (arg === "-wstls") {
       config.wsTls = true;
     } else if (arg === "-nowt") {
@@ -245,14 +253,27 @@ export function parseArgs(
       GAME_OPTION_RANGES.teamplay[1],
     );
   }
+  // -ip also moves the WebSocket listener, unless -wshost names its own
+  if (config.ip !== null && config.ip !== "" && wsHostGiven === false) {
+    config.wsHost = config.ip;
+  }
   return config;
 }
 
 /**
  * Why config can't start, or null. A room needs at least one listener, so
  * -nowt needs -wsport.
+ *
+ * -ip needs an address, as net_wins.c WINS_Init (which calls Sys_Error).
+ * Deviation: C's inet_addr takes IPv4 only; IPv6 is accepted too.
  */
 export function configError(config: GameServerConfig): string | null {
+  if (config.ip === "") {
+    return "NET_Init: you must specify an IP address after -ip";
+  }
+  if (config.ip !== null && isIP(config.ip) === 0) {
+    return config.ip + " is not a valid IP address";
+  }
   if (config.noWebTransport && config.wsPort === null) {
     return "-nowt needs -wsport: the room would have no listener";
   }
@@ -475,6 +496,7 @@ async function Host_Init_Server() {
   } else {
     WT_SetConfig({
       port: CONFIG.port,
+      hostname: CONFIG.ip,
       certFile: CONFIG.certFile,
       keyFile: CONFIG.keyFile,
     });
