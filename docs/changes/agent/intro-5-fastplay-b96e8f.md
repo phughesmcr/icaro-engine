@@ -7,10 +7,5 @@
   slow-phone profile (1.6 Mbit/s, 150 ms, 4x CPU, local server), press Play to
   engine up went from 7.5 s to 3.7 s when pressed as soon as the button shows,
   and from 5.1 s to 0.56 s when pressed 8 s later.
-- `librequake-content.md`, the intro page section ("Nothing pak-related is
-  fetched until a person presses a button"): once the launcher is painted, the
-  page fetches Icaro's own two paks, never under Save-Data. LibreQuake and a
-  player's own data are still never fetched before a press, so bots that load
-  the page download neither.
 - `architecture-plan.md`, "In flight": intro design step 5 is built, with the
   uncompressed base-pak fetch without the service worker fixed.
