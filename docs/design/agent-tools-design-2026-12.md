@@ -252,8 +252,10 @@ machine.
    process runs the server (`sv.active`) and every client is the loopback one,
    so a browser-hosted room with guests refuses.
 5. Transport is the child's pipes (and stdio for MCP). Nothing listens on the
-   network except the Vite dev server on `127.0.0.1`; the browser backend
-   refuses a non-loopback `ICARO_URL`.
+   network except the Vite dev server on `127.0.0.1` and the netplay harness's
+   own room, a WebSocket listener on `127.0.0.1` that lasts one run
+   (`tools/netplay/`, Phase 9 decision 2); the browser backend refuses a
+   non-loopback `ICARO_URL`.
 6. The browser backend uses its own fresh Playwright profile, never the user's
    browser.
 7. A script is code with the runner's permissions: it is run from a local path

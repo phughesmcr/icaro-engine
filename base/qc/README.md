@@ -2,7 +2,7 @@
 
 The source of the base game's `progs.dat`, and the compiled file itself
 (`docs/base-content.md`, step 6): a player who can walk, jump and change map,
-with no weapons and no monsters. It is GPL-2.0-or-later, written for Icaro and
+alone or with others, with no weapons and no monsters. It is GPL-2.0-or-later, written for Icaro and
 not copied from id's QuakeC; `defs.qc` follows the order of id's `defs.qc` for
 the system globals and fields, because the engine reads them by offset
 (`src/core/server/progdefs.ts`, header CRC 5927).
@@ -11,11 +11,22 @@ the system globals and fields, because the engine reads them by offset
 | -------------- | -------------------------------------------------------------------------------------------------- |
 | `progs.src`    | The compile order: `progs.dat`, then the four `.qc` files                                          |
 | `defs.qc`      | System globals and fields, constants, the builtins the base calls, `.string map`                   |
-| `world.qc`     | `main`, `StartFrame`, `worldspawn` (precaches only `progs/player.mdl`)                             |
-| `client.qc`    | Connect, disconnect, parms, `PutClientInServer`, `ClientKill`, `PlayerPreThink` (jump), post-think |
-| `triggers.qc`  | `info_player_start`, `trigger_changelevel`                                                         |
+| `world.qc`    | `main`, `StartFrame`, `worldspawn` (precaches only `progs/player.mdl`), `SUB_Remove`               |
+| `client.qc`   | Connect, disconnect, parms, spawn points and telefrag, `ClientKill`, `PlayerPreThink` (jump)       |
+| `triggers.qc` | The `info_player_*` spawn points, `trigger_changelevel`                                            |
 | `progs.dat`    | The compiled QuakeC, committed; written by `deno task base-qc`, never by hand                      |
 | `progs.sha256` | The hash of the `.qc` and `.src` files `progs.dat` was compiled from, written by the same task     |
+
+## More than one player
+
+`SelectSpawnPoint` follows id's `QW/progs/client.qc`: in deathmatch a random
+`info_player_deathmatch` with no player within 84 units, else any. In coop (and
+without either) it is `info_player_start`, else the first free
+`info_player_coop`, where id hands them out in turn. Each arrival is wrapped in
+`spawn_tdeath`'s trigger (`QW/progs/triggers.qc`). The base has no damage, so a
+player in the way is moved to a spawn point nobody is touching instead of dying,
+and stays put when there is none. A map needs as many spawn points as players:
+with one, the second player is stuck in the first.
 
 ## Changing the QuakeC
 

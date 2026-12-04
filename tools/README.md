@@ -12,6 +12,9 @@ it has one, says how to run it; `deno.json` has a task for the common ones.
   (`deno task smoke`, `deno task perf`).
 - `dev/`: scripted engine sessions and their tools (`dev-run`, `dev-tour`,
   `dev-compare`, `bench-ab`, `ref`).
+- `netplay/`: a room and several headless clients with injected latency and
+  loss, and what each measured (`deno task netplay`); a browser-hosted room in
+  two headless pages (`deno task netplay-browser`).
 - `room/`: room-server load and memory probes.
 - `archive/`: the WebRTC spike (`docs/design/browser-hosted-rooms.md`).
 - `fetch_data.js` (`deno task fetch-data`), `layer_graph.js` and
