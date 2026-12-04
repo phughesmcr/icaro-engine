@@ -325,6 +325,31 @@ export default async function ({ open }) {
 }
 ```
 
+## MCP server
+
+`server/dev_mcp.ts` serves these sessions as MCP tools over stdio, for a client
+that would rather call tools than write a script. `.mcp.json` names it
+`icaro-dev`; by hand:
+
+```bash
+deno task dev-mcp
+```
+
+| Tool            | Arguments after `session`                                       |
+| --------------- | --------------------------------------------------------------- |
+| `open`          | no `session`; `open`'s options but `ref`, `checkout`, `timeout` |
+| `map`, `cmd`    | `name`; `text`                                                  |
+| `step`          | `tics`, `action`                                                |
+| `dev`           | `module`, `fn`, `args` (a list)                                 |
+| `mark`, `log`   | `log` takes `since`                                             |
+| `shot`, `stats` | `file`: a `.png` name without folders, under `tools/dev/out/`   |
+| `close`         |                                                                 |
+
+`open` returns the id (`s1`, `s2`, ...) that the others take. Calls run one at a
+time, in arrival order, and every session ends with the server. There is no
+`eval` tool: for that, write a script. `server/agent_mcp.ts`, the server for
+playing, has none of these tools.
+
 ## Writes
 
 `src/app/dev/guard.ts` holds the one write check: `Dev_CheckWrite(what)` throws
