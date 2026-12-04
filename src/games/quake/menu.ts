@@ -132,6 +132,7 @@ import { host_timing } from "../../core/host_state.ts";
 import { qc_services } from "./qc_services.ts";
 import { com_args_state } from "../../core/com_args_state.ts";
 import type { ClientPic } from "../../core/game_module.ts";
+import type { net_room_t } from "../../core/net_main.ts";
 
 // MENU STATES
 
@@ -2033,7 +2034,8 @@ function M_HostInBrowser(mapName: string) {
     },
     spawnCount,
     true,
-  ).then((room) => {
+  ).then((reply) => {
+    const room = reply as net_room_t & { id: string; public?: boolean };
     Con_Printf(
       "Room code: %s (%s)\n",
       room.id,
@@ -2179,7 +2181,8 @@ function M_GameOptions_Key(key: number) {
             maxPlayers: maxplayers,
             hostName: cl_name.string,
             options: M_GameOptionValues(),
-          }).then((room) => {
+          }).then((reply) => {
+            const room = reply as net_room_t | null | undefined;
             if (M_CreateRoomCurrent(token) === false) {
               // The player left Start Game; don't pull them into the room.
               Con_Printf("Ignoring room created after Start Game was left\n");

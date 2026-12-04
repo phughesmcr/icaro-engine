@@ -12,6 +12,7 @@ import {
   Storage_GetSetting,
   Storage_ListSettingKeys,
   Storage_RemoveSetting,
+  Storage_RequestPersistence,
   Storage_SetSetting,
 } from "../platform/storage_port.ts";
 import {
@@ -1664,40 +1665,13 @@ const AUTOSAVE_DIR = "autosave/";
 // Web-only (the C writes files): saves live in localStorage, which Safari may
 // evict for sites that aren't installed. Ask for persistent storage once, after
 // the first user-initiated save, never at boot (some browsers prompt).
-let persist_requested = false;
-
 function Host_RequestPersistentStorage() {
-  if (persist_requested === true) return;
-  if (typeof navigator === "undefined" || navigator === null) return;
-  const storage = navigator.storage;
-  if (
-    storage === undefined || storage === null ||
-    typeof storage.persist !== "function"
-  ) return;
-  persist_requested = true;
-
-  try {
-    const ask = () =>
-      storage.persist().then(
-        (granted) =>
-          Con_DPrintf(
-            "Persistent storage %s.\n",
-            granted === true ? "granted" : "denied",
-          ),
-        () => {},
-      );
-
-    if (typeof storage.persisted === "function") {
-      storage.persisted().then(
-        (already) => already === true ? undefined : ask(),
-        () => {},
-      );
-    } else {
-      ask();
-    }
-  } catch {
-    // fire and forget
-  }
+  Storage_RequestPersistence((granted) =>
+    Con_DPrintf(
+      "Persistent storage %s.\n",
+      granted === true ? "granted" : "denied",
+    )
+  );
 }
 
 /**

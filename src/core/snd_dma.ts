@@ -1442,6 +1442,9 @@ AUDIO_RegisterPort({
   getAudioContext: S_GetAudioContext,
   getMasterGain: S_GetMasterGain,
   setSoundCallbacks: S_SetCallbacks,
+  updateLevels: S_UpdateLevels,
+  getHiFreqLevel: S_GetHiFreqLevel,
+  getLoFreqLevel: S_GetLoFreqLevel,
   umxFindMusic: UMX_FindMusic,
 });
 
@@ -1449,7 +1452,4 @@ INPUT_RegisterPort({
   sBlockSound: S_BlockSound,
   sUnblockSound: S_UnblockSound,
   sUnlockAudio: S_UnlockAudio,
-  sUpdateLevels: S_UpdateLevels,
-  sGetHiFreqLevel: S_GetHiFreqLevel,
-  sGetLoFreqLevel: S_GetLoFreqLevel,
 });

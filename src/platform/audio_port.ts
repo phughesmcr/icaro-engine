@@ -2,7 +2,8 @@
 // Target-neutral CD/BGM music port (docs/archive/architecture-plan-2026-11.md
 // step 11, P3). Core sound/cmd/cvar/pak/umx hooks register into audio_port;
 // browser cd_audio.ts registers its playback driver here so cl_parse.ts and
-// other game/core code never import browser cd_audio.ts directly.
+// other game/core code never import browser cd_audio.ts directly. in_web.ts
+// reads the sound levels for gamepad rumble here too.
 
 import { Sys_Printf } from "./sys.ts";
 import type { CvarDesc } from "./vid_state.ts";
@@ -54,6 +55,10 @@ export interface AudioPort {
   getAudioContext: () => AudioContext | null;
   getMasterGain: () => GainNode | null;
   setSoundCallbacks: (cbs: SoundCallbacks) => void;
+  /** snd_dma.ts S_UpdateLevels and the two levels it filters (gamepad rumble) */
+  updateLevels: () => void;
+  getHiFreqLevel: () => number;
+  getLoFreqLevel: () => number;
   umxFindMusic: (bytes: Uint8Array) => UMXMusic | null;
 }
 
@@ -84,6 +89,9 @@ export const audio_port: AudioPort = {
   getAudioContext: () => null,
   getMasterGain: () => null,
   setSoundCallbacks: (_cbs: SoundCallbacks) => {},
+  updateLevels: () => {},
+  getHiFreqLevel: () => 0,
+  getLoFreqLevel: () => 0,
   umxFindMusic: (_bytes: Uint8Array) => null,
 };
 
