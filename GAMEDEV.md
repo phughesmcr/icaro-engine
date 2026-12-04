@@ -83,7 +83,9 @@ git fetch upstream && git merge upstream/dev
 ## Make content
 
 The map and QuakeC tools aren't in this repository; the user installs the ones
-they need.
+they need. To start, copy [templates/game/](templates/game/README.md) to
+`games/<game>/` in the fork: a room map, a little QuakeC on top of `base/qc/`,
+and the commands that build, pack and open it.
 
 - **Maps**: an editor such as [TrenchBroom](https://trenchbroom.github.io/),
   compiled with [ericw-tools](https://github.com/ericwa/ericw-tools) (`qbsp`,
@@ -174,7 +176,6 @@ The engine is GPL-2 ([README.md](README.md#license) has the details):
   own paks. Players can add a mod's paks under Options, Game data, but that
   was made for mods of id's data and hasn't been checked with a game on
   Icaro's base.
-- A starter template for a game directory.
 - Installer packaging for the desktop app, and mobile builds.
 - A game module other than Quake's: a game is a Quake-format game for now.
 

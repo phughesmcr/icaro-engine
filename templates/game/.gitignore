@@ -1,0 +1,8 @@
+# what the README's commands build: the pak's files, not sources
+build/
+# the map compiler's by-products beside the .map
+maps/*.bsp
+maps/*.lit
+maps/*.prt
+maps/*.log
+maps/*.json

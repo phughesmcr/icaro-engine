@@ -173,3 +173,25 @@ Deno.test("base qc: the pak built with progs.dat holds it, within the budget", (
   }
   assert(found, "progs.dat is in the pak");
 });
+
+// templates/game/ (GAMEDEV.md) compiles base/qc/ by relative path, then its own
+Deno.test("base qc: the starter template compiles the base's files, in order, then its own", () => {
+  const lines = (text) =>
+    text.split("\n").map((l) => l.replace(/\/\/.*/, "").trim())
+      .filter((l) => l !== "");
+  const base = lines(new TextDecoder().decode(sources.get("qc/progs.src")));
+  const dir = fileURLToPath(new URL("../templates/game/qc/", import.meta.url));
+  const template = lines(Deno.readTextFileSync(dir + "progs.src"));
+  assertEqual(template[0], "../build/progs.dat", "its output");
+  assertEqual(
+    template.slice(1, base.length).join(),
+    base.slice(1).map((f) => "../../../base/qc/" + f).join(),
+    "the base's files",
+  );
+  for (const file of template.slice(1)) {
+    assert(
+      Deno.statSync(dir + file).isFile,
+      "templates/game/qc/progs.src names a missing " + file,
+    );
+  }
+});
