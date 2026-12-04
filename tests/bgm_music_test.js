@@ -4,6 +4,7 @@
 
 import { assertEqual } from "./assert.js";
 const cmd = await import("../src/core/cmd.ts");
+const { audio_port } = await import("../src/platform/audio_port.ts");
 const cd_audio = await import("../src/platform/browser/cd_audio.ts");
 const bgm_tracker = await import("../src/platform/browser/bgm_tracker.ts");
 const snd_dma = await import("../src/core/snd_dma.ts");
@@ -580,8 +581,24 @@ Deno.test("music with an unhandled extension stops the music and says so", async
   await withMusic({}, () => {
     cd_audio.CDAudio_Play(2, true);
     const el = FakeAudio.last;
-    cmd.Cmd_ExecuteString("music boss.mid", 0);
+    const printed = [];
+    const oldPrintf = audio_port.conPrintf;
+    audio_port.conPrintf = (fmt, ...args) => {
+      printed.push(args.length === 0 ? fmt : `${fmt} ${args.join(" ")}`);
+    };
+    try {
+      cmd.Cmd_ExecuteString("music boss.mid", 0);
+    } finally {
+      audio_port.conPrintf = oldPrintf;
+    }
+    assertEqual(
+      printed.join(""),
+      "Unhandled extension for %s\n boss.mid",
+      "says so",
+    );
+    // a pause and resume would start the track again if it were still on
     const plays = el.plays.length;
+    cd_audio.CDAudio_Pause();
     cd_audio.CDAudio_Resume();
     assertEqual(el.plays.length, plays, "stopped first, as BGM_Play");
   });

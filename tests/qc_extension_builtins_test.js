@@ -388,14 +388,10 @@ Deno.test("sprintf formats as C printf", () => {
     ["%.0d", 0, ""],
     ["%c", 65, "A"],
     ["%v", [1, -2.5, 0.125], "1 -2.5 0.125"],
-    ["%s|%5s|%-5s|%.2s", null, null],
   ];
 
   try {
     for (const [fmt, value, want] of floats) {
-      if (value === null) {
-        continue;
-      }
       call(627, fmt, value);
       assertEqual(retS(), want, `sprintf( "${fmt}", ${value} )`);
     }

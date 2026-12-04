@@ -5,7 +5,7 @@
 // NetQuake-physics mode over the same synthetic map, frame by frame, and
 // require the same origin and velocity.
 
-import { assertNear } from "./assert.js";
+import { assertEqual, assertNear } from "./assert.js";
 import { CONTENTS_EMPTY, CONTENTS_SOLID } from "../src/core/bspfile.ts";
 import {
   MSG_BeginReading,
@@ -651,7 +651,7 @@ Deno.test("NQ prediction: the teleport time and punchangle run down per step, al
     from.origin.set([-400, -200, 24]);
     from.onground = true;
     from.teleporttime = 0.5;
-    from.punchangle.set([0, 0, 0]);
+    from.punchangle.set([-4, 0, 0]);
     const cmd = {
       msec: 250,
       angles: new Float32Array(3),
@@ -662,5 +662,8 @@ Deno.test("NQ prediction: the teleport time and punchangle run down per step, al
     };
     CL_PredictUsercmd(from, to, cmd, false, false); // 3 steps of 83 ms
     assertNear(to.teleporttime, 0.25, 0.001, "teleporttime after 250 ms");
+    // DropPunchAngle: 10 degrees a second
+    assertNear(to.punchangle[0], -1.5, 0.001, "punch pitch after 250 ms");
+    assertEqual(to.punchangle[1], 0, "punch yaw");
   });
 });

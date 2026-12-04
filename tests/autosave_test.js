@@ -5,6 +5,8 @@
 // Host_AutoLoad, sv_autoload): when it saves and what death loads.
 
 import { assert } from "./assert.js";
+import { Con_SetPrintFunctions } from "../src/core/common.ts";
+import { Con_DPrintf, Con_Printf } from "../src/core/console.ts";
 import {
   headless_frame,
   headless_init,
@@ -207,14 +209,21 @@ Deno.test("autosave: refusals match save, without printing", () => {
     localStorage.removeItem(SLOT_KEY);
     localStorage.removeItem(AUTOSAVE_META_KEY);
     Host_AutosaveVisible();
+    const printed = [];
     const restore = setup();
+    Con_SetPrintFunctions(
+      (fmt) => printed.push(fmt),
+      (fmt) => printed.push(fmt),
+    );
     try {
       assert(Host_AutoSave() === false, what + ": saved");
       assert(
         localStorage.getItem(SLOT_KEY) === null,
         what + ": wrote the slot",
       );
+      assert(printed.length === 0, what + ": printed " + printed.join(""));
     } finally {
+      Con_SetPrintFunctions(Con_Printf, Con_DPrintf); // as Host_Init set them
       restore();
     }
   };

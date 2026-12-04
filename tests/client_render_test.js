@@ -11,6 +11,8 @@ const view = await import("../src/core/client/view.ts");
 const THREE = await import("three");
 const { cl, cls, cl_dlights } = await import("../src/core/client/client.ts");
 const { sv } = await import("../src/core/server/server.ts");
+const { cl_state } = await import("../src/core/client/cl_state.ts");
+const { cl_nopred } = await import("../src/core/client/cl_pred.ts");
 const { r_origin } = await import("../src/core/render.ts");
 const { TR_BindClient, cl_frame } = await import("./render_bind.js");
 TR_BindClient();
@@ -118,21 +120,38 @@ Deno.test("particle TSL material configures instanced SpriteNodeMaterial with sc
   assertEqual(mat.depthWrite, false, "depthWrite off");
 });
 
-Deno.test("view effects use entity state when prediction is not running", () => {
+Deno.test("view effects use prediction only on a remote connection that predicts", () => {
   const oldActive = sv.active;
   const oldDemo = cls.demoplayback;
+  const oldNopred = cl_nopred.value;
+  const oldPredicting = cl_state.cl_prediction_active;
 
   try {
-    sv.active = true;
+    sv.active = false;
     cls.demoplayback = false;
+    cl_nopred.value = 0;
+    cl_state.cl_prediction_active = true;
+    assertEqual(view.V_UsePrediction(), true, "remote client");
+
+    sv.active = true;
     assertEqual(view.V_UsePrediction(), false, "local server");
 
     sv.active = false;
     cls.demoplayback = true;
     assertEqual(view.V_UsePrediction(), false, "demo playback");
+
+    cls.demoplayback = false;
+    cl_nopred.value = 1;
+    assertEqual(view.V_UsePrediction(), false, "cl_nopred 1");
+
+    cl_nopred.value = 0;
+    cl_state.cl_prediction_active = false;
+    assertEqual(view.V_UsePrediction(), false, "prediction not running");
   } finally {
     sv.active = oldActive;
     cls.demoplayback = oldDemo;
+    cl_nopred.value = oldNopred;
+    cl_state.cl_prediction_active = oldPredicting;
   }
 });
 

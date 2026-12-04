@@ -24,6 +24,7 @@ import {
   svc_stufftext,
 } from "../src/games/quake/protocol.ts";
 import { client_t, sv, svs } from "../src/core/server/server.ts";
+import { r_bound } from "../src/core/r_bind.ts";
 import { net_state } from "../src/core/net_state.ts";
 import { GetEdictFieldValue, PR_AllocEdicts } from "../src/core/pr_edict.ts";
 import { sv_edgefriction, sv_maxvelocity } from "../src/core/server/sv_phys.ts";
@@ -794,5 +795,23 @@ Deno.test("SV_RunClients drops a client whose connection fails through server_co
   }
   if (dropped.length !== 1 || dropped[0] !== false) {
     throw new Error(`expected one SV_DropClient(false), got ${dropped}`);
+  }
+});
+
+Deno.test("sv_main gives the renderer's debug view the server's player", () => {
+  const prev = host_state.sv_player;
+  const fakePlayer = {
+    free: false,
+    v: { origin: [0, 0, 0], view_ofs: [0, 0, 22] },
+  };
+  try {
+    host_state.sv_player = fakePlayer;
+    assertEqual(
+      r_bound.r_debugserver.player(),
+      fakePlayer,
+      "the DebugServerView returns the active sv_player",
+    );
+  } finally {
+    host_state.sv_player = prev;
   }
 });

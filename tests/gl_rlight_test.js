@@ -164,8 +164,6 @@ Deno.test("dynamic light marks use the renderer frame counter", () => {
     assertEqual(surface.dlightbits[1], 0, "stale high word cleared");
 
     assertEqual(++r_state.r_framecount, 42, "advanced renderer frame");
-    assertEqual(r_state.r_framecount, 42, "renderer frame binding");
-    assertEqual(r_state.r_framecount, 42, "shared frame binding");
     assertEqual(
       surface.dlightframe,
       r_state.r_framecount,

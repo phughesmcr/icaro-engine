@@ -158,11 +158,6 @@ Deno.test("model clearing disposes only map-owned Three textures", () => {
   }
 });
 
-Deno.test("server texture shim supports map texture disposal", () => {
-  const texture = new THREE.DataTexture();
-  texture.dispose();
-});
-
 Deno.test("missing textures use the persistent checkerboard", () => {
   gl_model.Mod_Init();
   const fallback = gl_model.R_InitTextures();

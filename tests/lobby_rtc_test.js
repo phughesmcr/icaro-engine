@@ -485,6 +485,19 @@ Deno.test("signals and heartbeats are rate limited per socket", async () => {
     sdpMid: "0",
   }, RTC_LOBBY_LIMITS.messageWindowMs);
   assertEqual(next.length, 1, "relayed again after the window");
+
+  // The host's heartbeats share its socket's budget
+  const beat = (players, now = 0) =>
+    lobby.handle("h1", LOBBY_HEARTBEAT, json({ players }), now);
+  for (let i = 0; i < 3; i++) await beat(1);
+  await beat(2);
+  assertEqual(lobby.record("h1").room.players, 1, "fourth heartbeat dropped");
+  await beat(2, RTC_LOBBY_LIMITS.messageWindowMs);
+  assertEqual(
+    lobby.record("h1").room.players,
+    2,
+    "heartbeat applied after the window",
+  );
 });
 
 Deno.test("LOBBY_JOIN: joiners still signalling count toward a full room, and joins are rate limited per IP", async () => {

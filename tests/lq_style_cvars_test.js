@@ -3,8 +3,6 @@
 // gl_rdebug.ts and vid.ts VID_SetScaleDivisor).
 
 import { assertEqual } from "./assert.js";
-import { host_state } from "../src/core/host_state.ts";
-import { r_bound } from "../src/core/r_bind.ts";
 import { vid_state } from "../src/platform/vid_state.ts";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
@@ -336,23 +334,5 @@ Deno.test("r_softemu: the pass palettizes and takes over the view blend", () => 
     cl_frame.v_contrast = oldContrast;
     v_blend.set(oldBlend);
     gl_polyblend.value = oldPolyblend;
-  }
-});
-
-Deno.test("sv_main registers a DebugServerView backed by sv_phys.sv_player", () => {
-  const prev = host_state.sv_player;
-  const fakePlayer = {
-    free: false,
-    v: { origin: [0, 0, 0], view_ofs: [0, 0, 22] },
-  };
-  try {
-    host_state.sv_player = fakePlayer;
-    assertEqual(
-      r_bound.r_debugserver.player(),
-      fakePlayer,
-      "the DebugServerView returns the active sv_player",
-    );
-  } finally {
-    host_state.sv_player = prev;
   }
 });

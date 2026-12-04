@@ -2148,6 +2148,8 @@ Deno.test("XR snap turn needs the stick back near centre; smooth turn follows xr
         xr.lookX = -0.8;
         move();
         assertEqual(yaw(), 0, "below 0.3 re-arms; left push snaps back");
+        xr.lookX = 0;
+        move(); // re-arm, so only the threshold stops the next push
         xr.lookX = 0.7;
         move();
         assertEqual(yaw(), 0, "exactly 0.7 does not trigger");

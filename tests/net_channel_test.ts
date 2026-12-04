@@ -12,7 +12,6 @@ import {
   NetChannel_ParseHandshakeReply,
   NetChannel_Sequencer,
   NetChannel_ValidateClientHello,
-  type PacketChannel,
   type SequencedSocket,
 } from "../src/platform/net_channel.ts";
 import {
@@ -253,28 +252,11 @@ Deno.test("NetChannel_Sequencer enforces maxPendingMessages cap and wraps plain 
   const ensured = NetChannel_EnsureSequencer(fixture);
   assertEqual(ensured.pendingCount, 1, "sees pre-populated messages");
 
-  // Frame helper + PacketChannel structural check
+  // NetChannel_FramePacket prefixes the 16-bit length
   const framed = NetChannel_FramePacket(new Uint8Array([10, 20, 30]));
   assertEqual(framed.length, 5, "framed length");
   assertEqual(framed[0], 3, "frame len low");
   assertEqual(framed[1], 0, "frame len high");
-
-  const sent: Uint8Array[] = [];
-  const channel: PacketChannel = {
-    sendReliable(data) {
-      sent.push(data);
-    },
-    sendUnreliable(data) {
-      sent.push(data);
-    },
-    close() {},
-    bufferedAmount() {
-      return 0;
-    },
-    maxDatagram: 1200,
-  };
-  channel.sendReliable(framed);
-  assertEqual(sent.length, 1, "PacketChannel sendReliable works");
 });
 
 Deno.test("NET_RegisterPort rejects a hook net_port doesn't have", () => {

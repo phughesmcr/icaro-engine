@@ -253,8 +253,11 @@ Deno.test("room creation is limited per IP and globally", () => {
     assert.equal(checkCreateAllowed("10.0.0." + ip, t), null);
     n++;
   }
-  assert.match(checkCreateAllowed("10.0.0.99", t), /busy/);
-  // A global rejection must not spend the IP's own budget
+  // A global rejection must not spend the IP's own budget: reject half a
+  // window later, so a wrongly spent hit would still count once the global
+  // hits from t have expired
+  const mid = t + LIMITS.createWindowMs / 2;
+  assert.match(checkCreateAllowed("10.0.0.99", mid), /busy/);
   const later = t + LIMITS.createWindowMs;
   for (let i = 0; i < LIMITS.createsPerIpPerWindow; i++) {
     assert.equal(checkCreateAllowed("10.0.0.99", later), null);
