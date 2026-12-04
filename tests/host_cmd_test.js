@@ -36,7 +36,7 @@ TC_BindClientHost({
 });
 const { svc_setangle } = await import("../src/games/quake/protocol.ts");
 
-// The 2021 re-release's `vibrate` command (docs/rerelease-gaps.md 6i). It is
+// The 2021 re-release's `vibrate` command (docs/archive/rerelease-gaps.md 6i). It is
 // a no-op: run from the command buffer with its argument, it prints nothing.
 const printed = [];
 

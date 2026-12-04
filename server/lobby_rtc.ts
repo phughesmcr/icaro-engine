@@ -1,6 +1,6 @@
 // Lobby for browser-hosted rooms: the state machine shared by the Deno lobby
 // (server/lobby_server.ts) and the Cloudflare lobby Worker
-// (cloudflare/lobby/). The design is docs/browser-hosted-rooms.md,
+// (cloudflare/lobby/). The design is docs/design/browser-hosted-rooms.md,
 // "Signalling and the lobby". New module, with no C counterpart.
 //
 // A browser tab hosts a room by sending LOBBY_HOST on a lobby socket it keeps

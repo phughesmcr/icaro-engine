@@ -186,7 +186,7 @@ The maintainer decided these on 26 November 2026.
    (`id-Software/quake-rerelease-qc`) and the mods' sources, not from string
    scans. A heuristic scan of the shipped `progs.dat` suggests `bf`,
    `disconnect`, `menu_credits`, `restart`, `skill`, `impulse`, `spawn`,
-   `horde`, `clear`, `-attack` and (per `docs/rerelease-gaps.md`) `fog`.
+   `horde`, `clear`, `-attack` and (per `docs/archive/rerelease-gaps.md`) `fog`.
    **read**
 3. **LibreQuake: downloaded on first run.** Its art is BSD and its QuakeC GPL-2.
    Release zips are 56–116 MB. Pin a release asset hosted outside the repository

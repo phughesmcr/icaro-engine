@@ -1,5 +1,5 @@
 // Not in C. The three.js implementation of the Renderer port
-// (docs/engine-interfaces.md 2.1 to 2.5): one object over the existing
+// (docs/design/engine-interfaces.md 2.1 to 2.5): one object over the existing
 // renderer modules, which the client reaches only through the port. Only
 // src/app/render_browser.ts imports this module.
 

@@ -1,5 +1,5 @@
 // Drives the throwaway Durable Object in worker.js to settle the Workers
-// Free plan's open questions in docs/always-on-hosting.md:
+// Free plan's open questions in docs/archive/always-on-hosting.md:
 //
 // 1. The CPU limit per invocation (10 ms or 30 s), for an HTTP request and
 //    for a WebSocket message.

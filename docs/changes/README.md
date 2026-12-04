@@ -12,9 +12,9 @@ notes or PR numbers:
 - the status section of `audit/README.md`, and the "addressed" notes in the
   `audit/` track files
 - a doc's status line or `## Status` section (`architecture-plan.md`,
-  `browser-hosted-rooms.md`, `mobile-roadmap.md`, `agent-interface.md`,
-  `librequake-content.md`, `style-cleanup-plan.md`)
-- the done-lists of the snapshots (`port-review.md`, `rerelease-gaps.md`)
+  `design/browser-hosted-rooms.md`, `mobile-roadmap.md`, `design/agent-interface.md`,
+  `librequake-content.md`, `archive/style-cleanup-plan.md`)
+- the done-lists of the snapshots (`archive/port-review.md`, `archive/rerelease-gaps.md`)
 - what a `README.md` index line says has been built or checked
 
 Everything else that a change makes wrong (how a command, cvar, file or feature
@@ -29,7 +29,7 @@ and the section, then the text as it should read there, without the PR number:
 ```markdown
 - `audit/README.md`, Status: fog from worldspawn now matches Ironwail's
   `Fog_ParseWorldspawn`, including the alpha field.
-- `port-review.md`, Rendering: the worldspawn fog finding is done.
+- `archive/port-review.md`, Rendering: the worldspawn fog finding is done.
 ```
 
 ## Folding

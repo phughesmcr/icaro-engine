@@ -252,7 +252,7 @@ Deno.test({
   name: "agent rl: random play over MCP stays inside the spec's bounds",
   ...ENGINE_TEST,
   fn: async () => {
-    // The call sequence a Gymnasium adapter makes (tools/gym/icaro_env.py)
+    // The call sequence a Gymnasium adapter makes (tools/agent/icaro_env.py)
     const layout = { ents: 16, rays: 32, map: 9 };
     const spec = JSON.parse(
       (await call("rl_spec", layout)).split("\n")[0],

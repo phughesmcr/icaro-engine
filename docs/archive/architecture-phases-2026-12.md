@@ -51,7 +51,7 @@ are separate mechanical PRs, opened while no other PR touches `src/`.
    - one trust model: `SERVER_OK`, `CLIENT_OK` and `URL_SAFE` flags at command
      and cvar registration, replacing the separate allowlists;
    - one lobby core shared by the Deno and Cloudflare lobbies;
-   - `docs/engine-interfaces.md`: `RenderFrame`, the render session, the
+   - `docs/design/engine-interfaces.md`: `RenderFrame`, the render session, the
      `Renderer` port and the `GameModule` interface, from a count of what
      crosses each seam.
 2. **After the smoke test and the interface doc:** the renderer behind the port
@@ -102,9 +102,9 @@ Decisions:
   - Several engines in one JavaScript realm would need about 1,100 bindings and
     the 87 singletons threaded through an instance context. Nothing needs that:
     - rooms run in containers, since a Workers isolate is ruled out by memory
-      (`docs/always-on-hosting.md`);
+      (`docs/archive/always-on-hosting.md`);
     - a browser-hosted room's engine already runs in its own Worker
-      (`docs/browser-hosted-rooms.md`).
+      (`docs/design/browser-hosted-rooms.md`).
   - So more than one engine means one engine per Worker or process.
 - **TypeScript at the boundaries.**
   - State objects, ports and the `GameModule` types are strict `.ts`.
@@ -139,7 +139,7 @@ Rules for every phase 3 PR:
 - **Left for phase 4:** the remaining hook setters (`Host_SetClientHooks`,
   `Host_Cmd_SetClientHooks`, `Cmd_SetClientCallbacks`, `Cmd_SetDefaultCfg`,
   `S_SetCallbacks`). `R_SetDebugServerHooks` stays, as
-  `docs/engine-interfaces.md` 3.2 records. Phase 4 below sorts each one: only
+  `docs/design/engine-interfaces.md` 3.2 records. Phase 4 below sorts each one: only
   some become `GameModule` pieces.
 
 Phase 3 is done when:
@@ -180,7 +180,7 @@ Measured at `dev` `d15bc53`:
   edges would add core-to-game imports, which the layer ratchet rejects.
 - **QuakeC fields.** The server and client code read 66 entity fields and about
   28 globals directly. So a game can't bring an empty field set, as the stub in
-  `docs/engine-interfaces.md` 2.7 assumes.
+  `docs/design/engine-interfaces.md` 2.7 assumes.
 
 Decisions:
 
@@ -191,11 +191,11 @@ Decisions:
     - `give` becomes a command the game registers;
     - the powerup colour shifts become a `GameClient` hook.
   - Moving the whole clientdata format into the game's protocol profile waits
-    for step 4 of the protocol migration (`docs/protocol-design.md`).
+    for step 4 of the protocol migration (`docs/design/protocol-design.md`).
 - **The QuakeC field layout moves to core.** It is the engine's QuakeC ABI
   (`progdefs.h` in id's tree), and every Quake mod shares it. The game's `progs`
   profile keeps the header CRC, builtins and extensions. This corrects the stub
-  in `docs/engine-interfaces.md` 2.7, whose empty `createEntvars` couldn't load
+  in `docs/design/engine-interfaces.md` 2.7, whose empty `createEntvars` couldn't load
   a map.
 - **Where the unplaced files go.**
   - To core: `pmove`, `v_roll`, and the engine half of `protocol.js` (the svc
@@ -227,7 +227,7 @@ The remaining hook setters:
 | One typed `ClientHost` port, so the dedicated server never loads the client | `Host_SetClientHooks`, the engine members of `Host_Cmd_SetClientHooks`, `Cmd_SetClientCallbacks`                                                                                                                                                                                                                                                            |
 | Still injected, with a type                                                 | `S_SetCallbacks`, `S_SetListener` (becomes `SoundListener`), `Mod_SetLoadClientAssets`, `Mod_SetExtraFlags`, `Draw_SetExternals`, `Cvar_SetServerBroadcast`, `COM_SetHostError`, `Con_SetPrintFunctions`, `Sys_SetConPrintFunctions`, `Con_SetAgentHook`, `SCR_SetAgentHook`, `Host_SetConfigDoneCallback`, `R_Efrag_SetExternals`, `R_SetDebugServerHooks` |
 
-This follows `docs/engine-interfaces.md` 2.7, where the phase 3 note above was
+This follows `docs/design/engine-interfaces.md` 2.7, where the phase 3 note above was
 wrong: `Host_SetClientHooks` is engine client machinery, not a `GameModule`
 piece.
 
@@ -240,7 +240,7 @@ then add the stub. Sessions, one PR each:
 | 4B   | The game module's client side, with no moves. `createQuakeClient(services)` returns the `GameClient`; the engine client calls only it and `protocol.tempEntities`; `gl_screen.js` splits; the powerup hook; breaks the 10-module client cycle. Browser check.                                             | With 4A                  |
 | 4C   | `quakedef.js` and `protocol.js` split into engine and game halves. Engine files import limits and the stats layout from core.                                                                                                                                                                             | After 4A and 4B; with 4F |
 | 4D   | The move: 26 files into `core/`, `core/client/` and `core/server/`, with every importer, `tools/layer_graph.js`, `tools/` paths and `AGENTS.md`. Mechanical. Browser check.                                                                                                                               | Alone                    |
-| 4E   | The `ClientHost` port, `SoundListener`, the stub game test, and the corrections to `docs/engine-interfaces.md` 2.7. Browser check.                                                                                                                                                                        | After 4D                 |
+| 4E   | The `ClientHost` port, `SoundListener`, the stub game test, and the corrections to `docs/design/engine-interfaces.md` 2.7. Browser check.                                                                                                                                                                        | After 4D                 |
 | 4F   | The core cycles: `cmd`–`cvar`, `console`–`keys`, `net_loop`–`net_main`, `pr_edict`–`pr_exec`, and the model cycle.                                                                                                                                                                                        | With 4C (disjoint files) |
 
 - 4A and 4B share only `main.js` and `host_cmd.js`. Each brief names the blocks

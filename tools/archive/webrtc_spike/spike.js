@@ -1,4 +1,4 @@
-// WebRTC spike for docs/browser-hosted-rooms.md (see index.html for how to
+// WebRTC spike for docs/design/browser-hosted-rooms.md (see index.html for how to
 // run it). Answers the design's "Spike" questions in the browser it runs in:
 //
 // 1. Does an unreliable channel ({ ordered: false, maxRetransmits: 0 }) open,

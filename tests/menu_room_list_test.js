@@ -1,5 +1,5 @@
 import { assertEqual } from "./support/assert.js";
-import { key_state } from "../src/core/key_state.ts"; // MENU-4 (docs/port-review.md section 14): the Join Game room list keeps
+import { key_state } from "../src/core/key_state.ts"; // MENU-4 (docs/archive/port-review.md section 14): the Join Game room list keeps
 // only the latest reply, survives bad entries, and the Setup menu sends
 // `name` only when it changed (menu.c M_Setup_Key).
 

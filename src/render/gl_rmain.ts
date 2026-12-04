@@ -348,7 +348,7 @@ export function R_SetFrustum(): void {
 // R_SetupFrame
 
 /**
- * Renderer.beginView (docs/engine-interfaces.md 2.3): the head of C's
+ * Renderer.beginView (docs/design/engine-interfaces.md 2.3): the head of C's
  * R_SetupFrame that the client needs back before it draws. Returns 0 when
  * R_RenderView would draw nothing (r_norefresh, or no world yet), so
  * V_RenderView skips V_SetContentsColor and V_CalcBlend as R_SetupFrame did.
@@ -1888,7 +1888,7 @@ export function R_Init(): void {
 
   // johnfitz -- lerping; QS registers r_lerpmodels and r_lerpmove here too,
   // but CL_Init registers them: the client's relink reads them, and a host
-  // with no renderer (headless) still runs it (docs/engine-interfaces.md 2.5)
+  // with no renderer (headless) still runs it (docs/design/engine-interfaces.md 2.5)
   Cvar_RegisterVariable(r_nolerp_list);
   // QuakeSpasm and Ironwail register this in gl_rmisc.c R_Init
   Cvar_RegisterVariable(gl_farclip);

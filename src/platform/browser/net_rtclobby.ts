@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
 // Web addition: the client side of the lobby for rooms hosted in browsers
-// (docs/browser-hosted-rooms.md). The lobby is server/lobby_rtc.ts, served by
+// (docs/design/browser-hosted-rooms.md). The lobby is server/lobby_rtc.ts, served by
 // the Deno lobby's WebSocket listener and by cloudflare/lobby/.
 //
 // It is the WebRTC driver's signaller (src/net_webrtc.ts):

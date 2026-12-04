@@ -2,7 +2,7 @@
 // WebSocket bots that run, turn, jump, switch weapons and fire, through the
 // real client driver (src/net_websocket.ts). Reports the room's memory, CPU
 // per tick (tools/room/room_bench_preload.js) and the bytes and messages on the
-// wire. Used for docs/always-on-hosting.md; not part of the game or CI.
+// wire. Used for docs/archive/always-on-hosting.md; not part of the game or CI.
 //
 //   deno run -A --unstable-net tools/room/room_bench.js -map <map> -bots 4 -seconds 60
 //

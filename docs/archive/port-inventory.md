@@ -1,6 +1,6 @@
 # Port inventory: every C function, cvar and command vs the JS port
 
-A second, complete pass after [`port-review.md`](../port-review.md). That review
+A second, complete pass after [`port-review.md`](port-review.md). That review
 compared behaviour function by function. This one asks a narrower question for
 every C item: **does the port have it at all?** Each item that is missing, inert
 or different was put in one of three groups:
@@ -24,13 +24,13 @@ It lists gaps only. It fixes nothing.
   (2026-12-02), except those marked with an older revision; the line numbers,
   and which file a name is mentioned in, weren't rechecked.
 - C: [id-Software/Quake](https://github.com/id-Software/Quake) `WinQuake/` at
-  `bf4ac42`, the same tree `docs/port-review.md` used.
-- Script: [`tools/port_inventory.py`](../../tools/port_inventory.py) (Python 3,
+  `bf4ac42`, the same tree `docs/archive/port-review.md` used.
+- Script: [`tools/archive/port_inventory.py`](../../tools/archive/port_inventory.py) (Python 3,
   standard library only). To regenerate the raw tables:
 
   ```bash
-  python3 tools/port_inventory.py <path>/WinQuake . > inventory.tsv
-  python3 tools/port_inventory.py <path>/WinQuake . --platform > platform.tsv
+  python3 tools/archive/port_inventory.py <path>/WinQuake . > inventory.tsv
+  python3 tools/archive/port_inventory.py <path>/WinQuake . --platform > platform.tsv
   ```
 
 ## Method
@@ -81,7 +81,7 @@ For those, use `port-review.md`.
 - Since those tables (checked at `dev` `991c6e2`, 2026-11-27, not regenerated):
   #249, #255, #258, #262, #263, #269 and #272 added or changed builtins, cvars,
   key names and limits (see "Since then" in
-  [`port-review.md`](../port-review.md)). Counts and rows may not reflect them.
+  [`port-review.md`](port-review.md)). Counts and rows may not reflect them.
 
 ## Counts (core files)
 

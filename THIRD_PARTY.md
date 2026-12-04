@@ -275,7 +275,7 @@ npm package.
 - **`@babel/parser` 8.1.3,** with `@babel/types` 8.1.3,
   `@babel/helper-string-parser` 8.1.3 and `@babel/helper-validator-identifier`
   8.0.6. Loaded only by `tools/fmt_ast_check.js` and
-  `tools/collapse_banners.js`. Licence:
+  `tools/archive/collapse_banners.js`. Licence:
   [MIT](https://github.com/babel/babel/blob/v8.1.3/LICENSE). Source:
   [babel/babel](https://github.com/babel/babel).
 - **Deno 2.9.8 and the room image's base.** The image built from
@@ -304,7 +304,7 @@ npm package.
   GPL-2.0 source offer. Source:
   [electron/electron](https://github.com/electron/electron).
 - **Gymnasium and NumPy, versions not pinned.** Python packages that only
-  [tools/gym/icaro_env.py](tools/gym/icaro_env.py) imports. Installing them
+  [tools/agent/icaro_env.py](tools/agent/icaro_env.py) imports. Installing them
   brings their own dependencies, which aren't listed here. Licences: Gymnasium
   [MIT](https://github.com/Farama-Foundation/Gymnasium/blob/main/LICENSE), NumPy
   [BSD-3-Clause](https://github.com/numpy/numpy/blob/main/LICENSE.txt), with

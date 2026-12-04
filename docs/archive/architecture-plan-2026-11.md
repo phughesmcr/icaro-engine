@@ -46,7 +46,7 @@ It follows the agreed direction in the audit (`docs/audit/README.md`, decision
 6, "three layers") and the rules in AGENTS.md's "Compatibility and fidelity"
 section (#245): code may be restructured, but behaviour stays, and so do the
 names content depends on: cvar and console command names, QuakeC builtins and
-fields. It fits `docs/style-cleanup-plan.md`: tiers 0–3 are done, and tier 4 (C
+fields. It fits `docs/archive/style-cleanup-plan.md`: tiers 0–3 are done, and tier 4 (C
 idioms, fixed file by file when a PR already edits the file) never rides in a
 move or split commit.
 
@@ -501,7 +501,7 @@ Conflicts are with the PRs open when this was written: #255 (QuakeC builtins:
 `headless_host`), #249 (centerprint and localization: `common`, `gl_screen`),
 #258 (stufftext allowlist: `cl_main`, `cl_parse`, `cmd`, `cvar`, `net_loop`),
 #259 (bundled maps: `menu`, `pak`, `server/room_config.js`, `server/README.md`),
-and the docs-only #257. `docs/protocol-design.md` (#256, merged) will lead to
+and the docs-only #257. `docs/design/protocol-design.md` (#256, merged) will lead to
 `protocol.js` work. Re-check with `gh pr list` before starting a step.
 
 1. **Checker and ratchet.** Add `tools/layer_graph.js` (the measuring script,
@@ -558,7 +558,7 @@ and the docs-only #257. `docs/protocol-design.md` (#256, merged) will lead to
    `gl_draw`, `gl_entalpha`, `gl_rlight`, `gl_rmain`, `gl_rsurf`, `mathlib`,
    `net`, `net_main`, `pr_edict`, `progs`, `render`. Conflicts:
    `gl_entalpha.js`, `gl_rsurf.js` (#253), `pr_edict.js` (#255), `protocol.js`
-   (the work following `docs/protocol-design.md`): mechanical, so it can rebase
+   (the work following `docs/design/protocol-design.md`): mechanical, so it can rebase
    on any of them.
 9. **QuakeC profile** (G3, `pr_exec`'s `ss_active` included). Edits `pr_edict`,
    `progs`, `pr_exec`, `pr_cmds`, `progdefs`, `server`, `sv_main`, `world`.

@@ -388,7 +388,7 @@ Beyond A2: `src/render/gl_warmup.js` and `gl_contextloss.js` have tests that
 stub the renderer; `docs/` holds nine status files that `AGENTS.md` itself calls
 snapshots (`port-review.md` alone is 800+ lines), a recurring merge-conflict
 source (#242 exists to refresh them). Move live status into a short generated
-table (`tools/port_inventory.py` already regenerates tables) and archive the
+table (`tools/archive/port_inventory.py` already regenerates tables) and archive the
 prose.
 
 The tool `tools/` set (not linted or run in CI) has bit-rot risk: `deno check`
@@ -460,7 +460,7 @@ licences.
 `agent.js` 2379 lines plus `server/agent_mcp.ts` 488; PRs #237, #243, #244 add
 an `rl` tier, a Gymnasium env and goto/attack changes, all editing `agent.js`,
 `main.js` and `agent_mcp.ts`. They conflict with each other; merge them in
-sequence. A single `docs/agent-interface.md` is the contract; make a version
+sequence. A single `docs/design/agent-interface.md` is the contract; make a version
 field in the observation schema before more consumers (Python gym) depend on it.
 
 ### O2. Security posture of the browser client (Medium, S)

@@ -2,7 +2,7 @@
 // exposes the agent API of src/agent.ts (window.icaro in the browser) as MCP
 // tools, so Claude Code and other MCP clients can play without a browser.
 // Web-only addition: no C counterpart. The design is
-// docs/agent-interface.md ("MCP server on Deno").
+// docs/design/agent-interface.md ("MCP server on Deno").
 //
 //   deno task agent-mcp          (stdio)
 //   claude mcp add icaro -- deno run --no-prompt --allow-read --allow-env=ICARO_DATA,HOME,USERPROFILE server/agent_mcp.ts

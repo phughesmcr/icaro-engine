@@ -140,7 +140,7 @@ Parts of phases 2 and 3 are built too (status checked against the code at `dev`
   assistance; the benchmark profile that would turn it off isn't built.
   `tests/agent_attack_test.js` covers both on LibreQuake's lq_e1m2.
 - Navigation: `src/games/quake/nav.js` builds a walk graph from the BSP and
-  answers A* path queries; `tools/nav/nav_build.js` builds graphs offline
+  answers A* path queries; `tools/agent/nav_build.js` builds graphs offline
   (#194). `src/games/quake/agent.js` marks the graph stale on each level event
   while an agent is attached and builds it the first time a query needs it
   (`Agent_NavGraph()`, `goto`, `map`), with the server's skill and deathmatch
@@ -200,7 +200,7 @@ Parts of phases 2 and 3 are built too (status checked against the code at `dev`
     µs an observation (101 µs with a 21x21 map). `tests/agent_rl_test.js` covers
     it; the `secret` weight, weapon impulses, the strafe and look signs and held
     buttons have no test.
-- Gymnasium env (#244): `tools/gym/icaro_env.py` (Python: gymnasium, numpy and
+- Gymnasium env (#244): `tools/agent/icaro_env.py` (Python: gymnasium, numpy and
   Deno; not linted or run in CI). Each env starts its own `server/agent_mcp.ts`
   and speaks MCP JSON-RPC over stdio to it, not the framed protocol the design
   below planned. Its spaces (`Box`, `MultiDiscrete`) come from `rl_spec`;
@@ -537,7 +537,7 @@ document it. A useful `goto` needs a graph. Options, in order:
     see Status).
   - Without rendering, the `screen` and `rl` pixel tiers are unavailable, but
     the text tiers work, and this is where uncapped speed matters.
-- **Gymnasium bridge** (`tools/gym/`, Python):
+- **Gymnasium bridge** (`tools/agent/`, Python):
   - Shape: a `gymnasium.Env` speaking framed JSON or binary over stdio to a Deno
     process per environment. Vectorise with `AsyncVectorEnv`, since this repo
     already runs one process per room. As built (see Status), it speaks MCP

@@ -5,7 +5,7 @@ Status: tier 0 done (#217); tier 1 done (#218); tier 2 done (#219); tier 3 done
 b8f46e7 (2026-11-26), after #205–#215 merged. This file keeps the decisions and
 the tier status; the measurements, trial results, per-tier verification steps
 and the recipe open PRs used to catch up are in git history:
-`git show 3ab989a:docs/style-cleanup-plan.md`.
+`git show 3ab989a:docs/archive/style-cleanup-plan.md`.
 
 ## Decisions
 
@@ -31,7 +31,7 @@ boxes.
 
 - **Tier 0, preparation (#217).** The two tests that read source as text
   (`tests/pr_exec_ops_test.js`, `tests/menu_advanced_test.js`) and
-  `tools/port_inventory.py` accept either layout and quote style. Six tables
+  `tools/archive/port_inventory.py` accept either layout and quote style. Six tables
   keep their rows under `// deno-fmt-ignore`. `tools/fmt_ast_check.js` compares
   each changed file's syntax tree with its base version and accepts only the
   changes `deno fmt` makes with these settings.
@@ -40,7 +40,7 @@ boxes.
   were identical, and a browser smoke test of e1m1, the menus and the console
   passed. `deno fmt --check` runs in `deno task ci`.
 - **Tier 2, banners and comment boxes (#219; sweep commit `e7ca7ef`).**
-  `tools/collapse_banners.js` decides from the syntax tree, so strings and code
+  `tools/archive/collapse_banners.js` decides from the syntax tree, so strings and code
   are never touched; its header gives the rules. Name-only banners were deleted
   (the declaration below carries the same C name), banners with notes became
   `/** */` with the notes kept word for word, and banners naming something else

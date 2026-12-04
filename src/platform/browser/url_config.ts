@@ -14,7 +14,7 @@
 //   ?base=<name>         data layout (static/, rerelease, librequake, icaro)
 //   ?particles=<n>       -particles <n>
 //   ?listen[=<n>]        -listen [n]
-//   ?agent=<mode>        attach the agent API (docs/agent-interface.md)
+//   ?agent=<mode>        attach the agent API (docs/design/agent-interface.md)
 //   ?map=<name>          start this map, with ?skill=<0-3>
 //   ?launcher=1          show the launcher (intro.ts) where it would be
 //                        skipped; 1 is its only value and it loads nothing
@@ -135,7 +135,7 @@ export const URLCFG_PARTICLES_MAX = 262144;
 // with no value is -listen alone, 8 players.
 const LISTEN_ARG = /^[0-9]{1,3}$/;
 
-// ?agent=, ?map= and ?skill= (docs/agent-interface.md). The map name is
+// ?agent=, ?map= and ?skill= (docs/design/agent-interface.md). The map name is
 // checked, so a shared link can't run other commands.
 const AGENT_MODES = ["lockstep", "realtime"];
 const AGENT_MAP_ARG = /^[A-Za-z0-9_]{1,32}$/;

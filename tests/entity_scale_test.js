@@ -190,7 +190,7 @@ Deno.test("SV_EntScale reads the scale field only when the progs has one", () =>
   });
 });
 
-// docs/protocol-design.md, "The hello": the optional word list
+// docs/design/protocol-design.md, "The hello": the optional word list
 Deno.test("the hello sets ICAP_OPT_ENTSCALE only for a progs with scale", () => {
   const saved = {
     maxclients: svs.maxclients,

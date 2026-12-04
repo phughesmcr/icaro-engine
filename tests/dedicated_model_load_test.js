@@ -91,7 +91,7 @@ Deno.test("an alias model loads what the server reads in both modes, and drawing
   assertEqual(ded.hdr.posedata, null, "dedicated: no posedata");
   assertEqual(ded.hdr.commands, null, "dedicated: no commands");
   assertEqual(ded.hdr.texels[0], 0, "dedicated: no texels");
-  // no uploader, so no texture object (docs/engine-interfaces.md 2.2)
+  // no uploader, so no texture object (docs/design/engine-interfaces.md 2.2)
   assertEqual(ded.hdr.gl_texturenum[0][0], null, "dedicated: no skin texture");
 
   assertEqual(cl.hdr.posedata.length, 1, "client: posedata");

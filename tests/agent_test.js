@@ -1,5 +1,5 @@
 import { assert } from "./support/assert.js";
-import { key_state } from "../src/core/key_state.ts"; // Tests for src/agent.ts, the web-only agent API (docs/agent-interface.md):
+import { key_state } from "../src/core/key_state.ts"; // Tests for src/agent.ts, the web-only agent API (docs/design/agent-interface.md):
 // console and centerprint events, held buttons, lockstep cvars, call
 // ordering, menu text and the egocentric entity list.
 

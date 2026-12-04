@@ -139,7 +139,7 @@ export const r_refdef = new refdef_t();
 // gl_rmisc.c R_Init). Fitz, QS and Ironwail default to 1 and archive it; 0
 // keeps GLQuake's unwarped view. Deviation: registered by the client, not
 // the renderer, so a host with no renderer still accepts cfgs that set it
-// (docs/engine-interfaces.md 4.5).
+// (docs/design/engine-interfaces.md 4.5).
 export const r_waterwarp: CvarDesc = {
   name: "r_waterwarp",
   string: "0",

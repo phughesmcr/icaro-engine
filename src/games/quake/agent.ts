@@ -3,7 +3,7 @@
 // Web-only addition with no C counterpart. It lets an LLM agent or an RL
 // harness play: compact text observations, an event log, held buttons and
 // look deltas, and a lockstep clock so the game only advances when the agent
-// steps it. The design is in docs/agent-interface.md. main.js exposes it as
+// steps it. The design is in docs/design/agent-interface.md. main.js exposes it as
 // window.icaro. Nothing here touches window or document at import time.
 
 import {

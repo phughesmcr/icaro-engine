@@ -69,7 +69,7 @@ own features have none (AGENTS.md, Compatibility and fidelity, and Game data).
 2. Performance: rendering and more.
 3. Agent accessibility: people's agents using Icaro through the agent API and
    MCP, which exist and are not yet complete
-   ([agent-interface.md](agent-interface.md)).
+   ([agent-interface.md](design/agent-interface.md)).
 4. Multiplayer that works really well.
 5. Mobile: performance, multiplayer, UI (a new HUD).
 6. A Three.js deep dive: elite-level Three.js code.
