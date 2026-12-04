@@ -160,8 +160,9 @@ function Sky_InstallSkyBox(name: string): void {
  */
 export function Sky_LoadSkyBox(name: string): Promise<void> {
   // Deviation: the name comes from a map or a server and goes into a fetched
-  // path, so one that could leave gfx/env/ turns the box off
-  if (name !== "" && URLCfg_AssetPathIsSafe(name) === false) {
+  // path, so one that could leave gfx/env/ turns the box off. A final "/"
+  // names a folder of faces
+  if (name !== "" && !URLCfg_AssetPathIsSafe(name.replace(/\/$/, ""))) {
     Con_Printf("Bad skybox name\n");
     name = "";
   }

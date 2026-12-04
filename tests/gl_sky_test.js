@@ -519,6 +519,12 @@ Deno.test("a skybox name that could leave gfx/env/ is never fetched", async () =
       true,
       "a plain name still is",
     );
+    await Sky_LoadSkyBox("folder/");
+    assertEqual(
+      read.includes("static/__sky/gfx/env/folder/rt.tga"),
+      true,
+      "so is a folder of faces",
+    );
   } finally {
     Deno.readFile = readFile;
     Con_SetPrintFunctions(null, null);
