@@ -1,5 +1,10 @@
 // cl_pred.ts: client prediction, ping and msec timing.
-import { assertNear } from "./support/assert.js";
+import {
+  assert,
+  assertEqual,
+  assertJson,
+  assertNear,
+} from "./support/assert.js";
 import { CONTENTS_EMPTY, CONTENTS_SOLID } from "../src/core/bspfile.ts";
 import { ca_connected, cl, cls, SIGNONS } from "../src/core/client/client.ts";
 import { pmove } from "../src/core/client/pmove.ts";
@@ -20,15 +25,19 @@ import {
   CL_GetOutgoingSequence,
   CL_GetPredictedPlayer,
   CL_InitPrediction,
+  cl_playermoves,
+  cl_prederrors,
   CL_PredictMove,
   CL_ResetPrediction,
   CL_SetPlayerInfo,
+  CL_SetServerSequence,
   CL_SetServerState,
   CL_SetUpPlayerPrediction,
   CL_SetValidSequence,
   cl_simorg,
   CL_StoreCommand,
 } from "../src/core/client/cl_pred.ts";
+import { read as readNetplay } from "../src/app/dev/netplay.ts";
 import {
   _Host_FilterTime,
   _Host_NetFrame,
@@ -646,5 +655,144 @@ Deno.test("a timescaled hitch is predicted for its whole length, past 255 ms", (
 Deno.test("unscaled ticks still cap at 100 ms", () => {
   withConnected(() => {
     assertNear(sendFrame(0.25), 100, 1e-6, "msec");
+  });
+});
+
+// Netcode metrics (Phase 9 step 9.3)
+
+/** A svc_playerinfo, as CL_ParsePlayerInfo hands it over */
+function playerInfo(playernum, origin) {
+  const zero = [0, 0, 0];
+  CL_SetPlayerInfo(playernum, origin, zero, 0, 0, 0, 0, 0, 0, null, 1, 0);
+}
+
+/**
+ * One server datagram acknowledging a command, in cl_parse.ts's order:
+ * clientdata (the ack, then CL_SetServerState with the previous origin), then
+ * the view player's playerinfo.
+ */
+function serverAck(sequence, previous, origin) {
+  CL_AcknowledgeCommand(sequence);
+  CL_SetServerState(previous, [0, 0, 0], true);
+  playerInfo(0, origin);
+}
+
+function forwardCommand(senttime) {
+  const cmd = idleCmd();
+  cmd.msec = 14;
+  cmd.forwardmove = 200;
+  return CL_StoreCommand(cmd, senttime);
+}
+
+Deno.test("an acknowledged move records predicted against server origin", () => {
+  withClient(() => {
+    const oldRealtime = host_timing.realtime;
+    try {
+      host_timing.realtime = 100;
+      cl.stats[0] = 100; // STAT_HEALTH: the dead aren't predicted
+      const since = readNetplay().next;
+      const start = [0, 0, 24];
+      CL_SetServerState(start, [0, 0, 0], true);
+      for (let i = 0; i < 3; i++) {
+        forwardCommand(99 + i * 0.01);
+      }
+      // sequence 0 is the baseline's own slot, so 1 and 2 are predicted
+      CL_PredictMove();
+      const first = Array.from(CL_GetFrame(1).playerstate.origin);
+      assert(first[0] > 0, "the command moved the player");
+
+      serverAck(1, start, first); // an exact replay
+      CL_PredictMove();
+      const second = Array.from(CL_GetFrame(2).playerstate.origin);
+      const off = [second[0] + 3, second[1] + 4, second[2]];
+      serverAck(2, first, off);
+      // the same move acknowledged again: no new record
+      serverAck(2, off, off);
+
+      const { errors, moves, next } = readNetplay(since);
+      assertEqual(errors.length, 2);
+      assertEqual(moves.length, 0);
+      assertEqual(next.errors, since.errors + 2);
+      assertEqual(errors[0].sequence, 1);
+      assertEqual(errors[0].time, 100);
+      assertEqual(errors[0].error, 0);
+      assertEqual(errors[1].sequence, 2);
+      assertJson(errors[1].predicted, second);
+      assertNear(errors[1].error, 5, 1e-4);
+    } finally {
+      host_timing.realtime = oldRealtime;
+    }
+  });
+});
+
+Deno.test("a move that was never predicted records no error", () => {
+  withClient(() => {
+    cl.stats[0] = 100;
+    const since = readNetplay().next;
+    const start = [0, 0, 24];
+    CL_SetServerState(start, [0, 0, 0], true);
+    forwardCommand(1);
+    forwardCommand(1.01);
+    serverAck(1, start, [50, 0, 24]); // acknowledged before CL_PredictMove
+
+    // a slot predicted before a reset doesn't count for the new sequence
+    forwardCommand(1.02);
+    CL_PredictMove();
+    assert(CL_GetFrame(2).playerstate.origin[0] > 0, "slot 2 was predicted");
+    CL_ResetPrediction();
+    CL_SetServerState(start, [0, 0, 0], true);
+    for (let i = 0; i < 3; i++) {
+      forwardCommand(2 + i * 0.01);
+    }
+    serverAck(2, start, [50, 0, 24]);
+
+    assertEqual(readNetplay(since).errors.length, 0);
+  });
+});
+
+Deno.test("a snapshot records how far each other player moved", () => {
+  withClient(() => {
+    const since = readNetplay().next;
+    const snapshot = (sequence, x, y) => {
+      CL_SetServerSequence(sequence);
+      playerInfo(0, [x, y, 24]); // the view player: not a remote move
+      playerInfo(2, [x, y, 24]);
+    };
+
+    snapshot(10, 0, 0); // first sight: nothing to measure from
+    snapshot(11, 3, 4);
+    snapshot(14, 3, 4); // missed two snapshots, did not move
+    const { moves, errors } = readNetplay(since);
+    assertEqual(errors.length, 0);
+    assertJson(
+      moves.map((m) => [m.player, m.serverSequence, m.gap, m.distance]),
+      [[2, 11, 1, 5], [2, 14, 3, 0]],
+    );
+
+    CL_ResetPrediction();
+    snapshot(1, 100, 0); // a new level's first sight
+    assertEqual(readNetplay(since).moves.length, 2);
+  });
+});
+
+Deno.test("the metric rings keep the newest records in the same buffers", () => {
+  withClient(() => {
+    const buffers = [cl_prederrors.data, cl_playermoves.data];
+    const since = readNetplay().next;
+    const count = cl_playermoves.capacity + 5;
+    for (let i = 0; i <= count; i++) {
+      CL_SetServerSequence(i + 1);
+      playerInfo(2, [i, 0, 24]);
+    }
+
+    const { moves, dropped, next } = readNetplay(since);
+    assertEqual(moves.length, cl_playermoves.capacity);
+    assertEqual(dropped.moves, 5);
+    assertEqual(moves[0].serverSequence, 7);
+    assertEqual(moves.at(-1).serverSequence, count + 1);
+    assertEqual(next.moves, since.moves + count);
+    assertEqual(readNetplay(next).moves.length, 0);
+    assert(cl_prederrors.data === buffers[0], "no new error buffer");
+    assert(cl_playermoves.data === buffers[1], "no new move buffer");
   });
 });

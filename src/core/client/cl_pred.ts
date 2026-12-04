@@ -124,7 +124,7 @@ class predicted_player_t {
     this.weaponframe = 0;
     this.alpha = 0; // ENTALPHA_* byte, PF_ALPHA (0 is ENTALPHA_DEFAULT)
     this.msec = 0; // Time since last server frame
-    this.serverSequence = 0; // Last svc_serversequence this player was updated in
+    this.serverSequence = -1; // Last svc_serversequence this player was updated in
     // Movement command for physics prediction
     this.cmd = {
       msec: 0,
@@ -267,6 +267,55 @@ for (let i = 0; i < UPDATE_BACKUP; i++) {
   entity_frames.push(new entity_frame_t());
 }
 
+/**
+ * A history of fixed-size records that never allocates. Record i (counting
+ * from 0 since startup) starts at (i % capacity) * stride in data, and the
+ * oldest still held is max(0, total - capacity).
+ */
+export class netmetric_ring_t {
+  declare readonly capacity: number;
+  declare readonly stride: number;
+  declare readonly data: Float64Array;
+  declare total: number;
+
+  constructor(capacity: number, stride: number) {
+    this.capacity = capacity;
+    this.stride = stride;
+    this.data = new Float64Array(capacity * stride);
+    this.total = 0;
+  }
+
+  /** Counts a new record and returns the offset in data to write it at */
+  next(): number {
+    return (this.total++ % this.capacity) * this.stride;
+  }
+}
+
+// Netcode metrics (Icaro, no reference), read by src/app/dev/netplay.ts. Only
+// the view player's and the others' svc_playerinfo feed them, so protocols
+// without it record nothing. They are kept across CL_ResetPrediction, so a
+// script can read them after a level change or a disconnect.
+
+/**
+ * Per acknowledged move: [command sequence, realtime, predicted origin x y z,
+ * server origin x y z]
+ */
+export const cl_prederrors = new netmetric_ring_t(1024, 8);
+
+/**
+ * Per snapshot, for each other player also seen in an earlier one: [player
+ * number, server sequence, realtime, server sequences since the earlier one,
+ * distance between the server origins]
+ */
+export const cl_playermoves = new netmetric_ring_t(4096, 5);
+
+// The command CL_PredictMove last predicted into each frame's playerstate
+const _predicted_sequence = new Int32Array(UPDATE_BACKUP).fill(-1);
+// The acknowledged move's predicted origin, held until the server's arrives:
+// CL_SetServerState overwrites the frame's before svc_playerinfo is parsed
+const _ackorigin = new Float32Array(3);
+let _acksequence = -1; // -1 = no comparison pending
+
 // Sequence tracking
 let outgoing_sequence = 0; // Next command to send
 let incoming_sequence = 0; // Last acknowledged command from server
@@ -368,6 +417,13 @@ export function CL_AcknowledgeCommand(sequence: number) {
   }
 
   incoming_sequence = sequence;
+
+  if (_predicted_sequence[sequence & UPDATE_MASK] === sequence) {
+    VectorCopy(frame.playerstate.origin, _ackorigin);
+    _acksequence = sequence;
+  } else {
+    _acksequence = -1; // never predicted: nothing to compare
+  }
 
   if (frame.senttime > 0) {
     const observedRTT = host_timing.realtime - frame.senttime;
@@ -906,6 +962,12 @@ export function CL_SetPlayerInfo(
   }
 
   const pplayer = predicted_players[playernum];
+
+  // before state_origin and serverSequence are overwritten
+  if (playernum + 1 !== cl.viewentity && pplayer.serverSequence >= 0) {
+    CL_RecordPlayerMove(playernum, pplayer, origin);
+  }
+
   pplayer.active = true;
   pplayer.msgtime = host_timing.realtime - msec * 0.001;
   pplayer.serverSequence = server_sequence;
@@ -969,9 +1031,48 @@ export function CL_SetPlayerInfo(
     // Update msgtime so CL_RelinkEntities doesn't cull the entity
     ent.msgtime = cl.mtime[0];
 
+    if (_acksequence >= 0) {
+      CL_RecordPredictionError(origin);
+    }
+
     // Update prediction frame for CL_PredictMove (multiplayer path)
     CL_SetServerState(origin, velocity, cl.onground);
   }
+}
+
+function CL_RecordPredictionError(origin: Vec3Read) {
+  const data = cl_prederrors.data;
+  const at = cl_prederrors.next();
+  data[at] = _acksequence;
+  data[at + 1] = host_timing.realtime;
+  for (let i = 0; i < 3; i++) {
+    data[at + 2 + i] = _ackorigin[i];
+    data[at + 5 + i] = origin[i];
+  }
+
+  _acksequence = -1;
+}
+
+function CL_RecordPlayerMove(
+  playernum: number,
+  pplayer: predicted_player_t,
+  origin: Vec3Read,
+) {
+  const gap = server_sequence - pplayer.serverSequence;
+  if (gap <= 0) {
+    return;
+  }
+
+  const dx = origin[0] - pplayer.state_origin[0];
+  const dy = origin[1] - pplayer.state_origin[1];
+  const dz = origin[2] - pplayer.state_origin[2];
+  const data = cl_playermoves.data;
+  const at = cl_playermoves.next();
+  data[at] = playernum;
+  data[at + 1] = server_sequence;
+  data[at + 2] = host_timing.realtime;
+  data[at + 3] = gap;
+  data[at + 4] = Math.sqrt(dx * dx + dy * dy + dz * dz);
 }
 
 /**
@@ -1236,6 +1337,7 @@ export function CL_PredictMove() {
   ) {
     to = frames[(incoming_sequence + i) & UPDATE_MASK];
     CL_PredictUsercmd(lastFrom.playerstate, to.playerstate, to.cmd, false);
+    _predicted_sequence[(incoming_sequence + i) & UPDATE_MASK] = to.sequence;
 
     if (to.senttime >= cl_predtime) {
       break;
@@ -1356,6 +1458,10 @@ export function CL_ResetPrediction() {
   _cl_predmovetype = PM_MOVETYPE_WALK;
   _cl_servermovetype = PM_MOVETYPE_WALK;
   _cl_serverteleport = 0;
+
+  // sequences restart; the metric rings keep their records
+  _predicted_sequence.fill(-1);
+  _acksequence = -1;
 
   cl_simorg.fill(0);
   cl_simvel.fill(0);
