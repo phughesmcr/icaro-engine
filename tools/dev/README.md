@@ -353,6 +353,64 @@ export default async function ({ open }) {
 }
 ```
 
+## Compare against a commit
+
+```bash
+deno task dev-compare --ref origin/dev "$TMPDIR/capture.js"
+```
+
+`compare.ts` runs one capture script on a commit and on the working tree, in
+browsers, on both renderers (`--renderer webgl` for one), and reports each shot.
+The commit is exported to a temporary folder (`checkout.js`) and served from
+there; no worktree is added and no baseline image is kept. The script's default
+export gets `{ open, side, renderer }`:
+
+```js
+// $TMPDIR/capture.js
+export default async function ({ open }) {
+  const s = await open({ base: "librequake" });
+  await s.map("lq_e1m2");
+  await s.dev("view", "freeze", { time: 5 });
+  await s.shot("spawn.png");
+}
+```
+
+`open` is [`open`](#openoptions) with the backend, renderer and served checkout
+chosen for it, so naming `renderer`, `ref`, `checkout` or a headless backend
+throws. Each shot is a view, matched between the runs by its name, which is a
+relative `.png`, used once. Follow [Capture](#capture) so that a build gives the
+same picture twice.
+
+The commit is captured twice (`side` is `"ref"`, then `"again"`), then the
+working tree once (`"tree"`): three runs of the script for each renderer. What
+the commit's two runs differ by is that view's floor. The figures, from
+`diff.js`, take a pixel's difference as its largest in any channel:
+
+| Figure | Meaning                                                    |
+| ------ | ---------------------------------------------------------- |
+| `over` | % of pixels that differ by more than the floor's `max`     |
+| `any`  | % of pixels that differ at all                             |
+| `mean` | Mean difference over every channel of every pixel (levels) |
+| `max`  | Largest difference (levels)                                |
+| `box`  | `left,top,right,bottom` around the `over` pixels           |
+
+A view is `same` if `any`, `mean` and `max` are all no more than the floor's,
+else `differs`, with a diff picture: the commit's in dim grey, the `over` pixels
+magenta and the others that differ yellow. It is `missing` if one side didn't
+take it and `size` if the pictures differ in size. A floor above 0 comes from
+one pair of runs, so look at the figures before believing a small difference;
+fix the capture rather than rely on it. The task exits with 0 if every view is
+`same`, 1 if not, and 2 for a bad command line or a run that failed, which
+includes the commit taking different shots in its two runs.
+
+The shots are in `tools/dev/out/compare-*/<renderer>/{ref,again,tree,diff}/`
+(gitignored; never commit or publish registered content). Each side loads its
+own tree's `src/app/dev/` modules: a commit from before one can't use it, so a
+compare against one from before `view.ts` needs a script with only `map`, `cmd`,
+`step` and `shot`, and has no freeze. The task has `--allow-env` and may run
+`git`, `tar`, `cp` and `npm` for the export, and the script runs with those
+permissions.
+
 ## MCP server
 
 `server/dev_mcp.ts` serves these sessions as MCP tools over stdio, for a client
