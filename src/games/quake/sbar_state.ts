@@ -1,10 +1,11 @@
-// The status bar global sbar.c defines and screen.h extern's. In C it is a
-// plain global; here it is a field of an object sbar.ts owns, under the C
-// name, so the code still reads against the reference.
+// The status bar globals sbar.c defines that more than one module uses. In C
+// they are plain globals; here they are fields of one object, under the C
+// names, so the code still reads against the reference.
 //
-// This module imports nothing, so sbar.ts, gl_screen.ts (which writes it in
-// SCR_CalcRefdef) and the tests can all import it without joining the client
-// import cycle. The object is plain data with no accessor.
+// This module imports nothing, so the status bar modules, gl_screen_hud.ts
+// (which writes sb_lines in SCR_CalcRefdef) and the tests can all import it
+// without joining the client import cycle. The object is plain data with no
+// accessor.
 
 export interface sbar_state_t {
   /**
@@ -13,9 +14,19 @@ export interface sbar_state_t {
    * modern HUDs, to size the view; this one chooses what Sbar_Draw draws.
    */
   sb_lines: number;
+  /**
+   * Write-only, kept so the sbar.c reset sites still map 1:1. Its reader, the
+   * `sb_updates >= vid.numpages` early-out in Sbar_Draw, is left out: the
+   * canvas overlay is cleared every frame, so the HUD must redraw every frame.
+   */
+  sb_updates: number;
+  /** Whether +showscores is held */
+  sb_showscores: boolean;
 }
 
 /** The status bar state (WinQuake sbar.c globals). */
 export const sbar_state: sbar_state_t = {
   sb_lines: 0,
+  sb_updates: 0,
+  sb_showscores: false,
 };
