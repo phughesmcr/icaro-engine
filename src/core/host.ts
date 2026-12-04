@@ -6,6 +6,7 @@ import { INPUT_RegisterPort } from "../platform/input_port.ts";
 import {
   Storage_GetSetting,
   STORAGE_RegisterPort,
+  Storage_RemoveSetting,
   Storage_SetSetting,
 } from "../platform/storage_port.ts";
 import {
@@ -29,6 +30,7 @@ import {
   Cvar_Reset,
   Cvar_SetServerBroadcast,
   Cvar_SetValue,
+  Cvar_StorageKey,
   cvar_t,
   Cvar_WriteVariables,
 } from "./cvar.ts";
@@ -372,7 +374,10 @@ export function Host_ConfigKey(): string {
   return Host_ConfigKeyFor(COM_ModDirs()[0]?.name ?? null);
 }
 
-STORAGE_RegisterPort({ configKey: Host_ConfigKey });
+STORAGE_RegisterPort({
+  configKey: Host_ConfigKey,
+  gameDirs: () => COM_ModDirs().map((dir) => dir.name),
+});
 
 /**
  * The stored text exec runs for name, or null for the game's own file. The
@@ -413,6 +418,10 @@ const FARCLIP_DONE_LINE = "// gl_farclip default migrated\n";
 function Host_MigrateFarclipCvar(): void {
   const farclip = Cvar_FindVar("gl_farclip");
   if (farclip === null || Storage_GetSetting(FARCLIP_DONE_KEY) !== null) return;
+  // the old default's setting is id1's, which a directory without its own
+  // reads: a reset in another directory saves to that one's key only
+  const id1Key = Cvar_StorageKey(null, farclip.name);
+  if (Storage_GetSetting(id1Key) === OLD_FARCLIP) Storage_RemoveSetting(id1Key);
   if (farclip.string === OLD_FARCLIP) {
     Cvar_Reset(farclip.name);
   }
