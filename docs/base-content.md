@@ -209,7 +209,7 @@ from running the engine without each file, except where it says so.
 
 | File                                 | Loaded by                                                                  | Fails how                                                                                                                                                                                  |
 | ------------------------------------ | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `gfx/pop.lmp`                        | `COM_CheckRegistered` (`src/core/common.ts`), from `COM_Init` in Host_Init | **Fatal** once any pak other than id's own `pak0.pak` is mounted: `COM_LoadPackDirectory` (`pak.ts`) sets `com_modified`, and without `pop.lmp` the check calls `Sys_Error`. See below.    |
+| `gfx/pop.lmp`                        | `COM_CheckRegistered` (`src/core/common.ts`), from `COM_Init` in Host_Init | **Fatal** without `pop.lmp` once a pak other than id's `pak0.pak` sets `com_modified` (`COM_LoadPackDirectory`), unless Icaro's base pak is mounted (`COM_IcaroBaseMounted`). See below.   |
 | `gfx/palette.lmp` (768 bytes)        | `Host_Init` (`host.ts`)                                                    | Warns. In the browser `VID_Init` and `Draw_Init` then have no palette; what that draws was not tried.                                                                                      |
 | `gfx/colormap.lmp`                   | `Host_Init`                                                                | Warns. Needed for lit alias models and the player colour translation.                                                                                                                      |
 | `gfx.wad`                            | `loadWad` (`client/cl_host.ts`), client hosts only                         | Warns, then **fatal** in a client with a palette: `Draw_Init` looks up `conchars` and `W_GetLumpinfo` (`wad.ts`) calls `Sys_Error` for a missing lump. Hosts with no client never load it. |
@@ -238,9 +238,10 @@ A game directory's paks over the base still set `com_modified`, but while the
 base pak is mounted (`COM_IcaroBaseMounted`, `pak.ts`) `COM_CheckRegistered`
 lets the game run, with `registered` at 0: a game on Icaro's base is no
 modified copy of id's shareware (decided on 2026-12-04, for `GAMEDEV.md`'s game
-directories). The `game` command still asks for the registered version, so on
-the base a game is chosen at launch (`?game=`, `-game`). Over any other base the
-check is id's.
+directories). For the same reason the `game` command and the Mods menu switch
+game directories on the base without the registered version
+(`Host_GameNeedsRegistered`, `host_cmd.ts`), as `?game=` and `-game` choose one
+at launch. Over any other base both checks are id's and QuakeSpasm's.
 
 ### Tier 2: menus and HUD
 

@@ -127,6 +127,7 @@ import {
   COM_EnsureFile,
   COM_FindFile,
   COM_GameDirExists,
+  COM_IcaroBaseMounted,
   COM_ListGameDirs,
   COM_ListMaps,
   COM_SearchPathLines,
@@ -687,12 +688,20 @@ export function Host_GameName(): string {
   return dirs.length > 0 ? dirs[dirs.length - 1] : "id1";
 }
 
+/**
+ * COM_Game_f's shareware check: whether `game` needs the registered version
+ * here. Deliberate deviation from QuakeSpasm: not over Icaro's own base, where
+ * COM_CheckRegistered lets a game directory run (common.ts)
+ */
+function Host_GameNeedsRegistered(): boolean {
+  const registered = com_args_state.registered;
+  return (registered === null || registered.value === 0) &&
+    COM_IcaroBaseMounted() === false;
+}
+
 /** Why `game` can't switch here at all, for the Mods menu, or null */
 export function Host_GameSwitchRefusal(): string | null {
-  const registered = com_args_state.registered;
-  if (registered === null || registered.value === 0) {
-    return "Mods need the registered version.";
-  }
+  if (Host_GameNeedsRegistered()) return "Mods need the registered version.";
   if (host_gameswitch === null) return "To switch, restart with -game <dir>.";
   return null;
 }
@@ -704,7 +713,8 @@ export function Host_GameSwitchRefusal(): string | null {
  * reloads the page with ?game=<directory> instead (Host_SetGameSwitcher), so
  * one game directory can be asked for: not QuakeSpasm's second, different
  * mission pack argument, nor Ironwail's list of directories. With no switcher
- * (a dedicated server, the desktop app) it only says what to do.
+ * (a dedicated server, the desktop app) it only says what to do. Over Icaro's
+ * own base it switches without the registered version (Host_GameNeedsRegistered).
  */
 function Host_Game_f(): void {
   // not C: a client's or a remote server's command never reloads the page
@@ -715,9 +725,9 @@ function Host_Game_f(): void {
     return;
   }
 
-  // disable shareware quake (COM_CheckRegistered would stop the new page)
-  const registered = com_args_state.registered;
-  if (registered === null || registered.value === 0) {
+  // disable shareware quake (COM_CheckRegistered would stop the new page),
+  // except over Icaro's base (Host_GameNeedsRegistered)
+  if (Host_GameNeedsRegistered()) {
     Con_Printf("You must have the registered version to use modified games\n");
     return;
   }
