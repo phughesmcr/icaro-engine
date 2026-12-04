@@ -119,19 +119,21 @@ Follows `host.c CL_LoadCSProgs`.
   `modelindex`, `model`, `mins`, `maxs` and `message`, and call
   `CSQC_Init(0, "Icaro", version)`.
 - The load is synchronous, so a loose `csprogs.dat` must be in memory by then:
-  preload it with the loose configs at startup.
+  it is read when its game directory mounts (below).
 
 ### A prerequisite: loose `progs.dat`
 
-Icaro does not read a mod's loose `progs.dat`: loose files are in memory only
-once something preloads them (configs, maps, models, demos), nothing preloads
-`progs.dat`, and `COM_FindFile` searches every pak before any loose file. With
-`-game copper` over the data folder, `progs.dat` comes from id1's pak (413116
-bytes) and not Copper's loose one (591990 bytes), and `csprogs.dat` is not
-found. So Icaro runs id's QuakeC under Copper today, and the Copper rows of the
-fidelity baseline's tour should be read with that in mind. The reference
-searches a game directory's paks, then its loose files, then the directory
-below. Copper needs that order for `progs.dat` and `csprogs.dat`.
+The reference searches a game directory's paks, then its loose files, then the
+directory below. Copper needs that order for `progs.dat` and `csprogs.dat`,
+which it ships loose beside its pak. Before part f Icaro searched every pak
+before any loose file, so it ran id's QuakeC under Copper; the Copper rows of
+the fidelity baseline's tour were made that way.
+
+`pak.ts` reads those two names, and no others, as each game directory mounts
+(`COM_LoadGameDirFiles`), and `COM_FindFile` gives them their directory's place
+in the search path. HTTP has no directory listing, so a browser asks for each
+one the directory's own paks don't hold. Deviation: over HTTP, id1 is asked only
+for files the player stored.
 
 ## What a remote server may make a client load
 
@@ -226,12 +228,13 @@ size, in a colour with alpha), `Draw_CharacterEx`, `Draw_RawStringEx`,
 `Draw_CachePicQC`. Tinted copies are cached in a fixed number of slots
 (`draw_tint.ts`), never made each frame; a missing pic is remembered, not
 retried or printed each frame. `gfx/name` with no extension is a `gfx.wad` lump,
-as in `DrawQC_CachePic`. A name that isn't a wad pic and has no extension, or
-ends in `.tga` or `.png`, also finds an image file of that name, as in
-Quakespasm-Spiked's `Draw_TryCachePic` (Ironwail reads qpics only). A `.png` is
-blank until the browser has decoded it, and an image in a lazily opened pak is
-no pic until it has been fetched. `.jpg` is not read, and a `.lmp` is not
-replaced by an image of its name.
+as in `DrawQC_CachePic`. A bare name also finds a wad pic the engine has already
+loaded (the status bar's `ibar`), as Ironwail's one cache of pics does. A name
+that isn't a wad pic and has no extension, or ends in `.tga` or `.png`, also
+finds an image file of that name, as in Quakespasm-Spiked's `Draw_TryCachePic`
+(Ironwail reads qpics only). A `.png` is blank until the browser has decoded it,
+and an image in a lazily opened pak is no pic until it has been fetched. `.jpg`
+is not read, and a `.lmp` is not replaced by an image of its name.
 
 The gates. With no client program loaded, each one does what it does today:
 

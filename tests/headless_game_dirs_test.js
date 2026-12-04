@@ -8,7 +8,11 @@ import {
   headless_map,
   headless_search_paths,
 } from "../server/headless_host.js";
-import { COM_EnsureFile, COM_LoadFileAsString } from "../src/core/pak.ts";
+import {
+  COM_EnsureFile,
+  COM_LoadFile,
+  COM_LoadFileAsString,
+} from "../src/core/pak.ts";
 import "../src/core/host.ts";
 import { sv } from "../src/core/server/server.ts";
 import {
@@ -19,6 +23,8 @@ import {
   GD_PAK_SEQUENCE,
 } from "../server/game_data.js";
 import { host_state } from "../src/core/host_state.ts";
+import { qcvm } from "../src/core/progs_state.ts";
+import { CRC_Init, CRC_ProcessByte, CRC_Value } from "../src/core/crc.ts";
 import { TD_BasePakBytes } from "./test_data.js";
 
 function assert(cond, message) {
@@ -188,6 +194,24 @@ await Deno.writeFile(
   }),
 );
 await Deno.writeTextFile(tmp + "/fixa/fixture/loose_a.txt", "fixa loose");
+// A loose progs.dat, as Copper ships beside its pak: id1's, with bytes after
+// it that change its CRC and nothing else
+function pakEntry(pak, wanted) {
+  const view = new DataView(pak.buffer, pak.byteOffset);
+  const dirofs = view.getInt32(4, true);
+  for (let e = dirofs; e < dirofs + view.getInt32(8, true); e += 64) {
+    const name = new TextDecoder().decode(pak.subarray(e, e + 56));
+    if (name.replace(/\0.*$/, "") !== wanted) continue;
+    const pos = view.getInt32(e + 56, true);
+    return pak.slice(pos, pos + view.getInt32(e + 60, true));
+  }
+  throw new Error("the pak has no " + wanted);
+}
+const base_progs = pakEntry(TD_BasePakBytes(), "progs.dat");
+const FIXTURE_PROGS = new Uint8Array(base_progs.length + 4);
+FIXTURE_PROGS.set(base_progs);
+FIXTURE_PROGS.set([1, 2, 3, 4], base_progs.length);
+await Deno.writeFile(tmp + "/fixa/progs.dat", FIXTURE_PROGS);
 await Deno.writeTextFile(tmp + "/fixa/fixture/loose.txt", "fixa loose");
 await Deno.mkdir(tmp + "/elsewhere/fixb/fixture", { recursive: true });
 await Deno.writeFile(
@@ -254,6 +278,18 @@ Deno.test("headless game dirs: an id1 map still loads", async () => {
   assert(
     sv.active === true && sv.name === GD_BASE_MAPS.hub,
     "server map " + sv.name,
+  );
+});
+
+Deno.test("headless game dirs: the server ran the -game directory's loose progs.dat", () => {
+  assert(
+    COM_LoadFile("progs.dat")?.byteLength === FIXTURE_PROGS.length,
+    "id1's pak copy won over the loose progs.dat",
+  );
+  assert(
+    qcvm.pr_crc ===
+      CRC_Value(FIXTURE_PROGS.reduce(CRC_ProcessByte, CRC_Init())),
+    "the server loaded another progs.dat",
   );
 });
 

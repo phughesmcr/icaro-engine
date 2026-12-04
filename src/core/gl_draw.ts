@@ -1537,8 +1537,14 @@ export function Draw_CachePic(path: string): qpic_t | null {
 /**
  * Loads a pic from the gfx.wad file.
  * WAD lumps for qpic_t: int32 width, int32 height, then width*height palette indices.
+ *
+ * As Ironwail's Draw_PicFromWad2, the pic joins the cached pics under its lump
+ * name, so a CSQC program finds the status bar's pics by that name (Copper's
+ * "ibar").
  */
 export function Draw_PicFromWad(name: string): qpic_t | null {
+  if (cachepics[name] !== undefined) return cachepics[name];
+
   let lump;
   try {
     lump = W_GetLumpName(name);
@@ -1565,11 +1571,14 @@ export function Draw_PicFromWad(name: string): qpic_t | null {
 
   const cs = _qpicToCanvas(width, height, pixels, true);
 
-  return {
+  const pic: qpic_t = {
     width: width,
     height: height,
     canvas: cs,
   };
+
+  cachepics[name] = pic;
+  return pic;
 }
 
 /** Set the character set bitmap for console/HUD text rendering */

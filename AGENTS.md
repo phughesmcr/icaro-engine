@@ -113,6 +113,9 @@ QuakeWorld-style client prediction.
   `librequake/id1/`, `rogue/`, `rerelease/...`), with Icaro's paks in `icaro/`.
   Code takes paths from `server/game_data.js` (`GD_*`) and needs
   `--allow-env=ICARO_DATA,HOME,USERPROFILE`.
+- Loose files are searched after every pak, except `progs.dat` and
+  `csprogs.dat`: a game directory's paks, then its loose file, then the
+  directory below, as in C (`src/core/pak.ts`).
 - Browser URLs are `/static/<game>/...`. The Vite servers answer them from the
   data folder (`icaroGameDataPlugin`); the dev server builds
   `/static/icaro/id1/pak0.pak` and `/static/icaro/engine.pak` from `base/` in
