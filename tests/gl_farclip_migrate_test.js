@@ -14,6 +14,7 @@ const { Host_QueueStartupConfigs, Host_WriteConfiguration } = await import(
   "../src/core/host.ts"
 );
 const { host_state } = await import("../src/core/host_state.ts");
+const { COM_AddGameDirectory } = await import("../src/core/pak.ts");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {
@@ -34,6 +35,32 @@ const CVAR = "quake_cvar_gl_farclip";
 const CONFIG = "quake_config";
 const AUTOEXEC = "icaro_file_autoexec.cfg";
 const KEYS = [DONE, CVAR, CONFIG, AUTOEXEC];
+
+// a game directory whose pak holds only a quake.rc, as game_config_test.js's
+async function mountQuakeRc() {
+  const body = new TextEncoder().encode(
+    "exec default.cfg\nexec config.cfg\nexec autoexec.cfg\nstuffcmds\n",
+  );
+  const bytes = new Uint8Array(12 + body.length + 64);
+  const view = new DataView(bytes.buffer);
+  bytes.set([0x50, 0x41, 0x43, 0x4B], 0); // 'PACK'
+  view.setInt32(4, 12 + body.length, true);
+  view.setInt32(8, 64, true);
+  bytes.set(body, 12);
+  bytes.set(new TextEncoder().encode("quake.rc"), 12 + body.length);
+  view.setInt32(12 + body.length + 56, 12, true);
+  view.setInt32(12 + body.length + 60, body.length, true);
+  const root = await Deno.makeTempDir();
+  try {
+    await Deno.mkdir(root + "/id1");
+    await Deno.writeFile(root + "/id1/pak0.pak", bytes);
+    assertEqual(await COM_AddGameDirectory(root + "/id1"), 1, "mounted");
+  } finally {
+    await Deno.remove(root, { recursive: true });
+  }
+}
+
+await mountQuakeRc();
 
 function run(text) {
   cmd.Cbuf_AddText(text);
@@ -102,6 +129,30 @@ Deno.test("a saved 4096 gives way to the default, and stays gone", () => {
   }
 });
 
+Deno.test("a config written before config.cfg has run isn't marked", () => {
+  withStored({ [CVAR]: "4096" }, () => {
+    gl_farclip.string = "4096";
+    gl_farclip.value = 4096;
+    unload();
+    load();
+    assertEqual(gl_farclip.string, "65536", "first load");
+    load();
+    assertEqual(gl_farclip.string, "65536", "second load");
+  });
+});
+
+Deno.test("a seta line goes whole", () => {
+  withStored(
+    { [CONFIG]: "seta " + old(4096) + 'bind "w" "impulse 7"\n' },
+    () => {
+      load();
+      assertEqual(gl_farclip.string, "65536", "dropped");
+      const key = keys.Key_StringToKeynum("w");
+      assertEqual(keys.keybindings[key], "impulse 7", "the next line runs");
+    },
+  );
+});
+
 Deno.test("a 4096 chosen after the migration is kept", () => {
   withStored({ [CVAR]: "4096", [CONFIG]: old(4096) }, () => {
     load();
@@ -131,7 +182,6 @@ Deno.test("other far clips, and a 4096 from autoexec.cfg, are kept", () => {
   });
   withStored({ [AUTOEXEC]: old(4096) }, () => {
     load();
-    run("exec autoexec.cfg\n"); // quake.rc does, after config.cfg
     assertEqual(gl_farclip.string, "4096", "autoexec.cfg");
   });
 });

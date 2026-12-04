@@ -402,8 +402,8 @@ function Host_StoredFile(
 // saved, in its cvar setting and in its config. Far sky is then clipped, and
 // with gl_clear 0 shows earlier frames. Only the exact old default is dropped,
 // and a 4096 chosen afterwards (the Draw distance menu) is kept: the settings
-// key marks the cvar setting as done, the comment line marks a config as
-// written since.
+// key marks the cvar setting as done, the comment line marks a config written
+// since. A URL's ?cfg.gl_farclip is applied after the configs, so it holds.
 
 const OLD_FARCLIP = "4096";
 const FARCLIP_DONE_KEY = "icaro_farclip_migrated";
@@ -422,7 +422,10 @@ function Host_MigrateFarclipCvar(): void {
 /** A saved config from before the marker, without its old default line */
 function Host_MigrateFarclipConfig(config: string): string {
   if (config.includes(FARCLIP_DONE_LINE)) return config;
-  return config.replace(`gl_farclip "${OLD_FARCLIP}"\n`, "");
+  return config.replace(
+    new RegExp(`^(?:seta )?gl_farclip "${OLD_FARCLIP}"\n`, "m"),
+    "",
+  );
 }
 
 /**
@@ -1350,8 +1353,12 @@ export function Host_WriteConfiguration(): boolean {
     return false;
   }
 
-  const config = FARCLIP_DONE_LINE + Key_WriteBindings() +
-    Cvar_WriteVariables();
+  // marked only once the cvar is migrated: a page closed before config.cfg has
+  // run still holds the old setting
+  const mark = Storage_GetSetting(FARCLIP_DONE_KEY) === null ?
+    "" :
+    FARCLIP_DONE_LINE;
+  const config = mark + Key_WriteBindings() + Cvar_WriteVariables();
 
   if (Storage_SetSetting(Host_ConfigKey(), config) === false) {
     Con_Printf("Couldn't save config.\n");
