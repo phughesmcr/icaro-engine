@@ -8,7 +8,11 @@ import {
   SZ_Clear,
 } from "../src/core/common.ts";
 import * as common from "../src/core/common.ts";
-import { edict_t, PR_SetStringsData } from "../src/core/progs.ts";
+import {
+  edict_t,
+  MAX_ENT_LEAFS,
+  PR_SetStringsData,
+} from "../src/core/progs.ts";
 import {
   DEFAULT_VIEWHEIGHT,
   SU_ITEMS,
@@ -20,7 +24,7 @@ import {
 } from "../src/games/quake/protocol.ts";
 import { client_t, sv, svs } from "../src/core/server/server.ts";
 import { net_state } from "../src/core/net_state.ts";
-import { GetEdictFieldValue } from "../src/core/pr_edict.ts";
+import { GetEdictFieldValue, PR_AllocEdicts } from "../src/core/pr_edict.ts";
 import { sv_edgefriction, sv_maxvelocity } from "../src/core/server/sv_phys.ts";
 import {
   SV_CheckMovevars,
@@ -28,10 +32,13 @@ import {
   SV_ClientDatagramSize,
   SV_CopyServerDatagram,
   SV_DropClient,
+  SV_FatPVS,
   SV_StartParticle,
   SV_StartSound,
   SV_WriteClientdataToMessage,
+  SV_WriteEntitiesToClient,
   SV_WriteMovevars,
+  SV_WritePlayersToClient,
 } from "../src/core/server/sv_main.ts";
 import { server_context } from "../src/core/server_context.ts";
 import { host_state } from "../src/core/host_state.ts";
@@ -44,6 +51,7 @@ import {
 } from "../src/games/quake/quakedef.ts";
 import { NET_MAXMESSAGE, qsocket_t } from "../src/core/net.ts";
 import { LOOP_QUEUE_BYTES } from "../src/core/net_loop.ts";
+import { CONTENTS_EMPTY } from "../src/core/bspfile.ts";
 
 Deno.test("SV_StartSound encodes the source edict index", () => {
   const oldProgsSV = server_context.sv;
@@ -584,4 +592,153 @@ Deno.test("SV_CheckMovevars re-sends on an edgefriction or sv_maxvelocity change
     sv_edgefriction.value = oldEdge;
     sv_maxvelocity.value = oldMaxvel;
   }
+});
+
+function makeMsg(size) {
+  const msg = new sizebuf_t();
+  msg.data = new Uint8Array(size);
+  msg.maxsize = size;
+  return msg;
+}
+
+// Save and restore every sv field a test may change (Host_ShutdownServer
+// replaces them all).
+function withSavedServer(fn) {
+  const saved = Object.assign({}, sv);
+  const oldProgsSV = server_context.sv;
+  const oldClients = svs.clients;
+  const oldMaxclients = svs.maxclients;
+
+  try {
+    return fn();
+  } finally {
+    Object.assign(sv, saved);
+    server_context.sv = oldProgsSV;
+    svs.clients = oldClients;
+    svs.maxclients = oldMaxclients;
+  }
+}
+
+Deno.test("SV_WriteEntitiesToClient sends an entity in MAX_ENT_LEAFS leafs even if none is visible", () => {
+  withSavedServer(() => {
+    const edicts = PR_AllocEdicts(8, 105);
+    server_context.sv = { max_edicts: 8, num_edicts: 8, edicts };
+    sv.num_edicts = 8;
+    sv.model_precache = ["", "maps/x.bsp", "progs/a.mdl"];
+    svs.maxclients = 1;
+
+    const client = new client_t();
+    const pvs = new Uint8Array([1]); // only leaf 0 visible
+    for (const e of [2, 3]) {
+      edicts[e].v.modelindex = 2;
+      edicts[e].v.model = 0;
+    }
+
+    return withStrings(() => {
+      for (const [e, count] of [[2, MAX_ENT_LEAFS], [3, MAX_ENT_LEAFS - 1]]) {
+        edicts[e].num_leafs = count;
+        for (let i = 0; i < count; i++) {
+          edicts[e].leafnums[i] = 8 + i; // none of them visible
+        }
+      }
+
+      SV_WriteEntitiesToClient(client, edicts[1], pvs, makeMsg(1024));
+      const pack = client.frames[0].entities;
+      assert(
+        pack.num_entities === 1,
+        `expected 1 entity, got ${pack.num_entities}`,
+      );
+      assert(
+        pack.state(0).number === 2,
+        `sent entity ${pack.state(0).number}, expected the 16-leaf one`,
+      );
+    });
+  });
+});
+
+// PR_GetString reads pr_strings_data: give offset 0 a one-letter string, so
+// v.model = 0 is a non-empty model name
+function withStrings(fn) {
+  const oldData = qcvm.pr_strings_data;
+  try {
+    PR_SetStringsData(new Uint8Array([0x61, 0]));
+    return fn();
+  } finally {
+    PR_SetStringsData(oldData);
+  }
+}
+
+Deno.test("SV_WritePlayersToClient sends a player in MAX_ENT_LEAFS leafs even if none is visible", () => {
+  withSavedServer(() => {
+    const edicts = PR_AllocEdicts(4, 105);
+    sv.model_precache = ["", "progs/player.mdl"];
+    sv.time = 1;
+    svs.maxclients = 2;
+    svs.clients = [];
+    for (let i = 0; i < 2; i++) {
+      edicts[i + 1].v.modelindex = 1;
+      svs.clients.push({
+        active: true,
+        spawned: true,
+        edict: edicts[i + 1],
+        localtime: 0,
+        lastcmd: { forwardmove: 0, sidemove: 0, upmove: 0, angles: [0, 0, 0] },
+      });
+    }
+
+    const pvs = new Uint8Array([1]); // only leaf 0 visible
+    const other = edicts[2];
+
+    for (
+      const [count, expectSent] of [[MAX_ENT_LEAFS, true], [
+        MAX_ENT_LEAFS - 1,
+        false,
+      ]]
+    ) {
+      other.num_leafs = count;
+      for (let i = 0; i < count; i++) {
+        other.leafnums[i] = 8 + i;
+      }
+
+      // the viewer is skipped by the PVS test, so only `other` can be sent
+      const msg = makeMsg(1024);
+      SV_WritePlayersToClient(svs.clients[0], edicts[1], pvs, msg);
+      const before = msg.cursize;
+
+      svs.clients[1].active = false;
+      const alone = makeMsg(1024);
+      SV_WritePlayersToClient(svs.clients[0], edicts[1], pvs, alone);
+      svs.clients[1].active = true;
+
+      assert(
+        (before > alone.cursize) === expectSent,
+        `${count} leafs: sent ${before} bytes, ${alone.cursize} without the other player`,
+      );
+    }
+  });
+});
+
+Deno.test("SV_FatPVS is sized from the world model, not a fixed MAX_MAP_LEAFS", () => {
+  withSavedServer(() => {
+    const leaf = {
+      contents: CONTENTS_EMPTY,
+      compressed_vis: null,
+      compressed_vis_offset: 0,
+    };
+    for (const numleafs of [8192, 20000]) {
+      sv.worldmodel = { numleafs, leafs: [{}], nodes: [leaf] };
+      const pvs = SV_FatPVS(new Float32Array(3));
+      const fatbytes = (numleafs + 31) >> 3;
+      // The bits come from Mod_LeafPVS, whose buffer gl_model.ts still
+      // sizes from MAX_MAP_LEAFS, so only check fatpvs' own size here.
+      assert(
+        pvs.length >= fatbytes,
+        `${numleafs} leafs: fatpvs has ${pvs.length} bytes, needs ${fatbytes}`,
+      );
+      assert(
+        pvs[0] === 0xff,
+        `${numleafs} leafs: no-vis leaf should see everything`,
+      );
+    }
+  });
 });

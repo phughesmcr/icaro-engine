@@ -6,14 +6,27 @@ import {
   PF_LeafIndexForPoint,
   PR_InitBuiltins,
 } from "../src/core/server/pr_cmds.ts";
-import { OFS_PARM0, OFS_RETURN } from "../src/core/pr_comp.ts";
+import {
+  OFS_PARM0,
+  OFS_PARM2,
+  OFS_PARM3,
+  OFS_PARM4,
+  OFS_RETURN,
+} from "../src/core/pr_comp.ts";
 import { PR_AllocEdicts } from "../src/core/pr_edict.ts";
-import "../src/core/progs.ts";
+import {
+  PR_GetString,
+  PR_SetStringsData,
+  STRINGTEMP_BUFFERS,
+  STRINGTEMP_LENGTH,
+} from "../src/core/progs.ts";
 import {
   MOVETYPE_PUSH,
   SOLID_BBOX,
   SOLID_BSP,
+  ss_active,
   sv,
+  svs,
   teamplay,
 } from "../src/core/server/server.ts";
 import { sv_aim } from "../src/core/server/sv_main.ts";
@@ -30,6 +43,12 @@ import { Mod_PointInLeaf } from "../src/core/gl_model.ts";
 import { msg_state } from "../src/core/msg_state.ts";
 import { com_args_state } from "../src/core/com_args_state.ts";
 import { Room_Build, Room_Parse } from "../tools/base/room.js";
+import { sizebuf_t, SZ_Alloc } from "../src/core/common.ts";
+import { MAX_LIGHTSTYLES } from "../src/games/quake/quakedef.ts";
+import { PF_Format5_1f } from "../src/core/pr_builtins.ts";
+import { PR_strcmp } from "../src/core/pr_exec.ts";
+import "../src/core/server/sv_phys.ts";
+import "../src/core/host.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../src/render/gl_rsurf.ts");
@@ -585,4 +604,326 @@ Deno.test("precache_model loads a brush model over 32k in a subdirectory of maps
     globalThis.fetch = realFetch;
     com_args_state.com_modified = wasModified; // test paks are not the original pak0
   }
+});
+
+const PF_SOUND = 8;
+
+const PF_TRACELINE = 16;
+
+const PF_FTOS = 26;
+
+const PF_VTOS = 27;
+
+const PF_LIGHTSTYLE = 35;
+
+// Install fresh globals and builtins for one test; returns a restore function.
+function setupGlobals(qcGlobals) {
+  const oldBuiltins = qcvm.pr_builtins;
+  const oldNumBuiltins = qcvm.pr_numbuiltins;
+  const oldGlobalStruct = qcvm.pr_global_struct;
+  const oldGlobalsFloat = qcvm.pr_globals_float;
+  const oldGlobalsInt = qcvm.pr_globals_int;
+  const oldStrings = qcvm.pr_strings_data;
+  const oldTempOfs = qcvm.pr_string_temp_ofs;
+  const oldProgsSV = server_context.sv;
+
+  const buffer = new ArrayBuffer(64 * 4);
+  qcvm.pr_global_struct = qcGlobals;
+  qcvm.pr_globals_float = new Float32Array(buffer);
+  qcvm.pr_globals_int = new Int32Array(buffer);
+  PR_InitBuiltins();
+
+  return () => {
+    qcvm.pr_builtins = oldBuiltins;
+    qcvm.pr_numbuiltins = oldNumBuiltins;
+    qcvm.pr_global_struct = oldGlobalStruct;
+    qcvm.pr_globals_float = oldGlobalsFloat;
+    qcvm.pr_globals_int = oldGlobalsInt;
+    PR_SetStringsData(oldStrings);
+    qcvm.pr_string_temp_ofs = oldTempOfs;
+    server_context.sv = oldProgsSV;
+  };
+}
+
+Deno.test("PF_lightstyle ignores out-of-range styles", () => {
+  const restore = setupGlobals({});
+  const oldState = sv.state;
+  const oldLightstyles = sv.lightstyles;
+  const oldClients = svs.clients;
+  const oldMaxclients = svs.maxclients;
+
+  try {
+    const message = new sizebuf_t();
+    SZ_Alloc(message, 64);
+    server_context.sv = sv;
+    sv.state = ss_active;
+    sv.lightstyles = new Array(MAX_LIGHTSTYLES).fill(null);
+    svs.clients = [{ active: true, spawned: true, message }];
+    svs.maxclients = 1;
+    PR_SetStringsData(new TextEncoder().encode("\0mmnmmommommnonmmonqnmmo\0"));
+
+    for (const style of [-1, MAX_LIGHTSTYLES, 1000]) {
+      qcvm.pr_globals_float[OFS_PARM0] = style;
+      qcvm.pr_globals_int[OFS_PARM1] = 1;
+      qcvm.pr_builtins[PF_LIGHTSTYLE]();
+      assertEqual(message.cursize, 0, "no svc_lightstyle for style " + style);
+    }
+
+    assertEqual(
+      sv.lightstyles.length,
+      MAX_LIGHTSTYLES,
+      "sv.lightstyles not grown",
+    );
+    assertEqual(
+      sv.lightstyles.every((v) => v === null),
+      true,
+      "sv.lightstyles untouched",
+    );
+
+    qcvm.pr_globals_float[OFS_PARM0] = MAX_LIGHTSTYLES - 1;
+    qcvm.pr_builtins[PF_LIGHTSTYLE]();
+    assertEqual(
+      sv.lightstyles[MAX_LIGHTSTYLES - 1],
+      "mmnmmommommnonmmonqnmmo",
+      "last style set",
+    );
+    assertEqual(message.cursize > 0, true, "last style sent");
+  } finally {
+    sv.state = oldState;
+    sv.lightstyles = oldLightstyles;
+    svs.clients = oldClients;
+    svs.maxclients = oldMaxclients;
+    restore();
+  }
+});
+
+Deno.test("PF_traceline zeroes NaN start and end vectors", () => {
+  const qcGlobals = {
+    trace_endpos: new Float32Array(3),
+    trace_plane_normal: new Float32Array(3),
+  };
+  const restore = setupGlobals(qcGlobals);
+  const oldEdicts = sv.edicts;
+  const oldNumEdicts = sv.num_edicts;
+  const oldMaxEdicts = sv.max_edicts;
+  const oldModels = sv.models;
+  const oldWorldmodel = sv.worldmodel;
+
+  const emptyHull = {
+    firstclipnode: CONTENTS_EMPTY,
+    lastclipnode: CONTENTS_EMPTY,
+    clipnodes: [],
+    planes: [],
+    clip_mins: new Float32Array(3),
+  };
+  const worldmodel = {
+    type: 0,
+    hulls: [emptyHull, emptyHull, emptyHull],
+    mins: new Float32Array([-4096, -4096, -4096]),
+    maxs: new Float32Array([4096, 4096, 4096]),
+  };
+
+  try {
+    sv.edicts = PR_AllocEdicts(2, 105);
+    sv.num_edicts = 2;
+    sv.max_edicts = 2;
+    sv.models = new Array(256).fill(null);
+    sv.models[1] = worldmodel;
+    sv.worldmodel = worldmodel;
+    server_context.sv = sv;
+    sv.edicts[0].v.solid = SOLID_BSP;
+    sv.edicts[0].v.movetype = MOVETYPE_PUSH;
+    sv.edicts[0].v.modelindex = 1;
+    SV_ClearWorld();
+
+    const gf = qcvm.pr_globals_float;
+
+    // NaN start: traced from the origin instead
+    gf.set([NaN, 0, 0], OFS_PARM0);
+    gf.set([100, 20, 30], OFS_PARM1);
+    gf[OFS_PARM2] = 0;
+    qcvm.pr_globals_int[OFS_PARM3] = 1;
+    qcvm.pr_builtins[PF_TRACELINE]();
+    assertEqual(
+      Array.from(gf.subarray(OFS_PARM0, OFS_PARM0 + 3)).join(","),
+      "0,0,0",
+      "v1 zeroed in place",
+    );
+    assertEqual(qcGlobals.trace_fraction, 1, "fraction");
+    assertEqual(
+      Array.from(qcGlobals.trace_endpos).join(","),
+      "100,20,30",
+      "endpos",
+    );
+
+    // NaN end: traced to the origin instead
+    gf.set([10, 20, 30], OFS_PARM0);
+    gf.set([1, NaN, 3], OFS_PARM1);
+    qcvm.pr_builtins[PF_TRACELINE]();
+    assertEqual(
+      Array.from(gf.subarray(OFS_PARM1, OFS_PARM1 + 3)).join(","),
+      "0,0,0",
+      "v2 zeroed in place",
+    );
+    assertEqual(
+      Array.from(qcGlobals.trace_endpos).join(","),
+      "0,0,0",
+      "endpos at origin",
+    );
+  } finally {
+    sv.edicts = oldEdicts;
+    sv.num_edicts = oldNumEdicts;
+    sv.max_edicts = oldMaxEdicts;
+    sv.models = oldModels;
+    sv.worldmodel = oldWorldmodel;
+    SV_ClearWorld();
+    restore();
+  }
+});
+
+Deno.test("ftos and vtos results survive later temp strings until the ring wraps", () => {
+  const restore = setupGlobals({});
+
+  try {
+    PR_SetStringsData(
+      new Uint8Array(1 + STRINGTEMP_BUFFERS * STRINGTEMP_LENGTH),
+    );
+    qcvm.pr_string_temp_ofs = 1;
+
+    // bprint( ftos( a ), ftos( b ) ): both strings must still be intact
+    qcvm.pr_globals_float[OFS_PARM0] = 12;
+    qcvm.pr_builtins[PF_FTOS]();
+    const a = qcvm.pr_globals_int[OFS_RETURN];
+    qcvm.pr_globals_float[OFS_PARM0] = 3.5;
+    qcvm.pr_builtins[PF_FTOS]();
+    const b = qcvm.pr_globals_int[OFS_RETURN];
+    qcvm.pr_globals_float.set([1, -2, 3.5], OFS_PARM0);
+    qcvm.pr_builtins[PF_VTOS]();
+    const c = qcvm.pr_globals_int[OFS_RETURN];
+
+    assertEqual(PR_GetString(a), "12", "first ftos");
+    assertEqual(PR_GetString(b), "  3.5", "second ftos");
+    assertEqual(PR_GetString(c), "'  1.0  -2.0   3.5'", "vtos");
+
+    // STRINGTEMP_BUFFERS calls later the first buffer is reused
+    for (let i = 0; i < STRINGTEMP_BUFFERS - 3; i++) {
+      qcvm.pr_builtins[PF_FTOS]();
+    }
+    qcvm.pr_globals_float[OFS_PARM0] = 7;
+    qcvm.pr_builtins[PF_FTOS]();
+    assertEqual(
+      qcvm.pr_globals_int[OFS_RETURN],
+      a,
+      "ring wrapped to the first buffer",
+    );
+    assertEqual(PR_GetString(a), "7", "wrapped buffer rewritten");
+    assertEqual(PR_GetString(b), "  3.5", "next buffer still intact");
+
+    const offsets = new Set();
+    for (let i = 0; i < STRINGTEMP_BUFFERS; i++) {
+      qcvm.pr_builtins[PF_FTOS]();
+      const ofs = qcvm.pr_globals_int[OFS_RETURN];
+      assertEqual(
+        ofs >= 1 && ofs + STRINGTEMP_LENGTH <= qcvm.pr_strings_data.length,
+        true,
+        "buffer in range",
+      );
+      offsets.add(ofs);
+    }
+
+    assertEqual(
+      offsets.size,
+      STRINGTEMP_BUFFERS,
+      "every buffer used once per lap",
+    );
+  } finally {
+    restore();
+  }
+});
+
+Deno.test("PF_sound raises Host_Error for a bad volume, attenuation or channel", () => {
+  const restore = setupGlobals({});
+  const errors = [];
+  const oldHostError = server_context.Host_Error;
+  server_context.Host_Error = (message) => {
+    errors.push(message);
+    throw new Error("Host_Error: " + message);
+  };
+
+  try {
+    server_context.sv = {
+      num_edicts: 1,
+      max_edicts: 1,
+      edicts: PR_AllocEdicts(1, 105),
+    };
+    PR_SetStringsData(new TextEncoder().encode("\0misc/null.wav\0"));
+    const cases = [
+      [0, 2, 1, "SV_StartSound: volume = 510"],
+      [0, 1, 5, "SV_StartSound: attenuation = 5.000000"],
+      [8, 1, 1, "SV_StartSound: channel = 8"],
+    ];
+
+    for (const [channel, volume, attenuation, expected] of cases) {
+      qcvm.pr_globals_int[OFS_PARM0] = 0;
+      qcvm.pr_globals_float[OFS_PARM1] = channel;
+      qcvm.pr_globals_int[OFS_PARM2] = 1;
+      qcvm.pr_globals_float[OFS_PARM3] = volume;
+      qcvm.pr_globals_float[OFS_PARM4] = attenuation;
+
+      let threw = false;
+      try {
+        qcvm.pr_builtins[PF_SOUND]();
+      } catch {
+        threw = true;
+      }
+
+      assertEqual(threw, true, expected + " threw");
+      assertEqual(errors.at(-1), expected, "message");
+    }
+  } finally {
+    server_context.Host_Error = oldHostError;
+    restore();
+  }
+});
+
+Deno.test("MOD-1: find() with an empty string matches an empty field", () => {
+  const oldSV = server_context.sv;
+  const oldStrings = qcvm.pr_strings_data;
+  const oldGlobals = qcvm.pr_globals_int;
+  const field = 100;
+  const edicts = PR_AllocEdicts(4, 105);
+
+  try {
+    PR_InitBuiltins();
+    server_context.sv = { time: 0, num_edicts: 4, max_edicts: 4, edicts };
+    PR_SetStringsData(new TextEncoder().encode("\0targ\0"));
+    qcvm.pr_globals_int = new Int32Array(32);
+    edicts[1]._fieldAccessor.setInt32(field, 1); // "targ"
+    edicts[2]._fieldAccessor.setInt32(field, 0); // ""
+
+    qcvm.pr_globals_int[OFS_PARM0] = 0; // world
+    qcvm.pr_globals_int[OFS_PARM1] = field;
+    qcvm.pr_globals_int[OFS_PARM2] = 0; // ""
+    qcvm.pr_builtins[18](); // PF_Find
+    assertEqual(qcvm.pr_globals_int[OFS_RETURN], 2, "empty search");
+
+    qcvm.pr_globals_int[OFS_PARM2] = 1; // "targ"
+    qcvm.pr_builtins[18]();
+    assertEqual(qcvm.pr_globals_int[OFS_RETURN], 1, "named search");
+  } finally {
+    server_context.sv = oldSV;
+    PR_SetStringsData(oldStrings);
+    qcvm.pr_globals_int = oldGlobals;
+  }
+});
+
+Deno.test("MOD-4: ftos/vtos padding and OP_NE_S strcmp", () => {
+  assertEqual(PF_Format5_1f(1.5), "  1.5", "%5.1f pads");
+  assertEqual(PF_Format5_1f(-12.34), "-12.3", "%5.1f negative");
+  assertEqual(PF_Format5_1f(12345.5), "12345.5", "%5.1f wider than field");
+  assertEqual(PR_strcmp("a", "a"), 0, "equal");
+  assertEqual(PR_strcmp("a", "b"), -1, "less");
+  assertEqual(PR_strcmp("b", "a"), 1, "greater");
+  assertEqual(PR_strcmp("ab", "a"), 1, "longer");
+  assertEqual(PR_strcmp("", "a"), -1, "empty");
 });

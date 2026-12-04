@@ -2,11 +2,17 @@
 import { assertEqual } from "./assert.js";
 import { host_timing } from "../src/core/host_state.ts";
 import { cl_state } from "../src/core/client/cl_state.ts";
+import { msg_state } from "../src/core/msg_state.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../src/render/gl_rsurf.ts");
-const { CL_ClearState, CL_Init, CL_LerpPoint, CL_RelinkEntities } =
-  await import("../src/core/client/cl_main.ts");
+const {
+  CL_ClearState,
+  CL_Init,
+  CL_LerpPoint,
+  CL_RelinkEntities,
+  CL_Disconnect,
+} = await import("../src/core/client/cl_main.ts");
 const { Mod_FindName, mod_brush, mod_alias } = await import(
   "../src/core/gl_model.ts"
 );
@@ -26,6 +32,9 @@ const { Cvar_FindVar, Cvar_RegisterVariable } = await import(
   "../src/core/cvar.ts"
 );
 const { PS_NOLERP, PS_BOX } = await import("../src/games/quake/protocol.ts");
+const view = await import("../src/core/client/view.ts");
+const { CL_KeepaliveMessage } = await import("../src/core/client/cl_parse.ts");
+const client = await import("../src/core/client/client.ts");
 
 // Bootstrap the client renderer graph in its established safe import order.
 Deno.test("remote client state changes invalidate map-owned models", () => {
@@ -412,4 +421,200 @@ Deno.test("CL_LinkPlayers fills in the view entity without drawing it", async ()
     ent.frame = oldEnt.frame;
     ent.origin.set(oldEnt.origin);
   }
+});
+
+const { ca_connected, ca_disconnected } = client;
+
+const net = await import("../src/core/net.ts");
+
+const { net_state } = await import("../src/core/net_state.ts");
+
+const { SZ_Alloc, SZ_Clear, SZ_Write } = await import("../src/core/common.ts");
+
+const { svc_nop, svc_time, svc_print, clc_nop } = await import(
+  "../src/games/quake/protocol.ts"
+);
+
+Deno.test("CL_Disconnect clears the intermission and colour shifts", () => {
+  const saved = {
+    state: cls.state,
+    demo: cls.demoplayback,
+    timedemo: cls.timedemo,
+    signon: cls.signon,
+    intermission: cl.intermission,
+    cshift: view.cshift_empty.percent,
+    blend: Float32Array.from(view.v_blend),
+  };
+
+  try {
+    cls.state = ca_disconnected;
+    cls.demoplayback = false;
+    cl.intermission = 2;
+    view.cshift_empty.percent = 50;
+    view.v_blend.set([1, 0.5, 0.25, 0.75]);
+
+    CL_Disconnect();
+
+    assertEqual(cl.intermission, 0, "intermission");
+    assertEqual(view.cshift_empty.percent, 0, "v_cshift percent");
+    for (let i = 0; i < 4; i++) {
+      assertEqual(view.v_blend[i], 0, "v_blend[" + i + "]");
+    }
+  } finally {
+    cls.state = saved.state;
+    cls.demoplayback = saved.demo;
+    cls.timedemo = saved.timedemo;
+    cls.signon = saved.signon;
+    cl.intermission = saved.intermission;
+    view.cshift_empty.percent = saved.cshift;
+    view.v_blend.set(saved.blend);
+  }
+});
+
+// Runs fn connected to a fake net driver whose queue holds the given server
+// messages ({ reliable, bytes }). Returns what the client sent reliably.
+function withFakeServer(queue, fn) {
+  const FAKE_DRIVER = net.MAX_NET_DRIVERS - 1;
+  const savedDriver = net.net_drivers[FAKE_DRIVER];
+  const savedActive = net_state.net_activeSockets;
+  const savedFree = net_state.net_freeSockets;
+  const saved = {
+    state: cls.state,
+    netcon: cls.netcon,
+    demoplayback: cls.demoplayback,
+    demonum: cls.demonum,
+    svactive: sv.active,
+  };
+  const savedMessage = {
+    data: net.net_message.data,
+    maxsize: net.net_message.maxsize,
+    cursize: net.net_message.cursize,
+  };
+  const savedCommonMessage = msg_state.net_message;
+  const savedClientMessage = {
+    data: cls.message.data,
+    maxsize: cls.message.maxsize,
+  };
+  const savedNow = performance.now;
+
+  const sent = [];
+  net.net_drivers[FAKE_DRIVER] = {
+    initialized: true,
+    QGetMessage(_sock) {
+      if (queue.length === 0) {
+        return 0;
+      }
+      const msg = queue.shift();
+      SZ_Clear(net.net_message);
+      SZ_Write(net.net_message, msg.bytes, msg.bytes.length);
+      return msg.reliable ? 1 : 2;
+    },
+    QSendMessage(_sock, data) {
+      sent.push(Array.from(data.data.subarray(0, data.cursize)));
+      return 1;
+    },
+    SendUnreliableMessage() {
+      return 1;
+    },
+    Close() {},
+  };
+
+  try {
+    // more than 5 s after the last keepalive
+    performance.now = () => 1e9;
+
+    const sock = new net.qsocket_t();
+    sock.disconnected = false;
+    sock.driver = FAKE_DRIVER;
+    sock.lastMessageTime = 1e9;
+    sock.next = null;
+    net_state.net_activeSockets = sock;
+
+    cls.state = ca_connected;
+    cls.netcon = sock;
+    cls.demoplayback = false;
+    cls.demonum = -1;
+    sv.active = false;
+    SZ_Alloc(cls.message, 1024);
+
+    msg_state.net_message = net.net_message;
+    net.net_message.data = new Uint8Array(1024);
+    net.net_message.maxsize = 1024;
+
+    fn();
+    return sent;
+  } finally {
+    performance.now = savedNow;
+    net.net_drivers[FAKE_DRIVER] = savedDriver;
+    net_state.net_activeSockets = savedActive;
+    net_state.net_freeSockets = savedFree;
+    cls.state = saved.state;
+    cls.netcon = saved.netcon;
+    cls.demoplayback = saved.demoplayback;
+    cls.demonum = saved.demonum;
+    sv.active = saved.svactive;
+    cls.message.data = savedClientMessage.data;
+    cls.message.maxsize = savedClientMessage.maxsize;
+    SZ_Clear(cls.message);
+    net.net_message.data = savedMessage.data;
+    net.net_message.maxsize = savedMessage.maxsize;
+    net.net_message.cursize = savedMessage.cursize;
+    msg_state.net_message = savedCommonMessage;
+  }
+}
+
+Deno.test("CL_KeepaliveMessage reads queued datagrams and sends a nop", () => {
+  const queue = [
+    { reliable: false, bytes: new Uint8Array([svc_nop]) },
+    // a stale entity update from before a level change
+    { reliable: false, bytes: new Uint8Array([svc_time, 1, 2, 3, 4]) },
+  ];
+
+  const sent = withFakeServer(queue, () => {
+    // the message being parsed (CL_ParseServerInfo's)
+    SZ_Clear(net.net_message);
+    SZ_Write(net.net_message, new Uint8Array([9, 8, 7]), 3);
+
+    CL_KeepaliveMessage();
+
+    assertEqual(queue.length, 0, "queued messages read");
+    assertEqual(net.net_message.cursize, 3, "net_message size restored");
+    assertEqual(
+      Array.from(net.net_message.data.subarray(0, 3)).join(","),
+      "9,8,7",
+      "net_message data restored",
+    );
+    assertEqual(cls.message.cursize, 0, "cls.message cleared");
+  });
+
+  assertEqual(sent.length, 1, "reliable messages sent");
+  assertEqual(sent[0].join(","), String(clc_nop), "clc_nop sent");
+});
+
+Deno.test("CL_KeepaliveMessage errors on a reliable message", () => {
+  const queue = [{ reliable: true, bytes: new Uint8Array([svc_print, 0]) }];
+
+  // Host_Error disconnects through the ClientHost Host_Init installs
+  const unbind = TC_BindClientHost({ CL_Disconnect });
+  withFakeServer(queue, () => {
+    SZ_Clear(net.net_message);
+    let thrown = null;
+    try {
+      CL_KeepaliveMessage();
+    } catch (e) {
+      thrown = e;
+    } finally {
+      unbind();
+    }
+
+    assertEqual(
+      thrown !== null &&
+        thrown.message.startsWith(
+          "Host_Error: CL_KeepaliveMessage: received a message",
+        ),
+      true,
+      "Host_Error",
+    );
+    assertEqual(cls.state, ca_disconnected, "disconnected");
+  });
 });

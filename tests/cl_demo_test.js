@@ -54,6 +54,15 @@ zone.Memory_Init();
 cmd.Cbuf_Init();
 cmd.Cmd_Init();
 host_cmd.Host_InitCommands(quakeGame);
+await import("../src/core/pak.ts");
+await import("../src/core/server/sv_phys.ts");
+const cl_main = await import("../src/core/client/cl_main.ts");
+TC_BindClientHost({
+  CL_Disconnect: cl_main.CL_Disconnect,
+  CL_EstablishConnection: cl_main.CL_EstablishConnection,
+  CL_NextDemo: cl_main.CL_NextDemo,
+  CL_StopPlayback: demo.CL_StopPlayback,
+});
 
 function assertNear(actual, expected, message) {
   if (
@@ -530,6 +539,85 @@ Deno.test("pause during a demo freezes it, and a second pause resumes", () => {
     demo.CL_StopPlayback();
     assertEqual(cls.demopaused, false, "stop clears demopaused");
     assertEqual(Boolean(cl.paused), false, "stop clears cl.paused");
+  } finally {
+    msg_state.net_message = oldMessage;
+    client.cls.demoplayback = false;
+    client.cls.demodata = null;
+    client.cls.state = client.ca_disconnected;
+  }
+});
+
+function assertThrows(fn, prefix, message) {
+  try {
+    fn();
+  } catch (e) {
+    if (String(e.message).startsWith(prefix) !== true) {
+      throw new Error(
+        `${message}: expected an error starting ${
+          JSON.stringify(prefix)
+        }, got ${JSON.stringify(e.message)}`,
+      );
+    }
+    return;
+  }
+
+  throw new Error(`${message}: nothing thrown`);
+}
+
+common.Con_SetPrintFunctions(
+  (fmt, ...args) =>
+    printed.push(
+      args.length === 0 ? String(fmt) : consolejs._sprintf(fmt, ...args),
+    ),
+  () => {},
+);
+
+function output(fn) {
+  printed.length = 0;
+  fn();
+  return printed.join("");
+}
+
+zone.Memory_Init();
+
+cmd.Cbuf_Init();
+
+cmd.Cmd_Init();
+
+host_cmd.Host_InitCommands(quakeGame);
+
+// a command that records its arguments
+const ran = [];
+
+cmd.Cmd_AddCommand(
+  "zz_record",
+  () => ran.push(cmd.Cmd_Args() === null ? "" : cmd.Cmd_Args()),
+);
+
+Deno.test("a demo message with a negative or oversized length is a Host_Error, not a Sys_Error", () => {
+  const oldMessage = msg_state.net_message;
+  const message = new common.sizebuf_t();
+  message.data = new Uint8Array(16);
+  message.maxsize = 16;
+  msg_state.net_message = message;
+  try {
+    for (const size of [-1, 0x7fffffff]) {
+      const data = new Uint8Array(32);
+      new DataView(data.buffer).setInt32(0, size, true);
+      client.cls.demoplayback = true;
+      client.cls.demodata = data;
+      client.cls.demopos = 0;
+      client.cls.signon = 0;
+      client.cls.state = client.ca_connected;
+      output(() =>
+        assertThrows(
+          () => demo.CL_GetMessage(),
+          "Host_Error: Demo message",
+          "size " + size,
+        )
+      );
+      assertEqual(client.cls.demoplayback, false, "playback stopped");
+    }
   } finally {
     msg_state.net_message = oldMessage;
     client.cls.demoplayback = false;

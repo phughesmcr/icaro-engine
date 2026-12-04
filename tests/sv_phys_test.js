@@ -1,5 +1,5 @@
 // sv_phys.ts: server physics.
-import { assertEqual, assertNear } from "./assert.js";
+import { assert, assertEqual, assertNear } from "./assert.js";
 import { edict_t, PR_SetStatements } from "../src/core/progs.ts";
 import {
   SV_AddGravity,
@@ -9,6 +9,8 @@ import {
   SV_Phys_TestHooks,
   SV_Physics,
   SV_Physics_Client,
+  SV_PushMove,
+  SV_PushRotate,
 } from "../src/core/server/sv_phys.ts";
 import { host_timing } from "../src/core/host_state.ts";
 import { Cmd_ExecuteString, src_command } from "../src/core/cmd.ts";
@@ -21,9 +23,16 @@ import { OFS_RETURN, OP_CALL0, OP_DONE } from "../src/core/pr_comp.ts";
 import { PR_AllocEdicts } from "../src/core/pr_edict.ts";
 import {
   client_t,
+  FL_ONGROUND,
   MOVETYPE_NONE,
+  MOVETYPE_WALK,
+  SOLID_BBOX,
+  SOLID_NOT,
+  SOLID_SLIDEBOX,
+  SOLID_TRIGGER,
   sv,
   sv as server_sv,
+  svs,
   svs as server_svs,
 } from "../src/core/server/server.ts";
 import { SV_TestState } from "./sv_test_state.js";
@@ -35,6 +44,8 @@ import {
   SV_UpdateToReliableMessages,
 } from "../src/core/server/sv_main.ts";
 import { svc_stufftext } from "../src/games/quake/protocol.ts";
+import { CONTENTS_EMPTY } from "../src/core/bspfile.ts";
+import { SV_ClearWorld, SV_LinkEdict } from "../src/core/server/world.ts";
 
 Deno.test("SV_AddGravity reads a custom gravity field", () => {
   const gravityFieldOffset = 105;
@@ -411,5 +422,124 @@ Deno.test('"//v_water" waits for the client to spawn', () => {
 
     client.spawned = true;
     assertEqual(stufftext(flush()), "//v_water 1\n", "after begin");
+  });
+});
+
+// Save and restore every sv field a test may change (Host_ShutdownServer
+// replaces them all).
+function withSavedServer(fn) {
+  const saved = Object.assign({}, sv);
+  const oldProgsSV = server_context.sv;
+  const oldClients = svs.clients;
+  const oldMaxclients = svs.maxclients;
+
+  try {
+    return fn();
+  } finally {
+    Object.assign(sv, saved);
+    server_context.sv = oldProgsSV;
+    svs.clients = oldClients;
+    svs.maxclients = oldMaxclients;
+  }
+}
+
+// A world with no brushes, big enough to split into area nodes
+function setupWorld(numEdicts) {
+  const emptyHull = {
+    firstclipnode: CONTENTS_EMPTY,
+    lastclipnode: CONTENTS_EMPTY,
+    clipnodes: [],
+    planes: [],
+    clip_mins: new Float32Array(3),
+  };
+  const worldmodel = {
+    type: 0,
+    hulls: [emptyHull, emptyHull, emptyHull],
+    mins: new Float32Array([-4096, -4096, -4096]),
+    maxs: new Float32Array([4096, 4096, 4096]),
+  };
+
+  sv.edicts = PR_AllocEdicts(numEdicts, 105);
+  sv.num_edicts = numEdicts;
+  sv.max_edicts = numEdicts;
+  sv.models = new Array(256).fill(null);
+  sv.models[1] = worldmodel;
+  sv.worldmodel = worldmodel;
+  sv.time = 1;
+  server_context.sv = sv;
+  SV_ClearWorld();
+  return sv.edicts;
+}
+
+function setBox(ent, origin, size) {
+  for (let i = 0; i < 3; i++) {
+    ent.v.origin[i] = origin[i];
+    ent.v.mins[i] = -size;
+    ent.v.maxs[i] = size;
+  }
+}
+
+Deno.test("SV_PushMove and SV_PushRotate leave a pusher with its own solid", () => {
+  withSavedServer(() => {
+    const edicts = setupWorld(8);
+    // the physics calls the real world; only the globals are a stub
+    const restore = SV_TestState({ globals: { self: 0, other: 0, time: 0 } });
+    try {
+      const pusher = edicts[1];
+      const rider = edicts[2];
+
+      for (
+        const [name, push] of [["SV_PushMove", SV_PushMove], [
+          "SV_PushRotate",
+          SV_PushRotate,
+        ]]
+      ) {
+        for (
+          const [solid, expectPushed] of [[SOLID_TRIGGER, false], [
+            SOLID_NOT,
+            false,
+          ], [SOLID_BBOX, true]]
+        ) {
+          setBox(pusher, [0, 0, 0], 8);
+          pusher.v.angles.fill(0);
+          pusher.v.solid = solid;
+          pusher.v.movetype = MOVETYPE_NONE; // not skipped as a pusher is
+          pusher.v.velocity.fill(0);
+          pusher.v.avelocity.fill(0);
+          if (push === SV_PushMove) {
+            pusher.v.velocity[0] = 100; // 10 units in x
+          } else {
+            pusher.v.avelocity[1] = 900; // 90 degrees of yaw
+          }
+          pusher.v.ltime = 0;
+          SV_LinkEdict(pusher, false);
+
+          // off the rotation axis, so a rotation moves it too
+          setBox(rider, [20, 0, 40], 8);
+          rider.v.solid = SOLID_SLIDEBOX;
+          rider.v.movetype = MOVETYPE_WALK;
+          rider.v.flags = FL_ONGROUND;
+          rider.v.groundentity = pusher.index;
+          SV_LinkEdict(rider, false);
+
+          push(pusher, 0.1);
+
+          const moved = Math.abs(rider.v.origin[0] - 20) > 1 ||
+            Math.abs(rider.v.origin[1]) > 1;
+          assert(
+            pusher.v.solid === solid,
+            `${name}: pusher solid ${solid} became ${pusher.v.solid}`,
+          );
+          assert(
+            moved === expectPushed,
+            `${name} solid ${solid}: rider at ${rider.v.origin[0]} ${
+              rider.v.origin[1]
+            }`,
+          );
+        }
+      }
+    } finally {
+      restore();
+    }
   });
 });

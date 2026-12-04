@@ -5,6 +5,8 @@ import {
   ED_FindField,
   ED_FindFunction,
   ED_FindGlobal,
+  ED_Free,
+  ED_NewString,
   ED_ParseEdict,
   ED_ParseEpair,
   ED_ParseGlobals,
@@ -14,7 +16,12 @@ import {
   PR_GlobalStringNoContents,
   PR_LoadProgs,
 } from "../src/core/pr_edict.ts";
-import { PR_SetStringsData } from "../src/core/progs.ts";
+import {
+  EDICT_NUM,
+  NUM_FOR_EDICT,
+  PR_GetString,
+  PR_SetStringsData,
+} from "../src/core/progs.ts";
 import * as pr from "../src/core/progs.ts";
 import { server_context } from "../src/core/server_context.ts";
 import {
@@ -27,7 +34,10 @@ import {
   ev_vector,
 } from "../src/core/pr_comp.ts";
 import { qcvm } from "../src/core/progs_state.ts";
+import { ClearLink, InsertLinkBefore, link_t } from "../src/core/common.ts";
 import * as common from "../src/core/common.ts";
+import "../src/core/server/sv_phys.ts";
+import "../src/core/host.ts";
 
 Deno.test("ED_Alloc never reuses reserved client edicts", () => {
   const oldSV = server_context.sv;
@@ -401,5 +411,122 @@ Deno.test("ED_ParseGlobals raises a Host_Error on EOF or a } in the value positi
     server_context.Host_Error = oldHostError;
     qcvm.progs = oldProgs;
     common.Con_SetPrintFunctions(null, null);
+  }
+});
+
+Deno.test("EDICT_NUM and NUM_FOR_EDICT raise Host_Error", () => {
+  const oldProgsSV = server_context.sv;
+  const errors = [];
+  const oldHostError = server_context.Host_Error;
+  server_context.Host_Error = (message) => {
+    errors.push(message);
+    throw new Error("Host_Error: " + message);
+  };
+
+  try {
+    const edicts = PR_AllocEdicts(2, 105);
+    server_context.sv = { num_edicts: 1, max_edicts: 2, edicts };
+
+    let threw = false;
+    try {
+      EDICT_NUM(2);
+    } catch {
+      threw = true;
+    }
+
+    assertEqual(threw, true, "EDICT_NUM threw");
+    assertEqual(errors[0], "EDICT_NUM: bad number 2", "EDICT_NUM message");
+
+    threw = false;
+    try {
+      NUM_FOR_EDICT(edicts[1]);
+    } catch {
+      threw = true;
+    }
+
+    assertEqual(threw, true, "NUM_FOR_EDICT threw");
+    assertEqual(
+      errors[1],
+      "NUM_FOR_EDICT: bad pointer",
+      "NUM_FOR_EDICT message",
+    );
+  } finally {
+    server_context.Host_Error = oldHostError;
+    server_context.sv = oldProgsSV;
+  }
+});
+
+Deno.test("SP-9: ED_Free unlinks the edict from the area node list", () => {
+  const oldSV = server_context.sv;
+  const edicts = PR_AllocEdicts(4, 105);
+  const head = new link_t();
+  ClearLink(head);
+
+  try {
+    server_context.sv = { time: 5, num_edicts: 4, max_edicts: 4, edicts };
+    InsertLinkBefore(edicts[2].area, head);
+    assertEqual(head.next, edicts[2].area, "linked before free");
+
+    ED_Free(edicts[2]);
+
+    assertEqual(head.next, head, "list empty after free");
+    assertEqual(edicts[2].free, true, "edict freed");
+    ED_Free(edicts[3]); // never linked: must not throw
+  } finally {
+    server_context.sv = oldSV;
+  }
+});
+
+Deno.test("MOD-3: ED_NewString keeps bytes >= 0x80 as single bytes", () => {
+  const oldStrings = qcvm.pr_strings_data;
+
+  try {
+    PR_SetStringsData(new Uint8Array([0]));
+    const gold = "\xc7\xef\xec\xe4\\nx";
+    const ofs = ED_NewString(gold);
+    assertEqual(PR_GetString(ofs), "\xc7\xef\xec\xe4\nx", "round trip");
+    assertEqual(qcvm.pr_strings_size, 1 + 6 + 1, "one byte per character");
+  } finally {
+    PR_SetStringsData(oldStrings);
+  }
+});
+
+Deno.test("ED_NewString grows the string table geometrically and keeps earlier offsets", () => {
+  const oldStrings = qcvm.pr_strings_data;
+
+  try {
+    PR_SetStringsData(new Uint8Array([0, 0x41, 0]));
+    const offsets = [];
+    let reallocations = 0;
+    let buffer = qcvm.pr_strings_data;
+    for (let i = 0; i < 1000; i++) {
+      offsets.push(ED_NewString("str" + i));
+      if (qcvm.pr_strings_data !== buffer) {
+        reallocations++;
+        buffer = qcvm.pr_strings_data;
+      }
+    }
+
+    assertEqual(PR_GetString(1), "A", "original strings survive growth");
+    for (let i = 0; i < offsets.length; i++) {
+      assertEqual(PR_GetString(offsets[i]), "str" + i, "string " + i);
+    }
+    assertEqual(
+      offsets[1],
+      offsets[0] + "str0".length + 1,
+      "strings are packed",
+    );
+    assertEqual(
+      reallocations <= 14,
+      true,
+      "reallocations are logarithmic, got " + reallocations,
+    );
+    assertEqual(
+      PR_GetString(qcvm.pr_strings_size),
+      "",
+      "spare capacity reads as empty",
+    );
+  } finally {
+    PR_SetStringsData(oldStrings);
   }
 });

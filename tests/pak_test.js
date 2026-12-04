@@ -3,6 +3,7 @@
 import { assertEqual } from "./assert.js";
 import {
   COM_AddGameDirectory,
+  COM_AddPack,
   COM_AddPakSequence,
   COM_AddVirtualFile,
   COM_EnsureFile,
@@ -10,6 +11,7 @@ import {
   COM_FindFile,
   COM_LAZY_PAK_SIZE,
   COM_LoadFileAsString,
+  COM_LoadPackFile,
   COM_PakEntryIsDeferred,
   COM_SetLazyPakSize,
   COM_SetLooseFileBasePath,
@@ -17,6 +19,11 @@ import {
   COM_SetUserFiles,
 } from "../src/core/pak.ts";
 import { com_args_state } from "../src/core/com_args_state.ts";
+import { COM_Init, COM_InitArgv } from "../src/core/common.ts";
+import { CRC_Init, CRC_ProcessByte } from "../src/core/crc.ts";
+import "../src/core/server/sv_phys.ts";
+import "../src/core/host.ts";
+import { GD_PAK_PATH } from "../server/game_data.js";
 
 // A game directory's loose progs.dat and csprogs.dat take common.c's place in
 // the search path: its paks, then the loose file, then the directory below.
@@ -811,5 +818,163 @@ Deno.test("COM_EnsureFile looks for loose files in each base path in order", asy
   } finally {
     COM_SetLooseFileBasePath("static/");
     await Deno.remove(dir, { recursive: true });
+  }
+});
+
+Deno.test("MOD-2: COM_CheckRegistered sets registered from gfx/pop.lmp", () => {
+  // big-endian dump of the pop[] table from common.c, as stored in pak1
+  // A table kept in rows: deno fmt would give each entry its own line
+  // deno-fmt-ignore
+  const popShorts = [
+		0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000,
+		0x0000, 0x0000, 0x6600, 0x0000, 0x0000, 0x0000, 0x6600, 0x0000,
+		0x0000, 0x0066, 0x0000, 0x0000, 0x0000, 0x0000, 0x0067, 0x0000,
+		0x0000, 0x6665, 0x0000, 0x0000, 0x0000, 0x0000, 0x0065, 0x6600,
+		0x0063, 0x6561, 0x0000, 0x0000, 0x0000, 0x0000, 0x0061, 0x6563,
+		0x0064, 0x6561, 0x0000, 0x0000, 0x0000, 0x0000, 0x0061, 0x6564,
+		0x0064, 0x6564, 0x0000, 0x6469, 0x6969, 0x6400, 0x0064, 0x6564,
+		0x0063, 0x6568, 0x6200, 0x0064, 0x6864, 0x0000, 0x6268, 0x6563,
+		0x0000, 0x6567, 0x6963, 0x0064, 0x6764, 0x0063, 0x6967, 0x6500,
+		0x0000, 0x6266, 0x6769, 0x6a68, 0x6768, 0x6a69, 0x6766, 0x6200,
+		0x0000, 0x0062, 0x6566, 0x6666, 0x6666, 0x6666, 0x6562, 0x0000,
+		0x0000, 0x0000, 0x0062, 0x6364, 0x6664, 0x6362, 0x0000, 0x0000,
+		0x0000, 0x0000, 0x0000, 0x0062, 0x6662, 0x0000, 0x0000, 0x0000,
+		0x0000, 0x0000, 0x0000, 0x0061, 0x6661, 0x0000, 0x0000, 0x0000,
+		0x0000, 0x0000, 0x0000, 0x0000, 0x6500, 0x0000, 0x0000, 0x0000,
+		0x0000, 0x0000, 0x0000, 0x0000, 0x6400, 0x0000, 0x0000, 0x0000
+	];
+  const data = new Uint8Array(256);
+  for (let i = 0; i < 128; i++) {
+    data[2 * i] = popShorts[i] >> 8;
+    data[2 * i + 1] = popShorts[i] & 0xff;
+  }
+
+  const pack = { files: [], data: data.buffer };
+
+  try {
+    COM_Init(); // shareware: no pop.lmp
+    assertEqual(com_args_state.registered.value, 0, "shareware");
+
+    COM_AddPack(pack);
+    pack.files = [{ name: "gfx/pop.lmp", filepos: 0, filelen: 256 }];
+    COM_InitArgv(["quake", "-game", "x"]);
+    COM_Init();
+    assertEqual(com_args_state.registered.value, 1, "registered");
+    assertEqual(
+      com_args_state.cmdline.string,
+      "quake -game x ",
+      "cmdline cvar",
+    );
+
+    data[21] ^= 1;
+    let threw = false;
+    try {
+      COM_Init();
+    } catch (_e) {
+      threw = true;
+    }
+
+    assertEqual(threw, true, "corrupted pop.lmp is a Sys_Error");
+  } finally {
+    pack.files = [];
+    COM_InitArgv([]);
+  }
+});
+
+Deno.test("MOD-2: a modified pak is a Sys_Error on shareware (common.c com_modified)", () => {
+  try {
+    com_args_state.com_modified = false;
+    COM_Init(); // shareware (no gfx/pop.lmp), unmodified: fine
+
+    // any pak that isn't the id1 pak0.pak sets com_modified
+    const buf = new ArrayBuffer(12 + 64);
+    const view = new DataView(buf);
+    view.setUint32(0, 0x5041434b); // "PACK"
+    view.setInt32(4, 12, true);
+    view.setInt32(8, 64, true);
+    COM_LoadPackFile("mod.pak", buf);
+    assertEqual(com_args_state.com_modified, true, "mod pak sets com_modified");
+
+    let threw = false;
+    try {
+      COM_Init();
+    } catch (_e) {
+      threw = true;
+    }
+
+    assertEqual(threw, true, "shareware + modified is a Sys_Error");
+  } finally {
+    com_args_state.com_modified = false;
+  }
+});
+
+// id1's pak0.pak isn't in the repository, so build a directory with its file
+// count and directory CRC (pak.ts PAK0_COUNT 339 and PAK0_CRC 32981, from
+// common.c). Two name bytes of the last entry are chosen to reach the CRC;
+// the names are otherwise empty. A player's own id1 pak0 must not count as
+// modified, or the registered check refuses it.
+Deno.test("MOD-2: a pak with id1 pak0's directory is not modified", () => {
+  const count = 339;
+  const dirlen = count * 64;
+  const buf = new Uint8Array(12 + dirlen);
+  const view = new DataView(buf.buffer);
+  buf.set([0x50, 0x41, 0x43, 0x4b], 0); // "PACK"
+  view.setInt32(4, 12, true);
+  view.setInt32(8, dirlen, true);
+  const at = buf.length - 64 + 54; // the last entry's name bytes 54 and 55
+  let prefix = CRC_Init();
+  for (let i = 12; i < at; i++) prefix = CRC_ProcessByte(prefix, buf[i]);
+  let found = false;
+  for (let v = 0; v < 65536 && found === false; v++) {
+    let crc = CRC_ProcessByte(CRC_ProcessByte(prefix, v >> 8), v & 255);
+    for (let i = at + 2; i < buf.length; i++) {
+      crc = CRC_ProcessByte(crc, buf[i]);
+    }
+    if (crc === 32981) {
+      buf[at] = v >> 8;
+      buf[at + 1] = v & 255;
+      found = true;
+    }
+  }
+  assertEqual(found, true, "a directory with the CRC exists");
+  com_args_state.com_modified = false;
+  try {
+    COM_LoadPackFile("pak0.pak", buf.buffer);
+    assertEqual(
+      com_args_state.com_modified,
+      false,
+      "pak0.pak count and directory CRC",
+    );
+  } finally {
+    com_args_state.com_modified = false;
+  }
+});
+
+// The repository has no id1 pak, so the pak0 count and directory CRC check
+// is shown from the other side: the data's pak0.pak (LibreQuake) has its
+// own directory, so it counts as modified, as in Quake. Icaro's base can't
+// stand in: its marker file exempts its pak from this check.
+const haveLibreQuake = (() => {
+  try {
+    return Deno.statSync(GD_PAK_PATH).isFile;
+  } catch {
+    return false;
+  }
+})();
+
+Deno.test({
+  name: "MOD-2: LibreQuake's pak0.pak is not id1's (com_modified)",
+  ignore: !haveLibreQuake,
+}, () => {
+  com_args_state.com_modified = false;
+  try {
+    COM_LoadPackFile("pak0.pak", Deno.readFileSync(GD_PAK_PATH).buffer);
+    assertEqual(
+      com_args_state.com_modified,
+      true,
+      "pak0.pak count and directory CRC",
+    );
+  } finally {
+    com_args_state.com_modified = false;
   }
 });
