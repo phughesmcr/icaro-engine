@@ -15,7 +15,10 @@ import {
 } from "../core/host.ts";
 import { CL_Host_Register } from "../core/client/cl_host.ts";
 import { Host_SetGameSwitcher } from "../core/host_cmd.ts";
-import { URLCfg_GameSwitchSearch } from "../platform/browser/url_config.ts";
+import {
+  URLCfg_GameSwitchSearch,
+  URLCfg_LobbyPrompt,
+} from "../platform/browser/url_config.ts";
 import { quakeGame } from "../games/quake/game.ts";
 import { quakeClientGame } from "../games/quake/cl_game.ts";
 import { HostGuard_Create } from "./host_guard.ts";
@@ -35,7 +38,7 @@ import {
   M_CONTINUE_PIC,
   M_SetContinuePic,
 } from "../games/quake/menu.ts";
-import { SCR_SetA11yHook } from "../core/client/gl_screen.ts";
+import { SCR_ModalMessage, SCR_SetA11yHook } from "../core/client/gl_screen.ts";
 import { CL_SetPrintHook } from "../core/client/cl_parse.ts";
 import { key_state } from "../core/key_state.ts";
 import { key_menu } from "../core/keys.ts";
@@ -56,7 +59,12 @@ import {
 } from "../platform/browser/a11y_mirror.ts";
 import type { A11yGame } from "../platform/browser/a11y_mirror.ts";
 import { Cbuf_AddText } from "../core/cmd.ts";
-import { NET_LobbyJoinURL, NET_LobbyServer } from "../core/net_main.ts";
+import {
+  NET_AcceptLobby,
+  NET_LobbyJoinURL,
+  NET_LobbyServer,
+  NET_UnconfirmedLobby,
+} from "../core/net_main.ts";
 import { NET_RegisterBrowserTransports } from "./net_browser.ts";
 import { ca_connected, cl, cls } from "../core/client/client.ts";
 import { sv } from "../core/server/server.ts";
@@ -481,8 +489,8 @@ export async function Engine_Start(
 
   // Check URL parameters for auto-join
   const roomId = urlParams.get("room");
-
-  if (roomId) {
+  const autoJoin = (): void => {
+    if (!roomId) return;
     // ?server= or the default lobby, over WebTransport or WebSocket
     // (see NET_UseWebSocket). NET_LobbyServer checks the lobby and
     // NET_LobbyJoinURL encodes the room id, so a crafted link can't end
@@ -496,6 +504,22 @@ export async function Engine_Start(
         "Not auto-joining: ?server= is not a valid lobby address (wts://, https://, or ws:// or wss:// with a path)\n",
       );
     }
+  };
+
+  // A link's own lobby is asked about first; until a yes, NET_LobbyServer
+  // refuses it, to the menus too
+  const linkLobby = NET_UnconfirmedLobby();
+  if (linkLobby === null) {
+    autoJoin();
+  } else {
+    SCR_ModalMessage(URLCfg_LobbyPrompt(linkLobby), (yes) => {
+      if (yes !== true) {
+        Con_Printf("Not using the link's lobby; reload to be asked again\n");
+        return;
+      }
+      NET_AcceptLobby(linkLobby);
+      autoJoin();
+    });
   }
 
   // Initialize WebXR (creates rig, offers VR session — must be after Host_Init)

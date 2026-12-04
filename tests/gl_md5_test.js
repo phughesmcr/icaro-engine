@@ -465,6 +465,46 @@ Deno.test("a dedicated server never loads MD5s", () => {
   });
 });
 
+Deno.test("a model name that could leave its folder loads no MD5", () =>
+  withEnhanced(1, async () => {
+    // and, as a control, a plain name, whose two files are fetched
+    for (
+      const name of [
+        "progs/__md5_plain",
+        "progs/../__md5_up",
+        "//evil.example/__md5_origin",
+        "https://evil.example/__md5_scheme",
+        "progs/%2e%2e/__md5_percent",
+      ]
+    ) {
+      const asked = [];
+      const mdl = buildMdl();
+      // a lazily opened pak: the .mdl is here, the MD5 files are not yet
+      COM_AddPack({
+        filename: "__lazy.pak",
+        files: [
+          { name: name + ".mdl", filepos: 0, filelen: mdl.length, data: mdl },
+          { name: name + ".md5mesh", filepos: 1, filelen: 1, data: null },
+          { name: name + ".md5anim", filepos: 2, filelen: 1, data: null },
+        ],
+        data: null,
+        reader: {
+          read: (pos) => {
+            asked.push(pos);
+            return Promise.resolve(new Uint8Array(1));
+          },
+          readSync: null,
+        },
+      });
+      const mod = gl_model.Mod_ForName(name + ".mdl", true);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      const fetched = name === "progs/__md5_plain" ? 2 : 0;
+      assertEqual(asked.length, fetched, name + ": entries fetched");
+      assertEqual(mod.md5hdr, null, name);
+      assertEqual(mod.md5state, gl_model.MD5_DONE, name);
+    }
+  }));
+
 // Drawing
 
 Deno.test("GL_DrawAliasFrame skins an MD5 pose once and shares the uvs and index", () =>

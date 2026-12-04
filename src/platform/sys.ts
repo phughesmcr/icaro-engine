@@ -130,6 +130,23 @@ export function URLCfg_MapPathIsSafe(name: unknown): name is string {
     MAP_PATH.test(name);
 }
 
+// A backslash is a slash to the URL parser, '%' can spell "..", ':' starts a
+// scheme, '?' and '#' end the path, and the parser drops control characters
+const ASSET_PATH_FORBIDDEN = /[\\:%?#\p{Cc}]/u;
+
+/**
+ * Whether a name that a map or a server gave (a skybox, a model) is safe to
+ * put in the path of a file this client fetches or reads: a relative path
+ * with no "." or ".." segment, no scheme and no other origin. Wider than
+ * URLCfg_MapPathIsSafe, since mods name these files freely.
+ */
+export function URLCfg_AssetPathIsSafe(name: string): boolean {
+  if (ASSET_PATH_FORBIDDEN.test(name)) return false;
+  return name.split("/").every((segment) =>
+    segment !== "" && segment !== "." && segment !== ".."
+  );
+}
+
 /** True for what Sys_Error throws (the browser's; the server's exits). */
 export function Sys_IsFatalError(error: unknown): error is SysFatalError {
   return typeof error === "object" && error !== null &&

@@ -34,7 +34,7 @@ import {
   Mod_MakeAliasModelDisplayListsHook,
   readString,
 } from "./mod_shared.ts";
-import { Sys_Error } from "../platform/sys.ts";
+import { Sys_Error, URLCfg_AssetPathIsSafe } from "../platform/sys.ts";
 import { COM_StripExtension, Con_DPrintf, Con_Printf } from "./common.ts";
 import { COM_EnsureFile, COM_FileExists, COM_FindFile } from "./pak.ts";
 import { model_state } from "./model_state.ts";
@@ -597,6 +597,11 @@ export function Mod_LoadMD5Replacement(mod: model_t): void {
   mod.md5state = MD5_DONE;
   mod.md5hdr = null;
   if (Mod_LoadClientAssets() === false) {
+    return;
+  }
+
+  // Deviation: a server names the model, and these names are fetched
+  if (URLCfg_AssetPathIsSafe(mod.name) === false) {
     return;
   }
 
