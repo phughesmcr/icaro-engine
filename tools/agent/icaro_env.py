@@ -10,12 +10,12 @@ From the repository root (the server always starts there, whatever the
 working directory, since it reads LibreQuake's data from the data folder, ~/.quake/librequake/
 or $ICARO_DATA/librequake/, which `deno task fetch-data` downloads):
 
-    uv run --with gymnasium --with numpy tools/gym/icaro_env.py
+    uv run --with gymnasium --with numpy tools/agent/icaro_env.py
 
 That runs Gymnasium's env checker and one episode of random actions. To use
 it in your own code:
 
-    import sys; sys.path.insert(0, "tools/gym")
+    import sys; sys.path.insert(0, "tools/agent")
     from icaro_env import IcaroEnv
     env = IcaroEnv(map="lq_e1m1", skill=1, ents=16, rays=32, map_size=0)
     obs, info = env.reset(seed=1)

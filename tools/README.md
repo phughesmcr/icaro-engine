@@ -1,0 +1,21 @@
+# tools
+
+Developer tools. None of them ships with the game. Each folder's README, where
+it has one, says how to run it; `deno.json` has a task for the common ones.
+
+- `agent/`: the offline navigation-graph builder (`nav_build.js`) and the
+  Gymnasium env (`icaro_env.py`) for agents and RL (`docs/agent-interface.md`).
+- `base/`: builds, compiles and previews Icaro's own base content
+  (`deno task base-build`, `base-qc`, `base-render`; `docs/base-content.md`).
+- `bench/`: benchmarks with checksums (`deno task bench-ab`).
+- `browser/`: the Playwright smoke test and performance harness
+  (`deno task smoke`, `deno task perf`).
+- `dev/`: scripted engine sessions and their tools (`dev-run`, `dev-tour`,
+  `dev-compare`, `bench-ab`, `ref`).
+- `room/`: room-server load and memory probes.
+- `archive/`: finished spikes and one-shot scripts that docs cite.
+- `fetch_data.js` (`deno task fetch-data`), `layer_graph.js` and
+  `layer_baseline.txt` (`deno task layers`), `fmt_ast_check.js` (checks that a
+  formatting-only diff left the syntax trees alone), `worktree_setup.js`
+  (`deno task worktree-setup`) and `check_container_image.sh`
+  (`deno task image-check`).

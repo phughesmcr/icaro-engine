@@ -60,10 +60,10 @@ numbers quoted with them weren't rechecked, except where a doc says so.
   agents and RL (lockstep clock, text observations, macro actions, MCP/Gymnasium
   adapters). Phase 1 (`src/games/quake/agent.js`) is built, and so are headless
   play, the stdio MCP server, seeded randomness, the navigation graph
-  (`src/games/quake/nav.js`, built offline by `tools/nav/nav_build.js` and at
+  (`src/games/quake/nav.js`, built offline by `tools/agent/nav_build.js` and at
   map load in agent games), the `goto`, `turn_to` and `attack` macros (which
   stop on damage or a new enemy), the ASCII `map` tier, the numeric `rl` tier,
-  the browser-only `screen` tier and a Gymnasium env (`tools/gym/icaro_env.py`);
+  the browser-only `screen` tier and a Gymnasium env (`tools/agent/icaro_env.py`);
   its status section says what isn't. A snapshot.
 - `librequake-content.md`: LibreQuake as the browser's standard content: the
   intro page and its gate, full or lite, resumable download and hash check,
@@ -175,7 +175,7 @@ cite them:
   Cloudflare lobby. A snapshot; whether TURN was used is unknown.
 - `port-inventory.md`: every C function, cvar and command in the GLQuake build's
   files checked for a counterpart in the port, with the ranked list of gaps.
-  `tools/port_inventory.py` regenerates its raw tables; the analysis around them
+  `tools/archive/port_inventory.py` regenerates its raw tables; the analysis around them
   is only spot-updated.
 - `threejs-review.md`: a review of the Three.js rendering code against r183,
   with the status of each finding. A snapshot: since #341 the renderer is

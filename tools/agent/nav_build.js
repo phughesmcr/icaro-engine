@@ -1,7 +1,7 @@
 // Builds navigation graphs (src/nav.ts) for maps in the repository's data
 // (server/game_data.ts) and prints node and link counts and build times.
 //
-//   deno run --allow-read --allow-env=ICARO_DATA,HOME,USERPROFILE tools/nav/nav_build.js [-maps a,b] [-grid 32] [-runs N]
+//   deno run --allow-read --allow-env=ICARO_DATA,HOME,USERPROFILE tools/agent/nav_build.js [-maps a,b] [-grid 32] [-runs N]
 //       [-json out_dir] [-skill 1] [-deathmatch]
 //
 // -json writes <out_dir>/<map>.nav.json (needs --allow-write). Without
