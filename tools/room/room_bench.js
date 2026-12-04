@@ -1,23 +1,23 @@
 // Room load bench: starts one game_server.js room and drives it with headless
 // WebSocket bots that run, turn, jump, switch weapons and fire, through the
 // real client driver (src/net_websocket.ts). Reports the room's memory, CPU
-// per tick (tools/room_bench_preload.js) and the bytes and messages on the
+// per tick (tools/room/room_bench_preload.js) and the bytes and messages on the
 // wire. Used for docs/always-on-hosting.md; not part of the game or CI.
 //
-//   deno run -A --unstable-net tools/room_bench.js -map <map> -bots 4 -seconds 60
+//   deno run -A --unstable-net tools/room/room_bench.js -map <map> -bots 4 -seconds 60
 //
 // Needs a certificate for the room's WebTransport listener (any self-signed
 // one): -cert/-key, default server/cert.pem and server/key.pem.
 
-await import("../src/render/gl_rsurf.ts"); // the renderer's module graph, in its safe order (as the tests do)
-const client = await import("../src/platform/browser/net_websocket.ts");
-const net = await import("../src/core/net.ts");
-const { net_state } = await import("../src/core/net_state.ts");
+await import("../../src/render/gl_rsurf.ts"); // the renderer's module graph, in its safe order (as the tests do)
+const client = await import("../../src/platform/browser/net_websocket.ts");
+const net = await import("../../src/core/net.ts");
+const { net_state } = await import("../../src/core/net_state.ts");
 const { clc_delta, svc_serversequence } = await import(
-  "../src/games/quake/protocol.ts"
+  "../../src/games/quake/protocol.ts"
 );
-const { svs } = await import("../src/core/server/server.ts");
-const { GD_MAPS, GD_PAK } = await import("../server/game_data.js");
+const { svs } = await import("../../src/core/server/server.ts");
+const { GD_MAPS, GD_PAK } = await import("../../server/game_data.js");
 
 const opts = {
   map: GD_MAPS.hub,

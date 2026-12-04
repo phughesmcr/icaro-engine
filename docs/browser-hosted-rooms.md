@@ -420,7 +420,7 @@ WebSocket driver, behind a `typeof RTCPeerConnection` guard [code:
 
 ## Spike: settle the unknowns first
 
-`tools/webrtc_spike/` is one static page (not shipped) with two
+`tools/archive/webrtc_spike/` is one static page (not shipped) with two
 `RTCPeerConnection`s in the same page, wired to each other. It needs no
 signalling, server or account; its `index.html` says how to run it. It records:
 

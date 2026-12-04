@@ -190,7 +190,7 @@ that `net_*`, `agent.js` and `headless_host.js` touch into
 `cls`/`sv`/`svs`-style objects (these already exist in `client.js` and
 `server.js`), and make new Icaro code take its state as an argument. Revisit
 "many rooms per process" only if the per-room process cost (memory probe:
-`tools/room_memory_probe.js`) becomes the hosting bottleneck.
+`tools/room/room_memory_probe.js`) becomes the hosting bottleneck.
 
 ### A4. Platform access scattered through the engine (Medium, M)
 

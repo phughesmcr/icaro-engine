@@ -1,7 +1,7 @@
 // A throwaway Worker + Durable Object that measures the Workers Free plan's
 // limits for docs/always-on-hosting.md ("Free plan: a room in a Durable
-// Object"). It runs no game code. tools/do_cpu_probe/probe.js drives it; its
-// header gives the deploy steps.
+// Object"). It runs no game code. tools/archive/do_cpu_probe/probe.js drives
+// it; its header gives the deploy steps.
 //
 // Every request needs ?token=<PROBE_TOKEN> (a Worker secret), so nobody else
 // can spend the account's free allowance through it. Routes, all forwarded

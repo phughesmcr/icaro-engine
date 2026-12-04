@@ -1,4 +1,4 @@
-// Preloaded into a game_server.js room by tools/room_bench.js (deno run
+// Preloaded into a game_server.js room by tools/room/room_bench.js (deno run
 // --preload). It reports the room's memory, CPU time and the wall time of each
 // server tick on stderr as "ROOM_BENCH {json}" lines. Not used by the game.
 
