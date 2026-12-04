@@ -1,187 +1,109 @@
 # docs
 
 Design notes, reviews and research. Most are snapshots taken at a past revision:
-check their claims against the code before relying on them. Their status
-sections are updated from the notes in `changes/` (see its README). Their `src/`
-paths were moved to the layered layout (#341, #352–#370) at `a04d782`; line
-numbers quoted with them weren't rechecked, except where a doc says so.
+check their claims against the code before relying on them. Status sections are
+updated from the notes in `changes/` (see its README). `src/` paths quoted
+before `a04d782` predate the layered layout (#341, #352–#370).
 
-- `vision.md`: the project's goals and direction. Kept current, not a snapshot.
+## Current
+
+- `vision.md`: the project's goals and direction. Kept current.
+- `architecture-plan.md`: the current plan: the five layers of `src/`
+  (`platform/`, `core/`, `render/`, `games/quake/`, `app/`), what is left of
+  Phases 2 to 8, how steps are run, and Phase 9 (multiplayer, proposed).
 - `changes/`: change notes, one per PR branch, waiting to be folded into the
-  status sections below; its README says what counts as a status section.
-- `audit/`: the November 2026 audit against `vision.md`: runtime and standard
-  compatibility, rendering, multiplayer security and architecture.
-  `audit/README.md` has the decisions, the roadmap and a status section saying
-  what has been done since; the five track files are snapshots, each noting
-  which of its findings have been addressed. Findings and roadmap items that are
-  fully done are cut to one line with the PRs that did them.
-- `architecture-plan.md`: the current plan: the five layers `src/` is in
-  (`platform/`, `core/`, `render/`, `games/quake/`, `app/`) with downward
-  imports only, what is left from Phases 2 to 8, how steps are run, and Phase 9
-  (multiplayer, proposed). Its history is in `archive/`.
-- `engine-interfaces.md`: the interfaces Phase 2 of the architecture work
-  implements: `RenderFrame`, `RenderSession`, the `Renderer` port, the sound
-  listener and `GameModule`, in TypeScript. Starts from a count of what the
-  renderer reads from client state (`r_scene`) and of every hook setter, and
-  ends with block ownership for the two Phase 2 steps, risks, and the user's
-  decisions on its open questions (2026-12-01). Measured on `dev` at `791098b`;
-  a snapshot. Since then the `Renderer` port, `RenderFrame`, `RenderSession` and
-  the `SoundListener` interface are in `src/core/render_port.ts` (#353), and
-  `GameModule` and `GameClient` in `src/core/game_module.ts` (#365, #366).
-- `protocol-design.md`: design for a versioned Icaro network protocol: the hello
-  with a revision, a game profile and capability words, a reserved svc range for
-  Icaro's own messages, room for games that aren't Quake (Hexen II as the worked
-  example), readers for 15/666/999 demos, and a migration plan. Compares FTEQW,
-  Quakespasm-Spiked, DarkPlaces and Ironwail. Migration steps 1 to 3 are built;
-  steps 4 to 6 are design only.
-- `port-review.md`: a fidelity review of the port against the C source. A
-  snapshot.
-- `rerelease-gaps.md`: what blocked the 2021 rerelease content and how each item
-  was done; every item is now done or not needed. A snapshot.
-- `always-on-hosting.md`: hosting multiplayer without the home Mac (Containers,
-  Durable Objects, VMs), with room memory/CPU/bandwidth measurements and the
-  plan. Supersedes the recommendation in `archive/cloudflare-multiplayer.md`,
-  but its own recommendation (Containers) was not built, though some steps of
-  its plan were: the project went with browser-hosted rooms instead. A snapshot.
-- `browser-hosted-rooms.md`: design for rooms hosted in a player's browser tab
-  and joined over WebRTC, with a Durable Object lobby for signalling. Built
-  through PR 5 (the menus), with reconnect to a browser-hosted room since, and a
-  hidden host tab that keeps its room running (measured in desktop Chrome; no
-  phone tried), and the same for a shown tab short of animation frames (tried
-  with synthetic throttling only); its status line says what has been checked in
-  a browser.
-- `mobile-roadmap.md`: mobile-friendliness review (controls, rendering, offline,
-  lifecycle, networking, competitive landscape) with confirmed bugs and a ranked
-  roadmap; its status section lists the items built since (all three tiers but
-  the store wrappers, item 23). A snapshot; the review itself was not tested on
-  a device, the status section records a later test on one phone, and tier 3 was
-  checked only in emulation.
-- `agent-interface.md`: research and plan for making the engine playable by LLM
-  agents and RL (lockstep clock, text observations, macro actions, MCP/Gymnasium
-  adapters). Phase 1 (`src/games/quake/agent.js`) is built, and so are headless
-  play, the stdio MCP server, seeded randomness, the navigation graph
-  (`src/games/quake/nav.js`, built offline by `tools/agent/nav_build.js` and at
-  map load in agent games), the `goto`, `turn_to` and `attack` macros (which
-  stop on damage or a new enemy), the ASCII `map` tier, the numeric `rl` tier,
-  the browser-only `screen` tier and a Gymnasium env (`tools/agent/icaro_env.py`);
-  its status section says what isn't. A snapshot.
-- `librequake-content.md`: LibreQuake as the browser's standard content: the
-  intro page and its gate, full or lite, resumable download and hash check,
-  quota, hosting the zips, and the CSP. Its status line says what is built.
-- `base-content.md`: design for a small basedir of Icaro's own (`?base=icaro`, a
-  pak built from sources in the repository), so the engine boots, shows its
-  console, menus and HUD, loads a map and runs most tests with no LibreQuake or
-  id data: what the engine loads and which missing files are fatal, the source
-  and licence of each item, the build, the pak rule, the size budget, which
-  tests could move, PR-sized steps, the maintainer's decisions of 2026-12-02
-  (deploying the pak, LibreQuake's palette, no `pop.lmp`, a 2 MiB budget) and of
-  2026-12-03 (`progs.dat`, name, intro default, engine pak, art). Steps 1 to 10
-  are built (the base ships with the client, intro design step 1), and the intro
-  design's step 4 replaces step 11.
-- `style-cleanup-plan.md`: the decision to adopt `deno fmt` (two-space indent,
-  80 columns) and collapse the C-style comment banners, and the status of each
-  tier: 0 to 3 done, tier 4 fixed file by file. The trial results and the
-  catch-up recipe for open PRs are in git history.
+  status sections; its README says what counts as one.
+- `audit/`: the November 2026 audit against `vision.md` (runtime and standard
+  compatibility, rendering, multiplayer security, architecture).
+  `audit/README.md` has the decisions, roadmap and status; the track files are
+  snapshots.
+- `base-content.md`: Icaro's own base content (`?base=icaro`) and engine pak.
+  Steps 1 to 10 are built; the intro design's step 4 replaces step 11.
+- `librequake-content.md`: LibreQuake as the browser's standard content (intro
+  gate, download, quota, hosting, CSP). Its status line says what is built.
+- `mobile-roadmap.md`: mobile review and ranked roadmap. All three tiers are
+  built but the store wrappers (item 23); tested on one phone, tier 3 only in
+  emulation.
 
 ## design/
 
 Design notes for a phase or a feature, with the evidence and the maintainer's
 decisions. Code cites them.
 
-- `design/multiplayer-design-2026-12.md`: the evidence for Phase 9 (proposed):
-  how the transports, `PROTOCOL_ICARO`, the server, prediction and rooms work;
-  gaps against QW, QuakeSpasm and Ironwail; open audit findings; a baseline and
-  what wasn't checked. Found by reading on `dev` `d40509a`; nothing is built.
-- `design/agent-tools-design-2026-12.md`: Phase 8 (8.1 to 8.7 approved), the
-  tools an agent uses to inspect, drive and verify the engine: the evidence from
-  Phase 7's PRs, a scripted headless or browser session, capture and compare,
-  introspection, security rules, and the maintainer's decisions. Steps 8.1, 8.2,
-  8.6 and 8.7 are built (`tools/dev/README.md`).
-- `design/csqc-design-2026-12.md`: design for a HUD-only CSQC (Phase 7, step
-  7.9): a second progs beside the server's, the builtins, what a remote server
-  can reach through it, custom stats, and the cut of step 7.10. All of 7.10 is
-  built: shared builtins, the second VM, custom stats, the 2D draw functions,
-  the HUD (a to e), loose files (f) and Arcane Dimensions' extras (g).
-- `design/intro-design-2026-12.md`: the intro page and first run as measured
-  before step 1, a recommended HTML launcher that starts in Icaro's base, the
-  engine pak below `id1`, the options, ordered steps and the maintainer's
-  answers (2026-12-03) to its questions. All ten steps are built.
+- `design/multiplayer-design-2026-12.md`: the evidence for Phase 9: transports,
+  `PROTOCOL_ICARO`, server, prediction and rooms; gaps against QW, QuakeSpasm
+  and Ironwail. Read on `dev` `d40509a`; nothing is built.
+- `design/protocol-design.md`: the versioned Icaro protocol (hello, game
+  profile, capability words, reserved svc range, non-Quake games, 15/666/999
+  demo readers). Migration steps 1 to 3 are built; 4 to 6 are design only.
+- `design/browser-hosted-rooms.md`: rooms hosted in a browser tab, joined over
+  WebRTC through a Durable Object lobby. Built through PR 5 (the menus), plus
+  reconnect and hidden-tab hosting; its status line says what was checked in a
+  browser.
+- `design/agent-interface.md`: making the engine playable by LLM agents and RL:
+  lockstep clock, observation tiers, macros, MCP and Gymnasium adapters. Its
+  status section says what isn't built.
+- `design/agent-tools-design-2026-12.md`: Phase 8, the tools an agent uses to
+  inspect, drive and verify the engine. Steps 8.1, 8.2, 8.6 and 8.7 are built
+  (`tools/dev/README.md`).
+- `design/csqc-design-2026-12.md`: the HUD-only CSQC (steps 7.9 and 7.10). All
+  of 7.10 is built.
+- `design/intro-design-2026-12.md`: the HTML launcher and first run. All ten
+  steps are built.
+- `design/engine-interfaces.md`: Phase 2's interfaces (`RenderFrame`,
+  `RenderSession`, the `Renderer` port, `SoundListener`, `GameModule`), measured
+  on `dev` `791098b`. Now in `src/core/render_port.ts` (#353) and
+  `src/core/game_module.ts` (#365, #366).
 
 ## perf/
 
-Performance measurements from Phase 6. Snapshots.
+Phase 6 performance measurements. Snapshots; Phase 6's steps are in
+`archive/architecture-phases-2026-12.md`.
 
-- `perf/perf-baseline-2026-12.md`: low-end performance measured on `dev`
-  `d92d4b9` (frame time on `lq_e1m1`, `lqdm2` and `lqdm4`, both backends, both
-  profiles; where the time goes; bench checksums; the harness's limits) and the
-  raw data paths. A snapshot; Phase 6's steps are in
-  `archive/architecture-phases-2026-12.md`.
-- `perf/perf-device-2026-12.md`: step 6.D's pass on a real phone (Galaxy S25
-  Ultra): frame, GPU and load times, heap, draws, five minutes of thermals, the
-  `vid_dynres` estimate fault (since fixed, #456) and which Phase 6 estimates
-  now have device numbers. A snapshot.
+- `perf/perf-baseline-2026-12.md`: low-end frame times on `dev` `d92d4b9`, both
+  backends and profiles, and where the time goes.
+- `perf/perf-device-2026-12.md`: step 6.D on a Galaxy S25 Ultra: frame, GPU and
+  load times, heap, draws and thermals.
 - `perf/perf-bundle-2026-12.md`: what the production client loads before the
-  intro page and the first frame, what three.js tree-shaking drops, and the
-  chunk split that followed (Phase 6, step 6.9). A snapshot.
-- `perf/perf-memory-load-2026-12.md`: step 6.8's heap snapshot of `lq_e1m1`
-  (what holds the JS heap and the native memory), the load-phase timeline at 4×
-  and its `icaro:*` marks, the two fixes (alias vertices as typed arrays, a lazy
-  nav graph) with before/after numbers, and what is left.
-- `perf/perf-world-batches-2026-12.md`: step 6.6a's prototype of fewer, larger
-  world batches (texture arrays and a lightmap array) and its measurements on
-  `lq_e1m1` and `lqdm4` (objects, draw calls, GPU and frame time, a pixel check
-  against the base), the go/no-go and the 6.6b design. A snapshot on `dev`
-  `9530f25`; the prototype is on a branch, not merged.
+  intro page and first frame, and the chunk split that followed (step 6.9).
+- `perf/perf-memory-load-2026-12.md`: step 6.8's heap snapshot and load
+  timeline, with the two fixes that followed.
+- `perf/perf-world-batches-2026-12.md`: step 6.6a's world-batching prototype
+  (on a branch, not merged), its measurements and the 6.6b design.
 
 ## archive/
 
 Dated snapshots that are no longer updated, kept because other docs and code
-cite them:
+cite them.
 
-- `architecture-plan-2026-11.md`: the first architecture plan, measured on `dev`
-  at 694b2cc: the file-by-file assignment, the edges that broke the layer rule,
-  the server cut, duplicated state, TypeScript and bundling, steps 1 to 16 and
-  open questions. Code comments that cite "step N" of the architecture plan mean
-  these steps.
+- `architecture-plan-2026-11.md`: the first architecture plan at `694b2cc`.
+  Code comments citing "step N" of the architecture plan mean its steps 1 to 16.
 - `architecture-phases-2026-12.md`: why the target changed in 2026-12, and
-  Phases 2 to 8 as decided: step tables, progress and handovers. Code comments
-  that cite a numbered step such as 6.6, or "Phase 4, decided", mean this file.
+  Phases 2 to 8 as decided. Code comments citing a numbered step such as 6.6
+  mean this file.
 - `fidelity-baseline-2026-12.md`: single-player Quake and mod compatibility
-  measured on `dev` `0f2f05b`: which maps and demos run, the gaps found with
-  their references, and what wasn't checked. A snapshot; Phase 7's steps are in
-  `architecture-phases-2026-12.md`.
-- `desktop-spike.md`: why the desktop build isn't Deno Desktop: a one-day spike
-  with Deno Desktop 2.9.8 on macOS found a blocker in each backend, and its
-  verdict was not to ship on 2.9.8. The desktop host was then built on Electron
-  (`desktop/`, #341). The full report is in git history.
-- `browser-check-2026-11-27.md`: a browser check of `dev` at `bf3915f` after the
-  LibreQuake and protocol merges, with an in-game console audit of all 54
-  LibreQuake maps and a manual Safari checklist. A snapshot; its status line
-  lists the fixes merged since.
-- `browser-check-content-2026-11-27.md`: a browser check of `dev` at `3603119`
-  across content sets (id1, hipnotic, rogue, quoth, the rerelease and its add-on
-  mg1, LibreQuake): play, save and load, bundled demos, a map sweep with a
-  console audit, and the HUD styles. A snapshot; its status line says which of
-  its follow-ups have been fixed or addressed since.
-- `browser-check-2026-11-28.md`: a browser check of `dev` at `3c2e5e0` after
-  #293–#312: rendering, the HUD, the shader warm-up, music formats, a
-  browser-hosted room between two tabs of one pane, save and load, and demos. A
-  snapshot; several results rest on injected, generated or faked inputs, which
-  it marks. Its status line says which of its follow-ups have been fixed or
-  addressed since.
-- `live-test-2026-11-29.md`: the maintainer's hand test of the live site after
-  redeploying both Workers from `dev` at `62e731c`: the bundled client, offline
-  start, and a room between a desktop and a phone on mobile data through the
-  Cloudflare lobby. A snapshot; whether TURN was used is unknown.
-- `port-inventory.md`: every C function, cvar and command in the GLQuake build's
-  files checked for a counterpart in the port, with the ranked list of gaps.
-  `tools/archive/port_inventory.py` regenerates its raw tables; the analysis around them
-  is only spot-updated.
-- `threejs-review.md`: a review of the Three.js rendering code against r183,
-  with the status of each finding. A snapshot: since #341 the renderer is
-  Three.js 0.187's `WebGPURenderer` with a WebGL2 fallback, and the findings
-  weren't rechecked against it.
-- `cloudflare-multiplayer.md`: research notes on hosting multiplayer behind
-  Cloudflare; its status note says how `quake.anglezarke.games` is served now.
-  Its claims about this repository were rechecked on 2026-11-26; the Cloudflare
-  facts were not, and can change. Superseded by `always-on-hosting.md`.
+  measured on `dev` `0f2f05b`.
+- `port-review.md`: a fidelity review of the port against the C source.
+- `port-inventory.md`: every C function, cvar and command in the GLQuake build
+  checked for a counterpart, with the ranked gaps
+  (`tools/archive/port_inventory.py`).
+- `rerelease-gaps.md`: what blocked the 2021 rerelease and how each item was
+  done; all are done or not needed.
+- `style-cleanup-plan.md`: adopting `deno fmt` and collapsing the C banners;
+  tiers 0 to 3 done, tier 4 file by file.
+- `threejs-review.md`: a review of the Three.js code against r183, not
+  rechecked against 0.187's `WebGPURenderer`.
+- `always-on-hosting.md`: hosting multiplayer without the home Mac
+  (Containers, Durable Objects, VMs), with room memory, CPU and bandwidth
+  measurements. Its recommendation (Containers) wasn't built; the project went
+  with browser-hosted rooms.
+- `cloudflare-multiplayer.md`: earlier research on hosting behind Cloudflare,
+  superseded by `always-on-hosting.md`; its status note says how
+  `quake.anglezarke.games` is served.
+- `desktop-spike.md`: why the desktop build is Electron, not Deno Desktop
+  2.9.8.
+- `browser-check-2026-11-27.md`, `browser-check-content-2026-11-27.md`,
+  `browser-check-2026-11-28.md`: browser checks of `dev` at `bf3915f`,
+  `3603119` and `3c2e5e0`; each status line lists the follow-ups fixed since.
+- `live-test-2026-11-29.md`: the maintainer's hand test of the live site at
+  `62e731c`, a desktop and a phone in one room.
