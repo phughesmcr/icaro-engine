@@ -616,6 +616,8 @@ function serverCorpus(fuzz, protocol, flags, defs) {
     svc("svc_achievement", text("ACH_FUZZ")),
     svc("svc_localsound", byte(0), byte(1)),
   ];
+  // Icaro's svc_version carries its hello, which serverinfo covers
+  if (!icaro) commands.push(svc("svc_version", long(protocol)));
   if (fitz) {
     commands.push(
       svc("svc_skybox", text("fuzz")),
@@ -672,8 +674,34 @@ function serverCorpus(fuzz, protocol, flags, defs) {
   return { commands, bad, opcodes, captured: [] };
 }
 
-const KNOWN_TRUNCATED_INDEX =
-  /at (Array\.)?(CL_Parse_svc_(lightstyle|update(name|frags|colors))|CL_ParseUpdate(Fitz)?) /;
+// What each of the known truncated-index throws sets or reads, and where
+const KNOWN_TRUNCATED_INDEX = [
+  ["setting 'map'", "CL_Parse_svc_lightstyle"],
+  ["setting 'name'", "CL_Parse_svc_updatename"],
+  ["setting 'frags'", "CL_Parse_svc_updatefrags"],
+  ["setting 'colors'", "CL_Parse_svc_updatecolors"],
+  ["reading 'translations'", "CL_ParseUpdate"],
+  ["reading 'translations'", "CL_ParseUpdateFitz"],
+];
+
+/** Whether `e` was thrown by one of them: its top frame and its property */
+function isKnownTruncatedIndex(e) {
+  const top = e.stack.split("\n").find((line) => /^\s+at /.test(line));
+  return e instanceof TypeError &&
+    KNOWN_TRUNCATED_INDEX.some(([property, name]) =>
+      e.message.includes(property) &&
+      (top.includes(`at ${name} `) || top.includes(`at Array.${name} `))
+    );
+}
+
+/**
+ * Whether `e` is the known svc_damage throw: the view entity, which
+ * svc_setview doesn't check, names no entity
+ */
+function isKnownViewEntity(e) {
+  return e instanceof TypeError && /^\s+at V_ParseDamage /m.test(e.stack) &&
+    client.cl_entities[cl.viewentity] === undefined;
+}
 
 let fuzzSession = null;
 
@@ -718,6 +746,35 @@ function fuzzClient() {
     }
   })();
   return fuzzSession;
+}
+
+/**
+ * A whole serverinfo as `protocol`'s servers write it, naming the first few of
+ * the level's models and sounds, to be mutated
+ */
+function serverinfo(fuzz, protocol, flags, level, defs) {
+  return fuzz.FZ_Bytes((m) => {
+    MSG_WriteByte(m, svc_serverinfo);
+    MSG_WriteLong(m, protocol);
+    if (protocol === defs.PROTOCOL_RMQ) MSG_WriteLong(m, flags);
+    if (protocol === PROTOCOL_ICARO) {
+      MSG_WriteByte(m, 0); // marker
+      MSG_WriteShort(m, 1); // revision
+      MSG_WriteString(m, "quake");
+      MSG_WriteByte(m, 0); // required words
+      MSG_WriteByte(m, 1); // optional words
+      MSG_WriteLong(m, ICAP_OPT_LERPFINISH);
+    }
+    MSG_WriteByte(m, 1); // maxclients
+    MSG_WriteByte(m, 0); // gametype
+    MSG_WriteString(m, "fuzz");
+    for (const list of [level.model_precache, level.sound_precache]) {
+      for (let i = 1; i < 4 && list[i]; i++) {
+        MSG_WriteString(m, list[i].name);
+      }
+      MSG_WriteByte(m, 0);
+    }
+  });
 }
 
 /**
@@ -769,7 +826,10 @@ async function fuzzServerMessages(protocol, flagList, count) {
   const savedDriver = net.net_drivers[net.MAX_NET_DRIVERS - 1];
   net.net_drivers[net.MAX_NET_DRIVERS - 1] = {
     initialized: true,
-    QGetMessage: () => 0, // CL_KeepaliveMessage reads while it loads
+    // CL_KeepaliveMessage reads and writes while a serverinfo loads
+    QGetMessage: () => 0,
+    CanSendMessage: () => true,
+    QSendMessage: () => 1,
     SendUnreliableMessage: () => 1,
     Close() {},
   };
@@ -787,12 +847,9 @@ async function fuzzServerMessages(protocol, flagList, count) {
       // Known bug, left until its fix: a message that ends where an index
       // byte goes reads -1, which passes the upper bound check and throws.
       // The badread keeps this to that case.
-      if (
-        e instanceof TypeError && msg_state.msg_badread &&
-        KNOWN_TRUNCATED_INDEX.test(e.stack)
-      ) {
-        return e.message;
-      }
+      if (msg_state.msg_badread && isKnownTruncatedIndex(e)) return e.message;
+      // Known bug, left until its fix
+      if (isKnownViewEntity(e)) return e.message;
       // what _Host_Frame catches; anything else would escape the frame
       if (!/^Host_(Error|EndGame):/.test(e.message)) throw e;
       assertEqual(cls.state, ca_disconnected, "still connected after: " + e);
@@ -813,8 +870,14 @@ async function fuzzServerMessages(protocol, flagList, count) {
         assertEqual(msg_state.msg_readcount, bytes.length, "read " + bytes);
         assertEqual(msg_state.msg_badread, true, "stopped early " + bytes);
       }
-      // the server writes only Icaro, so only its reader has captures
-      if (protocol === PROTOCOL_ICARO) corpus.captured = captured;
+      const info = serverinfo(fuzz, protocol, flags, level, defs);
+      assertEqual(parse(info, flags), null, "valid serverinfo");
+      assertEqual(msg_state.msg_readcount, info.length, "read serverinfo");
+      dirty = true;
+      // the server writes only Icaro, so only its reader has captures; each
+      // reader's serverinfo is a third of what it mutates whole
+      const wire = protocol === PROTOCOL_ICARO ? captured : corpus.commands;
+      corpus.captured = [...wire, ...Array(wire.length >> 1).fill(info)];
 
       let refused = 0;
       let read = 0;

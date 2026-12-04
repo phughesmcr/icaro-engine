@@ -142,12 +142,11 @@ const hex = (bytes) =>
   ).join("") + (bytes.length > 200 ? "..." : "");
 
 /**
- * Calls run(case, seed) for the seeds first to first + count - 1. A failure is
- * rethrown with its seed, kind and bytes; `skip` lists seeds to leave out.
+ * Calls run(case, seed) for the seeds 1 to count. A failure is rethrown with
+ * its seed, kind and bytes.
  */
-export function FZ_Run({ first = 1, count, corpus, skip = [] }, run) {
-  for (let seed = first; seed < first + count; seed++) {
-    if (skip.includes(seed)) continue;
+export function FZ_Run({ count, corpus }, run) {
+  for (let seed = 1; seed <= count; seed++) {
     const c = FZ_Case(seed, corpus);
     try {
       run(c, seed);
@@ -162,34 +161,41 @@ export function FZ_Run({ first = 1, count, corpus, skip = [] }, run) {
 
 /**
  * The hang guard: a synchronous loop can't be timed out, but one that goes on
- * reading the message moves msg_state.msg_readcount each time. Throws after
- * `limit` moves; call reset() before each case and restore() at the end.
+ * reading the message moves msg_state.msg_readcount, or past its end sets
+ * msg_badread. Throws after `limit` such writes; call reset() before each case
+ * and restore() at the end.
  */
 export function FZ_BoundReads(msg_state, limit = 100000) {
-  let value = msg_state.msg_readcount;
-  let moves = 0;
-  Object.defineProperty(msg_state, "msg_readcount", {
-    configurable: true,
-    enumerable: true,
-    get: () => value,
-    set(v) {
-      if (++moves > limit) {
-        throw new Error("hang: over " + limit + " reads of one message");
-      }
-      value = v;
-    },
-  });
+  const keys = ["msg_readcount", "msg_badread"];
+  const values = {};
+  let writes = 0;
+  for (const key of keys) {
+    values[key] = msg_state[key];
+    Object.defineProperty(msg_state, key, {
+      configurable: true,
+      enumerable: true,
+      get: () => values[key],
+      set(v) {
+        if (++writes > limit) {
+          throw new Error("hang: over " + limit + " reads of one message");
+        }
+        values[key] = v;
+      },
+    });
+  }
   return {
     reset() {
-      moves = 0;
+      writes = 0;
     },
     restore() {
-      Object.defineProperty(msg_state, "msg_readcount", {
-        configurable: true,
-        enumerable: true,
-        writable: true,
-        value,
-      });
+      for (const key of keys) {
+        Object.defineProperty(msg_state, key, {
+          configurable: true,
+          enumerable: true,
+          writable: true,
+          value: values[key],
+        });
+      }
     },
   };
 }
