@@ -29,6 +29,7 @@ import {
   COM_FindFile,
   COM_SetLooseFileBasePaths,
 } from "../core/pak.ts";
+import { Pak_DropPrefetched } from "../platform/pak_prefetch.ts";
 import { M_CONTINUE_PIC, M_SetContinuePic } from "../games/quake/menu.ts";
 import { Cbuf_AddText } from "../core/cmd.ts";
 import { NET_LobbyJoinURL, NET_LobbyServer } from "../core/net_main.ts";
@@ -281,6 +282,8 @@ export async function Engine_Start(
     gameDirs.push(basedir + "/" + dir);
   }
 
+  // what the launcher fetched and this launch didn't use (another base)
+  Pak_DropPrefetched();
   Perf_Measure("paks", "paks-start");
 
   // Loose files (custom maps) from the game directory, then id1's, then

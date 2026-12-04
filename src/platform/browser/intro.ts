@@ -1,8 +1,11 @@
 // The launcher (web-only, no C source): the first screen, drawn by the entry
 // chunk before the engine. main.js waits on Intro_Gate before it loads any
-// game data. Nothing pak-related is fetched until a person presses a button
-// here, so crawlers, link previews and other bots that load the page never
-// download a pak (and sw.js no longer fetches one on install). Play starts
+// game data. Once it is painted it fetches Icaro's own two paks, about 100 kB
+// compressed, so that Play is quick (platform/pak_prefetch.ts), unless the
+// browser asks to save data. LibreQuake and a player's own data are never
+// fetched until a person presses a button here, so crawlers, link previews
+// and other bots that load the page don't download them (and sw.js fetches no
+// pak on install). Play starts
 // Icaro's own base (docs/base-content.md); beside it are LibreQuake,
 // downloaded on first use (librequake.ts), and id's own data when a player has
 // added id1's pak0.pak (userdata.ts). The site serves no id pak, so id's data
@@ -22,6 +25,7 @@
 
 /// <reference lib="dom" />
 
+import { PAK_BASE_URL, PAK_ENGINE_URL, Pak_Prefetch } from "../pak_prefetch.ts";
 import {
   Storage_GetSetting,
   Storage_SetSetting,
@@ -91,6 +95,26 @@ export interface Intro_Env {
   /** Copies the player's own paks into the store (userdata.ts UD_Import) */
   importPaks(files: File[]): Promise<{ lines: string[]; paks: number }>;
   persist(): unknown;
+  /** Calls fn once what is on the page has been painted */
+  afterPaint(fn: () => void): void;
+  /** Whether the browser asks pages to save data */
+  saveData(): boolean;
+  /** Fetches one of Icaro's own paks ahead of Play */
+  prefetch(url: string): void;
+}
+
+/** Calls fn after the next paint: never in a tab that isn't shown. */
+export function Intro_AfterPaint(fn: () => void): void {
+  // a frame's callbacks run before its paint, and a task they queue after it
+  globalThis.requestAnimationFrame(() => setTimeout(fn, 0));
+}
+
+/** Whether the browser's Save-Data setting is on (Network Information API). */
+export function Intro_SaveData(): boolean {
+  const nav = globalThis.navigator as
+    | (Navigator & { readonly connection?: { readonly saveData?: boolean } })
+    | undefined;
+  return nav?.connection?.saveData === true;
 }
 
 /** localStorage key set once a person has pressed Play on this device. */
@@ -314,6 +338,9 @@ function Intro_BrowserEnv(): Intro_Env {
     install: LQ_Install,
     importPaks: UD_Import,
     persist: () => globalThis.navigator?.storage?.persist?.().catch(() => {}),
+    afterPaint: Intro_AfterPaint,
+    saveData: Intro_SaveData,
+    prefetch: Pak_Prefetch,
   };
 }
 
@@ -488,7 +515,10 @@ function Intro_Show(
 
     const buttons: HTMLButtonElement[] = [];
     let files: HTMLInputElement | null = null;
+    // once a launch has started, its own loaders fetch what is left
+    let started = false;
     const finish = (base: string | null) => {
+      started = true;
       env.set(INTRO_PLAYED_KEY, "1");
       if (want.named === false) env.remember(base === null ? "id1" : base);
       if (gameViewport !== null) {
@@ -749,8 +779,18 @@ function Intro_Show(
       );
     }
 
-    small("No game data is downloaded until you press a button.", box);
+    small("Nothing large is downloaded until you press a button.", box);
 
     setMain(wanted ?? buttons[0]);
+
+    // Icaro's own paks ahead of Play: the engine pak, which every game
+    // mounts, and the base's when its Play is on the page. Never LibreQuake or
+    // anything of the player's.
+    const offersBase = link === false || want.base === "icaro";
+    env.afterPaint(() => {
+      if (started || env.saveData()) return;
+      env.prefetch(PAK_ENGINE_URL);
+      if (offersBase) env.prefetch(PAK_BASE_URL);
+    });
   });
 }

@@ -482,7 +482,7 @@ document it. A useful `goto` needs a graph. Options, in order:
   - URL flags (as built): `window.icaro` is always present. `?agent=lockstep` or
     `?agent=realtime` attaches at startup, and `?map=lq_e1m1&skill=1` starts
     that map instead of the intro demos, once a person (or the agent) presses
-    the launcher's button (`src/platform/browser/intro.ts`; no game data loads
+    the launcher's button (`src/platform/browser/intro.ts`; no game starts
     before it).
   - Discovery: serve a short `/agent.md` (or `llms.txt`), and link it from a
     `<meta>` tag and a visually hidden line in `index.html`, so an agent landing
