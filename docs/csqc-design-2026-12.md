@@ -119,19 +119,21 @@ Follows `host.c CL_LoadCSProgs`.
   `modelindex`, `model`, `mins`, `maxs` and `message`, and call
   `CSQC_Init(0, "Icaro", version)`.
 - The load is synchronous, so a loose `csprogs.dat` must be in memory by then:
-  preload it with the loose configs at startup.
+  it is read when its game directory mounts (below).
 
 ### A prerequisite: loose `progs.dat`
 
-Icaro does not read a mod's loose `progs.dat`: loose files are in memory only
-once something preloads them (configs, maps, models, demos), nothing preloads
-`progs.dat`, and `COM_FindFile` searches every pak before any loose file. With
-`-game copper` over the data folder, `progs.dat` comes from id1's pak (413116
-bytes) and not Copper's loose one (591990 bytes), and `csprogs.dat` is not
-found. So Icaro runs id's QuakeC under Copper today, and the Copper rows of the
-fidelity baseline's tour should be read with that in mind. The reference
-searches a game directory's paks, then its loose files, then the directory
-below. Copper needs that order for `progs.dat` and `csprogs.dat`.
+The reference searches a game directory's paks, then its loose files, then the
+directory below. Copper needs that order for `progs.dat` and `csprogs.dat`,
+which it ships loose beside its pak. Before part f Icaro searched every pak
+before any loose file, so it ran id's QuakeC under Copper; the Copper rows of
+the fidelity baseline's tour were made that way.
+
+`pak.ts` reads those two names, and no others, as each game directory mounts
+(`COM_LoadGameDirFiles`), and `COM_FindFile` gives them their directory's place
+in the search path. HTTP has no directory listing, so a browser asks for each
+one the directory's own paks don't hold. Deviation: over HTTP, id1 is asked only
+for files the player stored.
 
 ## What a remote server may make a client load
 
