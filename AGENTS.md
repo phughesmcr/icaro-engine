@@ -38,7 +38,8 @@ QuakeWorld-style client prediction.
 - `deno task dev-run <script>`: to inspect or drive the engine, write a few
   lines of script instead of a driver (`tools/dev/README.md`). The default
   export gets `open`; a session (`map`, `cmd`, `step`, `eval`, `dev`, `log`) is
-  a headless engine in its own process. Engine-side functions are files in
+  an engine in its own process, headless or (`--backend browser`, with `shot`
+  and `stats`) in a Playwright browser. Engine-side functions are files in
   `src/app/dev/`, which nothing the game or servers run may import; their writes
   go through `src/app/dev/guard.ts`.
 - `deno task image-check`: Docker image check. Pin the same Deno version in

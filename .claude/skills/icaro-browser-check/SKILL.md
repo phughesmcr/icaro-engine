@@ -13,14 +13,13 @@ seen. Say in the PR or report what you checked this way and what you didn't.
 
 ## 1. Set up
 
-- In a worktree, run `deno task worktree-setup` first. It links the main
-  checkout's game data (`static/librequake`, `id1`, mission packs, rerelease)
-  and certificates, and gives the worktree its own `node_modules`. In the main
-  checkout: `npm ci` once, and `deno task fetch-data` if `static/librequake` is
-  missing.
-- The linked folders are the main checkout's own data: don't add fixtures to
-  them or delete anything inside them. Put generated test files in `$TMPDIR`.
-- Before any commit, `git status`: data links are gitignored, but check.
+- In a worktree, run `deno task worktree-setup` first. It gives the worktree its
+  own `node_modules` and links the main checkout's `server/*.pem`. In the main
+  checkout: `npm ci` once.
+- Game data isn't in the checkout: every checkout reads the data folder
+  (`$ICARO_DATA`, else `~/.quake`). Run `deno task fetch-data` if it has no
+  `librequake/`. It is shared and the user's own: don't add fixtures to it or
+  delete anything in it. Put generated test files in `$TMPDIR`.
 
 ## 2. Automated smoke test first
 
@@ -38,7 +37,31 @@ errors, page errors, unexpected 404s and WebGPU validation errors
 `npx playwright install chromium`. `SMOKE_RENDERERS=webgl` narrows it. If it
 fails, that is the first finding; read `tools/browser/out/`.
 
-## 3. Interactive check in the browser pane
+## 3. Scripted checks
+
+For anything to be repeated, compared or run on both renderers, write a
+`dev-run` script instead of clicking (`tools/dev/README.md`):
+
+```js
+// $TMPDIR/check.js
+export default async function ({ open }) {
+  const s = await open({ base: "librequake" });
+  await s.map("lq_e1m1");
+  await s.step(72);
+  await s.shot("lq_e1m1.png");
+  return { stats: await s.stats("lq_e1m1.png"), log: await s.log() };
+}
+```
+
+```bash
+deno task dev-run --backend browser --renderer webgpu "$TMPDIR/check.js"
+```
+
+Then again with `--renderer webgl`. `open`'s `ref` serves another commit for a
+before/after pair, and `eval` reads any engine module of the running game. Read
+the shots (`tools/dev/out/`) as well as the numbers.
+
+## 4. Interactive check in the browser pane
 
 - Start the `static` launch config with `preview_start`. It has `autoPort`, so
   each worktree gets its own free port and origin. The local server's
@@ -78,13 +101,14 @@ fails, that is the first finding; read `tools/browser/out/`.
 - Touch and mobile: `resize_window` with the `mobile` preset emulates a phone's
   touch points and user agent, not its GPU or CPU. Reset to `desktop` when done.
 
-## 4. Data
+## 5. Data
 
 LibreQuake is the default and always available. id1, the mission packs and the
-rerelease exist only if the main checkout has them; say when a check needed
-registered data you didn't have. Never commit or upload any of it.
+rerelease exist only if the data folder has them; say when a check needed
+registered data you didn't have. Never commit or upload any of it, screenshots
+of it included.
 
-## 5. Report
+## 6. Report
 
 For a check inside a feature PR: a short list in the PR body under
 **Verification** and **Not verified**.
