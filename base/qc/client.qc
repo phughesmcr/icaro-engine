@@ -206,24 +206,25 @@ void() tdeath_touch =
 	self = trigger;
 };
 
-// a short-lived trigger around an arriving player
-void(vector org, entity death_owner) spawn_tdeath =
+/*
+A trigger a unit larger than the arriving player's hull, gone after 0.2 s.
+force_retouch makes the engine relink entities that are standing still, so one
+already there touches it.
+*/
+void(vector org, entity arrival) spawn_tdeath =
 {
-	local entity death;
+	local entity box;
 
-	death = spawn();
-	death.classname = "teledeath";
-	death.movetype = MOVETYPE_NONE;
-	death.solid = SOLID_TRIGGER;
-	death.angles = '0 0 0';
-	setsize(death, death_owner.mins - '1 1 1', death_owner.maxs + '1 1 1');
-	setorigin(death, org);
-	death.touch = tdeath_touch;
-	death.nextthink = time + 0.2;
-	death.think = SUB_Remove;
-	death.owner = death_owner;
-
-	force_retouch = 2; // make sure even still objects get hit
+	box = spawn();
+	box.classname = "teledeath";
+	box.owner = arrival;
+	box.solid = SOLID_TRIGGER;
+	box.touch = tdeath_touch;
+	setsize(box, arrival.mins - '1 1 1', arrival.maxs + '1 1 1');
+	setorigin(box, org);
+	box.think = SUB_Remove;
+	box.nextthink = time + 0.2;
+	force_retouch = 2;
 };
 
 /*

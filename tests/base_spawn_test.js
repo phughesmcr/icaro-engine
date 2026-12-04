@@ -11,7 +11,7 @@ import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { headless_init, headless_map } from "../server/headless_host.ts";
-import { Cvar_SetValue } from "../src/core/cvar.ts";
+import { Cvar_SetValue, Cvar_VariableValue } from "../src/core/cvar.ts";
 import { Con_SetAgentHook } from "../src/core/console.ts";
 import { host_state } from "../src/core/host_state.ts";
 import { EDICT_TO_PROG, PR_GetString } from "../src/core/progs.ts";
@@ -47,6 +47,10 @@ try {
   console.log = realLog;
   globalThis.__ICARO_QUIET_LOGS = quiet;
 }
+
+const saved = ["coop", "deathmatch"].map((
+  name,
+) => [name, Cvar_VariableValue(name)]);
 
 /** Loads a map with player 0 alone in it */
 async function load(map, coop) {
@@ -232,5 +236,6 @@ Deno.test("base spawn: a player who left doesn't hold a spawn point", async () =
 });
 
 Deno.test("base spawn: cleanup", () => {
+  for (const [name, value] of saved) Cvar_SetValue(name, value);
   rmSync(dir, { recursive: true, force: true });
 });

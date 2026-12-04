@@ -3,8 +3,8 @@
 // spawns inside the room, stands on the floor under physics, can't leave it
 // through a wall with any of the three hulls, and `next` has no exit. The server is the stub game's (tests/stub_game_test.js: a
 // dedicated server with no src/games/ module), with a progs.dat built here in
-// memory that has the three spawn functions the maps use: worldspawn,
-// info_player_start (empty, so its entity stays) and trigger_changelevel
+// memory that has the spawn functions the maps use: worldspawn, the
+// info_player_* classes (empty, so their entities stay) and trigger_changelevel
 // (solid trigger, setmodel, touch), whose touch function counts. The pak is
 // built in memory and mounted, so no data folder is needed.
 
