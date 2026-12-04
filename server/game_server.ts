@@ -49,7 +49,7 @@ import {
   R_InitTextures,
 } from "../src/core/model.ts";
 import { NET_Init } from "../src/core/net_main.ts";
-import { net_driver_t, net_drivers, qsocket_t } from "../src/core/net.ts";
+import { net_drivers, qsocket_t } from "../src/core/net.ts";
 import { net_state } from "../src/core/net_state.ts";
 
 // Import WebTransport server driver
@@ -337,6 +337,35 @@ function pakDirectory(path: string): string {
   return cut >= 0 ? path.slice(0, cut) : ".";
 }
 
+/** A server driver's socket functions, over its own QSocket shape S. */
+interface ServerDriverSockets<S> {
+  CheckNewConnections: () => S | null;
+  QGetMessage: (sock: S) => number;
+  QSendMessage: (
+    sock: S,
+    data: { data: Uint8Array; cursize: number },
+  ) => number;
+  SendUnreliableMessage: (
+    sock: S,
+    data: { data: Uint8Array; cursize: number },
+  ) => number;
+  CanSendMessage: (sock: S) => boolean;
+  CanSendUnreliableMessage: (sock: S) => boolean;
+  Close: (sock: S) => void;
+}
+
+/**
+ * The server drivers type their sockets by their own QSocket shape (its
+ * driverdata is their ClientConnection); the sockets themselves are the
+ * engine's qsocket_t from NET_NewQSocket. Only these functions are cast, so
+ * the rest of each net_drivers entry is still checked.
+ */
+function serverDriverSockets<S>(
+  sockets: ServerDriverSockets<S>,
+): ServerDriverSockets<qsocket_t> {
+  return sockets as unknown as ServerDriverSockets<qsocket_t>;
+}
+
 // Globals for game loop
 let host_frametime = 0;
 let realtime = 0;
@@ -466,10 +495,9 @@ async function Host_Init_Server() {
   // Register server WebTransport driver (driver 1). With -nowt it is never
   // initialized, so the net loops skip it; it still replaces the client
   // driver NET_Init put in this slot.
-  // The server drivers type their sockets by their own QSocket shape
-  // (driverdata is their ClientConnection); the sockets themselves are the
-  // engine's qsocket_t from NET_NewQSocket, hence the casts here and below.
-  // Nothing reads controlSock; 0 is net_driver_t's default.
+  // The sockets the server drivers are given are the engine's qsocket_t
+  // (serverDriverSockets), hence the casts on the allocators and freers
+  // below. Nothing reads controlSock; 0 is net_driver_t's default.
   net_state.net_numdrivers = 2;
   net_drivers[1] = {
     name: "WebTransport Server",
@@ -479,15 +507,17 @@ async function Host_Init_Server() {
     Listen: WT_Listen,
     SearchForHosts: WT_SearchForHosts,
     Connect: () => null, // Server doesn't connect out
-    CheckNewConnections: WT_CheckNewConnections,
-    QGetMessage: WT_QGetMessage,
-    QSendMessage: WT_QSendMessage,
-    SendUnreliableMessage: WT_SendUnreliableMessage,
-    CanSendMessage: WT_CanSendMessage,
-    CanSendUnreliableMessage: WT_CanSendUnreliableMessage,
-    Close: WT_Close,
     Shutdown: WT_Shutdown,
-  } as unknown as net_driver_t;
+    ...serverDriverSockets({
+      CheckNewConnections: WT_CheckNewConnections,
+      QGetMessage: WT_QGetMessage,
+      QSendMessage: WT_QSendMessage,
+      SendUnreliableMessage: WT_SendUnreliableMessage,
+      CanSendMessage: WT_CanSendMessage,
+      CanSendUnreliableMessage: WT_CanSendUnreliableMessage,
+      Close: WT_Close,
+    }),
+  };
 
   // Initialize the server driver
   const controlSocket = CONFIG.noWebTransport ? -1 : net_drivers[1].Init();
@@ -529,15 +559,17 @@ async function Host_Init_Server() {
       Listen: WS_Listen,
       SearchForHosts: WS_SearchForHosts,
       Connect: () => null, // Server doesn't connect out
-      CheckNewConnections: WS_CheckNewConnections,
-      QGetMessage: WS_QGetMessage,
-      QSendMessage: WS_QSendMessage,
-      SendUnreliableMessage: WS_SendUnreliableMessage,
-      CanSendMessage: WS_CanSendMessage,
-      CanSendUnreliableMessage: WS_CanSendUnreliableMessage,
-      Close: WS_Close,
       Shutdown: WS_Shutdown,
-    } as unknown as net_driver_t;
+      ...serverDriverSockets({
+        CheckNewConnections: WS_CheckNewConnections,
+        QGetMessage: WS_QGetMessage,
+        QSendMessage: WS_QSendMessage,
+        SendUnreliableMessage: WS_SendUnreliableMessage,
+        CanSendMessage: WS_CanSendMessage,
+        CanSendUnreliableMessage: WS_CanSendUnreliableMessage,
+        Close: WS_Close,
+      }),
+    };
     if (net_drivers[2].Init() !== -1) {
       net_drivers[2].initialized = true;
     }

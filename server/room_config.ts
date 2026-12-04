@@ -27,11 +27,6 @@ export function Room_ClampMaxPlayers(value: unknown): number {
   return i;
 }
 
-/**
- * Game options a client may request for a new room: the Game Options menu's
- * rows (WinQuake/menu.c M_GameOptions_Key). Each field maps to the cvar of
- * the same name, and each range is the one that menu allows.
- */
 /** A game option a client may request (GAME_OPTION_RANGES). */
 export type GameOptionName =
   | "coop"
@@ -43,6 +38,11 @@ export type GameOptionName =
 /** Requested game options after Room_SanitizeGameOptions. */
 export type GameOptions = Partial<Record<GameOptionName, number>>;
 
+/**
+ * Game options a client may request for a new room: the Game Options menu's
+ * rows (WinQuake/menu.c M_GameOptions_Key). Each field maps to the cvar of
+ * the same name, and each range is the one that menu allows.
+ */
 export const GAME_OPTION_RANGES: Readonly<
   Record<GameOptionName, readonly [number, number]>
 > = {
