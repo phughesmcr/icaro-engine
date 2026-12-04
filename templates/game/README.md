@@ -56,10 +56,21 @@ mkdir -p games/mygame/build/maps
 `-Tid` writes id's format, which the engine wants. A compiler downloaded for
 macOS may need `chmod +x` first.
 
-The map, compiled beside its source and copied into `build/`:
+The map's textures are Icaro's own, in `icaro.wad` (`icaro_floor`,
+`icaro_wall`, `trigger` and `skip`; GPL-2, like the base's other generated
+art). Write it to `<data>/icaro/icaro.wad` (`<data>` is `$ICARO_DATA`, else
+`~/.quake`) once, and again after updating Icaro:
 
 ```bash
-qbsp games/mygame/maps/start.map
+deno task wad
+```
+
+The map, compiled beside its source and copied into `build/`. Its worldspawn's
+`wad` key names `icaro.wad`, and `-wadpath` tells `qbsp` where to find it;
+`qbsp` copies the textures into the `.bsp`, so the game needs no WAD:
+
+```bash
+qbsp -wadpath ~/.quake/icaro games/mygame/maps/start.map
 ```
 
 ```bash
@@ -70,16 +81,14 @@ light games/mygame/maps/start.bsp
 cp games/mygame/maps/start.bsp games/mygame/build/maps/
 ```
 
-Copy a `start.lit` too if `light` writes one (coloured lights do). The map has
-no texture WAD, so `qbsp` warns about each texture and the engine draws the
-missing-texture checkerboard. Icaro has no texture WAD of its own yet: set the
-worldspawn's `wad` key to one whose licence lets you ship it (LibreQuake's are
+Copy a `start.lit` too if `light` writes one (coloured lights do). To add
+textures of your own, list your WAD after Icaro's in the `wad` key
+(`icaro.wad;mygame.wad`), one whose licence lets you ship it (LibreQuake's are
 BSD-licensed), never id's.
 
 ## Pack it and play it
 
-Pack `build/` into the game directory, `<data>/icaro/mygame/` (`<data>` is
-`$ICARO_DATA`, else `~/.quake`):
+Pack `build/` into the game directory, `<data>/icaro/mygame/`:
 
 ```bash
 deno task pak games/mygame/build ~/.quake/icaro/mygame/pak0.pak

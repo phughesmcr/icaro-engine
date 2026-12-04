@@ -193,7 +193,7 @@
     },
     "check": {
       "description": "Type-check the engine, servers, desktop shell, tools and typed tests.",
-      "command": "deno check --quiet src/app/main.ts src/platform/*.ts src/platform/browser/*.ts src/platform/desktop/*.ts src/core/*.ts src/render/*.ts src/games/quake/*.ts src/app/dev/*.ts tools/dev/*.ts server/*.ts desktop/main.js cloudflare/client/build.js tools/base/main.js tools/base/qc_main.js tools/base/render.js tools/fetch_data.js tools/layer_graph.js tools/worktree_setup.js tests/net_channel_test.ts tests/quic_listen_test.ts tests/desktop_adapter_test.ts"
+      "command": "deno check --quiet src/app/main.ts src/platform/*.ts src/platform/browser/*.ts src/platform/desktop/*.ts src/core/*.ts src/render/*.ts src/games/quake/*.ts src/app/dev/*.ts tools/dev/*.ts server/*.ts desktop/main.js cloudflare/client/build.js tools/base/main.js tools/base/qc_main.js tools/base/render.js tools/base/texture_wad.js tools/fetch_data.js tools/layer_graph.js tools/worktree_setup.js tests/net_channel_test.ts tests/quic_listen_test.ts tests/desktop_adapter_test.ts"
     },
     "fmt-check": {
       "description": "Check formatting. Zero diffs.",
@@ -222,6 +222,10 @@
     "pak": {
       "description": "Pack a folder into a pak: deno task pak <folder> <out.pak>. Leaves out dot files and .pak files; refuses to write into the repository.",
       "command": "deno run --quiet --no-prompt --allow-read --allow-write --allow-env=INIT_CWD tools/base/pak_folder.js"
+    },
+    "wad": {
+      "description": "Write icaro.wad, Icaro's map textures for qbsp, to <data>/icaro/icaro.wad (or deno task wad <out.wad>). Refuses to write into the repository.",
+      "command": "deno run --quiet --no-prompt --allow-read --allow-write --allow-env=INIT_CWD,ICARO_DATA,HOME,USERPROFILE tools/base/texture_wad.js"
     },
     "fetch-data": {
       "description": "Fetch the pinned LibreQuake into the data folder.",
