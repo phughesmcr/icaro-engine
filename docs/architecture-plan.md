@@ -16,15 +16,15 @@ History, in `archive/`:
 
 ## Status
 
-Phases 2 to 8 are done. Left from them:
+Phases 2 to 8 are done, and no import cycles are left (`deno task layers`). Left
+from them:
 
 - Phase 6: a low-end device is still unmeasured; 6.D measured a flagship phone
   (`perf/perf-device-2026-12.md`).
 - Found in Phase 7, not yet steps: listening to `snd_waterfx`, which needs a
   person; larger lightmap blocks (#497); in portrait, the menu's width limits
-  its scale, so the Maps and Mods rows are only 16 to 20 CSS px apart (#506);
-  the Game data panel keeps only loose `.ogg` and `.mp3` tracks, not music in
-  paks (#485).
+  its scale, so the Maps and Mods rows are only 16 to 20 CSS px apart (#506).
+  Music in paks (#485) needed no change (#537).
 
 Phase 9, multiplayer, is proposed (below).
 
