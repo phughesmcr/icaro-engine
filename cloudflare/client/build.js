@@ -766,8 +766,17 @@ async function findPaks(dir, depth, out) {
 // bytes when a game's file has its size. Close each one's file after use.
 async function commercialPaks(dataDir) {
   const paths = [];
-  for (const dir of CLIENT_COMMERCIAL_DIRS) {
-    await findPaks(dataDir + dir, 0, paths);
+  // the folders in any case (ID1/ on a case-sensitive disk)
+  let names = [];
+  try {
+    names = (await Array.fromAsync(Deno.readDir(dataDir))).map((e) => e.name);
+  } catch (e) {
+    if ((e instanceof Deno.errors.NotFound) === false) throw e;
+  }
+  for (const name of names) {
+    if (CLIENT_COMMERCIAL_DIRS.includes(name.toLowerCase())) {
+      await findPaks(dataDir + name, 0, paths);
+    }
   }
   const paks = [];
   for (const path of paths) {
@@ -994,7 +1003,8 @@ async function main() {
   let gamePaks = [];
   const gameArg = Deno.args.indexOf("--game");
   if (gameArg !== -1) {
-    game = Deno.args[gameArg + 1] ?? "";
+    // the first argument that isn't a flag, wherever it is
+    game = Deno.args.find((arg) => arg.startsWith("--") === false) ?? "";
     gamePaks = await readGame(DataDir_Get(), game, [pak, enginePak]);
   }
 

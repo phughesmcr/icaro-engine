@@ -159,7 +159,9 @@ The lobby, certificates, WebSocket and browser-hosted rooms are in
   game the page's default: a bare visit opens `?base=icaro&game=<game>`. It
   refuses a game named like id's, commercial or reserved data, a symlink, and
   a pak holding a file found in id's or commercial paks in the same data
-  folder; don't work around a refusal. A game in `base/` deploys with plain
+  folder (paks only: loose files there aren't compared); don't work around a
+  refusal. On that build, the launcher (`?launcher=1`) offers only the game;
+  other content needs a link that names its `?base=`. A game in `base/` deploys with plain
   `deno task client-build`. The Workers' `wrangler.jsonc` files
   (`cloudflare/client/`, `lobby/`, `librequake/`) name this project's domain in
   their routes and settings; change them to the user's before the first

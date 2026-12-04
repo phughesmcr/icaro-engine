@@ -67,7 +67,9 @@ It builds what `client-build` does, plus:
   `<meta name="icaro-game" content="<game>">`, and a visit whose URL names
   neither `?base=` nor `?game=` (a bare visit, a `?map=` or `?room=` link)
   becomes `?base=icaro&game=<game>` before the page reads it
-  (`URLCfg_DefaultGameSearch`). `?base=` or `?game=` still pick other content.
+  (`URLCfg_DefaultGameSearch`). `?base=` or `?game=` still pick other content. The launcher
+  (`?launcher=1`) then offers only the game's card; other content needs a
+  link with its `?base=`.
 - **Offline play**: `sw.js`'s `GAME_PAKS` lists the game's paks, which the
   worker keeps with Icaro's own (see "Headers and caching"), and `_headers`
   gives them the paks' `Content-Type`.
@@ -90,7 +92,8 @@ What it refuses, before it touches `dist/`:
   its licences let a game ship them, with their credits.
 
 The comparison only sees the data that is on the build machine, and only inside
-paks: build where id's and the rerelease's data, if you have them, are in the
+paks: loose files in id's or commercial folders (an unpacked `id1/maps/`) aren't
+read, so unpack nothing there you might copy into a game. Build where id's and the rerelease's data, if you have them, are in the
 data folder. It reads the whole disk (`--allow-read`), since the data folder can
 be anywhere, and is never skipped as cached. After it, a plain
 `deno task client-build` runs again rather than reuse that `dist/` (it hashes

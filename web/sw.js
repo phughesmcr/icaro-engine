@@ -25,8 +25,9 @@
 //   (docs/base-content.md), and the engine pak, static/icaro/engine.pak
 //   (docs/design/intro-design-2026-12.md), and the paks of a game directory a
 //   fork's build ships (GAME_PAKS, which cloudflare/client/build.js fills in
-//   for client-build-game; empty otherwise): network first, as code is, in a cache of their own that a deploy doesn't purge, so
-//   ?base=icaro still starts offline after an update and every game keeps the
+//   for client-build-game; empty otherwise): network first, as code is, in
+//   a cache of their own that a deploy doesn't purge, so ?base=icaro still
+//   starts offline after an update and every game keeps the
 //   engine's files. Each is stored when the page loads it (the launcher
 //   fetches them after its first paint), not on install. The worker
 //   always asks the network for the whole file, also for a Range request: a
@@ -74,8 +75,8 @@
 // this file.
 //
 // Bump CACHE_NAME to drop everything cached by an older worker. Version 2
-// dropped the shareware static/pak0.pak that version 1 cached. Music and the
-// two paks survive that bump.
+// dropped the shareware static/pak0.pak that version 1 cached. Music, the
+// two paks and a game's GAME_PAKS survive that bump.
 
 const CACHE_NAME = "icaro-v2";
 const CACHE_PREFIX = "icaro-";
