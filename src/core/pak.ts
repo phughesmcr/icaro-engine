@@ -478,6 +478,15 @@ function COM_FindPackFile(
 }
 
 /**
+ * Not in id's common.c. Whether Icaro's own base pak (BASE_PAK_MARKER) is in
+ * the search path: a game on it is not id's data, so COM_CheckRegistered and
+ * the game command don't hold it to the registered version.
+ */
+export function COM_IcaroBaseMounted(): boolean {
+  return COM_FindPackFile(BASE_PAK_MARKER) !== null;
+}
+
+/**
  * Not in id's common.c, where music is opened through the whole search path:
  * the entry name in the paks of one game directory (gamedir as given to
  * COM_AddGameDirectory), so cd_audio.ts can rank it against that directory's
