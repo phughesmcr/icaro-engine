@@ -6,11 +6,11 @@
 // on func_illusionary, func_wall and similar brush entities.
 //
 // The port draws a brush entity as a cached THREE.Group whose meshes share
-// materials from gl_rsurf.ts's material cache. R_EntAlpha_Apply runs after
-// gl_rsurf.ts R_DrawBrushModel and swaps each mesh's material for a
+// materials from gl_brush.ts's material cache. R_EntAlpha_Apply runs after
+// gl_brush.ts R_DrawBrushModel and swaps each mesh's material for a
 // transparent clone keyed by (base material, alpha byte), and swaps the base
 // back when the entity turns opaque again. Liquid faces are left alone: there
-// the entity's alpha replaces the water alpha (gl_rsurf.ts).
+// the entity's alpha replaces the water alpha (gl_water.ts).
 //
 // Alias models (Ironwail r_alias.c R_DrawAliasModel, ENTALPHA_DECODE into
 // the instance alpha): R_EntAlpha_ApplyMesh swaps the one mesh's material
@@ -99,7 +99,7 @@ function _alphaClone(
   return clone;
 }
 
-/** Called once per drawn brush entity, after gl_rsurf.ts R_DrawBrushModel. */
+/** Called once per drawn brush entity, after gl_brush.ts R_DrawBrushModel. */
 export function R_EntAlpha_Apply(e: RenderEntity): void {
   const group = e._brushGroup;
   if (group == null) return;
@@ -115,7 +115,7 @@ export function R_EntAlpha_Apply(e: RenderEntity): void {
     const mesh = children[i];
     const current = mesh.material;
     if (current == null) continue;
-    // liquids take the entity's alpha in gl_rsurf.ts R_UpdateBrushLiquids
+    // liquids take the entity's alpha in gl_water.ts R_UpdateBrushLiquids
     const kind = current.userData.quakeKind;
     if (kind === "turb" || kind === "turb-lit") continue;
     const base = _baseByClone.get(current);

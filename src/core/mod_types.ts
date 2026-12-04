@@ -77,7 +77,7 @@ export const SURF_DRAWTILED = 0x20;
 export const SURF_DRAWBACKGROUND = 0x40;
 export const SURF_UNDERWATER = 0x80;
 // Deliberate deviation, from QuakeSpasm (gl_model.h): which liquid a
-// SURF_DRAWTURB surface is, so gl_rsurf.ts can give lava, slime and
+// SURF_DRAWTURB surface is, so gl_water.ts can give lava, slime and
 // teleporters their own alpha (r_lavaalpha, r_slimealpha, r_telealpha)
 export const SURF_DRAWLAVA = 0x400;
 export const SURF_DRAWSLIME = 0x800;

@@ -2,7 +2,8 @@
 // formula of gl_materials.ts _quakeLightNode over the planes' data and the
 // current uniforms. R_BlendLightmaps sets those, as in a frame.
 
-const gl_rsurf = await import("../../src/render/gl_rsurf.ts");
+await import("../../src/render/gl_rsurf.ts");
+const gl_lightmap = await import("../../src/render/gl_lightmap.ts");
 const mats = await import("../../src/render/gl_materials.ts");
 const { r_state } = await import("../../src/render/r_state.ts");
 const { WORLD_ARRAY_MAX_LAYERS } = await import(
@@ -14,12 +15,12 @@ const DLIGHT_PLANE = 3;
 
 /** The data of block's plane, or null when the map has no such plane. */
 export function TL_PlaneData(block, plane) {
-  const array = gl_rsurf.R_LightmapArray(
+  const array = gl_lightmap.R_LightmapArray(
     Math.floor(block / WORLD_ARRAY_MAX_LAYERS),
     plane,
   );
   if (array === null) return null;
-  const bytes = gl_rsurf.BLOCK_WIDTH * gl_rsurf.BLOCK_HEIGHT * 4;
+  const bytes = gl_lightmap.BLOCK_WIDTH * gl_lightmap.BLOCK_HEIGHT * 4;
   const layer = block % WORLD_ARRAY_MAX_LAYERS;
   return array.image.data.subarray(layer * bytes, (layer + 1) * bytes);
 }
@@ -33,7 +34,8 @@ export function TL_Light(surf, s, t) {
   if (full > 0) return [full * 255, full * 255, full * 255];
 
   const block = surf.lightmaptexturenum;
-  const p = ((surf.light_t + t) * gl_rsurf.BLOCK_WIDTH + surf.light_s + s) * 4;
+  const p = ((surf.light_t + t) * gl_lightmap.BLOCK_WIDTH + surf.light_s + s) *
+    4;
   const planes = [0, 1, 2].map((k) => TL_PlaneData(block, k))
     .filter((data) => data !== null)
     .map((data) => Array.from(data.subarray(p, p + 4)));

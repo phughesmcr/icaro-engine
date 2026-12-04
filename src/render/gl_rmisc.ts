@@ -45,7 +45,7 @@ import {
   R_NewMap as R_NewMap_rmain,
   R_RenderView,
 } from "./gl_rmain.ts";
-import { r_litwater } from "./gl_rsurf.ts";
+import { r_litwater } from "./gl_water.ts";
 import { r_flatlightstyles, r_lerplightstyles } from "./gl_rlight.ts";
 import { GL_ModelUpload_Init } from "./gl_model_upload.ts";
 import { R_ReadPointFile_f } from "./r_part.ts";
@@ -164,7 +164,7 @@ export function R_Init(): { particleTexture: THREE.DataTexture } {
   Cvar_RegisterVariable(r_norefresh);
   Cvar_RegisterVariable(r_lightmap);
   Cvar_RegisterVariable(r_fullbright);
-  // johnfitz (QuakeSpasm gl_rmisc.c R_Init); gl_rsurf.ts polls
+  // johnfitz (QuakeSpasm gl_rmisc.c R_Init); gl_lightmap.ts polls
   // gl_overbright for R_RebuildAllLightmaps instead of a cvar callback
   Cvar_RegisterVariable(gl_overbright);
   Cvar_RegisterVariable(gl_overbright_models);
