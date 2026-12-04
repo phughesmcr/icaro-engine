@@ -315,11 +315,11 @@ function Dev_ClientEntity(num: number): dev_client_entity_t | null {
 }
 
 /** Edict num; with names, just those fields */
-export function get(num: number, names?: string[]): dev_edict_t {
+export function get(num: number, names?: string[] | null): dev_edict_t {
   const ed = Dev_Edict(num);
 
   let fields: Record<string, dev_field_t> = {};
-  if (names !== undefined) {
+  if (names !== undefined && names !== null) {
     for (const name of names) {
       const def = Dev_Field(name);
       if (ed.free !== true) fields[name] = Dev_Value(ed, def);
@@ -425,15 +425,22 @@ function Dev_Holds(ed: edict_t, def: ddef_t, text: string): boolean {
 }
 
 /** The edicts in use that match every part of the query, in number order */
-export function find(query: dev_query_t = {}): dev_found_t {
+export function find(query?: dev_query_t | null): dev_found_t {
   Dev_CheckServer();
-  const { classname, field, value, limit = DEFAULT_LIMIT } = query;
-  if (value !== undefined && field === undefined) {
+  // JSON has no undefined, so a part left empty may arrive as null
+  const classname = query?.classname ?? null;
+  const field = query?.field ?? null;
+  const value = query?.value ?? null;
+  const limit = query?.limit ?? DEFAULT_LIMIT;
+  if (value !== null && field === null) {
     throw new Error("edicts: a value needs a field");
   }
+  if (!Number.isInteger(limit) || limit < 0) {
+    throw new Error("edicts: limit wants a whole number, 0 or more");
+  }
 
-  const def = field !== undefined ? Dev_Field(field) : null;
-  const text = def !== null && value !== undefined ?
+  const def = field !== null ? Dev_Field(field) : null;
+  const text = def !== null && value !== null ?
     Dev_Text(def, field!, value) :
     null;
 
@@ -450,7 +457,7 @@ export function find(query: dev_query_t = {}): dev_found_t {
     if (ed.free === true) continue;
 
     const own = stringField(ed, "classname");
-    if (classname !== undefined && !Dev_Matches(classname, own)) continue;
+    if (classname !== null && !Dev_Matches(classname, own)) continue;
     if (
       def !== null &&
       (text !== null ? !Dev_Holds(ed, def, text) : Dev_IsZero(ed, def))

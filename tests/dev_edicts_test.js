@@ -87,6 +87,16 @@ Deno.test("dev edicts: find, read and write on Icaro's base", async () => {
       [all.total, 1],
       "limit",
     );
+    // JSON sends an argument left out in the middle as null
+    assertEqual(await find(null), all, "no query");
+    assertEqual(
+      await find({ classname: null, field: null, value: null, limit: null }),
+      all,
+      "empty parts",
+    );
+    assertEqual(await get(1, null), await get(1), "no names");
+    await assertRejects(find({ limit: -1 }), /limit wants/, "a bad limit");
+    await assertRejects(find({ value: 1 }), /needs a field/, "a value alone");
 
     // reading: fields typed from the progs, and the client's entity
     const player = await get(1);
