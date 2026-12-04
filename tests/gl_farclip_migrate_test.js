@@ -1,5 +1,6 @@
 // The one-time move of a saved gl_farclip "4096", the old default, to the new
 // one (host.ts): the cvar's own setting and the saved config.
+import { assertEqual } from "./assert.js";
 
 // Bootstrap the client graph in its established safe import order.
 await import("../src/render/gl_rsurf.ts");
@@ -15,12 +16,6 @@ const { Host_QueueStartupConfigs, Host_WriteConfiguration } = await import(
 );
 const { host_state } = await import("../src/core/host_state.ts");
 const { COM_AddGameDirectory } = await import("../src/core/pak.ts");
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 common.Con_SetPrintFunctions(() => {}, () => {});
 cmd.Cbuf_Init();

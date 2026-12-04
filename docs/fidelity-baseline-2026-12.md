@@ -64,9 +64,8 @@ or mods use; **Low** is narrow or cosmetic.
   top-left. When the view doesn't fill the canvas (`scr_sbaralpha 1` or
   `viewsize` below 100, both on the Options screen), a black band the height of
   the status bar appears at the top and the bar covers the bottom of the view.
-  Seen on both backends. Defaults (`0.75`, `100`) hide it.
-  `tests/vid_test.js` covers the function's scaling, not its
-  origin.
+  Seen on both backends. Defaults (`0.75`, `100`) hide it. `tests/vid_test.js`
+  covers the function's scaling, not its origin.
 - Reference: id `gl_rmain.c` `R_SetupGL`.
 - **Fixed (#464).**
 
