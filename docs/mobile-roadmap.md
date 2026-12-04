@@ -103,11 +103,11 @@ What tier 2 leaves out:
 
 - three and nipplejs are not vendored (item 9). The service worker caches the
   pinned CDN URLs instead. **Since (checked at `dev` `409254d`):** vendored in
-  `static/vendor/` (#332), and the service worker's CDN route is gone (#334).
+  `static/vendor/` (#332; `web/static/vendor/` since #571), and the service worker's CDN route is gone (#334).
   These notes didn't recheck offline play; #332 loaded E1M1 and the menu with
   the server stopped, in the desktop app's pane, and didn't try nipplejs
   offline. **Since #341:** three comes from npm inside the Vite bundle; only
-  nipplejs, zip.js and libopenmpt stay in `static/vendor/`.
+  nipplejs, zip.js and libopenmpt stay in `web/static/vendor/` (#571).
 - The service worker caches no pak and no music outside `static/music/`, and
   passes other Range requests through uncached. A track never played isn't
   cached. Game data comes from the browser's storage instead: LibreQuake,
