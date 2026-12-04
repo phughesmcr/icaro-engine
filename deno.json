@@ -140,7 +140,7 @@
       "command": "deno run --quiet -P=game --unstable-net server/game_server.ts -cert server/cert.pem -key server/key.pem -map start -wsport 4433"
     },
     "test": {
-      "description": "Full suite, files in parallel (about 20s on 12 cores), a dot per test. The preload gives each file an empty in-memory localStorage. Type-checking is deno task check.",
+      "description": "Full suite but tests/net/ (test-net), files in parallel (about 20s on 12 cores), a dot per test. The preload gives each file an empty in-memory localStorage. Type-checking is deno task check.",
       "command": "deno test --quiet --reporter=dot -P=suite --no-check --parallel --preload=tests/support/preload.js --ignore=tests/net/ tests/"
     },
     "test-changed": {

@@ -127,10 +127,12 @@ Deno.test("a headless client joins a room over WebSocket, moves and predicts", a
       const moved = distance(ackedOrigin(), start);
       assertEqual(moved > 32, true, "the server moved us: " + moved);
       assertEqual(lead > 1, true, "predicted ahead of the server: " + lead);
-
-      Cbuf_AddText("-forward\ndisconnect\n");
-      await headless_run(0.2);
     } finally {
+      // Close the client's socket before the room goes, pass or fail
+      if (cls.state === ca_connected) {
+        Cbuf_AddText("-forward\ndisconnect\n");
+        await headless_run(0.2);
+      }
       await room.stop();
     }
   });
