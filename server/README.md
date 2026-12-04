@@ -579,6 +579,9 @@ prints the messages sent and received over remote connections, and how many
 - `../tests/net/headless_remote_test.js` — A room bound to `127.0.0.1` in its
   own process and a headless client that joins it over WebSocket, moves and
   predicts (`deno task test-net`, not part of `deno task test`)
+- `../tests/net/netplay_run_test.js` — The netplay harness
+  (`../tools/netplay/README.md`): a room and three clients, one lagged and
+  lossy, run twice (`deno task test-net`)
 - `../tests/server_lobby_test.js` — Lobby and room-manager tests
   (`deno task test` from the repository root). The room-process tests need run
   access to `tests/fixtures/fake_room_server.sh`, write access and the
