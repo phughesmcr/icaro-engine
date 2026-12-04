@@ -62,6 +62,11 @@ import {
 import { host_state, host_timing } from "../host_state.ts";
 import { key_state } from "../key_state.ts";
 import { msg_state } from "../msg_state.ts";
+import { OFS_PARM0 } from "../pr_comp.ts";
+import { CLIENT_COMMAND_SIZE, pr_extfuncs } from "../pr_edict.ts";
+import { PR_ExecuteProgram } from "../pr_exec.ts";
+import { EDICT_TO_PROG, G_INT_SET } from "../progs.ts";
+import { qcvm } from "../progs_state.ts";
 import type { client_t } from "./server.ts";
 
 // host_state.sv_player, host_client, host_client.edict and svs.clients carry
@@ -170,6 +175,38 @@ export function SV_ClientCommandAllowed(s: string): boolean {
   // then finds no command and, for src_client, runs no alias or cvar
   // (QuakeSpasm).
   return Q_strncasecmp(s, "ban", 3);
+}
+
+/**
+ * sv_user.c SV_ReadClientMessage (Ironwail): a progs with SV_ParseClientCommand
+ * gets a client's command in place of the engine, and runs what it wants run
+ * with clientcommand. spawn, begin and prespawn stay the engine's, so that a
+ * client can always join. Returns whether the progs got s.
+ */
+function SV_QCParseClientCommand(s: string): boolean {
+  const fnum = pr_extfuncs.SV_ParseClientCommand;
+  if (
+    fnum === 0 || Q_strncasecmp(s, "spawn", 5) ||
+    Q_strncasecmp(s, "begin", 5) || Q_strncasecmp(s, "prespawn", 8)
+  ) {
+    return false;
+  }
+
+  const client = host_state.host_client!;
+  const ofs = pr_extfuncs.clientCommand;
+  const data = qcvm.pr_strings_data!;
+  const length = Math.min(s.length, CLIENT_COMMAND_SIZE - 1);
+  for (let i = 0; i < length; i++) {
+    data[ofs + i] = s.charCodeAt(i) & 0xff;
+  }
+  data[ofs + length] = 0;
+
+  G_INT_SET(OFS_PARM0, ofs);
+  qcvm.pr_global_struct.time = sv.time;
+  qcvm.pr_global_struct.self = EDICT_TO_PROG(client.edict!);
+  PR_ExecuteProgram(fnum);
+  host_state.host_client = client; // clientcommand may have changed it
+  return true;
 }
 
 export function SV_SetIdealPitch(): void {
@@ -711,6 +748,8 @@ export function SV_ReadClientMessage(): boolean {
 
         case clc_stringcmd: {
           const s = MSG_ReadString();
+          if (SV_QCParseClientCommand(s)) break;
+
           let allowed;
           if (host_state.host_client!.privileged) {
             allowed = 2;

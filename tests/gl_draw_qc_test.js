@@ -1,6 +1,7 @@
 // The CSQC drawing functions (gl_draw.ts, after Ironwail's gl_draw.c and
 // pr_cmds.c), against canvases that record what is drawn on them.
 
+import { com_args_state } from "../src/core/com_args_state.ts";
 import { TD_MountBase } from "./test_data.js";
 
 await import("../src/render/gl_rsurf.ts");
@@ -55,7 +56,9 @@ function recordingCanvas() {
     },
     createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }),
     createPattern: () => ({}),
-    putImageData() {},
+    putImageData(image) {
+      canvas.pixels = Array.from(image.data);
+    },
     setTransform: (a) => log.push(["setTransform", a]),
     clearRect: () => log.push(["clearRect"]),
     save() {
@@ -88,9 +91,10 @@ function recordingCanvas() {
       ]);
     },
   };
-  return {
+  const canvas = {
     id,
     log,
+    pixels: null, // the last putImageData
     width: 0,
     height: 0,
     style: {},
@@ -98,6 +102,7 @@ function recordingCanvas() {
     addEventListener: (_type, fn) => listeners.push(fn),
     restoreContext: () => listeners.forEach((fn) => fn()),
   };
+  return canvas;
 }
 
 globalThis.window ??= { devicePixelRatio: 1 }; // gl_draw.ts sizes the UI from it
@@ -417,6 +422,7 @@ Deno.test("Draw_CachePicQC refuses what is not a pic", () => {
   new DataView(short.buffer).setInt32(4, 480, true);
   pak.COM_AddVirtualFile("gfx/short.lmp", short);
   pak.COM_AddVirtualFile("gfx/tiny.lmp", new Uint8Array(4));
+  // a .png cut short before its size
   pak.COM_AddVirtualFile(
     "gfx/image.png",
     new Uint8Array([0x89, 0x50, 0x4e, 0x47, 13, 10, 26, 10, 0, 0, 0, 13]),
@@ -455,4 +461,132 @@ Deno.test("a clip rectangle ends with the frame and with its canvas", () => {
     ["save", "rect", "clip", "restore", "setTransform"],
     "unclipped before the new transform",
   );
+});
+
+/** An uncompressed 32-bit .tga, its rows from the top; pixels are RGBA */
+function tga(width, height, pixels) {
+  const data = new Uint8Array(18 + pixels.length * 4);
+  const view = new DataView(data.buffer);
+  data[2] = 2;
+  view.setUint16(12, width, true);
+  view.setUint16(14, height, true);
+  data[16] = 32;
+  data[17] = 0x28;
+  pixels.forEach(([r, g, b, a], i) => data.set([b, g, r, a], 18 + i * 4));
+  return data;
+}
+
+/** A .png's signature and IHDR size; the decoder is stubbed */
+function pngHeader(width, height) {
+  const data = new Uint8Array(33);
+  data.set([0x89, 0x50, 0x4e, 0x47, 13, 10, 26, 10, 0, 0, 0, 13]);
+  data.set([0x49, 0x48, 0x44, 0x52], 12);
+  const view = new DataView(data.buffer);
+  view.setUint32(16, width);
+  view.setUint32(20, height);
+  return data;
+}
+
+/** Lets pending promises run until done() is true */
+async function until(done) {
+  for (let i = 0; i < 100 && !done(); i++) {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+}
+
+Deno.test("Draw_CachePicQC reads a .tga, by its name or without extension", () => {
+  draw.Draw_ClearCachePicQC();
+  const pixels = [[255, 0, 0, 255], [0, 255, 0, 128]];
+  pak.COM_AddVirtualFile("gfx/ext.tga", tga(2, 1, pixels));
+
+  for (const name of ["gfx/ext.tga", "gfx/ext", "gfx/ext.png"]) {
+    const pic = draw.Draw_CachePicQC(name);
+    assertEqual([pic?.width, pic?.height], [2, 1], name + ": size");
+    assertEqual(pic.canvas.pixels, pixels.flat(), name + ": pixels");
+  }
+  // a name that asks for a .lmp gets no image
+  assertEqual(draw.Draw_CachePicQC("gfx/ext.lmp"), null, "gfx/ext.lmp");
+});
+
+Deno.test("Draw_CachePicQC: a .png has its size at once and is painted when decoded", async () => {
+  draw.Draw_ClearCachePicQC();
+  pak.COM_AddVirtualFile("gfx/shot.png", pngHeader(3, 2));
+  const decoded = new Uint8ClampedArray(3 * 2 * 4).fill(9);
+  const saved = [globalThis.createImageBitmap, globalThis.OffscreenCanvas];
+  globalThis.createImageBitmap = () =>
+    Promise.resolve({ width: 3, height: 2, close() {} });
+  globalThis.OffscreenCanvas = class {
+    getContext() {
+      return {
+        drawImage() {},
+        getImageData: () => ({ data: decoded }),
+      };
+    }
+  };
+  try {
+    const pic = draw.Draw_CachePicQC("gfx/shot.png");
+    assertEqual([pic?.width, pic?.height], [3, 2], "size");
+    assertEqual(pic.canvas.pixels, null, "blank until decoded");
+    await until(() => pic.canvas.pixels !== null);
+    assertEqual(pic.canvas.pixels, Array.from(decoded), "painted");
+  } finally {
+    [globalThis.createImageBitmap, globalThis.OffscreenCanvas] = saved;
+  }
+});
+
+// A pack of one entry: header, body, then the directory
+function makePak(name, body) {
+  const dirofs = 12 + body.length;
+  const bytes = new Uint8Array(dirofs + 64);
+  const view = new DataView(bytes.buffer);
+  bytes.set(new TextEncoder().encode("PACK"), 0);
+  view.setInt32(4, dirofs, true);
+  view.setInt32(8, 64, true);
+  bytes.set(body, 12);
+  bytes.set(new TextEncoder().encode(name), dirofs);
+  view.setInt32(dirofs + 56, 12, true);
+  view.setInt32(dirofs + 60, body.length, true);
+  return bytes;
+}
+
+Deno.test("Draw_CachePicQC: no pic until a lazy pak's image is fetched", async () => {
+  draw.Draw_ClearCachePicQC();
+  const bytes = makePak("gfx/lazy.tga", tga(1, 1, [[1, 2, 3, 4]]));
+  const realFetch = globalThis.fetch;
+  const modified = com_args_state.com_modified;
+  // honours Range requests, as a lazily opened pak needs
+  globalThis.fetch = (url, init) => {
+    if (url !== "http://pak.test/pics/pak0.pak") {
+      return Promise.resolve(new Response(null, { status: 404 }));
+    }
+    const m = /^bytes=(\d+)-(\d+)$/.exec(init.headers.Range);
+    const start = Number(m[1]);
+    const end = Math.min(Number(m[2]), bytes.length - 1);
+    return Promise.resolve(
+      new Response(bytes.slice(start, end + 1), {
+        status: 206,
+        headers: { "content-range": `bytes ${start}-${end}/${bytes.length}` },
+      }),
+    );
+  };
+  pak.COM_SetLazyPakSize(0);
+  try {
+    assertEqual(
+      await pak.COM_AddPakSequence("http://pak.test/pics/pak0.pak"),
+      1,
+      "pak added",
+    );
+    assertEqual(draw.Draw_CachePicQC("gfx/lazy.tga"), null, "not here yet");
+    assertEqual(draw.Draw_CachePicQC("gfx/lazy.tga"), null, "still not");
+    await until(() => draw.Draw_CachePicQC("gfx/lazy.tga") !== null);
+    assertEqual(
+      draw.Draw_CachePicQC("gfx/lazy.tga")?.canvas.pixels,
+      [1, 2, 3, 4],
+      "loaded",
+    );
+  } finally {
+    pak.COM_SetLazyPakSize(pak.COM_LAZY_PAK_SIZE);
+    globalThis.fetch = realFetch;
+    com_args_state.com_modified = modified;
+  }
 });
