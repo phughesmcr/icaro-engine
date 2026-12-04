@@ -1,10 +1,11 @@
 // Input handling tests for in_web.ts / touch.ts (port-review IN-1, IN-2, IN-4, IN-5)
 
-// Bootstrap the renderer's existing circular module graph in its safe order.
 import { assertEqual } from "./assert.js";
 import { host_timing } from "../src/core/host_state.ts";
 import { key_state } from "../src/core/key_state.ts";
 import { input_port, INPUT_RegisterPort } from "../src/platform/input_port.ts";
+
+// Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../src/render/gl_rsurf.ts");
 
 const cmd = await import("../src/core/cmd.ts");

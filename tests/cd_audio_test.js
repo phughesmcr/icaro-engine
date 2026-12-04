@@ -1,15 +1,14 @@
 // Tests for the CD music fixes from the second port review (CD-1, CD-2 and
 // part of CD-3), against WinQuake/cd_win.c, and for music tracks inside paks,
 // against QuakeSpasm bgmusic.c BGM_PlayCDtrack and BGM_Play.
-
 import { assertEqual } from "./assert.js";
+import { sound_state } from "../src/core/sound_state.ts";
+
 const cmd = await import("../src/core/cmd.ts");
 const cd_audio = await import("../src/platform/browser/cd_audio.ts");
 const snd_dma = await import("../src/core/snd_dma.ts");
-import { sound_state } from "../src/core/sound_state.ts";
 const pak = await import("../src/core/pak.ts");
 const sound = await import("../src/core/sound.ts");
-
 cmd.Cbuf_Init();
 cmd.Cmd_Init();
 
@@ -608,4 +607,241 @@ Deno.test("music stopped while its pak entry is read does not start", async () =
     assertEqual(await t.loaded(), "", "no source");
     assertEqual(FakeAudio.last.plays.length, 0, "no play()");
   });
+});
+
+// 8-bit mono PCM WAV; loopstart >= 0 adds the cue chunk GetWavinfo reads
+function makeWav(rate, samples, loopstart) {
+  const cue = loopstart >= 0 ? 8 + 28 : 0;
+  const bytes = new Uint8Array(12 + 8 + 16 + cue + 8 + samples + (samples & 1));
+  const view = new DataView(bytes.buffer);
+  const tag = (ofs, s) => {
+    for (let i = 0; i < 4; i++) bytes[ofs + i] = s.charCodeAt(i);
+  };
+
+  tag(0, "RIFF");
+  view.setUint32(4, bytes.length - 8, true);
+  tag(8, "WAVE");
+  let p = 12;
+  tag(p, "fmt ");
+  view.setUint32(p + 4, 16, true);
+  view.setUint16(p + 8, 1, true); // PCM
+  view.setUint16(p + 10, 1, true); // mono
+  view.setUint32(p + 12, rate, true);
+  view.setUint32(p + 16, rate, true);
+  view.setUint16(p + 20, 1, true);
+  view.setUint16(p + 22, 8, true);
+  p += 24;
+  if (cue) {
+    tag(p, "cue ");
+    view.setUint32(p + 4, 28, true);
+    view.setUint32(p + 8, 1, true);
+    view.setUint32(p + 32, loopstart, true); // sampleOffset, read at chunk + 32
+    p += cue;
+  }
+
+  tag(p, "data");
+  view.setUint32(p + 4, samples, true);
+  for (let i = 0; i < samples; i++) {
+    bytes[p + 8 + i] = i & 0xff;
+  }
+
+  return bytes;
+}
+
+// A pak in memory holding the given files
+function addFakePack(files) {
+  let size = 0;
+  for (const f of files) size += f.data.length;
+  const data = new Uint8Array(size);
+  const entries = [];
+  let pos = 0;
+  for (const f of files) {
+    data.set(f.data, pos);
+    entries.push({ name: f.name, filepos: pos, filelen: f.data.length });
+    pos += f.data.length;
+  }
+
+  pak.COM_AddPack({ filename: "test.pak", files: entries, data: data.buffer });
+}
+
+addFakePack([
+  { name: "sound/test/tone11.wav", data: makeWav(11025, 1000, -1) },
+  { name: "sound/test/tone22.wav", data: makeWav(22050, 1000, -1) },
+  { name: "sound/ambience/water1.wav", data: makeWav(11025, 400, 0) },
+  { name: "sound/ambience/wind2.wav", data: makeWav(11025, 400, 0) },
+]);
+
+// CD MUSIC
+
+class FakeAudioZzSplit {
+  constructor() {
+    this.src = "";
+    this.loop = false;
+    this.volume = 1;
+    this.currentTime = 0;
+    this.onerror = null;
+    this.onended = null;
+    this.error = null;
+    this.plays = [];
+    this.pauses = 0;
+    // what the next play() does: 'ok', 'blocked' or 'missing'
+    this.next = "ok";
+    FakeAudioZzSplit.last = this;
+  }
+
+  play() {
+    this.plays.push(this.src);
+    const outcome = this.next;
+    if (outcome === "blocked") {
+      const e = new Error("autoplay");
+      e.name = "NotAllowedError";
+      return Promise.reject(e);
+    }
+
+    if (outcome === "missing") {
+      const e = new Error("no source");
+      e.name = "NotSupportedError";
+      return Promise.reject(e);
+    }
+
+    return Promise.resolve();
+  }
+
+  pause() {
+    this.pauses++;
+  }
+}
+
+// let promise callbacks run
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+Deno.test("CDAudio_TrackURLs searches the mission pack before id1, then bgmusic.c's extension order", () => {
+  try {
+    cd_audio.CDAudio_SetMusicExtensions(["ogg", "mp3"]);
+    const urls = cd_audio.CDAudio_TrackURLs(2, ["static/rogue", "static"]);
+    assertEqual(
+      urls.join(" "),
+      "static/rogue/music/track02.ogg static/rogue/music/track02.mp3 static/music/track02.ogg static/music/track02.mp3",
+      "candidates",
+    );
+  } finally {
+    cd_audio.CDAudio_SetMusicExtensions(null);
+  }
+});
+
+Deno.test("CD tracks fall through missing files and retry autoplay on a user gesture", async () => {
+  const hadAudio = "Audio" in globalThis;
+  const oldAudio = globalThis.Audio;
+  globalThis.Audio = FakeAudioZzSplit;
+
+  try {
+    // two candidates per directory
+    cd_audio.CDAudio_SetMusicExtensions(["ogg", "mp3"]);
+    cd_audio.CDAudio_Init();
+    cd_audio.CDAudio_SetTrackURLProvider((track) =>
+      cd_audio.CDAudio_TrackURLs(track, ["static/rogue", "static"])
+    );
+
+    // the rogue ogg is missing: the mp3 next to it plays
+    cd_audio.CDAudio_Play(2, true);
+    const el = FakeAudioZzSplit.last;
+    assertEqual(el.src, "static/rogue/music/track02.ogg", "first candidate");
+    el.onerror();
+    assertEqual(el.src, "static/rogue/music/track02.mp3", "second candidate");
+    assertEqual(el.plays.length, 2, "play per candidate");
+    await settle();
+
+    // a missing URL isn't fetched again
+    cd_audio.CDAudio_Stop();
+    cd_audio.CDAudio_Play(2, true);
+    assertEqual(
+      el.src,
+      "static/rogue/music/track02.mp3",
+      "known-missing ogg skipped",
+    );
+
+    // autoplay refused: the next gesture (S_UnlockAudio) plays it, once
+    el.next = "blocked";
+    cd_audio.CDAudio_Play(3, true);
+    await settle();
+    el.next = "ok";
+    const before = el.plays.length;
+    snd_dma.S_UnlockAudio();
+    assertEqual(el.plays.length, before + 1, "retried on the gesture");
+    await settle();
+    snd_dma.S_UnlockAudio();
+    assertEqual(el.plays.length, before + 1, "no retry once playing");
+
+    // a load error from an earlier track does nothing
+    cd_audio.CDAudio_Play(4, true);
+    const stale = el.onerror;
+    cd_audio.CDAudio_Play(5, true);
+    stale();
+    assertEqual(
+      el.src,
+      "static/rogue/music/track05.ogg",
+      "stale error ignored",
+    );
+
+    // every candidate missing: the track stops counting as playing
+    el.next = "missing";
+    for (let i = 0; i < 4; i++) {
+      el.onerror();
+    }
+    await settle();
+    const pauses = el.pauses;
+    cd_audio.CDAudio_Pause();
+    assertEqual(
+      el.pauses,
+      pauses,
+      "not playing after the last candidate failed",
+    );
+
+    // paused while the candidates fail: Resume has nothing to restart, and
+    // the same track can be asked for again
+    el.next = "ok";
+    cd_audio.CDAudio_Play(8, true);
+    cd_audio.CDAudio_Pause();
+    const plays = el.plays.length;
+    for (let i = 0; i < 4; i++) {
+      el.onerror();
+    }
+    assertEqual(el.plays.length, plays, "no play() while paused");
+    cd_audio.CDAudio_Resume();
+    assertEqual(
+      el.plays.length,
+      plays,
+      "Resume after every candidate failed does nothing",
+    );
+    cd_audio.CDAudio_Pause();
+    assertEqual(el.pauses, pauses + 1, "still not playing");
+
+    // Stop drops a pending gesture retry
+    el.next = "blocked";
+    cd_audio.CDAudio_Play(9, true);
+    await settle();
+    cd_audio.CDAudio_Stop();
+    el.next = "ok";
+    const stopped = el.plays.length;
+    snd_dma.S_UnlockAudio();
+    assertEqual(el.plays.length, stopped, "no retry after Stop");
+
+    // a network error isn't remembered as a missing file
+    cd_audio.CDAudio_Play(10, true);
+    el.error = { code: 2 };
+    el.onerror();
+    el.error = null;
+    cd_audio.CDAudio_Stop();
+    cd_audio.CDAudio_Play(10, true);
+    assertEqual(
+      el.src,
+      "static/rogue/music/track10.ogg",
+      "retried after a network error",
+    );
+  } finally {
+    cd_audio.CDAudio_SetMusicExtensions(null);
+    cd_audio.CDAudio_Shutdown();
+    if (hadAudio) globalThis.Audio = oldAudio;
+    else delete globalThis.Audio;
+  }
 });

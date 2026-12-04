@@ -1,8 +1,7 @@
-// CL_PredictMove / CL_SetUpPlayerPrediction state handling (PRED-1, -4, -5)
-
+// cl_pred.ts: client prediction, ping and msec timing.
 import { assertNear } from "./assert.js";
 import { CONTENTS_EMPTY, CONTENTS_SOLID } from "../src/core/bspfile.ts";
-import { cl } from "../src/core/client/client.ts";
+import { ca_connected, cl, cls, SIGNONS } from "../src/core/client/client.ts";
 import { pmove } from "../src/core/client/pmove.ts";
 import {
   PF_FLY,
@@ -12,8 +11,13 @@ import {
   PS_NOLERP,
 } from "../src/games/quake/protocol.ts";
 import {
+  CL_AcknowledgeCommand,
+  CL_AcknowledgeTransportSequence,
+  CL_CalcPing,
+  CL_GetDisplayPing,
   CL_GetEntityFrame,
   CL_GetFrame,
+  CL_GetOutgoingSequence,
   CL_GetPredictedPlayer,
   CL_InitPrediction,
   CL_PredictMove,
@@ -25,7 +29,17 @@ import {
   cl_simorg,
   CL_StoreCommand,
 } from "../src/core/client/cl_pred.ts";
+import {
+  _Host_FilterTime,
+  _Host_NetFrame,
+  host_maxfps,
+  host_timescale,
+} from "../src/core/host.ts";
+import { host_timing } from "../src/core/host_state.ts";
+import { CL_SendCmd } from "../src/core/client/cl_main.ts";
+import { TC_BindClientHost } from "./client_host_bind.js";
 
+// CL_PredictMove / CL_SetUpPlayerPrediction state handling (PRED-1, -4, -5)
 // Floor with its top at z = 0 (hull 1: origin z >= 24)
 function floorHull(z) {
   return {
@@ -85,6 +99,7 @@ function withClient(fn) {
 }
 
 let initialised = false;
+
 function init() {
   if (initialised) {
     return;
@@ -352,5 +367,284 @@ Deno.test("the view player's PF_FLY / PF_NOCLIP select the predicted movetype", 
         `noclip player should move inside the floor, x ${noclip[0]}`,
       );
     }
+  });
+});
+
+// HUD ping measured on the client (CL_CalcPing / CL_GetDisplayPing), the
+// QW way: senttime of a command to the arrival of the transport ack for it.
+function idleCmdClPing() {
+  return {
+    msec: 0,
+    angles: new Float32Array(3),
+    forwardmove: 0,
+    sidemove: 0,
+    upmove: 0,
+    buttons: 0,
+  };
+}
+
+function assertEquals(actual, expected, message) {
+  if (actual !== expected) {
+    throw new Error(`${message}: expected ${expected}, got ${actual}`);
+  }
+}
+
+Deno.test("CL_CalcPing: averages senttime to transport ack, QW SV_CalcPing style", () => {
+  CL_ResetPrediction();
+  try {
+    const cmd = idleCmdClPing();
+    // realtime is the ack's arrival time
+    CL_StoreCommand(cmd, host_timing.realtime - 0.050, 10); // sequence 0
+    CL_StoreCommand(cmd, host_timing.realtime - 0.040, 11); // sequence 1
+    CL_StoreCommand(cmd, host_timing.realtime - 0.030, 12); // sequence 2
+    assertEquals(CL_CalcPing(), -1, "no ack yet");
+
+    // The ack names packet 11: command 1 is the newest it covers
+    CL_AcknowledgeTransportSequence(11);
+    assertEquals(
+      CL_GetFrame(0).receivedtime,
+      -1,
+      "command 0 was superseded, never stamped",
+    );
+    assertEquals(
+      CL_GetFrame(1).receivedtime,
+      host_timing.realtime,
+      "command 1 stamped",
+    );
+    assertEquals(CL_CalcPing(), 40, "one sample");
+
+    // A later datagram acking the same packet doesn't restamp it
+    CL_GetFrame(1).receivedtime = host_timing.realtime - 0.001;
+    CL_AcknowledgeTransportSequence(11);
+    assertEquals(
+      CL_GetFrame(1).receivedtime,
+      host_timing.realtime - 0.001,
+      "not restamped",
+    );
+    CL_GetFrame(1).receivedtime = host_timing.realtime;
+
+    CL_AcknowledgeTransportSequence(12);
+    assertEquals(CL_CalcPing(), 35, "average of 40 and 30 ms");
+  } finally {
+    CL_ResetPrediction();
+  }
+});
+
+Deno.test("CL_CalcPing: QW odd-latency samples are ignored", () => {
+  CL_ResetPrediction();
+  try {
+    const cmd = idleCmdClPing();
+    CL_StoreCommand(cmd, host_timing.realtime - 2, 0); // sequence 0 counts as acknowledged
+    CL_StoreCommand(cmd, host_timing.realtime - 1.5, 1);
+    CL_AcknowledgeTransportSequence(1);
+    assertEquals(CL_GetFrame(1).receivedtime, host_timing.realtime, "stamped");
+    assertEquals(CL_CalcPing(), -1, "over 1 s is dropped");
+
+    CL_StoreCommand(cmd, host_timing.realtime - 0.020, 2);
+    CL_AcknowledgeTransportSequence(2);
+    assertEquals(CL_CalcPing(), 20, "only the sane sample");
+  } finally {
+    CL_ResetPrediction();
+  }
+});
+
+// Without a transport ack, cl_parse.ts acks the command CL_FindAcknowledgedSequence
+// guesses from cls_latency, which would make a circular sample
+Deno.test("CL_CalcPing: the guessed-ack fallback gives no sample", () => {
+  CL_ResetPrediction();
+  try {
+    const cmd = idleCmdClPing();
+    CL_StoreCommand(cmd, host_timing.realtime - 0.2, -1);
+    CL_StoreCommand(cmd, host_timing.realtime - 0.1, -1);
+    CL_AcknowledgeCommand(1);
+    assertEquals(CL_GetFrame(1).sequence, 1, "command 1 stored");
+
+    assertEquals(CL_CalcPing(), -1, "CL_CalcPing");
+    assertEquals(CL_GetDisplayPing(100), -1, "CL_GetDisplayPing");
+  } finally {
+    CL_ResetPrediction();
+  }
+});
+
+Deno.test("CL_ResetPrediction clears the measurement and the HUD value", () => {
+  CL_ResetPrediction();
+  try {
+    // sequence 0 counts as acknowledged from the start
+    CL_StoreCommand(idleCmdClPing(), host_timing.realtime - 0.025, 0);
+    CL_StoreCommand(idleCmdClPing(), host_timing.realtime - 0.025, 1);
+    CL_AcknowledgeTransportSequence(1);
+    assertEquals(CL_GetDisplayPing(10), 25, "measured");
+
+    CL_ResetPrediction();
+    assertEquals(CL_CalcPing(), -1, "CL_CalcPing after reset");
+    assertEquals(
+      CL_GetDisplayPing(10.5),
+      -1,
+      "display after reset, inside the old 2 s window",
+    );
+  } finally {
+    CL_ResetPrediction();
+  }
+});
+
+// The reported case: a dedicated server at sys_ticrate 0.05 acks the newest
+// command that arrived before each tick; the client sends at 72 Hz and reads
+// replies once per 60 Hz frame, over a 30 ms link with +-4 ms of jitter.
+// The old NQ sample (sv.time minus the echoed svc_time) is 0 or 50 ms here,
+// so the readout jumped between ~0 and ~45.
+Deno.test("CL_GetDisplayPing: steady on a 30 ms link with a 20 Hz server", () => {
+  CL_ResetPrediction();
+  try {
+    const rtt = 0.030;
+    const sendInterval = 1 / 72;
+    const readInterval = 1 / 60;
+    const tick = 0.05;
+    const cmd = idleCmdClPing();
+
+    // +-4 ms of jitter each way, from a fixed-seed LCG
+    let seed = 12345;
+    const jitter = () => {
+      seed = (Math.imul(seed, 1103515245) + 12345) >>> 0;
+      return (seed / 0x100000000 - 0.5) * 0.008;
+    };
+
+    // Packets sent, one command each, as [ transport sequence, arrival at
+    // the server ]
+    const sent = [];
+    let nextSend = 0;
+    let nextTick = 0.0123; // server tick phase is arbitrary
+    const replies = []; // [ transport ack, arrival at the client ]
+    let ackedNetSeq = -1;
+    const shown = [];
+
+    for (let now = 0; now < 20; now += readInterval) {
+      // client reads replies that have arrived (once per frame)
+      while (replies.length > 0 && replies[0][1] <= now) {
+        CL_AcknowledgeTransportSequence(replies.shift()[0], now);
+      }
+
+      if (now > 4) {
+        shown.push(CL_GetDisplayPing(now));
+      }
+
+      // client sends its moves for this frame
+      while (nextSend <= now) {
+        const netseq = sent.length;
+        CL_StoreCommand(cmd, nextSend, netseq);
+        sent.push([netseq, nextSend + rtt / 2 + jitter()]);
+        nextSend += sendInterval;
+      }
+
+      // server ticks: ack the newest packet that has arrived
+      while (nextTick <= now) {
+        for (const [netseq, arrival] of sent) {
+          if (arrival <= nextTick && netseq > ackedNetSeq) {
+            ackedNetSeq = netseq;
+          }
+        }
+        replies.push([ackedNetSeq, nextTick + rtt / 2 + jitter()]);
+        replies.sort((a, b) => a[1] - b[1]);
+        nextTick += tick;
+      }
+    }
+
+    let min = Infinity;
+    let max = -Infinity;
+    let changes = 0;
+    for (let i = 0; i < shown.length; i++) {
+      min = Math.min(min, shown[i]);
+      max = Math.max(max, shown[i]);
+      if (i > 0 && shown[i] !== shown[i - 1]) {
+        changes++;
+      }
+    }
+
+    // 30 ms of network plus the wait for the tick (up to one 72 Hz send
+    // interval) and for the next 60 Hz frame: about 42 ms (40-44 here)
+    if (min < 36 || max > 46) {
+      throw new Error(`readout out of range: ${min}..${max}`);
+    }
+    if (max - min > 6) {
+      throw new Error(`readout not steady: ${min}..${max}`);
+    }
+    // 16 s shown, refreshed every 2 s
+    if (changes > 8) {
+      throw new Error(`readout changed ${changes} times`);
+    }
+  } finally {
+    CL_ResetPrediction();
+  }
+});
+
+// CL_SendMove stores the tick's full length for prediction, past QW's
+// 255 ms byte, so prediction runs the same time host_timescale gives the
+// server after a hitch.
+function setCvar(v, value) {
+  v.string = String(value);
+  v.value = value;
+}
+
+// Runs one network frame of dt real seconds and returns the stored msec
+function sendFrame(dt) {
+  _Host_FilterTime(dt);
+  cl.movemessages = 0; // CL_SendMove drops the first two: nothing is sent
+  const before = CL_GetOutgoingSequence();
+  _Host_NetFrame();
+  if (CL_GetOutgoingSequence() === before) {
+    throw new Error("no command stored");
+  }
+  return CL_GetFrame(CL_GetOutgoingSequence() - 1).cmd.msec;
+}
+
+function withConnected(fn) {
+  const old = {
+    state: cls.state,
+    signon: cls.signon,
+    moves: cl.movemessages,
+    cmd: cl.cmd,
+    maxfps: host_maxfps.string,
+    timescale: host_timescale.string,
+  };
+  // _Host_NetFrame sends the command through the ClientHost
+  const unbind = TC_BindClientHost({ sendCmd: CL_SendCmd });
+  try {
+    cls.state = ca_connected;
+    cls.signon = SIGNONS;
+    setCvar(host_maxfps, 0);
+    _Host_FilterTime(1);
+    fn();
+  } finally {
+    cls.state = old.state;
+    cls.signon = old.signon;
+    cl.movemessages = old.moves;
+    cl.cmd = old.cmd;
+    setCvar(host_maxfps, Number(old.maxfps));
+    setCvar(host_timescale, Number(old.timescale));
+    _Host_FilterTime(1);
+    unbind();
+  }
+}
+
+Deno.test("a timescaled hitch is predicted for its whole length, past 255 ms", () => {
+  withConnected(() => {
+    setCvar(host_timescale, 4);
+    const msec = sendFrame(0.25); // Ironwail adds at most 0.2 real seconds
+    if (host_timing.host_netframetime <= 0.5) {
+      throw new Error(
+        `tick ${host_timing.host_netframetime}: expected a long scaled tick`,
+      );
+    }
+    assertNear(
+      msec,
+      host_timing.host_netframetime * 1000,
+      1e-6,
+      "prediction runs the tick the server runs",
+    );
+  });
+});
+
+Deno.test("unscaled ticks still cap at 100 ms", () => {
+  withConnected(() => {
+    assertNear(sendFrame(0.25), 100, 1e-6, "msec");
   });
 });

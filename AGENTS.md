@@ -39,6 +39,8 @@ QuakeWorld-style client prediction.
 - `deno task dev-tour [maps]`: loads each map (or every one) of `--base` and
   `--game`, headless or `--browser`, and fails on errors
   (`tools/dev/README.md`).
+- `deno task dev-compare --ref <commit> <script>`: a capture script's shots on a
+  commit and the working tree, both renderers (`tools/dev/README.md`).
 - `deno task ref <name>`: where a function, cvar, command or builtin is defined
   in the pinned reference engines and in Icaro (`tools/dev/README.md`).
 - `deno task perf [--base <name>] [--game <dir>]`: browser frame times, on

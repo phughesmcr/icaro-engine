@@ -23,6 +23,10 @@
 // what they start needs no download: that state (localStorage) is only ever
 // written by a click here or in the Game data panel, so a bot loading the
 // page fresh still stops here. ?launcher=1 shows it anyway.
+// Every control is reached by Tab, the arrow keys, or a gamepad's D-pad and
+// left stick; A or Start presses it and B pauses a download. The pad is polled
+// only here, and the game's own input (in_web.ts) takes it over once the page
+// is gone.
 // docs/intro-design-2026-12.md has the design, docs/librequake-content.md the
 // rules.
 
@@ -116,6 +120,132 @@ export interface Intro_Env {
   saveData(): boolean;
   /** Fetches one of Icaro's own paks ahead of Play */
   prefetch(url: string): void;
+  /** The gamepads, as navigator.getGamepads() lists them */
+  gamepads(): ArrayLike<Intro_Pad | null>;
+  /** Calls fn on the next animation frame */
+  frame(fn: () => void): void;
+  /**
+   * Whether the browser would let this press open a file picker or a new tab
+   * (user activation, which a gamepad button doesn't give)
+   */
+  userActive(): boolean;
+}
+
+/** What the launcher reads of a Gamepad */
+export interface Intro_Pad {
+  readonly connected: boolean;
+  readonly buttons: ArrayLike<{ readonly pressed: boolean } | undefined>;
+  readonly axes: ArrayLike<number | undefined>;
+}
+
+// A button, link or field of the launcher
+type Intro_Control = HTMLElement & {
+  readonly disabled?: boolean;
+  readonly type?: string;
+};
+
+/** Intro_PadStep's actions, as bits */
+export const INTRO_PAD_PREV = 1;
+export const INTRO_PAD_NEXT = 2;
+export const INTRO_PAD_PRESS = 4;
+export const INTRO_PAD_BACK = 8;
+
+/** Intro_PadStep's memory, { down: null, armed: 0, polls: 0 } to begin */
+export interface Intro_PadState {
+  /** What was down at the last poll, null when no pad was listed */
+  down: number | null;
+  /** PRESS and BACK seen going down, which act when let go */
+  armed: number;
+  /** Polls so far */
+  polls: number;
+}
+
+// A browser may list a pad only some polls after the page opens. One that
+// turns up this soon (a second of frames at 60 Hz) may be held from before the
+// launcher.
+export const INTRO_PAD_SETTLE = 60;
+
+// Standard mapping, as in_web.ts reads it (the entry chunk carries no engine
+// code): 0 A, 1 B, 9 Start, 12-15 D-pad up, down, left, right; axes 0 and 1
+// the left stick. A stick counts past 0.6 and until it is back under 0.3.
+function Intro_PadDown(pad: Intro_Pad, was: number): number {
+  const down = (i: number) => pad.buttons[i]?.pressed === true;
+  const x = pad.axes[0] ?? 0;
+  const y = pad.axes[1] ?? 0;
+  const next = (was & INTRO_PAD_NEXT) !== 0 ? 0.3 : 0.6;
+  const prev = (was & INTRO_PAD_PREV) !== 0 ? 0.3 : 0.6;
+  let up = x < -prev || y < -prev;
+  let on = x > next || y > next;
+  // a diagonal asks for both: a held stick keeps its way, one from rest takes
+  // its larger axis
+  if (up && on) {
+    const held = was & (INTRO_PAD_PREV | INTRO_PAD_NEXT);
+    on = held === INTRO_PAD_NEXT ||
+      (held !== INTRO_PAD_PREV && (Math.abs(x) > Math.abs(y) ? x : y) > 0);
+    up = !on;
+  }
+  let bits = 0;
+  if (down(12) || down(14) || up) bits |= INTRO_PAD_PREV;
+  if (down(13) || down(15) || on) bits |= INTRO_PAD_NEXT;
+  if (down(0) || down(9)) bits |= INTRO_PAD_PRESS;
+  if (down(1)) bits |= INTRO_PAD_BACK;
+  return bits;
+}
+
+/** The first connected pad, as the game picks it, or null. */
+export function Intro_FirstPad(
+  pads: ArrayLike<Intro_Pad | null>,
+): Intro_Pad | null {
+  for (let i = 0; i < pads.length; i++) {
+    const pad = pads[i];
+    if (pad !== null && pad !== undefined && pad.connected) return pad;
+  }
+  return null;
+}
+
+/**
+ * One poll of the launcher's pad: the INTRO_PAD_* actions it asks for. A
+ * direction acts as it goes down. PRESS and BACK act as they are let go, so
+ * the game, which starts with no memory of the pad, never sees the button that
+ * started it still held; and only for a press seen going down here. What a
+ * pad already holds when it turns up within INTRO_PAD_SETTLE polls does
+ * nothing, since it may be held since before the launcher (the menu's
+ * Launcher row). Later, a pad turns up because a button was pressed.
+ */
+export function Intro_PadStep(
+  state: Intro_PadState,
+  pad: Intro_Pad | null,
+): number {
+  state.polls++;
+  const was = state.down;
+  const down = pad === null ? null : Intro_PadDown(pad, was ?? 0);
+  state.down = down;
+  // a pad that goes away lets nothing go
+  if (down === null || (was === null && state.polls <= INTRO_PAD_SETTLE)) {
+    state.armed = 0;
+    return 0;
+  }
+  const pressed = down & ~(was ?? 0);
+  const released = (was ?? 0) & ~down & state.armed;
+  state.armed = (state.armed | pressed) & down &
+    (INTRO_PAD_PRESS | INTRO_PAD_BACK);
+  return (pressed & (INTRO_PAD_PREV | INTRO_PAD_NEXT)) | released;
+}
+
+/**
+ * The control one step (1 or -1) from current in controls, or null past either
+ * end. From anywhere else, the first or the last.
+ */
+export function Intro_NextFocus<T>(
+  controls: readonly T[],
+  current: T | null,
+  step: 1 | -1,
+): T | null {
+  const at = current === null ? -1 : controls.indexOf(current);
+  if (at === -1) {
+    return controls[step === 1 ? 0 : controls.length - 1] ?? null;
+  }
+  return controls[at + step] ?? null;
 }
 
 /** Calls fn after the next paint: never in a tab that isn't shown. */
@@ -320,16 +450,19 @@ export function Intro_Describe(params: URLSearchParams): string {
 }
 
 // The backdrop is a placeholder gradient until the art
-// (intro-design-2026-12.md, step 9). No animation or transition.
+// (intro-design-2026-12.md, step 9). No animation or transition, and none for
+// anyone who asks for less motion.
 const INTRO_STYLE = `
 #intro { position: fixed; inset: 0; z-index: 200; overflow: auto;
   background: linear-gradient(#1d1410, #000 70%) #000; color: #ddd;
   font: 1rem/1.45 system-ui, sans-serif; display: flex;
+  color-scheme: dark; overflow-wrap: anywhere;
   padding: max(16px, env(safe-area-inset-top))
   max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom))
   max(16px, env(safe-area-inset-left));
   -webkit-user-select: text; user-select: text; }
-#intro .intro-box { margin: auto; width: 100%; max-width: 46em; }
+#intro .intro-box { margin: auto; width: 100%; max-width: 46em;
+  min-width: 0; }
 #intro h1 { font-size: 1.75rem; line-height: 1.2; color: #fc8; }
 #intro h2 { font-size: 1.1rem; color: #fc8; }
 #intro p { margin: 8px 0; }
@@ -338,15 +471,20 @@ const INTRO_STYLE = `
 #intro .intro-cards { display: grid; gap: 12px; margin: 12px 0;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 17em), 1fr)); }
 #intro section { border: 1px solid #543; border-radius: 8px; padding: 12px;
-  background: rgba(0, 0, 0, 0.5); }
+  background: rgba(0, 0, 0, 0.5); min-width: 0; }
+#intro ul { list-style: none; }
 #intro button { font: inherit; min-height: 44px; min-width: 44px;
   padding: 8px 16px; margin: 4px 8px 4px 0; color: #fff; background: #533;
   border: 1px solid #a76; border-radius: 6px; cursor: pointer; }
 #intro button.intro-main { background: #842; border-color: #fc8; }
 #intro button:disabled { opacity: 0.5; cursor: default; }
-#intro :focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+#intro :focus-visible, #intro.intro-nav :focus {
+  outline: 3px solid #fff; outline-offset: 2px; }
 #intro label { display: block; margin: 8px 0; }
 #intro input { font: inherit; min-height: 44px; max-width: 100%; }
+#intro input[type="file"] { width: 100%; }
+#intro input[type="file"]::file-selector-button { display: block;
+  font: inherit; min-height: 44px; margin: 0 0 4px; }
 #intro input[type="text"] { display: block; padding: 0 8px; color: #fff;
   background: #222; border: 1px solid #a76; border-radius: 6px; }
 #intro h3 { font-size: 1rem; margin: 12px 0 4px; }
@@ -354,6 +492,15 @@ const INTRO_STYLE = `
 #intro .intro-bar { height: 4px; background: #333; margin: 12px 0 4px; }
 #intro .intro-bar div { height: 100%; width: 0%; background: #fc8; }
 #intro .intro-status { min-height: 1.45em; white-space: pre-wrap; }
+#intro .intro-sr { position: absolute; width: 1px; height: 1px; margin: 0;
+  overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (forced-colors: active) {
+  #intro .intro-bar div { background: CanvasText; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #intro, #intro * { animation: none !important; transition: none !important;
+    scroll-behavior: auto !important; }
+}
 `;
 
 function Intro_MB(bytes: number): string {
@@ -386,6 +533,17 @@ function Intro_BrowserEnv(): Intro_Env {
     afterPaint: Intro_AfterPaint,
     saveData: Intro_SaveData,
     prefetch: Pak_Prefetch,
+    gamepads: () => {
+      try {
+        return globalThis.navigator?.getGamepads?.() ?? [];
+      } catch {
+        return []; // a permissions policy refuses
+      }
+    },
+    frame: (fn) => {
+      globalThis.requestAnimationFrame(() => fn());
+    },
+    userActive: () => globalThis.navigator?.userActivation?.isActive === true,
   };
 }
 
@@ -532,21 +690,24 @@ function Intro_Show(
     const gameViewport = viewport?.getAttribute("content") ?? null;
     viewport?.setAttribute("content", INTRO_VIEWPORT);
 
+    // no aria-modal: nothing behind can be focused, and it would hide
+    // index.html's note to agents while the launcher is the thing to press
     const page = Intro_El(doc, "div", null, doc.body);
     page.id = "intro";
     page.setAttribute("role", "dialog");
-    page.setAttribute("aria-label", "Icaro Engine");
+    page.setAttribute("aria-labelledby", "intro-title");
+    page.setAttribute("aria-describedby", "intro-about");
     const box = Intro_El(doc, "main", null, page);
     box.className = "intro-box";
 
-    Intro_El(doc, "h1", "Icaro Engine", box);
+    Intro_El(doc, "h1", "Icaro Engine", box).id = "intro-title";
     Intro_El(
       doc,
       "p",
       "A web game engine grown from Quake. Plays Quake, its mods and the " +
         "rerelease with your files.",
       box,
-    );
+    ).id = "intro-about";
 
     // a link to LibreQuake (a room, a map, ?base=librequake, or id's data
     // that isn't here)
@@ -563,14 +724,28 @@ function Intro_Show(
           Intro_Why(params, want),
         box,
       );
+      why.id = "intro-why";
+      page.setAttribute("aria-describedby", "intro-about intro-why");
     }
 
     const cards = Intro_El(doc, "div", null, box);
     cards.className = "intro-cards";
+    // each card is a region named by its heading
+    let headings = 0;
     const card = (title: string) => {
       const section = Intro_El(doc, "section", null, cards);
-      Intro_El(doc, "h2", title, section);
+      const heading = Intro_El(doc, "h2", title, section);
+      heading.id = "intro-card-" + ++headings;
+      section.setAttribute("aria-labelledby", heading.id);
       return section;
+    };
+    // a line a screen reader reads out when it changes
+    const statusLine = (parent: Node | null) => {
+      const p = Intro_El(doc, "p", null, parent);
+      p.className = "intro-status";
+      p.setAttribute("role", "status");
+      p.setAttribute("aria-live", "polite");
+      return p;
     };
     const small = (text: string, parent: Node) => {
       const p = Intro_El(doc, "p", text, parent);
@@ -585,6 +760,30 @@ function Intro_Show(
     let working = false;
     // once a launch has started, its own loaders fetch what is left
     let started = false;
+    // the launcher is on the page: the pad is polled until it isn't
+    let up = true;
+    // what a gamepad's A does where a click isn't enough
+    const padPress = new Map<Element, () => void>();
+    // what its B does
+    let padBack = () => {};
+    // A file picker and a new tab need the person's own press, which a
+    // gamepad button isn't: say so rather than do nothing
+    const needsPress = (
+      el: HTMLElement,
+      say: (text: string) => void,
+      what: string,
+    ) => {
+      padPress.set(el, () => {
+        if (env.userActive()) {
+          el.click();
+          return;
+        }
+        say(
+          "To " + what + ", press Enter on a keyboard, click or tap: the " +
+            "browser doesn't let a gamepad do it.",
+        );
+      });
+    };
     const finish = (base: string | null) => {
       started = true;
       env.set(INTRO_PLAYED_KEY, "1");
@@ -592,6 +791,7 @@ function Intro_Show(
       if (gameViewport !== null) {
         viewport?.setAttribute("content", gameViewport);
       }
+      up = false;
       page.remove();
       resolve(base);
     };
@@ -634,6 +834,8 @@ function Intro_Show(
         );
       }
       const play = button(section, "Play", () => finish(base));
+      // "Play" alone doesn't say what; the card's heading does
+      play.setAttribute("aria-describedby", "intro-card-" + headings);
       if (want.base === base) wanted = play;
     }
 
@@ -653,20 +855,40 @@ function Intro_Show(
       more.href = "https://github.com/lavenderdotpet/LibreQuake";
       more.rel = "noopener";
       more.target = "_blank";
+      more.setAttribute("aria-label", "About LibreQuake (opens in a new tab)");
+      // a line of its own, which a download's progress doesn't overwrite
+      const aside = statusLine(section);
+      aside.className = ""; // no height held while it is empty
 
       const actions = Intro_El(doc, "div", null, section);
       const bar = Intro_El(doc, "div", null, section);
       bar.className = "intro-bar";
       bar.hidden = true;
+      bar.setAttribute("role", "progressbar");
+      bar.setAttribute("aria-label", "LibreQuake download");
+      bar.setAttribute("aria-valuemin", "0");
+      bar.setAttribute("aria-valuemax", "100");
+      bar.setAttribute("tabindex", "-1");
       const fill = Intro_El(doc, "div", null, bar);
+      // the progress text changes up to ten times a second, so what is read
+      // out is a coarser line of its own, off screen
       const status = Intro_El(doc, "p", null, section);
       status.className = "intro-status";
-      status.setAttribute("aria-live", "polite");
+      const spoken = statusLine(section);
+      spoken.className = "intro-sr";
+      const tell = (text: string, aloud = text) => {
+        status.textContent = text;
+        if (spoken.textContent !== aloud) spoken.textContent = aloud;
+      };
+      needsPress(more, (text) => aside.textContent = text, "open that page");
       let controller: AbortController | null = null;
       const cancel = Intro_El(doc, "button", "Pause download", section);
       cancel.type = "button";
       cancel.hidden = true;
       cancel.addEventListener("click", () => controller?.abort());
+      padBack = () => {
+        if (cancel.hidden === false) cancel.click();
+      };
       small(
         "LibreQuake's art is under the BSD 3-clause licence and its QuakeC " +
           "under the GPL-2.",
@@ -683,14 +905,16 @@ function Intro_Show(
         cancel.hidden = false;
         cancel.focus?.(); // the pressed button can't keep it while disabled
         bar.hidden = false;
-        status.textContent = "Starting the download…";
+        tell("Starting the download…");
         let last = 0;
         try {
           await env.install(release, {
             store: store ?? undefined,
             signal: controller.signal,
             onProgress: (phase, done, total) => {
-              fill.style.width = (total > 0 ? done / total * 100 : 0) + "%";
+              const percent = total > 0 ? done / total * 100 : 0;
+              fill.style.width = percent + "%";
+              bar.setAttribute("aria-valuenow", String(Math.floor(percent)));
               // the text at most every 100 ms; the bar every time
               const now = Date.now();
               if (phase === "download" && now - last < 100 && done < total) {
@@ -698,14 +922,22 @@ function Intro_Show(
               }
               last = now;
               if (phase === "download") {
-                status.textContent = "Downloading LibreQuake: " +
-                  Intro_MB(done) + " of " + Intro_MB(total);
+                tell(
+                  "Downloading LibreQuake: " + Intro_MB(done) + " of " +
+                    Intro_MB(total),
+                  "Downloading LibreQuake: " + Math.floor(percent / 25) * 25 +
+                    "%",
+                );
               } else if (phase === "verify") {
+                // Pause goes away: don't let the focus go with it
+                if (doc.activeElement === cancel) bar.focus?.();
                 cancel.hidden = true;
-                status.textContent = "Checking the download…";
+                tell("Checking the download…");
               } else {
-                status.textContent = "Unpacking: " +
-                  Math.floor(done / total * 100) + "%";
+                tell(
+                  "Unpacking: " + Math.floor(percent) + "%",
+                  "Unpacking LibreQuake…",
+                );
               }
             },
           });
@@ -715,15 +947,21 @@ function Intro_Show(
           busy(false);
           pressed.focus?.();
           if (UD_ErrorField(e, "name") === "AbortError") {
-            status.textContent = "Paused. Press the download button again to " +
-              "carry on where it stopped.";
+            tell(
+              "Paused. Press the download button again to carry on where it " +
+                "stopped.",
+            );
           } else if (e instanceof LQ_Error) {
-            status.textContent = "Couldn't get LibreQuake: " + e.message +
-              ". Press the download button again to retry.";
+            tell(
+              "Couldn't get LibreQuake: " + e.message +
+                ". Press the download button again to retry.",
+            );
           } else {
-            status.textContent = "Couldn't get LibreQuake: " +
-              (UD_ErrorField(e, "message") ?? String(e)) +
-              ". Press the download button again to retry.";
+            tell(
+              "Couldn't get LibreQuake: " +
+                (UD_ErrorField(e, "message") ?? String(e)) +
+                ". Press the download button again to retry.",
+            );
           }
         }
       };
@@ -766,7 +1004,7 @@ function Intro_Show(
         "Add .pak files: your copy's pak0.pak and pak1.pak, a mission " +
           "pack's, the 2021 rerelease's or a mod's. They stay on this device.",
         section,
-      );
+      ).id = "intro-paks-help";
       const modLabel = Intro_El(
         doc,
         "label",
@@ -779,17 +1017,26 @@ function Intro_Show(
       mod.autocomplete = "off";
       mod.spellcheck = false;
       mod.setAttribute("autocapitalize", "none");
+      mod.setAttribute("aria-describedby", "intro-add-status");
       const fileLabel = Intro_El(doc, "label", "Pak files ", section);
       // no accept attribute: some phones grey out files whose type they
       // don't know
       const input = Intro_El(doc, "input", null, fileLabel);
       input.type = "file";
       input.multiple = true;
+      input.setAttribute("aria-describedby", "intro-paks-help");
       fields.push(mod, input);
       if (env.canDrop()) small("Or drop them anywhere on this page.", section);
-      const status = Intro_El(doc, "p", null, section);
-      status.className = "intro-status";
-      status.setAttribute("aria-live", "polite");
+      const status = statusLine(section);
+      status.id = "intro-add-status";
+      needsPress(
+        input,
+        (text) => status.textContent = text,
+        "choose files",
+      );
+      padPress.set(mod, () => {
+        status.textContent = "Type the folder name with a keyboard.";
+      });
 
       const add = async (chosen: File[]) => {
         if (working || chosen.length === 0) return;
@@ -801,7 +1048,9 @@ function Intro_Show(
           return;
         }
         const name = (mod.value ?? "").trim();
-        if (name !== "" && UD_ModName(name) === null) {
+        const bad = name !== "" && UD_ModName(name) === null;
+        mod.setAttribute("aria-invalid", String(bad));
+        if (bad) {
           status.textContent = UD_MOD_NAME_RULE;
           mod.focus?.();
           return;
@@ -824,6 +1073,7 @@ function Intro_Show(
           busy(false);
           status.textContent = "Couldn't add them: " +
             (UD_ErrorField(e, "message") ?? String(e));
+          input.focus?.(); // it lost the focus while disabled
         }
       };
       input.addEventListener("change", () => {
@@ -850,9 +1100,7 @@ function Intro_Show(
         small("For this link's mod, the folder name is " + mod + ".", section);
       }
       let play: HTMLButtonElement | null = null;
-      const missing = Intro_El(doc, "p", null, section);
-      missing.className = "intro-status";
-      missing.setAttribute("aria-live", "polite");
+      const missing = statusLine(section);
       adder(section, (keys) => {
         missing.textContent = "";
         const base = keys.has(UD_PakKey("id1/pak0"));
@@ -894,8 +1142,11 @@ function Intro_Show(
         env.set(INTRO_PLAYED_KEY, "1");
         env.navigate(option.query);
       };
-      Intro_El(doc, "h3", "Your games", section);
-      const list = Intro_El(doc, "div", null, section);
+      Intro_El(doc, "h3", "Your games", section).id = "intro-games";
+      const list = Intro_El(doc, "ul", null, section);
+      // list-style: none alone takes the list away from VoiceOver
+      list.setAttribute("role", "list");
+      list.setAttribute("aria-labelledby", "intro-games");
       let listed: HTMLButtonElement[] = [];
       // returns the buttons for games the list didn't have before
       let known = new Set<string>();
@@ -905,12 +1156,13 @@ function Intro_Show(
         list.replaceChildren();
         const fresh: HTMLButtonElement[] = [];
         const options = Intro_Library(keys);
+        const item = () => Intro_El(doc, "li", null, list);
         if (options.length === 0) {
-          small("Nothing of yours to play is stored here yet.", list);
+          small("Nothing of yours to play is stored here yet.", item());
         }
         for (const option of options) {
           const b = button(
-            list,
+            item(),
             "Play " + option.label,
             () => start(option),
           );
@@ -953,15 +1205,16 @@ function Intro_Show(
       input.spellcheck = false;
       input.setAttribute("autocapitalize", "characters");
       input.setAttribute("enterkeyhint", "go");
+      input.setAttribute("aria-describedby", "intro-room-status");
       fields.push(input);
-      const status = Intro_El(doc, "p", null, null);
-      status.className = "intro-status";
-      status.setAttribute("aria-live", "polite");
+      const status = statusLine(null);
+      status.id = "intro-room-status";
       // like a library game, the room is named in the address, which main.js
       // read before the launcher, so the page loads again
       const join = () => {
         if (working) return;
         const code = Intro_RoomCode(input.value);
+        input.setAttribute("aria-invalid", String(code === null));
         if (code === null) {
           status.textContent = INTRO_ROOM_CODE_RULE;
           input.focus?.();
@@ -977,6 +1230,10 @@ function Intro_Show(
         if (e.key !== "Enter" || e.isComposing) return;
         e.preventDefault();
         join();
+      });
+      padPress.set(input, () => {
+        if (input.value.trim() !== "") join();
+        else status.textContent = "Type the room code with a keyboard.";
       });
       button(section, "Join room", join);
       section.appendChild(status);
@@ -997,6 +1254,78 @@ function Intro_Show(
     small("Nothing large is downloaded until you press a button.", box);
 
     setMain(wanted ?? buttons[0]);
+
+    // What the keys and the pad move through, in the page's order
+    const controls = () =>
+      [...page.querySelectorAll<Intro_Control>("a, button, input")]
+        .filter((el) => el.disabled !== true && el.hidden !== true);
+    // a focus moved by a key or the pad shows its ring even after a click
+    const focusOn = (el: Intro_Control) => {
+      page.className = "intro-nav";
+      el.focus?.({ focusVisible: true } as FocusOptions);
+    };
+    page.addEventListener("pointerdown", () => page.className = "");
+    page.addEventListener("keydown", (e) => {
+      if (e.defaultPrevented || e.isComposing) return;
+      if (e.ctrlKey || e.metaKey) return;
+      const list = controls();
+      const at = e.target as Intro_Control;
+      if (e.key === "Tab") {
+        // the focus stays in the launcher: round from either end
+        const [from, to] = e.shiftKey ?
+          [list[0], list[list.length - 1]] :
+          [list[list.length - 1], list[0]];
+        // the progress bar takes the focus but isn't in the list
+        if (to === undefined || (at !== from && list.includes(at))) return;
+        e.preventDefault();
+        focusOn(to);
+        return;
+      }
+      const along = e.key === "ArrowLeft" || e.key === "ArrowRight";
+      const forward = e.key === "ArrowDown" || e.key === "ArrowRight";
+      const back = e.key === "ArrowUp" || e.key === "ArrowLeft";
+      if (e.altKey || e.shiftKey) return;
+      if (forward === false && back === false) return;
+      // in a text field, left and right move the caret
+      if (along && at.tagName === "INPUT" && at.type === "text") return;
+      const next = Intro_NextFocus(list, at, forward ? 1 : -1);
+      if (next === null) return; // past the end, the page scrolls
+      e.preventDefault();
+      focusOn(next);
+    });
+
+    const pad: Intro_PadState = { down: null, armed: 0, polls: 0 };
+    // Polled while the page is up, a navigation included: coming back with
+    // the Back button may show this same page again, with no new gate
+    const poll = () => {
+      if (up === false) return;
+      const actions = Intro_PadStep(pad, Intro_FirstPad(env.gamepads()));
+      if (actions !== 0) {
+        const list = controls();
+        const focused = doc.activeElement as Intro_Control | null;
+        const at = focused !== null && list.includes(focused) ? focused : null;
+        if (actions & (INTRO_PAD_PREV | INTRO_PAD_NEXT)) {
+          const step = actions & INTRO_PAD_NEXT ? 1 : -1;
+          const next = Intro_NextFocus(list, at, step);
+          // past the end there may be text left to read
+          if (next !== null) focusOn(next);
+          else page.scrollBy?.(0, step * page.clientHeight / 2);
+        }
+        if (actions & INTRO_PAD_PRESS) {
+          // with the focus nowhere, show where it goes before pressing it
+          if (at === null) {
+            if (main !== null) focusOn(main);
+          } else {
+            const own = padPress.get(at);
+            if (own !== undefined) own();
+            else at.click();
+          }
+        }
+        if (actions & INTRO_PAD_BACK) padBack();
+      }
+      if (up) env.frame(poll);
+    };
+    poll();
 
     // Icaro's own paks ahead of Play: the engine pak, which every game
     // mounts, and the base's when its Play is on the page. Never LibreQuake or

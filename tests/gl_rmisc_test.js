@@ -1,20 +1,24 @@
+// gl_rmisc.ts: R_Init's cvars, player skins and the far clip.
 import { assertEqual } from "./assert.js";
 import { cl_state } from "../src/core/client/cl_state.ts";
 import { r_state } from "../src/render/r_state.ts";
-// Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/render/gl_rsurf.ts");
 
+// Load the renderer's module cycle in its safe order.
+await import("../src/render/gl_rsurf.ts");
 const gl_rmain = await import("../src/render/gl_rmain.ts");
 const gl_rmisc = await import("../src/render/gl_rmisc.ts");
 const gl_rsurf = await import("../src/render/gl_rsurf.ts");
-const {
-  cl,
-  cl_static_entities,
-  cl_visedicts,
-} = await import("../src/core/client/client.ts");
+const { cl, cl_static_entities, cl_visedicts, cl_entities } = await import(
+  "../src/core/client/client.ts"
+);
 const { SPR_SINGLE } = await import("../src/core/gl_model.ts");
 const { TR_BindClient, cl_world } = await import("./render_bind.js");
 TR_BindClient();
+const { mod_alias, mod_sprite } = await import("../src/render/gl_rmain.ts");
+const glquake = await import("../src/render/glquake.ts");
+const { Cmd_ExecuteString, src_command } = await import("../src/core/cmd.ts");
+const { Cvar_FindVar, Cvar_Set } = await import("../src/core/cvar.ts");
+const { r_refdef } = await import("../src/core/render.ts");
 
 function captureRendererState() {
   const worldEntity = r_state.r_worldentity;
@@ -449,4 +453,107 @@ Deno.test("timerefresh reports and skips when no map is loaded", () => {
     "prints the reason",
   );
   assertEqual(lines.join("|").includes("fps"), false, "no timing printed");
+});
+
+Deno.test("player skin translation accepts numeric alias model types", () => {
+  const oldScores = cl.scores;
+  const oldModel = cl_entities[1].model;
+  const oldSkinNum = cl_entities[1].skinnum;
+  let aliasReads = 0;
+  let spriteReads = 0;
+  const aliasTexels = [];
+  const spriteTexels = [];
+  Object.defineProperty(aliasTexels, 0, {
+    get() {
+      aliasReads++;
+      return null;
+    },
+  });
+  Object.defineProperty(spriteTexels, 0, {
+    get() {
+      spriteReads++;
+      return null;
+    },
+  });
+
+  try {
+    cl.scores = [{ colors: 0 }];
+    cl_entities[1].skinnum = 0;
+    cl_entities[1].model = {
+      type: mod_alias,
+      cache: { data: { numskins: 1, texels: aliasTexels } },
+    };
+
+    gl_rmisc.R_TranslatePlayerSkin(0, cl.scores[0].colors);
+    assertEqual(aliasReads, 1, "alias skin texel access");
+
+    cl_entities[1].model = {
+      type: mod_sprite,
+      cache: { data: { numskins: 1, texels: spriteTexels } },
+    };
+
+    gl_rmisc.R_TranslatePlayerSkin(0, cl.scores[0].colors);
+    assertEqual(spriteReads, 0, "non-alias skin texel access");
+  } finally {
+    cl.scores = oldScores;
+    cl_entities[1].model = oldModel;
+    cl_entities[1].skinnum = oldSkinNum;
+  }
+});
+
+Deno.test("gl_doubleeyes keeps the original console spelling", () => {
+  gl_rmisc.R_Init();
+  const oldString = glquake.gl_doubleeyes.string;
+
+  try {
+    assertEqual(
+      Cvar_FindVar("gl_doubleeys"),
+      glquake.gl_doubleeyes,
+      "double-eyes cvar identity",
+    );
+    assertEqual(
+      Cvar_FindVar("gl_doubleeyes"),
+      null,
+      "noncanonical corrected spelling",
+    );
+
+    Cmd_ExecuteString("gl_doubleeys 0", src_command);
+    assertEqual(glquake.gl_doubleeyes.value, 0, "console-updated value");
+  } finally {
+    Cvar_Set("gl_doubleeys", oldString);
+  }
+});
+
+// QuakeSpasm and Ironwail gl_rmain.c. id's 4096 clips the sky of large maps.
+Deno.test("gl_farclip is registered, archived and defaults to 65536", () => {
+  gl_rmisc.R_Init();
+  assertEqual(Cvar_FindVar("gl_farclip"), gl_rmain.gl_farclip, "cvar identity");
+  assertEqual(gl_rmain.gl_farclip.archive, true, "archived");
+  // not .string: a saved value replaces it, and Deno keeps localStorage
+  // between runs (CI caches it)
+  assertEqual(gl_rmain.gl_farclip.default_string, "65536", "default");
+});
+
+Deno.test("R_SetupGL takes the far plane from gl_farclip", () => {
+  gl_rmisc.R_Init();
+  const oldString = gl_rmain.gl_farclip.string;
+  const defaultString = gl_rmain.gl_farclip.default_string;
+  r_refdef.vrect.x = 0;
+  r_refdef.vrect.y = 0;
+  r_refdef.vrect.width = 320;
+  r_refdef.vrect.height = 200;
+  r_refdef.fov_y = 70;
+
+  try {
+    Cvar_Set("gl_farclip", defaultString);
+    gl_rmain.R_SetupGL();
+    assertEqual(r_state.camera.near, 4, "near on creation");
+    assertEqual(r_state.camera.far, 65536, "far on creation");
+
+    Cvar_Set("gl_farclip", "4096");
+    gl_rmain.R_SetupGL();
+    assertEqual(r_state.camera.far, 4096, "far after gl_farclip 4096");
+  } finally {
+    Cvar_Set("gl_farclip", oldString);
+  }
 });

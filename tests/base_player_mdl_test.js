@@ -3,8 +3,9 @@
 // Quake's are, the skin has the player's colour ranges, and the engine's
 // alias model loader reads it (mesh and skin) as the client does.
 
-// Bootstrap the renderer's existing circular module graph in its safe order.
 import { assert, assertEqual } from "./assert.js";
+
+// Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../src/render/gl_rsurf.ts");
 
 const gl_model = await import("../src/core/gl_model.ts");

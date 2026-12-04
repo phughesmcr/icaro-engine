@@ -758,7 +758,7 @@ in the most played content comes first.
 
 | id   | step (goal)                                                                                                                            | files                                                                                                                                                                                                       | reference                                                                                        | done when                                                                                                                                                                                       | size        |
 | ---- | -------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
-| 7.1  | **Un-mirror the 3D view rectangle** (F1)                                                                                               | `gl_rmain.ts`, `tests/vid_render_scale_test.js`; check `gl_postprocess.ts`, `gl_screenwarp.ts`, `gl_gamma.ts` use the same origin                                                                           | id `gl_rmain.c` `R_SetupGL`                                                                      | A test of the origin fails without the fix; browser, both backends: `scr_sbaralpha 1`, `viewsize` 60, 100 and 110, underwater, `gamma`, `r_softemu`                                             | S           |
+| 7.1  | **Un-mirror the 3D view rectangle** (F1)                                                                                               | `gl_rmain.ts`, `tests/vid_test.js`; check `gl_postprocess.ts`, `gl_screenwarp.ts`, `gl_gamma.ts` use the same origin                                                                                        | id `gl_rmain.c` `R_SetupGL`                                                                      | A test of the origin fails without the fix; browser, both backends: `scr_sbaralpha 1`, `viewsize` 60, 100 and 110, underwater, `gamma`, `r_softemu`                                             | S           |
 | 7.2  | **Send think intervals** (F3): a `PROTOCOL_ICARO` extension, client and server together                                                | `sv_phys.ts` (adds `oldframe`, `oldthinktime`), `sv_main.ts`, `progs.ts`, `protocol_defs.ts`, `cl_parse.ts`, `cl_main.ts`, `gl_mesh.ts` (its note), `tests/sv_packetentities_test.js`, `tests/lerp_test.js` | QS `sv_phys.c` `SV_Physics`, `sv_main.c` `SV_WriteEntitiesToClient`                              | Tests: a 0.2 s think reaches the client, 0.1 sends nothing, a client without the capability gets nothing new; any bench checksum change explained; browser: animations on an id1 and an mg1 map | M           |
 | 7.3  | **Interpolate lightstyles**: `r_lerplightstyles`, `r_flatlightstyles` (F4)                                                             | `gl_rlight.ts`, `gl_rmisc.ts`, `tests/gl_rlight_test.js`                                                                                                                                                    | Ironwail `gl_rlight.c` `R_AnimateLight`                                                          | Tests for modes 0, 1, 2 and flat; browser: flickering lights; `deno task perf` before and after (styled surfaces update more often)                                                             | S-M         |
 | 7.4  | **Underwater sound filter**: `snd_waterfx` (F5)                                                                                        | `snd_dma.ts`, new `tests/snd_waterfx_test.js`                                                                                                                                                               | Ironwail `snd_dma.c` `S_UnderwaterIntensityForContents`, `snd_mix.c` `S_SetUnderwaterIntensity`  | Test of the intensity per contents; browser, by ear (say if not heard)                                                                                                                          | S           |
@@ -996,8 +996,8 @@ high-end profile; at the worst viewpoint found, about 0.8 ms of 14 on the
 low-end profile on WebGPU, and inconclusive on WebGL2. No change made.
 `msurface_t.cached_light` is removed. Intro design step 7 (**Done (#534)**), the
 #491 leftovers (**Done (#533)**) and stored and offline music in every format
-(**Done (#537)**) are merged too. Phase 8 steps 8.1 (#516) and 8.6 (#514) are
-done.
+(**Done (#537)**) are merged too, and so is intro step 8 (**Done (#546)**).
+Phase 8 steps 8.1 to 8.11 are done; 8.12 to 8.14 wait for approval.
 
 Waiting:
 
@@ -1038,15 +1038,15 @@ the Game data panel keeps only loose `.ogg` and `.mp3` tracks, not music in paks
 
 ### Phase 8, decided 2026-12-03: agent and MCP interfaces for engine development
 
-The maintainer approved steps 8.1 to 8.7 on 2026-12-03. 8.8 to 8.11 are
-proposed, to be decided after a few steps have used the tools; 8.12 to 8.14 are
-proposed homes for the unbuilt items of `agent-interface.md`. These are tools
-that let agents inspect, drive and verify Icaro: a scripted session on the
-headless engine or a browser, deterministic capture and compare, introspection,
-and tours on any content. The evidence, API shape, security rules and decisions
-are in `agent-tools-design-2026-12.md`. Multiplayer is Phase 9 (proposed below),
-which starts with a multi-client harness (one server, several headless clients,
-injected latency and loss) and takes MCP over HTTP for the play server.
+The maintainer approved steps 8.1 to 8.7 on 2026-12-03 and 8.8 to 8.11 on
+2026-12-04; 8.12 to 8.14 are proposed homes for the unbuilt items of
+`agent-interface.md`. These are tools that let agents inspect, drive and verify
+Icaro: a scripted session on the headless engine or a browser, deterministic
+capture and compare, introspection, and tours on any content. The evidence, API
+shape, security rules and decisions are in `agent-tools-design-2026-12.md`.
+Multiplayer is Phase 9 (proposed below), which starts with a multi-client
+harness (one server, several headless clients, injected latency and loss) and
+takes MCP over HTTP for the play server.
 
 Each step is one session and one PR, at most about 20 files. Each keeps
 `deno task ci`, `deno task layers` and `deno task smoke` green and leaves the
@@ -1115,6 +1115,28 @@ left it.
 **Done (#536):** 8.5. `deno task dev-tour` (`tools/dev/tour.ts`) loads each map
 of any base or game, headless or in a browser, and fails on errors;
 `deno task perf` takes `--base` and `--game`.
+
+**Done (#541):** 8.4. `deno task dev-compare` captures a script's shots on a
+commit twice (the floor) and on the working tree, on both renderers, and reports
+the figures and a diff picture per view (`tools/dev/{compare.ts,diff.js}`).
+
+**Done (#539):** 8.8. `cvars.get` and `cvars.find` report `source`, who set each
+cvar last.
+
+**Done (#543):** 8.9. `deno task bench-ab <bench> --ref <commit>`
+(`tools/dev/bench_ab.ts`) runs a `tools/bench/` benchmark alternately on the
+commit's export and the working tree, reports each timing's median and spread,
+and fails on a checksum mismatch. `load_bench.js` has no `-json` output, so it
+isn't one of them.
+
+**Done (#540):** 8.10. `deno task ref <name>` (`tools/dev/ref.ts`) shows where
+the pinned references and Icaro define a function, cvar, command or builtin. It
+reads the pinned commits from the `quake-c-reference` skill's clones rather than
+from bare clones of its own.
+
+**Done (#542):** 8.11. `deno task dev-mcp` (`server/dev_mcp.ts`, in `.mcp.json`
+as `icaro-dev`) serves the dev-run sessions and dev modules over stdio MCP, with
+no `eval`, `ref` or `checkout`; `agent_mcp.ts` is unchanged.
 
 ### Phase 9, proposed 2026-12-04: multiplayer
 

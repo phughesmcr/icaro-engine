@@ -1,13 +1,32 @@
+// Console input, scrolling and the console scale.
 import { assertEqual } from "./assert.js";
 import { key_state } from "../src/core/key_state.ts";
-import { con_state } from "../src/core/con_state.ts"; // Tests for the QuakeSpasm/Ironwail console input: line editing, history,
-// clipboard paste and tab completion (keys.ts, console.ts).
+import { con_state } from "../src/core/con_state.ts";
 
+// Load the renderer's module cycle in its safe order.
+await import("../src/render/gl_rsurf.ts");
 const cmd = await import("../src/core/cmd.ts");
 const cvar = await import("../src/core/cvar.ts");
 const keys = await import("../src/core/keys.ts");
 const con = await import("../src/core/console.ts");
 const { COM_AddPack } = await import("../src/core/pak.ts");
+globalThis.window = { devicePixelRatio: 1 };
+const scr = await import("../src/core/client/gl_screen.ts");
+const draw = await import("../src/core/gl_draw.ts");
+cmd.Cbuf_Init();
+cmd.Cmd_Init();
+keys.Key_Init();
+con.Con_Init();
+keys.Key_SetExternals({
+  scr_conscale: scr.scr_conscale,
+  Draw_GetVirtualWidth: draw.Draw_GetVirtualWidth,
+  Draw_GetVirtualHeight: draw.Draw_GetVirtualHeight,
+  Draw_SetCanvasScale: draw.Draw_SetCanvasScale,
+});
+con.Con_SetExternals({
+  Draw_GetVirtualWidth: draw.Draw_GetVirtualWidth,
+  Draw_GetVirtualHeight: draw.Draw_GetVirtualHeight,
+});
 
 const {
   K_ENTER,
@@ -26,15 +45,24 @@ const {
 } = keys;
 
 cmd.Cbuf_Init();
+
 cmd.Cmd_Init();
+
 keys.Key_SetHistoryStorage(null);
+
 keys.Key_Init();
-keys.Key_SetExternals({ cls: { state: 2, demoplayback: false, signon: 0 } }); // no SCR_UpdateScreen on Enter
-globalThis.window = { devicePixelRatio: 1 }; // gl_draw.ts sizes the console from it
+
+keys.Key_SetExternals({ cls: { state: 2, demoplayback: false, signon: 0 } });
+
+// no SCR_UpdateScreen on Enter
+globalThis.window = { devicePixelRatio: 1 };
+
+// gl_draw.ts sizes the console from it
 con.Con_Init();
 
 // Console output, read back by drawing the console
 const drawn = new Map();
+
 con.Con_SetExternals({
   Draw_Character: (x, y, c) => {
     const row = drawn.get(y) ?? [];
@@ -509,6 +537,7 @@ Deno.test("console: the browser paste event pastes, and Ctrl+V then skips readTe
 // Tab completion
 
 let completionSetup = false;
+
 function setupCompletion() {
   if (completionSetup) return;
   completionSetup = true;
@@ -658,4 +687,59 @@ Deno.test("console: drawing the input line leaves the line intact", () => {
     }
   }
   assertEqual(lineWithCursor(), "abcd|ef", "cursor kept");
+});
+
+// gl_draw's default video is 640x480: the automatic UI scale is 2 (a
+// 240-line screen, 30 text rows); scr_conscale 1 gives 480 lines, 60 rows.
+function withConsole(conscale, fn) {
+  const oldScale = scr.scr_conscale.value;
+  const oldDest = key_state.key_dest;
+  try {
+    scr.scr_conscale.value = conscale;
+    key_state.key_dest = keys.key_console;
+    con_state.con_backscroll = 0;
+    fn();
+  } finally {
+    scr.scr_conscale.value = oldScale;
+    key_state.key_dest = oldDest;
+    con_state.con_backscroll = 0;
+    keys.Key_Event(keys.K_CTRL, false);
+  }
+}
+
+function ctrlHome() {
+  keys.Key_Event(keys.K_CTRL, true);
+  keys.Key_Event(keys.K_HOME, true);
+  keys.Key_Event(keys.K_HOME, false);
+  keys.Key_Event(keys.K_CTRL, false);
+}
+
+Deno.test("Ctrl+Home stops at the top on the automatic scale", () => {
+  withConsole(0, () => {
+    ctrlHome();
+    assertEqual(
+      con_state.con_backscroll,
+      con_state.con_totallines - 30 - 1,
+      "top",
+    );
+  });
+});
+
+Deno.test("Ctrl+Home and PgUp stop at the top on the console canvas", () => {
+  withConsole(1, () => {
+    ctrlHome();
+    assertEqual(
+      con_state.con_backscroll,
+      con_state.con_totallines - 60 - 1,
+      "Ctrl+Home: 60 rows fit",
+    );
+
+    keys.Key_Event(keys.K_PGUP, true);
+    keys.Key_Event(keys.K_PGUP, false);
+    assertEqual(
+      con_state.con_backscroll,
+      con_state.con_totallines - 60 - 1,
+      "PgUp clamps to the same top",
+    );
+  });
 });

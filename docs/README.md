@@ -65,7 +65,7 @@ numbers quoted with them weren't rechecked, except where a doc says so.
 - `intro-design-2026-12.md`: the intro page and first run as measured before
   step 1, a recommended HTML launcher that starts in Icaro's base, the engine
   pak below `id1`, the options, ordered steps and the maintainer's answers
-  (2026-12-03) to its questions. Steps 1 to 7 and 10 are built; the others are
+  (2026-12-03) to its questions. Steps 1 to 8 and 10 are built; the others are
   design.
 - `style-cleanup-plan.md`: the decision to adopt `deno fmt` (two-space indent,
   80 columns) and collapse the C-style comment banners, and the status of each

@@ -1,16 +1,29 @@
-import { assertNear } from "./assert.js";
+import { assert, assertNear } from "./assert.js";
 import {
   CONTENTS_EMPTY,
   CONTENTS_SOLID,
   CONTENTS_WATER,
 } from "../src/core/bspfile.ts";
 import {
+  SV_ClearWorld,
   SV_HullForBox,
   SV_HullPointContents,
   SV_InitBoxHull,
+  SV_LinkEdict,
   SV_RecursiveHullCheck,
   trace_t,
 } from "../src/core/server/world.ts";
+import { OP_CALL0, OP_DONE } from "../src/core/pr_comp.ts";
+import { ED_Free, PR_AllocEdicts } from "../src/core/pr_edict.ts";
+import { PR_SetStatements } from "../src/core/progs.ts";
+import {
+  SOLID_SLIDEBOX,
+  SOLID_TRIGGER,
+  sv,
+  svs,
+} from "../src/core/server/server.ts";
+import { server_context } from "../src/core/server_context.ts";
+import { qcvm } from "../src/core/progs_state.ts";
 
 Deno.test("SV_RecursiveHullCheck supports hulls deeper than the scratch pool", () => {
   const nodeCount = 64;
@@ -347,4 +360,242 @@ Deno.test("SV_HullForBox traces match the object-tree walk for each box", () => 
     const hull = SV_HullForBox(mins, maxs);
     compareTraces(hull, rand, 100, 160, `box ${b}`);
   }
+});
+
+// Save and restore every sv field a test may change (Host_ShutdownServer
+// replaces them all).
+function withSavedServer(fn) {
+  const saved = Object.assign({}, sv);
+  const oldProgsSV = server_context.sv;
+  const oldClients = svs.clients;
+  const oldMaxclients = svs.maxclients;
+
+  try {
+    return fn();
+  } finally {
+    Object.assign(sv, saved);
+    server_context.sv = oldProgsSV;
+    svs.clients = oldClients;
+    svs.maxclients = oldMaxclients;
+  }
+}
+
+// A world with no brushes, big enough to split into area nodes
+function setupWorld(numEdicts) {
+  const emptyHull = {
+    firstclipnode: CONTENTS_EMPTY,
+    lastclipnode: CONTENTS_EMPTY,
+    clipnodes: [],
+    planes: [],
+    clip_mins: new Float32Array(3),
+  };
+  const worldmodel = {
+    type: 0,
+    hulls: [emptyHull, emptyHull, emptyHull],
+    mins: new Float32Array([-4096, -4096, -4096]),
+    maxs: new Float32Array([4096, 4096, 4096]),
+  };
+
+  sv.edicts = PR_AllocEdicts(numEdicts, 105);
+  sv.num_edicts = numEdicts;
+  sv.max_edicts = numEdicts;
+  sv.models = new Array(256).fill(null);
+  sv.models[1] = worldmodel;
+  sv.worldmodel = worldmodel;
+  sv.time = 1;
+  server_context.sv = sv;
+  SV_ClearWorld();
+  return sv.edicts;
+}
+
+function setBox(ent, origin, size) {
+  for (let i = 0; i < 3; i++) {
+    ent.v.origin[i] = origin[i];
+    ent.v.mins[i] = -size;
+    ent.v.maxs[i] = size;
+  }
+}
+
+// QuakeC functions 1..n that each call JS callback i, through a builtin:
+// function i is "builtin_i(); done", function n + i is builtin #i.
+function withTouchFunctions(callbacks, fn) {
+  const oldProgs = qcvm.progs;
+  const oldFunctions = qcvm.pr_functions;
+  const oldStatements = qcvm.pr_statements;
+  const oldGlobalStruct = qcvm.pr_global_struct;
+  const oldGlobalsFloat = qcvm.pr_globals_float;
+  const oldGlobalsInt = qcvm.pr_globals_int;
+  const oldBuiltins = qcvm.pr_builtins;
+  const oldNumBuiltins = qcvm.pr_numbuiltins;
+
+  const n = callbacks.length;
+  const buffer = new ArrayBuffer(128 * 4);
+  const globalsInt = new Int32Array(buffer);
+  const functions = [{
+    first_statement: 0,
+    parm_start: 0,
+    locals: 0,
+    numparms: 0,
+    parm_size: [],
+  }];
+  const statements = [{ op: OP_DONE, a: 0, b: 0, c: 0 }];
+  const builtins = [null];
+
+  for (let i = 1; i <= n; i++) {
+    const global = 64 + i;
+    globalsInt[global] = n + i;
+    functions[i] = {
+      first_statement: statements.length,
+      parm_start: 0,
+      locals: 0,
+      numparms: 0,
+      parm_size: [],
+    };
+    statements.push({ op: OP_CALL0, a: global, b: 0, c: 0 });
+    statements.push({ op: OP_DONE, a: 0, b: 0, c: 0 });
+    builtins[i] = callbacks[i - 1];
+  }
+
+  for (let i = 1; i <= n; i++) {
+    functions[n + i] = {
+      first_statement: -i,
+      parm_start: 0,
+      locals: 0,
+      numparms: 0,
+      parm_size: [],
+    };
+  }
+
+  try {
+    qcvm.progs = { numfunctions: functions.length };
+    qcvm.pr_functions = functions;
+    PR_SetStatements(statements);
+    qcvm.pr_global_struct = { self: 0, other: 0, time: 0 };
+    qcvm.pr_globals_float = new Float32Array(buffer);
+    qcvm.pr_globals_int = globalsInt;
+    qcvm.pr_builtins = builtins;
+    qcvm.pr_numbuiltins = builtins.length;
+    fn();
+  } finally {
+    qcvm.progs = oldProgs;
+    qcvm.pr_functions = oldFunctions;
+    PR_SetStatements(oldStatements);
+    qcvm.pr_global_struct = oldGlobalStruct;
+    qcvm.pr_globals_float = oldGlobalsFloat;
+    qcvm.pr_globals_int = oldGlobalsInt;
+    qcvm.pr_builtins = oldBuiltins;
+    qcvm.pr_numbuiltins = oldNumBuiltins;
+  }
+}
+
+function makeTrigger(ent, origin, size, touchFunction) {
+  setBox(ent, origin, size);
+  ent.v.solid = SOLID_TRIGGER;
+  ent.v.touch = touchFunction;
+  SV_LinkEdict(ent, false);
+}
+
+Deno.test("SV_TouchLinks skips a trigger that an earlier touch removed", () => {
+  withSavedServer(() => {
+    const edicts = setupWorld(8);
+    const player = edicts[1];
+    const a = edicts[2];
+    const b = edicts[3];
+    const touched = [];
+
+    withTouchFunctions([
+      () => {
+        touched.push("a");
+        ED_Free(b);
+      },
+      () => touched.push("b"),
+    ], () => {
+      makeTrigger(a, [0, 0, 0], 32, 1);
+      makeTrigger(b, [0, 0, 0], 32, 2);
+      setBox(player, [0, 0, 0], 16);
+      player.v.solid = SOLID_SLIDEBOX;
+      SV_LinkEdict(player, true);
+    });
+
+    // the trigger list holds b before a (InsertLinkBefore appends), so
+    // check whichever ran first removed the other
+    assert(touched.length === 1, `touched ${touched.join()}`);
+  });
+});
+
+Deno.test("SV_TouchLinks survives a touch that moves the next trigger to another area node", () => {
+  withSavedServer(() => {
+    const edicts = setupWorld(8);
+    const player = edicts[1];
+    const a = edicts[2];
+    const b = edicts[3];
+    const touched = [];
+
+    // whichever trigger runs first moves the other far away, into a
+    // child area node's list. C's walk would follow it into that list
+    // and never get back to this node's head.
+    const moveAway = (ent) => {
+      setBox(ent, [3000, 3000, 3000], 32);
+      SV_LinkEdict(ent, false);
+    };
+
+    withTouchFunctions([
+      () => {
+        touched.push("a");
+        moveAway(b);
+      },
+      () => {
+        touched.push("b");
+        moveAway(a);
+      },
+    ], () => {
+      makeTrigger(a, [0, 0, 0], 32, 1);
+      makeTrigger(b, [0, 0, 0], 32, 2);
+      setBox(player, [0, 0, 0], 16);
+      player.v.solid = SOLID_SLIDEBOX;
+      SV_LinkEdict(player, true);
+    });
+
+    assert(touched.length === 1, `touched ${touched.join()}`);
+  });
+});
+
+Deno.test("SV_TouchLinks keeps its list across a nested SV_TouchLinks", () => {
+  withSavedServer(() => {
+    const edicts = setupWorld(8);
+    const player = edicts[1];
+    const a = edicts[2];
+    const b = edicts[3];
+    const far = edicts[4];
+    const monster = edicts[5];
+    const touched = [];
+
+    withTouchFunctions([
+      // a's or b's touch relinks a monster onto the far trigger, which
+      // runs a nested SV_TouchLinks with its own list
+      () => {
+        touched.push("near:" + qcvm.pr_global_struct.self);
+        if (touched.length === 1) {
+          SV_LinkEdict(monster, true);
+        }
+      },
+      () => touched.push("far"),
+    ], () => {
+      makeTrigger(a, [0, 0, 0], 32, 1);
+      makeTrigger(b, [0, 0, 0], 32, 1);
+      makeTrigger(far, [3000, 3000, 3000], 32, 2);
+      setBox(monster, [3000, 3000, 3000], 16);
+      monster.v.solid = SOLID_SLIDEBOX;
+      setBox(player, [0, 0, 0], 16);
+      player.v.solid = SOLID_SLIDEBOX;
+      SV_LinkEdict(player, true);
+    });
+
+    assert(touched.length === 3, `touched ${touched.join()}`);
+    assert(touched[1] === "far", `nested touch missing: ${touched.join()}`);
+    assert(
+      touched[0] !== touched[2],
+      `both near triggers should run once: ${touched.join()}`,
+    );
+  });
 });

@@ -4,8 +4,9 @@
 // Every map, model and image here is synthetic: commercial data must never
 // be committed.
 
-// Bootstrap the renderer's existing circular module graph in its safe order.
 import { assertEqual } from "./assert.js";
+
+// Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../src/render/gl_rsurf.ts");
 
 const gl_model = await import("../src/core/gl_model.ts");
@@ -292,7 +293,7 @@ Deno.test("an image arriving after its model was freed is dropped", async () => 
 });
 
 // A one-frame, one-triangle MDL with a single 8x8 skin (as in
-// alias_fullbright_test.js)
+// alias_skin_test.js)
 function buildMdl(skin) {
   const numverts = 3;
   const size = 84 + 4 + 64 + numverts * 12 + 16 + 4 + 24 + numverts * 4;

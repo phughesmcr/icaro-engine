@@ -137,7 +137,7 @@ Deno.test("COM_GameDirIsValid: one safe path component, not id1 or a base", () =
   }
 });
 
-// A pack with one file (see pak_sequence_test.js)
+// A pack with one file (see pak_test.js)
 function makePak(name, text) {
   const body = new TextEncoder().encode(text);
   const dirofs = 12 + body.length;

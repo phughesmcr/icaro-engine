@@ -1,8 +1,9 @@
 // pointfile (r_part.c R_ReadPointFile_f) and focus-loss sound blocking
 // (snd_win.c S_BlockSound / S_UnblockSound, gl_vidnt.c AppActivate).
 
-// Bootstrap the renderer's circular module graph in its safe order.
 import { assertEqual } from "./assert.js";
+
+// Bootstrap the renderer's circular module graph in its safe order.
 await import("../src/render/gl_rsurf.ts");
 
 const r_part = await import("../src/render/r_part.ts");
