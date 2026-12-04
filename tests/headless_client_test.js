@@ -1,4 +1,4 @@
-// server/headless_host.js: the whole engine (Host_Init, a local server and a
+// server/headless_host.ts: the whole engine (Host_Init, a local server and a
 // client over the loopback driver) runs under Deno on Icaro's base pak, with
 // no browser and no WebGL, and the client's state advances frame by frame.
 
@@ -8,7 +8,7 @@ import {
   HEADLESS_FRAMETIME,
   headless_init,
   headless_map,
-} from "../server/headless_host.js";
+} from "../server/headless_host.ts";
 import {
   ca_connected,
   cl,
@@ -20,7 +20,7 @@ import { sv, svs } from "../src/core/server/server.ts";
 import { Cbuf_AddText, Cmd_Exists } from "../src/core/cmd.ts";
 import { key_game } from "../src/core/keys.ts";
 import { IT_QUAD, STAT_HEALTH } from "../src/games/quake/quakedef.ts";
-import { GD_BASE_MAPS } from "../server/game_data.js";
+import { GD_BASE_MAPS } from "../server/game_data.ts";
 import { TD_WithBasePak } from "./test_data.js";
 import { key_state } from "../src/core/key_state.ts";
 import { Cvar_FindVar } from "../src/core/cvar.ts";

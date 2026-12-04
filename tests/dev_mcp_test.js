@@ -4,7 +4,7 @@
 
 import { PassThrough } from "node:stream";
 import { dev_mcp_close_all, dev_mcp_serve } from "../server/dev_mcp.ts";
-import { GD_BASE_MAPS } from "../server/game_data.js";
+import { GD_BASE_MAPS } from "../server/game_data.ts";
 import { mcp_session } from "./agent_mcp_client.js";
 import { assert, assertJson } from "./assert.js";
 

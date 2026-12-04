@@ -8,8 +8,8 @@ import {
   headless_frame,
   headless_init,
   headless_map,
-} from "../server/headless_host.js";
-import { GD_MAPS } from "../server/game_data.js";
+} from "../server/headless_host.ts";
+import { GD_MAPS } from "../server/game_data.ts";
 import {
   Cbuf_AddServerText,
   Cbuf_AddText,

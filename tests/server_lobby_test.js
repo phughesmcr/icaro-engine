@@ -1,4 +1,4 @@
-// Tests for the Deno lobby/room server (server/lobby_server.js,
+// Tests for the Deno lobby/room server (server/lobby_server.ts,
 // server/room_process_manager.ts, server/sys_server.ts) and the quiet-log
 // filter in src/sys.js.
 
@@ -17,10 +17,10 @@ import {
   routeLobbyRequest,
   rtcLobby,
   serveLobbySocket,
-} from "../server/lobby_server.js";
-import { RTC_LOBBY_LIMITS } from "../server/lobby_rtc.js";
+} from "../server/lobby_server.ts";
+import { RTC_LOBBY_LIMITS } from "../server/lobby_rtc.ts";
 import { WS_ClientAddress } from "../server/client_address.ts";
-import { GD_PAK } from "../server/game_data.js";
+import { GD_PAK } from "../server/game_data.ts";
 import {
   CLOSED as WS_CLOSED,
   createFakeWebSocketPair,

@@ -270,7 +270,7 @@ function M_ValidRooms(reply: unknown): MenuRoom[] {
     if (room === null || typeof room !== "object") continue;
     if (typeof room.id !== "string" || typeof room.map !== "string") continue;
     if (room.transport === "rtc") {
-      // A room hosted in a browser (server/lobby_rtc.js) counts
+      // A room hosted in a browser (server/lobby_rtc.ts) counts
       // "players" and names its "hostName"
       if (
         Number.isFinite(room.players) === false ||
@@ -1625,7 +1625,7 @@ function M_LanConfig_JoinSelected() {
 }
 
 // Web addition: lobby rooms have 6-character codes and rooms hosted in
-// browsers 8 (server/lobby_rtc.js)
+// browsers 8 (server/lobby_rtc.ts)
 function M_LanConfig_JoinCode() {
   if (slist_code.length !== 6 && slist_code.length !== 8) {
     qc_services.S_LocalSound("misc/menu2.wav");

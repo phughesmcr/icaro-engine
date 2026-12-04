@@ -225,7 +225,7 @@ function _disableOutboundDatagrams(
   );
 }
 
-// Callback for socket allocation (injected from game_server.js)
+// Callback for socket allocation (injected from game_server.ts)
 // This allows using the shared socket pool from net_main.ts. The allocator
 // receives the number of sockets still waiting in pendingConnections so that
 // it can count them against svs.maxclients (NET-1).
@@ -244,7 +244,7 @@ export function WT_SetSocketAllocator(
 
 /**
  * Sockets handed out but not yet accepted; the WebSocket driver's allocator
- * adds them to its own count (game_server.js).
+ * adds them to its own count (game_server.ts).
  */
 export function WT_GetPendingConnectionCount(): number {
   return pendingConnections.length;

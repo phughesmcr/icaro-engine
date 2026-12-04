@@ -1,7 +1,7 @@
 // Client half of WinQuake/host.c and host_cmd.c (step 6, S2/S3).
 // Makes the ClientHost (client_host.ts): the client init, frame, shutdown and
 // command calls host.ts, host_cmd.ts and cmd.ts make, which the entry point
-// passes to Host_Init, so dedicated servers (server/game_server.js) do not
+// passes to Host_Init, so dedicated servers (server/game_server.ts) do not
 // pull in the client, renderer, or Three.js. Browser-only platform modules are
 // passed in by the entry point (main.js) via CL_Host_Register(), with the
 // game's client half (platform.game: its GameClient and temp entities), which

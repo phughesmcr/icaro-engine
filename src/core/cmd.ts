@@ -337,7 +337,7 @@ export function Cmd_Init(defaultCfg: string | null = null) {
   Cmd_AddCommand("find", Cmd_Apropos_f);
 
   // Ironwail calls Cvar_Init from Host_Init, after Cmd_Init. The room
-  // server (server/game_server.js) calls Cmd_Init but not Host_Init, so the
+  // server (server/game_server.ts) calls Cmd_Init but not Host_Init, so the
   // cvar commands are registered here to reach both. cvar.ts doesn't import
   // this module (it imports cvar.ts), so Cvar_Init registers them through
   // this slot.

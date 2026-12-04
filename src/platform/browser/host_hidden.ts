@@ -50,7 +50,7 @@ const MSG_WriteString = (sb: SizeBufLike, s: string) =>
 const DynRes_ResetTiming = (st: DynResStateLike) =>
   host_hidden_port.dynresResetTiming(st);
 
-/** The host's tick: sys_ticrate's 20 Hz, as server/game_server.js runs. */
+/** The host's tick: sys_ticrate's 20 Hz, as server/game_server.ts runs. */
 export const HOSTHIDDEN_TICK_MS = 50;
 
 /**

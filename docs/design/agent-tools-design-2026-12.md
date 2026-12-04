@@ -18,7 +18,7 @@ fair-play rule (no truth tiers on a remote server) stands.
 - **Play surface** (`src/games/quake/agent.ts`): lockstep stepping, `goto`,
   `turn_to`, `attack`, observations, RL, `cmd`, menu, screenshots.
   `window.icaro`, the MCP server (`server/agent_mcp.ts`) and WebMCP wrap it.
-- **Headless engine** (`server/headless_host.js`): one engine per process, no
+- **Headless engine** (`server/headless_host.ts`): one engine per process, no
   renderer, no sound.
 - **Browser harness** (`tools/browser/`, Node and Playwright): `smoke` and
   `perf`, with fixed scenarios, and a temporary data folder that holds only
@@ -248,7 +248,7 @@ machine.
 1. No dev tool is a console command, cvar, QuakeC builtin or protocol message.
    So `stuffcmd`, CSQC `localcmd`, binds, configs and `icaro.cmd` can't reach
    one.
-2. Nothing reachable from `main.js` or `server/game_server.js` imports
+2. Nothing reachable from `main.js` or `server/game_server.ts` imports
    `src/app/dev/`. It is not on `window.icaro` or WebMCP, and not in the client
    build or the desktop app. A test walks the import graph.
 3. No URL parameter loads or enables a dev tool.

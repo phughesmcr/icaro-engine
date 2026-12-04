@@ -186,7 +186,7 @@ Deno.test("a BSP without a BSPX table, or with an empty one, loads as before", (
 });
 
 Deno.test("a dedicated server does not read RGBLIGHTING", () => {
-  // game_server.js: Mod_SetLoadClientAssets(false), no uploader
+  // game_server.ts: Mod_SetLoadClientAssets(false), no uploader
   TR_AsDedicated(() => {
     assertMono(
       loadBytes(mapWith([["RGBLIGHTING", rgbLighting(LIGHT_LEN)]])),

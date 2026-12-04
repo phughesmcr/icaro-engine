@@ -1,5 +1,6 @@
+// @ts-nocheck: renamed from .js; typed in the next PR.
 // Cloudflare Turnstile checks for lobby room creation, shared by the Deno
-// lobby (server/lobby_server.js) and the Cloudflare lobby Worker
+// lobby (server/lobby_server.ts) and the Cloudflare lobby Worker
 // (cloudflare/lobby/). New module, with no C counterpart.
 //
 // A lobby with a sitekey answers a room request that carries no token with

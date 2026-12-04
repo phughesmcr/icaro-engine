@@ -1,3 +1,4 @@
+// @ts-nocheck: renamed from .js; typed in the next PR.
 // Where the game data on this machine lives (web-only, no C counterpart): one
 // folder outside the repository, shared by every checkout and worktree, laid
 // out as a Quake install:
@@ -14,7 +15,7 @@
 // data that is missing from the folder the checks are meant to read.
 //
 // The browser's URLs are unchanged (/static/<game>/...). The Vite dev and
-// preview servers answer them from this folder (data_files.js), so
+// preview servers answer them from this folder (data_files.ts), so
 // src/core/pak.ts, sw.js and the Cloudflare Workers don't know it exists.
 //
 // This file runs under Deno (servers, tools, tests) and Node (vite.config.ts,

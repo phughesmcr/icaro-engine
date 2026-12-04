@@ -52,7 +52,7 @@ Deno.test("client build: allowlist takes the client and nothing else", () => {
   }
   for (
     const path of [
-      "server/lobby_server.js",
+      "server/lobby_server.ts",
       "server/cert.pem",
       "tests/client_build_test.js",
       "docs/README.md",

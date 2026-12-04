@@ -25,7 +25,7 @@ import {
   LOBBY_TIMED_OUT,
   RTC_DEFAULT_ICE_SERVERS,
   RTC_LOBBY_LIMITS,
-} from "../server/lobby_rtc.js";
+} from "../server/lobby_rtc.ts";
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();

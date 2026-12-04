@@ -90,7 +90,7 @@ engine pak is built (its step 3, **Done (#496)**).
 - **Step 7 Done (#457)** (wiring): `?base=icaro` (`url_config.ts`), the Vite dev
   server's in-memory build of `/static/icaro/id1/pak0.pak`
   (`tools/base/dev_pak.js`, rebuilt when `base/` changes), `GD_ICARO_DIR`,
-  `GD_BASE_PAK` and `GD_BASE_MAPS` in `server/game_data.js`, `-base icaro` for
+  `GD_BASE_PAK` and `GD_BASE_MAPS` in `server/game_data.ts`, `-base icaro` for
   the agent MCP server, and `TD_MountBase` in `tests/test_data.js`.
   `client-build`, `sw.js` and the desktop host don't ship the pak yet (step 9),
   and the intro page has no setting for it (step 11). **Since #481** the dev
@@ -393,7 +393,7 @@ for hand-made maps, if the base ever has them.
   as text grids, sounds and maps as small JSON-like descriptions, and the
   licence texts of anything third-party.
 - `tools/base/`: the builder, plain JavaScript with no Deno or Node API in its
-  core (like `server/data_dir.js`), so tests (Deno), the Vite plugin (Node) and
+  core (like `server/data_dir.ts`), so tests (Deno), the Vite plugin (Node) and
   the task can all import it. One pure function, sources in and pak bytes out,
   plus thin I/O shims. The pak writer sorts entries and writes no timestamps, so
   the same sources (and the same `progs.dat`) always give the same bytes. The
@@ -433,7 +433,7 @@ inside it keeps Quake's search path (`GAMENAME`), so `-game <mod>` and
   tools find it there, as they find `<data>/librequake/`.
 - **Tests**: build it in memory and mount it with `COM_OpenBlobPak`
   (`tests/test_data.js` gets a `TD_MountBase` beside `TD_Mount`), so they need
-  no data folder and no task run first. `server/game_data.js` gains the base's
+  no data folder and no task run first. `server/game_data.ts` gains the base's
   constants (`GD_BASE_PAK`, its map roles) beside LibreQuake's.
 - **Browser**: `?base=icaro` (a new `URLCFG_BASE_DIRS` entry, `static/icaro`).
   In dev, the Vite plugin answers `/static/icaro/id1/pak0.pak` from an in-memory
@@ -477,7 +477,7 @@ that; it was not measured.
 
 ### Tests
 
-32 test files read game data (`server/game_data.js`, `TD_Mount` or
+32 test files read game data (`server/game_data.ts`, `TD_Mount` or
 `headless_init`). Classified by what each names; each is checked again when it
 moves.
 
@@ -571,7 +571,7 @@ step 7 wires `?base=`.
    marker file instead of the pinned hash. The model generator; a test that
    starts `start` with the Quake module, walks, jumps and changes level.
 7. **Wiring** (about 12 files). `?base=icaro` (`url_config.ts`), the Vite
-   plugin's in-memory build, `server/game_data.js` and `TD_MountBase`,
+   plugin's in-memory build, `server/game_data.ts` and `TD_MountBase`,
    `headless_init`'s `opts.base` path, `docs/librequake-content.md` and
    AGENTS.md. A browser check with `?base=icaro`.
 8. **Tests onto the base** (two or three PRs of up to 20 files). The candidates

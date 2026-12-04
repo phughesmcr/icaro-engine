@@ -19,7 +19,7 @@ import {
   NAV_NODE_TELEPORT,
 } from "../src/games/quake/nav.ts";
 import { YAW } from "../src/games/quake/quakedef.ts";
-import { GD_MAPS } from "../server/game_data.js";
+import { GD_MAPS } from "../server/game_data.ts";
 
 // One host per process, kept across tests (see agent_mcp_test.js)
 const ENGINE_TEST = { sanitizeResources: false, sanitizeOps: false };

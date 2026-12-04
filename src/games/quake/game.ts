@@ -1,6 +1,6 @@
 // Quake's GameModule (src/core/game_module.ts): what the engine gets from
-// Quake. The entry points (main.js, server/game_server.js,
-// server/headless_host.js) pass it to the host. Not in C, where these were
+// Quake. The entry points (main.js, server/game_server.ts,
+// server/headless_host.ts) pass it to the host. Not in C, where these were
 // linked in; docs/engine-interfaces.md 2.7.
 //
 // Host_Give_f and Host_GiveArmor are ported from WinQuake/host_cmd.c (with

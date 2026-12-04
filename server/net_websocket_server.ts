@@ -57,7 +57,7 @@ let useTls = false;
 let certFile = "cert.pem";
 let keyFile = "key.pem";
 // Trust ?ip=: set for lobby-spawned rooms, whose WebSocket clients all
-// arrive through the lobby's proxy (lobby_server.js), and with -trustproxy.
+// arrive through the lobby's proxy (lobby_server.ts), and with -trustproxy.
 // Only from loopback peers unless trustAnyPeer is set.
 let trustQueryIp = false;
 // Trust the forwarded address from any peer (a room's -trustproxy): for a
@@ -171,7 +171,7 @@ export { WS_ClientAddress };
 let listenAbort: AbortController | null = null;
 let listenServer: Deno.HttpServer | null = null;
 
-// Socket allocation callbacks (injected from game_server.js), as in
+// Socket allocation callbacks (injected from game_server.ts), as in
 // net_webtransport_server.ts. The allocator receives the number of sockets
 // still waiting in pendingConnections (NET-1).
 let _NET_NewQSocket: ((pendingConnections?: number) => QSocket | null) | null =

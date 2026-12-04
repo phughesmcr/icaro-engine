@@ -132,7 +132,7 @@ aren't saved; see the status above for its limits.
   default on iOS) kills the room. Thermal and battery were not measured
   **[unverified: no devices]**. Joiners see a host that goes silent; the
   datagram path has no heartbeat to the lobby after hide, so the lobby keeps the
-  room listed up to `heartbeatTimeoutMs` (90 s, `server/lobby_rtc.js` limits).
+  room listed up to `heartbeatTimeoutMs` (90 s, `server/lobby_rtc.ts` limits).
 - Effort: S for the wake lock, M for the rest. Recommendation:
   1. `navigator.wakeLock.request("screen")` while hosting (Safari 16.4+, Chrome,
      Firefox); re-acquire on `visibilitychange`. Show a "keep this screen on"
@@ -153,8 +153,8 @@ aren't saved; see the status above for its limits.
   Turnstile, per-IP limits, Origin check) and `cloudflare/client/` (static
   assets on `quake.anglezarke.games`, CSP via `_headers`). `LOBBY_CREATE` is
   refused (`cloudflare/lobby/src/lobby_core.js`, "can't start rooms").
-- Missing: any always-on game room. The Deno `lobby_server.js` +
-  `game_server.js` path needs a machine.
+- Missing: any always-on game room. The Deno `lobby_server.ts` +
+  `game_server.ts` path needs a machine.
 - Options (prices from `docs/always-on-hosting.md`, not re-checked online:
   **[unverified, prices change]**):
 
@@ -172,7 +172,7 @@ aren't saved; see the status above for its limits.
   "official rooms" tier on Containers behind the same lobby DO, with the lobby
   choosing Container rooms only when the host has no WebRTC (or on request). Do
   it after S1, S2 and S4, since official servers raise the stakes of every abuse
-  path. The Deno Desktop app can host with the same `game_server.js` (needs
+  path. The Deno Desktop app can host with the same `game_server.ts` (needs
   `deno desktop` WebRTC check **[unverified]**).
 
 ### S4 (Medium) Any joiner has more power than a guest should
@@ -200,10 +200,10 @@ status above for its limits.
 ### S6 (Medium) Room creation abuse
 
 - Good: Turnstile with action and hostname check, fail closed
-  (`server/turnstile.js`), `maxRooms` 500, `maxHostsPerIp` 2,
+  (`server/turnstile.ts`), `maxRooms` 500, `maxHostsPerIp` 2,
   `hostsPerIpPerWindow` 5, signal size caps, `RTC_ROOM_CODE` 8 chars from a
   32-letter alphabet (about 10^12). Room names are sanitised
-  (`server/room_config.js`).
+  (`server/room_config.ts`).
 - Gaps:
   - Everything is one Durable Object (`idFromName("lobby")`): hot spot and
     single point of failure. 1000 sessions is `maxSessions`; a flood of sockets

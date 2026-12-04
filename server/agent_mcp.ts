@@ -1,4 +1,4 @@
-// MCP server for agents: plays Quake headless (server/headless_host.js) and
+// MCP server for agents: plays Quake headless (server/headless_host.ts) and
 // exposes the agent API of src/agent.ts (window.icaro in the browser) as MCP
 // tools, so Claude Code and other MCP clients can play without a browser.
 // Web-only addition: no C counterpart. The design is
@@ -8,9 +8,9 @@
 //   claude mcp add icaro -- deno run --no-prompt --allow-read --allow-env=ICARO_DATA,HOME,USERPROFILE server/agent_mcp.ts
 //
 // Both run from the repository root. They read the game data folder
-// (data_dir.js: $ICARO_DATA, else ~/.quake), wherever it is, hence the
+// (data_dir.ts: $ICARO_DATA, else ~/.quake), wherever it is, hence the
 // unscoped --allow-read (a task can't name a folder resolved at run time).
-// With no arguments the repository's data (game_data.js) is mounted.
+// With no arguments the repository's data (game_data.ts) is mounted.
 // Arguments after the command choose other content in that folder (see
 // agent_mcp_parse_args). They are arguments of the process, not of the start
 // tool, because content mounts before Host_Init, which runs once. The SDK
@@ -54,7 +54,7 @@ import {
   GD_ICARO_DIR,
   GD_MAPS,
   GD_TITLE,
-} from "./game_data.js";
+} from "./game_data.ts";
 
 // deno-lint-ignore no-explicit-any
 type Engine = { agent: any; sys: any; cmd: any; pak: any };
@@ -96,7 +96,7 @@ type Base = typeof AGENT_MCP_BASES[number];
 
 /** The content the process's arguments chose */
 export type AgentMcpContent = {
-  base: Base | null; // null: the repository's data (game_data.js)
+  base: Base | null; // null: the repository's data (game_data.ts)
   argv: string[]; // the engine's game flags: -hipnotic, -game <dir>...
   gamedirs: string[]; // -gamedir names: <data>/<name>
 };
@@ -114,7 +114,7 @@ export const AGENT_MCP_USAGE = `arguments: [-base ${
  *   <data>/id1/, with game directories in <data>. rerelease and librequake are
  *   <data>/<name>, holding id1/ and the game directories, and so is icaro
  *   (Icaro's own base, `deno task base-build`). Without -base, the
- *   repository's data (game_data.js).
+ *   repository's data (game_data.ts).
  * -rogue, -hipnotic, -quoth, -game <name>: common.c COM_InitFilesystem's game
  *   directories, <basedir>/<name>, with their mission-pack flags.
  * -gamedir <name>: mounts <data>/<name> over those, whatever the base
@@ -416,7 +416,7 @@ export function agent_mcp_engine(): Promise<Engine> {
   if (engine !== null) return engine;
   const chosen = content;
   engine = (async () => {
-    const headless = await import("./headless_host.js");
+    const headless = await import("./headless_host.ts");
     await headless.headless_init(agent_mcp_headless_options(chosen));
     const e: Engine = {
       agent: await import("../src/games/quake/agent.ts"),

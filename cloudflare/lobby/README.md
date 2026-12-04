@@ -3,7 +3,7 @@
 A Cloudflare Worker and one Durable Object that list rooms hosted in players'
 browsers and relay their WebRTC signals. The design is
 [docs/browser-hosted-rooms.md](../../docs/browser-hosted-rooms.md). The room
-table and relay are `server/lobby_rtc.js`, shared with the Deno lobby
+table and relay are `server/lobby_rtc.ts`, shared with the Deno lobby
 (`deno task lobby`), which serves the same protocol for local development.
 
 This lobby can't start Deno rooms: it refuses `LOBBY_CREATE`, and a deployment
@@ -69,7 +69,7 @@ soon after they do. The client doesn't renew a relay in use (that needs an ICE
 restart), so a relayed connection drops once its credentials expire. A host
 keeps its credentials for every joiner's new connection, so once a quarter of
 the TTL has passed its next heartbeat brings fresh ones (`LOBBY_ICE`,
-`server/lobby_rtc.js`) for the connections it opens next; a failed refresh keeps
+`server/lobby_rtc.ts`) for the connections it opens next; a failed refresh keeps
 the old ones and tries again a minute later. A connection relayed on the host's
 side therefore lasts at least three quarters of the TTL (2 h 15 min), and one
 relayed on the joiner's side the whole TTL. Each refresh counts toward
@@ -101,7 +101,7 @@ Three layers, from the edge in:
    relay is needed. TURN is the one thing here billed by use (past the free
    allowance), and credentials are minted only after a `LOBBY_HOST` (behind
    Turnstile) or a `LOBBY_JOIN` for a live room.
-3. **The Durable Object** (`server/lobby_rtc.js`, `RTC_LOBBY_LIMITS`): rooms
+3. **The Durable Object** (`server/lobby_rtc.ts`, `RTC_LOBBY_LIMITS`): rooms
    hosted, joins and missed joins per IP per minute, and frames per socket.
    Requests over 4 KB are refused (a `LOBBY_SIGNAL`, over 16 KB). The per-minute
    limits live in its memory and start again when it hibernates, which is why
@@ -125,7 +125,7 @@ more than 20 in 10 s, block for 10 s.
 ## Turnstile
 
 With the `TURNSTILE_SITEKEY` secret stored, a `LOBBY_HOST` needs a Turnstile
-token (`server/turnstile.js`, and "Turnstile" in `server/README.md`).
+token (`server/turnstile.ts`, and "Turnstile" in `server/README.md`).
 `wrangler.jsonc` sets `TURNSTILE_HOSTNAMES`, the game page's hostnames (not the
 Worker's). Until `TURNSTILE_SECRET` is stored too, every `LOBBY_HOST` token is
 refused, so no room can be hosted. Store both from the Cloudflare dashboard's

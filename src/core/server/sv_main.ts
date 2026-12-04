@@ -332,7 +332,7 @@ export function SV_SendServerinfo(client: client_t): void {
   MSG_WriteByte(client.message, ICARO_HELLO_MARKER);
   MSG_WriteShort(client.message, ICARO_REVISION);
   // The game module's profile id. With no module installed (only unit tests;
-  // Host_Init and game_server.js install one) the id is deliberately "": the
+  // Host_Init and game_server.ts install one) the id is deliberately "": the
   // engine names no game, and a client expects "" only when it has none too.
   const game = server_context.game;
   MSG_WriteString(client.message, game !== null ? game.protocolId : "");

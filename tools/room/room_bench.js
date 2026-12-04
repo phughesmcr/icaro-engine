@@ -1,4 +1,4 @@
-// Room load bench: starts one game_server.js room and drives it with headless
+// Room load bench: starts one game_server.ts room and drives it with headless
 // WebSocket bots that run, turn, jump, switch weapons and fire, through the
 // real client driver (src/net_websocket.ts). Reports the room's memory, CPU
 // per tick (tools/room/room_bench_preload.js) and the bytes and messages on the
@@ -17,7 +17,7 @@ const { clc_delta, svc_serversequence } = await import(
   "../../src/games/quake/protocol.ts"
 );
 const { svs } = await import("../../src/core/server/server.ts");
-const { GD_MAPS, GD_PAK } = await import("../../server/game_data.js");
+const { GD_MAPS, GD_PAK } = await import("../../server/game_data.ts");
 
 const opts = {
   map: GD_MAPS.hub,
@@ -86,7 +86,7 @@ const room = new Deno.Command(Deno.execPath(), {
     "--unstable-net",
     "--preload",
     preload,
-    "server/game_server.js",
+    "server/game_server.ts",
     "-room",
     "BENCH",
     "-idletimeout",

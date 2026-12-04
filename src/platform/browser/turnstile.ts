@@ -3,7 +3,7 @@
 // with no C counterpart.
 //
 // A lobby that checks room creation answers a request without a token with
-// LOBBY_VERIFY { sitekey, action } (server/turnstile.js). NET_CreateRoom
+// LOBBY_VERIFY { sitekey, action } (server/turnstile.ts). NET_CreateRoom
 // then calls Turnstile_GetToken, which shows the widget over the game,
 // resolves to a single-use token, and removes the widget again, so every
 // request gets a fresh one. Nothing here touches the DOM until it is called.

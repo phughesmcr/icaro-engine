@@ -1,5 +1,5 @@
 // Cold model-load benchmark: Mod_ForName on brush/alias/sprite models from the
-// repository's data (server/game_data.js),
+// repository's data (server/game_data.ts),
 // forcing a reload each run.
 //
 //   deno run --allow-read tools/bench/load_bench.js [-runs N]
@@ -23,7 +23,7 @@ import {
   GD_DATA_DIR,
   GD_ID1_DIR,
   GD_PAK_PATH,
-} from "../../server/game_data.js";
+} from "../../server/game_data.ts";
 
 const args = Deno.args;
 const i = args.indexOf("-runs");

@@ -1,10 +1,10 @@
 // src/url_config.ts: the page's URL parameters, checked against an explicit
 // allowlist. ?cfg.<cvar>= sets only allowlisted cvars, parsed into numbers and
 // clamped, and never saved. The engine runs headless for the cvar checks
-// (server/headless_host.js), so the cvars are the real registered ones.
+// (server/headless_host.ts), so the cvars are the real registered ones.
 
 import { assert, assertJson } from "./assert.js";
-import { headless_frame, headless_init } from "../server/headless_host.js";
+import { headless_frame, headless_init } from "../server/headless_host.ts";
 import { TD_WithBasePak } from "./test_data.js";
 import {
   URLCfg_Argv,

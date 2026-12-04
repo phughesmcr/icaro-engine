@@ -128,7 +128,7 @@ export function createQuakeClient(
 }
 
 /**
- * Quake's client half, which main.js and server/headless_host.js pass to
+ * Quake's client half, which main.js and server/headless_host.ts pass to
  * CL_Host_Register next to quakeGame (game.ts), which the dedicated server
  * also loads.
  */

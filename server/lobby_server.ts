@@ -1,3 +1,4 @@
+// @ts-nocheck: renamed from .js; typed in the next PR.
 // Icaro Engine Lobby Server for Deno
 // Lightweight server that only handles room management
 // Spawns separate game server processes for each room
@@ -31,12 +32,12 @@ import {
   RTC_LOBBY_LIMITS,
   RTC_ROOM_CODE_PATTERN,
   RtcLobby,
-} from "./lobby_rtc.js";
+} from "./lobby_rtc.ts";
 import {
   TURNSTILE_ACTION_CREATE_ROOM,
   Turnstile_Check,
   Turnstile_ConfigFrom,
-} from "./turnstile.js";
+} from "./turnstile.ts";
 import {
   BASE_PORT,
   DEFAULT_MAP,
@@ -56,7 +57,7 @@ import {
   RoomManager_SetConfig,
   RoomManager_ShutdownAll,
 } from "./room_process_manager.ts";
-import { GD_PAK } from "./game_data.js";
+import { GD_PAK } from "./game_data.ts";
 import { COM_GameDirIsValid } from "../src/core/common.ts";
 
 // Server configuration
@@ -127,7 +128,7 @@ function parseArgs() {
   }
 }
 
-// In lobby_rtc.js, which the Cloudflare lobby shares
+// In lobby_rtc.ts, which the Cloudflare lobby shares
 export { createRateLimiter };
 
 const perIpCreateLimiter = createRateLimiter(
@@ -174,7 +175,7 @@ export function checkCreateAllowed(
   return null;
 }
 
-// Turnstile check on room creation (server/turnstile.js). Off (null) unless
+// Turnstile check on room creation (server/turnstile.ts). Off (null) unless
 // main() finds TURNSTILE_SITEKEY; tests set it with Lobby_SetTurnstile.
 let turnstileConfig = null;
 let turnstileFetch = (...args) => globalThis.fetch(...args);
@@ -237,15 +238,15 @@ export function parseCreateConfig(data) {
   // Game Options menu rows: whitelisted and clamped; absent when not sent
   const gameOptions = RoomManager_SanitizeGameOptions(config.options);
   if (gameOptions !== undefined) parsed.gameOptions = gameOptions;
-  // Turnstile token (server/turnstile.js); not part of the room's config
+  // Turnstile token (server/turnstile.ts); not part of the room's config
   if (typeof config.turnstile === "string") parsed.turnstile = config.turnstile;
   return parsed;
 }
 
-// Lobby message types are in lobby_rtc.js
+// Lobby message types are in lobby_rtc.ts
 const ROOM_ID_PATTERN = /^[A-Z0-9]{6}$/;
 
-// Rooms hosted in browsers (lobby_rtc.js). Only the WebSocket lobby serves
+// Rooms hosted in browsers (lobby_rtc.ts). Only the WebSocket lobby serves
 // them: their hosts and joiners keep a lobby socket open to signal.
 export const rtcLobby = new RtcLobby({
   isCodeTaken: (code) => RoomManager_HasRoom(code),

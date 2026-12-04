@@ -11,8 +11,8 @@ site deployed and verified; on 2026-11-27 a range request for `full.zip` on
 `lite.zip` answered 200 with its own. The download itself wasn't rerun in a
 browser for this status. The repository ships no pak: id's shareware
 `static/pak0.pak` was removed, and the tests, benchmarks, servers and game-room
-image run LibreQuake too (`deno task fetch-data`, `server/game_data.js`; local
-data lives in the data folder outside the repository, `server/data_dir.js`).
+image run LibreQuake too (`deno task fetch-data`, `server/game_data.ts`; local
+data lives in the data folder outside the repository, `server/data_dir.ts`).
 
 [LibreQuake](https://github.com/lavenderdotpet/LibreQuake) is a free replacement
 for id1's data: art and maps under the BSD 3-clause licence, QuakeC under the

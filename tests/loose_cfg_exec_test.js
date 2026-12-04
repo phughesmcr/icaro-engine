@@ -17,7 +17,7 @@ const {
   COM_SetLooseFileBasePaths,
   COM_SetUserFiles,
 } = await import("../src/core/pak.ts");
-const { GD_ID1_DIR } = await import("../server/game_data.js");
+const { GD_ID1_DIR } = await import("../server/game_data.ts");
 
 const printed = [];
 function capture() {

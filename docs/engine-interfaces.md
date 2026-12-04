@@ -272,7 +272,7 @@ defined in core or game):
 | `Draw_SetExternals`      | `gl_draw.js:335`   | `cl_host.js`, `sbar.js`                                                  | 6     |
 | `Con_SetExternals`       | `console.js:96`    | `cl_host.js`, `gl_screen.js:629`                                         | 5     |
 | `M_SetExternals`         | `menu.js:711`      | `cl_host.js` (about 34 members: cls, sv, svs, cl, vid, Draw__, NET__, …) | 11    |
-| `SCR_SetExternals`       | `gl_screen.js:253` | `cl_host.js`; `server/headless_host.js:381` (`{ V_RenderView: noop }`)   | 8     |
+| `SCR_SetExternals`       | `gl_screen.js:253` | `cl_host.js`; `server/headless_host.ts:381` (`{ V_RenderView: noop }`)   | 8     |
 | `Sbar_SetExternals`      | `sbar.js:175`      | `cl_host.js` (cl, vid, Draw_*, hipnotic, rogue)                          | 6     |
 | `R_Efrag_SetExternals`   | `gl_refrag.js:17`  | `cl_host.js:330`                                                         | 1     |
 | `R_SetParticleExternals` | `r_part.js:256`    | `cl_host.js:191`, `gl_rmain.js:1915`, `render_bench.js:55`               | 5     |
@@ -288,17 +288,17 @@ that, so the console reaches them without a port method.
 ### 1.8 What the hosts do today
 
 - **Browser** (`main.js:328`): `CL_Host_Register(platform)`, then `Host_Init`.
-- **Headless** (`server/headless_host.js:357`): also calls `CL_Host_Register`,
+- **Headless** (`server/headless_host.ts:357`): also calls `CL_Host_Register`,
   with a `VID_Init({ headless: true })` stub and
   `SCR_SetExternals({ V_RenderView: noop })`. It runs the client with a stub
   renderer, not without one: it still loads client assets (`.lit`, external
   textures, skins) and builds draw data.
-- **Dedicated server** (`server/game_server.js`): no client. `isDedicated()` is
+- **Dedicated server** (`server/game_server.ts`): no client. `isDedicated()` is
   true, so `mod_alias.js`, `mod_brush.js` and `gl_model_upload.js` skip client
   assets and draw data. `R_InitTextures` still runs.
 - **`isDedicated()` is read live**: it is `cls.state === ca_dedicated`
   (`client.js:308`). `cls.state` becomes `ca_dedicated` only once, in
-  `server/game_server.js:394`, before any model loads, so in practice it is a
+  `server/game_server.ts:394`, before any model loads, so in practice it is a
   startup constant. Its 11 uses do two different things:
   - **skip client assets** (5): external skins (`mod_alias.js:274`), MD5
     replacements (`mod_alias.js:575`), external textures (`mod_brush.js:377`),
@@ -853,11 +853,11 @@ CL_Host_Register(platform, { renderer }); // Renderer.init registers the uploade
 await Host_Init(params);
 XR_Init(camera, scene);
 
-// server/game_server.js (dedicated): where it sets cls.state = ca_dedicated
+// server/game_server.ts (dedicated): where it sets cls.state = ca_dedicated
 Mod_SetLoadClientAssets(false); // no CL_Host_Register, no renderer
 Host_Init(params);
 
-// server/headless_host.js
+// server/headless_host.ts
 Mod_SetLoadClientAssets(false);
 CL_Host_Register(platform, { renderer: null });
 ```
@@ -868,7 +868,7 @@ CL_Host_Register(platform, { renderer: null });
   reaches the renderer only through the port it is handed.
 - **The headless host passes `null`**, which replaces its
   `VID_Init({ headless: true })` stub and
-  `SCR_SetExternals({ V_RenderView: noop })` (`headless_host.js:381`).
+  `SCR_SetExternals({ V_RenderView: noop })` (`headless_host.ts:381`).
   - **With no renderer, `SCR_UpdateScreen` skips `V_RenderView` entirely**,
     exactly as the noop does today. This is required, not a detail: it is what
     keeps view computation off the headless host. `V_CalcRefdef` writes
@@ -1112,7 +1112,7 @@ Where each half goes at run time:
   `Host_Init(parms, game, clhost)`, which sets `server_context.game`, calls
   `Cmd_Init(game.defaultCfg)` and `PR_Init(game.progs)`, and passes it to
   `Host_InitCommands`, which calls `game.initCommands()`.
-  `server/game_server.js` never calls `Host_Init`: its `Host_Init_Server` makes
+  `server/game_server.ts` never calls `Host_Init`: its `Host_Init_Server` makes
   the same calls with `quakeGame` itself.
 - **`ClientGame`**: the entry point passes it to `CL_Host_Register` as
   `platform.game`. `CL_Host_Register` calls `createClient(services)` once and
@@ -1135,7 +1135,7 @@ How the seams map. The middle column is the snapshot this doc measured
 | G6: `clc_stringcmd` for `Cmd_ForwardToServer`    | `Cmd_SetClientCallbacks`                                                                                                      | not `GameModule`: `Cmd_ForwardToServer` reads `cls` from the `ClientHost` and `clc_stringcmd` from `protocol_defs.ts`           |
 | G6: `net_main`, `net_loop` read `sv`, `svs`      | `NET_SetServerState`                                                                                                          | not `GameModule`: `server_context.ts` (2E)                                                                                      |
 | protocol (`protocol-design.md` "Game profiles")  | game-layer svc 0 to 95, TE table (`cl_tent.js`, imported by `cl_parse.js`), PE/PF bits, stats                                 | `protocolId` and `ClientGame.protocol` (`id`, `tempEntities`); the svc table joins at protocol migration step 4                 |
-| room rules                                       | `room_rules.js`, imported by `menu.js` and `server/game_server.js`                                                            | `roomRules`, which `server/game_server.js` reads; `menu.js`, a game module itself, still imports `Room_ExitRuleValues` directly |
+| room rules                                       | `room_rules.js`, imported by `menu.js` and `server/game_server.ts`                                                            | `roomRules`, which `server/game_server.ts` reads; `menu.js`, a game module itself, still imports `Room_ExitRuleValues` directly |
 
 The Quake implementation, abridged (`src/games/quake/game.js` and
 `src/games/quake/cl_game.js`):
@@ -1162,7 +1162,7 @@ export const quakeGame = {
   },
 };
 
-// src/games/quake/cl_game.js: loaded by main.js and headless_host.js only
+// src/games/quake/cl_game.js: loaded by main.js and headless_host.ts only
 export const quakeClientGame = {
   createClient: createQuakeClient, // the menus, HUD and screen
   protocol: { id: ICARO_GAME_QUAKE, tempEntities: quakeTempEntities },
@@ -1210,10 +1210,10 @@ export interface ClientHost {
 
 - **`CL_Host_Register`** (`src/core/client/cl_host.js`) makes it, after binding
   the client to the renderer, the sound listener and the game's client half.
-- **`main.js` and `server/headless_host.js` pass it** as `Host_Init`'s third
+- **`main.js` and `server/headless_host.ts` pass it** as `Host_Init`'s third
   argument, which `Host_Init` stores in `client_host_state.host`. The host reads
   it from there and checks it for `null`.
-- **No `ClientHost` means a dedicated server.** `server/game_server.js` calls
+- **No `ClientHost` means a dedicated server.** `server/game_server.ts` calls
   neither `Host_Init` nor `CL_Host_Register`, so `client_host_state.host` stays
   `null` and the dedicated server's import graph has no client module. In C a
   dedicated server has a `cls` whose state is `ca_dedicated`; here there is no
@@ -1234,7 +1234,7 @@ row):
   `getHostFrametime` is gone: the listener's `frametime` replaced it (2.8).
 
 **The stub game** (`tests/stub_game_test.js`) is Phase 4's acceptance test. It
-boots a dedicated server the way `server/game_server.js`'s `Host_Init_Server`
+boots a dedicated server the way `server/game_server.ts`'s `Host_Init_Server`
 does, minus the network and with no `ClientHost`, from a stub `GameModule` and
 no `src/games/` code. It loads the `start` map of Icaro's base
 (`docs/base-content.md`) with a `progs.dat` it builds in memory (core's field
@@ -1394,8 +1394,8 @@ either list. Proposed ownership, by line at `791098b`:
 | `cl_tent.js`                                                                                   | renderer imports and their call sites | 2D    | particles                                                                            |
 | `gl_screen.js`                                                                                 | `SCR_UpdateScreen`, renderer imports  | 2D    | `beginFrame`, `endFrame`, `r_framecount`                                             |
 | `main.js`                                                                                      | renderer imports, `CL_Host_Register`  | 2D    | browser composition root                                                             |
-| `server/headless_host.js`                                                                      | 357–381                               | 2D    | null renderer (decision 4), `Mod_SetLoadClientAssets(false)`                         |
-| `server/game_server.js`                                                                        | next to 394 (`ca_dedicated`)          | 2D    | one added line, `Mod_SetLoadClientAssets(false)`                                     |
+| `server/headless_host.ts`                                                                      | 357–381                               | 2D    | null renderer (decision 4), `Mod_SetLoadClientAssets(false)`                         |
+| `server/game_server.ts`                                                                        | next to 394 (`ca_dedicated`)          | 2D    | one added line, `Mod_SetLoadClientAssets(false)`                                     |
 | `sv_phys.js`, `sv_user.js`, `sv_move.js`, `pr_cmds.js`, `world.js`, `server.js`, `host_cmd.js` | all                                   | 2E    |                                                                                      |
 
 **`sv_main.js` has one owner, 2E.** 2D needs nothing in it: the call at 339–343

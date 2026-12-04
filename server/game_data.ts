@@ -1,6 +1,7 @@
+// @ts-nocheck: renamed from .js; typed in the next PR.
 // The game data the repository's own code runs on when nobody names other
 // data (web-only, no C counterpart): the tests, the benchmarks in
-// tools/bench/, the headless host (headless_host.js) and the agent MCP
+// tools/bench/, the headless host (headless_host.ts) and the agent MCP
 // server, the servers' default -pak, the nav graphs (tools/nav/nav_build.js)
 // and the room benchmarks. One place, so a change of data is one edit here
 // and in the tests' expectations. A player's own data (id1, the mission
@@ -13,16 +14,16 @@
 // The data is LibreQuake (docs/librequake-content.md), the full release
 // pinned in src/librequake.ts: its id1 paks and loose maps, unpacked into
 // <data>/librequake/id1/ by `deno task fetch-data`, where <data> is the game
-// data folder outside the repository (data_dir.js: $ICARO_DATA, else ~/.quake).
+// data folder outside the repository (data_dir.ts: $ICARO_DATA, else ~/.quake).
 // Running anything here needs --allow-env=ICARO_DATA,HOME,USERPROFILE.
 
-import { DataDir_Get } from "./data_dir.js";
+import { DataDir_Get } from "./data_dir.ts";
 
 /** What the data is, for text that names it (the agent MCP server's). */
 export const GD_TITLE = "LibreQuake";
 
 /**
- * The game data folder (data_dir.js), a file system path ending in a slash:
+ * The game data folder (data_dir.ts), a file system path ending in a slash:
  * LibreQuake is <data>/librequake/, id's own data <data>/id1/, and so on.
  */
 export const GD_DATA_DIR = DataDir_Get();

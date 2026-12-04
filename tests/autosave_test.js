@@ -12,7 +12,7 @@ import {
   headless_init,
   headless_map,
   headless_wait_signon,
-} from "../server/headless_host.js";
+} from "../server/headless_host.ts";
 import { ca_connected, cl, cls } from "../src/core/client/client.ts";
 import { sv, svs } from "../src/core/server/server.ts";
 import { Cbuf_AddText, Cbuf_Execute } from "../src/core/cmd.ts";
@@ -42,7 +42,7 @@ import {
   Autosave_UrlBlocksOffer,
 } from "../src/platform/browser/autosave.ts";
 import { Storage_ListSettingKeys } from "../src/platform/storage_port.ts";
-import { GD_BASE_MAPS } from "../server/game_data.js";
+import { GD_BASE_MAPS } from "../server/game_data.ts";
 import { TD_WithBasePak } from "./test_data.js";
 
 // --- pure rules ---

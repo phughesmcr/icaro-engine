@@ -160,7 +160,7 @@ function Q_strncasecmp(s1: string, s2: string, n: number): boolean {
  * client had sent it. Web-only: the list is the commands registered with the
  * CLIENT_OK flag (platform/trust.ts), each matched as id matched its name:
  * any text that starts with it in any case, so "sayfoo" passes on say's
- * flag. Host_Init and game_server.js register them before NET_Init, so
+ * flag. Host_Init and game_server.ts register them before NET_Init, so
  * before any client message.
  */
 export function SV_ClientCommandAllowed(s: string): boolean {

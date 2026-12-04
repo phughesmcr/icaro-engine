@@ -46,7 +46,7 @@ import { qcvm } from "../src/core/progs_state.ts";
 import { TP_InitPrEdict } from "./pr_bind.js";
 import { SV_StartSound } from "../src/core/server/sv_main.ts";
 
-const { Room_RunFrame } = await import("../server/game_server.js");
+const { Room_RunFrame } = await import("../server/game_server.ts");
 
 const PF_OBJERROR = 11;
 

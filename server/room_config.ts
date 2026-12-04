@@ -1,3 +1,4 @@
+// @ts-nocheck: renamed from .js; typed in the next PR.
 // Room config limits and validation, shared by the Deno lobby
 // (room_process_manager.ts re-exports these under its RoomManager_ names)
 // and the Cloudflare lobby Worker (cloudflare/lobby/). Pure functions with no

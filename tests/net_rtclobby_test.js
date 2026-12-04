@@ -1,6 +1,6 @@
 import { assert, assertEqual } from "./assert.js";
 import { key_state } from "../src/core/key_state.ts"; // Lobby signaller tests (src/net_rtclobby.ts): this tab hosts a room and joins
-// it, through the real lobby (server/lobby_rtc.js) behind in-memory
+// it, through the real lobby (server/lobby_rtc.ts) behind in-memory
 // WebSockets (tests/fake_websocket.js) and the WebRTC driver over in-memory
 // peer connections (tests/fake_webrtc.js).
 
@@ -30,7 +30,7 @@ const {
   RTCLOBBY_ROOM_CODE,
 } = await import("../src/platform/browser/net_rtclobby.ts");
 const { RtcLobby, Lobby_DecodeFrame, Lobby_EncodeFrame } = await import(
-  "../server/lobby_rtc.js"
+  "../server/lobby_rtc.ts"
 );
 const clr = await import("../src/core/client/cl_reconnect.ts");
 const keys = await import("../src/core/keys.ts");
@@ -92,7 +92,7 @@ for (const name of ["noexit", "samelevel"]) {
 }
 
 // The lobby, behind a WebSocket stub: each new WebSocket( url ) is the client
-// end of a fake pair whose server end runs RtcLobby, as lobby_server.js does
+// end of a fake pair whose server end runs RtcLobby, as lobby_server.ts does
 function makeLobbyServer(turnstile = null, iceServers = null) {
   const lobby = new RtcLobby({
     iceServers: iceServers ?? (() => [{ urls: "stun:stun.example.test" }]),
@@ -862,7 +862,7 @@ Deno.test("RTC lobby: a registration the lobby never answers leaves the shutdown
   }
 });
 
-// The lobby's Turnstile hook (server/turnstile.js's Turnstile_Check): a
+// The lobby's Turnstile hook (server/turnstile.ts's Turnstile_Check): a
 // request without a token gets the challenge, 'good' passes
 const CHALLENGE = { sitekey: "sitekey", action: "create_room" };
 function fakeTurnstile(calls) {

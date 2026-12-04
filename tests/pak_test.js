@@ -23,7 +23,7 @@ import { COM_Init, COM_InitArgv } from "../src/core/common.ts";
 import { CRC_Init, CRC_ProcessByte } from "../src/core/crc.ts";
 import "../src/core/server/sv_phys.ts";
 import "../src/core/host.ts";
-import { GD_PAK_PATH } from "../server/game_data.js";
+import { GD_PAK_PATH } from "../server/game_data.ts";
 
 // A game directory's loose progs.dat and csprogs.dat take common.c's place in
 // the search path: its paks, then the loose file, then the directory below.

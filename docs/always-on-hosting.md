@@ -14,12 +14,12 @@ that need a home machine. Nothing was deployed and no account was created.
 > [browser-hosted-rooms.md](browser-hosted-rooms.md) for the design,
 > `src/platform/browser/net_webrtc.js` and
 > `src/platform/browser/net_rtclobby.js` for the client, and
-> `server/lobby_rtc.js` (used by the Deno lobby) and `cloudflare/lobby/` (the
+> `server/lobby_rtc.ts` (used by the Deno lobby) and `cloudflare/lobby/` (the
 > Worker and Durable Object) for the signalling lobby. Read the rest as the
 > research behind that choice.
 >
 > **Game data (`dev` `991c6e2`):** the repository now tracks no pak. The servers
-> and the room image default to LibreQuake (`server/game_data.js`,
+> and the room image default to LibreQuake (`server/game_data.ts`,
 > `deno task fetch-data`). The measurements below were taken with id's shareware
 > `pak0.pak` and weren't rerun.
 
@@ -59,7 +59,7 @@ depends on the Mac.
 
 ## What a room needs at runtime
 
-`server/lobby_server.js` (one process) spawns one `server/game_server.js` Deno
+`server/lobby_server.ts` (one process) spawns one `server/game_server.ts` Deno
 process per room through `server/room_process_manager.ts`. A room:
 
 - **Imports most of `src/`.** Server modules import client and renderer modules,
@@ -89,7 +89,7 @@ process per room through `server/room_process_manager.ts`. A room:
 
 Tools added for this (not part of the game or CI, not linted):
 
-- `tools/room/room_bench.js` starts a real `game_server.js` room and connects
+- `tools/room/room_bench.js` starts a real `game_server.ts` room and connects
   headless bots over WebSocket through the real client driver
   (`src/platform/browser/net_websocket.js`). Each bot completes the signon, then
   sends a `clc_move` at 72 Hz (as `host_maxfps`) with `clc_delta` acks: it runs,
@@ -169,7 +169,7 @@ e1m1 and e1m1 → e1m2. Earlier guesses at a WebSocket send-gate problem were
 wrong. In clean runs, the unacked-packet gap stays at 1–2 (the limit is 20) and
 `bufferedAmount` stays under 200 bytes.
 
-This is a room bug, not only a bench artifact. `server/game_server.js` sets
+This is a room bug, not only a bench artifact. `server/game_server.ts` sets
 `noexit.value = 1` "to prevent level exits", but it never registers `noexit`
 (this process doesn't run `Host_InitLocal`). QuakeC reads it through
 `cvar("noexit")`, which looks in the cvar list, finds nothing and returns 0. So
@@ -375,7 +375,7 @@ in rooms, once listed here, is done; see "Level changes" above.)
    contains any other `.pak`. _Done: `server/Dockerfile`, the root
    `.dockerignore` and `tools/check_container_image.sh`
    (`deno task image-check`), which CI runs._
-3. **WebSocket-only rooms** (`server/game_server.js`): make the WebTransport
+3. **WebSocket-only rooms** (`server/game_server.ts`): make the WebTransport
    listener optional (for example, skip it when no `-port`/`-cert` is given, or
    add `-nowt`), so a room starts without a certificate. Listen with
    `-wshost 0.0.0.0` inside the container. Add tests next to
@@ -392,7 +392,7 @@ in rooms, once listed here, is done; see "Level changes" above.)
      `LOBBY_LIST`/`LOBBY_CREATE`/`LOBBY_JOIN` protocol, so
      `src/platform/browser/net_websocket.js` needs no change. Reuse
      `parseCreateConfig`, the room id rules and the per-IP limits from
-     `lobby_server.js` by moving them into a module both can import.
+     `lobby_server.ts` by moving them into a module both can import.
    - A singleton **lobby DO** holds the room registry (id, map, options, player
      count, owner IP) and the rate limits that today live in memory.
    - `/mp/room/<id>`: route to the **room DO** (`getByName(id)`), which starts
@@ -405,9 +405,9 @@ in rooms, once listed here, is done; see "Level changes" above.)
      keep them for the self-hosted lobby.
 
    _Not built. `cloudflare/lobby/` is a lobby for browser-hosted rooms only: it
-   refuses `LOBBY_CREATE`. The room config checks (`server/room_config.js`) and
-   `createRateLimiter` (`server/lobby_rtc.js`) have since moved to shared
-   modules; `parseCreateConfig` is still in `lobby_server.js`._
+   refuses `LOBBY_CREATE`. The room config checks (`server/room_config.ts`) and
+   `createRateLimiter` (`server/lobby_rtc.ts`) have since moved to shared
+   modules; `parseCreateConfig` is still in `lobby_server.ts`._
 6. **Client transport default** (`src/core/net_main.js`, `NET_UseWebSocket`):
    off localhost and without `?server=`, the WebTransport default lobby is
    `https://localhost:4433`, which can't work on a public page. Use WebSocket
@@ -599,7 +599,7 @@ without a GC at 8 players in the bench, which puts a busy room around 85 MB,
 under 128 MB [estimate]. Whether `ArrayBuffer`s count toward the limit isn't
 documented; assume they do.
 
-The bundle is small: `deno bundle --minify server/game_server.js` is 415 KB (143
+The bundle is small: `deno bundle --minify server/game_server.ts` is 415 KB (143
 KB gzipped), against a 64 MiB limit with no compressed limit [measured, docs].
 No server code busy-waits on the clock, which matters because `Date.now()` and
 `performance.now()` don't advance while a DO runs code [docs].
@@ -640,7 +640,7 @@ rooms, not the room slots of step 5.
    run `tools/room/room_bench.js` bots against it. Record whether spawning or
    ticking hits error 1102, the isolate's memory, whether timers keep ticking
    with open sockets, and the billed requests on the dashboard.
-2. Lazy pak in rooms, behind a `game_server.js` flag.
+2. Lazy pak in rooms, behind a `game_server.ts` flag.
 3. Allocate the client pools in `CL_Init` instead of at import.
 4. Batch moves on the WebSocket transport (client and server in one PR).
 5. The lobby as a hibernating DO with fixed room slots and a daily budget

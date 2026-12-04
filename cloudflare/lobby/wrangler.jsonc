@@ -23,7 +23,7 @@
   ],
   "workers_dev": true,
   "vars": {
-    // Turnstile on LOBBY_HOST (server/turnstile.js): the game page's
+    // Turnstile on LOBBY_HOST (server/turnstile.ts): the game page's
     // hostnames, never localhost here. The check is on only while the
     // TURNSTILE_SITEKEY secret is stored.
     "TURNSTILE_HOSTNAMES": "quake.anglezarke.games",

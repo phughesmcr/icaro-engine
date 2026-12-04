@@ -43,7 +43,7 @@ import {
   Sys_SetClockOverride,
   Sys_SetRandomSeed,
 } from "../src/platform/sys.ts";
-import { GD_DATA_DIR, GD_ID1_DIR, GD_MAPS } from "../server/game_data.js";
+import { GD_DATA_DIR, GD_ID1_DIR, GD_MAPS } from "../server/game_data.ts";
 import { TD_Mount } from "./test_data.js";
 import { qcvm } from "../src/core/progs_state.ts";
 import { host_timing } from "../src/core/host_state.ts";

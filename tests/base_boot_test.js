@@ -9,7 +9,7 @@
 
 import { assertEqual } from "./assert.js";
 import { fileURLToPath } from "node:url";
-import { headless_frame, headless_init } from "../server/headless_host.js";
+import { headless_frame, headless_init } from "../server/headless_host.ts";
 import { Con_SetAgentHook } from "../src/core/console.ts";
 import { con_state } from "../src/core/con_state.ts";
 import { COM_FindFile } from "../src/core/pak.ts";

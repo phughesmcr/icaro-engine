@@ -66,7 +66,7 @@ the page with `?game=hipnotic` or `?game=rogue`. This is WinQuake's `-hipnotic`
 / `-rogue`: the pack's paks load after id1's, so its progs, graphics and maps
 win, and the status bar and multiplayer menu switch to the pack's layout and
 levels. Mission packs need registered id1 data (`pak0.pak` and `pak1.pak` in
-Options, Game data). For multiplayer, start the lobby (or `game_server.js`) with
+Options, Game data). For multiplayer, start the lobby (or `game_server.ts`) with
 the same `-hipnotic` or `-rogue` flag.
 
 #### Console commands for mods and maps
@@ -131,7 +131,7 @@ above); serve them with a Range-capable server. The rerelease's maps load with
 its own progs, BSP2 included; skyboxes, `.lit` lighting, fog, the effect lights
 and MD5 models are supported too, and
 [docs/rerelease-gaps.md](docs/rerelease-gaps.md) records how each gap was
-closed. For multiplayer, start the lobby (or `game_server.js`) with
+closed. For multiplayer, start the lobby (or `game_server.ts`) with
 `-pak ~/.quake/rerelease/id1/pak0.pak` and the same `-game` or mission-pack
 flag.
 

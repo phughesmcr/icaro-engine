@@ -340,7 +340,7 @@ file and LibreQuake's unpacked ones. It never holds `gfx/pop.lmp`.
 - A missing or bad engine pak is a console warning, never a `Sys_Error`; each
   asset has a fallback or is simply not drawn.
 - `game` changes reload the page in the browser, so it is mounted again.
-- Client only. `game_server.js` and `headless_host.js` have nothing to draw and
+- Client only. `game_server.ts` and `headless_host.ts` have nothing to draw and
   don't mount it.
 
 **The modified check.** `COM_LoadPackDirectory` (`pak.ts:170`) sets

@@ -1,5 +1,6 @@
+// @ts-nocheck: renamed from .js; typed in the next PR.
 // Lobby for browser-hosted rooms: the state machine shared by the Deno lobby
-// (server/lobby_server.js) and the Cloudflare lobby Worker
+// (server/lobby_server.ts) and the Cloudflare lobby Worker
 // (cloudflare/lobby/). The design is docs/browser-hosted-rooms.md,
 // "Signalling and the lobby". New module, with no C counterpart.
 //
@@ -19,7 +20,7 @@
 // hibernates, so each session's state is a plain record (record()) that the
 // caller can store with its socket and hand back to restore().
 //
-// Frames are [type u8][len u16le][payload], as in server/lobby_server.js.
+// Frames are [type u8][len u16le][payload], as in server/lobby_server.ts.
 // JSON payloads:
 //   LOBBY_HOST       { map, maxPlayers, hostName, options, public, turnstile }
 //   LOBBY_HEARTBEAT  { players }                 host only, every 30 s
@@ -34,19 +35,19 @@
 //                        heartbeat, for the connections it opens next
 //   LOBBY_SIGNAL_RELAY   { from, kind, data }
 //   LOBBY_VERIFY         { sitekey, action }: send the request again with a
-//                        Turnstile token in `turnstile` (server/turnstile.js)
+//                        Turnstile token in `turnstile` (server/turnstile.ts)
 //   LOBBY_ERROR          text
 // A joiner sees signals from the room under the code it addressed them to; a
 // host sees each joiner under a peer id the lobby made up.
 
-import { TURNSTILE_ACTION_CREATE_ROOM } from "./turnstile.js";
+import { TURNSTILE_ACTION_CREATE_ROOM } from "./turnstile.ts";
 import {
   DEFAULT_MAP,
   Room_ClampMaxPlayers,
   Room_SanitizeGameOptions,
   Room_SanitizeHostName,
   Room_SanitizeMapName,
-} from "./room_config.js";
+} from "./room_config.ts";
 
 export const LOBBY_LIST = 0x01;
 export const LOBBY_JOIN = 0x02;
@@ -279,7 +280,7 @@ export class RtcLobby {
    * client that has just hosted or joined. isCodeTaken( code ): true if the
    * caller already uses a room code. randomBytes( n ): n random bytes.
    * turnstile( token, ip, action ): Turnstile_Check's answer for a
-   * LOBBY_HOST's token (server/turnstile.js), or null for no check.
+   * LOBBY_HOST's token (server/turnstile.ts), or null for no check.
    * iceRefreshMs: once a host's ICE servers are this old, its next
    * heartbeat mints fresh ones and sends them as LOBBY_ICE (null: never,
    * for STUN only or credentials that outlast any room).

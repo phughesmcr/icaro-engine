@@ -12,7 +12,7 @@ import {
   MODERN_META,
   MODERN_VERSION,
 } from "./agent_mcp_client.js";
-import { GD_MAPS } from "../server/game_data.js";
+import { GD_MAPS } from "../server/game_data.ts";
 
 const TOOL_NAMES = [
   "start",

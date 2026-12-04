@@ -76,7 +76,7 @@ usage). How it differs from the design below:
 Parts of phases 2 and 3 are built too (status checked against the code at `dev`
 `694b2cc`; measurements are the PRs', not rerun):
 
-- Headless play: `server/headless_host.js` runs the host, a local server and a
+- Headless play: `server/headless_host.ts` runs the host, a local server and a
   loopback client under Deno with no rendering (#191). Its header gives the
   usage.
 - MCP server: `server/agent_mcp.ts` (stdio, `deno task agent-mcp`) runs the
@@ -95,8 +95,8 @@ Parts of phases 2 and 3 are built too (status checked against the code at `dev`
   replays a seeded action log (moving, firing, a console command) against the
   process's first game and gets the same hash.
 - MCP content: with no arguments the server mounts the repository's LibreQuake
-  (`server/game_data.js`). Arguments choose other local data in the data folder
-  (`$ICARO_DATA`, else `~/.quake/`; `server/data_dir.js`). They belong to the
+  (`server/game_data.ts`). Arguments choose other local data in the data folder
+  (`$ICARO_DATA`, else `~/.quake/`; `server/data_dir.ts`). They belong to the
   process, not to `start`, because content mounts before `Host_Init`, which runs
   once; to change content, restart the server.
   - `-base id1|rerelease|librequake|icaro`: as the browser's `?base=`. `id1`
@@ -533,7 +533,7 @@ document it. A useful `goto` needs a graph. Options, in order:
     and `screenshot`. Each returns the default text observation. As built, the
     headless `screenshot` returns an error instead (see Status).
   - The headless loopback client this needed is built
-    (`server/headless_host.js`), and the stdio server is (`server/agent_mcp.ts`;
+    (`server/headless_host.ts`), and the stdio server is (`server/agent_mcp.ts`;
     see Status).
   - Without rendering, the `screen` and `rl` pixel tiers are unavailable, but
     the text tiers work, and this is where uncapped speed matters.
