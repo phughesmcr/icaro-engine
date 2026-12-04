@@ -116,6 +116,9 @@ export const cl_listener: SoundListener = {
   get frametime() {
     return host_timing.host_frametime;
   },
+  get forceunderwater() {
+    return cl.forceunderwater;
+  },
 };
 
 /**
