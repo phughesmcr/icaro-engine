@@ -4,7 +4,7 @@ Developer tools. None of them ships with the game. Each folder's README, where
 it has one, says how to run it; `deno.json` has a task for the common ones.
 
 - `agent/`: the offline navigation-graph builder (`nav_build.js`) and the
-  Gymnasium env (`icaro_env.py`) for agents and RL (`docs/agent-interface.md`).
+  Gymnasium env (`icaro_env.py`) for agents and RL (`docs/design/agent-interface.md`).
 - `base/`: builds, compiles and previews Icaro's own base content
   (`deno task base-build`, `base-qc`, `base-render`; `docs/base-content.md`).
 - `bench/`: benchmarks with checksums (`deno task bench-ab`).

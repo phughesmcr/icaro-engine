@@ -5,7 +5,7 @@ Status: tier 0 done (#217); tier 1 done (#218); tier 2 done (#219); tier 3 done
 b8f46e7 (2026-11-26), after #205–#215 merged. This file keeps the decisions and
 the tier status; the measurements, trial results, per-tier verification steps
 and the recipe open PRs used to catch up are in git history:
-`git show 3ab989a:docs/style-cleanup-plan.md`.
+`git show 3ab989a:docs/archive/style-cleanup-plan.md`.
 
 ## Decisions
 

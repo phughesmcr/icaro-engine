@@ -23,7 +23,7 @@
 //
 // What is turned off, and how:
 // - Video: VID_Init runs in headless mode (no WebGLRenderer), and the client
-//   is registered with no Renderer (docs/engine-interfaces.md 2.5, decision
+//   is registered with no Renderer (docs/design/engine-interfaces.md 2.5, decision
 //   4): SCR_UpdateScreen skips V_RenderView (view refdef plus the 3D pass),
 //   so r_refdef is not updated, and models load without GPU data or client
 //   assets (Mod_SetLoadClientAssets). The 2D pass (console, status bar,

@@ -1,5 +1,5 @@
 // The client state the renderer modules read, bound once through the port
-// (Renderer.bind, docs/engine-interfaces.md 2.1 and 2.2). Replaces r_scene.
+// (Renderer.bind, docs/design/engine-interfaces.md 2.1 and 2.2). Replaces r_scene.
 // Null until bound, as r_scene.cl was null until client.ts set it: tests and
 // tools that load renderer modules without a client keep the same early
 // returns. Three-free, so the renderer modules can share it without a cycle.

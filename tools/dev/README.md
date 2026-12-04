@@ -1,7 +1,7 @@
 # Developer tools
 
 Tools for building Icaro: scripted sessions that inspect, drive and verify the
-engine. Not for playing it (`docs/agent-interface.md`). Web-only: no C
+engine. Not for playing it (`docs/design/agent-interface.md`). Web-only: no C
 counterpart.
 
 ## Run a script

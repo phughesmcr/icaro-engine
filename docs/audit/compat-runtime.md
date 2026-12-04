@@ -205,7 +205,7 @@ check with Quoth's data.
   of retail, shareware, hipnotic, rogue, rerelease id1 (including `test/` and
   `vault/`), mg1 (including the 11 BSP2 maps), mg3 (including `secret2`: 607
   models, 1467 edicts) and the 8 community maps. This extends
-  `docs/rerelease-gaps.md` "Headless spawn" (no client, 100 frames, no
+  `docs/archive/rerelease-gaps.md` "Headless spawn" (no client, 100 frames, no
   mission-pack flags) to a client signed on, 300 frames, flags set, and both
   deathmatch and coop with four slots.
 - `couldn't exec config.cfg` and `autoexec.cfg` print on the first map only, as
@@ -251,6 +251,6 @@ check with Quoth's data.
 - #240 (BYO paks from browser storage): the game-directory order (directories
   before `Host_Init`) in finding 1 applies to that loader too.
 - #242 (status docs): numbers in the coverage table can replace the "Headless
-  spawn" section in `docs/rerelease-gaps.md`, which says the mission-pack flags
+  spawn" section in `docs/archive/rerelease-gaps.md`, which says the mission-pack flags
   were not set.
 - #235, #238, #239 and #241 were not touched by this track.

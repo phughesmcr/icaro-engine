@@ -1,4 +1,4 @@
-// The installed client half of the game module (docs/engine-interfaces.md 2.7,
+// The installed client half of the game module (docs/design/engine-interfaces.md 2.7,
 // as phase 4 decided it in docs/archive/architecture-phases-2026-12.md). The
 // engine client (cl_*, client.ts, view.ts, the engine half of gl_screen.ts) and
 // core's keys.ts and console.ts call game code only through the GameClient and

@@ -552,7 +552,7 @@ export function NET_Connect(
 // (SYS_DEFAULT_LOBBY), and a page on any other host uses WebSocket and the
 // lobby at /mp on its own host (WS_DefaultServer): WebTransport's default
 // lobby, https://localhost:4433, can't work for a public page, and WebTransport
-// doesn't reach a lobby behind Cloudflare (docs/always-on-hosting.md).
+// doesn't reach a lobby behind Cloudflare (docs/archive/always-on-hosting.md).
 
 function _NET_PageParam(name: string): string | null {
   const loc = globalThis.location;

@@ -31,7 +31,7 @@ browser's frame loop running after an unexpected throw, and ends the room with
 `Host_Error` if frames keep failing (#314; not tried with a hosted room and a
 guest); and a joiner that leaves to download the server's map rejoins with the
 reconnect's bounded retries, 6 attempts in all, instead of one `connect` (#317).
-[A browser check](archive/browser-check-2026-11-28.md) of `3c2e5e0` (#315),
+[A browser check](../archive/browser-check-2026-11-28.md) of `3c2e5e0` (#315),
 between two tabs of one pane over a local lobby, passed the join and the guest
 limits, and checked the hidden host mostly with a faked hidden state. It had a
 guest stay dropped after 2 of 5 `changelevel`s that needed a download; #317
@@ -53,7 +53,7 @@ guests (#331); and the page's libraries are served from its own origin (#332,
 tried in a live room. They need a client redeploy, #329 in the host's browser;
 none was done or checked here. The lobby's code didn't change. On 2026-11-29 the
 maintainer redeployed both Workers from `dev` `62e731c` and
-[tested the live site](archive/live-test-2026-11-29.md): a desktop hosted, a
+[tested the live site](../archive/live-test-2026-11-29.md): a desktop hosted, a
 phone on mobile data joined through the Cloudflare lobby, and the hidden host,
 the guest limits, a rejoin after airplane mode and a `disconnect` during it all
 worked. Whether that room went through TURN wasn't checked. At `dev` `a04d782`
@@ -67,7 +67,7 @@ multiplayer that doesn't depend on the maintainer's Mac or a paid server, on
 desktop and mobile. One player's browser tab hosts the room, the way a NetQuake
 listen server does, and the other players join it directly over WebRTC.
 
-Tags, as in [always-on-hosting.md](always-on-hosting.md):
+Tags, as in [always-on-hosting.md](../archive/always-on-hosting.md):
 
 - **[docs]**: read on the cited page on 2026-11-25.
 - **[code]**: read in this repo.
@@ -488,7 +488,7 @@ from locking by itself, and joiners say "Waiting for the host" after 3 s without
 a message (`src/core/client/cl_reconnect.js`).
 
 **A shown host short of animation frames** (#321; the table above predates it).
-A [browser check](archive/browser-check-2026-11-28.md#hidden-host-304) saw the
+A [browser check](../archive/browser-check-2026-11-28.md#hidden-host-304) saw the
 desktop app's pane run about 2 `requestAnimationFrame` callbacks a second for
 about 40 s while the host's page still said `visible`. A frame adds at most 0.1
 s of game time, as in C (`_Host_FilterTime`), so the room ran at about a tenth

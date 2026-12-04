@@ -1,4 +1,4 @@
-// Not in C. The client's side of the Renderer port (docs/engine-interfaces.md
+// Not in C. The client's side of the Renderer port (docs/design/engine-interfaces.md
 // 2.1, 2.2, 2.4): the one RenderFrame, RenderWorld and SoundListener the
 // client owns, allocated once at import and bound by CL_Host_Register. The
 // clock, replaceable client state and world model are getters over the

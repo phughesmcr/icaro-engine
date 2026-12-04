@@ -1,6 +1,6 @@
 // Memory attribution for one room: the JS heap and off-heap (ArrayBuffer)
 // memory after a full GC at each stage of game_server.ts's Host_Init_Server,
-// without networking. Used for docs/always-on-hosting.md; not part of the
+// without networking. Used for docs/archive/always-on-hosting.md; not part of the
 // game or CI.
 //
 //   deno run -A --v8-flags=--expose-gc tools/room/room_memory_probe.js [map] [pak] [--lazy]

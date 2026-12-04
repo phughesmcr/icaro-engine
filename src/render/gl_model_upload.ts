@@ -524,7 +524,7 @@ function GL_CreateFallbackTexture(fallback: texture_t): void {
 }
 
 /**
- * The three.js renderer's ModelUploader (docs/engine-interfaces.md 2.2): the
+ * The three.js renderer's ModelUploader (docs/design/engine-interfaces.md 2.2): the
  * GPU texture and mesh calls model loading makes. Renderer.models.
  */
 export const GL_ModelUploader: ModelUploader = {

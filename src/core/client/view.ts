@@ -1025,7 +1025,7 @@ export function V_RenderView() {
   if (cl_state.cl_renderer === null) return;
 
   // The renderer reads these from the frame, not from client state
-  // (docs/engine-interfaces.md 2.1)
+  // (docs/design/engine-interfaces.md 2.1)
   cl_frame.drawviewmodel = V_DrawViewModel();
   cl_frame.v_gamma = v_gamma.value;
   cl_frame.v_contrast = v_contrast.value;

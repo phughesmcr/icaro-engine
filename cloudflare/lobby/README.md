@@ -2,7 +2,7 @@
 
 A Cloudflare Worker and one Durable Object that list rooms hosted in players'
 browsers and relay their WebRTC signals. The design is
-[docs/browser-hosted-rooms.md](../../docs/browser-hosted-rooms.md). The room
+[docs/design/browser-hosted-rooms.md](../../docs/design/browser-hosted-rooms.md). The room
 table and relay are `server/lobby_rtc.ts`, shared with the Deno lobby
 (`deno task lobby`), which serves the same protocol for local development.
 

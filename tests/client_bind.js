@@ -1,5 +1,5 @@
 // What CL_Host_Register does for the game's client half in tests
-// (docs/engine-interfaces.md 2.7): make Quake's GameClient with the services
+// (docs/design/engine-interfaces.md 2.7): make Quake's GameClient with the services
 // a test needs and install it, with Quake's temp entities and profile id,
 // where the engine calls them. Before the GameClient, tests handed menu.ts, sbar.ts and
 // gl_screen.ts their engine state through M_SetExternals, Sbar_SetExternals

@@ -8,7 +8,7 @@
 // compares the syntax trees, ignoring positions, comments, raw source text
 // (quote style, number spelling) and redundant parentheses. It also accepts
 // the changes deno fmt makes with this repository's settings
-// (docs/style-cleanup-plan.md):
+// (docs/archive/style-cleanup-plan.md):
 //   - braces added or removed around a single statement (useBraces). The
 //     trees are already parsed, so an `else` belongs to the same `if` either
 //     way, and a lone declaration can't be a bare body in a module;

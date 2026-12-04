@@ -10,7 +10,7 @@ base-commit checkout helper (`tools/dev/README.md`), and **Done (#522):** step
 the end.
 
 This is about the tools an agent uses to **build** Icaro: to inspect, drive and
-verify it. `../agent-interface.md` is about agents **playing** it, and its
+verify it. `agent-interface.md` is about agents **playing** it, and its
 fair-play rule (no truth tiers on a remote server) stands.
 
 ## What exists
@@ -94,7 +94,7 @@ Outside the window, counted separately:
 - `../archive/fidelity-baseline-2026-12.md`'s sweep of 360 maps used a scratch
   headless driver, and its command and cvar diff against Ironwail was one-off
   too.
-- `../rerelease-gaps.md` (throwaway scripts) and
+- `../archive/rerelease-gaps.md` (throwaway scripts) and
   `../perf/perf-device-2026-12.md` (one-off probes).
 
 **Limits of the evidence.** No session logged time, so "time saved" below is a
@@ -286,9 +286,9 @@ The maintainer decided:
 8. No baseline images are committed: compare against a commit.
 9. The reference lookup reads pinned clones on demand. No name index is
    committed.
-10. The unbuilt items of `../agent-interface.md` are folded into the plan.
+10. The unbuilt items of `agent-interface.md` are folded into the plan.
 
-### Where the unbuilt `../agent-interface.md` items go
+### Where the unbuilt `agent-interface.md` items go
 
 The maintainer asked for these to be folded in. The homes below are a proposal.
 

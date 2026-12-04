@@ -30,13 +30,13 @@ export const PROTOCOL_VERSION = 15;
 // accepts protocol 15 for NetQuake demos (the attract demos), and reads
 // those messages in their NetQuake form. Demos recorded by Icaro builds
 // before this protocol (15 plus packet entities) no longer play.
-// svc_serverinfo opens with the versioned hello (docs/protocol-design.md,
+// svc_serverinfo opens with the versioned hello (docs/design/protocol-design.md,
 // "The hello"): after 1015, a 0 byte where the first 1015 builds sent
 // maxclients, then ICARO_REVISION, the game profile id and the required and
 // optional capability words, then the body as before.
 export const PROTOCOL_ICARO = 1015;
 
-// Icaro wire revisions (docs/protocol-design.md, "Versioning rules"). The
+// Icaro wire revisions (docs/design/protocol-design.md, "Versioning rules"). The
 // server sends ICARO_REVISION. Revision 0 is the 1015 stream from before the
 // versioned hello (svc_serverinfo had maxclients where the marker is now,
 // and Icaro's svcs had the *_rev0 numbers); the client still reads it for
@@ -223,7 +223,7 @@ export const clc_disconnect = 2;
 export const clc_move = 3; // [usercmd_t]
 export const clc_stringcmd = 4; // [string] message
 
-// Icaro's engine layer (docs/protocol-design.md, "Two layers"): svcs and
+// Icaro's engine layer (docs/design/protocol-design.md, "Two layers"): svcs and
 // clcs 96 to 127 are Icaro's own, the same for every game profile. 0 to 95
 // belong to the game, since QuakeC writes them by hand. 96 to 126 carry no
 // length, so the client must know each one a revision or a required
@@ -292,7 +292,7 @@ export const svc_serversequence = 99; // [long] server frame sequence number
 export const svc_icaro_ext = 127;
 export const ICARO_EXT_HEADER_BYTES = 1 + 2 + 2;
 
-// svc_icaro_ext ids (docs/protocol-design.md, "The escape message").
+// svc_icaro_ext ids (docs/design/protocol-design.md, "The escape message").
 // ICARO_EXT_ENTSCALE, with ICAP_OPT_ENTSCALE: [short entnum] [byte scale]
 // pairs, ENTSCALE_* bytes, for every entity and player whose scale isn't
 // ENTSCALE_DEFAULT. It is the whole state, not a delta: the server writes it

@@ -1,4 +1,4 @@
-// Not in C. Builds the browser's renderer (docs/engine-interfaces.md 2.5):
+// Not in C. Builds the browser's renderer (docs/design/engine-interfaces.md 2.5):
 // the only importer of the three.js implementation, imported only by
 // main.js. Dedicated and headless hosts don't import it, so they never load
 // three.js through the client.

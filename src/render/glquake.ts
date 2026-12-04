@@ -399,7 +399,7 @@ export const gl_subdivide_size: CvarDesc = {
 };
 
 // gl_draw.c gl_filter_min / gl_filter_max live in the three-free
-// gl_texfilter.ts (docs/engine-interfaces.md 3.1, 2D); re-exported here for
+// gl_texfilter.ts (docs/design/engine-interfaces.md 3.1, 2D); re-exported here for
 // the renderer modules and tests that read them through glquake.ts.
 export {
   GL_LINEAR,

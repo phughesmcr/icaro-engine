@@ -43,7 +43,7 @@ on findings 4 and 9 at `409254d`. The rest of this file is the older snapshot.
   safe directory name and `-quoth` exists (#277). The headless host mounts
   several `-game` directories; a URL names one and the servers take one. Since
   #325 the agent MCP server takes content arguments, several `-game` among them
-  (`../agent-interface.md`; no content was played past its first second).
+  (`../design/agent-interface.md`; no content was played past its first second).
   LibreQuake is the default content as `?base=librequake`, not as an `lq1` game
   directory.
 - LibreQuake section: no pak is tracked (#270). `demo1.dem` (protocol 15),

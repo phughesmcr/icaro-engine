@@ -29,7 +29,7 @@ export interface model_state_t {
   /** models in mod_known (mod_shared.ts) in use; Mod_FindName adds them */
   mod_numknown: number;
   /**
-   * Web-only: the renderer's ModelUploader (docs/engine-interfaces.md 2.2),
+   * Web-only: the renderer's ModelUploader (docs/design/engine-interfaces.md 2.2),
    * registered by Renderer.init through Mod_RegisterUploader. Dedicated
    * servers, the headless host and tests without a renderer leave it null,
    * so model loading builds pure CPU data without pulling three or gl_*

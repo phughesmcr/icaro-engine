@@ -1,4 +1,4 @@
-// Quake's client half: the GameClient (docs/engine-interfaces.md 2.7) that
+// Quake's client half: the GameClient (docs/design/engine-interfaces.md 2.7) that
 // the engine client calls for the menus, the HUD, intermission and the
 // powerup colour shifts. Not in C, where the client calls menu.c, sbar.c and
 // view.c's item checks directly.

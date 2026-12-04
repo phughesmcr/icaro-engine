@@ -1,4 +1,4 @@
-// Collapse the C-style comment banners (tier 2 of docs/style-cleanup-plan.md).
+// Collapse the C-style comment banners (tier 2 of docs/archive/style-cleanup-plan.md).
 //
 // Usage, from the repository root:
 //   deno run --allow-read --allow-write --allow-run=git tools/archive/collapse_banners.js [--dry] [<file>...]
