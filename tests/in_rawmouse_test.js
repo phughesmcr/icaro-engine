@@ -1,15 +1,15 @@
+// in_web.ts: raw mouse pointer lock (unadjustedMovement, its retry and the
+// fullscreen fallback) and the browser input handlers.
 import { assertEqual } from "./assert.js";
-import { key_state } from "../src/core/key_state.ts"; // Tests for in_rawmouse: pointer lock with unadjustedMovement, the retry
-// without it where the browser rejects the option, and that the rejection
-// doesn't count towards the fullscreen fallback (pointerLockUnavailable).
+import { key_state } from "../src/core/key_state.ts";
 
-// Bootstrap the renderer's existing circular module graph in its safe order.
+// Load the renderer's module cycle in its safe order.
 await import("../src/render/gl_rsurf.ts");
-
 const cmd = await import("../src/core/cmd.ts");
 const cvar = await import("../src/core/cvar.ts");
 const keys = await import("../src/core/keys.ts");
 const input = await import("../src/platform/browser/in_web.ts");
+const { sensitivity } = await import("../src/core/client/cl_main.ts");
 
 function makeElement(tag) {
   const listeners = new Map();
@@ -55,6 +55,7 @@ function makeEvent(props) {
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 cmd.Cbuf_Init();
+
 cmd.Cmd_Init();
 
 // Installs a fake DOM, runs IN_Init, then fn( dom, requests ); requests
@@ -350,4 +351,60 @@ Deno.test("a click while a raw request is unsettled makes no second request", as
     );
     assertEqual(dom.fullscreen(), 0, "the refusal counted once");
   });
+});
+
+function makeEventTarget() {
+  const listeners = new Map();
+  return {
+    listeners: listeners,
+    addEventListener(type, listener) {
+      listeners.set(type, listener);
+    },
+    removeEventListener(type, listener) {
+      if (listeners.get(type) === listener) listeners.delete(type);
+    },
+  };
+}
+
+Deno.test("mouse input uses the registered sensitivity cvar", () => {
+  let registered = cvar.Cvar_FindVar("sensitivity");
+  if (registered === null) {
+    cvar.Cvar_RegisterVariable(sensitivity);
+    registered = cvar.Cvar_FindVar("sensitivity");
+  }
+  assertEqual(registered, sensitivity, "registered sensitivity binding");
+
+  const oldDocumentDescriptor = Object.getOwnPropertyDescriptor(
+    globalThis,
+    "document",
+  );
+  const oldSensitivity = sensitivity.string;
+  const documentTarget = makeEventTarget();
+  const inputTarget = makeEventTarget();
+  documentTarget.body = inputTarget;
+  documentTarget.pointerLockElement = null;
+  Object.defineProperty(globalThis, "document", {
+    configurable: true,
+    value: documentTarget,
+  });
+
+  try {
+    cvar.Cvar_Set("sensitivity", "7");
+    input.IN_Init(inputTarget);
+    documentTarget.pointerLockElement = inputTarget;
+    documentTarget.listeners.get("pointerlockchange")();
+    inputTarget.listeners.get("mousemove")({ movementX: 2, movementY: -1 });
+
+    const movement = input.IN_MouseMove();
+    assertEqual(movement.mx, 14, "horizontal mouse sensitivity");
+    assertEqual(movement.my, -7, "vertical mouse sensitivity");
+  } finally {
+    input.IN_Shutdown();
+    cvar.Cvar_Set("sensitivity", oldSensitivity);
+    if (oldDocumentDescriptor === undefined) {
+      delete globalThis.document;
+    } else {
+      Object.defineProperty(globalThis, "document", oldDocumentDescriptor);
+    }
+  }
 });

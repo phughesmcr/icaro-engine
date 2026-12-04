@@ -1458,7 +1458,7 @@ Also these, which reach state the port replaces:
   keep working unchanged; if 2D copies instead, they need `session.newMap`, and
   their checksums must not change either way.
 
-- `tests/external_textures_test.js:11` and `gl_draw_palette255_test.js:8` import
+- `tests/external_textures_test.js:11` and `gl_model_test.js` import
   `gl_model_upload.js`, whose import today registers the uploader
   (`gl_model_upload.js:527`). When 2D removes that (2.2), a test that needs draw
   data registers the uploader itself with `Mod_RegisterUploader`.

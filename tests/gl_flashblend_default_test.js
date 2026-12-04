@@ -1,7 +1,7 @@
 // gl_flashblend's default and the player's saved value. Its own file: it
 // registers the cvar, which can happen only once per module instance.
 
-// gl_rsurf.ts first, as in gl_rmain_dlight_pad_test.js
+// gl_rsurf.ts first, as in gl_rmain_test.js
 import { assertEqual } from "./assert.js";
 await import("../src/render/gl_rsurf.ts");
 const { gl_flashblend } = await import("../src/render/glquake.ts");

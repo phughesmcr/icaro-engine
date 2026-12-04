@@ -1,6 +1,5 @@
 // MP-1: packet entities and player info stop gracefully on a full datagram,
 // and the server's stored frame matches what the client rebuilds.
-
 import { assert } from "./assert.js";
 import { sizebuf_t } from "../src/core/common.ts";
 import {
@@ -60,7 +59,7 @@ import {
   LOOP_QUEUE_BYTES,
   Loop_SendMessage,
   Loop_SendUnreliableMessage,
-} from "../src/core/net_loop.ts"; // after sv_main.ts: TDZ
+} from "../src/core/net_loop.ts";
 import { server_context } from "../src/core/server_context.ts";
 
 function makeMsg(size) {
@@ -818,4 +817,13 @@ Deno.test("PE_SOLID is sent only on change, carries the box, and clears", () => 
       "explobox lost its box",
     );
   });
+});
+
+Deno.test("MAX_EDICTS fits the packet entities protocol", () => {
+  assert(MAX_EDICTS > 600, `MAX_EDICTS is ${MAX_EDICTS}`);
+  assert(MAX_EDICTS - 1 <= PE_ENT_MASK, "entity numbers must fit PE_ENT_BITS");
+  assert(
+    MAX_PACKET_ENTITIES >= MAX_EDICTS,
+    "packet cap must not bind before the edict limit",
+  );
 });

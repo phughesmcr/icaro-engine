@@ -4,8 +4,9 @@
 // and the world and brush materials alpha-test it at 0.666. Other textures
 // load as before.
 
-// Bootstrap the renderer's existing circular module graph in its safe order.
 import { assertEqual } from "./assert.js";
+
+// Bootstrap the renderer's existing circular module graph in its safe order.
 const gl_rsurf = await import("../src/render/gl_rsurf.ts");
 const gl_model = await import("../src/core/gl_model.ts");
 const bspfile = await import("../src/core/bspfile.ts");

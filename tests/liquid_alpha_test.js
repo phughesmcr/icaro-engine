@@ -1,8 +1,9 @@
 // QuakeSpasm's per-liquid alpha: r_lavaalpha, r_slimealpha, r_telealpha
 // (0 falls back to r_wateralpha) and the worldspawn _wateralpha keys.
 
-// Bootstrap the renderer's existing circular module graph in its safe order.
 import { assertEqual } from "./assert.js";
+
+// Bootstrap the renderer's existing circular module graph in its safe order.
 const gl_rsurf = await import("../src/render/gl_rsurf.ts");
 const gl_model = await import("../src/core/gl_model.ts");
 const { cl } = await import("../src/core/client/client.ts");

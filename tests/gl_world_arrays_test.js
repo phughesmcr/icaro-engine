@@ -1,8 +1,9 @@
 // World texture arrays (src/render/gl_world_arrays.ts) and the merged world
 // batches built on them (R_MergeWorldBatchGroups, step 6.6b).
 
-// Bootstrap the renderer's existing circular module graph in its safe order.
 import { assertEqual } from "./assert.js";
+
+// Bootstrap the renderer's existing circular module graph in its safe order.
 const gl_rsurf = await import("../src/render/gl_rsurf.ts");
 await import("../src/render/gl_rmain.ts");
 const arrays = await import("../src/render/gl_world_arrays.ts");

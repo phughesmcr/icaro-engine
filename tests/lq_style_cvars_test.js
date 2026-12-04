@@ -2,11 +2,12 @@
 // LibreQuake's style_ironwail_*.cfg and dev.cfg set (see gl_softemu.ts,
 // gl_rdebug.ts and vid.ts VID_SetScaleDivisor).
 
-// Bootstrap the renderer's existing circular module graph in its safe order.
 import { assertEqual } from "./assert.js";
 import { host_state } from "../src/core/host_state.ts";
 import { r_bound } from "../src/core/r_bind.ts";
 import { vid_state } from "../src/platform/vid_state.ts";
+
+// Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../src/render/gl_rsurf.ts");
 
 const gl_rmisc = await import("../src/render/gl_rmisc.ts");

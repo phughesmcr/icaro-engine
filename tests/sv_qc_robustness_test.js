@@ -2,8 +2,7 @@
 // fatal, empty float keys parse as 0, bad edict numbers in the interpreter
 // become a PR_RunError, ED_FieldAtOfs finds .modelindex, unknown map keys go
 // to Con_DPrintf, and SV_Move keeps C's by-value trace semantics.
-
-import { assertEqual } from "./assert.js";
+import { assert, assertEqual } from "./assert.js";
 import * as common from "../src/core/common.ts";
 import { server_context } from "../src/core/server_context.ts";
 import { CONTENTS_EMPTY } from "../src/core/bspfile.ts";
@@ -28,20 +27,33 @@ import {
 } from "../src/core/pr_edict.ts";
 import { PR_ExecuteProgram } from "../src/core/pr_exec.ts";
 import { PR_SetStatements, PR_SetStringsData } from "../src/core/progs.ts";
-import { SOLID_BBOX, ss_active, sv } from "../src/core/server/server.ts";
+import {
+  MOVETYPE_STEP,
+  SOLID_BBOX,
+  SOLID_BSP,
+  ss_active,
+  sv,
+  svs,
+} from "../src/core/server/server.ts";
 import {
   MOVE_NORMAL,
   SV_ClearWorld,
+  SV_HullForEntity,
   SV_LinkEdict,
   SV_Move,
 } from "../src/core/server/world.ts";
 import { qcvm } from "../src/core/progs_state.ts";
 import { TP_InitPrEdict } from "./pr_bind.js";
+import { SV_StartSound } from "../src/core/server/sv_main.ts";
+
+const { Room_RunFrame } = await import("../server/game_server.js");
 
 const PF_OBJERROR = 11;
 
 const printed = [];
+
 const dprinted = [];
+
 common.Con_SetPrintFunctions(
   (fmt, ...args) => printed.push([fmt, ...args].join(" ")),
   (fmt, ...args) => dprinted.push([fmt, ...args].join(" ")),
@@ -475,4 +487,131 @@ Deno.test("SV_Move returns its own trace, clipped to the nearest entity", () => 
   } finally {
     restore();
   }
+});
+
+// Save and restore every sv field a test may change (Host_ShutdownServer
+// replaces them all).
+function withSavedServer(fn) {
+  const saved = Object.assign({}, sv);
+  const oldProgsSV = server_context.sv;
+  const oldClients = svs.clients;
+  const oldMaxclients = svs.maxclients;
+
+  try {
+    return fn();
+  } finally {
+    Object.assign(sv, saved);
+    server_context.sv = oldProgsSV;
+    svs.clients = oldClients;
+    svs.maxclients = oldMaxclients;
+  }
+}
+
+// A world with no brushes, big enough to split into area nodes
+function setupWorldZzSplit(numEdicts) {
+  const emptyHull = {
+    firstclipnode: CONTENTS_EMPTY,
+    lastclipnode: CONTENTS_EMPTY,
+    clipnodes: [],
+    planes: [],
+    clip_mins: new Float32Array(3),
+  };
+  const worldmodel = {
+    type: 0,
+    hulls: [emptyHull, emptyHull, emptyHull],
+    mins: new Float32Array([-4096, -4096, -4096]),
+    maxs: new Float32Array([4096, 4096, 4096]),
+  };
+
+  sv.edicts = PR_AllocEdicts(numEdicts, 105);
+  sv.num_edicts = numEdicts;
+  sv.max_edicts = numEdicts;
+  sv.models = new Array(256).fill(null);
+  sv.models[1] = worldmodel;
+  sv.worldmodel = worldmodel;
+  sv.time = 1;
+  server_context.sv = sv;
+  SV_ClearWorld();
+  return sv.edicts;
+}
+
+function expectHostError(action, message) {
+  let caught = null;
+  try {
+    action();
+  } catch (error) {
+    caught = error;
+  }
+
+  assert(
+    caught !== null && caught.message === "Host_Error: " + message,
+    `expected Host_Error ${message}, got ${caught}`,
+  );
+}
+
+Deno.test("map and QuakeC errors that Ironwail made recoverable use Host_Error", () => {
+  withSavedServer(() => {
+    sv.active = false; // no server to shut down
+    expectHostError(
+      () => SV_StartSound(null, 0, "x.wav", 300, 1),
+      "SV_StartSound: volume = 300",
+    );
+    expectHostError(
+      () => SV_StartSound(null, 0, "x.wav", 255, 5),
+      "SV_StartSound: attenuation = 5",
+    );
+    expectHostError(
+      () => SV_StartSound(null, 8, "x.wav", 255, 1),
+      "SV_StartSound: channel = 8",
+    );
+
+    const edicts = setupWorldZzSplit(4);
+    const ent = edicts[1];
+    const v3 = new Float32Array(3);
+    ent.v.solid = SOLID_BSP;
+    ent.v.movetype = MOVETYPE_STEP;
+    expectHostError(
+      () => SV_HullForEntity(ent, v3, v3, v3),
+      "SOLID_BSP without MOVETYPE_PUSH",
+    );
+  });
+});
+
+Deno.test("Room_RunFrame ends the room on any error, shutting the server down", () => {
+  withSavedServer(() => {
+    svs.maxclients = 0;
+    svs.clients = [];
+
+    sv.active = true;
+    assert(Room_RunFrame(() => {}) === false, "a clean frame keeps the room");
+
+    // Sys_Error or a JavaScript error mid-frame leaves sv.active set
+    sv.active = true;
+    assert(
+      Room_RunFrame(() => {
+        throw new Error("Sys_Error: test");
+      }) === true,
+      "a throw ends the room",
+    );
+    assert(sv.active === false, "the server was shut down");
+
+    // Host_Error has already shut the server down before throwing
+    sv.active = true;
+    assert(
+      Room_RunFrame(() => {
+        sv.active = false;
+        throw new Error("Host_Error: test");
+      }) === true,
+      "a Host_Error ends the room",
+    );
+
+    // a level change that fails leaves the server inactive without a throw
+    sv.active = true;
+    assert(
+      Room_RunFrame(() => {
+        sv.active = false;
+      }) === true,
+      "an inactive server ends the room",
+    );
+  });
 });

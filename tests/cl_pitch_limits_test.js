@@ -2,10 +2,11 @@
 // keyboard look (CL_AdjustAngles) and gamepad look (in_web.ts) both clamp
 // to them, and the defaults keep id's 80 / -70.
 
-// Bootstrap the renderer's existing circular module graph in its safe order.
 import { assertEqual } from "./assert.js";
 import { host_timing } from "../src/core/host_state.ts";
 import { key_state } from "../src/core/key_state.ts";
+
+// Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../src/render/gl_rsurf.ts");
 
 const cmd = await import("../src/core/cmd.ts");

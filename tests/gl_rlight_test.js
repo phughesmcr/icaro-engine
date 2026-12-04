@@ -1,8 +1,10 @@
+// gl_rlight.ts: lightmaps, light styles and dynamic lights.
 import { assertEqual } from "./assert.js";
 import { r_state } from "../src/render/r_state.ts";
-// Bootstrap the renderer's existing circular module graph in its safe order.
-const gl_rsurf = await import("../src/render/gl_rsurf.ts");
 
+// Load the renderer's module cycle in its safe order.
+await import("../src/render/gl_rsurf.ts");
+const gl_rsurf = await import("../src/render/gl_rsurf.ts");
 const glquake = await import("../src/render/glquake.ts");
 const gl_rmain = await import("../src/render/gl_rmain.ts");
 const gl_rlight = await import("../src/render/gl_rlight.ts");
@@ -13,6 +15,11 @@ const { r_origin } = await import("../src/core/render.ts");
 const { TR_BindClient, cl_frame, cl_world } = await import("./render_bind.js");
 const { TL_PlaneData } = await import("./lightmap_sample.js");
 TR_BindClient();
+const { r_dynamic } = await import("../src/render/glquake.ts");
+const { Cvar_RegisterVariable, Cvar_WriteVariables } = await import(
+  "../src/core/cvar.ts"
+);
+const { Cmd_ExecuteString, src_command } = await import("../src/core/cmd.ts");
 
 function assertNear(actual, expected, message, epsilon = 1e-6) {
   if (
@@ -700,4 +707,110 @@ Deno.test("lightstyle cvars have Ironwail's defaults", () => {
   assertEqual(gl_rlight.r_lerplightstyles.archive, true, "lerp archived");
   assertEqual(gl_rlight.r_flatlightstyles.string, "0", "flat default");
   assertEqual(gl_rlight.r_flatlightstyles.archive, undefined, "flat not saved");
+});
+
+// Switching gl_flashblend from 1 to 0 must take the PointLights that
+// R_RenderDlights added out of the scene; C draws nothing at 0.
+function dlightCoronas(scene) {
+  return scene.children.filter((child) => child instanceof THREE.Sprite)
+    .length;
+}
+
+Deno.test("gl_flashblend 0 removes the dlight coronas left by gl_flashblend 1", () => {
+  const oldFlashblend = glquake.gl_flashblend.value;
+  const oldTime = cl.time;
+  const oldLights = cl_dlights.map((light) => ({
+    die: light.die,
+    radius: light.radius,
+    minlight: light.minlight,
+    origin: new Float32Array(light.origin),
+  }));
+  const scene = new THREE.Scene();
+
+  try {
+    cl.time = 10;
+    for (let i = 0; i < cl_dlights.length; i++) {
+      const light = cl_dlights[i];
+      light.die = i < 3 ? 11 : 0;
+      light.radius = i < 3 ? 200 : 0;
+      light.minlight = 0;
+      light.origin.set([1000, 1000, 1000]);
+    }
+
+    glquake.gl_flashblend.value = 1;
+    gl_rlight.R_RenderDlights(cl_frame, scene);
+    assertEqual(dlightCoronas(scene), 3, "coronas drawn with gl_flashblend 1");
+    assertEqual(
+      scene.children.some((c) => c instanceof THREE.PointLight),
+      false,
+      "no PointLights created",
+    );
+
+    glquake.gl_flashblend.value = 0;
+    gl_rlight.R_RenderDlights(cl_frame, scene);
+    assertEqual(
+      dlightCoronas(scene),
+      0,
+      "coronas removed with gl_flashblend 0",
+    );
+
+    glquake.gl_flashblend.value = 1;
+    gl_rlight.R_RenderDlights(cl_frame, scene);
+    assertEqual(dlightCoronas(scene), 3, "coronas back with gl_flashblend 1");
+  } finally {
+    for (const light of cl_dlights) {
+      light.die = 0;
+      light.radius = 0;
+    }
+
+    gl_rlight.R_RenderDlights(cl_frame, scene);
+    glquake.gl_flashblend.value = oldFlashblend;
+    cl.time = oldTime;
+    cl_dlights.forEach((light, i) => {
+      light.die = oldLights[i].die;
+      light.radius = oldLights[i].radius;
+      light.minlight = oldLights[i].minlight;
+      light.origin.set(oldLights[i].origin);
+    });
+  }
+});
+
+// r_dynamic is archived, as in QuakeSpasm. Its own file: it registers the
+// cvar, which can happen only once per module instance.
+Deno.test("r_dynamic defaults to 1 and keeps a saved 0", () => {
+  assertEqual(r_dynamic.string, "1", "default string");
+
+  const store = new Map([["quake_cvar_r_dynamic", "0"]]);
+  const oldStorage = Object.getOwnPropertyDescriptor(
+    globalThis,
+    "localStorage",
+  );
+  Object.defineProperty(globalThis, "localStorage", {
+    configurable: true,
+    value: {
+      getItem: (key) => store.get(key) ?? null,
+      setItem: (key, value) => store.set(key, String(value)),
+    },
+  });
+
+  try {
+    Cvar_RegisterVariable(r_dynamic);
+    assertEqual(r_dynamic.value, 0, "saved 0 honoured");
+    assertEqual(
+      Cvar_WriteVariables().includes('r_dynamic "0"\n'),
+      true,
+      "written to the config",
+    );
+
+    // a config line, the console or the menu sets and saves it
+    Cmd_ExecuteString("r_dynamic 1", src_command);
+    assertEqual(r_dynamic.value, 1, "set by a config line");
+    assertEqual(store.get("quake_cvar_r_dynamic"), "1", "saved");
+  } finally {
+    if (oldStorage === undefined) {
+      delete globalThis.localStorage;
+    } else {
+      Object.defineProperty(globalThis, "localStorage", oldStorage);
+    }
+  }
 });

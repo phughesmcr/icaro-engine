@@ -1,14 +1,27 @@
+// gl_model.ts and gl_model_upload.ts: texture loading, filtering,
+// subdivision and sky sizes.
 import { assertEqual } from "./assert.js";
 import { gl_texfilter } from "../src/core/gl_texfilter_state.ts";
-// Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/render/gl_rsurf.ts");
 
+// Load the renderer's module cycle in its safe order.
+await import("../src/render/gl_rsurf.ts");
 const gl_model = await import("../src/core/gl_model.ts");
 const glquake = await import("../src/render/glquake.ts");
 const gl_rsurf = await import("../src/render/gl_rsurf.ts");
 const THREE = await import("three");
 const { TR_BindClient } = await import("./render_bind.js");
 TR_BindClient();
+const { Cvar_FindVar, Cvar_RegisterVariable, Cvar_Set, Cvar_WriteVariables } =
+  await import("../src/core/cvar.ts");
+const { d_8to24table, VID_SetPalette } = await import(
+  "../src/platform/browser/vid.ts"
+);
+const gl_warp = await import("../src/render/gl_warp.ts");
+const { Cmd_ExecuteString, src_command } = await import("../src/core/cmd.ts");
+const { model_state } = await import("../src/core/model_state.ts");
+const bspfile = await import("../src/core/bspfile.ts");
+const { COM_AddPack } = await import("../src/core/pak.ts");
+const { GL_LoadTexture } = await import("../src/render/gl_model_upload.ts");
 
 function makeTexture(name) {
   return {
@@ -184,4 +197,694 @@ Deno.test("missing textures use the persistent checkerboard", () => {
     fallback,
     "fallback survives reinitialization",
   );
+});
+
+Deno.test("gl_texture_anisotropy is clamped and re-applied to mipmapped textures only", () => {
+  const cvar = gl_model.gl_texture_anisotropy;
+  if (Cvar_FindVar(cvar.name) === null) Cvar_RegisterVariable(cvar);
+
+  const oldString = cvar.string;
+  const oldArchive = cvar.archive;
+  cvar.archive = false; // keep the test out of localStorage
+
+  const mipmapped = {
+    generateMipmaps: true,
+    anisotropy: 4,
+    needsUpdate: false,
+  };
+  const flat = { generateMipmaps: false, anisotropy: 4, needsUpdate: false };
+  glquake.GL_RegisterTexture(mipmapped);
+  glquake.GL_RegisterTexture(flat);
+
+  try {
+    assertEqual(cvar.string, "1", "default");
+
+    // No renderer (Deno), so the driver maximum is 1: TexMgr_Anisotropy_f
+    // clamps the cvar back and re-filters the mipmapped textures.
+    Cvar_Set(cvar.name, "8");
+    gl_model.GL_CheckAnisotropy();
+    assertEqual(cvar.value, 1, "clamped to the driver maximum");
+    assertEqual(mipmapped.anisotropy, 1, "mipmapped texture re-filtered");
+    assertEqual(mipmapped.needsUpdate, true, "mipmapped texture re-uploaded");
+    assertEqual(flat.anisotropy, 4, "texture without mipmaps untouched");
+    assertEqual(
+      flat.needsUpdate,
+      false,
+      "texture without mipmaps not re-uploaded",
+    );
+
+    Cvar_Set(cvar.name, "0");
+    gl_model.GL_CheckAnisotropy();
+    assertEqual(cvar.value, 1, "clamped to at least 1");
+
+    // A driver maximum of 16: values within it reach the textures as set.
+    Cvar_Set(cvar.name, "8");
+    gl_model.GL_CheckAnisotropy(16);
+    assertEqual(cvar.value, 8, "value within the maximum kept");
+    assertEqual(mipmapped.anisotropy, 8, "mipmapped texture gets 8");
+    assertEqual(flat.anisotropy, 4, "texture without mipmaps still untouched");
+
+    Cvar_Set(cvar.name, "32");
+    gl_model.GL_CheckAnisotropy(16);
+    assertEqual(cvar.value, 16, "clamped to a maximum of 16");
+    assertEqual(mipmapped.anisotropy, 16, "mipmapped texture gets 16");
+
+    // Unchanged value: no sweep.
+    mipmapped.anisotropy = 2;
+    mipmapped.needsUpdate = false;
+    gl_model.GL_CheckAnisotropy();
+    assertEqual(mipmapped.needsUpdate, false, "no sweep without a change");
+  } finally {
+    glquake.GL_UnregisterTexture(mipmapped);
+    glquake.GL_UnregisterTexture(flat);
+    Cvar_Set(cvar.name, oldString);
+    gl_model.GL_CheckAnisotropy();
+    cvar.archive = oldArchive;
+  }
+});
+
+// gl_draw.c GL_Upload8 copies d_8to24table[ p ] for every texel, so a
+// transparent texel (palette 255 with alpha on) keeps the palette's RGB and
+// gets alpha 0 instead of black (TEX-2, gl_model.ts half).
+Deno.test("GL_LoadTexture keeps the palette RGB under transparent texels", () => {
+  const old255 = d_8to24table[255];
+  try {
+    // RGB 159, 91, 83 with alpha 0, as VID_SetPalette leaves entry 255
+    d_8to24table[255] = (83 << 16) | (91 << 8) | 159;
+    const data = new Uint8Array([15, 255, 255, 15]);
+    const t = gl_model.GL_LoadTexture(
+      "__transparent_rgb",
+      2,
+      2,
+      data,
+      false,
+      true,
+      false,
+    );
+    const px = t.image.data;
+    assertEqual(px[4], 159, "R under the transparent texel");
+    assertEqual(px[5], 91, "G");
+    assertEqual(px[6], 83, "B");
+    assertEqual(px[7], 0, "alpha 0");
+    assertEqual(px[3], 255, "opaque texel alpha");
+
+    // without alpha, index 255 is an ordinary opaque colour
+    const o = gl_model.GL_LoadTexture(
+      "__opaque_255",
+      2,
+      2,
+      data,
+      false,
+      false,
+      false,
+    );
+    assertEqual(o.image.data[7], 255, "alpha off: opaque");
+  } finally {
+    d_8to24table[255] = old255;
+  }
+});
+
+function makeModel() {
+  const points = [
+    [-96, -96, 0],
+    [96, -96, 0],
+    [96, 96, 0],
+    [-96, 96, 0],
+  ];
+  const vertexes = [{ position: new Float32Array(3) }];
+  for (const point of points) {
+    vertexes.push({ position: new Float32Array(point) });
+  }
+
+  return {
+    vertexes: vertexes,
+    edges: [
+      null,
+      { v: new Uint16Array([1, 2]) },
+      { v: new Uint16Array([2, 3]) },
+      { v: new Uint16Array([3, 4]) },
+      { v: new Uint16Array([4, 1]) },
+    ],
+    surfedges: new Int32Array([1, 2, 3, 4]),
+  };
+}
+
+function makeSurface() {
+  return {
+    firstedge: 0,
+    numedges: 4,
+    polys: null,
+    texinfo: {
+      vecs: [
+        new Float32Array([1, 0, 0, 0]),
+        new Float32Array([0, 1, 0, 0]),
+      ],
+    },
+  };
+}
+
+function countPolys(surface) {
+  let count = 0;
+  for (let poly = surface.polys; poly != null; poly = poly.next) count++;
+  return count;
+}
+
+Deno.test("gl_subdivide_size console cvar controls surface subdivision", () => {
+  const oldString = glquake.gl_subdivide_size.string;
+  const registered = Cvar_FindVar(glquake.gl_subdivide_size.name);
+  if (registered == null) gl_model.Mod_Init();
+  else if (registered !== glquake.gl_subdivide_size) {
+    throw new Error("gl_subdivide_size name is owned by another cvar");
+  }
+
+  try {
+    assertEqual(
+      Cvar_FindVar("gl_subdivide_size"),
+      glquake.gl_subdivide_size,
+      "subdivision cvar identity",
+    );
+    assertEqual(
+      glquake.gl_subdivide_size.archive,
+      true,
+      "subdivision archive flag",
+    );
+
+    gl_warp.GL_Warp_SetLoadmodel(makeModel());
+    Cmd_ExecuteString('gl_subdivide_size "128"', src_command);
+    const coarse = makeSurface();
+    gl_warp.GL_SubdivideSurface(coarse);
+    assertEqual(countPolys(coarse), 4, "128-unit subdivision count");
+
+    Cmd_ExecuteString('gl_subdivide_size "64"', src_command);
+    const fine = makeSurface();
+    gl_warp.GL_SubdivideSurface(fine);
+    assertEqual(countPolys(fine), 16, "64-unit subdivision count");
+    assertEqual(
+      glquake.gl_subdivide_size.value,
+      64,
+      "console subdivision value",
+    );
+    if (Cvar_WriteVariables().includes('gl_subdivide_size "64"\n') === false) {
+      throw new Error("archived subdivision cvar was not written");
+    }
+  } finally {
+    Cvar_Set("gl_subdivide_size", oldString);
+    gl_warp.GL_Warp_SetLoadmodel(null);
+  }
+});
+
+// gl_model.ts R_InitSky hands the sky texture's size and name to gl_warp.ts
+// R_InitSky (QuakeSpasm Sky_LoadTexture), which splits it at any size and
+// returns null when it is too small to split.
+function buildBsp(lumps) {
+  const header = 4 + bspfile.HEADER_LUMPS * 8;
+  let size = header;
+  for (let i = 0; i < bspfile.HEADER_LUMPS; i++) {
+    size += (lumps[i] !== undefined) ? (lumps[i].length + 3) & ~3 : 0;
+  }
+
+  const bytes = new Uint8Array(size);
+  const view = new DataView(bytes.buffer);
+  view.setInt32(0, bspfile.BSPVERSION, true);
+
+  let ofs = header;
+  for (let i = 0; i < bspfile.HEADER_LUMPS; i++) {
+    const lump = lumps[i];
+    const len = lump !== undefined ? lump.length : 0;
+    view.setInt32(4 + i * 8, len > 0 ? ofs : 0, true);
+    view.setInt32(4 + i * 8 + 4, len, true);
+    if (len > 0) {
+      bytes.set(lump, ofs);
+      ofs += (len + 3) & ~3;
+    }
+  }
+
+  return bytes;
+}
+
+function lump(size, fill) {
+  const out = new Uint8Array(size);
+  fill(new DataView(out.buffer));
+  return out;
+}
+
+// One empty leaf and one miptex named sky1 of the given size.
+function skyBsp(width, height) {
+  const pixels = Math.floor(width * height / 64 * 85);
+  const lumps = [];
+  lumps[bspfile.LUMP_PLANES] = lump(20, (v) => v.setFloat32(0, 1, true));
+  lumps[bspfile.LUMP_LEAFS] = lump(2 * 28, (v) => {
+    v.setInt32(0, bspfile.CONTENTS_SOLID, true);
+    v.setInt32(4, -1, true);
+    v.setInt32(28, bspfile.CONTENTS_EMPTY, true);
+    v.setInt32(32, -1, true);
+  });
+  lumps[bspfile.LUMP_NODES] = lump(24, (v) => {
+    v.setUint16(4, 0xffff, true);
+    v.setUint16(6, 0xfffe, true);
+  });
+  lumps[bspfile.LUMP_CLIPNODES] = lump(8, (v) => {
+    v.setUint16(4, 0xffff, true);
+    v.setUint16(6, 0xfffe, true);
+  });
+  lumps[bspfile.LUMP_MODELS] = lump(64, (v) => {
+    for (let j = 0; j < 3; j++) {
+      v.setFloat32(j * 4, -64, true);
+      v.setFloat32(12 + j * 4, 64, true);
+    }
+
+    v.setInt32(52, 1, true); // visleafs
+  });
+  // dmiptexlump_t: nummiptex, dataofs[ 1 ], then miptex_t and its pixels
+  lumps[bspfile.LUMP_TEXTURES] = lump(8 + 40 + pixels, (v) => {
+    v.setInt32(0, 1, true);
+    v.setInt32(4, 8, true);
+    const name = "sky1";
+    for (let i = 0; i < name.length; i++) {
+      v.setUint8(8 + i, name.charCodeAt(i));
+    }
+    v.setUint32(8 + 16, width, true);
+    v.setUint32(8 + 20, height, true);
+    v.setUint32(8 + 24, 40, true);
+  });
+  return buildBsp(lumps);
+}
+
+function loadSkyBsp(name, width, height) {
+  const bytes = skyBsp(width, height);
+  COM_AddPack({
+    files: [{ name: name, filepos: 0, filelen: bytes.length }],
+    data: bytes.buffer,
+  });
+  return gl_model.Mod_ForName(name, true);
+}
+
+Deno.test("a sky texture of another size is split at its own size", () => {
+  loadSkyBsp("maps/__sky_wide.bsp", 512, 64);
+  if (
+    model_state.solidskytexture === null || model_state.alphaskytexture === null
+  ) {
+    throw new Error("no sky textures");
+  }
+  assertEqual(
+    model_state.solidskytexture.image.width,
+    256,
+    "solid layer is the right half",
+  );
+  assertEqual(
+    model_state.solidskytexture.image.height,
+    64,
+    "solid layer height",
+  );
+  assertEqual(
+    model_state.alphaskytexture.image.width,
+    256,
+    "alpha layer is the left half",
+  );
+});
+
+Deno.test("a sky texture too small to split loads no sky", () => {
+  loadSkyBsp("maps/__sky_ok.bsp", 256, 128);
+  if (model_state.solidskytexture === null) {
+    throw new Error("the 256 x 128 sky did not load");
+  }
+
+  gl_model.Mod_ClearAll(); // as Host_ClearMemory does before each map
+  loadSkyBsp("maps/__sky_tiny.bsp", 1, 16);
+  assertEqual(model_state.solidskytexture, null, "no solid sky");
+  assertEqual(model_state.alphaskytexture, null, "no alpha sky");
+});
+
+// TEX-2: GL_Upload8 copies d_8to24table[ p ] for every texel, so an
+// alpha texture's index 255 keeps the palette RGB and has alpha 0, while a
+// solid texture keeps index 255 opaque.
+Deno.test("TEX-2: GL_LoadTexture keeps index 255 colour with alpha 0 for alpha textures only", () => {
+  const palette = new Uint8Array(768);
+  palette.fill(40);
+  palette[765] = 159;
+  palette[766] = 91;
+  palette[767] = 83;
+  VID_SetPalette(palette);
+
+  const data = new Uint8Array([255, 3]);
+  const alphaTex = GL_LoadTexture("tex2_alpha", 2, 1, data, false, true);
+  const solidTex = GL_LoadTexture("tex2_solid", 2, 1, data, false, false);
+
+  const alphaData = alphaTex.image.data;
+  const solidData = solidTex.image.data;
+  assertEqual(alphaData[0], 159, "alpha texture 255 red");
+  assertEqual(alphaData[2], 83, "alpha texture 255 blue");
+  assertEqual(alphaData[3], 0, "alpha texture 255 alpha");
+  assertEqual(alphaData[7], 255, "alpha texture other texel alpha");
+  assertEqual(solidData[0], 159, "solid texture 255 red");
+  assertEqual(solidData[3], 255, "solid texture 255 is opaque");
+});
+
+function assertThrows(fn, pattern, message) {
+  try {
+    fn();
+  } catch (e) {
+    if (!pattern.test(e.message)) {
+      throw new Error(`${message}: wrong error "${e.message}"`);
+    }
+    return;
+  }
+
+  throw new Error(`${message}: did not throw`);
+}
+
+// Synthetic BSP29 builder
+
+const SIZEOF_DPLANE = 20;
+
+const SIZEOF_DNODE = 24;
+
+const SIZEOF_DLEAF = 28;
+
+const SIZEOF_DCLIPNODE = 8;
+
+const SIZEOF_DMODEL = 64;
+
+function planesLump(count) {
+  const out = new Uint8Array(count * SIZEOF_DPLANE);
+  const view = new DataView(out.buffer);
+  for (let i = 0; i < count; i++) {
+    view.setFloat32(i * SIZEOF_DPLANE + (i % 3) * 4, 1, true); // axial normal
+    view.setInt32(i * SIZEOF_DPLANE + 16, i % 3, true); // PLANE_X/Y/Z
+  }
+
+  return out;
+}
+
+// nodes: array of [ planenum, child0, child1 ], children as raw uint16 values
+function nodesLump(nodes) {
+  const out = new Uint8Array(nodes.length * SIZEOF_DNODE);
+  const view = new DataView(out.buffer);
+  for (let i = 0; i < nodes.length; i++) {
+    view.setInt32(i * SIZEOF_DNODE, nodes[i][0], true);
+    view.setUint16(i * SIZEOF_DNODE + 4, nodes[i][1], true);
+    view.setUint16(i * SIZEOF_DNODE + 6, nodes[i][2], true);
+  }
+
+  return out;
+}
+
+// leaf 0 is solid, the rest empty; no vis, no marksurfaces
+function leafsLump(count) {
+  const out = new Uint8Array(count * SIZEOF_DLEAF);
+  const view = new DataView(out.buffer);
+  for (let i = 0; i < count; i++) {
+    view.setInt32(i * SIZEOF_DLEAF, i === 0 ? -2 : -1, true); // CONTENTS_SOLID / EMPTY
+    view.setInt32(i * SIZEOF_DLEAF + 4, -1, true); // visofs: none
+  }
+
+  return out;
+}
+
+// clipnodes: array of [ planenum, child0, child1 ], children as raw uint16
+function clipnodesLump(clipnodes) {
+  const out = new Uint8Array(clipnodes.length * SIZEOF_DCLIPNODE);
+  const view = new DataView(out.buffer);
+  for (let i = 0; i < clipnodes.length; i++) {
+    view.setInt32(i * SIZEOF_DCLIPNODE, clipnodes[i][0], true);
+    view.setUint16(i * SIZEOF_DCLIPNODE + 4, clipnodes[i][1], true);
+    view.setUint16(i * SIZEOF_DCLIPNODE + 6, clipnodes[i][2], true);
+  }
+
+  return out;
+}
+
+function modelsLump(visleafs) {
+  const out = new Uint8Array(SIZEOF_DMODEL);
+  const view = new DataView(out.buffer);
+  for (let j = 0; j < 3; j++) {
+    view.setFloat32(j * 4, -64, true);
+    view.setFloat32(12 + j * 4, 64, true);
+  }
+
+  view.setInt32(52, visleafs, true);
+  return out;
+}
+
+function textureLump(nummiptex, entries) {
+  // entries: array of { ofs } (raw dataofs) or { width, height, payload }
+  // placed after the directory. payload is how many pixel bytes to store.
+  const dirSize = 4 + nummiptex * 4;
+  let size = dirSize;
+  for (const e of entries) {
+    if (e.width !== undefined) size += 40 + e.payload;
+  }
+
+  const out = new Uint8Array(size);
+  const view = new DataView(out.buffer);
+  view.setInt32(0, nummiptex, true);
+  let ofs = dirSize;
+  for (let i = 0; i < entries.length; i++) {
+    const e = entries[i];
+    if (e.width === undefined) {
+      view.setInt32(4 + i * 4, e.ofs, true);
+      continue;
+    }
+
+    view.setInt32(4 + i * 4, ofs, true);
+    const name = "tex" + i;
+    for (let c = 0; c < name.length; c++) out[ofs + c] = name.charCodeAt(c);
+    view.setUint32(ofs + 16, e.width, true);
+    view.setUint32(ofs + 20, e.height, true);
+    for (let p = 0; p < e.payload; p++) out[ofs + 40 + p] = 7;
+    ofs += 40 + e.payload;
+  }
+
+  return out;
+}
+
+let pakSerial = 0;
+
+// Puts the BSP in a one-file pack at the front of the search path and loads it.
+function loadBsp(bytes) {
+  const name = "maps/__ironwail_fix_" + (pakSerial++) + ".bsp";
+  COM_AddPack({
+    files: [{ name: name, filepos: 0, filelen: bytes.length }],
+    data: bytes.buffer,
+  });
+  return gl_model.Mod_ForName(name, true);
+}
+
+function minimalLumps(numleafs) {
+  const lumps = [];
+  lumps[bspfile.LUMP_PLANES] = planesLump(3);
+  lumps[bspfile.LUMP_LEAFS] = leafsLump(numleafs);
+  lumps[bspfile.LUMP_NODES] = nodesLump([[0, 0xffff, 0xfffe]]); // leaf 0, leaf 1
+  lumps[bspfile.LUMP_CLIPNODES] = clipnodesLump([[0, 0xffff, 0xfffe]]); // -1, -2
+  lumps[bspfile.LUMP_MODELS] = modelsLump(numleafs - 1);
+  return lumps;
+}
+
+// 1. Mod_DecompressVis on truncated data
+
+Deno.test("Mod_DecompressVis stops at the end of truncated vis data", () => {
+  const model = { numleafs: 64, name: "trunc", viswarn: false };
+
+  // dirty the shared row so stale bits would show
+  gl_model.Mod_DecompressVis(null, 0, model);
+
+  // a zero run whose count byte is missing (lump ends after the 0)
+  let row = gl_model.Mod_DecompressVis(new Uint8Array([0xaa, 0x00]), 0, model);
+  assertEqual(row[0], 0xaa, "literal byte before the cut");
+  for (let i = 1; i < 8; i++) {
+    assertEqual(row[i], 0, `byte ${i} after a cut-off run`);
+  }
+  assertEqual(model.viswarn, true, "warned once");
+
+  // literal bytes that stop short of the row
+  gl_model.Mod_DecompressVis(null, 0, model);
+  row = gl_model.Mod_DecompressVis(
+    new Uint8Array([0x01, 0x02, 0x03]),
+    1,
+    model,
+  );
+  assertEqual(row[0], 0x02, "first literal");
+  assertEqual(row[1], 0x03, "second literal");
+  for (let i = 2; i < 8; i++) {
+    assertEqual(row[i], 0, `byte ${i} past the data`);
+  }
+
+  // an offset already past the end of the data
+  gl_model.Mod_DecompressVis(null, 0, model);
+  row = gl_model.Mod_DecompressVis(new Uint8Array(4), 100, model);
+  for (let i = 0; i < 8; i++) {
+    assertEqual(row[i], 0, `byte ${i} for an offset past the data`);
+  }
+});
+
+Deno.test("Mod_DecompressVis clamps a zero run that overruns the row", () => {
+  // fill a longer row with 0xff so a write past this model's row would show
+  gl_model.Mod_DecompressVis(null, 0, {
+    numleafs: 64,
+    name: "wide",
+    viswarn: false,
+  });
+
+  const model = { numleafs: 16, name: "overrun", viswarn: false };
+  const row = gl_model.Mod_DecompressVis(
+    new Uint8Array([0x00, 0xff, 0x55]),
+    0,
+    model,
+  );
+  assertEqual(row[0], 0, "first byte");
+  assertEqual(row[1], 0, "second byte");
+  for (let i = 2; i < 8; i++) {
+    assertEqual(row[i], 0xff, `byte ${i} past the row left alone`);
+  }
+  assertEqual(model.viswarn, true, "overrun warned");
+
+  // a well-formed row decompresses as before
+  const ok = { numleafs: 32, name: "ok", viswarn: false };
+  const r2 = gl_model.Mod_DecompressVis(
+    new Uint8Array([0x81, 0x00, 0x02, 0x42]),
+    0,
+    ok,
+  );
+  assertEqual(r2[0], 0x81, "literal");
+  assertEqual(r2[1], 0, "run 1");
+  assertEqual(r2[2], 0, "run 2");
+  assertEqual(r2[3], 0x42, "literal after run");
+  assertEqual(ok.viswarn, false, "no warning for good data");
+});
+
+// 3. PVS rows sized from the model's leaf count
+
+Deno.test("PVS rows fit maps with more than 8192 leafs", () => {
+  const numleafs = 9001;
+  const mod = loadBsp(buildBsp(minimalLumps(numleafs)));
+  assertEqual(mod.numleafs, numleafs - 1, "visleafs");
+  const bytes = (mod.numleafs + 7) >> 3;
+
+  const novis = gl_model.Mod_LeafPVS(mod.leafs[0], mod);
+  if (novis.length < bytes) {
+    throw new Error(`mod_novis holds ${novis.length} bytes, needs ${bytes}`);
+  }
+  assertEqual(novis[bytes - 1], 0xff, "mod_novis last byte");
+
+  const pvs = gl_model.Mod_LeafPVS(mod.leafs[numleafs - 1], mod);
+  if (pvs.length < bytes) {
+    throw new Error(`decompressed holds ${pvs.length} bytes, needs ${bytes}`);
+  }
+  assertEqual(pvs[bytes - 1], 0xff, "no-vis leaf: last byte visible");
+
+  // the same row object is reused: no allocation per call
+  assertEqual(gl_model.Mod_LeafPVS(mod.leafs[1], mod), pvs, "row reused");
+});
+
+Deno.test("Mod_LoadLeafs rejects more than MAX_MAP_LEAFS leafs", () => {
+  assertEqual(bspfile.MAX_MAP_LEAFS, 32767, "QuakeSpasm BSP29 limit");
+  assertThrows(
+    () => loadBsp(buildBsp(minimalLumps(bspfile.MAX_MAP_LEAFS + 1))),
+    /leafs exceeds limit/,
+    "leaf limit",
+  );
+});
+
+// 2. Unsigned node and clipnode children, clipnode planenum, texture lump
+
+Deno.test("node children are read unsigned", () => {
+  // 32770 nodes: the root's front child is node 32769, which a signed
+  // short read would take for a leaf.
+  const count = 32770;
+  const nodes = new Array(count);
+  for (let i = 0; i < count; i++) nodes[i] = [0, 0xffff, 0xffff];
+  nodes[0] = [0, 32769, 0xfffe]; // node 32769, leaf 1
+  nodes[32769] = [1, 0xfffd, 0x9000]; // leaf 2; 65535-0x9000 is no leaf
+  const lumps = minimalLumps(4);
+  lumps[bspfile.LUMP_NODES] = nodesLump(nodes);
+
+  const mod = loadBsp(buildBsp(lumps));
+  assertEqual(
+    mod.nodes[0].children[0],
+    mod.nodes[32769],
+    "node index past 32767",
+  );
+  assertEqual(mod.nodes[0].children[1], mod.leafs[1], "leaf 1");
+  assertEqual(mod.nodes[32769].children[0], mod.leafs[2], "leaf 2");
+  assertEqual(
+    mod.nodes[32769].children[1],
+    mod.leafs[0],
+    "bad leaf index maps to the solid leaf",
+  );
+  assertEqual(
+    mod.nodes[32769].parent,
+    mod.nodes[0],
+    "parent set through the far child",
+  );
+
+  // hull 0 keeps the node index rather than wrapping it
+  assertEqual(mod.hulls[0].clipnodes[0].children[0], 32769, "hull 0 child");
+});
+
+Deno.test("clipnode children are read unsigned", () => {
+  const count = 32771;
+  const clipnodes = new Array(count);
+  for (let i = 0; i < count; i++) clipnodes[i] = [0, 0xffff, 0xfffe];
+  clipnodes[0] = [0, 32770, 0xfff2]; // clipnode 32770, CONTENTS_SKY (-14)
+  const lumps = minimalLumps(2);
+  lumps[bspfile.LUMP_CLIPNODES] = clipnodesLump(clipnodes);
+
+  const mod = loadBsp(buildBsp(lumps));
+  const cn = mod.hulls[1].clipnodes;
+  assertEqual(cn[0].children[0], 32770, "clipnode index past 32767");
+  assertEqual(cn[0].children[1], -14, "contents stay negative");
+  assertEqual(cn[1].children[0], -1, "CONTENTS_EMPTY");
+  assertEqual(cn[1].children[1], -2, "CONTENTS_SOLID");
+});
+
+Deno.test("clipnode planenum is bounds checked", () => {
+  for (const planenum of [3, -1]) {
+    const lumps = minimalLumps(2);
+    lumps[bspfile.LUMP_CLIPNODES] = clipnodesLump([[planenum, 0xffff, 0xffff]]);
+    assertThrows(
+      () => loadBsp(buildBsp(lumps)),
+      /planenum out of bounds/,
+      `planenum ${planenum}`,
+    );
+  }
+});
+
+Deno.test("texture lump rejects a miptex count that overruns the lump", () => {
+  const lumps = minimalLumps(2);
+  const counted = new Uint8Array(8); // room for one offset, claims 1000
+  new DataView(counted.buffer).setInt32(0, 1000, true);
+  lumps[bspfile.LUMP_TEXTURES] = counted;
+  assertThrows(() => loadBsp(buildBsp(lumps)), /bad miptex count/, "nummiptex");
+
+  const tiny = minimalLumps(2);
+  tiny[bspfile.LUMP_TEXTURES] = new Uint8Array(2);
+  assertThrows(() => loadBsp(buildBsp(tiny)), /funny lump size/, "short lump");
+});
+
+Deno.test("texture lump skips bad offsets and clamps pixels to the lump", () => {
+  const lumps = minimalLumps(2);
+  lumps[bspfile.LUMP_TEXTURES] = textureLump(5, [
+    { ofs: 1 << 20 }, // far past the lump
+    { ofs: -8 }, // negative
+    { ofs: -1 }, // "no texture", as in the C
+    { width: 16, height: 16, payload: 100 }, // pixels run past the lump
+    { width: 0, height: 16, payload: 0 }, // zero sized
+  ]);
+
+  const mod = loadBsp(buildBsp(lumps));
+  assertEqual(mod.numtextures, 5, "numtextures");
+  assertEqual(mod.textures[0], null, "offset past the lump");
+  assertEqual(mod.textures[1], null, "negative offset");
+  assertEqual(mod.textures[2], null, "-1 offset");
+  assertEqual(mod.textures[4], null, "zero sized");
+
+  const tx = mod.textures[3];
+  assertEqual(tx.width, 16, "truncated texture width");
+  assertEqual(tx.pixels.length, 16 * 16 * 85 / 64, "full mip chain allocated");
+  // the copy stops at the end of the lump, 140 bytes in (its 100 pixel
+  // bytes and the next miptex header)
+  assertEqual(tx.pixels[139], 0, "last byte in the lump");
+  assertEqual(tx.pixels[140], 0, "first byte past the lump");
+  assertEqual(tx.pixels[0], 7, "copied pixel");
+  assertEqual(tx.pixels[tx.pixels.length - 1], 0, "pixel past the lump left 0");
 });

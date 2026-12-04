@@ -689,9 +689,9 @@ the PR can't play together, and a demo recorded before it may stop playing.
      - `tests/sv_signon_test.js`
      - `tests/sv_packetentities_test.js`
      - `tests/cl_pred_nq_test.js`
-     - `tests/cl_nolerp_test.js`
-     - `tests/cl_review_fixes_test.js`
-     - `tests/cl_parse_lazy_map_test.js`
+     - `tests/cl_main_test.js`
+     - `tests/cl_parse_test.js`
+     - `tests/cl_tent_test.js`
    - Tools:
      - `tools/room_bench.js:238` checks for `svc_serversequence` by its literal
        49.

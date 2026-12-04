@@ -2,8 +2,9 @@
 // Q1BSPX_FindLump and Mod_LoadLighting). Every map here is synthetic:
 // commercial data must never be committed.
 
-// Bootstrap the renderer's existing circular module graph in its safe order.
 import { assertEqual } from "./assert.js";
+
+// Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../src/render/gl_rsurf.ts");
 
 const gl_model = await import("../src/core/gl_model.ts");
