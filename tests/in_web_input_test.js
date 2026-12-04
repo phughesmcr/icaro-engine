@@ -2826,7 +2826,7 @@ Deno.test("IN-2: gamepad stick input hides the touch overlay until the next touc
         configurable: true,
         value: { getGamepads: () => [] },
       });
-      input.IN_Move({ forwardmove: 0, sidemove: 0, upmove: 0 });
+      input.IN_Commands();
       input.IN_UpdateTouch();
       assertEqual(
         touch.Touch_IsEnabled(),
@@ -3045,7 +3045,7 @@ Deno.test("QuakeSpasm: in game, pad buttons send the controller keys while they 
   });
   const press = (i, down) => {
     pad.buttons[i] = { pressed: down, value: down ? 1 : 0 };
-    input.IN_Move({ forwardmove: 0, sidemove: 0, upmove: 0 });
+    input.IN_Commands();
   };
 
   try {
@@ -3095,5 +3095,97 @@ Deno.test("QuakeSpasm: in game, pad buttons send the controller keys while they 
     cls.state = oldState;
     if (savedNav) Object.defineProperty(globalThis, "navigator", savedNav);
     else delete globalThis.navigator;
+  }
+});
+
+Deno.test("pad buttons send keys from IN_Commands before signing on, and once with IN_Move", async () => {
+  const { cls, cl, ca_connected } = await import(
+    "../src/core/client/client.ts"
+  );
+  const { Cvar_Set } = await import("../src/core/cvar.ts");
+  const oldDest = key_state.key_dest;
+  const oldState = cls.state;
+  const oldSignon = cls.signon;
+  const oldYaw = cl.viewangles[1];
+  const savedNav = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+  const pad = {
+    index: 0,
+    connected: true,
+    axes: [1, 1, 1, 1],
+    buttons: Array.from({ length: 16 }, () => ({ pressed: false, value: 0 })),
+  };
+  Object.defineProperty(globalThis, "navigator", {
+    configurable: true,
+    value: { getGamepads: () => [pad] },
+  });
+  const hold = (i, down) => {
+    pad.buttons[i] = { pressed: down, value: down ? 1 : 0 };
+  };
+
+  try {
+    await withFakeDom(() => {
+      unbindAll();
+      // Not signed on, so IN_Move never runs
+      cls.state = 0;
+      cls.signon = 0;
+      bind(keys.K_UPARROW, "+tb");
+      bind(keys.K_ABUTTON, "+tc");
+      run();
+
+      // Start sends Escape, which leaves message mode
+      key_state.key_dest = keys.key_message;
+      hold(9, true);
+      input.IN_Commands();
+      assertEqual(key_state.key_dest, keys.key_game, "Start");
+      hold(9, false);
+      input.IN_Commands();
+
+      // The d-pad, one down and one up over several frames
+      hold(12, true);
+      input.IN_Commands();
+      input.IN_Commands();
+      assertEqual(run().join(","), "+tb", "d-pad down");
+      hold(12, false);
+      input.IN_Commands();
+      input.IN_Commands();
+      assertEqual(run().join(","), "-tb", "d-pad up");
+      assertEqual(cl.viewangles[1], oldYaw, "IN_Commands leaves the view");
+
+      // Signed on, both run each frame: still one press, one release
+      cls.state = ca_connected;
+      cls.signon = 4;
+      pad.axes = [0, 0, 0, 0];
+      const frame = () => {
+        input.IN_Commands();
+        input.IN_Move({ forwardmove: 0, sidemove: 0, upmove: 0 });
+      };
+      hold(0, true);
+      frame();
+      frame();
+      hold(0, false);
+      frame();
+      assertEqual(run().join(","), "+tc,-tc", "one press");
+
+      // IN_Move alone no longer sends buttons
+      hold(0, true);
+      input.IN_Move({ forwardmove: 0, sidemove: 0, upmove: 0 });
+      assertEqual(run().join(","), "", "buttons are IN_Commands'");
+
+      // joy_enable 0 releases what the pad holds
+      input.IN_Commands();
+      Cvar_Set("joy_enable", "0");
+      input.IN_Commands();
+      assertEqual(run().join(","), "+tc,-tc", "released");
+    });
+  } finally {
+    Cvar_Set("joy_enable", "1");
+    pad.buttons = pad.buttons.map(() => ({ pressed: false, value: 0 }));
+    input.IN_Commands();
+    unbindAll();
+    run();
+    key_state.key_dest = oldDest;
+    cls.state = oldState;
+    cls.signon = oldSignon;
+    if (savedNav) Object.defineProperty(globalThis, "navigator", savedNav);
   }
 });

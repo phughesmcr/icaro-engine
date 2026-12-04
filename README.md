@@ -208,10 +208,11 @@ On phones and tablets the game shows touch controls. Play in landscape.
   or close the tab. This is a web-only addition.
 - **Gamepads:** controllers that report the browser's `standard` mapping work as
   they are. Paired to a Samsung TV, a DualSense works in its browser. The
-  sticks' dead zones and response curves can be tuned in Options > Advanced >
-  Controller, or in the console with Ironwail's `joy_deadzone_move`,
-  `joy_deadzone_look`, `joy_outer_threshold_move`, `joy_outer_threshold_look`,
-  `joy_exponent` and `joy_exponent_move` cvars.
+  buttons work at the console and while connecting too, so Start opens the menu
+  before any map is running. The sticks' dead zones and response curves can be
+  tuned in Options > Advanced > Controller, or in the console with Ironwail's
+  `joy_deadzone_move`, `joy_deadzone_look`, `joy_outer_threshold_move`,
+  `joy_outer_threshold_look`, `joy_exponent` and `joy_exponent_move` cvars.
 
 ### AI agents
 
