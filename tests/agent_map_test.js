@@ -1,6 +1,6 @@
 // src/agent.ts map tier over the headless host (through server/agent_mcp.ts):
-// the egocentric ASCII grid on LibreQuake's lq_e1m1 and lq_e1m2. A seeded
-// start makes each run the same game.
+// the egocentric ASCII grid on LibreQuake maps. A seeded start makes each run
+// the same game.
 
 import { assert } from "./assert.js";
 import { mcp_session } from "./agent_mcp_client.js";
