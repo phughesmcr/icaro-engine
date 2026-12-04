@@ -68,8 +68,8 @@ Arguments and results are JSON (a typed array arrives as an object, `NaN` as
 `null`). `eval`'s function is sent as its source, so it takes no closures: write
 it as an arrow or a `function`, and pass values as `arg`. `load(path)` imports
 an engine module by its path from the repository root, giving the running
-instances. Log kinds are `console`, `warn` and `error` (`console.error` and
-uncaught errors).
+instances. Log kinds are `console`, `warn` and `error` (`console.error`,
+`trace`, a failed `assert` and uncaught errors).
 
 ## Writes
 

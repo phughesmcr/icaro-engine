@@ -29,8 +29,8 @@ export type DevReply =
 
 /**
  * A line of a session's log. kind: "console" (the engine's console and
- * console.log), "warn", "error" (console.error and uncaught errors). A browser
- * backend adds its own kinds.
+ * console.log), "warn", "error" (console.error, trace, assert and uncaught
+ * errors). A browser backend adds its own kinds.
  */
 export type DevLogEntry = { seq: number; kind: string; text: string };
 
@@ -237,7 +237,9 @@ export class DevSession {
     arg?: unknown,
     // deno-lint-ignore no-explicit-any
   ): Promise<any> {
-    return this.request("eval", String(fn), arg);
+    // left out, not null, so that a default parameter of fn's applies
+    const rest = arg === undefined ? [] : [arg];
+    return this.request("eval", String(fn), ...rest);
   }
 
   /** The log's position now, for log(since) */

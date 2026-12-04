@@ -129,6 +129,13 @@ Deno.test("dev-run: two sessions with different content at once", async () => {
     await base.cmd("_cl_name first");
     assert((await libre.cmd("_cl_name")).includes("first") === false, "shared");
     assert((await base.cmd("_cl_name")).includes("first"), "not set");
+    // nor does a session opened afterwards find it saved
+    const later = await dev_open({ base: "icaro" });
+    sessions.push(later);
+    assert(
+      (await later.cmd("_cl_name")).includes("first") === false,
+      "saved across sessions",
+    );
   } finally {
     await Promise.all(sessions.map((s) => s.close()));
   }
@@ -218,6 +225,47 @@ Deno.test("dev session: what open, load, dev and eval refuse", async () => {
     );
     await assertRejects(s.step(1.5), /whole number/, "half a tic");
     assertEqual(await s.eval((_load, n) => n * 2, 21), 42, "arg and result");
+    assertEqual(
+      await s.eval((_load, o = {}) => o.x ?? "default"),
+      "default",
+      "no arg",
+    );
+
+    // the child, where eval runs, has no network, subprocesses or wider writes
+    assertEqual(
+      await s.eval(() =>
+        ["net", "run", "ffi", "write"].filter((name) =>
+          Deno.permissions.querySync({ name }).state === "granted"
+        )
+      ),
+      [],
+      "the child's permissions",
+    );
+
+    // all of console is logged, and none of it reaches the replies' pipe
+    const mark = await s.mark();
+    await s.eval(() => {
+      console.log("said %s", "this");
+      console.table([{ column: 1 }]);
+      console.dir({ viaDir: 2 });
+      console.warn("careful");
+      console.trace("traced");
+    });
+    const printed = await s.log(mark);
+    for (
+      const [kind, part] of [
+        ["console", "said this"],
+        ["console", "column"],
+        ["console", "viaDir"],
+        ["warn", "careful"],
+        ["error", "traced"],
+      ]
+    ) {
+      assert(
+        printed.some((e) => e.kind === kind && e.text.includes(part)),
+        `the log lacks ${kind} "${part}": ${JSON.stringify(printed)}`,
+      );
+    }
   } finally {
     await s.close();
   }

@@ -7,6 +7,8 @@
  *   headless_child.ts <the session's temporary folder>
  */
 
+import { Console } from "node:console";
+import { Writable } from "node:stream";
 import { fileURLToPath } from "node:url";
 import { dev_lines, type DevLogEntry, type DevRequest } from "./session.ts";
 
@@ -30,23 +32,26 @@ function writeAll(out: { writeSync(p: Uint8Array): number }, text: string) {
 
 // stdout carries only replies: everything printed goes to the log, and to
 // stderr for the parent to quote if this process dies. Done before the engine
-// loads (it is only imported dynamically).
-for (
-  const [method, kind] of [
-    ["log", "console"],
-    ["info", "console"],
-    ["debug", "console"],
-    ["warn", "warn"],
-    ["error", "error"],
-  ] as const
-) {
-  console[method] = (...args: unknown[]) => {
-    const text = args.map((a) => typeof a === "string" ? a : Deno.inspect(a))
-      .join(" ");
-    record(kind, text);
-    writeAll(Deno.stderr, text + "\n");
-  };
+// loads (it is only imported dynamically). The whole console is replaced, so
+// console.table, dir, trace and the rest can't reach stdout either.
+function sink(kind: string) {
+  return new Writable({
+    decodeStrings: false,
+    write(chunk, _encoding, done) {
+      record(kind, String(chunk));
+      writeAll(Deno.stderr, String(chunk));
+      done();
+    },
+  });
 }
+
+const warnings = sink("warn");
+globalThis.console = new Console({
+  stdout: sink("console"),
+  stderr: sink("error"),
+  colorMode: false,
+});
+console.warn = new Console({ stdout: warnings, colorMode: false }).log;
 
 globalThis.addEventListener("unhandledrejection", (e) => {
   e.preventDefault();
