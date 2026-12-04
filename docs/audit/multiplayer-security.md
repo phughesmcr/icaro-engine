@@ -273,7 +273,10 @@ status above for its limits.
   side `RTC_MAX_SDP_BYTES`), candidates 64 per connection, handshakes 8
   (`src/platform/browser/net_webrtc.js:85-106`). Game datagrams capped:
   unreliable 1200 bytes, reliable `NET_MAXMESSAGE`, buffer caps 16 KB and 256
-  KB. These look sound. No fuzzing was run.
+  KB. These look sound. **Done (#601)**: both message parsers are fuzzed
+  (`tests/sv_user_test.js`, `tests/cl_parse_test.js`). Open: the client's two
+  `TypeError`s (Phase 9 step 9.16). The lobby and RTC framing limits are still
+  not fuzzed.
 - A joiner can send a QuakeC-visible `clc_stringcmd` of any length up to the
   message limit; the cvar path and `say` truncate in the C way. Fine.
 
