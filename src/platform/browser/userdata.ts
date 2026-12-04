@@ -593,6 +593,13 @@ export async function UD_Import(
   // the mod's paks this call has written, so two files can't share one
   const modPaks = new Set<string>();
   const store = await UD_OpenStore();
+  // what is stored already, so a line can say a pak took another's place
+  const stored = new Set<string>();
+  try {
+    for (const item of await store?.list() ?? []) stored.add(item.key);
+  } catch {
+    // can't list: the lines don't say
+  }
   const lines: string[] = [];
   let paks = 0;
   for (const file of files) {
@@ -667,7 +674,11 @@ export async function UD_Import(
         modPaks.add(what.key.slice(what.key.lastIndexOf("/") + 1));
       }
       paks++;
-      lines.push(file.name + ": " + what.label);
+      lines.push(
+        file.name + ": " + what.label +
+          (stored.has(what.key) ? ", replacing the one stored" : ""),
+      );
+      stored.add(what.key);
     } catch (e) {
       lines.push(file.name + ": " + UD_ErrorProp(e, "message"));
     }

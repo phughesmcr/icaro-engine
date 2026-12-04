@@ -452,6 +452,13 @@ Deno.test("UD_Import puts a mod's paks in its folder", async () => {
 
   r = await importInto([pakFile("a.pak"), pakFile("b.pak")], "m", registered);
   assertEqual(r.paks, 1, "two can't be pak0");
+  assertEqual(r.lines[0], "a.pak: mod m (pak0.pak)", "new");
+  r = await importInto([pakFile("b.pak")], "m", ["static/m/pak0.pak"]);
+  assertEqual(
+    r.lines[0],
+    "b.pak: mod m (pak0.pak), replacing the one stored",
+    "added later under another name",
+  );
   r = await importInto([pakFile("pak1.pak")], "m", registered);
   assertEqual(r.lines.at(-1), "Mod m needs a pak0.pak too.", "no pak0");
   r = await importInto([pakFile("pak0.pak")], "../x");
