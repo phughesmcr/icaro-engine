@@ -71,8 +71,8 @@ usage). How it differs from the design below:
   match `observe`'s ids, a skipped step draws nothing, and an unused build's
   frame times and pixels are unchanged); and the accessibility mirror
   (`src/platform/browser/a11y_mirror.ts`, **Done (#559)**).
-- Not built yet: of the adapters, only the MCP server's HTTP transport, which
-  has its home in Phase 9 (multiplayer, `architecture-plan.md`).
+- Not built yet: nothing of the adapters. The MCP server's HTTP transport is
+  built (`server/agent_mcp_http.ts`, **Done (#599)**).
 
 Parts of phases 2 and 3 are built too (status checked against the code at `dev`
 `694b2cc`; measurements are the PRs', not rerun):
@@ -80,7 +80,9 @@ Parts of phases 2 and 3 are built too (status checked against the code at `dev`
 - Headless play: `server/headless_host.ts` runs the host, a local server and a
   loopback client under Deno with no rendering (#191). Its header gives the
   usage.
-- MCP server: `server/agent_mcp.ts` (stdio, `deno task agent-mcp`) runs the
+- MCP server: `server/agent_mcp.ts` serves stdio (`deno task agent-mcp`) and
+  Streamable HTTP on `127.0.0.1` (`--http`, `server/agent_mcp_http.ts`, the 2025
+  revisions only, **Done (#599)**). It runs the
   headless host in lockstep and exposes `start`, `step`, `goto`, `turn_to`,
   `attack`, `observe`, `rl_spec`, `rl_step`, `cmd`, `key`, `menu` and
   `screenshot` (`step`, `goto`, `turn_to`, `attack` and `observe` take `map`;
@@ -91,8 +93,9 @@ Parts of phases 2 and 3 are built too (status checked against the code at `dev`
   without one they are off. It is built on the official MCP TypeScript SDK
   (`@modelcontextprotocol/server` 2.4.0, pinned in `deno.lock`), whose
   `serveStdio` serves both the initialize-based versions (2024-11-05 to
-  2025-11-25) and 2026-07-28. It has no Streamable HTTP transport or `act` yet;
-  the SDK's `createMcpHandler` is the way to add HTTP. `tests/agent_mcp_test.js`
+  2025-11-25) and 2026-07-28. It has no `act` yet; HTTP uses
+  the SDK's `WebStandardStreamableHTTPServerTransport`, tested in
+  `tests/agent_mcp_http_test.js`. `tests/agent_mcp_test.js`
   replays a seeded action log (moving, firing, a console command) against the
   process's first game and gets the same hash.
 - MCP content: with no arguments the server mounts the repository's LibreQuake
