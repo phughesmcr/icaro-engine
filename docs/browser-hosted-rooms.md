@@ -402,7 +402,7 @@ WebSocket driver, behind a `typeof RTCPeerConnection` guard [code:
   the _Host on_ and _Listed_ rows (`M_HostInBrowser` in
   `src/games/quake/menu.js`) and Join Game's _Room code_ field.
   `NET_MultiplayerAvailable` counts the WebRTC driver too
-  (`tests/net_multiplayer_available_test.js`).
+  (`tests/net_main_test.js`).
 - **Ending the game:** when the host quits or hits `Host_Error`,
   `Host_ShutdownServer( false )` runs, as in the C, so joiners get
   `svc_disconnect`. Then `RTCLobby_ServerShutdown` closes the lobby socket,

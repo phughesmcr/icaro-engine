@@ -228,7 +228,7 @@ Groups that can run at the same time:
 - Nothing ran in a browser, and no client connected. The two blockers come from
   reading the code. 1a was confirmed by calling the QC function headless; 1e was
   not exercised. The fixes in #111 and #112 have unit tests
-  (`tests/qc_extension_builtins_test.js`, `tests/cl_parse_achievement_test.js`),
+  (`tests/qc_extension_builtins_test.js`, `tests/cl_parse_test.js`),
   but no rerelease map has been played since.
 - The attract demos were checked for their protocol number (15). Since phase 4,
   `tests/protocol_icaro_test.js` parses `demo1` through to its end headless;

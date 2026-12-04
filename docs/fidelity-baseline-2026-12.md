@@ -65,7 +65,7 @@ or mods use; **Low** is narrow or cosmetic.
   `viewsize` below 100, both on the Options screen), a black band the height of
   the status bar appears at the top and the bar covers the bottom of the view.
   Seen on both backends. Defaults (`0.75`, `100`) hide it.
-  `tests/vid_render_scale_test.js` covers the function's scaling, not its
+  `tests/vid_test.js` covers the function's scaling, not its
   origin.
 - Reference: id `gl_rmain.c` `R_SetupGL`.
 - **Fixed (#464).**
