@@ -73,6 +73,7 @@ import {
   SCR_Init,
   SCR_UpdateScreen,
 } from "./gl_screen.ts";
+import { scr_state } from "./scr_state.ts";
 import { R_Efrag_SetExternals } from "../gl_refrag.ts";
 import { Fog_Init } from "../gl_fog.ts";
 import { vec3_origin, VectorCopy } from "../mathlib.ts";
@@ -307,6 +308,8 @@ export function CL_Host_Register(platform: ClientPlatform = {}): ClientHost {
     isXRActive: () => isXRActive(),
 
     renderFrame: (maxfpsValue, now) => {
+      // web-only: an agent step that draws nothing
+      if (scr_state.scr_skipdraw === true) return;
       // R_CheckQuality and VID_DynResFrame
       if (renderer !== null) {
         renderer.beginFrame(maxfpsValue, cls.timedemo === true, now);

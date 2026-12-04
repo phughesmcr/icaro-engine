@@ -62,6 +62,10 @@ import {
   SCR_SetAgentHook,
   SCR_UpdateScreen,
 } from "../../core/client/gl_screen.ts";
+import { scr_state } from "../../core/client/scr_state.ts";
+import { cl_state } from "../../core/client/cl_state.ts";
+import { r_refdef } from "../../core/render.ts";
+import type { ViewBuffers } from "../../core/render_port.ts";
 import {
   m_advanced,
   m_advpage,
@@ -164,6 +168,11 @@ export interface AgentObserveOpts {
 }
 
 /** Agent_Step's action: buttons held for the step, and look changes. */
+export interface AgentStepOpts extends AgentObserveOpts {
+  /** false: the step's tics draw nothing (lockstep only) */
+  render?: boolean;
+}
+
 export interface AgentAction {
   /** 'forward,attack' or [ 'forward', 'attack' ] */
   buttons?: string | string[] | null;
@@ -254,6 +263,8 @@ export interface AgentRLOpts extends Omit<AgentObserveOpts, "map"> {
   rays?: number;
   /** weights over RL_REWARD */
   reward?: Partial<Record<keyof typeof RL_REWARD, number>>;
+  /** false: rl_step's tics draw nothing */
+  render?: boolean;
 }
 
 interface RLLayout {
@@ -839,9 +850,11 @@ function Agent_AngleMod(a: number) {
 export function Agent_Step(
   action: AgentAction = {},
   tics = 1,
-  opts: AgentObserveOpts = {},
+  opts: AgentStepOpts = {},
 ): Promise<string | AgentObservation> {
-  return Agent_Serial(() => Agent_StepNow(action, tics, opts));
+  return Agent_Serial(() =>
+    Agent_Rendering(opts.render, () => Agent_StepNow(action, tics, opts))
+  );
 }
 
 async function Agent_StepNow(
@@ -3578,7 +3591,9 @@ export function Agent_RLStep(
   tics = RL_DEFAULT_TICS,
   opts: AgentRLOpts = {},
 ): Promise<AgentRLResult> {
-  return Agent_Serial(() => Agent_RLStepNow(action, tics, opts));
+  return Agent_Serial(() =>
+    Agent_Rendering(opts.render, () => Agent_RLStepNow(action, tics, opts))
+  );
 }
 
 async function Agent_RLStepNow(
@@ -3651,6 +3666,68 @@ async function Agent_RLStepNow(
     why,
     tics: n,
   };
+}
+
+// RENDER SKIP AND VIEW BUFFERS
+
+// Runs a step with the screen left alone if `render` is false. Lockstep only:
+// in realtime the page's own frames would stop drawing too
+async function Agent_Rendering<T>(
+  render: boolean | undefined,
+  step: () => Promise<T>,
+): Promise<T> {
+  if (render !== false) return step();
+  if (agent_mode !== "lockstep") {
+    throw new Error('render: false needs lockstep mode: attach("lockstep")');
+  }
+  scr_state.scr_skipdraw = true;
+  try {
+    return await step();
+  } finally {
+    scr_state.scr_skipdraw = false;
+  }
+}
+
+// how long view_buffers waits for a view to draw (a level's warm-up)
+const BUFFERS_WAIT_MS = 10000;
+
+/**
+ * The rl tier's pixel buffers, in the browser only: draws the current view,
+ * then reads its depth and entity labels at width x height (height 0 keeps the
+ * 3D view's aspect), row by row from the top left. A label is the entity's id
+ * as in observe; 0 is the world, or nothing. Each call returns new arrays.
+ */
+export function Agent_ViewBuffers(
+  width = 84,
+  height = 0,
+): Promise<ViewBuffers> {
+  return Agent_Serial(async () => {
+    const renderer = cl_state.cl_renderer;
+    if (renderer === null) {
+      throw new Error("view_buffers needs the browser's renderer");
+    }
+    if (Agent_Loading()) await Agent_Settle();
+    const start = performance.now();
+    for (;;) {
+      if (Agent_Ready() === false) {
+        throw new Error("view_buffers: no game running");
+      }
+      SCR_UpdateScreen(); // the scene the buffers read is the last drawn
+      const w = Agent_ScreenClamp(width, 84);
+      const h = Number.isFinite(height) && height > 0 ?
+        Agent_ScreenClamp(height, 84) :
+        Agent_ScreenClamp(
+          Math.round(w * r_refdef.vrect.height / r_refdef.vrect.width),
+          w,
+        );
+      const read = renderer.readViewBuffers(w, h);
+      if (read !== null) return read;
+      if (performance.now() - start > BUFFERS_WAIT_MS) {
+        throw new Error("view_buffers: the view can't be drawn (in WebXR?)");
+      }
+      await new Promise((r) => setTimeout(r, 20));
+    }
+  });
 }
 
 // SCREEN TIER
@@ -3782,6 +3859,9 @@ Console: await icaro.cmd('god')   // returns what it printed (lockstep, in game:
 Image:  use your browser's own screenshot tool (icaro.screenshot() returns a data URL)
 Pixels: icaro.screen_rgba(84, 0, true)  // { width, height, data }: RGBA bytes of the view at
         that width (height 0 keeps the aspect); false leaves out the HUD, menus and console
+Buffers: await icaro.view_buffers(84)  // { width, height, depth, labels }, row by row from
+        the top left: depth in units along the view (0: nothing), label = entity #id (0: world)
+Skip:   step and rl_step take { render: false } (lockstep): their tics draw nothing
 Options: icaro.observe({ ents: 20, map: 21, format: 'json', truth: false })
 RL:     icaro.rl_spec({ ents: 16, rays: 32, map: 0 })  // fixed-size vector layout and action space
         await icaro.rl_step([1, 0, 5, 2, 0, 0, 1, 0], 4)  // -> { obs, reward, terminated, why }

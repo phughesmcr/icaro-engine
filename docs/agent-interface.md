@@ -396,7 +396,7 @@ and skip rereading.
 | `map`    | egocentric ASCII grid (for example 21x21 cells of 32 units, player at centre and facing up), with walls from hull traces and entity glyphs                                                                          | ~150 to 250 tokens     | world model hull traces (`SV_Move`, `src/world.js:1444` at `ad9a0fb`, or pmove traces)                       |
 | `ui`     | current menu name, items as text, cursor; console visible or not; last N console lines                                                                                                                              | ~30 tokens             | `m_state` (`src/games/quake/menu.js:105`), plus the cursor getter `M_AgentState` (`src/games/quake/menu.js`) |
 | `screen` | PNG or JPEG of the composited 3D canvas and 2D overlay at a chosen size                                                                                                                                             | ~100 tokens at 320x240 | read back right after render, since there is no `preserveDrawingBuffer` (`src/platform/browser/vid.js:211`)  |
-| `rl`     | typed arrays: RGB, depth, per-pixel entity-id labels, automap                                                                                                                                                       | binary                 | render targets. None exist yet; `gl_rmirror.js` already uses a depth render target                           |
+| `rl`     | typed arrays: RGB, depth, per-pixel entity-id labels, automap                                                                                                                                                       | binary                 | RGB is `screen_rgba`, depth and labels `view_buffers` (Adapters); no automap                                 |
 
 Points about the tiers:
 
@@ -474,10 +474,31 @@ document it. A useful `goto` needs a graph. Options, in order:
     `turn_to( target, opts )`, `attack( id, opts )`, `observe( opts )`,
     `use( id, opts )`, `rl_spec( opts )`, `rl_observe( opts )`,
     `rl_step( action, tics, opts )`, `cmd( text )`, `key( name )`,
-    `menu( label )`, `menu_rows()`, `screenshot( width )` and
-    `screen_rgba( width, height, overlay )`. Events come back inside each
-    observation. Of the macro actions `goto`, `turn_to`, `attack` and `use` are
-    built (no `act`).
+    `menu( label )`, `menu_rows()`, `screenshot( width )`,
+    `screen_rgba( width, height, overlay )` and `view_buffers( width, height )`.
+    Events come back inside each observation. Of the macro actions `goto`,
+    `turn_to`, `attack` and `use` are built (no `act`).
+  - `view_buffers( width = 84, height = 0 )` (async; `Agent_ViewBuffers`) draws
+    the view and returns `{ width, height, depth, labels }`, row by row from the
+    top left, new arrays each call. `depth` (`Float32Array`) is the distance
+    along the view axis in Quake units, 0 where nothing was drawn. `labels`
+    (`Uint16Array`) is the entity's `id` as in `observe`; 0 is the world, static
+    and temporary entities, and nothing. Entities `observe` doesn't list (a
+    `func_wall`, a corpse, one past `ents`) are labelled too. Height 0 keeps the
+    aspect of the 3D view, which is all they cover: not the status bar, HUD,
+    menus or console, so they aren't pixel for pixel with `screen_rgba` unless
+    the view fills the screen. Left out: particles, glows, the view weapon,
+    alias shadows, translucent water and the underwater screen warp. Sprites and
+    fence textures keep their cutouts; a sky face has its own depth. Not in
+    WebXR. The scene is drawn once more into a float target
+    (`src/render/gl_viewbuffers.ts`, the Renderer port's `readViewBuffers`), and
+    only when asked.
+  - `step` and `rl_step` take `{ render: false }`, in lockstep only: the step's
+    tics draw nothing, 3D or 2D, and the screen keeps its last picture. A level
+    change inside the step still loads and warms up. As on the headless host,
+    the view isn't computed for a skipped tic (`V_CalcRefdef`), so the client's
+    view effects that advance with it (idle pitch drift, fading damage and
+    pickup flashes) wait for the next drawn one.
   - `use( id, opts )` (lockstep, this page's own game): presses a button or
     opens a door. Without an id it takes the nearest one you face, else the
     nearest within 512 units. It walks there as `goto` does and pushes against

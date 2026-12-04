@@ -37,6 +37,7 @@ import { R_GammaCorrect } from "./gl_gamma.ts";
 import { DynRes_Held, VID_DynResFrame } from "../core/vid_dynres.ts";
 import { isXRActive, vid_vsync } from "../platform/vid_state.ts";
 import { r_state } from "./r_state.ts";
+import { R_ReadViewBuffers } from "./gl_viewbuffers.ts";
 import {
   gputime,
   R_GPUTime_BeginFrame,
@@ -127,6 +128,7 @@ const renderer: Renderer = {
     R_GammaCorrect();
     R_GPUTime_EndFrame();
   },
+  readViewBuffers: R_ReadViewBuffers,
   textureModeChanged: GL_UpdateTextureFiltering,
   shutdown() {
     // VID_Shutdown (platform) releases the WebGPU/WebGL device; the scene

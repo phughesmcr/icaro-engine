@@ -46,3 +46,8 @@ Quake has no use key: buttons and doors fire when touched or shot.
 - `icaro.screenshot()`: a data URL. `icaro.screen_rgba(84, 0)`: RGBA bytes.
 - `icaro.rl_spec()`, `await icaro.rl_step(action, tics)`,
   `icaro.rl_observe()`: a fixed-size numeric observation and action space.
+- `await icaro.view_buffers(84)`: `{ width, height, depth, labels }` of the 3D
+  view, row by row from the top left. A label is the entity's `#id` (0: the
+  world).
+- `step` and `rl_step` take `{ render: false }` (lockstep): their tics draw
+  nothing, for speed.

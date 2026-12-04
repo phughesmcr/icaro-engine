@@ -101,6 +101,7 @@ import {
   Agent_Step,
   Agent_TurnTo,
   Agent_Use,
+  Agent_ViewBuffers,
 } from "../games/quake/agent.ts";
 import { vid_state } from "../platform/vid_state.ts";
 
@@ -178,6 +179,7 @@ function Agent_ExposeAPI() {
         Draw_GetOverlayCanvas(),
         width,
       ),
+    view_buffers: (width = 84, height = 0) => Agent_ViewBuffers(width, height),
     screen_rgba: (width = 84, height = 0, overlay = true) =>
       Agent_ScreenRGBA(
         vid_state.renderer.domElement,
