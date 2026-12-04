@@ -264,7 +264,7 @@ export function GL_GetParticleUnits(): number {
 // shader combines them with the styles' current values, so an animated or
 // interpolated lightstyle rebuilds and uploads nothing (Ironwail gl_shaders.h
 // world shader at 3fa96fe; r_brush.c GL_FillSurfaceLightmap). Dynamic lights
-// are still added on the CPU, into a plane of their own (gl_rsurf.ts).
+// are still added on the CPU, into a plane of their own (gl_lightmap.ts).
 //
 // Planes are RGBA textures (or texture arrays) of the same layout:
 // - mono lighting: one plane, r g b a the samples of the surface's styles[0..3]

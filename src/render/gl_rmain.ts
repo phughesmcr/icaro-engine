@@ -65,12 +65,12 @@ import {
 import {
   GL_BuildLightmaps as GL_BuildLightmaps_rsurf,
   R_CleanupWaterMeshes as R_CleanupWaterMeshes_rsurf,
-  R_DrawBrushModel as R_DrawBrushModel_rsurf,
   R_DrawWaterSurfaces as R_DrawWaterSurfaces_rsurf,
   R_DrawWorld as R_DrawWorld_impl,
-  R_GetMirrorItems,
   R_MarkLeaves as R_MarkLeaves_impl,
 } from "./gl_rsurf.ts";
+import { R_DrawBrushModel as R_DrawBrushModel_rsurf } from "./gl_brush.ts";
+import { R_GetMirrorItems } from "./gl_mirrorchain.ts";
 import { R_MirrorCleanup, R_MirrorGate, R_MirrorPass } from "./gl_rmirror.ts";
 import {
   R_EntAlpha_Apply,
@@ -1265,7 +1265,7 @@ function R_DrawAliasModel(e: RenderEntity): void {
   r_state.c_alias_polys++;
 }
 
-// R_DrawBrushModel (stub -- full implementation in gl_rsurf.ts)
+// R_DrawBrushModel (stub -- full implementation in gl_brush.ts)
 
 function R_DrawBrushModel(e: RenderEntity): void {
   R_DrawBrushModel_rsurf(e);

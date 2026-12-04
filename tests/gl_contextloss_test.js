@@ -3,6 +3,7 @@ import { r_state } from "../src/render/r_state.ts";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
 const gl_rsurf = await import("../src/render/gl_rsurf.ts");
+const gl_lightmap = await import("../src/render/gl_lightmap.ts");
 await import("../src/render/gl_rmain.ts");
 const { cl } = await import("../src/core/client/client.ts");
 const loss = await import("../src/platform/browser/gl_contextloss.ts");
@@ -83,13 +84,13 @@ Deno.test("context loss pauses drawing; restore re-sends the lightmaps", () => {
     cl.model_precache[2] = null;
     gl_rsurf.GL_BuildLightmaps();
 
-    const tex = gl_rsurf.lightmapTextures[0];
-    const dlight = gl_rsurf.lightmapDlightTextures[0];
+    const tex = gl_lightmap.lightmapTextures[0];
+    const dlight = gl_lightmap.lightmapDlightTextures[0];
     assertEqual(tex !== undefined, true, "a lightmap block exists");
 
     // nothing pending: a blend pass uploads nothing
     const idle = dlight.version;
-    gl_rsurf.R_BlendLightmaps();
+    gl_lightmap.R_BlendLightmaps();
     assertEqual(dlight.version, idle, "no pending rows before the loss");
 
     loss.GL_ContextLoss_Reset();
@@ -123,7 +124,7 @@ Deno.test("context loss pauses drawing; restore re-sends the lightmaps", () => {
 
     // and the next blend pass sends the whole dlight block
     const queued = dlight.version;
-    gl_rsurf.R_BlendLightmaps();
+    gl_lightmap.R_BlendLightmaps();
     assertEqual(
       dlight.version > queued,
       true,

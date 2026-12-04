@@ -107,6 +107,47 @@ export interface HostHiddenPort {
   dynresSteps: readonly number[];
 }
 
+// PERSISTENT STORAGE (web-only)
+
+let _persistRequested = false;
+
+/**
+ * Asks the browser, once per page, to keep this origin's storage: Safari may
+ * evict it for sites that aren't installed. `answered` runs with the reply,
+ * and not at all when there was no need or no way to ask.
+ */
+export function Storage_RequestPersistence(
+  answered: (granted: boolean) => void,
+): void {
+  if (_persistRequested === true) return;
+  if (typeof navigator === "undefined" || navigator === null) return;
+  const storage = navigator.storage;
+  if (
+    storage === undefined || storage === null ||
+    typeof storage.persist !== "function"
+  ) return;
+  _persistRequested = true;
+
+  try {
+    const ask = () =>
+      storage.persist().then(
+        (granted) => answered(granted === true),
+        () => {},
+      );
+
+    if (typeof storage.persisted === "function") {
+      storage.persisted().then(
+        (already) => already === true ? undefined : ask(),
+        () => {},
+      );
+    } else {
+      ask();
+    }
+  } catch {
+    // fire and forget
+  }
+}
+
 // SETTINGS (key/value persistence, e.g. browser localStorage or desktop file)
 
 let _settingsBackend: SettingsStore | null = null;

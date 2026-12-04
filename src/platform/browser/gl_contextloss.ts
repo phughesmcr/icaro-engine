@@ -8,7 +8,7 @@
 //
 // On restore (WebGL webglcontextrestored, or WebGPU recovery), GL_ContextRestored
 // resets raw GL depthRange (if present on a WebGL backend) and notifies all
-// registered renderer modules (gl_rsurf, gl_screenwarp, gl_gamma, gl_softemu)
+// registered renderer modules (gl_lightmap, gl_screenwarp, gl_gamma, gl_softemu)
 // to rebuild their render targets and upload state.
 //
 // GL_ContextLoss_Init is called from SCR_Init. This module touches neither

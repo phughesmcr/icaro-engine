@@ -8,6 +8,7 @@ await import("../src/render/gl_rsurf.ts");
 const gl_rmain = await import("../src/render/gl_rmain.ts");
 const gl_rmisc = await import("../src/render/gl_rmisc.ts");
 const gl_rsurf = await import("../src/render/gl_rsurf.ts");
+const gl_brush = await import("../src/render/gl_brush.ts");
 const { cl, cl_static_entities, cl_visedicts, cl_entities } = await import(
   "../src/core/client/client.ts"
 );
@@ -390,7 +391,7 @@ Deno.test("map teardown invalidates cached brush entity groups", () => {
 
   try {
     cl.model_precache.fill(null);
-    gl_rsurf.R_DrawBrushModel(entity);
+    gl_brush.R_DrawBrushModel(entity);
     oldGroup = entity._brushGroup;
     if (oldGroup == null || oldGroup.children.length !== 1) {
       throw new Error("brush cache fixture was not built");
@@ -413,7 +414,7 @@ Deno.test("map teardown invalidates cached brush entity groups", () => {
       "brush animation owner invalidation",
     );
 
-    gl_rsurf.R_DrawBrushModel(entity);
+    gl_brush.R_DrawBrushModel(entity);
     if (entity._brushGroup === oldGroup) {
       throw new Error("disposed brush group was reused");
     }

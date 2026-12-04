@@ -3,7 +3,7 @@
 //
 // Not in WinQuake: id's GLQuake draws only the scrolling sky (gl_warp.c).
 // The skyfog part of Sky_NewMap is Sky_ParseSkyfog in gl_fog.ts, and the
-// scrolling sky is drawn by R_DrawSkyChain in gl_rsurf.ts, which also draws
+// scrolling sky is drawn by R_DrawSkyChain in gl_skychain.ts, which also draws
 // the box: Ironwail's cubemap path (R_DrawBrushModels_SkyCubemap) samples the
 // box on the sky surfaces themselves.
 //

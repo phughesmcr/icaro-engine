@@ -17,7 +17,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Sessions share a fixed context window, and a session that reads too much compacts before it has done any work.
 
-- Keep each command's output under about 8 KB: `rg -n` with `-m` or a path filter, `sed -n` ranges, `head`. Don't `cat` a large source file (such as `src/games/quake/agent.ts`, 3,500 lines); find what you need in it with `rg -n "^export"` or a symbol name first, then read only that range.
+- Keep each command's output under about 8 KB: `rg -n` with `-m` or a path filter, `sed -n` ranges, `head`. Don't `cat` a large source file; find what you need in it with `rg -n "^export"` or a symbol name first, then read only that range.
 - When a command's output is too large and is saved to a `tool-results/` file, search that file with `rg`; don't read it in full.
 - Search many documents rather than reading them all: for PR bodies, pipe `gh pr list --state merged --json number,body` through `jq` and `rg` for the terms you need.
 - A brief for a session that has to gather evidence from many files or PRs should name a cheaper route: a subagent that reads the sources and returns a summary (the brief counts as the user's request for one), or a summary the coordinating session writes to the shared notes folder first.

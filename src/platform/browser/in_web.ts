@@ -58,6 +58,7 @@ import {
   key_game,
   key_menu,
 } from "../input_port.ts";
+import { audio_port } from "../audio_port.ts";
 import { type CvarDesc, VID_GetOverlayCanvas } from "../vid_state.ts";
 import {
   Touch_AimAssistFrame,
@@ -124,11 +125,11 @@ const M_TouchInput = (
 ): void => input_port.mTouchInput(x, y, w, h, fromTouch);
 const Draw_GetOverlayCanvas = () => VID_GetOverlayCanvas();
 const S_BlockSound = () => input_port.sBlockSound();
-const S_GetHiFreqLevel = () => input_port.sGetHiFreqLevel();
-const S_GetLoFreqLevel = () => input_port.sGetLoFreqLevel();
+const S_GetHiFreqLevel = () => audio_port.getHiFreqLevel();
+const S_GetLoFreqLevel = () => audio_port.getLoFreqLevel();
 const S_UnblockSound = () => input_port.sUnblockSound();
 const S_UnlockAudio = () => input_port.sUnlockAudio();
-const S_UpdateLevels = () => input_port.sUpdateLevels();
+const S_UpdateLevels = () => audio_port.updateLevels();
 
 const cl_backspeed = {
   get value() {

@@ -17,13 +17,13 @@ import {
   Draw_TileClear,
 } from "../../core/gl_draw.ts";
 import { GAME_DEATHMATCH } from "../../core/protocol_defs.ts";
+import { Sbar_Draw } from "./sbar.ts";
 import {
-  Sbar_Draw,
   scr_hudstyle,
   SCR_ModernHud,
   scr_sbaralpha,
   scr_sbarscale,
-} from "./sbar.ts";
+} from "./sbar_common.ts";
 import { sbar_state } from "./sbar_state.ts";
 
 // The HUD cvars' values when the refdef was last sized (SCR_UpdateScreen)

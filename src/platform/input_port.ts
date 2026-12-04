@@ -6,6 +6,9 @@
 
 import { Sys_Printf } from "./sys.ts";
 import type { CvarDesc } from "./vid_state.ts";
+import type { usercmd_t } from "../core/client/client.ts";
+import type { cvar_t } from "../core/cvar.ts";
+import type { model_t } from "../core/mod_types.ts";
 
 export interface CvarValueRef {
   value: number;
@@ -22,7 +25,7 @@ export interface InputClientLike {
   items: number;
   stats: ArrayLike<number>;
   intermission: number;
-  worldmodel: unknown;
+  worldmodel: model_t | null;
 }
 
 /** The slice of client_static_t they read */
@@ -61,7 +64,7 @@ export interface InputPort {
   cmdAddCommand: (name: string, fn: () => void) => void;
   cmdArgc: () => number;
   cmdArgv: (i: number) => string;
-  cvarFindVar: (name: string) => unknown;
+  cvarFindVar: (name: string) => cvar_t | null;
   cvarRegisterVariable: (v: CvarDesc) => void;
   cvarSetValue: (name: string, val: number) => void;
   conPrintf: (fmt: string, ...args: unknown[]) => void;
@@ -70,9 +73,6 @@ export interface InputPort {
   sBlockSound: () => void;
   sUnblockSound: () => void;
   sUnlockAudio: () => void;
-  sUpdateLevels: () => void;
-  sGetHiFreqLevel: () => number;
-  sGetLoFreqLevel: () => number;
   // client / server / host
   cl: InputClientLike | null;
   cls: InputClientStaticLike | null;
@@ -118,14 +118,10 @@ export interface InputPort {
   m_side: CvarValueRef;
   m_yaw: CvarValueRef;
   sensitivity: CvarValueRef;
-  // weapon wheel descriptors (Quake defaults; overridden by game layer)
-  wheelItemBits: number[];
-  wheelAmmoStats: number[];
 }
 
 export interface InputDriver {
-  // a method, so IN_Move can take the usercmd fields it reads
-  move(cmd: unknown): void;
+  move: (cmd: usercmd_t) => void;
   setAgentDriven: (flag: boolean) => void;
   touchExitFullscreen: () => void;
   touchMenuShown: () => boolean;
@@ -274,9 +270,6 @@ export const input_port: InputPort = {
   sBlockSound: () => {},
   sUnblockSound: () => {},
   sUnlockAudio: () => {},
-  sUpdateLevels: () => {},
-  sGetHiFreqLevel: () => 0,
-  sGetLoFreqLevel: () => 0,
   // client / server / host
   cl: null,
   cls: null,
@@ -321,9 +314,6 @@ export const input_port: InputPort = {
   m_side: { value: 0.8 },
   m_yaw: { value: 0.022 },
   sensitivity: { value: 3 },
-  // weapon wheel descriptors (Quake defaults; overridden by game layer)
-  wheelItemBits: [4096, 1, 2, 4, 8, 16, 32, 64],
-  wheelAmmoStats: [-1, 6, 6, 7, 7, 8, 8, 9],
 };
 
 /** Registers core/game callbacks for platform input drivers. */
@@ -339,7 +329,7 @@ export function INPUT_RegisterPort(hooks: Partial<InputPort>): void {
 
 // Driver callbacks registered by browser in_web.ts, touch.ts, turnstile.ts
 const _driver: InputDriver = {
-  move: (_cmd: unknown) => {},
+  move: (_cmd: usercmd_t) => {},
   setAgentDriven: (_flag: boolean) => {},
   touchExitFullscreen: () => {},
   touchMenuShown: () => false, // no touch driver: no menu overlay
@@ -362,7 +352,7 @@ export function INPUT_RegisterDriver(driver: Partial<InputDriver>): void {
   }
 }
 
-export function IN_Move(cmd: unknown): void {
+export function IN_Move(cmd: usercmd_t): void {
   _driver.move(cmd);
 }
 

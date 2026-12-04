@@ -43,6 +43,12 @@
 // (design, "Listen-server rules").
 
 import {
+  NET_FailConnect,
+  NET_WithTimeout,
+  NetClosingSet,
+  NetConnectAttempt,
+} from "../net_connect.ts";
+import {
   NET_MAXMESSAGE,
   net_message,
   net_port,
@@ -126,7 +132,6 @@ const NET_NewQSocket = (pending?: number) => net_port.newQSocket(pending);
 const NET_FreeQSocket = (sock: QSocket) => net_port.freeQSocket(sock);
 const NET_QuietConnect = () => net_port.quietConnect();
 const M_ClearReturnOnError = () => net_port.clearReturnOnError();
-const M_ConnectionError = (reason: string) => net_port.connectionError(reason);
 
 let rtc_initialized = false;
 let rtc_listening = false;
@@ -207,9 +212,8 @@ let rtc_attempt: RTCConnectAttempt | null = null;
 let rtc_aborts = 0;
 
 // Closed client connections whose close has not finished, and the
-// RTC_Connect calls waiting for them (see _RTC_WaitForClosingConnections)
-const rtc_closing = new Set<RTCConnection>();
-let rtc_closeWaiters: (() => void)[] = [];
+// RTC_Connect calls waiting for them (see NetClosingSet)
+const rtc_closing = new NetClosingSet<RTCConnection>();
 
 let rtc_nextPeer = 1;
 
@@ -867,74 +871,18 @@ export function RTC_CheckNewConnections(): QSocket | null {
 
 // Connect attempt
 //
-// One whole connect: its deadline closes the peer connection and rejects
-// whatever the connect is waiting on, as WSConnectAttempt does.
-class RTCConnectAttempt {
-  declare aborted: boolean;
-  declare quiet: boolean;
+// The deadline only rejects what the connect is waiting on: the attempt tracks
+// no pipe, and _RTC_ConnectAttempt closes the peer connection when it throws.
+class RTCConnectAttempt extends NetConnectAttempt<RTCPeerConnection> {
   declare conn: RTCConnection | null;
+  /** the signaller's join( code ), if it has one */
   declare lobbyJoin: Promise<unknown> | null;
-  declare _reject: ((error: Error) => void) | null;
-  declare abortPromise: Promise<never>;
-  declare _timer: ReturnType<typeof setTimeout> | null;
 
   constructor(timeoutMs: number, quiet: boolean) {
-    this.aborted = false;
-    // Web-only: a reconnect's silent retry (cl_reconnect.ts), read when the
-    // connect began; it shows no menu on failure
-    this.quiet = quiet;
+    super(timeoutMs, quiet);
     this.conn = null;
-    this.lobbyJoin = null; // the signaller's join( code ), if it has one
-    this._reject = null;
-    this.abortPromise = new Promise<never>((_, reject) => {
-      this._reject = reject;
-    });
-    this.abortPromise.catch(() => {});
-    this._timer = setTimeout(() => {
-      this._timer = null;
-      this.abort(new Error("Connection timed out"));
-    }, timeoutMs);
+    this.lobbyJoin = null;
   }
-
-  abort(error: Error) {
-    if (this.aborted === true) return;
-    this.aborted = true;
-    // Set by the abortPromise executor, which ran in the constructor
-    this._reject!(error);
-  }
-
-  wait<T>(promise: Promise<T>): Promise<T> {
-    if (
-      promise !== null && promise !== undefined &&
-      typeof promise.catch === "function"
-    ) {
-      promise.catch(() => {});
-    }
-
-    return Promise.race([promise, this.abortPromise]);
-  }
-
-  finish() {
-    if (this._timer !== null) {
-      clearTimeout(this._timer);
-      this._timer = null;
-    }
-  }
-}
-
-function _RTC_WithTimeout<T, U>(
-  promise: Promise<T>,
-  timeoutMs: number,
-  timeoutValue: U,
-): Promise<T | U> {
-  let timer: ReturnType<typeof setTimeout> | null = null;
-  const timeout = new Promise<U>((resolve) => {
-    timer = setTimeout(() => resolve(timeoutValue), timeoutMs);
-  });
-
-  promise.catch(() => {});
-  // The timeout's executor has set timer
-  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer!));
 }
 
 // Client: resolves when the reliable channel opens; _RTC_FinishClose rejects
@@ -953,15 +901,6 @@ function _RTC_WaitOpen(conn: RTCConnection): Promise<void> {
   });
 }
 
-function _RTC_FailConnect(reason: string, quiet: boolean): null {
-  // Web-only: a silent reconnect attempt (cl_reconnect.ts) reports for itself
-  if (quiet === true) return null;
-
-  net_port.setKeyDestMenu();
-  M_ConnectionError(reason);
-  return null;
-}
-
 /** Join a browser-hosted room: host is "rtc:<ROOMCODE>". */
 export async function RTC_Connect(
   host: string | null,
@@ -978,17 +917,17 @@ export async function RTC_Connect(
   // A null host has the empty code, which the pattern refuses anyway
   if (host === null || RTC_ROOM_CODE.test(code) === false) {
     Con_Printf("WebRTC: bad room address " + host + "\n");
-    return _RTC_FailConnect("Bad room address", quiet);
+    return NET_FailConnect("Bad room address", quiet, false);
   }
 
   if (rtc_signaller === null) {
     Con_Printf("WebRTC: no lobby to reach room " + code + "\n");
-    return _RTC_FailConnect("Not connected to the lobby", quiet);
+    return NET_FailConnect("Not connected to the lobby", quiet, false);
   }
 
   // CL_EstablishConnection has just closed the previous connection.
   const aborts = rtc_aborts;
-  await _RTC_WaitForClosingConnections();
+  await rtc_closing.wait();
   if (aborts !== rtc_aborts) return null;
 
   if (rtc_attempt !== null) {
@@ -1098,7 +1037,7 @@ async function _RTC_ConnectAttempt(
     // Created above, and _RTC_WaitOpen saw it open
     conn.reliable!.send(NetChannel_BuildHello(false));
     const payload = await attempt.wait(
-      _RTC_WithTimeout(replyPromise, RTC_HANDSHAKE_TIMEOUT_MS, null),
+      NET_WithTimeout(replyPromise, RTC_HANDSHAKE_TIMEOUT_MS, null),
     );
 
     if (payload === null) {
@@ -1120,7 +1059,7 @@ async function _RTC_ConnectAttempt(
     if (reply.accepted === false) {
       Con_Printf("Host refused connection: " + reply.reason + "\n");
       _RTC_FinishClose(conn);
-      return _RTC_FailConnect(reply.reason, attempt.quiet);
+      return NET_FailConnect(reply.reason, attempt.quiet, false);
     }
 
     if (attempt.aborted === true || conn.dead === true) {
@@ -1170,7 +1109,7 @@ async function _RTC_ConnectAttempt(
         CLR_GiveUp("The host has left the room");
         return null;
       }
-      return _RTC_FailConnect(error.message, attempt.quiet);
+      return NET_FailConnect(error.message, attempt.quiet, false);
     }
 
     if (attempt.aborted === true && error.message === "Connection timed out") {
@@ -1178,14 +1117,19 @@ async function _RTC_ConnectAttempt(
         "WebRTC connect timed out after %d seconds\n",
         RTC_CONNECT_TIMEOUT_MS / 1000,
       );
-      return _RTC_FailConnect(
+      return NET_FailConnect(
         "Connection timed out - the host may have left",
         attempt.quiet,
+        false,
       );
     }
 
     Con_Printf("WebRTC connect failed: " + error.message + "\n");
-    return _RTC_FailConnect("Could not connect to the room", attempt.quiet);
+    return NET_FailConnect(
+      "Could not connect to the room",
+      attempt.quiet,
+      false,
+    );
   }
 }
 
@@ -1651,26 +1595,7 @@ function _RTC_FinishClose(conn: RTCConnection) {
     rtc_client = null;
   }
 
-  if (rtc_closing.delete(conn) === true) _RTC_WakeCloseWaiters();
-}
-
-/**
- * Resolves once every closing client connection has finished, so a reconnect
- * reaches the host after it has seen the old connection go (as
- * _WS_WaitForClosingConnections).
- */
-function _RTC_WaitForClosingConnections(): Promise<void> {
-  if (rtc_closing.size === 0) return Promise.resolve();
-  return new Promise<void>((resolve) => {
-    rtc_closeWaiters.push(resolve);
-  });
-}
-
-function _RTC_WakeCloseWaiters() {
-  if (rtc_closing.size !== 0) return;
-  const waiters = rtc_closeWaiters;
-  rtc_closeWaiters = [];
-  for (const resolve of waiters) resolve();
+  rtc_closing.finished(conn);
 }
 
 /**

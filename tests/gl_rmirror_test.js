@@ -6,6 +6,7 @@ import { r_state } from "../src/render/r_state.ts";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
 const gl_rsurf = await import("../src/render/gl_rsurf.ts");
+const gl_mirrorchain = await import("../src/render/gl_mirrorchain.ts");
 const gl_rmain = await import("../src/render/gl_rmain.ts");
 const gl_rmirror = await import("../src/render/gl_rmirror.ts");
 const { cl } = await import("../src/core/client/client.ts");
@@ -288,7 +289,7 @@ Deno.test("default r_mirroralpha 1 never starts a mirror pass", () => {
 
     assertEqual(r_state.mirror, false, "mirror flag stays clear");
     assertEqual(r_state.mirror_plane, null, "no mirror plane");
-    assertEqual(gl_rsurf.R_GetMirrorItems().length, 0, "no mirror items");
+    assertEqual(gl_mirrorchain.R_GetMirrorItems().length, 0, "no mirror items");
     assertEqual(
       w.tex.texturechain,
       null,
@@ -317,16 +318,16 @@ Deno.test("r_mirroralpha below 1 flags the mirror and clears the chain", () => {
 
 Deno.test("mirror texture is recognised by name, independent of mirrortexturenum", () => {
   assertEqual(
-    gl_rsurf.R_IsMirrorTexture({ name: "window02_1" }),
+    gl_mirrorchain.R_IsMirrorTexture({ name: "window02_1" }),
     true,
     "window02_1",
   );
   assertEqual(
-    gl_rsurf.R_IsMirrorTexture({ name: "window02_2" }),
+    gl_mirrorchain.R_IsMirrorTexture({ name: "window02_2" }),
     false,
     "other window",
   );
-  assertEqual(gl_rsurf.R_IsMirrorTexture(null), false, "null");
+  assertEqual(gl_mirrorchain.R_IsMirrorTexture(null), false, "null");
 });
 
 // Golden Rule #4: after the first frame, the pass reuses its scratch objects.
