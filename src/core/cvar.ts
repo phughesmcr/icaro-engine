@@ -41,9 +41,10 @@ export function Cvar_SetServerBroadcast(fn: (msg: string) => void): void {
 // localStorage key prefix for saved cvars
 const CVAR_STORAGE_PREFIX = "quake_cvar_";
 
-// Deviation (web-only): an archived cvar is also saved as it changes, since a
-// page can close without writing its config (beforeunload does not fire in
-// every browser). Each game directory has its own, as it has its own config
+// Deviation (web-only): an archived cvar is also saved as it changes, so it is
+// there at registration, and without a config (a page can close and never write
+// one). The saved config runs later and wins for the cvars it lists. Each game
+// directory has its own, as it has its own config
 // (host.ts): one without a value reads the directory below's, down to id1's,
 // whose keys are the ones from before there was one per directory.
 

@@ -103,8 +103,8 @@ its own saved config. A directory that has none yet reads the one below it on
 the search path, down to id1's, unless it ships a `config.cfg` itself (in a
 pak). It gets its own when the page closes there. Every `?base=` content counts
 as `id1`. Each archived cvar is also saved as it changes, per directory in the
-same way, so a setting survives a page that closes without writing its config.
-WASD, space, the left mouse button and `z` (hold to zoom) are bound over
+same way; that value holds until a saved config on the search path sets the
+cvar. WASD, space, the left mouse button and `z` (hold to zoom) are bound over
 `default.cfg` on id1 and the mission packs; a mod's own `default.cfg` wins over
 them. **Options → Reset to defaults** asks first, then, as QuakeSpasm, resets
 the archived cvars (`resetcfg`) and runs the running game's `default.cfg` the
