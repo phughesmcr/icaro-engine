@@ -694,6 +694,14 @@ Deno.test("Intro_Gate: a room link on a first visit shows its code and downloads
   assert(await gate.done === "librequake", "LibreQuake");
 });
 
+Deno.test("Intro_Gate: a browser-hosted room's link shows its code only as the engine joins it", async () => {
+  for (const [q, shown] of [["K7Q2XMAB", true], ["k7q2xmab", false]]) {
+    const env = fakeEnv();
+    await open("?room=" + q, env);
+    assert(headings(env).includes("Multiplayer") === shown, q);
+  }
+});
+
 Deno.test("Intro_Gate: a room link with a bad code shows no code", async () => {
   const env = fakeEnv();
   await open("?room=%3Cb%3Ehello", env);

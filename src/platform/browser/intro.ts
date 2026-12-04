@@ -221,7 +221,8 @@ export async function Intro_LocalLibreQuake(
 // carries no net code.
 const INTRO_ROOM_CODE = /^(?:[A-Z0-9]{6}|[A-HJ-NP-Z2-9]{8})$/;
 
-const INTRO_ROOM_CODE_RULE = "A room code is 6 or 8 letters and digits.";
+const INTRO_ROOM_CODE_RULE = "A room code is 6 or 8 letters and digits; " +
+  "an 8-character one has no 0, 1, I or O.";
 
 /**
  * The room code in raw (typed, or a link's ?room=), upper-cased as the lobby
@@ -953,14 +954,16 @@ function Intro_Show(
       input.setAttribute("autocapitalize", "characters");
       input.setAttribute("enterkeyhint", "go");
       fields.push(input);
-      let status: HTMLParagraphElement | null = null;
+      const status = Intro_El(doc, "p", null, null);
+      status.className = "intro-status";
+      status.setAttribute("aria-live", "polite");
       // like a library game, the room is named in the address, which main.js
       // read before the launcher, so the page loads again
       const join = () => {
         if (working) return;
         const code = Intro_RoomCode(input.value);
         if (code === null) {
-          if (status !== null) status.textContent = INTRO_ROOM_CODE_RULE;
+          status.textContent = INTRO_ROOM_CODE_RULE;
           input.focus?.();
           return;
         }
@@ -976,10 +979,12 @@ function Intro_Show(
         join();
       });
       button(section, "Join room", join);
-      status = Intro_El(doc, "p", null, section);
-      status.className = "intro-status";
-      status.setAttribute("aria-live", "polite");
-    } else if (room !== null) {
+      section.appendChild(status);
+    } else if (
+      // engine_start.js reads the link's ?room= as written, and knows a
+      // browser-hosted room's code in upper case only
+      room !== null && (room.length === 6 || params.get("room") === room)
+    ) {
       Intro_El(
         doc,
         "p",

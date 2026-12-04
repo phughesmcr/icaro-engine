@@ -96,9 +96,9 @@ LibreQuake here the game starts and joins, else the link's page offers the
 download first (`icaro_played` is written only in the first case). Hosting and
 browsing rooms stay in the game's Multiplayer menu. A `?room=` link that shows
 the launcher, as on a first visit, has a Multiplayer card with its code, when it
-is a code's shape, and no field. As with a code typed in the Join menu, a lobby
-without a Turnstile check answers a 6-character code it doesn't know by starting
-a new room under it.
+is a code's shape (an 8-character one in upper case), and no field. As with a
+code typed in the Join menu, a lobby without a Turnstile check answers a
+6-character code it doesn't know by starting a new room under it.
 
 ## Your Quake data
 
