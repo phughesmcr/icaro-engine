@@ -103,11 +103,11 @@ What tier 2 leaves out:
 
 - three and nipplejs are not vendored (item 9). The service worker caches the
   pinned CDN URLs instead. **Since (checked at `dev` `409254d`):** vendored in
-  `web/static/vendor/` (#332), and the service worker's CDN route is gone (#334).
+  `static/vendor/` (#332), and the service worker's CDN route is gone (#334).
   These notes didn't recheck offline play; #332 loaded E1M1 and the menu with
   the server stopped, in the desktop app's pane, and didn't try nipplejs
   offline. **Since #341:** three comes from npm inside the Vite bundle; only
-  nipplejs, zip.js and libopenmpt stay in `web/static/vendor/`.
+  nipplejs, zip.js and libopenmpt stay in `static/vendor/`.
 - The service worker caches no pak and no music outside `static/music/`, and
   passes other Range requests through uncached. A track never played isn't
   cached. Game data comes from the browser's storage instead: LibreQuake,
@@ -210,7 +210,7 @@ or the C-faithful defaults. Any item that adds behaviour the C lacks is marked
 | B7 | Portrait plays without a prompt. Orientation lock is only requested with fullscreen, which iPhone Safari tabs are believed not to support (unverified). FOV is vert-locked at 4:3 (`fov_y` ≈ 73.7°), so a 375x812 portrait view gets about 38° horizontal FOV.                                                                                          | `src/core/client/gl_screen.js:478-479`, `src/platform/browser/touch.js:1346`                                                   | S (prompt) |
 | B8 | Nit: `touch_size` clamps to 2 but the menu slider stops at 1.6.                                                                                                                                                                                                                                                                                         | `src/platform/browser/touch.js:311`, `src/games/quake/menu.js:2197`                                                            | S          |
 
-## Gaps confirmed absent (grep of `src/`)
+## Gaps confirmed absent (grep of `src/`, `main.js`)
 
 - service worker or Cache API;
 - IndexedDB or OPFS;

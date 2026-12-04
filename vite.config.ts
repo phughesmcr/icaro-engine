@@ -458,9 +458,14 @@ export default defineConfig({
   resolve: {
     alias: [
       // web/index.html loads ../src/app/main.ts, which the browser asks for as
-      // /src/app/main.ts: that and every module under it are the repository's
-      // src/, outside Vite's root (web/)
-      { find: /^\/src\//, replacement: fromRoot("./src/") },
+      // /src/app/main.ts. Everything it imports is outside Vite's root (web/),
+      // so it loads as /@fs/<checkout>/src/...; this alias is for the entry
+      // alone, so that a script importing another /src/ URL gets a 404 rather
+      // than a second copy of the module (tools/browser/lib.js devSrcUrl).
+      {
+        find: /^\/src\/app\/main\.ts(?=$|\?)/,
+        replacement: fromRoot("./src/app/main.ts"),
+      },
       // Route bare "three" to three/webgpu so Vite never bundles the unused
       // legacy WebGLRenderer + GLSL ShaderLib alongside WebGPURenderer + TSL.
       {
