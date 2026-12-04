@@ -27,7 +27,13 @@ import {
 import { Q_atof } from "./sz.ts";
 import { SERVER_OK, URL_SAFE } from "../platform/trust.ts";
 import { Con_DPrintf, Con_Printf } from "./com_args.ts";
-import { Cmd_Argc, Cmd_Argv, Cmd_Exists, Cmd_FromServer } from "./cmd_args.ts";
+import {
+  Cmd_Argc,
+  Cmd_Argv,
+  Cmd_Exists,
+  Cmd_FromServer,
+  Cmd_TextSource,
+} from "./cmd_args.ts";
 import { cmd_state } from "./cmd_state.ts";
 import { cvar_state } from "./cvar_state.ts";
 
@@ -111,6 +117,18 @@ export class cvar_t {
   /** Ironwail's CVAR_AUTOCVAR: a QuakeC autocvar_ global follows it */
   declare autocvar?: boolean;
   declare next: cvar_t | null;
+  /**
+   * Web-only: who set the value last. "code": registration or a call (the
+   * engine, the game, QuakeC, the menu, a dev tool). "stored": the saved
+   * setting registration read. "url": a URL parameter. "stuffcmd": a remote
+   * server. "console": a cvar command from no file (typed, a key bind, the
+   * command line, localcmd). Otherwise the file exec read the command from:
+   * "default.cfg", "config.cfg", "autoexec.cfg", ... Always one of the
+   * strings that exist already, so a set allocates none.
+   */
+  declare source?: string;
+  /** the source from before a remote server's change */
+  declare source_before_server?: string;
   /** Ironwail: console tab completion of values (Cvar_SetCompletion) */
   declare completion?: cvar_completion_t;
 
@@ -132,6 +150,8 @@ export class cvar_t {
     this.seta = false;
     this.autocvar = false;
     this.next = null;
+    this.source = "code";
+    this.source_before_server = "code";
   }
 }
 
@@ -234,6 +254,7 @@ export function Cvar_RestoreServerChanges(): void {
     const changed = _var.string !== string;
     _var.string = string;
     _var.value = Q_atof(string);
+    _var.source = _var.source_before_server;
     if (changed) Cvar_Changed(_var);
   }
 
@@ -275,6 +296,7 @@ export function Cvar_Set(var_name: string, value: string): void {
   if (fromServer === true) {
     if (cvar_server_saved.has(_var.name) === false) {
       cvar_server_saved.set(_var.name, _var.string);
+      _var.source_before_server = _var.source;
     }
   } else {
     cvar_server_saved.delete(_var.name);
@@ -283,6 +305,8 @@ export function Cvar_Set(var_name: string, value: string): void {
 
   _var.string = value;
   _var.value = Q_atof(_var.string);
+  // a cvar command names its own source afterwards (Cvar_FromCommand)
+  _var.source = fromServer ? "stuffcmd" : "code";
 
   if (_var.server && changed) {
     if (_serverBroadcast != null) {
@@ -328,6 +352,7 @@ export function Cvar_SetTransient(var_name: string, value: string): void {
   const changed = _var.string !== value;
   _var.string = value;
   _var.value = Q_atof(_var.string);
+  _var.source = "url";
   if (changed) Cvar_Changed(_var);
 }
 
@@ -371,6 +396,8 @@ export function Cvar_RegisterVariable(desc: CvarDesc): void {
     }
     variable.value = Q_atof(variable.string);
     variable.autocvar = existing.autocvar;
+    variable.source = existing.source;
+    variable.source_before_server = existing.source_before_server;
     Cvar_Link(variable);
     return;
   }
@@ -392,12 +419,15 @@ export function Cvar_RegisterVariable(desc: CvarDesc): void {
   // port runs its configs after init, so the default is the value the code
   // registers, taken before a saved value replaces it.
   variable.default_string = variable.string;
+  variable.source = "code";
+  variable.source_before_server = "code";
 
   // Check for saved value in localStorage (for archived cvars)
   if (variable.archive) {
     const savedValue = Cvar_LoadFromStorage(variable.name);
     if (savedValue !== null) {
       variable.string = savedValue;
+      variable.source = "stored";
     }
   }
 
@@ -484,6 +514,17 @@ function Cvar_Set_f(): void {
     _var.seta = true;
   }
   Cvar_Set(_var.name, varvalue);
+  Cvar_FromCommand(_var.name);
+}
+
+/**
+ * Web-only: the running cvar command set this cvar (cvar_t.source). Only the
+ * cvar commands say so: a set by code while another command runs (a map's
+ * QuakeC cvar_set) stays "code".
+ */
+function Cvar_FromCommand(name: string): void {
+  const _var = Cvar_FindVar(name);
+  if (_var !== null) _var.source = Cmd_TextSource();
 }
 
 /** Handles variable inspection and changing from the console */
@@ -512,6 +553,7 @@ export function Cvar_Command(): boolean {
   }
 
   Cvar_Set(v.name, Cmd_Argv(1));
+  Cvar_FromCommand(v.name);
   return true;
 }
 
@@ -594,12 +636,14 @@ function Cvar_Inc_f(): void {
       break;
     case 2:
       Cvar_SetValue(Cmd_Argv(1), Cvar_VariableValue(Cmd_Argv(1)) + 1);
+      Cvar_FromCommand(Cmd_Argv(1));
       break;
     case 3:
       Cvar_SetValue(
         Cmd_Argv(1),
         Cvar_VariableValue(Cmd_Argv(1)) + Q_atof(Cmd_Argv(2)),
       );
+      Cvar_FromCommand(Cmd_Argv(1));
       break;
   }
 }
@@ -617,6 +661,7 @@ function Cvar_Toggle_f(): void {
       } else {
         Cvar_Set(Cmd_Argv(1), "1");
       }
+      Cvar_FromCommand(Cmd_Argv(1));
       break;
   }
 }
@@ -681,6 +726,7 @@ function Cvar_Cycle_f(): void {
   }
 
   Cvar_Set(_var.name, Cmd_Argv(i));
+  Cvar_FromCommand(_var.name);
 }
 
 // Cvar_Reset_f -- johnfitz
@@ -692,6 +738,7 @@ function Cvar_Reset_f(): void {
       break;
     case 2:
       Cvar_Reset(Cmd_Argv(1));
+      Cvar_FromCommand(Cmd_Argv(1));
       break;
   }
 }
@@ -700,6 +747,7 @@ function Cvar_Reset_f(): void {
 function Cvar_ResetAll_f(): void {
   for (const _var of Cvar_SortedList()) {
     Cvar_Reset(_var.name);
+    Cvar_FromCommand(_var.name);
   }
 }
 
@@ -710,6 +758,7 @@ function Cvar_ResetCfg_f(): void {
   for (const _var of Cvar_SortedList()) {
     if (_var.archive) {
       Cvar_Reset(_var.name);
+      Cvar_FromCommand(_var.name);
     }
   }
 }
