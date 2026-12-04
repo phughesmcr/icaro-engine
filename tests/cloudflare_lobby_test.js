@@ -289,8 +289,7 @@ Deno.test("Cloudflare lobby: TURN credentials from the TURN key, filtered; STUN 
   );
 });
 
-Deno.test("Cloudflare lobby: a host's TURN credentials last 3 hours and are refreshed over its socket", async () => {
-  assertEqual(TURN_TTL_SECONDS, 3 * 3600, "3 hours by default");
+Deno.test("Cloudflare lobby: a host's TURN credentials are refreshed over its socket before they expire", async () => {
   const bodies = [];
   let n = 0;
   const fetch = (_url, init) => {

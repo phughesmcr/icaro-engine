@@ -127,25 +127,6 @@ export function PR_PrintStatement(s: dstatement_t): void {
   Con_Printf("%s\n", line);
 }
 
-/**
- * strcmp() for OP_NE_S. C only guarantees the sign of the result, so this
- * returns -1, 0 or 1 from the first differing byte.
- */
-export function PR_strcmp(a: string, b: string): number {
-  const n = Math.min(a.length, b.length);
-  for (let i = 0; i < n; i++) {
-    const d = a.charCodeAt(i) - b.charCodeAt(i);
-    if (d !== 0) {
-      return d < 0 ? -1 : 1;
-    }
-  }
-
-  if (a.length === b.length) {
-    return 0;
-  }
-  return a.length < b.length ? -1 : 1;
-}
-
 export function PR_StackTrace(): void {
   const { pr_stack, pr_depth, pr_xfunction } = qcvm;
   if (pr_depth === 0) {

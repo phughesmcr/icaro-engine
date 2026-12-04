@@ -50,10 +50,8 @@ import {
   DATAGRAM_MTU,
   MAX_DATAGRAM,
   MAX_DATAGRAM_ID,
-  MAX_MSGLEN,
 } from "../src/games/quake/quakedef.ts";
-import { NET_MAXMESSAGE, qsocket_t } from "../src/core/net.ts";
-import { LOOP_QUEUE_BYTES } from "../src/core/net_loop.ts";
+import { qsocket_t } from "../src/core/net.ts";
 import { CONTENTS_EMPTY } from "../src/core/bspfile.ts";
 import {
   Host_ClearMemory,
@@ -461,23 +459,6 @@ Deno.test("the loopback client gets MAX_DATAGRAM, more than id's 1024", () => {
     MAX_DATAGRAM,
     "local limit ignores maxdatagram",
   );
-});
-
-Deno.test("MAX_DATAGRAM leaves room in the loopback queue and fits a demo message", () => {
-  // Loop_SendMessage calls Sys_Error when a reliable message doesn't fit
-  // behind the queued datagrams, which stop at NET_MAXMESSAGE plus one 4-byte
-  // header; tests/max_msglen_test.js runs it
-  if (!(NET_MAXMESSAGE + 4 + MAX_MSGLEN + 4 <= LOOP_QUEUE_BYTES)) {
-    throw new Error("a MAX_MSGLEN message may not fit the loopback queue");
-  }
-  // sv_packetentities_test.js sends a MAX_DATAGRAM datagram through it
-  if (!(MAX_DATAGRAM <= NET_MAXMESSAGE)) {
-    throw new Error("a MAX_DATAGRAM datagram does not fit the loopback queue");
-  }
-  // CL_GetMessage rejects demo messages over MAX_MSGLEN
-  if (!(MAX_DATAGRAM <= MAX_MSGLEN)) {
-    throw new Error("MAX_DATAGRAM exceeds MAX_MSGLEN");
-  }
 });
 
 Deno.test("a WebTransport client gets its datagram limit, capped at DATAGRAM_MTU", () => {

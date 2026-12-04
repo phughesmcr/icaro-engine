@@ -4,6 +4,7 @@
 // whole and served by Range, and the page's cache-urls message.
 
 import { MUSIC_HANDLERS } from "../src/platform/browser/cd_audio.ts";
+import { PAK_BASE_URL, PAK_ENGINE_URL } from "../src/platform/pak_prefetch.ts";
 
 const SW_SOURCE = await Deno.readTextFile(new URL("../sw.js", import.meta.url));
 const ORIGIN = "https://play.example.test";
@@ -221,10 +222,11 @@ Deno.test("sw: routes each kind of request", () => {
   const range = { headers: { Range: "bytes=0-11" } };
 
   const cases = [
-    // Icaro's two paks are the only ones the worker keeps
-    [SCOPE + "static/icaro/id1/pak0.pak", range, "icaropak"],
-    [SCOPE + "static/icaro/id1/pak0.pak", undefined, "icaropak"],
-    [SCOPE + "static/icaro/engine.pak", undefined, "icaropak"],
+    // Icaro's two paks, at the URLs the app mounts, are the only ones the
+    // worker keeps
+    [SCOPE + PAK_BASE_URL, range, "icaropak"],
+    [SCOPE + PAK_BASE_URL, undefined, "icaropak"],
+    [SCOPE + PAK_ENGINE_URL, undefined, "icaropak"],
     [SCOPE + "static/engine.pak", undefined, "passthrough"],
     [ORIGIN + "/static/icaro/engine.pak", undefined, "passthrough"],
     [SCOPE + "static/icaro/id1/pak1.pak", undefined, "passthrough"],

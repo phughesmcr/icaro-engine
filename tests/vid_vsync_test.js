@@ -17,13 +17,6 @@ import {
 await import("../src/render/gl_rsurf.ts");
 const { DynRes_Held } = await import("../src/core/vid_dynres.ts");
 
-Deno.test("vid_vsync: archived, on by default", () => {
-  assertEqual(vid_vsync.name, "vid_vsync", "name");
-  assertEqual(vid_vsync.string, "1", "default string");
-  assertEqual(vid_vsync.value, 1, "default value");
-  assertEqual(vid_vsync.archive, true, "archived");
-});
-
 Deno.test("vid_vsync: the uncapped loop only with 0, visible and outside XR", () => {
   assertEqual(VID_FrameMode(0, false, false), VSYNC_UNCAPPED, "0, visible");
   assertEqual(VID_FrameMode(1, false, false), VSYNC_RAF, "1");

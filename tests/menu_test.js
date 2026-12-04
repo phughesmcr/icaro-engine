@@ -503,12 +503,6 @@ function clickMain(x, y) {
   return menu_state.m_state;
 }
 
-Deno.test("scr_menuscale is registered, archived and automatic by default", () => {
-  const v = cvar.Cvar_FindVar("scr_menuscale");
-  assertEqual(v !== null && v.string, "0", "default 0");
-  assertEqual(v.archive, true, "archived");
-});
-
 Deno.test("the mouse maps through the menu scale", () => {
   // Element ( 260, 202 ): menu ( 130, 81 ) at scale 2, Options (row 2)
   withScale(

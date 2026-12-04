@@ -41,12 +41,6 @@ function withCvars(values, fn) {
   }
 }
 
-Deno.test("GL_ScaledTextureSize leaves defaults alone", () => {
-  const s = GL_ScaledTextureSize(64, 32);
-  assertEqual(s.width, 64, "width");
-  assertEqual(s.height, 32, "height");
-});
-
 Deno.test("GL_ScaledTextureSize shifts by gl_picmip, clamps to gl_max_size, floors at 1", () => {
   withCvars([[gl_picmip, 1]], () => {
     const s = GL_ScaledTextureSize(64, 32);

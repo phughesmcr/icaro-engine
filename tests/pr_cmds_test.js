@@ -46,7 +46,6 @@ import { Room_Build, Room_Parse } from "../tools/base/room.js";
 import { sizebuf_t, SZ_Alloc } from "../src/core/common.ts";
 import { MAX_LIGHTSTYLES } from "../src/games/quake/quakedef.ts";
 import { PF_Format5_1f } from "../src/core/pr_builtins.ts";
-import { PR_strcmp } from "../src/core/pr_exec.ts";
 import "../src/core/server/sv_phys.ts";
 import "../src/core/host.ts";
 
@@ -924,13 +923,8 @@ Deno.test("find() with an empty string matches an empty field", () => {
   }
 });
 
-Deno.test("ftos/vtos padding and OP_NE_S strcmp", () => {
+Deno.test("ftos and vtos pad numbers to %5.1f", () => {
   assertEqual(PF_Format5_1f(1.5), "  1.5", "%5.1f pads");
   assertEqual(PF_Format5_1f(-12.34), "-12.3", "%5.1f negative");
   assertEqual(PF_Format5_1f(12345.5), "12345.5", "%5.1f wider than field");
-  assertEqual(PR_strcmp("a", "a"), 0, "equal");
-  assertEqual(PR_strcmp("a", "b"), -1, "less");
-  assertEqual(PR_strcmp("b", "a"), 1, "greater");
-  assertEqual(PR_strcmp("ab", "a"), 1, "longer");
-  assertEqual(PR_strcmp("", "a"), -1, "empty");
 });

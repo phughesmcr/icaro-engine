@@ -106,16 +106,6 @@ const OLD_URL_CVARS = Object.freeze([
   "cl_backspeed",
 ]);
 
-/** The cvar object literals of a file, by name, as source text */
-function literalsOf(path) {
-  const source = Deno.readTextFileSync(new URL(path, import.meta.url));
-  const found = new Map();
-  for (const m of source.matchAll(/\{\s*name: "(\w+)",[^{}]*\}/g)) {
-    found.set(m[1], m[0]);
-  }
-  return found;
-}
-
 /** The old stuffcmd gate: the first token, lowercased, is on the list */
 function oldServerMayRun(line) {
   Cmd_TokenizeString(line);
@@ -288,13 +278,6 @@ Deno.test("URL_SAFE cvars and url_config.ts value checks are the same names", ()
   assertJson(noFlag, [], "a url_config.ts value check without URL_SAFE");
   assertJson(noCheck, [], "a URL_SAFE cvar without a url_config.ts check");
   assertJson(checks, [...OLD_URL_CVARS].sort(), "the old url_config names");
-});
-
-Deno.test("webmcp keeps its own gate, outside the trust flags", () => {
-  // webmcp.ts registers its cvar only in a browser: read the definition
-  const webmcp = literalsOf("../src/platform/browser/webmcp.ts").get("webmcp");
-  assertJson(webmcp !== undefined, true, "webmcp cvar found");
-  assertJson(/flags:/.test(webmcp), false, "webmcp has no trust flag");
 });
 
 /** The old ?cfg. path: on the old list, and its value passes the check */
