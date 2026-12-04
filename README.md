@@ -228,10 +228,11 @@ design. This is a web-only addition.
 
 The page joins online games through a lobby (`deno task lobby`). `?server=`
 picks the lobby, `?transport=ws` or `?transport=wt` picks WebSocket or
-WebTransport, and `?room=` joins a room. `?listen=N` starts the page with N
-player slots, and deathmatch on when N is above 1, as `-listen N` does in Quake,
-for hosting a game in the browser. [server/README.md](server/README.md) covers
-running the servers, these parameters, and serving through a Cloudflare Tunnel.
+WebTransport, and `?room=` joins a room, as does a room code typed on the
+launcher's Multiplayer card. `?listen=N` starts the page with N player slots,
+and deathmatch on when N is above 1, as `-listen N` does in Quake, for hosting a
+game in the browser. [server/README.md](server/README.md) covers running the
+servers, these parameters, and serving through a Cloudflare Tunnel.
 
 ### License
 
