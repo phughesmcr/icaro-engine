@@ -6,10 +6,11 @@ Design note, 2026-12-03, on `dev` `9c808ac`. Nothing here was built then. Since,
 commands and files, **Done (#523):** step 8.2, the browser backend and the
 base-commit checkout helper (`tools/dev/README.md`), and **Done (#522):** step
 8.7, the edict tool (`src/app/dev/edicts.ts`). The steps are Phase 8 in
-`architecture-plan.md`; the maintainer's decisions are at the end.
+`../archive/architecture-phases-2026-12.md`; the maintainer's decisions are at
+the end.
 
 This is about the tools an agent uses to **build** Icaro: to inspect, drive and
-verify it. `agent-interface.md` is about agents **playing** it, and its
+verify it. `../agent-interface.md` is about agents **playing** it, and its
 fair-play rule (no truth tiers on a remote server) stands.
 
 ## What exists
@@ -90,10 +91,11 @@ Outside the window, counted separately:
   `p66a_shots`, `p66b_shots` with `p66b_diff`, `p67_shots`, `p67_shots2`).
   `p66b_shots` freezes time by redefining `host_timing.realtime` and `cl.time`
   with `Object.defineProperty`, after importing the modules from the dev server.
-- `fidelity-baseline-2026-12.md`'s sweep of 360 maps used a scratch headless
-  driver, and its command and cvar diff against Ironwail was one-off too.
-- `rerelease-gaps.md` (throwaway scripts) and `perf-device-2026-12.md` (one-off
-  probes).
+- `../archive/fidelity-baseline-2026-12.md`'s sweep of 360 maps used a scratch
+  headless driver, and its command and cvar diff against Ironwail was one-off
+  too.
+- `../rerelease-gaps.md` (throwaway scripts) and
+  `../perf/perf-device-2026-12.md` (one-off probes).
 
 **Limits of the evidence.** No session logged time, so "time saved" below is a
 judgement from counts and from how much each instance had to build. 25 of the
@@ -272,7 +274,7 @@ The maintainer decided:
 
 1. Multiplayer moves to Phase 9. Its first step is the multi-client harness.
 2. The MCP server comes last (8.11).
-3. `vision.md` is re-examined, in a PR of its own.
+3. `../vision.md` is re-examined, in a PR of its own.
 4. Steps 8.1 to 8.7 are approved. 8.8 to 8.11 are decided after a few steps have
    used them.
 5. Work starts now, without waiting for Phase 7's last steps, with one session
@@ -284,9 +286,9 @@ The maintainer decided:
 8. No baseline images are committed: compare against a commit.
 9. The reference lookup reads pinned clones on demand. No name index is
    committed.
-10. The unbuilt items of `agent-interface.md` are folded into the plan.
+10. The unbuilt items of `../agent-interface.md` are folded into the plan.
 
-### Where the unbuilt `agent-interface.md` items go
+### Where the unbuilt `../agent-interface.md` items go
 
 The maintainer asked for these to be folded in. The homes below are a proposal.
 

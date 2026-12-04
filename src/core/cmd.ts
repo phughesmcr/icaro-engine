@@ -156,7 +156,7 @@ export function Cbuf_AddServerText(text: string): void {
 
 /**
  * Web-only: Cbuf_AddServerText for a CSQC program's localcmd where the server
- * isn't the player's own: "cmd" runs too (docs/csqc-design-2026-12.md).
+ * isn't the player's own: "cmd" runs too (docs/design/csqc-design-2026-12.md).
  */
 export function Cbuf_AddUntrustedQCText(text: string): void {
   Cbuf_AddMarkedText(text, CMD_CSQC_MARK);

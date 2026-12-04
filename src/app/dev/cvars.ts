@@ -1,9 +1,9 @@
 // Web-only developer tool, no Quake equivalent: read-only cvar inspection
-// (Phase 8 step 8.6, docs/agent-tools-design-2026-12.md). A dev session calls
-// these as dev("cvars", "find", "r_*") or dev("cvars", "get", "fov"), headless
-// or on the Vite dev server, so arguments and results are plain JSON. Nothing
-// here writes engine state, and nothing the game or the room server loads may
-// import src/app/dev/.
+// (Phase 8 step 8.6, docs/design/agent-tools-design-2026-12.md). A dev session
+// calls these as dev("cvars", "find", "r_*") or dev("cvars", "get", "fov"),
+// headless or on the Vite dev server, so arguments and results are plain JSON.
+// Nothing here writes engine state, and nothing the game or the room server
+// loads may import src/app/dev/.
 
 import { Cvar_FindVar, type cvar_t } from "../../core/cvar.ts";
 import { cvar_state } from "../../core/cvar_state.ts";

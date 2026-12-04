@@ -1,6 +1,7 @@
 // A world BatchedMesh draw list that merges neighbouring surfaces (step 6.7 of
-// docs/architecture-plan.md). No C counterpart: GLQuake draws a surface at a
-// time, and this is the web renderer's way to keep a frame's draw count low.
+// docs/archive/architecture-phases-2026-12.md). No C counterpart: GLQuake draws
+// a surface at a time, and this is the web renderer's way to keep a frame's
+// draw count low.
 //
 // Three.js 0.187's BatchedMesh turns every visible instance into its own draw:
 // a `multiDrawArrays` slot on WebGL2, a `draw` call on WebGPU (which has no

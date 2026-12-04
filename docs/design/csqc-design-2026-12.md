@@ -1,11 +1,13 @@
 # CSQC HUD design (December 2026)
 
-Step 7.9 of [architecture-plan.md](architecture-plan.md), for finding F2 of
-[fidelity-baseline-2026-12.md](fidelity-baseline-2026-12.md). A design note,
-written before any code changed. Step 7.10 builds it, and parts a to g are done
-(the HUD included: #490, #494, #502, #501, #510; Arcane Dimensions' extras, part
-g: #521; loose files, part f: #524); the maintainer approved its cut on
-2026-12-03 ([Decided](#decided-on-2026-12-03)).
+Step 7.9 of
+[../archive/architecture-phases-2026-12.md](../archive/architecture-phases-2026-12.md),
+for finding F2 of
+[../archive/fidelity-baseline-2026-12.md](../archive/fidelity-baseline-2026-12.md).
+A design note, written before any code changed. Step 7.10 builds it, and parts a
+to g are done (the HUD included: #490, #494, #502, #501, #510; Arcane
+Dimensions' extras, part g: #521; loose files, part f: #524); the maintainer
+approved its cut on 2026-12-03 ([Decided](#decided-on-2026-12-03)).
 
 Reference: Ironwail at `3fa96fe` (`host.c`, `pr_exec.c`, `pr_edict.c`,
 `pr_cmds.c`, `sbar.c`, `cl_parse.c`, `cl_main.c`, `sv_main.c`, `sv_user.c`).

@@ -19,16 +19,15 @@
 // into each new origin's storage (every dev-server port is one): on any other
 // host nothing is asked.
 //
-// A person who has pressed Play on this device before skips the page when
-// what they start needs no download: that state (localStorage) is only ever
-// written by a click here or in the Game data panel, so a bot loading the
-// page fresh still stops here. ?launcher=1 shows it anyway.
-// Every control is reached by Tab, the arrow keys, or a gamepad's D-pad and
-// left stick; A or Start presses it and B pauses a download. The pad is polled
-// only here, and the game's own input (in_web.ts) takes it over once the page
-// is gone.
-// docs/intro-design-2026-12.md has the design, docs/librequake-content.md the
-// rules.
+// A person who has pressed Play on this device before skips the page when what
+// they start needs no download: that state (localStorage) is only ever written
+// by a click here or in the Game data panel, so a bot loading the page fresh
+// still stops here. ?launcher=1 shows it anyway. Every control is reached by
+// Tab, the arrow keys, or a gamepad's D-pad and left stick; A or Start presses
+// it and B pauses a download. The pad is polled only here, and the game's own
+// input (in_web.ts) takes it over once the page is gone.
+// docs/design/intro-design-2026-12.md has the design,
+// docs/librequake-content.md the rules.
 
 /// <reference lib="dom" />
 

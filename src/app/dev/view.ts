@@ -1,6 +1,6 @@
 // Web-only developer tool, no Quake equivalent: an exact view and a frozen
 // picture, so that one build captured twice gives the same pixels (Phase 8 step
-// 8.3, docs/agent-tools-design-2026-12.md). A dev session calls these as
+// 8.3, docs/design/agent-tools-design-2026-12.md). A dev session calls these as
 // dev("view", "set", { origin, angles, fov }), dev("view", "freeze",
 // { time: 5 }), dev("view", "draw") and dev("view", "thaw"); a browser
 // session's shot draws through draw. Nothing the game or the room server loads

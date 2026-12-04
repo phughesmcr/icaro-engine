@@ -11,10 +11,10 @@ import { server_context } from "./server_context.ts";
 import { type edict_table_t, qcvm } from "./progs_state.ts";
 
 /**
- * The QuakeC VM profile (docs/architecture-plan.md step 9, G3). PR_Init fills
- * the game's part from GameModule.progs (game_module.ts). progdefs.ts sets
- * the engine's field layout (createEntvars, createGlobalvars) when it loads,
- * until it moves to core; the rest are the engine's defaults.
+ * The QuakeC VM profile (docs/archive/architecture-plan-2026-11.md step 9, G3).
+ * PR_Init fills the game's part from GameModule.progs (game_module.ts).
+ * progdefs.ts sets the engine's field layout (createEntvars, createGlobalvars)
+ * when it loads, until it moves to core; the rest are the engine's defaults.
  */
 export interface pr_profile_t {
   /** progdefs.h PROGHEADER_CRC: the header CRC a progs.dat must carry */

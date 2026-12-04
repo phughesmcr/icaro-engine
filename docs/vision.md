@@ -75,7 +75,8 @@ own features have none (AGENTS.md, Compatibility and fidelity, and Game data).
 6. A Three.js deep dive: elite-level Three.js code.
 
 Tools for building the engine itself are not one of these goals. They come when
-they speed one up, as Phase 8 in [architecture-plan.md](architecture-plan.md)
+they speed one up, as Phase 8 in
+[archive/architecture-phases-2026-12.md](archive/architecture-phases-2026-12.md)
 does now.
 
 ## Source ports to learn from

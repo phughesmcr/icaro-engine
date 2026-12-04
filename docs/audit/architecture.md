@@ -20,9 +20,9 @@ the `innerHTML` and B2 notes at `409254d`, and the A1 and B2 notes since #341 at
   the service worker and the client CSP name no jsDelivr. Under Deno, zip.js
   still comes from jsDelivr. There is no bundle (step 2); #332's `deno bundle`
   trial is in
-  [`../architecture-plan.md`](../architecture-plan.md#deno-bundle-332). This
-  bears on O2's note about the CDN modules, but its CSP wasn't rechecked. The
-  deployed site wasn't checked, and needs a client redeploy. **Since (#338,
+  [`../archive/architecture-plan-2026-11.md`](../archive/architecture-plan-2026-11.md#deno-bundle-332).
+  This bears on O2's note about the CDN modules, but its CSP wasn't rechecked.
+  The deployed site wasn't checked, and needs a client redeploy. **Since (#338,
   #341):** B2 is done. `deno task client-build` bundled the engine with
   `deno bundle` (#338), then with Vite 8 (#341, `vite.config.ts`). Three.js
   0.187 comes from npm; the import map in `index.html` lists only the vendored
@@ -31,16 +31,16 @@ the `innerHTML` and B2 notes at `409254d`, and the A1 and B2 notes since #341 at
 - A4 and H5: the `innerHTML` write is gone; `Sys_Error` uses `textContent`
   (#327). The rest of both wasn't rechecked.
 
-- A1 is open; `../architecture-plan.md` (#260) plans the layering. The
-  `gl_model.js` split A1 asks for first is done (#280), as is the plan's step 1,
-  a layer checker with a ratchet (#295), but the server still reaches `three`.
-  At `da4ea21` `deno task layers` counts static import cycles of 61 and 4
-  modules, 132 upward imports and 49 imports of browser-only modules by core or
-  game code. Its method isn't this audit's, so don't compare the cycle sizes
-  with A1's. **Since (#341, #352, #353, #355, #368):** `src/` is in the
-  platform, core, render and game layers. At `a04d782` `deno task layers` counts
-  0 upward imports, 0 imports of browser-only modules by core, render or game
-  code, and one static cycle, of 6 modules in `src/render/`.
+- A1 is open; `../archive/architecture-plan-2026-11.md` (#260) plans the
+  layering. The `gl_model.js` split A1 asks for first is done (#280), as is the
+  plan's step 1, a layer checker with a ratchet (#295), but the server still
+  reaches `three`. At `da4ea21` `deno task layers` counts static import cycles
+  of 61 and 4 modules, 132 upward imports and 49 imports of browser-only modules
+  by core or game code. Its method isn't this audit's, so don't compare the
+  cycle sizes with A1's. **Since (#341, #352, #353, #355, #368):** `src/` is in
+  the platform, core, render and game layers. At `a04d782` `deno task layers`
+  counts 0 upward imports, 0 imports of browser-only modules by core, render or
+  game code, and one static cycle, of 6 modules in `src/render/`.
   `server/browser_shim.js` is gone, and `server/game_server.js`'s module graph
   has no `three`.
 - A2: partly done (#312, the plan's step 2). The unused copies in `glquake.js`,
@@ -247,7 +247,7 @@ QuakeSpasm on every platform, and BYO paks (#240) are one more mount source.
 ### B1. Deno Desktop exists and fits, with caveats (High for the direction, M)
 
 **Done, but not as proposed (#340, #341):** the spike's verdict was not to ship
-on Deno 2.9.8 (`../desktop-spike.md`); the desktop host is Electron
+on Deno 2.9.8 (`../archive/desktop-spike.md`); the desktop host is Electron
 (`desktop/`). Open: one command-line parser shared by web, desktop and the
 servers through the `Host` port (A4); `desktop/args.js` has its own.
 

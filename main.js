@@ -4,7 +4,7 @@
 // This file holds only what the intro page needs: the engine, three.js and
 // the game modules are in src/app/engine_start.js, which the page starts
 // loading at once but runs only after Intro_Gate, so the intro is drawn
-// without waiting for them (docs/perf-bundle-2026-12.md).
+// without waiting for them (docs/perf/perf-bundle-2026-12.md).
 
 import { Sys_Error, Sys_Init, Sys_Printf } from "./src/platform/sys.ts";
 import "./src/platform/browser/sys_browser.ts";

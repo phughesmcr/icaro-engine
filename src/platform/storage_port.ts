@@ -1,5 +1,5 @@
 // Target-neutral storage, settings, host-hidden, and URL-config ports
-// (docs/architecture-plan.md step 11, P5).
+// (docs/archive/architecture-plan-2026-11.md step 11, P5).
 // Decouples core and game modules from browser-only userdata.ts, autosave.ts,
 // host_hidden.ts, url_config.ts, and raw localStorage globals, and provides
 // clean seams for browser, Deno, and desktop backends.

@@ -1,5 +1,5 @@
 // Target-neutral input constants and driver/engine port
-// (docs/architecture-plan.md step 11, P2).
+// (docs/archive/architecture-plan-2026-11.md step 11, P2).
 // Owns the K_* keycodes and key destination constants (re-exported by keys.ts),
 // the engine hooks called by browser input/touch/editor modules, and the driver
 // functions called by game modules (agent.ts, cl_input.ts, cl_main.ts, menu.ts).

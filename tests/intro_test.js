@@ -319,8 +319,8 @@ Deno.test("Intro_Decide lets a returning player through unless it must download"
   assert(decide("?base=id1", true, null, true).start === null, "stored");
 });
 
-// docs/intro-design-2026-12.md, "What a launch starts afterwards", one case
-// per row: start = the game starts at once, ask = the launcher shows
+// docs/design/intro-design-2026-12.md, "What a launch starts afterwards", one
+// case per row: start = the game starts at once, ask = the launcher shows
 Deno.test("Intro_Decide: the launch table", () => {
   const decide = (q, state = {}) =>
     Intro_Decide({

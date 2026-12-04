@@ -1,6 +1,6 @@
 # Production bundle audit, 2026-12-02
 
-Step 6.9 of Phase 6 (`docs/perf-baseline-2026-12.md`). Measured on the
+Step 6.9 of Phase 6 (`docs/perf/perf-baseline-2026-12.md`). Measured on the
 production client (`deno task client-build`) at `dev` `36aa065`, served from
 `dist/` with gzip level 6, in Playwright's Chromium on one machine (real GPU). A
 snapshot: check claims against the code before relying on them.

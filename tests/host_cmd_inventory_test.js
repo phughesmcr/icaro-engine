@@ -253,10 +253,10 @@ Deno.test("serverprofile prints the average frame time every 1000 frames", () =>
   }
 });
 
-// F8 and F13 (docs/fidelity-baseline-2026-12.md): game, games, mods, maps,
-// mapname, randmap and path, against QuakeSpasm and Ironwail host_cmd.c and
-// common.c. The game data is synthetic: <dir>/id1, two mod directories and one
-// without a pak0.pak.
+// F8 and F13 (docs/archive/fidelity-baseline-2026-12.md): game, games, mods,
+// maps, mapname, randmap and path, against QuakeSpasm and Ironwail host_cmd.c
+// and common.c. The game data is synthetic: <dir>/id1, two mod directories and
+// one without a pak0.pak.
 
 const pak = await import("../src/core/pak.ts");
 const { com_args_state } = await import("../src/core/com_args_state.ts");

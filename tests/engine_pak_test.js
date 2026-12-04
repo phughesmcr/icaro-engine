@@ -1,5 +1,5 @@
-// Icaro's engine pak (docs/intro-design-2026-12.md, "The engine pak"): what
-// tools/base/engine_pak.js builds and how src/core/pak.ts COM_AddEnginePak
+// Icaro's engine pak (docs/design/intro-design-2026-12.md, "The engine pak"):
+// what tools/base/engine_pak.js builds and how src/core/pak.ts COM_AddEnginePak
 // mounts it. The search path is module state with no reset, so the tests of
 // this file share one and run in order.
 

@@ -23,7 +23,8 @@
 //   cleared or MUSIC_CACHE_NAME is bumped.
 // - Icaro's own two paks (the only ones the site serves): the base,
 //   static/icaro/id1/pak0.pak (docs/base-content.md), and the engine pak,
-//   static/icaro/engine.pak (docs/intro-design-2026-12.md): network first, as
+// static/icaro/engine.pak (docs/design/intro-design-2026-12.md): network first,
+// as
 //   code is, in a cache of their own that a deploy doesn't purge, so
 //   ?base=icaro still starts offline after an update and every game keeps the
 //   engine's files. Each is stored when the page loads it (the launcher

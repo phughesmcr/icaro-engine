@@ -5,7 +5,7 @@
 // clients; what they keep (tokens, temp and zoned strings) and the edicts etos
 // numbers are the active VM's (progs_state.ts).
 // The builtin table and the server-only builtins are in server/pr_cmds.ts,
-// which the client may not import (docs/csqc-design-2026-12.md).
+// which the client may not import (docs/design/csqc-design-2026-12.md).
 
 import {
   COM_Parse,

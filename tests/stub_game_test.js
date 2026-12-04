@@ -1,13 +1,13 @@
-// Phase 4E (docs/architecture-plan.md): the engine boots and runs a map with
-// a stub GameModule (src/core/game_module.ts) and no src/games/ code. The
-// test brings the server up as server/game_server.js's Host_Init_Server
-// does, minus the network, with no ClientHost (src/core/client_host.ts), so
-// it is a dedicated server. The map is Icaro's base's (docs/base-content.md),
-// so no data folder is needed. The stub's progs.dat is built here in memory:
-// the engine's field layout (entvars_t and globalvars_t from progdefs.ts),
-// empty functions for every entry point the server calls, a worldspawn and a
-// StartFrame that counts frames. A second test walks this file's import
-// graph and fails if it reaches src/games/.
+// Phase 4E (docs/archive/architecture-phases-2026-12.md): the engine boots and
+// runs a map with a stub GameModule (src/core/game_module.ts) and no src/games/
+// code. The test brings the server up as server/game_server.js's
+// Host_Init_Server does, minus the network, with no ClientHost
+// (src/core/client_host.ts), so it is a dedicated server. The map is Icaro's
+// base's (docs/base-content.md), so no data folder is needed. The stub's
+// progs.dat is built here in memory: the engine's field layout (entvars_t and
+// globalvars_t from progdefs.ts), empty functions for every entry point the
+// server calls, a worldspawn and a StartFrame that counts frames. A second test
+// walks this file's import graph and fails if it reaches src/games/.
 
 import { assert } from "./assert.js";
 import { parse } from "@babel/parser";

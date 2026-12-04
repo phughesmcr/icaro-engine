@@ -1,10 +1,10 @@
 // Not in C. The host's port to the engine client (docs/engine-interfaces.md
-// 2.7, as phase 4 decided it in docs/architecture-plan.md): what host.c,
-// host_cmd.c and cmd.c call or read of the client. In C they reach cl_main.c,
-// cl_demo.c and client.h's cls and cl directly, and a dedicated server has a
-// cls whose state is ca_dedicated. Here the browser and headless entry points
-// make the port (CL_Host_Register, client/cl_host.ts) and pass it to
-// Host_Init; the dedicated server (server/game_server.js) calls neither
+// 2.7, as phase 4 decided it in docs/archive/architecture-phases-2026-12.md):
+// what host.c, host_cmd.c and cmd.c call or read of the client. In C they reach
+// cl_main.c, cl_demo.c and client.h's cls and cl directly, and a dedicated
+// server has a cls whose state is ca_dedicated. Here the browser and headless
+// entry points make the port (CL_Host_Register, client/cl_host.ts) and pass it
+// to Host_Init; the dedicated server (server/game_server.js) calls neither
 // Host_Init nor CL_Host_Register, so none is installed and it loads no client
 // module. No ClientHost means a dedicated server.
 //

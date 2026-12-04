@@ -1,9 +1,9 @@
 // Not in C. What a game supplies to the engine: docs/engine-interfaces.md 2.7,
-// as amended by docs/architecture-plan.md "Phase 4, decided 2026-12-01".
-// The entry points (main.js, server/game_server.js, server/headless_host.js)
-// pass the game's module to the host, which hands each part to the engine
-// code that uses it. Core never imports a game; src/games/quake/game.ts is
-// Quake's module.
+// as amended by docs/archive/architecture-phases-2026-12.md "Phase 4, decided
+// 2026-12-01". The entry points (main.js, server/game_server.js,
+// server/headless_host.js) pass the game's module to the host, which hands each
+// part to the engine code that uses it. Core never imports a game;
+// src/games/quake/game.ts is Quake's module.
 //
 // GameModule is the server half and the host's. The client half (ClientGame:
 // createClient and the temp entities) is a separate object, so the dedicated
@@ -232,7 +232,7 @@ export interface TempEntities {
  * The game's client half, which the browser and headless entry points pass
  * to CL_Host_Register. Not a GameModule member: server/game_server.js
  * imports the GameModule, and the dedicated server loads no client module
- * (docs/architecture-plan.md, "Phase 4 is done when").
+ * (docs/archive/architecture-phases-2026-12.md, "Phase 4 is done when").
  */
 export interface ClientGame {
   createClient: ((services: ClientServices) => GameClient) | null;

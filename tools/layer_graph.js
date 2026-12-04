@@ -1,6 +1,6 @@
-// Measures the import graph of src/, main.js and server/ against the layer
-// plan in docs/architecture-plan.md (step 1, "Checker and ratchet"). Web-only
-// tooling, no C source.
+// Measures the import graph of src/, main.js and server/ against the layer plan
+// in docs/archive/architecture-plan-2026-11.md (step 1, "Checker and ratchet").
+// Web-only tooling, no C source.
 //
 // Layers, lowest first: platform, core, then render (the three.js renderer)
 // and game (games/quake) side by side, then app (entry points). A module may
@@ -395,7 +395,8 @@ export function check(result, baselineText) {
   for (const f of result.unassigned) {
     problems.push(
       `${f} has no layer. Add it to LAYERS in tools/layer_graph.js (see ` +
-        "docs/architecture-plan.md, File-by-file assignment), then run " +
+        "docs/archive/architecture-plan-2026-11.md, File-by-file " +
+        "assignment), then run " +
         `\`${UPDATE_COMMAND}\`.`,
     );
   }

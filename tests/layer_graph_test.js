@@ -1,6 +1,7 @@
-// The layer ratchet from docs/architecture-plan.md (step 1): src/, main.js
-// and server/ may not gain an import that breaks the layer rule, and the
-// baseline in tools/layer_baseline.txt must drop the ones that have gone.
+// The layer ratchet from docs/archive/architecture-plan-2026-11.md (step 1):
+// src/, main.js and server/ may not gain an import that breaks the layer rule,
+// and the baseline in tools/layer_baseline.txt must drop the ones that have
+// gone.
 
 import {
   analyse,
