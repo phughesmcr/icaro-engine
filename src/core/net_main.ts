@@ -21,6 +21,7 @@ import { Cvar_RegisterVariable, Cvar_Set, cvar_t } from "./cvar.ts";
 import {
   hostcache,
   hostname,
+  net_counts,
   type net_driver_t,
   net_drivers,
   NET_MAXMESSAGE,
@@ -191,6 +192,289 @@ let slistLastShown = 0;
 
 const net_messagetimeout = new cvar_t("net_messagetimeout", "300");
 // hostname is net.ts's (net.h extern's it), with net_message
+
+// Fake network conditions (Icaro; no reference in id, QuakeSpasm or Ironwail).
+// They act only on the connection this client made with NET_Connect to another
+// machine: never on loopback, never on a server's sockets, so a player hosting
+// a room doesn't affect the guests. Not saved. They carry neither URL_SAFE nor
+// SERVER_OK (platform/trust.ts), so no link or remote server can set them.
+
+/** Delay in ms added to each message, each way (round trip: twice this) */
+const net_fakelag = new cvar_t("net_fakelag", "0");
+/** A further 0 to this many ms, random per message; order is kept */
+const net_fakejitter = new cvar_t("net_fakejitter", "0");
+/** Percent of unreliable messages lost, each way; reliables are never lost */
+const net_fakeloss = new cvar_t("net_fakeloss", "0");
+/** Seed of the jitter and loss sequences, restarted on each connection */
+const net_fakeseed = new cvar_t("net_fakeseed", "1");
+
+/** Cap on net_fakelag and net_fakejitter, in ms */
+const NET_FAKE_MAX_MS = 2000;
+const NET_FAKE_SLOTS = 1024;
+const NET_FAKE_BYTES = 1 << 20;
+
+/**
+ * One direction's delayed messages: a FIFO of slots over a ring of bytes,
+ * allocated once, so queueing a message allocates nothing.
+ */
+class net_fake_queue_t {
+  readonly data = new Uint8Array(NET_FAKE_BYTES);
+  readonly offset = new Int32Array(NET_FAKE_SLOTS);
+  readonly length = new Int32Array(NET_FAKE_SLOTS);
+  readonly reliable = new Uint8Array(NET_FAKE_SLOTS);
+  readonly release = new Float64Array(NET_FAKE_SLOTS);
+  head = 0;
+  count = 0;
+  lastRelease = 0;
+  lossState = 0;
+  jitterState = 0;
+
+  reset(lossSeed: number, jitterSeed: number): void {
+    this.head = 0;
+    this.count = 0;
+    this.lastRelease = 0;
+    this.lossState = lossSeed >>> 0;
+    this.jitterState = jitterSeed >>> 0;
+  }
+
+  /** Where a message of len bytes would go, or -1 if there is no room */
+  fit(len: number): number {
+    // an empty message still takes a byte, so that no two share an offset
+    const size = Math.max(len, 1);
+    if (this.count === 0) return size <= NET_FAKE_BYTES ? 0 : -1;
+    if (this.count === NET_FAKE_SLOTS) return -1;
+
+    const first = this.offset[this.head];
+    const last = (this.head + this.count - 1) % NET_FAKE_SLOTS;
+    const end = this.offset[last] + Math.max(this.length[last], 1);
+    if (this.offset[last] < first) { // wrapped
+      return end + size <= first ? end : -1;
+    }
+    if (end + size <= NET_FAKE_BYTES) return end;
+    return size <= first ? 0 : -1;
+  }
+
+  /** Copies a message in; the caller has checked fit() */
+  push(
+    src: Uint8Array,
+    len: number,
+    reliable: number,
+    release: number,
+  ): void {
+    const at = this.fit(len);
+    const slot = (this.head + this.count) % NET_FAKE_SLOTS;
+    for (let i = 0; i < len; i++) this.data[at + i] = src[i];
+    this.offset[slot] = at;
+    this.length[slot] = len;
+    this.reliable[slot] = reliable;
+    // jitter never reorders: no transport here delivers out of order
+    this.lastRelease = Math.max(release, this.lastRelease);
+    this.release[slot] = this.lastRelease;
+    this.count++;
+  }
+
+  due(time: number): boolean {
+    return this.count > 0 && this.release[this.head] <= time;
+  }
+
+  /** Copies the oldest message into buf, removes it and returns its slot */
+  shift(buf: SizeBufLike): number {
+    const slot = this.head;
+    const at = this.offset[slot];
+    const len = this.length[slot];
+    for (let i = 0; i < len; i++) buf.data[i] = this.data[at + i];
+    buf.cursize = len;
+    this.head = (slot + 1) % NET_FAKE_SLOTS;
+    this.count--;
+    return slot;
+  }
+}
+
+/** The sockets NET_Connect made to another machine */
+const net_fake_clients = new WeakSet<qsocket_t>();
+
+// The queues are made the first time the fake cvars are used
+let net_fake_in: net_fake_queue_t | null = null;
+let net_fake_out: net_fake_queue_t | null = null;
+let net_fake_scratch: SizeBufLike | null = null;
+/** The socket whose messages the queues hold */
+let net_fake_sock: qsocket_t | null = null;
+let net_fake_seeded = 0;
+/** The driver failed to send a queued message */
+let net_fake_send_failed = false;
+
+function NET_FakeReset(): void {
+  net_fake_sock = null;
+  net_fake_send_failed = false;
+}
+
+function NET_FakeAdopt(sock: qsocket_t | null): void {
+  if (sock === null || sock.driver === 0) return;
+  if (net_fake_sock === sock) NET_FakeReset(); // a reused qsocket
+  net_fake_clients.add(sock);
+}
+
+function NET_FakeForget(sock: qsocket_t): void {
+  if (net_fake_sock === sock) NET_FakeReset();
+  net_fake_clients.delete(sock);
+}
+
+/**
+ * Whether sock's messages go through the delay queues: it is this client's
+ * remote connection, and a fake cvar is set or messages are still queued.
+ */
+function NET_Faked(sock: qsocket_t): boolean {
+  if (sock.driver === 0 || net_fake_clients.has(sock) === false) return false;
+
+  const active = net_fakelag.value > 0 || net_fakejitter.value > 0 ||
+    net_fakeloss.value > 0;
+  const queued = net_fake_sock === sock &&
+    (net_fake_in!.count > 0 || net_fake_out!.count > 0 ||
+      net_fake_send_failed === true);
+  if (active === false && queued === false) return false;
+
+  const seed = net_fakeseed.value | 0;
+  if (net_fake_sock !== sock || net_fake_seeded !== seed) {
+    if (net_fake_in === null || net_fake_out === null) {
+      net_fake_in = new net_fake_queue_t();
+      net_fake_out = new net_fake_queue_t();
+      net_fake_scratch = {
+        allowoverflow: false,
+        overflowed: false,
+        data: new Uint8Array(NET_MAXMESSAGE),
+        maxsize: NET_MAXMESSAGE,
+        cursize: 0,
+      };
+    }
+    if (net_fake_sock !== sock) {
+      NET_FakeReset();
+      net_fake_sock = sock;
+      net_fake_in.reset(0, 0);
+      net_fake_out.reset(0, 0);
+    }
+    // four streams, so one setting or direction doesn't shift another's
+    net_fake_seeded = seed;
+    net_fake_in.lossState = (seed ^ 0x1f123bb5) >>> 0;
+    net_fake_in.jitterState = (seed ^ 0x5a827999) >>> 0;
+    net_fake_out.lossState = (seed ^ 0x6ed9eba1) >>> 0;
+    net_fake_out.jitterState = (seed ^ 0x8f1bbcdc) >>> 0;
+  }
+  return true;
+}
+
+/** mulberry32: the value in [0, 1) for a stream's state */
+function NET_FakeRandom(state: number): number {
+  let t = Math.imul(state ^ (state >>> 15), state | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+
+/** Whether net_fakeloss takes the next unreliable message of a direction */
+function NET_FakeLost(q: net_fake_queue_t): boolean {
+  q.lossState = (q.lossState + 0x6d2b79f5) >>> 0;
+  return NET_FakeRandom(q.lossState) * 100 < net_fakeloss.value;
+}
+
+/** When a direction's next message is due */
+function NET_FakeRelease(q: net_fake_queue_t): number {
+  q.jitterState = (q.jitterState + 0x6d2b79f5) >>> 0;
+  const lag = Math.min(Math.max(net_fakelag.value, 0), NET_FAKE_MAX_MS);
+  const jitter = Math.min(Math.max(net_fakejitter.value, 0), NET_FAKE_MAX_MS);
+  return net_state.net_time +
+    (lag + jitter * NET_FakeRandom(q.jitterState)) / 1000;
+}
+
+/**
+ * Hands the driver the queued sends that are due (all of them if all).
+ * True once the driver has failed one on a dead connection.
+ */
+function NET_FakeFlush(all: boolean): boolean {
+  const sock = net_fake_sock;
+  const q = net_fake_out;
+  const buf = net_fake_scratch;
+  if (sock === null || q === null || buf === null) return false;
+  if (sock.disconnected === true) {
+    NET_FakeReset();
+    return false;
+  }
+
+  const driver = net_drivers[sock.driver];
+  while (q.count > 0 && (all === true || q.due(net_state.net_time))) {
+    const slot = q.shift(buf);
+    const r = q.reliable[slot] === 1 ?
+      driver.QSendMessage(sock, buf) :
+      driver.SendUnreliableMessage(sock, buf);
+    if (r === -1 && NET_ConnectionDead(sock) === true) {
+      sock.lost = true; // web-only, see NET_GetMessage
+      net_fake_send_failed = true;
+    }
+  }
+  return net_fake_send_failed;
+}
+
+/** NET_Send(Unreliable)Message through the delay queue */
+function NET_FakeSend(
+  sock: qsocket_t,
+  data: SizeBufLike,
+  reliable: boolean,
+): number {
+  const q = net_fake_out!;
+  if (NET_FakeFlush(false)) return -1;
+
+  if (reliable === false && NET_FakeLost(q)) {
+    net_counts.fakeDroppedSent++;
+    return 1; // as far as the sender knows
+  }
+
+  const len = data.cursize;
+  if (len > NET_MAXMESSAGE || q.fit(len) === -1) {
+    if (reliable === false) {
+      net_counts.fakeDroppedSent++;
+      return 1;
+    }
+    // never lose or reorder a reliable: send what waits, then this
+    NET_FakeFlush(true);
+    return net_drivers[sock.driver].QSendMessage(sock, data);
+  }
+
+  q.push(data.data, len, reliable === true ? 1 : 0, NET_FakeRelease(q));
+  return NET_FakeFlush(false) ? -1 : 1;
+}
+
+/** The driver's QGetMessage through the delay queue */
+function NET_FakeGetMessage(sock: qsocket_t): number {
+  const q = net_fake_in!;
+  NET_FakeFlush(false);
+
+  const driver = net_drivers[sock.driver];
+  let closed = false;
+  // with no room, the driver keeps what it has, under its own limits
+  while (q.fit(net_message.maxsize) !== -1) {
+    const r = driver.QGetMessage(sock);
+    if (r !== 1 && r !== 2) {
+      closed = r === -1;
+      break;
+    }
+    if (r === 2 && NET_FakeLost(q)) {
+      net_counts.fakeDroppedReceived++;
+      continue;
+    }
+    q.push(
+      net_message.data,
+      net_message.cursize,
+      r === 1 ? 1 : 0,
+      NET_FakeRelease(q),
+    );
+  }
+
+  if (q.due(net_state.net_time)) {
+    const slot = q.shift(net_message);
+    return q.reliable[slot] === 1 ? 1 : 2;
+  }
+
+  // a closed connection is reported after what it sent has arrived
+  return closed === true && q.count === 0 ? -1 : 0;
+}
 
 let pollProcedureList: PollProcedure | null = null;
 
@@ -436,11 +720,30 @@ function NET_WebSocketFallback(
   });
 }
 
+/** Marks the socket NET_Connect made, or will make, for the fake cvars */
+function NET_FakeAdoptConnect(
+  result: qsocket_t | null | Promise<qsocket_t | null>,
+): qsocket_t | null | Promise<qsocket_t | null> {
+  if (result instanceof Promise) {
+    // registered before the caller's, so it runs first
+    result.then(NET_FakeAdopt, () => {});
+  } else {
+    NET_FakeAdopt(result);
+  }
+  return result;
+}
+
 /**
  * Connects to a host. For local connections, this is synchronous.
  * For remote connections (WebTransport or WebSocket), this returns a Promise.
  */
 export function NET_Connect(
+  host: string | null,
+): qsocket_t | null | Promise<qsocket_t | null> {
+  return NET_FakeAdoptConnect(_NET_Connect(host));
+}
+
+function _NET_Connect(
   host: string | null,
 ): qsocket_t | null | Promise<qsocket_t | null> {
   SetNetTime();
@@ -915,6 +1218,7 @@ export function NET_CheckNewConnections(): qsocket_t | null {
     }
     const ret = net_drivers[net_state.net_driverlevel].CheckNewConnections();
     if (ret != null) {
+      NET_FakeForget(ret); // a pooled qsocket that was once a client's
       return ret;
     }
   }
@@ -949,6 +1253,10 @@ export function NET_Close(sock: qsocket_t | null): void {
 
   SetNetTime();
 
+  // delayed sends, the clc_disconnect among them, go before the close
+  if (net_fake_sock === sock) NET_FakeFlush(true);
+  NET_FakeForget(sock);
+
   // call the driver_Close function
   net_drivers[sock.driver].Close(sock);
 
@@ -975,7 +1283,9 @@ export function NET_GetMessage(sock: qsocket_t | null): number {
 
   SetNetTime();
 
-  const ret = net_drivers[sock.driver].QGetMessage(sock);
+  const ret = NET_Faked(sock) ?
+    NET_FakeGetMessage(sock) :
+    net_drivers[sock.driver].QGetMessage(sock);
 
   // Web-only: remember that the connection died, so CL_Disconnect can tell
   // a lost connection (reconnect) from a deliberate disconnect.
@@ -996,8 +1306,9 @@ export function NET_GetMessage(sock: qsocket_t | null): number {
     if (sock.driver) {
       sock.lastMessageTime = net_state.net_time;
       if (ret === 1) {
-        // messagesReceived ++ handled in net.ts
-        // For now just track locally
+        net_counts.messagesReceived++;
+      } else if (ret === 2) {
+        net_counts.unreliableMessagesReceived++;
       }
     }
   }
@@ -1026,10 +1337,13 @@ export function NET_SendMessage(
   }
 
   SetNetTime();
-  const r = net_drivers[sock.driver].QSendMessage(sock, data);
+  const r = NET_Faked(sock) ?
+    NET_FakeSend(sock, data, true) :
+    net_drivers[sock.driver].QSendMessage(sock, data);
   if (r === -1 && NET_ConnectionDead(sock) === true) {
     sock.lost = true; // web-only, see NET_GetMessage
   }
+  if (r === 1 && sock.driver) net_counts.messagesSent++;
 
   return r;
 }
@@ -1048,10 +1362,13 @@ export function NET_SendUnreliableMessage(
   }
 
   SetNetTime();
-  const r = net_drivers[sock.driver].SendUnreliableMessage(sock, data);
+  const r = NET_Faked(sock) ?
+    NET_FakeSend(sock, data, false) :
+    net_drivers[sock.driver].SendUnreliableMessage(sock, data);
   if (r === -1 && NET_ConnectionDead(sock) === true) {
     sock.lost = true; // web-only, see NET_GetMessage
   }
+  if (r === 1 && sock.driver) net_counts.unreliableMessagesSent++;
 
   return r;
 }
@@ -1071,7 +1388,11 @@ export function NET_CanSendMessage(sock: qsocket_t | null): boolean {
 
   SetNetTime();
 
-  const r = net_drivers[sock.driver].CanSendMessage(sock);
+  let r = net_drivers[sock.driver].CanSendMessage(sock);
+  if (NET_Faked(sock)) {
+    NET_FakeFlush(false);
+    r = r && net_fake_out!.fit(NET_MAXMESSAGE) !== -1;
+  }
 
   return r;
 }
@@ -1173,6 +1494,20 @@ export function NET_SendToAll(data: SizeBufLike, blocktime: number): number {
   return count;
 }
 
+/**
+ * net_dgrm.c's NET_Stats_f, for the counters this port has: it has no
+ * datagram driver, so no packet counts and no per-socket report.
+ */
+function NET_Stats_f(): void {
+  const c = net_counts;
+  Con_Printf("unreliable messages sent   = %i\n", c.unreliableMessagesSent);
+  Con_Printf("unreliable messages recv   = %i\n", c.unreliableMessagesReceived);
+  Con_Printf("reliable messages sent     = %i\n", c.messagesSent);
+  Con_Printf("reliable messages received = %i\n", c.messagesReceived);
+  Con_Printf("fake loss dropped sent     = %i\n", c.fakeDroppedSent);
+  Con_Printf("fake loss dropped recv     = %i\n", c.fakeDroppedReceived);
+}
+
 export function NET_Init(): void {
   let i = COM_CheckParm("-port");
   if (i === 0) {
@@ -1221,11 +1556,16 @@ export function NET_Init(): void {
 
   Cvar_RegisterVariable(net_messagetimeout);
   Cvar_RegisterVariable(hostname);
+  Cvar_RegisterVariable(net_fakelag);
+  Cvar_RegisterVariable(net_fakejitter);
+  Cvar_RegisterVariable(net_fakeloss);
+  Cvar_RegisterVariable(net_fakeseed);
 
   Cmd_AddCommand("slist", NET_Slist_f);
   Cmd_AddCommand("listen", NET_Listen_f);
   Cmd_AddCommand("maxplayers", MaxPlayers_f);
   Cmd_AddCommand("port", NET_Port_f);
+  Cmd_AddCommand("net_stats", NET_Stats_f);
 
   // Set up the loopback driver (driver 0) for single-player
   net_wtdriverlevel = -1;
@@ -1311,6 +1651,8 @@ export function NET_Shutdown(): void {
 
 export function NET_Poll(): void {
   SetNetTime();
+
+  NET_FakeFlush(false);
 
   let pp = pollProcedureList;
   while (pp) {

@@ -376,7 +376,8 @@ All (a):
     `unadjustedMovement`, i.e. mouse input without OS acceleration.
   - `m_filter` is ported.
   - `force_centerview` is registered with the handler `IN_ForceCenterView`.
-- **`net_dgrm.c`:** `net_stats`, `test`, `test2` and `ban` (`BAN_TEST`): UDP
+- **`net_dgrm.c`:** `net_stats`'s packet counts and per-socket report (its
+  message totals are ported), `test`, `test2` and `ban` (`BAN_TEST`): UDP
   datagram diagnostics and IP bans, with no WebTransport counterpart. The `ban`
   string in `src/core/server/sv_user.js` is the client-command allow-list, as in
   C `sv_user.c`.
