@@ -85,6 +85,7 @@
     "ref": "deno run --no-prompt --allow-read --allow-env=TMPDIR --allow-run=git tools/dev/ref.ts",
     "dev-run": "deno run --no-prompt --allow-read --allow-write --allow-env=ICARO_DATA,HOME,USERPROFILE,INIT_CWD --allow-run=deno,node tools/dev/run.ts",
     "dev-tour": "deno run --no-prompt --allow-read --allow-write --allow-env=ICARO_DATA,HOME,USERPROFILE --allow-run=deno,node tools/dev/tour.ts",
+    "bench-ab": "deno run --no-prompt --allow-read --allow-write --allow-env --allow-run=deno,git,tar,cp,npm tools/dev/bench_ab.ts",
     "dev": "node node_modules/vite/bin/vite.js",
     "serve": "node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 8137 --strictPort",
     "smoke": "node tools/browser/smoke.js",

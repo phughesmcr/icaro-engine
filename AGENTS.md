@@ -42,6 +42,9 @@ QuakeWorld-style client prediction.
   in the pinned reference engines and in Icaro (`tools/dev/README.md`).
 - `deno task perf [--base <name>] [--game <dir>]`: browser frame times, on
   LibreQuake by default (`tools/browser/README.md`).
+- `deno task bench-ab <bench> --ref <commit>`: a `tools/bench/` benchmark run
+  alternately on a commit and the working tree; fails on a checksum mismatch
+  (`tools/dev/README.md`).
 - `deno task agent-mcp`: stdio MCP server over `server/headless_host.js`.
 - `deno task dev-run <script>`: to inspect or drive the engine, write a few
   lines of script instead of a driver (`tools/dev/README.md`). The default
