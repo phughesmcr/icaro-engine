@@ -1,6 +1,5 @@
 // Icaro Engine: agent interface, RL tier
-// Web-only addition with no C counterpart: the numeric observation and action
-// spec. agent.ts re-exports it.
+// Web-only, no C counterpart: the numeric observation and action spec.
 
 import { cl, cl_entities, type entity_t } from "../../core/client/client.ts";
 import {
@@ -31,31 +30,34 @@ import {
 import { Cmd_ExecuteString, src_command } from "../../core/cmd.ts";
 import { sv } from "../../core/server/server.ts";
 import { PR_GetString } from "../../core/progs.ts";
-import { SV_RecursiveHullCheck } from "../../core/server/world.ts";
 import { CL_ClampPitch } from "../../core/client/cl_input.ts";
-import type { Vec3Read } from "../../core/mathlib.ts";
+import {
+  Agent_BrushKind,
+  Agent_MapName,
+  type AgentObserveOpts,
+  type AgentRLResult,
+  FL_MONSTER,
+  TRIGGER_KINDS,
+  WEAPON_NAMES,
+} from "./agent_core.ts";
 import {
   Agent_AngleMod,
-  Agent_BrushKind,
-  Agent_Edict,
-  Agent_HoldsAxe,
   Agent_Loading,
-  Agent_MapName,
   agent_mode,
-  Agent_ModelKind,
   Agent_Ready,
   Agent_ReleaseButtons,
+  Agent_Rendering,
   Agent_Serial,
   Agent_SetButtons,
   Agent_Settle,
   Agent_Tic,
-  type AgentRLOpts,
-  type AgentRLResult,
-  FL_MONSTER,
-  los_trace,
-  TRIGGER_KINDS,
-  WEAPON_NAMES,
-} from "./agent.ts";
+} from "./agent_clock.ts";
+import {
+  Agent_Edict,
+  Agent_HoldsAxe,
+  Agent_ModelKind,
+  Agent_WorldTrace,
+} from "./agent_text.ts";
 import {
   Agent_MapFill,
   map_glyph,
@@ -65,7 +67,6 @@ import {
   MONSTER_KINDS,
   WEAPON_KINDS,
 } from "./agent_map.ts";
-import { Agent_Rendering } from "./agent_screen.ts";
 
 // RL TIER
 
@@ -81,6 +82,16 @@ const RL_RANGE = 4096; // ray length, units
 const RL_COORD = 16384; // bound on map coordinates
 const RL_ENT_FIELDS = 8;
 
+/** The rl layout (Agent_RLLayout). */
+export interface AgentRLOpts extends Omit<AgentObserveOpts, "map"> {
+  /** map cells across: 0 or odd, 5-41 */
+  map?: number;
+  rays?: number;
+  /** weights over RL_REWARD */
+  reward?: Partial<Record<keyof typeof RL_REWARD, number>>;
+  /** false: rl_step's tics draw nothing */
+  render?: boolean;
+}
 interface RLLayout {
   ents: number;
   rays: number;
@@ -151,6 +162,7 @@ for (let i = 0; i < RL_MAP_GLYPHS.length; i++) {
 // Action: one integer per component (a MultiDiscrete space)
 const RL_TURN = [-24, -12, -6, -3, -1, 0, 1, 3, 6, 12, 24]; // yaw degrees, + left
 const RL_LOOK = [-10, -5, 0, 5, 10]; // pitch degrees, + down
+
 // deno-fmt-ignore -- a table reads better in rows
 const RL_ACTION: [string, (string | number)[]][] = [
   ["move", ["none", "forward", "back"]],
@@ -175,7 +187,6 @@ export const RL_REWARD = Object.freeze({
   exit: 10, // the level ended: intermission, or a changelevel to another map
   tic: 0, // per tic stepped (a time penalty if negative)
 });
-
 let rl_obs = new Float32Array(0);
 const rl_d = new Float64Array(RL_MAX_ENTS);
 const rl_id = new Int32Array(RL_MAX_ENTS);
@@ -185,6 +196,7 @@ const rl_pos = new Float32Array(RL_MAX_ENTS * 3);
 let rl_count = 0;
 const rl_eye = new Float32Array(3);
 const rl_end = new Float32Array(3);
+
 /** Model name -> rl class (RL_CLASSES index); 0 for models never listed. */
 const rl_model_class = new Map<string, number>();
 const rl_buttons = new Set<string>();
@@ -209,7 +221,6 @@ function Agent_RLLayout(opts: AgentRLOpts): RLLayout {
   }
   return { ents, rays, map, truth: opts.truth !== false };
 }
-
 function Agent_RLSize(l: RLLayout): number {
   return RL_STATUS.length + l.ents * RL_ENT_FIELDS + l.rays + l.map * l.map;
 }
@@ -282,24 +293,6 @@ export function Agent_RLSpec(opts: AgentRLOpts = {}) {
     tics: RL_DEFAULT_TICS,
   };
 }
-
-// Fraction of the way from a to b a hull 0 world trace gets (1: clear; 0
-// from inside a wall). Leaves the trace in los_trace.
-export function Agent_WorldTrace(from: Vec3Read, to: Vec3Read): number {
-  if (cl.worldmodel === null || cl.worldmodel.hulls === undefined) return 1;
-  los_trace.allsolid = false;
-  los_trace.startsolid = false;
-  los_trace.inopen = false;
-  los_trace.inwater = false;
-  los_trace.fraction = 1;
-  los_trace.ent = null;
-  los_trace.endpos[0] = to[0];
-  los_trace.endpos[1] = to[1];
-  los_trace.endpos[2] = to[2];
-  SV_RecursiveHullCheck(cl.worldmodel.hulls[0], 0, 0, 1, from, to, los_trace);
-  return los_trace.allsolid ? 0 : los_trace.fraction;
-}
-
 function Agent_RLClassOfKind(kind: string): number {
   if (MONSTER_KINDS.has(kind)) return 1;
   if (kind === "player") return 2;
@@ -321,7 +314,6 @@ function Agent_RLClassOfKind(kind: string): number {
   if (kind === "teleport") return 15;
   return 16;
 }
-
 function Agent_RLModelClass(ent: entity_t): number {
   const name = ent.model!.name; // callers skip entities with no model
   let c = rl_model_class.get(name);
@@ -606,7 +598,6 @@ export function Agent_RLStep(
     Agent_Rendering(opts.render, () => Agent_RLStepNow(action, tics, opts))
   );
 }
-
 async function Agent_RLStepNow(
   action: ArrayLike<number>,
   tics: number,

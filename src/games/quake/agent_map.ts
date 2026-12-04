@@ -1,6 +1,5 @@
 // Icaro Engine: agent interface, map tier
-// Web-only addition with no C counterpart: the ASCII map over the walk grid.
-// agent.ts re-exports it.
+// Web-only, no C counterpart: the ASCII map over the walk grid.
 
 import { cl, cl_entities } from "../../core/client/client.ts";
 import { YAW } from "./quakedef.ts";
@@ -17,17 +16,18 @@ import {
 import { NAV_NODE_SLIME, NAV_NODE_WATER } from "./nav.ts";
 import type { Vec3Read } from "../../core/mathlib.ts";
 import {
-  Agent_AngleMod,
   Agent_BrushKind,
-  Agent_Edict,
-  Agent_LineOfSight,
-  Agent_ModelKind,
-  Agent_Ready,
   type AgentMapView,
   FL_MONSTER,
   TRIGGER_KINDS,
-} from "./agent.ts";
-import { Agent_Nav } from "./agent_nav.ts";
+} from "./agent_core.ts";
+import { Agent_Nav } from "./agent_nav_graph.ts";
+import { Agent_AngleMod, Agent_Ready } from "./agent_clock.ts";
+import {
+  Agent_Edict,
+  Agent_LineOfSight,
+  Agent_ModelKind,
+} from "./agent_text.ts";
 
 // MAP TIER
 
@@ -45,7 +45,6 @@ const MAP_SOLID = 1; // the world is solid at body height
 const MAP_BRUSH = 2; // a brush entity (door, lift, wall) fills body height
 export const MAP_REACHED = 4; // the flood from your cell got here
 const MAP_NODE = 8; // a walk graph node stands here
-
 const map_x = new Float32Array(MAP_N); // sample point of each cell
 const map_y = new Float32Array(MAP_N);
 const map_z = new Float32Array(MAP_N); // its floor's player origin z, or yours
@@ -56,7 +55,6 @@ const map_point = new Float32Array(3);
 const map_a = new Float32Array(3);
 const map_b = new Float32Array(3);
 const map_me = new Float32Array(3);
-
 export const MONSTER_KINDS = new Set([
   "grunt",
   "dog",

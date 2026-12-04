@@ -773,7 +773,7 @@ if (import.meta.main) {
   process.stdin.on("end", () => {
     agent_mcp_drain().then(() => input.end());
   });
-  // agent.ts's MessageChannel keeps the event loop alive: exit once the
+  // agent_clock.ts's MessageChannel keeps the event loop alive: exit once the
   // connection is closed and stdout has flushed
   agent_mcp_serve(input, process.stdout, () => {
     process.stdout.write("", () => Deno.exit(0));

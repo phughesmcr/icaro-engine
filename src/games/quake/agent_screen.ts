@@ -1,40 +1,19 @@
 /// <reference lib="dom" />
 // Icaro Engine: agent interface, screen tier
-// Web-only addition with no C counterpart: the render skip, the view buffers
-// and the view and menu images. agent.ts re-exports it.
+// Web-only, no C counterpart: the view buffers and the view and menu images.
 
 import { SCR_UpdateScreen } from "../../core/client/gl_screen.ts";
-import { scr_state } from "../../core/client/scr_state.ts";
 import { cl_state } from "../../core/client/cl_state.ts";
 import { r_refdef } from "../../core/render.ts";
 import type { ViewBuffers } from "../../core/render_port.ts";
 import {
   Agent_Loading,
-  agent_mode,
   Agent_Ready,
   Agent_Serial,
   Agent_Settle,
-} from "./agent.ts";
+} from "./agent_clock.ts";
 
 // RENDER SKIP AND VIEW BUFFERS
-
-// Runs a step with the screen left alone if `render` is false. Lockstep only:
-// in realtime the page's own frames would stop drawing too
-export async function Agent_Rendering<T>(
-  render: boolean | undefined,
-  step: () => Promise<T>,
-): Promise<T> {
-  if (render !== false) return step();
-  if (agent_mode !== "lockstep") {
-    throw new Error('render: false needs lockstep mode: attach("lockstep")');
-  }
-  scr_state.scr_skipdraw = true;
-  try {
-    return await step();
-  } finally {
-    scr_state.scr_skipdraw = false;
-  }
-}
 
 // how long view_buffers waits for a view to draw (a level's warm-up)
 const BUFFERS_WAIT_MS = 10000;

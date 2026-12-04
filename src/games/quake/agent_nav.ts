@@ -1,6 +1,6 @@
 // Icaro Engine: agent interface, navigation and macros
-// Web-only addition with no C counterpart: goto, use, attack and the other
-// macros of agent.ts, which re-exports them. They walk the graph of nav.ts.
+// Web-only, no C counterpart: goto, use, attack and the other macros. They
+// walk the graph of nav.ts.
 
 import {
   cl,
@@ -15,7 +15,6 @@ import {
   Cmd_ExecuteString,
   src_command,
 } from "../../core/cmd.ts";
-import { deathmatch, skill } from "../../core/host.ts";
 import { NET_CanSendMessage } from "../../core/net_main.ts";
 import { M_AgentState } from "./menu.ts";
 import { K_DOWNARROW, K_ENTER, Key_Event } from "../../core/keys.ts";
@@ -25,7 +24,6 @@ import { MOVE_NORMAL, SV_MoveInto, trace_t } from "../../core/server/world.ts";
 import { CL_ClampPitch } from "../../core/client/cl_input.ts";
 import { COM_EnsureFile } from "../../core/pak.ts";
 import {
-  Nav_Build,
   Nav_FindPath,
   NAV_LINK_DOOR,
   NAV_LINK_JUMP,
@@ -33,104 +31,68 @@ import {
   NAV_LINK_PLAT,
   NAV_LINK_SWIM,
   type NavEnt,
-  type NavGraph,
 } from "./nav.ts";
 import { host_timing } from "../../core/host_state.ts";
 import type { Vec3Read } from "../../core/mathlib.ts";
 import {
-  Agent_AngleMod,
-  Agent_Attach,
   AGENT_BUTTONS,
-  Agent_Describe,
-  Agent_Edict,
-  Agent_EntityLine,
-  Agent_EventsSince,
-  Agent_HoldsAxe,
-  AGENT_KEYNUM,
   AGENT_KEYS,
-  Agent_LineOfSight,
-  Agent_Loading,
   Agent_MapName,
-  Agent_Menu,
-  agent_mode,
-  Agent_ModelKind,
-  Agent_Observe,
-  Agent_PushEvent,
-  Agent_Ready,
-  Agent_ReleaseButtons,
-  Agent_Serial,
-  Agent_Settle,
-  Agent_Tic,
-  Agent_UIText,
-  Agent_WaitFor,
-  Agent_Yield,
   type AgentAttackOpts,
   type AgentGotoOpts,
   type AgentObserveOpts,
   type AgentXYZ,
   BRUSH_KINDS,
-  event_read,
   event_seq,
   FL_MONSTER,
-  held_buttons,
-  los_start,
-  set_event_read,
   TRIGGER_KINDS,
-} from "./agent.ts";
+} from "./agent_core.ts";
+import {
+  Agent_Nav,
+  enemy_known,
+  enemy_model,
+  goto_avoid,
+  GOTO_AVOID_COST,
+  goto_avoid_links,
+  goto_base_cost,
+  nav_graph,
+  set_goto_base_cost,
+} from "./agent_nav_graph.ts";
+import {
+  Agent_AngleMod,
+  Agent_Attach,
+  AGENT_KEYNUM,
+  Agent_Loading,
+  agent_mode,
+  Agent_Ready,
+  Agent_ReleaseButtons,
+  Agent_Serial,
+  Agent_Settle,
+  Agent_Tic,
+  Agent_WaitFor,
+  Agent_Yield,
+  held_buttons,
+} from "./agent_clock.ts";
+import {
+  Agent_Describe,
+  Agent_Edict,
+  Agent_EntityLine,
+  Agent_HoldsAxe,
+  Agent_LineOfSight,
+  Agent_Menu,
+  Agent_ModelKind,
+  Agent_UIText,
+  los_start,
+} from "./agent_text.ts";
 import { MONSTER_KINDS } from "./agent_map.ts";
+import {
+  Agent_EventsSince,
+  Agent_Observe,
+  event_read,
+  set_event_read,
+} from "./agent_observe.ts";
 
 // NAVIGATION AND MACROS
-
-let nav_graph: NavGraph | null = null; // src/nav.ts walk graph of the current level, or null
-let nav_stale = false; // a level began since the graph was built (or tried)
-let nav_skill = 0; // the skill and mode that level began with
-let nav_deathmatch = false;
-
-// Marks the walk graph stale for the level just loaded (from
-// Agent_StatEvents' level event). Agent_Nav builds it on first use: the
-// build is hundreds of milliseconds of main-thread time (about 1.3 s under
-// the 4x low-end throttle, tools/browser/perf.js) and a game whose agent
-// never walks or maps (`?map=` starts one through Agent_NewGame) never needs
-// it. The entity lump is filtered for the game's skill and mode as the
-// server did, read now, not at first use.
-export function Agent_NavBuild() {
-  nav_graph = null;
-  nav_stale = true;
-  nav_skill = skill.value | 0;
-  nav_deathmatch = deathmatch.value !== 0;
-  goto_avoid.length = 0;
-  goto_avoid_links.length = 0;
-  goto_base_cost = null;
-}
-
-// Builds the stale walk graph now
-function Agent_NavEnsure() {
-  nav_stale = false;
-  const m = cl.worldmodel;
-  if (m === null || m.hulls === undefined || m.entities === undefined) return;
-  try {
-    nav_graph = Nav_Build(m, {
-      skill: nav_skill,
-      deathmatch: nav_deathmatch,
-    });
-  } catch (e) {
-    Agent_PushEvent(
-      "nav: no graph for this level (" +
-        (e instanceof Error ? e.message : String(e)) + ")",
-    );
-  }
-}
-
-// The walk graph of the current level, built on first use, or null
-export function Agent_Nav(): NavGraph | null {
-  if (nav_stale === true) Agent_NavEnsure();
-  return nav_graph;
-}
-
-// The current level's walk graph (src/nav.ts), or null
-export function Agent_NavGraph(): NavGraph | null {
-  return Agent_Nav();
-}
 
 export const GOTO_MAX_TICS = 72 * 120;
 export const GOTO_DEFAULT_TICS = 72 * 30;
@@ -247,7 +209,6 @@ function Agent_GotoTargetGone(num: number, had_model: boolean): boolean {
   const ed = Agent_Edict(num);
   return ed === null || (had_model && PR_GetString(ed.v.model) === "");
 }
-
 function Agent_GotoArrived() {
   const p = goto_me;
   if (goto_hasbox === true) {
@@ -350,24 +311,6 @@ function Agent_GraphEntEdict(rec: NavEnt): number {
 
   return by_box;
 }
-
-/**
- * Entities a goto was blocked by: their links cost GOTO_AVOID_COST more, so
- * the next goto takes another way if there is one, until the entity moves
- * (a door opening) or the level changes.
- */
-const GOTO_AVOID_COST = 1000000;
-interface GotoAvoid {
-  e: number;
-  num: number;
-  x: number;
-  y: number;
-  z: number;
-}
-const goto_avoid: GotoAvoid[] = []; // { e: graph entity, num: edict or -1, x, y, z: its absmin then }
-const goto_avoid_links: number[] = []; // graph links a goto was blocked on with nothing to name
-let goto_base_cost: Float32Array | null = null; // nav_graph.link_cost as built
-
 function Agent_GotoAvoid(e: number, num: number) {
   for (const a of goto_avoid) if (a.e === e) return;
   const ed = num > 0 ? Agent_Edict(num) : null;
@@ -388,10 +331,10 @@ function Agent_GotoApplyAvoid() {
   const g = nav_graph!;
   if (goto_base_cost === null) {
     if (goto_avoid.length === 0 && goto_avoid_links.length === 0) return;
-    goto_base_cost = g.link_cost.slice();
+    set_goto_base_cost(g.link_cost.slice());
   }
 
-  g.link_cost.set(goto_base_cost);
+  g.link_cost.set(goto_base_cost!);
   for (const l of goto_avoid_links) g.link_cost[l] += GOTO_AVOID_COST;
   if (goto_avoid.length === 0) return;
   for (let l = 0; l < g.link_ent.length; l++) {
@@ -528,7 +471,6 @@ export function Agent_Goto(
 ): Promise<string> {
   return Agent_Serial(() => Agent_GotoNow(target, opts));
 }
-
 async function Agent_GotoNow(
   target: number | number[] | Float32Array | AgentXYZ,
   opts: AgentGotoOpts,
@@ -791,6 +733,7 @@ const USE_PUSH_TICS = 72; // against it this long without firing: it won't
 const USE_REACH = 512; // how far Agent_Use looks for a target of its own
 const USE_FACING = 45; // degrees from the view that count as faced
 const USE_AXE_REACH = 64; // the axe's trace, from the eye
+
 // id's QuakeC renames a door to "door" as it spawns, secret doors included
 const USE_CLASSES = new Set([
   "func_button",
@@ -798,7 +741,6 @@ const USE_CLASSES = new Set([
   "func_door",
   "func_door_secret",
 ]);
-
 let use_num = 0; // the edict Agent_Use is working on, 0 for a plain goto
 const use_origin = new Float32Array(3); // where it was
 let use_frame = 0;
@@ -814,11 +756,9 @@ function Agent_UseEdict(num: number): edict_t | null {
     ed :
     null;
 }
-
 function Agent_UseKind(ed: edict_t): string {
   return PR_GetString(ed.v.classname) === "func_button" ? "button" : "door";
 }
-
 function Agent_UseMoving(ed: edict_t): boolean {
   return ed.v.velocity[0] !== 0 || ed.v.velocity[1] !== 0 ||
     ed.v.velocity[2] !== 0;
@@ -837,7 +777,6 @@ function Agent_UseFired(): boolean {
     ed.v.origin[0] !== use_origin[0] || ed.v.origin[1] !== use_origin[1] ||
     ed.v.origin[2] !== use_origin[2];
 }
-
 function Agent_UseShootable(): boolean {
   const ed = Agent_UseEdict(use_num);
   return ed !== null && ed.v.takedamage !== 0;
@@ -888,7 +827,6 @@ function Agent_UseRecord(num: number): NavEnt | null {
   }
   return null;
 }
-
 function Agent_UseWhyNot(): string {
   const rec = Agent_UseRecord(use_num);
   const how = rec !== null && rec.opens !== "touch" ? Agent_OpensText(rec) : "";
@@ -945,7 +883,6 @@ export function Agent_Use(
 ): Promise<string> {
   return Agent_Serial(() => Agent_UseNow(target, opts));
 }
-
 async function Agent_UseNow(target: number | null, opts: AgentGotoOpts) {
   if (agent_mode !== "lockstep") {
     throw new Error('use needs lockstep mode: attach("lockstep") first');
@@ -989,23 +926,11 @@ async function Agent_UseNow(target: number | null, opts: AgentGotoOpts) {
 
 // NEW-ENEMY INTERRUPT
 
-// A monster counts as announced once a macro has seen it (in sight when the
-// macro began, or reported when it came into sight), so one that ducks in and
-// out of view at a corner stops only one macro. Cleared on each level event.
-const enemy_known = new Uint8Array(MAX_EDICTS);
-/** Model name -> whether its kind is a monster (cleared with enemy_known). */
-const enemy_model = new Map<string, boolean>();
 const enemy_eye = new Float32Array(3);
 const enemy_at = new Float32Array(3);
 const enemy_best_at = new Float32Array(3); // centre of Agent_EnemyScan's result
 const SOLID_BSP = 4; // server.h
 let enemy_new = 0; // how many the last Agent_EnemyScan announced
-
-export function Agent_EnemyReset() {
-  enemy_known.fill(0);
-  enemy_model.clear();
-}
-
 function Agent_IsMonsterModel(ent: entity_t): boolean {
   const name = ent.model!.name; // callers skip entities with no model
   let is = enemy_model.get(name);
@@ -1140,7 +1065,6 @@ export const ATTACK_MAX_TICS = 72 * 60;
 export const ATTACK_DEFAULT_TICS = 72 * 10;
 const ATTACK_LOST_TICS = 36; // out of sight this long ends an attack
 const ATTACK_AXE_REACH = 80; // the axe's trace is 64 units from the eye
-
 const aim_eye = new Float32Array(3);
 const aim_at = new Float32Array(3);
 
@@ -1223,7 +1147,6 @@ export function Agent_Attack(
 ): Promise<string> {
   return Agent_Serial(() => Agent_AttackNow(target, opts));
 }
-
 async function Agent_AttackNow(target: number, opts: AgentAttackOpts) {
   if (agent_mode !== "lockstep") {
     throw new Error('attack needs lockstep mode: attach("lockstep") first');
@@ -1333,7 +1256,6 @@ async function Agent_AttackNow(target: number, opts: AgentAttackOpts) {
 
   return finish(why, tics);
 }
-
 const AGENT_LOAD_CMDS =
   /(^|[\s;])(map|changelevel|restart|load|connect|reconnect)(\s|;|$)/;
 
@@ -1349,7 +1271,6 @@ export function Agent_StartsLoad(text: string): boolean {
 export function Agent_Command(text: unknown): Promise<string> {
   return Agent_Serial(() => Agent_CommandNow(text));
 }
-
 async function Agent_CommandNow(input: unknown) {
   if (agent_mode === "off") Agent_Attach("realtime");
   const first = event_seq;
@@ -1414,7 +1335,6 @@ async function Agent_WaitReply() {
 export function Agent_NewGame(map = "start", skill = 1): Promise<string> {
   return Agent_Serial(() => Agent_NewGameNow(map, skill));
 }
-
 async function Agent_NewGameNow(map: string, skill: number) {
   if (/^[A-Za-z0-9_]+$/.test(map) === false) throw new Error("bad map name");
   skill = Math.max(0, Math.min(3, Math.floor(Number(skill) || 0)));
