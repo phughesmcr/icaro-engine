@@ -73,6 +73,7 @@
       "**/*.html",
       "**/*.css",
       "**/*.svg",
+      "**/*.md",
       "!vite.config.ts",
       "!cloudflare/lobby/src/worker.js"
     ]
