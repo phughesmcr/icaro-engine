@@ -13,9 +13,8 @@ it has one, says how to run it; `deno.json` has a task for the common ones.
 - `dev/`: scripted engine sessions and their tools (`dev-run`, `dev-tour`,
   `dev-compare`, `bench-ab`, `ref`).
 - `room/`: room-server load and memory probes.
-- `archive/`: finished spikes and one-shot scripts that docs cite.
+- `archive/`: the WebRTC spike (`docs/design/browser-hosted-rooms.md`).
 - `fetch_data.js` (`deno task fetch-data`), `layer_graph.js` and
-  `layer_baseline.txt` (`deno task layers`), `fmt_ast_check.js` (checks that a
-  formatting-only diff left the syntax trees alone), `worktree_setup.js`
+  `layer_baseline.txt` (`deno task layers`), `worktree_setup.js`
   (`deno task worktree-setup`) and `check_container_image.sh`
   (`deno task image-check`).

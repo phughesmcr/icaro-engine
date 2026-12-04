@@ -166,9 +166,8 @@ plus `gl_rmain.c` globals.
 Recommendation: make `glquake.js` constants-only (it is the header), and let
 `gl_rmain.js` re-export or import them. Move every mutable name to its owning
 module with a setter. Add a lint-style test that no name is exported from two
-`src/` files with different bindings (a 20-line AST script, like
-`tools/fmt_ast_check.js`). Then `AGENTS.md` can drop the "check which copy is
-live" gotcha.
+`src/` files with different bindings (a short AST script). Then `AGENTS.md`
+can drop the "check which copy is live" gotcha.
 
 ### A3. 167 `export let` plus 41 `set_*` setters as the state model (Medium, L)
 
@@ -388,8 +387,7 @@ Beyond A2: `src/render/gl_warmup.js` and `gl_contextloss.js` have tests that
 stub the renderer; `docs/` holds nine status files that `AGENTS.md` itself calls
 snapshots (`port-review.md` alone is 800+ lines), a recurring merge-conflict
 source (#242 exists to refresh them). Move live status into a short generated
-table (`tools/archive/port_inventory.py` already regenerates tables) and archive the
-prose.
+table and archive the prose.
 
 The tool `tools/` set (not linted or run in CI) has bit-rot risk: `deno check`
 covers `cloudflare/client/build.js` only. Add `tools/*.js` to the `check` task.
