@@ -4,7 +4,7 @@
 
 import { Sys_Error } from "../platform/sys.ts";
 import { Cvar_RegisterVariable, Cvar_Set, cvar_t } from "./cvar.ts";
-import { COM_LoadFile } from "./pak.ts";
+import { COM_IcaroBaseMounted, COM_LoadFile } from "./pak.ts";
 import { Con_Printf } from "./com_args.ts";
 import { com_args_state } from "./com_args_state.ts";
 
@@ -126,7 +126,10 @@ export function COM_CheckRegistered() {
 
   if (h === null) {
     Con_Printf("Playing shareware version.\n");
-    if (com_args_state.com_modified) {
+    // Deliberate deviation from common.c: a game directory over Icaro's own
+    // base (docs/base-content.md) is no modified copy of id's shareware, so it
+    // runs; registered stays 0
+    if (com_args_state.com_modified && COM_IcaroBaseMounted() === false) {
       Sys_Error("You must have the registered version to use modified games");
     }
     return;

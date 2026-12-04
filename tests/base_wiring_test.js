@@ -17,7 +17,14 @@ import {
 } from "../server/game_data.ts";
 import { headless_search_paths } from "../server/headless_host.ts";
 import { com_args_state } from "../src/core/com_args_state.ts";
-import { COM_FindFile, COM_LoadPackFile } from "../src/core/pak.ts";
+import { COM_CheckRegistered } from "../src/core/common.ts";
+import {
+  COM_AddPack,
+  COM_FindFile,
+  COM_IcaroBaseMounted,
+  COM_LoadPackFile,
+} from "../src/core/pak.ts";
+import { Pak_Write } from "../tools/base/pak.js";
 import { BASE_PAK_PATH } from "../tools/base/build.js";
 import { Base_DevPak } from "../tools/base/dev_pak.js";
 import { BASE_MAP_NAMES } from "../tools/base/map.js";
@@ -64,6 +71,23 @@ Deno.test("base wiring: TD_MountBase mounts the base as unmodified data", async 
   }
   assert(await COM_FindFile("progs.dat") !== null, "the committed progs.dat");
   same(com_args_state.com_modified, false, "com_modified");
+});
+
+Deno.test("base wiring: a game's pak over the base passes the registered check", async () => {
+  await TD_MountBase();
+  const modified = com_args_state.com_modified;
+  try {
+    const game = Pak_Write([
+      { name: "maps/mine.bsp", data: new Uint8Array(4) },
+    ]);
+    COM_AddPack(COM_LoadPackFile("mygame/pak0.pak", game.slice().buffer));
+    same(com_args_state.com_modified, true, "the game's pak is modified");
+    assert(COM_IcaroBaseMounted(), "the base is mounted");
+    COM_CheckRegistered(); // a Sys_Error over id's shareware
+    same(com_args_state.static_registered, 0, "still shareware");
+  } finally {
+    com_args_state.com_modified = modified;
+  }
 });
 
 Deno.test("base wiring: the dev server's pak is built once until base/ changes", async () => {
