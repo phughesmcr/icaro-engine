@@ -203,7 +203,9 @@ export const advancedPages: MenuCvarPage[] = [
 		title: 'Sound',
 		items: [
 			{ label: 'Ambient volume', cvar: 'ambient_level', min: 0, max: 1, step: 0.05 },
-			{ label: 'Ambient fade', cvar: 'ambient_fade', min: 0, max: 1000, step: 50 }
+			{ label: 'Ambient fade', cvar: 'ambient_fade', min: 0, max: 1000, step: 50 },
+			// Ironwail's "Water Muffling" checkbox, in its Game menu
+			{ label: 'Water muffling', cvar: 'snd_waterfx' }
 		]
 	},
 	{

@@ -12,6 +12,8 @@ const { cls, ca_connected, ca_disconnected } = await import(
   "../src/core/client/client.ts"
 );
 const { cl_listener } = await import("../src/core/client/cl_frame.ts");
+const cl_main = await import("../src/core/client/cl_main.ts");
+const { CL_ParseStuffText } = await import("../src/core/client/cl_parse.ts");
 
 function assertEqual(actual, expected, message) {
   if (actual !== expected) {
@@ -44,6 +46,7 @@ function withListener(fn) {
     viewentity: 0,
     worldmodel: { nodes: [leaf] },
     frametime: 1,
+    forceunderwater: false,
   };
   snd_dma.S_SetListener(listener);
   try {
@@ -241,6 +244,53 @@ Deno.test("S_Update filters while the listener's leaf is a liquid", async () => 
       cvar.Cvar_Set("ambient_level", oldLevel);
     }
   });
+});
+
+Deno.test("S_Update filters in any leaf while the server forces it", async () => {
+  await withSound(() => {
+    withListener((listener) => {
+      const update = () => snd_dma.S_Update(zero, zero, zero, zero);
+
+      listener.forceunderwater = true;
+      update();
+      assertEqual(snd_dma.S_GetUnderwaterIntensity(), 1, "forced, dry leaf");
+
+      listener.forceunderwater = false;
+      update();
+      assertEqual(snd_dma.S_GetUnderwaterIntensity(), 0, "force cleared");
+
+      // disconnected: no world, no filter
+      listener.forceunderwater = true;
+      listener.worldmodel = null;
+      update();
+      assertEqual(snd_dma.S_GetUnderwaterIntensity(), 0, "no world");
+    });
+  });
+});
+
+Deno.test('"//v_water" sets and clears cl.forceunderwater', () => {
+  const old = cl.forceunderwater;
+  try {
+    const stuff = (text, expected, message) => {
+      CL_ParseStuffText(text);
+      assertEqual(cl.forceunderwater, expected, message);
+      assertEqual(cl_listener.forceunderwater, expected, message + " (sound)");
+    };
+    cl.forceunderwater = false;
+    stuff("//v_water 1\n", true, "set");
+    stuff("//v_water\n", true, "no argument leaves it");
+    stuff("//v_water 0\n", false, "cleared");
+    // a line split over two svc_stufftexts, any case, any nonzero number
+    stuff("//V_WATER ", false, "not a whole line yet");
+    stuff("2\n", true, "split line");
+    stuff("//v_water off\n", false, "atoi of a word is 0");
+
+    cl.forceunderwater = true;
+    cl_main.CL_ClearState();
+    assertEqual(cl.forceunderwater, false, "cleared with the client state");
+  } finally {
+    cl.forceunderwater = old;
+  }
 });
 
 Deno.test("the client's listener has no world unless connected", () => {

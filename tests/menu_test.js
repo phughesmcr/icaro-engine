@@ -40,6 +40,37 @@ Deno.test("customize controls binds printable and named keys", () => {
   }
 });
 
+Deno.test("customize controls has Ironwail's zoom rows after center view", () => {
+  const oldBindings = keys.keybindings.slice();
+
+  try {
+    cmd.Cbuf_Init();
+    cmd.Cmd_Init();
+    keys.Key_Init();
+    menu.M_Init();
+    cmd.Cmd_ExecuteString("menu_keys");
+
+    // Bind one key on every row in turn, going once round the list
+    const rows = [];
+    for (let i = 0; i < 64; i++) {
+      keys.keybindings.fill(null);
+      menu.M_Keydown(keys.K_ENTER);
+      menu.M_Keydown(49);
+      cmd.Cbuf_Execute();
+      rows.push(keys.keybindings[49]);
+      menu.M_Keydown(keys.K_DOWNARROW);
+    }
+    const at = rows.indexOf("centerview");
+    assertEqual(
+      rows.slice(at, at + 3).join(" "),
+      "centerview togglezoom +zoom",
+      "zoom rows",
+    );
+  } finally {
+    keys.keybindings.splice(0, keys.keybindings.length, ...oldBindings);
+  }
+});
+
 Deno.test("the game options menu offers the registered episodes only when registered", async () => {
   const common = await import("../src/core/common.ts");
   common.COM_Init(); // creates the registered cvar

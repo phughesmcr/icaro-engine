@@ -119,8 +119,9 @@ const renderer: Renderer = {
     R_RenderView();
   },
   endFrame(frame) {
-    // Fitz/QS r_waterwarp 1: warp the 3D view while underwater
-    R_WarpScreen(frame.time);
+    // Fitz/QS r_waterwarp 1: warp the 3D view while underwater (or while
+    // the server forces it)
+    R_WarpScreen(frame.time, frame.forceunderwater);
     // QuakeSpasm GLSLGamma_GammaCorrect: gamma and contrast on the finished
     // view
     R_GammaCorrect();

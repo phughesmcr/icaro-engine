@@ -217,6 +217,7 @@ export function CL_ClearState() {
   cl.oldtime = 0;
   cl.zoom = 0;
   cl.zoomdir = 0;
+  cl.forceunderwater = false;
   cl.last_received_message = 0;
   cl.model_precache.fill(null);
   cl.sound_precache.fill(null);
