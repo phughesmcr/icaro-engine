@@ -141,18 +141,51 @@ function buildBspWithTexture(width, height, opts = {}) {
   return bytes;
 }
 
-Deno.test("a texture that is not 16 aligned loads with a warning", () => {
-  for (const [width, height] of [[24, 8], [20, 12]]) {
+Deno.test("a texture that is not 16 aligned loads with a warning", async () => {
+  const { Con_SetPrintFunctions } = await import("../src/core/common.ts");
+  // QuakeSpasm and Ironwail gl_model.c Mod_LoadTextures: Con_Warning, after
+  // the zero size check, so a zero sized texture gets only that message.
+  const printed = [];
+  const load = (width, height) => {
     const bytes = buildBspWithTexture(width, height);
     const name = "maps/__odd_texture_" + width + "x" + height + ".bsp";
     COM_AddPack({
       files: [{ name: name, filepos: 0, filelen: bytes.length }],
       data: bytes.buffer,
     });
+    printed.length = 0;
     const mod = gl_model.Mod_ForName(name, true);
-    assertEqual(mod.numtextures, 1, "numtextures");
-    assertEqual(mod.textures[0].width, width, "texture width");
-    assertEqual(mod.textures[0].height, height, "texture height");
+    return { mod: mod, text: printed.join("") };
+  };
+  Con_SetPrintFunctions((msg) => printed.push(msg), () => {});
+  try {
+    for (const [width, height] of [[24, 8], [20, 12]]) {
+      const { mod, text } = load(width, height);
+      assertEqual(mod.numtextures, 1, "numtextures");
+      assertEqual(mod.textures[0].width, width, "texture width");
+      assertEqual(mod.textures[0].height, height, "texture height");
+      const warning = "\x02Warning: Texture odd (" + width + " x " + height +
+        ") is not 16 aligned\n";
+      if (!text.includes(warning)) {
+        throw new Error(width + "x" + height + " warning: " + text);
+      }
+    }
+
+    const aligned = load(16, 32).text;
+    if (aligned.includes("16 aligned")) {
+      throw new Error("16x32 warned: " + aligned);
+    }
+
+    const zero = load(24, 0);
+    assertEqual(zero.mod.textures[0], null, "zero sized texture skipped");
+    if (
+      !zero.text.includes("Zero sized texture odd") ||
+      zero.text.includes("16 aligned")
+    ) {
+      throw new Error("24x0 warnings: " + zero.text);
+    }
+  } finally {
+    Con_SetPrintFunctions(null, null);
   }
 });
 

@@ -3,7 +3,7 @@
 // q_snprintf. Not in id's Quake: this backs the sprintf (#627) extension
 // builtin.
 
-import { Con_Printf } from "./common.ts";
+import { Con_Warning } from "./common.ts";
 import { PR_GetString } from "./progs.ts";
 import { OFS_PARM0 } from "./pr_comp.ts";
 import { qcvm } from "./progs_state.ts";
@@ -256,10 +256,6 @@ export function Q_FormatInt(
 
   const sign = conv === "d" || conv === "i" ? signOf(negative, flags) : "";
   return padNumber(sign, prefix, digits, width, flags, precision < 0);
-}
-
-function Con_Warning(msg: string): void {
-  Con_Printf("%s", "Warning: " + msg);
 }
 
 /**

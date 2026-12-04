@@ -51,6 +51,7 @@ import {
   COM_StripExtension,
   Con_DPrintf,
   Con_Printf,
+  Con_Warning,
 } from "./common.ts";
 import { COM_EntFileCRCName, COM_FindFile, COM_GameDirName } from "./pak.ts";
 import { cvar_t } from "./cvar.ts";
@@ -316,15 +317,6 @@ function Mod_LoadTextures(fileofs: number, filelen: number): void {
       offsets[j] = mtView.getUint32(24 + j * 4, true);
     }
 
-    // Deliberate deviation (QuakeSpasm): a warning, not Sys_Error. Nothing
-    // here depends on the alignment; the mip offsets come from the file.
-    if ((width & 15) || (height & 15)) {
-      Con_Printf(
-        "Texture " + name + " (" + width + " x " + height +
-          ") is not 16 aligned\n",
-      );
-    }
-
     // Deliberate deviation (QuakeSpasm): a zero sized texture is skipped
     // with a warning.
     if (width === 0 || height === 0) {
@@ -333,6 +325,17 @@ function Mod_LoadTextures(fileofs: number, filelen: number): void {
       );
       loadmodel.textures[i] = null; // drawn as r_notexture_mip
       continue;
+    }
+
+    // QuakeSpasm and Ironwail gl_model.c Mod_LoadTextures: a Con_Warning,
+    // not id's Sys_Error, after the zero size check. Nothing here depends on
+    // the alignment; the mip offsets come from the file. Both skip it for
+    // BSPVERSION_QUAKE64, which Mod_LoadBrushModel never loads.
+    if ((width & 15) !== 0 || (height & 15) !== 0) {
+      Con_Warning(
+        "Texture " + name + " (" + width + " x " + height +
+          ") is not 16 aligned\n",
+      );
     }
 
     const pixels = (width * height / 64) * 85;
