@@ -246,6 +246,19 @@ export interface RenderFeedback {
   readonly gpu_total_ms: number;
 }
 
+/**
+ * Web-only (Icaro, no C counterpart): the 3D view's depth and entity labels,
+ * row by row from the top left. Each array has width * height items.
+ */
+export interface ViewBuffers {
+  width: number;
+  height: number;
+  /** Distance along the view axis, Quake units; 0 where nothing was drawn */
+  depth: Float32Array;
+  /** The entity's index in cl_entities; 0 for the world and for nothing */
+  labels: Uint16Array;
+}
+
 /** The port the host and client call. core/ defines it; render/ implements it. */
 export interface Renderer {
   /**
@@ -274,6 +287,13 @@ export interface Renderer {
   renderView(frame: RenderFrame): void;
   /** SCR_UpdateScreen tail: R_WarpScreen then R_GammaCorrect. */
   endFrame(frame: RenderFrame): void;
+  /**
+   * Web-only: draws the last view's scene once more, off screen, and reads its
+   * depth and entity labels back. Call it after a draw. Null while the view
+   * can't be drawn (a level's warm-up, no view yet, WebXR). Costs nothing
+   * unless called.
+   */
+  readViewBuffers(width: number, height: number): Promise<ViewBuffers> | null;
   /** gl_texturemode changed the filter state (GL_UpdateTextureFiltering). */
   textureModeChanged(): void;
   shutdown(): void;

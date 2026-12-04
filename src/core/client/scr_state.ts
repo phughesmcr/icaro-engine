@@ -24,6 +24,8 @@ export interface scr_state_t {
   scr_disabled_for_loading: boolean;
   /** draw the loading plaque on the next update */
   scr_drawloading: boolean;
+  /** web-only: an agent step that draws nothing (Agent_Step's render false) */
+  scr_skipdraw: boolean;
 }
 
 /** The screen state (GLQuake screen.h / gl_screen.c globals). */
@@ -32,6 +34,7 @@ export const scr_state: scr_state_t = {
   scr_initialized: false,
   scr_disabled_for_loading: false,
   scr_drawloading: false,
+  scr_skipdraw: false,
 };
 
 /** gl_screen.c scr_viewsize, the "viewsize" cvar (SCR_Init registers it) */

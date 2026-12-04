@@ -1231,7 +1231,8 @@ export function SCR_EndLoadingPlaque() {
  * needs almost the entire 256k of stack space!
  */
 export function SCR_UpdateScreen() {
-  if (block_drawing) {
+  // scr_skipdraw is web-only: an agent step that draws nothing
+  if (block_drawing || scr_state.scr_skipdraw === true) {
     return;
   }
 
