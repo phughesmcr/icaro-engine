@@ -5,6 +5,7 @@ import type { CvarDesc } from "../platform/vid_state.ts";
 import {
   Storage_GetSetting,
   Storage_HasSettings,
+  storage_port,
   STORAGE_RegisterPort,
   Storage_SetSetting,
 } from "../platform/storage_port.ts";
@@ -40,13 +41,26 @@ export function Cvar_SetServerBroadcast(fn: (msg: string) => void): void {
 // localStorage key prefix for saved cvars
 const CVAR_STORAGE_PREFIX = "quake_cvar_";
 
-// Save a cvar to persistent settings
+// Deviation (web-only): an archived cvar is also saved as it changes, so it is
+// there at registration, and without a config (a page can close and never write
+// one). The saved config runs later and wins for the cvars it lists. Each game
+// directory has its own, as it has its own config
+// (host.ts): one without a value reads the directory below's, down to id1's,
+// whose keys are the ones from before there was one per directory.
+
+/** The settings key of a directory's saved cvar; null is id1 */
+export function Cvar_StorageKey(dir: string | null, name: string): string {
+  return dir === null || dir === "id1" ?
+    CVAR_STORAGE_PREFIX + name :
+    CVAR_STORAGE_PREFIX + dir + "/" + name;
+}
+
+// Save a cvar to persistent settings, as the running game directory's
 function Cvar_SaveToStorage(_var: cvar_t): void {
   if (Storage_HasSettings() === false) return;
 
-  if (
-    Storage_SetSetting(CVAR_STORAGE_PREFIX + _var.name, _var.string) === false
-  ) {
+  const key = Cvar_StorageKey(storage_port.gameDirs()[0] ?? null, _var.name);
+  if (Storage_SetSetting(key, _var.string) === false) {
     // storage might be full or disabled
     Con_Printf(
       "Warning: Could not save cvar " + _var.name + " to localStorage\n",
@@ -57,7 +71,11 @@ function Cvar_SaveToStorage(_var: cvar_t): void {
 // Load a cvar from persistent settings (returns null if not found)
 function Cvar_LoadFromStorage(name: string): string | null {
   if (Storage_HasSettings() === false) return null;
-  return Storage_GetSetting(CVAR_STORAGE_PREFIX + name);
+  for (const dir of storage_port.gameDirs()) {
+    const saved = Storage_GetSetting(Cvar_StorageKey(dir, name));
+    if (saved !== null) return saved;
+  }
+  return Storage_GetSetting(Cvar_StorageKey(null, name));
 }
 
 /**

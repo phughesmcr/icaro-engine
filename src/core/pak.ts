@@ -635,8 +635,9 @@ const MIN_MAP_SIZE = 32 * 1024;
  * files that can be listed are the ones already loaded, the ones in the
  * browser's storage (COM_SetUserFiles) and, under Deno, those on disk. HTTP
  * has no directory listing, so a loose map only a web server has is missing.
+ * min_size is for the developer tools, which want small maps too.
  */
-export function COM_ListMaps(): com_map_t[] {
+export function COM_ListMaps(min_size = MIN_MAP_SIZE): com_map_t[] {
   const maps = new Map<string, boolean>();
   // QuakeSpasm's ExtraMaps_Init never adds the base paks' maps, so a loose or
   // add-on map of the same name still counts as one
@@ -651,7 +652,7 @@ export function COM_ListMaps(): com_map_t[] {
   for (const search of com_searchpaths) {
     if (search.pack === null) continue;
     for (const file of search.pack.files) {
-      if (file.filelen > MIN_MAP_SIZE) {
+      if (file.filelen > min_size) {
         add(file.name, search.path_id === base_id);
       }
     }

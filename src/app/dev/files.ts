@@ -27,6 +27,8 @@
 import {
   COM_GameDirName,
   COM_GetLooseFileBasePaths,
+  COM_ListMaps,
+  type com_map_t,
   COM_ModDirs,
   COM_Mounts,
   type pack_t,
@@ -79,7 +81,17 @@ export interface dev_file_t {
   winner: number | null;
 }
 
+/**
+ * Every map the search path lists, for the tour (tools/dev/tour.ts). Unlike
+ * the `maps` command it keeps small maps, which Icaro's base has, and leaves
+ * out id's item models by their b_ names.
+ */
+export function maps(): com_map_t[] {
+  return COM_ListMaps(0).filter((map) => /^b_/i.test(map.name) === false);
+}
+
 /** The paks, loose base paths and loaded loose files */
+
 export function searchPath(): dev_search_path_t {
   const { packs, loaded } = COM_Mounts();
   return {
