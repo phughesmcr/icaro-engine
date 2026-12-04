@@ -379,7 +379,9 @@ box naming the map it leads to). The room is a chain of six nodes, one per wall,
 over a solid and an empty leaf, with the faces tiled at 128 units (the loader
 refuses surface extents over 2000), two generated textures
 (`tools/base/maptex.js`: `icaro_floor`, also the ceiling, and `icaro_wall`,
-64×64 with four mip levels, in the look of the menu art), a simple-falloff
+64×64 with four mip levels, in the look of the menu art; `deno task wad`
+writes them, with a `trigger` and a `skip` texture, to `<data>/icaro/icaro.wad`
+for map authors, `tools/base/texture_wad.js`), a simple-falloff
 lightmap (brightest under a light three quarters of the way up), no vis (the
 world model has one visible leaf), and clip nodes for hulls 1 and 2 by moving
 the planes inward by Quake's hull sizes. The exit is a `trigger_changelevel`
