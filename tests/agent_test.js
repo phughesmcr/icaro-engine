@@ -268,10 +268,10 @@ Deno.test("agent: menu rows are read and selected by id or label", () => {
     agent.Agent_MenuSelect("Customize controls");
     assert(agent.Agent_Menu().menu === "keys", agent.Agent_UIText());
     // enter on a binding row waits for a key: menu() must not feed it arrows
-    agent.Agent_MenuSelect("keys.+attack");
+    agent.Agent_MenuSelect("keys.attack");
     let refused = false;
     try {
-      agent.Agent_MenuSelect("keys.+jump");
+      agent.Agent_MenuSelect("keys.jump");
     } catch {
       refused = true;
     }

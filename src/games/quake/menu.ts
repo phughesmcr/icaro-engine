@@ -5275,7 +5275,10 @@ export type MenuRowKind = "button" | "toggle" | "slider" | "choice" | "binding";
 
 /** One row of the open menu. */
 export interface MenuRow {
-  /** stable across releases and independent of the row's position */
+  /**
+   * "menu.row" in [a-z0-9_] (safe in a DOM id), stable across releases and
+   * independent of the row's position
+   */
   id: string;
   /** the visible text (for a menu drawn as pictures, the words in them) */
   label: string;
@@ -5338,7 +5341,9 @@ function M_KeysRow([command, label]: string[]) {
     value = Key_KeynumToString(keys[0]);
     if (keys[1] !== -1) value += " or " + Key_KeynumToString(keys[1]);
   }
-  return M_Row("keys." + command, label, "binding", value);
+  // "+attack" is keys.attack, "impulse 10" keys.impulse_10
+  const id = "keys." + command.replace(/^\+/, "").replaceAll(" ", "_");
+  return M_Row(id, label, "binding", value);
 }
 
 function M_TouchMenuRow(item: TouchItem) {

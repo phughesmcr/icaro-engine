@@ -686,7 +686,7 @@ Deno.test("every options row has a stable id and the label it draws", async () =
   }
 });
 
-Deno.test("the pages under Options give their rows unique ids and labels", () => {
+Deno.test("every menu with rows gives them unique ids and labels", () => {
   const check = (name) => {
     const rows = menu.M_MenuRows();
     assertEqual(rows.length > 0, true, name + " has rows");
@@ -697,14 +697,18 @@ Deno.test("the pages under Options give their rows unique ids and labels", () =>
     );
     for (const r of rows) {
       assertEqual(r.label.length > 0, true, r.id + " has a label");
-      assertEqual(/^[a-z]+\.[^ ]/.test(r.id), true, "id " + r.id);
+      assertEqual(/^[a-z]+\.[a-z0-9_]+$/.test(r.id), true, "id " + r.id);
     }
     return rows;
   };
   try {
     TC_BindClient();
+    for (const name of ["main", "singleplayer", "multiplayer", "quit"]) {
+      cmd.Cmd_ExecuteString("menu_" + name);
+      check(name);
+    }
     cmd.Cmd_ExecuteString("menu_keys");
-    assertEqual(check("keys")[0].id, "keys.+attack", "keys id");
+    assertEqual(check("keys")[0].id, "keys.attack", "keys id");
     cmd.Cmd_ExecuteString("menu_options");
     cursorTo("options.touch");
     menu.M_Keydown(keys.K_ENTER);
