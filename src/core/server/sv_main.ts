@@ -748,7 +748,22 @@ function SV_WriteStats(client: client_t): void {
   }
 }
 
-function SV_UpdateToReliableMessages() {
+/**
+ * Ironwail sv_main.c SV_WriteUnderwaterOverride: tells the client when the
+ * forced underwater state (sv_phys.ts SV_Physics_Client) changes.
+ */
+function SV_WriteUnderwaterOverride(client: client_t): void {
+  const ent = client.edict;
+  if (ent === null || ent.sendforcewater === false) {
+    return;
+  }
+
+  ent.sendforcewater = false;
+  MSG_WriteByte(client.message, svc_stufftext);
+  MSG_WriteString(client.message, `//v_water ${ent.forcewater ? 1 : 0}\n`);
+}
+
+export function SV_UpdateToReliableMessages() {
   SV_CheckMovevars();
 
   // check for changes to be sent over the reliable streams
@@ -780,6 +795,11 @@ function SV_UpdateToReliableMessages() {
     // they wait for "begin". Nothing is written when nothing is registered.
     if (client.spawned && sv_customstats.length > 0) {
       SV_WriteStats(client);
+    }
+    // The same deviation as the stats: Ironwail writes this before "begin"
+    // too, where it could be lost to that SZ_Clear.
+    if (client.spawned) {
+      SV_WriteUnderwaterOverride(client);
     }
     SZ_Write(
       client.message,

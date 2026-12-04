@@ -1341,9 +1341,19 @@ export function SV_Physics_Client(ent: edict_t, num: number): void {
   // call standard player post-think
   SV_LinkEdict(ent, true);
 
+  const wasunderwater = ent.v.waterlevel >= 3;
+
   qcvm.pr_global_struct.time = sv.time;
   qcvm.pr_global_struct.self = EDICT_TO_PROG(ent);
   PR_ExecuteProgram(qcvm.pr_global_struct.PlayerPostThink);
+
+  // Ironwail: a mod that raises waterlevel to 3 in PlayerPostThink (a liquid
+  // made of a brush entity) gets the client's underwater warp and sound
+  const forceunderwater = !wasunderwater && ent.v.waterlevel >= 3;
+  if (forceunderwater !== ent.forcewater) {
+    ent.forcewater = forceunderwater;
+    ent.sendforcewater = true;
+  }
 }
 
 /** Non moving objects can only think */

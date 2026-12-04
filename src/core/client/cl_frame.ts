@@ -59,6 +59,9 @@ export const cl_frame: RenderFrame = {
   get maxclients() {
     return cl.maxclients;
   },
+  get forceunderwater() {
+    return cl.forceunderwater;
+  },
   get viewent() {
     return cl.viewent;
   },
