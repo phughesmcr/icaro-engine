@@ -620,3 +620,22 @@ Deno.test("a tracker library that won't load moves on to the next candidate", as
     );
   });
 });
+
+// the client build's CSP connect-src doesn't allow fetch() of a blob: URL
+Deno.test("a stored tracker track is read from its file, not fetched", async () => {
+  await withMusic({}, async (t) => {
+    cd_audio.CDAudio_SetStoredTracks(
+      new Map([["g/mod/music/track02.mod", new Blob([makeMOD()])]]),
+    );
+    try {
+      cd_audio.CDAudio_SetMusicExtensions(["mod"]);
+      cd_audio.CDAudio_Play(2, true);
+      await settle();
+      await settle();
+      assertEqual(t.fetched.length, 0, "nothing fetched");
+      assertEqual(t.lib.modules, 1, "the stored module opened");
+    } finally {
+      cd_audio.CDAudio_SetStoredTracks(new Map());
+    }
+  });
+});
