@@ -141,6 +141,10 @@ QuakeWorld-style client prediction.
   data folder (`icaroGameDataPlugin`); the dev server builds
   `/static/icaro/id1/pak0.pak` and `/static/icaro/engine.pak` from `base/` in
   memory.
+- The launcher's backdrops, the PNG icons and the iOS launch images are drawn by
+  `tools/base/launcher_art.js` and never committed: the dev server builds them
+  in memory (restart it after changing their sources) and `client-build` writes
+  them into `dist/`.
 - Tests and servers use LibreQuake (`deno task fetch-data`); a first browser
   visit plays Icaro's base. Tests mount the base with `TD_MountBase`.
 - Icaro's base pak is exempt from `com_modified` by its marker file
