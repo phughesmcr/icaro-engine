@@ -302,7 +302,7 @@ function makeEl() {
   };
 }
 
-Deno.test("wheel: tap cycles; hold, slide and release sends the slot; release off-slot cancels", async () => {
+Deno.test("wheel: tap cycles; hold, slide and release sends the slot; release off-slot cancels; DOWN holds +movedown", async () => {
   const all = [];
   const docTarget = makeEl();
   const body = makeEl();

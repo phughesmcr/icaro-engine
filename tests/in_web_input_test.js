@@ -161,7 +161,7 @@ function unbindAll() {
   for (let i = 0; i < 256; i++) keys.Key_SetBinding(i, "");
 }
 
-Deno.test("IN-5: keyup releases the Quake key pressed on keydown (shifted punctuation)", () => {
+Deno.test("keyup releases the Quake key pressed on keydown (shifted punctuation)", () => {
   withFakeDom((dom) => {
     unbindAll();
     bind(":", "+ta");
@@ -179,7 +179,7 @@ Deno.test("IN-5: keyup releases the Quake key pressed on keydown (shifted punctu
   });
 });
 
-Deno.test("IN-5: numpad and non-ASCII keys map without aliasing special keys", () => {
+Deno.test("numpad and non-ASCII keys map without aliasing special keys", () => {
   withFakeDom((dom) => {
     unbindAll();
     bind(keys.K_UPARROW, "+ta");
@@ -209,7 +209,7 @@ Deno.test("IN-5: numpad and non-ASCII keys map without aliasing special keys", (
   });
 });
 
-Deno.test("IN-1: blur, hidden page and Meta release held keys and mouse buttons", () => {
+Deno.test("blur, hidden page and Meta release held keys and mouse buttons", () => {
   withFakeDom((dom) => {
     unbindAll();
     bind("w", "+ta");
@@ -254,7 +254,7 @@ Deno.test("IN-1: blur, hidden page and Meta release held keys and mouse buttons"
   });
 });
 
-Deno.test("IN-1: pointer lock loss releases held keys", () => {
+Deno.test("pointer lock loss releases held keys", () => {
   withFakeDom((dom) => {
     unbindAll();
     bind("w", "+ta");
@@ -273,7 +273,7 @@ Deno.test("IN-1: pointer lock loss releases held keys", () => {
   });
 });
 
-Deno.test("IN-1/IN-5: browser default actions", () => {
+Deno.test("browser default actions", () => {
   withFakeDom((dom) => {
     unbindAll();
 
@@ -409,7 +409,7 @@ Deno.test("a phone with a stylus counts as touch-first, a tablet with a trackpad
   });
 });
 
-Deno.test("IN-2: touchscreen laptop starts with the mouse and switches per pointer", () => {
+Deno.test("touchscreen laptop starts with the mouse and switches per pointer", () => {
   withFakeDom((dom) => {
     assertEqual(
       touch.Touch_IsMobile(),
@@ -551,7 +551,7 @@ const touchEvent = (type, id, x, y, extra) =>
     preventDefault() {},
   }, extra);
 
-Deno.test("IN-4: Touch_Disable releases FIRE/JUMP; joystick deadzone and run threshold", () => {
+Deno.test("Touch_Disable releases FIRE/JUMP; joystick deadzone and run threshold", () => {
   withFakeDom(() => {
     touch.Touch_Init(document.body);
     touch.Touch_Enable();
@@ -917,7 +917,7 @@ Deno.test("touch: gyro integrates rotationRate in screen axes", () => {
   }
 });
 
-Deno.test("touch: gyro modes turn the view only while aiming or firing", () => {
+Deno.test("touch: gyro modes turn the view always, while touching or while firing, and restart the smoothing", () => {
   const savedScreen = Object.getOwnPropertyDescriptor(globalThis, "screen");
   const savedDME = Object.getOwnPropertyDescriptor(
     globalThis,
@@ -1194,7 +1194,7 @@ Deno.test("touch: on-screen keyboard input is forwarded as Quake keys", () => {
   });
 });
 
-Deno.test("IN-4: wake lock is released if disabled while pending, and re-acquired on visibility", async () => {
+Deno.test("wake lock is released if disabled while pending, and re-acquired on visibility", async () => {
   const requests = [];
   const makeLock = () => {
     const lock = makeElement("LOCK");
@@ -1271,7 +1271,7 @@ Deno.test("IN-4: wake lock is released if disabled while pending, and re-acquire
   }
 });
 
-Deno.test("IN-3: XR buttons sharing a Quake key keep it held until all are released", () => {
+Deno.test("XR buttons sharing a Quake key keep it held until all are released", () => {
   withFakeDom(() => {
     unbindAll();
     bind(keys.K_SPACE, "+ta");
@@ -1328,7 +1328,7 @@ Deno.test("IN-3: XR buttons sharing a Quake key keep it held until all are relea
   });
 });
 
-Deno.test("IN-2: switching to touch under pointer lock clears keys now, not on the later lock change", () => {
+Deno.test("switching to touch under pointer lock clears keys now, not on the later lock change", () => {
   withFakeDom((dom) => {
     unbindAll();
     bind("w", "+ta");
@@ -1382,7 +1382,7 @@ Deno.test("IN-2: switching to touch under pointer lock clears keys now, not on t
   });
 });
 
-Deno.test("IN-4: FIRE stays held while another finger is still on it", () => {
+Deno.test("FIRE stays held while another finger is still on it", () => {
   withFakeDom(() => {
     touch.Touch_Init(document.body);
     touch.Touch_Enable();
@@ -1420,7 +1420,7 @@ Deno.test("IN-4: FIRE stays held while another finger is still on it", () => {
   });
 });
 
-Deno.test("IN-5: autorepeat keeps one key; keyup of a Cmd-held key still releases", () => {
+Deno.test("autorepeat keeps one key; keyup of a Cmd-held key still releases", () => {
   withFakeDom((dom) => {
     unbindAll();
     bind("w", "+ta");
@@ -1455,7 +1455,7 @@ Deno.test("IN-5: autorepeat keeps one key; keyup of a Cmd-held key still release
   });
 });
 
-Deno.test("IN-1: keyboard lock is requested in game and released in the menu", async () => {
+Deno.test("keyboard lock is requested in game and released in the menu", async () => {
   await withFakeDom(async (dom) => {
     const calls = [];
     let rejectNext = false;
@@ -1532,7 +1532,7 @@ Deno.test("IN-1: keyboard lock is requested in game and released in the menu", a
   });
 });
 
-Deno.test("IN-5: every numpad code maps as WinQuake scantokey does", () => {
+Deno.test("every numpad code maps as WinQuake scantokey does", () => {
   withFakeDom((dom) => {
     unbindAll();
     const expected = {
@@ -1774,7 +1774,7 @@ async function withFakeXR(fn, navigatorXR) {
   }
 }
 
-Deno.test("IN-3: XR handedness decides the aim controller, not the slot order", async () => {
+Deno.test("XR handedness decides the aim controller, not the slot order", async () => {
   await withFakeXR(({ fake, scene }) => {
     webxr.XR_Init(scene);
     fake.fire("sessionstart");
@@ -1816,7 +1816,7 @@ Deno.test("IN-3: XR handedness decides the aim controller, not the slot order", 
   });
 });
 
-Deno.test("IN-3: XR session uses local-floor, falling back to local", async () => {
+Deno.test("XR session uses local-floor, falling back to local", async () => {
   for (const floorGranted of [true, false]) {
     let offers = 0;
     const session = {
@@ -1875,7 +1875,7 @@ Deno.test("IN-3: XR session uses local-floor, falling back to local", async () =
   }
 });
 
-Deno.test("IN-3: HUD quad texture is re-created on resize and released with the session", async () => {
+Deno.test("HUD quad texture is re-created on resize and released with the session", async () => {
   let ended = 0;
   let offers = 0;
   let clock = 100;
@@ -2050,7 +2050,7 @@ Deno.test("IN-3: HUD quad texture is re-created on resize and released with the 
   );
 });
 
-Deno.test("IN-3: Enter VR button appears only when immersive VR is supported", async () => {
+Deno.test("Enter VR button appears only when immersive VR is supported", async () => {
   const savedDoc = Object.getOwnPropertyDescriptor(globalThis, "document");
   Object.defineProperty(globalThis, "document", {
     configurable: true,
@@ -2114,7 +2114,7 @@ Deno.test("IN-3: Enter VR button appears only when immersive VR is supported", a
   }
 });
 
-Deno.test("IN-3: XR snap turn needs the stick back near centre; smooth turn follows xr_turnspeed", async () => {
+Deno.test("XR snap turn needs the stick back near centre; smooth turn follows xr_turnspeed", async () => {
   await withFakeXR(({ fake, scene }) => {
     webxr.XR_Init(scene);
     fake.fire("sessionstart");
@@ -2184,7 +2184,7 @@ Deno.test("IN-3: XR snap turn needs the stick back near centre; smooth turn foll
   });
 });
 
-Deno.test("IN-4: menu overlay taps select; drags send arrow keys and never tap", () => {
+Deno.test("menu overlay taps select; drags send arrow keys and never tap", () => {
   withFakeDom(() => {
     touch.Touch_Init(document.body);
     const menu = document.body.children.find((c) =>
@@ -2300,7 +2300,7 @@ Deno.test("IN-4: menu overlay taps select; drags send arrow keys and never tap",
   });
 });
 
-Deno.test("IN-4: fullscreen request has a pending guard and does not latch after a mid-request exit", async () => {
+Deno.test("fullscreen request has a pending guard and does not latch after a mid-request exit", async () => {
   const savedScreen = Object.getOwnPropertyDescriptor(globalThis, "screen");
   const orientation = deferred();
   Object.defineProperty(globalThis, "screen", {
@@ -2659,7 +2659,7 @@ Deno.test("IN: browser Back sends Escape once the guard is armed, and keeps the 
   }
 });
 
-Deno.test("IN-4: touch joystick run speed in IN_Move", async () => {
+Deno.test("touch joystick run speed in IN_Move", async () => {
   const { movevars } = await import("../src/core/client/pmove.ts");
   const oldFwd = cl_input.cl_forwardspeed.value;
 
@@ -2737,7 +2737,7 @@ Deno.test("IN-4: touch joystick run speed in IN_Move", async () => {
   });
 });
 
-Deno.test("IN-2: gamepad stick input hides the touch overlay until the next touch", async () => {
+Deno.test("gamepad stick input hides the touch overlay until the next touch", async () => {
   const { cls } = await import("../src/core/client/client.ts");
   const { ca_connected } = await import("../src/core/client/client.ts");
   const oldDest = key_state.key_dest;

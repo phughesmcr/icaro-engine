@@ -25,7 +25,7 @@ function solidChars() {
   return chars;
 }
 
-Deno.test("G7: Draw_CharToConback copies a glyph as 0x60 + index, skipping 0 and 255", () => {
+Deno.test("Draw_CharToConback copies a glyph as 0x60 + index, skipping 0 and 255", () => {
   const chars = new Uint8Array(128 * 128);
   // glyph 'A' (65): row 4, col 1. Mark its ( 2, 3 ) pixel with 5.
   const glyph = (4 << 10) + (1 << 3);
@@ -42,7 +42,7 @@ Deno.test("G7: Draw_CharToConback copies a glyph as 0x60 + index, skipping 0 and
   assertEqual(changed, 2, "transparent pixels are left alone");
 });
 
-Deno.test("G7: the version string lands in the conback's bottom-right corner", () => {
+Deno.test("the version string lands in the conback's bottom-right corner", () => {
   const pixels = new Uint8Array(320 * 200);
   draw.Draw_ConbackVersion(pixels, 320, 200, solidChars());
 
@@ -79,7 +79,7 @@ Deno.test("G7: the version string lands in the conback's bottom-right corner", (
   assertEqual(other.some((v) => v !== 0), false, "640x400 conback untouched");
 });
 
-Deno.test("G7: the base's conback gets the version stamp and nothing else changes", async () => {
+Deno.test("the base's conback gets the version stamp and nothing else changes", async () => {
   await TD_MountBase();
   const gfx = pak.COM_FindFile("gfx.wad");
   wad.W_LoadWadFile(gfx.data.slice().buffer);
@@ -110,7 +110,7 @@ Deno.test("G7: the base's conback gets the version stamp and nothing else change
   if (changed < 100) throw new Error(`only ${changed} pixels stamped`);
 });
 
-Deno.test("G7: Draw_Init stamps a copy of gfx/conback.lmp with the loaded conchars", async () => {
+Deno.test("Draw_Init stamps a copy of gfx/conback.lmp with the loaded conchars", async () => {
   await TD_MountBase();
   wad.W_LoadWadFile(pak.COM_FindFile("gfx.wad").data.slice().buffer);
   const cb = pak.COM_FindFile("gfx/conback.lmp");

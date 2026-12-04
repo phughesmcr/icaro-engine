@@ -464,7 +464,7 @@ Deno.test("a fetch that ends after the demo was replaced leaves the new demo alo
   });
 });
 
-Deno.test("intermission, finale, cutscene and serverinfo recalc the refdef", () => {
+Deno.test("intermission, finale and cutscene recalc the refdef", () => {
   const oldMessage = msg_state.net_message;
   const message = new common.sizebuf_t();
   message.data = new Uint8Array(64);

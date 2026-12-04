@@ -240,7 +240,7 @@ Deno.test("console: held editing keys autorepeat, other keys do not", () => {
   }
 });
 
-Deno.test("console: Enter runs the line and Up/Down walk the history", () => {
+Deno.test("console: Up/Down walk the history of entered lines", () => {
   reset();
   submit("first");
   submit("second");

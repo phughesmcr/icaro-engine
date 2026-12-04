@@ -477,7 +477,7 @@ Deno.test("layout editor: shows the controls, drags a button, keeps keys from th
   });
 });
 
-Deno.test("touch_layout lists and switches profiles", () => {
+Deno.test("touch_layout switches profiles", () => {
   tl.TL_SetStore(tl.TL_Parse(JSON.stringify({
     profiles: [{ name: "One" }, { name: "Two Thumbs" }],
   })));
@@ -704,7 +704,7 @@ const INSETS = [
   { side: 59, bottom: 21 },
 ];
 
-Deno.test("HUD: no default button covers it, on phones and tablets", () => {
+Deno.test("default buttons overlap neither each other nor the HUD, on phones and tablets", () => {
   // The default buttons never overlap each other (the lift moves them as one)
   for (const a of tl.TL_MOVABLE) {
     for (const b of tl.TL_MOVABLE) {

@@ -273,7 +273,7 @@ Deno.test("WebMCP_Sync registers on opt-in and removes on opt-out, repeatedly", 
   }
 });
 
-Deno.test("WebMCP_Shutdown also calls unregisterTool where the host has it", () => {
+Deno.test("turning WebMCP off calls unregisterTool where the host has it", () => {
   const removed = [];
   const host = {
     modelContext: {

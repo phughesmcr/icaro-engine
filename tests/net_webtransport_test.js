@@ -316,7 +316,7 @@ async function runLoad({ clients: count, ticks, datagrams }) {
   }
 }
 
-Deno.test("datagram moves: 32 clients x 100 ticks, in order, acked, none starved", async () => {
+Deno.test("client moves, 32 clients x 100 ticks over datagrams and the reliable stream: in order, acked, none starved", async () => {
   const dg = await runLoad({ clients: 32, ticks: 100, datagrams: true });
   assertEqual(dg.moves, 32 * 100, "every move delivered");
   assertEqual(dg.lost, 0, "no move lost");

@@ -217,7 +217,7 @@ const LIST_TOP = 32;
 const LIST_ROWS = 19;
 const rowY = (row) => LIST_TOP + row * 8 + 4;
 
-menuTest("F8: with no maps or mods the menus say so", () => {
+menuTest("with no maps or mods the menus say so", () => {
   cmd.Cmd_ExecuteString("menu_maps");
   assertEqual(menu_state.m_state, menu.m_maps, "Levels menu");
   assertEqual(text().includes("No maps found"), true, text());
@@ -251,7 +251,7 @@ for (const pack of ["hipnotic", "rogue"]) {
 }
 
 menuTest(
-  "F8: Maps and Mods are rows of the Single Player and main menus",
+  "Maps and Mods are rows of the Single Player and main menus",
   () => {
     cmd.Cmd_ExecuteString("menu_main");
     assertEqual(text().includes("MODS"), true, "the row without menumods.lmp");
@@ -278,7 +278,7 @@ menuTest(
 );
 
 menuTest(
-  "F8: Levels lists add-on maps by type, then id1's under a heading",
+  "Levels lists add-on maps by type, then id1's under a heading",
   async () => {
     await mount();
     cmd.Cmd_ExecuteString("menu_maps");
@@ -323,7 +323,7 @@ menuTest(
 );
 
 menuTest(
-  "F8: typing searches the Levels list, as Ironwail's list box does",
+  "typing searches the Levels list, as Ironwail's list box does",
   async () => {
     await mount();
     host_timing.realtime = 100;
@@ -355,7 +355,7 @@ menuTest(
 );
 
 menuTest(
-  "F8: choosing a level starts it as a new single player game",
+  "choosing a level starts it as a new single player game",
   async () => {
     await mount();
     TC_SetState({ sv: { active: true } });
@@ -371,7 +371,7 @@ menuTest(
   },
 );
 
-menuTest("F8: menu_maps <map> selects that map", async () => {
+menuTest("menu_maps <map> selects that map", async () => {
   await mount();
   cmd.Cmd_ExecuteString("menu_maps E1M2.bsp");
   assertEqual(selected(), "e1m2", "selected, any case, with .bsp");
@@ -386,7 +386,7 @@ menuTest("F8: menu_maps <map> selects that map", async () => {
   assertEqual(selected(), "mystart", "not echo's argument");
 });
 
-menuTest("F8: Levels by mouse and touch", async () => {
+menuTest("Levels by mouse and touch", async () => {
   await mount();
   cmd.Cmd_ExecuteString("menu_maps");
   move(100, rowY(3));
@@ -425,7 +425,7 @@ menuTest("F8: Levels by mouse and touch", async () => {
 });
 
 menuTest(
-  "F8: Mods lists the game directories and switches with game",
+  "Mods lists the game directories and switches with game",
   async () => {
     await mount();
     common.COM_InitArgv(["quake", "-game", "mymod"]);
@@ -467,7 +467,7 @@ function shortRowY(row) {
   throw new Error("no row " + row);
 }
 
-menuTest("F8: Mods says why a switch would be refused", async () => {
+menuTest("Mods says why a switch would be refused", async () => {
   await mount();
   host_cmd.Host_SetGameSwitcher(null);
   cmd.Cmd_ExecuteString("menu_mods");

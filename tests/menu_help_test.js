@@ -63,7 +63,7 @@ function mainCursor() {
 }
 
 stateTest(
-  "G2: the main menu Help item and the help command open the Help pages",
+  "the main menu Help item and the help command open the Help pages",
   () => {
     const hadWindow = "window" in globalThis;
     if (!hadWindow) globalThis.window = { devicePixelRatio: 1 }; // gl_draw.ts sizes the 2D screen from it
@@ -235,7 +235,7 @@ stateTest(
 );
 
 stateTest(
-  "G4: Game Options has frag limit and time limit rows that step and wrap as in C",
+  "Game Options has frag limit and time limit rows that step and wrap as in C",
   () => {
     const oldFrag = host.fraglimit.string;
     const oldTime = host.timelimit.string;

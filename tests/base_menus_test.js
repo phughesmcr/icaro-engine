@@ -232,7 +232,7 @@ Deno.test("menus: menuplyr translates through the shirt and pants ranges", () =>
   assertEqual(shirtLast < pantsFirst, true, "the shirt is above the pants");
 });
 
-Deno.test("menus: the faces and the HUD icons are Icaro's, not Quake's marine", () => {
+Deno.test("menus: the ten damage faces are distinct", () => {
   // a smoke check that the five damage faces differ from one another
   const seen = new Set();
   for (let i = 1; i <= 5; i++) {
