@@ -170,6 +170,14 @@ export class edict_t {
   declare freetime: number;
   /** johnfitz -- ENTALPHA_* byte, from the "alpha" key or field */
   declare alpha: number;
+  /**
+   * Ironwail progs.h: mod overrides waterlevel (sv_phys.ts
+   * SV_Physics_Client). As in the C, ED_ClearEdict leaves it and
+   * sendforcewater alone; each SV_SpawnServer makes new edicts.
+   */
+  declare forcewater: boolean;
+  /** Ironwail: forcewater has changed and needs to be sent to the client */
+  declare sendforcewater: boolean;
   /** johnfitz -- send time until nextthink to client for better lerp timing */
   declare sendinterval: boolean;
   /** v.frame and the think time before the last think (sv_phys.ts) */
@@ -201,6 +209,8 @@ export class edict_t {
     this.freetime = 0.0;
 
     this.alpha = 0; // Ironwail edict_t
+    this.forcewater = false; // Ironwail edict_t
+    this.sendforcewater = false;
     this.sendinterval = false; // QuakeSpasm progs.h edict_t
     this.oldframe = 0.0;
     this.oldthinktime = 0.0;

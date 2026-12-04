@@ -364,6 +364,7 @@ export interface RenderFrame {
   readonly refdef: RefDef; // r_refdef itself
   readonly viewentity: number; // accessor: cl.viewentity
   readonly maxclients: number; // accessor: cl.maxclients (cheat locks, skins)
+  readonly forceunderwater: boolean; // accessor: cl.forceunderwater (warp)
   readonly viewent: entity_t; // accessor: cl.viewent (replaced by CL_ClearState)
   // Accessor: cls.state === ca_connected && cls.signon === SIGNONS. Read by
   // R_SoftEmuLookupTable in endFrame, which also runs when V_RenderView doesn't.
