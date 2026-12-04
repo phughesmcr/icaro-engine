@@ -4440,7 +4440,10 @@ interface MenuScreen {
   key?: (key: number) => void;
   /** the cursor row at menu y, or -1 */
   rowAt: (vy: number, slack: number) => number;
-  /** the row under the mouse takes the cursor */
+  /**
+   * the row under the mouse takes the cursor; M_TouchSelectFirst uses it too,
+   * and relies on cursor() to tell whether it did
+   */
   hover?: (row: number) => void;
   /** a tap or click on a row */
   click?: (row: number, vx: number) => void;
@@ -4824,7 +4827,7 @@ export function M_Draw() {
   }
 }
 
-// M_Draw's switch, drawn on the menu canvas
+// M_Draw's dispatch, drawn on the menu canvas
 function M_DrawState() {
   menuScreens[menu_state.m_state].draw?.();
 }
