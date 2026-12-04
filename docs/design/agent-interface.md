@@ -9,7 +9,8 @@ a snapshot, so check engine claims against the code.
 ## Status
 
 Phase 1 is built: `src/games/quake/agent.js`, exposed as `window.icaro` by
-`src/app/engine_start.js` (#428; `main.js` before it) (`icaro.help()` prints the
+`src/app/engine_start.ts` (#428; `main.js` before it; TypeScript since #572)
+(`icaro.help()` prints the
 usage). How it differs from the design below:
 
 - Buttons go through the client's own `+forward`/`-forward` commands with a
