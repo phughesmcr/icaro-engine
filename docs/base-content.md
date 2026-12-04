@@ -374,8 +374,8 @@ that spawns a player who can walk, jump and change map, nothing more.
 `tools/base/synthetic_bsp.js` (moved from `tests/`) writes BSP29, BSP2 and 2PSB
 from lump descriptions. The room generator (`tools/base/room.js`) builds a
 closed, axis-aligned room from a description (`base/maps/<name>.json`: `title`,
-`size`, a `light` range, the `start` origin and angle, and an optional `exit`
-box naming the map it leads to). The room is a chain of six nodes, one per wall,
+`size`, a `light` range, the `start` origin and angle, an optional list of
+further `spawns`, and an optional `exit` box naming the map it leads to). The room is a chain of six nodes, one per wall,
 over a solid and an empty leaf, with the faces tiled at 128 units (the loader
 refuses surface extents over 2000), two generated textures
 (`tools/base/maptex.js`: `icaro_floor`, also the ceiling, and `icaro_wall`,
@@ -386,8 +386,10 @@ lightmap (brightest under a light three quarters of the way up), no vis (the
 world model has one visible leaf), and clip nodes for hulls 1 and 2 by moving
 the planes inward by Quake's hull sizes. The exit is a `trigger_changelevel`
 brush model with no faces and its own hull trees, grown outward by the hull. The
-entities lump holds `worldspawn`, `info_player_start` and, in `start`, the
-trigger. Two maps: `start` (the servers' default and `GD_MAPS.hub`; 512×512×256)
+entities lump holds `worldspawn`, `info_player_start`, an `info_player_coop` at
+each of the `spawns`, an `info_player_deathmatch` at each of those and at the
+start and, in `start`, the trigger. Both maps have 15 `spawns`, so each of 16
+players has a place. Two maps: `start` (the servers' default and `GD_MAPS.hub`; 512×512×256)
 and `next` (384×384×192, the second room, so that changelevel tests have
 somewhere to go; it has no exit of its own). `next` was chosen for the name
 because `trigger_changelevel` takes the map's name and `next` reads as what it

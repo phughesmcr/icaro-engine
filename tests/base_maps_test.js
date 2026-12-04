@@ -156,7 +156,7 @@ function fieldOfs(name) {
 /**
  * The test's progs.dat (pr_comp.h dprograms_t, version 6), as the stub game
  * test builds its own: the engine's field layout, an empty function for each
- * entry point and for info_player_start, a worldspawn that precaches
+ * entry point and info_player_* class, a worldspawn that precaches
  * progs/player.mdl, a trigger_changelevel that sets itself up as a trigger
  * (self.solid = 1; setmodel(self, self.model); self.touch = touch) and a
  * touch that adds 1 to G_TOUCHES.
@@ -212,6 +212,8 @@ function buildProgs() {
   }
   functions.push([WORLDSPAWN, "worldspawn", 0]);
   functions.push([EMPTY, "info_player_start", 0]);
+  functions.push([EMPTY, "info_player_coop", 0]);
+  functions.push([EMPTY, "info_player_deathmatch", 0]);
   functions.push([CHANGELEVEL, "trigger_changelevel", 0]);
   const touchFn = functions.length;
   functions.push([TOUCH, "changelevel_touch", 0]);
@@ -431,7 +433,9 @@ async function spawn(name) {
     const cls = PR_GetString(ent.v.classname);
     if (cls === "info_player_start") start = ent;
     else if (cls === "trigger_changelevel") trigger = ent;
-    else throw new Error("unexpected entity " + cls);
+    else if (
+      cls !== "info_player_coop" && cls !== "info_player_deathmatch"
+    ) throw new Error("unexpected entity " + cls);
   }
   // The client slot is the player: active, a walking slide box
   svs.clients[0].active = true;
@@ -512,6 +516,10 @@ Deno.test("base maps: Room_Parse refuses a bad description", () => {
   bad({ start: { origin: [96, 256, 8], angle: 0 } }); // under the floor
   bad({ exit: { map: "Next", mins: [0, 0, 0], maxs: [16, 16, 16] } });
   bad({ exit: { map: "next", mins: [0, 0, 0], maxs: [16, 16, 4096] } });
+  bad({ spawns: [[4, 256, 24]] }); // inside the wall
+  bad({ spawns: [[160, 256, 24]] }); // too near the start
+  bad({ spawns: [[256, 64, 24], [320, 64, 24]] }); // too near each other
+  bad({ spawns: [[432, 256, 24]] }); // in the exit
 });
 
 for (const name of ["start", "next"]) {
@@ -643,6 +651,9 @@ for (const name of ["start", "next"]) {
       "start origin",
     );
     assertEqual(start.v.angles[1], desc.start.angle, "start angle");
+    const count = (cls) => w.entities.split('"' + cls + '"').length - 1;
+    assertEqual(count("info_player_coop"), 15, "coop spawns");
+    assertEqual(count("info_player_deathmatch"), 16, "deathmatch spawns");
     assertEqual(
       trigger !== null,
       desc.exit !== undefined,

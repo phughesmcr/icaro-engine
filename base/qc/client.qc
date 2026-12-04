@@ -28,25 +28,210 @@ void() ClientConnect =
 	bprint(" entered the game\n");
 };
 
+/*
+The engine keeps the slot's edict, so it stops being a player here: otherwise
+it would stay solid where it was and hold a spawn point.
+*/
 void() ClientDisconnect =
 {
 	bprint(self.netname);
 	bprint(" left the game\n");
+
+	self.classname = "";
+	self.solid = SOLID_NOT;
+	self.movetype = MOVETYPE_NONE;
+	self.modelindex = 0;
+	self.model = "";
+	setorigin(self, self.origin);
 };
 
 /*
-PutClientInServer: the player enters the level at info_player_start, standing
-one unit above its origin, looking along its angles. It is also how a player
-respawns (ClientKill).
+Spawn points, following SelectSpawnPoint in id's QW/progs/client.qc and
+spawn_tdeath in its triggers.qc.
 */
-void() PutClientInServer =
+
+// is a player other than self within QW's 84 units of the spot?
+float(entity spot) SpotTaken =
 {
-	local entity spot;
+	local entity thing;
 
-	spot = find(world, classname, STR_START);
-	if (spot == world)
+	thing = findradius(spot.origin, 84);
+	while (thing != world)
+	{
+		if (thing != self && thing.classname == STR_PLAYER)
+			return TRUE;
+		thing = thing.chain;
+	}
+	return FALSE;
+};
+
+/*
+As in QW: a random info_player_deathmatch with no player near it, or any one of
+them when all are taken (the telefrag then makes room). world if the map has
+none.
+*/
+entity() SelectDeathmatchSpot =
+{
+	local entity spot, spots;
+	local float numspots, totalspots, n;
+
+	// QuakeC locals keep their last values
+	spots = world;
+	numspots = 0;
+	totalspots = 0;
+	spot = find(world, classname, STR_DEATHMATCH);
+	while (spot != world)
+	{
+		totalspots = totalspots + 1;
+		if (!SpotTaken(spot))
+		{
+			spot.goalentity = spots;
+			spots = spot;
+			numspots = numspots + 1;
+		}
+		spot = find(spot, classname, STR_DEATHMATCH);
+	}
+	if (!totalspots)
+		return world;
+
+	if (numspots)
+	{
+		n = rint(random() * (numspots - 1));
+		spot = spots;
+		while (n > 0)
+		{
+			spot = spot.goalentity;
+			n = n - 1;
+		}
+		return spot;
+	}
+
+	n = rint(random() * (totalspots - 1));
+	spot = find(world, classname, STR_DEATHMATCH);
+	while (n > 0)
+	{
+		spot = find(spot, classname, STR_DEATHMATCH);
+		n = n - 1;
+	}
+	return spot;
+};
+
+/*
+Deathmatch uses the spots above. Otherwise the player gets info_player_start,
+or the first info_player_coop with no player near when someone is at the start.
+Deviation: id's progs hand coop spots out in turn, whoever is on them, and the
+base has nobody dying to make that matter less.
+*/
+entity() SelectSpawnPoint =
+{
+	local entity start, spot;
+
+	if (deathmatch && !coop)
+	{
+		spot = SelectDeathmatchSpot();
+		if (spot != world)
+			return spot;
+	}
+
+	start = find(world, classname, STR_START);
+	if (start == world)
 		bprint("no info_player_start in this map\n");
+	else if (!SpotTaken(start))
+		return start;
 
+	spot = find(world, classname, STR_COOP);
+	while (spot != world)
+	{
+		if (!SpotTaken(spot))
+			return spot;
+		spot = find(spot, classname, STR_COOP);
+	}
+	return start;
+};
+
+// the first spot of a class that no other player's hull reaches, or world
+entity(string spotclass) ClearSpot =
+{
+	local entity spot, thing;
+	local vector d;
+	local float clear;
+
+	spot = find(world, classname, spotclass);
+	while (spot != world)
+	{
+		clear = TRUE;
+		thing = find(world, classname, STR_PLAYER);
+		while (thing != world)
+		{
+			// a little over the hull's size (32 x 32 x 56), so the
+			// telefrag box of a player moved here touches nobody
+			d = thing.origin - spot.origin;
+			if (thing != self && d_x > -36 && d_x < 36 && d_y > -36 && d_y < 36
+				&& d_z > -60 && d_z < 60)
+				clear = FALSE;
+			thing = find(thing, classname, STR_PLAYER);
+		}
+		if (clear)
+			return spot;
+		spot = find(spot, classname, spotclass);
+	}
+	return world;
+};
+
+void(entity spot) SpawnPlayer;
+
+/*
+The base has no damage, so where id's telefrag kills the player in the way,
+this one moves them to a clear spot, as their kill would. With no clear spot
+they stay: moving onto somebody would telefrag them back, forever.
+*/
+void() tdeath_touch =
+{
+	local entity trigger, spot;
+
+	if (other == self.owner || other.classname != STR_PLAYER)
+		return;
+
+	trigger = self;
+	self = other;
+	spot = world;
+	if (deathmatch && !coop)
+		spot = ClearSpot(STR_DEATHMATCH);
+	if (spot == world)
+		spot = ClearSpot(STR_START);
+	if (spot == world)
+		spot = ClearSpot(STR_COOP);
+	if (spot != world)
+		SpawnPlayer(spot);
+	self = trigger;
+};
+
+// a short-lived trigger around an arriving player
+void(vector org, entity death_owner) spawn_tdeath =
+{
+	local entity death;
+
+	death = spawn();
+	death.classname = "teledeath";
+	death.movetype = MOVETYPE_NONE;
+	death.solid = SOLID_TRIGGER;
+	death.angles = '0 0 0';
+	setsize(death, death_owner.mins - '1 1 1', death_owner.maxs + '1 1 1');
+	setorigin(death, org);
+	death.touch = tdeath_touch;
+	death.nextthink = time + 0.2;
+	death.think = SUB_Remove;
+	death.owner = death_owner;
+
+	force_retouch = 2; // make sure even still objects get hit
+};
+
+/*
+SpawnPlayer: self enters the level at the spot, standing one unit above its
+origin, looking along its angles.
+*/
+void(entity spot) SpawnPlayer =
+{
 	self.classname = STR_PLAYER;
 	self.health = parm1;
 	if (self.health <= 0)
@@ -71,10 +256,22 @@ void() PutClientInServer =
 	self.velocity = '0 0 0';
 	self.punchangle = '0 0 0';
 	setorigin(self, self.origin);
+
+	spawn_tdeath(self.origin, self);
 };
 
 /*
-There is no damage in the base: kill puts the player back at the start.
+PutClientInServer: the player enters the level at a spawn point. It is also how
+a player respawns (ClientKill).
+*/
+void() PutClientInServer =
+{
+	SpawnPlayer(SelectSpawnPoint());
+};
+
+/*
+There is no damage in the base: kill puts the player back at a
+spawn point.
 */
 void() ClientKill =
 {

@@ -167,13 +167,16 @@ void(entity e, vector o) setorigin = #2;
 void(entity e, string m) setmodel = #3;
 void(entity e, vector min, vector max) setsize = #4;
 void(string e) objerror = #11;
+float() random = #7;
 entity() spawn = #14;
 void(entity e) remove = #15;
 entity(entity start, .string fld, string match) find = #18;
 void(string s) precache_model = #20;
+entity(vector org, float rad) findradius = #22;
 void(string s) bprint = #23;
 void(string s) dprint = #25;
 float() droptofloor = #34;
+float(float v) rint = #36;
 void(float style, string value) lightstyle = #35;
 void(string s) changelevel = #70;
 void(entity e) setspawnparms = #78;
@@ -185,4 +188,6 @@ void(entity e) setspawnparms = #78;
 
 // what to find for a player's spawn point, and the name of the player
 string STR_START = "info_player_start";
+string STR_COOP = "info_player_coop";
+string STR_DEATHMATCH = "info_player_deathmatch";
 string STR_PLAYER = "player";
