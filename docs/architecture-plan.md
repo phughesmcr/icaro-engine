@@ -1057,6 +1057,16 @@ and docs are merged by hand if two touch them).
   8.13 (both edit `agent.ts`; 8.13 also follows 8.3) and before 8.14 (menu
   labels).
 
+**Done (#516):** 8.1. `deno task dev-run` runs a local script against headless
+sessions (`tools/dev/`), and `src/app/dev/guard.ts` is the write check, which
+`eval` also goes through. The headless child builds `base: "icaro"` from the
+checkout's `base/`.
+
+**Done (#514):** 8.6. `src/app/dev/cvars.ts`, `commands.ts` and `files.ts` give
+read-only inspection of cvars, commands and aliases, and of every place that has
+a file and which one the engine finds (`pak.ts` gained the read-only
+`COM_Mounts`). The 8.1 runner is what calls them.
+
 ## Target (2026-11, superseded)
 
 ```
