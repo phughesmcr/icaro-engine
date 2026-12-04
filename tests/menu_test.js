@@ -542,34 +542,49 @@ Deno.test("M_Draw restores the automatic scale", () => {
   });
 });
 
-Deno.test("the modal YES/NO is hit on the automatic scale", () => {
+// The YES and NO hit points on the 320x240 screen the dialog is drawn on
+function modalYesNo() {
+  let yes = null;
+  let no = null;
+  for (let y = 0; y < 240 && (yes === null || no === null); y++) {
+    for (let x = 0; x < 320; x++) {
+      const c = screen.SCR_ModalYesNoAt(x, y);
+      if (c === 1 && yes === null) yes = [x, y];
+      if (c === 0 && no === null) no = [x, y];
+    }
+  }
+  if (yes === null || no === null) {
+    throw new Error("test setup: no YES/NO hit boxes");
+  }
+  return { yes, no };
+}
+
+// audio_ui_test.js covers the dialog's keys, the touch delay and the quit menu
+Deno.test("the modal YES/NO is hit by the mouse and by touch on the automatic scale", () => {
+  TC_SetState({ host_timing: { realtime: 100 } });
   withScale(1, () => {
     cmd.Cmd_ExecuteString("menu_main");
-    keys.Key_BeginModal(() => {});
+    let answer = null;
+    keys.Key_BeginModal((yes) => {
+      answer = yes;
+    });
 
     try {
-      // find YES and NO on the 320x240 screen the dialog is drawn on
-      let yes = null;
-      let no = null;
-      for (let y = 0; y < 240 && (yes === null || no === null); y++) {
-        for (let x = 0; x < 320; x++) {
-          const c = screen.SCR_ModalYesNoAt(x, y);
-          if (c === 1 && yes === null) yes = [x, y];
-          if (c === 0 && no === null) no = [x, y];
-        }
-      }
-
-      if (yes === null || no === null) {
-        throw new Error("test setup: no YES/NO hit boxes");
-      }
-
+      const { yes, no } = modalYesNo();
       menu.M_Mousemove(no[0] * 2, no[1] * 2, W, H);
       assertEqual(keys.Key_ModalYes(), false, "NO under the mouse");
       menu.M_Mousemove(yes[0] * 2, yes[1] * 2, W, H);
       assertEqual(keys.Key_ModalYes(), true, "YES under the mouse");
+
+      menu.M_TouchInput(yes[0] * 2, yes[1] * 2, W, H);
+      assertEqual(keys.Key_ModalActive(), false, "answered by touch");
+      assertEqual(answer, true, "YES");
     } finally {
-      keys.Key_Event(keys.K_ESCAPE, true);
-      keys.Key_Event(keys.K_ESCAPE, false);
+      if (keys.Key_ModalActive()) {
+        keys.Key_Event(keys.K_ESCAPE, true);
+        keys.Key_Event(keys.K_ESCAPE, false);
+      }
+      TC_RestoreState();
     }
   });
 });
@@ -597,38 +612,5 @@ Deno.test("the menu is drawn on the menu canvas", () => {
     drawn.length = 0;
     menu.M_Draw();
     assertEqual(drawn[0].join(","), "176,144", "centred in 640x480");
-  });
-});
-
-Deno.test("a touch on the modal YES answers it at any menu scale", () => {
-  TC_SetState({ host_timing: { realtime: 100 } });
-
-  withScale(1, () => {
-    cmd.Cmd_ExecuteString("menu_main");
-    let answer = null;
-    keys.Key_BeginModal((yes) => {
-      answer = yes;
-    });
-
-    try {
-      let yes = null;
-      for (let y = 0; y < 240 && yes === null; y++) {
-        for (let x = 0; x < 320 && yes === null; x++) {
-          if (screen.SCR_ModalYesNoAt(x, y) === 1) yes = [x, y];
-        }
-      }
-      if (yes === null) throw new Error("test setup: no YES hit box");
-
-      menu.M_TouchInput(yes[0] * 2, yes[1] * 2, W, H);
-      assertEqual(keys.Key_ModalActive(), false, "answered");
-      assertEqual(answer, true, "YES");
-    } finally {
-      if (keys.Key_ModalActive()) {
-        keys.Key_Event(keys.K_ESCAPE, true);
-        keys.Key_Event(keys.K_ESCAPE, false);
-      }
-
-      TC_RestoreState();
-    }
   });
 });

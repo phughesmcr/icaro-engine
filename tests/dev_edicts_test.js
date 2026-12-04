@@ -6,7 +6,6 @@ import { assert, assertJson } from "./assert.js";
 import { dev_open } from "../tools/dev/session.ts";
 import { GD_BASE_MAPS, GD_MAPS } from "../server/game_data.js";
 
-
 async function assertRejects(promise, pattern, message) {
   try {
     await promise;
