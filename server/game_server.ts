@@ -132,6 +132,7 @@ export interface GameServerConfig {
   noWebTransport: boolean;
   trustProxy: boolean;
   gameOptions: GameOptions;
+  ticrate: number | null;
 }
 
 // Server configuration
@@ -157,6 +158,7 @@ export function createConfig(): GameServerConfig {
     noWebTransport: false, // -nowt: no WebTransport listener (needs -wsport; no cert unless -wstls)
     trustProxy: false, // -trustproxy: trust the forwarded client address from any peer
     gameOptions: {}, // -coop/-teamplay/-skill/-fraglimit/-timelimit N: cvars set before the map spawns
+    ticrate: null, // -ticrate <seconds>: sys_ticrate, the server frame's period
   };
 }
 const CONFIG = createConfig();
@@ -225,6 +227,10 @@ export function parseArgs(
       config.noWebTransport = true;
     } else if (arg === "-trustproxy") {
       config.trustProxy = true;
+    } else if (arg === "-ticrate" && args[i + 1]) {
+      // Host_ServerFrame clamps its frametime to 0.001..0.1
+      const t = Number(args[++i]);
+      if (t >= 0.001 && t <= 0.1) config.ticrate = t;
     } else if (
       arg.length > 1 && arg[0] === "-" &&
       Object.hasOwn(GAME_OPTION_RANGES, arg.slice(1)) &&
@@ -620,6 +626,10 @@ async function Host_Init_Server() {
   // We set the value directly on the imported cvar object (same object that sv_main.ts uses)
   deathmatch.value = 1;
   deathmatch.string = "1";
+  if (CONFIG.ticrate !== null) {
+    sys_ticrate.value = CONFIG.ticrate;
+    sys_ticrate.string = String(CONFIG.ticrate);
+  }
   Sys_Printf("Deathmatch mode enabled (deathmatch=%d)\n", deathmatch.value);
 
   // Load PAK file
