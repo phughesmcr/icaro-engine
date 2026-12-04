@@ -11,7 +11,8 @@ with them weren't rechecked, except where a doc says so.
 - `vision.md`: the project's goals and direction. Kept current.
 - `architecture-plan.md`: the current plan: the five layers of `src/`
   (`platform/`, `core/`, `render/`, `games/quake/`, `app/`), what is left of
-  Phases 2 to 8, how steps are run, and Phase 9 (multiplayer, proposed).
+  Phases 2 to 8, how steps are run, and Phase 9
+  (multiplayer, decided).
 - `changes/`: change notes, one per PR branch, waiting to be folded into the
   status sections; its README says what counts as one.
 - `audit/`: the November 2026 audit against `vision.md` (runtime and standard
@@ -52,8 +53,8 @@ decisions. Code cites them.
   `screen` tiers, and a Gymnasium env (`tools/agent/icaro_env.py`). Its status
   section says what isn't.
 - `design/agent-tools-design-2026-12.md`: Phase 8, the tools an agent uses to
-  inspect, drive and verify the engine. Steps 8.1, 8.2, 8.6 and 8.7 are built
-  (`tools/dev/README.md`).
+  inspect, drive and verify the engine. All of Phase 8 (steps 8.1 to
+  8.14) is built (`tools/dev/README.md`).
 - `design/csqc-design-2026-12.md`: the HUD-only CSQC (steps 7.9 and 7.10). All
   of 7.10 is built.
 - `design/intro-design-2026-12.md`: the HTML launcher and first run. All ten
