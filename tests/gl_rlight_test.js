@@ -5,6 +5,8 @@ import { r_state } from "../src/render/r_state.ts";
 // Load the renderer's module cycle in its safe order.
 await import("../src/render/gl_rsurf.ts");
 const gl_rsurf = await import("../src/render/gl_rsurf.ts");
+const gl_brush = await import("../src/render/gl_brush.ts");
+const gl_lightmap = await import("../src/render/gl_lightmap.ts");
 const glquake = await import("../src/render/glquake.ts");
 const gl_rmain = await import("../src/render/gl_rmain.ts");
 const gl_rlight = await import("../src/render/gl_rlight.ts");
@@ -261,7 +263,7 @@ Deno.test("inline brush models receive dynamic light marks", () => {
     r_state.r_framecount = 41;
     gl_rlight.R_PushDlights(cl_frame, cl_world);
     ++r_state.r_framecount;
-    gl_rsurf.R_DrawBrushModel(entity);
+    gl_brush.R_DrawBrushModel(entity);
 
     assertEqual(brushSurface.dlightframe, 42, "brush surface frame");
     assertEqual(brushSurface.dlightbits[0], 1, "brush surface bits");
@@ -409,14 +411,14 @@ function dynamicLight(surface) {
   surface.lightmaptexturenum = 0;
   surface.light_s = 0;
   surface.light_t = 0;
-  gl_rsurf.R_BuildDynamicLightmap(surface);
+  gl_lightmap.R_BuildDynamicLightmap(surface);
   const data = TL_PlaneData(0, 3);
   const smax = (surface.extents[0] >> 4) + 1;
   const tmax = (surface.extents[1] >> 4) + 1;
   const out = [];
   for (let t = 0; t < tmax; t++) {
     for (let s = 0; s < smax; s++) {
-      out.push(data[(t * gl_rsurf.BLOCK_WIDTH + s) * 4]);
+      out.push(data[(t * gl_lightmap.BLOCK_WIDTH + s) * 4]);
     }
   }
   return out;

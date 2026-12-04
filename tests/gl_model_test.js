@@ -7,7 +7,8 @@ import { gl_texfilter } from "../src/core/gl_texfilter_state.ts";
 await import("../src/render/gl_rsurf.ts");
 const gl_model = await import("../src/core/gl_model.ts");
 const glquake = await import("../src/render/glquake.ts");
-const gl_rsurf = await import("../src/render/gl_rsurf.ts");
+await import("../src/render/gl_rsurf.ts");
+const gl_surf_anim = await import("../src/render/gl_surf_anim.ts");
 const THREE = await import("three");
 const { TR_BindClient } = await import("./support/render_bind.js");
 TR_BindClient();
@@ -175,7 +176,7 @@ Deno.test("missing textures use the persistent checkerboard", () => {
 
   const material = { map: null, needsUpdate: false };
   assertEqual(
-    gl_rsurf.R_UpdateAnimatedMaterial(material, fallback, 0),
+    gl_surf_anim.R_UpdateAnimatedMaterial(material, fallback, 0),
     true,
     "fallback material update",
   );

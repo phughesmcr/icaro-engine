@@ -7,6 +7,8 @@ import { assertEqual } from "./support/assert.js";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
 const gl_rsurf = await import("../src/render/gl_rsurf.ts");
+const gl_lightmap = await import("../src/render/gl_lightmap.ts");
+const gl_world_meshes = await import("../src/render/gl_world_meshes.ts");
 
 await import("../src/render/gl_rmain.ts");
 const gl_rlight = await import("../src/render/gl_rlight.ts");
@@ -209,8 +211,8 @@ function setStyle(i, map) {
 function drawFrame(world, time) {
   r_state.r_framecount++;
   gl_rlight.R_AnimateLight({ time }, cl_lightstyle);
-  for (const surf of world.surfaces) gl_rsurf.R_RenderDynamicLightmaps(surf);
-  gl_rsurf.R_BlendLightmaps();
+  for (const surf of world.surfaces) gl_lightmap.R_RenderDynamicLightmaps(surf);
+  gl_lightmap.R_BlendLightmaps();
 }
 
 const TIMES = [0.05, 0.33, 1.27, 2.5, 4.99];
@@ -274,8 +276,8 @@ Deno.test("the styles' values interpolate and an animated style rebuilds nothing
     gl_rlight.r_lerplightstyles.value = 1;
     drawFrame(world, 0.33);
     const first = mats.GL_GetLightstyle(2);
-    const block = gl_rsurf.lightmapTextures[0];
-    const dlight = gl_rsurf.lightmapDlightTextures[0];
+    const block = gl_lightmap.lightmapTextures[0];
+    const dlight = gl_lightmap.lightmapDlightTextures[0];
     const data = [0, 1].map((p) => TL_PlaneData(0, p).slice());
     const versions = `${block.version},${dlight.version}`;
 
@@ -340,7 +342,7 @@ Deno.test("lmStyles carries a surface's styles up to the first 255", () => {
     next: null,
     chain: null,
   };
-  const geometry = gl_rsurf.R_WorldSurfaceGeometry({ surf });
+  const geometry = gl_world_meshes.R_WorldSurfaceGeometry({ surf });
   const attribute = geometry.attributes.lmStyles;
   assertEqual(attribute.normalized, true, "bytes arrive over 255");
   assertEqual(

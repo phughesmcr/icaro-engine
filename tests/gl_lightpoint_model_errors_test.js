@@ -7,6 +7,7 @@ import { r_state } from "../src/render/r_state.ts";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
 const gl_rsurf = await import("../src/render/gl_rsurf.ts");
+const gl_surf_anim = await import("../src/render/gl_surf_anim.ts");
 
 const gl_rmain = await import("../src/render/gl_rmain.ts");
 const gl_model = await import("../src/core/gl_model.ts");
@@ -362,7 +363,7 @@ Deno.test("water turbulence follows cl.time, so it stops while paused", async ()
     gl_rsurf.R_DrawSequentialPoly(surf);
     assertEqual(
       GL_GetTurbTime(),
-      gl_rsurf.R_WaterWarpTime(cl.time),
+      gl_surf_anim.R_WaterWarpTime(cl.time),
       "clock is cl.time",
     );
 

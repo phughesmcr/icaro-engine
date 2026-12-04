@@ -1,5 +1,5 @@
 // A world with more lightmap blocks than a texture array has layers on every
-// device (R_LightmapArray, gl_rsurf.ts): Arcane Dimensions' ad_tears needs
+// device (R_LightmapArray, gl_lightmap.ts): Arcane Dimensions' ad_tears needs
 // 297, and a 297-layer texture fails WebGPU's default limit of 256, which
 // makes every draw that samples it invalid.
 
@@ -7,6 +7,7 @@ import { assertEqual } from "./support/assert.js";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
 const gl_rsurf = await import("../src/render/gl_rsurf.ts");
+const gl_lightmap = await import("../src/render/gl_lightmap.ts");
 await import("../src/render/gl_rmain.ts");
 const { WORLD_ARRAY_MAX_LAYERS } = await import(
   "../src/render/gl_world_arrays.ts"
@@ -95,12 +96,12 @@ Deno.test("lightmap blocks past the layer limit go in further arrays", () => {
     gl_rsurf.GL_BuildLightmaps();
     assertEqual(r_state.lightmap_count, count, "blocks in use");
 
-    const first = gl_rsurf.R_LightmapArray(0);
-    const second = gl_rsurf.R_LightmapArray(1);
+    const first = gl_lightmap.R_LightmapArray(0);
+    const second = gl_lightmap.R_LightmapArray(1);
     assertEqual(first.image.depth, max, "the first array is full");
     assertEqual(second.image.depth, 6, "the second holds the rest");
-    assertEqual(gl_rsurf.R_LightmapArray(2), null, "and there is no third");
-    const block = gl_rsurf.lightmapTextures[max + 2].image.data;
+    assertEqual(gl_lightmap.R_LightmapArray(2), null, "and there is no third");
+    const block = gl_lightmap.lightmapTextures[max + 2].image.data;
     assertEqual(block.buffer, second.image.data.buffer, "one buffer");
     assertEqual(
       block.byteOffset - second.image.data.byteOffset,
@@ -121,8 +122,8 @@ Deno.test("lightmap blocks past the layer limit go in further arrays", () => {
     assertEqual(layers[1].join(), "0,1,2,3,4,5", "layers of the second");
 
     // only the dlight plane changes after the load; it has arrays of its own
-    const firstDlight = gl_rsurf.R_LightmapArray(0, 3);
-    const secondDlight = gl_rsurf.R_LightmapArray(1, 3);
+    const firstDlight = gl_lightmap.R_LightmapArray(0, 3);
+    const secondDlight = gl_lightmap.R_LightmapArray(1, 3);
     assertEqual(secondDlight.image.depth, 6, "split as the style plane is");
 
     // WebGL2 sends a changed block's rows to its own array and layer
@@ -136,7 +137,11 @@ Deno.test("lightmap blocks past the layer limit go in further arrays", () => {
       },
       initTexture() {},
     };
-    gl_rsurf.R_UploadLightmapRect(max + 2, { l: 0, t: 0, w: 1, h: 1 }, webgl);
+    gl_lightmap.R_UploadLightmapRect(
+      max + 2,
+      { l: 0, t: 0, w: 1, h: 1 },
+      webgl,
+    );
     assertEqual(sent[0][0], secondDlight, "to the second array");
     assertEqual(sent[0][1], 2, "layer 2");
 
@@ -148,12 +153,20 @@ Deno.test("lightmap blocks past the layer limit go in further arrays", () => {
         inits.push(t);
       },
     };
-    gl_rsurf.R_UploadLightmapRect(0, { l: 0, t: 0, w: 1, h: 1 }, webgpu);
-    gl_rsurf.R_UploadLightmapRect(max + 2, { l: 0, t: 0, w: 1, h: 1 }, webgpu);
+    gl_lightmap.R_UploadLightmapRect(0, { l: 0, t: 0, w: 1, h: 1 }, webgpu);
+    gl_lightmap.R_UploadLightmapRect(
+      max + 2,
+      { l: 0, t: 0, w: 1, h: 1 },
+      webgpu,
+    );
     assertEqual(inits[0], firstDlight, "the first array is initialised");
     assertEqual(inits[1], secondDlight, "and so is the second");
     assertEqual(secondDlight.layerUpdates.size, 0, "with no layer update");
-    gl_rsurf.R_UploadLightmapRect(max + 2, { l: 0, t: 0, w: 1, h: 1 }, webgpu);
+    gl_lightmap.R_UploadLightmapRect(
+      max + 2,
+      { l: 0, t: 0, w: 1, h: 1 },
+      webgpu,
+    );
     assertEqual([...secondDlight.layerUpdates].join(), "2", "then layer 2");
     assertEqual(firstDlight.layerUpdates.size, 0, "of the second array only");
   } finally {
