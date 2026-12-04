@@ -7,6 +7,7 @@
 // refuse the same. The engine runs headless (server/headless_host.js), so the
 // flags are the ones the real registrations carry.
 
+import { assertJson } from "./assert.js";
 import { headless_frame, headless_init } from "../server/headless_host.js";
 import {
   Cbuf_IsEmpty,
@@ -32,12 +33,6 @@ import {
 import { TD_WithBasePak } from "./test_data.js";
 import { cmd_state } from "../src/core/cmd_state.ts";
 import { cvar_state } from "../src/core/cvar_state.ts";
-
-function assertEqual(actual, expected, message) {
-  const a = JSON.stringify(actual);
-  const e = JSON.stringify(expected);
-  if (a !== e) throw new Error(message + ": got " + a + ", expected " + e);
-}
 
 // cmd.ts cmd_server_allowed, frozen
 const OLD_SERVER_ALLOWED = Object.freeze([
@@ -166,7 +161,7 @@ await (await import("../src/render/three_renderer.ts")).createThreeRenderer()
 for (let i = 0; i < 10 && !Cbuf_IsEmpty(); i++) headless_frame();
 
 Deno.test("SERVER_OK is on exactly the old cmd_server_allowed names", () => {
-  assertEqual(flagged(SERVER_OK), [...OLD_SERVER_ALLOWED].sort(), "flagged");
+  assertJson(flagged(SERVER_OK), [...OLD_SERVER_ALLOWED].sort(), "flagged");
 });
 
 Deno.test("CLIENT_OK is on exactly id's client list, but ban", () => {
@@ -175,11 +170,11 @@ Deno.test("CLIENT_OK is on exactly id's client list, but ban", () => {
     ...OLD_CLIENT_PREFIXES.filter((n) => n !== "ban"),
     "setpos",
   ].sort();
-  assertEqual(flagged(CLIENT_OK), expected, "flagged");
-  assertEqual([...Cmd_ClientNames()].sort(), expected, "Cmd_ClientNames");
+  assertJson(flagged(CLIENT_OK), expected, "flagged");
+  assertJson([...Cmd_ClientNames()].sort(), expected, "Cmd_ClientNames");
   // ban is no registered command: SV_ClientCommandAllowed names it itself
   for (let cmd = cmd_state.cmd_functions; cmd !== null; cmd = cmd.next) {
-    assertEqual(cmd.name.toLowerCase() === "ban", false, "ban registered");
+    assertJson(cmd.name.toLowerCase() === "ban", false, "ban registered");
   }
 });
 
@@ -234,7 +229,7 @@ Deno.test("a stuffcmd line passes the new gate exactly when the old", () => {
     "Kill", // KELVIN SIGN, lowercases to k
   ];
   for (const line of corpus) {
-    assertEqual(newServerMayRun(line), oldServerMayRun(line), line);
+    assertJson(newServerMayRun(line), oldServerMayRun(line), line);
   }
 });
 
@@ -277,7 +272,7 @@ Deno.test("a client's stringcmd is allowed exactly when id's list allowed it", (
     "İstatus", // LATIN CAPITAL I WITH DOT: two code units lowercased
   ];
   for (const s of corpus) {
-    assertEqual(
+    assertJson(
       SV_ClientCommandAllowed(s),
       oldClientCommandAllowed(s),
       JSON.stringify(s),
@@ -290,16 +285,16 @@ Deno.test("URL_SAFE cvars and url_config.ts value checks are the same names", ()
   const flaggedNames = flagged(URL_SAFE);
   const noFlag = checks.filter((n) => !flaggedNames.includes(n));
   const noCheck = flaggedNames.filter((n) => !checks.includes(n));
-  assertEqual(noFlag, [], "a url_config.ts value check without URL_SAFE");
-  assertEqual(noCheck, [], "a URL_SAFE cvar without a url_config.ts check");
-  assertEqual(checks, [...OLD_URL_CVARS].sort(), "the old url_config names");
+  assertJson(noFlag, [], "a url_config.ts value check without URL_SAFE");
+  assertJson(noCheck, [], "a URL_SAFE cvar without a url_config.ts check");
+  assertJson(checks, [...OLD_URL_CVARS].sort(), "the old url_config names");
 });
 
 Deno.test("webmcp keeps its own gate, outside the trust flags", () => {
   // webmcp.ts registers its cvar only in a browser: read the definition
   const webmcp = literalsOf("../src/platform/browser/webmcp.ts").get("webmcp");
-  assertEqual(webmcp !== undefined, true, "webmcp cvar found");
-  assertEqual(/flags:/.test(webmcp), false, "webmcp has no trust flag");
+  assertJson(webmcp !== undefined, true, "webmcp cvar found");
+  assertJson(/flags:/.test(webmcp), false, "webmcp has no trust flag");
 });
 
 /** The old ?cfg. path: on the old list, and its value passes the check */
@@ -347,7 +342,7 @@ Deno.test("a ?cfg. parameter is accepted exactly when the old list accepted it",
   const values = ["1", "0", "0.5", "100", "-1", "abc", "1e2", "", "1;quit"];
   for (const name of names) {
     for (const raw of values) {
-      assertEqual(
+      assertJson(
         newUrlAccepts(name, raw),
         oldUrlAccepts(name, raw),
         "cfg." + name + "=" + JSON.stringify(raw),
@@ -355,7 +350,7 @@ Deno.test("a ?cfg. parameter is accepted exactly when the old list accepted it",
     }
   }
   const cfg = URLCfg_Parse("?cfg.webmcp=1");
-  assertEqual(cfg.cvars, [], "?cfg.webmcp=1 is refused");
+  assertJson(cfg.cvars, [], "?cfg.webmcp=1 is refused");
 });
 
 Deno.test("Cvar_SetTransient refuses a cvar without URL_SAFE", () => {
@@ -365,11 +360,11 @@ Deno.test("Cvar_SetTransient refuses a cvar without URL_SAFE", () => {
   Cvar_RegisterVariable(plain);
   Cvar_RegisterVariable(safe);
   Cvar_RegisterVariable(literal);
-  assertEqual(literal.flags, 0, "a literal without flags is untrusted");
+  assertJson(literal.flags, 0, "a literal without flags is untrusted");
   Cvar_SetTransient("zz_trust_plain", "7");
   Cvar_SetTransient("zz_trust_literal", "7");
   Cvar_SetTransient("zz_trust_safe", "7");
-  assertEqual(
+  assertJson(
     [plain.string, literal.string, safe.string],
     ["5", "5", "7"],
     "only the URL_SAFE cvar is set",
@@ -379,12 +374,12 @@ Deno.test("Cvar_SetTransient refuses a cvar without URL_SAFE", () => {
     if (v === null) continue;
     const before = v.string;
     Cvar_SetTransient(name, "999");
-    assertEqual(v.string, before, name + " unchanged");
+    assertJson(v.string, before, name + " unchanged");
   }
 });
 
 Deno.test("URL_SAFE is on no command", () => {
   for (let cmd = cmd_state.cmd_functions; cmd !== null; cmd = cmd.next) {
-    assertEqual((cmd.flags & URL_SAFE) !== 0, false, cmd.name);
+    assertJson((cmd.flags & URL_SAFE) !== 0, false, cmd.name);
   }
 });

@@ -1,4 +1,5 @@
 // Bootstrap the renderer's existing circular module graph in its safe order.
+import { assertEqual } from "./assert.js";
 await import("../src/render/gl_rsurf.ts");
 
 const gl_warp = await import("../src/render/gl_warp.ts");
@@ -15,12 +16,6 @@ function capturePrints(fn) {
   }
 
   return printed.join("");
-}
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
 }
 
 // Palette where index p is the colour ( p, p, p ) with full alpha

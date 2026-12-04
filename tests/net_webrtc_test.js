@@ -1,3 +1,4 @@
+import { assert, assertEqual } from "./assert.js";
 import { msg_state } from "../src/core/msg_state.ts";
 // WebRTC driver tests (src/net_webrtc.ts): a joiner and a host, both roles of
 // the one driver in this process, connected through in-memory peer
@@ -27,18 +28,6 @@ const {
 } = await import("./fake_webrtc.js");
 
 const { net_message } = net;
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
-
-function assert(condition, message) {
-  if (condition !== true) {
-    throw new Error(message);
-  }
-}
 
 function delay(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));

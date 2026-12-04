@@ -2,6 +2,7 @@
 // client over the loopback driver) runs under Deno on Icaro's base pak, with
 // no browser and no WebGL, and the client's state advances frame by frame.
 
+import { assert } from "./assert.js";
 import {
   headless_frame,
   HEADLESS_FRAMETIME,
@@ -32,12 +33,6 @@ import {
   CL_Disconnect,
   CL_SignonReply,
 } from "../src/core/client/cl_main.ts";
-
-function assert(cond, message) {
-  if (cond !== true) {
-    throw new Error(message);
-  }
-}
 
 // Host_Init runs once per process, so every test shares this host and they
 // run in order

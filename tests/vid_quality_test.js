@@ -1,3 +1,4 @@
+import { assertEqual } from "./assert.js";
 import { r_state } from "../src/render/r_state.ts";
 // vid_quality presets (web-only), the vid_dprcap pixel-ratio cap, the
 // dlight bucket cap and the particle limit.
@@ -22,12 +23,6 @@ const { R_SetParticleLimit, R_GetParticleLimit } = await import(
 const { advancedPages } = await import("../src/games/quake/menu_cvars.ts");
 const { TR_BindClient, cl_frame } = await import("./render_bind.js");
 TR_BindClient();
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 // The cvars a preset writes: the real objects (R_Init isn't run here), and
 // stand-ins for host_maxfps and gl_texture_anisotropy.

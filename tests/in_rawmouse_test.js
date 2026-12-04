@@ -1,3 +1,4 @@
+import { assertEqual } from "./assert.js";
 import { key_state } from "../src/core/key_state.ts"; // Tests for in_rawmouse: pointer lock with unadjustedMovement, the retry
 // without it where the browser rejects the option, and that the rejection
 // doesn't count towards the fullscreen fallback (pointerLockUnavailable).
@@ -9,16 +10,6 @@ const cmd = await import("../src/core/cmd.ts");
 const cvar = await import("../src/core/cvar.ts");
 const keys = await import("../src/core/keys.ts");
 const input = await import("../src/platform/browser/in_web.ts");
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(
-      `${message}: expected ${JSON.stringify(expected)}, got ${
-        JSON.stringify(actual)
-      }`,
-    );
-  }
-}
 
 function makeElement(tag) {
   const listeners = new Map();

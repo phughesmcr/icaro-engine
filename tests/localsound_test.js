@@ -1,6 +1,7 @@
 // localsound (Ironwail, 2021 re-release builtin #80 and ex_localsound): the
 // server sends svc_localsound to one client, which plays the sound locally.
 
+import { assertEqual } from "./assert.js";
 import { qcvm } from "../src/core/progs_state.ts";
 import { server_context } from "../src/core/server_context.ts";
 import { msg_state } from "../src/core/msg_state.ts";
@@ -17,16 +18,6 @@ const { CL_ParseServerMessage } = await import(
   "../src/core/client/cl_parse.ts"
 );
 const consolejs = await import("../src/core/console.ts");
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(
-      `${message}: expected ${JSON.stringify(expected)}, got ${
-        JSON.stringify(actual)
-      }`,
-    );
-  }
-}
 
 const printed = [];
 common.Con_SetPrintFunctions(

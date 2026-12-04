@@ -4,6 +4,7 @@
 // ones before, as -hipnotic -game <dir> would.
 
 // Bootstrap the client graph in its established safe import order.
+import { assertJson } from "./assert.js";
 await import("../src/render/gl_rsurf.ts");
 
 const common = await import("../src/core/common.ts");
@@ -20,12 +21,6 @@ const { host_state } = await import("../src/core/host_state.ts");
 const { storage_port } = await import("../src/platform/storage_port.ts");
 const menu = await import("../src/games/quake/menu.ts");
 const { TC_BindClient } = await import("./client_bind.js");
-
-function assertEqual(actual, expected, message) {
-  const a = JSON.stringify(actual);
-  const e = JSON.stringify(expected);
-  if (a !== e) throw new Error(`${message}: expected ${e}, got ${a}`);
-}
 
 common.Con_SetPrintFunctions(() => {}, () => {});
 cmd.Cbuf_Init();
@@ -74,7 +69,7 @@ async function mount(name, entries) {
   try {
     await Deno.mkdir(root + "/" + name);
     await Deno.writeFile(root + "/" + name + "/pak0.pak", makePak(entries));
-    assertEqual(await COM_AddGameDirectory(root + "/" + name), 1, name);
+    assertJson(await COM_AddGameDirectory(root + "/" + name), 1, name);
   } finally {
     await Deno.remove(root, { recursive: true });
   }
@@ -147,11 +142,11 @@ Deno.test("id1 keeps the one saved config there was, and reads no other", () => 
     quake_config_hipnotic: 'bind "w" "impulse 2"\nbind "a" "+lookup"\n',
   };
   startup(stored, () => {
-    assertEqual(storage_port.configKey(), "quake_config", "key");
-    assertEqual(bind("w"), "impulse 1", "the existing saved bind");
-    assertEqual(bind("a"), "+moveleft", "nothing from hipnotic");
-    assertEqual(written(Host_WriteConfiguration), true, "written");
-    assertEqual(
+    assertJson(storage_port.configKey(), "quake_config", "key");
+    assertJson(bind("w"), "impulse 1", "the existing saved bind");
+    assertJson(bind("a"), "+moveleft", "nothing from hipnotic");
+    assertJson(written(Host_WriteConfiguration), true, "written");
+    assertJson(
       localStorage.getItem("quake_config").includes('"w" "impulse 1"'),
       true,
       "saved to the same key",
@@ -163,23 +158,23 @@ Deno.test("a first run in hipnotic keeps WASD over its default.cfg", async () =>
   await mount("hipnotic", { "default.cfg": STOCK_CFG });
 
   startup({}, () => {
-    assertEqual(moveBinds(), WEB, "web defaults after hipnotic's");
-    assertEqual(bind("t"), "messagemode", "hipnotic's other binds");
-    assertEqual(cvar.Cvar_VariableString("cl_forwardspeed"), "400", "run");
+    assertJson(moveBinds(), WEB, "web defaults after hipnotic's");
+    assertJson(bind("t"), "messagemode", "hipnotic's other binds");
+    assertJson(cvar.Cvar_VariableString("cl_forwardspeed"), "400", "run");
   });
 });
 
 Deno.test("a mission pack's binds don't reach id1", () => {
   const id1 = 'bind "w" "impulse 1"\n';
   startup({ quake_config: id1 }, () => {
-    assertEqual(storage_port.configKey(), "quake_config_hipnotic", "key");
+    assertJson(storage_port.configKey(), "quake_config_hipnotic", "key");
     // with no config of its own, id1's, as exec finds it in C
-    assertEqual(bind("w"), "impulse 1", "id1's config until it has one");
+    assertJson(bind("w"), "impulse 1", "id1's config until it has one");
 
     keys.Key_SetBinding(keys.Key_StringToKeynum("a"), "+lookup");
-    assertEqual(written(Host_WriteConfiguration), true, "written");
-    assertEqual(localStorage.getItem("quake_config"), id1, "id1's untouched");
-    assertEqual(
+    assertJson(written(Host_WriteConfiguration), true, "written");
+    assertJson(localStorage.getItem("quake_config"), id1, "id1's untouched");
+    assertJson(
       localStorage.getItem("quake_config_hipnotic").includes(
         '"a" "+lookup"',
       ),
@@ -191,20 +186,20 @@ Deno.test("a mission pack's binds don't reach id1", () => {
   startup({
     quake_config: id1,
     quake_config_hipnotic: 'bind "w" "impulse 2"\n',
-  }, () => assertEqual(bind("w"), "impulse 2", "its own over id1's"));
+  }, () => assertJson(bind("w"), "impulse 2", "its own over id1's"));
 });
 
 Deno.test("exec runs the game directory's writeconfig file, else id1's", () => {
   const id1 = { "icaro_file_keys.cfg": 'bind "w" "impulse 3"\n' };
   startup(id1, () => {
     run("exec keys.cfg\n");
-    assertEqual(bind("w"), "impulse 3", "id1's file");
+    assertJson(bind("w"), "impulse 3", "id1's file");
   });
   startup(
     { ...id1, "icaro_file_hipnotic/keys.cfg": 'bind "w" "impulse 4"\n' },
     () => {
       run("exec keys.cfg\n");
-      assertEqual(bind("w"), "impulse 4", "hipnotic's file");
+      assertJson(bind("w"), "impulse 4", "hipnotic's file");
     },
   );
 });
@@ -212,18 +207,18 @@ Deno.test("exec runs the game directory's writeconfig file, else id1's", () => {
 Deno.test("a first run in rogue keeps WASD over its default.cfg", async () => {
   await mount("rogue", { "default.cfg": STOCK_CFG });
 
-  startup({}, () => assertEqual(moveBinds(), WEB, "web defaults after"));
+  startup({}, () => assertJson(moveBinds(), WEB, "web defaults after"));
   // the directory below's config, before id1's
   startup({
     quake_config: 'bind "w" "impulse 1"\n',
     quake_config_hipnotic: 'bind "w" "impulse 2"\n',
-  }, () => assertEqual(bind("w"), "impulse 2", "search order"));
+  }, () => assertJson(bind("w"), "impulse 2", "search order"));
 });
 
 Deno.test("a directory over a mission pack with no default.cfg of its own keeps WASD", async () => {
   await mount("plainmod", { "progs.dat": "x" });
 
-  startup({}, () => assertEqual(moveBinds(), WEB, "the pack's, then web"));
+  startup({}, () => assertJson(moveBinds(), WEB, "the pack's, then web"));
 });
 
 const MOD_CFG = "unbindall\nbind w impulse10\nbind a +lookup\n";
@@ -231,7 +226,7 @@ const MOD_CFG = "unbindall\nbind w impulse10\nbind a +lookup\n";
 Deno.test("a mod's default.cfg wins, at first run and on reset to defaults", async () => {
   await mount("quoth", { "default.cfg": MOD_CFG });
   const check = (message) => {
-    assertEqual(moveBinds(), ["impulse10", "+lookup", "", ""], message);
+    assertJson(moveBinds(), ["impulse10", "+lookup", "", ""], message);
   };
 
   startup({}, () => check("first run: quoth's is not a stock one"));
@@ -248,7 +243,7 @@ Deno.test("a mod's default.cfg wins, at first run and on reset to defaults", asy
       menu.M_Keydown(keys.K_ENTER); // Reset to defaults
       run("");
       check("reset: no web binds over the mod's");
-      assertEqual(cvar.Cvar_VariableString("gamma"), "1", "gamma");
+      assertJson(cvar.Cvar_VariableString("gamma"), "1", "gamma");
     },
   );
 });
@@ -257,9 +252,9 @@ Deno.test("a game directory's own config.cfg beats a saved one below it", async 
   await mount("shipped", { "config.cfg": "bind w impulse11\n" });
 
   const id1 = { quake_config: 'bind "w" "impulse 1"\n' };
-  startup(id1, () => assertEqual(bind("w"), "impulse11", "the mod's file"));
+  startup(id1, () => assertJson(bind("w"), "impulse11", "the mod's file"));
   startup(
     { ...id1, quake_config_shipped: 'bind "w" "impulse 5"\n' },
-    () => assertEqual(bind("w"), "impulse 5", "the player's for the mod"),
+    () => assertJson(bind("w"), "impulse 5", "the player's for the mod"),
   );
 });

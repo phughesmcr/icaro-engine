@@ -1,3 +1,4 @@
+import { assertEqual } from "./assert.js";
 import { key_state } from "../src/core/key_state.ts"; // Port-inventory gaps G2 (Help screen) and G4 (Game Options frag and time
 // limit rows) against WinQuake/menu.c.
 
@@ -8,12 +9,6 @@ import { menu_state } from "../src/games/quake/menu_state.ts";
 const menu = await import("../src/games/quake/menu.ts");
 import { TC_BindClient, TC_SetState, TC_StateTest } from "./client_bind.js";
 const host = await import("../src/core/host.ts");
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 cmd.Cbuf_Init();
 cmd.Cmd_Init();
@@ -184,6 +179,56 @@ stateTest(
     } finally {
       TC_SetState({ sv: { active: false } });
       key_state.key_dest = keys.key_game;
+      if (!hadWindow) delete globalThis.window;
+    }
+  },
+);
+
+stateTest(
+  "the main menu has a Launcher row where menu_launcher is registered",
+  () => {
+    const hadWindow = "window" in globalThis;
+    if (!hadWindow) globalThis.window = { devicePixelRatio: 1 };
+    let ran = 0;
+    try {
+      cmd.Cmd_ExecuteString("menu_main");
+      draw();
+      assertEqual(characters.includes("LAUNCHER"), false, "no row without it");
+
+      cmd.Cmd_AddCommand("menu_launcher", () => ran++);
+      draw();
+      assertEqual(characters.includes("LAUNCHER"), true, "the row");
+      // below Quit, so the other rows keep their places
+      menu.M_Keydown(keys.K_UPARROW);
+      while (mainCursor() !== 6) menu.M_Keydown(keys.K_DOWNARROW);
+      menu.M_Keydown(keys.K_ENTER);
+      cmd.Cbuf_Execute();
+      assertEqual(ran, 1, "at once without a game");
+
+      // a game in progress is asked about first
+      FILE_STATE.sv.active = true;
+      TC_SetState(FILE_STATE);
+      cmd.Cmd_ExecuteString("menu_main");
+      while (mainCursor() !== 7) menu.M_Keydown(keys.K_DOWNARROW);
+      menu.M_Keydown(keys.K_ENTER);
+      draw();
+      assertEqual(characters.includes("the launcher?"), true, "asks");
+      menu.M_Keydown("n".charCodeAt(0));
+      cmd.Cbuf_Execute();
+      assertEqual(ran, 1, "no");
+      while (mainCursor() !== 7) menu.M_Keydown(keys.K_DOWNARROW);
+      menu.M_Keydown(keys.K_ENTER);
+      menu.M_Keydown("y".charCodeAt(0));
+      cmd.Cbuf_Execute();
+      assertEqual(ran, 2, "yes");
+
+      cmd.Cmd_ExecuteString("menu_quit");
+      draw();
+      assertEqual(characters.includes("to quit?"), true, "Quit asks its own");
+      menu.M_Keydown(keys.K_ESCAPE);
+    } finally {
+      FILE_STATE.sv.active = false;
+      cmd.Cmd_RemoveCommand("menu_launcher");
       if (!hadWindow) delete globalThis.window;
     }
   },

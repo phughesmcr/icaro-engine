@@ -2,6 +2,7 @@
 // first R_LightPoint trace from an alias model's origin is pitch black.
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
+import { assertEqual } from "./assert.js";
 await import("../src/render/gl_rsurf.ts");
 
 const gl_rmain = await import("../src/render/gl_rmain.ts");
@@ -9,12 +10,6 @@ const glquake = await import("../src/render/glquake.ts");
 const { cl } = await import("../src/core/client/client.ts");
 const { TR_BindClient } = await import("./render_bind.js");
 TR_BindClient();
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 const LEAF = { contents: -1 };
 

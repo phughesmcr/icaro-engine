@@ -5,6 +5,7 @@
 // base's own maps are smaller.
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
+import { assert } from "./assert.js";
 import { qcvm } from "../src/core/progs_state.ts";
 import { server_context } from "../src/core/server_context.ts";
 import { com_args_state } from "../src/core/com_args_state.ts";
@@ -25,12 +26,6 @@ const PF_PRECACHE_MODEL = 20;
 const PAK_URL = "http://pak.test/precache/pak0.pak";
 const SUB_MODEL = "maps/lazy_brk/rock.bsp";
 const WORLD = "maps/lazyworld.bsp";
-
-function assert(cond, message) {
-  if (!cond) {
-    throw new Error(message);
-  }
-}
 
 // A pack of entries [ name, Uint8Array ]: header, bodies, then the directory
 function makePak(entries) {

@@ -2,6 +2,7 @@
 // (0 falls back to r_wateralpha) and the worldspawn _wateralpha keys.
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
+import { assertEqual } from "./assert.js";
 const gl_rsurf = await import("../src/render/gl_rsurf.ts");
 const gl_model = await import("../src/core/gl_model.ts");
 const { cl } = await import("../src/core/client/client.ts");
@@ -11,12 +12,6 @@ const { COM_AddPack } = await import("../src/core/pak.ts");
 const { Con_SetPrintFunctions } = await import("../src/core/common.ts");
 const { TR_BindClient } = await import("./render_bind.js");
 TR_BindClient();
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 const water = { flags: gl_model.SURF_DRAWTURB | gl_model.SURF_DRAWWATER };
 const lava = { flags: gl_model.SURF_DRAWTURB | gl_model.SURF_DRAWLAVA };

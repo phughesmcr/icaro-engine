@@ -1,4 +1,5 @@
 // Bootstrap the renderer's existing circular module graph in its safe order.
+import { assertEqual } from "./assert.js";
 await import("../src/render/gl_rsurf.ts");
 
 const gl_model = await import("../src/core/gl_model.ts");
@@ -8,12 +9,6 @@ const { Cvar_FindVar, Cvar_RegisterVariable, Cvar_Set } = await import(
 );
 const { TR_BindClient } = await import("./render_bind.js");
 TR_BindClient();
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 Deno.test("gl_texture_anisotropy is clamped and re-applied to mipmapped textures only", () => {
   const cvar = gl_model.gl_texture_anisotropy;

@@ -1,0 +1,351 @@
+/**
+ * A developer-tool session: the engine in a child process of its own, driven by
+ * one JSON object per line on the child's pipes. The only thing that listens
+ * on the network is the browser backend's Vite server, on 127.0.0.1. Web-only:
+ * no C counterpart.
+ *
+ * The protocol, which every backend's child speaks:
+ *
+ *   parent: {"id": 1, "op": "open", "args": [options]}
+ *   child:  {"id": 1, "ok": true, "result": null}
+ *           {"id": 2, "ok": false, "error": "message"}
+ *
+ * open comes first, once. Then the ops are the session's methods (map, cmd,
+ * step, dev, eval, mark, log, and in a browser shot and stats), and close,
+ * after whose reply the child exits.
+ * The child also exits when its stdin ends. Only replies go to its stdout.
+ *
+ * This module imports nothing from src/ or server/: a backend is a command to
+ * spawn (DEV_BACKENDS).
+ */
+
+import { fileURLToPath } from "node:url";
+
+/** A request line */
+export type DevRequest = { id: number; op: string; args: unknown[] };
+
+/** A reply line */
+export type DevReply =
+  | { id: number; ok: true; result: unknown }
+  | { id: number; ok: false; error: string };
+
+/**
+ * A line of a session's log. kind: "console" (the engine's console and
+ * console.log), "warn", "error" (console.error, trace, assert and uncaught
+ * errors). The browser backend adds "gpu" (WebGPU errors and warnings) and
+ * "http" (failed requests, but for the expected 404s).
+ */
+export type DevLogEntry = { seq: number; kind: string; text: string };
+
+/** open's options. A backend refuses one it doesn't know. */
+export type DevOpenOptions = {
+  backend?: string; // "headless" (default) or "browser"
+  base?: string; // "id1", "rerelease", "librequake" (default) or "icaro"
+  game?: string | string[]; // game directories, as -game
+  args?: string[]; // further engine arguments (com_argv); headless only
+  // browser only:
+  renderer?: "webgpu" | "webgl"; // default: the engine's choice
+  size?: [number, number]; // viewport, default [1280, 720]
+  ref?: string; // serve this commit instead of the working tree
+  checkout?: string; // serve the checkout in this folder (absolute path)
+  timeout?: number; // ms a request may take (default 120000); not sent on
+};
+
+const ROOT = new URL("../../", import.meta.url);
+const DEFAULT_TIMEOUT = 120_000;
+const CLOSE_TIMEOUT = 5_000;
+const KILL_TIMEOUT = 3_000; // from SIGTERM to SIGKILL
+const STDERR_LINES = 40;
+
+type Backend = (dir: string) => { command: string; args: string[] };
+
+/**
+ * How each backend's child is started. dir is a temporary folder of the
+ * session's own, removed on close.
+ */
+const DEV_BACKENDS: Record<string, Backend> = {
+  // No --allow-net: nothing in it can listen or connect. It writes only in dir.
+  headless: (dir) => ({
+    command: Deno.execPath(),
+    args: [
+      "run",
+      "--no-prompt",
+      "--allow-read",
+      "--allow-write=" + dir,
+      "--allow-env=ICARO_DATA,HOME,USERPROFILE",
+      "--config=" + fileURLToPath(new URL("deno.json", ROOT)),
+      fileURLToPath(new URL("tools/dev/headless_child.ts", ROOT)),
+      dir,
+    ],
+  }),
+  // Node, as Playwright needs it (browser_backend.js)
+  browser: (dir) => ({
+    command: "node",
+    args: [fileURLToPath(new URL("tools/dev/browser_backend.js", ROOT)), dir],
+  }),
+};
+
+/** The lines of a byte stream, without their newlines */
+export async function* dev_lines(
+  stream: ReadableStream<Uint8Array>,
+): AsyncGenerator<string> {
+  const decoder = new TextDecoder();
+  let pending: string[] = [];
+
+  for await (const chunk of stream) {
+    const parts = decoder.decode(chunk, { stream: true }).split("\n");
+    for (let i = 0; i < parts.length - 1; i++) {
+      pending.push(parts[i]);
+      yield pending.join("");
+      pending = [];
+    }
+    pending.push(parts[parts.length - 1]);
+  }
+
+  const last = pending.join("");
+  if (last !== "") yield last;
+}
+
+type Waiting = {
+  resolve: (result: unknown) => void;
+  reject: (error: Error) => void;
+};
+
+/** One engine in its child process. Requests run one at a time, in order. */
+export class DevSession {
+  #child: Deno.ChildProcess;
+  #stdin: WritableStreamDefaultWriter<Uint8Array>;
+  #dir: string;
+  #timeout: number;
+  #next_id = 1;
+  #waiting = new Map<number, Waiting>();
+  #queue: Promise<unknown> = Promise.resolve();
+  #stderr: string[] = [];
+  #ended: string | null = null; // why no more requests can run
+  #done: Promise<void>; // the child exited and its pipes are drained
+  #closing: Promise<void> | null = null;
+
+  constructor(child: Deno.ChildProcess, dir: string, timeout: number) {
+    this.#child = child;
+    this.#dir = dir;
+    this.#timeout = timeout;
+    this.#stdin = child.stdin.getWriter();
+    this.#done = Promise.all([this.#readReplies(), this.#readStderr()]).then(
+      async () => {
+        const status = await child.status;
+        this.#end(
+          "the session's process ended (code " + status.code + ")\n" +
+            this.#stderr.join("\n"),
+        );
+      },
+    );
+  }
+
+  async #readReplies() {
+    for await (const line of dev_lines(this.#child.stdout)) {
+      let reply: DevReply;
+      try {
+        reply = JSON.parse(line);
+      } catch {
+        this.#keep(line); // something wrote to stdout past the protocol
+        continue;
+      }
+      const waiting = this.#waiting.get(reply?.id);
+      if (waiting === undefined) continue;
+      this.#waiting.delete(reply.id);
+      if (reply.ok === true) waiting.resolve(reply.result);
+      else waiting.reject(new Error(reply.error));
+    }
+  }
+
+  async #readStderr() {
+    for await (const line of dev_lines(this.#child.stderr)) this.#keep(line);
+  }
+
+  #keep(line: string) {
+    this.#stderr.push(line);
+    if (this.#stderr.length > STDERR_LINES) this.#stderr.shift();
+  }
+
+  #end(why: string) {
+    if (this.#ended === null) this.#ended = why;
+    for (const waiting of this.#waiting.values()) {
+      waiting.reject(new Error(this.#ended));
+    }
+    this.#waiting.clear();
+  }
+
+  // SIGTERM first: the browser child has a server of its own to stop
+  #kill() {
+    this.#signal("SIGTERM");
+    const timer = setTimeout(() => this.#signal("SIGKILL"), KILL_TIMEOUT);
+    this.#child.status.finally(() => clearTimeout(timer));
+  }
+
+  #signal(signal: Deno.Signal) {
+    try {
+      this.#child.kill(signal);
+    } catch {
+      // already gone
+    }
+  }
+
+  async #send(request: DevRequest) {
+    await this.#stdin.write(
+      new TextEncoder().encode(JSON.stringify(request) + "\n"),
+    );
+  }
+
+  /** Sends one op and resolves with its result */
+  request(op: string, ...args: unknown[]): Promise<unknown> {
+    const run = this.#queue.then(async () => {
+      if (this.#ended !== null) throw new Error(this.#ended);
+
+      const id = this.#next_id++;
+      const reply = new Promise<unknown>((resolve, reject) => {
+        this.#waiting.set(id, { resolve, reject });
+      });
+      reply.catch(() => {}); // awaited below, after the write
+      const timer = setTimeout(() => {
+        this.#end(op + ": no reply after " + this.#timeout + " ms");
+        this.#kill();
+      }, this.#timeout);
+      try {
+        // a write to a child that died fails; reply then says why it died
+        await this.#send({ id, op, args }).catch(() => {});
+        return await reply;
+      } finally {
+        clearTimeout(timer);
+      }
+    });
+    this.#queue = run.catch(() => {});
+    return run;
+  }
+
+  /** Starts a new game on a map and resolves once the client has signed on */
+  async map(name: string): Promise<void> {
+    await this.request("map", name);
+  }
+
+  /** Runs console text and resolves with the console lines it printed */
+  cmd(text: string): Promise<string> {
+    return this.request("cmd", text) as Promise<string>;
+  }
+
+  /**
+   * Runs lockstep tics (1/72 s each) with Agent_Step's action held, and
+   * resolves with the observation text
+   */
+  step(tics = 1, action: Record<string, unknown> = {}): Promise<string> {
+    return this.request("step", tics, action) as Promise<string>;
+  }
+
+  /** Calls an export of src/app/dev/<module>.ts in the engine */
+  // deno-lint-ignore no-explicit-any -- each dev function's own JSON result
+  dev(module: string, fn: string, ...args: unknown[]): Promise<any> {
+    return this.request("dev", module, fn, ...args);
+  }
+
+  /**
+   * Runs fn(load, arg) in the engine. fn is sent as its source, so it can't
+   * close over the script's variables; arg and the result are JSON.
+   * load(path) imports an engine module by its path from the repository root.
+   * A write by the guard's rule, whatever fn does (src/app/dev/guard.ts).
+   */
+  eval(
+    // deno-lint-ignore no-explicit-any -- the engine's own modules and values
+    fn: (load: (path: string) => Promise<any>, arg: any) => unknown,
+    arg?: unknown,
+    // deno-lint-ignore no-explicit-any
+  ): Promise<any> {
+    // left out, not null, so that a default parameter of fn's applies
+    const rest = arg === undefined ? [] : [arg];
+    return this.request("eval", String(fn), ...rest);
+  }
+
+  /**
+   * Browser only: writes a PNG of the view and overlay and resolves with its
+   * path. A relative name goes under tools/dev/out/.
+   */
+  shot(file: string): Promise<string> {
+    return this.request("shot", file) as Promise<string>;
+  }
+
+  /** Browser only: the size and mean luminance (0 to 255) of a shot */
+  stats(
+    file: string,
+  ): Promise<{ width: number; height: number; luminance: number }> {
+    return this.request("stats", file) as Promise<
+      { width: number; height: number; luminance: number }
+    >;
+  }
+
+  /** The log's position now, for log(since) */
+  mark(): Promise<number> {
+    return this.request("mark") as Promise<number>;
+  }
+
+  /** The log from a mark on (all of it by default) */
+  log(since = 0): Promise<DevLogEntry[]> {
+    return this.request("log", since) as Promise<DevLogEntry[]>;
+  }
+
+  /** Ends the child and removes its folder. Safe to call twice. */
+  close(): Promise<void> {
+    this.#closing ??= (async () => {
+      // not queued: a request that hangs must not keep the child alive
+      if (this.#ended === null) {
+        await this.#send({ id: this.#next_id++, op: "close", args: [] })
+          .catch(() => {});
+      }
+      await this.#stdin.close().catch(() => {});
+      const timer = setTimeout(() => this.#kill(), CLOSE_TIMEOUT);
+      try {
+        await this.#done;
+      } finally {
+        clearTimeout(timer);
+        await Deno.remove(this.#dir, { recursive: true });
+      }
+    })();
+    return this.#closing;
+  }
+}
+
+/** Starts a session: its process, then the engine on the chosen content */
+export async function dev_open(
+  options: DevOpenOptions = {},
+): Promise<DevSession> {
+  const { timeout = DEFAULT_TIMEOUT, ...sent } = options;
+  const name = sent.backend ?? "headless";
+  if (Object.hasOwn(DEV_BACKENDS, name) === false) {
+    throw new Error(
+      "open: no backend " + JSON.stringify(name) + " (there is " +
+        Object.keys(DEV_BACKENDS).join(", ") + ")",
+    );
+  }
+
+  const dir = await Deno.makeTempDir({ prefix: "icaro-dev-" });
+  let session: DevSession;
+  try {
+    const { command, args } = DEV_BACKENDS[name](dir);
+    const child = new Deno.Command(command, {
+      args,
+      cwd: fileURLToPath(ROOT),
+      stdin: "piped",
+      stdout: "piped",
+      stderr: "piped",
+    }).spawn();
+    session = new DevSession(child, dir, timeout);
+  } catch (err) {
+    await Deno.remove(dir, { recursive: true });
+    throw err;
+  }
+
+  try {
+    await session.request("open", sent);
+  } catch (err) {
+    await session.close();
+    throw err;
+  }
+  return session;
+}

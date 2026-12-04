@@ -1,22 +1,13 @@
 // The client Worker's per-request CSP nonce (cloudflare/client/src/nonce.js):
 // where the nonce goes in the policy, and which responses get one.
 
+import { assertEqual } from "./assert.js";
 import {
   Client_AddScriptNonce,
   Client_NewNonce,
   Client_WithNonce,
 } from "../cloudflare/client/src/nonce.js";
 import { Client_Headers } from "../cloudflare/client/build.js";
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(
-      `${message}: expected ${JSON.stringify(expected)}, got ${
-        JSON.stringify(actual)
-      }`,
-    );
-  }
-}
 
 const CSP = "default-src 'self'; script-src 'self' 'sha256-abc='; " +
   "object-src 'none'";

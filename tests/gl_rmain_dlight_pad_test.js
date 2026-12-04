@@ -2,6 +2,7 @@
 // corona Sprites capped by gl_dlightcap, with zero PointLights and zero
 // shader-bucket padding.
 
+import { assertEqual } from "./assert.js";
 await import("../src/render/gl_rsurf.ts");
 
 const glquake = await import("../src/render/glquake.ts");
@@ -11,12 +12,6 @@ const THREE = await import("three");
 const { cl, cl_dlights } = await import("../src/core/client/client.ts");
 const { TR_BindClient, cl_frame } = await import("./render_bind.js");
 TR_BindClient();
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 Deno.test("R_DlightCap clamps gl_dlightcap between 1 and MAX_DLIGHTS", () => {
   const oldCap = gl_rmain.gl_dlightcap.value;

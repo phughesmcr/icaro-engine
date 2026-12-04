@@ -4,6 +4,7 @@
 // settles when the test says.
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
+import { assertEqual } from "./assert.js";
 await import("../src/render/gl_rsurf.ts");
 
 const common = await import("../src/core/common.ts");
@@ -51,12 +52,6 @@ common.SZ_Alloc(cls.message, 1024); // CL_Init
 
 const HOST = "ws://game.test/";
 const level = net.net_drivers.findIndex((d) => d.Connect === WS_Connect);
-
-function assertEqual(actual, expected, label) {
-  if (actual !== expected) {
-    throw new Error(`${label}: expected ${expected}, got ${actual}`);
-  }
-}
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 

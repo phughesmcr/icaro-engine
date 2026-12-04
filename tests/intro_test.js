@@ -3,7 +3,9 @@
 // test fails if anything is fetched before the click, and the page runs
 // against a minimal stand-in for the DOM.
 
+import { assert } from "./assert.js";
 import {
+  Intro_AfterPaint,
   Intro_Decide,
   Intro_Describe,
   Intro_Gate,
@@ -11,6 +13,7 @@ import {
   Intro_LocalLibreQuake,
   Intro_LocalPaks,
   INTRO_PLAYED_KEY,
+  Intro_SaveData,
   Intro_Want,
 } from "../src/platform/browser/intro.ts";
 import { LQ_Error, LQ_RELEASES } from "../src/platform/browser/librequake.ts";
@@ -18,10 +21,10 @@ import {
   UD_CHOICE_KEY,
   UD_LQ_MANIFEST,
 } from "../src/platform/browser/userdata.ts";
-
-function assert(cond, message) {
-  if (!cond) throw new Error(message);
-}
+import {
+  Pak_ForgetPrefetched,
+  Pak_Prefetch,
+} from "../src/platform/pak_prefetch.ts";
 
 const GAME_VIEWPORT = "width=device-width, user-scalable=no";
 
@@ -55,6 +58,9 @@ class FakeElement {
   }
   getAttribute(name) {
     return this.attributes.get(name) ?? null;
+  }
+  replaceChildren() {
+    for (const c of [...this.children]) c.remove();
   }
   addEventListener(type, fn) {
     this.listeners.set(type, fn);
@@ -131,7 +137,9 @@ const INSTALLED = {
   ]),
 };
 
-function fakeEnv({ storage = {}, store = fakeStore(), install } = {}) {
+function fakeEnv(
+  { storage = {}, store = fakeStore(), install, saveData = false } = {},
+) {
   const local = new Map(Object.entries(storage));
   const env = {
     document: fakeDocument(),
@@ -156,6 +164,15 @@ function fakeEnv({ storage = {}, store = fakeStore(), install } = {}) {
       return { lines: files.map((f) => f.name + ": added"), paks: 1 };
     },
     persist: () => {},
+    navigated: [],
+    navigate: (query) => env.navigated.push(query),
+    canDrop: () => true,
+    // nothing is painted until a test calls paint()
+    painted: [],
+    afterPaint: (fn) => env.painted.push(fn),
+    paint: () => env.painted.splice(0).forEach((fn) => fn()),
+    saveData: () => saveData,
+    prefetch: Pak_Prefetch,
   };
   return env;
 }
@@ -488,7 +505,7 @@ Deno.test("Intro_Gate: a link without its data takes the player's paks", async (
     headings(env).join("|"),
   );
   const input = [...env.document.body.walk()].find((el) => el.type === "file");
-  assert(input !== undefined && input.accept === ".pak", "a pak input");
+  assert(input !== undefined && input.accept === undefined, "a pak input");
 
   input.files = [{ name: "autoexec.cfg" }];
   await input.listeners.get("change")();
@@ -602,7 +619,93 @@ Deno.test("Intro_Describe names what a link starts", () => {
   );
 });
 
-Deno.test("Intro_Gate fetches nothing until a button is pressed", async () => {
+const ENGINE = "static/icaro/engine.pak";
+const BASE = "static/icaro/id1/pak0.pak";
+
+// What a launch of query fetches once the launcher is painted
+async function fetchedAfterPaint(query, options) {
+  const env = fakeEnv(options);
+  Pak_ForgetPrefetched();
+  const calls = await withFetchRecorder(async (calls) => {
+    Intro_Gate(params(query), env); // left waiting for a person
+    await settle();
+    await settle();
+    assert(calls.length === 0, "fetched before the paint: " + calls);
+    env.paint();
+    await settle();
+  });
+  Pak_ForgetPrefetched();
+  return calls.join(" ");
+}
+
+Deno.test("Intro_Gate fetches Icaro's two paks after the paint, and nothing else", async () => {
+  const both = ENGINE + " " + BASE;
+  assert(await fetchedAfterPaint("") === both, "first visit");
+  // LibreQuake's card focused (evicted): still only Icaro's
+  const evicted = {
+    storage: { [INTRO_PLAYED_KEY]: "1", [UD_CHOICE_KEY]: "librequake" },
+  };
+  assert(await fetchedAfterPaint("", evicted) === both, "LibreQuake evicted");
+  assert(await fetchedAfterPaint("?launcher=1") === both, "?launcher=1");
+  assert(await fetchedAfterPaint("?base=icaro") === both, "base link");
+  // no Play for the base on the page: only the pak every game mounts
+  for (const query of ["?room=a", "?map=lq_e1m1", "?base=librequake"]) {
+    assert(await fetchedAfterPaint(query) === ENGINE, query);
+  }
+});
+
+Deno.test("Intro_Gate fetches no pak under Save-Data", async () => {
+  for (const query of ["", "?base=icaro", "?room=a"]) {
+    const calls = await fetchedAfterPaint(query, { saveData: true });
+    assert(calls === "", query + ": " + calls);
+  }
+});
+
+Deno.test("Intro_Gate: a press before the paint leaves the fetch to the engine", async () => {
+  const env = fakeEnv();
+  Pak_ForgetPrefetched();
+  const calls = await withFetchRecorder(async () => {
+    const gate = Intro_Gate(params(""), env);
+    await settle();
+    env.document.buttons()[0].click();
+    await gate;
+    env.paint();
+  });
+  assert(calls.length === 0, "fetched after the launch: " + calls);
+});
+
+Deno.test("Intro_AfterPaint waits for a frame, then a task; Intro_SaveData reads the browser", async () => {
+  const frames = [];
+  const savedFrame = globalThis.requestAnimationFrame;
+  globalThis.requestAnimationFrame = (fn) => frames.push(fn);
+  try {
+    let ran = false;
+    Intro_AfterPaint(() => ran = true);
+    await settle();
+    assert(ran === false, "no frame, no call");
+    frames[0](0);
+    assert(ran === false, "not before the frame's paint");
+    await settle();
+    assert(ran, "after it");
+  } finally {
+    globalThis.requestAnimationFrame = savedFrame;
+  }
+
+  assert(Intro_SaveData() === false, "no Network Information API");
+  try {
+    for (const saveData of [true, false]) {
+      Object.defineProperty(globalThis.navigator, "connection", {
+        value: { saveData },
+        configurable: true,
+      });
+      assert(Intro_SaveData() === saveData, "saveData " + saveData);
+    }
+  } finally {
+    delete globalThis.navigator.connection;
+  }
+});
+
+Deno.test("Intro_Gate fetches nothing else until a button is pressed", async () => {
   const env = fakeEnv();
   const calls = await withFetchRecorder(async (calls) => {
     let base;
@@ -761,7 +864,7 @@ Deno.test("Intro_Gate offers Quake by name when id1's pak0 is stored", async () 
   const gate = Intro_Gate(params(""), env);
   await settle();
   await settle();
-  env.document.button(/^Play Quake$/).click();
+  env.document.button(/^Play Quake \(shareware\)$/).click();
   assert(await gate === null, "id's data");
   assert(env.local.get(UD_CHOICE_KEY) === "id1", "choice remembered");
 });
@@ -778,6 +881,161 @@ Deno.test("Intro_Gate offers registered Quake by name when pak1 is stored too", 
   await settle();
   env.document.button(/^Play Quake \(registered\)$/).click();
   assert(await gate === null, "id's data");
+});
+
+const stored = (...keys) =>
+  fakeStore(Object.fromEntries(keys.map((k) => [k, new Blob(["PACK"])])));
+
+const library = (env) =>
+  labels(env).filter((l) => /^Play (?!LibreQuake)./.test(l));
+
+const fields = (env) => {
+  const all = [...env.document.body.walk()];
+  return {
+    file: all.find((el) => el.type === "file"),
+    mod: all.find((el) => el.type === "text"),
+  };
+};
+
+Deno.test("Intro_Gate: the library lists what the stored paks can start", async () => {
+  const env = fakeEnv({
+    store: fakeStore({
+      ...INSTALLED,
+      "static/pak0.pak": new Blob(["PACK"]),
+      "static/pak1.pak": new Blob(["PACK"]),
+      "static/mymod/pak0.pak": new Blob(["PACK"]),
+      "static/rerelease/id1/pak0.pak": new Blob(["PACK"]),
+    }),
+  });
+  await open("", env);
+  assert(
+    library(env).join("|") ===
+      "Play Quake (registered)|Play Mod: mymod|Play Quake (2021 rerelease)",
+    library(env).join("|"),
+  );
+  // LibreQuake has its own card, once
+  assert(
+    labels(env).filter((l) => l === "Play LibreQuake").length === 1,
+    labels(env).join("|"),
+  );
+});
+
+Deno.test("Intro_Gate: an empty library says so", async () => {
+  const env = fakeEnv();
+  await open("", env);
+  assert(library(env).length === 0, library(env).join("|"));
+  assert(/Nothing of yours to play/.test(env.document.text()), "says so");
+});
+
+Deno.test("Intro_Gate: a mod or the rerelease loads the page again", async () => {
+  for (
+    const [label, query] of [
+      [/^Play Mod: mymod$/, "?game=mymod"],
+      [/^Play Quake \(2021 rerelease\)$/, "?base=rerelease"],
+    ]
+  ) {
+    const env = fakeEnv({
+      store: stored(
+        "static/pak0.pak",
+        "static/pak1.pak",
+        "static/mymod/pak0.pak",
+        "static/rerelease/id1/pak0.pak",
+      ),
+    });
+    await open("?launcher=1", env);
+    env.document.button(label).click();
+    assert(env.navigated.join() === query, env.navigated.join());
+    assert(env.local.get(INTRO_PLAYED_KEY) === "1", "played");
+    assert(!env.local.has(UD_CHOICE_KEY), "no new kind of pick");
+    env.paint();
+  }
+});
+
+Deno.test("Intro_Gate: an added mod appears in the list, with the focus", async () => {
+  const store = stored("static/pak0.pak", "static/pak1.pak");
+  const env = fakeEnv({ store });
+  const mods = [];
+  env.importPaks = async (files, mod) => {
+    mods.push(mod);
+    await store.put(
+      "static/" + mod.toLowerCase() + "/pak0.pak",
+      new Blob(["PACK"]),
+    );
+    return { lines: [files[0].name + ": added"], paks: 1 };
+  };
+  await open("", env);
+  const { file, mod } = fields(env);
+  mod.value = " MyMod ";
+  file.files = [{ name: "stuff.pak" }];
+  await file.listeners.get("change")();
+  assert(mods.join() === "MyMod", mods.join());
+  assert(
+    env.document.focused.textContent === "Play Mod: mymod",
+    env.document.focused.textContent,
+  );
+  env.document.focused.click();
+  assert(env.navigated.join() === "?game=mymod", env.navigated.join());
+});
+
+Deno.test("Intro_Gate: a folder name Icaro uses imports nothing", async () => {
+  const env = fakeEnv();
+  await open("", env);
+  const { file, mod } = fields(env);
+  for (const name of ["id1", "../x", "a/b", "icaro", "-x"]) {
+    mod.value = name;
+    file.files = [{ name: "pak0.pak" }];
+    await file.listeners.get("change")();
+    assert(env.imports.length === 0, name);
+    assert(env.document.focused === mod, "back to the name: " + name);
+  }
+});
+
+Deno.test("Intro_Gate: paks dropped on the page are imported", async () => {
+  const env = fakeEnv();
+  await open("", env);
+  const page = env.document.body.children[0];
+  let prevented = 0;
+  const event = {
+    preventDefault: () => prevented++,
+    dataTransfer: { files: [{ name: "pak0.pak" }, { name: "notes.txt" }] },
+  };
+  page.listeners.get("dragover")(event);
+  await page.listeners.get("drop")(event);
+  assert(prevented === 2, "the browser never opens a dropped file");
+  assert(env.imports.join() === "pak0.pak", env.imports.join());
+  assert(
+    env.document.focused.textContent === "Play Quake (shareware)",
+    env.document.focused.textContent,
+  );
+});
+
+Deno.test("Intro_Gate: a mod link takes the mod's pak, and needs pak1", async () => {
+  const store = stored("static/pak0.pak");
+  const env = fakeEnv({ store });
+  env.importPaks = async (_files, mod) => {
+    const key = mod === null ?
+      "static/pak1.pak" :
+      "static/" + mod + "/pak0.pak";
+    await store.put(key.toLowerCase(), new Blob(["PACK"]));
+    return { lines: [], paks: 1 };
+  };
+  // no id1 stored: the missing-data page
+  await store.remove("static/pak0.pak");
+  await open("?game=MyMod", env);
+  assert(/folder name is MyMod/.test(env.document.text()), "says the name");
+  const { file, mod } = fields(env);
+  const add = async (name) => {
+    mod.value = name;
+    file.files = [{ name: "x.pak" }];
+    await file.listeners.get("change")();
+  };
+  await store.put("static/pak0.pak", new Blob(["PACK"]));
+  await add("mymod");
+  assert(/Still needed: id1's pak1/.test(env.document.text()), "pak1");
+  assert(!labels(env).some((l) => /^Play Quake/.test(l)), "not yet");
+  await add("");
+  assert(env.document.focused.textContent === "Play Quake (registered)", "now");
+  assert(!/Still needed/.test(env.document.text()), "cleared");
 });
 
 // A fetch that answers HEAD with each path's { status, type }, recording calls

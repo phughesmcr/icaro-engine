@@ -2,6 +2,7 @@
 // registers the cvar, which can happen only once per module instance.
 
 // gl_rsurf.ts first, as in gl_rmain_dlight_pad_test.js
+import { assertEqual } from "./assert.js";
 await import("../src/render/gl_rsurf.ts");
 const { gl_flashblend } = await import("../src/render/glquake.ts");
 const { R_CountRenderedDlights } = await import("../src/render/gl_rmain.ts");
@@ -9,12 +10,6 @@ const { Cvar_RegisterVariable, Cvar_Reset, Cvar_WriteVariables } = await import(
   "../src/core/cvar.ts"
 );
 const { Cmd_ExecuteString, src_command } = await import("../src/core/cmd.ts");
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 Deno.test("gl_flashblend defaults to 0, is archived and keeps a saved 1", () => {
   assertEqual(gl_flashblend.string, "0", "default string");

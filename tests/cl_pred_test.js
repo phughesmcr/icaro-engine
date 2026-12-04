@@ -1,5 +1,6 @@
 // CL_PredictMove / CL_SetUpPlayerPrediction state handling (PRED-1, -4, -5)
 
+import { assertNear } from "./assert.js";
 import { CONTENTS_EMPTY, CONTENTS_SOLID } from "../src/core/bspfile.ts";
 import { cl } from "../src/core/client/client.ts";
 import { pmove } from "../src/core/client/pmove.ts";
@@ -24,14 +25,6 @@ import {
   cl_simorg,
   CL_StoreCommand,
 } from "../src/core/client/cl_pred.ts";
-
-function assertNear(actual, expected, epsilon, message) {
-  if (
-    Number.isFinite(actual) !== true || Math.abs(actual - expected) > epsilon
-  ) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 // Floor with its top at z = 0 (hull 1: origin z >= 24)
 function floorHull(z) {

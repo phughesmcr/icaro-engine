@@ -3,6 +3,7 @@
 // clamped, and never saved. The engine runs headless for the cvar checks
 // (server/headless_host.js), so the cvars are the real registered ones.
 
+import { assert, assertJson } from "./assert.js";
 import { headless_frame, headless_init } from "../server/headless_host.js";
 import { TD_WithBasePak } from "./test_data.js";
 import {
@@ -34,50 +35,40 @@ import {
 } from "../src/core/cmd.ts";
 import { Host_SetConfigDoneCallback } from "../src/core/host.ts";
 
-function assert(cond, message) {
-  if (cond !== true) throw new Error(message);
-}
-
-function assertEqual(actual, expected, message) {
-  const a = JSON.stringify(actual);
-  const e = JSON.stringify(expected);
-  if (a !== e) throw new Error(message + ": got " + a + ", expected " + e);
-}
-
 Deno.test("URLCfg_Parse: no parameters means nothing to pass", () => {
   const cfg = URLCfg_Parse("");
-  assertEqual(cfg.game, null, "game");
-  assertEqual(cfg.base, null, "base");
-  assertEqual(cfg.cvars, [], "cvars");
-  assertEqual(cfg.messages, [], "messages");
-  assertEqual(URLCfg_Argv(cfg), [], "argv");
+  assertJson(cfg.game, null, "game");
+  assertJson(cfg.base, null, "base");
+  assertJson(cfg.cvars, [], "cvars");
+  assertJson(cfg.messages, [], "messages");
+  assertJson(URLCfg_Argv(cfg), [], "argv");
 });
 
 Deno.test("URLCfg_Parse: ?game= mission packs and rerelease add-ons", () => {
-  assertEqual(URLCfg_Argv(URLCfg_Parse("?game=rogue")), [
+  assertJson(URLCfg_Argv(URLCfg_Parse("?game=rogue")), [
     "quake",
     "-rogue",
   ], "rogue");
-  assertEqual(URLCfg_Argv(URLCfg_Parse("?game=hipnotic")), [
+  assertJson(URLCfg_Argv(URLCfg_Parse("?game=hipnotic")), [
     "quake",
     "-hipnotic",
   ], "hipnotic");
-  assertEqual(URLCfg_Argv(URLCfg_Parse("?game=quoth")), [
+  assertJson(URLCfg_Argv(URLCfg_Parse("?game=quoth")), [
     "quake",
     "-quoth",
   ], "quoth");
-  assertEqual(
+  assertJson(
     URLCfg_Parse("?game=ROGUE").game,
     { dir: "rogue", mission: true },
     "mission packs in any case",
   );
   const mod = URLCfg_Parse("?game=My-Mod_2");
-  assertEqual(mod.game, { dir: "My-Mod_2", mission: false }, "any safe mod");
-  assertEqual(URLCfg_Argv(mod), ["quake", "-game", "My-Mod_2"], "mod argv");
+  assertJson(mod.game, { dir: "My-Mod_2", mission: false }, "any safe mod");
+  assertJson(URLCfg_Argv(mod), ["quake", "-game", "My-Mod_2"], "mod argv");
   const mg1 = URLCfg_Parse("?game=mg1");
-  assertEqual(mg1.game, { dir: "mg1", mission: false }, "mg1");
-  assertEqual(URLCfg_Argv(mg1), ["quake", "-game", "mg1"], "mg1 argv");
-  assertEqual(URLCfg_Argv(mg1, false), [], "game left out");
+  assertJson(mg1.game, { dir: "mg1", mission: false }, "mg1");
+  assertJson(URLCfg_Argv(mg1), ["quake", "-game", "mg1"], "mg1 argv");
+  assertJson(URLCfg_Argv(mg1, false), [], "game left out");
 });
 
 Deno.test("URLCfg_Parse: an unknown or unsafe ?game= is ignored", () => {
@@ -100,81 +91,81 @@ Deno.test("URLCfg_Parse: an unknown or unsafe ?game= is ignored", () => {
     ]
   ) {
     const cfg = URLCfg_Parse(new URLSearchParams({ game: bad }));
-    assertEqual(cfg.game, null, bad);
+    assertJson(cfg.game, null, bad);
     assert(cfg.messages.length === 1, bad + ": one message");
-    assertEqual(URLCfg_Argv(cfg), [], bad + ": argv");
+    assertJson(URLCfg_Argv(cfg), [], bad + ": argv");
   }
 });
 
 Deno.test("URLCfg_Parse: ?particles= and ?listen=", () => {
-  assertEqual(
+  assertJson(
     URLCfg_Argv(URLCfg_Parse("?game=rogue&particles=4096&listen=4")),
     ["quake", "-rogue", "-particles", "4096", "-listen", "4"],
     "all three",
   );
-  assertEqual(URLCfg_Argv(URLCfg_Parse("?listen")), [
+  assertJson(URLCfg_Argv(URLCfg_Parse("?listen")), [
     "quake",
     "-listen",
   ], "bare listen");
-  assertEqual(URLCfg_Argv(URLCfg_Parse("?listen=")), [
+  assertJson(URLCfg_Argv(URLCfg_Parse("?listen=")), [
     "quake",
     "-listen",
   ], "empty listen");
   for (const bad of ["?particles=262145", "?particles=-1", "?particles=1e3"]) {
     const cfg = URLCfg_Parse(bad);
-    assertEqual(cfg.particles, null, bad);
+    assertJson(cfg.particles, null, bad);
     assert(cfg.messages.length === 1, bad + ": message");
   }
   for (const bad of ["?listen=1000", "?listen=4;quit", "?listen=x"]) {
     const cfg = URLCfg_Parse(bad);
-    assertEqual(cfg.listen, null, bad);
+    assertJson(cfg.listen, null, bad);
     assert(cfg.messages.length === 1, bad + ": message");
   }
 });
 
 Deno.test("URLCfg_Parse: ?agent=, ?map= and ?skill=", () => {
   const cfg = URLCfg_Parse("?agent=lockstep&map=lq_e1m1&skill=3");
-  assertEqual(
+  assertJson(
     [cfg.agent, cfg.map, cfg.skill],
     ["lockstep", "lq_e1m1", 3],
     "ok",
   );
   const bad = URLCfg_Parse("?agent=evil&map=e1m1;quit&skill=9");
-  assertEqual([bad.agent, bad.map, bad.skill], [null, null, 1], "bad");
-  assertEqual(bad.messages.length, 2, "agent and map messages");
+  assertJson([bad.agent, bad.map, bad.skill], [null, null, 1], "bad");
+  assertJson(bad.messages.length, 2, "agent and map messages");
 });
 
 Deno.test("URLCfg_PixelRatio and URLCfg_RenderScale", () => {
   const p = (s) => URLCfg_PixelRatio(new URLSearchParams(s));
   const r = (s) => URLCfg_RenderScale(new URLSearchParams(s));
-  assertEqual([p(""), p("?dpr=2"), p("?dpr=native"), p("?dpr=9")], [
+  assertJson([p(""), p("?dpr=2"), p("?dpr=native"), p("?dpr=9")], [
     null,
     2,
     "native",
     4,
   ], "dpr");
-  assertEqual([r(""), r("?scale=0.5"), r("?scale=0.1"), r("?scale=x")], [
+  assertJson([r(""), r("?scale=0.5"), r("?scale=0.1"), r("?scale=x")], [
     1,
     0.5,
     0.25,
     1,
   ], "scale");
-  assertEqual(URLCfg_Parse("?dpr=x&scale=y").messages.length, 2, "messages");
+  assertJson(URLCfg_Parse("?dpr=x&scale=y").messages.length, 2, "messages");
 });
 
 Deno.test("URLCfg_BaseDirs", () => {
-  assertEqual(URLCfg_BaseDirs(null), {
+  assertJson(URLCfg_BaseDirs(null), {
     basedir: "static",
     id1dir: "static",
     message: null,
   }, "id's data");
-  assertEqual(
+  assertJson(
     URLCfg_BaseDirs("librequake").id1dir,
     "static/librequake/id1",
     "lq",
   );
-  assertEqual(URLCfg_BaseDirs("rerelease").basedir, "static/rerelease", "rr");
-  assertEqual(
+  assertJson(URLCfg_BaseDirs("rerelease").basedir, "static/rerelease", "rr");
+  assertJson(
     URLCfg_BaseDirs("icaro"),
     { basedir: "static/icaro", id1dir: "static/icaro/id1", message: null },
     "Icaro's base",
@@ -189,7 +180,7 @@ Deno.test("URLCfg ?cfg.: allowed values are parsed, rebuilt and clamped", () => 
     "?cfg.fov=100&cfg.sensitivity=4.5&cfg.r_lerpmove=1&cfg.viewsize=200" +
       "&cfg.m_pitch=-0.022&cfg.volume=.5",
   );
-  assertEqual(cfg.cvars, [
+  assertJson(cfg.cvars, [
     ["fov", "100"],
     ["sensitivity", "4.5"],
     ["r_lerpmove", "1"],
@@ -197,16 +188,16 @@ Deno.test("URLCfg ?cfg.: allowed values are parsed, rebuilt and clamped", () => 
     ["m_pitch", "-0.022"],
     ["volume", "0.5"],
   ], "cvars");
-  assertEqual(cfg.messages.length, 1, "the clamp is reported");
+  assertJson(cfg.messages.length, 1, "the clamp is reported");
   // ranges come from the Options menu's rows
-  assertEqual(URLCfg_ParseCvarValue("fov", "200").value, "130", "menu max");
-  assertEqual(URLCfg_ParseCvarValue("host_maxfps", "500").value, "250", "max");
-  assertEqual(URLCfg_ParseCvarValue("gl_picmip", "1").value, "1", "choice");
+  assertJson(URLCfg_ParseCvarValue("fov", "200").value, "130", "menu max");
+  assertJson(URLCfg_ParseCvarValue("host_maxfps", "500").value, "250", "max");
+  assertJson(URLCfg_ParseCvarValue("gl_picmip", "1").value, "1", "choice");
 });
 
 Deno.test("URLCfg ?cfg.: a repeated name keeps its last value", () => {
   const cfg = URLCfg_Parse("?cfg.fov=90&cfg.volume=1&cfg.fov=110");
-  assertEqual(cfg.cvars, [["volume", "1"], ["fov", "110"]], "last wins");
+  assertJson(cfg.cvars, [["volume", "1"], ["fov", "110"]], "last wins");
 });
 
 Deno.test("URLCfg ?cfg.: unsafe and unknown names are refused", () => {
@@ -244,8 +235,8 @@ Deno.test("URLCfg ?cfg.: unsafe and unknown names are refused", () => {
   ];
   for (const name of names) {
     const cfg = URLCfg_Parse(new URLSearchParams([["cfg." + name, "1"]]));
-    assertEqual(cfg.cvars, [], name);
-    assertEqual(cfg.messages.length, 1, name + ": message");
+    assertJson(cfg.cvars, [], name);
+    assertJson(cfg.messages.length, 1, name + ": message");
   }
 });
 
@@ -270,8 +261,8 @@ Deno.test("URLCfg ?cfg.: values that aren't plain numbers are refused", () => {
   ];
   for (const value of values) {
     const cfg = URLCfg_Parse(new URLSearchParams([["cfg.fov", value]]));
-    assertEqual(cfg.cvars, [], JSON.stringify(value));
-    assertEqual(cfg.messages.length, 1, JSON.stringify(value) + ": message");
+    assertJson(cfg.cvars, [], JSON.stringify(value));
+    assertJson(cfg.messages.length, 1, JSON.stringify(value) + ": message");
   }
   assert(URLCfg_ParseCvarValue("viewsize", "100.5").error !== undefined, "int");
   assert(URLCfg_ParseCvarValue("r_lerpmove", "2").error !== undefined, "bool");
@@ -285,13 +276,13 @@ Deno.test("URLCfg ?cfg.: at most URLCFG_MAX_CVARS are read", () => {
   }
   params.append("cfg.volume", "1");
   const cfg = URLCfg_Parse(params);
-  assertEqual(cfg.cvars, [["fov", "90"]], "the rest are ignored");
-  assertEqual(cfg.messages.length, 1, "one message for the rest");
+  assertJson(cfg.cvars, [["fov", "90"]], "the rest are ignored");
+  assertJson(cfg.messages.length, 1, "one message for the rest");
 });
 
 Deno.test("URLCfg ?cfg.: other parameters are not cvars", () => {
   const cfg = URLCfg_Parse("?fov=100&cfgfov=100&cfg=fov:100&bind.q=%2Bjump");
-  assertEqual(cfg.cvars, [], "only cfg.<name>");
+  assertJson(cfg.cvars, [], "only cfg.<name>");
 });
 
 Deno.test("URLCFG_CVARS entries are well formed", () => {
@@ -330,7 +321,7 @@ Deno.test("every URLCFG_CVARS name is a registered client cvar", () => {
     }
     assert(v.server !== true, name + " is a server cvar");
   }
-  assertEqual(missing, [], "unregistered cvars");
+  assertJson(missing, [], "unregistered cvars");
 });
 
 Deno.test("Cvar_SetTransient: the URL's value is used but never saved", () => {
@@ -342,8 +333,8 @@ Deno.test("Cvar_SetTransient: the URL's value is used but never saved", () => {
   try {
     Cvar_Set("viewsize", "95");
     Cvar_SetTransient("viewsize", "120");
-    assertEqual([viewsize.string, viewsize.value], ["120", 120], "live value");
-    assertEqual(localStorage.getItem(key), "95", "per-cvar storage untouched");
+    assertJson([viewsize.string, viewsize.value], ["120", 120], "live value");
+    assertJson(localStorage.getItem(key), "95", "per-cvar storage untouched");
     assert(Cvar_WriteVariables().includes('viewsize "95"'), "config keeps 95");
 
     // a second URL value still saves the player's
@@ -355,15 +346,15 @@ Deno.test("Cvar_SetTransient: the URL's value is used but never saved", () => {
     // (progs_dump's cutscenes stuff sizedown: viewsize 110 to 100)
     Cbuf_AddServerText("sizedown\n");
     Cbuf_Execute();
-    assertEqual(viewsize.value, 100, "server value");
+    assertJson(viewsize.value, 100, "server value");
     assert(Cvar_WriteVariables().includes('viewsize "95"'), "95 under server");
     Cvar_RestoreServerChanges();
-    assertEqual(viewsize.string, "110", "URL value after disconnect");
+    assertJson(viewsize.string, "110", "URL value after disconnect");
     assert(Cvar_WriteVariables().includes('viewsize "95"'), "95 after it");
 
     // the player's own change is saved as usual
     Cvar_Set("viewsize", "100");
-    assertEqual(localStorage.getItem(key), "100", "player's change stored");
+    assertJson(localStorage.getItem(key), "100", "player's change stored");
     assert(Cvar_WriteVariables().includes('viewsize "100"'), "config has 100");
   } finally {
     Cvar_Set("viewsize", before);
@@ -378,11 +369,11 @@ Deno.test("Host_SetConfigDoneCallback runs once the command buffer drains", () =
   Cbuf_AddText("wait\necho url_config_test\n");
   Host_SetConfigDoneCallback(() => calls++);
   headless_frame(); // stops at the wait
-  assertEqual(calls, 0, "not while text waits");
+  assertJson(calls, 0, "not while text waits");
   headless_frame();
-  assertEqual(calls, 1, "once drained");
+  assertJson(calls, 1, "once drained");
   headless_frame();
-  assertEqual(calls, 1, "only once");
+  assertJson(calls, 1, "only once");
 });
 
 Deno.test("URLCfg_LobbyServer: public lobbies need a DNS name and TLS", () => {
@@ -477,14 +468,14 @@ Deno.test("URLCfg_MapPathIsSafe: only plain maps/*.bsp paths", () => {
 });
 
 Deno.test("?launcher=1 is the only launcher value", () => {
-  assertEqual(URLCfg_Launcher(new URLSearchParams("launcher=1")), true, "1");
-  assertEqual(URLCfg_Parse("launcher=1").messages.length, 0, "no message");
+  assertJson(URLCfg_Launcher(new URLSearchParams("launcher=1")), true, "1");
+  assertJson(URLCfg_Parse("launcher=1").messages.length, 0, "no message");
   for (const value of ["", "0", "true", "11", "https://example.com"]) {
     const params = new URLSearchParams({ launcher: value });
-    assertEqual(URLCfg_Launcher(params), false, value);
-    assertEqual(URLCfg_Parse(params).messages.length, 1, "says " + value);
+    assertJson(URLCfg_Launcher(params), false, value);
+    assertJson(URLCfg_Parse(params).messages.length, 1, "says " + value);
   }
-  assertEqual(
+  assertJson(
     URLCfg_GameSwitchSearch("?launcher=1", "icaro", null),
     "?base=icaro",
     "`game` drops it",
@@ -492,17 +483,17 @@ Deno.test("?launcher=1 is the only launcher value", () => {
 });
 
 Deno.test("URLCfg_GameSwitchSearch: `game` keeps the base and the safe parameters", () => {
-  assertEqual(
+  assertJson(
     URLCfg_GameSwitchSearch("", null, "hipnotic"),
     "?base=id1&game=hipnotic",
     "id's data is pinned, so the intro page doesn't pick LibreQuake",
   );
-  assertEqual(
+  assertJson(
     URLCfg_GameSwitchSearch("?game=hipnotic", null, null),
     "?base=id1",
     "game id1 drops ?game=",
   );
-  assertEqual(
+  assertJson(
     URLCfg_GameSwitchSearch(
       "?base=rerelease&game=mg1&map=start&skill=2&room=abc&server=x.example" +
         "&transport=ws&evil=1&particles=100&listen&agent=lockstep&dpr=native" +
@@ -514,7 +505,7 @@ Deno.test("URLCfg_GameSwitchSearch: `game` keeps the base and the safe parameter
       "&dpr=native&scale=0.5&renderer=webgl&sw=off&cfg.fov=100",
     "only what URLCfg_Parse accepts and still applies",
   );
-  assertEqual(
+  assertJson(
     URLCfg_GameSwitchSearch("?dpr=x&scale=y&renderer=z", "nosuch", "../x"),
     "?base=id1",
     "bad values, an unknown base and a bad directory are left out",
@@ -523,7 +514,7 @@ Deno.test("URLCfg_GameSwitchSearch: `game` keeps the base and the safe parameter
 
 Deno.test("URLCfg_Parse: a link can't run the game command", () => {
   const cfg = URLCfg_Parse("?%2Bgame=hipnotic&cfg.game=x&game=a%3Bquit");
-  assertEqual(cfg.game, null, "game");
-  assertEqual(cfg.cvars, [], "cvars");
-  assertEqual(URLCfg_Argv(cfg), [], "argv");
+  assertJson(cfg.game, null, "game");
+  assertJson(cfg.cvars, [], "cvars");
+  assertJson(URLCfg_Argv(cfg), [], "argv");
 });

@@ -1,4 +1,5 @@
 // Bootstrap the renderer's existing circular module graph in its safe order.
+import { assertEqual } from "./assert.js";
 await import("../src/render/gl_rsurf.ts");
 
 const THREE = await import("three");
@@ -19,12 +20,6 @@ const {
 } = await import("../src/render/r_part.ts");
 const { TR_BindClient } = await import("./render_bind.js");
 TR_BindClient();
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 function assertNear(actual, expected, message, epsilon = 1e-6) {
   if (

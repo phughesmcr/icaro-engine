@@ -19,6 +19,7 @@ import {
 } from "./src/platform/browser/url_config.ts";
 import { Intro_Gate } from "./src/platform/browser/intro.ts";
 import { PWA_InitLaunchQueue } from "./src/platform/browser/pwa_launch.ts";
+import { Pak_OnPrefetched } from "./src/platform/pak_prefetch.ts";
 
 // The engine starts downloading now, in parallel with the intro page. A
 // failure is reported where main() awaits it, not as an unhandled rejection
@@ -39,7 +40,9 @@ PWA_InitLaunchQueue(
 
 // Web-only: sw.js caches the game for offline play and instant repeat
 // launches. Once the page has loaded, it is told which files the page
-// fetched before the worker was in control. ?sw=off unregisters it.
+// fetched before the worker was in control, and which of Icaro's paks the
+// launcher has fetched: those may arrive before the worker is in control, and
+// the engine then doesn't ask for them again. ?sw=off unregisters it.
 // Not on desktop: the host serves the files from disk on a new loopback port
 // each launch, so a worker's cache would only fill the profile.
 function SW_Register() {
@@ -67,6 +70,12 @@ function SW_Register() {
         if (reg.active !== null) {
           reg.active.postMessage({ type: "cache-urls", urls });
         }
+        Pak_OnPrefetched((url) => {
+          reg.active?.postMessage({
+            type: "cache-urls",
+            urls: [new URL(url, location.href).href],
+          });
+        });
       })
       .catch((e) => console.warn("Service worker not registered:", e));
   };
@@ -100,7 +109,8 @@ async function main() {
       introParams.set("base", desktop.base);
     }
 
-    // No game data is fetched before a person presses Play on the intro page
+    // No game starts, and neither LibreQuake nor a player's data is fetched,
+    // before a person presses Play on the intro page
     const base = await Intro_Gate(introParams);
     let withGame = true;
     if (
@@ -113,9 +123,14 @@ async function main() {
     const { basedir, id1dir, message: baseMessage } = URLCfg_BaseDirs(base);
     if (baseMessage !== null) Sys_Printf("%s\n", baseMessage);
 
-    const argv = desktop !== null && desktop.argv.length > 0 ?
+    // The desktop's command line picks the game when it has flags (argv[0] is
+    // the program's name); without any, the page's ?game= does, as the
+    // launcher's and the Game data panel's Play buttons set it
+    const urlArgv = URLCfg_Argv(urlCfg, withGame);
+    const argv = desktop !== null && desktop.argv.length > 0 &&
+        (desktop.argv.length > 1 || urlArgv.length === 0) ?
       [...desktop.argv] :
-      URLCfg_Argv(urlCfg, withGame);
+      urlArgv;
 
     const { Engine_Start } = await enginePromise;
     await Engine_Start({

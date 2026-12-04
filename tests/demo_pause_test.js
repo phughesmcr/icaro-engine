@@ -1,3 +1,4 @@
+import { assertEqual } from "./assert.js";
 import { msg_state } from "../src/core/msg_state.ts";
 // Demo pause (QuakeSpasm Host_Pause_f / CL_GetDemoMessage, ericw): "pause"
 // during demo playback freezes the demo instead of going to the server
@@ -14,16 +15,6 @@ const consolejs = await import("../src/core/console.ts");
 const { TC_BindClientHost } = await import("./client_host_bind.js");
 // Host_Pause_f reads cls through the ClientHost Host_Init installs
 TC_BindClientHost({ CL_StopPlayback: demo.CL_StopPlayback });
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(
-      `${message}: expected ${JSON.stringify(expected)}, got ${
-        JSON.stringify(actual)
-      }`,
-    );
-  }
-}
 
 common.Con_SetPrintFunctions(
   (

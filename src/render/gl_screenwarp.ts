@@ -2,7 +2,8 @@
 // and Quake/gl_shaders.h (warpscale_fragment_shader)
 //
 // r_waterwarp 1 warps the 3D view while the eye is in water, slime or lava,
-// as software WinQuake did (r_misc.c R_SetupFrame, D_WarpScreen). Uses a TSL
+// as software WinQuake did (r_misc.c R_SetupFrame, D_WarpScreen), or while
+// cl.forceunderwater is set (Ironwail, "//v_water"). Uses a TSL
 // NodeMaterial (gl_materials.ts) so it runs on both WebGPU and WebGL2.
 
 import * as THREE from "three";
@@ -34,15 +35,20 @@ let warpMaterial: ScreenWarpMaterial | null = null;
 
 /**
  * Ironwail R_SetupView: the screen warp is on when r_waterwarp is nonzero and
- * not above 1 (above 1 is the FOV warp), and the eye is in a liquid
+ * not above 1 (above 1 is the FOV warp), and the eye is in a liquid or the
+ * server forces the underwater state
  */
-export function R_WaterWarpActive(value: number, contents: number): boolean {
+export function R_WaterWarpActive(
+  value: number,
+  contents: number,
+  forceunderwater: boolean,
+): boolean {
   if (R_WaterWarpEnabled(value) === false) {
     return false;
   }
 
   return contents === CONTENTS_WATER || contents === CONTENTS_SLIME ||
-    contents === CONTENTS_LAVA;
+    contents === CONTENTS_LAVA || forceunderwater;
 }
 
 /**
@@ -71,10 +77,11 @@ function R_WarpCreate(): ScreenWarpMaterial {
 /**
  * Called by SCR_UpdateScreen right after V_RenderView. Warps the 3D view
  * rendered this frame when R_WaterWarpActive says so. time is cl.time, as in
- * Ironwail R_WarpScaleView. The view is in gl_postprocess.ts's target (none
+ * Ironwail R_WarpScaleView, and forceunderwater is cl.forceunderwater. The
+ * view is in gl_postprocess.ts's target (none
  * in WebXR, whose stereo view has no single viewport to warp).
  */
-export function R_WarpScreen(time: number): void {
+export function R_WarpScreen(time: number, forceunderwater: boolean): void {
   if (vid_state.renderer === null || r_state.r_viewleaf === null) {
     return;
   }
@@ -84,7 +91,11 @@ export function R_WarpScreen(time: number): void {
   }
 
   if (
-    R_WaterWarpActive(r_waterwarp.value, r_state.r_viewleaf.contents) === false
+    R_WaterWarpActive(
+      r_waterwarp.value,
+      r_state.r_viewleaf.contents,
+      forceunderwater,
+    ) === false
   ) {
     return;
   }

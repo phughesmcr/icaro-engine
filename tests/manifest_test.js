@@ -1,11 +1,8 @@
 // The manifest's images and index.html's iOS launch images exist and have the
 // sizes declared for them.
 
+import { assert } from "./assert.js";
 const root = new URL("../", import.meta.url);
-
-function assert(condition, message) {
-  if (!condition) throw new Error(message);
-}
 
 // width and height from a PNG's IHDR
 async function pngSize(path) {

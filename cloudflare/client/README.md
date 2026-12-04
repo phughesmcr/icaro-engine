@@ -180,10 +180,10 @@ content types, `application/octet-stream` isn't on it and this one is. Under
 of gzip. The deployed edge hasn't been checked.
 
 Static assets ignore `Range` and answer with the whole file (seen under
-`wrangler dev`). A browser asks for no compression on a `Range` request, so
-`sw.js` fetches Icaro's paks without one, keeps them in their own cache
-(`icaro-base-v1`) and answers ranges from that copy offline. A page the worker
-doesn't control yet (or `?sw=off`) gets the pak whole and uncompressed. The
+`wrangler dev`). A browser asks for no compression on a `Range` request, so the
+page and `sw.js` both ask for Icaro's paks without one, and they come compressed
+whether or not the worker controls the page yet. `sw.js` keeps them in their own
+cache (`icaro-base-v1`) and answers ranges from that copy offline. The
 LibreQuake zips' download needs a host that honours `Range` (see above).
 
 With the default `html_handling`, `/index.html` redirects to `/`. `sw.js`

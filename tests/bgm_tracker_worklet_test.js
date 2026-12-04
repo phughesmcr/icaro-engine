@@ -1,6 +1,7 @@
 // Tests for modernized Web Audio (snd_dma.ts) and off-thread AudioWorklet
 // tracker decoding (bgm_tracker_worklet.js + bgm_tracker.ts).
 
+import { assert, assertEqual } from "./assert.js";
 import {
   BGM_CreateTrackerPlayer,
   BGM_SetTrackerLoader,
@@ -12,16 +13,6 @@ import * as cmd from "../src/core/cmd.ts";
 import * as pak from "../src/core/pak.ts";
 import * as snd_dma from "../src/core/snd_dma.ts";
 import { cl } from "../src/core/client/client.ts";
-
-function assert(cond, msg) {
-  if (!cond) throw new Error(msg);
-}
-
-function assertEqual(actual, expected, msg) {
-  if (actual !== expected) {
-    throw new Error(`${msg}: expected ${expected}, got ${actual}`);
-  }
-}
 
 function makeFakeLib(lengthFrames) {
   const memory = new ArrayBuffer(1 << 18);

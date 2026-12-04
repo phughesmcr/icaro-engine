@@ -1,6 +1,7 @@
 // Options > Advanced (web-only): the cvar table's stepping and clamping, and
 // the pages driven by keys and taps.
 
+import { assertEqual } from "./assert.js";
 import { menu_state } from "../src/games/quake/menu_state.ts";
 import { TC_RestoreState, TC_SetState } from "./client_bind.js";
 import {
@@ -15,12 +16,6 @@ import {
   M_CvarItem_Step,
   M_CvarWhen_Applies,
 } from "../src/games/quake/menu_cvars.ts";
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 const bob = {
   label: "View bob",
@@ -114,6 +109,18 @@ Deno.test("advanced menu: stepping stops sliders at their ends and wraps choices
   assertEqual(M_CvarItem_Step(flag, 0, 1), 1, "toggle on");
   assertEqual(M_CvarItem_Step(flag, 1, 1), 0, "toggle off");
   assertEqual(M_CvarItem_Step(flag, 2, -1), 0, "any non-zero toggles off");
+});
+
+Deno.test("advanced menu: the Sound page toggles the underwater filter", () => {
+  const page = advancedPages.find((p) => p.title === "Sound");
+  const item = page.items.find((i) => i.cvar === "snd_waterfx");
+  assertEqual(item?.label, "Water muffling", "Ironwail's label");
+  assertEqual(M_CvarItem_IsSlider(item), false, "not a slider");
+  assertEqual(M_CvarItem_IsChoice(item), false, "not a choice");
+  // Ironwail "toggle snd_waterfx": any nonzero value goes off
+  assertEqual(M_CvarItem_Step(item, 1, 1), 0, "off");
+  assertEqual(M_CvarItem_Step(item, 2, 1), 0, "a stronger value goes off");
+  assertEqual(M_CvarItem_Step(item, 0, 1), 1, "on");
 });
 
 Deno.test("advanced menu: slider fractions and value text", () => {

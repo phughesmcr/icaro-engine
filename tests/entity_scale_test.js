@@ -5,6 +5,7 @@
 // parser. The 666/999 U_SCALE and B_SCALE reads are in protocol_icaro_test.js.
 
 // Bootstrap the client renderer graph in its established safe import order.
+import { assertEqual } from "./assert.js";
 import { server_context } from "../src/core/server_context.ts";
 import { qcvm } from "../src/core/progs_state.ts";
 import { msg_state } from "../src/core/msg_state.ts";
@@ -51,12 +52,6 @@ const {
   SV_WriteStaticScale,
 } = await import("../src/core/server/sv_main.ts");
 const { quakeGame } = await import("../src/games/quake/game.ts");
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 function makeMsg(size) {
   const msg = new common.sizebuf_t();

@@ -4,6 +4,7 @@
 
 // vid.ts alone hits a pre-existing import cycle (render.ts vrect_t TDZ);
 // load the renderer graph in its safe order first.
+import { assertEqual } from "./assert.js";
 await import("../src/render/gl_rsurf.ts");
 
 const { Check_Gamma, Check_Gamma_Palette } = await import(
@@ -30,12 +31,6 @@ const { r_waterwarp } = await import("../src/render/glquake.ts");
 // fills from the cvars; these tests write the frame directly.
 const { TR_BindClient, cl_frame } = await import("./render_bind.js");
 TR_BindClient();
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 // Straight transcription of the C loop, float maths and (unsigned char) cast.
 function cCheckGamma(c, gamma) {

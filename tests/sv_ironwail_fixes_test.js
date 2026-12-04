@@ -3,6 +3,7 @@
 // trigger lists, pushers keeping their own solid, recoverable Host_Errors and
 // the room's handling of a frame that throws.
 
+import { assert } from "./assert.js";
 import { sizebuf_t } from "../src/core/common.ts";
 import { CONTENTS_EMPTY } from "../src/core/bspfile.ts";
 import { OP_CALL0, OP_DONE } from "../src/core/pr_comp.ts";
@@ -48,12 +49,6 @@ import { server_context } from "../src/core/server_context.ts";
 import { qcvm } from "../src/core/progs_state.ts";
 
 const { Room_RunFrame } = await import("../server/game_server.js");
-
-function assert(cond, message) {
-  if (!cond) {
-    throw new Error(message);
-  }
-}
 
 function makeMsg(size) {
   const msg = new sizebuf_t();

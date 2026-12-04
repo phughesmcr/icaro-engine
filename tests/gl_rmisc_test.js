@@ -1,3 +1,4 @@
+import { assertEqual } from "./assert.js";
 import { cl_state } from "../src/core/client/cl_state.ts";
 import { r_state } from "../src/render/r_state.ts";
 // Bootstrap the renderer's existing circular module graph in its safe order.
@@ -14,12 +15,6 @@ const {
 const { SPR_SINGLE } = await import("../src/core/gl_model.ts");
 const { TR_BindClient, cl_world } = await import("./render_bind.js");
 TR_BindClient();
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 function captureRendererState() {
   const worldEntity = r_state.r_worldentity;

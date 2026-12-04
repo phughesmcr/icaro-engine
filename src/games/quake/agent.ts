@@ -51,6 +51,7 @@ import {
   Cbuf_AddText,
   Cbuf_Execute,
   Cmd_ExecuteString,
+  Cmd_Exists,
   src_command,
 } from "../../core/cmd.ts";
 import { Cvar_FindVar } from "../../core/cvar.ts";
@@ -495,7 +496,9 @@ export function Agent_CleanText(txt: string): string {
 const AGENT_NOISE =
   /^(meshing |Connecting to local|VERSION [0-9.]+ SERVER|Loading |execing |Unknown command "?(startdemos|demos)|couldn't exec|Client .* removed$|[0-9]+ demo\(s\) in loop$|CL_ParseStartSoundPacket: sound_num [0-9]+ not precached$)/;
 
-function Agent_ConsoleHook(txt: string) {
+// Exported for tools/dev/headless_child.ts, which takes the console's one hook
+// to keep a log and passes each line on
+export function Agent_ConsoleHook(txt: string) {
   con_partial += Agent_CleanText(txt);
   let nl;
   while ((nl = con_partial.indexOf("\n")) >= 0) {
@@ -2035,7 +2038,10 @@ function Agent_MenuItems(): string[] | null {
   if (key_state.key_dest !== key_menu) return null;
   const ms = M_AgentState();
   if (ms.state === m_main) {
-    return ms.in_game ? ["Continue", ...MAIN_ITEMS] : MAIN_ITEMS;
+    const items = Cmd_Exists("menu_launcher") ?
+      [...MAIN_ITEMS, "Launcher"] :
+      MAIN_ITEMS;
+    return ms.in_game ? ["Continue", ...items] : items;
   }
   return Object.hasOwn(MENU_ITEMS, ms.state) ? MENU_ITEMS[ms.state] : null;
 }

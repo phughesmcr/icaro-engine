@@ -2,6 +2,7 @@
 // a time, only when the cvar is on and the device can time passes, and costs
 // nothing otherwise. A stub renderer stands in for three's.
 
+import { assertEqual } from "./assert.js";
 import { vid_state } from "../src/platform/vid_state.ts";
 import {
   GPU_OFF,
@@ -14,12 +15,6 @@ import {
 } from "../src/render/gl_gputime.ts";
 import { r_state } from "../src/render/r_state.ts";
 import { SCR_FormatGPU } from "../src/core/client/gl_screen.ts";
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 function stub({ supported }) {
   const log = { resolves: 0, trackAtResolve: null };

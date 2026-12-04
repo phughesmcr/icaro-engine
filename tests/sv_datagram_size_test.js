@@ -2,6 +2,7 @@
 // MAX_DATAGRAM and network clients DATAGRAM_MTU; here a network client gets
 // its driver's datagram limit (sock.maxdatagram), clamped.
 
+import { assertEqual } from "./assert.js";
 import "../src/core/common.ts"; // load order, as sv_signon_test.js: avoids an import-cycle TDZ
 import {
   DATAGRAM_MTU,
@@ -13,12 +14,6 @@ import { NET_MAXMESSAGE, qsocket_t } from "../src/core/net.ts";
 import "../src/core/server/server.ts";
 import { SV_ClientDatagramSize } from "../src/core/server/sv_main.ts";
 import { LOOP_QUEUE_BYTES } from "../src/core/net_loop.ts"; // after sv_main.ts: TDZ
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 Deno.test("the loopback client gets MAX_DATAGRAM, more than id's 1024", () => {
   const sock = new qsocket_t();

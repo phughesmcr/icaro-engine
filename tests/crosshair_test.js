@@ -2,6 +2,7 @@
 // is drawn at the centre of scr_vrect, ignores cl_crossx/cl_crossy and shows
 // during demo playback.
 
+import { assertEqual } from "./assert.js";
 await import("../src/render/gl_rsurf.ts");
 globalThis.window = { devicePixelRatio: 1 }; // gl_draw.ts sizes the virtual screen from it
 
@@ -16,16 +17,6 @@ import { TC_BindClient, TC_Set } from "./client_bind.js";
 
 // SCR_CalcRefdef asks the GameClient for the status bar lines
 TC_BindClient();
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(
-      `${message}: expected ${JSON.stringify(expected)}, got ${
-        JSON.stringify(actual)
-      }`,
-    );
-  }
-}
 
 // With no WAD loaded, Draw_Character falls back to fillText at ( x, y )
 const drawn = [];

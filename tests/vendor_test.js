@@ -1,5 +1,6 @@
 // static/vendor/ holds published library builds that index.html's import map
 // loads: their bytes must match the record and the map.
+import { assert } from "./assert.js";
 import {
   Client_Allowed,
   Client_DenyReason,
@@ -7,10 +8,6 @@ import {
 
 const root = new URL("../", import.meta.url);
 const vendor = new URL("static/vendor/", root);
-
-function assert(condition, message) {
-  if (!condition) throw new Error(message);
-}
 
 async function digest(algorithm, path) {
   return new Uint8Array(

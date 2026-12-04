@@ -1,15 +1,10 @@
+import { assertEqual } from "./assert.js";
 import { key_state } from "../src/core/key_state.ts";
 const cmd = await import("../src/core/cmd.ts");
 const keys = await import("../src/core/keys.ts");
 import { menu_state } from "../src/games/quake/menu_state.ts";
 import { com_args_state } from "../src/core/com_args_state.ts";
 const menu = await import("../src/games/quake/menu.ts");
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 Deno.test("customize controls binds printable and named keys", () => {
   const oldBindings = keys.keybindings.slice();
@@ -34,6 +29,37 @@ Deno.test("customize controls binds printable and named keys", () => {
       keys.keybindings[keys.K_MOUSE1],
       "+attack",
       "mouse key binding",
+    );
+  } finally {
+    keys.keybindings.splice(0, keys.keybindings.length, ...oldBindings);
+  }
+});
+
+Deno.test("customize controls has Ironwail's zoom rows after center view", () => {
+  const oldBindings = keys.keybindings.slice();
+
+  try {
+    cmd.Cbuf_Init();
+    cmd.Cmd_Init();
+    keys.Key_Init();
+    menu.M_Init();
+    cmd.Cmd_ExecuteString("menu_keys");
+
+    // Bind one key on every row in turn, going once round the list
+    const rows = [];
+    for (let i = 0; i < 64; i++) {
+      keys.keybindings.fill(null);
+      menu.M_Keydown(keys.K_ENTER);
+      menu.M_Keydown(49);
+      cmd.Cbuf_Execute();
+      rows.push(keys.keybindings[49]);
+      menu.M_Keydown(keys.K_DOWNARROW);
+    }
+    const at = rows.indexOf("centerview");
+    assertEqual(
+      rows.slice(at, at + 3).join(" "),
+      "centerview togglezoom +zoom",
+      "zoom rows",
     );
   } finally {
     keys.keybindings.splice(0, keys.keybindings.length, ...oldBindings);

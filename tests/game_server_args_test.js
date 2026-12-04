@@ -1,3 +1,4 @@
+import { assertEqual } from "./assert.js";
 import { com_args_state } from "../src/core/com_args_state.ts";
 // game_server.js command line: -rogue / -hipnotic / -quoth / -game parsing
 // and the game directories they add (common.c COM_InitFilesystem).
@@ -12,16 +13,6 @@ const {
   wsTrustConfig,
 } = await import("../server/game_server.js");
 const common = await import("../src/core/common.ts");
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(
-      `${message}: expected ${JSON.stringify(expected)}, got ${
-        JSON.stringify(actual)
-      }`,
-    );
-  }
-}
 
 // The directories Host_Init_Server mounts for args, after id1
 function dirsFor(pakPath, args) {

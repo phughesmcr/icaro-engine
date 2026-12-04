@@ -4,6 +4,7 @@
 // play (host.ts Host_CheckAutosave, sv_autosave) and autoload (host_cmd.ts
 // Host_AutoLoad, sv_autoload): when it saves and what death loads.
 
+import { assert } from "./assert.js";
 import {
   headless_frame,
   headless_init,
@@ -41,12 +42,6 @@ import {
 import { Storage_ListSettingKeys } from "../src/platform/storage_port.ts";
 import { GD_BASE_MAPS } from "../server/game_data.js";
 import { TD_WithBasePak } from "./test_data.js";
-
-function assert(cond, message) {
-  if (cond !== true) {
-    throw new Error(message);
-  }
-}
 
 // --- pure rules ---
 

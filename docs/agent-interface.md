@@ -63,7 +63,11 @@ usage). How it differs from the design below:
   for the options menu, `/agent.md` or `llms.txt` and its `<meta>` link (only
   the hidden line in `index.html` exists), and the adapters other than
   `window.icaro`, the stdio MCP server, the Gymnasium env and WebMCP (below):
-  the accessibility mirror and the MCP server's HTTP transport.
+  the accessibility mirror and the MCP server's HTTP transport. These have homes
+  in `architecture-plan.md`'s Phase 8 and in a later multiplayer phase (#509):
+  the `use` macro, options menu labels and `llms.txt` (8.12), the `rl` pixel
+  buffers and render-skip flag (8.13), the accessibility mirror (8.14), and the
+  MCP server's HTTP transport (multiplayer).
 
 Parts of phases 2 and 3 are built too (status checked against the code at `dev`
 `694b2cc`; measurements are the PRs', not rerun):
@@ -478,7 +482,7 @@ document it. A useful `goto` needs a graph. Options, in order:
   - URL flags (as built): `window.icaro` is always present. `?agent=lockstep` or
     `?agent=realtime` attaches at startup, and `?map=lq_e1m1&skill=1` starts
     that map instead of the intro demos, once a person (or the agent) presses
-    the launcher's button (`src/platform/browser/intro.ts`; no game data loads
+    the launcher's button (`src/platform/browser/intro.ts`; no game starts
     before it).
   - Discovery: serve a short `/agent.md` (or `llms.txt`), and link it from a
     `<meta>` tag and a visually hidden line in `index.html`, so an agent landing

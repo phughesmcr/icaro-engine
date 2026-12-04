@@ -1,3 +1,4 @@
+import { assertEqual } from "./assert.js";
 import { r_state } from "../src/render/r_state.ts";
 import { com_args_state } from "../src/core/com_args_state.ts";
 // .lit coloured lighting (Ironwail Mod_LoadLighting, QuakeSpasm's "lit
@@ -28,12 +29,6 @@ const { writeMap, smallMap } = await import("../tools/base/synthetic_bsp.js");
 const { TR_AsDedicated, TR_BindClient } = await import("./render_bind.js");
 const { TL_PlaneData, TL_Texel } = await import("./lightmap_sample.js");
 TR_BindClient();
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 // Mod_LoadLighting
 

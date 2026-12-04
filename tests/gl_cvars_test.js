@@ -2,6 +2,7 @@
 // gl_picmip, gl_max_size, gl_playermip (gl_draw.c GL_Upload32,
 // gl_rmisc.c R_TranslatePlayerSkin) and gl_cull (gl_rmain.c R_SetupGL).
 
+import { assertEqual } from "./assert.js";
 import * as THREE from "three";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
@@ -22,12 +23,6 @@ const { mod_alias } = await import("../src/render/gl_rmain.ts");
 const { cl, cl_entities } = await import("../src/core/client/client.ts");
 const { TR_BindClient } = await import("./render_bind.js");
 TR_BindClient();
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 function withCvars(values, fn) {
   const saved = values.map(([cvar]) => [cvar, cvar.value, cvar.string]);

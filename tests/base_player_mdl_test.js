@@ -4,6 +4,7 @@
 // alias model loader reads it (mesh and skin) as the client does.
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
+import { assert, assertEqual } from "./assert.js";
 await import("../src/render/gl_rsurf.ts");
 
 const gl_model = await import("../src/core/gl_model.ts");
@@ -20,20 +21,6 @@ const {
   PLAYER_SKIN_WIDTH,
   PlayerMdl_Build,
 } = await import("../tools/base/player_mdl.js");
-
-function assert(cond, message) {
-  if (cond !== true) throw new Error(message);
-}
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(
-      `${message}: expected ${JSON.stringify(expected)}, got ${
-        JSON.stringify(actual)
-      }`,
-    );
-  }
-}
 
 Deno.test("base player.mdl: two builds give identical bytes, named as the pak has it", () => {
   const a = PlayerMdl_Build();

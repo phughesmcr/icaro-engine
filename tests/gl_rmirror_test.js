@@ -1,3 +1,4 @@
+import { assertEqual } from "./assert.js";
 import { r_state } from "../src/render/r_state.ts";
 // Mirror surfaces (port review C-5). These cover the maths, the cvar gate and
 // the chain bookkeeping only; the render pass needs a GPU. The mirror texture
@@ -15,12 +16,6 @@ function assertNear(actual, expected, message, epsilon = 1e-5) {
   if (
     Number.isFinite(actual) === false || Math.abs(actual - expected) > epsilon
   ) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
     throw new Error(`${message}: expected ${expected}, got ${actual}`);
   }
 }

@@ -1,6 +1,7 @@
 // Tests for the sound fixes taken from the Ironwail review: CD music lookup
 // and autoplay retry, ambient silencing, cache rate (pitch) and channel limits.
 
+import { assertEqual } from "./assert.js";
 const cmd = await import("../src/core/cmd.ts");
 const cvar = await import("../src/core/cvar.ts");
 import { sound_state } from "../src/core/sound_state.ts";
@@ -10,12 +11,6 @@ const snd_mem = await import("../src/core/snd_mem.ts");
 const cd_audio = await import("../src/platform/browser/cd_audio.ts");
 const pak = await import("../src/core/pak.ts");
 const { cl } = await import("../src/core/client/client.ts");
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 cmd.Cbuf_Init();
 cmd.Cmd_Init();

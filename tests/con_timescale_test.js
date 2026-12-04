@@ -1,6 +1,7 @@
 // Tests for the console slide under host_timescale (johnfitz, Ironwail
 // SCR_SetUpToDrawConsole) and the declared cls.demopaused field.
 
+import { assertEqual } from "./assert.js";
 import { host_timing } from "../src/core/host_state.ts";
 await import("../src/render/gl_rsurf.ts");
 globalThis.window = { devicePixelRatio: 1 }; // gl_draw.ts sizes the virtual screen from it
@@ -16,12 +17,6 @@ const con = await import("../src/core/console.ts");
 cmd.Cbuf_Init();
 cmd.Cmd_Init();
 con.Con_Init(); // Con_CheckResize needs the text buffer
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 Deno.test("the console slides at the same speed at any host_timescale", () => {
   TC_SetState({

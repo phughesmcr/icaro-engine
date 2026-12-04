@@ -1,3 +1,4 @@
+import { assertNear } from "./assert.js";
 import { CONTENTS_EMPTY } from "../src/core/bspfile.ts";
 import { PR_InitBuiltins } from "../src/core/server/pr_cmds.ts";
 import { OFS_PARM0, OFS_RETURN } from "../src/core/pr_comp.ts";
@@ -14,14 +15,6 @@ import { sv_aim } from "../src/core/server/sv_main.ts";
 import { SV_ClearWorld, SV_LinkEdict } from "../src/core/server/world.ts";
 import { qcvm } from "../src/core/progs_state.ts";
 import { server_context } from "../src/core/server_context.ts";
-
-function assertNear(actual, expected, epsilon, message) {
-  if (
-    Number.isFinite(actual) !== true || Math.abs(actual - expected) > epsilon
-  ) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 function configureTarget(ent, origin, team) {
   ent.v.origin.set(origin);

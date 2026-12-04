@@ -4,17 +4,12 @@
 // paused while the joiner's signon queued up) used to reach SV_AirMove with
 // a null cmd and throw, which stopped the host's frame loop.
 
+import { assert } from "./assert.js";
 import { client_t } from "../src/core/server/server.ts";
 import { edict_t } from "../src/core/progs.ts";
 import { MOVETYPE_WALK } from "../src/core/server/sv_phys.ts";
 import { SV_ClientThink } from "../src/core/server/sv_user.ts";
 import { SV_TestState } from "./sv_test_state.js";
-
-function assert(cond, message) {
-  if (!cond) {
-    throw new Error(message);
-  }
-}
 
 function makeAirbornePlayer() {
   const ent = new edict_t(1, 106);

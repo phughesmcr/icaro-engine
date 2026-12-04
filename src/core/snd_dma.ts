@@ -837,10 +837,14 @@ function S_UpdateAmbientSounds() {
   }
 
   const leaf = Mod_PointInLeaf(listener_origin, _listener.worldmodel);
-  // Ironwail also forces it with cl.forceunderwater (//v_water), not ported
-  S_SetUnderwaterIntensity(
-    leaf != null ? S_UnderwaterIntensityForContents(leaf.contents) : 0,
-  );
+  // Ironwail: cl.forceunderwater (//v_water) filters in any leaf
+  let underwater = 0;
+  if (_listener.forceunderwater) {
+    underwater = 1;
+  } else if (leaf != null) {
+    underwater = S_UnderwaterIntensityForContents(leaf.contents);
+  }
+  S_SetUnderwaterIntensity(underwater);
   if (leaf == null || ambient_level.value === 0) {
     // Clear all ambient channels. The C mixer skips a channel without sfx;
     // here the looping Web Audio source has to be stopped as well, or it

@@ -18,31 +18,35 @@ data lives in the data folder outside the repository, `server/data_dir.js`).
 for id1's data: art and maps under the BSD 3-clause licence, QuakeC under the
 GPL-2. A new player in the browser gets it by default, downloaded once and kept
 in the browser's storage. A player's own id1 paks (shareware or registered,
-added in Options, Game data) still work and can be chosen instead; the site
-serves no id pak.
+added on the launcher or in Options, Game data) still work and can be chosen
+instead; the site serves no id pak.
 
 ## The launcher and the gate
 
-`main.js` waits on `Intro_Gate` before it loads any game data. Nothing
-pak-related is fetched until a person presses a button, so crawlers, link
-previews and other bots that load the page never download a pak or the zip (on a
-local development host the gate may send a HEAD for the id1 paks and for
-LibreQuake that the dev server finds in the data folder; see below). `sw.js`
+`main.js` waits on `Intro_Gate` before it loads any game data. Once the launcher
+is painted, the page fetches Icaro's own paks: the engine pak
+(`static/icaro/engine.pak`), and the base pak (`static/icaro/id1/pak0.pak`) when
+the base's Play is on the page. It fetches neither when the browser reports
+Save-Data, or after a button has been pressed. LibreQuake and a player's own
+data are never fetched before a person presses a button, so crawlers, link
+previews and other bots that load the page download neither the zip nor id's
+paks (on a local development host the gate may send a HEAD for the id1 paks and
+for LibreQuake that the dev server finds in the data folder; see below). `sw.js`
 caches no pak of LibreQuake's or a player's: those live in the browser's
-storage. The only paks it keeps are Icaro's own: its base
-(`static/icaro/id1/pak0.pak`) and its engine pak (`static/icaro/engine.pak`).
+storage. The only paks it keeps are Icaro's own two.
 
 What a launch starts (`Intro_Want`):
 
 1. `?base=` in the URL: `librequake`, `rerelease`, `id1` for id's data that the
-   player has stored (Options, Game data), or `icaro` for Icaro's own base
+   player has added (see below), or `icaro` for Icaro's own base
    ([base-content.md](base-content.md): a pak built from `base/`, which the dev
    server and the built client serve). `icaro` downloads nothing but its pak.
 2. Otherwise `?game=` means id's data: mission packs and add-ons need it.
    `?room=` and `?map=` mean LibreQuake: lobby rooms run its maps, and agent
    links such as `?map=lq_e1m1` name its maps.
 3. A link that asks for id's data when none is stored says so, offers LibreQuake
-   and takes the player's `.pak` files.
+   and takes the player's `.pak` files: id's, a mission pack's, the rerelease's
+   or a mod's (see Your Quake data below).
 4. Otherwise the person's last pick on the launcher or in the Game data panel
    (`localStorage` `icaro_content`: `icaro`, `librequake` or `id1`). A pick of
    `id1` with nothing stored falls back to LibreQuake.
@@ -76,13 +80,36 @@ use) to LibreQuake that the host serves starts without the launcher on a first
 visit too, and writes no `icaro_played`.
 
 A bare launch shows a card each for Icaro's base ("Play"), LibreQuake (the full
-download and the lite one, or "Play LibreQuake" once it is installed) and the
-player's own data ("Play Quake", or "Play Quake (registered)" with `pak1.pak`
-too, once their `id1` `pak0.pak` is stored), and a placeholder for multiplayer.
-There is no shareware button. A link shows only what can start it, and says why
-when it picks LibreQuake. The one button for what a plain launch would start has
-the focus, so Enter starts it. While the launcher is up the viewport allows
-zooming; the game's viewport is restored when it starts.
+download and the lite one, or "Play LibreQuake" once it is installed), the
+player's own data (below) and a placeholder for multiplayer. There is no
+shareware button. A link shows only what can start it, and says why when it
+picks LibreQuake. The one button for what a plain launch would start has the
+focus, so Enter starts it. While the launcher is up the viewport allows zooming;
+the game's viewport is restored when it starts.
+
+## Your Quake data
+
+The card takes `.pak` files from a file picker or, where there is a mouse or
+trackpad, dropped anywhere on the page; saves, configs and demos need the
+running game (Options, Game data). Paks are placed by what they hold. A mod's
+pak holds nothing that names its game directory, so the player types the folder
+name first (a name `?game=` accepts), and every pak added then goes to
+`static/<folder>/`: `pakN.pak` keeps its number, any other name is its
+`pak0.pak`. Zips and loose files aren't taken. The Game data panel has the same
+field.
+
+Under it, "Your games" lists what the stored paks can start (`UD_PlayOptions`,
+the panel's Play buttons): id's Quake, the mission packs and mods over it, and
+the rerelease and its add-ons. LibreQuake keeps its own card. A mod needs the
+registered game (`pak0.pak` and `pak1.pak`), since the shareware game stops on
+modified content. id's Quake starts in the page; the others name their game in
+the address (`?game=`, `?base=rerelease`), so the page loads again. Only
+`icaro`, `librequake` and `id1` are remembered as a pick.
+
+The main menu's last row, Launcher (the `menu_launcher` command, which a server
+can't run), loads the page again at `?launcher=1` without the parameters that
+name content or a connection. It asks first while a game is on. It is an Icaro
+addition, below Quit.
 
 ## Full or lite
 
@@ -135,8 +162,8 @@ changes nothing, but the browser may then evict the data under storage pressure,
 and the page offers the download again. If the store can't be opened at all, the
 page still offers id's data.
 
-Options, Game data shows LibreQuake's state (installed, or the part downloaded),
-its size, and a Remove button, which deletes the manifest first.
+The Game data panel (Options) shows LibreQuake's state (installed, or the part
+downloaded), its size, and a Remove button, which deletes the manifest first.
 
 ## Hosting
 

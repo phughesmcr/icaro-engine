@@ -2,6 +2,7 @@
 // state each VM keeps, and the non-fatal load of a second progs. The progs are
 // built by synthetic_progs.js.
 
+import { assertEqual } from "./assert.js";
 import * as common from "../src/core/common.ts";
 import {
   ev_float,
@@ -64,16 +65,6 @@ const ENTITYFIELDS = 128;
 const SELF = 28; // progdefs.h globalvars_t
 const MARK_FIELD = 110;
 const SS_ACTIVE = 1;
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(
-      `${message}: expected ${JSON.stringify(expected)}, got ${
-        JSON.stringify(actual)
-      }`,
-    );
-  }
-}
 
 function assertThrows(fn, text, message) {
   try {

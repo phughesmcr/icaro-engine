@@ -1,3 +1,4 @@
+import { assertEqual } from "./assert.js";
 import { r_state } from "../src/render/r_state.ts";
 // Bootstrap the renderer's existing circular module graph in its safe order.
 const gl_rsurf = await import("../src/render/gl_rsurf.ts");
@@ -12,12 +13,6 @@ const { r_origin } = await import("../src/core/render.ts");
 const { TR_BindClient, cl_frame, cl_world } = await import("./render_bind.js");
 const { TL_PlaneData } = await import("./lightmap_sample.js");
 TR_BindClient();
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 function assertNear(actual, expected, message, epsilon = 1e-6) {
   if (

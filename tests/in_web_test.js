@@ -1,15 +1,10 @@
 // Bootstrap the renderer's existing circular module graph in its safe order.
+import { assertEqual } from "./assert.js";
 await import("../src/render/gl_rsurf.ts");
 
 const { sensitivity } = await import("../src/core/client/cl_main.ts");
 const cvar = await import("../src/core/cvar.ts");
 const input = await import("../src/platform/browser/in_web.ts");
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 function makeEventTarget() {
   const listeners = new Map();

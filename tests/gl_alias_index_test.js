@@ -2,15 +2,10 @@
 // so a pose change doesn't make a new attribute and GL buffer.
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
+import { assertEqual } from "./assert.js";
 await import("../src/render/gl_rsurf.ts");
 
 const gl_mesh = await import("../src/render/gl_mesh.ts");
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 function floatBits(f) {
   const v = new DataView(new ArrayBuffer(4));

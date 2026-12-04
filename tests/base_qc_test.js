@@ -4,6 +4,7 @@
 // the pak built with it is within its budget. No compiler is run: after a
 // QuakeC change, `deno task base-qc` recompiles it.
 
+import { assert, assertEqual } from "./assert.js";
 import { fileURLToPath } from "node:url";
 import { COM_InitArgv } from "../src/core/common.ts";
 import { Cbuf_Init, Cmd_Init } from "../src/core/cmd.ts";
@@ -31,20 +32,6 @@ const BASE_DIR = fileURLToPath(new URL("../base", import.meta.url));
 
 const sources = Base_ReadSources(BASE_DIR);
 const progs = Base_Progs(sources);
-
-function assert(cond, message) {
-  if (cond !== true) throw new Error(message);
-}
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(
-      `${message}: expected ${JSON.stringify(expected)}, got ${
-        JSON.stringify(actual)
-      }`,
-    );
-  }
-}
 
 // What the engine calls without being asked: globalvars_t's entry points, and
 // the spawn functions the base's maps use

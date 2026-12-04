@@ -1,3 +1,4 @@
+import { assertEqual } from "./assert.js";
 import { r_state } from "../src/render/r_state.ts";
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../src/render/gl_rsurf.ts");
@@ -6,12 +7,6 @@ const gl_rmisc = await import("../src/render/gl_rmisc.ts");
 const gl_rmain = await import("../src/render/gl_rmain.ts");
 const { r_refdef } = await import("../src/core/render.ts");
 const { Cvar_FindVar, Cvar_Set } = await import("../src/core/cvar.ts");
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 // QuakeSpasm and Ironwail gl_rmain.c. id's 4096 clips the sky of large maps.
 Deno.test("gl_farclip is registered, archived and defaults to 65536", () => {

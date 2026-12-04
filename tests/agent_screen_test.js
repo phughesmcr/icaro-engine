@@ -2,6 +2,7 @@
 // stub canvases (the headless host has no renderer), and the MCP screenshot
 // tool, which says it has no pixels headless.
 
+import { assert } from "./assert.js";
 import { mcp_session } from "./agent_mcp_client.js";
 import {
   Agent_ScreenRGBA,
@@ -10,12 +11,6 @@ import {
   SCREEN_MIN,
 } from "../src/games/quake/agent.ts";
 import { GD_MAPS } from "../server/game_data.js";
-
-function assert(cond, message) {
-  if (cond !== true) {
-    throw new Error(message);
-  }
-}
 
 // One host per process, kept across tests (see agent_mcp_test.js)
 const ENGINE_TEST = { sanitizeResources: false, sanitizeOps: false };

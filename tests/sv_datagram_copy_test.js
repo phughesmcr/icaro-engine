@@ -3,6 +3,7 @@
 // whole sound and particle messages from its start while they fit, where id
 // copies nothing. QuakeC MSG_BROADCAST bytes between them are never split.
 
+import { assertEqual } from "./assert.js";
 import * as common from "../src/core/common.ts";
 import { MSG_WriteByte, sizebuf_t, SZ_Alloc } from "../src/core/common.ts";
 import { edict_t } from "../src/core/progs.ts";
@@ -22,12 +23,6 @@ const PARTICLE_SIZE = 18; // svc_particle, 3 int32 coords, dir, count, color
 
 const _org = new Float32Array(3);
 const _dir = new Float32Array(3);
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 // Runs body with sv.datagram, the sound precache and the edict count set up
 // for SV_StartSound and SV_StartParticle, then restores them.

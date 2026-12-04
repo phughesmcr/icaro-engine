@@ -1,6 +1,7 @@
 // vid_vsync: which scheduler drives frames, the uncapped loop's pacing, and
 // the loop itself with a stand-in renderer and document (vid_vsync.ts)
 
+import { assertEqual } from "./assert.js";
 import {
   VID_FrameMode,
   VID_StartFrameLoop,
@@ -15,12 +16,6 @@ import {
 // vid_dynres_test.js
 await import("../src/render/gl_rsurf.ts");
 const { DynRes_Held } = await import("../src/core/vid_dynres.ts");
-
-function assertEqual(actual, expected, msg) {
-  if (actual !== expected) {
-    throw new Error(msg + ": expected " + expected + ", got " + actual);
-  }
-}
 
 function assertNear(actual, expected, msg) {
   if (Math.abs(actual - expected) > 1e-9) {

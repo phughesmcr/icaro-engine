@@ -4,6 +4,7 @@
 // onBeforeCompile, GL_PatchShader, ShaderMaterial, renderer.properties, or
 // PointLight bucket hacks anywhere in src/).
 
+import { assert, assertEqual } from "./assert.js";
 import * as THREE from "three";
 import {
   AliasMaterial,
@@ -60,16 +61,6 @@ import {
   URLCfg_Renderer,
 } from "../src/platform/browser/url_config.ts";
 import { VID_ParseRenderer } from "../src/platform/browser/vid.ts";
-
-function assert(cond, msg) {
-  if (!cond) throw new Error(msg);
-}
-
-function assertEqual(actual, expected, msg) {
-  if (actual !== expected) {
-    throw new Error(`${msg}: expected ${expected}, got ${actual}`);
-  }
-}
 
 function makeTex() {
   const t = new THREE.DataTexture(new Uint8Array(4), 1, 1, THREE.RGBAFormat);

@@ -4,6 +4,7 @@
 // Every surface here is synthetic.
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
+import { assertEqual } from "./assert.js";
 const gl_rsurf = await import("../src/render/gl_rsurf.ts");
 
 await import("../src/render/gl_rmain.ts");
@@ -17,12 +18,6 @@ const { cl, cl_dlights, cl_lightstyle } = await import(
 const { TR_BindClient } = await import("./render_bind.js");
 const { TL_Light, TL_PlaneData } = await import("./lightmap_sample.js");
 TR_BindClient();
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 const SMAX = 5;
 const TMAX = 4;

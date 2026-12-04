@@ -12,9 +12,10 @@ QuakeWorld-style client prediction.
 ## Commands
 
 - `deno task ci`: fmt check, test, lint, check. Must pass before work is done.
-- `deno task test`: full suite (~80 s). One file:
+- `deno task test`: full suite, files in parallel (~20 s on 8 cores). One file:
   `deno test --allow-read --allow-write --allow-env=ICARO_DATA,HOME,USERPROFILE tests/<name>_test.js`
-  (`--filter` narrows).
+  (`--filter` narrows; `dev_run_test.js` and `dev_edicts_test.js` also need
+  `--allow-run=deno`).
 - `deno fmt` (80 cols, double quotes, Markdown too), `deno task lint` (zero
   problems), `deno task check`. Prefix unused C-parity params with `_`;
   line-level `// deno-lint-ignore` with a reason only for C-parity state.
@@ -34,6 +35,13 @@ QuakeWorld-style client prediction.
 - `deno task client-build`: `cloudflare/client/dist/`. Run `wrangler` only from
   inside a Worker's folder.
 - `deno task agent-mcp`: stdio MCP server over `server/headless_host.js`.
+- `deno task dev-run <script>`: to inspect or drive the engine, write a few
+  lines of script instead of a driver (`tools/dev/README.md`). The default
+  export gets `open`; a session (`map`, `cmd`, `step`, `eval`, `dev`, `log`) is
+  an engine in its own process, headless or (`--backend browser`, with `shot`
+  and `stats`) in a Playwright browser. Engine-side functions are files in
+  `src/app/dev/`, which nothing the game or servers run may import; their writes
+  go through `src/app/dev/guard.ts`.
 - `deno task image-check`: Docker image check. Pin the same Deno version in
   `.tool-versions` and `server/Dockerfile`.
 - Benchmark checksums in `tools/bench/` change only when behaviour does.
@@ -82,8 +90,13 @@ QuakeWorld-style client prediction.
   pre-allocate module-level scratch buffers.
 - Prefer established GPL-2.0-compatible libraries (pinned in `deno.lock` or
   versioned CDN URL or `static/vendor/` copy with SRI, listed in
-  `THIRD_PARTY.md`). Relative imports with `.js`/`.ts`. Tests use `Deno.test`,
-  throw `Error` directly, and restore cvars in `finally`.
+  `THIRD_PARTY.md`). Relative imports with `.js`/`.ts`.
+- **Tests**: `Deno.test` with the asserts in `tests/assert.js` (plain `Error`s,
+  no framework); restore cvars in `finally`. A test goes in the test file of the
+  module it covers (`tests/<module>_test.js`), not a new file per fix or PR.
+  Start a file only for a module that has none, or when the test needs module
+  state set up unlike the rest of that file (each file gets fresh modules). Name
+  tests by behaviour, without review IDs.
 - **Module-export globals**: write via owning `set_*` setters; check for
   duplicated copies across files (e.g. `host_frametime` in `host.ts` and
   `sv_phys.ts`) and duplicated state (`glquake.ts` vs `gl_rmain.ts`).
@@ -105,6 +118,9 @@ QuakeWorld-style client prediction.
   `librequake/id1/`, `rogue/`, `rerelease/...`), with Icaro's paks in `icaro/`.
   Code takes paths from `server/game_data.js` (`GD_*`) and needs
   `--allow-env=ICARO_DATA,HOME,USERPROFILE`.
+- Loose files are searched after every pak, except `progs.dat` and
+  `csprogs.dat`: a game directory's paks, then its loose file, then the
+  directory below, as in C (`src/core/pak.ts`).
 - Browser URLs are `/static/<game>/...`. The Vite servers answer them from the
   data folder (`icaroGameDataPlugin`); the dev server builds
   `/static/icaro/id1/pak0.pak` and `/static/icaro/engine.pak` from `base/` in

@@ -1,6 +1,7 @@
 // The nomonsters cvar (Ironwail): latched into sv.nomonsters when a map
 // spawns, and ED_LoadFromFile then frees every monster_* entity as inhibited.
 
+import { assertEqual } from "./assert.js";
 import * as common from "../src/core/common.ts";
 import { ev_string, OFS_RETURN, OP_DONE } from "../src/core/pr_comp.ts";
 import {
@@ -12,16 +13,6 @@ import { PR_SetStatements, PR_SetStringsData } from "../src/core/progs.ts";
 import { sv, svs } from "../src/core/server/server.ts";
 import { qcvm } from "../src/core/progs_state.ts";
 import { server_context } from "../src/core/server_context.ts";
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(
-      `${message}: expected ${JSON.stringify(expected)}, got ${
-        JSON.stringify(actual)
-      }`,
-    );
-  }
-}
 
 const dprinted = [];
 common.Con_SetPrintFunctions(

@@ -2,9 +2,10 @@
 
 Step 7.9 of [architecture-plan.md](architecture-plan.md), for finding F2 of
 [fidelity-baseline-2026-12.md](fidelity-baseline-2026-12.md). A design note,
-written before any code changed. Step 7.10 builds it (parts a to d are done:
-#490, #494, #502, #501); the maintainer approved its cut on 2026-12-03
-([Decided](#decided-on-2026-12-03)).
+written before any code changed. Step 7.10 builds it, and parts a to g are done
+(the HUD included: #490, #494, #502, #501, #510; Arcane Dimensions' extras, part
+g: #521; loose files, part f: #524); the maintainer approved its cut on
+2026-12-03 ([Decided](#decided-on-2026-12-03)).
 
 Reference: Ironwail at `3fa96fe` (`host.c`, `pr_exec.c`, `pr_edict.c`,
 `pr_cmds.c`, `sbar.c`, `cl_parse.c`, `cl_main.c`, `sv_main.c`, `sv_user.c`).
@@ -118,19 +119,21 @@ Follows `host.c CL_LoadCSProgs`.
   `modelindex`, `model`, `mins`, `maxs` and `message`, and call
   `CSQC_Init(0, "Icaro", version)`.
 - The load is synchronous, so a loose `csprogs.dat` must be in memory by then:
-  preload it with the loose configs at startup.
+  it is read when its game directory mounts (below).
 
 ### A prerequisite: loose `progs.dat`
 
-Icaro does not read a mod's loose `progs.dat`: loose files are in memory only
-once something preloads them (configs, maps, models, demos), nothing preloads
-`progs.dat`, and `COM_FindFile` searches every pak before any loose file. With
-`-game copper` over the data folder, `progs.dat` comes from id1's pak (413116
-bytes) and not Copper's loose one (591990 bytes), and `csprogs.dat` is not
-found. So Icaro runs id's QuakeC under Copper today, and the Copper rows of the
-fidelity baseline's tour should be read with that in mind. The reference
-searches a game directory's paks, then its loose files, then the directory
-below. Copper needs that order for `progs.dat` and `csprogs.dat`.
+The reference searches a game directory's paks, then its loose files, then the
+directory below. Copper needs that order for `progs.dat` and `csprogs.dat`,
+which it ships loose beside its pak. Before part f Icaro searched every pak
+before any loose file, so it ran id's QuakeC under Copper; the Copper rows of
+the fidelity baseline's tour were made that way.
+
+`pak.ts` reads those two names, and no others, as each game directory mounts
+(`COM_LoadGameDirFiles`), and `COM_FindFile` gives them their directory's place
+in the search path. HTTP has no directory listing, so a browser asks for each
+one the directory's own paks don't hold. Deviation: over HTTP, id1 is asked only
+for files the player stored.
 
 ## What a remote server may make a client load
 
@@ -182,9 +185,10 @@ working and `PROTOCOL_ICARO` needs no change.
   message, which would lose a value already recorded as sent); a field outside
   the edict is skipped; in a `//sts` string, `"` is sent as `'` and the string
   is cut at 1000 characters.
-- `clientstat` refuses `ev_string`, as Ironwail, QuakeSpasm and
-  Quakespasm-Spiked do, so nothing registers a string stat yet; the `//sts`
-  writer and parser are ready for AD's `addstat` (part g).
+- `clientstat` refuses `ev_string`, as Ironwail and Quakespasm-Spiked do, so
+  AD's `addstat` of its four key names (stats 50 to 53) sends nothing. AD's
+  `csprogs.dat` declares `getstats` but never calls it, so its HUD loses
+  nothing. The `//sts` writer and parser handle a string stat.
 - Client: `cl.stats` holds 256, with `cl.statsf` and `cl.statss` beside it,
   mirrored where Ironwail mirrors them, including `stats[STAT_ITEMS]`. That is
   number 15, which the NetQuake server uses for its ping (`STAT_PING`), so the
@@ -224,8 +228,13 @@ size, in a colour with alpha), `Draw_CharacterEx`, `Draw_RawStringEx`,
 `Draw_CachePicQC`. Tinted copies are cached in a fixed number of slots
 (`draw_tint.ts`), never made each frame; a missing pic is remembered, not
 retried or printed each frame. `gfx/name` with no extension is a `gfx.wad` lump,
-as in `DrawQC_CachePic`. AD's `gfx/` holds TGA and PNG files as well as LMPs;
-only wad pics and LMPs are read until part g.
+as in `DrawQC_CachePic`. A bare name also finds a wad pic the engine has already
+loaded (the status bar's `ibar`), as Ironwail's one cache of pics does. A name
+that isn't a wad pic and has no extension, or ends in `.tga` or `.png`, also
+finds an image file of that name, as in Quakespasm-Spiked's `Draw_TryCachePic`
+(Ironwail reads qpics only). A `.png` is blank until the browser has decoded it,
+and an image in a lazily opened pak is no pic until it has been fetched. `.jpg`
+is not read, and a `.lmp` is not replaced by an image of its name.
 
 The gates. With no client program loaded, each one does what it does today:
 
@@ -285,5 +294,16 @@ The maintainer approved the cut of 7.10 into parts a to g, and decided:
    Ironwail's global `qcvm` and `PR_SwitchQCVM`, per AGENTS.md's rule on
    module-export globals.
 
-Not yet checked, for the parts that need it: what AD's server does on its
-client's `cmd` report, and which of AD's TGA or PNG files its HUD names.
+Checked for part g, with AD 1.81 from the data folder:
+
+- AD's `CSQC_Init` sends `cmd csqcping`. Its server's `SV_ParseClientCommand`
+  sets `self.ext_csqc` for that and passes every other command to
+  `clientcommand`.
+- The ping arrives before `spawn`, whose `Host_Spawn_f` clears the player's
+  fields, flag included. So AD refuses its custom-HUD impulse (178) with "Custom
+  HUDS not supported!". From their source (not run), Ironwail and
+  Quakespasm-Spiked clear the fields too, and Ironwail loads CSQC just before
+  `prespawn`. Typing `cmd csqcping` after spawning enables the HUDs until the
+  next map. Open for the maintainer: keep this, or hold a `cmd` from `CSQC_Init`
+  until signon has finished.
+- Its `csprogs.dat` names only `.lmp` HUD pics, no TGA or PNG.

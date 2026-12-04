@@ -1,3 +1,4 @@
+import { assertEqual } from "./assert.js";
 import { host_timing } from "../src/core/host_state.ts";
 import { r_state } from "../src/render/r_state.ts";
 
@@ -17,12 +18,6 @@ const { ENTALPHA_DEFAULT, ENTSCALE_DEFAULT, ENTSCALE_ENCODE } = await import(
 );
 const { TR_BindClient } = await import("./render_bind.js");
 TR_BindClient();
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 function makeFrame(name, animMin, animMax, diffuse) {
   return {

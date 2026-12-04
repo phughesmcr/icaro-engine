@@ -1,16 +1,11 @@
 // Bootstrap the renderer's existing circular module graph in its safe order.
+import { assertEqual } from "./assert.js";
 await import("../src/render/gl_rsurf.ts");
 
 const gl_rmisc = await import("../src/render/gl_rmisc.ts");
 const glquake = await import("../src/render/glquake.ts");
 const { Cmd_ExecuteString, src_command } = await import("../src/core/cmd.ts");
 const { Cvar_FindVar, Cvar_Set } = await import("../src/core/cvar.ts");
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 Deno.test("gl_doubleeyes keeps the original console spelling", () => {
   gl_rmisc.R_Init();

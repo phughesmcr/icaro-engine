@@ -1,6 +1,7 @@
 // Menu mouse support, the scrolling key-binding menu, scr_showfps/scr_clock
 // formatting and the r_waterwarp contents test
 
+import { assertEqual } from "./assert.js";
 const cmd = await import("../src/core/cmd.ts");
 const keys = await import("../src/core/keys.ts");
 import { menu_state } from "../src/games/quake/menu_state.ts";
@@ -9,12 +10,6 @@ const draw = await import("../src/core/gl_draw.ts");
 const screen = await import("../src/core/client/gl_screen.ts");
 const screenwarp = await import("../src/render/gl_screenwarp.ts");
 const bspfile = await import("../src/core/bspfile.ts");
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 // Runs fn with the menu set up and a window stub for gl_draw's virtual size
 function withMenu(fn) {
@@ -305,16 +300,23 @@ Deno.test("scr_showfps and scr_clock format as QuakeSpasm does", () => {
   assertEqual(screen.SCR_FormatClock(3600), "60:00", "minutes keep counting");
 });
 
-Deno.test("r_waterwarp 1 warps in water, slime and lava only", () => {
+Deno.test("r_waterwarp 1 warps in water, slime, lava or when forced", () => {
   const active = screenwarp.R_WaterWarpActive;
-  assertEqual(active(1, bspfile.CONTENTS_WATER), true, "water");
-  assertEqual(active(1, bspfile.CONTENTS_SLIME), true, "slime");
-  assertEqual(active(1, bspfile.CONTENTS_LAVA), true, "lava");
-  assertEqual(active(1, bspfile.CONTENTS_EMPTY), false, "air");
-  assertEqual(active(0, bspfile.CONTENTS_WATER), false, "off");
+  assertEqual(active(1, bspfile.CONTENTS_WATER, false), true, "water");
+  assertEqual(active(1, bspfile.CONTENTS_SLIME, false), true, "slime");
+  assertEqual(active(1, bspfile.CONTENTS_LAVA, false), true, "lava");
+  assertEqual(active(1, bspfile.CONTENTS_EMPTY, false), false, "air");
+  assertEqual(active(0, bspfile.CONTENTS_WATER, false), false, "off");
   assertEqual(
-    active(2, bspfile.CONTENTS_WATER),
+    active(2, bspfile.CONTENTS_WATER, false),
     false,
     "2 is the FOV warp, not ported",
+  );
+  assertEqual(active(1, bspfile.CONTENTS_EMPTY, true), true, "forced in air");
+  assertEqual(active(0, bspfile.CONTENTS_EMPTY, true), false, "forced, off");
+  assertEqual(
+    active(2, bspfile.CONTENTS_EMPTY, true),
+    false,
+    "forced, but 2 is the FOV warp",
   );
 });

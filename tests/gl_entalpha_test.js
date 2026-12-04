@@ -3,18 +3,13 @@
 // clone in step with a per-entity material gl_mesh.ts changes in place
 // (the r_lerpmodels material), and swaps the base back when opaque.
 
+import { assertEqual } from "./assert.js";
 const THREE = await import("three");
 const { R_EntAlpha_ApplyMesh, R_EntAlpha_IsClone } = await import(
   "../src/render/gl_entalpha.ts"
 );
 const { ENTALPHA_DEFAULT, ENTALPHA_ONE, ENTALPHA_ENCODE, ENTALPHA_DECODE } =
   await import("../src/games/quake/protocol.ts");
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 // The shim's Material has no clone(); this stands in for AliasMaterial
 class FakeAliasMaterial extends THREE.Material {

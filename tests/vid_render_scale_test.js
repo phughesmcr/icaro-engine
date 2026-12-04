@@ -2,16 +2,11 @@
 
 // vid.ts alone hits a pre-existing import cycle (render.ts vrect_t TDZ);
 // load the renderer graph in its safe order first.
+import { assertEqual } from "./assert.js";
 await import("../src/render/gl_rsurf.ts");
 
 const { VID_ParseRenderScale } = await import("../src/platform/browser/vid.ts");
 const { R_VrectToViewport } = await import("../src/render/gl_rmain.ts");
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 Deno.test("VID_ParseRenderScale reads ?scale=, clamps it, and defaults to full resolution", () => {
   assertEqual(VID_ParseRenderScale(""), 1, "no query");

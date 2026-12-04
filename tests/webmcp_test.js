@@ -1,5 +1,6 @@
 // Tests for progressive WebMCP adapter (document.modelContext.registerTool).
 
+import { assert, assertEqual } from "./assert.js";
 import {
   webmcp,
   WebMCP_Init,
@@ -12,16 +13,6 @@ import {
   URLCfg_Parse,
   URLCfg_ParseCvarValue,
 } from "../src/platform/browser/url_config.ts";
-
-function assert(cond, msg) {
-  if (!cond) throw new Error(msg);
-}
-
-function assertEqual(actual, expected, msg) {
-  if (actual !== expected) {
-    throw new Error(`${msg}: expected ${expected}, got ${actual}`);
-  }
-}
 
 Deno.test("WebMCP_Init gracefully no-ops when document.modelContext is unavailable", () => {
   const api = { observe: () => ({}) };

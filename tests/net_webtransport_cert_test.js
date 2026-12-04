@@ -2,6 +2,7 @@
 // net_webtransport.ts) and verification that url_config.ts never accepts cert
 // hashes from untrusted URL parameters.
 
+import { assert, assertJson } from "./assert.js";
 import {
   WT_GetTrustedCertHashes,
   WT_ParseCertHash,
@@ -15,16 +16,6 @@ import {
   WT_Shutdown,
 } from "../src/platform/browser/net_webtransport.ts";
 import { URLCfg_Parse } from "../src/platform/browser/url_config.ts";
-
-function assert(cond, msg) {
-  if (!cond) throw new Error(msg);
-}
-
-function assertEqual(actual, expected, msg) {
-  const a = JSON.stringify(actual);
-  const e = JSON.stringify(expected);
-  if (a !== e) throw new Error(`${msg}: expected ${e}, got ${a}`);
-}
 
 function assertThrows(fn, msg) {
   let threw = false;
@@ -65,10 +56,10 @@ Deno.test("WT cert hashes: accepts Uint8Array, ArrayBuffer, hex, colon-hex, base
     ]);
 
     const got = WT_GetTrustedCertHashes();
-    assertEqual(got.length, 6, "hash count");
+    assertJson(got.length, 6, "hash count");
     for (let i = 0; i < got.length; i++) {
-      assertEqual(got[i].algorithm, "sha-256", `algo[${i}]`);
-      assertEqual(
+      assertJson(got[i].algorithm, "sha-256", `algo[${i}]`);
+      assertJson(
         Array.from(got[i].value),
         Array.from(SAMPLE_BYTES),
         `bytes[${i}]`,
@@ -78,10 +69,10 @@ Deno.test("WT cert hashes: accepts Uint8Array, ArrayBuffer, hex, colon-hex, base
     // Defensive copy: mutating returned buffer does not alter stored value
     got[0].value[0] ^= 0xff;
     const again = WT_GetTrustedCertHashes();
-    assertEqual(again[0].value[0], SAMPLE_BYTES[0], "immutable stored copy");
+    assertJson(again[0].value[0], SAMPLE_BYTES[0], "immutable stored copy");
 
     WT_SetTrustedCertHashes(null);
-    assertEqual(WT_GetTrustedCertHashes(), [], "cleared with null");
+    assertJson(WT_GetTrustedCertHashes(), [], "cleared with null");
   } finally {
     WT_SetTrustedCertHashes(null);
   }
@@ -131,7 +122,7 @@ Deno.test("WT cert hashes: rejects invalid algorithms, lengths, and formats atom
       "mixed valid/invalid rejected",
     );
 
-    assertEqual(
+    assertJson(
       WT_GetTrustedCertHashes().length,
       1,
       "previous valid hash preserved after failed update",
@@ -162,27 +153,27 @@ Deno.test("WT cert hashes: passed to WebTransport constructor only when configur
     // Without cert hashes: 1-arg constructor (options === undefined)
     WT_SetTrustedCertHashes(null);
     await WT_Connect("https://127.0.0.1:4433");
-    assertEqual(calls.length, 1, "connect call recorded");
-    assertEqual(calls[0].options, undefined, "no options without hashes");
+    assertJson(calls.length, 1, "connect call recorded");
+    assertJson(calls[0].options, undefined, "no options without hashes");
 
     // With cert hashes: passes serverCertificateHashes in WT_Connect, WT_QueryRooms, WT_CreateRoom
     WT_SetTrustedCertHashes([SAMPLE_HEX]);
 
     await WT_Connect("https://127.0.0.1:4433");
-    assertEqual(calls.length, 2, "second connect recorded");
+    assertJson(calls.length, 2, "second connect recorded");
     assert(
       Array.isArray(calls[1].options?.serverCertificateHashes),
       "connect passed serverCertificateHashes",
     );
-    assertEqual(
+    assertJson(
       Array.from(calls[1].options.serverCertificateHashes[0].value),
       Array.from(SAMPLE_BYTES),
       "connect hash bytes match",
     );
 
     await WT_QueryRooms("https://127.0.0.1:4433").catch(() => {});
-    assertEqual(calls.length, 3, "queryRooms call recorded");
-    assertEqual(
+    assertJson(calls.length, 3, "queryRooms call recorded");
+    assertJson(
       calls[2].options?.serverCertificateHashes?.length,
       1,
       "queryRooms passed serverCertificateHashes",
@@ -191,8 +182,8 @@ Deno.test("WT cert hashes: passed to WebTransport constructor only when configur
     await WT_CreateRoom("https://127.0.0.1:4433", { map: "e1m1" }).catch(
       () => {},
     );
-    assertEqual(calls.length, 4, "createRoom call recorded");
-    assertEqual(
+    assertJson(calls.length, 4, "createRoom call recorded");
+    assertJson(
       calls[3].options?.serverCertificateHashes?.length,
       1,
       "createRoom passed serverCertificateHashes",
@@ -212,7 +203,7 @@ Deno.test("url_config.ts never accepts certificate hashes from untrusted URLs", 
       `&cfg.certhash=${SAMPLE_HEX}&cfg.serverCertificateHashes=${SAMPLE_B64}`;
     const parsed = URLCfg_Parse(search);
 
-    assertEqual(parsed.cvars, [], "no cfg.* cvar accepted");
+    assertJson(parsed.cvars, [], "no cfg.* cvar accepted");
     assert(
       parsed.messages.some((m) => m.includes("Ignoring cfg.certhash")),
       "cfg.certhash rejected with message",
@@ -221,7 +212,7 @@ Deno.test("url_config.ts never accepts certificate hashes from untrusted URLs", 
       !("certhash" in parsed) && !("serverCertificateHashes" in parsed),
       "parsed URL config has no cert hash field",
     );
-    assertEqual(
+    assertJson(
       WT_GetTrustedCertHashes(),
       [],
       "URLCfg_Parse never populates trusted cert hashes",

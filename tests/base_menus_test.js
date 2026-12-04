@@ -3,22 +3,13 @@
 // picture translates through the colour ranges, the help text fits its page,
 // and the build is deterministic.
 
+import { assertEqual } from "./assert.js";
 import { fileURLToPath } from "node:url";
 import { Gfx_Build } from "../tools/base/gfx.js";
 import { HELP_PAGES } from "../tools/base/help.js";
 import { Base_ReadSources } from "../tools/base/sources.js";
 
 const BASE_DIR = fileURLToPath(new URL("../base", import.meta.url));
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(
-      `${message}: expected ${JSON.stringify(expected)}, got ${
-        JSON.stringify(actual)
-      }`,
-    );
-  }
-}
 
 const sources = Base_ReadSources(BASE_DIR);
 const GLYPH_TEXT = new TextDecoder().decode(sources.get("fonts/small.glyphs"));

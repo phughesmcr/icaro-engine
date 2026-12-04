@@ -1,6 +1,7 @@
 // host_guard.ts: a throw inside a frame doesn't end the frame loop, repeated
 // ones call Host_Error once, and Quake's own errors are left as they were
 
+import { assertEqual } from "./assert.js";
 import {
   HOSTGUARD_CLEAN_FRAMES,
   HostGuard_Create,
@@ -13,12 +14,6 @@ import {
   VID_StopFrameLoop,
   vid_vsync,
 } from "../src/platform/browser/vid_vsync.ts";
-
-function assertEqual(actual, expected, msg) {
-  if (actual !== expected) {
-    throw new Error(msg + ": expected " + expected + ", got " + actual);
-  }
-}
 
 // A guard over a stand-in Host_Frame. next is what the following frames do:
 // "run" to the end, "skip" (as when _Host_FilterTime does) or throw.

@@ -2,6 +2,7 @@
 // the challenge for a request without a token, and Siteverify's answer,
 // with a fake fetch (the test task has no network).
 
+import { assert, assertEqual } from "./assert.js";
 import {
   TURNSTILE_ACTION_CREATE_ROOM,
   Turnstile_Check,
@@ -10,20 +11,6 @@ import {
   TURNSTILE_SITEVERIFY_URL,
   Turnstile_Verify,
 } from "../server/turnstile.js";
-
-function assert(condition, message) {
-  if (condition !== true) throw new Error(message);
-}
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(
-      `${message}: expected ${JSON.stringify(expected)}, got ${
-        JSON.stringify(actual)
-      }`,
-    );
-  }
-}
 
 const CONFIG = Turnstile_ConfigFrom((name) =>
   ({

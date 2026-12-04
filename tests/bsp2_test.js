@@ -3,6 +3,7 @@
 // synthetic: commercial BSP2 data must never be committed.
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
+import { assertEqual } from "./assert.js";
 await import("../src/render/gl_rsurf.ts");
 
 const gl_model = await import("../src/core/gl_model.ts");
@@ -14,12 +15,6 @@ const { SV_HullPointContents, SV_FindTouchedLeafs } = await import(
 );
 const { PM_HullPointContents } = await import("../src/core/client/pmove.ts");
 const { edict_t } = await import("../src/core/progs.ts");
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 function assertThrows(fn, pattern, message) {
   try {

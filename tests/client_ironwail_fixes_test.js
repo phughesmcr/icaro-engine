@@ -1,3 +1,4 @@
+import { assertEqual, assertNear } from "./assert.js";
 import { msg_state } from "../src/core/msg_state.ts";
 // Client fixes taken from Ironwail/QuakeSpasm: the cl_bobcycle 0 guard, the
 // CL_Disconnect reset, the chase camera wall trace, CL_KeepaliveMessage, and
@@ -44,20 +45,6 @@ const { CL_SetPlayerInfo, CL_GetPredictedPlayer } = await import(
 const { R_AddEfrags, R_Efrag_SetExternals } = await import(
   "../src/core/gl_refrag.ts"
 );
-
-function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
-
-function assertNear(actual, expected, epsilon, message) {
-  if (
-    Number.isFinite(actual) !== true || Math.abs(actual - expected) > epsilon
-  ) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 Deno.test("MAX_DLIGHTS and MAX_VISEDICTS have one definition", () => {
   assertEqual(gl_rmain.MAX_DLIGHTS, client.MAX_DLIGHTS, "gl_rmain MAX_DLIGHTS");

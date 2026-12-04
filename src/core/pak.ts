@@ -14,6 +14,12 @@ import { CRC_Init, CRC_ProcessByte, CRC_Value } from "./crc.ts";
 import { COM_SkipPath } from "./sz.ts";
 import { COM_GameDirIsValid } from "../platform/sys.ts";
 import { com_args_state } from "./com_args_state.ts";
+import {
+  PAK_BASE_URL,
+  PAK_ENGINE_URL,
+  Pak_ReadBody,
+  Pak_TakePrefetched,
+} from "../platform/pak_prefetch.ts";
 
 const MAX_FILES_IN_PACK = 2048;
 
@@ -127,6 +133,15 @@ const loadedPacks: pack_t[] = [];
 
 // Virtual files (for loose files not in pak)
 const virtualFiles = new Map<string, Uint8Array>();
+
+// The loose files that take a place in the search path, as in common.c, rather
+// than after every pak: a mod ships these beside its pak (Copper), and
+// SV_SpawnServer and CL_LoadCSProgs read them synchronously
+const GAMEDIR_FILES = ["progs.dat", "csprogs.dat"];
+
+// Those found, by name, from the last game directory that has it loose and
+// not in its paks (COM_LoadGameDirFiles)
+const gamedirFiles = new Map<string, com_file_t>();
 
 // Entries of lazily opened paks already reported missing by COM_FindFile
 const warnedUnfetched = new Set<string>();
@@ -247,7 +262,7 @@ export function COM_AddGameDirectory(
 }
 
 /** Where the app keeps Icaro's engine pak (tools/base/engine_pak.js) */
-export const COM_ENGINE_PAK_URL = "static/icaro/engine.pak";
+export const COM_ENGINE_PAK_URL = PAK_ENGINE_URL;
 
 // Why bytes can't be mounted as a pak, or null. COM_LoadPackFile and
 // COM_LoadPackDirectory stop the game on some of these and trust the rest.
@@ -289,9 +304,13 @@ function COM_PackProblem(bytes: Uint8Array): string | null {
  */
 export async function COM_AddEnginePak(url: string): Promise<boolean> {
   try {
-    // whole, without Range requests: it is small (under 256 KiB)
+    // whole, without Range requests: it is small (under 256 KiB). The
+    // launcher may have fetched it already (platform/pak_prefetch.ts)
+    const prefetched = await Pak_TakePrefetched(url);
     let bytes: Uint8Array;
-    if (typeof Deno !== "undefined" && !/^https?:/.test(url)) {
+    if (prefetched !== null) {
+      bytes = new Uint8Array(prefetched);
+    } else if (typeof Deno !== "undefined" && !/^https?:/.test(url)) {
       bytes = await Deno.readFile(url);
     } else {
       const response = await fetch(url);
@@ -340,6 +359,10 @@ export function COM_AddPack(
  * is the QuakeSpasm one (see com_last_path_id); loose files, which are searched
  * after every pak, have 0, as has the engine pak (COM_AddEnginePak).
  *
+ * progs.dat and csprogs.dat are the exception, searched as common.c does: a
+ * game directory's paks, then its loose file, then the directory below. Such a
+ * loose file has its directory's path_id.
+ *
  * Deliberately not ported: common.c refuses loose files whose name has a
  * '/' or '\\' when !static_registered ("don't ever go beyond base"). Players
  * may add their own loose maps (static/maps/*.bsp) beside the shareware
@@ -350,6 +373,9 @@ export function COM_FindFile(filename: string): com_file_t | null {
 
   // Search through loaded packs (reverse order - last added has priority)
   const found = COM_FindPackFile(search);
+  const loose = COM_FindGameDirFile(search, found);
+  if (loose !== null) return loose;
+
   if (found !== null) {
     const pack = found.pack;
     const file = found.file;
@@ -408,10 +434,24 @@ export function COM_FindFile(filename: string): com_file_t | null {
 export function COM_FileExists(filename: string): number {
   const search = filename.toLowerCase();
   const found = COM_FindPackFile(search);
+  const loose = COM_FindGameDirFile(search, found);
+  if (loose !== null) return loose.path_id;
   if (found !== null) {
     return found.path_id;
   }
   return virtualFiles.has(search) ? 0 : -1;
+}
+
+// The loose file of gamedirFiles that is searched before found (the first pak
+// entry of that name, or null), or null: one from a higher game directory. A
+// directory's own paks beat its loose file.
+function COM_FindGameDirFile(
+  search: string,
+  found: { path_id: number } | null,
+): com_file_t | null {
+  const loose = gamedirFiles.get(search);
+  if (loose === undefined) return null;
+  return found === null || loose.path_id > found.path_id ? loose : null;
 }
 
 // Not in id's common.c. The first entry named search (lower case) in the
@@ -544,7 +584,8 @@ export function COM_ModDirs(): { name: string; path_id: number }[] {
 /**
  * common.c COM_Path_f's lines: every pak, first searched first, then the
  * loose file directories, which this port searches after all paks (C searches
- * each game directory's loose files before the next directory's paks).
+ * each game directory's loose files before the next directory's paks, as
+ * COM_FindFile here does only for progs.dat and csprogs.dat).
  */
 export function COM_SearchPathLines(): string[] {
   const lines: string[] = [];
@@ -557,6 +598,24 @@ export function COM_SearchPathLines(): string[] {
   }
   for (const basePath of looseFileBasePaths) lines.push(basePath);
   return lines;
+}
+
+/**
+ * Not in id's common.c: what the search path holds, for src/app/dev/files.ts.
+ * packs is a copy of the search path, first searched first. loaded (the
+ * preloaded loose files, by lower-case name) and stored (browser storage's, by
+ * lower-case URL; COM_SetUserFiles) are the live maps. Read only.
+ */
+export function COM_Mounts(): {
+  packs: { pack: pack_t; path: string | null; path_id: number }[];
+  loaded: ReadonlyMap<string, Uint8Array>;
+  stored: ReadonlyMap<string, Blob>;
+} {
+  const packs = [];
+  for (const { pack, path, path_id } of com_searchpaths) {
+    if (pack !== null) packs.push({ pack, path, path_id });
+  }
+  return { packs, loaded: virtualFiles, stored: com_userfiles };
 }
 
 /** A map the search path holds (COM_ListMaps) */
@@ -949,42 +1008,74 @@ export function COM_AddVirtualFile(filename: string, data: Uint8Array): void {
 /**
  * Fetches a loose file from URL/path and adds it to virtualFiles.
  * Used for custom maps not included in pak files.
- * In Deno, reads from filesystem. In browser, uses fetch().
  */
 export async function COM_PreloadLooseFile(
   filename: string,
   url: string,
 ): Promise<boolean> {
-  try {
-    let data;
+  const data = await COM_ReadLooseFile(url);
+  if (data === null) return false;
+  virtualFiles.set(filename.toLowerCase(), data);
+  return true;
+}
 
+// The bytes of the loose file at url, or null. In Deno, reads from the
+// filesystem; in the browser, uses fetch().
+async function COM_ReadLooseFile(url: string): Promise<Uint8Array | null> {
+  try {
     // a loose file in the browser's storage (see COM_SetUserFiles) first
     const user = com_userfiles.get(url.toLowerCase());
     if (user !== undefined) {
-      data = new Uint8Array(await user.arrayBuffer());
-    } else if (typeof Deno !== "undefined") {
-      // Load from filesystem in Deno
-      try {
-        data = await Deno.readFile(url);
-      } catch {
-        return false;
-      }
-    } else {
-      // Browser: use fetch
-      const response = await fetch(url);
-      if (!response.ok) {
-        return false;
-      }
+      return new Uint8Array(await user.arrayBuffer());
+    }
+    if (typeof Deno !== "undefined") {
+      return await Deno.readFile(url);
+    }
+    const response = await fetch(url);
+    if (!response.ok) return null;
+    return new Uint8Array(await response.arrayBuffer());
+  } catch {
+    return null;
+  }
+}
 
-      const buffer = await response.arrayBuffer();
-      data = new Uint8Array(buffer);
+/**
+ * Not in id's common.c, which opens loose files when they are asked for. Reads
+ * the loose GAMEDIR_FILES of the game directory dir (ending in '/'), whose paks
+ * are mounted under path_id; a name one of them holds is not looked for. HTTP
+ * has no directory listing, so a browser asks for each name.
+ *
+ * Deviation: over HTTP the base directory (id1) is asked only for what the
+ * player stored, not the web host, so a plain visit makes no request that is
+ * bound to miss.
+ */
+async function COM_LoadGameDirFiles(
+  dir: string,
+  path_id: number,
+  base: boolean,
+): Promise<void> {
+  await Promise.all(GAMEDIR_FILES.map(async (name) => {
+    const packed = com_searchpaths.some((s) =>
+      s.path_id === path_id && s.pack !== null &&
+      s.pack.files.some((f) => f.name === name)
+    );
+    if (packed === true) return;
+
+    const url = dir + name;
+    if (
+      base === true && typeof Deno === "undefined" &&
+      !com_userfiles.has(url.toLowerCase())
+    ) {
+      return;
     }
 
-    virtualFiles.set(filename.toLowerCase(), data);
-    return true;
-  } catch {
-    return false;
-  }
+    const data = await COM_ReadLooseFile(url);
+    // a host that answers a missing file with a page (200, HTML) has none
+    if (data === null || data[0] === 0x3c /* '<' */) return;
+
+    gamedirFiles.set(name, { data: data, size: data.length, path_id });
+    Sys_Printf("Loaded " + url + " (" + data.length + " bytes)\n");
+  }));
 }
 
 /**
@@ -1399,6 +1490,11 @@ async function COM_OpenLazyPack(
   return pack;
 }
 
+/** Whether url is Icaro's base pak, relative or on another origin */
+export function COM_IsBasePakURL(url: string): boolean {
+  return url === PAK_BASE_URL || url.endsWith("/" + PAK_BASE_URL);
+}
+
 /**
  * Fetches a .pak file and returns a Promise<pack_t>. A local path is read in
  * Deno; an http(s) URL, or any URL in the browser, is fetched. A pak bigger
@@ -1406,6 +1502,10 @@ async function COM_OpenLazyPack(
  * that needs a server that honours Range requests: one that ignores them
  * (python3 -m http.server does) answers the first, 12-byte request with the
  * whole pak, which then loads whole as before.
+ * Icaro's base pak is asked for whole at once: it is always small, and a
+ * browser sends Accept-Encoding: identity with Range, so asking for its size
+ * first would bring it uncompressed. If the launcher has fetched it already,
+ * those bytes are used.
  * With optional set, a missing file (Deno NotFound, HTTP 404, or a body that
  * is not a PACK, such as a web host's index.html fallback) returns null
  * without a message, as COM_AddGameDirectory stops quietly at the first
@@ -1459,8 +1559,22 @@ export async function COM_FetchPak(
     }
   }
 
-  // Browser: ask for the header only, to learn the pak's size
-  let response = await fetch(url, { headers: { Range: "bytes=0-11" } });
+  const prefetched = Pak_TakePrefetched(url, onProgress);
+  if (prefetched !== null) {
+    const bytes = await prefetched;
+    // null: it failed, so ask again below
+    if (bytes !== null) {
+      Sys_Printf("Loaded " + url + " (" + bytes.byteLength + " bytes)\n");
+      return COM_LoadPackFile(filename || url, bytes);
+    }
+  }
+
+  // Browser: ask for the header only, to learn the pak's size; Icaro's base
+  // pak is asked for whole (see above)
+  let response = await fetch(
+    url,
+    COM_IsBasePakURL(url) ? undefined : { headers: { Range: "bytes=0-11" } },
+  );
   if (!response.ok) {
     // 416: an empty file, which has no byte 0
     if (response.status === 404) com_fetchmissing = true;
@@ -1515,35 +1629,7 @@ export async function COM_FetchPak(
   }
 
   // 200: the whole pak, either asked for or because Range was ignored
-  let buffer;
-  const contentLength = response.headers.get("content-length");
-
-  if (onProgress && contentLength && response.body) {
-    const total = parseInt(contentLength, 10);
-    const reader = response.body.getReader();
-    const chunks = [];
-    let received = 0;
-
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-
-      chunks.push(value);
-      received += value.length;
-      onProgress(Math.min(1, received / total));
-    }
-
-    buffer = new ArrayBuffer(received);
-    const dest = new Uint8Array(buffer);
-    let offset = 0;
-    for (const chunk of chunks) {
-      dest.set(chunk, offset);
-      offset += chunk.length;
-    }
-  } else {
-    buffer = await response.arrayBuffer();
-    if (onProgress) onProgress(1);
-  }
+  const buffer = await Pak_ReadBody(response, onProgress);
 
   if (optional && !isPack(new Uint8Array(buffer))) return null;
 
@@ -1564,6 +1650,8 @@ export async function COM_FetchPak(
  * other than macOS's are case-sensitive. A URL that does not end in pak0.pak
  * (in either case) is loaded on its own. onProgress runs from 0 to 1 for each
  * pak in turn, since the total size is not known in advance.
+ * Then it reads the directory's loose progs.dat and csprogs.dat
+ * (COM_LoadGameDirFiles).
  */
 export async function COM_AddPakSequence(
   pak0Url: string,
@@ -1579,6 +1667,7 @@ export async function COM_AddPakSequence(
 
   const dir = match[1];
   const path_id = ++com_last_path_id;
+  const base = com_gamedirs.length === 0;
   com_gamedirs.push({ dir, path_id });
   let count = 0;
   for (let i = 0;; i++) {
@@ -1606,6 +1695,9 @@ export async function COM_AddPakSequence(
     COM_AddPack(pak, path_id, dir + name);
     count++;
   }
+
+  // a directory with no pak0.pak is no game directory here (the callers stop)
+  if (count > 0) await COM_LoadGameDirFiles(dir, path_id, base);
 
   return count;
 }
