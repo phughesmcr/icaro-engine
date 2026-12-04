@@ -29,9 +29,12 @@ paks from a picker or drag and drop, lists the games the stored paks can start,
 and the main menu's last row, Launcher, goes back to it. A mod is added by
 typing its folder name; it needs the registered Quake. The missing-data page
 takes the same `.pak` files, now including a mod's (no zips, loose files, saves,
-configs or demos). Steps 7 to 9 aren't built. The measurements of the first
-visit describe `dev` before step 1, and the "Desktop app" paragraph under "What
-each visitor sees" describes `dev` before step 10.
+configs or demos). Step 7, the multiplayer card, is done (**Done (#534)**;
+`intro.ts`): a room code field on the launcher goes to `?room=`, and a room link
+that shows the launcher has a card with its code. Hosting and browsing rooms
+stay in the game's menus. Steps 8 and 9 aren't built. The measurements of the
+first visit describe `dev` before step 1, and the "Desktop app" paragraph under
+"What each visitor sees" describes `dev` before step 10.
 
 The design follows three decisions of the same day (`base-content.md`,
 "Decisions, 2026-12-03"): a first visit starts in Icaro's base and offers
@@ -372,7 +375,7 @@ files.
 | 4    | **Launcher** (**Done (#503)**; replaces base step 11): the screen, Play on the base, LibreQuake card, the launch table above, `icaro` as a pick, `?launcher=1`, the viewport, docs (`vision.md`, README, `librequake-content.md`, the agent hint). |    14 | Every row of the launch table on desktop and phone, both orientations, keyboard only. Slow phone: button time against 761 ms.                    |
 | 5    | **Fast Play** (**Done (#513)**): fetch the Icaro paks after first paint, honour Save-Data.                                                                                                                                                         |     5 | Slow phone Play to engine up, before and after; no fetch with Save-Data on; no LibreQuake or user data ever fetched.                             |
 | 6    | **Your data and library** (**Done (#526)**): import on the launcher, the stored list, a menu row back to the launcher.                                                                                                                             |    14 | Add a synthetic pak and a mod, start each from the list, return to the launcher from the menu.                                                   |
-| 7    | **Multiplayer card**: room code, links on a first visit.                                                                                                                                                                                           |     6 | Two tabs against a local lobby: join by code from the launcher.                                                                                  |
+| 7    | **Multiplayer card** (**Done (#534)**): room code, links on a first visit.                                                                                                                                                                         |     6 | Two tabs against a local lobby: join by code from the launcher.                                                                                  |
 | 8    | **Gamepad and accessibility** pass over the whole launcher.                                                                                                                                                                                        |     6 | A real gamepad; VoiceOver on macOS and iOS; 200% text; reduced motion.                                                                           |
 | 9    | **Art**: the generated backdrop, icons and splash for the launcher.                                                                                                                                                                                |    10 | First screen at phone and desktop sizes; added bytes before first paint.                                                                         |
 | 10   | **Desktop first run** (**Done (#499)**): run the app, confirm the LibreQuake download, fix it (open question 6).                                                                                                                                   |     5 | `deno task desktop` with a fresh profile and no `-lqmirror`.                                                                                     |

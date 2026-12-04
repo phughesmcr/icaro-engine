@@ -943,11 +943,12 @@ Progress:
   `Host_WriteConfiguration`); one without its own reads the directory below's,
   down to id1's. The one config there was is id1's. The web defaults also run
   after hipnotic's and rogue's own `default.cfg` (a deviation), and "reset to
-  defaults" no longer re-binds WASD over a mod's `default.cfg`. Left: archived
-  cvars are also kept one by one for all directories (`cvar.ts`,
-  `quake_cvar_*`), so a directory with no config at all, its own or below,
-  starts from their last values; reset doesn't run `resetcfg` first, as
-  QuakeSpasm's does.
+  defaults" no longer re-binds WASD over a mod's `default.cfg`. **Done (#533):**
+  the per-cvar settings (`quake_cvar_*`) are per game directory too
+  (`quake_cvar_<dir>/<name>`; id1's keep their old keys), and a directory
+  without its own value reads the one below, down to id1's. **Reset to
+  defaults** asks first, then runs `resetcfg` and `default.cfg`, as QuakeSpasm's
+  does.
 - **7.17 Done (#497).** The world shader combines each surface's lightstyles
   from per-style planes of the lightmap arrays, as Ironwail's world shader does,
   so animated and interpolated lightstyles, `gl_overbright` and `r_fullbright`
@@ -989,15 +990,18 @@ g (#521) and f (#524); the status-bar strips with `scr_sbaralpha 1` (#519);
 `cl.forceunderwater` (`//v_water`), a Sound-menu toggle for `snd_waterfx` and
 Controls-menu entries for zoom (#518, #520).
 
-In flight: the split-lightmap batch cost and the unused
-`msurface_t.cached_light`. Phase 8 steps 8.1 (#516) and 8.6 (#514) are done.
+**Done (#532):** the 256-layer lightmap split's cost was measured on `ad_tears`
+(297 blocks, 724 world batches against 686 with one array): within noise on the
+high-end profile; at the worst viewpoint found, about 0.8 ms of 14 on the
+low-end profile on WebGPU, and inconclusive on WebGL2. No change made.
+`msurface_t.cached_light` is removed. Intro design step 7 (**Done (#534)**), the
+#491 leftovers (**Done (#533)**) and stored and offline music in every format
+(**Done (#537)**) are merged too. Phase 8 steps 8.1 (#516) and 8.6 (#514) are
+done.
 
 Waiting:
 
-- Intro design steps 7 to 9 (`intro.ts`).
-- The #491 leftovers (archived cvars shared across game directories, `resetcfg`
-  before reset) wait for the menu session (`menu.ts`).
-- `sw.js` caching of music in paks (#485) waits for #513.
+- Intro design steps 8 and 9 (`intro.ts`).
 
 How the steps are run:
 
@@ -1101,6 +1105,16 @@ no engine arguments.
 or field value, reads their fields typed from the progs with the client's entity
 of the same number, and writes them (`ED_ParseEpair`, then `SV_LinkEdict`)
 behind `guard.ts`'s write check.
+
+**Done (#535):** 8.3. `src/app/dev/view.ts` sets an exact view and freezes the
+clocks and random numbers, and a browser session's `shot` draws through it. One
+build captured in fresh sessions, at a spawn and underwater, is pixel-identical
+on WebGPU and WebGL2 (noise floor 0, `tools/dev/README.md`). `stats` is as 8.2
+left it.
+
+**Done (#536):** 8.5. `deno task dev-tour` (`tools/dev/tour.ts`) loads each map
+of any base or game, headless or in a browser, and fails on errors;
+`deno task perf` takes `--base` and `--game`.
 
 ## Target (2026-11, superseded)
 
