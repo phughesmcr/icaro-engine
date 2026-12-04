@@ -94,11 +94,15 @@ Deno.test("dev-mcp: no eval tool, and no way to one", async () => {
     assertJson(names(await c.request("tools/list", {})), TOOLS, "the tools");
     await refused(c.call("eval", { fn: "() => 1" }), /eval/, "eval");
     await refused(
-      c.call("open", { checkout: "/tmp" }),
-      /checkout/,
+      c.call("open", { backend: "browser", checkout: "/tmp" }),
+      /Unrecognized key.*checkout/s,
       "another checkout",
     );
-    await refused(c.call("open", { ref: "HEAD" }), /ref/, "another commit");
+    await refused(
+      c.call("open", { backend: "browser", ref: "HEAD" }),
+      /Unrecognized key.*ref/s,
+      "another commit",
+    );
     await refused(
       c.call("dev", { session: "s0", module: "../guard", fn: "x" }),
       /module/,
@@ -159,6 +163,8 @@ Deno.test("dev-mcp: a client opens a session, inspects it and closes", async () 
 });
 
 Deno.test("dev-mcp: agent_mcp has no write tool", async () => {
+  // A new play tool goes in this list; one that writes engine state (as eval
+  // or the dev modules do) belongs in dev_mcp.ts instead
   const agent = await mcp_session();
   try {
     assertJson(
