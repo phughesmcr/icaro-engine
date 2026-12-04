@@ -1409,8 +1409,8 @@ async function COM_OpenLazyPack(
   return pack;
 }
 
-// Icaro's base pak, relative or on another origin
-function COM_IsBasePakURL(url: string): boolean {
+/** Whether url is Icaro's base pak, relative or on another origin */
+export function COM_IsBasePakURL(url: string): boolean {
   return url === PAK_BASE_URL || url.endsWith("/" + PAK_BASE_URL);
 }
 

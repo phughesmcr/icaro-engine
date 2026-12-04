@@ -11,6 +11,7 @@ import {
   COM_ENGINE_PAK_URL,
   COM_FetchPak,
   COM_FindFile,
+  COM_IsBasePakURL,
 } from "../src/core/pak.ts";
 import { URLCfg_BaseDirs } from "../src/platform/browser/url_config.ts";
 import {
@@ -107,6 +108,15 @@ Deno.test("Icaro's pak URLs are the ones the engine and the site use", () => {
   assertEqual(PAK_BASE_URL, "static/" + BASE_PAK_PATH, "built base pak");
   assertEqual(PAK_ENGINE_URL, "static/" + ENGINE_PAK_PATH, "engine pak");
   assertEqual(COM_ENGINE_PAK_URL, PAK_ENGINE_URL, "mounted engine pak");
+});
+
+// the browser passes a relative URL, which COM_FetchPak under Deno reads from
+// disk, so the choice of request is checked by itself
+Deno.test("COM_IsBasePakURL: the base pak, relative or absolute, only", () => {
+  assertEqual(COM_IsBasePakURL(PAK_BASE_URL), true, "relative");
+  assertEqual(COM_IsBasePakURL(BASE_URL), true, "absolute");
+  assertEqual(COM_IsBasePakURL("static/pak0.pak"), false, "id1's");
+  assertEqual(COM_IsBasePakURL("x" + PAK_BASE_URL), false, "another folder");
 });
 
 for (const [name, wire] of Object.entries(TRANSFERS)) {
