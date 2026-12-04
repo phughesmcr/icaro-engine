@@ -13,10 +13,11 @@ QuakeWorld-style client prediction.
 
 - `deno task ci`: fmt check, test, lint, check. Must pass before work is done.
 - `deno task test`: full suite, files in parallel (~20 s on 12 cores). One file:
-  `deno test --allow-read --allow-write --allow-env=ICARO_DATA,HOME,USERPROFILE tests/<name>_test.js`
+  `deno test --preload=tests/preload.js --allow-read --allow-write --allow-env=ICARO_DATA,HOME,USERPROFILE tests/<name>_test.js`
   (`--filter` narrows; `dev_run_test.js`, `dev_edicts_test.js`,
   `dev_view_test.js`, `dev_tour_test.js` and `dev_mcp_test.js` also need
-  `--allow-run=deno`).
+  `--allow-run=deno`). The preload gives each file an empty in-memory
+  `localStorage`; Deno's own persists to disk and is shared by all test files.
 - `deno fmt` (80 cols, double quotes, Markdown too), `deno task lint` (zero
   problems), `deno task check`. Prefix unused C-parity params with `_`;
   line-level `// deno-lint-ignore` with a reason only for C-parity state.
@@ -44,6 +45,9 @@ QuakeWorld-style client prediction.
   in the pinned reference engines and in Icaro (`tools/dev/README.md`).
 - `deno task perf [--base <name>] [--game <dir>]`: browser frame times, on
   LibreQuake by default (`tools/browser/README.md`).
+- `deno task bench-ab <bench> --ref <commit>`: a `tools/bench/` benchmark run
+  alternately on a commit and the working tree; fails on a checksum mismatch
+  (`tools/dev/README.md`).
 - `deno task agent-mcp`: stdio MCP server over `server/headless_host.js`.
 - `deno task dev-run <script>`: to inspect or drive the engine, write a few
   lines of script instead of a driver (`tools/dev/README.md`). The default
