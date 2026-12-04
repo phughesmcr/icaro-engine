@@ -30,6 +30,7 @@ These rules are for work on the engine. Helping someone make their own game in a
 - **Module-export globals**: write via owning `set_*` setters; check for duplicated copies across files (e.g. `host_frametime` in `host.ts` and `sv_phys.ts`) and duplicated state (`glquake.ts` vs `gl_rmain.ts`).
 - **Import cycles**: top-level `new Class()` across cycles throws TDZ errors; use hoisted functions or lazy init.
 - Engine-side dev functions are files in `src/app/dev/`. Nothing the game or the servers run may import them; their writes go through `src/app/dev/guard.ts`.
+- `deno task netplay <script>` runs one room on `127.0.0.1` and headless clients with injected latency and loss, and prints what each measured (`tools/netplay/README.md`). Nothing the game or the servers run may import `tools/netplay/`.
 - Benchmark checksums in `tools/bench/` change only when behaviour does.
 - **No DOM at import time**: `src/` modules reached by `server/` or `tests/` must not touch `window`/`document` at import time.
 - **Mission-pack flags** (`rogue`, `hipnotic`, `standard_quake`) are `com_args_state` fields (`com_args_state.ts`), written only by `COM_InitArgv` (`com_args.ts`).
