@@ -1,8 +1,10 @@
 /**
- * The scenario runner: `deno task dev-run <script>`. The script is a local
- * module whose default export gets { open } (session.ts dev_open). What it
- * returns is printed, a string as it is and anything else as JSON, and every
- * session it opened is closed. Web-only: no C counterpart.
+ * The scenario runner: `deno task dev-run [--backend name] [--renderer name]
+ * <script>`. The script is a local module whose default export gets { open }
+ * (session.ts dev_open). The flags are what open takes where the script names
+ * no option of its own. What it returns is printed, a string as it is and
+ * anything else as JSON, and every session it opened is closed. Web-only: no C
+ * counterpart.
  */
 
 import { resolve } from "node:path";
@@ -26,8 +28,50 @@ export function dev_script_path(script: string, cwd: string): string {
   return path;
 }
 
+/** The runner's flags and the script from its command line; null if bad */
+export function dev_args(
+  args: string[],
+): { script: string; defaults: DevOpenOptions } | null {
+  const defaults: Record<string, string> = {};
+  const rest: string[] = [];
+  for (let i = 0; i < args.length; i++) {
+    const flag = /^--(backend|renderer)(?:=(.*))?$/.exec(args[i]);
+    if (flag !== null) {
+      const value = flag[2] ?? args[++i];
+      if (value === undefined || value === "") return null;
+      defaults[flag[1]] = value;
+    } else if (args[i].startsWith("-") === true) {
+      return null;
+    } else {
+      rest.push(args[i]);
+    }
+  }
+  if (rest.length !== 1) return null;
+  return { script: rest[0], defaults: defaults as DevOpenOptions };
+}
+
+/** options over the runner's defaults; renderer is a browser's alone */
+export function dev_options(
+  options: DevOpenOptions,
+  defaults: DevOpenOptions,
+): DevOpenOptions {
+  const { renderer, ...common } = defaults;
+  const merged: DevOpenOptions = { ...common, ...options };
+  if (
+    merged.backend === "browser" && merged.renderer === undefined &&
+    renderer !== undefined
+  ) {
+    merged.renderer = renderer;
+  }
+  return merged;
+}
+
 /** Runs a script and resolves with what its default export returned */
-export async function dev_run(script: string, cwd: string): Promise<unknown> {
+export async function dev_run(
+  script: string,
+  cwd: string,
+  defaults: DevOpenOptions = {},
+): Promise<unknown> {
   const path = dev_script_path(script, cwd);
   const module = await import(pathToFileURL(path).href);
   if (typeof module.default !== "function") {
@@ -35,8 +79,8 @@ export async function dev_run(script: string, cwd: string): Promise<unknown> {
   }
 
   const sessions: Promise<DevSession>[] = [];
-  const open = (options?: DevOpenOptions) => {
-    const session = dev_open(options);
+  const open = (options: DevOpenOptions = {}) => {
+    const session = dev_open(dev_options(options, defaults));
     sessions.push(session);
     return session;
   };
@@ -51,15 +95,20 @@ export async function dev_run(script: string, cwd: string): Promise<unknown> {
 }
 
 if (import.meta.main) {
-  if (Deno.args.length !== 1) {
-    console.error("usage: deno task dev-run <script.js>");
+  const parsed = dev_args(Deno.args);
+  if (parsed === null) {
+    console.error(
+      "usage: deno task dev-run [--backend headless|browser] " +
+        "[--renderer webgpu|webgl] <script.js>",
+    );
     Deno.exit(2);
   }
   try {
     // deno task runs from the repository root; INIT_CWD is where it was typed
     const result = await dev_run(
-      Deno.args[0],
+      parsed.script,
       Deno.env.get("INIT_CWD") ?? Deno.cwd(),
+      parsed.defaults,
     );
     if (result !== undefined) {
       console.log(
