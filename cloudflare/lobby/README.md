@@ -130,11 +130,12 @@ more than 20 in 10 s, block for 10 s.
 
 ## Room names and blocked hosts
 
-A public room's name is its host's player name, and strangers see it. A
+A public room's name is its host's player name, and the public room list sends
+it to anyone who asks. A
 `LOBBY_HOST` for a public room is refused if the name holds a link (a scheme,
 `www.`, or a host name under a common ending) or one of a short list of words
-(`ROOM_NAME_BLOCKED_WORDS` in `server/lobby_rtc.ts`, whole words only). Private
-rooms aren't checked. This stops the obvious, not a determined spammer, and
+(`ROOM_NAME_BLOCKED_WORDS` in `server/lobby_rtc.ts`, whole words only).
+Private rooms aren't checked. This stops the obvious, not a determined spammer, and
 there is no report button.
 
 `BLOCKED_HOSTS` is the operator's kill switch: comma-separated client IP
@@ -147,12 +148,13 @@ addresses out of the repository:
 cd cloudflare/lobby && wrangler secret put BLOCKED_HOSTS
 ```
 
-Setting it deploys the Worker again, which drops the lobby's sockets; a blocked
-address's room doesn't come back, even from a restored socket. It takes rooms off
-the lobby only: players already connected to the host over WebRTC stay
-connected. The lobby doesn't log which address hosts which room, so find the
-address in the Cloudflare dashboard's traffic for `/mp/lobby`. The Deno lobby
-reads the same variable from its environment, at startup.
+Setting it deploys the Worker again, which should drop the lobby's sockets
+[unverified]; a blocked address's room doesn't come back, even from a restored
+socket. It takes rooms off the lobby only: players already connected to the host over WebRTC stay
+connected. The lobby doesn't log which address hosts which room, so the address
+has to come from elsewhere, such as the Cloudflare dashboard's traffic for
+`/mp/lobby` [unverified]. The Deno lobby reads the same variable from its
+environment, at startup.
 
 Bots aren't to join public rooms. The lobby can't tell a bot driving a real
 browser from a player, so it has no check of its own: the `Origin` check turns
