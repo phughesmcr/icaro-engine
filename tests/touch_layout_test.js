@@ -544,7 +544,9 @@ Deno.test("Touch Controls menu: Enter on Edit Layout opens the editor, the arrow
     cmd.Cbuf_Execute();
     assertEqual(opened, 2, "Enter opens it again");
   } finally {
-    for (const [name, value] of savedCvars) cvar.Cvar_Set(name, value);
+    for (const [name, value] of savedCvars) {
+      if (cvar.Cvar_VariableString(name) !== value) cvar.Cvar_Set(name, value);
+    }
     key_state.key_dest = keys.key_game;
     if (!hadWindow) delete globalThis.window;
   }
