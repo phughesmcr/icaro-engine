@@ -1,29 +1,49 @@
-import { assertEqual } from "./assert.js";
+// sv_main.ts: datagrams, movevars and the server's per-client messages.
+import { assert, assertEqual } from "./assert.js";
 import {
   Con_SetPrintFunctions,
+  MSG_WriteByte,
   sizebuf_t,
   SZ_Alloc,
+  SZ_Clear,
 } from "../src/core/common.ts";
+import * as common from "../src/core/common.ts";
 import { edict_t, PR_SetStringsData } from "../src/core/progs.ts";
 import {
   DEFAULT_VIEWHEIGHT,
   SU_ITEMS,
   SU_WEAPON,
   svc_clientdata,
+  svc_particle,
   svc_sound,
+  svc_stufftext,
 } from "../src/games/quake/protocol.ts";
 import { client_t, sv, svs } from "../src/core/server/server.ts";
 import { net_state } from "../src/core/net_state.ts";
 import { GetEdictFieldValue } from "../src/core/pr_edict.ts";
-import "../src/core/server/sv_phys.ts";
+import { sv_edgefriction, sv_maxvelocity } from "../src/core/server/sv_phys.ts";
 import {
+  SV_CheckMovevars,
+  SV_ClearDatagram,
+  SV_ClientDatagramSize,
+  SV_CopyServerDatagram,
   SV_DropClient,
+  SV_StartParticle,
   SV_StartSound,
   SV_WriteClientdataToMessage,
+  SV_WriteMovevars,
 } from "../src/core/server/sv_main.ts";
 import { server_context } from "../src/core/server_context.ts";
 import { host_state } from "../src/core/host_state.ts";
 import { qcvm } from "../src/core/progs_state.ts";
+import {
+  DATAGRAM_MTU,
+  MAX_DATAGRAM,
+  MAX_DATAGRAM_ID,
+  MAX_MSGLEN,
+} from "../src/games/quake/quakedef.ts";
+import { NET_MAXMESSAGE, qsocket_t } from "../src/core/net.ts";
+import { LOOP_QUEUE_BYTES } from "../src/core/net_loop.ts";
 
 Deno.test("SV_StartSound encodes the source edict index", () => {
   const oldProgsSV = server_context.sv;
@@ -165,4 +185,403 @@ Deno.test("SV_DropClient logs the removal with Sys_Printf, as WinQuake's host.c 
 
   assertEqual(logged.join("|"), "Client 100%s removed\n", "system log");
   assertEqual(printed.length, 0, "nothing in the game console");
+});
+
+// PROTO-1: SV_CopyServerDatagram copies sv.datagram into a client's datagram
+// whole when it fits, as id does (sv_main.c:738-739), and otherwise copies
+// whole sound and particle messages from its start while they fit, where id
+// copies nothing. QuakeC MSG_BROADCAST bytes between them are never split.
+const SOUND_SIZE = 17;
+
+// svc_sound, mask, ent/channel, sound, 3 int32 coords
+const PARTICLE_SIZE = 18;
+
+// svc_particle, 3 int32 coords, dir, count, color
+
+const _org = new Float32Array(3);
+
+const _dir = new Float32Array(3);
+
+// Runs body with sv.datagram, the sound precache and the edict count set up
+// for SV_StartSound and SV_StartParticle, then restores them.
+function withServer(body) {
+  const printed = [];
+  common.Con_SetPrintFunctions((fmt) => printed.push(fmt), () => {});
+
+  const saved = {
+    progs_sv: server_context.sv,
+    num_edicts: sv.num_edicts,
+    max_edicts: sv.max_edicts,
+    sound1: sv.sound_precache[1],
+    sound2: sv.sound_precache[2],
+    data: sv.datagram.data,
+    maxsize: sv.datagram.maxsize,
+    cursize: sv.datagram.cursize,
+    allowoverflow: sv.datagram.allowoverflow,
+    overflowed: sv.datagram.overflowed,
+  };
+
+  try {
+    server_context.sv = sv;
+    sv.num_edicts = 8;
+    sv.max_edicts = 600;
+    sv.sound_precache[1] = "test/a.wav";
+    sv.sound_precache[2] = null;
+    sv.datagram.data = new Uint8Array(MAX_DATAGRAM);
+    sv.datagram.maxsize = MAX_DATAGRAM;
+    sv.datagram.allowoverflow = true;
+    SV_ClearDatagram();
+
+    body(new edict_t(7, 105), printed);
+  } finally {
+    SV_ClearDatagram();
+    server_context.sv = saved.progs_sv;
+    sv.num_edicts = saved.num_edicts;
+    sv.max_edicts = saved.max_edicts;
+    sv.sound_precache[1] = saved.sound1;
+    sv.sound_precache[2] = saved.sound2;
+    sv.datagram.data = saved.data;
+    sv.datagram.maxsize = saved.maxsize;
+    sv.datagram.cursize = saved.cursize;
+    sv.datagram.allowoverflow = saved.allowoverflow;
+    sv.datagram.overflowed = saved.overflowed;
+    common.Con_SetPrintFunctions(null, null);
+  }
+}
+
+function sound(entity) {
+  SV_StartSound(entity, 1, "test/a.wav", 255, 1);
+}
+
+function particle() {
+  SV_StartParticle(_org, _dir, 73, 20);
+}
+
+// a QuakeC MSG_BROADCAST message, written a byte at a time
+function qcBytes(n) {
+  for (let i = 0; i < n; i++) {
+    MSG_WriteByte(sv.datagram, 200 + i);
+  }
+}
+
+// a client datagram with `room` bytes free after `used` bytes of its own
+function clientMsg(used, room) {
+  const msg = new sizebuf_t();
+  SZ_Alloc(msg, used + room);
+  msg.maxsize = used + room; // SZ_Alloc rounds small sizes up to 256
+  msg.allowoverflow = false; // as _scdMsg: a bad length check is a Host_Error
+  msg.cursize = used;
+  return msg;
+}
+
+function assertPrefix(msg, used, length, label) {
+  assertEqual(msg.cursize, used + length, label + ": bytes copied");
+  for (let i = 0; i < length; i++) {
+    assertEqual(msg.data[used + i], sv.datagram.data[i], label + ": byte " + i);
+  }
+}
+
+Deno.test("a server datagram that fits is copied whole, as in id", () => {
+  withServer((entity) => {
+    particle();
+    qcBytes(5);
+    sound(entity);
+    qcBytes(3); // trailing QuakeC bytes, after the last mark
+    const size = sv.datagram.cursize;
+    assertEqual(size, PARTICLE_SIZE + 5 + SOUND_SIZE + 3, "datagram size");
+
+    const msg = clientMsg(40, size + 1);
+    SV_CopyServerDatagram(msg);
+    assertPrefix(msg, 40, size, "whole");
+  });
+});
+
+Deno.test("a server datagram that does not fit keeps its first whole messages", () => {
+  withServer((entity) => {
+    particle();
+    sound(entity);
+    particle();
+    sound(entity);
+    assertEqual(sv.datagram.data[0], svc_particle, "first message");
+    assertEqual(sv.datagram.data[PARTICLE_SIZE], svc_sound, "second message");
+
+    // room for the first two and part of the third
+    const two = PARTICLE_SIZE + SOUND_SIZE;
+    const msg = clientMsg(100, two + 10);
+    SV_CopyServerDatagram(msg);
+    assertPrefix(msg, 100, two, "first two");
+
+    // id's strict <: a message that would fill the datagram exactly is left out
+    const exact = clientMsg(100, two);
+    SV_CopyServerDatagram(exact);
+    assertPrefix(exact, 100, PARTICLE_SIZE, "strict <");
+
+    const one = clientMsg(100, two + 1);
+    SV_CopyServerDatagram(one);
+    assertPrefix(one, 100, two, "one byte more");
+
+    // the whole-copy check is strict too
+    const whole = sv.datagram.cursize;
+    const full = clientMsg(0, whole);
+    SV_CopyServerDatagram(full);
+    assertPrefix(full, 0, whole - SOUND_SIZE, "whole size: partial");
+
+    const none = clientMsg(0, PARTICLE_SIZE);
+    SV_CopyServerDatagram(none);
+    assertEqual(none.cursize, 0, "not even the first message fits");
+  });
+});
+
+Deno.test("QuakeC broadcast bytes between messages are copied whole or not at all", () => {
+  withServer((entity) => {
+    sound(entity);
+    qcBytes(10);
+    sound(entity);
+
+    // the first sound and half the QuakeC bytes fit: only the sound
+    const msg = clientMsg(0, SOUND_SIZE + 6);
+    SV_CopyServerDatagram(msg);
+    assertPrefix(msg, 0, SOUND_SIZE, "QuakeC chunk left out");
+
+    const more = clientMsg(0, SOUND_SIZE + 11);
+    SV_CopyServerDatagram(more);
+    assertPrefix(more, 0, SOUND_SIZE + 10, "QuakeC chunk copied whole");
+  });
+});
+
+Deno.test("a full frame still sends a network client its first particles", () => {
+  withServer(() => {
+    // SV_StartParticle stops at MAX_DATAGRAM - 18
+    for (let i = 0; i <= MAX_DATAGRAM / PARTICLE_SIZE; i++) {
+      particle();
+    }
+    const count = Math.floor(sv.datagram.cursize / PARTICLE_SIZE);
+    assertEqual(sv.datagram.cursize, count * PARTICLE_SIZE, "whole particles");
+    if (sv.datagram.cursize <= MAX_DATAGRAM - 2 * PARTICLE_SIZE) {
+      throw new Error("sv.datagram not full: " + sv.datagram.cursize);
+    }
+
+    // a 1400-byte client datagram with the entity writers' 54 bytes left
+    const msg = clientMsg(1346, 54);
+    SV_CopyServerDatagram(msg);
+    assertPrefix(msg, 1346, 2 * PARTICLE_SIZE, "two particles");
+  });
+});
+
+Deno.test("stale marks fall back to id's all-or-nothing copy", () => {
+  withServer((entity, printed) => {
+    // SV_ClearDatagram forgets the last frame's marks
+    sound(entity);
+    sound(entity);
+    SV_ClearDatagram();
+    qcBytes(3 * SOUND_SIZE);
+    const cleared = clientMsg(0, SOUND_SIZE + 5);
+    SV_CopyServerDatagram(cleared);
+    assertEqual(cleared.cursize, 0, "no marks after SV_ClearDatagram");
+
+    // an overflow clears sv.datagram mid-frame: its marks no longer apply
+    SV_ClearDatagram();
+    sv.datagram.maxsize = 3 * SOUND_SIZE;
+    sound(entity);
+    sound(entity);
+    qcBytes(SOUND_SIZE + 10); // overflows and clears, then the rest
+    assertEqual(sv.datagram.overflowed, true, "overflowed");
+    assertEqual(
+      printed.some((s) => s.includes("SZ_GetSpace: overflow")),
+      true,
+      "overflow printed",
+    );
+    sound(entity);
+    const overflowed = clientMsg(0, sv.datagram.cursize - 1);
+    SV_CopyServerDatagram(overflowed);
+    assertEqual(overflowed.cursize, 0, "nothing copied after an overflow");
+
+    // cursize reset without SV_ClearDatagram (as SV_SpawnServer and other
+    // tests do): marks past cursize are ignored
+    sv.datagram.maxsize = MAX_DATAGRAM;
+    sv.datagram.overflowed = false;
+    SV_ClearDatagram();
+    sound(entity);
+    sound(entity);
+    sound(entity);
+    sv.datagram.cursize = 0;
+    qcBytes(2 * SOUND_SIZE);
+    const reset = clientMsg(0, SOUND_SIZE + 5);
+    SV_CopyServerDatagram(reset);
+    assertEqual(reset.cursize, 0, "marks past cursize ignored");
+
+    // the next mark after such a reset starts a fresh table
+    SV_ClearDatagram();
+    sound(entity);
+    sound(entity);
+    sv.datagram.cursize = 0;
+    sound(entity);
+    qcBytes(2 * SOUND_SIZE);
+    const fresh = clientMsg(0, SOUND_SIZE + 5);
+    SV_CopyServerDatagram(fresh);
+    assertPrefix(fresh, 0, SOUND_SIZE, "fresh marks");
+  });
+});
+
+// SV_ClientDatagramSize: FitzQuake/QuakeSpasm give the local client
+// MAX_DATAGRAM and network clients DATAGRAM_MTU; here a network client gets
+// its driver's datagram limit (sock.maxdatagram), clamped.
+// after sv_main.ts: TDZ
+
+Deno.test("the loopback client gets MAX_DATAGRAM, more than id's 1024", () => {
+  const sock = new qsocket_t();
+  sock.address = "LOCAL"; // net_loop.ts's server-side socket
+  assertEqual(SV_ClientDatagramSize(sock), MAX_DATAGRAM, "local limit");
+  if (!(MAX_DATAGRAM > MAX_DATAGRAM_ID)) {
+    throw new Error("MAX_DATAGRAM must exceed id's 1024");
+  }
+  // a sock.maxdatagram on the loopback socket doesn't shrink it
+  sock.maxdatagram = 1150;
+  assertEqual(
+    SV_ClientDatagramSize(sock),
+    MAX_DATAGRAM,
+    "local limit ignores maxdatagram",
+  );
+});
+
+Deno.test("MAX_DATAGRAM leaves room in the loopback queue and fits a demo message", () => {
+  // Loop_SendMessage calls Sys_Error when a reliable message doesn't fit
+  // behind the queued datagrams, which stop at NET_MAXMESSAGE plus one 4-byte
+  // header; tests/max_msglen_test.js runs it
+  if (!(NET_MAXMESSAGE + 4 + MAX_MSGLEN + 4 <= LOOP_QUEUE_BYTES)) {
+    throw new Error("a MAX_MSGLEN message may not fit the loopback queue");
+  }
+  // sv_packetentities_test.js sends a MAX_DATAGRAM datagram through it
+  if (!(MAX_DATAGRAM <= NET_MAXMESSAGE)) {
+    throw new Error("a MAX_DATAGRAM datagram does not fit the loopback queue");
+  }
+  // CL_GetMessage rejects demo messages over MAX_MSGLEN
+  if (!(MAX_DATAGRAM <= MAX_MSGLEN)) {
+    throw new Error("MAX_DATAGRAM exceeds MAX_MSGLEN");
+  }
+});
+
+Deno.test("a WebTransport client gets its datagram limit, capped at DATAGRAM_MTU", () => {
+  const sock = new qsocket_t();
+  sock.address = "10.0.0.1:40001";
+
+  // a typical maxDatagramSize less the 9-byte transport header
+  sock.maxdatagram = 1150;
+  assertEqual(SV_ClientDatagramSize(sock), 1150, "path limit");
+
+  sock.maxdatagram = 1404; // localhost after path MTU discovery
+  assertEqual(
+    SV_ClientDatagramSize(sock),
+    DATAGRAM_MTU,
+    "capped at DATAGRAM_MTU",
+  );
+
+  sock.maxdatagram = 65527;
+  assertEqual(
+    SV_ClientDatagramSize(sock),
+    DATAGRAM_MTU,
+    "a huge value is capped",
+  );
+
+  sock.maxdatagram = 1150.7;
+  assertEqual(SV_ClientDatagramSize(sock), 1150, "whole bytes");
+
+  // below id's 1024 the floor keeps room for the fixed prefix; the driver
+  // sends the rare larger message on its reliable fallback
+  sock.maxdatagram = 300;
+  assertEqual(SV_ClientDatagramSize(sock), MAX_DATAGRAM_ID, "floor");
+});
+
+Deno.test("an unknown datagram limit falls back to id's MAX_DATAGRAM", () => {
+  const sock = new qsocket_t();
+  sock.address = "10.0.0.1:40001";
+  assertEqual(sock.maxdatagram, 0, "a new qsocket_t has no limit");
+  assertEqual(SV_ClientDatagramSize(sock), MAX_DATAGRAM_ID, "zero");
+
+  for (const v of [-1, NaN, Infinity, undefined, null, "1200"]) {
+    sock.maxdatagram = v;
+    assertEqual(
+      SV_ClientDatagramSize(sock),
+      MAX_DATAGRAM_ID,
+      "maxdatagram " + String(v),
+    );
+  }
+
+  // a driver that never sets the field (as the fakes in sv_signon_test.js)
+  assertEqual(
+    SV_ClientDatagramSize({ driver: 0, disconnected: false }),
+    MAX_DATAGRAM_ID,
+    "no field",
+  );
+});
+
+// _movevars carries edgefriction and sv_maxvelocity as args 11 and 12, and
+// SV_CheckMovevars re-sends it when either changes.
+function stufftextOf(msg) {
+  assert(
+    msg.cursize > 0 && msg.data[0] === svc_stufftext,
+    "expected a stufftext",
+  );
+  return new TextDecoder().decode(msg.data.subarray(1, msg.cursize - 1));
+}
+
+Deno.test("SV_WriteMovevars sends edgefriction and sv_maxvelocity as args 11 and 12", () => {
+  const oldEdge = sv_edgefriction.value;
+  const oldMaxvel = sv_maxvelocity.value;
+  try {
+    sv_edgefriction.value = 3;
+    sv_maxvelocity.value = 1500;
+    const msg = new sizebuf_t();
+    msg.data = new Uint8Array(256);
+    msg.maxsize = 256;
+    SV_WriteMovevars(msg);
+    const args = stufftextOf(msg).trim().split(" ");
+    assert(
+      args[0] === "_movevars" && args.length === 14,
+      `got ${args.join(" ")}`,
+    );
+    assert(
+      args[11] === "3" && args[12] === "1500",
+      `got ${args.slice(11).join(" ")}`,
+    );
+  } finally {
+    sv_edgefriction.value = oldEdge;
+    sv_maxvelocity.value = oldMaxvel;
+  }
+});
+
+Deno.test("SV_CheckMovevars re-sends on an edgefriction or sv_maxvelocity change", () => {
+  const msg = sv.reliable_datagram;
+  const oldData = msg.data, oldMax = msg.maxsize;
+  const oldEdge = sv_edgefriction.value;
+  const oldMaxvel = sv_maxvelocity.value;
+  try {
+    msg.data = new Uint8Array(1024);
+    msg.maxsize = 1024;
+    SV_CheckMovevars(); // sync the snapshot
+    SZ_Clear(msg);
+    SV_CheckMovevars();
+    assert(msg.cursize === 0, "nothing changed, nothing to send");
+
+    sv_edgefriction.value = oldEdge + 1;
+    SV_CheckMovevars();
+    assert(
+      stufftextOf(msg).startsWith("_movevars"),
+      "edgefriction change not sent",
+    );
+    SZ_Clear(msg);
+
+    sv_maxvelocity.value = oldMaxvel + 1;
+    SV_CheckMovevars();
+    assert(
+      stufftextOf(msg).includes(" " + (oldMaxvel + 1)),
+      "sv_maxvelocity change not sent",
+    );
+  } finally {
+    SZ_Clear(msg);
+    msg.data = oldData;
+    msg.maxsize = oldMax;
+    sv_edgefriction.value = oldEdge;
+    sv_maxvelocity.value = oldMaxvel;
+  }
 });

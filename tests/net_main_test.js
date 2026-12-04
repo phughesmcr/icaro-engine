@@ -1,0 +1,379 @@
+// net_main.ts and net.ts: the lost flag, multiplayer availability and the
+// server list.
+import { assertEqual } from "./assert.js";
+
+// Load the renderer's module cycle in its safe order.
+await import("../src/render/gl_rsurf.ts");
+const net = await import("../src/core/net.ts");
+const { NET_GetMessage, NET_SendUnreliableMessage, NET_SendMessage } =
+  await import("../src/core/net_main.ts");
+const netMain = await import("../src/core/net_main.ts");
+const { NET_RegisterBrowserTransports } = await import(
+  "../src/app/net_browser.ts"
+);
+const { FakeRTCPeerConnection } = await import("./fake_webrtc.js");
+NET_RegisterBrowserTransports();
+const common = await import("../src/core/common.ts");
+const consolejs = await import("../src/core/console.ts");
+const cmd = await import("../src/core/cmd.ts");
+const sys = await import("../src/platform/sys.ts");
+const { net_state } = await import("../src/core/net_state.ts");
+
+// NET_GetMessage and NET_Send* flag a socket whose connection died with
+// sock.lost, which CL_Disconnect uses to tell a lost connection (reconnect)
+// from a deliberate disconnect (src/cl_reconnect.ts).
+Deno.test("a dead connection flags the socket lost", () => {
+  const FAKE_DRIVER = net.MAX_NET_DRIVERS - 1;
+  const savedDriver = net.net_drivers[FAKE_DRIVER];
+  let alive = true;
+  net.net_drivers[FAKE_DRIVER] = {
+    initialized: true,
+    QGetMessage: () => alive ? 0 : -1,
+    QSendMessage: () => alive ? 1 : -1,
+    SendUnreliableMessage: () => alive ? 1 : -1,
+  };
+
+  const sock = new net.qsocket_t();
+  sock.lost = false;
+  try {
+    sock.driver = FAKE_DRIVER;
+    sock.lastMessageTime = Number.MAX_SAFE_INTEGER; // no timeout
+
+    assertEqual(NET_GetMessage(sock), 0, "quiet");
+    assertEqual(sock.lost, false, "alive");
+
+    alive = false;
+    assertEqual(NET_GetMessage(sock), -1, "read fails");
+    assertEqual(sock.lost, true, "read marks lost");
+
+    // A send that fails while the driver still holds the connection open
+    // (a message too large) is not a lost connection
+    const conn = { connected: true, error: null };
+    sock.driverdata = conn;
+    sock.lost = false;
+    assertEqual(
+      NET_SendMessage(sock, net.net_message),
+      -1,
+      "oversize send fails",
+    );
+    assertEqual(
+      sock.lost,
+      false,
+      "a failed send on a live connection is not lost",
+    );
+
+    conn.connected = false;
+    assertEqual(
+      NET_SendUnreliableMessage(sock, net.net_message),
+      -1,
+      "unreliable send fails",
+    );
+    assertEqual(sock.lost, true, "unreliable send marks lost");
+
+    sock.lost = false;
+    conn.connected = true;
+    conn.error = new Error("reset");
+    assertEqual(NET_SendMessage(sock, net.net_message), -1, "send fails");
+    assertEqual(sock.lost, true, "send after a driver error marks lost");
+  } finally {
+    net.net_drivers[FAKE_DRIVER] = savedDriver;
+  }
+});
+
+// NET_MultiplayerAvailable (src/net_main.ts) after a real NET_Init: the menus
+// ask it before the room list and Start Game, so a browser whose only remote
+// transport is WebRTC (rooms hosted in browsers) must count. Its own file
+// because NET_Init registers the drivers once per process, and
+// tests/net_webrtc_test.js relies on it not having run.
+// NET_Init and the drivers print through Con_Printf; keep the output quiet.
+async function quietly(fn) {
+  const original = console.log;
+  console.log = () => {};
+  try {
+    return await fn();
+  } finally {
+    console.log = original;
+  }
+}
+
+// Deno has WebSocket, and may have WebTransport; take them away so NET_Init
+// sees only the transports a test gives it. Restored afterwards.
+const TRANSPORTS = ["WebTransport", "WebSocket", "RTCPeerConnection"];
+
+async function withTransports(given, fn) {
+  const saved = {};
+  for (const name of TRANSPORTS) {
+    saved[name] = Object.getOwnPropertyDescriptor(globalThis, name);
+    delete globalThis[name];
+  }
+  // The WebRTC driver registers its page-hide handler on window.
+  const hadWindow = "window" in globalThis;
+  if (hadWindow === false) {
+    globalThis.window = { addEventListener() {} };
+  }
+  Object.assign(globalThis, given);
+  try {
+    return await fn();
+  } finally {
+    for (const name of TRANSPORTS) {
+      delete globalThis[name];
+      if (saved[name] !== undefined) {
+        Object.defineProperty(globalThis, name, saved[name]);
+      }
+    }
+    if (hadWindow === false) delete globalThis.window;
+  }
+}
+
+// One test, in order: NET_Init keeps a driver level once it has set it, so
+// the case with no transports has to run first.
+Deno.test("NET_MultiplayerAvailable counts the WebRTC driver", async () => {
+  await withTransports({}, async () => {
+    await quietly(() => netMain.NET_Init());
+    if (netMain.NET_MultiplayerAvailable() !== false) {
+      throw new Error("no remote transport: expected false");
+    }
+  });
+
+  await withTransports(
+    { RTCPeerConnection: FakeRTCPeerConnection },
+    async () => {
+      await quietly(() => netMain.NET_Init());
+      if (netMain.NET_MultiplayerAvailable() !== true) {
+        throw new Error("WebRTC only: expected true");
+      }
+    },
+  );
+});
+
+// The listen, port and slist commands (WinQuake/net_main.c NET_Listen_f,
+// NET_Port_f, NET_Slist_f, Slist_Send, Slist_Poll, PrintSlist) against
+// net_state (src/core/net_state.ts), with stub drivers and a fake clock: no
+// network. Its own file because NET_Init registers the commands once per
+// process, and the transport tests rely on it not having run.
+const printed = [];
+
+common.Con_SetPrintFunctions(
+  (fmt, ...args) =>
+    printed.push(
+      args.length === 0 ? String(fmt) : consolejs._sprintf(fmt, ...args),
+    ),
+  () => {},
+);
+
+let now = 1000;
+
+sys.Sys_SetClockOverride(() => now);
+
+const savedTransports = {};
+
+for (const name of TRANSPORTS) {
+  savedTransports[name] = Object.getOwnPropertyDescriptor(globalThis, name);
+  delete globalThis[name];
+}
+
+try {
+  netMain.NET_Init();
+} finally {
+  for (const name of TRANSPORTS) {
+    if (savedTransports[name] !== undefined) {
+      Object.defineProperty(globalThis, name, savedTransports[name]);
+    }
+  }
+}
+
+/**
+ * A driver that records the calls the listen and slist loops make, and the
+ * driver level each one ran at. found: the host SearchForHosts(false) reports.
+ */
+function stubDriver(name, found) {
+  const calls = [];
+  return {
+    calls,
+    driver: {
+      name,
+      initialized: true,
+      Listen(state) {
+        calls.push(["Listen", state, net_state.net_driverlevel]);
+      },
+      SearchForHosts(xmit) {
+        calls.push(["SearchForHosts", xmit, net_state.net_driverlevel]);
+        if (xmit === false && found !== null) {
+          // as the real drivers do, report each host once per search
+          const n = net_state.hostCacheCount;
+          for (let i = 0; i < n; i++) {
+            if (net.hostcache[i].name === found.name) return;
+          }
+          net.hostcache[n].name = found.name;
+          net.hostcache[n].map = found.map;
+          net.hostcache[n].users = found.users;
+          net.hostcache[n].maxusers = found.maxusers;
+          net.hostcache[n].driver = net_state.net_driverlevel;
+          net_state.hostCacheCount = n + 1;
+        }
+      },
+    },
+  };
+}
+
+/** Runs fn with stub drivers in slots 0 and 1, then restores the slots. */
+function withStubDrivers(found0, found1, fn) {
+  const saved = {
+    d0: net.net_drivers[0],
+    d1: net.net_drivers[1],
+    numdrivers: net_state.net_numdrivers,
+    driverlevel: net_state.net_driverlevel,
+    listening: net_state.listening,
+    hostport: net_state.net_hostport,
+    defaultport: net_state.DEFAULTnet_hostport,
+  };
+  const s0 = stubDriver("stub0", found0);
+  const s1 = stubDriver("stub1", found1);
+  net.net_drivers[0] = s0.driver;
+  net.net_drivers[1] = s1.driver;
+  net_state.net_numdrivers = 2;
+  cmd.Cbuf_Init();
+  printed.length = 0;
+  try {
+    fn(s0, s1);
+  } finally {
+    // Let a search a failed test left behind run out, so its poll procedures
+    // leave the list before the next test schedules them again.
+    for (let i = 0; i < 3; i++) {
+      now += 5;
+      netMain.NET_Poll();
+    }
+    net.net_drivers[0] = saved.d0;
+    net.net_drivers[1] = saved.d1;
+    net_state.net_numdrivers = saved.numdrivers;
+    net_state.net_driverlevel = saved.driverlevel;
+    net_state.listening = saved.listening;
+    net_state.net_hostport = saved.hostport;
+    net_state.DEFAULTnet_hostport = saved.defaultport;
+    net_state.hostCacheCount = 0;
+    net_state.slistInProgress = false;
+    net_state.slistSilent = false;
+    net_state.slistLocal = true;
+    cmd.Cbuf_Init();
+  }
+}
+
+function run(line) {
+  cmd.Cmd_ExecuteString(line, cmd.src_command);
+}
+
+/** Steps the fake clock through NET_Poll until the slist has finished. */
+function pollUntilDone() {
+  for (let i = 0; i < 40 && net_state.slistInProgress === true; i++) {
+    now += 0.1;
+    netMain.NET_Poll();
+  }
+  assertEqual(net_state.slistInProgress, false, "slist finished");
+}
+
+Deno.test("listen sets net_state.listening and tells each initialised driver", () => {
+  withStubDrivers(null, null, (s0, s1) => {
+    run("listen 1");
+    assertEqual(net_state.listening, true, "listen 1");
+    assertEqual(s0.calls.length, 1, "driver 0 told once");
+    assertEqual(s0.calls[0].join(), "Listen,true,0", "driver 0 call");
+    assertEqual(s1.calls[0].join(), "Listen,true,1", "driver 1 call");
+    assertEqual(net_state.net_driverlevel, 1, "loop leaves the last level");
+
+    printed.length = 0;
+    run("listen");
+    assertEqual(printed.join(""), '"listen" is "1"\n', "query prints it");
+    assertEqual(net_state.listening, true, "query keeps it");
+
+    s1.driver.initialized = false;
+    run("listen 0");
+    assertEqual(net_state.listening, false, "listen 0");
+    assertEqual(s0.calls[1].join(), "Listen,false,0", "driver 0 told off");
+    assertEqual(s1.calls.length, 1, "an uninitialised driver is skipped");
+  });
+});
+
+Deno.test("port sets net_hostport and DEFAULTnet_hostport, and relistens", () => {
+  withStubDrivers(null, null, () => {
+    net_state.listening = true;
+    run("port 26010");
+    assertEqual(net_state.net_hostport, 26010, "net_hostport");
+    assertEqual(net_state.DEFAULTnet_hostport, 26010, "DEFAULTnet_hostport");
+    assertEqual(
+      cmd.Cbuf_IsEmpty(),
+      false,
+      "a listening host queues listen 0 / listen 1 for the new port",
+    );
+
+    printed.length = 0;
+    run("port 0");
+    assertEqual(net_state.net_hostport, 26010, "a bad port is refused");
+    run("port");
+    assertEqual(
+      printed.join("").includes('"port" is "26010"'),
+      true,
+      "query prints net_hostport",
+    );
+  });
+});
+
+Deno.test("slist drives slistInProgress and hostCacheCount, then resets the flags", () => {
+  const local = { name: "local", map: "start", users: 1, maxusers: 4 };
+  const remote = { name: "remote", map: "e1m1", users: 2, maxusers: 8 };
+  withStubDrivers(local, remote, (s0, s1) => {
+    net_state.hostCacheCount = 5; // left over from an earlier search
+    net_state.slistLocal = false;
+    netMain.NET_Slist_f();
+    assertEqual(net_state.slistInProgress, true, "in progress");
+    assertEqual(net_state.hostCacheCount, 0, "cache cleared");
+    assertEqual(
+      printed[0],
+      "Looking for Quake servers...\n",
+      "announces the search",
+    );
+
+    // A second slist while one runs does nothing.
+    net_state.hostCacheCount = 3;
+    printed.length = 0;
+    netMain.NET_Slist_f();
+    assertEqual(net_state.hostCacheCount, 3, "running slist not restarted");
+    assertEqual(printed.length, 0, "running slist prints nothing");
+    net_state.hostCacheCount = 0;
+
+    pollUntilDone();
+    assertEqual(s0.calls.length, 0, "slistLocal false skips driver 0");
+    assertEqual(
+      s1.calls.some((c) => c.join() === "SearchForHosts,true,1"),
+      true,
+      "driver 1 sent a query",
+    );
+    assertEqual(net_state.hostCacheCount > 0, true, "driver 1 found a host");
+    const out = printed.join("");
+    assertEqual(out.includes("remote e1m1 2/8\n"), true, "PrintSlist row");
+    assertEqual(out.includes("== end list =="), true, "trailer");
+    assertEqual(net_state.slistSilent, false, "slistSilent reset");
+    assertEqual(net_state.slistLocal, true, "slistLocal reset");
+  });
+});
+
+Deno.test("a silent slist prints nothing and searches the local driver", () => {
+  withStubDrivers(
+    { name: "local", map: "start", users: 1, maxusers: 0 },
+    null,
+    (s0, s1) => {
+      net_state.slistSilent = true;
+      netMain.NET_Slist_f();
+      assertEqual(net_state.slistInProgress, true, "in progress");
+      pollUntilDone();
+      assertEqual(printed.length, 0, "silent");
+      assertEqual(
+        s0.calls.some((c) => c.join() === "SearchForHosts,false,0"),
+        true,
+        "slistLocal true searches driver 0",
+      );
+      assertEqual(s1.calls.length > 0, true, "driver 1 searched too");
+      assertEqual(net.hostcache[0].name, "local", "local host cached");
+      assertEqual(net_state.slistSilent, false, "slistSilent reset");
+    },
+  );
+});

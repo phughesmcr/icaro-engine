@@ -1,11 +1,40 @@
-import { assertNear } from "./assert.js";
-import { edict_t } from "../src/core/progs.ts";
+// sv_phys.ts: server physics.
+import { assertEqual, assertNear } from "./assert.js";
+import { edict_t, PR_SetStatements } from "../src/core/progs.ts";
 import {
   SV_AddGravity,
+  sv_edgefriction,
+  sv_freezenonclients,
   sv_gravity,
   SV_Phys_TestHooks,
+  SV_Physics,
+  SV_Physics_Client,
 } from "../src/core/server/sv_phys.ts";
 import { host_timing } from "../src/core/host_state.ts";
+import { Cmd_ExecuteString, src_command } from "../src/core/cmd.ts";
+import {
+  Cvar_FindVar,
+  Cvar_RegisterVariable,
+  Cvar_Set,
+} from "../src/core/cvar.ts";
+import { OFS_RETURN, OP_CALL0, OP_DONE } from "../src/core/pr_comp.ts";
+import { PR_AllocEdicts } from "../src/core/pr_edict.ts";
+import {
+  client_t,
+  MOVETYPE_NONE,
+  sv,
+  sv as server_sv,
+  svs as server_svs,
+} from "../src/core/server/server.ts";
+import { SV_TestState } from "./sv_test_state.js";
+import { qcvm } from "../src/core/progs_state.ts";
+import { server_context } from "../src/core/server_context.ts";
+import { sizebuf_t } from "../src/core/common.ts";
+import {
+  SV_CheckMovevars,
+  SV_UpdateToReliableMessages,
+} from "../src/core/server/sv_main.ts";
+import { svc_stufftext } from "../src/games/quake/protocol.ts";
 
 Deno.test("SV_AddGravity reads a custom gravity field", () => {
   const gravityFieldOffset = 105;
@@ -62,4 +91,325 @@ Deno.test("SV_AddGravity reads a custom gravity field", () => {
     host_timing.host_frametime = oldFrametime;
     sv_gravity.value = oldGravityValue;
   }
+});
+
+Deno.test("edgefriction console cvar updates the movement setting", () => {
+  const oldString = sv_edgefriction.string;
+  const registered = Cvar_FindVar(sv_edgefriction.name);
+
+  if (registered === null) {
+    Cvar_RegisterVariable(sv_edgefriction);
+  } else if (registered !== sv_edgefriction) {
+    throw new Error("edgefriction name is owned by another cvar");
+  }
+
+  if (Cvar_FindVar("edgefriction") !== sv_edgefriction) {
+    throw new Error("edgefriction is not the registered movement cvar");
+  }
+
+  try {
+    if (Cvar_FindVar("sv_edgefriction") !== null) {
+      throw new Error("obsolete sv_edgefriction cvar is still registered");
+    }
+
+    Cmd_ExecuteString("edgefriction 1.25", src_command);
+    if (sv_edgefriction.value !== 1.25) {
+      throw new Error(
+        `expected edge friction 1.25, got ${sv_edgefriction.value}`,
+      );
+    }
+  } finally {
+    Cvar_Set(sv_edgefriction.name, oldString);
+  }
+});
+
+// sv_freezenonclients (Ironwail): SV_Physics runs only the world and the
+// client slots, and sv.time stands still. Default 0 keeps id's behaviour.
+const G_RECORD = 30;
+
+// global holding the recorder builtin's function number
+
+// Runs two frames: the first with the cvar off, the second with it on.
+// Returns what each frame ran and the server time after it.
+function runFrames() {
+  const saved = {
+    progs: qcvm.progs,
+    pr_builtins: qcvm.pr_builtins,
+    pr_numbuiltins: qcvm.pr_numbuiltins,
+    pr_functions: qcvm.pr_functions,
+    pr_globals_float: qcvm.pr_globals_float,
+    pr_globals_int: qcvm.pr_globals_int,
+    pr_statements: qcvm.pr_statements,
+    progs_sv: server_context.sv,
+    progs_svs: server_context.svs,
+    cvar: [sv_freezenonclients.string, sv_freezenonclients.value],
+  };
+
+  const ran = [];
+  const gs = {
+    self: 0,
+    other: 0,
+    time: 0,
+    StartFrame: 1,
+    PlayerPreThink: 1,
+    PlayerPostThink: 1,
+    force_retouch: 0,
+  };
+
+  // SV_LinkEdict is stubbed: there is no world to link into
+  const restore = SV_TestState({
+    sv: { edicts: PR_AllocEdicts(3, 105), num_edicts: 3, time: 1 },
+    svs: { maxclients: 1, clients: [{ active: true }] },
+    globals: gs,
+    phys: { SV_LinkEdict: () => {} },
+    frametime: 0.1,
+  });
+  const sv = server_sv;
+
+  try {
+    const buffer = new ArrayBuffer(64 * 4);
+    qcvm.pr_globals_float = new Float32Array(buffer);
+    qcvm.pr_globals_int = new Int32Array(buffer);
+    qcvm.pr_globals_int[G_RECORD] = 2;
+    qcvm.pr_builtins = [null, () => ran.push(gs.self)];
+    qcvm.pr_numbuiltins = 2;
+
+    // function 1 calls builtin #1 (function 2), which records self
+    const fn = (first_statement) => ({
+      first_statement,
+      parm_start: 0,
+      locals: 0,
+      profile: 0,
+      s_name: 0,
+      numparms: 0,
+      parm_size: [],
+    });
+    qcvm.pr_functions = [null, fn(0), fn(-1)];
+    PR_SetStatements([
+      { op: OP_CALL0, a: G_RECORD, b: 0, c: 0 },
+      { op: OP_DONE, a: OFS_RETURN, b: 0, c: 0 },
+    ]);
+    qcvm.progs = { numfunctions: 3 };
+
+    server_context.sv = sv;
+    server_context.svs = server_svs;
+
+    // world (0) and a non-client (2) both think this frame; 1 is a live
+    // client, whose PlayerPreThink and PlayerPostThink record it
+    for (const e of [0, 1, 2]) {
+      sv.edicts[e].v.movetype = MOVETYPE_NONE;
+    }
+    const frames = [];
+
+    for (const freeze of [0, 1]) {
+      sv_freezenonclients.string = String(freeze);
+      sv_freezenonclients.value = freeze;
+      for (const e of [0, 2]) {
+        sv.edicts[e].v.think = 1;
+        sv.edicts[e].v.nextthink = sv.time + 0.05;
+      }
+
+      ran.length = 0;
+      SV_Physics();
+      frames.push({
+        ran: ran.join(" "),
+        time: Math.round(sv.time * 1000) / 1000,
+      });
+    }
+
+    return frames;
+  } finally {
+    qcvm.progs = saved.progs;
+    qcvm.pr_builtins = saved.pr_builtins;
+    qcvm.pr_numbuiltins = saved.pr_numbuiltins;
+    qcvm.pr_functions = saved.pr_functions;
+    qcvm.pr_globals_float = saved.pr_globals_float;
+    qcvm.pr_globals_int = saved.pr_globals_int;
+    PR_SetStatements(saved.pr_statements);
+    server_context.sv = saved.progs_sv;
+    server_context.svs = saved.progs_svs;
+    restore();
+    sv_freezenonclients.string = saved.cvar[0];
+    sv_freezenonclients.value = saved.cvar[1];
+  }
+}
+
+Deno.test("sv_freezenonclients defaults to 0", () => {
+  assertEqual(sv_freezenonclients.name, "sv_freezenonclients", "cvar name");
+  assertEqual(sv_freezenonclients.string, "0", "default");
+});
+
+Deno.test("SV_Physics freezes non-clients and time when sv_freezenonclients is set", () => {
+  const [normal, frozen] = runFrames();
+
+  // StartFrame (self 0), the world's think (0), client 1's pre- and
+  // post-think, then entity 2's think
+  assertEqual(normal.ran, "0 0 1 1 2", "cvar off: everything thinks");
+  assertEqual(normal.time, 1.1, "cvar off: time advances");
+
+  // StartFrame, the world and the client still run; entity 2 is past the cap
+  assertEqual(frozen.ran, "0 0 1 1", "cvar on: only the world and clients");
+  assertEqual(frozen.time, 1.1, "cvar on: time stands still");
+});
+
+// Ironwail's forced underwater state, server half: SV_Physics_Client marks a
+// player whose waterlevel PlayerPostThink raises to 3, and
+// SV_WriteUnderwaterOverride stuffs "//v_water <n>" once per change.
+const G_PRETHINK = 30;
+
+// global holding builtin #1's function number
+const G_POSTTHINK = 31;
+
+// and builtin #2's
+
+// Runs fn with a one-client server whose PlayerPreThink and PlayerPostThink
+// set the player's waterlevel from think.pre and think.post
+function withServer(fn) {
+  const saved = {
+    progs: qcvm.progs,
+    pr_builtins: qcvm.pr_builtins,
+    pr_numbuiltins: qcvm.pr_numbuiltins,
+    pr_functions: qcvm.pr_functions,
+    pr_globals_float: qcvm.pr_globals_float,
+    pr_globals_int: qcvm.pr_globals_int,
+    pr_statements: qcvm.pr_statements,
+  };
+  const rd = sv.reliable_datagram;
+  const savedRd = { data: rd.data, maxsize: rd.maxsize, cursize: rd.cursize };
+
+  const client = new client_t();
+  client.message = new sizebuf_t();
+  client.message.data = new Uint8Array(1024);
+  client.message.maxsize = 1024;
+  client.active = true;
+  client.spawned = true;
+
+  const restore = SV_TestState({
+    sv: { edicts: PR_AllocEdicts(2, 105), num_edicts: 2, time: 1 },
+    svs: { maxclients: 1, clients: [client] },
+    globals: {
+      self: 0,
+      other: 0,
+      time: 0,
+      PlayerPreThink: 1,
+      PlayerPostThink: 2,
+    },
+    phys: { SV_LinkEdict: () => {} }, // there is no world to link into
+    frametime: 0.1,
+  });
+
+  try {
+    const player = sv.edicts[1];
+    player.v.movetype = MOVETYPE_NONE;
+    client.edict = player;
+    client.old_frags = player.v.frags;
+
+    const think = { pre: null, post: null };
+    const set = (level) => {
+      if (level !== null) player.v.waterlevel = level;
+    };
+
+    const buffer = new ArrayBuffer(64 * 4);
+    qcvm.pr_globals_float = new Float32Array(buffer);
+    qcvm.pr_globals_int = new Int32Array(buffer);
+    qcvm.pr_globals_int[G_PRETHINK] = 3;
+    qcvm.pr_globals_int[G_POSTTHINK] = 4;
+    qcvm.pr_builtins = [null, () => set(think.pre), () => set(think.post)];
+    qcvm.pr_numbuiltins = 3;
+
+    // functions 1 and 2 are the thinks, which call builtins 3 and 4
+    const func = (first_statement) => ({
+      first_statement,
+      parm_start: 0,
+      locals: 0,
+      profile: 0,
+      s_name: 0,
+      numparms: 0,
+      parm_size: [],
+    });
+    qcvm.pr_functions = [null, func(0), func(2), func(-1), func(-2)];
+    PR_SetStatements([
+      { op: OP_CALL0, a: G_PRETHINK, b: 0, c: 0 },
+      { op: OP_DONE, a: 0, b: 0, c: 0 },
+      { op: OP_CALL0, a: G_POSTTHINK, b: 0, c: 0 },
+      { op: OP_DONE, a: 0, b: 0, c: 0 },
+    ]);
+    qcvm.progs = { numfunctions: 5 };
+
+    rd.data = new Uint8Array(1024);
+    rd.maxsize = 1024;
+    SV_CheckMovevars(); // sync the snapshot so no _movevars is queued
+    rd.cursize = 0;
+
+    // One physics frame, then what the reliable message gained
+    const frame = (pre, post) => {
+      think.pre = pre;
+      think.post = post;
+      SV_Physics_Client(player, 1);
+    };
+    const flush = () => {
+      client.message.cursize = 0;
+      SV_UpdateToReliableMessages();
+      return client.message.data.slice(0, client.message.cursize);
+    };
+
+    fn({ client, player, frame, flush });
+  } finally {
+    Object.assign(qcvm, saved);
+    PR_SetStatements(saved.pr_statements);
+    rd.data = savedRd.data;
+    rd.maxsize = savedRd.maxsize;
+    rd.cursize = savedRd.cursize;
+    restore();
+  }
+}
+
+function stufftext(bytes) {
+  if (bytes.length === 0) return "";
+  assertEqual(bytes[0], svc_stufftext, "svc");
+  assertEqual(bytes[bytes.length - 1], 0, "terminator");
+  return new TextDecoder().decode(bytes.subarray(1, -1));
+}
+
+Deno.test("a PostThink that raises waterlevel to 3 sends //v_water 1 then 0", () => {
+  withServer(({ frame, flush }) => {
+    frame(0, null);
+    assertEqual(stufftext(flush()), "", "dry player");
+
+    frame(1, 3);
+    assertEqual(stufftext(flush()), "//v_water 1\n", "forced");
+    assertEqual(stufftext(flush()), "", "sent once");
+
+    // the mod keeps forcing it, from a waterlevel the engine reset
+    frame(0, 3);
+    assertEqual(stufftext(flush()), "", "unchanged");
+
+    frame(0, null);
+    assertEqual(stufftext(flush()), "//v_water 0\n", "cleared");
+    assertEqual(stufftext(flush()), "", "sent once");
+  });
+});
+
+Deno.test("a player already at waterlevel 3 before PostThink is not forced", () => {
+  withServer(({ player, frame, flush }) => {
+    frame(3, null);
+    assertEqual(player.forcewater, false, "under real water");
+    frame(3, 3);
+    assertEqual(stufftext(flush()), "", "nothing sent");
+
+    frame(0, 2);
+    assertEqual(stufftext(flush()), "", "waist deep is not enough");
+  });
+});
+
+Deno.test('"//v_water" waits for the client to spawn', () => {
+  withServer(({ client, player, frame, flush }) => {
+    client.spawned = false;
+    frame(0, 3);
+    assertEqual(stufftext(flush()), "", "not before begin");
+    assertEqual(player.sendforcewater, true, "still pending");
+
+    client.spawned = true;
+    assertEqual(stufftext(flush()), "//v_water 1\n", "after begin");
+  });
 });

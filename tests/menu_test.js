@@ -1,10 +1,24 @@
+// menu.ts: menus, saving and scaling.
 import { assertEqual } from "./assert.js";
 import { key_state } from "../src/core/key_state.ts";
-const cmd = await import("../src/core/cmd.ts");
-const keys = await import("../src/core/keys.ts");
 import { menu_state } from "../src/games/quake/menu_state.ts";
 import { com_args_state } from "../src/core/com_args_state.ts";
+import { TC_BindClient, TC_RestoreState, TC_SetState } from "./client_bind.js";
+
+// Load the renderer's module cycle in its safe order.
+await import("../src/render/gl_rsurf.ts");
+const cmd = await import("../src/core/cmd.ts");
+const keys = await import("../src/core/keys.ts");
 const menu = await import("../src/games/quake/menu.ts");
+globalThis.window = { devicePixelRatio: 1 };
+const cvar = await import("../src/core/cvar.ts");
+const draw = await import("../src/core/gl_draw.ts");
+const screen = await import("../src/core/client/gl_screen.ts");
+cmd.Cbuf_Init();
+cmd.Cmd_Init();
+keys.Key_Init();
+menu.M_Init();
+TC_BindClient();
 
 Deno.test("customize controls binds printable and named keys", () => {
   const oldBindings = keys.keybindings.slice();
@@ -380,4 +394,233 @@ Deno.test("the game options menu offers LibreQuake's levels once it is mounted, 
 
   // the third right wrapped round
   assertEqual(menu.M_StartLevel().name, "lq_e0m1", "the level list wraps");
+});
+
+Deno.test("load menu discovers and opens browser save slots", () => {
+  const oldStorageDescriptor = Object.getOwnPropertyDescriptor(
+    globalThis,
+    "localStorage",
+  );
+  const oldWindowDescriptor = Object.getOwnPropertyDescriptor(
+    globalThis,
+    "window",
+  );
+  const saved = new Map();
+  const comment = "THE_NECROPOLIS_KILLS_12_15_____________";
+  saved.set("quake_save_s0", "5\n" + comment + "\nrest");
+  Object.defineProperty(globalThis, "localStorage", {
+    configurable: true,
+    value: {
+      getItem(key) {
+        return saved.has(key) ? saved.get(key) : null;
+      },
+    },
+  });
+  Object.defineProperty(globalThis, "window", {
+    configurable: true,
+    value: { devicePixelRatio: 1 },
+  });
+
+  key_state.key_dest = keys.key_game;
+  let loadedSlot = null;
+  const glyphs = [];
+
+  try {
+    cmd.Cbuf_Init();
+    cmd.Cmd_Init();
+    cmd.Cmd_AddCommand("load", () => {
+      loadedSlot = cmd.Cmd_Argv(1);
+    });
+    menu.M_Init();
+    TC_BindClient({
+      Draw_CachePic: () => ({ width: 0, height: 0 }),
+      Draw_Character: (x, y, code) => {
+        if (y === 52 && x >= 16 && x < 16 + 39 * 8) {
+          glyphs.push(code - 128);
+        }
+      },
+      S_LocalSound: () => {},
+      IN_RequestPointerLock: () => {},
+    });
+
+    cmd.Cmd_ExecuteString("menu_load");
+    assertEqual(menu_state.m_state, menu.m_load, "load menu state");
+    assertEqual(key_state.key_dest, keys.key_menu, "load menu key destination");
+    menu.M_Draw();
+    const drawnComment = String.fromCharCode(...glyphs.slice(0, 39));
+    assertEqual(drawnComment, comment.replace(/_/g, " "), "save comment text");
+
+    menu.M_Keydown(keys.K_ENTER);
+    cmd.Cbuf_Execute();
+    assertEqual(loadedSlot, "s0", "selected save slot");
+    assertEqual(menu_state.m_state, menu.m_none, "closed load menu state");
+    assertEqual(key_state.key_dest, keys.key_game, "game key destination");
+  } finally {
+    if (oldStorageDescriptor === undefined) {
+      delete globalThis.localStorage;
+    } else {
+      Object.defineProperty(globalThis, "localStorage", oldStorageDescriptor);
+    }
+    if (oldWindowDescriptor === undefined) {
+      delete globalThis.window;
+    } else {
+      Object.defineProperty(globalThis, "window", oldWindowDescriptor);
+    }
+  }
+});
+
+// gl_draw's default video is 640x480 at devicePixelRatio 1, and the element
+// is the same size. The automatic UI scale is 2 (a 320x240 screen);
+// scr_menuscale 1 gives a 640x480 menu canvas.
+const W = 640;
+
+const H = 480;
+
+function withScale(value, fn) {
+  const old = menu.scr_menuscale.string;
+  try {
+    cvar.Cvar_Set("scr_menuscale", String(value));
+    fn();
+  } finally {
+    cvar.Cvar_Set("scr_menuscale", old);
+    key_state.key_dest = keys.key_game;
+  }
+}
+
+// Click at an element point in the main menu; returns the menu state
+function clickMain(x, y) {
+  cmd.Cmd_ExecuteString("menu_main");
+  menu.M_MouseButton(x, y, W, H);
+  menu.M_Keydown(keys.K_MOUSE1);
+  return menu_state.m_state;
+}
+
+Deno.test("scr_menuscale is registered, archived and automatic by default", () => {
+  const v = cvar.Cvar_FindVar("scr_menuscale");
+  assertEqual(v !== null && v.string, "0", "default 0");
+  assertEqual(v.archive, true, "archived");
+});
+
+Deno.test("the mouse maps through the menu scale", () => {
+  // Element ( 260, 202 ): menu ( 130, 81 ) at scale 2, Options (row 2)
+  withScale(
+    0,
+    () => assertEqual(clickMain(260, 202), menu.m_options, "automatic scale"),
+  );
+
+  // The same point is menu ( 100, 62 ) at scale 1, Multiplayer (row 1)
+  withScale(
+    1,
+    () =>
+      assertEqual(clickMain(260, 202), menu.m_multiplayer, "scr_menuscale 1"),
+  );
+
+  // Clamped to what fits 320x200: min( 640 / 320, 480 / 200 ) = 2
+  withScale(
+    5,
+    () => assertEqual(clickMain(260, 202), menu.m_options, "clamped to 2"),
+  );
+});
+
+Deno.test("M_Draw restores the automatic scale", () => {
+  withScale(1, () => {
+    cmd.Cmd_ExecuteString("menu_main");
+    menu.M_Draw();
+    assertEqual(
+      draw.Draw_GetVirtualWidth(),
+      320,
+      "automatic virtual width after drawing",
+    );
+  });
+});
+
+Deno.test("the modal YES/NO is hit on the automatic scale", () => {
+  withScale(1, () => {
+    cmd.Cmd_ExecuteString("menu_main");
+    keys.Key_BeginModal(() => {});
+
+    try {
+      // find YES and NO on the 320x240 screen the dialog is drawn on
+      let yes = null;
+      let no = null;
+      for (let y = 0; y < 240 && (yes === null || no === null); y++) {
+        for (let x = 0; x < 320; x++) {
+          const c = screen.SCR_ModalYesNoAt(x, y);
+          if (c === 1 && yes === null) yes = [x, y];
+          if (c === 0 && no === null) no = [x, y];
+        }
+      }
+
+      if (yes === null || no === null) {
+        throw new Error("test setup: no YES/NO hit boxes");
+      }
+
+      menu.M_Mousemove(no[0] * 2, no[1] * 2, W, H);
+      assertEqual(keys.Key_ModalYes(), false, "NO under the mouse");
+      menu.M_Mousemove(yes[0] * 2, yes[1] * 2, W, H);
+      assertEqual(keys.Key_ModalYes(), true, "YES under the mouse");
+    } finally {
+      keys.Key_Event(keys.K_ESCAPE, true);
+      keys.Key_Event(keys.K_ESCAPE, false);
+    }
+  });
+});
+
+Deno.test("the menu is drawn on the menu canvas", () => {
+  const drawn = [];
+  TC_BindClient({
+    Draw_CachePic: () => ({ width: 100, height: 20 }),
+    Draw_TransPic: (x, y) => drawn.push([x, y]),
+    Draw_Pic: () => {},
+    Draw_SubPic: () => {},
+    Draw_Character: () => {},
+  });
+
+  // qplaque is the first pic, at menu ( 16, 4 )
+  withScale(0, () => {
+    cmd.Cmd_ExecuteString("menu_main");
+    drawn.length = 0;
+    menu.M_Draw();
+    assertEqual(drawn[0].join(","), "16,24", "centred in 320x240");
+  });
+
+  withScale(1, () => {
+    cmd.Cmd_ExecuteString("menu_main");
+    drawn.length = 0;
+    menu.M_Draw();
+    assertEqual(drawn[0].join(","), "176,144", "centred in 640x480");
+  });
+});
+
+Deno.test("a touch on the modal YES answers it at any menu scale", () => {
+  TC_SetState({ host_timing: { realtime: 100 } });
+
+  withScale(1, () => {
+    cmd.Cmd_ExecuteString("menu_main");
+    let answer = null;
+    keys.Key_BeginModal((yes) => {
+      answer = yes;
+    });
+
+    try {
+      let yes = null;
+      for (let y = 0; y < 240 && yes === null; y++) {
+        for (let x = 0; x < 320 && yes === null; x++) {
+          if (screen.SCR_ModalYesNoAt(x, y) === 1) yes = [x, y];
+        }
+      }
+      if (yes === null) throw new Error("test setup: no YES hit box");
+
+      menu.M_TouchInput(yes[0] * 2, yes[1] * 2, W, H);
+      assertEqual(keys.Key_ModalActive(), false, "answered");
+      assertEqual(answer, true, "YES");
+    } finally {
+      if (keys.Key_ModalActive()) {
+        keys.Key_Event(keys.K_ESCAPE, true);
+        keys.Key_Event(keys.K_ESCAPE, false);
+      }
+
+      TC_RestoreState();
+    }
+  });
 });
