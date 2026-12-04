@@ -3,7 +3,7 @@
 // these as dev("cvars", "find", "r_*") or dev("cvars", "get", "fov"), headless
 // or on the Vite dev server, so arguments and results are plain JSON. Nothing
 // here writes engine state, and nothing the game or the room server loads may
-// import src/app/dev/. Who set a value last is not recorded (step 8.8).
+// import src/app/dev/.
 
 import { Cvar_FindVar, type cvar_t } from "../../core/cvar.ts";
 import { cvar_state } from "../../core/cvar_state.ts";
@@ -23,6 +23,11 @@ export interface dev_cvar_t {
   server?: boolean;
   /** made by set or seta, not by the engine's or a game's code */
   userDefined?: boolean;
+  /**
+   * who set the value last (cvar.ts cvar_t.source, step 8.8): "code",
+   * "stored", "console", "stuffcmd", "url", or the exec'd file's name
+   */
+  source?: string;
   /** platform/trust.ts: "SERVER_OK", "URL_SAFE" */
   trust?: string[];
 }
@@ -57,6 +62,7 @@ function Dev_Cvar(v: cvar_t): dev_cvar_t {
     archive: v.archive === true,
     server: v.server === true,
     userDefined: v.userdefined === true,
+    source: v.source ?? "code",
     trust: Dev_TrustNames(v.flags),
   };
 }

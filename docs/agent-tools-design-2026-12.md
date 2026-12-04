@@ -186,9 +186,22 @@ fixed tool will (#462, #466, #485).
 ### Tools
 
 - **cvars** (`cvars.ts`): name, value, default, flags (`archive`, `server`,
-  trust), registered or not. **Source** (who set it last: code, `default.cfg`,
-  `config.cfg`, `autoexec.cfg`, console, `stuffcmd`, URL, stored cvar) does not
-  exist today; 8.8 records it in `cvar.ts` and `cmd.ts`.
+  trust), registered or not. **Source**, who set it last (`cvar.ts`
+  `cvar_t.source`, with the command buffer's per-byte tags in `cmd.ts`):
+  - `code`: registration, or a call from the engine, the game, QuakeC, the menu
+    or a dev tool;
+  - `stored`: the saved setting registration read;
+  - `url`: a URL parameter;
+  - `stuffcmd`: a remote server;
+  - `console`: a cvar command from no file (typed, a key bind, an alias there,
+    the command line, `localcmd`);
+  - else the file `exec` read the command from, lowercased: `default.cfg` (the
+    web defaults with it), `config.cfg` (a saved config too), `autoexec.cfg` and
+    so on.
+
+  Only the cvar commands (`<cvar> <value>`, `set`, `seta`, `toggle`, `cycle`,
+  `cycleback`, `inc`, `reset`, `resetall`, `resetcfg`) record a command's
+  source; other commands that set a cvar, such as `name`, leave `code`.
 - **commands**: commands and aliases with their trust flags.
 - **files**: the search path and paks; for a name, every place that has it,
   which one wins, size and SHA-256. This would have shown #468's loose

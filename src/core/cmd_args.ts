@@ -19,6 +19,15 @@ export function Cmd_FromServer(): boolean {
   return cmd_state.cmd_server_text;
 }
 
+/**
+ * Web-only: who the command running now came from, as cvar_t.source records
+ * it: "stuffcmd" for a remote server's, else the file exec read it from, else
+ * "console"
+ */
+export function Cmd_TextSource(): string {
+  return cmd_state.cmd_server_text ? "stuffcmd" : cmd_state.cmd_text_source;
+}
+
 export function Cmd_Argc(): number {
   return cmd_argc;
 }
