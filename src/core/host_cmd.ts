@@ -126,7 +126,6 @@ import {
   COM_EnsureFile,
   COM_FindFile,
   COM_GameDirExists,
-  COM_IcaroBaseMounted,
   COM_ListGameDirs,
   COM_ListMaps,
   COM_SearchPathLines,
@@ -715,13 +714,9 @@ function Host_Game_f(): void {
     return;
   }
 
-  // disable shareware quake (COM_CheckRegistered would stop the new page);
-  // not on Icaro's own base, which COM_CheckRegistered lets a game run on
+  // disable shareware quake (COM_CheckRegistered would stop the new page)
   const registered = com_args_state.registered;
-  if (
-    (registered === null || registered.value === 0) &&
-    COM_IcaroBaseMounted() === false
-  ) {
+  if (registered === null || registered.value === 0) {
     Con_Printf("You must have the registered version to use modified games\n");
     return;
   }
