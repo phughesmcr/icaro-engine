@@ -578,6 +578,10 @@ Deno.test("R_RenderDlights uses additive coronas with zero PointLights and no fi
     );
     gl_rlight.R_RenderDlights(cl_frame, scene);
     assertEqual(scene.children.length, 0, "coronas removed without flashblend");
+
+    glquake.gl_flashblend.value = 1;
+    gl_rlight.R_RenderDlights(cl_frame, scene);
+    assertEqual(scene.children.length, 1, "corona back with flashblend 1");
   } finally {
     glquake.gl_flashblend.value = 1;
     cl.time = 10;

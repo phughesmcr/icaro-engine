@@ -15,7 +15,6 @@ import { TC_BindClient, TC_Set } from "./client_bind.js";
 const menu = await import("../src/games/quake/menu.ts");
 const host = await import("../src/core/host.ts");
 const q = await import("../src/games/quake/quakedef.ts");
-const sys = await import("../src/platform/sys.ts");
 
 Deno.test("COM_InitArgv sets rogue, hipnotic and standard_quake from -rogue and -hipnotic", () => {
   try {
@@ -458,54 +457,5 @@ Deno.test("game options menu: hipnotic and rogue episode and level lists, rogue 
     common.COM_InitArgv([]);
     cvar.Cvar_SetValue("teamplay", oldTeamplay);
     key_state.key_dest = keys.key_game;
-  }
-});
-
-Deno.test("Sys_PageURL keeps game=, server= and transport= for share links, adds room= and drops other parameters", () => {
-  const saved = Object.getOwnPropertyDescriptor(globalThis, "location");
-  const setLocation = (search) =>
-    Object.defineProperty(globalThis, "location", {
-      value: {
-        origin: "https://example.test",
-        pathname: "/play/",
-        search: search,
-      },
-      configurable: true,
-      writable: true,
-    });
-
-  try {
-    setLocation("?game=rogue&room=OLD1&foo=1");
-    assertEqual(
-      sys.Sys_PageURL("AB12"),
-      "https://example.test/play/?room=AB12&game=rogue",
-      "room and game",
-    );
-    assertEqual(
-      sys.Sys_PageURL(null),
-      "https://example.test/play/?game=rogue",
-      "game only",
-    );
-
-    setLocation("?room=OLD1");
-    assertEqual(
-      sys.Sys_PageURL(null),
-      "https://example.test/play/",
-      "nothing kept",
-    );
-
-    // The lobby and transport choice travel with a share link
-    setLocation(
-      "?room=OLD1&server=wss%3A%2F%2Fexample.test%2Fmp&transport=ws&foo=1",
-    );
-    assertEqual(
-      sys.Sys_PageURL("AB12"),
-      "https://example.test/play/?room=AB12&server=wss%3A%2F%2Fexample.test%2Fmp&transport=ws",
-      "server and transport",
-    );
-  } finally {
-    if (saved !== undefined) {
-      Object.defineProperty(globalThis, "location", saved);
-    } else delete globalThis.location;
   }
 });

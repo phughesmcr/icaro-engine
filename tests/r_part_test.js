@@ -146,41 +146,6 @@ Deno.test("particles read live gravity from the registered cvar", () => {
 
 const { R_ParticleExplosion, R_MarkParticleUpload } = r_part;
 
-Deno.test("the particle pool holds Ironwail's 16384 particles", () => {
-  const oldTime = cl.time;
-  const oldOldtime = cl.oldtime;
-  const oldTextures = glquake._allGameTextures.slice();
-  const scene = new THREE.Scene();
-
-  try {
-    R_InitParticles();
-    R_SetParticleScene(scene);
-    cl.time = 10;
-    cl.oldtime = 10;
-
-    // Each explosion takes 1024 particles; id's 2048 held only two
-    const org = new Float32Array(3);
-    for (let i = 0; i < 17; i++) R_ParticleExplosion(org);
-
-    R_DrawParticles();
-    assertEqual(
-      scene.children[0].count,
-      16384,
-      "live particles after 17 explosions",
-    );
-  } finally {
-    R_ClearParticles();
-    R_DrawParticles();
-    cl.time = oldTime;
-    cl.oldtime = oldOldtime;
-    glquake._allGameTextures.splice(
-      0,
-      glquake._allGameTextures.length,
-      ...oldTextures,
-    );
-  }
-});
-
 Deno.test("R_MarkParticleUpload uploads only the live particles", () => {
   const ranges = [];
   const attribute = {

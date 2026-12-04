@@ -113,14 +113,6 @@ Deno.test("R_DrawAliasModel drives GPU alias lighting uniforms with zero CPU col
   }
 });
 
-Deno.test("GL_AliasLight doubles the clamped level for gl_overbright_models", () => {
-  // Ironwail's alias vertex shader: clamp to 1, then double (display space)
-  assertEqual(gl_mesh.GL_AliasLight(0.2, true), 0.4, "doubles");
-  assertEqual(gl_mesh.GL_AliasLight(1.8, true), 2, "clamp then double");
-  assertEqual(gl_mesh.GL_AliasLight(-1, true), 0, "negative is dark");
-  assertEqual(gl_mesh.GL_AliasLight(1.8), 1, "without overbright clamps");
-});
-
 // GL_DrawAliasFrame: every pose of an alias model shares one index attribute,
 // so a pose change doesn't make a new attribute and GL buffer.
 // Two poses of one 4-vertex strip (two triangles).
@@ -171,6 +163,10 @@ Deno.test("GL_AliasLight clamps like glColor3f and stays in display space", () =
   // no sRGB decode: the level is what glColor3f was given
   assertNear(GL_AliasLight(128 / 255), 128 / 255, 1e-9, "mid");
   assertNear(GL_AliasLight(5 / 255), 5 / 255, 1e-9, "dim");
+  // gl_overbright_models doubles the clamped level
+  assertNear(GL_AliasLight(0.2, true), 0.4, 1e-9, "overbright doubles");
+  assertNear(GL_AliasLight(1.8, true), 2, 1e-9, "clamp then double");
+  assertNear(GL_AliasLight(-1, true), 0, 1e-9, "overbright negative is dark");
 });
 
 // R_GetAliasMaterial caches by skin texture: a single-frame skin, whose four
