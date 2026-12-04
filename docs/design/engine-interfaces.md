@@ -431,7 +431,7 @@ How it is bound and filled:
   arrays, `refdef` and `fog` are plain fields now (the import cycle is gone). A
   getter that returns a double allocates a heap number on every read, so the
   clock getters (`time`, `oldtime`, `realtime`, `frametime`, `sv_gravity`) are
-  read once per frame or per call, never per surface or per light (`gl_rsurf.ts`
+  read once per frame or per call, never per surface or per light (`gl_surf_anim.ts`
   `R_ReadFrameClock`).
 - **Why accessors.** Copying would need a write next to every writer, and some
   writers replace the object, not its fields:
@@ -1012,19 +1012,15 @@ export interface ClientServices {
   readonly IN_RequestPointerLock: () => void; // web-only (in_web.js)
   // Web-only: the lobby and browser-hosted rooms (net_main.js), null for a
   // host with no lobby
-  readonly NET_MultiplayerAvailable: (() => boolean) | null;
-  readonly NET_LobbyServer: (() => string | null) | null;
-  readonly NET_QueryRooms: ((serverUrl: string) => Promise<any>) | null;
-  readonly NET_CreateRoom: ((...args: any[]) => Promise<any>) | null;
-  readonly NET_LobbyJoinURL:
-    | ((serverUrl: string, roomId: string) => string | null)
-    | null;
-  readonly NET_RoomURL:
-    | ((serverUrl: string, room: any) => string | null)
-    | null;
-  readonly NET_CanHostInBrowser: (() => boolean) | null;
-  readonly NET_DefaultHostInBrowser: (() => boolean) | null;
-  readonly NET_HostRoom: ((...args: any[]) => Promise<any>) | null;
+  readonly NET_MultiplayerAvailable: typeof NET_MultiplayerAvailable | null;
+  readonly NET_LobbyServer: typeof NET_LobbyServer | null;
+  readonly NET_QueryRooms: typeof NET_QueryRooms | null;
+  readonly NET_CreateRoom: typeof NET_CreateRoom | null;
+  readonly NET_LobbyJoinURL: typeof NET_LobbyJoinURL | null;
+  readonly NET_RoomURL: typeof NET_RoomURL | null;
+  readonly NET_CanHostInBrowser: typeof NET_CanHostInBrowser | null;
+  readonly NET_DefaultHostInBrowser: typeof NET_DefaultHostInBrowser | null;
+  readonly NET_HostRoom: typeof NET_HostRoom | null;
 }
 
 /** client.h cshift_t: the colour shift a GameClient fills. */

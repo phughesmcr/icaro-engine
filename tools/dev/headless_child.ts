@@ -317,6 +317,6 @@ if (import.meta.main) {
       });
     }
   }
-  // agent.ts's MessageChannel would keep the event loop alive
+  // agent_clock.ts's MessageChannel would keep the event loop alive
   Deno.exit(0);
 }

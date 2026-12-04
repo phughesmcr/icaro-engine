@@ -8,6 +8,8 @@ import { r_state } from "../src/render/r_state.ts";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
 const gl_rsurf = await import("../src/render/gl_rsurf.ts");
+const gl_brush = await import("../src/render/gl_brush.ts");
+const gl_water = await import("../src/render/gl_water.ts");
 await import("../src/render/gl_rmain.ts");
 const { R_EntAlpha_Apply } = await import("../src/render/gl_entalpha.ts");
 const { r_wateralpha } = await import("../src/render/glquake.ts");
@@ -56,7 +58,7 @@ function withLiquidModel(fn) {
   const oldModels = cl.model_precache.slice();
   const oldScene = r_state.scene;
   const oldWaterAlpha = r_wateralpha.value;
-  const oldLitWater = gl_rsurf.r_litwater.value;
+  const oldLitWater = gl_water.r_litwater.value;
   const mod = loadLiquidMap();
 
   try {
@@ -68,7 +70,7 @@ function withLiquidModel(fn) {
     fn(mod);
   } finally {
     r_wateralpha.value = oldWaterAlpha;
-    gl_rsurf.r_litwater.value = oldLitWater;
+    gl_water.r_litwater.value = oldLitWater;
     gl_rsurf.GL_BuildLightmaps(); // drops the brush groups and materials
     r_state.scene = oldScene;
     cl.worldmodel = oldWorldmodel;
@@ -91,7 +93,7 @@ function makeEntity(model, x = 0) {
 
 /** What gl_rmain.ts R_DrawBrushModel does for one entity. */
 function draw(entity) {
-  gl_rsurf.R_DrawBrushModel(entity);
+  gl_brush.R_DrawBrushModel(entity);
   R_EntAlpha_Apply(entity);
 }
 
@@ -148,13 +150,13 @@ Deno.test("a brush entity's liquid follows r_litwater", () => {
       liquidMeshes(entity).map((m) => m.material.userData.quakeKind).sort()
         .join();
 
-    gl_rsurf.r_litwater.value = 1;
+    gl_water.r_litwater.value = 1;
     draw(entity);
     // face 0 is lit water; TEX_SPECIAL slime stays fullbright
     assertEqual(kinds().includes("turb-lit"), true, "lit water");
     assertEqual(kinds().split(",").includes("turb"), true, "unlit slime");
 
-    gl_rsurf.r_litwater.value = 0;
+    gl_water.r_litwater.value = 0;
     draw(entity);
     assertEqual(kinds().includes("turb-lit"), false, "r_litwater 0");
   });
@@ -165,7 +167,7 @@ Deno.test("a brush entity's liquid follows r_litwater", () => {
 // liquid's.
 Deno.test("a brush entity's liquid takes its alpha, else the water alpha", () => {
   withLiquidModel((mod) => {
-    gl_rsurf.GL_WaterAlphaForSurface(mod.surfaces[0]); // reads the map's keys
+    gl_water.GL_WaterAlphaForSurface(mod.surfaces[0]); // reads the map's keys
     r_wateralpha.value = 0.4;
     const plain = makeEntity(mod);
     const faded = makeEntity(mod, 64);

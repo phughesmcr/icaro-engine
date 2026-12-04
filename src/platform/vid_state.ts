@@ -370,7 +370,7 @@ export function VID_GetOverlayCanvas(): HTMLCanvasElement | null {
 }
 
 // WebGL/WebGPU context-loss driver registered by gl_contextloss.ts, and restore
-// hooks registered by renderer modules (gl_rsurf, gl_screenwarp, gl_gamma).
+// hooks registered by renderer modules (gl_lightmap, gl_screenwarp, gl_gamma).
 const _contextLossDriver: ContextLossDriver = {
   init: (_r: RendererLike | null) => {},
   isLost: () => false,

@@ -3,6 +3,14 @@
 
 import { Sys_PageURL } from "../sys.ts";
 import {
+  NET_ErrorMessage,
+  NET_FailCaughtConnect,
+  NET_FailConnect,
+  NET_WithTimeout,
+  NetClosingSet,
+  NetConnectAttempt,
+} from "../net_connect.ts";
+import {
   NET_MAXMESSAGE,
   net_message,
   net_port,
@@ -42,8 +50,6 @@ const NET_SetTransportUnreachable = (v: boolean) =>
 const NET_WebSocketFallbackAvailable = () =>
   net_port.webSocketFallbackAvailable();
 const M_ClearReturnOnError = () => net_port.clearReturnOnError();
-const M_ConnectionError = (reason: string) => net_port.connectionError(reason);
-const M_Menu_Main_f = () => net_port.openMainMenu();
 
 // WebTransport connection state
 let wt_initialized = false;
@@ -123,10 +129,12 @@ export interface wt_timeouts_t {
 // Active connections
 const wt_connections = new Map<QSocket, WebTransportConnection>();
 
-// Closed connections whose graceful close has not finished, and the
-// WT_Connect calls waiting for them (see _WT_WaitForClosingConnections).
-const wt_closing = new Set<WebTransportConnection>();
-let wt_closeWaiters: (() => void)[] = [];
+// Closed connections whose graceful close has not finished: the server drops
+// the client and sends FIN, or WT_CLOSE_FLUSH_MS passes (see NetClosingSet)
+const wt_closing = new NetClosingSet<WebTransportConnection>();
+
+/** One connect: the transports its deadline closes */
+type wt_attempt_t = NetConnectAttempt<WebTransport>;
 
 /**
  * Connection data structure. A socket's driverdata is its connection (C's
@@ -430,7 +438,7 @@ export async function WT_QueryRooms(serverUrl: string): Promise<unknown[]> {
     Con_DPrintf("Got " + rooms.length + " rooms\n");
     return rooms;
   } catch (e) {
-    Con_Printf("WT_QueryRooms error: " + _WT_ErrorMessage(e) + "\n");
+    Con_Printf("WT_QueryRooms error: " + NET_ErrorMessage(e) + "\n");
     if (transport) {
       try {
         transport.close();
@@ -472,7 +480,7 @@ export async function WT_CreateRoom(
     // Create the WebTransport connection. transport.ready has no timeout
     // of its own, and Start Game waits on this promise (menu.ts).
     transport = _WT_CreateTransport(url);
-    const ready = await _WT_WithTimeout(
+    const ready = await NET_WithTimeout(
       transport.ready.then(() => true),
       WT_CONNECT_TIMEOUT_MS,
       false,
@@ -588,7 +596,7 @@ export async function WT_CreateRoom(
     Con_Printf("Created room: " + room.id + "\n");
     return room;
   } catch (e) {
-    Con_Printf("WT_CreateRoom error: " + _WT_ErrorMessage(e) + "\n");
+    Con_Printf("WT_CreateRoom error: " + NET_ErrorMessage(e) + "\n");
     if (transport) {
       try {
         transport.close();
@@ -716,145 +724,26 @@ async function _readExact(
  * (as COM_ErrorMessage in pak.ts): null or undefined throws a TypeError, a
  * value without a message gives undefined.
  */
-function _WT_ErrorMessage(e: unknown): unknown {
-  if (e === null || e === undefined) {
-    throw new TypeError(
-      "Cannot read properties of " + e + " (reading 'message')",
-    );
-  }
-  return typeof e === "object" && "message" in e ? e.message : undefined;
-}
-
-// Connect helpers
-//
-// One WTConnectAttempt covers a whole connect, lobby redirect included. Its
-// deadline closes every transport the attempt opened and rejects whatever the
-// connect is waiting on, so the connect always settles (with null) before the
-// caller's own timeout and never hands back a socket nobody owns.
-class WTConnectAttempt {
-  declare aborted: boolean;
-  declare transports: Set<WebTransport>;
-  declare quiet: boolean;
-  /** set by abortPromise's executor, which runs inside the constructor */
-  declare _reject: (error: Error) => void;
-  declare abortPromise: Promise<never>;
-  declare _timer: ReturnType<typeof setTimeout> | null;
-
-  constructor(timeoutMs: number) {
-    this.aborted = false;
-    this.transports = new Set();
-    // web-only: read once, so a later connect can't change how this one fails
-    this.quiet = NET_QuietConnect();
-    this.abortPromise = new Promise<never>((_, reject) => {
-      this._reject = reject;
-    });
-    this.abortPromise.catch(() => {});
-    this._timer = setTimeout(() => {
-      this._timer = null;
-      this.abort(new Error("Connection timed out"));
-    }, timeoutMs);
-  }
-
-  abort(error: Error): void {
-    if (this.aborted === true) return;
-    this.aborted = true;
-
-    for (const transport of this.transports) {
-      try {
-        transport.close();
-      } catch { /* ignore */ }
-    }
-
-    this.transports.clear();
-    this._reject(error);
-  }
-
-  wait<T>(promise: Promise<T>): Promise<T> {
-    if (promise != null && typeof promise.catch === "function") {
-      promise.catch(() => {});
-    }
-
-    return Promise.race([promise, this.abortPromise]);
-  }
-
-  untrack(transport: WebTransport): void {
-    this.transports.delete(transport);
-  }
-
-  finish(): void {
-    if (this._timer !== null) {
-      clearTimeout(this._timer);
-      this._timer = null;
-    }
-  }
-}
-
 function _WT_OpenTransport(
   url: string,
-  attempt: WTConnectAttempt,
+  attempt: wt_attempt_t,
 ): WebTransport {
   const transport = _WT_CreateTransport(url);
   // Rejections are handled by the code that owns the transport.
   transport.ready.catch(() => {});
   transport.closed.catch(() => {});
-  attempt.transports.add(transport);
+  attempt.track(transport);
   return transport;
 }
 
 function _WT_CloseTransport(
   transport: WebTransport,
-  attempt: WTConnectAttempt,
+  attempt: wt_attempt_t,
 ): void {
   attempt.untrack(transport);
   try {
     transport.close();
   } catch { /* ignore */ }
-}
-
-// Resolves to timeoutValue if promise has not settled within timeoutMs.
-function _WT_WithTimeout<T, U>(
-  promise: Promise<T>,
-  timeoutMs: number,
-  timeoutValue: U,
-): Promise<T | U> {
-  // Set at once: a Promise executor runs inside the constructor
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<U>((resolve) => {
-    timer = setTimeout(() => resolve(timeoutValue), timeoutMs);
-  });
-
-  promise.catch(() => {});
-  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
-}
-
-function _WT_ClearRoomFromUrl(): void {
-  // Clear room from URL so refresh doesn't retry. Sys_PageURL keeps game=
-  // and server=, so the menus still reach the same lobby afterwards.
-  if (typeof history !== "undefined" && typeof window !== "undefined") {
-    history.replaceState(null, "", Sys_PageURL(null));
-  }
-}
-
-// Return to the Join Game menu with a reason the player can read.
-function _WT_FailConnect(reason: string, quiet = NET_QuietConnect()): null {
-  // Web-only: a silent reconnect attempt (cl_reconnect.ts) reports for itself.
-  // quiet is the attempt's, read when it started.
-  if (quiet === true) return null;
-
-  _WT_ClearRoomFromUrl();
-  net_port.setKeyDestMenu();
-  M_ConnectionError(reason);
-  return null;
-}
-
-// Generic failure: back to the main menu, as before.
-function _WT_FailConnectToMainMenu(quiet = NET_QuietConnect()): null {
-  if (quiet === true) return null;
-
-  _WT_ClearRoomFromUrl();
-  M_Menu_Main_f();
-  net_port.setKeyDestMenu();
-  return null;
 }
 
 // Web-only (no C counterpart). Called when the transport never opened (QUIC
@@ -885,7 +774,7 @@ export async function WT_Connect(host: string | null): Promise<QSocket | null> {
   if (host === null) return null;
 
   // CL_EstablishConnection has just closed the previous connection.
-  await _WT_WaitForClosingConnections();
+  await wt_closing.wait();
 
   // Parse the host string to build the WebTransport URL
   let url = host;
@@ -921,7 +810,10 @@ export async function WT_Connect(host: string | null): Promise<QSocket | null> {
       (roomId ? " (room: " + roomId + ")" : "") + "\n",
   );
 
-  const attempt = new WTConnectAttempt(WT_CONNECT_TIMEOUT_MS);
+  const attempt = new NetConnectAttempt<WebTransport>(
+    WT_CONNECT_TIMEOUT_MS,
+    NET_QuietConnect(),
+  );
 
   try {
     // Direct room server connection (no lobby join parameter) should not
@@ -946,7 +838,7 @@ async function _WT_ConnectViaLobby(
   url: string,
   host: string,
   roomId: string,
-  attempt: WTConnectAttempt,
+  attempt: wt_attempt_t,
 ): Promise<QSocket | null> {
   let transport: WebTransport | null = null;
   let opened = false; // transport.ready resolved
@@ -976,7 +868,7 @@ async function _WT_ConnectViaLobby(
 
     // Read first framed message - could be LOBBY_ERROR, LOBBY_ROOMS (redirect), or game data
     // Use a race with timeout in case server is slow
-    const firstMsg = await attempt.wait(_WT_WithTimeout(
+    const firstMsg = await attempt.wait(NET_WithTimeout(
       _WT_ReadFramedMessageWithType(reader),
       ROOM_JOIN_TIMEOUT_MS,
       null,
@@ -992,16 +884,17 @@ async function _WT_ConnectViaLobby(
         "Room join timed out after %d seconds\n",
         ROOM_JOIN_TIMEOUT_MS / 1000,
       );
-      return _WT_FailConnect(
+      return NET_FailConnect(
         "Connection timed out - server may be offline",
         attempt.quiet,
+        true,
       );
     }
 
     if (firstMsg.type === LOBBY_ERROR) {
       const errMsg = new TextDecoder().decode(firstMsg.data);
       Con_Printf("Join failed: " + errMsg + "\n");
-      return _WT_FailConnect(errMsg, attempt.quiet);
+      return NET_FailConnect(errMsg, attempt.quiet, true);
     }
 
     // Check if lobby is redirecting us to a room server
@@ -1016,7 +909,7 @@ async function _WT_ConnectViaLobby(
         }
       } catch (e) {
         Con_Printf(
-          "Failed to parse room redirect: " + _WT_ErrorMessage(e) + "\n",
+          "Failed to parse room redirect: " + NET_ErrorMessage(e) + "\n",
         );
       }
     }
@@ -1034,7 +927,11 @@ async function _WT_ConnectViaLobby(
     // port speaks the lobby protocol, so reconnecting there as a game client
     // can't work.
     Con_Printf("Lobby reply had no room port\n");
-    return _WT_FailConnect("Server sent an invalid room reply", attempt.quiet);
+    return NET_FailConnect(
+      "Server sent an invalid room reply",
+      attempt.quiet,
+      true,
+    );
   } catch (error) {
     if (transport !== null) {
       _WT_CloseTransport(transport, attempt);
@@ -1044,21 +941,13 @@ async function _WT_ConnectViaLobby(
       return null;
     }
 
-    if (attempt.aborted === true) {
-      Con_Printf(
-        "WebTransport connect timed out after %d seconds\n",
-        WT_CONNECT_TIMEOUT_MS / 1000,
-      );
-      return _WT_FailConnect(
-        "Connection timed out - server may be offline",
-        attempt.quiet,
-      );
-    }
-
-    Con_Printf(
-      "WebTransport connect failed: " + _WT_ErrorMessage(error) + "\n",
+    return NET_FailCaughtConnect(
+      attempt,
+      error,
+      WT_CONNECT_TIMEOUT_MS,
+      "WebTransport",
+      "connect",
     );
-    return _WT_FailConnectToMainMenu(attempt.quiet);
   }
 }
 
@@ -1077,7 +966,7 @@ async function _WT_ConnectDirect(
   url: string,
   originalHost: string,
   roomId: string | null,
-  attempt: WTConnectAttempt,
+  attempt: wt_attempt_t,
 ): Promise<QSocket | null> {
   Con_Printf("WebTransport connecting directly to " + url + "\n");
 
@@ -1117,7 +1006,7 @@ async function _WT_ConnectDirect(
 
     // Connect handshake: the server assigns a client slot or says why not
     await attempt.wait(conn.reliableWriter.write(NetChannel_BuildHello(true)));
-    const reply = await attempt.wait(_WT_WithTimeout(
+    const reply = await attempt.wait(NET_WithTimeout(
       _WT_ReadHandshakeReply(conn.reliableReader),
       WT_HANDSHAKE_TIMEOUT_MS,
       null,
@@ -1131,7 +1020,7 @@ async function _WT_ConnectDirect(
       Con_Printf("Server refused connection: " + reply.reason + "\n");
       attempt.untrack(transport);
       _WT_CloseConnection(conn);
-      return _WT_FailConnect(reply.reason, attempt.quiet);
+      return NET_FailConnect(reply.reason, attempt.quiet, true);
     }
 
     if (attempt.aborted === true) {
@@ -1141,7 +1030,7 @@ async function _WT_ConnectDirect(
     // No await from here on: the socket is either handed to the caller or
     // never allocated, so a failed connect cannot leak it.
     const sock = NET_NewQSocket();
-    if (!sock) {
+    if (sock === null) {
       throw new Error("no free sockets");
     }
 
@@ -1208,21 +1097,13 @@ async function _WT_ConnectDirect(
       return null;
     }
 
-    if (attempt.aborted === true) {
-      Con_Printf(
-        "WebTransport connect timed out after %d seconds\n",
-        WT_CONNECT_TIMEOUT_MS / 1000,
-      );
-      return _WT_FailConnect(
-        "Connection timed out - server may be offline",
-        attempt.quiet,
-      );
-    }
-
-    Con_Printf(
-      "WebTransport direct connect failed: " + _WT_ErrorMessage(error) + "\n",
+    return NET_FailCaughtConnect(
+      attempt,
+      error,
+      WT_CONNECT_TIMEOUT_MS,
+      "WebTransport",
+      "direct connect",
     );
-    return _WT_FailConnectToMainMenu(attempt.quiet);
   }
 }
 
@@ -1382,7 +1263,7 @@ function _WT_StartBackgroundReaders(
       }
     } catch (error) {
       if (conn.connected) {
-        Con_Printf("Reliable reader error: " + _WT_ErrorMessage(error) + "\n");
+        Con_Printf("Reliable reader error: " + NET_ErrorMessage(error) + "\n");
         conn.error = error;
       }
     }
@@ -1423,7 +1304,7 @@ function _WT_StartBackgroundReaders(
       }
     } catch (error) {
       if (conn.connected) {
-        Con_DPrintf("Datagram reader error: " + _WT_ErrorMessage(error) + "\n");
+        Con_DPrintf("Datagram reader error: " + NET_ErrorMessage(error) + "\n");
       }
     }
   })();
@@ -1438,7 +1319,7 @@ async function _WT_ReadFramedMessageWithType(
 ): Promise<wt_lobby_frame_t | null> {
   // Read header (3 bytes: type + length)
   const header = await _WT_ReadExact(reader, 3);
-  if (!header) return null;
+  if (header === null) return null;
 
   const type = header[0];
   const length = header[1] | (header[2] << 8);
@@ -1447,7 +1328,7 @@ async function _WT_ReadFramedMessageWithType(
 
   // Read message data
   const data = await _WT_ReadExact(reader, length);
-  if (!data) return null;
+  if (data === null) return null;
 
   return { type, data };
 }
@@ -1461,7 +1342,7 @@ const _wtReaderBuffers = new WeakMap<wt_reader_t, wt_reader_buffer_t>();
 
 function _getWTReaderBuffer(reader: wt_reader_t): wt_reader_buffer_t {
   let buf = _wtReaderBuffers.get(reader);
-  if (!buf) {
+  if (buf === undefined) {
     buf = { data: null, offset: 0 };
     _wtReaderBuffers.set(reader, buf);
   }
@@ -1526,12 +1407,12 @@ export function WT_CheckNewConnections(): null {
  */
 export function WT_QGetMessage(sock: QSocket): number {
   const conn = sock.driverdata as WebTransportConnection | null;
-  if (!conn) {
+  if (conn == null) {
     return -1;
   }
 
   const seq = NetChannel_EnsureSequencer(conn);
-  if (!conn.connected && seq.pendingCount === 0) {
+  if (conn.connected !== true && seq.pendingCount === 0) {
     return -1;
   }
 
@@ -1571,7 +1452,7 @@ export function WT_QGetMessage(sock: QSocket): number {
     return next.reliable ? 1 : 2;
   }
 
-  if (conn.connected) {
+  if (conn.connected === true) {
     return 0;
   }
 
@@ -1603,7 +1484,7 @@ function _WT_WriteReliableFrame(
  */
 export function WT_QSendMessage(sock: QSocket, data: wt_message_t): number {
   const conn = sock.driverdata as WebTransportConnection | null;
-  if (conn == null || !conn.connected) return -1;
+  if (conn == null || conn.connected !== true) return -1;
 
   // Check for previous async error (detected on last call)
   if (conn.error != null) {
@@ -1666,7 +1547,7 @@ export function WT_SendUnreliableMessage(
   data: wt_message_t,
 ): number {
   const conn = sock.driverdata as WebTransportConnection | null;
-  if (conn == null || !conn.connected) {
+  if (conn == null || conn.connected !== true) {
     Con_DPrintf("WT_SendUnreliableMessage: no connection\n");
     return -1;
   }
@@ -1711,7 +1592,7 @@ export function WT_SendUnreliableMessage(
 /** Check if we can send a reliable message */
 export function WT_CanSendMessage(sock: QSocket): boolean {
   const conn = sock.driverdata as WebTransportConnection | null;
-  if (!conn) return false;
+  if (conn == null) return false;
 
   return conn.connected && conn.reliableWriter != null &&
     conn.pendingReliableWrites < WT_MAX_PENDING_RELIABLE_WRITES;
@@ -1720,7 +1601,7 @@ export function WT_CanSendMessage(sock: QSocket): boolean {
 /** Check if we can send an unreliable message */
 export function WT_CanSendUnreliableMessage(sock: QSocket): boolean {
   const conn = sock.driverdata as WebTransportConnection | null;
-  if (!conn) return false;
+  if (conn == null) return false;
 
   if (USE_CLIENT_OUTBOUND_DATAGRAMS !== true || conn.datagramWriter == null) {
     return conn.connected && conn.reliableWriter != null &&
@@ -1787,37 +1668,11 @@ function _WT_MaybeFinishClose(conn: WebTransportConnection): void {
   }
 }
 
-/**
- * Resolves once every connection that is still closing has finished: the server
- * dropped the client and sent FIN, or WT_CLOSE_FLUSH_MS passed.
- *
- * Deliberate deviation: the C client reconnects at once, and the C server frees
- * the old slot itself, because _Datagram_CheckNewConnections (net_dgrm.c) closes
- * any qsocket from the connecting IP. That rule would also drop other players
- * behind the same NAT or in another tab, so the port waits here instead.
- * Without the wait, the room server (20 Hz, SV_CheckForNewClients before
- * SV_RunClients) can accept the reconnect into a new slot in the same tick that
- * it drops the old one.
- */
-function _WT_WaitForClosingConnections(): Promise<void> {
-  if (wt_closing.size === 0) return Promise.resolve();
-  return new Promise<void>((resolve) => {
-    wt_closeWaiters.push(resolve);
-  });
-}
-
-function _WT_WakeCloseWaiters(): void {
-  if (wt_closing.size !== 0) return;
-  const waiters = wt_closeWaiters;
-  wt_closeWaiters = [];
-  for (const resolve of waiters) resolve();
-}
-
 function _WT_FinishClose(conn: WebTransportConnection): void {
   if (conn.closeFinished === true) return;
   conn.closeFinished = true;
   conn.connected = false;
-  if (wt_closing.delete(conn) === true) _WT_WakeCloseWaiters();
+  wt_closing.finished(conn);
 
   if (conn.closeTimer !== null) {
     clearTimeout(conn.closeTimer);
@@ -1844,7 +1699,7 @@ function _WT_FinishClose(conn: WebTransportConnection): void {
  */
 export function WT_Close(sock: QSocket): void {
   const conn = sock.driverdata as WebTransportConnection | null;
-  if (!conn) return;
+  if (conn == null) return;
 
   _WT_CloseConnection(conn);
 

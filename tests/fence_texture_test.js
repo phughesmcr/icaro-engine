@@ -7,7 +7,8 @@
 import { assertEqual } from "./support/assert.js";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-const gl_rsurf = await import("../src/render/gl_rsurf.ts");
+await import("../src/render/gl_rsurf.ts");
+const gl_world_meshes = await import("../src/render/gl_world_meshes.ts");
 const gl_model = await import("../src/core/gl_model.ts");
 const bspfile = await import("../src/core/bspfile.ts");
 const { COM_AddPack } = await import("../src/core/pak.ts");
@@ -234,27 +235,27 @@ Deno.test("'{' textures make index 255 transparent and alpha-test it", () => {
     // the materials: lightmapped and unlit world batches
     for (const lm of [{}, null]) {
       assertEqual(
-        gl_rsurf.R_CreateWorldMaterial(fence, lm, false).alphaTest,
-        gl_rsurf.FENCE_ALPHATEST,
+        gl_world_meshes.R_CreateWorldMaterial(fence, lm, false).alphaTest,
+        gl_world_meshes.FENCE_ALPHATEST,
         "fence material alpha-tests",
       );
       assertEqual(
-        gl_rsurf.R_CreateWorldMaterial(fence, lm, true).alphaTest,
-        gl_rsurf.FENCE_ALPHATEST,
+        gl_world_meshes.R_CreateWorldMaterial(fence, lm, true).alphaTest,
+        gl_world_meshes.FENCE_ALPHATEST,
         "underwater fence material alpha-tests",
       );
       assertEqual(
-        gl_rsurf.R_CreateWorldMaterial(plain, lm, false).alphaTest,
+        gl_world_meshes.R_CreateWorldMaterial(plain, lm, false).alphaTest,
         0,
         "plain material does not",
       );
       assertEqual(
-        gl_rsurf.R_CreateWorldMaterial(solid, lm, false).alphaTest,
+        gl_world_meshes.R_CreateWorldMaterial(solid, lm, false).alphaTest,
         0,
         "opaque '{' material does not",
       );
     }
-    assertEqual(gl_rsurf.FENCE_ALPHATEST, 0.666, "Ironwail's threshold");
+    assertEqual(gl_world_meshes.FENCE_ALPHATEST, 0.666, "Ironwail's threshold");
   });
 });
 

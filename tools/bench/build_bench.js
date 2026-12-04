@@ -73,6 +73,7 @@ console.log = () => {};
 globalThis.window = globalThis.window ?? { devicePixelRatio: 1 };
 
 const gl_rsurf = await import("../../src/render/gl_rsurf.ts");
+const gl_lightmap = await import("../../src/render/gl_lightmap.ts");
 const { cl } = await import("../../src/core/client/client.ts");
 const gl_rmain = await import("../../src/render/gl_rmain.ts");
 // What CL_Host_Register and Renderer.init do (docs/design/engine-interfaces.md 2.1,
@@ -129,7 +130,7 @@ const enc = new TextEncoder();
 
 function hashBuild() {
   let h = 2166136261;
-  for (const t of gl_rsurf.lightmapTextures) h = hashArray(h, t.image.data);
+  for (const t of gl_lightmap.lightmapTextures) h = hashArray(h, t.image.data);
   let verts = 0;
   let batches = 0;
   for (
@@ -195,7 +196,7 @@ for (const map of MAPS) {
   results[map] = {
     cold_ms: +cold.toFixed(2),
     build_ms: times.length > 0 ? +median(times).toFixed(2) : 0,
-    lightmaps: gl_rsurf.lightmapTextures.length,
+    lightmaps: gl_lightmap.lightmapTextures.length,
     lit: world.litfile === true,
     ...(res ?? {}),
   };

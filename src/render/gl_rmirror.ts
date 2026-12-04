@@ -25,7 +25,7 @@ import {
 } from "./gl_materials.ts";
 import type { RendererLike } from "../platform/vid_state.ts";
 import type { mplane_t } from "../core/mod_types.ts";
-import type { MirrorItem } from "./gl_rsurf.ts";
+import type { MirrorItem } from "./gl_mirrorchain.ts";
 
 /** A column-major matrix, vector or plane: plain, Float32 or Float64 array. */
 type NumArray = number[] | Float32Array | Float64Array;
@@ -270,7 +270,7 @@ export function R_MirrorPass(
     return false;
   }
 
-  // the caller sets mirror_plane with mirror (gl_rsurf.ts), as C reads it
+  // the caller sets mirror_plane with mirror (gl_mirrorchain.ts), as C reads it
   const mplane = plane!;
 
   camera.updateMatrixWorld();
@@ -406,7 +406,7 @@ export function R_MirrorPass(
     group.name = "quake_mirror";
   }
 
-  // there is only ever one mirror texture; gl_rsurf.ts takes it from the
+  // there is only ever one mirror texture; gl_world_meshes.ts takes it from the
   // surface's texture, which the model uploader has set by then
   material.userData.diffuseTexNode.value = items[0].texture!;
   material.userData.reflectionTexNode.value = target.texture;

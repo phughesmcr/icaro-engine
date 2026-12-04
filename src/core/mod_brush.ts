@@ -1005,7 +1005,7 @@ function CalcSurfaceExtents(s: msurface_t): void {
     s.extents[i] = (bmaxs - bmins) * 16;
     // Deliberate deviation (QuakeSpasm/Ironwail): was 512 in GLQuake.
     // 2000 gives at most 126 luxels a side, which still fits one
-    // BLOCK_WIDTH x BLOCK_HEIGHT lightmap and blocklights (gl_rsurf.ts).
+    // BLOCK_WIDTH x BLOCK_HEIGHT lightmap and blocklights (gl_lightmap.ts).
     if (!(tex.flags & TEX_SPECIAL) && s.extents[i] > MAX_SURFACE_EXTENTS) {
       Sys_Error("Bad surface extents");
     }
@@ -1029,7 +1029,7 @@ export function Mod_LiquidFlagFromName(texname: string): number {
 // Deliberate deviation, from QuakeSpasm-Spiked and Ironwail (gl_model.c, by
 // Spike): finds which liquids the map's vis lets you see through (a liquid
 // leaf whose PVS holds a leaf of other contents), for the worldspawn
-// _wateralpha keys (gl_rsurf.ts). Liquids the map doesn't have count as
+// _wateralpha keys (gl_water.ts). Liquids the map doesn't have count as
 // see-through, so submodel liquids work.
 
 const SURF_DRAWLIQUIDS = SURF_DRAWWATER | SURF_DRAWTELE | SURF_DRAWSLIME |
@@ -1223,7 +1223,7 @@ function Mod_LoadFaces(
       // Deliberate deviation (QuakeSpasm/Ironwail Mod_LoadFaces, lit water):
       // only a TEX_SPECIAL liquid is tiled (unlit, with GLQuake's huge
       // extents). A liquid face a compiler lit (no TEX_SPECIAL) keeps its
-      // real extents and gets a lightmap, which gl_rsurf.ts uses while
+      // real extents and gets a lightmap, which gl_water.ts uses while
       // r_litwater is on; with samples, it marks the map as having lit water.
       s.flags |= SURF_DRAWTURB;
       if (s.texinfo.flags & TEX_SPECIAL) {
