@@ -58,6 +58,7 @@ Deno.test("three clients, one lagged and lossy, sign on and measure, and a rerun
         const { predictionError, remoteSteps, bytes, loss } = client;
         assertEqual(client.seed, 3 + i, "seed");
         assertEqual(client.profile.lag, lossy ? 100 : 0, "profile");
+        assert(client.health > 0, "alive: " + client.health);
         assert(client.travelled > 300, "moved: " + client.travelled);
         assert(predictionError.count > 30, "acks: " + predictionError.count);
         assert(predictionError.max >= predictionError.mean, "errors");

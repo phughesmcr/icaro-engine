@@ -11,9 +11,10 @@ import {
 } from "../../server/headless_host.ts";
 import { read } from "../../src/app/dev/netplay.ts";
 import { Cbuf_AddText } from "../../src/core/cmd.ts";
-import { cls } from "../../src/core/client/client.ts";
+import { cl, cls } from "../../src/core/client/client.ts";
 import { ca_connected } from "../../src/core/client_host.ts";
 import { net_counts } from "../../src/core/net.ts";
+import { STAT_HEALTH } from "../../src/core/engine_defs.ts";
 
 /** The line prefix of a report: the engine's console shares the pipes */
 export const NETPLAY_PREFIX = "@netplay ";
@@ -68,6 +69,8 @@ export interface netplay_client_result_t {
   remoteSteps: netplay_summary_t & { maxGap: number };
   /** The path through the server origins of the acknowledged moves */
   travelled: number;
+  /** Health at the window's end: a dead player's moves aren't measured */
+  health: number;
   /** WebSocket payload bytes at the socket */
   bytes: { up: number; down: number };
   /** Unreliable messages and what net_fakeloss took of them; loss in % */
@@ -207,6 +210,7 @@ async function measure(
     predictionError: summary(errors, dropped.errors),
     remoteSteps: { ...summary(steps, dropped.moves), maxGap: max_gap },
     travelled,
+    health: cl.stats[STAT_HEALTH],
     bytes: {
       up: socket_bytes.up - bytes.up,
       down: socket_bytes.down - bytes.down,
