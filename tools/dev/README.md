@@ -82,6 +82,34 @@ After a failed map the next one gets a new session. A script can use
 Headless tours check the game side only. Content other than LibreQuake and
 Icaro's base is for local runs: never name it in tests or commit its files.
 
+## Bench A/B
+
+```bash
+deno task bench-ab server --ref origin/dev
+```
+
+```bash
+deno task bench-ab build --ref HEAD~1 --rounds 10 -- -maps start,lq_e1m1
+```
+
+`bench_ab.ts` exports the commit `--ref` names (`checkout.js`) and runs
+`tools/bench/<bench>_bench.js` on it and on the working tree, uncommitted
+changes included: base, tree, base, tree, one fresh process at a time. After a
+warm-up run each it times `--rounds` runs a side (5), then prints each timing's
+median, lowest and highest on both sides and the tree's median against the
+base's. Everything after `--` goes to the bench. Each side runs its own tree's
+bench script, and the table says when the two differ. The benches are `build`,
+`model`, `net`, `render`, `server` and `world`; `load` has no `-json` output to
+read.
+
+It exits with 1 if a run fails or a checksum (`checksum`, `hash` or `*_check`)
+isn't the same in every run on both sides, and with 2 for a bad command line.
+`render` and `world` have no checksum, which it says. Other values that differ,
+such as counts, are listed without failing.
+
+A delta inside the two sides' spread says nothing. Close what else is using the
+machine first.
+
 ## `open(options)`
 
 Each session is a child process with its own engine and fresh storage (no saved
