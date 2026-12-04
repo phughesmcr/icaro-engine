@@ -5,4 +5,5 @@
   FOV warp, `M_ForcedUnderwater` (the menu preview) and the demo rewind's copy
   of the state (`cl_demo.c`).
 - `architecture-plan.md`, Phase 7, step 7.4: the server half and the warp are
-  done; nobody has seen the forced warp in a browser or listened to the filter.
+  done. The forced warp was seen in a browser with `cl.forceunderwater` set by
+  hand, not by a mod's QuakeC; nobody has listened to the filter.
