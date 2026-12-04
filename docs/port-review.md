@@ -186,17 +186,19 @@ PRs #34 to #114:
   - Features: console line editing and tab completion (#53), `r_lerpmodels` and
     `r_lerpmove` (#54, both off by default), menu mouse support, HUD cvars and
     underwater screen warp (#55), `host_maxfps` (#56), `v_gunkick` (#66),
-    `gl_farclip` (#67), `gl_cshiftpercent_*` (#70), `cl_maxpitch`/`cl_minpitch`
-    (#71), the `cvar` and alias commands (#73), `con_logcenterprint` (#75),
-    fullbright alias pixels (#76), the gamepad radial deadzone (#77),
-    `host_timescale` (#78, #100, #101), cheat-command arguments (#79), QuakeC
-    extension builtins (#80, #106), all five sprite orientations (#81), the solo
-    scoreboard (#82), `MF_HOLEY` skins (#83), pausing demos (#85), `nomonsters`
-    (#86, #104), `in_rawmouse` (#87), `scr_sbarscale`, `scr_conscale` and
-    `scr_menuscale` (#88, #105, #107), `sv_freezenonclients` (#90), liquid alpha
-    (#91), `sv_altnoclip` (#93), `gl_texture_anisotropy` (#94),
-    `cl_gun_fovscale` (#95), signon buffers (#96), shader water and sky warp
-    (#97), and the `localsound` builtin (#106).
+    `gl_farclip` (#67; a saved `gl_farclip "4096"` from before the 65536 default
+    is dropped once, #525, so existing installs stop showing earlier frames
+    through `demo1`'s sky without `reset gl_farclip`), `gl_cshiftpercent_*`
+    (#70), `cl_maxpitch`/`cl_minpitch` (#71), the `cvar` and alias commands
+    (#73), `con_logcenterprint` (#75), fullbright alias pixels (#76), the
+    gamepad radial deadzone (#77), `host_timescale` (#78, #100, #101),
+    cheat-command arguments (#79), QuakeC extension builtins (#80, #106), all
+    five sprite orientations (#81), the solo scoreboard (#82), `MF_HOLEY` skins
+    (#83), pausing demos (#85), `nomonsters` (#86, #104), `in_rawmouse` (#87),
+    `scr_sbarscale`, `scr_conscale` and `scr_menuscale` (#88, #105, #107),
+    `sv_freezenonclients` (#90), liquid alpha (#91), `sv_altnoclip` (#93),
+    `gl_texture_anisotropy` (#94), `cl_gun_fovscale` (#95), signon buffers
+    (#96), shader water and sky warp (#97), and the `localsound` builtin (#106).
   - **Done (#462):** every sky surface is drawn, as QuakeSpasm's
     `Sky_ProcessTextureChains` and `Sky_ProcessEntities`: all of a map's sky
     textures (not only the last one) and brush entities' sky faces. All sample
