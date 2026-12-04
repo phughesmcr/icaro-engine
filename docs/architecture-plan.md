@@ -118,11 +118,10 @@ measurement, and 9.5 sets its threshold.
 **Order and parallelism.** Steps in one wave share no source files (`deno.json`
 and docs are merged by hand if two touch them).
 
-- **Wave A:** 9.1, 9.2 and 9.3; 9.7 once question 3 is answered and 8.11 has
-  merged (`tools/layer_graph.js`); 9.14b and 9.14c whenever approved (they need
-  no harness and share no files with the rest).
-- **Wave B:** 9.4 (after 9.1, 9.2 and 9.3; after 8.11 too if it reuses
-  `tools/dev/`'s child protocol).
+- **Wave A:** 9.1, 9.2 and 9.3; 9.7 once question 3 is answered; 9.14b and
+  9.14c whenever approved (they need no harness and share no files with the
+  rest).
+- **Wave B:** 9.4 (after 9.1, 9.2 and 9.3).
 - **Wave C:** 9.5 and 9.6 (both after 9.4).
 - **Once 9.5 has numbers and the maintainer approves:**
   - **Wave D:** 9.8 (`net_channel.ts`, `sv_user.ts`), 9.9 (`cl_pred.ts`,
@@ -191,5 +190,5 @@ and docs are merged by hand if two touch them).
    (G8) a later phase or not wanted? Who runs 9.15 on a phone and a cellular
    network?
 9. **Harness home.** Its own `tools/netplay/` and `deno task netplay`
-   (recommended: no overlap with `tools/dev/` while 8.8 to 8.11 are open), or a
-   `connect` option on `dev-run`'s `open`?
+   (recommended: kept apart from `tools/dev/`), or a `connect` option on
+   `dev-run`'s `open`?

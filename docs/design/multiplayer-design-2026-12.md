@@ -72,8 +72,8 @@ starts children with no network permission.
 **Tests.** 33 files cover the transports (against fakes in
 `tests/fake_{websocket,webtransport,webrtc}.js`), the lobby, Turnstile, `pmove`,
 `cl_pred`, `PROTOCOL_ICARO` and the headless host. The nearest thing to a
-multi-client test is `net_webtransport_move_load_test.js` (32 fake clients, 100
-ticks of moves). No test pairs a real server engine with a real client engine
+multi-client test is the move-load test in `net_webtransport_test.js` (32 fake
+clients, 100 ticks of moves). No test pairs a real server engine with a real client engine
 over a remote transport, injects latency or loss, or measures prediction error.
 No tool anywhere injects latency or loss.
 
