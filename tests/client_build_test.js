@@ -496,11 +496,13 @@ Deno.test("client build: a game is read from the data folder, and id's data in i
       JSON.stringify({ ...read, paks: read.paks.map((p) => p.path) }),
     );
 
-    // a file of id's pak0, also when id1/ or its pak is a symlink
+    // a file of id's pak0, also when id1/ or its pak is a symlink, and in a
+    // folder named in another case
     const store = await dataDirOf({ "id1/pak0.pak": id1 });
     dirs.push(store);
     const cases = [
       [{ "id1/pak0.pak": id1 }, {}],
+      [{ "ID1/pak0.pak": id1 }, {}],
       [{}, { id1: store + "id1" }],
       [{}, { "id1/PAK0.PAK": store + "id1/pak0.pak" }],
       [{}, { "rerelease/id1": store + "id1" }],
