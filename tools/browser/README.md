@@ -138,8 +138,8 @@ PERF_MAPS=ad_tears deno task perf --base id1 --game ad
 There `PERF_MAPS` is required, combat and the sustained run default to its first
 map, and the demo path runs only with `PERF_DEMOS`. Their 404s don't count as
 problems (other content has optional files nobody has listed; Icaro's base keeps
-LibreQuake's fixed list). Never commit or publish results' screenshots or data
-of registered content.
+LibreQuake's fixed list). Never commit registered content's data, or publish
+pictures of it.
 
 | Profile    | Viewport               | Device pixel ratio            | CPU               |
 | ---------- | ---------------------- | ----------------------------- | ----------------- |
@@ -252,9 +252,9 @@ time (`server.buildMs`).
 
 `tools/browser/out/perf-<time>.json`, or `PERF_OUT` (absolute or relative to the
 working directory; the folder is created). A report has `startedAt`, `commit`,
-`dirty` (local changes in `src/` or `main.js`), `browser`, `machine`, `server`,
-`method` (what each field means), `profiles` and `results`: one per profile,
-backend and path. Each result has:
+`dirty` (local changes in `src/` or `main.js`), `content` (the base and game),
+`browser`, `machine`, `server`, `method` (what each field means), `profiles` and
+`results`: one per profile, backend and path. Each result has:
 
 | Field                                                                   | Meaning                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -295,10 +295,12 @@ Environment variables (comma-separated where plural):
 
 | Variable                                        | Default                | Meaning                                             |
 | ----------------------------------------------- | ---------------------- | --------------------------------------------------- |
-| `PERF_MAPS`                                     | `lq_e1m1,lqdm2,lqdm4`  | Maps for the spin path                              |
-| `PERF_COMBAT_MAPS`                              | `lq_e1m1`              | Maps for the combat path                            |
-| `PERF_DEMOS`                                    | `demo3`                | Demos for the demo path (`demo1`, `demo2`, `demo3`) |
-| `PERF_PATHS`                                    | `spin,demo,combat`     | Paths to run                                        |
+| `PERF_BASE`                                     | `librequake`           | Base, as `--base`                                   |
+| `PERF_GAME`                                     | none                   | Game directory, as `--game`                         |
+| `PERF_MAPS`                                     | `lq_e1m1,lqdm2,lqdm4`  | Maps for the spin path (required on other content)  |
+| `PERF_COMBAT_MAPS`                              | `lq_e1m1`              | Maps for the combat path (other content: first map) |
+| `PERF_DEMOS`                                    | `demo3`                | Demos for the demo path (other content: none)       |
+| `PERF_PATHS`                                    | `spin,demo,combat`     | Paths to run (other content: no `demo` unasked)     |
 | `PERF_RENDERERS`                                | `webgpu,webgl`         | Backends                                            |
 | `PERF_PROFILES`                                 | `high-end,low-end`     | Profiles                                            |
 | `PERF_MODE`                                     | `dev`                  | `dev` (Vite dev server) or `prod` (see above)       |
@@ -310,7 +312,7 @@ Environment variables (comma-separated where plural):
 | `PERF_DEVICE`                                   | none                   | `android`: a phone over USB (see below)             |
 | `PERF_UNCAPPED`                                 | on                     | Device mode: `0` skips the `vid_vsync 0` pass       |
 | `PERF_SUSTAIN`                                  | off                    | Seconds of sustained combat, instead of the paths   |
-| `PERF_SUSTAIN_MAP`                              | `lqdm4`                | Its map                                             |
+| `PERF_SUSTAIN_MAP`                              | `lqdm4`                | Its map (other content: the first of `PERF_MAPS`)   |
 | `HEADED`, `CHANNEL`, `SWIFTSHADER`, `ICARO_URL` | as for the smoke test  |                                                     |
 
 Flags: `--prod`, the same as `PERF_MODE=prod` (`deno task perf --prod`), and
