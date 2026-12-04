@@ -14,7 +14,7 @@ QuakeWorld-style client prediction.
 - `deno task ci`: fmt check, test, lint, check. Must pass before work is done.
 - `deno task test`: full suite (~80 s). One file:
   `deno test --allow-read --allow-write --allow-env=ICARO_DATA,HOME,USERPROFILE tests/<name>_test.js`
-  (`--filter` narrows).
+  (`--filter` narrows; `dev_run_test.js` also needs `--allow-run=deno`).
 - `deno fmt` (80 cols, double quotes, Markdown too), `deno task lint` (zero
   problems), `deno task check`. Prefix unused C-parity params with `_`;
   line-level `// deno-lint-ignore` with a reason only for C-parity state.
@@ -34,6 +34,12 @@ QuakeWorld-style client prediction.
 - `deno task client-build`: `cloudflare/client/dist/`. Run `wrangler` only from
   inside a Worker's folder.
 - `deno task agent-mcp`: stdio MCP server over `server/headless_host.js`.
+- `deno task dev-run <script>`: to inspect or drive the engine, write a few
+  lines of script instead of a driver (`tools/dev/README.md`). The default
+  export gets `open`; a session (`map`, `cmd`, `step`, `eval`, `dev`, `log`) is
+  a headless engine in its own process. Engine-side functions are files in
+  `src/app/dev/`, which nothing the game or servers run may import; their writes
+  go through `src/app/dev/guard.ts`.
 - `deno task image-check`: Docker image check. Pin the same Deno version in
   `.tool-versions` and `server/Dockerfile`.
 - Benchmark checksums in `tools/bench/` change only when behaviour does.

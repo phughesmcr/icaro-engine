@@ -439,7 +439,10 @@ export default defineConfig({
     emptyOutDir: true,
     sourcemap: true,
     assetsInlineLimit: 0,
-    target: "es2022",
+    target: "es2026",
+    // Vite's CSS minifier names no ES year after 2025 and would take
+    // build.target; "esnext" keeps the CSS as written.
+    cssTarget: "esnext",
     chunkSizeWarningLimit: 2000,
     rolldownOptions: {
       output: {
