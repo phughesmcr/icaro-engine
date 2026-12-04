@@ -8,10 +8,17 @@ import {
   Intro_AfterPaint,
   Intro_Decide,
   Intro_Describe,
+  Intro_FirstPad,
   Intro_Gate,
   Intro_IsDevHost,
   Intro_LocalLibreQuake,
   Intro_LocalPaks,
+  Intro_NextFocus,
+  INTRO_PAD_BACK,
+  INTRO_PAD_NEXT,
+  INTRO_PAD_PRESS,
+  INTRO_PAD_PREV,
+  Intro_PadStep,
   INTRO_PLAYED_KEY,
   Intro_RoomCode,
   Intro_SaveData,
@@ -71,6 +78,17 @@ class FakeElement {
   focus() {
     this.doc.focused = this;
   }
+  // tag names only, as the launcher's "a, button, input"
+  querySelectorAll(selector) {
+    const tags = selector.split(",").map((s) => s.trim().toUpperCase());
+    return [...this.walk()].filter((el) => tags.includes(el.tagName));
+  }
+  get clientHeight() {
+    return 400;
+  }
+  scrollBy(_x, y) {
+    this.scrolled = (this.scrolled ?? 0) + y;
+  }
   // a click as the page gets it: ignored while disabled
   click() {
     if (this.disabled) return undefined;
@@ -83,7 +101,12 @@ class FakeElement {
 }
 
 function fakeDocument() {
-  const doc = { focused: null };
+  const doc = {
+    focused: null,
+    get activeElement() {
+      return this.focused;
+    },
+  };
   doc.createElement = (tag) => new FakeElement(doc, tag);
   doc.head = new FakeElement(doc, "head");
   doc.body = new FakeElement(doc, "body");
@@ -178,6 +201,13 @@ function fakeEnv(
     paint: () => env.painted.splice(0).forEach((fn) => fn()),
     saveData: () => saveData,
     prefetch: Pak_Prefetch,
+    // no pad until a test plugs one in; frames run when a test calls frame()
+    pad: null,
+    gamepads: () => [env.pad],
+    frames: [],
+    frame: (fn) => env.frames.push(fn),
+    active: false,
+    userActive: () => env.active,
   };
   return env;
 }
@@ -1446,4 +1476,310 @@ Deno.test("Intro_Gate doesn't ask static/ for LibreQuake when it's stored or not
     "rerelease",
   );
   assert(asked === 0, "asked " + asked + " times");
+});
+
+// A standard-mapping pad with the given buttons down and left stick
+const padWith = (down = [], axes = [0, 0]) => ({
+  connected: true,
+  buttons: Array.from({ length: 17 }, (_, i) => ({
+    pressed: down.includes(i),
+  })),
+  axes,
+});
+const [PAD_A, PAD_B, PAD_START, PAD_UP, PAD_DOWN] = [0, 1, 9, 12, 13];
+
+// One launcher poll with the pad as given
+function poll(env, pad) {
+  env.pad = pad;
+  env.frames.splice(0).forEach((fn) => fn());
+}
+
+// Presses a button on a pad the launcher already knows, and lets go
+function tap(env, button) {
+  poll(env, padWith());
+  poll(env, padWith([button]));
+  poll(env, padWith());
+}
+
+const key = (env, name, target, extra = {}) => {
+  let prevented = false;
+  env.document.body.children[0].listeners.get("keydown")({
+    key: name,
+    target,
+    preventDefault: () => prevented = true,
+    ...extra,
+  });
+  return prevented;
+};
+
+Deno.test("Intro_PadStep: a direction acts going down, a press when let go", () => {
+  const state = { down: null, armed: 0 };
+  const step = (pad) => Intro_PadStep(state, pad);
+  assert(step(null) === 0, "first poll");
+  assert(step(padWith([PAD_DOWN])) === INTRO_PAD_NEXT, "down");
+  assert(step(padWith([PAD_DOWN])) === 0, "held: once");
+  assert(step(padWith([PAD_UP])) === INTRO_PAD_PREV, "up");
+  assert(step(padWith()) === 0, "let go of a direction");
+  for (const button of [PAD_A, PAD_START]) {
+    assert(step(padWith([button])) === 0, "nothing while held");
+    assert(step(padWith([button])) === 0, "still held");
+    assert(step(padWith()) === INTRO_PAD_PRESS, "let go: " + button);
+  }
+  step(padWith([PAD_B]));
+  assert(step(padWith()) === INTRO_PAD_BACK, "B");
+});
+
+Deno.test("Intro_PadStep: the left stick counts past 0.6 until back under 0.3", () => {
+  const state = { down: 0, armed: 0 };
+  const stick = (x, y) => Intro_PadStep(state, padWith([], [x, y]));
+  assert(stick(0, 0.5) === 0, "not far enough");
+  assert(stick(0, 0.7) === INTRO_PAD_NEXT, "down");
+  assert(stick(0, 0.4) === 0, "still down");
+  assert(stick(0, 0.7) === 0, "not again");
+  assert(stick(0, 0) === 0, "centred");
+  assert(stick(-0.9, 0) === INTRO_PAD_PREV, "left");
+});
+
+Deno.test("Intro_PadStep: a button held before the launcher, or a pad that goes, presses nothing", () => {
+  // held at the first poll, as after the menu's Launcher row
+  let state = { down: null, armed: 0 };
+  assert(Intro_PadStep(state, padWith([PAD_A])) === 0, "first poll");
+  assert(Intro_PadStep(state, padWith()) === 0, "let go: not ours");
+  Intro_PadStep(state, padWith([PAD_A]));
+  assert(Intro_PadStep(state, padWith()) === INTRO_PAD_PRESS, "the next one");
+
+  // unplugged while held
+  state = { down: 0, armed: 0 };
+  Intro_PadStep(state, padWith([PAD_A]));
+  assert(Intro_PadStep(state, null) === 0, "gone");
+  assert(Intro_PadStep(state, padWith()) === 0, "back, nothing let go");
+
+  // A and Start both down: one press, once both are up
+  state = { down: 0, armed: 0 };
+  Intro_PadStep(state, padWith([PAD_A, PAD_START]));
+  assert(Intro_PadStep(state, padWith([PAD_START])) === 0, "one still held");
+  assert(Intro_PadStep(state, padWith()) === INTRO_PAD_PRESS, "both up");
+});
+
+Deno.test("Intro_FirstPad skips empty slots and unplugged pads", () => {
+  const pad = padWith();
+  assert(Intro_FirstPad([null, { connected: false }, pad]) === pad, "third");
+  assert(Intro_FirstPad([null]) === null, "none");
+});
+
+Deno.test("Intro_NextFocus stops at the ends and starts from either", () => {
+  const list = ["a", "b", "c"];
+  assert(Intro_NextFocus(list, "a", 1) === "b", "on");
+  assert(Intro_NextFocus(list, "c", 1) === null, "end");
+  assert(Intro_NextFocus(list, "a", -1) === null, "start");
+  assert(Intro_NextFocus(list, null, 1) === "a", "from nowhere, forward");
+  assert(Intro_NextFocus(list, "x", -1) === "c", "from nowhere, back");
+  assert(Intro_NextFocus([], null, 1) === null, "empty");
+});
+
+Deno.test("Intro_Gate: a gamepad reaches every control and Play, then is left alone", async () => {
+  const env = fakeEnv();
+  const gate = await open("", env);
+  const page = env.document.body.children[0];
+  const controls = page.querySelectorAll("a, button, input")
+    .filter((el) => !el.hidden);
+  const play = env.document.focused;
+  const seen = new Set([play]);
+  for (let i = 0; i < controls.length; i++) {
+    tap(env, PAD_DOWN);
+    seen.add(env.document.focused);
+  }
+  assert(seen.size === controls.length, seen.size + "/" + controls.length);
+  tap(env, PAD_DOWN);
+  assert(page.scrolled > 0, "past the last control the page scrolls");
+  for (let i = 0; i < controls.length; i++) tap(env, PAD_UP);
+  assert(env.document.focused === play, "back to Play");
+  assert(page.className === "intro-nav", "the ring shows");
+
+  poll(env, padWith([PAD_A]));
+  assert(page.parent !== null, "not while A is held");
+  poll(env, padWith());
+  assert(await gate.done === "icaro", "started");
+  assert(env.frames.length === 0, "no more polling");
+});
+
+Deno.test("Intro_Gate: B pauses a download, and A starts one", async () => {
+  let signal;
+  const env = fakeEnv({
+    install: (_release, opts) => {
+      signal = opts.signal;
+      return new Promise((_resolve, reject) =>
+        signal.addEventListener(
+          "abort",
+          () => reject(new DOMException("paused", "AbortError")),
+        )
+      );
+    },
+  });
+  await open("", env);
+  const download = env.document.button(/^Download LibreQuake/);
+  download.focus();
+  tap(env, PAD_A);
+  assert(signal !== undefined, "started by A");
+  tap(env, PAD_B);
+  assert(signal.aborted, "paused by B");
+  await settle();
+  assert(env.document.focused === download, "back on the button");
+});
+
+Deno.test("Intro_Gate: what a gamepad can't open says how to", async () => {
+  const env = fakeEnv();
+  await open("", env);
+  const { file, mod } = fields(env);
+  let clicks = 0;
+  file.click = () => clicks++;
+  file.focus();
+  tap(env, PAD_A);
+  assert(clicks === 0, "no picker without the person's press");
+  assert(/To choose files, press Enter/.test(env.document.text()), "says so");
+  env.active = true;
+  tap(env, PAD_A);
+  assert(clicks === 1, "opened where the browser allows it");
+
+  mod.focus();
+  tap(env, PAD_A);
+  assert(/Type the folder name/.test(env.document.text()), "mod name");
+});
+
+Deno.test("Intro_Gate: A on the room code joins, or says to type one", async () => {
+  const env = fakeEnv();
+  await open("", env);
+  codeField(env).focus();
+  tap(env, PAD_A);
+  assert(/Type the room code/.test(env.document.text()), "says so");
+  assert(env.navigated.length === 0, "not joined");
+  codeField(env).value = "abc123";
+  tap(env, PAD_A);
+  assert(env.navigated.join() === "?room=ABC123", env.navigated.join());
+});
+
+Deno.test("Intro_Gate: arrow keys move through the controls, and Tab stays inside", async () => {
+  const env = fakeEnv();
+  await open("", env);
+  const controls = env.document.body.children[0]
+    .querySelectorAll("a, button, input").filter((el) => !el.hidden);
+  const first = controls[0];
+  const last = controls[controls.length - 1];
+  assert(key(env, "ArrowDown", first), "taken");
+  assert(env.document.focused === controls[1], "down");
+  assert(key(env, "ArrowUp", controls[1]), "taken");
+  assert(env.document.focused === first, "up");
+  assert(key(env, "ArrowUp", first) === false, "the page scrolls at the top");
+  assert(key(env, "ArrowDown", last) === false, "and at the end");
+  const field = codeField(env);
+  assert(key(env, "ArrowLeft", field) === false, "the caret's");
+  assert(key(env, "ArrowDown", first, { ctrlKey: true }) === false, "chord");
+
+  assert(key(env, "Tab", last), "round the end");
+  assert(env.document.focused === first, "to the first");
+  assert(key(env, "Tab", first, { shiftKey: true }), "round the start");
+  assert(env.document.focused === last, "to the last");
+  assert(key(env, "Tab", controls[1]) === false, "the browser's otherwise");
+});
+
+Deno.test("Intro_Gate: the page, its cards and its fields are named for screen readers", async () => {
+  const env = fakeEnv();
+  await open("", env);
+  const all = [...env.document.body.walk()];
+  const byId = (id) => env.document.getElementById(id);
+  const attr = (el, name) => el.getAttribute(name);
+  const page = env.document.body.children[0];
+  assert(attr(page, "role") === "dialog", "role");
+  assert(
+    byId(attr(page, "aria-labelledby")).textContent === "Icaro Engine",
+    "name",
+  );
+  assert(byId(attr(page, "aria-describedby")) !== null, "description");
+  for (const section of all.filter((el) => el.tagName === "SECTION")) {
+    const heading = byId(attr(section, "aria-labelledby"));
+    assert(heading?.tagName === "H2", "each card is named by its heading");
+  }
+  const play = env.document.button(/^Play$/);
+  assert(
+    byId(attr(play, "aria-describedby")).textContent === "Icaro",
+    "what Play plays",
+  );
+  const bar = all.find((el) => el.className === "intro-bar");
+  assert(attr(bar, "role") === "progressbar", "progress");
+  assert(attr(bar, "aria-label") === "LibreQuake download", "of what");
+  const link = all.find((el) => el.tagName === "A");
+  assert(/new tab/.test(attr(link, "aria-label")), "link");
+  const list = all.find((el) => el.tagName === "UL");
+  assert(attr(list, "role") === "list", "library");
+  assert(byId(attr(list, "aria-labelledby")).textContent === "Your games", "");
+  assert(list.children.every((c) => c.tagName === "LI"), "items");
+  for (
+    const el of all.filter((e) =>
+      e.tagName === "INPUT" || attr(e, "aria-describedby") !== null
+    )
+  ) {
+    const id = attr(el, "aria-describedby");
+    if (id === null) continue;
+    for (const part of id.split(" ")) assert(byId(part) !== null, part);
+  }
+  for (const el of all.filter((e) => attr(e, "role") === "status")) {
+    assert(attr(el, "aria-live") === "polite", "live");
+  }
+
+  const code = codeField(env);
+  code.value = "nope";
+  env.document.button(/^Join room$/).click();
+  assert(attr(code, "aria-invalid") === "true", "invalid code");
+  assert(
+    /6 or 8/.test(byId(attr(code, "aria-describedby")).textContent),
+    "why",
+  );
+  code.value = "ABC123";
+  env.document.button(/^Join room$/).click();
+  assert(attr(code, "aria-invalid") === "false", "fixed");
+
+  const { file, mod } = fields(env);
+  mod.value = "id1";
+  file.files = [{ name: "pak0.pak" }];
+  await file.listeners.get("change")();
+  assert(attr(mod, "aria-invalid") === "true", "invalid mod name");
+});
+
+Deno.test("Intro_Gate: a download is read out in quarters, not every tick", async () => {
+  const said = [];
+  const env = fakeEnv();
+  env.install = (_release, opts) => {
+    const all = [...env.document.body.walk()];
+    const bar = all.find((el) => el.className === "intro-bar");
+    const spoken = all.find((el) => el.className === "intro-sr");
+    const note = () => {
+      if (said.at(-1) !== spoken.textContent) said.push(spoken.textContent);
+    };
+    note();
+    const now = Date.now;
+    let t = 0;
+    Date.now = () => t += 1000; // every tick is shown
+    try {
+      for (let done = 0; done <= 100; done += 5) {
+        opts.onProgress("download", done, 100);
+        note();
+      }
+      assert(bar.getAttribute("aria-valuenow") === "100", "value");
+      opts.onProgress("verify", 1, 1);
+      note();
+    } finally {
+      Date.now = now;
+    }
+    return Promise.resolve({});
+  };
+  const gate = await open("", env);
+  env.document.button(/^Download LibreQuake/).click();
+  await gate.done;
+  assert(
+    said.join("|") === "Starting the download…|" +
+        [0, 25, 50, 75, 100].map((p) => "Downloading LibreQuake: " + p + "%")
+          .join("|") +
+        "|Checking the download…",
+    said.join("|"),
+  );
 });
