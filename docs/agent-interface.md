@@ -58,15 +58,16 @@ usage). How it differs from the design below:
   16–1920). The headless server has no renderer, so the MCP `screenshot` tool
   always returns an error that names these two calls. The PR measured a 4-tic
   step plus `screen_rgba(84)` at about 6.8 ms.
-- Not built yet: the `use` macro, labels for the options menu, `/agent.md` or
-  `llms.txt` and its `<meta>` link (only the hidden line in `index.html`
-  exists), and the adapters other than `window.icaro`, the stdio MCP server, the
-  Gymnasium env and WebMCP (below): the accessibility mirror and the MCP
-  server's HTTP transport. These have homes in `architecture-plan.md`'s Phase 8
-  and in a later multiplayer phase (#509): the `use` macro, options menu labels
-  and `llms.txt` (8.12), the `rl` pixel buffers and render-skip flag (8.13), the
-  accessibility mirror (8.14), and the MCP server's HTTP transport
-  (multiplayer).
+- Not built yet: the `rl` tier's pixel buffers (depth and per-pixel label render
+  targets; `rl` below is numeric), the `use` macro, the render-skip flag, labels
+  for the options menu, `/agent.md` or `llms.txt` and its `<meta>` link (only
+  the hidden line in `index.html` exists), and the adapters other than
+  `window.icaro`, the stdio MCP server, the Gymnasium env and WebMCP (below):
+  the accessibility mirror and the MCP server's HTTP transport. These have homes
+  in `architecture-plan.md`'s Phase 8 and in a later multiplayer phase (#509):
+  the `use` macro, options menu labels and `llms.txt` (8.12), the `rl` pixel
+  buffers and render-skip flag (8.13), the accessibility mirror (8.14), and the
+  MCP server's HTTP transport (multiplayer).
 
 Parts of phases 2 and 3 are built too (status checked against the code at `dev`
 `694b2cc`; measurements are the PRs', not rerun):
