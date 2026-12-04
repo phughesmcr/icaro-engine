@@ -3,8 +3,9 @@
 // QuakeSpasm's R_BuildLightMap (r_brush.c at 13f16f2) would build on the CPU.
 // Every surface here is synthetic.
 
-// Bootstrap the renderer's existing circular module graph in its safe order.
 import { assertEqual } from "./assert.js";
+
+// Bootstrap the renderer's existing circular module graph in its safe order.
 const gl_rsurf = await import("../src/render/gl_rsurf.ts");
 
 await import("../src/render/gl_rmain.ts");

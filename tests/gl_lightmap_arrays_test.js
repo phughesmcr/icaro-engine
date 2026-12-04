@@ -3,8 +3,9 @@
 // 297, and a 297-layer texture fails WebGPU's default limit of 256, which
 // makes every draw that samples it invalid.
 
-// Bootstrap the renderer's existing circular module graph in its safe order.
 import { assertEqual } from "./assert.js";
+
+// Bootstrap the renderer's existing circular module graph in its safe order.
 const gl_rsurf = await import("../src/render/gl_rsurf.ts");
 await import("../src/render/gl_rmain.ts");
 const { WORLD_ARRAY_MAX_LAYERS } = await import(

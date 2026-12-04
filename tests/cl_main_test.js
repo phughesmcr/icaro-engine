@@ -36,7 +36,6 @@ const view = await import("../src/core/client/view.ts");
 const { CL_KeepaliveMessage } = await import("../src/core/client/cl_parse.ts");
 const client = await import("../src/core/client/client.ts");
 
-// Bootstrap the client renderer graph in its established safe import order.
 Deno.test("remote client state changes invalidate map-owned models", () => {
   const brush = Mod_FindName("__test_remote_clear_brush.bsp");
   const alias = Mod_FindName("__test_remote_clear_alias.mdl");
@@ -99,7 +98,6 @@ Deno.test("client initialization registers all demo commands", () => {
 // Ironwail cl_main.c CL_LerpPoint / CL_RelinkEntities. In WinQuake's single
 // loop they still snap to the newest message.
 
-// Bootstrap the client renderer graph in its established safe import order.
 function assertNear(actual, expected, message) {
   if (Math.abs(actual - expected) > 1e-4) {
     throw new Error(`${message}: expected ${expected}, got ${actual}`);

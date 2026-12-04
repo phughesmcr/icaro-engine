@@ -1,8 +1,10 @@
-// view.ts and the view's neighbours: bobbing, stair smoothing, the gun,
-// colour shifts, the chase camera, efrags and the client's entity limits.
+// view.ts and the view's neighbours: bobbing, stair smoothing, the gun and
+// its kick, colour shifts and their percentages, the chase camera, efrags and
+// the client's entity limits.
 import { assertEqual, assertNear } from "./assert.js";
 import { sbar_state } from "../src/games/quake/sbar_state.ts";
 import { TC_BindClient, TC_Set } from "./client_bind.js";
+import { msg_state } from "../src/core/msg_state.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../src/render/gl_rsurf.ts");
@@ -12,11 +14,30 @@ const { Chase_Init, Chase_Update } = await import(
   "../src/core/client/chase.ts"
 );
 const client = await import("../src/core/client/client.ts");
-const { V_SetContentsColor } = await import("../src/core/client/view.ts");
+const {
+  V_SetContentsColor,
+  V_CalcBlend,
+  V_Init,
+  v_blend,
+  V_AddPunchAngles,
+  V_UpdatePunchAngles,
+  V_ResetPunchAngles,
+  v_gunkick,
+} = await import("../src/core/client/view.ts");
 const sbar = await import("../src/games/quake/sbar.ts");
 const { Draw_GetVirtualWidth, Draw_GetVirtualHeight } = await import(
   "../src/core/gl_draw.ts"
 );
+const { CSHIFT_DAMAGE, NUM_CSHIFTS } = await import(
+  "../src/core/client/client.ts"
+);
+const { Cvar_SetValue, Cvar_RegisterVariable } = await import(
+  "../src/core/cvar.ts"
+);
+const { CL_ParseClientdata } = await import("../src/core/client/cl_parse.ts");
+const net = await import("../src/core/net.ts");
+const common = await import("../src/core/common.ts");
+const { SU_PUNCH1 } = await import("../src/games/quake/protocol.ts");
 
 const { cl, cls } = client;
 
@@ -386,5 +407,159 @@ Deno.test("intermission screen is centred and the status bar is hidden", () => {
     restoreCl();
     TC_BindClient();
     if (!hadWindow) delete globalThis.window;
+  }
+});
+
+// QuakeSpasm's gl_cshiftpercent_contents/_damage/_bonus/_powerup scale each
+// colour shift on top of gl_cshiftpercent.
+
+if (Cvar_FindVar("gl_cshiftpercent_damage") === null) {
+  V_Init();
+}
+
+Deno.test("gl_cshiftpercent_* scale each colour shift", () => {
+  const saved = cl.cshifts.map((c) => c.percent);
+  try {
+    for (let i = 0; i < NUM_CSHIFTS; i++) {
+      cl.cshifts[i].percent = 0;
+    }
+    cl.cshifts[CSHIFT_DAMAGE].percent = 102;
+
+    V_CalcBlend();
+    assertNear(v_blend[3], 102 / 255, 1e-5, "all at 100: id blend");
+
+    Cvar_SetValue("gl_cshiftpercent_damage", 50);
+    V_CalcBlend();
+    assertNear(v_blend[3], 51 / 255, 1e-5, "damage at 50%");
+
+    Cvar_SetValue("gl_cshiftpercent", 50);
+    V_CalcBlend();
+    assertNear(
+      v_blend[3],
+      25.5 / 255,
+      1e-5,
+      "multiplies with gl_cshiftpercent",
+    );
+
+    Cvar_SetValue("gl_cshiftpercent_contents", 0); // other types are unaffected
+    V_CalcBlend();
+    assertNear(
+      v_blend[3],
+      25.5 / 255,
+      1e-5,
+      "contents cvar leaves damage alone",
+    );
+
+    cl.cshifts[CSHIFT_CONTENTS].percent = 128;
+    V_CalcBlend();
+    assertNear(v_blend[3], 25.5 / 255, 1e-5, "contents at 0% adds nothing");
+  } finally {
+    for (
+      const name of [
+        "gl_cshiftpercent",
+        "gl_cshiftpercent_contents",
+        "gl_cshiftpercent_damage",
+      ]
+    ) {
+      Cvar_SetValue(name, 100);
+    }
+    saved.forEach((p, i) => cl.cshifts[i].percent = p);
+    V_CalcBlend();
+  }
+});
+
+Cvar_RegisterVariable(v_gunkick);
+
+function kick(mode) {
+  Cvar_SetValue("v_gunkick", mode);
+  const angles = new Float32Array(3);
+  V_AddPunchAngles(angles);
+  return angles[0];
+}
+
+Deno.test("v_gunkick 0, 1 and 2", () => {
+  const saved = { time: cl.time, punch: Float32Array.from(cl.punchangle) };
+  try {
+    V_ResetPunchAngles();
+    cl.time = 5;
+    cl.punchangle.set([-4, 0, 0]);
+    V_UpdatePunchAngles(); // a shot arrives at t = 5
+
+    assertNear(kick(0), 0, 1e-4, "v_gunkick 0 has no kick");
+    assertNear(kick(1), -4, 1e-4, "v_gunkick 1 adds the server punchangle");
+    assertNear(kick(2), 0, 1e-4, "v_gunkick 2 starts from the previous punch");
+    cl.time = 5.05;
+    assertNear(kick(2), -2, 1e-4, "halfway through the lerp");
+    cl.time = 5.2;
+    assertNear(kick(2), -4, 1e-4, "lerp complete");
+
+    cl.punchangle.set([-2, 0, 0]);
+    V_UpdatePunchAngles(); // decaying punch at t = 5.2
+    assertNear(kick(2), -4, 1e-4, "next update starts from the last one");
+
+    V_UpdatePunchAngles(); // unchanged: the lerp time is kept
+    cl.time = 5.3;
+    assertNear(kick(2), -2, 1e-4, "unchanged punch does not restart the lerp");
+  } finally {
+    Cvar_SetValue("v_gunkick", 1);
+    cl.time = saved.time;
+    cl.punchangle.set(saved.punch);
+    V_ResetPunchAngles();
+  }
+});
+
+Deno.test("svc_clientdata feeds the lerped kick and V_ResetPunchAngles clears it", () => {
+  const saved = {
+    time: cl.time,
+    items: cl.items,
+    stats: Int32Array.from(cl.stats),
+    punch: Float32Array.from(cl.punchangle),
+    mvel0: Float32Array.from(cl.mvelocity[0]),
+    mvel1: Float32Array.from(cl.mvelocity[1]),
+    viewheight: cl.viewheight,
+    idealpitch: cl.idealpitch,
+    onground: cl.onground,
+    inwater: cl.inwater,
+    message: {
+      data: net.net_message.data,
+      maxsize: net.net_message.maxsize,
+      cursize: net.net_message.cursize,
+    },
+    commonMessage: msg_state.net_message,
+  };
+  try {
+    V_ResetPunchAngles();
+    msg_state.net_message = net.net_message;
+    net.net_message.data = new Uint8Array(64);
+    net.net_message.maxsize = 64;
+    // punchangle[0] = -4, then items, health, ammo, four ammo counts, weapon
+    net.net_message.cursize = 17;
+    net.net_message.data[0] = 256 - 4;
+    common.MSG_BeginReading();
+    cl.time = 7;
+    CL_ParseClientdata(SU_PUNCH1);
+
+    cl.time = 7.1;
+    assertNear(kick(2), -4, 1e-4, "parsed punch reaches v_gunkick 2");
+
+    V_ResetPunchAngles(); // CL_ClearState
+    assertNear(kick(2), 0, 1e-4, "reset clears the previous and current punch");
+  } finally {
+    Cvar_SetValue("v_gunkick", 1);
+    cl.time = saved.time;
+    cl.items = saved.items;
+    cl.stats.set(saved.stats);
+    cl.punchangle.set(saved.punch);
+    cl.mvelocity[0].set(saved.mvel0);
+    cl.mvelocity[1].set(saved.mvel1);
+    cl.viewheight = saved.viewheight;
+    cl.idealpitch = saved.idealpitch;
+    cl.onground = saved.onground;
+    cl.inwater = saved.inwater;
+    net.net_message.data = saved.message.data;
+    net.net_message.maxsize = saved.message.maxsize;
+    net.net_message.cursize = saved.message.cursize;
+    msg_state.net_message = saved.commonMessage;
+    V_ResetPunchAngles();
   }
 });

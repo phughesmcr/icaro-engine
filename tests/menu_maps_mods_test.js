@@ -1,8 +1,9 @@
 // Fidelity finding F8: the Levels and Mods menus (Ironwail menu.c
 // M_Menu_Maps_f, M_Menu_Mods_f and their list box)
 
-// Bootstrap the renderer's existing circular module graph in its safe order.
 import { assertEqual } from "./assert.js";
+
+// Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../src/render/gl_rsurf.ts");
 
 const cmd = await import("../src/core/cmd.ts");

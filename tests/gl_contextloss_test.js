@@ -1,5 +1,6 @@
 import { assertEqual } from "./assert.js";
 import { r_state } from "../src/render/r_state.ts";
+
 // Bootstrap the renderer's existing circular module graph in its safe order.
 const gl_rsurf = await import("../src/render/gl_rsurf.ts");
 await import("../src/render/gl_rmain.ts");

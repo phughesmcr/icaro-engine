@@ -4,11 +4,12 @@
 // protocol.ts), written by the server and read back by the real client
 // parser. The 666/999 U_SCALE and B_SCALE reads are in protocol_icaro_test.js.
 
-// Bootstrap the client renderer graph in its established safe import order.
 import { assertEqual } from "./assert.js";
 import { server_context } from "../src/core/server_context.ts";
 import { qcvm } from "../src/core/progs_state.ts";
 import { msg_state } from "../src/core/msg_state.ts";
+
+// Bootstrap the client renderer graph in its established safe import order.
 await import("../src/render/gl_rsurf.ts");
 
 const common = await import("../src/core/common.ts");

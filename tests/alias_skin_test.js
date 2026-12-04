@@ -1,10 +1,8 @@
-// Alias model skins get a fullbright mask (QuakeSpasm gl_fullbrights 1):
-// fullbright palette entries keep their colour in the skin and show unlit
-// through AliasMaterial's TSL NodeMaterial graph.
-
+// Alias model skins: fullbright texels and holey (alpha-tested) skins.
 import { assertEqual } from "./assert.js";
-await import("../src/render/gl_rsurf.ts");
 
+// Load the renderer's module cycle in its safe order.
+await import("../src/render/gl_rsurf.ts");
 const THREE = await import("three");
 const gl_model = await import("../src/core/gl_model.ts");
 const gl_mesh = await import("../src/render/gl_mesh.ts");
@@ -14,6 +12,9 @@ const { d_8to24table, vid } = await import("../src/platform/browser/vid.ts");
 const { TR_BindClient } = await import("./render_bind.js");
 TR_BindClient();
 
+// Alias model skins get a fullbright mask (QuakeSpasm gl_fullbrights 1):
+// fullbright palette entries keep their colour in the skin and show unlit
+// through AliasMaterial's TSL NodeMaterial graph.
 // A one-frame, one-triangle MDL with a single 8x8 skin of the given pixels.
 function buildMdl(skin, flags = 0) {
   const numverts = 3;
@@ -71,6 +72,7 @@ function loadMdl(bytes) {
 
 // pixel 0 (the flood fill seed) is a dark colour; pixel 9 is fullbright
 const NORMAL = 15;
+
 const FULLBRIGHT = 250;
 
 function skinWithFullbright() {
@@ -272,4 +274,121 @@ Deno.test("player skins and per-entity lerp materials carry the model skin mask"
     "plain lerp fullbright off",
   );
   assertEqual(lerp.lerpBlend, 0.5, "new blend");
+});
+
+// MF_HOLEY (MarkV/QSS, QuakeSpasm, Ironwail): a model flag that makes
+// palette index 255 transparent in an mdl's skins, alpha-tested at 0.666.
+// A one-frame, one-triangle MDL with a single 8x8 skin of the given pixels.
+function buildMdlAliasHoley(skin, flags) {
+  const numverts = 3;
+  const size = 84 + 4 + 64 + numverts * 12 + 16 + 4 + 24 + numverts * 4;
+  const bytes = new Uint8Array(size);
+  const view = new DataView(bytes.buffer);
+  view.setUint32(0, gl_model.IDPOLYHEADER, true);
+  view.setInt32(4, gl_model.ALIAS_VERSION, true);
+  for (let i = 0; i < 3; i++) view.setFloat32(8 + i * 4, 1, true); // scale
+  view.setInt32(48, 1, true); // numskins
+  view.setInt32(52, 8, true); // skinwidth
+  view.setInt32(56, 8, true); // skinheight
+  view.setInt32(60, numverts, true);
+  view.setInt32(64, 1, true); // numtris
+  view.setInt32(68, 1, true); // numframes
+  view.setInt32(76, flags, true);
+  view.setFloat32(80, 1, true); // size
+
+  let pos = 84 + 4; // ALIAS_SKIN_SINGLE
+  bytes.set(skin, pos);
+  pos += 64;
+  for (let i = 0; i < numverts; i++, pos += 12) {
+    view.setInt32(pos + 4, i * 2, true);
+    view.setInt32(pos + 8, i, true);
+  }
+
+  view.setInt32(pos, 1, true); // facesfront
+  for (let j = 0; j < 3; j++) view.setInt32(pos + 4 + j * 4, j, true);
+  pos += 16;
+  view.setInt32(pos, gl_model.ALIAS_SINGLE, true);
+  pos += 4 + 24;
+  bytes[pos + 4] = 4;
+  bytes[pos + 9] = 4;
+  return bytes;
+}
+
+function load(flags) {
+  const skin = new Uint8Array(64).fill(15);
+  skin[9] = 255;
+  const bytes = buildMdlAliasHoley(skin, flags);
+  const name = "progs/__holey_" + (serial++) + ".mdl";
+  COM_AddPack({
+    files: [{ name: name, filepos: 0, filelen: bytes.length }],
+    data: bytes.buffer,
+  });
+  const mod = gl_model.Mod_ForName(name, true);
+  const hdr = gl_model.Mod_Extradata(mod);
+  const e = new entity_t();
+  e.model = mod;
+  return { mod, hdr, e };
+}
+
+Deno.test("MF_HOLEY skins make index 255 transparent and alpha-test it", () => {
+  assertEqual(gl_model.MF_HOLEY, 1 << 14, "MF_HOLEY");
+
+  const holey = load(gl_model.MF_HOLEY);
+  assertEqual(
+    (holey.mod.flags & gl_model.MF_HOLEY) !== 0,
+    true,
+    "flag kept after Mod_SetExtraFlags",
+  );
+  const texture = holey.hdr.gl_texturenum[0][0];
+  assertEqual(texture.image.data[9 * 4 + 3], 0, "index 255 is transparent");
+  assertEqual(texture.image.data[8 * 4 + 3], 255, "other pixels are opaque");
+  assertEqual(
+    gl_mesh.R_GetAliasMaterial(holey.hdr, holey.e, true, null).alphaTest,
+    0.666,
+    "alpha test",
+  );
+
+  // id's models: index 255 stays opaque, no alpha test
+  const plain = load(0);
+  assertEqual(
+    plain.hdr.gl_texturenum[0][0].image.data[9 * 4 + 3],
+    255,
+    "opaque without the flag",
+  );
+  assertEqual(
+    gl_mesh.R_GetAliasMaterial(plain.hdr, plain.e, true, null).alphaTest,
+    0,
+    "no alpha test",
+  );
+});
+
+Deno.test("r_lerpmodels materials follow their base alpha test", () => {
+  const holey = load(gl_model.MF_HOLEY);
+  const plain = load(0);
+  const holeyBase = gl_mesh.R_GetAliasMaterial(holey.hdr, holey.e, true, null);
+  const plainBase = gl_mesh.R_GetAliasMaterial(plain.hdr, plain.e, true, null);
+
+  // the Deno three shim has no Color.copy: stub it
+  const colorProto = Object.getPrototypeOf(holeyBase.color);
+  const hadCopy = Object.hasOwn(colorProto, "copy");
+  const oldCopy = colorProto.copy;
+  colorProto.copy = function () {
+    return this;
+  };
+  try {
+    const e = new entity_t();
+    assertEqual(
+      gl_mesh.R_GetAliasLerpMaterial(e, holeyBase, 0.5).alphaTest,
+      0.666,
+      "holey lerp",
+    );
+    assertEqual(
+      gl_mesh.R_GetAliasLerpMaterial(e, plainBase, 0.5).alphaTest,
+      0,
+      "plain lerp",
+    );
+  } finally {
+    if (hadCopy) colorProto.copy = oldCopy;
+    else delete colorProto.copy;
+  }
 });
